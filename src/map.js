@@ -1,4 +1,4 @@
-import { SEA, ISL, RIVER, RAIL, E18, ROADS, BORGA, REF, AIR, SITE, LABELS } from './data.js'
+import { SEA, ISL, RIVER, RAIL, E18, ROADS, BORGA, REF, AIR, LABELS } from './data.js'
 
 const f = n => Math.round(n * 10) / 10
 let seed = 11
@@ -44,7 +44,7 @@ const runwayLocal = (x, y) => {
   return [dx * c - dy * s, dx * s + dy * c]
 }
 const inAirport = (x, y, pad) => { const [u, v] = runwayLocal(x, y); return Math.abs(u) < AIR.len / 2 + pad && v > -70 - pad && v < 16 + pad }
-const nearSite = (x, y, r) => ['dc1', 'dc2', 'dc3'].some(k => Math.hypot(x - SITE[k][0], y - SITE[k][1]) < r)
+const nearSite = (x, y, r) => [[440, 120], [395, 78], [482, 58], [105, 375], [160, 560], [95, 515]].some(([sx, sy]) => Math.hypot(x - sx, y - sy) < r)
 const builtUp = (x, y) => inPoly(x, y, BORGA) || inPoly(x, y, REF) || (x > 278 && x < 372 && y > 178 && y < 236)
 const lines = (x, y, k) => dLine(x, y, RAIL) < 9 * k || dLine(x, y, E18) < 8 * k || ROADS.some(r => dLine(x, y, r) < 5 * k)
 
@@ -68,11 +68,11 @@ const stroke = (P, w, c, extra = '') => `<path d="${smooth(P)}" fill="none" stro
 
 export function buildBase(svg) {
   seed = 11
-  let h = `<rect width="1000" height="690" fill="#a9c67a"/>`
+  let h = `<rect y="-180" width="1000" height="1060" fill="#a9c67a"/>`
   // meadow variation
-  for (let i = 0; i < 40; i++) h += `<ellipse cx="${f(R(0, 1000))}" cy="${f(R(0, 690))}" rx="${f(R(40, 120))}" ry="${f(R(25, 70))}" fill="${pick(['#b6d088', '#9dbd6c', '#a3c472'])}" opacity=".55"/>`
+  for (let i = 0; i < 56; i++) h += `<ellipse cx="${f(R(0, 1000))}" cy="${f(R(-180, 880))}" rx="${f(R(40, 120))}" ry="${f(R(25, 70))}" fill="${pick(['#b6d088', '#9dbd6c', '#a3c472'])}" opacity=".55"/>`
   // field patchwork
-  const zones = [[20, 300, 15, 150], [10, 270, 270, 360], [400, 520, 10, 110], [670, 980, 150, 320], [690, 990, 330, 540], [60, 230, 470, 680], [220, 420, 270, 440]]
+  const zones = [[20, 300, 15, 150], [10, 270, 270, 360], [400, 520, 10, 110], [670, 980, 150, 320], [690, 990, 330, 540], [60, 230, 470, 680], [220, 420, 270, 440], [0, 1000, -170, 0], [0, 290, 690, 870]]
   let fields = ''
   for (const [x0, x1, y0, y1] of zones) for (let i = 0; i < 16; i++) {
     const x = R(x0, x1), y = R(y0, y1)
@@ -94,8 +94,8 @@ export function buildBase(svg) {
   h += `<path d="${seaD}" fill="none" stroke="#8fd3df" stroke-width="2.5" opacity=".8"/>`
   h += islD.map(e => `${e} fill="#e3dcae"/>`).join('') + islD.map(e => `${e} fill="#a3c272" transform-origin="center" style="transform-box:fill-box;transform:scale(.86)"/>`).join('')
   // waves
-  for (let i = 0, n = 0; i < 400 && n < 30; i++) {
-    const x = R(330, 1000), y = R(250, 690)
+  for (let i = 0, n = 0; i < 600 && n < 44; i++) {
+    const x = R(330, 1000), y = R(250, 880)
     if (!inPoly(x, y, SEA) || inIsl(x, y, 10) || !inPoly(x + 20, y, SEA) || !inPoly(x - 10, y, SEA)) continue
     n++
     h += `<path d="M${f(x)} ${f(y)}q4 -3 8 0t8 0" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.4" stroke-linecap="round"/>`
@@ -107,12 +107,12 @@ export function buildBase(svg) {
   const cluster = (cx, cy, n, r, isl) => {
     for (let j = 0; j < n; j++) {
       const a = R(0, 6.283), d = Math.sqrt(rnd()) * r, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d
-      if (x < -5 || x > 1005 || y < -5 || y > 695) continue
+      if (x < -5 || x > 1005 || y < -185 || y > 885) continue
       if (isl ? !inIsl(x, y, -4) : (wet(x, y) || builtUp(x, y) || inAirport(x, y, 10) || nearSite(x, y, 42) || lines(x, y, 1))) continue
       trees.push([x, y, R(.75, 1.25), pick(['#2d5a33', '#356b3a', '#28502e', '#3d6f3c', '#30603a'])])
     }
   }
-  for (let i = 0; i < 170; i++) cluster(R(-10, 1010), R(-10, 700), Math.floor(R(6, 15)), R(14, 32))
+  for (let i = 0; i < 250; i++) cluster(R(-10, 1010), R(-190, 890), Math.floor(R(6, 15)), R(14, 32))
   for (const [cx, cy, rx] of ISL) if (rx > 12) cluster(cx, cy, Math.floor(rx / 2), rx)
   trees.sort((a, b) => a[1] - b[1])
   h += trees.map(([x, y, s, c]) => `<use href="#tr" transform="translate(${f(x)} ${f(y)}) scale(${f(s)})" color="${c}"/>`).join('')
@@ -178,7 +178,6 @@ const crane = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="30" ry="15" fill="#b08
   `<rect x="${x - 22}" y="${y - 2}" width="8" height="5" fill="#e98b2a"/><rect x="${x + 16}" y="${y + 2}" width="7" height="4" fill="#5d6b78"/>` +
   `<line x1="${x + 12}" y1="${y}" x2="${x + 12}" y2="${y - 44}" stroke="#f2c230" stroke-width="2.6"/><line x1="${x - 16}" y1="${y - 42}" x2="${x + 34}" y2="${y - 42}" stroke="#f2c230" stroke-width="2.2"/>` +
   `<rect x="${x + 28}" y="${y - 44}" width="7" height="5" fill="#555"/><line x1="${x - 6}" y1="${y - 42}" x2="${x - 6}" y2="${y - 22}" stroke="#333" stroke-width=".8"/><rect x="${x - 9}" y="${y - 22}" width="6" height="4" fill="#d63f2e"/>`
-const badge = (x, y, t) => `<g transform="translate(${x} ${y})"><rect x="-26" y="-11" width="52" height="20" rx="10" fill="#fff" stroke="#16221d" stroke-width="1"/><text y="4" text-anchor="middle" class="badge">${t}</text></g>`
 
 function dataCentre(x, y) {
   const box = (bx, by, w, hgt) => `<path d="M${bx - w / 2 + 3} ${by + 3}h${w + 10}l-8 6h${-w - 8}Z" fill="rgba(0,0,0,.18)"/>` +
@@ -195,7 +194,7 @@ function airport(st, p, mo) {
   if (st === 0) return `${open}<rect x="${-L / 2}" y="-13" width="${L}" height="26" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="2" stroke-dasharray="7 6"/></g>`
   if (st === 1) {
     const w = L * p / mo
-    return `${open}<rect x="${-L / 2 - 6}" y="-18" width="${L + 12}" height="36" rx="8" fill="#b08a5a"/><rect x="${-L / 2}" y="-11" width="${f(w)}" height="22" fill="#4a4e52"/></g>` + crane(AIR.x + 40, AIR.y - 4) + badge(AIR.x - 30, AIR.y + 30, `${p}/${mo} mo`)
+    return `${open}<rect x="${-L / 2 - 6}" y="-18" width="${L + 12}" height="36" rx="8" fill="#b08a5a"/><rect x="${-L / 2}" y="-11" width="${f(w)}" height="22" fill="#4a4e52"/></g>` + crane(AIR.x + 40, AIR.y - 4)
   }
   let h = `${open}<rect x="${-L / 2 - 10}" y="-74" width="${L + 20}" height="96" rx="8" fill="#c3d895"/>` +
     `<rect x="${-L / 2}" y="-11" width="${L}" height="22" fill="#45494d"/><line x1="${-L / 2 + 16}" x2="${L / 2 - 16}" stroke="#fff" stroke-width="1.4" stroke-dasharray="9 7"/>`
@@ -235,70 +234,101 @@ export const ICON = {
   dc: '<g fill="currentColor"><rect x="-8" y="-8.5" width="16" height="5" rx="1"/><rect x="-8" y="-2.5" width="16" height="5" rx="1"/><rect x="-8" y="3.5" width="16" height="5" rx="1"/></g><g fill="#3ee08f"><circle cx="5" cy="-6" r="1"/><circle cx="5" cy="0" r="1"/><circle cx="5" cy="6" r="1"/></g>',
 }
 
-export function renderSites(svg, S, P, railLen) {
-  const by = Object.fromEntries(P.map(d => [d.id, d]))
-  const r = S.pj.rail, a = S.pj.air
-  let h = rail(r.st, r.p, by.rail.mo, railLen) + airport(a.st, a.p, by.air.mo)
-  for (const id of ['dc1', 'dc2', 'dc3']) {
-    const [x, y] = SITE[id], s = S.pj[id]
-    if (s.st === 0) h += `<rect x="${x - 28}" y="${y - 20}" width="56" height="40" rx="4" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/>`
-    else if (s.st === 1) h += crane(x, y) + badge(x, y + 26, `${s.p}/${by[id].mo} mo`)
-    else h += dataCentre(x, y)
-  }
-  const n = Math.min(PROTEST.length, Math.round(S.anger / 10))
-  for (let i = 0; i < n; i++) h += protester(PROTEST[i][0], PROTEST[i][1], i)
-  // hit areas
-  h += `<path d="${smooth(RAIL)}" data-p="rail" class="hit" fill="none" stroke="transparent" stroke-width="18"/>`
-  h += `<rect data-p="air" class="hit" x="${-AIR.len / 2 - 10}" y="-74" width="${AIR.len + 20}" height="96" transform="translate(${AIR.x} ${AIR.y}) rotate(${AIR.a})"/>`
-  for (const id of ['dc1', 'dc2', 'dc3']) h += `<circle data-p="${id}" class="hit" cx="${SITE[id][0]}" cy="${SITE[id][1]}" r="34"/>`
-  svg.querySelector('#sites').innerHTML = h
-  // pins and selection
-  let pins = ''
-  const sel = S.sel
-  if (sel === 'rail') pins += `<path d="${smooth(RAIL)}" fill="none" stroke="#fff" stroke-width="14" opacity=".35" pointer-events="none"/>`
-  else if (sel) pins += `<circle class="sel" cx="${SITE[sel][0]}" cy="${SITE[sel][1]}" r="${sel === 'air' ? 104 : 40}" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="5 5" pointer-events="none"/>`
-  for (const d of P) {
-    if (S.pj[d.id].st !== 0) continue
-    const [x, y] = SITE[d.id], big = d.id === sel
-    pins += `<g class="pin" data-p="${d.id}" transform="translate(${x} ${y}) scale(${big ? 1.25 : 1})"><ellipse rx="5" ry="2" fill="rgba(0,0,0,.3)"/>` +
-      `<path class="ph" d="M0 0C-4-8-14-14-14-24A14 14 0 1 1 14-24C14-14 4-8 0 0Z" fill="${big ? '#e4b45c' : '#fff'}" stroke="#16221d" stroke-width="1.5"/>` +
-      `<g transform="translate(0 -24) scale(.8)" color="#16221d">${ICON[d.k]}</g></g>`
-  }
-  svg.querySelector('#pins').innerHTML = pins
+// S.pj holds { st: 0 planned | 1 building | 2 done, p } for rail, air and dc1
+// ---------- the world: buildings, vehicles, money pops ----------
+export const DC_SPOTS = [[440, 120], [395, 78], [482, 58], [105, 375], [160, 560], [95, 515]]
+const TRACTOR_SPOTS = [[240, 205], [262, 224], [205, 212], [228, 236], [382, 178], [252, 178], [400, 236], [190, 236], [282, 176], [362, 160], [214, 186], [420, 200]]
+const PROTEST2 = [...PROTEST, [358, 238], [276, 238]]
+const ROUTES = {
+  lastbil: [[242, 498], [215, 488], [196, 450], [192, 400], [269, 320], [378, 221], [480, 147], [530, 80]],
+  buss: [[318, 192], [322, 215], [352, 248], [378, 221], [480, 147], [540, 118], [578, 112]],
+  tag: RAIL.slice(1, -1),
+}
+const PERIOD = { lastbil: 14000, buss: 18000, tag: 12000 }
+const MAXV = { lastbil: 10, buss: 6, tag: 4 }
+
+function tractor(i) {
+  return `<g class="tractor" data-i="${i}"><ellipse cx="1" cy="4.5" rx="8" ry="2" fill="rgba(0,0,0,.25)"/>` +
+    `<rect x="-6" y="-4" width="10" height="6" rx="1.5" fill="#c8312a"/><rect x="-1" y="-8" width="5" height="5" rx="1" fill="#8fd0e8" stroke="#c8312a" stroke-width="1.2"/>` +
+    `<rect x="-9" y="-2" width="3" height="1.4" fill="#555"/><circle cx="2.5" cy="2.5" r="3.4" fill="#222"/><circle cx="2.5" cy="2.5" r="1.3" fill="#e4b45c"/><circle cx="-4" cy="3.2" r="2" fill="#222"/></g>`
+}
+const VEH = {
+  lastbil: '<g><rect x="-9" y="-2.8" width="12" height="5.6" rx="1" fill="#f4f1ea" stroke="#333" stroke-width=".5"/><rect x="-8" y="-1" width="10" height="2" fill="#e98b2a"/><rect x="3.5" y="-2.6" width="5" height="5.2" rx="1.2" fill="#c8312a"/></g>',
+  buss: '<g><rect x="-7.5" y="-3" width="15" height="6" rx="2" fill="#2f6fb3" stroke="#183a60" stroke-width=".5"/><rect x="-6" y="-1.6" width="12" height="3.2" rx="1" fill="#cfe9ff"/></g>',
+  tag: '<g><rect x="-7.5" y="-2.8" width="15" height="5.6" rx="2.2" fill="#f4f4f2" stroke="#2b2b2b" stroke-width=".6"/><rect x="-7.5" y="-.6" width="15" height="1.2" fill="#d63f2e"/></g>',
 }
 
-// ---------- animation: train and plane ----------
-export function animate(svg, S, mpath, railLen, reduce) {
+// static-ish layer: redrawn when what is owned changes
+export function renderWorld(svg, W) {
+  const len = 1
+  let h = W.rail ? rail(2, 0, 1, len) : ''
+  if (W.air) h += airport(W.air === 'building' ? 1 : 2, 1, 2)
+  DC_SPOTS.slice(0, W.dc).forEach(([x, y]) => { h += dataCentre(x, y) })
+  const n = Math.min(PROTEST2.length, Math.round(W.ang / 8))
+  for (let i = 0; i < n; i++) h += protester(PROTEST2[i][0], PROTEST2[i][1], i)
+  svg.querySelector('#sites').innerHTML = h
+}
+
+// moving things: tractors, trucks, buses, trains, plane. Returns a per-frame update function.
+export function vehicles(svg, onTrip) {
   const g = svg.querySelector('#anim')
-  g.innerHTML = `<g id="train">${[0, 1, 2].map(() => '<g><rect x="-7.5" y="-2.8" width="15" height="5.6" rx="2.2" fill="#f4f4f2" stroke="#2b2b2b" stroke-width=".6"/><rect x="-7.5" y="-.6" width="15" height="1.2" fill="#d63f2e"/></g>').join('')}</g>` +
-    `<g id="plane"><use href="#pl" fill="rgba(0,0,0,.25)"/><use href="#pl" fill="#fff" stroke="#16221d" stroke-width=".5"/></g>`
-  const train = g.querySelector('#train'), cars = [...train.children], plane = g.querySelector('#plane'), [shd, body] = plane.children
+  const paths = {}
+  for (const [k, pts] of Object.entries(ROUTES)) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    p.setAttribute('d', smooth(pts)); p.setAttribute('fill', 'none')
+    svg.querySelector('#routes').appendChild(p)
+    paths[k] = { el: p, len: p.getTotalLength() }
+  }
+  let counts = '', els = {}, tractors = [], plane = null, lastPop = {}
+  function rebuild(W) {
+    const key = JSON.stringify([W.traktor, W.lastbil, W.buss, W.tag, W.air])
+    if (key === counts) return
+    counts = key
+    let h = ''
+    TRACTOR_SPOTS.slice(0, Math.min(W.traktor, TRACTOR_SPOTS.length)).forEach((_, i) => { h += tractor(i) })
+    for (const k of ['lastbil', 'buss', 'tag']) {
+      const n = Math.min(W[k], MAXV[k])
+      for (let i = 0; i < n; i++) h += `<g class="v" data-k="${k}" data-i="${i}" data-n="${n}">${k === 'tag' ? VEH.tag + VEH.tag + VEH.tag : VEH[k]}</g>`
+    }
+    if (W.air === 'done') h += `<g id="plane"><use href="#pl" fill="rgba(0,0,0,.25)"/><use href="#pl" fill="#fff" stroke="#16221d" stroke-width=".5"/></g>`
+    g.innerHTML = h
+    tractors = [...g.querySelectorAll('.tractor')]
+    els = [...g.querySelectorAll('.v')]
+    plane = g.querySelector('#plane')
+  }
+  const at = (k, s) => paths[k].el.getPointAtLength(Math.max(0, Math.min(paths[k].len, s)))
   const rad = AIR.a * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad)
-  const frame = t => {
-    const st = S.get()
-    train.style.display = st.pj.rail.st === 2 ? '' : 'none'
-    if (st.pj.rail.st === 2) {
-      const ph = reduce ? .3 : (t / 18000) % 2, k = ph < 1 ? ph : 2 - ph, dir = ph < 1 ? 1 : -1
-      const s0 = 30 + k * (railLen - 60)
-      cars.forEach((c, i) => {
-        const s = Math.max(0, Math.min(railLen, s0 - dir * i * 16))
-        const p = mpath.getPointAtLength(s), q = mpath.getPointAtLength(Math.min(railLen, s + 1))
-        c.setAttribute('transform', `translate(${f(p.x)} ${f(p.y)}) rotate(${f(Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI)})`)
+  return function frame(t, W, still) {
+    rebuild(W)
+    tractors.forEach((el, i) => {
+      const [x, y] = TRACTOR_SPOTS[i], ph = still ? 0 : Math.sin(t / 2600 + i * 1.7), dir = Math.cos(t / 2600 + i * 1.7) >= 0 ? 1 : -1
+      el.setAttribute('transform', `translate(${f(x + ph * 9)} ${y}) scale(${still ? 1.3 : dir * 1.3} 1.3)`)
+    })
+    for (const el of els) {
+      const k = el.dataset.k, i = +el.dataset.i, n = +el.dataset.n, L = paths[k].len
+      const ph = still ? (i + .5) / n : ((t / PERIOD[k]) + i / n) % 2
+      const fwd = ph < 1, u = fwd ? ph : 2 - ph, s0 = u * L
+      // trip ends: pop money now and then
+      if (!still && (u < .012 || u > .988) && (t - (lastPop[k] || 0)) > 1600) {
+        lastPop[k] = t
+        const p = at(k, u < .5 ? 0 : L)
+        onTrip(k, p.x, p.y)
+      }
+      const cars = k === 'tag' ? [...el.children] : [el.firstElementChild]
+      cars.forEach((c, j) => {
+        const s = s0 - (fwd ? 1 : -1) * j * 21, p = at(k, s), q = at(k, s + (fwd ? 1 : -1))
+        c.setAttribute('transform', `translate(${f(p.x)} ${f(p.y)}) rotate(${f(Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI)}) scale(1.35)`)
       })
     }
-    plane.style.display = st.pj.air.st === 2 ? '' : 'none'
-    if (st.pj.air.st === 2) {
-      const c = reduce ? .2 : (t / 11000) % 1
-      let u, alt, sc = 1, op = 1
-      if (c < .5) { const e = c / .5; u = -AIR.len / 2 + 12 + e * e * (AIR.len - 30); alt = 0 }
+    if (plane) {
+      const c = still ? .2 : (t / 11000) % 1
+      let u, alt = 0, sc = 1, op = 1
+      if (c < .5) { const e = c / .5; u = -AIR.len / 2 + 12 + e * e * (AIR.len - 30) }
       else { const e = (c - .5) / .5; u = AIR.len / 2 - 18 + e * 260; alt = e * 34; sc = 1 + e * .8; op = e > .8 ? (1 - e) * 5 : 1 }
-      const x = AIR.x + ux * u, y = AIR.y + uy * u, rot = AIR.a + 90
+      const x = AIR.x + ux * u, y = AIR.y + uy * u, rot = AIR.a + 90, [shd, body] = plane.children
       shd.setAttribute('transform', `translate(${f(x + alt * .4)} ${f(y + alt * .2)}) rotate(${rot})`)
       body.setAttribute('transform', `translate(${f(x - alt * .3)} ${f(y - alt)}) rotate(${rot}) scale(${f(sc)})`)
       plane.style.opacity = op
     }
-    if (reduce) setTimeout(() => frame(0), 600)
-    else requestAnimationFrame(frame)
   }
-  requestAnimationFrame(frame)
 }

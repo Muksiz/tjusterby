@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="sv">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,49 +7,82 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d3226'/%3E%3Crect x='6' y='9' width='20' height='14' rx='2' fill='%23e4b45c'/%3E%3Cpath d='M6 10l10 8 10-8' fill='none' stroke='%23b8862e' stroke-width='2'/%3E%3C/svg%3E">
 </head>
 <body>
-<header class="hud">
-  <div class="brand">
-    <h1>Tjusterby Tycoon</h1>
-    <p>Tyysteri · Borgå · Sköldvik</p>
-  </div>
-  <div class="stats" id="stats"></div>
-  <button class="next" id="next" type="button">Next month<small id="nextSub">Press N</small></button>
-</header>
 <main class="game">
-  <section class="mapcol">
-    <div class="mapwrap">
-      <div class="mapscroll" id="mapscroll">
-        <svg id="map" viewBox="0 0 1000 690" role="img" aria-label="Illustrated map of Tjusterby, Borgå and Sköldvik">
-          <defs>
-            <linearGradient id="seaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4aa3bd"/><stop offset="1" stop-color="#1f6680"/></linearGradient>
-            <pattern id="rows" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><line x1="0" y1="0" x2="0" y2="5" stroke="rgba(60,40,10,.14)" stroke-width="1.6"/></pattern>
-            <g id="tr"><ellipse cx="2" cy="3" rx="6.5" ry="4.2" fill="rgba(10,40,20,.28)"/><circle r="5.6" fill="currentColor"/><circle cx="-1.6" cy="-1.8" r="2.6" fill="rgba(255,255,255,.16)"/></g>
-            <path id="pl" d="M0-8C.9-8 1.3-6.8 1.3-5.5V-2L8 2V3.6L1.3 1.6V5.2L3.4 6.8V8L0 7.1-3.4 8V6.8L-1.3 5.2V1.6L-8 3.6V2L-1.3-2V-5.5C-1.3-6.8-.9-8 0-8Z"/>
-          </defs>
-          <g id="base"></g>
-          <path id="mpath" fill="none" stroke="none"/>
-          <g id="sites"></g>
-          <g id="anim" pointer-events="none"></g>
-          <g id="labels" pointer-events="none"></g>
-          <g id="pins"></g>
-        </svg>
+  <aside class="panel">
+    <header class="head">
+      <h1>Tjusterby Tycoon</h1>
+      <button id="restart" class="link" type="button">Börja om</button>
+    </header>
+    <div class="goal" id="goal" aria-label="Vägen till flygplatsen"></div>
+
+    <section class="bank">
+      <div class="top">
+        <div>
+          <div class="money" id="money">0 €</div>
+          <div class="rate" id="rate">0 € per sekund</div>
+          <div class="clickv"><b>Klicka på balen</b> <span id="clickv">+1 € per klick</span></div>
+        </div>
+        <button id="bale" type="button" aria-label="Sälj en höbal">
+          <svg viewBox="0 0 120 100" aria-hidden="true">
+            <ellipse cx="60" cy="90" rx="50" ry="8" fill="rgba(0,0,0,.25)"/>
+            <path d="M22 22h76v62H22z" fill="#eef0ec"/>
+            <path d="M22 22h76v14H22z" fill="#fff"/>
+            <path d="M70 22h28v62H70z" fill="#d9ddd6"/>
+            <ellipse cx="98" cy="53" rx="15" ry="31" fill="#cfd4cc"/>
+            <path d="M45 22v62M58 22v62" stroke="#9bbf5b" stroke-width="3"/>
+            <ellipse cx="22" cy="53" rx="15" ry="31" fill="#f7f8f5" stroke="#cfd4cc" stroke-width="2"/>
+            <ellipse cx="22" cy="53" rx="9" ry="19" fill="none" stroke="#dde1da" stroke-width="2"/>
+          </svg>
+          <span class="pops" id="pops" aria-hidden="true"></span>
+        </button>
       </div>
-    </div>
-    <div class="ticker">
-      <h2>Latest from the Tjusterby Tattler</h2>
-      <ol id="log"></ol>
-    </div>
-  </section>
-  <aside>
-    <div class="tabs" role="tablist">
-      <button role="tab" data-tab="proj" id="t-proj">Projects</button>
-      <button role="tab" data-tab="council" id="t-council">Council</button>
-      <button role="tab" data-tab="locals" id="t-locals">Locals</button>
-    </div>
-    <div class="tb" id="panel" role="tabpanel"></div>
+      <div class="pills">
+        <span class="pill" id="inflp" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="5" width="16" height="11" rx="1.5" fill="#e4b45c"/><path d="M2 6l8 6 8-6" fill="none" stroke="#8a6420" stroke-width="1.4"/></svg><b id="infl">0</b> inflytande</span>
+        <span class="pill" id="angp"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 19V8M5 8V2.5M10 8V1.5M15 8V2.5M5 8H15" fill="none" stroke="#ff7a5c" stroke-width="2.2" stroke-linecap="round"/></svg>Ilska<span class="bar"><i id="angbar"></i></span><b id="ang">0 %</b></span>
+      </div>
+      <p class="warn" id="warn" hidden></p>
+    </section>
+
+    <section class="sec" id="polsec" hidden>
+      <h2>Politik</h2>
+      <div class="two">
+        <button class="act" id="kuvert" type="button"><b>Ge ett kuvert</b><span id="kuvertc"></span></button>
+        <button class="act" id="fest" type="button"><b>Korvgrillfest</b><span id="festc"></span></button>
+      </div>
+    </section>
+
+    <section class="sec" id="projsec" hidden>
+      <h2>Projekt</h2>
+      <div id="projects"></div>
+    </section>
+
+    <section class="sec">
+      <h2>Bygg</h2>
+      <div id="shop"></div>
+    </section>
+    <p class="note">En parodi. Platserna är verkliga, alla personer är påhittade.</p>
   </aside>
+
+  <section class="mapbox">
+    <svg id="map" viewBox="0 -40 1000 760" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Karta över Tjusterby, Borgå och Sköldvik">
+      <defs>
+        <linearGradient id="seaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4aa3bd"/><stop offset="1" stop-color="#1f6680"/></linearGradient>
+        <pattern id="rows" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><line x1="0" y1="0" x2="0" y2="5" stroke="rgba(60,40,10,.14)" stroke-width="1.6"/></pattern>
+        <g id="tr"><ellipse cx="2" cy="3" rx="6.5" ry="4.2" fill="rgba(10,40,20,.28)"/><circle r="5.6" fill="currentColor"/><circle cx="-1.6" cy="-1.8" r="2.6" fill="rgba(255,255,255,.16)"/></g>
+        <clipPath id="mapclip"><rect y="-180" width="1000" height="1060"/></clipPath>
+        <path id="pl" d="M0-8C.9-8 1.3-6.8 1.3-5.5V-2L8 2V3.6L1.3 1.6V5.2L3.4 6.8V8L0 7.1-3.4 8V6.8L-1.3 5.2V1.6L-8 3.6V2L-1.3-2V-5.5C-1.3-6.8-.9-8 0-8Z"/>
+      </defs>
+      <rect x="-200" y="-400" width="1400" height="1500" fill="#0a281d"/>
+      <g id="base" clip-path="url(#mapclip)"></g>
+      <g id="routes" visibility="hidden"></g>
+      <g id="sites" clip-path="url(#mapclip)"></g>
+      <g id="anim" pointer-events="none"></g>
+      <g id="labels" pointer-events="none"></g>
+      <g id="mpops" pointer-events="none"></g>
+    </svg>
+    <ol class="news" id="news" aria-live="polite"></ol>
+  </section>
 </main>
-<footer class="foot">A parody. The places are real; every politician, newspaper, envelope and flying squirrel is invented.</footer>
 <div class="ov" id="ov" hidden></div>
 <script type="module" src="/src/main.js"></script>
 </body>
