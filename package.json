@@ -1,0 +1,19 @@
+{
+  "name": "tjusterby-tycoon",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A parody tycoon game: build an airport, Östbanan and data centres in Tjusterby.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^7.1.0"
+  },
+  "dependencies": {
+    "@fontsource/alfa-slab-one": "^5.3.1",
+    "@fontsource/rubik": "^5.3.1"
+  }
+}
