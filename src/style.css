@@ -310,3 +310,7 @@ body.gem .mapbox{background:#1b2026}
 .gods .gbtns{display:flex;gap:8px}
 .gods .gbtns .btn{flex:1;padding:8px 10px}
 .gods .gnote{font-size:13px;color:var(--mut)}
+
+/* the next step towards the airport */
+.nextstep{margin:-6px 0 12px;font-size:13px;color:var(--mut)}
+.nextstep b{color:#e4b45c;font-weight:600}

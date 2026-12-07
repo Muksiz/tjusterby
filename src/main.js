@@ -250,8 +250,31 @@ function structure() {
   $('#goal').innerHTML = `<span class="gl">${S.gemOn ? 'Mål: gem' : 'Mål: flygplatsen'}</span><span class="steps">` + steps.map(([k, on], i) =>
     `${i ? '<i class="ln"></i>' : ''}<span class="gs${on ? ' on' : ''}${i === steps.length - 1 ? ' end' : ''}${k === 'fork' ? ' q' : ''}"${k === 'fork' ? ' title="Vägskäl: Östbanan eller Googol"' : ''}>${ICONS[k]}</span>`).join('') + '</span>'
 }
+// "Nästa steg": what to do to get on towards the airport (before the fork, and on Östbanan; Googol has its own pace)
+const ST = n => n === 1 ? 'ett tåg' : `${n} tåg`
+const RAIL_STEPS = [['p_pendel', 3], ['p_station', 6], ['p_godstag', 10], ['p_dubbel', 14], ['p_snabb', 20]]
+function nextStep() {
+  if (S.won || S.lost || S.jailed || S.gemOn || S.route === 'googol') return null
+  const P = id => PROJECTS.find(p => p.id === id), shown = id => visibleProjects(S).some(p => p.id === id)
+  if (!S.route) {
+    if (!S.done.p_lastbil) return shown('p_lastbil') ? 'Köp projektet <b>Åkeri i Kullo</b> för att få lastbilar.' : `Sälj hö för ${eur(Math.max(0, 90 - S.earned))} till, så kan du öppna ett åkeri.`
+    if (!S.done.p_buss) return shown('p_buss') ? 'Köp <b>Busstillstånd</b> (kräver inflytande: ge ett kuvert).' : `Köp ${S.own.lastbil ? 'en lastbil till' : 'två lastbilar'}, så söker du busstillstånd.`
+    if (S.own.buss < 2) return `Köp ${S.own.buss ? 'en buss till' : 'två bussar'}, så kommer du till vägskälet.`
+    return 'Välj väg i <b>Vägskäl</b>: Östbanan mot flygplatsen, eller Googol.'
+  }
+  for (const [id, n] of RAIL_STEPS) {
+    if (S.done[id]) continue
+    if (shown(id)) return `Köp projektet <b>${P(id).n}</b>.`
+    return `Köp ${ST(n - S.own.tag)} till, så kan du köpa <b>${P(id).n}</b>.`
+  }
+  const air = PROJECTS.find(p => (p.air || p.win) && !S.done[p.id])
+  return air ? `Bygg vidare på flygplatsen: <b>${air.n}</b>.` : null
+}
 function update() {
   structure()
+  const ns = nextStep()
+  $('#nextstep').hidden = !ns
+  if (ns && $('#nextstep').innerHTML !== `Nästa steg: ${ns}`) $('#nextstep').innerHTML = `Nästa steg: ${ns}`
   if (S.gemOn) {
     $('#money').textContent = gem(S.gem)
     $('#rate').textContent = `${num(gemRate(S))} gem per sekund`
