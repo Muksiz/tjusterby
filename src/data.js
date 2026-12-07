@@ -12,19 +12,17 @@ export const RIVER_DEFS = [
 export const E18 = OSM_ROADS.e18
 // r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, r2: Sköldvik road (148),
 // r3: Pellingevägen, r4: Lovisavägen, r5: Kungsvägen Tjusterby–Borgå, r6: Mäntsälävägen,
-// r7: Tolkisvägen, r8: Emsalövägen, r9: Hindhårsvägen (1531 on west of Tjusterby, past Hindhår to Hagalund),
-// r10: Jackarbyvägen (road 1571, from Borgå east past Kreppelby and Jackarby),
-// r11: Mannerheimsvägen (170, from Kungsporten over the E18 to the old Helsinki road at Näse)
+// r7: Tolkisvägen, r8: Emsalövägen, r9: Västra Mannerheimleden (55) from Kungsporten under the E18 into Borgå,
+// r10: Hindhårsvägen (1531 on west of Tjusterby, past Hindhår to Hagalund),
+// r11: Jackarbyvägen (road 1571, from Borgå east past Kreppelby and Jackarby)
 // (Borgnäsvägen, 1492 north-west from Hindhår, is left out: the airport is built over where it would run)
 // Jackarbyvägen is not in the OpenStreetMap extract: traced from a map, so it is approximate
 export const JACKARBY = [[686, 74], [712, 64], [740, 62], [772, 74], [790, 96], [800, 120], [816, 133], [840, 138], [864, 135], [882, 121],
   [896, 100], [906, 78], [914, 56], [924, 36], [936, 16], [952, 2], [968, -8], [982, -12], [1000, -12], [1018, -11], [1042, -8], [1066, -6], [1092, -2], [1116, 2], [1140, 5]]
-// traced by hand from a map, like Jackarbyvägen
-export const MANNERHEIM = [[547, 135], [532, 134], [516, 133], [500, 131], [488, 127], [482, 123]]
 export const ROADS = [
   OSM_ROADS.r0, OSM_ROADS.r1, OSM_ROADS.r2, OSM_ROADS.r3, OSM_ROADS.r4,
-  OSM_ROADS.r5.filter(([x]) => x > 330), OSM_ROADS.r6, OSM_ROADS.r7, OSM_ROADS.r8,
-  OSM_ROADS.r5.filter(([x]) => x <= 333), JACKARBY, MANNERHEIM,
+  OSM_ROADS.r5.filter(([x]) => x > 330), OSM_ROADS.r6, OSM_ROADS.r7, OSM_ROADS.r8, OSM_ROADS.r9,
+  OSM_ROADS.r5.filter(([x]) => x <= 333), JACKARBY,
 ]
 // Kreppelby, by Jackarbyvägen: where the skyscrapers of the metropolis go (the side quest)
 export const KREPPELBY = [972, -42]
@@ -38,6 +36,12 @@ export const AIR = { x: 190, y: 12, len: 190, a: 0 }
 // sounds narrower than the terrain grid can show, carved as water `w` units either side of the line:
 // the strait between Svinö and Kråkö
 export const SOUNDS = [{ pts: [[612, 270], [619, 277], [626, 284], [633, 290], [642, 295]], w: 4.5 }]
+
+// road signs by the roads: [text, x, z, facing (radians), kind]; kind 'e18' is the green motorway shield
+export const SIGNS = [
+  ['E18', 150, 430, .3, 'e18'], ['E18', 470, 178, .2, 'e18'],
+  ['Porvoo\nBorgå', 296, 298, .2, 'place'], ['Kilpilahti\nSköldvik', 168, 412, -.2, 'place'], ['Tjusterby\nTyysteri', 348, 222, -.1, 'place'],
+]
 
 export const LABELS = [
   ['Borgå', 640, 52, 'big', 'start'], ['Porvoo', 641, 69, 'sub', 'start'],

@@ -48,8 +48,8 @@ Three layers, with data flowing one way:
      `busyTrains` off passenger income until delivery; the map runs that many trains as freight (`setFreight`).
      `bun run sim 4 ostbanan nocontracts` plays without taking any.
    - Kreppelby (`p_hk` the headquarters, then `p_krep1`–`p_krep4`, `krepBuilt`): the side quest; `fx.all` multiplies all income (`allMul`).
-   - Jackarbyvägen and Mannerheimsvägen (`JACKARBY`, `MANNERHEIM` in `data.js`) are not in the OSM extract: they
-     were traced by hand from a map. The Kullo interchange (four ramps, `L.ramps`) is built in `land.js`; trucks go out on `ramp1` and home on `ramp3`.
+   - Jackarbyvägen (`JACKARBY` in `data.js`, r11) is not in the OSM extract: it was traced by hand from a map.
+     The Kullo interchange (four ramps, `L.ramps`) is built in `land.js`; trucks go out on `ramp1` and home on `ramp3`.
    - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with
      `note(S.paper, …)` as they happen and calls `publish()` every few minutes (and for extra editions);
      `publish` turns `S.paper.since` and the state into an edition object, which `main.js` draws.
@@ -81,7 +81,7 @@ After moving a site, check it isn't in water or on a road or the rail (`L.sdf`, 
 Roads: `land.js` carries a road end that stops near another road on to meet it, and makes every junction a T
 (`L.junctions`): one road runs through (`ONE_ROAD` names roads that are one road in two pieces), every other road is
 bent to arrive at a right angle and stops at its edge, and a crossing road becomes two arms (a point marked `.gap`
-is not drawn across). `infra.js` breaks the through road's edge line where each arm joins. The E18 goes over r0, r4 and r11 on
+is not drawn across). `infra.js` breaks the through road's edge line where each arm joins. The E18 goes over r0, r2, r4 and r9 on
 viaducts (`overCross`); a road crossing it anywhere else meets it at grade. Keep junctions off bridges.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
@@ -92,5 +92,5 @@ in `api.project`) in `src/world/`.
 
 - All player-facing text is Swedish. Places are real; people, newspapers and companies are invented.
 - Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
-- Commit and push straight to `main`: no feature branches or pull requests.
+- Never commit to `main`: there are other developers now. Work on a feature branch and open a pull request.
 - Fonts are self-hosted via `@fontsource`; the build must make no external requests.

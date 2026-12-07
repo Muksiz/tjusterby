@@ -1,9 +1,9 @@
 // The shape of the land: distance fields, heights, fields and sites. No three.js here.
-import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY } from '../data.js'
+import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY, SIGNS } from '../data.js'
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings, dLine } from './geo.js'
 
 // ---------- sites (map units) ----------
-const ONE_ROAD = [['r5', 'r9'], ['r5', 'r11']]
+const ONE_ROAD = [['r5', 'r10'], ['r5', 'r9']]
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
 // TJ: the middle of Tjusterby (bales, tractors, press beacons)
 export const TJ = [296, 204]
@@ -12,6 +12,8 @@ export const SITES = {
   busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
   // Borgå station on Östbanan; its building faces the town to the north
   borgaSt: [700, 150],
+  // the big SKÖLDVIK OLJERAFFINADERI sign by the Sköldvik road
+  refSign: [214, 512],
   // Kungsporten (Kuninkaanportti): the shopping area where the E18 meets Kungsvägen, west of Borgå
   kungsporten: [452, 157],
   // Kreppelby station on Östbanan, south of the line (Jackarbyvägen runs close by on the north side)
@@ -84,6 +86,59 @@ function fillRings(rings, hit) {
 }
 const ringPts = R => Array.from({ length: R.length / 2 + 1 }, (_, i) => [R[(i * 2) % R.length], R[(i * 2 + 1) % R.length]])
 
+// Make road ends meet the roads they join. The simplified OSM lines often stop near another road's end (all such
+// ends meet in one point, as at the Kungsporten roundabout), run a little past the road they meet (cut them where
+// they cross it), or stop just short of it (carry them on to it). Ends at the board edge stay where they are.
+// Everything is worked out on the original lines, so the order of the roads doesn't matter.
+function tidyEnds(roads) {
+  const inside = ([x, z]) => x > BOARD.x0 + 2 && x < BOARD.x1 - 2 && z > BOARD.z0 + 2 && z < BOARD.z1 - 2
+  // each end with its line running towards it (the end is last); keep: how many points stay, to: the new end
+  const ends = []
+  for (const r of roads) for (const atStart of [true, false]) {
+    const line = atStart ? r.line.slice().reverse() : r.line
+    if (inside(line.at(-1))) ends.push({ r, atStart, line, end: line.at(-1), keep: line.length, to: null })
+  }
+  // ends close to each other meet halfway
+  for (const e of ends) {
+    if (e.to) continue
+    const group = ends.filter(f => f.r !== e.r && !f.to && Math.hypot(f.end[0] - e.end[0], f.end[1] - e.end[1]) < 6)
+    if (!group.length) continue
+    group.push(e)
+    const c = [group.reduce((s, f) => s + f.end[0], 0) / group.length, group.reduce((s, f) => s + f.end[1], 0) / group.length]
+    for (const f of group) f.to = c
+  }
+  for (const e of ends) {
+    if (e.to) continue
+    // does the last 10 units cross another road? then the road ends there (at the crossing farthest from the end,
+    // so the whole stub goes)
+    const { line } = e
+    let k = line.length - 1, len = 0
+    while (k > 0 && len < 10) { len += Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]); k-- }
+    for (const o of roads) {
+      if (o === e.r) continue
+      for (let j = k + 1; j < line.length; j++) {
+        const [p] = crossings([line[j - 1], line[j]], o.line)
+        if (p && j < e.keep) { e.keep = j; e.to = p }
+      }
+    }
+    if (e.to) continue
+    // otherwise carried on to the nearest point of a road just ahead
+    let best = 6
+    for (const o of roads) {
+      if (o === e.r) continue
+      for (const q of o.line) { const d = Math.hypot(q[0] - e.end[0], q[1] - e.end[1]); if (d > .3 && d < best) { best = d; e.to = q.slice() } }
+    }
+  }
+  for (const r of roads) {
+    const [s, t] = [true, false].map(atStart => ends.find(e => e.r === r && e.atStart === atStart && e.to))
+    // keep counts points from the far end of the line, so: drop the first n - s.keep and the last n - t.keep
+    const n = r.line.length, line = r.line.slice(s ? n - s.keep : 0, t ? t.keep : n)
+    if (s) line.unshift(s.to)
+    if (t) line.push(t.to)
+    r.line = line
+  }
+}
+
 export function buildLand() {
   const noise = makeNoise(7), noise2 = makeNoise(23)
 
@@ -101,6 +156,8 @@ export function buildLand() {
   for (const r of riverLines) stamp(river, dense(r.line), 60, -r.narrow)
 
   const roads = ROAD_DEFS.map(r => ({ ...r, line: clipToBoard(sampleCurve(r.pts, 1.5), -4) }))
+  // first the OSM line ends are tidied (tidyEnds), then trimmed, carried on and made into T junctions
+  tidyEnds(roads)
   const onBoard = ([x, z]) => x > BOARD.x0 + 3 && x < BOARD.x1 - 3 && z > BOARD.z0 + 3 && z < BOARD.z1 - 3
   // a road whose end runs on top of another road (Tolkisvägen over the start of Emsalövägen) stops where it joins it
   const nearOther = (r, p, d) => roads.some(o => o !== r && o.line.some(q => Math.abs(q[0] - p[0]) < d && Math.hypot(q[0] - p[0], q[1] - p[1]) < d))
@@ -157,8 +214,8 @@ export function buildLand() {
   }
 
   // ---------- junctions: every one a T ----------
-  // pairs of roads that are one road in two pieces: Kungsvägen (r5) goes on as Hindhårsvägen (r9) at Tjusterby,
-  // and as Mannerheimsvägen (r11) at Kungsporten
+  // pairs of roads that are one road in two pieces: Kungsvägen (r5) goes on as Hindhårsvägen (r10) at Tjusterby,
+  // and as Västra Mannerheimleden (r9) at Kungsporten
   // One road runs straight through. Every other road is bent to arrive at a right angle and stops at the through
   // road's edge; a road that crosses becomes two such arms, one from each side (the line stays whole for the
   // traffic, and the point marked .gap tells the map not to draw the stretch across). The map breaks the through
@@ -348,12 +405,12 @@ export function buildLand() {
     // high enough that the deck clears Östbanan's overhead wires and masts
     return 9.4 * m
   }
-  // the E18 crosses the old Helsinki road (r0) right where both climb over Östbanan and Svartsån, so there it
-  // goes on up, over r0 and its bridge, on a viaduct of its own (no embankment: the terrain only follows lift)
-  // the same goes where it crosses Lovisavägen (r4) north of Borgå and Mannerheimsvägen (r11) at Kungsporten
+  // Where the E18 crosses another road it goes over it on a viaduct of its own, as in reality (no embankment: the
+  // terrain only follows lift): the old Helsinki road (r0, right where both climb over Östbanan and Svartsån),
+  // Lovisavägen (r4), Västra Mannerheimleden (r9), and the Sköldvik road (r2) at Kullo, where the trucks have
+  // their ramps (see the interchange below)
   const e18Line = roads.find(r => r.id === 'e18').line
-  // and at Kullo, over the Sköldvik road (r2), where the trucks have an on-ramp (see ramp below)
-  const overCross = ['r0', 'r2', 'r4', 'r11'].flatMap(id => crossings(e18Line, roads.find(r => r.id === id).line))
+  const overCross = ['r0', 'r2', 'r4', 'r9'].flatMap(id => crossings(e18Line, roads.find(r => r.id === id).line))
   const over = (x, z) => {
     let m = 0
     for (const [cx, cz] of overCross) { const d = Math.hypot(x - cx, z - cz); if (d < 75) m = Math.max(m, 1 - smooth(20, 75, d)) }
@@ -481,6 +538,11 @@ export function buildLand() {
   }
   const isWater = (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6
   const builtUp = (x, z) => Math.hypot(x - KREPPELBY[0], z - KREPPELBY[1]) < 30 || inPoly(x, z, BORGA) || inPoly(x, z, REF) || (x > TJ[0] - 50 && x < TJ[0] + 40 && z > TJ[1] - 54 && z < TJ[1] + 36)
+  // road signs, nudged off the carriageway and the rail (trees keep clear of them: see planTrees)
+  const signs = SIGNS.map(([text, x, z, a, kind]) => {
+    for (let k = 0; k < 40 && (roadD(x, z) < 2.5 || railD(x, z) < 9); k++) { x += Math.cos(k * 2.4) * k * .6; z += Math.sin(k * 2.4) * k * .6 }
+    return { text, x, z, a, kind }
+  })
   const nearSite = (x, z, pad = 0) => {
     if (airW(x, z) > .02) return true
     for (const p of pads) if (Math.hypot(x - p.x, z - p.z) < p.r + 6 + pad) return true
@@ -510,6 +572,6 @@ export function buildLand() {
   return {
     junctions, ramps, rampEnd, e18Line,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, isWater, builtUp, nearSite, padW, airH, farm,
-    fields, inField, roads, railLine, riverLines, noise,
+    fields, inField, roads, railLine, riverLines, noise, signs,
   }
 }

@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BOARD, rng } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh } from './kit.js'
+import { SITES } from './land.js'
 
 export const wind = { value: 0 }
 function swaying(mat) {
@@ -22,12 +23,16 @@ function swaying(mat) {
 // Where the forests are (also used to darken the ground under them)
 export function planTrees(L) {
   const r = rng(17), trees = [], clusters = []
+  // the signs stay in view: [x, z, radius] with no trees
+  const clear = [...L.signs.map(g => [g.x, g.z, 10]), [...SITES.refSign, 14]]
   const ok = (x, z) => x > BOARD.x0 + 3 && x < BOARD.x1 - 3 && z > BOARD.z0 + 3 && z < BOARD.z1 - 3 &&
     L.sdf(x, z) > 3 && L.riverD(x, z) > 8 && !L.builtUp(x, z) && L.roadD(x, z) > 2.5 && L.railD(x, z) > 9 && !L.nearSite(x, z, 4) && !L.inField(x, z, 2)
   const add = (x, z, isl) => {
     const t = r()
     const kind = isl ? (t < .6 ? 1 : 0) : t < .52 ? 0 : t < .74 ? 1 : 2 // 0 spruce, 1 pine, 2 birch
-    trees.push({ x, z, kind, s: r.range(.75, 1.3), a: r() * 6.28 })
+    const s = r.range(.75, 1.3), a = r() * 6.28
+    // not in front of a sign (checked after the dice, so the rest of the forest stays where it was)
+    if (!clear.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr)) trees.push({ x, z, kind, s, a })
   }
   // forest wherever the real map has no farmland (and on the islands)
   for (let i = 0; i < 900; i++) {
