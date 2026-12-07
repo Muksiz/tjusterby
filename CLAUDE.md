@@ -1,0 +1,58 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Tjusterby Tycoon: a short incremental parody game, in Swedish, with a three.js diorama map. Plain
+JavaScript (ES modules) built with Vite. README.md describes the game, both endings and the file layout.
+
+## Commands
+
+```sh
+bun install
+bun run dev                        # Vite dev server
+bun run build                      # production build into dist/
+bun run preview                    # serve the build
+bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
+```
+
+There are no tests and no linter. `bun run sim` is how balance changes are checked: both routes
+should finish in about 30 minutes (e.g. `bun run sim 4 ostbanan` and `bun run sim 4 googol`).
+
+## Architecture
+
+Three layers, with data flowing one way:
+
+1. **`src/game.js`: pure rules.** All numbers and logic, no DOM and no three.js. Game state `S` is a
+   plain JSON object (created by `fresh()`) that functions such as `tick`, `click`, `buy`, `project`,
+   `bribe`, `party` and `aiStep` mutate in place. `scripts/sim.js` drives these same functions, so
+   anything the simulator needs must stay in this file.
+   - `BUILD` is the buildings; `PROJECTS` the one-off upgrades, each with a `when(S)` visibility test
+     and an `fx` object (`mul`, `click`, `ang`, `infl`, `kuvert`, `lobby`, `clickPct`; see the
+     comment above `PROJECTS`). A project with `fork` picks the route (`S.route`: `ostbanan` or `googol`).
+   - Once `S.gemOn` (GEM-1 switched on), normal income and purchases stop and `GEM_PROJECTS`,
+     `gemRate`, `aiStep` and `S.stage` take over.
+2. **`src/main.js`: UI.** Panel, clicker, news ticker, endings, and save/load to `localStorage`
+   (`SAVE = 'tjusterby-idle-v2'`; changing the shape of `S` incompatibly means bumping this key or
+   migrating in `load`). It loads the 3D world lazily with `import('./world/index.js')`, so three.js
+   lives in its own chunk and the game still runs without WebGL. `worldState()` maps `S` to a
+   flat description of what the map should show and passes it to `world.sync()`; `tip()` holds the
+   hover texts for map objects.
+3. **`src/world/`: the diorama.** `index.js` builds the scene and returns the API `main.js` uses
+   (`sync`, `pop`, `flyTo`, `kuvert`, `party`, `spawnGolden`, `buildAirport`, `endGem`, `project`,
+   …). `api.project(id)` maps project ids to the map site where a beacon appears.
+   `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
+   the other modules build meshes from them.
+
+Coordinates: map units are world units. Map x is world x, map y is world z (north is −z), height
+is world y. `src/data.js` holds the map geography and labels; `geo.js` holds `BOARD` and helpers
+such as the seeded `rng`.
+
+Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
+text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site
+in `api.project`) in `src/world/`.
+
+## Conventions
+
+- All player-facing text is Swedish. Places are real; people, newspapers and companies are invented.
+- Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
+- Fonts are self-hosted via `@fontsource`; the build must make no external requests.
