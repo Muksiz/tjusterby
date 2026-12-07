@@ -344,8 +344,9 @@ export function buildLand() {
   for (const r of roads) for (const p of crossings(r.line, railLine)) if (!railCross.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 6)) railCross.push(p)
   const lift = (x, z) => {
     let m = 0
-    for (const [cx, cz] of railCross) { const d = Math.hypot(x - cx, z - cz); if (d < 58) m = Math.max(m, 1 - smooth(18, 58, d)) }
-    return 6.2 * m
+    for (const [cx, cz] of railCross) { const d = Math.hypot(x - cx, z - cz); if (d < 80) m = Math.max(m, 1 - smooth(20, 80, d)) }
+    // high enough that the deck clears Östbanan's overhead wires and masts
+    return 9.4 * m
   }
   // the E18 crosses the old Helsinki road (r0) right where both climb over Östbanan and Svartsån, so there it
   // goes on up, over r0 and its bridge, on a viaduct of its own (no embankment: the terrain only follows lift)
@@ -366,7 +367,7 @@ export function buildLand() {
   // ramp, from the road's edge (like a T junction) to the E18's lane on that side. Traffic towards Borgå drives on
   // the depot side: it leaves before the viaduct and joins after it; traffic towards Helsingfors the other way round.
   // A ramp's height runs smoothly from the road it leaves to the E18, and it is level with the E18 alongside it.
-  const ramps = []
+  const ramps = [], rampEnd = 3.2 // the merge lane ends over the E18's outer lane, its edge on the road's edge
   {
     const r2 = roads.find(r => r.id === 'r2'), C = crossings(e18Line, r2.line)[0], e = roads.find(r => r.kind === 'e18')
     // walk along a line from its point nearest C, the way that leads towards `to`, for `len` units
@@ -378,25 +379,45 @@ export function buildLand() {
       let s = 0
       while (s < len && i + step > 0 && i + step < line.length - 1) { s += Math.hypot(line[i + step][0] - line[i][0], line[i + step][1] - line[i][1]); i += step }
       const a = line[i - step], b = line[i + step], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-      return { p: line[i], t: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }
+      return { p: line[i], t: [(b[0] - a[0]) / l, (b[1] - a[1]) / l], i, step }
     }
     const r2Ends = { depot: SITES.depot, far: r2.line[0] }, e18Ends = { borga: [560, 40], hfors: e18Line[e18Line.length - 1] }
-    if (C) for (const [id, r2To, e18To, len] of [['ramp1', 'depot', 'borga', 80], ['ramp2', 'depot', 'hfors', 70], ['ramp3', 'far', 'borga', 70], ['ramp4', 'far', 'hfors', 70]]) {
+    if (C) for (const [id, r2To, e18To, len] of [['ramp1', 'depot', 'borga', 100], ['ramp2', 'depot', 'hfors', 95], ['ramp3', 'far', 'borga', 95], ['ramp4', 'far', 'hfors', 95]]) {
       const A = walk(r2.line, r2Ends[r2To], 24), Bm = walk(e18Line, e18Ends[e18To], len)
-      // which side of the E18 this corner is on, and the lane there (3.1 out from the middle)
-      const nB = [-Bm.t[1], Bm.t[0]], sideB = Math.sign((A.p[0] - Bm.p[0]) * nB[0] + (A.p[1] - Bm.p[1]) * nB[1]) || 1
-      const B = [Bm.p[0] + nB[0] * sideB * (e.w / 2 - 2.4), Bm.p[1] + nB[1] * sideB * (e.w / 2 - 2.4)]
-      const nA = [-A.t[1], A.t[0]], side = Math.sign((B[0] - A.p[0]) * nA[0] + (B[1] - A.p[1]) * nA[1]) || 1
+      // which side of the E18 this corner is on
+      // the last stretch follows the E18 itself, as a merge (or exit) lane: it starts just outside the road's edge and
+      // narrows in to the outer lane, so it never cuts across a curve of the E18 onto the inner or oncoming lanes
+      const nAt = k => {
+        const a = e18Line[Math.max(0, k - 1)], b = e18Line[Math.min(e18Line.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+        return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
+      }
+      // (judged where the ramp leaves the Sköldvik road: the E18 curves, so a point far along it can't tell)
+      let iA = 0, dA = 1e9
+      e18Line.forEach((p, q) => { const d = Math.hypot(p[0] - A.p[0], p[1] - A.p[1]); if (d < dA) { dA = d; iA = q } })
+      const nIA = nAt(iA), sideB = Math.sign((A.p[0] - e18Line[iA][0]) * nIA[0] + (A.p[1] - e18Line[iA][1]) * nIA[1]) || 1
+      const merge = []
+      let back = 0, k = Bm.i
+      while (back < 42 && k - Bm.step > 0 && k - Bm.step < e18Line.length - 1) { back += Math.hypot(e18Line[k - Bm.step][0] - e18Line[k][0], e18Line[k - Bm.step][1] - e18Line[k][1]); k -= Bm.step }
+      const ks = []
+      for (let q = k; q !== Bm.i + Bm.step; q += Bm.step) ks.push(q)
+      ks.forEach((q, m) => {
+        const u = m / (ks.length - 1), o = lerp(e.w / 2 + 3.4, rampEnd, smooth(0, 1, u)), n = nAt(q)
+        merge.push([e18Line[q][0] + n[0] * sideB * o, e18Line[q][1] + n[1] * sideB * o])
+      })
+      const B = merge[merge.length - 1], M0 = merge[0]
+      const tm = [merge[1][0] - M0[0], merge[1][1] - M0[1]], tl = Math.hypot(...tm) || 1
+      const nA = [-A.t[1], A.t[0]], side = Math.sign((M0[0] - A.p[0]) * nA[0] + (M0[1] - A.p[1]) * nA[1]) || 1
       const E = [A.p[0] + nA[0] * side * r2.w / 2, A.p[1] + nA[1] * side * r2.w / 2]
       junctions.push({ x: A.p[0], z: A.p[1], tw: r2.w, thr: ['r2'], branches: [{ x: A.p[0], z: A.p[1], t: A.t, n: nA, side, id: 'r2', w: 4.6 }] })
       // a short straight stub square off the road first, so the junction doesn't end in a sharp wedge
       const S0 = [E[0] + nA[0] * side * 9, E[1] + nA[1] * side * 9]
-      const c1 = [S0[0] + nA[0] * side * 14, S0[1] + nA[1] * side * 14], c2 = [B[0] - Bm.t[0] * 40, B[1] - Bm.t[1] * 40]
+      const c1 = [S0[0] + nA[0] * side * 14, S0[1] + nA[1] * side * 14], c2 = [M0[0] - tm[0] / tl * 22, M0[1] - tm[1] / tl * 22]
       const line = [E, [(E[0] + S0[0]) / 2, (E[1] + S0[1]) / 2]]
-      for (let k = 0; k <= 60; k++) {
-        const u = k / 60, v = 1 - u
-        line.push([v * v * v * S0[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * B[0], v * v * v * S0[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * B[1]])
+      for (let k = 0; k < 40; k++) {
+        const u = k / 40, v = 1 - u
+        line.push([v * v * v * S0[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * M0[0], v * v * v * S0[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * M0[1]])
       }
+      line.push(...merge)
       const s = [0]
       for (let k = 1; k < line.length; k++) s.push(s[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]))
       // on-ramps (towards Borgå on the depot side, towards Helsingfors on the far side) run E -> B, off-ramps B -> E
@@ -487,7 +508,7 @@ export function buildLand() {
   })
 
   return {
-    junctions, ramps, e18Line,
+    junctions, ramps, rampEnd, e18Line,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, isWater, builtUp, nearSite, padW, airH, farm,
     fields, inField, roads, railLine, riverLines, noise,
   }

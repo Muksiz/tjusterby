@@ -1,7 +1,7 @@
 // Roads, the E18, Östbanan (double track, built progressively), bridges, catenary, signs, routes.
 import * as THREE from 'three'
 import { RAIL } from '../data.js'
-import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine } from './geo.js'
+import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth } from './geo.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh } from './kit.js'
 import { SITES } from './land.js'
 
@@ -244,12 +244,23 @@ export function buildRoads(L, scene) {
   const routes = {}
   const route = (pieces) => {
     const pts = [], lane = [], ids = []
-    for (const [id, a, b, ln] of pieces) {
-      const P = a ? slicePolyline(out[id], a, b) : out[id]
-      for (const p of P) { pts.push(p); lane.push(ln); ids.push(id) }
+    // ln: the lane offset; from / to: a lane to ease in from at the piece's start, or out to at its end
+    for (const [id, a, b, ln, from, to] of pieces) {
+      const P = a ? slicePolyline(out[id], a, b) : out[id], n = P.length
+      P.forEach((p, i) => {
+        let v = ln
+        if (from != null) v = lerp(from, v, smooth(0, 14, i))
+        if (to != null) v = lerp(to, v, smooth(0, 14, n - 1 - i))
+        pts.push(p); lane.push(v); ids.push(id)
+      })
     }
-    // smooth lane changes at the joins
-    const sm = lane.map((_, i) => { let s = 0, n = 0; for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined) { s += v; n++ } } return s / n })
+    // smooth lane changes at the joins, but not into or out of the E18: lanes there count from its middle, so
+    // blending them with a ramp's would swing a truck across the carriageway
+    const sm = lane.map((_, i) => {
+      let s = 0, n = 0
+      for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined && (ids[i + k] === ids[i] || (ids[i] !== 'e18' && ids[i + k] !== 'e18'))) { s += v; n++ } }
+      return s / n
+    })
     // each piece at its own road's height (the trucks climb the ramp onto the E18 viaduct at Kullo)
     const path = new Path(pts, null)
     for (let i = 0; i < pts.length; i++) path.y[i] = L.roadY(pts[i][0], pts[i][1], ids[i])
@@ -261,9 +272,10 @@ export function buildRoads(L, scene) {
   const r1Jn = meet(out.r1, out.r0)
   // out by the on-ramp towards Borgå, home by the off-ramp for traffic from Borgå (under the viaduct to the depot)
   const R = Object.fromEntries(L.ramps.map(r => [r.id, r]))
+  const RAMP_END = L.rampEnd // where a ramp's merge lane ends, out from the E18's middle
   if (R.ramp1 && R.ramp3) {
-    routes.lastbil = route([['r2', SITES.depot, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, [560, 40], 4]])
-    routes.lastbilHem = route([['e18', [560, 40], R.ramp3.B, 4], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, SITES.depot, 1.3]])
+    routes.lastbil = route([['r2', SITES.depot, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, [560, 40], 4, RAMP_END]])
+    routes.lastbilHem = route([['e18', [560, 40], R.ramp3.B, 4, null, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, SITES.depot, 1.3]])
     routes.lastbilHem.e18 = true
   } else routes.lastbil = route([['r2', SITES.depot, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), [560, 40], 4]])
   routes.lastbil.e18 = true
@@ -305,6 +317,8 @@ export function buildRail(L, scene) {
   const masts = [], mastIdx = []
   for (let k = 6; k < S.length; k += 17) {
     const p = S[k]
+    // no mast on a road, under a bridge or in the way of one: the wires run on under the bridge on their own
+    if ([-6.4, -3.2, 0, 3.2, 6.4].some(o => L.roadD(p.x + p.rx * o, p.z + p.rz * o) < 6)) continue
     masts.push({ x: p.x, y: p.y - .6, z: p.z, ry: -Math.atan2(-p.rx, p.rz) })
     mastIdx.push(k)
   }
