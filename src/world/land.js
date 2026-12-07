@@ -1,6 +1,6 @@
 // The shape of the land: distance fields, heights, fields and sites. No three.js here.
 import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY } from '../data.js'
-import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings } from './geo.js'
+import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings, dLine } from './geo.js'
 
 // ---------- sites (map units) ----------
 const ONE_ROAD = [['r5', 'r9'], ['r5', 'r11']]
@@ -155,21 +155,37 @@ export function buildLand() {
     }
     // the direction of travel at l[k] towards the junction end (step: +1 when the end is at the start)
     const dirAt = (l, k, step) => { const a = l[Math.max(0, Math.min(l.length - 1, k + step * 2))], b = l[Math.max(0, Math.min(l.length - 1, k - step * 2))]; return unit(b[0] - a[0], b[1] - a[1]) }
-    // nearest point on the through road(s) to q, with the road's direction there
-    const onThrough = (lines, q) => {
-      let best = null, bd = 1e9
+    // the point on the through road(s) that q is straight out from (at a right angle to the road there), the
+    // nearest such; failing that, simply the nearest point. With the road's direction there.
+    // (only near ref, the junction itself, so a T does not slide off along the road, onto a bridge say)
+    // and never on a river bridge: a T wants dry ground under it
+    const riverPts = RIVER_DEFS.map(r => sampleCurve(r.pts, 3))
+    const onBridge = p => riverPts.some(R => Math.abs(R[0][0] - p[0]) < 4000 && dLine(p[0], p[1], R) < 12)
+    const onThrough = (lines, q, ref = null) => {
+      let best = null, bd = 1e9, near = null, nd = 1e9
+      for (const { id, line } of lines) line.forEach((p, i) => {
+        if (onBridge(p)) return
+        const a = line[Math.max(0, i - 2)], b = line[Math.min(line.length - 1, i + 2)], t = unit(b[0] - a[0], b[1] - a[1])
+        const d = dist(p, q), o = unit(q[0] - p[0], q[1] - p[1])
+        if (d < nd) { nd = d; near = { p, t, id, d } }
+        if (Math.abs(o[0] * t[0] + o[1] * t[1]) < .2 && d < bd && (!ref || dist(p, ref) < 12)) { bd = d; best = { p, t, id, d } }
+      })
+      return best && best.d < nd * 1.6 ? best : near ?? onThroughAny(lines, q)
+    }
+    const onThroughAny = (lines, q) => {
+      let near = null, nd = 1e9
       for (const { id, line } of lines) line.forEach((p, i) => {
         const d = dist(p, q)
-        if (d < bd) { bd = d; const a = line[Math.max(0, i - 3)], b = line[Math.min(line.length - 1, i + 3)]; best = { p, t: unit(b[0] - a[0], b[1] - a[1]), id, d } }
+        if (d < nd) { const a = line[Math.max(0, i - 2)], b = line[Math.min(line.length - 1, i + 2)]; nd = d; near = { p, t: unit(b[0] - a[0], b[1] - a[1]), id, d } }
       })
-      return best
+      return near
     }
     // walk an arm back from its junction end (i = index of the end, step = +1 or -1) until it is clear of the
     // through road, and return the new last stretch, from the last point kept to the through road's edge
     const arm = (l, i, step, lines, tw, rc) => {
       let k = i, n = 0
       while (k + step >= 0 && k + step < l.length && n++ < 80 && (dist(l[k], [l[i][0], l[i][1]]) < rc || onThrough(lines, l[k]).d < tw / 2 + 13)) k += step
-      const K = l[k], T = onThrough(lines, K), nn = [-T.t[1], T.t[0]]
+      const K = l[k], T = onThrough(lines, K, l[i]), nn = [-T.t[1], T.t[0]]
       const side = Math.sign((K[0] - T.p[0]) * nn[0] + (K[1] - T.p[1]) * nn[1]) || 1
       const E = [T.p[0] + nn[0] * side * tw / 2, T.p[1] + nn[1] * side * tw / 2]
       return { k, path: approachTo(K, E, [nn[0] * side, nn[1] * side], dirAt(l, k, step)), branch: { x: T.p[0], z: T.p[1], t: T.t, n: nn, side, id: T.id } }

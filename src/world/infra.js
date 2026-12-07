@@ -104,10 +104,27 @@ function bridges(L, S, half, group, id) {
     while (j < S.length && up[j]) j++
     const a = Math.max(0, i - 3), b = Math.min(S.length, j + 3), run = S.slice(a, b)
     if (run.length > 2) {
-      const deck = extrude(run, [[half + .6, 1.1], [half + .6, -1.3], [-half - .6, -1.3], [-half - .6, 1.1], [-half - .2, 1.1], [-half - .2, -.15], [half + .2, -.15], [half + .2, 1.1], [half + .6, 1.1]])
+      // the deck, then a parapet each side, open where a road joins at a T junction
+      const deck = extrude(run, [[half + .6, -.15], [half + .6, -1.3], [-half - .6, -1.3], [-half - .6, -.15], [half + .6, -.15]])
       const m = new THREE.Mesh(deck, bridgeMat)
       m.castShadow = m.receiveShadow = true
       group.add(m)
+      const joins = id ? L.junctions.flatMap(J => J.branches.filter(b => b.id === id)) : []
+      for (const side of [-1, 1]) {
+        const open = p => joins.some(b => b.side === side && Math.hypot(p.x - b.x, p.z - b.z) < b.w / 2 + 1.2)
+        let piece = []
+        const flush = () => {
+          if (piece.length > 1) {
+            const o = side * (half + .4), w = .2
+            const g = new THREE.Mesh(extrude(piece, [[o + w, -.15], [o + w, 1.1], [o - w, 1.1], [o - w, -.15], [o + w, -.15]]), bridgeMat)
+            g.castShadow = g.receiveShadow = true
+            group.add(g)
+          }
+          piece = []
+        }
+        for (const p of run) { if (open(p)) flush(); else piece.push(p) }
+        flush()
+      }
       const piers = []
       for (let k = 0; k < run.length; k += 8) {
         const p = run[k], g = L.height(p.x, p.z), hgt = p.y - 1.3 - g
