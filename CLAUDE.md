@@ -32,8 +32,8 @@ Three layers, with data flowing one way:
    - Once `S.gemOn` (GEM-1 switched on), normal income and purchases stop and `GEM_PROJECTS`,
      `gemRate`, `aiStep` and `S.stage` take over.
 2. **`src/main.js`: UI.** Panel, clicker, news ticker, endings, and save/load to `localStorage`
-   (`SAVE = 'tjusterby-idle-v2'`; changing the shape of `S` incompatibly means bumping this key or
-   migrating in `load`). It loads the 3D world lazily with `import('./world/index.js')`, so three.js
+   (`SAVE = 'tjusterby-idle-v2'`). The game is unpublished, so there are no saves to preserve:
+   change the shape of `S` freely and bump or overwrite the key; never write migrations. It loads the 3D world lazily with `import('./world/index.js')`, so three.js
    lives in its own chunk and the game still runs without WebGL. `worldState()` maps `S` to a
    flat description of what the map should show and passes it to `world.sync()`; `tip()` holds the
    hover texts for map objects.
