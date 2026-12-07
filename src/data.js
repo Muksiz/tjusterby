@@ -35,8 +35,8 @@ export const LABELS = [
   ['Seitlax', 831, 443, 'v', 'middle'], ['Hummelsund', 750, 487, 'v', 'middle'], ['Kringelmalm', 110, 636, 'v', 'middle'],
   ['Orrby', 507, 657, 'v', 'middle'], ['Ölstens', 452, 262, 'v', 'middle'], ['Gammelbacka', 548, 202, 'v', 'middle'],
   // parts of Borgå (`part`): labelled like villages, but no village houses are built around them
-  ['Kungsporten', 452, 146, 'part', 'middle'], ['Kuninkaanportti', 452, 159, 'sub', 'middle'],
-  ['Vårberga', 714, 142, 'part', 'middle'], ['Kevätkumpu', 714, 155, 'sub', 'middle'],
+  ['Kungsporten', 452, 146, 'part', 'middle'],
+  ['Vårberga', 714, 142, 'part', 'middle'],
   ['Kråkö', 640, 350, 'isl', 'middle'], ['Svinö', 636, 262, 'isl', 'middle'], ['Emsalö', 480, 560, 'isl', 'middle'],
   ['Borgåfjärden', 600, 620, 'sea', 'middle'], ['Finska viken', 760, 850, 'sea', 'middle'],
   ['← Helsingfors 50 km', -72, 222, 'dir', 'start'], ['Kotka 80 km →', 1112, 150, 'dir', 'end'],
