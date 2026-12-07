@@ -9,6 +9,12 @@ mood instead. The council can't be bought with sausage, only with envelopes and 
 council costs you income and makes its votes dearer, and below 15 % it boycotts you. Either road takes
 about 45 minutes to finish.
 
+Every few minutes a new edition of Borgåbladet comes out, with extra editions for the big moments: a
+headline and short news about what you have done since the last one, letters from annoyed villagers
+(which the council stops answering after the election), a word from a councillor, whose face shows
+their mood, an ad and the weather. On the Googol road GEM-1 slowly takes the paper over. Open it from
+the newspaper button on the map or the ticker's "Läs" button, and leaf back through older editions.
+
 Once the buses run, the game forks, and you can only pick one road:
 
 - **Östbanan (the good ending).** Lobby for the railway to Helsinki, run trains, open Tjusterby C,
@@ -37,7 +43,8 @@ On the map: drag to pan, right-drag to rotate, scroll to zoom, double-click to z
 Click silage bales to sell hay, click a vehicle to follow it, and look out for golden bales.
 The tool buttons reset the view, switch the day cycle off and toggle between high and fast graphics.
 
-The places are real; every person, newspaper and envelope is invented.
+The places are real, and so is the name Borgåbladet (Borgå's Swedish-language newspaper); every person,
+envelope and word printed in the game's Borgåbladet is invented.
 
 ## Run
 
@@ -57,7 +64,8 @@ build makes no external requests.
 ## Layout
 
 - `src/game.js` – the rules and all numbers (buildings, projects, the fork, GEM-1); no DOM, used by the simulator
-- `src/main.js` – UI: panel, clicker, news ticker, save/load, both endings; loads the 3D world lazily
+- `src/main.js` – UI: panel, clicker, news ticker, Borgåbladet, save/load, both endings; loads the 3D world lazily
+- `src/paper.js` – Borgåbladet: its copy, and how an edition is put together from what happened (no DOM)
 - `src/data.js` – map geography and labels (map units are world units: x east, y south)
 - `src/world/` – the three.js diorama
   - `index.js` – renderer, lights and day cycle, camera controls, picking, the API used by `main.js`

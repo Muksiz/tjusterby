@@ -225,3 +225,34 @@ body.gem .mapbox{background:#1b2026}
   .fork{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Borgåbladet */
+.tool{position:relative}
+.tool[hidden],.tdot[hidden]{display:none}
+.tdot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:var(--red);border:2px solid var(--pine)}
+.paper.bladet{width:min(660px,100%)}
+.mastsub{text-align:center;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5a6a62;margin:-2px 0 4px}
+.kick{display:inline-block;background:#c8312a;color:#fff;font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:3px;margin-bottom:8px}
+.bladet .lead{font-size:17px;margin-bottom:12px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;border-top:1px solid var(--ink);padding-top:10px;margin-bottom:12px}
+.cols h3{font:400 15px "Alfa Slab One",Georgia,serif;margin-bottom:6px}
+.cols ul{list-style:none;padding:0;margin:0;display:grid;gap:7px}
+.cols li,.paper .cols p{font-size:14px;line-height:1.4;margin:0}
+.cols blockquote{margin:0 0 10px;padding-left:10px;border-left:3px solid #d9d4c4}
+.cols cite{display:block;font-size:13px;color:#5a6a62;margin-top:2px}
+.cols blockquote em{display:block;font-size:12px;color:#b03a2e;margin-top:2px}
+.paper .cols .poll{font-size:13px;font-weight:700;background:#f0eee6;border-radius:6px;padding:5px 8px;margin-top:10px}
+.pq{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;background:#f0eee6;border-radius:8px;padding:10px 14px;margin:0 0 12px}
+.pq>span{grid-row:span 2}
+.pq svg{width:42px;height:42px;display:block}
+.pq blockquote{margin:0;font:italic 500 16px/1.35 Rubik,system-ui,sans-serif}
+.pq figcaption{font-size:13px;color:#5a6a62}
+.pq.gone{grid-template-columns:1fr}
+.pad{border:2px dashed #b9b29c;border-radius:6px;padding:8px 12px;font-size:14px;margin-bottom:8px;text-align:center}
+.paper .wx{font-size:13px;color:#5a6a62;margin-bottom:12px}
+.pnav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.pnav .btn{min-height:44px;font-size:15px}
+.pnav .btn:disabled{opacity:.4;cursor:default}
+.bladet.gem1{background:#f1f3f5}
+.bladet.gem2{background:#e4e8ec;filter:grayscale(1)}
+@media (max-width:600px){.cols{grid-template-columns:1fr}}

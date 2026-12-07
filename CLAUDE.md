@@ -35,6 +35,9 @@ Three layers, with data flowing one way:
      (`S.ang`) costs income and sausage parties lower it. After it, anger is gone and every `ang` effect
      lowers the council's mood (`S.mood`) instead; envelopes and lobster dinners raise it, and it
      scales income, influence prices and envelope yield (`incomeFactor`, `projInfl`, `dcInfl`, `kuvertGain`).
+   - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with
+     `note(S.paper, …)` as they happen and calls `publish()` every few minutes (and for extra editions);
+     `publish` turns `S.paper.since` and the state into an edition object, which `main.js` draws.
    - `SPEED` scales everything that runs by itself (income, lobbyist, GEM-1) and is the main pacing knob.
    - Once `S.gemOn` (GEM-1 switched on), normal income and purchases stop and `GEM_PROJECTS`,
      `gemRate`, `aiStep` and `S.stage` take over.

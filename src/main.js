@@ -11,13 +11,15 @@ import {
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, canBuy, unitRate, rate, clickValue, incomeFactor,
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_KUVERT, MOOD_DINNER,
 } from './game.js'
+import { freshPaper, note, publish, councillorMood, moodClass } from './paper.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 const SAVE = 'tjusterby-idle-v2', PREFS = 'tjusterby-3d-prefs'
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
-let S = Object.assign(fresh(), load() || {})
+const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
+let S = Object.assign(newGame(), load() || {})
 const prefs = Object.assign({ quality: matchMedia('(pointer: coarse)').matches || innerWidth < 820 ? 'low' : 'high', day: true }, (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
 
@@ -96,8 +98,6 @@ const DINNER = [
   'Ulf håller tal om transparens med smör på hakan.',
   'Greta låtsas inte känna dig, men äter upp sin hummer.',
 ]
-// how each councillor leans: Bengt is easy to please, Greta is not
-const LEAN = [15, 5, 0, -5, -15]
 const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
 const CLIP = 'M1.5 15V16.5A1.5 1.5 0 0 1-1.5 16.5V4A2 2 0 0 1 2.5 4V18.5A2.5 2.5 0 0 1-2.5 18.5V8'
 const ICONS = {
@@ -133,7 +133,7 @@ function desc(p) {
   return t ? `${p.d}. ${t}` : p.d
 }
 function face(m, name) {
-  const how = m >= 60 ? 'nöjd' : m >= 30 ? 'avvaktande' : 'sur'
+  const how = moodClass(m)
   const mouth = m >= 60 ? 'M-3.4 1.4Q0 5 3.4 1.4' : m >= 30 ? 'M-3 2.6H3' : 'M-3.4 4.2Q0 .6 3.4 4.2'
   const brows = m < 30 ? '<path d="M-4.6-4.6L-1.4-3M4.6-4.6L1.4-3" stroke="#3a2a1a" stroke-width="1.2" stroke-linecap="round"/>' : ''
   return `<span title="${name}: ${how}"><svg viewBox="-7 -7 14 14" aria-hidden="true"><circle r="6.3" fill="${m >= 60 ? '#f2c38f' : m >= 30 ? '#e3c29f' : '#f08a6c'}" stroke="#3a2a1a" stroke-width=".8"/>`
@@ -143,7 +143,7 @@ function face(m, name) {
 let facesSig = ''
 function faces() {
   // GEM-1 asks no one, and after Tjusterby there is no one left to ask
-  const moods = S.gemOn ? (S.done.g_by ? [] : POLITICIANS.map(() => 45)) : POLITICIANS.map((_, i) => S.mood + LEAN[i])
+  const moods = S.gemOn ? (S.done.g_by ? [] : POLITICIANS.map(() => 45)) : POLITICIANS.map((_, i) => councillorMood(S, i))
   const sig = moods.map(m => m >= 60 ? 2 : m >= 30 ? 1 : 0).join('')
   if (sig === facesSig) return
   facesSig = sig
@@ -319,7 +319,7 @@ function followChip(kind) {
   if (kind) $('#followk').textContent = { traktor: 'traktorn', lastbil: 'lastbilen', buss: 'bussen', tag: 'tåget', flyg: 'planet' }[kind] || ''
 }
 $('#unfollow').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
-addEventListener('keydown', e => { if (e.key === 'Escape') { world?.stopFollow(); followChip(null) } })
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
 
 async function boot() {
   const loader = $('#loader')
@@ -329,7 +329,7 @@ async function boot() {
       tripText,
       tip,
       onBale: () => hay(),
-      onGolden: () => { const v = bonus(S); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
+      onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
     }, { reduceMotion: reduce, quality: prefs.quality, dayCycle: prefs.day, onProgress: m => { $('#loadmsg').textContent = m } })
@@ -377,6 +377,7 @@ document.addEventListener('click', e => {
   if (b) {
     const id = b.dataset.b
     if (buy(S, id)) {
+      note(S.paper, 'buy', id)
       if (S.own[id] === 1 && FIRST[id]) news(FIRST[id])
       else if (id === 'dc') news(`${POLITICIANS[(S.own.dc - 1) % POLITICIANS.length]} röstar ja. Googol bygger datacenter nummer ${S.own.dc}.`)
       afterChange()
@@ -391,7 +392,10 @@ document.addEventListener('click', e => {
     }
     if (project(S, id)) {
       armedFork = null
+      note(S.paper, 'proj', id)
       news(MSG[id]); afterChange(); world?.project(id)
+      // the fork and GEM-1 get an extra edition
+      if (pr.fork || pr.gem) setTimeout(() => extraEdition(s => s.proj.includes(id)), 6000)
       if (id === 'p_flyg') win()
       if (id === 'p_gem') setTimeout(() => news('GEM-1: Hej Tjusterby! Jag har växlat era pengar till gem. Det var effektivare.'), 3500)
     }
@@ -401,6 +405,7 @@ document.addEventListener('click', e => {
   }
 })
 function gemDone(id, byAi) {
+  note(S.paper, 'gem', id)
   news(byAi ? `${GEM_MSG[id]} (Ingen godkände det. GEM-1 väntade inte.)` : GEM_MSG[id])
   afterChange()
   if (id === 'g_sista') lose()
@@ -408,21 +413,22 @@ function gemDone(id, byAi) {
 $('#kuvert').addEventListener('click', () => {
   const g = bribe(S)
   if (g) {
+    note(S.paper, 'kuvert')
     news(`${POLITICIANS[(S.kuvert - 1) % POLITICIANS.length]} tar emot ett kuvert. +${g} inflytande.`)
     afterChange()
     world?.kuvert().then(p => world.pop(p, `+${g} inflytande`, 'infl'))
   }
 })
 $('#fest').addEventListener('click', () => {
-  if (party(S)) { news('Korvgrillfest vid Tjusterby skola. Ilskan sjunker.'); afterChange(); world?.party() }
+  if (party(S)) { note(S.paper, 'fest'); news('Korvgrillfest vid Tjusterby skola. Ilskan sjunker.'); afterChange(); world?.party() }
 })
 $('#dinner').addEventListener('click', () => {
-  if (dinner(S)) { news(DINNER[(S.dinner - 1) % DINNER.length]); afterChange(); world?.dinner() }
+  if (dinner(S)) { note(S.paper, 'dinner'); news(DINNER[(S.dinner - 1) % DINNER.length]); afterChange(); world?.dinner() }
 })
 $('#plug').addEventListener('click', () => {
   if (S.lost) return
   news(PLUG[S.plug % PLUG.length])
-  S.plug++
+  S.plug++; note(S.paper, 'plug')
   const b = $('#plug')
   b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope')
 })
@@ -433,8 +439,8 @@ $('#restart').addEventListener('click', () => {
   setTimeout(() => { armed = false; $('#restart').textContent = 'Börja om' }, 2500)
 })
 function restart() {
-  S = fresh(); armed = false; armedFork = null; airState = null; endState = null; sig = ''; wasCouncil = false; boycott = false
-  $('#restart').textContent = 'Börja om'; $('#ov').hidden = true
+  S = newGame(); armed = false; armedFork = null; airState = null; endState = null; sig = ''; wasCouncil = false; boycott = false
+  $('#restart').textContent = 'Börja om'; $('#ov').hidden = true; paperAt = null; paperDot()
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
   afterChange()
   world?.home()
@@ -468,8 +474,8 @@ function win() {
 const score = extra => `<div class="score"><div><b>${mmss(S.wonAt || S.t)}</b>speltid</div><div><b>${nf0.format(S.clicks)}</b>klick</div><div><b>${S.kuvert}</b>kuvert</div>${extra}</div>`
 function showWin() {
   $('#ov').innerHTML = `<div class="paper" role="dialog" aria-modal="true" aria-labelledby="wh">
-    <div class="mast">Tjusterby Tidning</div>
-    <div class="dl"><span>Extranummer</span><span>Sedan 1887</span><span>2,50 €</span></div>
+    <div class="mast">Borgåbladet</div>
+    <div class="dl"><span>Extranummer</span><span>Nr ${S.paper.no + 1}</span><span>2,50 €</span></div>
     <div class="stamp">BRA SLUT</div>
     <h2 id="wh">Flygplatsen i Tjusterby är invigd</h2>
     <p>Östbanan tar resenärerna till terminalen på 23 minuter, och första planet lyfter mot Ibiza över höfälten. Byborna är fortfarande arga, men nu med utsikt över landningsbanan.</p>
@@ -507,7 +513,58 @@ function showLose() {
 $('#ov').addEventListener('click', e => {
   if (e.target.id === 'again') restart()
   if (e.target.id === 'stay') $('#ov').hidden = true
+  if (e.target.id === 'pclose') closePaper()
+  if (e.target.id === 'pprev') showPaper(paperAt - 1)
+  if (e.target.id === 'pnext') showPaper(paperAt + 1)
 })
+
+// ---------- Borgåbladet ----------
+let paperAt = null // the edition on screen, as an index into S.paper.list
+function newEdition(extra) {
+  if (S.won || S.lost) return
+  const ed = publish(S, S.paper, extra)
+  news(`Borgåbladet${extra ? ', extranummer' : ` nr ${ed.no}`}: ”${ed.head}”`, { label: 'Läs', fn: () => showPaper() })
+  paperDot(); save()
+}
+// an extra edition, unless a regular one has carried the story already
+function extraEdition(pending) { if (pending(S.paper.since)) newEdition(true) }
+function paperDot() {
+  $('#vpaper').hidden = !S.paper.list.length
+  $('#pdot').hidden = S.paper.read >= S.paper.no
+}
+const MOODNUM = { nöjd: 80, avvaktande: 45, sur: 10 }
+const stop = t => /[.!?]$/.test(t) ? t : `${t}.`
+function paperHTML(ed, i, n) {
+  const q = ed.quote
+  return `<div class="paper bladet${ed.gem ? ` gem${ed.gem}` : ''}" role="dialog" aria-modal="true" aria-labelledby="ph">
+    <div class="mast">${ed.gem === 2 ? 'GEMbladet' : 'Borgåbladet'}</div>
+    ${ed.gem ? `<div class="mastsub">${ed.gem === 2 ? 'Tidigare Borgåbladet · Tryckt på gem' : 'Redigeras tillfälligt av GEM-1'}</div>` : ''}
+    <div class="dl"><span>Nr ${ed.no}</span><span>Tjusterby-upplagan</span><span>2,50 €</span></div>
+    ${ed.extra ? '<div class="kick">Extranummer</div>' : ''}
+    <h2 id="ph">${ed.head}</h2>
+    <p class="lead">${ed.text}</p>
+    <div class="cols">
+      <section><h3>Nyheter</h3>${ed.items.length ? `<ul>${ed.items.map(x => `<li><b>${stop(x.h)}</b> ${x.t}</li>`).join('')}</ul>` : '<p class="none">Inga fler nyheter.</p>'}<p class="poll">${ed.poll}</p></section>
+      <section><h3>Insändare</h3>${ed.letters.map(l => `<blockquote><p>${l.t}</p><cite>${l.s}</cite>${l.reply ? `<em>${l.reply}</em>` : ''}</blockquote>`).join('')}</section>
+    </div>
+    <figure class="pq${q.gone ? ' gone' : ''}">${q.gone ? '' : face(MOODNUM[q.mood], q.who)}<blockquote>”${q.text}”</blockquote><figcaption>${q.who}, fullmäktige</figcaption></figure>
+    <aside class="pad"><b>${stop(ed.ad.h)}</b> ${ed.ad.t}</aside>
+    <p class="wx">Väder: ${ed.weather}</p>
+    <div class="pnav"><button class="btn ghost" id="pprev" type="button"${i ? '' : ' disabled'}>‹ Äldre</button><button class="btn" id="pclose" type="button">Stäng</button><button class="btn ghost" id="pnext" type="button"${i < n - 1 ? '' : ' disabled'}>Nyare ›</button></div>
+  </div>`
+}
+function showPaper(i = S.paper.list.length - 1) {
+  const list = S.paper.list
+  if (!list.length) return
+  paperAt = Math.max(0, Math.min(list.length - 1, i))
+  const ed = list[paperAt]
+  $('#ov').innerHTML = paperHTML(ed, paperAt, list.length)
+  $('#ov').hidden = false
+  S.paper.read = Math.max(S.paper.read, ed.no); paperDot()
+  $('#pclose').focus()
+}
+function closePaper() { paperAt = null; $('#ov').hidden = true }
+$('#vpaper').addEventListener('click', () => showPaper())
 
 // ---------- loops ----------
 let last = performance.now(), warned = S.ang >= 50, goldenIn = 75, idleIn = 20, wasCouncil = councilOn(S), boycott = blocked(S)
@@ -519,13 +576,14 @@ setInterval(() => {
   if (S.gemOn) {
     const { built, did } = aiStep(S, dt)
     if (did) gemDone(did, true)
-    else if (built) { news(`GEM-1 bygger ${built > 1 ? `${built} nya datacenter` : 'ett nytt datacenter'}. Ingen röstade om det.`); afterChange() }
+    else if (built) { note(S.paper, 'aidc', built); news(`GEM-1 bygger ${built > 1 ? `${built} nya datacenter` : 'ett nytt datacenter'}. Ingen röstade om det.`); afterChange() }
     else if ((idleIn -= dt) <= 0) { idleIn = 18 + Math.random() * 14; news(AI_IDLE[Math.floor(Math.random() * AI_IDLE.length)]) }
   }
-  if (S.ang >= 50 && !warned) { warned = true; news('Byborna blockerar E18 med traktorer och pulla!') }
+  if (S.ang >= 50 && !warned) { warned = true; note(S.paper, 'flags', 'blockad'); news('Byborna blockerar E18 med traktorer och pulla!') }
   if (S.ang < 40) warned = false
-  if (councilOn(S) && !wasCouncil) { wasCouncil = true; news(ELECTION); afterChange() }
-  if (blocked(S) && !boycott) { boycott = true; news(BOYCOTT) }
+  if (councilOn(S) && !wasCouncil) { wasCouncil = true; note(S.paper, 'flags', 'election'); news(ELECTION); afterChange(); setTimeout(() => extraEdition(s => s.flags.includes('election')), 6000) }
+  if (blocked(S) && !boycott) { boycott = true; note(S.paper, 'flags', 'boycott'); news(BOYCOTT) }
+  if (!S.won && !S.lost && S.t >= S.paper.next) newEdition(false)
   if (S.mood >= 25) boycott = false
   // golden bales now and then
   if (world && booted && !S.won && !S.gemOn && !document.hidden) {
@@ -544,7 +602,7 @@ setInterval(save, 2000)
 document.addEventListener('visibilitychange', () => { last = performance.now() })
 
 // ---------- start ----------
-update()
+update(); paperDot()
 if (S.news?.length) showNews()
 else news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
 if (S.won) showWin()
