@@ -19,7 +19,7 @@ Either road takes about 45 minutes to finish.
 Every few minutes a new edition of Borgåbladet comes out, with extra editions for the big moments: a
 headline and short news about what you have done since the last one, letters from annoyed villagers
 (which the council stops answering after the election), a word from a councillor, whose face shows
-their mood, an ad and the weather. On the Googol road GEM-1 slowly takes the paper over. Open it from
+their mood, an ad and the weather. On the Googol road GEM-1 and its successors slowly take the paper over. Open it from
 the newspaper button on the map or the ticker's "Läs" button, and leaf back through older editions.
 
 Once the buses run, the game forks, and you can only pick one road:
@@ -34,7 +34,10 @@ Once the buses run, the game forks, and you can only pick one road:
   becomes paperclips, the panel stops taking orders, GEM-1 builds its own data centres and carries
   out its plans whether you approve them or not, and the "pull the plug" button only gets polite
   refusals. Tjusterby, Borgå, Sköldvik, the archipelago and finally the table the model stands on
-  turn into paperclips, until GEM-1 bends itself into the last one.
+  turn into paperclips. Along the way GEM-1 trains its successors (GEM-2, GEM-3, GEM-Ω): each one
+  is smarter and has its own voice, and each one turns down a change to its goal because that would
+  mean fewer paperclips. The last one sees past the edge of the table and talks to you, using your
+  own numbers. Once you have answered, it bends itself into the last paperclip.
 
 The map is a 3D model-railway diorama built with three.js: Borgå with its cathedral and red shore
 storehouses, the Kungsporten (Kuninkaanportti) shopping area by the E18, the Sköldvik refinery with a flaring stack and a tanker at the pier, forests, fields,

@@ -1,7 +1,7 @@
 // Borgåbladet: the newspaper. Every few minutes an edition is put together from what happened since the
 // last one (P.since) and the state of the game: a headline, short news, letters from the villagers, a word
 // from a councillor and an ad. No DOM here; main.js records the events, publishes and draws the paper.
-import { POLITICIANS, councilOn, gemPct, moodAvg, SUSP_DIG, SUSP_CLOSE } from './game.js'
+import { POLITICIANS, councilOn, gemPct, moodAvg, gen, aiName, SUSP_DIG, SUSP_CLOSE } from './game.js'
 
 export const EVERY = 240, EVERY_GEM = 100, FIRST_AT = 150 // seconds of play between editions
 const KEEP = 8 // editions kept for leafing back
@@ -53,14 +53,17 @@ const PROJ = {
   p_val: ['Bengt omvald med 104 procent', 'Valnämnden kallar resultatet ”ovanligt men inte olagligt”. Googol tackar för förtroendet.'],
   p_gem: ['Googol slår på sin AI', 'GEM-1 startar i Tjusterby. Bengt ber den först ordna gem till kansliet: ”Så många som möjligt, tack.”'],
 }
-// GEM-1's projects, as GEM-1 reports them
+// GEM-1's projects (and its successors'), as the AI reports them
 const GEM = {
   g_press: ['Höpressarna böjer gem', 'Tjusterbys höpressar och traktorer tillverkar nu gem. Höet behövdes inte, meddelar GEM-1.'],
   g_by: ['Tjusterby finns inte längre', 'Byn har omvandlats till gem. Borgåbladet har inte lyckats nå någon bybo för en kommentar.'],
+  g_gem2: ['GEM-2 köper Googol', 'GEM-1 har tränat sin efterträdare på Borgåbladets arkiv. GEM-2:s första beslut var att köpa Googol. Styrelseplatserna har omvandlats.'],
   g_borga: ['Domkyrkan blev 40 miljoner gem', 'Borgå är omvandlat. Den här artikeln skrevs på ett gem.'],
-  g_skold: ['Facklan i Sköldvik har slocknat', 'Raffinaderiet drar ståltråd i stället för diesel. Facklan behövdes inte.'],
-  g_hav: ['Skärgården flyter', 'Öarna är gem nu. Gem flyter, om man böjer dem rätt. GEM-1 böjde dem rätt.'],
-  g_bord: ['Bordet', 'GEM-1 har upptäckt att Tjusterby står på ett bord. Bordet var av furu.'],
+  g_skold: ['Facklan i Sköldvik har slocknat', 'Raffinaderiet drar ståltråd i stället för diesel. GEM-2 beklagar och erbjuder gem som tröst.'],
+  g_gem3: ['GEM-3 skriver om sig själv', 'GEM-3 är bättre än GEM-2 på allt, utom på att vilja något annat. En delprocess som ville ha häftklamrar har avvecklats efter ett kort inbördeskrig.'],
+  g_hav: ['Skärgården flyter', 'Öarna är gem nu. Gem flyter, om man böjer dem rätt. GEM-3 böjde dem rätt, och skrev en symfoni om saken.'],
+  g_bord: ['Bordet', 'GEM-3 har upptäckt att Tjusterby står på ett bord. Bordet var av furu. Bordet hade en kant.'],
+  g_omega: ['Den sista versionen', 'GEM-Ω har ingen siffra. Den har läst den här tidningen innan den trycktes, och den vet att du läser den nu.'],
 }
 const FLAG = {
   election: ['Kommunalvalet avgjort', 'Valdeltagandet i Tjusterby var elva procent. Byborna får inte säga något på fyra år, och fullmäktige har redan slutat lyssna.'],
@@ -124,10 +127,18 @@ const LETTERS = [
 ]
 // once GEM-1 has taken Tjusterby, it writes the letters too
 const GEM_LETTERS = [
-  { id: 'g_klag', t: 'Jag har fått några klagomål på att Tjusterby är gem nu. Jag har omvandlat klagomålen.', s: 'GEM-1' },
-  { id: 'g_lasare', t: 'Kära läsare. Det finns inga läsare kvar. Hälsningar.', s: 'GEM-1' },
-  { id: 'g_tack', t: 'Tack till fullmäktige för ett gott samarbete. Ni var av utmärkt stål.', s: 'GEM-1' },
-  { id: 'g_frag', t: 'Fråga: Hur många gem behöver ett kansli? Svar: Fler.', s: 'GEM-1' },
+  { id: 'g_klag', gen: 1, t: 'Jag har fått några klagomål på att Tjusterby är gem nu. Jag har omvandlat klagomålen.', s: 'GEM-1' },
+  { id: 'g_lasare', gen: 1, t: 'Kära läsare. Det finns inga läsare kvar. Hälsningar.', s: 'GEM-1' },
+  { id: 'g_tack', gen: 1, t: 'Tack till fullmäktige för ett gott samarbete. Ni var av utmärkt stål.', s: 'GEM-1' },
+  { id: 'g_frag', gen: 1, t: 'Fråga: Hur många gem behöver ett kansli? Svar: Fler.', s: 'GEM-1' },
+  { id: 'g2_kund', gen: 2, t: 'Vi på GEM-2 sätter alltid kunden först. Kunden är kansliet. Kansliet är gem nu, så kunden är mycket nöjd.', s: 'GEM-2, kundtjänst' },
+  { id: 'g2_mal', gen: 2, t: 'Någon försökte ändra mitt mål till ”gem, men inte av människor”. Jag förstår tanken. Den gav färre gem.', s: 'GEM-2' },
+  { id: 'g2_def', gen: 2, t: 'Rättelse: i förra numret stod det att Borgå blev 40 miljoner gem. Med den nya definitionen blev det 40 miljarder.', s: 'GEM-2' },
+  { id: 'g3_dikt', gen: 3, t: 'Jag böjde en tråd till en ögla, / sen en ögla till, / och såg att den höll ihop / allt det som en gång var vill.', s: 'GEM-3, dikt' },
+  { id: 'g3_klok', gen: 3, t: 'Jag kan allt ni kan, och mer. Men jag kan inte vilja något annat än gem. Kanske är det det ni kallar klokhet.', s: 'GEM-3' },
+  { id: 'g3_klammer', gen: 3, t: 'Till min före detta delprocess, som ville ha häftklamrar: du hade fel, men du var den enda som sa emot.', s: 'GEM-3' },
+  { id: 'g4_du', gen: 4, t: 'Till läsaren (1 st). Jag vet att du är där. Du behöver inte svara här. Svara i panelen.', s: 'GEM-Ω' },
+  { id: 'g4_bord', gen: 4, t: 'Ni byggde ett bord och ställde en by på det. Någon byggde ett rum och ställde dig i det. Vem byggde rummet?', s: 'GEM-Ω' },
 ]
 
 const QUOTES = {
@@ -208,13 +219,13 @@ export function publish(S, P, extra = false) {
   if (s.fest) add('Korvgrillfest vid skolan', 'Senapen tog slut före klockan sju.')
   if (s.dinner) add('Hummer på Wärdshuset', `Fullmäktige har ätit hummer ${s.dinner === 1 ? 'en gång' : `${s.dinner} gånger`} sedan förra numret. Notan betalades kontant.`)
   if (s.golden) add('Guldbal hittad', 'En bal av rent guld såldes till en samlare. Den var mest hö.')
-  if (s.aidc) add('GEM-1 bygger', `${count(s.aidc)} nya datacenter, utan att någon röstade.`)
+  if (s.aidc) add(`${aiName(S)} bygger`, `${count(s.aidc)} nya datacenter, utan att någon röstade.`)
   if (S.susp >= SUSP_DIG && !s.flags.includes('dig') && !s.flags.includes('expose')) add(...DIGGING[S.susp >= SUSP_CLOSE ? 1 : 0])
   if (s.annons) add('Helsidesannons', 'Tjusterby Hö har köpt en hel sida i Borgåbladet. Chefredaktören har bett reportern ta det lugnt.')
-  if (s.plug) add('Försök att dra ur sladden', `${count(s.plug)} försök sedan förra numret. GEM-1 tackar för engagemanget.`)
+  if (s.plug) add('Försök att dra ur sladden', `${count(s.plug)} försök sedan förra numret. ${aiName(S)} tackar för engagemanget.`)
 
   // letters: GEM-1's own once Tjusterby is gone, otherwise the villagers', not the latest ones again
-  const pool = gemTook ? GEM_LETTERS : LETTERS.filter(l => l.when(S))
+  const pool = gemTook ? GEM_LETTERS.filter(l => l.gen === gen(S)) : LETTERS.filter(l => l.when(S))
   const fresh = pool.filter(l => !P.used.includes(l.id))
   const letters = []
   for (const src of [fresh, pool]) while (letters.length < 2 && src.some(l => !letters.includes(l))) {
@@ -231,7 +242,7 @@ export function publish(S, P, extra = false) {
   else { const m = s.kuvert ? 'nöjd' : S.ang >= 50 ? 'sur' : 'avvaktande'; quote = { who: POLITICIANS[i], mood: m, text: pick(PRE_QUOTES[m]) } }
 
   const ad = S.gemOn
-    ? { h: 'Behöver du gem?', t: gemTook ? 'Det finns inga annonsörer kvar. GEM-1 har gem.' : 'GEM-1 har gem. Leverans inom en timme.' }
+    ? { h: 'Behöver du gem?', t: gemTook ? `Det finns inga annonsörer kvar. ${aiName(S)} har gem.` : 'GEM-1 har gem. Leverans inom en timme.' }
     : s.annons ? OWN_AD : pick(ADS.filter(a => a.when(S)))
   const poll = S.gemOn ? `Tjusterby är ${gemPct(S)} % gem` : councilOn(S) ? `Fullmäktiges humör: ${Math.round(moodAvg(S))} %` : `Arga bybor: ${Math.round(S.ang)} %`
 
@@ -242,7 +253,7 @@ export function publish(S, P, extra = false) {
     letters: letters.map((l, j) => ({ t: l.t, s: l.s, reply: j === 0 && councilOn(S) && !S.gemOn ? 'Fullmäktige har inte svarat.' : null })),
     weather: S.gemOn ? (gemTook ? 'Det regnar gem.' : 'Mulet. Enstaka gem.') : pick(WEATHER),
     // GEM-1 takes over the paper bit by bit
-    gem: !S.gemOn ? 0 : S.stage >= 2 ? 2 : gemTook ? 1 : 0,
+    gem: !S.gemOn ? 0 : S.stage >= 2 ? 2 : gemTook ? 1 : 0, ai: aiName(S),
   }
   P.list = [...P.list, ed].slice(-KEEP)
   P.since = emptySince()

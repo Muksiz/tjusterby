@@ -44,7 +44,10 @@ Three layers, with data flowing one way:
      `publish` turns `S.paper.since` and the state into an edition object, which `main.js` draws.
    - `SPEED` scales everything that runs by itself (income, lobbyist, GEM-1) and is the main pacing knob.
    - Once `S.gemOn` (GEM-1 switched on), normal income and purchases stop and `GEM_PROJECTS`,
-     `gemRate`, `aiStep` and `S.stage` take over.
+     `gemRate`, `aiStep` and `S.stage` take over. GEM projects with `gen` train the next generation
+     (`gen(S)`, `aiName(S)`: GEM-2, GEM-3, GEM-Ω), and each generation's lines in `main.js` are keyed by
+     it. The last project waits for the conversation with GEM-Ω (`talking`, `answer`, `S.said`; the text
+     is `TALK` in `main.js`, as many steps as `TALK_STEPS`).
 2. **`src/main.js`: UI.** Panel, clicker, news ticker, endings, and save/load to `localStorage`
    (`SAVE = 'tjusterby-idle-v2'`). The game is unpublished, so there are no saves to preserve:
    change the shape of `S` freely, never write migrations, and never change the key. It loads

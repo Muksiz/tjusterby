@@ -222,6 +222,20 @@ body.gem .mapbox{background:#1b2026}
 .proj.ai.final{border-color:#ff5a45}
 .aiw{display:block;font-style:normal;font-size:12px;font-weight:600;margin-top:3px;color:#2a6d99;font-family:ui-monospace,Menlo,Consolas,monospace}
 .proj.ai:disabled .aiw{color:#9fd8ff}
+/* a new generation's card: the change to the goal it turned down */
+.spec{display:block;margin-top:3px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#5a6a72}
+.proj.ai:disabled .spec{color:var(--mut)}
+.spec s{color:#c8312a;margin-right:4px}
+/* GEM-Ω talks to you */
+.talk{display:flex;flex-direction:column;gap:8px;font:14px/1.45 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace}
+.talk[hidden]{display:none}
+.talk p{margin:0;padding:8px 11px;border-radius:10px;animation:appear .4s ease-out}
+.talk .ai{background:rgba(159,216,255,.1);border:1px solid rgba(159,216,255,.35);color:#dff2ff;margin-right:24px}
+.talk .you{align-self:flex-end;background:#f2f7fb;color:#1b2026;margin-left:24px}
+.talk .ans{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.talk .ans button{font:inherit;background:#9fd8ff;color:#1b2026;border:0;border-radius:999px;padding:7px 14px;cursor:pointer;box-shadow:0 2px 0 #2a6d99}
+.talk .ans button:hover{background:#c4e8ff}
+.talk .ans button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .plug{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#c8312a;color:#fff;border:0;border-radius:12px;padding:10px 14px;box-shadow:0 3px 0 #7a1712}
 .plug span{font-size:13px;opacity:.85}
 .plug.nope{animation:nope .4s}
@@ -231,6 +245,7 @@ body.gem .mapbox{background:#1b2026}
 .paper.report .score div{background:#dfe4e9}
 .stamp.bad{border-color:#c8312a;color:#c8312a}
 .tipline{font-weight:600;color:#2a6d99}
+.tipline span{display:block;margin-top:2px;font:600 12px ui-monospace,Menlo,Consolas,monospace;color:#5a6a62}
 .credit{font-size:13px;color:#5a6a62}
 .credit a{color:#2a6d99;text-underline-offset:2px}
 
