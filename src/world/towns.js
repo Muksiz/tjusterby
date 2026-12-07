@@ -277,7 +277,8 @@ function refinery(L, scene, emit) {
   scene.add(pier)
   const ship = mesh(merge([
     part(box(56, 3.2, 10), 0x8b2d2a, { y: -2.4 }), part(box(56, 2.6, 10.2), 0x22313a, { y: .4 }),
-    part(cone(5, 7, 6), 0x22313a, { x: 31.5, y: 1.3, rz: -Math.PI / 2, sz: 1.02 }),
+    // the bow: wedges in the hull's two colours, turned so the gable's ridge stands upright and its apex points ahead
+    part(gable(3.2, 10, 8), 0x8b2d2a, { x: 28, y: -.8, rz: -Math.PI / 2 }), part(gable(2.6, 10.2, 8.2), 0x22313a, { x: 28, y: 1.7, rz: -Math.PI / 2 }),
     part(box(48, .4, 9.4), 0x9a3a30, { y: 3 }),
     part(box(9, 7, 9), 0xf4f4f2, { x: -21, y: 3.2 }), part(box(10, 1.2, 9.6), 0xf4f4f2, { x: -21, y: 9.5 }),
     part(box(8.6, 1, .2), 0x2d4a5e, { x: -21, y: 8.2, z: 4.55 }),
