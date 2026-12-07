@@ -42,6 +42,10 @@ Three layers, with data flowing one way:
      exposé (`EXPOSE_JAIL`) sets `S.jailed`: the prison ending, and nothing ticks after it.
    - `BLOCKADE`: anger at which the villagers' tractors block the E18 on the map (traffic queues via
      `vehicles.setGate`). `flooded(S)`: on the Googol route from `FLOOD_DC` data centres Hammars sinks.
+   - Östbanan: the airport is five projects (`air` stage 1–4, then `p_flyg` wins); the map builds each stage
+     (`sites.airLevel`). Näste's contracts (`contractStep`, `acceptOffer`, `S.offer`, `S.contract`) take
+     `busyTrains` off passenger income until delivery; the map runs that many trains as freight (`setFreight`).
+     `bun run sim 4 ostbanan nocontracts` plays without taking any.
    - Kreppelby (`p_hk` the headquarters, then `p_krep1`–`p_krep4`, `krepBuilt`): the side quest; `fx.all` multiplies all income (`allMul`).
    - Jackarbyvägen, Mannerheimsvägen and Borgnäsvägen (`JACKARBY`, `MANNERHEIM`, `BORGNAS` in `data.js`) are not in
      the OSM extract: they were traced by hand from a map.

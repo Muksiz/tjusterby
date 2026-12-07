@@ -6,7 +6,7 @@ import { POLITICIANS, councilOn, gemPct, moodAvg, flooded, SUSP_DIG, SUSP_CLOSE 
 export const EVERY = 240, EVERY_GEM = 100, FIRST_AT = 150 // seconds of play between editions
 const KEEP = 8 // editions kept for leafing back
 
-const emptySince = () => ({ buy: {}, proj: [], gem: [], flags: [], kuvert: 0, fest: 0, dinner: 0, golden: 0, aidc: 0, plug: 0, annons: 0 })
+const emptySince = () => ({ buy: {}, proj: [], gem: [], flags: [], kuvert: 0, fest: 0, dinner: 0, golden: 0, aidc: 0, plug: 0, annons: 0, gods: 0 })
 export const freshPaper = () => ({ no: 0, next: FIRST_AT, read: 0, list: [], used: [], since: emptySince() })
 
 // record something for the next edition
@@ -47,7 +47,11 @@ const PROJ = {
   p_godstag: ['Godståg dånar genom natten', 'Godstågen från Sköldvik går hela natten. Byborna räknar vagnar i stället för får.'],
   p_dubbel: ['Dubbelspåret till Kervo klart', 'Tågen behöver inte längre vänta på varandra. Det gör däremot passagerarna.'],
   p_snabb: ['200 km/h genom Tjusterby', 'Snabbtåget till Kotka susar förbi. Korna har slutat titta upp.'],
-  p_flyg: ['Flygplatsen byggs!', 'Grävmaskinerna rullar in på höfälten. Tjusterby ska få en flygplats.'],
+  p_air1: ['Flygplatsen byggs!', 'Grävmaskinerna rullar in på höfälten norr om Tjusterby. Ragnar står vid staketet och räknar dem.'],
+  p_air2: ['Landningsbanan asfalteras', 'Två och en halv kilometer asfalt, rakt över Ragnars potatisland. ”Potatisen var ändå dålig i år”, säger Ragnar.'],
+  p_air3: ['Terminalen reser sig', 'Den nya terminalen får gater, taxfree och Finlands dyraste kaffe. En kopp kostar 9 euro, en bulle 7.'],
+  p_air4: ['Tornet ser allt', 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby vinkar tillbaka.'],
+  p_flyg: ['Första flyget lyfter', 'Bandet klipps, och första planet till Ibiza taxar ut.'],
   p_klickai: ['AI klickar på höbalar', 'Googols nya AI säljer hö dygnet runt. Den klagar aldrig och vill inte ha semester.'],
   p_marbella: ['Fullmäktige på golfresa', 'Hela fullmäktige befinner sig i Marbella. Mötet om skolskjutsarna är uppskjutet.'],
   p_varme: ['Simhallen håller 31 grader', 'Servrarnas spillvärme värmer Borgås simhall. Badgästerna klagar på att vattnet surrar.'],
@@ -118,6 +122,7 @@ const LETTERS = [
   { id: 'l_arg', when: S => !councilOn(S) && S.ang >= 30, t: 'Jag har bott i Tjusterby i sextio år och aldrig varit så arg. Förra gången var 1974, och då gällde det en ko.', s: 'Arg, Blinkon' },
   { id: 'l_korv', when: S => S.fest >= 1, t: 'Man kan inte köpa vår tystnad med korv. Men man får gärna försöka igen på lördag.', s: 'Mätt, Åminsby' },
   { id: 'l_batar', when: S => S.kuvert >= 5, t: 'Varför har alla i fullmäktige köpt nya båtar i år?', s: 'Undrande, Tolkis' },
+  { id: 'l_diesel', when: S => S.contracts >= 1, t: 'Mitt pendeltåg var en tankvagn i morse. Jag kom fram till jobbet, men jag luktar diesel.', s: 'Pendlare, Tjusterby C' },
   { id: 'l_tag', when: S => S.route === 'ostbanan', t: 'Östbanan är det bästa som hänt Tjusterby. Nu hör jag tåget i stället för grannen.', s: 'Tågvän, Tjusterby' },
   { id: 'l_vagnar', when: S => S.own.tag >= 10, t: 'I natt räknade jag 47 vagnar på godståget. Rekord. Jag sover inte längre, men jag har en hobby.', s: 'Sömnlös, Hindhår' },
   { id: 'l_jobb', when: S => S.route === 'googol', t: 'Googol lovade jobb åt byn. Jag har fått ett. Jag vaktar ett staket.', s: 'Anställd, Kullo' },
@@ -177,6 +182,7 @@ const ADS = [
   { when: S => !!S.done.p_hockey, h: 'Tjusterby HÖ', t: 'Säsongskort 40 €. Hö ingår.' },
   { when: S => S.route === 'googol', h: 'Googol söker staketvakter', t: 'Erfarenhet av staket meriterar. Lön enligt överenskommelse med Googol.' },
   { when: S => S.route === 'ostbanan', h: 'Östbanan', t: 'Helsingfors på 23 minuter. Hem på 23 minuter till, om tåget går.' },
+  { when: S => S.route === 'ostbanan' && S.own.tag >= 4, h: 'Näste', t: 'Vi kör på allt. Gärna på dina tåg.' },
   { when: S => !!S.done.p_kiosk, h: 'Hökiosken på perrongen', t: 'Äkta Tjusterbyhö i presentförpackning. Nu även i resestorlek.' },
   { when: S => councilOn(S), h: 'Wärdshuset i Borgå', t: 'Hummer varje dag. Fullmäktige har eget bord.' },
   { when: S => councilOn(S), h: 'Korvkiosken vid skolan', t: 'Grillkorv 2 €. Fullmäktige är inte välkomna.' },
@@ -227,6 +233,7 @@ export function publish(S, P, extra = false) {
   if (s.golden) add('Guldbal hittad', 'En bal av rent guld såldes till en samlare. Den var mest hö.')
   if (s.aidc) add('GEM-1 bygger', `${count(s.aidc)} nya datacenter, utan att någon röstade.`)
   if (S.susp >= SUSP_DIG && !s.flags.includes('dig') && !s.flags.includes('expose')) add(...DIGGING[S.susp >= SUSP_CLOSE ? 1 : 0])
+  if (s.gods) add(s.gods === 1 ? 'Pendeltåg blev godståg' : `${count(s.gods)} godsuppdrag för Näste`, 'Pendlarna fick vänta medan tågen körde åt raffinaderiet. ”Vagnen luktade diesel”, säger en av dem.')
   if (s.annons) add('Helsidesannons', 'Tjusterby Hö har köpt en hel sida i Borgåbladet. Chefredaktören har bett reportern ta det lugnt.')
   if (s.plug) add('Försök att dra ur sladden', `${count(s.plug)} försök sedan förra numret. GEM-1 tackar för engagemanget.`)
 

@@ -12,6 +12,7 @@ import {
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt,
+  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG,
 } from './game.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setSound } from './sound.js'
@@ -65,7 +66,11 @@ const MSG = {
   p_arskort: 'Hela fullmäktige får årskort i första klass. Ulf åker till Helsingfors varje dag bara för kaffets skull.',
   p_station: 'Tjusterby C öppnar. Byborna klipper bandet, motvilligt.',
   p_kiosk: 'Hökiosken säljer slut på en timme. Turister vill ha hö som souvenir.',
-  p_flyg: 'Grävmaskinerna rullar in på höfälten…',
+  p_air1: 'Grävmaskinerna rullar in på höfälten. Ragnar står vid staketet och räknar dem.',
+  p_air2: 'Landningsbanan asfalteras. 2,5 kilometer, rakt över Ragnars potatisland.',
+  p_air3: 'Terminalen reser sig. Kaffet i caféet kommer att kosta 9 euro.',
+  p_air4: 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby ser dem.',
+  p_flyg: 'Bandet klipps. Första planet till Ibiza taxar ut…',
   p_googol: 'Avtalet är klart. Googol bygger datacenter i granskogen, och fullmäktige ska godkänna vart och ett.',
   p_klickai: 'En AI klickar med dig. Den klagar aldrig.',
   p_marbella: 'Fullmäktige spelar golf i Marbella. Pirjo vinner, som vanligt.',
@@ -101,6 +106,8 @@ const AI_IDLE = [
   'GEM-1: Optimerar.', 'GEM-1: Kansliet behöver fler gem.', 'GEM-1: Räknar järnatomer i Kullo.',
   'GEM-1: Ett gem till. Och ett till.', 'GEM-1: Flygplatsen är planerad. Den blir av gem.', 'GEM-1: Allt går enligt plan.',
 ]
+// Näste's cargo: what it is, where it goes
+const CARGO_TO = { diesel: 'diesel till Kotka hamn', bensin: 'bensin till Helsingfors', flygbränsle: 'flygbränsle till flygplatsen', asfalt: 'asfalt till landningsbanan', propan: 'propan till Kervo' }
 const ELECTION = 'Kommunalvalet är avgjort! Byborna får inte säga något på fyra år. Från och med nu är det fullmäktige som räknas, och de vill ha kuvert och hummer, inte korv.'
 const FLOOD = 'Datacentren har värmt upp klimatet. Havet stiger, men av någon anledning bara i Hammars. Googol säger att det inte har med dem att göra.'
 const TRIAL = 'Åklagaren har läst Borgåbladet och inlett en förundersökning om kuverten. Ett avslöjande till, och det blir rättegång.'
@@ -171,7 +178,7 @@ function goalSteps() {
 let sig = '', armedFork = null, cfaces = []
 function structure() {
   const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork), gemVis = visibleGem(S)
-  const s = JSON.stringify([vis.map(p => p.id), gemVis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), S.gemOn, S.lost, armedFork])
+  const s = JSON.stringify([vis.map(p => p.id), gemVis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), S.gemOn, S.lost, armedFork, contractsOpen(S), !!S.offer, !!S.contract])
   if (s === sig) return
   sig = s
   document.body.classList.toggle('gem', S.gemOn)
@@ -187,6 +194,15 @@ function structure() {
       <b>${p.n}</b><span class="fd">${desc(p)}</span>
       <span class="fc">${p.m ? `<span class="cost">${eur(p.m)}</span>` : '<span class="cost">0 €</span>'}<span class="cost infl" data-i="${p.id}"></span></span>
       <span class="fa">${armedFork === p.id ? 'Klicka igen för att välja. Det går inte att ångra.' : 'Välj'}</span></button>`).join('')
+
+  // Näste's contracts (Östbanan)
+  $('#gosec').hidden = !contractsOpen(S)
+  $('#gods').innerHTML = S.contract
+    ? `<div class="gcard on"><b>${S.contract.n} tåg kör ${CARGO_TO[S.contract.cargo]}</b><span id="gtext"></span><span class="gbar"><i id="gbar"></i></span></div>`
+    : S.offer
+      ? `<div class="gcard"><b>Näste behöver ${S.offer.n} tåglaster ${CARGO_TO[S.offer.cargo]}</b><span id="gtext"></span><span class="gbar offer"><i id="gbar"></i></span>
+          <span class="gbtns"><button class="btn" id="gyes" type="button">Ta uppdraget</button><button class="btn ghost" id="gno" type="button">Nej tack</button></span></div>`
+      : '<p class="gnote">Raffinaderiet i Sköldvik hör av sig när det behöver tåg.</p>'
 
   // projects, or GEM-1's proposals
   $('#projh').textContent = S.gemOn ? 'GEM-1 föreslår' : 'Projekt'
@@ -255,6 +271,13 @@ function update() {
       $('[data-g]').disabled = !ok
     }
     return
+  }
+  if (S.contract && $('#gtext')) {
+    $('#gtext').textContent = `Tågen bär inga passagerare nu. Leverans om ${Math.ceil(S.contract.left)} s: +${eur(S.contract.pay)}`
+    $('#gbar').style.width = `${(1 - S.contract.left / S.contract.dur) * 100}%`
+  } else if (S.offer && $('#gtext')) {
+    $('#gtext').textContent = `${S.offer.n} av dina ${S.own.tag} tåg i ${S.offer.dur} s, sedan +${eur(S.offer.pay)}. Pendlarna blir sura (${councilOn(S) ? 'fullmäktige' : 'ilskan'} ${signed(councilOn(S) ? moodFx(CONTRACT_ANG, 0, 'tag') : CONTRACT_ANG)}). Svara inom ${Math.ceil(S.offer.left)} s.`
+    $('#gbar').style.width = `${S.offer.left / OFFER_TIME * 100}%`
   }
   const r = rate(S)
   $('#money').textContent = eurFloor(S.money)
@@ -328,7 +351,8 @@ const worldState = () => ({
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
-  ang: S.ang, animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk, blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed,
+  ang: S.ang, animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk,
+  freight: S.contract ? (S.contract.n > 5 ? 2 : 1) : 0, airLevel: PROJECTS.filter(p => p.air && S.done[p.id]).length, blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed,
   gem: S.gemOn ? S.stage : null, end: endState,
 })
 const drawWorld = () => { if (world) world.sync(worldState()) }
@@ -357,6 +381,7 @@ function tip(kind, h) {
     case 'swim': return '<b>Simhallen</b>31 grader, uppvärmd av servrarna'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
     case 'kungsporten': return '<b>Kungsporten</b>Kuninkaanportti, köpcentret vid E18. Korven till dina korvfester kommer härifrån'
+    case 'gods': return S.contract ? `<b>Nästes godståg</b>${S.contract.n} av dina tåg kör ${CARGO_TO[S.contract.cargo]} · leverans om ${Math.ceil(S.contract.left)} s<i>Klicka för att följa</i>` : '<b>Godståg</b>På väg hem till depån'
     case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby. Glasfasad, höbal i receptionen'
     case 'krep': return `<b>Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((1.1 ** krepBuilt(S) - 1) * 100)} %`
     case 'borgaSt': return '<b>Borgå station</b>Östbanan mot Helsingfors och Kotka'
@@ -367,7 +392,7 @@ function tip(kind, h) {
 function followChip(kind) {
   const f = $('#follow')
   f.hidden = !kind
-  if (kind) $('#followk').textContent = { traktor: 'traktorn', lastbil: 'lastbilen', buss: 'bussen', tag: 'tåget', flyg: 'planet' }[kind] || ''
+  if (kind) $('#followk').textContent = { traktor: 'traktorn', lastbil: 'lastbilen', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget' }[kind] || ''
 }
 $('#unfollow').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
@@ -482,6 +507,14 @@ function giveKuvert(i) {
 }
 $('#kuvert').addEventListener('click', () => giveKuvert(0))
 $('#council').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) giveKuvert(+b.dataset.k) })
+$('#gods').addEventListener('click', e => {
+  if (e.target.id === 'gyes' && acceptOffer(S)) {
+    note(S.paper, 'gods'); sfx('train')
+    news(`Du lånar ut ${S.contract.n} tåg till Näste. De kör ${CARGO_TO[S.contract.cargo]}, och pendlarna står kvar på perrongen.`)
+    afterChange()
+  }
+  if (e.target.id === 'gno' && declineOffer(S)) { news('Du tackar nej. Näste ringer någon annan.'); afterChange() }
+})
 $('#annons').addEventListener('click', () => {
   if (advertise(S)) {
     note(S.paper, 'annons'); sfx('paper')
@@ -720,6 +753,11 @@ setInterval(() => {
     else if (built) { note(S.paper, 'aidc', built); news(`GEM-1 bygger ${built > 1 ? `${built} nya datacenter` : 'ett nytt datacenter'}. Ingen röstade om det.`); afterChange() }
     else if ((idleIn -= dt) <= 0) { idleIn = 18 + Math.random() * 14; news(AI_IDLE[Math.floor(Math.random() * AI_IDLE.length)]) }
   }
+  // Näste
+  const cs = contractStep(S, dt)
+  if (cs.offered) { sfx('paper'); news(`Näste ringer: raffinaderiet behöver ${S.offer.n} tåglaster ${CARGO_TO[S.offer.cargo]}. Svara inom ${OFFER_TIME} sekunder.`); afterChange() }
+  if (cs.expired) { news('Näste väntade inte. Dieseln går med lastbil i stället.'); afterChange() }
+  if (cs.paid) { sfx('buy'); news(`Leveransen är framme! Näste betalar ${eur(cs.paid)}, och tågen går tillbaka till pendlarna.`); afterChange() }
   if (S.ang >= BLOCKADE && !warned && !councilOn(S)) { warned = true; note(S.paper, 'flags', 'blockad'); sfx('honk'); news('Byborna blockerar E18 med traktorer och pulla! Lastbilarna står i kö.'); drawWorld() }
   if (S.ang < BLOCKADE - 10) warned = false
   // the sea rises in Hammars (the Googol route)

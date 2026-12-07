@@ -298,3 +298,15 @@ body.gem .mapbox{background:#1b2026}
 /* Borgåbladet: a word from under the water in Hammars */
 .pq.under{background:#d7ebf1}
 .pq.under blockquote{font-style:italic;color:#1d5268}
+
+/* Näste's freight contracts */
+.gods .gcard{display:grid;gap:6px;background:#2b3a2f;border:2px solid #e4b45c;border-radius:12px;padding:10px 12px;animation:appear .4s ease-out}
+.gods .gcard.on{border-color:#7fbf8f}
+.gods .gcard b{font-size:15px}
+.gods .gcard>span{font-size:13px;color:#dbe9e2}
+.gods .gbar{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.gods .gbar i{display:block;height:100%;width:0;background:#7fbf8f;transition:width .2s linear}
+.gods .gbar.offer i{background:#e4b45c}
+.gods .gbtns{display:flex;gap:8px}
+.gods .gbtns .btn{flex:1;padding:8px 10px}
+.gods .gnote{font-size:13px;color:var(--mut)}

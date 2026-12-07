@@ -99,9 +99,11 @@ function airport(L) {
   const runwayMat = new THREE.MeshStandardMaterial({ map: runwayTexture(), roughness: .85, polygonOffset: true, polygonOffsetFactor: -2 })
   const runway = flat(len, 22, runwayMat, 0, 0, .16)
   const done = new THREE.Group()
-  done.add(flat(len + 24, 104, new THREE.MeshStandardMaterial({ color: 0x9ec46e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .06))
-  done.add(flat(150, 8, asphalt, -15, -24, .14), flat(8, 24, asphalt, -88, -12, .14), flat(8, 24, asphalt, 50, -12, .14))
-  done.add(flat(110, 18, concrete, 0, -40, .15))
+  const lawn = flat(len + 24, 104, new THREE.MeshStandardMaterial({ color: 0x9ec46e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .06)
+  const apron = new THREE.Group()
+  apron.add(flat(150, 8, asphalt, -15, -24, .14), flat(8, 24, asphalt, -88, -12, .14), flat(8, 24, asphalt, 50, -12, .14))
+  apron.add(flat(110, 18, concrete, 0, -40, .15))
+  done.add(lawn, apron)
   // terminal
   const term = new THREE.Group()
   term.add(mesh(merge([
@@ -136,15 +138,17 @@ function airport(L) {
   hangar.position.set(-78, 0, -62); hangar.rotation.y = Math.PI / 2
   done.add(hangar)
   // parked planes at the gates
-  const pg = planeGeo()
+  const pg = planeGeo(), parked = new THREE.Group()
   for (const [x, z] of [[-14, -38], [18, -38]]) {
     const p = mesh(pg, MAT.vcShiny); p.position.set(x, 2.35, z); p.rotation.y = Math.PI / 2; p.scale.setScalar(.85)
-    done.add(p)
+    parked.add(p)
   }
+  done.add(parked)
   // runway edge lights and windsock
   const lights = []
   for (let u = -len / 2; u <= len / 2; u += 8) for (const v of [-11.5, 11.5]) lights.push({ x: u, y: .1, z: v })
-  done.add(instanced(box(.5, .4, .5), MAT.lamp, lights, { shadow: false }))
+  const lightMesh = instanced(box(.5, .4, .5), MAT.lamp, lights, { shadow: false })
+  done.add(lightMesh)
   const sock = mesh(merge([part(cyl(.15, .15, 7, 5), 0xdddddd), part(cone(.8, 4, 8).rotateZ(-Math.PI / 2), 0xff7a2a, { y: 6.5, x: 0 })]))
   sock.position.set(60, 0, 18)
   done.add(sock)
@@ -159,16 +163,21 @@ function airport(L) {
   g.add(build, runway, done)
   return {
     group: g, runway, done, build, term, cranes, sock,
-    setStage(stage, p = 1) {
-      g.visible = stage > 0
-      build.visible = stage === 1
-      done.visible = stage === 2 || (stage === 1 && p > .55)
-      runway.visible = stage >= 1
-      const k = stage === 2 ? 1 : clamp(p / .7, 0, 1)
-      runway.scale.x = Math.max(.001, k); runway.position.x = -len / 2 * (1 - k)
-      term.scale.y = stage === 2 ? 1 : Math.max(.001, smooth(.55, 1, p))
-      tower.scale.y = term.scale.y
+    // the airport is built in stages; x runs from 0 (nothing) to 5 (open): 1 the earthworks, 2 the runway,
+    // 3 the terminal, 4 the tower and hangar, 5 the first flight (lawn, parked planes, windsock, no more cranes)
+    setLevel(x) {
+      g.visible = x > 0
+      build.visible = x > 0 && x < 5
+      const k = clamp(x - 1, 0, 1)
+      runway.visible = k > 0; runway.scale.x = Math.max(.001, k); runway.position.x = -len / 2 * (1 - k)
+      lightMesh.visible = x >= 2
+      apron.visible = x >= 2.4
+      term.visible = x > 2; term.scale.y = Math.max(.001, smooth(0, 1, x - 2))
+      tower.visible = hangar.visible = x > 3; tower.scale.y = hangar.scale.y = Math.max(.001, smooth(0, 1, x - 3))
+      lawn.visible = parked.visible = sock.visible = x >= 5
     },
+    // stage 0: nothing, 1: building (p: 0…1 of the whole thing), 2: open
+    setStage(stage, p = 1) { this.setLevel(stage === 0 ? 0 : stage === 2 ? 5 : 5 * p) },
   }
 }
 function crane() {
@@ -418,7 +427,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   })(), { shadow: false })
   airStakes.visible = false
   scene.add(airStakes)
-  let airBuild = null
+  let airBuild = null, airLevel = 0
 
   // Tjusterby C is bought; Borgå station comes with the line
   const st = station(L, rail, SITES.station, 'TJUSTERBY C', 0xe5b94e)
@@ -640,7 +649,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       const rp = S.railProgress
       rail.show(rp)
       rail.plan(S.railPlan && rp === 0)
-      airStakes.visible = !!S.airPlan && !S.air
+      airStakes.visible = !!S.airPlan && !S.air && airLevel === 0
       st.group.visible = !!S.station
       bst.group.visible = rp >= 1
       vehicles.trains.setStops([bst.s, S.station ? st.s : null].filter(s => s !== null))
@@ -662,11 +671,17 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       if (!S.animate || krepWant < krepShown) setKrep(krepWant, false)
       W.ready = true
     },
-    // airport build animation; resolves when finished
+    // airport build animation to the end (the first flight); resolves when finished
     buildAirport(dur) {
-      return new Promise(res => { airBuild = { t: 0, dur, res } })
+      return new Promise(res => { airBuild = { t: 0, dur, from: airLevel, to: 5, res } })
     },
-    setAirport(stage) { air.setStage(stage) },
+    setAirport(stage) { airBuild = null; airLevel = stage === 2 ? 5 : 0; air.setStage(stage) },
+    // the airport's stages: level 0…4 as the stages are bought; animate: build up to it, else jump there
+    airLevel(level, animate, dur = 6) {
+      if (level === airLevel && !airBuild) return
+      if (!animate || level < airLevel) { airBuild = null; airLevel = level; air.setLevel(level); return }
+      airBuild = { t: 0, dur, from: airLevel, to: level }
+    },
     party(dur = 28) { partyT = dur; party.visible = true; smoke.on = true },
     envelope(from = SITES.manor, to = SITES.townhall) {
       return new Promise(res => {
@@ -752,11 +767,11 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       }
       if (airBuild) {
         airBuild.t += dt
-        const p = Math.min(1, airBuild.t / airBuild.dur)
-        air.setStage(1, p)
+        const p = Math.min(1, airBuild.t / airBuild.dur), x = lerp(airBuild.from, airBuild.to, smooth(0, 1, p))
+        air.setLevel(x); airLevel = x
         for (const c of air.cranes) c.userData.jib.rotation.y = t * .4
-        if (Math.random() < dt * 14) { const [x, z] = fromRunway(-AIR.len / 2 + AIR.len * clamp(p / .7, 0, 1), (Math.random() - .5) * 20); emit.puff(x, L.airH + 1, z, { color: 0xa88a62, size: 5, grow: 12, life: 2, rise: 2, drift: 3 }) }
-        if (p >= 1) { air.setStage(2); const r = airBuild.res; airBuild = null; r() }
+        if (!still && Math.random() < dt * 14) { const [px, pz] = fromRunway(-AIR.len / 2 + AIR.len * clamp(x - 1, 0, 1), (Math.random() - .5) * 20 - (x > 2 ? 50 : 0)); emit.puff(px, L.airH + 1, pz, { color: 0xa88a62, size: 5, grow: 12, life: 2, rise: 2, drift: 3 }) }
+        if (p >= 1) { const r = airBuild.res; airBuild = null; r?.() }
       }
       if (air.done.visible) air.sock.rotation.y = Math.sin(t * .3) * .4
     },

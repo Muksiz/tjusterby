@@ -56,7 +56,12 @@ export const PROJECTS = [
   { id: 'p_godstag', n: 'Godståg från Sköldvik', d: 'Tåg ger dubbelt', m: 800000, when: S => O(S) && S.own.tag >= 10, fx: { mul: ['tag', 2], ang: 10 } },
   { id: 'p_dubbel', n: 'Dubbelspår till Kervo', d: 'Tåg ger dubbelt', m: 3.5e6, i: 15, when: S => O(S) && S.own.tag >= 14, fx: { mul: ['tag', 2] } },
   { id: 'p_snabb', n: 'Snabbtåg till Kotka', d: 'Tåg ger dubbelt', m: 7e6, when: S => O(S) && S.own.tag >= 20, fx: { mul: ['tag', 2] } },
-  { id: 'p_flyg', n: 'Helsingfors-Tjusterby flygplats', d: 'Bygg flygplatsen och vinn', m: 3.8e7, i: 40, when: S => O(S) && !!S.done.p_snabb, win: true },
+  // the airport, built in stages (air: the stage it brings the map to, see sites.js); the last one wins
+  { id: 'p_air1', air: 1, n: 'Markarbeten för flygplatsen', d: 'Grävmaskinerna rullar in på höfälten. Byggjobbarna pendlar med tåg: tåg ger 20 % mer', m: 4e6, when: S => O(S) && !!S.done.p_snabb, fx: { mul: ['tag', 1.2], ang: 8 } },
+  { id: 'p_air2', air: 2, n: 'Landningsbanan', d: '2,5 kilometer asfalt rakt över Ragnars potatisland. Tåg ger 20 % mer', m: 8e6, i: 12, when: S => O(S) && !!S.done.p_air1, fx: { mul: ['tag', 1.2], ang: 6 } },
+  { id: 'p_air3', air: 3, n: 'Terminalen', d: 'Glas, gater och Finlands dyraste kaffe. Tåg ger 20 % mer', m: 1.4e7, when: S => O(S) && !!S.done.p_air2, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_air4', air: 4, n: 'Flygledartornet', d: 'Med utsikt över hela Tjusterby, och hangaren bredvid. Tåg ger 20 % mer', m: 2.1e7, i: 15, when: S => O(S) && !!S.done.p_air3, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_flyg', n: 'Första flyget till Ibiza', d: 'Klipp bandet och vinn', m: 2.8e7, i: 25, when: S => O(S) && !!S.done.p_air4, win: true },
 
   // Googol: the bad ending
   { id: 'p_klickai', n: 'Klick-AI', d: 'Varje klick ger också 3 % av €/s', m: 12000, when: S => G(S) && S.own.dc >= 1, fx: { clickPct: 0.03 } },
@@ -128,9 +133,21 @@ export const FLOOD_DC = 10
 export const flooded = S => S.route === 'googol' && S.own.dc >= FLOOD_DC
 const SUSP_DECAY = 0.04 // per second
 
+// ---------- Näste: freight contracts on Östbanan ----------
+// Once a few trains run, the refinery in Sköldvik (Näste, a company as made up as Googol) now and then offers a
+// contract: lend it some of your trains for a while. They stop carrying passengers (less income, annoyed commuters),
+// and on delivery Näste pays well over what they would have earned. An offer stands for OFFER_TIME seconds.
+export const OFFER_TIME = 30, CONTRACT_ANG = 3
+const OFFER_EVERY = [60, 120]
+export const CARGO = ['diesel', 'bensin', 'flygbränsle', 'asfalt', 'propan']
+export const contractsOpen = S => S.route === 'ostbanan' && S.own.tag >= 4 && !S.won && !S.jailed && !S.gemOn
+// trains away on a contract carry no passengers
+export const busyTrains = S => S.contract ? S.contract.n : 0
+
 export const fresh = () => ({
   money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, golden: 0, t: 0, won: false,
   susp: 0, ads: 0, exposed: 0, jailed: false,
+  offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0,
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
@@ -171,7 +188,7 @@ export const unitRate = (S, id) => B[id].rate * mulFor(S, id) * SPEED
 export const allMul = S => fx(S, 'all').reduce((a, b) => a * b, 1)
 // Kreppelby's skyscrapers built so far (0-4)
 export const krepBuilt = S => PROJECTS.filter(p => p.krep && S.done[p.id]).length
-export const rate = S => S.gemOn ? 0 : BUILD.reduce((a, b) => a + S.own[b.id] * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S)
+export const rate = S => S.gemOn ? 0 : BUILD.reduce((a, b) => a + (S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : 0)) * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S)
 export function clickValue(S) {
   if (S.gemOn) return gemClick(S)
   let v = S.done.p_press ? 2 : 1
@@ -345,3 +362,44 @@ export function dinner(S) {
   return true
 }
 export const visibleProjects = S => S.gemOn ? [] : PROJECTS.filter(p => !S.done[p.id] && p.when(S))
+
+// ---------- Näste's contracts ----------
+// What happens each tick: offers come and go, contracts run and get paid. Returns { offered, expired, paid } for the news.
+export function contractStep(S, dt) {
+  const out = { offered: false, expired: false, paid: 0 }
+  if (!contractsOpen(S)) { S.offer = null; return out }
+  if (S.contract) {
+    S.contract.left -= dt * SPEED / .7
+    if (S.contract.left <= 0) { out.paid = S.contract.pay; earn(S, S.contract.pay); S.contracts++; S.contract = null; S.offerIn = OFFER_EVERY[0] + Math.random() * (OFFER_EVERY[1] - OFFER_EVERY[0]) }
+    return out
+  }
+  if (S.offer) {
+    S.offer.left -= dt
+    if (S.offer.left <= 0) { S.offer = null; out.expired = true; S.offerIn = OFFER_EVERY[0] + Math.random() * (OFFER_EVERY[1] - OFFER_EVERY[0]) }
+    return out
+  }
+  if ((S.offerIn -= dt) > 0) return out
+  // an offer: about a third of the trains, for a minute or so, paid 1.6 to 2.2 times what they would have earned
+  const n = Math.max(2, Math.min(S.own.tag - 1, Math.round(S.own.tag * (.2 + Math.random() * .2))))
+  const dur = Math.round(50 + Math.random() * 40)
+  const lost = n * unitRate(S, 'tag') * incomeFactor(S) * allMul(S) * dur
+  const pay = Math.ceil(lost * (1.6 + Math.random() * .6) * (S.done.p_godstag ? 1.2 : 1) / 100) * 100
+  const cargo = CARGO[S.done.p_air1 && !S.done.p_air3 && Math.random() < .5 ? 3 : S.done.p_air3 && Math.random() < .5 ? 2 : Math.floor(Math.random() * 3) === 2 ? 4 : Math.floor(Math.random() * 2)]
+  S.offer = { n, dur, pay, cargo, left: OFFER_TIME }
+  out.offered = true
+  return out
+}
+export function acceptOffer(S) {
+  if (!S.offer || S.contract || !contractsOpen(S)) return false
+  const { n, dur, pay, cargo } = S.offer
+  S.contract = { n, dur, pay, cargo, left: dur }
+  S.offer = null
+  // the commuters notice that their trains are gone
+  addAnger(S, CONTRACT_ANG, 'tag')
+  return true
+}
+export function declineOffer(S) {
+  if (!S.offer) return false
+  S.offer = null; S.offerIn = OFFER_EVERY[0] + Math.random() * (OFFER_EVERY[1] - OFFER_EVERY[0])
+  return true
+}

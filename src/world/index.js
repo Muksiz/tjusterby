@@ -256,7 +256,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const pos = sites.takeGolden()
       const text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
-    } else if (['lastbil', 'buss', 'tag', 'traktor', 'flyg'].includes(h.kind)) {
+    } else if (['lastbil', 'buss', 'tag', 'traktor', 'flyg', 'gods'].includes(h.kind)) {
       follow = h.kind === 'tag' ? h.obj : h.obj
       fly = null
       hooks.onFollow?.(h.kind)
@@ -299,6 +299,13 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     if (!G.rail) { state.rail = false; state.railP = 0 }
     vehicles.trains.set(state.railP >= 1 ? G.tag : 0, 3)
+    vehicles.trains.setFreight(G.freight || 0)
+    // the airport, stage by stage: go and watch each one being built
+    if ((G.airLevel || 0) !== (state.airLevel || 0) && G.air !== 'done' && G.air !== 'building') {
+      sites.airLevel(G.airLevel || 0, G.animate && !reduce)
+      if ((G.airLevel || 0) > (state.airLevel || 0) && G.animate && !reduce) flyTo(view(AIR.x, AIR.y - 20, 330, .88, 0), 2.4)
+    }
+    state.airLevel = G.airLevel || 0
     if (G.station && !state.station) overlay.label('station', 'Tjusterby C', SITES.station[0], SITES.station[1] + 14)
     if (!G.station) overlay.unlabel('station')
     if (!G.air) overlay.unlabel('air')
@@ -481,6 +488,7 @@ export async function createWorld(container, hooks, opts = {}) {
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station, p_arskort: SITES.station,
         p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
         p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall, p_hk: KREPPELBY,
+        p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64],
       }[id]
       if (at) sites.beacon(at[0], at[1])
     },

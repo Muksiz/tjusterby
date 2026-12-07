@@ -90,6 +90,20 @@ MODELS.tagCar = front => {
   return g
 }
 
+// Näste's freight: a dark diesel loco and tank wagons
+const freightLocoGeo = merge([
+  part(box(12.6, 3.2, 3.1), 0x2b3a2f, { y: .75 }), part(box(4, 1.2, 3.12), 0x24313a, { x: 4.2, y: 2.4 }),
+  part(box(12.62, .45, 3.12), 0xe4b45c, { y: 1.2 }), part(box(2.4, .7, 2.6), 0x333333, { x: 4.4, y: .1 }), part(box(2.4, .7, 2.6), 0x333333, { x: -4.4, y: .1 }),
+])
+const tankGeo = merge([
+  part(box(12.4, .5, 2.6), 0x333333, { y: .55 }),
+  part(new THREE.CylinderGeometry(1.45, 1.45, 11.6, 14).rotateZ(Math.PI / 2), 0x3b4a52, { y: 2.45 }),
+  part(new THREE.CylinderGeometry(1.47, 1.47, 1.2, 14).rotateZ(Math.PI / 2), 0xe4b45c, { y: 2.45 }),
+  part(cyl(.5, .5, .5, 8), 0x2a2f33, { y: 3.9 }),
+  part(box(2.4, .7, 2.6), 0x333333, { x: 4.4, y: .1 }), part(box(2.4, .7, 2.6), 0x333333, { x: -4.4, y: .1 }),
+])
+MODELS.freight = loco => vehicle(loco ? freightLocoGeo : tankGeo, loco ? lamps(6.35, -6.35, 1, 1.1) : null)
+
 const carGeo = merge([
   part(box(4.2, .9, 1.9), 0xffffff, { y: .35 }),
   part(box(2.3, .75, 1.75), 0xffffff, { x: -.3, y: 1.25 }),
@@ -377,6 +391,19 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         trains.push({ cars, off: ((i * GOLD) % 1) * schedule.T, leg: -1 })
       }
       while (trains.length > n) { const tr = trains.pop(); tr.cars.forEach(o => { root.remove(o); all.splice(all.indexOf(o), 1) }) }
+    },
+    // Näste's contracts: the first n trains run as freight (a diesel loco and tank wagons) on the same timetable
+    setFreight(n) {
+      trains.forEach((tr, i) => {
+        const f = i < n
+        if (!!tr.freight === f) return
+        tr.freight = f
+        tr.cars.forEach((o, k) => {
+          const front = k === 0 || k === tr.cars.length - 1
+          o.children[0].geometry = f ? (k === 0 ? freightLocoGeo : tankGeo) : front ? locoGeo : midGeo
+          o.userData.kind = f ? 'gods' : 'tag'
+        })
+      })
     },
     setStops(s) { if (s.join() === stops.join()) return; stops = s; if (schedule) schedule = makeSchedule(schedule.nCars) },
     update(t, still) {

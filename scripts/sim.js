@@ -2,11 +2,12 @@
 import {
   fresh, tick, click, buy, project, bribe, party, dinner, aiStep, gemProject, BUILD, buildCost, unitRate, unlocked,
   visibleProjects, visibleGem, canGem, stopped, rate, gemRate, dcInfl, projInfl, blocked, councilOn, GEM_PROJECTS,
-  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, SUSP_KUVERT,
+  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, SUSP_KUVERT, contractStep, acceptOffer,
 } from '../src/game.js'
 
 const cps = +(process.argv[2] ?? 4), route = process.argv[3] === 'googol' ? 'googol' : 'ostbanan'
 const S = fresh(), log = []
+let contractsPaid = 0
 let acc = 0, maxAng = 0, gemAt = 0, approveIn = 0, minMood = 100, boycott = 0, electedAt = 0, maxSusp = 0
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 const big = n => n >= 1e6 ? n.toExponential(2) : Math.round(n)
@@ -31,6 +32,10 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
     } else approveIn = 0
     continue
   }
+  // Näste's contracts: taken a few seconds after they are offered
+  const cs = contractStep(S, 0.1)
+  if (cs.paid) contractsPaid = (contractsPaid || 0) + cs.paid
+  if (S.offer && S.offer.left < 26 && (process.argv[4] !== 'nocontracts')) acceptOffer(S)
   if (step % 5) continue
   const vis = visibleProjects(S).filter(p => !p.fork || p.fork === route).sort((a, b) => a.m - b.m)
   // a shady project would finish the reporter's story: buy an ad first
@@ -64,4 +69,4 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
 }
 console.log(log.join('\n'))
 const end = S.jailed ? 'JAILED (second exposé)' : S.won ? 'WON (airport)' : S.lost ? `LOST (paperclips: GEM-1 phase took ${fmt(S.t - gemAt)})` : 'not finished'
-console.log(`\n${route}: ${end} at ${fmt(S.t)} · owned ${JSON.stringify(S.own)} · kuvert ${S.kuvert} · fester ${S.fest} · middagar ${S.dinner} · annonser ${S.ads} · avslöjanden ${S.exposed} · granskning max ${Math.round(maxSusp)} · ilska max ${Math.round(maxAng)} · val ${fmt(electedAt)} · humör min ${Math.round(minMood)}, bojkott ${Math.round(boycott)} s`)
+console.log(`\n${route}: ${end} at ${fmt(S.t)} · owned ${JSON.stringify(S.own)} · kuvert ${S.kuvert} · fester ${S.fest} · middagar ${S.dinner} · annonser ${S.ads} · avslöjanden ${S.exposed} · granskning max ${Math.round(maxSusp)} · ilska max ${Math.round(maxAng)} · kontrakt ${S.contracts} (${Math.round(contractsPaid / 1000)}k €) · val ${fmt(electedAt)} · humör min ${Math.round(minMood)}, bojkott ${Math.round(boycott)} s`)
