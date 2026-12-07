@@ -10,7 +10,7 @@ import {
   BUILD, PROJECTS, GEM_PROJECTS, POLITICIANS, AI_WAIT, fresh, tick, click, buy, project, gemProject, aiStep, bribe, party, dinner, bonus,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
-  COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
+  COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt,
 } from './game.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
@@ -293,11 +293,12 @@ function update() {
   $('#suspbar').style.width = `${S.susp}%`
   $('#suspbar').classList.toggle('hot', S.susp >= SUSP_CLOSE)
   $('#annons').hidden = !dig
-  $('#annonsc').textContent = `${eur(adCost(S))} · granskningen −${SUSP_AD}`
+  $('#annonsc').textContent = `${eur(adCost(S))} · granskningen −${adEffect(S)}`
   $('#annons').disabled = !canAd(S)
   const loss = Math.round((1 - incomeFactor(S)) * 100), warn = []
   if (blocked(S)) warn.push(`Bara ${yesCount(S)} av 5 i fullmäktige röstar ja, så inget som kräver inflytande går igenom. Bjud på hummer eller ge kuvert!`)
   if (S.susp >= SUSP_CLOSE) warn.push(`Borgåbladet har nästan hela historien om kuverten. Köp en annons innan de publicerar!`)
+  if (S.exposed >= EXPOSE_JAIL - 1 && S.susp >= SUSP_DIG) warn.push('Åklagaren läser Borgåbladet. Ett avslöjande till, och du hamnar i fängelse.')
   if (loss >= 5) warn.push(council ? `Fullmäktige drar ut på dina tillstånd. Det kostar ${loss} % av inkomsten.` : `Protesterna kostar ${loss} % av inkomsten. Ordna en korvgrillfest!`)
   $('#warn').hidden = !warn.length
   $('#warn').textContent = warn.join(' ')
@@ -482,7 +483,12 @@ function giveKuvert(i) {
 $('#kuvert').addEventListener('click', () => giveKuvert(0))
 $('#council').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) giveKuvert(+b.dataset.k) })
 $('#annons').addEventListener('click', () => {
-  if (advertise(S)) { note(S.paper, 'annons'); sfx('paper'); news('Du köper en helsidesannons i Borgåbladet. Chefredaktören ber reportern ta det lugnt med kuverten.'); afterChange() }
+  if (advertise(S)) {
+    note(S.paper, 'annons'); sfx('paper')
+    news(S.ads <= 2 ? 'Du köper en helsidesannons i Borgåbladet. Chefredaktören ber reportern ta det lugnt med kuverten.'
+      : 'Du köper en helsidesannons till. Chefredaktören tar emot pengarna men suckar. Nina Nyfiken lyssnar allt mindre på honom.')
+    afterChange()
+  }
 })
 $('#fest').addEventListener('click', () => {
   if (party(S)) { note(S.paper, 'fest'); sfx('party'); news('Korvgrillfest vid Tjusterby skola. Ilskan sjunker.'); afterChange(); world?.party() }
@@ -588,7 +594,7 @@ function jail() {
   if (jailing) return
   jailing = true
   S.wonAt = S.t
-  news('Borgåbladet avslöjar kuverten för tredje gången. Åklagaren har allt hon behöver. Det knackar på dörren.')
+  news('Borgåbladet avslöjar kuverten igen. Åklagaren har allt hon behöver. Det knackar på dörren.')
   afterChange()
   setTimeout(() => sfx('siren'), reduce ? 0 : 1200)
   setTimeout(() => { showJail(); sfx('clang') }, reduce || !world ? 600 : 7000)
@@ -618,7 +624,7 @@ function showJail() {
     <div class="mast">Borgåbladet</div>
     <div class="dl"><span>Extranummer</span><span>Nr ${S.paper.no + 1}</span><span>2,50 €</span></div>
     <div class="stamp jailst">FÄNGELSE</div>
-    <div class="kick">Tredje avslöjandet</div>
+    <div class="kick">Andra avslöjandet</div>
     <h2 id="jh">Hökungen döms till fängelse</h2>
     <figure class="jailfig">${JAIL_PIC}<figcaption>Hökungens nya adress. Höbalen fick han ta med sig som kudde.</figcaption></figure>
     <p class="lead">Tingsrätten i Borgå dömde i dag Tjusterbys hökung till ${sentence()} fängelse för grovt givande av muta. Enligt domen har ${S.kuvert} bruna kuvert bytt ägare i stadshusets korridorer${S.dinner ? `, och fullmäktige har ätit hummer ${S.dinner} gånger på hans bekostnad` : ''}. Straffet avtjänas i Kervo fängelse, ${dub}.</p>

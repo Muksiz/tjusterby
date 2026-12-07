@@ -38,7 +38,7 @@ Three layers, with data flowing one way:
      (third happiest) sets influence prices, and with fewer than three yes votes (`MOOD_YES`) nothing that
      needs influence goes through (`blocked`).
    - Suspicion (`S.susp`): envelopes, dinners and shady projects raise it, ads in Borgåbladet (`advertise`)
-     lower it, and at 100 `exposeDue` runs the exposé (anger, or every councillor's mood). The third
+     lower it (`adEffect`, less each time), and at 100 `exposeDue` runs the exposé (anger, or every councillor's mood). The second
      exposé (`EXPOSE_JAIL`) sets `S.jailed`: the prison ending, and nothing ticks after it.
    - `BLOCKADE`: anger at which the villagers' tractors block the E18 on the map (traffic queues via
      `vehicles.setGate`). `flooded(S)`: on the Googol route from `FLOOD_DC` data centres Hammars sinks.

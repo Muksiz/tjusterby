@@ -73,7 +73,7 @@ const FLAG = {
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
   flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup. Gammelbacka, tvåhundra meter bort, har torra fötter. Googol säger att det inte har något med datacentren att göra.'],
-  trial: ['Åklagaren läser Borgåbladet', 'Efter två avslöjanden har åklagaren inlett en förundersökning om kuverten. ”Ett avslöjande till, så har jag allt jag behöver”, säger hon till Borgåbladet.'],
+  trial: ['Åklagaren läser Borgåbladet', 'Efter Borgåbladets avslöjande har åklagaren inlett en förundersökning om kuverten. ”Ett avslöjande till, så har jag allt jag behöver”, säger hon till Borgåbladet.'],
   expose: ['AVSLÖJAT: Kuverten i stadshuset', 'Borgåbladet kan i dag visa hur bruna kuvert har bytt ägare i stadshusets korridorer. Kvittona finns. Fullmäktige vill inte kommentera, men Rauno har redan gjort det, på Wärdshuset.'],
 }
 // what the reporter lets slip while she digs, by how close she is

@@ -117,8 +117,8 @@ const MOOD_DECAY = 0.05 // per second
 // A full-page ad in Borgåbladet buys her editor's patience.
 export const SUSP_KUVERT = 6, SUSP_DINNER = 4, SUSP_DIG = 35, SUSP_CLOSE = 70, SUSP_AD = 40
 export const EXPOSE_ANG = 30, EXPOSE_MOOD = 20
-// the third exposé is one too many: the prosecutor takes over, and the game ends in Kervo prison
-export const EXPOSE_JAIL = 3
+// the second exposé is one too many: the prosecutor takes over, and the game ends in Kervo prison
+export const EXPOSE_JAIL = 2
 
 // the villagers block the E18 with their tractors from this much anger (main.js and the map)
 export const BLOCKADE = 30
@@ -126,7 +126,7 @@ export const BLOCKADE = 30
 // on the Googol route the data centres warm the climate, and the sea rises. Only in Hammars.
 export const FLOOD_DC = 10
 export const flooded = S => S.route === 'googol' && S.own.dc >= FLOOD_DC
-const SUSP_DECAY = 0.06 // per second
+const SUSP_DECAY = 0.04 // per second
 
 export const fresh = () => ({
   money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, golden: 0, t: 0, won: false,
@@ -144,6 +144,9 @@ export const kuvertCost = S => Math.ceil(40 * 1.26 ** S.kuvert)
 // before the election envelopes go to whoever is in the corridor; after it, to councillor i
 export const kuvertGain = (S, i) => Math.max(1, Math.round(fx(S, 'kuvert').reduce((a, b) => a * b, 1) * (0.5 + (councilOn(S) ? S.cm[i] : 50) / 100) * (councilOn(S) ? COUNCIL[i].infl || 1 : 1)))
 export const takesKuvert = (S, i) => !councilOn(S) || COUNCIL[i].kuvert > 0
+// what an ad takes off the suspicion: SUSP_AD the first time, 15 % less each time after (the editor's patience
+// wears thin), never under 15
+export const adEffect = S => Math.max(15, Math.round(SUSP_AD * .85 ** S.ads))
 // a full-page ad costs about 50 seconds of income, a little more each time
 export const adCost = S => Math.ceil(Math.max(400, rate(S) * 50) * 1.15 ** S.ads / 10) * 10
 export const festCost = S => Math.ceil(30 * 1.45 ** S.fest)
@@ -232,7 +235,7 @@ export function tick(S, dt) {
   if (S.susp > 0) addSusp(S, -SUSP_DECAY * dt)
 }
 // the reporter has the whole story: Borgåbladet runs it. Returns true when it happens (main.js prints it).
-// The third time the prosecutor reads it too: S.jailed, and the game is over.
+// The second time the prosecutor reads it too: S.jailed, and the game is over.
 export function exposeDue(S) {
   if (S.gemOn || S.jailed || S.susp < 100) return false
   S.susp = 0; S.exposed++
@@ -324,7 +327,7 @@ export function bribe(S, i = 0) {
 export const canAd = S => !S.gemOn && !S.jailed && S.susp >= SUSP_DIG && S.money >= adCost(S)
 export function advertise(S) {
   if (!canAd(S)) return false
-  S.money -= adCost(S); S.ads++; addSusp(S, -SUSP_AD)
+  S.money -= adCost(S); addSusp(S, -adEffect(S)); S.ads++
   return true
 }
 export function party(S) {

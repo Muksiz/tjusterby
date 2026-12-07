@@ -13,8 +13,8 @@ you income, and the swing vote decides how dear the votes are.
 
 Meanwhile Borgåbladet's reporter digs into the envelopes. Every envelope, dinner and shady deal brings
 her closer, and when she has the whole story the paper runs it: the villagers rage, or after the
-election the whole council turns on you. A full-page ad in Borgåbladet calms her editor down.
-A third exposé is one too many: the prosecutor has read the paper too, and Borgåbladet's last extra
+election the whole council turns on you. A full-page ad in Borgåbladet calms her editor down, a little less each time.
+A second exposé is one too many: the prosecutor has read the paper too, and Borgåbladet's last extra
 edition shows the hay king behind bars in Kervo prison, with his hay bale for a pillow.
 On either road there is a side quest: move the company's headquarters to Kreppelby, out on Jackarbyvägen,
 and turn it into a metropolis with four skyscrapers, built one at a time, each worth 10 % more income.
