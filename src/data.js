@@ -14,24 +14,22 @@ export const E18 = OSM_ROADS.e18
 // r3: Pellingevägen, r4: Lovisavägen, r5: Kungsvägen Tjusterby–Borgå, r6: Mäntsälävägen,
 // r7: Tolkisvägen, r8: Emsalövägen, r9: Hindhårsvägen (1531 on west of Tjusterby, past Hindhår to Hagalund),
 // r10: Jackarbyvägen (road 1571, from Borgå east past Kreppelby and Jackarby),
-// r11: Mannerheimsvägen (170, from Kungsporten over the E18 to the old Helsinki road at Näse),
-// r12: Borgnäsvägen (1492, from Hindhår north-west towards Laukkoski and Borgnäs)
+// r11: Mannerheimsvägen (170, from Kungsporten over the E18 to the old Helsinki road at Näse)
+// (Borgnäsvägen, 1492 north-west from Hindhår, is left out: the airport is built over where it would run)
 // Jackarbyvägen is not in the OpenStreetMap extract: traced from a map, so it is approximate
 export const JACKARBY = [[686, 74], [712, 64], [740, 62], [772, 74], [790, 96], [800, 120], [816, 133], [840, 138], [864, 135], [882, 121],
   [896, 100], [906, 78], [914, 56], [924, 36], [936, 16], [952, 2], [968, -8], [982, -12], [1000, -12], [1018, -11], [1042, -8], [1066, -6], [1092, -2], [1116, 2], [1140, 5]]
 // traced by hand from a map, like Jackarbyvägen
 export const MANNERHEIM = [[547, 135], [532, 134], [516, 133], [500, 131], [488, 127], [482, 123]]
-export const BORGNAS = [[141, 106], [146, 92], [151, 76], [154, 58], [155, 40], [155, 27], [146, 10], [128, -2], [104, -7], [70, -12], [48, -26],
-  [30, -42], [14, -58], [8, -72], [6, -90]]
 export const ROADS = [
   OSM_ROADS.r0, OSM_ROADS.r1, OSM_ROADS.r2, OSM_ROADS.r3, OSM_ROADS.r4,
   OSM_ROADS.r5.filter(([x]) => x > 330), OSM_ROADS.r6, OSM_ROADS.r7, OSM_ROADS.r8,
-  OSM_ROADS.r5.filter(([x]) => x <= 333), JACKARBY, MANNERHEIM, BORGNAS,
+  OSM_ROADS.r5.filter(([x]) => x <= 333), JACKARBY, MANNERHEIM,
 ]
 // Kreppelby, by Jackarbyvägen: where the skyscrapers of the metropolis go (the side quest)
 export const KREPPELBY = [972, -42]
-// farms along Hindhårsvägen between Tjusterby and Hindhår, west of Hindhår, and along Borgnäsvägen
-export const HAMLETS = [[242, 120], [214, 70], [122, 120], [80, 92], [128, 14], [58, -30]]
+// farms along Hindhårsvägen between Tjusterby and Hindhår, and west of Hindhår
+export const HAMLETS = [[242, 120], [214, 70], [122, 120], [80, 92]]
 // Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, then north of the
 // bay along Jackarbyvägen past Kreppelby, on to Kotka
 export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 232], [470, 222],

@@ -97,7 +97,7 @@ build makes no external requests.
 - `src/main.js` – UI: panel, clicker, news ticker, Borgåbladet, save/load, both endings; loads the 3D world lazily
 - `src/sound.js` – sound effects and ambience, synthesised with the Web Audio API (no audio files)
 - `src/paper.js` – Borgåbladet: its copy, and how an edition is put together from what happened (no DOM)
-- `src/data.js` – map geography and labels (map units are world units: x east, y south): the hand-placed parts (Östbanan, the airport, labels, Jackarbyvägen, Mannerheimsvägen, Borgnäsvägen, Kreppelby, the farms along Hindhårsvägen) and the road selection
+- `src/data.js` – map geography and labels (map units are world units: x east, y south): the hand-placed parts (Östbanan, the airport, labels, Jackarbyvägen, Mannerheimsvägen, Kreppelby, the farms along Hindhårsvägen) and the road selection
 - `src/mapdata.js` – generated from OpenStreetMap by `scripts/osm-import.py`: coast, islands and lakes, farmland, the Borgå and Sköldvik areas, Borgå å and Svartsån, the main roads
 - `src/world/` – the three.js diorama
   - `index.js` – renderer, lights and day cycle, camera controls, picking, the API used by `main.js`

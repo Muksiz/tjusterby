@@ -382,17 +382,20 @@ export function buildLand() {
       const e = roads.find(r => r.kind === 'e18')
       const A = walk(r2.line, SITES.depot, 24), Bm = walk(e18Line, [560, 40], 80)
       // the ramp joins on the right of the traffic towards Borgå (where the trucks drive, lane +4)
-      const right = [-Bm.t[1], Bm.t[0]], B = [Bm.p[0] + right[0] * (e.w / 2 - 1.4), Bm.p[1] + right[1] * (e.w / 2 - 1.4)]
-      const dA = [-A.t[0], -A.t[1]]
-      const c1 = [A.p[0] + dA[0] * 14, A.p[1] + dA[1] * 14], c2 = [B[0] - Bm.t[0] * 38, B[1] - Bm.t[1] * 38]
+      const right = [-Bm.t[1], Bm.t[0]], B = [Bm.p[0] + right[0] * (e.w / 2 - 2.4), Bm.p[1] + right[1] * (e.w / 2 - 2.4)]
+      // it leaves the Sköldvik road from its edge, at a right angle, like a T junction, on the side towards the E18 lane
+      const nA = [-A.t[1], A.t[0]], side = Math.sign((B[0] - A.p[0]) * nA[0] + (B[1] - A.p[1]) * nA[1]) || 1
+      const E = [A.p[0] + nA[0] * side * r2.w / 2, A.p[1] + nA[1] * side * r2.w / 2]
+      junctions.push({ x: A.p[0], z: A.p[1], tw: r2.w, thr: ['r2'], branches: [{ x: A.p[0], z: A.p[1], t: A.t, n: nA, side, id: 'r2', w: 4.6 }] })
+      const c1 = [E[0] + nA[0] * side * 16, E[1] + nA[1] * side * 16], c2 = [B[0] - Bm.t[0] * 45, B[1] - Bm.t[1] * 45]
       const line = []
       for (let k = 0; k <= 60; k++) {
         const u = k / 60, v = 1 - u
-        line.push([v * v * v * A.p[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * B[0], v * v * v * A.p[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * B[1]])
+        line.push([v * v * v * E[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * B[0], v * v * v * E[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * B[1]])
       }
       const s = [0]
       for (let k = 1; k < line.length; k++) s.push(s[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]))
-      ramp = { id: 'ramp', kind: 'ramp', w: 4.6, line, s, A: A.p, B, y0: roadY(A.p[0], A.p[1], 'r2'), y1: roadY(B[0], B[1], 'e18') }
+      ramp = { id: 'ramp', kind: 'ramp', w: 4.6, line, s, A: A.p, B, side: 1, y0: roadY(A.p[0], A.p[1], 'r2'), y1: roadY(B[0], B[1], 'e18') }
       roads.push(ramp)
       stamp(roadF, dense(line), 30, ramp.w / 2)
     }
@@ -400,7 +403,9 @@ export function buildLand() {
   function rampY(x, z) {
     let bi = 0, bd = 1e9
     ramp.line.forEach((p, k) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; bi = k } })
-    return lerp(ramp.y0, ramp.y1, smooth(0, 1, ramp.s[bi] / ramp.s[ramp.s.length - 1]))
+    // from the Sköldvik road's height to the E18's, and level with the E18 once it runs alongside it
+    const y = lerp(ramp.y0, ramp.y1, smooth(0, 1, ramp.s[bi] / ramp.s[ramp.s.length - 1]))
+    return lerp(y, roadY(x, z, 'e18'), 1 - smooth(7.5, 13, dLine(x, z, e18Line)))
   }
   const railY = (x, z) => Math.max(base(x, z), .9) + .55
 

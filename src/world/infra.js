@@ -56,7 +56,10 @@ function roadTexture(kind, plain = false) {
     if (!dash) g.fillRect(u * W - w / 2, 0, w, H)
     else for (let y = 0; y < H; y += dash * 2) g.fillRect(u * W - w / 2, y, w, dash)
   }
-  if (plain) { /* no markings */ } else if (kind === 'e18') {
+  if (plain) { /* no markings */ } else if (kind === 'ramp') {
+    // a one-way on-ramp: edge lines only
+    line(.07, 3, '#efefe6'); line(.93, 3, '#efefe6')
+  } else if (kind === 'e18') {
     g.fillStyle = '#6d7a5a'; g.fillRect(W * .47, 0, W * .06, H)
     line(.04, 3, '#f4f4ee'); line(.96, 3, '#f4f4ee'); line(.25, 2.5, '#f4f4ee', 64); line(.75, 2.5, '#f4f4ee', 64)
     line(.455, 2.5, '#f4f4ee'); line(.545, 2.5, '#f4f4ee')
@@ -110,8 +113,12 @@ function bridges(L, S, half, group, id) {
       m.castShadow = m.receiveShadow = true
       group.add(m)
       const joins = id ? L.junctions.flatMap(J => J.branches.filter(b => b.id === id)) : []
+      // where the on-ramp runs alongside the E18 its parapet is open too
+      const rampSide = id === 'e18' && L.ramp ? L.ramp.side : 0
+      const nearRamp = (x, z) => L.ramp.line.some(q => Math.abs(q[0] - x) < 9 && Math.hypot(q[0] - x, q[1] - z) < 9)
       for (const side of [-1, 1]) {
-        const open = p => joins.some(b => b.side === side && Math.hypot(p.x - b.x, p.z - b.z) < b.w / 2 + 1.2)
+        const open = p => joins.some(b => b.side === side && Math.hypot(p.x - b.x, p.z - b.z) < b.w / 2 + 1.2) ||
+          (side === rampSide && nearRamp(p.x + p.rx * side * (half + .4), p.z + p.rz * side * (half + .4)))
         let piece = []
         const flush = () => {
           if (piece.length > 1) {
@@ -139,7 +146,9 @@ function bridges(L, S, half, group, id) {
 
 export function buildRoads(L, scene) {
   const group = new THREE.Group()
-  const mats = { e18: roadMat('e18'), road: roadMat('road') }
+  const mats = { e18: roadMat('e18'), road: roadMat('road'), ramp: roadMat('ramp') }
+  // the E18's guard rail on the side where the on-ramp joins is left open along the ramp
+  const nearRamp = (x, z) => L.ramp && L.ramp.line.some(p => Math.abs(p[0] - x) < 9 && Math.hypot(p[0] - x, p[1] - z) < 9)
   const out = {}
   for (const r of L.roads) {
     const line = clipToBoard(r.line, .2)
@@ -159,13 +168,20 @@ export function buildRoads(L, scene) {
     if (r.kind === 'e18') {
       const posts = []
       for (let k = 0; k < S.length; k += 3) for (const side of [-1, 1]) {
-        const p = S[k], o = side * (r.w / 2 + .5)
-        posts.push({ x: p.x + p.rx * o, y: p.y - .3, z: p.z + p.rz * o, sx: .2, sy: 1.3, sz: .2 })
+        const p = S[k], o = side * (r.w / 2 + .5), x = p.x + p.rx * o, z = p.z + p.rz * o
+        if (side === 1 && nearRamp(x, z)) continue
+        posts.push({ x, y: p.y - .3, z, sx: .2, sy: 1.3, sz: .2 })
       }
       group.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: .5, roughness: .4 }), posts, { shadow: false }))
+      const railMat = new THREE.MeshStandardMaterial({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide })
       for (const side of [-1, 1]) {
-        const rail = new THREE.Mesh(extrude(S, [[side * (r.w / 2 + .45), .7], [side * (r.w / 2 + .45), 1.05]]), new THREE.MeshStandardMaterial({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide }))
-        group.add(rail)
+        let piece = []
+        const flush = () => { if (piece.length > 1) group.add(new THREE.Mesh(extrude(piece, [[side * (r.w / 2 + .45), .7], [side * (r.w / 2 + .45), 1.05]]), railMat)); piece = [] }
+        for (const p of S) {
+          const o = side * (r.w / 2 + .45)
+          if (side === 1 && nearRamp(p.x + p.rx * o, p.z + p.rz * o)) flush(); else piece.push(p)
+        }
+        flush()
       }
     }
     out[r.id] = line
