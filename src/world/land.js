@@ -182,10 +182,10 @@ export function buildLand() {
     }
     // walk an arm back from its junction end (i = index of the end, step = +1 or -1) until it is clear of the
     // through road, and return the new last stretch, from the last point kept to the through road's edge
-    const arm = (l, i, step, lines, tw, rc) => {
+    const arm = (l, i, step, lines, tw, rc, ref) => {
       let k = i, n = 0
-      while (k + step >= 0 && k + step < l.length && n++ < 80 && (dist(l[k], [l[i][0], l[i][1]]) < rc || onThrough(lines, l[k]).d < tw / 2 + 13)) k += step
-      const K = l[k], T = onThrough(lines, K, l[i]), nn = [-T.t[1], T.t[0]]
+      while (k + step >= 0 && k + step < l.length && n++ < 80 && (dist(l[k], [l[i][0], l[i][1]]) < rc || onThroughAny(lines, l[k]).d < tw / 2 + 13)) k += step
+      const K = l[k], T = onThrough(lines, K, ref), nn = [-T.t[1], T.t[0]]
       const side = Math.sign((K[0] - T.p[0]) * nn[0] + (K[1] - T.p[1]) * nn[1]) || 1
       const E = [T.p[0] + nn[0] * side * tw / 2, T.p[1] + nn[1] * side * tw / 2]
       return { k, path: approachTo(K, E, [nn[0] * side, nn[1] * side], dirAt(l, k, step)), branch: { x: T.p[0], z: T.p[1], t: T.t, n: nn, side, id: T.id } }
@@ -200,7 +200,14 @@ export function buildLand() {
       if (arms.reduce((a, b) => a + (b.through ? 2 : 1), 0) < 3) continue
       const away = a => { const l = a.r.line, q = a.start ? l[Math.min(l.length - 1, a.bi + 6)] : l[Math.max(0, a.bi - 6)]; return unit(q[0] - p[0], q[1] - p[1]) }
       let thr = arms.filter(a => a.through).sort((a, b) => b.r.w - a.r.w).slice(0, 1)
-      const J = [p[0], p[1]], tw = Math.max(...arms.map(a => a.r.w)), rc = tw / 2 + 7
+      // the junction itself goes on dry ground: off a river bridge, along the through road(s) to the nearest dry point
+      let J = [p[0], p[1]]
+      if (onBridge(J)) {
+        const thrLines = thr.length ? thr.map(a => a.r.line) : arms.map(a => a.r.line)
+        let bd = 30
+        for (const l of thrLines) for (const q of l) { const d = dist(q, p); if (d < bd && riverPts.every(R => dLine(q[0], q[1], R) > 15)) { bd = d; J = [q[0], q[1]] } }
+      }
+      const tw = Math.max(...arms.map(a => a.r.w)), rc = tw / 2 + 7
       if (!thr.length) {
         // only road ends meet here: the two that line up best run through, straightened to meet head on
         let bd = 9
@@ -212,23 +219,26 @@ export function buildLand() {
         }
         const a0 = away(thr[0]), a1 = away(thr[1]), t = unit(a0[0] - a1[0], a0[1] - a1[1])
         for (const [a, s] of [[thr[0], 1], [thr[1], -1]]) {
+          // the junction moved along this arm: it ends there now
+          const ji = nearest(a.r.line, J, 1)
+          if (ji > 0 && ji < a.r.line.length - 1) a.r.line = a.start ? a.r.line.slice(ji) : a.r.line.slice(0, ji + 1)
           const l = a.r.line
           if (a.start) { let k = 0; while (k < l.length - 2 && dist(l[k], J) < rc) k++; a.r.line = [...approachTo(l[k], J, [t[0] * s, t[1] * s], dirAt(l, k, 1)).reverse(), ...l.slice(k)] }
           else { let k = l.length - 1; while (k > 1 && dist(l[k], J) < rc) k--; a.r.line = [...l.slice(0, k + 1), ...approachTo(l[k], J, [t[0] * s, t[1] * s], dirAt(l, k, -1))] }
         }
       }
       const lines = thr.map(a => ({ id: a.r.id, line: a.r.line }))
-      const jn = { x: p[0], z: p[1], tw, thr: thr.map(a => a.r.id), branches: [] }
+      const jn = { x: J[0], z: J[1], tw, thr: thr.map(a => a.r.id), branches: [] }
       for (const a of arms) {
         if (thr.includes(a)) continue
         const r = a.r, l = r.line
         if (!a.through) {
-          const A = arm(l, a.start ? 0 : l.length - 1, a.start ? 1 : -1, lines, tw, rc)
+          const A = arm(l, a.start ? 0 : l.length - 1, a.start ? 1 : -1, lines, tw, rc, J)
           r.line = a.start ? [...A.path.reverse(), ...l.slice(A.k)] : [...l.slice(0, A.k + 1), ...A.path]
           jn.branches.push({ ...A.branch, w: r.w })
         } else {
           // a crossing road: an arm from each side, not drawn across the through road
-          const A = arm(l, a.bi, -1, lines, tw, rc), B = arm(l, a.bi, 1, lines, tw, rc)
+          const A = arm(l, a.bi, -1, lines, tw, rc, J), B = arm(l, a.bi, 1, lines, tw, rc, J)
           if (A.branch.side === B.branch.side) continue
           A.path[A.path.length - 1].gap = true
           r.line = [...l.slice(0, A.k + 1), ...A.path, ...B.path.reverse(), ...l.slice(B.k)]

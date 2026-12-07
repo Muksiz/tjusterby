@@ -175,8 +175,9 @@ export function buildRoads(L, scene) {
   for (const J of L.junctions) for (const b of J.branches) {
     const half = b.w * .44, o0 = b.side * (J.tw * .44 - .25), o1 = b.side * (J.tw / 2 + .06), pos = [], idx = []
     for (let k = 0; k <= 6; k++) for (const o of [o0, o1]) {
-      const u = -half + 2 * half * k / 6, x = b.x + b.t[0] * u + b.n[0] * o, z = b.z + b.t[1] * u + b.n[1] * o
-      pos.push(x, L.roadY(x, z, b.id) + .03, z)
+      // the road is flat across its width at the height of its centre line, so the patch is too
+      const u = -half + 2 * half * k / 6, cx = b.x + b.t[0] * u, cz = b.z + b.t[1] * u, x = cx + b.n[0] * o, z = cz + b.n[1] * o
+      pos.push(x, L.roadY(cx, cz, b.id) + .04, z)
     }
     for (let k = 0; k < 6; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
     const g = new THREE.BufferGeometry()
