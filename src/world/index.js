@@ -16,6 +16,7 @@ import { buildOverlay } from './overlay.js'
 import { buildGem, gemifyScene, inGem, STAGE_VIEW } from './gem.js'
 import { NIGHT_MATS } from './kit.js'
 import { buildWinter, snowifyScene } from './winter.js'
+import { buildFlood, HAMMARS } from './flood.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 
@@ -106,6 +107,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const gem = buildGem(L, scene, emit, { low: quality === 'low' })
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce })
   winter.set(opts.winter, true)
+  const flood = buildFlood(L, scene, { water: terrain.water, emit })
   // snow first: its patch has to sit inside gemify's (see winter.js)
   snowifyScene(scene); gemifyScene(scene)
 
@@ -301,8 +303,18 @@ export async function createWorld(container, hooks, opts = {}) {
     state.station = G.station
     sites.sync({
       dc: G.dc, railProgress: state.railP, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: G.station && state.railP >= 1,
-      depot: G.depot, rink: G.rink, swim: G.swim, busStops: G.busStops, ang: G.ang,
+      depot: G.depot, rink: G.rink, swim: G.swim, busStops: G.busStops, ang: G.ang, blockade: G.blockade, police: G.police,
     })
+    // the sea rises in Hammars; the first time, the camera goes to have a look
+    if (!!G.flood !== flood.on) {
+      flood.set(G.flood, !G.animate || reduce)
+      if (G.flood && G.animate && !reduce) flyTo(view(HAMMARS[0] - 10, HAMMARS[1] + 10, 230, .82, 0), 2.6)
+    }
+    // the blockade: have a look when it starts
+    if (G.blockade && !state.blockade && G.animate && !reduce) flyTo(view(268, 322, 170, .9, .35), 2.4)
+    state.blockade = G.blockade
+    if (G.police && !state.police && G.animate) flyTo(view(SITES.manor[0] - 6, SITES.manor[1] + 10, 120, .9, 0), 2.4)
+    state.police = G.police
     if (G.air === 'done' && state.air !== 'done') { sites.setAirport(2); vehicles.plane.show(true); overlay.label('air', 'Helsingfors-Tjusterby flygplats', AIR.x, AIR.y - 70, 'big') }
     if (!G.air && state.air) { sites.setAirport(0); vehicles.plane.show(false) }
     state.air = G.air
@@ -349,6 +361,7 @@ export async function createWorld(container, hooks, opts = {}) {
     patchAcc += dt
     if (patchAcc > 1.5) { patchAcc = 0; snowifyScene(scene); gemifyScene(scene) }
     gem.update(dt, reduce)
+    flood.update(wt, frozen ? 0 : dt, reduce)
     if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     if (railAnim) {
       railAnim.t += dt
@@ -392,7 +405,7 @@ export async function createWorld(container, hooks, opts = {}) {
       camera.position.add(shakeOff)
     }
     stars.position.copy(camera.position)
-    winterK = winter.update(dt, camera, camera.position.distanceTo(controls.target), pxScale, night)
+    winterK = winter.update(dt, camera, camera.position.distanceTo(controls.target), pxScale, night, gem.stage != null && gem.stage >= 4)
     renderer.render(scene, camera)
     camera.position.sub(shakeOff)
     overlay.update(camera, W, H, dt)

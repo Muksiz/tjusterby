@@ -1,7 +1,7 @@
 // Borgåbladet: the newspaper. Every few minutes an edition is put together from what happened since the
 // last one (P.since) and the state of the game: a headline, short news, letters from the villagers, a word
 // from a councillor and an ad. No DOM here; main.js records the events, publishes and draws the paper.
-import { POLITICIANS, councilOn, gemPct, moodAvg, SUSP_DIG, SUSP_CLOSE } from './game.js'
+import { POLITICIANS, councilOn, gemPct, moodAvg, flooded, SUSP_DIG, SUSP_CLOSE } from './game.js'
 
 export const EVERY = 240, EVERY_GEM = 100, FIRST_AT = 150 // seconds of play between editions
 const KEEP = 8 // editions kept for leafing back
@@ -67,6 +67,8 @@ const FLAG = {
   boycott: ['Fullmäktige bojkottar hökungen', 'Ingen i stadshuset svarar i telefon. Greta har bytt lås, och Ulf låtsas vara sin egen telefonsvarare.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
+  flood: ['Havet stiger, men bara i Hammars', 'Datacentren har värmt upp klimatet och havsytan har stigit med flera meter. Forskarna kan inte förklara varför det bara gäller Hammars. Gammelbacka, tvåhundra meter bort, har torra fötter.'],
+  trial: ['Åklagaren läser Borgåbladet', 'Efter två avslöjanden har åklagaren inlett en förundersökning om kuverten. ”Ett avslöjande till, så har jag allt jag behöver”, säger hon till Borgåbladet.'],
   expose: ['AVSLÖJAT: Kuverten i stadshuset', 'Borgåbladet kan i dag visa hur bruna kuvert har bytt ägare i stadshusets korridorer. Kvittona finns. Fullmäktige vill inte kommentera, men Rauno har redan gjort det, på Wärdshuset.'],
 }
 // what the reporter lets slip while she digs, by how close she is
@@ -94,6 +96,7 @@ const QUIET = [
   { when: S => !S.route, h: 'Lugnt i Tjusterby', t: S => `Redaktionen åkte ut för säkerhets skull. Det luktade ensilage. Sammanlagt har ${S.clicks} höbalar sålts i byn.` },
   { when: S => !S.route, h: 'Höpriset stabilt', t: () => 'Priset på hö har inte rört sig på tre veckor. Experterna kallar det ”hömarknadens lugn före stormen”.' },
   { when: S => S.route === 'ostbanan', h: 'Tågen går som de ska', t: S => `${S.own.tag} tåg rullar genom Tjusterby. Inget av dem är försenat, vilket VR inte kan förklara.` },
+  { when: flooded, h: 'Hammars fortfarande under vatten', t: S => `Havet står kvar i Hammars. Googol meddelar att de ${S.own.dc} datacentren ”inte har något med saken att göra”.` },
   { when: S => S.route === 'googol', h: 'Surret tilltar', t: S => `${S.own.dc} datacenter surrar i granskogen. Googol meddelar att flygplatsen ”fortfarande är högt prioriterad”.` },
   { when: S => councilOn(S), h: 'Stadshuset tyst', t: S => `Fullmäktiges humör ligger på ${Math.round(moodAvg(S))} procent enligt Borgåbladets mätning, som består av att titta in genom fönstret.` },
   { when: () => true, h: 'Ingenting hände', t: () => 'Borgåbladet har granskat veckan noga och kan konstatera att ingenting hände. Vi ber om ursäkt.' },
@@ -119,6 +122,10 @@ const LETTERS = [
   { id: 'l_svar', when: S => councilOn(S), t: 'Jag ringde mitt fullmäktigeombud om tågen. Telefonsvararen sa: ”Ring igen om fyra år.”', s: 'Väljare, Tjusterby' },
   { id: 'l_hummer', when: S => S.dinner >= 1, t: 'Varför äter fullmäktige hummer på Wärdshuset varje vecka? Vi fick korv, och det var före valet.', s: 'Korvätare, Blinkon' },
   { id: 'l_rost', when: S => councilOn(S), t: 'Jag röstade i valet. Nu undrar jag var min röst tog vägen. Den var ny.', s: 'Väljare, Tolkis' },
+  { id: 'l_hav', when: flooded, t: 'Jag har alltid velat bo vid havet. Nu bor jag i det.', s: 'Blöt, Hammars' },
+  { id: 'l_varfor', when: flooded, t: 'Havet har stigit tre meter i Hammars och noll centimeter i Gammelbacka. Jag har bott här i trettio år. Vad har vi gjort?', s: 'Simmande, Hammars' },
+  { id: 'l_snack', when: () => true, t: 'Det är vinter i Snäckviken igen. Det har det varit sedan 1987. Kan kommunen göra något?', s: 'Frusen, Snäckviken' },
+  { id: 'l_glass', when: S => S.t > 900, t: 'Glassen smälter aldrig i Snäckviken. Det är det enda positiva jag har att säga om saken.', s: 'Optimist, Snäckviken' },
   { id: 'l_ho', when: () => true, t: 'Ingen frågar längre hur hösäsongen går. Den går bra. Tack för att ni frågade.', s: 'Bonde, Tjusterby' },
   { id: 'l_lukt', when: () => true, t: 'Varför luktar Borgåbladet ensilage?', s: 'Prenumerant, Borgå' },
 ]
@@ -166,11 +173,13 @@ const ADS = [
   { when: S => !!S.done.p_kiosk, h: 'Hökiosken på perrongen', t: 'Äkta Tjusterbyhö i presentförpackning. Nu även i resestorlek.' },
   { when: S => councilOn(S), h: 'Wärdshuset i Borgå', t: 'Hummer varje dag. Fullmäktige har eget bord.' },
   { when: S => councilOn(S), h: 'Korvkiosken vid skolan', t: 'Grillkorv 2 €. Fullmäktige är inte välkomna.' },
+  { when: flooded, h: 'Hammars Båtuthyrning', t: 'Nu med hemleverans, ända in i vardagsrummet.' },
+  { when: () => true, h: 'Snäckvikens skidskola', t: 'Öppet året runt. Vi har inget val.' },
   { when: () => true, h: 'Säljes', t: 'Ko, lite använd. Svarar på namnet Rosa. Ring Ragnar.' },
 ]
 const WEATHER = [
   'Mulet, 9 grader. Ensilagedoft från väster.', 'Sol över Borgå, dimma över Tjusterby. Som vanligt.',
-  'Blåsigt. Håll i kuverten.', 'Regn på eftermiddagen. Höbalarna klarar sig, de är inplastade.', 'Klart och kallt. Bra traktorväder.',
+  'Blåsigt. Håll i kuverten.', 'Snö i Snäckviken, som vanligt.', 'Regn på eftermiddagen. Höbalarna klarar sig, de är inplastade.', 'Klart och kallt. Bra traktorväder.',
 ]
 
 // ---------- an edition ----------
@@ -240,7 +249,7 @@ export function publish(S, P, extra = false) {
     no: P.no, extra, head, text, items, poll, quote, ad,
     // after the election the council answers no one; once is enough to say so
     letters: letters.map((l, j) => ({ t: l.t, s: l.s, reply: j === 0 && councilOn(S) && !S.gemOn ? 'Fullmäktige har inte svarat.' : null })),
-    weather: S.gemOn ? (gemTook ? 'Det regnar gem.' : 'Mulet. Enstaka gem.') : pick(WEATHER),
+    weather: S.gemOn ? (gemTook ? 'Det regnar gem.' : 'Mulet. Enstaka gem.') : flooded(S) && r() < .5 ? 'Högvatten i Hammars. Torrt överallt annars.' : pick(WEATHER),
     // GEM-1 takes over the paper bit by bit
     gem: !S.gemOn ? 0 : S.stage >= 2 ? 2 : gemTook ? 1 : 0,
   }

@@ -110,11 +110,20 @@ const MOOD_DECAY = 0.05 // per second
 // A full-page ad in Borgåbladet buys her editor's patience.
 export const SUSP_KUVERT = 6, SUSP_DINNER = 4, SUSP_DIG = 35, SUSP_CLOSE = 70, SUSP_AD = 40
 export const EXPOSE_ANG = 30, EXPOSE_MOOD = 20
+// the third exposé is one too many: the prosecutor takes over, and the game ends in Kervo prison
+export const EXPOSE_JAIL = 3
+
+// the villagers block the E18 with their tractors from this much anger (main.js and the map)
+export const BLOCKADE = 30
+
+// on the Googol route the data centres warm the climate, and the sea rises. Only in Hammars.
+export const FLOOD_DC = 10
+export const flooded = S => S.route === 'googol' && S.own.dc >= FLOOD_DC
 const SUSP_DECAY = 0.06 // per second
 
 export const fresh = () => ({
   money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, golden: 0, t: 0, won: false,
-  susp: 0, ads: 0, exposed: 0,
+  susp: 0, ads: 0, exposed: 0, jailed: false,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0,
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
@@ -202,6 +211,7 @@ const earn = (S, v) => { S.money += v; S.earned += v }
 const earnGem = (S, v) => { S.gem += v; S.gemTotal += v }
 
 export function tick(S, dt) {
+  if (S.jailed) return
   S.t += dt
   if (S.gemOn) { earnGem(S, gemRate(S) * dt); return }
   earn(S, rate(S) * dt)
@@ -212,9 +222,11 @@ export function tick(S, dt) {
   if (S.susp > 0) addSusp(S, -SUSP_DECAY * dt)
 }
 // the reporter has the whole story: Borgåbladet runs it. Returns true when it happens (main.js prints it).
+// The third time the prosecutor reads it too: S.jailed, and the game is over.
 export function exposeDue(S) {
-  if (S.gemOn || S.susp < 100) return false
+  if (S.gemOn || S.jailed || S.susp < 100) return false
   S.susp = 0; S.exposed++
+  if (S.exposed >= EXPOSE_JAIL) { S.jailed = true; return true }
   if (councilOn(S)) addMood(S, -EXPOSE_MOOD); else S.ang = Math.min(100, S.ang + EXPOSE_ANG)
   return true
 }
@@ -235,7 +247,7 @@ export function click(S) {
 // golden bales show up on the 3D map now and then: about 25 seconds of income
 export const bonusValue = S => Math.max(40, Math.round(rate(S) * 25 + clickValue(S) * 15))
 export function bonus(S) { const v = bonusValue(S); S.golden = (S.golden || 0) + 1; earn(S, v); return v }
-export const canBuy = (S, id) => !S.gemOn && unlocked(S, id) && !stopped(S, id) && (id === 'dc' ? !blocked(S) && S.infl >= dcInfl(S) : S.money >= buildCost(S, id))
+export const canBuy = (S, id) => !S.gemOn && !S.jailed && unlocked(S, id) && !stopped(S, id) && (id === 'dc' ? !blocked(S) && S.infl >= dcInfl(S) : S.money >= buildCost(S, id))
 export function buy(S, id) {
   if (!canBuy(S, id)) return false
   if (id === 'dc') S.infl -= dcInfl(S)
@@ -243,7 +255,7 @@ export function buy(S, id) {
   S.own[id]++; addAnger(S, B[id].ang, id)
   return true
 }
-export const canProject = (S, p) => !S.gemOn && !S.done[p.id] && S.money >= p.m && (!p.i || !blocked(S) && S.infl >= projInfl(S, p))
+export const canProject = (S, p) => !S.gemOn && !S.jailed && !S.done[p.id] && S.money >= p.m && (!p.i || !blocked(S) && S.infl >= projInfl(S, p))
 export function project(S, id) {
   const p = PROJECTS.find(p => p.id === id)
   if (!canProject(S, p)) return false
@@ -290,7 +302,7 @@ export function aiStep(S, dt) {
 // an envelope; after the election it goes to councillor i
 export function bribe(S, i = 0) {
   const c = kuvertCost(S)
-  if (S.gemOn || S.money < c || !takesKuvert(S, i)) return 0
+  if (S.gemOn || S.jailed || S.money < c || !takesKuvert(S, i)) return 0
   const g = kuvertGain(S, i)
   S.money -= c; S.kuvert++
   S.infl += g
@@ -299,7 +311,7 @@ export function bribe(S, i = 0) {
   return g
 }
 // a full-page ad in Borgåbladet: the editor reins the reporter in
-export const canAd = S => !S.gemOn && S.susp >= SUSP_DIG && S.money >= adCost(S)
+export const canAd = S => !S.gemOn && !S.jailed && S.susp >= SUSP_DIG && S.money >= adCost(S)
 export function advertise(S) {
   if (!canAd(S)) return false
   S.money -= adCost(S); S.ads++; addSusp(S, -SUSP_AD)
@@ -307,13 +319,13 @@ export function advertise(S) {
 }
 export function party(S) {
   const c = festCost(S)
-  if (S.gemOn || councilOn(S) || S.money < c || S.ang <= 0) return false
+  if (S.gemOn || S.jailed || councilOn(S) || S.money < c || S.ang <= 0) return false
   S.money -= c; S.fest++; S.ang = Math.max(0, S.ang - 20)
   return true
 }
 export function dinner(S) {
   const c = dinnerCost(S)
-  if (S.gemOn || !councilOn(S) || S.money < c || S.cm.every(m => m >= 100)) return false
+  if (S.gemOn || S.jailed || !councilOn(S) || S.money < c || S.cm.every(m => m >= 100)) return false
   S.money -= c; S.dinner++
   COUNCIL.forEach((k, i) => addMood(S, MOOD_DINNER * (k.dinner || 1), i))
   addSusp(S, SUSP_DINNER)

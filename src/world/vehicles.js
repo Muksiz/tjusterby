@@ -148,9 +148,43 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     return true
   }
 
+  // ----- the E18 blockade: traffic queues up behind it -----
+  // gate: { x, z } of the blockade while it stands, else null. Every vehicle keeps a clock of its own (tc):
+  // a held vehicle's clock stops, and once the road is open it runs a little fast until it is back on time,
+  // so the queue spreads out again without anyone overtaking anyone.
+  let gate = null
+  const gateS = new Map()
+  const sOnPath = path => {
+    if (!gate || !path.e18) return null
+    const key = path.id ?? path
+    if (!gateS.has(key)) {
+      let bi = 0, bd = 1e9
+      for (let i = 0; i < path.n; i++) { const d = Math.hypot(path.x[i] - gate.x, path.z[i] - gate.z); if (d < bd) { bd = d; bi = i } }
+      gateS.set(key, bd < 14 ? path.s[bi] : null)
+    }
+    return gateS.get(key)
+  }
+  // items: { s, sN, dir } now and where they would go this frame; sets hold on those that must wait
+  function queue(path, items, stop, gap) {
+    const sB = sOnPath(path)
+    if (sB == null) return
+    for (const dir of [1, -1]) {
+      const q = items.filter(it => it.dir === dir && (sB - it.s) * dir > -1 && (sB - it.s) * dir < 700).sort((a, b) => (sB - a.s) * dir - (sB - b.s) * dir)
+      let min = stop
+      for (const it of q) {
+        const d = (sB - it.s) * dir, dN = (sB - it.sN) * dir
+        // one that was already past the stop line when the tractors came drives on
+        if (dN < min && d >= min - 1.5) it.hold = true
+        min = Math.max(stop, (it.hold ? d : dN) + gap)
+      }
+    }
+  }
+  const catchUp = (tc, t, dt) => Math.min(t, tc + dt * (1 + clamp((t - tc) * .05, 0, .45)))
+
   // ----- road fleets that shuttle back and forth -----
   function shuttle(kind, path, make, { speed, dwell, wb, max }) {
     const list = []
+    let lastT = null
     const T = path.len / speed + dwell
     const A = .08
     const ease = u => u < A ? u * u / (2 * A) / (1 - A) : u > 1 - A ? 1 - (1 - u) ** 2 / (2 * A) / (1 - A) : (u - A / 2) / (1 - A)
@@ -167,11 +201,24 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
       },
       update(t, still) {
+        const dt = Math.max(0, t - (lastT ?? t)); lastT = t
+        const sAt = (v, tc) => {
+          const tau = still ? v.off : (tc + v.off) % (2 * T), leg = tau < T ? 0 : 1, tl = tau % T
+          const u = ease(clamp((tl - dwell) / (T - dwell), 0, 1))
+          return { s: leg ? (1 - u) * path.len : u * path.len, dir: leg ? -1 : 1, leg }
+        }
+        const items = []
         for (const v of list) {
           if (v.stuck) continue
-          const tau = still ? v.off : (t + v.off) % (2 * T), leg = tau < T ? 0 : 1, tl = tau % T
-          const u = ease(clamp((tl - dwell) / (T - dwell), 0, 1))
-          const s = leg ? (1 - u) * path.len : u * path.len, dir = leg ? -1 : 1
+          v.tc ??= t
+          const tcN = catchUp(v.tc, t, dt), a = sAt(v, v.tc), b = sAt(v, tcN)
+          items.push({ v, tcN, s: a.s, sN: b.s, dir: b.dir, hold: false })
+        }
+        if (gate && !still) queue(path, items, 16, wb + 4)
+        for (const it of items) {
+          const v = it.v
+          if (!it.hold) v.tc = it.tcN
+          const { s, dir, leg } = sAt(v, v.tc)
           poseOnPath(v.obj, path, s, path.laneAt(s) * dir, wb, dir)
           const age = t - v.obj.userData.born
           v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
@@ -246,11 +293,23 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   // share: how many of the cars are out (1 by day, fewer at night). A car only comes or goes where nobody sees it:
   // at the end of its route, where it has shrunk to nothing, or where unseen(position) says so
+  let carT = null
   function updateCars(t, share, still, unseen) {
+    const dt = Math.max(0, t - (carT ?? t)); carT = t
+    const sAt = (c, tc) => { const L0 = c.path.len; return (((c.s0 + c.dir * c.v * tc) % L0) + L0) % L0 }
+    for (const c of cars) { c.tc ??= t; c.tcN = still ? 0 : catchUp(c.tc, t, dt); c.hold = false }
+    if (gate && !still) {
+      for (const path of infra.routes.cars) if (path.e18) {
+        const items = cars.filter(c => c.path === path && c.on && !c.stuck).map(c => ({ c, s: sAt(c, c.tc), sN: sAt(c, c.tcN), dir: c.dir, hold: false }))
+        queue(path, items, 15, 6.5)
+        for (const it of items) it.c.hold = it.hold
+      }
+    }
     cars.forEach((c, i) => {
       if (c.stuck) return
-      const L0 = c.path.len, s = (((c.s0 + c.dir * c.v * t) % L0) + L0) % L0
-      poseOnPath(dummy, c.path, s, c.path.laneAt(s) * (c.dir > 0 ? 1 : -1) * (c.path === infra.routes.cars[0] ? 1 : 1), 2.6, c.dir)
+      if (!c.hold) c.tc = still ? 0 : c.tcN
+      const L0 = c.path.len, s = sAt(c, c.tc)
+      poseOnPath(dummy, c.path, s, c.path.laneAt(s) * (c.dir > 0 ? 1 : -1), 2.6, c.dir)
       const size = smooth(0, 8, s) * smooth(0, 8, L0 - s)
       if (c.on !== (c.k < share) && (c.on === undefined || still || size < .15 || unseen?.(dummy.position))) c.on = c.k < share
       dummy.scale.setScalar(c.on ? size : 0)
@@ -415,6 +474,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       blocked = blockedAt; calm = still
       trucks.update(t, still); buses.update(t, still); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(still ? 0 : t, lerp(1, .3, night), still, unseen); planeFleet.update(t, still)
+    },
+    // the E18 blockade: { x, z } while it stands, null when the road is open
+    setGate(g) {
+      if (g && gate && g.x === gate.x && g.z === gate.z) return
+      gate = g; gateS.clear()
     },
     // a new game: everything drives again
     unstick() {

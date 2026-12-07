@@ -279,3 +279,18 @@ body.gem .mapbox{background:#1b2026}
 .bladet.gem1{background:#f1f3f5}
 .bladet.gem2{background:#e4e8ec;filter:grayscale(1)}
 @media (max-width:600px){.cols{grid-template-columns:1fr}}
+
+/* sound toggle */
+#vsound .cross,#vsound.off .waves{display:none}
+#vsound.off .cross{display:inline}
+#vsound.off{color:#8fa79b}
+
+/* the Borgåbladet ending: prison */
+.stamp.jailst{border-color:#2b2b2b;color:#2b2b2b;margin-left:10px}
+.paper.jail h2{font-size:30px;line-height:1.1}
+.jailfig{margin:8px 0 12px}
+.jailpic{display:block;width:100%;height:auto;border:1px solid #cfc9bb;border-radius:3px;filter:grayscale(.85) contrast(1.05)}
+.jailfig figcaption{font-size:12px;font-style:italic;color:#5a6a62;margin-top:4px}
+.byline{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#5a6a62;margin:-4px 0 12px}
+.paper.jail .cols ul{padding-left:16px}
+.paper.jail .cols li{margin-bottom:6px}

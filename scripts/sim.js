@@ -10,7 +10,7 @@ const S = fresh(), log = []
 let acc = 0, maxAng = 0, gemAt = 0, approveIn = 0, minMood = 100, boycott = 0, electedAt = 0, maxSusp = 0
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 const big = n => n >= 1e6 ? n.toExponential(2) : Math.round(n)
-for (let step = 0; step < 36000 && !S.won && !S.lost; step++) {
+for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
   tick(S, 0.1)
   acc += cps * 0.1
   while (acc >= 1) { click(S); acc-- }
@@ -60,5 +60,5 @@ for (let step = 0; step < 36000 && !S.won && !S.lost; step++) {
   }
 }
 console.log(log.join('\n'))
-const end = S.won ? 'WON (airport)' : S.lost ? `LOST (paperclips: GEM-1 phase took ${fmt(S.t - gemAt)})` : 'not finished'
+const end = S.jailed ? 'JAILED (third exposé)' : S.won ? 'WON (airport)' : S.lost ? `LOST (paperclips: GEM-1 phase took ${fmt(S.t - gemAt)})` : 'not finished'
 console.log(`\n${route}: ${end} at ${fmt(S.t)} · owned ${JSON.stringify(S.own)} · kuvert ${S.kuvert} · fester ${S.fest} · middagar ${S.dinner} · annonser ${S.ads} · avslöjanden ${S.exposed} · granskning max ${Math.round(maxSusp)} · ilska max ${Math.round(maxAng)} · val ${fmt(electedAt)} · humör min ${Math.round(minMood)}, bojkott ${Math.round(boycott)} s`)

@@ -183,8 +183,9 @@ export function buildRoads(L, scene) {
   // trucks: from the depot up the Sköldvik road and along the E18 past Borgå; buses: Tjusterby to Borgå on the old road
   const e18Jn = meet(out.r2, out.e18), r1Jn = meet(out.r1, out.r0)
   routes.lastbil = route([['r2', SITES.depot, e18Jn, 1.3], ['e18', e18Jn, [560, 40], 4]])
+  routes.lastbil.e18 = true
   routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
-  routes.cars = Object.keys(out).map(id => route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]))
+  routes.cars = Object.keys(out).map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
   return { routes }
 }
 

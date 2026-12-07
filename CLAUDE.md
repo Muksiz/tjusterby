@@ -38,7 +38,10 @@ Three layers, with data flowing one way:
      (third happiest) sets influence prices, and with fewer than three yes votes (`MOOD_YES`) nothing that
      needs influence goes through (`blocked`).
    - Suspicion (`S.susp`): envelopes, dinners and shady projects raise it, ads in Borgåbladet (`advertise`)
-     lower it, and at 100 `exposeDue` runs the exposé (anger, or every councillor's mood).
+     lower it, and at 100 `exposeDue` runs the exposé (anger, or every councillor's mood). The third
+     exposé (`EXPOSE_JAIL`) sets `S.jailed`: the prison ending, and nothing ticks after it.
+   - `BLOCKADE`: anger at which the villagers' tractors block the E18 on the map (traffic queues via
+     `vehicles.setGate`). `flooded(S)`: on the Googol route from `FLOOD_DC` data centres the sea rises in Hammars.
    - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with
      `note(S.paper, …)` as they happen and calls `publish()` every few minutes (and for extra editions);
      `publish` turns `S.paper.since` and the state into an edition object, which `main.js` draws.
@@ -49,7 +52,8 @@ Three layers, with data flowing one way:
    (`SAVE = 'tjusterby-idle-v2'`). The game is unpublished, so there are no saves to preserve:
    change the shape of `S` freely, never write migrations, and never change the key. It loads
    the 3D world lazily with `import('./world/index.js')`, so three.js lives in its own chunk and the
-   game still runs without WebGL. `worldState()` maps `S` to a
+   game still runs without WebGL. `src/sound.js` synthesises every sound with Web Audio: `sfx(name)` for
+   effects, `ambient(state, dt)` from the game loop. `worldState()` maps `S` to a
    flat description of what the map should show and passes it to `world.sync()`; `tip()` holds the
    hover texts for map objects.
 3. **`src/world/`: the diorama.** `index.js` builds the scene and returns the API `main.js` uses

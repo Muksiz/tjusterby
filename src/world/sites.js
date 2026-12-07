@@ -405,21 +405,99 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     p.visible = false
     return { p, y: p.position.y, ph: i * .7 }
   })
-  // E18 blockade
+  // E18 blockade: the villagers' tractors drive in from the fields and park across the E18 south-west of
+  // Tjusterby (by the fields at Blinkon), more of them the angrier the village is. Traffic queues up behind them (vehicles.setGate).
   const block = new THREE.Group()
-  // on the E18 south-west of Tjusterby
   const e18 = L.roads.find(r => r.id === 'e18').line
-  const [bx, bz] = e18.reduce((b, p) => Math.hypot(p[0] - 314, p[1] - 296) < Math.hypot(b[0] - 314, b[1] - 296) ? p : b)
-  for (const [x, z, a] of [[bx - 6, bz - 3, -.8], [bx + 4, bz + 3, -.6], [bx + 12, bz - 10, -.9]]) { const t = MODELS.traktor(); at(t, x, z, a); scene.remove(t); t.position.y = L.height(x, z); block.add(t) }
+  const bi = e18.reduce((b, p, i) => Math.hypot(p[0] - 270, p[1] - 319) < Math.hypot(e18[b][0] - 270, e18[b][1] - 319) ? i : b, 0)
+  const [bx, bz] = e18[bi]
+  const ad = [e18[bi + 3][0] - e18[bi - 3][0], e18[bi + 3][1] - e18[bi - 3][1]], al = Math.hypot(...ad)
+  const ux = ad[0] / al, uz = ad[1] / al, px = -uz, pz = ux // along the road, and across it
+  const roadA = Math.atan2(uz, ux)
+  const groundY = (x, z) => L.roadD(x, z) < 7 ? Math.max(L.roadY(x, z, 'e18'), L.height(x, z)) : L.height(x, z)
+  // where each tractor parks: [along, across, twist]. Three herringbone across the road, then the verges
+  const SLOTS = [[-1.6, -3.7, .65], [1.4, 0, -.65], [-1.6, 3.7, .65], [1.2, 8.2, -.3], [-9, -9.5, .9], [9, 9.5, -.8], [-15, 10, .4], [15, -10, -.5]]
+  const beaconMat = new THREE.MeshStandardMaterial({ color: 0xff9a1a, emissive: 0xff8a00, emissiveIntensity: 0 })
+  beaconMat.userData.noSnow = true
+  const blockers = SLOTS.map(([a, c, tw], i) => {
+    const t = MODELS.traktor()
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(.5, .35, .5), beaconMat)
+    lamp.position.set(-.3, 3.85, 0)
+    t.add(lamp)
+    t.visible = false
+    block.add(t)
+    const x = bx + ux * a + px * c, z = bz + uz * a + pz * c
+    // they come across the fields from either side of the road
+    const side = c < 0 ? -1 : 1, fx = x + px * side * (48 + i * 6) - ux * (10 + i * 4), fz = z + pz * side * (48 + i * 6) - uz * (10 + i * 4)
+    return { t, x, z, fx, fz, a: -(roadA + Math.PI / 2 * side) + tw, k: 0, delay: i * .7 }
+  })
   const banner = signMesh('TJUSTERBY ÄR INTE\nTILL SALU!', 14, 4, { w: 512, h: 160, bg: '#fbfaf4', fg: '#c8312a', font: '800 52px Rubik, sans-serif', border: '#16221d', double: true, shadow: true })
-  banner.position.set(bx, L.height(bx, bz + 7) + 5, bz + 7); banner.rotation.y = .75
+  const bpx = bx - ux * 7 - px * 1, bpz = bz - uz * 7 - pz * 1
+  banner.position.set(bpx, groundY(bpx, bpz) + 5, bpz); banner.rotation.y = -roadA + Math.PI / 2
   const poles = mesh(merge([part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: -7 }), part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: 7 })]))
-  poles.position.set(bx, L.height(bx, bz + 7), bz + 7); poles.rotation.y = .75
+  poles.position.set(bpx, groundY(bpx, bpz), bpz); poles.rotation.y = banner.rotation.y
+  const pul = [bx - ux * 6 + px * 14, bz - uz * 6 + pz * 14]
   const pulla = mesh(merge([part(box(4, 1.8, 2), 0x8a5a3a), part(box(4.2, .1, 2.2), 0xf4f1ea, { y: 1.8 }), ...[-1.2, 0, 1.2].map(x => part(new THREE.SphereGeometry(.45, 8, 6), 0xc98a3c, { x, y: 2.1 }))]))
-  pulla.position.set(bx - 14, L.height(bx - 14, bz + 3), bz + 3)
-  block.add(banner, poles, pulla)
-  block.visible = false
+  pulla.position.set(pul[0], groundY(...pul), pul[1])
+  // a few villagers with placards at the barricade
+  const crowd = [[-6, -4], [-5, 0], [-6.5, 4], [-4, 9], [-8, 12]].map(([a, c], i) => {
+    const p = person(i + 3), x = bx + ux * a + px * c, z = bz + uz * a + pz * c
+    p.position.set(x, groundY(x, z), z); p.rotation.y = -roadA + Math.PI + (Math.random() - .5) * .6
+    return p
+  })
+  const extras = new THREE.Group()
+  extras.add(banner, poles, pulla, ...crowd)
+  extras.visible = false
+  block.add(extras)
   scene.add(block)
+  let blockWant = 0, blockT = 0
+  function updateBlock(t, dt, reduce) {
+    blockT += dt
+    let any = false
+    blockers.forEach((b, i) => {
+      const want = i < blockWant
+      // the first ones set off one after another; later ones come as the anger grows
+      if (want && b.k === 0 && b.start == null) b.start = blockT + (i < 4 ? i * .8 : 0)
+      if (!want) b.start = null
+      if (reduce) b.k = +want
+      else if (want) { if (blockT >= b.start) b.k = Math.min(1, b.k + dt / 6.5) }
+      else b.k = Math.max(0, b.k - dt / 5)
+      b.t.visible = b.k > 0
+      if (!b.t.visible) return
+      any = true
+      const e = b.k * b.k * (3 - 2 * b.k)
+      const x = lerp(b.fx, b.x, e), z = lerp(b.fz, b.z, e)
+      b.t.position.set(x, groundY(x, z), z)
+      // drive to the road and turn across it; drive home again facing away
+      const drive = -Math.atan2(b.z - b.fz, b.x - b.fx)
+      b.t.rotation.set(0, !want ? drive + Math.PI : b.k < .85 ? drive : lerp(drive, b.a, smooth(.85, 1, b.k)), 0)
+    })
+    extras.visible = blockWant > 0 && blockers[0].k > .9
+    beaconMat.emissiveIntensity = any ? (Math.sin(t * 9) > 0 ? 2.2 : .1) : 0
+    vehicles.setGate(blockWant > 0 ? { x: bx, z: bz } : null)
+  }
+
+  // the police come for you: two cars with blue lights at the manor (the prison ending)
+  const police = new THREE.Group()
+  const blueMat = new THREE.MeshStandardMaterial({ color: 0x2a6bff, emissive: 0x2a6bff, emissiveIntensity: 0 })
+  blueMat.userData.noSnow = true
+  for (const [dx, dz, a] of [[-12, 10, .6], [-4, 16, -.3]]) {
+    const car = new THREE.Group()
+    car.add(mesh(merge([
+      part(box(5.2, 1.3, 2.3), 0xf4f4f2, { y: .5 }), part(box(3, 1, 2.1), 0xf4f4f2, { x: -.3, y: 1.8 }),
+      part(box(3.1, .7, 2.15), 0x2d4656, { x: -.3, y: 2 }),
+      part(box(5.25, .4, 2.35), 0x1d4fb3, { y: 1.05 }),
+      ...[-1.7, 1.7].flatMap(x => [part(cyl(.5, .5, .4, 10).rotateX(Math.PI / 2), 0x1d1f21, { x, y: .5, z: 1.15 }), part(cyl(.5, .5, .4, 10).rotateX(Math.PI / 2), 0x1d1f21, { x, y: .5, z: -1.15 })]),
+    ])))
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(.5, .3, 1.6), blueMat)
+    bar.position.set(-.3, 2.95, 0)
+    car.add(bar)
+    const x = SITES.manor[0] + dx, z = SITES.manor[1] + dz
+    car.position.set(x, L.height(x, z), z); car.rotation.y = a
+    police.add(car)
+  }
+  police.visible = false
+  scene.add(police)
 
   // sausage party
   const party = new THREE.Group()
@@ -473,7 +551,9 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       stops.forEach(s => { s.visible = !!S.busStops })
       const n = Math.min(people.length, Math.round(S.ang / 7))
       people.forEach((p, i) => { p.p.visible = i < n })
-      block.visible = S.ang >= 50
+      // 3 tractors at the start of the blockade, one more for every 10 % of anger above it, up to 8
+      blockWant = S.blockade ? Math.min(blockers.length, 3 + Math.floor(Math.max(0, S.ang - 30) / 10)) : 0
+      police.visible = !!S.police
       W.ready = true
     },
     // airport build animation; resolves when finished
@@ -519,6 +599,9 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     },
     update(t, dt, night, still) {
       updateRisers(risers, dt)
+      updateBlock(t, dt, still)
+      if (police.visible) blueMat.emissiveIntensity = Math.sin(t * 12) > 0 ? 3 : .2
+      for (const p of crowd) if (extras.visible && !still) p.position.y = groundY(p.position.x, p.position.z) + Math.max(0, Math.sin(t * 5 + p.id)) * .5
       for (const d of dcs) for (const f of d.userData.fans) f.rotation.y += dt * 9
       ledMat.emissiveIntensity = 1.2 + Math.sin(t * 9) * .4 + night * 1.5
       ledMat2.emissiveIntensity = 1.2 + Math.sin(t * 7 + 1) * .4 + night * 1.5
