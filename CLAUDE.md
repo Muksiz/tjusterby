@@ -16,7 +16,7 @@ bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a time
 ```
 
 There are no tests and no linter. `bun run sim` is how balance changes are checked: both routes
-should finish in about 30 minutes (e.g. `bun run sim 4 ostbanan` and `bun run sim 4 googol`).
+should finish in about 45 minutes (e.g. `bun run sim 4 ostbanan` and `bun run sim 4 googol`).
 
 ## Architecture
 
@@ -27,14 +27,22 @@ Three layers, with data flowing one way:
    `bribe`, `party` and `aiStep` mutate in place. `scripts/sim.js` drives these same functions, so
    anything the simulator needs must stay in this file.
    - `BUILD` is the buildings; `PROJECTS` the one-off upgrades, each with a `when(S)` visibility test
-     and an `fx` object (`mul`, `click`, `ang`, `infl`, `kuvert`, `lobby`, `clickPct`; see the
-     comment above `PROJECTS`). A project with `fork` picks the route (`S.route`: `ostbanan` or `googol`).
+     and an `fx` object (`mul`, `click`, `ang`, `infl`, `kuvert`, `lobby`, `clickPct`, `mood`,
+     `moodRate`; see the comment above `PROJECTS`). A project with `fork` picks the route (`S.route`:
+     `ostbanan` or `googol`). Project descriptions (`d`) leave out anger and mood effects: `desc()` in
+     `main.js` appends them.
+   - Two phases: before the municipal election (`electionDue`, `S.council`) the villagers' anger
+     (`S.ang`) costs income and sausage parties lower it. After it, anger is gone and every `ang` effect
+     lowers the council's mood (`S.mood`) instead; envelopes and lobster dinners raise it, and it
+     scales income, influence prices and envelope yield (`incomeFactor`, `projInfl`, `dcInfl`, `kuvertGain`).
+   - `SPEED` scales everything that runs by itself (income, lobbyist, GEM-1) and is the main pacing knob.
    - Once `S.gemOn` (GEM-1 switched on), normal income and purchases stop and `GEM_PROJECTS`,
      `gemRate`, `aiStep` and `S.stage` take over.
 2. **`src/main.js`: UI.** Panel, clicker, news ticker, endings, and save/load to `localStorage`
    (`SAVE = 'tjusterby-idle-v2'`). The game is unpublished, so there are no saves to preserve:
-   change the shape of `S` freely and bump or overwrite the key; never write migrations. It loads the 3D world lazily with `import('./world/index.js')`, so three.js
-   lives in its own chunk and the game still runs without WebGL. `worldState()` maps `S` to a
+   change the shape of `S` freely, never write migrations, and never change the key. It loads
+   the 3D world lazily with `import('./world/index.js')`, so three.js lives in its own chunk and the
+   game still runs without WebGL. `worldState()` maps `S` to a
    flat description of what the map should show and passes it to `world.sync()`; `tip()` holds the
    hover texts for map objects.
 3. **`src/world/`: the diorama.** `index.js` builds the scene and returns the API `main.js` uses

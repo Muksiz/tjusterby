@@ -3,7 +3,11 @@
 A short incremental parody game (in Swedish) set in Tjusterby (Tyysteri), between Borgå (Porvoo)
 and Sköldvik (Kilpilahti). Click the silage bale to sell hay, buy tractors, trucks on the E18 and
 buses, slip brown envelopes to the council for influence, and keep the angry locals at bay with
-sausage parties. Either road takes about 30 minutes to finish.
+sausage parties. Partway down either road comes the municipal election, and after it the villagers
+have no say for four years: their anger is gone, and what used to anger them now sours the council's
+mood instead. The council can't be bought with sausage, only with envelopes and lobster dinners. A sour
+council costs you income and makes its votes dearer, and below 15 % it boycotts you. Either road takes
+about 45 minutes to finish.
 
 Once the buses run, the game forks, and you can only pick one road:
 

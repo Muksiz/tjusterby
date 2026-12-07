@@ -34,7 +34,11 @@ h1,h2,p{margin:0}
 .rate{color:var(--env);font-weight:600;margin-top:2px}
 .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.07);border-radius:999px;padding:5px 12px 5px 8px;font-size:14px;white-space:nowrap}
-.pill[hidden]{display:none}
+.pill[hidden],.act[hidden]{display:none}
+.faces{display:inline-flex;gap:1px}
+.faces svg{width:17px;height:17px;display:block}
+#moodbar{background:var(--ok)}
+#moodbar.hot{background:var(--red)}
 .pill svg{width:18px;height:18px}
 .bar{width:60px;height:7px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}
 .bar i{display:block;height:100%;background:#ffb347;transition:width .4s}
