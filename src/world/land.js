@@ -389,15 +389,18 @@ export function buildLand() {
       const nA = [-A.t[1], A.t[0]], side = Math.sign((B[0] - A.p[0]) * nA[0] + (B[1] - A.p[1]) * nA[1]) || 1
       const E = [A.p[0] + nA[0] * side * r2.w / 2, A.p[1] + nA[1] * side * r2.w / 2]
       junctions.push({ x: A.p[0], z: A.p[1], tw: r2.w, thr: ['r2'], branches: [{ x: A.p[0], z: A.p[1], t: A.t, n: nA, side, id: 'r2', w: 4.6 }] })
-      const c1 = [E[0] + nA[0] * side * 16, E[1] + nA[1] * side * 16], c2 = [B[0] - Bm.t[0] * 40, B[1] - Bm.t[1] * 40]
-      const line = []
+      // a short straight stub square off the road first, so the junction doesn't end in a sharp wedge
+      const S0 = [E[0] + nA[0] * side * 9, E[1] + nA[1] * side * 9]
+      const c1 = [S0[0] + nA[0] * side * 14, S0[1] + nA[1] * side * 14], c2 = [B[0] - Bm.t[0] * 40, B[1] - Bm.t[1] * 40]
+      const line = [E, [(E[0] + S0[0]) / 2, (E[1] + S0[1]) / 2]]
       for (let k = 0; k <= 60; k++) {
         const u = k / 60, v = 1 - u
-        line.push([v * v * v * E[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * B[0], v * v * v * E[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * B[1]])
+        line.push([v * v * v * S0[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * B[0], v * v * v * S0[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * B[1]])
       }
       const s = [0]
       for (let k = 1; k < line.length; k++) s.push(s[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]))
-      const r = { id, kind: 'ramp', w: 4.6, line, s, A: A.p, B, y0: roadY(A.p[0], A.p[1], 'r2'), y1: roadY(B[0], B[1], 'e18') }
+      // on-ramps (towards Borgå on the depot side, towards Helsingfors on the far side) run E -> B, off-ramps B -> E
+      const r = { id, kind: 'ramp', w: 4.6, line, s, A: A.p, B, on: id === 'ramp1' || id === 'ramp4', y0: roadY(A.p[0], A.p[1], 'r2'), y1: roadY(B[0], B[1], 'e18') }
       ramps.push(r); roads.push(r)
       stamp(roadF, dense(line), 30, r.w / 2)
     }
@@ -412,6 +415,32 @@ export function buildLand() {
   }
   const railY = (x, z) => Math.max(base(x, z), .9) + .55
 
+  // ---------- the road surface, so the ground never pokes up through a road ----------
+  // each grid cell near a road keeps the surface height of its nearest road point (roads up on viaducts and ramps
+  // high above the ground are left out: nothing grows up to them). height() keeps the ground just under it.
+  const topD = field(1e9), topY = field(1e9), topRamp = new Uint8Array(GX * GZ)
+  for (const r of roads) {
+    const rad = r.w / 2 + 6, rc = Math.ceil(rad / G)
+    for (const [x, z] of dense(r.line, 1)) {
+      const y = roadY(x, z, r.id)
+      if (y - base(x, z) > (r.kind === 'ramp' ? 2.6 : 2.5)) continue
+      const ci = Math.round((x - X0) / G), cj = Math.round((z - Z0) / G)
+      for (let j = Math.max(0, cj - rc); j <= Math.min(GZ - 1, cj + rc); j++) for (let i = Math.max(0, ci - rc); i <= Math.min(GX - 1, ci + rc); i++) {
+        const d = Math.hypot(X0 + i * G - x, Z0 + j * G - z), k = j * GX + i
+        if (d < rad && d < topD[k]) { topD[k] = d; topY[k] = y; topRamp[k] = r.kind === 'ramp' ? 1 : 0 }
+      }
+    }
+  }
+  const roadTop = (x, z) => {
+    const i = Math.round((x - X0) / G), j = Math.round((z - Z0) / G)
+    return i >= 0 && j >= 0 && i < GX && j < GZ ? topY[j * GX + i] : 1e9
+  }
+  // the low ends of the Kullo ramps run on a small embankment rather than a bridge
+  const onRamp = (x, z) => {
+    const i = Math.round((x - X0) / G), j = Math.round((z - Z0) / G)
+    return i >= 0 && j >= 0 && i < GX && j < GZ && topRamp[j * GX + i] === 1
+  }
+
   const height = (x, z) => {
     const sd = sdf(x, z), b = base(x, z), re = roadD(x, z), rl = railD(x, z)
     let h = b
@@ -421,6 +450,12 @@ export function buildLand() {
     if (L > .05) h = Math.max(h, b + L * smooth(9, -.5, re) * smooth(6.5, 9.5, rl) - .25)
     const rd = riverD(x, z)
     if (rd < 11) h = lerp(Math.min(h, -1.9), h, smooth(3.5, 11, rd))
+    // under a road and just beside it the ground stays a little below the road surface
+    if (re < 7) {
+      const top = roadTop(x, z)
+      if (top < 1e8 && re < 4) h = Math.max(h - .9, Math.min(h, lerp(top - .3, h, smooth(1, 4, re)))) // trims bumps, never digs a pit
+      if (top < 1e8 && onRamp(x, z)) h = Math.max(h, lerp(top - .3, h, smooth(1, 7, re)))
+    }
     return h
   }
   const isWater = (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6

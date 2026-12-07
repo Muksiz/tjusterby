@@ -45,8 +45,12 @@ function truckGeo(tanker, color) {
     part(box(2.4, .6, 2.4), color, { x: 3.7, y: 3.7 }), part(box(.25, .6, 2.6), CHROME, { x: 5.12, y: 1.1 }),
     part(box(9, .4, 1.6), 0x333333, { x: -.5, y: .7 }),
     ...(tanker ? [
-      part(cyl(1.25, 1.25, 7.6, 14), 0xd7dbde, { x: -1.6, y: 2.4, rz: Math.PI / 2 }), part(box(6.6, .3, .6), 0x9aa0a3, { x: -1.6, y: 3.7 }),
-      part(cyl(1.27, 1.27, .6, 14), 0x2f6fb3, { x: -1.6, y: 2.4, rz: Math.PI / 2 }),
+      // tank centred over the trailer chassis (x -5 .. 2.3), not hanging off the back
+      part(new THREE.CylinderGeometry(1.2, 1.2, 7, 16), 0xd7dbde, { x: -1.5, y: 2.35, rz: Math.PI / 2 }),
+      part(box(6.2, .25, .6), 0x9aa0a3, { x: -1.5, y: 3.45 }),
+      part(new THREE.CylinderGeometry(1.22, 1.22, .35, 16), 0x2f6fb3, { x: -4.9, y: 2.35, rz: Math.PI / 2 }),
+      part(new THREE.CylinderGeometry(1.22, 1.22, .35, 16), 0x2f6fb3, { x: 1.9, y: 2.35, rz: Math.PI / 2 }),
+      part(box(.5, .4, 1.5), 0x555555, { x: -3.4, y: 1.05 }), part(box(.5, .4, 1.5), 0x555555, { x: .4, y: 1.05 }),
     ] : [
       part(box(7.8, 3.2, 2.5), 0xf4f1ea, { x: -1.6, y: 1 }), part(box(7.82, .7, 2.52), 0xe98b2a, { x: -1.6, y: 2.2 }),
     ]),
@@ -112,17 +116,25 @@ const carGeo = merge([
 ])
 const carLamps = lamps(2.12, -2.12, .65, .7)
 
+// lift a centred x-axis piece more towards -x: 0 at x = +half, `lift` at x = -half
+function shearUp(g, half, lift) {
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + (half - p.getX(i)) / (2 * half) * lift)
+  g.computeVertexNormals(); return g
+}
 export function planeGeo() {
+  const C = (rt, rb, h, seg = 16) => new THREE.CylinderGeometry(rt, rb, h, seg).rotateZ(Math.PI / 2) // centred, along x (rt at -x)
   return merge([
-    part(cyl(1.5, 1.5, 17, 14), 0xf6f7f8, { rz: Math.PI / 2, x: 8.5, y: 0 }),
-    part(new THREE.SphereGeometry(1.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-Math.PI / 2).scale(1.8, 1, 1), 0xf6f7f8, { x: 8.5 }),
-    part(cone(1.5, 6, 14).rotateZ(Math.PI / 2), 0xf6f7f8, { x: -8.5 }),
-    part(box(16, .1, .7), 0x2f6fb3, { x: 0, y: .25, z: 1.48 }), part(box(16, .1, .7), 0x2f6fb3, { x: 0, y: .25, z: -1.48 }),
-    part(box(2.2, .25, 1.3), 0x23313a, { x: 10.6, y: .65 }),
-    part(new THREE.BoxGeometry(4.2, .3, 22).translate(0, 0, 0), 0xe9ecee, { x: .5, y: -.5 }),
-    part(new THREE.BoxGeometry(2.6, .3, 7.5), 0xe9ecee, { x: -12, y: .4 }),
-    part(new THREE.BoxGeometry(3.6, 5, .3).translate(0, 2.5, 0), 0x2f6fb3, { x: -12, y: .6, rz: -.35 }),
-    part(cyl(.75, .65, 3.2, 10), 0xb8bec2, { rz: Math.PI / 2, x: 2.6, y: -1.2, z: 4.6 }), part(cyl(.75, .65, 3.2, 10), 0xb8bec2, { rz: Math.PI / 2, x: 2.6, y: -1.2, z: -4.6 }),
+    part(C(1.5, 1.5, 17), 0xf6f7f8, { x: 0 }),                                   // fuselage x -8.5 .. 8.5
+    part(new THREE.SphereGeometry(1.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-Math.PI / 2).scale(1.8, 1, 1), 0xf6f7f8, { x: 8.5 }),
+    part(shearUp(C(.45, 1.5, 6), 3, .95), 0xf6f7f8, { x: -11.5, y: 0 }),            // tail tapers up and back, flush with the fuselage
+    part(box(15.5, .45, .1), 0x2f6fb3, { x: 0, y: .05, z: 1.47 }), part(box(15.5, .45, .1), 0x2f6fb3, { x: 0, y: .05, z: -1.47 }),
+    part(box(1.1, .32, 1.7), 0x23313a, { x: 9.7, y: .85 }),                      // cockpit windows sit in the nose
+    part(box(4.2, .3, 22), 0xe9ecee, { x: .5, y: -.6 }),
+    part(box(2.4, .25, 7), 0xe9ecee, { x: -13, y: .6 }),                      // tailplane on the tail cone
+    part(new THREE.BoxGeometry(3.2, 4.6, .3).translate(0, 2.3, 0), 0x2f6fb3, { x: -11.9, y: .75, rz: .38 }), // fin swept back, rooted in the tail
+    part(C(.65, .75, 3.2, 12), 0xb8bec2, { x: 2.4, y: -1.25, z: 4.6 }), part(C(.65, .75, 3.2, 12), 0xb8bec2, { x: 2.4, y: -1.25, z: -4.6 }),
+    part(box(.5, .7, .3), 0xb8bec2, { x: 2.4, y: -.9, z: 4.6 }), part(box(.5, .7, .3), 0xb8bec2, { x: 2.4, y: -.9, z: -4.6 }),
     part(box(.6, 1.2, .5), 0x333333, { x: 6, y: -2.2 }), part(box(.8, 1.2, .5), 0x333333, { x: -.5, y: -2.2, z: 1.4 }), part(box(.8, 1.2, .5), 0x333333, { x: -.5, y: -2.2, z: -1.4 }),
   ])
 }

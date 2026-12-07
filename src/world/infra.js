@@ -225,6 +225,21 @@ export function buildRoads(L, scene) {
   sign('Kilpilahti\nSköldvik', 168, 412, -.2, { bg: '#1d5fa8', fg: '#fff', font: '700 40px Rubik, sans-serif', border: '#fff' })
   sign('Tjusterby\nTyysteri', 348, 222, -.1, { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' })
 
+  // painted arrows on the Kullo ramps, so it reads which way each one goes (on-ramps up to the E18, off-ramps down)
+  {
+    const sh = new THREE.Shape([[-1.7, -.22], [.3, -.22], [.3, -.7], [1.7, 0], [.3, .7], [.3, .22], [-1.7, .22]].map(([a, b]) => new THREE.Vector2(a, b)))
+    const arrow = new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2)
+    const mat = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .8, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })
+    for (const r of L.ramps) for (const f of [.3, .62]) {
+      const k = r.s.findIndex(v => v >= f * r.s[r.s.length - 1]), a = r.line[k - 1], b = r.line[k + 1]
+      const d = r.on ? 1 : -1, m = new THREE.Mesh(arrow, mat)
+      m.position.set(r.line[k][0], L.roadY(r.line[k][0], r.line[k][1], r.id) + .03, r.line[k][1])
+      m.rotation.y = -Math.atan2((b[1] - a[1]) * d, (b[0] - a[0]) * d)
+      m.receiveShadow = true
+      group.add(m)
+    }
+  }
+
   // vehicle routes
   const routes = {}
   const route = (pieces) => {
