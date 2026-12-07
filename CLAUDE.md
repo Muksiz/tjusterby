@@ -44,7 +44,7 @@ Three layers, with data flowing one way:
    - `BLOCKADE`: anger at which the villagers' tractors block the E18 on the map (traffic queues via
      `vehicles.setGate`). `flooded(S)`: on the Googol route from `FLOOD_DC` data centres Hammars sinks.
    - Östbanan: the airport is five projects (`air` stage 1–4, then `p_flyg` wins); the map builds each stage
-     (`sites.airLevel`). Näste's contracts (`contractStep`, `acceptOffer`, `S.offer`, `S.contract`) take
+     (`sites.airLevel`). Neste's contracts (`contractStep`, `acceptOffer`, `S.offer`, `S.contract`) take
      `busyTrains` off passenger income until delivery; the map runs that many trains as freight (`setFreight`).
      `bun run sim 4 ostbanan nocontracts` plays without taking any.
    - Kreppelby (`p_hk` the headquarters, then `p_krep1`–`p_krep4`, `krepBuilt`): the side quest; `fx.all` multiplies all income (`allMul`).

@@ -314,7 +314,7 @@ body.gem .mapbox{background:#1b2026}
 .pq.under{background:#d7ebf1}
 .pq.under blockquote{font-style:italic;color:#1d5268}
 
-/* Näste's freight contracts */
+/* Neste's freight contracts */
 .gods .gcard{display:grid;gap:6px;background:#2b3a2f;border:2px solid #e4b45c;border-radius:12px;padding:10px 12px;animation:appear .4s ease-out}
 .gods .gcard.on{border-color:#7fbf8f}
 .gods .gcard b{font-size:15px}

@@ -198,7 +198,7 @@ const ADS = [
   { when: S => !!S.done.p_hockey, h: 'Tjusterby HÖ', t: 'Säsongskort 40 €. Hö ingår.' },
   { when: S => S.route === 'googol', h: 'Googol söker staketvakter', t: 'Erfarenhet av staket meriterar. Lön enligt överenskommelse med Googol.' },
   { when: S => S.route === 'ostbanan', h: 'Östbanan', t: 'Helsingfors på 23 minuter. Hem på 23 minuter till, om tåget går.' },
-  { when: S => S.route === 'ostbanan' && S.own.tag >= 4, h: 'Näste', t: 'Vi kör på allt. Gärna på dina tåg.' },
+  { when: S => S.route === 'ostbanan' && S.own.tag >= 4, h: 'Neste', t: 'Vi kör på allt. Gärna på dina tåg.' },
   { when: S => !!S.done.p_kiosk, h: 'Hökiosken på perrongen', t: 'Äkta Tjusterbyhö i presentförpackning. Nu även i resestorlek.' },
   { when: S => councilOn(S), h: 'Wärdshuset i Borgå', t: 'Hummer varje dag. Fullmäktige har eget bord.' },
   { when: S => councilOn(S), h: 'Korvkiosken vid skolan', t: 'Grillkorv 2 €. Fullmäktige är inte välkomna.' },
@@ -251,7 +251,7 @@ export function publish(S, P, extra = false) {
   if (s.golden) add('Guldbal hittad', 'En bal av rent guld såldes till en samlare. Den var mest hö.')
   if (s.aidc) add(`${aiName(S)} bygger`, `${count(s.aidc)} nya datacenter, utan att någon röstade.`)
   if (S.susp >= SUSP_DIG && !s.flags.includes('dig') && !s.flags.includes('expose')) add(...DIGGING[S.susp >= SUSP_CLOSE ? 1 : 0])
-  if (s.gods) add(s.gods === 1 ? 'Pendeltåg blev godståg' : `${count(s.gods)} godsuppdrag för Näste`, 'Pendlarna fick vänta medan tågen körde åt raffinaderiet. ”Vagnen luktade diesel”, säger en av dem.')
+  if (s.gods) add(s.gods === 1 ? 'Pendeltåg blev godståg' : `${count(s.gods)} godsuppdrag för Neste`, 'Pendlarna fick vänta medan tågen körde åt raffinaderiet. ”Vagnen luktade diesel”, säger en av dem.')
   if (s.annons) add('Helsidesannons', 'Tjusterby Hö har köpt en hel sida i Borgåbladet. Chefredaktören har bett reportern ta det lugnt.')
   if (s.plug) add('Försök att dra ur sladden', `${count(s.plug)} försök sedan förra numret. ${aiName(S)} tackar för engagemanget.`)
 

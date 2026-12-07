@@ -33,9 +33,9 @@ Once the buses run, the game forks, and you can only pick one road:
 
 - **Östbanan (the good ending).** Lobby for the railway to Helsinki, run trains, open Tjusterby C,
   add freight trains, a double track and a fast train to Kotka, and build the airport in stages: earthworks,
-  runway, terminal, tower, and the first flight to Ibiza. Along the way the refinery in Sköldvik (Näste) now and
+  runway, terminal, tower, and the first flight to Ibiza. Along the way the refinery in Sköldvik (Neste) now and
   then asks to borrow some of your trains: say yes within 30 seconds, and they run as tank trains for a minute or
-  so, earning nothing from passengers and annoying the commuters, before Näste pays well over what they lost.
+  so, earning nothing from passengers and annoying the commuters, before Neste pays well over what they lost.
 - **Googol (the bad ending).** Let Googol build data centres in Tjusterby. They cost no money, but
   the council has to approve every one, so you need a lot of influence: envelopes, a golf trip to
   Marbella, a sauna night, board seats at Googol, a lobbyist in the town hall, a paid re-election.

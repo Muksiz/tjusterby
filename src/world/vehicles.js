@@ -94,7 +94,7 @@ MODELS.tagCar = front => {
   return g
 }
 
-// Näste's freight: a dark diesel loco and tank wagons
+// Neste's freight: a dark diesel loco and tank wagons
 const freightLocoGeo = merge([
   part(box(12.6, 3.2, 3.1), 0x2b3a2f, { y: .75 }), part(box(4, 1.2, 3.12), 0x24313a, { x: 4.2, y: 2.4 }),
   part(box(12.62, .45, 3.12), 0xe4b45c, { y: 1.2 }), part(box(2.4, .7, 2.6), 0x333333, { x: 4.4, y: .1 }), part(box(2.4, .7, 2.6), 0x333333, { x: -4.4, y: .1 }),
@@ -407,7 +407,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       }
       while (trains.length > n) { const tr = trains.pop(); tr.cars.forEach(o => { root.remove(o); all.splice(all.indexOf(o), 1) }) }
     },
-    // Näste's contracts: the first n trains run as freight (a diesel loco and tank wagons) on the same timetable
+    // Neste's contracts: the first n trains run as freight (a diesel loco and tank wagons) on the same timetable
     setFreight(n) {
       trains.forEach((tr, i) => {
         const f = i < n

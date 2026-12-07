@@ -143,10 +143,10 @@ export const FLOOD_DC = 10
 export const flooded = S => S.route === 'googol' && S.own.dc >= FLOOD_DC
 const SUSP_DECAY = 0.04 // per second
 
-// ---------- Näste: freight contracts on Östbanan ----------
-// Once a few trains run, the refinery in Sköldvik (Näste, a company as made up as Googol) now and then offers a
+// ---------- Neste: freight contracts on Östbanan ----------
+// Once a few trains run, the refinery in Sköldvik (Neste) now and then offers a
 // contract: lend it some of your trains for a while. They stop carrying passengers (less income, annoyed commuters),
-// and on delivery Näste pays well over what they would have earned. An offer stands for OFFER_TIME seconds.
+// and on delivery Neste pays well over what they would have earned. An offer stands for OFFER_TIME seconds.
 export const OFFER_TIME = 30, CONTRACT_ANG = 3
 const OFFER_EVERY = [60, 120]
 export const CARGO = ['diesel', 'bensin', 'flygbränsle', 'asfalt', 'propan']
@@ -390,7 +390,7 @@ export function dinner(S) {
 }
 export const visibleProjects = S => S.gemOn ? [] : PROJECTS.filter(p => !S.done[p.id] && p.when(S))
 
-// ---------- Näste's contracts ----------
+// ---------- Neste's contracts ----------
 // What happens each tick: offers come and go, contracts run and get paid. Returns { offered, expired, paid } for the news.
 export function contractStep(S, dt) {
   const out = { offered: false, expired: false, paid: 0 }

@@ -34,7 +34,7 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
     } else approveIn = 0
     continue
   }
-  // Näste's contracts: taken a few seconds after they are offered
+  // Neste's contracts: taken a few seconds after they are offered
   const cs = contractStep(S, 0.1)
   if (cs.paid) contractsPaid = (contractsPaid || 0) + cs.paid
   if (S.offer && S.offer.left < 26 && (process.argv[4] !== 'nocontracts')) acceptOffer(S)
