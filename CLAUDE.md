@@ -56,7 +56,9 @@ Three layers, with data flowing one way:
    (`sync`, `pop`, `flyTo`, `kuvert`, `party`, `spawnGolden`, `buildAirport`, `endGem`, `project`,
    …). `api.project(id)` maps project ids to the map site where a beacon appears.
    `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
-   the other modules build meshes from them.
+   the other modules build meshes from them. Every `MeshStandardMaterial` in the scene is patched for
+   snow (`winter.js`) and then for paperclips (`gem.js`), in that order; give a new material
+   `userData.noSnow` if it should stay clear in winter (roads, rail, water).
 
 Coordinates: map units are world units (about 44 per km). Map x is world x, map y is world z (north is −z), height
 is world y. `src/mapdata.js` is generated from OpenStreetMap by `scripts/osm-import.py` (Python + shapely;

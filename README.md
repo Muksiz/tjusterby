@@ -93,6 +93,7 @@ build makes no external requests.
   - `infra.js` – roads, the E18, bridges, Östbanan, vehicle routes
   - `vehicles.js` – vehicle models and their movement (shuttles, train timetable, plane circuit)
   - `sites.js` – data centres, airport, station, depot, rink, swimming hall, protesters, parties, envelopes
+  - `winter.js` – the summer/winter switch: a shader patch that puts snow on everything facing up, sea ice, falling snow
   - `gem.js` – the bad ending: a shader patch that turns materials into paperclips inside a growing front, loose 3D paperclips, the giant one
   - `particles.js`, `overlay.js`, `kit.js` – smoke and dust, HTML labels and pops, modelling helpers
 - `src/style.css` – styles

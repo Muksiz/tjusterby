@@ -15,6 +15,7 @@ import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
 import { buildGem, gemifyScene, inGem, STAGE_VIEW } from './gem.js'
 import { NIGHT_MATS } from './kit.js'
+import { buildWinter, snowifyScene } from './winter.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 
@@ -100,16 +101,20 @@ export async function createWorld(container, hooks, opts = {}) {
   const gulls = buildGulls(scene)
   const overlay = buildOverlay(container, L)
   const gem = buildGem(L, scene, emit, { low: quality === 'low' })
-  gemifyScene(scene)
+  const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce })
+  winter.set(opts.winter, true)
+  // snow first: its patch has to sit inside gemify's (see winter.js)
+  snowifyScene(scene); gemifyScene(scene)
 
   // ---------- size ----------
-  let W = 1, H = 1
+  let W = 1, H = 1, pxScale = 1
   function resize() {
     W = Math.max(1, container.clientWidth); H = Math.max(1, container.clientHeight)
     renderer.setSize(W, H, false)
     camera.aspect = W / H
     camera.updateProjectionMatrix()
-    emit.setScale(H * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360)))
+    pxScale = H * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360))
+    emit.setScale(pxScale)
   }
   new ResizeObserver(resize).observe(container)
   resize()
@@ -145,7 +150,7 @@ export async function createWorld(container, hooks, opts = {}) {
   let tod = opts.night ? NIGHT_T : DAY_T, todTo = tod
   const sunCol = new THREE.Color(), tmp = new THREE.Color(), lightTint = new THREE.Color()
   const C_DAY = new THREE.Color(0x15382b), C_NIGHT = new THREE.Color(0x07140f), C_DUSK = new THREE.Color(0x3a2f2a)
-  let night = 0
+  let night = 0, winterK = 0
 
   // stars: a dome of points that travels with the camera, so they sit at infinity; they fade in with the night
   // and are seen above the horizon behind the table, when the camera tilts up
@@ -191,7 +196,7 @@ export async function createWorld(container, hooks, opts = {}) {
     sun.intensity = 3.1 * up
     moon.intensity = .7 * night
     hemi.color.set(0xcfe6ff).lerp(tmp.set(0x33457a), night)
-    hemi.groundColor.set(0x5d6b3a).lerp(tmp.set(0x0e1622), night)
+    hemi.groundColor.set(0x5d6b3a).lerp(tmp.set(0xa9b4bf), winterK).lerp(tmp.set(0x0e1622), night)
     hemi.intensity = lerp(.95, .45, night)
     scene.environmentIntensity = lerp(.5, .14, night)
     const dusk = (1 - Math.abs(smooth(-.1, .3, sinE) * 2 - 1)) * (1 - night * .6)
@@ -339,7 +344,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!frozen) wt += dt
     wind.value = wt
     patchAcc += dt
-    if (patchAcc > 1.5) { patchAcc = 0; gemifyScene(scene) }
+    if (patchAcc > 1.5) { patchAcc = 0; snowifyScene(scene); gemifyScene(scene) }
     gem.update(dt, reduce)
     if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     if (railAnim) {
@@ -383,6 +388,7 @@ export async function createWorld(container, hooks, opts = {}) {
       camera.position.add(shakeOff)
     }
     stars.position.copy(camera.position)
+    winterK = winter.update(dt, camera, camera.position.distanceTo(controls.target), pxScale, night)
     renderer.render(scene, camera)
     camera.position.sub(shakeOff)
     overlay.update(camera, W, H, dt)
@@ -407,6 +413,7 @@ export async function createWorld(container, hooks, opts = {}) {
     flyTo: (x, z, dist, phi, theta) => flyTo(view(x, z, dist, phi, theta)),
     stopFollow() { follow = null },
     setNight(on) { todTo = on ? NIGHT_T : DAY_T },
+    setWinter(on) { winter.set(on) },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
     setTimeOfDay(v) { tod = todTo = v },

@@ -143,6 +143,8 @@ h1,h2,p{margin:0}
 .tool:hover{background:rgba(25,60,45,.92);color:#fff}
 #vday .moon,#vday.night .sun{display:none}
 #vday.night .moon{display:block}
+#vwinter .flake,#vwinter.winter .leaf{display:none}
+#vwinter.winter .flake{display:block}
 .follow{position:absolute;top:12px;left:50%;translate:-50% 0;z-index:2;display:flex;align-items:center;gap:10px;background:rgba(10,30,22,.88);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 6px 5px 14px;font-size:14px;font-weight:600}
 .follow[hidden]{display:none}
 .follow button,.nbtn{background:var(--env);color:#2b1d05;border:0;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}

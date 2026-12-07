@@ -77,7 +77,9 @@ function ballastTexture() {
   return t
 }
 
-const roadMat = kind => new THREE.MeshStandardMaterial({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+// ploughed: roads and rail take no snow in winter (see winter.js)
+const clear = m => { m.userData.noSnow = true; return m }
+const roadMat = kind => clear(new THREE.MeshStandardMaterial({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
 const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide })
 
 // deck, parapets and piers wherever the line runs above the ground
@@ -183,10 +185,10 @@ export function buildRail(L, scene) {
   const group = new THREE.Group()
   group.visible = false
   const parts = []
-  const ballast = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-4.3, 0], [4.3, 0], [5.6, -.6]], 8), new THREE.MeshStandardMaterial({ map: ballastTexture(), roughness: 1 }))
+  const ballast = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-4.3, 0], [4.3, 0], [5.6, -.6]], 8), clear(new THREE.MeshStandardMaterial({ map: ballastTexture(), roughness: 1 })))
   ballast.receiveShadow = true
   parts.push(ballast)
-  const steel = new THREE.MeshStandardMaterial({ color: 0x8a8f93, metalness: .8, roughness: .3 })
+  const steel = clear(new THREE.MeshStandardMaterial({ color: 0x8a8f93, metalness: .8, roughness: .3 }))
   for (const t of [-2.4, 2.4]) for (const o of [-.8, .8]) {
     const m = new THREE.Mesh(extrude(S, [[t + o - .13, .2], [t + o - .13, .5], [t + o + .13, .5], [t + o + .13, .2]]), steel)
     parts.push(m)
@@ -199,7 +201,7 @@ export function buildRail(L, scene) {
     const p = S[k]
     sl.push({ x: p.x + p.rx * t, y: p.y + .02, z: p.z + p.rz * t, ry: -Math.atan2(p.rz, p.rx), sx: 2.6, sy: .22, sz: .55 })
   }
-  const sleepers = instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x5b4a3c, roughness: 1 }), sl, { shadow: false })
+  const sleepers = instanced(box(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0x5b4a3c, roughness: 1 })), sl, { shadow: false })
   group.add(sleepers)
   // catenary masts with cantilevers over both tracks
   const mastGeo = merge([

@@ -25,7 +25,7 @@ const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = Object.assign(newGame(), load() || {})
 const quality = matchMedia('(pointer: coarse)').matches || innerWidth < 820 ? 'low' : 'high'
-const prefs = Object.assign({ night: false }, (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
+const prefs = Object.assign({ night: false, winter: false }, (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
 
 // ---------- formatting ----------
@@ -370,7 +370,7 @@ async function boot() {
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
-    }, { reduceMotion: reduce, quality, night: prefs.night, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, quality, night: prefs.night, winter: prefs.winter, onProgress: m => { $('#loadmsg').textContent = m } })
   } catch (err) {
     console.error(err)
     loader.classList.add('err')
@@ -504,9 +504,13 @@ function setTool() {
   $('#vday').classList.toggle('night', prefs.night)
   $('#vday').title = prefs.night ? 'Natt (klicka för dag)' : 'Dag (klicka för natt)'
   $('#vday').setAttribute('aria-label', prefs.night ? 'Byt till dag' : 'Byt till natt')
+  $('#vwinter').classList.toggle('winter', prefs.winter)
+  $('#vwinter').title = prefs.winter ? 'Vinter (klicka för sommar)' : 'Sommar (klicka för vinter)'
+  $('#vwinter').setAttribute('aria-label', prefs.winter ? 'Byt till sommar' : 'Byt till vinter')
 }
 $('#vhome').addEventListener('click', () => world?.home())
 $('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePrefs(); world?.setNight(prefs.night); setTool() })
+$('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
 setTool()
 
 // ---------- the good ending ----------

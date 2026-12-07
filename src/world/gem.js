@@ -113,7 +113,7 @@ export function gemify(m) {
   }
 }`)
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + GLSL_COMMON)
+      .replace('#include <common>', '#include <common>\n#define GEM_ON\n' + GLSL_COMMON)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float gemK = 0.0, gemE = 0.0;
 if (uGemOn > 0.5) {

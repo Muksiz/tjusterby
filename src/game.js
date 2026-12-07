@@ -220,7 +220,7 @@ export function exposeDue(S) {
 }
 // developer mode (?dev on the dev server): money, influence and paperclips never run out. earned follows money,
 // so projects that wait for earnings show up too.
-export const DEV_FUND = 1e12
+export const DEV_FUND = 1e8
 export function devFill(S) {
   if (S.gemOn) { S.gem = Math.max(S.gem, DEV_FUND); return }
   S.money = Math.max(S.money, DEV_FUND); S.earned = Math.max(S.earned, S.money)
