@@ -1,32 +1,37 @@
-// Geography (map units, viewBox 0 0 1000 690), roughly traced from the real area.
-export const SEA = [[296,880],[306,720],[318,640],[330,590],[352,555],[372,520],[392,470],[405,430],[425,405],[452,388],[470,360],[492,330],[515,300],[535,270],[548,240],[556,212],[562,192],[569,178],[580,181],[583,205],[590,235],[605,255],[630,262],[660,258],[690,270],[700,295],[680,312],[650,318],[640,340],[632,370],[615,395],[600,420],[590,450],[600,480],[630,500],[680,520],[740,540],[800,560],[860,585],[930,600],[1020,612],[1020,880]]
-// islands: cx, cy, rx, ry, rotation (rad)
-export const ISL = [[576,362,34,21,-.3],[485,642,48,26,.15],[440,560,11,7,.3],[515,560,9,6,0],[562,604,15,9,.4],[612,548,10,7,0],[418,645,8,6,0],[660,612,17,10,-.2],[715,600,11,7,0]]
-export const RIVER = [[700,-180],[672,-90],[652,-10],[628,40],[606,85],[592,120],[583,150],[574,182]]
-export const RAIL = [[-10,262],[110,256],[220,249],[300,246],[340,242],[420,214],[500,180],[548,160],[585,148],[640,135],[760,120],[880,108],[1010,96]]
-export const E18 = [[-10,498],[109,448],[192,400],[269,320],[378,221],[480,147],[530,80],[557,38],[590,-10],[625,-90],[650,-180]]
-export const ROADS = [
-  [[-10,545],[150,472],[260,396],[400,300],[480,240],[540,186]],
-  [[352,250],[328,222],[318,190],[332,140],[360,90],[385,40],[400,-10],[425,-180]],
-  [[192,400],[196,450],[215,488],[242,498]],
-  [[600,200],[640,230],[700,260],[780,300],[860,330],[1010,350]],
-  [[690,70],[760,30],[800,-10],[850,-180]],
+// Geography in map units (x east, z south, about 44 units per km). The coast, lakes, farmland, rivers,
+// town areas and roads come from OpenStreetMap through scripts/osm-import.py (src/mapdata.js);
+// what the game adds (Östbanan, the airport, the labels) is placed by hand here.
+import { WATER, FARM, BORGA, REF, RIVERS, OSM_ROADS } from './mapdata.js'
+export { WATER, FARM, BORGA, REF }
+
+// Borgå å is wide; Svartsån, through Tjusterby, is a brook (drawn `narrow` units thinner)
+export const RIVER_DEFS = [
+  { id: 'borga', pts: RIVERS.borga, narrow: 0 },
+  { id: 'svartsa', pts: RIVERS.svartsa, narrow: 2.5 },
 ]
-export const BORGA = [[522,72],[560,56],[620,52],[680,62],[700,100],[690,150],[662,190],[620,206],[590,200],[560,206],[526,190],[515,150],[517,110]]
-export const REF = [[228,468],[300,462],[338,480],[346,540],[322,570],[262,576],[226,548]]
-export const AIR = { x: 175, y: 165, len: 190, a: -15 }
-export const SITE = { air: [175,165], rail: [250,249], dc1: [440,120], dc2: [105,375], dc3: [160,560] }
+export const E18 = OSM_ROADS.e18
+// r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, r2: Sköldvik road (148),
+// r3: Pellingevägen, r4: Lovisavägen, r5: Kungsvägen Tjusterby–Borgå, r6: Mäntsälävägen,
+// r7: Tolkisvägen, r8: Emsalövägen
+export const ROADS = [
+  OSM_ROADS.r0, OSM_ROADS.r1, OSM_ROADS.r2, OSM_ROADS.r3, OSM_ROADS.r4,
+  OSM_ROADS.r5.filter(([x]) => x > 330), OSM_ROADS.r6, OSM_ROADS.r7, OSM_ROADS.r8,
+]
+// Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, on to Kotka
+export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 232], [470, 222],
+  [520, 206], [566, 186], [610, 170], [650, 162], [700, 158], [760, 150], [830, 146], [890, 160], [950, 163], [1010, 162], [1065, 163], [1135, 166]]
+export const AIR = { x: 190, y: 12, len: 190, a: 0 }
 
 export const LABELS = [
-  ['Borgå',705,84,'big','start'],['Porvoo',706,101,'sub','start'],
-  ['Tjusterby',318,176,'big','middle'],['(Tyysteri)',318,193,'sub','middle'],
-  ['Sköldvik',272,606,'big','middle'],['Kilpilahti',272,623,'sub','middle'],
-  ['Kullo',204,372,'v','middle'],['Blinkon',238,318,'v','middle'],['Åminsby',330,374,'v','middle'],
-  ['Söderveckoski',70,318,'v','middle'],['Hindhår',165,72,'v','middle'],['Hammars',505,300,'v','end'],
-  ['Haiko',440,345,'v','middle'],['Tolkis',390,416,'v','middle'],['Kroksnäs',700,352,'v','middle'],
-  ['Seitlax',820,442,'v','middle'],['Hummelsund',700,482,'v','middle'],['Kringelmalm',110,642,'v','middle'],
-  ['Kråkö',576,367,'isl','middle'],['Orrby',485,647,'isl','middle'],
-  ['Borgåfjärden',560,505,'sea','middle'],['Finska viken',800,650,'sea','middle'],
-  ['← Helsingfors 50 km',8,284,'dir','start'],['Kotka 80 km →',992,88,'dir','end'],
+  ['Borgå', 640, 52, 'big', 'start'], ['Porvoo', 641, 69, 'sub', 'start'],
+  ['Tjusterby', 300, 150, 'big', 'middle'], ['(Tyysteri)', 300, 167, 'sub', 'middle'],
+  ['Sköldvik', 228, 628, 'big', 'middle'], ['Kilpilahti', 228, 645, 'sub', 'middle'],
+  ['Kullo', 165, 330, 'v', 'middle'], ['Blinkon', 256, 296, 'v', 'middle'], ['Åminsby', 308, 345, 'v', 'middle'],
+  ['Söderveckoski', 58, 134, 'v', 'middle'], ['Hindhår', 172, 66, 'v', 'middle'], ['Hammars', 563, 255, 'v', 'middle'],
+  ['Haiko', 511, 342, 'v', 'middle'], ['Tolkis', 437, 387, 'v', 'middle'], ['Kroksnäs', 632, 422, 'v', 'middle'],
+  ['Seitlax', 831, 443, 'v', 'middle'], ['Hummelsund', 750, 487, 'v', 'middle'], ['Kringelmalm', 110, 636, 'v', 'middle'],
+  ['Orrby', 507, 657, 'v', 'middle'], ['Ölstens', 452, 262, 'v', 'middle'], ['Gammelbacka', 548, 202, 'v', 'middle'],
+  ['Kråkö', 640, 350, 'isl', 'middle'], ['Emsalö', 480, 560, 'isl', 'middle'],
+  ['Borgåfjärden', 600, 620, 'sea', 'middle'], ['Finska viken', 760, 850, 'sea', 'middle'],
+  ['← Helsingfors 50 km', -72, 222, 'dir', 'start'], ['Kotka 80 km →', 1112, 150, 'dir', 'end'],
 ]
-

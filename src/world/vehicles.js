@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, wheel, MAT, mesh } from './kit.js'
-import { fromRunway } from './land.js'
+import { fromRunway, TJ } from './land.js'
 
 const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
 
@@ -175,7 +175,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const buses = shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, wb: 6.6, max: 8 })
 
   // ----- tractors working the fields around Tjusterby -----
-  const fields = L.fields.filter(f => f.w > 30 && f.d > 22).sort((a, b) => Math.hypot(a.x - 300, a.z - 210) - Math.hypot(b.x - 300, b.z - 210))
+  const fields = L.fields.filter(f => f.w > 28 && f.d > 20).sort((a, b) => Math.hypot(a.x - TJ[0], a.z - TJ[1]) - Math.hypot(b.x - TJ[0], b.z - TJ[1]))
   const tractors = []
   let turbo = false
   const tractorFleet = {
@@ -212,11 +212,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
 
   // ----- background traffic (instanced) -----
   const r = rng(99), cars = []
-  const counts = [12, 4, 3, 3, 3, 3]
   // same speed for everyone on one lane, evenly spaced, so nobody drives through anybody
   infra.routes.cars.forEach((path, k) => {
     for (const dir of [1, -1]) {
-      const n = Math.ceil(counts[k] / 2), v = (k ? 15 : 26) + (dir > 0 ? 0 : 1.5), ph = r()
+      // the E18 (route 0) is busy, the rest get a car every 200 units or so
+      const n = Math.ceil((k ? Math.max(2, path.len / 200) : 14) / 2), v = (k ? 15 : 26) + (dir > 0 ? 0 : 1.5), ph = r()
       for (let i = 0; i < n; i++) cars.push({ path, s0: ((i + ph + r() * .3) / n) * path.len, dir, v })
     }
   })
@@ -323,8 +323,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // [point, speed]
     const K = [
       [R(-86, 0), 3], [R(-60, 0), 14], [R(0, 0), 34], [R(40, 0), 42], [R(90, 6), 46], [R(170, 22), 48],
-      W(420, 46, 110).concat(), [W(560, 66, 210), 52], [W(640, 74, 380), 54], [W(560, 72, 600), 54], [W(360, 70, 700), 54],
-      [W(150, 66, 690), 54], [W(10, 60, 560), 52], [W(-80, 54, 400), 50], [R(-330, 44), 46], [R(-230, 26), 40], [R(-150, 10), 36],
+      [W(500, 50, 70), 50], [W(660, 66, 220), 52], [W(720, 74, 420), 54], [W(600, 72, 650), 54], [W(380, 70, 760), 54],
+      [W(140, 66, 700), 54], [W(-20, 60, 520), 52], [W(-90, 54, 260), 50], [R(-330, 44), 46], [R(-230, 26), 40], [R(-150, 10), 36],
       [R(-95, 1.5), 32], [R(-70, 0), 28], [R(-20, 0), 16], [R(30, 0), 8], [R(52, 0, -6), 6], [R(46, 0, -18), 6],
       [R(20, 0, -24), 7], [R(-60, 0, -24), 7], [R(-88, 0, -18), 5], [R(-96, 0, -6), 4],
     ].map(k => Array.isArray(k[0]) ? k : [k, 50])

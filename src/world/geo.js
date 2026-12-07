@@ -1,7 +1,7 @@
 // Geometry helpers shared by the 3D world: map units are used directly as world units,
 // map x -> world x, map y -> world z (north is -z), heights in world y.
 
-export const BOARD = { x0: 0, x1: 1000, z0: -60, z1: 740 }
+export const BOARD = { x0: -80, x1: 1120, z0: -80, z1: 880 } // must match scripts/osm-import.py
 export const BW = BOARD.x1 - BOARD.x0, BD = BOARD.z1 - BOARD.z0
 export const CENTER = [(BOARD.x0 + BOARD.x1) / 2, (BOARD.z0 + BOARD.z1) / 2]
 
@@ -76,6 +76,31 @@ export function slicePolyline(P, a, b) {
   const near = q => { let bi = 0, bd = 1e18; P.forEach((p, i) => { const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2; if (d < bd) { bd = d; bi = i } }); return bi }
   const i = near(a), j = near(b)
   return i <= j ? P.slice(i, j + 1) : P.slice(j, i + 1).reverse()
+}
+
+// Points where two polylines cross.
+export function crossings(A, B) {
+  const out = []
+  for (let i = 1; i < A.length; i++) {
+    const [ax, az] = A[i - 1], [bx, bz] = A[i]
+    for (let j = 1; j < B.length; j++) {
+      const [cx, cz] = B[j - 1], [dx, dz] = B[j]
+      const den = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx)
+      if (!den) continue
+      const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / den, u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / den
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) out.push([ax + t * (bx - ax), az + t * (bz - az)])
+    }
+  }
+  return out
+}
+// Where two polylines meet: the midpoint of their closest pair of points.
+export function meet(A, B) {
+  let best = 1e18, p = A[0]
+  for (const a of A) for (const b of B) {
+    const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+    if (d < best) { best = d; p = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }
+  }
+  return p
 }
 
 // ---------- polygons and distances ----------

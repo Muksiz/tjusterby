@@ -1,9 +1,10 @@
 // Terrain mesh, painted ground texture, water, the diorama board and the table.
 import * as THREE from 'three'
-import { BORGA, REF } from '../data.js'
+import { BORGA, REF, FARM } from '../data.js'
 import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
+import { TJ } from './land.js'
 
-const TEX_W = 2048, TEX_H = Math.round(TEX_W * BD / BW)
+const TEX_W = 2400, TEX_H = Math.round(TEX_W * BD / BW)
 const PX = TEX_W / BW // pixels per unit
 
 const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255]
@@ -54,7 +55,11 @@ function paintGround(L, extras) {
     gr.addColorStop(0, 'rgba(62,92,48,.55)'); gr.addColorStop(1, 'rgba(62,92,48,0)')
     g.fillStyle = gr; g.beginPath(); g.arc(x, z, rad * 1.25, 0, 7); g.fill()
   }
-  // 3. fields
+  // 3. farmland (from the real map), then the fields on it
+  g.fillStyle = 'rgba(196,200,112,.42)'
+  g.beginPath()
+  for (const R of FARM) { for (let i = 0; i < R.length; i += 2) i ? g.lineTo(R[i], R[i + 1]) : g.moveTo(R[i], R[i + 1]); g.closePath() }
+  g.fill('evenodd')
   const crop = { hay: ['#b9cf6c', '#a9c463'], wheat: ['#e0c46d', '#d4b65c'], barley: ['#d6c983', '#cbbd72'], rape: ['#e8d84a', '#d9c93d'], stubble: ['#cdb98a', '#bca777'], oats: ['#c8d07c', '#bac36d'] }
   const rnd = rng(5)
   for (const f of L.fields) {
@@ -74,13 +79,15 @@ function paintGround(L, extras) {
   // 4. towns: paved ground, plots
   g.fillStyle = 'rgba(206,199,180,.92)'; poly(BORGA); g.fill()
   g.fillStyle = 'rgba(196,200,193,.95)'; poly(REF); g.fill()
-  for (let k = 0; k < 140; k++) {
-    const x = rnd.range(515, 700), z = rnd.range(55, 206)
+  const bx = BORGA.map(p => p[0]), bz = BORGA.map(p => p[1])
+  for (let k = 0; k < 220; k++) {
+    const x = rnd.range(Math.min(...bx), Math.max(...bx)), z = rnd.range(Math.min(...bz), Math.max(...bz))
+    if (!L.builtUp(x, z)) continue
     g.fillStyle = rnd() < .5 ? 'rgba(150,170,110,.55)' : 'rgba(180,172,150,.5)'
     g.fillRect(x, z, rnd.range(4, 9), rnd.range(3, 7))
   }
   // Tjusterby village green and yards
-  g.fillStyle = 'rgba(170,196,110,.6)'; g.beginPath(); g.ellipse(318, 214, 50, 24, 0, 0, 7); g.fill()
+  g.fillStyle = 'rgba(170,196,110,.6)'; g.beginPath(); g.ellipse(TJ[0] + 4, TJ[1], 46, 30, 0, 0, 7); g.fill()
   // 5. gravel shoulders under roads and railway
   g.lineCap = 'round'; g.lineJoin = 'round'
   for (const r of L.roads) {
@@ -172,9 +179,11 @@ function plaqueTexture() {
   g.strokeStyle = '#6f5016'; g.lineWidth = 6; g.strokeRect(8, 8, 1008, 112)
   g.fillStyle = '#3d2a08'; g.textAlign = 'center'; g.textBaseline = 'middle'
   g.font = '400 52px "Alfa Slab One", Georgia, serif'
-  g.fillText('TJUSTERBY · BORGÅ · SKÖLDVIK', 512, 56)
+  g.fillText('TJUSTERBY · BORGÅ · SKÖLDVIK', 512, 48)
   g.font = '500 24px Rubik, sans-serif'
-  g.fillText('Modell i skala 1:35 000 · Höjder överdrivna för dramatikens skull', 512, 100)
+  g.fillText('Modell i skala 1:35 000 · Höjder överdrivna för dramatikens skull', 512, 86)
+  g.font = '500 15px Rubik, sans-serif'
+  g.fillText('Kartdata © OpenStreetMap-bidragsgivare', 512, 110)
   const t = new THREE.CanvasTexture(cv)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8

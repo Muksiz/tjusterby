@@ -1,7 +1,6 @@
 // Forests, rocks, boats and gulls.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { ISL } from '../data.js'
 import { BOARD, rng } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh } from './kit.js'
 
@@ -30,25 +29,18 @@ export function planTrees(L) {
     const kind = isl ? (t < .6 ? 1 : 0) : t < .52 ? 0 : t < .74 ? 1 : 2 // 0 spruce, 1 pine, 2 birch
     trees.push({ x, z, kind, s: r.range(.75, 1.3), a: r() * 6.28 })
   }
-  for (let i = 0; i < 620; i++) {
+  // forest wherever the real map has no farmland (and on the islands)
+  for (let i = 0; i < 900; i++) {
     const cx = r.range(BOARD.x0, BOARD.x1), cz = r.range(BOARD.z0, BOARD.z1), rad = r.range(14, 40), n = Math.round(rad * r.range(.7, 1.2))
-    if (!ok(cx, cz)) continue
+    if (!ok(cx, cz) || L.farm(cx, cz)) continue
     clusters.push([cx, cz, rad])
     for (let j = 0; j < n; j++) {
       const a = r() * 6.283, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d
-      if (ok(x, z)) add(x, z)
-    }
-  }
-  for (const [cx, cy, rx, ry, rot] of ISL) if (rx > 12) {
-    clusters.push([cx, cy, rx * .8])
-    for (let j = 0; j < rx * 1.2; j++) {
-      const a = r() * 6.283, d = Math.sqrt(r()), u = Math.cos(a) * d * rx * .75, v = Math.sin(a) * d * ry * .7
-      const x = cx + u * Math.cos(rot) - v * Math.sin(rot), z = cy + u * Math.sin(rot) + v * Math.cos(rot)
-      if (L.sdf(x, z) > 2.5) add(x, z, true)
+      if (ok(x, z) && !L.farm(x, z)) add(x, z, L.sdf(x, z) < 30 && r() < .5)
     }
   }
   // lone trees in the meadows and along field edges
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 1000; i++) {
     const x = r.range(BOARD.x0, BOARD.x1), z = r.range(BOARD.z0, BOARD.z1)
     if (ok(x, z)) add(x, z)
   }
@@ -147,13 +139,19 @@ function motorboat() {
 export function buildBoats(L, scene) {
   const r = rng(77), boats = []
   // find loops that stay in deep enough water
-  const tries = [[620, 470], [700, 560], [520, 430], [800, 640], [560, 300], [470, 520], [900, 680], [640, 380], [740, 690]]
+  // loops in open water: the fjords and the sea in the south
+  const tries = []
+  for (let i = 0; i < 600 && tries.length < 30; i++) {
+    const x = r.range(BOARD.x0 + 40, BOARD.x1 - 40), z = r.range(200, BOARD.z1 - 30)
+    if (L.sdf(x, z) < -20 && tries.every(([px, pz]) => Math.hypot(px - x, pz - z) > 70)) tries.push([x, z])
+  }
   for (const [cx, cz] of tries) {
+    if (boats.length >= 11) break
     const rx = r.range(18, 40), rz = r.range(10, 26), rot = r() * 3
     let ok = true
     for (let a = 0; a < 6.28; a += .3) {
       const x = cx + Math.cos(a) * rx * Math.cos(rot) - Math.sin(a) * rz * Math.sin(rot), z = cz + Math.cos(a) * rx * Math.sin(rot) + Math.sin(a) * rz * Math.cos(rot)
-      if (L.sdf(x, z) > -8 || x < 8 || x > 992 || z > 732) { ok = false; break }
+      if (L.sdf(x, z) > -8 || x < BOARD.x0 + 8 || x > BOARD.x1 - 8 || z > BOARD.z1 - 8) { ok = false; break }
     }
     if (!ok) continue
     const sail = boats.length % 3 !== 2
@@ -191,7 +189,7 @@ export function buildGulls(scene) {
     g.add(body, L, R)
     g.scale.setScalar(1.1)
     scene.add(g)
-    gulls.push({ g, L, R, cx: r.range(380, 900), cz: r.range(300, 700), rad: r.range(30, 90), y: r.range(26, 60), w: r.range(.12, .25) * (r() < .5 ? -1 : 1), ph: r() * 6 })
+    gulls.push({ g, L, R, cx: r.range(330, 1000), cz: r.range(380, 840), rad: r.range(30, 90), y: r.range(26, 60), w: r.range(.12, .25) * (r() < .5 ? -1 : 1), ph: r() * 6 })
   }
   return function update(t) {
     for (const k of gulls) {

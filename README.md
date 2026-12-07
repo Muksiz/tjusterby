@@ -43,6 +43,11 @@ On the map: drag to pan, right-drag to rotate, scroll to zoom, double-click to z
 Click silage bales to sell hay, click a vehicle to follow it, and look out for golden bales.
 The tool buttons reset the view, switch the day cycle off and toggle between high and fast graphics.
 
+The map is drawn from OpenStreetMap data (© OpenStreetMap contributors, ODbL), 44 board units per km:
+the real coastline and archipelago, lakes, rivers, farmland and main roads from
+Söderveckoski to Seitlax and from north of Borgå down to the open sea. To redo it, run
+`python3 scripts/osm-import.py` (needs shapely; `--refetch` to download again).
+
 The places are real, and so is the name Borgåbladet (Borgå's Swedish-language newspaper); every person,
 envelope and word printed in the game's Borgåbladet is invented.
 
@@ -66,7 +71,8 @@ build makes no external requests.
 - `src/game.js` – the rules and all numbers (buildings, projects, the fork, GEM-1); no DOM, used by the simulator
 - `src/main.js` – UI: panel, clicker, news ticker, Borgåbladet, save/load, both endings; loads the 3D world lazily
 - `src/paper.js` – Borgåbladet: its copy, and how an edition is put together from what happened (no DOM)
-- `src/data.js` – map geography and labels (map units are world units: x east, y south)
+- `src/data.js` – map geography and labels (map units are world units: x east, y south): the hand-placed parts (Östbanan, the airport, labels) and the road selection
+- `src/mapdata.js` – generated from OpenStreetMap by `scripts/osm-import.py`: coast, islands and lakes, farmland, the Borgå and Sköldvik areas, Borgå å and Svartsån, the main roads
 - `src/world/` – the three.js diorama
   - `index.js` – renderer, lights and day cycle, camera controls, picking, the API used by `main.js`
   - `land.js` – distance fields, terrain heights, fields and site positions (no three.js)

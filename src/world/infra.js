@@ -1,7 +1,7 @@
 // Roads, the E18, Östbanan (double track, built progressively), bridges, catenary, signs, routes.
 import * as THREE from 'three'
 import { RAIL } from '../data.js'
-import { rng, sampleCurve, clipToBoard, slicePolyline, Path } from './geo.js'
+import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path } from './geo.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh } from './kit.js'
 import { SITES } from './land.js'
 
@@ -147,11 +147,11 @@ export function buildRoads(L, scene) {
     scene.add(g)
   }
   const shield = { bg: '#127a3e', fg: '#fff', font: '700 64px Rubik, sans-serif', border: '#fff' }
-  sign('E18', 165, 427, .3, shield, 6, 3.4)
-  sign('E18', 426, 176, .2, shield, 6, 3.4)
-  sign('Porvoo\nBorgå 6', 296, 306, .2, { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' })
-  sign('Kilpilahti\nSköldvik', 216, 462, -.2, { bg: '#1d5fa8', fg: '#fff', font: '700 40px Rubik, sans-serif', border: '#fff' })
-  sign('Tjusterby\nTyysteri', 336, 176, -.1, { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' })
+  sign('E18', 150, 430, .3, shield, 6, 3.4)
+  sign('E18', 470, 178, .2, shield, 6, 3.4)
+  sign('Porvoo\nBorgå 6', 296, 298, .2, { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' })
+  sign('Kilpilahti\nSköldvik', 168, 412, -.2, { bg: '#1d5fa8', fg: '#fff', font: '700 40px Rubik, sans-serif', border: '#fff' })
+  sign('Tjusterby\nTyysteri', 348, 222, -.1, { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' })
 
   // vehicle routes
   const routes = {}
@@ -168,12 +168,11 @@ export function buildRoads(L, scene) {
     path.laneAt = s => sm[path.index(s)]
     return path
   }
-  routes.lastbil = route([['r2', [242, 498], [192, 400], 1.3], ['e18', [192, 400], [530, 80], 4]])
-  routes.buss = route([['r1', SITES.busA, [352, 250], 1.3], ['e18', [352, 250], [480, 147], 4], ['town', [480, 147], SITES.busB, 1.3]])
-  routes.cars = [
-    route([['e18', null, null, 1.5]]), route([['r0', null, null, 1.3]]), route([['r1', null, null, 1.3]]),
-    route([['r3', null, null, 1.3]]), route([['r4', null, null, 1.3]]), route([['town', null, null, 1.3]]),
-  ]
+  // trucks: from the depot up the Sköldvik road and along the E18 past Borgå; buses: Tjusterby to Borgå on the old road
+  const e18Jn = meet(out.r2, out.e18), r1Jn = meet(out.r1, out.r0)
+  routes.lastbil = route([['r2', SITES.depot, e18Jn, 1.3], ['e18', e18Jn, [560, 40], 4]])
+  routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
+  routes.cars = Object.keys(out).map(id => route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]))
   return { routes }
 }
 

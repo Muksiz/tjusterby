@@ -1,9 +1,9 @@
 // Borgå, Tjusterby, the villages, Sköldvik refinery, silage bales.
 import * as THREE from 'three'
-import { BORGA, REF, RIVER, LABELS } from '../data.js'
-import { rng, inPoly, lerp } from './geo.js'
+import { BORGA, REF, RIVER_DEFS, LABELS } from '../data.js'
+import { BOARD, rng, inPoly, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh } from './kit.js'
-import { SITES } from './land.js'
+import { SITES, TJ } from './land.js'
 
 // ---------- wall textures (window patterns) ----------
 function wallTextures(kind) {
@@ -148,9 +148,10 @@ function manor(L) {
 
 function refinery(L, scene, emit) {
   const r = rng(3), tanks = [], tops = []
-  for (let x = 238; x < 336; x += 15) for (let z = 486; z < 570; z += 14) {
+  for (let x = 176; x < 350; x += 15) for (let z = 494; z < 608; z += 14) {
     const xx = x + r.range(-2, 2), zz = z + r.range(-2, 2)
     if (!(inPoly(xx, zz, REF) && inPoly(xx - 10, zz, REF) && inPoly(xx + 10, zz, REF) && r() > .22 && !(xx > 280 && xx < 322 && zz < 524))) continue
+    if (L.sdf(xx, zz) < 9 || L.roadD(xx, zz) < 8 || Math.hypot(xx - 250, zz - 505) < 12 || Math.hypot(xx - 322, zz - 498) < 10) continue
     const rad = r.range(4.2, 6.6), h = r.range(4.5, 7.5), y = L.height(xx, zz)
     tanks.push({ x: xx, y: y - .5, z: zz, sx: rad, sz: rad, sy: h + .5, color: r.pick([0xf2f3f1, 0xe9ecec, 0xdfe4e6]) })
     tops.push({ x: xx, y: y + h, z: zz, sx: rad * 1.02, sz: rad * 1.02, sy: .6, color: 0xc7cdd1 })
@@ -173,7 +174,7 @@ function refinery(L, scene, emit) {
   scene.add(pm)
   // long pipe racks to the harbour
   const rack = []
-  for (const [x0, z0, x1, z1] of [[250, 530, 330, 548], [300, 520, 300, 560], [336, 548, 380, 560]]) {
+  for (const [x0, z0, x1, z1] of [[250, 530, 330, 548], [300, 520, 300, 560], [330, 546, 352, 548]]) {
     const len = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0), n = Math.floor(len / 8)
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, yy = L.height(mx, mz)
     const g = [part(box(len, .5, 2.4), 0x6f787c, { y: 3.4 })]
@@ -184,7 +185,7 @@ function refinery(L, scene, emit) {
     scene.add(m)
   }
   // flare stack and chimney
-  const fx = 242, fz = 492, fy = L.height(fx, fz)
+  const fx = 250, fz = 505, fy = L.height(fx, fz)
   const flare = mesh(merge([
     part(cyl(.7, 1, 40, 8), 0xb8bec2), part(cyl(.9, .9, 1.4, 8), 0xd63f2e, { y: 38.6 }),
     part(box(.2, 40, .2), 0x777777, { x: 1.4 }), part(box(.2, 40, .2), 0x777777, { x: -1.4 }),
@@ -198,7 +199,7 @@ function refinery(L, scene, emit) {
   const glow = new THREE.PointLight(0xff8a2b, 0, 120, 1.6)
   glow.position.set(fx, fy + 44, fz)
   scene.add(glow)
-  const cx = 320, cz = 486, cy = L.height(cx, cz)
+  const cx = 322, cz = 498, cy = L.height(cx, cz)
   const chim = mesh(merge([part(cyl(1.6, 2.2, 28, 12), 0xd9dcdc), part(cyl(1.65, 1.65, 2, 12), 0xd63f2e, { y: 22 }), part(cyl(1.65, 1.65, 2, 12), 0xd63f2e, { y: 26 })]), MAT.vcShiny)
   chim.position.set(cx, cy, cz)
   scene.add(chim)
@@ -207,7 +208,7 @@ function refinery(L, scene, emit) {
   smokes.push(emit.add({ x: 301, y: y0 + 36.5, z: 511, rate: .7, size: 4, grow: 14, life: 4, color: 0xf4f6f6, rise: 4, drift: 2 }))
   // harbour: pier and tanker ship
   const pier = mesh(merge([part(box(44, 1, 4), 0xb8b2a5), ...[0, 1, 2, 3, 4].map(k => part(box(1, 4, 1), 0x6f6a5f, { x: -20 + k * 10, y: -3.5 }))]))
-  pier.position.set(362, 1, 555); pier.rotation.y = -.29
+  pier.position.set(368, 1, 548)
   scene.add(pier)
   const ship = mesh(merge([
     part(box(56, 3.2, 10), 0x8b2d2a, { y: -2.4 }), part(box(56, 2.6, 10.2), 0x22313a, { y: .4 }),
@@ -219,13 +220,15 @@ function refinery(L, scene, emit) {
     part(box(36, 1, 1.2), 0x6f787c, { x: 6, y: 3.6 }),
     ...[-8, 0, 8, 16].map(u => part(cyl(.5, .5, 3, 6), 0xc9a63a, { x: u, y: 3.4, z: 2.5 })),
   ]), MAT.vcShiny)
-  ship.position.set(398, 0, 578); ship.rotation.y = -.29
+  // the tanker lies in Sköldviksfjärden, bow to the north
+  const SX = 377, SZ = 588, SA = Math.PI / 2 + .04
+  ship.position.set(SX, 0, SZ); ship.rotation.y = SA
   scene.add(ship)
-  smokes.push(emit.add({ x: 398 - 24 * Math.cos(.29), y: 15.5, z: 578 + 24 * Math.sin(.29) * -1, rate: .5, size: 3.5, grow: 10, life: 5, color: 0x9ea4a7, rise: 3, drift: 3 }))
+  smokes.push(emit.add({ x: SX - 24 * Math.cos(SA), y: 15.5, z: SZ + 24 * Math.sin(SA), rate: .5, size: 3.5, grow: 10, life: 5, color: 0x9ea4a7, rise: 3, drift: 3 }))
   const signN = signMesh('SKÖLDVIK\nOIL REFINERY', 18, 6, { w: 384, h: 128, bg: '#1f4b7a', fg: '#fff', font: '700 44px Rubik, sans-serif' })
-  signN.position.set(252, L.height(252, 572) + 4.5, 576); signN.rotation.y = .1
+  signN.position.set(214, L.height(214, 512) + 4.5, 512); signN.rotation.y = -.5
   const post = mesh(merge([part(box(.5, 4, .5), 0x555555, { x: -6 }), part(box(.5, 4, .5), 0x555555, { x: 6 })]))
-  post.position.set(252, L.height(252, 572), 575.8); post.rotation.y = .1
+  post.position.set(214, L.height(214, 512), 512); post.rotation.y = -.5
   scene.add(signN, post)
   return {
     ship,
@@ -247,29 +250,32 @@ function refinery(L, scene, emit) {
 export function buildTowns(L, scene, emit) {
   const B = new Builder(L), r = rng(19)
   const okLand = (x, z, pad = 0) => !L.isWater(x, z) && L.sdf(x, z) > 2 + pad && L.riverD(x, z) > 8 + pad && L.roadD(x, z) > 1.8 + pad && L.railD(x, z) > 8 + pad && !L.nearSite(x, z)
-  const riverX = z => { for (let i = 1; i < RIVER.length; i++) if (z <= RIVER[i][1]) { const [a, b] = [RIVER[i - 1], RIVER[i]]; return a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) } return RIVER.at(-1)[0] }
+  // x of Borgå å at z, through the town (the river runs from the bay northwards)
+  const RV = RIVER_DEFS[0].pts
+  const riverX = z => { for (let i = 1; i < RV.length; i++) { const [a, b] = [RV[i - 1], RV[i]]; if ((a[1] - z) * (b[1] - z) <= 0 && a[1] !== b[1]) return a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) } return RV.at(-1)[0] }
 
   // cathedral first so nothing is built on top of it
   B.occ.push([SITES.cathedral[0] - 6, SITES.cathedral[1] + 4, 22], [SITES.swim[0], SITES.swim[1], 14])
-  // Borgå old town: tight colourful wooden houses on the hill
+  // Borgå old town: tight colourful wooden houses on the hill east of the river
   for (let i = 0; i < 400; i++) {
-    const x = r.range(598, 652), z = r.range(108, 176)
+    const x = r.range(584, 650), z = r.range(48, 114)
     if (!okLand(x, z, -.5) || !inPoly(x, z, BORGA)) continue
     const w = r.range(6.5, 9), d = r.range(5, 6.5)
     if (!B.free(x, z, Math.hypot(w, d) / 2)) continue
     B.add({ kind: 'house', x, z, w, d, h: r.range(3.6, 4.6), a: r.pick([0, Math.PI / 2]) + r.range(-.12, .12), wall: r.pick([0xf1d36a, 0xd9573f, 0x7fa7c9, 0xe8b04f, 0xd96d4c, 0x9cc28f, 0xf4efe2, 0xe9a8a0]), roof: r.pick([0x5b3a30, 0x3f4446, 0x6e3326, 0x8c3b2a]) })
   }
   // the red shore storehouses
-  for (let z = 102; z < 174; z += 8.4) {
+  for (let z = 48; z < 118; z += 8.4) {
     const x = riverX(z) + 9.5
-    if (L.railD(x, z) < 8) continue
+    if (L.railD(x, z) < 8 || L.roadD(x, z) < 4) continue
     B.add({ kind: 'red', x, z, w: 6.4, d: 8.6, h: 5.4, a: r.range(-.06, .06), wall: 0xffffff, roof: r.pick([0x4a4645, 0x5a3a32, 0x3f4446]), rh: 4.2 })
   }
   // modern Borgå: houses, apartment blocks, shops
-  for (let i = 0; i < 1400 && B.list.length < 300; i++) {
-    const x = r.range(515, 700), z = r.range(52, 208)
+  const bx = BORGA.map(p => p[0]), bz = BORGA.map(p => p[1])
+  for (let i = 0; i < 2400 && B.list.length < 380; i++) {
+    const x = r.range(Math.min(...bx), Math.max(...bx)), z = r.range(Math.min(...bz), Math.max(...bz))
     if (!inPoly(x, z, BORGA) || !okLand(x, z)) continue
-    const centre = Math.hypot(x - 660, z - 120) < 45 || (x < 590 && z > 120 && z < 190)
+    const centre = Math.hypot(x - 650, z - 125) < 45 || Math.hypot(x - 562, z - 122) < 32
     if (centre && r() < .6) {
       const w = r.range(14, 24), d = r.range(9, 12)
       if (!B.free(x, z, Math.hypot(w, d) / 2)) continue
@@ -281,7 +287,7 @@ export function buildTowns(L, scene, emit) {
     }
   }
   // Tjusterby: red farmhouses with white corners, barns
-  for (const [x, z] of [[296, 212], [338, 210], [284, 226], [346, 226], [358, 212], [330, 196], [300, 196]]) {
+  for (const [x, z] of [[304, 184], [312, 204], [290, 198], [318, 224], [296, 222], [280, 236], [308, 166]]) {
     if (!B.free(x, z, 6)) continue
     B.add({ kind: 'red', x, z, w: 11, d: 7, h: 4.8, a: r.range(-.15, .15), wall: 0xffffff, roof: 0x2f2b2a })
   }
@@ -302,8 +308,8 @@ export function buildTowns(L, scene, emit) {
     }
   }
   // lonely farms in the countryside
-  for (let i = 0; i < 900 && B.list.length < 470; i++) {
-    const x = r.range(10, 990), z = r.range(-50, 730)
+  for (let i = 0; i < 1300 && B.list.length < 600; i++) {
+    const x = r.range(BOARD.x0 + 10, BOARD.x1 - 10), z = r.range(BOARD.z0 + 10, BOARD.z1 - 10)
     if (!okLand(x, z, 2) || L.builtUp(x, z) || L.inField(x, z, 2) || !(L.inField(x, z, 16))) continue
     if (!B.free(x, z, 14)) continue
     const a = r() * 3
@@ -321,7 +327,8 @@ export function buildTowns(L, scene, emit) {
 // ---------- silage bales near Tjusterby: clickable ----------
 export function buildBales(L, scene) {
   const r = rng(8), spots = []
-  const near = L.fields.filter(f => Math.hypot(f.x - 300, f.z - 214) < 140).sort((a, b) => Math.hypot(a.x - 300, a.z - 214) - Math.hypot(b.x - 300, b.z - 214)).slice(0, 7)
+  const dist = f => Math.hypot(f.x - TJ[0], f.z - TJ[1])
+  const near = L.fields.filter(f => dist(f) < 170).sort((a, b) => dist(a) - dist(b)).slice(0, 7)
   for (const f of near) {
     const n = r.int(3, 5), c = Math.cos(f.a), s = Math.sin(f.a)
     for (let k = 0; k < n; k++) {

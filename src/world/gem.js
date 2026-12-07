@@ -5,10 +5,11 @@
 // On top of that, real 3D paperclips pop up as the front passes, and at the very end a giant one rises
 // where the data centres stood.
 import * as THREE from 'three'
-import { rng, clamp, smooth } from './geo.js'
+import { BOARD, rng, clamp, smooth } from './geo.js'
+import { DC_SPOTS, TJ } from './land.js'
 
 // where the conversion spreads from: the data centres, Tjusterby, Borgå, Sköldvik
-const BLOBS = [[440, 95], [305, 205], [612, 120], [285, 515]]
+const BLOBS = [DC_SPOTS[0].slice(0, 2), TJ, [630, 110], [270, 545]]
 // radius of each blob per stage (-1 = not yet); stage -1 is GEM-1 just switched on
 const RADII = {
   '-1': [55, -1, -1, -1],
@@ -16,12 +17,12 @@ const RADII = {
   1: [140, 125, -1, -1],
   2: [200, 130, 140, -1],
   3: [330, 135, 150, 180],
-  4: [640, 135, 150, 180],
+  4: [800, 135, 150, 180],
   5: [4700, 135, 150, 180],
   6: [4700, 135, 150, 180],
 }
 // camera views that show each stage happen: [x, z, distance]
-export const STAGE_VIEW = { 1: [330, 190, 420], 2: [600, 130, 440], 3: [300, 480, 520], 4: [480, 380, 1250], 5: [492, 400, 1600] }
+export const STAGE_VIEW = { 1: [320, 170, 420], 2: [620, 120, 440], 3: [280, 500, 520], 4: [520, 400, 1450], 5: [520, 400, 1800] }
 
 const uGem = { value: BLOBS.map(([x, z]) => new THREE.Vector3(x, z, -1)) }
 const uGemOn = { value: 0 }
@@ -141,12 +142,12 @@ export function buildGem(L, scene, emit, { low = false } = {}) {
   clips.receiveShadow = true
   clips.frustumCulled = false
   const items = []
-  const heaps = Array.from({ length: 40 }, () => [r.range(20, 980), r.range(-40, 720)])
+  const heaps = Array.from({ length: 50 }, () => [r.range(BOARD.x0 + 20, BOARD.x1 - 20), r.range(BOARD.z0 + 20, BOARD.z1 - 20)])
   const _o = new THREE.Object3D(), _c = new THREE.Color()
   for (let i = 0; i < N; i++) {
     let x, z
     if (i % 3 === 0) { const [hx, hz] = heaps[i % heaps.length], a = r() * 6.28, d = r() * r() * 26; x = hx + Math.cos(a) * d; z = hz + Math.sin(a) * d }
-    else { x = r.range(4, 996); z = r.range(-56, 736) }
+    else { x = r.range(BOARD.x0 + 4, BOARD.x1 - 4); z = r.range(BOARD.z0 + 4, BOARD.z1 - 4) }
     const big = r() < .04
     const s = big ? r.range(5, 9) : r.range(1.4, 3.2)
     items.push({ x, z, y: Math.max(0, L.height(x, z)) + .14 * s, s, yaw: r() * 6.28, tilt: r.range(-.25, .25), t: -1 })
@@ -160,7 +161,7 @@ export function buildGem(L, scene, emit, { low = false } = {}) {
   // the monument: one giant paperclip where the data centres stood
   const mon = new THREE.Mesh(clipGeometry(.12, 220, 14), steel)
   mon.castShadow = true
-  const MON = { x: 440, z: 92, s: 22 }
+  const MON = { x: DC_SPOTS[0][0], z: DC_SPOTS[0][1] - 4, s: 22 }
   const monY = Math.max(0, L.height(MON.x, MON.z)) + 1.9 * MON.s - .4 * MON.s
   mon.scale.setScalar(MON.s)
   mon.rotation.set(0, .5, .08)

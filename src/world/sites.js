@@ -392,7 +392,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   stops.forEach(s => { s.visible = false })
 
   // protesters
-  const SPOTS = [[262, 196], [272, 206], [258, 214], [384, 200], [394, 210], [380, 222], [270, 188], [398, 196], [252, 205], [390, 186], [276, 232], [248, 222], [404, 204], [266, 222]]
+  const SPOTS = [[262, 196], [272, 206], [258, 214], [316, 160], [310, 150], [324, 196], [270, 188], [304, 172], [252, 205], [318, 238], [276, 232], [248, 222], [328, 214], [266, 222]]
   const people = SPOTS.map(([x, z], i) => {
     for (let k = 0; k < 30 && (L.roadD(x, z) < 1.5 || L.railD(x, z) < 8); k++) { x += Math.cos(k) * 2; z += Math.sin(k) * 2 }
     const p = person(i)
@@ -402,13 +402,16 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   })
   // E18 blockade
   const block = new THREE.Group()
-  for (const [x, z, a] of [[312, 292, -.8], [322, 298, -.6], [330, 285, -.9]]) { const t = MODELS.traktor(); at(t, x, z, a); scene.remove(t); t.position.y = L.height(x, z); block.add(t) }
+  // on the E18 south-west of Tjusterby
+  const e18 = L.roads.find(r => r.id === 'e18').line
+  const [bx, bz] = e18.reduce((b, p) => Math.hypot(p[0] - 314, p[1] - 296) < Math.hypot(b[0] - 314, b[1] - 296) ? p : b)
+  for (const [x, z, a] of [[bx - 6, bz - 3, -.8], [bx + 4, bz + 3, -.6], [bx + 12, bz - 10, -.9]]) { const t = MODELS.traktor(); at(t, x, z, a); scene.remove(t); t.position.y = L.height(x, z); block.add(t) }
   const banner = signMesh('TJUSTERBY ÄR INTE\nTILL SALU!', 14, 4, { w: 512, h: 160, bg: '#fbfaf4', fg: '#c8312a', font: '800 52px Rubik, sans-serif', border: '#16221d', double: true, shadow: true })
-  banner.position.set(318, L.height(318, 302) + 5, 302); banner.rotation.y = .75
+  banner.position.set(bx, L.height(bx, bz + 7) + 5, bz + 7); banner.rotation.y = .75
   const poles = mesh(merge([part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: -7 }), part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: 7 })]))
-  poles.position.set(318, L.height(318, 302), 302); poles.rotation.y = .75
+  poles.position.set(bx, L.height(bx, bz + 7), bz + 7); poles.rotation.y = .75
   const pulla = mesh(merge([part(box(4, 1.8, 2), 0x8a5a3a), part(box(4.2, .1, 2.2), 0xf4f1ea, { y: 1.8 }), ...[-1.2, 0, 1.2].map(x => part(new THREE.SphereGeometry(.45, 8, 6), 0xc98a3c, { x, y: 2.1 }))]))
-  pulla.position.set(304, L.height(304, 298), 298)
+  pulla.position.set(bx - 14, L.height(bx - 14, bz + 3), bz + 3)
   block.add(banner, poles, pulla)
   block.visible = false
   scene.add(block)

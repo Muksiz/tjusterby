@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { AIR } from '../data.js'
 import { BOARD, BW, BD, clamp, lerp, smooth } from './geo.js'
-import { buildLand, SITES, DC_SPOTS } from './land.js'
+import { buildLand, SITES, DC_SPOTS, TJ } from './land.js'
 import { buildTerrain } from './terrain.js'
 import { planTrees, buildTrees, buildBoats, buildGulls, wind } from './nature.js'
 import { buildTowns, buildBales, windowMats } from './towns.js'
@@ -56,7 +56,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const scene = new THREE.Scene()
   const bg = new THREE.Color(0x15382b)
   scene.background = bg
-  scene.fog = new THREE.Fog(bg, 1800, 4600)
+  scene.fog = new THREE.Fog(bg, 2100, 5000)
   const pmrem = new THREE.PMREMGenerator(renderer)
   scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture
   scene.environmentIntensity = .5
@@ -66,7 +66,7 @@ export async function createWorld(container, hooks, opts = {}) {
   controls.enableDamping = true
   controls.dampingFactor = .09
   controls.minDistance = 28
-  controls.maxDistance = 1650
+  controls.maxDistance = 1950
   controls.maxPolarAngle = 1.36
   controls.minPolarAngle = .1
   controls.zoomToCursor = true
@@ -80,7 +80,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const sun = new THREE.DirectionalLight(0xfff4e0, 3)
   sun.castShadow = true
   const sc = sun.shadow.camera
-  sc.left = -640; sc.right = 640; sc.top = 640; sc.bottom = -640; sc.near = 50; sc.far = 2400
+  sc.left = -780; sc.right = 780; sc.top = 780; sc.bottom = -780; sc.near = 50; sc.far = 2800
   sun.shadow.mapSize.set(quality === 'high' ? 4096 : 2048, quality === 'high' ? 4096 : 2048)
   sun.shadow.bias = -.0004
   sun.shadow.normalBias = .6
@@ -158,7 +158,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- camera moves ----------
   const home = () => {
     const narrow = W / H < 1.1
-    return narrow ? { target: [330, 0, 250], dist: 520, phi: .95, theta: 0 } : { target: [492, 0, 400], dist: 1260, phi: .8, theta: 0 }
+    return narrow ? { target: [330, 0, 250], dist: 560, phi: .95, theta: 0 } : { target: [520, 0, 410], dist: 1620, phi: .8, theta: 0 }
   }
   function setView(v) {
     controls.target.set(...v.target)
@@ -288,7 +288,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.buses.set(G.buss)
     if (G.rail && !state.rail) {
       state.rail = true
-      if (G.animate && !reduce) { railAnim = { t: 0, dur: 7 }; flyTo(view(520, 200, 640, .78, 0), 2.6) }
+      if (G.animate && !reduce) { railAnim = { t: 0, dur: 7 }; flyTo(view(520, 190, 820, .78, 0), 2.6) }
       else state.railP = 1
     }
     if (!G.rail) { state.rail = false; state.railP = 0 }
@@ -316,7 +316,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const gst = G.gem ?? null
     if (gst !== gem.stage) {
       gem.set(gst, !G.animate || reduce)
-      const v = gst === -1 ? [440, 110, 330] : STAGE_VIEW[gst]
+      const v = gst === -1 ? [DC_SPOTS[0][0], DC_SPOTS[0][1] - 10, 330] : STAGE_VIEW[gst]
       if (v && G.animate && !reduce) flyTo(view(v[0], v[1], v[2], gst >= 4 ? .8 : .88, 0), 2.6)
     }
     frozen = gst != null && gst >= 5
@@ -438,7 +438,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // the bad ending: the camera pulls back, the data centres sink and a giant paperclip rises
     endGem() {
       follow = null; hooks.onFollow?.(null)
-      flyTo(view(440, 130, 520, .92, 0), 2.4)
+      flyTo(view(DC_SPOTS[0][0], DC_SPOTS[0][1] + 10, 520, .92, 0), 2.4)
       endAnim = { t: 0 }
       gem.rise(reduce ? .1 : 5.5)
       return new Promise(res => setTimeout(res, reduce ? 300 : 6500))
@@ -446,9 +446,9 @@ export async function createWorld(container, hooks, opts = {}) {
     project(id) {
       if (id === 'p_ostbanan') return
       const at = {
-        p_lastbil: SITES.depot, p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: [300, 214], p_turbo: [300, 214],
+        p_lastbil: SITES.depot, p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station, p_arskort: SITES.station,
-        p_ensilage: [300, 214], p_plog: SITES.depot, p_nattbuss: SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
+        p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
         p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall,
       }[id]
       if (at) sites.beacon(at[0], at[1])

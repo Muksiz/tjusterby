@@ -54,9 +54,12 @@ Three layers, with data flowing one way:
    `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
    the other modules build meshes from them.
 
-Coordinates: map units are world units. Map x is world x, map y is world z (north is −z), height
-is world y. `src/data.js` holds the map geography and labels; `geo.js` holds `BOARD` and helpers
-such as the seeded `rng`.
+Coordinates: map units are world units (about 44 per km). Map x is world x, map y is world z (north is −z), height
+is world y. `src/mapdata.js` is generated from OpenStreetMap by `scripts/osm-import.py` (Python + shapely;
+cached download in `scripts/.osm-cache.json`, git-ignored): never edit it by hand. `src/data.js` picks the
+roads from it and holds the hand-placed geography (rail, airport, labels); `land.js` holds `SITES`, `TJ`
+and `DC_SPOTS`; `geo.js` holds `BOARD` (must match the script's `BOARD`) and helpers such as the seeded `rng`.
+After moving a site, check it isn't in water or on a road or the rail (`L.sdf`, `L.riverD`, `L.roadD`, `L.railD`).
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site
