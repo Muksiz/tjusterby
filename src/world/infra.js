@@ -1,7 +1,7 @@
 // Roads, the E18, Östbanan (double track, built progressively), bridges, catenary, signs, routes.
 import * as THREE from 'three'
 import { RAIL } from '../data.js'
-import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path } from './geo.js'
+import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine } from './geo.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh } from './kit.js'
 import { SITES } from './land.js'
 
@@ -88,6 +88,8 @@ const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: .
 // drawn on top of the roads where they meet
 const junctionMat = () => clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))
 
+// does (x, z) lie beside one of the Kullo ramps?
+const nearRamp = (L, x, z) => L.ramps.some(r => r.line.some(p => Math.abs(p[0] - x) < 9 && Math.hypot(p[0] - x, p[1] - z) < 9))
 // would a road pier at sample p (as wide as the road) stand on Östbanan, or on another road that runs underneath?
 function pierInTheWay(L, p, half, id) {
   return [-1, 0, 1].some(k => {
@@ -113,12 +115,11 @@ function bridges(L, S, half, group, id) {
       m.castShadow = m.receiveShadow = true
       group.add(m)
       const joins = id ? L.junctions.flatMap(J => J.branches.filter(b => b.id === id)) : []
-      // where the on-ramp runs alongside the E18 its parapet is open too
-      const rampSide = id === 'e18' && L.ramp ? L.ramp.side : 0
-      const nearRamp = (x, z) => L.ramp.line.some(q => Math.abs(q[0] - x) < 9 && Math.hypot(q[0] - x, q[1] - z) < 9)
+      // the E18's parapet is open where a ramp runs alongside, and a ramp's parapet on the side towards the E18
       for (const side of [-1, 1]) {
+        const at = p => [p.x + p.rx * side * (half + .4), p.z + p.rz * side * (half + .4)]
         const open = p => joins.some(b => b.side === side && Math.hypot(p.x - b.x, p.z - b.z) < b.w / 2 + 1.2) ||
-          (side === rampSide && nearRamp(p.x + p.rx * side * (half + .4), p.z + p.rz * side * (half + .4)))
+          (id === 'e18' && nearRamp(L, ...at(p))) || (id?.startsWith('ramp') && dLine(...at(p), L.e18Line) < 9)
         let piece = []
         const flush = () => {
           if (piece.length > 1) {
@@ -147,8 +148,7 @@ function bridges(L, S, half, group, id) {
 export function buildRoads(L, scene) {
   const group = new THREE.Group()
   const mats = { e18: roadMat('e18'), road: roadMat('road'), ramp: roadMat('ramp') }
-  // the E18's guard rail on the side where the on-ramp joins is left open along the ramp
-  const nearRamp = (x, z) => L.ramp && L.ramp.line.some(p => Math.abs(p[0] - x) < 9 && Math.hypot(p[0] - x, p[1] - z) < 9)
+  // the E18's guard rail is left open where a ramp runs alongside and joins
   const out = {}
   for (const r of L.roads) {
     const line = clipToBoard(r.line, .2)
@@ -169,7 +169,7 @@ export function buildRoads(L, scene) {
       const posts = []
       for (let k = 0; k < S.length; k += 3) for (const side of [-1, 1]) {
         const p = S[k], o = side * (r.w / 2 + .5), x = p.x + p.rx * o, z = p.z + p.rz * o
-        if (side === 1 && nearRamp(x, z)) continue
+        if (nearRamp(L, x, z)) continue
         posts.push({ x, y: p.y - .3, z, sx: .2, sy: 1.3, sz: .2 })
       }
       group.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: .5, roughness: .4 }), posts, { shadow: false }))
@@ -179,7 +179,7 @@ export function buildRoads(L, scene) {
         const flush = () => { if (piece.length > 1) group.add(new THREE.Mesh(extrude(piece, [[side * (r.w / 2 + .45), .7], [side * (r.w / 2 + .45), 1.05]]), railMat)); piece = [] }
         for (const p of S) {
           const o = side * (r.w / 2 + .45)
-          if (side === 1 && nearRamp(p.x + p.rx * o, p.z + p.rz * o)) flush(); else piece.push(p)
+          if (nearRamp(L, p.x + p.rx * o, p.z + p.rz * o)) flush(); else piece.push(p)
         }
         flush()
       }
@@ -244,12 +244,16 @@ export function buildRoads(L, scene) {
   }
   // trucks: from the depot up the Sköldvik road and along the E18 past Borgå; buses: Tjusterby to Borgå on the old road
   const r1Jn = meet(out.r1, out.r0)
-  routes.lastbil = L.ramp
-    ? route([['r2', SITES.depot, L.ramp.A, 1.3], ['ramp', null, null, 0], ['e18', L.ramp.B, [560, 40], 4]])
-    : route([['r2', SITES.depot, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), [560, 40], 4]])
+  // out by the on-ramp towards Borgå, home by the off-ramp for traffic from Borgå (under the viaduct to the depot)
+  const R = Object.fromEntries(L.ramps.map(r => [r.id, r]))
+  if (R.ramp1 && R.ramp3) {
+    routes.lastbil = route([['r2', SITES.depot, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, [560, 40], 4]])
+    routes.lastbilHem = route([['e18', [560, 40], R.ramp3.B, 4], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, SITES.depot, 1.3]])
+    routes.lastbilHem.e18 = true
+  } else routes.lastbil = route([['r2', SITES.depot, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), [560, 40], 4]])
   routes.lastbil.e18 = true
   routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
-  routes.cars = Object.keys(out).filter(id => id !== 'ramp').map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
+  routes.cars = Object.keys(out).filter(id => !id.startsWith('ramp')).map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
   return { routes }
 }
 

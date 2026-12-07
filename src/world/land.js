@@ -359,14 +359,16 @@ export function buildLand() {
     return 6.6 * m
   }
   // id: the road's id; the E18 gets its viaduct
-  const roadY = (x, z, id) => id === 'ramp' ? rampY(x, z) : Math.max(base(x, z), .55) + lift(x, z) + (id === 'e18' ? over(x, z) : 0) + .14
+  const roadY = (x, z, id) => id?.startsWith('ramp') ? rampY(x, z, id) : Math.max(base(x, z), .55) + lift(x, z) + (id === 'e18' ? over(x, z) : 0) + .14
 
-  // ---------- the trucks' on-ramp at Kullo ----------
-  // From the Sköldvik road on the depot side, up beside the E18 onto its viaduct, joining in the lane towards Borgå.
-  // Its height runs smoothly from the road it leaves to the E18 where it joins.
-  let ramp = null
+  // ---------- the Kullo interchange: four ramps between the Sköldvik road and the E18 ----------
+  // A diamond, for right-hand traffic: in each corner between an arm of the Sköldvik road and an arm of the E18 one
+  // ramp, from the road's edge (like a T junction) to the E18's lane on that side. Traffic towards Borgå drives on
+  // the depot side: it leaves before the viaduct and joins after it; traffic towards Helsingfors the other way round.
+  // A ramp's height runs smoothly from the road it leaves to the E18, and it is level with the E18 alongside it.
+  const ramps = []
   {
-    const r2 = roads.find(r => r.id === 'r2'), C = crossings(e18Line, r2.line)[0]
+    const r2 = roads.find(r => r.id === 'r2'), C = crossings(e18Line, r2.line)[0], e = roads.find(r => r.kind === 'e18')
     // walk along a line from its point nearest C, the way that leads towards `to`, for `len` units
     const walk = (line, to, len) => {
       let i = 0, bd = 1e9
@@ -378,16 +380,16 @@ export function buildLand() {
       const a = line[i - step], b = line[i + step], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
       return { p: line[i], t: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }
     }
-    if (C) {
-      const e = roads.find(r => r.kind === 'e18')
-      const A = walk(r2.line, SITES.depot, 24), Bm = walk(e18Line, [560, 40], 80)
-      // the ramp joins on the right of the traffic towards Borgå (where the trucks drive, lane +4)
-      const right = [-Bm.t[1], Bm.t[0]], B = [Bm.p[0] + right[0] * (e.w / 2 - 2.4), Bm.p[1] + right[1] * (e.w / 2 - 2.4)]
-      // it leaves the Sköldvik road from its edge, at a right angle, like a T junction, on the side towards the E18 lane
+    const r2Ends = { depot: SITES.depot, far: r2.line[0] }, e18Ends = { borga: [560, 40], hfors: e18Line[e18Line.length - 1] }
+    if (C) for (const [id, r2To, e18To, len] of [['ramp1', 'depot', 'borga', 80], ['ramp2', 'depot', 'hfors', 70], ['ramp3', 'far', 'borga', 70], ['ramp4', 'far', 'hfors', 70]]) {
+      const A = walk(r2.line, r2Ends[r2To], 24), Bm = walk(e18Line, e18Ends[e18To], len)
+      // which side of the E18 this corner is on, and the lane there (3.1 out from the middle)
+      const nB = [-Bm.t[1], Bm.t[0]], sideB = Math.sign((A.p[0] - Bm.p[0]) * nB[0] + (A.p[1] - Bm.p[1]) * nB[1]) || 1
+      const B = [Bm.p[0] + nB[0] * sideB * (e.w / 2 - 2.4), Bm.p[1] + nB[1] * sideB * (e.w / 2 - 2.4)]
       const nA = [-A.t[1], A.t[0]], side = Math.sign((B[0] - A.p[0]) * nA[0] + (B[1] - A.p[1]) * nA[1]) || 1
       const E = [A.p[0] + nA[0] * side * r2.w / 2, A.p[1] + nA[1] * side * r2.w / 2]
       junctions.push({ x: A.p[0], z: A.p[1], tw: r2.w, thr: ['r2'], branches: [{ x: A.p[0], z: A.p[1], t: A.t, n: nA, side, id: 'r2', w: 4.6 }] })
-      const c1 = [E[0] + nA[0] * side * 16, E[1] + nA[1] * side * 16], c2 = [B[0] - Bm.t[0] * 45, B[1] - Bm.t[1] * 45]
+      const c1 = [E[0] + nA[0] * side * 16, E[1] + nA[1] * side * 16], c2 = [B[0] - Bm.t[0] * 40, B[1] - Bm.t[1] * 40]
       const line = []
       for (let k = 0; k <= 60; k++) {
         const u = k / 60, v = 1 - u
@@ -395,12 +397,13 @@ export function buildLand() {
       }
       const s = [0]
       for (let k = 1; k < line.length; k++) s.push(s[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]))
-      ramp = { id: 'ramp', kind: 'ramp', w: 4.6, line, s, A: A.p, B, side: 1, y0: roadY(A.p[0], A.p[1], 'r2'), y1: roadY(B[0], B[1], 'e18') }
-      roads.push(ramp)
-      stamp(roadF, dense(line), 30, ramp.w / 2)
+      const r = { id, kind: 'ramp', w: 4.6, line, s, A: A.p, B, y0: roadY(A.p[0], A.p[1], 'r2'), y1: roadY(B[0], B[1], 'e18') }
+      ramps.push(r); roads.push(r)
+      stamp(roadF, dense(line), 30, r.w / 2)
     }
   }
-  function rampY(x, z) {
+  function rampY(x, z, id) {
+    const ramp = ramps.find(r => r.id === id)
     let bi = 0, bd = 1e9
     ramp.line.forEach((p, k) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; bi = k } })
     // from the Sköldvik road's height to the E18's, and level with the E18 once it runs alongside it
@@ -449,7 +452,7 @@ export function buildLand() {
   })
 
   return {
-    junctions, ramp,
+    junctions, ramps, e18Line,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, isWater, builtUp, nearSite, padW, airH, farm,
     fields, inField, roads, railLine, riverLines, noise,
   }

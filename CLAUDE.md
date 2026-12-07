@@ -48,7 +48,7 @@ Three layers, with data flowing one way:
      `bun run sim 4 ostbanan nocontracts` plays without taking any.
    - Kreppelby (`p_hk` the headquarters, then `p_krep1`–`p_krep4`, `krepBuilt`): the side quest; `fx.all` multiplies all income (`allMul`).
    - Jackarbyvägen and Mannerheimsvägen (`JACKARBY`, `MANNERHEIM` in `data.js`) are not in the OSM extract: they
-     were traced by hand from a map. The trucks' on-ramp at Kullo (`L.ramp`) is built in `land.js`.
+     were traced by hand from a map. The Kullo interchange (four ramps, `L.ramps`) is built in `land.js`; trucks go out on `ramp1` and home on `ramp3`.
    - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with
      `note(S.paper, …)` as they happen and calls `publish()` every few minutes (and for extra editions);
      `publish` turns `S.paper.since` and the state into an edition object, which `main.js` draws.

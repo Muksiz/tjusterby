@@ -196,10 +196,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const catchUp = (tc, t, dt) => Math.min(t, tc + dt * (1 + clamp((t - tc) * .05, 0, .45)))
 
   // ----- road fleets that shuttle back and forth -----
-  function shuttle(kind, path, make, { speed, dwell, wb, max }) {
+  // back: a different way home (the trucks leave the E18 by an off-ramp); without it they drive back the same way
+  function shuttle(kind, path, make, { speed, dwell, wb, max }, back = null) {
     const list = []
     let lastT = null
-    const T = path.len / speed + dwell
+    const T = path.len / speed + dwell, T1 = back ? back.len / speed + dwell : T
     const A = .08
     const ease = u => u < A ? u * u / (2 * A) / (1 - A) : u > 1 - A ? 1 - (1 - u) ** 2 / (2 * A) / (1 - A) : (u - A / 2) / (1 - A)
     return {
@@ -210,30 +211,31 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const i = list.length, obj = make(i)
           obj.userData = { kind, born: performance.now() / 1000 }
           root.add(obj); all.push(obj)
-          list.push({ obj, off: ((i * GOLD) % 1) * 2 * T, leg: -1 })
+          list.push({ obj, off: ((i * GOLD) % 1) * (T + T1), leg: -1 })
         }
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
       },
       update(t, still) {
         const dt = Math.max(0, t - (lastT ?? t)); lastT = t
         const sAt = (v, tc) => {
-          const tau = still ? v.off : (tc + v.off) % (2 * T), leg = tau < T ? 0 : 1, tl = tau % T
-          const u = ease(clamp((tl - dwell) / (T - dwell), 0, 1))
-          return { s: leg ? (1 - u) * path.len : u * path.len, dir: leg ? -1 : 1, leg }
+          const tau = still ? v.off : (tc + v.off) % (T + T1), leg = tau < T ? 0 : 1, tl = leg ? tau - T : tau, TL = leg ? T1 : T
+          const u = ease(clamp((tl - dwell) / (TL - dwell), 0, 1))
+          if (back) return leg ? { s: u * back.len, dir: 1, leg, P: back } : { s: u * path.len, dir: 1, leg, P: path }
+          return { s: leg ? (1 - u) * path.len : u * path.len, dir: leg ? -1 : 1, leg, P: path }
         }
         const items = []
         for (const v of list) {
           if (v.stuck) continue
           v.tc ??= t
           const tcN = catchUp(v.tc, t, dt), a = sAt(v, v.tc), b = sAt(v, tcN)
-          items.push({ v, tcN, s: a.s, sN: b.s, dir: b.dir, hold: false })
+          items.push({ v, tcN, s: a.s, sN: a.P === b.P ? b.s : a.s, dir: a.dir, P: a.P, hold: false })
         }
-        if (gate && !still) queue(path, items, 16, wb + 4)
+        if (gate && !still) for (const P of back ? [path, back] : [path]) queue(P, items.filter(it => it.P === P), 16, wb + 4)
         for (const it of items) {
           const v = it.v
           if (!it.hold) v.tc = it.tcN
-          const { s, dir, leg } = sAt(v, v.tc)
-          poseOnPath(v.obj, path, s, path.laneAt(s) * dir, wb, dir)
+          const { s, dir, leg, P } = sAt(v, v.tc)
+          poseOnPath(v.obj, P, s, P.laneAt(s) * dir, wb, dir)
           const age = t - v.obj.userData.born
           v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
           if (stuckAt(v.obj, v)) continue
@@ -243,7 +245,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       },
     }
   }
-  const trucks = shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, wb: 7, max: 14 })
+  const trucks = shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, wb: 7, max: 14 }, infra.routes.lastbilHem)
   const buses = shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, wb: 6.6, max: 8 })
 
   // ----- tractors working the fields around Tjusterby -----
