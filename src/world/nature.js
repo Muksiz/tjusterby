@@ -161,8 +161,12 @@ export function buildBoats(L, scene) {
   }
   // wake sprites are skipped; a gentle bob is enough at this scale
   const p = new THREE.Vector3()
-  return function update(t) {
+  // blocked(x, z): paperclips; a boat that sails into them is stuck there, listing
+  return function update(t, blocked = null) {
     for (const b of boats) {
+      if (!blocked) b.stuck = false
+      if (b.stuck) continue
+      if (blocked?.(b.obj.position.x, b.obj.position.z)) { b.stuck = true; b.obj.rotation.x += .35; b.obj.rotation.z += .2; continue }
       const a = b.ph + t * b.w, c = Math.cos(b.rot), s = Math.sin(b.rot)
       const u = Math.cos(a) * b.rx, v = Math.sin(a) * b.rz
       const du = -Math.sin(a) * b.rx * Math.sign(b.w), dv = Math.cos(a) * b.rz * Math.sign(b.w)

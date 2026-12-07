@@ -2,10 +2,6 @@
 import * as THREE from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { AIR } from '../data.js'
 import { BOARD, BW, BD, clamp, lerp, smooth } from './geo.js'
 import { buildLand, SITES, DC_SPOTS, TJ } from './land.js'
@@ -17,30 +13,14 @@ import { buildVehicles } from './vehicles.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
-import { buildGem, gemifyScene, STAGE_VIEW } from './gem.js'
+import { buildGem, gemifyScene, inGem, STAGE_VIEW } from './gem.js'
 import { NIGHT_MATS } from './kit.js'
-
-// Tilt-shift: blur grows away from a horizontal band, like a photo of a model.
-const TiltShift = {
-  uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uDir: { value: new THREE.Vector2(1, 0) }, uFocus: { value: .55 }, uBand: { value: .16 }, uAmount: { value: 2.2 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `
-    uniform sampler2D tDiffuse; uniform vec2 uRes; uniform vec2 uDir; uniform float uFocus, uBand, uAmount; varying vec2 vUv;
-    void main() {
-      float b = smoothstep(uBand, uBand + .3, abs(vUv.y - uFocus)) * uAmount;
-      vec2 st = uDir / uRes * b;
-      vec4 c = texture2D(tDiffuse, vUv) * .2270270270;
-      c += (texture2D(tDiffuse, vUv + st * 1.3846153846) + texture2D(tDiffuse, vUv - st * 1.3846153846)) * .3162162162;
-      c += (texture2D(tDiffuse, vUv + st * 3.2307692308) + texture2D(tDiffuse, vUv - st * 3.2307692308)) * .0702702703;
-      gl_FragColor = c;
-    }`,
-}
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 
 export async function createWorld(container, hooks, opts = {}) {
   const reduce = !!opts.reduceMotion
-  let quality = opts.quality === 'low' ? 'low' : 'high'
+  const quality = opts.quality === 'low' ? 'low' : 'high'
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 2 : 1))
   renderer.shadowMap.enabled = true
@@ -122,21 +102,6 @@ export async function createWorld(container, hooks, opts = {}) {
   const gem = buildGem(L, scene, emit, { low: quality === 'low' })
   gemifyScene(scene)
 
-  // ---------- post-processing ----------
-  let composer = null, tiltH = null, tiltV = null
-  function setupComposer() {
-    if (composer) { composer.dispose(); composer = null }
-    if (quality !== 'high') return
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
-    composer = new EffectComposer(renderer, rt)
-    composer.addPass(new RenderPass(scene, camera))
-    tiltH = new ShaderPass(TiltShift); tiltV = new ShaderPass(TiltShift)
-    tiltV.uniforms.uDir.value.set(0, 1)
-    composer.addPass(tiltH); composer.addPass(tiltV)
-    composer.addPass(new OutputPass())
-  }
-  setupComposer()
-
   // ---------- size ----------
   let W = 1, H = 1
   function resize() {
@@ -144,12 +109,6 @@ export async function createWorld(container, hooks, opts = {}) {
     renderer.setSize(W, H, false)
     camera.aspect = W / H
     camera.updateProjectionMatrix()
-    if (composer) {
-      composer.setPixelRatio(renderer.getPixelRatio())
-      composer.setSize(W, H)
-      const pr = renderer.getPixelRatio()
-      tiltH.uniforms.uRes.value.set(W * pr, H * pr); tiltV.uniforms.uRes.value.set(W * pr, H * pr)
-    }
     emit.setScale(H * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360)))
   }
   new ResizeObserver(resize).observe(container)
@@ -166,7 +125,7 @@ export async function createWorld(container, hooks, opts = {}) {
     controls.update()
   }
   setView(home())
-  let fly = null, follow = null
+  let fly = null, follow = null, cine = null
   function flyTo(v, dur = 2.4) {
     if (reduce) { setView(v); return }
     follow = null
@@ -181,7 +140,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const view = (x, z, dist = 260, phi = .9, theta = 0) => ({ target: [x, Math.max(0, L.height(x, z)), z], dist, phi, theta })
 
   // ---------- day and night ----------
-  let cycle = opts.dayCycle !== false, tod = .34
+  // tod: .34 is midday, .85 midnight; switching eases forward through dusk or dawn
+  const DAY_T = .34, NIGHT_T = .85
+  let tod = opts.night ? NIGHT_T : DAY_T, todTo = tod
   const sunCol = new THREE.Color(), tmp = new THREE.Color(), lightTint = new THREE.Color()
   const C_DAY = new THREE.Color(0x15382b), C_NIGHT = new THREE.Color(0x07140f), C_DUSK = new THREE.Color(0x3a2f2a)
   let night = 0
@@ -215,7 +176,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   let hover = null, mouse = null, down = null
-  const pickables = () => [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, sites.depotObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.airport.done].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, sites.depotObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.airport.done].filter(o => o && o.visible !== false)
   function pick(x, y) {
     const r = renderer.domElement.getBoundingClientRect()
     ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
@@ -231,7 +192,7 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     return { kind: o.userData.kind, obj: o, point: hit.point }
   }
-  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.stationGroup, 'station']]) obj.userData.kind = kind
+  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt']]) obj.userData.kind = kind
   const el = renderer.domElement
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY } })
@@ -316,6 +277,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const gst = G.gem ?? null
     if (gst !== gem.stage) {
       gem.set(gst, !G.animate || reduce)
+      if (gst == null) vehicles.unstick()
       const v = gst === -1 ? [DC_SPOTS[0][0], DC_SPOTS[0][1] - 10, 330] : STAGE_VIEW[gst]
       if (v && G.animate && !reduce) flyTo(view(v[0], v[1], v[2], gst >= 4 ? .8 : .88, 0), 2.6)
     }
@@ -334,7 +296,10 @@ export async function createWorld(container, hooks, opts = {}) {
     const dt = Math.min(.1, (now - last) / 1000)
     last = now
     t += dt
-    if (cycle && !reduce) tod = (tod + dt / 420) % 1
+    if (tod !== todTo) {
+      const left = (todTo - tod + 1) % 1, step = reduce ? 1 : dt * .28
+      tod = step >= left ? todTo : (tod + step) % 1
+    }
     renderer.info.reset()
     applyTime()
     // world time stops when everything has become paperclips
@@ -352,15 +317,15 @@ export async function createWorld(container, hooks, opts = {}) {
       if (Math.random() < dt * 30) emit.puff(f.x, f.y + 1, f.z, { color: 0xa88a62, size: 4, grow: 10, life: 1.8, rise: 2, drift: 3 })
       if (state.railP >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
-    vehicles.update(wt, frozen ? 0 : dt, reduce)
+    vehicles.update(wt, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null)
     bales.update(dt)
     terrain.update(t)
     towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3)
     sites.update(t, dt, night, reduce)
-    if (!reduce && !frozen) { boats(wt); gulls(wt) }
+    if (!reduce && !frozen) { boats(wt, gem.stage != null ? inGem : null); gulls(wt) }
     emit.update(dt, reduce)
-    // camera
-    if (fly) {
+    // camera: a scripted camera (cinematic) overrides flights and following
+    if (cine) { fly = follow = null; setView(cine(dt)) } else if (fly) {
       fly.t += dt
       const k = easeInOut(Math.min(1, fly.t / fly.dur))
       controls.target.lerpVectors(fly.from.target, fly.to.target, k)
@@ -377,13 +342,15 @@ export async function createWorld(container, hooks, opts = {}) {
     controls.target.x = clamp(controls.target.x, BOARD.x0 - 60, BOARD.x1 + 60)
     controls.target.z = clamp(controls.target.z, BOARD.z0 - 60, BOARD.z1 + 60)
     controls.update()
-    // depth of field follows the zoom: strongest close up
-    if (composer) {
-      const dist = camera.position.distanceTo(controls.target)
-      const amt = quality === 'high' ? lerp(2.6, .8, smooth(120, 1200, dist)) : 0
-      tiltH.uniforms.uAmount.value = tiltV.uniforms.uAmount.value = amt
-      composer.render(dt)
-    } else renderer.render(scene, camera)
+    // the camera shudders while the paperclip front spreads
+    const quake = reduce ? 0 : gem.shake, shakeOff = new THREE.Vector3()
+    if (quake > .02) {
+      const k = quake * camera.position.distanceTo(controls.target) * .0035
+      shakeOff.set((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)
+      camera.position.add(shakeOff)
+    }
+    renderer.render(scene, camera)
+    camera.position.sub(shakeOff)
     overlay.update(camera, W, H, dt)
     hoverAcc += dt
     if (hoverAcc > .08) { hoverAcc = 0; updateHover() }
@@ -405,15 +372,10 @@ export async function createWorld(container, hooks, opts = {}) {
     home: () => flyTo(home(), 1.8),
     flyTo: (x, z, dist, phi, theta) => flyTo(view(x, z, dist, phi, theta)),
     stopFollow() { follow = null },
-    setQuality(q) {
-      quality = q
-      renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : 1))
-      sun.shadow.mapSize.set(q === 'high' ? 4096 : 2048, q === 'high' ? 4096 : 2048)
-      sun.shadow.map?.dispose(); sun.shadow.map = null
-      setupComposer(); resize()
-    },
-    setDayCycle(on) { cycle = on; if (!on) tod = .34 },
-    setTimeOfDay(v) { tod = v },
+    setNight(on) { todTo = on ? NIGHT_T : DAY_T },
+    // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
+    cinematic(fn) { cine = fn },
+    setTimeOfDay(v) { tod = todTo = v },
     get night() { return night },
     async kuvert() {
       const p = await sites.envelope()

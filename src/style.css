@@ -38,6 +38,25 @@ h1,h2,p{margin:0}
 .faces{display:inline-flex;gap:1px}
 .faces svg{width:17px;height:17px;display:block}
 #moodbar{background:var(--ok)}
+#suspbar{background:#ffb347}
+#suspbar.hot{background:var(--red)}
+.council{margin-top:10px}
+.council[hidden]{display:none}
+.cnote{font-size:13px;color:var(--mut);margin:0 0 6px}
+.cm{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:5px 6px 5px 4px;border-radius:10px;background:rgba(255,255,255,.05);margin-bottom:4px}
+.cm.no{background:rgba(255,90,69,.12)}
+.cface svg{width:24px;height:24px;display:block}
+.cn{min-width:0;line-height:1.2}
+.cn b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cn span{font-size:12px;color:var(--mut)}
+.cv{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:12px;font-weight:700}
+.cv .bar{width:48px;height:5px}
+.cv .bar i{background:var(--ok)}
+.cm.no .cv b{color:#ffb4a6}
+.kbtn{background:var(--env);color:#2b1d05;border:0;border-radius:9px;padding:5px 9px;font-size:13px;font-weight:700;line-height:1.15;min-width:66px;box-shadow:0 2px 0 var(--envd)}
+.kbtn span{display:block;font-size:11px;font-weight:500}
+.kbtn:hover{background:#efc472}
+.kbtn:disabled{opacity:.45;cursor:not-allowed}
 #moodbar.hot{background:var(--red)}
 .pill svg{width:18px;height:18px}
 .bar{width:60px;height:7px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}
@@ -122,8 +141,8 @@ h1,h2,p{margin:0}
 .tool{width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(10,30,22,.82);color:#dcebe3;display:grid;place-items:center;padding:0}
 .tool svg{width:22px;height:22px}
 .tool:hover{background:rgba(25,60,45,.92);color:#fff}
-.tool[aria-pressed=false]{color:rgba(220,235,227,.45)}
-.tool.txt{font:800 13px Rubik,sans-serif;letter-spacing:.04em}
+#vday .moon,#vday.night .sun{display:none}
+#vday.night .moon{display:block}
 .follow{position:absolute;top:12px;left:50%;translate:-50% 0;z-index:2;display:flex;align-items:center;gap:10px;background:rgba(10,30,22,.88);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 6px 5px 14px;font-size:14px;font-weight:600}
 .follow[hidden]{display:none}
 .follow button,.nbtn{background:var(--env);color:#2b1d05;border:0;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
@@ -210,6 +229,8 @@ body.gem .mapbox{background:#1b2026}
 .paper.report .score div{background:#dfe4e9}
 .stamp.bad{border-color:#c8312a;color:#c8312a}
 .tipline{font-weight:600;color:#2a6d99}
+.credit{font-size:13px;color:#5a6a62}
+.credit a{color:#2a6d99;text-underline-offset:2px}
 
 @media(max-width:820px){
   body{height:auto}

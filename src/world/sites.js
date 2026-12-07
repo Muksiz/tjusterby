@@ -186,15 +186,17 @@ function excavator() {
   ]))
 }
 
-// ---------- Tjusterby C ----------
-function station(L, rail) {
+// ---------- stations on Östbanan (Tjusterby C, Borgå) ----------
+function station(L, rail, site, name, wall) {
   // nearest point on the rail line
   let best = 0, bd = 1e9
-  rail.S.forEach((p, i) => { const d = Math.hypot(p.x - SITES.station[0], p.z - SITES.station[1]); if (d < bd) { bd = d; best = i } })
+  rail.S.forEach((p, i) => { const d = Math.hypot(p.x - site[0], p.z - site[1]); if (d < bd) { bd = d; best = i } })
   const p = rail.S[best], s = p.s
   const g = new THREE.Group()
   g.position.set(p.x, p.y - .55, p.z)
-  g.rotation.y = -Math.atan2(-p.rx, p.rz)
+  // the building (local +z) goes on the side of the line the site is on
+  const flip = (site[0] - p.x) * p.rx + (site[1] - p.z) * p.rz < 0 ? Math.PI : 0
+  g.rotation.y = -Math.atan2(-p.rx, p.rz) + flip
   const parts = [
     part(box(56, 1.1, 3), 0xbdb8ac, { y: 0, z: 5.7 }), part(box(56, 1.1, 3), 0xbdb8ac, { y: 0, z: -5.7 }),
     part(box(56, .12, .35), 0xf2d64a, { y: 1.1, z: 4.4 }), part(box(56, .12, .35), 0xf2d64a, { y: 1.1, z: -4.4 }),
@@ -204,17 +206,17 @@ function station(L, rail) {
     part(box(3, .6, 22), 0x9aa0a3, { x: 22, y: 8.4 }), part(box(3.2, 1.2, .2), 0x9aa0a3, { x: 22, y: 9, z: 11 }),
     part(box(3, 9, 3), 0xbdb8ac, { x: 22, y: 0, z: 9.8 }), part(box(3, 9, 3), 0xbdb8ac, { x: 22, y: 0, z: -9.8 }),
     // station building on the south side
-    part(box(16, 5.5, 8), 0xe5b94e, { y: 0, z: 13.5 }),
+    part(box(16, 5.5, 8), wall, { y: 0, z: 13.5 }),
     part(box(.5, 5.5, 8.2), 0xfbf8ef, { x: -8, y: 0, z: 13.5 }), part(box(.5, 5.5, 8.2), 0xfbf8ef, { x: 8, y: 0, z: 13.5 }),
     part(gable(16, 8, 3.6, .8), 0x7a2f2a, { y: 5.5, z: 13.5 }),
-    part(box(3, 3, 3), 0xe5b94e, { y: 8, z: 13.5 }), part(cone(2.4, 3.2, 4), 0x7a2f2a, { y: 11, z: 13.5, ry: Math.PI / 4 }),
+    part(box(3, 3, 3), wall, { y: 8, z: 13.5 }), part(cone(2.4, 3.2, 4), 0x7a2f2a, { y: 11, z: 13.5, ry: Math.PI / 4 }),
     ...[-5, -1.8, 1.8, 5].map(x => part(box(1.4, 2.2, .2), 0x3b4a55, { x, y: 1.6, z: 9.4 })),
     part(box(2, 3, .2), 0x6a5040, { x: 0, y: 0, z: 17.6 }),
   ]
   g.add(mesh(merge(parts)))
   const clock = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), new THREE.MeshStandardMaterial({ map: signTexture('🕓', { w: 64, h: 64, bg: '#fff', font: '48px sans-serif' }) }))
   clock.position.set(0, 9.6, 11.95)
-  const s1 = signMesh('TJUSTERBY C', 10, 1.6, { w: 512, h: 80, bg: '#1d5fa8', fg: '#fff', font: '700 52px Rubik, sans-serif', double: true })
+  const s1 = signMesh(name, 10, 1.6, { w: 512, h: 80, bg: '#1d5fa8', fg: '#fff', font: '700 52px Rubik, sans-serif', double: true })
   s1.position.set(0, 7, 9.35)
   const s2 = s1.clone(); s2.position.set(-14, 3.2, -6.2)
   const s3 = s1.clone(); s3.position.set(-14, 3.2, 6.2)
@@ -378,10 +380,13 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   scene.add(airStakes)
   let airBuild = null
 
-  // Tjusterby C
-  const st = station(L, rail)
+  // Tjusterby C is bought; Borgå station comes with the line
+  const st = station(L, rail, SITES.station, 'TJUSTERBY C', 0xe5b94e)
   st.group.visible = false
   scene.add(st.group)
+  const bst = station(L, rail, SITES.borgaSt, 'BORGÅ', 0xc96f4a)
+  bst.group.visible = false
+  scene.add(bst.group)
 
   // one-off sites
   const depotObj = at(depot(), ...SITES.depot, -.4); depotObj.visible = false
@@ -450,7 +455,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   }
 
   return {
-    risers, dcs, depotObj, rinkObj, swimObj, stationGroup: st.group,
+    risers, dcs, depotObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
     sync(S) {
@@ -460,7 +465,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       rail.plan(S.railPlan && rp === 0)
       airStakes.visible = !!S.airPlan && !S.air
       st.group.visible = !!S.station
-      vehicles.trains.setStation(S.station ? st.s : null)
+      bst.group.visible = rp >= 1
+      vehicles.trains.setStops([bst.s, S.station ? st.s : null].filter(s => s !== null))
       depotObj.visible = !!S.depot
       rinkObj.visible = !!S.rink
       swimObj.visible = !!S.swim; swimSteam.on = !!S.swim

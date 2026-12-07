@@ -1,12 +1,12 @@
 // Borgåbladet: the newspaper. Every few minutes an edition is put together from what happened since the
 // last one (P.since) and the state of the game: a headline, short news, letters from the villagers, a word
 // from a councillor and an ad. No DOM here; main.js records the events, publishes and draws the paper.
-import { POLITICIANS, councilOn, gemPct } from './game.js'
+import { POLITICIANS, councilOn, gemPct, moodAvg, SUSP_DIG, SUSP_CLOSE } from './game.js'
 
 export const EVERY = 240, EVERY_GEM = 100, FIRST_AT = 150 // seconds of play between editions
 const KEEP = 8 // editions kept for leafing back
 
-const emptySince = () => ({ buy: {}, proj: [], gem: [], flags: [], kuvert: 0, fest: 0, dinner: 0, golden: 0, aidc: 0, plug: 0 })
+const emptySince = () => ({ buy: {}, proj: [], gem: [], flags: [], kuvert: 0, fest: 0, dinner: 0, golden: 0, aidc: 0, plug: 0, annons: 0 })
 export const freshPaper = () => ({ no: 0, next: FIRST_AT, read: 0, list: [], used: [], since: emptySince() })
 
 // record something for the next edition
@@ -17,9 +17,6 @@ export function note(P, kind, id) {
   else s[kind] = (s[kind] || 0) + (id ?? 1)
 }
 
-// how each councillor leans: Bengt is easy to please, Greta is not
-const LEAN = [15, 5, 0, -5, -15]
-export const councillorMood = (S, i) => S.mood + LEAN[i]
 export const moodClass = m => m >= 60 ? 'nöjd' : m >= 30 ? 'avvaktande' : 'sur'
 
 // ---------- copy ----------
@@ -69,7 +66,16 @@ const FLAG = {
   election: ['Kommunalvalet avgjort', 'Valdeltagandet i Tjusterby var elva procent. Byborna får inte säga något på fyra år, och fullmäktige har redan slutat lyssna.'],
   boycott: ['Fullmäktige bojkottar hökungen', 'Ingen i stadshuset svarar i telefon. Greta har bytt lås, och Ulf låtsas vara sin egen telefonsvarare.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
+  dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
+  expose: ['AVSLÖJAT: Kuverten i stadshuset', 'Borgåbladet kan i dag visa hur bruna kuvert har bytt ägare i stadshusets korridorer. Kvittona finns. Fullmäktige vill inte kommentera, men Rauno har redan gjort det, på Wärdshuset.'],
 }
+// what the reporter lets slip while she digs, by how close she is
+const DIGGING = [
+  ['Nina Nyfiken gräver vidare', 'Vår reporter har setts i stadshusets papperskorgar. ”Jag letar efter ett kuvert”, säger hon.'],
+  ['Nina Nyfiken nära genombrott', '”Jag saknar bara ett kvitto”, säger vår reporter. Hon har ritat pilar mellan fullmäktiges namn på en tavla.'],
+]
+// your own ad, in place of the usual ones
+const OWN_AD = { h: 'Tjusterby Hö', t: 'Ärlig handel sedan i förrgår. Inga kuvert.' }
 const FIRST = {
   lastbil: ['Första lastbilen på E18', 'En lastbil från Kullo kör nu mellan Sköldvik och Borgå. Grannarna har redan lärt sig hur den låter.'],
   buss: ['Bussen till Borgå går', 'Tjusterby har fått en egen buss. Den är oftast tom, utom när kaffet är gratis.'],
@@ -89,7 +95,7 @@ const QUIET = [
   { when: S => !S.route, h: 'Höpriset stabilt', t: () => 'Priset på hö har inte rört sig på tre veckor. Experterna kallar det ”hömarknadens lugn före stormen”.' },
   { when: S => S.route === 'ostbanan', h: 'Tågen går som de ska', t: S => `${S.own.tag} tåg rullar genom Tjusterby. Inget av dem är försenat, vilket VR inte kan förklara.` },
   { when: S => S.route === 'googol', h: 'Surret tilltar', t: S => `${S.own.dc} datacenter surrar i granskogen. Googol meddelar att flygplatsen ”fortfarande är högt prioriterad”.` },
-  { when: S => councilOn(S), h: 'Stadshuset tyst', t: S => `Fullmäktiges humör ligger på ${Math.round(S.mood)} procent enligt Borgåbladets mätning, som består av att titta in genom fönstret.` },
+  { when: S => councilOn(S), h: 'Stadshuset tyst', t: S => `Fullmäktiges humör ligger på ${Math.round(moodAvg(S))} procent enligt Borgåbladets mätning, som består av att titta in genom fönstret.` },
   { when: () => true, h: 'Ingenting hände', t: () => 'Borgåbladet har granskat veckan noga och kan konstatera att ingenting hände. Vi ber om ursäkt.' },
 ]
 
@@ -203,6 +209,8 @@ export function publish(S, P, extra = false) {
   if (s.dinner) add('Hummer på Wärdshuset', `Fullmäktige har ätit hummer ${s.dinner === 1 ? 'en gång' : `${s.dinner} gånger`} sedan förra numret. Notan betalades kontant.`)
   if (s.golden) add('Guldbal hittad', 'En bal av rent guld såldes till en samlare. Den var mest hö.')
   if (s.aidc) add('GEM-1 bygger', `${count(s.aidc)} nya datacenter, utan att någon röstade.`)
+  if (S.susp >= SUSP_DIG && !s.flags.includes('dig') && !s.flags.includes('expose')) add(...DIGGING[S.susp >= SUSP_CLOSE ? 1 : 0])
+  if (s.annons) add('Helsidesannons', 'Tjusterby Hö har köpt en hel sida i Borgåbladet. Chefredaktören har bett reportern ta det lugnt.')
   if (s.plug) add('Försök att dra ur sladden', `${count(s.plug)} försök sedan förra numret. GEM-1 tackar för engagemanget.`)
 
   // letters: GEM-1's own once Tjusterby is gone, otherwise the villagers', not the latest ones again
@@ -219,13 +227,13 @@ export function publish(S, P, extra = false) {
   let quote
   if (gemTook) quote = { who: POLITICIANS[i], mood: 'avvaktande', text: 'Fullmäktige kunde inte nås för en kommentar.', gone: true }
   else if (S.gemOn) quote = { who: POLITICIANS[i], mood: 'nöjd', text: 'GEM-1 har ordnat gem till kansliet. Vi är mycket nöjda. Lådorna räcker inte till.' }
-  else if (councilOn(S)) { const m = moodClass(councillorMood(S, i)); quote = { who: POLITICIANS[i], mood: m, text: pick(QUOTES[m]) } }
+  else if (councilOn(S)) { const m = moodClass(S.cm[i]); quote = { who: POLITICIANS[i], mood: m, text: pick(QUOTES[m]) } }
   else { const m = s.kuvert ? 'nöjd' : S.ang >= 50 ? 'sur' : 'avvaktande'; quote = { who: POLITICIANS[i], mood: m, text: pick(PRE_QUOTES[m]) } }
 
   const ad = S.gemOn
     ? { h: 'Behöver du gem?', t: gemTook ? 'Det finns inga annonsörer kvar. GEM-1 har gem.' : 'GEM-1 har gem. Leverans inom en timme.' }
-    : pick(ADS.filter(a => a.when(S)))
-  const poll = S.gemOn ? `Tjusterby är ${gemPct(S)} % gem` : councilOn(S) ? `Fullmäktiges humör: ${Math.round(S.mood)} %` : `Arga bybor: ${Math.round(S.ang)} %`
+    : s.annons ? OWN_AD : pick(ADS.filter(a => a.when(S)))
+  const poll = S.gemOn ? `Tjusterby är ${gemPct(S)} % gem` : councilOn(S) ? `Fullmäktiges humör: ${Math.round(moodAvg(S))} %` : `Arga bybor: ${Math.round(S.ang)} %`
 
   P.no++
   const ed = {

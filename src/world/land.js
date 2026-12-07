@@ -1,5 +1,5 @@
 // The shape of the land: distance fields, heights, fields and sites. No three.js here.
-import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR } from '../data.js'
+import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS } from '../data.js'
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings } from './geo.js'
 
 // ---------- sites (map units) ----------
@@ -8,7 +8,9 @@ export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375,
 export const TJ = [296, 204]
 export const SITES = {
   station: [282, 246], depot: [212, 455], rink: [262, 182], party: [268, 214], swim: [684, 128],
-  busA: [322, 182], busB: [618, 118], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
+  busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
+  // Borgå station on Östbanan; its building faces the town to the north
+  borgaSt: [700, 150],
 }
 export const ROAD_DEFS = [
   { id: 'e18', pts: E18, w: 11, kind: 'e18' },
@@ -84,6 +86,7 @@ export function buildLand() {
   const coast = field(70)
   for (const R of WATER) stamp(coast, dense(ringPts(R)), 70)
   fillRings(WATER, k => { coast[k] *= -1 })
+  for (const s of SOUNDS) stamp(coast, dense(sampleCurve(s.pts, 1.5)), s.w + 16, s.w)
   // farmland: 1 inside
   const farmF = new Uint8Array(GX * GZ)
   fillRings(FARM, k => { farmF[k] = 1 })
@@ -117,14 +120,14 @@ export function buildLand() {
     const sd = sdf(x, z)
     let h = hills(x, z) * lerp(.22, 1, smooth(8, 95, riverD(x, z)))
     if (sd >= 0) h = .7 + (h - .7) * smooth(0, 80, sd)
-    else h = .7 - 3.2 * smooth(0, 12, -sd) - Math.min(9, -sd * .06)
+    else h = .7 - 2.4 * smooth(0, 3, -sd) - 1.6 * smooth(3, 14, -sd) - Math.min(9, -sd * .06)
     return h
   }
   // flat pads for things that get built later
   const pads = []
   const addPad = (x, z, r, blend, h = raw(x, z)) => pads.push({ x, z, r, blend, h })
   for (const [x, z] of DC_SPOTS) addPad(x, z, 22, 24)
-  for (const k of ['station', 'depot', 'rink', 'party', 'swim']) addPad(...SITES[k], 16, 18)
+  for (const k of ['station', 'borgaSt', 'depot', 'rink', 'party', 'swim']) addPad(...SITES[k], 16, 18)
   let airH = 0, airN = 0
   for (let u = -AIR.len / 2; u <= AIR.len / 2; u += 10) for (let v = -80; v <= 25; v += 10) { const [x, z] = fromRunway(u, v); airH += raw(x, z); airN++ }
   airH /= airN

@@ -138,6 +138,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const root = new THREE.Group()
   scene.add(root)
   const all = [] // pickable { obj, kind }
+  // blocked(x, z): has this spot turned to paperclips? A vehicle that gets there is stuck for good, knocked askew
+  let blocked = null, calm = false
+  const stuckAt = (o, v) => {
+    if (v.stuck || !blocked?.(o.position.x, o.position.z)) return !!v.stuck
+    v.stuck = true
+    o.rotation.x += (Math.random() - .5) * .9; o.rotation.z += (Math.random() - .5) * .7; o.rotation.y += (Math.random() - .5) * 1.4
+    if (!calm) emit.burst(o.position.x, o.position.y + 2, o.position.z, 10, { color: 0xffe08a, size: 1.2, life: .7, rise: 6, speed: 10, bright: true, alpha: 1 })
+    return true
+  }
 
   // ----- road fleets that shuttle back and forth -----
   function shuttle(kind, path, make, { speed, dwell, wb, max }) {
@@ -159,12 +168,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       },
       update(t, still) {
         for (const v of list) {
+          if (v.stuck) continue
           const tau = still ? v.off : (t + v.off) % (2 * T), leg = tau < T ? 0 : 1, tl = tau % T
           const u = ease(clamp((tl - dwell) / (T - dwell), 0, 1))
           const s = leg ? (1 - u) * path.len : u * path.len, dir = leg ? -1 : 1
           poseOnPath(v.obj, path, s, path.laneAt(s) * dir, wb, dir)
           const age = t - v.obj.userData.born
           v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
+          if (stuckAt(v.obj, v)) continue
           if (v.leg !== -1 && v.leg !== leg && !still) hooks.onTrip(kind, v.obj.position)
           v.leg = leg
         }
@@ -192,6 +203,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     },
     update(t, still, dt) {
       for (const v of tractors) {
+        if (v.stuck) continue
         const th = v.ph + (still ? 0 : t * v.w), c = Math.cos(v.f.a), s = Math.sin(v.f.a)
         const u = Math.cos(th) * v.a, w = Math.sin(th) * v.b, du = -Math.sin(th) * v.a, dw = Math.cos(th) * v.b
         const x = v.f.x + u * c - w * s, z = v.f.z + u * s + w * c, dx = du * c - dw * s, dz = du * s + dw * c
@@ -199,6 +211,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         const yf = L.height(x + fx, z + fz), yr = L.height(x - fx, z - fz)
         v.obj.position.set(x, (yf + yr) / 2, z)
         v.obj.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(yf - yr, 3.2))
+        if (stuckAt(v.obj, v)) continue
         const age = t - v.obj.userData.born
         v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
         if (!still && (v.puff -= dt) < 0) {
@@ -230,9 +243,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   function updateCars(t) {
     cars.forEach((c, i) => {
+      if (c.stuck) return
       const L0 = c.path.len, s = (((c.s0 + c.dir * c.v * t) % L0) + L0) % L0
       poseOnPath(dummy, c.path, s, c.path.laneAt(s) * (c.dir > 0 ? 1 : -1) * (c.path === infra.routes.cars[0] ? 1 : 1), 2.6, c.dir)
       dummy.scale.setScalar(smooth(0, 8, s) * smooth(0, 8, L0 - s))
+      stuckAt(dummy, c)
       dummy.updateMatrix()
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix)
     })
@@ -242,7 +257,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // ----- trains on Östbanan -----
   const trains = []
   const CAR = 13.2, V = 38, ACC = 7, HID = 7
-  let station = null // arc length of the platform centre, once Tjusterby C exists
+  let stops = [] // arc lengths of the platform centres: Borgå, and Tjusterby C once it exists
   let schedule = null
   function makeSchedule(nCars) {
     const P = rail.path, Lr = P.len, ps = rail.portalS, len = nCars * CAR
@@ -251,13 +266,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const run = (a, b) => legs.push({ from: a, to: b, T: legTime(Math.abs(b - a), V, ACC) })
     const wait = (T, at, event) => legs.push({ wait: T, at, event })
     // eastbound, the front leads; arc length refers to the front of the train
-    if (station !== null) { run(start, station + len / 2); wait(5, station + len / 2, 'station'); run(station + len / 2, end) }
-    else run(start, end)
+    const east = stops.toSorted((a, b) => a - b)
+    let at = start
+    for (const s of east) { run(at, s + len / 2); wait(5, s + len / 2, 'station'); at = s + len / 2 }
+    run(at, end)
     wait(2.5, end, 'east')
     // westbound
     const startW = Lr - start, endW = Lr - end
-    if (station !== null) { run(startW, station - len / 2); wait(5, station - len / 2, 'station'); run(station - len / 2, endW) }
-    else run(startW, endW)
+    at = startW
+    for (const s of east.toReversed()) { run(at, s - len / 2); wait(5, s - len / 2, 'station'); at = s - len / 2 }
+    run(at, endW)
     wait(2.5, endW, 'west')
     let T = 0
     for (const l of legs) { l.t0 = T; T += l.wait ?? l.T }
@@ -292,11 +310,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       }
       while (trains.length > n) { const tr = trains.pop(); tr.cars.forEach(o => { root.remove(o); all.splice(all.indexOf(o), 1) }) }
     },
-    setStation(s) { if (s === station) return; station = s; if (schedule) schedule = makeSchedule(schedule.nCars) },
+    setStops(s) { if (s.join() === stops.join()) return; stops = s; if (schedule) schedule = makeSchedule(schedule.nCars) },
     update(t, still) {
       if (!schedule) return
       const P = rail.path, Lr = P.len, ps = rail.portalS
       for (const tr of trains) {
+        if (tr.stuck) continue
         const st = trainState(still ? tr.off + 12 : t + tr.off)
         const dir = st.east ? 1 : -1, off = 2.4 * dir
         tr.cars.forEach((o, k) => {
@@ -304,6 +323,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           o.visible = sc > ps - HID && sc < Lr - ps + HID
           if (o.visible) poseOnPath(o, P, sc, off, CAR * .68, dir)
         })
+        // a train that runs into the paperclips derails: every car stays where it is, askew
+        if (tr.cars.some(o => o.visible && blocked?.(o.position.x, o.position.z))) { tr.stuck = true; tr.cars.forEach(o => { if (o.visible) stuckAt(o, { stuck: false }) || (o.rotation.y += (Math.random() - .5) * .6) }); continue }
         if (tr.leg !== st.leg && tr.leg !== -1 && !still) {
           const l = schedule.legs[st.leg]
           if (l.wait !== undefined && l.event === 'station') hooks.onTrip('tag', tr.cars[1].position)
@@ -381,9 +402,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
 
   return {
     all, trucks, buses, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
-    update(t, dt, still) {
+    // blocked(x, z): where vehicles get stuck (the paperclip front), or null
+    update(t, dt, still, blockedAt = null) {
+      blocked = blockedAt; calm = still
       trucks.update(t, still); buses.update(t, still); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(still ? 0 : t); planeFleet.update(t, still)
+    },
+    // a new game: everything drives again
+    unstick() {
+      for (const v of [...trucks.list, ...buses.list, ...tractors, ...cars, ...trains]) v.stuck = false
     },
   }
 }

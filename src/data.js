@@ -21,6 +21,9 @@ export const ROADS = [
 export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 232], [470, 222],
   [520, 206], [566, 186], [610, 170], [650, 162], [700, 158], [760, 150], [830, 146], [890, 160], [950, 163], [1010, 162], [1065, 163], [1135, 166]]
 export const AIR = { x: 190, y: 12, len: 190, a: 0 }
+// sounds narrower than the terrain grid can show, carved as water `w` units either side of the line:
+// the strait between Svinö and Kråkö
+export const SOUNDS = [{ pts: [[612, 270], [619, 277], [626, 284], [633, 290], [642, 295]], w: 4.5 }]
 
 export const LABELS = [
   ['Borgå', 640, 52, 'big', 'start'], ['Porvoo', 641, 69, 'sub', 'start'],
@@ -31,7 +34,7 @@ export const LABELS = [
   ['Haiko', 511, 342, 'v', 'middle'], ['Tolkis', 437, 387, 'v', 'middle'], ['Kroksnäs', 632, 422, 'v', 'middle'],
   ['Seitlax', 831, 443, 'v', 'middle'], ['Hummelsund', 750, 487, 'v', 'middle'], ['Kringelmalm', 110, 636, 'v', 'middle'],
   ['Orrby', 507, 657, 'v', 'middle'], ['Ölstens', 452, 262, 'v', 'middle'], ['Gammelbacka', 548, 202, 'v', 'middle'],
-  ['Kråkö', 640, 350, 'isl', 'middle'], ['Emsalö', 480, 560, 'isl', 'middle'],
+  ['Kråkö', 640, 350, 'isl', 'middle'], ['Svinö', 636, 262, 'isl', 'middle'], ['Emsalö', 480, 560, 'isl', 'middle'],
   ['Borgåfjärden', 600, 620, 'sea', 'middle'], ['Finska viken', 760, 850, 'sea', 'middle'],
   ['← Helsingfors 50 km', -72, 222, 'dir', 'start'], ['Kotka 80 km →', 1112, 150, 'dir', 'end'],
 ]

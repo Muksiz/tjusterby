@@ -6,8 +6,9 @@
 // its AI, GEM-1, which is asked to make sure the council never runs out of paperclips ("gem").
 
 export const BUILD = [
-  { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 15, rate: 0.5, ang: 0 },
-  { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 110, rate: 4, ang: 1.5, req: 'p_lastbil' },
+  // stop: once this holds, no more are sold (the early buildings earn too little later on); stopped: why, for the panel
+  { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, ang: 0, stop: S => !!S.route, stopped: 'Inga fler: Tjusterby har större planer nu' },
+  { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 130, rate: 4, ang: 1.5, req: 'p_lastbil', stop: S => councilOn(S), stopped: 'Inga fler: nya fullmäktige ger inga fler åkeritillstånd' },
   { id: 'buss', n: 'Buss', d: 'Tjusterby–Borgå', cost: 900, rate: 24, ang: 0.5, req: 'p_buss' },
   { id: 'tag', n: 'Tåg', d: 'Östbanan till Helsingfors', cost: 6000, rate: 110, ang: 3, req: 'p_ostbanan', route: 'ostbanan' },
   // costs no money: Googol pays for it, the council has to approve it (influence)
@@ -17,20 +18,21 @@ const B = Object.fromEntries(BUILD.map(b => [b.id, b]))
 
 // fx: mul = income multiplier per building, click = click multiplier, ang = anger change,
 // clickPct = each click also gives this share of income, infl = influence now, kuvert = influence per envelope,
-// lobby = influence per second per data centre, mood = council mood now, moodRate = council mood per second.
+// lobby = influence per second per data centre, mood = council mood now, moodRate = council mood per second,
+// susp = Borgåbladet's suspicion now (see the journalist below).
 // ang is the villagers' anger before the fork and lowers the council's mood after it (see ANGER_TO_MOOD).
 // The panel appends the ang and mood effects to the description, so d leaves them out.
 const G = S => S.route === 'googol', O = S => S.route === 'ostbanan'
 export const PROJECTS = [
-  { id: 'p_press', n: 'Hydraulisk höpress', d: 'Dubbelt så mycket per klick', m: 40, when: S => S.clicks >= 12, fx: { click: 2 } },
-  { id: 'p_lastbil', n: 'Åkeri i Kullo', d: 'Låser upp lastbilar', m: 90, when: S => S.earned >= 50 },
+  { id: 'p_press', n: 'Hydraulisk höpress', d: 'Dubbelt så mycket per klick', m: 60, when: S => S.clicks >= 12, fx: { click: 2 } },
+  { id: 'p_lastbil', n: 'Åkeri i Kullo', d: 'Låser upp lastbilar', m: 150, when: S => S.earned >= 90 },
   { id: 'p_turbo', n: 'Turbotraktorer', d: 'Traktorer ger dubbelt', m: 450, when: S => S.own.traktor >= 5, fx: { mul: ['traktor', 2] } },
-  { id: 'p_buss', n: 'Busstillstånd', d: 'Låser upp bussar', m: 500, i: 2, when: S => S.own.lastbil >= 2 },
+  { id: 'p_buss', n: 'Busstillstånd', d: 'Låser upp bussar', m: 700, i: 2, when: S => S.own.lastbil >= 2 },
   { id: 'p_kuvert', n: 'Tjockare kuvert', d: 'Varje kuvert ger dubbelt inflytande', m: 1200, when: S => S.kuvert >= 3, fx: { kuvert: 2 } },
   { id: 'p_diesel', n: 'Billig diesel från Sköldvik', d: 'Lastbilar ger dubbelt', m: 2200, when: S => S.own.lastbil >= 5, fx: { mul: ['lastbil', 2] } },
   { id: 'p_hockey', n: 'Sponsra hockeylaget', d: 'Din logga på tröjan', m: 2500, when: S => S.ang >= 25, fx: { ang: -25 } },
-  { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 15, fx: { mul: ['traktor', 3] } },
-  { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 12, fx: { mul: ['lastbil', 2], mood: 5 } },
+  { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 10, fx: { mul: ['traktor', 3] } },
+  { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 4, fx: { mul: ['buss', 2], ang: -10 } },
 
   { id: 'p_nattbuss', n: 'Nattbuss från Borgå', d: 'Bussar ger dubbelt', m: 45000, when: S => S.own.buss >= 8, fx: { mul: ['buss', 2], ang: 5 } },
@@ -42,7 +44,7 @@ export const PROJECTS = [
   // Östbanan: the good ending
   { id: 'p_pendel', n: 'Pendeltåg till Helsingfors', d: 'Tåg ger dubbelt', m: 26000, when: S => O(S) && S.own.tag >= 3, fx: { mul: ['tag', 2] } },
   { id: 'p_station', n: 'Tjusterby C', d: 'Egen station. Tåg ger dubbelt', m: 160000, when: S => O(S) && S.own.tag >= 6, fx: { mul: ['tag', 2], ang: -15 } },
-  { id: 'p_arskort', n: 'Gratis årskort åt fullmäktige', d: 'Första klass till Helsingfors. Fullmäktiges humör sjunker inte längre av sig självt', m: 90000, when: S => O(S) && S.own.tag >= 5, fx: { moodRate: 0.05 } },
+  { id: 'p_arskort', n: 'Gratis årskort åt fullmäktige', d: 'Första klass till Helsingfors. Fullmäktiges humör sjunker inte längre av sig självt', m: 90000, when: S => O(S) && S.own.tag >= 5, fx: { moodRate: 0.05, susp: 10 } },
   { id: 'p_kiosk', n: 'Hökiosk på perrongen', d: 'Varje klick ger också 3 % av €/s', m: 300000, when: S => O(S) && !!S.done.p_station, fx: { clickPct: 0.03 } },
   { id: 'p_godstag', n: 'Godståg från Sköldvik', d: 'Tåg ger dubbelt', m: 800000, when: S => O(S) && S.own.tag >= 10, fx: { mul: ['tag', 2], ang: 10 } },
   { id: 'p_dubbel', n: 'Dubbelspår till Kervo', d: 'Tåg ger dubbelt', m: 3.5e6, i: 15, when: S => O(S) && S.own.tag >= 14, fx: { mul: ['tag', 2] } },
@@ -51,13 +53,13 @@ export const PROJECTS = [
 
   // Googol: the bad ending
   { id: 'p_klickai', n: 'Klick-AI', d: 'Varje klick ger också 3 % av €/s', m: 12000, when: S => G(S) && S.own.dc >= 1, fx: { clickPct: 0.03 } },
-  { id: 'p_marbella', n: 'Golfresa till Marbella', d: 'Hela fullmäktige följer med. +12 inflytande', m: 18000, when: S => G(S) && S.own.dc >= 2, fx: { infl: 12, mood: 30 } },
+  { id: 'p_marbella', n: 'Golfresa till Marbella', d: 'Hela fullmäktige följer med. +12 inflytande', m: 18000, when: S => G(S) && S.own.dc >= 2, fx: { infl: 12, mood: 30, susp: 15 } },
   { id: 'p_varme', n: 'Spillvärme till simhallen', d: 'Datacenter ger dubbelt', m: 40000, when: S => G(S) && S.own.dc >= 3, fx: { mul: ['dc', 2], ang: -20 } },
-  { id: 'p_styrelse', n: 'Styrelseplatser i Googol Finland', d: 'Kuverten ger tre gånger så mycket inflytande', m: 60000, when: S => G(S) && S.own.dc >= 3, fx: { kuvert: 3, mood: 20 } },
+  { id: 'p_styrelse', n: 'Styrelseplatser i Googol Finland', d: 'Kuverten ger tre gånger så mycket inflytande', m: 60000, when: S => G(S) && S.own.dc >= 3, fx: { kuvert: 3, mood: 20, susp: 10 } },
   { id: 'p_lobby', n: 'Googols lobbyist i stadshuset', d: 'Varje datacenter ger inflytande av sig självt, och fullmäktige surnar inte längre av sig självt', m: 70000, when: S => G(S) && S.own.dc >= 4, fx: { lobby: 0.03, moodRate: 0.05 } },
-  { id: 'p_bastu', n: 'Bastukväll med fullmäktige', d: 'Googol bjuder. +25 inflytande', m: 300000, when: S => G(S) && S.own.dc >= 6, fx: { infl: 25, mood: 30 } },
+  { id: 'p_bastu', n: 'Bastukväll med fullmäktige', d: 'Googol bjuder. +25 inflytande', m: 300000, when: S => G(S) && S.own.dc >= 6, fx: { infl: 25, mood: 30, susp: 15 } },
   { id: 'p_kylning', n: 'Kylvatten från Borgåfjärden', d: 'Datacenter ger dubbelt. Fiskarna klagar', m: 250000, when: S => G(S) && S.own.dc >= 10, fx: { mul: ['dc', 2], ang: 10 } },
-  { id: 'p_val', n: 'Googol betalar valkampanjen', d: 'Bengt blir omvald. Lobbyisten ger dubbelt så mycket inflytande', m: 900000, when: S => G(S) && S.own.dc >= 13, fx: { lobby: 0.03, mood: 40 } },
+  { id: 'p_val', n: 'Googol betalar valkampanjen', d: 'Bengt blir omvald. Lobbyisten ger dubbelt så mycket inflytande', m: 900000, when: S => G(S) && S.own.dc >= 13, fx: { lobby: 0.03, mood: 40, susp: 20 } },
   { id: 'p_gem', n: 'GEM-1', d: 'Googol slår på sin AI i Tjusterby. Den ska planera flygplatsen.', m: 2.5e6, i: 25, when: S => G(S) && S.own.dc >= 17, gem: true },
 ]
 
@@ -77,6 +79,17 @@ export const GEM_PCT = { '-1': 1, 0: 3, 1: 9, 2: 22, 3: 47, 4: 81, 5: 100, 6: 10
 export const AI_WAIT = 10 // seconds GEM-1 waits for your approval before it goes ahead anyway
 
 export const POLITICIANS = ['Bengt Brännvinsson', 'Pirjo Pykälä', 'Ulf Ulfsson', 'Rauno Rahakas', 'Greta Grönkvist']
+// The five councillors after the election, each with their own mood. lean: mood at the election compared with
+// MOOD_START; touchy: share of what angers the villagers that sours them (per building in `src`, which also
+// covers projects that boost that building); kuvert: mood from an envelope (0: refuses them); infl and susp:
+// influence and suspicion per envelope compared with the others; dinner: mood from a lobster dinner, as a share.
+export const COUNCIL = [
+  { lean: 15, touchy: .6, kuvert: 20, t: 'Tar gärna emot kuvert' },
+  { lean: 5, touchy: .9, kuvert: 12, dinner: 1.5, t: 'Älskar hummer' },
+  { lean: 0, touchy: 1, kuvert: 12, src: { tag: 0, dc: 2 }, t: 'Tågvän: hatar datacenter' },
+  { lean: -5, touchy: 1, kuvert: 12, infl: 2, susp: 2, t: 'Dubbelt inflytande per kuvert, men han skryter' },
+  { lean: -15, touchy: 1.5, kuvert: 0, t: 'Tar inte emot kuvert' },
+]
 
 // Until the municipal election the villagers' anger (ilska) is what counts: it costs income, and sausage parties
 // calm it. The election, partway down either route, hands the game over to the council: the villagers have no
@@ -84,13 +97,24 @@ export const POLITICIANS = ['Bengt Brännvinsson', 'Pirjo Pykälä', 'Ulf Ulfsso
 // (humör, 0–100 %) instead: the villagers complain to their councillors.
 // The mood also sinks by itself, and only bribes lift it (envelopes, lobster dinners, golf trips, saunas),
 // never sausage: after the election the sausage party is replaced by the lobster dinner.
-// A happy council gives more influence per envelope and asks less for its votes; below 50 % it costs income
-// the way anger did, and below MOOD_BLOCK it boycotts you and approves nothing that needs a vote.
-export const MOOD_START = 60, MOOD_BLOCK = 15, MOOD_KUVERT = 5, MOOD_DINNER = 20, ANGER_TO_MOOD = 1
+// Each councillor has a mood of their own (S.cm). An envelope goes to one of them and gives more influence
+// the happier they are. The average mood costs income below 50 % the way anger did. A councillor votes yes
+// from MOOD_YES; the third happiest is the swing vote and sets the influence prices, and with fewer than
+// three yes votes the council approves nothing that needs a vote.
+export const MOOD_START = 60, MOOD_YES = 30, MOOD_DINNER = 20, ANGER_TO_MOOD = 1
 const MOOD_DECAY = 0.05 // per second
 
+// Borgåbladet's reporter digs into the bribes: suspicion (S.susp, 0–100) rises with every envelope, dinner
+// and shady project and sinks slowly by itself. From SUSP_DIG she is on the story and the paper hints at
+// it; at 100 the paper runs the exposé (anger before the election, every councillor's mood after it).
+// A full-page ad in Borgåbladet buys her editor's patience.
+export const SUSP_KUVERT = 6, SUSP_DINNER = 4, SUSP_DIG = 35, SUSP_CLOSE = 70, SUSP_AD = 40
+export const EXPOSE_ANG = 30, EXPOSE_MOOD = 20
+const SUSP_DECAY = 0.06 // per second
+
 export const fresh = () => ({
-  money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, mood: MOOD_START, kuvert: 0, fest: 0, dinner: 0, golden: 0, t: 0, won: false,
+  money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, golden: 0, t: 0, won: false,
+  susp: 0, ads: 0, exposed: 0,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0,
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
@@ -101,13 +125,18 @@ export const COST_GROWTH = 1.16
 export const dcInfl = S => Math.ceil(B.dc.infl * 1.22 ** S.own.dc * inflMul(S))
 export const dcGemCost = S => Math.ceil(800 * 1.6 ** S.own.dc)
 export const kuvertCost = S => Math.ceil(40 * 1.26 ** S.kuvert)
-export const kuvertGain = S => Math.max(1, Math.round(fx(S, 'kuvert').reduce((a, b) => a * b, 1) * (0.5 + moodOf(S) / 100)))
+// before the election envelopes go to whoever is in the corridor; after it, to councillor i
+export const kuvertGain = (S, i) => Math.max(1, Math.round(fx(S, 'kuvert').reduce((a, b) => a * b, 1) * (0.5 + (councilOn(S) ? S.cm[i] : 50) / 100) * (councilOn(S) ? COUNCIL[i].infl || 1 : 1)))
+export const takesKuvert = (S, i) => !councilOn(S) || COUNCIL[i].kuvert > 0
+// a full-page ad costs about 50 seconds of income, a little more each time
+export const adCost = S => Math.ceil(Math.max(400, rate(S) * 50) * 1.15 ** S.ads / 10) * 10
 export const festCost = S => Math.ceil(30 * 1.45 ** S.fest)
 // a lobster dinner costs about 45 seconds of income, a little more each time
 export const dinnerCost = S => Math.ceil(Math.max(300, rate(S) * 45) * 1.06 ** S.dinner / 10) * 10
 // a building is on offer once unlocked and if it belongs to no route or to the chosen one
 export const onRoute = (S, id) => !B[id].route || !S.route || S.route === B[id].route
 export const unlocked = (S, id) => onRoute(S, id) && (!B[id].req || !!S.done[B[id].req])
+export const stopped = (S, id) => !!B[id].stop?.(S)
 
 function mulFor(S, id) {
   let m = 1
@@ -115,7 +144,7 @@ function mulFor(S, id) {
   return m
 }
 // share of income left after the protests (before the fork) or the sour council (after it)
-export const incomeFactor = S => councilOn(S) ? 1 - Math.max(0, 50 - S.mood) / 100 : 1 - S.ang / 200
+export const incomeFactor = S => councilOn(S) ? 1 - Math.max(0, 50 - moodAvg(S)) / 100 : 1 - S.ang / 200
 // overall pace: everything that runs by itself (income, the lobbyist, GEM-1) is scaled by this, so that
 // both routes take about 45 minutes; clicks are not
 export const SPEED = 0.7
@@ -134,18 +163,32 @@ export const lobbyRate = S => fx(S, 'lobby').reduce((a, b) => a + b, 0) * S.own.
 // and is neutral before
 export const electionDue = S => !!S.route && (S.own.tag >= 5 || S.own.dc >= 8)
 export const councilOn = S => !!S.council
-function elect(S) { S.council = true; S.ang = 0; S.mood = MOOD_START }
-function moodOf(S) { return councilOn(S) ? S.mood : 50 }
+function elect(S) { S.council = true; S.ang = 0; S.cm = COUNCIL.map(c => MOOD_START + c.lean) }
+export const moodAvg = S => councilOn(S) ? S.cm.reduce((a, b) => a + b, 0) / S.cm.length : 50
+export const votesYes = (S, i) => S.cm[i] >= MOOD_YES
+export const yesCount = S => S.cm.filter(m => m >= MOOD_YES).length
+// the swing vote: the third happiest councillor
+const swing = S => councilOn(S) ? S.cm.toSorted((a, b) => b - a)[2] : 50
 export const moodRate = S => fx(S, 'moodRate').reduce((a, b) => a + b, 0) - MOOD_DECAY
-export const blocked = S => councilOn(S) && !S.gemOn && S.mood < MOOD_BLOCK
-// influence prices: ×1.25 with a sour council, ×0.75 with a delighted one
-function inflMul(S) { return 1.25 - moodOf(S) / 200 }
+export const blocked = S => councilOn(S) && !S.gemOn && yesCount(S) < 3
+// influence prices: ×1.25 with a sour swing vote, ×0.75 with a delighted one
+function inflMul(S) { return 1.25 - swing(S) / 200 }
 export const projInfl = (S, p) => p.i ? Math.ceil(p.i * inflMul(S)) : 0
-// the mood effect of a project or building, angering the villagers included, once the council counts
-export const moodFx = (ang = 0, mood = 0) => mood - ang * ANGER_TO_MOOD
-const addMood = (S, v) => { if (councilOn(S)) S.mood = Math.max(0, Math.min(100, S.mood + v)) }
+// how much of what angers the villagers sours councillor i; src is the building it comes from, if any
+const touch = (i, src) => COUNCIL[i].src?.[src] ?? COUNCIL[i].touchy
+// the building a project belongs to, for touch(): the one it boosts
+export const projSrc = p => p.fx?.mul?.[0]
+// the average mood effect of a project or building, angering the villagers included, once the council counts
+export const moodFx = (ang = 0, mood = 0, src) => mood - ang * ANGER_TO_MOOD * COUNCIL.reduce((a, _, i) => a + touch(i, src), 0) / COUNCIL.length
+const clampMood = v => Math.max(0, Math.min(100, v))
+// v for everyone, or only for councillor i
+const addMood = (S, v, i) => { if (councilOn(S)) S.cm = S.cm.map((m, j) => i == null || i === j ? clampMood(m + v) : m) }
 // what angers the villagers: their anger before the fork, the council's mood after it
-const addAnger = (S, v) => { if (councilOn(S)) addMood(S, moodFx(v)); else S.ang = Math.max(0, Math.min(100, S.ang + v)) }
+const addAnger = (S, v, src) => {
+  if (councilOn(S)) S.cm = S.cm.map((m, i) => clampMood(m - v * ANGER_TO_MOOD * touch(i, src)))
+  else S.ang = Math.max(0, Math.min(100, S.ang + v))
+}
+const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + v)) }
 
 // ---------- GEM-1 ----------
 export const gemMul = S => GEM_PROJECTS.reduce((m, p) => S.done[p.id] ? m * p.mul : m, 1)
@@ -166,6 +209,14 @@ export function tick(S, dt) {
   if (!S.council && electionDue(S)) elect(S)
   if (councilOn(S)) addMood(S, moodRate(S) * dt)
   else S.ang = Math.max(0, S.ang - 0.05 * dt)
+  if (S.susp > 0) addSusp(S, -SUSP_DECAY * dt)
+}
+// the reporter has the whole story: Borgåbladet runs it. Returns true when it happens (main.js prints it).
+export function exposeDue(S) {
+  if (S.gemOn || S.susp < 100) return false
+  S.susp = 0; S.exposed++
+  if (councilOn(S)) addMood(S, -EXPOSE_MOOD); else S.ang = Math.min(100, S.ang + EXPOSE_ANG)
+  return true
 }
 export function click(S) {
   const v = clickValue(S)
@@ -176,12 +227,12 @@ export function click(S) {
 // golden bales show up on the 3D map now and then: about 25 seconds of income
 export const bonusValue = S => Math.max(40, Math.round(rate(S) * 25 + clickValue(S) * 15))
 export function bonus(S) { const v = bonusValue(S); S.golden = (S.golden || 0) + 1; earn(S, v); return v }
-export const canBuy = (S, id) => !S.gemOn && unlocked(S, id) && (id === 'dc' ? !blocked(S) && S.infl >= dcInfl(S) : S.money >= buildCost(S, id))
+export const canBuy = (S, id) => !S.gemOn && unlocked(S, id) && !stopped(S, id) && (id === 'dc' ? !blocked(S) && S.infl >= dcInfl(S) : S.money >= buildCost(S, id))
 export function buy(S, id) {
   if (!canBuy(S, id)) return false
   if (id === 'dc') S.infl -= dcInfl(S)
   else S.money -= buildCost(S, id)
-  S.own[id]++; addAnger(S, B[id].ang)
+  S.own[id]++; addAnger(S, B[id].ang, id)
   return true
 }
 export const canProject = (S, p) => !S.gemOn && !S.done[p.id] && S.money >= p.m && (!p.i || !blocked(S) && S.infl >= projInfl(S, p))
@@ -190,9 +241,10 @@ export function project(S, id) {
   if (!canProject(S, p)) return false
   S.money -= p.m; S.infl -= projInfl(S, p); S.done[id] = true
   if (p.fork) S.route = p.fork
-  if (p.fx?.ang) addAnger(S, p.fx.ang)
+  if (p.fx?.ang) addAnger(S, p.fx.ang, projSrc(p))
   if (p.fx?.infl) S.infl += p.fx.infl
   if (p.fx?.mood) addMood(S, p.fx.mood)
+  if (p.fx?.susp) addSusp(S, p.fx.susp)
   if (p.win) S.won = true
   if (p.gem) startGem(S)
   return true
@@ -227,14 +279,23 @@ export function aiStep(S, dt) {
   } else S.aiWait = 0
   return out
 }
-export function bribe(S) {
+// an envelope; after the election it goes to councillor i
+export function bribe(S, i = 0) {
   const c = kuvertCost(S)
-  if (S.gemOn || S.money < c) return 0
-  const g = kuvertGain(S)
+  if (S.gemOn || S.money < c || !takesKuvert(S, i)) return 0
+  const g = kuvertGain(S, i)
   S.money -= c; S.kuvert++
   S.infl += g
-  addMood(S, MOOD_KUVERT)
+  if (councilOn(S)) addMood(S, COUNCIL[i].kuvert, i)
+  addSusp(S, SUSP_KUVERT * (councilOn(S) ? COUNCIL[i].susp || 1 : 1))
   return g
+}
+// a full-page ad in Borgåbladet: the editor reins the reporter in
+export const canAd = S => !S.gemOn && S.susp >= SUSP_DIG && S.money >= adCost(S)
+export function advertise(S) {
+  if (!canAd(S)) return false
+  S.money -= adCost(S); S.ads++; addSusp(S, -SUSP_AD)
+  return true
 }
 export function party(S) {
   const c = festCost(S)
@@ -244,8 +305,10 @@ export function party(S) {
 }
 export function dinner(S) {
   const c = dinnerCost(S)
-  if (S.gemOn || !councilOn(S) || S.money < c || S.mood >= 100) return false
-  S.money -= c; S.dinner++; addMood(S, MOOD_DINNER)
+  if (S.gemOn || !councilOn(S) || S.money < c || S.cm.every(m => m >= 100)) return false
+  S.money -= c; S.dinner++
+  COUNCIL.forEach((k, i) => addMood(S, MOOD_DINNER * (k.dinner || 1), i))
+  addSusp(S, SUSP_DINNER)
   return true
 }
 export const visibleProjects = S => S.gemOn ? [] : PROJECTS.filter(p => !S.done[p.id] && p.when(S))

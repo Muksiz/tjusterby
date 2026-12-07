@@ -5,9 +5,16 @@ and Sköldvik (Kilpilahti). Click the silage bale to sell hay, buy tractors, tru
 buses, slip brown envelopes to the council for influence, and keep the angry locals at bay with
 sausage parties. Partway down either road comes the municipal election, and after it the villagers
 have no say for four years: their anger is gone, and what used to anger them now sours the council's
-mood instead. The council can't be bought with sausage, only with envelopes and lobster dinners. A sour
-council costs you income and makes its votes dearer, and below 15 % it boycotts you. Either road takes
-about 45 minutes to finish.
+mood instead. Each of the five councillors has a mood and a quirk of their own: Bengt loves envelopes,
+Pirjo lobster, Ulf trains (and hates data centres), Rauno brags about every envelope, and Greta takes
+none. Envelopes go to the councillor you pick; lobster dinners please them all. A councillor below 30 %
+votes no, and without three yes votes nothing that needs influence gets through. A sour council costs
+you income, and the swing vote decides how dear the votes are.
+
+Meanwhile Borgåbladet's reporter digs into the envelopes. Every envelope, dinner and shady deal brings
+her closer, and when she has the whole story the paper runs it: the villagers rage, or after the
+election the whole council turns on you. A full-page ad in Borgåbladet calms her editor down.
+Either road takes about 45 minutes to finish.
 
 Every few minutes a new edition of Borgåbladet comes out, with extra editions for the big moments: a
 headline and short news about what you have done since the last one, letters from annoyed villagers
@@ -33,15 +40,15 @@ The map is a 3D model-railway diorama built with three.js: Borgå with its cathe
 storehouses, the Sköldvik refinery with a flaring stack and a tanker at the pier, forests, fields,
 islands, boats and gulls. Everything you buy shows up on the model: tractors working the fields,
 trucks and buses on the E18 (which climbs over the railway on a bridge), Östbanan being laid track by
-track, trains stopping at Tjusterby C, and finally the airport with a plane flying circuits over the
+track, trains stopping at Borgå station and Tjusterby C, and finally the airport with a plane flying circuits over the
 board. On the Googol road, data centres rise out of the forest instead, and once GEM-1 is on, a steel
 front of paperclips spreads across the board, giant paperclips pop up behind it, traffic stops, and
-at the end the data centres sink and one huge paperclip rises in their place. Day turns to night
-and the windows light up.
+at the end the data centres sink and one huge paperclip rises in their place. At night the windows
+light up.
 
 On the map: drag to pan, right-drag to rotate, scroll to zoom, double-click to zoom in on a spot.
 Click silage bales to sell hay, click a vehicle to follow it, and look out for golden bales.
-The tool buttons reset the view, switch the day cycle off and toggle between high and fast graphics.
+The tool buttons reset the view and switch between day and night.
 
 The map is drawn from OpenStreetMap data (© OpenStreetMap contributors, ODbL), 44 board units per km:
 the real coastline and archipelago, lakes, rivers, farmland and main roads from

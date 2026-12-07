@@ -28,13 +28,17 @@ Three layers, with data flowing one way:
    anything the simulator needs must stay in this file.
    - `BUILD` is the buildings; `PROJECTS` the one-off upgrades, each with a `when(S)` visibility test
      and an `fx` object (`mul`, `click`, `ang`, `infl`, `kuvert`, `lobby`, `clickPct`, `mood`,
-     `moodRate`; see the comment above `PROJECTS`). A project with `fork` picks the route (`S.route`:
-     `ostbanan` or `googol`). Project descriptions (`d`) leave out anger and mood effects: `desc()` in
+     `moodRate`, `susp`; see the comment above `PROJECTS`). A project with `fork` picks the route (`S.route`:
+     `ostbanan` or `googol`). Project descriptions (`d`) leave out anger, mood and suspicion effects: `desc()` in
      `main.js` appends them.
    - Two phases: before the municipal election (`electionDue`, `S.council`) the villagers' anger
      (`S.ang`) costs income and sausage parties lower it. After it, anger is gone and every `ang` effect
-     lowers the council's mood (`S.mood`) instead; envelopes and lobster dinners raise it, and it
-     scales income, influence prices and envelope yield (`incomeFactor`, `projInfl`, `dcInfl`, `kuvertGain`).
+     lowers the five councillors' moods (`S.cm`, traits in `COUNCIL`) instead. An envelope goes to one
+     councillor, a lobster dinner to all. The average mood scales income (`incomeFactor`), the swing vote
+     (third happiest) sets influence prices, and with fewer than three yes votes (`MOOD_YES`) nothing that
+     needs influence goes through (`blocked`).
+   - Suspicion (`S.susp`): envelopes, dinners and shady projects raise it, ads in Borgåbladet (`advertise`)
+     lower it, and at 100 `exposeDue` runs the exposé (anger, or every councillor's mood).
    - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with
      `note(S.paper, …)` as they happen and calls `publish()` every few minutes (and for extra editions);
      `publish` turns `S.paper.since` and the state into an edition object, which `main.js` draws.

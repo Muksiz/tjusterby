@@ -95,7 +95,7 @@ for e in els:
     if tags(e).get('natural') == 'water':
         lakes += [p for p in area_geoms(e) if p.area > 60 or tags(e).get('water') == 'river']
 water = unary_union([sea] + lakes).intersection(CLIP)
-# drop channels narrower than ~4 units (rivers are drawn from their centre lines), tiny islets and ponds
+# drop channels narrower than ~4 units (rivers are drawn from their centre lines), small islets and ponds
 water = water.buffer(-2, join_style='round').buffer(2, join_style='round')
 def tidy(poly, min_hole, min_area):
     out = []
@@ -103,7 +103,7 @@ def tidy(poly, min_hole, min_area):
         if p.area < min_area: continue
         out.append(Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area >= min_hole]))
     return unary_union(out)
-water = tidy(water, 35, 50).simplify(.9, preserve_topology=True)
+water = tidy(water, 250, 50).simplify(.9, preserve_topology=True)
 
 # ---------- land use ----------
 def landuse(kind, near=None):
@@ -169,8 +169,8 @@ ROADS = {
     'r1': chain(ways(named('Tjusterbyvägen'))),
     # 148 to Sköldvik
     'r2': chain(ways(lambda t: t.get('ref') == '148')),
-    # Pellingevägen east (1552)
-    'r3': chain(ways(lambda t: t.get('ref') == '1552' and (t.get('name:sv') or '') != 'Strandgatan')),
+    # Pellingevägen east (1552), from the Mannerheimgatan bridge through Fredsgatan (partly without a ref)
+    'r3': chain(ways(lambda t: t.get('ref') == '1552' or (t.get('highway') and (t.get('name:sv') or t.get('name')) == 'Fredsgatan'))),
     # Lovisavägen (170) north-east
     'r4': chain(ways(lambda t: t.get('ref') == '170' and (t.get('name:sv') or '') == 'Lovisavägen')),
     # Kungsvägen from Tjusterby to Borgå

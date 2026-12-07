@@ -88,12 +88,11 @@ function paintGround(L, extras) {
   }
   // Tjusterby village green and yards
   g.fillStyle = 'rgba(170,196,110,.6)'; g.beginPath(); g.ellipse(TJ[0] + 4, TJ[1], 46, 30, 0, 0, 7); g.fill()
-  // 5. gravel shoulders under roads and railway
+  // 5. gravel shoulders under roads (Östbanan brings its own ballast when it is built)
   g.lineCap = 'round'; g.lineJoin = 'round'
   for (const r of L.roads) {
     g.strokeStyle = 'rgba(120,112,88,.55)'; g.lineWidth = r.w + 3; poly(r.line, false); g.stroke()
   }
-  g.strokeStyle = 'rgba(130,120,100,.5)'; g.lineWidth = 9; poly(L.railLine, false); g.stroke()
   // 6. surf on the shore (shows through the water)
   g.restore()
   // 7. grain

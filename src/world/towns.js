@@ -63,7 +63,18 @@ function wallMat(kind) {
 class Builder {
   constructor(L) { this.L = L; this.list = []; this.occ = [] }
   free(x, z, rad) { return !this.occ.some(([ox, oz, or]) => Math.hypot(ox - x, oz - z) < (or + rad) * .9) }
+  // every corner and edge midpoint of the footprint on dry land, clear of the rivers, roads and Östbanan
+  dry(x, z, w, d, a = 0) {
+    const c = Math.cos(a), s = Math.sin(a), L = this.L
+    for (const u of [-.5, 0, .5]) for (const v of [-.5, 0, .5]) {
+      const px = x + u * w * c + v * d * s, pz = z - u * w * s + v * d * c // as rotation.y = a turns it
+      if (L.isWater(px, pz) || L.sdf(px, pz) < 1.5 || L.riverD(px, pz) < 7 || L.height(px, pz) < .3 || L.railD(px, pz) < 6.5 || L.roadD(px, pz) < .5) return false
+    }
+    return true
+  }
+  // returns null (and builds nothing) where the house would stand in the water
   add(b) {
+    if (!this.dry(b.x, b.z, b.w, b.d, b.a)) return null
     const g = this.L.height(b.x, b.z)
     b.y = g
     this.list.push(b)
@@ -266,8 +277,10 @@ export function buildTowns(L, scene, emit) {
   }
   // the red shore storehouses
   for (let z = 48; z < 118; z += 8.4) {
-    const x = riverX(z) + 9.5
-    if (L.railD(x, z) < 8 || L.roadD(x, z) < 4) continue
+    // the first dry spot east of the river, right on the bank
+    let x = riverX(z) + 6
+    while (x < riverX(z) + 40 && !B.dry(x, z, 6.4, 8.6)) x += 1
+    if (!B.dry(x, z, 6.4, 8.6) || L.railD(x, z) < 8 || L.roadD(x, z) < 4) continue
     B.add({ kind: 'red', x, z, w: 6.4, d: 8.6, h: 5.4, a: r.range(-.06, .06), wall: 0xffffff, roof: r.pick([0x4a4645, 0x5a3a32, 0x3f4446]), rh: 4.2 })
   }
   // modern Borgå: houses, apartment blocks, shops
