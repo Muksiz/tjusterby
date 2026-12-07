@@ -226,9 +226,14 @@ const clampMood = v => Math.max(0, Math.min(100, v))
 // v for everyone, or only for councillor i
 const addMood = (S, v, i) => { if (councilOn(S)) S.cm = S.cm.map((m, j) => i == null || i === j ? clampMood(m + v) : m) }
 // what angers the villagers: their anger before the fork, the council's mood after it
+// Before the election the villagers hold a grudge: anger doesn't fade by itself (only sausage parties and the like
+// help) and everything angers them ANGER_PRE times as much, so a player who buys on and on gets the E18 blockade.
+// The data-centre route keeps its old anger (fading, ×1) for now.
+const ANGER_PRE = 1.6, ANGER_FADE = .05
+const grudge = S => S.route !== 'googol'
 const addAnger = (S, v, src) => {
   if (councilOn(S)) S.cm = S.cm.map((m, i) => clampMood(m - v * ANGER_TO_MOOD * touch(i, src)))
-  else S.ang = Math.max(0, Math.min(100, S.ang + v))
+  else S.ang = Math.max(0, Math.min(100, S.ang + (v > 0 && grudge(S) ? v * ANGER_PRE : v)))
 }
 const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + v)) }
 
@@ -251,7 +256,7 @@ export function tick(S, dt) {
   S.infl += lobbyRate(S) * dt
   if (!S.council && electionDue(S)) elect(S)
   if (councilOn(S)) addMood(S, moodRate(S) * dt)
-  else S.ang = Math.max(0, S.ang - 0.05 * dt)
+  else if (!grudge(S)) S.ang = Math.max(0, S.ang - ANGER_FADE * dt)
   if (S.susp > 0) addSusp(S, -SUSP_DECAY * dt)
 }
 // the reporter has the whole story: Borgåbladet runs it. Returns true when it happens (main.js prints it).

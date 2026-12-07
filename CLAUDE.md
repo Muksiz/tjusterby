@@ -32,7 +32,8 @@ Three layers, with data flowing one way:
      `ostbanan` or `googol`). Project descriptions (`d`) leave out anger, mood and suspicion effects: `desc()` in
      `main.js` appends them.
    - Two phases: before the municipal election (`electionDue`, `S.council`) the villagers' anger
-     (`S.ang`) costs income and sausage parties lower it. After it, anger is gone and every `ang` effect
+     (`S.ang`) costs income and sausage parties lower it; it never fades by itself and counts `ANGER_PRE` (1.6) times
+     (except on the Googol route, which keeps the old fading ×1 anger). After it, anger is gone and every `ang` effect
      lowers the five councillors' moods (`S.cm`, traits in `COUNCIL`) instead. An envelope goes to one
      councillor, a lobster dinner to all. The average mood scales income (`incomeFactor`), the swing vote
      (third happiest) sets influence prices, and with fewer than three yes votes (`MOOD_YES`) nothing that
