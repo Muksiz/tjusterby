@@ -26,10 +26,48 @@ function updateRisers(list, dt) {
 }
 
 // ---------- data centre ----------
-const ledMat = new THREE.MeshStandardMaterial({ color: 0x0f3020, emissive: 0x3ee08f, emissiveIntensity: 1.5 })
 const ledMat2 = new THREE.MeshStandardMaterial({ color: 0x0f2030, emissive: 0x59b8ff, emissiveIntensity: 1.5 })
-const dcLogo = signTexture('TJUSTERBY CLOUD', { w: 512, h: 96, bg: '#1d2a33', fg: '#7ff0b8', font: '700 54px Rubik, sans-serif' })
-function dataCentre() {
+// GOOGOL on the side of every data centre: letters that stand a little out from the wall, each in its own colour
+// (blue, red, yellow, blue, green, red). Drawn from arcs and bars, 2 units high (y −1…1), extruded `depth` along +z.
+const dcLogoGeo = (() => {
+  const ring = (a0, a1, R = 1, r = .58) => {
+    const s = new THREE.Shape()
+    s.absarc(0, 0, R, a0, a1, false)
+    s.absarc(0, 0, r, a1, a0, true)
+    return s
+  }
+  const rect = (x0, y0, x1, y1) => new THREE.Shape([new THREE.Vector2(x0, y0), new THREE.Vector2(x1, y0), new THREE.Vector2(x1, y1), new THREE.Vector2(x0, y1)])
+  // each letter: its shapes (x from 0) and width
+  const O = { shapes: [ring(0, Math.PI * 2)], w: 2 }
+  const G = { shapes: [ring(.75, Math.PI * 2), rect(.1, -.2, 1, .2)], w: 2 }
+  const L = { shapes: [rect(-1, -1, -.58, 1), rect(-1, -1, .3, -.6)], w: 1.3, x: 1 }
+  const letters = [[G, 0x4285f4], [O, 0xea4335], [O, 0xfbbc05], [G, 0x4285f4], [O, 0x34a853], [L, 0xea4335]]
+  const gap = .3, depth = .35, width = letters.reduce((w, [l]) => w + l.w, 0) + gap * (letters.length - 1)
+  const parts = []
+  let x = -width / 2
+  for (const [l, color] of letters) {
+    const geo = new THREE.ExtrudeGeometry(l.shapes, { depth, bevelEnabled: false, curveSegments: 10 })
+    parts.push(part(geo, color, { x: x + (l.x ?? l.w / 2) }))
+    x += l.w + gap
+  }
+  return merge(parts)
+})()
+// Microslop's logo: four raised squares (red, green, blue, yellow) and the name painted on the wall beside them
+const msSquares = merge([[0xf25022, -1, 1], [0x7fba00, 1, 1], [0x00a4ef, -1, -1], [0xffb900, 1, -1]].map(([c, sx, sy]) =>
+  part(new THREE.BoxGeometry(.95, .95, .35), c, { x: sx * .525, y: sy * .525, z: .175 })))
+// drawn on first use, when Rubik has long since loaded
+let msNameTex = null
+const msName = () => msNameTex ??= (() => {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128
+  const g = cv.getContext('2d')
+  g.fillStyle = '#5e6266'; g.font = '600 92px Rubik, sans-serif'; g.textBaseline = 'middle'
+  g.fillText('Microslop', 8, 68)
+  const t = new THREE.CanvasTexture(cv)
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+  return t
+})()
+// brand: 'googol' or 'microslop' (the sign on the front; the building is the same)
+function dataCentre(brand = 'googol') {
   const g = new THREE.Group()
   const wall = 0xd9dee2, dark = 0x8a949b, roof = 0xb8c0c5
   const body = [
@@ -45,7 +83,6 @@ function dataCentre() {
     part(box(9, .4, 7), 0x9a9a95, { x: 19, y: -.2, z: -8 }),
     part(box(2.4, 3, 2.4), 0x6f7a80, { x: 17, y: 0, z: -9 }), part(box(2.4, 3, 2.4), 0x6f7a80, { x: 21, y: 0, z: -9 }),
     part(box(.25, 7, .25), 0x8d9396, { x: 16, y: 0, z: -5 }), part(box(.25, 7, .25), 0x8d9396, { x: 22, y: 0, z: -5 }), part(box(6.3, .25, .25), 0x8d9396, { x: 19, y: 6.8, z: -5 }),
-    part(box(1, .3, 1), 0x444444, { x: 0, y: 3.2, z: 13.1, sx: 4 }),
   ]
   g.add(mesh(merge(body), MAT.vc))
   const fanGeo = merge([part(box(3.2, .12, .5), 0x2a2e31), part(box(.5, .12, 3.2), 0x2a2e31)])
@@ -55,11 +92,21 @@ function dataCentre() {
     f.position.set(x, 8.75, 5 + s * 4)
     g.add(f); fans.push(f)
   }
-  const led = new THREE.Mesh(new THREE.BoxGeometry(28, .35, .12), ledMat); led.position.set(0, 1.6, 13.06)
   const led2 = new THREE.Mesh(new THREE.BoxGeometry(20, .3, .12), ledMat2); led2.position.set(3, 1.6, -4.94)
-  const logo = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), new THREE.MeshStandardMaterial({ map: dcLogo, emissive: 0xffffff, emissiveMap: dcLogo, emissiveIntensity: .35 }))
-  logo.position.set(-6, 4.4, 13.08)
-  g.add(led, led2, logo)
+  g.add(led2)
+  if (brand === 'microslop') {
+    const sq = mesh(msSquares, MAT.vcShiny)
+    sq.scale.setScalar(1.1)
+    sq.position.set(-12, 4.4, 13.02)
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 2.4), new THREE.MeshStandardMaterial({ map: msName(), transparent: true, roughness: .6 }))
+    name.position.set(-5.4, 4.35, 13.04)
+    g.add(sq, name)
+  } else {
+    const logo = mesh(dcLogoGeo, MAT.vcShiny)
+    logo.scale.setScalar(1.1)
+    logo.position.set(-6, 4.4, 13.02)
+    g.add(logo)
+  }
   g.userData.fans = fans
   return g
 }
@@ -355,8 +402,10 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   function setDC(n) {
     n = Math.min(n, DC_SPOTS.length)
     while (dcs.length < n) {
-      const [x, z, a] = DC_SPOTS[dcs.length], d = dataCentre()
-      d.userData.kind = 'dc'
+      // every third one is Microslop's: Googol rents out the space it doesn't need
+      const brand = dcs.length % 3 === 2 ? 'microslop' : 'googol'
+      const [x, z, a] = DC_SPOTS[dcs.length], d = dataCentre(brand)
+      d.userData.kind = 'dc'; d.userData.brand = brand
       at(d, x, z, a)
       if (W.ready) { riser(d); risers.push(d); emit.burst(x, L.height(x, z) + 2, z, 40, { color: 0xa88a62, size: 6, grow: 14, life: 2.4, rise: 2, speed: 14 }) }
       dcs.push(d)
@@ -521,7 +570,6 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     update(t, dt, night, still) {
       updateRisers(risers, dt)
       for (const d of dcs) for (const f of d.userData.fans) f.rotation.y += dt * 9
-      ledMat.emissiveIntensity = 1.2 + Math.sin(t * 9) * .4 + night * 1.5
       ledMat2.emissiveIntensity = 1.2 + Math.sin(t * 7 + 1) * .4 + night * 1.5
       for (const p of people) if (p.p.visible && !still) {
         p.p.position.y = p.y + Math.max(0, Math.sin(t * 6 + p.ph)) * .7
