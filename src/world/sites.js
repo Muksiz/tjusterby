@@ -208,7 +208,7 @@ function slab(w, d, h, { x = 0, y = 0, z = 0, band = 0xf2f2ee } = {}) {
 }
 const glass = (w, d, h, x = 0, z = 0, y = 0) => { const m = new THREE.Mesh(box(w, h, d), towerGlass); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m }
 function towerModel(k) {
-  const g = new THREE.Group(), lamp = h => { const l = new THREE.Mesh(new THREE.BoxGeometry(.8, .8, .8), MAT.red); l.position.y = h; g.add(l) }
+  const g = new THREE.Group(), lamp = (h, x = 0) => { const l = new THREE.Mesh(new THREE.BoxGeometry(.8, .8, .8), MAT.red); l.position.set(x, h, 0); g.add(l) }
   if (k === 0) {
     // Kreppelby Tower: a plain glass box, 22 floors
     g.add(glass(9, 9, 70), mesh(merge([...slab(9, 9, 70), part(box(4, 3, 4), 0x9aa3a8, { y: 70.8 })])))
@@ -217,7 +217,7 @@ function towerModel(k) {
     // Jackarby Trade Center: two towers
     for (const x of [-6.5, 6.5]) g.add(glass(8, 8, 84, x), mesh(merge(slab(8, 8, 84, { x }))))
     g.add(mesh(merge([part(box(.3, 9, .3), 0x777777, { x: -6.5, y: 84.8 })])))
-    lamp(93.6)
+    lamp(94.2, -6.5) // on top of the antenna, which stands on the west tower
   } else if (k === 2) {
     // Kreppelby Heights: stepped, with a golden crown
     g.add(glass(12, 10, 52), glass(9, 8, 26, 0, 0, 52), mesh(merge([...slab(12, 10, 52, { band: 0xe9dcc4 }), ...slab(9, 8, 26, { y: 52, band: 0xe9dcc4 }), part(cone(4.6, 9, 4), 0xe4b45c, { y: 78.8, ry: Math.PI / 4 })])))
