@@ -202,8 +202,9 @@ function refinery(L, scene, emit) {
   const chim = mesh(merge([part(cyl(1.6, 2.2, 28, 12), 0xd9dcdc), part(cyl(1.65, 1.65, 2, 12), 0xd63f2e, { y: 22 }), part(cyl(1.65, 1.65, 2, 12), 0xd63f2e, { y: 26 })]), MAT.vcShiny)
   chim.position.set(cx, cy, cz)
   scene.add(chim)
-  emit.add({ x: cx, y: cy + 28.5, z: cz, rate: 2.2, size: 8, grow: 26, life: 7, color: 0xe8ebec, rise: 5, drift: 2.5 })
-  emit.add({ x: 301, y: y0 + 36.5, z: 511, rate: .7, size: 4, grow: 14, life: 4, color: 0xf4f6f6, rise: 4, drift: 2 })
+  const smokes = []
+  smokes.push(emit.add({ x: cx, y: cy + 28.5, z: cz, rate: 2.2, size: 8, grow: 26, life: 7, color: 0xe8ebec, rise: 5, drift: 2.5 }))
+  smokes.push(emit.add({ x: 301, y: y0 + 36.5, z: 511, rate: .7, size: 4, grow: 14, life: 4, color: 0xf4f6f6, rise: 4, drift: 2 }))
   // harbour: pier and tanker ship
   const pier = mesh(merge([part(box(44, 1, 4), 0xb8b2a5), ...[0, 1, 2, 3, 4].map(k => part(box(1, 4, 1), 0x6f6a5f, { x: -20 + k * 10, y: -3.5 }))]))
   pier.position.set(362, 1, 555); pier.rotation.y = -.29
@@ -220,7 +221,7 @@ function refinery(L, scene, emit) {
   ]), MAT.vcShiny)
   ship.position.set(398, 0, 578); ship.rotation.y = -.29
   scene.add(ship)
-  emit.add({ x: 398 - 24 * Math.cos(.29), y: 15.5, z: 578 + 24 * Math.sin(.29) * -1, rate: .5, size: 3.5, grow: 10, life: 5, color: 0x9ea4a7, rise: 3, drift: 3 })
+  smokes.push(emit.add({ x: 398 - 24 * Math.cos(.29), y: 15.5, z: 578 + 24 * Math.sin(.29) * -1, rate: .5, size: 3.5, grow: 10, life: 5, color: 0x9ea4a7, rise: 3, drift: 3 }))
   const signN = signMesh('SKÖLDVIK\nOIL REFINERY', 18, 6, { w: 384, h: 128, bg: '#1f4b7a', fg: '#fff', font: '700 44px Rubik, sans-serif' })
   signN.position.set(252, L.height(252, 572) + 4.5, 576); signN.rotation.y = .1
   const post = mesh(merge([part(box(.5, 4, .5), 0x555555, { x: -6 }), part(box(.5, 4, .5), 0x555555, { x: 6 })]))
@@ -228,7 +229,11 @@ function refinery(L, scene, emit) {
   scene.add(signN, post)
   return {
     ship,
-    update(t, night) {
+    // off: the refinery has been turned into paperclips, nothing burns or smokes
+    update(t, night, off = false) {
+      flame.visible = flameIn.visible = !off
+      for (const s of smokes) s.on = !off
+      if (off) { glow.intensity = 0; return }
       const f = .85 + Math.sin(t * 23) * .08 + Math.sin(t * 13.7) * .07
       flame.scale.set(1 + Math.sin(t * 17) * .08, f, 1 + Math.cos(t * 19) * .08)
       flameIn.scale.set(1, f * 1.05, 1)

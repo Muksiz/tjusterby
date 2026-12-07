@@ -503,6 +503,11 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       return p
     },
     beacon,
+    // the end of the bad ending: the data centres sink into the ground (k: 0 … 1)
+    sinkDCs(k) {
+      for (const d of dcs) { d.scale.y = Math.max(.001, 1 - k); d.visible = k < 1 }
+      for (const e of dcEmit) e.on = k < .2
+    },
     update(t, dt, night, still) {
       updateRisers(risers, dt)
       for (const d of dcs) for (const f of d.userData.fans) f.rotation.y += dt * 9

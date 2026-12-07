@@ -17,6 +17,7 @@ import { buildVehicles } from './vehicles.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
+import { buildGem, gemifyScene, STAGE_VIEW } from './gem.js'
 import { NIGHT_MATS } from './kit.js'
 
 // Tilt-shift: blur grows away from a horizontal band, like a photo of a model.
@@ -118,6 +119,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const boats = buildBoats(L, scene)
   const gulls = buildGulls(scene)
   const overlay = buildOverlay(container, L)
+  const gem = buildGem(L, scene, emit, { low: quality === 'low' })
+  gemifyScene(scene)
 
   // ---------- post-processing ----------
   let composer = null, tiltH = null, tiltV = null
@@ -274,7 +277,8 @@ export async function createWorld(container, hooks, opts = {}) {
   }
 
   // ---------- state sync ----------
-  const state = { dc: 0, rail: false, railP: 0, station: false, air: null }
+  const state = { dc: 0, rail: false, railP: 0, station: false, air: null, end: null }
+  let frozen = false, endAnim = null
   let railAnim = null
   const shown = {}
   function sync(G) {
@@ -308,12 +312,24 @@ export async function createWorld(container, hooks, opts = {}) {
       }
       shown[k] = !!G[k]
     }
+    // GEM-1: the paperclip front, frozen traffic once the board is gone, the end
+    const gst = G.gem ?? null
+    if (gst !== gem.stage) {
+      gem.set(gst, !G.animate || reduce)
+      const v = gst === -1 ? [440, 110, 330] : STAGE_VIEW[gst]
+      if (v && G.animate && !reduce) flyTo(view(v[0], v[1], v[2], gst >= 4 ? .8 : .88, 0), 2.6)
+    }
+    frozen = gst != null && gst >= 5
+    container.classList.toggle('gemworld', frozen)
+    if (G.end === 'done') { gem.show(true); sites.sinkDCs(1) }
+    if (!G.end && state.end) { gem.show(false); endAnim = null }
+    state.end = G.end
     if (G.dc > state.dc && G.animate) { const [x, z] = DC_SPOTS[Math.min(G.dc, DC_SPOTS.length) - 1]; sites.beacon(x, z, 0x3ee08f) }
     state.dc = G.dc
   }
 
   // ---------- loop ----------
-  let last = performance.now(), t = 0, frames = 0, hoverAcc = 0, fpsT = performance.now()
+  let last = performance.now(), t = 0, wt = 0, frames = 0, hoverAcc = 0, patchAcc = 0, fpsT = performance.now()
   function frame(now) {
     const dt = Math.min(.1, (now - last) / 1000)
     last = now
@@ -321,7 +337,13 @@ export async function createWorld(container, hooks, opts = {}) {
     if (cycle && !reduce) tod = (tod + dt / 420) % 1
     renderer.info.reset()
     applyTime()
-    wind.value = t
+    // world time stops when everything has become paperclips
+    if (!frozen) wt += dt
+    wind.value = wt
+    patchAcc += dt
+    if (patchAcc > 1.5) { patchAcc = 0; gemifyScene(scene) }
+    gem.update(dt, reduce)
+    if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     if (railAnim) {
       railAnim.t += dt
       state.railP = Math.min(1, railAnim.t / railAnim.dur)
@@ -330,12 +352,12 @@ export async function createWorld(container, hooks, opts = {}) {
       if (Math.random() < dt * 30) emit.puff(f.x, f.y + 1, f.z, { color: 0xa88a62, size: 4, grow: 10, life: 1.8, rise: 2, drift: 3 })
       if (state.railP >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
-    vehicles.update(t, dt, reduce)
+    vehicles.update(wt, frozen ? 0 : dt, reduce)
     bales.update(dt)
     terrain.update(t)
-    towns.ref.update(t, night)
+    towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3)
     sites.update(t, dt, night, reduce)
-    if (!reduce) { boats(t); gulls(t) }
+    if (!reduce && !frozen) { boats(wt); gulls(wt) }
     emit.update(dt, reduce)
     // camera
     if (fly) {
@@ -411,9 +433,20 @@ export async function createWorld(container, hooks, opts = {}) {
       state.air = 'done'
       if (!reduce) { follow = vehicles.plane.obj; hooks.onFollow?.('flyg') }
     },
+    // the bad ending: the camera pulls back, the data centres sink and a giant paperclip rises
+    endGem() {
+      follow = null; hooks.onFollow?.(null)
+      flyTo(view(440, 130, 520, .92, 0), 2.4)
+      endAnim = { t: 0 }
+      gem.rise(reduce ? .1 : 5.5)
+      return new Promise(res => setTimeout(res, reduce ? 300 : 6500))
+    },
     project(id) {
       if (id === 'p_ostbanan') return
-      const at = { p_lastbil: SITES.depot, p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_dc: DC_SPOTS[0], p_press: [300, 214], p_turbo: [300, 214] }[id]
+      const at = {
+        p_lastbil: SITES.depot, p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: [300, 214], p_turbo: [300, 214],
+        p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station,
+      }[id]
       if (at) sites.beacon(at[0], at[1])
     },
   }

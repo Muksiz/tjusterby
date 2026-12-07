@@ -1,6 +1,7 @@
 /* VOICE   occasion: a quick, cheeky incremental tycoon game
    IDEA    a ledger panel beside a living model-railway map of Tjusterby, Borgå and Sköldvik
-   PICTURE a 3D model railway diorama on a pine-green table, filling up with tractors, trucks on the E18, buses, servers, trains, then the airport
+   PICTURE a 3D model railway diorama on a pine-green table, filling up with tractors, trucks on the E18, buses, then trains and the airport,
+           or Googol's servers and a steel tide of paperclips (the GEM-1 panel turns to steel and monospace)
    COLOUR  pine-green table, map's own field and sea colours, manila envelope gold for money, alarm red for anger
    TYPE    Alfa Slab One for title and the big money figure, Rubik for everything else
    LAYOUT  laptop: 400px ledger left, map fills the rest; phone: map band on top, ledger scrolls below */
@@ -74,7 +75,7 @@ h1,h2,p{margin:0}
 @keyframes appear{from{opacity:0;transform:translateY(6px)}}
 .pt b{display:block;font-size:15px}
 .pt span{font-size:13px;color:#4f5e57}
-.pc{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.pc{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
 .cost{font-weight:700;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cost.infl{font-size:13px;color:#8a6420}
 .row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;text-align:left;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:8px 12px 8px 8px;margin-bottom:6px;min-height:56px}
@@ -104,6 +105,7 @@ h1,h2,p{margin:0}
 .lb3.isl{font:italic 500 13px Rubik,sans-serif}
 .lb3.sea{font:italic 500 17px Rubik,sans-serif;color:#e3f4f8;text-shadow:0 1px 3px rgba(0,40,60,.6)}
 .lb3.dir{font:600 13px Rubik,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.gemworld .lb3{text-decoration:line-through;text-decoration-thickness:2px;opacity:.55!important}
 .pop3{position:absolute;left:0;top:0;translate:-50% -100%;font:700 16px Rubik,sans-serif;color:#fff7d6;white-space:nowrap;text-shadow:0 0 3px #16221d,0 1px 2px #16221d,0 0 8px rgba(22,34,29,.6);will-change:transform,opacity}
 .pop3.big{font-size:24px}
 .pop3.gold{color:#ffd35a}
@@ -144,12 +146,66 @@ h1,h2,p{margin:0}
 .dl{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#5a6a62;padding:5px 0;border-bottom:1px solid var(--ink);margin-bottom:14px}
 .paper h2{font:400 clamp(24px,4.5vw,32px)/1.1 "Alfa Slab One",Georgia,serif;text-wrap:balance;margin-bottom:10px}
 .paper p{font-size:17px;margin-bottom:14px}
-.stamp{position:absolute;right:20px;top:84px;transform:rotate(-12deg);border:3px solid #279356;color:#279356;font:400 22px "Alfa Slab One",Georgia,serif;padding:2px 10px;border-radius:6px;opacity:.85;pointer-events:none}
+.stamp{display:inline-block;margin:2px 0 10px;transform:rotate(-3deg);border:3px solid #279356;color:#279356;font:400 22px "Alfa Slab One",Georgia,serif;padding:2px 10px;border-radius:6px;opacity:.85;pointer-events:none}
 .score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}
 .score div{background:#f0eee6;border-radius:8px;padding:6px 10px;font-size:13px;color:#5a6a62}
 .score b{display:block;font-size:17px;color:var(--ink);white-space:nowrap}
 .btn{background:var(--env);color:#2b1d05;border:0;border-radius:12px;min-height:50px;font-weight:700;font-size:16px;box-shadow:0 3px 0 var(--envd)}
 .btn.ghost{background:#e9ece9;color:var(--ink);box-shadow:none}
+
+/* the fork: Östbanan or Googol */
+.fnote{font-size:14px;color:var(--mut);margin-bottom:8px}
+.fork{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border-radius:14px;padding:10px 12px 12px;border:2px solid;animation:appear .4s ease-out}
+.fcard b{font-size:16px;line-height:1.15}
+.fcard .fd{font-size:13px;line-height:1.35}
+.fcard .fi{width:36px;height:36px;border-radius:10px;background:#fff;display:grid;place-items:center}
+.fcard .fi svg{width:28px;height:28px}
+.fcard .fc{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:auto;padding-top:4px}
+.fcard .fa{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;margin-top:4px}
+.fcard.ostbanan{background:#eaf7ef;color:#123b25;border-color:var(--ok)}
+.fcard.ostbanan .fa{background:var(--ok);color:#fff}
+.fcard.googol{background:#eef1f4;color:#1f2a33;border-color:#8a96a2}
+.fcard.googol .fa{background:#4b5a66;color:#fff}
+.fcard .cost.infl{color:#8a6420}
+.fcard.armed{box-shadow:0 0 0 3px #fff}
+.fcard.armed .fa{background:var(--red)}
+.fcard:disabled{opacity:.55;cursor:not-allowed}
+.gs.q{border-style:solid;border-color:var(--env)}
+.gs.q svg{opacity:.9}
+.dcnote{margin-top:8px;font-size:13px;color:var(--mut);background:rgba(255,255,255,.05);border-radius:10px;padding:7px 10px}
+.dcnote[hidden],#plugwrap[hidden],#pol[hidden]{display:none}
+.proj.gemp{border-color:#8a96a2;background:#eef1f4}
+.proj.gemp:disabled{background:rgba(138,150,162,.14);border-color:rgba(138,150,162,.6)}
+
+/* GEM-1 has taken over: the ledger turns to steel */
+body.gem{--pine:#1b2026;--pine2:#242b33;--line:#3a4550;--mut:#a7b3bf;--env:#c9d3dc;--envd:#7d8a96;background:var(--pine)}
+body.gem .panel{background:linear-gradient(#232a32,#181d23)}
+body.gem .head h1{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;font-weight:700;letter-spacing:.06em}
+body.gem .rate{color:#9fd8ff}
+body.gem .money{font-size:clamp(22px,2.3vw,30px);white-space:normal}
+body.gem #bale{background:radial-gradient(circle at 50% 60%,rgba(159,216,255,.25),transparent 70%)}
+body.gem .bar i{background:#9fd8ff}
+body.gem .news{background:rgba(20,26,32,.94)}
+body.gem .news li{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;font-size:13px}
+body.gem .news li:first-child{font-size:14px;color:#dff2ff}
+body.gem .mapbox{background:#1b2026}
+.proj.ai{border-color:#9fd8ff;background:#f2f7fb}
+.proj.ai:disabled{background:rgba(159,216,255,.08);border-color:rgba(159,216,255,.4);color:#dbe6ee}
+.proj.ai .cost.infl{color:#2a6d99}
+.proj.ai:disabled .cost.infl{color:var(--mut)}
+.proj.ai.final{border-color:#ff5a45}
+.aiw{display:block;font-style:normal;font-size:12px;font-weight:600;margin-top:3px;color:#2a6d99;font-family:ui-monospace,Menlo,Consolas,monospace}
+.proj.ai:disabled .aiw{color:#9fd8ff}
+.plug{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#c8312a;color:#fff;border:0;border-radius:12px;padding:10px 14px;box-shadow:0 3px 0 #7a1712}
+.plug span{font-size:13px;opacity:.85}
+.plug.nope{animation:nope .4s}
+@keyframes nope{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.paper.report{background:#eef1f4;font-family:Rubik,sans-serif}
+.paper.report .mast{font:700 clamp(22px,4.6vw,30px)/1.1 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;letter-spacing:.04em}
+.paper.report .score div{background:#dfe4e9}
+.stamp.bad{border-color:#c8312a;color:#c8312a}
+.tipline{font-weight:600;color:#2a6d99}
 
 @media(max-width:820px){
   body{height:auto}
@@ -162,5 +218,6 @@ h1,h2,p{margin:0}
   .lb3.big{font-size:19px}
   .lb3.dir,.lb3.v{display:none}
   .score{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fork{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
