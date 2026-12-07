@@ -98,6 +98,25 @@ export function buildLand() {
   for (const r of riverLines) stamp(river, dense(r.line), 60, -r.narrow)
 
   const roads = ROAD_DEFS.map(r => ({ ...r, line: clipToBoard(sampleCurve(r.pts, 1.5), -4) }))
+  // a road that ends close to another one is carried on to meet it (to the edge of the E18, the middle of others)
+  const onBoard = ([x, z]) => x > BOARD.x0 + 3 && x < BOARD.x1 - 3 && z > BOARD.z0 + 3 && z < BOARD.z1 - 3
+  for (const r of roads) for (const end of [0, 1]) {
+    if (r.kind === 'e18') continue
+    const P = r.line, p = end ? P[P.length - 1] : P[0]
+    if (!onBoard(p)) continue
+    let best = null, bd = 14
+    for (const o of roads) if (o !== r) for (const q of o.line) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = { o, q } } }
+    if (!best) continue
+    let t = best.q
+    if (best.o.kind === 'e18') { const off = best.o.w / 2 - .4, l = Math.hypot(p[0] - t[0], p[1] - t[1]) || 1; t = [t[0] + (p[0] - t[0]) / l * off, t[1] + (p[1] - t[1]) / l * off] }
+    const d = Math.hypot(t[0] - p[0], t[1] - p[1])
+    if (d < .3) continue
+    // a small gap: move the end itself (an extra segment that short could point backwards and fold the road)
+    if (d < 2.5) { P[end ? P.length - 1 : 0] = t; continue }
+    const n = Math.ceil(d / 1.5), add = []
+    for (let k = 1; k <= n; k++) add.push([p[0] + (t[0] - p[0]) * k / n, p[1] + (t[1] - p[1]) * k / n])
+    if (end) P.push(...add); else P.unshift(...add.reverse())
+  }
   const roadF = field(40)
   for (const r of roads) stamp(roadF, dense(r.line), 30, r.w / 2)
   const railLine = clipToBoard(sampleCurve(RAIL, 1.5), -4)
@@ -166,7 +185,9 @@ export function buildLand() {
   }
   // the E18 crosses the old Helsinki road (r0) right where both climb over Östbanan and Svartsån, so there it
   // goes on up, over r0 and its bridge, on a viaduct of its own (no embankment: the terrain only follows lift)
-  const overCross = crossings(roads.find(r => r.id === 'e18').line, roads.find(r => r.id === 'r0').line)
+  // the same goes where it crosses Lovisavägen (r4) north of Borgå and Mannerheimsvägen (r11) at Kungsporten
+  const e18Line = roads.find(r => r.id === 'e18').line
+  const overCross = ['r0', 'r4', 'r11'].flatMap(id => crossings(e18Line, roads.find(r => r.id === id).line))
   const over = (x, z) => {
     let m = 0
     for (const [cx, cz] of overCross) { const d = Math.hypot(x - cx, z - cz); if (d < 75) m = Math.max(m, 1 - smooth(20, 75, d)) }
@@ -215,7 +236,32 @@ export function buildLand() {
     return Math.abs(u) < f.w / 2 + pad && Math.abs(v) < f.d / 2 + pad
   })
 
+  // ---------- junctions ----------
+  // where three or more road arms meet at the same level (a road passing through counts twice): the map draws
+  // plain asphalt there, so edge lines and centre lines stop at the other road. The E18 has no junctions of this kind.
+  const junctions = []
+  {
+    const pts = []
+    const local = roads.filter(r => r.kind !== 'e18')
+    for (const r of local) for (const p of [r.line[0], r.line[r.line.length - 1]]) if (onBoard(p)) pts.push(p)
+    for (let i = 0; i < local.length; i++) for (let j = i + 1; j < local.length; j++) for (const p of crossings(local[i].line, local[j].line)) pts.push(p)
+    for (const p of pts) {
+      if (junctions.some(J => Math.hypot(J.x - p[0], J.z - p[1]) < 7)) continue
+      const arms = [], ys = []
+      for (const r of local) {
+        let bi = -1, bd = r.w / 2 + 1.5
+        r.line.forEach((q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; bi = i } })
+        if (bi < 0) continue
+        const through = bi > 3 && bi < r.line.length - 4
+        arms.push({ id: r.id, w: r.w, i: bi, n: through ? 2 : 1 })
+        ys.push(roadY(p[0], p[1], r.id))
+      }
+      if (arms.reduce((a, b) => a + b.n, 0) >= 3 && Math.max(...ys) - Math.min(...ys) < .8) junctions.push({ x: p[0], z: p[1], arms })
+    }
+  }
+
   return {
+    junctions,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, isWater, builtUp, nearSite, padW, airH, farm,
     fields, inField, roads, railLine, riverLines, noise,
   }

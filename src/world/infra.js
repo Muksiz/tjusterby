@@ -45,7 +45,8 @@ function extrude(S, profile, vRepeat = 10) {
   return g
 }
 
-function roadTexture(kind) {
+// plain: asphalt without markings, for junctions
+function roadTexture(kind, plain = false) {
   const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
   const g = cv.getContext('2d'), r = rng(kind === 'e18' ? 2 : 3)
   g.fillStyle = kind === 'e18' ? '#4d5054' : '#585a5c'; g.fillRect(0, 0, W, H)
@@ -55,7 +56,7 @@ function roadTexture(kind) {
     if (!dash) g.fillRect(u * W - w / 2, 0, w, H)
     else for (let y = 0; y < H; y += dash * 2) g.fillRect(u * W - w / 2, y, w, dash)
   }
-  if (kind === 'e18') {
+  if (plain) { /* no markings */ } else if (kind === 'e18') {
     g.fillStyle = '#6d7a5a'; g.fillRect(W * .47, 0, W * .06, H)
     line(.04, 3, '#f4f4ee'); line(.96, 3, '#f4f4ee'); line(.25, 2.5, '#f4f4ee', 64); line(.75, 2.5, '#f4f4ee', 64)
     line(.455, 2.5, '#f4f4ee'); line(.545, 2.5, '#f4f4ee')
@@ -81,6 +82,8 @@ function ballastTexture() {
 const clear = m => { m.userData.noSnow = true; return m }
 const roadMat = kind => clear(new THREE.MeshStandardMaterial({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
 const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide })
+// drawn on top of the roads where they meet
+const junctionMat = () => clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))
 
 // would a road pier at sample p (as wide as the road) stand on Östbanan, or on another road that runs underneath?
 function pierInTheWay(L, p, half, id) {
@@ -143,6 +146,32 @@ export function buildRoads(L, scene) {
       }
     }
     out[r.id] = line
+  }
+  // junctions: plain asphalt over each arm as far as the other roads reach, and a disc that rounds off the corners
+  const jm = junctionMat(), lines = Object.fromEntries(L.roads.map(r => [r.id, r]))
+  for (const J of L.junctions) {
+    const reachOf = id => Math.max(...J.arms.filter(a => a.id !== id).map(a => a.w / 2)) + 2.2
+    for (const a of J.arms) {
+      const line = out[a.id], r = lines[a.id]
+      if (!line) continue
+      let bi = 0, bd = 1e9
+      line.forEach((q, i) => { const d = Math.hypot(q[0] - J.x, q[1] - J.z); if (d < bd) { bd = d; bi = i } })
+      const S = samplesOf(line, (x, z) => L.roadY(x, z, a.id) + .03)
+      const reach = reachOf(a.id), piece = S.filter(p => Math.abs(p.s - S[bi].s) <= reach)
+      if (piece.length < 2) continue
+      const m = new THREE.Mesh(extrude(piece, [[-r.w / 2 - .05, 0], [r.w / 2 + .05, 0]], 24), jm)
+      m.receiveShadow = true
+      group.add(m)
+    }
+    const rad = Math.max(...J.arms.map(a => a.w / 2)) + .9, id0 = J.arms[0].id
+    const disc = new THREE.CircleGeometry(rad, 20).rotateX(-Math.PI / 2)
+    const dp = disc.attributes.position
+    for (let i = 0; i < dp.count; i++) dp.setY(i, L.roadY(J.x + dp.getX(i), J.z + dp.getZ(i), id0) + .03)
+    disc.translate(J.x, 0, J.z)
+    disc.computeVertexNormals()
+    const dm = new THREE.Mesh(disc, jm)
+    dm.receiveShadow = true
+    group.add(dm)
   }
   scene.add(group)
 
