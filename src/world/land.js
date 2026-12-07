@@ -14,6 +14,8 @@ export const SITES = {
   borgaSt: [700, 150],
   // Kungsporten (Kuninkaanportti): the shopping area where the E18 meets Kungsvägen, west of Borgå
   kungsporten: [452, 157],
+  // Kreppelby station on Östbanan, on the north side of the line, towards the skyscrapers
+  krepSt: [975, 149],
 }
 export const ROAD_DEFS = [
   { id: 'e18', pts: E18, w: 11, kind: 'e18' },
@@ -280,7 +282,7 @@ export function buildLand() {
   const pads = []
   const addPad = (x, z, r, blend, h = raw(x, z)) => pads.push({ x, z, r, blend, h })
   for (const [x, z] of DC_SPOTS) addPad(x, z, 22, 24)
-  for (const k of ['station', 'borgaSt', 'depot', 'rink', 'party', 'swim']) addPad(...SITES[k], 16, 18)
+  for (const k of ['station', 'borgaSt', 'krepSt', 'depot', 'rink', 'party', 'swim']) addPad(...SITES[k], 16, 18)
   addPad(...SITES.kungsporten, 23, 10)
   // Kreppelby's skyscrapers
   addPad(...KREPPELBY, 24, 14)

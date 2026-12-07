@@ -36,11 +36,14 @@ export const PROJECTS = [
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 4, fx: { mul: ['buss', 2], ang: -10 } },
 
   // the side quest, on either route: a new headquarters in Kreppelby, and then the metropolis, one skyscraper at a time
-  { id: 'p_hk', n: 'Nytt huvudkontor i Kreppelby', d: 'Tjusterby Hö flyttar huvudkontoret till en åker vid Jackarbyvägen. Låser upp skyskraporna', m: 3000, when: S => !!S.done.p_buss && S.earned >= 30000 },
-  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: 'Kreppelbys första skyskrapa, 22 våningar vid huvudkontoret. All inkomst +10 %', m: 15000, when: S => !!S.done.p_hk, fx: { all: 1.1, ang: 3 } },
-  { id: 'p_krep2', krep: 2, n: 'Jackarby Trade Center', d: 'Två torn, ett för varje fil på Jackarbyvägen. All inkomst +10 %', m: 90000, when: S => !!S.done.p_krep1, fx: { all: 1.1, ang: 3 } },
-  { id: 'p_krep3', krep: 3, n: 'Kreppelby Heights', d: 'Lyxlägenheter med utsikt över E18. All inkomst +10 %', m: 600000, when: S => !!S.done.p_krep2, fx: { all: 1.1, ang: 3 } },
-  { id: 'p_krep4', krep: 4, n: 'Burj Kreppelby', d: 'Nordens högsta hus. Kreppelby blir metropol. All inkomst +10 %', m: 4e6, when: S => !!S.done.p_krep3, fx: { all: 1.1, ang: 5 } },
+  // every building has room for more staff, so each one brings in more than the last
+  { id: 'p_hk', n: 'Nytt huvudkontor i Kreppelby', d: 'Tjusterby Hö flyttar huvudkontoret till en åker vid Jackarbyvägen och anställer 20 personer. All inkomst +2 %. Låser upp skyskraporna', m: 3000, when: S => !!S.done.p_buss && S.earned >= 30000, fx: { all: 1.02 } },
+  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: '22 våningar vid huvudkontoret, plats för 200 nya anställda. All inkomst +5 %', m: 15000, when: S => !!S.done.p_hk, fx: { all: 1.05, ang: 3 } },
+  { id: 'p_krep2', krep: 2, n: 'Jackarby Trade Center', d: 'Två torn, ett för varje fil på Jackarbyvägen, och 600 skrivbord till. All inkomst +8 %', m: 90000, when: S => !!S.done.p_krep1, fx: { all: 1.08, ang: 3 } },
+  { id: 'p_krep3', krep: 3, n: 'Kreppelby Heights', d: 'Lyxlägenheter åt 1 500 nya anställda, med utsikt över E18. All inkomst +12 %', m: 600000, when: S => !!S.done.p_krep2, fx: { all: 1.12, ang: 3 } },
+  { id: 'p_krep4', krep: 4, n: 'Burj Kreppelby', d: 'Nordens högsta hus. 4 000 anställda, och hela Kreppelby jobbar åt dig. All inkomst +15 %', m: 4e6, when: S => !!S.done.p_krep3, fx: { all: 1.15, ang: 5 } },
+  // Östbanan stops in Kreppelby: the staff come by train
+  { id: 'p_krepst', n: 'Kreppelby station', d: 'Östbanan stannar i Kreppelby. Personalen kommer med tåg i stället för på Jackarbyvägen. All inkomst +8 %', m: 400000, when: S => O(S) && krepBuilt(S) >= 2 && S.own.tag >= 6, fx: { all: 1.08 } },
 
   { id: 'p_nattbuss', n: 'Nattbuss från Borgå', d: 'Bussar ger dubbelt', m: 45000, when: S => S.own.buss >= 8, fx: { mul: ['buss', 2], ang: 5 } },
 
@@ -58,7 +61,7 @@ export const PROJECTS = [
   { id: 'p_snabb', n: 'Snabbtåg till Kotka', d: 'Tåg ger dubbelt', m: 7e6, when: S => O(S) && S.own.tag >= 20, fx: { mul: ['tag', 2] } },
   // the airport, built in stages (air: the stage it brings the map to, see sites.js); the last one wins
   { id: 'p_air1', air: 1, n: 'Markarbeten för flygplatsen', d: 'Grävmaskinerna rullar in på höfälten. Byggjobbarna pendlar med tåg: tåg ger 20 % mer', m: 4e6, when: S => O(S) && !!S.done.p_snabb, fx: { mul: ['tag', 1.2], ang: 8 } },
-  { id: 'p_air2', air: 2, n: 'Landningsbanan', d: '2,5 kilometer asfalt rakt över Ragnars potatisland. Tåg ger 20 % mer', m: 8e6, i: 12, when: S => O(S) && !!S.done.p_air1, fx: { mul: ['tag', 1.2], ang: 6 } },
+  { id: 'p_air2', air: 2, n: 'Landningsbanan', d: '2,5 kilometer asfalt rakt över Kullberts potatisland. Tåg ger 20 % mer', m: 8e6, i: 12, when: S => O(S) && !!S.done.p_air1, fx: { mul: ['tag', 1.2], ang: 6 } },
   { id: 'p_air3', air: 3, n: 'Terminalen', d: 'Glas, gater och Finlands dyraste kaffe. Tåg ger 20 % mer', m: 1.4e7, when: S => O(S) && !!S.done.p_air2, fx: { mul: ['tag', 1.2] } },
   { id: 'p_air4', air: 4, n: 'Flygledartornet', d: 'Med utsikt över hela Tjusterby, och hangaren bredvid. Tåg ger 20 % mer', m: 2.1e7, i: 15, when: S => O(S) && !!S.done.p_air3, fx: { mul: ['tag', 1.2] } },
   { id: 'p_flyg', n: 'Första flyget till Ibiza', d: 'Klipp bandet och vinn', m: 2.8e7, i: 25, when: S => O(S) && !!S.done.p_air4, win: true },

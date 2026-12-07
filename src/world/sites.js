@@ -436,6 +436,10 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const bst = station(L, rail, SITES.borgaSt, 'BORGÅ', 0xc96f4a)
   bst.group.visible = false
   scene.add(bst.group)
+  // Kreppelby station: a side quest on Östbanan
+  const kst = station(L, rail, SITES.krepSt, 'KREPPELBY', 0x8fa9bf)
+  kst.group.visible = false
+  scene.add(kst.group)
 
   // one-off sites
   const depotObj = at(depot(), ...SITES.depot, -.4); depotObj.visible = false
@@ -640,7 +644,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   }
 
   return {
-    towers, hq, kreppelby: KREPPELBY,
+    towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
     risers, dcs, depotObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
@@ -652,7 +656,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       airStakes.visible = !!S.airPlan && !S.air && airLevel === 0
       st.group.visible = !!S.station
       bst.group.visible = rp >= 1
-      vehicles.trains.setStops([bst.s, S.station ? st.s : null].filter(s => s !== null))
+      kst.group.visible = !!S.krepSt && rp >= 1
+      vehicles.trains.setStops([bst.s, S.station ? st.s : null, S.krepSt ? kst.s : null].filter(s => s !== null))
       depotObj.visible = !!S.depot
       rinkObj.visible = !!S.rink
       swimObj.visible = !!S.swim; swimSteam.on = !!S.swim

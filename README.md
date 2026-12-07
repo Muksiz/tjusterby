@@ -17,7 +17,9 @@ election the whole council turns on you. A full-page ad in Borgåbladet calms he
 A second exposé is one too many: the prosecutor has read the paper too, and Borgåbladet's last extra
 edition shows the hay king behind bars in Kervo prison, with his hay bale for a pillow.
 On either road there is a side quest: move the company's headquarters to Kreppelby, out on Jackarbyvägen,
-and turn it into a metropolis with four skyscrapers, built one at a time, each worth 10 % more income.
+and turn it into a metropolis with four skyscrapers, built one at a time. Each has room for more staff than the
+last, so each brings in more (all income +2 % for the headquarters, then +5, +8, +12 and +15 %). On Östbanan,
+Kreppelby can also get a station of its own.
 When the villagers get angry enough (30 %), they drive their tractors onto the E18 and block it, and
 the trucks and cars queue up on both sides. Either road takes about 45 minutes to finish.
 

@@ -12,7 +12,7 @@ import {
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt,
-  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG,
+  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul,
 } from './game.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setSound } from './sound.js'
@@ -66,8 +66,8 @@ const MSG = {
   p_arskort: 'Hela fullmäktige får årskort i första klass. Ulf åker till Helsingfors varje dag bara för kaffets skull.',
   p_station: 'Tjusterby C öppnar. Byborna klipper bandet, motvilligt.',
   p_kiosk: 'Hökiosken säljer slut på en timme. Turister vill ha hö som souvenir.',
-  p_air1: 'Grävmaskinerna rullar in på höfälten. Ragnar står vid staketet och räknar dem.',
-  p_air2: 'Landningsbanan asfalteras. 2,5 kilometer, rakt över Ragnars potatisland.',
+  p_air1: 'Grävmaskinerna rullar in på höfälten. Kullbert står vid staketet och räknar dem.',
+  p_air2: 'Landningsbanan asfalteras. 2,5 kilometer, rakt över Kullberts potatisland.',
   p_air3: 'Terminalen reser sig. Kaffet i caféet kommer att kosta 9 euro.',
   p_air4: 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby ser dem.',
   p_flyg: 'Bandet klipps. Första planet till Ibiza taxar ut…',
@@ -81,6 +81,7 @@ const MSG = {
   p_krep1: 'Kreppelby Tower reser sig över åkrarna vid Jackarbyvägen. Korna i Kreppelby har fått hiss.',
   p_krep2: 'Jackarby Trade Center invigs. Två torn, en parkeringsplats och ett lågt tak av moln.',
   p_krep3: 'Kreppelby Heights står klart. Lägenheterna på översta våningen ser ända till Kotka, och E18.',
+  p_krepst: 'Kreppelby station öppnar. Första tåget har 400 pendlare med portföljer. Korna tittar upp.',
   p_krep4: 'Burj Kreppelby är Nordens högsta hus. Kreppelby är officiellt en metropol. Borgå är förort nu.',
   p_gem: 'GEM-1 startar. Bengt ber den först fixa gem till kansliet: ”Så många som möjligt, tack.”',
 }
@@ -351,7 +352,7 @@ const worldState = () => ({
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
-  ang: S.ang, animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk,
+  ang: S.ang, animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk, krepSt: !!S.done.p_krepst,
   freight: S.contract ? (S.contract.n > 5 ? 2 : 1) : 0, airLevel: PROJECTS.filter(p => p.air && S.done[p.id]).length, blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed,
   gem: S.gemOn ? S.stage : null, end: endState,
 })
@@ -383,7 +384,8 @@ function tip(kind, h) {
     case 'kungsporten': return '<b>Kungsporten</b>Kuninkaanportti, köpcentret vid E18. Korven till dina korvfester kommer härifrån'
     case 'gods': return S.contract ? `<b>Nästes godståg</b>${S.contract.n} av dina tåg kör ${CARGO_TO[S.contract.cargo]} · leverans om ${Math.ceil(S.contract.left)} s<i>Klicka för att följa</i>` : '<b>Godståg</b>På väg hem till depån'
     case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby. Glasfasad, höbal i receptionen'
-    case 'krep': return `<b>Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((1.1 ** krepBuilt(S) - 1) * 100)} %`
+    case 'krep': return `<b>Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((allMul(S) - 1) * 100)} %`
+    case 'krepSt': return '<b>Kreppelby station</b>Östbanan stannar vid skyskraporna'
     case 'borgaSt': return '<b>Borgå station</b>Östbanan mot Helsingfors och Kotka'
     case 'airport': return '<b>Helsingfors-Tjusterby flygplats</b>Du byggde den. Grattis.'
     default: return null
@@ -438,7 +440,7 @@ function pop(text) {
 function hay() {
   const v = click(S)
   sfx(S.gemOn ? 'clip' : 'bale')
-  if (S.clicks === 1) news('Första höbalen såld. Ragnar på granngården höjer på ögonbrynen.')
+  if (S.clicks === 1) news('Första höbalen såld. Kullbert på granngården höjer på ögonbrynen.')
   update()
   return S.gemOn ? `+${gem(v)}` : `+${eur(v)}`
 }

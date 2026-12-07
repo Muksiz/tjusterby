@@ -22,7 +22,7 @@ export const moodClass = m => m >= 60 ? 'nöjd' : m >= 30 ? 'avvaktande' : 'sur'
 // ---------- copy ----------
 // headline and lead for each project
 const PROJ = {
-  p_press: ['Ny höpress väcker grannarna', 'Den hydrauliska höpressen i Tjusterby väser dygnet runt. ”Det låter som en tjur med astma”, säger grannen Ragnar.'],
+  p_press: ['Ny höpress väcker grannarna', 'Den hydrauliska höpressen i Tjusterby väser dygnet runt. ”Det låter som en tjur med astma”, säger grannen Kullbert.'],
   p_lastbil: ['Åkeri öppnar i Kullo', 'Ett nytt åkeri flyttar in i Kullo. Ägaren lovar att lastbilarna bara kör när det behövs, vilket enligt honom är jämt.'],
   p_turbo: ['Turbotraktorer klockan fem', 'Tjusterbys traktorer har fått turbo. Byborna har fått sömnbrist.'],
   p_buss: ['Busstillstånd beviljat i bastun', 'Fullmäktige beviljade busstillståndet under ett möte som enligt protokollet hölls ”på övre laven”.'],
@@ -35,6 +35,7 @@ const PROJ = {
   p_nattbuss: ['Nattbussen går halv tre', 'Borgås nattliv har nått Tjusterby. Det består av en buss och fyra sångare.'],
   p_ostbanan: ['Östbanan blir av!', 'Efter femtio års utredningar ska järnvägen från Helsingfors gå genom Tjusterby. Utredarna är förvånade.'],
   p_hk: ['Hökungen flyttar till Kreppelby', 'Tjusterby Hö bygger nytt huvudkontor på en åker vid Jackarbyvägen. ”Kreppelby är framtiden”, säger företaget. Kreppelby har 140 invånare och en busshållplats.'],
+  p_krepst: ['Kreppelby får tåg', 'Östbanan stannar nu i Kreppelby. Stationen har sex perronger och en ko som väntar på något.'],
   p_krep1: ['Kreppelby får en skyskrapa', 'Kreppelby Tower, 22 våningar, står klart vid Jackarbyvägen. Hissen går till översta våningen, där det finns utsikt över ännu fler åkrar.'],
   p_krep2: ['Jackarby Trade Center invigt', 'Kreppelby har nu två skyskrapor till. Bönderna i Jackarby har fått sin första trafikstockning.'],
   p_krep3: ['Kreppelby Heights klart', 'Lägenheterna i Kreppelby Heights såldes slut på en dag, de flesta till folk från Borgå som vill flytta till stan.'],
@@ -47,8 +48,8 @@ const PROJ = {
   p_godstag: ['Godståg dånar genom natten', 'Godstågen från Sköldvik går hela natten. Byborna räknar vagnar i stället för får.'],
   p_dubbel: ['Dubbelspåret till Kervo klart', 'Tågen behöver inte längre vänta på varandra. Det gör däremot passagerarna.'],
   p_snabb: ['200 km/h genom Tjusterby', 'Snabbtåget till Kotka susar förbi. Korna har slutat titta upp.'],
-  p_air1: ['Flygplatsen byggs!', 'Grävmaskinerna rullar in på höfälten norr om Tjusterby. Ragnar står vid staketet och räknar dem.'],
-  p_air2: ['Landningsbanan asfalteras', 'Två och en halv kilometer asfalt, rakt över Ragnars potatisland. ”Potatisen var ändå dålig i år”, säger Ragnar.'],
+  p_air1: ['Flygplatsen byggs!', 'Grävmaskinerna rullar in på höfälten norr om Tjusterby. Kullbert står vid staketet och räknar dem.'],
+  p_air2: ['Landningsbanan asfalteras', 'Två och en halv kilometer asfalt, rakt över Kullberts potatisland. ”Potatisen var ändå dålig i år”, säger Kullbert.'],
   p_air3: ['Terminalen reser sig', 'Den nya terminalen får gater, taxfree och Finlands dyraste kaffe. En kopp kostar 9 euro, en bulle 7.'],
   p_air4: ['Tornet ser allt', 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby vinkar tillbaka.'],
   p_flyg: ['Första flyget lyfter', 'Bandet klipps, och första planet till Ibiza taxar ut.'],
@@ -188,7 +189,7 @@ const ADS = [
   { when: S => councilOn(S), h: 'Korvkiosken vid skolan', t: 'Grillkorv 2 €. Fullmäktige är inte välkomna.' },
   { when: flooded, h: 'Hammars Båtuthyrning', t: 'Nu med hemleverans, ända in i vardagsrummet.' },
   { when: () => true, h: 'Snäckvikens skidskola', t: 'Öppet året runt. Vi har inget val.' },
-  { when: () => true, h: 'Säljes', t: 'Ko, lite använd. Svarar på namnet Rosa. Ring Ragnar.' },
+  { when: () => true, h: 'Säljes', t: 'Ko, lite använd. Svarar på namnet Rosa. Ring Kullbert.' },
 ]
 const WEATHER = [
   'Mulet, 9 grader. Ensilagedoft från väster.', 'Sol över Borgå, dimma över Tjusterby. Som vanligt.',
