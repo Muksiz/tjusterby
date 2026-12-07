@@ -1,0 +1,271 @@
+// Roads, the E18, Östbanan (double track, built progressively), bridges, catenary, signs, routes.
+import * as THREE from 'three'
+import { RAIL } from '../data.js'
+import { rng, sampleCurve, clipToBoard, slicePolyline, Path } from './geo.js'
+import { part, merge, box, cyl, MAT, mesh, instanced, signMesh } from './kit.js'
+import { SITES } from './land.js'
+
+// samples along a 2D line with heights and right vectors
+function samplesOf(line, yAt) {
+  const out = []
+  let s = 0
+  for (let i = 0; i < line.length; i++) {
+    const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)]
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1
+    if (i) s += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])
+    out.push({ x: line[i][0], z: line[i][1], y: yAt(line[i][0], line[i][1]), rx: -dz / l, rz: dx / l, s })
+  }
+  return out
+}
+// sweep a cross-section profile [[offsetRight, dy], ...] along the samples
+function extrude(S, profile, vRepeat = 10) {
+  const np = profile.length, ns = S.length
+  const pos = new Float32Array(ns * np * 3), uv = new Float32Array(ns * np * 2)
+  const pu = [0]
+  for (let k = 1; k < np; k++) pu.push(pu[k - 1] + Math.hypot(profile[k][0] - profile[k - 1][0], profile[k][1] - profile[k - 1][1]))
+  for (let i = 0; i < ns; i++) {
+    const p = S[i]
+    for (let k = 0; k < np; k++) {
+      const [o, dy] = profile[k], j = i * np + k
+      pos[j * 3] = p.x + p.rx * o; pos[j * 3 + 1] = p.y + dy; pos[j * 3 + 2] = p.z + p.rz * o
+      uv[j * 2] = pu[k] / pu[np - 1]; uv[j * 2 + 1] = p.s / vRepeat
+    }
+  }
+  const idx = []
+  for (let i = 0; i < ns - 1; i++) for (let k = 0; k < np - 1; k++) {
+    const a = i * np + k, b = a + 1, c = a + np, d = c + 1
+    idx.push(a, b, c, b, d, c)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  g.userData.perSample = (np - 1) * 6
+  return g
+}
+
+function roadTexture(kind) {
+  const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const g = cv.getContext('2d'), r = rng(kind === 'e18' ? 2 : 3)
+  g.fillStyle = kind === 'e18' ? '#4d5054' : '#585a5c'; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(${r() < .5 ? '255,255,255' : '0,0,0'},${r.range(.03, .09)})`; g.fillRect(r() * W, r() * H, 2, 2) }
+  const line = (u, w, color, dash) => {
+    g.fillStyle = color
+    if (!dash) g.fillRect(u * W - w / 2, 0, w, H)
+    else for (let y = 0; y < H; y += dash * 2) g.fillRect(u * W - w / 2, y, w, dash)
+  }
+  if (kind === 'e18') {
+    g.fillStyle = '#6d7a5a'; g.fillRect(W * .47, 0, W * .06, H)
+    line(.04, 3, '#f4f4ee'); line(.96, 3, '#f4f4ee'); line(.25, 2.5, '#f4f4ee', 64); line(.75, 2.5, '#f4f4ee', 64)
+    line(.455, 2.5, '#f4f4ee'); line(.545, 2.5, '#f4f4ee')
+    g.fillStyle = '#c9cdcf'; g.fillRect(W * .495, 0, W * .01, H)
+  } else {
+    line(.06, 3, '#efefe6'); line(.94, 3, '#efefe6'); line(.5, 3, '#e9c444', 48)
+  }
+  const t = new THREE.CanvasTexture(cv)
+  t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  return t
+}
+function ballastTexture() {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
+  const g = cv.getContext('2d'), r = rng(12)
+  g.fillStyle = '#8a8378'; g.fillRect(0, 0, 128, 128)
+  for (let i = 0; i < 1600; i++) { g.fillStyle = r.pick(['#6f695f', '#a19a8e', '#7d766b', '#5f5a52', '#b0a99c']); g.fillRect(r() * 128, r() * 128, r.range(1, 3), r.range(1, 3)) }
+  const t = new THREE.CanvasTexture(cv)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
+const roadMat = kind => new THREE.MeshStandardMaterial({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide })
+
+// deck, parapets and piers wherever the line runs above the ground
+function bridges(L, S, half, group) {
+  const up = S.map(p => p.y - L.height(p.x, p.z) > 1.4)
+  let i = 0
+  while (i < S.length) {
+    if (!up[i]) { i++; continue }
+    let j = i
+    while (j < S.length && up[j]) j++
+    const a = Math.max(0, i - 3), b = Math.min(S.length, j + 3), run = S.slice(a, b)
+    if (run.length > 2) {
+      const deck = extrude(run, [[half + .6, 1.1], [half + .6, -1.3], [-half - .6, -1.3], [-half - .6, 1.1], [-half - .2, 1.1], [-half - .2, .05], [half + .2, .05], [half + .2, 1.1], [half + .6, 1.1]])
+      const m = new THREE.Mesh(deck, bridgeMat)
+      m.castShadow = m.receiveShadow = true
+      group.add(m)
+      const piers = []
+      for (let k = 0; k < run.length; k += 8) {
+        const p = run[k], g = L.height(p.x, p.z), hgt = p.y - 1.3 - g
+        if (hgt < 2) continue
+        piers.push({ x: p.x, y: g - 1, z: p.z, ry: Math.atan2(p.rx, p.rz), sx: 1.6, sy: hgt + 1, sz: half * 2 * .8 })
+      }
+      if (piers.length) group.add(instanced(box(1, 1, 1), bridgeMat, piers))
+    }
+    i = j
+  }
+}
+
+export function buildRoads(L, scene) {
+  const group = new THREE.Group()
+  const mats = { e18: roadMat('e18'), road: roadMat('road') }
+  const out = {}
+  for (const r of L.roads) {
+    const line = clipToBoard(r.line, .2)
+    const S = samplesOf(line, L.roadY)
+    const geo = extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24)
+    const m = new THREE.Mesh(geo, mats[r.kind])
+    m.receiveShadow = true
+    group.add(m)
+    bridges(L, S, r.w / 2, group)
+    // guard rails along the motorway
+    if (r.kind === 'e18') {
+      const posts = []
+      for (let k = 0; k < S.length; k += 3) for (const side of [-1, 1]) {
+        const p = S[k], o = side * (r.w / 2 + .5)
+        posts.push({ x: p.x + p.rx * o, y: p.y - .3, z: p.z + p.rz * o, sx: .2, sy: 1.3, sz: .2 })
+      }
+      group.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: .5, roughness: .4 }), posts, { shadow: false }))
+      for (const side of [-1, 1]) {
+        const rail = new THREE.Mesh(extrude(S, [[side * (r.w / 2 + .45), .7], [side * (r.w / 2 + .45), 1.05]]), new THREE.MeshStandardMaterial({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide }))
+        group.add(rail)
+      }
+    }
+    out[r.id] = line
+  }
+  scene.add(group)
+
+  // road signs
+  const sign = (text, x, z, a, opts, w = 8, h = 4) => {
+    // nudge off the carriageway
+    for (let k = 0; k < 40 && (L.roadD(x, z) < 2.5 || L.railD(x, z) < 9); k++) { x += Math.cos(k * 2.4) * k * .6; z += Math.sin(k * 2.4) * k * .6 }
+    const g = new THREE.Group()
+    const s = signMesh(text, w, h, { w: 256, h: 128, double: true, ...opts })
+    s.position.y = 4.4
+    g.add(s, mesh(merge([part(box(.35, 4.4, .35), 0x777777, { x: -w / 2 + 1 }), part(box(.35, 4.4, .35), 0x777777, { x: w / 2 - 1 })])))
+    g.position.set(x, L.height(x, z), z); g.rotation.y = a
+    scene.add(g)
+  }
+  const shield = { bg: '#127a3e', fg: '#fff', font: '700 64px Rubik, sans-serif', border: '#fff' }
+  sign('E18', 165, 427, .3, shield, 6, 3.4)
+  sign('E18', 426, 176, .2, shield, 6, 3.4)
+  sign('Porvoo\nBorgå 6', 296, 306, .2, { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' })
+  sign('Kilpilahti\nSköldvik', 216, 462, -.2, { bg: '#1d5fa8', fg: '#fff', font: '700 40px Rubik, sans-serif', border: '#fff' })
+  sign('Tjusterby\nTyysteri', 336, 176, -.1, { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' })
+
+  // vehicle routes
+  const routes = {}
+  const route = (pieces) => {
+    const pts = [], lane = []
+    for (const [id, a, b, ln] of pieces) {
+      const P = a ? slicePolyline(out[id], a, b) : out[id]
+      for (const p of P) { pts.push(p); lane.push(ln) }
+    }
+    // smooth lane changes at the joins
+    const sm = lane.map((_, i) => { let s = 0, n = 0; for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined) { s += v; n++ } } return s / n })
+    const path = new Path(pts, L.roadY)
+    path.lane = sm
+    path.laneAt = s => sm[path.index(s)]
+    return path
+  }
+  routes.lastbil = route([['r2', [242, 498], [192, 400], 1.3], ['e18', [192, 400], [530, 80], 4]])
+  routes.buss = route([['r1', SITES.busA, [352, 250], 1.3], ['e18', [352, 250], [480, 147], 4], ['town', [480, 147], SITES.busB, 1.3]])
+  routes.cars = [
+    route([['e18', null, null, 1.5]]), route([['r0', null, null, 1.3]]), route([['r1', null, null, 1.3]]),
+    route([['r3', null, null, 1.3]]), route([['r4', null, null, 1.3]]), route([['town', null, null, 1.3]]),
+  ]
+  return { routes }
+}
+
+// ---------- Östbanan ----------
+export function buildRail(L, scene) {
+  const line = clipToBoard(sampleCurve(RAIL, 1.5), 0)
+  const S = samplesOf(line, L.railY)
+  const group = new THREE.Group()
+  group.visible = false
+  const parts = []
+  const ballast = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-4.3, 0], [4.3, 0], [5.6, -.6]], 8), new THREE.MeshStandardMaterial({ map: ballastTexture(), roughness: 1 }))
+  ballast.receiveShadow = true
+  parts.push(ballast)
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8a8f93, metalness: .8, roughness: .3 })
+  for (const t of [-2.4, 2.4]) for (const o of [-.8, .8]) {
+    const m = new THREE.Mesh(extrude(S, [[t + o - .13, .2], [t + o - .13, .5], [t + o + .13, .5], [t + o + .13, .2]]), steel)
+    parts.push(m)
+  }
+  parts.forEach(p => group.add(p))
+  bridges(L, S, 5.2, group)
+  // sleepers
+  const sl = []
+  for (let k = 0; k < S.length; k++) for (const t of [-2.4, 2.4]) {
+    const p = S[k]
+    sl.push({ x: p.x + p.rx * t, y: p.y + .02, z: p.z + p.rz * t, ry: -Math.atan2(p.rz, p.rx), sx: 2.6, sy: .22, sz: .55 })
+  }
+  const sleepers = instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x5b4a3c, roughness: 1 }), sl, { shadow: false })
+  group.add(sleepers)
+  // catenary masts with cantilevers over both tracks
+  const mastGeo = merge([
+    part(box(.4, 9, .4), 0x8d9396, { z: 6.4 }), part(box(.3, .3, 10.6), 0x8d9396, { y: 8.4, z: 1.2 }),
+    part(box(.18, 1, .18), 0x5a5f62, { y: 7.6, z: -2.4 }), part(box(.18, 1, .18), 0x5a5f62, { y: 7.6, z: 2.4 }),
+  ])
+  const masts = [], mastIdx = []
+  for (let k = 6; k < S.length; k += 17) {
+    const p = S[k]
+    masts.push({ x: p.x, y: p.y - .6, z: p.z, ry: -Math.atan2(-p.rx, p.rz) })
+    mastIdx.push(k)
+  }
+  const mastMesh = instanced(mastGeo, MAT.vc, masts)
+  group.add(mastMesh)
+  const wires = []
+  for (const t of [-2.4, 2.4]) {
+    const g = new THREE.BufferGeometry().setFromPoints(S.map(p => new THREE.Vector3(p.x + p.rx * t, p.y + 7.15, p.z + p.rz * t)))
+    const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x2a2d2f }))
+    group.add(l); wires.push(l)
+  }
+  // tunnel portals at both board edges
+  const portalGeo = merge([
+    part(box(18, 11, 2.4), 0x8d8a82, { y: -1 }),
+    part(box(4.6, 6.4, 2.6), 0x1b1a19, { x: -2.4, y: -.6 }), part(box(4.6, 6.4, 2.6), 0x1b1a19, { x: 2.4, y: -.6 }),
+    part(box(19, 1, 3), 0x77736b, { y: 10 }),
+  ])
+  const portals = []
+  for (const end of [0, 1]) {
+    const k = end ? S.length - 1 - 11 : 11, p = S[k], e = S[end ? S.length - 1 : 0]
+    const g = new THREE.Group()
+    const face = mesh(portalGeo); face.rotation.y = Math.PI / 2
+    const hillLen = Math.hypot(e.x - p.x, e.z - p.z) + 1
+    const hill = mesh(merge([part(box(hillLen, 12, 20), 0x6f9a48, { x: (end ? 1 : -1) * hillLen / 2, y: -2 }), part(box(hillLen, 1, 21), 0x7aa552, { x: (end ? 1 : -1) * hillLen / 2, y: 9.6 })]))
+    g.add(face, hill)
+    g.position.set(p.x, p.y - .4, p.z)
+    g.rotation.y = -Math.atan2(-p.rx, p.rz)
+    portals.push(g)
+    scene.add(g)
+  }
+  portals.forEach(p => { p.visible = false })
+  // survey stakes before it is built
+  const stakes = []
+  for (let k = 0; k < S.length; k += 12) { const p = S[k]; stakes.push({ x: p.x, y: L.height(p.x, p.z), z: p.z }) }
+  const stakeMesh = instanced(merge([part(box(.4, 2.6, .4), 0xf4f1ea), part(box(.45, .6, .45), 0xd63f2e, { y: 2.2 })]), MAT.vc, stakes, { shadow: false })
+  stakeMesh.visible = false
+  scene.add(stakeMesh)
+  scene.add(group)
+
+  const path = new Path(line, L.railY)
+  const portalS = S[11].s
+  let progress = 0
+  const setProgress = p => {
+    progress = p
+    const n = Math.floor(p * (S.length - 1))
+    for (const m of parts) m.geometry.setDrawRange(0, n * m.geometry.userData.perSample)
+    sleepers.count = Math.min(sl.length, n * 2)
+    mastMesh.count = mastIdx.filter(k => k <= n).length
+    for (const w of wires) w.geometry.setDrawRange(0, n + 1)
+    group.children.forEach(c => { if (!parts.includes(c) && c !== sleepers && c !== mastMesh && !wires.includes(c)) c.visible = p >= 1 })
+    portals.forEach((g, i) => { g.visible = i === 0 ? p > .02 : p >= 1 })
+  }
+  return {
+    path, portalS, S,
+    plan(on) { stakeMesh.visible = on && progress === 0 },
+    show(p) { group.visible = p > 0; setProgress(p); if (p > 0) stakeMesh.visible = false },
+    frontAt(p) { return S[Math.floor(p * (S.length - 1))] },
+  }
+}

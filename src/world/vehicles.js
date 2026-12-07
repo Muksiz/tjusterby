@@ -1,0 +1,389 @@
+// Vehicle models and the systems that drive them: tractors, trucks, buses, trains, cars, the plane.
+import * as THREE from 'three'
+import { AIR } from '../data.js'
+import { rng, clamp, smooth, lerp } from './geo.js'
+import { part, merge, box, cyl, cone, wheel, MAT, mesh } from './kit.js'
+import { fromRunway } from './land.js'
+
+const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
+
+// ---------- models (forward = +x, ground at y = 0) ----------
+export const MODELS = {}
+function wheels(xs, z, r, w, y = r) { return xs.flatMap(x => [part(wheel(r, w), BLACK, { x, y, z }), part(wheel(r, w), BLACK, { x, y, z: -z })]) }
+function lamps(front, rear, z, y) {
+  return {
+    front: merge([part(box(.2, .45, .6), 0xffffff, { x: front, y, z }), part(box(.2, .45, .6), 0xffffff, { x: front, y, z: -z })]),
+    rear: merge([part(box(.2, .4, .5), 0xffffff, { x: rear, y, z }), part(box(.2, .4, .5), 0xffffff, { x: rear, y, z: -z })]),
+  }
+}
+function vehicle(body, l) {
+  const g = new THREE.Group()
+  g.add(mesh(body, MAT.vcShiny))
+  if (l) {
+    const f = new THREE.Mesh(l.front, MAT.lamp), r = new THREE.Mesh(l.rear, MAT.red)
+    g.add(f, r)
+  }
+  g.rotation.order = 'YZX'
+  return g
+}
+const tractorGeo = merge([
+  part(box(3.2, 1.3, 1.5), 0xc8312a, { x: .5, y: 1.2 }),
+  part(box(1.4, .5, 1.6), 0xb02820, { x: 1.7, y: 2.3, sz: 1 }),
+  part(box(1.9, 1.9, 2.1), 0xc8312a, { x: -.9, y: 1.3 }),
+  part(box(1.8, 1.6, 2), 0x9fd3ea, { x: -.9, y: 3.2 }),
+  part(box(2, .2, 2.2), 0xc8312a, { x: -.9, y: 4.8 }),
+  part(cyl(.12, .12, 1.6, 6), 0x333333, { x: 1.3, y: 2.4, z: .5 }),
+  ...wheels([-1.2], 1.25, 1.25, .8), ...wheels([1.6], 1.05, .7, .45),
+  part(wheel(.5, 2.55), 0xe4b45c, { x: -1.2, y: 1.25, sx: 1, sy: 1, sz: 1 }),
+])
+const tractorLamps = lamps(2.2, -2, .5, 1.5)
+MODELS.traktor = () => vehicle(tractorGeo, tractorLamps)
+
+function truckGeo(tanker, color) {
+  return merge([
+    part(box(2.6, 2.8, 2.5), color, { x: 3.8, y: .9 }), part(box(.2, 1.1, 2.2), GLASS, { x: 5.1, y: 2.3 }),
+    part(box(2.4, .6, 2.4), color, { x: 3.7, y: 3.7 }), part(box(.25, .6, 2.6), CHROME, { x: 5.12, y: 1.1 }),
+    part(box(9, .4, 1.6), 0x333333, { x: -.5, y: .7 }),
+    ...(tanker ? [
+      part(cyl(1.25, 1.25, 7.6, 14), 0xd7dbde, { x: -1.6, y: 2.4, rz: Math.PI / 2 }), part(box(6.6, .3, .6), 0x9aa0a3, { x: -1.6, y: 3.7 }),
+      part(cyl(1.27, 1.27, .6, 14), 0x2f6fb3, { x: -1.6, y: 2.4, rz: Math.PI / 2 }),
+    ] : [
+      part(box(7.8, 3.2, 2.5), 0xf4f1ea, { x: -1.6, y: 1 }), part(box(7.82, .7, 2.52), 0xe98b2a, { x: -1.6, y: 2.2 }),
+    ]),
+    ...wheels([3.8, -2.6, -4], 1.05, .55, .5),
+  ])
+}
+const truckLamps = lamps(5.15, -5.55, .85, 1.1)
+const truckGeos = [truckGeo(false, 0xc8312a), truckGeo(true, 0xc8312a), truckGeo(false, 0x2f6fb3), truckGeo(true, 0xf4f4f2)]
+MODELS.lastbil = i => vehicle(truckGeos[i % truckGeos.length], truckLamps)
+
+const busGeo = merge([
+  part(box(10.4, 2.6, 2.6), 0x2f6fb3, { y: .55 }),
+  part(box(10.42, 1.1, 2.62), GLASS, { y: 1.9 }),
+  part(box(10.4, .35, 2.6), 0xf4f4f2, { y: 3.1 }),
+  part(box(.12, 1.7, 2.3), GLASS, { x: 5.2, y: 1.4 }),
+  part(box(.12, .4, 1.6), 0xffb02e, { x: 5.22, y: 2.85 }),
+  part(box(6, .25, 1.8), 0xd9dcde, { x: -1, y: 3.4 }),
+  ...wheels([3.4, -3.2], 1.2, .55, .5),
+])
+MODELS.buss = () => vehicle(busGeo, lamps(5.25, -5.25, .95, .95))
+
+function trainCarGeo(front) {
+  const parts = [
+    part(box(12.6, 3.3, 3.1), 0xf4f4f2, { y: .75 }),
+    part(box(12.62, 1.1, 3.12), 0x24313a, { y: 2.2 }),
+    part(box(12.62, .5, 3.12), 0xd63f2e, { y: 1.25 }),
+    part(box(12.2, .5, 2.8), 0x9ba2a6, { y: 4.05 }),
+    part(box(2.4, .7, 2.6), 0x333333, { x: 4.4, y: .1 }), part(box(2.4, .7, 2.6), 0x333333, { x: -4.4, y: .1 }),
+  ]
+  if (front) {
+    parts.push(part(box(1.8, 2.6, 3.0), 0xf4f4f2, { x: 7, y: .75, sy: 1 }))
+    parts.push(part(box(1.2, 1.2, 2.6), 0x24313a, { x: 7.1, y: 2.5, rz: -.5 }))
+    parts.push(part(box(1.82, .5, 3.02), 0xd63f2e, { x: 7, y: 1.25 }))
+    parts.push(part(box(.2, 1.4, .2), 0x444444, { x: 1, y: 4.3, rz: .6 }), part(box(.2, 1.4, .2), 0x444444, { x: 1.6, y: 4.3, rz: -.6 }), part(box(.3, .1, 2), 0x444444, { x: 1.3, y: 4.9 }))
+  }
+  return merge(parts)
+}
+const locoGeo = trainCarGeo(true), midGeo = trainCarGeo(false)
+MODELS.tagCar = front => {
+  const g = vehicle(front ? locoGeo : midGeo, front ? lamps(7.95, -6.35, 1, 1.1) : null)
+  return g
+}
+
+const carGeo = merge([
+  part(box(4.2, .9, 1.9), 0xffffff, { y: .35 }),
+  part(box(2.3, .75, 1.75), 0xffffff, { x: -.3, y: 1.25 }),
+  part(box(2.35, .55, 1.78), 0x22303a, { x: -.3, y: 1.33 }),
+  ...wheels([1.3, -1.3], .85, .42, .3),
+])
+const carLamps = lamps(2.12, -2.12, .65, .7)
+
+export function planeGeo() {
+  return merge([
+    part(cyl(1.5, 1.5, 17, 14), 0xf6f7f8, { rz: Math.PI / 2, x: 8.5, y: 0 }),
+    part(new THREE.SphereGeometry(1.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-Math.PI / 2).scale(1.8, 1, 1), 0xf6f7f8, { x: 8.5 }),
+    part(cone(1.5, 6, 14).rotateZ(Math.PI / 2), 0xf6f7f8, { x: -8.5 }),
+    part(box(16, .1, .7), 0x2f6fb3, { x: 0, y: .25, z: 1.48 }), part(box(16, .1, .7), 0x2f6fb3, { x: 0, y: .25, z: -1.48 }),
+    part(box(2.2, .25, 1.3), 0x23313a, { x: 10.6, y: .65 }),
+    part(new THREE.BoxGeometry(4.2, .3, 22).translate(0, 0, 0), 0xe9ecee, { x: .5, y: -.5 }),
+    part(new THREE.BoxGeometry(2.6, .3, 7.5), 0xe9ecee, { x: -12, y: .4 }),
+    part(new THREE.BoxGeometry(3.6, 5, .3).translate(0, 2.5, 0), 0x2f6fb3, { x: -12, y: .6, rz: -.35 }),
+    part(cyl(.75, .65, 3.2, 10), 0xb8bec2, { rz: Math.PI / 2, x: 2.6, y: -1.2, z: 4.6 }), part(cyl(.75, .65, 3.2, 10), 0xb8bec2, { rz: Math.PI / 2, x: 2.6, y: -1.2, z: -4.6 }),
+    part(box(.6, 1.2, .5), 0x333333, { x: 6, y: -2.2 }), part(box(.8, 1.2, .5), 0x333333, { x: -.5, y: -2.2, z: 1.4 }), part(box(.8, 1.2, .5), 0x333333, { x: -.5, y: -2.2, z: -1.4 }),
+  ])
+}
+
+// trapezoid speed profile: distance covered after time t over a leg of length D
+function legTime(D, V, A) { const ta = V / A; return D > V * ta ? D / V + ta : 2 * Math.sqrt(D / A) }
+function legPos(D, V, A, t) {
+  const T = legTime(D, V, A), ta = Math.min(V / A, T / 2), vm = A * ta
+  if (t <= 0) return 0
+  if (t >= T) return D
+  if (t < ta) return .5 * A * t * t
+  if (t > T - ta) return D - .5 * A * (T - t) ** 2
+  return .5 * A * ta * ta + vm * (t - ta)
+}
+
+const _p = [0, 0, 0], _q = [0, 0, 0]
+// put obj between two points on a path at s±wb/2, offset sideways
+function poseOnPath(obj, path, s, off, wb, dir) {
+  path.side(s - dir * wb / 2, off, _p); path.side(s + dir * wb / 2, off, _q)
+  obj.position.set((_p[0] + _q[0]) / 2, (_p[1] + _q[1]) / 2, (_p[2] + _q[2]) / 2)
+  const dx = _q[0] - _p[0], dy = _q[1] - _p[1], dz = _q[2] - _p[2]
+  obj.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(dy, Math.hypot(dx, dz)))
+}
+
+const GOLD = .6180339887
+export function buildVehicles(L, scene, infra, rail, emit, hooks) {
+  const root = new THREE.Group()
+  scene.add(root)
+  const all = [] // pickable { obj, kind }
+
+  // ----- road fleets that shuttle back and forth -----
+  function shuttle(kind, path, make, { speed, dwell, wb, max }) {
+    const list = []
+    const T = path.len / speed + dwell
+    const A = .08
+    const ease = u => u < A ? u * u / (2 * A) / (1 - A) : u > 1 - A ? 1 - (1 - u) ** 2 / (2 * A) / (1 - A) : (u - A / 2) / (1 - A)
+    return {
+      kind, list,
+      set(n) {
+        n = Math.min(n, max)
+        while (list.length < n) {
+          const i = list.length, obj = make(i)
+          obj.userData = { kind, born: performance.now() / 1000 }
+          root.add(obj); all.push(obj)
+          list.push({ obj, off: ((i * GOLD) % 1) * 2 * T, leg: -1 })
+        }
+        while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
+      },
+      update(t, still) {
+        for (const v of list) {
+          const tau = still ? v.off : (t + v.off) % (2 * T), leg = tau < T ? 0 : 1, tl = tau % T
+          const u = ease(clamp((tl - dwell) / (T - dwell), 0, 1))
+          const s = leg ? (1 - u) * path.len : u * path.len, dir = leg ? -1 : 1
+          poseOnPath(v.obj, path, s, path.laneAt(s) * dir, wb, dir)
+          const age = t - v.obj.userData.born
+          v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
+          if (v.leg !== -1 && v.leg !== leg && !still) hooks.onTrip(kind, v.obj.position)
+          v.leg = leg
+        }
+      },
+    }
+  }
+  const trucks = shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, wb: 7, max: 14 })
+  const buses = shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, wb: 6.6, max: 8 })
+
+  // ----- tractors working the fields around Tjusterby -----
+  const fields = L.fields.filter(f => f.w > 30 && f.d > 22).sort((a, b) => Math.hypot(a.x - 300, a.z - 210) - Math.hypot(b.x - 300, b.z - 210))
+  const tractors = []
+  let turbo = false
+  const tractorFleet = {
+    set(n) {
+      n = Math.min(n, 18, fields.length)
+      while (tractors.length < n) {
+        const i = tractors.length, f = fields[i], obj = MODELS.traktor()
+        obj.userData = { kind: 'traktor', born: performance.now() / 1000 }
+        root.add(obj); all.push(obj)
+        const a = f.w / 2 - 5, b = f.d / 2 - 4
+        tractors.push({ obj, f, a, b, w: 3.2 / Math.sqrt((a * a + b * b) / 2), ph: i * 1.7, puff: 0 })
+      }
+      while (tractors.length > n) { const v = tractors.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
+    },
+    update(t, still, dt) {
+      for (const v of tractors) {
+        const th = v.ph + (still ? 0 : t * v.w), c = Math.cos(v.f.a), s = Math.sin(v.f.a)
+        const u = Math.cos(th) * v.a, w = Math.sin(th) * v.b, du = -Math.sin(th) * v.a, dw = Math.cos(th) * v.b
+        const x = v.f.x + u * c - w * s, z = v.f.z + u * s + w * c, dx = du * c - dw * s, dz = du * s + dw * c
+        const l = Math.hypot(dx, dz), fx = dx / l * 1.6, fz = dz / l * 1.6
+        const yf = L.height(x + fx, z + fz), yr = L.height(x - fx, z - fz)
+        v.obj.position.set(x, (yf + yr) / 2, z)
+        v.obj.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(yf - yr, 3.2))
+        const age = t - v.obj.userData.born
+        v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
+        if (!still && (v.puff -= dt) < 0) {
+          v.puff = turbo ? .25 : .9
+          emit.puff(x + fx * .8, v.obj.position.y + 4.2, z + fz * .8, { size: turbo ? 2.4 : 1.4, grow: 5, life: 1.6, color: turbo ? 0x555555 : 0x9a9a9a, rise: 3 })
+        }
+      }
+    },
+    setTurbo(on) { turbo = on },
+  }
+
+  // ----- background traffic (instanced) -----
+  const r = rng(99), cars = []
+  const counts = [12, 4, 3, 3, 3, 3]
+  // same speed for everyone on one lane, evenly spaced, so nobody drives through anybody
+  infra.routes.cars.forEach((path, k) => {
+    for (const dir of [1, -1]) {
+      const n = Math.ceil(counts[k] / 2), v = (k ? 15 : 26) + (dir > 0 ? 0 : 1.5), ph = r()
+      for (let i = 0; i < n; i++) cars.push({ path, s0: ((i + ph + r() * .3) / n) * path.len, dir, v })
+    }
+  })
+  const carMesh = new THREE.InstancedMesh(carGeo, MAT.vcShiny, cars.length)
+  const carLampF = new THREE.InstancedMesh(carLamps.front, MAT.lamp, cars.length)
+  const carLampR = new THREE.InstancedMesh(carLamps.rear, MAT.red, cars.length)
+  const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
+  cars.forEach((c, i) => carMesh.setColorAt(i, new THREE.Color(r.pick(palette))))
+  carMesh.castShadow = true
+  root.add(carMesh, carLampF, carLampR)
+  const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
+  function updateCars(t) {
+    cars.forEach((c, i) => {
+      const L0 = c.path.len, s = (((c.s0 + c.dir * c.v * t) % L0) + L0) % L0
+      poseOnPath(dummy, c.path, s, c.path.laneAt(s) * (c.dir > 0 ? 1 : -1) * (c.path === infra.routes.cars[0] ? 1 : 1), 2.6, c.dir)
+      dummy.scale.setScalar(smooth(0, 8, s) * smooth(0, 8, L0 - s))
+      dummy.updateMatrix()
+      carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix)
+    })
+    carMesh.instanceMatrix.needsUpdate = carLampF.instanceMatrix.needsUpdate = carLampR.instanceMatrix.needsUpdate = true
+  }
+
+  // ----- trains on Östbanan -----
+  const trains = []
+  const CAR = 13.2, V = 38, ACC = 7, HID = 7
+  let station = null // arc length of the platform centre, once Tjusterby C exists
+  let schedule = null
+  function makeSchedule(nCars) {
+    const P = rail.path, Lr = P.len, ps = rail.portalS, len = nCars * CAR
+    const start = ps - HID - 1, end = Lr - ps + HID + len + 1
+    const legs = [] // each { from, to, T } or { wait }
+    const run = (a, b) => legs.push({ from: a, to: b, T: legTime(Math.abs(b - a), V, ACC) })
+    const wait = (T, at, event) => legs.push({ wait: T, at, event })
+    // eastbound, the front leads; arc length refers to the front of the train
+    if (station !== null) { run(start, station + len / 2); wait(5, station + len / 2, 'station'); run(station + len / 2, end) }
+    else run(start, end)
+    wait(2.5, end, 'east')
+    // westbound
+    const startW = Lr - start, endW = Lr - end
+    if (station !== null) { run(startW, station - len / 2); wait(5, station - len / 2, 'station'); run(station - len / 2, endW) }
+    else run(startW, endW)
+    wait(2.5, endW, 'west')
+    let T = 0
+    for (const l of legs) { l.t0 = T; T += l.wait ?? l.T }
+    return { legs, T, len, nCars, half: legs.length / 2 }
+  }
+  function trainState(tt) {
+    const S = schedule, tau = ((tt % S.T) + S.T) % S.T
+    for (let i = 0; i < S.legs.length; i++) {
+      const l = S.legs[i]
+      if (tau < l.t0 + (l.wait ?? l.T)) {
+        const east = i < S.half
+        if (l.wait !== undefined) return { s: l.at, east, leg: i }
+        const d = legPos(Math.abs(l.to - l.from), V, ACC, tau - l.t0)
+        return { s: l.from + Math.sign(l.to - l.from) * d, east, leg: i }
+      }
+    }
+    return { s: 0, east: true, leg: 0 }
+  }
+  const trainFleet = {
+    set(n, nCars = 3) {
+      n = Math.min(n, 4)
+      if (!schedule || schedule.nCars !== nCars) schedule = makeSchedule(nCars)
+      while (trains.length < n) {
+        const i = trains.length, cars = []
+        for (let k = 0; k < nCars; k++) {
+          const front = k === 0 || k === nCars - 1, o = MODELS.tagCar(front)
+          if (k === nCars - 1) o.children.forEach(c => { c.rotation.y = Math.PI })
+          o.userData = { kind: 'tag', train: i }
+          root.add(o); all.push(o); cars.push(o)
+        }
+        trains.push({ cars, off: ((i * GOLD) % 1) * schedule.T, leg: -1 })
+      }
+      while (trains.length > n) { const tr = trains.pop(); tr.cars.forEach(o => { root.remove(o); all.splice(all.indexOf(o), 1) }) }
+    },
+    setStation(s) { if (s === station) return; station = s; if (schedule) schedule = makeSchedule(schedule.nCars) },
+    update(t, still) {
+      if (!schedule) return
+      const P = rail.path, Lr = P.len, ps = rail.portalS
+      for (const tr of trains) {
+        const st = trainState(still ? tr.off + 12 : t + tr.off)
+        const dir = st.east ? 1 : -1, off = 2.4 * dir
+        tr.cars.forEach((o, k) => {
+          const sc = st.s - dir * (k + .5) * CAR
+          o.visible = sc > ps - HID && sc < Lr - ps + HID
+          if (o.visible) poseOnPath(o, P, sc, off, CAR * .68, dir)
+        })
+        if (tr.leg !== st.leg && tr.leg !== -1 && !still) {
+          const l = schedule.legs[st.leg]
+          if (l.wait !== undefined && l.event === 'station') hooks.onTrip('tag', tr.cars[1].position)
+          else if (l.wait !== undefined) { const q = P.at(l.event === 'east' ? Lr - ps : ps); hooks.onTrip('tag', { x: q[0], y: q[1] + 6, z: q[2] }) }
+        }
+        tr.leg = st.leg
+      }
+    },
+  }
+
+  // ----- the plane -----
+  let plane = null
+  function buildPlaneRoute() {
+    const g = L.airH + 2.3
+    const R = (u, alt, v = 0) => { const [x, z] = fromRunway(u, v); return [x, g + alt, z] }
+    const W = (x, alt, z) => [x, g + alt, z]
+    // [point, speed]
+    const K = [
+      [R(-86, 0), 3], [R(-60, 0), 14], [R(0, 0), 34], [R(40, 0), 42], [R(90, 6), 46], [R(170, 22), 48],
+      W(420, 46, 110).concat(), [W(560, 66, 210), 52], [W(640, 74, 380), 54], [W(560, 72, 600), 54], [W(360, 70, 700), 54],
+      [W(150, 66, 690), 54], [W(10, 60, 560), 52], [W(-80, 54, 400), 50], [R(-330, 44), 46], [R(-230, 26), 40], [R(-150, 10), 36],
+      [R(-95, 1.5), 32], [R(-70, 0), 28], [R(-20, 0), 16], [R(30, 0), 8], [R(52, 0, -6), 6], [R(46, 0, -18), 6],
+      [R(20, 0, -24), 7], [R(-60, 0, -24), 7], [R(-88, 0, -18), 5], [R(-96, 0, -6), 4],
+    ].map(k => Array.isArray(k[0]) ? k : [k, 50])
+    const curve = new THREE.CatmullRomCurve3(K.map(([p]) => new THREE.Vector3(...p)), true, 'centripetal')
+    const N = 3000, pts = curve.getSpacedPoints(N)
+    // speed per sample: from the nearest control point, smoothed
+    const ctrlIdx = K.map(([p]) => { let bi = 0, bd = 1e18; pts.forEach((q, i) => { const d = q.distanceToSquared(new THREE.Vector3(...p)); if (d < bd) { bd = d; bi = i } }); return bi })
+    const spd = new Float32Array(N + 1)
+    for (let c = 0; c < K.length; c++) {
+      const i0 = ctrlIdx[c], i1 = c + 1 < K.length ? ctrlIdx[c + 1] : N, v0 = K[c][1], v1 = K[(c + 1) % K.length][1]
+      for (let i = i0; i <= i1 && i <= N; i++) spd[i] = lerp(v0, v1, i1 > i0 ? (i - i0) / (i1 - i0) : 0)
+    }
+    const time = new Float32Array(N + 1)
+    for (let i = 1; i <= N; i++) time[i] = time[i - 1] + pts[i].distanceTo(pts[i - 1]) / Math.max(2, (spd[i] + spd[i - 1]) / 2)
+    return { pts, time, T: time[N] + 3, N }
+  }
+  const planeFleet = {
+    show(on) {
+      if (on && !plane) {
+        const obj = vehicle(planeGeo(), null)
+        obj.userData = { kind: 'flyg' }
+        const strobe = new THREE.Mesh(new THREE.SphereGeometry(.4, 6, 4), MAT.red)
+        strobe.position.set(-14, 6, 0)
+        obj.add(strobe)
+        root.add(obj); all.push(obj)
+        plane = { obj, route: buildPlaneRoute(), yaw: 0, t0: null }
+      }
+      if (!on && plane) { root.remove(plane.obj); all.splice(all.indexOf(plane.obj), 1); plane = null }
+    },
+    // seconds since the start of the current take-off roll
+    update(t, still) {
+      if (!plane) return
+      const R = plane.route
+      if (plane.t0 === null) plane.t0 = t
+      let tau = still ? R.time[Math.floor(R.N * .3)] : (t - plane.t0) % R.T
+      tau = Math.min(tau, R.time[R.N])
+      let lo = 0, hi = R.N
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (R.time[m] <= tau) lo = m; else hi = m }
+      const a = R.pts[lo], b = R.pts[Math.min(R.N, lo + 1)], f = (tau - R.time[lo]) / Math.max(1e-6, R.time[hi] - R.time[lo])
+      plane.obj.position.lerpVectors(a, b, clamp(f, 0, 1))
+      const c = R.pts[Math.min(R.N, lo + 8)], d = R.pts[Math.max(0, lo - 8)]
+      const dx = c.x - d.x, dy = c.y - d.y, dz = c.z - d.z
+      const yaw = -Math.atan2(dz, dx)
+      let dyaw = yaw - plane.yaw
+      while (dyaw > Math.PI) dyaw -= Math.PI * 2
+      while (dyaw < -Math.PI) dyaw += Math.PI * 2
+      plane.yaw = yaw
+      const air = plane.obj.position.y - (L.airH + 2.3) > 1
+      plane.bank = lerp(plane.bank || 0, air ? clamp(-dyaw * 22, -.6, .6) : 0, .08)
+      plane.obj.rotation.set(plane.bank, yaw, Math.atan2(dy, Math.hypot(dx, dz)))
+    },
+    get obj() { return plane?.obj },
+  }
+
+  return {
+    all, trucks, buses, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
+    update(t, dt, still) {
+      trucks.update(t, still); buses.update(t, still); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      updateCars(still ? 0 : t); planeFleet.update(t, still)
+    },
+  }
+}

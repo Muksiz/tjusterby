@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@fontsource/alfa-slab-one": "^5.3.1",
-    "@fontsource/rubik": "^5.3.1"
+    "@fontsource/rubik": "^5.3.1",
+    "three": "^0.187.0"
   }
 }

@@ -30,7 +30,7 @@ export const PROJECTS = [
 export const POLITICIANS = ['Bengt Brännvinsson', 'Pirjo Pykälä', 'Ulf Ulfsson', 'Rauno Rahakas', 'Greta Grönkvist']
 
 export const fresh = () => ({
-  money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, kuvert: 0, fest: 0, t: 0, won: false,
+  money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, kuvert: 0, fest: 0, golden: 0, t: 0, won: false,
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
 
@@ -61,6 +61,9 @@ export function tick(S, dt) {
   S.t += dt
 }
 export function click(S) { const v = clickValue(S); S.clicks++; earn(S, v); return v }
+// golden bales show up on the 3D map now and then: about 25 seconds of income
+export const bonusValue = S => Math.max(40, Math.round(rate(S) * 25 + clickValue(S) * 15))
+export function bonus(S) { const v = bonusValue(S); S.golden = (S.golden || 0) + 1; earn(S, v); return v }
 export function buy(S, id) {
   const c = buildCost(S, id)
   if (!unlocked(S, id) || S.money < c) return false

@@ -1,0 +1,206 @@
+// Forests, rocks, boats and gulls.
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { ISL } from '../data.js'
+import { BOARD, rng } from './geo.js'
+import { part, merge, box, cyl, cone, MAT, mesh } from './kit.js'
+
+export const wind = { value: 0 }
+function swaying(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = wind
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  float ph = instanceMatrix[3].x * .071 + instanceMatrix[3].z * .053;
+  float k = max(position.y - 1.2, 0.0);
+  transformed.x += sin(uTime * 1.3 + ph) * .05 * k;
+  transformed.z += cos(uTime * 1.05 + ph * 1.3) * .035 * k;
+#endif`)
+  }
+  return mat
+}
+
+// Where the forests are (also used to darken the ground under them)
+export function planTrees(L) {
+  const r = rng(17), trees = [], clusters = []
+  const ok = (x, z) => x > BOARD.x0 + 3 && x < BOARD.x1 - 3 && z > BOARD.z0 + 3 && z < BOARD.z1 - 3 &&
+    L.sdf(x, z) > 3 && L.riverD(x, z) > 8 && !L.builtUp(x, z) && L.roadD(x, z) > 2.5 && L.railD(x, z) > 9 && !L.nearSite(x, z, 4) && !L.inField(x, z, 2)
+  const add = (x, z, isl) => {
+    const t = r()
+    const kind = isl ? (t < .6 ? 1 : 0) : t < .52 ? 0 : t < .74 ? 1 : 2 // 0 spruce, 1 pine, 2 birch
+    trees.push({ x, z, kind, s: r.range(.75, 1.3), a: r() * 6.28 })
+  }
+  for (let i = 0; i < 620; i++) {
+    const cx = r.range(BOARD.x0, BOARD.x1), cz = r.range(BOARD.z0, BOARD.z1), rad = r.range(14, 40), n = Math.round(rad * r.range(.7, 1.2))
+    if (!ok(cx, cz)) continue
+    clusters.push([cx, cz, rad])
+    for (let j = 0; j < n; j++) {
+      const a = r() * 6.283, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d
+      if (ok(x, z)) add(x, z)
+    }
+  }
+  for (const [cx, cy, rx, ry, rot] of ISL) if (rx > 12) {
+    clusters.push([cx, cy, rx * .8])
+    for (let j = 0; j < rx * 1.2; j++) {
+      const a = r() * 6.283, d = Math.sqrt(r()), u = Math.cos(a) * d * rx * .75, v = Math.sin(a) * d * ry * .7
+      const x = cx + u * Math.cos(rot) - v * Math.sin(rot), z = cy + u * Math.sin(rot) + v * Math.cos(rot)
+      if (L.sdf(x, z) > 2.5) add(x, z, true)
+    }
+  }
+  // lone trees in the meadows and along field edges
+  for (let i = 0; i < 700; i++) {
+    const x = r.range(BOARD.x0, BOARD.x1), z = r.range(BOARD.z0, BOARD.z1)
+    if (ok(x, z)) add(x, z)
+  }
+  return { trees, clusters }
+}
+
+const _o = new THREE.Object3D(), _c = new THREE.Color()
+export function buildTrees(L, plan, scene) {
+  const spruce = mergeGeometries([cone(2.7, 4.6, 8).translate(0, 1.1, 0), cone(2.1, 3.9, 8).translate(0, 3.2, 0), cone(1.35, 3.2, 8).translate(0, 5.3, 0)])
+  const pine = mergeGeometries([new THREE.IcosahedronGeometry(2.3, 0).scale(1, .62, 1).translate(0, 6.6, 0), new THREE.IcosahedronGeometry(1.6, 0).scale(1, .6, 1).translate(.9, 7.6, .4)])
+  const birch = new THREE.IcosahedronGeometry(2.2, 1).scale(1, 1.3, 1).translate(0, 5, 0)
+  const geos = [spruce, pine, birch]
+  const pal = [[0x2c5a34, 0x24502d, 0x356a3c, 0x2f6038], [0x3b6b3a, 0x46773f, 0x355f33], [0x7fae4f, 0x8fbb5a, 0x6f9f45, 0x9cc062]]
+  const trunkH = [1.6, 6.2, 3.8], trunkR = [.36, .3, .24]
+  const r = rng(4)
+  const byKind = [[], [], []]
+  for (const t of plan.trees) byKind[t.kind].push(t)
+  const out = []
+  byKind.forEach((list, k) => {
+    const mat = swaying(new THREE.MeshStandardMaterial({ roughness: .9, flatShading: true }))
+    const im = new THREE.InstancedMesh(geos[k], mat, list.length)
+    list.forEach((t, i) => {
+      _o.position.set(t.x, L.height(t.x, t.z) - .2, t.z)
+      _o.rotation.set(0, t.a, 0)
+      t.sy = t.s * r.range(.85, 1.2)
+      _o.scale.set(t.s * r.range(.9, 1.1), t.sy, t.s * r.range(.9, 1.1))
+      _o.updateMatrix()
+      im.setMatrixAt(i, _o.matrix)
+      im.setColorAt(i, _c.setHex(r.pick(pal[k])).offsetHSL(0, 0, r.range(-.03, .03)))
+    })
+    im.castShadow = im.receiveShadow = true
+    scene.add(im)
+    out.push(im)
+  })
+  // trunks for every tree in one mesh
+  const trunk = new THREE.InstancedMesh(cyl(.7, 1, 1, 6), new THREE.MeshStandardMaterial({ roughness: 1 }), plan.trees.length)
+  plan.trees.forEach((t, i) => {
+    _o.position.set(t.x, L.height(t.x, t.z) - .3, t.z)
+    _o.rotation.set(0, 0, 0)
+    _o.scale.set(trunkR[t.kind] * t.s, trunkH[t.kind] * t.sy + .3, trunkR[t.kind] * t.s)
+    _o.updateMatrix()
+    trunk.setMatrixAt(i, _o.matrix)
+    trunk.setColorAt(i, _c.setHex(t.kind === 2 ? 0xe8e6de : t.kind === 1 ? 0x8a5a3a : 0x5b4330))
+  })
+  trunk.castShadow = true
+  scene.add(trunk)
+
+  // boulders along the shore and in the woods
+  const rocks = [], rr = rng(31)
+  for (let i = 0; i < 2600 && rocks.length < 260; i++) {
+    const x = rr.range(BOARD.x0 + 4, BOARD.x1 - 4), z = rr.range(BOARD.z0 + 4, BOARD.z1 - 4), sd = L.sdf(x, z)
+    const shore = sd > -3 && sd < 5, woods = sd > 8 && rr() < .1
+    if (!(shore || woods) || L.roadD(x, z) < 3 || L.railD(x, z) < 8 || L.builtUp(x, z) || L.nearSite(x, z) || L.inField(x, z)) continue
+    rocks.push({ x, z, s: rr.range(.6, shore ? 2.2 : 1.4), a: rr() * 6, sq: rr.range(.5, .8) })
+  }
+  const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x8d8e89, roughness: .95, flatShading: true }), rocks.length)
+  rocks.forEach((k, i) => {
+    _o.position.set(k.x, L.height(k.x, k.z) + k.s * .2, k.z)
+    _o.rotation.set(k.a, k.a * 1.7, 0)
+    _o.scale.set(k.s, k.s * k.sq, k.s * 1.1)
+    _o.updateMatrix()
+    rockMesh.setMatrixAt(i, _o.matrix)
+    rockMesh.setColorAt(i, _c.setHex(rr.pick([0x8d8e89, 0x9a9690, 0x7d7f7c, 0xa39c8f])))
+  })
+  rockMesh.castShadow = rockMesh.receiveShadow = true
+  scene.add(rockMesh)
+  return out
+}
+
+// ---------- boats ----------
+function sailboat(color) {
+  const g = merge([
+    part(box(7, 1.3, 2.4), color, { y: -.3 }),
+    part(cone(1.2, 2.4, 4), color, { x: 3.5, rz: -Math.PI / 2, y: .35, sz: .9 }),
+    part(box(3, .8, 1.8), 0xf4f1ea, { x: -.6, y: 1 }),
+    part(cyl(.1, .1, 11, 5), 0xdddddd, { x: .8, y: 1 }),
+  ])
+  const sail = new THREE.BufferGeometry()
+  sail.setAttribute('position', new THREE.Float32BufferAttribute([.9, 1.8, 0, .9, 11.5, 0, -3, 1.8, 0, 1.1, 1.8, 0, 4.4, 1.6, 0, 1.1, 10.6, 0], 3))
+  sail.computeVertexNormals()
+  const grp = new THREE.Group()
+  grp.add(mesh(g))
+  const sm = new THREE.Mesh(sail, new THREE.MeshStandardMaterial({ color: 0xfbfaf4, side: THREE.DoubleSide, roughness: .8 }))
+  sm.castShadow = true
+  grp.add(sm)
+  return grp
+}
+function motorboat() {
+  return mesh(merge([
+    part(box(6, 1.2, 2.4), 0xf4f4f2, { y: -.4 }),
+    part(cone(1.2, 2, 4), 0xf4f4f2, { x: 3, rz: -Math.PI / 2, y: .2 }),
+    part(box(2.2, 1.1, 1.9), 0x2b5d8a, { x: -.4, y: .8 }),
+    part(box(1.4, .7, 1.7), 0x9fd3ea, { x: .4, y: 1.1 }),
+  ]))
+}
+export function buildBoats(L, scene) {
+  const r = rng(77), boats = []
+  // find loops that stay in deep enough water
+  const tries = [[620, 470], [700, 560], [520, 430], [800, 640], [560, 300], [470, 520], [900, 680], [640, 380], [740, 690]]
+  for (const [cx, cz] of tries) {
+    const rx = r.range(18, 40), rz = r.range(10, 26), rot = r() * 3
+    let ok = true
+    for (let a = 0; a < 6.28; a += .3) {
+      const x = cx + Math.cos(a) * rx * Math.cos(rot) - Math.sin(a) * rz * Math.sin(rot), z = cz + Math.cos(a) * rx * Math.sin(rot) + Math.sin(a) * rz * Math.cos(rot)
+      if (L.sdf(x, z) > -8 || x < 8 || x > 992 || z > 732) { ok = false; break }
+    }
+    if (!ok) continue
+    const sail = boats.length % 3 !== 2
+    const obj = sail ? sailboat(r.pick([0xf4f1ea, 0x2b5d8a, 0xc8312a, 0x1f3a2e])) : motorboat()
+    scene.add(obj)
+    boats.push({ obj, cx, cz, rx, rz, rot, w: r.range(.025, .05) * (r() < .5 ? -1 : 1), ph: r() * 6, sail })
+  }
+  // wake sprites are skipped; a gentle bob is enough at this scale
+  const p = new THREE.Vector3()
+  return function update(t) {
+    for (const b of boats) {
+      const a = b.ph + t * b.w, c = Math.cos(b.rot), s = Math.sin(b.rot)
+      const u = Math.cos(a) * b.rx, v = Math.sin(a) * b.rz
+      const du = -Math.sin(a) * b.rx * Math.sign(b.w), dv = Math.cos(a) * b.rz * Math.sign(b.w)
+      p.set(b.cx + u * c - v * s, Math.sin(t * 1.3 + b.ph) * .15, b.cz + u * s + v * c)
+      b.obj.position.copy(p)
+      const dx = du * c - dv * s, dz = du * s + dv * c
+      b.obj.rotation.set((b.sail ? .12 : 0) * Math.sign(b.w) + Math.sin(t * 1.1 + b.ph) * .04, -Math.atan2(dz, dx), Math.sin(t * .9 + b.ph) * .03, 'YXZ')
+    }
+  }
+}
+
+// ---------- gulls ----------
+export function buildGulls(scene) {
+  const wingGeo = new THREE.BufferGeometry()
+  wingGeo.setAttribute('position', new THREE.Float32BufferAttribute([.5, 0, 0, -.5, 0, 0, -.4, 0, 3], 3))
+  wingGeo.computeVertexNormals()
+  const mat = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, side: THREE.DoubleSide, roughness: .8 })
+  const r = rng(5), gulls = []
+  for (let i = 0; i < 14; i++) {
+    const g = new THREE.Group()
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(.35, 1.4, 2, 6).rotateZ(Math.PI / 2), mat)
+    const L = new THREE.Mesh(wingGeo, mat), R = new THREE.Mesh(wingGeo, mat)
+    R.scale.z = -1
+    g.add(body, L, R)
+    g.scale.setScalar(1.1)
+    scene.add(g)
+    gulls.push({ g, L, R, cx: r.range(380, 900), cz: r.range(300, 700), rad: r.range(30, 90), y: r.range(26, 60), w: r.range(.12, .25) * (r() < .5 ? -1 : 1), ph: r() * 6 })
+  }
+  return function update(t) {
+    for (const k of gulls) {
+      const a = k.ph + t * k.w
+      k.g.position.set(k.cx + Math.cos(a) * k.rad, k.y + Math.sin(t * .5 + k.ph) * 3, k.cz + Math.sin(a) * k.rad)
+      const s = Math.sign(k.w)
+      k.g.rotation.set(s * .3, -Math.atan2(Math.cos(a) * s, -Math.sin(a) * s), 0, 'YXZ')
+      const f = Math.sin(t * 7 + k.ph * 3) * .5
+      k.L.rotation.x = f; k.R.rotation.x = -f
+    }
+  }
+}

@@ -1,0 +1,560 @@
+// Things that appear as the game goes on: data centres, the airport, Tjusterby C, the depot,
+// the hockey rink, the swimming hall, bus stops, protesters, sausage parties, envelopes, golden bales.
+import * as THREE from 'three'
+import { AIR } from '../data.js'
+import { rng, clamp, smooth, lerp } from './geo.js'
+import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture } from './kit.js'
+import { DC_SPOTS, SITES, fromRunway } from './land.js'
+import { planeGeo, MODELS } from './vehicles.js'
+
+const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
+
+// a thing that rises out of the ground when built
+function riser(obj, dur = 2.2) {
+  obj.userData.rise = { t: 0, dur }
+  obj.scale.set(1, .001, 1)
+  return obj
+}
+function updateRisers(list, dt) {
+  for (const o of list) {
+    const r = o.userData.rise
+    if (!r || r.t >= r.dur) continue
+    r.t = Math.min(r.dur, r.t + dt)
+    const k = r.t / r.dur
+    o.scale.set(1, Math.max(.001, easeOutBack(k)), 1)
+  }
+}
+
+// ---------- data centre ----------
+const ledMat = new THREE.MeshStandardMaterial({ color: 0x0f3020, emissive: 0x3ee08f, emissiveIntensity: 1.5 })
+const ledMat2 = new THREE.MeshStandardMaterial({ color: 0x0f2030, emissive: 0x59b8ff, emissiveIntensity: 1.5 })
+const dcLogo = signTexture('TJUSTERBY CLOUD', { w: 512, h: 96, bg: '#1d2a33', fg: '#7ff0b8', font: '700 54px Rubik, sans-serif' })
+function dataCentre() {
+  const g = new THREE.Group()
+  const wall = 0xd9dee2, dark = 0x8a949b, roof = 0xb8c0c5
+  const body = [
+    part(box(32, 7.5, 16), wall, { z: 5, y: -1 }), part(box(32.1, 1.6, 16.1), dark, { z: 5, y: -1 }),
+    part(box(32.4, .5, 16.4), roof, { z: 5, y: 6.5 }),
+    part(box(24, 6, 12), 0xcfd6db, { z: -11, x: 3, y: -1 }), part(box(24.4, .5, 12.4), roof, { z: -11, x: 3, y: 5 }),
+    part(box(6, 3, 5), 0xe7eaec, { x: 13, y: 7, z: 9 }),
+    ...[-9, -3, 3, 9].flatMap(x => [-1, 1].map(s => part(box(4.6, 1.6, 3.2), 0xaeb6bb, { x, y: 7, z: 5 + s * 4 }))),
+    ...[-6, 0, 6, 12].map(x => part(box(4, 1.4, 3), 0xaeb6bb, { x: x - 1, y: 5.5, z: -11 })),
+    // generators and a substation
+    ...[0, 1, 2].map(k => part(box(5, 2.6, 2.6), 0x51606b, { x: -21, y: -.4, z: -8 + k * 4 })),
+    ...[0, 1, 2].map(k => part(cyl(.25, .25, 2.5, 6), 0x333333, { x: -22.4, y: 2, z: -8 + k * 4 })),
+    part(box(9, .4, 7), 0x9a9a95, { x: 19, y: -.2, z: -8 }),
+    part(box(2.4, 3, 2.4), 0x6f7a80, { x: 17, y: 0, z: -9 }), part(box(2.4, 3, 2.4), 0x6f7a80, { x: 21, y: 0, z: -9 }),
+    part(box(.25, 7, .25), 0x8d9396, { x: 16, y: 0, z: -5 }), part(box(.25, 7, .25), 0x8d9396, { x: 22, y: 0, z: -5 }), part(box(6.3, .25, .25), 0x8d9396, { x: 19, y: 6.8, z: -5 }),
+    part(box(1, .3, 1), 0x444444, { x: 0, y: 3.2, z: 13.1, sx: 4 }),
+  ]
+  g.add(mesh(merge(body), MAT.vc))
+  const fanGeo = merge([part(box(3.2, .12, .5), 0x2a2e31), part(box(.5, .12, 3.2), 0x2a2e31)])
+  const fans = []
+  for (const x of [-9, -3, 3, 9]) for (const s of [-1, 1]) {
+    const f = new THREE.Mesh(fanGeo, MAT.vc)
+    f.position.set(x, 8.75, 5 + s * 4)
+    g.add(f); fans.push(f)
+  }
+  const led = new THREE.Mesh(new THREE.BoxGeometry(28, .35, .12), ledMat); led.position.set(0, 1.6, 13.06)
+  const led2 = new THREE.Mesh(new THREE.BoxGeometry(20, .3, .12), ledMat2); led2.position.set(3, 1.6, -4.94)
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), new THREE.MeshStandardMaterial({ map: dcLogo, emissive: 0xffffff, emissiveMap: dcLogo, emissiveIntensity: .35 }))
+  logo.position.set(-6, 4.4, 13.08)
+  g.add(led, led2, logo)
+  g.userData.fans = fans
+  return g
+}
+
+// ---------- airport ----------
+function runwayTexture() {
+  const W = 2048, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const g = cv.getContext('2d'), r = rng(4)
+  g.fillStyle = '#45494d'; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 6000; i++) { g.fillStyle = `rgba(${r() < .5 ? '255,255,255' : '0,0,0'},${r.range(.02, .07)})`; g.fillRect(r() * W, r() * H, 3, 3) }
+  g.fillStyle = 'rgba(0,0,0,.25)'
+  for (let i = 0; i < 40; i++) g.fillRect(r.range(60, 400), H / 2 - 30 + r.range(-10, 10), r.range(30, 120), 6)
+  g.fillStyle = '#f4f4ee'
+  g.fillRect(0, 10, W, 5); g.fillRect(0, H - 15, W, 5)
+  for (let x = 240; x < W - 240; x += 90) g.fillRect(x, H / 2 - 3, 50, 6)
+  for (const x0 of [24, W - 84]) for (let k = 0; k < 8; k++) g.fillRect(x0, 30 + k * 26, 60, 12)
+  g.font = '700 80px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.save(); g.translate(150, H / 2); g.rotate(Math.PI / 2); g.fillText('08', 0, 0); g.restore()
+  g.save(); g.translate(W - 150, H / 2); g.rotate(-Math.PI / 2); g.fillText('26', 0, 0); g.restore()
+  for (const x0 of [300, W - 360]) { g.fillRect(x0, 70, 60, 22); g.fillRect(x0, H - 92, 60, 22) }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  return t
+}
+function airport(L) {
+  const g = new THREE.Group()
+  const len = AIR.len, y0 = L.airH
+  g.position.set(AIR.x, y0, AIR.y)
+  g.rotation.y = -AIR.a * Math.PI / 180
+  const flat = (w, d, mat, x, z, y = .1) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat)
+    m.position.set(x, y, z); m.receiveShadow = true
+    return m
+  }
+  const concrete = new THREE.MeshStandardMaterial({ color: 0xb9bab4, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1 })
+  const asphalt = new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1 })
+  const dirt = flat(len + 40, 112, new THREE.MeshStandardMaterial({ color: 0x9c7b52, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .05)
+  const runwayMat = new THREE.MeshStandardMaterial({ map: runwayTexture(), roughness: .85, polygonOffset: true, polygonOffsetFactor: -2 })
+  const runway = flat(len, 22, runwayMat, 0, 0, .16)
+  const done = new THREE.Group()
+  done.add(flat(len + 24, 104, new THREE.MeshStandardMaterial({ color: 0x9ec46e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .06))
+  done.add(flat(150, 8, asphalt, -15, -24, .14), flat(8, 24, asphalt, -88, -12, .14), flat(8, 24, asphalt, 50, -12, .14))
+  done.add(flat(110, 18, concrete, 0, -40, .15))
+  // terminal
+  const term = new THREE.Group()
+  term.add(mesh(merge([
+    part(box(92, 2, 16), 0x76797b, { y: 0 }),
+    part(box(92, 7, 15), 0xeef1f3, { y: 2, z: -.5 }),
+    part(box(94, .8, 17.6), 0xdfe3e6, { y: 9 }),
+    part(box(92.2, 1, 15.2), 0x2f6fb3, { y: 7.6, z: -.5 }),
+    part(box(8, 10, 8), 0xeef1f3, { x: -50, y: 0, z: -2 }),
+    part(cyl(.6, .6, 5, 6), 0x9aa0a3, { x: -12, y: 0, z: 9.5 }), part(box(4, 3, 8), 0xdfe3e6, { x: -12, y: 4, z: 12 }),
+    part(cyl(.6, .6, 5, 6), 0x9aa0a3, { x: 16, y: 0, z: 9.5 }), part(box(4, 3, 8), 0xdfe3e6, { x: 16, y: 4, z: 12 }),
+  ])))
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(88, 4.6, .3).translate(0, 2.3, 0), MAT.glass)
+  glass.position.set(0, 2.4, 7.1)
+  term.add(glass)
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(56, 3.2), new THREE.MeshStandardMaterial({ map: signTexture('HELSINGFORS–TJUSTERBY FLYGPLATS', { w: 1024, h: 64, bg: '#2f6fb3', fg: '#fff', font: '700 40px Rubik, sans-serif' }) }))
+  sign.position.set(0, 8.1, 7.42)
+  term.add(sign)
+  term.position.set(2, 0, -58)
+  done.add(term)
+  // tower and hangar
+  const tower = mesh(merge([
+    part(cyl(1.8, 2.4, 24, 12), 0xe6e9eb), part(cyl(4.4, 3.4, 1.4, 12), 0xdfe3e6, { y: 24 }),
+    part(cyl(4.2, 4.2, 3.6, 12), 0x5aa9d6, { y: 25.4 }), part(cyl(4.8, 4.6, 1, 12), 0xdfe3e6, { y: 29 }),
+    part(cyl(.15, .15, 4, 4), 0x555555, { y: 30 }),
+  ]))
+  tower.position.set(58, 0, -64)
+  done.add(tower)
+  const hangar = mesh(merge([
+    part(new THREE.CylinderGeometry(11, 11, 30, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), 0xb8c0c5, { y: 0 }),
+    part(box(22, 10.5, .4), 0x8a949b, { z: 15 }),
+  ]))
+  hangar.position.set(-78, 0, -62); hangar.rotation.y = Math.PI / 2
+  done.add(hangar)
+  // parked planes at the gates
+  const pg = planeGeo()
+  for (const [x, z] of [[-14, -38], [18, -38]]) {
+    const p = mesh(pg, MAT.vcShiny); p.position.set(x, 2.35, z); p.rotation.y = Math.PI / 2; p.scale.setScalar(.85)
+    done.add(p)
+  }
+  // runway edge lights and windsock
+  const lights = []
+  for (let u = -len / 2; u <= len / 2; u += 8) for (const v of [-11.5, 11.5]) lights.push({ x: u, y: .1, z: v })
+  done.add(instanced(box(.5, .4, .5), MAT.lamp, lights, { shadow: false }))
+  const sock = mesh(merge([part(cyl(.15, .15, 7, 5), 0xdddddd), part(cone(.8, 4, 8).rotateZ(-Math.PI / 2), 0xff7a2a, { y: 6.5, x: 0 })]))
+  sock.position.set(60, 0, 18)
+  done.add(sock)
+  // construction kit
+  const build = new THREE.Group()
+  build.add(dirt)
+  const cranes = []
+  for (const [x, z] of [[30, -44], [-40, -66]]) {
+    const c = crane(); c.position.set(x, 0, z); build.add(c); cranes.push(c)
+  }
+  for (const [x, z, a] of [[-60, 8, .6], [10, 14, 2.2], [70, -30, -1]]) { const e = excavator(); e.position.set(x, 0, z); e.rotation.y = a; build.add(e) }
+  g.add(build, runway, done)
+  return {
+    group: g, runway, done, build, term, cranes, sock,
+    setStage(stage, p = 1) {
+      g.visible = stage > 0
+      build.visible = stage === 1
+      done.visible = stage === 2 || (stage === 1 && p > .55)
+      runway.visible = stage >= 1
+      const k = stage === 2 ? 1 : clamp(p / .7, 0, 1)
+      runway.scale.x = Math.max(.001, k); runway.position.x = -len / 2 * (1 - k)
+      term.scale.y = stage === 2 ? 1 : Math.max(.001, smooth(.55, 1, p))
+      tower.scale.y = term.scale.y
+    },
+  }
+}
+function crane() {
+  const g = new THREE.Group()
+  g.add(mesh(merge([part(box(1.4, 34, 1.4), 0xf2c230), part(box(4, 1, 4), 0x777777)])))
+  const jib = mesh(merge([part(box(34, 1, 1.2), 0xf2c230, { x: 8, y: 34 }), part(box(5, 2.2, 2.2), 0x666666, { x: -8, y: 33 }), part(box(2.4, 2.4, 2), 0xf2c230, { x: 0, y: 35 }), part(box(.15, 12, .15), 0x333333, { x: 18, y: 22 }), part(box(1.6, 1, 1.6), 0xd63f2e, { x: 18, y: 21.5 })]))
+  g.add(jib)
+  g.userData.jib = jib
+  return g
+}
+function excavator() {
+  return mesh(merge([
+    part(box(5, 1.2, 3.4), 0x2b2b2b), part(box(4.2, 2.2, 3), 0xf2b630, { y: 1.2 }), part(box(1.8, 1.8, 1.6), 0x9fd3ea, { x: 1.1, y: 3.4, z: .6 }),
+    part(box(5, .6, .6), 0xf2b630, { x: 4, y: 4.2, rz: .5 }), part(box(4, .5, .5), 0xf2b630, { x: 7.4, y: 3.2, rz: -1 }), part(box(1.4, 1.2, 1.6), 0x444444, { x: 8.4, y: .6 }),
+  ]))
+}
+
+// ---------- Tjusterby C ----------
+function station(L, rail) {
+  // nearest point on the rail line
+  let best = 0, bd = 1e9
+  rail.S.forEach((p, i) => { const d = Math.hypot(p.x - SITES.station[0], p.z - SITES.station[1]); if (d < bd) { bd = d; best = i } })
+  const p = rail.S[best], s = p.s
+  const g = new THREE.Group()
+  g.position.set(p.x, p.y - .55, p.z)
+  g.rotation.y = -Math.atan2(-p.rx, p.rz)
+  const parts = [
+    part(box(56, 1.1, 3), 0xbdb8ac, { y: 0, z: 5.7 }), part(box(56, 1.1, 3), 0xbdb8ac, { y: 0, z: -5.7 }),
+    part(box(56, .12, .35), 0xf2d64a, { y: 1.1, z: 4.4 }), part(box(56, .12, .35), 0xf2d64a, { y: 1.1, z: -4.4 }),
+    // canopies
+    ...[-1, 1].flatMap(sd => [part(box(30, .4, 3.6), 0x7a2f2a, { y: 4.6, z: sd * 5.9 }), ...[-12, -4, 4, 12].map(x => part(box(.3, 3.6, .3), 0x5d6468, { x, y: 1.1, z: sd * 6.2 }))]),
+    // footbridge
+    part(box(3, .6, 22), 0x9aa0a3, { x: 22, y: 8.4 }), part(box(3.2, 1.2, .2), 0x9aa0a3, { x: 22, y: 9, z: 11 }),
+    part(box(3, 9, 3), 0xbdb8ac, { x: 22, y: 0, z: 9.8 }), part(box(3, 9, 3), 0xbdb8ac, { x: 22, y: 0, z: -9.8 }),
+    // station building on the south side
+    part(box(16, 5.5, 8), 0xe5b94e, { y: 0, z: 13.5 }),
+    part(box(.5, 5.5, 8.2), 0xfbf8ef, { x: -8, y: 0, z: 13.5 }), part(box(.5, 5.5, 8.2), 0xfbf8ef, { x: 8, y: 0, z: 13.5 }),
+    part(gable(16, 8, 3.6, .8), 0x7a2f2a, { y: 5.5, z: 13.5 }),
+    part(box(3, 3, 3), 0xe5b94e, { y: 8, z: 13.5 }), part(cone(2.4, 3.2, 4), 0x7a2f2a, { y: 11, z: 13.5, ry: Math.PI / 4 }),
+    ...[-5, -1.8, 1.8, 5].map(x => part(box(1.4, 2.2, .2), 0x3b4a55, { x, y: 1.6, z: 9.4 })),
+    part(box(2, 3, .2), 0x6a5040, { x: 0, y: 0, z: 17.6 }),
+  ]
+  g.add(mesh(merge(parts)))
+  const clock = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), new THREE.MeshStandardMaterial({ map: signTexture('🕓', { w: 64, h: 64, bg: '#fff', font: '48px sans-serif' }) }))
+  clock.position.set(0, 9.6, 11.95)
+  const s1 = signMesh('TJUSTERBY C', 10, 1.6, { w: 512, h: 80, bg: '#1d5fa8', fg: '#fff', font: '700 52px Rubik, sans-serif', double: true })
+  s1.position.set(0, 7, 9.35)
+  const s2 = s1.clone(); s2.position.set(-14, 3.2, -6.2)
+  const s3 = s1.clone(); s3.position.set(-14, 3.2, 6.2)
+  g.add(clock, s1, s2, s3)
+  return { group: g, s }
+}
+
+function depot() {
+  const g = new THREE.Group()
+  g.add(mesh(merge([
+    part(box(26, 8, 15), 0x2f6fb3), part(gable(26, 15, 2.4, .4), 0x5d6468, { y: 8 }),
+    ...[-8, 0, 8].map(x => part(box(6, 5.6, .2), 0x9aa3a8, { x, y: 0, z: 7.55 })),
+    part(box(30, .2, 12), 0x8f8a7a, { y: 0, z: 12 }),
+    part(box(.4, 6, .4), 0x777777, { x: 15, z: 18 }),
+  ])))
+  const sign = signMesh('KULLO ÅKERI', 12, 2, { w: 512, h: 80, bg: '#fff', fg: '#2f6fb3', font: '800 56px Rubik, sans-serif' })
+  sign.position.set(0, 9.2, 7.65)
+  g.add(sign)
+  for (const [x, z, a] of [[-6, 14, 0], [6, 15, .1]]) { const t = MODELS.lastbil(x > 0 ? 1 : 0); t.position.set(x, 0, z); t.rotation.y = a + Math.PI / 2; g.add(t) }
+  return g
+}
+
+function rink() {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256
+  const c = cv.getContext('2d')
+  c.fillStyle = '#eef6fa'; c.fillRect(0, 0, 512, 256)
+  c.fillStyle = '#d63f2e'; c.fillRect(253, 0, 6, 256)
+  c.fillStyle = '#2f6fb3'; c.fillRect(170, 0, 8, 256); c.fillRect(334, 0, 8, 256)
+  c.strokeStyle = '#2f6fb3'; c.lineWidth = 3; c.beginPath(); c.arc(256, 128, 36, 0, 7); c.stroke()
+  c.strokeStyle = '#d63f2e'; for (const [x, y] of [[90, 70], [90, 186], [422, 70], [422, 186]]) { c.beginPath(); c.arc(x, y, 26, 0, 7); c.stroke() }
+  c.fillStyle = 'rgba(0,0,0,.6)'; c.font = '700 28px Rubik, sans-serif'; c.textAlign = 'center'; c.fillText('TJUSTERBY HÖ', 256, 138)
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace
+  const g = new THREE.Group()
+  const ice = new THREE.Mesh(new THREE.PlaneGeometry(28, 14).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: .15, metalness: .1 }))
+  ice.position.y = .3; ice.receiveShadow = true
+  g.add(ice)
+  const boards = []
+  for (const s of [-1, 1]) { boards.push(part(box(28.4, 1.1, .3), 0xf4f4f2, { z: s * 7.1 }), part(box(.3, 1.1, 14.4), 0xf4f4f2, { x: s * 14.1 }), part(box(28.4, .2, .32), 0x2f6fb3, { z: s * 7.1, y: 1.1 }), part(box(.32, .2, 14.4), 0x2f6fb3, { x: s * 14.1, y: 1.1 })) }
+  for (const [x, z] of [[-15, -8], [15, -8], [-15, 8], [15, 8]]) boards.push(part(box(.35, 11, .35), 0x777777, { x, z }), part(box(2, .8, .6), 0x444444, { x, z, y: 11 }))
+  boards.push(part(box(16, 1.2, 3), 0x7a5a3a, { z: 10 }), part(box(16, 1.2, 1.5), 0x7a5a3a, { z: 11, y: 1.2 }))
+  g.add(mesh(merge(boards)))
+  const lampGeo = box(1.6, .4, .5)
+  for (const [x, z] of [[-15, -8], [15, -8], [-15, 8], [15, 8]]) { const l = new THREE.Mesh(lampGeo, MAT.lamp); l.position.set(x, 11.6, z); g.add(l) }
+  // a few players
+  const players = []
+  for (let k = 0; k < 6; k++) {
+    const p = mesh(merge([part(cyl(.45, .5, 1.4, 6), k < 3 ? 0xd63f2e : 0x2f6fb3, { y: .2 }), part(new THREE.SphereGeometry(.38, 8, 6), 0xf4f4f2, { y: 1.9 }), part(box(.12, .1, 1.6), 0x333333, { x: .4, y: .2, z: .5, ry: .4 })]))
+    p.position.y = .3
+    g.add(p); players.push({ p, ph: k * 1.1, r: 3 + k % 3 * 2.2 })
+  }
+  g.userData.players = players
+  return g
+}
+
+function swimHall() {
+  const g = new THREE.Group()
+  g.add(mesh(merge([
+    part(box(24, 6, 15), 0xe9e4da),
+    part(new THREE.CylinderGeometry(9, 9, 24, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).rotateY(Math.PI / 2).scale(1, .45, .85), 0x6aa6c8, { y: 6 }),
+  ])))
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(20, 3.6, .3).translate(0, 1.8, 0), MAT.glass)
+  glass.position.set(0, 1, 7.6)
+  g.add(glass)
+  const sign = signMesh('SIMHALL 31°', 9, 1.6, { w: 512, h: 90, bg: '#2f8fae', fg: '#fff', font: '700 56px Rubik, sans-serif' })
+  sign.position.set(0, 5.2, 7.62)
+  g.add(sign)
+  return g
+}
+
+function busStop() {
+  const g = new THREE.Group()
+  g.add(mesh(merge([
+    part(box(5, .3, 2), 0x5d6468, { y: 3 }), part(box(.2, 3, 2), 0x5d6468, { x: -2.4 }), part(box(4.8, 3, .1), 0x9fd3ea, { z: -1 }),
+    part(box(3, .4, .8), 0x7a5a3a, { y: .9, z: -.4 }), part(cyl(.1, .1, 4, 6), 0x777777, { x: 3.4 }),
+  ])))
+  const s = signMesh('🚌 BUSS', 1.6, 1.1, { w: 128, h: 88, bg: '#1d5fa8', fg: '#fff', font: '700 26px Rubik, sans-serif', double: true })
+  s.position.set(3.4, 3.6, 0)
+  g.add(s)
+  return g
+}
+
+// ---------- people ----------
+const SIGN_TEXTS = ['NEJ!', 'VÅR BY!', 'EI!', 'STOPP!', 'HÖ > MOLN', 'RÄDDA\nTJUSTERBY', 'BORT MED\nKUVERTEN', 'TYST!']
+const signTex = SIGN_TEXTS.map(t => signTexture(t, { w: 128, h: 96, bg: '#fbfaf4', fg: '#c8312a', font: '800 30px Rubik, sans-serif', border: '#16221d' }))
+const skin = [0xf0c6a4, 0xe0b08a, 0xf3d2b8]
+const shirts = [0x3c5a99, 0xd6862e, 0x7b3f8f, 0x2f8a5a, 0xc8312a, 0xe4b45c, 0x2b2b2b]
+function person(i, sign = true) {
+  const g = new THREE.Group()
+  const body = mesh(merge([
+    part(cyl(.35, .45, 1.1, 6), 0x2b3a55, { y: 0 }),
+    part(cyl(.55, .5, 1.6, 8), shirts[i % shirts.length], { y: 1.1 }),
+    part(new THREE.SphereGeometry(.48, 10, 8), skin[i % 3], { y: 3.1 }),
+    part(new THREE.SphereGeometry(.5, 10, 6, 0, 6.3, 0, 1.4), i % 2 ? 0x6b4a2a : 0xe9d9a0, { y: 3.15 }),
+  ]))
+  g.add(body)
+  if (sign) {
+    if (i % 4 === 3) {
+      g.add(mesh(merge([part(cyl(.07, .07, 4, 4), 0x6b4a2a, { x: .7, y: .8 }), part(box(.8, .08, .08), 0x777777, { x: .7, y: 4.8 }), ...[-.3, 0, .3].map(x => part(box(.06, .8, .06), 0x777777, { x: .7 + x, y: 4.8 }))])))
+    } else {
+      const stick = mesh(part(cyl(.07, .07, 3.4, 4), 0x6b4a2a, { x: .7, y: 1.2 }))
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.8), new THREE.MeshStandardMaterial({ map: signTex[i % signTex.length], side: THREE.DoubleSide }))
+      plate.position.set(.7, 4.8, .05)
+      plate.castShadow = true
+      g.add(stick, plate)
+    }
+  }
+  return g
+}
+
+// ---------- envelope ----------
+function envelope() {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 90
+  const c = cv.getContext('2d')
+  c.fillStyle = '#d9a95a'; c.fillRect(0, 0, 128, 90)
+  c.strokeStyle = '#8a6420'; c.lineWidth = 4; c.beginPath(); c.moveTo(2, 4); c.lineTo(64, 52); c.lineTo(126, 4); c.stroke()
+  c.fillStyle = '#b8862e'; c.fillRect(54, 44, 20, 14)
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace
+  const m = new THREE.Mesh(new THREE.BoxGeometry(6, .3, 4.2), [
+    new THREE.MeshStandardMaterial({ color: 0xc89a4c }), new THREE.MeshStandardMaterial({ color: 0xc89a4c }),
+    new THREE.MeshStandardMaterial({ map: t }), new THREE.MeshStandardMaterial({ color: 0xc89a4c }),
+    new THREE.MeshStandardMaterial({ color: 0xc89a4c }), new THREE.MeshStandardMaterial({ color: 0xc89a4c }),
+  ])
+  m.castShadow = true
+  return m
+}
+
+// ---------- the whole set of sites ----------
+export function buildSites(L, scene, rail, emit, vehicles) {
+  const risers = [], anims = []
+  const at = (obj, x, z, a = 0, dy = 0) => { obj.position.set(x, L.height(x, z) + dy, z); obj.rotation.y = a; scene.add(obj); return obj }
+  const W = { dc: 0, rail: 0, station: false, air: null }
+
+  // data centres
+  const dcs = []
+  const dcEmit = []
+  function setDC(n) {
+    n = Math.min(n, DC_SPOTS.length)
+    while (dcs.length < n) {
+      const [x, z, a] = DC_SPOTS[dcs.length], d = dataCentre()
+      d.userData.kind = 'dc'
+      at(d, x, z, a)
+      if (W.ready) { riser(d); risers.push(d); emit.burst(x, L.height(x, z) + 2, z, 40, { color: 0xa88a62, size: 6, grow: 14, life: 2.4, rise: 2, speed: 14 }) }
+      dcs.push(d)
+      const c = Math.cos(a), s = Math.sin(a)
+      dcEmit.push(emit.add({ x: x + 13 * c + 9 * s, y: L.height(x, z) + 10.5, z: z - 13 * s + 9 * c, rate: 1.6, size: 4, grow: 12, life: 3.5, color: 0xffffff, rise: 4, drift: 1.5, alpha: .6 }))
+    }
+    while (dcs.length > n) { scene.remove(dcs.pop()); emit.remove(dcEmit.pop()) }
+  }
+
+  // airport
+  const air = airport(L)
+  air.setStage(0)
+  scene.add(air.group)
+  const airStakes = instanced(merge([part(box(.4, 2.6, .4), 0xf4f1ea), part(box(.45, .6, .45), 0xd63f2e, { y: 2.2 })]), MAT.vc, (() => {
+    const out = []
+    for (let u = -AIR.len / 2 - 10; u <= AIR.len / 2 + 10; u += 12) for (const v of [-74, 22]) { const [x, z] = fromRunway(u, v); out.push({ x, y: L.height(x, z), z }) }
+    for (let v = -74; v <= 22; v += 12) for (const u of [-AIR.len / 2 - 10, AIR.len / 2 + 10]) { const [x, z] = fromRunway(u, v); out.push({ x, y: L.height(x, z), z }) }
+    return out
+  })(), { shadow: false })
+  airStakes.visible = false
+  scene.add(airStakes)
+  let airBuild = null
+
+  // Tjusterby C
+  const st = station(L, rail)
+  st.group.visible = false
+  scene.add(st.group)
+
+  // one-off sites
+  const depotObj = at(depot(), ...SITES.depot, -.4); depotObj.visible = false
+  const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
+  const swimObj = at(swimHall(), ...SITES.swim, .3); swimObj.visible = false
+  const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
+  const stops = [at(busStop(), ...SITES.busA, Math.PI / 2 + .3), at(busStop(), ...SITES.busB, .1)]
+  stops.forEach(s => { s.visible = false })
+
+  // protesters
+  const SPOTS = [[262, 196], [272, 206], [258, 214], [384, 200], [394, 210], [380, 222], [270, 188], [398, 196], [252, 205], [390, 186], [276, 232], [248, 222], [404, 204], [266, 222]]
+  const people = SPOTS.map(([x, z], i) => {
+    for (let k = 0; k < 30 && (L.roadD(x, z) < 1.5 || L.railD(x, z) < 8); k++) { x += Math.cos(k) * 2; z += Math.sin(k) * 2 }
+    const p = person(i)
+    at(p, x, z, (Math.random() - .5) * .7)
+    p.visible = false
+    return { p, y: p.position.y, ph: i * .7 }
+  })
+  // E18 blockade
+  const block = new THREE.Group()
+  for (const [x, z, a] of [[312, 292, -.8], [322, 298, -.6], [330, 285, -.9]]) { const t = MODELS.traktor(); at(t, x, z, a); scene.remove(t); t.position.y = L.height(x, z); block.add(t) }
+  const banner = signMesh('TJUSTERBY ÄR INTE\nTILL SALU!', 14, 4, { w: 512, h: 160, bg: '#fbfaf4', fg: '#c8312a', font: '800 52px Rubik, sans-serif', border: '#16221d', double: true, shadow: true })
+  banner.position.set(318, L.height(318, 302) + 5, 302); banner.rotation.y = .75
+  const poles = mesh(merge([part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: -7 }), part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: 7 })]))
+  poles.position.set(318, L.height(318, 302), 302); poles.rotation.y = .75
+  const pulla = mesh(merge([part(box(4, 1.8, 2), 0x8a5a3a), part(box(4.2, .1, 2.2), 0xf4f1ea, { y: 1.8 }), ...[-1.2, 0, 1.2].map(x => part(new THREE.SphereGeometry(.45, 8, 6), 0xc98a3c, { x, y: 2.1 }))]))
+  pulla.position.set(304, L.height(304, 298), 298)
+  block.add(banner, poles, pulla)
+  block.visible = false
+  scene.add(block)
+
+  // sausage party
+  const party = new THREE.Group()
+  party.add(mesh(merge([
+    part(cyl(1.3, 1.1, .8, 12), 0x222222, { y: 2.2 }), ...[0, 1, 2].map(k => part(cyl(.08, .08, 2.2, 4), 0x333333, { x: Math.cos(k * 2.1), z: Math.sin(k * 2.1) })),
+    ...[-.6, -.2, .2, .6].map(z => part(cyl(.18, .18, 1.6, 6).rotateZ(Math.PI / 2), 0xb5452e, { y: 3.1, z })),
+    part(box(6, .2, 2.4), 0xa87a4a, { x: 5, y: 2 }), part(box(.2, 2, 2), 0x7a5a3a, { x: 2.4 }), part(box(.2, 2, 2), 0x7a5a3a, { x: 7.6 }),
+    part(cyl(.1, .1, 8, 4), 0xdddddd, { x: -4, z: -3 }),
+  ])))
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), new THREE.MeshStandardMaterial({ map: signTexture('KORV', { w: 128, h: 80, bg: '#e4b45c', fg: '#6a2a10', font: '800 40px Rubik, sans-serif' }), side: THREE.DoubleSide }))
+  flag.position.set(-2.4, 7, -3)
+  party.add(flag)
+  const guests = []
+  for (let k = 0; k < 8; k++) { const p = person(k + 2, false); const a = k / 8 * 6.28; p.position.set(Math.cos(a) * 5 + 2, 0, Math.sin(a) * 4.5); p.rotation.y = -a - Math.PI / 2; party.add(p); guests.push(p) }
+  at(party, ...SITES.party, .2)
+  party.visible = false
+  const smoke = emit.add({ x: SITES.party[0], y: L.height(...SITES.party) + 4, z: SITES.party[1], rate: 4, size: 2.4, grow: 9, life: 3, color: 0xcfcfcf, rise: 3.5, drift: 1, on: false })
+  let partyT = 0
+
+  // envelopes in flight and golden bales
+  const flights = []
+  let golden = null
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: .9, roughness: .25, emissive: 0x7a5200, emissiveIntensity: .6 })
+
+  // pulse rings that point at something new
+  const rings = []
+  function beacon(x, z, color = 0xe4b45c) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }))
+    m.position.set(x, L.height(x, z) + 1.2, z)
+    m.renderOrder = 4
+    scene.add(m)
+    rings.push({ m, t: 0 })
+  }
+
+  return {
+    risers, dcs, depotObj, rinkObj, swimObj, stationGroup: st.group,
+    airport: air,
+    station: st,
+    sync(S) {
+      setDC(S.dc)
+      const rp = S.railProgress
+      rail.show(rp)
+      rail.plan(S.railPlan && rp === 0)
+      airStakes.visible = !!S.airPlan && !S.air
+      st.group.visible = !!S.station
+      vehicles.trains.setStation(S.station ? st.s : null)
+      depotObj.visible = !!S.depot
+      rinkObj.visible = !!S.rink
+      swimObj.visible = !!S.swim; swimSteam.on = !!S.swim
+      stops.forEach(s => { s.visible = !!S.busStops })
+      const n = Math.min(people.length, Math.round(S.ang / 7))
+      people.forEach((p, i) => { p.p.visible = i < n })
+      block.visible = S.ang >= 50
+      W.ready = true
+    },
+    // airport build animation; resolves when finished
+    buildAirport(dur) {
+      return new Promise(res => { airBuild = { t: 0, dur, res } })
+    },
+    setAirport(stage) { air.setStage(stage) },
+    party(dur = 28) { partyT = dur; party.visible = true; smoke.on = true },
+    envelope(from = SITES.manor, to = SITES.townhall) {
+      return new Promise(res => {
+        const m = envelope(); scene.add(m)
+        const a = new THREE.Vector3(from[0], L.height(...from) + 8, from[1]), b = new THREE.Vector3(to[0], L.height(...to) + 14, to[1])
+        flights.push({ m, a, b, t: 0, dur: 2.4, res })
+      })
+    },
+    spawnGolden() {
+      const r = Math.random, cand = L.fields.filter(f => f.x > 40 && f.x < 960 && f.z > -20 && f.z < 700)
+      const f = cand[Math.floor(r() * cand.length)]
+      const g = new THREE.Group()
+      const bale = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 4, 24).rotateX(Math.PI / 2), goldMat)
+      bale.castShadow = true
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.6, 90, 16, 1, true).translate(0, 45, 0), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide }))
+      g.add(bale, beam)
+      g.position.set(f.x, L.height(f.x, f.z) + 3.6, f.z)
+      g.userData.kind = 'golden'
+      scene.add(g)
+      golden = { g, bale, t: 0, life: 22 }
+      return { x: f.x, z: f.z }
+    },
+    get golden() { return golden?.g },
+    takeGolden() {
+      if (!golden) return null
+      const p = golden.g.position.clone()
+      emit.burst(p.x, p.y, p.z, 50, { color: 0xffd35a, size: 2, grow: 1, life: 1.4, rise: 8, speed: 16, bright: true, alpha: 1 })
+      scene.remove(golden.g); golden = null
+      return p
+    },
+    beacon,
+    update(t, dt, night, still) {
+      updateRisers(risers, dt)
+      for (const d of dcs) for (const f of d.userData.fans) f.rotation.y += dt * 9
+      ledMat.emissiveIntensity = 1.2 + Math.sin(t * 9) * .4 + night * 1.5
+      ledMat2.emissiveIntensity = 1.2 + Math.sin(t * 7 + 1) * .4 + night * 1.5
+      for (const p of people) if (p.p.visible && !still) {
+        p.p.position.y = p.y + Math.max(0, Math.sin(t * 6 + p.ph)) * .7
+        p.p.rotation.z = Math.sin(t * 3 + p.ph) * .08
+      }
+      if (rinkObj.visible) for (const k of rinkObj.userData.players) {
+        const a = t * .9 + k.ph
+        k.p.position.set(Math.sin(a) * k.r * 1.6, .3, Math.sin(a * 2) * k.r * .5)
+        k.p.rotation.y = -Math.atan2(Math.cos(a * 2) * k.r, Math.cos(a) * k.r * 1.6)
+      }
+      if (partyT > 0) {
+        partyT -= dt
+        guests.forEach((g, i) => { g.position.y = Math.max(0, Math.sin(t * 5 + i)) * .3 })
+        if (partyT <= 0) { party.visible = false; smoke.on = false }
+      }
+      for (let i = flights.length - 1; i >= 0; i--) {
+        const f = flights[i]
+        f.t += dt
+        const k = Math.min(1, f.t / f.dur), e = k * k * (3 - 2 * k)
+        f.m.position.lerpVectors(f.a, f.b, e)
+        f.m.position.y += Math.sin(Math.PI * e) * 70
+        f.m.rotation.set(Math.sin(t * 5) * .3, t * 6, Math.cos(t * 4) * .2)
+        if (k >= 1) { scene.remove(f.m); emit.burst(f.b.x, f.b.y, f.b.z, 18, { color: 0xe4b45c, size: 1.6, life: 1.2, rise: 5, speed: 8, bright: true, alpha: 1 }); f.res(f.b); flights.splice(i, 1) }
+      }
+      if (golden) {
+        golden.t += dt
+        golden.bale.rotation.y = t * 1.6
+        golden.bale.position.y = Math.sin(t * 2.5) * .6
+        if (Math.random() < dt * 8) emit.puff(golden.g.position.x + (Math.random() - .5) * 5, golden.g.position.y + Math.random() * 3, golden.g.position.z + (Math.random() - .5) * 5, { color: 0xffe08a, size: 1.1, grow: 0, life: 1.2, rise: 4, bright: true, alpha: 1 })
+        if (golden.t > golden.life) { scene.remove(golden.g); golden = null }
+      }
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const r = rings[i]
+        r.t += dt
+        const k = (r.t % 1.2) / 1.2
+        r.m.scale.setScalar(4 + k * 34)
+        r.m.material.opacity = (1 - k) * .9
+        if (r.t > 3.6) { scene.remove(r.m); rings.splice(i, 1) }
+      }
+      if (airBuild) {
+        airBuild.t += dt
+        const p = Math.min(1, airBuild.t / airBuild.dur)
+        air.setStage(1, p)
+        for (const c of air.cranes) c.userData.jib.rotation.y = t * .4
+        if (Math.random() < dt * 14) { const [x, z] = fromRunway(-AIR.len / 2 + AIR.len * clamp(p / .7, 0, 1), (Math.random() - .5) * 20); emit.puff(x, L.airH + 1, z, { color: 0xa88a62, size: 5, grow: 12, life: 2, rise: 2, drift: 3 }) }
+        if (p >= 1) { air.setStage(2); const r = airBuild.res; airBuild = null; r() }
+      }
+      if (air.done.visible) air.sock.rotation.y = Math.sin(t * .3) * .4
+    },
+  }
+}

@@ -1,0 +1,361 @@
+// Borgå, Tjusterby, the villages, Sköldvik refinery, silage bales.
+import * as THREE from 'three'
+import { BORGA, REF, RIVER, LABELS } from '../data.js'
+import { rng, inPoly, lerp } from './geo.js'
+import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh } from './kit.js'
+import { SITES } from './land.js'
+
+// ---------- wall textures (window patterns) ----------
+function wallTextures(kind) {
+  const W = 128, H = 64
+  const c = document.createElement('canvas'), e = document.createElement('canvas')
+  c.width = e.width = W; c.height = e.height = H
+  const g = c.getContext('2d'), ge = e.getContext('2d')
+  ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H)
+  const win = (x, y, w, h, frame, lit) => {
+    g.fillStyle = frame; g.fillRect(x - 2, y - 2, w + 4, h + 4)
+    g.fillStyle = '#3b4a55'; g.fillRect(x, y, w, h)
+    g.fillStyle = 'rgba(190,225,240,.35)'; g.fillRect(x, y, w, h * .45)
+    g.fillStyle = frame; g.fillRect(x + w / 2 - 1, y, 2, h); g.fillRect(x, y + h / 2 - 1, w, 2)
+    if (lit) { ge.fillStyle = '#ffcf7a'; ge.fillRect(x, y, w, h) }
+  }
+  if (kind === 'house') {
+    g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, W, H)
+    for (let y = 4; y < H; y += 6) { g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(0, y, W, 1) }
+    win(18, 20, 18, 22, '#fbfbf8', true); win(92, 20, 18, 22, '#fbfbf8', false)
+    g.fillStyle = '#6a5040'; g.fillRect(56, 26, 16, 38)
+    ge.fillStyle = '#000'
+  } else if (kind === 'red') {
+    g.fillStyle = '#9e2b22'; g.fillRect(0, 0, W, H)
+    for (let x = 0; x < W; x += 5) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(x, 0, 1, H) }
+    g.fillStyle = '#f3efe6'; g.fillRect(0, 0, 7, H); g.fillRect(W - 7, 0, 7, H); g.fillRect(0, 0, W, 4)
+    win(22, 20, 16, 20, '#f3efe6', true); win(90, 20, 16, 20, '#f3efe6', true)
+    g.fillStyle = '#5e3427'; g.fillRect(56, 28, 16, 36)
+  } else if (kind === 'block') {
+    g.fillStyle = '#efece6'; g.fillRect(0, 0, W, H)
+    for (let f = 0; f < 4; f++) for (let k = 0; k < 6; k++) {
+      const x = 8 + k * 20, y = 5 + f * 15
+      g.fillStyle = '#44525c'; g.fillRect(x, y, 12, 9)
+      g.fillStyle = 'rgba(190,225,240,.3)'; g.fillRect(x, y, 12, 4)
+      if ((f * 7 + k * 3) % 5 < 3) { ge.fillStyle = (f + k) % 3 ? '#ffd38a' : '#cfe4ff'; ge.fillRect(x, y, 12, 9) }
+    }
+  } else if (kind === 'barn') {
+    g.fillStyle = '#8f2a21'; g.fillRect(0, 0, W, H)
+    for (let x = 0; x < W; x += 6) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x, 0, 1.5, H) }
+    g.fillStyle = '#f3efe6'; g.fillRect(40, 18, 48, 46); g.fillStyle = '#7a241c'; g.fillRect(44, 22, 40, 42)
+    g.strokeStyle = '#f3efe6'; g.lineWidth = 3; g.beginPath(); g.moveTo(44, 22); g.lineTo(84, 64); g.moveTo(84, 22); g.lineTo(44, 64); g.stroke()
+  }
+  const t = new THREE.CanvasTexture(c), te = new THREE.CanvasTexture(e)
+  t.colorSpace = te.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return [t, te]
+}
+
+export const windowMats = []
+function wallMat(kind) {
+  const [map, em] = wallTextures(kind)
+  const m = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0, roughness: .85 })
+  windowMats.push(m)
+  return m
+}
+
+// Buildings collected as plain records, then drawn as a few instanced meshes
+class Builder {
+  constructor(L) { this.L = L; this.list = []; this.occ = [] }
+  free(x, z, rad) { return !this.occ.some(([ox, oz, or]) => Math.hypot(ox - x, oz - z) < (or + rad) * .9) }
+  add(b) {
+    const g = this.L.height(b.x, b.z)
+    b.y = g
+    this.list.push(b)
+    this.occ.push([b.x, b.z, Math.hypot(b.w, b.d) / 2])
+    return b
+  }
+  build(scene) {
+    const kinds = { house: wallMat('house'), red: wallMat('red'), block: wallMat('block'), barn: wallMat('barn') }
+    const flatRoof = new THREE.MeshStandardMaterial({ color: 0x5f6366, roughness: .9 })
+    const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0)
+    for (const [k, mat] of Object.entries(kinds)) {
+      const items = this.list.filter(b => b.kind === k)
+      if (!items.length) continue
+      const im = instanced(unit, [mat, mat, flatRoof, flatRoof, mat, mat], items.map(b => ({
+        x: b.x, y: b.y - 1.4, z: b.z, ry: b.a, sx: b.w, sy: b.h + 1.4, sz: b.d, color: b.wall ?? 0xffffff,
+      })))
+      scene.add(im)
+    }
+    const roofed = this.list.filter(b => b.roof !== undefined)
+    const roofs = instanced(gable(1, 1, 1, .07), new THREE.MeshStandardMaterial({ roughness: .75, flatShading: true }), roofed.map(b => ({
+      x: b.x, y: b.y + b.h, z: b.z, ry: b.a, sx: b.w, sy: b.rh ?? b.d * .55, sz: b.d, color: b.roof,
+    })))
+    scene.add(roofs)
+    // chimneys on some houses
+    const ch = roofed.filter((b, i) => b.kind !== 'barn' && i % 3 === 0)
+    scene.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8a5a48, roughness: .9 }), ch.map(b => {
+      const c = Math.cos(b.a), s = Math.sin(b.a), u = b.w * .25, v = b.d * .18
+      return { x: b.x + u * c + v * s, y: b.y + b.h + .2, z: b.z - u * s + v * c, ry: b.a, sx: .9, sy: (b.rh ?? b.d * .55) * .9 + .6, sz: .9 }
+    })))
+  }
+}
+
+function cathedral(L) {
+  const [x, z] = SITES.cathedral
+  const g = new THREE.Group()
+  const stone = 0xf1ece0, roofC = 0x3a3d41
+  const body = merge([
+    part(box(30, 10, 13), stone, { y: -2 }),
+    part(gable(30, 13, 12, .4), roofC, { y: 8 }),
+    part(box(8, 8, 15), stone, { x: 9, y: -2, ry: Math.PI / 2 }),
+    part(box(6, 13, 6), stone, { x: -17, y: -2 }),
+    part(cone(4.8, 9, 4), roofC, { x: -17, y: 11, ry: Math.PI / 4 }),
+    part(box(1.2, 4.6, .3), 0x5a4a3a, { x: -17, y: -1.8, z: 3.05 }),
+    ...[-9, -3, 3, 9].map(u => part(box(1.4, 3.6, .3), 0x4c6a8a, { x: u, y: 2.5, z: 6.55 })),
+    ...[-9, -3, 3, 9].map(u => part(box(1.4, 3.6, .3), 0x4c6a8a, { x: u, y: 2.5, z: -6.55 })),
+    part(box(6.5, 9, .4), stone, { x: 15.2, y: 8, rx: 0 }),
+  ])
+  g.add(mesh(body))
+  // separate bell tower
+  const bell = merge([
+    part(box(6, 11, 6), 0xf4f0e6, { y: -2 }),
+    part(cone(4.8, 8, 4), roofC, { y: 9, ry: Math.PI / 4 }),
+    part(cyl(.15, .15, 4, 4), 0x333333, { y: 16.5 }),
+    part(box(2.4, .25, .25), 0x333333, { y: 19 }),
+    part(box(1.8, 2.4, .3), 0x2e2a26, { y: 5, z: 3.05 }),
+  ])
+  const bt = mesh(bell); bt.position.set(-24, 0, 14)
+  g.add(bt)
+  g.position.set(x, L.height(x, z), z)
+  g.rotation.y = .12
+  return g
+}
+
+function manor(L) {
+  const [x, z] = SITES.manor
+  const g = merge([
+    part(box(16, 7.5, 9), 0xe9c35a, { y: -1.5 }),
+    part(box(.6, 7.5, 9.2), 0xfbf8ef, { x: -8, y: -1.5 }), part(box(.6, 7.5, 9.2), 0xfbf8ef, { x: 8, y: -1.5 }),
+    part(gable(16, 9, 5, .5), 0x2f2b2a, { y: 6 }),
+    ...[-5.5, -2, 2, 5.5].map(u => part(box(1.4, 2, .2), 0x3b4a55, { x: u, y: 2.2, z: 4.55 })),
+    ...[-5.5, 5.5].map(u => part(box(1.4, 2, .2), 0x3b4a55, { x: u, y: -.6 + 1.5, z: 4.55 })),
+    part(box(2, 3.2, .2), 0x6a5040, { y: 0, z: 4.6 }),
+    part(box(4, .4, 2.4), 0xfbf8ef, { y: 3, z: 5.6 }),
+    part(cyl(.18, .18, 3, 6), 0xfbf8ef, { x: -1.7, y: 0, z: 6.5 }), part(cyl(.18, .18, 3, 6), 0xfbf8ef, { x: 1.7, y: 0, z: 6.5 }),
+    part(box(1.1, 3, 1.1), 0xfbf8ef, { x: 4, y: 9.5 }),
+  ])
+  const m = mesh(g)
+  m.position.set(x, L.height(x, z), z)
+  m.rotation.y = -.04
+  return m
+}
+
+function refinery(L, scene, emit) {
+  const r = rng(3), tanks = [], tops = []
+  for (let x = 238; x < 336; x += 15) for (let z = 486; z < 570; z += 14) {
+    const xx = x + r.range(-2, 2), zz = z + r.range(-2, 2)
+    if (!(inPoly(xx, zz, REF) && inPoly(xx - 10, zz, REF) && inPoly(xx + 10, zz, REF) && r() > .22 && !(xx > 280 && xx < 322 && zz < 524))) continue
+    const rad = r.range(4.2, 6.6), h = r.range(4.5, 7.5), y = L.height(xx, zz)
+    tanks.push({ x: xx, y: y - .5, z: zz, sx: rad, sz: rad, sy: h + .5, color: r.pick([0xf2f3f1, 0xe9ecec, 0xdfe4e6]) })
+    tops.push({ x: xx, y: y + h, z: zz, sx: rad * 1.02, sz: rad * 1.02, sy: .6, color: 0xc7cdd1 })
+  }
+  scene.add(instanced(cyl(1, 1, 1, 20), new THREE.MeshStandardMaterial({ roughness: .3, metalness: .3 }), tanks))
+  scene.add(instanced(new THREE.CylinderGeometry(.85, 1, 1, 20).translate(0, .5, 0), new THREE.MeshStandardMaterial({ roughness: .5 }), tops))
+  // process units: distillation columns, cracker, pipe racks
+  const proc = []
+  const y0 = L.height(300, 508)
+  for (const [x, z, h, rr] of [[292, 516, 30, 1.6], [301, 511, 36, 2], [310, 518, 26, 1.4], [318, 508, 22, 2.6], [287, 506, 18, 1.2]]) {
+    proc.push(part(cyl(rr, rr, h, 12), 0xc9cfd2, { x: x - 300, z: z - 508 }))
+    proc.push(part(cyl(rr * 1.05, rr * 1.05, 1.2, 12), 0xd63f2e, { x: x - 300, z: z - 508, y: h - 1.2 }))
+    for (let k = 4; k < h - 2; k += 5) proc.push(part(cyl(rr * 1.25, rr * 1.25, .35, 12), 0x8f989d, { x: x - 300, z: z - 508, y: k }))
+  }
+  proc.push(part(box(30, 6, 12), 0xa9b2b6, { x: -2, z: -2, y: -1 }))
+  proc.push(part(box(34, 1, 2), 0x6f787c, { x: -2, z: 8, y: 7 }), part(box(2, 7, 2), 0x6f787c, { x: -18, z: 8, y: 0 }), part(box(2, 7, 2), 0x6f787c, { x: 14, z: 8, y: 0 }))
+  for (let k = 0; k < 4; k++) proc.push(part(cyl(.35, .35, 34, 6), [0xd8c25a, 0x9aa3a8, 0xc85a3a, 0x9aa3a8][k], { x: -19, z: 6.5 + k * .9, y: 8, rz: -Math.PI / 2 }))
+  const pm = mesh(merge(proc), MAT.vcShiny)
+  pm.position.set(300, y0, 508)
+  scene.add(pm)
+  // long pipe racks to the harbour
+  const rack = []
+  for (const [x0, z0, x1, z1] of [[250, 530, 330, 548], [300, 520, 300, 560], [336, 548, 380, 560]]) {
+    const len = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0), n = Math.floor(len / 8)
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, yy = L.height(mx, mz)
+    const g = [part(box(len, .5, 2.4), 0x6f787c, { y: 3.4 })]
+    for (let k = 0; k < 3; k++) g.push(part(cyl(.3, .3, len, 6), [0xd8c25a, 0x9aa3a8, 0xc85a3a][k], { y: 4.2, z: -.8 + k * .8, rz: Math.PI / 2, x: len / 2 }))
+    for (let k = 0; k <= n; k++) g.push(part(box(.4, 3.4, 2.4), 0x6f787c, { x: -len / 2 + k * len / n }))
+    const m = mesh(merge(g), MAT.vcShiny)
+    m.position.set(mx, Math.max(yy, .5), mz); m.rotation.y = -a
+    scene.add(m)
+  }
+  // flare stack and chimney
+  const fx = 242, fz = 492, fy = L.height(fx, fz)
+  const flare = mesh(merge([
+    part(cyl(.7, 1, 40, 8), 0xb8bec2), part(cyl(.9, .9, 1.4, 8), 0xd63f2e, { y: 38.6 }),
+    part(box(.2, 40, .2), 0x777777, { x: 1.4 }), part(box(.2, 40, .2), 0x777777, { x: -1.4 }),
+  ]), MAT.vcShiny)
+  flare.position.set(fx, fy, fz)
+  scene.add(flare)
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(1.4, 7, 8, 1, true).translate(0, 3.5, 0), new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: .9, toneMapped: false }))
+  const flameIn = new THREE.Mesh(new THREE.ConeGeometry(.8, 4.5, 8).translate(0, 2.2, 0), new THREE.MeshBasicMaterial({ color: 0xfff0a0, toneMapped: false }))
+  flame.position.set(fx, fy + 40, fz); flameIn.position.copy(flame.position)
+  scene.add(flame, flameIn)
+  const glow = new THREE.PointLight(0xff8a2b, 0, 120, 1.6)
+  glow.position.set(fx, fy + 44, fz)
+  scene.add(glow)
+  const cx = 320, cz = 486, cy = L.height(cx, cz)
+  const chim = mesh(merge([part(cyl(1.6, 2.2, 28, 12), 0xd9dcdc), part(cyl(1.65, 1.65, 2, 12), 0xd63f2e, { y: 22 }), part(cyl(1.65, 1.65, 2, 12), 0xd63f2e, { y: 26 })]), MAT.vcShiny)
+  chim.position.set(cx, cy, cz)
+  scene.add(chim)
+  emit.add({ x: cx, y: cy + 28.5, z: cz, rate: 2.2, size: 8, grow: 26, life: 7, color: 0xe8ebec, rise: 5, drift: 2.5 })
+  emit.add({ x: 301, y: y0 + 36.5, z: 511, rate: .7, size: 4, grow: 14, life: 4, color: 0xf4f6f6, rise: 4, drift: 2 })
+  // harbour: pier and tanker ship
+  const pier = mesh(merge([part(box(44, 1, 4), 0xb8b2a5), ...[0, 1, 2, 3, 4].map(k => part(box(1, 4, 1), 0x6f6a5f, { x: -20 + k * 10, y: -3.5 }))]))
+  pier.position.set(362, 1, 555); pier.rotation.y = -.29
+  scene.add(pier)
+  const ship = mesh(merge([
+    part(box(56, 3.2, 10), 0x8b2d2a, { y: -2.4 }), part(box(56, 2.6, 10.2), 0x22313a, { y: .4 }),
+    part(cone(5, 7, 6), 0x22313a, { x: 31.5, y: 1.3, rz: -Math.PI / 2, sz: 1.02 }),
+    part(box(48, .4, 9.4), 0x9a3a30, { y: 3 }),
+    part(box(9, 7, 9), 0xf4f4f2, { x: -21, y: 3.2 }), part(box(10, 1.2, 9.6), 0xf4f4f2, { x: -21, y: 9.5 }),
+    part(box(8.6, 1, .2), 0x2d4a5e, { x: -21, y: 8.2, z: 4.55 }),
+    part(cyl(1.3, 1.3, 5, 10), 0x3b6b9e, { x: -24, y: 10.2 }), part(cyl(1.35, 1.35, 1, 10), 0x16221d, { x: -24, y: 14.6 }),
+    part(box(36, 1, 1.2), 0x6f787c, { x: 6, y: 3.6 }),
+    ...[-8, 0, 8, 16].map(u => part(cyl(.5, .5, 3, 6), 0xc9a63a, { x: u, y: 3.4, z: 2.5 })),
+  ]), MAT.vcShiny)
+  ship.position.set(398, 0, 578); ship.rotation.y = -.29
+  scene.add(ship)
+  emit.add({ x: 398 - 24 * Math.cos(.29), y: 15.5, z: 578 + 24 * Math.sin(.29) * -1, rate: .5, size: 3.5, grow: 10, life: 5, color: 0x9ea4a7, rise: 3, drift: 3 })
+  const signN = signMesh('SKÖLDVIK\nOIL REFINERY', 18, 6, { w: 384, h: 128, bg: '#1f4b7a', fg: '#fff', font: '700 44px Rubik, sans-serif' })
+  signN.position.set(252, L.height(252, 572) + 4.5, 576); signN.rotation.y = .1
+  const post = mesh(merge([part(box(.5, 4, .5), 0x555555, { x: -6 }), part(box(.5, 4, .5), 0x555555, { x: 6 })]))
+  post.position.set(252, L.height(252, 572), 575.8); post.rotation.y = .1
+  scene.add(signN, post)
+  return {
+    ship,
+    update(t, night) {
+      const f = .85 + Math.sin(t * 23) * .08 + Math.sin(t * 13.7) * .07
+      flame.scale.set(1 + Math.sin(t * 17) * .08, f, 1 + Math.cos(t * 19) * .08)
+      flameIn.scale.set(1, f * 1.05, 1)
+      glow.intensity = (400 + night * 2600) * f
+      ship.position.y = Math.sin(t * .6) * .25
+      ship.rotation.z = Math.sin(t * .45) * .01
+    },
+  }
+}
+
+export function buildTowns(L, scene, emit) {
+  const B = new Builder(L), r = rng(19)
+  const okLand = (x, z, pad = 0) => !L.isWater(x, z) && L.sdf(x, z) > 2 + pad && L.riverD(x, z) > 8 + pad && L.roadD(x, z) > 1.8 + pad && L.railD(x, z) > 8 + pad && !L.nearSite(x, z)
+  const riverX = z => { for (let i = 1; i < RIVER.length; i++) if (z <= RIVER[i][1]) { const [a, b] = [RIVER[i - 1], RIVER[i]]; return a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) } return RIVER.at(-1)[0] }
+
+  // cathedral first so nothing is built on top of it
+  B.occ.push([SITES.cathedral[0] - 6, SITES.cathedral[1] + 4, 22], [SITES.swim[0], SITES.swim[1], 14])
+  // Borgå old town: tight colourful wooden houses on the hill
+  for (let i = 0; i < 400; i++) {
+    const x = r.range(598, 652), z = r.range(108, 176)
+    if (!okLand(x, z, -.5) || !inPoly(x, z, BORGA)) continue
+    const w = r.range(6.5, 9), d = r.range(5, 6.5)
+    if (!B.free(x, z, Math.hypot(w, d) / 2)) continue
+    B.add({ kind: 'house', x, z, w, d, h: r.range(3.6, 4.6), a: r.pick([0, Math.PI / 2]) + r.range(-.12, .12), wall: r.pick([0xf1d36a, 0xd9573f, 0x7fa7c9, 0xe8b04f, 0xd96d4c, 0x9cc28f, 0xf4efe2, 0xe9a8a0]), roof: r.pick([0x5b3a30, 0x3f4446, 0x6e3326, 0x8c3b2a]) })
+  }
+  // the red shore storehouses
+  for (let z = 102; z < 174; z += 8.4) {
+    const x = riverX(z) + 9.5
+    if (L.railD(x, z) < 8) continue
+    B.add({ kind: 'red', x, z, w: 6.4, d: 8.6, h: 5.4, a: r.range(-.06, .06), wall: 0xffffff, roof: r.pick([0x4a4645, 0x5a3a32, 0x3f4446]), rh: 4.2 })
+  }
+  // modern Borgå: houses, apartment blocks, shops
+  for (let i = 0; i < 1400 && B.list.length < 300; i++) {
+    const x = r.range(515, 700), z = r.range(52, 208)
+    if (!inPoly(x, z, BORGA) || !okLand(x, z)) continue
+    const centre = Math.hypot(x - 660, z - 120) < 45 || (x < 590 && z > 120 && z < 190)
+    if (centre && r() < .6) {
+      const w = r.range(14, 24), d = r.range(9, 12)
+      if (!B.free(x, z, Math.hypot(w, d) / 2)) continue
+      B.add({ kind: 'block', x, z, w, d, h: r.range(9, 15), a: r.range(-.3, .3) + r.pick([0, Math.PI / 2]), wall: r.pick([0xe9e4da, 0xd9d2c4, 0xcfd6da, 0xe6d3b8, 0xbfc7c9]) })
+    } else {
+      const w = r.range(7, 10), d = r.range(6, 7.5)
+      if (!B.free(x, z, Math.hypot(w, d) / 2 + 1.5)) continue
+      B.add({ kind: 'house', x, z, w, d, h: r.range(3.8, 5), a: r.range(-.4, .4), wall: r.pick([0xefe6d2, 0xe8d9b0, 0xf3f0ea, 0xd9c39a, 0xc7d3d8, 0xe9b98d, 0xb8c9a8]), roof: r.pick([0x6b6f73, 0x8a4b3c, 0x5d6468, 0x9a5a43]) })
+    }
+  }
+  // Tjusterby: red farmhouses with white corners, barns
+  for (const [x, z] of [[296, 212], [338, 210], [284, 226], [346, 226], [358, 212], [330, 196], [300, 196]]) {
+    if (!B.free(x, z, 6)) continue
+    B.add({ kind: 'red', x, z, w: 11, d: 7, h: 4.8, a: r.range(-.15, .15), wall: 0xffffff, roof: 0x2f2b2a })
+  }
+  B.occ.push([SITES.manor[0], SITES.manor[1], 11])
+  // villages around the labels
+  const villages = LABELS.filter(l => l[3] === 'v')
+  for (const [, vx, vy] of villages) {
+    let n = 0
+    for (let i = 0; i < 60 && n < 7; i++) {
+      const x = vx + r.range(-34, 34), z = vy + 14 + r.range(-24, 24)
+      if (!okLand(x, z, 1) || L.inField(x, z, 3) || L.builtUp(x, z)) continue
+      const barn = r() < .3, w = barn ? r.range(12, 16) : r.range(8, 11), d = barn ? r.range(7, 9) : r.range(5.5, 7)
+      if (!B.free(x, z, Math.hypot(w, d) / 2 + 2)) continue
+      n++
+      if (barn) B.add({ kind: 'barn', x, z, w, d, h: r.range(5, 6.5), a: r() * 3, wall: 0xffffff, roof: r.pick([0x3f4446, 0x5d6468, 0x7c7f80]), rh: d * .62 })
+      else if (r() < .6) B.add({ kind: 'red', x, z, w, d, h: r.range(4, 5), a: r() * 3, wall: 0xffffff, roof: r.pick([0x2f2b2a, 0x3d2622]) })
+      else B.add({ kind: 'house', x, z, w, d, h: r.range(4, 5), a: r() * 3, wall: r.pick([0xf1d36a, 0xf3f0ea, 0xe8d9b0, 0xb8c9a8]), roof: r.pick([0x3f4446, 0x8a4b3c]) })
+    }
+  }
+  // lonely farms in the countryside
+  for (let i = 0; i < 900 && B.list.length < 470; i++) {
+    const x = r.range(10, 990), z = r.range(-50, 730)
+    if (!okLand(x, z, 2) || L.builtUp(x, z) || L.inField(x, z, 2) || !(L.inField(x, z, 16))) continue
+    if (!B.free(x, z, 14)) continue
+    const a = r() * 3
+    B.add({ kind: 'red', x, z, w: 9, d: 6, h: 4.4, a, wall: 0xffffff, roof: 0x2f2b2a })
+    const bx = x + Math.cos(a) * 11, bz = z - Math.sin(a) * 11
+    if (okLand(bx, bz) && B.free(bx, bz, 7)) B.add({ kind: 'barn', x: bx, z: bz, w: 13, d: 8, h: 5.5, a: a + Math.PI / 2, wall: 0xffffff, roof: 0x5d6468, rh: 5 })
+  }
+  B.build(scene)
+  scene.add(cathedral(L))
+  scene.add(manor(L))
+  const ref = refinery(L, scene, emit)
+  return { ref, buildings: B.list }
+}
+
+// ---------- silage bales near Tjusterby: clickable ----------
+export function buildBales(L, scene) {
+  const r = rng(8), spots = []
+  const near = L.fields.filter(f => Math.hypot(f.x - 300, f.z - 214) < 140).sort((a, b) => Math.hypot(a.x - 300, a.z - 214) - Math.hypot(b.x - 300, b.z - 214)).slice(0, 7)
+  for (const f of near) {
+    const n = r.int(3, 5), c = Math.cos(f.a), s = Math.sin(f.a)
+    for (let k = 0; k < n; k++) {
+      const u = r.range(-f.w / 2 + 4, f.w / 2 - 4), v = r.range(-f.d / 2 + 4, f.d / 2 - 4)
+      const x = f.x + u * c - v * s, z = f.z + u * s + v * c
+      if (spots.some(p => Math.hypot(p.x - x, p.z - z) < 4)) continue
+      spots.push({ x, z, a: r() * 3, y: L.height(x, z) })
+    }
+  }
+  const geo = new THREE.CylinderGeometry(1.5, 1.5, 2.2, 18).rotateX(Math.PI / 2)
+  const tex = (() => {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64
+    const g = cv.getContext('2d'); g.fillStyle = '#f6f7f3'; g.fillRect(0, 0, 64, 64)
+    g.fillStyle = 'rgba(120,150,120,.25)'; for (let i = 0; i < 64; i += 9) g.fillRect(0, i, 64, 2)
+    g.fillStyle = '#8fbf5b'; g.fillRect(20, 0, 3, 64); g.fillRect(40, 0, 3, 64)
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t
+  })()
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: .35, metalness: 0, color: 0xffffff })
+  const im = new THREE.InstancedMesh(geo, mat, spots.length)
+  im.castShadow = im.receiveShadow = true
+  const o = new THREE.Object3D(), squash = new Float32Array(spots.length)
+  const set = i => {
+    const p = spots[i], k = squash[i]
+    o.position.set(p.x, p.y + 1.45 * (1 - k * .25), p.z)
+    o.rotation.set(0, p.a, 0)
+    o.scale.set(1 + k * .25, 1 - k * .25, 1 + k * .15)
+    o.updateMatrix()
+    im.setMatrixAt(i, o.matrix)
+  }
+  spots.forEach((_, i) => set(i))
+  im.name = 'bales'
+  scene.add(im)
+  return {
+    mesh: im, spots,
+    hit(i) { squash[i] = 1 },
+    update(dt) {
+      let any = false
+      for (let i = 0; i < spots.length; i++) if (squash[i] > 0) { squash[i] = Math.max(0, squash[i] - dt * 6); set(i); any = true }
+      if (any) im.instanceMatrix.needsUpdate = true
+    },
+  }
+}
