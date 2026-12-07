@@ -18,7 +18,7 @@ export const SITES = {
 }
 export const ROAD_DEFS = [
   { id: 'e18', pts: E18, w: 11, kind: 'e18' },
-  ...ROADS.map((pts, i) => ({ id: 'r' + i, pts, w: 5, kind: 'road' })),
+  ...Object.entries(ROADS).map(([id, pts]) => ({ id, pts, w: 5, kind: 'road' })),
 ]
 const AR = -AIR.a * Math.PI / 180
 export const runwayLocal = (x, z) => {

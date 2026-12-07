@@ -10,13 +10,16 @@ export const RIVER_DEFS = [
   { id: 'svartsa', pts: RIVERS.svartsa, narrow: 2.5 },
 ]
 export const E18 = OSM_ROADS.e18
-// r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, r2: Sköldvik road (148),
-// r3: Pellingevägen, r4: Lovisavägen, r5: Kungsvägen Tjusterby–Borgå, r6: Mäntsälävägen,
-// r7: Tolkisvägen, r8: Emsalövägen, r9: Västra Mannerheimleden (55) from Kungsporten into Borgå
-export const ROADS = [
-  OSM_ROADS.r0, OSM_ROADS.r1, OSM_ROADS.r2, OSM_ROADS.r3, OSM_ROADS.r4,
-  OSM_ROADS.r5.filter(([x]) => x > 330), OSM_ROADS.r6, OSM_ROADS.r7, OSM_ROADS.r8, OSM_ROADS.r9,
-]
+// r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, carried on as Kungsvägen to Borgå (OSM's r5, whose
+// stretch west of Tjusterby is left out, so the two make one road that bends round instead of a T with no stem),
+// r2: Sköldvik road (148), r3: Pellingevägen, r4: Lovisavägen, r6: Mäntsälävägen, r7: Tolkisvägen,
+// r8: Emsalövägen, r9: Västra Mannerheimleden (55) from Kungsporten into Borgå
+export const ROADS = {
+  r0: OSM_ROADS.r0,
+  r1: [...OSM_ROADS.r1.slice(0, -1), ...OSM_ROADS.r5.filter(([x]) => x > 340).reverse()],
+  r2: OSM_ROADS.r2, r3: OSM_ROADS.r3, r4: OSM_ROADS.r4,
+  r6: OSM_ROADS.r6, r7: OSM_ROADS.r7, r8: OSM_ROADS.r8, r9: OSM_ROADS.r9,
+}
 // Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, on to Kotka
 export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 232], [470, 222],
   [520, 206], [566, 186], [610, 170], [650, 162], [700, 158], [760, 150], [830, 146], [890, 160], [950, 163], [1010, 162], [1065, 163], [1135, 166]]
