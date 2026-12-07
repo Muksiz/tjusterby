@@ -82,8 +82,17 @@ const clear = m => { m.userData.noSnow = true; return m }
 const roadMat = kind => clear(new THREE.MeshStandardMaterial({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
 const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide })
 
-// deck, parapets and piers wherever the line runs above the ground
-function bridges(L, S, half, group) {
+// would a road pier at sample p (as wide as the road) stand on Östbanan, or on another road that runs underneath?
+function pierInTheWay(L, p, half, id) {
+  return [-1, 0, 1].some(k => {
+    const x = p.x + p.rx * half * .8 * k, z = p.z + p.rz * half * .8 * k
+    return L.railD(x, z) < 6.5 || L.roads.some(r => r.id !== id && r.line.some(([px, pz]) => Math.abs(px - x) < 12 && Math.hypot(px - x, pz - z) < r.w / 2 + 2.5) &&
+      L.roadY(x, z, r.id) < p.y - 1.3)
+  })
+}
+// deck, parapets and piers wherever the line runs above the ground; id: a road's own id (none for Östbanan), so its
+// piers keep off the other roads and the rail
+function bridges(L, S, half, group, id) {
   const up = S.map(p => p.y - L.height(p.x, p.z) > 1.4)
   let i = 0
   while (i < S.length) {
@@ -99,7 +108,7 @@ function bridges(L, S, half, group) {
       const piers = []
       for (let k = 0; k < run.length; k += 8) {
         const p = run[k], g = L.height(p.x, p.z), hgt = p.y - 1.3 - g
-        if (hgt < 2) continue
+        if (hgt < 2 || (id && pierInTheWay(L, p, half, id))) continue
         piers.push({ x: p.x, y: g - 1, z: p.z, ry: Math.atan2(p.rx, p.rz), sx: 1.6, sy: hgt + 1, sz: half * 2 * .8 })
       }
       if (piers.length) group.add(instanced(box(1, 1, 1), bridgeMat, piers))
@@ -114,12 +123,12 @@ export function buildRoads(L, scene) {
   const out = {}
   for (const r of L.roads) {
     const line = clipToBoard(r.line, .2)
-    const S = samplesOf(line, L.roadY)
+    const S = samplesOf(line, (x, z) => L.roadY(x, z, r.id))
     const geo = extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24)
     const m = new THREE.Mesh(geo, mats[r.kind])
     m.receiveShadow = true
     group.add(m)
-    bridges(L, S, r.w / 2, group)
+    bridges(L, S, r.w / 2, group, r.id)
     // guard rails along the motorway
     if (r.kind === 'e18') {
       const posts = []
@@ -165,7 +174,8 @@ export function buildRoads(L, scene) {
     }
     // smooth lane changes at the joins
     const sm = lane.map((_, i) => { let s = 0, n = 0; for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined) { s += v; n++ } } return s / n })
-    const path = new Path(pts, L.roadY)
+    const id = pieces.some(p => p[0] === 'e18') ? 'e18' : null
+    const path = new Path(pts, (x, z) => L.roadY(x, z, id))
     path.lane = sm
     path.laneAt = s => sm[path.index(s)]
     return path

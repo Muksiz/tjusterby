@@ -162,7 +162,16 @@ export function buildLand() {
     for (const [cx, cz] of railCross) { const d = Math.hypot(x - cx, z - cz); if (d < 58) m = Math.max(m, 1 - smooth(18, 58, d)) }
     return 6.2 * m
   }
-  const roadY = (x, z) => Math.max(base(x, z), .55) + lift(x, z) + .14
+  // the E18 crosses the old Helsinki road (r0) right where both climb over Östbanan and Svartsån, so there it
+  // goes on up, over r0 and its bridge, on a viaduct of its own (no embankment: the terrain only follows lift)
+  const overCross = crossings(roads.find(r => r.id === 'e18').line, roads.find(r => r.id === 'r0').line)
+  const over = (x, z) => {
+    let m = 0
+    for (const [cx, cz] of overCross) { const d = Math.hypot(x - cx, z - cz); if (d < 75) m = Math.max(m, 1 - smooth(20, 75, d)) }
+    return 6.6 * m
+  }
+  // id: the road's id; the E18 gets its viaduct
+  const roadY = (x, z, id) => Math.max(base(x, z), .55) + lift(x, z) + (id === 'e18' ? over(x, z) : 0) + .14
   const railY = (x, z) => Math.max(base(x, z), .9) + .55
 
   const height = (x, z) => {
