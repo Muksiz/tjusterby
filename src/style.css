@@ -294,3 +294,38 @@ body.gem .mapbox{background:#1b2026}
 .bladet.gem1{background:#f1f3f5}
 .bladet.gem2{background:#e4e8ec;filter:grayscale(1)}
 @media (max-width:600px){.cols{grid-template-columns:1fr}}
+
+/* sound toggle */
+#vsound .cross,#vsound.off .waves{display:none}
+#vsound.off .cross{display:inline}
+#vsound.off{color:#8fa79b}
+
+/* the Borgåbladet ending: prison */
+.stamp.jailst{border-color:#2b2b2b;color:#2b2b2b;margin-left:10px}
+.paper.jail h2{font-size:30px;line-height:1.1}
+.jailfig{margin:8px 0 12px}
+.jailpic{display:block;width:100%;height:auto;border:1px solid #cfc9bb;border-radius:3px;filter:grayscale(.85) contrast(1.05)}
+.jailfig figcaption{font-size:12px;font-style:italic;color:#5a6a62;margin-top:4px}
+.byline{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#5a6a62;margin:-4px 0 12px}
+.paper.jail .cols ul{padding-left:16px}
+.paper.jail .cols li{margin-bottom:6px}
+
+/* Borgåbladet: a word from under the water in Hammars */
+.pq.under{background:#d7ebf1}
+.pq.under blockquote{font-style:italic;color:#1d5268}
+
+/* Näste's freight contracts */
+.gods .gcard{display:grid;gap:6px;background:#2b3a2f;border:2px solid #e4b45c;border-radius:12px;padding:10px 12px;animation:appear .4s ease-out}
+.gods .gcard.on{border-color:#7fbf8f}
+.gods .gcard b{font-size:15px}
+.gods .gcard>span{font-size:13px;color:#dbe9e2}
+.gods .gbar{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.gods .gbar i{display:block;height:100%;width:0;background:#7fbf8f;transition:width .2s linear}
+.gods .gbar.offer i{background:#e4b45c}
+.gods .gbtns{display:flex;gap:8px}
+.gods .gbtns .btn{flex:1;padding:8px 10px}
+.gods .gnote{font-size:13px;color:var(--mut)}
+
+/* the next step towards the airport */
+.nextstep{margin:-6px 0 12px;font-size:13px;color:var(--mut)}
+.nextstep b{color:#e4b45c;font-weight:600}

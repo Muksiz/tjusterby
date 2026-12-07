@@ -14,6 +14,7 @@
       <button id="restart" class="link" type="button">Börja om</button>
     </header>
     <div class="goal" id="goal" aria-label="Vägen till flygplatsen"></div>
+    <p class="nextstep" id="nextstep" hidden></p>
 
     <section class="bank">
       <div class="top">
@@ -66,6 +67,11 @@
       <div class="fork" id="fork"></div>
     </section>
 
+    <section class="sec" id="gosec" hidden>
+      <h2>Näste</h2>
+      <div class="gods" id="gods"></div>
+    </section>
+
     <section class="sec" id="projsec" hidden>
       <h2 id="projh">Projekt</h2>
       <div id="projects"></div>
@@ -84,6 +90,7 @@
       <button class="tool" id="vhome" type="button" aria-label="Visa hela modellen" title="Visa hela modellen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v9h-5v-6H9v6H4z" fill="currentColor"/></svg></button>
       <button class="tool" id="vday" type="button" aria-label="Byt till natt"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="currentColor"/></svg></button>
       <button class="tool" id="vwinter" type="button" aria-label="Byt till vinter"><svg class="leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 10 10 5 20 4c0 9-5 15-13 15z" fill="currentColor"/><path d="M4 21c3-5 6-8 11-11" fill="none" stroke="#0d3226" stroke-width="1.6" stroke-linecap="round"/></svg><svg class="flake" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.6 10.4l3.4-.9-.9-3.4M20.4 13.6l-3.4.9.9 3.4M6.1 17.9l.9-3.4-3.4-.9M17.9 6.1l-.9 3.4 3.4.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="tool" id="vsound" type="button" aria-label="Stäng av ljudet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="cross" d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       <button class="tool" id="vpaper" type="button" aria-label="Läs Borgåbladet" title="Borgåbladet" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h14v13.5A1.5 1.5 0 0 0 18.5 20H5a2 2 0 0 1-2-2z" fill="currentColor"/><path d="M17 9h3.2v9.5a1.5 1.5 0 0 1-3 0" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 8.5h8M6 11.5h8M6 14.5h5" stroke="#0d3226" stroke-width="1.6"/></svg><i class="tdot" id="pdot" hidden></i></button>
     </div>
     <div class="follow" id="follow" hidden>Följer <span id="followk"></span></div>

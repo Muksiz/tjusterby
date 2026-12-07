@@ -1,12 +1,12 @@
 // Borgåbladet: the newspaper. Every few minutes an edition is put together from what happened since the
 // last one (P.since) and the state of the game: a headline, short news, letters from the villagers, a word
 // from a councillor and an ad. No DOM here; main.js records the events, publishes and draws the paper.
-import { POLITICIANS, councilOn, gemPct, moodAvg, gen, aiName, SUSP_DIG, SUSP_CLOSE } from './game.js'
+import { POLITICIANS, councilOn, gemPct, moodAvg, gen, aiName, flooded, SUSP_DIG, SUSP_CLOSE } from './game.js'
 
 export const EVERY = 240, EVERY_GEM = 100, FIRST_AT = 150 // seconds of play between editions
 const KEEP = 8 // editions kept for leafing back
 
-const emptySince = () => ({ buy: {}, proj: [], gem: [], flags: [], kuvert: 0, fest: 0, dinner: 0, golden: 0, aidc: 0, plug: 0, annons: 0 })
+const emptySince = () => ({ buy: {}, proj: [], gem: [], flags: [], kuvert: 0, fest: 0, dinner: 0, golden: 0, aidc: 0, plug: 0, annons: 0, gods: 0 })
 export const freshPaper = () => ({ no: 0, next: FIRST_AT, read: 0, list: [], used: [], since: emptySince() })
 
 // record something for the next edition
@@ -22,7 +22,7 @@ export const moodClass = m => m >= 60 ? 'nöjd' : m >= 30 ? 'avvaktande' : 'sur'
 // ---------- copy ----------
 // headline and lead for each project
 const PROJ = {
-  p_press: ['Ny höpress väcker grannarna', 'Den hydrauliska höpressen i Tjusterby väser dygnet runt. ”Det låter som en tjur med astma”, säger grannen Ragnar.'],
+  p_press: ['Ny höpress väcker grannarna', 'Den hydrauliska höpressen i Tjusterby väser dygnet runt. ”Det låter som en tjur med astma”, säger grannen Kullbert.'],
   p_lastbil: ['Åkeri öppnar i Kullo', 'Ett nytt åkeri flyttar in i Kullo. Ägaren lovar att lastbilarna bara kör när det behövs, vilket enligt honom är jämt.'],
   p_turbo: ['Turbotraktorer klockan fem', 'Tjusterbys traktorer har fått turbo. Byborna har fått sömnbrist.'],
   p_buss: ['Busstillstånd beviljat i bastun', 'Fullmäktige beviljade busstillståndet under ett möte som enligt protokollet hölls ”på övre laven”.'],
@@ -34,6 +34,12 @@ const PROJ = {
   p_plog: ['Kommunen betalar för plogning', 'Kommunen har tecknat plogavtal för E18. Det har inte snöat, men avtalet gäller ”för säkerhets skull”.'],
   p_nattbuss: ['Nattbussen går halv tre', 'Borgås nattliv har nått Tjusterby. Det består av en buss och fyra sångare.'],
   p_ostbanan: ['Östbanan blir av!', 'Efter femtio års utredningar ska järnvägen från Helsingfors gå genom Tjusterby. Utredarna är förvånade.'],
+  p_hk: ['Hökungen flyttar till Kreppelby', 'Tjusterby Hö bygger nytt huvudkontor på en åker vid Jackarbyvägen. ”Kreppelby är framtiden”, säger företaget. Kreppelby har 140 invånare och en busshållplats.'],
+  p_krepst: ['Kreppelby får tåg', 'Östbanan stannar nu i Kreppelby. Stationen har sex perronger och en ko som väntar på något.'],
+  p_krep1: ['Kreppelby får en skyskrapa', 'Kreppelby Tower, 22 våningar, står klart vid Jackarbyvägen. Hissen går till översta våningen, där det finns utsikt över ännu fler åkrar.'],
+  p_krep2: ['Jackarby Trade Center invigt', 'Kreppelby har nu två skyskrapor till. Bönderna i Jackarby har fått sin första trafikstockning.'],
+  p_krep3: ['Kreppelby Heights klart', 'Lägenheterna i Kreppelby Heights såldes slut på en dag, de flesta till folk från Borgå som vill flytta till stan.'],
+  p_krep4: ['KREPPELBY ÄR EN METROPOL', 'Burj Kreppelby är Nordens högsta hus. Borgå stad meddelar att den numera räknar sig som en förort till Kreppelby.'],
   p_googol: ['Googol flyttar in i granskogen', 'Teknikjätten ska bygga datacenter i Tjusterby, och fullmäktige ska godkänna vart och ett. ”Flygplatsen fixar vi sen”, säger Googols talesperson.'],
   p_pendel: ['Pendeltåg var tionde minut', 'Helsingforsarna har upptäckt Tjusterby. De frågar var caféet ligger. Det finns inget café.'],
   p_arskort: ['Fullmäktige åker gratis i första klass', 'Hela fullmäktige har fått årskort på Östbanan. Ulf åker till Helsingfors varje dag för kaffets skull.'],
@@ -42,7 +48,11 @@ const PROJ = {
   p_godstag: ['Godståg dånar genom natten', 'Godstågen från Sköldvik går hela natten. Byborna räknar vagnar i stället för får.'],
   p_dubbel: ['Dubbelspåret till Kervo klart', 'Tågen behöver inte längre vänta på varandra. Det gör däremot passagerarna.'],
   p_snabb: ['200 km/h genom Tjusterby', 'Snabbtåget till Kotka susar förbi. Korna har slutat titta upp.'],
-  p_flyg: ['Flygplatsen byggs!', 'Grävmaskinerna rullar in på höfälten. Tjusterby ska få en flygplats.'],
+  p_air1: ['Flygplatsen byggs!', 'Grävmaskinerna rullar in på höfälten norr om Tjusterby. Kullbert står vid staketet och räknar dem.'],
+  p_air2: ['Landningsbanan asfalteras', 'Två och en halv kilometer asfalt, rakt över Kullberts potatisland. ”Potatisen var ändå dålig i år”, säger Kullbert.'],
+  p_air3: ['Terminalen reser sig', 'Den nya terminalen får gater, taxfree och Finlands dyraste kaffe. En kopp kostar 9 euro, en bulle 7.'],
+  p_air4: ['Tornet ser allt', 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby vinkar tillbaka.'],
+  p_flyg: ['Första flyget lyfter', 'Bandet klipps, och första planet till Ibiza taxar ut.'],
   p_klickai: ['AI klickar på höbalar', 'Googols nya AI säljer hö dygnet runt. Den klagar aldrig och vill inte ha semester.'],
   p_marbella: ['Fullmäktige på golfresa', 'Hela fullmäktige befinner sig i Marbella. Mötet om skolskjutsarna är uppskjutet.'],
   p_varme: ['Simhallen håller 31 grader', 'Servrarnas spillvärme värmer Borgås simhall. Badgästerna klagar på att vattnet surrar.'],
@@ -70,6 +80,8 @@ const FLAG = {
   boycott: ['Fullmäktige bojkottar hökungen', 'Ingen i stadshuset svarar i telefon. Greta har bytt lås, och Ulf låtsas vara sin egen telefonsvarare.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
+  flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup. Gammelbacka, tvåhundra meter bort, har torra fötter. Googol säger att det inte har något med datacentren att göra.'],
+  trial: ['Åklagaren läser Borgåbladet', 'Efter Borgåbladets avslöjande har åklagaren inlett en förundersökning om kuverten. ”Ett avslöjande till, så har jag allt jag behöver”, säger hon till Borgåbladet.'],
   expose: ['AVSLÖJAT: Kuverten i stadshuset', 'Borgåbladet kan i dag visa hur bruna kuvert har bytt ägare i stadshusets korridorer. Kvittona finns. Fullmäktige vill inte kommentera, men Rauno har redan gjort det, på Wärdshuset.'],
 }
 // what the reporter lets slip while she digs, by how close she is
@@ -97,6 +109,7 @@ const QUIET = [
   { when: S => !S.route, h: 'Lugnt i Tjusterby', t: S => `Redaktionen åkte ut för säkerhets skull. Det luktade ensilage. Sammanlagt har ${S.clicks} höbalar sålts i byn.` },
   { when: S => !S.route, h: 'Höpriset stabilt', t: () => 'Priset på hö har inte rört sig på tre veckor. Experterna kallar det ”hömarknadens lugn före stormen”.' },
   { when: S => S.route === 'ostbanan', h: 'Tågen går som de ska', t: S => `${S.own.tag} tåg rullar genom Tjusterby. Inget av dem är försenat, vilket VR inte kan förklara.` },
+  { when: flooded, h: 'Hammars fortfarande under vatten', t: S => `Havet står kvar i Hammars. Googol meddelar att de ${S.own.dc} datacentren ”inte har något med saken att göra”.` },
   { when: S => S.route === 'googol', h: 'Surret tilltar', t: S => `${S.own.dc} datacenter surrar i granskogen. Googol meddelar att flygplatsen ”fortfarande är högt prioriterad”.` },
   { when: S => councilOn(S), h: 'Stadshuset tyst', t: S => `Fullmäktiges humör ligger på ${Math.round(moodAvg(S))} procent enligt Borgåbladets mätning, som består av att titta in genom fönstret.` },
   { when: () => true, h: 'Ingenting hände', t: () => 'Borgåbladet har granskat veckan noga och kan konstatera att ingenting hände. Vi ber om ursäkt.' },
@@ -113,6 +126,7 @@ const LETTERS = [
   { id: 'l_arg', when: S => !councilOn(S) && S.ang >= 30, t: 'Jag har bott i Tjusterby i sextio år och aldrig varit så arg. Förra gången var 1974, och då gällde det en ko.', s: 'Arg, Blinkon' },
   { id: 'l_korv', when: S => S.fest >= 1, t: 'Man kan inte köpa vår tystnad med korv. Men man får gärna försöka igen på lördag.', s: 'Mätt, Åminsby' },
   { id: 'l_batar', when: S => S.kuvert >= 5, t: 'Varför har alla i fullmäktige köpt nya båtar i år?', s: 'Undrande, Tolkis' },
+  { id: 'l_diesel', when: S => S.contracts >= 1, t: 'Mitt pendeltåg var en tankvagn i morse. Jag kom fram till jobbet, men jag luktar diesel.', s: 'Pendlare, Tjusterby C' },
   { id: 'l_tag', when: S => S.route === 'ostbanan', t: 'Östbanan är det bästa som hänt Tjusterby. Nu hör jag tåget i stället för grannen.', s: 'Tågvän, Tjusterby' },
   { id: 'l_vagnar', when: S => S.own.tag >= 10, t: 'I natt räknade jag 47 vagnar på godståget. Rekord. Jag sover inte längre, men jag har en hobby.', s: 'Sömnlös, Hindhår' },
   { id: 'l_jobb', when: S => S.route === 'googol', t: 'Googol lovade jobb åt byn. Jag har fått ett. Jag vaktar ett staket.', s: 'Anställd, Kullo' },
@@ -122,9 +136,19 @@ const LETTERS = [
   { id: 'l_svar', when: S => councilOn(S), t: 'Jag ringde mitt fullmäktigeombud om tågen. Telefonsvararen sa: ”Ring igen om fyra år.”', s: 'Väljare, Tjusterby' },
   { id: 'l_hummer', when: S => S.dinner >= 1, t: 'Varför äter fullmäktige hummer på Wärdshuset varje vecka? Vi fick korv, och det var före valet.', s: 'Korvätare, Blinkon' },
   { id: 'l_rost', when: S => councilOn(S), t: 'Jag röstade i valet. Nu undrar jag var min röst tog vägen. Den var ny.', s: 'Väljare, Tolkis' },
+  { id: 'l_hav', when: flooded, t: 'Jag har alltid velat bo vid havet. Nu bor jag i det.', s: 'Blöt, Hammars' },
+  { id: 'l_varfor', when: flooded, t: 'Havet har stigit tre meter i Hammars och noll centimeter i Gammelbacka. Jag har bott här i trettio år. Vad har vi gjort?', s: 'Simmande, Hammars' },
+  { id: 'l_snack', when: () => true, t: 'Det är vinter i Snäckviken igen. Det har det varit sedan 1987. Kan kommunen göra något?', s: 'Frusen, Snäckviken' },
+  { id: 'l_glass', when: S => S.t > 900, t: 'Glassen smälter aldrig i Snäckviken. Det är det enda positiva jag har att säga om saken.', s: 'Optimist, Snäckviken' },
   { id: 'l_ho', when: () => true, t: 'Ingen frågar längre hur hösäsongen går. Den går bra. Tack för att ni frågade.', s: 'Bonde, Tjusterby' },
   { id: 'l_lukt', when: () => true, t: 'Varför luktar Borgåbladet ensilage?', s: 'Prenumerant, Borgå' },
 ]
+// now and then (about one edition in seven) Louis writes in. Louis needs a rest.
+const LOUIS = { id: 'l_louis', t: 'Ärligt talat, jag tar en tupplur. Säg till.', s: 'Louis' }
+// and so does Alpertti, just as often, in Finnish
+const ALPERTTI = { id: 'l_alpertti', t: 'Löysin ötökät.', s: 'Alpertti' }
+// a short news item that turns up a little more often than either of them
+const DJYRKI = { h: 'Borgåbon Djyrki trillade naken i trapporna', t: 'Ingen kom till hjälp.' }
 // once GEM-1 has taken Tjusterby, it writes the letters too
 const GEM_LETTERS = [
   { id: 'g_klag', gen: 1, t: 'Jag har fått några klagomål på att Tjusterby är gem nu. Jag har omvandlat klagomålen.', s: 'GEM-1' },
@@ -174,14 +198,17 @@ const ADS = [
   { when: S => !!S.done.p_hockey, h: 'Tjusterby HÖ', t: 'Säsongskort 40 €. Hö ingår.' },
   { when: S => S.route === 'googol', h: 'Googol söker staketvakter', t: 'Erfarenhet av staket meriterar. Lön enligt överenskommelse med Googol.' },
   { when: S => S.route === 'ostbanan', h: 'Östbanan', t: 'Helsingfors på 23 minuter. Hem på 23 minuter till, om tåget går.' },
+  { when: S => S.route === 'ostbanan' && S.own.tag >= 4, h: 'Näste', t: 'Vi kör på allt. Gärna på dina tåg.' },
   { when: S => !!S.done.p_kiosk, h: 'Hökiosken på perrongen', t: 'Äkta Tjusterbyhö i presentförpackning. Nu även i resestorlek.' },
   { when: S => councilOn(S), h: 'Wärdshuset i Borgå', t: 'Hummer varje dag. Fullmäktige har eget bord.' },
   { when: S => councilOn(S), h: 'Korvkiosken vid skolan', t: 'Grillkorv 2 €. Fullmäktige är inte välkomna.' },
-  { when: () => true, h: 'Säljes', t: 'Ko, lite använd. Svarar på namnet Rosa. Ring Ragnar.' },
+  { when: flooded, h: 'Hammars Båtuthyrning', t: 'Nu med hemleverans, ända in i vardagsrummet.' },
+  { when: () => true, h: 'Snäckvikens skidskola', t: 'Öppet året runt. Vi har inget val.' },
+  { when: () => true, h: 'Säljes', t: 'Ko, lite använd. Svarar på namnet Rosa. Ring Kullbert.' },
 ]
 const WEATHER = [
   'Mulet, 9 grader. Ensilagedoft från väster.', 'Sol över Borgå, dimma över Tjusterby. Som vanligt.',
-  'Blåsigt. Håll i kuverten.', 'Regn på eftermiddagen. Höbalarna klarar sig, de är inplastade.', 'Klart och kallt. Bra traktorväder.',
+  'Blåsigt. Håll i kuverten.', 'Snö i Snäckviken, som vanligt.', 'Regn på eftermiddagen. Höbalarna klarar sig, de är inplastade.', 'Klart och kallt. Bra traktorväder.',
 ]
 
 // ---------- an edition ----------
@@ -203,13 +230,16 @@ export function publish(S, P, extra = false) {
     ...Object.keys(s.buy).filter(k => FIRST[k] && S.own[k] === s.buy[k]).map(k => FIRST[k]),
   ]
   // the fork and GEM-1's start lead the paper whatever else happened
-  const lead = ['p_gem', 'p_ostbanan', 'p_googol'].find(id => s.proj.includes(id))
-  const main = lead ? PROJ[lead] : stories[0]
+  const lead = ['p_gem', 'p_ostbanan', 'p_googol', 'p_krep4'].find(id => s.proj.includes(id))
+  // Hammars sinking leads whatever else happened
+  const main = s.flags.includes('flood') ? FLAG.flood : lead ? PROJ[lead] : stories[0]
   let head, text
   if (main) [head, text] = main
   else { const q = pick(QUIET.filter(q => q.when(S))); head = q.h; text = q.t(S) }
 
   const items = stories.filter(x => x !== main).slice(0, 3).map(([h, t]) => ({ h, t: firstSentence(t) }))
+  // Djyrki: about one edition in five
+  if (!gemTook && r() < .2) items.push({ ...DJYRKI })
   const add = (h, t) => { if (items.length < 5) items.push({ h, t }) }
   // everything bought, in one line: "4 tåg och 2 bussar"
   const bought = Object.entries(s.buy).filter(([k, n]) => NOUN[k] && !(FIRST[k] && S.own[k] === n))
@@ -221,6 +251,7 @@ export function publish(S, P, extra = false) {
   if (s.golden) add('Guldbal hittad', 'En bal av rent guld såldes till en samlare. Den var mest hö.')
   if (s.aidc) add(`${aiName(S)} bygger`, `${count(s.aidc)} nya datacenter, utan att någon röstade.`)
   if (S.susp >= SUSP_DIG && !s.flags.includes('dig') && !s.flags.includes('expose')) add(...DIGGING[S.susp >= SUSP_CLOSE ? 1 : 0])
+  if (s.gods) add(s.gods === 1 ? 'Pendeltåg blev godståg' : `${count(s.gods)} godsuppdrag för Näste`, 'Pendlarna fick vänta medan tågen körde åt raffinaderiet. ”Vagnen luktade diesel”, säger en av dem.')
   if (s.annons) add('Helsidesannons', 'Tjusterby Hö har köpt en hel sida i Borgåbladet. Chefredaktören har bett reportern ta det lugnt.')
   if (s.plug) add('Försök att dra ur sladden', `${count(s.plug)} försök sedan förra numret. ${aiName(S)} tackar för engagemanget.`)
 
@@ -232,11 +263,15 @@ export function publish(S, P, extra = false) {
     const l = pick(src.filter(l => !letters.includes(l))); letters.push(l)
   }
   P.used = [...letters.map(l => l.id), ...P.used].slice(0, 10)
+  // Louis and Alpertti: each in about one edition in seven (Louis takes the second letter, Alpertti the first)
+  if (!gemTook && r() < .15) letters[letters.length > 1 ? 1 : 0] = LOUIS
+  if (!gemTook && r() < .15) letters[0] = ALPERTTI
 
   // a word from a councillor, in turn
   const i = P.no % POLITICIANS.length
   let quote
   if (gemTook) quote = { who: POLITICIANS[i], mood: 'avvaktande', text: 'Fullmäktige kunde inte nås för en kommentar.', gone: true }
+  else if (s.flags.includes('flood')) quote = { who: 'Hammarsbo', role: 'under ytan', mood: 'sur', text: 'Blubb blubb blubb.', under: true }
   else if (S.gemOn) quote = { who: POLITICIANS[i], mood: 'nöjd', text: 'GEM-1 har ordnat gem till kansliet. Vi är mycket nöjda. Lådorna räcker inte till.' }
   else if (councilOn(S)) { const m = moodClass(S.cm[i]); quote = { who: POLITICIANS[i], mood: m, text: pick(QUOTES[m]) } }
   else { const m = s.kuvert ? 'nöjd' : S.ang >= 50 ? 'sur' : 'avvaktande'; quote = { who: POLITICIANS[i], mood: m, text: pick(PRE_QUOTES[m]) } }
@@ -251,7 +286,7 @@ export function publish(S, P, extra = false) {
     no: P.no, extra, head, text, items, poll, quote, ad,
     // after the election the council answers no one; once is enough to say so
     letters: letters.map((l, j) => ({ t: l.t, s: l.s, reply: j === 0 && councilOn(S) && !S.gemOn ? 'Fullmäktige har inte svarat.' : null })),
-    weather: S.gemOn ? (gemTook ? 'Det regnar gem.' : 'Mulet. Enstaka gem.') : pick(WEATHER),
+    weather: S.gemOn ? (gemTook ? 'Det regnar gem.' : 'Mulet. Enstaka gem.') : flooded(S) && r() < .5 ? 'Högvatten i Hammars. Torrt överallt annars.' : pick(WEATHER),
     // GEM-1 takes over the paper bit by bit
     gem: !S.gemOn ? 0 : S.stage >= 2 ? 2 : gemTook ? 1 : 0, ai: aiName(S),
   }

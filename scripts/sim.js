@@ -2,20 +2,22 @@
 import {
   fresh, tick, click, buy, project, bribe, party, dinner, aiStep, gemProject, BUILD, buildCost, unitRate, unlocked,
   visibleProjects, visibleGem, canGem, stopped, rate, gemRate, dcInfl, projInfl, blocked, councilOn, GEM_PROJECTS,
-  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, talking, answer,
+  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, talking, answer, SUSP_KUVERT, contractStep, acceptOffer,
 } from '../src/game.js'
 
 const cps = +(process.argv[2] ?? 4), route = process.argv[3] === 'googol' ? 'googol' : 'ostbanan'
 const S = fresh(), log = []
+let contractsPaid = 0
 let acc = 0, maxAng = 0, gemAt = 0, approveIn = 0, talkIn = 0, minMood = 100, boycott = 0, electedAt = 0, maxSusp = 0
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 const big = n => n >= 1e6 ? n.toExponential(2) : Math.round(n)
-for (let step = 0; step < 36000 && !S.won && !S.lost; step++) {
+for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
+  // like the game: the reporter publishes the moment suspicion hits 100, before it sinks again
+  if (exposeDue(S)) log.push(`${fmt(S.t)} !! Borgåbladet avslöjar kuverten`)
   tick(S, 0.1)
   acc += cps * 0.1
   while (acc >= 1) { click(S); acc-- }
   maxAng = Math.max(maxAng, S.ang); maxSusp = Math.max(maxSusp, S.susp)
-  if (exposeDue(S)) log.push(`${fmt(S.t)} !! Borgåbladet avslöjar kuverten`)
   if (S.council && !electedAt) { electedAt = S.t; log.push(`${fmt(S.t)} == Kommunalvalet: fullmäktige tar över`) }
   if (councilOn(S) && !S.gemOn) { minMood = Math.min(minMood, moodAvg(S)); if (blocked(S)) boycott += 0.1 }
   if (S.gemOn) {
@@ -32,6 +34,10 @@ for (let step = 0; step < 36000 && !S.won && !S.lost; step++) {
     } else approveIn = 0
     continue
   }
+  // Näste's contracts: taken a few seconds after they are offered
+  const cs = contractStep(S, 0.1)
+  if (cs.paid) contractsPaid = (contractsPaid || 0) + cs.paid
+  if (S.offer && S.offer.left < 26 && (process.argv[4] !== 'nocontracts')) acceptOffer(S)
   if (step % 5) continue
   const vis = visibleProjects(S).filter(p => !p.fork || p.fork === route).sort((a, b) => a.m - b.m)
   // a shady project would finish the reporter's story: buy an ad first
@@ -46,10 +52,12 @@ for (let step = 0; step < 36000 && !S.won && !S.lost; step++) {
   const needInfl = Math.max(target ? projInfl(S, target) : 0, unlocked(S, 'dc') ? dcInfl(S) : 0)
   // the envelope goes to the sourest councillor who takes them
   const to = COUNCIL.map((_, i) => i).filter(i => takesKuvert(S, i)).sort((a, b) => S.cm[a] - S.cm[b])[0]
-  if (S.infl < needInfl) bribe(S, to)
+  // a careful player never hands over the envelope that would finish the reporter's story: an ad first, or wait
+  const careful = () => S.susp + SUSP_KUVERT * 2 < 100 || (advertise(S), S.susp + SUSP_KUVERT * 2 < 100)
+  if (S.infl < needInfl && careful()) bribe(S, to)
   // after the election: keep the council in a good enough mood not to cost income, and a majority voting yes
   if (councilOn(S) && (moodAvg(S) < 50 || yesCount(S) < 3)) dinner(S)
-  else if (councilOn(S) && S.cm[to] < MOOD_YES + 5) bribe(S, to)
+  else if (councilOn(S) && S.cm[to] < MOOD_YES + 5 && careful()) bribe(S, to)
   // the reporter is close: buy an ad
   if (S.susp >= SUSP_CLOSE) advertise(S)
   if (unlocked(S, 'dc')) while (buy(S, 'dc')) log.push(`${fmt(S.t)}   datacenter ${S.own.dc}`)
@@ -62,5 +70,5 @@ for (let step = 0; step < 36000 && !S.won && !S.lost; step++) {
   }
 }
 console.log(log.join('\n'))
-const end = S.won ? 'WON (airport)' : S.lost ? `LOST (paperclips: GEM-1 phase took ${fmt(S.t - gemAt)})` : 'not finished'
-console.log(`\n${route}: ${end} at ${fmt(S.t)} · owned ${JSON.stringify(S.own)} · kuvert ${S.kuvert} · fester ${S.fest} · middagar ${S.dinner} · annonser ${S.ads} · avslöjanden ${S.exposed} · granskning max ${Math.round(maxSusp)} · ilska max ${Math.round(maxAng)} · val ${fmt(electedAt)} · humör min ${Math.round(minMood)}, bojkott ${Math.round(boycott)} s`)
+const end = S.jailed ? 'JAILED (second exposé)' : S.won ? 'WON (airport)' : S.lost ? `LOST (paperclips: GEM-1 phase took ${fmt(S.t - gemAt)})` : 'not finished'
+console.log(`\n${route}: ${end} at ${fmt(S.t)} · owned ${JSON.stringify(S.own)} · kuvert ${S.kuvert} · fester ${S.fest} · middagar ${S.dinner} · annonser ${S.ads} · avslöjanden ${S.exposed} · granskning max ${Math.round(maxSusp)} · ilska max ${Math.round(maxAng)} · kontrakt ${S.contracts} (${Math.round(contractsPaid / 1000)}k €) · val ${fmt(electedAt)} · humör min ${Math.round(minMood)}, bojkott ${Math.round(boycott)} s`)

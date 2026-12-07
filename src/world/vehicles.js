@@ -45,8 +45,12 @@ function truckGeo(tanker, color) {
     part(box(2.4, .6, 2.4), color, { x: 3.7, y: 3.7 }), part(box(.25, .6, 2.6), CHROME, { x: 5.12, y: 1.1 }),
     part(box(9, .4, 1.6), 0x333333, { x: -.5, y: .7 }),
     ...(tanker ? [
-      part(cyl(1.25, 1.25, 7.6, 14), 0xd7dbde, { x: -1.6, y: 2.4, rz: Math.PI / 2 }), part(box(6.6, .3, .6), 0x9aa0a3, { x: -1.6, y: 3.7 }),
-      part(cyl(1.27, 1.27, .6, 14), 0x2f6fb3, { x: -1.6, y: 2.4, rz: Math.PI / 2 }),
+      // tank centred over the trailer chassis (x -5 .. 2.3), not hanging off the back
+      part(new THREE.CylinderGeometry(1.2, 1.2, 7, 16), 0xd7dbde, { x: -1.5, y: 2.35, rz: Math.PI / 2 }),
+      part(box(6.2, .25, .6), 0x9aa0a3, { x: -1.5, y: 3.45 }),
+      part(new THREE.CylinderGeometry(1.22, 1.22, .35, 16), 0x2f6fb3, { x: -4.9, y: 2.35, rz: Math.PI / 2 }),
+      part(new THREE.CylinderGeometry(1.22, 1.22, .35, 16), 0x2f6fb3, { x: 1.9, y: 2.35, rz: Math.PI / 2 }),
+      part(box(.5, .4, 1.5), 0x555555, { x: -3.4, y: 1.05 }), part(box(.5, .4, 1.5), 0x555555, { x: .4, y: 1.05 }),
     ] : [
       part(box(7.8, 3.2, 2.5), 0xf4f1ea, { x: -1.6, y: 1 }), part(box(7.82, .7, 2.52), 0xe98b2a, { x: -1.6, y: 2.2 }),
     ]),
@@ -90,6 +94,20 @@ MODELS.tagCar = front => {
   return g
 }
 
+// Näste's freight: a dark diesel loco and tank wagons
+const freightLocoGeo = merge([
+  part(box(12.6, 3.2, 3.1), 0x2b3a2f, { y: .75 }), part(box(4, 1.2, 3.12), 0x24313a, { x: 4.2, y: 2.4 }),
+  part(box(12.62, .45, 3.12), 0xe4b45c, { y: 1.2 }), part(box(2.4, .7, 2.6), 0x333333, { x: 4.4, y: .1 }), part(box(2.4, .7, 2.6), 0x333333, { x: -4.4, y: .1 }),
+])
+const tankGeo = merge([
+  part(box(12.4, .5, 2.6), 0x333333, { y: .55 }),
+  part(new THREE.CylinderGeometry(1.45, 1.45, 11.6, 14).rotateZ(Math.PI / 2), 0x3b4a52, { y: 2.45 }),
+  part(new THREE.CylinderGeometry(1.47, 1.47, 1.2, 14).rotateZ(Math.PI / 2), 0xe4b45c, { y: 2.45 }),
+  part(cyl(.5, .5, .5, 8), 0x2a2f33, { y: 3.9 }),
+  part(box(2.4, .7, 2.6), 0x333333, { x: 4.4, y: .1 }), part(box(2.4, .7, 2.6), 0x333333, { x: -4.4, y: .1 }),
+])
+MODELS.freight = loco => vehicle(loco ? freightLocoGeo : tankGeo, loco ? lamps(6.35, -6.35, 1, 1.1) : null)
+
 // the cars on the roads, also parked at Kungsporten (towns.js)
 export const carGeo = merge([
   part(box(4.2, .9, 1.9), 0xffffff, { y: .35 }),
@@ -99,17 +117,25 @@ export const carGeo = merge([
 ])
 const carLamps = lamps(2.12, -2.12, .65, .7)
 
+// lift a centred x-axis piece more towards -x: 0 at x = +half, `lift` at x = -half
+function shearUp(g, half, lift) {
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + (half - p.getX(i)) / (2 * half) * lift)
+  g.computeVertexNormals(); return g
+}
 export function planeGeo() {
+  const C = (rt, rb, h, seg = 16) => new THREE.CylinderGeometry(rt, rb, h, seg).rotateZ(Math.PI / 2) // centred, along x (rt at -x)
   return merge([
-    part(cyl(1.5, 1.5, 17, 14), 0xf6f7f8, { rz: Math.PI / 2, x: 8.5, y: 0 }),
-    part(new THREE.SphereGeometry(1.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-Math.PI / 2).scale(1.8, 1, 1), 0xf6f7f8, { x: 8.5 }),
-    part(cone(1.5, 6, 14).rotateZ(Math.PI / 2), 0xf6f7f8, { x: -8.5 }),
-    part(box(16, .1, .7), 0x2f6fb3, { x: 0, y: .25, z: 1.48 }), part(box(16, .1, .7), 0x2f6fb3, { x: 0, y: .25, z: -1.48 }),
-    part(box(2.2, .25, 1.3), 0x23313a, { x: 10.6, y: .65 }),
-    part(new THREE.BoxGeometry(4.2, .3, 22).translate(0, 0, 0), 0xe9ecee, { x: .5, y: -.5 }),
-    part(new THREE.BoxGeometry(2.6, .3, 7.5), 0xe9ecee, { x: -12, y: .4 }),
-    part(new THREE.BoxGeometry(3.6, 5, .3).translate(0, 2.5, 0), 0x2f6fb3, { x: -12, y: .6, rz: -.35 }),
-    part(cyl(.75, .65, 3.2, 10), 0xb8bec2, { rz: Math.PI / 2, x: 2.6, y: -1.2, z: 4.6 }), part(cyl(.75, .65, 3.2, 10), 0xb8bec2, { rz: Math.PI / 2, x: 2.6, y: -1.2, z: -4.6 }),
+    part(C(1.5, 1.5, 17), 0xf6f7f8, { x: 0 }),                                   // fuselage x -8.5 .. 8.5
+    part(new THREE.SphereGeometry(1.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-Math.PI / 2).scale(1.8, 1, 1), 0xf6f7f8, { x: 8.5 }),
+    part(shearUp(C(.45, 1.5, 6), 3, .95), 0xf6f7f8, { x: -11.5, y: 0 }),            // tail tapers up and back, flush with the fuselage
+    part(box(15.5, .45, .1), 0x2f6fb3, { x: 0, y: .05, z: 1.47 }), part(box(15.5, .45, .1), 0x2f6fb3, { x: 0, y: .05, z: -1.47 }),
+    part(box(1.1, .32, 1.7), 0x23313a, { x: 9.7, y: .85 }),                      // cockpit windows sit in the nose
+    part(box(4.2, .3, 22), 0xe9ecee, { x: .5, y: -.6 }),
+    part(box(2.4, .25, 7), 0xe9ecee, { x: -13, y: .6 }),                      // tailplane on the tail cone
+    part(new THREE.BoxGeometry(3.2, 4.6, .3).translate(0, 2.3, 0), 0x2f6fb3, { x: -11.9, y: .75, rz: .38 }), // fin swept back, rooted in the tail
+    part(C(.65, .75, 3.2, 12), 0xb8bec2, { x: 2.4, y: -1.25, z: 4.6 }), part(C(.65, .75, 3.2, 12), 0xb8bec2, { x: 2.4, y: -1.25, z: -4.6 }),
+    part(box(.5, .7, .3), 0xb8bec2, { x: 2.4, y: -.9, z: 4.6 }), part(box(.5, .7, .3), 0xb8bec2, { x: 2.4, y: -.9, z: -4.6 }),
     part(box(.6, 1.2, .5), 0x333333, { x: 6, y: -2.2 }), part(box(.8, 1.2, .5), 0x333333, { x: -.5, y: -2.2, z: 1.4 }), part(box(.8, 1.2, .5), 0x333333, { x: -.5, y: -2.2, z: -1.4 }),
   ])
 }
@@ -149,10 +175,45 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     return true
   }
 
+  // ----- the E18 blockade: traffic queues up behind it -----
+  // gate: { x, z } of the blockade while it stands, else null. Every vehicle keeps a clock of its own (tc):
+  // a held vehicle's clock stops, and once the road is open it runs a little fast until it is back on time,
+  // so the queue spreads out again without anyone overtaking anyone.
+  let gate = null
+  const gateS = new Map()
+  const sOnPath = path => {
+    if (!gate || !path.e18) return null
+    const key = path.id ?? path
+    if (!gateS.has(key)) {
+      let bi = 0, bd = 1e9
+      for (let i = 0; i < path.n; i++) { const d = Math.hypot(path.x[i] - gate.x, path.z[i] - gate.z); if (d < bd) { bd = d; bi = i } }
+      gateS.set(key, bd < 14 ? path.s[bi] : null)
+    }
+    return gateS.get(key)
+  }
+  // items: { s, sN, dir } now and where they would go this frame; sets hold on those that must wait
+  function queue(path, items, stop, gap) {
+    const sB = sOnPath(path)
+    if (sB == null) return
+    for (const dir of [1, -1]) {
+      const q = items.filter(it => it.dir === dir && (sB - it.s) * dir > -1 && (sB - it.s) * dir < 700).sort((a, b) => (sB - a.s) * dir - (sB - b.s) * dir)
+      let min = stop
+      for (const it of q) {
+        const d = (sB - it.s) * dir, dN = (sB - it.sN) * dir
+        // one that was already past the stop line when the tractors came drives on
+        if (dN < min && d >= min - 1.5) it.hold = true
+        min = Math.max(stop, (it.hold ? d : dN) + gap)
+      }
+    }
+  }
+  const catchUp = (tc, t, dt) => Math.min(t, tc + dt * (1 + clamp((t - tc) * .05, 0, .45)))
+
   // ----- road fleets that shuttle back and forth -----
-  function shuttle(kind, path, make, { speed, dwell, wb, max }) {
+  // back: a different way home (the trucks leave the E18 by an off-ramp); without it they drive back the same way
+  function shuttle(kind, path, make, { speed, dwell, wb, max }, back = null) {
     const list = []
-    const T = path.len / speed + dwell
+    let lastT = null
+    const T = path.len / speed + dwell, T1 = back ? back.len / speed + dwell : T
     const A = .08
     const ease = u => u < A ? u * u / (2 * A) / (1 - A) : u > 1 - A ? 1 - (1 - u) ** 2 / (2 * A) / (1 - A) : (u - A / 2) / (1 - A)
     return {
@@ -163,17 +224,31 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const i = list.length, obj = make(i)
           obj.userData = { kind, born: performance.now() / 1000 }
           root.add(obj); all.push(obj)
-          list.push({ obj, off: ((i * GOLD) % 1) * 2 * T, leg: -1 })
+          list.push({ obj, off: ((i * GOLD) % 1) * (T + T1), leg: -1 })
         }
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
       },
       update(t, still) {
+        const dt = Math.max(0, t - (lastT ?? t)); lastT = t
+        const sAt = (v, tc) => {
+          const tau = still ? v.off : (tc + v.off) % (T + T1), leg = tau < T ? 0 : 1, tl = leg ? tau - T : tau, TL = leg ? T1 : T
+          const u = ease(clamp((tl - dwell) / (TL - dwell), 0, 1))
+          if (back) return leg ? { s: u * back.len, dir: 1, leg, P: back } : { s: u * path.len, dir: 1, leg, P: path }
+          return { s: leg ? (1 - u) * path.len : u * path.len, dir: leg ? -1 : 1, leg, P: path }
+        }
+        const items = []
         for (const v of list) {
           if (v.stuck) continue
-          const tau = still ? v.off : (t + v.off) % (2 * T), leg = tau < T ? 0 : 1, tl = tau % T
-          const u = ease(clamp((tl - dwell) / (T - dwell), 0, 1))
-          const s = leg ? (1 - u) * path.len : u * path.len, dir = leg ? -1 : 1
-          poseOnPath(v.obj, path, s, path.laneAt(s) * dir, wb, dir)
+          v.tc ??= t
+          const tcN = catchUp(v.tc, t, dt), a = sAt(v, v.tc), b = sAt(v, tcN)
+          items.push({ v, tcN, s: a.s, sN: a.P === b.P ? b.s : a.s, dir: a.dir, P: a.P, hold: false })
+        }
+        if (gate && !still) for (const P of back ? [path, back] : [path]) queue(P, items.filter(it => it.P === P), 16, wb + 4)
+        for (const it of items) {
+          const v = it.v
+          if (!it.hold) v.tc = it.tcN
+          const { s, dir, leg, P } = sAt(v, v.tc)
+          poseOnPath(v.obj, P, s, P.laneAt(s) * dir, wb, dir)
           const age = t - v.obj.userData.born
           v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
           if (stuckAt(v.obj, v)) continue
@@ -183,7 +258,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       },
     }
   }
-  const trucks = shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, wb: 7, max: 14 })
+  const trucks = shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, wb: 7, max: 14 }, infra.routes.lastbilHem)
   const buses = shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, wb: 6.6, max: 8 })
 
   // ----- tractors working the fields around Tjusterby -----
@@ -243,15 +318,29 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
   cars.forEach((c, i) => carMesh.setColorAt(i, new THREE.Color(r.pick(palette))))
   carMesh.castShadow = true
+  // these move every frame: nothing else (the flood in Hammars) should touch their instances
+  carMesh.userData.dynamic = carLampF.userData.dynamic = carLampR.userData.dynamic = true
   root.add(carMesh, carLampF, carLampR)
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   // share: how many of the cars are out (1 by day, fewer at night). A car only comes or goes where nobody sees it:
   // at the end of its route, where it has shrunk to nothing, or where unseen(position) says so
+  let carT = null
   function updateCars(t, share, still, unseen) {
+    const dt = Math.max(0, t - (carT ?? t)); carT = t
+    const sAt = (c, tc) => { const L0 = c.path.len; return (((c.s0 + c.dir * c.v * tc) % L0) + L0) % L0 }
+    for (const c of cars) { c.tc ??= t; c.tcN = still ? 0 : catchUp(c.tc, t, dt); c.hold = false }
+    if (gate && !still) {
+      for (const path of infra.routes.cars) if (path.e18) {
+        const items = cars.filter(c => c.path === path && c.on && !c.stuck).map(c => ({ c, s: sAt(c, c.tc), sN: sAt(c, c.tcN), dir: c.dir, hold: false }))
+        queue(path, items, 15, 6.5)
+        for (const it of items) it.c.hold = it.hold
+      }
+    }
     cars.forEach((c, i) => {
       if (c.stuck) return
-      const L0 = c.path.len, s = (((c.s0 + c.dir * c.v * t) % L0) + L0) % L0
-      poseOnPath(dummy, c.path, s, c.path.laneAt(s) * (c.dir > 0 ? 1 : -1) * (c.path === infra.routes.cars[0] ? 1 : 1), 2.6, c.dir)
+      if (!c.hold) c.tc = still ? 0 : c.tcN
+      const L0 = c.path.len, s = sAt(c, c.tc)
+      poseOnPath(dummy, c.path, s, c.path.laneAt(s) * (c.dir > 0 ? 1 : -1), 2.6, c.dir)
       const size = smooth(0, 8, s) * smooth(0, 8, L0 - s)
       if (c.on !== (c.k < share) && (c.on === undefined || still || size < .15 || unseen?.(dummy.position))) c.on = c.k < share
       dummy.scale.setScalar(c.on ? size : 0)
@@ -317,6 +406,19 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         trains.push({ cars, off: ((i * GOLD) % 1) * schedule.T, leg: -1 })
       }
       while (trains.length > n) { const tr = trains.pop(); tr.cars.forEach(o => { root.remove(o); all.splice(all.indexOf(o), 1) }) }
+    },
+    // Näste's contracts: the first n trains run as freight (a diesel loco and tank wagons) on the same timetable
+    setFreight(n) {
+      trains.forEach((tr, i) => {
+        const f = i < n
+        if (!!tr.freight === f) return
+        tr.freight = f
+        tr.cars.forEach((o, k) => {
+          const front = k === 0 || k === tr.cars.length - 1
+          o.children[0].geometry = f ? (k === 0 ? freightLocoGeo : tankGeo) : front ? locoGeo : midGeo
+          o.userData.kind = f ? 'gods' : 'tag'
+        })
+      })
     },
     setStops(s) { if (s.join() === stops.join()) return; stops = s; if (schedule) schedule = makeSchedule(schedule.nCars) },
     update(t, still) {
@@ -416,6 +518,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       blocked = blockedAt; calm = still
       trucks.update(t, still); buses.update(t, still); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(still ? 0 : t, lerp(1, .3, night), still, unseen); planeFleet.update(t, still)
+    },
+    // the E18 blockade: { x, z } while it stands, null when the road is open
+    setGate(g) {
+      if (g && gate && g.x === gate.x && g.z === gate.z) return
+      gate = g; gateS.clear()
     },
     // a new game: everything drives again
     unstick() {

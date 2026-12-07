@@ -10,20 +10,31 @@ export const RIVER_DEFS = [
   { id: 'svartsa', pts: RIVERS.svartsa, narrow: 2.5 },
 ]
 export const E18 = OSM_ROADS.e18
-// r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, carried on as Kungsvägen to Borgå (OSM's r5, whose
-// stretch west of Tjusterby is left out, so the two make one road that bends round instead of a T with no stem),
-// r2: Sköldvik road (148), r3: Pellingevägen, r4: Lovisavägen, r6: Mäntsälävägen, r7: Tolkisvägen, carried on over
-// the bridge as Emsalövägen (OSM's r8, which overlaps r7's last stretch, so the two would lie on top of each other),
-// r9: Västra Mannerheimleden (55) from Kungsporten into Borgå
+// r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, carried on as Kungsvägen to Borgå (OSM's r5 east of
+// Tjusterby, so the two make one road that bends round), r2: Sköldvik road (148), r3: Pellingevägen, r4: Lovisavägen,
+// r6: Mäntsälävägen, r7: Tolkisvägen, carried on over the bridge as Emsalövägen (OSM's r8, which overlaps r7's last
+// stretch, so the two would lie on top of each other), r9: Västra Mannerheimleden (55) from Kungsporten under the E18
+// into Borgå, r10: Hindhårsvägen (OSM's r5 on west of Tjusterby, the 1531, past Hindhår to Hagalund),
+// r11: Jackarbyvägen (road 1571, from Borgå east past Kreppelby and Jackarby)
+// (Borgnäsvägen, 1492 north-west from Hindhår, is left out: the airport is built over where it would run)
+// Jackarbyvägen is not in the OpenStreetMap extract: traced from a map, so it is approximate
+export const JACKARBY = [[686, 74], [712, 64], [740, 62], [772, 74], [790, 96], [800, 120], [816, 133], [840, 138], [864, 135], [882, 121],
+  [896, 100], [906, 78], [914, 56], [924, 36], [936, 16], [952, 2], [968, -8], [982, -12], [1000, -12], [1018, -11], [1042, -8], [1066, -6], [1092, -2], [1116, 2], [1140, 5]]
 export const ROADS = {
   r0: OSM_ROADS.r0,
   r1: [...OSM_ROADS.r1.slice(0, -1), ...OSM_ROADS.r5.filter(([x]) => x > 340).reverse()],
   r2: OSM_ROADS.r2, r3: OSM_ROADS.r3, r4: OSM_ROADS.r4,
   r6: OSM_ROADS.r6, r7: [...OSM_ROADS.r7.slice(0, -1), ...OSM_ROADS.r8.slice(1)], r9: OSM_ROADS.r9,
+  r10: OSM_ROADS.r5.filter(([x]) => x <= 343), r11: JACKARBY,
 }
-// Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, on to Kotka
+// Kreppelby, by Jackarbyvägen: where the skyscrapers of the metropolis go (the side quest)
+export const KREPPELBY = [972, -42]
+// farms along Hindhårsvägen between Tjusterby and Hindhår, and west of Hindhår
+export const HAMLETS = [[242, 120], [214, 70], [122, 120], [80, 92]]
+// Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, then north of the
+// bay along Jackarbyvägen past Kreppelby, on to Kotka
 export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 232], [470, 222],
-  [520, 206], [566, 186], [610, 170], [650, 162], [700, 158], [760, 150], [830, 146], [890, 160], [950, 163], [1010, 162], [1065, 163], [1135, 166]]
+  [520, 206], [566, 186], [610, 170], [650, 162], [700, 158], [760, 151], [805, 148], [845, 156], [877, 151], [897, 135], [912, 113], [922, 92], [930, 72], [938, 53], [950, 33], [966, 17], [985, 9], [1010, 8], [1040, 11], [1075, 15], [1110, 21], [1135, 24]]
 export const AIR = { x: 190, y: 12, len: 190, a: 0 }
 // sounds narrower than the terrain grid can show, carved as water `w` units either side of the line:
 // the strait between Svinö and Kråkö
@@ -47,7 +58,10 @@ export const LABELS = [
   // parts of Borgå (`part`): labelled like villages, but no village houses are built around them
   ['Kungsporten', 452, 146, 'part', 'middle'],
   ['Vårberga', 714, 142, 'part', 'middle'],
+  // always winter here (see SNACKVIKEN in world/winter.js)
+  ['Snäckviken', 716, 694, 'part', 'middle'],
+  ['Kreppelby', 1000, -24, 'part', 'middle'],
   ['Kråkö', 640, 350, 'isl', 'middle'], ['Svinö', 636, 262, 'isl', 'middle'], ['Emsalö', 480, 560, 'isl', 'middle'],
   ['Borgåfjärden', 600, 620, 'sea', 'middle'], ['Finska viken', 760, 850, 'sea', 'middle'],
-  ['← Helsingfors 50 km', -72, 222, 'dir', 'start'], ['Kotka 80 km →', 1112, 150, 'dir', 'end'],
+  ['← Helsingfors 50 km', -72, 222, 'dir', 'start'], ['Kotka 80 km →', 1112, 40, 'dir', 'end'],
 ]

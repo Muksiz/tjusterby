@@ -13,8 +13,15 @@ you income, and the swing vote decides how dear the votes are.
 
 Meanwhile Borgåbladet's reporter digs into the envelopes. Every envelope, dinner and shady deal brings
 her closer, and when she has the whole story the paper runs it: the villagers rage, or after the
-election the whole council turns on you. A full-page ad in Borgåbladet calms her editor down.
-Either road takes about 45 minutes to finish.
+election the whole council turns on you. A full-page ad in Borgåbladet calms her editor down, a little less each time.
+A second exposé is one too many: the prosecutor has read the paper too, and Borgåbladet's last extra
+edition shows the hay king behind bars in Kervo prison, with his hay bale for a pillow.
+On either road there is a side quest: move the company's headquarters to Kreppelby, out on Jackarbyvägen,
+and turn it into a metropolis with four skyscrapers, built one at a time. Each has room for more staff than the
+last, so each brings in more (all income +2 % for the headquarters, then +5, +8, +12 and +15 %). On Östbanan,
+Kreppelby can also get a station of its own.
+When the villagers get angry enough (30 %), they drive their tractors onto the E18 and block it, and
+the trucks and cars queue up on both sides. Either road takes about 45 minutes to finish.
 
 Every few minutes a new edition of Borgåbladet comes out, with extra editions for the big moments: a
 headline and short news about what you have done since the last one, letters from annoyed villagers
@@ -25,11 +32,16 @@ the newspaper button on the map or the ticker's "Läs" button, and leaf back thr
 Once the buses run, the game forks, and you can only pick one road:
 
 - **Östbanan (the good ending).** Lobby for the railway to Helsinki, run trains, open Tjusterby C,
-  add freight trains, a double track and a fast train to Kotka, and build the airport.
+  add freight trains, a double track and a fast train to Kotka, and build the airport in stages: earthworks,
+  runway, terminal, tower, and the first flight to Ibiza. Along the way the refinery in Sköldvik (Näste) now and
+  then asks to borrow some of your trains: say yes within 30 seconds, and they run as tank trains for a minute or
+  so, earning nothing from passengers and annoying the commuters, before Näste pays well over what they lost.
 - **Googol (the bad ending).** Let Googol build data centres in Tjusterby. They cost no money, but
   the council has to approve every one, so you need a lot of influence: envelopes, a golf trip to
   Marbella, a sauna night, board seats at Googol, a lobbyist in the town hall, a paid re-election.
-  Googol promises to "fix the airport later". Then Googol switches on its AI, GEM-1, and a council member asks it to make sure the
+  Googol promises to "fix the airport later". Ten data centres in, the climate warms and the sea rises, but
+only in Hammars: the village sinks, and Borgåbladet's extra edition ("Hammars sjönk") has a word from a
+Hammarsbo under the water. Then Googol switches on its AI, GEM-1, and a council member asks it to make sure the
   office never runs out of paperclips ("gem"). What follows is a paperclip maximizer: your money
   becomes paperclips, the panel stops taking orders, GEM-1 builds its own data centres and carries
   out its plans whether you approve them or not, and the "pull the plug" button only gets polite
@@ -44,14 +56,16 @@ storehouses, the Kungsporten (Kuninkaanportti) shopping area by the E18, the Sk�
 islands, boats and gulls. Everything you buy shows up on the model: tractors working the fields,
 trucks and buses on the E18 (which climbs over the railway on a bridge), Östbanan being laid track by
 track, trains stopping at Borgå station and Tjusterby C, and finally the airport with a plane flying circuits over the
-board. On the Googol road, data centres rise out of the forest instead, and once GEM-1 is on, a steel
+board. Snäckviken, a bay on the south coast, is always in winter, whatever the season. On the Googol road, data centres rise out of the forest instead, and once GEM-1 is on, a steel
 front of paperclips spreads across the board, giant paperclips pop up behind it, traffic stops, and
 at the end the data centres sink and one huge paperclip rises in their place. At night the windows
 light up.
 
 On the map: drag to pan, right-drag to rotate, scroll to zoom, double-click to zoom in on a spot.
 Click silage bales to sell hay, click a vehicle to follow it, and look out for golden bales.
-The tool buttons reset the view and switch between day and night.
+The tool buttons reset the view, switch between day and night and summer and winter, and turn the sound
+on and off. All sound is synthesised in the browser (gulls, an owl at night, train horns, the data
+centres' hum, tractor horns, the cell door); nothing plays until the first click.
 
 The map is drawn from OpenStreetMap data (© OpenStreetMap contributors, ODbL), 44 board units per km:
 the real coastline and archipelago, lakes, rivers, farmland and main roads from
@@ -84,8 +98,9 @@ build makes no external requests.
 
 - `src/game.js` – the rules and all numbers (buildings, projects, the fork, GEM-1); no DOM, used by the simulator
 - `src/main.js` – UI: panel, clicker, news ticker, Borgåbladet, save/load, both endings; loads the 3D world lazily
+- `src/sound.js` – sound effects and ambience, synthesised with the Web Audio API (no audio files)
 - `src/paper.js` – Borgåbladet: its copy, and how an edition is put together from what happened (no DOM)
-- `src/data.js` – map geography and labels (map units are world units: x east, y south): the hand-placed parts (Östbanan, the airport, labels) and the road selection
+- `src/data.js` – map geography and labels (map units are world units: x east, y south): the hand-placed parts (Östbanan, the airport, labels, Jackarbyvägen, Kreppelby, the farms along Hindhårsvägen) and the road selection
 - `src/mapdata.js` – generated from OpenStreetMap by `scripts/osm-import.py`: coast, islands and lakes, farmland, the Borgå and Sköldvik areas, Borgå å and Svartsån, the main roads
 - `src/world/` – the three.js diorama
   - `index.js` – renderer, lights and day cycle, camera controls, picking, the API used by `main.js`
@@ -96,7 +111,8 @@ build makes no external requests.
   - `infra.js` – roads, the E18, bridges, Östbanan, vehicle routes
   - `vehicles.js` – vehicle models and their movement (shuttles, train timetable, plane circuit)
   - `sites.js` – data centres, airport, station, depot, rink, swimming hall, protesters, parties, envelopes
-  - `winter.js` – the summer/winter switch: a shader patch that puts snow on everything facing up, sea ice, falling snow
+  - `winter.js` – the summer/winter switch: a shader patch that puts snow on everything facing up, sea ice, falling snow; and Snäckviken's everlasting winter
+  - `flood.js` – Hammars sinking on the Googol route: the ground drops below the sea, and what stands on it goes with it
   - `gem.js` – the bad ending: a shader patch that turns materials into paperclips inside a growing front, loose 3D paperclips, the giant one
   - `particles.js`, `overlay.js`, `kit.js` – smoke and dust, HTML labels and pops, modelling helpers
 - `src/style.css` – styles

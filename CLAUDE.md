@@ -32,13 +32,24 @@ Three layers, with data flowing one way:
      `ostbanan` or `googol`). Project descriptions (`d`) leave out anger, mood and suspicion effects: `desc()` in
      `main.js` appends them.
    - Two phases: before the municipal election (`electionDue`, `S.council`) the villagers' anger
-     (`S.ang`) costs income and sausage parties lower it. After it, anger is gone and every `ang` effect
+     (`S.ang`) costs income and sausage parties lower it; it never fades by itself and counts `ANGER_PRE` (1.6) times
+     (except on the Googol route, which keeps the old fading ×1 anger). After it, anger is gone and every `ang` effect
      lowers the five councillors' moods (`S.cm`, traits in `COUNCIL`) instead. An envelope goes to one
      councillor, a lobster dinner to all. The average mood scales income (`incomeFactor`), the swing vote
      (third happiest) sets influence prices, and with fewer than three yes votes (`MOOD_YES`) nothing that
      needs influence goes through (`blocked`).
    - Suspicion (`S.susp`): envelopes, dinners and shady projects raise it, ads in Borgåbladet (`advertise`)
-     lower it, and at 100 `exposeDue` runs the exposé (anger, or every councillor's mood).
+     lower it (`adEffect`, less each time), and at 100 `exposeDue` runs the exposé (anger, or every councillor's mood). The second
+     exposé (`EXPOSE_JAIL`) sets `S.jailed`: the prison ending, and nothing ticks after it.
+   - `BLOCKADE`: anger at which the villagers' tractors block the E18 on the map (traffic queues via
+     `vehicles.setGate`). `flooded(S)`: on the Googol route from `FLOOD_DC` data centres Hammars sinks.
+   - Östbanan: the airport is five projects (`air` stage 1–4, then `p_flyg` wins); the map builds each stage
+     (`sites.airLevel`). Näste's contracts (`contractStep`, `acceptOffer`, `S.offer`, `S.contract`) take
+     `busyTrains` off passenger income until delivery; the map runs that many trains as freight (`setFreight`).
+     `bun run sim 4 ostbanan nocontracts` plays without taking any.
+   - Kreppelby (`p_hk` the headquarters, then `p_krep1`–`p_krep4`, `krepBuilt`): the side quest; `fx.all` multiplies all income (`allMul`).
+   - Jackarbyvägen (`JACKARBY` in `data.js`, r11) is not in the OSM extract: it was traced by hand from a map.
+     The Kullo interchange (four ramps, `L.ramps`) is built in `land.js`; trucks go out on `ramp1` and home on `ramp3`.
    - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with
      `note(S.paper, …)` as they happen and calls `publish()` every few minutes (and for extra editions);
      `publish` turns `S.paper.since` and the state into an edition object, which `main.js` draws.
@@ -52,7 +63,8 @@ Three layers, with data flowing one way:
    (`SAVE = 'tjusterby-idle-v2'`). The game is unpublished, so there are no saves to preserve:
    change the shape of `S` freely, never write migrations, and never change the key. It loads
    the 3D world lazily with `import('./world/index.js')`, so three.js lives in its own chunk and the
-   game still runs without WebGL. `worldState()` maps `S` to a
+   game still runs without WebGL. `src/sound.js` synthesises every sound with Web Audio: `sfx(name)` for
+   effects, `ambient(state, dt)` from the game loop. `worldState()` maps `S` to a
    flat description of what the map should show and passes it to `world.sync()`; `tip()` holds the
    hover texts for map objects.
 3. **`src/world/`: the diorama.** `index.js` builds the scene and returns the API `main.js` uses
@@ -69,6 +81,11 @@ cached download in `scripts/.osm-cache.json`, git-ignored): never edit it by han
 roads from it and holds the hand-placed geography (rail, airport, labels); `land.js` holds `SITES`, `TJ`
 and `DC_SPOTS`; `geo.js` holds `BOARD` (must match the script's `BOARD`) and helpers such as the seeded `rng`.
 After moving a site, check it isn't in water or on a road or the rail (`L.sdf`, `L.riverD`, `L.roadD`, `L.railD`).
+Roads: `land.js` carries a road end that stops near another road on to meet it, and makes every junction a T
+(`L.junctions`): one road runs through (`ONE_ROAD` names roads that are one road in two pieces), every other road is
+bent to arrive at a right angle and stops at its edge, and a crossing road becomes two arms (a point marked `.gap`
+is not drawn across). `infra.js` breaks the through road's edge line where each arm joins. The E18 goes over r0, r2, r4 and r9 on
+viaducts (`overCross`); a road crossing it anywhere else meets it at grade. Keep junctions off bridges.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site
