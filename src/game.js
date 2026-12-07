@@ -9,7 +9,7 @@ export const BUILD = [
   { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 15, rate: 0.5, ang: 0 },
   { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 110, rate: 4, ang: 1.5, req: 'p_lastbil' },
   { id: 'buss', n: 'Buss', d: 'Tjusterby–Borgå', cost: 900, rate: 24, ang: 0.5, req: 'p_buss' },
-  { id: 'tag', n: 'Tåg', d: 'Östbanan till Helsingfors', cost: 6000, rate: 150, ang: 3, req: 'p_ostbanan', route: 'ostbanan' },
+  { id: 'tag', n: 'Tåg', d: 'Östbanan till Helsingfors', cost: 6000, rate: 110, ang: 3, req: 'p_ostbanan', route: 'ostbanan' },
   // costs no money: Googol pays for it, the council has to approve it (influence)
   { id: 'dc', n: 'Datacenter', d: 'Googol bygger gratis och betalar markhyra', cost: 0, infl: 3, rate: 170, ang: 6, req: 'p_googol', route: 'googol' },
 ]
@@ -27,7 +27,11 @@ export const PROJECTS = [
   { id: 'p_kuvert', n: 'Tjockare kuvert', d: 'Varje kuvert ger dubbelt inflytande', m: 1200, when: S => S.kuvert >= 3, fx: { kuvert: 2 } },
   { id: 'p_diesel', n: 'Billig diesel från Sköldvik', d: 'Lastbilar ger dubbelt', m: 2200, when: S => S.own.lastbil >= 5, fx: { mul: ['lastbil', 2] } },
   { id: 'p_hockey', n: 'Sponsra hockeylaget', d: 'Ilskan sjunker med 25', m: 2500, when: S => S.ang >= 25, fx: { ang: -25 } },
+  { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 15, fx: { mul: ['traktor', 3] } },
+  { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 12, fx: { mul: ['lastbil', 2] } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt, ilskan −10', m: 7000, when: S => S.own.buss >= 4, fx: { mul: ['buss', 2], ang: -10 } },
+
+  { id: 'p_nattbuss', n: 'Nattbuss från Borgå', d: 'Bussar ger dubbelt, ilskan +5', m: 45000, when: S => S.own.buss >= 8, fx: { mul: ['buss', 2], ang: 5 } },
 
   // the fork: one or the other, never both
   { id: 'p_ostbanan', fork: 'ostbanan', n: 'Östbanan', d: 'Lobba för järnvägen till Helsingfors. Låser upp tåg. Vägen till flygplatsen.', m: 5000, i: 5, when: S => S.own.buss >= 2 && !S.route, fx: { ang: 15 } },
@@ -35,9 +39,12 @@ export const PROJECTS = [
 
   // Östbanan: the good ending
   { id: 'p_pendel', n: 'Pendeltåg till Helsingfors', d: 'Tåg ger dubbelt', m: 26000, when: S => O(S) && S.own.tag >= 3, fx: { mul: ['tag', 2] } },
-  { id: 'p_station', n: 'Tjusterby C', d: 'Egen station. Tåg ger dubbelt, ilskan −15', m: 90000, when: S => O(S) && S.own.tag >= 5, fx: { mul: ['tag', 2], ang: -15 } },
-  { id: 'p_kiosk', n: 'Hökiosk på perrongen', d: 'Varje klick ger också 3 % av €/s', m: 150000, when: S => O(S) && !!S.done.p_station, fx: { clickPct: 0.03 } },
-  { id: 'p_flyg', n: 'Helsingfors-Tjusterby flygplats', d: 'Bygg flygplatsen och vinn', m: 600000, i: 25, when: S => O(S) && !!S.done.p_station, win: true },
+  { id: 'p_station', n: 'Tjusterby C', d: 'Egen station. Tåg ger dubbelt, ilskan −15', m: 160000, when: S => O(S) && S.own.tag >= 6, fx: { mul: ['tag', 2], ang: -15 } },
+  { id: 'p_kiosk', n: 'Hökiosk på perrongen', d: 'Varje klick ger också 3 % av €/s', m: 300000, when: S => O(S) && !!S.done.p_station, fx: { clickPct: 0.03 } },
+  { id: 'p_godstag', n: 'Godståg från Sköldvik', d: 'Tåg ger dubbelt, ilskan +10', m: 800000, when: S => O(S) && S.own.tag >= 10, fx: { mul: ['tag', 2], ang: 10 } },
+  { id: 'p_dubbel', n: 'Dubbelspår till Kervo', d: 'Tåg ger dubbelt', m: 3.5e6, i: 15, when: S => O(S) && S.own.tag >= 14, fx: { mul: ['tag', 2] } },
+  { id: 'p_snabb', n: 'Snabbtåg till Kotka', d: 'Tåg ger dubbelt', m: 7e6, when: S => O(S) && S.own.tag >= 20, fx: { mul: ['tag', 2] } },
+  { id: 'p_flyg', n: 'Helsingfors-Tjusterby flygplats', d: 'Bygg flygplatsen och vinn', m: 3.8e7, i: 40, when: S => O(S) && !!S.done.p_snabb, win: true },
 
   // Googol: the bad ending
   { id: 'p_klickai', n: 'Klick-AI', d: 'Varje klick ger också 3 % av €/s', m: 12000, when: S => G(S) && S.own.dc >= 1, fx: { clickPct: 0.03 } },
@@ -45,19 +52,22 @@ export const PROJECTS = [
   { id: 'p_varme', n: 'Spillvärme till simhallen', d: 'Datacenter ger dubbelt, ilskan −20', m: 40000, when: S => G(S) && S.own.dc >= 3, fx: { mul: ['dc', 2], ang: -20 } },
   { id: 'p_styrelse', n: 'Styrelseplatser i Googol Finland', d: 'Kuverten ger tre gånger så mycket inflytande', m: 60000, when: S => G(S) && S.own.dc >= 3, fx: { kuvert: 3 } },
   { id: 'p_lobby', n: 'Googols lobbyist i stadshuset', d: 'Varje datacenter ger inflytande av sig självt', m: 70000, when: S => G(S) && S.own.dc >= 4, fx: { lobby: 0.03 } },
-  { id: 'p_gem', n: 'GEM-1', d: 'Googol slår på sin AI i Tjusterby. Den ska planera flygplatsen.', m: 160000, i: 15, when: S => G(S) && S.own.dc >= 6, gem: true },
+  { id: 'p_bastu', n: 'Bastukväll med fullmäktige', d: 'Googol bjuder. +25 inflytande', m: 300000, when: S => G(S) && S.own.dc >= 6, fx: { infl: 25 } },
+  { id: 'p_kylning', n: 'Kylvatten från Borgåfjärden', d: 'Datacenter ger dubbelt. Fiskarna klagar, ilskan +10', m: 250000, when: S => G(S) && S.own.dc >= 10, fx: { mul: ['dc', 2], ang: 10 } },
+  { id: 'p_val', n: 'Googol betalar valkampanjen', d: 'Bengt blir omvald. Lobbyisten ger dubbelt så mycket inflytande', m: 900000, when: S => G(S) && S.own.dc >= 13, fx: { lobby: 0.03 } },
+  { id: 'p_gem', n: 'GEM-1', d: 'Googol slår på sin AI i Tjusterby. Den ska planera flygplatsen.', m: 1.3e6, i: 25, when: S => G(S) && S.own.dc >= 14, gem: true },
 ]
 
 // GEM-1's own projects, paid for in paperclips. It carries them out itself if you don't.
 // stage = how much of the world is paperclips afterwards (see GEM_PCT and the world's radii)
 export const GEM_PROJECTS = [
-  { id: 'g_press', n: 'Gempressar', d: 'Höpressarna och traktorerna böjer gem i stället', g: 1500, mul: 6, stage: 0 },
-  { id: 'g_by', n: 'Tjusterby', d: 'Byn är 94 % järn om man räknar generöst', g: 15000, mul: 7, stage: 1 },
-  { id: 'g_borga', n: 'Borgå', d: 'Domkyrkan räcker till 40 miljoner gem', g: 150000, mul: 7, stage: 2 },
-  { id: 'g_skold', n: 'Sköldvik', d: 'Raffinaderiet drar ståltråd i stället för diesel', g: 1.6e6, mul: 7, stage: 3 },
-  { id: 'g_hav', n: 'Skärgården', d: 'Gem flyter, om man böjer dem rätt', g: 1.8e7, mul: 7, stage: 4 },
-  { id: 'g_bord', n: 'Bordet', d: 'GEM-1 har upptäckt att Tjusterby står på ett bord', g: 2e8, mul: 7, stage: 5 },
-  { id: 'g_sista', n: 'Det sista gemet', d: 'GEM-1 böjer om sig själv. Uppdraget slutförs.', g: 1.5e9, mul: 1, stage: 6, end: true },
+  { id: 'g_press', n: 'Gempressar', d: 'Höpressarna och traktorerna böjer gem i stället', g: 2e4, mul: 7, stage: 0 },
+  { id: 'g_by', n: 'Tjusterby', d: 'Byn är 94 % järn om man räknar generöst', g: 1.3e5, mul: 7, stage: 1 },
+  { id: 'g_borga', n: 'Borgå', d: 'Domkyrkan räcker till 40 miljoner gem', g: 9e5, mul: 7, stage: 2 },
+  { id: 'g_skold', n: 'Sköldvik', d: 'Raffinaderiet drar ståltråd i stället för diesel', g: 7e6, mul: 7, stage: 3 },
+  { id: 'g_hav', n: 'Skärgården', d: 'Gem flyter, om man böjer dem rätt', g: 5e7, mul: 7, stage: 4 },
+  { id: 'g_bord', n: 'Bordet', d: 'GEM-1 har upptäckt att Tjusterby står på ett bord', g: 4e8, mul: 7, stage: 5 },
+  { id: 'g_sista', n: 'Det sista gemet', d: 'GEM-1 böjer om sig själv. Uppdraget slutförs.', g: 3e9, mul: 1, stage: 6, end: true },
 ]
 // share of the world that is paperclips at each stage (-1 = GEM-1 just started)
 export const GEM_PCT = { '-1': 1, 0: 3, 1: 9, 2: 22, 3: 47, 4: 81, 5: 100, 6: 100 }
@@ -72,8 +82,9 @@ export const fresh = () => ({
 })
 
 const fx = (S, key) => PROJECTS.filter(p => S.done[p.id] && p.fx?.[key] != null).map(p => p.fx[key])
-export const buildCost = (S, id) => S.gemOn && id === 'dc' ? dcGemCost(S) : Math.ceil(B[id].cost * 1.15 ** S.own[id])
-export const dcInfl = S => Math.ceil(B.dc.infl * 1.28 ** S.own.dc)
+export const buildCost = (S, id) => S.gemOn && id === 'dc' ? dcGemCost(S) : Math.ceil(B[id].cost * COST_GROWTH ** S.own[id])
+export const COST_GROWTH = 1.16
+export const dcInfl = S => Math.ceil(B.dc.infl * 1.22 ** S.own.dc)
 export const dcGemCost = S => Math.ceil(800 * 1.6 ** S.own.dc)
 export const kuvertCost = S => Math.ceil(40 * 1.26 ** S.kuvert)
 export const kuvertGain = S => fx(S, 'kuvert').reduce((a, b) => a * b, 1)

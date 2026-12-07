@@ -38,8 +38,8 @@ for (let step = 0; step < 36000 && !S.won && !S.lost; step++) {
   if (S.infl < needInfl) bribe(S)
   if (unlocked(S, 'dc')) while (buy(S, 'dc')) log.push(`${fmt(S.t)}   datacenter ${S.own.dc}`)
   if (S.ang > 40) party(S)
-  // save up for a project that costs under ~2.5 minutes of income
-  if (target && target.m > S.money && target.m < rate(S) * 150) continue
+  // save up for a project that costs under ~5 minutes of income
+  if (target && target.m > S.money && target.m < rate(S) * 300) continue
   for (;;) {
     const best = BUILD.filter(b => unlocked(S, b.id) && b.cost).sort((a, b) => buildCost(S, a.id) / unitRate(S, a.id) - buildCost(S, b.id) / unitRate(S, b.id))[0]
     if (!buy(S, best.id)) break

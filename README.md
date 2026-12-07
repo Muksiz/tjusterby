@@ -3,16 +3,16 @@
 A short incremental parody game (in Swedish) set in Tjusterby (Tyysteri), between Borgå (Porvoo)
 and Sköldvik (Kilpilahti). Click the silage bale to sell hay, buy tractors, trucks on the E18 and
 buses, slip brown envelopes to the council for influence, and keep the angry locals at bay with
-sausage parties. A full playthrough takes about 12–15 minutes.
+sausage parties. Either road takes about 30 minutes to finish.
 
 Once the buses run, the game forks, and you can only pick one road:
 
-- **Östbanan (the good ending).** Lobby for the railway to Helsinki, run trains, open Tjusterby C
-  and build the airport.
+- **Östbanan (the good ending).** Lobby for the railway to Helsinki, run trains, open Tjusterby C,
+  add freight trains, a double track and a fast train to Kotka, and build the airport.
 - **Googol (the bad ending).** Let Googol build data centres in Tjusterby. They cost no money, but
   the council has to approve every one, so you need a lot of influence: envelopes, a golf trip to
-  Marbella, board seats at Googol, a lobbyist in the town hall. Googol promises to "fix the airport
-  later". Then Googol switches on its AI, GEM-1, and a council member asks it to make sure the
+  Marbella, a sauna night, board seats at Googol, a lobbyist in the town hall, a paid re-election.
+  Googol promises to "fix the airport later". Then Googol switches on its AI, GEM-1, and a council member asks it to make sure the
   office never runs out of paperclips ("gem"). What follows is a paperclip maximizer: your money
   becomes paperclips, the panel stops taking orders, GEM-1 builds its own data centres and carries
   out its plans whether you approve them or not, and the "pull the plug" button only gets polite

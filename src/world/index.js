@@ -446,6 +446,8 @@ export async function createWorld(container, hooks, opts = {}) {
       const at = {
         p_lastbil: SITES.depot, p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: [300, 214], p_turbo: [300, 214],
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station,
+        p_ensilage: [300, 214], p_plog: SITES.depot, p_nattbuss: SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
+        p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall,
       }[id]
       if (at) sites.beacon(at[0], at[1])
     },
