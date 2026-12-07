@@ -107,14 +107,15 @@ const MOOD_DECAY = 0.05 // per second
 // Borgåbladet's reporter digs into the bribes: suspicion (S.susp, 0–100) rises with every envelope, dinner
 // and shady project and sinks slowly by itself. From SUSP_DIG she is on the story and the paper hints at
 // it; at 100 the paper runs the exposé (anger before the election, every councillor's mood after it).
-// A full-page ad in Borgåbladet buys her editor's patience.
-export const SUSP_KUVERT = 6, SUSP_DINNER = 4, SUSP_DIG = 35, SUSP_CLOSE = 70, SUSP_AD = 40
+// A full-page ad in Borgåbladet, bought once, buys her editor's patience: SUSP_AD off at once, and from then on
+// suspicion rises half as fast (SUSP_AD_SLOW).
+export const SUSP_KUVERT = 6, SUSP_DINNER = 4, SUSP_DIG = 35, SUSP_CLOSE = 70, SUSP_AD = 40, SUSP_AD_SLOW = 0.5
 export const EXPOSE_ANG = 30, EXPOSE_MOOD = 20
 const SUSP_DECAY = 0.06 // per second
 
 export const fresh = () => ({
   money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, golden: 0, t: 0, won: false,
-  susp: 0, ads: 0, exposed: 0,
+  susp: 0, ads: 0, exposed: 0, closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0,
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
@@ -129,7 +130,7 @@ export const kuvertCost = S => Math.ceil(40 * 1.26 ** S.kuvert)
 export const kuvertGain = (S, i) => Math.max(1, Math.round(fx(S, 'kuvert').reduce((a, b) => a * b, 1) * (0.5 + (councilOn(S) ? S.cm[i] : 50) / 100) * (councilOn(S) ? COUNCIL[i].infl || 1 : 1)))
 export const takesKuvert = (S, i) => !councilOn(S) || COUNCIL[i].kuvert > 0
 // a full-page ad costs about 50 seconds of income, a little more each time
-export const adCost = S => Math.ceil(Math.max(400, rate(S) * 50) * 1.15 ** S.ads / 10) * 10
+export const adCost = S => Math.ceil(Math.max(400, rate(S) * 50) / 10) * 10
 export const festCost = S => Math.ceil(30 * 1.45 ** S.fest)
 // a lobster dinner costs about 45 seconds of income, a little more each time
 export const dinnerCost = S => Math.ceil(Math.max(300, rate(S) * 45) * 1.06 ** S.dinner / 10) * 10
@@ -188,7 +189,7 @@ const addAnger = (S, v, src) => {
   if (councilOn(S)) S.cm = S.cm.map((m, i) => clampMood(m - v * ANGER_TO_MOOD * touch(i, src)))
   else S.ang = Math.max(0, Math.min(100, S.ang + v))
 }
-const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + v)) }
+const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + (v > 0 && S.ads ? v * SUSP_AD_SLOW : v))) }
 
 // ---------- GEM-1 ----------
 export const gemMul = S => GEM_PROJECTS.reduce((m, p) => S.done[p.id] ? m * p.mul : m, 1)
@@ -298,8 +299,8 @@ export function bribe(S, i = 0) {
   addSusp(S, SUSP_KUVERT * (councilOn(S) ? COUNCIL[i].susp || 1 : 1))
   return g
 }
-// a full-page ad in Borgåbladet: the editor reins the reporter in
-export const canAd = S => !S.gemOn && S.susp >= SUSP_DIG && S.money >= adCost(S)
+// a full-page ad in Borgåbladet, once: the editor reins the reporter in for good
+export const canAd = S => !S.gemOn && !S.ads && S.susp >= SUSP_DIG && S.money >= adCost(S)
 export function advertise(S) {
   if (!canAd(S)) return false
   S.money -= adCost(S); S.ads++; addSusp(S, -SUSP_AD)
