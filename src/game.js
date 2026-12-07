@@ -218,6 +218,14 @@ export function exposeDue(S) {
   if (councilOn(S)) addMood(S, -EXPOSE_MOOD); else S.ang = Math.min(100, S.ang + EXPOSE_ANG)
   return true
 }
+// developer mode (?dev on the dev server): money, influence and paperclips never run out. earned follows money,
+// so projects that wait for earnings show up too.
+export const DEV_FUND = 1e12
+export function devFill(S) {
+  if (S.gemOn) { S.gem = Math.max(S.gem, DEV_FUND); return }
+  S.money = Math.max(S.money, DEV_FUND); S.earned = Math.max(S.earned, S.money)
+  S.infl = Math.max(S.infl, DEV_FUND)
+}
 export function click(S) {
   const v = clickValue(S)
   S.clicks++

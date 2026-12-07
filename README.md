@@ -68,6 +68,10 @@ bun run preview  # serve the build
 bun run sim      # simulate a playthrough to check pacing: bun run sim [clicks/s] [ostbanan|googol]
 ```
 
+Open the dev server with `?dev` (e.g. `http://localhost:5173/?dev`) for developer mode: money,
+influence and paperclips never run out, and the game saves apart from the normal one. The production
+build ignores it.
+
 The 3D map needs WebGL; without it the game still runs from the panel.
 
 Fonts (Rubik, Alfa Slab One) are self-hosted through `@fontsource` and bundled by Vite, so the

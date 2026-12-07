@@ -11,13 +11,15 @@ import {
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
-  MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD,
+  MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill,
 } from './game.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-const SAVE = 'tjusterby-idle-v2', PREFS = 'tjusterby-3d-prefs'
+// developer mode: ?dev in the URL on the dev server gives endless resources, saved apart from the real game
+const DEV = import.meta.env.DEV && new URLSearchParams(location.search).has('dev')
+const SAVE = DEV ? 'tjusterby-idle-v2-dev' : 'tjusterby-idle-v2', PREFS = 'tjusterby-3d-prefs'
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
@@ -623,6 +625,7 @@ setInterval(() => {
   last = now
   if (S.lost) { update(); return }
   tick(S, dt)
+  if (DEV) devFill(S)
   if (S.gemOn) {
     const { built, did } = aiStep(S, dt)
     if (did) gemDone(did, true)
@@ -664,6 +667,7 @@ setInterval(save, 2000)
 document.addEventListener('visibilitychange', () => { last = performance.now() })
 
 // ---------- start ----------
+if (DEV) { devFill(S); $('#title').textContent += ' · DEV'; document.title += ' · DEV' }
 update(); paperDot()
 if (S.news?.length) showNews()
 else news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')

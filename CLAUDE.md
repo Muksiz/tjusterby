@@ -9,7 +9,7 @@ JavaScript (ES modules) built with Vite. README.md describes the game, both endi
 
 ```sh
 bun install
-bun run dev                        # Vite dev server
+bun run dev                        # Vite dev server; open with ?dev for endless resources (devFill)
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
