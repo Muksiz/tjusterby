@@ -92,7 +92,7 @@ function bridges(L, S, half, group) {
     while (j < S.length && up[j]) j++
     const a = Math.max(0, i - 3), b = Math.min(S.length, j + 3), run = S.slice(a, b)
     if (run.length > 2) {
-      const deck = extrude(run, [[half + .6, 1.1], [half + .6, -1.3], [-half - .6, -1.3], [-half - .6, 1.1], [-half - .2, 1.1], [-half - .2, .05], [half + .2, .05], [half + .2, 1.1], [half + .6, 1.1]])
+      const deck = extrude(run, [[half + .6, 1.1], [half + .6, -1.3], [-half - .6, -1.3], [-half - .6, 1.1], [-half - .2, 1.1], [-half - .2, -.15], [half + .2, -.15], [half + .2, 1.1], [half + .6, 1.1]])
       const m = new THREE.Mesh(deck, bridgeMat)
       m.castShadow = m.receiveShadow = true
       group.add(m)
