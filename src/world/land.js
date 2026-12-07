@@ -3,6 +3,7 @@ import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KRE
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings } from './geo.js'
 
 // ---------- sites (map units) ----------
+const ONE_ROAD = [['r5', 'r9'], ['r5', 'r11']]
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
 // TJ: the middle of Tjusterby (bales, tractors, press beacons)
 export const TJ = [296, 204]
@@ -98,8 +99,14 @@ export function buildLand() {
   for (const r of riverLines) stamp(river, dense(r.line), 60, -r.narrow)
 
   const roads = ROAD_DEFS.map(r => ({ ...r, line: clipToBoard(sampleCurve(r.pts, 1.5), -4) }))
-  // a road that ends close to another one is carried on to meet it (to the edge of the E18, the middle of others)
   const onBoard = ([x, z]) => x > BOARD.x0 + 3 && x < BOARD.x1 - 3 && z > BOARD.z0 + 3 && z < BOARD.z1 - 3
+  // a road whose end runs on top of another road (Tolkisvägen over the start of Emsalövägen) stops where it joins it
+  const nearOther = (r, p, d) => roads.some(o => o !== r && o.line.some(q => Math.abs(q[0] - p[0]) < d && Math.hypot(q[0] - p[0], q[1] - p[1]) < d))
+  for (const r of roads) if (r.kind !== 'e18') for (const end of [0, 1]) {
+    const P = r.line
+    for (let k = 0; k < 40 && P.length > 10 && nearOther(r, end ? P[P.length - 1] : P[0], 2.5) && nearOther(r, end ? P[P.length - 4] : P[3], 2.5); k++) end ? P.pop() : P.shift()
+  }
+  // a road that ends close to another one is carried on to meet it (to the edge of the E18, the middle of others)
   for (const r of roads) for (const end of [0, 1]) {
     if (r.kind === 'e18') continue
     const P = r.line, p = end ? P[P.length - 1] : P[0]
@@ -117,6 +124,105 @@ export function buildLand() {
     for (let k = 1; k <= n; k++) add.push([p[0] + (t[0] - p[0]) * k / n, p[1] + (t[1] - p[1]) * k / n])
     if (end) P.push(...add); else P.unshift(...add.reverse())
   }
+  // ---------- junctions: every one a T ----------
+  // pairs of roads that are one road in two pieces: Kungsvägen (r5) goes on as Hindhårsvägen (r9) at Tjusterby,
+  // and as Mannerheimsvägen (r11) at Kungsporten
+  // One road runs straight through. Every other road is bent to arrive at a right angle and stops at the through
+  // road's edge; a road that crosses becomes two such arms, one from each side (the line stays whole for the
+  // traffic, and the point marked .gap tells the map not to draw the stretch across). The map breaks the through
+  // road's edge line where each arm joins (infra.js). The E18 has no junctions of this kind.
+  const junctions = []
+  {
+    const local = roads.filter(r => r.kind !== 'e18')
+    const unit = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l] }
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+    const nearest = (line, p, max) => { let bi = -1, bd = max; line.forEach((q, i) => { const d = dist(q, p); if (d < bd) { bd = d; bi = i } }); return bi }
+    const cands = []
+    for (const r of local) for (const p of [r.line[0], r.line[r.line.length - 1]]) if (onBoard(p)) cands.push(p)
+    for (let i = 0; i < local.length; i++) for (let j = i + 1; j < local.length; j++) cands.push(...crossings(local[i].line, local[j].line))
+    // a road's last stretch into a junction: a curve that leaves K (the last point kept of its old line) the way the
+    // road was going (dir), reaches a point 4.5 out from E, and goes straight in to E, arriving along -out
+    const approachTo = (K, E, out, dir) => {
+      const P1 = [E[0] + out[0] * 4.5, E[1] + out[1] * 4.5], d = dist(K, P1)
+      const C1 = [K[0] + dir[0] * Math.min(8, d / 3), K[1] + dir[1] * Math.min(8, d / 3)], C2 = [P1[0] + out[0] * Math.min(6, d / 3), P1[1] + out[1] * Math.min(6, d / 3)]
+      const pts = [], m = Math.max(6, Math.ceil(d / 1.5))
+      for (let k = 1; k <= m; k++) {
+        const u = k / m, v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, e = u * u * u
+        pts.push([a * K[0] + b * C1[0] + c * C2[0] + e * P1[0], a * K[1] + b * C1[1] + c * C2[1] + e * P1[1]])
+      }
+      pts.push([(P1[0] + E[0]) / 2, (P1[1] + E[1]) / 2], [E[0], E[1]])
+      return pts
+    }
+    // the direction of travel at l[k] towards the junction end (step: +1 when the end is at the start)
+    const dirAt = (l, k, step) => { const a = l[Math.max(0, Math.min(l.length - 1, k + step * 2))], b = l[Math.max(0, Math.min(l.length - 1, k - step * 2))]; return unit(b[0] - a[0], b[1] - a[1]) }
+    // nearest point on the through road(s) to q, with the road's direction there
+    const onThrough = (lines, q) => {
+      let best = null, bd = 1e9
+      for (const { id, line } of lines) line.forEach((p, i) => {
+        const d = dist(p, q)
+        if (d < bd) { bd = d; const a = line[Math.max(0, i - 3)], b = line[Math.min(line.length - 1, i + 3)]; best = { p, t: unit(b[0] - a[0], b[1] - a[1]), id, d } }
+      })
+      return best
+    }
+    // walk an arm back from its junction end (i = index of the end, step = +1 or -1) until it is clear of the
+    // through road, and return the new last stretch, from the last point kept to the through road's edge
+    const arm = (l, i, step, lines, tw, rc) => {
+      let k = i, n = 0
+      while (k + step >= 0 && k + step < l.length && n++ < 80 && (dist(l[k], [l[i][0], l[i][1]]) < rc || onThrough(lines, l[k]).d < tw / 2 + 13)) k += step
+      const K = l[k], T = onThrough(lines, K), nn = [-T.t[1], T.t[0]]
+      const side = Math.sign((K[0] - T.p[0]) * nn[0] + (K[1] - T.p[1]) * nn[1]) || 1
+      const E = [T.p[0] + nn[0] * side * tw / 2, T.p[1] + nn[1] * side * tw / 2]
+      return { k, path: approachTo(K, E, [nn[0] * side, nn[1] * side], dirAt(l, k, step)), branch: { x: T.p[0], z: T.p[1], t: T.t, n: nn, side, id: T.id } }
+    }
+    for (const p of cands) {
+      if (junctions.some(J => Math.hypot(J.x - p[0], J.z - p[1]) < 10)) continue
+      const arms = []
+      for (const r of local) {
+        const bi = nearest(r.line, p, r.w / 2 + 1.5)
+        if (bi >= 0) arms.push({ r, bi, through: bi > 3 && bi < r.line.length - 4, start: bi <= 3 })
+      }
+      if (arms.reduce((a, b) => a + (b.through ? 2 : 1), 0) < 3) continue
+      const away = a => { const l = a.r.line, q = a.start ? l[Math.min(l.length - 1, a.bi + 6)] : l[Math.max(0, a.bi - 6)]; return unit(q[0] - p[0], q[1] - p[1]) }
+      let thr = arms.filter(a => a.through).sort((a, b) => b.r.w - a.r.w).slice(0, 1)
+      const J = [p[0], p[1]], tw = Math.max(...arms.map(a => a.r.w)), rc = tw / 2 + 7
+      if (!thr.length) {
+        // only road ends meet here: the two that line up best run through, straightened to meet head on
+        let bd = 9
+        for (let i = 0; i < arms.length; i++) for (let j = i + 1; j < arms.length; j++) {
+          // one road in two pieces always goes through (see ONE_ROAD)
+          const one = ONE_ROAD.some(([u, v]) => (arms[i].r.id === u && arms[j].r.id === v) || (arms[i].r.id === v && arms[j].r.id === u))
+          const d = away(arms[i])[0] * away(arms[j])[0] + away(arms[i])[1] * away(arms[j])[1] - (one ? 3 : 0)
+          if (d < bd) { bd = d; thr = [arms[i], arms[j]] }
+        }
+        const a0 = away(thr[0]), a1 = away(thr[1]), t = unit(a0[0] - a1[0], a0[1] - a1[1])
+        for (const [a, s] of [[thr[0], 1], [thr[1], -1]]) {
+          const l = a.r.line
+          if (a.start) { let k = 0; while (k < l.length - 2 && dist(l[k], J) < rc) k++; a.r.line = [...approachTo(l[k], J, [t[0] * s, t[1] * s], dirAt(l, k, 1)).reverse(), ...l.slice(k)] }
+          else { let k = l.length - 1; while (k > 1 && dist(l[k], J) < rc) k--; a.r.line = [...l.slice(0, k + 1), ...approachTo(l[k], J, [t[0] * s, t[1] * s], dirAt(l, k, -1))] }
+        }
+      }
+      const lines = thr.map(a => ({ id: a.r.id, line: a.r.line }))
+      const jn = { x: p[0], z: p[1], tw, thr: thr.map(a => a.r.id), branches: [] }
+      for (const a of arms) {
+        if (thr.includes(a)) continue
+        const r = a.r, l = r.line
+        if (!a.through) {
+          const A = arm(l, a.start ? 0 : l.length - 1, a.start ? 1 : -1, lines, tw, rc)
+          r.line = a.start ? [...A.path.reverse(), ...l.slice(A.k)] : [...l.slice(0, A.k + 1), ...A.path]
+          jn.branches.push({ ...A.branch, w: r.w })
+        } else {
+          // a crossing road: an arm from each side, not drawn across the through road
+          const A = arm(l, a.bi, -1, lines, tw, rc), B = arm(l, a.bi, 1, lines, tw, rc)
+          if (A.branch.side === B.branch.side) continue
+          A.path[A.path.length - 1].gap = true
+          r.line = [...l.slice(0, A.k + 1), ...A.path, ...B.path.reverse(), ...l.slice(B.k)]
+          jn.branches.push({ ...A.branch, w: r.w }, { ...B.branch, w: r.w })
+        }
+      }
+      junctions.push(jn)
+    }
+  }
+
   const roadF = field(40)
   for (const r of roads) stamp(roadF, dense(r.line), 30, r.w / 2)
   const railLine = clipToBoard(sampleCurve(RAIL, 1.5), -4)
@@ -235,30 +341,6 @@ export function buildLand() {
     const c = Math.cos(-f.a), s = Math.sin(-f.a), u = (x - f.x) * c - (z - f.z) * s, v = (x - f.x) * s + (z - f.z) * c
     return Math.abs(u) < f.w / 2 + pad && Math.abs(v) < f.d / 2 + pad
   })
-
-  // ---------- junctions ----------
-  // where three or more road arms meet at the same level (a road passing through counts twice): the map draws
-  // plain asphalt there, so edge lines and centre lines stop at the other road. The E18 has no junctions of this kind.
-  const junctions = []
-  {
-    const pts = []
-    const local = roads.filter(r => r.kind !== 'e18')
-    for (const r of local) for (const p of [r.line[0], r.line[r.line.length - 1]]) if (onBoard(p)) pts.push(p)
-    for (let i = 0; i < local.length; i++) for (let j = i + 1; j < local.length; j++) for (const p of crossings(local[i].line, local[j].line)) pts.push(p)
-    for (const p of pts) {
-      if (junctions.some(J => Math.hypot(J.x - p[0], J.z - p[1]) < 7)) continue
-      const arms = [], ys = []
-      for (const r of local) {
-        let bi = -1, bd = r.w / 2 + 1.5
-        r.line.forEach((q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; bi = i } })
-        if (bi < 0) continue
-        const through = bi > 3 && bi < r.line.length - 4
-        arms.push({ id: r.id, w: r.w, i: bi, n: through ? 2 : 1 })
-        ys.push(roadY(p[0], p[1], r.id))
-      }
-      if (arms.reduce((a, b) => a + b.n, 0) >= 3 && Math.max(...ys) - Math.min(...ys) < .8) junctions.push({ x: p[0], z: p[1], arms })
-    }
-  }
 
   return {
     junctions,

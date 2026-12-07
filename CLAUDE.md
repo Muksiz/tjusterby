@@ -73,8 +73,10 @@ cached download in `scripts/.osm-cache.json`, git-ignored): never edit it by han
 roads from it and holds the hand-placed geography (rail, airport, labels); `land.js` holds `SITES`, `TJ`
 and `DC_SPOTS`; `geo.js` holds `BOARD` (must match the script's `BOARD`) and helpers such as the seeded `rng`.
 After moving a site, check it isn't in water or on a road or the rail (`L.sdf`, `L.riverD`, `L.roadD`, `L.railD`).
-Roads: `land.js` carries a road end that stops near another road on to meet it, and lists `L.junctions` (three or more
-arms at one level), where `infra.js` lays plain asphalt so the markings stop. The E18 goes over r0, r4 and r11 on
+Roads: `land.js` carries a road end that stops near another road on to meet it, and makes every junction a T
+(`L.junctions`): one road runs through (`ONE_ROAD` names roads that are one road in two pieces), every other road is
+bent to arrive at a right angle and stops at its edge, and a crossing road becomes two arms (a point marked `.gap`
+is not drawn across). `infra.js` breaks the through road's edge line where each arm joins. The E18 goes over r0, r4 and r11 on
 viaducts (`overCross`); a road crossing it anywhere else meets it at grade. Keep junctions off bridges.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel

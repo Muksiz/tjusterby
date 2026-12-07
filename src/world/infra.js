@@ -126,12 +126,18 @@ export function buildRoads(L, scene) {
   const out = {}
   for (const r of L.roads) {
     const line = clipToBoard(r.line, .2)
-    const S = samplesOf(line, (x, z) => L.roadY(x, z, r.id))
-    const geo = extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24)
-    const m = new THREE.Mesh(geo, mats[r.kind])
-    m.receiveShadow = true
-    group.add(m)
-    bridges(L, S, r.w / 2, group, r.id)
+    // drawn in pieces: a point marked .gap (a road crossing at a T junction) ends one
+    const runs = [[]]
+    for (const p of line) { runs[runs.length - 1].push(p); if (p.gap) runs.push([]) }
+    let S = []
+    for (const run of runs) {
+      if (run.length < 2) continue
+      S = samplesOf(run, (x, z) => L.roadY(x, z, r.id))
+      const m = new THREE.Mesh(extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24), mats[r.kind])
+      m.receiveShadow = true
+      group.add(m)
+      bridges(L, S, r.w / 2, group, r.id)
+    }
     // guard rails along the motorway
     if (r.kind === 'e18') {
       const posts = []
@@ -147,31 +153,23 @@ export function buildRoads(L, scene) {
     }
     out[r.id] = line
   }
-  // junctions: plain asphalt over each arm as far as the other roads reach, and a disc that rounds off the corners
-  const jm = junctionMat(), lines = Object.fromEntries(L.roads.map(r => [r.id, r]))
-  for (const J of L.junctions) {
-    const reachOf = id => Math.max(...J.arms.filter(a => a.id !== id).map(a => a.w / 2)) + 2.2
-    for (const a of J.arms) {
-      const line = out[a.id], r = lines[a.id]
-      if (!line) continue
-      let bi = 0, bd = 1e9
-      line.forEach((q, i) => { const d = Math.hypot(q[0] - J.x, q[1] - J.z); if (d < bd) { bd = d; bi = i } })
-      const S = samplesOf(line, (x, z) => L.roadY(x, z, a.id) + .03)
-      const reach = reachOf(a.id), piece = S.filter(p => Math.abs(p.s - S[bi].s) <= reach)
-      if (piece.length < 2) continue
-      const m = new THREE.Mesh(extrude(piece, [[-r.w / 2 - .05, 0], [r.w / 2 + .05, 0]], 24), jm)
-      m.receiveShadow = true
-      group.add(m)
+  // T junctions: the through road's edge line breaks where an arm joins, so the arm's edge lines turn the corner
+  const jm = junctionMat()
+  for (const J of L.junctions) for (const b of J.branches) {
+    const half = b.w * .44, o0 = b.side * (J.tw * .44 - .25), o1 = b.side * (J.tw / 2 + .06), pos = [], idx = []
+    for (let k = 0; k <= 6; k++) for (const o of [o0, o1]) {
+      const u = -half + 2 * half * k / 6, x = b.x + b.t[0] * u + b.n[0] * o, z = b.z + b.t[1] * u + b.n[1] * o
+      pos.push(x, L.roadY(x, z, b.id) + .03, z)
     }
-    const rad = Math.max(...J.arms.map(a => a.w / 2)) + .9, id0 = J.arms[0].id
-    const disc = new THREE.CircleGeometry(rad, 20).rotateX(-Math.PI / 2)
-    const dp = disc.attributes.position
-    for (let i = 0; i < dp.count; i++) dp.setY(i, L.roadY(J.x + dp.getX(i), J.z + dp.getZ(i), id0) + .03)
-    disc.translate(J.x, 0, J.z)
-    disc.computeVertexNormals()
-    const dm = new THREE.Mesh(disc, jm)
-    dm.receiveShadow = true
-    group.add(dm)
+    for (let k = 0; k < 6; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(.5), 2))
+    g.setIndex(idx); g.computeVertexNormals()
+    if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((v, i) => i % 3 === 1 ? idx[i + 1] : i % 3 === 2 ? idx[i - 1] : v)); g.computeVertexNormals() }
+    const m = new THREE.Mesh(g, jm)
+    m.receiveShadow = true
+    group.add(m)
   }
   scene.add(group)
 
