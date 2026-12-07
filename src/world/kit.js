@@ -72,9 +72,11 @@ export function signTexture(text, { w = 256, h = 64, bg = '#fff', fg = '#16221d'
   t.anisotropy = 4
   return t
 }
+// a plane with a front on both sides, so text reads the right way round from behind too (DoubleSide mirrors it)
+export const twoSided = (w, h) => mergeGeometries([new THREE.PlaneGeometry(w, h), new THREE.PlaneGeometry(w, h).rotateY(Math.PI)])
 export function signMesh(text, w, h, opts = {}) {
   const tex = signTexture(text, opts)
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: .6, side: opts.double ? THREE.DoubleSide : THREE.FrontSide }))
+  const m = new THREE.Mesh(opts.double ? twoSided(w, h) : new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: .6 }))
   m.castShadow = !!opts.shadow
   return m
 }

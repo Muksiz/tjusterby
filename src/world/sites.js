@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
-import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture } from './kit.js'
+import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided } from './kit.js'
 import { DC_SPOTS, SITES, fromRunway } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
@@ -317,7 +317,7 @@ function person(i, sign = true) {
       g.add(mesh(merge([part(cyl(.07, .07, 4, 4), 0x6b4a2a, { x: .7, y: .8 }), part(box(.8, .08, .08), 0x777777, { x: .7, y: 4.8 }), ...[-.3, 0, .3].map(x => part(box(.06, .8, .06), 0x777777, { x: .7 + x, y: 4.8 }))])))
     } else {
       const stick = mesh(part(cyl(.07, .07, 3.4, 4), 0x6b4a2a, { x: .7, y: 1.2 }))
-      const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.8), new THREE.MeshStandardMaterial({ map: signTex[i % signTex.length], side: THREE.DoubleSide }))
+      const plate = new THREE.Mesh(twoSided(2.4, 1.8), new THREE.MeshStandardMaterial({ map: signTex[i % signTex.length] }))
       plate.position.set(.7, 4.8, .05)
       plate.castShadow = true
       g.add(stick, plate)
