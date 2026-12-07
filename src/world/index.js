@@ -214,7 +214,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   let hover = null, mouse = null, down = null
-  const pickables = () => [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, sites.depotObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.airport.done].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, sites.depotObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.airport.done, towns.kungsObj].filter(o => o && o.visible !== false)
   function pick(x, y) {
     const r = renderer.domElement.getBoundingClientRect()
     ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
@@ -230,7 +230,7 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     return { kind: o.userData.kind, obj: o, point: hit.point }
   }
-  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt']]) obj.userData.kind = kind
+  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY } })

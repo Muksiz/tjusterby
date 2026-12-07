@@ -157,6 +157,60 @@ function manor(L) {
   return m
 }
 
+// Kungsporten: big-box stores and a car park facing the E18, with a pylon sign for the motorway
+function kungsporten(L) {
+  const [x, z] = SITES.kungsporten, r = rng(31)
+  const g = new THREE.Group()
+  // stores along the back, their fronts at local z = -2; [x, width, depth, height, wall, fascia, sign, sign colour]
+  const stores = [
+    [-10, 13, 9, 6, 0xe9e6df, 0xd63f2e, 'KORVKUNGEN', '#fff'],
+    [3.5, 12, 9, 5.5, 0xd9d2c4, 0x2f6fb3, 'BYGG-BOSSE', '#fff'],
+    [13.5, 7, 8, 4.5, 0xcfd6da, 0xf1c232, 'OUTLET', '#16221d'],
+  ]
+  const parts = []
+  for (const [sx, w, d, h, wall, fascia] of stores) {
+    parts.push(
+      part(box(w, h + 1.5, d), wall, { x: sx, y: -1.5, z: -2 - d / 2 }),
+      part(box(w + .2, .3, d + .2), 0x7c7f80, { x: sx, y: h - .1, z: -2 - d / 2 }),
+      part(box(w + .3, 1.3, .3), fascia, { x: sx, y: h - 1.1, z: -2 }),
+      part(box(w * .9, .25, 1.8), fascia, { x: sx, y: 2.6, z: -1.1 }),
+    )
+  }
+  // the pylon sign by the motorway and the lamp posts
+  parts.push(part(box(.6, 12, .6), 0x5d6468, { x: 13.6, z: 11 }), part(box(.6, 12, .6), 0x5d6468, { x: 16.4, z: 11 }))
+  const lamps = [[-12, 6.5], [-2, 6.5], [8, 6.5]]
+  for (const [lx, lz] of lamps) parts.push(part(box(.25, 5, .25), 0x5d6468, { x: lx, z: lz }))
+  g.add(mesh(merge(parts)))
+  // shop windows and lamps that light up at night
+  for (const [sx, w] of stores) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(w * .8, 2), MAT.glass); gl.position.set(sx, 1.2, -1.95); g.add(gl) }
+  for (const [lx, lz] of lamps) { const l = new THREE.Mesh(new THREE.BoxGeometry(.9, .25, .45), MAT.lamp); l.position.set(lx, 5, lz); g.add(l) }
+  for (const [sx, w, , h, , fascia, text, fg] of stores) {
+    const sign = signMesh(text, w * .8, 1.1, { w: 512, h: 80, bg: '#' + fascia.toString(16).padStart(6, '0'), fg, font: '800 56px Rubik, sans-serif' })
+    sign.position.set(sx, h - .45, -1.8)
+    g.add(sign)
+  }
+  const pylon = signMesh('KUNGSPORTEN\nKUNINKAANPORTTI', 5.6, 2.8, { w: 512, h: 256, bg: '#16221d', fg: '#f3d38a', font: '800 44px Rubik, sans-serif', border: '#f3d38a', double: true, shadow: true })
+  pylon.position.set(15, 10.4, 11.35)
+  g.add(pylon)
+  // the car park, ploughed in winter, with cars in two rows
+  const clear = m => { m.userData.noSnow = true; return m }
+  const lot = mesh(box(34, 1.6, 15.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9 })), { shadow: false })
+  lot.position.set(0, -1.4, 6)
+  g.add(lot)
+  const stripes = [], cars = []
+  for (const row of [3, 10]) for (let k = -15; k <= 11; k += 2.2) {
+    stripes.push({ x: k, y: .21, z: row, sx: .12, sy: .02, sz: 3.4 })
+    if (k > 10 || r() < .35) continue
+    const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
+    cars.push({ x: k + 1.1, y: .2, z: row + r.range(-.25, .25), sx: 1.3, sy: 1, sz: 2.7, color })
+  }
+  g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8 })), stripes, { shadow: false }))
+  g.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .4, metalness: .3 }), cars))
+  g.position.set(x, L.height(x, z), z)
+  g.rotation.y = .65
+  return g
+}
+
 function refinery(L, scene, emit) {
   const r = rng(3), tanks = [], tops = []
   for (let x = 176; x < 350; x += 15) for (let z = 494; z < 608; z += 14) {
@@ -306,7 +360,7 @@ export function buildTowns(L, scene, emit) {
   }
   B.occ.push([SITES.manor[0], SITES.manor[1], 11])
   // villages around the labels
-  const villages = LABELS.filter(l => l[3] === 'v')
+  const villages = LABELS.filter(l => l[3] === 'v' && l[0] !== 'Kungsporten')
   for (const [, vx, vy] of villages) {
     let n = 0
     for (let i = 0; i < 60 && n < 7; i++) {
@@ -333,8 +387,10 @@ export function buildTowns(L, scene, emit) {
   B.build(scene)
   scene.add(cathedral(L))
   scene.add(manor(L))
+  const kungsObj = kungsporten(L)
+  scene.add(kungsObj)
   const ref = refinery(L, scene, emit)
-  return { ref, buildings: B.list }
+  return { ref, kungsObj, buildings: B.list }
 }
 
 // ---------- silage bales near Tjusterby: clickable ----------

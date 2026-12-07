@@ -11,6 +11,8 @@ export const SITES = {
   busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
   // Borgå station on Östbanan; its building faces the town to the north
   borgaSt: [700, 150],
+  // Kungsporten (Kuninkaanportti): the shopping area where the E18 meets Kungsvägen, west of Borgå
+  kungsporten: [452, 157],
 }
 export const ROAD_DEFS = [
   { id: 'e18', pts: E18, w: 11, kind: 'e18' },
@@ -128,6 +130,7 @@ export function buildLand() {
   const addPad = (x, z, r, blend, h = raw(x, z)) => pads.push({ x, z, r, blend, h })
   for (const [x, z] of DC_SPOTS) addPad(x, z, 22, 24)
   for (const k of ['station', 'borgaSt', 'depot', 'rink', 'party', 'swim']) addPad(...SITES[k], 16, 18)
+  addPad(...SITES.kungsporten, 23, 10)
   let airH = 0, airN = 0
   for (let u = -AIR.len / 2; u <= AIR.len / 2; u += 10) for (let v = -80; v <= 25; v += 10) { const [x, z] = fromRunway(u, v); airH += raw(x, z); airN++ }
   airH /= airN
