@@ -361,7 +361,7 @@ export function buildTowns(L, scene, emit) {
   }
   B.occ.push([SITES.manor[0], SITES.manor[1], 11])
   // villages around the labels
-  const villages = LABELS.filter(l => l[3] === 'v' && l[0] !== 'Kungsporten')
+  const villages = LABELS.filter(l => l[3] === 'v')
   for (const [, vx, vy] of villages) {
     let n = 0
     for (let i = 0; i < 60 && n < 7; i++) {

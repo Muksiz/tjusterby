@@ -61,7 +61,7 @@ export function buildOverlay(root, L) {
       for (const l of labels) {
         _v.copy(l.pos).project(camera)
         const d = camPos.distanceTo(l.pos)
-        const far = l.cls === 'v' ? 760 : l.cls === 'isl' ? 620 : l.cls === 'sea' ? 1500 : 4000
+        const far = l.cls === 'v' || l.cls === 'part' ? 760 : l.cls === 'isl' ? 620 : l.cls === 'sea' ? 1500 : 4000
         const show = _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 && d < far
         if (show !== l.shown) { l.el.style.display = show ? '' : 'none'; l.shown = show }
         if (!show) continue

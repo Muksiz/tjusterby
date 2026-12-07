@@ -243,7 +243,7 @@ body.gem .mapbox{background:#1b2026}
   .news li:not(:first-child){display:none}
   .hint{display:none}
   .lb3.big{font-size:19px}
-  .lb3.dir,.lb3.v{display:none}
+  .lb3.dir,.lb3.v,.lb3.part{display:none}
   .score{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fork{grid-template-columns:1fr}
 }
