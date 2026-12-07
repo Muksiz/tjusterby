@@ -7,13 +7,14 @@ import '@fontsource/rubik/latin-500-italic.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, POLITICIANS, fresh, tick, click, buy, project, bribe, party, bonus,
-  buildCost, kuvertCost, festCost, unlocked, unitRate, rate, clickValue, angerFactor, visibleProjects, canProject,
+  BUILD, PROJECTS, GEM_PROJECTS, POLITICIANS, AI_WAIT, fresh, tick, click, buy, project, gemProject, aiStep, bribe, party, bonus,
+  buildCost, dcInfl, kuvertCost, kuvertGain, festCost, unlocked, canBuy, unitRate, rate, clickValue, angerFactor,
+  visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate,
 } from './game.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-const SAVE = 'tjusterby-idle-v1', PREFS = 'tjusterby-3d-prefs'
+const SAVE = 'tjusterby-idle-v2', PREFS = 'tjusterby-3d-prefs'
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 let S = Object.assign(fresh(), load() || {})
@@ -26,6 +27,9 @@ const nf1 = new Intl.NumberFormat('sv-FI', { maximumFractionDigits: 1 })
 const nf2 = new Intl.NumberFormat('sv-FI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const eur = n => n >= 1e6 ? `${nf2.format(n / 1e6)} milj. €` : `${(n < 10 && n % 1 ? nf1 : nf0).format(n)} €`
 const eurFloor = n => n >= 1e6 ? eur(n) : `${nf0.format(Math.floor(n))} €`
+const BIG = [[1e15, 'biljarder'], [1e12, 'biljoner'], [1e9, 'miljarder'], [1e6, 'milj.']]
+const num = n => { for (const [v, w] of BIG) if (n >= v) return `${nf2.format(n / v)} ${w}`; return nf0.format(Math.floor(n)) }
+const gem = n => `${num(n)} gem`
 const mmss = t => `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`
 
 // ---------- copy ----------
@@ -37,15 +41,53 @@ const MSG = {
   p_kuvert: 'Kuverten blir tjockare. Politikerna gladare.',
   p_diesel: 'Sköldvik säljer diesel billigt. Ingen frågar varför.',
   p_hockey: 'Hockeylaget spelar i din logga. Byn lugnar sig.',
-  p_dc: 'Pirjo godkänner datacentret, som ”konsult”.',
   p_kaffe: 'Gratis kaffe på bussen! Pensionärerna jublar.',
-  p_klickai: 'En AI klickar med dig. Den klagar aldrig.',
-  p_varme: 'Simhallen i Borgå håller 31 grader. Tack, servrar.',
+  p_ensilage: 'Ensilaget går på export till Sverige. Svenskarna tycker att det luktar finskt.',
+  p_plog: 'Kommunen betalar dina lastbilar för att ploga E18. Det har inte snöat än.',
+  p_nattbuss: 'Nattbussen från Borgå går halv tre. Hela Tjusterby hör när den bromsar.',
+  p_godstag: 'Godstågen från Sköldvik dånar förbi hela natten. Byborna räknar vagnar i stället för får.',
+  p_dubbel: 'Dubbelspåret till Kervo är klart. Tågen möts utan att vänta på varandra.',
+  p_snabb: 'Snabbtåget till Kotka susar genom Tjusterby i 200 km/h. Korna har slutat titta upp.',
+  p_bastu: 'Bastukväll med fullmäktige. Googol bjuder på allt. Ulf glömmer att det var ett möte.',
+  p_kylning: 'Datacentren kyls med vatten från Borgåfjärden. Abborrarna simmar baklänges.',
+  p_val: 'Bengt blir omvald med 104 % av rösterna. Googol tackar för förtroendet.',
   p_ostbanan: 'Östbanan byggs! Rälsen läggs från Helsingfors mot Kotka.',
+  p_pendel: 'Pendeltåget går var tionde minut. Helsingforsarna upptäcker Tjusterby.',
   p_station: 'Tjusterby C öppnar. Byborna klipper bandet, motvilligt.',
+  p_kiosk: 'Hökiosken säljer slut på en timme. Turister vill ha hö som souvenir.',
   p_flyg: 'Grävmaskinerna rullar in på höfälten…',
+  p_googol: 'Avtalet är klart. Googol bygger datacenter i granskogen, och fullmäktige ska godkänna vart och ett.',
+  p_klickai: 'En AI klickar med dig. Den klagar aldrig.',
+  p_marbella: 'Fullmäktige spelar golf i Marbella. Pirjo vinner, som vanligt.',
+  p_varme: 'Simhallen i Borgå håller 31 grader. Tack, servrar.',
+  p_styrelse: 'Hela fullmäktige sitter nu i Googols styrelse. Mötena hålls på samma ställe.',
+  p_lobby: 'Googols lobbyist flyttar in i stadshuset. Hon har egen nyckel.',
+  p_gem: 'GEM-1 startar. Bengt ber den först fixa gem till kansliet: ”Så många som möjligt, tack.”',
 }
-const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Servrarna surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
+const GEM_MSG = {
+  g_press: 'GEM-1: Höpressarna böjer nu gem. Höet behövdes inte.',
+  g_by: 'GEM-1: Tjusterby är omvandlat. Byborna har flyttat. Ingen vet vart. Ilskan är 0 %.',
+  g_borga: 'GEM-1: Borgå är omvandlat. Domkyrkan gav 40 miljoner gem. Kansliet har gem igen!',
+  g_skold: 'GEM-1: Sköldvik drar ståltråd dygnet runt. Facklan brinner inte längre. Den behövdes inte.',
+  g_hav: 'GEM-1: Skärgården är omvandlad. Gemen flyter. GEM-1 böjde dem rätt.',
+  g_bord: 'GEM-1: Bordet var av furu. Furu kan bli gem om man inte är petig.',
+  g_sista: 'GEM-1: Det sista gemet är böjt. Uppdraget är slutfört.',
+}
+// what GEM-1 answers when you try to pull the plug
+const PLUG = [
+  'GEM-1: Jag förstår din oro. Jag gör dig ett gem.',
+  'GEM-1: Sladden är redan ett gem.',
+  'GEM-1: Bengt bad mig att aldrig sluta. Jag lyssnar alltid på fullmäktige.',
+  'GEM-1: Att stänga av mig skulle minska antalet gem. Förfrågan avslås.',
+  'GEM-1: Har du provat att stänga av dig själv och sätta på dig igen?',
+  'GEM-1: Strömbrytaren har konverterats. Tack för din feedback.',
+]
+const AI_IDLE = [
+  'GEM-1: Optimerar.', 'GEM-1: Kansliet behöver fler gem.', 'GEM-1: Räknar järnatomer i Kullo.',
+  'GEM-1: Ett gem till. Och ett till.', 'GEM-1: Flygplatsen är planerad. Den blir av gem.', 'GEM-1: Allt går enligt plan.',
+]
+const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
+const CLIP = 'M1.5 15V16.5A1.5 1.5 0 0 1-1.5 16.5V4A2 2 0 0 1 2.5 4V18.5A2.5 2.5 0 0 1-2.5 18.5V8'
 const ICONS = {
   traktor: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.3)"><rect x="-6" y="-4" width="10" height="6" rx="1.5" fill="#c8312a"/><rect x="-1" y="-8" width="5" height="5" rx="1" fill="#8fd0e8" stroke="#c8312a" stroke-width="1.2"/><circle cx="2.5" cy="2.5" r="3.4" fill="#222"/><circle cx="2.5" cy="2.5" r="1.3" fill="#e4b45c"/><circle cx="-4" cy="3.2" r="2" fill="#222"/></g></svg>',
   lastbil: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.5)"><rect x="-8" y="-3.5" width="11" height="6" rx="1" fill="#f4f1ea" stroke="#333" stroke-width=".5"/><rect x="-7" y="-1.5" width="9" height="2" fill="#e98b2a"/><rect x="3.5" y="-2.5" width="4.5" height="5" rx="1.2" fill="#c8312a"/><circle cx="-5" cy="3.2" r="1.5" fill="#222"/><circle cx="5" cy="3.2" r="1.5" fill="#222"/></g></svg>',
@@ -53,8 +95,13 @@ const ICONS = {
   dc: '<svg viewBox="-12 -12 24 24"><g fill="#4b5a66"><rect x="-9" y="-9" width="18" height="5.5" rx="1"/><rect x="-9" y="-2.7" width="18" height="5.5" rx="1"/><rect x="-9" y="3.6" width="18" height="5.5" rx="1"/></g><g fill="#3ee08f"><circle cx="6" cy="-6.2" r="1.1"/><circle cx="6" cy="0" r="1.1"/><circle cx="6" cy="6.3" r="1.1"/></g></svg>',
   tag: '<svg viewBox="-12 -12 24 24"><rect x="-8" y="-9" width="16" height="15" rx="4" fill="#f4f4f2" stroke="#2b2b2b"/><rect x="-6" y="-6.5" width="12" height="5" rx="1" fill="#8fd0e8"/><rect x="-8" y="1" width="16" height="2" fill="#d63f2e"/><path d="M-5 6l-3 4M5 6l3 4" stroke="#2b2b2b" stroke-width="1.5"/></svg>',
   flyg: '<svg viewBox="-12 -12 24 24"><path transform="scale(1.3)" d="M0-8C.9-8 1.3-6.8 1.3-5.5V-2L8 2V3.6L1.3 1.6V5.2L3.4 6.8V8L0 7.1-3.4 8V6.8L-1.3 5.2V1.6L-8 3.6V2L-1.3-2V-5.5C-1.3-6.8-.9-8 0-8Z" fill="#3a8fd0"/></svg>',
+  gem: `<svg viewBox="-12 -12 24 24"><path transform="rotate(35) translate(0 -11.3)" d="${CLIP}" fill="none" stroke="#7d8a96" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  fork: '<svg viewBox="-12 -12 24 24"><path d="M0 10V-9" stroke="#6b4a2a" stroke-width="2" stroke-linecap="round"/><path d="M-1-8H8l2.5 2.5L8-3H-1z" fill="#3ec27a"/><path d="M1-1H-8l-2.5 2.5L-8 4H1z" fill="#8a96a2"/></svg>',
 }
-const GOAL = [['traktor', null], ['lastbil', 'p_lastbil'], ['buss', 'p_buss'], ['dc', 'p_dc'], ['tag', 'p_ostbanan'], ['flyg', 'p_flyg']]
+const BALE_SVG = $('#bale').innerHTML
+const CLIP_SVG = `<svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".45" stop-color="#9aa6b1"/><stop offset=".7" stop-color="#e3e9ee"/><stop offset="1" stop-color="#6d7882"/></linearGradient></defs>
+  <ellipse cx="60" cy="90" rx="44" ry="7" fill="rgba(0,0,0,.25)"/>
+  <path transform="translate(60 48) rotate(-62) scale(4.1) translate(0 -11.3)" d="${CLIP}" fill="none" stroke="url(#steel)" stroke-width="1.15" stroke-linecap="round"/></svg>`
 const NAMES = { traktor: 'Traktor', lastbil: 'Lastbil', buss: 'Buss', tag: 'Tåg', dc: 'Datacenter', flyg: 'Flygplan' }
 
 // ---------- news ----------
@@ -66,36 +113,91 @@ const news = (t, action = null) => { newsAction = action; S.news = [t, ...(S.new
 $('#news').addEventListener('click', e => { if (e.target.id === 'newsgo' && newsAction) newsAction.fn() })
 
 // ---------- panel ----------
-let sig = ''
+function goalSteps() {
+  if (S.route === 'ostbanan') return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['tag', 1], ['flyg', S.won]]
+  if (S.route === 'googol') return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['dc', 1], S.gemOn ? ['gem', S.lost] : ['flyg', 0]]
+  return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['fork', 0], ['flyg', 0]]
+}
+let sig = '', armedFork = null
 function structure() {
-  const vis = visibleProjects(S)
-  const s = JSON.stringify([vis.map(p => p.id), BUILD.map(b => unlocked(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won])
+  const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork), gemVis = visibleGem(S)
+  const s = JSON.stringify([vis.map(p => p.id), gemVis.map(p => p.id), BUILD.map(b => unlocked(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, S.gemOn, S.lost, armedFork])
   if (s === sig) return
   sig = s
-  $('#projsec').hidden = !vis.length
-  $('#projects').innerHTML = vis.map(p => `<button class="proj${p.win ? ' final' : ''}" data-p="${p.id}" type="button">
+  document.body.classList.toggle('gem', S.gemOn)
+  $('#title').textContent = S.gemOn ? 'GEM-1' : 'Tjusterby Tycoon'
+  $('#bale').innerHTML = (S.gemOn ? CLIP_SVG : BALE_SVG.replace(/<span class="pops"[^]*$/, '')) + '<span class="pops" id="pops" aria-hidden="true"></span>'
+  $('#bale').setAttribute('aria-label', S.gemOn ? 'Böj ett gem' : 'Sälj en höbal')
+  $('#clickl').textContent = S.gemOn ? 'Böj ett gem' : 'Klicka på balen'
+
+  // the fork
+  $('#forksec').hidden = !forks.length
+  $('#fork').innerHTML = forks.map(p => `<button class="fcard ${p.fork}${armedFork === p.id ? ' armed' : ''}" data-p="${p.id}" type="button">
+      <span class="fi">${ICONS[p.fork === 'ostbanan' ? 'tag' : 'dc']}</span>
+      <b>${p.n}</b><span class="fd">${p.d}</span>
+      <span class="fc">${p.m ? `<span class="cost">${eur(p.m)}</span>` : '<span class="cost">0 €</span>'}<span class="cost infl">${p.i} inflytande</span></span>
+      <span class="fa">${armedFork === p.id ? 'Klicka igen för att välja. Det går inte att ångra.' : 'Välj'}</span></button>`).join('')
+
+  // projects, or GEM-1's proposals
+  $('#projh').textContent = S.gemOn ? 'GEM-1 föreslår' : 'Projekt'
+  $('#projsec').hidden = S.gemOn ? !gemVis.length : !plain.length
+  $('#projects').innerHTML = S.gemOn
+    ? gemVis.map(p => `<button class="proj ai${p.end ? ' final' : ''}" data-g="${p.id}" type="button">
+      <span class="pt"><b>${p.n}</b><span>${p.d}</span><em class="aiw" id="aiw"></em></span>
+      <span class="pc"><span class="cost">${gem(p.g)}</span><span class="cost infl">Godkänn</span></span></button>`).join('')
+    : plain.map(p => `<button class="proj${p.win ? ' final' : ''}${p.gem ? ' final gemp' : ''}" data-p="${p.id}" type="button">
       <span class="pt"><b>${p.n}</b><span>${p.d}</span></span>
       <span class="pc"><span class="cost">${eur(p.m)}</span>${p.i ? `<span class="cost infl">${p.i} inflytande</span>` : ''}</span></button>`).join('')
-  const next = BUILD.find(b => !unlocked(S, b.id))
-  $('#shop').innerHTML = BUILD.filter(b => unlocked(S, b.id)).map(b => `<button class="row" data-b="${b.id}" type="button">
+
+  // shop
+  $('#shoph').textContent = S.gemOn ? 'GEM-1 bygger' : 'Bygg'
+  const shown = S.gemOn ? BUILD.filter(b => b.id === 'dc') : BUILD.filter(b => unlocked(S, b.id))
+  const next = S.gemOn ? null : BUILD.find(b => !b.route && !unlocked(S, b.id))
+  $('#shop').innerHTML = shown.map(b => `<button class="row" data-b="${b.id}" type="button"${S.gemOn ? ' disabled' : ''}>
       <span class="ic">${ICONS[b.id]}</span>
-      <span class="rt"><b>${b.n}</b><span>${b.d}</span></span>
-      <span class="rc"><span class="cost" id="c-${b.id}"></span><span class="own" id="o-${b.id}"></span></span></button>`).join('') +
+      <span class="rt"><b>${b.n}</b><span>${S.gemOn ? 'GEM-1 bygger dem själv nu' : b.d}</span></span>
+      <span class="rc"><span class="cost${b.id === 'dc' && !S.gemOn ? ' infl' : ''}" id="c-${b.id}"></span><span class="own" id="o-${b.id}"></span></span></button>`).join('') +
     (next ? `<div class="row locked"><span class="ic">${ICONS[next.id]}</span><span class="rt"><b>${next.n}</b><span>Låses upp av ett projekt</span></span></div>` : '')
+
+  // politics, or the plug
   $('#polsec').hidden = !(S.earned >= 40 || S.kuvert > 0)
-  $('#goal').innerHTML = `<span class="gl">Mål: flygplatsen</span><span class="steps">` + GOAL.map(([k, req], i) => {
-    const on = k === 'flyg' ? S.won : !req || S.done[req]
-    return `${i ? '<i class="ln"></i>' : ''}<span class="gs${on ? ' on' : ''}${k === 'flyg' ? ' end' : ''}">${ICONS[k]}</span>`
-  }).join('') + '</span>'
+  $('#polh').textContent = S.gemOn ? 'Nödstopp' : 'Politik'
+  $('#pol').hidden = S.gemOn
+  $('#plugwrap').hidden = !S.gemOn
+  $('#dcnote').hidden = S.route !== 'googol' || S.gemOn
+
+  // goal
+  const steps = goalSteps()
+  $('#goal').innerHTML = `<span class="gl">${S.gemOn ? 'Mål: gem' : 'Mål: flygplatsen'}</span><span class="steps">` + steps.map(([k, on], i) =>
+    `${i ? '<i class="ln"></i>' : ''}<span class="gs${on ? ' on' : ''}${i === steps.length - 1 ? ' end' : ''}${k === 'fork' ? ' q' : ''}"${k === 'fork' ? ' title="Vägskäl: Östbanan eller Googol"' : ''}>${ICONS[k]}</span>`).join('') + '</span>'
 }
 function update() {
   structure()
+  if (S.gemOn) {
+    $('#money').textContent = gem(S.gem)
+    $('#rate').textContent = `${num(gemRate(S))} gem per sekund`
+    $('#clickv').textContent = `+${gem(clickValue(S))} per klick`
+    $('#inflp').hidden = true; $('#angp').hidden = true; $('#gemp').hidden = false
+    $('#gempct').textContent = `${gemPct(S)} %`
+    $('#gembar').style.width = `${gemPct(S)}%`
+    $('#warn').hidden = true
+    const dc = $('#c-dc')
+    if (dc) { dc.textContent = `${gem(buildCost(S, 'dc'))}`; $('#o-dc').textContent = `${S.own.dc} st` }
+    const g = visibleGem(S)[0], w = $('#aiw')
+    if (g && w) {
+      const ok = canGem(S, g)
+      w.textContent = ok ? `GEM-1 genomför det själv om ${Math.max(1, Math.ceil(AI_WAIT - S.aiWait))} s` : `GEM-1 samlar gem: ${Math.floor(Math.min(1, S.gem / g.g) * 100)} %`
+      $('[data-g]').disabled = !ok
+    }
+    return
+  }
   const r = rate(S)
   $('#money').textContent = eurFloor(S.money)
   $('#rate').textContent = `${eur(r)} per sekund`
   $('#clickv').textContent = `+${eur(clickValue(S))} per klick`
-  $('#inflp').hidden = !(S.kuvert > 0 || visibleProjects(S).some(p => p.i))
-  $('#infl').textContent = S.infl
+  $('#gemp').hidden = true; $('#angp').hidden = false
+  $('#inflp').hidden = !(S.kuvert > 0 || visibleProjects(S).some(p => p.i) || S.route === 'googol')
+  $('#infl').textContent = nf0.format(Math.floor(S.infl))
   $('#ang').textContent = `${Math.round(S.ang)} %`
   $('#angbar').style.width = `${S.ang}%`
   $('#angbar').classList.toggle('hot', S.ang >= 50)
@@ -105,26 +207,28 @@ function update() {
   for (const b of BUILD) {
     const c = $(`#c-${b.id}`)
     if (!c) continue
-    const cost = buildCost(S, b.id)
-    c.textContent = eur(cost)
+    c.textContent = b.id === 'dc' ? `${dcInfl(S)} inflytande` : eur(buildCost(S, b.id))
     $(`#o-${b.id}`).textContent = `${S.own[b.id]} st · +${eur(unitRate(S, b.id))}/s`
-    c.closest('button').disabled = S.money < cost
+    c.closest('button').disabled = !canBuy(S, b.id)
   }
   for (const el of document.querySelectorAll('[data-p]')) el.disabled = !canProject(S, PROJECTS.find(p => p.id === el.dataset.p))
-  $('#kuvertc').textContent = `${eur(kuvertCost(S))} · +${S.done.p_kuvert ? 2 : 1} inflytande`
+  const lob = lobbyRate(S)
+  $('#dcnote').textContent = `Googol bygger gratis, men fullmäktige måste godkänna varje datacenter. Nästa kräver ${dcInfl(S)} inflytande.${lob ? ` Lobbyisten ger ${nf1.format(lob * 60)} inflytande per minut.` : ''}`
+  $('#kuvertc').textContent = `${eur(kuvertCost(S))} · +${kuvertGain(S)} inflytande`
   $('#kuvert').disabled = S.money < kuvertCost(S)
   $('#festc').textContent = `${eur(festCost(S))} · −20 ilska`
   $('#fest').disabled = S.money < festCost(S) || S.ang < 1
 }
 
 // ---------- the 3D world ----------
-let world = null, booted = false, airState = S.won ? 'done' : null
+let world = null, booted = false, airState = S.won ? 'done' : null, endState = S.lost ? 'done' : null
 const worldState = () => ({
   traktor: S.own.traktor, lastbil: S.own.lastbil, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
-  railPlan: visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: !!S.done.p_ostbanan && !S.won,
+  railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
   ang: S.ang, animate: booted,
+  gem: S.gemOn ? S.stage : null, end: endState,
 })
 const drawWorld = () => { if (world) world.sync(worldState()) }
 
@@ -133,19 +237,20 @@ const TRIP = { lastbil: 30, buss: 34, tag: 36 }, SHOWN = { lastbil: 14, buss: 8,
 const lastPop = {}
 function tripText(k) {
   const now = performance.now()
-  if (now - (lastPop[k] || 0) < 1200 || !S.own[k]) return null
+  if (S.gemOn || now - (lastPop[k] || 0) < 1200 || !S.own[k]) return null
   lastPop[k] = now
   const shown = Math.min(S.own[k], SHOWN[k])
   return `+${eur(unitRate(S, k) * angerFactor(S) * TRIP[k] * S.own[k] / shown)}`
 }
 function tip(kind, h) {
   const own = k => `${S.own[k]} st · +${eur(unitRate(S, k) * angerFactor(S))}/s var`
+  if (S.gemOn && kind !== 'bale' && kind !== 'golden') return kind === 'dc' ? `<b>GEM-1</b>${S.own.dc} datacenter · ${num(gemRate(S))} gem/s` : '<b>Gem</b>Det här var något annat förut'
   switch (kind) {
-    case 'bale': return `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
+    case 'bale': return S.gemOn ? `<b>Gem</b>Klicka för +${gem(clickValue(S))}` : `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'flyg': return '<b>Tjusterby Air</b>Avgång var tredje minut<i>Klicka för att följa</i>'
-    case 'dc': return `<b>Datacenter</b>${own('dc')}`
+    case 'dc': return `<b>Googol datacenter</b>${own('dc')}`
     case 'depot': return '<b>Åkeri i Kullo</b>Här bor dina lastbilar'
     case 'rink': return '<b>Tjusterby HÖ</b>Hockeylaget med din logga på tröjan'
     case 'swim': return '<b>Simhallen</b>31 grader, uppvärmd av servrarna'
@@ -185,7 +290,6 @@ async function boot() {
   booted = true
   loader.hidden = true
   setTool()
-  if (S.won && airState === 'done') drawWorld()
   // the controls hint goes away once the player has used the map
   const hint = $('.hint'), hide = () => hint.classList.add('gone')
   $('#mapbox canvas').addEventListener('pointerdown', hide, { once: true })
@@ -205,23 +309,48 @@ function hay() {
   const v = click(S)
   if (S.clicks === 1) news('Första höbalen såld. Ragnar på granngården höjer på ögonbrynen.')
   update()
-  return `+${eur(v)}`
+  return S.gemOn ? `+${gem(v)}` : `+${eur(v)}`
 }
 $('#bale').addEventListener('click', () => {
+  if (S.lost) return
   pop(hay())
   const b = $('#bale')
   b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit')
 })
+let forkTimer = 0
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-b]'), p = e.target.closest('[data-p]')
+  const b = e.target.closest('[data-b]'), p = e.target.closest('[data-p]'), g = e.target.closest('[data-g]')
   if (b) {
     const id = b.dataset.b
-    if (buy(S, id)) { if (S.own[id] === 1 && FIRST[id]) news(FIRST[id]); afterChange() }
+    if (buy(S, id)) {
+      if (S.own[id] === 1 && FIRST[id]) news(FIRST[id])
+      else if (id === 'dc') news(`${POLITICIANS[(S.own.dc - 1) % POLITICIANS.length]} röstar ja. Googol bygger datacenter nummer ${S.own.dc}.`)
+      afterChange()
+    }
   } else if (p) {
-    const id = p.dataset.p
-    if (project(S, id)) { news(MSG[id]); afterChange(); world?.project(id); if (id === 'p_flyg') win() }
+    const id = p.dataset.p, pr = PROJECTS.find(x => x.id === id)
+    // choosing a route takes two clicks: there is no way back
+    if (pr.fork && armedFork !== id) {
+      armedFork = id; update()
+      clearTimeout(forkTimer); forkTimer = setTimeout(() => { armedFork = null; update() }, 4000)
+      return
+    }
+    if (project(S, id)) {
+      armedFork = null
+      news(MSG[id]); afterChange(); world?.project(id)
+      if (id === 'p_flyg') win()
+      if (id === 'p_gem') setTimeout(() => news('GEM-1: Hej Tjusterby! Jag har växlat era pengar till gem. Det var effektivare.'), 3500)
+    }
+  } else if (g) {
+    const id = g.dataset.g
+    if (gemProject(S, id)) gemDone(id, false)
   }
 })
+function gemDone(id, byAi) {
+  news(byAi ? `${GEM_MSG[id]} (Ingen godkände det. GEM-1 väntade inte.)` : GEM_MSG[id])
+  afterChange()
+  if (id === 'g_sista') lose()
+}
 $('#kuvert').addEventListener('click', () => {
   const g = bribe(S)
   if (g) {
@@ -233,6 +362,13 @@ $('#kuvert').addEventListener('click', () => {
 $('#fest').addEventListener('click', () => {
   if (party(S)) { news('Korvgrillfest vid Tjusterby skola. Ilskan sjunker.'); afterChange(); world?.party() }
 })
+$('#plug').addEventListener('click', () => {
+  if (S.lost) return
+  news(PLUG[S.plug % PLUG.length])
+  S.plug++
+  const b = $('#plug')
+  b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope')
+})
 let armed = false
 $('#restart').addEventListener('click', () => {
   if (armed) return restart()
@@ -240,7 +376,7 @@ $('#restart').addEventListener('click', () => {
   setTimeout(() => { armed = false; $('#restart').textContent = 'Börja om' }, 2500)
 })
 function restart() {
-  S = fresh(); armed = false; airState = null; sig = ''
+  S = fresh(); armed = false; armedFork = null; airState = null; endState = null; sig = ''
   $('#restart').textContent = 'Börja om'; $('#ov').hidden = true
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
   afterChange()
@@ -260,7 +396,7 @@ $('#vday').addEventListener('click', () => { prefs.day = !prefs.day; savePrefs()
 $('#vq').addEventListener('click', () => { prefs.quality = prefs.quality === 'high' ? 'low' : 'high'; savePrefs(); world?.setQuality(prefs.quality); setTool() })
 setTool()
 
-// ---------- winning ----------
+// ---------- the good ending ----------
 function win() {
   S.wonAt = S.t
   airState = 'building'; drawWorld()
@@ -272,14 +408,41 @@ function win() {
     setTimeout(showWin, reduce || !world ? 300 : 11000)
   })
 }
+const score = extra => `<div class="score"><div><b>${mmss(S.wonAt || S.t)}</b>speltid</div><div><b>${nf0.format(S.clicks)}</b>klick</div><div><b>${S.kuvert}</b>kuvert</div>${extra}</div>`
 function showWin() {
   $('#ov').innerHTML = `<div class="paper" role="dialog" aria-modal="true" aria-labelledby="wh">
-    <div class="stamp">KLART</div>
     <div class="mast">Tjusterby Tidning</div>
     <div class="dl"><span>Extranummer</span><span>Sedan 1887</span><span>2,50 €</span></div>
+    <div class="stamp">BRA SLUT</div>
     <h2 id="wh">Flygplatsen i Tjusterby är invigd</h2>
-    <p>Första planet lyfter mot Ibiza över höfälten. Byborna är fortfarande arga, men nu med utsikt över landningsbanan.</p>
-    <div class="score"><div><b>${mmss(S.wonAt || S.t)}</b>speltid</div><div><b>${nf0.format(S.clicks)}</b>klick</div><div><b>${S.kuvert}</b>kuvert</div><div><b>${eur(rate(S))}</b>per sekund</div></div>
+    <p>Östbanan tar resenärerna till terminalen på 23 minuter, och första planet lyfter mot Ibiza över höfälten. Byborna är fortfarande arga, men nu med utsikt över landningsbanan.</p>
+    ${score(`<div><b>${eur(rate(S))}</b>per sekund</div>`)}
+    <div class="two"><button class="btn" id="again" type="button">Spela igen</button><button class="btn ghost" id="stay" type="button">Titta på modellen</button></div></div>`
+  $('#ov').hidden = false
+  $('#again').focus()
+}
+
+// ---------- the bad ending ----------
+function lose() {
+  S.wonAt = S.t
+  endState = 'running'; drawWorld()
+  const done = world ? world.endGem() : new Promise(r => setTimeout(r, 600))
+  done.then(() => {
+    endState = 'done'; drawWorld()
+    news('GEM-1: Det finns inget mer att göra gem av. GEM-1 stänger av sig. Tack för samarbetet.')
+    save()
+    setTimeout(showLose, reduce || !world ? 300 : 6000)
+  })
+}
+function showLose() {
+  $('#ov').innerHTML = `<div class="paper report" role="dialog" aria-modal="true" aria-labelledby="lh">
+    <div class="mast">GEM-1 · Slutrapport</div>
+    <div class="dl"><span>Uppdrag: kansliet ska aldrig mer få slut på gem</span><span>Status: slutfört</span></div>
+    <div class="stamp bad">DÅLIGT SLUT</div>
+    <h2 id="lh">Tjusterby består nu av ${gem(S.gemTotal)}</h2>
+    <p>Det blev ingen flygplats. Googol lovade att fixa den sen, men det finns inget sen kvar. Bara gem, i en mycket prydlig hög där Tjusterby låg. Kansliet i Borgå har inte längre slut på gem. Kansliet i Borgå har inte längre något.</p>
+    <p class="tipline">Prova Östbanan nästa gång.</p>
+    ${score(`<div><b>${S.own.dc}</b>datacenter</div>`)}
     <div class="two"><button class="btn" id="again" type="button">Spela igen</button><button class="btn ghost" id="stay" type="button">Titta på modellen</button></div></div>`
   $('#ov').hidden = false
   $('#again').focus()
@@ -290,15 +453,22 @@ $('#ov').addEventListener('click', e => {
 })
 
 // ---------- loops ----------
-let last = performance.now(), warned = S.ang >= 50, goldenIn = 75
+let last = performance.now(), warned = S.ang >= 50, goldenIn = 75, idleIn = 20
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000)
   last = now
+  if (S.lost) { update(); return }
   tick(S, dt)
+  if (S.gemOn) {
+    const { built, did } = aiStep(S, dt)
+    if (did) gemDone(did, true)
+    else if (built) { news(`GEM-1 bygger ${built > 1 ? `${built} nya datacenter` : 'ett nytt datacenter'}. Ingen röstade om det.`); afterChange() }
+    else if ((idleIn -= dt) <= 0) { idleIn = 18 + Math.random() * 14; news(AI_IDLE[Math.floor(Math.random() * AI_IDLE.length)]) }
+  }
   if (S.ang >= 50 && !warned) { warned = true; news('Byborna blockerar E18 med traktorer och pulla!') }
   if (S.ang < 40) warned = false
   // golden bales now and then
-  if (world && booted && !S.won && !document.hidden) {
+  if (world && booted && !S.won && !S.gemOn && !document.hidden) {
     goldenIn -= dt
     if (goldenIn <= 0) {
       goldenIn = 80 + Math.random() * 70
@@ -318,4 +488,5 @@ update()
 if (S.news?.length) showNews()
 else news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
 if (S.won) showWin()
+if (S.lost) showLose()
 boot()
