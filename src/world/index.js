@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { AIR } from '../data.js'
-import { BOARD, BW, BD, clamp, lerp, smooth } from './geo.js'
+import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
 import { buildLand, SITES, DC_SPOTS, TJ } from './land.js'
 import { buildTerrain } from './terrain.js'
 import { planTrees, buildTrees, buildBoats, buildGulls, wind } from './nature.js'
@@ -146,6 +146,37 @@ export async function createWorld(container, hooks, opts = {}) {
   const sunCol = new THREE.Color(), tmp = new THREE.Color(), lightTint = new THREE.Color()
   const C_DAY = new THREE.Color(0x15382b), C_NIGHT = new THREE.Color(0x07140f), C_DUSK = new THREE.Color(0x3a2f2a)
   let night = 0
+
+  // stars: a dome of points that travels with the camera, so they sit at infinity; they fade in with the night
+  // and are seen above the horizon behind the table, when the camera tilts up
+  const stars = (() => {
+    const n = quality === 'high' ? 1600 : 800, r = rng(77), R = 5000
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) {
+      const y = r.range(-.04, 1), a = r() * Math.PI * 2, h = Math.sqrt(1 - y * y)
+      pos.set([Math.cos(a) * h * R, y * R, Math.sin(a) * h * R], i * 3)
+      // mostly faint, a few bright; a little warm or cool
+      const b = .25 + .75 * r() ** 3, w = r.range(-.08, .08)
+      col.set([b * (1 + w), b, b * (1 - w)], i * 3)
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32
+    const g = cv.getContext('2d'), grad = g.createRadialGradient(16, 16, 0, 16, 16, 16)
+    grad.addColorStop(0, '#fff'); grad.addColorStop(.35, 'rgba(255,255,255,.7)'); grad.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = grad; g.fillRect(0, 0, 32, 32)
+    const mat = new THREE.PointsMaterial({
+      size: 3.2 * renderer.getPixelRatio(), sizeAttenuation: false, map: new THREE.CanvasTexture(cv), vertexColors: true,
+      transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false,
+    })
+    mat.userData.noGem = true
+    const pts = new THREE.Points(geo, mat)
+    pts.frustumCulled = false; pts.visible = false
+    scene.add(pts)
+    return pts
+  })()
+
   function applyTime() {
     // the sun is up for ~70 % of the cycle
     const day = tod < .7, sa = day ? tod / .7 * Math.PI : Math.PI + (tod - .7) / .3 * Math.PI
@@ -166,6 +197,8 @@ export async function createWorld(container, hooks, opts = {}) {
     const dusk = (1 - Math.abs(smooth(-.1, .3, sinE) * 2 - 1)) * (1 - night * .6)
     bg.copy(C_DAY).lerp(C_NIGHT, night).lerp(C_DUSK, dusk * .35)
     scene.fog.color.copy(bg)
+    stars.material.opacity = smooth(.3, 1, night)
+    stars.visible = stars.material.opacity > .01
     for (const m of windowMats) m.emissiveIntensity = night * 1.15
     for (const [m, d, n] of NIGHT_MATS) m.emissiveIntensity = lerp(d, n, night)
     lightTint.setRGB(1, 1, 1).lerp(tmp.setRGB(.32, .38, .55), night)
@@ -349,6 +382,7 @@ export async function createWorld(container, hooks, opts = {}) {
       shakeOff.set((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)
       camera.position.add(shakeOff)
     }
+    stars.position.copy(camera.position)
     renderer.render(scene, camera)
     camera.position.sub(shakeOff)
     overlay.update(camera, W, H, dt)
