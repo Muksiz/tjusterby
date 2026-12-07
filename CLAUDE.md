@@ -73,4 +73,5 @@ in `api.project`) in `src/world/`.
 
 - All player-facing text is Swedish. Places are real; people, newspapers and companies are invented.
 - Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
+- Commit and push straight to `main`: no feature branches or pull requests.
 - Fonts are self-hosted via `@fontsource`; the build must make no external requests.
