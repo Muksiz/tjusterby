@@ -32,9 +32,10 @@ export const ROADS = [
 export const KREPPELBY = [972, -42]
 // farms along Hindhårsvägen between Tjusterby and Hindhår, west of Hindhår, and along Borgnäsvägen
 export const HAMLETS = [[242, 120], [214, 70], [122, 120], [80, 92], [128, 14], [58, -30]]
-// Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, on to Kotka
+// Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, then north of the
+// bay along Jackarbyvägen past Kreppelby, on to Kotka
 export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 232], [470, 222],
-  [520, 206], [566, 186], [610, 170], [650, 162], [700, 158], [760, 150], [830, 146], [890, 160], [950, 163], [1010, 162], [1065, 163], [1135, 166]]
+  [520, 206], [566, 186], [610, 170], [650, 162], [700, 158], [760, 151], [805, 148], [845, 156], [877, 151], [897, 135], [912, 113], [922, 92], [930, 72], [938, 53], [950, 33], [966, 17], [985, 9], [1010, 8], [1040, 11], [1075, 15], [1110, 21], [1135, 24]]
 export const AIR = { x: 190, y: 12, len: 190, a: 0 }
 // sounds narrower than the terrain grid can show, carved as water `w` units either side of the line:
 // the strait between Svinö and Kråkö
@@ -57,5 +58,5 @@ export const LABELS = [
   ['Kreppelby', 1000, -24, 'part', 'middle'],
   ['Kråkö', 640, 350, 'isl', 'middle'], ['Svinö', 636, 262, 'isl', 'middle'], ['Emsalö', 480, 560, 'isl', 'middle'],
   ['Borgåfjärden', 600, 620, 'sea', 'middle'], ['Finska viken', 760, 850, 'sea', 'middle'],
-  ['← Helsingfors 50 km', -72, 222, 'dir', 'start'], ['Kotka 80 km →', 1112, 150, 'dir', 'end'],
+  ['← Helsingfors 50 km', -72, 222, 'dir', 'start'], ['Kotka 80 km →', 1112, 40, 'dir', 'end'],
 ]

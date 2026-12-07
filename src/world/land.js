@@ -14,8 +14,8 @@ export const SITES = {
   borgaSt: [700, 150],
   // Kungsporten (Kuninkaanportti): the shopping area where the E18 meets Kungsvägen, west of Borgå
   kungsporten: [452, 157],
-  // Kreppelby station on Östbanan, on the north side of the line, towards the skyscrapers
-  krepSt: [975, 149],
+  // Kreppelby station on Östbanan, south of the line (Jackarbyvägen runs close by on the north side)
+  krepSt: [1025, 28],
 }
 export const ROAD_DEFS = [
   { id: 'e18', pts: E18, w: 11, kind: 'e18' },
