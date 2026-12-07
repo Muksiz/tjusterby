@@ -12,10 +12,10 @@ export const RIVER_DEFS = [
 export const E18 = OSM_ROADS.e18
 // r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, r2: Sköldvik road (148),
 // r3: Pellingevägen, r4: Lovisavägen, r5: Kungsvägen Tjusterby–Borgå, r6: Mäntsälävägen,
-// r7: Tolkisvägen, r8: Emsalövägen
+// r7: Tolkisvägen, r8: Emsalövägen, r9: Västra Mannerheimleden (55) from Kungsporten into Borgå
 export const ROADS = [
   OSM_ROADS.r0, OSM_ROADS.r1, OSM_ROADS.r2, OSM_ROADS.r3, OSM_ROADS.r4,
-  OSM_ROADS.r5.filter(([x]) => x > 330), OSM_ROADS.r6, OSM_ROADS.r7, OSM_ROADS.r8,
+  OSM_ROADS.r5.filter(([x]) => x > 330), OSM_ROADS.r6, OSM_ROADS.r7, OSM_ROADS.r8, OSM_ROADS.r9,
 ]
 // Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, on to Kotka
 export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 232], [470, 222],

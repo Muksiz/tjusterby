@@ -83,6 +83,59 @@ function fillRings(rings, hit) {
 }
 const ringPts = R => Array.from({ length: R.length / 2 + 1 }, (_, i) => [R[(i * 2) % R.length], R[(i * 2 + 1) % R.length]])
 
+// Make road ends meet the roads they join. The simplified OSM lines often stop near another road's end (all such
+// ends meet in one point, as at the Kungsporten roundabout), run a little past the road they meet (cut them where
+// they cross it), or stop just short of it (carry them on to it). Ends at the board edge stay where they are.
+// Everything is worked out on the original lines, so the order of the roads doesn't matter.
+function tidyEnds(roads) {
+  const inside = ([x, z]) => x > BOARD.x0 + 2 && x < BOARD.x1 - 2 && z > BOARD.z0 + 2 && z < BOARD.z1 - 2
+  // each end with its line running towards it (the end is last); keep: how many points stay, to: the new end
+  const ends = []
+  for (const r of roads) for (const atStart of [true, false]) {
+    const line = atStart ? r.line.slice().reverse() : r.line
+    if (inside(line.at(-1))) ends.push({ r, atStart, line, end: line.at(-1), keep: line.length, to: null })
+  }
+  // ends close to each other meet halfway
+  for (const e of ends) {
+    if (e.to) continue
+    const group = ends.filter(f => f.r !== e.r && !f.to && Math.hypot(f.end[0] - e.end[0], f.end[1] - e.end[1]) < 6)
+    if (!group.length) continue
+    group.push(e)
+    const c = [group.reduce((s, f) => s + f.end[0], 0) / group.length, group.reduce((s, f) => s + f.end[1], 0) / group.length]
+    for (const f of group) f.to = c
+  }
+  for (const e of ends) {
+    if (e.to) continue
+    // does the last 10 units cross another road? then the road ends there (at the crossing farthest from the end,
+    // so the whole stub goes)
+    const { line } = e
+    let k = line.length - 1, len = 0
+    while (k > 0 && len < 10) { len += Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]); k-- }
+    for (const o of roads) {
+      if (o === e.r) continue
+      for (let j = k + 1; j < line.length; j++) {
+        const [p] = crossings([line[j - 1], line[j]], o.line)
+        if (p && j < e.keep) { e.keep = j; e.to = p }
+      }
+    }
+    if (e.to) continue
+    // otherwise carried on to the nearest point of a road just ahead
+    let best = 6
+    for (const o of roads) {
+      if (o === e.r) continue
+      for (const q of o.line) { const d = Math.hypot(q[0] - e.end[0], q[1] - e.end[1]); if (d > .3 && d < best) { best = d; e.to = q.slice() } }
+    }
+  }
+  for (const r of roads) {
+    const [s, t] = [true, false].map(atStart => ends.find(e => e.r === r && e.atStart === atStart && e.to))
+    // keep counts points from the far end of the line, so: drop the first n - s.keep and the last n - t.keep
+    const n = r.line.length, line = r.line.slice(s ? n - s.keep : 0, t ? t.keep : n)
+    if (s) line.unshift(s.to)
+    if (t) line.push(t.to)
+    r.line = line
+  }
+}
+
 export function buildLand() {
   const noise = makeNoise(7), noise2 = makeNoise(23)
 
@@ -100,6 +153,7 @@ export function buildLand() {
   for (const r of riverLines) stamp(river, dense(r.line), 60, -r.narrow)
 
   const roads = ROAD_DEFS.map(r => ({ ...r, line: clipToBoard(sampleCurve(r.pts, 1.5), -4) }))
+  tidyEnds(roads)
   const roadF = field(40)
   for (const r of roads) stamp(roadF, dense(r.line), 30, r.w / 2)
   const railLine = clipToBoard(sampleCurve(RAIL, 1.5), -4)
@@ -164,9 +218,11 @@ export function buildLand() {
     for (const [cx, cz] of railCross) { const d = Math.hypot(x - cx, z - cz); if (d < 58) m = Math.max(m, 1 - smooth(18, 58, d)) }
     return 6.2 * m
   }
-  // the E18 crosses the old Helsinki road (r0) right where both climb over Östbanan and Svartsån, so there it
-  // goes on up, over r0 and its bridge, on a viaduct of its own (no embankment: the terrain only follows lift)
-  const overCross = crossings(roads.find(r => r.id === 'e18').line, roads.find(r => r.id === 'r0').line)
+  // Where the E18 crosses another road it goes over it on a viaduct of its own, as in reality (no embankment: the
+  // terrain only follows lift): the old Helsinki road (r0, right where both climb over Östbanan and Svartsån),
+  // Lovisavägen (r4) and Västra Mannerheimleden (r9)
+  const e18Line = roads.find(r => r.id === 'e18').line
+  const overCross = ['r0', 'r4', 'r9'].flatMap(id => crossings(e18Line, roads.find(r => r.id === id).line))
   const over = (x, z) => {
     let m = 0
     for (const [cx, cz] of overCross) { const d = Math.hypot(x - cx, z - cz); if (d < 75) m = Math.max(m, 1 - smooth(20, 75, d)) }

@@ -90,8 +90,20 @@ function pierInTheWay(L, p, half, id) {
       L.roadY(x, z, r.id) < p.y - 1.3)
   })
 }
+// does another road than `id` run within `reach` of (x, z) at about height y, so it joins this one there?
+function joins(L, x, z, y, id, reach) {
+  return L.roads.some(r => r.id !== id && r.line.some(([px, pz]) => Math.abs(px - x) < reach + r.w / 2 && Math.hypot(px - x, pz - z) < reach + r.w / 2) &&
+    Math.abs(L.roadY(x, z, r.id) - y) < 1.5)
+}
+// runs of samples in [a, b) where ok(k) holds: [[from, to], ...] with `to` exclusive
+function runsOf(a, b, ok) {
+  const out = []
+  for (let k = a; k < b; k++) { if (!ok(k)) continue; let j = k; while (j < b && ok(j)) j++; out.push([k, j]); k = j }
+  return out
+}
+
 // deck, parapets and piers wherever the line runs above the ground; id: a road's own id (none for Östbanan), so its
-// piers keep off the other roads and the rail
+// piers keep off the other roads and the rail, and its parapets open where another road joins it
 function bridges(L, S, half, group, id) {
   const up = S.map(p => p.y - L.height(p.x, p.z) > 1.4)
   let i = 0
@@ -99,12 +111,26 @@ function bridges(L, S, half, group, id) {
     if (!up[i]) { i++; continue }
     let j = i
     while (j < S.length && up[j]) j++
-    const a = Math.max(0, i - 3), b = Math.min(S.length, j + 3), run = S.slice(a, b)
+    // carry the deck 3 samples on into the bank, but not into a junction, where it would stick out as a square slab
+    const inJunction = k => id && joins(L, S[k].x, S[k].z, S[k].y, id, half)
+    let a = i, b = j
+    while (a > 0 && i - a < 3 && !inJunction(a - 1)) a--
+    while (b < S.length && b - j < 3 && !inJunction(b)) b++
+    const run = S.slice(a, b)
     if (run.length > 2) {
-      const deck = extrude(run, [[half + .6, 1.1], [half + .6, -1.3], [-half - .6, -1.3], [-half - .6, 1.1], [-half - .2, 1.1], [-half - .2, -.15], [half + .2, -.15], [half + .2, 1.1], [half + .6, 1.1]])
-      const m = new THREE.Mesh(deck, bridgeMat)
-      m.castShadow = m.receiveShadow = true
-      group.add(m)
+      const slab = new THREE.Mesh(extrude(run, [[half + .6, -.15], [half + .6, -1.3], [-half - .6, -1.3], [-half - .6, -.15], [half + .6, -.15]]), bridgeMat)
+      slab.castShadow = slab.receiveShadow = true
+      group.add(slab)
+      for (const side of [1, -1]) {
+        const o = side * (half + .4)
+        const open = run.map(p => id && joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, id, 1))
+        for (const [k, j] of runsOf(0, run.length, k => !open[k])) {
+          if (j - k < 2) continue
+          const wall = new THREE.Mesh(extrude(run.slice(k, j), [[o + .2, 1.1], [o + .2, -.15], [o - .2, -.15], [o - .2, 1.1], [o + .2, 1.1]]), bridgeMat)
+          wall.castShadow = wall.receiveShadow = true
+          group.add(wall)
+        }
+      }
       const piers = []
       for (let k = 0; k < run.length; k += 8) {
         const p = run[k], g = L.height(p.x, p.z), hgt = p.y - 1.3 - g
@@ -131,16 +157,20 @@ export function buildRoads(L, scene) {
     bridges(L, S, r.w / 2, group, r.id)
     // guard rails along the motorway
     if (r.kind === 'e18') {
-      const posts = []
-      for (let k = 0; k < S.length; k += 3) for (const side of [-1, 1]) {
-        const p = S[k], o = side * (r.w / 2 + .5)
-        posts.push({ x: p.x + p.rx * o, y: p.y - .3, z: p.z + p.rz * o, sx: .2, sy: 1.3, sz: .2 })
+      const posts = [], railMat = new THREE.MeshStandardMaterial({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide })
+      for (const side of [-1, 1]) {
+        const o = side * (r.w / 2 + .5)
+        // no guard rail across a road that joins the motorway (the Sköldvik road)
+        const open = S.map(p => joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, r.id, 1.5))
+        for (let k = 0; k < S.length; k += 3) {
+          const p = S[k]
+          if (!open[k]) posts.push({ x: p.x + p.rx * o, y: p.y - .3, z: p.z + p.rz * o, sx: .2, sy: 1.3, sz: .2 })
+        }
+        for (const [k, j] of runsOf(0, S.length, k => !open[k])) {
+          if (j - k > 1) group.add(new THREE.Mesh(extrude(S.slice(k, j), [[side * (r.w / 2 + .45), .7], [side * (r.w / 2 + .45), 1.05]]), railMat))
+        }
       }
       group.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: .5, roughness: .4 }), posts, { shadow: false }))
-      for (const side of [-1, 1]) {
-        const rail = new THREE.Mesh(extrude(S, [[side * (r.w / 2 + .45), .7], [side * (r.w / 2 + .45), 1.05]]), new THREE.MeshStandardMaterial({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide }))
-        group.add(rail)
-      }
     }
     out[r.id] = line
   }

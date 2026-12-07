@@ -181,6 +181,8 @@ ROADS = {
     'r7': chain(ways(lambda t: t.get('ref') == '1543')),
     # Emsalövägen to Orrby
     'r8': chain(ways(named('Emsalövägen'))),
+    # Västra Mannerheimleden (55): from the Kungsporten roundabout under the E18 into Borgå
+    'r9': chain(ways(lambda t: t.get('ref') == '55' and named('Västra Mannerheimleden')(t))),
 }
 RIVERS = {
     'borga': chain(ways(lambda t: t.get('waterway') == 'river' and t.get('name') == 'Porvoonjoki'), tol=2),
