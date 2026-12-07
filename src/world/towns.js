@@ -1,6 +1,6 @@
 // Borgå, Tjusterby, the villages, Sköldvik refinery, silage bales.
 import * as THREE from 'three'
-import { BORGA, REF, RIVER_DEFS, LABELS } from '../data.js'
+import { BORGA, REF, RIVER_DEFS, LABELS, HAMLETS } from '../data.js'
 import { BOARD, rng, inPoly, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh } from './kit.js'
 import { SITES, TJ } from './land.js'
@@ -373,6 +373,19 @@ export function buildTowns(L, scene, emit) {
       if (barn) B.add({ kind: 'barn', x, z, w, d, h: r.range(5, 6.5), a: r() * 3, wall: 0xffffff, roof: r.pick([0x3f4446, 0x5d6468, 0x7c7f80]), rh: d * .62 })
       else if (r() < .6) B.add({ kind: 'red', x, z, w, d, h: r.range(4, 5), a: r() * 3, wall: 0xffffff, roof: r.pick([0x2f2b2a, 0x3d2622]) })
       else B.add({ kind: 'house', x, z, w, d, h: r.range(4, 5), a: r() * 3, wall: r.pick([0xf1d36a, 0xf3f0ea, 0xe8d9b0, 0xb8c9a8]), roof: r.pick([0x3f4446, 0x8a4b3c]) })
+    }
+  }
+  // a few farms along Borgnäsvägen towards Hindhår: a red house and a barn or two each
+  for (const [hx, hz] of HAMLETS) {
+    let n = 0
+    for (let i = 0; i < 50 && n < 3; i++) {
+      const x = hx + r.range(-16, 16), z = hz + r.range(-14, 14)
+      if (!okLand(x, z, 1) || L.inField(x, z, 3) || L.builtUp(x, z)) continue
+      const barn = n > 0 && r() < .6, w = barn ? r.range(12, 15) : r.range(8, 10), d = barn ? r.range(7, 8.5) : r.range(5.5, 6.5)
+      if (!B.free(x, z, Math.hypot(w, d) / 2 + 2)) continue
+      n++
+      if (barn) B.add({ kind: 'barn', x, z, w, d, h: r.range(5, 6.5), a: r() * 3, wall: 0xffffff, roof: r.pick([0x3f4446, 0x5d6468]), rh: d * .62 })
+      else B.add({ kind: 'red', x, z, w, d, h: r.range(4, 4.8), a: r() * 3, wall: 0xffffff, roof: 0x2f2b2a })
     }
   }
   // lonely farms in the countryside

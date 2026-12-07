@@ -11,7 +11,7 @@ import {
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
-  MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded,
+  MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt,
 } from './game.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setSound } from './sound.js'
@@ -72,6 +72,10 @@ const MSG = {
   p_varme: 'Simhallen i Borgå håller 31 grader. Tack, servrar.',
   p_styrelse: 'Hela fullmäktige sitter nu i Googols styrelse. Mötena hålls på samma ställe.',
   p_lobby: 'Googols lobbyist flyttar in i stadshuset. Hon har egen nyckel.',
+  p_krep1: 'Kreppelby Tower reser sig över åkrarna vid Jackarbyvägen. Korna i Kreppelby har fått hiss.',
+  p_krep2: 'Jackarby Trade Center invigs. Två torn, en parkeringsplats och ett lågt tak av moln.',
+  p_krep3: 'Kreppelby Heights står klart. Lägenheterna på översta våningen ser ända till Kotka, och E18.',
+  p_krep4: 'Burj Kreppelby är Nordens högsta hus. Kreppelby är officiellt en metropol. Borgå är förort nu.',
   p_gem: 'GEM-1 startar. Bengt ber den först fixa gem till kansliet: ”Så många som möjligt, tack.”',
 }
 const GEM_MSG = {
@@ -322,7 +326,7 @@ const worldState = () => ({
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
-  ang: S.ang, animate: booted, blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed,
+  ang: S.ang, animate: booted, krep: krepBuilt(S), blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed,
   gem: S.gemOn ? S.stage : null, end: endState,
 })
 const drawWorld = () => { if (world) world.sync(worldState()) }
@@ -351,6 +355,7 @@ function tip(kind, h) {
     case 'swim': return '<b>Simhallen</b>31 grader, uppvärmd av servrarna'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
     case 'kungsporten': return '<b>Kungsporten</b>Kuninkaanportti, köpcentret vid E18. Korven till dina korvfester kommer härifrån'
+    case 'krep': return `<b>Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((1.1 ** krepBuilt(S) - 1) * 100)} %`
     case 'borgaSt': return '<b>Borgå station</b>Östbanan mot Helsingfors och Kotka'
     case 'airport': return '<b>Helsingfors-Tjusterby flygplats</b>Du byggde den. Grattis.'
     default: return null
@@ -654,6 +659,8 @@ function paperDot() {
   $('#pdot').hidden = S.paper.read >= S.paper.no
 }
 const MOODNUM = { nöjd: 80, avvaktande: 45, sur: 10 }
+// a Hammarsbo, from under the water: blue, round-mouthed, with bubbles
+const UNDER_FACE = `<span title="Hammarsbo"><svg viewBox="-7 -11 14 18" aria-hidden="true"><circle r="6.3" fill="#8fc3d6" stroke="#1d5268" stroke-width=".8"/><circle cx="-2.2" cy="-1.4" r=".9" fill="#1d5268"/><circle cx="2.2" cy="-1.4" r=".9" fill="#1d5268"/><circle cx="0" cy="2.6" r="1.3" fill="none" stroke="#1d5268" stroke-width="1"/><circle cx="2.6" cy="-8" r="1" fill="none" stroke="#2c86a0" stroke-width=".6"/><circle cx="4.4" cy="-10" r=".7" fill="none" stroke="#2c86a0" stroke-width=".5"/><circle cx="1.4" cy="-10.3" r=".5" fill="none" stroke="#2c86a0" stroke-width=".5"/></svg></span>`
 const stop = t => /[.!?]$/.test(t) ? t : `${t}.`
 function paperHTML(ed, i, n) {
   const q = ed.quote
@@ -668,7 +675,7 @@ function paperHTML(ed, i, n) {
       <section><h3>Nyheter</h3>${ed.items.length ? `<ul>${ed.items.map(x => `<li><b>${stop(x.h)}</b> ${x.t}</li>`).join('')}</ul>` : '<p class="none">Inga fler nyheter.</p>'}<p class="poll">${ed.poll}</p></section>
       <section><h3>Insändare</h3>${ed.letters.map(l => `<blockquote><p>${l.t}</p><cite>${l.s}</cite>${l.reply ? `<em>${l.reply}</em>` : ''}</blockquote>`).join('')}</section>
     </div>
-    <figure class="pq${q.gone ? ' gone' : ''}">${q.gone ? '' : face(MOODNUM[q.mood], q.who)}<blockquote>”${q.text}”</blockquote><figcaption>${q.who}, fullmäktige</figcaption></figure>
+    <figure class="pq${q.gone ? ' gone' : ''}${q.under ? ' under' : ''}">${q.gone ? '' : q.under ? UNDER_FACE : face(MOODNUM[q.mood], q.who)}<blockquote>”${q.text}”</blockquote><figcaption>${q.who}, ${q.role || 'fullmäktige'}</figcaption></figure>
     <aside class="pad"><b>${stop(ed.ad.h)}</b> ${ed.ad.t}</aside>
     <p class="wx">Väder: ${ed.weather}</p>
     <div class="pnav"><button class="btn ghost" id="pprev" type="button"${i ? '' : ' disabled'}>‹ Äldre</button><button class="btn" id="pclose" type="button">Stäng</button><button class="btn ghost" id="pnext" type="button"${i < n - 1 ? '' : ' disabled'}>Nyare ›</button></div>
@@ -682,7 +689,7 @@ function showPaper(i = S.paper.list.length - 1) {
   $('#ov').innerHTML = paperHTML(ed, paperAt, list.length)
   $('#ov').hidden = false
   S.paper.read = Math.max(S.paper.read, ed.no); paperDot()
-  $('#pclose').focus()
+  $('#pclose').focus({ preventScroll: true })
 }
 function closePaper() { paperAt = null; $('#ov').hidden = true }
 $('#vpaper').addEventListener('click', () => showPaper())
@@ -708,7 +715,15 @@ setInterval(() => {
   if (S.ang >= BLOCKADE && !warned && !councilOn(S)) { warned = true; note(S.paper, 'flags', 'blockad'); sfx('honk'); news('Byborna blockerar E18 med traktorer och pulla! Lastbilarna står i kö.'); drawWorld() }
   if (S.ang < BLOCKADE - 10) warned = false
   // the sea rises in Hammars (the Googol route)
-  if (flooded(S) && !S.floodSeen) { S.floodSeen = true; note(S.paper, 'flags', 'flood'); sfx('flood'); news(FLOOD); afterChange(); setTimeout(() => extraEdition(s => s.flags.includes('flood')), 9000) }
+  if (flooded(S) && !S.floodSeen) {
+    S.floodSeen = true; note(S.paper, 'flags', 'flood'); sfx('flood'); news(FLOOD); afterChange()
+    // once the water has risen, an extra edition fills the screen over the drowned village
+    setTimeout(() => {
+      if (!S.paper.since.flags.includes('flood') || S.won || S.lost || S.jailed) return
+      newEdition(true)
+      if ($('#ov').hidden) showPaper()
+    }, reduce || !world ? 800 : 16000)
+  }
   if (councilOn(S) && !wasCouncil) { wasCouncil = true; note(S.paper, 'flags', 'election'); news(ELECTION); afterChange(); setTimeout(() => extraEdition(s => s.flags.includes('election')), 6000) }
   if (blocked(S) && !boycott) { boycott = true; note(S.paper, 'flags', 'boycott'); news(BOYCOTT) }
   if (!S.won && !S.lost && !S.jailed && S.t >= S.paper.next) newEdition(false)

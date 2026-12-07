@@ -19,7 +19,7 @@ const B = Object.fromEntries(BUILD.map(b => [b.id, b]))
 // fx: mul = income multiplier per building, click = click multiplier, ang = anger change,
 // clickPct = each click also gives this share of income, infl = influence now, kuvert = influence per envelope,
 // lobby = influence per second per data centre, mood = council mood now, moodRate = council mood per second,
-// susp = Borgåbladet's suspicion now (see the journalist below).
+// susp = Borgåbladet's suspicion now (see the journalist below), all = multiplier on all income (Kreppelby).
 // ang is the villagers' anger before the fork and lowers the council's mood after it (see ANGER_TO_MOOD).
 // The panel appends the ang and mood effects to the description, so d leaves them out.
 const G = S => S.route === 'googol', O = S => S.route === 'ostbanan'
@@ -34,6 +34,12 @@ export const PROJECTS = [
   { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 10, fx: { mul: ['traktor', 3] } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 4, fx: { mul: ['buss', 2], ang: -10 } },
+
+  // the side quest, on either route: Kreppelby becomes a metropolis, one skyscraper at a time
+  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: 'Kreppelbys första skyskrapa, 22 våningar vid Jackarbyvägen. All inkomst +10 %', m: 15000, when: S => !!S.done.p_buss && S.earned >= 20000, fx: { all: 1.1, ang: 3 } },
+  { id: 'p_krep2', krep: 2, n: 'Jackarby Trade Center', d: 'Två torn, ett för varje fil på Jackarbyvägen. All inkomst +10 %', m: 90000, when: S => !!S.done.p_krep1, fx: { all: 1.1, ang: 3 } },
+  { id: 'p_krep3', krep: 3, n: 'Kreppelby Heights', d: 'Lyxlägenheter med utsikt över E18. All inkomst +10 %', m: 600000, when: S => !!S.done.p_krep2, fx: { all: 1.1, ang: 3 } },
+  { id: 'p_krep4', krep: 4, n: 'Burj Kreppelby', d: 'Nordens högsta hus. Kreppelby blir metropol. All inkomst +10 %', m: 4e6, when: S => !!S.done.p_krep3, fx: { all: 1.1, ang: 5 } },
 
   { id: 'p_nattbuss', n: 'Nattbuss från Borgå', d: 'Bussar ger dubbelt', m: 45000, when: S => S.own.buss >= 8, fx: { mul: ['buss', 2], ang: 5 } },
 
@@ -158,7 +164,10 @@ export const incomeFactor = S => councilOn(S) ? 1 - Math.max(0, 50 - moodAvg(S))
 // both routes take about 45 minutes; clicks are not
 export const SPEED = 0.7
 export const unitRate = (S, id) => B[id].rate * mulFor(S, id) * SPEED
-export const rate = S => S.gemOn ? 0 : BUILD.reduce((a, b) => a + S.own[b.id] * unitRate(S, b.id), 0) * incomeFactor(S)
+export const allMul = S => fx(S, 'all').reduce((a, b) => a * b, 1)
+// Kreppelby's skyscrapers built so far (0-4)
+export const krepBuilt = S => PROJECTS.filter(p => p.krep && S.done[p.id]).length
+export const rate = S => S.gemOn ? 0 : BUILD.reduce((a, b) => a + S.own[b.id] * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S)
 export function clickValue(S) {
   if (S.gemOn) return gemClick(S)
   let v = S.done.p_press ? 2 : 1

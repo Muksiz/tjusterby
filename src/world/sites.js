@@ -1,9 +1,9 @@
 // Things that appear as the game goes on: data centres, the airport, Tjusterby C, the depot,
 // the hockey rink, the swimming hall, bus stops, protesters, sausage parties, envelopes, golden bales.
 import * as THREE from 'three'
-import { AIR } from '../data.js'
+import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
-import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided } from './kit.js'
+import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
 import { DC_SPOTS, SITES, fromRunway } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
@@ -184,6 +184,46 @@ function excavator() {
     part(box(5, 1.2, 3.4), 0x2b2b2b), part(box(4.2, 2.2, 3), 0xf2b630, { y: 1.2 }), part(box(1.8, 1.8, 1.6), 0x9fd3ea, { x: 1.1, y: 3.4, z: .6 }),
     part(box(5, .6, .6), 0xf2b630, { x: 4, y: 4.2, rz: .5 }), part(box(4, .5, .5), 0xf2b630, { x: 7.4, y: 3.2, rz: -1 }), part(box(1.4, 1.2, 1.6), 0x444444, { x: 8.4, y: .6 }),
   ]))
+}
+
+// ---------- Kreppelby's skyscrapers (the side quest) ----------
+// glass that lights up at night (registered with the day cycle through NIGHT_MATS)
+const towerGlass = new THREE.MeshStandardMaterial({ color: 0x7fa6c2, metalness: .45, roughness: .18, emissive: 0xffd58a, emissiveIntensity: 0 })
+NIGHT_MATS.push([towerGlass, 0, .55])
+// a block of glass with white floor bands every 3.2 units, standing on y = 0 at (x, z)
+function slab(w, d, h, { x = 0, y = 0, z = 0, band = 0xf2f2ee } = {}) {
+  const parts = [part(box(w + .3, .6, d + .3), band, { x, y, z })]
+  for (let f = 3.2; f < h - .5; f += 3.2) parts.push(part(box(w + .2, .35, d + .2), band, { x, y: y + f, z }))
+  parts.push(part(box(w + .5, .8, d + .5), band, { x, y: y + h, z }))
+  return parts
+}
+const glass = (w, d, h, x = 0, z = 0, y = 0) => { const m = new THREE.Mesh(box(w, h, d), towerGlass); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m }
+function towerModel(k) {
+  const g = new THREE.Group(), lamp = h => { const l = new THREE.Mesh(new THREE.BoxGeometry(.8, .8, .8), MAT.red); l.position.y = h; g.add(l) }
+  if (k === 0) {
+    // Kreppelby Tower: a plain glass box, 22 floors
+    g.add(glass(9, 9, 70), mesh(merge([...slab(9, 9, 70), part(box(4, 3, 4), 0x9aa3a8, { y: 70.8 })])))
+    lamp(74.5)
+  } else if (k === 1) {
+    // Jackarby Trade Center: two towers
+    for (const x of [-6.5, 6.5]) g.add(glass(8, 8, 84, x), mesh(merge(slab(8, 8, 84, { x }))))
+    g.add(mesh(merge([part(box(.3, 9, .3), 0x777777, { x: -6.5, y: 84.8 })])))
+    lamp(93.6)
+  } else if (k === 2) {
+    // Kreppelby Heights: stepped, with a golden crown
+    g.add(glass(12, 10, 52), glass(9, 8, 26, 0, 0, 52), mesh(merge([...slab(12, 10, 52, { band: 0xe9dcc4 }), ...slab(9, 8, 26, { y: 52, band: 0xe9dcc4 }), part(cone(4.6, 9, 4), 0xe4b45c, { y: 78.8, ry: Math.PI / 4 })])))
+    lamp(88.5)
+  } else {
+    // Burj Kreppelby: tapering tiers and a spire, the tallest thing on the board
+    const tiers = [[13, 40], [10, 34], [7.5, 28], [5, 20], [3, 14]]
+    let y = 0
+    const parts = []
+    for (const [w, h] of tiers) { g.add(glass(w, w, h, 0, 0, y)); parts.push(...slab(w, w, h, { y })); y += h }
+    parts.push(part(cyl(.25, 1, 26, 8), 0xdfe4e6, { y }))
+    g.add(mesh(merge(parts)))
+    lamp(y + 26.5)
+  }
+  return g
 }
 
 // ---------- stations on Östbanan (Tjusterby C, Borgå) ----------
@@ -499,6 +539,51 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   police.visible = false
   scene.add(police)
 
+  // Kreppelby: four skyscrapers, built one at a time with a crane and dust, like the airport
+  const [kx, kz] = KREPPELBY, ky = L.height(kx, kz)
+  const KSPOTS = [[-13, 9], [9, 12], [-10, -12], [11, -9]]
+  const towers = KSPOTS.map(([dx, dz], k) => {
+    const t = towerModel(k)
+    t.position.set(kx + dx, ky - .3, kz + dz); t.rotation.y = .35
+    // a diorama skyscraper: tall next to the farms, not taller than the board is wide
+    t.scale.setScalar(.6); t.userData.s = .6
+    t.visible = false
+    scene.add(t)
+    return t
+  })
+  const kcrane = crane()
+  kcrane.scale.setScalar(1.9)
+  kcrane.visible = false
+  scene.add(kcrane)
+  let krepShown = 0, krepBuild = null
+  function setKrep(n, animate, reduce) {
+    if (n < krepShown || !animate) {
+      towers.forEach((t, i) => { t.visible = i < n; t.scale.y = t.userData.s })
+      krepShown = n; krepBuild = null; kcrane.visible = false
+      return
+    }
+    if (n > krepShown && !krepBuild) {
+      const i = krepShown, t = towers[i]
+      t.visible = true; t.scale.y = .001
+      kcrane.position.set(t.position.x + 9, ky, t.position.z - 7); kcrane.visible = true
+      krepBuild = { i, t: 0, dur: reduce ? .3 : 8 }
+    }
+  }
+  let krepWant = 0
+  function updateKrep(t, dt, reduce) {
+    if (!krepBuild) { if (krepWant > krepShown) setKrep(krepWant, true, reduce); return }
+    const b = krepBuild, tw = towers[b.i]
+    b.t += dt
+    const p = Math.min(1, b.t / b.dur)
+    tw.scale.y = Math.max(.001, smooth(0, 1, p) * tw.userData.s)
+    kcrane.userData.jib.rotation.y = t * .5
+    if (!reduce && Math.random() < dt * 12) emit.puff(tw.position.x + (Math.random() - .5) * 14, ky + 1, tw.position.z + (Math.random() - .5) * 14, { color: 0xa88a62, size: 5, grow: 12, life: 2, rise: 2, drift: 3 })
+    if (p >= 1) {
+      krepShown = b.i + 1; krepBuild = null; kcrane.visible = false
+      if (!reduce) emit.burst(tw.position.x, ky + 20, tw.position.z, 40, { color: 0xffd35a, size: 2, grow: 1, life: 1.4, rise: 8, speed: 16, bright: true, alpha: 1 })
+    }
+  }
+
   // sausage party
   const party = new THREE.Group()
   party.add(mesh(merge([
@@ -533,6 +618,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   }
 
   return {
+    towers, kreppelby: KREPPELBY,
     risers, dcs, depotObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
@@ -554,6 +640,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       // 3 tractors at the start of the blockade, one more for every 10 % of anger above it, up to 8
       blockWant = S.blockade ? Math.min(blockers.length, 3 + Math.floor(Math.max(0, S.ang - 30) / 10)) : 0
       police.visible = !!S.police
+      krepWant = S.krep || 0
+      if (!S.animate || krepWant < krepShown) setKrep(krepWant, false)
       W.ready = true
     },
     // airport build animation; resolves when finished
@@ -600,6 +688,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     update(t, dt, night, still) {
       updateRisers(risers, dt)
       updateBlock(t, dt, still)
+      updateKrep(t, dt, still)
       if (police.visible) blueMat.emissiveIntensity = Math.sin(t * 12) > 0 ? 3 : .2
       for (const p of crowd) if (extras.visible && !still) p.position.y = groundY(p.position.x, p.position.z) + Math.max(0, Math.sin(t * 5 + p.id)) * .5
       for (const d of dcs) for (const f of d.userData.fans) f.rotation.y += dt * 9

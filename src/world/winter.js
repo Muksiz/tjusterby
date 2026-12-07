@@ -7,7 +7,7 @@ import { lerp } from './geo.js'
 
 const uSnow = { value: 0 }
 // Snäckviken: a little bay where it is always winter, whatever the season switch says (x, z, radius)
-export const SNACKVIKEN = [766, 700, 46]
+export const SNACKVIKEN = [716, 672, 46]
 const uSpot = { value: new THREE.Vector3(...SNACKVIKEN) }
 
 // declared in the fragment shader; GEM_ON comes from gemify, which runs after snowify, so paperclips stay bare

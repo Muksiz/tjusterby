@@ -1,9 +1,9 @@
 // The shape of the land: distance fields, heights, fields and sites. No three.js here.
-import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS } from '../data.js'
+import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY } from '../data.js'
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings } from './geo.js'
 
 // ---------- sites (map units) ----------
-export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [775, 105, -.1], [930, 250, .4], [780, 420, -.3]]
+export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
 // TJ: the middle of Tjusterby (bales, tractors, press beacons)
 export const TJ = [296, 204]
 export const SITES = {
@@ -131,6 +131,8 @@ export function buildLand() {
   for (const [x, z] of DC_SPOTS) addPad(x, z, 22, 24)
   for (const k of ['station', 'borgaSt', 'depot', 'rink', 'party', 'swim']) addPad(...SITES[k], 16, 18)
   addPad(...SITES.kungsporten, 23, 10)
+  // Kreppelby's skyscrapers
+  addPad(...KREPPELBY, 24, 14)
   let airH = 0, airN = 0
   for (let u = -AIR.len / 2; u <= AIR.len / 2; u += 10) for (let v = -80; v <= 25; v += 10) { const [x, z] = fromRunway(u, v); airH += raw(x, z); airN++ }
   airH /= airN
@@ -186,7 +188,7 @@ export function buildLand() {
     return h
   }
   const isWater = (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6
-  const builtUp = (x, z) => inPoly(x, z, BORGA) || inPoly(x, z, REF) || (x > TJ[0] - 50 && x < TJ[0] + 40 && z > TJ[1] - 54 && z < TJ[1] + 36)
+  const builtUp = (x, z) => Math.hypot(x - KREPPELBY[0], z - KREPPELBY[1]) < 30 || inPoly(x, z, BORGA) || inPoly(x, z, REF) || (x > TJ[0] - 50 && x < TJ[0] + 40 && z > TJ[1] - 54 && z < TJ[1] + 36)
   const nearSite = (x, z, pad = 0) => {
     if (airW(x, z) > .02) return true
     for (const p of pads) if (Math.hypot(x - p.x, z - p.z) < p.r + 6 + pad) return true

@@ -294,3 +294,7 @@ body.gem .mapbox{background:#1b2026}
 .byline{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#5a6a62;margin:-4px 0 12px}
 .paper.jail .cols ul{padding-left:16px}
 .paper.jail .cols li{margin-bottom:6px}
+
+/* Borgåbladet: a word from under the water in Hammars */
+.pq.under{background:#d7ebf1}
+.pq.under blockquote{font-style:italic;color:#1d5268}

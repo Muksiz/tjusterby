@@ -16,6 +16,8 @@ her closer, and when she has the whole story the paper runs it: the villagers ra
 election the whole council turns on you. A full-page ad in Borgåbladet calms her editor down.
 A third exposé is one too many: the prosecutor has read the paper too, and Borgåbladet's last extra
 edition shows the hay king behind bars in Kervo prison, with his hay bale for a pillow.
+On either road there is a side quest: turn Kreppelby, out on Jackarbyvägen, into a metropolis with four
+skyscrapers, built one at a time, each worth 10 % more income.
 When the villagers get angry enough (30 %), they drive their tractors onto the E18 and block it, and
 the trucks and cars queue up on both sides. Either road takes about 45 minutes to finish.
 
@@ -33,7 +35,8 @@ Once the buses run, the game forks, and you can only pick one road:
   the council has to approve every one, so you need a lot of influence: envelopes, a golf trip to
   Marbella, a sauna night, board seats at Googol, a lobbyist in the town hall, a paid re-election.
   Googol promises to "fix the airport later". Ten data centres in, the climate warms and the sea rises, but
-only in Hammars. Then Googol switches on its AI, GEM-1, and a council member asks it to make sure the
+only in Hammars: the village sinks, and Borgåbladet's extra edition ("Hammars sjönk") has a word from a
+Hammarsbo under the water. Then Googol switches on its AI, GEM-1, and a council member asks it to make sure the
   office never runs out of paperclips ("gem"). What follows is a paperclip maximizer: your money
   becomes paperclips, the panel stops taking orders, GEM-1 builds its own data centres and carries
   out its plans whether you approve them or not, and the "pull the plug" button only gets polite
@@ -89,7 +92,7 @@ build makes no external requests.
 - `src/main.js` – UI: panel, clicker, news ticker, Borgåbladet, save/load, both endings; loads the 3D world lazily
 - `src/sound.js` – sound effects and ambience, synthesised with the Web Audio API (no audio files)
 - `src/paper.js` – Borgåbladet: its copy, and how an edition is put together from what happened (no DOM)
-- `src/data.js` – map geography and labels (map units are world units: x east, y south): the hand-placed parts (Östbanan, the airport, labels) and the road selection
+- `src/data.js` – map geography and labels (map units are world units: x east, y south): the hand-placed parts (Östbanan, the airport, labels, Jackarbyvägen, Kreppelby, the farms along Borgnäsvägen) and the road selection
 - `src/mapdata.js` – generated from OpenStreetMap by `scripts/osm-import.py`: coast, islands and lakes, farmland, the Borgå and Sköldvik areas, Borgå å and Svartsån, the main roads
 - `src/world/` – the three.js diorama
   - `index.js` – renderer, lights and day cycle, camera controls, picking, the API used by `main.js`
@@ -101,7 +104,7 @@ build makes no external requests.
   - `vehicles.js` – vehicle models and their movement (shuttles, train timetable, plane circuit)
   - `sites.js` – data centres, airport, station, depot, rink, swimming hall, protesters, parties, envelopes
   - `winter.js` – the summer/winter switch: a shader patch that puts snow on everything facing up, sea ice, falling snow; and Snäckviken's everlasting winter
-  - `flood.js` – the sea rising in Hammars on the Googol route: a dome of water over the village
+  - `flood.js` – Hammars sinking on the Googol route: the ground drops below the sea, and what stands on it goes with it
   - `gem.js` – the bad ending: a shader patch that turns materials into paperclips inside a growing front, loose 3D paperclips, the giant one
   - `particles.js`, `overlay.js`, `kit.js` – smoke and dust, HTML labels and pops, modelling helpers
 - `src/style.css` – styles

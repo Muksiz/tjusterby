@@ -277,7 +277,7 @@ export function buildTerrain(L, scene, extras, quality) {
   scene.add(table)
 
   return {
-    terrain, water,
+    terrain, water, groundCanvas, groundTex, texScale: PX,
     update(t) { wn.offset.set(t * .006, t * .0035) },
   }
 }

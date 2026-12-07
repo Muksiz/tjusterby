@@ -289,6 +289,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
   cars.forEach((c, i) => carMesh.setColorAt(i, new THREE.Color(r.pick(palette))))
   carMesh.castShadow = true
+  // these move every frame: nothing else (the flood in Hammars) should touch their instances
+  carMesh.userData.dynamic = carLampF.userData.dynamic = carLampR.userData.dynamic = true
   root.add(carMesh, carLampF, carLampR)
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   // share: how many of the cars are out (1 by day, fewer at night). A car only comes or goes where nobody sees it:

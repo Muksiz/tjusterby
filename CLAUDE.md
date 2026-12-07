@@ -41,7 +41,9 @@ Three layers, with data flowing one way:
      lower it, and at 100 `exposeDue` runs the exposé (anger, or every councillor's mood). The third
      exposé (`EXPOSE_JAIL`) sets `S.jailed`: the prison ending, and nothing ticks after it.
    - `BLOCKADE`: anger at which the villagers' tractors block the E18 on the map (traffic queues via
-     `vehicles.setGate`). `flooded(S)`: on the Googol route from `FLOOD_DC` data centres the sea rises in Hammars.
+     `vehicles.setGate`). `flooded(S)`: on the Googol route from `FLOOD_DC` data centres Hammars sinks.
+   - Kreppelby (`p_krep1`–`p_krep4`, `krepBuilt`): the side quest; `fx.all` multiplies all income (`allMul`).
+   - Jackarbyvägen (`JACKARBY` in `data.js`) is not in the OSM extract: it was traced by hand from a map.
    - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with
      `note(S.paper, …)` as they happen and calls `publish()` every few minutes (and for extra editions);
      `publish` turns `S.paper.since` and the state into an edition object, which `main.js` draws.

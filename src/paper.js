@@ -34,6 +34,10 @@ const PROJ = {
   p_plog: ['Kommunen betalar för plogning', 'Kommunen har tecknat plogavtal för E18. Det har inte snöat, men avtalet gäller ”för säkerhets skull”.'],
   p_nattbuss: ['Nattbussen går halv tre', 'Borgås nattliv har nått Tjusterby. Det består av en buss och fyra sångare.'],
   p_ostbanan: ['Östbanan blir av!', 'Efter femtio års utredningar ska järnvägen från Helsingfors gå genom Tjusterby. Utredarna är förvånade.'],
+  p_krep1: ['Kreppelby får en skyskrapa', 'Kreppelby Tower, 22 våningar, står klart vid Jackarbyvägen. Hissen går till översta våningen, där det finns utsikt över ännu fler åkrar.'],
+  p_krep2: ['Jackarby Trade Center invigt', 'Kreppelby har nu två skyskrapor till. Bönderna i Jackarby har fått sin första trafikstockning.'],
+  p_krep3: ['Kreppelby Heights klart', 'Lägenheterna i Kreppelby Heights såldes slut på en dag, de flesta till folk från Borgå som vill flytta till stan.'],
+  p_krep4: ['KREPPELBY ÄR EN METROPOL', 'Burj Kreppelby är Nordens högsta hus. Borgå stad meddelar att den numera räknar sig som en förort till Kreppelby.'],
   p_googol: ['Googol flyttar in i granskogen', 'Teknikjätten ska bygga datacenter i Tjusterby, och fullmäktige ska godkänna vart och ett. ”Flygplatsen fixar vi sen”, säger Googols talesperson.'],
   p_pendel: ['Pendeltåg var tionde minut', 'Helsingforsarna har upptäckt Tjusterby. De frågar var caféet ligger. Det finns inget café.'],
   p_arskort: ['Fullmäktige åker gratis i första klass', 'Hela fullmäktige har fått årskort på Östbanan. Ulf åker till Helsingfors varje dag för kaffets skull.'],
@@ -67,7 +71,7 @@ const FLAG = {
   boycott: ['Fullmäktige bojkottar hökungen', 'Ingen i stadshuset svarar i telefon. Greta har bytt lås, och Ulf låtsas vara sin egen telefonsvarare.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
-  flood: ['Havet stiger, men bara i Hammars', 'Datacentren har värmt upp klimatet och havsytan har stigit med flera meter. Forskarna kan inte förklara varför det bara gäller Hammars. Gammelbacka, tvåhundra meter bort, har torra fötter.'],
+  flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup. Gammelbacka, tvåhundra meter bort, har torra fötter. Googol säger att det inte har något med datacentren att göra.'],
   trial: ['Åklagaren läser Borgåbladet', 'Efter två avslöjanden har åklagaren inlett en förundersökning om kuverten. ”Ett avslöjande till, så har jag allt jag behöver”, säger hon till Borgåbladet.'],
   expose: ['AVSLÖJAT: Kuverten i stadshuset', 'Borgåbladet kan i dag visa hur bruna kuvert har bytt ägare i stadshusets korridorer. Kvittona finns. Fullmäktige vill inte kommentera, men Rauno har redan gjort det, på Wärdshuset.'],
 }
@@ -201,8 +205,9 @@ export function publish(S, P, extra = false) {
     ...Object.keys(s.buy).filter(k => FIRST[k] && S.own[k] === s.buy[k]).map(k => FIRST[k]),
   ]
   // the fork and GEM-1's start lead the paper whatever else happened
-  const lead = ['p_gem', 'p_ostbanan', 'p_googol'].find(id => s.proj.includes(id))
-  const main = lead ? PROJ[lead] : stories[0]
+  const lead = ['p_gem', 'p_ostbanan', 'p_googol', 'p_krep4'].find(id => s.proj.includes(id))
+  // Hammars sinking leads whatever else happened
+  const main = s.flags.includes('flood') ? FLAG.flood : lead ? PROJ[lead] : stories[0]
   let head, text
   if (main) [head, text] = main
   else { const q = pick(QUIET.filter(q => q.when(S))); head = q.h; text = q.t(S) }
@@ -235,6 +240,7 @@ export function publish(S, P, extra = false) {
   const i = P.no % POLITICIANS.length
   let quote
   if (gemTook) quote = { who: POLITICIANS[i], mood: 'avvaktande', text: 'Fullmäktige kunde inte nås för en kommentar.', gone: true }
+  else if (s.flags.includes('flood')) quote = { who: 'Hammarsbo', role: 'under ytan', mood: 'sur', text: 'Blubb blubb blubb.', under: true }
   else if (S.gemOn) quote = { who: POLITICIANS[i], mood: 'nöjd', text: 'GEM-1 har ordnat gem till kansliet. Vi är mycket nöjda. Lådorna räcker inte till.' }
   else if (councilOn(S)) { const m = moodClass(S.cm[i]); quote = { who: POLITICIANS[i], mood: m, text: pick(QUOTES[m]) } }
   else { const m = s.kuvert ? 'nöjd' : S.ang >= 50 ? 'sur' : 'avvaktande'; quote = { who: POLITICIANS[i], mood: m, text: pick(PRE_QUOTES[m]) } }

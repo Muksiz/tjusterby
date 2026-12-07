@@ -12,11 +12,20 @@ export const RIVER_DEFS = [
 export const E18 = OSM_ROADS.e18
 // r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, r2: Sköldvik road (148),
 // r3: Pellingevägen, r4: Lovisavägen, r5: Kungsvägen Tjusterby–Borgå, r6: Mäntsälävägen,
-// r7: Tolkisvägen, r8: Emsalövägen
+// r7: Tolkisvägen, r8: Emsalövägen, r9: Borgnäsvägen (Kungsvägen on west of Tjusterby, past Hindhår),
+// r10: Jackarbyvägen (road 1571, from Borgå east past Kreppelby and Jackarby)
+// Jackarbyvägen is not in the OpenStreetMap extract: traced from a map, so it is approximate
+export const JACKARBY = [[686, 74], [712, 64], [740, 62], [772, 74], [790, 96], [800, 120], [816, 133], [840, 138], [864, 135], [882, 121],
+  [896, 100], [906, 78], [914, 56], [924, 36], [936, 16], [952, 2], [968, -8], [982, -12], [1000, -12], [1018, -11], [1042, -8], [1066, -6], [1092, -2], [1116, 2], [1140, 5]]
 export const ROADS = [
   OSM_ROADS.r0, OSM_ROADS.r1, OSM_ROADS.r2, OSM_ROADS.r3, OSM_ROADS.r4,
   OSM_ROADS.r5.filter(([x]) => x > 330), OSM_ROADS.r6, OSM_ROADS.r7, OSM_ROADS.r8,
+  OSM_ROADS.r5.filter(([x]) => x <= 333), JACKARBY,
 ]
+// Kreppelby, by Jackarbyvägen: where the skyscrapers of the metropolis go (the side quest)
+export const KREPPELBY = [972, -42]
+// farms along Borgnäsvägen between Tjusterby and Hindhår, and west of Hindhår
+export const HAMLETS = [[242, 120], [214, 70], [122, 120], [80, 92]]
 // Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, on to Kotka
 export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 232], [470, 222],
   [520, 206], [566, 186], [610, 170], [650, 162], [700, 158], [760, 150], [830, 146], [890, 160], [950, 163], [1010, 162], [1065, 163], [1135, 166]]
@@ -38,7 +47,8 @@ export const LABELS = [
   ['Kungsporten', 452, 146, 'part', 'middle'],
   ['Vårberga', 714, 142, 'part', 'middle'],
   // always winter here (see SNACKVIKEN in world/winter.js)
-  ['Snäckviken', 766, 724, 'part', 'middle'],
+  ['Snäckviken', 716, 694, 'part', 'middle'],
+  ['Kreppelby', 1000, -24, 'part', 'middle'],
   ['Kråkö', 640, 350, 'isl', 'middle'], ['Svinö', 636, 262, 'isl', 'middle'], ['Emsalö', 480, 560, 'isl', 'middle'],
   ['Borgåfjärden', 600, 620, 'sea', 'middle'], ['Finska viken', 760, 850, 'sea', 'middle'],
   ['← Helsingfors 50 km', -72, 222, 'dir', 'start'], ['Kotka 80 km →', 1112, 150, 'dir', 'end'],
