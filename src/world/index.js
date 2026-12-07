@@ -220,7 +220,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   let hover = null, mouse = null, down = null
-  const pickables = () => [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.depotObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.airport.done, towns.kungsObj].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.airport.done, towns.kungsObj].filter(o => o && o.visible !== false)
   function pick(x, y) {
     const r = renderer.domElement.getBoundingClientRect()
     ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
@@ -305,7 +305,7 @@ export async function createWorld(container, hooks, opts = {}) {
     state.station = G.station
     sites.sync({
       dc: G.dc, railProgress: state.railP, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: G.station && state.railP >= 1,
-      depot: G.depot, rink: G.rink, swim: G.swim, busStops: G.busStops, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, animate: G.animate,
+      depot: G.depot, rink: G.rink, swim: G.swim, busStops: G.busStops, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
     })
     // the sea rises in Hammars; the first time, the camera goes to have a look
     if (!!G.flood !== flood.on) {
@@ -324,6 +324,8 @@ export async function createWorld(container, hooks, opts = {}) {
       else overlay.unlabel('krepbig')
     }
     state.krep = G.krep || 0
+    if (G.hq && !state.hq && G.animate && !reduce) flyTo(view(KREPPELBY[0], KREPPELBY[1], 200, .9, 0), 2.4)
+    state.hq = !!G.hq
     if (G.air === 'done' && state.air !== 'done') { sites.setAirport(2); vehicles.plane.show(true); overlay.label('air', 'Helsingfors-Tjusterby flygplats', AIR.x, AIR.y - 70, 'big') }
     if (!G.air && state.air) { sites.setAirport(0); vehicles.plane.show(false) }
     state.air = G.air
@@ -478,7 +480,7 @@ export async function createWorld(container, hooks, opts = {}) {
         p_lastbil: SITES.depot, p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station, p_arskort: SITES.station,
         p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
-        p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall,
+        p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall, p_hk: KREPPELBY,
       }[id]
       if (at) sites.beacon(at[0], at[1])
     },

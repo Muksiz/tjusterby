@@ -72,6 +72,7 @@ const MSG = {
   p_varme: 'Simhallen i Borgå håller 31 grader. Tack, servrar.',
   p_styrelse: 'Hela fullmäktige sitter nu i Googols styrelse. Mötena hålls på samma ställe.',
   p_lobby: 'Googols lobbyist flyttar in i stadshuset. Hon har egen nyckel.',
+  p_hk: 'Tjusterby Hö flyttar huvudkontoret till Kreppelby. Grannarna undrar varför ett höföretag behöver glasfasad.',
   p_krep1: 'Kreppelby Tower reser sig över åkrarna vid Jackarbyvägen. Korna i Kreppelby har fått hiss.',
   p_krep2: 'Jackarby Trade Center invigs. Två torn, en parkeringsplats och ett lågt tak av moln.',
   p_krep3: 'Kreppelby Heights står klart. Lägenheterna på översta våningen ser ända till Kotka, och E18.',
@@ -326,7 +327,7 @@ const worldState = () => ({
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
-  ang: S.ang, animate: booted, krep: krepBuilt(S), blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed,
+  ang: S.ang, animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk, blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed,
   gem: S.gemOn ? S.stage : null, end: endState,
 })
 const drawWorld = () => { if (world) world.sync(worldState()) }
@@ -355,6 +356,7 @@ function tip(kind, h) {
     case 'swim': return '<b>Simhallen</b>31 grader, uppvärmd av servrarna'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
     case 'kungsporten': return '<b>Kungsporten</b>Kuninkaanportti, köpcentret vid E18. Korven till dina korvfester kommer härifrån'
+    case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby. Glasfasad, höbal i receptionen'
     case 'krep': return `<b>Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((1.1 ** krepBuilt(S) - 1) * 100)} %`
     case 'borgaSt': return '<b>Borgå station</b>Östbanan mot Helsingfors och Kotka'
     case 'airport': return '<b>Helsingfors-Tjusterby flygplats</b>Du byggde den. Grattis.'

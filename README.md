@@ -16,8 +16,8 @@ her closer, and when she has the whole story the paper runs it: the villagers ra
 election the whole council turns on you. A full-page ad in Borgåbladet calms her editor down.
 A third exposé is one too many: the prosecutor has read the paper too, and Borgåbladet's last extra
 edition shows the hay king behind bars in Kervo prison, with his hay bale for a pillow.
-On either road there is a side quest: turn Kreppelby, out on Jackarbyvägen, into a metropolis with four
-skyscrapers, built one at a time, each worth 10 % more income.
+On either road there is a side quest: move the company's headquarters to Kreppelby, out on Jackarbyvägen,
+and turn it into a metropolis with four skyscrapers, built one at a time, each worth 10 % more income.
 When the villagers get angry enough (30 %), they drive their tractors onto the E18 and block it, and
 the trucks and cars queue up on both sides. Either road takes about 45 minutes to finish.
 
@@ -92,7 +92,7 @@ build makes no external requests.
 - `src/main.js` – UI: panel, clicker, news ticker, Borgåbladet, save/load, both endings; loads the 3D world lazily
 - `src/sound.js` – sound effects and ambience, synthesised with the Web Audio API (no audio files)
 - `src/paper.js` – Borgåbladet: its copy, and how an edition is put together from what happened (no DOM)
-- `src/data.js` – map geography and labels (map units are world units: x east, y south): the hand-placed parts (Östbanan, the airport, labels, Jackarbyvägen, Kreppelby, the farms along Borgnäsvägen) and the road selection
+- `src/data.js` – map geography and labels (map units are world units: x east, y south): the hand-placed parts (Östbanan, the airport, labels, Jackarbyvägen, Mannerheimsvägen, Borgnäsvägen, Kreppelby, the farms along Hindhårsvägen) and the road selection
 - `src/mapdata.js` – generated from OpenStreetMap by `scripts/osm-import.py`: coast, islands and lakes, farmland, the Borgå and Sköldvik areas, Borgå å and Svartsån, the main roads
 - `src/world/` – the three.js diorama
   - `index.js` – renderer, lights and day cycle, camera controls, picking, the API used by `main.js`

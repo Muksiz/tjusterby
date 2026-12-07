@@ -34,6 +34,7 @@ const PROJ = {
   p_plog: ['Kommunen betalar för plogning', 'Kommunen har tecknat plogavtal för E18. Det har inte snöat, men avtalet gäller ”för säkerhets skull”.'],
   p_nattbuss: ['Nattbussen går halv tre', 'Borgås nattliv har nått Tjusterby. Det består av en buss och fyra sångare.'],
   p_ostbanan: ['Östbanan blir av!', 'Efter femtio års utredningar ska järnvägen från Helsingfors gå genom Tjusterby. Utredarna är förvånade.'],
+  p_hk: ['Hökungen flyttar till Kreppelby', 'Tjusterby Hö bygger nytt huvudkontor på en åker vid Jackarbyvägen. ”Kreppelby är framtiden”, säger företaget. Kreppelby har 140 invånare och en busshållplats.'],
   p_krep1: ['Kreppelby får en skyskrapa', 'Kreppelby Tower, 22 våningar, står klart vid Jackarbyvägen. Hissen går till översta våningen, där det finns utsikt över ännu fler åkrar.'],
   p_krep2: ['Jackarby Trade Center invigt', 'Kreppelby har nu två skyskrapor till. Bönderna i Jackarby har fått sin första trafikstockning.'],
   p_krep3: ['Kreppelby Heights klart', 'Lägenheterna i Kreppelby Heights såldes slut på en dag, de flesta till folk från Borgå som vill flytta till stan.'],
@@ -133,6 +134,8 @@ const LETTERS = [
   { id: 'l_ho', when: () => true, t: 'Ingen frågar längre hur hösäsongen går. Den går bra. Tack för att ni frågade.', s: 'Bonde, Tjusterby' },
   { id: 'l_lukt', when: () => true, t: 'Varför luktar Borgåbladet ensilage?', s: 'Prenumerant, Borgå' },
 ]
+// now and then (about one edition in seven) Louis writes in. Louis needs a rest.
+const LOUIS = { id: 'l_louis', t: 'Ärligt talat, jag tar en tupplur. Säg till.', s: 'Louis' }
 // once GEM-1 has taken Tjusterby, it writes the letters too
 const GEM_LETTERS = [
   { id: 'g_klag', t: 'Jag har fått några klagomål på att Tjusterby är gem nu. Jag har omvandlat klagomålen.', s: 'GEM-1' },
@@ -235,6 +238,7 @@ export function publish(S, P, extra = false) {
     const l = pick(src.filter(l => !letters.includes(l))); letters.push(l)
   }
   P.used = [...letters.map(l => l.id), ...P.used].slice(0, 10)
+  if (!gemTook && r() < .15) letters[letters.length > 1 ? 1 : 0] = LOUIS
 
   // a word from a councillor, in turn
   const i = P.no % POLITICIANS.length

@@ -551,6 +551,19 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     scene.add(t)
     return t
   })
+  // the headquarters that starts it all: a low glass office with the company's name, and a bale by the door
+  const hq = new THREE.Group()
+  hq.add(glass(12, 8, 9.6), mesh(merge([...slab(12, 8, 9.6), part(box(13, .5, 9), 0x9aa3a8, { y: 10.2 }),
+    part(new THREE.CylinderGeometry(1.4, 1.4, 2, 16).rotateX(Math.PI / 2), 0xd8bf6a, { x: -3, y: 1.4, z: 6 })])))
+  const hqSign = signMesh('TJUSTERBY HÖ', 10, 1.6, { w: 512, h: 80, bg: '#2f6b3a', fg: '#f4f1ea', font: '800 46px Rubik, sans-serif' })
+  hqSign.position.set(0, 12, 0)
+  hq.add(hqSign)
+  hq.position.set(kx + 1, ky - .2, kz); hq.rotation.y = .35
+  hq.visible = false
+  hq.userData.kind = 'hq'
+  scene.add(hq)
+  let hqShown = false
+
   const kcrane = crane()
   kcrane.scale.setScalar(1.9)
   kcrane.visible = false
@@ -618,7 +631,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   }
 
   return {
-    towers, kreppelby: KREPPELBY,
+    towers, hq, kreppelby: KREPPELBY,
     risers, dcs, depotObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
@@ -640,6 +653,11 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       // 3 tractors at the start of the blockade, one more for every 10 % of anger above it, up to 8
       blockWant = S.blockade ? Math.min(blockers.length, 3 + Math.floor(Math.max(0, S.ang - 30) / 10)) : 0
       police.visible = !!S.police
+      if (!!S.hq !== hqShown) {
+        hqShown = !!S.hq; hq.visible = hqShown
+        if (hqShown && S.animate) { riser(hq, 2.4); risers.push(hq); emit.burst(kx, ky + 2, kz, 40, { color: 0xa88a62, size: 6, grow: 14, life: 2.4, rise: 2, speed: 14 }) }
+        else hq.scale.set(1, 1, 1)
+      }
       krepWant = S.krep || 0
       if (!S.animate || krepWant < krepShown) setKrep(krepWant, false)
       W.ready = true
