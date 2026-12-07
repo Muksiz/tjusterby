@@ -126,6 +126,36 @@ export function buildLand() {
     for (let k = 1; k <= n; k++) add.push([p[0] + (t[0] - p[0]) * k / n, p[1] + (t[1] - p[1]) * k / n])
     if (end) P.push(...add); else P.unshift(...add.reverse())
   }
+  // roads that run alongside the E18 keep clear of it (the old Helsinki road by Blinkon ran on top of it), except
+  // where they cross it: pushed out to a gap, then smoothed so they bend away gently
+  {
+    const el = roads.find(r => r.kind === 'e18').line, clearD = 11.5
+    const nearE = p => { let bi = 0, bd = 1e9; for (let i = 0; i < el.length; i++) { const q = el[i]; if (Math.abs(q[0] - p[0]) > bd) continue; const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; bi = i } } return [el[bi], bd] }
+    for (const r of roads) {
+      if (r.kind === 'e18') continue
+      const cross = crossings(el, r.line), free = p => !cross.some(c => Math.hypot(c[0] - p[0], c[1] - p[1]) < 30)
+      if (!r.line.some(p => free(p) && nearE(p)[1] < clearD)) continue
+      for (let it = 0; it < 5; it++) {
+        const moved = new Set()
+        r.line.forEach((p, i) => {
+          if (!free(p)) return
+          const [q, d] = nearE(p)
+          if (d >= clearD) return
+          const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1
+          p[0] = q[0] + (p[0] - q[0]) / l * clearD; p[1] = q[1] + (p[1] - q[1]) / l * clearD
+          moved.add(i)
+        })
+        if (it === 4 || !moved.size) break
+        // smooth the stretch around what moved
+        const lo = Math.max(1, Math.min(...moved) - 12), hi = Math.min(r.line.length - 2, Math.max(...moved) + 12)
+        for (let k = 0; k < 4; k++) for (let i = lo; i <= hi; i++) {
+          const a = r.line[i - 1], b = r.line[i + 1]
+          r.line[i] = [(a[0] + 2 * r.line[i][0] + b[0]) / 4, (a[1] + 2 * r.line[i][1] + b[1]) / 4]
+        }
+      }
+    }
+  }
+
   // ---------- junctions: every one a T ----------
   // pairs of roads that are one road in two pieces: Kungsvägen (r5) goes on as Hindhårsvägen (r9) at Tjusterby,
   // and as Mannerheimsvägen (r11) at Kungsporten
@@ -321,14 +351,57 @@ export function buildLand() {
   // goes on up, over r0 and its bridge, on a viaduct of its own (no embankment: the terrain only follows lift)
   // the same goes where it crosses Lovisavägen (r4) north of Borgå and Mannerheimsvägen (r11) at Kungsporten
   const e18Line = roads.find(r => r.id === 'e18').line
-  const overCross = ['r0', 'r4', 'r11'].flatMap(id => crossings(e18Line, roads.find(r => r.id === id).line))
+  // and at Kullo, over the Sköldvik road (r2), where the trucks have an on-ramp (see ramp below)
+  const overCross = ['r0', 'r2', 'r4', 'r11'].flatMap(id => crossings(e18Line, roads.find(r => r.id === id).line))
   const over = (x, z) => {
     let m = 0
     for (const [cx, cz] of overCross) { const d = Math.hypot(x - cx, z - cz); if (d < 75) m = Math.max(m, 1 - smooth(20, 75, d)) }
     return 6.6 * m
   }
   // id: the road's id; the E18 gets its viaduct
-  const roadY = (x, z, id) => Math.max(base(x, z), .55) + lift(x, z) + (id === 'e18' ? over(x, z) : 0) + .14
+  const roadY = (x, z, id) => id === 'ramp' ? rampY(x, z) : Math.max(base(x, z), .55) + lift(x, z) + (id === 'e18' ? over(x, z) : 0) + .14
+
+  // ---------- the trucks' on-ramp at Kullo ----------
+  // From the Sköldvik road on the depot side, up beside the E18 onto its viaduct, joining in the lane towards Borgå.
+  // Its height runs smoothly from the road it leaves to the E18 where it joins.
+  let ramp = null
+  {
+    const r2 = roads.find(r => r.id === 'r2'), C = crossings(e18Line, r2.line)[0]
+    // walk along a line from its point nearest C, the way that leads towards `to`, for `len` units
+    const walk = (line, to, len) => {
+      let i = 0, bd = 1e9
+      line.forEach((p, k) => { const d = Math.hypot(p[0] - C[0], p[1] - C[1]); if (d < bd) { bd = d; i = k } })
+      const nx = line[Math.min(line.length - 1, i + 1)], pv = line[Math.max(0, i - 1)]
+      const step = Math.hypot(nx[0] - to[0], nx[1] - to[1]) < Math.hypot(pv[0] - to[0], pv[1] - to[1]) ? 1 : -1
+      let s = 0
+      while (s < len && i + step > 0 && i + step < line.length - 1) { s += Math.hypot(line[i + step][0] - line[i][0], line[i + step][1] - line[i][1]); i += step }
+      const a = line[i - step], b = line[i + step], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      return { p: line[i], t: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }
+    }
+    if (C) {
+      const e = roads.find(r => r.kind === 'e18')
+      const A = walk(r2.line, SITES.depot, 24), Bm = walk(e18Line, [560, 40], 80)
+      // the ramp joins on the right of the traffic towards Borgå (where the trucks drive, lane +4)
+      const right = [-Bm.t[1], Bm.t[0]], B = [Bm.p[0] + right[0] * (e.w / 2 - 1.4), Bm.p[1] + right[1] * (e.w / 2 - 1.4)]
+      const dA = [-A.t[0], -A.t[1]]
+      const c1 = [A.p[0] + dA[0] * 14, A.p[1] + dA[1] * 14], c2 = [B[0] - Bm.t[0] * 38, B[1] - Bm.t[1] * 38]
+      const line = []
+      for (let k = 0; k <= 60; k++) {
+        const u = k / 60, v = 1 - u
+        line.push([v * v * v * A.p[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * B[0], v * v * v * A.p[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * B[1]])
+      }
+      const s = [0]
+      for (let k = 1; k < line.length; k++) s.push(s[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]))
+      ramp = { id: 'ramp', kind: 'ramp', w: 4.6, line, s, A: A.p, B, y0: roadY(A.p[0], A.p[1], 'r2'), y1: roadY(B[0], B[1], 'e18') }
+      roads.push(ramp)
+      stamp(roadF, dense(line), 30, ramp.w / 2)
+    }
+  }
+  function rampY(x, z) {
+    let bi = 0, bd = 1e9
+    ramp.line.forEach((p, k) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; bi = k } })
+    return lerp(ramp.y0, ramp.y1, smooth(0, 1, ramp.s[bi] / ramp.s[ramp.s.length - 1]))
+  }
   const railY = (x, z) => Math.max(base(x, z), .9) + .55
 
   const height = (x, z) => {
@@ -371,7 +444,7 @@ export function buildLand() {
   })
 
   return {
-    junctions,
+    junctions, ramp,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, isWater, builtUp, nearSite, padW, airH, farm,
     fields, inField, roads, railLine, riverLines, noise,
   }

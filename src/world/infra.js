@@ -150,7 +150,7 @@ export function buildRoads(L, scene) {
     for (const run of runs) {
       if (run.length < 2) continue
       S = samplesOf(run, (x, z) => L.roadY(x, z, r.id))
-      const m = new THREE.Mesh(extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24), mats[r.kind])
+      const m = new THREE.Mesh(extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24), mats[r.kind] || mats.road)
       m.receiveShadow = true
       group.add(m)
       bridges(L, S, r.w / 2, group, r.id)
@@ -212,25 +212,28 @@ export function buildRoads(L, scene) {
   // vehicle routes
   const routes = {}
   const route = (pieces) => {
-    const pts = [], lane = []
+    const pts = [], lane = [], ids = []
     for (const [id, a, b, ln] of pieces) {
       const P = a ? slicePolyline(out[id], a, b) : out[id]
-      for (const p of P) { pts.push(p); lane.push(ln) }
+      for (const p of P) { pts.push(p); lane.push(ln); ids.push(id) }
     }
     // smooth lane changes at the joins
     const sm = lane.map((_, i) => { let s = 0, n = 0; for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined) { s += v; n++ } } return s / n })
-    const id = pieces.some(p => p[0] === 'e18') ? 'e18' : null
-    const path = new Path(pts, (x, z) => L.roadY(x, z, id))
+    // each piece at its own road's height (the trucks climb the ramp onto the E18 viaduct at Kullo)
+    const path = new Path(pts, null)
+    for (let i = 0; i < pts.length; i++) path.y[i] = L.roadY(pts[i][0], pts[i][1], ids[i])
     path.lane = sm
     path.laneAt = s => sm[path.index(s)]
     return path
   }
   // trucks: from the depot up the Sköldvik road and along the E18 past Borgå; buses: Tjusterby to Borgå on the old road
-  const e18Jn = meet(out.r2, out.e18), r1Jn = meet(out.r1, out.r0)
-  routes.lastbil = route([['r2', SITES.depot, e18Jn, 1.3], ['e18', e18Jn, [560, 40], 4]])
+  const r1Jn = meet(out.r1, out.r0)
+  routes.lastbil = L.ramp
+    ? route([['r2', SITES.depot, L.ramp.A, 1.3], ['ramp', null, null, 0], ['e18', L.ramp.B, [560, 40], 4]])
+    : route([['r2', SITES.depot, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), [560, 40], 4]])
   routes.lastbil.e18 = true
   routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
-  routes.cars = Object.keys(out).map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
+  routes.cars = Object.keys(out).filter(id => id !== 'ramp').map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
   return { routes }
 }
 
