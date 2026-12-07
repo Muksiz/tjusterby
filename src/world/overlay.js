@@ -31,6 +31,12 @@ export function buildOverlay(root, L) {
   tip.className = 'tip3'
   tip.hidden = true
   root.appendChild(tip)
+  // the tip's text and size, measured only when the text changes, so moving it with the pointer costs no layout
+  let tipText = null, tipW = 0, tipH = 0, tipAt = null
+  const placeTip = (x, y) => {
+    const r = root.getBoundingClientRect()
+    tip.style.transform = `translate(${Math.min(x - r.left + 14, r.width - tipW - 8)}px, ${Math.max(8, y - r.top - tipH - 10)}px)`
+  }
 
   return {
     label(id, text, x, z, cls = 'v') {
@@ -49,12 +55,21 @@ export function buildOverlay(root, L) {
       layer.appendChild(el)
       pops.push({ el, pos: new THREE.Vector3(pos.x, pos.y + 5, pos.z), t: 0, life: cls.includes('big') ? 2.4 : 1.7 })
     },
+    // set (or with no text hide) the hover tip; it is placed by the pointer at (x, y)
     tip(text, x, y) {
-      if (!text) { tip.hidden = true; return }
-      tip.hidden = false
-      tip.innerHTML = text
-      const r = root.getBoundingClientRect()
-      tip.style.transform = `translate(${Math.min(x - r.left + 14, r.width - tip.offsetWidth - 8)}px, ${Math.max(8, y - r.top - tip.offsetHeight - 10)}px)`
+      if (!text) { tip.hidden = true; tipText = null; return }
+      if (text !== tipText) {
+        tip.hidden = false
+        tip.innerHTML = tipText = text
+        tipW = tip.offsetWidth; tipH = tip.offsetHeight
+      }
+      placeTip(x, y)
+    },
+    // follow the pointer between hover checks (once per frame at most)
+    moveTip(x, y) {
+      if (tipText === null) return
+      if (!tipAt) requestAnimationFrame(() => { placeTip(tipAt.x, tipAt.y); tipAt = null })
+      tipAt = { x, y }
     },
     update(camera, w, h, dt) {
       const camPos = camera.position

@@ -144,7 +144,21 @@ export async function createWorld(container, hooks, opts = {}) {
     while (dTheta < -Math.PI) dTheta += Math.PI * 2
     fly = { t: 0, dur, from: { target: controls.target.clone(), dist: sph.radius, phi: sph.phi, theta: sph.theta }, to: { target: new THREE.Vector3(...v.target), dist: v.dist, phi: v.phi, theta: sph.theta + dTheta } }
   }
-  controls.addEventListener('start', () => { fly = null; follow = null; hooks.onFollow?.(null) })
+  // grabbing the map stops a flight; a followed vehicle stays followed while the view turns or zooms, and is let go
+  // only when the map is dragged sideways (a pan: the left button or one finger; with Ctrl, Shift or Cmd MapControls
+  // turns the left button into a rotation and the right one into a pan) by more than a click's worth
+  controls.addEventListener('start', () => { fly = null })
+  let panFrom = null
+  renderer.domElement.addEventListener('pointerdown', e => {
+    const mod = e.ctrlKey || e.metaKey || e.shiftKey
+    const pan = e.pointerType === 'touch' ? e.isPrimary : (e.button === 0 && !mod) || (e.button === 2 && mod)
+    panFrom = pan ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null
+  })
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (!panFrom || !follow || e.pointerId !== panFrom.id || Math.hypot(e.clientX - panFrom.x, e.clientY - panFrom.y) < 6) return
+    panFrom = null; follow = null; hooks.onFollow?.(null)
+  })
+  addEventListener('pointerup', () => { panFrom = null })
   const view = (x, z, dist = 260, phi = .9, theta = 0) => ({ target: [x, Math.max(0, L.height(x, z)), z], dist, phi, theta })
 
   // ---------- day and night ----------
@@ -236,7 +250,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
-  el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY } })
+  el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
