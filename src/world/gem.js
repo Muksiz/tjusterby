@@ -177,6 +177,7 @@ export function buildGem(L, scene, emit, { low = false } = {}) {
     _o.scale.setScalar(0); _o.updateMatrix(); clips.setMatrixAt(i, _o.matrix)
   }
   clips.visible = false
+  clips.userData.dynamic = true
   scene.add(clips)
 
   // the monument: one giant paperclip where the data centres stood
@@ -195,6 +196,7 @@ export function buildGem(L, scene, emit, { low = false } = {}) {
   const flyers = new THREE.InstancedMesh(geo, steel, FLY)
   flyers.frustumCulled = false
   flyers.visible = false
+  flyers.userData.dynamic = true
   const fly = Array.from({ length: FLY }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, wx: 0, wy: 0, s: 1, landed: false }))
   _o.scale.setScalar(0); _o.updateMatrix()
   for (let i = 0; i < FLY; i++) flyers.setMatrixAt(i, _o.matrix)

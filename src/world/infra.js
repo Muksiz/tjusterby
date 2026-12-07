@@ -1,7 +1,7 @@
 // Roads, the E18, Östbanan (double track, built progressively), bridges, catenary, signs, routes.
 import * as THREE from 'three'
 import { RAIL } from '../data.js'
-import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path } from './geo.js'
+import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth } from './geo.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh } from './kit.js'
 import { SITES } from './land.js'
 
@@ -45,7 +45,8 @@ function extrude(S, profile, vRepeat = 10) {
   return g
 }
 
-function roadTexture(kind) {
+// plain: asphalt without markings, for junctions
+function roadTexture(kind, plain = false) {
   const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
   const g = cv.getContext('2d'), r = rng(kind === 'e18' ? 2 : 3)
   g.fillStyle = kind === 'e18' ? '#4d5054' : '#585a5c'; g.fillRect(0, 0, W, H)
@@ -55,7 +56,10 @@ function roadTexture(kind) {
     if (!dash) g.fillRect(u * W - w / 2, 0, w, H)
     else for (let y = 0; y < H; y += dash * 2) g.fillRect(u * W - w / 2, y, w, dash)
   }
-  if (kind === 'e18') {
+  if (plain) { /* no markings */ } else if (kind === 'ramp') {
+    // a one-way on-ramp: edge lines only
+    line(.07, 3, '#efefe6'); line(.93, 3, '#efefe6')
+  } else if (kind === 'e18') {
     g.fillStyle = '#6d7a5a'; g.fillRect(W * .47, 0, W * .06, H)
     line(.04, 3, '#f4f4ee'); line(.96, 3, '#f4f4ee'); line(.25, 2.5, '#f4f4ee', 64); line(.75, 2.5, '#f4f4ee', 64)
     line(.455, 2.5, '#f4f4ee'); line(.545, 2.5, '#f4f4ee')
@@ -81,7 +85,11 @@ function ballastTexture() {
 const clear = m => { m.userData.noSnow = true; return m }
 const roadMat = kind => clear(new THREE.MeshStandardMaterial({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
 const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide })
+// drawn on top of the roads where they meet
+const junctionMat = () => clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))
 
+// does (x, z) lie beside one of the Kullo ramps?
+const nearRamp = (L, x, z) => L.ramps.some(r => r.line.some(p => Math.abs(p[0] - x) < 9 && Math.hypot(p[0] - x, p[1] - z) < 9))
 // would a road pier at sample p (as wide as the road) stand on Östbanan, or on another road that runs underneath?
 function pierInTheWay(L, p, half, id) {
   return [-1, 0, 1].some(k => {
@@ -121,9 +129,15 @@ function bridges(L, S, half, group, id) {
       const slab = new THREE.Mesh(extrude(run, [[half + .6, -.15], [half + .6, -1.3], [-half - .6, -1.3], [-half - .6, -.15], [half + .6, -.15]]), bridgeMat)
       slab.castShadow = slab.receiveShadow = true
       group.add(slab)
+      // a parapet each side, open where another road joins (at about the same height, or at a T junction), on the
+      // E18 where a Kullo ramp runs alongside, and on a ramp on the side towards the E18
+      const branches = id ? L.junctions.flatMap(J => J.branches.filter(b => b.id === id)) : []
       for (const side of [1, -1]) {
         const o = side * (half + .4)
-        const open = run.map(p => id && joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, id, 1))
+        const at = p => [p.x + p.rx * o, p.z + p.rz * o]
+        const open = run.map(p => !!id && (joins(L, ...at(p), p.y, id, 1) ||
+          branches.some(b => b.side === side && Math.hypot(p.x - b.x, p.z - b.z) < b.w / 2 + 1.2) ||
+          (id === 'e18' && nearRamp(L, ...at(p))) || (id.startsWith('ramp') && dLine(...at(p), L.e18Line) < 9)))
         for (const [k, j] of runsOf(0, run.length, k => !open[k])) {
           if (j - k < 2) continue
           const wall = new THREE.Mesh(extrude(run.slice(k, j), [[o + .2, 1.1], [o + .2, -.15], [o - .2, -.15], [o - .2, 1.1], [o + .2, 1.1]]), bridgeMat)
@@ -145,23 +159,30 @@ function bridges(L, S, half, group, id) {
 
 export function buildRoads(L, scene) {
   const group = new THREE.Group()
-  const mats = { e18: roadMat('e18'), road: roadMat('road') }
+  const mats = { e18: roadMat('e18'), road: roadMat('road'), ramp: roadMat('ramp') }
+  // the E18's guard rail is left open where a ramp runs alongside and joins
   const out = {}
   for (const r of L.roads) {
     const line = clipToBoard(r.line, .2)
-    const S = samplesOf(line, (x, z) => L.roadY(x, z, r.id))
-    const geo = extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24)
-    const m = new THREE.Mesh(geo, mats[r.kind])
-    m.receiveShadow = true
-    group.add(m)
-    bridges(L, S, r.w / 2, group, r.id)
+    // drawn in pieces: a point marked .gap (a road crossing at a T junction) ends one
+    const runs = [[]]
+    for (const p of line) { runs[runs.length - 1].push(p); if (p.gap) runs.push([]) }
+    let S = []
+    for (const run of runs) {
+      if (run.length < 2) continue
+      S = samplesOf(run, (x, z) => L.roadY(x, z, r.id))
+      const m = new THREE.Mesh(extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24), mats[r.kind] || mats.road)
+      m.receiveShadow = true
+      group.add(m)
+      bridges(L, S, r.w / 2, group, r.id)
+    }
     // guard rails along the motorway
     if (r.kind === 'e18') {
       const posts = [], railMat = new THREE.MeshStandardMaterial({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide })
       for (const side of [-1, 1]) {
         const o = side * (r.w / 2 + .5)
-        // no guard rail across a road that joins the motorway (the Sköldvik road)
-        const open = S.map(p => joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, r.id, 1.5))
+        // no guard rail across a road that joins the motorway, nor where a Kullo ramp runs alongside and joins it
+        const open = S.map(p => joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, r.id, 1.5) || nearRamp(L, p.x + p.rx * o, p.z + p.rz * o))
         for (let k = 0; k < S.length; k += 3) {
           const p = S[k]
           if (!open[k]) posts.push({ x: p.x + p.rx * o, y: p.y - .3, z: p.z + p.rz * o, sx: .2, sy: 1.3, sz: .2 })
@@ -173,6 +194,25 @@ export function buildRoads(L, scene) {
       group.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: .5, roughness: .4 }), posts, { shadow: false }))
     }
     out[r.id] = line
+  }
+  // T junctions: the through road's edge line breaks where an arm joins, so the arm's edge lines turn the corner
+  const jm = junctionMat()
+  for (const J of L.junctions) for (const b of J.branches) {
+    const half = b.w * .44, o0 = b.side * (J.tw * .44 - .25), o1 = b.side * (J.tw / 2 + .06), pos = [], idx = []
+    for (let k = 0; k <= 6; k++) for (const o of [o0, o1]) {
+      // the road is flat across its width at the height of its centre line, so the patch is too
+      const u = -half + 2 * half * k / 6, cx = b.x + b.t[0] * u, cz = b.z + b.t[1] * u, x = cx + b.n[0] * o, z = cz + b.n[1] * o
+      pos.push(x, L.roadY(cx, cz, b.id) + .04, z)
+    }
+    for (let k = 0; k < 6; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(.5), 2))
+    g.setIndex(idx); g.computeVertexNormals()
+    if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((v, i) => i % 3 === 1 ? idx[i + 1] : i % 3 === 2 ? idx[i - 1] : v)); g.computeVertexNormals() }
+    const m = new THREE.Mesh(g, jm)
+    m.receiveShadow = true
+    group.add(m)
   }
   scene.add(group)
 
@@ -192,27 +232,62 @@ export function buildRoads(L, scene) {
     else sign(s.text, s.x, s.z, s.a, place)
   }
 
+  // painted arrows on the Kullo ramps, so it reads which way each one goes (on-ramps up to the E18, off-ramps down)
+  {
+    const sh = new THREE.Shape([[-1.7, -.22], [.3, -.22], [.3, -.7], [1.7, 0], [.3, .7], [.3, .22], [-1.7, .22]].map(([a, b]) => new THREE.Vector2(a, b)))
+    const arrow = new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2)
+    const mat = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .8, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })
+    for (const r of L.ramps) for (const f of [.3, .62]) {
+      const k = r.s.findIndex(v => v >= f * r.s[r.s.length - 1]), a = r.line[k - 1], b = r.line[k + 1]
+      const d = r.on ? 1 : -1, m = new THREE.Mesh(arrow, mat)
+      m.position.set(r.line[k][0], L.roadY(r.line[k][0], r.line[k][1], r.id) + .03, r.line[k][1])
+      m.rotation.y = -Math.atan2((b[1] - a[1]) * d, (b[0] - a[0]) * d)
+      m.receiveShadow = true
+      group.add(m)
+    }
+  }
+
   // vehicle routes
   const routes = {}
   const route = (pieces) => {
-    const pts = [], lane = []
-    for (const [id, a, b, ln] of pieces) {
-      const P = a ? slicePolyline(out[id], a, b) : out[id]
-      for (const p of P) { pts.push(p); lane.push(ln) }
+    const pts = [], lane = [], ids = []
+    // ln: the lane offset; from / to: a lane to ease in from at the piece's start, or out to at its end
+    for (const [id, a, b, ln, from, to] of pieces) {
+      const P = a ? slicePolyline(out[id], a, b) : out[id], n = P.length
+      P.forEach((p, i) => {
+        let v = ln
+        if (from != null) v = lerp(from, v, smooth(0, 14, i))
+        if (to != null) v = lerp(to, v, smooth(0, 14, n - 1 - i))
+        pts.push(p); lane.push(v); ids.push(id)
+      })
     }
-    // smooth lane changes at the joins
-    const sm = lane.map((_, i) => { let s = 0, n = 0; for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined) { s += v; n++ } } return s / n })
-    const id = pieces.some(p => p[0] === 'e18') ? 'e18' : null
-    const path = new Path(pts, (x, z) => L.roadY(x, z, id))
+    // smooth lane changes at the joins, but not into or out of the E18: lanes there count from its middle, so
+    // blending them with a ramp's would swing a truck across the carriageway
+    const sm = lane.map((_, i) => {
+      let s = 0, n = 0
+      for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined && (ids[i + k] === ids[i] || (ids[i] !== 'e18' && ids[i + k] !== 'e18'))) { s += v; n++ } }
+      return s / n
+    })
+    // each piece at its own road's height (the trucks climb the ramp onto the E18 viaduct at Kullo)
+    const path = new Path(pts, null)
+    for (let i = 0; i < pts.length; i++) path.y[i] = L.roadY(pts[i][0], pts[i][1], ids[i])
     path.lane = sm
     path.laneAt = s => sm[path.index(s)]
     return path
   }
   // trucks: from the depot up the Sköldvik road and along the E18 past Borgå; buses: Tjusterby to Borgå on the old road
-  const e18Jn = meet(out.r2, out.e18), r1Jn = meet(out.r1, out.r0)
-  routes.lastbil = route([['r2', SITES.depot, e18Jn, 1.3], ['e18', e18Jn, [560, 40], 4]])
+  const r1Jn = meet(out.r1, out.r0)
+  // out by the on-ramp towards Borgå, home by the off-ramp for traffic from Borgå (under the viaduct to the depot)
+  const R = Object.fromEntries(L.ramps.map(r => [r.id, r]))
+  const RAMP_END = L.rampEnd // where a ramp's merge lane ends, out from the E18's middle
+  if (R.ramp1 && R.ramp3) {
+    routes.lastbil = route([['r2', SITES.depot, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, [560, 40], 4, RAMP_END]])
+    routes.lastbilHem = route([['e18', [560, 40], R.ramp3.B, 4, null, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, SITES.depot, 1.3]])
+    routes.lastbilHem.e18 = true
+  } else routes.lastbil = route([['r2', SITES.depot, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), [560, 40], 4]])
+  routes.lastbil.e18 = true
   routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
-  routes.cars = Object.keys(out).map(id => route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]))
+  routes.cars = Object.keys(out).filter(id => !id.startsWith('ramp')).map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
   return { routes }
 }
 
@@ -249,6 +324,8 @@ export function buildRail(L, scene) {
   const masts = [], mastIdx = []
   for (let k = 6; k < S.length; k += 17) {
     const p = S[k]
+    // no mast on a road, under a bridge or in the way of one: the wires run on under the bridge on their own
+    if ([-6.4, -3.2, 0, 3.2, 6.4].some(o => L.roadD(p.x + p.rx * o, p.z + p.rz * o) < 6)) continue
     masts.push({ x: p.x, y: p.y - .6, z: p.z, ry: -Math.atan2(-p.rx, p.rz) })
     mastIdx.push(k)
   }

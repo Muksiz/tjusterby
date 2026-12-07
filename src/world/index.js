@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { AIR } from '../data.js'
+import { AIR, KREPPELBY } from '../data.js'
 import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
 import { buildLand, SITES, DC_SPOTS, TJ } from './land.js'
 import { buildTerrain } from './terrain.js'
@@ -16,6 +16,7 @@ import { buildOverlay } from './overlay.js'
 import { buildGem, gemifyScene, inGem, STAGE_VIEW } from './gem.js'
 import { NIGHT_MATS } from './kit.js'
 import { buildWinter, snowifyScene } from './winter.js'
+import { buildFlood, HAMMARS } from './flood.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 
@@ -106,6 +107,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const gem = buildGem(L, scene, emit, { low: quality === 'low' })
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce })
   winter.set(opts.winter, true)
+  // after everything else is built: it collects what stands in Hammars
+  const flood = buildFlood(L, scene, { terrain: terrain.terrain, groundCanvas: terrain.groundCanvas, groundTex: terrain.groundTex, texScale: terrain.texScale, board: BOARD, emit })
   // snow first: its patch has to sit inside gemify's (see winter.js)
   snowifyScene(scene); gemifyScene(scene)
 
@@ -217,7 +220,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   let hover = null, mouse = null, down = null
-  const pickables = () => [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, sites.depotObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.airport.done, towns.kungsObj].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.done, towns.kungsObj].filter(o => o && o.visible !== false)
   function pick(x, y) {
     const r = renderer.domElement.getBoundingClientRect()
     ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
@@ -233,7 +236,8 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     return { kind: o.userData.kind, obj: o, point: hit.point }
   }
-  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
+  for (const t of sites.towers) t.userData.kind = 'krep'
+  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY } })
@@ -252,7 +256,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const pos = sites.takeGolden()
       const text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
-    } else if (['lastbil', 'buss', 'tag', 'traktor', 'flyg'].includes(h.kind)) {
+    } else if (['lastbil', 'buss', 'tag', 'traktor', 'flyg', 'gods'].includes(h.kind)) {
       follow = h.kind === 'tag' ? h.obj : h.obj
       fly = null
       hooks.onFollow?.(h.kind)
@@ -295,20 +299,46 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     if (!G.rail) { state.rail = false; state.railP = 0 }
     vehicles.trains.set(state.railP >= 1 ? G.tag : 0, 3)
+    vehicles.trains.setFreight(G.freight || 0)
+    // the airport, stage by stage: go and watch each one being built
+    if ((G.airLevel || 0) !== (state.airLevel || 0) && G.air !== 'done' && G.air !== 'building') {
+      sites.airLevel(G.airLevel || 0, G.animate && !reduce)
+      if ((G.airLevel || 0) > (state.airLevel || 0) && G.animate && !reduce) flyTo(view(AIR.x, AIR.y - 20, 330, .88, 0), 2.4)
+    }
+    state.airLevel = G.airLevel || 0
     if (G.station && !state.station) overlay.label('station', 'Tjusterby C', SITES.station[0], SITES.station[1] + 14)
     if (!G.station) overlay.unlabel('station')
     if (!G.air) overlay.unlabel('air')
     state.station = G.station
     sites.sync({
       dc: G.dc, railProgress: state.railP, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: G.station && state.railP >= 1,
-      depot: G.depot, rink: G.rink, swim: G.swim, busStops: G.busStops, ang: G.ang,
+      depot: G.depot, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
     })
+    // the sea rises in Hammars; the first time, the camera goes to have a look
+    if (!!G.flood !== flood.on) {
+      flood.set(G.flood, !G.animate || reduce)
+      if (G.flood && G.animate && !reduce) flyTo(view(HAMMARS[0], HAMMARS[1] + 6, 240, .8, 0), 2.6)
+    }
+    // the blockade: have a look when it starts
+    if (G.blockade && !state.blockade && G.animate && !reduce) flyTo(view(268, 322, 170, .9, .35), 2.4)
+    state.blockade = G.blockade
+    if (G.police && !state.police && G.animate) flyTo(view(SITES.manor[0] - 6, SITES.manor[1] + 10, 120, .9, 0), 2.4)
+    state.police = G.police
+    // Kreppelby: go and watch each skyscraper go up; with all four it is a metropolis, and labelled like one
+    if ((G.krep || 0) > (state.krep || 0) && G.animate && !reduce) { const v = view(KREPPELBY[0], KREPPELBY[1], 330, 1.08, 0); v.target[1] += 28; flyTo(v, 2.6) }
+    if ((G.krep >= 4) !== (state.krep >= 4)) {
+      if (G.krep >= 4) overlay.label('krepbig', 'Metropolen Kreppelby', KREPPELBY[0] - 10, KREPPELBY[1] + 44, 'big')
+      else overlay.unlabel('krepbig')
+    }
+    state.krep = G.krep || 0
+    if (G.hq && !state.hq && G.animate && !reduce) flyTo(view(KREPPELBY[0], KREPPELBY[1], 200, .9, 0), 2.4)
+    state.hq = !!G.hq
     if (G.air === 'done' && state.air !== 'done') { sites.setAirport(2); vehicles.plane.show(true); overlay.label('air', 'Helsingfors-Tjusterby flygplats', AIR.x, AIR.y - 70, 'big') }
     if (!G.air && state.air) { sites.setAirport(0); vehicles.plane.show(false) }
     state.air = G.air
-    for (const k of ['depot', 'rink', 'swim', 'station', 'busStops']) {
+    for (const k of ['depot', 'rink', 'swim', 'station', 'busStops', 'krepSt']) {
       if (G[k] && shown[k] === false && G.animate) {
-        const p = { depot: SITES.depot, rink: SITES.rink, swim: SITES.swim, station: SITES.station, busStops: SITES.busA }[k]
+        const p = { depot: SITES.depot, rink: SITES.rink, swim: SITES.swim, station: SITES.station, busStops: SITES.busA, krepSt: SITES.krepSt }[k]
         sites.beacon(p[0], p[1])
         if (!reduce) flyTo(view(p[0], p[1], 210, .88, 0), 2.2)
       }
@@ -349,6 +379,7 @@ export async function createWorld(container, hooks, opts = {}) {
     patchAcc += dt
     if (patchAcc > 1.5) { patchAcc = 0; snowifyScene(scene); gemifyScene(scene) }
     gem.update(dt, reduce)
+    flood.update(wt, frozen ? 0 : dt, reduce, winterK > .5)
     if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     if (railAnim) {
       railAnim.t += dt
@@ -392,7 +423,7 @@ export async function createWorld(container, hooks, opts = {}) {
       camera.position.add(shakeOff)
     }
     stars.position.copy(camera.position)
-    winterK = winter.update(dt, camera, camera.position.distanceTo(controls.target), pxScale, night)
+    winterK = winter.update(dt, camera, camera.position.distanceTo(controls.target), pxScale, night, gem.stage != null && gem.stage >= 4)
     renderer.render(scene, camera)
     camera.position.sub(shakeOff)
     overlay.update(camera, W, H, dt)
@@ -456,7 +487,8 @@ export async function createWorld(container, hooks, opts = {}) {
         p_lastbil: SITES.depot, p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station, p_arskort: SITES.station,
         p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
-        p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall,
+        p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall, p_hk: KREPPELBY, p_krepst: SITES.krepSt,
+        p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64],
       }[id]
       if (at) sites.beacon(at[0], at[1])
     },

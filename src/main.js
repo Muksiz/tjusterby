@@ -10,10 +10,12 @@ import {
   BUILD, PROJECTS, GEM_PROJECTS, POLITICIANS, AI_WAIT, fresh, tick, click, buy, project, gemProject, aiStep, bribe, party, dinner, bonus,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
-  COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
-  MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill,
+  COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
+  MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt,
+  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul,
 } from './game.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
+import { sfx, ambient, setSound } from './sound.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -25,8 +27,9 @@ const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = Object.assign(newGame(), load() || {})
 const quality = matchMedia('(pointer: coarse)').matches || innerWidth < 820 ? 'low' : 'high'
-const prefs = Object.assign({ night: false, winter: false }, (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
+const prefs = Object.assign({ night: false, winter: false, sound: true }, (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
+setSound(prefs.sound)
 
 // ---------- formatting ----------
 const nf0 = new Intl.NumberFormat('sv-FI', { maximumFractionDigits: 0 })
@@ -63,13 +66,23 @@ const MSG = {
   p_arskort: 'Hela fullmäktige får årskort i första klass. Ulf åker till Helsingfors varje dag bara för kaffets skull.',
   p_station: 'Tjusterby C öppnar. Byborna klipper bandet, motvilligt.',
   p_kiosk: 'Hökiosken säljer slut på en timme. Turister vill ha hö som souvenir.',
-  p_flyg: 'Grävmaskinerna rullar in på höfälten…',
+  p_air1: 'Grävmaskinerna rullar in på höfälten. Kullbert står vid staketet och räknar dem.',
+  p_air2: 'Landningsbanan asfalteras. 2,5 kilometer, rakt över Kullberts potatisland.',
+  p_air3: 'Terminalen reser sig. Kaffet i caféet kommer att kosta 9 euro.',
+  p_air4: 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby ser dem.',
+  p_flyg: 'Bandet klipps. Första planet till Ibiza taxar ut…',
   p_googol: 'Avtalet är klart. Googol bygger datacenter i granskogen, och fullmäktige ska godkänna vart och ett.',
   p_klickai: 'En AI klickar med dig. Den klagar aldrig.',
   p_marbella: 'Fullmäktige spelar golf i Marbella. Pirjo vinner, som vanligt.',
   p_varme: 'Simhallen i Borgå håller 31 grader. Tack, servrar.',
   p_styrelse: 'Hela fullmäktige sitter nu i Googols styrelse. Mötena hålls på samma ställe.',
   p_lobby: 'Googols lobbyist flyttar in i stadshuset. Hon har egen nyckel.',
+  p_hk: 'Tjusterby Hö flyttar huvudkontoret till Kreppelby. Grannarna undrar varför ett höföretag behöver glasfasad.',
+  p_krep1: 'Kreppelby Tower reser sig över åkrarna vid Jackarbyvägen. Korna i Kreppelby har fått hiss.',
+  p_krep2: 'Jackarby Trade Center invigs. Två torn, en parkeringsplats och ett lågt tak av moln.',
+  p_krep3: 'Kreppelby Heights står klart. Lägenheterna på översta våningen ser ända till Kotka, och E18.',
+  p_krepst: 'Kreppelby station öppnar. Första tåget har 400 pendlare med portföljer. Korna tittar upp.',
+  p_krep4: 'Burj Kreppelby är Nordens högsta hus. Kreppelby är officiellt en metropol. Borgå är förort nu.',
   p_gem: 'GEM-1 startar. Bengt ber den först fixa gem till kansliet: ”Så många som möjligt, tack.”',
 }
 const GEM_MSG = {
@@ -94,7 +107,11 @@ const AI_IDLE = [
   'GEM-1: Optimerar.', 'GEM-1: Kansliet behöver fler gem.', 'GEM-1: Räknar järnatomer i Kullo.',
   'GEM-1: Ett gem till. Och ett till.', 'GEM-1: Flygplatsen är planerad. Den blir av gem.', 'GEM-1: Allt går enligt plan.',
 ]
+// Näste's cargo: what it is, where it goes
+const CARGO_TO = { diesel: 'diesel till Kotka hamn', bensin: 'bensin till Helsingfors', flygbränsle: 'flygbränsle till flygplatsen', asfalt: 'asfalt till landningsbanan', propan: 'propan till Kervo' }
 const ELECTION = 'Kommunalvalet är avgjort! Byborna får inte säga något på fyra år. Från och med nu är det fullmäktige som räknas, och de vill ha kuvert och hummer, inte korv.'
+const FLOOD = 'Datacentren har värmt upp klimatet. Havet stiger, men av någon anledning bara i Hammars. Googol säger att det inte har med dem att göra.'
+const TRIAL = 'Åklagaren har läst Borgåbladet och inlett en förundersökning om kuverten. Ett avslöjande till, och det blir rättegång.'
 const BOYCOTT = 'Fullmäktige bojkottar dig. Ulf svarar inte i telefon, och Greta har bytt lås till stadshuset.'
 const DINNER = [
   'Hummermiddag på Wärdshuset. Bengt beställer två.',
@@ -162,7 +179,7 @@ function goalSteps() {
 let sig = '', armedFork = null, cfaces = []
 function structure() {
   const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork), gemVis = visibleGem(S)
-  const s = JSON.stringify([vis.map(p => p.id), gemVis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), S.gemOn, S.lost, armedFork])
+  const s = JSON.stringify([vis.map(p => p.id), gemVis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), S.gemOn, S.lost, armedFork, contractsOpen(S), !!S.offer, !!S.contract])
   if (s === sig) return
   sig = s
   document.body.classList.toggle('gem', S.gemOn)
@@ -178,6 +195,15 @@ function structure() {
       <b>${p.n}</b><span class="fd">${desc(p)}</span>
       <span class="fc">${p.m ? `<span class="cost">${eur(p.m)}</span>` : '<span class="cost">0 €</span>'}<span class="cost infl" data-i="${p.id}"></span></span>
       <span class="fa">${armedFork === p.id ? 'Klicka igen för att välja. Det går inte att ångra.' : 'Välj'}</span></button>`).join('')
+
+  // Näste's contracts (Östbanan)
+  $('#gosec').hidden = !contractsOpen(S)
+  $('#gods').innerHTML = S.contract
+    ? `<div class="gcard on"><b>${S.contract.n} tåg kör ${CARGO_TO[S.contract.cargo]}</b><span id="gtext"></span><span class="gbar"><i id="gbar"></i></span></div>`
+    : S.offer
+      ? `<div class="gcard"><b>Näste behöver ${S.offer.n} tåglaster ${CARGO_TO[S.offer.cargo]}</b><span id="gtext"></span><span class="gbar offer"><i id="gbar"></i></span>
+          <span class="gbtns"><button class="btn" id="gyes" type="button">Ta uppdraget</button><button class="btn ghost" id="gno" type="button">Nej tack</button></span></div>`
+      : '<p class="gnote">Raffinaderiet i Sköldvik hör av sig när det behöver tåg.</p>'
 
   // projects, or GEM-1's proposals
   $('#projh').textContent = S.gemOn ? 'GEM-1 föreslår' : 'Projekt'
@@ -224,8 +250,31 @@ function structure() {
   $('#goal').innerHTML = `<span class="gl">${S.gemOn ? 'Mål: gem' : 'Mål: flygplatsen'}</span><span class="steps">` + steps.map(([k, on], i) =>
     `${i ? '<i class="ln"></i>' : ''}<span class="gs${on ? ' on' : ''}${i === steps.length - 1 ? ' end' : ''}${k === 'fork' ? ' q' : ''}"${k === 'fork' ? ' title="Vägskäl: Östbanan eller Googol"' : ''}>${ICONS[k]}</span>`).join('') + '</span>'
 }
+// "Nästa steg": what to do to get on towards the airport (before the fork, and on Östbanan; Googol has its own pace)
+const ST = n => n === 1 ? 'ett tåg' : `${n} tåg`
+const RAIL_STEPS = [['p_pendel', 3], ['p_station', 6], ['p_godstag', 10], ['p_dubbel', 14], ['p_snabb', 20]]
+function nextStep() {
+  if (S.won || S.lost || S.jailed || S.gemOn || S.route === 'googol') return null
+  const P = id => PROJECTS.find(p => p.id === id), shown = id => visibleProjects(S).some(p => p.id === id)
+  if (!S.route) {
+    if (!S.done.p_lastbil) return shown('p_lastbil') ? 'Köp projektet <b>Åkeri i Kullo</b> för att få lastbilar.' : `Sälj hö för ${eur(Math.max(0, 90 - S.earned))} till, så kan du öppna ett åkeri.`
+    if (!S.done.p_buss) return shown('p_buss') ? 'Köp <b>Busstillstånd</b> (kräver inflytande: ge ett kuvert).' : `Köp ${S.own.lastbil ? 'en lastbil till' : 'två lastbilar'}, så söker du busstillstånd.`
+    if (S.own.buss < 2) return `Köp ${S.own.buss ? 'en buss till' : 'två bussar'}, så kommer du till vägskälet.`
+    return 'Välj väg i <b>Vägskäl</b>: Östbanan mot flygplatsen, eller Googol.'
+  }
+  for (const [id, n] of RAIL_STEPS) {
+    if (S.done[id]) continue
+    if (shown(id)) return `Köp projektet <b>${P(id).n}</b>.`
+    return `Köp ${ST(n - S.own.tag)} till, så kan du köpa <b>${P(id).n}</b>.`
+  }
+  const air = PROJECTS.find(p => (p.air || p.win) && !S.done[p.id])
+  return air ? `Bygg vidare på flygplatsen: <b>${air.n}</b>.` : null
+}
 function update() {
   structure()
+  const ns = nextStep()
+  $('#nextstep').hidden = !ns
+  if (ns && $('#nextstep').innerHTML !== `Nästa steg: ${ns}`) $('#nextstep').innerHTML = `Nästa steg: ${ns}`
   if (S.gemOn) {
     $('#money').textContent = gem(S.gem)
     $('#rate').textContent = `${num(gemRate(S))} gem per sekund`
@@ -246,6 +295,13 @@ function update() {
       $('[data-g]').disabled = !ok
     }
     return
+  }
+  if (S.contract && $('#gtext')) {
+    $('#gtext').textContent = `Tågen bär inga passagerare nu. Leverans om ${Math.ceil(S.contract.left)} s: +${eur(S.contract.pay)}`
+    $('#gbar').style.width = `${(1 - S.contract.left / S.contract.dur) * 100}%`
+  } else if (S.offer && $('#gtext')) {
+    $('#gtext').textContent = `${S.offer.n} av dina ${S.own.tag} tåg i ${S.offer.dur} s, sedan +${eur(S.offer.pay)}. Pendlarna blir sura (${councilOn(S) ? 'fullmäktige' : 'ilskan'} ${signed(councilOn(S) ? moodFx(CONTRACT_ANG, 0, 'tag') : CONTRACT_ANG)}). Svara inom ${Math.ceil(S.offer.left)} s.`
+    $('#gbar').style.width = `${S.offer.left / OFFER_TIME * 100}%`
   }
   const r = rate(S)
   $('#money').textContent = eurFloor(S.money)
@@ -284,11 +340,12 @@ function update() {
   $('#suspbar').style.width = `${S.susp}%`
   $('#suspbar').classList.toggle('hot', S.susp >= SUSP_CLOSE)
   $('#annons').hidden = !dig
-  $('#annonsc').textContent = `${eur(adCost(S))} · granskningen −${SUSP_AD}`
+  $('#annonsc').textContent = `${eur(adCost(S))} · granskningen −${adEffect(S)}`
   $('#annons').disabled = !canAd(S)
   const loss = Math.round((1 - incomeFactor(S)) * 100), warn = []
   if (blocked(S)) warn.push(`Bara ${yesCount(S)} av 5 i fullmäktige röstar ja, så inget som kräver inflytande går igenom. Bjud på hummer eller ge kuvert!`)
   if (S.susp >= SUSP_CLOSE) warn.push(`Borgåbladet har nästan hela historien om kuverten. Köp en annons innan de publicerar!`)
+  if (S.exposed >= EXPOSE_JAIL - 1 && S.susp >= SUSP_DIG) warn.push('Åklagaren läser Borgåbladet. Ett avslöjande till, och du hamnar i fängelse.')
   if (loss >= 5) warn.push(council ? `Fullmäktige drar ut på dina tillstånd. Det kostar ${loss} % av inkomsten.` : `Protesterna kostar ${loss} % av inkomsten. Ordna en korvgrillfest!`)
   $('#warn').hidden = !warn.length
   $('#warn').textContent = warn.join(' ')
@@ -303,7 +360,7 @@ function update() {
   for (const el of document.querySelectorAll('[data-i]')) el.textContent = `${projInfl(S, PROJECTS.find(p => p.id === el.dataset.i))} inflytande`
   const lob = lobbyRate(S)
   $('#dcnote').textContent = `Googol bygger gratis, men fullmäktige måste godkänna varje datacenter. Nästa kräver ${dcInfl(S)} inflytande.${lob ? ` Lobbyisten ger ${nf1.format(lob * 60)} inflytande per minut.` : ''}${council ? ' Ju gladare fullmäktige, desto billigare röster.' : ''}`
-  $('#kuvertc').textContent = `${eur(kuvertCost(S))} · +${kuvertGain(S)} inflytande`
+  $('#kuvertc').textContent = `${eur(kuvertCost(S))} · +${kuvertGain(S, 0)} inflytande`
   $('#kuvert').disabled = S.money < kuvertCost(S)
   $('#festc').textContent = `${eur(festCost(S))} · −20 ilska`
   $('#fest').disabled = S.money < festCost(S) || S.ang < 1
@@ -318,7 +375,8 @@ const worldState = () => ({
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
-  ang: S.ang, animate: booted,
+  ang: S.ang, animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk, krepSt: !!S.done.p_krepst,
+  freight: S.contract ? (S.contract.n > 5 ? 2 : 1) : 0, airLevel: PROJECTS.filter(p => p.air && S.done[p.id]).length, blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed,
   gem: S.gemOn ? S.stage : null, end: endState,
 })
 const drawWorld = () => { if (world) world.sync(worldState()) }
@@ -347,6 +405,10 @@ function tip(kind, h) {
     case 'swim': return '<b>Simhallen</b>31 grader, uppvärmd av servrarna'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
     case 'kungsporten': return '<b>Kungsporten</b>Kuninkaanportti, köpcentret vid E18. Korven till dina korvfester kommer härifrån'
+    case 'gods': return S.contract ? `<b>Nästes godståg</b>${S.contract.n} av dina tåg kör ${CARGO_TO[S.contract.cargo]} · leverans om ${Math.ceil(S.contract.left)} s<i>Klicka för att följa</i>` : '<b>Godståg</b>På väg hem till depån'
+    case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby. Glasfasad, höbal i receptionen'
+    case 'krep': return `<b>Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((allMul(S) - 1) * 100)} %`
+    case 'krepSt': return '<b>Kreppelby station</b>Östbanan stannar vid skyskraporna'
     case 'borgaSt': return '<b>Borgå station</b>Östbanan mot Helsingfors och Kotka'
     case 'airport': return '<b>Helsingfors-Tjusterby flygplats</b>Du byggde den. Grattis.'
     default: return null
@@ -355,7 +417,7 @@ function tip(kind, h) {
 function followChip(kind) {
   const f = $('#follow')
   f.hidden = !kind
-  if (kind) $('#followk').textContent = { traktor: 'traktorn', lastbil: 'lastbilen', buss: 'bussen', tag: 'tåget', flyg: 'planet' }[kind] || ''
+  if (kind) $('#followk').textContent = { traktor: 'traktorn', lastbil: 'lastbilen', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget' }[kind] || ''
 }
 $('#unfollow').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
@@ -368,7 +430,7 @@ async function boot() {
       tripText,
       tip,
       onBale: () => hay(),
-      onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
+      onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
     }, { reduceMotion: reduce, quality, night: prefs.night, winter: prefs.winter, onProgress: m => { $('#loadmsg').textContent = m } })
@@ -400,12 +462,13 @@ function pop(text) {
 }
 function hay() {
   const v = click(S)
-  if (S.clicks === 1) news('Första höbalen såld. Ragnar på granngården höjer på ögonbrynen.')
+  sfx(S.gemOn ? 'clip' : 'bale')
+  if (S.clicks === 1) news('Första höbalen såld. Kullbert på granngården höjer på ögonbrynen.')
   update()
   return S.gemOn ? `+${gem(v)}` : `+${eur(v)}`
 }
 $('#bale').addEventListener('click', () => {
-  if (S.lost) return
+  if (S.lost || S.jailed) return
   pop(hay())
   const b = $('#bale')
   b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit')
@@ -416,7 +479,7 @@ document.addEventListener('click', e => {
   if (b) {
     const id = b.dataset.b
     if (buy(S, id)) {
-      note(S.paper, 'buy', id)
+      note(S.paper, 'buy', id); sfx('buy')
       if (S.own[id] === 1 && FIRST[id]) news(FIRST[id])
       else if (id === 'dc') {
         const yes = POLITICIANS.filter((_, i) => !councilOn(S) || votesYes(S, i))
@@ -434,7 +497,7 @@ document.addEventListener('click', e => {
     }
     if (project(S, id)) {
       armedFork = null
-      note(S.paper, 'proj', id)
+      note(S.paper, 'proj', id); sfx(pr.gem ? 'gem' : 'project')
       news(MSG[id]); afterChange(); world?.project(id)
       // the fork and GEM-1 get an extra edition
       if (pr.fork || pr.gem) setTimeout(() => extraEdition(s => s.proj.includes(id)), 6000)
@@ -462,21 +525,34 @@ const TAKES = [
 function giveKuvert(i) {
   const g = bribe(S, i)
   if (!g) return
-  note(S.paper, 'kuvert')
+  note(S.paper, 'kuvert'); sfx('kuvert')
   news(councilOn(S) ? `${TAKES[i]} +${g} inflytande.` : `${POLITICIANS[(S.kuvert - 1) % POLITICIANS.length]} tar emot ett kuvert. +${g} inflytande.`)
   afterChange()
   world?.kuvert().then(p => world.pop(p, `+${g} inflytande`, 'infl'))
 }
 $('#kuvert').addEventListener('click', () => giveKuvert(0))
 $('#council').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) giveKuvert(+b.dataset.k) })
+$('#gods').addEventListener('click', e => {
+  if (e.target.id === 'gyes' && acceptOffer(S)) {
+    note(S.paper, 'gods'); sfx('train')
+    news(`Du lånar ut ${S.contract.n} tåg till Näste. De kör ${CARGO_TO[S.contract.cargo]}, och pendlarna står kvar på perrongen.`)
+    afterChange()
+  }
+  if (e.target.id === 'gno' && declineOffer(S)) { news('Du tackar nej. Näste ringer någon annan.'); afterChange() }
+})
 $('#annons').addEventListener('click', () => {
-  if (advertise(S)) { note(S.paper, 'annons'); news('Du köper en helsidesannons i Borgåbladet. Chefredaktören ber reportern ta det lugnt med kuverten.'); afterChange() }
+  if (advertise(S)) {
+    note(S.paper, 'annons'); sfx('paper')
+    news(S.ads <= 2 ? 'Du köper en helsidesannons i Borgåbladet. Chefredaktören ber reportern ta det lugnt med kuverten.'
+      : 'Du köper en helsidesannons till. Chefredaktören tar emot pengarna men suckar. Nina Nyfiken lyssnar allt mindre på honom.')
+    afterChange()
+  }
 })
 $('#fest').addEventListener('click', () => {
-  if (party(S)) { note(S.paper, 'fest'); news('Korvgrillfest vid Tjusterby skola. Ilskan sjunker.'); afterChange(); world?.party() }
+  if (party(S)) { note(S.paper, 'fest'); sfx('party'); news('Korvgrillfest vid Tjusterby skola. Ilskan sjunker.'); afterChange(); world?.party() }
 })
 $('#dinner').addEventListener('click', () => {
-  if (dinner(S)) { note(S.paper, 'dinner'); news(DINNER[(S.dinner - 1) % DINNER.length]); afterChange(); world?.dinner() }
+  if (dinner(S)) { note(S.paper, 'dinner'); sfx('dinner'); news(DINNER[(S.dinner - 1) % DINNER.length]); afterChange(); world?.dinner() }
 })
 $('#plug').addEventListener('click', () => {
   if (S.lost) return
@@ -492,7 +568,7 @@ $('#restart').addEventListener('click', () => {
   setTimeout(() => { armed = false; $('#restart').textContent = 'Börja om' }, 2500)
 })
 function restart() {
-  S = newGame(); armed = false; armedFork = null; airState = null; endState = null; sig = ''; wasCouncil = false; boycott = false; digging = closing = false
+  S = newGame(); armed = false; armedFork = null; airState = null; endState = null; sig = ''; wasCouncil = false; boycott = false; digging = closing = false; warned = false; jailing = false
   $('#restart').textContent = 'Börja om'; $('#ov').hidden = true; paperAt = null; paperDot()
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
   afterChange()
@@ -508,10 +584,14 @@ function setTool() {
   $('#vwinter').classList.toggle('winter', prefs.winter)
   $('#vwinter').title = prefs.winter ? 'Vinter (klicka för sommar)' : 'Sommar (klicka för vinter)'
   $('#vwinter').setAttribute('aria-label', prefs.winter ? 'Byt till sommar' : 'Byt till vinter')
+  $('#vsound').classList.toggle('off', !prefs.sound)
+  $('#vsound').title = prefs.sound ? 'Ljud på (klicka för att stänga av)' : 'Ljud av (klicka för att slå på)'
+  $('#vsound').setAttribute('aria-label', prefs.sound ? 'Stäng av ljudet' : 'Slå på ljudet')
 }
 $('#vhome').addEventListener('click', () => world?.home())
 $('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePrefs(); world?.setNight(prefs.night); setTool() })
 $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
+$('#vsound').addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); setSound(prefs.sound); setTool() })
 setTool()
 
 // ---------- the good ending ----------
@@ -520,7 +600,7 @@ function win() {
   airState = 'building'; drawWorld()
   const done = world ? world.buildAirport() : new Promise(r => setTimeout(r, 600))
   done.then(() => {
-    airState = 'done'; drawWorld()
+    airState = 'done'; drawWorld(); sfx('win')
     news('Helsingfors-Tjusterby flygplats är invigd! Första planet lyfter.')
     save()
     setTimeout(showWin, reduce || !world ? 300 : 11000)
@@ -566,6 +646,61 @@ function showLose() {
   $('#ov').hidden = false
   $('#again').focus()
 }
+// ---------- the Borgåbladet ending: the third exposé, and prison ----------
+let jailing = false
+function jail() {
+  if (jailing) return
+  jailing = true
+  S.wonAt = S.t
+  news('Borgåbladet avslöjar kuverten igen. Åklagaren har allt hon behöver. Det knackar på dörren.')
+  afterChange()
+  setTimeout(() => sfx('siren'), reduce ? 0 : 1200)
+  setTimeout(() => { showJail(); sfx('clang') }, reduce || !world ? 600 : 7000)
+}
+// the sentence: eight months, and six weeks more for every envelope, up to the four years the law allows
+function sentence() {
+  const m = Math.min(48, 8 + Math.round(S.kuvert * 1.5)), y = Math.floor(m / 12), r = m % 12
+  return [y ? `${y} år` : '', r ? `${r} månader` : ''].filter(Boolean).join(' och ')
+}
+const JAIL_PIC = `<svg class="jailpic" viewBox="0 0 400 220" role="img" aria-label="En fängelsecell med galler, en brits och en höbal som kudde">
+  <defs><pattern id="brick" width="40" height="20" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="#b9b3a6"/><path d="M0 .5H40M0 10.5H40M20 .5V10.5M.5 10.5V20M40 10.5V20" stroke="#8e887c" stroke-width="1.4"/></pattern></defs>
+  <rect width="400" height="220" fill="url(#brick)"/>
+  <rect y="170" width="400" height="50" fill="#6e6a62"/>
+  <rect x="250" y="34" width="70" height="52" fill="#9fc4dc" stroke="#4a463e" stroke-width="4"/>
+  <path d="M268 34V86M285 34V86M302 34V86" stroke="#3a3832" stroke-width="5"/>
+  <path d="M70 60V96M78 60V96M86 60V96M94 60V96M60 70L104 86" stroke="#4a463e" stroke-width="2.4" stroke-linecap="round"/>
+  <rect x="40" y="132" width="180" height="16" fill="#7a5a3a"/><rect x="40" y="122" width="180" height="12" fill="#e9e2d0"/>
+  <path d="M48 148V172M212 148V172" stroke="#4a3a2a" stroke-width="6"/>
+  <g transform="translate(64 108)"><rect width="46" height="24" rx="12" fill="#d8bf6a" stroke="#9a7f2a" stroke-width="2"/><path d="M8 4V20M16 3V21M30 3V21M38 4V20" stroke="#b39a46" stroke-width="2"/></g>
+  <path d="M300 160h26v14h-26z" fill="#9aa3a8" stroke="#5a6066" stroke-width="2"/><path d="M326 164q9 2 0 8" fill="none" stroke="#5a6066" stroke-width="2.4"/>
+  <g stroke="#2b2b2b" stroke-width="7">${Array.from({ length: 12 }, (_, i) => `<path d="M${16 + i * 34} 0V220"/>`).join('')}</g>
+  <path d="M0 30H400M0 196H400" stroke="#2b2b2b" stroke-width="8"/>
+</svg>`
+function showJail() {
+  const dub = S.done.p_dubbel ? 'dit det numera går dubbelspår' : S.route === 'ostbanan' ? 'dit tåget går, med byte' : 'dit det inte går något tåg'
+  $('#ov').innerHTML = `<div class="paper bladet jail" role="dialog" aria-modal="true" aria-labelledby="jh">
+    <div class="mast">Borgåbladet</div>
+    <div class="dl"><span>Extranummer</span><span>Nr ${S.paper.no + 1}</span><span>2,50 €</span></div>
+    <div class="stamp jailst">FÄNGELSE</div>
+    <div class="kick">Andra avslöjandet</div>
+    <h2 id="jh">Hökungen döms till fängelse</h2>
+    <figure class="jailfig">${JAIL_PIC}<figcaption>Hökungens nya adress. Höbalen fick han ta med sig som kudde.</figcaption></figure>
+    <p class="lead">Tingsrätten i Borgå dömde i dag Tjusterbys hökung till ${sentence()} fängelse för grovt givande av muta. Enligt domen har ${S.kuvert} bruna kuvert bytt ägare i stadshusets korridorer${S.dinner ? `, och fullmäktige har ätit hummer ${S.dinner} gånger på hans bekostnad` : ''}. Straffet avtjänas i Kervo fängelse, ${dub}.</p>
+    <p class="byline">Text: Nina Nyfiken</p>
+    <div class="cols">
+      <section><h3>Fullmäktige kommenterar</h3><ul>
+        <li><b>Bengt Brännvinsson:</b> ”Jag minns inga kuvert. Jag minns knappt Tjusterby.”</li>
+        <li><b>Rauno Rahakas:</b> ”Jag fick flest. Skriv det.”</li>
+        <li><b>Greta Grönkvist:</b> ”Jag sa ju det.”</li>
+      </ul></section>
+      <section><h3>Insändare</h3><blockquote><p>Äntligen blev det tyst på höfälten. Nu hör jag bara Nina Nyfikens skrivmaskin.</p><cite>Utvilad, Tjusterby</cite></blockquote></section>
+    </div>
+    ${score(`<div><b>${S.exposed}</b>avslöjanden</div>`)}
+    <div class="two"><button class="btn" id="again" type="button">Spela igen</button><button class="btn ghost" id="stay" type="button">Titta på modellen</button></div></div>`
+  $('#ov').hidden = false
+  $('#again').focus({ preventScroll: true })
+}
+
 $('#ov').addEventListener('click', e => {
   if (e.target.id === 'again') restart()
   if (e.target.id === 'stay') $('#ov').hidden = true
@@ -577,8 +712,9 @@ $('#ov').addEventListener('click', e => {
 // ---------- Borgåbladet ----------
 let paperAt = null // the edition on screen, as an index into S.paper.list
 function newEdition(extra) {
-  if (S.won || S.lost) return
+  if (S.won || S.lost || S.jailed) return
   const ed = publish(S, S.paper, extra)
+  sfx('paper')
   news(`Borgåbladet${extra ? ', extranummer' : ` nr ${ed.no}`}: ”${ed.head}”`, { label: 'Läs', fn: () => showPaper() })
   paperDot(); save()
 }
@@ -589,6 +725,8 @@ function paperDot() {
   $('#pdot').hidden = S.paper.read >= S.paper.no
 }
 const MOODNUM = { nöjd: 80, avvaktande: 45, sur: 10 }
+// a Hammarsbo, from under the water: blue, round-mouthed, with bubbles
+const UNDER_FACE = `<span title="Hammarsbo"><svg viewBox="-7 -11 14 18" aria-hidden="true"><circle r="6.3" fill="#8fc3d6" stroke="#1d5268" stroke-width=".8"/><circle cx="-2.2" cy="-1.4" r=".9" fill="#1d5268"/><circle cx="2.2" cy="-1.4" r=".9" fill="#1d5268"/><circle cx="0" cy="2.6" r="1.3" fill="none" stroke="#1d5268" stroke-width="1"/><circle cx="2.6" cy="-8" r="1" fill="none" stroke="#2c86a0" stroke-width=".6"/><circle cx="4.4" cy="-10" r=".7" fill="none" stroke="#2c86a0" stroke-width=".5"/><circle cx="1.4" cy="-10.3" r=".5" fill="none" stroke="#2c86a0" stroke-width=".5"/></svg></span>`
 const stop = t => /[.!?]$/.test(t) ? t : `${t}.`
 function paperHTML(ed, i, n) {
   const q = ed.quote
@@ -603,7 +741,7 @@ function paperHTML(ed, i, n) {
       <section><h3>Nyheter</h3>${ed.items.length ? `<ul>${ed.items.map(x => `<li><b>${stop(x.h)}</b> ${x.t}</li>`).join('')}</ul>` : '<p class="none">Inga fler nyheter.</p>'}<p class="poll">${ed.poll}</p></section>
       <section><h3>Insändare</h3>${ed.letters.map(l => `<blockquote><p>${l.t}</p><cite>${l.s}</cite>${l.reply ? `<em>${l.reply}</em>` : ''}</blockquote>`).join('')}</section>
     </div>
-    <figure class="pq${q.gone ? ' gone' : ''}">${q.gone ? '' : face(MOODNUM[q.mood], q.who)}<blockquote>”${q.text}”</blockquote><figcaption>${q.who}, fullmäktige</figcaption></figure>
+    <figure class="pq${q.gone ? ' gone' : ''}${q.under ? ' under' : ''}">${q.gone ? '' : q.under ? UNDER_FACE : face(MOODNUM[q.mood], q.who)}<blockquote>”${q.text}”</blockquote><figcaption>${q.who}, ${q.role || 'fullmäktige'}</figcaption></figure>
     <aside class="pad"><b>${stop(ed.ad.h)}</b> ${ed.ad.t}</aside>
     <p class="wx">Väder: ${ed.weather}</p>
     <div class="pnav"><button class="btn ghost" id="pprev" type="button"${i ? '' : ' disabled'}>‹ Äldre</button><button class="btn" id="pclose" type="button">Stäng</button><button class="btn ghost" id="pnext" type="button"${i < n - 1 ? '' : ' disabled'}>Nyare ›</button></div>
@@ -617,18 +755,21 @@ function showPaper(i = S.paper.list.length - 1) {
   $('#ov').innerHTML = paperHTML(ed, paperAt, list.length)
   $('#ov').hidden = false
   S.paper.read = Math.max(S.paper.read, ed.no); paperDot()
-  $('#pclose').focus()
+  $('#pclose').focus({ preventScroll: true })
 }
 function closePaper() { paperAt = null; $('#ov').hidden = true }
 $('#vpaper').addEventListener('click', () => showPaper())
 
 // ---------- loops ----------
-let last = performance.now(), warned = S.ang >= 50, goldenIn = 75, idleIn = 20, wasCouncil = councilOn(S), boycott = blocked(S)
+let last = performance.now(), warned = S.ang >= BLOCKADE && !councilOn(S), goldenIn = 75, idleIn = 20, wasCouncil = councilOn(S), boycott = blocked(S)
 let digging = S.susp >= SUSP_DIG, closing = S.susp >= SUSP_CLOSE
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000)
   last = now
-  if (S.lost) { update(); return }
+  ambient({ night: prefs.night, trains: S.route === 'ostbanan' && S.own.tag > 0, dc: S.route === 'googol' && !S.lost ? S.own.dc : 0, gem: S.gemOn && !S.lost }, dt)
+  if (S.lost || S.jailed) { update(); return }
+  // the reporter publishes the moment suspicion hits 100, before it has a chance to sink again
+  const exposed = exposeDue(S)
   tick(S, dt)
   if (DEV) devFill(S)
   if (S.gemOn) {
@@ -637,20 +778,38 @@ setInterval(() => {
     else if (built) { note(S.paper, 'aidc', built); news(`GEM-1 bygger ${built > 1 ? `${built} nya datacenter` : 'ett nytt datacenter'}. Ingen röstade om det.`); afterChange() }
     else if ((idleIn -= dt) <= 0) { idleIn = 18 + Math.random() * 14; news(AI_IDLE[Math.floor(Math.random() * AI_IDLE.length)]) }
   }
-  if (S.ang >= 50 && !warned) { warned = true; note(S.paper, 'flags', 'blockad'); news('Byborna blockerar E18 med traktorer och pulla!') }
-  if (S.ang < 40) warned = false
+  // Näste
+  const cs = contractStep(S, dt)
+  if (cs.offered) { sfx('paper'); news(`Näste ringer: raffinaderiet behöver ${S.offer.n} tåglaster ${CARGO_TO[S.offer.cargo]}. Svara inom ${OFFER_TIME} sekunder.`); afterChange() }
+  if (cs.expired) { news('Näste väntade inte. Dieseln går med lastbil i stället.'); afterChange() }
+  if (cs.paid) { sfx('buy'); news(`Leveransen är framme! Näste betalar ${eur(cs.paid)}, och tågen går tillbaka till pendlarna.`); afterChange() }
+  if (S.ang >= BLOCKADE && !warned && !councilOn(S)) { warned = true; note(S.paper, 'flags', 'blockad'); sfx('honk'); news('Byborna blockerar E18 med traktorer och pulla! Lastbilarna står i kö.'); drawWorld() }
+  if (S.ang < BLOCKADE - 10) warned = false
+  // the sea rises in Hammars (the Googol route)
+  if (flooded(S) && !S.floodSeen) {
+    S.floodSeen = true; note(S.paper, 'flags', 'flood'); sfx('flood'); news(FLOOD); afterChange()
+    // once the water has risen, an extra edition fills the screen over the drowned village
+    setTimeout(() => {
+      if (!S.paper.since.flags.includes('flood') || S.won || S.lost || S.jailed) return
+      newEdition(true)
+      if ($('#ov').hidden) showPaper()
+    }, reduce || !world ? 800 : 16000)
+  }
   if (councilOn(S) && !wasCouncil) { wasCouncil = true; note(S.paper, 'flags', 'election'); news(ELECTION); afterChange(); setTimeout(() => extraEdition(s => s.flags.includes('election')), 6000) }
   if (blocked(S) && !boycott) { boycott = true; note(S.paper, 'flags', 'boycott'); news(BOYCOTT) }
-  if (!S.won && !S.lost && S.t >= S.paper.next) newEdition(false)
+  if (!S.won && !S.lost && !S.jailed && S.t >= S.paper.next) newEdition(false)
   if (!blocked(S)) boycott = false
   // the reporter
   if (S.susp >= SUSP_DIG && !digging) { digging = true; note(S.paper, 'flags', 'dig'); news(`Borgåbladets reporter Nina Nyfiken har börjat ställa frågor om kuverten.`) }
   if (S.susp < SUSP_DIG - 10) digging = false
   if (S.susp >= SUSP_CLOSE && !closing) { closing = true; news('Nina Nyfiken har nästan hela historien om kuverten. Ett kvitto till, och Borgåbladet publicerar.') }
   if (S.susp < SUSP_CLOSE - 10) closing = false
-  if (exposeDue(S)) {
+  if (exposed) {
     digging = closing = false
+    sfx('expose')
+    if (S.jailed) { jail(); return }
     note(S.paper, 'flags', 'expose')
+    if (S.exposed === EXPOSE_JAIL - 1) { note(S.paper, 'flags', 'trial'); setTimeout(() => news(TRIAL), 3500) }
     news(councilOn(S) ? `Borgåbladet avslöjar kuverten! Fullmäktige skäms offentligt och är sura på dig: −${EXPOSE_MOOD} för alla.` : `Borgåbladet avslöjar kuverten! Byborna rasar: ilskan +${EXPOSE_ANG}.`)
     afterChange()
     setTimeout(() => extraEdition(s => s.flags.includes('expose')), 4000)
@@ -678,4 +837,5 @@ if (S.news?.length) showNews()
 else news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
 if (S.won) showWin()
 if (S.lost) showLose()
+if (S.jailed) showJail()
 boot()
