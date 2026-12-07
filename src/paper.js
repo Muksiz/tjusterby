@@ -142,6 +142,10 @@ const LETTERS = [
 ]
 // now and then (about one edition in seven) Louis writes in. Louis needs a rest.
 const LOUIS = { id: 'l_louis', t: 'Ärligt talat, jag tar en tupplur. Säg till.', s: 'Louis' }
+// and so does Alpertti, just as often, in Finnish
+const ALPERTTI = { id: 'l_alpertti', t: 'Löysin ötökät.', s: 'Alpertti' }
+// a short news item that turns up a little more often than either of them
+const DJYRKI = { h: 'Borgåbon Djyrki trillade naken i trapporna', t: 'Ingen kom till hjälp.' }
 // once GEM-1 has taken Tjusterby, it writes the letters too
 const GEM_LETTERS = [
   { id: 'g_klag', t: 'Jag har fått några klagomål på att Tjusterby är gem nu. Jag har omvandlat klagomålen.', s: 'GEM-1' },
@@ -223,6 +227,8 @@ export function publish(S, P, extra = false) {
   else { const q = pick(QUIET.filter(q => q.when(S))); head = q.h; text = q.t(S) }
 
   const items = stories.filter(x => x !== main).slice(0, 3).map(([h, t]) => ({ h, t: firstSentence(t) }))
+  // Djyrki: about one edition in five
+  if (!gemTook && r() < .2) items.push({ ...DJYRKI })
   const add = (h, t) => { if (items.length < 5) items.push({ h, t }) }
   // everything bought, in one line: "4 tåg och 2 bussar"
   const bought = Object.entries(s.buy).filter(([k, n]) => NOUN[k] && !(FIRST[k] && S.own[k] === n))
@@ -246,7 +252,9 @@ export function publish(S, P, extra = false) {
     const l = pick(src.filter(l => !letters.includes(l))); letters.push(l)
   }
   P.used = [...letters.map(l => l.id), ...P.used].slice(0, 10)
+  // Louis and Alpertti: each in about one edition in seven (Louis takes the second letter, Alpertti the first)
   if (!gemTook && r() < .15) letters[letters.length > 1 ? 1 : 0] = LOUIS
+  if (!gemTook && r() < .15) letters[0] = ALPERTTI
 
   // a word from a councillor, in turn
   const i = P.no % POLITICIANS.length
