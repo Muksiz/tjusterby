@@ -3,7 +3,7 @@ import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KRE
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings, dLine } from './geo.js'
 
 // ---------- sites (map units) ----------
-const ONE_ROAD = [['r5', 'r10'], ['r5', 'r9']]
+const ONE_ROAD = [['r1', 'r10'], ['r1', 'r9']]
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
 // TJ: the middle of Tjusterby (bales, tractors, press beacons)
 export const TJ = [296, 204]
@@ -21,7 +21,7 @@ export const SITES = {
 }
 export const ROAD_DEFS = [
   { id: 'e18', pts: E18, w: 11, kind: 'e18' },
-  ...ROADS.map((pts, i) => ({ id: 'r' + i, pts, w: 5, kind: 'road' })),
+  ...Object.entries(ROADS).map(([id, pts]) => ({ id, pts, w: 5, kind: 'road' })),
 ]
 const AR = -AIR.a * Math.PI / 180
 export const runwayLocal = (x, z) => {
@@ -214,7 +214,7 @@ export function buildLand() {
   }
 
   // ---------- junctions: every one a T ----------
-  // pairs of roads that are one road in two pieces: Kungsvägen (r5) goes on as Hindhårsvägen (r10) at Tjusterby,
+  // pairs of roads that are one road in two pieces: Kungsvägen (part of r1) goes on as Hindhårsvägen (r10) at Tjusterby,
   // and as Västra Mannerheimleden (r9) at Kungsporten
   // One road runs straight through. Every other road is bent to arrive at a right angle and stops at the through
   // road's edge; a road that crosses becomes two such arms, one from each side (the line stays whole for the

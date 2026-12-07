@@ -2,13 +2,13 @@
 import {
   fresh, tick, click, buy, project, bribe, party, dinner, aiStep, gemProject, BUILD, buildCost, unitRate, unlocked,
   visibleProjects, visibleGem, canGem, stopped, rate, gemRate, dcInfl, projInfl, blocked, councilOn, GEM_PROJECTS,
-  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, SUSP_KUVERT, contractStep, acceptOffer,
+  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, talking, answer, SUSP_KUVERT, contractStep, acceptOffer,
 } from '../src/game.js'
 
 const cps = +(process.argv[2] ?? 4), route = process.argv[3] === 'googol' ? 'googol' : 'ostbanan'
 const S = fresh(), log = []
 let contractsPaid = 0
-let acc = 0, maxAng = 0, gemAt = 0, approveIn = 0, minMood = 100, boycott = 0, electedAt = 0, maxSusp = 0
+let acc = 0, maxAng = 0, gemAt = 0, approveIn = 0, talkIn = 0, minMood = 100, boycott = 0, electedAt = 0, maxSusp = 0
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 const big = n => n >= 1e6 ? n.toExponential(2) : Math.round(n)
 for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
@@ -25,6 +25,8 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
     const { built, did } = aiStep(S, 0.1)
     if (did) log.push(`${fmt(S.t)} [AI] ${GEM_PROJECTS.find(p => p.id === did).n}  (${big(gemRate(S))} gem/s, ${S.own.dc} dc)`)
     if (built && step % 50 === 0) log.push(`${fmt(S.t)}   AI built data centres: ${S.own.dc}`)
+    // the player reads each of GEM-Ω's questions and answers in about 8 seconds
+    if (talking(S) && (talkIn += 0.1) > 8) { answer(S, 0); talkIn = 0; if (!talking(S)) log.push(`${fmt(S.t)}   talked with GEM-Ω`) }
     const g = visibleGem(S)[0]
     if (g && canGem(S, g)) {
       approveIn += 0.1

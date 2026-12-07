@@ -38,8 +38,8 @@ export function gable(w, d, h, over = 0) {
   g.computeVertexNormals()
   return g
 }
-// wheel lying along x axis
-export const wheel = (r, w) => new THREE.CylinderGeometry(r, r, w, 12).rotateZ(Math.PI / 2)
+// wheel with its axle along z (vehicles face +x)
+export const wheel = (r, w) => new THREE.CylinderGeometry(r, r, w, 12).rotateX(Math.PI / 2)
 
 export const MAT = {
   vc: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .05 }),

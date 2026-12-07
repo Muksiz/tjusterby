@@ -108,7 +108,8 @@ const tankGeo = merge([
 ])
 MODELS.freight = loco => vehicle(loco ? freightLocoGeo : tankGeo, loco ? lamps(6.35, -6.35, 1, 1.1) : null)
 
-const carGeo = merge([
+// the cars on the roads, also parked at Kungsporten (towns.js)
+export const carGeo = merge([
   part(box(4.2, .9, 1.9), 0xffffff, { y: .35 }),
   part(box(2.3, .75, 1.75), 0xffffff, { x: -.3, y: 1.25 }),
   part(box(2.35, .55, 1.78), 0x22303a, { x: -.3, y: 1.33 }),

@@ -10,20 +10,23 @@ export const RIVER_DEFS = [
   { id: 'svartsa', pts: RIVERS.svartsa, narrow: 2.5 },
 ]
 export const E18 = OSM_ROADS.e18
-// r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, r2: Sköldvik road (148),
-// r3: Pellingevägen, r4: Lovisavägen, r5: Kungsvägen Tjusterby–Borgå, r6: Mäntsälävägen,
-// r7: Tolkisvägen, r8: Emsalövägen, r9: Västra Mannerheimleden (55) from Kungsporten under the E18 into Borgå,
-// r10: Hindhårsvägen (1531 on west of Tjusterby, past Hindhår to Hagalund),
+// r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, carried on as Kungsvägen to Borgå (OSM's r5 east of
+// Tjusterby, so the two make one road that bends round), r2: Sköldvik road (148), r3: Pellingevägen, r4: Lovisavägen,
+// r6: Mäntsälävägen, r7: Tolkisvägen, carried on over the bridge as Emsalövägen (OSM's r8, which overlaps r7's last
+// stretch, so the two would lie on top of each other), r9: Västra Mannerheimleden (55) from Kungsporten under the E18
+// into Borgå, r10: Hindhårsvägen (OSM's r5 on west of Tjusterby, the 1531, past Hindhår to Hagalund),
 // r11: Jackarbyvägen (road 1571, from Borgå east past Kreppelby and Jackarby)
 // (Borgnäsvägen, 1492 north-west from Hindhår, is left out: the airport is built over where it would run)
 // Jackarbyvägen is not in the OpenStreetMap extract: traced from a map, so it is approximate
 export const JACKARBY = [[686, 74], [712, 64], [740, 62], [772, 74], [790, 96], [800, 120], [816, 133], [840, 138], [864, 135], [882, 121],
   [896, 100], [906, 78], [914, 56], [924, 36], [936, 16], [952, 2], [968, -8], [982, -12], [1000, -12], [1018, -11], [1042, -8], [1066, -6], [1092, -2], [1116, 2], [1140, 5]]
-export const ROADS = [
-  OSM_ROADS.r0, OSM_ROADS.r1, OSM_ROADS.r2, OSM_ROADS.r3, OSM_ROADS.r4,
-  OSM_ROADS.r5.filter(([x]) => x > 330), OSM_ROADS.r6, OSM_ROADS.r7, OSM_ROADS.r8, OSM_ROADS.r9,
-  OSM_ROADS.r5.filter(([x]) => x <= 333), JACKARBY,
-]
+export const ROADS = {
+  r0: OSM_ROADS.r0,
+  r1: [...OSM_ROADS.r1.slice(0, -1), ...OSM_ROADS.r5.filter(([x]) => x > 340).reverse()],
+  r2: OSM_ROADS.r2, r3: OSM_ROADS.r3, r4: OSM_ROADS.r4,
+  r6: OSM_ROADS.r6, r7: [...OSM_ROADS.r7.slice(0, -1), ...OSM_ROADS.r8.slice(1)], r9: OSM_ROADS.r9,
+  r10: OSM_ROADS.r5.filter(([x]) => x <= 343), r11: JACKARBY,
+}
 // Kreppelby, by Jackarbyvägen: where the skyscrapers of the metropolis go (the side quest)
 export const KREPPELBY = [972, -42]
 // farms along Hindhårsvägen between Tjusterby and Hindhår, and west of Hindhår

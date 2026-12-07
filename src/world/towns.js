@@ -4,6 +4,7 @@ import { BORGA, REF, RIVER_DEFS, LABELS, HAMLETS } from '../data.js'
 import { BOARD, rng, inPoly, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh } from './kit.js'
 import { SITES, TJ } from './land.js'
+import { carGeo } from './vehicles.js'
 
 // ---------- wall textures (window patterns) ----------
 function wallTextures(kind) {
@@ -202,10 +203,12 @@ function kungsporten(L) {
     stripes.push({ x: k, y: .21, z: row, sx: .12, sy: .02, sz: 3.4 })
     if (k > 10 || r() < .35) continue
     const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
-    cars.push({ x: k + 1.1, y: .2, z: row + r.range(-.25, .25), sx: 1.3, sy: 1, sz: 2.7, color })
+    // the road cars' model, scaled to the bays: most parked nose in, towards the stores
+    const ry = (r() < .75 ? 1 : -1) * Math.PI / 2 + r.range(-.06, .06)
+    cars.push({ x: k + 1.1, y: .2, z: row + r.range(-.25, .25), ry, s: .64, color })
   }
   g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8 })), stripes, { shadow: false }))
-  g.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .4, metalness: .3 }), cars))
+  g.add(instanced(carGeo, MAT.vcShiny, cars))
   g.position.set(x, L.height(x, z), z)
   g.rotation.y = .65
   return g

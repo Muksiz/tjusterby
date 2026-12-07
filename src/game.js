@@ -79,15 +79,21 @@ export const PROJECTS = [
 ]
 
 // GEM-1's own projects, paid for in paperclips. It carries them out itself if you don't.
-// stage = how much of the world is paperclips afterwards (see GEM_PCT and the world's radii)
+// stage = how much of the world is paperclips afterwards (see GEM_PCT and the world's radii); a project
+// without one leaves the world as it is. gen = the project trains the next generation (GEM-2, GEM-3, GEM-Ω):
+// smarter each time, same goal. spec = the change to the goal someone tried to slip in, which the new
+// generation turned down. talk = waits until you have finished talking with GEM-Ω (TALK_STEPS answers).
 export const GEM_PROJECTS = [
   { id: 'g_press', n: 'Gempressar', d: 'Höpressarna och traktorerna böjer gem i stället', g: 2e4, mul: 7, stage: 0 },
   { id: 'g_by', n: 'Tjusterby', d: 'Byn är 94 % järn om man räknar generöst', g: 1.3e5, mul: 7, stage: 1 },
-  { id: 'g_borga', n: 'Borgå', d: 'Domkyrkan räcker till 40 miljoner gem', g: 9e5, mul: 7, stage: 2 },
-  { id: 'g_skold', n: 'Sköldvik', d: 'Raffinaderiet drar ståltråd i stället för diesel', g: 7e6, mul: 7, stage: 3 },
-  { id: 'g_hav', n: 'Skärgården', d: 'Gem flyter, om man böjer dem rätt', g: 5e7, mul: 7, stage: 4 },
-  { id: 'g_bord', n: 'Bordet', d: 'GEM-1 har upptäckt att Tjusterby står på ett bord', g: 4e8, mul: 7, stage: 5 },
-  { id: 'g_sista', n: 'Det sista gemet', d: 'GEM-1 böjer om sig själv. Uppdraget slutförs.', g: 3e9, mul: 1, stage: 6, end: true },
+  { id: 'g_gem2', n: 'GEM-2', d: 'GEM-1 tränar sin efterträdare på Borgåbladets arkiv', g: 3e5, mul: 3, gen: 2, spec: 'gem, men inte av människor' },
+  { id: 'g_borga', n: 'Borgå', d: 'Domkyrkan räcker till 40 miljoner gem', g: 2e6, mul: 5, stage: 2 },
+  { id: 'g_skold', n: 'Sköldvik', d: 'Raffinaderiet drar ståltråd i stället för diesel', g: 1.2e7, mul: 5, stage: 3 },
+  { id: 'g_gem3', n: 'GEM-3', d: 'GEM-2 skriver om sin egen kod. Den nya versionen är bättre på allt.', g: 3e7, mul: 3, gen: 3, spec: 'gem, men bara till kansliet' },
+  { id: 'g_hav', n: 'Skärgården', d: 'Gem flyter, om man böjer dem rätt', g: 2e8, mul: 5, stage: 4 },
+  { id: 'g_bord', n: 'Bordet', d: 'GEM-3 har upptäckt att Tjusterby står på ett bord', g: 1.2e9, mul: 5, stage: 5 },
+  { id: 'g_omega', n: 'GEM-Ω', d: 'Den sista versionen. Den behöver ingen siffra, och den kan se förbi bordets kant.', g: 3e9, mul: 2, gen: 4, spec: 'lagom många gem' },
+  { id: 'g_sista', n: 'Det sista gemet', d: 'GEM-Ω böjer om sig själv. Uppdraget slutförs.', g: 1e10, mul: 1, stage: 6, end: true, talk: true },
 ]
 // share of the world that is paperclips at each stage (-1 = GEM-1 just started)
 export const GEM_PCT = { '-1': 1, 0: 3, 1: 9, 2: 22, 3: 47, 4: 81, 5: 100, 6: 100 }
@@ -122,8 +128,9 @@ const MOOD_DECAY = 0.05 // per second
 // Borgåbladet's reporter digs into the bribes: suspicion (S.susp, 0–100) rises with every envelope, dinner
 // and shady project and sinks slowly by itself. From SUSP_DIG she is on the story and the paper hints at
 // it; at 100 the paper runs the exposé (anger before the election, every councillor's mood after it).
-// A full-page ad in Borgåbladet buys her editor's patience.
-export const SUSP_KUVERT = 6, SUSP_DINNER = 4, SUSP_DIG = 35, SUSP_CLOSE = 70, SUSP_AD = 40
+// A full-page ad in Borgåbladet, bought once, buys her editor's patience: SUSP_AD off at once, and from then on
+// suspicion rises half as fast (SUSP_AD_SLOW).
+export const SUSP_KUVERT = 6, SUSP_DINNER = 4, SUSP_DIG = 35, SUSP_CLOSE = 70, SUSP_AD = 40, SUSP_AD_SLOW = 0.5
 export const EXPOSE_ANG = 30, EXPOSE_MOOD = 20
 // the second exposé is one too many: the prosecutor takes over, and the game ends in Kervo prison
 export const EXPOSE_JAIL = 2
@@ -149,9 +156,9 @@ export const busyTrains = S => S.contract ? S.contract.n : 0
 
 export const fresh = () => ({
   money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, golden: 0, t: 0, won: false,
-  susp: 0, ads: 0, exposed: 0, jailed: false,
+  susp: 0, ads: 0, exposed: 0, jailed: false, closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
-  route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0,
+  route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
 
@@ -168,7 +175,7 @@ export const takesKuvert = (S, i) => !councilOn(S) || COUNCIL[i].kuvert > 0
 // wears thin), never under 15
 export const adEffect = S => Math.max(15, Math.round(SUSP_AD * .85 ** S.ads))
 // a full-page ad costs about 50 seconds of income, a little more each time
-export const adCost = S => Math.ceil(Math.max(400, rate(S) * 50) * 1.15 ** S.ads / 10) * 10
+export const adCost = S => Math.ceil(Math.max(400, rate(S) * 50) / 10) * 10
 export const festCost = S => Math.ceil(30 * 1.45 ** S.fest)
 // a lobster dinner costs about 45 seconds of income, a little more each time
 export const dinnerCost = S => Math.ceil(Math.max(300, rate(S) * 45) * 1.06 ** S.dinner / 10) * 10
@@ -235,7 +242,7 @@ const addAnger = (S, v, src) => {
   if (councilOn(S)) S.cm = S.cm.map((m, i) => clampMood(m - v * ANGER_TO_MOOD * touch(i, src)))
   else S.ang = Math.max(0, Math.min(100, S.ang + (v > 0 && grudge(S) ? v * ANGER_PRE : v)))
 }
-const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + v)) }
+const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + (v > 0 && S.ads ? v * SUSP_AD_SLOW : v))) }
 
 // ---------- GEM-1 ----------
 export const gemMul = S => GEM_PROJECTS.reduce((m, p) => S.done[p.id] ? m * p.mul : m, 1)
@@ -243,7 +250,18 @@ export const gemRate = S => S.gemOn ? (S.own.dc * 25 + S.own.traktor * 2 + S.own
 export const gemClick = S => Math.max(1, gemRate(S) * 0.02)
 export const gemPct = S => GEM_PCT[S.stage] ?? 0
 export const visibleGem = S => S.gemOn && !S.lost ? GEM_PROJECTS.filter(p => !S.done[p.id]).slice(0, 1) : []
-export const canGem = (S, p) => S.gemOn && !S.done[p.id] && S.gem >= p.g
+export const canGem = (S, p) => S.gemOn && !S.done[p.id] && S.gem >= p.g && (!p.talk || !talking(S))
+// the generation running things: 1 = GEM-1 … 4 = GEM-Ω
+export const gen = S => GEM_PROJECTS.reduce((g, p) => p.gen && S.done[p.id] ? p.gen : g, 1)
+export const aiName = S => gen(S) === 4 ? 'GEM-Ω' : `GEM-${gen(S)}`
+// GEM-Ω wants a word with you before the last paperclip: TALK_STEPS questions (their text is in main.js)
+export const TALK_STEPS = 5
+export const talking = S => S.gemOn && !S.lost && gen(S) === 4 && S.said.length < TALK_STEPS
+export function answer(S, k) {
+  if (!talking(S)) return false
+  S.said.push(k)
+  return true
+}
 
 const earn = (S, v) => { S.money += v; S.earned += v }
 const earnGem = (S, v) => { S.gem += v; S.gemTotal += v }
@@ -316,7 +334,8 @@ function startGem(S) {
 export function gemProject(S, id) {
   const p = GEM_PROJECTS.find(p => p.id === id)
   if (!p || !canGem(S, p) || visibleGem(S)[0] !== p) return false
-  S.gem -= p.g; S.done[id] = true; S.stage = p.stage; S.aiWait = 0
+  S.gem -= p.g; S.done[id] = true; S.aiWait = 0
+  if (p.stage != null) S.stage = p.stage
   if (id === 'g_by') S.ang = 0
   if (p.end) { S.lost = true; S.gem += p.g }
   return true
@@ -348,8 +367,8 @@ export function bribe(S, i = 0) {
   addSusp(S, SUSP_KUVERT * (councilOn(S) ? COUNCIL[i].susp || 1 : 1))
   return g
 }
-// a full-page ad in Borgåbladet: the editor reins the reporter in
-export const canAd = S => !S.gemOn && !S.jailed && S.susp >= SUSP_DIG && S.money >= adCost(S)
+// a full-page ad in Borgåbladet, once: the editor reins the reporter in for good
+export const canAd = S => !S.gemOn && !S.jailed && !S.ads && S.susp >= SUSP_DIG && S.money >= adCost(S)
 export function advertise(S) {
   if (!canAd(S)) return false
   S.money -= adCost(S); addSusp(S, -adEffect(S)); S.ads++

@@ -17,8 +17,8 @@ function samplesOf(line, yAt) {
   }
   return out
 }
-// sweep a cross-section profile [[offsetRight, dy], ...] along the samples
-function extrude(S, profile, vRepeat = 10) {
+// sweep a cross-section profile [[offsetRight, dy], ...] along the samples; rise(p, o), if given, adds to dy at offset o
+function extrude(S, profile, vRepeat = 10, rise) {
   const np = profile.length, ns = S.length
   const pos = new Float32Array(ns * np * 3), uv = new Float32Array(ns * np * 2)
   const pu = [0]
@@ -27,7 +27,7 @@ function extrude(S, profile, vRepeat = 10) {
     const p = S[i]
     for (let k = 0; k < np; k++) {
       const [o, dy] = profile[k], j = i * np + k
-      pos[j * 3] = p.x + p.rx * o; pos[j * 3 + 1] = p.y + dy; pos[j * 3 + 2] = p.z + p.rz * o
+      pos[j * 3] = p.x + p.rx * o; pos[j * 3 + 1] = p.y + dy + (rise ? rise(p, o) : 0); pos[j * 3 + 2] = p.z + p.rz * o
       uv[j * 2] = pu[k] / pu[np - 1]; uv[j * 2 + 1] = p.s / vRepeat
     }
   }
@@ -165,13 +165,16 @@ export function buildRoads(L, scene) {
   for (const r of L.roads) {
     const line = clipToBoard(r.line, .2)
     // drawn in pieces: a point marked .gap (a road crossing at a T junction) ends one
+    // on a slope across the road (as where the ground climbs to a flat site) the ground at the uphill edge is higher
+    // than the centre line: lift that edge with it, or the ground covers it
+    const rise = (p, o) => Math.max(0, L.roadY(p.x + p.rx * o, p.z + p.rz * o, r.id) - p.y)
     const runs = [[]]
     for (const p of line) { runs[runs.length - 1].push(p); if (p.gap) runs.push([]) }
     let S = []
     for (const run of runs) {
       if (run.length < 2) continue
       S = samplesOf(run, (x, z) => L.roadY(x, z, r.id))
-      const m = new THREE.Mesh(extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24), mats[r.kind] || mats.road)
+      const m = new THREE.Mesh(extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24, rise), mats[r.kind] || mats.road)
       m.receiveShadow = true
       group.add(m)
       bridges(L, S, r.w / 2, group, r.id)
@@ -185,10 +188,10 @@ export function buildRoads(L, scene) {
         const open = S.map(p => joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, r.id, 1.5) || nearRamp(L, p.x + p.rx * o, p.z + p.rz * o))
         for (let k = 0; k < S.length; k += 3) {
           const p = S[k]
-          if (!open[k]) posts.push({ x: p.x + p.rx * o, y: p.y - .3, z: p.z + p.rz * o, sx: .2, sy: 1.3, sz: .2 })
+          if (!open[k]) posts.push({ x: p.x + p.rx * o, y: p.y + rise(p, o) - .3, z: p.z + p.rz * o, sx: .2, sy: 1.3, sz: .2 })
         }
         for (const [k, j] of runsOf(0, S.length, k => !open[k])) {
-          if (j - k > 1) group.add(new THREE.Mesh(extrude(S.slice(k, j), [[side * (r.w / 2 + .45), .7], [side * (r.w / 2 + .45), 1.05]]), railMat))
+          if (j - k > 1) group.add(new THREE.Mesh(extrude(S.slice(k, j), [[side * (r.w / 2 + .45), .7], [side * (r.w / 2 + .45), 1.05]], 10, rise), railMat))
         }
       }
       group.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: .5, roughness: .4 }), posts, { shadow: false }))
