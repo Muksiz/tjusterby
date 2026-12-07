@@ -96,6 +96,9 @@ export async function createWorld(container, hooks, opts = {}) {
   await step()
   const tripHooks = { onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) } }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
+  // unseen(p): off-screen, or too far away to notice a car coming or going (used to thin the traffic at night)
+  const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4()
+  const unseen = p => p.distanceTo(camera.position) > 600 || !frustum.containsPoint(p)
   const sites = buildSites(L, scene, rail, emit, vehicles)
   const boats = buildBoats(L, scene)
   const gulls = buildGulls(scene)
@@ -355,7 +358,8 @@ export async function createWorld(container, hooks, opts = {}) {
       if (Math.random() < dt * 30) emit.puff(f.x, f.y + 1, f.z, { color: 0xa88a62, size: 4, grow: 10, life: 1.8, rise: 2, drift: 3 })
       if (state.railP >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
-    vehicles.update(wt, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null)
+    frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    vehicles.update(wt, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night, unseen)
     bales.update(dt)
     terrain.update(t)
     towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3)

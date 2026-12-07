@@ -233,6 +233,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (let i = 0; i < n; i++) cars.push({ path, s0: ((i + ph + r() * .3) / n) * path.len, dir, v })
     }
   })
+  // at night only the cars with k below the night's share drive (see updateCars)
+  const rk = rng(101)
+  for (const c of cars) c.k = rk()
   const carMesh = new THREE.InstancedMesh(carGeo, MAT.vcShiny, cars.length)
   const carLampF = new THREE.InstancedMesh(carLamps.front, MAT.lamp, cars.length)
   const carLampR = new THREE.InstancedMesh(carLamps.rear, MAT.red, cars.length)
@@ -241,13 +244,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   carMesh.castShadow = true
   root.add(carMesh, carLampF, carLampR)
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
-  function updateCars(t) {
+  // share: how many of the cars are out (1 by day, fewer at night). A car only comes or goes where nobody sees it:
+  // at the end of its route, where it has shrunk to nothing, or where unseen(position) says so
+  function updateCars(t, share, still, unseen) {
     cars.forEach((c, i) => {
       if (c.stuck) return
       const L0 = c.path.len, s = (((c.s0 + c.dir * c.v * t) % L0) + L0) % L0
       poseOnPath(dummy, c.path, s, c.path.laneAt(s) * (c.dir > 0 ? 1 : -1) * (c.path === infra.routes.cars[0] ? 1 : 1), 2.6, c.dir)
-      dummy.scale.setScalar(smooth(0, 8, s) * smooth(0, 8, L0 - s))
-      stuckAt(dummy, c)
+      const size = smooth(0, 8, s) * smooth(0, 8, L0 - s)
+      if (c.on !== (c.k < share) && (c.on === undefined || still || size < .15 || unseen?.(dummy.position))) c.on = c.k < share
+      dummy.scale.setScalar(c.on ? size : 0)
+      if (c.on) stuckAt(dummy, c)
       dummy.updateMatrix()
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix)
     })
@@ -403,10 +410,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   return {
     all, trucks, buses, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
-    update(t, dt, still, blockedAt = null) {
+    // night: 0 by day, 1 at night; it thins out the background traffic (unseen: see updateCars)
+    update(t, dt, still, blockedAt = null, night = 0, unseen = null) {
       blocked = blockedAt; calm = still
       trucks.update(t, still); buses.update(t, still); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
-      updateCars(still ? 0 : t); planeFleet.update(t, still)
+      updateCars(still ? 0 : t, lerp(1, .3, night), still, unseen); planeFleet.update(t, still)
     },
     // a new game: everything drives again
     unstick() {
