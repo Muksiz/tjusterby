@@ -159,6 +159,22 @@ def chain(lines, tol=2.5, snap=3.0):
     l = max(parts(l), key=lambda q: q.length)
     return l.simplify(tol)
 
+def ease(l, r_min=15, dev=15):
+    """Take the kinks out of a simplified road: the map draws a smooth curve through every point, so a point where
+    the line turns sharply between short segments becomes a hairpin or a tight S. Drop such points (the tightest
+    first) as long as the road moves less than `dev` units; real bends, where it would move more, stay."""
+    P = list(l.coords)
+    def radius(i):  # of the arc that touches both segments at the shorter one's midpoint
+        (ax, az), (bx, bz), (cx, cz) = P[i - 1], P[i], P[i + 1]
+        u, v = (bx - ax, bz - az), (cx - bx, cz - bz)
+        th = math.atan2(abs(u[0] * v[1] - u[1] * v[0]), u[0] * v[0] + u[1] * v[1])
+        return math.inf if th < 1e-6 else min(math.hypot(*u), math.hypot(*v)) / 2 / math.tan(th / 2)
+    while True:
+        tight = [(radius(i), i) for i in range(1, len(P) - 1)]
+        tight = [(r, i) for r, i in tight if r < r_min and LineString([P[i - 1], P[i + 1]]).distance(Point(P[i])) < dev]
+        if not tight: return LineString(P)
+        del P[min(tight)[1]]
+
 def named(*names):
     return lambda t: (t.get('name:sv') or t.get('name')) in names
 ROADS = {
@@ -184,6 +200,7 @@ ROADS = {
     # Västra Mannerheimleden (55): from the Kungsporten roundabout under the E18 into Borgå
     'r9': chain(ways(lambda t: t.get('ref') == '55' and named('Västra Mannerheimleden')(t))),
 }
+ROADS = {k: ease(l) for k, l in ROADS.items()}
 RIVERS = {
     'borga': chain(ways(lambda t: t.get('waterway') == 'river' and t.get('name') == 'Porvoonjoki'), tol=2),
     'svartsa': chain(ways(lambda t: t.get('waterway') == 'river' and t.get('name') == 'Mustijoki'), tol=2),
