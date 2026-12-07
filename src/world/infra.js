@@ -148,8 +148,6 @@ export function buildRoads(L, scene) {
 
   // road signs
   const sign = (text, x, z, a, opts, w = 8, h = 4) => {
-    // nudge off the carriageway
-    for (let k = 0; k < 40 && (L.roadD(x, z) < 2.5 || L.railD(x, z) < 9); k++) { x += Math.cos(k * 2.4) * k * .6; z += Math.sin(k * 2.4) * k * .6 }
     const g = new THREE.Group()
     const s = signMesh(text, w, h, { w: 256, h: 128, double: true, ...opts })
     s.position.y = 4.4
@@ -158,11 +156,11 @@ export function buildRoads(L, scene) {
     scene.add(g)
   }
   const shield = { bg: '#127a3e', fg: '#fff', font: '700 64px Rubik, sans-serif', border: '#fff' }
-  sign('E18', 150, 430, .3, shield, 6, 3.4)
-  sign('E18', 470, 178, .2, shield, 6, 3.4)
-  sign('Porvoo\nBorgå 6', 296, 298, .2, { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' })
-  sign('Kilpilahti\nSköldvik', 168, 412, -.2, { bg: '#1d5fa8', fg: '#fff', font: '700 40px Rubik, sans-serif', border: '#fff' })
-  sign('Tjusterby\nTyysteri', 348, 222, -.1, { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' })
+  const place = { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' }
+  for (const s of L.signs) {
+    if (s.kind === 'e18') sign(s.text, s.x, s.z, s.a, shield, 6, 3.4)
+    else sign(s.text, s.x, s.z, s.a, place)
+  }
 
   // vehicle routes
   const routes = {}

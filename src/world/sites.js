@@ -433,7 +433,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   flag.position.set(-2.4, 7, -3)
   party.add(flag)
   const guests = []
-  for (let k = 0; k < 8; k++) { const p = person(k + 2, false); const a = k / 8 * 6.28; p.position.set(Math.cos(a) * 5 + 2, 0, Math.sin(a) * 4.5); p.rotation.y = -a - Math.PI / 2; party.add(p); guests.push(p) }
+  // in a ring round the grill (at 0, 0) and the table (x 2 to 8, z ±1.2)
+  for (let k = 0; k < 8; k++) { const p = person(k + 2, false); const a = k / 8 * 6.28; p.position.set(Math.cos(a) * 7 + 3.5, 0, Math.sin(a) * 4); p.rotation.y = -a - Math.PI / 2; party.add(p); guests.push(p) }
   at(party, ...SITES.party, .2)
   party.visible = false
   const smoke = emit.add({ x: SITES.party[0], y: L.height(...SITES.party) + 4, z: SITES.party[1], rate: 4, size: 2.4, grow: 9, life: 3, color: 0xcfcfcf, rise: 3.5, drift: 1, on: false })

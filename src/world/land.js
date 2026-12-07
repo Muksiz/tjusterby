@@ -1,5 +1,5 @@
 // The shape of the land: distance fields, heights, fields and sites. No three.js here.
-import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS } from '../data.js'
+import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, SIGNS } from '../data.js'
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings } from './geo.js'
 
 // ---------- sites (map units) ----------
@@ -11,6 +11,8 @@ export const SITES = {
   busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
   // Borgå station on Östbanan; its building faces the town to the north
   borgaSt: [700, 150],
+  // the big SKÖLDVIK OLJERAFFINADERI sign by the Sköldvik road
+  refSign: [214, 512],
   // Kungsporten (Kuninkaanportti): the shopping area where the E18 meets Kungsvägen, west of Borgå
   kungsporten: [452, 157],
 }
@@ -187,6 +189,11 @@ export function buildLand() {
   }
   const isWater = (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6
   const builtUp = (x, z) => inPoly(x, z, BORGA) || inPoly(x, z, REF) || (x > TJ[0] - 50 && x < TJ[0] + 40 && z > TJ[1] - 54 && z < TJ[1] + 36)
+  // road signs, nudged off the carriageway and the rail (trees keep clear of them: see planTrees)
+  const signs = SIGNS.map(([text, x, z, a, kind]) => {
+    for (let k = 0; k < 40 && (roadD(x, z) < 2.5 || railD(x, z) < 9); k++) { x += Math.cos(k * 2.4) * k * .6; z += Math.sin(k * 2.4) * k * .6 }
+    return { text, x, z, a, kind }
+  })
   const nearSite = (x, z, pad = 0) => {
     if (airW(x, z) > .02) return true
     for (const p of pads) if (Math.hypot(x - p.x, z - p.z) < p.r + 6 + pad) return true
@@ -215,6 +222,6 @@ export function buildLand() {
 
   return {
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, isWater, builtUp, nearSite, padW, airH, farm,
-    fields, inField, roads, railLine, riverLines, noise,
+    fields, inField, roads, railLine, riverLines, noise, signs,
   }
 }

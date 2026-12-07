@@ -25,6 +25,12 @@ export const AIR = { x: 190, y: 12, len: 190, a: 0 }
 // the strait between Svinö and Kråkö
 export const SOUNDS = [{ pts: [[612, 270], [619, 277], [626, 284], [633, 290], [642, 295]], w: 4.5 }]
 
+// road signs by the roads: [text, x, z, facing (radians), kind]; kind 'e18' is the green motorway shield
+export const SIGNS = [
+  ['E18', 150, 430, .3, 'e18'], ['E18', 470, 178, .2, 'e18'],
+  ['Porvoo\nBorgå', 296, 298, .2, 'place'], ['Kilpilahti\nSköldvik', 168, 412, -.2, 'place'], ['Tjusterby\nTyysteri', 348, 222, -.1, 'place'],
+]
+
 export const LABELS = [
   ['Borgå', 640, 52, 'big', 'start'], ['Porvoo', 641, 69, 'sub', 'start'],
   ['Tjusterby', 300, 150, 'big', 'middle'], ['Tyysteri', 300, 167, 'sub', 'middle'],
