@@ -27,7 +27,7 @@ export const SOUNDS = [{ pts: [[612, 270], [619, 277], [626, 284], [633, 290], [
 
 export const LABELS = [
   ['Borgå', 640, 52, 'big', 'start'], ['Porvoo', 641, 69, 'sub', 'start'],
-  ['Tjusterby', 300, 150, 'big', 'middle'], ['(Tyysteri)', 300, 167, 'sub', 'middle'],
+  ['Tjusterby', 300, 150, 'big', 'middle'], ['Tyysteri', 300, 167, 'sub', 'middle'],
   ['Sköldvik', 228, 628, 'big', 'middle'], ['Kilpilahti', 228, 645, 'sub', 'middle'],
   ['Kullo', 165, 330, 'v', 'middle'], ['Blinkon', 256, 296, 'v', 'middle'], ['Åminsby', 308, 345, 'v', 'middle'],
   ['Söderveckoski', 58, 134, 'v', 'middle'], ['Hindhår', 172, 66, 'v', 'middle'], ['Hammars', 563, 255, 'v', 'middle'],
