@@ -640,7 +640,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       poseOnPath(dummy, c.path, s, c.path.laneAt(s) * (c.dir > 0 ? 1 : -1), 2.6, c.dir)
       const size = smooth(0, 8, s) * smooth(0, 8, L0 - s)
       if (c.on !== (c.k < share) && (c.on === undefined || still || size < .15 || unseen?.(dummy.position))) c.on = c.k < share
-      dummy.scale.setScalar(c.on ? size : 0)
+      dummy.scale.setScalar(c.on && !c.path.hidden ? size : 0)
       // rattling along the unpaved Hax road
       if (!hx.paved && c.path.id === 'car-r12') { const w = t + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
       if (c.on) stuckAt(dummy, c)

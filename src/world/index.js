@@ -2,9 +2,9 @@
 import * as THREE from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { AIR, KREPPELBY } from '../data.js'
-import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
-import { buildLand, SITES, DC_SPOTS, TJ, fromRunway } from './land.js'
+import { AIR, KREPPELBY, HINDHAR_FOREST } from '../data.js'
+import { BOARD, BW, BD, clamp, lerp, smooth, rng, inPoly } from './geo.js'
+import { buildLand, SITES, DC_SPOTS, TJ, runwayLocal, fromRunway } from './land.js'
 import { buildListener } from './listen.js'
 import { buildTerrain } from './terrain.js'
 import { buildTabletop } from './tabletop.js'
@@ -96,9 +96,11 @@ export async function createWorld(container, hooks, opts = {}) {
   tabletop.onHit = (k, kind) => hooks.onCompassHit?.(k, kind)
   progress('Planterar granskogen…')
   await step()
+  // the forest round Hindhår is its own (buildAirForest): no scattered trees of the ordinary kind inside it
+  if (L.map.air) plan.trees = plan.trees.filter(t => !HINDHAR_FOREST.some(P => inPoly(t.x, t.z, P)))
   buildTrees(L, plan, scene)
-  // the forest on the airport plot, felled by the first airport step (p_air0)
-  const airForest = L.map.air ? buildAirForest(L, scene, { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, at: fromRunway }) : null
+  // the forest round Hindhår; its part on the airport plot is felled by the first airport step (p_air0)
+  const airForest = L.map.air ? buildAirForest(L, scene, { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, local: runwayLocal, at: fromRunway }, HINDHAR_FOREST) : null
   let felling = null
   progress('Bygger Borgå…')
   await step()
@@ -444,6 +446,7 @@ export async function createWorld(container, hooks, opts = {}) {
       }
       if (!G.airCut) { felling = null; airForest.setCut(0) }
       airForest.hide((G.airLevel || 0) >= 1 || G.air === 'done')
+      infra.cutRoad?.((G.airLevel || 0) >= 1 || G.air === 'done')
       state.airCut = G.airCut
     }
     state.airLevel = G.airLevel || 0

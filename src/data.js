@@ -16,7 +16,6 @@ export const E18 = OSM_ROADS.e18
 // stretch, so the two would lie on top of each other), r9: Västra Mannerheimleden (55) from Kungsporten under the E18
 // into Borgå, r10: Hindhårsvägen (OSM's r5 on west of Tjusterby, the 1531, past Hindhår to Hagalund),
 // r11: Jackarbyvägen (road 1571, from Borgå east past Kreppelby and Jackarby), r12: the road from Hax to Mäntsälävägen
-// (Borgnäsvägen, 1492 north-west from Hindhår, is left out: the airport is built over where it would run)
 // Jackarbyvägen is not in the OpenStreetMap extract: traced from a map, so it is approximate
 export const JACKARBY = [[686, 74], [712, 64], [740, 62], [772, 74], [790, 96], [800, 120], [816, 133], [840, 138], [864, 135], [882, 121],
   [896, 100], [906, 78], [914, 56], [924, 36], [936, 16], [952, 2], [968, -8], [982, -12], [1000, -12], [1018, -11], [1042, -8], [1066, -6], [1092, -2], [1116, 2], [1140, 5]]
@@ -38,9 +37,19 @@ export const ROADS = {
   r16: [[769, 266], [781.5, 282.5], [781.5, 305.5], [781.5, 331], [790.5, 356.5], [785.5, 383], [776, 400.5], [759.5, 413], [756, 430.5], [763.5, 453.5], [758.5, 477.5], [754, 504], [756.5, 527], [773, 543.5], [780, 568], [781.5, 593.5], [794, 621], [818, 642], [841, 660], [857.5, 678], [872.5, 694], [889.5, 717.5], [899, 740], [917, 746], [935.5, 742], [959, 745], [984.5, 753.5], [1011, 754.5], [1032, 754.5], [1044, 757]],
   r17: [[759.5, 413], [738, 398.5], [714, 388.5], [689.5, 371.5], [664.5, 360], [646, 356.5], [638, 339], [627, 324], [604, 309], [583, 311], [570.5, 327.5], [574.5, 347], [563.5, 365], [570.5, 384], [589, 391], [615, 392], [632, 378.5], [640.5, 364], [646, 356.5]],
   r18: [[776, 400.5], [791, 405], [801, 421], [824.5, 434.5], [845, 455], [865, 474], [876.5, 495.5], [885.5, 515], [905.5, 540.5], [928, 559.5], [944, 578.5], [953.5, 594.5], [960, 610.5], [980.5, 618.5], [999.5, 624], [1011, 640], [1030.5, 646], [1056, 635], [1073, 621.5], [1096, 616.5]],
+  // Borgnäsvägen (1492), north-west from Hindhår through the forest to the board's edge (traced from a map): r19 the
+  // bit at Hindhår, r20 the rest, which the airport's earthworks take away (infra cutRoad: cones close what is left)
+  r19: [[141.5, 53.5], [148, 57.5], [155, 60.5], [161, 66.5], [164, 74], [164.5, 82.5], [165, 86.5]],
+  r20: [[39, -79], [42.5, -78.5], [50.5, -74.5], [57, -67.5], [60, -63.5], [62, -59], [64.5, -54.5], [68.5, -45.5], [72.5, -36], [75, -26.5], [79.5, -18], [85, -10.5], [92, -4.5], [96.5, 3.5], [101, 11.5], [109, 14], [116.5, 14.5], [124.5, 15.5], [131.5, 20.5], [136, 27.5], [138, 36.5], [138, 45.5], [141.5, 53.5]],
   // r14: the way in to the Kungsporten car park, off the roundabout (MAIN.roundabouts) down to the car park's east end
   r14: [[481.5, 131.5], [481, 138], [478, 144], [474, 148], [470.6, 151], [468.6, 152.8]],
 }
+// the forest round Hindhår, north of Hindhårsvägen (drawn by hand): its part on the airport plot is felled for the
+// airport (p_air0, world/nature.js buildAirForest), the rest stays
+export const HINDHAR_FOREST = [
+  [[394, 148], [378, 132], [352, 122], [352, 94], [342, 88], [310, 84], [290, 104], [278, 104], [268, 98], [272, 78], [254, 68], [234, 68], [218, 84], [186, 84], [144, 38], [140, 22], [110, 4], [84, -26], [72, -70], [90, -80], [322, -80], [328, -74], [332, -22], [376, 2], [376, 18], [356, 26], [364, 34], [352, 42], [352, 54], [370, 84], [404, 94], [412, 126], [394, 148]],
+  [[110, 56], [82, 48], [68, 34], [72, 14], [48, -10], [44, -22], [52, -34], [30, -76], [38, -76], [52, -58], [84, 2], [102, 20], [122, 24], [132, 34], [132, 42], [118, 44], [110, 56]],
+]
 // Kreppelby, by Jackarbyvägen: where the skyscrapers of the metropolis go (the side quest)
 export const KREPPELBY = [972, -42]
 // farms along Hindhårsvägen between Tjusterby and Hindhår, and west of Hindhår

@@ -162,11 +162,14 @@ Roads: `land.js` carries a road end that stops near another road on to meet it, 
 bent to arrive at a right angle and stops at its edge, and a crossing road becomes two arms (a point marked `.gap`
 is not drawn across). `infra.js` breaks the through road's edge line where each arm joins. The E18 goes over r0, r2, r4 and r9 on
 viaducts (`overCross`); a road crossing it anywhere else meets it at grade. Keep junctions off bridges.
-Östbanan and the roads: the roads in the map's `railUnder` (the E18, the old Helsinki road and the 1541 beside it)
-climb over the railway (`lift`), which runs under them as through a tunnel; the railway goes over every other road on
-a bridge of its own, up an embankment (`railLift`, `L.railOver`), and those roads stay on the ground. r15–r18 (the
-1541, the 1551 to Sondby, Kråkövägen, the Seitlax road) were traced from a map; the map's `onLand` makes the ground
-under r16–r18 land where the simplified coast has water.
+Östbanan and the roads: the railway goes over every road it crosses on a viaduct of its own (`railLift`,
+`L.railOver`: as high over each road as it needs, the E18 on its bridge over the old Helsinki road by Ölstens included,
+level at the stations' pads); the roads and the ground stay where they are (no mounds). `railUnder` could list roads
+that climb over it instead (`lift`); none do. r15–r18 (the 1541, the 1551 to Sondby, Kråkövägen, the Seitlax road) were
+traced from a map; the map's `onLand` makes the ground under r16–r18 land where the simplified coast has water, and
+`bank` keeps the river from being dug out under Hindhårsvägen between Hindhår and Tjusterby. Borgnäsvägen is r19 (the
+bit at Hindhår) and r20, which the airport's earthworks take away (`infra.cutRoad`: cones close r19). The forest round
+Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the airport plot is felled.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site

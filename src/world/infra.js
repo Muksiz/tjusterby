@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth } from './geo.js'
-import { part, merge, box, cyl, MAT, mesh, instanced, signMesh } from './kit.js'
+import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
 import { SITES, DC_SPOTS } from './land.js'
 
 // samples along a 2D line with heights and right vectors
@@ -193,7 +193,10 @@ export function buildRoads(L, scene) {
   const haxMeshes = [], haxPaved = []
   // the E18's guard rail is left open where a ramp runs alongside and joins
   const out = {}
+  // the road the airport takes away (r20, the far part of Borgnäsvägen): its meshes, hidden by cutRoad
+  const cutMeshes = []
   for (const r of L.roads) {
+    const n0 = group.children.length
     const line = clipToBoard(r.line, .2)
     // drawn in pieces: a point marked .gap (a road crossing at a T junction) ends one
     // on a slope across the road (as where the ground climbs to a flat site) the ground at the uphill edge is higher
@@ -229,6 +232,7 @@ export function buildRoads(L, scene) {
       group.add(m)
       bridges(L, S, r.w / 2, group, r.id)
     }
+    if (r.id === 'r20') cutMeshes.push(...group.children.slice(n0))
     // guard rails along the motorway
     if (r.kind === 'e18') {
       const posts = [], railMat = new THREE.MeshStandardMaterial({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide })
@@ -268,6 +272,27 @@ export function buildRoads(L, scene) {
     group.add(m)
   }
   scene.add(group)
+
+  // where Borgnäsvägen is cut off for the airport: traffic cones across the end of what is left (r19), and a barrier
+  const cones = new THREE.Group()
+  {
+    const P = L.roads.find(r => r.id === 'r19')?.line
+    if (P) {
+      const [a, b] = [P[0], P[2] ?? P[1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-d[1], d[0]]
+      const at = (along, across) => [a[0] + d[0] * along + n[0] * across, a[1] + d[1] * along + n[1] * across]
+      const coneGeo = merge([part(cone(.45, 1.1, 10), 0xff6a1a), part(cyl(.47, .47, .18, 10), 0xf4f4f2, { y: .45 }), part(box(1.1, .12, 1.1), 0x222222)])
+      const items = []
+      for (const k of [-2.6, -1.3, 0, 1.3, 2.6]) { const [x, z] = at(3 + Math.abs(k) * .4, k); items.push({ x, y: L.roadY(x, z, 'r19') + .05, z }) }
+      cones.add(instanced(coneGeo, MAT.vc, items))
+      const [bx, bz] = at(1.2, 0), ry = -Math.atan2(n[1], n[0])
+      const barrier = mesh(merge([part(box(.2, 1.1, .2), 0x777777, { x: -2.6 }), part(box(.2, 1.1, .2), 0x777777, { x: 2.6 }),
+        ...[-2.25, -1.35, -.45, .45, 1.35, 2.25].map((x, i) => part(box(.9, .45, .12), i % 2 ? 0xffffff : 0xd63f2e, { x, y: .9 }))]))
+      barrier.position.set(bx, L.roadY(bx, bz, 'r19'), bz); barrier.rotation.y = ry
+      cones.add(barrier)
+    }
+  }
+  cones.visible = false
+  scene.add(cones)
 
   // road signs
   const sign = (text, x, z, a, opts, w = 8, h = 4) => {
@@ -465,7 +490,15 @@ export function buildRoads(L, scene) {
     P.lap = P.s[ring.length]
     routes.cruise = P
   }
-  return { routes, pave(on) { for (const m of haxMeshes) m.visible = !on; for (const m of haxPaved) m.visible = !!on } }
+  return {
+    routes, pave(on) { for (const m of haxMeshes) m.visible = !on; for (const m of haxPaved) m.visible = !!on },
+    // the airport's earthworks cut Borgnäsvägen off: the far part (r20) and its traffic go, cones close the rest
+    cutRoad(on) {
+      for (const m of cutMeshes) m.visible = !on
+      cones.visible = !!on
+      for (const P of routes.cars) if (P.id === 'car-r20') P.hidden = !!on
+    },
+  }
 }
 
 // ---------- Östbanan ----------
@@ -483,6 +516,12 @@ export function buildRail(L, scene) {
     const m = new THREE.Mesh(extrude(S, [[t + o - .13, .2], [t + o - .13, .5], [t + o + .13, .5], [t + o + .13, .2]]), steel)
     parts.push(m)
   }
+  // a grassy shoulder down to the ground where the track runs a little above it (up to where it climbs onto a viaduct)
+  const ground = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o)
+  const shoulder = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-8.5, 0], [8.5, 0], [5.6, -.6]], 8,
+    (p, o) => Math.abs(o) < 6 ? 0 : p.y - L.height(p.x, p.z) > 1.7 ? -.6 : Math.min(-.6, ground(p, o) - .25 - p.y)), clear(new THREE.MeshStandardMaterial({ color: 0x93ad62, roughness: 1 })))
+  shoulder.receiveShadow = true
+  parts.push(shoulder)
   parts.forEach(p => group.add(p))
   bridges(L, S, 5.2, group)
   // sleepers
@@ -503,6 +542,8 @@ export function buildRail(L, scene) {
     const p = S[k]
     // no mast on a road, under a bridge or in the way of one: the wires run on under the bridge on their own
     if ([-6.4, -3.2, 0, 3.2, 6.4].some(o => L.roadD(p.x + p.rx * o, p.z + p.rz * o) < 6)) continue
+    // nor up on a viaduct, where its foot would hang beside the deck
+    if (p.y - L.height(p.x, p.z) > 1.4) continue
     masts.push({ x: p.x, y: p.y - .6, z: p.z, ry: -Math.atan2(-p.rx, p.rz) })
     mastIdx.push(k)
   }
