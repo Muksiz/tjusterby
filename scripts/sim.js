@@ -2,7 +2,7 @@
 import {
   fresh, tick, click, buy, project, bribe, party, dinner, aiStep, gemProject, BUILD, buildCost, unitRate, unlocked,
   visibleProjects, visibleGem, canGem, stopped, rate, gemRate, dcInfl, projInfl, blocked, councilOn, GEM_PROJECTS,
-  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, talking, answer, SUSP_KUVERT, contractStep, acceptOffer, digShort, stromOn, toggleStrom, haulShort, jokeritStep, laxfest, gravelStep, acceptGravel,
+  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, talking, answer, SUSP_KUVERT, contractStep, acceptOffer, digShort, stromOn, toggleStrom, haulShort, jokeritStep, laxfest, gravelStep, acceptGravel, cruise, cruiseCost,
 } from '../src/game.js'
 
 const cps = +(process.argv[2] ?? 4), route = process.argv[3] === 'googol' ? 'googol' : 'ostbanan'
@@ -74,6 +74,8 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
   if (S.susp >= SUSP_CLOSE) advertise(S)
   if (unlocked(S, 'dc')) while (buy(S, 'dc')) log.push(`${fmt(S.t)}   datacenter ${S.own.dc}`)
   if (laxfest(S)) log.push(`${fmt(S.t)}   Laxfest i Saxby (${Math.floor(S.lax)} laxar)`)
+  // Kreppelby's night cruise, when it is cheap next to income and someone is cross
+  if ((S.ang > 40 || councilOn(S) && moodAvg(S) < 70) && cruiseCost(S) < rate(S) * 60 && cruise(S)) log.push(`${fmt(S.t)}   nattcruising i Kreppelby (${S.cruises})`)
   if (S.ang > 40) party(S)
   // save up for a project that costs under ~5 minutes of income
   if (target && target.m > S.money && target.m < rate(S) * 300) continue

@@ -1,6 +1,6 @@
 // Radio Tjusterby 98,7: plays while the camera follows a vehicle (main.js: followChip). Like every sound in the game it
 // is synthesised (sound.js gives the audio context and the radio's bus): a little band plays made-up songs in the style
-// of the vehicle (dansband for tractors and trucks, coffee-table jazz on the bus and the train, disco on the plane),
+// of the vehicle (dansband for tractors, trucks and Kreppelby's cruising cars, coffee-table jazz on the bus and the train, disco on the plane),
 // through a filter that makes it sound like a car radio, with a station jingle between songs. radioNews(text) breaks in
 // with the news; a Swedish voice reads it if the browser has one on the device (never a network voice), else the
 // headline just shows. A Jokerit truck's radio is a wreck (radioPoor): thin, crackling, out of tune, cutting out.
@@ -8,9 +8,9 @@
 import { audio, radioLevel, duckAmb } from './sound.js'
 
 export const STATION = 'Radio Tjusterby 98,7'
-const STYLE_OF = { traktor: 'dans', bonde: 'dans', lastbil: 'dans', dumper: 'dans', buss: 'lugn', tag: 'lugn', gods: 'lugn', lovisaGods: 'lugn', flyg: 'disco' }
+const STYLE_OF = { traktor: 'dans', bonde: 'dans', lastbil: 'dans', dumper: 'dans', buss: 'lugn', tag: 'lugn', gods: 'lugn', lovisaGods: 'lugn', flyg: 'disco', cruise: 'dans' }
 const SONGS = {
-  dans: ['Grusvägens ros', 'Dumpern och jag', 'Diesel i blodet', 'Kärlek vid Kullo', 'Måndag i Box', 'Höbalsvalsen', 'Tankbil till Sköldvik', 'Gropig väg till Hax'],
+  dans: ['Grusvägens ros', 'Dumpern och jag', 'Diesel i blodet', 'Kärlek vid Kullo', 'Måndag i Box', 'Höbalsvalsen', 'Tankbil till Sköldvik', 'Gropig väg till Hax', 'Raggarvals på Jackarbyvägen', 'Fenor i natt'],
   lugn: ['Sista tåget från Tjusterby', 'Regn över Borgå å', 'Pendeln hem', 'Kaffe på Biltema', 'Stilla kväll i Saxby', 'Perrong 2'],
   disco: ['Tel Aviv i natt', 'Landningsljus', 'Flygplatsfeber', 'Höjdskräck', 'Gate 7'],
 }

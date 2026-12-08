@@ -183,6 +183,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // tod: .34 is midday, .85 midnight; switching eases forward through dusk or dawn
   const DAY_T = .34, NIGHT_T = .85
   let tod = opts.night ? NIGHT_T : DAY_T, todTo = tod
+  // a night cruise in Kreppelby makes it night until cruiseNight (seconds, performance clock), then back to the player's choice
+  let nightPref = !!opts.night, cruiseNight = 0
   const sunCol = new THREE.Color(), tmp = new THREE.Color(), lightTint = new THREE.Color()
   const C_DAY = new THREE.Color(), C_NIGHT = new THREE.Color(), C_DUSK = new THREE.Color()
   // the colour theme (main.js) sets what surrounds the board: the sky by day, at night and at dusk, and the table.
@@ -308,7 +310,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (pos && text) overlay.pop(pos, text, 'big gold')
     } else if (h.kind === 'borgaSt') travel('lovisa')
     else if (h.kind === 'lovisaSt') travel('main')
-    else if (['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods'].includes(h.kind)) {
+    else if (['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods', 'cruise'].includes(h.kind)) {
       follow = h.kind === 'tag' ? h.obj : h.obj
       fly = null
       hooks.onFollow?.(h.kind, h.obj)
@@ -496,6 +498,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const dt = Math.min(.1, (now - last) / 1000)
     last = now
     t += dt
+    if (cruiseNight && performance.now() / 1000 > cruiseNight) { cruiseNight = 0; todTo = nightPref ? NIGHT_T : DAY_T }
     if (tod !== todTo) {
       const left = (todTo - tod + 1) % 1, step = reduce ? 1 : dt * .28
       tod = step >= left ? todTo : (tod + step) % 1
@@ -596,13 +599,20 @@ export async function createWorld(container, hooks, opts = {}) {
       sites.beacon(...SITES.laxfest, 0xe9b8a8)
       if (!reduce) flyTo(view(SITES.laxfest[0] - 12, SITES.laxfest[1], 110, .85, .3), 2)
     },
+    // Kreppelby's night cruise: night falls, and old cars cruise Jackarbyvägen past the towers for dur seconds
+    cruise(dur) {
+      vehicles.cruise.go(dur)
+      todTo = NIGHT_T; cruiseNight = performance.now() / 1000 + dur
+      sites.beacon(...KREPPELBY, 0xff5fa8)
+      if (!reduce) flyTo(view(990, -6, 120, .95, .45), 2.5)
+    },
     benkkuFall: () => { sites.benkkuFall(); if (!reduce) flyTo(view(SITES.benkku[0], SITES.benkku[1], 80, .85, .3), 2) },
     // a gravel run to Hax, and the truck breaking down on the way
     haxGo: dur => vehicles.hax.go(dur),
     haxBreak: () => { const p = vehicles.hax.break(); if (p && !reduce) flyTo(view(p.x, p.z, 90, .9, .3), 2) },
     jokeritCrash: i => { const p = vehicles.dumpers.destroy(i); if (p && !reduce) flyTo(view(p.x, p.z, 90, .9, .3), 2) },
     stopFollow() { follow = null },
-    setNight(on) { todTo = on ? NIGHT_T : DAY_T },
+    setNight(on) { nightPref = on; if (!cruiseNight) todTo = on ? NIGHT_T : DAY_T },
     setWinter(on) { winter.set(on); lv?.winter.set(on) },
     // where the compass is (for checking from the console)
     compassAt: () => tabletop.object.position.toArray().map(v => +v.toFixed(1)),

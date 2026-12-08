@@ -341,6 +341,25 @@ export function buildRoads(L, scene) {
   // the gravel run to Hax: from the start of Mäntsälävägen (r6) up to the Hax road and along it into Hax
   const r6r12 = meet(out.r6, out.r12)
   routes.hax = route([['r6', out.r6[0], r6r12, 1.3], ['r12', r6r12, [364, 30], 1.3]])
+  // Kreppelby's night cruise: a closed loop on Jackarbyvägen past the towers, out on the right-hand lane, round a wide
+  // U-turn at each end and back on the other. Two laps one after the other, so a car anywhere on the first lap
+  // (cruiseLap long) can be posed with room on both sides (see vehicles.cruise)
+  {
+    const base = slicePolyline(out.r11, [906, 78], [1066, -6]), lane = 1.3, ring = []
+    const side = (P, sgn) => P.map((p, i) => {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      return [p[0] - (b[1] - a[1]) / l * lane * sgn, p[1] + (b[0] - a[0]) / l * lane * sgn] // sgn 1: right of travel, as Path.side
+    })
+    const turn = (P) => {
+      const c = P.at(-1), a = P.at(-2), l = Math.hypot(c[0] - a[0], c[1] - a[1]), d = [(c[0] - a[0]) / l, (c[1] - a[1]) / l], n = [-d[1], d[0]]
+      return Array.from({ length: 11 }, (_, k) => { const f = Math.PI * (k + .5) / 11; return [c[0] + n[0] * lane * Math.cos(f) + d[0] * 6 * Math.sin(f), c[1] + n[1] * lane * Math.cos(f) + d[1] * 6 * Math.sin(f)] })
+    }
+    const back = [...base].reverse()
+    ring.push(...side(base, 1), ...turn(base), ...side(back, 1), ...turn(back))
+    const P = new Path([...ring, ...ring, ring[0]], (x, z) => L.roadY(x, z, 'r11'))
+    P.lap = P.s[ring.length]
+    routes.cruise = P
+  }
   return { routes, pave(on) { for (const m of haxMeshes) m.material = on ? mats.road : gravel } }
 }
 

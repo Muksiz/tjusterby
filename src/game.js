@@ -175,6 +175,20 @@ export function laxfest(S) {
   if (councilOn(S)) addMood(S, LAX_MOOD); else S.ang = Math.max(0, S.ang - LAX_ANG)
   return true
 }
+// Kreppelby's night cruise (cruise): once the first tower stands, the metropolis's youth cruise Jackarbyvägen at night in
+// old American cars, and the villagers come to look. At most every CRUISE_EVERY seconds, for cruiseCost: anger CRUISE_ANG
+// lower, or every councillor CRUISE_MOOD happier after the election.
+export const CRUISE_EVERY = 240, CRUISE_ANG = 35, CRUISE_MOOD = 8
+export const cruiseCost = S => Math.ceil(1500 * 1.6 ** S.cruises)
+export const cruiseOpen = S => krepBuilt(S) >= 1 && !S.gemOn && !S.jailed
+export const cruiseReady = S => cruiseOpen(S) && S.cruiseT <= 0 && (councilOn(S) ? S.cm.some(m => m < 100) : S.ang > 0)
+export function cruise(S) {
+  const c = cruiseCost(S)
+  if (!cruiseReady(S) || S.money < c) return false
+  S.money -= c; S.cruises++; S.cruiseT = CRUISE_EVERY
+  if (councilOn(S)) addMood(S, CRUISE_MOOD); else S.ang = Math.max(0, S.ang - CRUISE_ANG)
+  return true
+}
 export function toggleStrom(S) { if (!S.done.p_strom || S.gemOn || S.jailed) return false; S.strom = !stromOn(S); return true }
 export const flooded = S => S.route === 'googol' && S.own.dc >= FLOOD_DC
 const SUSP_DECAY = 0.04 // per second
@@ -196,6 +210,7 @@ export const fresh = () => ({
   offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
   jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, dumpT: 0,
+  cruises: 0, cruiseT: 0, // Kreppelby's night cruises held, and seconds until the next one can be (see cruise)
   lax: 0, laxFests: 0, // salmon up the fish ladder, and Laxfests held (see laxfest)
   benkkuT: 0, benkkuFall: 0, benkkuDown: false, // the statue in Vårberga (see benkkuStep)
   gravel: { offer: null, job: null, next: 60, jobs: 0, broke: 0 }, // gravel orders (see gravelStep) // Jokerit's dump trucks (see jokeritStep)
@@ -395,6 +410,7 @@ export function tick(S, dt) {
   S.t += dt
   if (S.gemOn) { earnGem(S, gemRate(S) * dt); return }
   earn(S, rate(S) * dt)
+  if (S.cruiseT > 0) S.cruiseT -= dt
   if (S.own.dumper) { S.dumpT += dt; if (S.done.p_biltema && S.dumpT >= DUMP_SHIFT + DUMP_BREAK) S.dumpT = 0 }
   S.infl += (lobbyRate(S) + stromRate(S)) * dt
   if (stromOn(S)) S.lax += LAX_RATE * dt

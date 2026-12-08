@@ -202,6 +202,28 @@ export const carGeo = merge([
 ])
 const carLamps = lamps(2.12, -2.12, .65, .7)
 
+// Kreppelby's night cruise: long, low American cars from the fifties, two-tone, fins, chrome and whitewalls
+const WHITEWALL = 0xe8e6e0
+function cruiserGeo(body, roof) {
+  return merge([
+    part(box(5.4, .7, 2.05), body, { y: .62 }),
+    part(box(1.6, .32, 2.02), body, { x: 1.95, y: 1.06 }), // the bonnet
+    part(box(2.2, .66, 1.86), roof, { x: -.45, y: 1.3 }),
+    part(box(2.26, .42, 1.88), GLASS, { x: -.45, y: 1.24 }),
+    part(box(2.24, .1, 1.9), roof, { x: -.45, y: 1.66 }),
+    ...[1, -1].map(sd => part(box(1.3, .42, .12), body, { x: -2.15, y: 1.15, z: sd * .92, rz: -.28 })), // the fins
+    ...[1, -1].map(sd => part(box(4.4, .1, .04), CHROME, { x: 0, y: .78, z: sd * 1.04 })), // a chrome strip down each side
+    part(box(.22, .26, 2.16), CHROME, { x: 2.76, y: .42 }), part(box(.22, .26, 2.16), CHROME, { x: -2.76, y: .42 }),
+    part(box(.06, .3, 1.3), 0x9aa0a4, { x: 2.72, y: .8 }), // the grille
+    ...wheels([1.65, -1.6], .9, .4, .32),
+    ...[1.65, -1.6].flatMap(x => [1, -1].map(sd => part(cyl(.26, .26, .04, 12).rotateX(Math.PI / 2), WHITEWALL, { x, y: .4, z: sd * 1.07 }))),
+  ])
+}
+const cruiserGeos = [[0xc8312a, 0xf4f4f2], [0x6cc0cc, 0xf4f4f2], [0xe8a8c4, 0xf4f4f2], [0x1d1f21, 0xc8312a], [0xf2d14a, 0x1d1f21], [0x3a7a5a, 0xf4f4f2], [0xf4f4f2, 0x2f6fb3]]
+  .map(([b, r]) => cruiserGeo(b, r))
+const cruiserLamps = lamps(2.72, -2.84, .72, .78)
+MODELS.cruise = i => vehicle(cruiserGeos[i % cruiserGeos.length], cruiserLamps)
+
 // lift a centred x-axis piece more towards -x: 0 at x = +half, `lift` at x = -half
 function shearUp(g, half, lift) {
   const p = g.attributes.position
@@ -831,13 +853,42 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     },
   }
 
+  // ----- Kreppelby's night cruise (go): CRUISE_N old cars round routes.cruise for `dur` seconds, nose to tail on
+  // Jackarbyvägen past the towers; some sit low and hop on their springs. Built on the first cruise, hidden afterwards
+  const CRUISE_N = 11, CRUISE_V = 8
+  const cr = { P: infra.routes.cruise, list: [], t0: 0, dur: 0 }
+  const cruise = {
+    list: cr.list,
+    go(dur) {
+      if (!cr.P) return
+      if (!cr.list.length) for (let i = 0; i < CRUISE_N; i++) {
+        const o = MODELS.cruise(i); o.userData.kind = 'cruise'; o.visible = false
+        root.add(o); all.push(o); cr.list.push(o)
+      }
+      cr.t0 = performance.now() / 1000; cr.dur = dur
+      for (const o of cr.list) o.visible = true
+    },
+    get on() { return cr.dur > 0 },
+    update(t, still) {
+      if (!cr.dur) return
+      const tt = performance.now() / 1000 - cr.t0
+      if (tt >= cr.dur) { cr.dur = 0; for (const o of cr.list) o.visible = false; return }
+      cr.list.forEach((o, i) => {
+        // the second lap of the doubled ring: room for the wheelbase on both sides (see routes.cruise)
+        const s = 6 + ((i / CRUISE_N) * cr.P.lap + (still ? 0 : CRUISE_V * tt)) % cr.P.lap
+        poseOnPath(o, cr.P, s, 0, 3.3, 1)
+        if (i % 3 === 1 && !still) { const h = Math.max(0, Math.sin(t * 5 + i)); o.position.y += h * .45; o.rotation.z += h * .06 }
+      })
+    },
+  }
+
   return {
-    all, trucks, buses, dumpers, hax, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
+    all, trucks, buses, dumpers, hax, cruise, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic (unseen: see updateCars)
     update(t, dt, still, blockedAt = null, night = 0, unseen = null) {
       blocked = blockedAt; calm = still
-      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(still ? 0 : t, lerp(1, .3, night), still, unseen); planeFleet.update(t, still)
     },
     // the E18 blockade: { x, z } while it stands, null when the road is open
