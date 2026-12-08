@@ -36,7 +36,7 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
   }
   // Neste's contracts: taken a few seconds after they are offered
   const jc = jokeritStep(S, 0.1).crash
-  if (jc) log.push(`${fmt(S.t)} !! En Jokerit-dumper kraschar (−${jc.damage} €, −${jc.infl} inflytande). Jokerit går i konkurs.`)
+  if (jc) log.push(`${fmt(S.t)} !! Pedro saboterar en Jokerit-dumper (−1 dumper, −${jc.infl} inflytande). Jokerit går i konkurs.`)
   const cs = contractStep(S, 0.1)
   if (cs.paid) contractsPaid = (contractsPaid || 0) + cs.paid
   if (S.offer && S.offer.left < 26 && (process.argv[4] !== 'nocontracts')) acceptOffer(S)

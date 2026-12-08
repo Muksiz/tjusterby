@@ -103,8 +103,6 @@ export async function createWorld(container, hooks, opts = {}) {
   await step()
   const tripHooks = {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
-    // a Jokerit dump truck in the ditch: go and have a look
-    onCrash: pos => { if (!reduce) flyTo(view(pos.x, pos.z, 90, .9, .3), 2) },
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
   // unseen(p): off-screen, or too far away to notice a car coming or going (used to thin the traffic at night)
@@ -512,8 +510,8 @@ export async function createWorld(container, hooks, opts = {}) {
     pop: (pos, text, cls) => overlay.pop(pos, text, cls),
     home: () => flyTo(home(), 1.8),
     flyTo: (x, z, dist, phi, theta) => flyTo(view(x, z, dist, phi, theta)),
-    // Jokerit's crash (game.js decides it, the map stages it on the truck's next trip out)
-    jokeritCrash: i => vehicles.dumpers.crash(i),
+    // Pedro sabotages Jokerit's dump truck i (game.js decides it): it burns where it is, and the camera goes to look
+    jokeritCrash: i => { const p = vehicles.dumpers.destroy(i); if (p && !reduce) flyTo(view(p.x, p.z, 90, .9, .3), 2) },
     stopFollow() { follow = null },
     setNight(on) { todTo = on ? NIGHT_T : DAY_T },
     setWinter(on) { winter.set(on) },

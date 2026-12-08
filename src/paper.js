@@ -80,7 +80,7 @@ const GEM = {
 const FLAG = {
   election: ['Kommunalvalet avgjort', 'Valdeltagandet i Tjusterby var elva procent. Byborna får inte säga något på fyra år, och fullmäktige har redan slutat lyssna.'],
   boycott: ['Fullmäktige bojkottar hökungen', 'Ingen i stadshuset svarar i telefon. Greta har bytt lås, och Ulf låtsas vara sin egen telefonsvarare.'],
-  jokerit: ['Jokerit har gått i konkurs', 'En dumper med Jokerits dekal körde i diket på väg till bygget, och det var droppen för klubben. Konkursförvaltaren har redan bytt till IFK-tröja. I Tjusterby dansade folk på gatorna, och fullmäktige bjöd på tårta.'],
+  jokerit: ['Jokerit har gått i konkurs', 'Pedro saboterade en dumper med Jokerits dekal, och när den brann upp var det droppen för klubben. Pedro själv säger att han bara ”kollade oljan”. Konkursförvaltaren har redan bytt till IFK-tröja. I Tjusterby dansade folk på gatorna, och fullmäktige bjöd på tårta.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
   flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup. Gammelbacka, tvåhundra meter bort, har torra fötter. Googol säger att det inte har något med datacentren att göra.'],

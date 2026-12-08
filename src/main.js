@@ -490,7 +490,7 @@ function update() {
 // ---------- the 3D world ----------
 let world = null, booted = false, airState = S.won ? 'done' : null, endState = S.lost ? 'done' : null
 const worldState = () => ({
-  traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, jokCrash: S.jokCrash, kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
+  traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
@@ -521,7 +521,7 @@ function tip(kind, h) {
     case 'dc': return h?.obj?.userData.brand === 'microslop' ? `<b>Microslop datacenter</b>Googol hyr ut platsen den inte behöver<br>${own('dc')}` : `<b>Googol datacenter</b>${own('dc')}`
     case 'depot': return '<b>Åkeri i Kullo</b>Här bor dina lastbilar'
     case 'strom': return `<b>Strömsbergs kraftverk</b>Fisktrappan i Borgå å, i Saxby${S.done.p_strom ? (stromOn(S) ? ` · du betalar underhållet, +${nf1.format(stromRate(S) * 60)} inflytande/min` : ' · underhållet är stoppat') : ''}`
-    case 'dumper': return h?.obj?.userData.jokerit ? `<b>Dumper</b>Sponsrad av Jokerit. Kör försiktigt.<br>${own('dumper')}<i>Klicka för att följa</i>` : `<b>Dumper</b>Sponsrad av IFK<br>${own('dumper')}<i>Klicka för att följa</i>`
+    case 'dumper': return h?.obj?.userData.jokerit ? `<b>Dumper</b>Sponsrad av Jokerit. Pedro har ögonen på den.<br>${own('dumper')}<i>Klicka för att följa</i>` : `<b>Dumper</b>Sponsrad av IFK<br>${own('dumper')}<i>Klicka för att följa</i>`
     case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Tjusterby HÖ</b>Hockeylaget med din logga på tröjan'
     case 'swim': return '<b>Simhallen</b>31 grader, uppvärmd av servrarna'
@@ -965,11 +965,11 @@ setInterval(() => {
     else if (built) { note(S.paper, 'aidc', built); news(`${aiName(S)} bygger ${built > 1 ? `${built} nya datacenter` : 'ett nytt datacenter'}. Ingen röstade om det.`); afterChange() }
     else if (AI_IDLE[gen(S)] && (idleIn -= dt) <= 0) { idleIn = 18 + Math.random() * 14; const l = AI_IDLE[gen(S)]; news(l[Math.floor(Math.random() * l.length)]) }
   }
-  // Jokerit's dump trucks: one crash, and the club is gone
+  // Jokerit's dump trucks: Pedro sabotages one, and the club is gone
   const jc = jokeritStep(S, dt).crash
   if (jc) {
     sfx('crash'); note(S.paper, 'flags', 'jokerit')
-    news(`En Jokerit-dumper har kört i diket på väg till bygget! Skadorna kostar ${eur(jc.damage)}${jc.infl ? ` och ${jc.infl} inflytande` : ''}.`)
+    news(`Pedro saboterade en lastbil! Jokerit-dumpern brann upp, och du har en dumper mindre${jc.infl ? `. Polisen ställer frågor: −${jc.infl} inflytande` : ''}.`)
     world?.jokeritCrash(jc.truck)
     setTimeout(() => { news(councilOn(S) ? 'Jokerit har gått i konkurs! Hela fullmäktige jublar.' : 'Jokerit har gått i konkurs! Byborna jublar och glömmer sin ilska.'); extraEdition(s => s.flags.includes('jokerit')) }, 5000)
     afterChange()

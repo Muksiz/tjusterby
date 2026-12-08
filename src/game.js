@@ -176,7 +176,7 @@ export const fresh = () => ({
   susp: 0, ads: 0, exposed: 0, jailed: false, closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
-  jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, jokCrash: null, // Jokerit's dump trucks (see jokeritStep)
+  jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, // Jokerit's dump trucks (see jokeritStep)
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
 
@@ -414,26 +414,28 @@ export function dinner(S) {
 }
 // ---------- Jokerit ----------
 // A dump truck has a JOK_CHANCE of coming with Jokerit's sticker (at most JOK_MAX of them, and only among the
-// JOK_SHOWN the map draws). On every trip out to the building site (JOK_TRIP seconds apart) each Jokerit truck has a
-// JOK_CRASH chance of crashing: damages (JOK_DAMAGE seconds of income) and JOK_INFL influence lost. The crash is too much
-// for the club: Jokerit goes bankrupt, Borgåbladet prints it and everyone cheers up (villagers' anger before the
+// JOK_SHOWN the map draws). Every JOK_TRIP seconds each Jokerit truck has a JOK_CRASH chance that Pedro sabotages it:
+// the truck is destroyed (one dump truck fewer) and JOK_INFL influence is lost while the police ask around. It is too
+// much for the club: Jokerit goes bankrupt, Borgåbladet prints it and everyone cheers up (villagers' anger before the
 // election, the council's mood after it). From then on there are no Jokerit trucks: the ones left get IFK's sticker
-// when they are next back at the yard, and nothing crashes again.
+// when they are next back at the yard, and Pedro has nothing left to sabotage.
 export const JOK_CHANCE = 0.25, JOK_MAX = 2, JOK_SHOWN = 8, JOK_TRIP = 40, JOK_CRASH = 0.2
-export const JOK_DAMAGE = 40, JOK_INFL = 5, JOK_JOY_ANG = 35, JOK_JOY_MOOD = 30
-export const jokDamage = S => Math.ceil(Math.max(500, rate(S) * JOK_DAMAGE) / 10) * 10
-// what happens each tick; returns { crash: { truck, damage, infl } } when a Jokerit truck crashes (main.js and the map)
+export const JOK_INFL = 5, JOK_JOY_ANG = 35, JOK_JOY_MOOD = 30
+// what happens each tick; returns { crash: { truck, infl } } when Pedro sabotages a Jokerit truck (main.js and the map)
 export function jokeritStep(S, dt) {
   if (S.jokBust || !S.jokIdx.length || S.gemOn || S.jailed) return {}
   if ((S.jokTrip -= dt * SPEED / .7) > 0) return {}
   S.jokTrip = JOK_TRIP
   const truck = S.jokIdx.find(() => Math.random() < JOK_CRASH)
   if (truck == null) return {}
-  const damage = Math.min(Math.floor(S.money), jokDamage(S)), infl = Math.min(Math.floor(S.infl), JOK_INFL)
-  S.money -= damage; S.infl -= infl
-  S.jokBust = true; S.jokCrash = truck
+  const infl = Math.min(Math.floor(S.infl), JOK_INFL)
+  S.infl -= infl
+  // the truck is gone: the ones bought after it move up one place
+  S.own.dumper--
+  S.jokIdx = S.jokIdx.filter(i => i !== truck).map(i => i > truck ? i - 1 : i)
+  S.jokBust = true
   if (councilOn(S)) addMood(S, JOK_JOY_MOOD); else S.ang = Math.max(0, S.ang - JOK_JOY_ANG)
-  return { crash: { truck, damage, infl } }
+  return { crash: { truck, infl } }
 }
 
 export const visibleProjects = S => S.gemOn ? [] : PROJECTS.filter(p => !S.done[p.id] && p.when(S))

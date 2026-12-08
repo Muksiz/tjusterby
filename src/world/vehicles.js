@@ -234,7 +234,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
 
   // ----- road fleets that shuttle back and forth -----
   // back: a different way home (the trucks leave the E18 by an off-ramp); without it they drive back the same way
-  function shuttle(kind, path, make, { speed, dwell, wb, max, onLeg, skip }, back = null) {
+  function shuttle(kind, path, make, { speed, dwell, wb, max, onLeg }, back = null) {
     const list = []
     let lastT = null
     const T = path.len / speed + dwell, T1 = back ? back.len / speed + dwell : T
@@ -262,7 +262,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         }
         const items = []
         for (const v of list) {
-          if (v.stuck || skip?.(v, t)) continue
+          if (v.stuck) continue
           v.tc ??= t
           const tcN = catchUp(v.tc, t, dt), a = sAt(v, v.tc), b = sAt(v, tcN)
           items.push({ v, tcN, s: a.s, sN: a.P === b.P ? b.s : a.s, dir: a.dir, P: a.P, hold: false })
@@ -285,48 +285,49 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   const trucks = shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, wb: 7, max: 14 }, infra.routes.lastbilHem)
   // Box Schakt's dump trucks. jok: which of them (by purchase order) carry Jokerit's sticker; once Jokerit is bankrupt
-  // (bust) they keep it until they are next back at the yard. crash(i): truck i (or failing that, any Jokerit truck)
-  // goes into the ditch on its next stretch out towards the building site, lies there a while, and is towed home as IFK.
-  // the map only takes Jokerit's bankruptcy in (bustWanted -> jokBust) once the crash has been shown
-  let jokBust = false, bustWanted = false, wantCrash = null
-  const WRECK = 22
+  // (bust) they keep it until they are next back at the yard. destroy(i): Pedro sabotages truck i: it leaves the fleet
+  // at once (game.js has already taken it off the count, and moved the later ones up), burns where it stands for
+  // WRECK seconds and is gone.
+  let jokBust = false
+  const WRECK = 14, wrecks = []
   const dumpers = shuttle('dumper', infra.routes.dumper, () => MODELS.dumper(), {
     speed: 20, dwell: 5, wb: 6, max: 8,
-    skip(v, t) {
-      if (!v.wreck) return false
-      if (v.wreck === -1) v.wreck = t // just crashed: the clock starts now
-      if (t - v.wreck < WRECK) return true
-      v.wreck = null; v.obj.userData.setSponsor(false)
-      return false
-    },
-    onLeg(v, leg, s, P, same) {
-      const ud = v.obj.userData
-      // back at the yard (a new trip out): Jokerit's sticker comes off once the club is gone
-      if (!same && leg === 0 && jokBust && ud.jokerit) ud.setSponsor(false)
-      // the crash: a Jokerit truck halfway out to the site
-      if (wantCrash != null && ud.jokerit && leg === 0 && s > P.len * .3 && s < P.len * .7) {
-        wantCrash = null; jokBust = bustWanted
-        v.wreck = -1
-        const o = v.obj
-        // into the ditch on the right-hand side, and over onto its side
-        o.position.x += Math.sin(o.rotation.y) * 5; o.position.z += Math.cos(o.rotation.y) * 5
-        o.rotation.x += 1.25; o.position.y -= .6
-        emit.burst(o.position.x, o.position.y + 2, o.position.z, 30, { color: 0x6b6158, size: 4, grow: 10, life: 2.6, rise: 4, speed: 8 })
-        emit.burst(o.position.x, o.position.y + 1, o.position.z, 16, { color: 0xa88a62, size: 2, grow: 4, life: 1.4, rise: 2, speed: 14 })
-        hooks.onCrash?.(o.position)
-      }
-    },
+    // back at the yard (a new trip out): Jokerit's sticker comes off once the club is gone
+    onLeg(v, leg, s, P, same) { if (!same && leg === 0 && jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
   })
   dumpers.sponsors = (jok, bust) => {
-    bustWanted = !!bust
-    if (wantCrash == null) jokBust = bustWanted
+    jokBust = !!bust
     dumpers.list.forEach((v, i) => {
       const ud = v.obj.userData
-      if (!v.sponsored) { v.sponsored = true; ud.setSponsor(jok.includes(i) && !jokBust) }
-      else if (!jokBust && jok.includes(i) && !ud.jokerit) ud.setSponsor(true)
+      if (!v.sponsored) { v.sponsored = true; ud.setSponsor(jok.includes(i) && !bust) }
+      else if (!bust && jok.includes(i) && !ud.jokerit) ud.setSponsor(true)
     })
   }
-  dumpers.crash = i => { if (dumpers.list.some(v => v.obj.userData.jokerit)) wantCrash = i }
+  const charred = new THREE.MeshStandardMaterial({ color: 0x2a2624, roughness: 1 })
+  dumpers.destroy = i => {
+    const v = dumpers.list[i]
+    if (!v) return null
+    dumpers.list.splice(i, 1); all.splice(all.indexOf(v.obj), 1)
+    const o = v.obj
+    // pushed onto the verge, out of the other trucks' way
+    o.position.x += Math.sin(o.rotation.y) * 6; o.position.z += Math.cos(o.rotation.y) * 6; o.position.y -= .3
+    const { x, y, z } = o.position
+    o.traverse(m => { if (m.isMesh) m.material = charred })
+    o.rotation.z += .12
+    emit.burst(x, y + 2, z, 26, { color: 0xff8a2a, size: 2.4, grow: 5, life: 1.2, rise: 8, speed: 12, bright: true, alpha: 1 })
+    const fire = emit.add({ x, y: y + 3, z, rate: 10, size: 2, grow: 3, life: .9, color: 0xff9a3a, rise: 6, drift: 1, alpha: .9, bright: true, on: true })
+    const smoke = emit.add({ x, y: y + 4, z, rate: 6, size: 3, grow: 12, life: 3.5, color: 0x3a3532, rise: 5, drift: 2, alpha: .6, on: true })
+    wrecks.push({ o, fire, smoke, t: 0 })
+    return o.position
+  }
+  const updateWrecks = dt => {
+    for (let k = wrecks.length - 1; k >= 0; k--) {
+      const w = wrecks[k]
+      w.t += dt
+      if (w.t > WRECK * .6) w.fire.on = false
+      if (w.t > WRECK) { emit.remove(w.fire); emit.remove(w.smoke); root.remove(w.o); wrecks.splice(k, 1) }
+    }
+  }
   const buses = shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, wb: 6.6, max: 8 })
 
   // ----- tractors working the fields around Tjusterby -----
@@ -584,7 +585,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // night: 0 by day, 1 at night; it thins out the background traffic (unseen: see updateCars)
     update(t, dt, still, blockedAt = null, night = 0, unseen = null) {
       blocked = blockedAt; calm = still
-      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(still ? 0 : t, lerp(1, .3, night), still, unseen); planeFleet.update(t, still)
     },
     // the E18 blockade: { x, z } while it stands, null when the road is open

@@ -52,9 +52,10 @@ Three layers, with data flowing one way:
      Tjusterby C, the double track, the airport stages and Googol's cooling water. The map shows them at `SITES.schakt`, in Box.
    - Dump trucks (`dumper`, Box Schakt): a project's `haul` is how many it needs, beside `dig` (`haulShort`). On the map
      they shuttle along r0 from Box to `SITES.dumpSite` (`vehicles.dumpers`). Each has a `JOK_CHANCE` of carrying Jokerit's
-     sticker (`S.jokIdx`, by purchase order, at most `JOK_MAX`); `jokeritStep` rolls a crash per trip: damages, influence
-     lost, Jokerit bankrupt (`S.jokBust`), anger down or mood up, and an extra edition (flag `jokerit`). The map stages
-     the crash on that truck's next trip out (`world.jokeritCrash`), and Jokerit trucks turn IFK when back at the yard.
+     sticker (`S.jokIdx`, by purchase order, at most `JOK_MAX`); `jokeritStep` rolls Pedro's sabotage every `JOK_TRIP` s:
+     the truck is destroyed (`own.dumper` down, later `jokIdx` moved up), influence lost, Jokerit bankrupt (`S.jokBust`),
+     anger down or mood up, and an extra edition (flag `jokerit`). On the map that truck burns where it is
+     (`world.jokeritCrash` -> `dumpers.destroy`), and the remaining Jokerit trucks turn IFK when back at the yard.
      The stickers are painted text in the clubs' colours, not their real logos.
    - Strömsberg (Östbanan only): `p_strom` buys the fish ladder; while its upkeep is paid (`stromOn`, `toggleStrom`,
      `S.strom === false` when stopped) income is `STROM_UPKEEP` lower and influence grows by `STROM_INFL` a second.
