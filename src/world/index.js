@@ -195,7 +195,8 @@ export async function createWorld(container, hooks, opts = {}) {
     o.getWorldPosition(_fp)
     if (reduce) { setView(view(_fp.x, _fp.z, dist, .9, sph.theta)); startFollow(o); return }
     flyTo(view(_fp.x, _fp.z, dist, .9, sph.theta), 1.6, where)
-    if (fly) fly.then = o
+    // the chip (and the radio) change at once, while the camera is on its way
+    if (fly) { fly.then = o; hooks.onFollow?.(o.userData.kind, o) }
   }
   // an event on the main map: follow o, or (autoFollow off) fly to where it is
   function eventAt(o, dist = 90) {
@@ -208,7 +209,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const keys = CYCLE.filter(k => objs.some(o => followKey(o) === k))
     if (!keys.length) return
     // from the type followed now (or where it would be in the order, if none of it is left) to the next one there is
-    const at = follow ? CYCLE.indexOf(followKey(follow)) : dir > 0 ? -1 : CYCLE.length
+    const cur = follow ?? fly?.then, at = cur ? CYCLE.indexOf(followKey(cur)) : dir > 0 ? -1 : CYCLE.length
     const k = dir > 0 ? keys.find(k => CYCLE.indexOf(k) > at) ?? keys[0] : keys.findLast(k => CYCLE.indexOf(k) < at) ?? keys.at(-1)
     // the nearest of that type to where the camera looks
     const d = o => o.getWorldPosition(_fp).distanceToSquared(controls.target)
