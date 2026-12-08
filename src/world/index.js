@@ -21,6 +21,8 @@ import { buildWinter, snowifyScene } from './winter.js'
 import { buildFlood, HAMMARS } from './flood.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+// how long (s) the dump trucks drive to a big project's building site after it is bought, before going back to the towns
+const JOB_TIME = 480
 
 export async function createWorld(container, hooks, opts = {}) {
   const reduce = !!opts.reduceMotion
@@ -101,7 +103,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const rail = buildRail(L, scene)
   progress('Tankar traktorerna…')
   await step()
-  const tripHooks = { onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) } }
+  const tripHooks = {
+    onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
+  }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
   // unseen(p): off-screen, or too far away to notice a car coming or going (used to thin the traffic at night)
   const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4()
@@ -254,7 +258,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   let hover = null, mouse = null, down = null
-  const pickables = () => [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.done, towns.kungsObj].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.done, towns.kungsObj].filter(o => o && o.visible !== false)
   function pick(x, y) {
     const r = renderer.domElement.getBoundingClientRect()
     ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
@@ -271,7 +275,7 @@ export async function createWorld(container, hooks, opts = {}) {
     return { kind: o.userData.kind, obj: o, point: hit.point }
   }
   for (const t of sites.towers) t.userData.kind = 'krep'
-  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
+  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
@@ -290,7 +294,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const pos = sites.takeGolden()
       const text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
-    } else if (['lastbil', 'buss', 'tag', 'traktor', 'flyg', 'gods'].includes(h.kind)) {
+    } else if (['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods'].includes(h.kind)) {
       follow = h.kind === 'tag' ? h.obj : h.obj
       fly = null
       hooks.onFollow?.(h.kind)
@@ -349,6 +353,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.tractors.set(G.traktor)
     vehicles.tractors.setTurbo(!!G.turbo)
     vehicles.trucks.set(G.lastbil)
+    vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
     vehicles.buses.set(G.buss)
     if (G.rail && !state.rail) {
       state.rail = true
@@ -370,7 +375,7 @@ export async function createWorld(container, hooks, opts = {}) {
     state.station = G.station
     sites.sync({
       dc: G.dc, railProgress: state.railP, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: G.station && state.railP >= 1,
-      depot: G.depot, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
+      depot: G.depot, grav: G.grav, kross: G.kross, strom: G.strom, biltema: G.biltema, schakt: G.grav > 0, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
     })
     // the sea rises in Hammars; the first time, the camera goes to have a look
     if (!!G.flood !== flood.on) {
@@ -394,13 +399,14 @@ export async function createWorld(container, hooks, opts = {}) {
     if (G.air === 'done' && state.air !== 'done') { sites.setAirport(2); vehicles.plane.show(true); overlay.label('air', 'Helsingfors-Tjusterby flygplats', AIR.x, AIR.y - 70, 'big') }
     if (!G.air && state.air) { sites.setAirport(0); vehicles.plane.show(false) }
     state.air = G.air
-    for (const k of ['depot', 'rink', 'swim', 'station', 'busStops', 'krepSt']) {
-      if (G[k] && shown[k] === false && G.animate) {
-        const p = { depot: SITES.depot, rink: SITES.rink, swim: SITES.swim, station: SITES.station, busStops: SITES.busA, krepSt: SITES.krepSt }[k]
+    for (const k of ['depot', 'schakt', 'biltema', 'rink', 'swim', 'station', 'busStops', 'krepSt']) {
+      const on = k === 'schakt' ? G.grav > 0 : G[k]
+      if (on && shown[k] === false && G.animate) {
+        const p = { depot: SITES.depot, schakt: SITES.schakt, biltema: SITES.biltema, rink: SITES.rink, swim: SITES.swim, station: SITES.station, busStops: SITES.busA, krepSt: SITES.krepSt }[k]
         sites.beacon(p[0], p[1])
         if (!reduce) flyTo(view(p[0], p[1], 210, .88, 0), 2.2)
       }
-      shown[k] = !!G[k]
+      shown[k] = !!on
     }
     // GEM-1: the paperclip front, frozen traffic once the board is gone, the end
     const gst = G.gem ?? null
@@ -506,6 +512,8 @@ export async function createWorld(container, hooks, opts = {}) {
     pop: (pos, text, cls) => overlay.pop(pos, text, cls),
     home: () => flyTo(home(), 1.8),
     flyTo: (x, z, dist, phi, theta) => flyTo(view(x, z, dist, phi, theta)),
+    // Pedro sabotages Jokerit's dump truck i (game.js decides it): it burns where it is, and the camera goes to look
+    jokeritCrash: i => { const p = vehicles.dumpers.destroy(i); if (p && !reduce) flyTo(view(p.x, p.z, 90, .9, .3), 2) },
     stopFollow() { follow = null },
     setNight(on) { todTo = on ? NIGHT_T : DAY_T },
     setWinter(on) { winter.set(on) },
@@ -561,9 +569,11 @@ export async function createWorld(container, hooks, opts = {}) {
       return new Promise(res => setTimeout(res, reduce ? 300 : 6500))
     },
     project(id) {
+      const job = infra.routes.jobs[id]
+      if (job) vehicles.dumpers.job(job, JOB_TIME)
       if (id === 'p_ostbanan') return
       const at = {
-        p_lastbil: SITES.depot, p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
+        p_lastbil: SITES.depot, p_kross: SITES.schakt, p_strom: SITES.strom, p_biltema: SITES.biltema, p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station, p_arskort: SITES.station,
         p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
         p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall, p_hk: KREPPELBY, p_krepst: SITES.krepSt,

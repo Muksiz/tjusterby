@@ -335,6 +335,72 @@ function depot() {
   return g
 }
 
+// Box Schakt: a gravel yard with heaps, a site hut and room for SCHAKT_MAX excavators (shown: one per machine bought);
+// with the rock crusher (p_kross) a crusher and its conveyor stand at the back
+const SCHAKT_MAX = 6
+function schakt() {
+  const g = new THREE.Group()
+  g.add(mesh(merge([
+    part(box(34, .3, 26), 0xb59a6a), part(cone(5, 4.5, 9), 0xa08960, { x: -11, z: -8 }), part(cone(3.6, 3.2, 8), 0x8f8a7a, { x: -4, z: -10 }),
+    part(box(7, 3, 3.4), 0xf2b630, { x: 11, z: -10 }), part(box(7.4, .3, 3.8), 0x5d6468, { x: 11, y: 3, z: -10 }),
+    ...[-16.5, 16.5].map(x => part(box(.3, 1.4, 26), 0xd9573f, { x })), part(box(33, 1.4, .3), 0xd9573f, { z: -13 }),
+  ])))
+  const sign = signMesh('BOX SCHAKT', 10, 1.7, { w: 512, h: 80, bg: '#f2b630', fg: '#2b2b2b', font: '800 54px Rubik, sans-serif', double: true })
+  sign.position.set(11, 4.6, -8.2)
+  g.add(sign)
+  const machines = [[-6, 4, .5], [4, 6, 2.4], [-12, 9, -.3], [12, 2, 1.2], [-1, -3, -1.1], [9, 10, 2.9]].map(([x, z, a]) => {
+    const e = excavator(); e.position.set(x, .2, z); e.rotation.y = a; e.scale.setScalar(.8); e.visible = false; g.add(e); return e
+  })
+  const crusher = mesh(merge([
+    part(box(6, 5, 5), 0x5d6468, { x: 2, z: -8 }), part(cone(3, 3, 4), 0x777777, { x: 2, y: 5, z: -8, ry: Math.PI / 4 }),
+    part(box(12, .5, 1.4), 0x333333, { x: -6, y: 4, z: -8, rz: -.35 }), part(cone(4, 3.6, 9), 0x9a9a92, { x: -12, z: -1 }),
+  ]))
+  crusher.visible = false
+  g.add(crusher)
+  return { group: g, set(n, kross) { machines.forEach((m, i) => { m.visible = i < n }); crusher.visible = !!kross } }
+}
+
+// Biltema by Kungsporten (p_biltema): a big blue shed with a car park in front (local +z), where the dump trucks park
+// for their coffee break (vehicles.dumpers, BILTEMA_LOT)
+function biltema() {
+  const g = new THREE.Group()
+  g.add(mesh(merge([
+    part(box(30, .2, 26), 0x55595b, { z: 1 }),
+    part(box(24, 7, 11), 0x1f5fae, { z: -6 }), part(box(24.4, .4, 11.4), 0x7c7f80, { y: 7, z: -6 }),
+    part(box(6, 3.2, .2), 0x9fc3dc, { y: .2, z: -.45 }),
+    ...[-10, -6.4, -2.8, .8, 4.4, 8, 11.6].map(x => part(box(.2, .05, 5), 0xeeeeee, { x: x + 1.8, y: .2, z: 6 })),
+  ])))
+  const sign = signMesh('BILTEMA', 12, 2.2, { w: 512, h: 96, bg: '#1f5fae', fg: '#ffffff', font: '800 66px Rubik, sans-serif' })
+  sign.position.set(0, 5.2, -.38)
+  g.add(sign)
+  return g
+}
+
+// Strömsbergs kraftverk by Borgå å in Saxby: a red-brick power station, always there; the fish ladder (p_strom)
+// is a row of pools stepping down the bank to the river (local -x), each a little lower than the last
+function strom() {
+  const g = new THREE.Group()
+  g.add(mesh(merge([
+    part(box(12, 7, 8), 0x9b4a35, { x: 2 }), part(gable(12, 8, 2.6, .5), 0x3f4446, { x: 2, y: 7 }),
+    ...[-1.5, 2, 5.5].map(x => part(box(1.4, 2.2, .2), 0x3b4a55, { x, y: 1.4, z: 4.05 })),
+    part(box(1.2, 9, 1.2), 0x7a3b2b, { x: 6.5, z: -2.5 }),
+  ])))
+  const sign = signMesh('STRÖMSBERG', 7, 1.2, { w: 512, h: 80, bg: '#fbf8ef', fg: '#7a2f2a', font: '800 54px Rubik, sans-serif' })
+  sign.position.set(2, 5.2, 4.15)
+  g.add(sign)
+  const water = new THREE.MeshStandardMaterial({ color: 0x5aa9d6, roughness: .2 })
+  water.userData.noSnow = true
+  const ladder = new THREE.Group()
+  for (let i = 0; i < 6; i++) {
+    const y = 1.6 - i * .28
+    ladder.add(mesh(merge([part(box(2.4, .5, 3.2), 0x9a9a92, { x: -5 - i * 2.2, y: y - .5, z: 2 })])))
+    const w = new THREE.Mesh(box(2, .12, 2.6), water); w.position.set(-5 - i * 2.2, y, 2); ladder.add(w)
+  }
+  ladder.visible = false
+  g.add(ladder)
+  return { group: g, set(on) { ladder.visible = !!on } }
+}
+
 function rink() {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256
   const c = cv.getContext('2d')
@@ -493,6 +559,9 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   // one-off sites
   const depotObj = at(depot(), ...SITES.depot, -.4); depotObj.visible = false
   const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
+  const yard = schakt(), schaktObj = at(yard.group, ...SITES.schakt, .5); schaktObj.visible = false
+  const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
+  const biltemaObj = at(biltema(), ...SITES.biltema); biltemaObj.visible = false
   const swimObj = at(swimHall(), ...SITES.swim, .3); swimObj.visible = false
   const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
   const stops = [at(busStop(), ...SITES.busA, Math.PI / 2 + .3), at(busStop(), ...SITES.busB, .1)]
@@ -695,7 +764,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
 
   return {
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
-    risers, dcs, depotObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
+    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
     sync(S) {
@@ -709,6 +778,9 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       kst.group.visible = !!S.krepSt && rp >= 1
       vehicles.trains.setStops([bst.s, S.station ? st.s : null, S.krepSt ? kst.s : null].filter(s => s !== null))
       depotObj.visible = !!S.depot
+      plant.set(S.strom)
+      biltemaObj.visible = !!S.biltema
+      schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
       rinkObj.visible = !!S.rink
       swimObj.visible = !!S.swim; swimSteam.on = !!S.swim
       stops.forEach(s => { s.visible = !!S.busStops })

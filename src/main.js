@@ -12,7 +12,7 @@ import {
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, gen, aiName, talking, answer, TALK_STEPS, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt,
-  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul,
+  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
 } from './game.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setSound, setVolume, bedLevels } from './sound.js'
@@ -59,6 +59,9 @@ const MSG = {
   p_hockey: 'Hockeylaget spelar i din logga. Byn lugnar sig.',
   p_kaffe: 'Gratis kaffe på bussen! Pensionärerna jublar.',
   p_ensilage: 'Ensilaget går på export till Sverige. Svenskarna tycker att det luktar finskt.',
+  p_strom: 'Fisktrappan i Strömsberg är din. Laxen klättrar, och fullmäktige minns vem som betalade.',
+  p_biltema: 'Biltema öppnar i Kungsporten. Dumperförarna har äntligen någonstans att dricka kaffe.',
+  p_kross: 'Bergkrossen dånar i Box. Grävmaskinerna säljer sitt eget grus.',
   p_plog: 'Kommunen betalar dina lastbilar för att ploga E18. Det har inte snöat än.',
   p_nattbuss: 'Nattbussen från Borgå går halv tre. Hela Tjusterby hör när den bromsar.',
   p_godstag: 'Godstågen från Sköldvik dånar förbi hela natten. Byborna räknar vagnar i stället för får.',
@@ -180,11 +183,13 @@ const DINNER = [
   'Ulf håller tal om transparens med smör på hakan.',
   'Greta låtsas inte känna dig, men äter upp sin hummer.',
 ]
-const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
+const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', grav: 'Box Schakt har fått sin första grävmaskin. Den stora bygget kan börja.', dumper: 'Första dumpern rullar ut från Box, med IFK:s dekal på dörren.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
 const CLIP = 'M1.5 15V16.5A1.5 1.5 0 0 1-1.5 16.5V4A2 2 0 0 1 2.5 4V18.5A2.5 2.5 0 0 1-2.5 18.5V8'
 const ICONS = {
   traktor: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.3)"><rect x="-6" y="-4" width="10" height="6" rx="1.5" fill="#c8312a"/><rect x="-1" y="-8" width="5" height="5" rx="1" fill="#8fd0e8" stroke="#c8312a" stroke-width="1.2"/><circle cx="2.5" cy="2.5" r="3.4" fill="#222"/><circle cx="2.5" cy="2.5" r="1.3" fill="#e4b45c"/><circle cx="-4" cy="3.2" r="2" fill="#222"/></g></svg>',
   lastbil: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.5)"><rect x="-8" y="-3.5" width="11" height="6" rx="1" fill="#f4f1ea" stroke="#333" stroke-width=".5"/><rect x="-7" y="-1.5" width="9" height="2" fill="#e98b2a"/><rect x="3.5" y="-2.5" width="4.5" height="5" rx="1.2" fill="#c8312a"/><circle cx="-5" cy="3.2" r="1.5" fill="#222"/><circle cx="5" cy="3.2" r="1.5" fill="#222"/></g></svg>',
+  grav: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.25)"><rect x="-8" y="2" width="9" height="3" rx="1.5" fill="#2b2b2b"/><rect x="-7.5" y="-3" width="8" height="5" rx="1" fill="#f2b630"/><rect x="-3.5" y="-6.5" width="4" height="3.5" rx=".8" fill="#9fd3ea" stroke="#f2b630" stroke-width=".9"/><path d="M.5-1.5L5-6L8.5 0" fill="none" stroke="#f2b630" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 0h3l-1 3H7.5z" fill="#555"/></g></svg>',
+  dumper: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.3)"><path d="M-8-4h9l1 4h-10z" fill="#f2b630"/><rect x="2" y="-3.5" width="5" height="4" rx="1" fill="#f2b630"/><rect x="3.4" y="-2.6" width="2.6" height="1.8" rx=".4" fill="#9fd3ea"/><rect x="-8" y="0" width="15" height="1.6" fill="#555"/><circle cx="-5" cy="2.6" r="1.9" fill="#222"/><circle cx="4.5" cy="2.6" r="1.9" fill="#222"/><circle cx="-3.5" cy="-2" r="1.4" fill="#fff" stroke="#c8312a" stroke-width=".5"/></g></svg>',
   buss: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.4)"><rect x="-7.5" y="-4" width="15" height="7.5" rx="2" fill="#2f6fb3"/><rect x="-6" y="-2.5" width="12" height="3" rx="1" fill="#cfe9ff"/><circle cx="-4" cy="3.6" r="1.5" fill="#222"/><circle cx="4" cy="3.6" r="1.5" fill="#222"/></g></svg>',
   dc: '<svg viewBox="-12 -12 24 24"><g fill="#4b5a66"><rect x="-9" y="-9" width="18" height="5.5" rx="1"/><rect x="-9" y="-2.7" width="18" height="5.5" rx="1"/><rect x="-9" y="3.6" width="18" height="5.5" rx="1"/></g><g fill="#3ee08f"><circle cx="6" cy="-6.2" r="1.1"/><circle cx="6" cy="0" r="1.1"/><circle cx="6" cy="6.3" r="1.1"/></g></svg>',
   tag: '<svg viewBox="-12 -12 24 24"><rect x="-8" y="-9" width="16" height="15" rx="4" fill="#f4f4f2" stroke="#2b2b2b"/><rect x="-6" y="-6.5" width="12" height="5" rx="1" fill="#8fd0e8"/><rect x="-8" y="1" width="16" height="2" fill="#d63f2e"/><path d="M-5 6l-3 4M5 6l3 4" stroke="#2b2b2b" stroke-width="1.5"/></svg>',
@@ -196,7 +201,7 @@ const BALE_SVG = $('#bale').innerHTML
 const CLIP_SVG = `<svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".45" stop-color="#9aa6b1"/><stop offset=".7" stop-color="#e3e9ee"/><stop offset="1" stop-color="#6d7882"/></linearGradient></defs>
   <ellipse cx="60" cy="90" rx="44" ry="7" fill="rgba(0,0,0,.25)"/>
   <path transform="translate(60 48) rotate(-62) scale(4.1) translate(0 -11.3)" d="${CLIP}" fill="none" stroke="url(#steel)" stroke-width="1.15" stroke-linecap="round"/></svg>`
-const NAMES = { traktor: 'Traktor', lastbil: 'Lastbil', buss: 'Buss', tag: 'Tåg', dc: 'Datacenter', flyg: 'Flygplan' }
+const NAMES = { traktor: 'Traktor', lastbil: 'Lastbil', grav: 'Grävmaskin', dumper: 'Dumper', buss: 'Buss', tag: 'Tåg', dc: 'Datacenter', flyg: 'Flygplan' }
 
 // ---------- news ----------
 let newsAction = null
@@ -221,6 +226,8 @@ $('#newstab').addEventListener('click', () => {
 // ---------- panel ----------
 // a project's effect on the villagers' anger before the election, on the council's mood after it
 const signed = v => `${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))}`
+// the excavators a big project needs, as a chip beside its price (kept up to date in update())
+const digChip = p => (p.dig ? `<span class="cost dig" data-d="${p.id}"></span>` : '') + (p.haul ? `<span class="cost dig" data-h="${p.id}"></span>` : '')
 function desc(p) {
   const ang = p.fx?.ang || 0, mood = moodFx(ang, p.fx?.mood || 0, projSrc(p))
   const t = [councilOn(S) ? (mood ? `Fullmäktige ${signed(mood)}` : '') : (ang ? `Ilskan ${signed(ang)}` : ''), p.fx?.susp ? `Granskningen ${signed(p.fx.susp)}` : ''].filter(Boolean).join(', ')
@@ -265,7 +272,7 @@ function structure() {
   $('#fork').innerHTML = forks.map(p => `<button class="fcard ${p.fork}${armedFork === p.id ? ' armed' : ''}" data-p="${p.id}" type="button">
       <span class="fi">${ICONS[p.fork === 'ostbanan' ? 'tag' : 'dc']}</span>
       <b>${p.n}</b><span class="fd">${desc(p)}</span>
-      <span class="fc">${p.m ? `<span class="cost">${eur(p.m)}</span>` : '<span class="cost">0 €</span>'}<span class="cost infl" data-i="${p.id}"></span></span>
+      <span class="fc">${p.m ? `<span class="cost">${eur(p.m)}</span>` : '<span class="cost">0 €</span>'}<span class="cost infl" data-i="${p.id}"></span>${digChip(p)}</span>
       <span class="fa">${armedFork === p.id ? 'Klicka igen för att välja. Det går inte att ångra.' : 'Välj'}</span></button>`).join('')
 
   // Neste's contracts (Östbanan)
@@ -286,7 +293,7 @@ function structure() {
       <span class="pc"><span class="cost">${gem(p.g)}</span><span class="cost infl">Godkänn</span></span></button>`).join('')
     : plain.map(p => `<button class="proj${p.win ? ' final' : ''}${p.gem ? ' final gemp' : ''}" data-p="${p.id}" type="button">
       <span class="pt"><b>${p.n}</b><span>${desc(p)}</span></span>
-      <span class="pc"><span class="cost">${eur(p.m)}</span>${p.i ? `<span class="cost infl" data-i="${p.id}"></span>` : ''}</span></button>`).join('')
+      <span class="pc"><span class="cost">${eur(p.m)}</span>${p.i ? `<span class="cost infl" data-i="${p.id}"></span>` : ''}${digChip(p)}</span></button>`).join('')
 
   // shop
   $('#shoph').textContent = S.gemOn ? `${aiName(S)} bygger` : 'Bygg'
@@ -335,22 +342,32 @@ function talkBox() {
 }
 // "Nästa steg": what to do to get on towards the airport (before the fork, and on Östbanan; Googol has its own pace)
 const ST = n => n === 1 ? 'ett tåg' : `${n} tåg`
+// the excavators and dump trucks a project still lacks, as words ('' when it has them all)
+const machines = p => {
+  const g = digShort(S, p), d = haulShort(S, p)
+  const a = [g ? (g === 1 ? 'en grävmaskin' : `${g} grävmaskiner`) + (S.own.grav ? ' till' : '') : '', d ? (d === 1 ? 'en dumper' : `${d} dumprar`) + (S.own.dumper ? ' till' : '') : '']
+  return a.filter(Boolean).join(' och ')
+}
 const RAIL_STEPS = [['p_pendel', 3], ['p_station', 6], ['p_godstag', 10], ['p_dubbel', 14], ['p_snabb', 20]]
 function nextStep() {
-  if (S.won || S.lost || S.jailed || S.gemOn || S.route === 'googol') return null
+  if (S.won || S.lost || S.jailed || S.gemOn) return null
+  if (dumpState(S) === 'tired') return 'Dumperförarna har lagt av: köp <b>Biltema i Kungsporten</b>, så får de sin kaffepaus.'
+  if (S.route === 'googol') return null
   const P = id => PROJECTS.find(p => p.id === id), shown = id => visibleProjects(S).some(p => p.id === id)
   if (!S.route) {
     if (!S.done.p_lastbil) return shown('p_lastbil') ? 'Köp projektet <b>Åkeri i Kullo</b> för att få lastbilar.' : `Sälj hö för ${eur(Math.max(0, 90 - S.earned))} till, så kan du öppna ett åkeri.`
     if (!S.done.p_buss) return shown('p_buss') ? 'Köp <b>Busstillstånd</b> (kräver inflytande: ge ett kuvert).' : `Köp ${S.own.lastbil ? 'en lastbil till' : 'två lastbilar'}, så söker du busstillstånd.`
     if (S.own.buss < 2) return `Köp ${S.own.buss ? 'en buss till' : 'två bussar'}, så kommer du till vägskälet.`
+    if (machines(P('p_ostbanan'))) return `Köp ${machines(P('p_ostbanan'))}, så kan Östbanan byggas. Googol gräver själv.`
     return 'Välj väg i <b>Vägskäl</b>: Östbanan mot flygplatsen, eller Googol.'
   }
   for (const [id, n] of RAIL_STEPS) {
     if (S.done[id]) continue
-    if (shown(id)) return `Köp projektet <b>${P(id).n}</b>.`
+    if (shown(id)) return machines(P(id)) ? `Köp ${machines(P(id))}, så kan du bygga <b>${P(id).n}</b>.` : `Köp projektet <b>${P(id).n}</b>.`
     return `Köp ${ST(n - S.own.tag)} till, så kan du köpa <b>${P(id).n}</b>.`
   }
   const air = PROJECTS.find(p => (p.air || p.win) && !S.done[p.id])
+  if (air && machines(air)) return `Köp ${machines(air)}, så kan du bygga <b>${air.n}</b>.`
   return air ? `Bygg vidare på flygplatsen: <b>${air.n}</b>.` : null
 }
 function update() {
@@ -426,6 +443,14 @@ function update() {
   $('#annons').hidden = !dig || S.ads > 0
   $('#annonsc').textContent = `${eur(adCost(S))} · granskningen −${SUSP_AD}, sedan växer den hälften så fort`
   $('#annons').disabled = !canAd(S)
+  // Strömsberg's fish ladder: the upkeep can be stopped and started again
+  $('#strom').hidden = !S.done.p_strom || S.gemOn
+  if (S.done.p_strom) {
+    const on = stromOn(S)
+    $('#strom').classList.toggle('off', !on); $('#strom').setAttribute('aria-pressed', String(on))
+    $('#stromc').textContent = on ? `Underhåll ${Math.round(STROM_UPKEEP * 100)} % av inkomsten · +${nf1.format(stromRate(S) * 60)} inflytande/min. Klicka för att sluta betala`
+      : `Underhållet är stoppat. Klicka för att betala igen: +${nf1.format(STROM_INFL * SPEED * 60)} inflytande/min`
+  }
   const loss = Math.round((1 - incomeFactor(S)) * 100), warn = []
   if (blocked(S)) warn.push(`Bara ${yesCount(S)} av 5 i fullmäktige röstar ja, så inget som kräver inflytande går igenom. Bjud på hummer eller ge kuvert!`)
   if (S.susp >= SUSP_CLOSE) warn.push(`Borgåbladet har nästan hela historien om kuverten. ${S.ads ? 'Inte ens annonsen hjälper nu. Håll inne med kuverten!' : 'Köp en annons innan de publicerar!'}`)
@@ -441,6 +466,16 @@ function update() {
     c.closest('button').disabled = !canBuy(S, b.id)
   }
   for (const el of document.querySelectorAll('[data-p]')) el.disabled = !canProject(S, PROJECTS.find(p => p.id === el.dataset.p))
+  for (const el of document.querySelectorAll('[data-d]')) {
+    const p = PROJECTS.find(p => p.id === el.dataset.d)
+    el.textContent = `${Math.min(S.own.grav, p.dig)}/${p.dig} grävmaskiner`
+    el.classList.toggle('short', digShort(S, p) > 0)
+  }
+  for (const el of document.querySelectorAll('[data-h]')) {
+    const p = PROJECTS.find(p => p.id === el.dataset.h)
+    el.textContent = `${Math.min(S.own.dumper, p.haul)}/${p.haul} ${p.haul === 1 ? 'dumper' : 'dumprar'}`
+    el.classList.toggle('short', haulShort(S, p) > 0)
+  }
   for (const el of document.querySelectorAll('[data-i]')) el.textContent = `${projInfl(S, PROJECTS.find(p => p.id === el.dataset.i))} inflytande`
   const lob = lobbyRate(S)
   $('#dcnote').textContent = `Googol bygger gratis, men fullmäktige måste godkänna varje datacenter. Nästa kräver ${dcInfl(S)} inflytande.${lob ? ` Lobbyisten ger ${nf1.format(lob * 60)} inflytande per minut.` : ''}${council ? ' Ju gladare fullmäktige, desto billigare röster.' : ''}`
@@ -458,7 +493,7 @@ function update() {
 // ---------- the 3D world ----------
 let world = null, booted = false, airState = S.won ? 'done' : null, endState = S.lost ? 'done' : null
 const worldState = () => ({
-  traktor: S.own.traktor, lastbil: S.own.lastbil, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
+  traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
@@ -469,7 +504,7 @@ const worldState = () => ({
 const drawWorld = () => { if (world) world.sync(worldState()) }
 
 // income one vehicle brings home per trip, shown as a pop when it arrives (throttled per kind)
-const TRIP = { lastbil: 30, buss: 34, tag: 36 }, SHOWN = { lastbil: 14, buss: 8, tag: 4 }
+const TRIP = { lastbil: 30, dumper: 30, buss: 34, tag: 36 }, SHOWN = { lastbil: 14, dumper: 8, buss: 8, tag: 4 }
 const lastPop = {}
 function tripText(k) {
   const now = performance.now()
@@ -477,6 +512,14 @@ function tripText(k) {
   lastPop[k] = now
   const shown = Math.min(S.own[k], SHOWN[k])
   return `+${eur(unitRate(S, k) * incomeFactor(S) * TRIP[k] * S.own[k] / shown)}`
+}
+// where the dump truck drivers are in their shift, for the tooltips
+const shift = () => {
+  const m = dumpState(S)
+  if (!S.own.dumper) return ''
+  if (m === 'tired') return '<br>Förarna har lagt av: ingen kaffe'
+  if (m === 'break') return '<br>Kaffepaus vid Biltema'
+  return `<br>Kaffepaus om ${Math.ceil((DUMP_SHIFT - S.dumpT) / 60)} min${S.done.p_biltema ? '' : ', men var?'}`
 }
 function tip(kind, h) {
   const own = k => `${S.own[k]} st · +${eur(unitRate(S, k) * incomeFactor(S))}/s var`
@@ -488,6 +531,10 @@ function tip(kind, h) {
     case 'flyg': return '<b>Tjusterby Air</b>Avgång var tredje minut<i>Klicka för att följa</i>'
     case 'dc': return h?.obj?.userData.brand === 'microslop' ? `<b>Microslop datacenter</b>Googol hyr ut platsen den inte behöver<br>${own('dc')}` : `<b>Googol datacenter</b>${own('dc')}`
     case 'depot': return '<b>Åkeri i Kullo</b>Här bor dina lastbilar'
+    case 'strom': return `<b>Strömsbergs kraftverk</b>Fisktrappan i Borgå å, i Saxby${S.done.p_strom ? (stromOn(S) ? ` · du betalar underhållet, +${nf1.format(stromRate(S) * 60)} inflytande/min` : ' · underhållet är stoppat') : ''}`
+    case 'dumper': return `<b>Dumper</b>${h?.obj?.userData.jokerit ? 'Sponsrad av Jokerit. Pedro har ögonen på den.' : 'Sponsrad av IFK'}<br>${own('dumper')}${shift()}<i>Klicka för att följa</i>`
+    case 'biltema': return `<b>Biltema</b>I Kungsporten. Dumperförarnas kaffe${shift()}`
+    case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Tjusterby HÖ</b>Hockeylaget med din logga på tröjan'
     case 'swim': return '<b>Simhallen</b>31 grader, uppvärmd av servrarna'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
@@ -505,7 +552,7 @@ function tip(kind, h) {
 function followChip(kind) {
   const f = $('#follow')
   f.hidden = !kind
-  if (kind) $('#followk').textContent = { traktor: 'traktorn', lastbil: 'lastbilen', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget' }[kind] || ''
+  if (kind) $('#followk').textContent = { traktor: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget' }[kind] || ''
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
 
@@ -637,6 +684,13 @@ $('#annons').addEventListener('click', () => {
     afterChange()
   }
 })
+$('#strom').addEventListener('click', () => {
+  if (toggleStrom(S)) {
+    news(stromOn(S) ? 'Du betalar underhållet av fisktrappan i Strömsberg igen. Laxen och fullmäktige tackar.'
+      : 'Du slutar betala för fisktrappan i Strömsberg. Laxen får klättra själv, och fullmäktige märker det.')
+    afterChange()
+  }
+})
 $('#fest').addEventListener('click', () => {
   if (party(S)) { note(S.paper, 'fest'); sfx('party'); news('Korvgrillfest vid Tjusterby skola. Ilskan sjunker.'); afterChange(); world?.party() }
 })
@@ -664,7 +718,7 @@ $('#restart').addEventListener('click', () => {
   armedT = setTimeout(disarm, 3000)
 })
 function restart() {
-  S = newGame(); armed = false; armedFork = null; airState = null; endState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; warned = false; jailing = false
+  S = newGame(); armed = false; armedFork = null; airState = null; endState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; warned = false; jailing = false
   disarm(); sheet.close(); $('#ov').hidden = true; paperAt = null; paperDot()
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
   afterChange()
@@ -902,7 +956,7 @@ $('#vpaper').addEventListener('click', () => showPaper())
 
 // ---------- loops ----------
 let last = performance.now(), warned = S.ang >= BLOCKADE && !councilOn(S), goldenIn = 75, idleIn = 20, wasCouncil = councilOn(S), boycott = blocked(S)
-let digging = S.susp >= SUSP_DIG
+let digging = S.susp >= SUSP_DIG, dumpWas = dumpState(S)
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000)
   last = now
@@ -922,6 +976,23 @@ setInterval(() => {
     if (did) gemDone(did, true)
     else if (built) { note(S.paper, 'aidc', built); news(`${aiName(S)} bygger ${built > 1 ? `${built} nya datacenter` : 'ett nytt datacenter'}. Ingen röstade om det.`); afterChange() }
     else if (AI_IDLE[gen(S)] && (idleIn -= dt) <= 0) { idleIn = 18 + Math.random() * 14; const l = AI_IDLE[gen(S)]; news(l[Math.floor(Math.random() * l.length)]) }
+  }
+  // Jokerit's dump trucks: Pedro sabotages one, and the club is gone
+  const jc = jokeritStep(S, dt).crash
+  if (jc) {
+    sfx('crash'); note(S.paper, 'flags', 'jokerit')
+    news(`Pedro saboterade en lastbil! Jokerit-dumpern brann upp, och du har en dumper mindre${jc.infl ? `. Polisen ställer frågor: −${jc.infl} inflytande` : ''}.`)
+    world?.jokeritCrash(jc.truck)
+    setTimeout(() => { news(councilOn(S) ? 'Jokerit har gått i konkurs! Hela fullmäktige jublar.' : 'Jokerit har gått i konkurs! Byborna jublar och glömmer sin ilska.'); extraEdition(s => s.flags.includes('jokerit')) }, 5000)
+    afterChange()
+  }
+  // the dump truck drivers' coffee (see dumpState)
+  const dm = dumpState(S)
+  if (dm !== dumpWas) {
+    if (dm === 'tired') news('Dumperförarna har lagt av. Fem minuter utan kaffe är deras gräns: dumprarna står still tills de får en paus.')
+    else if (dm === 'break') news('Kaffepaus! Dumprarna står vid Biltema i Kungsporten en minut.')
+    else if (dumpWas === 'break') news('Kaffet är slut. Dumprarna kör igen.')
+    dumpWas = dm; drawWorld()
   }
   // Neste
   const cs = contractStep(S, dt)

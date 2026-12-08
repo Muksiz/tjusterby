@@ -9,6 +9,11 @@ export const BUILD = [
   // stop: once this holds, no more are sold (the early buildings earn too little later on); stopped: why, for the panel
   { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, ang: 0, stop: S => !!S.route, stopped: 'Inga fler: Tjusterby har större planer nu' },
   { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 130, rate: 4, ang: 1.5, req: 'p_lastbil', stop: S => councilOn(S), stopped: 'Inga fler: nya fullmäktige ger inga fler åkeritillstånd' },
+  // the earth-moving company: opens with the haulage firm; the big projects need enough machines (dig, below)
+  { id: 'grav', n: 'Grävmaskin', d: 'Box Schakt gräver åt den som betalar', cost: 300, grow: 1.3, rate: 7, ang: 1, req: 'p_lastbil' },
+  // dump trucks: they carry what the excavators dig, so the big projects need some of them too (haul, below).
+  // Each sponsored by a hockey club: IFK, or now and then Jokerit (see the Jokerit section below)
+  { id: 'dumper', n: 'Dumper', d: 'Kör jord och grus åt Box Schakt. Sponsrad av IFK, eller Jokerit om du har otur', cost: 450, grow: 1.3, rate: 9, ang: 1.5, req: 'p_lastbil' },
   { id: 'buss', n: 'Buss', d: 'Tjusterby–Borgå', cost: 900, rate: 24, ang: 0.5, req: 'p_buss' },
   { id: 'tag', n: 'Tåg', d: 'Östbanan till Helsingfors', cost: 6000, rate: 110, ang: 3, req: 'p_ostbanan', route: 'ostbanan' },
   // costs no money: Googol pays for it, the council has to approve it (influence)
@@ -20,18 +25,21 @@ const B = Object.fromEntries(BUILD.map(b => [b.id, b]))
 // clickPct = each click also gives this share of income, infl = influence now, kuvert = influence per envelope,
 // lobby = influence per second per data centre, mood = council mood now, moodRate = council mood per second,
 // susp = Borgåbladet's suspicion now (see the journalist below), all = multiplier on all income (Kreppelby).
+// dig and haul (on the project, not in fx) = excavators and dump trucks it needs before it can start: the big building projects.
 // ang is the villagers' anger before the fork and lowers the council's mood after it (see ANGER_TO_MOOD).
 // The panel appends the ang and mood effects to the description, so d leaves them out.
 const G = S => S.route === 'googol', O = S => S.route === 'ostbanan'
 export const PROJECTS = [
   { id: 'p_press', n: 'Hydraulisk höpress', d: 'Dubbelt så mycket per klick', m: 60, when: S => S.clicks >= 12, fx: { click: 2 } },
-  { id: 'p_lastbil', n: 'Åkeri i Kullo', d: 'Låser upp lastbilar', m: 150, when: S => S.earned >= 90 },
+  { id: 'p_lastbil', n: 'Åkeri i Kullo', d: 'Låser upp lastbilar, och grävmaskiner hos Box Schakt', m: 150, when: S => S.earned >= 90 },
   { id: 'p_turbo', n: 'Turbotraktorer', d: 'Traktorer ger dubbelt', m: 450, when: S => S.own.traktor >= 5, fx: { mul: ['traktor', 2] } },
   { id: 'p_buss', n: 'Busstillstånd', d: 'Låser upp bussar', m: 700, i: 2, when: S => S.own.lastbil >= 2 },
   { id: 'p_kuvert', n: 'Tjockare kuvert', d: 'Varje kuvert ger dubbelt inflytande', m: 1200, when: S => S.kuvert >= 3, fx: { kuvert: 2 } },
   { id: 'p_diesel', n: 'Billig diesel från Sköldvik', d: 'Lastbilar ger dubbelt', m: 2200, when: S => S.own.lastbil >= 5, fx: { mul: ['lastbil', 2] } },
   { id: 'p_hockey', n: 'Sponsra hockeylaget', d: 'Din logga på tröjan', m: 2500, when: S => S.ang >= 25, fx: { ang: -25 } },
   { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 10, fx: { mul: ['traktor', 3] } },
+  { id: 'p_biltema', n: 'Biltema i Kungsporten', d: 'Dumperförarna får ett ställe att ta kaffe på. Utan det lägger de av efter fem minuter; med det jobbar de fem och fikar en', m: 1500, when: S => S.own.dumper >= 1, fx: {} },
+  { id: 'p_kross', n: 'Bergkross i Box', d: 'Box Schakt krossar sitt eget grus. Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 4, fx: { mul: ['buss', 2], ang: -10 } },
 
@@ -45,25 +53,28 @@ export const PROJECTS = [
   // Östbanan stops in Kreppelby: the staff come by train
   { id: 'p_krepst', n: 'Kreppelby station', d: 'Östbanan stannar i Kreppelby. Personalen kommer med tåg i stället för på Jackarbyvägen. All inkomst +8 %', m: 400000, when: S => O(S) && krepBuilt(S) >= 2 && S.own.tag >= 6, fx: { all: 1.08 } },
 
+  // Strömsberg, by Borgå å in Saxby (Östbanan only: on the other route Googol has the water): you pay for the fish ladder and then its upkeep, and the council remembers
+  // (influence by itself while the upkeep is paid: see stromOn, STROM_UPKEEP and STROM_INFL)
+  { id: 'p_strom', n: 'Strömsbergs fisktrappa', d: 'Du bekostar fisktrappan vid kraftverket i Saxby. Laxen tackar, fullmäktige minns: inflytande av sig självt så länge du betalar underhållet', m: 15000, when: S => O(S) && S.earned >= 40000, fx: { mood: 5 } },
   { id: 'p_nattbuss', n: 'Nattbuss från Borgå', d: 'Bussar ger dubbelt', m: 45000, when: S => S.own.buss >= 8, fx: { mul: ['buss', 2], ang: 5 } },
 
   // the fork: one or the other, never both
-  { id: 'p_ostbanan', fork: 'ostbanan', n: 'Östbanan', d: 'Lobba för järnvägen till Helsingfors. Låser upp tåg. Vägen till flygplatsen.', m: 5000, i: 5, when: S => S.own.buss >= 2 && !S.route, fx: { ang: 15 } },
+  { id: 'p_ostbanan', fork: 'ostbanan', n: 'Östbanan', d: 'Lobba för järnvägen till Helsingfors. Låser upp tåg. Vägen till flygplatsen.', m: 5000, i: 5, dig: 3, haul: 1, when: S => S.own.buss >= 2 && !S.route, fx: { ang: 15 } },
   { id: 'p_googol', fork: 'googol', n: 'Googol i Tjusterby', d: 'Googol bygger datacenter gratis och betalar markhyra. ”Flygplatsen fixar vi sen.”', m: 0, i: 5, when: S => S.own.buss >= 2 && !S.route },
 
   // Östbanan: the good ending
   { id: 'p_pendel', n: 'Pendeltåg till Helsingfors', d: 'Tåg ger dubbelt', m: 26000, when: S => O(S) && S.own.tag >= 3, fx: { mul: ['tag', 2] } },
-  { id: 'p_station', n: 'Tjusterby C', d: 'Egen station. Tåg ger dubbelt', m: 160000, when: S => O(S) && S.own.tag >= 6, fx: { mul: ['tag', 2], ang: -15 } },
+  { id: 'p_station', n: 'Tjusterby C', d: 'Egen station. Tåg ger dubbelt', m: 160000, dig: 6, haul: 3, when: S => O(S) && S.own.tag >= 6, fx: { mul: ['tag', 2], ang: -15 } },
   { id: 'p_arskort', n: 'Gratis årskort åt fullmäktige', d: 'Första klass till Helsingfors. Fullmäktiges humör sjunker inte längre av sig självt', m: 90000, when: S => O(S) && S.own.tag >= 5, fx: { moodRate: 0.05, susp: 10 } },
   { id: 'p_kiosk', n: 'Hökiosk på perrongen', d: 'Varje klick ger också 3 % av €/s', m: 300000, when: S => O(S) && !!S.done.p_station, fx: { clickPct: 0.03 } },
   { id: 'p_godstag', n: 'Godståg från Sköldvik', d: 'Tåg ger dubbelt', m: 800000, when: S => O(S) && S.own.tag >= 10, fx: { mul: ['tag', 2], ang: 10 } },
-  { id: 'p_dubbel', n: 'Dubbelspår till Kervo', d: 'Tåg ger dubbelt', m: 3.5e6, i: 15, when: S => O(S) && S.own.tag >= 14, fx: { mul: ['tag', 2] } },
+  { id: 'p_dubbel', n: 'Dubbelspår till Kervo', d: 'Tåg ger dubbelt', m: 3.5e6, i: 15, dig: 10, haul: 5, when: S => O(S) && S.own.tag >= 14, fx: { mul: ['tag', 2] } },
   { id: 'p_snabb', n: 'Snabbtåg till Kotka', d: 'Tåg ger dubbelt', m: 7e6, when: S => O(S) && S.own.tag >= 20, fx: { mul: ['tag', 2] } },
   // the airport, built in stages (air: the stage it brings the map to, see sites.js); the last one wins
-  { id: 'p_air1', air: 1, n: 'Markarbeten för flygplatsen', d: 'Grävmaskinerna rullar in på höfälten. Byggjobbarna pendlar med tåg: tåg ger 20 % mer', m: 4e6, when: S => O(S) && !!S.done.p_snabb, fx: { mul: ['tag', 1.2], ang: 8 } },
-  { id: 'p_air2', air: 2, n: 'Landningsbanan', d: '2,5 kilometer asfalt rakt över Kullberts potatisland. Tåg ger 20 % mer', m: 8e6, i: 12, when: S => O(S) && !!S.done.p_air1, fx: { mul: ['tag', 1.2], ang: 6 } },
-  { id: 'p_air3', air: 3, n: 'Terminalen', d: 'Glas, gater och Finlands dyraste kaffe. Tåg ger 20 % mer', m: 1.4e7, when: S => O(S) && !!S.done.p_air2, fx: { mul: ['tag', 1.2] } },
-  { id: 'p_air4', air: 4, n: 'Flygledartornet', d: 'Med utsikt över hela Tjusterby, och hangaren bredvid. Tåg ger 20 % mer', m: 2.1e7, i: 15, when: S => O(S) && !!S.done.p_air3, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_air1', air: 1, n: 'Markarbeten för flygplatsen', d: 'Grävmaskinerna rullar in på höfälten. Byggjobbarna pendlar med tåg: tåg ger 20 % mer', m: 4e6, dig: 14, haul: 7, when: S => O(S) && !!S.done.p_snabb, fx: { mul: ['tag', 1.2], ang: 8 } },
+  { id: 'p_air2', air: 2, n: 'Landningsbanan', d: '2,5 kilometer asfalt rakt över Kullberts potatisland. Tåg ger 20 % mer', m: 8e6, i: 12, dig: 18, haul: 9, when: S => O(S) && !!S.done.p_air1, fx: { mul: ['tag', 1.2], ang: 6 } },
+  { id: 'p_air3', air: 3, n: 'Terminalen', d: 'Glas, gater och Finlands dyraste kaffe. Tåg ger 20 % mer', m: 1.4e7, dig: 22, haul: 11, when: S => O(S) && !!S.done.p_air2, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_air4', air: 4, n: 'Flygledartornet', d: 'Med utsikt över hela Tjusterby, och hangaren bredvid. Tåg ger 20 % mer', m: 2.1e7, i: 15, dig: 26, haul: 13, when: S => O(S) && !!S.done.p_air3, fx: { mul: ['tag', 1.2] } },
   { id: 'p_flyg', n: 'Första flyget till Ibiza', d: 'Klipp bandet och vinn', m: 2.8e7, i: 25, when: S => O(S) && !!S.done.p_air4, win: true },
 
   // Googol: the bad ending
@@ -73,7 +84,7 @@ export const PROJECTS = [
   { id: 'p_styrelse', n: 'Styrelseplatser i Googol Finland', d: 'Kuverten ger tre gånger så mycket inflytande', m: 60000, when: S => G(S) && S.own.dc >= 3, fx: { kuvert: 3, mood: 20, susp: 10 } },
   { id: 'p_lobby', n: 'Googols lobbyist i stadshuset', d: 'Varje datacenter ger inflytande av sig självt, och fullmäktige surnar inte längre av sig självt', m: 70000, when: S => G(S) && S.own.dc >= 4, fx: { lobby: 0.03, moodRate: 0.05 } },
   { id: 'p_bastu', n: 'Bastukväll med fullmäktige', d: 'Googol bjuder. +25 inflytande', m: 300000, when: S => G(S) && S.own.dc >= 6, fx: { infl: 25, mood: 30, susp: 15 } },
-  { id: 'p_kylning', n: 'Kylvatten från Borgåfjärden', d: 'Datacenter ger dubbelt. Fiskarna klagar', m: 250000, when: S => G(S) && S.own.dc >= 10, fx: { mul: ['dc', 2], ang: 10 } },
+  { id: 'p_kylning', n: 'Kylvatten från Borgåfjärden', d: 'Datacenter ger dubbelt. Fiskarna klagar', m: 250000, dig: 6, haul: 3, when: S => G(S) && S.own.dc >= 10, fx: { mul: ['dc', 2], ang: 10 } },
   { id: 'p_val', n: 'Googol betalar valkampanjen', d: 'Bengt blir omvald. Lobbyisten ger dubbelt så mycket inflytande', m: 900000, when: S => G(S) && S.own.dc >= 13, fx: { lobby: 0.03, mood: 40, susp: 20 } },
   { id: 'p_gem', n: 'GEM-1', d: 'Googol slår på sin AI i Tjusterby. Den ska planera flygplatsen.', m: 2.5e6, i: 25, when: S => G(S) && S.own.dc >= 17, gem: true },
 ]
@@ -140,6 +151,18 @@ export const BLOCKADE = 30
 
 // on the Googol route the data centres warm the climate, and the sea rises. Only in Hammars.
 export const FLOOD_DC = 10
+
+// Strömsberg's fish ladder: once bought, its upkeep takes STROM_UPKEEP of the income and brings STROM_INFL influence
+// a second (scaled by SPEED), for as long as the player keeps paying (S.strom: false = upkeep stopped)
+export const STROM_UPKEEP = 0.03, STROM_INFL = 0.1
+// The dump truck drivers work DUMP_SHIFT seconds (S.dumpT, from the first dumper) and then want coffee. With nowhere to
+// have it they stop for good ('tired'); with Biltema in Kungsporten (p_biltema) they take DUMP_BREAK seconds there and
+// start again. A dumper that isn't working earns nothing, but still counts towards a project's haul.
+export const DUMP_SHIFT = 300, DUMP_BREAK = 60
+export const dumpState = S => !S.own.dumper || S.dumpT < DUMP_SHIFT ? 'work' : S.done.p_biltema ? 'break' : 'tired'
+export const stromOn = S => !!S.done.p_strom && S.strom !== false && !S.gemOn
+export const stromRate = S => stromOn(S) ? STROM_INFL * SPEED : 0
+export function toggleStrom(S) { if (!S.done.p_strom || S.gemOn || S.jailed) return false; S.strom = !stromOn(S); return true }
 export const flooded = S => S.route === 'googol' && S.own.dc >= FLOOD_DC
 const SUSP_DECAY = 0.04 // per second
 
@@ -159,11 +182,12 @@ export const fresh = () => ({
   susp: 0, ads: 0, exposed: 0, jailed: false, closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
+  jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, dumpT: 0, // Jokerit's dump trucks (see jokeritStep)
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
 
 const fx = (S, key) => PROJECTS.filter(p => S.done[p.id] && p.fx?.[key] != null).map(p => p.fx[key])
-export const buildCost = (S, id) => S.gemOn && id === 'dc' ? dcGemCost(S) : Math.ceil(B[id].cost * COST_GROWTH ** S.own[id])
+export const buildCost = (S, id) => S.gemOn && id === 'dc' ? dcGemCost(S) : Math.ceil(B[id].cost * (B[id].grow || COST_GROWTH) ** S.own[id])
 export const COST_GROWTH = 1.16
 export const dcInfl = S => Math.ceil(B.dc.infl * 1.22 ** S.own.dc * inflMul(S))
 export const dcGemCost = S => Math.ceil(800 * 1.6 ** S.own.dc)
@@ -198,7 +222,7 @@ export const unitRate = (S, id) => B[id].rate * mulFor(S, id) * SPEED
 export const allMul = S => fx(S, 'all').reduce((a, b) => a * b, 1)
 // Kreppelby's skyscrapers built so far (0-4)
 export const krepBuilt = S => PROJECTS.filter(p => p.krep && S.done[p.id]).length
-export const rate = S => S.gemOn ? 0 : BUILD.reduce((a, b) => a + (S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : 0)) * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S)
+export const rate = S => S.gemOn ? 0 : BUILD.reduce((a, b) => a + (b.id === 'dumper' && dumpState(S) !== 'work' ? 0 : S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : 0)) * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S) * (stromOn(S) ? 1 - STROM_UPKEEP : 1)
 export function clickValue(S) {
   if (S.gemOn) return gemClick(S)
   let v = S.done.p_press ? 2 : 1
@@ -271,7 +295,8 @@ export function tick(S, dt) {
   S.t += dt
   if (S.gemOn) { earnGem(S, gemRate(S) * dt); return }
   earn(S, rate(S) * dt)
-  S.infl += lobbyRate(S) * dt
+  if (S.own.dumper) { S.dumpT += dt; if (S.done.p_biltema && S.dumpT >= DUMP_SHIFT + DUMP_BREAK) S.dumpT = 0 }
+  S.infl += (lobbyRate(S) + stromRate(S)) * dt
   if (!S.council && electionDue(S)) elect(S)
   if (councilOn(S)) addMood(S, moodRate(S) * dt)
   else if (!grudge(S)) S.ang = Math.max(0, S.ang - ANGER_FADE * dt)
@@ -309,14 +334,21 @@ export function buy(S, id) {
   if (id === 'dc') S.infl -= dcInfl(S)
   else S.money -= buildCost(S, id)
   S.own[id]++; addAnger(S, B[id].ang, id)
+  // now and then the new dump truck turns out to be sponsored by Jokerit (S.jokIdx: which of them, by purchase order)
+  if (id === 'dumper' && !S.jokBust && S.jokIdx.length < JOK_MAX && S.own.dumper <= JOK_SHOWN && Math.random() < JOK_CHANCE) S.jokIdx.push(S.own.dumper - 1)
   return true
 }
-export const canProject = (S, p) => !S.gemOn && !S.jailed && !S.done[p.id] && S.money >= p.m && (!p.i || !blocked(S) && S.infl >= projInfl(S, p))
+// excavators a project still lacks (0 when it has enough or needs none)
+export const digShort = (S, p) => Math.max(0, (p.dig || 0) - S.own.grav)
+// dump trucks a project still lacks
+export const haulShort = (S, p) => Math.max(0, (p.haul || 0) - S.own.dumper)
+export const canProject = (S, p) => !S.gemOn && !S.jailed && !S.done[p.id] && S.money >= p.m && !digShort(S, p) && !haulShort(S, p) && (!p.i || !blocked(S) && S.infl >= projInfl(S, p))
 export function project(S, id) {
   const p = PROJECTS.find(p => p.id === id)
   if (!canProject(S, p)) return false
   S.money -= p.m; S.infl -= projInfl(S, p); S.done[id] = true
   if (p.fork) S.route = p.fork
+  if (id === 'p_biltema') S.dumpT = Math.min(S.dumpT, DUMP_SHIFT) // tired drivers go for their coffee first
   if (p.fx?.ang) addAnger(S, p.fx.ang, projSrc(p))
   if (p.fx?.infl) S.infl += p.fx.infl
   if (p.fx?.mood) addMood(S, p.fx.mood)
@@ -388,6 +420,32 @@ export function dinner(S) {
   addSusp(S, SUSP_DINNER)
   return true
 }
+// ---------- Jokerit ----------
+// A dump truck has a JOK_CHANCE of coming with Jokerit's sticker (at most JOK_MAX of them, and only among the
+// JOK_SHOWN the map draws). Every JOK_TRIP seconds each Jokerit truck has a JOK_CRASH chance that Pedro sabotages it:
+// the truck is destroyed (one dump truck fewer) and JOK_INFL influence is lost while the police ask around. It is too
+// much for the club: Jokerit goes bankrupt, Borgåbladet prints it and everyone cheers up (villagers' anger before the
+// election, the council's mood after it). From then on there are no Jokerit trucks: the ones left get IFK's sticker
+// when they are next back at the yard, and Pedro has nothing left to sabotage.
+export const JOK_CHANCE = 0.25, JOK_MAX = 2, JOK_SHOWN = 8, JOK_TRIP = 40, JOK_CRASH = 0.2
+export const JOK_INFL = 5, JOK_JOY_ANG = 35, JOK_JOY_MOOD = 30
+// what happens each tick; returns { crash: { truck, infl } } when Pedro sabotages a Jokerit truck (main.js and the map)
+export function jokeritStep(S, dt) {
+  if (S.jokBust || !S.jokIdx.length || S.gemOn || S.jailed) return {}
+  if ((S.jokTrip -= dt * SPEED / .7) > 0) return {}
+  S.jokTrip = JOK_TRIP
+  const truck = S.jokIdx.find(() => Math.random() < JOK_CRASH)
+  if (truck == null) return {}
+  const infl = Math.min(Math.floor(S.infl), JOK_INFL)
+  S.infl -= infl
+  // the truck is gone: the ones bought after it move up one place
+  S.own.dumper--
+  S.jokIdx = S.jokIdx.filter(i => i !== truck).map(i => i > truck ? i - 1 : i)
+  S.jokBust = true
+  if (councilOn(S)) addMood(S, JOK_JOY_MOOD); else S.ang = Math.max(0, S.ang - JOK_JOY_ANG)
+  return { crash: { truck, infl } }
+}
+
 export const visibleProjects = S => S.gemOn ? [] : PROJECTS.filter(p => !S.done[p.id] && p.when(S))
 
 // ---------- Neste's contracts ----------

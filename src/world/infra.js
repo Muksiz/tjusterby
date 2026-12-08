@@ -1,9 +1,9 @@
 // Roads, the E18, Östbanan (double track, built progressively), bridges, catenary, signs, routes.
 import * as THREE from 'three'
-import { RAIL } from '../data.js'
+import { RAIL, AIR } from '../data.js'
 import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth } from './geo.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh } from './kit.js'
-import { SITES } from './land.js'
+import { SITES, DC_SPOTS } from './land.js'
 
 // samples along a 2D line with heights and right vectors
 function samplesOf(line, yAt) {
@@ -252,11 +252,18 @@ export function buildRoads(L, scene) {
 
   // vehicle routes
   const routes = {}
+  const track = (a, b) => {
+    const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4))
+    return Array.from({ length: n + 1 }, (_, i) => [lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)])
+  }
+  // a point `by` units short of `to`, coming from `from` (so a truck stops beside a building, not in it)
+  const short = (from, to, by) => { const d = Math.hypot(to[0] - from[0], to[1] - from[1]); return [lerp(to[0], from[0], by / d), lerp(to[1], from[1], by / d)] }
   const route = (pieces) => {
     const pts = [], lane = [], ids = []
     // ln: the lane offset; from / to: a lane to ease in from at the piece's start, or out to at its end
     for (const [id, a, b, ln, from, to] of pieces) {
-      const P = a ? slicePolyline(out[id], a, b) : out[id], n = P.length
+      // 'field': a straight haul track from a to b, off the roads (to a building site)
+      const P = id === 'field' ? track(a, b) : a ? slicePolyline(out[id], a, b) : out[id], n = P.length
       P.forEach((p, i) => {
         let v = ln
         if (from != null) v = lerp(from, v, smooth(0, 14, i))
@@ -273,7 +280,7 @@ export function buildRoads(L, scene) {
     })
     // each piece at its own road's height (the trucks climb the ramp onto the E18 viaduct at Kullo)
     const path = new Path(pts, null)
-    for (let i = 0; i < pts.length; i++) path.y[i] = L.roadY(pts[i][0], pts[i][1], ids[i])
+    for (let i = 0; i < pts.length; i++) path.y[i] = ids[i] === 'field' ? L.height(pts[i][0], pts[i][1]) + .1 : L.roadY(pts[i][0], pts[i][1], ids[i])
     path.lane = sm
     path.laneAt = s => sm[path.index(s)]
     return path
@@ -290,6 +297,24 @@ export function buildRoads(L, scene) {
   } else routes.lastbil = route([['r2', SITES.depot, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), [560, 40], 4]])
   routes.lastbil.e18 = true
   routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
+  // dump trucks: out from Box Schakt along the old Helsingfors road (r0), each trip to one of these, and back
+  const r0r2 = meet(out.r0, out.r2)
+  routes.dumpers = {
+    borga: route([['r0', SITES.schakt, SITES.busB, 1.3]]),
+    tjusterby: route([['r0', SITES.schakt, r1Jn, 1.3], ['r1', r1Jn, SITES.busA, 1.3]]),
+    skoldvik: route([['r0', SITES.schakt, r0r2, 1.3], ['r2', r0r2, SITES.refSign, 1.3]]),
+  }
+  // and after a big project is bought, to its building site for a while (vehicles.dumpers.job)
+  const toR1 = [['r0', SITES.schakt, r1Jn, 1.3]], r1r10 = meet(out.r1, out.r10)
+  const airAt = (p, off = [176, 87]) => route([...toR1, ['r1', r1Jn, r1r10, 1.3], ['r10', r1r10, off, 1.3], ['field', off, short(off, p, 14), 0]])
+  const tjC = route([['r0', SITES.schakt, SITES.dumpSite, 1.3]])
+  const dc = DC_SPOTS[0], dcOff = [368, 139]
+  routes.jobs = {
+    p_ostbanan: route([['r0', SITES.schakt, [358, 241], 1.3]]),
+    p_station: tjC, p_dubbel: tjC,
+    p_air1: airAt([AIR.x, AIR.y]), p_air2: airAt([AIR.x, AIR.y]), p_air3: airAt([AIR.x, AIR.y - 58]), p_air4: airAt([AIR.x + 58, AIR.y - 64]),
+    p_kylning: route([...toR1, ['r1', r1Jn, dcOff, 1.3], ['field', dcOff, short(dcOff, dc, 14), 0]]),
+  }
   routes.cars = Object.keys(out).filter(id => !id.startsWith('ramp')).map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
   return { routes }
 }

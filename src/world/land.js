@@ -8,7 +8,13 @@ export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375,
 // TJ: the middle of Tjusterby (bales, tractors, press beacons)
 export const TJ = [296, 204]
 export const SITES = {
-  station: [282, 246], depot: [212, 455], rink: [262, 182], party: [268, 214], swim: [684, 128],
+  station: [282, 246], depot: [212, 455],
+  // Box Schakt: the excavators' yard and gravel pit in Box, by the E18 towards Helsingfors
+  schakt: [-44, 470],
+  // where Box Schakt's dump trucks turn round: the old Helsingfors road by Tjusterby C (a point on r0, not a pad)
+  dumpSite: [331, 265],
+  // Strömsbergs kraftverk in Saxby, on the east bank of Borgå å: the fish ladder (p_strom)
+  strom: [512, -16], rink: [262, 182], party: [268, 214], swim: [684, 128],
   busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
   // Borgå station on Östbanan; its building faces the town to the north
   borgaSt: [700, 150],
@@ -16,6 +22,8 @@ export const SITES = {
   refSign: [214, 512],
   // Kungsporten (Kuninkaanportti): the shopping area where the E18 meets Kungsvägen, west of Borgå
   kungsporten: [452, 157],
+  // Biltema (p_biltema), just west of Kungsporten: the dump truck drivers' coffee break
+  biltema: [422, 164],
   // Kreppelby station on Östbanan, south of the line (Jackarbyvägen runs close by on the north side)
   krepSt: [1025, 28],
 }
@@ -369,7 +377,9 @@ export function buildLand() {
   const pads = []
   const addPad = (x, z, r, blend, h = raw(x, z)) => pads.push({ x, z, r, blend, h })
   for (const [x, z] of DC_SPOTS) addPad(x, z, 22, 24)
-  for (const k of ['station', 'borgaSt', 'krepSt', 'depot', 'rink', 'party', 'swim']) addPad(...SITES[k], 16, 18)
+  for (const k of ['station', 'borgaSt', 'krepSt', 'depot', 'rink', 'party', 'swim', 'schakt']) addPad(...SITES[k], 16, 18)
+  addPad(...SITES.strom, 9, 8)
+  addPad(...SITES.biltema, 14, 10)
   addPad(...SITES.kungsporten, 23, 10)
   // Kreppelby's skyscrapers
   addPad(...KREPPELBY, 24, 14)

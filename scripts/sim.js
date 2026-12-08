@@ -2,7 +2,7 @@
 import {
   fresh, tick, click, buy, project, bribe, party, dinner, aiStep, gemProject, BUILD, buildCost, unitRate, unlocked,
   visibleProjects, visibleGem, canGem, stopped, rate, gemRate, dcInfl, projInfl, blocked, councilOn, GEM_PROJECTS,
-  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, talking, answer, SUSP_KUVERT, contractStep, acceptOffer,
+  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, talking, answer, SUSP_KUVERT, contractStep, acceptOffer, digShort, stromOn, toggleStrom, haulShort, jokeritStep,
 } from '../src/game.js'
 
 const cps = +(process.argv[2] ?? 4), route = process.argv[3] === 'googol' ? 'googol' : 'ostbanan'
@@ -35,11 +35,18 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
     continue
   }
   // Neste's contracts: taken a few seconds after they are offered
+  const jc = jokeritStep(S, 0.1).crash
+  if (jc) log.push(`${fmt(S.t)} !! Pedro saboterar en Jokerit-dumper (−1 dumper, −${jc.infl} inflytande). Jokerit går i konkurs.`)
   const cs = contractStep(S, 0.1)
   if (cs.paid) contractsPaid = (contractsPaid || 0) + cs.paid
   if (S.offer && S.offer.left < 26 && (process.argv[4] !== 'nocontracts')) acceptOffer(S)
   if (step % 5) continue
   const vis = visibleProjects(S).filter(p => !p.fork || p.fork === route).sort((a, b) => a.m - b.m)
+  // the big projects need excavators: buy the ones missing for the next of them, once it is in reach
+  const dig = vis.filter(p => digShort(S, p)).sort((a, b) => a.m - b.m)[0]
+  if (dig && dig.m < rate(S) * 400 + S.money) while (digShort(S, dig) && buy(S, 'grav')) {}
+  const haul = vis.filter(p => haulShort(S, p)).sort((a, b) => a.m - b.m)[0]
+  if (haul && haul.m < rate(S) * 400 + S.money) while (haulShort(S, haul) && buy(S, 'dumper')) {}
   // a shady project would finish the reporter's story: buy an ad first
   if (vis.some(p => S.susp + (p.fx?.susp || 0) >= 100)) advertise(S)
   for (const p of vis) if (project(S, p.id)) {
@@ -50,6 +57,8 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
   const target = visibleProjects(S).filter(p => !p.fork || p.fork === route).sort((a, b) => a.m - b.m)[0]
   // influence: for the next project, and on the Googol route for the next data centre
   const needInfl = Math.max(target ? projInfl(S, target) : 0, unlocked(S, 'dc') ? dcInfl(S) : 0)
+  // Strömsberg's upkeep is paid only while influence is short
+  if (S.done.p_strom && stromOn(S) !== (S.infl < needInfl + 5)) toggleStrom(S)
   // the envelope goes to the sourest councillor who takes them
   const to = COUNCIL.map((_, i) => i).filter(i => takesKuvert(S, i)).sort((a, b) => S.cm[a] - S.cm[b])[0]
   // a careful player never hands over the envelope that would finish the reporter's story: an ad first, or wait

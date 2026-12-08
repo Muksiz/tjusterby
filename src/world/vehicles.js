@@ -2,8 +2,8 @@
 import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
-import { part, merge, box, cyl, cone, wheel, MAT, mesh } from './kit.js'
-import { fromRunway, TJ } from './land.js'
+import { part, merge, box, cyl, cone, wheel, MAT, mesh, signTexture } from './kit.js'
+import { fromRunway, TJ, SITES } from './land.js'
 
 const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
 
@@ -60,6 +60,30 @@ function truckGeo(tanker, color) {
 const truckLamps = lamps(5.15, -5.55, .85, 1.1)
 const truckGeos = [truckGeo(false, 0xc8312a), truckGeo(true, 0xc8312a), truckGeo(false, 0x2f6fb3), truckGeo(true, 0xf4f4f2)]
 MODELS.lastbil = i => vehicle(truckGeos[i % truckGeos.length], truckLamps)
+
+// ---------- dump trucks (Box Schakt), with a hockey club's sticker on each side of the tipper ----------
+const dumperGeo = merge([
+  part(box(2.6, 2.6, 2.6), 0xf2b630, { x: 3.4, y: .9 }), part(box(.2, 1.1, 2.3), GLASS, { x: 4.72, y: 2.2 }),
+  part(box(9, .4, 1.8), 0x333333, { x: -.2, y: .7 }),
+  part(box(6, 2.6, 2.7), 0xe0a020, { x: -1.6, y: 1.1 }), part(box(6.2, .3, 2.9), 0xb8862e, { x: -1.6, y: 3.7 }),
+  part(box(5.6, .5, 2.3), 0x8f7a5a, { x: -1.6, y: 3.75 }),
+  ...wheels([3.4, -2.6, -4], 1.1, .6, .55),
+])
+const dumperLamps = lamps(4.75, -4.65, .85, 1.1)
+// stickers: IFK in red and blue, Jokerit in black and white (painted here, not the clubs' real logos)
+const STICKERS = {}
+const sticker = k => STICKERS[k] ??= new THREE.MeshStandardMaterial({
+  roughness: .6,
+  map: signTexture(k === 'jok' ? 'JOKERIT' : 'IFK', k === 'jok'
+    ? { w: 256, h: 128, bg: '#111', fg: '#fff', font: '800 54px Rubik, sans-serif', border: '#d63f2e' }
+    : { w: 256, h: 128, bg: '#fff', fg: '#c8312a', font: '900 78px Rubik, sans-serif', border: '#1d5fa8' }),
+})
+MODELS.dumper = () => {
+  const g = vehicle(dumperGeo, dumperLamps), plane = new THREE.PlaneGeometry(3.4, 1.7)
+  const sides = [1, -1].map(sd => { const m = new THREE.Mesh(plane, sticker('ifk')); m.position.set(-1.6, 2.4, sd * 1.37); if (sd < 0) m.rotation.y = Math.PI; g.add(m); return m })
+  g.userData.setSponsor = jok => { sides.forEach(m => { m.material = sticker(jok ? 'jok' : 'ifk') }); g.userData.jokerit = !!jok }
+  return g
+}
 
 const busGeo = merge([
   part(box(10.4, 2.6, 2.6), 0x2f6fb3, { y: .55 }),
@@ -222,7 +246,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         n = Math.min(n, max)
         while (list.length < n) {
           const i = list.length, obj = make(i)
-          obj.userData = { kind, born: performance.now() / 1000 }
+          Object.assign(obj.userData, { kind, born: performance.now() / 1000 })
           root.add(obj); all.push(obj)
           list.push({ obj, off: ((i * GOLD) % 1) * (T + T1), leg: -1 })
         }
@@ -258,7 +282,106 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       },
     }
   }
+  // ----- a fleet that goes somewhere different every trip -----
+  // paths: { name: Path } that all start at the same place (home). Each vehicle drives out along one, waits a moment,
+  // drives back, and picks another at random. Slows down near either end. onHome(v): called each time one is home.
+  function roam(kind, paths, make, { speed, dwell, wb, max, onHome }) {
+    const list = [], all_ = Object.values(paths)
+    let jobP = null, jobT = 0, mode = 'work'
+    // the coffee break: parked in a row in front of Biltema, facing the store; 'tired': stopped where they are
+    const lot = i => [SITES.biltema[0] - 10.6 + (i % 8) * 3.6, SITES.biltema[1] + 6 + Math.floor(i / 8) * 7]
+    const pick = () => jobP || all_[Math.floor(Math.random() * all_.length)]
+    return {
+      kind, list,
+      // job(P, secs): every trip goes along P for that long (a building site), then back to random ones
+      job(P, secs) { jobP = P; jobT = secs },
+      mode(m) {
+        if (m === mode) return
+        // off to Biltema, and back on the road: each pops up where it goes
+        if (m === 'break' || mode === 'break') for (const v of list) v.obj.userData.born = performance.now() / 1000
+        mode = m
+      },
+      set(n) {
+        n = Math.min(n, max)
+        while (list.length < n) {
+          const obj = make(), P = pick()
+          Object.assign(obj.userData, { kind, born: performance.now() / 1000 })
+          root.add(obj); all.push(obj)
+          list.push({ obj, P, s: Math.random() * P.len, dir: Math.random() < .5 ? 1 : -1, wait: 0 })
+        }
+        while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
+      },
+      update(t, still, dt) {
+        if (jobP && !still && (jobT -= dt) <= 0) jobP = null
+        list.forEach((v, i) => {
+          if (v.stuck) return
+          const age = t - v.obj.userData.born
+          v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
+          if (mode === 'break') {
+            const [x, z] = lot(i)
+            v.obj.position.set(x, L.height(x, z) + .1, z); v.obj.rotation.set(0, Math.PI, 0)
+            return
+          }
+          if (!still && mode === 'work') {
+            if (v.wait > 0) v.wait -= dt
+            else {
+              const ends = Math.min(v.s, v.P.len - v.s)
+              v.s += v.dir * speed * dt * clamp(ends / 14, .3, 1)
+              if (v.dir > 0 && v.s >= v.P.len) { v.s = v.P.len; v.dir = -1; v.wait = dwell; hooks.onTrip(kind, v.obj.position) }
+              else if (v.dir < 0 && v.s <= 0) { v.s = 0; v.dir = 1; v.wait = dwell; v.P = pick(); onHome?.(v) }
+            }
+          }
+          poseOnPath(v.obj, v.P, v.s, v.P.laneAt(v.s) * v.dir, wb, v.dir)
+          stuckAt(v.obj, v)
+        })
+      },
+    }
+  }
   const trucks = shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, wb: 7, max: 14 }, infra.routes.lastbilHem)
+  // Box Schakt's dump trucks. jok: which of them (by purchase order) carry Jokerit's sticker; once Jokerit is bankrupt
+  // (bust) they keep it until they are next back at the yard. destroy(i): Pedro sabotages truck i: it leaves the fleet
+  // at once (game.js has already taken it off the count, and moved the later ones up), burns where it stands for
+  // WRECK seconds and is gone.
+  let jokBust = false
+  const WRECK = 14, wrecks = []
+  const dumpers = roam('dumper', infra.routes.dumpers, () => MODELS.dumper(), {
+    speed: 20, dwell: 5, wb: 6, max: 8,
+    // back at the yard: Jokerit's sticker comes off once the club is gone
+    onHome(v) { if (jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
+  })
+  dumpers.sponsors = (jok, bust) => {
+    jokBust = !!bust
+    dumpers.list.forEach((v, i) => {
+      const ud = v.obj.userData
+      if (!v.sponsored) { v.sponsored = true; ud.setSponsor(jok.includes(i) && !bust) }
+      else if (!bust && jok.includes(i) && !ud.jokerit) ud.setSponsor(true)
+    })
+  }
+  const charred = new THREE.MeshStandardMaterial({ color: 0x2a2624, roughness: 1 })
+  dumpers.destroy = i => {
+    const v = dumpers.list[i]
+    if (!v) return null
+    dumpers.list.splice(i, 1); all.splice(all.indexOf(v.obj), 1)
+    const o = v.obj
+    // pushed onto the verge, out of the other trucks' way
+    o.position.x += Math.sin(o.rotation.y) * 6; o.position.z += Math.cos(o.rotation.y) * 6; o.position.y -= .3
+    const { x, y, z } = o.position
+    o.traverse(m => { if (m.isMesh) m.material = charred })
+    o.rotation.z += .12
+    emit.burst(x, y + 2, z, 26, { color: 0xff8a2a, size: 2.4, grow: 5, life: 1.2, rise: 8, speed: 12, bright: true, alpha: 1 })
+    const fire = emit.add({ x, y: y + 3, z, rate: 10, size: 2, grow: 3, life: .9, color: 0xff9a3a, rise: 6, drift: 1, alpha: .9, bright: true, on: true })
+    const smoke = emit.add({ x, y: y + 4, z, rate: 6, size: 3, grow: 12, life: 3.5, color: 0x3a3532, rise: 5, drift: 2, alpha: .6, on: true })
+    wrecks.push({ o, fire, smoke, t: 0 })
+    return o.position
+  }
+  const updateWrecks = dt => {
+    for (let k = wrecks.length - 1; k >= 0; k--) {
+      const w = wrecks[k]
+      w.t += dt
+      if (w.t > WRECK * .6) w.fire.on = false
+      if (w.t > WRECK) { emit.remove(w.fire); emit.remove(w.smoke); root.remove(w.o); wrecks.splice(k, 1) }
+    }
+  }
   const buses = shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, wb: 6.6, max: 8 })
 
   // ----- tractors working the fields around Tjusterby -----
@@ -511,12 +634,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
 
   return {
-    all, trucks, buses, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
+    all, trucks, buses, dumpers, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic (unseen: see updateCars)
     update(t, dt, still, blockedAt = null, night = 0, unseen = null) {
       blocked = blockedAt; calm = still
-      trucks.update(t, still); buses.update(t, still); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(still ? 0 : t, lerp(1, .3, night), still, unseen); planeFleet.update(t, still)
     },
     // the E18 blockade: { x, z } while it stands, null when the road is open
@@ -526,7 +649,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     },
     // a new game: everything drives again
     unstick() {
-      for (const v of [...trucks.list, ...buses.list, ...tractors, ...cars, ...trains]) v.stuck = false
+      for (const v of [...trucks.list, ...buses.list, ...dumpers.list, ...tractors, ...cars, ...trains]) v.stuck = false
     },
   }
 }

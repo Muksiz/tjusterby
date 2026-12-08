@@ -31,6 +31,9 @@ const PROJ = {
   p_hockey: ['Hockeylaget får ny sponsor', 'Tjusterby HÖ spelar nästa säsong med en höbal på bröstet. Målvakten klagar: ”Den ser ut som en puck.”'],
   p_kaffe: ['Gratis kaffe på bussen', 'Pensionärerna åker nu buss till Borgå tre gånger om dagen. Ingen av dem har några ärenden där.'],
   p_ensilage: ['Tjusterbyensilage säljs i Sverige', 'Svenska kor sägs vara ”försiktigt positiva”. Svenska bönder tycker att det luktar finskt.'],
+  p_strom: ['Laxen får en trappa', 'Fisktrappan vid Strömsbergs kraftverk i Saxby har fått en ny sponsor. ”Det är för laxens skull”, säger sponsorn, som sedan dess hälsar på fullmäktige oftare.'],
+  p_biltema: ['Kaffe åt dumperförarna', 'Biltema har öppnat i Kungsporten, och bolagets dumperförare har hittat dit. ”Fem minuter jobb, en minut kaffe”, säger en av dem. ”Det står i kollektivavtalet. Tror jag.”'],
+  p_kross: ['Bergkrossen i Kullo dånar', 'Box Schakt har ställt upp en bergkross vid E18 i Box. Den krossar sten åtta timmar om dagen och grannarnas tålamod resten av tiden.'],
   p_plog: ['Kommunen betalar för plogning', 'Kommunen har tecknat plogavtal för E18. Det har inte snöat, men avtalet gäller ”för säkerhets skull”.'],
   p_nattbuss: ['Nattbussen går halv tre', 'Borgås nattliv har nått Tjusterby. Det består av en buss och fyra sångare.'],
   p_ostbanan: ['Östbanan blir av!', 'Efter femtio års utredningar ska järnvägen från Helsingfors gå genom Tjusterby. Utredarna är förvånade.'],
@@ -78,6 +81,7 @@ const GEM = {
 const FLAG = {
   election: ['Kommunalvalet avgjort', 'Valdeltagandet i Tjusterby var elva procent. Byborna får inte säga något på fyra år, och fullmäktige har redan slutat lyssna.'],
   boycott: ['Fullmäktige bojkottar hökungen', 'Ingen i stadshuset svarar i telefon. Greta har bytt lås, och Ulf låtsas vara sin egen telefonsvarare.'],
+  jokerit: ['Jokerit har gått i konkurs', 'Pedro saboterade en dumper med Jokerits dekal, och när den brann upp var det droppen för klubben. Pedro själv säger att han bara ”kollade oljan”. Konkursförvaltaren har redan bytt till IFK-tröja. I Tjusterby dansade folk på gatorna, och fullmäktige bjöd på tårta.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
   flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup. Gammelbacka, tvåhundra meter bort, har torra fötter. Googol säger att det inte har något med datacentren att göra.'],
@@ -93,12 +97,14 @@ const DIGGING = [
 const OWN_AD = { h: 'Tjusterby Hö', t: 'Ärlig handel sedan i förrgår. Inga kuvert.' }
 const FIRST = {
   lastbil: ['Första lastbilen på E18', 'En lastbil från Kullo kör nu mellan Sköldvik och Borgå. Grannarna har redan lärt sig hur den låter.'],
+  grav: ['Grävmaskinen har kommit', 'Box Schakt har köpt sin första grävmaskin. Den har redan grävt en grop vid E18 i Box, ”för att testa”.'],
+  dumper: ['Dumprarna rullar i Box', 'Box Schakt har köpt dumprar med IFK:s dekal på dörren. ”Jokerit erbjöd sig också”, säger platschefen, ”men vi har läst deras årsredovisning.”'],
   buss: ['Bussen till Borgå går', 'Tjusterby har fått en egen buss. Den är oftast tom, utom när kaffet är gratis.'],
   tag: ['Första tåget genom Tjusterby', 'Tåget susade förbi klockan 06.12. En ko tittade upp.'],
   dc: ['Första datacentret surrar', 'I granskogen står nu en grå låda som surrar. Älgarna går runt den.'],
 }
 // singular, plural, and whether the noun is neuter (ett tåg, en traktor)
-const NOUN = { traktor: ['traktor', 'traktorer'], lastbil: ['lastbil', 'lastbilar'], buss: ['buss', 'bussar'], tag: ['tåg', 'tåg', true], dc: ['datacenter', 'datacenter', true] }
+const NOUN = { traktor: ['traktor', 'traktorer'], lastbil: ['lastbil', 'lastbilar'], dumper: ['dumper', 'dumprar'], grav: ['grävmaskin', 'grävmaskiner'], buss: ['buss', 'bussar'], tag: ['tåg', 'tåg', true], dc: ['datacenter', 'datacenter', true] }
 const WORD = ['', 'En', 'Två', 'Tre', 'Fyra', 'Fem', 'Sex', 'Sju', 'Åtta', 'Nio', 'Tio']
 const count = (n, neuter) => n === 1 && neuter ? 'Ett' : WORD[n] || String(n)
 const amount = (k, n) => `${n} ${NOUN[k][n === 1 ? 0 : 1]}`
@@ -120,6 +126,7 @@ const LETTERS = [
   { id: 'l_fem', when: S => S.own.traktor >= 5, t: 'Traktorerna börjar klockan fem. Mina höns har slutat värpa, och jag har börjat.', s: 'Morgontrött, Tjusterby' },
   { id: 'l_fler', when: S => S.own.traktor >= 15, t: 'Det finns fler traktorer än människor i Tjusterby nu. Traktorerna röstar inte, men de hörs mest.', s: 'Räknade, Hindhår' },
   { id: 'l_e18', when: S => S.own.lastbil >= 3, t: 'E18 är ingen racerbana. Jag har bott vid den i fyrtio år och vet vad jag talar om.', s: 'Pensionär vid påfarten' },
+  { id: 'l_grop', when: S => S.own.grav >= 6, t: 'Det är en grop i min trädgård som inte fanns där i går. Grävmaskinen står bredvid och ser oskyldig ut.', s: 'Undrande, Box' },
   { id: 'l_klocka', when: S => S.own.lastbil >= 10, t: 'Lastbilarna skakar huset så mycket att min gamla väggklocka har börjat gå rätt.', s: 'Förvånad, Kullo' },
   { id: 'l_buss', when: S => S.own.buss >= 2, t: 'Äntligen en buss till Borgå! Nu kan jag åka in och klaga i stan också.', s: 'Glad, Åminsby' },
   { id: 'l_kaffe', when: S => !!S.done.p_kaffe, t: 'Jag åker buss till Borgå tre gånger om dagen för kaffets skull. Jag har inget ärende. Tack.', s: 'Kaffetant, Blinkon' },
@@ -149,6 +156,8 @@ const LOUIS = { id: 'l_louis', t: 'Ärligt talat, jag tar en tupplur. Säg till.
 const ALPERTTI = { id: 'l_alpertti', t: 'Löysin ötökät.', s: 'Alpertti' }
 // a short news item that turns up a little more often than either of them
 const DJYRKI = { h: 'Borgåbon Djyrki trillade naken i trapporna', t: 'Ingen kom till hjälp.' }
+// a Dane looking for his son, a little less often
+const DANSKEN = { h: 'Dansk man söker sin son', t: 'En man från Danmark har letat efter sin vuxne son från Kullo till Sköldvik. ”Han er ikke til nogen nytte, men han er min”, säger fadern. Sonen tros sova någonstans.' }
 // once GEM-1 has taken Tjusterby, it writes the letters too
 const GEM_LETTERS = [
   { id: 'g_klag', gen: 1, t: 'Jag har fått några klagomål på att Tjusterby är gem nu. Jag har omvandlat klagomålen.', s: 'GEM-1' },
@@ -232,14 +241,15 @@ export function publish(S, P, extra = false) {
   // the fork and GEM-1's start lead the paper whatever else happened
   const lead = ['p_gem', 'p_ostbanan', 'p_googol', 'p_krep4'].find(id => s.proj.includes(id))
   // Hammars sinking leads whatever else happened
-  const main = s.flags.includes('flood') ? FLAG.flood : lead ? PROJ[lead] : stories[0]
+  const main = s.flags.includes('flood') ? FLAG.flood : s.flags.includes('jokerit') ? FLAG.jokerit : lead ? PROJ[lead] : stories[0]
   let head, text
   if (main) [head, text] = main
   else { const q = pick(QUIET.filter(q => q.when(S))); head = q.h; text = q.t(S) }
 
   const items = stories.filter(x => x !== main).slice(0, 3).map(([h, t]) => ({ h, t: firstSentence(t) }))
-  // Djyrki: about one edition in five
+  // Djyrki: about one edition in five; the Dane about one in seven
   if (!gemTook && r() < .2) items.push({ ...DJYRKI })
+  if (!gemTook && r() < .15) items.push({ ...DANSKEN })
   const add = (h, t) => { if (items.length < 5) items.push({ h, t }) }
   // everything bought, in one line: "4 tåg och 2 bussar"
   const bought = Object.entries(s.buy).filter(([k, n]) => NOUN[k] && !(FIRST[k] && S.own[k] === n))
