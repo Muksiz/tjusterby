@@ -76,6 +76,8 @@ Three layers, with data flowing one way:
      the truck breaks its axle with `HAX_BREAK` chance and is scrap (`own.dumper` down, no pay, anger or mood, the flag
      `haxbroke` in the paper). `p_haxvag` paves the road (`infra.pave`, `haxRisky`): no more breakdowns.
      On the map one truck drives `routes.hax` (r6 then r12) and bounces on the gravel (`vehicles.hax`, `world.haxGo`/`haxBreak`).
+     Unpaved, r12 is drawn bumpy (ruts, humps and potholes from `haxBump` in infra.js, loose stones) and the cars on it
+     rattle; `infra.pave` swaps in a smooth road.
    - Strömsberg (Östbanan only): `p_strom` buys the fish ladder; while its upkeep is paid (`stromOn`, `toggleStrom`,
      `S.strom === false` when stopped) income is `STROM_UPKEEP` lower and influence grows by `STROM_INFL` a second.
      While it runs the salmon climb it (`S.lax`, `LAX_RATE` a second, a pink shimmer at the ladder unless dammed); at each
@@ -83,6 +85,9 @@ Three layers, with data flowing one way:
      `LAX_ANG` or raises council mood by `LAX_MOOD`. Googol instead dams Borgå å (`p_damm`, from 10 data centres): data
      centres cost `DAMM_INFL` times the influence, the salmon die and Saxby protests at the dam (`SITES.damm`).
      Hax, Saxby, Box, Strömsberg and the Hax road (r12) were placed by hand from a map, like Jackarbyvägen.
+   - Kungsporten's junction (Kungsvägen r1, Västra Mannerheimleden r9, Mäntsälävägen r6 and r14, the way in to the car
+     park) is a roundabout (`MAIN.roundabouts`): drawn over the junction in infra.js, and the cars on those roads drive
+     one-way routes in by one road, anticlockwise round the ring and out by the next (`oneWay`, `ringRoute`).
    - Benkku (`p_benkku`, `useless`: the simulator skips it): a gold statue in Vårberga (`SITES.benkku`) for a million that
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,

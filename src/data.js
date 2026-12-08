@@ -30,6 +30,8 @@ export const ROADS = {
   r12: [[364, 30], [384, 34], [402, 37], [417, 38]],
   // r13: the way in to Biltema (SITES.biltema) off Kungsvägen, down the west side of the store to its car park
   r13: [[383, 157], [384, 168], [385, 177], [388, 181], [391, 181]],
+  // r14: the way in to the Kungsporten car park, off the roundabout (MAIN.roundabouts) down to the car park's east end
+  r14: [[481.5, 131.5], [481, 138], [478, 144], [474, 148], [470.6, 151], [468.6, 152.8]],
 }
 // Kreppelby, by Jackarbyvägen: where the skyscrapers of the metropolis go (the side quest)
 export const KREPPELBY = [972, -42]
