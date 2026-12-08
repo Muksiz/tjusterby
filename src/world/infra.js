@@ -178,6 +178,9 @@ function bridges(L, S, half, group, id) {
         if (hgt < 2 || (id && pierInTheWay(L, p, half, id))) continue
         piers.push({ x: p.x, y: g - 1, z: p.z, ry: Math.atan2(p.rx, p.rz), sx: 1.6, sy: hgt + 1, sz: half * 2 * .8 })
       }
+      // the railway's bridges over a road at Gammelbacka and Vårberga (L.map.railEndPiers) rest on their two end piers
+      // only: one in the middle would stand in the road
+      if (!id && piers.length > 2 && L.map.railEndPiers?.some(([x, z]) => run.some(p => Math.hypot(p.x - x, p.z - z) < 8))) piers.splice(1, piers.length - 2)
       if (piers.length) group.add(instanced(box(1, 1, 1), bridgeMat, piers))
     }
     i = j
@@ -535,6 +538,17 @@ export function buildRail(L, scene) {
   const shoulder = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-8.5, 0], [8.5, 0], [5.6, -.6]], 8,
     (p, o) => Math.abs(o) < 6 ? 0 : p.y - L.height(p.x, p.z) > 1.7 ? -.6 : Math.min(-.6, ground(p, o) - .25 - p.y)), clear(new THREE.MeshStandardMaterial({ color: 0x93ad62, roughness: 1 })))
   shoulder.receiveShadow = true
+  // none beside a viaduct's deck, nor down in a cutting or the tunnel: there it is folded away to nothing
+  {
+    const P = shoulder.geometry.attributes.position, np = 4
+    const off = S.map(p => p.y - L.height(p.x, p.z) > 1.4 || (L.tunnelAt && (() => { const t = L.tunnelAt(p.x, p.z); return !!t && t.d < 3 && L.tunnelDrop(t.s) > .3 })()))
+    S.forEach((p, i) => {
+      if (!off.slice(Math.max(0, i - 3), i + 4).some(Boolean)) return
+      for (const [a, b] of [[1, 0], [2, 3]]) P.setXYZ(i * np + a, P.getX(i * np + b), P.getY(i * np + b), P.getZ(i * np + b))
+    })
+    P.needsUpdate = true
+    shoulder.geometry.computeVertexNormals()
+  }
   parts.push(shoulder)
   parts.forEach(p => group.add(p))
   bridges(L, S, 5.2, group)
@@ -556,8 +570,8 @@ export function buildRail(L, scene) {
     const p = S[k]
     // no mast on a road, under a bridge or in the way of one: the wires run on under the bridge on their own
     if ([-6.4, -3.2, 0, 3.2, 6.4].some(o => L.roadD(p.x + p.rx * o, p.z + p.rz * o) < 6)) continue
-    // nor up on a viaduct, where its foot would hang beside the deck
-    if (p.y - L.height(p.x, p.z) > 1.4) continue
+    // nor up on a viaduct, where its foot would hang beside the deck, nor down a cutting or in the tunnel
+    if (p.y - L.height(p.x, p.z) > 1.4 || p.y < L.height(p.x, p.z) - 1.5) continue
     masts.push({ x: p.x, y: p.y - .6, z: p.z, ry: -Math.atan2(-p.rx, p.rz) })
     mastIdx.push(k)
   }
@@ -589,6 +603,65 @@ export function buildRail(L, scene) {
     scene.add(g)
   }
   portals.forEach(p => { p.visible = false })
+  // the tunnel between Tjusterby C and Gammelbacka (L.tunnel): a concrete headwall with two black holes at each mouth,
+  // at the end of a cutting dug into the ground (dig: the terrain is lowered once Östbanan is built)
+  const tun = L.tunnel ? S.map(p => { const t = L.tunnelAt(p.x, p.z); return t && t.d < 2 ? t : null }) : []
+  const cutting = k => !!tun[k] && !L.inTunnel(tun[k].s) && L.tunnelDrop(tun[k].s) > .02
+  const mouths = []
+  if (L.tunnel) for (const [k, back] of [[tun.findIndex(t => t && L.inTunnel(t.s)), 1], [tun.findLastIndex(t => t && L.inTunnel(t.s)), -1]]) {
+    if (k < 0) continue
+    const p = S[k], y0 = p.y - 1.4, H = L.height(p.x, p.z) + .7 - y0
+    const g = mesh(merge([
+      part(box(24, H, 1.8), 0xa9a59c),
+      part(box(25, .6, 2.4), 0x8d8a82, { y: H }),
+      part(box(4.6, 6.6, .3), 0x161514, { x: -2.4, y: .8, z: back * 1 }), part(box(4.6, 6.6, .3), 0x161514, { x: 2.4, y: .8, z: back * 1 }),
+    ]))
+    g.position.set(p.x, y0, p.z); g.rotation.y = Math.atan2(-p.rz, p.rx)
+    group.add(g); mouths.push(g)
+  }
+  // the terrain's vertices in the cuttings: their height as built and dug down to the track
+  let dig = null, dug = false
+  const attachTerrain = terrain => {
+    if (!L.tunnel) return
+    const ks = S.map((p, k) => k).filter(k => tun[k]), lo = Math.min(...ks), hi = Math.max(...ks)
+    const xs = S.slice(lo, hi + 1).map(p => p.x), zs = S.slice(lo, hi + 1).map(p => p.z)
+    const [x0, x1, z0, z1] = [Math.min(...xs) - 25, Math.max(...xs) + 25, Math.min(...zs) - 25, Math.max(...zs) + 25]
+    const P = terrain.geometry.attributes.position, verts = []
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), z = P.getZ(i)
+      if (x < x0 || x > x1 || z < z0 || z > z1) continue
+      let bk = -1, bd = 1e9
+      for (let k = lo; k <= hi; k++) { const d = (S[k].x - x) ** 2 + (S[k].z - z) ** 2; if (d < bd) { bd = d; bk = k } }
+      if (!cutting(bk)) continue
+      const d = Math.sqrt(bd), w = smooth(5.8, L.cutW(tun[bk].s), d)
+      if (w >= 1) continue
+      const y = P.getY(i)
+      verts.push([i, y, Math.min(y, lerp(S[bk].y - .9, y, w))])
+    }
+    // the cuttings go down below the sea's level: a mask over them, drawn after everything solid and before the water
+    // (and the ice in winter), keeps the sea sheet out of them (it writes depth only)
+    const wet = S.map((p, k) => k).filter(k => (cutting(k) || cutting(k - 2) || cutting(k + 2)) && S[k].y - 1 < 2)
+    const mask = new THREE.Group()
+    const runs = []
+    wet.forEach((k, i) => { if (i && k === wet[i - 1] + 1) runs.at(-1).push(S[k]); else runs.push([S[k]]) })
+    for (const R of runs) if (R.length > 1) {
+      const m = new THREE.Mesh(extrude(R.map(p => ({ ...p, y: .12 })), [[-L.cutW(L.tunnel.s1) - 2, 0], [L.cutW(L.tunnel.s1) + 2, 0]]),
+        new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }))
+      m.renderOrder = .9
+      mask.add(m)
+    }
+    mask.visible = false
+    terrain.parent.add(mask)
+    dig = on => {
+      if (on === dug) return
+      dug = on
+      mask.visible = on
+      for (const [i, a, b] of verts) P.setY(i, on ? b : a)
+      P.needsUpdate = true
+      terrain.geometry.computeVertexNormals()
+    }
+    dig(progress > 0)
+  }
   // survey stakes before it is built
   const stakes = []
   for (let k = 0; k < S.length; k += 12) { const p = S[k]; stakes.push({ x: p.x, y: L.height(p.x, p.z), z: p.z }) }
@@ -613,7 +686,8 @@ export function buildRail(L, scene) {
   return {
     path, portalS, S,
     plan(on) { stakeMesh.visible = on && progress === 0 },
-    show(p) { group.visible = p > 0; setProgress(p); if (p > 0) stakeMesh.visible = false },
+    show(p) { group.visible = p > 0; setProgress(p); if (p > 0) stakeMesh.visible = false; dig?.(p > 0) },
+    attachTerrain,
     frontAt(p) { return S[Math.floor(p * (S.length - 1))] },
   }
 }

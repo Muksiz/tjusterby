@@ -179,6 +179,7 @@ const LAST_WORDS = 'Börja om och välj Östbanan den här gången. Jag vill se 
 // Neste's cargo: what it is, where it goes
 const CARGO_TO = { diesel: 'diesel till Kotka hamn', bensin: 'bensin till Helsingfors', flygbränsle: 'flygbränsle till flygplatsen', asfalt: 'asfalt till landningsbanan', propan: 'propan till Kervo' }
 const ELECTION = 'Kommunalvalet är avgjort! Byborna får inte säga något på fyra år. Från och med nu är det fullmäktige som räknas, och de vill ha kuvert och hummer, inte korv.'
+const FLOOD_BOX = 'Box Schakts expanderande gruvverksamhet har orsakat höjningar i havsnivån. Men bara i Hammars. Box Schakt säger att gropen ”inte är så djup”.'
 const FLOOD = 'Datacentren har värmt upp klimatet. Havet stiger, men av någon anledning bara i Hammars. Googol säger att det inte har med dem att göra.'
 const TRIAL = 'Åklagaren har läst Borgåbladet och inlett en förundersökning om kuverten. Ett avslöjande till, och det blir rättegång.'
 const BOYCOTT = 'Fullmäktige bojkottar dig. Ulf svarar inte i telefon, och Greta har bytt lås till stadshuset.'
@@ -1148,7 +1149,7 @@ setInterval(() => {
   if (S.ang < BLOCKADE - 10) warned = false
   // the sea rises in Hammars (the Googol route)
   if (flooded(S) && !S.floodSeen) {
-    S.floodSeen = true; note(S.paper, 'flags', 'flood'); sfx('flood'); news(FLOOD); afterChange()
+    S.floodSeen = true; note(S.paper, 'flags', 'flood'); sfx('flood'); news(S.route === 'ostbanan' ? FLOOD_BOX : FLOOD); afterChange()
     // once the water has risen, an extra edition fills the screen over the drowned village
     setTimeout(() => {
       if (!S.paper.since.flags.includes('flood') || S.won || S.lost || S.jailed) return

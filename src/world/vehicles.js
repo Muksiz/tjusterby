@@ -431,7 +431,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
       },
       update(t, still, dt) {
-        if (jobP && !still && (jobT -= dt) <= 0) jobP = null
+        // the job is over: back to the usual trips, and the ones still on their way out to the site turn back
+        if (jobP && !still && (jobT -= dt) <= 0) {
+          const done = jobP; jobP = null
+          for (const v of list) if (v.P === done && v.dir > 0 && !v.turn && !v.parked && !v.stuck) reroute(v, pick())
+        }
         const k = 1 - Math.exp(-dt * 10)
         list.forEach(v => {
           if (v.stuck) return

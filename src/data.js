@@ -70,15 +70,16 @@ export const ROADS = {
   // r14: the way in to the Kungsporten car park, off the roundabout (MAIN.roundabouts) down to the car park's east end
   r14: [[481.5, 131.5], [481, 138], [478, 144], [474, 148], [470.6, 151], [468.6, 152.8]],
 }
-// The Kullo interchange's ramps, traced from a sketch (world/land.js builds them): each from the Sköldvik road (r2) to
-// the E18. ramp1 on to the E18 towards Borgå and ramp2 off it from Helsingfors, on the depot side; ramp4 on to it
-// towards Helsingfors on the far side; ramp3 (only its run along the E18 is here) off it from Borgå, which passes under
-// the Sköldvik road and loops round to leave it where ramp4 does
+// The Kullo interchange's ramps, laid out after the real one (world/land.js builds them): each from the Sköldvik road
+// (r2) to the E18, meeting the road on level ground clear of its bridge. ramp1 on to the E18 towards Borgå and ramp2
+// off it from Helsingfors, on the depot side; ramp4 on to it towards Helsingfors on the far side, heading west before
+// it bends down to the E18; ramp3 off it from Borgå: it leaves ramp4 at its first point, loops round inside ramp4,
+// passes under the Sköldvik road's bridge beside the E18 and runs along it
 export const KULLO_RAMPS = {
-  ramp4: [[171, 390], [167, 391.5], [163.5, 393.5], [161, 395.5], [158.5, 397.5], [156.5, 400.5], [154.5, 403.5], [152.5, 406.5], [150.5, 409.5], [148, 412], [146, 415], [144, 417.5], [141.5, 419.5], [139, 422], [135.5, 425], [133, 426.5], [131, 428.5], [127, 431], [123.5, 433.5], [121, 435], [117, 437.5], [113.5, 440], [111, 442], [108.5, 444], [106.5, 446], [104, 448.5], [101.5, 450], [99, 452]],
-  ramp1: [[182.5, 445], [186.5, 444], [191, 443.5], [194.5, 441.5], [198.5, 439.5], [200.5, 437], [202.5, 434.5], [204.5, 431.5], [207, 428.5], [209, 426.5], [211, 424], [213.5, 421], [215.5, 418], [217.5, 415.5], [219.5, 412.5], [221.5, 409.5], [223.5, 406.5], [225.5, 403.5], [227.5, 400.5], [229.5, 397], [231, 393.5], [233, 390.5], [235.5, 388], [237.5, 385], [239.5, 383], [241, 382]],
-  ramp2: [[178.5, 444], [174.5, 445], [171, 446.5], [168, 446.5], [164.5, 446], [160.5, 446], [156, 446], [152, 446.5], [147.5, 447.5], [143.5, 448.5], [139.5, 450], [135.5, 452], [132, 454.5], [128.5, 457], [124.5, 459.5], [120.5, 460.5], [116.5, 461.5], [112, 462.5], [108, 463.5], [105.5, 464.5]],
-  ramp3: [[177.5, 408], [181.5, 407], [185.5, 405.5], [189.5, 403.5], [193.5, 402], [197, 400], [201, 398], [204.5, 396], [208.5, 393.5], [212, 391], [214.5, 389], [218, 387], [221.5, 384.5], [225.5, 382], [229, 380], [231.5, 378], [233.5, 376], [235.5, 373.5], [238, 371], [239, 369]],
+  ramp4: [[171, 389.5], [166, 389.5], [161, 390], [156, 391], [151, 392.5], [146.5, 395], [142.5, 398.5], [139.5, 403], [137, 408.5], [135, 414], [132.5, 419.5], [129.5, 425], [126, 430], [122, 434], [117.5, 437.3], [113.5, 440], [111, 442], [108.5, 444], [106.5, 446], [104, 448.5], [101.5, 450], [99, 452]],
+  ramp1: [[182.5, 452], [186.5, 451.5], [190.5, 450], [194.5, 447.5], [198, 444], [200.5, 440], [202.5, 436], [204.5, 431.5], [207, 428.5], [209, 426.5], [211, 424], [213.5, 421], [215.5, 418], [217.5, 415.5], [219.5, 412.5], [221.5, 409.5], [223.5, 406.5], [225.5, 403.5], [227.5, 400.5], [229.5, 397], [231, 393.5], [233, 390.5], [235.5, 388], [237.5, 385], [239.5, 383], [241, 382]],
+  ramp2: [[180.5, 452], [176.5, 452.5], [172, 453], [167, 453], [161, 453], [155, 453.5], [149, 454.5], [143, 455.5], [137.5, 457], [132, 458.5], [128, 459.8], [124.5, 460.3], [120.5, 460.8], [116.5, 461.5], [112, 462.5], [108, 463.5], [105.5, 464.5]],
+  ramp3: [[164, 389.7], [159.5, 391], [155.5, 393.5], [152.5, 397], [150.8, 401], [150.5, 405], [151.5, 409], [154, 412.5], [157.5, 415], [162, 416.5], [167, 416.5], [172, 415.3], [177, 413.5], [182, 411], [185.2, 408.4], [190, 405.5], [195.2, 402.4], [200, 399], [205.2, 394.4], [210, 391], [215.2, 386.4], [220, 383], [225.2, 378.4], [230, 375], [234, 372], [237, 370], [239, 369]],
 }
 // the forest round Hindhår, north of Hindhårsvägen (drawn by hand): its part on the airport plot is felled for the
 // airport (p_air0, world/nature.js buildAirForest), the rest stays
@@ -102,7 +103,7 @@ export const SOUNDS = [{ pts: [[612, 270], [619, 277], [626, 284], [633, 290], [
 // road signs by the roads: [text, x, z, facing (radians), kind]; kind 'e18' is the green motorway shield
 export const SIGNS = [
   ['E18', 150, 430, .3, 'e18'], ['E18', 470, 178, .2, 'e18'],
-  ['Porvoo\nBorgå', 296, 298, .2, 'place'], ['Kilpilahti\nSköldvik', 168, 412, -.2, 'place'], ['Tjusterby\nTyysteri', 348, 222, -.1, 'place'],
+  ['Porvoo\nBorgå', 296, 298, .2, 'place'], ['Kilpilahti\nSköldvik', 187, 383, -.2, 'place'], ['Tjusterby\nTyysteri', 348, 222, -.1, 'place'],
 ]
 
 export const LABELS = [

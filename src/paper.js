@@ -82,7 +82,7 @@ const GEM = {
   g_bord: ['Bordet', 'GEM-3 har upptäckt att Tjusterby står på ett bord. Bordet var av furu. Bordet hade en kant.'],
   g_omega: ['Den sista versionen', 'GEM-Ω har ingen siffra. Den har läst den här tidningen innan den trycktes, och den vet att du läser den nu.'],
 }
-const FLAG = {
+const FLAGS = {
   election: ['Kommunalvalet avgjort', 'Valdeltagandet i Tjusterby var elva procent. Byborna får inte säga något på fyra år, och fullmäktige har redan slutat lyssna.'],
   boycott: ['Fullmäktige bojkottar hökungen', 'Ingen i stadshuset svarar i telefon. Greta har bytt lås, och Ulf låtsas vara sin egen telefonsvarare.'],
   haxbroke: ['Haxvägen åt upp en dumper', 'En dumper bröt axeln i en grop på Haxvägen och fick bärgas till skroten. ”Vägen åt upp den”, säger föraren. Kommunen lovar att titta på saken, som den har lovat sedan 1987.'],
@@ -93,6 +93,8 @@ const FLAG = {
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
   flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup. Gammelbacka, tvåhundra meter bort, har torra fötter. Googol säger att det inte har något med datacentren att göra.'],
+  // the same flood on Östbanan, where Box Schakt dug it (publish swaps it in)
+  floodBox: ['Box Schakt grävde ner Hammars', 'Box Schakts expanderande gruvverksamhet har orsakat höjningar i havsnivån, men bara i Hammars. Byn ligger nu på tre meters djup. Gammelbacka, tvåhundra meter bort, har torra fötter. Box Schakt säger att gropen ”inte är så djup” och att havet ”får skylla sig självt”.'],
   trial: ['Åklagaren läser Borgåbladet', 'Efter Borgåbladets avslöjande har åklagaren inlett en förundersökning om kuverten. ”Ett avslöjande till, så har jag allt jag behöver”, säger hon till Borgåbladet.'],
   expose: ['AVSLÖJAT: Kuverten i stadshuset', 'Borgåbladet kan i dag visa hur bruna kuvert har bytt ägare i stadshusets korridorer. Kvittona finns. Fullmäktige vill inte kommentera, men Rauno har redan gjort det, på Wärdshuset.'],
 }
@@ -123,7 +125,8 @@ const QUIET = [
   { when: S => !S.route, h: 'Lugnt i Tjusterby', t: S => `Redaktionen åkte ut för säkerhets skull. Det luktade ensilage. Sammanlagt har ${S.clicks} höbalar sålts i byn.` },
   { when: S => !S.route, h: 'Höpriset stabilt', t: () => 'Priset på hö har inte rört sig på tre veckor. Experterna kallar det ”hömarknadens lugn före stormen”.' },
   { when: S => S.route === 'ostbanan', h: 'Tågen går som de ska', t: S => `${S.own.tag} tåg rullar genom Tjusterby. Inget av dem är försenat, vilket VR inte kan förklara.` },
-  { when: flooded, h: 'Hammars fortfarande under vatten', t: S => `Havet står kvar i Hammars. Googol meddelar att de ${S.own.dc} datacentren ”inte har något med saken att göra”.` },
+  { when: S => flooded(S) && S.route === 'ostbanan', h: 'Hammars fortfarande under vatten', t: S => `Havet står kvar i Hammars. Box Schakt gräver vidare med ${S.own.grav} grävmaskiner och säger att det ”inte syns härifrån”.` },
+  { when: S => flooded(S) && S.route === 'googol', h: 'Hammars fortfarande under vatten', t: S => `Havet står kvar i Hammars. Googol meddelar att de ${S.own.dc} datacentren ”inte har något med saken att göra”.` },
   { when: S => S.route === 'googol', h: 'Surret tilltar', t: S => `${S.own.dc} datacenter surrar i granskogen. Googol meddelar att flygplatsen ”fortfarande är högt prioriterad”.` },
   { when: S => councilOn(S), h: 'Stadshuset tyst', t: S => `Fullmäktiges humör ligger på ${Math.round(moodAvg(S))} procent enligt Borgåbladets mätning, som består av att titta in genom fönstret.` },
   { when: () => true, h: 'Ingenting hände', t: () => 'Borgåbladet har granskat veckan noga och kan konstatera att ingenting hände. Vi ber om ursäkt.' },
@@ -244,6 +247,7 @@ const firstSentence = t => t.match(/^.*?[.!?”](?=\s|$)/)?.[0] || t
 export function publish(S, P, extra = false) {
   const s = P.since, r = rng(S.clicks * 31 + P.no * 7919 + 1), pick = a => a[Math.floor(r() * a.length)]
   const gemTook = S.gemOn && !!S.done.g_by
+  const FLAG = S.route === 'ostbanan' ? { ...FLAGS, flood: FLAGS.floodBox } : FLAGS
   // stories, most important first
   const stories = [
     ...s.flags.filter(f => FLAG[f]).map(f => FLAG[f]),

@@ -1,7 +1,8 @@
 // Hammars sinks: on the Googol route the data centres warm the climate and the sea rises, but only in Hammars.
 // The village's low ground sinks below sea level (the terrain mesh is lowered, the seabed repainted), and every
 // house, barn and tree on it, or touching the new water, goes down with it. Afterwards it is just sea, with a
-// rowboat from the Hammars boat hire. Roads and the railway keep their ground (they become causeways).
+// rowboat from the Hammars boat hire. Roads and the railway keep their ground (they become causeways), all but the
+// road down to the bar, which goes under with it.
 import * as THREE from 'three'
 import { smooth, clamp, lerp } from './geo.js'
 import { part, merge, box, MAT, mesh } from './kit.js'
@@ -14,9 +15,21 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
   const [cx, cz] = HAMMARS
   // how far the ground at (x, z) goes under (0: stays, 1: sea bed)
   const level = (x, z) => H * (1 - smooth(R * .6, R, Math.hypot(x - cx, z - cz)))
+  // the roads that keep their ground: all but the one down to the bar (r22), which goes under with the village
+  const segs = []
+  for (const r of L.roads) if (r.id !== 'r22') r.line.forEach((p, i) => { if (i && Math.hypot(p[0] - cx, p[1] - cz) < R + 20) segs.push([r.line[i - 1], p, r.w / 2]) })
+  const roadD = (x, z) => {
+    if (L.roadD(x, z) > 11) return L.roadD(x, z)
+    let m = 1e9
+    for (const [a, b, h] of segs) {
+      const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+      m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) - h)
+    }
+    return Math.max(0, m)
+  }
   const sinkW = (x, z) => {
     if (Math.hypot(x - cx, z - cz) > R) return 0
-    return clamp((level(x, z) - L.height(x, z)) / 1.2, 0, 1) * smooth(5, 11, L.roadD(x, z)) * smooth(9, 15, L.railD(x, z))
+    return clamp((level(x, z) - L.height(x, z)) / 1.2, 0, 1) * smooth(5, 11, roadD(x, z)) * smooth(9, 15, L.railD(x, z))
   }
   // touching the water: under it, or within a few units of it
   const wet = (x, z) => sinkW(x, z) > .05 || [[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => sinkW(x + a, z + b) > .3)

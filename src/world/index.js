@@ -23,6 +23,8 @@ import { buildFlood, HAMMARS } from './flood.js'
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 // how long (s) the dump trucks drive to a big project's building site after it is bought, before going back to the towns
 const JOB_TIME = 480
+// how long (s) an airport stage takes to go up (sites.airLevel)
+const AIR_ANIM = 6
 
 export async function createWorld(container, hooks, opts = {}) {
   const reduce = !!opts.reduceMotion
@@ -108,6 +110,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const bales = buildBales(L, scene)
   const infra = buildRoads(L, scene)
   const rail = buildRail(L, scene)
+  // its cuttings down to the tunnel are dug into the ground when it is built
+  rail.attachTerrain(terrain.terrain)
   progress('Tankar traktorerna…')
   await step()
   const tripHooks = {
@@ -440,7 +444,7 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     // the airport, stage by stage: go and watch each one being built
     if ((G.airLevel || 0) !== (state.airLevel || 0) && G.air !== 'done' && G.air !== 'building') {
-      sites.airLevel(G.airLevel || 0, G.animate && !reduce)
+      sites.airLevel(G.airLevel || 0, G.animate && !reduce, AIR_ANIM)
       if ((G.airLevel || 0) > (state.airLevel || 0) && G.animate && !reduce) flyTo(view(AIR.x, AIR.y - 20, 330, .88, 0), 2.4)
     }
     // the forest on the plot: felled tree by tree when the first step is bought, gone once the earthworks start
@@ -751,7 +755,8 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     project(id) {
       const job = infra.routes.jobs[id]
-      if (job) vehicles.dumpers.job(job, JOB_TIME)
+      // once the terminal is going up, the airport needs no more gravel: the trucks drive there only while it is built
+      if (job) vehicles.dumpers.job(job, id === 'p_air3' || id === 'p_air4' ? AIR_ANIM : JOB_TIME)
       if (id === 'p_ostbanan') return
       const at = {
         p_lastbil: SITES.depot, p_kross: SITES.schakt, p_strom: SITES.strom, p_biltema: SITES.biltema, p_benkku: SITES.benkku, p_damm: SITES.damm, p_haxvag: [392, 34], p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,

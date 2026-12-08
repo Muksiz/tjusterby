@@ -192,7 +192,11 @@ export function cruise(S) {
   return true
 }
 export function toggleStrom(S) { if (!S.done.p_strom || S.gemOn || S.jailed) return false; S.strom = !stromOn(S); return true }
-export const flooded = S => S.route === 'googol' && S.own.dc >= FLOOD_DC
+// On Östbanan it is Box Schakt instead: FLOOD_GRAV diggers and FLOOD_DUMP dump trucks dig so much that the sea rises
+// (only in Hammars); it stays risen even if a dumper is later lost on Haxvägen (S.floodSeen, set when the news breaks)
+export const FLOOD_GRAV = 15, FLOOD_DUMP = 10
+export const flooded = S => S.route === 'googol' ? S.own.dc >= FLOOD_DC
+  : S.route === 'ostbanan' && (!!S.floodSeen || (S.own.grav >= FLOOD_GRAV && S.own.dumper >= FLOOD_DUMP))
 const SUSP_DECAY = 0.04 // per second
 
 // ---------- Neste: freight contracts on Östbanan ----------
