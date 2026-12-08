@@ -2,13 +2,13 @@
 import * as THREE from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { AIR, KREPPELBY } from '../data.js'
-import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
-import { buildLand, SITES, DC_SPOTS, TJ } from './land.js'
+import { AIR, KREPPELBY, HINDHAR_FOREST } from '../data.js'
+import { BOARD, BW, BD, clamp, lerp, smooth, rng, inPoly } from './geo.js'
+import { buildLand, SITES, DC_SPOTS, TJ, runwayLocal, fromRunway } from './land.js'
 import { buildListener } from './listen.js'
 import { buildTerrain, waterTime, waterSky } from './terrain.js'
 import { buildTabletop } from './tabletop.js'
-import { planTrees, buildTrees, buildBoats, buildGulls, wind } from './nature.js'
+import { planTrees, buildTrees, buildAirForest, buildBoats, buildGulls, wind } from './nature.js'
 import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
 import { buildVehicles } from './vehicles.js'
@@ -23,6 +23,8 @@ import { buildFlood, HAMMARS } from './flood.js'
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 // how long (s) the dump trucks drive to a big project's building site after it is bought, before going back to the towns
 const JOB_TIME = 480
+// how long (s) an airport stage takes to go up (sites.airLevel)
+const AIR_ANIM = 6
 
 export async function createWorld(container, hooks, opts = {}) {
   const reduce = !!opts.reduceMotion
@@ -96,13 +98,20 @@ export async function createWorld(container, hooks, opts = {}) {
   tabletop.onHit = (k, kind) => hooks.onCompassHit?.(k, kind)
   progress('Planterar granskogen…')
   await step()
+  // the forest round Hindhår is its own (buildAirForest): no scattered trees of the ordinary kind inside it
+  if (L.map.air) plan.trees = plan.trees.filter(t => !HINDHAR_FOREST.some(P => inPoly(t.x, t.z, P)))
   buildTrees(L, plan, scene)
+  // the forest round Hindhår; its part on the airport plot is felled by the first airport step (p_air0)
+  const airForest = L.map.air ? buildAirForest(L, scene, { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, local: runwayLocal, at: fromRunway }, HINDHAR_FOREST) : null
+  let felling = null
   progress('Bygger Borgå…')
   await step()
   const towns = buildTowns(L, scene, emit)
   const bales = buildBales(L, scene)
   const infra = buildRoads(L, scene)
   const rail = buildRail(L, scene)
+  // its cuttings down to the tunnel are dug into the ground when it is built
+  rail.attachTerrain(terrain.terrain)
   progress('Tankar traktorerna…')
   await step()
   const tripHooks = {
@@ -118,6 +127,8 @@ export async function createWorld(container, hooks, opts = {}) {
   winter.set(opts.winter, true)
   // after everything else is built: it collects what stands in Hammars
   const flood = buildFlood(L, scene, { terrain: terrain.terrain, groundCanvas: terrain.groundCanvas, groundTex: terrain.groundTex, texScale: terrain.texScale, board: BOARD, emit })
+  // the bar, its screen and the road down to it go under the waves with Hammars
+  for (const o of [sites.bar, sites.barScreen, ...(infra.meshesOf?.('r22') ?? [])]) if (o) flood.add(o)
   // snow first: its patch has to sit inside gemify's (see winter.js)
   snowifyScene(scene); gemifyScene(scene)
 
@@ -315,18 +326,20 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   let hover = null, mouse = null, down = null
-  const pickables = () => where === 'lovisa' ? lv.pickables() : [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.done, towns.kungsObj].filter(o => o && o.visible !== false)
+  const pickables = () => where === 'lovisa' ? lv.pickables() : [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.sock.visible && sites.airport.group.visible ? sites.airport.done : null, towns.kungsObj].filter(o => o && o.visible !== false)
   function pick(x, y) {
     const r = renderer.domElement.getBoundingClientRect()
     ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
     ray.setFromCamera(ndc, camera)
-    const hit = ray.intersectObjects(pickables(), true)[0]
+    // the raycaster also hits hidden meshes (an unbuilt stage, a sunk house): take the nearest one that is shown
+    const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true }
+    const hit = ray.intersectObjects(pickables(), true).find(h => shown(h.object))
     if (!hit) return null
     if (hit.object === bales.mesh) return { kind: 'bale', index: hit.instanceId, point: hit.point }
     let o = hit.object
     while (o && !o.userData.kind) o = o.parent
     if (!o) {
-      if (sites.airport.done.visible) { let p = hit.object; while (p) { if (p === sites.airport.done) return { kind: 'airport', obj: p, point: hit.point }; p = p.parent } }
+      if (sites.airport.sock.visible) { let p = hit.object; while (p) { if (p === sites.airport.done) return { kind: 'airport', obj: p, point: hit.point }; p = p.parent } }
       return null
     }
     return { kind: o.userData.kind, obj: o, point: hit.point }
@@ -430,8 +443,20 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     // the airport, stage by stage: go and watch each one being built
     if ((G.airLevel || 0) !== (state.airLevel || 0) && G.air !== 'done' && G.air !== 'building') {
-      sites.airLevel(G.airLevel || 0, G.animate && !reduce)
+      sites.airLevel(G.airLevel || 0, G.animate && !reduce, AIR_ANIM)
       if ((G.airLevel || 0) > (state.airLevel || 0) && G.animate && !reduce) flyTo(view(AIR.x, AIR.y - 20, 330, .88, 0), 2.4)
+    }
+    // the forest on the plot: felled tree by tree when the first step is bought, gone once the earthworks start
+    if (airForest) {
+      if (G.airCut && !state.airCut) {
+        if (G.animate && !reduce) { felling = 0; flyTo(view(AIR.x, AIR.y - 20, 300, .88, 0), 2.4) } else airForest.setCut(1)
+      }
+      if (!G.airCut) { felling = null; airForest.setCut(0) }
+      airForest.hide((G.airLevel || 0) >= 1 || G.air === 'done')
+      infra.cutRoad?.('r19', 'r20', (G.airLevel || 0) >= 1 || G.air === 'done')
+      // Biltema's own road (r13) only once Biltema is built
+      infra.showRoad?.('r13', !!G.biltema)
+      state.airCut = G.airCut
     }
     state.airLevel = G.airLevel || 0
     if (G.station && !state.station) overlay.label('station', 'Tjusterby C', SITES.station[0], SITES.station[1] + 14)
@@ -443,6 +468,8 @@ export async function createWorld(container, hooks, opts = {}) {
       depot: G.depot, grav: G.grav, kross: G.kross, strom: G.strom, biltema: G.biltema, benkku: G.benkku, lax: G.lax, damm: G.damm, schakt: G.grav > 0, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
     })
     // the sea rises in Hammars; the first time, the camera goes to have a look
+    // the road into Hammars goes under too: cut off at the Gammelbacka road, the rest gone
+    infra.cutRoad?.('r21', 'r22', !!G.flood, true)
     if (!!G.flood !== flood.on) {
       flood.set(G.flood, !G.animate || reduce)
       if (G.flood && G.animate && !reduce) flyTo(view(HAMMARS[0], HAMMARS[1] + 6, 240, .8, 0), 2.6)
@@ -590,6 +617,7 @@ export async function createWorld(container, hooks, opts = {}) {
       emit.update(dt, reduce)
     }
     sites.update(t, dt, night, reduce, winterK)
+    if (felling != null && airForest) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     // camera: a scripted camera (cinematic) overrides flights and following
     if (cine) { fly = follow = null; setView(cine(dt)) } else if (fly) {
       fly.t += dt
@@ -650,7 +678,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // Pedro sabotages Jokerit's dump truck i (game.js decides it): it burns where it is, and the camera goes to look
     // a Laxfest in Saxby, by the rapids below Strömsberg
     laxfest() {
-      sites.party(28, SITES.laxfest)
+      sites.party(28, SITES.laxfest, 'lax')
       sites.beacon(...SITES.laxfest, 0xe9b8a8)
       if (!reduce) flyTo(view(SITES.laxfest[0] - 12, SITES.laxfest[1], 110, .85, .3), 2)
     },
@@ -728,14 +756,15 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     project(id) {
       const job = infra.routes.jobs[id]
-      if (job) vehicles.dumpers.job(job, JOB_TIME)
+      // once the terminal is going up, the airport needs no more gravel: the trucks drive there only while it is built
+      if (job) vehicles.dumpers.job(job, id === 'p_air3' || id === 'p_air4' ? AIR_ANIM : JOB_TIME)
       if (id === 'p_ostbanan') return
       const at = {
         p_lastbil: SITES.depot, p_kross: SITES.schakt, p_strom: SITES.strom, p_biltema: SITES.biltema, p_benkku: SITES.benkku, p_damm: SITES.damm, p_haxvag: [392, 34], p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station, p_arskort: SITES.station,
         p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
         p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall, p_hk: KREPPELBY, p_krepst: SITES.krepSt,
-        p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64],
+        p_air0: [AIR.x, AIR.y], p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64],
       }[id]
       if (at) sites.beacon(at[0], at[1])
     },

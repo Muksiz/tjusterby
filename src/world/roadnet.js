@@ -138,7 +138,7 @@ function tidyEnds(roads) {
   const ends = []
   for (const r of roads) for (const atStart of [true, false]) {
     const line = atStart ? r.line.slice().reverse() : r.line
-    if (inside(line.at(-1))) ends.push({ r, atStart, line, end: line.at(-1), keep: line.length, to: null })
+    if (inside(line.at(-1)) && !line.at(-1).ring) ends.push({ r, atStart, line, end: line.at(-1), keep: line.length, to: null })
   }
   // ends close to each other meet halfway
   for (const e of ends) {
@@ -190,13 +190,14 @@ function settleEnds(roads) {
   const nearOther = (r, p, d) => roads.some(o => o !== r && o.line.some(q => Math.abs(q[0] - p[0]) < d && dist(q, p) < d))
   for (const r of local) for (const end of [0, 1]) {
     const P = r.line
+    if ((end ? P[P.length - 1] : P[0]).ring) continue
     for (let k = 0; k < 40 && P.length > 10 && nearOther(r, end ? P[P.length - 1] : P[0], 2.5) && nearOther(r, end ? P[P.length - 4] : P[3], 2.5); k++) end ? P.pop() : P.shift()
   }
   // a road that stops on the motorway (OSM ends it at its interchange) goes on under it, the way it was heading, to
   // the next road (Lappträskvägen into Lovisa)
   if (e18) for (const r of local) for (const end of [0, 1]) {
     const P = r.line, p = end ? P[P.length - 1] : P[0]
-    if (!onBoard(p) || dLine(p[0], p[1], e18.line) > e18.w / 2 + 3) continue
+    if (p.ring || !onBoard(p) || dLine(p[0], p[1], e18.line) > e18.w / 2 + 3) continue
     if (local.some(o => o !== r && dLine(p[0], p[1], o.line) < o.w / 2 + 2)) continue
     const q = end ? P[Math.max(0, P.length - 5)] : P[Math.min(P.length - 1, 4)], d = unit(p[0] - q[0], p[1] - q[1])
     let hit = null, hd = 45
@@ -208,7 +209,7 @@ function settleEnds(roads) {
   // a road that ends close to another one is carried on to meet it (to the edge of the E18, the middle of others)
   for (const r of local) for (const end of [0, 1]) {
     const P = r.line, p = end ? P[P.length - 1] : P[0]
-    if (!onBoard(p)) continue
+    if (p.ring || !onBoard(p)) continue
     let best = null, bd = 14
     for (const o of roads) if (o !== r && o.kind !== 'ramp') for (const q of o.line) { const d = dist(q, p); if (d < bd) { bd = d; best = { o, q } } }
     if (!best) continue
@@ -316,10 +317,13 @@ function makeJunctions(roads, M) {
   }
 
   const cands = []
-  for (const r of local) for (const p of [r.line[0], r.line[r.line.length - 1]]) if (onBoard(p)) cands.push([p[0], p[1]])
+  for (const r of local) for (const p of [r.line[0], r.line[r.line.length - 1]]) if (onBoard(p) && !p.ring) cands.push([p[0], p[1]])
   for (let i = 0; i < local.length; i++) for (let j = i + 1; j < local.length; j++) cands.push(...crossings(local[i].line, local[j].line))
+  // (none at a roundabout: its roads end at its ring)
+  const atRing = p => (M.roundabouts ?? []).some(rb => dist(p, rb.at) < rb.ro + 8)
   const done = []
   for (let p of cands) {
+    if (atRing(p)) continue
     if (done.some(q => dist(q, p) < 10)) continue
     const arms = []
     for (const r of local) {
@@ -377,59 +381,90 @@ function makeJunctions(roads, M) {
   return { junctions, joins }
 }
 
-// ---------- the Kullo interchange: four ramps between the Sköldvik road and the E18 ----------
-// A diamond, for right-hand traffic: in each corner between an arm of the Sköldvik road and an arm of the E18 one
-// ramp, from the road's edge (a T junction) to a merge lane beside the E18 on that side, which narrows into the outer
-// lane. Traffic towards Borgå drives on the depot side: it leaves before the viaduct and joins after it; traffic
-// towards Helsingfors the other way round. X: { road, depot (that road's end towards the depot), east (a point on
-// the E18 towards Borgå) }.
-function interchange(roads, junctions, X) {
-  const r2 = roads.find(r => r.id === X.road), e = roads.find(r => r.kind === 'e18'), el = e.line
-  const C = r2 && crossings(el, r2.line)[0]
-  if (!C) return []
-  // walk along a line from its point nearest C, the way that leads towards `to`, for `len` units
-  const walk = (line, to, len) => {
-    let i = nearestIdx(line, C)
-    const nx = line[Math.min(line.length - 1, i + 1)], pv = line[Math.max(0, i - 1)]
-    const step = dist(nx, to) < dist(pv, to) ? 1 : -1
-    let s = 0
-    while (s < len && i + step > 0 && i + step < line.length - 1) { s += dist(line[i + step], line[i]); i += step }
-    return { p: line[i], t: unit(line[i + 1][0] - line[i - 1][0], line[i + 1][1] - line[i - 1][1]), i, step }
+// ---------- roundabouts ----------
+// Each road that meets a roundabout (rb: { at, ro, ri, arms }, from the map) leaves its line some way out and runs
+// straight for the middle on its last few units, ending under the ring (marked .ring, so no end handling or junction
+// touches it; pinned). infra.js draws the ring over the ends; traffic goes round it (trafficGraph).
+const RING_IN = 1.5 // how far under the ring a road ends
+function ringArms(roads, rb) {
+  const C = rb.at, ends = []
+  for (const id of rb.arms) {
+    const r = roads.find(o => o.id === id)
+    if (!r) continue
+    const start = dist(r.line[0], C) < dist(r.line[r.line.length - 1], C), A = start ? r.line.slice().reverse() : r.line.slice()
+    let k = A.length - 1
+    while (k > 1 && dist(A[k], C) < rb.ro + 12) k--
+    const K = A[k], d = unit(K[0] - C[0], K[1] - C[1]), S = add(C, d, rb.ro + 5), E = add(C, d, rb.ro - RING_IN)
+    const h = dist(K, S) * .4, bez = cubic(K, add(K, dirAt(A, k), h), add(S, d, h), S)
+    const stub = stretch(S, E)
+    for (const q of [...bez.slice(-3), ...stub]) q.pin = true
+    stub[stub.length - 1].ring = true
+    const line = [...A.slice(0, k + 1), ...bez.slice(1), ...stub]
+    r.line = start ? line.reverse() : line
+    ends.push({ id, start })
   }
-  // the E18's normal at k (as infra.js works out the right of each sample)
-  const nAt = k => { const a = el[Math.max(0, k - 1)], b = el[Math.min(el.length - 1, k + 1)]; return right(unit(b[0] - a[0], b[1] - a[1])) }
-  const r2Ends = { depot: X.depot, far: r2.line[0] }, e18Ends = { borga: X.east, hfors: el[el.length - 1] }
+  return { ...rb, ends }
+}
+
+// ---------- the Kullo interchange: four ramps between the Sköldvik road and the E18 ----------
+// The E18 runs on the ground and the Sköldvik road crosses it on a bridge (the map's roadOver). The ramps follow lines
+// traced from the real one (X: { road, ramps }, KULLO_RAMPS in data.js), for right-hand traffic: ramp1 on to the E18
+// towards Borgå and ramp2 off it from Helsingfors on the depot side (both by one mouth: ramp2 forks off ramp1's stub),
+// ramp4 on to it towards Helsingfors on the far side, and ramp3 off it from Borgå, which runs along the E18 under the
+// bridge and loops round to the Sköldvik road just short of ramp4. Each leaves the road at a T on a short straight stub,
+// follows its traced line, and ends in a merge lane beside the E18: first alongside it at its full width, its inner
+// edge on the E18's edge, then narrowing to nothing while the traffic in it moves over into the outer lane.
+function interchange(roads, junctions, X) {
+  const r2 = roads.find(r => r.id === X.road), e = roads.find(r => r.kind === 'e18')
+  if (!r2 || !e || !X.ramps) return []
+  const el = e.line, w = 4.6, TAPER = 30, ALONG = 14
+  // the nearest point of a line: q, its distance, index k, tangent t and normal n there
+  const near = (line, p) => {
+    let best = null
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1
+      const u = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2, 0, 1), q = [a[0] + dx * u, a[1] + dz * u], d = dist(p, q)
+      if (!best || d < best.d) { const t = unit(dx, dz); best = { q, d, k: u < .5 ? i - 1 : i, t, n: right(t) } }
+    }
+    return best
+  }
   const ramps = []
-  for (const [id, r2To, e18To, len] of [['ramp1', 'depot', 'borga', 100], ['ramp2', 'depot', 'hfors', 95], ['ramp3', 'far', 'borga', 95], ['ramp4', 'far', 'hfors', 95]]) {
-    const A = walk(r2.line, r2Ends[r2To], 24), Bm = walk(el, e18Ends[e18To], len), w = 4.6
-    // which side of the E18 this corner is on (judged where the ramp leaves the Sköldvik road: the E18 curves, so a
-    // point far along it can't tell)
-    const iA = nearestIdx(el, A.p), nIA = nAt(iA), sideB = Math.sign(dot([A.p[0] - el[iA][0], A.p[1] - el[iA][1]], nIA)) || 1
-    // the merge lane: 42 units along the E18 up to Bm. First it runs beside the E18 at its full width, its inner edge
-    // on the E18's edge, then it narrows to nothing while the traffic in it moves over into the outer lane
-    let back = 0, k = Bm.i
-    while (back < 42 && k - Bm.step > 0 && k - Bm.step < el.length - 1) { back += dist(el[k - Bm.step], el[k]); k -= Bm.step }
-    const ks = []
-    for (let q = k; q !== Bm.i + Bm.step; q += Bm.step) ks.push(q)
-    const merge = ks.map((q, m) => {
-      const u = m / (ks.length - 1), n = nAt(q), at = o => [el[q][0] + n[0] * sideB * o, el[q][1] + n[1] * sideB * o]
-      const p = at(lerp(e.w / 2 + w / 2, RAMP_END, smooth(.3, 1, u)))
-      p.e18k = q; p.pin = true
+  for (const id of ['ramp1', 'ramp2', 'ramp4', 'ramp3']) {
+    const P = X.ramps[id]
+    if (!P) continue
+    const A = near(r2.line, P[0]), side = Math.sign(dot([P[3][0] - A.q[0], P[3][1] - A.q[1]], A.n)) || 1, into = [-A.n[0] * side, -A.n[1] * side]
+    // the stub leaves the road square, or up to SKEW off it towards where the traced line heads (as an arm arrives)
+    const T = P.find(q => dist(q, A.q) > 6) ?? P[P.length - 1], c = unit(A.q[0] - T[0], A.q[1] - T[1])
+    const phi = clamp(Math.atan2(into[0] * c[1] - into[1] * c[0], dot(into, c)), -SKEW, SKEW), arr = rot(into, phi), out = [-arr[0], -arr[1]]
+    // one mouth for two ramps that leave the road at the same place (ramp2 forks off ramp1 at the end of its stub)
+    const fork = ramps.find(o => o.side === side && dist(o.A, A.q) < 5)
+    const E = fork ? fork.E : add(A.q, out, r2.w / 2 / Math.cos(phi)), S0 = fork ? fork.S0 : add(E, out, STUB + 3)
+    const head = fork ? [S0] : [E, ...stretch(E, S0)]
+    for (const q of head) q.pin = true
+    // the traced line, from where it is clear of the stub
+    let a = 0
+    while (a < P.length - 3 && near(r2.line, P[a]).d < r2.w / 2 + STUB + 6) a++
+    const rest = curve(P.slice(a)), R0 = rest[0], tR = unit(rest[2][0] - R0[0], rest[2][1] - R0[1]), h = dist(S0, R0) * .4
+    const line = [...head, ...cubic(S0, add(S0, out, h), add(R0, tR, -h), R0).slice(1, -1), ...rest]
+    // the merge lane at its end
+    const ls = [0]
+    for (let k = 1; k < line.length; k++) ls.push(ls[k - 1] + dist(line[k], line[k - 1]))
+    const total = ls[ls.length - 1], t0 = total - TAPER
+    line.forEach((p, k) => {
+      if (ls[k] < t0 - ALONG) return
+      const N = near(el, p), sB = Math.sign(dot([p[0] - N.q[0], p[1] - N.q[1]], N.n)) || 1
+      const at = o => [N.q[0] + N.n[0] * sB * o, N.q[1] + N.n[1] * sB * o], along = e.w / 2 + w / 2
+      if (ls[k] < t0) { const q = at(lerp(Math.max(N.d, along), along, smooth(t0 - ALONG, t0, ls[k]))); p[0] = q[0]; p[1] = q[1]; p.pin = true; return }
+      const u = (ls[k] - t0) / TAPER, q = at(lerp(along, RAMP_END, smooth(.3, 1, u)))
+      p[0] = q[0]; p[1] = q[1]; p.pin = true; p.e18k = N.k
       p.edgeAt = [at(e.w / 2), at(lerp(e.w / 2 + w, e.w / 2, smooth(.4, 1, u)))] // inner, outer
-      return p
     })
-    const B = merge[merge.length - 1], M0 = merge[0], tm = unit(merge[1][0] - M0[0], merge[1][1] - M0[1])
-    const nA = right(A.t), side = Math.sign(dot([M0[0] - A.p[0], M0[1] - A.p[1]], nA)) || 1, out = [nA[0] * side, nA[1] * side]
-    const E = add(A.p, out, r2.w / 2)
-    // a straight stub square off the road first, so the junction doesn't end in a sharp wedge
-    const S0 = add(E, out, 9), stub = [E, ...stretch(E, S0)]
-    for (const q of stub) q.pin = true
-    const line = [...stub, ...cubic(S0, add(S0, out, 14), add(M0, tm, -22), M0).slice(1, -1), ...merge]
-    const r = { id, kind: 'ramp', w, line, A: A.p, B, on: id === 'ramp1' || id === 'ramp4', from: r2.id }
-    ease(line, RADIUS.ramp)
+    const r = { id, kind: 'ramp', w, line, A: A.q, B: line[line.length - 1], E, S0, side, on: id === 'ramp1' || id === 'ramp4', from: r2.id, fork: fork?.id }
     ramps.push(r); roads.push(r)
-    const Sp = stub[stub.findIndex(q => dist(q, E) >= STUB - .01)]
-    junctions.push({ x: A.p[0], z: A.p[1], tw: r2.w, thr: [r2.id], branches: [{ x: A.p[0], z: A.p[1], t: A.t, n: nA, side, id: r2.id, thr: [r2.id], tw: r2.w, w, arm: id, E, S: Sp, arr: [-out[0], -out[1]], phi: 0 }] })
+    if (!fork) {
+      const Sp = head[head.findIndex(q => dist(q, E) >= STUB - .01)]
+      junctions.push({ x: A.q[0], z: A.q[1], tw: r2.w, thr: [r2.id], branches: [{ x: A.q[0], z: A.q[1], t: A.t, n: A.n, side, id: r2.id, thr: [r2.id], tw: r2.w, w, arm: id, E, S: Sp, arr, phi }] })
+    }
   }
   return ramps
 }
@@ -487,24 +522,34 @@ function mouths(junctions, roads) {
     })
     // the edge lines go round the corners (.3 in from the edge, as along the roads)
     const lines = corners.map(c => c.arc(c.R + .3))
-    out.push({ b, fans, lines })
+    out.push({ b, fans, lines, corners: corners.map(c => c.C), reach: hw * cs + Math.max(...corners.map(c => c.R)) })
     // the through road's edge line breaks across the mouth; the arm's edge lines stop where the corners begin, and
     // its centre line before the stub
     for (const id of b.thr) breaks.push({ id, what: 'edge', from: bend(L.T2), to: bend(Rr.T2), ref: E, loose: b.thr.length > 1 })
     for (const c of corners) breaks.push({ id: b.arm, what: 'edge', from: c.T1, to: add(c.C, into, 3), ref: c.T1 })
     breaks.push({ id: b.arm, what: 'centre', from: add(b.S, back, 1.5), to: add(E, into, .5) })
   }
+  // two arms that leave a road on the same side so close that their corners meet (the Kullo ramps): no line painted
+  // round the corners that face each other (the road's edge line is broken across both mouths)
+  for (let a = 0; a < out.length; a++) for (let c = a + 1; c < out.length; c++) {
+    const A = out[a], B = out[c]
+    if (A.b.thr[0] !== B.b.thr[0] || A.b.side !== B.b.side || dist(A.b.E, B.b.E) > A.reach + B.reach) continue
+    const facing = (M, o) => M.corners.reduce((bi, C, i) => dist(C, o.b.E) < dist(M.corners[bi], o.b.E) ? i : bi, 0)
+    A.lines[facing(A, B)] = null; B.lines[facing(B, A)] = null
+  }
+  for (const m of out) { m.lines = m.lines.filter(Boolean); delete m.corners }
   return { mouths: out, breaks }
 }
 
 // ---------- the network ----------
-// M: a map definition (see MAIN in land.js): E18, ROADS, oneRoad, RIVER_DEFS, interchange
+// M: a map definition (see MAIN in land.js): E18, ROADS, oneRoad, RIVER_DEFS, interchange, roundabouts
 export function shapeRoads(M) {
   const roads = [
     { id: 'e18', kind: 'e18', w: 11, pts: M.E18 },
     ...Object.entries(M.ROADS).map(([id, pts]) => ({ id, kind: 'road', w: 5, pts })),
   ].map(({ pts, ...r }) => ({ ...r, line: clipToBoard(curve(pts), -4) }))
   for (const r of roads) ease(r.line, RADIUS[r.kind])
+  const roundabouts = (M.roundabouts ?? []).map(rb => ringArms(roads, rb))
   tidyEnds(roads)
   settleEnds(roads)
   keepClear(roads)
@@ -518,7 +563,7 @@ export function shapeRoads(M) {
     breaks.push({ id: 'e18', what: 'dash', from: a.edgeAt[0], to: b.edgeAt[0], ref: a.edgeAt[0] })
     breaks.push({ id: r.id, what: 'edge', from: a, to: b, ref: a.edgeAt[0] })
   }
-  return { roads, junctions, joins, ramps, rampEnd: RAMP_END, e18Line: roads.find(r => r.kind === 'e18').line, mouths: mo, breaks }
+  return { roads, junctions, joins, ramps, roundabouts, rampEnd: RAMP_END, e18Line: roads.find(r => r.kind === 'e18').line, mouths: mo, breaks }
 }
 
 // ---------- heights ----------
@@ -585,13 +630,21 @@ export function levelRoads(net, yAt) {
   // the ramps: from the Sköldvik road's height to the E18's, and level with the E18 along the merge lane
   const e18 = roads.find(r => r.kind === 'e18')
   for (const r of roads) if (r.kind === 'ramp') {
-    const l = r.line, m0 = l.findIndex(p => p.e18k != null), y0 = yOn(byId[r.from], ...r.A), yM = e18.line[l[m0].e18k].y
-    l.forEach((p, i) => { p.y = p.e18k != null ? e18.line[p.e18k].y : lerp(y0, yM, smooth(0, 1, r.s[i] / r.s[m0])) })
+    const l = r.line, m0 = l.findIndex(p => p.e18k != null), yM = e18.line[l[m0].e18k].y
+    const F = r.fork && byId[r.fork], y0 = F ? F.line.find(p => dist(p, l[0]) < .01)?.y ?? yOn(F, ...l[0]) : yOn(byId[r.from], ...r.A)
+    // (a forked ramp a hair under the one it forks off, where the two overlap)
+    l.forEach((p, i) => { p.y = (p.e18k != null ? e18.line[p.e18k].y : lerp(y0, yM, smooth(0, 1, r.s[i] / r.s[m0]))) - (F ? .012 : 0) })
     for (const p of l) if (p.edgeAt) {
       // left and right of travel: which of the inner and outer edge is which
       const k = l.indexOf(p), d = dirAt(l, k), [inner, outer] = p.edgeAt, rt = dot([outer[0] - inner[0], outer[1] - inner[1]], right(d)) > 0
       p.edge = (rt ? [inner, outer] : [outer, inner]).map(q => [q[0], q[1], p.y])
     }
+  }
+  // a roundabout lies level: its roads' ends at one height, the ring's (rb.y)
+  for (const rb of net.roundabouts ?? []) {
+    const ends = rb.ends.map(e => ({ r: byId[e.id], k: e.start ? 0 : byId[e.id].line.length - 1 }))
+    rb.y = ends.reduce((a, e) => a + e.r.line[e.k].y, 0) / ends.length
+    for (const e of ends) blend(e.r, e.k, rb.y, 14)
   }
   // every arm meets the through road at the through road's own height (worked out first, from the roads as they were).
   // yThr: the through road's height at p (where only ends meet, the through road is two roads: the nearer one's)
@@ -650,7 +703,8 @@ export function levelRoads(net, yAt) {
 
 // ---------- the network as traffic sees it ----------
 // Where a car can go from one road to another (traffic.js drives on it). nodes: each a point p and the roads that
-// meet there, { id, s, end }: s along the road, end 0 or 1 if the road starts or ends there, null if it runs through.
+// meet there, { id, s, end }: s along the road, end 0 or 1 if the road starts or ends there, null if it runs through;
+// at a roundabout, ring: the roundabout.
 // roads[id]: { len, stops (its nodes in order of s, as { s, node }), ends: [at its start, at its end] }, an end
 // being 'node', 'edge' (off the board: traffic comes and goes only there) or 'dead' (it turns round). The ramps are left
 // out: they belong to the lorries.
@@ -667,6 +721,7 @@ function trafficGraph(net) {
     let n = nodes.find(n => dist(n.p, p) < 5)
     if (!n) nodes.push(n = { p: [p[0], p[1]], m: [] })
     for (const m of ms) if (!n.m.some(o => o.id === m.id && o.end === m.end && Math.abs(o.s - m.s) < 8)) n.m.push(m)
+    return n
   }
   // the junctions: the through road (or its two pieces) at F, and each arm where it arrives (a crossing road through
   // the middle, between its two arms)
@@ -681,6 +736,11 @@ function trafficGraph(net) {
   for (const j of net.joins) {
     const [a] = j.ends, l = a.r.line, p = a.start ? l[0] : l[l.length - 1]
     addNode(p, j.ends.filter(e => byId[e.r.id]).map(e => member(e.r, e.start ? 0 : len(e.r))))
+  }
+  // the roundabouts: one node each (ring: the roundabout), the cars going round it from one of its roads to another
+  for (const rb of net.roundabouts ?? []) {
+    const ms = rb.ends.filter(e => byId[e.id]).map(e => member(byId[e.id], e.start ? 0 : len(byId[e.id])))
+    if (ms.length) addNode(rb.at, ms).ring = rb
   }
   // an end left over: off the board, at another road (its edge: the motorway's, say), or nowhere
   const has = (id, end) => nodes.some(n => n.m.some(m => m.id === id && m.end === end))

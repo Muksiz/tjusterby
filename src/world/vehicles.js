@@ -434,7 +434,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
       },
       update(t, still, dt) {
-        if (jobP && !still && (jobT -= dt) <= 0) jobP = null
+        // the job is over: back to the usual trips, and the ones still on their way out to the site turn back
+        if (jobP && !still && (jobT -= dt) <= 0) {
+          const done = jobP; jobP = null
+          for (const v of list) if (v.P === done && v.dir > 0 && !v.turn && !v.parked && !v.stuck) reroute(v, pick())
+        }
         const k = 1 - Math.exp(-dt * 10)
         list.forEach(v => {
           if (v.stuck) return
@@ -602,11 +606,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // Each car drives a tour of its own (traffic.js): through the junctions, round at dead ends, and on and off the board
   // only at its edge. It keeps its distance from whatever is ahead of it in its lane (another car, the blockade), slows
   // for bends, and at night some of the cars are left out: they fade out, or in, where they are.
-  const TR = traffic(L.net), r = rng(99), cars = []
+  const closed = infra.closed ?? new Set(), TR = traffic(L.net, closed), r = rng(99), cars = []
   {
     const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + Math.ceil(Math.max(2, o.len / 200) / 2) * 2, 0)
     const e18 = L.net.graph.roads.e18 ? 14 : 0
-    for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, claim: null, by: -1 })
+    for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
   }
   // at night only the cars with k below the night's share drive (see updateCars)
   const rk = rng(101)
@@ -656,34 +660,95 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const claims = new Map() // node -> the cars in it, each with its pass { thru }
   const prio = new Map() // node -> the car that has waited longest, once that is over PATIENCE
   const PATIENCE = 1.5
-  const release = c => { if (c.claim) { claims.get(c.claim.node)?.delete(c); c.claim = null } }
+  // (mine: the passes a car has claimed, in order; claims: node -> Map(car -> its pass there))
+  const drop = (c, J) => { claims.get(J.node)?.delete(c); c.mine = c.mine.filter(K => K !== J) }
+  const take = (c, J) => { if (!claims.has(J.node)) claims.set(J.node, new Map()); claims.get(J.node).set(c, J); c.mine.push(J) }
+  const release = c => { for (const J of c.mine) claims.get(J.node)?.delete(c); c.mine = [] }
+  // the next junction on c's tour it has not claimed (one it has may be followed by another close behind)
+  const nextOpen = c => { const N = c.P.nodes; let k = c.ni; while (k < N.length && (c.s > N[k].sOut || c.mine.includes(N[k]))) k++; return k }
+  // At a roundabout a car coming in (c, by pass J) gives way to every car that will pass its way in before leaving the
+  // ring and would be there before c is well on to it (whether on the ring or still coming in itself), and to any
+  // right at its way in; and to those going out by its own road, close by: they swing across its way in. The cars on
+  // the ring keep their distance from each other as on any road.
+  const TAU = Math.PI * 2, mod = a => ((a % TAU) + TAU) % TAU
+  const ringClash = (c, J) => (o, K) => {
+    const rb = J.node.ring, rl = (rb.ro + rb.ri) / 2, mine = Math.abs(mod(K.aOut - J.aIn + 1) - 1) < .7
+    if (o.s > K.sB) return mine && o.s < K.sB + 7 // (on its way out)
+    let d, reach // how far o has to go to c's way in, and whether it gets there
+    if (o.s < K.sA) {
+      const u = mod(K.aIn - J.aIn)
+      if (u < .15) return false // (the same way in: behind or ahead of c in its lane)
+      d = K.sA - o.s + Math.min(u, mod(K.aIn - K.aOut)) * rl; reach = u <= mod(K.aIn - K.aOut) || mine
+    } else {
+      const th = Math.atan2(o.z - rb.at[1], o.x - rb.at[0]), u = mod(th - J.aIn)
+      if (u > TAU - .3) return true
+      d = u * rl; reach = u <= mod(th - K.aOut) || (mine && u < 1.2)
+    }
+    return reach && d / Math.max(o.v, 5) < (J.sA - c.s) / Math.max(c.v, 3) + 2.2
+  }
+  const ringBlocked = (c, J) => [...(claims.get(J.node) ?? [])].some(([o, K]) => o !== c && ringClash(c, J)(o, K)) || (committed.get(J.node) ?? []).some(([o, K]) => o !== c && ringClash(c, J)(o, K))
   function junction(c, free, dt) {
     const N = c.P.nodes
-    while (c.ni < N.length && c.s > N[c.ni].sOut) { if (c.claim === N[c.ni]) release(c); c.ni++ }
-    const J = N[c.ni]
-    if (!J || c.claim === J) return 1e9
+    while (c.ni < N.length && c.s > N[c.ni].sOut) { drop(c, N[c.ni]); c.ni++ }
     if (!shown(c) || c.ghost > 0) { release(c); return 1e9 }
-    const to = J.sIn - c.s
-    if (to > 10 + c.v * c.v / (2 * DEC * .6)) { c.jw = 0; return 1e9 }
-    const inIt = claims.get(J.node) ?? new Set(), first = prio.get(J.node)
+    // a roundabout's way in, claimed, is looked at again until the car is over the give-way line: while it can still
+    // stop there it gives way to anyone come since
+    for (const K of c.mine) if (K.sL != null && c.s < K.sL && K.sL - c.s > c.v * c.v / (2 * DEC) + .5 && ringBlocked(c, K)) { drop(c, K); break }
+    const k = nextOpen(c), J = N[k]
+    if (!J) return 1e9
+    // (at a roundabout it decides at its give-way line, as late as it can stop there)
+    const to = (J.sL ?? J.sIn) - c.s
+    if (to > (J.sL != null ? 3 : 10) + c.v * c.v / (2 * DEC * .6)) { c.jw = 0; return 1e9 }
+    const inIt = claims.get(J.node) ?? new Map(), first = prio.get(J.node)
     // (already in it: on through, never stop there)
-    if (to < 0) { release(c); c.claim = J; claims.set(J.node, inIt.add(c)); return 1e9 }
-    const clash = [...inIt].some(o => o !== c && !(J.thru && o.claim.thru === J.thru))
-    if (!clash && free > to - 1 && (!first || first === c || first.P?.nodes[first.ni]?.node !== J.node)) {
-      release(c); c.claim = J; claims.set(J.node, inIt.add(c)); c.jw = 0
+    if (to < 0) { take(c, J); return 1e9 }
+    // (the cars too close to it to stop count as in it)
+    const clashes = J.aIn != null ? ringClash(c, J) : (o, K) => !(J.thru && K.thru === J.thru)
+    const clash = [...inIt].some(([o, K]) => o !== c && clashes(o, K)) || (committed.get(J.node) ?? []).some(([o, K]) => o !== c && clashes(o, K))
+    // (only with nobody in its lane before it: one in a queue waits behind the car ahead, claiming nothing; at a
+    // roundabout's give-way line it may, since it is looked at again until it is over it)
+    const clear = free > to - 1 || J.sL != null
+    if (!clash && clear && (!first || first === c || first.P?.nodes[nextOpen(first)]?.node !== J.node)) {
+      take(c, J); c.jw = 0
       prio.delete(J.node)
       return 1e9
     }
     // waiting (only one that is next in its lane counts)
-    if (free > to - 1) {
+    if (clear) {
       c.jw = (c.jw || 0) + dt
-      if (c.jw > PATIENCE && (!first || first.P?.nodes[first.ni]?.node !== J.node || (first.jw || 0) < c.jw)) prio.set(J.node, c)
+      if (c.jw > PATIENCE && (!first || first.P?.nodes[nextOpen(first)]?.node !== J.node || (first.jw || 0) < c.jw)) prio.set(J.node, c)
     }
     return to - 1.5
   }
   // share: how many of the cars are out (1 by day, fewer at night)
   const AHEAD = 40, _q = [0, 0, 0] // (further than a car on the motorway needs to stop)
+  let clock = 0
+  // the cars that could no longer stop short of the junction ahead of them, which they have not claimed: node -> [car, pass]
+  const committed = new Map()
   function updateCars(dt, share, still) {
+    clock += dt
+    committed.clear()
+    for (const c of cars) {
+      if (!c.P || c.wait > 0 || c.stuck || c.ghost > 0 || !shown(c)) continue
+      const J = c.P.nodes[nextOpen(c)], to = J && (J.sL ?? J.sIn) - c.s
+      if (J && to >= 0 && to < c.v * c.v / (2 * DEC) + 1) { if (!committed.has(J.node)) committed.set(J.node, []); committed.get(J.node).push([c, J]) }
+    }
+    // roads closed or opened: a car whose tour runs on to a closed road turns off another way (from a straight stretch,
+    // not in a junction; one already on a closed road fades out, below)
+    for (const c of cars) {
+      if (c.cgen === closed.gen || !c.P || c.wait > 0) continue
+      const P = c.P, k = P.index(c.s), id = P.rid[k]
+      let ahead = false
+      for (let i = k; i < P.n && !ahead; i++) ahead = closed.has(P.rid[i])
+      if (!ahead || closed.has(id)) { c.cgen = closed.gen; continue }
+      if (P.nodes.some(J => c.s > J.sIn - 2 && c.s < J.sOut + 2)) continue
+      const R = L.net.graph.roads[id], q = R && L.net.project(id, c.x, c.z)
+      if (!q || q.d > 3) continue
+      const t = [R.line[q.i + 1][0] - R.line[q.i][0], R.line[q.i + 1][1] - R.line[q.i][1]]
+      const N = TR.from(id, R.s[q.i] + q.u * Math.hypot(...t), t[0] * c.hx + t[1] * c.hz > 0 ? 1 : -1, r)
+      if (N) { release(c); c.P = N; c.s = 0; c.ni = 0 }
+      c.cgen = closed.gen
+    }
     // the way ahead of each car, a point every unit
     for (const c of cars) {
       if (!c.P || c.wait > 0) continue
@@ -749,8 +814,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       poseOnPath(dummy, P, s, 0, 2.6, 1)
       c.x = dummy.position.x; c.y = dummy.position.y; c.z = dummy.position.z
       const d = P.dir(s, 1.5); c.hx = d[0]; c.hz = d[1]
-      const size = (c.wait > 0 ? 0 : c.fade) * (P.edgeIn ? smooth(0, 6, s) : 1) * (P.edgeOut ? smooth(0, 6, P.len - s) : 1)
+      // a road closed under it (cut off: infra.cutRoad): the car fades out where it is, and a new one comes on at an edge
+      const ri = P.rid[P.index(s)]
+      if (c.wait <= 0 && closed.has(ri)) { c.gone = (c.gone || 0) + dt * 2.5; if (c.gone >= 1) { release(c); c.wait = .5 + r() * 2; c.gone = 0 } }
+      else c.gone = 0
+      const size = (c.wait > 0 ? 0 : c.fade * (1 - (c.gone || 0))) * (P.edgeIn ? smooth(0, 6, s) : 1) * (P.edgeOut ? smooth(0, 6, P.len - s) : 1)
       dummy.scale.setScalar(size)
+      // rattling along the unpaved Hax road
+      if (!hx.paved && ri === 'r12' && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
       if (size > 0) stuckAt(dummy, c)
       dummy.updateMatrix()
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix)

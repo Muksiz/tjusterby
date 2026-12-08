@@ -90,6 +90,8 @@ function paintGround(L, extras) {
   // 5. gravel shoulders under roads (Östbanan brings its own ballast when it is built)
   g.lineCap = 'round'; g.lineJoin = 'round'
   for (const r of L.roads) {
+    // (Biltema's road is only there once Biltema is built: no shoulder before)
+    if (r.id === 'r13') continue
     g.strokeStyle = 'rgba(120,112,88,.55)'; g.lineWidth = r.w + 3; poly(r.line, false); g.stroke()
   }
   // 6. surf on the shore (shows through the water)

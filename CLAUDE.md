@@ -43,8 +43,10 @@ Three layers, with data flowing one way:
      exposé (`EXPOSE_JAIL`) sets `S.jailed`: the prison ending, and nothing ticks after it.
    - `BLOCKADE`: anger at which the villagers' tractors block the E18 on the map (traffic queues via
      `vehicles.setGate`). `flooded(S)`: on the Googol route from `FLOOD_DC` data centres Hammars sinks.
-   - Östbanan: the airport is five projects (`air` stage 1–4, then `p_flyg` wins); the map builds each stage
-     (`sites.airLevel`). Neste's contracts (`contractStep`, `acceptOffer`, `S.offer`, `S.contract`) take
+   - Östbanan: the airport is six projects: `p_air0` fells the forest on the plot in Hindhår (`buildAirForest` in
+     nature.js, `world.sync`'s `airCut`; stumps and log piles stay until the earthworks), then `air` stage 1–4, then
+     `p_flyg` wins; the map builds each stage (`sites.airLevel`). The plot's survey stakes show from the route's choice
+     until the earthworks. Neste's contracts (`contractStep`, `acceptOffer`, `S.offer`, `S.contract`) take
      `busyTrains` off passenger income until delivery; the map runs that many trains as freight (`setFreight`).
      `bun run sim 4 ostbanan nocontracts` plays without taking any.
    - Box Schakt: the excavator (`grav`, unlocked with the haulage firm `p_lastbil`, its own cost growth `grow`) and
@@ -76,6 +78,8 @@ Three layers, with data flowing one way:
      the truck breaks its axle with `HAX_BREAK` chance and is scrap (`own.dumper` down, no pay, anger or mood, the flag
      `haxbroke` in the paper). `p_haxvag` paves the road (`infra.pave`, `haxRisky`): no more breakdowns.
      On the map one truck drives `routes.hax` (r6 then r12) and bounces on the gravel (`vehicles.hax`, `world.haxGo`/`haxBreak`).
+     Unpaved, r12 is drawn bumpy (ruts, humps and potholes from `haxBump` in infra.js, loose stones) and the cars on it
+     rattle; `infra.pave` swaps in a smooth road.
    - Strömsberg (Östbanan only): `p_strom` buys the fish ladder; while its upkeep is paid (`stromOn`, `toggleStrom`,
      `S.strom === false` when stopped) income is `STROM_UPKEEP` lower and influence grows by `STROM_INFL` a second.
      While it runs the salmon climb it (`S.lax`, `LAX_RATE` a second, a pink shimmer at the ladder unless dammed); at each
@@ -83,6 +87,9 @@ Three layers, with data flowing one way:
      `LAX_ANG` or raises council mood by `LAX_MOOD`. Googol instead dams Borgå å (`p_damm`, from 10 data centres): data
      centres cost `DAMM_INFL` times the influence, the salmon die and Saxby protests at the dam (`SITES.damm`).
      Hax, Saxby, Box, Strömsberg and the Hax road (r12) were placed by hand from a map, like Jackarbyvägen.
+   - Kungsporten's junction (Kungsvägen r1, Västra Mannerheimleden r9, Mäntsälävägen r6 and r14, the way in to the car
+     park) is a roundabout (`MAIN.roundabouts`): drawn over the junction in infra.js, and the cars on those roads drive
+     one-way routes in by one road, anticlockwise round the ring and out by the next (`oneWay`, `ringRoute`).
    - Benkku (`p_benkku`, `useless`: the simulator skips it): a gold statue in Vårberga (`SITES.benkku`) for a million that
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,
@@ -160,14 +167,29 @@ other road arrives on a short straight stub at its edge, square or a little skew
 point marked `.gap` is not drawn across). Every point of a road line has its height `p.y` (and maybe `.edge`, a row of edges
 at heights of their own); `L.roadY(x, z, id)` is a road's height there, `L.net.surfaceY` its surface across it too. `net.mouths`
 are the junctions' rounded corners and `net.breaks` where `infra.js` breaks the painted lines; `height()` in `land.js` cuts and
-fills the ground to the roads' surface. The E18 goes over r0, r2, r4 and r9 on viaducts (`overCross`); a road crossing it
-anywhere else meets it at grade. Keep junctions off bridges.
-Background traffic: `net.graph` is the network as the cars see it (nodes where roads meet; road ends that are 'edge', off the
-board, or 'dead'). `traffic.js` gives each car a tour of its own through it, in its lane (straight on or round a curve at a
-junction, round in a loop at a dead end), and `updateCars` in `vehicles.js` drives them: each keeps its distance from what is
-in its way ahead, claims a junction before it drives in (`junction`; one that has waited goes next), and queues at the blockade.
-Cars come and go only at the edge of the board, never in the middle of it; at night some fade out where they are (and back in
-by day). The lorries likewise leave and rejoin the board on the E18, to the north-east.
+fills the ground to the roads' surface. Keep junctions off bridges.
+The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
+(`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
+roadnet.js: each leaves r2 on a stub at a T, ramp2 forking off ramp1's, and ends in a merge lane beside the E18; ramp3 loops
+round under the bridge), each on an embankment of its own and never on a bridge. A road crossing the E18 anywhere else meets
+it at grade. A roundabout (`M.roundabouts`, `net.roundabouts`) takes its roads' ends: each runs straight in and stops under
+the ring (`.ring`), all at the ring's height (`rb.y`); infra.js draws the ring over them.
+Östbanan and the roads: the railway goes over every road it crosses on a viaduct of its own (`railLift`,
+`L.railOver`: as high over each road as it needs, the E18 on its bridge over the old Helsinki road by Ölstens included,
+level at the stations' pads); the roads and the ground stay where they are (no mounds). `railUnder` could list roads
+that climb over it instead (`lift`); none do. r15–r18 (the 1541, the 1551 to Sondby, Kråkövägen, the Seitlax road) were
+traced from a map; the map's `onLand` makes the ground under r16–r18 land where the simplified coast has water, and
+Svartsån between Hindhår and Tjusterby is moved south, clear of Hindhårsvägen (`awayFrom` in data.js). Borgnäsvägen is r19 (the
+bit at Hindhår) and r20, which the airport's earthworks take away (`infra.cutRoad`: cones close r19). The forest round
+Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the airport plot is felled. A road shown or cut off
+(`infra.showRoad`, `infra.cutRoad`) is closed to traffic (`infra.closed`).
+Background traffic: `net.graph` is the network as the cars see it (nodes where roads meet, a roundabout one node; road ends
+that are 'edge', off the board, or 'dead'). `traffic.js` gives each car a tour of its own through it, in its lane (straight on
+or round a curve at a junction, anticlockwise round a roundabout, round in a loop at a dead end), and `updateCars` in
+`vehicles.js` drives them: each keeps its distance from what is in its way ahead, claims a junction before it drives in
+(`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
+the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
+lorries likewise leave and rejoin the board on the E18, to the north-east.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site

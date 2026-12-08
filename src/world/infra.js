@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
-import { part, merge, box, cyl, MAT, mesh, instanced, signMesh } from './kit.js'
+import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
 import { SITES, DC_SPOTS } from './land.js'
 
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
@@ -80,6 +80,7 @@ function painter(color) {
       }))
     },
     mesh() {
+      if (this.m) return this.m
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
       g.setIndex(idx)
@@ -87,12 +88,12 @@ function painter(color) {
       // drawn over the road it lies on (the normals may point down where a strip ran the other way: both sides lit alike)
       const m = new THREE.Mesh(g, clear(new THREE.MeshStandardMaterial({ color, roughness: .75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })))
       m.receiveShadow = true
-      return m
+      return (this.m = m)
     },
   }
 }
-// sweep a cross-section profile [[offsetRight, dy], ...] along the samples
-function extrude(S, profile, vRepeat = 10) {
+// sweep a cross-section profile [[offsetRight, dy], ...] along the samples (dyAt(p, o): more height at offset o)
+function extrude(S, profile, vRepeat = 10, dyAt = null) {
   const np = profile.length, ns = S.length
   const pos = new Float32Array(ns * np * 3), uv = new Float32Array(ns * np * 2)
   const pu = [0]
@@ -101,7 +102,7 @@ function extrude(S, profile, vRepeat = 10) {
     const p = S[i]
     for (let k = 0; k < np; k++) {
       const [o, dy] = profile[k], j = i * np + k
-      pos[j * 3] = p.x + p.rx * o; pos[j * 3 + 1] = p.y + dy; pos[j * 3 + 2] = p.z + p.rz * o
+      pos[j * 3] = p.x + p.rx * o; pos[j * 3 + 1] = p.y + dy + (dyAt ? dyAt(p, o) : 0); pos[j * 3 + 2] = p.z + p.rz * o
       uv[j * 2] = pu[k] / pu[np - 1]; uv[j * 2 + 1] = p.s / vRepeat
     }
   }
@@ -141,6 +142,33 @@ function roadTexture(kind, plain = false) {
   const t = new THREE.CanvasTexture(cv)
   t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
+}
+// Haxvägen before it is paved: packed gravel, loose stones, two worn wheel tracks and muddy potholes
+function gravelTexture() {
+  const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const g = cv.getContext('2d'), r = rng(44)
+  g.fillStyle = '#9c8a6a'; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 2600; i++) { g.fillStyle = r.pick(['#8a7a5c', '#a99878', '#b3a487', '#7c6d52', '#c2b597']); g.fillRect(r() * W, r() * H, r.range(1, 3.5), r.range(1, 3.5)) }
+  // the wheel tracks, darker and smoother
+  for (const u of [.3, .7]) { g.fillStyle = 'rgba(92,78,56,.35)'; g.fillRect(u * W - 9, 0, 18, H) }
+  // potholes: dark puddly patches with a lighter rim
+  for (let i = 0; i < 9; i++) {
+    const x = r.range(.15, .85) * W, y = r() * H, rx = r.range(6, 14), ry = r.range(8, 20)
+    g.fillStyle = 'rgba(205,190,160,.5)'; g.beginPath(); g.ellipse(x, y, rx + 3, ry + 3, 0, 0, Math.PI * 2); g.fill()
+    g.fillStyle = 'rgba(70,58,42,.85)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill()
+    g.fillStyle = 'rgba(120,130,135,.45)'; g.beginPath(); g.ellipse(x - rx * .2, y - ry * .2, rx * .5, ry * .45, 0, 0, Math.PI * 2); g.fill()
+  }
+  const t = new THREE.CanvasTexture(cv)
+  t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  return t
+}
+// how far Haxvägen's gravel rises (humps) or sinks (potholes) at arc length s, offset o from the middle
+export function haxBump(s, o) {
+  const hump = .16 * Math.sin(s * .9 + Math.sin(s * .23) * 2) * Math.sin(s * .37 + 1.3) + .06 * Math.sin(s * 2.3 + o * 1.7)
+  // a pothole every 7 units or so, now in one wheel track, now in the other
+  const k = Math.round(s / 7), c = k * 7 + Math.sin(k * 12.9898) * 2.2, side = Math.sin(k * 78.233) > 0 ? 1.2 : -1.2
+  const d = Math.hypot((s - c) / 1.3, (o - side) / .9)
+  return hump - (d < 1 ? .24 * (1 - d * d) : 0)
 }
 function ballastTexture() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
@@ -219,9 +247,13 @@ function bridges(L, S, half, group, id) {
       const piers = []
       for (let k = 0; k < run.length; k += 8) {
         const p = run[k], g = L.height(p.x, p.z), hgt = p.y - 1.3 - g
-        if (hgt < 2 || (id && pierInTheWay(L, p, half, id))) continue
+        // (none under a road's bridge over another, the Sköldvik road's over the E18 at Kullo: a ramp loops under it)
+        if (hgt < 2 || (id && pierInTheWay(L, p, half, id)) || (id && L.map.roadOver?.some(o => o.id === id))) continue
         piers.push({ x: p.x, y: g - 1, z: p.z, ry: Math.atan2(p.rx, p.rz), sx: 1.6, sy: hgt + 1, sz: half * 2 * .8 })
       }
+      // the railway's bridges over a road at Gammelbacka and Vårberga (L.map.railEndPiers) rest on their two end piers
+      // only: one in the middle would stand in the road
+      if (!id && piers.length > 2 && L.map.railEndPiers?.some(([x, z]) => run.some(p => Math.hypot(p.x - x, p.z - z) < 8))) piers.splice(1, piers.length - 2)
       if (piers.length) group.add(instanced(box(1, 1, 1), bridgeMat, piers))
     }
     i = j
@@ -231,12 +263,18 @@ function bridges(L, S, half, group, id) {
 export function buildRoads(L, scene) {
   const group = new THREE.Group()
   const mats = { e18: roadMat('e18'), road: roadMat('road'), ramp: roadMat('ramp') }
-  // the Hax road (r12) is gravel full of potholes until it is paved (p_haxvag, pave)
-  const gravel = clear(new THREE.MeshStandardMaterial({ color: 0x9c8a6a, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
-  const haxMeshes = []
+  // the Hax road (r12) is bumpy gravel full of potholes until it is paved (p_haxvag, pave): a rutted, humped
+  // gravel mesh and loose stones, swapped for an ordinary smooth road once paved (haxPaved; haxSwap: the junction's
+  // corners, which only change material)
+  const gravel = clear(new THREE.MeshStandardMaterial({ map: gravelTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
+  const haxMeshes = [], haxPaved = [], haxSwap = []
   const out = {}
-  // the painted lines: white edge lines (the E18's wider), yellow centre dashes; the Hax road's only once it is paved
-  const white = painter(0xefefe6), yellow = painter(0xe9c444), haxWhite = painter(0xefefe6), haxYellow = painter(0xe9c444)
+  // the painted lines: white edge lines (the E18's wider), yellow centre dashes. A road that can come and go (showRoad,
+  // cutRoad) and the Hax road (lines only once it is paved) have painters of their own, so its lines go with it
+  const OWN = ['r12', 'r13', 'r20', 'r22']
+  const white = painter(0xefefe6), yellow = painter(0xe9c444)
+  const own = Object.fromEntries(OWN.map(id => [id, { white: painter(0xefefe6), yellow: painter(0xe9c444) }]))
+  const paintOf = id => own[id] ?? { white, yellow }
   const breaks = L.net.breaks
   // where p lies along samples S: its arc length, and how far off the line it is
   const sOf = (S, [x, z]) => {
@@ -248,7 +286,11 @@ export function buildRoads(L, scene) {
     }
     return { s: bs, d: Math.sqrt(bd) }
   }
+  // each road's meshes (and its junctions' corners), so a road can be shown or hidden (showRoad): Biltema's road until
+  // Biltema is built, the far part of Borgnäsvägen once the airport takes it
+  const roadMeshes = {}
   for (const r of L.roads) {
+    const n0 = group.children.length
     const line = clipToBoard(r.line, .2)
     // drawn in pieces: a point marked .gap (a road crossing at a T junction) ends one
     const runs = [[]]
@@ -258,11 +300,30 @@ export function buildRoads(L, scene) {
       if (run.length < 2) continue
       S = samplesOf(run, (x, z) => L.roadY(x, z, r.id))
       const rows = rowsOf(S, r.w / 2), len = S[S.length - 1].s
-      const m = new THREE.Mesh(ribbon(S, rows, r.kind === 'e18' ? 40 : 24), r.id === 'r12' ? gravel : mats[r.kind] || mats.road)
-      if (r.id === 'r12') { m.userData.paved = mats.road; haxMeshes.push(m) }
+      if (r.id === 'r12') {
+        // finely sampled, so the humps and potholes show; a crown in the middle and two sunken wheel tracks
+        const fine = []
+        run.forEach((p, i) => { if (i) { const q = run[i - 1], n = Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / .5); for (let k = 1; k < n; k++) fine.push([lerp(q[0], p[0], k / n), lerp(q[1], p[1], k / n)]) } fine.push(p) })
+        const F = samplesOf(fine, (x, z) => L.roadY(x, z, r.id)), h = r.w / 2
+        const prof = [[-h - .4, -.14], [-h, .02], [-1.75, -.06], [-.75, -.06], [-.3, .05], [0, .07], [.3, .05], [.75, -.06], [1.75, -.06], [h, .02], [h + .4, -.14]]
+        const bumpy = new THREE.Mesh(extrude(F, prof, 24, (p, o) => haxBump(p.s, o) + .06), gravel)
+        bumpy.receiveShadow = bumpy.castShadow = true
+        group.add(bumpy); haxMeshes.push(bumpy)
+        // loose stones along the verges and in the middle
+        const rs = rng(45), stones = []
+        for (const p of F) if (rs() < .22) {
+          const o = rs.pick([-h - .2, -h + .3, 0, h - .3, h + .2]) + rs.range(-.3, .3), sz = rs.range(.18, .42)
+          stones.push({ x: p.x + p.rx * o, y: p.y + haxBump(p.s, o) + .05, z: p.z + p.rz * o, sx: sz, sy: sz * .6, sz: sz * rs.range(.8, 1.3), ry: rs() * 3, color: rs.pick([0x8f8a82, 0x77726b, 0xa7a196, 0x6b655d]) })
+        }
+        const st = instanced(new THREE.DodecahedronGeometry(.6, 0), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), stones)
+        group.add(st); haxMeshes.push(st)
+      }
+      const m = new THREE.Mesh(ribbon(S, rows, r.kind === 'e18' ? 40 : 24), mats[r.kind] || mats.road)
+      if (r.id === 'r12') { haxPaved.push(m); m.visible = false }
       m.receiveShadow = true
       group.add(m)
-      bridges(L, S, r.w / 2, group, r.id)
+      // (the Kullo ramps always run on an embankment: no bridge)
+      if (r.kind !== 'ramp') bridges(L, S, r.w / 2, group, r.id)
       // the lines, broken where the network says (junction mouths, merge lanes)
       const edge = { [-1]: [[0, len]], 1: [[0, len]] }, dashed = { [-1]: [], 1: [] }
       let centre = r.kind === 'road' ? dashes(0, len, 2.25, 2.25) : []
@@ -278,11 +339,12 @@ export function buildRoads(L, scene) {
         edge[side] = without(edge[side], a, c)
         if (b.what === 'dash') dashed[side].push(...dashes(a, c, 1.5, 1.5))
       }
-      const [wp, yp] = r.id === 'r12' ? [haxWhite, haxYellow] : [white, yellow]
+      const { white: wp, yellow: yp } = paintOf(r.id)
       const inset = r.kind === 'e18' ? .44 : .3, wd = r.kind === 'e18' ? .26 : .16
       for (const side of [-1, 1]) wp.along(S, rows, side, inset, wd, [...edge[side], ...dashed[side]])
       yp.along(S, rows, 0, 0, .16, centre)
     }
+    roadMeshes[r.id] = group.children.slice(n0)
     // guard rails along the motorway
     if (r.kind === 'e18') {
       const posts = [], railMat = new THREE.MeshStandardMaterial({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide })
@@ -324,15 +386,42 @@ export function buildRoads(L, scene) {
     // lit as the roads round it are (a fan this small twists a little between them: its own normals would show it)
     g.setIndex(idx); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
     const hax = b.arm === 'r12', m = new THREE.Mesh(g, hax ? gravel : mm)
-    if (hax) { m.userData.paved = mm; haxMeshes.push(m) }
+    if (hax) { m.userData.paved = mm; haxSwap.push(m) }
     m.receiveShadow = true
     group.add(m)
-    for (const P of lines) (hax ? haxWhite : white).through(P, .16)
+    for (const P of lines) paintOf(b.arm).white.through(P, .16)
+    if (b.arm) (roadMeshes[b.arm] ??= []).push(m)
   }
-  const haxLines = [haxWhite.mesh(), haxYellow.mesh()]
+  const haxLines = [own.r12.white.mesh(), own.r12.yellow.mesh()]
   for (const m of haxLines) m.visible = false
-  group.add(white.mesh(), yellow.mesh(), ...haxLines)
+  group.add(white.mesh(), yellow.mesh(), ...Object.values(own).flatMap(o => [o.white.mesh(), o.yellow.mesh()]))
   scene.add(group)
+
+  // where a road is cut off (Borgnäsvägen for the airport, the road into Hammars when it floods): traffic cones across
+  // the end of what is left (the stub's end where the cut-off part began), and a barrier
+  const cones = {}
+  for (const [id, gone] of [['r19', 'r20'], ['r21', 'r22']]) {
+    const S = L.roads.find(r => r.id === id)?.line, G = L.roads.find(r => r.id === gone)?.line
+    if (!S || !G) continue
+    // from the stub's end where the cut-off part began, inwards
+    const dEnd = p => Math.min(...[G[0], G.at(-1)].map(q => Math.hypot(p[0] - q[0], p[1] - q[1])))
+    const P = dEnd(S[0]) <= dEnd(S.at(-1)) ? S : [...S].reverse()
+    const grp = new THREE.Group()
+    const [a, b] = [P[0], P[2] ?? P[1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-d[1], d[0]]
+    const at = (along, across) => [a[0] + d[0] * along + n[0] * across, a[1] + d[1] * along + n[1] * across]
+    const coneGeo = merge([part(cone(.45, 1.1, 10), 0xff6a1a), part(cyl(.47, .47, .18, 10), 0xf4f4f2, { y: .45 }), part(box(1.1, .12, 1.1), 0x222222)])
+    const items = []
+    for (const k of [-2.6, -1.3, 0, 1.3, 2.6]) { const [x, z] = at(3 + Math.abs(k) * .4, k); items.push({ x, y: L.roadY(x, z, id) + .05, z }) }
+    grp.add(instanced(coneGeo, MAT.vc, items))
+    const [bx, bz] = at(1.2, 0), ry = -Math.atan2(n[1], n[0])
+    const barrier = mesh(merge([part(box(.2, 1.1, .2), 0x777777, { x: -2.6 }), part(box(.2, 1.1, .2), 0x777777, { x: 2.6 }),
+      ...[-2.25, -1.35, -.45, .45, 1.35, 2.25].map((x, i) => part(box(.9, .45, .12), i % 2 ? 0xffffff : 0xd63f2e, { x, y: .9 }))]))
+    barrier.position.set(bx, L.roadY(bx, bz, id), bz); barrier.rotation.y = ry
+    grp.add(barrier)
+    grp.visible = false
+    scene.add(grp)
+    cones[id] = grp
+  }
 
   // road signs
   const sign = (text, x, z, a, opts, w = 8, h = 4) => {
@@ -365,6 +454,45 @@ export function buildRoads(L, scene) {
     }
   }
 
+  // roundabouts (L.roundabouts): a ring of asphalt over the junction, a dashed give-way line where each road comes in,
+  // a solid line round the island, and the island itself, kerbed and grassed with a few shrubs
+  for (const rb of L.roundabouts) {
+    const [cx, cz] = rb.at, armId = rb.arms[0], yAt = (x, z) => L.roadY(x, z, armId)
+    const ring = (r0, r1, dy, mat, seg = 72) => {
+      const g = new THREE.RingGeometry(r0, r1, seg, 1).rotateX(-Math.PI / 2), pos = g.attributes.position
+      for (let i = 0; i < pos.count; i++) { const x = cx + pos.getX(i), z = cz + pos.getZ(i); pos.setXYZ(i, x, yAt(x, z) + dy, z) }
+      g.computeVertexNormals()
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); return m
+    }
+    const ringMat = clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
+    ring(rb.ri - .2, rb.ro, .02, ringMat)
+    const paint = clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }))
+    // the line round the island, and the outer edge, dashed where the roads come in (they give way there)
+    ring(rb.ri + .35, rb.ri + .55, .03, paint)
+    const outer = rb.ro - .45, dashes = []
+    const inArm = a => rb.arms.some(id => {
+      const P = out[id]; if (!P) return false
+      return P.some(([x, z]) => Math.abs(Math.hypot(x - cx, z - cz) - rb.ro) < 2.5 && Math.abs(Math.atan2(Math.sin(Math.atan2(z - cz, x - cx) - a), Math.cos(Math.atan2(z - cz, x - cx) - a))) < 3.2 / rb.ro)
+    })
+    for (let k = 0; k < 96; k++) {
+      const a0 = k / 96 * Math.PI * 2, a1 = (k + 1) / 96 * Math.PI * 2, am = (a0 + a1) / 2
+      if (inArm(am) && k % 2) continue
+      const g = new THREE.RingGeometry(outer - .1, outer + .1, 2, 1, a0, a1 - a0).rotateX(-Math.PI / 2), pos = g.attributes.position
+      for (let i = 0; i < pos.count; i++) { const x = cx + pos.getX(i), z = cz + pos.getZ(i); pos.setXYZ(i, x, yAt(x, z) + .03, z) }
+      dashes.push(g)
+    }
+    const dm = new THREE.Mesh(merge(dashes.map(g => g.toNonIndexed())), paint); group.add(dm)
+    // the island: a kerb and a grassy top, a little raised, with shrubs
+    const y0 = yAt(cx, cz)
+    const kerb = new THREE.Mesh(new THREE.CylinderGeometry(rb.ri - .2, rb.ri - .1, .45, 48), new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: .9 }))
+    kerb.position.set(cx, y0 + .2, cz); kerb.castShadow = kerb.receiveShadow = true; group.add(kerb)
+    const grass = new THREE.Mesh(new THREE.CylinderGeometry(rb.ri - .45, rb.ri - .45, .5, 48), new THREE.MeshStandardMaterial({ color: 0x7fae55, roughness: 1 }))
+    grass.position.set(cx, y0 + .24, cz); grass.receiveShadow = true; group.add(grass)
+    const rs = rng(77), shrubs = []
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + rs() * .4, d = k ? rs.range(1.3, rb.ri - 1.2) : 0, sz = k ? rs.range(.6, 1) : 1.4; shrubs.push({ x: cx + Math.cos(a) * d, y: y0 + .45 + sz * .4, z: cz + Math.sin(a) * d, s: sz, color: rs.pick([0x3f7a3a, 0x4f8a43, 0x5c9a4a, 0xc7a23b]) }) }
+    group.add(instanced(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), shrubs))
+  }
+
   // vehicle routes
   const routes = {}
   const track = (a, b) => {
@@ -378,7 +506,8 @@ export function buildRoads(L, scene) {
     // ln: the lane offset; from / to: a lane to ease in from at the piece's start, or out to at its end
     for (const [id, a, b, ln, from, to] of pieces) {
       // 'field': a straight haul track from a to b, off the roads (to a building site)
-      const P = id === 'field' ? track(a, b) : a ? slicePolyline(out[id], a, b) : out[id], n = P.length
+      // a.pts: explicit points
+      const P = a?.pts ?? (id === 'field' ? track(a, b) : a ? slicePolyline(out[id], a, b) : out[id]), n = P.length
       P.forEach((p, i) => {
         let v = ln
         if (from != null) v = lerp(from, v, smooth(0, 14, i))
@@ -401,8 +530,13 @@ export function buildRoads(L, scene) {
     path.ids = ids
     return path
   }
-  // background traffic on every road
-  routes.cars = Object.keys(out).filter(id => !id.startsWith('ramp')).map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
+  // Roundabouts: a road that ends in one, cut where it reaches the ring (`in`: running towards the ring; `out`: away)
+  const toRing = (rb, id) => {
+    const [cx, cz] = rb.at, d = p => Math.hypot(p[0] - cx, p[1] - cz), P = d(out[id][0]) < d(out[id].at(-1)) ? out[id].slice().reverse() : out[id]
+    const k = P.findIndex(p => d(p) < rb.ro + 1.5)
+    return k < 0 ? P : P.slice(0, Math.max(1, k))
+  }
+  // (the background traffic drives on L.net.graph: traffic.js)
   // the rest only drives on the main map; L.map.routes, if a map has it, adds its own (from the route builder)
   if (L.map.id !== 'main') { Object.assign(routes, L.map.routes?.(route, out) ?? {}); return { routes, pave() {} } }
   // trucks: from the depot up the Sköldvik road and along the E18 past Borgå; buses: Tjusterby to Borgå on the old road
@@ -456,7 +590,8 @@ export function buildRoads(L, scene) {
   })
   // the gravel run to Hax: from the start of Mäntsälävägen (r6) up to the Hax road and along it into Hax
   const r6r12 = meet(out.r6, out.r12)
-  routes.hax = route([['r6', out.r6[0], r6r12, 1.3], ['r12', r6r12, [364, 30], 1.3]])
+  const r6Start = L.roundabouts.find(rb => rb.arms.includes('r6')) ? toRing(L.roundabouts.find(rb => rb.arms.includes('r6')), 'r6').at(-1) : out.r6[0]
+  routes.hax = route([['r6', r6Start, r6r12, 1.3], ['r12', r6r12, [364, 30], 1.3]])
   // Kreppelby's night cruise: a closed loop on Jackarbyvägen past the towers, out on the right-hand lane, round a wide
   // U-turn at each end and back on the other. Two laps one after the other, so a car anywhere on the first lap
   // (cruiseLap long) can be posed with room on both sides (see vehicles.cruise)
@@ -476,7 +611,35 @@ export function buildRoads(L, scene) {
     P.lap = P.s[ring.length]
     routes.cruise = P
   }
-  return { routes, pave(on) { for (const m of haxMeshes) m.material = on ? m.userData.paved : gravel; for (const m of haxLines) m.visible = on } }
+  // the roads closed to traffic (traffic.js drives round them; vehicles.js fades out the cars on them), and a counter
+  // that moves on each change
+  const closed = new Set()
+  closed.gen = 0
+  const close = (id, on) => { if (on === closed.has(id)) return; on ? closed.add(id) : closed.delete(id); closed.gen++ }
+  return {
+    routes, closed,
+    pave(on) {
+      for (const m of haxMeshes) m.visible = !on
+      for (const m of haxPaved) m.visible = !!on
+      for (const m of haxSwap) m.material = on ? m.userData.paved : gravel
+      for (const m of haxLines) m.visible = !!on
+    },
+    // cut a road off: the far part (gone) and its traffic go, cones close the stub: Borgnäsvägen (r19 + r20) for the
+    // airport's earthworks, the road into Hammars (r21 + r22) when Hammars floods. The stub stays open as far as the
+    // cones (vehicles turn round at a road's dead end). sink: the far part's meshes stay for something else to take
+    // away (Hammars' flood sinks them under the waves)
+    cutRoad(stub, gone, on, sink = false) {
+      if (sink) close(gone, !!on); else this.showRoad(gone, !on)
+      close(stub, !!on)
+      if (cones[stub]) cones[stub].visible = !!on
+    },
+    meshesOf(id) { return roadMeshes[id] ?? [] },
+    showRoad(id, on) {
+      for (const m of roadMeshes[id] ?? []) m.visible = !!on
+      for (const p of Object.values(own[id] ?? {})) p.mesh().visible = !!on
+      close(id, !on)
+    },
+  }
 }
 
 // ---------- Östbanan ----------
@@ -494,6 +657,23 @@ export function buildRail(L, scene) {
     const m = new THREE.Mesh(extrude(S, [[t + o - .13, .2], [t + o - .13, .5], [t + o + .13, .5], [t + o + .13, .2]]), steel)
     parts.push(m)
   }
+  // a grassy shoulder down to the ground where the track runs a little above it (up to where it climbs onto a viaduct)
+  const ground = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o)
+  const shoulder = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-8.5, 0], [8.5, 0], [5.6, -.6]], 8,
+    (p, o) => Math.abs(o) < 6 ? 0 : p.y - L.height(p.x, p.z) > 1.7 ? -.6 : Math.min(-.6, ground(p, o) - .25 - p.y)), clear(new THREE.MeshStandardMaterial({ color: 0x93ad62, roughness: 1 })))
+  shoulder.receiveShadow = true
+  // none beside a viaduct's deck, nor down in a cutting or the tunnel: there it is folded away to nothing
+  {
+    const P = shoulder.geometry.attributes.position, np = 4
+    const off = S.map(p => p.y - L.height(p.x, p.z) > 1.4 || (L.tunnelAt && (() => { const t = L.tunnelAt(p.x, p.z); return !!t && t.d < 3 && L.tunnelDrop(t.s) > .3 })()))
+    S.forEach((p, i) => {
+      if (!off.slice(Math.max(0, i - 3), i + 4).some(Boolean)) return
+      for (const [a, b] of [[1, 0], [2, 3]]) P.setXYZ(i * np + a, P.getX(i * np + b), P.getY(i * np + b), P.getZ(i * np + b))
+    })
+    P.needsUpdate = true
+    shoulder.geometry.computeVertexNormals()
+  }
+  parts.push(shoulder)
   parts.forEach(p => group.add(p))
   bridges(L, S, 5.2, group)
   // sleepers
@@ -514,6 +694,8 @@ export function buildRail(L, scene) {
     const p = S[k]
     // no mast on a road, under a bridge or in the way of one: the wires run on under the bridge on their own
     if ([-6.4, -3.2, 0, 3.2, 6.4].some(o => L.roadD(p.x + p.rx * o, p.z + p.rz * o) < 6)) continue
+    // nor up on a viaduct, where its foot would hang beside the deck, nor down a cutting or in the tunnel
+    if (p.y - L.height(p.x, p.z) > 1.4 || p.y < L.height(p.x, p.z) - 1.5) continue
     masts.push({ x: p.x, y: p.y - .6, z: p.z, ry: -Math.atan2(-p.rx, p.rz) })
     mastIdx.push(k)
   }
@@ -521,8 +703,15 @@ export function buildRail(L, scene) {
   group.add(mastMesh)
   const wires = []
   for (const t of [-2.4, 2.4]) {
-    const g = new THREE.BufferGeometry().setFromPoints(S.map(p => new THREE.Vector3(p.x + p.rx * t, p.y + 7.15, p.z + p.rz * t)))
-    const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x2a2d2f }))
+    // (down the cuttings to the tunnel's mouths, where they go into the headwall, and none in the tunnel)
+    const vis = S.map(p => { const t = L.tunnelAt?.(p.x, p.z); return !(t && t.d < 2 && L.inTunnel(t.s)) }), pts = [], segK = []
+    for (let k = 1; k < S.length; k++) if (vis[k - 1] || vis[k]) {
+      for (const p of [S[k - 1], S[k]]) pts.push(new THREE.Vector3(p.x + p.rx * t, p.y + 7.15, p.z + p.rz * t))
+      segK.push(k)
+    }
+    const g = new THREE.BufferGeometry().setFromPoints(pts)
+    const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2a2d2f }))
+    l.userData.count = n => { let c = 0; while (c < segK.length && segK[c] <= n) c++; return c * 2 }
     group.add(l); wires.push(l)
   }
   // tunnel portals at both board edges
@@ -545,6 +734,94 @@ export function buildRail(L, scene) {
     scene.add(g)
   }
   portals.forEach(p => { p.visible = false })
+  // the tunnel between Tjusterby C and Gammelbacka (L.tunnel): at each mouth a concrete headwall with two black holes,
+  // at the end of a cutting between two concrete retaining walls. The terrain isn't dug: once Östbanan is built its
+  // shader leaves a hole over each cutting (attachTerrain), and the walls and a floor close it
+  const tun = L.tunnel ? S.map(p => { const t = L.tunnelAt(p.x, p.z); return t && t.d < 2 ? t : null }) : []
+  const cutting = k => !!tun[k] && !L.inTunnel(tun[k].s) && L.tunnelDrop(tun[k].s) > .02
+  const CW = 6 // the walls' inner faces, out from the middle
+  const runsK = runsOf(0, S.length, cutting).map(([a, b]) => [Math.max(0, a - 1), Math.min(S.length, b + 1)])
+  const groundAt = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o)
+  for (const [a, b] of runsK) {
+    const R = S.slice(a, b)
+    // each wall: inner face from below the floor up to a little over the ground, a coping, and an outer face back down
+    for (const side of [-1, 1]) {
+      const pos = [], idx = []
+      R.forEach((p, i) => {
+        const top = Math.max(...[CW, CW + .6, CW + 1.2].map(o => groundAt(p, side * o))) + .25, bot = p.y - .9
+        for (const [o, y] of [[CW, bot], [CW, top], [CW + .7, top], [CW + .7, Math.min(bot, top - 2)]]) pos.push(p.x + p.rx * side * o, y, p.z + p.rz * side * o)
+        if (i) for (let k = 0; k < 3; k++) { const q = (i - 1) * 4 + k, r = i * 4 + k; idx.push(q, r, q + 1, q + 1, r, r + 1) }
+      })
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xaaa69d, roughness: .85, side: THREE.DoubleSide }))
+      m.castShadow = m.receiveShadow = true
+      group.add(m)
+    }
+    // the floor between the walls, under the ballast
+    const floor = new THREE.Mesh(extrude(R, [[-CW - .05, -.62], [CW + .05, -.62]]), new THREE.MeshStandardMaterial({ color: 0x8f877a, roughness: 1, side: THREE.DoubleSide }))
+    floor.receiveShadow = true
+    group.add(floor)
+  }
+  if (L.tunnel) for (const [k, back] of [[tun.findIndex(t => t && L.inTunnel(t.s)), 1], [tun.findLastIndex(t => t && L.inTunnel(t.s)), -1]]) {
+    if (k < 0) continue
+    const p = S[k], y0 = p.y - 1.4, H = Math.max(groundAt(p, 0), groundAt(p, CW + .7), groundAt(p, -CW - .7)) + .6 - y0
+    const W = (CW + .7) * 2
+    const g = mesh(merge([
+      part(box(W, H, 1.8), 0xa9a59c),
+      part(box(W + .6, .5, 2.2), 0x8d8a82, { y: H }),
+      part(box(4.6, 6.6, .3), 0x161514, { x: -2.4, y: .8, z: back * 1 }), part(box(4.6, 6.6, .3), 0x161514, { x: 2.4, y: .8, z: back * 1 }),
+    ]))
+    g.position.set(p.x, y0, p.z); g.rotation.y = Math.atan2(-p.rz, p.rx)
+    group.add(g)
+  }
+  // the terrain: a hole over each cutting (oriented rectangles, a few per cutting so they follow its curve)
+  let dig = null, dug = false
+  const attachTerrain = terrain => {
+    if (!L.tunnel) return
+    const rects = []
+    for (const [a, b] of runsK) {
+      // on to the mouth's middle (runsK: one sample further each way): the headwall closes the end
+      for (let i = a; i < b - 1; i += 6) {
+        const j = Math.min(b - 1, i + 7), A = S[i], B = S[j], l = Math.hypot(B.x - A.x, B.z - A.z)
+        rects.push(new THREE.Vector4((A.x + B.x) / 2, (A.z + B.z) / 2, (B.x - A.x) / l, (B.z - A.z) / l), new THREE.Vector4(l / 2, CW + .05, 0, 0))
+      }
+    }
+    const N = rects.length / 2, uCut = { value: 0 }
+    const m = terrain.material, prev = m.onBeforeCompile, key = m.customProgramCacheKey()
+    m.customProgramCacheKey = () => key + '|cut' + N
+    m.onBeforeCompile = (sh, r) => {
+      prev?.call(m, sh, r)
+      sh.uniforms.uCut = uCut
+      sh.uniforms.uCutR = { value: rects }
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vCutW;\nuniform float uCut;\nuniform vec4 uCutR[${N * 2}];`)
+        .replace('void main() {', `void main() {
+  if (uCut > .5) for (int i = 0; i < ${N}; i++) {
+    vec4 a = uCutR[i * 2], b = uCutR[i * 2 + 1];
+    vec2 d = vCutW.xz - a.xy;
+    if (abs(dot(d, a.zw)) < b.x && abs(dot(d, vec2(-a.w, a.z))) < b.y) discard;
+  }`)
+    }
+    m.needsUpdate = true
+    // the cuttings go down below the sea's level: a mask over them, drawn after everything solid and before the water
+    // (and the ice in winter), keeps the sea sheet out of them (it writes depth only)
+    const mask = new THREE.Group()
+    for (const [a, b] of runsK) {
+      const R = S.slice(a, b).filter(p => p.y - 1 < 2)
+      if (R.length < 2) continue
+      const mm = new THREE.Mesh(extrude(R.map(p => ({ ...p, y: .12 })), [[-CW - .8, 0], [CW + .8, 0]]), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }))
+      mm.renderOrder = .9
+      mask.add(mm)
+    }
+    mask.visible = false
+    terrain.parent.add(mask)
+    dig = on => { if (on === dug) return; dug = on; mask.visible = on; uCut.value = on ? 1 : 0 }
+    dig(progress >= 1)
+  }
   // survey stakes before it is built
   const stakes = []
   for (let k = 0; k < S.length; k += 12) { const p = S[k]; stakes.push({ x: p.x, y: L.height(p.x, p.z), z: p.z }) }
@@ -562,14 +839,15 @@ export function buildRail(L, scene) {
     for (const m of parts) m.geometry.setDrawRange(0, n * m.geometry.userData.perSample)
     sleepers.count = Math.min(sl.length, n * 2)
     mastMesh.count = mastIdx.filter(k => k <= n).length
-    for (const w of wires) w.geometry.setDrawRange(0, n + 1)
+    for (const w of wires) w.geometry.setDrawRange(0, w.userData.count(n))
     group.children.forEach(c => { if (!parts.includes(c) && c !== sleepers && c !== mastMesh && !wires.includes(c)) c.visible = p >= 1 })
     portals.forEach((g, i) => { g.visible = i === 0 ? p > .02 : p >= 1 })
   }
   return {
     path, portalS, S,
     plan(on) { stakeMesh.visible = on && progress === 0 },
-    show(p) { group.visible = p > 0; setProgress(p); if (p > 0) stakeMesh.visible = false },
+    show(p) { group.visible = p > 0; setProgress(p); if (p > 0) stakeMesh.visible = false; dig?.(p >= 1) },
+    attachTerrain,
     frontAt(p) { return S[Math.floor(p * (S.length - 1))] },
   }
 }
