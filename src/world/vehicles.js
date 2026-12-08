@@ -633,13 +633,61 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     get obj() { return plane?.obj },
   }
 
+  // ----- the gravel run to Hax (go): one dump truck out along routes.hax and back in `dur` seconds, bouncing on the
+  // unpaved Hax road; break(): it breaks down where it is, smokes, and is towed away (hidden) after BROKEN seconds
+  const BROKEN = 20
+  const hx = { obj: null, P: infra.routes.hax, t0: 0, dur: 0, broke: 0, smoke: null, paved: false }
+  // where it breaks down: well along the Hax road itself, whatever the clock says
+  const brokeS = (() => { const i = hx.P.ids.indexOf('r12'), s0 = i < 0 ? 0 : hx.P.s[i]; return s0 + (hx.P.len - s0) * .6 })()
+  const hax = {
+    go(dur) {
+      if (!hx.obj) {
+        hx.obj = MODELS.dumper(); hx.obj.userData.setSponsor?.(false)
+        Object.assign(hx.obj.userData, { kind: 'dumper', born: -10 })
+        root.add(hx.obj); all.push(hx.obj)
+      }
+      if (hx.smoke) { emit.remove(hx.smoke); hx.smoke = null }
+      hx.obj.visible = true; hx.t0 = performance.now() / 1000; hx.dur = dur; hx.broke = 0
+    },
+    break() {
+      if (!hx.obj?.visible || hx.broke) return null
+      hx.broke = BROKEN
+      poseOnPath(hx.obj, hx.P, brokeS, hx.P.laneAt(brokeS), 6, 1)
+      const { x, y, z } = hx.obj.position
+      emit.burst(x, y + 1, z, 16, { color: 0x6a6158, size: 2, grow: 4, life: 1, rise: 4, speed: 8, alpha: .8 })
+      hx.smoke = emit.add({ x, y: y + 3, z, rate: 5, size: 2.4, grow: 9, life: 3, color: 0x57524c, rise: 4, drift: 1.5, alpha: .55, on: true })
+      hx.obj.rotation.z += .14; hx.obj.position.y -= .35
+      return hx.obj.position
+    },
+    pave(on) { hx.paved = !!on },
+    update(t, dt, still) {
+      const o = hx.obj
+      if (!o?.visible) return
+      if (hx.broke) {
+        if (!still && (hx.broke -= dt) <= 0) { emit.remove(hx.smoke); hx.smoke = null; o.visible = false; hx.broke = 0; hx.dur = 0 }
+        return
+      }
+      // timed by the clock, like the job itself in game.js, so a slow frame rate doesn't leave it behind
+      const tt = performance.now() / 1000 - hx.t0
+      if (tt >= hx.dur) { o.visible = false; hx.dur = 0; return }
+      const half = hx.dur / 2, out = tt < half, u = out ? tt / half : (tt - half) / half
+      const s = hx.P.len * (out ? smooth(0, 1, u) : 1 - smooth(0, 1, u)), dir = out ? 1 : -1
+      poseOnPath(o, hx.P, s, hx.P.laneAt(s) * dir, 6, dir)
+      // the potholes
+      if (!hx.paved && hx.P.ids[hx.P.index(s)] === 'r12') {
+        o.position.y += Math.abs(Math.sin(t * 14)) * .4
+        o.rotation.z += Math.sin(t * 9) * .08; o.rotation.x += Math.sin(t * 11.5) * .05
+      }
+    },
+  }
+
   return {
-    all, trucks, buses, dumpers, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
+    all, trucks, buses, dumpers, hax, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic (unseen: see updateCars)
     update(t, dt, still, blockedAt = null, night = 0, unseen = null) {
       blocked = blockedAt; calm = still
-      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(still ? 0 : t, lerp(1, .3, night), still, unseen); planeFleet.update(t, still)
     },
     // the E18 blockade: { x, z } while it stands, null when the road is open

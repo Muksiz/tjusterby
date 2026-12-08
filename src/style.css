@@ -348,6 +348,7 @@ body.gem .news li:first-child{font-size:14px}
 /* Neste's freight contracts */
 .gods .gcard{display:grid;gap:6px;background:var(--card);border:2px solid #e4b45c;border-radius:12px;padding:10px 12px;animation:appear .4s ease-out}
 .gods .gcard.on{border-color:#7fbf8f}
+.gods .gcard.risky{border-color:var(--red)}
 .gods .gcard b{font-size:15px}
 .gods .gcard>span{font-size:13px;color:var(--cardt)}
 .gods .gbar{display:block;height:6px;border-radius:3px;background:rgb(var(--hi) / .12);overflow:hidden}

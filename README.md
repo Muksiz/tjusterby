@@ -8,7 +8,8 @@ building projects (Östbanan, Tjusterby C, the double track, every stage of the 
 can start, and so do Box Schakt's dump trucks. Each truck carries a hockey sticker: IFK, or now and then Jokerit.
 Sooner or later Pedro sabotages a Jokerit truck: it burns, you lose it and some influence, but it also bankrupts
 Jokerit, which cheers everyone up a lot, and after that every truck drives for IFK. The drivers want coffee after five
-minutes and stop working without it: open Biltema at Kungsporten and they take a minute's break there every five. On Östbanan you can also pay for the fish ladder at Strömsberg's power station in Saxby: while you keep
+minutes and stop working without it: open Biltema at Kungsporten and they take a minute's break there every five. Now and then a village orders gravel. Hax pays
+best, but its road is all potholes: a truck that breaks its axle there is scrap, until you pay to have the road paved. On Östbanan you can also pay for the fish ladder at Strömsberg's power station in Saxby: while you keep
 paying its upkeep, the council remembers, and influence trickles in by itself. Partway down either road comes the municipal election, and after it the villagers
 have no say for four years: their anger is gone, and what used to anger them now sours the council's
 mood instead. Each of the five councillors has a mood and a quirk of their own: Bengt loves envelopes,

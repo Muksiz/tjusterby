@@ -39,6 +39,7 @@ export const PROJECTS = [
   { id: 'p_hockey', n: 'Sponsra hockeylaget', d: 'Din logga på tröjan', m: 2500, when: S => S.ang >= 25, fx: { ang: -25 } },
   { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 10, fx: { mul: ['traktor', 3] } },
   { id: 'p_biltema', n: 'Biltema i Kungsporten', d: 'Dumperförarna får ett ställe att ta kaffe på. Utan det lägger de av efter fem minuter; med det jobbar de fem och fikar en', m: 1500, when: S => S.own.dumper >= 1, fx: {} },
+  { id: 'p_haxvag', n: 'Asfaltera Haxvägen', d: 'Ny asfalt på vägen till Hax. Inga fler dumprar i groparna, och Haxborna betalar fortfarande bäst för gruset', m: 25000, i: 4, dig: 4, haul: 2, when: S => S.gravel.broke >= 1 || S.gravel.jobs >= 3, fx: { ang: -8 } },
   { id: 'p_kross', n: 'Bergkross i Box', d: 'Box Schakt krossar sitt eget grus. Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 4, fx: { mul: ['buss', 2], ang: -10 } },
@@ -182,7 +183,8 @@ export const fresh = () => ({
   susp: 0, ads: 0, exposed: 0, jailed: false, closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
-  jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, dumpT: 0, // Jokerit's dump trucks (see jokeritStep)
+  jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, dumpT: 0,
+  gravel: { offer: null, job: null, next: 60, jobs: 0, broke: 0 }, // gravel orders (see gravelStep) // Jokerit's dump trucks (see jokeritStep)
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
 
@@ -267,6 +269,66 @@ const addAnger = (S, v, src) => {
   else S.ang = Math.max(0, Math.min(100, S.ang + (v > 0 && grudge(S) ? v * ANGER_PRE : v)))
 }
 const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + (v > 0 && S.ads ? v * SUSP_AD_SLOW : v))) }
+
+// ---------- gravel orders ----------
+// Once there are dump trucks, now and then someone orders gravel (S.gravel.offer, answer within GRAVEL_OFFER s): a resident
+// or a road association (väglag) in one of GRAVEL_PLACES. A job (S.gravel.job) takes GRAVEL_TRIP s and pays when the truck
+// is back. Hax pays HAX_PAY times as much, but its road is all potholes: half way the truck breaks its axle with HAX_BREAK
+// chance and is scrap (own.dumper down, no pay, HAX_ANG anger or mood). Asfaltera Haxvägen (p_haxvag) ends that.
+export const GRAVEL_OFFER = 30, GRAVEL_TRIP = 40, HAX_PAY = 3, HAX_BREAK = .3, HAX_ANG = 6
+export const GRAVEL_PLACES = [
+  { id: 'tjusterby', n: 'Tjusterby', pay: 1 }, { id: 'kullo', n: 'Kullo', pay: .9 }, { id: 'saxby', n: 'Saxby', pay: 1.2 },
+  { id: 'hindhar', n: 'Hindhår', pay: 1.1 }, { id: 'box', n: 'Box', pay: .8 }, { id: 'hax', n: 'Hax', pay: HAX_PAY },
+]
+// who calls: a road association, or a resident (invented)
+const RESIDENTS = ['Bertil Grönqvist', 'Gunilla Åkerholm', 'Rainer Sjöblom', 'Marita Lindfors', 'Leif Strandvik', 'Solveig Backman', 'Kurt-Erik Nyholm']
+const GRAVEL_EVERY = [100, 200]
+const gravelWait = () => GRAVEL_EVERY[0] + Math.random() * (GRAVEL_EVERY[1] - GRAVEL_EVERY[0])
+export const gravelOpen = S => S.own.dumper > 0 && !S.gemOn && !S.jailed && !S.won
+export const haxRisky = S => !S.done.p_haxvag
+export function gravelStep(S, dt) {
+  const G = S.gravel, out = {}
+  if (!gravelOpen(S)) { G.offer = null; return out }
+  if (G.job) {
+    const before = G.job.left
+    G.job.left -= dt
+    if (G.job.place === 'hax' && haxRisky(S) && before > GRAVEL_TRIP / 2 && G.job.left <= GRAVEL_TRIP / 2 && Math.random() < HAX_BREAK) {
+      // the truck is scrap: the newest one goes (and with it a Jokerit sticker, if it had one)
+      S.own.dumper--; S.jokIdx = S.jokIdx.filter(i => i < S.own.dumper)
+      G.broke++
+      addAnger(S, HAX_ANG, 'dumper')
+      G.job = null; G.next = gravelWait()
+      out.broke = true
+    } else if (G.job.left <= 0) { earn(S, G.job.pay); out.paid = G.job.pay; G.jobs++; G.job = null; G.next = gravelWait() }
+    return out
+  }
+  if (G.offer) {
+    if ((G.offer.left -= dt) <= 0) { G.offer = null; G.next = gravelWait(); out.expired = true }
+    return out
+  }
+  if ((G.next -= dt) > 0) return out
+  // a third of the calls come from Hax; the rest from anywhere else
+  const others = GRAVEL_PLACES.filter(p => p.id !== 'hax')
+  const P = Math.random() < 1 / 3 ? GRAVEL_PLACES.find(p => p.id === 'hax') : others[Math.floor(Math.random() * others.length)]
+  const from = Math.random() < .5 ? `${P.n} väglag` : `${RESIDENTS[Math.floor(Math.random() * RESIDENTS.length)]} i ${P.n}`
+  // about 12 seconds of income, times the place's rate
+  const pay = Math.ceil(Math.max(400, rate(S) * 12) * P.pay / 100) * 100
+  G.offer = { place: P.id, where: P.n, from, pay, left: GRAVEL_OFFER }
+  out.offered = true
+  return out
+}
+export function acceptGravel(S) {
+  const G = S.gravel
+  if (!G.offer || G.job || !gravelOpen(S)) return false
+  G.job = { place: G.offer.place, where: G.offer.where, pay: G.offer.pay, left: GRAVEL_TRIP }
+  G.offer = null
+  return true
+}
+export function declineGravel(S) {
+  if (!S.gravel.offer) return false
+  S.gravel.offer = null; S.gravel.next = gravelWait()
+  return true
+}
 
 // ---------- GEM-1 ----------
 export const gemMul = S => GEM_PROJECTS.reduce((m, p) => S.done[p.id] ? m * p.mul : m, 1)
