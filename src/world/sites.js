@@ -776,9 +776,13 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     part(box(6, .2, 2.4), 0xa87a4a, { x: 5, y: 2 }), part(box(.2, 2, 2), 0x7a5a3a, { x: 2.4 }), part(box(.2, 2, 2), 0x7a5a3a, { x: 7.6 }),
     part(cyl(.1, .1, 8, 4), 0xdddddd, { x: -4, z: -3 }),
   ])))
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), new THREE.MeshStandardMaterial({ map: signTexture('KORV', { w: 128, h: 80, bg: '#e4b45c', fg: '#6a2a10', font: '800 40px Rubik, sans-serif' }), side: THREE.DoubleSide }))
-  flag.position.set(-2.4, 7, -3)
-  party.add(flag)
+  // the flag: KORV at a sausage party, LAX at the Laxfest in Saxby
+  const flagTex = { korv: signTexture('KORV', { w: 128, h: 80, bg: '#e4b45c', fg: '#6a2a10', font: '800 40px Rubik, sans-serif' }), lax: signTexture('LAX', { w: 128, h: 80, bg: '#f2a48c', fg: '#1f4a6e', font: '800 40px Rubik, sans-serif' }) }
+  // (one flag each, shown in turn: swapping one flag's texture could leave KORV up at the Laxfest)
+  const flags = Object.fromEntries(Object.entries(flagTex).map(([k, t]) => {
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide }))
+    f.position.set(-2.4, 7, -3); f.visible = k === 'korv'; party.add(f); return [k, f]
+  }))
   const guests = []
   // in a ring round the grill (at 0, 0) and the table (x 2 to 8, z ±1.2)
   for (let k = 0; k < 8; k++) { const p = person(k + 2, false); const a = k / 8 * 6.28; p.position.set(Math.cos(a) * 7 + 3.5, 0, Math.sin(a) * 4); p.rotation.y = -a - Math.PI / 2; party.add(p); guests.push(p) }
@@ -802,7 +806,39 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     rings.push({ m, t: 0 })
   }
 
+  // ---------- the bar in Hammars, at the end of its road, and its big screen on the shore ----------
+  // (they go under with the rest of Hammars: flood.js sinks them, see world/index.js)
+  const bar = new THREE.Group(), barScreen = new THREE.Group()
+  {
+    // a low timber house with a flat roof, a door and two warm windows, and BAR in red neon above the door
+    bar.add(mesh(merge([
+      part(box(10, 4.2, 7.5), 0x5a3a2a, { y: -.6 }), part(box(10.6, .5, 8.1), 0x2b2b2b, { y: 3.6 }),
+      part(box(1.4, 2.4, .2), 0x2b1a10, { z: 3.8 }), part(box(2.4, .3, 1.4), 0x7a5a3a, { z: 4.4, y: -.1 }),
+      part(box(.12, 2.6, .12), 0x444444, { x: -1.6, y: 3.9, z: 3.2 }), part(box(.12, 2.6, .12), 0x444444, { x: 1.6, y: 3.9, z: 3.2 }),
+    ])))
+    for (const x of [-3, 3]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), MAT.glass); w.position.set(x, 1.8, 3.77); bar.add(w) }
+    const sign = signMesh('BAR', 4.4, 1.6, { w: 256, h: 96, bg: '#1b1214', fg: '#ff3b4e', font: '900 72px Rubik, sans-serif', border: '#ff3b4e', double: true })
+    sign.position.set(0, 5.6, 3.25); bar.add(sign)
+    const [x, z] = SITES.bar, [fx, fz] = SITES.barFace
+    at(bar, x, z, Math.atan2(fx - x, fz - z), .1)
+    // the screen: as wide as a house and as thin as a board, on two legs, facing the bar
+    const tv = document.createElement('canvas'); tv.width = 512; tv.height = 288
+    const g = tv.getContext('2d')
+    g.fillStyle = '#2f7a3c'; g.fillRect(0, 0, 512, 288)
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 4; g.strokeRect(24, 30, 464, 228); g.beginPath(); g.moveTo(256, 30); g.lineTo(256, 258); g.stroke()
+    g.beginPath(); g.arc(256, 144, 40, 0, 6.3); g.stroke()
+    g.fillStyle = '#10141a'; g.fillRect(0, 0, 512, 54)
+    g.fillStyle = '#fff'; g.font = '800 34px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FINLAND 3 – 2 SVERIGE', 256, 28)
+    const tex = new THREE.CanvasTexture(tv); tex.colorSpace = THREE.SRGBColorSpace
+    barScreen.add(mesh(merge([part(box(.5, 5, .5), 0x2b2b2b, { x: -4.4 }), part(box(.5, 5, .5), 0x2b2b2b, { x: 4.4 }), part(box(13, 7.6, .5), 0x111111, { y: 4.4 })])))
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(12.3, 6.9), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .55, roughness: .4 }))
+    face.position.set(0, 8.2, .27); barScreen.add(face)
+    const [sx, sz] = SITES.barScreen
+    at(barScreen, sx, sz, Math.atan2(x - sx, z - sz), 0)
+  }
+
   return {
+    bar, barScreen,
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
     risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
@@ -853,7 +889,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       airBuild = { t: 0, dur, from: airLevel, to: level }
     },
     // where: the school (a sausage party) by default, or the Laxfest in Saxby
-    party(dur = 28, where = SITES.party) {
+    party(dur = 28, where = SITES.party, sign = 'korv') {
+      for (const [k, f] of Object.entries(flags)) f.visible = k === (flags[sign] ? sign : 'korv')
       const [x, z] = where, y = L.height(x, z)
       party.position.set(x, y + .2, z); smoke.x = x; smoke.y = y + 4; smoke.z = z
       partyT = dur; party.visible = true; smoke.on = true

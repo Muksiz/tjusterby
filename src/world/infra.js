@@ -193,8 +193,9 @@ export function buildRoads(L, scene) {
   const haxMeshes = [], haxPaved = []
   // the E18's guard rail is left open where a ramp runs alongside and joins
   const out = {}
-  // the road the airport takes away (r20, the far part of Borgnäsvägen): its meshes, hidden by cutRoad
-  const cutMeshes = []
+  // each road's meshes (and its junctions' patches), so a road can be shown or hidden (showRoad): Biltema's road until
+  // Biltema is built, the far part of Borgnäsvägen once the airport takes it
+  const roadMeshes = {}
   for (const r of L.roads) {
     const n0 = group.children.length
     const line = clipToBoard(r.line, .2)
@@ -233,7 +234,7 @@ export function buildRoads(L, scene) {
       // (the Kullo ramps always run on an embankment: no bridge)
       if (r.kind !== 'ramp') bridges(L, S, r.w / 2, group, r.id)
     }
-    if (r.id === 'r20') cutMeshes.push(...group.children.slice(n0))
+    roadMeshes[r.id] = group.children.slice(n0)
     // guard rails along the motorway
     if (r.kind === 'e18') {
       const posts = [], railMat = new THREE.MeshStandardMaterial({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide })
@@ -271,29 +272,32 @@ export function buildRoads(L, scene) {
     const m = new THREE.Mesh(g, jm)
     m.receiveShadow = true
     group.add(m)
+    if (b.arm) (roadMeshes[b.arm] ??= []).push(m)
   }
   scene.add(group)
 
-  // where Borgnäsvägen is cut off for the airport: traffic cones across the end of what is left (r19), and a barrier
-  const cones = new THREE.Group()
-  {
-    const P = L.roads.find(r => r.id === 'r19')?.line
-    if (P) {
-      const [a, b] = [P[0], P[2] ?? P[1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-d[1], d[0]]
-      const at = (along, across) => [a[0] + d[0] * along + n[0] * across, a[1] + d[1] * along + n[1] * across]
-      const coneGeo = merge([part(cone(.45, 1.1, 10), 0xff6a1a), part(cyl(.47, .47, .18, 10), 0xf4f4f2, { y: .45 }), part(box(1.1, .12, 1.1), 0x222222)])
-      const items = []
-      for (const k of [-2.6, -1.3, 0, 1.3, 2.6]) { const [x, z] = at(3 + Math.abs(k) * .4, k); items.push({ x, y: L.roadY(x, z, 'r19') + .05, z }) }
-      cones.add(instanced(coneGeo, MAT.vc, items))
-      const [bx, bz] = at(1.2, 0), ry = -Math.atan2(n[1], n[0])
-      const barrier = mesh(merge([part(box(.2, 1.1, .2), 0x777777, { x: -2.6 }), part(box(.2, 1.1, .2), 0x777777, { x: 2.6 }),
-        ...[-2.25, -1.35, -.45, .45, 1.35, 2.25].map((x, i) => part(box(.9, .45, .12), i % 2 ? 0xffffff : 0xd63f2e, { x, y: .9 }))]))
-      barrier.position.set(bx, L.roadY(bx, bz, 'r19'), bz); barrier.rotation.y = ry
-      cones.add(barrier)
-    }
+  // where a road is cut off (Borgnäsvägen for the airport, the road into Hammars when it floods): traffic cones across
+  // the end of what is left (the stub, whose first point is where the cut part began), and a barrier
+  const cones = {}
+  for (const id of ['r19', 'r21']) {
+    const P = L.roads.find(r => r.id === id)?.line
+    if (!P) continue
+    const grp = new THREE.Group()
+    const [a, b] = [P[0], P[2] ?? P[1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-d[1], d[0]]
+    const at = (along, across) => [a[0] + d[0] * along + n[0] * across, a[1] + d[1] * along + n[1] * across]
+    const coneGeo = merge([part(cone(.45, 1.1, 10), 0xff6a1a), part(cyl(.47, .47, .18, 10), 0xf4f4f2, { y: .45 }), part(box(1.1, .12, 1.1), 0x222222)])
+    const items = []
+    for (const k of [-2.6, -1.3, 0, 1.3, 2.6]) { const [x, z] = at(3 + Math.abs(k) * .4, k); items.push({ x, y: L.roadY(x, z, id) + .05, z }) }
+    grp.add(instanced(coneGeo, MAT.vc, items))
+    const [bx, bz] = at(1.2, 0), ry = -Math.atan2(n[1], n[0])
+    const barrier = mesh(merge([part(box(.2, 1.1, .2), 0x777777, { x: -2.6 }), part(box(.2, 1.1, .2), 0x777777, { x: 2.6 }),
+      ...[-2.25, -1.35, -.45, .45, 1.35, 2.25].map((x, i) => part(box(.9, .45, .12), i % 2 ? 0xffffff : 0xd63f2e, { x, y: .9 }))]))
+    barrier.position.set(bx, L.roadY(bx, bz, id), bz); barrier.rotation.y = ry
+    grp.add(barrier)
+    grp.visible = false
+    scene.add(grp)
+    cones[id] = grp
   }
-  cones.visible = false
-  scene.add(cones)
 
   // road signs
   const sign = (text, x, z, a, opts, w = 8, h = 4) => {
@@ -493,11 +497,12 @@ export function buildRoads(L, scene) {
   }
   return {
     routes, pave(on) { for (const m of haxMeshes) m.visible = !on; for (const m of haxPaved) m.visible = !!on },
-    // the airport's earthworks cut Borgnäsvägen off: the far part (r20) and its traffic go, cones close the rest
-    cutRoad(on) {
-      for (const m of cutMeshes) m.visible = !on
-      cones.visible = !!on
-      for (const P of routes.cars) if (P.id === 'car-r20') P.hidden = !!on
+    // cut a road off: the far part (gone) and its traffic go, cones close the stub: Borgnäsvägen (r19 + r20) for the
+    // airport's earthworks, the road into Hammars (r21 + r22) when Hammars floods
+    cutRoad(stub, gone, on) { this.showRoad(gone, !on); if (cones[stub]) cones[stub].visible = !!on },
+    showRoad(id, on) {
+      for (const m of roadMeshes[id] ?? []) m.visible = !!on
+      for (const P of routes.cars) if (P.id === 'car-' + id) P.hidden = !on
     },
   }
 }

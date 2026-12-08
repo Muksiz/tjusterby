@@ -21,6 +21,9 @@ export const SITES = {
   borgaSt: [700, 150],
   // the big SKÖLDVIK OLJERAFFINADERI sign by the Sköldvik road
   refSign: [214, 512],
+  // the bar at the end of the road into Hammars, facing barFace (where the road ends), and its big screen on the shore,
+  // facing the bar (sites.js; both go under with Hammars, see flood.js)
+  bar: [551.5, 287.3], barFace: [557.2, 281.4], barScreen: [564, 277],
   // Kungsporten (Kuninkaanportti): the shopping area where the E18 meets Kungsvägen, west of Borgå
   kungsporten: [452, 157],
   // Biltema (p_biltema), just west of Kungsporten: the dump truck drivers' coffee break
@@ -61,7 +64,7 @@ export const fromRunway = (u, v) => {
 //     the cars on them go round it one way (right-hand traffic: anticlockwise seen from above)
 export const MAIN = {
   id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
-  oneRoad: [['r1', 'r10'], ['r1', 'r9'], ['r19', 'r20']],
+  oneRoad: [['r1', 'r10'], ['r1', 'r9'], ['r19', 'r20'], ['r21', 'r22']],
   overCross: ['r0', 'r4', 'r9'],
   // the Sköldvik road crosses the E18 at Kullo on a bridge, the E18 on the ground (see the interchange)
   roadOver: [{ id: 'r2', under: 'e18', h: 6.6, r0: 14, r1: 40 }],
@@ -74,6 +77,7 @@ export const MAIN = {
   roundabouts: [{ at: [480, 122], ro: 9.5, ri: 4.4, arms: ['r1', 'r9', 'r6', 'r14'] }],
   pads: [
     [480, 122, 12, 10],
+    [...SITES.bar, 8, 6], [...SITES.barScreen, 5, 4],
     ...DC_SPOTS.map(([x, z]) => [x, z, 22, 24]),
     ...['station', 'borgaSt', 'krepSt'].map(k => [...SITES[k], 16, 18, { station: true }]),
     ...['depot', 'rink', 'party', 'swim', 'schakt'].map(k => [...SITES[k], 16, 18]),
@@ -406,14 +410,14 @@ export function buildLand(M = MAIN) {
         if (!a.through) {
           const A = arm(l, a.start ? 0 : l.length - 1, a.start ? 1 : -1, lines, tw, rc, J)
           r.line = a.start ? [...A.path.reverse(), ...l.slice(A.k)] : [...l.slice(0, A.k + 1), ...A.path]
-          jn.branches.push({ ...A.branch, w: r.w })
+          jn.branches.push({ ...A.branch, w: r.w, arm: r.id })
         } else {
           // a crossing road: an arm from each side, not drawn across the through road
           const A = arm(l, a.bi, -1, lines, tw, rc, J), B = arm(l, a.bi, 1, lines, tw, rc, J)
           if (A.branch.side === B.branch.side) continue
           A.path[A.path.length - 1].gap = true
           r.line = [...l.slice(0, A.k + 1), ...A.path, ...B.path.reverse(), ...l.slice(B.k)]
-          jn.branches.push({ ...A.branch, w: r.w }, { ...B.branch, w: r.w })
+          jn.branches.push({ ...A.branch, w: r.w, arm: r.id }, { ...B.branch, w: r.w, arm: r.id })
         }
       }
       junctions.push(jn)

@@ -126,6 +126,7 @@ export async function createWorld(container, hooks, opts = {}) {
   winter.set(opts.winter, true)
   // after everything else is built: it collects what stands in Hammars
   const flood = buildFlood(L, scene, { terrain: terrain.terrain, groundCanvas: terrain.groundCanvas, groundTex: terrain.groundTex, texScale: terrain.texScale, board: BOARD, emit })
+  for (const o of [sites.bar, sites.barScreen]) if (o) flood.add(o)
   // snow first: its patch has to sit inside gemify's (see winter.js)
   snowifyScene(scene); gemifyScene(scene)
 
@@ -446,7 +447,9 @@ export async function createWorld(container, hooks, opts = {}) {
       }
       if (!G.airCut) { felling = null; airForest.setCut(0) }
       airForest.hide((G.airLevel || 0) >= 1 || G.air === 'done')
-      infra.cutRoad?.((G.airLevel || 0) >= 1 || G.air === 'done')
+      infra.cutRoad?.('r19', 'r20', (G.airLevel || 0) >= 1 || G.air === 'done')
+      // Biltema's own road (r13) only once Biltema is built
+      infra.showRoad?.('r13', !!G.biltema)
       state.airCut = G.airCut
     }
     state.airLevel = G.airLevel || 0
@@ -459,6 +462,8 @@ export async function createWorld(container, hooks, opts = {}) {
       depot: G.depot, grav: G.grav, kross: G.kross, strom: G.strom, biltema: G.biltema, benkku: G.benkku, lax: G.lax, damm: G.damm, schakt: G.grav > 0, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
     })
     // the sea rises in Hammars; the first time, the camera goes to have a look
+    // the road into Hammars goes under too: cut off at the Gammelbacka road, the rest gone
+    infra.cutRoad?.('r21', 'r22', !!G.flood)
     if (!!G.flood !== flood.on) {
       flood.set(G.flood, !G.animate || reduce)
       if (G.flood && G.animate && !reduce) flyTo(view(HAMMARS[0], HAMMARS[1] + 6, 240, .8, 0), 2.6)
@@ -665,7 +670,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // Pedro sabotages Jokerit's dump truck i (game.js decides it): it burns where it is, and the camera goes to look
     // a Laxfest in Saxby, by the rapids below Strömsberg
     laxfest() {
-      sites.party(28, SITES.laxfest)
+      sites.party(28, SITES.laxfest, 'lax')
       sites.beacon(...SITES.laxfest, 0xe9b8a8)
       if (!reduce) flyTo(view(SITES.laxfest[0] - 12, SITES.laxfest[1], 110, .85, .3), 2)
     },

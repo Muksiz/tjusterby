@@ -95,9 +95,13 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
   boat.visible = false
   scene.add(boat)
 
+  // other things that go under with Hammars (the bar and its screen): sunk with the ground, gone once it is under
+  const extras = []
+  const setExtras = k => { for (const e of extras) { e.o.position.y = e.y - e.drop * smooth(0, .85, k); e.o.visible = k < 1 } }
+
   let on = false, k = 0, normAcc = 0
   const apply = () => {
-    setGround(k); setItems(k)
+    setGround(k); setItems(k); setExtras(k)
     paint(k > .45)
   }
   return {
@@ -106,6 +110,8 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
       on = !!v
       if (now) { k = +on; apply(); geo.computeVertexNormals() }
     },
+    // o sinks with Hammars
+    add(o) { extras.push({ o, y: o.position.y, drop: Math.max(4, o.position.y - FLOOR) + 8 }); setExtras(k) },
     get on() { return on },
     // done: the water has finished rising
     get done() { return on && k >= 1 },
