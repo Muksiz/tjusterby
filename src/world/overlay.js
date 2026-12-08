@@ -1,6 +1,5 @@
 // HTML on top of the canvas: place names, money pops, the hover tooltip.
 import * as THREE from 'three'
-import { LABELS } from '../data.js'
 
 const _v = new THREE.Vector3()
 
@@ -19,6 +18,7 @@ export function buildOverlay(root, L) {
     labels.push(l)
     return l
   }
+  const LABELS = L.map.LABELS
   for (const [t, x, y, c, a] of LABELS) {
     if (c === 'sub') continue
     const sub = LABELS.find(l => l[3] === 'sub' && Math.abs(l[1] - x) < 6 && l[2] - y > 0 && l[2] - y < 20)
@@ -39,6 +39,8 @@ export function buildOverlay(root, L) {
   }
 
   return {
+    // only the map on show has its labels and tip on screen
+    show(on) { layer.hidden = !on; if (!on) { tip.hidden = true; tipText = null } },
     label(id, text, x, z, cls = 'v') {
       if (extra[id]) return
       extra[id] = addLabel(text, x, z, cls, 'middle', 18)

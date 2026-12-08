@@ -105,18 +105,26 @@ Three layers, with data flowing one way:
    (`sync`, `pop`, `flyTo`, `kuvert`, `party`, `spawnGolden`, `buildAirport`, `endGem`, `project`,
    …). `api.project(id)` maps project ids to the map site where a beacon appears.
    `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
-   the other modules build meshes from them. Every `MeshStandardMaterial` in the scene is patched for
+   the other modules build meshes from them. `buildLand(M)` works on a map definition: `MAIN` (in `land.js`) or `LOVISA` (`src/data-lovisa.js`; the fields are
+   listed above `MAIN`). Terrain, frame, roads, rail, vehicles, overlay, listener and winter read what differs from
+   `L.map`. Lovisa is the second board, the same size, reached by clicking Borgå station (and back from Lovisa station
+   or the "Tåget tillbaka" button): `world/lovisa.js` builds it lazily on the first trip, into its own scene; index.js
+   moves the lights to the scene on show (`travel`, `where`), keeps a camera view per board, animates and renders only
+   that board, and ignores main-map `flyTo`s while the player is away. It shows the player's trains (`G.tag`) calling at
+   Lovisa station; nothing is bought there. Snäckviken's snow spot is a shared uniform, switched off there (`snowSpot`).
+   Every `MeshStandardMaterial` in the scene is patched for
    snow (`winter.js`) and then for paperclips (`gem.js`), in that order; give a new material
    `userData.noSnow` if it should stay clear in winter (roads, rail, water).
 
-Coordinates: map units are world units (about 44 per km). Map x is world x, map y is world z (north is −z), height
+Coordinates: map units are world units (about 44 per km). Each board has its own frame; `scripts/osm-import.py lovisa`
+writes `src/mapdata-lovisa.js` (cache `scripts/.osm-cache-lovisa.json`). Map x is world x, map y is world z (north is −z), height
 is world y. `src/mapdata.js` is generated from OpenStreetMap by `scripts/osm-import.py` (Python + shapely;
 cached download in `scripts/.osm-cache.json`, git-ignored): never edit it by hand. `src/data.js` picks the
 roads from it and holds the hand-placed geography (rail, airport, labels); `land.js` holds `SITES`, `TJ`
 and `DC_SPOTS`; `geo.js` holds `BOARD` (must match the script's `BOARD`) and helpers such as the seeded `rng`.
 After moving a site, check it isn't in water or on a road or the rail (`L.sdf`, `L.riverD`, `L.roadD`, `L.railD`).
 Roads: `land.js` carries a road end that stops near another road on to meet it, and makes every junction a T
-(`L.junctions`): one road runs through (`ONE_ROAD` names roads that are one road in two pieces), every other road is
+(`L.junctions`): one road runs through (the map's `oneRoad` names roads that are one road in two pieces), every other road is
 bent to arrive at a right angle and stops at its edge, and a crossing road becomes two arms (a point marked `.gap`
 is not drawn across). `infra.js` breaks the through road's edge line where each arm joins. The E18 goes over r0, r2, r4 and r9 on
 viaducts (`overCross`); a road crossing it anywhere else meets it at grade. Keep junctions off bridges.

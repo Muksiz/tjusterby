@@ -53,7 +53,7 @@ function wallTextures(kind) {
 }
 
 export const windowMats = []
-function wallMat(kind) {
+export function wallMat(kind) {
   const [map, em] = wallTextures(kind)
   const m = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0, roughness: .85 })
   windowMats.push(m)
@@ -61,7 +61,7 @@ function wallMat(kind) {
 }
 
 // Buildings collected as plain records, then drawn as a few instanced meshes
-class Builder {
+export class Builder {
   constructor(L) { this.L = L; this.list = []; this.occ = [] }
   free(x, z, rad) { return !this.occ.some(([ox, oz, or]) => Math.hypot(ox - x, oz - z) < (or + rad) * .9) }
   // every corner and edge midpoint of the footprint on dry land, clear of the rivers, roads and Östbanan

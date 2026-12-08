@@ -513,6 +513,8 @@ function update() {
 
 // ---------- the 3D world ----------
 let world = null, booted = false, airState = S.won ? 'done' : null, endState = S.lost ? 'done' : null
+// has the player been to Lovisa this session (the first visit makes the news)
+let lovisaSeen = false
 const worldState = () => ({
   traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, benkku: S.done.p_benkku ? (S.benkkuDown ? 'down' : 'up') : null, haxPaved: !!S.done.p_haxvag, kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
@@ -565,7 +567,17 @@ function tip(kind, h) {
     case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby. Glasfasad, höbal i receptionen'
     case 'krep': return `<b>Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((allMul(S) - 1) * 100)} %`
     case 'krepSt': return '<b>Kreppelby station</b>Östbanan stannar vid skyskraporna'
-    case 'borgaSt': return '<b>Borgå station</b>Östbanan mot Helsingfors och Kotka'
+    case 'borgaSt': return '<b>Borgå station</b>Östbanan mot Helsingfors, Lovisa och Kotka<i>Klicka för att åka till Lovisa</i>'
+    // Lovisa (the second board)
+    case 'lovisaSt': return '<b>Lovisa station</b>Östbanan mot Borgå och Kotka<i>Klicka för att åka tillbaka till Borgå</i>'
+    case 'lovisaKyrka': return '<b>Lovisa kyrka</b>Rött tegel och ett grönt torn, syns ända från E18'
+    case 'lovisaRadhus': return '<b>Lovisa rådhus</b>Vid torget. Här har ingen fått något kuvert, ännu'
+    case 'valkom': return '<b>Valkom hamn</b>Sågat virke ut, och dit går den gamla banan från Lahtis'
+    case 'karnkraft': return '<b>Lovisa kärnkraftverk</b>På Hästholmen. Havet utanför fryser aldrig'
+    case 'svartholm': return '<b>Svartholm</b>Sjöfästningen vid inloppet till Lovisaviken, från 1700-talet'
+    case 'pernaKyrka': return '<b>Pernå kyrka</b>Gråsten från 1400-talet. Klockstapeln är yngre'
+    case 'bonde': return '<b>Traktor</b>En Lovisabo på sin egen åker. Den är inte din<i>Klicka för att följa</i>'
+    case 'lovisaGods': return '<b>Godståg</b>Gamla banan från Lahtis ner till Valkom hamn<i>Klicka för att följa</i>'
     case 'airport': return '<b>Helsingfors-Tjusterby flygplats</b>Du byggde den. Grattis.'
     case 'kompass': return '<b>Kompass</b>Mässing, Borgå 1923<i>Dra och släpp för att kasta</i>'
     default: return null
@@ -574,7 +586,7 @@ function tip(kind, h) {
 function followChip(kind) {
   const f = $('#follow')
   f.hidden = !kind
-  if (kind) $('#followk').textContent = { traktor: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget' }[kind] || ''
+  if (kind) $('#followk').textContent = { traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget' }[kind] || ''
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
 
@@ -590,6 +602,12 @@ async function boot() {
       onFollow: followChip,
       onCompassHit: (k, kind) => { if (k > .05) sfx(kind === 'splash' ? 'splash' : 'thunk', k) },
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
+      // the train to Lovisa and back (click Borgå station, or Lovisa station to come home)
+      onTravel: () => sfx('train'),
+      onMap: m => {
+        $('#travel').hidden = m !== 'lovisa'
+        if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
+      },
     }, { reduceMotion: reduce, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, onProgress: m => { $('#loadmsg').textContent = m } })
   } catch (err) {
     console.error(err)
@@ -770,6 +788,7 @@ function setTool() {
   $('#vsound').setAttribute('aria-label', prefs.sound ? 'Stäng av ljudet' : 'Slå på ljudet')
 }
 $('#vhome').addEventListener('click', () => world?.home())
+$('#travel').addEventListener('click', () => world?.travel('main'))
 $('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePrefs(); world?.setNight(prefs.night); setTool() })
 $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
 $('#vsound').addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); setSound(prefs.sound); setTool() })

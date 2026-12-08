@@ -9,6 +9,8 @@ const uSnow = { value: 0 }
 // Snäckviken: a little bay where it is always winter, whatever the season switch says (x, z, radius)
 export const SNACKVIKEN = [716, 672, 46]
 const uSpot = { value: new THREE.Vector3(...SNACKVIKEN) }
+// the spot is a uniform shared by every map's materials: it is only there while the main map is on show
+export const snowSpot = on => { uSpot.value.z = on ? SNACKVIKEN[2] : 0 }
 
 // declared in the fragment shader; GEM_ON comes from gemify, which runs after snowify, so paperclips stay bare
 const FRAG = `
@@ -158,12 +160,13 @@ void main() {
 }
 
 // set(on) switches the season; update() fades the snow, freezes the water and hides the boats on the ice
-export function buildWinter(scene, { water, boats, quality, reduce }) {
+// spot: Snäckviken's own winter (on the main map only)
+export function buildWinter(scene, { water, boats, quality, reduce, spot: hasSpot = true }) {
   const wm = water.material
   const summer = { color: wm.color.clone(), opacity: wm.opacity, roughness: wm.roughness, ns: wm.normalScale.x }
   const ice = new THREE.Color(0x8fb2c4)
   wm.userData.noSnow = true
-  const spot = snackviken(scene, reduce)
+  const spot = hasSpot ? snackviken(scene, reduce) : () => {}
   const flakes = reduce ? null : snowfall(quality === 'high' ? 5000 : 2500)
   if (flakes) scene.add(flakes)
   const centre = new THREE.Vector3(), lastCentre = new THREE.Vector3(), fwd = new THREE.Vector3()

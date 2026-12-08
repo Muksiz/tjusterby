@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Turn OpenStreetMap data for Borgå/Porvoo and its surroundings into src/mapdata.js.
+"""Turn OpenStreetMap data into the game's maps: Borgå/Porvoo and its surroundings (src/mapdata.js), and
+Lovisa/Loviisa further east (src/mapdata-lovisa.js).
 
-    python3 scripts/osm-import.py            # fetch from Overpass (cached in scripts/.osm-cache.json)
-    python3 scripts/osm-import.py --refetch  # fetch again
+    python3 scripts/osm-import.py [main|lovisa]            # fetch from Overpass (cached in scripts/.osm-cache*.json)
+    python3 scripts/osm-import.py [main|lovisa] --refetch  # fetch again
 
-Needs shapely. Writes water (sea, lakes, the wide part of Borgå å), farmland, the Borgå urban area,
-the Sköldvik industrial area, rivers and the main roads, all in map units: x east, z south, about
-44 units per km, the same frame the hand-placed things in src/data.js use.
+Needs shapely. Writes water (sea, lakes, the wide part of the rivers), farmland, the built-up areas, rivers and the
+main roads (and for Lovisa the old Lahti-Lovisa railway), all in map units: x east, z south, about 44 units per km,
+the same frame the hand-placed things in src/data.js and src/data-lovisa.js use. Both maps are boards of the same
+size (BOARD), each in its own frame.
 Map data © OpenStreetMap contributors, ODbL.
 """
 import json, math, os, sys, time, urllib.parse, urllib.request
@@ -14,18 +16,29 @@ from shapely.geometry import LineString, Polygon, MultiPolygon, box, Point
 from shapely.ops import unary_union, polygonize, linemerge
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CACHE = os.path.join(ROOT, 'scripts', '.osm-cache.json')
-OUT = os.path.join(ROOT, 'src', 'mapdata.js')
+MAP = next((a for a in sys.argv[1:] if not a.startswith('-')), 'main')
+# each map: its projection origin (LAT0, LON0 and the shift OX, OZ into the board's frame), the area fetched (S, W, N, E,
+# a little wider than the board), and where it is cached and written
+MAPS = {
+    'main': dict(LAT0=60.432, LON0=25.40, OX=20, OZ=70, bbox=(60.23, 25.36, 60.46, 25.92), cache='.osm-cache.json', out='mapdata.js', rail=False),
+    # Lovisa: the board's north-west corner at 60.52°N, 25.952°E; the town is a little right of the middle
+    'lovisa': dict(LAT0=60.52, LON0=25.952, OX=80, OZ=80, bbox=(60.30, 25.93, 60.54, 26.47), cache='.osm-cache-lovisa.json', out='mapdata-lovisa.js', rail=True),
+}
+if MAP not in MAPS: sys.exit(f'unknown map {MAP}: one of {", ".join(MAPS)}')
+M: dict = MAPS[MAP]
+CACHE = os.path.join(ROOT, 'scripts', M['cache'])
+OUT = os.path.join(ROOT, 'src', M['out'])
 
 # projection: equirectangular around 60.36°N, 44 units per km, shifted to the game's frame
-LAT0, LON0, K, OX, OZ = 60.432, 25.40, 44.0, 20, 70
+LAT0, LON0, K, OX, OZ = M['LAT0'], M['LON0'], 44.0, M['OX'], M['OZ']
 KLAT, KLON = 111.2, 111.32 * math.cos(math.radians(60.36))
 def P(lat, lon): return ((lon - LON0) * KLON * K - OX, (LAT0 - lat) * KLAT * K - OZ)
 
-S, W, N, E = 60.23, 25.36, 60.46, 25.92
+S, W, N, E = M['bbox']
 BOARD = box(-80, -80, 1120, 880)           # must match BOARD in src/world/geo.js
 CLIP = BOARD.buffer(24, join_style='mitre')       # a margin so distance fields are right at the edge
 
+RAIL_Q = f'\n  way["railway"="rail"]({S},{W},{N},{E});' if M['rail'] else ''
 QUERY = f"""[out:json][timeout:180];
 (
   way["natural"="coastline"]({S},{W},{N},{E});
@@ -34,10 +47,10 @@ QUERY = f"""[out:json][timeout:180];
   way["natural"="water"]({S},{W},{N},{E});
   relation["natural"="water"]({S},{W},{N},{E});
   way["landuse"~"^(industrial|residential|farmland)$"]({S},{W},{N},{E});
-  relation["landuse"~"^(industrial|residential)$"]({S},{W},{N},{E});
+  relation["landuse"~"^(industrial|residential)$"]({S},{W},{N},{E});{RAIL_Q}
 );
 out geom tags;"""
-SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter']
+SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter']
 
 def fetch():
     body = urllib.parse.urlencode({'data': QUERY}).encode()
@@ -120,8 +133,6 @@ def blob(kind, centre, grow, keep_r, tol):
     c = Point(centre)
     best = max((p for p in parts(u) if p.distance(c) < keep_r), key=lambda p: p.area)
     return Polygon(best.exterior).simplify(tol, preserve_topology=True)
-borga = blob('residential', P(60.3944, 25.662), 9, 30, 5)
-ref = blob('industrial', P(60.3123, 25.5023), 8, 60, 5)
 
 # ---------- lines ----------
 def ways(pred):
@@ -177,34 +188,72 @@ def ease(l, r_min=15, dev=15):
 
 def named(*names):
     return lambda t: (t.get('name:sv') or t.get('name')) in names
-ROADS = {
-    'e18': chain(ways(lambda t: t.get('highway') == 'motorway' and t.get('ref') == '7')),
-    # old Helsinki road (170) from the west into Borgå
-    'r0': chain(ways(lambda t: t.get('ref') == '170' and (t.get('name:sv') or '') in ('Nya Borgåvägen', 'Helsingforsvägen', 'Västra Mannerheimleden', 'Mannerheimgatan'))),
-    # Tjusterbyvägen: from the 170 north through Tjusterby to Kungsvägen
-    'r1': chain(ways(named('Tjusterbyvägen'))),
-    # 148 to Sköldvik
-    'r2': chain(ways(lambda t: t.get('ref') == '148')),
-    # Pellingevägen east (1552), from the Mannerheimgatan bridge through Fredsgatan (partly without a ref)
-    'r3': chain(ways(lambda t: t.get('ref') == '1552' or (t.get('highway') and (t.get('name:sv') or t.get('name')) == 'Fredsgatan'))),
-    # Lovisavägen (170) north-east
-    'r4': chain(ways(lambda t: t.get('ref') == '170' and (t.get('name:sv') or '') == 'Lovisavägen')),
-    # Kungsvägen from Tjusterby to Borgå
-    'r5': chain(ways(lambda t: t.get('ref') == '1531')),
-    # Mäntsälävägen (55) north
-    'r6': chain(ways(lambda t: t.get('ref') == '55' and (t.get('name:sv') or '') == 'Mäntsälävägen')),
-    # Tolkisvägen (1543) south to Haiko and Tolkis
-    'r7': chain(ways(lambda t: t.get('ref') == '1543')),
-    # Emsalövägen to Orrby
-    'r8': chain(ways(named('Emsalövägen'))),
-    # Västra Mannerheimleden (55): from the Kungsporten roundabout under the E18 into Borgå
-    'r9': chain(ways(lambda t: t.get('ref') == '55' and named('Västra Mannerheimleden')(t))),
-}
-ROADS = {k: ease(l) for k, l in ROADS.items()}
-RIVERS = {
-    'borga': chain(ways(lambda t: t.get('waterway') == 'river' and t.get('name') == 'Porvoonjoki'), tol=2),
-    'svartsa': chain(ways(lambda t: t.get('waterway') == 'river' and t.get('name') == 'Mustijoki'), tol=2),
-}
+ref_is = lambda *refs: lambda t: t.get('ref') in refs
+
+if MAP == 'main':
+    borga = blob('residential', P(60.3944, 25.662), 9, 30, 5)
+    ref = blob('industrial', P(60.3123, 25.5023), 8, 60, 5)
+    ROADS = {
+        'e18': chain(ways(lambda t: t.get('highway') == 'motorway' and t.get('ref') == '7')),
+        # old Helsinki road (170) from the west into Borgå
+        'r0': chain(ways(lambda t: t.get('ref') == '170' and (t.get('name:sv') or '') in ('Nya Borgåvägen', 'Helsingforsvägen', 'Västra Mannerheimleden', 'Mannerheimgatan'))),
+        # Tjusterbyvägen: from the 170 north through Tjusterby to Kungsvägen
+        'r1': chain(ways(named('Tjusterbyvägen'))),
+        # 148 to Sköldvik
+        'r2': chain(ways(lambda t: t.get('ref') == '148')),
+        # Pellingevägen east (1552), from the Mannerheimgatan bridge through Fredsgatan (partly without a ref)
+        'r3': chain(ways(lambda t: t.get('ref') == '1552' or (t.get('highway') and (t.get('name:sv') or t.get('name')) == 'Fredsgatan'))),
+        # Lovisavägen (170) north-east
+        'r4': chain(ways(lambda t: t.get('ref') == '170' and (t.get('name:sv') or '') == 'Lovisavägen')),
+        # Kungsvägen from Tjusterby to Borgå
+        'r5': chain(ways(lambda t: t.get('ref') == '1531')),
+        # Mäntsälävägen (55) north
+        'r6': chain(ways(lambda t: t.get('ref') == '55' and (t.get('name:sv') or '') == 'Mäntsälävägen')),
+        # Tolkisvägen (1543) south to Haiko and Tolkis
+        'r7': chain(ways(lambda t: t.get('ref') == '1543')),
+        # Emsalövägen to Orrby
+        'r8': chain(ways(named('Emsalövägen'))),
+        # Västra Mannerheimleden (55): from the Kungsporten roundabout under the E18 into Borgå
+        'r9': chain(ways(lambda t: t.get('ref') == '55' and named('Västra Mannerheimleden')(t))),
+    }
+    ROADS = {k: ease(l) for k, l in ROADS.items()}
+    RIVERS = {
+        'borga': chain(ways(lambda t: t.get('waterway') == 'river' and t.get('name') == 'Porvoonjoki'), tol=2),
+        'svartsa': chain(ways(lambda t: t.get('waterway') == 'river' and t.get('name') == 'Mustijoki'), tol=2),
+    }
+else:
+    # Lovisa: the town, and the harbour at Valkom
+    town = blob('residential', P(60.457, 26.225), 9, 40, 5)
+    harbour = blob('industrial', P(60.418, 26.251), 6, 40, 4)
+    ROADS = {
+        'e18': chain(ways(lambda t: t.get('highway') == 'motorway' and t.get('ref') == '7')),
+        # Stora Strandvägen (170): from Borgå in the west through Lovisa and on east towards Pyttis and Kotka
+        'r0': chain(ways(ref_is('170'))),
+        # Lappträskvägen (176) north from the town
+        'r1': chain(ways(ref_is('176'))),
+        # Valkomvägen (178) south to Valkom
+        'r2': chain(ways(ref_is('178'))),
+        # Skärgårdsvägen and Atomvägen (1583) to the power station on Hästholmen
+        'r3': chain(ways(ref_is('1583'))),
+        # Pernåvägen (1581) to Pernå kyrkby
+        'r4': chain(ways(ref_is('1581'))),
+        # Gammelbyvägen and Kabbölevägen (1580), west of Pernåviken
+        'r5': chain(ways(ref_is('1580'))),
+        # Hardomvägen (1761), north-west
+        'r6': chain(ways(ref_is('1761'))),
+        # Marbyvägen, east to Marby
+        'r7': chain(ways(named('Marbyvägen'))),
+        # Skogbyvägen, north to Tessjö
+        'r8': chain(ways(named('Skogbyvägen'))),
+    }
+    ROADS = {k: ease(l) for k, l in ROADS.items()}
+    RIVERS = {
+        'lovisa': chain(ways(lambda t: t.get('waterway') == 'river' and t.get('name') == 'Loviisanjoki'), tol=2),
+        'tessjo': chain(ways(lambda t: t.get('waterway') == 'river' and t.get('name') == 'Taasianjoki'), tol=2),
+        'forsby': chain(ways(lambda t: t.get('waterway') == 'river' and t.get('name') == 'Koskenkylänjoki'), tol=2),
+    }
+    # the old Lahti-Lovisa line, from the north down through the town to the harbour at Valkom (freight only)
+    OLD_RAIL = chain(ways(lambda t: t.get('railway') == 'rail' and 'Loviisa' in (t.get('name') or '')), tol=2, snap=4)
 
 # ---------- write ----------
 r1 = lambda v: round(v * 2) / 2
@@ -217,20 +266,35 @@ def rings(g):
     return out
 def line(l): return '[' + ','.join(f'[{r1(x):g},{r1(z):g}]' for x, z in l.coords) + ']'
 
-src = ['// Generated by scripts/osm-import.py from OpenStreetMap data (© OpenStreetMap contributors, ODbL).',
-       '// Map units (x east, z south). Do not edit by hand: change the script and run it again.',
-       '// Polygons are flat [x0, z0, x1, z1, …] rings; overlapping rings use the even-odd rule.',
-       '', '// sea, lakes and the wide part of Borgå å; islands are rings inside the sea',
-       'export const WATER = [\n' + ',\n'.join(rings(water)) + ',\n]',
-       '// farmland, where fields may go',
-       'export const FARM = [\n' + ',\n'.join(rings(farm)) + ',\n]',
-       '// the Borgå built-up area and the Sköldvik refinery area',
-       'export const BORGA = ' + line(LineString(borga.exterior.coords[:-1])),
-       'export const REF = ' + line(LineString(ref.exterior.coords[:-1])),
-       'export const RIVERS = {\n' + ''.join(f'  {k}: {line(v)},\n' for k, v in RIVERS.items()) + '}',
-       'export const OSM_ROADS = {\n' + ''.join(f'  {k}: {line(v)},\n' for k, v in ROADS.items()) + '}', '']
+HEAD = ['// Generated by scripts/osm-import.py from OpenStreetMap data (© OpenStreetMap contributors, ODbL).',
+        '// Map units (x east, z south). Do not edit by hand: change the script and run it again.',
+        '// Polygons are flat [x0, z0, x1, z1, …] rings; overlapping rings use the even-odd rule.', '']
+if MAP == 'main':
+    src = HEAD + ['// sea, lakes and the wide part of Borgå å; islands are rings inside the sea',
+           'export const WATER = [\n' + ',\n'.join(rings(water)) + ',\n]',
+           '// farmland, where fields may go',
+           'export const FARM = [\n' + ',\n'.join(rings(farm)) + ',\n]',
+           '// the Borgå built-up area and the Sköldvik refinery area',
+           'export const BORGA = ' + line(LineString(borga.exterior.coords[:-1])),
+           'export const REF = ' + line(LineString(ref.exterior.coords[:-1])),
+           'export const RIVERS = {\n' + ''.join(f'  {k}: {line(v)},\n' for k, v in RIVERS.items()) + '}',
+           'export const OSM_ROADS = {\n' + ''.join(f'  {k}: {line(v)},\n' for k, v in ROADS.items()) + '}', '']
+    areas = f'borga {len(borga.exterior.coords)} ref {len(ref.exterior.coords)}'
+else:
+    src = HEAD + ['// sea, lakes and the wide part of Lovisaån; islands are rings inside the sea',
+           'export const WATER = [\n' + ',\n'.join(rings(water)) + ',\n]',
+           '// farmland, where fields may go',
+           'export const FARM = [\n' + ',\n'.join(rings(farm)) + ',\n]',
+           '// the Lovisa built-up area and the harbour at Valkom',
+           'export const TOWN = ' + line(LineString(town.exterior.coords[:-1])),
+           'export const HARBOUR = ' + line(LineString(harbour.exterior.coords[:-1])),
+           'export const RIVERS = {\n' + ''.join(f'  {k}: {line(v)},\n' for k, v in RIVERS.items()) + '}',
+           'export const OSM_ROADS = {\n' + ''.join(f'  {k}: {line(v)},\n' for k, v in ROADS.items()) + '}',
+           '// the Lahti-Lovisa railway (freight), north to south',
+           'export const OLD_RAIL = ' + line(OLD_RAIL), '']
+    areas = f'town {len(town.exterior.coords)} harbour {len(harbour.exterior.coords)}'
 open(OUT, 'w').write('\n'.join(src))
 print('water rings', len(rings(water)), 'points', sum(len(r.split(',')) // 2 for r in rings(water)))
-print('farm rings', len(rings(farm)), 'borga', len(borga.exterior.coords), 'ref', len(ref.exterior.coords))
+print('farm rings', len(rings(farm)), areas)
 print({k: len(v.coords) for k, v in ROADS.items()}, {k: len(v.coords) for k, v in RIVERS.items()})
 print('bytes', os.path.getsize(OUT))

@@ -4,13 +4,14 @@
 // out it is) and scales them down as the camera pulls back, so every level glides as the view moves.
 // The data centres are points: each is heard by its true distance from the camera.
 import { BOARD, clamp, smooth } from './geo.js'
-import { DC_SPOTS } from './land.js'
+import { DC_SPOTS as MAIN_DCS } from './land.js'
 
 const CELL = 12
 // trees in a cell of CELL × CELL that make it a full forest
 const FULL_FOREST = 2.5
 
-export function buildListener(L, trees) {
+// dcs: where data centres stand (Googol builds them on the main map only)
+export function buildListener(L, trees, DC_SPOTS = MAIN_DCS) {
   const GX = Math.ceil((BOARD.x1 - BOARD.x0) / CELL) + 1, GZ = Math.ceil((BOARD.z1 - BOARD.z0) / CELL) + 1
   const sea = new Float32Array(GX * GZ), forest = new Float32Array(GX * GZ), field = new Float32Array(GX * GZ), road = new Float32Array(GX * GZ)
   const cx = i => BOARD.x0 + i * CELL, cz = j => BOARD.z0 + j * CELL
