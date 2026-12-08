@@ -47,7 +47,8 @@ export const E18 = OSM_ROADS.e18
 export const JACKARBY = [[686, 74], [712, 64], [740, 62], [772, 74], [790, 96], [800, 120], [816, 133], [840, 138], [864, 135], [882, 121],
   [896, 100], [906, 78], [914, 56], [924, 36], [936, 16], [952, 2], [968, -8], [982, -12], [1000, -12], [1018, -11], [1042, -8], [1066, -6], [1092, -2], [1116, 2], [1140, 5]]
 export const ROADS = {
-  r0: OSM_ROADS.r0,
+  // bent a little north at Ölstens, clear of Östbanan's tunnel mouth
+  r0: OSM_ROADS.r0.flatMap(p => p[0] === 358 && p[1] === 241.5 ? [[430, 217], p] : [p]),
   r1: [...OSM_ROADS.r1.slice(0, -1), ...OSM_ROADS.r5.filter(([x]) => x > 340).reverse()],
   r2: OSM_ROADS.r2, r3: OSM_ROADS.r3, r4: OSM_ROADS.r4,
   r6: OSM_ROADS.r6, r7: [...OSM_ROADS.r7.slice(0, -1), ...OSM_ROADS.r8.slice(1)], r9: OSM_ROADS.r9,
@@ -100,7 +101,7 @@ export const KREPPELBY = [972, -42]
 export const HAMLETS = [[242, 120], [214, 70], [122, 120], [80, 92]]
 // Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, then north of the
 // bay along Jackarbyvägen past Kreppelby, on to Kotka
-export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 232], [470, 222],
+export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 229], [470, 222],
   [520, 206], [566, 186], [610, 170], [650, 162], [700, 158], [760, 151], [805, 148], [845, 156], [877, 151], [897, 135], [912, 113], [922, 92], [930, 72], [938, 53], [950, 33], [966, 17], [985, 9], [1010, 8], [1040, 11], [1075, 15], [1110, 21], [1135, 24]]
 export const AIR = { x: 190, y: 12, len: 190, a: 0 }
 // sounds narrower than the terrain grid can show, carved as water `w` units either side of the line:

@@ -211,6 +211,8 @@ export function buildLand(M = MAIN) {
 
   const roadF = field(40)
   for (const r of roads) stamp(roadF, dense(r.line), 30, r.w / 2)
+  // and the asphalt in the junctions' rounded corners (roadnet.js: mouths), round its edge
+  for (const { fans } of net.mouths) for (const F of fans) stamp(roadF, dense([...F, F[0]], 1), 30)
   const railLine = clipToBoard(sampleCurve(M.RAIL, 1.5), -4)
   // Östbanan's tunnel (M.tunnel: x of where it starts down, its two mouths and where it is back up): s along the line
   const railS = railLine.reduce((a, p, i) => (a.push(i ? a[i - 1] + Math.hypot(p[0] - railLine[i - 1][0], p[1] - railLine[i - 1][1]) : 0), a), [])
