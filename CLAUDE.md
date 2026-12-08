@@ -54,8 +54,8 @@ Three layers, with data flowing one way:
      they drive out from Box along r0, each trip to a random one of `infra.routes.dumpers` (Borgå, Tjusterby, Sköldvik),
      and back (`roam` in `vehicles.js`, `vehicles.dumpers`). For `JOB_TIME` after a project with `haul` is bought every
      trip goes to its building site instead (`infra.routes.jobs`, `dumpers.job`, from `api.project`); a 'field' piece
-     in `route` is a straight haul track off the roads, to the airport and the data centre. Each has a `JOK_CHANCE` of carrying Jokerit's
-     sticker (`S.jokIdx`, by purchase order, at most `JOK_MAX`); `jokeritStep` rolls Pedro's sabotage every `JOK_TRIP` s:
+     in `route` is a straight haul track off the roads, to the airport and the data centre. One of the first `JOK_BY` bought carries Jokerit's
+     sticker (`S.jokIdx`, by purchase order; `JOK_STEP` chance, rising by as much with each bought without it; only one ever, `S.jokHad`); `jokeritStep` rolls Pedro's sabotage every `JOK_TRIP` s:
      the truck is destroyed (`own.dumper` down, later `jokIdx` moved up), influence lost, Jokerit bankrupt (`S.jokBust`),
      anger down or mood up, and an extra edition (flag `jokerit`). On the map that truck burns where it is
      (`world.jokeritCrash` -> `dumpers.destroy`), and the remaining Jokerit trucks turn IFK when back at the yard.
