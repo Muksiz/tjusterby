@@ -73,6 +73,8 @@ export const ROADS = {
   r21: [[525.5, 211.5], [529.5, 216], [534, 218], [538.5, 220.5]],
   r22: [[538.5, 220.5], [543.5, 222.5], [548, 225], [552.5, 228], [556.5, 232.5], [558.5, 237.5], [558.5, 242.5], [559, 247.5], [560, 252.5], [560.5, 257.5], [559, 262], [557.5, 266.5], [556.5, 271.5], [557, 276.5], [557, 281], [557, 281.5]],
   // r14: the way in to the Kungsporten car park, off the roundabout (MAIN.roundabouts) down to the car park's east end
+  // r23: the way in to the Snigel petrol station (SITES.snigel) off Mäntsälävägen (r6)
+  r23: [[458.5, 93.5], [466, 93], [474, 92], [481, 91], [486.5, 90.3]],
   r14: [[481.5, 131.5], [481, 138], [478, 144], [474, 148], [470.6, 151], [468.6, 152.8]],
 }
 // The Kullo interchange's ramps, laid out after the real one (world/land.js builds them): each from the Sköldvik road

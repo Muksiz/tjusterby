@@ -380,6 +380,61 @@ function biltema() {
   return g
 }
 
+// the Snigel petrol station by the E18 (always there): a forecourt with a canopy over two pump islands, a shop at the
+// back and a tall price sign towards the motorway. Its logo is a yellow snail shell with a red rim (snigelLogo)
+function snigelLogo(w = 256, h = 256, word = true) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h
+  const g = cv.getContext('2d')
+  g.fillStyle = '#ffd21f'; g.fillRect(0, 0, w, h)
+  const s = Math.min(w, word ? h * .62 : h) / 256, cx = w / 2 + 6 * s, cy = (word ? h * .36 : h / 2) + 4 * s
+  // the snail: a long red foot with two stalks, under a spiral shell
+  g.fillStyle = '#e1251b'
+  g.beginPath(); g.ellipse(cx - 10 * s, cy + 62 * s, 96 * s, 16 * s, 0, 0, Math.PI * 2); g.fill()
+  g.lineWidth = 7 * s; g.strokeStyle = '#e1251b'; g.lineCap = 'round'
+  for (const dx of [-8, 8]) { g.beginPath(); g.moveTo(cx - 88 * s, cy + 52 * s); g.lineTo(cx - 108 * s + dx * s, cy - 6 * s); g.stroke(); g.beginPath(); g.arc(cx - 108 * s + dx * s, cy - 8 * s, 6 * s, 0, Math.PI * 2); g.fill() }
+  g.fillStyle = '#ffe680'; g.beginPath(); g.arc(cx + 10 * s, cy, 64 * s, 0, Math.PI * 2); g.fill()
+  g.lineWidth = 9 * s; g.stroke()
+  g.beginPath()
+  for (let t = 0; t < Math.PI * 5.2; t += .05) { const r = 58 * s * (1 - t / (Math.PI * 5.6)); g.lineTo(cx + 10 * s + Math.cos(t) * r, cy + Math.sin(t) * r) }
+  g.stroke()
+  if (word) {
+    g.fillStyle = '#e1251b'; g.font = `900 ${Math.round(h * .2)}px Rubik, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.fillText('SNIGEL', w / 2, h * .84)
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  return t
+}
+function snigel() {
+  const g = new THREE.Group()
+  const Y = 0xffd21f, R = 0xe1251b
+  g.add(mesh(merge([
+    // the forecourt, and the shop at its back (local -z)
+    part(box(28, .25, 24), 0x8d8f8e),
+    part(box(14, 4.2, 6), 0xf4f2ec, { z: -8.5 }), part(box(14.4, .7, 6.4), R, { y: 4.2, z: -8.5 }), part(box(14.1, .15, 6.1), 0x7c7f80, { y: 4.85, z: -8.5 }),
+    part(box(10, 2.6, .12), 0x9fc3dc, { y: .45, z: -5.45 }), part(box(1.6, 2.4, .14), 0x5b6d78, { x: 5, y: .3, z: -5.44 }),
+    // the canopy on four posts, white with a yellow and red edge, over two pump islands
+    ...[[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]].map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x, z })),
+    part(box(17, .7, 11), 0xf4f4f0, { y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { y: 5.5, z: 3 }),
+    ...[-3.2, 3.2].flatMap(x => [part(box(1.3, .3, 6.4), 0xb9b6ad, { x, z: 3 }),
+      ...[1.3, 4.7].map(z => part(box(.9, 1.8, .6), R, { x, y: .3, z })), ...[1.3, 4.7].map(z => part(box(.92, .5, .62), Y, { x, y: 1.6, z }))]),
+    // the price sign towards the E18 (local -x, -z corner)
+    part(box(.7, 10, .7), 0x7c7f80, { x: -12, z: -10 }),
+  ])))
+  const logo = snigelLogo()
+  // the logo on the canopy's front and back, on the shop, and at the top of the price sign
+  for (const [x, y, z, ry, s] of [[0, 5.3, 8.62, 0, 2.2], [0, 5.3, -2.62, Math.PI, 2.2], [-5, 2.9, -5.42, 0, 1.6]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshStandardMaterial({ map: logo, roughness: .5 }))
+    m.position.set(x, y, z); m.rotation.y = ry; g.add(m)
+  }
+  const word = signMesh('SNIGEL', 6, 1.1, { w: 384, h: 72, bg: '#ffd21f', fg: '#e1251b', font: '900 56px Rubik, sans-serif' })
+  word.position.set(0, 3.7, -5.4); g.add(word)
+  const top = new THREE.Mesh(twoSided(4.4, 4.4), new THREE.MeshStandardMaterial({ map: logo, roughness: .5 }))
+  top.position.set(-12, 12.3, -10); top.rotation.y = -Math.PI / 4; g.add(top)
+  const prices = signMesh('95 E10   2,19\nDIESEL   1,99\nKORV   3,50', 4.4, 3, { w: 256, h: 176, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
+  prices.position.set(-12, 8.4, -10); prices.rotation.y = -Math.PI / 4; g.add(prices)
+  return g
+}
+
 // the Benkku statue (p_benkku): a gold man on a stone plinth, arms out. fall(): pulled over onto its back (local -z)
 function benkku() {
   const g = new THREE.Group()
@@ -661,6 +716,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
   const biltemaObj = at(biltema(), ...SITES.biltema); biltemaObj.visible = false
   const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
+  const snigelObj = at(snigel(), ...SITES.snigel, SITES.snigelFace)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
   const salmon = emit.add({ x: 491, y: .2, z: -10, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })
   // Googol's dam across Borgå å (p_damm), and Saxby protesting beside it
@@ -908,7 +964,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   return {
     bar, barScreen,
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
-    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
+    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
     sync(S) {
