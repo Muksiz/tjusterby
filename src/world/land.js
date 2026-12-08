@@ -1,7 +1,7 @@
 // The shape of the land: distance fields, heights, fields and sites. No three.js here.
 // buildLand(M) works on a map definition: MAIN (Tjusterby, Borgå and Sköldvik, below) or LOVISA (src/data-lovisa.js).
 // Both are boards of the same size (BOARD), each in its own frame.
-import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY, SIGNS, LABELS, KULLO_RAMPS } from '../data.js'
+import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY, SIGNS, LABELS, KULLO_RAMPS, KUNGSPORTEN_RAMPS } from '../data.js'
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings, dLine } from './geo.js'
 import { shapeRoads, levelRoads } from './roadnet.js'
 
@@ -85,7 +85,8 @@ export const fromRunway = (u, v) => {
 //     `at`, default the middle; nolift: no lift for rail crossings inside it; station: a station's, where the railway
 //     stays level; rect: [half width, half depth, angle], a rectangle flattened instead of the circle (radius unused);
 //     keep: [half width, half depth, angle], the rectangle trees and houses keep out of (default rect, or the circle)
-//   air: the airport's runway (flattened), interchange: the Kullo ramps ({ road, ramps }: see roadnet.js), or none
+//   air: the airport's runway (flattened), interchange: the E18's ramps (one or a list of { road, ramps, ... } or
+//     { ring, ... }: see roadnet.js interchange), or none
 //   built: { polys, circles: [x, z, r], rects: [x0, z0, x1, z1] } where no fields or forest go
 //   paved: [polygon, fill] painted on the ground; plots: the polygon dotted with garden plots; greens: [x, z, rx, ry]
 //   woods: [x, z, r] dense forest placed by hand; clear: [x, z, r] kept free of trees (big signs); home: [x, z] the
@@ -101,6 +102,7 @@ export const MAIN = {
   id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
   oneRoad: [['r1', 'r10'], ['r19', 'r20'], ['r21', 'r22']],
   overCross: ['r0', 'r4', 'r9'],
+  overShort: { r9: { h: 4.5, r0: 10, r1: 40 } },
   // Östbanan goes into a tunnel just past Tjusterby C and comes back up before its bridge at Gammelbacka: x of where
   // it starts down its cutting, the two mouths, and where it is back on the ground; depth at the mouths
   tunnel: { x: [300, 330, 436, 466], depth: 9 },
@@ -153,7 +155,12 @@ export const MAIN = {
     // the Laxfest in Saxby
     [...SITES.laxfest, 8, 8],
   ],
-  air: AIR, interchange: { road: 'r2', ramps: KULLO_RAMPS },
+  air: AIR,
+  interchange: [
+    { road: 'r2', ramps: KULLO_RAMPS, order: ['ramp1', 'ramp2', 'ramp4', 'ramp3'] },
+    { road: 'r9', ramps: KUNGSPORTEN_RAMPS.east, on: ['ramp5'], taper: 16, along: 6 },
+    { ring: 0, from: 'r9', ramps: KUNGSPORTEN_RAMPS.west, on: ['ramp8'], taper: 16, along: 6, clear: 3 },
+  ],
   built: { polys: [BORGA, REF], circles: [[...KREPPELBY, 30]], rects: [[TJ[0] - 50, TJ[1] - 54, TJ[0] + 40, TJ[1] + 36]] },
   paved: [[BORGA, 'rgba(206,199,180,.92)'], [REF, 'rgba(196,200,193,.95)']], plots: BORGA,
   // Tjusterby's village green and yards
@@ -403,11 +410,17 @@ export function buildLand(M = MAIN) {
   // Lovisavägen (r4), Västra Mannerheimleden (r9), and the Sköldvik road (r2) at Kullo, where the trucks have
   // their ramps (the interchange, in roadnet.js)
   // (and over the old railways: Lovisa's freight line runs under it)
-  const overCross = [...M.overCross.flatMap(id => crossings(e18Line, roads.find(r => r.id === id).line)), ...tracks.flatMap(T => crossings(e18Line, T))]
+  // (M.overShort: a shorter, lower viaduct over a road, { h, r0, r1 }: level for r0 units either side, back on the
+  // ground r1 away; Kungsporten's, so its ramps meet the E18 near the ground)
+  const OVER = { h: 6.6, r0: 20, r1: 75 }
+  const overCross = [
+    ...M.overCross.flatMap(id => crossings(e18Line, roads.find(r => r.id === id).line).map(p => ({ p, ...OVER, ...M.overShort?.[id] }))),
+    ...tracks.flatMap(T => crossings(e18Line, T)).map(p => ({ p, ...OVER })),
+  ]
   const over = (x, z) => {
-    let m = 0
-    for (const [cx, cz] of overCross) { const d = Math.hypot(x - cx, z - cz); if (d < 75) m = Math.max(m, 1 - smooth(20, 75, d)) }
-    return 6.6 * m
+    let h = 0
+    for (const { p: [cx, cz], h: oh, r0, r1 } of overCross) { const d = Math.hypot(x - cx, z - cz); if (d < r1) h = Math.max(h, oh * (1 - smooth(r0, r1, d))) }
+    return h
   }
   // id: the road's id; the E18 gets its viaduct
   // roads that cross another on a bridge of their own (M.roadOver: the Sköldvik road over the E18 at Kullo); the bridge
@@ -622,7 +635,10 @@ export function buildLand(M = MAIN) {
     // (but not under or beside a road on the ground there, a ramp leaving the bridge's road: that ground stays as laid)
     if (D) h = Math.min(h, lerp(D[0] - .1, h, Math.max(smooth(2, 7, D[1]), T ? 1 - smooth(3, 7, T[1]) : 0)))
     // and the big stores' car parks (pads with a rect) lie quite flat, whatever runs beside them
-    for (const p of pads) if (p.rect) { const d = p.d(x, z); if (d < 1.5) h = lerp(h, p.h, 1 - smooth(0, 1.5, d)) }
+    // (outside them, never up through a road that passes close by)
+    let inLot = false
+    for (const p of pads) if (p.rect) { const d = p.d(x, z); if (d < 1.5) h = lerp(h, p.h, 1 - smooth(0, 1.5, d)); if (d <= 0) inLot = true }
+    if (!inLot && re < 6) h = Math.min(h, roadCap(x, z) - under)
     return h
   }
   const isWater = (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6

@@ -58,7 +58,7 @@ export const ROADS = {
   r12: [[364, 30], [384, 34], [402, 37], [417, 38]],
   // r13: the way in to Biltema (SITES.biltema) off the small Kungsporten roundabout: south, then west between the
   // Kungsporten car park and the E18, and up into the lane in front of Biltema's bays (only there once Biltema is built)
-  r13: [[474.5, 156], [468, 160.5], [458, 167], [447, 175.5], [439.5, 181.5], [433.5, 183.5], [430.5, 181], [427.5, 177.5]],
+  r13: [[469.4, 155.2], [464, 160], [457, 166], [447, 175.5], [439.5, 181.5], [433.5, 183.5], [430.5, 181], [427.5, 177.5]],
   // placed from a map, on land (MAIN.onLand keeps the ground under them dry): r15: the 1541 from the old Helsinki road
   // (leaving it a little west of Ölstens) south past Tolkkinen to Tolkisvägen; r16: the 1551 south from Pellingevägen past Hummelsund and Vessölandet to
   // Sondby; r17: Kråkövägen, out to Kråkö and round the island; r18: from the 1551 past Seitlax, Barnens by, Fagersta
@@ -91,6 +91,21 @@ export const KULLO_RAMPS = {
   ramp1: [[182.5, 443], [186.5, 442.5], [191, 440], [195, 436.5], [198.5, 432], [201.5, 427], [204, 421.5], [207, 416], [210, 411.5]],
   ramp2: [[180.5, 443], [175, 445], [169, 447.5], [162, 448.5], [155.5, 447.5], [150, 446]],
   ramp3: [[174, 396.5], [169, 396.8], [165, 397.6], [161.5, 399], [158.5, 401.5], [156.6, 404.7], [156.3, 408.2], [157.6, 411.4], [160.2, 413.8], [163.6, 415.2], [167.5, 415.8], [171.5, 415.7], [181.9, 411.4], [190.8, 406.4], [200.6, 400.2]],
+}
+// Kungsporten's ramps, short ones by the E18's viaduct over Västra Mannerheimleden (r9; land.js MAIN.overShort keeps that
+// viaduct short and low, so they meet the E18 near the ground): on the east side from r9 (ramp5 on to the E18 towards
+// Borgå, ramp6 off it from Helsingfors), on the west side arms of the big roundabout (ramp7 off the E18 from Borgå,
+// between Snigel and the E18, ramp8 on to it towards Helsingfors: short and steep, up to the E18 close by the
+// viaduct, so its merge lane ends before Biltema's road (r13) runs beside the E18)
+export const KUNGSPORTEN_RAMPS = {
+  east: {
+    ramp5: [[533, 125.5], [533.5, 120], [534, 114], [534.5, 109], [534.6, 105], [534.4, 102.5], [534.2, 100.5]],
+    ramp6: [[518, 132], [517, 138], [514, 144], [510, 150], [505, 155.5], [499.5, 160.5], [495.5, 164.5], [492.2, 167.8]],
+  },
+  west: {
+    ramp7: [[494.8, 116], [500, 113.5], [505, 110.3], [508.5, 106.2], [511.2, 102], [513.4, 98], [515, 94]],
+    ramp8: [[486, 132.5], [487.5, 136], [487.8, 139], [487, 141.5], [485.5, 143.5]],
+  },
 }
 // the forest round Hindhår, north of Hindhårsvägen (drawn by hand): its part on the airport plot is felled for the
 // airport (p_air0, world/nature.js buildAirForest), the rest stays

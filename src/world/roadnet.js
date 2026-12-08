@@ -435,10 +435,14 @@ function ringArms(roads, rb, all) {
 // bridge and loops round to the Sköldvik road just short of ramp4. Each leaves the road at a T on a short straight stub,
 // follows its traced line, and ends in a merge lane beside the E18: first alongside it at its full width, its inner
 // edge on the E18's edge, then narrowing to nothing while the traffic in it moves over into the outer lane.
-function interchange(roads, junctions, X) {
-  const r2 = roads.find(r => r.id === X.road), e = roads.find(r => r.kind === 'e18')
-  if (!r2 || !e || !X.ramps) return []
-  const el = e.line, w = 4.6, TAPER = 22, ALONG = 8
+// The map can have several (M.interchange, one or a list: { road, ramps, order, on, taper, along }, or { ring, from, ... }
+// for ramps that are arms of a roundabout, M.roundabouts[ring], instead of leaving a road at a T: Kungsporten's west
+// side). on: the ramps that go on to the E18 (the rest come off it); taper and along: the merge lane's length; clear:
+// how far on from its stub a ramp's traced line is taken up (a short one: less)
+function interchange(roads, junctions, X, rbs) {
+  const rb = X.ring != null ? rbs[X.ring] : null, r2 = rb ? null : roads.find(r => r.id === X.road), e = roads.find(r => r.kind === 'e18')
+  if ((!r2 && !rb) || !e || !X.ramps) return []
+  const el = e.line, w = 4.6, TAPER = X.taper ?? 22, ALONG = X.along ?? 8, CLEAR = X.clear ?? 6
   // the nearest point of a line: q, its distance, index k, tangent t and normal n there
   const near = (line, p) => {
     let best = null
@@ -450,24 +454,15 @@ function interchange(roads, junctions, X) {
     return best
   }
   const ramps = []
-  for (const id of ['ramp1', 'ramp2', 'ramp4', 'ramp3']) {
-    const P = X.ramps[id]
-    if (!P) continue
-    const A = near(r2.line, P[0]), side = Math.sign(dot([P[3][0] - A.q[0], P[3][1] - A.q[1]], A.n)) || 1, into = [-A.n[0] * side, -A.n[1] * side]
-    // the stub leaves the road square, or up to SKEW off it towards where the traced line heads (as an arm arrives)
-    const T = P.find(q => dist(q, A.q) > 6) ?? P[P.length - 1], c = unit(A.q[0] - T[0], A.q[1] - T[1])
-    const phi = clamp(Math.atan2(into[0] * c[1] - into[1] * c[0], dot(into, c)), -SKEW, SKEW), arr = rot(into, phi), out = [-arr[0], -arr[1]]
-    // one mouth for two ramps that leave the road at the same place (ramp2 forks off ramp1 at the end of its stub)
-    const fork = ramps.find(o => o.side === side && dist(o.A, A.q) < 5)
-    const E = fork ? fork.E : add(A.q, out, r2.w / 2 / Math.cos(phi)), S0 = fork ? fork.S0 : add(E, out, STUB + 3)
-    const head = fork ? [S0] : [E, ...stretch(E, S0)]
-    for (const q of head) q.pin = true
+  // the line of a ramp from its head (at the road, ending at S0, heading out) along the traced points P to its merge
+  // lane beside the E18 (atStart: a traced point still too close to the road to use)
+  const rampLine = (P, head, S0, out, atStart) => {
     // the traced line, from where it is clear of the stub
     let a = 0
-    while (a < P.length - 3 && near(r2.line, P[a]).d < r2.w / 2 + STUB + 6) a++
+    while (a < P.length - 3 && atStart(P[a])) a++
     // (and far enough on from the stub's end, ahead of it, for an easy curve between: no tight bend after the stub
     // where the traced line heads off at an angle)
-    while (a < P.length - 3 && (dist(P[a], S0) < 12 || dot([P[a][0] - S0[0], P[a][1] - S0[1]], out) < 6)) a++
+    while (a < P.length - 3 && (dist(P[a], S0) < CLEAR * 2 || dot([P[a][0] - S0[0], P[a][1] - S0[1]], out) < CLEAR)) a++
     // and on along the E18 from where it ends, far enough for the whole merge lane (TAPER + ALONG) beside it
     // (the traced points that already lie closer to the E18 than the lane beside it left out, and the run beside it
     // starting a few units on, so the line eases into it)
@@ -494,7 +489,35 @@ function interchange(roads, junctions, X) {
       p[0] = q[0]; p[1] = q[1]; p.pin = true; p.e18k = N.k
       p.edgeAt = [at(e.w / 2), at(lerp(e.w / 2 + w, e.w / 2, smooth(.4, 1, u)))] // inner, outer
     })
-    const r = { id, kind: 'ramp', w, line, A: A.q, B: line[line.length - 1], E, S0, side, on: id === 'ramp1' || id === 'ramp4', from: r2.id, fork: fork?.id }
+    return line
+  }
+  // a ramp that is an arm of the roundabout rb: straight out of its ring (as ringArms), then the traced line
+  const ringRamp = (id, P) => {
+    const C = rb.at, d = unit(P[0][0] - C[0], P[0][1] - C[1]), E = add(C, d, rb.ro - RING_IN), S0 = add(C, d, rb.ro + 5)
+    const head = [E, ...stretch(E, S0)]
+    for (const q of head) q.pin = true
+    E.ring = true
+    rb.arms = [...rb.arms, id]; rb.ends.push({ id, start: true })
+    const line = rampLine(P, head, S0, d, q => dist(q, C) < rb.ro + 5 + CLEAR)
+    const r = { id, kind: 'ramp', w, line, A: E, B: line[line.length - 1], E, S0, side: 0, on: (X.on ?? []).includes(id), from: X.from }
+    roads.push(r)
+    return r
+  }
+  for (const id of X.order ?? Object.keys(X.ramps)) {
+    const P = X.ramps[id]
+    if (!P) continue
+    if (rb) { ramps.push(ringRamp(id, P)); continue }
+    const A = near(r2.line, P[0]), side = Math.sign(dot([P[3][0] - A.q[0], P[3][1] - A.q[1]], A.n)) || 1, into = [-A.n[0] * side, -A.n[1] * side]
+    // the stub leaves the road square, or up to SKEW off it towards where the traced line heads (as an arm arrives)
+    const T = P.find(q => dist(q, A.q) > 6) ?? P[P.length - 1], c = unit(A.q[0] - T[0], A.q[1] - T[1])
+    const phi = clamp(Math.atan2(into[0] * c[1] - into[1] * c[0], dot(into, c)), -SKEW, SKEW), arr = rot(into, phi), out = [-arr[0], -arr[1]]
+    // one mouth for two ramps that leave the road at the same place (ramp2 forks off ramp1 at the end of its stub)
+    const fork = ramps.find(o => o.side === side && dist(o.A, A.q) < 5)
+    const E = fork ? fork.E : add(A.q, out, r2.w / 2 / Math.cos(phi)), S0 = fork ? fork.S0 : add(E, out, STUB + 3)
+    const head = fork ? [S0] : [E, ...stretch(E, S0)]
+    for (const q of head) q.pin = true
+    const line = rampLine(P, head, S0, out, q => near(r2.line, q).d < r2.w / 2 + STUB + 6)
+    const r = { id, kind: 'ramp', w, line, A: A.q, B: line[line.length - 1], E, S0, side, on: (X.on ?? ['ramp1', 'ramp4']).includes(id), from: r2.id, fork: fork?.id }
     ramps.push(r); roads.push(r)
     if (!fork) {
       const Sp = head[head.findIndex(q => dist(q, E) >= STUB - .01)]
@@ -590,7 +613,7 @@ export function shapeRoads(M) {
   keepClear(roads)
   const { junctions, joins } = makeJunctions(roads, M)
   for (const r of roads) if (r.kind === 'road') ease(r.line, RADIUS.road)
-  const ramps = M.interchange ? interchange(roads, junctions, M.interchange) : []
+  const ramps = [M.interchange ?? []].flat().flatMap(X => X ? interchange(roads, junctions, X, roundabouts) : [])
   const { mouths: mo, breaks } = mouths(junctions, roads)
   // the merge lanes: the E18's edge line is dashed beside them, and the lane has none on its E18 side
   for (const r of ramps) {

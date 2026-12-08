@@ -205,6 +205,12 @@ concrete skirt where the road stands higher). By a bridge's ramps (`byBridge`) t
 pads (Biltema, Kungsporten, Snigel, Kullo åkeri, the bar in Hammars) have a `rect` and lie flat over all of it; a road ending
 on one ends at the pad's height plus `ROAD_UP`, as high as the car park's top (Kungsporten's way in meets its edge).
 `MAIN.turnarounds` puts a turning circle at a road's dead end (the Sköldvik road, by the refinery).
+The lip also runs round the junctions' rounded corners (`net.mouths`) and the roundabouts' rings, but not along an edge
+that is open (a mouth, a merge lane's inner edge: the edge lines' breaks).
+Ramps (`interchange` in roadnet.js; `MAIN.interchange` is a list): Kullo's (`KULLO_RAMPS`) and Kungsporten's
+(`KUNGSPORTEN_RAMPS`: ramp5 and ramp6 off r9 east of the E18, ramp7 and ramp8 arms of the big roundabout, `ring`). The
+E18's viaduct over r9 is short and low (`MAIN.overShort`) so they meet the E18 near the ground. Ramp ids start with `ramp`;
+traffic leaves them to the lorries (`trafficGraph`).
 A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway).
 `Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead

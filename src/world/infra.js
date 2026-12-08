@@ -418,25 +418,6 @@ export function buildRoads(L, scene) {
       if (r.id === 'r12') { haxPaved.push(m); m.visible = false }
       m.receiveShadow = true
       group.add(m)
-      // a concrete skirt down each edge to the ground wherever the road stands a little above it (at the foot of a
-      // bridge's ramp, between its deck and the ground): no gap shows under the asphalt's edge. Never more than a deck's
-      // depth: higher, the bridge's own deck, piers and abutments take over. Everywhere else an asphalt lip down from
-      // the edge into the ground, which lies a little under the road (land.js: ROAD_UNDER)
-      for (const side of [0, 1]) {
-        const pos = [], idx = [], lp = []
-        rows.forEach((row, i) => {
-          const [x, y, z] = row[side], h = L.height(x, z), high = y - h > .7, g = high ? h - .4 : y - .02
-          pos.push(x, y - .02, z, x, Math.max(Math.min(g, y - .02), y - 1.5), z)
-          lp.push(x, y - .02, z, x, high ? y - .02 : Math.min(y - .45, h - .1), z)
-          if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
-        })
-        for (const [P, mat] of [[pos, bridgeMat], [lp, lipMat]]) {
-          const g = new THREE.BufferGeometry()
-          g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(idx); g.computeVertexNormals()
-          const sk = new THREE.Mesh(g, mat); sk.receiveShadow = true
-          group.add(sk)
-        }
-      }
       // (the Kullo ramps always run on an embankment: no bridge)
       if (r.kind !== 'ramp') bridges(L, S, r.w / 2, group, r.id)
       // the lines, broken where the network says (junction mouths, merge lanes)
@@ -453,6 +434,28 @@ export function buildRoads(L, scene) {
         const side = (b.ref[0] - S[k].x) * S[k].rx + (b.ref[1] - S[k].z) * S[k].rz > 0 ? 1 : -1
         edge[side] = without(edge[side], a, c)
         if (b.what === 'dash') dashed[side].push(...dashes(a, c, 1.5, 1.5))
+      }
+      // a concrete skirt down each edge to the ground wherever the road stands a little above it (at the foot of a
+      // bridge's ramp, between its deck and the ground): no gap shows under the asphalt's edge. Never more than a deck's
+      // depth: higher, the bridge's own deck, piers and abutments take over. Everywhere else an asphalt lip down from
+      // the edge into the ground, which lies a little under the road (land.js: ROAD_UNDER); not where the edge is open
+      // (a junction's mouth, a merge lane's inner edge: edge and dashed, worked out above), as the asphalt goes on there
+      const sides = [-1, 1]
+      for (const side of [0, 1]) {
+        const open = [...edge[sides[side]], ...dashed[sides[side]]], has = s => open.some(([a, c]) => s >= a - .6 && s <= c + .6)
+        const pos = [], idx = [], lp = []
+        rows.forEach((row, i) => {
+          const [x, y, z] = row[side], h = L.height(x, z), high = y - h > .7, g = high ? h - .4 : y - .02
+          pos.push(x, y - .02, z, x, Math.max(Math.min(g, y - .02), y - 1.5), z)
+          lp.push(x, y - .02, z, x, high || !has(S[i].s) ? y - .02 : Math.min(y - .45, h - .1), z)
+          if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+        })
+        for (const [P, mat] of [[pos, bridgeMat], [lp, lipMat]]) {
+          const g = new THREE.BufferGeometry()
+          g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(idx); g.computeVertexNormals()
+          const sk = new THREE.Mesh(g, mat); sk.receiveShadow = true
+          group.add(sk)
+        }
       }
       const { white: wp, yellow: yp } = paintOf(r.id)
       const inset = r.kind === 'e18' ? .44 : .3, wd = r.kind === 'e18' ? .26 : .16
@@ -506,7 +509,18 @@ export function buildRoads(L, scene) {
     m.receiveShadow = true
     group.add(m)
     for (const P of lines) paintOf(b.arm).white.through(P, .16)
-    if (b.arm) (roadMeshes[b.arm] ??= []).push(m)
+    // and the asphalt's lip down into the ground round each corner's curve, as along the roads
+    const lp = [], li = []
+    for (const F of fans) {
+      const arcPts = F.slice(1), o = lp.length / 3
+      arcPts.forEach(([x, z, y], k) => {
+        lp.push(x, y - .03, z, x, Math.min(y - .45, L.height(x, z) - .1), z)
+        if (k) { const a = o + (k - 1) * 2; li.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+      })
+    }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li); lg.computeVertexNormals()
+    const lm = new THREE.Mesh(lg, lipMat); lm.receiveShadow = true; group.add(lm)
+    if (b.arm) (roadMeshes[b.arm] ??= []).push(m, lm)
   }
   const haxLines = [own.r12.white.mesh(), own.r12.yellow.mesh()]
   for (const m of haxLines) m.visible = false
@@ -586,6 +600,9 @@ export function buildRoads(L, scene) {
     }
     const ringMat = clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
     ring(rb.ri - .2, rb.ro, .02, ringMat)
+    // the asphalt's lip down into the ground round its outer edge
+    const rl = new THREE.Mesh(new THREE.CylinderGeometry(rb.ro, rb.ro, .45, 72, 1, true), lipMat)
+    rl.position.set(cx, yAt(cx, cz) - .23, cz); rl.receiveShadow = true; group.add(rl)
     const paint = clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }))
     // the line round the island, and the outer edge, dashed where the roads come in (they give way there)
     ring(rb.ri + .35, rb.ri + .55, .03, paint)
