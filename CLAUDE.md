@@ -198,6 +198,13 @@ fills the ground to the roads' surface. Keep junctions off bridges.
 Beside any road the ground climbs no steeper than 1 in 2 for the first few units (`bankY`, `roadBank` in `land.js`), so a higher
 road's bank never pokes through a lower road. infra.js trims the road meshes to the board (`trimToBoard`, `clipToBoard`): a road
 that leaves the board is carried level a little past the edge (`pastEdge`) and cut there, and the E18's guardrail posts stop at it.
+The ground by the roads (`height()`, `ROAD_UP`, `ROAD_UNDER`, `ROAD_MARGIN`, `ROAD_EASE` in land.js): a road stands `ROAD_UP`
+over the ground it is levelled from; under it and `ROAD_MARGIN` out from each edge the ground lies `ROAD_UNDER` below its
+surface, easing back to the natural ground over `ROAD_EASE`, and infra.js tucks an asphalt lip under every edge into it (a
+concrete skirt where the road stands higher). By a bridge's ramps (`byBridge`) the ground stays as it was. The big stores'
+pads (Biltema, Kungsporten, Snigel, Kullo åkeri, the bar in Hammars) have a `rect` and lie flat over all of it; a road ending
+on one ends at the pad's height plus `ROAD_UP`, as high as the car park's top (Kungsporten's way in meets its edge).
+`MAIN.turnarounds` puts a turning circle at a road's dead end (the Sköldvik road, by the refinery).
 A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway).
 `Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead

@@ -184,6 +184,9 @@ function ballastTexture() {
 const clear = m => { m.userData.noSnow = true; return m }
 const roadMat = kind => clear(new THREE.MeshStandardMaterial({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
 const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide })
+// the asphalt's edge, down into the ground beside every road (no snow on it, as on the roads)
+const lipMat = new THREE.MeshStandardMaterial({ color: 0x55585a, roughness: .95, side: THREE.DoubleSide })
+lipMat.userData.noSnow = true
 // the asphalt where an arm meets the through road: drawn under both roads (it fills the rounded corners, and the seam)
 const mouthMat = () => clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))
 
@@ -417,19 +420,22 @@ export function buildRoads(L, scene) {
       group.add(m)
       // a concrete skirt down each edge to the ground wherever the road stands a little above it (at the foot of a
       // bridge's ramp, between its deck and the ground): no gap shows under the asphalt's edge. Never more than a deck's
-      // depth: higher, the bridge's own deck, piers and abutments take over
+      // depth: higher, the bridge's own deck, piers and abutments take over. Everywhere else an asphalt lip down from
+      // the edge into the ground, which lies a little under the road (land.js: ROAD_UNDER)
       for (const side of [0, 1]) {
-        const pos = [], idx = []
+        const pos = [], idx = [], lp = []
         rows.forEach((row, i) => {
-          // (only where a gap would show: the ground lies a little under every road's edge anyway)
-          const [x, y, z] = row[side], h = L.height(x, z), g = y - h > .7 ? h - .4 : y - .02
+          const [x, y, z] = row[side], h = L.height(x, z), high = y - h > .7, g = high ? h - .4 : y - .02
           pos.push(x, y - .02, z, x, Math.max(Math.min(g, y - .02), y - 1.5), z)
+          lp.push(x, y - .02, z, x, high ? y - .02 : Math.min(y - .45, h - .1), z)
           if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
         })
-        const g = new THREE.BufferGeometry()
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
-        const sk = new THREE.Mesh(g, bridgeMat); sk.receiveShadow = true
-        group.add(sk)
+        for (const [P, mat] of [[pos, bridgeMat], [lp, lipMat]]) {
+          const g = new THREE.BufferGeometry()
+          g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(idx); g.computeVertexNormals()
+          const sk = new THREE.Mesh(g, mat); sk.receiveShadow = true
+          group.add(sk)
+        }
       }
       // (the Kullo ramps always run on an embankment: no bridge)
       if (r.kind !== 'ramp') bridges(L, S, r.w / 2, group, r.id)
@@ -609,6 +615,26 @@ export function buildRoads(L, scene) {
     const rs = rng(77), shrubs = []
     for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + rs() * .4, d = k ? rs.range(1.3, rb.ri - 1.2) : 0, sz = k ? rs.range(.6, 1) : 1.4; shrubs.push({ x: cx + Math.cos(a) * d, y: y0 + .45 + sz * .4, z: cz + Math.sin(a) * d, s: sz, color: rs.pick([0x3f7a3a, 0x4f8a43, 0x5c9a4a, 0xc7a23b]) }) }
     group.add(instanced(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), shrubs))
+  }
+
+  // turning circles at roads' dead ends (L.turnarounds): a round of asphalt the road runs into, a white line round its
+  // edge (open where the road comes in) and the asphalt's lip down into the ground
+  for (const t of L.turnarounds ?? []) {
+    const [cx, cz] = t.at, y = t.y
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(t.r, 48).rotateX(-Math.PI / 2), clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })))
+    disc.position.set(cx, y, cz); disc.receiveShadow = true; group.add(disc)
+    const lip = new THREE.Mesh(new THREE.CylinderGeometry(t.r, t.r, .45, 48, 1, true), lipMat)
+    lip.position.set(cx, y - .245, cz); lip.receiveShadow = true; group.add(lip)
+    // the line: short pieces round the edge, none across the mouth (back along the road, -dir)
+    const back = Math.atan2(-t.dir[1], -t.dir[0]), open = Math.asin(Math.min(1, 2.9 / (t.r - .3))), pos = [], R0 = t.r - .38, R1 = t.r - .22
+    for (let k = 0; k < 64; k++) {
+      const a0 = k / 64 * Math.PI * 2, a1 = (k + 1) / 64 * Math.PI * 2, am = (a0 + a1) / 2
+      if (Math.abs(Math.atan2(Math.sin(am - back), Math.cos(am - back))) < open) continue
+      const P = (a, r) => [cx + Math.cos(a) * r, y + .015, cz + Math.sin(a) * r]
+      pos.push(...P(a0, R0), ...P(a0, R1), ...P(a1, R1), ...P(a0, R0), ...P(a1, R1), ...P(a1, R0))
+    }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.computeVertexNormals()
+    group.add(new THREE.Mesh(lg, clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }))))
   }
 
   // vehicle routes

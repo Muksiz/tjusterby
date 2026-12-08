@@ -71,10 +71,10 @@ export const ROADS = {
   // bit at Hindhår, r20 the rest, which the airport's earthworks take away (infra cutRoad: cones close what is left)
   r19: [[141.5, 53.5], [148, 57.5], [155, 60.5], [161, 66.5], [164, 74], [164.5, 82.5], [165, 86.5]],
   r20: [[46, -86], [48.5, -79], [50.5, -74.5], [57, -67.5], [60, -63.5], [62, -59], [64.5, -54.5], [68.5, -45.5], [72.5, -36], [75, -26.5], [79.5, -18], [85, -10.5], [92, -4.5], [96.5, 3.5], [101, 11.5], [109, 14], [116.5, 14.5], [124.5, 15.5], [131.5, 20.5], [136, 27.5], [138, 36.5], [138, 45.5], [141.5, 53.5]],
-  // the road down to the bar in Hammars (from a sketch): r21 the bit at the Gammelbacka road, r22 the rest, which goes
+  // the road down to the bar in Hammars (from a sketch), ending in its car park: r21 the bit at the Gammelbacka road, r22 the rest, which goes
   // under the water when Hammars floods (infra cutRoad: cones close what is left)
   r21: [[525.5, 211.5], [529.5, 216], [534, 218], [538.5, 220.5]],
-  r22: [[538.5, 220.5], [543.5, 222.5], [548, 225], [552.5, 228], [556.5, 232.5], [558.5, 237.5], [558.5, 242.5], [559, 247.5], [560, 252.5], [560.5, 257.5], [559, 262], [557.5, 266.5], [556.5, 271.5], [557, 276.5], [557, 281], [557, 281.5]],
+  r22: [[538.5, 220.5], [543.5, 222.5], [548, 225], [552.5, 228], [556.5, 232.5], [558.5, 237.5], [558.5, 242.5], [559, 247.5], [560, 252.5], [560.5, 257.5], [559, 262], [557.5, 266.5], [556.5, 271.5], [557, 276.5], [557, 279.4]],
   // Kungsporten's two roundabouts (MAIN.roundabouts): r14 the way in to the car park, off the small one into the car
   // park's east end; r23 the way in to the Snigel petrol station (SITES.snigel), off the big one; r24 the link between them
   r14: [[461.8, 148.8], [470.6, 141.3]],

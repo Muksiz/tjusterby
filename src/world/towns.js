@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { BORGA, REF, RIVER_DEFS, LABELS, HAMLETS } from '../data.js'
 import { BOARD, rng, inPoly, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh } from './kit.js'
-import { SITES, TJ } from './land.js'
+import { SITES, TJ, ROAD_UP } from './land.js'
 import { carGeo } from './vehicles.js'
 
 // ---------- wall textures (window patterns) ----------
@@ -216,17 +216,18 @@ function kungsporten(L) {
   g.add(pylon)
   // the car park, ploughed in winter, with cars in two rows
   const clear = m => { m.userData.noSnow = true; return m }
+  // (its top as high over the ground as a road's surface, land.js ROAD_UP: the way in (r14) meets its edge level)
   const lot = mesh(box(34, 1.6, 15.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9 })), { shadow: false })
-  lot.position.set(0, -1.4, 6)
+  lot.position.set(0, ROAD_UP - 1.6, 6)
   g.add(lot)
   const stripes = [], cars = []
   for (const row of [3, 10]) for (let k = -15; k <= 11; k += 2.2) {
-    stripes.push({ x: k, y: .21, z: row, sx: .12, sy: .02, sz: 3.4 })
+    stripes.push({ x: k, y: ROAD_UP + .01, z: row, sx: .12, sy: .02, sz: 3.4 })
     if (k > 10 || r() < .35) continue
     const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
     // the road cars' model, scaled to the bays: most parked nose in, towards the stores
     const ry = (r() < .75 ? 1 : -1) * Math.PI / 2 + r.range(-.06, .06)
-    cars.push({ x: k + 1.1, y: .2, z: row + r.range(-.25, .25), ry, s: .64, color })
+    cars.push({ x: k + 1.1, y: ROAD_UP, z: row + r.range(-.25, .25), ry, s: .64, color })
   }
   g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8 })), stripes, { shadow: false }))
   g.add(instanced(carGeo, MAT.vcShiny, cars))
