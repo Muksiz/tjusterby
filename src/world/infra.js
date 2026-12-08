@@ -290,8 +290,14 @@ export function buildRoads(L, scene) {
   } else routes.lastbil = route([['r2', SITES.depot, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), [560, 40], 4]])
   routes.lastbil.e18 = true
   routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
-  // dump trucks: from Box Schakt along the old Helsingfors road (r0) to the building site by Tjusterby C, and back
-  routes.dumper = route([['r0', SITES.schakt, SITES.dumpSite, 1.3]])
+  // dump trucks: out from Box Schakt along the old Helsingfors road (r0), each trip to one of these, and back
+  const r0r2 = meet(out.r0, out.r2)
+  routes.dumpers = {
+    site: route([['r0', SITES.schakt, SITES.dumpSite, 1.3]]),
+    borga: route([['r0', SITES.schakt, SITES.busB, 1.3]]),
+    tjusterby: route([['r0', SITES.schakt, r1Jn, 1.3], ['r1', r1Jn, SITES.busA, 1.3]]),
+    skoldvik: route([['r0', SITES.schakt, r0r2, 1.3], ['r2', r0r2, SITES.refSign, 1.3]]),
+  }
   routes.cars = Object.keys(out).filter(id => !id.startsWith('ramp')).map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
   return { routes }
 }

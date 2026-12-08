@@ -51,7 +51,8 @@ Three layers, with data flowing one way:
      the rock crusher `p_kross`. A project with `dig` needs that many excavators before it can start (`digShort`): Östbanan,
      Tjusterby C, the double track, the airport stages and Googol's cooling water. The map shows them at `SITES.schakt`, in Box.
    - Dump trucks (`dumper`, Box Schakt): a project's `haul` is how many it needs, beside `dig` (`haulShort`). On the map
-     they shuttle along r0 from Box to `SITES.dumpSite` (`vehicles.dumpers`). Each has a `JOK_CHANCE` of carrying Jokerit's
+     they drive out from Box along r0, each trip to a random one of `infra.routes.dumpers` (the Tjusterby C site, Borgå,
+     Tjusterby, Sköldvik), and back (`roam` in `vehicles.js`, `vehicles.dumpers`). Each has a `JOK_CHANCE` of carrying Jokerit's
      sticker (`S.jokIdx`, by purchase order, at most `JOK_MAX`); `jokeritStep` rolls Pedro's sabotage every `JOK_TRIP` s:
      the truck is destroyed (`own.dumper` down, later `jokIdx` moved up), influence lost, Jokerit bankrupt (`S.jokBust`),
      anger down or mood up, and an extra edition (flag `jokerit`). On the map that truck burns where it is

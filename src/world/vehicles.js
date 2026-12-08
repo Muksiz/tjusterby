@@ -234,7 +234,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
 
   // ----- road fleets that shuttle back and forth -----
   // back: a different way home (the trucks leave the E18 by an off-ramp); without it they drive back the same way
-  function shuttle(kind, path, make, { speed, dwell, wb, max, onLeg }, back = null) {
+  function shuttle(kind, path, make, { speed, dwell, wb, max }, back = null) {
     const list = []
     let lastT = null
     const T = path.len / speed + dwell, T1 = back ? back.len / speed + dwell : T
@@ -276,9 +276,45 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const age = t - v.obj.userData.born
           v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
           if (stuckAt(v.obj, v)) continue
-          if (v.leg !== -1 && v.leg !== leg && !still) { hooks.onTrip(kind, v.obj.position); onLeg?.(v, leg, s, P) }
-          else onLeg?.(v, leg, s, P, true)
+          if (v.leg !== -1 && v.leg !== leg && !still) hooks.onTrip(kind, v.obj.position)
           v.leg = leg
+        }
+      },
+    }
+  }
+  // ----- a fleet that goes somewhere different every trip -----
+  // paths: { name: Path } that all start at the same place (home). Each vehicle drives out along one, waits a moment,
+  // drives back, and picks another at random. Slows down near either end. onHome(v): called each time one is home.
+  function roam(kind, paths, make, { speed, dwell, wb, max, onHome }) {
+    const list = [], all_ = Object.values(paths), pick = () => all_[Math.floor(Math.random() * all_.length)]
+    return {
+      kind, list,
+      set(n) {
+        n = Math.min(n, max)
+        while (list.length < n) {
+          const obj = make(), P = pick()
+          Object.assign(obj.userData, { kind, born: performance.now() / 1000 })
+          root.add(obj); all.push(obj)
+          list.push({ obj, P, s: Math.random() * P.len, dir: Math.random() < .5 ? 1 : -1, wait: 0 })
+        }
+        while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
+      },
+      update(t, still, dt) {
+        for (const v of list) {
+          if (v.stuck) continue
+          if (!still) {
+            if (v.wait > 0) v.wait -= dt
+            else {
+              const ends = Math.min(v.s, v.P.len - v.s)
+              v.s += v.dir * speed * dt * clamp(ends / 14, .3, 1)
+              if (v.dir > 0 && v.s >= v.P.len) { v.s = v.P.len; v.dir = -1; v.wait = dwell; hooks.onTrip(kind, v.obj.position) }
+              else if (v.dir < 0 && v.s <= 0) { v.s = 0; v.dir = 1; v.wait = dwell; v.P = pick(); onHome?.(v) }
+            }
+          }
+          poseOnPath(v.obj, v.P, v.s, v.P.laneAt(v.s) * v.dir, wb, v.dir)
+          const age = t - v.obj.userData.born
+          v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
+          stuckAt(v.obj, v)
         }
       },
     }
@@ -290,10 +326,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // WRECK seconds and is gone.
   let jokBust = false
   const WRECK = 14, wrecks = []
-  const dumpers = shuttle('dumper', infra.routes.dumper, () => MODELS.dumper(), {
+  const dumpers = roam('dumper', infra.routes.dumpers, () => MODELS.dumper(), {
     speed: 20, dwell: 5, wb: 6, max: 8,
-    // back at the yard (a new trip out): Jokerit's sticker comes off once the club is gone
-    onLeg(v, leg, s, P, same) { if (!same && leg === 0 && jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
+    // back at the yard: Jokerit's sticker comes off once the club is gone
+    onHome(v) { if (jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
   })
   dumpers.sponsors = (jok, bust) => {
     jokBust = !!bust
@@ -585,7 +621,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // night: 0 by day, 1 at night; it thins out the background traffic (unseen: see updateCars)
     update(t, dt, still, blockedAt = null, night = 0, unseen = null) {
       blocked = blockedAt; calm = still
-      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(still ? 0 : t, lerp(1, .3, night), still, unseen); planeFleet.update(t, still)
     },
     // the E18 blockade: { x, z } while it stands, null when the road is open
