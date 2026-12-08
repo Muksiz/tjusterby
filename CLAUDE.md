@@ -47,6 +47,9 @@ Three layers, with data flowing one way:
      (`sites.airLevel`). Neste's contracts (`contractStep`, `acceptOffer`, `S.offer`, `S.contract`) take
      `busyTrains` off passenger income until delivery; the map runs that many trains as freight (`setFreight`).
      `bun run sim 4 ostbanan nocontracts` plays without taking any.
+   - Kullo Schakt: the excavator (`grav`, unlocked with the haulage firm `p_lastbil`, its own cost growth `grow`) and
+     the rock crusher `p_kross`. A project with `dig` needs that many excavators before it can start (`digShort`): Östbanan,
+     Tjusterby C, the double track, the airport stages and Googol's cooling water. The map shows them at `SITES.schakt`.
    - Kreppelby (`p_hk` the headquarters, then `p_krep1`–`p_krep4`, `krepBuilt`): the side quest; `fx.all` multiplies all income (`allMul`).
    - Jackarbyvägen (`JACKARBY` in `data.js`, r11) is not in the OSM extract: it was traced by hand from a map.
      The Kullo interchange (four ramps, `L.ramps`) is built in `land.js`; trucks go out on `ramp1` and home on `ramp3`.

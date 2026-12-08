@@ -55,6 +55,8 @@ export const LABELS = [
   ['Haiko', 511, 342, 'v', 'middle'], ['Tolkis', 437, 387, 'v', 'middle'], ['Kroksnäs', 632, 422, 'v', 'middle'],
   ['Seitlax', 831, 443, 'v', 'middle'], ['Hummelsund', 750, 487, 'v', 'middle'], ['Kringelmalm', 110, 636, 'v', 'middle'],
   ['Orrby', 507, 657, 'v', 'middle'], ['Ölstens', 452, 262, 'v', 'middle'], ['Gammelbacka', 548, 202, 'v', 'middle'],
+  // north of Tjusterby and Borgå, placed from a map: Hax (Haksi) west of Mäntsälävägen, Saxby (Saksala) by Borgå å
+  ['Hax', 372, -10, 'v', 'middle'], ['Saxby', 450, -26, 'v', 'middle'],
   // parts of Borgå (`part`): labelled like villages, but no village houses are built around them
   ['Kungsporten', 452, 146, 'part', 'middle'],
   ['Vårberga', 714, 142, 'part', 'middle'],
