@@ -38,6 +38,7 @@ export const PROJECTS = [
   { id: 'p_diesel', n: 'Billig diesel från Sköldvik', d: 'Lastbilar ger dubbelt', m: 2200, when: S => S.own.lastbil >= 5, fx: { mul: ['lastbil', 2] } },
   { id: 'p_hockey', n: 'Sponsra hockeylaget', d: 'Din logga på tröjan', m: 2500, when: S => S.ang >= 25, fx: { ang: -25 } },
   { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 10, fx: { mul: ['traktor', 3] } },
+  { id: 'p_biltema', n: 'Biltema i Kungsporten', d: 'Dumperförarna får ett ställe att ta kaffe på. Utan det lägger de av efter fem minuter; med det jobbar de fem och fikar en', m: 1500, when: S => S.own.dumper >= 1, fx: {} },
   { id: 'p_kross', n: 'Bergkross i Box', d: 'Box Schakt krossar sitt eget grus. Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 4, fx: { mul: ['buss', 2], ang: -10 } },
@@ -154,6 +155,11 @@ export const FLOOD_DC = 10
 // Strömsberg's fish ladder: once bought, its upkeep takes STROM_UPKEEP of the income and brings STROM_INFL influence
 // a second (scaled by SPEED), for as long as the player keeps paying (S.strom: false = upkeep stopped)
 export const STROM_UPKEEP = 0.03, STROM_INFL = 0.03
+// The dump truck drivers work DUMP_SHIFT seconds (S.dumpT, from the first dumper) and then want coffee. With nowhere to
+// have it they stop for good ('tired'); with Biltema in Kungsporten (p_biltema) they take DUMP_BREAK seconds there and
+// start again. A dumper that isn't working earns nothing, but still counts towards a project's haul.
+export const DUMP_SHIFT = 300, DUMP_BREAK = 60
+export const dumpState = S => !S.own.dumper || S.dumpT < DUMP_SHIFT ? 'work' : S.done.p_biltema ? 'break' : 'tired'
 export const stromOn = S => !!S.done.p_strom && S.strom !== false && !S.gemOn
 export const stromRate = S => stromOn(S) ? STROM_INFL * SPEED : 0
 export function toggleStrom(S) { if (!S.done.p_strom || S.gemOn || S.jailed) return false; S.strom = !stromOn(S); return true }
@@ -176,7 +182,7 @@ export const fresh = () => ({
   susp: 0, ads: 0, exposed: 0, jailed: false, closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
-  jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, // Jokerit's dump trucks (see jokeritStep)
+  jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, dumpT: 0, // Jokerit's dump trucks (see jokeritStep)
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
 
@@ -216,7 +222,7 @@ export const unitRate = (S, id) => B[id].rate * mulFor(S, id) * SPEED
 export const allMul = S => fx(S, 'all').reduce((a, b) => a * b, 1)
 // Kreppelby's skyscrapers built so far (0-4)
 export const krepBuilt = S => PROJECTS.filter(p => p.krep && S.done[p.id]).length
-export const rate = S => S.gemOn ? 0 : BUILD.reduce((a, b) => a + (S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : 0)) * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S) * (stromOn(S) ? 1 - STROM_UPKEEP : 1)
+export const rate = S => S.gemOn ? 0 : BUILD.reduce((a, b) => a + (b.id === 'dumper' && dumpState(S) !== 'work' ? 0 : S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : 0)) * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S) * (stromOn(S) ? 1 - STROM_UPKEEP : 1)
 export function clickValue(S) {
   if (S.gemOn) return gemClick(S)
   let v = S.done.p_press ? 2 : 1
@@ -289,6 +295,7 @@ export function tick(S, dt) {
   S.t += dt
   if (S.gemOn) { earnGem(S, gemRate(S) * dt); return }
   earn(S, rate(S) * dt)
+  if (S.own.dumper) { S.dumpT += dt; if (S.done.p_biltema && S.dumpT >= DUMP_SHIFT + DUMP_BREAK) S.dumpT = 0 }
   S.infl += (lobbyRate(S) + stromRate(S)) * dt
   if (!S.council && electionDue(S)) elect(S)
   if (councilOn(S)) addMood(S, moodRate(S) * dt)
@@ -341,6 +348,7 @@ export function project(S, id) {
   if (!canProject(S, p)) return false
   S.money -= p.m; S.infl -= projInfl(S, p); S.done[id] = true
   if (p.fork) S.route = p.fork
+  if (id === 'p_biltema') S.dumpT = Math.min(S.dumpT, DUMP_SHIFT) // tired drivers go for their coffee first
   if (p.fx?.ang) addAnger(S, p.fx.ang, projSrc(p))
   if (p.fx?.infl) S.infl += p.fx.infl
   if (p.fx?.mood) addMood(S, p.fx.mood)

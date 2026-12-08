@@ -32,6 +32,7 @@ const PROJ = {
   p_kaffe: ['Gratis kaffe på bussen', 'Pensionärerna åker nu buss till Borgå tre gånger om dagen. Ingen av dem har några ärenden där.'],
   p_ensilage: ['Tjusterbyensilage säljs i Sverige', 'Svenska kor sägs vara ”försiktigt positiva”. Svenska bönder tycker att det luktar finskt.'],
   p_strom: ['Laxen får en trappa', 'Fisktrappan vid Strömsbergs kraftverk i Saxby har fått en ny sponsor. ”Det är för laxens skull”, säger sponsorn, som sedan dess hälsar på fullmäktige oftare.'],
+  p_biltema: ['Kaffe åt dumperförarna', 'Biltema har öppnat i Kungsporten, och bolagets dumperförare har hittat dit. ”Fem minuter jobb, en minut kaffe”, säger en av dem. ”Det står i kollektivavtalet. Tror jag.”'],
   p_kross: ['Bergkrossen i Kullo dånar', 'Box Schakt har ställt upp en bergkross vid E18 i Box. Den krossar sten åtta timmar om dagen och grannarnas tålamod resten av tiden.'],
   p_plog: ['Kommunen betalar för plogning', 'Kommunen har tecknat plogavtal för E18. Det har inte snöat, men avtalet gäller ”för säkerhets skull”.'],
   p_nattbuss: ['Nattbussen går halv tre', 'Borgås nattliv har nått Tjusterby. Det består av en buss och fyra sångare.'],

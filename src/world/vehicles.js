@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, wheel, MAT, mesh, signTexture } from './kit.js'
-import { fromRunway, TJ } from './land.js'
+import { fromRunway, TJ, SITES } from './land.js'
 
 const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
 
@@ -287,12 +287,20 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // drives back, and picks another at random. Slows down near either end. onHome(v): called each time one is home.
   function roam(kind, paths, make, { speed, dwell, wb, max, onHome }) {
     const list = [], all_ = Object.values(paths)
-    let jobP = null, jobT = 0
+    let jobP = null, jobT = 0, mode = 'work'
+    // the coffee break: parked in a row in front of Biltema, facing the store; 'tired': stopped where they are
+    const lot = i => [SITES.biltema[0] - 10.6 + (i % 8) * 3.6, SITES.biltema[1] + 6 + Math.floor(i / 8) * 7]
     const pick = () => jobP || all_[Math.floor(Math.random() * all_.length)]
     return {
       kind, list,
       // job(P, secs): every trip goes along P for that long (a building site), then back to random ones
       job(P, secs) { jobP = P; jobT = secs },
+      mode(m) {
+        if (m === mode) return
+        // off to Biltema, and back on the road: each pops up where it goes
+        if (m === 'break' || mode === 'break') for (const v of list) v.obj.userData.born = performance.now() / 1000
+        mode = m
+      },
       set(n) {
         n = Math.min(n, max)
         while (list.length < n) {
@@ -305,9 +313,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       },
       update(t, still, dt) {
         if (jobP && !still && (jobT -= dt) <= 0) jobP = null
-        for (const v of list) {
-          if (v.stuck) continue
-          if (!still) {
+        list.forEach((v, i) => {
+          if (v.stuck) return
+          const age = t - v.obj.userData.born
+          v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
+          if (mode === 'break') {
+            const [x, z] = lot(i)
+            v.obj.position.set(x, L.height(x, z) + .1, z); v.obj.rotation.set(0, Math.PI, 0)
+            return
+          }
+          if (!still && mode === 'work') {
             if (v.wait > 0) v.wait -= dt
             else {
               const ends = Math.min(v.s, v.P.len - v.s)
@@ -317,10 +332,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             }
           }
           poseOnPath(v.obj, v.P, v.s, v.P.laneAt(v.s) * v.dir, wb, v.dir)
-          const age = t - v.obj.userData.born
-          v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
           stuckAt(v.obj, v)
-        }
+        })
       },
     }
   }

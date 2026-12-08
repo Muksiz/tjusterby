@@ -360,6 +360,22 @@ function schakt() {
   return { group: g, set(n, kross) { machines.forEach((m, i) => { m.visible = i < n }); crusher.visible = !!kross } }
 }
 
+// Biltema by Kungsporten (p_biltema): a big blue shed with a car park in front (local +z), where the dump trucks park
+// for their coffee break (vehicles.dumpers, BILTEMA_LOT)
+function biltema() {
+  const g = new THREE.Group()
+  g.add(mesh(merge([
+    part(box(30, .2, 26), 0x55595b, { z: 1 }),
+    part(box(24, 7, 11), 0x1f5fae, { z: -6 }), part(box(24.4, .4, 11.4), 0x7c7f80, { y: 7, z: -6 }),
+    part(box(6, 3.2, .2), 0x9fc3dc, { y: .2, z: -.45 }),
+    ...[-10, -6.4, -2.8, .8, 4.4, 8, 11.6].map(x => part(box(.2, .05, 5), 0xeeeeee, { x: x + 1.8, y: .2, z: 6 })),
+  ])))
+  const sign = signMesh('BILTEMA', 12, 2.2, { w: 512, h: 96, bg: '#1f5fae', fg: '#ffffff', font: '800 66px Rubik, sans-serif' })
+  sign.position.set(0, 5.2, -.38)
+  g.add(sign)
+  return g
+}
+
 // Strömsbergs kraftverk by Borgå å in Saxby: a red-brick power station, always there; the fish ladder (p_strom)
 // is a row of pools stepping down the bank to the river (local -x), each a little lower than the last
 function strom() {
@@ -545,6 +561,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
   const yard = schakt(), schaktObj = at(yard.group, ...SITES.schakt, .5); schaktObj.visible = false
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
+  const biltemaObj = at(biltema(), ...SITES.biltema); biltemaObj.visible = false
   const swimObj = at(swimHall(), ...SITES.swim, .3); swimObj.visible = false
   const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
   const stops = [at(busStop(), ...SITES.busA, Math.PI / 2 + .3), at(busStop(), ...SITES.busB, .1)]
@@ -747,7 +764,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
 
   return {
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
-    risers, dcs, depotObj, schaktObj, stromObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
+    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
     sync(S) {
@@ -762,6 +779,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       vehicles.trains.setStops([bst.s, S.station ? st.s : null, S.krepSt ? kst.s : null].filter(s => s !== null))
       depotObj.visible = !!S.depot
       plant.set(S.strom)
+      biltemaObj.visible = !!S.biltema
       schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
       rinkObj.visible = !!S.rink
       swimObj.visible = !!S.swim; swimSteam.on = !!S.swim
