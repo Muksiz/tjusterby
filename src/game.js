@@ -40,6 +40,7 @@ export const PROJECTS = [
   { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 10, fx: { mul: ['traktor', 3] } },
   { id: 'p_biltema', n: 'Biltema i Kungsporten', d: 'Dumperförarna får ett ställe att ta kaffe på. Utan det lägger de av efter fem minuter; med det jobbar de fem och fikar en', m: 1500, when: S => S.own.dumper >= 1, fx: {} },
   { id: 'p_haxvag', n: 'Asfaltera Haxvägen', d: 'Ny asfalt på vägen till Hax. Inga fler dumprar i groparna, och Haxborna betalar fortfarande bäst för gruset', m: 25000, i: 4, dig: 4, haul: 2, when: S => S.gravel.broke >= 1 || S.gravel.jobs >= 3, fx: { ang: -8 } },
+  { id: 'p_benkku', n: 'Benkku-statyn i Vårberga', d: 'En tio meter hög guldstaty av Benkku mitt i Vårberga. Tel Aviv blir imponerat, och turisterna ger en miljon i minuten så länge den står', m: 1e6, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
   { id: 'p_kross', n: 'Bergkross i Box', d: 'Box Schakt krossar sitt eget grus. Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 4, fx: { mul: ['buss', 2], ang: -10 } },
@@ -76,7 +77,7 @@ export const PROJECTS = [
   { id: 'p_air2', air: 2, n: 'Landningsbanan', d: '2,5 kilometer asfalt rakt över Kullberts potatisland. Tåg ger 20 % mer', m: 8e6, i: 12, dig: 18, haul: 9, when: S => O(S) && !!S.done.p_air1, fx: { mul: ['tag', 1.2], ang: 6 } },
   { id: 'p_air3', air: 3, n: 'Terminalen', d: 'Glas, gater och Finlands dyraste kaffe. Tåg ger 20 % mer', m: 1.4e7, dig: 22, haul: 11, when: S => O(S) && !!S.done.p_air2, fx: { mul: ['tag', 1.2] } },
   { id: 'p_air4', air: 4, n: 'Flygledartornet', d: 'Med utsikt över hela Tjusterby, och hangaren bredvid. Tåg ger 20 % mer', m: 2.1e7, i: 15, dig: 26, haul: 13, when: S => O(S) && !!S.done.p_air3, fx: { mul: ['tag', 1.2] } },
-  { id: 'p_flyg', n: 'Första flyget till Ibiza', d: 'Klipp bandet och vinn', m: 2.8e7, i: 25, when: S => O(S) && !!S.done.p_air4, win: true },
+  { id: 'p_flyg', n: 'Första flyget till Tel Aviv', d: 'Klipp bandet och vinn', m: 2.8e7, i: 25, when: S => O(S) && !!S.done.p_air4, win: true },
 
   // Googol: the bad ending
   { id: 'p_klickai', n: 'Klick-AI', d: 'Varje klick ger också 3 % av €/s', m: 12000, when: S => G(S) && S.own.dc >= 1, fx: { clickPct: 0.03 } },
@@ -184,6 +185,7 @@ export const fresh = () => ({
   offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
   jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, dumpT: 0,
+  benkkuT: 0, benkkuFall: 0, benkkuDown: false, // the statue in Vårberga (see benkkuStep)
   gravel: { offer: null, job: null, next: 60, jobs: 0, broke: 0 }, // gravel orders (see gravelStep) // Jokerit's dump trucks (see jokeritStep)
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
@@ -269,6 +271,28 @@ const addAnger = (S, v, src) => {
   else S.ang = Math.max(0, Math.min(100, S.ang + (v > 0 && grudge(S) ? v * ANGER_PRE : v)))
 }
 const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + (v > 0 && S.ads ? v * SUSP_AD_SLOW : v))) }
+
+// ---------- Benkku ----------
+// p_benkku (useless: the simulator never buys it) costs a million and enrages everyone, but while it stands Tel Aviv loves
+// it and the tourists bring BENKKU_PAY every BENKKU_EVERY s. After a random BENKKU_FALL s the villagers pull it down with their tractors
+// (S.benkkuDown): the tourists go home, and the council, furious at the chaos in Tjusterby, blames you: influence is cut
+// by BENKKU_INFL and the council's mood falls by BENKKU_MOOD (before the election the anger rises by as much).
+export const BENKKU_PAY = 1e6, BENKKU_EVERY = 60, BENKKU_FALL = [60, 300], BENKKU_INFL = .5, BENKKU_MOOD = 30
+export function benkkuStep(S, dt) {
+  if (!S.done.p_benkku || S.benkkuDown || S.gemOn || S.jailed) return {}
+  if (!S.benkkuFall) S.benkkuFall = BENKKU_FALL[0] + Math.random() * (BENKKU_FALL[1] - BENKKU_FALL[0])
+  const before = S.benkkuT
+  S.benkkuT += dt
+  const out = {}
+  if (Math.floor(S.benkkuT / BENKKU_EVERY) > Math.floor(before / BENKKU_EVERY)) { earn(S, BENKKU_PAY); out.paid = BENKKU_PAY }
+  if (S.benkkuT >= S.benkkuFall) {
+    S.benkkuDown = true
+    S.infl *= 1 - BENKKU_INFL
+    if (councilOn(S)) addMood(S, -BENKKU_MOOD); else S.ang = Math.min(100, S.ang + BENKKU_MOOD)
+    out.fell = true
+  }
+  return out
+}
 
 // ---------- gravel orders ----------
 // Once there are dump trucks, now and then someone orders gravel (S.gravel.offer, answer within GRAVEL_OFFER s): a resident

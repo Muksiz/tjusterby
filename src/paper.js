@@ -33,6 +33,7 @@ const PROJ = {
   p_ensilage: ['Tjusterbyensilage säljs i Sverige', 'Svenska kor sägs vara ”försiktigt positiva”. Svenska bönder tycker att det luktar finskt.'],
   p_strom: ['Laxen får en trappa', 'Fisktrappan vid Strömsbergs kraftverk i Saxby har fått en ny sponsor. ”Det är för laxens skull”, säger sponsorn, som sedan dess hälsar på fullmäktige oftare.'],
   p_haxvag: ['Haxvägen asfalterad', 'Vägen till Hax har fått ny asfalt. ”Nu kan man äntligen dricka kaffe i bilen”, säger en Haxbo. Groparna saknas av ingen, utom av en bilverkstad i Borgå.'],
+  p_benkku: ['Tel Aviv imponerat', 'En tio meter hög guldstaty av Benkku har rests i Vårberga, och Tel Aviv är imponerat. Turisterna strömmar till Vårberga och lämnar en miljon i minuten efter sig. Ingen vet vem Benkku är. ”Det vet inte jag heller”, säger Benkku.'],
   p_biltema: ['Kaffe åt dumperförarna', 'Biltema har öppnat i Kungsporten, och bolagets dumperförare har hittat dit. ”Fem minuter jobb, en minut kaffe”, säger en av dem. ”Det står i kollektivavtalet. Tror jag.”'],
   p_kross: ['Bergkrossen i Kullo dånar', 'Box Schakt har ställt upp en bergkross vid E18 i Box. Den krossar sten åtta timmar om dagen och grannarnas tålamod resten av tiden.'],
   p_plog: ['Kommunen betalar för plogning', 'Kommunen har tecknat plogavtal för E18. Det har inte snöat, men avtalet gäller ”för säkerhets skull”.'],
@@ -56,7 +57,7 @@ const PROJ = {
   p_air2: ['Landningsbanan asfalteras', 'Två och en halv kilometer asfalt, rakt över Kullberts potatisland. ”Potatisen var ändå dålig i år”, säger Kullbert.'],
   p_air3: ['Terminalen reser sig', 'Den nya terminalen får gater, taxfree och Finlands dyraste kaffe. En kopp kostar 9 euro, en bulle 7.'],
   p_air4: ['Tornet ser allt', 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby vinkar tillbaka.'],
-  p_flyg: ['Första flyget lyfter', 'Bandet klipps, och första planet till Ibiza taxar ut.'],
+  p_flyg: ['Första flyget lyfter', 'Bandet klipps, och första planet till Tel Aviv taxar ut.'],
   p_klickai: ['AI klickar på höbalar', 'Googols nya AI säljer hö dygnet runt. Den klagar aldrig och vill inte ha semester.'],
   p_marbella: ['Fullmäktige på golfresa', 'Hela fullmäktige befinner sig i Marbella. Mötet om skolskjutsarna är uppskjutet.'],
   p_varme: ['Simhallen håller 31 grader', 'Servrarnas spillvärme värmer Borgås simhall. Badgästerna klagar på att vattnet surrar.'],
@@ -83,6 +84,7 @@ const FLAG = {
   election: ['Kommunalvalet avgjort', 'Valdeltagandet i Tjusterby var elva procent. Byborna får inte säga något på fyra år, och fullmäktige har redan slutat lyssna.'],
   boycott: ['Fullmäktige bojkottar hökungen', 'Ingen i stadshuset svarar i telefon. Greta har bytt lås, och Ulf låtsas vara sin egen telefonsvarare.'],
   haxbroke: ['Haxvägen åt upp en dumper', 'En dumper bröt axeln i en grop på Haxvägen och fick bärgas till skroten. ”Vägen åt upp den”, säger föraren. Kommunen lovar att titta på saken, som den har lovat sedan 1987.'],
+  benkku: ['Tel Aviv inte imponerat', 'Tjusterbyborna drog omkull Benkku-statyn i Vårberga med sina traktorer, och turisterna har åkt hem. Fullmäktige rasar över kaoset i byn och vill inte längre kännas vid den som byggde statyn. Statyn ligger kvar på rygg och glänser.'],
   jokerit: ['Jokerit har gått i konkurs', 'Pedro saboterade en dumper med Jokerits dekal, och när den brann upp var det droppen för klubben. Pedro själv säger att han bara ”kollade oljan”. Konkursförvaltaren har redan bytt till IFK-tröja. I Tjusterby dansade folk på gatorna, och fullmäktige bjöd på tårta.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
@@ -152,6 +154,7 @@ const LETTERS = [
   { id: 'l_snack', when: () => true, t: 'Det är vinter i Snäckviken igen. Det har det varit sedan 1987. Kan kommunen göra något?', s: 'Frusen, Snäckviken' },
   { id: 'l_glass', when: S => S.t > 900, t: 'Glassen smälter aldrig i Snäckviken. Det är det enda positiva jag har att säga om saken.', s: 'Optimist, Snäckviken' },
   { id: 'l_ho', when: () => true, t: 'Ingen frågar längre hur hösäsongen går. Den går bra. Tack för att ni frågade.', s: 'Bonde, Tjusterby' },
+  { id: 'l_telaviv', when: () => true, t: 'Hälsningar från Tel Aviv! Stranden är fin, men höet i Tjusterby är bättre.', s: 'Turist, Tel Aviv' },
   { id: 'l_lukt', when: () => true, t: 'Varför luktar Borgåbladet ensilage?', s: 'Prenumerant, Borgå' },
 ]
 // now and then (about one edition in seven) Louis writes in. Louis needs a rest.
@@ -245,7 +248,7 @@ export function publish(S, P, extra = false) {
   // the fork and GEM-1's start lead the paper whatever else happened
   const lead = ['p_gem', 'p_ostbanan', 'p_googol', 'p_krep4'].find(id => s.proj.includes(id))
   // Hammars sinking leads whatever else happened
-  const main = s.flags.includes('flood') ? FLAG.flood : s.flags.includes('jokerit') ? FLAG.jokerit : lead ? PROJ[lead] : stories[0]
+  const main = s.flags.includes('flood') ? FLAG.flood : s.flags.includes('jokerit') ? FLAG.jokerit : s.flags.includes('benkku') ? FLAG.benkku : lead ? PROJ[lead] : stories[0]
   let head, text
   if (main) [head, text] = main
   else { const q = pick(QUIET.filter(q => q.when(S))); head = q.h; text = q.t(S) }

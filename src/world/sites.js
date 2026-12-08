@@ -376,6 +376,32 @@ function biltema() {
   return g
 }
 
+// the Benkku statue (p_benkku): a gold man on a stone plinth, arms out. fall(): pulled over onto its back (local -z)
+function benkku() {
+  const g = new THREE.Group()
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe2b43c, metalness: .85, roughness: .3 })
+  g.add(mesh(merge([part(box(6, 1.6, 6), 0x8d8b84, { y: 0 }), part(box(4.6, .4, 4.6), 0xa9a69c, { y: 1.6 })])))
+  const man = new THREE.Group()
+  const p = (geo, x, y, z, rz = 0) => { const m = new THREE.Mesh(geo, gold); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = true; man.add(m) }
+  p(box(.9, 3.4, .9), -.7, 1.7, 0); p(box(.9, 3.4, .9), .7, 1.7, 0) // legs
+  p(box(2.6, 3.6, 1.4), 0, 5.2, 0) // body
+  p(box(.8, 3, .8), -1.9, 6, 0, -.9); p(box(.8, 3, .8), 1.9, 6, 0, .9) // arms, raised
+  p(new THREE.SphereGeometry(1, 14, 10), 0, 8, 0) // head
+  man.position.y = 1.8
+  // it falls about its base: a pivot at the back edge of the plinth
+  const pivot = new THREE.Group(); pivot.position.set(0, 1.8, -1.2); man.position.set(0, 0, 1.2); pivot.add(man); g.add(pivot)
+  let k = 0, target = 0
+  return {
+    group: g,
+    // sync calls this on every change: only a change of state moves it (so a fall under way isn't cut short)
+    set(down, animate) {
+      if ((down ? 1 : 0) === target) return
+      target = down ? 1 : 0; if (!animate) k = target; pivot.rotation.x = -(k * k) * Math.PI / 2
+    },
+    update(dt) { if (k === target) return; k = Math.min(target, k + dt / 1.4); pivot.rotation.x = -(k * k) * Math.PI / 2 },
+  }
+}
+
 // Strömsbergs kraftverk by Borgå å in Saxby: a red-brick power station, always there; the fish ladder (p_strom)
 // is a row of pools stepping down the bank to the river (local -x), each a little lower than the last
 function strom() {
@@ -562,6 +588,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const yard = schakt(), schaktObj = at(yard.group, ...SITES.schakt, .5); schaktObj.visible = false
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
   const biltemaObj = at(biltema(), ...SITES.biltema); biltemaObj.visible = false
+  const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
   const swimObj = at(swimHall(), ...SITES.swim, .3); swimObj.visible = false
   const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
   const stops = [at(busStop(), ...SITES.busA, Math.PI / 2 + .3), at(busStop(), ...SITES.busB, .1)]
@@ -764,7 +791,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
 
   return {
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
-    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
+    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
     sync(S) {
@@ -780,6 +807,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       depotObj.visible = !!S.depot
       plant.set(S.strom)
       biltemaObj.visible = !!S.biltema
+      benkkuObj.visible = !!S.benkku; statue.set(S.benkku === 'down', false)
       schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
       rinkObj.visible = !!S.rink
       swimObj.visible = !!S.swim; swimSteam.on = !!S.swim
@@ -845,7 +873,14 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       for (const d of dcs) { d.scale.y = Math.max(.001, 1 - k); d.visible = k < 1 }
       for (const e of dcEmit) e.on = k < .2
     },
+    // the villagers pull Benkku over (sync puts it straight on its back; this lets it fall)
+    benkkuFall() {
+      statue.set(true, true)
+      const [x, z] = SITES.benkku
+      emit.burst(x, L.height(x, z) + 1, z - 6, 30, { color: 0xc9b99a, size: 3, grow: 8, life: 2, rise: 3, speed: 10, alpha: .7 })
+    },
     update(t, dt, night, still) {
+      statue.update(dt)
       updateRisers(risers, dt)
       updateBlock(t, dt, still)
       updateKrep(t, dt, still)
