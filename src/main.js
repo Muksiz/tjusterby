@@ -61,7 +61,7 @@ const MSG = {
   p_ensilage: 'Ensilaget går på export till Sverige. Svenskarna tycker att det luktar finskt.',
   p_strom: 'Fisktrappan i Strömsberg är din. Laxen klättrar, och fullmäktige minns vem som betalade.',
   p_haxvag: 'Haxvägen är asfalterad! Dumprarna glider fram, och Haxborna betalar mer för gruset.',
-  p_benkku: 'Benkku står i guld i Vårberga. Ingen vet varför, minst av allt Benkku.',
+  p_benkku: 'Benkku står i guld i Vårberga. Las Vegas är imponerat!',
   p_biltema: 'Biltema öppnar i Kungsporten. Dumperförarna har äntligen någonstans att dricka kaffe.',
   p_kross: 'Bergkrossen dånar i Box. Grävmaskinerna säljer sitt eget grus.',
   p_plog: 'Kommunen betalar dina lastbilar för att ploga E18. Det har inte snöat än.',
@@ -554,7 +554,7 @@ function tip(kind, h) {
     case 'depot': return '<b>Åkeri i Kullo</b>Här bor dina lastbilar'
     case 'strom': return `<b>Strömsbergs kraftverk</b>Fisktrappan i Borgå å, i Saxby${S.done.p_strom ? (stromOn(S) ? ` · du betalar underhållet, +${nf1.format(stromRate(S) * 60)} inflytande/min` : ' · underhållet är stoppat') : ''}`
     case 'dumper': return `<b>Dumper</b>${h?.obj?.userData.jokerit ? 'Sponsrad av Jokerit. Pedro har ögonen på den.' : 'Sponsrad av IFK'}<br>${own('dumper')}${shift()}<i>Klicka för att följa</i>`
-    case 'benkku': return S.benkkuDown ? '<b>Benkku</b>Ligger på rygg i Vårberga. Traktorerna nekar till allt' : '<b>Benkku</b>Tio meter guld i Vårberga. Gör ingenting. Byborna stirrar'
+    case 'benkku': return 'ett guld staty, måå benu'
     case 'biltema': return `<b>Biltema</b>I Kungsporten. Dumperförarnas kaffe${shift()}`
     case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Tjusterby HÖ</b>Hockeylaget med din logga på tröjan'
@@ -1026,9 +1026,11 @@ setInterval(() => {
     dumpWas = dm; drawWorld()
   }
   // Benkku: the villagers have had enough
-  if (benkkuStep(S, dt).fell) {
+  const bk = benkkuStep(S, dt)
+  if (bk.paid) { sfx('buy'); news(`Las Vegas är imponerat av Benkku: +${eur(bk.paid)}.`) }
+  if (bk.fell) {
     sfx('crash'); note(S.paper, 'flags', 'benkku'); world?.benkkuFall()
-    news('I natt drog Tjusterbyborna omkull Benkku-statyn i Vårberga med sina traktorer. Polisen har inga misstänkta, men alla traktorer i byn är lite buckliga.')
+    news(`Tjusterbyborna drog omkull Benkku med sina traktorer. Las Vegas är inte imponerat: halva inflytandet är borta, och ${councilOn(S) ? 'fullmäktige rasar' : 'ilskan stiger'}.`)
     setTimeout(() => extraEdition(s => s.flags.includes('benkku')), 4000)
     afterChange()
   }
