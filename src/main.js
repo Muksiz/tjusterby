@@ -1116,7 +1116,7 @@ setInterval(() => {
   // the dump truck drivers' coffee (see dumpState)
   const dm = dumpState(S)
   if (dm !== dumpWas) {
-    if (dm === 'tired') news('Dumperförarna har lagt av. Fem minuter utan kaffe är deras gräns: dumprarna står still tills de får en paus.')
+    if (dm === 'tired') news('Dumperförarna har lagt av. Fem minuter utan kaffe är deras gräns: dumprarna står parkerade på Box Schakts gård tills de får en paus.')
     else if (dm === 'break') news('Kaffepaus! Dumprarna står vid Biltema i Kungsporten en minut.')
     else if (dumpWas === 'break') news('Kaffet är slut. Dumprarna kör igen.')
     dumpWas = dm; drawWorld()

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { BOARD, rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
-import { SITES, DC_SPOTS, DEPOT_LOT, depotAt } from './land.js'
+import { SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt } from './land.js'
 
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
 function samplesOf(line, yAt) {
@@ -624,18 +624,39 @@ export function buildRoads(L, scene) {
     for (let k = 0; i + step >= 0 && i + step < P.length && k < d; i += step) k += Math.hypot(P[i + step][0] - P[i][0], P[i + step][1] - P[i][1])
     return P[i]
   }
-  routes.dumpers = {
-    borga: route([['r0', SITES.schakt, before('r0', SITES.schakt, SITES.busB, 30), 1.3]]),
-    tjusterby: route([['r0', SITES.schakt, r1Jn, 1.3], ['r1', r1Jn, before('r1', r1Jn, SITES.busA, 30), 1.3]]),
-    skoldvik: route([['r0', SITES.schakt, r0r2, 1.3], ['r2', r0r2, SITES.refSign, 1.3]]),
+  // every trip starts at the loading spot in Box Schakt's yard (SCHAKT_YARD): out through the gate onto r0. In the yard
+  // they drive on the gravel ('field' pieces with points of their own, a unit apart), in the middle at the loading spot
+  // and easing out to their lane by the gate, where the ones coming home queue
+  const Y = SCHAKT_YARD
+  const yardPts = corners => {
+    const pts = []
+    for (let k = 1; k < corners.length; k++) {
+      const [a, b] = [corners[k - 1], corners[k]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]))
+      for (let i = k > 1 ? 1 : 0; i <= n; i++) pts.push(schaktAt(lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)))
+    }
+    return pts
   }
+  const gate = (() => { const g = schaktAt(Y.gate, 34); return out.r0.reduce((b, p) => Math.hypot(p[0] - g[0], p[1] - g[1]) < Math.hypot(b[0] - g[0], b[1] - g[1]) ? p : b) })()
+  const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, 1.3, 0]
+  const fromYard = to => [yardOut, ['r0', gate, to, 1.3]]
+  routes.dumpers = {
+    borga: route(fromYard(before('r0', gate, SITES.busB, 30))),
+    tjusterby: route([...fromYard(r1Jn), ['r1', r1Jn, before('r1', r1Jn, SITES.busA, 30), 1.3]]),
+    skoldvik: route([...fromYard(r0r2), ['r2', r0r2, SITES.refSign, 1.3]]),
+  }
+  // the drivers' rest without coffee (dumpState 'tired'): each parks in a bay of its own in the yard
+  routes.yard = Array.from({ length: Y.bays }, (_, i) => {
+    const bz = Y.z0 - i * Y.w
+    return Object.assign(route([['field', { pts: yardPts([Y.home, [Y.home[0], Y.cross], [Y.aisle, Y.cross], [Y.aisle, bz], [Y.bayX, bz]].filter((p, k, a) => !k || Math.hypot(p[0] - a[k - 1][0], p[1] - a[k - 1][1]) > .5)) }, null, 0]]), { rest: true, yard: true })
+  })
+  routes.loadAt = schaktAt(...Y.home)
   // and after a big project is bought, to its building site for a while (vehicles.dumpers.job)
-  const toR1 = [['r0', SITES.schakt, r1Jn, 1.3]], r1r10 = meet(out.r1, out.r10)
+  const toR1 = fromYard(r1Jn), r1r10 = meet(out.r1, out.r10)
   const airAt = (p, off = [176, 87]) => route([...toR1, ['r1', r1Jn, r1r10, 1.3], ['r10', r1r10, off, 1.3], ['field', off, short(off, p, 14), 0]])
-  const tjC = route([['r0', SITES.schakt, SITES.dumpSite, 1.3]])
+  const tjC = route(fromYard(SITES.dumpSite))
   const dc = DC_SPOTS[0], dcOff = [368, 139]
   routes.jobs = {
-    p_ostbanan: route([['r0', SITES.schakt, [358, 241], 1.3]]),
+    p_ostbanan: route(fromYard([358, 241])),
     p_station: tjC, p_dubbel: tjC,
     p_air1: airAt([AIR.x, AIR.y]), p_air2: airAt([AIR.x, AIR.y]), p_air3: airAt([AIR.x, AIR.y - 58]), p_air4: airAt([AIR.x + 58, AIR.y - 64]),
     p_kylning: route([...toR1, ['r1', r1Jn, dcOff, 1.3], ['field', dcOff, short(dcOff, dc, 14), 0]]),
@@ -645,7 +666,7 @@ export function buildRoads(L, scene) {
   const r1r13 = meet(out.r1, out.r13), bilIn = out.r13.at(-1), [bilX, bilZ] = SITES.biltema
   routes.coffee = Array.from({ length: 10 }, (_, i) => {
     const bx = bilX - 12.6 + i * 3.2
-    return Object.assign(route([...toR1, ['r1', r1Jn, r1r13, 1.3], ['r13', r1r13, bilIn, 1.3], ['field', bilIn, [bx, bilZ + 15], 0], ['field', [bx, bilZ + 15], [bx, bilZ + 7], 0]]), { coffee: true })
+    return Object.assign(route([...toR1, ['r1', r1Jn, r1r13, 1.3], ['r13', r1r13, bilIn, 1.3], ['field', bilIn, [bx, bilZ + 15], 0], ['field', [bx, bilZ + 15], [bx, bilZ + 7], 0]]), { coffee: true, rest: true })
   })
   // the gravel run to Hax: from the start of Mäntsälävägen (r6) up to the Hax road and along it into Hax
   const r6r12 = meet(out.r6, out.r12)

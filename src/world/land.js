@@ -53,6 +53,18 @@ export const depotAt = (lx, lz) => {
   const [x, z] = SITES.depot, c = Math.cos(DEPOT_A), s = Math.sin(DEPOT_A)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
+// Box Schakt's yard (sites.js schakt(), turned SCHAKT_A; schaktAt gives the world point), in its own frame: r0 runs along
+// z = 34. slab: the gravel [x0, x1, z0, z1]. The dump trucks' home is the loading spot (home), where the loader (at
+// `loader`, digging from the heap at `heap`) fills each one; they come in and out by the gate (x = gate) and queue
+// inside it. When the drivers have had enough (dumpState 'tired') each parks in a bay of its own on the east side: from
+// home along z = cross to the aisle (x = aisle), down it and nose east into the bay (to x = bayX), `bays` of them `w`
+// apart down z from z0
+export const SCHAKT_A = .5
+export const SCHAKT_YARD = { slab: [-17, 29.5, -13, 22.5], home: [2, 6], gate: 2, loader: [-7.5, 4], heap: [-13.5, 5], cross: 10.5, aisle: 14.5, bayX: 22.5, bays: 10, w: 3.3, z0: 19 }
+export const schaktAt = (lx, lz) => {
+  const [x, z] = SITES.schakt, c = Math.cos(SCHAKT_A), s = Math.sin(SCHAKT_A)
+  return [x + lx * c + lz * s, z - lx * s + lz * c]
+}
 const AR = -AIR.a * Math.PI / 180
 export const runwayLocal = (x, z) => {
   const c = Math.cos(AR), s = Math.sin(AR), dx = x - AIR.x, dz = z - AIR.y
@@ -105,7 +117,9 @@ export const MAIN = {
     [...SITES.bar, 8, 6], [...SITES.barScreen, 5, 4],
     ...DC_SPOTS.map(([x, z]) => [x, z, 22, 24]),
     ...['station', 'borgaSt', 'krepSt'].map(k => [...SITES[k], 16, 18, { station: true }]),
-    ...['depot', 'rink', 'party', 'swim', 'schakt'].map(k => [...SITES[k], 16, 18]),
+    ...['depot', 'rink', 'party', 'swim'].map(k => [...SITES[k], 16, 18]),
+    // Box Schakt's yard and its parking bays (SCHAKT_YARD), level with the yard's middle
+    [...schaktAt(6.2, 4.7), 27, 8, { at: SITES.schakt, keep: [24, 18.5, SCHAKT_A] }],
     [...SITES.strom, 9, 8],
     // Kullo åkeri's lot, level with the depot (DEPOT_LOT)
     [...depotAt(25.5, -2), 33, 10, { at: SITES.depot, keep: [14.5, 31, DEPOT_A] }],
