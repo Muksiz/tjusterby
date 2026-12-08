@@ -594,9 +594,9 @@ export function buildRail(L, scene) {
   group.add(mastMesh)
   const wires = []
   for (const t of [-2.4, 2.4]) {
-    // (none down a cutting or in the tunnel: they end where the track starts down)
-    const vis = S.map(p => p.y > L.height(p.x, p.z) - 1.5), pts = [], segK = []
-    for (let k = 1; k < S.length; k++) if (vis[k - 1] && vis[k]) {
+    // (down the cuttings to the tunnel's mouths, where they go into the headwall, and none in the tunnel)
+    const vis = S.map(p => { const t = L.tunnelAt?.(p.x, p.z); return !(t && t.d < 2 && L.inTunnel(t.s)) }), pts = [], segK = []
+    for (let k = 1; k < S.length; k++) if (vis[k - 1] || vis[k]) {
       for (const p of [S[k - 1], S[k]]) pts.push(new THREE.Vector3(p.x + p.rx * t, p.y + 7.15, p.z + p.rz * t))
       segK.push(k)
     }
@@ -671,8 +671,8 @@ export function buildRail(L, scene) {
   const attachTerrain = terrain => {
     if (!L.tunnel) return
     const rects = []
-    for (const [a, b] of runsOf(0, S.length, cutting)) {
-      // up to the mouth's middle: the headwall closes the end
+    for (const [a, b] of runsK) {
+      // on to the mouth's middle (runsK: one sample further each way): the headwall closes the end
       for (let i = a; i < b - 1; i += 6) {
         const j = Math.min(b - 1, i + 7), A = S[i], B = S[j], l = Math.hypot(B.x - A.x, B.z - A.z)
         rects.push(new THREE.Vector4((A.x + B.x) / 2, (A.z + B.z) / 2, (B.x - A.x) / l, (B.z - A.z) / l), new THREE.Vector4(l / 2, CW + .05, 0, 0))
