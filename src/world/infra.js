@@ -376,7 +376,7 @@ export function buildRoads(L, scene) {
     // an end at the board's edge runs straight on past it, level, and trimToBoard cuts it flush with the edge
     const base = clipToBoard(r.line, .2), line = [...base]
     const pastEdge = (p, q) => {
-      if (Math.min(p[0] - BOARD.x0, BOARD.x1 - p[0], p[1] - BOARD.z0, BOARD.z1 - p[1]) > 1.5) return null
+      if (Math.min(p[0] - BOARD.x0, BOARD.x1 - p[0], p[1] - BOARD.z0, BOARD.z1 - p[1]) > 3) return null
       const d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, e = Object.assign([p[0] + (p[0] - q[0]) / d * (r.w + 4), p[1] + (p[1] - q[1]) / d * (r.w + 4)], { y: p.y })
       return e
     }
