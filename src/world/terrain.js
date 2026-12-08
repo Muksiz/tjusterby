@@ -1,8 +1,6 @@
 // Terrain mesh, painted ground texture, water, the diorama board (its frame is in frame.js) and the table.
 import * as THREE from 'three'
-import { BORGA, REF, FARM } from '../data.js'
 import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
-import { TJ } from './land.js'
 import { buildFrame } from './frame.js'
 
 const TEX_W = 2400, TEX_H = Math.round(TEX_W * BD / BW)
@@ -13,6 +11,7 @@ const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b
 
 // ---------- ground texture ----------
 function paintGround(L, extras) {
+  const M = L.map
   const cv = document.createElement('canvas')
   cv.width = TEX_W; cv.height = TEX_H
   const g = cv.getContext('2d')
@@ -59,7 +58,7 @@ function paintGround(L, extras) {
   // 3. farmland (from the real map), then the fields on it
   g.fillStyle = 'rgba(196,200,112,.42)'
   g.beginPath()
-  for (const R of FARM) { for (let i = 0; i < R.length; i += 2) i ? g.lineTo(R[i], R[i + 1]) : g.moveTo(R[i], R[i + 1]); g.closePath() }
+  for (const R of M.FARM) { for (let i = 0; i < R.length; i += 2) i ? g.lineTo(R[i], R[i + 1]) : g.moveTo(R[i], R[i + 1]); g.closePath() }
   g.fill('evenodd')
   const crop = { hay: ['#b9cf6c', '#a9c463'], wheat: ['#e0c46d', '#d4b65c'], barley: ['#d6c983', '#cbbd72'], rape: ['#e8d84a', '#d9c93d'], stubble: ['#cdb98a', '#bca777'], oats: ['#c8d07c', '#bac36d'] }
   const rnd = rng(5)
@@ -78,17 +77,16 @@ function paintGround(L, extras) {
     g.restore()
   }
   // 4. towns: paved ground, plots
-  g.fillStyle = 'rgba(206,199,180,.92)'; poly(BORGA); g.fill()
-  g.fillStyle = 'rgba(196,200,193,.95)'; poly(REF); g.fill()
-  const bx = BORGA.map(p => p[0]), bz = BORGA.map(p => p[1])
+  for (const [P, fill] of M.paved) { g.fillStyle = fill; poly(P); g.fill() }
+  const bx = M.plots.map(p => p[0]), bz = M.plots.map(p => p[1])
   for (let k = 0; k < 220; k++) {
     const x = rnd.range(Math.min(...bx), Math.max(...bx)), z = rnd.range(Math.min(...bz), Math.max(...bz))
     if (!L.builtUp(x, z)) continue
     g.fillStyle = rnd() < .5 ? 'rgba(150,170,110,.55)' : 'rgba(180,172,150,.5)'
     g.fillRect(x, z, rnd.range(4, 9), rnd.range(3, 7))
   }
-  // Tjusterby village green and yards
-  g.fillStyle = 'rgba(170,196,110,.6)'; g.beginPath(); g.ellipse(TJ[0] + 4, TJ[1], 46, 30, 0, 0, 7); g.fill()
+  // village greens and yards
+  for (const [x, z, rx, rz] of M.greens) { g.fillStyle = 'rgba(170,196,110,.6)'; g.beginPath(); g.ellipse(x, z, rx, rz, 0, 0, 7); g.fill() }
   // 5. gravel shoulders under roads (Östbanan brings its own ballast when it is built)
   g.lineCap = 'round'; g.lineJoin = 'round'
   for (const r of L.roads) {
@@ -218,7 +216,7 @@ export function buildTerrain(L, scene, extras, quality) {
   scene.add(resin)
 
   // the wooden frame, its inlay and the brass plaque (frame.js)
-  buildFrame(scene, BOT)
+  buildFrame(scene, BOT, L.map.plaque)
 
   // the table it all stands on
   const table = new THREE.Mesh(new THREE.CircleGeometry(4200, 64), new THREE.MeshStandardMaterial({ color: 0x173d2f, roughness: 1 }))

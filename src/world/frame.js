@@ -27,7 +27,7 @@ function woodTexture({ base = '#5a3820', dark = '30,16,6', light = '120,80,45', 
   return t
 }
 
-function plaqueTexture() {
+function plaqueTexture([title, sub]) {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128
   const g = cv.getContext('2d')
   const gr = g.createLinearGradient(0, 0, 0, 128)
@@ -36,9 +36,9 @@ function plaqueTexture() {
   g.strokeStyle = '#6f5016'; g.lineWidth = 6; g.strokeRect(8, 8, 1008, 112)
   g.fillStyle = '#3d2a08'; g.textAlign = 'center'; g.textBaseline = 'middle'
   g.font = '400 52px "Alfa Slab One", Georgia, serif'
-  g.fillText('TJUSTERBY TYCOON', 512, 48)
+  g.fillText(title, 512, 48)
   g.font = '500 24px Rubik, sans-serif'
-  g.fillText('Skala 1:35 000', 512, 86)
+  g.fillText(sub, 512, 86)
   g.font = '500 15px Rubik, sans-serif'
   g.fillText('Kartdata © OpenStreetMap-bidragsgivare', 512, 110)
   const t = new THREE.CanvasTexture(cv)
@@ -88,7 +88,8 @@ function rect(x0, z0, x1, z1, alongX) {
 }
 
 // top: the height of the plinth's top face, which the board's soil stands on
-export function buildFrame(scene, top) {
+// words: [title, subtitle] on the brass plaque
+export function buildFrame(scene, top, words) {
   const cx = BOARD.x0 + BW / 2, cz = BOARD.z0 + BD / 2
   // varnished: a little glossier than raw wood
   const walnut = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: .36, metalness: 0, color: 0xd8b8a0 })
@@ -120,7 +121,7 @@ export function buildFrame(scene, top) {
     scene.add(m)
   }
 
-  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(170, 21), new THREE.MeshStandardMaterial({ map: plaqueTexture(), metalness: .75, roughness: .32 }))
+  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(170, 21), new THREE.MeshStandardMaterial({ map: plaqueTexture(words), metalness: .75, roughness: .32 }))
   plaque.position.set(cx, top - 6, BOARD.z1 + 11.2)
   scene.add(plaque)
 }

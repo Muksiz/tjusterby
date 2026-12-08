@@ -1,9 +1,10 @@
 // The shape of the land: distance fields, heights, fields and sites. No three.js here.
-import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY, SIGNS } from '../data.js'
+// buildLand(M) works on a map definition: MAIN (Tjusterby, Borgå and Sköldvik, below) or LOVISA (src/data-lovisa.js).
+// Both are boards of the same size (BOARD), each in its own frame.
+import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY, SIGNS, LABELS } from '../data.js'
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings, dLine } from './geo.js'
 
 // ---------- sites (map units) ----------
-const ONE_ROAD = [['r1', 'r10'], ['r1', 'r9']]
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
 // TJ: the middle of Tjusterby (bales, tractors, press beacons)
 export const TJ = [296, 204]
@@ -29,9 +30,9 @@ export const SITES = {
   // Kreppelby station on Östbanan, south of the line (Jackarbyvägen runs close by on the north side)
   krepSt: [1025, 28],
 }
-export const ROAD_DEFS = [
-  { id: 'e18', pts: E18, w: 11, kind: 'e18' },
-  ...Object.entries(ROADS).map(([id, pts]) => ({ id, pts, w: 5, kind: 'road' })),
+const roadDefs = M => [
+  { id: 'e18', pts: M.E18, w: 11, kind: 'e18' },
+  ...Object.entries(M.ROADS).map(([id, pts]) => ({ id, pts, w: 5, kind: 'road' })),
 ]
 const AR = -AIR.a * Math.PI / 180
 export const runwayLocal = (x, z) => {
@@ -41,6 +42,36 @@ export const runwayLocal = (x, z) => {
 export const fromRunway = (u, v) => {
   const c = Math.cos(-AR), s = Math.sin(-AR)
   return [AIR.x + u * c - v * s, AIR.y + u * s + v * c]
+}
+
+// The main map. A map definition holds its geography (WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS,
+// LABELS) and what the builders need to know about it:
+//   oneRoad: pairs of roads that are one road in two pieces (they run straight through their junction)
+//   overCross: the roads the E18 goes over on a viaduct of its own
+//   pads: [x, z, radius, blend] flattened for things built on them
+//   air: the airport's runway (flattened), interchange: build the Kullo ramps
+//   built: { polys, circles: [x, z, r], rects: [x0, z0, x1, z1] } where no fields or forest go
+//   paved: [polygon, fill] painted on the ground; plots: the polygon dotted with garden plots; greens: [x, z, rx, ry]
+//   clear: [x, z, r] kept free of trees (big signs); home: [x, z] the middle of things (tractors work near it)
+//   plaque: [title, subtitle] on the frame's brass plaque; id: 'main' or 'lovisa'
+export const MAIN = {
+  id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
+  oneRoad: [['r1', 'r10'], ['r1', 'r9']],
+  overCross: ['r0', 'r2', 'r4', 'r9'],
+  pads: [
+    ...DC_SPOTS.map(([x, z]) => [x, z, 22, 24]),
+    ...['station', 'borgaSt', 'krepSt', 'depot', 'rink', 'party', 'swim', 'schakt'].map(k => [...SITES[k], 16, 18]),
+    [...SITES.strom, 9, 8], [...SITES.biltema, 14, 10], [...SITES.benkku, 7, 8], [...SITES.kungsporten, 23, 10],
+    // Kreppelby's skyscrapers
+    [...KREPPELBY, 24, 14],
+  ],
+  air: AIR, interchange: true,
+  built: { polys: [BORGA, REF], circles: [[...KREPPELBY, 30]], rects: [[TJ[0] - 50, TJ[1] - 54, TJ[0] + 40, TJ[1] + 36]] },
+  paved: [[BORGA, 'rgba(206,199,180,.92)'], [REF, 'rgba(196,200,193,.95)']], plots: BORGA,
+  // Tjusterby's village green and yards
+  greens: [[TJ[0] + 4, TJ[1], 46, 30]],
+  clear: [[...SITES.refSign, 14]], home: TJ,
+  plaque: ['TJUSTERBY TYCOON', 'Skala 1:35 000'],
 }
 
 // ---------- distance fields ----------
@@ -149,23 +180,31 @@ function tidyEnds(roads) {
   }
 }
 
-export function buildLand() {
+export function buildLand(M = MAIN) {
   const noise = makeNoise(7), noise2 = makeNoise(23)
 
   // coast: signed distance, positive on land
   const coast = field(70)
-  for (const R of WATER) stamp(coast, dense(ringPts(R)), 70)
-  fillRings(WATER, k => { coast[k] *= -1 })
-  for (const s of SOUNDS) stamp(coast, dense(sampleCurve(s.pts, 1.5)), s.w + 16, s.w)
+  for (const R of M.WATER) stamp(coast, dense(ringPts(R)), 70)
+  fillRings(M.WATER, k => { coast[k] *= -1 })
+  for (const s of M.SOUNDS) stamp(coast, dense(sampleCurve(s.pts, 1.5)), s.w + 16, s.w)
+  // islets: land within r of the centre, the sea round them shallow
+  for (const [x, z, r] of M.ISLETS ?? []) {
+    const rc = Math.ceil((r + 40) / G), ci = Math.round((x - X0) / G), cj = Math.round((z - Z0) / G)
+    for (let j = Math.max(0, cj - rc); j <= Math.min(GZ - 1, cj + rc); j++) for (let i = Math.max(0, ci - rc); i <= Math.min(GX - 1, ci + rc); i++) {
+      const k = j * GX + i
+      coast[k] = Math.max(coast[k], r - Math.hypot(X0 + i * G - x, Z0 + j * G - z))
+    }
+  }
   // farmland: 1 inside
   const farmF = new Uint8Array(GX * GZ)
-  fillRings(FARM, k => { farmF[k] = 1 })
-  // rivers: distance to the centre line, plus how much narrower than Borgå å the river is
+  fillRings(M.FARM, k => { farmF[k] = 1 })
+  // rivers: distance to the centre line, plus how much narrower than the widest river it is
   const river = field(60)
-  const riverLines = RIVER_DEFS.map(r => ({ ...r, line: sampleCurve(r.pts, 1.5) }))
+  const riverLines = M.RIVER_DEFS.map(r => ({ ...r, line: sampleCurve(r.pts, 1.5) }))
   for (const r of riverLines) stamp(river, dense(r.line), 60, -r.narrow)
 
-  const roads = ROAD_DEFS.map(r => ({ ...r, line: clipToBoard(sampleCurve(r.pts, 1.5), -4) }))
+  const roads = roadDefs(M).map(r => ({ ...r, line: clipToBoard(sampleCurve(r.pts, 1.5), -4) }))
   // first the OSM line ends are tidied (tidyEnds), then trimmed, carried on and made into T junctions
   tidyEnds(roads)
   const onBoard = ([x, z]) => x > BOARD.x0 + 3 && x < BOARD.x1 - 3 && z > BOARD.z0 + 3 && z < BOARD.z1 - 3
@@ -258,7 +297,7 @@ export function buildLand() {
     // nearest such; failing that, simply the nearest point. With the road's direction there.
     // (only near ref, the junction itself, so a T does not slide off along the road, onto a bridge say)
     // and never on a river bridge: a T wants dry ground under it
-    const riverPts = RIVER_DEFS.map(r => sampleCurve(r.pts, 3))
+    const riverPts = M.RIVER_DEFS.map(r => sampleCurve(r.pts, 3))
     const onBridge = p => riverPts.some(R => Math.abs(R[0][0] - p[0]) < 4000 && dLine(p[0], p[1], R) < 12)
     const onThrough = (lines, q, ref = null) => {
       let best = null, bd = 1e9, near = null, nd = 1e9
@@ -312,7 +351,7 @@ export function buildLand() {
         let bd = 9
         for (let i = 0; i < arms.length; i++) for (let j = i + 1; j < arms.length; j++) {
           // one road in two pieces always goes through (see ONE_ROAD)
-          const one = ONE_ROAD.some(([u, v]) => (arms[i].r.id === u && arms[j].r.id === v) || (arms[i].r.id === v && arms[j].r.id === u))
+          const one = M.oneRoad.some(([u, v]) => (arms[i].r.id === u && arms[j].r.id === v) || (arms[i].r.id === v && arms[j].r.id === u))
           const d = away(arms[i])[0] * away(arms[j])[0] + away(arms[i])[1] * away(arms[j])[1] - (one ? 3 : 0)
           if (d < bd) { bd = d; thr = [arms[i], arms[j]] }
         }
@@ -350,9 +389,12 @@ export function buildLand() {
 
   const roadF = field(40)
   for (const r of roads) stamp(roadF, dense(r.line), 30, r.w / 2)
-  const railLine = clipToBoard(sampleCurve(RAIL, 1.5), -4)
+  const railLine = clipToBoard(sampleCurve(M.RAIL, 1.5), -4)
   const railF = field(40)
   stamp(railF, dense(railLine), 30)
+  // other railways (Lovisa's old freight line): kept clear like Östbanan, drawn by the map that has them
+  const tracks = (M.TRACKS ?? []).map(T => clipToBoard(sampleCurve(T, 1.5), -4))
+  for (const T of tracks) stamp(railF, dense(T), 30)
 
   const sdf = (x, z) => sampleField(coast, x, z)
   const riverD = (x, z) => sampleField(river, x, z)
@@ -376,20 +418,13 @@ export function buildLand() {
     return h
   }
   // flat pads for things that get built later
-  const pads = []
-  const addPad = (x, z, r, blend, h = raw(x, z)) => pads.push({ x, z, r, blend, h })
-  for (const [x, z] of DC_SPOTS) addPad(x, z, 22, 24)
-  for (const k of ['station', 'borgaSt', 'krepSt', 'depot', 'rink', 'party', 'swim', 'schakt']) addPad(...SITES[k], 16, 18)
-  addPad(...SITES.strom, 9, 8)
-  addPad(...SITES.biltema, 14, 10)
-  addPad(...SITES.benkku, 7, 8)
-  addPad(...SITES.kungsporten, 23, 10)
-  // Kreppelby's skyscrapers
-  addPad(...KREPPELBY, 24, 14)
+  const pads = M.pads.map(([x, z, r, blend]) => ({ x, z, r, blend, h: raw(x, z) }))
+  // the airport's runway and apron (only the main map has one)
   let airH = 0, airN = 0
-  for (let u = -AIR.len / 2; u <= AIR.len / 2; u += 10) for (let v = -80; v <= 25; v += 10) { const [x, z] = fromRunway(u, v); airH += raw(x, z); airN++ }
-  airH /= airN
+  if (M.air) for (let u = -AIR.len / 2; u <= AIR.len / 2; u += 10) for (let v = -80; v <= 25; v += 10) { const [x, z] = fromRunway(u, v); airH += raw(x, z); airN++ }
+  airH /= airN || 1
   const airW = (x, z) => {
+    if (!M.air) return 0
     const [u, v] = runwayLocal(x, z)
     const du = Math.max(0, Math.abs(u) - AIR.len / 2 - 14), dv = Math.max(0, v - 26, -86 - v)
     return 1 - smooth(0, 40, Math.hypot(du, dv))
@@ -423,7 +458,8 @@ export function buildLand() {
   // Lovisavägen (r4), Västra Mannerheimleden (r9), and the Sköldvik road (r2) at Kullo, where the trucks have
   // their ramps (see the interchange below)
   const e18Line = roads.find(r => r.id === 'e18').line
-  const overCross = ['r0', 'r2', 'r4', 'r9'].flatMap(id => crossings(e18Line, roads.find(r => r.id === id).line))
+  // (and over the old railways: Lovisa's freight line runs under it)
+  const overCross = [...M.overCross.flatMap(id => crossings(e18Line, roads.find(r => r.id === id).line)), ...tracks.flatMap(T => crossings(e18Line, T))]
   const over = (x, z) => {
     let m = 0
     for (const [cx, cz] of overCross) { const d = Math.hypot(x - cx, z - cz); if (d < 75) m = Math.max(m, 1 - smooth(20, 75, d)) }
@@ -439,7 +475,7 @@ export function buildLand() {
   // A ramp's height runs smoothly from the road it leaves to the E18, and it is level with the E18 alongside it.
   const ramps = [], rampEnd = 3.2 // the merge lane ends over the E18's outer lane, its edge on the road's edge
   {
-    const r2 = roads.find(r => r.id === 'r2'), C = crossings(e18Line, r2.line)[0], e = roads.find(r => r.kind === 'e18')
+    const r2 = roads.find(r => r.id === 'r2'), C = M.interchange && crossings(e18Line, r2.line)[0], e = roads.find(r => r.kind === 'e18')
     // walk along a line from its point nearest C, the way that leads towards `to`, for `len` units
     const walk = (line, to, len) => {
       let i = 0, bd = 1e9
@@ -550,9 +586,11 @@ export function buildLand() {
     return h
   }
   const isWater = (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6
-  const builtUp = (x, z) => Math.hypot(x - KREPPELBY[0], z - KREPPELBY[1]) < 30 || inPoly(x, z, BORGA) || inPoly(x, z, REF) || (x > TJ[0] - 50 && x < TJ[0] + 40 && z > TJ[1] - 54 && z < TJ[1] + 36)
+  const { polys = [], circles = [], rects = [] } = M.built
+  const builtUp = (x, z) => circles.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r) || polys.some(P => inPoly(x, z, P)) ||
+    rects.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)
   // road signs, nudged off the carriageway and the rail (trees keep clear of them: see planTrees)
-  const signs = SIGNS.map(([text, x, z, a, kind]) => {
+  const signs = M.SIGNS.map(([text, x, z, a, kind]) => {
     for (let k = 0; k < 40 && (roadD(x, z) < 2.5 || railD(x, z) < 9); k++) { x += Math.cos(k * 2.4) * k * .6; z += Math.sin(k * 2.4) * k * .6 }
     return { text, x, z, a, kind }
   })
@@ -583,8 +621,8 @@ export function buildLand() {
   })
 
   return {
-    junctions, ramps, rampEnd, e18Line,
+    map: M, junctions, ramps, rampEnd, e18Line,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, isWater, builtUp, nearSite, padW, airH, farm,
-    fields, inField, roads, railLine, riverLines, noise, signs,
+    fields, inField, roads, railLine, tracks, riverLines, noise, signs,
   }
 }

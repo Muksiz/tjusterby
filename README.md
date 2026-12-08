@@ -30,6 +30,12 @@ Kreppelby can also get a station of its own.
 When the villagers get angry enough (30 %), they drive their tractors onto the E18 and block it, and
 the trucks and cars queue up on both sides. Either road takes about 45 minutes to finish.
 
+Once Östbanan runs, the trains go on east to Lovisa: click Borgå station and you ride along to a second board of the
+same size, drawn from OpenStreetMap like the first. Lovisa has its red brick church and old town, the harbour at Valkom
+with the old freight line from Lahtis, the nuclear power station on Hästholmen, Svartholm's sea fortress and Pernå's
+medieval church. Your trains call at Lovisa station on their way to Kotka; click it (or "Tåget tillbaka till Borgå")
+to go home. Nothing is bought in Lovisa.
+
 Every few minutes a new edition of Borgåbladet comes out, with extra editions for the big moments: a
 headline and short news about what you have done since the last one, letters from annoyed villagers
 (which the council stops answering after the election), a word from a councillor, whose face shows
@@ -114,8 +120,10 @@ build makes no external requests.
 - `src/paper.js` – Borgåbladet: its copy, and how an edition is put together from what happened (no DOM)
 - `src/data.js` – map geography and labels (map units are world units: x east, y south): the hand-placed parts (Östbanan, the airport, labels, Jackarbyvägen, Kreppelby, the farms along Hindhårsvägen) and the road selection
 - `src/mapdata.js` – generated from OpenStreetMap by `scripts/osm-import.py`: coast, islands and lakes, farmland, the Borgå and Sköldvik areas, Borgå å and Svartsån, the main roads
+- `src/data-lovisa.js`, `src/mapdata-lovisa.js` – the Lovisa board: hand-placed parts (Östbanan, the station, landmarks, labels) and its OpenStreetMap data (`python3 scripts/osm-import.py lovisa`)
 - `src/world/` – the three.js diorama
-  - `index.js` – renderer, lights and day cycle, camera controls, picking, the API used by `main.js`
+  - `index.js` – renderer, lights and day cycle, camera controls, picking, travel between the boards, the API used by `main.js`
+  - `lovisa.js` – the Lovisa board, built on the first trip there: town, harbour, power station, Svartholm, trains
   - `land.js` – distance fields, terrain heights, fields and site positions (no three.js)
   - `terrain.js` – terrain mesh, painted ground texture, water, board sides and table
   - `frame.js` – the wooden frame: bevelled plinth and lip, maple and ebony inlay, brass plaque

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, wheel, MAT, mesh, signTexture } from './kit.js'
-import { fromRunway, TJ, SITES } from './land.js'
+import { fromRunway, SITES } from './land.js'
 
 const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
 
@@ -177,7 +177,7 @@ function legPos(D, V, A, t) {
 
 const _p = [0, 0, 0], _q = [0, 0, 0]
 // put obj between two points on a path at s±wb/2, offset sideways
-function poseOnPath(obj, path, s, off, wb, dir) {
+export function poseOnPath(obj, path, s, off, wb, dir) {
   path.side(s - dir * wb / 2, off, _p); path.side(s + dir * wb / 2, off, _q)
   obj.position.set((_p[0] + _q[0]) / 2, (_p[1] + _q[1]) / 2, (_p[2] + _q[2]) / 2)
   const dx = _q[0] - _p[0], dy = _q[1] - _p[1], dz = _q[2] - _p[2]
@@ -337,18 +337,20 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       },
     }
   }
-  const trucks = shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, wb: 7, max: 14 }, infra.routes.lastbilHem)
+  // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
+  const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {} })
+  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, wb: 7, max: 14 }, infra.routes.lastbilHem) : idle('lastbil')
   // Box Schakt's dump trucks. jok: which of them (by purchase order) carry Jokerit's sticker; once Jokerit is bankrupt
   // (bust) they keep it until they are next back at the yard. destroy(i): Pedro sabotages truck i: it leaves the fleet
   // at once (game.js has already taken it off the count, and moved the later ones up), burns where it stands for
   // WRECK seconds and is gone.
   let jokBust = false
   const WRECK = 14, wrecks = []
-  const dumpers = roam('dumper', infra.routes.dumpers, () => MODELS.dumper(), {
+  const dumpers = infra.routes.dumpers ? roam('dumper', infra.routes.dumpers, () => MODELS.dumper(), {
     speed: 20, dwell: 5, wb: 6, max: 8,
     // back at the yard: Jokerit's sticker comes off once the club is gone
     onHome(v) { if (jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
-  })
+  }) : idle('dumper')
   dumpers.sponsors = (jok, bust) => {
     jokBust = !!bust
     dumpers.list.forEach((v, i) => {
@@ -382,10 +384,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (w.t > WRECK) { emit.remove(w.fire); emit.remove(w.smoke); root.remove(w.o); wrecks.splice(k, 1) }
     }
   }
-  const buses = shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, wb: 6.6, max: 8 })
+  const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, wb: 6.6, max: 8 }) : idle('buss')
 
-  // ----- tractors working the fields around Tjusterby -----
-  const fields = L.fields.filter(f => f.w > 28 && f.d > 20).sort((a, b) => Math.hypot(a.x - TJ[0], a.z - TJ[1]) - Math.hypot(b.x - TJ[0], b.z - TJ[1]))
+  // ----- tractors working the fields around Tjusterby (or round the map's home) -----
+  const [hx0, hz0] = L.map.home
+  const fields = L.fields.filter(f => f.w > 28 && f.d > 20).sort((a, b) => Math.hypot(a.x - hx0, a.z - hz0) - Math.hypot(b.x - hx0, b.z - hz0))
   const tractors = []
   let turbo = false
   const tractorFleet = {
@@ -638,9 +641,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const BROKEN = 20
   const hx = { obj: null, P: infra.routes.hax, t0: 0, dur: 0, broke: 0, smoke: null, paved: false }
   // where it breaks down: well along the Hax road itself, whatever the clock says
-  const brokeS = (() => { const i = hx.P.ids.indexOf('r12'), s0 = i < 0 ? 0 : hx.P.s[i]; return s0 + (hx.P.len - s0) * .6 })()
+  const brokeS = hx.P ? (() => { const i = hx.P.ids.indexOf('r12'), s0 = i < 0 ? 0 : hx.P.s[i]; return s0 + (hx.P.len - s0) * .6 })() : 0
   const hax = {
     go(dur) {
+      if (!hx.P) return
       if (!hx.obj) {
         hx.obj = MODELS.dumper(); hx.obj.userData.setSponsor?.(false)
         Object.assign(hx.obj.userData, { kind: 'dumper', born: -10 })

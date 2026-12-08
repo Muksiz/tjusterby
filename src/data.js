@@ -70,4 +70,6 @@ export const LABELS = [
   ['Kråkö', 640, 350, 'isl', 'middle'], ['Svinö', 636, 262, 'isl', 'middle'], ['Emsalö', 480, 560, 'isl', 'middle'],
   ['Borgåfjärden', 600, 620, 'sea', 'middle'], ['Finska viken', 760, 850, 'sea', 'middle'],
   ['← Helsingfors 50 km', -72, 222, 'dir', 'start'], ['Kotka 80 km →', 1112, 40, 'dir', 'end'],
+  // the train goes on to Lovisa, the second board (click Borgå station)
+  ['Lovisa 30 km →', 1112, 58, 'dir', 'end'],
 ]

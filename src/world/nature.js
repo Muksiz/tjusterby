@@ -3,7 +3,6 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BOARD, rng } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh } from './kit.js'
-import { SITES } from './land.js'
 
 export const wind = { value: 0 }
 function swaying(mat) {
@@ -24,7 +23,7 @@ function swaying(mat) {
 export function planTrees(L) {
   const r = rng(17), trees = [], clusters = []
   // the signs stay in view: [x, z, radius] with no trees
-  const clear = [...L.signs.map(g => [g.x, g.z, 10]), [...SITES.refSign, 14]]
+  const clear = [...L.signs.map(g => [g.x, g.z, 10]), ...L.map.clear]
   const ok = (x, z) => x > BOARD.x0 + 3 && x < BOARD.x1 - 3 && z > BOARD.z0 + 3 && z < BOARD.z1 - 3 &&
     L.sdf(x, z) > 3 && L.riverD(x, z) > 8 && !L.builtUp(x, z) && L.roadD(x, z) > 2.5 && L.railD(x, z) > 9 && !L.nearSite(x, z, 4) && !L.inField(x, z, 2)
   const add = (x, z, isl) => {

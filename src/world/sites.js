@@ -283,7 +283,7 @@ function towerModel(k) {
 }
 
 // ---------- stations on Östbanan (Tjusterby C, Borgå) ----------
-function station(L, rail, site, name, wall) {
+export function station(L, rail, site, name, wall) {
   // nearest point on the rail line
   let best = 0, bd = 1e9
   rail.S.forEach((p, i) => { const d = Math.hypot(p.x - site[0], p.z - site[1]); if (d < bd) { bd = d; best = i } })

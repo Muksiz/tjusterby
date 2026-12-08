@@ -1,6 +1,6 @@
 // Roads, the E18, Östbanan (double track, built progressively), bridges, catenary, signs, routes.
 import * as THREE from 'three'
-import { RAIL, AIR } from '../data.js'
+import { AIR } from '../data.js'
 import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth } from './geo.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh } from './kit.js'
 import { SITES, DC_SPOTS } from './land.js'
@@ -290,6 +290,10 @@ export function buildRoads(L, scene) {
     path.ids = ids
     return path
   }
+  // background traffic on every road
+  routes.cars = Object.keys(out).filter(id => !id.startsWith('ramp')).map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
+  // the rest only drives on the main map; L.map.routes, if a map has it, adds its own (from the route builder)
+  if (L.map.id !== 'main') { Object.assign(routes, L.map.routes?.(route, out) ?? {}); return { routes, pave() {} } }
   // trucks: from the depot up the Sköldvik road and along the E18 past Borgå; buses: Tjusterby to Borgå on the old road
   const r1Jn = meet(out.r1, out.r0)
   // out by the on-ramp towards Borgå, home by the off-ramp for traffic from Borgå (under the viaduct to the depot)
@@ -320,7 +324,6 @@ export function buildRoads(L, scene) {
     p_air1: airAt([AIR.x, AIR.y]), p_air2: airAt([AIR.x, AIR.y]), p_air3: airAt([AIR.x, AIR.y - 58]), p_air4: airAt([AIR.x + 58, AIR.y - 64]),
     p_kylning: route([...toR1, ['r1', r1Jn, dcOff, 1.3], ['field', dcOff, short(dcOff, dc, 14), 0]]),
   }
-  routes.cars = Object.keys(out).filter(id => !id.startsWith('ramp')).map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
   // the gravel run to Hax: from the start of Mäntsälävägen (r6) up to the Hax road and along it into Hax
   const r6r12 = meet(out.r6, out.r12)
   routes.hax = route([['r6', out.r6[0], r6r12, 1.3], ['r12', r6r12, [364, 30], 1.3]])
@@ -329,7 +332,7 @@ export function buildRoads(L, scene) {
 
 // ---------- Östbanan ----------
 export function buildRail(L, scene) {
-  const line = clipToBoard(sampleCurve(RAIL, 1.5), 0)
+  const line = clipToBoard(sampleCurve(L.map.RAIL, 1.5), 0)
   const S = samplesOf(line, L.railY)
   const group = new THREE.Group()
   group.visible = false
@@ -420,4 +423,20 @@ export function buildRail(L, scene) {
     show(p) { group.visible = p > 0; setProgress(p); if (p > 0) stakeMesh.visible = false },
     frontAt(p) { return S[Math.floor(p * (S.length - 1))] },
   }
+}
+
+// ---------- an old single track (Lovisa's freight line to Lahti and the harbour): no wires, always there ----------
+export function buildTrack(L, scene, line) {
+  const S = samplesOf(line, L.railY)
+  const group = new THREE.Group()
+  const ballast = new THREE.Mesh(extrude(S, [[-3.2, -.6], [-2.2, 0], [2.2, 0], [3.2, -.6]], 8), clear(new THREE.MeshStandardMaterial({ map: ballastTexture(), roughness: 1, color: 0xb8ac98 })))
+  ballast.receiveShadow = true
+  group.add(ballast)
+  const steel = clear(new THREE.MeshStandardMaterial({ color: 0x7a6f66, metalness: .6, roughness: .5 }))
+  for (const o of [-.8, .8]) group.add(new THREE.Mesh(extrude(S, [[o - .13, .2], [o - .13, .5], [o + .13, .5], [o + .13, .2]]), steel))
+  bridges(L, S, 3, group)
+  const sl = S.map(p => ({ x: p.x, y: p.y + .02, z: p.z, ry: -Math.atan2(p.rz, p.rx), sx: 2.6, sy: .22, sz: .55 }))
+  group.add(instanced(box(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0x4f4034, roughness: 1 })), sl, { shadow: false }))
+  scene.add(group)
+  return { path: new Path(line, L.railY), group }
 }

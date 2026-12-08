@@ -17,7 +17,7 @@ import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
 import { buildGem, gemifyScene, inGem, STAGE_VIEW } from './gem.js'
 import { NIGHT_MATS } from './kit.js'
-import { buildWinter, snowifyScene } from './winter.js'
+import { buildWinter, snowifyScene, snowSpot } from './winter.js'
 import { buildFlood, HAMMARS } from './flood.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
@@ -26,6 +26,8 @@ const JOB_TIME = 480
 
 export async function createWorld(container, hooks, opts = {}) {
   const reduce = !!opts.reduceMotion
+  // Lovisa (lovisa.js): built the first time the player goes there; where: the board on show, 'main' or 'lovisa'
+  let lv = null, where = 'main'
   const quality = opts.quality === 'low' ? 'low' : 'high'
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 2 : 1))
@@ -131,6 +133,7 @@ export async function createWorld(container, hooks, opts = {}) {
     camera.updateProjectionMatrix()
     pxScale = H * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360))
     emit.setScale(pxScale)
+    lv?.emit.setScale(pxScale)
   }
   new ResizeObserver(resize).observe(container)
   resize()
@@ -147,7 +150,9 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   setView(home())
   let fly = null, follow = null, cine = null
-  function flyTo(v, dur = 2.4) {
+  // map: the board the view is on; a flight meant for the main map does nothing while the player is in Lovisa
+  function flyTo(v, dur = 2.4, map = 'main') {
+    if (map !== where) return
     if (reduce) { setView(v); return }
     follow = null
     const off = new THREE.Vector3().subVectors(camera.position, controls.target)
@@ -172,7 +177,7 @@ export async function createWorld(container, hooks, opts = {}) {
     panFrom = null; follow = null; hooks.onFollow?.(null)
   })
   addEventListener('pointerup', () => { panFrom = null })
-  const view = (x, z, dist = 260, phi = .9, theta = 0) => ({ target: [x, Math.max(0, L.height(x, z)), z], dist, phi, theta })
+  const view = (x, z, dist = 260, phi = .9, theta = 0) => ({ target: [x, Math.max(0, (where === 'lovisa' ? lv.L : L).height(x, z)), z], dist, phi, theta })
 
   // ---------- day and night ----------
   // tod: .34 is midday, .85 midnight; switching eases forward through dusk or dawn
@@ -187,11 +192,16 @@ export async function createWorld(container, hooks, opts = {}) {
     light: [0xd8dbcf, 0x07140f, 0x8a7a6a, 0xc4c6b6],
     oled: [0x000000, 0x000000, 0x000000, null],
   }
+  let themeTable = null
+  function applyTable() {
+    for (const t of [terrain, lv?.terrain]) if (t) { t.table.visible = themeTable != null; if (themeTable != null) t.table.material.color.set(themeTable) }
+    tabletop.props.visible = themeTable != null
+  }
   function setTheme(name) {
     const [d, n, k, tb] = THEMES[name] || THEMES.green
     C_DAY.set(d); C_NIGHT.set(n); C_DUSK.set(k)
-    terrain.table.visible = tabletop.props.visible = tb != null
-    if (tb != null) terrain.table.material.color.set(tb)
+    themeTable = tb
+    applyTable()
   }
   setTheme(opts.theme)
   let night = 0, winterK = 0
@@ -243,6 +253,7 @@ export async function createWorld(container, hooks, opts = {}) {
     hemi.groundColor.set(0x5d6b3a).lerp(tmp.set(0xa9b4bf), winterK).lerp(tmp.set(0x0e1622), night)
     hemi.intensity = lerp(.95, .45, night)
     scene.environmentIntensity = lerp(.5, .14, night)
+    if (lv) lv.scene.environmentIntensity = scene.environmentIntensity
     const dusk = (1 - Math.abs(smooth(-.1, .3, sinE) * 2 - 1)) * (1 - night * .6)
     bg.copy(C_DAY).lerp(C_NIGHT, night).lerp(C_DUSK, dusk * .35)
     scene.fog.color.copy(bg)
@@ -252,13 +263,14 @@ export async function createWorld(container, hooks, opts = {}) {
     for (const [m, d, n] of NIGHT_MATS) m.emissiveIntensity = lerp(d, n, night)
     lightTint.setRGB(1, 1, 1).lerp(tmp.setRGB(.32, .38, .55), night)
     emit.setLight(lightTint)
+    lv?.emit.setLight(lightTint)
   }
   applyTime()
 
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   let hover = null, mouse = null, down = null
-  const pickables = () => [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.done, towns.kungsObj].filter(o => o && o.visible !== false)
+  const pickables = () => where === 'lovisa' ? lv.pickables() : [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.done, towns.kungsObj].filter(o => o && o.visible !== false)
   function pick(x, y) {
     const r = renderer.domElement.getBoundingClientRect()
     ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
@@ -294,21 +306,23 @@ export async function createWorld(container, hooks, opts = {}) {
       const pos = sites.takeGolden()
       const text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
-    } else if (['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods'].includes(h.kind)) {
+    } else if (h.kind === 'borgaSt') travel('lovisa')
+    else if (h.kind === 'lovisaSt') travel('main')
+    else if (['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods'].includes(h.kind)) {
       follow = h.kind === 'tag' ? h.obj : h.obj
       fly = null
       hooks.onFollow?.(h.kind)
     } else {
       const p = h.obj.position
-      flyTo(view(p.x, p.z, 150, .85, 0))
+      flyTo(view(p.x, p.z, 150, .85, 0), 2.4, where)
     }
   })
   el.addEventListener('dblclick', e => {
     const r = el.getBoundingClientRect()
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
     ray.setFromCamera(ndc, camera)
-    const hit = ray.intersectObject(terrain.terrain)[0]
-    if (hit) { const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)); flyTo({ target: hit.point.toArray(), dist: Math.max(70, sph.radius * .45), phi: sph.phi, theta: sph.theta }, 1.2) }
+    const hit = ray.intersectObject((where === 'lovisa' ? lv.terrain : terrain).terrain)[0]
+    if (hit) { const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)); flyTo({ target: hit.point.toArray(), dist: Math.max(70, sph.radius * .45), phi: sph.phi, theta: sph.theta }, 1.2, where) }
   })
   // the compass: grabbed before the map controls see the press (capture phase), dragged and thrown (tabletop.js)
   let tossing = null
@@ -319,7 +333,7 @@ export async function createWorld(container, hooks, opts = {}) {
     return ray
   }
   container.addEventListener('pointerdown', e => {
-    if (e.target !== el || e.button !== 0 || tossing != null || !tabletop.grab(tossRay(e))) return
+    if (e.target !== el || e.button !== 0 || tossing != null || where !== 'main' || !tabletop.grab(tossRay(e))) return
     e.stopPropagation(); e.preventDefault()
     tossing = e.pointerId; down = null
     el.style.cursor = 'grabbing'; overlay.tip(null)
@@ -334,7 +348,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const r = el.getBoundingClientRect()
       ndc.set((mouse.x - r.left) / r.width * 2 - 1, -(mouse.y - r.top) / r.height * 2 + 1)
       ray.setFromCamera(ndc, camera)
-      if (tabletop.hit(ray)) { hover = 'kompass'; el.style.cursor = 'grab'; overlay.tip(hooks.tip?.('kompass') || null, mouse.x, mouse.y); return }
+      if (where === 'main' && tabletop.hit(ray)) { hover = 'kompass'; el.style.cursor = 'grab'; overlay.tip(hooks.tip?.('kompass') || null, mouse.x, mouse.y); return }
     }
     const h = pick(mouse.x, mouse.y)
     const key = h ? h.kind + (h.index ?? '') + (h.obj?.id ?? '') : null
@@ -424,6 +438,56 @@ export async function createWorld(container, hooks, opts = {}) {
     state.end = G.end
     if (G.dc > state.dc && G.animate) { const [x, z] = DC_SPOTS[Math.min(G.dc, DC_SPOTS.length) - 1]; sites.beacon(x, z, 0x3ee08f) }
     state.dc = G.dc
+    // Lovisa runs the same trains; without Östbanan (a new game) there is no way there, and the player comes home
+    lastG = G
+    lv?.sync(G, railDone())
+    if (where === 'lovisa' && !railDone()) travel('main', true)
+  }
+
+  // ---------- travel between the boards ----------
+  // Lights, stars and the sky go with the player to the scene on show; the camera keeps a view for each board.
+  let lastG = null, travelling = null
+  const railDone = () => !!lastG?.rail && state.railP >= 1
+  const views = {}
+  const fade = document.createElement('div')
+  fade.className = 'mapfade'
+  fade.innerHTML = '<p role="status"></p>'
+  container.append(fade)
+  // Lovisa from the town's side, the station across the tracks
+  const lovisaView = () => view(600, 140, 330, .92, 0)
+  function travel(to, now = false) {
+    if (to === where) return Promise.resolve()
+    if (travelling) return travelling
+    travelling = (async () => {
+      const say = t => { fade.firstChild.textContent = t }
+      say(to === 'lovisa' ? 'Tåget går till Lovisa…' : 'Tåget går till Borgå…')
+      if (!now) hooks.onTravel?.(to)
+      fade.classList.add('on')
+      if (!reduce && !now) await new Promise(r => setTimeout(r, 450))
+      if (to === 'lovisa' && !lv) {
+        const { buildLovisa } = await import('./lovisa.js')
+        lv = await buildLovisa(container, { quality, reduce, winter: winter.on, step, progress: say, hooks })
+        lv.scene.background = bg; lv.scene.fog = scene.fog; lv.scene.environment = scene.environment
+        lv.emit.setScale(pxScale)
+        applyTable()
+        if (lastG) lv.sync(lastG, railDone())
+      }
+      views[where] = { target: controls.target.clone(), pos: camera.position.clone() }
+      fly = cine = null
+      if (follow) { follow = null; hooks.onFollow?.(null) }
+      where = to
+      const sc = to === 'lovisa' ? lv.scene : scene
+      sc.add(hemi, sun, sun.target, moon, moon.target, stars)
+      overlay.show(to === 'main'); lv?.overlay.show(to === 'lovisa')
+      snowSpot(to === 'main')
+      const v = views[to]
+      if (v) { controls.target.copy(v.target); camera.position.copy(v.pos); controls.update() } else setView(lovisaView())
+      hover = null
+      hooks.onMap?.(to)
+      fade.classList.remove('on')
+      travelling = null
+    })()
+    return travelling
   }
 
   // ---------- loop ----------
@@ -455,15 +519,20 @@ export async function createWorld(container, hooks, opts = {}) {
       if (state.railP >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
     frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-    vehicles.update(wt, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night, unseen)
-    bales.update(dt)
-    terrain.update(t)
-    tabletop.setIce(winterK)
-    tabletop.update(t)
-    towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3)
+    // only the board on show is animated: the traffic runs on the world clock, so it is where it should be on the way
+    // back. The main board's sites keep their timers (parties, beacons) going while the player is away.
+    if (where === 'lovisa') lv.update(t, wt, frozen ? 0 : dt, night, reduce, unseen)
+    else {
+      vehicles.update(wt, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night, unseen)
+      bales.update(dt)
+      terrain.update(t)
+      tabletop.setIce(winterK)
+      tabletop.update(t)
+      towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3)
+      if (!reduce && !frozen) { boats(wt, gem.stage != null ? inGem : null); gulls(wt) }
+      emit.update(dt, reduce)
+    }
     sites.update(t, dt, night, reduce)
-    if (!reduce && !frozen) { boats(wt, gem.stage != null ? inGem : null); gulls(wt) }
-    emit.update(dt, reduce)
     // camera: a scripted camera (cinematic) overrides flights and following
     if (cine) { fly = follow = null; setView(cine(dt)) } else if (fly) {
       fly.t += dt
@@ -490,10 +559,13 @@ export async function createWorld(container, hooks, opts = {}) {
       camera.position.add(shakeOff)
     }
     stars.position.copy(camera.position)
-    winterK = winter.update(dt, camera, camera.position.distanceTo(controls.target), pxScale, night, gem.stage != null && gem.stage >= 4)
-    renderer.render(scene, camera)
+    // both boards' seasons ease along (they share the snow), the one on show last
+    const camD = camera.position.distanceTo(controls.target)
+    if (where === 'lovisa') { winter.update(dt, camera, camD, pxScale, night, gem.stage != null && gem.stage >= 4); winterK = lv.winter.update(dt, camera, camD, pxScale, night) }
+    else { lv?.winter.update(dt, camera, camD, pxScale, night); winterK = winter.update(dt, camera, camD, pxScale, night, gem.stage != null && gem.stage >= 4) }
+    renderer.render(where === 'lovisa' ? lv.scene : scene, camera)
     camera.position.sub(shakeOff)
-    overlay.update(camera, W, H, dt)
+    ;(where === 'lovisa' ? lv.overlay : overlay).update(camera, W, H, dt)
     hoverAcc += dt
     if (hoverAcc > .08) { hoverAcc = 0; updateHover() }
     frames++
@@ -511,8 +583,12 @@ export async function createWorld(container, hooks, opts = {}) {
     fps: 0,
     get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures } },
     pop: (pos, text, cls) => overlay.pop(pos, text, cls),
-    home: () => flyTo(home(), 1.8),
-    flyTo: (x, z, dist, phi, theta) => flyTo(view(x, z, dist, phi, theta)),
+    home: () => flyTo(home(), 1.8, where),
+    // a place on the main map (a golden bale): from Lovisa the player is taken home first
+    flyTo: async (x, z, dist, phi, theta) => { await travel('main'); flyTo(view(x, z, dist, phi, theta)) },
+    // go to the other board: 'main' or 'lovisa'
+    travel: to => travel(to),
+    get where() { return where },
     // Pedro sabotages Jokerit's dump truck i (game.js decides it): it burns where it is, and the camera goes to look
     benkkuFall: () => { sites.benkkuFall(); if (!reduce) flyTo(view(SITES.benkku[0], SITES.benkku[1], 80, .85, .3), 2) },
     // a gravel run to Hax, and the truck breaking down on the way
@@ -521,7 +597,7 @@ export async function createWorld(container, hooks, opts = {}) {
     jokeritCrash: i => { const p = vehicles.dumpers.destroy(i); if (p && !reduce) flyTo(view(p.x, p.z, 90, .9, .3), 2) },
     stopFollow() { follow = null },
     setNight(on) { todTo = on ? NIGHT_T : DAY_T },
-    setWinter(on) { winter.set(on) },
+    setWinter(on) { winter.set(on); lv?.winter.set(on) },
     // where the compass is (for checking from the console)
     compassAt: () => tabletop.object.position.toArray().map(v => +v.toFixed(1)),
     dropCompass: (x, z) => tabletop.drop(x, z),
@@ -537,7 +613,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // what the camera hears (listen.js), with the eased night and winter so the sound crossfades with the light
     hear(dc) {
       const r = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), l = Math.hypot(r.x, r.z) || 1, p = camera.position
-      const out = listen(controls.target.x, controls.target.z, p.distanceTo(controls.target), r.x / l, r.z / l, [p.x, p.y, p.z], dc)
+      const out = (where === 'lovisa' ? lv.listen : listen)(controls.target.x, controls.target.z, p.distanceTo(controls.target), r.x / l, r.z / l, [p.x, p.y, p.z], where === 'lovisa' ? 0 : dc)
       out.night = night; out.winter = winterK
       return out
     },
@@ -558,6 +634,7 @@ export async function createWorld(container, hooks, opts = {}) {
     spawnGolden() { return sites.spawnGolden() },
     get hasGolden() { return !!sites.golden },
     async buildAirport() {
+      await travel('main', true)
       flyTo(view(AIR.x, AIR.y - 20, 330, .88, 0), 2.4)
       await sites.buildAirport(reduce ? .3 : 7)
       vehicles.plane.show(true)
@@ -566,7 +643,8 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!reduce) { follow = vehicles.plane.obj; hooks.onFollow?.('flyg') }
     },
     // the bad ending: the camera pulls back, the data centres sink and a giant paperclip rises
-    endGem() {
+    async endGem() {
+      await travel('main', true)
       follow = null; hooks.onFollow?.(null)
       flyTo(view(DC_SPOTS[0][0], DC_SPOTS[0][1] + 10, 520, .92, 0), 2.4)
       endAnim = { t: 0 }
