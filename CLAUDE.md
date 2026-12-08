@@ -171,6 +171,11 @@ point marked `.gap` is not drawn across). Every point of a road line has its hei
 at heights of their own); `L.roadY(x, z, id)` is a road's height there, `L.net.surfaceY` its surface across it too. `net.mouths`
 are the junctions' rounded corners and `net.breaks` where `infra.js` breaks the painted lines; `height()` in `land.js` cuts and
 fills the ground to the roads' surface. Keep junctions off bridges.
+Beside any road the ground climbs no steeper than 1 in 2 for the first few units (`bankY`, `roadBank` in `land.js`), so a higher
+road's bank never pokes through a lower road. infra.js trims the road meshes to the board (`trimToBoard`, `clipToBoard`): a road
+that leaves the board is carried level a little past the edge (`pastEdge`) and cut there, and the E18's guardrail posts stop at it.
+A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway).
+`Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
 roadnet.js: each leaves r2 on a stub at a T, ramp2 forking off ramp1's, and ends in a merge lane beside the E18; ramp3 loops

@@ -1,7 +1,7 @@
 // Roads, the E18, Östbanan (double track, built progressively), bridges, catenary, signs, routes.
 import * as THREE from 'three'
 import { AIR } from '../data.js'
-import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
+import { BOARD, rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
 import { SITES, DC_SPOTS, DEPOT_LOT, depotAt } from './land.js'
 
@@ -260,6 +260,46 @@ function bridges(L, S, half, group, id) {
   }
 }
 
+// Cut what a group holds flush with the board's edge: each triangle that crosses it is clipped against the edge (every
+// attribute carried along), and those wholly outside go. A road meeting the edge at a slant no longer hangs out over
+// the frame. Only meshes drawn in the group's own frame, which is the world's: the roads, their bridges, rails, lines
+function trimToBoard(group) {
+  const { x0, x1, z0, z1 } = BOARD
+  const planes = [[0, 1, -x0], [0, -1, x1], [2, 1, -z0], [2, -1, z1]] // [axis, sign, offset]: inside where sign * v + offset >= 0
+  for (const m of group.children) {
+    if (!m.isMesh || m.isInstancedMesh || !m.position.equals(_zero) || m.rotation.x || m.rotation.y || m.rotation.z || m.scale.x !== 1) continue
+    const pos = m.geometry.attributes.position
+    if (!pos) continue
+    let any = false
+    for (let i = 0; i < pos.count && !any; i++) any = pos.getX(i) < x0 || pos.getX(i) > x1 || pos.getZ(i) < z0 || pos.getZ(i) > z1
+    if (!any) continue
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, names = Object.keys(g.attributes), A = names.map(n => g.attributes[n])
+    const out = names.map(() => [])
+    // a vertex: every attribute's values in a row, position first
+    const vert = i => A.map(a => Array.from({ length: a.itemSize }, (_, c) => a.array[i * a.itemSize + c]))
+    const mix = (a, b, f) => a.map((v, k) => v.map((x, c) => x + (b[k][c] - x) * f))
+    for (let t = 0; t < g.attributes.position.count; t += 3) {
+      let poly = [vert(t), vert(t + 1), vert(t + 2)]
+      for (const [ax, sg, off] of planes) {
+        const d = v => sg * v[0][ax] + off, next = []
+        for (let k = 0; k < poly.length; k++) {
+          const a = poly[k], b = poly[(k + 1) % poly.length], da = d(a), db = d(b)
+          if (da >= 0) next.push(a)
+          if ((da >= 0) !== (db >= 0)) next.push(mix(a, b, da / (da - db)))
+        }
+        poly = next
+        if (poly.length < 3) break
+      }
+      for (let k = 1; k + 1 < poly.length; k++) for (const v of [poly[0], poly[k], poly[k + 1]]) v.forEach((vals, n) => out[n].push(...vals))
+    }
+    const geo = new THREE.BufferGeometry()
+    names.forEach((n, k) => geo.setAttribute(n, new THREE.Float32BufferAttribute(out[k], A[k].itemSize)))
+    geo.computeBoundingSphere()
+    m.geometry = geo
+  }
+}
+const _zero = new THREE.Vector3()
+
 export function buildRoads(L, scene) {
   const group = new THREE.Group()
   const mats = { e18: roadMat('e18'), road: roadMat('road'), ramp: roadMat('ramp') }
@@ -291,7 +331,18 @@ export function buildRoads(L, scene) {
   const roadMeshes = {}
   for (const r of L.roads) {
     const n0 = group.children.length
-    const line = clipToBoard(r.line, .2)
+    // an end at the board's edge runs straight on past it, level, and trimToBoard cuts it flush with the edge
+    const base = clipToBoard(r.line, .2), line = [...base]
+    const pastEdge = (p, q) => {
+      if (Math.min(p[0] - BOARD.x0, BOARD.x1 - p[0], p[1] - BOARD.z0, BOARD.z1 - p[1]) > 1.5) return null
+      const d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, e = Object.assign([p[0] + (p[0] - q[0]) / d * (r.w + 4), p[1] + (p[1] - q[1]) / d * (r.w + 4)], { y: p.y })
+      return e
+    }
+    if (line.length > 2) {
+      const a = pastEdge(line[0], line[1]), b = pastEdge(line.at(-1), line.at(-2))
+      if (a) line.unshift(a)
+      if (b) line.push(b)
+    }
     // drawn in pieces: a point marked .gap (a road crossing at a T junction) ends one
     const runs = [[]]
     for (const p of line) { runs[runs.length - 1].push(p); if (p.gap) runs.push([]) }
@@ -354,7 +405,8 @@ export function buildRoads(L, scene) {
         const open = S.map(p => joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, r.id, 1.5) || nearRamp(L, p.x + p.rx * o, p.z + p.rz * o))
         for (let k = 0; k < S.length; k += 3) {
           const p = S[k]
-          if (!open[k]) posts.push({ x: p.x + p.rx * o, y: p.y - .3, z: p.z + p.rz * o, sx: .2, sy: 1.3, sz: .2 })
+          const x = p.x + p.rx * o, z = p.z + p.rz * o
+          if (!open[k] && x > BOARD.x0 + .2 && x < BOARD.x1 - .2 && z > BOARD.z0 + .2 && z < BOARD.z1 - .2) posts.push({ x, y: p.y - .3, z, sx: .2, sy: 1.3, sz: .2 })
         }
         for (const [k, j] of runsOf(0, S.length, k => !open[k])) {
           if (j - k > 1) group.add(new THREE.Mesh(extrude(S.slice(k, j), [[side * (r.w / 2 + .45), .7], [side * (r.w / 2 + .45), 1.05]], 10), railMat))
@@ -362,7 +414,7 @@ export function buildRoads(L, scene) {
       }
       group.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: .5, roughness: .4 }), posts, { shadow: false }))
     }
-    out[r.id] = line
+    out[r.id] = base
   }
   // junction mouths: the asphalt in the rounded corners (a little under the roads that meet there), with the edge
   // lines painted round them
@@ -395,6 +447,7 @@ export function buildRoads(L, scene) {
   const haxLines = [own.r12.white.mesh(), own.r12.yellow.mesh()]
   for (const m of haxLines) m.visible = false
   group.add(white.mesh(), yellow.mesh(), ...Object.values(own).flatMap(o => [o.white.mesh(), o.yellow.mesh()]))
+  trimToBoard(group)
   scene.add(group)
 
   // where a road is cut off (Borgnäsvägen for the airport, the road into Hammars when it floods): traffic cones across

@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
-import { DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A } from './land.js'
+import { DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
@@ -323,7 +323,23 @@ export function station(L, rail, site, name, wall) {
 // Kullo åkeri: the blue shed, and its lot to the east (DEPOT_LOT in land.js): a bay for each tanker, which the tankers
 // themselves park in (infra.routes.lastbil, vehicles.js), white lines between the bays, arrows down the aisles, a
 // diesel pump by the way out and a driveway down to the Sköldvik road
-function depot() {
+// asphalt laid over the ground in the depot's frame, from (x0, z0) to (x1, z1) in steps of st: each vertex `lift` over
+// the ground, and the cells on a road left out, so it runs up to the road's edge and never over it
+function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14) {
+  const y0 = L.height(...SITES.depot), nx = Math.ceil((x1 - x0) / st), nz = Math.ceil((z1 - z0) / st), pos = []
+  const v = (i, j) => { const lx = lerp(x0, x1, i / nx), lz = lerp(z0, z1, j / nz); return [lx, L.height(...depotAt(lx, lz)) + lift - y0, lz] }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    if (L.roadD(...depotAt(lerp(x0, x1, (i + .5) / nx), lerp(z0, z1, (j + .5) / nz))) < .4) continue
+    const a = v(i, j), b = v(i, j + 1), c = v(i + 1, j), d = v(i + 1, j + 1)
+    pos.push(...a, ...b, ...c, ...c, ...b, ...d)
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.computeVertexNormals()
+  return part(geo, color)
+}
+
+function depot(L) {
   const g = new THREE.Group(), D = DEPOT_LOT, [x0, x1, z0, z1] = D.slab, ASPH = 0x55595b, LINE = 0xeeeeee
   const bx = (D.x[0] + D.x[1]) / 2, bl = D.x[1] - D.x[0]
   // an arrow painted on the asphalt at (x, z), pointing along a (rotation.y)
@@ -335,11 +351,11 @@ function depot() {
   g.add(mesh(merge([
     part(box(26, 8, 15), 0x2f6fb3), part(gable(26, 15, 2.4, .4), 0x5d6468, { y: 8 }),
     ...[-8, 0, 8].map(x => part(box(6, 5.6, .2), 0x9aa3a8, { x, y: 0, z: 7.55 })),
-    // the forecourt in front of the doors, and the lot (deep at its edges, where the ground falls away round the pad)
-    part(box(30, .2, 12), ASPH, { y: 0, z: 13 }),
-    part(box(x1 - x0, 1.4, z1 - z0), ASPH, { x: (x0 + x1) / 2, y: -1.2, z: (z0 + z1) / 2 }),
-    // the driveway down to the road, between the way in and the way out
-    part(box(D.out - D.rear + 7, 1.6, 8), ASPH, { x: (D.rear + D.out) / 2, y: -1.45, z: z1 + 3.5 }),
+    // the lot (on its pad, level with the shed), the forecourt in front of the doors and the driveway down to the road:
+    // all laid on the ground as it is (it rises towards the Kullo ramps), up to the roads' edges
+    drape(L, D.slab, ASPH, 1, .2),
+    drape(L, [-13, x0 + .5, 7.4, 19], ASPH, 1),
+    drape(L, [D.rear - 3.5, D.out + 3.5, z1 - .5, z1 + 9], ASPH),
     // the bays: lines between them, and a stop line at each end
     ...Array.from({ length: D.bays + 1 }, (_, k) => part(box(bl, .05, .2), LINE, { x: bx, y: .21, z: D.z0 + D.w / 2 - k * D.w })),
     ...D.x.map(x => part(box(.2, .05, D.bays * D.w), LINE, { x, y: .21, z: D.z0 + D.w / 2 - D.bays * D.w / 2 })),
@@ -725,7 +741,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   scene.add(kst.group)
 
   // one-off sites
-  const depotObj = at(depot(), ...SITES.depot, DEPOT_A); depotObj.visible = false
+  const depotObj = at(depot(L), ...SITES.depot, DEPOT_A); depotObj.visible = false
   const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
   // both of Tolkis's pitches in one group, so they hover and pick as one place
   const footballObj = new THREE.Group(), pitches = SITES.football.map(([x, z], i) => {

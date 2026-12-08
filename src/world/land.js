@@ -48,7 +48,7 @@ export const SITES = {
 // rear aisle (x = rear), pulls forward into its bay, and leaves by the front aisle (front), back along the south one
 // (z = south) and out at x = out. slab: the asphalt [x0, x1, z0, z1]
 export const DEPOT_A = -.4
-export const DEPOT_LOT = { bays: 14, w: 3.6, z0: 18.1, x: [19.5, 31.5], rear: 15.5, front: 35.5, south: 23.5, out: 20.5, slab: [12, 39.5, -31.5, 27] }
+export const DEPOT_LOT = { bays: 14, w: 3.6, z0: 18.1, x: [19.5, 31.5], rear: 15.5, front: 35.5, south: 23.5, out: 20.5, slab: [12, 39.5, -31.5, 26.5] }
 export const depotAt = (lx, lz) => {
   const [x, z] = SITES.depot, c = Math.cos(DEPOT_A), s = Math.sin(DEPOT_A)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
@@ -379,7 +379,10 @@ export function buildLand(M = MAIN) {
   // where the bridge spans what it crosses.
   // capY: the lowest of the roads over the cell (each road's height at its point nearest the cell; bridges included): the
   // ground under a road's footprint stays below it whichever road is nearest (an arm running in beside a higher one)
-  const topE = field(1e9), topY = field(1e9), topEmb = field(0), capY = field(1e9)
+  // bankY: how high the ground may stand beside the roads: a road's surface plus half the distance out from its edge, for
+  // the first few units, whichever road it is (height(): the terrain's 2.5-unit triangles would otherwise run from a high
+  // bank, a higher road's embankment beside a lower road, across the lower road's edge above the asphalt)
+  const topE = field(1e9), topY = field(1e9), topEmb = field(0), capY = field(1e9), bankY = field(1e9)
   for (const r of roads) {
     const rad = r.w / 2 + 11, rc = Math.ceil(rad / G), l = r.line, near = new Map() // cell -> [distance, y] of this road's nearest point
     for (let s = 1; s < l.length; s++) {
@@ -395,6 +398,7 @@ export function buildLand(M = MAIN) {
           const e = Math.hypot(X0 + i * G - x, Z0 + j * G - z) - r.w / 2, k = j * GX + i
           if (e < 2 && !(near.get(k)?.[0] <= e)) near.set(k, [e, y])
           if (!up && e < rad - r.w / 2 && e < topE[k]) { topE[k] = e; topY[k] = y; topEmb[k] = emb ? 1 : 0 }
+          if (!up && e < 7) bankY[k] = Math.min(bankY[k], y - .28 + .5 * Math.max(0, e))
         }
       }
     }
@@ -425,6 +429,19 @@ export function buildLand(M = MAIN) {
       y += topY[k] * wk; e += topE[k] * wk; emb += topEmb[k] * wk; w += wk
     }
     return w ? [y / w, e / w, emb / w] : null
+  }
+  // the most the ground may stand beside the roads at (x, z) (bankY), interpolated between the cells that have it
+  const roadBank = (x, z) => {
+    const fx = (x - X0) / G, fz = (z - Z0) / G, i = Math.floor(fx), j = Math.floor(fz)
+    if (i < 0 || j < 0 || i >= GX - 1 || j >= GZ - 1) return 1e9
+    let y = 0, w = 0
+    for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const k = (j + dj) * GX + i + di
+      if (bankY[k] > 1e8) return 1e9
+      const wk = (di ? fx - i : 1 - fx + i) * (dj ? fz - j : 1 - fz + j) + 1e-4
+      y += bankY[k] * wk; w += wk
+    }
+    return y / w
   }
   // the lowest road over (x, z), interpolated between the cells that have one
   const roadCap = (x, z) => {
@@ -468,6 +485,9 @@ export function buildLand(M = MAIN) {
       }
     }
     if (re < 6) h = Math.min(h, roadCap(x, z) - .28)
+    // and beside any road the ground climbs no steeper than 1 in 2 for the first few units (bankY), so it never pokes up
+    // through a lower road's edge under a viaduct or beside a higher road's embankment
+    if (re < 7) h = Math.min(h, roadBank(x, z))
     return h
   }
   const isWater = (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6
