@@ -175,6 +175,20 @@ export function laxfest(S) {
   if (councilOn(S)) addMood(S, LAX_MOOD); else S.ang = Math.max(0, S.ang - LAX_ANG)
   return true
 }
+// Kreppelby's night cruise (cruise): once the first tower stands, the metropolis's youth cruise Jackarbyvägen at night in
+// old American cars, and the villagers come to look. At most every CRUISE_EVERY seconds, for cruiseCost: anger CRUISE_ANG
+// lower, or every councillor CRUISE_MOOD happier after the election.
+export const CRUISE_EVERY = 240, CRUISE_ANG = 35, CRUISE_MOOD = 8
+export const cruiseCost = S => Math.ceil(1500 * 1.6 ** S.cruises)
+export const cruiseOpen = S => krepBuilt(S) >= 1 && !S.gemOn && !S.jailed
+export const cruiseReady = S => cruiseOpen(S) && S.cruiseT <= 0 && (councilOn(S) ? S.cm.some(m => m < 100) : S.ang > 0)
+export function cruise(S) {
+  const c = cruiseCost(S)
+  if (!cruiseReady(S) || S.money < c) return false
+  S.money -= c; S.cruises++; S.cruiseT = CRUISE_EVERY
+  if (councilOn(S)) addMood(S, CRUISE_MOOD); else S.ang = Math.max(0, S.ang - CRUISE_ANG)
+  return true
+}
 export function toggleStrom(S) { if (!S.done.p_strom || S.gemOn || S.jailed) return false; S.strom = !stromOn(S); return true }
 export const flooded = S => S.route === 'googol' && S.own.dc >= FLOOD_DC
 const SUSP_DECAY = 0.04 // per second
@@ -195,7 +209,9 @@ export const fresh = () => ({
   susp: 0, ads: 0, exposed: 0, jailed: false, closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
-  jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, dumpT: 0,
+  jokIdx: [], jokBust: false, jokHad: false, dumpBuys: 0, // dumpBuys: dump trucks bought, for Jokerit's one sticker (see JOK_BY)
+  jokTrip: JOK_TRIP, dumpT: 0,
+  cruises: 0, cruiseT: 0, // Kreppelby's night cruises held, and seconds until the next one can be (see cruise)
   lax: 0, laxFests: 0, // salmon up the fish ladder, and Laxfests held (see laxfest)
   benkkuT: 0, benkkuFall: 0, benkkuDown: false, // the statue in Vårberga (see benkkuStep)
   gravel: { offer: null, job: null, next: 60, jobs: 0, broke: 0 }, // gravel orders (see gravelStep) // Jokerit's dump trucks (see jokeritStep)
@@ -395,6 +411,7 @@ export function tick(S, dt) {
   S.t += dt
   if (S.gemOn) { earnGem(S, gemRate(S) * dt); return }
   earn(S, rate(S) * dt)
+  if (S.cruiseT > 0) S.cruiseT -= dt
   if (S.own.dumper) { S.dumpT += dt; if (S.done.p_biltema && S.dumpT >= DUMP_SHIFT + DUMP_BREAK) S.dumpT = 0 }
   S.infl += (lobbyRate(S) + stromRate(S)) * dt
   if (stromOn(S)) S.lax += LAX_RATE * dt
@@ -435,8 +452,11 @@ export function buy(S, id) {
   if (id === 'dc') S.infl -= dcInfl(S)
   else S.money -= buildCost(S, id)
   S.own[id]++; addAnger(S, B[id].ang, id)
-  // now and then the new dump truck turns out to be sponsored by Jokerit (S.jokIdx: which of them, by purchase order)
-  if (id === 'dumper' && !S.jokBust && S.jokIdx.length < JOK_MAX && S.own.dumper <= JOK_SHOWN && Math.random() < JOK_CHANCE) S.jokIdx.push(S.own.dumper - 1)
+  // one of the first JOK_BY dump trucks turns out to be sponsored by Jokerit, and only one ever (S.jokIdx: which, by
+  // purchase order): JOK_STEP chance on the first, then JOK_STEP more on each one bought without it
+  if (id === 'dumper' && !S.jokHad && ++S.dumpBuys <= JOK_BY && S.own.dumper <= JOK_SHOWN && Math.random() < JOK_STEP * S.dumpBuys) {
+    S.jokIdx.push(S.own.dumper - 1); S.jokHad = true
+  }
   return true
 }
 // excavators a project still lacks (0 when it has enough or needs none)
@@ -522,13 +542,14 @@ export function dinner(S) {
   return true
 }
 // ---------- Jokerit ----------
-// A dump truck has a JOK_CHANCE of coming with Jokerit's sticker (at most JOK_MAX of them, and only among the
-// JOK_SHOWN the map draws). Every JOK_TRIP seconds each Jokerit truck has a JOK_CRASH chance that Pedro sabotages it:
+// One of the first JOK_BY dump trucks bought comes with Jokerit's sticker: JOK_STEP chance on the first, 2 × JOK_STEP
+// on the second, and so on, so the JOK_BY-th is certain; after it no more (S.jokHad), and only among the JOK_SHOWN the
+// map draws. Every JOK_TRIP seconds each Jokerit truck has a JOK_CRASH chance that Pedro sabotages it:
 // the truck is destroyed (one dump truck fewer) and JOK_INFL influence is lost while the police ask around. It is too
 // much for the club: Jokerit goes bankrupt, Borgåbladet prints it and everyone cheers up (villagers' anger before the
 // election, the council's mood after it). From then on there are no Jokerit trucks: the ones left get IFK's sticker
 // when they are next back at the yard, and Pedro has nothing left to sabotage.
-export const JOK_CHANCE = 0.25, JOK_MAX = 2, JOK_SHOWN = 8, JOK_TRIP = 40, JOK_CRASH = 0.2
+export const JOK_STEP = 0.1, JOK_BY = 10, JOK_SHOWN = 10, JOK_TRIP = 40, JOK_CRASH = 0.2
 export const JOK_INFL = 5, JOK_JOY_ANG = 35, JOK_JOY_MOOD = 30
 // what happens each tick; returns { crash: { truck, infl } } when Pedro sabotages a Jokerit truck (main.js and the map)
 export function jokeritStep(S, dt) {

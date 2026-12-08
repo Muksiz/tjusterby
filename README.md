@@ -11,7 +11,9 @@ Jokerit, which cheers everyone up a lot, and after that every truck drives for I
 minutes and stop working without it: open Biltema at Kungsporten and they take a minute's break there every five. Now and then a village orders gravel. Hax pays
 best, but its road is all potholes: a truck that breaks its axle there is scrap, until you pay to have the road paved. On Östbanan you can also pay for the fish ladder at Strömsberg's power station in Saxby: while you keep
 paying its upkeep, the council remembers, and influence trickles in by itself, and the salmon come back up Borgå å to a Laxfest in Saxby. On Googol you can dam the river
-instead: cheaper data centres, dead salmon and a protest in Saxby. Partway down either road comes the municipal election, and after it the villagers
+instead: cheaper data centres, dead salmon and a protest in Saxby. Once Kreppelby has a tower, a night cruise every few minutes
+turns the night dark and sends a chain of old American cars with flashing ambers down Jackarbyvägen, with synth covers
+of Grieg and Beethoven on the radio, and calms the village (or the council) for a price. Partway down either road comes the municipal election, and after it the villagers
 have no say for four years: their anger is gone, and what used to anger them now sours the council's
 mood instead. Each of the five councillors has a mood and a quirk of their own: Bengt loves envelopes,
 Pirjo lobster, Ulf trains (and hates data centres), Rauno brags about every envelope, and Greta takes

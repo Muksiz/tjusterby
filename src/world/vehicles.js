@@ -202,6 +202,30 @@ export const carGeo = merge([
 ])
 const carLamps = lamps(2.12, -2.12, .65, .7)
 
+// Kreppelby's night cruise: long, low American cars from the fifties, two-tone, fins, chrome and whitewalls. Drawn
+// instanced (vehicles.cruise), so the paint is in three geometries: body and roof (white, tinted per car) and the rest
+const WHITEWALL = 0xe8e6e0, W = 0xffffff
+const cruiserBody = merge([
+  part(box(5.4, .7, 2.05), W, { y: .62 }),
+  part(box(1.6, .32, 2.02), W, { x: 1.95, y: 1.06 }), // the bonnet
+  ...[1, -1].map(sd => part(box(1.3, .42, .12), W, { x: -2.15, y: 1.15, z: sd * .92, rz: -.28 })), // the fins
+])
+const cruiserRoof = merge([part(box(2.2, .66, 1.86), W, { x: -.45, y: 1.3 }), part(box(2.24, .1, 1.9), W, { x: -.45, y: 1.66 })])
+const cruiserRest = merge([
+  part(box(2.26, .42, 1.88), GLASS, { x: -.45, y: 1.24 }),
+  ...[1, -1].map(sd => part(box(4.4, .1, .04), CHROME, { x: 0, y: .78, z: sd * 1.04 })), // a chrome strip down each side
+  part(box(.22, .26, 2.16), CHROME, { x: 2.76, y: .42 }), part(box(.22, .26, 2.16), CHROME, { x: -2.76, y: .42 }),
+  part(box(.06, .3, 1.3), 0x9aa0a4, { x: 2.72, y: .8 }), // the grille
+  ...wheels([1.65, -1.6], .9, .4, .32),
+  ...[1.65, -1.6].flatMap(x => [1, -1].map(sd => part(cyl(.26, .26, .04, 12).rotateX(Math.PI / 2), WHITEWALL, { x, y: .4, z: sd * 1.07 }))),
+])
+const CRUISER_PAINT = [[0xc8312a, 0xf4f4f2], [0x6cc0cc, 0xf4f4f2], [0xe8a8c4, 0xf4f4f2], [0x1d1f21, 0xc8312a], [0xf2d14a, 0x1d1f21],
+  [0x3a7a5a, 0xf4f4f2], [0xf4f4f2, 0x2f6fb3], [0x7a2f5a, 0xf4f4f2], [0x2f4f8a, 0x9fd3ea], [0xe07a2a, 0xf4f4f2]]
+const cruiserLamps = lamps(2.72, -2.84, .72, .78)
+// the amber flashers at the four corners (where the glow sprites go, too)
+const AMBER_AT = [[2.68, .8, .9], [2.68, .8, -.9], [-2.8, .95, .9], [-2.8, .95, -.9]]
+const cruiserAmber = merge(AMBER_AT.map(([x, y, z]) => part(box(.18, .2, .3), W, { x, y, z })))
+
 // lift a centred x-axis piece more towards -x: 0 at x = +half, `lift` at x = -half
 function shearUp(g, half, lift) {
   const p = g.attributes.position
@@ -493,7 +517,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   let jokBust = false
   const WRECK = 14, wrecks = []
   const dumpers = infra.routes.dumpers ? roam('dumper', infra.routes.dumpers, () => MODELS.dumper(), {
-    speed: 20, dwell: 5, wb: 6, max: 8, coffee: infra.routes.coffee,
+    speed: 20, dwell: 5, wb: 6, max: 10, coffee: infra.routes.coffee,
     // back at the yard: Jokerit's sticker comes off once the club is gone
     onHome(v) { if (jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
   }) : idle('dumper')
@@ -520,7 +544,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const fire = emit.add({ x, y: y + 3, z, rate: 10, size: 2, grow: 3, life: .9, color: 0xff9a3a, rise: 6, drift: 1, alpha: .9, bright: true, on: true })
     const smoke = emit.add({ x, y: y + 4, z, rate: 6, size: 3, grow: 12, life: 3.5, color: 0x3a3532, rise: 5, drift: 2, alpha: .6, on: true })
     wrecks.push({ o, fire, smoke, t: 0 })
-    return o.position
+    return o
   }
   const updateWrecks = dt => {
     for (let k = wrecks.length - 1; k >= 0; k--) {
@@ -783,7 +807,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
 
   // ----- the gravel run to Hax (go): one dump truck out along routes.hax and back in `dur` seconds, bouncing on the
-  // unpaved Hax road; break(): it breaks down where it is, smokes, and is towed away (hidden) after BROKEN seconds
+  // unpaved Hax road (obj: the truck); break(): it breaks down where it is (returns its position), smokes, and is towed away (hidden) after BROKEN seconds
   const BROKEN = 20
   const hx = { obj: null, P: infra.routes.hax, t0: 0, dur: 0, broke: 0, smoke: null, paved: false }
   // where it breaks down: well along the Hax road itself, whatever the clock says
@@ -831,13 +855,89 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     },
   }
 
+  // ----- Kreppelby's night cruise (go): a long chain of old cars nose to tail round routes.cruise for `dur` seconds,
+  // amber flashers going, taking over Jackarbyvägen; some sit low and hop on their springs. Drawn as instanced meshes;
+  // each car is an invisible box (kind 'cruise') that picking and following use, posed on the path, and the instances
+  // copy its matrix. The flashers are glow sprites too, so they read from far away. Built on the first cruise.
+  const CRUISE_GAP = 10, CRUISE_V = 7
+  const cr = { P: infra.routes.cruise, list: [], t0: 0, dur: 0, meshes: [], glow: null, amber: null }
+  const cruiseBuild = () => {
+    const N = Math.floor(cr.P.lap / CRUISE_GAP)
+    const proxyGeo = new THREE.BoxGeometry(5.6, 1.8, 2.2).translate(0, .9, 0), proxyMat = new THREE.MeshBasicMaterial({ visible: false })
+    for (let i = 0; i < N; i++) {
+      const o = new THREE.Mesh(proxyGeo, proxyMat); o.rotation.order = 'YZX'
+      o.userData.kind = 'cruise'; o.visible = false
+      root.add(o); all.push(o); cr.list.push(o)
+    }
+    cr.amber = [0, 1].map(() => new THREE.MeshStandardMaterial({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 0, roughness: .4 }))
+    const inst = (geo, mat, n, shadow) => {
+      const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.castShadow = shadow; m.visible = false
+      root.add(m); cr.meshes.push(m); return m
+    }
+    const body = inst(cruiserBody, MAT.vcShiny, N, true), roof = inst(cruiserRoof, MAT.vcShiny, N, true)
+    const c = new THREE.Color()
+    for (let i = 0; i < N; i++) {
+      const [b, r] = CRUISER_PAINT[(i * 7) % CRUISER_PAINT.length]
+      body.setColorAt(i, c.set(b)); roof.setColorAt(i, c.set(r))
+    }
+    cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N), inst(cruiserLamps.rear, MAT.red, N),
+      // the flashers: every other car on the other beat
+      inst(cruiserAmber, cr.amber[0], Math.ceil(N / 2)), inst(cruiserAmber, cr.amber[1], Math.floor(N / 2))]
+    // the glow: four sprites a car, additive, in two sets that blink in turn
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64
+    const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+    gr.addColorStop(0, 'rgba(255,200,90,1)'); gr.addColorStop(.2, 'rgba(255,140,10,.85)'); gr.addColorStop(1, 'rgba(255,110,0,0)')
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64)
+    const tex = new THREE.CanvasTexture(cv)
+    cr.glow = [0, 1].map(k => {
+      const n = (k ? Math.floor(N / 2) : Math.ceil(N / 2)) * AMBER_AT.length
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
+      const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, size: 5.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }))
+      pts.frustumCulled = false; pts.visible = false; pts.userData.noSnow = true; root.add(pts); cr.meshes.push(pts)
+      return pts
+    })
+  }
+  const _v = new THREE.Vector3()
+  const cruise = {
+    list: cr.list,
+    go(dur) {
+      if (!cr.P) return
+      if (!cr.list.length) cruiseBuild()
+      cr.t0 = performance.now() / 1000; cr.dur = dur
+      for (const o of [...cr.list, ...cr.meshes]) o.visible = true
+    },
+    get on() { return cr.dur > 0 },
+    update(t, still) {
+      if (!cr.dur) return
+      const tt = performance.now() / 1000 - cr.t0
+      if (tt >= cr.dur) { cr.dur = 0; for (const o of [...cr.list, ...cr.meshes]) o.visible = false; return }
+      const N = cr.list.length, [body, roof, rest, lf, lr, a0, a1] = cr.parts, gp = cr.glow.map(g => g.geometry.attributes.position)
+      cr.list.forEach((o, i) => {
+        // the second lap of the doubled ring: room for the wheelbase on both sides (see routes.cruise)
+        const s = 6 + ((i / N) * cr.P.lap + (still ? 0 : CRUISE_V * tt)) % cr.P.lap
+        poseOnPath(o, cr.P, s, 0, 3.3, 1)
+        if (i % 4 === 1 && !still) { const h = Math.max(0, Math.sin(t * 5 + i)); o.position.y += h * .45; o.rotation.z += h * .06 }
+        o.updateMatrix()
+        for (const m of [body, roof, rest, lf, lr]) m.setMatrixAt(i, o.matrix)
+        const k = i % 2, j = i >> 1
+        ;(k ? a1 : a0).setMatrixAt(j, o.matrix)
+        AMBER_AT.forEach(([x, y, z], q) => { _v.set(x, y, z).applyMatrix4(o.matrix); gp[k].setXYZ(j * AMBER_AT.length + q, _v.x, _v.y, _v.z) })
+      })
+      for (const m of cr.parts) m.instanceMatrix.needsUpdate = true
+      for (const a of gp) a.needsUpdate = true
+      // hazard flashers, about 1.5 a second, the two sets in turn
+      const on = still ? 1 : (Math.sin(tt * 9.4) > 0 ? 1 : 0)
+      ;[on, still ? 1 : 1 - on].forEach((v, k) => { cr.amber[k].emissiveIntensity = v * 4; cr.glow[k].material.opacity = v * .95 })
+    },
+  }
+
   return {
-    all, trucks, buses, dumpers, hax, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
+    all, trucks, buses, dumpers, hax, cruise, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic (unseen: see updateCars)
     update(t, dt, still, blockedAt = null, night = 0, unseen = null) {
       blocked = blockedAt; calm = still
-      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(still ? 0 : t, lerp(1, .3, night), still, unseen); planeFleet.update(t, still)
     },
     // the E18 blockade: { x, z } while it stands, null when the road is open

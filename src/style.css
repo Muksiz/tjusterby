@@ -179,6 +179,11 @@ h1,h2,p{margin:0}
 .follow{text-align:center;max-width:min(560px, calc(100% - 140px))}
 .follow small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--gtext);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .follow small[hidden]{display:none}
+/* the arrows that step through the types of vehicle to follow */
+.follow .farr{pointer-events:auto;background:none;border:0;color:var(--text);font:inherit;font-size:20px;line-height:1;padding:0 8px;cursor:pointer;vertical-align:-1px;border-radius:999px}
+.follow .farr:hover{color:var(--gold);background:rgb(var(--hi) / .07)}
+.follow .farr:focus-visible{outline:2px solid var(--gold)}
+#followt[hidden]{display:none}
 .nbtn{background:var(--env);color:#2b1d05;border:0;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
 .nbtn{margin-left:6px;padding:2px 10px}
 .hint{position:absolute;top:14px;left:14px;font-size:13px;color:var(--gtext);background:var(--glass);border-radius:8px;padding:4px 9px;pointer-events:none;max-width:calc(100% - 90px)}
@@ -421,7 +426,8 @@ body.gem .news li:first-child{font-size:14px}
 .sl output{text-align:right;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mut)}
 .snote{font-size:13px;color:var(--mut);margin-top:6px;line-height:1.4}
 .snote:empty{display:none}
-.segs{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;background:rgb(var(--hi) / .04)}
+.segs{display:grid;grid-template-columns:repeat(var(--n, 3),1fr);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;background:rgb(var(--hi) / .04)}
+.segs.two{--n:2}
 .segs label{position:relative;display:grid;place-items:center;min-height:38px;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;color:var(--mut)}
 .segs label:hover{color:var(--text)}
 .segs input{position:absolute;opacity:0;pointer-events:none}
