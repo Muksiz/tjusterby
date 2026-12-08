@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { AIR, KREPPELBY } from '../data.js'
 import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
 import { buildLand, SITES, DC_SPOTS, TJ } from './land.js'
+import { buildListener } from './listen.js'
 import { buildTerrain } from './terrain.js'
 import { planTrees, buildTrees, buildBoats, buildGulls, wind } from './nature.js'
 import { buildTowns, buildBales, windowMats } from './towns.js'
@@ -80,6 +81,7 @@ export async function createWorld(container, hooks, opts = {}) {
   await step()
   const L = buildLand()
   const plan = planTrees(L)
+  const listen = buildListener(L, plan.trees)
   progress('Målar åkrarna…')
   await step()
   const terrain = buildTerrain(L, scene, { clusters: plan.clusters }, { low: quality === 'low' })
@@ -478,6 +480,21 @@ export async function createWorld(container, hooks, opts = {}) {
     setNight(on) { todTo = on ? NIGHT_T : DAY_T },
     setWinter(on) { winter.set(on) },
     setTheme,
+    // graphics quality: resolution and shadows change now; terrain detail, snowfall and stars only on the next load
+    setQuality(q) {
+      const hi = q === 'high', s = hi ? 4096 : 2048
+      renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1))
+      resize()
+      stars.material.size = 3.2 * renderer.getPixelRatio()
+      if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null }
+    },
+    // what the camera hears (listen.js), with the eased night and winter so the sound crossfades with the light
+    hear(dc) {
+      const r = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), l = Math.hypot(r.x, r.z) || 1, p = camera.position
+      const out = listen(controls.target.x, controls.target.z, p.distanceTo(controls.target), r.x / l, r.z / l, [p.x, p.y, p.z], dc)
+      out.night = night; out.winter = winterK
+      return out
+    },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
     setTimeOfDay(v) { tod = todTo = v },

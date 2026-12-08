@@ -13,10 +13,7 @@
   <aside class="panel">
     <header class="head">
       <h1 id="title">Tjusterby Tycoon</h1>
-      <div class="hbtns">
-        <button id="restart" class="link" type="button">Börja om</button>
-        <button id="vset" class="hset" type="button" aria-label="Inställningar" title="Inställningar" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.3 2.5h3.4l.5 2.6 1.6.9 2.5-.9 1.7 2.9-2 1.7v1.8l2 1.7-1.7 2.9-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9-1.7-2.9 2-1.7v-1.8l-2-1.7 1.7-2.9 2.5.9 1.6-.9zM12 8.8a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4z" fill="currentColor"/></svg></button>
-      </div>
+      <button id="vset" class="hset" type="button" aria-label="Inställningar" title="Inställningar" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.3 2.5h3.4l.5 2.6 1.6.9 2.5-.9 1.7 2.9-2 1.7v1.8l2 1.7-1.7 2.9-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9-1.7-2.9 2-1.7v-1.8l-2-1.7 1.7-2.9 2.5.9 1.6-.9zM12 8.8a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4z" fill="currentColor"/></svg></button>
     </header>
     <div class="goal" id="goal" aria-label="Vägen till flygplatsen"></div>
     <p class="nextstep" id="nextstep" hidden></p>
@@ -112,6 +109,28 @@
       <label class="th"><input type="radio" name="theme" value="green"><span class="sw green" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><span><b>Tallgrön</b><small>Det gröna modellbordet. Originalet.</small></span></label>
       <label class="th"><input type="radio" name="theme" value="light"><span class="sw light" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><span><b>Ljust</b><small>Ljus panel och ljust bord. Lättläst i solsken.</small></span></label>
       <label class="th"><input type="radio" name="theme" value="oled"><span class="sw oled" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><span><b>OLED</b><small>Helsvart bakgrund. Sparar batteri på OLED-skärmar.</small></span></label>
+    </fieldset>
+    <fieldset class="vols">
+      <legend>Ljud</legend>
+      <label class="sl"><span>Huvudvolym</span><input type="range" name="master" min="0" max="100" step="1"><output></output></label>
+      <label class="sl"><span>Effekter</span><input type="range" name="sfx" min="0" max="100" step="1"><output></output></label>
+      <label class="sl"><span>Omgivning</span><input type="range" name="amb" min="0" max="100" step="1"><output></output></label>
+      <p class="snote">Omgivningen hörs där du tittar. Zooma in mot havet, skogen, E18 eller ett datacenter.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Grafik</legend>
+      <div class="segs">
+        <label><input type="radio" name="quality" value="auto"><span>Automatisk</span></label>
+        <label><input type="radio" name="quality" value="low"><span>Låg</span></label>
+        <label><input type="radio" name="quality" value="high"><span>Hög</span></label>
+      </div>
+      <p class="snote" id="qnote"></p>
+      <button class="sbtn plain" id="reload" type="button" hidden>Ladda om kartan nu</button>
+    </fieldset>
+    <fieldset>
+      <legend>Spelet</legend>
+      <button class="sbtn danger" id="restart" type="button">Börja om från början</button>
+      <p class="snote">Allt du har byggt och alla pengar försvinner. Inställningarna sparas.</p>
     </fieldset>
   </form>
 </dialog>

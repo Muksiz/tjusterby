@@ -1,9 +1,15 @@
 // Sound: everything is synthesised with the Web Audio API (no audio files, no external requests).
-// sfx(name) plays an effect; ambient(state) is called by the game loop and now and then lets a gull cry,
-// an owl hoot or a train sound its horn, and keeps the data centres humming. Nothing plays until the
-// player has clicked or pressed a key (browsers require that), and nothing at all while muted.
-let ctx = null, master = null, noiseBuf = null, on = true
-let hum = null, sea = null
+// sfx(name) plays an effect. ambient(state, dt) is called by the game loop with what the camera hears
+// (world/listen.js): beds of sea, leaves, crickets, road and data-centre hum that never start or stop, only
+// glide up and down, and buses that gulls, birdsong, owls and passing cars play into, which glide the same
+// way. So moving the camera crossfades the soundscape. Three volumes (master, effects, ambience) come from
+// the settings. Nothing plays until the player has clicked or pressed a key (browsers require that), and
+// nothing at all while muted.
+let ctx = null, master = null, sfxBus = null, ambBus = null, noiseBuf = null, brownBuf = null, on = true
+const vol = { master: 1, sfx: 1, amb: 1 }
+const MASTER = .55
+// sliders are linear, ears are not
+const curve = v => v * v
 const now = () => ctx.currentTime
 
 function init() {
@@ -12,14 +18,19 @@ function init() {
   if (!AC) return false
   ctx = new AC()
   master = ctx.createGain()
-  master.gain.value = on ? .55 : 0
+  master.gain.value = on ? MASTER * curve(vol.master) : 0
   // a gentle limiter so stacked effects never clip
   const comp = ctx.createDynamicsCompressor()
   comp.threshold.value = -14; comp.ratio.value = 6
   master.connect(comp).connect(ctx.destination)
-  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
-  const d = noiseBuf.getChannelData(0)
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  sfxBus = ctx.createGain(); sfxBus.gain.value = curve(vol.sfx); sfxBus.connect(master)
+  ambBus = ctx.createGain(); ambBus.gain.value = curve(vol.amb); ambBus.connect(master)
+  // white noise, and brown noise (white, integrated) for the deep rumbles; long enough not to be heard looping
+  const n = ctx.sampleRate * 7
+  noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate); brownBuf = ctx.createBuffer(1, n, ctx.sampleRate)
+  const d = noiseBuf.getChannelData(0), b = brownBuf.getChannelData(0)
+  let y = 0
+  for (let i = 0; i < n; i++) { d[i] = Math.random() * 2 - 1; y = (y + .02 * d[i]) / 1.02; b[i] = y * 3.5 }
   return true
 }
 // the first click or key press unlocks audio
@@ -31,8 +42,16 @@ document.addEventListener('visibilitychange', () => { if (!ctx) return; if (docu
 export function setSound(v) {
   on = !!v
   if (!ctx) return
-  master.gain.setTargetAtTime(on ? .55 : 0, now(), .05)
+  master.gain.setTargetAtTime(on ? MASTER * curve(vol.master) : 0, now(), .05)
   if (on && ctx.state === 'suspended' && !document.hidden) ctx.resume()
+}
+// v: any of { master, sfx, amb }, each 0 to 1
+export function setVolume(v) {
+  Object.assign(vol, v)
+  if (!ctx) return
+  master.gain.setTargetAtTime(on ? MASTER * curve(vol.master) : 0, now(), .05)
+  sfxBus.gain.setTargetAtTime(curve(vol.sfx), now(), .05)
+  ambBus.gain.setTargetAtTime(curve(vol.amb), now(), .05)
 }
 const ready = () => on && ctx && ctx.state === 'running'
 
@@ -42,7 +61,7 @@ function env(g, t, a, peak, d, end = .0001) {
   g.gain.exponentialRampToValueAtTime(peak, t + a)
   g.gain.exponentialRampToValueAtTime(end, t + a + d)
 }
-function tone(freq, { type = 'sine', t = now(), a = .005, d = .3, vol = .3, to = null, glide = d, out = master, detune = 0 } = {}) {
+function tone(freq, { type = 'sine', t = now(), a = .005, d = .3, vol = .3, to = null, glide = d, out = sfxBus, detune = 0 } = {}) {
   const o = ctx.createOscillator(), g = ctx.createGain()
   o.type = type; o.frequency.setValueAtTime(freq, t); o.detune.value = detune
   if (to) o.frequency.exponentialRampToValueAtTime(to, t + glide)
@@ -51,7 +70,7 @@ function tone(freq, { type = 'sine', t = now(), a = .005, d = .3, vol = .3, to =
   o.start(t); o.stop(t + a + d + .05)
   return o
 }
-function noise({ t = now(), a = .005, d = .2, vol = .3, type = 'bandpass', f = 2000, q = 1, to = null, out = master } = {}) {
+function noise({ t = now(), a = .005, d = .2, vol = .3, type = 'bandpass', f = 2000, q = 1, to = null, out = sfxBus } = {}) {
   const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain()
   s.buffer = noiseBuf; s.loop = true
   fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q
@@ -60,7 +79,7 @@ function noise({ t = now(), a = .005, d = .2, vol = .3, type = 'bandpass', f = 2
   s.connect(fl).connect(g).connect(out)
   s.start(t, Math.random()); s.stop(t + a + d + .05)
 }
-function lowpass(f) { const l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = f; l.connect(master); return l }
+function lowpass(f, out = sfxBus) { const l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = f; l.connect(out); return l }
 
 // ---------- effects ----------
 const FX = {
@@ -90,19 +109,10 @@ const FX = {
     for (let i = 0; i < 2; i++) tone(262, { type: 'square', t: t + 1.2 + i * .45, d: .3, vol: .06, out: l })
   },
   // a train horn in the distance
-  train() {
-    const t = now(), l = lowpass(1300);[311, 370, 466].forEach(f => tone(f, { type: 'sawtooth', t, a: .08, d: 1.1, vol: .05, out: l }))
+  train(out = sfxBus) {
+    const t = now(), l = lowpass(1300, out);[311, 370, 466].forEach(f => tone(f, { type: 'sawtooth', t, a: .08, d: 1.1, vol: .05, out: l }))
     ;[311, 370, 466].forEach(f => tone(f * .89, { type: 'sawtooth', t: t + 1.35, a: .06, d: .8, vol: .045, out: l }))
   },
-  gull() {
-    const t = now(), n = 2 + Math.floor(Math.random() * 3), base = 1500 + Math.random() * 400
-    for (let i = 0; i < n; i++) {
-      const s = t + i * (.28 + Math.random() * .1), o = tone(base, { t: s, a: .02, d: .24, vol: .05, to: base * .62, glide: .24 })
-      const lfo = ctx.createOscillator(), lg = ctx.createGain()
-      lfo.frequency.value = 38; lg.gain.value = 70; lfo.connect(lg).connect(o.frequency); lfo.start(s); lfo.stop(s + .3)
-    }
-  },
-  owl() { const t = now(); tone(385, { t, a: .06, d: .35, vol: .06, to: 360 }); tone(385, { t: t + .55, a: .08, d: .7, vol: .07, to: 350 }) },
   // the sea comes in over Hammars
   flood() {
     const t = now()
@@ -127,36 +137,151 @@ const FX = {
 export function sfx(name) { if (ready() && FX[name]) FX[name]() }
 
 // ---------- ambience ----------
-// state: { night, trains, dc, gem, still }, called every tick by the game loop
-let gullIn = 6, owlIn = 20, trainIn = 15
+const rand = (a, b) => a + Math.random() * (b - a)
+function filter(type, f, q = .7) { const l = ctx.createBiquadFilter(); l.type = type; l.frequency.value = f; l.Q.value = q; return l }
+function gain(v) { const g = ctx.createGain(); g.gain.value = v; return g }
+// a looping noise source that never stops
+function loop(buf) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, Math.random() * 6); return s }
+// a slow wobble added to a parameter (around the value the parameter has)
+function wobble(param, rate, depth, type = 'sine') { const o = ctx.createOscillator(), g = gain(depth); o.type = type; o.frequency.value = rate; o.connect(g).connect(param); o.start(); return o }
+// a bed: a gain that starts silent and a stereo pan, into the ambience bus; fill(input) wires its sources
+function bed(fill) {
+  const g = gain(0), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null
+  if (p) g.connect(p).connect(ambBus); else g.connect(ambBus)
+  fill?.(g)
+  return { g, p, v: 0, pan: 0 }
+}
+const panner = (v, out) => { if (!ctx.createStereoPanner) return out; const p = ctx.createStereoPanner(); p.pan.value = v; p.connect(out); return p }
+
+let B = null
+function buildBeds() {
+  B = {
+    // waves: a deep swell and a brighter wash on the shore, each rising and falling on its own slow cycle
+    sea: bed(g => {
+      const swell = gain(.6), wash = gain(.22)
+      wobble(swell.gain, .085, .4); wobble(wash.gain, .13, .2)
+      loop(brownBuf).connect(filter('lowpass', 480)).connect(swell).connect(g)
+      const bp = filter('bandpass', 950, .5); wobble(bp.frequency, .13, 350)
+      loop(noiseBuf).connect(bp).connect(wash).connect(g)
+    }),
+    // wind in the leaves
+    leaves: bed(g => {
+      const bp = filter('bandpass', 2600, .45), k = gain(.5)
+      wobble(bp.frequency, .05, 700); wobble(k.gain, .07, .35)
+      loop(noiseBuf).connect(bp).connect(k).connect(g)
+    }),
+    // crickets in the fields on a summer night: two of them, pulsing, slightly out of step
+    crickets: bed(g => {
+      for (const [f, r, pan] of [[4300, 15.5, -.4], [4720, 17.2, .4]]) {
+        const o = ctx.createOscillator(), chirp = gain(.5), group = gain(.5)
+        o.frequency.value = f; o.start()
+        wobble(chirp.gain, r, .5, 'square'); wobble(group.gain, rand(.6, .9), .5)
+        o.connect(chirp).connect(group).connect(filter('lowpass', 6000)).connect(panner(pan, g))
+      }
+    }),
+    // the E18: a low rumble under the cars that pass (passing cars play into this bus as well)
+    road: bed(g => { loop(brownBuf).connect(filter('lowpass', 200)).connect(gain(.35)).connect(g) }),
+    // a data centre: mains hum and cooling fans; GEM-1 opens the filter into a whine
+    dc: bed(g => {
+      const l = filter('lowpass', 260), a = ctx.createOscillator(), b = ctx.createOscillator()
+      a.type = 'sawtooth'; a.frequency.value = 50; b.type = 'sawtooth'; b.frequency.value = 100.6
+      a.connect(l); b.connect(l); a.start(); b.start(); l.connect(g)
+      const fan = filter('bandpass', 1400, 1.2); loop(noiseBuf).connect(fan).connect(gain(.35)).connect(g)
+      B_dcFilter = l; B_dcFan = fan
+    }),
+    // wind over the whole board: a breath from far away, and a cold wind in winter
+    wind: bed(g => {
+      const lp = filter('lowpass', 650), k = gain(.6)
+      wobble(lp.frequency, .045, 300); wobble(k.gain, .06, .4)
+      loop(noiseBuf).connect(lp).connect(k).connect(g)
+    }),
+    // buses for single calls
+    gulls: bed(), birds: bed(), owls: bed(), horns: bed(),
+  }
+}
+let B_dcFilter = null, B_dcFan = null
+// glide a bed towards a level and a pan; never a jump
+function set(b, v, pan = 0) {
+  const t = now()
+  if (Math.abs(v - b.v) > 1e-4) { b.g.gain.setTargetAtTime(v, t, .7); b.v = v }
+  if (b.p && Math.abs(pan - b.pan) > .01) { b.p.pan.setTargetAtTime(pan, t, .5); b.pan = pan }
+}
+
+// ----- the calls -----
+function gull(out) {
+  const t = now(), n = 2 + Math.floor(Math.random() * 3), base = 1500 + Math.random() * 400, p = panner(rand(-.5, .5), out)
+  for (let i = 0; i < n; i++) {
+    const s = t + i * (.28 + Math.random() * .1), o = tone(base, { t: s, a: .02, d: .24, vol: .05, to: base * .62, glide: .24, out: p })
+    const lfo = ctx.createOscillator(), lg = gain(70)
+    lfo.frequency.value = 38; lfo.connect(lg).connect(o.frequency); lfo.start(s); lfo.stop(s + .3)
+  }
+}
+function owl(out) { const t = now(), p = panner(rand(-.5, .5), out); tone(385, { t, a: .06, d: .35, vol: .06, to: 360, out: p }); tone(385, { t: t + .55, a: .08, d: .7, vol: .07, to: 350, out: p }) }
+// three songbirds: a tit's "ti-tu", a finch's falling trill with a flourish, and a thrush's fluting
+function bird(out) {
+  const t = now() + .02, k = Math.floor(Math.random() * 3), q = rand(.88, 1.12), p = panner(rand(-.6, .6), out)
+  if (k === 0) {
+    const n = 2 + Math.floor(Math.random() * 3)
+    for (let i = 0; i < n; i++) {
+      tone(5200 * q, { t: t + i * .32, a: .01, d: .09, vol: .03, to: 4900 * q, glide: .08, out: p })
+      tone(3600 * q, { t: t + i * .32 + .13, a: .01, d: .11, vol: .026, out: p })
+    }
+  } else if (k === 1) {
+    const n = 8 + Math.floor(Math.random() * 5)
+    for (let i = 0; i < n; i++) { const f = (4800 - i * 120) * q; tone(f, { t: t + i * .075, a: .005, d: .05, vol: .022, to: f * .8, glide: .05, out: p }) }
+    tone(3200 * q, { t: t + n * .075 + .04, a: .01, d: .25, vol: .026, to: 4400 * q, glide: .12, out: p })
+  } else {
+    let s = t
+    for (let i = 0, n = 3 + Math.floor(Math.random() * 3); i < n; i++) {
+      const f = rand(1800, 3200) * q, d = rand(.12, .32)
+      tone(f, { t: s, a: .03, d, vol: .028, to: f * rand(.8, 1.3), glide: d, out: p }); s += d + .05
+    }
+  }
+}
+// a car on the E18: it swells and fades as it passes from one side to the other, its pitch rising and falling
+function car(out) {
+  const t = now(), d = rand(2.2, 4), dir = Math.random() < .5 ? -1 : 1
+  const s = ctx.createBufferSource(), f = filter('bandpass', 350, .8), g = gain(.0001), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null
+  s.buffer = brownBuf; s.loop = true
+  f.frequency.setValueAtTime(320, t); f.frequency.linearRampToValueAtTime(rand(600, 760), t + d * .5); f.frequency.linearRampToValueAtTime(300, t + d)
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(rand(.5, .9), t + d * .5); g.gain.exponentialRampToValueAtTime(.0001, t + d)
+  s.connect(f).connect(g)
+  if (p) { p.pan.setValueAtTime(-.8 * dir, t); p.pan.linearRampToValueAtTime(.8 * dir, t + d); g.connect(p).connect(out) } else g.connect(out)
+  s.start(t, Math.random() * 6); s.stop(t + d + .05)
+}
+
+// state: { night, winter (both 0 to 1, eased), gemK (how much of Tjusterby is paperclips, 0 to 1), gem (GEM-1 is on),
+// trains, scape (what the camera hears, from world.hear: near, sea, forest, field, road, dc and their pans; null without the map) }
+const NOTHING = { near: 0, sea: 0, forest: 0, field: 0, road: 0, dc: 0, pan: {} }
+let gullIn = 3, birdIn = 1, owlIn = 6, carIn = 2, trainIn = 15
 export function ambient(st, dt) {
   if (!ctx || !on || document.hidden) return
   if (ctx.state !== 'running') return
-  // the data centres hum, louder the more there are; GEM-1 makes them whine
-  const want = st.dc ? Math.min(.05, .006 + st.dc * .0018) : 0
-  if (want && !hum) {
-    const l = ctx.createBiquadFilter(), g = ctx.createGain()
-    l.type = 'lowpass'; l.frequency.value = 260; g.gain.value = 0
-    const a = ctx.createOscillator(), b = ctx.createOscillator()
-    a.type = 'sawtooth'; a.frequency.value = 50; b.type = 'sawtooth'; b.frequency.value = 100.6
-    a.connect(l); b.connect(l); l.connect(g).connect(master); a.start(); b.start()
-    hum = { g, l, a, b }
-  }
-  if (hum) {
-    hum.g.gain.setTargetAtTime(want, now(), .8)
-    hum.l.frequency.setTargetAtTime(st.gem ? 900 : 260, now(), 2)
-  }
-  // the sea against the shore, very softly
-  if (!sea) {
-    const s = ctx.createBufferSource(), l = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain()
-    s.buffer = noiseBuf; s.loop = true; l.type = 'lowpass'; l.frequency.value = 420; g.gain.value = .012
-    lfo.frequency.value = .12; lg.gain.value = .008; lfo.connect(lg).connect(g.gain)
-    s.connect(l).connect(g).connect(master); s.start(); lfo.start()
-    sea = g
-  }
-  sea.gain.setTargetAtTime(st.gem ? 0 : .012, now(), 1)
-  if (st.gem) return
-  if (!st.night && (gullIn -= dt) <= 0) { gullIn = 9 + Math.random() * 16; FX.gull() }
-  if (st.night && (owlIn -= dt) <= 0) { owlIn = 18 + Math.random() * 25; FX.owl() }
-  if (st.trains && (trainIn -= dt) <= 0) { trainIn = 30 + Math.random() * 40; FX.train() }
+  if (!B) buildBeds()
+  const S = st.scape || NOTHING, P = S.pan, night = st.night, day = 1 - night, winter = st.winter, summer = 1 - winter
+  // nature goes quiet as the paperclips take over
+  const nat = 1 - (st.gemK || 0), far = 1 - S.near
+  // the sea freezes in winter
+  set(B.sea, .12 * S.sea * summer * nat, P.sea)
+  set(B.gulls, Math.min(1, S.sea * 1.6) * day * summer * nat, P.sea)
+  set(B.leaves, .05 * S.forest * (.8 * summer + .35 * winter) * nat, P.forest)
+  set(B.birds, Math.min(1, S.forest * 1.4) * day * summer * nat, P.forest)
+  set(B.owls, Math.min(1, S.forest * 1.4) * night * nat, P.forest)
+  set(B.crickets, .012 * S.field * night * summer * nat, P.field)
+  set(B.road, .06 * S.road * (1 - .6 * night), P.road)
+  set(B.dc, .09 * S.dc, P.dc)
+  B_dcFilter.frequency.setTargetAtTime(st.gem ? 900 : 260, now(), 2)
+  B_dcFan.frequency.setTargetAtTime(st.gem ? 3200 : 1400, now(), 2)
+  set(B.wind, .02 * far + winter * (.012 + .03 * far), 0)
+  set(B.horns, 1)
+  // single calls, more often the louder their bus; none while it is near silent
+  const every = (lvl, a, b) => rand(a, b) / (.3 + lvl)
+  if (B.gulls.v > .03 && (gullIn -= dt) <= 0) { gullIn = every(B.gulls.v, 3, 10); gull(B.gulls.g) }
+  if (B.birds.v > .03 && (birdIn -= dt) <= 0) { birdIn = every(B.birds.v, .5, 2.6); bird(B.birds.g) }
+  if (B.owls.v > .03 && (owlIn -= dt) <= 0) { owlIn = every(B.owls.v, 7, 18); owl(B.owls.g) }
+  if (B.road.v > .003 && (carIn -= dt) <= 0) { carIn = every(B.road.v * 15, 1.2, 5) * (1 + 2 * night); car(B.road.g) }
+  if (st.trains && !st.gem && (trainIn -= dt) <= 0) { trainIn = 30 + Math.random() * 40; FX.train(B.horns.g) }
 }
+
+// for checking the mix from the console on the dev server (window.__sound): each bed's gain right now
+export const bedLevels = () => B && Object.fromEntries(Object.entries(B).map(([k, b]) => [k, +b.g.gain.value.toFixed(4)]))
