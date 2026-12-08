@@ -439,3 +439,8 @@ body.gem .news li:first-child{font-size:14px}
 .sheet fieldset>.sbtn.danger{margin-top:0}
 .sbtn.plain{background:rgb(var(--hi) / .07);border:1px solid var(--line);border-radius:12px;font-weight:600}
 .sbtn.plain:hover{background:rgb(var(--hi) / .13)}
+/* Lovisa: the town's own anger, and the complaint's quote */
+.lmeter{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px}
+.lmeter span:first-child{flex:1}
+.lmeter .bar{width:90px}
+.gcard .kq{font-style:italic}

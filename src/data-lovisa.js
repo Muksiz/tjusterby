@@ -33,6 +33,10 @@ export const SITES = {
   harbour: [648, 432],
   // the nuclear power station on Hästholmen
   plant: [880, 658],
+  // the data centre the player builds on the mainland north-west of Hästholmen, on the plant's power (p_karn)
+  dc: [836, 576],
+  // Valkom's rubbish heap, west of the quay (p_sophamn), and Lovisa's square, where the riots gather
+  dump: [638, 458], square: [584, 226],
   // Svartholm, the sea fortress on its island in the mouth of the bay
   fort: [758, 604],
   // Pernå kyrka, medieval, in Pernå kyrkby
@@ -70,7 +74,7 @@ export const LOVISA = {
   oneRoad: [],
   // a motorway: it goes over every road it crosses
   overCross: Object.keys(ROADS),
-  pads: [[...SITES.station, 16, 18], [...SITES.church, 9, 8], [...SITES.harbour, 14, 10], [...SITES.plant, 14, 8], [...SITES.pernaChurch, 7, 8], [...SITES.fort, 6, 4]],
+  pads: [[...SITES.station, 16, 18], [...SITES.church, 9, 8], [...SITES.harbour, 14, 10], [...SITES.plant, 14, 8], [...SITES.dc, 14, 10], [...SITES.pernaChurch, 7, 8], [...SITES.fort, 6, 4]],
   air: null, interchange: false,
   built: { polys: [TOWN, HARBOUR], circles: [[...SITES.plant, 24], [...SITES.fort, 10]], rects: [] },
   paved: [[TOWN, 'rgba(206,199,180,.92)'], [HARBOUR, 'rgba(196,200,193,.95)']], plots: TOWN,

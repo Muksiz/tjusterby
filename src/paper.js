@@ -40,6 +40,9 @@ const PROJ = {
   p_plog: ['Kommunen betalar för plogning', 'Kommunen har tecknat plogavtal för E18. Det har inte snöat, men avtalet gäller ”för säkerhets skull”.'],
   p_nattbuss: ['Nattbussen går halv tre', 'Borgås nattliv har nått Tjusterby. Det består av en buss och fyra sångare.'],
   p_ostbanan: ['Östbanan blir av!', 'Efter femtio års utredningar ska järnvägen från Helsingfors gå genom Tjusterby. Utredarna är förvånade.'],
+  p_lovisa: ['Östbanan når Lovisa', 'Tågen går nu ända till Lovisa. Stationen ligger mitt emot E18, en promenad från torget för den som har gott om tid. Lovisaborna vinkar till tåget. Ingen har ännu stigit av.'],
+  p_karn: ['Hökungen köper kärnkraftverket', 'Tjusterby Hö har köpt kraftverket på Hästholmen och bygger ett datacenter bredvid. ”Vi behöver mycket ström till höet”, säger företaget. I Lovisa muttrar man på torget, högst muttrar en man som heter Albert.'],
+  p_sophamn: ['Nylands sopor till Valkom', 'Hamnen i Valkom tar nu emot sopor från hela Nyland och skeppar ut dem. Det luktar ända till torget, säger Lovisaborna. Måsarna har aldrig haft det bättre.'],
   p_hk: ['Hökungen flyttar till Kreppelby', 'Tjusterby Hö bygger nytt huvudkontor på en åker vid Jackarbyvägen. ”Kreppelby är framtiden”, säger företaget. Kreppelby har 140 invånare och en busshållplats.'],
   p_krepst: ['Kreppelby får tåg', 'Östbanan stannar nu i Kreppelby. Stationen har sex perronger och en ko som väntar på något.'],
   p_krep1: ['Kreppelby får en skyskrapa', 'Kreppelby Tower, 22 våningar, står klart vid Jackarbyvägen. Hissen går till översta våningen, där det finns utsikt över ännu fler åkrar.'],
@@ -90,6 +93,9 @@ const FLAGS = {
   cruise: ['Nattcruising i Kreppelby', 'Fenor, krom och vita däcksidor: i natt gled gamla amerikanare längs Jackarbyvägen förbi Kreppelbys torn, med dansbandsmusik på högsta volym. Halva Tjusterby stod i vägkanten med termos. ”Jag var arg på något i går, men jag minns inte vad”, säger en åskådare.'],
   benkku: ['Tel Aviv inte imponerat', 'Tjusterbyborna drog omkull Benkku-statyn i Vårberga med sina traktorer, och turisterna har åkt hem. Fullmäktige rasar över kaoset i byn och vill inte längre kännas vid den som byggde statyn. Statyn ligger kvar på rygg och glänser.'],
   jokerit: ['Jokerit har gått i konkurs', 'Pedro saboterade en dumper med Jokerits dekal, och när den brann upp var det droppen för klubben. Pedro själv säger att han bara ”kollade oljan”. Konkursförvaltaren har redan bytt till IFK-tröja. I Tjusterby dansade folk på gatorna, och fullmäktige bjöd på tårta.'],
+  lfest: ['Kräftskiva på Lovisa torg', 'Hökungen bjöd hela Lovisa på kräftor och snaps på torget. Snapsvisorna hördes ända till Valkom, där de för en gångs skull dränkte lukten. ”Han är inte så dum ändå”, säger en Lovisabo med hatt.'],
+  kravall: ['Kravaller i Lovisa', 'Lovisaborna samlades på torget med facklor och plakat mot kärnkraftverket och sophamnen. Polisen räknade till trehundra. En man vid namn Albert sågs vid stängslet till Hästholmen med en verktygslåda.'],
+  klag: ['Lovisaborna klagar på soporna', 'Från sophamnen i Valkom kommer lukt, måsar och råttor, och ingen svarar när man ringer och klagar. ”Jag har ringt varje dag”, skriver en läsare. ”Nu skriver jag till er i stället.”'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
   flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup. Gammelbacka, tvåhundra meter bort, har torra fötter. Googol säger att det inte har något med datacentren att göra.'],
@@ -137,6 +143,8 @@ const LETTERS = [
   { id: 'l_fem', when: S => S.own.traktor >= 5, t: 'Traktorerna börjar klockan fem. Mina höns har slutat värpa, och jag har börjat.', s: 'Morgontrött, Tjusterby' },
   { id: 'l_fler', when: S => S.own.traktor >= 15, t: 'Det finns fler traktorer än människor i Tjusterby nu. Traktorerna röstar inte, men de hörs mest.', s: 'Räknade, Hindhår' },
   { id: 'l_e18', when: S => S.own.lastbil >= 3, t: 'E18 är ingen racerbana. Jag har bott vid den i fyrtio år och vet vad jag talar om.', s: 'Pensionär vid påfarten' },
+  { id: 'l_valkom', when: S => S.klag.ignored >= 1, t: 'Måsarna från sophamnen har lärt sig öppna mina soptunnor. I går öppnade de bilen.', s: 'Belägrad, Valkom' },
+  { id: 'l_karn', when: S => !!S.done.p_karn && S.lang >= 40, t: 'Först tog de kraftverket, sedan hamnen. Vad tar de sedan, Svartholm?', s: 'Orolig, Lovisa' },
   { id: 'l_hax', when: S => S.gravel.broke >= 1 && !S.done.p_haxvag, t: 'Groparna på Haxvägen är så djupa att min brevlåda numera står i en av dem. Brevbäraren hittar den inte.', s: 'Gropig, Hax' },
   { id: 'l_haxfort', when: S => !!S.done.p_haxvag, t: 'Sedan Haxvägen asfalterades kör alla som galningar. Jag saknar groparna. De höll farten nere.', s: 'Nostalgisk, Hax' },
   { id: 'l_grop', when: S => S.own.grav >= 6, t: 'Det är en grop i min trädgård som inte fanns där i går. Grävmaskinen står bredvid och ser oskyldig ut.', s: 'Undrande, Box' },
@@ -250,7 +258,7 @@ export function publish(S, P, extra = false) {
   const FLAG = S.route === 'ostbanan' ? { ...FLAGS, flood: FLAGS.floodBox } : FLAGS
   // stories, most important first
   const stories = [
-    ...s.flags.filter(f => FLAG[f]).map(f => FLAG[f]),
+    ...[...new Set(s.flags)].filter(f => FLAG[f]).map(f => FLAG[f]),
     ...[...s.gem].reverse().filter(g => GEM[g]).map(g => GEM[g]),
     ...[...s.proj].reverse().filter(p => PROJ[p]).map(p => PROJ[p]),
     ...Object.keys(s.buy).filter(k => FIRST[k] && S.own[k] === s.buy[k]).map(k => FIRST[k]),

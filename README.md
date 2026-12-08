@@ -33,11 +33,16 @@ Kreppelby can also get a station of its own.
 When the villagers get angry enough (30 %), they drive their tractors onto the E18 and block it, and
 the trucks and cars queue up on both sides. Either road takes about 45 minutes to finish.
 
-Once Östbanan runs, the trains go on east to Lovisa: click Borgå station and you ride along to a second board of the
-same size, drawn from OpenStreetMap like the first. Lovisa has its red brick church and old town, the harbour at Valkom
-with the old freight line from Lahtis, the nuclear power station on Hästholmen, Svartholm's sea fortress and Pernå's
-medieval church. Your trains call at Lovisa station on their way to Kotka; click it (or "Tåget tillbaka till Borgå")
-to go home. Nothing is bought in Lovisa.
+Late on the Östbanan road, once the freight trains run, Östbanan can be extended east to Lovisa: then click Borgå station and you
+ride along to a second board of the same size, drawn from OpenStreetMap like the first. Lovisa has its red brick church
+and old town, the harbour at Valkom with the old freight line from Lahtis, the nuclear power station on Hästholmen,
+Svartholm's sea fortress and Pernå's medieval church. Your trains call at Lovisa station on their way to Kotka; click it
+(or "Tåget tillbaka till Borgå") to go home. In Lovisa you can buy the nuclear power station, with a data centre beside
+it, and turn Valkom into a harbour that ships out all of Nyland's rubbish. Both pay well, but Lovisa has its own anger,
+which climbs every second while you own them. Residents ring to complain about the gulls, the smell and the rats: pay
+for a clean-up or ignore them and let them write to Borgåbladet. A crayfish party on the square calms the town. If the
+anger reaches 75 % the town riots, and if the riots last 40 seconds Albert, an angry local, sabotages the power station
+and the data centre: you lose, and Borgåbladet's extra edition reports how.
 
 Every few minutes a new edition of Borgåbladet comes out, with extra editions for the big moments: a
 headline and short news about what you have done since the last one, letters from annoyed villagers
@@ -126,7 +131,7 @@ build makes no external requests.
 - `src/data-lovisa.js`, `src/mapdata-lovisa.js` – the Lovisa board: hand-placed parts (Östbanan, the station, landmarks, labels) and its OpenStreetMap data (`python3 scripts/osm-import.py lovisa`)
 - `src/world/` – the three.js diorama
   - `index.js` – renderer, lights and day cycle, camera controls, picking, travel between the boards, the API used by `main.js`
-  - `lovisa.js` – the Lovisa board, built on the first trip there: town, harbour, power station, Svartholm, trains
+  - `lovisa.js` – the Lovisa board, built on the first trip there: town, harbour, power station, Svartholm, trains; the player's data centre, the rubbish at Valkom, the riot on the square and Albert's fire
   - `land.js` – distance fields, terrain heights, fields and site positions (no three.js)
   - `terrain.js` – terrain mesh, painted ground texture, water, board sides and table
   - `frame.js` – the wooden frame: bevelled plinth and lip, maple and ebony inlay, brass plaque

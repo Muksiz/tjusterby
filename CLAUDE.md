@@ -103,6 +103,15 @@ Three layers, with data flowing one way:
      with room on both sides. They are instanced (`vehicles.cruise`); each car is an invisible box that picking and following use.
      Radio Tjusterby plays for the whole cruise (`cruiseMusic` in main.js), followed or not: synth covers of public-domain tunes
      (`COVERS` in `radio.js`, written out note by note). Never add a tune still under copyright there, covers included.
+   - Lovisa (Östbanan only, `lovisaOpen`): `p_lovisa` (after `p_godstag`) opens it; `p_karn` (the power station and a data
+     centre beside it) and `p_sophamn` (Valkom ships out Nyland's rubbish) are bought there (`lovisa: true`) and raise all income
+     (`fx.all`). Lovisa has its own anger (`S.lang`), which climbs `LOVISA_RISE` a second for each, and nothing else does; a
+     crayfish party (`lfest`, `lfestCost`) lowers it by `LFEST_ANG`. Complaints about the rubbish (`klagStep`, `S.klag`, like the
+     gravel orders): `cleanUp` pays `klagCost` for `KLAG_CALM` less, `ignoreKlag` (or expiry) adds `KLAG_ANG` and a letter. From
+     `RIOT` the town riots (`rioting`, `S.riotT`), and after `ALBERT_T` s of it `albertStep` sets `S.albert` and `S.jailed`: the
+     losing ending (`albert`/`showAlbert` in main.js, checked before `showJail`). `worldState().lovisa` gives the board its data
+     centre, rubbish, crowd on the square (`SITES.square`) and the fire (`world.albert` travels there); the station on the main
+     map takes the player to Lovisa only once it is open.
    - Jackarbyvägen (`JACKARBY` in `data.js`, r11) is not in the OSM extract: it was traced by hand from a map.
      The Kullo interchange (four ramps, `L.ramps`) is built in `land.js`; trucks go out on `ramp1` and home on `ramp3`.
    - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with
@@ -145,7 +154,7 @@ Three layers, with data flowing one way:
    or the "Tåget tillbaka" button): `world/lovisa.js` builds it lazily on the first trip, into its own scene; index.js
    moves the lights to the scene on show (`travel`, `where`), keeps a camera view per board, animates and renders only
    that board, and ignores main-map `flyTo`s while the player is away. It shows the player's trains (`G.tag`) calling at
-   Lovisa station; nothing is bought there. Snäckviken's snow spot is a shared uniform, switched off there (`snowSpot`).
+   Lovisa station, and what the player owns there (`G.lovisa`). Snäckviken's snow spot is a shared uniform, switched off there (`snowSpot`).
    Every `MeshStandardMaterial` in the scene is patched for
    snow (`winter.js`) and then for paperclips (`gem.js`), in that order; give a new material
    `userData.noSnow` if it should stay clear in winter (roads, rail, water).

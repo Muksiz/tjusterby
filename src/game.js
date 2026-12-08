@@ -72,6 +72,12 @@ export const PROJECTS = [
   { id: 'p_godstag', n: 'Godståg från Sköldvik', d: 'Tåg ger dubbelt', m: 800000, when: S => O(S) && S.own.tag >= 10, fx: { mul: ['tag', 2], ang: 10 } },
   { id: 'p_dubbel', n: 'Dubbelspår till Kervo', d: 'Tåg ger dubbelt', m: 3.5e6, i: 15, dig: 10, haul: 5, when: S => O(S) && S.own.tag >= 14, fx: { mul: ['tag', 2] } },
   { id: 'p_snabb', n: 'Snabbtåg till Kotka', d: 'Tåg ger dubbelt', m: 7e6, when: S => O(S) && S.own.tag >= 20, fx: { mul: ['tag', 2] } },
+  // Lovisa (lovisaOpen): Östbanan goes on to Lovisa once the freight trains run, then the nuclear power station on
+  // Hästholmen with a data centre beside it that runs on its power, then the rubbish harbour at Valkom. The last two
+  // make Lovisa angrier every second (LOVISA_RISE; see the Lovisa section below)
+  { id: 'p_lovisa', n: 'Östbanan förlängs till Lovisa', d: 'Tågen går vidare österut och stannar i Lovisa. Tåg ger 20 % mer. Lovisa öppnar: klicka på Borgå station för att åka dit', m: 1.2e6, i: 10, when: S => O(S) && !!S.done.p_godstag, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_karn', lovisa: true, n: 'Lovisa kärnkraftverk', d: 'Du köper kraftverket på Hästholmen och bygger ett datacenter bredvid som går på dess ström. All inkomst +20 %. Lovisaborna blir argare för varje sekund', m: 2.5e6, i: 12, when: S => lovisaOpen(S), fx: { all: 1.2 } },
+  { id: 'p_sophamn', lovisa: true, n: 'Sophamnen i Valkom', d: 'Hela Nylands sopor går ut på fartyg från Valkom. All inkomst +10 %. Lukten når ända till torget', m: 1.8e6, when: S => lovisaOpen(S) && !!S.done.p_karn, fx: { all: 1.1 } },
   // the airport, built in stages (air: the stage it brings the map to, see sites.js); the last one wins
   // the airport plot in Hindhår is forest: felling it is the first step (the earthworks cost what they did, split)
   { id: 'p_air0', n: 'Avverka skogen i Hindhår', d: 'Skogen där flygplatsen ska ligga måste bort. Motorsågarna väcker hela byn', m: 1.5e6, when: S => O(S) && !!S.done.p_snabb, fx: { ang: 5 } },
@@ -182,6 +188,73 @@ export function laxfest(S) {
 // lower, or every councillor CRUISE_MOOD happier after the election.
 export const CRUISE_EVERY = 240, CRUISE_ANG = 35, CRUISE_MOOD = 8
 export const cruiseCost = S => Math.ceil(1500 * 1.6 ** S.cruises)
+// ---------- Lovisa ----------
+// Lovisa opens with p_lovisa (Östbanan): the trains stop there, and Borgå station takes the player over. Lovisa has had no election and has its own anger (S.lang), which nothing raises until the player owns
+// something there: then it climbs LOVISA_RISE a second for each of p_karn and p_sophamn. A crayfish party on the
+// square (lfest, lfestCost growing with S.lfests) lowers it by LFEST_ANG. From RIOT the town riots; S.riotT counts
+// the seconds of rioting (and falls twice as fast when it is over), and at ALBERT_T Albert sabotages the power station
+// and the data centre (albertStep): S.albert, and the game is over (S.jailed, which stops everything, as prison does).
+export const LOVISA_RISE = { p_karn: .2, p_sophamn: .14 }, RIOT = 75, ALBERT_T = 40, LFEST_ANG = 30
+export const lovisaOpen = S => S.route === 'ostbanan' && !!S.done.p_lovisa
+export const lovisaRise = S => S.won || S.gemOn ? 0 : Object.entries(LOVISA_RISE).reduce((a, [id, v]) => a + (S.done[id] ? v : 0), 0)
+export const rioting = S => S.lang >= RIOT && !S.won
+export const lfestCost = S => Math.ceil(3e5 * 1.4 ** S.lfests)
+export function lfest(S) {
+  const c = lfestCost(S)
+  if (!lovisaOpen(S) || S.jailed || S.won || S.money < c || S.lang < 1) return false
+  S.money -= c; S.lfests++; S.lang = Math.max(0, S.lang - LFEST_ANG)
+  return true
+}
+export function albertStep(S) {
+  if (S.jailed || S.won || S.riotT < ALBERT_T) return false
+  S.albert = true; S.jailed = true
+  return true
+}
+// Complaints about the rubbish (klagStep): while the Valkom harbour is owned, now and then a resident (invented) of
+// Lovisa complains (S.klag.offer, KLAG_OFFER s to answer): gulls, the smell, rats, rubbish in the bay. A clean-up (cleanUp)
+// costs about KLAG_COST s of income and lowers Lovisa's anger by KLAG_CALM; ignoring it (ignoreKlag) or letting it run
+// out raises it by KLAG_ANG and the complaint ends up in Borgåbladet.
+export const KLAG_OFFER = 30, KLAG_COST = 10, KLAG_CALM = 10, KLAG_ANG = 12
+const KLAG_EVERY = [70, 140]
+const klagWait = () => KLAG_EVERY[0] + Math.random() * (KLAG_EVERY[1] - KLAG_EVERY[0])
+const LOVISABOR = ['Ulla-Britt Forsström', 'Henrik Mattsson', 'Pirjo Nyman', 'Göran Westerholm', 'Anneli Rosqvist', 'Jarl Hägglund', 'Siv Lindqvist']
+export const KLAGOMAL = [
+  { id: 'mas', w: 'Måsarna river upp soppåsarna och skränar hela natten i Valkom' },
+  { id: 'lukt', w: 'Det luktar sopor ända upp till torget, man kan inte ha fönstren öppna' },
+  { id: 'rattor', w: 'Det springer råttor från hamnen in i trädgårdarna' },
+  { id: 'vik', w: 'Det flyter plastpåsar i viken där barnen badar' },
+  { id: 'flugor', w: 'Flugorna från sophögarna äter upp hela sommaren' },
+  { id: 'lastbil', w: 'Sopbilarna dånar genom stan klockan fem på morgonen' },
+]
+export const klagOpen = S => lovisaOpen(S) && !!S.done.p_sophamn && !S.gemOn && !S.jailed && !S.won
+export const klagCost = S => Math.ceil(Math.max(2e4, rate(S) * KLAG_COST) / 1000) * 1000
+export function klagStep(S, dt) {
+  const K = S.klag, out = {}
+  if (!klagOpen(S)) { K.offer = null; return out }
+  if (K.offer) {
+    if ((K.offer.left -= dt) <= 0) { ignoreKlag(S); out.expired = true }
+    return out
+  }
+  if ((K.next -= dt) > 0) return out
+  const c = KLAGOMAL[Math.floor(Math.random() * KLAGOMAL.length)]
+  K.offer = { id: c.id, what: c.w, from: LOVISABOR[Math.floor(Math.random() * LOVISABOR.length)], cost: klagCost(S), left: KLAG_OFFER }
+  out.offered = true
+  return out
+}
+export function cleanUp(S) {
+  const K = S.klag
+  if (!K.offer || !klagOpen(S) || S.money < K.offer.cost) return false
+  S.money -= K.offer.cost; S.lang = Math.max(0, S.lang - KLAG_CALM)
+  K.cleaned++; K.offer = null; K.next = klagWait()
+  return true
+}
+export function ignoreKlag(S) {
+  const K = S.klag
+  if (!K.offer) return false
+  S.lang = Math.min(100, S.lang + KLAG_ANG)
+  K.ignored++; K.last = K.offer; K.offer = null; K.next = klagWait()
+  return true
+}
 export const cruiseOpen = S => krepBuilt(S) >= 1 && !S.gemOn && !S.jailed
 export const cruiseReady = S => cruiseOpen(S) && S.cruiseT <= 0 && (councilOn(S) ? S.cm.some(m => m < 100) : S.ang > 0)
 export function cruise(S) {
@@ -212,14 +285,17 @@ export const busyTrains = S => S.contract ? S.contract.n : 0
 
 export const fresh = () => ({
   money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, golden: 0, t: 0, won: false,
-  susp: 0, ads: 0, exposed: 0, jailed: false, closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
+  susp: 0, ads: 0, exposed: 0, jailed: false, // jailed: the game is over (prison, or Albert in Lovisa: albert)
+  closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
   jokIdx: [], jokBust: false, jokHad: false, dumpBuys: 0, // dumpBuys: dump trucks bought, for Jokerit's one sticker (see JOK_BY)
   jokTrip: JOK_TRIP, dumpT: 0,
+  lang: 0, lfests: 0, riotT: 0, albert: false, // Lovisa's anger, crayfish parties, seconds of riots, and Albert's sabotage (see Lovisa)
   cruises: 0, cruiseT: 0, // Kreppelby's night cruises held, and seconds until the next one can be (see cruise)
   lax: 0, laxFests: 0, // salmon up the fish ladder, and Laxfests held (see laxfest)
   benkkuT: 0, benkkuFall: 0, benkkuDown: false, // the statue in Vårberga (see benkkuStep)
+  klag: { offer: null, next: 50, cleaned: 0, ignored: 0, last: null }, // complaints about the rubbish in Lovisa (see klagStep)
   gravel: { offer: null, job: null, next: 60, jobs: 0, broke: 0 }, // gravel orders (see gravelStep) // Jokerit's dump trucks (see jokeritStep)
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
@@ -418,6 +494,9 @@ export function tick(S, dt) {
   if (S.gemOn) { earnGem(S, gemRate(S) * dt); return }
   earn(S, rate(S) * dt)
   if (S.cruiseT > 0) S.cruiseT -= dt
+  const lr = lovisaRise(S)
+  if (lr) S.lang = Math.min(100, S.lang + lr * dt)
+  S.riotT = rioting(S) ? S.riotT + dt : Math.max(0, S.riotT - 2 * dt)
   if (S.own.dumper) { S.dumpT += dt; if (S.done.p_biltema && S.dumpT >= DUMP_SHIFT + DUMP_BREAK) S.dumpT = 0 }
   S.infl += (lobbyRate(S) + stromRate(S)) * dt
   if (stromOn(S)) S.lax += LAX_RATE * dt
