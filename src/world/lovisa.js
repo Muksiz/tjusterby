@@ -1,7 +1,9 @@
 // Lovisa: the second board, east of Borgå, reached by Östbanan (click Borgå station on the main map). index.js builds
 // it the first time the player goes there, into a scene of its own, and renders it instead of the main one while the
-// player is there. Nothing is bought in Lovisa: the player's trains call at Lovisa station on their way to Kotka, and
-// the town, the harbour at Valkom, Hästholmen's power station, Svartholm and Pernå go about their business.
+// player is there. The player's trains call at Lovisa station on their way to Kotka, and the town, the harbour at Valkom,
+// Hästholmen's power station, Svartholm and Pernå go about their business. sync(G) shows what the player owns here
+// (G.lovisa: the data centre by the power station, the rubbish at Valkom), the crowd on the square as Lovisa's anger
+// climbs, and the fire after Albert's sabotage.
 import * as THREE from 'three'
 import { LOVISA, SITES, TOWN, OLD_RAIL } from '../data-lovisa.js'
 import { BOARD, rng, inPoly, clamp, smooth } from './geo.js'
@@ -133,6 +135,29 @@ function ship() {
   ]))
 }
 
+// the player's data centre on the plant's power (p_karn): two halls with cooling fans on the roof. burnt: after Albert
+function dataCentre(burnt = false) {
+  const wall = burnt ? 0x3a3734 : 0x9aa3a8, stripe = burnt ? 0x2a2624 : 0x2f9e6a, fan = burnt ? 0x1f1d1c : 0x5d6468
+  return mesh(merge([
+    ...[-6, 6].flatMap(z => [
+      part(box(22, 6, 10), wall, { y: -1, z }), part(box(22.2, .5, 10.2), stripe, { y: 4.6, z }),
+      ...(burnt ? [-6, 4] : [-7, 0, 7]).map(x => part(cyl(1.4, 1.4, 1.2, 10), fan, { x, y: 5, z })),
+    ]),
+    part(box(4, 3, 4), burnt ? 0x2a2624 : 0x6b6f73, { x: 13.5, y: -1 }),
+    // the power line's last pylon, towards Hästholmen
+    part(box(.5, 12, .5), 0x8d9396, { x: 16, z: 10 }), part(box(5, .4, .4), 0x8d9396, { x: 16, y: 11, z: 10 }),
+  ]))
+}
+// rubbish bags in a heap (count, around 0, 0), for the quay and the ship's deck
+function bags(n, rad, seed, h = 3) {
+  const r = rng(seed), items = []
+  for (let i = 0; i < n; i++) {
+    const a = r() * 6.283, d = Math.sqrt(r()) * rad, y = (1 - d / rad) * h * r.range(.5, 1)
+    items.push({ x: Math.cos(a) * d, y, z: Math.sin(a) * d * .7, ry: r() * 3, s: r.range(.9, 1.5), color: r.pick([0x1d1f1e, 0x2b2d2c, 0x2e4a2f, 0x3a5d80, 0xd8d6cf, 0x5a4a3a, 0x1d1f1e]) })
+  }
+  return instanced(new THREE.IcosahedronGeometry(.75, 0), new THREE.MeshStandardMaterial({ roughness: .5, metalness: .1 }), items)
+}
+
 // ---------- the town and the countryside ----------
 function buildTown(L, scene) {
   const B = new Builder(L), r = rng(41)
@@ -250,6 +275,53 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
   boat.rotation.y = Math.PI / 2 + .1
   harbour.add(boat)
 
+  // the rubbish (p_sophamn): heaps by the quay and on the ship's deck instead of timber
+  const dump = new THREE.Group()
+  dump.userData.kind = 'valkom'
+  dump.visible = false
+  scene.add(dump)
+  const [dx, dz] = SITES.dump
+  for (const [ox, oz, n, rad] of [[0, 0, 70, 7], [-9, 6, 40, 5], [7, -7, 30, 4]]) {
+    const h = bags(n, rad, 61 + n, 3.2)
+    h.position.set(dx + ox, Math.max(L.height(dx + ox, dz + oz), .6), dz + oz)
+    dump.add(h)
+  }
+  const deck = bags(60, 9, 71, 2.6)
+  deck.scale.set(1.6, 1, .9); deck.position.set(0, 1.2, 0)
+  deck.visible = false
+  boat.add(deck)
+
+  // the data centre on the plant's power (p_karn), and its burnt shell after Albert
+  const dcObj = place(L, scene, dataCentre(), SITES.dc, .4, 'lovisaDc')
+  const dcBurnt = place(L, scene, dataCentre(true), SITES.dc, .4, 'lovisaDc')
+  dcObj.visible = dcBurnt.visible = false
+
+  // the riot on the square: people gather as Lovisa's anger climbs past 40, all of them by RIOT
+  const CROWD = 70, cr2 = rng(83), crowd = []
+  const [sx, sz] = SITES.square
+  for (let i = 0; i < 400 && crowd.length < CROWD; i++) {
+    const a = cr2() * 6.283, d = Math.sqrt(cr2()) * 16, x = sx + Math.cos(a) * d, z = sz + Math.sin(a) * d
+    if (L.isWater(x, z) || L.sdf(x, z) < 2) continue
+    crowd.push({ x, y: L.height(x, z) + 1.2, z, ry: cr2() * 6.283, sx: 1, sy: 2.4, sz: .7, ph: cr2() * 6.283, color: cr2.pick([0x2d4a63, 0x7a2a22, 0x3d5a3a, 0x4a4440, 0xc9a26b, 0x6a6e72, 0xd9573f]) })
+  }
+  const people = instanced(box(1, 1, 1).translate(0, -.5, 0), new THREE.MeshStandardMaterial({ roughness: .8 }), crowd, { shadow: false })
+  people.count = 0
+  scene.add(people)
+  const _o = new THREE.Object3D()
+  const torches = emit.add({ x: sx, y: L.height(sx, sz) + 3, z: sz, rate: 14, size: 1.2, grow: 1, life: .7, color: 0xffa03a, rise: 3, drift: 9, alpha: .9, bright: true, on: false })
+
+  // Albert's sabotage: fire and smoke from the power station and the data centre
+  const blaze = []
+  function sabotage() {
+    if (blaze.length) return
+    for (const [x, z, k] of [[SITES.plant[0], SITES.plant[1], 1.6], [SITES.dc[0], SITES.dc[1], 1]]) {
+      const y = Math.max(L.height(x, z), .6)
+      emit.burst(x, y + 6, z, 50, { color: 0xff8a2a, size: 4 * k, grow: 8, life: 1.6, rise: 10, speed: 18, bright: true, alpha: 1 })
+      blaze.push(emit.add({ x, y: y + 8, z, rate: 16, size: 3 * k, grow: 5, life: 1.1, color: 0xff8a2a, rise: 9, drift: 5 * k, alpha: .9, bright: true, on: true }))
+      blaze.push(emit.add({ x, y: y + 12, z, rate: 9, size: 6 * k, grow: 26, life: 5, color: 0x2e2a28, rise: 7, drift: 6, alpha: .65, on: true }))
+    }
+  }
+
   // Lovisa station: shown once Östbanan runs (it is always built by the time anyone can come here)
   const st = station(L, rail, SITES.station, 'LOVISA', 0xe0c87a)
   st.group.userData.kind = 'lovisaSt'
@@ -297,16 +369,24 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
   wint.set(winter, true)
   snowifyScene(scene)
 
-  const pickables = () => [...vehicles.all, ...goods, st.group, harbour, fortObj, plantObj, ...marks].filter(o => o.visible !== false)
-  let shownRail = null
+  const pickables = () => [...vehicles.all, ...goods, st.group, harbour, dump, dcObj, dcBurnt, fortObj, plantObj, ...marks].filter(o => o.visible !== false)
+  let shownRail = null, crowdN = 0
   return {
-    scene, L, terrain, emit, vehicles, overlay, winter: wint, listen, station: st,
+    scene, L, SITES, terrain, emit, vehicles, overlay, winter: wint, listen, station: st,
     pickables,
     // the player's trains: as many as on the main map, once Östbanan is built
     sync(G, railDone) {
       if (railDone !== shownRail) { rail.show(railDone ? 1 : 0); st.group.visible = railDone; shownRail = railDone }
       vehicles.trains.set(railDone ? G.tag : 0, 3)
       vehicles.trains.setFreight(G.freight || 0)
+      // what the player owns here, Lovisa's anger, and Albert
+      const lv = G.lovisa || {}
+      dump.visible = deck.visible = !!lv.sophamn
+      dcObj.visible = !!lv.karn && !lv.albert; dcBurnt.visible = !!lv.albert
+      crowdN = Math.round(CROWD * clamp((lv.lang - 40) / 35, 0, 1)) || 0
+      people.count = Math.min(crowd.length, crowdN)
+      torches.on = !!lv.riot && !lv.albert
+      if (lv.albert) sabotage()
     },
     update(t, wt, dt, night, still) {
       vehicles.update(wt, dt, still, null, night)
@@ -314,6 +394,19 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
       terrain.update(t)
       for (const c of cranes) c.userData.jib.rotation.y = Math.sin(t * .12 + c.position.z) * .9
       if (!still) { boats(wt); gulls(wt) }
+      // the crowd on the square sways and jumps, more when it riots
+      if (people.count && !still) {
+        const jump = torches.on ? .9 : .3
+        for (let i = 0; i < people.count; i++) {
+          const c = crowd[i]
+          _o.position.set(c.x, c.y + Math.max(0, Math.sin(t * 6 + c.ph)) * jump, c.z)
+          _o.rotation.set(0, c.ry + Math.sin(t * 1.3 + c.ph) * .4, 0)
+          _o.scale.set(c.sx, c.sy, c.sz)
+          _o.updateMatrix()
+          people.setMatrixAt(i, _o.matrix)
+        }
+        people.instanceMatrix.needsUpdate = true
+      }
       emit.update(dt, still)
     },
   }

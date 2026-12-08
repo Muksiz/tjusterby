@@ -54,7 +54,11 @@ Three layers, with data flowing one way:
      Tjusterby C, the double track, the airport stages and Googol's cooling water. The map shows them at `SITES.schakt`, in Box.
    - Dump trucks (`dumper`, Box Schakt): a project's `haul` is how many it needs, beside `dig` (`haulShort`). On the map
      they drive out from Box along r0, each trip to a random one of `infra.routes.dumpers` (Borgå, Tjusterby, Sköldvik),
-     and back (`roam` in `vehicles.js`, `vehicles.dumpers`). For `JOB_TIME` after a project with `haul` is bought every
+     and back (`roam` in `vehicles.js`, `vehicles.dumpers`). Home is the loading spot in Box Schakt's yard (`SCHAKT_YARD`,
+     `schaktAt` and `SCHAKT_A` in land.js; drawn by `schakt()` in sites.js, on its own pad): every path starts there and leaves
+     by the gate onto r0. One truck is loaded at a time (`LOADING`; the next waits `HOLD` inside the gate), by the loader, the
+     yard's first excavator, which swings a bucketful from the heap into its bed (`loader()`, `yard.update` driven by
+     `dumpers.loading()`). For `JOB_TIME` after a project with `haul` is bought every
      trip goes to its building site instead (`infra.routes.jobs`, `dumpers.job`, from `api.project`); a 'field' piece
      in `route` is a straight haul track off the roads, to the airport and the data centre. One of the first `JOK_BY` bought carries Jokerit's
      sticker (`S.jokIdx`, by purchase order; `JOK_STEP` chance, rising by as much with each bought without it; only one ever, `S.jokHad`); `jokeritStep` rolls Pedro's sabotage every `JOK_TRIP` s:
@@ -62,12 +66,16 @@ Three layers, with data flowing one way:
      anger down or mood up, and an extra edition (flag `jokerit`). On the map that truck burns where it is
      (`world.jokeritCrash` -> `dumpers.destroy`), and the remaining Jokerit trucks turn IFK when back at the yard.
      The stickers are badges drawn on a canvas (`badge` in `vehicles.js`) in the clubs' colours, not their real logos: keep it so.
-     The paint follows the sticker (`PAINT`): IFK's trucks blue, Jokerit's red with rust. The lorries (`lastbil`) are all tankers.
+     The paint follows the sticker (`PAINT`): IFK's trucks blue, Jokerit's red with rust. The lorries (`lastbil`) are all tankers. They park at Kullo åkeri, each in a bay of its own
+     on the lot east of the depot (`DEPOT_LOT`, `depotAt` and `DEPOT_A` in land.js; drawn in sites.js `depot()`, with its own
+     pad): in from the Sköldvik road up the rear aisle and forward into the bay, out by the front aisle (`routes.lastbil` and
+     `lastbilHem` are lists, a path per bay; `shuttle` takes lists, and `park` is how long each stands at home).
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
      drives out loaded, loops round at the end (`turn`), tips (`TIP`) and drives home empty to load up (`LOADING`). It slows on
      bends and keeps `GAP` behind the truck in front, and a route change mid-trip (`reroute`) turns it back to where the new
      path branches off (`prefix`): every path in `roam` starts at home.
-     Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) until
+     Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
+     the yard's bays (`infra.routes.yard`, one path per bay; from there they go home to load up before they set off) until
      `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there down its own road (r13)
      and park in a bay (`infra.routes.coffee`, one path per bay, `dumpers.mode`), and leave one at a time. The roads round
      there are lifted for the E18's crossing over Östbanan (`lift`), but not inside Biltema's pad (`nolift`), so r13 meets the car park level
@@ -94,6 +102,12 @@ Three layers, with data flowing one way:
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,
      flag `benkku` and an extra edition, `world.benkkuFall`.
+   - Ville (`p_ville`, `useless`: the simulator skips it): an invented Åbo taxi driver who knows the board in Gupittaa. The
+     Politik button sends him there with a briefcase (`sendVille`, `villeCost`); he is away `VILLE_TRIP` s (`S.villeT`) and back
+     home (`villeStep`) brings `villeGain` influence (`VILLE_INFL` times the envelopes' multipliers) for only `SUSP_VILLE`
+     suspicion, or with `VILLE_LOST` chance nothing (`VILLE_LOST_NEWS` in main.js); flag `ville` in the paper. On the map his
+     black taxi (`vehicles.ville`, kind 'ville', followable) drives `infra.routes.ville.out` from Tjusterby by r0 and r2 onto
+     the E18 at Kullo (ramp4) and off the board to the west, and back by ramp2 at the end of the trip (`G.ville`: seconds left).
    - Kreppelby (`p_hk` the headquarters, then `p_krep1`–`p_krep4`, `krepBuilt`): the side quest; `fx.all` multiplies all income (`allMul`).
      From the first tower a night cruise (`cruise`, `cruiseOpen`, `cruiseReady`, `cruiseCost` growing with `S.cruises`) can be held every
      `CRUISE_EVERY` s (`S.cruiseT` counts down): anger `CRUISE_ANG` lower, or council mood `CRUISE_MOOD` up. On the map (`world.cruise(dur)`)
@@ -103,6 +117,15 @@ Three layers, with data flowing one way:
      with room on both sides. They are instanced (`vehicles.cruise`); each car is an invisible box that picking and following use.
      Radio Tjusterby plays for the whole cruise (`cruiseMusic` in main.js), followed or not: synth covers of public-domain tunes
      (`COVERS` in `radio.js`, written out note by note). Never add a tune still under copyright there, covers included.
+   - Lovisa (Östbanan only, `lovisaOpen`): `p_lovisa` (after `p_godstag`) opens it; `p_karn` (the power station and a data
+     centre beside it) and `p_sophamn` (Valkom ships out Nyland's rubbish) are bought there (`lovisa: true`) and raise all income
+     (`fx.all`). Lovisa has its own anger (`S.lang`), which climbs `LOVISA_RISE` a second for each, and nothing else does; a
+     crayfish party (`lfest`, `lfestCost`) lowers it by `LFEST_ANG`. Complaints about the rubbish (`klagStep`, `S.klag`, like the
+     gravel orders): `cleanUp` pays `klagCost` for `KLAG_CALM` less, `ignoreKlag` (or expiry) adds `KLAG_ANG` and a letter. From
+     `RIOT` the town riots (`rioting`, `S.riotT`), and after `ALBERT_T` s of it `albertStep` sets `S.albert` and `S.jailed`: the
+     losing ending (`albert`/`showAlbert` in main.js, checked before `showJail`). `worldState().lovisa` gives the board its data
+     centre, rubbish, crowd on the square (`SITES.square`) and the fire (`world.albert` travels there); the station on the main
+     map takes the player to Lovisa only once it is open.
    - Jackarbyvägen (`JACKARBY` in `data.js`, r11) is not in the OSM extract: it was traced by hand from a map.
      The Kullo interchange (four ramps, `L.ramps`) is built in `land.js`; trucks go out on `ramp1` and home on `ramp3`.
    - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with
@@ -145,7 +168,7 @@ Three layers, with data flowing one way:
    or the "Tåget tillbaka" button): `world/lovisa.js` builds it lazily on the first trip, into its own scene; index.js
    moves the lights to the scene on show (`travel`, `where`), keeps a camera view per board, animates and renders only
    that board, and ignores main-map `flyTo`s while the player is away. It shows the player's trains (`G.tag`) calling at
-   Lovisa station; nothing is bought there. Snäckviken's snow spot is a shared uniform, switched off there (`snowSpot`).
+   Lovisa station, and what the player owns there (`G.lovisa`). Snäckviken's snow spot is a shared uniform, switched off there (`snowSpot`).
    Every `MeshStandardMaterial` in the scene is patched for
    snow (`winter.js`) and then for paperclips (`gem.js`), in that order; give a new material
    `userData.noSnow` if it should stay clear in winter (roads, rail, water).
@@ -168,6 +191,11 @@ point marked `.gap` is not drawn across). Every point of a road line has its hei
 at heights of their own); `L.roadY(x, z, id)` is a road's height there, `L.net.surfaceY` its surface across it too. `net.mouths`
 are the junctions' rounded corners and `net.breaks` where `infra.js` breaks the painted lines; `height()` in `land.js` cuts and
 fills the ground to the roads' surface. Keep junctions off bridges.
+Beside any road the ground climbs no steeper than 1 in 2 for the first few units (`bankY`, `roadBank` in `land.js`), so a higher
+road's bank never pokes through a lower road. infra.js trims the road meshes to the board (`trimToBoard`, `clipToBoard`): a road
+that leaves the board is carried level a little past the edge (`pastEdge`) and cut there, and the E18's guardrail posts stop at it.
+A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway).
+`Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
 roadnet.js: each leaves r2 on a stub at a T, ramp2 forking off ramp1's, and ends in a merge lane beside the E18; ramp3 loops

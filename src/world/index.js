@@ -191,8 +191,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // aiming at o as it moves (fly.then). With autoFollow the camera does this by itself for a vehicle as it is bought,
   // if it is the first of its kind or a Jokerit truck, and for events: Jokerit's truck burning, the gravel run to Hax and
   // its breakdown, the night cruise. Without it events fly to a fixed view, as before.
-  const FOLLOW_KINDS = ['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods', 'cruise']
-  const CYCLE = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'flyg', 'cruise']
+  const FOLLOW_KINDS = ['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods', 'cruise', 'ville']
+  const CYCLE = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'flyg', 'cruise', 'ville']
   const followKey = o => o.userData.kind === 'dumper' ? (o.userData.jokerit ? 'dumper-jok' : 'dumper-ifk') : o.userData.kind
   let autoFollow = opts.autoFollow !== false
   function startFollow(o) { follow = o; fly = null; hooks.onFollow?.(o.userData.kind, o) }
@@ -364,7 +364,11 @@ export async function createWorld(container, hooks, opts = {}) {
       const pos = sites.takeGolden()
       const text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
-    } else if (h.kind === 'borgaSt') travel('lovisa')
+    } else if (h.kind === 'borgaSt') {
+      // Lovisa opens with p_lovisa (game.js lovisaOpen)
+      if (lovisaOk()) travel('lovisa')
+      else { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 8, z: p.z }, 'Östbanan går inte till Lovisa än') }
+    }
     else if (h.kind === 'lovisaSt') travel('main')
     else if (FOLLOW_KINDS.includes(h.kind)) startFollow(h.obj)
     else {
@@ -426,6 +430,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.hax.pave(G.haxPaved); infra.pave(G.haxPaved)
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
     vehicles.buses.set(G.buss)
+    vehicles.ville.set(G.ville, G.villeTrip)
     if (G.rail && !state.rail) {
       state.rail = true
       if (G.animate && !reduce) { railAnim = { t: 0, dur: 7 }; flyTo(view(520, 190, 820, .78, 0), 2.6) }
@@ -518,13 +523,14 @@ export async function createWorld(container, hooks, opts = {}) {
     // Lovisa runs the same trains; without Östbanan (a new game) there is no way there, and the player comes home
     lastG = G
     lv?.sync(G, railDone())
-    if (where === 'lovisa' && !railDone()) travel('main', true)
+    if (where === 'lovisa' && !lovisaOk()) travel('main', true)
   }
 
   // ---------- travel between the boards ----------
   // Lights, stars and the sky go with the player to the scene on show; the camera keeps a view for each board.
   let lastG = null, travelling = null
   const railDone = () => !!lastG?.rail && state.railP >= 1
+  const lovisaOk = () => railDone() && !!lastG?.lovisa?.open
   const views = {}
   const fade = document.createElement('div')
   fade.className = 'mapfade'
@@ -690,6 +696,14 @@ export async function createWorld(container, hooks, opts = {}) {
       if (autoFollow) eventAt(vehicles.cruise.list[0], 70)
       else if (!reduce) flyTo(view(990, -6, 120, .95, .45), 2.5)
     },
+    // Albert sabotages Lovisa's power station and the data centre: the camera goes to Lovisa to watch it burn
+    async albert() {
+      await travel('lovisa')
+      lv.sync(lastG, railDone())
+      flyTo(view(lv.SITES.dc[0] + 20, lv.SITES.dc[1] + 40, 260, .9, .5), 2.6, 'lovisa')
+    },
+    // the riot on Lovisa's square
+    lovisaRiot: async () => { await travel('lovisa'); flyTo(view(lv.SITES.square[0], lv.SITES.square[1], 110, .85, .3), 2, 'lovisa') },
     benkkuFall: () => { sites.benkkuFall(); if (!reduce) flyTo(view(SITES.benkku[0], SITES.benkku[1], 80, .85, .3), 2) },
     // a gravel run to Hax, and the truck breaking down on the way
     haxGo: dur => { vehicles.hax.go(dur); if (autoFollow) eventAt(vehicles.hax.obj) },
