@@ -24,9 +24,11 @@ export const SITES = {
   // Kungsporten (Kuninkaanportti): the shopping area where the E18 meets Kungsvägen, west of Borgå
   kungsporten: [452, 157],
   // Biltema (p_biltema), just west of Kungsporten: the dump truck drivers' coffee break
-  biltema: [422, 164],
+  biltema: [405, 166],
   // the Benkku statue (p_benkku) in Vårberga
   benkku: [716, 130],
+  // the Laxfest in Saxby, by Borgå å below Strömsberg; and Googol's dam across the river there (p_damm)
+  laxfest: [531, -6], damm: [489, -16],
   // Kreppelby station on Östbanan, south of the line (Jackarbyvägen runs close by on the north side)
   krepSt: [1025, 28],
 }
@@ -48,7 +50,8 @@ export const fromRunway = (u, v) => {
 // LABELS) and what the builders need to know about it:
 //   oneRoad: pairs of roads that are one road in two pieces (they run straight through their junction)
 //   overCross: the roads the E18 goes over on a viaduct of its own
-//   pads: [x, z, radius, blend] flattened for things built on them
+//   pads: [x, z, radius, blend, { at, nolift }?] flattened for things built on them (at the height at `at`, default the
+//     middle; nolift: no lift for rail crossings inside it)
 //   air: the airport's runway (flattened), interchange: build the Kullo ramps
 //   built: { polys, circles: [x, z, r], rects: [x0, z0, x1, z1] } where no fields or forest go
 //   paved: [polygon, fill] painted on the ground; plots: the polygon dotted with garden plots; greens: [x, z, rx, ry]
@@ -61,9 +64,15 @@ export const MAIN = {
   pads: [
     ...DC_SPOTS.map(([x, z]) => [x, z, 22, 24]),
     ...['station', 'borgaSt', 'krepSt', 'depot', 'rink', 'party', 'swim', 'schakt'].map(k => [...SITES[k], 16, 18]),
-    [...SITES.strom, 9, 8], [...SITES.biltema, 14, 10], [...SITES.benkku, 7, 8], [...SITES.kungsporten, 23, 10],
+    [...SITES.strom, 9, 8],
+    // Biltema's store and car park, 30 by 32, at the height of its middle, and its road (r13) level with it: the roads
+    // round here are lifted for the E18's crossing over Östbanan to the south (lift), but not inside this pad
+    [SITES.biltema[0], SITES.biltema[1] + 4, 21, 8, { at: SITES.biltema, nolift: true }],
+    [...SITES.benkku, 7, 8], [...SITES.kungsporten, 23, 10],
     // Kreppelby's skyscrapers
     [...KREPPELBY, 24, 14],
+    // the Laxfest in Saxby
+    [...SITES.laxfest, 8, 8],
   ],
   air: AIR, interchange: true,
   built: { polys: [BORGA, REF], circles: [[...KREPPELBY, 30]], rects: [[TJ[0] - 50, TJ[1] - 54, TJ[0] + 40, TJ[1] + 36]] },
@@ -239,20 +248,23 @@ export function buildLand(M = MAIN) {
     const nearE = p => { let bi = 0, bd = 1e9; for (let i = 0; i < el.length; i++) { const q = el[i]; if (Math.abs(q[0] - p[0]) > bd) continue; const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; bi = i } } return [el[bi], bd] }
     for (const r of roads) {
       if (r.kind === 'e18') continue
-      const cross = crossings(el, r.line), free = p => !cross.some(c => Math.hypot(c[0] - p[0], c[1] - p[1]) < 30)
-      if (!r.line.some(p => free(p) && nearE(p)[1] < clearD)) continue
+      // near a crossing a road is left where it is; the push eases in from 30 to 38 units off (a sudden one bent a notch
+      // into the old Helsinki road where it runs beside the E18 towards its crossing west of Kungsporten)
+      const cross = crossings(el, r.line), dC = p => Math.min(1e9, ...cross.map(c => Math.hypot(c[0] - p[0], c[1] - p[1])))
+      const free = p => dC(p) >= 30, clear = p => clearD * smooth(30, 38, dC(p))
+      if (!r.line.some(p => free(p) && nearE(p)[1] < clear(p))) continue
       for (let it = 0; it < 5; it++) {
         const moved = new Set()
         r.line.forEach((p, i) => {
           if (!free(p)) return
-          const [q, d] = nearE(p)
-          if (d >= clearD) return
+          const [q, d] = nearE(p), c = clear(p)
+          if (d >= c) return
           const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1
-          p[0] = q[0] + (p[0] - q[0]) / l * clearD; p[1] = q[1] + (p[1] - q[1]) / l * clearD
+          p[0] = q[0] + (p[0] - q[0]) / l * c; p[1] = q[1] + (p[1] - q[1]) / l * c
           moved.add(i)
         })
-        if (it === 4 || !moved.size) break
-        // smooth the stretch around what moved
+        if (!moved.size) break
+        // smooth the stretch around what moved (after the last push too, or its edges are left as notches)
         const lo = Math.max(1, Math.min(...moved) - 12), hi = Math.min(r.line.length - 2, Math.max(...moved) + 12)
         for (let k = 0; k < 4; k++) for (let i = lo; i <= hi; i++) {
           const a = r.line[i - 1], b = r.line[i + 1]
@@ -418,7 +430,7 @@ export function buildLand(M = MAIN) {
     return h
   }
   // flat pads for things that get built later
-  const pads = M.pads.map(([x, z, r, blend]) => ({ x, z, r, blend, h: raw(x, z) }))
+  const pads = M.pads.map(([x, z, r, blend, o = {}]) => ({ x, z, r, blend, h: raw(...(o.at || [x, z])), nolift: !!o.nolift }))
   // the airport's runway and apron (only the main map has one)
   let airH = 0, airN = 0
   if (M.air) for (let u = -AIR.len / 2; u <= AIR.len / 2; u += 10) for (let v = -80; v <= 25; v += 10) { const [x, z] = fromRunway(u, v); airH += raw(x, z); airN++ }
@@ -450,6 +462,7 @@ export function buildLand(M = MAIN) {
   const lift = (x, z) => {
     let m = 0
     for (const [cx, cz] of railCross) { const d = Math.hypot(x - cx, z - cz); if (d < 80) m = Math.max(m, 1 - smooth(20, 80, d)) }
+    if (m > 0) for (const p of pads) if (p.nolift) m *= smooth(p.r, p.r + p.blend, Math.hypot(x - p.x, z - p.z))
     // high enough that the deck clears Östbanan's overhead wires and masts
     return 9.4 * m
   }
