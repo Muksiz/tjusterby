@@ -104,7 +104,7 @@ export const MAIN = {
   // water south of Borgå
   hills: [[612, 205, 30, 12]],
   // the Sköldvik road crosses the E18 at Kullo on a bridge, the E18 on the ground (see the interchange)
-  roadOver: [{ id: 'r2', under: 'e18', h: 5.5, r0: 11.5, r1: 20 }],
+  roadOver: [{ id: 'r2', under: 'e18', h: 5.2, r0: 10.5, r1: 17.5 }],
   // the roads that would cross over Östbanan (none: it goes over every road on a viaduct of its own, by Ölstens over
   // the E18, its bridge over the old Helsinki road, the old road, Svartsån and the 1541 in one)
   railUnder: [],
@@ -535,11 +535,12 @@ export function buildLand(M = MAIN) {
     // built up where it is lower (on dry land, off the railway, and up to about 3 units: higher, it is a bridge; on a
     // bridge's embankment all the way), easing back to the natural ground from 2.5 to 10 units out from the edge (the
     // terrain's triangles reach 2.5 units: none bridges the edge)
-    const T = re < 12 && roadTop(x, z)
+    const T = re < 12 && roadTop(x, z), D = deckAt(x, z)
     if (T) {
       const flat = 1 - smooth(2.5, 10, T[1]), target = T[0] - .28
       if (h > target) h = lerp(h, target, flat)
-      else {
+      // (not built up beside a bridge: its abutments stand on flat ground)
+      else if (!D || D[1] > 10) {
         const low = 1 - smooth(2.4, 3.4, target - h), emb = T[2] > .01 ? T[2] * embKeep(x, z) : 0
         h = lerp(h, target, flat * smooth(6, 12, rd) * smooth(1, 6, sd) * smooth(6.5, 9.5, rl) * Math.max(low, emb))
       }
@@ -549,7 +550,6 @@ export function buildLand(M = MAIN) {
     // through a lower road's edge under a viaduct or beside a higher road's embankment
     if (re < 7) h = Math.min(h, roadBank(x, z))
     // and flat under the bridges (deckAt)
-    const D = deckAt(x, z)
     if (D) h = Math.min(h, lerp(D[0] - .1, h, smooth(2, 7, D[1])))
     return h
   }

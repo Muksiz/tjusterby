@@ -286,6 +286,15 @@ function bridges(L, S, half, group, id) {
             (p, o) => Math.abs(o) < w - .0005 ? L.height(p.x, p.z) - 1 - (p.y - 1.3) : 0), bridgeMat)
           ab.castShadow = ab.receiveShadow = true
           group.add(ab)
+          // and closed at both ends: a slab across the section at each
+          for (const p of [seg[0], seg[seg.length - 1]]) {
+            const top = p.y - 1.3, bot = L.height(p.x, p.z) - 1, at = o => [p.x + p.rx * o, p.z + p.rz * o]
+            const v = [[...at(w), top], [...at(-w), top], [...at(-w), bot], [...at(w), bot]].map(([x, z, y]) => [x, y, z])
+            const g = new THREE.BufferGeometry()
+            g.setAttribute('position', new THREE.Float32BufferAttribute(v.flat(), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals()
+            const cap = new THREE.Mesh(g, bridgeMat); cap.castShadow = cap.receiveShadow = true
+            group.add(cap)
+          }
         }
       }
     }
