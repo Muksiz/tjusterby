@@ -230,7 +230,8 @@ export function buildRoads(L, scene) {
       if (r.id === 'r12') { haxPaved.push(m); m.visible = false }
       m.receiveShadow = true
       group.add(m)
-      bridges(L, S, r.w / 2, group, r.id)
+      // (the Kullo ramps always run on an embankment: no bridge)
+      if (r.kind !== 'ramp') bridges(L, S, r.w / 2, group, r.id)
     }
     if (r.id === 'r20') cutMeshes.push(...group.children.slice(n0))
     // guard rails along the motorway

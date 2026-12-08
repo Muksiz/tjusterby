@@ -69,7 +69,7 @@ export class Builder {
     const c = Math.cos(a), s = Math.sin(a), L = this.L
     for (const u of [-.5, 0, .5]) for (const v of [-.5, 0, .5]) {
       const px = x + u * w * c + v * d * s, pz = z - u * w * s + v * d * c // as rotation.y = a turns it
-      if (L.isWater(px, pz) || L.sdf(px, pz) < 1.5 || L.riverD(px, pz) < 7 || L.height(px, pz) < .3 || L.railD(px, pz) < 6.5 || L.roadD(px, pz) < .5) return false
+      if (L.isWater(px, pz) || L.sdf(px, pz) < 1.5 || L.riverD(px, pz) < 10 || L.height(px, pz) < .3 || L.railD(px, pz) < 6.5 || L.roadD(px, pz) < .5) return false
     }
     return true
   }
@@ -320,7 +320,7 @@ function refinery(L, scene, emit) {
 
 export function buildTowns(L, scene, emit) {
   const B = new Builder(L), r = rng(19)
-  const okLand = (x, z, pad = 0) => !L.isWater(x, z) && L.sdf(x, z) > 2 + pad && L.riverD(x, z) > 8 + pad && L.roadD(x, z) > 1.8 + pad && L.railD(x, z) > 8 + pad && !L.nearSite(x, z)
+  const okLand = (x, z, pad = 0) => !L.isWater(x, z) && L.sdf(x, z) > 2 + pad && L.riverD(x, z) > 12 + pad && L.roadD(x, z) > 1.8 + pad && L.railD(x, z) > 8 + pad && !L.nearSite(x, z)
   // x of Borgå å at z, through the town (the river runs from the bay northwards)
   const RV = RIVER_DEFS[0].pts
   const riverX = z => { for (let i = 1; i < RV.length; i++) { const [a, b] = [RV[i - 1], RV[i]]; if ((a[1] - z) * (b[1] - z) <= 0 && a[1] !== b[1]) return a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) } return RV.at(-1)[0] }

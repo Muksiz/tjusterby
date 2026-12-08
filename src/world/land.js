@@ -1,7 +1,7 @@
 // The shape of the land: distance fields, heights, fields and sites. No three.js here.
 // buildLand(M) works on a map definition: MAIN (Tjusterby, Borgå and Sköldvik, below) or LOVISA (src/data-lovisa.js).
 // Both are boards of the same size (BOARD), each in its own frame.
-import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY, SIGNS, LABELS } from '../data.js'
+import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY, SIGNS, LABELS, KULLO_RAMPS } from '../data.js'
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings, dLine } from './geo.js'
 
 // ---------- sites (map units) ----------
@@ -62,13 +62,12 @@ export const fromRunway = (u, v) => {
 export const MAIN = {
   id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
   oneRoad: [['r1', 'r10'], ['r1', 'r9'], ['r19', 'r20']],
-  overCross: ['r0', 'r2', 'r4', 'r9'],
+  overCross: ['r0', 'r4', 'r9'],
+  // the Sköldvik road crosses the E18 at Kullo on a bridge, the E18 on the ground (see the interchange)
+  roadOver: [{ id: 'r2', under: 'e18', h: 6.6, r0: 14, r1: 40 }],
   // the roads that would cross over Östbanan (none: it goes over every road on a viaduct of its own, by Ölstens over
   // the E18, its bridge over the old Helsinki road, the old road, Svartsån and the 1541 in one)
   railUnder: [],
-  // stretches where a road runs along a river on its own bank (the river is not dug out under it): Hindhårsvägen
-  // between Hindhår and Tjusterby, beside Svartsån
-  bank: [{ id: 'r10', x0: 140, x1: 340 }],
   // roads drawn from a map over what the simplified coast has as water: the ground under them is land
   onLand: ['r16', 'r17', 'r18'],
   // Kungsporten: Kungsvägen, Västra Mannerheimleden, Mäntsälävägen and the way in to the car park
@@ -88,7 +87,7 @@ export const MAIN = {
     // the Laxfest in Saxby
     [...SITES.laxfest, 8, 8],
   ],
-  air: AIR, interchange: true,
+  air: AIR, interchange: KULLO_RAMPS,
   built: { polys: [BORGA, REF], circles: [[...KREPPELBY, 30]], rects: [[TJ[0] - 50, TJ[1] - 54, TJ[0] + 40, TJ[1] + 36]] },
   paved: [[BORGA, 'rgba(206,199,180,.92)'], [REF, 'rgba(196,200,193,.95)']], plots: BORGA,
   // Tjusterby's village green and yards
@@ -493,10 +492,6 @@ export function buildLand(M = MAIN) {
   const liftF = field(40)
   for (const r of roads) if (liftRoads.has(r.id)) stamp(liftF, dense(r.line), 30, r.w / 2)
   const liftD = (x, z) => sampleField(liftF, x, z)
-  // a road on its own river bank (M.bank): the river is not dug out within 10 of it
-  const bankF = field(40)
-  for (const b of M.bank ?? []) { const r = roads.find(r => r.id === b.id); if (r) stamp(bankF, dense(r.line).filter(([x]) => x >= b.x0 && x <= b.x1), 30, 0) }
-  const bankW = (x, z) => 1 - smooth(5, 10, sampleField(bankF, x, z))
   // how high the railway's deck goes over each road it crosses: 6.2 over the road's surface (more where the road
   // is itself up on a bridge, as the E18 over the old Helsinki road by Ölstens), worked out once roadY exists
   const RAIL_LIFT = 6.2
@@ -532,78 +527,94 @@ export function buildLand(M = MAIN) {
     return 6.6 * m
   }
   // id: the road's id; the E18 gets its viaduct
-  const roadY = (x, z, id) => id?.startsWith('ramp') ? rampY(x, z, id) : Math.max(base(x, z), .55) + (!id || liftRoads.has(id) ? lift(x, z) : 0) + (id === 'e18' ? over(x, z) : 0) + .14
+  // roads that cross another on a bridge of their own (M.roadOver: the Sköldvik road over the E18 at Kullo); the bridge
+  // is level for r0 units either side and back on the ground r1 away
+  const roadOver = (M.roadOver ?? []).map(o => ({ ...o, at: crossings(roads.find(r => r.id === o.id).line, roads.find(r => r.id === o.under).line) }))
+  const overRoad = (x, z, id) => {
+    let h = 0
+    for (const o of roadOver) if (o.id === id) for (const [cx, cz] of o.at) { const d = Math.hypot(x - cx, z - cz); if (d < o.r1) h = Math.max(h, o.h * (1 - smooth(o.r0, o.r1, d))) }
+    return h
+  }
+  const roadY = (x, z, id) => id?.startsWith('ramp') ? rampY(x, z, id) : Math.max(base(x, z), .55) + (!id || liftRoads.has(id) ? lift(x, z) : 0) + (id === 'e18' ? over(x, z) : overRoad(x, z, id)) + .14
 
   // ---------- the Kullo interchange: four ramps between the Sköldvik road and the E18 ----------
-  // A diamond, for right-hand traffic: in each corner between an arm of the Sköldvik road and an arm of the E18 one
-  // ramp, from the road's edge (like a T junction) to the E18's lane on that side. Traffic towards Borgå drives on
-  // the depot side: it leaves before the viaduct and joins after it; traffic towards Helsingfors the other way round.
-  // A ramp's height runs smoothly from the road it leaves to the E18, and it is level with the E18 alongside it.
+  // The E18 runs on the ground and the Sköldvik road crosses it on a bridge (roadOver). The ramps follow lines traced
+  // from a sketch (M.interchange, KULLO_RAMPS in data.js), for right-hand traffic: ramp1 on to the E18 towards Borgå
+  // and ramp2 off it from Helsingfors on the depot side, ramp4 on to it towards Helsingfors on the far side, and ramp3
+  // off it from Borgå, which runs along the E18 under the bridge and loops round to leave the Sköldvik road where
+  // ramp4 does. Each runs from the road's edge (a T junction) to the E18's outer lane, as a merge (or exit) lane
+  // alongside it; its height goes from the road's to the E18's over its first `climb` units.
   const ramps = [], rampEnd = 3.2 // the merge lane ends over the E18's outer lane, its edge on the road's edge
-  {
-    const r2 = roads.find(r => r.id === 'r2'), C = M.interchange && crossings(e18Line, r2.line)[0], e = roads.find(r => r.kind === 'e18')
-    // walk along a line from its point nearest C, the way that leads towards `to`, for `len` units
-    const walk = (line, to, len) => {
-      let i = 0, bd = 1e9
-      line.forEach((p, k) => { const d = Math.hypot(p[0] - C[0], p[1] - C[1]); if (d < bd) { bd = d; i = k } })
-      const nx = line[Math.min(line.length - 1, i + 1)], pv = line[Math.max(0, i - 1)]
-      const step = Math.hypot(nx[0] - to[0], nx[1] - to[1]) < Math.hypot(pv[0] - to[0], pv[1] - to[1]) ? 1 : -1
-      let s = 0
-      while (s < len && i + step > 0 && i + step < line.length - 1) { s += Math.hypot(line[i + step][0] - line[i][0], line[i + step][1] - line[i][1]); i += step }
-      const a = line[i - step], b = line[i + step], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-      return { p: line[i], t: [(b[0] - a[0]) / l, (b[1] - a[1]) / l], i, step }
+  if (M.interchange) {
+    const r2 = roads.find(r => r.id === 'r2'), e = roads.find(r => r.kind === 'e18'), K = M.interchange
+    const nearOn = (line, p) => {
+      let best = null
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1], b = line[i], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1
+        const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2, 0, 1), q = [a[0] + dx * t, a[1] + dz * t], d = Math.hypot(p[0] - q[0], p[1] - q[1])
+        if (!best || d < best.d) { const l = Math.sqrt(l2); best = { q, d, t: [dx / l, dz / l], n: [-dz / l, dx / l] } }
+      }
+      return best
     }
-    const r2Ends = { depot: SITES.depot, far: r2.line[0] }, e18Ends = { borga: [560, 40], hfors: e18Line[e18Line.length - 1] }
-    if (C) for (const [id, r2To, e18To, len] of [['ramp1', 'depot', 'borga', 100], ['ramp2', 'depot', 'hfors', 95], ['ramp3', 'far', 'borga', 95], ['ramp4', 'far', 'hfors', 95]]) {
-      const A = walk(r2.line, r2Ends[r2To], 24), Bm = walk(e18Line, e18Ends[e18To], len)
-      // which side of the E18 this corner is on
-      // the last stretch follows the E18 itself, as a merge (or exit) lane: it starts just outside the road's edge and
-      // narrows in to the outer lane, so it never cuts across a curve of the E18 onto the inner or oncoming lanes
-      const nAt = k => {
-        const a = e18Line[Math.max(0, k - 1)], b = e18Line[Math.min(e18Line.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-        return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
-      }
-      // (judged where the ramp leaves the Sköldvik road: the E18 curves, so a point far along it can't tell)
-      let iA = 0, dA = 1e9
-      e18Line.forEach((p, q) => { const d = Math.hypot(p[0] - A.p[0], p[1] - A.p[1]); if (d < dA) { dA = d; iA = q } })
-      const nIA = nAt(iA), sideB = Math.sign((A.p[0] - e18Line[iA][0]) * nIA[0] + (A.p[1] - e18Line[iA][1]) * nIA[1]) || 1
-      const merge = []
-      let back = 0, k = Bm.i
-      while (back < 42 && k - Bm.step > 0 && k - Bm.step < e18Line.length - 1) { back += Math.hypot(e18Line[k - Bm.step][0] - e18Line[k][0], e18Line[k - Bm.step][1] - e18Line[k][1]); k -= Bm.step }
-      const ks = []
-      for (let q = k; q !== Bm.i + Bm.step; q += Bm.step) ks.push(q)
-      ks.forEach((q, m) => {
-        const u = m / (ks.length - 1), o = lerp(e.w / 2 + 3.4, rampEnd, smooth(0, 1, u)), n = nAt(q)
-        merge.push([e18Line[q][0] + n[0] * sideB * o, e18Line[q][1] + n[1] * sideB * o])
+    const len = P => P.reduce((s, p, i) => i ? s + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0)
+    // the end at the road: where the traced line leaves r2's edge, square off it
+    const atRoad = P => {
+      const A = nearOn(r2.line, P[0]), side = Math.sign((P[3][0] - A.q[0]) * A.n[0] + (P[3][1] - A.q[1]) * A.n[1]) || 1
+      const E = [A.q[0] + A.n[0] * side * r2.w / 2, A.q[1] + A.n[1] * side * r2.w / 2]
+      return { A, side, E, rest: P.filter(p => nearOn(r2.line, p).d > r2.w / 2 + 3) }
+    }
+    // the end at the E18: alongside it outside its edge, in to the outer lane over the last 30 units
+    const toLane = P => {
+      const total = len(P), out = []
+      let s = 0
+      P.forEach((p, i) => {
+        if (i) s += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1])
+        const N = nearOn(e18Line, p), side = Math.sign((p[0] - N.q[0]) * N.n[0] + (p[1] - N.q[1]) * N.n[1]) || 1
+        const min = i === P.length - 1 ? rampEnd : lerp(e.w / 2 + 2.4, rampEnd, smooth(total - 30, total, s))
+        out.push(N.d >= min && i < P.length - 1 ? p : [N.q[0] + N.n[0] * side * min, N.q[1] + N.n[1] * side * min])
       })
-      const B = merge[merge.length - 1], M0 = merge[0]
-      const tm = [merge[1][0] - M0[0], merge[1][1] - M0[1]], tl = Math.hypot(...tm) || 1
-      const nA = [-A.t[1], A.t[0]], side = Math.sign((M0[0] - A.p[0]) * nA[0] + (M0[1] - A.p[1]) * nA[1]) || 1
-      const E = [A.p[0] + nA[0] * side * r2.w / 2, A.p[1] + nA[1] * side * r2.w / 2]
-      junctions.push({ x: A.p[0], z: A.p[1], tw: r2.w, thr: ['r2'], branches: [{ x: A.p[0], z: A.p[1], t: A.t, n: nA, side, id: 'r2', w: 4.6 }] })
-      // a short straight stub square off the road first, so the junction doesn't end in a sharp wedge
-      const S0 = [E[0] + nA[0] * side * 9, E[1] + nA[1] * side * 9]
-      const c1 = [S0[0] + nA[0] * side * 14, S0[1] + nA[1] * side * 14], c2 = [M0[0] - tm[0] / tl * 22, M0[1] - tm[1] / tl * 22]
-      const line = [E, [(E[0] + S0[0]) / 2, (E[1] + S0[1]) / 2]]
-      for (let k = 0; k < 40; k++) {
-        const u = k / 40, v = 1 - u
-        line.push([v * v * v * S0[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * M0[0], v * v * v * S0[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * M0[1]])
-      }
-      line.push(...merge)
+      return out
+    }
+    const bez = (a, ta, b, tb, k1, k2, n = 24) => Array.from({ length: n - 1 }, (_, i) => {
+      const u = (i + 1) / n, v = 1 - u, c1 = [a[0] + ta[0] * k1, a[1] + ta[1] * k1], c2 = [b[0] - tb[0] * k2, b[1] - tb[1] * k2]
+      return [0, 1].map(j => v * v * v * a[j] + 3 * v * v * u * c1[j] + 3 * v * u * u * c2[j] + u * u * u * b[j])
+    })
+    const dir = (P, i) => { const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }
+    const make = (id, line, A, side, on, climb) => {
       const s = [0]
       for (let k = 1; k < line.length; k++) s.push(s[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]))
-      // on-ramps (towards Borgå on the depot side, towards Helsingfors on the far side) run E -> B, off-ramps B -> E
-      const r = { id, kind: 'ramp', w: 4.6, line, s, A: A.p, B, on: id === 'ramp1' || id === 'ramp4', y0: roadY(A.p[0], A.p[1], 'r2'), y1: roadY(B[0], B[1], 'e18') }
+      const B = line.at(-1)
+      const r = { id, kind: 'ramp', w: 4.6, line, s, A: A.q, B, on, climb, y0: roadY(A.q[0], A.q[1], 'r2'), y1: roadY(B[0], B[1], 'e18') }
+      if (!junctions.some(j => Math.hypot(j.x - A.q[0], j.z - A.q[1]) < 1 && j.branches.some(b => b.side === side)))
+        junctions.push({ x: A.q[0], z: A.q[1], tw: r2.w, thr: ['r2'], branches: [{ x: A.q[0], z: A.q[1], t: A.t, n: A.n, side, id: 'r2', w: 4.6 }] })
       ramps.push(r); roads.push(r)
       stamp(roadF, dense(line), 30, r.w / 2)
+      return r
+    }
+    // ramp1, ramp2, ramp4: road end, the traced line, the merge lane
+    for (const id of ['ramp1', 'ramp2', 'ramp4']) {
+      const { A, side, E, rest } = atRoad(K[id])
+      make(id, [E, ...toLane(rest)], A, side, id !== 'ramp2', 45)
+    }
+    // ramp3: from where ramp4 leaves the road, a short way along ramp4, then a loop round (south and east) under the
+    // bridge to its traced run along the E18
+    {
+      const r4 = ramps.find(r => r.id === 'ramp4'), k = r4.s.findIndex(v => v >= 10), P1 = r4.line[k]
+      const run = toLane(K.ramp3.filter(p => nearOn(r2.line, p).d > 6)), Q = run[0]
+      const loop = bez(P1, dir(r4.line, k), Q, dir(run, 0), 16, 14)
+      const A = nearOn(r2.line, r4.line[0])
+      const line = [...r4.line.slice(0, k + 1), ...loop, ...run]
+      // down to the E18's level by the time it passes under the bridge
+      const under = line.findIndex(p => nearOn(r2.line, p).d < 4 && line.indexOf(p) > k), s = len(line.slice(0, Math.max(k + 2, under)))
+      make('ramp3', line, A, Math.sign((r4.line[2][0] - A.q[0]) * A.n[0] + (r4.line[2][1] - A.q[1]) * A.n[1]) || 1, false, Math.max(12, s - 6))
     }
   }
   function rampY(x, z, id) {
     const ramp = ramps.find(r => r.id === id)
     let bi = 0, bd = 1e9
     ramp.line.forEach((p, k) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; bi = k } })
-    // from the Sköldvik road's height to the E18's, and level with the E18 once it runs alongside it
-    const y = lerp(ramp.y0, ramp.y1, smooth(0, 1, ramp.s[bi] / ramp.s[ramp.s.length - 1]))
+    // from the Sköldvik road's height to the E18's over its first `climb` units, and level with the E18 alongside it
+    const y = lerp(ramp.y0, ramp.y1, smooth(0, Math.min(ramp.climb, ramp.s.at(-1)), ramp.s[bi]))
     return lerp(y, roadY(x, z, 'e18'), 1 - smooth(7.5, 13, dLine(x, z, e18Line)))
   }
   const railY = (x, z) => Math.max(base(x, z), .9) + .55 + railLift(x, z)
@@ -616,13 +627,42 @@ export function buildLand(M = MAIN) {
     const rad = r.w / 2 + 6, rc = Math.ceil(rad / G)
     for (const [x, z] of dense(r.line, 1)) {
       const y = roadY(x, z, r.id)
-      if (y - base(x, z) > (r.kind === 'ramp' ? 2.6 : 2.5)) continue
+      // the ramps and a road climbing to its bridge over another (roadOver) run on an embankment (onRamp)
+      const emb = overRoad(x, z, r.id) > .05
+      if (!emb && y - base(x, z) > 2.5) continue
       const ci = Math.round((x - X0) / G), cj = Math.round((z - Z0) / G)
       for (let j = Math.max(0, cj - rc); j <= Math.min(GZ - 1, cj + rc); j++) for (let i = Math.max(0, ci - rc); i <= Math.min(GX - 1, ci + rc); i++) {
         const d = Math.hypot(X0 + i * G - x, Z0 + j * G - z), k = j * GX + i
-        if (d < rad && d < topD[k]) { topD[k] = d; topY[k] = y; topRamp[k] = r.kind === 'ramp' ? 1 : 0 }
+        if (d < rad && d < topD[k]) { topD[k] = d; topY[k] = y; topRamp[k] = emb ? 1 : 0 }
       }
     }
+  }
+  // the ramps' own: the height of the nearest ramp, so each runs on an embankment of its own (in height())
+  const rampD = field(1e9), rampH = field(0)
+  for (const r of ramps) for (const [x, z] of dense(r.line, 1)) {
+    const y = roadY(x, z, r.id), rc = Math.ceil(10 / G), ci = Math.round((x - X0) / G), cj = Math.round((z - Z0) / G)
+    for (let j = Math.max(0, cj - rc); j <= Math.min(GZ - 1, cj + rc); j++) for (let i = Math.max(0, ci - rc); i <= Math.min(GX - 1, ci + rc); i++) {
+      const d = Math.hypot(X0 + i * G - x, Z0 + j * G - z), k = j * GX + i
+      if (d < 10 && d < rampD[k]) { rampD[k] = d; rampH[k] = y }
+    }
+  }
+  // and under every ramp's own surface, the lowest ramp there: the ground never covers a lower ramp beside a higher one
+  const rampCap = field(1e9), rampCapD = field(1e9)
+  for (const r of ramps) for (const [x, z] of dense(r.line, 1)) {
+    const y = roadY(x, z, r.id), rc = Math.ceil(10 / G), ci = Math.round((x - X0) / G), cj = Math.round((z - Z0) / G)
+    for (let j = Math.max(0, cj - rc); j <= Math.min(GZ - 1, cj + rc); j++) for (let i = Math.max(0, ci - rc); i <= Math.min(GX - 1, ci + rc); i++) {
+      const k = j * GX + i, d = Math.hypot(X0 + i * G - x, Z0 + j * G - z)
+      if (d < 10 && (y < rampCap[k] - .5 || (Math.abs(y - rampCap[k]) <= .5 && d < rampCapD[k]))) { rampCap[k] = y; rampCapD[k] = d }
+    }
+  }
+  // (nearest-cell lookup: blending the far-away 1e9 in would make no sense)
+  const capAt = (x, z) => {
+    const i = Math.round((x - X0) / G), j = Math.round((z - Z0) / G)
+    return i >= 0 && j >= 0 && i < GX && j < GZ ? [rampCap[j * GX + i], rampCapD[j * GX + i]] : [1e9, 1e9]
+  }
+  const rampAt = (x, z) => {
+    const i = Math.round((x - X0) / G), j = Math.round((z - Z0) / G)
+    return i >= 0 && j >= 0 && i < GX && j < GZ && rampD[j * GX + i] < 1e8 ? [rampD[j * GX + i], rampH[j * GX + i]] : null
   }
   const roadTop = (x, z) => {
     const i = Math.round((x - X0) / G), j = Math.round((z - Z0) / G)
@@ -642,16 +682,23 @@ export function buildLand(M = MAIN) {
     const L = lift(x, z)
     if (L > .05) h = Math.max(h, b + L * smooth(9, -.5, liftD(x, z)) * smooth(6.5, 9.5, rl) - .25)
     const rd = riverD(x, z)
-    if (rd < 11) h = lerp(lerp(Math.min(h, -1.9), h, smooth(3.5, 11, rd)), Math.max(h, .3), bankW(x, z))
+    if (rd < 11) h = lerp(Math.min(h, -1.9), h, smooth(3.5, 11, rd))
+    // the Kullo ramps' embankments (not under the Sköldvik road's bridge, which spans the E18 and the ramp beside it)
+    const ra = rampAt(x, z)
+    if (ra && !roadOver.some(o => o.at.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 22)) || ra && dLine(x, z, e18Line) > 16) h = Math.max(h, lerp(ra[1] - .3, h, smooth(3, 8.5, ra[0])))
     // under a road and just beside it the ground stays a little below the road surface
     if (re < 7) {
       const top = roadTop(x, z)
       if (top < 1e8 && re < 4) h = Math.max(h - .9, Math.min(h, lerp(top - .3, h, smooth(1, 4, re)))) // trims bumps, never digs a pit
-      if (top < 1e8 && onRamp(x, z)) h = Math.max(h, lerp(top - .3, h, smooth(1, 7, re)))
+      // the embankment stops short of the E18 (and the ramp running under the bridge beside it): the bridge spans those
+      if (top < 1e8 && onRamp(x, z)) { const dl = dLine(x, z, e18Line), atBridge = roadOver.some(o => o.at.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 24)), keep = atBridge ? smooth(13, 18, dl) : smooth(7, 9.5, dl); if (keep > 0) h = Math.max(h, lerp(top - .3, h, Math.max(smooth(1, 7, re), 1 - keep))) }
     }
+    // and never over a ramp
+    const [cap, cd] = capAt(x, z)
+    if (cap < 1e8) h = Math.min(h, lerp(cap - .3, Math.max(h, cap - .3), smooth(3.5, 9, cd)))
     return h
   }
-  const isWater = (x, z) => sdf(x, z) < 0 || (riverD(x, z) < 6 && bankW(x, z) < .5)
+  const isWater = (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6
   const { polys = [], circles = [], rects = [] } = M.built
   const builtUp = (x, z) => circles.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r) || polys.some(P => inPoly(x, z, P)) ||
     rects.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)

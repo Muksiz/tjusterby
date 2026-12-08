@@ -5,9 +5,31 @@ import { WATER, FARM, BORGA, REF, RIVERS, OSM_ROADS } from './mapdata.js'
 export { WATER, FARM, BORGA, REF }
 
 // Borgå å is wide; Svartsån, through Tjusterby, is a brook (drawn `narrow` units thinner)
+// Svartsån between Hindhår and Tjusterby: the OpenStreetMap line runs right along Hindhårsvägen, so it is moved
+// south, at least `d` from the road (OSM's r5 west of Tjusterby), and smoothed
+function awayFrom(river, road, d, x0, x1) {
+  const near = p => {
+    let best = null
+    for (let i = 1; i < road.length; i++) {
+      const a = road[i - 1], b = road[i], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)), q = [a[0] + dx * t, a[1] + dz * t]
+      const dist = Math.hypot(p[0] - q[0], p[1] - q[1])
+      if (!best || dist < best.dist) { const l = Math.sqrt(l2); best = { q, dist, n: [-dz / l, dx / l] } }
+    }
+    return best
+  }
+  const inside = p => p[0] >= x0 && p[0] <= x1
+  let P = river.map(p => {
+    if (!inside(p)) return p
+    const { q, dist, n } = near(p), s = n[1] >= 0 ? 1 : -1 // push to the south side of the road
+    return dist >= d && (p[0] - q[0]) * n[0] * s + (p[1] - q[1]) * n[1] * s > 0 ? p : [q[0] + n[0] * s * d, q[1] + n[1] * s * d]
+  })
+  for (let k = 0; k < 6; k++) P = P.map((p, i) => inside(p) && i > 1 && i < P.length - 2 ? [(P[i - 2][0] + P[i - 1][0] + p[0] + P[i + 1][0] + P[i + 2][0]) / 5, (P[i - 2][1] + P[i - 1][1] + p[1] + P[i + 1][1] + P[i + 2][1]) / 5] : p)
+  return P
+}
 export const RIVER_DEFS = [
   { id: 'borga', pts: RIVERS.borga, narrow: 0 },
-  { id: 'svartsa', pts: RIVERS.svartsa, narrow: 2.5 },
+  { id: 'svartsa', pts: awayFrom(RIVERS.svartsa, OSM_ROADS.r5.filter(([x]) => x <= 343), 15, 128, 336), narrow: 2.5 },
 ]
 export const E18 = OSM_ROADS.e18
 // r0: old Helsinki road (170) into Borgå, r1: Tjusterbyvägen, carried on as Kungsvägen to Borgå (OSM's r5 east of
@@ -43,6 +65,16 @@ export const ROADS = {
   r20: [[39, -79], [42.5, -78.5], [50.5, -74.5], [57, -67.5], [60, -63.5], [62, -59], [64.5, -54.5], [68.5, -45.5], [72.5, -36], [75, -26.5], [79.5, -18], [85, -10.5], [92, -4.5], [96.5, 3.5], [101, 11.5], [109, 14], [116.5, 14.5], [124.5, 15.5], [131.5, 20.5], [136, 27.5], [138, 36.5], [138, 45.5], [141.5, 53.5]],
   // r14: the way in to the Kungsporten car park, off the roundabout (MAIN.roundabouts) down to the car park's east end
   r14: [[481.5, 131.5], [481, 138], [478, 144], [474, 148], [470.6, 151], [468.6, 152.8]],
+}
+// The Kullo interchange's ramps, traced from a sketch (world/land.js builds them): each from the Sköldvik road (r2) to
+// the E18. ramp1 on to the E18 towards Borgå and ramp2 off it from Helsingfors, on the depot side; ramp4 on to it
+// towards Helsingfors on the far side; ramp3 (only its run along the E18 is here) off it from Borgå, which passes under
+// the Sköldvik road and loops round to leave it where ramp4 does
+export const KULLO_RAMPS = {
+  ramp4: [[171, 390], [167, 391.5], [163.5, 393.5], [161, 395.5], [158.5, 397.5], [156.5, 400.5], [154.5, 403.5], [152.5, 406.5], [150.5, 409.5], [148, 412], [146, 415], [144, 417.5], [141.5, 419.5], [139, 422], [135.5, 425], [133, 426.5], [131, 428.5], [127, 431], [123.5, 433.5], [121, 435], [117, 437.5], [113.5, 440], [111, 442], [108.5, 444], [106.5, 446], [104, 448.5], [101.5, 450], [99, 452]],
+  ramp1: [[182.5, 445], [186.5, 444], [191, 443.5], [194.5, 441.5], [198.5, 439.5], [200.5, 437], [202.5, 434.5], [204.5, 431.5], [207, 428.5], [209, 426.5], [211, 424], [213.5, 421], [215.5, 418], [217.5, 415.5], [219.5, 412.5], [221.5, 409.5], [223.5, 406.5], [225.5, 403.5], [227.5, 400.5], [229.5, 397], [231, 393.5], [233, 390.5], [235.5, 388], [237.5, 385], [239.5, 383], [241, 382]],
+  ramp2: [[178.5, 444], [174.5, 445], [171, 446.5], [168, 446.5], [164.5, 446], [160.5, 446], [156, 446], [152, 446.5], [147.5, 447.5], [143.5, 448.5], [139.5, 450], [135.5, 452], [132, 454.5], [128.5, 457], [124.5, 459.5], [120.5, 460.5], [116.5, 461.5], [112, 462.5], [108, 463.5], [105.5, 464.5]],
+  ramp3: [[177.5, 408], [181.5, 407], [185.5, 405.5], [189.5, 403.5], [193.5, 402], [197, 400], [201, 398], [204.5, 396], [208.5, 393.5], [212, 391], [214.5, 389], [218, 387], [221.5, 384.5], [225.5, 382], [229, 380], [231.5, 378], [233.5, 376], [235.5, 373.5], [238, 371], [239, 369]],
 }
 // the forest round Hindhår, north of Hindhårsvägen (drawn by hand): its part on the airport plot is felled for the
 // airport (p_air0, world/nature.js buildAirForest), the rest stays

@@ -160,14 +160,16 @@ After moving a site, check it isn't in water or on a road or the rail (`L.sdf`, 
 Roads: `land.js` carries a road end that stops near another road on to meet it, and makes every junction a T
 (`L.junctions`): one road runs through (the map's `oneRoad` names roads that are one road in two pieces), every other road is
 bent to arrive at a right angle and stops at its edge, and a crossing road becomes two arms (a point marked `.gap`
-is not drawn across). `infra.js` breaks the through road's edge line where each arm joins. The E18 goes over r0, r2, r4 and r9 on
-viaducts (`overCross`); a road crossing it anywhere else meets it at grade. Keep junctions off bridges.
+is not drawn across). `infra.js` breaks the through road's edge line where each arm joins. The E18 goes over r0, r4 and r9 on
+viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead (`roadOver`), its approaches on an
+embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; ramp3 loops round under the bridge), each on an
+embankment of its own and never on a bridge; a road crossing it anywhere else meets it at grade. Keep junctions off bridges.
 Östbanan and the roads: the railway goes over every road it crosses on a viaduct of its own (`railLift`,
 `L.railOver`: as high over each road as it needs, the E18 on its bridge over the old Helsinki road by Ölstens included,
 level at the stations' pads); the roads and the ground stay where they are (no mounds). `railUnder` could list roads
 that climb over it instead (`lift`); none do. r15–r18 (the 1541, the 1551 to Sondby, Kråkövägen, the Seitlax road) were
 traced from a map; the map's `onLand` makes the ground under r16–r18 land where the simplified coast has water, and
-`bank` keeps the river from being dug out under Hindhårsvägen between Hindhår and Tjusterby. Borgnäsvägen is r19 (the
+Svartsån between Hindhår and Tjusterby is moved south, clear of Hindhårsvägen (`awayFrom` in data.js). Borgnäsvägen is r19 (the
 bit at Hindhår) and r20, which the airport's earthworks take away (`infra.cutRoad`: cones close r19). The forest round
 Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the airport plot is felled.
 
