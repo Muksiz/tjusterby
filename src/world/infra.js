@@ -258,10 +258,19 @@ function bridges(L, S, half, group, id) {
       // at each end the outermost pier is carried back under the deck to where it meets the ground: a solid abutment,
       // so no gap opens between the deck and the ground at the foot of the ramp. It stops short of anything it would
       // stand on (another road, the railway, water)
-      if (piers.length) {
+      // (a road's bridge over another, with no piers, the Sköldvik road's at Kullo: from its two ends in, as far as is free)
+      const over = id && L.map.roadOver?.some(o => o.id === id)
+      if (piers.length || over) {
         const idxOf = q => run.findIndex(p => p.x === q.x && p.z === q.z)
-        const k0 = idxOf(piers[0]), k1 = idxOf(piers[piers.length - 1]), w = half * .8
+        const w = half * .8
+        let k0 = piers.length ? idxOf(piers[0]) : -1, k1 = piers.length ? idxOf(piers[piers.length - 1]) : -1
         const free = p => !(id && pierInTheWay(L, p, half, id)) && !(!id && L.roadD(p.x, p.z) < 2) && !L.isWater(p.x, p.z) && L.riverD(p.x, p.z) > 6
+        if (!piers.length) {
+          // the last free sample in from each end
+          let a = 0; while (a + 1 < run.length && free(run[a + 1])) a++
+          let b = run.length - 1; while (b - 1 > a && free(run[b - 1])) b--
+          k0 = a > 0 ? a : -1; k1 = b < run.length - 1 ? b : -1
+        }
         for (const [from, to, step] of [[k0, 0, -1], [k1, run.length - 1, 1]]) {
           if (from < 0) continue
           const seg = [run[from]]

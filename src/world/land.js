@@ -416,7 +416,8 @@ export function buildLand(M = MAIN) {
       for (let q = 0; q < n; q++) {
         const x = lerp(a[0], b[0], q / n), z = lerp(a[1], b[1], q / n), y = lerp(a.y, b.y, q / n)
         // (over the ground as it is built up beside a road that climbs over the railway: see height())
-        const emb = r.kind !== 'e18' && overRoad(x, z, r.id) > .05
+        // (no embankments now: a road's bridge over another rests on abutments at its ends instead, infra.js)
+        const emb = false
         const up = !emb && y - base(x, z) - lift(x, z) * smooth(6.5, 9.5, railD(x, z)) > 2.6
         const ci = Math.round((x - X0) / G), cj = Math.round((z - Z0) / G)
         for (let j = Math.max(0, cj - rc); j <= Math.min(GZ - 1, cj + rc); j++) for (let i = Math.max(0, ci - rc); i <= Math.min(GX - 1, ci + rc); i++) {
