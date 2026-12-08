@@ -24,6 +24,8 @@ export const SITES = {
   kungsporten: [452, 157],
   // Biltema (p_biltema), just west of Kungsporten: the dump truck drivers' coffee break
   biltema: [422, 164],
+  // the Benkku statue (p_benkku) in Vårberga
+  benkku: [716, 130],
   // Kreppelby station on Östbanan, south of the line (Jackarbyvägen runs close by on the north side)
   krepSt: [1025, 28],
 }
@@ -380,6 +382,7 @@ export function buildLand() {
   for (const k of ['station', 'borgaSt', 'krepSt', 'depot', 'rink', 'party', 'swim', 'schakt']) addPad(...SITES[k], 16, 18)
   addPad(...SITES.strom, 9, 8)
   addPad(...SITES.biltema, 14, 10)
+  addPad(...SITES.benkku, 7, 8)
   addPad(...SITES.kungsporten, 23, 10)
   // Kreppelby's skyscrapers
   addPad(...KREPPELBY, 24, 14)

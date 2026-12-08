@@ -44,7 +44,7 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
   if (cs.paid) contractsPaid = (contractsPaid || 0) + cs.paid
   if (S.offer && S.offer.left < 26 && (process.argv[4] !== 'nocontracts')) acceptOffer(S)
   if (step % 5) continue
-  const vis = visibleProjects(S).filter(p => !p.fork || p.fork === route).sort((a, b) => a.m - b.m)
+  const vis = visibleProjects(S).filter(p => !p.fork || p.fork === route).filter(p => !p.useless).sort((a, b) => a.m - b.m)
   // the big projects need excavators: buy the ones missing for the next of them, once it is in reach
   const dig = vis.filter(p => digShort(S, p)).sort((a, b) => a.m - b.m)[0]
   if (dig && dig.m < rate(S) * 400 + S.money) while (digShort(S, dig) && buy(S, 'grav')) {}
@@ -57,7 +57,7 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
     if (p.gem) gemAt = S.t
     if (exposeDue(S)) log.push(`${fmt(S.t)} !! Borgåbladet avslöjar kuverten`)
   }
-  const target = visibleProjects(S).filter(p => !p.fork || p.fork === route).sort((a, b) => a.m - b.m)[0]
+  const target = visibleProjects(S).filter(p => !p.fork || p.fork === route).filter(p => !p.useless).sort((a, b) => a.m - b.m)[0]
   // influence: for the next project, and on the Googol route for the next data centre
   const needInfl = Math.max(target ? projInfl(S, target) : 0, unlocked(S, 'dc') ? dcInfl(S) : 0)
   // Strömsberg's upkeep is paid only while influence is short
