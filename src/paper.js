@@ -156,6 +156,8 @@ const LOUIS = { id: 'l_louis', t: 'Ärligt talat, jag tar en tupplur. Säg till.
 const ALPERTTI = { id: 'l_alpertti', t: 'Löysin ötökät.', s: 'Alpertti' }
 // a short news item that turns up a little more often than either of them
 const DJYRKI = { h: 'Borgåbon Djyrki trillade naken i trapporna', t: 'Ingen kom till hjälp.' }
+// a Dane looking for his son, a little less often
+const DANSKEN = { h: 'Dansk man söker sin son', t: 'En man från Danmark har letat efter sin vuxne son från Kullo till Sköldvik. ”Han er ikke til nogen nytte, men han er min”, säger fadern. Sonen tros sova någonstans.' }
 // once GEM-1 has taken Tjusterby, it writes the letters too
 const GEM_LETTERS = [
   { id: 'g_klag', gen: 1, t: 'Jag har fått några klagomål på att Tjusterby är gem nu. Jag har omvandlat klagomålen.', s: 'GEM-1' },
@@ -245,8 +247,9 @@ export function publish(S, P, extra = false) {
   else { const q = pick(QUIET.filter(q => q.when(S))); head = q.h; text = q.t(S) }
 
   const items = stories.filter(x => x !== main).slice(0, 3).map(([h, t]) => ({ h, t: firstSentence(t) }))
-  // Djyrki: about one edition in five
+  // Djyrki: about one edition in five; the Dane about one in seven
   if (!gemTook && r() < .2) items.push({ ...DJYRKI })
+  if (!gemTook && r() < .15) items.push({ ...DANSKEN })
   const add = (h, t) => { if (items.length < 5) items.push({ h, t }) }
   // everything bought, in one line: "4 tåg och 2 bussar"
   const bought = Object.entries(s.buy).filter(([k, n]) => NOUN[k] && !(FIRST[k] && S.own[k] === n))
