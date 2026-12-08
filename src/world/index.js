@@ -323,18 +323,20 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   let hover = null, mouse = null, down = null
-  const pickables = () => where === 'lovisa' ? lv.pickables() : [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.done, towns.kungsObj].filter(o => o && o.visible !== false)
+  const pickables = () => where === 'lovisa' ? lv.pickables() : [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.sock.visible && sites.airport.group.visible ? sites.airport.done : null, towns.kungsObj].filter(o => o && o.visible !== false)
   function pick(x, y) {
     const r = renderer.domElement.getBoundingClientRect()
     ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
     ray.setFromCamera(ndc, camera)
-    const hit = ray.intersectObjects(pickables(), true)[0]
+    // the raycaster also hits hidden meshes (an unbuilt stage, a sunk house): take the nearest one that is shown
+    const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true }
+    const hit = ray.intersectObjects(pickables(), true).find(h => shown(h.object))
     if (!hit) return null
     if (hit.object === bales.mesh) return { kind: 'bale', index: hit.instanceId, point: hit.point }
     let o = hit.object
     while (o && !o.userData.kind) o = o.parent
     if (!o) {
-      if (sites.airport.done.visible) { let p = hit.object; while (p) { if (p === sites.airport.done) return { kind: 'airport', obj: p, point: hit.point }; p = p.parent } }
+      if (sites.airport.sock.visible) { let p = hit.object; while (p) { if (p === sites.airport.done) return { kind: 'airport', obj: p, point: hit.point }; p = p.parent } }
       return null
     }
     return { kind: o.userData.kind, obj: o, point: hit.point }
