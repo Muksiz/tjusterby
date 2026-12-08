@@ -71,10 +71,11 @@ export class Builder {
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
       const u = i / nu - .5, v = j / nv - .5
       const px = x + u * w * c + v * d * s, pz = z - u * w * s + v * d * c // as rotation.y = a turns it
-      if (L.isWater(px, pz) || L.sdf(px, pz) < 1.5 || L.riverD(px, pz) < 10 || L.height(px, pz) < .3 || L.railD(px, pz) < 6.5 || L.roadD(px, pz) < 1) return false
+      if (L.isWater(px, pz) || L.sdf(px, pz) < 1.5 || L.riverD(px, pz) < 10 || L.height(px, pz) < .3 || L.railD(px, pz) < 6.5 || L.roadD(px, pz) < 1 || L.onHill(px, pz)) return false
     }
     return true
   }
+  // (and none on the map's hills: L.onHill)
   // returns null (and builds nothing) where the house would stand in the water
   add(b) {
     if (!this.dry(b.x, b.z, b.w, b.d, b.a)) return null
