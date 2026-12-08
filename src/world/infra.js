@@ -277,11 +277,14 @@ export function buildRoads(L, scene) {
   scene.add(group)
 
   // where a road is cut off (Borgnäsvägen for the airport, the road into Hammars when it floods): traffic cones across
-  // the end of what is left (the stub, whose first point is where the cut part began), and a barrier
+  // the end of what is left (the stub's end where the cut-off part began), and a barrier
   const cones = {}
-  for (const id of ['r19', 'r21']) {
-    const P = L.roads.find(r => r.id === id)?.line
-    if (!P) continue
+  for (const [id, gone] of [['r19', 'r20'], ['r21', 'r22']]) {
+    const S = L.roads.find(r => r.id === id)?.line, G = L.roads.find(r => r.id === gone)?.line
+    if (!S || !G) continue
+    // from the stub's end where the cut-off part began, inwards
+    const dEnd = p => Math.min(...[G[0], G.at(-1)].map(q => Math.hypot(p[0] - q[0], p[1] - q[1])))
+    const P = dEnd(S[0]) <= dEnd(S.at(-1)) ? S : [...S].reverse()
     const grp = new THREE.Group()
     const [a, b] = [P[0], P[2] ?? P[1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-d[1], d[0]]
     const at = (along, across) => [a[0] + d[0] * along + n[0] * across, a[1] + d[1] * along + n[1] * across]
@@ -499,7 +502,12 @@ export function buildRoads(L, scene) {
     routes, pave(on) { for (const m of haxMeshes) m.visible = !on; for (const m of haxPaved) m.visible = !!on },
     // cut a road off: the far part (gone) and its traffic go, cones close the stub: Borgnäsvägen (r19 + r20) for the
     // airport's earthworks, the road into Hammars (r21 + r22) when Hammars floods
-    cutRoad(stub, gone, on) { this.showRoad(gone, !on); if (cones[stub]) cones[stub].visible = !!on },
+    // sink: the far part's meshes stay for something else to take away (Hammars' flood sinks them under the waves)
+    cutRoad(stub, gone, on, sink = false) {
+      if (sink) { for (const P of routes.cars) if (P.id === 'car-' + gone) P.hidden = !!on } else this.showRoad(gone, !on)
+      if (cones[stub]) cones[stub].visible = !!on
+    },
+    meshesOf(id) { return roadMeshes[id] ?? [] },
     showRoad(id, on) {
       for (const m of roadMeshes[id] ?? []) m.visible = !!on
       for (const P of routes.cars) if (P.id === 'car-' + id) P.hidden = !on

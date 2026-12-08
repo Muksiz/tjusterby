@@ -168,7 +168,7 @@ const LOUIS = { id: 'l_louis', t: 'Ärligt talat, jag tar en tupplur. Säg till.
 // and so does Alpertti, just as often, in Finnish
 const ALPERTTI = { id: 'l_alpertti', t: 'Löysin ötökät.', s: 'Alpertti' }
 // a short news item that turns up a little more often than either of them
-const DJYRKI = { h: 'Borgåbon Djyrki trillade naken i trapporna', t: 'Ingen kom till hjälp.' }
+const JYRKI = { h: 'Borgåbon Jyrki trillade naken i trapporna', t: 'Ingen kom till hjälp.' }
 // a Dane looking for his son, a little less often
 const DANSKEN = { h: 'Dansk man söker sin son', t: 'En man från Danmark har letat efter sin vuxne son från Kullo till Sköldvik. ”Han er ikke til nogen nytte, men han er min”, säger fadern. Sonen tros sova någonstans.' }
 // once GEM-1 has taken Tjusterby, it writes the letters too
@@ -260,8 +260,8 @@ export function publish(S, P, extra = false) {
   else { const q = pick(QUIET.filter(q => q.when(S))); head = q.h; text = q.t(S) }
 
   const items = stories.filter(x => x !== main).slice(0, 3).map(([h, t]) => ({ h, t: firstSentence(t) }))
-  // Djyrki: about one edition in five; the Dane about one in seven
-  if (!gemTook && r() < .2) items.push({ ...DJYRKI })
+  // Jyrki: about one edition in five; the Dane about one in seven
+  if (!gemTook && r() < .2) items.push({ ...JYRKI })
   if (!gemTook && r() < .15) items.push({ ...DANSKEN })
   const add = (h, t) => { if (items.length < 5) items.push({ h, t }) }
   // everything bought, in one line: "4 tåg och 2 bussar"

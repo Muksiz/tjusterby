@@ -126,7 +126,8 @@ export async function createWorld(container, hooks, opts = {}) {
   winter.set(opts.winter, true)
   // after everything else is built: it collects what stands in Hammars
   const flood = buildFlood(L, scene, { terrain: terrain.terrain, groundCanvas: terrain.groundCanvas, groundTex: terrain.groundTex, texScale: terrain.texScale, board: BOARD, emit })
-  for (const o of [sites.bar, sites.barScreen]) if (o) flood.add(o)
+  // the bar, its screen and the road down to it go under the waves with Hammars
+  for (const o of [sites.bar, sites.barScreen, ...(infra.meshesOf?.('r22') ?? [])]) if (o) flood.add(o)
   // snow first: its patch has to sit inside gemify's (see winter.js)
   snowifyScene(scene); gemifyScene(scene)
 
@@ -463,7 +464,7 @@ export async function createWorld(container, hooks, opts = {}) {
     })
     // the sea rises in Hammars; the first time, the camera goes to have a look
     // the road into Hammars goes under too: cut off at the Gammelbacka road, the rest gone
-    infra.cutRoad?.('r21', 'r22', !!G.flood)
+    infra.cutRoad?.('r21', 'r22', !!G.flood, true)
     if (!!G.flood !== flood.on) {
       flood.set(G.flood, !G.animate || reduce)
       if (G.flood && G.animate && !reduce) flyTo(view(HAMMARS[0], HAMMARS[1] + 6, 240, .8, 0), 2.6)
