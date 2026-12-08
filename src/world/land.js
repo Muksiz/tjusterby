@@ -595,7 +595,9 @@ export function buildLand(M = MAIN) {
     // the end at the road: where the traced line leaves r2's edge, square off it (away: points this near r2 left out)
     const atRoad = (P, away = r2.w / 2 + 3) => {
       const A = nearOn(r2.line, P[0]), side = Math.sign((P[3][0] - A.q[0]) * A.n[0] + (P[3][1] - A.q[1]) * A.n[1]) || 1
-      const E = [A.q[0] + A.n[0] * side * r2.w / 2, A.q[1] + A.n[1] * side * r2.w / 2]
+      // (it starts under the road, just off its middle, so its square end never shows a gap where it meets the road at
+      // an angle or on a bend: the road is drawn over it there)
+      const E = [A.q[0] + A.n[0] * side * .4, A.q[1] + A.n[1] * side * .4]
       return { A, side, E, rest: P.filter((p, i) => i > 0 && nearOn(r2.line, p).d > away) }
     }
     // the end at the E18: drawn in to run alongside it, its inner edge on the E18's edge, narrowing over the last TAPER
@@ -619,7 +621,7 @@ export function buildLand(M = MAIN) {
       const line = [E, ...run], wf = [1, ...run.wf], s = [0]
       for (let k = 1; k < line.length; k++) s.push(s[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]))
       const B = line.at(-1)
-      const r = { id, kind: 'ramp', w: RW, line, wf, s, A: A.q, B, on, climb, y0: roadY(A.q[0], A.q[1], 'r2') }
+      const r = { id, kind: 'ramp', w: RW, line, wf, s, A: A.q, B, on, climb, y0: roadY(A.q[0], A.q[1], 'r2') - .05 }
       if (!junctions.some(j => Math.hypot(j.x - A.q[0], j.z - A.q[1]) < 1 && j.branches.some(b => b.side === side)))
         junctions.push({ x: A.q[0], z: A.q[1], tw: r2.w, thr: ['r2'], branches: [{ x: A.q[0], z: A.q[1], t: A.t, n: A.n, side, id: 'r2', w: RW }] })
       ramps.push(r); roads.push(r)
