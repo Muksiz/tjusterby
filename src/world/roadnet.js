@@ -444,7 +444,18 @@ function interchange(roads, junctions, X) {
     // the traced line, from where it is clear of the stub
     let a = 0
     while (a < P.length - 3 && near(r2.line, P[a]).d < r2.w / 2 + STUB + 6) a++
-    const rest = curve(P.slice(a)), R0 = rest[0], tR = unit(rest[2][0] - R0[0], rest[2][1] - R0[1]), h = dist(S0, R0) * .4
+    // and on along the E18 from where it ends, far enough for the whole merge lane (TAPER + ALONG) beside it
+    // (the traced points that already lie closer to the E18 than the lane beside it left out, and the run beside it
+    // starting a few units on, so the line eases into it)
+    let Pt = P.slice(a)
+    while (Pt.length > 4 && near(el, Pt[Pt.length - 1]).d < e.w / 2 + w / 2 + 1.5) Pt = Pt.slice(0, -1)
+    const T0 = Pt[Pt.length - 1], NT = near(el, T0), kT = NT.k, kP = near(el, Pt[Pt.length - 3]).k, st = kT >= kP ? 1 : -1
+    const sT = dot([T0[0] - NT.q[0], T0[1] - NT.q[1]], NT.n) >= 0 ? 1 : -1, run = []
+    for (let k = kT + st * 9, l = 0; k >= 0 && k < el.length && l < TAPER + ALONG; k += st) {
+      l += dist(el[k], el[k - st])
+      run.push(add(el[k], right(dirAt(el, k)), sT * (e.w / 2 + w / 2)))
+    }
+    const rest = curve([...Pt, ...run]), R0 = rest[0], tR = unit(rest[2][0] - R0[0], rest[2][1] - R0[1]), h = dist(S0, R0) * .4
     const line = [...head, ...cubic(S0, add(S0, out, h), add(R0, tR, -h), R0).slice(1, -1), ...rest]
     // the merge lane at its end
     const ls = [0]
