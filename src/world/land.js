@@ -57,6 +57,8 @@ export const fromRunway = (u, v) => {
 //   paved: [polygon, fill] painted on the ground; plots: the polygon dotted with garden plots; greens: [x, z, rx, ry]
 //   clear: [x, z, r] kept free of trees (big signs); home: [x, z] the middle of things (tractors work near it)
 //   plaque: [title, subtitle] on the frame's brass plaque; id: 'main' or 'lovisa'
+//   roundabouts: { at: [x, z], ro, ri, arms } drawn over a junction (infra.js); arms: the roads that meet there,
+//     the cars on them go round it one way (right-hand traffic: anticlockwise seen from above)
 export const MAIN = {
   id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
   oneRoad: [['r1', 'r10'], ['r1', 'r9']],
@@ -66,7 +68,10 @@ export const MAIN = {
   railUnder: ['e18', 'r0', 'r15'],
   // roads drawn from a map over what the simplified coast has as water: the ground under them is land
   onLand: ['r16', 'r17', 'r18'],
+  // Kungsporten: Kungsvägen, Västra Mannerheimleden, Mäntsälävägen and the way in to the car park
+  roundabouts: [{ at: [480, 122], ro: 9.5, ri: 4.4, arms: ['r1', 'r9', 'r6', 'r14'] }],
   pads: [
+    [480, 122, 12, 10],
     ...DC_SPOTS.map(([x, z]) => [x, z, 22, 24]),
     ...['station', 'borgaSt', 'krepSt', 'depot', 'rink', 'party', 'swim', 'schakt'].map(k => [...SITES[k], 16, 18]),
     [...SITES.strom, 9, 8],
@@ -670,7 +675,7 @@ export function buildLand(M = MAIN) {
   })
 
   return {
-    map: M, junctions, ramps, rampEnd, e18Line,
+    map: M, junctions, ramps, rampEnd, e18Line, roundabouts: M.roundabouts ?? [],
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs,
   }

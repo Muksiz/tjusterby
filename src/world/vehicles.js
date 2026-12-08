@@ -599,7 +599,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const r = rng(99), cars = []
   // same speed for everyone on one lane, evenly spaced, so nobody drives through anybody
   infra.routes.cars.forEach((path, k) => {
-    for (const dir of [1, -1]) {
+    // oneWay: round a roundabout, so only forwards (the way back is its own route)
+    for (const dir of path.oneWay ? [1] : [1, -1]) {
       // the E18 (route 0) is busy, the rest get a car every 200 units or so
       const n = Math.ceil((k ? Math.max(2, path.len / 200) : 14) / 2), v = (k ? 15 : 26) + (dir > 0 ? 0 : 1.5), ph = r()
       for (let i = 0; i < n; i++) cars.push({ path, s0: ((i + ph + r() * .3) / n) * path.len, dir, v })
@@ -640,6 +641,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const size = smooth(0, 8, s) * smooth(0, 8, L0 - s)
       if (c.on !== (c.k < share) && (c.on === undefined || still || size < .15 || unseen?.(dummy.position))) c.on = c.k < share
       dummy.scale.setScalar(c.on ? size : 0)
+      // rattling along the unpaved Hax road
+      if (!hx.paved && c.path.id === 'car-r12') { const w = t + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
       if (c.on) stuckAt(dummy, c)
       dummy.updateMatrix()
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix)
