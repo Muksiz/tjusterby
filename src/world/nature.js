@@ -1,8 +1,8 @@
 // Forests, rocks, boats and gulls.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { BOARD, rng } from './geo.js'
-import { part, merge, box, cyl, cone, MAT, mesh } from './kit.js'
+import { BOARD, rng, smooth, clamp, inPoly } from './geo.js'
+import { part, merge, box, cyl, cone, MAT, mesh, instanced } from './kit.js'
 
 export const wind = { value: 0 }
 function swaying(mat) {
@@ -52,6 +52,77 @@ export function planTrees(L) {
 }
 
 const _o = new THREE.Object3D(), _c = new THREE.Color()
+const treeGeos = () => [
+  mergeGeometries([cone(2.7, 4.6, 8).translate(0, 1.1, 0), cone(2.1, 3.9, 8).translate(0, 3.2, 0), cone(1.35, 3.2, 8).translate(0, 5.3, 0)]),
+  mergeGeometries([new THREE.IcosahedronGeometry(2.3, 0).scale(1, .62, 1).translate(0, 6.6, 0), new THREE.IcosahedronGeometry(1.6, 0).scale(1, .6, 1).translate(.9, 7.6, .4)]),
+  new THREE.IcosahedronGeometry(2.2, 1).scale(1, 1.3, 1).translate(0, 5, 0),
+]
+
+// The forest round Hindhår, and on the airport plot (where L.builtUp keeps the ordinary forest out) standing until
+// the first airport step (p_air0) fells it. setCut(p): p from 0 (standing) to 1 (all felled), each tree in turn tips over and
+// is gone, leaving a stump; the stumps and log piles stay until the earthworks (hide()).
+// polys: the whole forest round Hindhår; only the trees on the plot (plot.local gives runway coordinates) are felled.
+export function buildAirForest(L, scene, plot, polys) {
+  const r = rng(61), trees = []
+  const onPlot = (x, z) => { const [u, v] = plot.local(x, z); return u >= plot.u0 && u <= plot.u1 && v >= plot.v0 && v <= plot.v1 }
+  const xs = polys.flat().map(p => p[0]), zs = polys.flat().map(p => p[1])
+  for (let x0 = Math.min(...xs); x0 <= Math.max(...xs); x0 += 5.2) for (let z0 = Math.min(...zs); z0 <= Math.max(...zs); z0 += 5.2) {
+    const x = x0 + r.range(-2, 2), z = z0 + r.range(-2, 2), p = onPlot(x, z)
+    if (!(p || polys.some(P => inPoly(x, z, P)))) continue
+    if (L.roadD(x, z) < 4 || L.isWater(x, z) || r() < .1 || x < BOARD.x0 + 3 || z < BOARD.z0 + 3) continue
+    if (!p && (L.inField(x, z) || L.railD(x, z) < 9 || L.riverD(x, z) < 8 || (L.builtUp(x, z) && !L.nearSite(x, z)))) continue
+    const t = r(), kind = t < .55 ? 0 : t < .8 ? 1 : 2, [u] = plot.local(x, z)
+    // order: when in the felling it falls (west to east across the plot); the rest never does
+    trees.push({ x, z, kind, s: r.range(.75, 1.25), a: r() * 6.3, fall: r() * 6.3, order: p ? (u - plot.u0) / (plot.u1 - plot.u0) * .7 + r() * .3 : 9, y: L.height(x, z) - .2 })
+  }
+  const geos = treeGeos(), pal = [[0x2c5a34, 0x24502d, 0x356a3c], [0x3b6b3a, 0x46773f, 0x355f33], [0x7fae4f, 0x8fbb5a, 0x6f9f45]]
+  const trunkH = [1.6, 6.2, 3.8], trunkR = [.36, .3, .24]
+  const g = new THREE.Group(), byKind = [[], [], []]
+  for (const t of trees) byKind[t.kind].push(t)
+  const ims = byKind.map((list, k) => {
+    const im = new THREE.InstancedMesh(geos[k], swaying(new THREE.MeshStandardMaterial({ roughness: .9, flatShading: true })), Math.max(1, list.length))
+    list.forEach((t, i) => im.setColorAt(i, _c.setHex(r.pick(pal[k]))))
+    im.castShadow = im.receiveShadow = true; g.add(im); return im
+  })
+  const trunks = new THREE.InstancedMesh(cyl(.7, 1, 1, 6), new THREE.MeshStandardMaterial({ roughness: 1 }), trees.length)
+  trees.forEach((t, i) => trunks.setColorAt(i, _c.setHex(t.kind === 2 ? 0xe8e6de : t.kind === 1 ? 0x8a5a3a : 0x5b4330)))
+  trunks.castShadow = true; g.add(trunks)
+  // stumps, and log piles here and there
+  const stumps = [], logs = []
+  for (const t of trees) if (t.order < 9) stumps.push({ x: t.x, y: t.y + .1, z: t.z, sx: trunkR[t.kind] * t.s * 1.3, sy: .7, sz: trunkR[t.kind] * t.s * 1.3, color: 0xb08a5c })
+  for (let i = 0; i < 14; i++) {
+    const [x, z] = plot.at(r.range(plot.u0 + 10, plot.u1 - 10), r.range(plot.v0 + 10, plot.v1 - 10)), y = L.height(x, z), a = r() * 3
+    for (let k = 0; k < 6; k++) logs.push({ x: x + Math.cos(a + 1.57) * ((k % 3) - 1) * .9, y: y + .45 + Math.floor(k / 3) * .8, z: z + Math.sin(a + 1.57) * ((k % 3) - 1) * .9, rx: Math.PI / 2, rz: -a + Math.PI / 2, sx: .45, sy: 7, sz: .45, color: r.pick([0x8a6a48, 0x9b7650, 0x7a5c3e]) })
+  }
+  const rest = new THREE.Group()
+  rest.add(instanced(cyl(1, 1, 1, 7), new THREE.MeshStandardMaterial({ roughness: 1 }), stumps), instanced(new THREE.CylinderGeometry(1, 1, 1, 7), new THREE.MeshStandardMaterial({ roughness: 1 }), logs))
+  rest.visible = false
+  scene.add(g, rest)
+  const idx = byKind.map(list => list.map(t => trees.indexOf(t)))
+  let cut = -1
+  function setCut(p) {
+    if (p === cut) return
+    cut = p
+    byKind.forEach((list, k) => list.forEach((t, i) => {
+      // this tree's own fall: it tips over in the felling direction, then lies there a moment and is gone
+      const f = clamp((p - t.order * .85) / .15, 0, 1), tip = smooth(0, .6, f) * 1.5, gone = f >= 1
+      _o.position.set(t.x, t.y, t.z)
+      _o.rotation.set(Math.sin(t.fall) * tip, t.a, Math.cos(t.fall) * tip)
+      const s = gone ? 0 : t.s
+      _o.scale.set(s, s, s); _o.updateMatrix(); ims[k].setMatrixAt(i, _o.matrix)
+      const j = idx[k][i]
+      _o.position.set(t.x, t.y - .1, t.z)
+      _o.scale.set(gone ? 0 : trunkR[k] * t.s, trunkH[k] * t.s + .3, gone ? 0 : trunkR[k] * t.s); _o.updateMatrix(); trunks.setMatrixAt(j, _o.matrix)
+    }))
+    ims.forEach(im => { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere() })
+    trunks.instanceMatrix.needsUpdate = true; trunks.computeBoundingSphere()
+    rest.visible = p > 0
+  }
+  setCut(0)
+  // hide: the earthworks have begun (the felled trees are long gone, the stumps and log piles too)
+  return { setCut, hide(on) { rest.visible = !on && cut > 0 }, get cut() { return cut } }
+}
+
 export function buildTrees(L, plan, scene) {
   const spruce = mergeGeometries([cone(2.7, 4.6, 8).translate(0, 1.1, 0), cone(2.1, 3.9, 8).translate(0, 3.2, 0), cone(1.35, 3.2, 8).translate(0, 5.3, 0)])
   const pine = mergeGeometries([new THREE.IcosahedronGeometry(2.3, 0).scale(1, .62, 1).translate(0, 6.6, 0), new THREE.IcosahedronGeometry(1.6, 0).scale(1, .6, 1).translate(.9, 7.6, .4)])
