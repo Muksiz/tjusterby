@@ -82,7 +82,7 @@ const GEM = {
 const FLAG = {
   election: ['Kommunalvalet avgjort', 'Valdeltagandet i Tjusterby var elva procent. Byborna får inte säga något på fyra år, och fullmäktige har redan slutat lyssna.'],
   boycott: ['Fullmäktige bojkottar hökungen', 'Ingen i stadshuset svarar i telefon. Greta har bytt lås, och Ulf låtsas vara sin egen telefonsvarare.'],
-  haxbroke: ['Dumper fastnade i Hax', 'En dumper bröt en axel i en grop på Haxvägen och stod på tvären i en timme. ”Vägen åt upp den”, säger föraren. Kommunen lovar att titta på saken, som den har lovat sedan 1987.'],
+  haxbroke: ['Haxvägen åt upp en dumper', 'En dumper bröt axeln i en grop på Haxvägen och fick bärgas till skroten. ”Vägen åt upp den”, säger föraren. Kommunen lovar att titta på saken, som den har lovat sedan 1987.'],
   jokerit: ['Jokerit har gått i konkurs', 'Pedro saboterade en dumper med Jokerits dekal, och när den brann upp var det droppen för klubben. Pedro själv säger att han bara ”kollade oljan”. Konkursförvaltaren har redan bytt till IFK-tröja. I Tjusterby dansade folk på gatorna, och fullmäktige bjöd på tårta.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
@@ -128,7 +128,7 @@ const LETTERS = [
   { id: 'l_fem', when: S => S.own.traktor >= 5, t: 'Traktorerna börjar klockan fem. Mina höns har slutat värpa, och jag har börjat.', s: 'Morgontrött, Tjusterby' },
   { id: 'l_fler', when: S => S.own.traktor >= 15, t: 'Det finns fler traktorer än människor i Tjusterby nu. Traktorerna röstar inte, men de hörs mest.', s: 'Räknade, Hindhår' },
   { id: 'l_e18', when: S => S.own.lastbil >= 3, t: 'E18 är ingen racerbana. Jag har bott vid den i fyrtio år och vet vad jag talar om.', s: 'Pensionär vid påfarten' },
-  { id: 'l_hax', when: S => S.hax.broke >= 1 && !S.done.p_haxvag, t: 'Groparna på Haxvägen är så djupa att min brevlåda numera står i en av dem. Brevbäraren hittar den inte.', s: 'Gropig, Hax' },
+  { id: 'l_hax', when: S => S.gravel.broke >= 1 && !S.done.p_haxvag, t: 'Groparna på Haxvägen är så djupa att min brevlåda numera står i en av dem. Brevbäraren hittar den inte.', s: 'Gropig, Hax' },
   { id: 'l_haxfort', when: S => !!S.done.p_haxvag, t: 'Sedan Haxvägen asfalterades kör alla som galningar. Jag saknar groparna. De höll farten nere.', s: 'Nostalgisk, Hax' },
   { id: 'l_grop', when: S => S.own.grav >= 6, t: 'Det är en grop i min trädgård som inte fanns där i går. Grävmaskinen står bredvid och ser oskyldig ut.', s: 'Undrande, Box' },
   { id: 'l_klocka', when: S => S.own.lastbil >= 10, t: 'Lastbilarna skakar huset så mycket att min gamla väggklocka har börjat gå rätt.', s: 'Förvånad, Kullo' },
