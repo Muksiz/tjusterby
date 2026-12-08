@@ -1027,7 +1027,7 @@ setInterval(() => {
   }
   // Benkku: the villagers have had enough
   const bk = benkkuStep(S, dt)
-  if (bk.paid) { sfx('buy'); news(`Las Vegas är imponerat av Benkku: +${eur(bk.paid)}.`) }
+  if (bk.paid) { sfx('buy'); news(`Las Vegas är imponerat av Benkku, och turisterna strömmar till: +${eur(bk.paid)}.`) }
   if (bk.fell) {
     sfx('crash'); note(S.paper, 'flags', 'benkku'); world?.benkkuFall()
     news(`Tjusterbyborna drog omkull Benkku med sina traktorer. Las Vegas är inte imponerat: halva inflytandet är borta, och ${councilOn(S) ? 'fullmäktige rasar' : 'ilskan stiger'}.`)
