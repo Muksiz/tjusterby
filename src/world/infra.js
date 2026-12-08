@@ -592,8 +592,15 @@ export function buildRail(L, scene) {
   group.add(mastMesh)
   const wires = []
   for (const t of [-2.4, 2.4]) {
-    const g = new THREE.BufferGeometry().setFromPoints(S.map(p => new THREE.Vector3(p.x + p.rx * t, p.y + 7.15, p.z + p.rz * t)))
-    const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x2a2d2f }))
+    // (none down a cutting or in the tunnel: they end where the track starts down)
+    const vis = S.map(p => p.y > L.height(p.x, p.z) - 1.5), pts = [], segK = []
+    for (let k = 1; k < S.length; k++) if (vis[k - 1] && vis[k]) {
+      for (const p of [S[k - 1], S[k]]) pts.push(new THREE.Vector3(p.x + p.rx * t, p.y + 7.15, p.z + p.rz * t))
+      segK.push(k)
+    }
+    const g = new THREE.BufferGeometry().setFromPoints(pts)
+    const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2a2d2f }))
+    l.userData.count = n => { let c = 0; while (c < segK.length && segK[c] <= n) c++; return c * 2 }
     group.add(l); wires.push(l)
   }
   // tunnel portals at both board edges
@@ -616,64 +623,93 @@ export function buildRail(L, scene) {
     scene.add(g)
   }
   portals.forEach(p => { p.visible = false })
-  // the tunnel between Tjusterby C and Gammelbacka (L.tunnel): a concrete headwall with two black holes at each mouth,
-  // at the end of a cutting dug into the ground (dig: the terrain is lowered once Östbanan is built)
+  // the tunnel between Tjusterby C and Gammelbacka (L.tunnel): at each mouth a concrete headwall with two black holes,
+  // at the end of a cutting between two concrete retaining walls. The terrain isn't dug: once Östbanan is built its
+  // shader leaves a hole over each cutting (attachTerrain), and the walls and a floor close it
   const tun = L.tunnel ? S.map(p => { const t = L.tunnelAt(p.x, p.z); return t && t.d < 2 ? t : null }) : []
   const cutting = k => !!tun[k] && !L.inTunnel(tun[k].s) && L.tunnelDrop(tun[k].s) > .02
-  const mouths = []
+  const CW = 6 // the walls' inner faces, out from the middle
+  const runsK = runsOf(0, S.length, cutting).map(([a, b]) => [Math.max(0, a - 1), Math.min(S.length, b + 1)])
+  const groundAt = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o)
+  for (const [a, b] of runsK) {
+    const R = S.slice(a, b)
+    // each wall: inner face from below the floor up to a little over the ground, a coping, and an outer face back down
+    for (const side of [-1, 1]) {
+      const pos = [], idx = []
+      R.forEach((p, i) => {
+        const top = Math.max(...[CW, CW + .6, CW + 1.2].map(o => groundAt(p, side * o))) + .25, bot = p.y - .9
+        for (const [o, y] of [[CW, bot], [CW, top], [CW + .7, top], [CW + .7, Math.min(bot, top - 2)]]) pos.push(p.x + p.rx * side * o, y, p.z + p.rz * side * o)
+        if (i) for (let k = 0; k < 3; k++) { const q = (i - 1) * 4 + k, r = i * 4 + k; idx.push(q, r, q + 1, q + 1, r, r + 1) }
+      })
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xaaa69d, roughness: .85, side: THREE.DoubleSide }))
+      m.castShadow = m.receiveShadow = true
+      group.add(m)
+    }
+    // the floor between the walls, under the ballast
+    const floor = new THREE.Mesh(extrude(R, [[-CW - .05, -.62], [CW + .05, -.62]]), new THREE.MeshStandardMaterial({ color: 0x8f877a, roughness: 1, side: THREE.DoubleSide }))
+    floor.receiveShadow = true
+    group.add(floor)
+  }
   if (L.tunnel) for (const [k, back] of [[tun.findIndex(t => t && L.inTunnel(t.s)), 1], [tun.findLastIndex(t => t && L.inTunnel(t.s)), -1]]) {
     if (k < 0) continue
-    const p = S[k], y0 = p.y - 1.4, H = L.height(p.x, p.z) + .7 - y0
+    const p = S[k], y0 = p.y - 1.4, H = Math.max(groundAt(p, 0), groundAt(p, CW + .7), groundAt(p, -CW - .7)) + .6 - y0
+    const W = (CW + .7) * 2
     const g = mesh(merge([
-      part(box(24, H, 1.8), 0xa9a59c),
-      part(box(25, .6, 2.4), 0x8d8a82, { y: H }),
+      part(box(W, H, 1.8), 0xa9a59c),
+      part(box(W + .6, .5, 2.2), 0x8d8a82, { y: H }),
       part(box(4.6, 6.6, .3), 0x161514, { x: -2.4, y: .8, z: back * 1 }), part(box(4.6, 6.6, .3), 0x161514, { x: 2.4, y: .8, z: back * 1 }),
     ]))
     g.position.set(p.x, y0, p.z); g.rotation.y = Math.atan2(-p.rz, p.rx)
-    group.add(g); mouths.push(g)
+    group.add(g)
   }
-  // the terrain's vertices in the cuttings: their height as built and dug down to the track
+  // the terrain: a hole over each cutting (oriented rectangles, a few per cutting so they follow its curve)
   let dig = null, dug = false
   const attachTerrain = terrain => {
     if (!L.tunnel) return
-    const ks = S.map((p, k) => k).filter(k => tun[k]), lo = Math.min(...ks), hi = Math.max(...ks)
-    const xs = S.slice(lo, hi + 1).map(p => p.x), zs = S.slice(lo, hi + 1).map(p => p.z)
-    const [x0, x1, z0, z1] = [Math.min(...xs) - 25, Math.max(...xs) + 25, Math.min(...zs) - 25, Math.max(...zs) + 25]
-    const P = terrain.geometry.attributes.position, verts = []
-    for (let i = 0; i < P.count; i++) {
-      const x = P.getX(i), z = P.getZ(i)
-      if (x < x0 || x > x1 || z < z0 || z > z1) continue
-      let bk = -1, bd = 1e9
-      for (let k = lo; k <= hi; k++) { const d = (S[k].x - x) ** 2 + (S[k].z - z) ** 2; if (d < bd) { bd = d; bk = k } }
-      if (!cutting(bk)) continue
-      const d = Math.sqrt(bd), w = smooth(5.8, L.cutW(tun[bk].s), d)
-      if (w >= 1) continue
-      const y = P.getY(i)
-      verts.push([i, y, Math.min(y, lerp(S[bk].y - .9, y, w))])
+    const rects = []
+    for (const [a, b] of runsOf(0, S.length, cutting)) {
+      // up to the mouth's middle: the headwall closes the end
+      for (let i = a; i < b - 1; i += 6) {
+        const j = Math.min(b - 1, i + 7), A = S[i], B = S[j], l = Math.hypot(B.x - A.x, B.z - A.z)
+        rects.push(new THREE.Vector4((A.x + B.x) / 2, (A.z + B.z) / 2, (B.x - A.x) / l, (B.z - A.z) / l), new THREE.Vector4(l / 2, CW + .05, 0, 0))
+      }
     }
+    const N = rects.length / 2, uCut = { value: 0 }
+    const m = terrain.material, prev = m.onBeforeCompile, key = m.customProgramCacheKey()
+    m.customProgramCacheKey = () => key + '|cut' + N
+    m.onBeforeCompile = (sh, r) => {
+      prev?.call(m, sh, r)
+      sh.uniforms.uCut = uCut
+      sh.uniforms.uCutR = { value: rects }
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vCutW;\nuniform float uCut;\nuniform vec4 uCutR[${N * 2}];`)
+        .replace('void main() {', `void main() {
+  if (uCut > .5) for (int i = 0; i < ${N}; i++) {
+    vec4 a = uCutR[i * 2], b = uCutR[i * 2 + 1];
+    vec2 d = vCutW.xz - a.xy;
+    if (abs(dot(d, a.zw)) < b.x && abs(dot(d, vec2(-a.w, a.z))) < b.y) discard;
+  }`)
+    }
+    m.needsUpdate = true
     // the cuttings go down below the sea's level: a mask over them, drawn after everything solid and before the water
     // (and the ice in winter), keeps the sea sheet out of them (it writes depth only)
-    const wet = S.map((p, k) => k).filter(k => (cutting(k) || cutting(k - 2) || cutting(k + 2)) && S[k].y - 1 < 2)
     const mask = new THREE.Group()
-    const runs = []
-    wet.forEach((k, i) => { if (i && k === wet[i - 1] + 1) runs.at(-1).push(S[k]); else runs.push([S[k]]) })
-    for (const R of runs) if (R.length > 1) {
-      const m = new THREE.Mesh(extrude(R.map(p => ({ ...p, y: .12 })), [[-L.cutW(L.tunnel.s1) - 2, 0], [L.cutW(L.tunnel.s1) + 2, 0]]),
-        new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }))
-      m.renderOrder = .9
-      mask.add(m)
+    for (const [a, b] of runsK) {
+      const R = S.slice(a, b).filter(p => p.y - 1 < 2)
+      if (R.length < 2) continue
+      const mm = new THREE.Mesh(extrude(R.map(p => ({ ...p, y: .12 })), [[-CW - .8, 0], [CW + .8, 0]]), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }))
+      mm.renderOrder = .9
+      mask.add(mm)
     }
     mask.visible = false
     terrain.parent.add(mask)
-    dig = on => {
-      if (on === dug) return
-      dug = on
-      mask.visible = on
-      for (const [i, a, b] of verts) P.setY(i, on ? b : a)
-      P.needsUpdate = true
-      terrain.geometry.computeVertexNormals()
-    }
-    dig(progress > 0)
+    dig = on => { if (on === dug) return; dug = on; mask.visible = on; uCut.value = on ? 1 : 0 }
+    dig(progress >= 1)
   }
   // survey stakes before it is built
   const stakes = []
@@ -692,14 +728,14 @@ export function buildRail(L, scene) {
     for (const m of parts) m.geometry.setDrawRange(0, n * m.geometry.userData.perSample)
     sleepers.count = Math.min(sl.length, n * 2)
     mastMesh.count = mastIdx.filter(k => k <= n).length
-    for (const w of wires) w.geometry.setDrawRange(0, n + 1)
+    for (const w of wires) w.geometry.setDrawRange(0, w.userData.count(n))
     group.children.forEach(c => { if (!parts.includes(c) && c !== sleepers && c !== mastMesh && !wires.includes(c)) c.visible = p >= 1 })
     portals.forEach((g, i) => { g.visible = i === 0 ? p > .02 : p >= 1 })
   }
   return {
     path, portalS, S,
     plan(on) { stakeMesh.visible = on && progress === 0 },
-    show(p) { group.visible = p > 0; setProgress(p); if (p > 0) stakeMesh.visible = false; dig?.(p > 0) },
+    show(p) { group.visible = p > 0; setProgress(p); if (p > 0) stakeMesh.visible = false; dig?.(p >= 1) },
     attachTerrain,
     frontAt(p) { return S[Math.floor(p * (S.length - 1))] },
   }

@@ -68,7 +68,7 @@ export const MAIN = {
   overCross: ['r0', 'r4', 'r9'],
   // Östbanan goes into a tunnel just past Tjusterby C and comes back up before its bridge at Gammelbacka: x of where
   // it starts down its cutting, the two mouths, and where it is back on the ground; depth at the mouths
-  tunnel: { x: [300, 330, 428, 460], depth: 9 },
+  tunnel: { x: [300, 330, 436, 466], depth: 9 },
   // its bridges over the road at Gammelbacka (r7) and at Vårberga (r3): piers at their two ends only
   railEndPiers: [[532, 201], [649, 162]],
   // the Sköldvik road crosses the E18 at Kullo on a bridge, the E18 on the ground (see the interchange)
@@ -451,8 +451,10 @@ export function buildLand(M = MAIN) {
     return bi < 0 ? null : { s: railS[bi], d: Math.sqrt(bd) }
   }
   // how far down the track is at s: down a cutting to the first mouth, and up another from the second
+  // (easing in from the ground and still going down at the mouth, so the track doesn't level off just before it)
+  const easeIn = t => 1 - Math.cos(clamp(t, 0, 1) * Math.PI / 2)
   const tunnelDrop = s => !tunnel || s <= tunnel.s0 || s >= tunnel.s3 ? 0
-    : tunnel.depth * (s < tunnel.s1 ? smooth(tunnel.s0, tunnel.s1, s) : s > tunnel.s2 ? 1 - smooth(tunnel.s2, tunnel.s3, s) : 1)
+    : tunnel.depth * (s < tunnel.s1 ? easeIn((s - tunnel.s0) / (tunnel.s1 - tunnel.s0)) : s > tunnel.s2 ? easeIn((tunnel.s3 - s) / (tunnel.s3 - tunnel.s2)) : 1)
   const inTunnel = s => !!tunnel && s > tunnel.s1 && s < tunnel.s2
   const railF = field(40)
   // (nothing is kept off the ground over the tunnel: trees and houses may stand on it)
@@ -659,7 +661,7 @@ export function buildLand(M = MAIN) {
     if (!t || t.d > 4) return y
     // under the ground in the tunnel, and well under the river beds on its way (Svartsån)
     if (!inTunnel(t.s)) return y - tunnelDrop(t.s)
-    const deep = smooth(tunnel.s1, tunnel.s1 + 20, t.s) * (1 - smooth(tunnel.s2 - 20, tunnel.s2, t.s))
+    const deep = Math.min(clamp((t.s - tunnel.s1) / 20, 0, 1), clamp((tunnel.s2 - t.s) / 20, 0, 1))
     return Math.min(y - tunnel.depth, lerp(y - tunnel.depth, -11, deep))
   }
 
@@ -756,8 +758,8 @@ export function buildLand(M = MAIN) {
     for (let k = 0; k < 40 && (roadD(x, z) < 2.5 || railD(x, z) < 9); k++) { x += Math.cos(k * 2.4) * k * .6; z += Math.sin(k * 2.4) * k * .6 }
     return { text, x, z, a, kind }
   })
-  // the cuttings down to the tunnel's mouths (dug when Östbanan is built, infra.js): nothing stands on their slopes
-  const cutW = s => 6 + tunnelDrop(s) * 1.2
+  // the cuttings down to the tunnel's mouths (between retaining walls, infra.js): nothing stands on or beside them
+  const cutW = () => 6.7
   const inCutting = (x, z, pad = 0) => {
     const t = tunnelAt(x, z)
     return !!t && !inTunnel(t.s) && tunnelDrop(t.s) > .05 && t.d < cutW(t.s) + 3 + pad
