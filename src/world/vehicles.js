@@ -286,9 +286,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // paths: { name: Path } that all start at the same place (home). Each vehicle drives out along one, waits a moment,
   // drives back, and picks another at random. Slows down near either end. onHome(v): called each time one is home.
   function roam(kind, paths, make, { speed, dwell, wb, max, onHome }) {
-    const list = [], all_ = Object.values(paths), pick = () => all_[Math.floor(Math.random() * all_.length)]
+    const list = [], all_ = Object.values(paths)
+    let jobP = null, jobT = 0
+    const pick = () => jobP || all_[Math.floor(Math.random() * all_.length)]
     return {
       kind, list,
+      // job(P, secs): every trip goes along P for that long (a building site), then back to random ones
+      job(P, secs) { jobP = P; jobT = secs },
       set(n) {
         n = Math.min(n, max)
         while (list.length < n) {
@@ -300,6 +304,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
       },
       update(t, still, dt) {
+        if (jobP && !still && (jobT -= dt) <= 0) jobP = null
         for (const v of list) {
           if (v.stuck) continue
           if (!still) {

@@ -21,6 +21,8 @@ import { buildWinter, snowifyScene } from './winter.js'
 import { buildFlood, HAMMARS } from './flood.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+// how long (s) the dump trucks drive to a big project's building site after it is bought, before going back to the towns
+const JOB_TIME = 480
 
 export async function createWorld(container, hooks, opts = {}) {
   const reduce = !!opts.reduceMotion
@@ -567,6 +569,8 @@ export async function createWorld(container, hooks, opts = {}) {
       return new Promise(res => setTimeout(res, reduce ? 300 : 6500))
     },
     project(id) {
+      const job = infra.routes.jobs[id]
+      if (job) vehicles.dumpers.job(job, JOB_TIME)
       if (id === 'p_ostbanan') return
       const at = {
         p_lastbil: SITES.depot, p_kross: SITES.schakt, p_strom: SITES.strom, p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
