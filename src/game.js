@@ -182,6 +182,16 @@ export function laxfest(S) {
 // old American cars, and the villagers come to look. At most every CRUISE_EVERY seconds, for cruiseCost: anger CRUISE_ANG
 // lower, or every councillor CRUISE_MOOD happier after the election.
 export const CRUISE_EVERY = 240, CRUISE_ANG = 35, CRUISE_MOOD = 8
+export const cruiseCost = S => Math.ceil(1500 * 1.6 ** S.cruises)
+export const cruiseOpen = S => krepBuilt(S) >= 1 && !S.gemOn && !S.jailed
+export const cruiseReady = S => cruiseOpen(S) && S.cruiseT <= 0 && (councilOn(S) ? S.cm.some(m => m < 100) : S.ang > 0)
+export function cruise(S) {
+  const c = cruiseCost(S)
+  if (!cruiseReady(S) || S.money < c) return false
+  S.money -= c; S.cruises++; S.cruiseT = CRUISE_EVERY
+  if (councilOn(S)) addMood(S, CRUISE_MOOD); else S.ang = Math.max(0, S.ang - CRUISE_ANG)
+  return true
+}
 // Ville (p_ville; useless: the simulator never hires him): an old Åbo taxi driver who knows the board in Gupittaa. Sent
 // off with a briefcase (sendVille, villeCost: about VILLE_COST seconds of income, 10 % more each trip) he is away
 // VILLE_TRIP seconds (S.villeT counts down); back home (villeStep) the board's favour is VILLE_INFL influence, times the
@@ -206,16 +216,6 @@ export function villeStep(S, dt, rnd = Math.random) {
   const g = villeGain(S)
   S.infl += g; addSusp(S, SUSP_VILLE)
   return { infl: g }
-}
-export const cruiseCost = S => Math.ceil(1500 * 1.6 ** S.cruises)
-export const cruiseOpen = S => krepBuilt(S) >= 1 && !S.gemOn && !S.jailed
-export const cruiseReady = S => cruiseOpen(S) && S.cruiseT <= 0 && (councilOn(S) ? S.cm.some(m => m < 100) : S.ang > 0)
-export function cruise(S) {
-  const c = cruiseCost(S)
-  if (!cruiseReady(S) || S.money < c) return false
-  S.money -= c; S.cruises++; S.cruiseT = CRUISE_EVERY
-  if (councilOn(S)) addMood(S, CRUISE_MOOD); else S.ang = Math.max(0, S.ang - CRUISE_ANG)
-  return true
 }
 export function toggleStrom(S) { if (!S.done.p_strom || S.gemOn || S.jailed) return false; S.strom = !stromOn(S); return true }
 // On Östbanan it is Box Schakt instead: FLOOD_GRAV diggers and FLOOD_DUMP dump trucks dig so much that the sea rises
