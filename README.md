@@ -5,7 +5,9 @@ and Sköldvik (Kilpilahti). Click the silage bale to sell hay, buy tractors, tru
 buses, slip brown envelopes to the council for influence, and keep the angry locals at bay with
 sausage parties. With the haulage firm comes Box Schakt, an earth-moving company: buy excavators, and the big
 building projects (Östbanan, Tjusterby C, the double track, every stage of the airport) need enough of them before they
-can start. On Östbanan you can also pay for the fish ladder at Strömsberg's power station in Saxby: while you keep
+can start, and so do Box Schakt's dump trucks. Each truck carries a hockey sticker: IFK, or now and then Jokerit.
+Jokerit's trucks crash now and then on the way to the site; the damages cost money and influence, but the crash also
+bankrupts Jokerit, which cheers everyone up a lot, and after that every truck drives for IFK. On Östbanan you can also pay for the fish ladder at Strömsberg's power station in Saxby: while you keep
 paying its upkeep, the council remembers, and influence trickles in by itself. Partway down either road comes the municipal election, and after it the villagers
 have no say for four years: their anger is gone, and what used to anger them now sours the council's
 mood instead. Each of the five councillors has a mood and a quirk of their own: Bengt loves envelopes,

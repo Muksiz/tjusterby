@@ -101,7 +101,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const rail = buildRail(L, scene)
   progress('Tankar traktorerna…')
   await step()
-  const tripHooks = { onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) } }
+  const tripHooks = {
+    onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
+    // a Jokerit dump truck in the ditch: go and have a look
+    onCrash: pos => { if (!reduce) flyTo(view(pos.x, pos.z, 90, .9, .3), 2) },
+  }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
   // unseen(p): off-screen, or too far away to notice a car coming or going (used to thin the traffic at night)
   const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4()
@@ -290,7 +294,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const pos = sites.takeGolden()
       const text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
-    } else if (['lastbil', 'buss', 'tag', 'traktor', 'flyg', 'gods'].includes(h.kind)) {
+    } else if (['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods'].includes(h.kind)) {
       follow = h.kind === 'tag' ? h.obj : h.obj
       fly = null
       hooks.onFollow?.(h.kind)
@@ -349,6 +353,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.tractors.set(G.traktor)
     vehicles.tractors.setTurbo(!!G.turbo)
     vehicles.trucks.set(G.lastbil)
+    vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust)
     vehicles.buses.set(G.buss)
     if (G.rail && !state.rail) {
       state.rail = true
@@ -507,6 +512,8 @@ export async function createWorld(container, hooks, opts = {}) {
     pop: (pos, text, cls) => overlay.pop(pos, text, cls),
     home: () => flyTo(home(), 1.8),
     flyTo: (x, z, dist, phi, theta) => flyTo(view(x, z, dist, phi, theta)),
+    // Jokerit's crash (game.js decides it, the map stages it on the truck's next trip out)
+    jokeritCrash: i => vehicles.dumpers.crash(i),
     stopFollow() { follow = null },
     setNight(on) { todTo = on ? NIGHT_T : DAY_T },
     setWinter(on) { winter.set(on) },

@@ -80,6 +80,7 @@ const GEM = {
 const FLAG = {
   election: ['Kommunalvalet avgjort', 'Valdeltagandet i Tjusterby var elva procent. Byborna får inte säga något på fyra år, och fullmäktige har redan slutat lyssna.'],
   boycott: ['Fullmäktige bojkottar hökungen', 'Ingen i stadshuset svarar i telefon. Greta har bytt lås, och Ulf låtsas vara sin egen telefonsvarare.'],
+  jokerit: ['Jokerit har gått i konkurs', 'En dumper med Jokerits dekal körde i diket på väg till bygget, och det var droppen för klubben. Konkursförvaltaren har redan bytt till IFK-tröja. I Tjusterby dansade folk på gatorna, och fullmäktige bjöd på tårta.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
   flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup. Gammelbacka, tvåhundra meter bort, har torra fötter. Googol säger att det inte har något med datacentren att göra.'],
@@ -96,12 +97,13 @@ const OWN_AD = { h: 'Tjusterby Hö', t: 'Ärlig handel sedan i förrgår. Inga k
 const FIRST = {
   lastbil: ['Första lastbilen på E18', 'En lastbil från Kullo kör nu mellan Sköldvik och Borgå. Grannarna har redan lärt sig hur den låter.'],
   grav: ['Grävmaskinen har kommit', 'Box Schakt har köpt sin första grävmaskin. Den har redan grävt en grop vid E18 i Box, ”för att testa”.'],
+  dumper: ['Dumprarna rullar i Box', 'Box Schakt har köpt dumprar med IFK:s dekal på dörren. ”Jokerit erbjöd sig också”, säger platschefen, ”men vi har läst deras årsredovisning.”'],
   buss: ['Bussen till Borgå går', 'Tjusterby har fått en egen buss. Den är oftast tom, utom när kaffet är gratis.'],
   tag: ['Första tåget genom Tjusterby', 'Tåget susade förbi klockan 06.12. En ko tittade upp.'],
   dc: ['Första datacentret surrar', 'I granskogen står nu en grå låda som surrar. Älgarna går runt den.'],
 }
 // singular, plural, and whether the noun is neuter (ett tåg, en traktor)
-const NOUN = { traktor: ['traktor', 'traktorer'], lastbil: ['lastbil', 'lastbilar'], grav: ['grävmaskin', 'grävmaskiner'], buss: ['buss', 'bussar'], tag: ['tåg', 'tåg', true], dc: ['datacenter', 'datacenter', true] }
+const NOUN = { traktor: ['traktor', 'traktorer'], lastbil: ['lastbil', 'lastbilar'], dumper: ['dumper', 'dumprar'], grav: ['grävmaskin', 'grävmaskiner'], buss: ['buss', 'bussar'], tag: ['tåg', 'tåg', true], dc: ['datacenter', 'datacenter', true] }
 const WORD = ['', 'En', 'Två', 'Tre', 'Fyra', 'Fem', 'Sex', 'Sju', 'Åtta', 'Nio', 'Tio']
 const count = (n, neuter) => n === 1 && neuter ? 'Ett' : WORD[n] || String(n)
 const amount = (k, n) => `${n} ${NOUN[k][n === 1 ? 0 : 1]}`
@@ -236,7 +238,7 @@ export function publish(S, P, extra = false) {
   // the fork and GEM-1's start lead the paper whatever else happened
   const lead = ['p_gem', 'p_ostbanan', 'p_googol', 'p_krep4'].find(id => s.proj.includes(id))
   // Hammars sinking leads whatever else happened
-  const main = s.flags.includes('flood') ? FLAG.flood : lead ? PROJ[lead] : stories[0]
+  const main = s.flags.includes('flood') ? FLAG.flood : s.flags.includes('jokerit') ? FLAG.jokerit : lead ? PROJ[lead] : stories[0]
   let head, text
   if (main) [head, text] = main
   else { const q = pick(QUIET.filter(q => q.when(S))); head = q.h; text = q.t(S) }

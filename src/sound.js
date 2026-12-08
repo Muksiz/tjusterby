@@ -144,6 +144,8 @@ const FX = {
     tone(420, { t, to: 160, d: .12, vol: .18 * v }); noise({ type: 'lowpass', f: 1400, to: 400, d: .35 + .3 * k, vol: .22 * v, t })
     noise({ f: 3800, q: .7, d: .25 + .3 * k, vol: .08 * v, t: t + .03 })
   },
+  // a dump truck in the ditch: a thud, scraping metal and gravel
+  crash() { const t = now(); tone(70, { to: 35, d: .5, vol: .5, t }); noise({ type: 'lowpass', f: 900, to: 200, d: .9, vol: .35, t }); noise({ f: 2600, q: 2, d: .4, vol: .08, t: t + .05 }) },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }
 export function sfx(name, ...args) { if (ready() && FX[name]) FX[name](...args) }

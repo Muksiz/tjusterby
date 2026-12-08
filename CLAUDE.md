@@ -50,6 +50,12 @@ Three layers, with data flowing one way:
    - Box Schakt: the excavator (`grav`, unlocked with the haulage firm `p_lastbil`, its own cost growth `grow`) and
      the rock crusher `p_kross`. A project with `dig` needs that many excavators before it can start (`digShort`): Östbanan,
      Tjusterby C, the double track, the airport stages and Googol's cooling water. The map shows them at `SITES.schakt`, in Box.
+   - Dump trucks (`dumper`, Box Schakt): a project's `haul` is how many it needs, beside `dig` (`haulShort`). On the map
+     they shuttle along r0 from Box to `SITES.dumpSite` (`vehicles.dumpers`). Each has a `JOK_CHANCE` of carrying Jokerit's
+     sticker (`S.jokIdx`, by purchase order, at most `JOK_MAX`); `jokeritStep` rolls a crash per trip: damages, influence
+     lost, Jokerit bankrupt (`S.jokBust`), anger down or mood up, and an extra edition (flag `jokerit`). The map stages
+     the crash on that truck's next trip out (`world.jokeritCrash`), and Jokerit trucks turn IFK when back at the yard.
+     The stickers are painted text in the clubs' colours, not their real logos.
    - Strömsberg (Östbanan only): `p_strom` buys the fish ladder; while its upkeep is paid (`stromOn`, `toggleStrom`,
      `S.strom === false` when stopped) income is `STROM_UPKEEP` lower and influence grows by `STROM_INFL` a second.
      Hax, Saxby, Box, Strömsberg and the Hax road (r12) were placed by hand from a map, like Jackarbyvägen.
