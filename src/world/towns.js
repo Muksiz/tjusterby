@@ -64,8 +64,8 @@ export function wallMat(kind) {
 export class Builder {
   constructor(L) { this.L = L; this.list = []; this.occ = [] }
   free(x, z, rad) { return !this.occ.some(([ox, oz, or]) => Math.hypot(ox - x, oz - z) < (or + rad) * .9) }
-  // the footprint on dry land, inside the board, clear of the rivers, roads and Östbanan: checked at points at most 3 units apart over it,
-  // so a road can't slip between them under a long apartment block
+  // the whole footprint, at most 3 units between the points tried, inside the board, on dry land, clear of the rivers, Östbanan and the
+  // roads (a unit off their edge; a road bending past a long block's corner would slip between fewer points)
   dry(x, z, w, d, a = 0) {
     const c = Math.cos(a), s = Math.sin(a), L = this.L, nu = Math.max(2, Math.ceil(w / 3)), nv = Math.max(2, Math.ceil(d / 3))
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {

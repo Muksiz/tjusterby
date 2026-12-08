@@ -447,6 +447,8 @@ export function buildRoads(L, scene) {
   const haxLines = [own.r12.white.mesh(), own.r12.yellow.mesh()]
   for (const m of haxLines) m.visible = false
   group.add(white.mesh(), yellow.mesh(), ...Object.values(own).flatMap(o => [o.white.mesh(), o.yellow.mesh()]))
+  // a road's own lines go with its meshes: hidden with it (showRoad), and sunk with it (Hammars' flood, meshesOf)
+  for (const [id, o] of Object.entries(own)) if (id !== 'r12') (roadMeshes[id] ??= []).push(o.white.mesh(), o.yellow.mesh())
   trimToBoard(group)
   scene.add(group)
 
@@ -716,7 +718,6 @@ export function buildRoads(L, scene) {
     meshesOf(id) { return roadMeshes[id] ?? [] },
     showRoad(id, on) {
       for (const m of roadMeshes[id] ?? []) m.visible = !!on
-      for (const p of Object.values(own[id] ?? {})) p.mesh().visible = !!on
       close(id, !on)
     },
   }
