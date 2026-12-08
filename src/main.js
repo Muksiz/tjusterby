@@ -81,7 +81,7 @@ const MSG = {
   p_air2: 'Landningsbanan asfalteras. 2,5 kilometer, rakt över Kullberts potatisland.',
   p_air3: 'Terminalen reser sig. Kaffet i caféet kommer att kosta 9 euro.',
   p_air4: 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby ser dem.',
-  p_flyg: 'Bandet klipps. Första planet till Ibiza taxar ut…',
+  p_flyg: 'Bandet klipps. Första planet till Tel Aviv taxar ut…',
   p_googol: 'Avtalet är klart. Googol bygger datacenter i granskogen, och fullmäktige ska godkänna vart och ett.',
   p_klickai: 'En AI klickar med dig. Den klagar aldrig.',
   p_marbella: 'Fullmäktige spelar golf i Marbella. Pirjo vinner, som vanligt.',
@@ -549,7 +549,7 @@ function tip(kind, h) {
     case 'bale': return S.gemOn ? `<b>Gem</b>Klicka för +${gem(clickValue(S))}` : `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
-    case 'flyg': return '<b>Tjusterby Air</b>Ibiza och Tel Aviv, avgång var tredje minut<i>Klicka för att följa</i>'
+    case 'flyg': return '<b>Tjusterby Air</b>Till Tel Aviv, avgång var tredje minut<i>Klicka för att följa</i>'
     case 'dc': return h?.obj?.userData.brand === 'microslop' ? `<b>Microslop datacenter</b>Googol hyr ut platsen den inte behöver<br>${own('dc')}` : `<b>Googol datacenter</b>${own('dc')}`
     case 'depot': return '<b>Åkeri i Kullo</b>Här bor dina lastbilar'
     case 'strom': return `<b>Strömsbergs kraftverk</b>Fisktrappan i Borgå å, i Saxby${S.done.p_strom ? (stromOn(S) ? ` · du betalar underhållet, +${nf1.format(stromRate(S) * 60)} inflytande/min` : ' · underhållet är stoppat') : ''}`
@@ -838,7 +838,7 @@ function showWin() {
     <div class="dl"><span>Extranummer</span><span>Nr ${S.paper.no + 1}</span><span>2,50 €</span></div>
     <div class="stamp">BRA SLUT</div>
     <h2 id="wh">Flygplatsen i Tjusterby är invigd</h2>
-    <p>Östbanan tar resenärerna till terminalen på 23 minuter, och första planet lyfter mot Ibiza över höfälten. Nästa går till Tel Aviv. Byborna är fortfarande arga, men nu med utsikt över landningsbanan.</p>
+    <p>Östbanan tar resenärerna till terminalen på 23 minuter, och första planet lyfter mot Tel Aviv över höfälten. Byborna är fortfarande arga, men nu med utsikt över landningsbanan.</p>
     ${score(`<div><b>${eur(rate(S))}</b>per sekund</div>`)}
     <div class="two"><button class="btn" id="again" type="button">Spela igen</button><button class="btn ghost" id="stay" type="button">Titta på modellen</button></div></div>`
   $('#ov').hidden = false

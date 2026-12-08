@@ -57,7 +57,7 @@ const PROJ = {
   p_air2: ['Landningsbanan asfalteras', 'Två och en halv kilometer asfalt, rakt över Kullberts potatisland. ”Potatisen var ändå dålig i år”, säger Kullbert.'],
   p_air3: ['Terminalen reser sig', 'Den nya terminalen får gater, taxfree och Finlands dyraste kaffe. En kopp kostar 9 euro, en bulle 7.'],
   p_air4: ['Tornet ser allt', 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby vinkar tillbaka.'],
-  p_flyg: ['Första flyget lyfter', 'Bandet klipps, och första planet till Ibiza taxar ut.'],
+  p_flyg: ['Första flyget lyfter', 'Bandet klipps, och första planet till Tel Aviv taxar ut.'],
   p_klickai: ['AI klickar på höbalar', 'Googols nya AI säljer hö dygnet runt. Den klagar aldrig och vill inte ha semester.'],
   p_marbella: ['Fullmäktige på golfresa', 'Hela fullmäktige befinner sig i Marbella. Mötet om skolskjutsarna är uppskjutet.'],
   p_varme: ['Simhallen håller 31 grader', 'Servrarnas spillvärme värmer Borgås simhall. Badgästerna klagar på att vattnet surrar.'],
