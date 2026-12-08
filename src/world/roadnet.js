@@ -444,6 +444,9 @@ function interchange(roads, junctions, X) {
     // the traced line, from where it is clear of the stub
     let a = 0
     while (a < P.length - 3 && near(r2.line, P[a]).d < r2.w / 2 + STUB + 6) a++
+    // (and far enough on from the stub's end, ahead of it, for an easy curve between: no tight bend after the stub
+    // where the traced line heads off at an angle)
+    while (a < P.length - 3 && (dist(P[a], S0) < 12 || dot([P[a][0] - S0[0], P[a][1] - S0[1]], out) < 6)) a++
     // and on along the E18 from where it ends, far enough for the whole merge lane (TAPER + ALONG) beside it
     // (the traced points that already lie closer to the E18 than the lane beside it left out, and the run beside it
     // starting a few units on, so the line eases into it)
