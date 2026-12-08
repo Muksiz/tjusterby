@@ -320,10 +320,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
 
   // ----- road fleets that shuttle back and forth -----
   // back: a different way home (the trucks leave the E18 by an off-ramp); without it they drive back the same way
-  function shuttle(kind, path, make, { speed, dwell, wb, max }, back = null) {
-    const list = []
+  // path and back may be lists, one for each vehicle in turn (Kullo åkeri's tankers: a bay each). park: how long each
+  // stands at home (the start of path) before it sets off, if not dwell
+  function shuttle(kind, path, make, { speed, dwell, wb, max, park = dwell }, back = null) {
+    const list = [], paths = [].concat(path), backs = back ? [].concat(back) : null
     let lastT = null
-    const T = path.len / speed + dwell, T1 = back ? back.len / speed + dwell : T
     const A = .08
     const ease = u => u < A ? u * u / (2 * A) / (1 - A) : u > 1 - A ? 1 - (1 - u) ** 2 / (2 * A) / (1 - A) : (u - A / 2) / (1 - A)
     return {
@@ -331,18 +332,20 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       set(n) {
         n = Math.min(n, max)
         while (list.length < n) {
-          const i = list.length, obj = make(i)
+          const i = list.length, obj = make(i), P = paths[i % paths.length], B = backs?.[i % backs.length]
+          const T = P.len / speed + park, T1 = B ? B.len / speed + dwell : P.len / speed + dwell
           Object.assign(obj.userData, { kind, born: performance.now() / 1000 })
           root.add(obj); all.push(obj)
-          list.push({ obj, off: ((i * GOLD) % 1) * (T + T1), leg: -1 })
+          list.push({ obj, P, B, T, T1, off: ((i * GOLD) % 1) * (T + T1), leg: -1 })
         }
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
       },
       update(t, still) {
         const dt = Math.max(0, t - (lastT ?? t)); lastT = t
         const sAt = (v, tc) => {
-          const tau = still ? v.off : (tc + v.off) % (T + T1), leg = tau < T ? 0 : 1, tl = leg ? tau - T : tau, TL = leg ? T1 : T
-          const u = ease(clamp((tl - dwell) / (TL - dwell), 0, 1))
+          const { T, T1, P: path, B: back } = v, w = (T + T1) || 1
+          const tau = still ? v.off : (tc + v.off) % w, leg = tau < T ? 0 : 1, tl = leg ? tau - T : tau, TL = leg ? T1 : T, d = leg ? dwell : park
+          const u = ease(clamp((tl - d) / (TL - d), 0, 1))
           if (back) return leg ? { s: u * back.len, dir: 1, leg, P: back } : { s: u * path.len, dir: 1, leg, P: path }
           return { s: leg ? (1 - u) * path.len : u * path.len, dir: leg ? -1 : 1, leg, P: path }
         }
@@ -353,7 +356,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const tcN = catchUp(v.tc, t, dt), a = sAt(v, v.tc), b = sAt(v, tcN)
           items.push({ v, tcN, s: a.s, sN: a.P === b.P ? b.s : a.s, dir: a.dir, P: a.P, hold: false })
         }
-        if (gate && !still) for (const P of back ? [path, back] : [path]) queue(P, items.filter(it => it.P === P), 16, wb + 4)
+        if (gate && !still) for (const P of new Set(items.map(it => it.P))) queue(P, items.filter(it => it.P === P), 16, wb + 4)
         for (const it of items) {
           const v = it.v
           if (!it.hold) v.tc = it.tcN
@@ -516,7 +519,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const _d0 = [0, 0], _d1 = [0, 0]
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
   const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {} })
-  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, wb: 7, max: 14 }, infra.routes.lastbilHem) : idle('lastbil')
+  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, park: 14, wb: 7, max: 14 }, infra.routes.lastbilHem) : idle('lastbil')
   // Box Schakt's dump trucks. jok: which of them (by purchase order) carry Jokerit's sticker; once Jokerit is bankrupt
   // (bust) they keep it until they are next back at the yard. destroy(i): Pedro sabotages truck i: it leaves the fleet
   // at once (game.js has already taken it off the count, and moved the later ones up), burns where it stands for

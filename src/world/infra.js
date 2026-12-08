@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
-import { SITES, DC_SPOTS } from './land.js'
+import { SITES, DC_SPOTS, DEPOT_LOT, depotAt } from './land.js'
 
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
 function samplesOf(line, yAt) {
@@ -525,6 +525,7 @@ export function buildRoads(L, scene) {
     // each piece at its own road's height (the trucks climb the ramp onto the E18 viaduct at Kullo)
     const path = new Path(pts, null)
     for (let i = 0; i < pts.length; i++) path.y[i] = ids[i] === 'field' ? L.height(pts[i][0], pts[i][1]) + .1 : pts[i].y ?? L.roadY(pts[i][0], pts[i][1], ids[i])
+    // ('lot': on the asphalt of a car park, pts carry their y)
     path.lane = sm
     path.laneAt = s => sm[path.index(s)]
     path.ids = ids
@@ -547,14 +548,19 @@ export function buildRoads(L, scene) {
   // they leave the board where the E18 does, to the north-east, and come back on there (edgeOut / edgeIn: vehicles.js
   // shrinks them out of sight at the edge)
   const ne = out.e18[0]
+  // Kullo åkeri's lot (DEPOT_LOT): one way in and one way out for each bay, a tanker to a bay (vehicles.js shuttle). In
+  // from the Sköldvik road up the rear aisle and forward into the bay; out by the front aisle and the south one
+  const D = DEPOT_LOT, lotY = L.height(...SITES.depot) + .2
+  const lot = corners => ({ pts: corners.slice(1).flatMap((q, k) => track(depotAt(...corners[k]), depotAt(...q)).slice(k ? 1 : 0)).map(p => Object.assign(p, { y: lotY })) })
+  const lotIn = depotAt(D.rear, D.slab[3] + 7), lotOut = depotAt(D.out, D.slab[3] + 7), bx = (D.x[0] + D.x[1]) / 2
+  const bays = Array.from({ length: D.bays }, (_, i) => D.z0 - i * D.w)
+  const fromBay = bz => ['lot', lot([[bx, bz], [D.front, bz], [D.front, D.south], [D.out, D.south], [D.out, D.slab[3] + 2]]), null, 0]
+  const toBay = bz => ['lot', lot([[D.rear, D.slab[3] + 2], [D.rear, bz], [bx, bz]]), null, 0]
   if (R.ramp1 && R.ramp3) {
-    routes.lastbil = route([['r2', SITES.depot, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, ne, 4, RAMP_END]])
-    routes.lastbilHem = route([['e18', ne, R.ramp3.B, 4, null, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, SITES.depot, 1.3]])
-    routes.lastbilHem.e18 = true
-    routes.lastbilHem.edgeIn = true
-  } else routes.lastbil = route([['r2', SITES.depot, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), ne, 4]])
-  routes.lastbil.e18 = true
-  routes.lastbil.edgeOut = true
+    routes.lastbil = bays.map(bz => route([fromBay(bz), ['r2', lotOut, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, ne, 4, RAMP_END]]))
+    routes.lastbilHem = bays.map(bz => Object.assign(route([['e18', ne, R.ramp3.B, 4, null, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, lotIn, 1.3], toBay(bz)]), { e18: true, edgeIn: true }))
+  } else routes.lastbil = bays.map(bz => route([fromBay(bz), ['r2', lotOut, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), ne, 4]]))
+  for (const P of routes.lastbil) Object.assign(P, { e18: true, edgeOut: true })
   routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
   // dump trucks: out from Box Schakt along the old Helsingfors road (r0), each trip to one of these, and back
   const r0r2 = meet(out.r0, out.r2)

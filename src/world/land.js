@@ -42,6 +42,17 @@ export const SITES = {
   // life), their goal ends towards and away from the road (footballA). Always there; people play on them on summer days
   football: [[425, 321.5], [414, 340.5]], footballMid: [419.5, 331], footballA: 1.05 + Math.PI / 2,
 }
+// Kullo åkeri's lot, east of the depot: sites.js draws it, infra.js parks each tanker in a bay of its own. In the
+// depot's frame (DEPOT_A, as the building is turned; depotAt gives the world point): `bays` drive-through bays side
+// by side down z, `w` apart from z0, nose east (x from x[0] to x[1]). A tanker comes in from the Sköldvik road up the
+// rear aisle (x = rear), pulls forward into its bay, and leaves by the front aisle (front), back along the south one
+// (z = south) and out at x = out. slab: the asphalt [x0, x1, z0, z1]
+export const DEPOT_A = -.4
+export const DEPOT_LOT = { bays: 14, w: 3.6, z0: 18.1, x: [19.5, 31.5], rear: 15.5, front: 35.5, south: 23.5, out: 20.5, slab: [12, 39.5, -31.5, 27] }
+export const depotAt = (lx, lz) => {
+  const [x, z] = SITES.depot, c = Math.cos(DEPOT_A), s = Math.sin(DEPOT_A)
+  return [x + lx * c + lz * s, z - lx * s + lz * c]
+}
 const AR = -AIR.a * Math.PI / 180
 export const runwayLocal = (x, z) => {
   const c = Math.cos(AR), s = Math.sin(AR), dx = x - AIR.x, dz = z - AIR.y
@@ -96,6 +107,8 @@ export const MAIN = {
     ...['station', 'borgaSt', 'krepSt'].map(k => [...SITES[k], 16, 18, { station: true }]),
     ...['depot', 'rink', 'party', 'swim', 'schakt'].map(k => [...SITES[k], 16, 18]),
     [...SITES.strom, 9, 8],
+    // Kullo åkeri's lot, level with the depot (DEPOT_LOT)
+    [...depotAt(25.5, -2), 33, 10, { at: SITES.depot, keep: [14.5, 31, DEPOT_A] }],
     // Biltema's store and car park, 30 by 32, at the height of its middle, and its road (r13) level with it: the roads
     // round here are lifted for the E18's crossing over Östbanan to the south (lift), but not inside this pad
     [SITES.biltema[0], SITES.biltema[1] + 4, 21, 8, { at: SITES.biltema, nolift: true }],

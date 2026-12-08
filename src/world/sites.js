@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
-import { DC_SPOTS, SITES, fromRunway } from './land.js'
+import { DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
@@ -320,18 +320,38 @@ export function station(L, rail, site, name, wall) {
   return { group: g, s }
 }
 
+// Kullo åkeri: the blue shed, and its lot to the east (DEPOT_LOT in land.js): a bay for each tanker, which the tankers
+// themselves park in (infra.routes.lastbil, vehicles.js), white lines between the bays, arrows down the aisles, a
+// diesel pump by the way out and a driveway down to the Sköldvik road
 function depot() {
-  const g = new THREE.Group()
+  const g = new THREE.Group(), D = DEPOT_LOT, [x0, x1, z0, z1] = D.slab, ASPH = 0x55595b, LINE = 0xeeeeee
+  const bx = (D.x[0] + D.x[1]) / 2, bl = D.x[1] - D.x[0]
+  // an arrow painted on the asphalt at (x, z), pointing along a (rotation.y)
+  const arrow = (x, z, a) => {
+    const tx = x + Math.cos(a) * 1.4, tz = z - Math.sin(a) * 1.4
+    return [part(box(2.8, .05, .4), LINE, { x, y: .21, z, ry: a }),
+      ...[a + 2.4, a - 2.4].map(b => part(box(1.4, .05, .4), LINE, { x: tx + Math.cos(b) * .6, y: .21, z: tz - Math.sin(b) * .6, ry: b }))]
+  }
   g.add(mesh(merge([
     part(box(26, 8, 15), 0x2f6fb3), part(gable(26, 15, 2.4, .4), 0x5d6468, { y: 8 }),
     ...[-8, 0, 8].map(x => part(box(6, 5.6, .2), 0x9aa3a8, { x, y: 0, z: 7.55 })),
-    part(box(30, .2, 12), 0x8f8a7a, { y: 0, z: 12 }),
-    part(box(.4, 6, .4), 0x777777, { x: 15, z: 18 }),
+    // the forecourt in front of the doors, and the lot (deep at its edges, where the ground falls away round the pad)
+    part(box(30, .2, 12), ASPH, { y: 0, z: 13 }),
+    part(box(x1 - x0, 1.4, z1 - z0), ASPH, { x: (x0 + x1) / 2, y: -1.2, z: (z0 + z1) / 2 }),
+    // the driveway down to the road, between the way in and the way out
+    part(box(D.out - D.rear + 7, 1.6, 8), ASPH, { x: (D.rear + D.out) / 2, y: -1.45, z: z1 + 3.5 }),
+    // the bays: lines between them, and a stop line at each end
+    ...Array.from({ length: D.bays + 1 }, (_, k) => part(box(bl, .05, .2), LINE, { x: bx, y: .21, z: D.z0 + D.w / 2 - k * D.w })),
+    ...D.x.map(x => part(box(.2, .05, D.bays * D.w), LINE, { x, y: .21, z: D.z0 + D.w / 2 - D.bays * D.w / 2 })),
+    // one way round: up the rear aisle, out along the front one and back along the south
+    ...arrow(D.rear, 12, Math.PI / 2), ...arrow(D.rear, -14, Math.PI / 2), ...arrow(D.front, -14, -Math.PI / 2), ...arrow(D.front, 12, -Math.PI / 2), ...arrow(28, D.south, Math.PI),
+    // the diesel pump by the way out, and the lamp posts
+    part(box(1.4, .3, 3), 0x9aa3a8, { x: D.front + 2.6, y: .2, z: 16 }), part(box(.9, 2.2, 1.4), 0xe4b45c, { x: D.front + 2.6, y: .5, z: 16 }),
+    ...[[x0 + .6, z0 + .6], [x1 - .6, z0 + .6], [x1 - .6, z1 - .6], [x0 + .6, -2]].flatMap(([x, z]) => [part(box(.3, 7, .3), 0x777777, { x, z }), part(box(1.4, .3, .5), 0x777777, { x, y: 7, z })]),
   ])))
   const sign = signMesh('KULLO ÅKERI', 12, 2, { w: 512, h: 80, bg: '#fff', fg: '#2f6fb3', font: '800 56px Rubik, sans-serif' })
   sign.position.set(0, 9.2, 7.65)
   g.add(sign)
-  for (const [x, z, a] of [[-6, 14, 0], [6, 15, .1]]) { const t = MODELS.lastbil(x > 0 ? 1 : 0); t.position.set(x, 0, z); t.rotation.y = a + Math.PI / 2; g.add(t) }
   return g
 }
 
@@ -705,7 +725,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   scene.add(kst.group)
 
   // one-off sites
-  const depotObj = at(depot(), ...SITES.depot, -.4); depotObj.visible = false
+  const depotObj = at(depot(), ...SITES.depot, DEPOT_A); depotObj.visible = false
   const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
   // both of Tolkis's pitches in one group, so they hover and pick as one place
   const footballObj = new THREE.Group(), pitches = SITES.football.map(([x, z], i) => {
