@@ -353,6 +353,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.tractors.set(G.traktor)
     vehicles.tractors.setTurbo(!!G.turbo)
     vehicles.trucks.set(G.lastbil)
+    vehicles.hax.pave(G.haxPaved); infra.pave(G.haxPaved)
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
     vehicles.buses.set(G.buss)
     if (G.rail && !state.rail) {
@@ -513,6 +514,9 @@ export async function createWorld(container, hooks, opts = {}) {
     home: () => flyTo(home(), 1.8),
     flyTo: (x, z, dist, phi, theta) => flyTo(view(x, z, dist, phi, theta)),
     // Pedro sabotages Jokerit's dump truck i (game.js decides it): it burns where it is, and the camera goes to look
+    // a gravel run to Hax, and the truck breaking down on the way
+    haxGo: dur => vehicles.hax.go(dur),
+    haxBreak: () => { const p = vehicles.hax.break(); if (p && !reduce) flyTo(view(p.x, p.z, 90, .9, .3), 2) },
     jokeritCrash: i => { const p = vehicles.dumpers.destroy(i); if (p && !reduce) flyTo(view(p.x, p.z, 90, .9, .3), 2) },
     stopFollow() { follow = null },
     setNight(on) { todTo = on ? NIGHT_T : DAY_T },
@@ -573,7 +577,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (job) vehicles.dumpers.job(job, JOB_TIME)
       if (id === 'p_ostbanan') return
       const at = {
-        p_lastbil: SITES.depot, p_kross: SITES.schakt, p_strom: SITES.strom, p_biltema: SITES.biltema, p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
+        p_lastbil: SITES.depot, p_kross: SITES.schakt, p_strom: SITES.strom, p_biltema: SITES.biltema, p_haxvag: [392, 34], p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station, p_arskort: SITES.station,
         p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
         p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall, p_hk: KREPPELBY, p_krepst: SITES.krepSt,

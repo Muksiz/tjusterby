@@ -39,6 +39,7 @@ export const PROJECTS = [
   { id: 'p_hockey', n: 'Sponsra hockeylaget', d: 'Din logga på tröjan', m: 2500, when: S => S.ang >= 25, fx: { ang: -25 } },
   { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 10, fx: { mul: ['traktor', 3] } },
   { id: 'p_biltema', n: 'Biltema i Kungsporten', d: 'Dumperförarna får ett ställe att ta kaffe på. Utan det lägger de av efter fem minuter; med det jobbar de fem och fikar en', m: 1500, when: S => S.own.dumper >= 1, fx: {} },
+  { id: 'p_haxvag', n: 'Asfaltera Haxvägen', d: 'Ny asfalt på vägen till Hax. Inga fler brutna axlar, och Haxborna betalar mer för gruset', m: 25000, i: 4, dig: 4, haul: 2, when: S => S.hax.jobs + S.hax.broke >= 1, fx: { ang: -8 } },
   { id: 'p_kross', n: 'Bergkross i Box', d: 'Box Schakt krossar sitt eget grus. Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 4, fx: { mul: ['buss', 2], ang: -10 } },
@@ -182,7 +183,8 @@ export const fresh = () => ({
   susp: 0, ads: 0, exposed: 0, jailed: false, closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
-  jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, dumpT: 0, // Jokerit's dump trucks (see jokeritStep)
+  jokIdx: [], jokBust: false, jokTrip: JOK_TRIP, dumpT: 0,
+  hax: { offer: null, job: null, next: 60, jobs: 0, broke: 0 }, // gravel jobs in Hax (see haxStep) // Jokerit's dump trucks (see jokeritStep)
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
 
@@ -267,6 +269,53 @@ const addAnger = (S, v, src) => {
   else S.ang = Math.max(0, Math.min(100, S.ang + (v > 0 && grudge(S) ? v * ANGER_PRE : v)))
 }
 const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + (v > 0 && S.ads ? v * SUSP_AD_SLOW : v))) }
+
+// ---------- Hax: gravel jobs on a bumpy road ----------
+// Now and then, once there are dump trucks, someone in Hax orders gravel (S.hax.offer, answer within HAX_OFFER s). A job
+// (S.hax.job) takes HAX_TRIP s. Half way, on the unpaved Hax road, the truck breaks down with HAX_BREAK chance: a repair
+// bill instead of the pay, and HAX_ANG anger (or mood). Asfaltera Haxvägen (p_haxvag) paves it: no breakdowns, HAX_PAVED pay.
+export const HAX_OFFER = 30, HAX_TRIP = 40, HAX_BREAK = .25, HAX_PAVED = 1.5, HAX_ANG = 6
+const HAX_EVERY = [150, 300]
+const haxWait = () => HAX_EVERY[0] + Math.random() * (HAX_EVERY[1] - HAX_EVERY[0])
+export const haxOpen = S => S.own.dumper > 0 && !S.gemOn && !S.jailed && !S.won
+export function haxStep(S, dt) {
+  const H = S.hax, out = {}
+  if (!haxOpen(S)) { H.offer = null; return out }
+  if (H.job) {
+    const before = H.job.left
+    H.job.left -= dt
+    if (before > HAX_TRIP / 2 && H.job.left <= HAX_TRIP / 2 && !S.done.p_haxvag && Math.random() < HAX_BREAK) {
+      const cost = Math.min(Math.floor(S.money), H.job.repair)
+      S.money -= cost; H.broke++
+      addAnger(S, HAX_ANG, 'dumper')
+      H.job = null; H.next = haxWait()
+      out.broke = cost
+    } else if (H.job.left <= 0) { earn(S, H.job.pay); out.paid = H.job.pay; H.jobs++; H.job = null; H.next = haxWait() }
+    return out
+  }
+  if (H.offer) {
+    if ((H.offer.left -= dt) <= 0) { H.offer = null; H.next = haxWait(); out.expired = true }
+    return out
+  }
+  if ((H.next -= dt) > 0) return out
+  // about 18 seconds of income (more on the new asphalt); the repair, should it break, a little less
+  const pay = Math.ceil(Math.max(500, rate(S) * 18) * (S.done.p_haxvag ? HAX_PAVED : 1) / 100) * 100
+  H.offer = { pay, repair: Math.ceil(pay * .8 / 100) * 100, left: HAX_OFFER }
+  out.offered = true
+  return out
+}
+export function acceptHax(S) {
+  const H = S.hax
+  if (!H.offer || H.job || !haxOpen(S)) return false
+  H.job = { pay: H.offer.pay, repair: H.offer.repair, left: HAX_TRIP }
+  H.offer = null
+  return true
+}
+export function declineHax(S) {
+  if (!S.hax.offer) return false
+  S.hax.offer = null; S.hax.next = haxWait()
+  return true
+}
 
 // ---------- GEM-1 ----------
 export const gemMul = S => GEM_PROJECTS.reduce((m, p) => S.done[p.id] ? m * p.mul : m, 1)

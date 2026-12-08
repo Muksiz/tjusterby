@@ -160,6 +160,9 @@ function bridges(L, S, half, group, id) {
 export function buildRoads(L, scene) {
   const group = new THREE.Group()
   const mats = { e18: roadMat('e18'), road: roadMat('road'), ramp: roadMat('ramp') }
+  // the Hax road (r12) is gravel full of potholes until it is paved (p_haxvag, pave)
+  const gravel = clear(new THREE.MeshStandardMaterial({ color: 0x9c8a6a, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
+  const haxMeshes = []
   // the E18's guard rail is left open where a ramp runs alongside and joins
   const out = {}
   for (const r of L.roads) {
@@ -174,7 +177,8 @@ export function buildRoads(L, scene) {
     for (const run of runs) {
       if (run.length < 2) continue
       S = samplesOf(run, (x, z) => L.roadY(x, z, r.id))
-      const m = new THREE.Mesh(extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24, rise), mats[r.kind] || mats.road)
+      const m = new THREE.Mesh(extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24, rise), r.id === 'r12' ? gravel : mats[r.kind] || mats.road)
+      if (r.id === 'r12') haxMeshes.push(m)
       m.receiveShadow = true
       group.add(m)
       bridges(L, S, r.w / 2, group, r.id)
@@ -283,6 +287,7 @@ export function buildRoads(L, scene) {
     for (let i = 0; i < pts.length; i++) path.y[i] = ids[i] === 'field' ? L.height(pts[i][0], pts[i][1]) + .1 : L.roadY(pts[i][0], pts[i][1], ids[i])
     path.lane = sm
     path.laneAt = s => sm[path.index(s)]
+    path.ids = ids
     return path
   }
   // trucks: from the depot up the Sköldvik road and along the E18 past Borgå; buses: Tjusterby to Borgå on the old road
@@ -316,7 +321,10 @@ export function buildRoads(L, scene) {
     p_kylning: route([...toR1, ['r1', r1Jn, dcOff, 1.3], ['field', dcOff, short(dcOff, dc, 14), 0]]),
   }
   routes.cars = Object.keys(out).filter(id => !id.startsWith('ramp')).map(id => Object.assign(route([[id, null, null, id === 'e18' ? 1.5 : 1.3]]), { e18: id === 'e18', id: 'car-' + id }))
-  return { routes }
+  // the gravel run to Hax: from the start of Mäntsälävägen (r6) up to the Hax road and along it into Hax
+  const r6r12 = meet(out.r6, out.r12)
+  routes.hax = route([['r6', out.r6[0], r6r12, 1.3], ['r12', r6r12, [364, 30], 1.3]])
+  return { routes, pave(on) { for (const m of haxMeshes) m.material = on ? mats.road : gravel } }
 }
 
 // ---------- Östbanan ----------

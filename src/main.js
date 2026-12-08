@@ -12,7 +12,7 @@ import {
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, gen, aiName, talking, answer, TALK_STEPS, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt,
-  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
+  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, haxStep, acceptHax, declineHax, haxOpen, HAX_OFFER, HAX_TRIP, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
 } from './game.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setSound, setVolume, bedLevels } from './sound.js'
@@ -60,6 +60,7 @@ const MSG = {
   p_kaffe: 'Gratis kaffe på bussen! Pensionärerna jublar.',
   p_ensilage: 'Ensilaget går på export till Sverige. Svenskarna tycker att det luktar finskt.',
   p_strom: 'Fisktrappan i Strömsberg är din. Laxen klättrar, och fullmäktige minns vem som betalade.',
+  p_haxvag: 'Haxvägen är asfalterad! Dumprarna glider fram, och Haxborna betalar mer för gruset.',
   p_biltema: 'Biltema öppnar i Kungsporten. Dumperförarna har äntligen någonstans att dricka kaffe.',
   p_kross: 'Bergkrossen dånar i Box. Grävmaskinerna säljer sitt eget grus.',
   p_plog: 'Kommunen betalar dina lastbilar för att ploga E18. Det har inte snöat än.',
@@ -258,7 +259,7 @@ function goalSteps() {
 let sig = '', armedFork = null, cfaces = []
 function structure() {
   const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork), gemVis = visibleGem(S)
-  const s = JSON.stringify([vis.map(p => p.id), gemVis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), S.gemOn, S.lost, armedFork, gen(S), S.said.length, contractsOpen(S), !!S.offer, !!S.contract])
+  const s = JSON.stringify([vis.map(p => p.id), gemVis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), S.gemOn, S.lost, armedFork, gen(S), S.said.length, contractsOpen(S), !!S.offer, !!S.contract, haxOpen(S), !!S.hax.offer, !!S.hax.job, !!S.done.p_haxvag])
   if (s === sig) return
   sig = s
   document.body.classList.toggle('gem', S.gemOn)
@@ -283,6 +284,15 @@ function structure() {
       ? `<div class="gcard"><b>Neste behöver ${S.offer.n} tåglaster ${CARGO_TO[S.offer.cargo]}</b><span id="gtext"></span><span class="gbar offer"><i id="gbar"></i></span>
           <span class="gbtns"><button class="btn" id="gyes" type="button">Ta uppdraget</button><button class="btn ghost" id="gno" type="button">Nej tack</button></span></div>`
       : '<p class="gnote">Raffinaderiet i Sköldvik hör av sig när det behöver tåg.</p>'
+
+  // gravel jobs in Hax
+  $('#haxsec').hidden = !haxOpen(S)
+  $('#haxjob').innerHTML = S.hax.job
+    ? `<div class="gcard on"><b>En dumper kör grus till Hax</b><span id="htext"></span><span class="gbar"><i id="hbar"></i></span></div>`
+    : S.hax.offer
+      ? `<div class="gcard"><b>Haxbon vill ha grus till uppfarten</b><span id="htext"></span><span class="gbar offer"><i id="hbar"></i></span>
+          <span class="gbtns"><button class="btn" id="hyes" type="button">Kör dit</button><button class="btn ghost" id="hno" type="button">Nej tack</button></span></div>`
+      : `<p class="gnote">${S.done.p_haxvag ? 'Haxvägen är nyasfalterad. Haxborna ringer när de behöver grus.' : 'Vägen till Hax är full av gropar. Haxborna ringer när de behöver grus.'}</p>`
 
   // projects, or GEM-1's proposals
   $('#projh').textContent = S.gemOn ? `${aiName(S)} föreslår` : 'Projekt'
@@ -404,6 +414,13 @@ function update() {
     $('#gtext').textContent = `${S.offer.n} av dina ${S.own.tag} tåg i ${S.offer.dur} s, sedan +${eur(S.offer.pay)}. Pendlarna blir sura (${councilOn(S) ? 'fullmäktige' : 'ilskan'} ${signed(councilOn(S) ? moodFx(CONTRACT_ANG, 0, 'tag') : CONTRACT_ANG)}). Svara inom ${Math.ceil(S.offer.left)} s.`
     $('#gbar').style.width = `${S.offer.left / OFFER_TIME * 100}%`
   }
+  if (S.hax.job && $('#htext')) {
+    $('#htext').textContent = `${S.hax.job.left > HAX_TRIP / 2 ? 'På väg' : 'På väg hem'}. Framme om ${Math.ceil(S.hax.job.left)} s: +${eur(S.hax.job.pay)}`
+    $('#hbar').style.width = `${(1 - S.hax.job.left / HAX_TRIP) * 100}%`
+  } else if (S.hax.offer && $('#htext')) {
+    $('#htext').textContent = `+${eur(S.hax.offer.pay)} när dumpern är tillbaka. ${S.done.p_haxvag ? 'Vägen är ny.' : `Vägen är gropig: ${Math.round(HAX_BREAK * 100)} % risk att dumpern går sönder (reparation ${eur(S.hax.offer.repair)}).`} Svara inom ${Math.ceil(S.hax.offer.left)} s.`
+    $('#hbar').style.width = `${S.hax.offer.left / HAX_OFFER * 100}%`
+  }
   const r = rate(S)
   $('#money').textContent = eurFloor(S.money)
   $('#rate').textContent = `${eur(r)} per sekund`
@@ -493,7 +510,7 @@ function update() {
 // ---------- the 3D world ----------
 let world = null, booted = false, airState = S.won ? 'done' : null, endState = S.lost ? 'done' : null
 const worldState = () => ({
-  traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
+  traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, haxPaved: !!S.done.p_haxvag, kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
@@ -675,6 +692,10 @@ $('#gods').addEventListener('click', e => {
     afterChange()
   }
   if (e.target.id === 'gno' && declineOffer(S)) { news('Du tackar nej. Neste ringer någon annan.'); afterChange() }
+})
+$('#haxjob').addEventListener('click', e => {
+  if (e.target.id === 'hyes' && acceptHax(S)) { sfx('buy'); news('En dumper kör grus till Hax. Håll i dig i groparna.'); world?.haxGo(HAX_TRIP); afterChange() }
+  if (e.target.id === 'hno' && declineHax(S)) { news('Du tackar nej. Haxbon kör till Biltema och köper en säck grus själv.'); afterChange() }
 })
 $('#annons').addEventListener('click', () => {
   if (advertise(S)) {
@@ -993,6 +1014,16 @@ setInterval(() => {
     else if (dm === 'break') news('Kaffepaus! Dumprarna står vid Biltema i Kungsporten en minut.')
     else if (dumpWas === 'break') news('Kaffet är slut. Dumprarna kör igen.')
     dumpWas = dm; drawWorld()
+  }
+  // Hax: a gravel job, and the bumpy road
+  const hx = haxStep(S, dt)
+  if (hx.offered) { sfx('paper'); news(`Telefonen ringer: en Haxbo vill ha grus till uppfarten, ${eur(S.hax.offer.pay)}. Svara inom ${HAX_OFFER} sekunder.`); afterChange() }
+  if (hx.expired) { news('Haxbon tröttnade på att vänta.'); afterChange() }
+  if (hx.paid) { sfx('buy'); news(`Gruset är framme i Hax: +${eur(hx.paid)}.`); afterChange() }
+  if (hx.broke != null) {
+    sfx('crash'); note(S.paper, 'flags', 'haxbroke'); world?.haxBreak()
+    news(`Krasch! Dumpern bröt en axel i en grop på Haxvägen${hx.broke ? `. Reparationen kostar ${eur(hx.broke)}` : ''}, och Haxborna är sura för att vägen är blockerad.`)
+    afterChange()
   }
   // Neste
   const cs = contractStep(S, dt)

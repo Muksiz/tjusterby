@@ -63,6 +63,11 @@ Three layers, with data flowing one way:
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) until
      `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema` (parked in a row there, `dumpers.mode`)
      every shift. Stopped dumpers still count towards `haul`.
+   - Hax (`haxStep`, `S.hax`, `acceptHax`, `declineHax`): once there are dump trucks, a Haxbo now and then orders gravel
+     (an offer like Neste's, the Hax card in the panel). A job takes `HAX_TRIP` s; half way, on the unpaved Hax road (r12,
+     gravel on the map), the truck breaks down with `HAX_BREAK` chance: a repair bill instead of the pay, anger or mood, and
+     the flag `haxbroke` in the paper. `p_haxvag` paves the road (`infra.pave`): no breakdowns and `HAX_PAVED` times the pay.
+     On the map one truck drives `routes.hax` (r6 then r12) and bounces on the gravel (`vehicles.hax`, `world.haxGo`/`haxBreak`).
    - Strömsberg (Östbanan only): `p_strom` buys the fish ladder; while its upkeep is paid (`stromOn`, `toggleStrom`,
      `S.strom === false` when stopped) income is `STROM_UPKEEP` lower and influence grows by `STROM_INFL` a second.
      Hax, Saxby, Box, Strömsberg and the Hax road (r12) were placed by hand from a map, like Jackarbyvägen.
