@@ -61,6 +61,11 @@ export const MAIN = {
   id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
   oneRoad: [['r1', 'r10'], ['r1', 'r9']],
   overCross: ['r0', 'r2', 'r4', 'r9'],
+  // the roads that cross over Östbanan (it runs under them as through a tunnel); it goes over every other road on a
+  // bridge: the E18, the old Helsinki road beside it, and the 1541 that leaves the old road there
+  railUnder: ['e18', 'r0', 'r15'],
+  // roads drawn from a map over what the simplified coast has as water: the ground under them is land
+  onLand: ['r16', 'r17', 'r18'],
   pads: [
     ...DC_SPOTS.map(([x, z]) => [x, z, 22, 24]),
     ...['station', 'borgaSt', 'krepSt', 'depot', 'rink', 'party', 'swim', 'schakt'].map(k => [...SITES[k], 16, 18]),
@@ -200,6 +205,14 @@ export function buildLand(M = MAIN) {
   // islets: land within r of the centre, the sea round them shallow
   for (const [x, z, r] of M.ISLETS ?? []) {
     const rc = Math.ceil((r + 40) / G), ci = Math.round((x - X0) / G), cj = Math.round((z - Z0) / G)
+    for (let j = Math.max(0, cj - rc); j <= Math.min(GZ - 1, cj + rc); j++) for (let i = Math.max(0, ci - rc); i <= Math.min(GX - 1, ci + rc); i++) {
+      const k = j * GX + i
+      coast[k] = Math.max(coast[k], r - Math.hypot(X0 + i * G - x, Z0 + j * G - z))
+    }
+  }
+  // roads that run on land where the simplified coast has water (MAIN.onLand): dry ground along them
+  for (const id of M.onLand ?? []) for (const [x, z] of dense(sampleCurve(M.ROADS[id], 1.5))) {
+    const r = 8, rc = Math.ceil((r + 4) / G), ci = Math.round((x - X0) / G), cj = Math.round((z - Z0) / G)
     for (let j = Math.max(0, cj - rc); j <= Math.min(GZ - 1, cj + rc); j++) for (let i = Math.max(0, ci - rc); i <= Math.min(GX - 1, ci + rc); i++) {
       const k = j * GX + i
       coast[k] = Math.max(coast[k], r - Math.hypot(X0 + i * G - x, Z0 + j * G - z))
@@ -456,15 +469,35 @@ export function buildLand(M = MAIN) {
     }
     return h
   }
-  // roads climb over the railway wherever they cross it (the E18 and its neighbours near Tjusterby)
-  const railCross = []
-  for (const r of roads) for (const p of crossings(r.line, railLine)) if (!railCross.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 6)) railCross.push(p)
-  const lift = (x, z) => {
+  // Where a road crosses Östbanan: the roads in M.railUnder (the E18, and the roads crossing the railway right beside
+  // it) climb over the railway, which runs under them as through a tunnel (railCross); every other road stays on the
+  // ground and the railway goes over it on a bridge of its own (railOver: railLift, an embankment up to it)
+  const roadCross = [], railOver = []
+  for (const r of roads) for (const p of crossings(r.line, railLine)) roadCross.push({ p, e18: r.id === 'e18', id: r.id })
+  const railCross = [], near = (A, p, d) => A.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < d)
+  const under = new Set(M.railUnder ?? ['e18'])
+  for (const c of roadCross) if (under.has(c.id) && !near(railCross, c.p, 6)) railCross.push(c.p)
+  for (const c of roadCross) if (!under.has(c.id) && !near(railCross, c.p, 6) && !near(railOver, c.p, 6)) railOver.push(c.p)
+  // only the roads crossing at railCross climb (lift); the ground is raised beside them alone (liftD)
+  const liftRoads = new Set(roadCross.filter(c => under.has(c.id)).map(c => c.id))
+  const liftF = field(40)
+  for (const r of roads) if (liftRoads.has(r.id)) stamp(liftF, dense(r.line), 30, r.w / 2)
+  const liftD = (x, z) => sampleField(liftF, x, z)
+  const RAIL_LIFT = 6.2
+  // full height for 12 units either side of the road, down to the ground 48 away (clear of Borgå station's platforms)
+  const railLift = (x, z) => {
     let m = 0
-    for (const [cx, cz] of railCross) { const d = Math.hypot(x - cx, z - cz); if (d < 80) m = Math.max(m, 1 - smooth(20, 80, d)) }
+    for (const [cx, cz] of railOver) { const d = Math.hypot(x - cx, z - cz); if (d < 48) m = Math.max(m, 1 - smooth(12, 48, d)) }
+    return RAIL_LIFT * m
+  }
+  const crossLift = railCross.map(([x, z]) => railLift(x, z))
+  const lift = (x, z) => {
+    let m = 0, k = 0
+    railCross.forEach(([cx, cz], i) => { const d = Math.hypot(x - cx, z - cz), v = d < 80 ? 1 - smooth(20, 80, d) : 0; if (v > m) { m = v; k = i } })
     if (m > 0) for (const p of pads) if (p.nolift) m *= smooth(p.r, p.r + p.blend, Math.hypot(x - p.x, z - p.z))
-    // high enough that the deck clears Östbanan's overhead wires and masts
-    return 9.4 * m
+    // high enough that the deck clears Östbanan's overhead wires and masts (higher where the railway is already
+    // climbing to a bridge of its own nearby)
+    return (9.4 + crossLift[k]) * m
   }
   // Where the E18 crosses another road it goes over it on a viaduct of its own, as in reality (no embankment: the
   // terrain only follows lift): the old Helsinki road (r0, right where both climb over Östbanan and Svartsån),
@@ -479,7 +512,7 @@ export function buildLand(M = MAIN) {
     return 6.6 * m
   }
   // id: the road's id; the E18 gets its viaduct
-  const roadY = (x, z, id) => id?.startsWith('ramp') ? rampY(x, z, id) : Math.max(base(x, z), .55) + lift(x, z) + (id === 'e18' ? over(x, z) : 0) + .14
+  const roadY = (x, z, id) => id?.startsWith('ramp') ? rampY(x, z, id) : Math.max(base(x, z), .55) + (!id || liftRoads.has(id) ? lift(x, z) : 0) + (id === 'e18' ? over(x, z) : 0) + .14
 
   // ---------- the Kullo interchange: four ramps between the Sköldvik road and the E18 ----------
   // A diamond, for right-hand traffic: in each corner between an arm of the Sköldvik road and an arm of the E18 one
@@ -553,7 +586,7 @@ export function buildLand(M = MAIN) {
     const y = lerp(ramp.y0, ramp.y1, smooth(0, 1, ramp.s[bi] / ramp.s[ramp.s.length - 1]))
     return lerp(y, roadY(x, z, 'e18'), 1 - smooth(7.5, 13, dLine(x, z, e18Line)))
   }
-  const railY = (x, z) => Math.max(base(x, z), .9) + .55
+  const railY = (x, z) => Math.max(base(x, z), .9) + .55 + railLift(x, z)
 
   // ---------- the road surface, so the ground never pokes up through a road ----------
   // each grid cell near a road keeps the surface height of its nearest road point (roads up on viaducts and ramps
@@ -587,7 +620,10 @@ export function buildLand(M = MAIN) {
     const m = smooth(1, 10, Math.min(re, rl - 6.5)) * (sd > 0 ? smooth(0, 25, sd) : .5) * (1 - padW(x, z))
     h += noise2.fbm(x * .03, z * .03, 3) * 2.6 * m
     const L = lift(x, z)
-    if (L > .05) h = Math.max(h, b + L * smooth(9, -.5, re) * smooth(6.5, 9.5, rl) - .25)
+    if (L > .05) h = Math.max(h, b + L * smooth(9, -.5, liftD(x, z)) * smooth(6.5, 9.5, rl) - .25)
+    // the railway's embankment up to its bridge over a road: it stops short of the road, which runs under the bridge
+    const RL = railLift(x, z)
+    if (RL > .05) h = Math.max(h, b + RL * smooth(10, 6, rl) * smooth(3, 7.5, re) - .3)
     const rd = riverD(x, z)
     if (rd < 11) h = lerp(Math.min(h, -1.9), h, smooth(3.5, 11, rd))
     // under a road and just beside it the ground stays a little below the road surface
@@ -635,7 +671,7 @@ export function buildLand(M = MAIN) {
 
   return {
     map: M, junctions, ramps, rampEnd, e18Line,
-    sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, isWater, builtUp, nearSite, padW, airH, farm,
+    sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs,
   }
 }

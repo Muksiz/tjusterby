@@ -43,8 +43,10 @@ Three layers, with data flowing one way:
      exposé (`EXPOSE_JAIL`) sets `S.jailed`: the prison ending, and nothing ticks after it.
    - `BLOCKADE`: anger at which the villagers' tractors block the E18 on the map (traffic queues via
      `vehicles.setGate`). `flooded(S)`: on the Googol route from `FLOOD_DC` data centres Hammars sinks.
-   - Östbanan: the airport is five projects (`air` stage 1–4, then `p_flyg` wins); the map builds each stage
-     (`sites.airLevel`). Neste's contracts (`contractStep`, `acceptOffer`, `S.offer`, `S.contract`) take
+   - Östbanan: the airport is six projects: `p_air0` fells the forest on the plot in Hindhår (`buildAirForest` in
+     nature.js, `world.sync`'s `airCut`; stumps and log piles stay until the earthworks), then `air` stage 1–4, then
+     `p_flyg` wins; the map builds each stage (`sites.airLevel`). The plot's survey stakes show from the route's choice
+     until the earthworks. Neste's contracts (`contractStep`, `acceptOffer`, `S.offer`, `S.contract`) take
      `busyTrains` off passenger income until delivery; the map runs that many trains as freight (`setFreight`).
      `bun run sim 4 ostbanan nocontracts` plays without taking any.
    - Box Schakt: the excavator (`grav`, unlocked with the haulage firm `p_lastbil`, its own cost growth `grow`) and
@@ -155,6 +157,11 @@ Roads: `land.js` carries a road end that stops near another road on to meet it, 
 bent to arrive at a right angle and stops at its edge, and a crossing road becomes two arms (a point marked `.gap`
 is not drawn across). `infra.js` breaks the through road's edge line where each arm joins. The E18 goes over r0, r2, r4 and r9 on
 viaducts (`overCross`); a road crossing it anywhere else meets it at grade. Keep junctions off bridges.
+Östbanan and the roads: the roads in the map's `railUnder` (the E18, the old Helsinki road and the 1541 beside it)
+climb over the railway (`lift`), which runs under them as through a tunnel; the railway goes over every other road on
+a bridge of its own, up an embankment (`railLift`, `L.railOver`), and those roads stay on the ground. r15–r18 (the
+1541, the 1551 to Sondby, Kråkövägen, the Seitlax road) were traced from a map; the map's `onLand` makes the ground
+under r16–r18 land where the simplified coast has water.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site

@@ -80,8 +80,9 @@ const MSG = {
   p_arskort: 'Hela fullmäktige får årskort i första klass. Ulf åker till Helsingfors varje dag bara för kaffets skull.',
   p_station: 'Tjusterby C öppnar. Byborna klipper bandet, motvilligt.',
   p_kiosk: 'Hökiosken säljer slut på en timme. Turister vill ha hö som souvenir.',
-  p_air1: 'Grävmaskinerna rullar in på höfälten. Kullbert står vid staketet och räknar dem.',
-  p_air2: 'Landningsbanan asfalteras. 2,5 kilometer, rakt över Kullberts potatisland.',
+  p_air0: 'Motorsågarna går i Hindhår: skogen fälls för flygplatsen.',
+  p_air1: 'Grävmaskinerna rullar in på hygget. Kullbert står vid staketet och räknar dem.',
+  p_air2: 'Landningsbanan asfalteras. 2,5 kilometer, rakt över hygget där Kullberts skog stod.',
   p_air3: 'Terminalen reser sig. Kaffet i caféet kommer att kosta 9 euro.',
   p_air4: 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby ser dem.',
   p_flyg: 'Bandet klipps. Första planet till Tel Aviv taxar ut…',
@@ -535,7 +536,7 @@ const worldState = () => ({
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
   ang: S.ang, animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk, krepSt: !!S.done.p_krepst,
-  freight: S.contract ? (S.contract.n > 5 ? 2 : 1) : 0, airLevel: PROJECTS.filter(p => p.air && S.done[p.id]).length, blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed,
+  freight: S.contract ? (S.contract.n > 5 ? 2 : 1) : 0, airLevel: PROJECTS.filter(p => p.air && S.done[p.id]).length, airCut: !!(S.done.p_air0 || S.done.p_air1 || S.won), blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed,
   gem: S.gemOn ? S.stage : null, end: endState,
 })
 const drawWorld = () => { if (world) world.sync(worldState()) }

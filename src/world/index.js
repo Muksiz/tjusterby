@@ -4,11 +4,11 @@ import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { AIR, KREPPELBY } from '../data.js'
 import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
-import { buildLand, SITES, DC_SPOTS, TJ } from './land.js'
+import { buildLand, SITES, DC_SPOTS, TJ, fromRunway } from './land.js'
 import { buildListener } from './listen.js'
 import { buildTerrain } from './terrain.js'
 import { buildTabletop } from './tabletop.js'
-import { planTrees, buildTrees, buildBoats, buildGulls, wind } from './nature.js'
+import { planTrees, buildTrees, buildAirForest, buildBoats, buildGulls, wind } from './nature.js'
 import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
 import { buildVehicles } from './vehicles.js'
@@ -97,6 +97,9 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Planterar granskogen…')
   await step()
   buildTrees(L, plan, scene)
+  // the forest on the airport plot, felled by the first airport step (p_air0)
+  const airForest = L.map.air ? buildAirForest(L, scene, { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, at: fromRunway }) : null
+  let felling = null
   progress('Bygger Borgå…')
   await step()
   const towns = buildTowns(L, scene, emit)
@@ -434,6 +437,15 @@ export async function createWorld(container, hooks, opts = {}) {
       sites.airLevel(G.airLevel || 0, G.animate && !reduce)
       if ((G.airLevel || 0) > (state.airLevel || 0) && G.animate && !reduce) flyTo(view(AIR.x, AIR.y - 20, 330, .88, 0), 2.4)
     }
+    // the forest on the plot: felled tree by tree when the first step is bought, gone once the earthworks start
+    if (airForest) {
+      if (G.airCut && !state.airCut) {
+        if (G.animate && !reduce) { felling = 0; flyTo(view(AIR.x, AIR.y - 20, 300, .88, 0), 2.4) } else airForest.setCut(1)
+      }
+      if (!G.airCut) { felling = null; airForest.setCut(0) }
+      airForest.hide((G.airLevel || 0) >= 1 || G.air === 'done')
+      state.airCut = G.airCut
+    }
     state.airLevel = G.airLevel || 0
     if (G.station && !state.station) overlay.label('station', 'Tjusterby C', SITES.station[0], SITES.station[1] + 14)
     if (!G.station) overlay.unlabel('station')
@@ -589,6 +601,7 @@ export async function createWorld(container, hooks, opts = {}) {
       emit.update(dt, reduce)
     }
     sites.update(t, dt, night, reduce)
+    if (felling != null && airForest) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     // camera: a scripted camera (cinematic) overrides flights and following
     if (cine) { fly = follow = null; setView(cine(dt)) } else if (fly) {
       fly.t += dt
@@ -734,7 +747,7 @@ export async function createWorld(container, hooks, opts = {}) {
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station, p_arskort: SITES.station,
         p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
         p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall, p_hk: KREPPELBY, p_krepst: SITES.krepSt,
-        p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64],
+        p_air0: [AIR.x, AIR.y], p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64],
       }[id]
       if (at) sites.beacon(at[0], at[1])
     },
