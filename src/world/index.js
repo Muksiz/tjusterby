@@ -6,7 +6,7 @@ import { AIR, KREPPELBY, HINDHAR_FOREST } from '../data.js'
 import { BOARD, BW, BD, clamp, lerp, smooth, rng, inPoly } from './geo.js'
 import { buildLand, SITES, DC_SPOTS, TJ, runwayLocal, fromRunway } from './land.js'
 import { buildListener } from './listen.js'
-import { buildTerrain } from './terrain.js'
+import { buildTerrain, waterTime, waterSky } from './terrain.js'
 import { buildTabletop } from './tabletop.js'
 import { planTrees, buildTrees, buildAirForest, buildBoats, buildGulls, wind } from './nature.js'
 import { buildTowns, buildBales, windowMats } from './towns.js'
@@ -118,9 +118,6 @@ export async function createWorld(container, hooks, opts = {}) {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
-  // unseen(p): off-screen, or too far away to notice a car coming or going (used to thin the traffic at night)
-  const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4()
-  const unseen = p => p.distanceTo(camera.position) > 600 || !frustum.containsPoint(p)
   const sites = buildSites(L, scene, rail, emit, vehicles)
   const boats = buildBoats(L, scene)
   const gulls = buildGulls(scene)
@@ -314,6 +311,8 @@ export async function createWorld(container, hooks, opts = {}) {
     const dusk = (1 - Math.abs(smooth(-.1, .3, sinE) * 2 - 1)) * (1 - night * .6)
     bg.copy(C_DAY).lerp(C_NIGHT, night).lerp(C_DUSK, dusk * .35).lerp(C_DEEP, dn * .85)
     scene.fog.color.copy(bg)
+    // what the water reflects at low angles: the sky, as bright as it is
+    waterSky.value.copy(bg).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .9)
     stars.material.opacity = smooth(.3, 1, night)
     stars.visible = stars.material.opacity > .01
     for (const m of windowMats) m.emissiveIntensity = night * 1.15
@@ -327,7 +326,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   let hover = null, mouse = null, down = null
-  const pickables = () => where === 'lovisa' ? lv.pickables() : [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.sock.visible && sites.airport.group.visible ? sites.airport.done : null, towns.kungsObj].filter(o => o && o.visible !== false)
+  const pickables = () => where === 'lovisa' ? lv.pickables() : [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.sock.visible && sites.airport.group.visible ? sites.airport.done : null, towns.kungsObj].filter(o => o && o.visible !== false)
   function pick(x, y) {
     const r = renderer.domElement.getBoundingClientRect()
     ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
@@ -346,7 +345,7 @@ export async function createWorld(container, hooks, opts = {}) {
     return { kind: o.userData.kind, obj: o, point: hit.point }
   }
   for (const t of sites.towers) t.userData.kind = 'krep'
-  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
+  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
@@ -606,12 +605,14 @@ export async function createWorld(container, hooks, opts = {}) {
       if (Math.random() < dt * 30) emit.puff(f.x, f.y + 1, f.z, { color: 0xa88a62, size: 4, grow: 10, life: 1.8, rise: 2, drift: 3 })
       if (state.railP >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
-    frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-    // only the board on show is animated: the traffic runs on the world clock, so it is where it should be on the way
-    // back. The main board's sites keep their timers (parties, beacons) going while the player is away.
-    if (where === 'lovisa') lv.update(t, wt, frozen ? 0 : dt, night, reduce, unseen)
+    // only the board on show is animated: the fleets run on the world clock, so they are where they should be on the
+    // way back, and the background traffic waits where it was. The main board's sites keep their timers (parties,
+    // beacons) going while the player is away.
+    // the ripples and foam on both boards' water
+    if (!reduce && !frozen) waterTime.value = wt
+    if (where === 'lovisa') lv.update(t, wt, frozen ? 0 : dt, night, reduce)
     else {
-      vehicles.update(wt, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night, unseen)
+      vehicles.update(wt, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
       bales.update(dt)
       terrain.update(t)
       tabletop.setIce(winterK)
@@ -620,7 +621,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!reduce && !frozen) { boats(wt, gem.stage != null ? inGem : null); gulls(wt) }
       emit.update(dt, reduce)
     }
-    sites.update(t, dt, night, reduce)
+    sites.update(t, dt, night, reduce, winterK)
     if (felling != null && airForest) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     // camera: a scripted camera (cinematic) overrides flights and following
     if (cine) { fly = follow = null; setView(cine(dt)) } else if (fly) {

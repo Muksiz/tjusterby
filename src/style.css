@@ -32,9 +32,6 @@ h1,h2,p{margin:0}
 /* ledger panel */
 .panel{overflow:auto;padding:16px 18px 20px;background:var(--panel);border-right:1px solid var(--line);scrollbar-color:var(--scroll) transparent}
 .head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.hset{flex:none;align-self:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:rgb(var(--hi) / .06);color:var(--mut);display:grid;place-items:center;padding:0}
-.hset svg{width:20px;height:20px}
-.hset:hover{background:rgb(var(--hi) / .12);color:var(--strong)}
 .head h1{font:400 26px/1.05 "Alfa Slab One",Georgia,serif}
 .link{background:none;border:0;padding:6px 0;font-size:13px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
 .goal{display:flex;align-items:center;gap:10px;margin:12px 0 14px;flex-wrap:wrap}
@@ -162,6 +159,7 @@ h1,h2,p{margin:0}
 .tools{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:2}
 .tool{width:40px;height:40px;border-radius:12px;border:1px solid rgb(var(--hi) / .18);background:var(--glass);color:var(--tooltext);display:grid;place-items:center;padding:0}
 .tool svg{width:22px;height:22px}
+#vset svg{width:19px;height:19px}
 .tool:hover{background:var(--glass-hi);color:var(--strong)}
 .tool .cut{stroke:var(--pine)}
 #vday .moon,#vday.night .sun{display:none}

@@ -388,8 +388,8 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
       torches.on = !!lv.riot && !lv.albert
       if (lv.albert) sabotage()
     },
-    update(t, wt, dt, night, still, unseen) {
-      vehicles.update(wt, dt, still, null, night, unseen)
+    update(t, wt, dt, night, still) {
+      vehicles.update(wt, dt, still, null, night)
       updateGoods(still ? 200 : wt)
       terrain.update(t)
       for (const c of cranes) c.userData.jib.rotation.y = Math.sin(t * .12 + c.position.z) * .9

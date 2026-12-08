@@ -85,7 +85,7 @@ light up.
 On the map: drag to pan, right-drag to rotate, scroll to zoom, double-click to zoom in on a spot.
 Click silage bales to sell hay, click a vehicle to follow it, and look out for golden bales.
 The tool buttons reset the view, switch between day and night and summer and winter, and turn the sound
-on and off. The gear in the panel header opens the settings: colour theme (pine green, light or OLED),
+on and off. The gear with the map buttons (top right) opens the settings: colour theme (pine green, light or OLED),
 master, effects and ambience volume, graphics quality, and starting over. All sound is synthesised in
 the browser, and the ambience follows the camera: zoom in on the sea for waves and gulls, on a forest
 for birdsong (owls at night, crickets over the fields), on the E18 for passing cars, or on a data centre
@@ -133,13 +133,15 @@ build makes no external requests.
   - `index.js` – renderer, lights and day cycle, camera controls, picking, travel between the boards, the API used by `main.js`
   - `lovisa.js` – the Lovisa board, built on the first trip there: town, harbour, power station, Svartholm, trains; the player's data centre, the rubbish at Valkom, the riot on the square and Albert's fire
   - `land.js` – distance fields, terrain heights, fields and site positions (no three.js)
+  - `roadnet.js` – the road network of either board: smooth roads, T junctions, the Kullo ramps, heights, and the graph the traffic drives on (no three.js)
+  - `traffic.js` – each car's own tour through the road graph, on and off the board only at its edge (no three.js)
   - `terrain.js` – terrain mesh, painted ground texture, water, board sides and table
   - `frame.js` – the wooden frame: bevelled plinth and lip, maple and ebony inlay, brass plaque
   - `tabletop.js` – dice, play money and spare houses beside the board, and the brass compass you can throw
   - `towns.js` – Borgå, Tjusterby, villages, the refinery, silage bales
   - `nature.js` – trees, rocks, boats, gulls
   - `infra.js` – roads, the E18, bridges, Östbanan, vehicle routes
-  - `vehicles.js` – vehicle models and their movement (shuttles, train timetable, plane circuit)
+  - `vehicles.js` – vehicle models and their movement (shuttles, train timetable, plane circuit, the background traffic)
   - `sites.js` – data centres, airport, station, depot, rink, swimming hall, protesters, parties, envelopes
   - `winter.js` – the summer/winter switch: a shader patch that puts snow on everything facing up, sea ice, falling snow; and Snäckviken's everlasting winter
   - `flood.js` – Hammars sinking on the Googol route: the ground drops below the sea, and what stands on it goes with it

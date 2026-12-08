@@ -46,6 +46,7 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
   const setGround = k => {
     for (const [i, y0, w] of verts) pos.setY(i, lerp(y0, Math.min(y0, FLOOR), w * k))
     pos.needsUpdate = true
+    terrain.userData.refreshDepth?.(cx - R, cz - R, cx + R, cz + R)
   }
 
   // ---------- the sea bed, painted over the meadow ----------
