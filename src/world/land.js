@@ -26,12 +26,14 @@ export const SITES = {
   // facing the bar (sites.js; both go under with Hammars, see flood.js)
   bar: [551.5, 287.3], barFace: [557.2, 281.4], barScreen: [564, 277],
   // Kungsporten (Kuninkaanportti): the shopping area where the E18 meets Kungsvägen, west of Borgå
-  kungsporten: [452, 157],
-  // the Snigel petrol station between Mäntsälävägen and the E18, north of the Kungsporten roundabout, its forecourt
-  // facing Mäntsälävägen (snigelFace: its angle), its road (r23) in off Mäntsälävägen
+  // (kungsA: its angle, the stores at the back and the car park towards the E18)
+  kungsporten: [443.6, 153.6], kungsA: .697,
+  // the Snigel petrol station between Mäntsälävägen and the E18, north-east of the big Kungsporten roundabout, its
+  // forecourt facing Mäntsälävägen (snigelFace: its angle), its road (r23) in off the roundabout
   snigel: [497, 95], snigelFace: -2.157,
-  // Biltema (p_biltema), just west of Kungsporten: the dump truck drivers' coffee break
-  biltema: [405, 166],
+  // Biltema (p_biltema), just west of Kungsporten and turned as it is (biltemaA), its car park towards the E18: the
+  // dump truck drivers' coffee break
+  biltema: [407.9, 173.5], biltemaA: .697,
   // the Benkku statue (p_benkku) in Vårberga
   benkku: [716, 130],
   // the Laxfest in Saxby, by Borgå å below Strömsberg; and Googol's dam across the river there (p_damm)
@@ -79,7 +81,7 @@ export const fromRunway = (u, v) => {
 // LABELS) and what the builders need to know about it:
 //   oneRoad: pairs of roads that are one road in two pieces (they run straight through their junction)
 //   overCross: the roads the E18 goes over on a viaduct of its own
-//   pads: [x, z, radius, blend, { at, nolift, station, keep }?] flattened for things built on them (at the height at
+//   pads: [x, z, radius, blend, { at, y, nolift, station, keep }?] flattened for things built on them (at height y, or at the height at
 //     `at`, default the middle; nolift: no lift for rail crossings inside it; station: a station's, where the railway
 //     stays level; keep: [half width, half depth, angle], the rectangle trees and houses keep out of, instead of the
 //     circle the pad flattens)
@@ -89,11 +91,12 @@ export const fromRunway = (u, v) => {
 //   woods: [x, z, r] dense forest placed by hand; clear: [x, z, r] kept free of trees (big signs); home: [x, z] the
 //     middle of things (tractors work near it)
 //   plaque: [title, subtitle] on the frame's brass plaque; id: 'main' or 'lovisa'
-//   roundabouts: { at: [x, z], ro, ri, arms } drawn over a junction (infra.js); arms: the roads that meet there,
-//     the cars on them go round it one way (right-hand traffic: anticlockwise seen from above)
+//   roundabouts: { at: [x, z], ro, ri, arms, reach } drawn over a junction (infra.js); arms: the roads that meet there,
+//     the cars on them go round it one way (right-hand traffic: anticlockwise seen from above); a road that is an arm
+//     of two is a straight link between them; reach: how far out from the ring the arms turn in (roadnet ringArms)
 export const MAIN = {
   id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
-  oneRoad: [['r1', 'r10'], ['r1', 'r9'], ['r19', 'r20'], ['r21', 'r22']],
+  oneRoad: [['r1', 'r10'], ['r19', 'r20'], ['r21', 'r22']],
   overCross: ['r0', 'r4', 'r9'],
   // Östbanan goes into a tunnel just past Tjusterby C and comes back up before its bridge at Gammelbacka: x of where
   // it starts down its cutting, the two mouths, and where it is back on the ground; depth at the mouths
@@ -110,13 +113,17 @@ export const MAIN = {
   railUnder: [],
   // roads drawn from a map over what the simplified coast has as water: the ground under them is land
   onLand: ['r16', 'r17', 'r18'],
-  // Kungsporten: Kungsvägen, Västra Mannerheimleden, Mäntsälävägen and the way in to the car park
-  roundabouts: [{ at: [480, 122], ro: 9.5, ri: 4.4, arms: ['r1', 'r9', 'r6', 'r14'] }],
+  // Kungsporten: the big roundabout (Mäntsälävägen, Västra Mannerheimleden, the way in to Snigel and the link) and,
+  // west of it, the small one (the link, Kungsvägen, the way in to the car park and Biltema's road)
+  roundabouts: [
+    { at: [480, 122], ro: 9.5, ri: 4.4, arms: ['r6', 'r9', 'r23', 'r24'] },
+    { at: [470.6, 141.3], ro: 6, ri: 2.4, reach: 7, arms: ['r24', 'r1', 'r14', 'r13'] },
+  ],
   pads: [
     // the Kullo interchange, flat all round so the ramps meet the Sköldvik road on level ground (before the depot's
     // pad, which wins where they overlap)
     [179, 421, 58, 30, { nolift: true }],
-    [480, 122, 12, 10],
+    [480, 122, 12, 10], [470.6, 141.3, 8, 8],
     [...SITES.bar, 8, 6], [...SITES.barScreen, 5, 4],
     ...DC_SPOTS.map(([x, z]) => [x, z, 22, 24]),
     ...['station', 'borgaSt', 'krepSt'].map(k => [...SITES[k], 16, 18, { station: true }]),
@@ -126,9 +133,10 @@ export const MAIN = {
     [...SITES.strom, 9, 8],
     // Kullo åkeri's lot, level with the depot (DEPOT_LOT)
     [...depotAt(25.5, -2), 33, 10, { at: SITES.depot, keep: [14.5, 31, DEPOT_A] }],
-    // Biltema's store and car park, 30 by 32, at the height of its middle, and its road (r13) level with it: the roads
+    // Biltema's store and car park, 30 by 32 (turned with it), as high as the E18's side of the car park (y), and the
+    // end of its road (r13): the roads
     // round here are lifted for the E18's crossing over Östbanan to the south (lift), but not inside this pad
-    [SITES.biltema[0], SITES.biltema[1] + 4, 21, 8, { at: SITES.biltema, nolift: true }],
+    [SITES.biltema[0] + 4 * Math.sin(SITES.biltemaA), SITES.biltema[1] + 4 * Math.cos(SITES.biltemaA), 25, 8, { y: 4.8, nolift: true, keep: [18.5, 16.5, SITES.biltemaA] }],
     [...SITES.benkku, 7, 8], [...SITES.kungsporten, 23, 10], [...SITES.snigel, 17, 10],
     // one pad under both pitches, so they lie level with each other on the slope
     [...SITES.footballMid, 29, 10, { keep: [19, 27, SITES.footballA] }],
@@ -297,7 +305,7 @@ export function buildLand(M = MAIN) {
     return h
   }
   // flat pads for things that get built later
-  const pads = M.pads.map(([x, z, r, blend, o = {}]) => ({ x, z, r, blend, h: raw(...(o.at || [x, z])), nolift: !!o.nolift, station: !!o.station, keep: o.keep }))
+  const pads = M.pads.map(([x, z, r, blend, o = {}]) => ({ x, z, r, blend, h: o.y ?? raw(...(o.at || [x, z])), nolift: !!o.nolift, station: !!o.station, keep: o.keep }))
   // the airport's runway and apron (only the main map has one)
   let airH = 0, airN = 0
   if (M.air) for (let u = -AIR.len / 2; u <= AIR.len / 2; u += 10) for (let v = -80; v <= 25; v += 10) { const [x, z] = fromRunway(u, v); airH += raw(x, z); airN++ }

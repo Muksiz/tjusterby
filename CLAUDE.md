@@ -76,10 +76,12 @@ Three layers, with data flowing one way:
      path branches off (`prefix`): every path in `roam` starts at home.
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
      the yard's bays (`infra.routes.yard`, one path per bay; from there they go home to load up before they set off) until
-     `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there down its own road (r13)
-     and park in a bay (`infra.routes.coffee`, one path per bay, `dumpers.mode`), and leave one at a time. The roads round
-     there are lifted for the E18's crossing over Östbanan (`lift`), but not inside Biltema's pad (`nolift`), so r13 meets the car park level
-     every shift. Stopped dumpers still count towards `haul`.
+     `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there along Kungsvägen, round the small
+     Kungsporten roundabout and down Biltema's own road (r13), and park in a bay (`infra.routes.coffee`, one path per bay,
+     `dumpers.mode`), and leave one at a time. Biltema's pad has a height of its own (`y`, as high as the E18's side of the
+     car park) and no `lift`, so r13 meets the car park level. Biltema and r13 only show once it is bought; the store is
+     then built like Kreppelby's towers (`updateBiltema` in sites.js: a crane, dust, the shed rising).
+     Stopped dumpers still count towards `haul`.
    - Gravel orders (`gravelStep`, `S.gravel`, `acceptGravel`, `declineGravel`): once there are dump trucks, now and then an
      invented resident or a väglag in one of `GRAVEL_PLACES` orders gravel (the Grusbeställningar card in the panel). A job
      takes `GRAVEL_TRIP` s. Hax pays `HAX_PAY` times as much, but half way, on the unpaved Hax road (r12, gravel on the map),
@@ -95,9 +97,11 @@ Three layers, with data flowing one way:
      `LAX_ANG` or raises council mood by `LAX_MOOD`. Googol instead dams Borgå å (`p_damm`, from 10 data centres): data
      centres cost `DAMM_INFL` times the influence, the salmon die and Saxby protests at the dam (`SITES.damm`).
      Hax, Saxby, Box, Strömsberg and the Hax road (r12) were placed by hand from a map, like Jackarbyvägen.
-   - Kungsporten's junction (Kungsvägen r1, Västra Mannerheimleden r9, Mäntsälävägen r6 and r14, the way in to the car
-     park) is a roundabout (`MAIN.roundabouts`): drawn over the junction in infra.js, and the cars on those roads drive
-     one-way routes in by one road, anticlockwise round the ring and out by the next (`oneWay`, `ringRoute`).
+   - Kungsporten has two roundabouts (`MAIN.roundabouts`, `ringArms` in roadnet.js): the big one (Mäntsälävägen r6,
+     Västra Mannerheimleden r9, r23 into Snigel) and west of it a small one (Kungsvägen r1, r14 into the car park, r13 to
+     Biltema), joined by r24, a road that is an arm of both (a straight link). Each is drawn over its roads' ends in
+     infra.js (the give-way dashes where a road comes in; while r13 is hidden its gap is filled, `ringFills`), and the cars
+     go in by one road, anticlockwise round the ring and out by another (traffic.js).
    - Benkku (`p_benkku`, `useless`: the simulator skips it): a gold statue in Vårberga (`SITES.benkku`) for a million that
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,

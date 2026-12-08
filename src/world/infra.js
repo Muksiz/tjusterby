@@ -569,6 +569,7 @@ export function buildRoads(L, scene) {
 
   // roundabouts (L.roundabouts): a ring of asphalt over the junction, a dashed give-way line where each road comes in,
   // a solid line round the island, and the island itself, kerbed and grassed with a few shrubs
+  const ringFills = {}
   for (const rb of L.roundabouts) {
     const [cx, cz] = rb.at, armId = rb.arms[0], yAt = (x, z) => L.roadY(x, z, armId)
     const ring = (r0, r1, dy, mat, seg = 72) => {
@@ -582,19 +583,23 @@ export function buildRoads(L, scene) {
     const paint = clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }))
     // the line round the island, and the outer edge, dashed where the roads come in (they give way there)
     ring(rb.ri + .35, rb.ri + .55, .03, paint)
-    const outer = rb.ro - .45, dashes = []
-    const inArm = a => rb.arms.some(id => {
+    const outer = rb.ro - .45, dashes = [], fills = {}
+    // the arm a point of the ring's edge (at angle a) is where a road comes in, if any
+    const inArm = a => rb.arms.find(id => {
       const P = out[id]; if (!P) return false
       return P.some(([x, z]) => Math.abs(Math.hypot(x - cx, z - cz) - rb.ro) < 2.5 && Math.abs(Math.atan2(Math.sin(Math.atan2(z - cz, x - cx) - a), Math.cos(Math.atan2(z - cz, x - cx) - a))) < 3.2 / rb.ro)
     })
     for (let k = 0; k < 96; k++) {
-      const a0 = k / 96 * Math.PI * 2, a1 = (k + 1) / 96 * Math.PI * 2, am = (a0 + a1) / 2
-      if (inArm(am) && k % 2) continue
+      // (a ring's angle a lies at -a round the middle once it is laid flat: rotateX turns its y into -z)
+      const a0 = k / 96 * Math.PI * 2, a1 = (k + 1) / 96 * Math.PI * 2, am = (a0 + a1) / 2, arm = inArm(-am)
+      // (a road that comes and goes, Biltema's: the gaps in its dashes filled while it is away, showRoad)
+      if (arm && k % 2 && !OWN.includes(arm)) continue
       const g = new THREE.RingGeometry(outer - .1, outer + .1, 2, 1, a0, a1 - a0).rotateX(-Math.PI / 2), pos = g.attributes.position
       for (let i = 0; i < pos.count; i++) { const x = cx + pos.getX(i), z = cz + pos.getZ(i); pos.setXYZ(i, x, yAt(x, z) + .03, z) }
-      dashes.push(g)
+      if (arm && k % 2) (fills[arm] ??= []).push(g); else dashes.push(g)
     }
     const dm = new THREE.Mesh(merge(dashes.map(g => g.toNonIndexed())), paint); group.add(dm)
+    for (const [id, gs] of Object.entries(fills)) { const m = new THREE.Mesh(merge(gs.map(g => g.toNonIndexed())), paint); group.add(m); (ringFills[id] ??= []).push(m) }
     // the island: a kerb and a grassy top, a little raised, with shrubs
     const y0 = yAt(cx, cz)
     const kerb = new THREE.Mesh(new THREE.CylinderGeometry(rb.ri - .2, rb.ri - .1, .45, 48), new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: .9 }))
@@ -730,12 +735,22 @@ export function buildRoads(L, scene) {
     p_air1: airAt([AIR.x, AIR.y]), p_air2: airAt([AIR.x, AIR.y]), p_air3: airAt([AIR.x, AIR.y - 58]), p_air4: airAt([AIR.x + 58, AIR.y - 64]),
     p_kylning: route([...toR1, ['r1', r1Jn, dcOff, 1.3], ['field', dcOff, short(dcOff, dc, 14), 0]]),
   }
-  // the coffee break at Biltema: off Kungsvägen (r1) down its own road (r13) to the car park, along the lane in front of
-  // the bays and nose in to one, facing the store (one path per bay, vehicles.dumpers; the bays are drawn in sites.js)
-  const r1r13 = meet(out.r1, out.r13), bilIn = out.r13.at(-1), [bilX, bilZ] = SITES.biltema
+  // the coffee break at Biltema: along Kungsvägen (r1) to the small Kungsporten roundabout, round it (anticlockwise
+  // seen from above, as the cars go: the angle falls) and out down Biltema's road (r13) into the lane in front of the
+  // bays, then nose in to one, facing the store (one path per bay, vehicles.dumpers; the bays are drawn in sites.js)
+  const small = L.roundabouts.find(rb => rb.arms.includes('r13'))
+  const r1End = toRing(small, 'r1').at(-1), r13Start = toRing(small, 'r13').at(-1), bilIn = out.r13.at(-1)
+  const ringArc = (rb, a, b) => {
+    const [cx, cz] = rb.at, ang = q => Math.atan2(q[1] - cz, q[0] - cx), aIn = ang(a), rl = (rb.ro + rb.ri) / 2
+    let span = (aIn - ang(b)) % (Math.PI * 2)
+    if (span < 0) span += Math.PI * 2
+    const n = Math.max(2, Math.ceil(span * rl / 1.2))
+    return Array.from({ length: n + 1 }, (_, i) => { const t = aIn - span * i / n; return [cx + Math.cos(t) * rl, cz + Math.sin(t) * rl] })
+  }
+  const bilAt = (lx, lz) => { const [ox, oz] = SITES.biltema, a = SITES.biltemaA, c = Math.cos(a), s = Math.sin(a); return [ox + lx * c + lz * s, oz - lx * s + lz * c] }
   routes.coffee = Array.from({ length: 10 }, (_, i) => {
-    const bx = bilX - 12.6 + i * 3.2
-    return Object.assign(route([...toR1, ['r1', r1Jn, r1r13, 1.3], ['r13', r1r13, bilIn, 1.3], ['field', bilIn, [bx, bilZ + 15], 0], ['field', [bx, bilZ + 15], [bx, bilZ + 7], 0]]), { coffee: true, rest: true })
+    const bx = -12.6 + i * 3.2
+    return Object.assign(route([...toR1, ['r1', r1Jn, r1End, 1.3], ['r1', { pts: ringArc(small, r1End, r13Start) }, null, 0], ['r13', r13Start, bilIn, 1.3], ['field', bilIn, bilAt(bx, 15), 0], ['field', bilAt(bx, 15), bilAt(bx, 7), 0]]), { coffee: true, rest: true })
   })
   // the gravel run to Hax: from the start of Mäntsälävägen (r6) up to the Hax road and along it into Hax
   const r6r12 = meet(out.r6, out.r12)
@@ -785,6 +800,7 @@ export function buildRoads(L, scene) {
     meshesOf(id) { return roadMeshes[id] ?? [] },
     showRoad(id, on) {
       for (const m of roadMeshes[id] ?? []) m.visible = !!on
+      for (const m of ringFills[id] ?? []) m.visible = !on
       close(id, !on)
     },
   }

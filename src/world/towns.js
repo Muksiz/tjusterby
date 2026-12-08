@@ -231,7 +231,7 @@ function kungsporten(L) {
   g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8 })), stripes, { shadow: false }))
   g.add(instanced(carGeo, MAT.vcShiny, cars))
   g.position.set(x, L.height(x, z), z)
-  g.rotation.y = .65
+  g.rotation.y = SITES.kungsA
   return g
 }
 

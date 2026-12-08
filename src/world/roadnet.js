@@ -382,18 +382,40 @@ function makeJunctions(roads, M) {
 }
 
 // ---------- roundabouts ----------
-// Each road that meets a roundabout (rb: { at, ro, ri, arms }, from the map) leaves its line some way out and runs
-// straight for the middle on its last few units, ending under the ring (marked .ring, so no end handling or junction
-// touches it; pinned). infra.js draws the ring over the ends; traffic goes round it (trafficGraph).
+// Each road that meets a roundabout (rb: { at, ro, ri, arms, reach }, from the map) leaves its line some way out (reach,
+// beyond the ring: 12 unless the map says) and runs straight for the middle on its last few units, ending under the ring
+// (marked .ring, so no end handling or junction touches it; pinned). An arm that starts closer in than that is straight
+// all the way, and a road between two roundabouts (both its ends at one) is a straight link from ring to ring.
+// infra.js draws the ring over the ends; traffic goes round it (trafficGraph).
 const RING_IN = 1.5 // how far under the ring a road ends
-function ringArms(roads, rb) {
-  const C = rb.at, ends = []
+function ringArms(roads, rb, all) {
+  const C = rb.at, ends = [], reach = rb.reach ?? 12
   for (const id of rb.arms) {
     const r = roads.find(o => o.id === id)
     if (!r) continue
     const start = dist(r.line[0], C) < dist(r.line[r.line.length - 1], C), A = start ? r.line.slice().reverse() : r.line.slice()
+    ends.push({ id, start })
+    // a link: from the other roundabout's ring to this one's
+    const other = all.find(o => o !== rb && o.arms.includes(id))
+    if (other) {
+      const d = unit(other.at[0] - C[0], other.at[1] - C[1]), a = add(other.at, d, -(other.ro - RING_IN)), b = add(C, d, rb.ro - RING_IN)
+      const line = [a, ...stretch(a, b)]
+      for (const q of line) q.pin = true
+      line[0].ring = line[line.length - 1].ring = true
+      r.line = start ? line.reverse() : line
+      continue
+    }
+    // a short arm: straight from its far end, which stays where it is too (marked like a ring's end: the way in to a
+    // car park, too close to the other roads round the roundabout for the end handling to leave it alone)
+    if (dist(A[0], C) < rb.ro + reach + 2) {
+      const d = unit(A[0][0] - C[0], A[0][1] - C[1]), E = add(C, d, rb.ro - RING_IN), line = [[A[0][0], A[0][1]], ...stretch(A[0], E)]
+      for (const q of line) q.pin = true
+      line[0].ring = line[line.length - 1].ring = true
+      r.line = start ? line.reverse() : line
+      continue
+    }
     let k = A.length - 1
-    while (k > 1 && dist(A[k], C) < rb.ro + 12) k--
+    while (k > 1 && dist(A[k], C) < rb.ro + reach) k--
     const K = A[k], d = unit(K[0] - C[0], K[1] - C[1]), S = add(C, d, rb.ro + 5), E = add(C, d, rb.ro - RING_IN)
     const h = dist(K, S) * .4, bez = cubic(K, add(K, dirAt(A, k), h), add(S, d, h), S)
     const stub = stretch(S, E)
@@ -401,7 +423,6 @@ function ringArms(roads, rb) {
     stub[stub.length - 1].ring = true
     const line = [...A.slice(0, k + 1), ...bez.slice(1), ...stub]
     r.line = start ? line.reverse() : line
-    ends.push({ id, start })
   }
   return { ...rb, ends }
 }
@@ -563,7 +584,7 @@ export function shapeRoads(M) {
     ...Object.entries(M.ROADS).map(([id, pts]) => ({ id, kind: 'road', w: 5, pts })),
   ].map(({ pts, ...r }) => ({ ...r, line: clipToBoard(curve(pts), -4) }))
   for (const r of roads) ease(r.line, RADIUS[r.kind])
-  const roundabouts = (M.roundabouts ?? []).map(rb => ringArms(roads, rb))
+  const roundabouts = (M.roundabouts ?? []).map((rb, _, all) => ringArms(roads, rb, all))
   tidyEnds(roads)
   settleEnds(roads)
   keepClear(roads)
