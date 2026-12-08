@@ -154,7 +154,7 @@ export const FLOOD_DC = 10
 
 // Strömsberg's fish ladder: once bought, its upkeep takes STROM_UPKEEP of the income and brings STROM_INFL influence
 // a second (scaled by SPEED), for as long as the player keeps paying (S.strom: false = upkeep stopped)
-export const STROM_UPKEEP = 0.03, STROM_INFL = 0.03
+export const STROM_UPKEEP = 0.03, STROM_INFL = 0.1
 // The dump truck drivers work DUMP_SHIFT seconds (S.dumpT, from the first dumper) and then want coffee. With nowhere to
 // have it they stop for good ('tired'); with Biltema in Kungsporten (p_biltema) they take DUMP_BREAK seconds there and
 // start again. A dumper that isn't working earns nothing, but still counts towards a project's haul.
