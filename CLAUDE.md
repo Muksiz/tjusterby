@@ -128,7 +128,11 @@ Three layers, with data flowing one way:
    (`sync`, `pop`, `flyTo`, `kuvert`, `party`, `spawnGolden`, `buildAirport`, `endGem`, `project`,
    …). `api.project(id)` maps project ids to the map site where a beacon appears.
    `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
-   the other modules build meshes from them. `buildLand(M)` works on a map definition: `MAIN` (in `land.js`) or `LOVISA` (`src/data-lovisa.js`; the fields are
+   the other modules build meshes from them.
+   Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
+   through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types). With
+   `prefs.autoFollow` (Inställningar, Kameran) the camera flies in and follows a vehicle bought if it is the first of its
+   kind or a Jokerit truck, and events (`eventAt`): Jokerit's burning truck, the gravel run to Hax, the night cruise. `buildLand(M)` works on a map definition: `MAIN` (in `land.js`) or `LOVISA` (`src/data-lovisa.js`; the fields are
    listed above `MAIN`). Terrain, frame, roads, rail, vehicles, overlay, listener and winter read what differs from
    `L.map`. Lovisa is the second board, the same size, reached by clicking Borgå station (and back from Lovisa station
    or the "Tåget tillbaka" button): `world/lovisa.js` builds it lazily on the first trip, into its own scene; index.js

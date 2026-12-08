@@ -180,14 +180,13 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- following ----------
   // The vehicles that can be followed, and the order the follow chip's arrows go through their types (followCycle):
   // IFK's and Jokerit's dump trucks count as two types. followTo(o) flies in close and then follows o; the flight keeps
-  // aiming at o as it moves (fly.then). With autoFollow the camera does this by itself for vehicles as they appear
-  // (bought; at most one every SPAWN_GAP seconds) and for events: Jokerit's truck burning, the gravel run to Hax and
+  // aiming at o as it moves (fly.then). With autoFollow the camera does this by itself for a vehicle as it is bought,
+  // if it is the first of its kind or a Jokerit truck, and for events: Jokerit's truck burning, the gravel run to Hax and
   // its breakdown, the night cruise. Without it events fly to a fixed view, as before.
   const FOLLOW_KINDS = ['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods', 'cruise']
   const CYCLE = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'flyg', 'cruise']
   const followKey = o => o.userData.kind === 'dumper' ? (o.userData.jokerit ? 'dumper-jok' : 'dumper-ifk') : o.userData.kind
-  const SPAWN_GAP = 8
-  let autoFollow = opts.autoFollow !== false, lastSpawn = -1e9
+  let autoFollow = opts.autoFollow !== false
   function startFollow(o) { follow = o; fly = null; hooks.onFollow?.(o.userData.kind, o) }
   const _fp = new THREE.Vector3()
   function followTo(o, dist = 80) {
@@ -422,10 +421,12 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!G.rail) { state.rail = false; state.railP = 0 }
     vehicles.trains.set(state.railP >= 1 ? G.tag : 0, 3)
     vehicles.trains.setFreight(G.freight || 0)
-    // a vehicle just bought: go and follow it
+    // a vehicle just bought: go and follow it, if it is the first of its kind on the map, or wears Jokerit's sticker
     if (G.animate && autoFollow && where === 'main') {
-      const nu = vehicles.all.find(o => !had.has(o) && FOLLOW_KINDS.includes(o.userData.kind)), now = performance.now() / 1000
-      if (nu && now - lastSpawn > SPAWN_GAP) { lastSpawn = now; followTo(nu) }
+      const kinds = new Set([...had].map(o => o.userData.kind))
+      const nu = vehicles.all.filter(o => !had.has(o) && FOLLOW_KINDS.includes(o.userData.kind))
+      const o = nu.find(o => o.userData.jokerit) ?? nu.find(o => !kinds.has(o.userData.kind))
+      if (o) followTo(o)
     }
     // the airport, stage by stage: go and watch each one being built
     if ((G.airLevel || 0) !== (state.airLevel || 0) && G.air !== 'done' && G.air !== 'building') {
