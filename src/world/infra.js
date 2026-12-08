@@ -255,6 +255,30 @@ function bridges(L, S, half, group, id) {
       // only: one in the middle would stand in the road
       if (!id && piers.length > 2 && L.map.railEndPiers?.some(([x, z]) => run.some(p => Math.hypot(p.x - x, p.z - z) < 8))) piers.splice(1, piers.length - 2)
       if (piers.length) group.add(instanced(box(1, 1, 1), bridgeMat, piers))
+      // at each end the outermost pier is carried back under the deck to where it meets the ground: a solid abutment,
+      // so no gap opens between the deck and the ground at the foot of the ramp. It stops short of anything it would
+      // stand on (another road, the railway, water)
+      if (piers.length) {
+        const idxOf = q => run.findIndex(p => p.x === q.x && p.z === q.z)
+        const k0 = idxOf(piers[0]), k1 = idxOf(piers[piers.length - 1]), w = half * .8
+        const free = p => !(id && pierInTheWay(L, p, half, id)) && !(!id && L.roadD(p.x, p.z) < 2) && !L.isWater(p.x, p.z) && L.riverD(p.x, p.z) > 6
+        for (const [from, to, step] of [[k0, 0, -1], [k1, run.length - 1, 1]]) {
+          if (from < 0) continue
+          const seg = [run[from]]
+          for (let k = from + step; step < 0 ? k >= to : k <= to; k += step) {
+            if (!free(run[k])) break
+            seg.push(run[k])
+            if (run[k].y - 1.3 - L.height(run[k].x, run[k].z) < .05) break
+          }
+          if (seg.length < 2) continue
+          if (step < 0) seg.reverse()
+          // a box section: top under the deck, bottom (the profile's inner points) down in the ground
+          const ab = new THREE.Mesh(extrude(seg, [[w, -1.3], [w - .001, -1.3], [-w + .001, -1.3], [-w, -1.3], [w, -1.3]], 10,
+            (p, o) => Math.abs(o) < w - .0005 ? L.height(p.x, p.z) - 1 - (p.y - 1.3) : 0), bridgeMat)
+          ab.castShadow = ab.receiveShadow = true
+          group.add(ab)
+        }
+      }
     }
     i = j
   }

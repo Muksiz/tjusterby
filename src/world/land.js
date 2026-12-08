@@ -481,6 +481,40 @@ export function buildLand(M = MAIN) {
     }
     return w ? y / w : 1e9
   }
+  // under a bridge (a road up more than 1.4 over the ground, as infra.js's bridges()) the ground lies no higher than a
+  // straight line between where the bridge leaves it at either end: flat at the foot of its ramps, no humps under it
+  // (deckY: that line's height at the cell, deckE: how far out from the deck's edge it is)
+  const deckY = field(1e9), deckE = field(1e9)
+  for (const r of roads) {
+    const P = dense(r.line.map(p => [p[0], p[1]]), 1.5).map(([x, z]) => [x, z, roadY(x, z, r.id)])
+    const up = P.map(([x, z, y]) => y - groundY(x, z) > 1.4)
+    for (let i = 0; i < P.length; i++) {
+      if (!up[i]) continue
+      let j = i
+      while (j < P.length && up[j]) j++
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, j)], g0 = groundY(a[0], a[1]), g1 = groundY(b[0], b[1]), rad = r.w / 2 + 7, rc = Math.ceil(rad / G)
+      for (let q = i; q < j; q++) {
+        const [x, z] = P[q], y = lerp(g0, g1, (q - i + 1) / (j - i + 1)), ci = Math.round((x - X0) / G), cj = Math.round((z - Z0) / G)
+        for (let jj = Math.max(0, cj - rc); jj <= Math.min(GZ - 1, cj + rc); jj++) for (let ii = Math.max(0, ci - rc); ii <= Math.min(GX - 1, ci + rc); ii++) {
+          const e = Math.hypot(X0 + ii * G - x, Z0 + jj * G - z) - r.w / 2, k = jj * GX + ii
+          if (e < rad - r.w / 2 && e < deckE[k]) { deckE[k] = e; deckY[k] = y }
+        }
+      }
+      i = j
+    }
+  }
+  const deckAt = (x, z) => {
+    const fx = (x - X0) / G, fz = (z - Z0) / G, i = Math.floor(fx), j = Math.floor(fz)
+    if (i < 0 || j < 0 || i >= GX - 1 || j >= GZ - 1) return null
+    let y = 0, e = 0, w = 0
+    for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const k = (j + dj) * GX + i + di
+      if (deckE[k] > 1e8) continue
+      const wk = (di ? fx - i : 1 - fx + i) * (dj ? fz - j : 1 - fz + j) + 1e-4
+      y += deckY[k] * wk; e += deckE[k] * wk; w += wk
+    }
+    return w > .5 ? [y / w, e / w] : null
+  }
   // where an embankment stops: short of what its bridge spans (the E18, and the ramp running under the bridge beside it)
   const embKeep = (x, z) => {
     const dl = dLine(x, z, e18Line), atBridge = roadOver.some(o => o.at.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 24))
@@ -513,6 +547,9 @@ export function buildLand(M = MAIN) {
     // and beside any road the ground climbs no steeper than 1 in 2 for the first few units (bankY), so it never pokes up
     // through a lower road's edge under a viaduct or beside a higher road's embankment
     if (re < 7) h = Math.min(h, roadBank(x, z))
+    // and flat under the bridges (deckAt)
+    const D = deckAt(x, z)
+    if (D) h = Math.min(h, lerp(D[0] - .1, h, smooth(2, 7, D[1])))
     return h
   }
   const isWater = (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6
