@@ -556,6 +556,15 @@ export function buildRoads(L, scene) {
   routes.lastbil.e18 = true
   routes.lastbil.edgeOut = true
   routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
+  // Ville's taxi to Gupittaa (vehicles.ville): from Tjusterby by the old road (r0) to the Sköldvik road, on the E18 at Kullo
+  // by ramp4 and off the board to the west; home off it by ramp2, the same way back
+  if (R.ramp4 && R.ramp2) {
+    const west = out.e18[0][0] < out.e18.at(-1)[0] ? out.e18[0] : out.e18.at(-1), r0r2 = meet(out.r0, out.r2)
+    routes.ville = {
+      out: route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, r0r2, 1.3], ['r2', r0r2, R.ramp4.A, 1.3], ['ramp4', null, null, 0], ['e18', R.ramp4.B, west, 4, RAMP_END]]),
+      back: route([['e18', west, R.ramp2.B, 4, null, RAMP_END], ['ramp2', R.ramp2.B, R.ramp2.A, 0], ['r2', R.ramp2.A, r0r2, 1.3], ['r0', r0r2, r1Jn, 1.3], ['r1', r1Jn, SITES.busA, 1.3]]),
+    }
+  }
   // dump trucks: out from Box Schakt along the old Helsingfors road (r0), each trip to one of these, and back
   const r0r2 = meet(out.r0, out.r2)
   // the point d units before p along road id, coming from `from` (they tip their load short of the bus stops)

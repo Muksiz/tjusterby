@@ -202,6 +202,15 @@ export const carGeo = merge([
   ...wheels([1.3, -1.3], .85, .42, .3),
 ])
 const carLamps = lamps(2.12, -2.12, .65, .7)
+// Ville's taxi: a black saloon with a yellow sign on the roof
+const villeGeo = merge([
+  part(box(4.5, .9, 1.95), 0x1d2126, { y: .35 }),
+  part(box(2.4, .75, 1.8), 0x1d2126, { x: -.3, y: 1.25 }),
+  part(box(2.45, .55, 1.83), 0x22303a, { x: -.3, y: 1.33 }),
+  part(box(.9, .38, .5), 0xffd21f, { x: -.3, y: 2 }),
+  ...wheels([1.35, -1.35], .85, .42, .3),
+])
+MODELS.ville = () => vehicle(villeGeo, lamps(2.27, -2.27, .65, .7))
 
 // Kreppelby's night cruise: long, low American cars from the fifties, two-tone, fins, chrome and whitewalls. Drawn
 // instanced (vehicles.cruise), so the paint is in three geometries: body and roof (white, tinted per car) and the rest
@@ -1037,6 +1046,39 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     },
   }
 
+  // ----- Ville's taxi to Gupittaa (set(left, total): seconds left of his trip, null when he is home): out along
+  // routes.ville.out in the first VILLE_OUT of the trip and off the board on the E18 to the west, back in along
+  // routes.ville.back in the last; in between he is in Gupittaa. Timed by its own clock, kept in step with the game's
+  const VILLE_OUT = .3
+  const vl = { R: infra.routes.ville, obj: null, end: 0, total: 1 }
+  const ville = {
+    set(left, total) {
+      if (!vl.R) return
+      const now = performance.now() / 1000
+      if (left == null) { vl.end = 0; return }
+      if (!vl.obj) {
+        vl.obj = MODELS.ville(); vl.obj.visible = false
+        Object.assign(vl.obj.userData, { kind: 'ville', born: -10 })
+        root.add(vl.obj); all.push(vl.obj)
+      }
+      if (!vl.end || Math.abs(vl.end - now - left) > 1) { vl.end = now + left; vl.total = total }
+    },
+    update(still) {
+      const o = vl.obj
+      if (!o) return
+      const f = vl.end ? 1 - (vl.end - performance.now() / 1000) / vl.total : -1
+      const out = f >= 0 && f < VILLE_OUT, back = f > 1 - VILLE_OUT && f < 1
+      o.visible = out || back
+      if (!o.visible || still) return
+      const P = out ? vl.R.out : vl.R.back, u = out ? f / VILLE_OUT : (f - 1 + VILLE_OUT) / VILLE_OUT
+      // easing away from home and into it, steady at the edge of the board, where he shrinks out of sight
+      const ease = x => (x < .2 ? x * x / .4 : x - .1) / .9 // from rest to steady speed over the first fifth
+      const s = P.len * (out ? ease(u) : 1 - ease(1 - u))
+      poseOnPath(o, P, s, P.laneAt(s), 3, 1)
+      o.scale.setScalar(clamp((out ? P.len - s : s) / 8, 0, 1))
+    },
+  }
+
   // ----- Kreppelby's night cruise (go): a long chain of old cars nose to tail round routes.cruise for `dur` seconds,
   // amber flashers going, taking over Jackarbyvägen; some sit low and hop on their springs. Drawn as instanced meshes;
   // each car is an invisible box (kind 'cruise') that picking and following use, posed on the path, and the instances
@@ -1114,12 +1156,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
 
   return {
-    all, trucks, buses, dumpers, hax, cruise, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
+    all, trucks, buses, dumpers, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic
     update(t, dt, still, blockedAt = null, night = 0) {
       blocked = blockedAt; calm = still
-      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(dt, lerp(1, .3, night), still); planeFleet.update(t, still)
     },
     // the E18 blockade: { x, z } while it stands, null when the road is open

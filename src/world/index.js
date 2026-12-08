@@ -191,8 +191,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // aiming at o as it moves (fly.then). With autoFollow the camera does this by itself for a vehicle as it is bought,
   // if it is the first of its kind or a Jokerit truck, and for events: Jokerit's truck burning, the gravel run to Hax and
   // its breakdown, the night cruise. Without it events fly to a fixed view, as before.
-  const FOLLOW_KINDS = ['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods', 'cruise']
-  const CYCLE = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'flyg', 'cruise']
+  const FOLLOW_KINDS = ['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods', 'cruise', 'ville']
+  const CYCLE = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'flyg', 'cruise', 'ville']
   const followKey = o => o.userData.kind === 'dumper' ? (o.userData.jokerit ? 'dumper-jok' : 'dumper-ifk') : o.userData.kind
   let autoFollow = opts.autoFollow !== false
   function startFollow(o) { follow = o; fly = null; hooks.onFollow?.(o.userData.kind, o) }
@@ -426,6 +426,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.hax.pave(G.haxPaved); infra.pave(G.haxPaved)
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
     vehicles.buses.set(G.buss)
+    vehicles.ville.set(G.ville, G.villeTrip)
     if (G.rail && !state.rail) {
       state.rail = true
       if (G.animate && !reduce) { railAnim = { t: 0, dur: 7 }; flyTo(view(520, 190, 820, .78, 0), 2.6) }

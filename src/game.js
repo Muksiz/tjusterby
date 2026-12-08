@@ -40,6 +40,7 @@ export const PROJECTS = [
   { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 10, fx: { mul: ['traktor', 3] } },
   { id: 'p_biltema', n: 'Biltema i Kungsporten', d: 'Dumperförarna får ett ställe att ta kaffe på. Utan det lägger de av efter fem minuter; med det jobbar de fem och fikar en', m: 1500, when: S => S.own.dumper >= 1, fx: {} },
   { id: 'p_haxvag', n: 'Asfaltera Haxvägen', d: 'Ny asfalt på vägen till Hax. Inga fler dumprar i groparna, och Haxborna betalar fortfarande bäst för gruset', m: 25000, i: 4, dig: 4, haul: 2, when: S => S.gravel.broke >= 1 || S.gravel.jobs >= 3, fx: { ang: -8 } },
+  { id: 'p_ville', n: 'Ville', d: 'Ville körde taxi i Åbo i trettio år och känner styrelsen i Gupittaa. Skicka dit honom med en portfölj: mycket inflytande, och Borgåbladet har ingen reporter i Åbo', m: 4000, useless: true, when: S => S.kuvert >= 4 && S.earned >= 20000, fx: {} },
   { id: 'p_benkku', n: 'Benkku-statyn i Vårberga', d: 'En tio meter hög guldstaty av Benkku mitt i Vårberga. Tel Aviv blir imponerat, och turisterna ger en miljon i minuten så länge den står', m: 1e6, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
   { id: 'p_kross', n: 'Bergkross i Box', d: 'Box Schakt krossar sitt eget grus. Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
@@ -181,6 +182,31 @@ export function laxfest(S) {
 // old American cars, and the villagers come to look. At most every CRUISE_EVERY seconds, for cruiseCost: anger CRUISE_ANG
 // lower, or every councillor CRUISE_MOOD happier after the election.
 export const CRUISE_EVERY = 240, CRUISE_ANG = 35, CRUISE_MOOD = 8
+// Ville (p_ville; useless: the simulator never hires him): an old Åbo taxi driver who knows the board in Gupittaa. Sent
+// off with a briefcase (sendVille, villeCost: about VILLE_COST seconds of income, 10 % more each trip) he is away
+// VILLE_TRIP seconds (S.villeT counts down); back home (villeStep) the board's favour is VILLE_INFL influence, times the
+// envelopes' multipliers (villeGain), for hardly any suspicion (SUSP_VILLE: Borgåbladet has no reporter in Åbo). One trip
+// in VILLE_LOST he comes back with nothing but a hangover (S.villeLost counts them).
+export const VILLE_TRIP = 60, VILLE_COST = 60, VILLE_INFL = 6, SUSP_VILLE = 2, VILLE_LOST = .15
+export const villeOpen = S => !!S.done.p_ville && !S.gemOn && !S.jailed && !S.won
+export const villeCost = S => Math.ceil(Math.max(2000, rate(S) * VILLE_COST) * 1.1 ** S.villes / 100) * 100
+export const villeGain = S => Math.round(VILLE_INFL * fx(S, 'kuvert').reduce((a, b) => a * b, 1))
+export function sendVille(S) {
+  if (!villeOpen(S) || S.villeT > 0 || S.money < villeCost(S)) return false
+  S.money -= villeCost(S); S.villes++; S.villeT = VILLE_TRIP
+  return true
+}
+// Ville's trip; returns { infl } when he is back with the board's favour, { lost: true } when he is back without it
+export function villeStep(S, dt, rnd = Math.random) {
+  if (!(S.villeT > 0)) return null
+  if ((S.villeT -= dt) > 0) return null
+  S.villeT = 0
+  if (S.jailed || S.gemOn) return null
+  if (rnd() < VILLE_LOST) { S.villeLost++; return { lost: true } }
+  const g = villeGain(S)
+  S.infl += g; addSusp(S, SUSP_VILLE)
+  return { infl: g }
+}
 export const cruiseCost = S => Math.ceil(1500 * 1.6 ** S.cruises)
 export const cruiseOpen = S => krepBuilt(S) >= 1 && !S.gemOn && !S.jailed
 export const cruiseReady = S => cruiseOpen(S) && S.cruiseT <= 0 && (councilOn(S) ? S.cm.some(m => m < 100) : S.ang > 0)
@@ -217,6 +243,7 @@ export const fresh = () => ({
   route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
   jokIdx: [], jokBust: false, jokHad: false, dumpBuys: 0, // dumpBuys: dump trucks bought, for Jokerit's one sticker (see JOK_BY)
   jokTrip: JOK_TRIP, dumpT: 0,
+  villes: 0, villeT: 0, villeLost: 0, // Ville's trips to Gupittaa, seconds until he is back, and trips for nothing (see sendVille)
   cruises: 0, cruiseT: 0, // Kreppelby's night cruises held, and seconds until the next one can be (see cruise)
   lax: 0, laxFests: 0, // salmon up the fish ladder, and Laxfests held (see laxfest)
   benkkuT: 0, benkkuFall: 0, benkkuDown: false, // the statue in Vårberga (see benkkuStep)
