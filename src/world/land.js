@@ -26,6 +26,9 @@ export const SITES = {
   bar: [551.5, 287.3], barFace: [557.2, 281.4], barScreen: [564, 277],
   // Kungsporten (Kuninkaanportti): the shopping area where the E18 meets Kungsvägen, west of Borgå
   kungsporten: [452, 157],
+  // the Snigel petrol station between Mäntsälävägen and the E18, north of the Kungsporten roundabout, its forecourt
+  // facing Mäntsälävägen (snigelFace: its angle), its road (r23) in off Mäntsälävägen
+  snigel: [497, 95], snigelFace: -2.157,
   // Biltema (p_biltema), just west of Kungsporten: the dump truck drivers' coffee break
   biltema: [405, 166],
   // the Benkku statue (p_benkku) in Vårberga
@@ -93,7 +96,7 @@ export const MAIN = {
     // Biltema's store and car park, 30 by 32, at the height of its middle, and its road (r13) level with it: the roads
     // round here are lifted for the E18's crossing over Östbanan to the south (lift), but not inside this pad
     [SITES.biltema[0], SITES.biltema[1] + 4, 21, 8, { at: SITES.biltema, nolift: true }],
-    [...SITES.benkku, 7, 8], [...SITES.kungsporten, 23, 10],
+    [...SITES.benkku, 7, 8], [...SITES.kungsporten, 23, 10], [...SITES.snigel, 17, 10],
     // Kreppelby's skyscrapers
     [...KREPPELBY, 24, 14],
     // the Laxfest in Saxby

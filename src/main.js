@@ -580,6 +580,7 @@ function tip(kind, h) {
     case 'rink': return '<b>Tjusterby HÖ</b>Hockeylaget med din logga på tröjan'
     case 'swim': return '<b>Simhallen</b>31 grader, uppvärmd av servrarna'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
+    case 'snigel': return '<b>Snigel</b>Bensinstationen vid E18. Kaffe, korv och diesel dygnet runt'
     case 'kungsporten': return '<b>Kungsporten</b>Kuninkaanportti, köpcentret vid E18. Korven till dina korvfester kommer härifrån'
     case 'gods': return S.contract ? `<b>Nestes godståg</b>${S.contract.n} av dina tåg kör ${CARGO_TO[S.contract.cargo]} · leverans om ${Math.ceil(S.contract.left)} s<i>Klicka för att följa</i>` : '<b>Godståg</b>På väg hem till depån'
     case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby. Glasfasad, höbal i receptionen'
