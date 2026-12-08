@@ -106,7 +106,8 @@ export async function createWorld(container, hooks, opts = {}) {
   let felling = null
   progress('Bygger Borgå…')
   await step()
-  const towns = buildTowns(L, scene, emit)
+  // (no building where a tree grows)
+  const towns = buildTowns(L, scene, emit, [...plan.trees, ...(airForest?.trees ?? [])])
   const bales = buildBales(L, scene)
   const infra = buildRoads(L, scene)
   const rail = buildRail(L, scene)

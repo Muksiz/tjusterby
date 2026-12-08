@@ -134,8 +134,8 @@ function ship() {
 }
 
 // ---------- the town and the countryside ----------
-function buildTown(L, scene) {
-  const B = new Builder(L), r = rng(41)
+function buildTown(L, scene, trees = []) {
+  const B = new Builder(L, trees), r = rng(41)
   const okLand = (x, z, pad = 0) => !L.isWater(x, z) && L.sdf(x, z) > 2 + pad && L.riverD(x, z) > 8 + pad && L.roadD(x, z) > 1.8 + pad && L.railD(x, z) > 8 + pad && !L.nearSite(x, z)
   // keep the landmarks clear
   for (const [k, rad] of [['church', 18], ['townhall', 10], ['harbour', 26], ['station', 16]]) B.occ.push([...SITES[k], rad])
@@ -210,7 +210,7 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
   buildTrees(L, plan, scene)
   progress('Bygger Lovisa…')
   await step()
-  buildTown(L, scene)
+  buildTown(L, scene, plan.trees)
   const infra = buildRoads(L, scene)
   const rail = buildRail(L, scene)
   const old = buildTrack(L, scene, L.tracks[0] ?? OLD_RAIL)
