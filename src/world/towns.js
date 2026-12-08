@@ -61,6 +61,7 @@ export function wallMat(kind) {
 }
 
 // Buildings collected as plain records, then drawn as a few instanced meshes
+const CROWN = [2.7, 2.6, 2.3]
 export class Builder {
   // trees: the board's trees ({ x, z, s }), planted before the buildings: no building stands where one grows
   constructor(L, trees = []) {
@@ -68,12 +69,13 @@ export class Builder {
     this.trees = new Map()
     for (const t of trees) { const k = `${Math.floor(t.x / 10)},${Math.floor(t.z / 10)}`; if (!this.trees.has(k)) this.trees.set(k, []); this.trees.get(k).push(t) }
   }
-  // does a tree (its trunk, and its crown a little way round it) stand on the footprint?
+  // does a tree stand on the footprint, or its leaves reach over it? (its crown's radius by kind, as nature.js draws
+  // them: spruce, pine, birch)
   treeOn(x, z, w, d, a = 0) {
     const c = Math.cos(a), s = Math.sin(a), reach = Math.hypot(w, d) / 2 + 3
     for (let i = Math.floor((x - reach) / 10); i <= Math.floor((x + reach) / 10); i++) for (let j = Math.floor((z - reach) / 10); j <= Math.floor((z + reach) / 10); j++) {
       for (const t of this.trees.get(`${i},${j}`) ?? []) {
-        const dx = t.x - x, dz = t.z - z, u = dx * c - dz * s, v = dx * s + dz * c, rr = .9 * (t.s ?? 1)
+        const dx = t.x - x, dz = t.z - z, u = dx * c - dz * s, v = dx * s + dz * c, rr = (CROWN[t.kind] ?? 2.7) * (t.s ?? 1)
         if (Math.abs(u) < w / 2 + rr && Math.abs(v) < d / 2 + rr) return true
       }
     }
