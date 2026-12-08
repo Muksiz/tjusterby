@@ -294,7 +294,7 @@ function refinery(L, scene, emit) {
   ship.position.set(SX, 0, SZ); ship.rotation.y = SA
   scene.add(ship)
   smokes.push(emit.add({ x: SX - 24 * Math.cos(SA), y: 15.5, z: SZ + 24 * Math.sin(SA), rate: .5, size: 3.5, grow: 10, life: 5, color: 0x9ea4a7, rise: 3, drift: 3 }))
-  const signN = signMesh('SKÖLDVIK\nOLJERAFFINADERI', 18, 6, { w: 512, h: 170, bg: '#1f4b7a', fg: '#fff', font: '700 46px Rubik, sans-serif' })
+  const signN = signMesh('SKÖLDVIK\nOLJERAFFINADERI', 18, 6, { w: 512, h: 170, bg: '#1f4b7a', fg: '#fff', font: '700 46px Rubik, sans-serif', double: true, shadow: true })
   const [sgx, sgz] = SITES.refSign
   signN.position.set(sgx, L.height(sgx, sgz) + 4.5, sgz); signN.rotation.y = -.5
   const post = mesh(merge([part(box(.5, 4, .5), 0x555555, { x: -6 }), part(box(.5, 4, .5), 0x555555, { x: 6 })]))

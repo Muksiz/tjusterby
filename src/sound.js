@@ -238,6 +238,18 @@ function bird(out) {
     }
   }
 }
+// winter birds, fewer and quieter: a tit's thin "si-si-si", a bullfinch's soft piping, a hooded crow's caw
+function winterBird(out) {
+  const t = now() + .02, k = Math.floor(Math.random() * 3), q = rand(.9, 1.1), p = panner(rand(-.6, .6), out)
+  if (k === 0) {
+    for (let i = 0, n = 3 + Math.floor(Math.random() * 3); i < n; i++) tone(7400 * q, { t: t + i * .16, a: .005, d: .06, vol: .016, to: 7000 * q, glide: .05, out: p })
+  } else if (k === 1) {
+    for (let i = 0, n = 1 + Math.floor(Math.random() * 2); i < n; i++) tone(1050 * q, { t: t + i * .9, a: .05, d: .35, vol: .03, to: 920 * q, glide: .35, out: p })
+  } else {
+    const bp = filter('bandpass', 1300, 1.4); bp.connect(gain(.6)).connect(p)
+    for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) tone(560 * q, { type: 'sawtooth', t: t + i * .55, a: .02, d: .3, vol: .05, to: 430 * q, glide: .3, out: bp })
+  }
+}
 // a car on the E18: it swells and fades as it passes from one side to the other, its pitch rising and falling
 function car(out) {
   const t = now(), d = rand(2.2, 4), dir = Math.random() < .5 ? -1 : 1
@@ -265,7 +277,7 @@ export function ambient(st, dt) {
   set(B.sea, .12 * S.sea * summer * nat, P.sea)
   set(B.gulls, Math.min(1, S.sea * 1.6) * day * summer * nat, P.sea)
   set(B.leaves, .05 * S.forest * (.8 * summer + .35 * winter) * nat, P.forest)
-  set(B.birds, Math.min(1, S.forest * 1.4) * day * summer * nat, P.forest)
+  set(B.birds, Math.min(1, S.forest * 1.4) * day * (summer + .5 * winter) * nat, P.forest)
   set(B.owls, Math.min(1, S.forest * 1.4) * night * nat, P.forest)
   set(B.crickets, .012 * S.field * night * summer * nat, P.field)
   set(B.road, .06 * S.road * (1 - .6 * night), P.road)
@@ -277,7 +289,7 @@ export function ambient(st, dt) {
   // single calls, more often the louder their bus; none while it is near silent
   const every = (lvl, a, b) => rand(a, b) / (.3 + lvl)
   if (B.gulls.v > .03 && (gullIn -= dt) <= 0) { gullIn = every(B.gulls.v, 3, 10); gull(B.gulls.g) }
-  if (B.birds.v > .03 && (birdIn -= dt) <= 0) { birdIn = every(B.birds.v, .5, 2.6); bird(B.birds.g) }
+  if (B.birds.v > .03 && (birdIn -= dt) <= 0) { birdIn = every(B.birds.v, .5, 2.6) * (1 + 2 * winter); (Math.random() < winter ? winterBird : bird)(B.birds.g) }
   if (B.owls.v > .03 && (owlIn -= dt) <= 0) { owlIn = every(B.owls.v, 7, 18); owl(B.owls.g) }
   if (B.road.v > .003 && (carIn -= dt) <= 0) { carIn = every(B.road.v * 15, 1.2, 5) * (1 + 2 * night); car(B.road.g) }
   if (st.trains && !st.gem && (trainIn -= dt) <= 0) { trainIn = 30 + Math.random() * 40; FX.train(B.horns.g) }
