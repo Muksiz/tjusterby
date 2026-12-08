@@ -165,7 +165,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // grabbing the map stops a flight; a followed vehicle stays followed while the view turns or zooms, and is let go
   // only when the map is dragged sideways (a pan: the left button or one finger; with Ctrl, Shift or Cmd MapControls
   // turns the left button into a rotation and the right one into a pan) by more than a click's worth
-  controls.addEventListener('start', () => { fly = null })
+  controls.addEventListener('start', () => { if (fly?.then && !follow) hooks.onFollow?.(null); fly = null })
   let panFrom = null
   renderer.domElement.addEventListener('pointerdown', e => {
     const mod = e.ctrlKey || e.metaKey || e.shiftKey
@@ -177,6 +177,46 @@ export async function createWorld(container, hooks, opts = {}) {
     panFrom = null; follow = null; hooks.onFollow?.(null)
   })
   addEventListener('pointerup', () => { panFrom = null })
+  // ---------- following ----------
+  // The vehicles that can be followed, and the order the follow chip's arrows go through their types (followCycle):
+  // IFK's and Jokerit's dump trucks count as two types. followTo(o) flies in close and then follows o; the flight keeps
+  // aiming at o as it moves (fly.then). With autoFollow the camera does this by itself for vehicles as they appear
+  // (bought; at most one every SPAWN_GAP seconds) and for events: Jokerit's truck burning, the gravel run to Hax and
+  // its breakdown, the night cruise. Without it events fly to a fixed view, as before.
+  const FOLLOW_KINDS = ['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods', 'cruise']
+  const CYCLE = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'flyg', 'cruise']
+  const followKey = o => o.userData.kind === 'dumper' ? (o.userData.jokerit ? 'dumper-jok' : 'dumper-ifk') : o.userData.kind
+  const SPAWN_GAP = 8
+  let autoFollow = opts.autoFollow !== false, lastSpawn = -1e9
+  function startFollow(o) { follow = o; fly = null; hooks.onFollow?.(o.userData.kind, o) }
+  const _fp = new THREE.Vector3()
+  function followTo(o, dist = 80) {
+    if (!o?.parent || cine) return
+    const sph = new THREE.Spherical().setFromVector3(_fp.subVectors(camera.position, controls.target))
+    o.getWorldPosition(_fp)
+    if (reduce) { setView(view(_fp.x, _fp.z, dist, .9, sph.theta)); startFollow(o); return }
+    flyTo(view(_fp.x, _fp.z, dist, .9, sph.theta), 1.6, where)
+    if (fly) fly.then = o
+  }
+  // an event on the main map: follow o, or (autoFollow off) fly to where it is
+  function eventAt(o, dist = 90) {
+    if (!o || where !== 'main') return
+    if (autoFollow) followTo(o, dist)
+    else if (!reduce) flyTo(view(o.position.x, o.position.z, dist, .9, .3), 2)
+  }
+  function followCycle(dir) {
+    const objs = (where === 'lovisa' ? lv.pickables() : vehicles.all).filter(o => FOLLOW_KINDS.includes(o.userData.kind) && o.visible !== false && o.parent)
+    const keys = CYCLE.filter(k => objs.some(o => followKey(o) === k))
+    if (!keys.length) return
+    // from the type followed now (or where it would be in the order, if none of it is left) to the next one there is
+    const at = follow ? CYCLE.indexOf(followKey(follow)) : dir > 0 ? -1 : CYCLE.length
+    const k = dir > 0 ? keys.find(k => CYCLE.indexOf(k) > at) ?? keys[0] : keys.findLast(k => CYCLE.indexOf(k) < at) ?? keys.at(-1)
+    // the nearest of that type to where the camera looks
+    const d = o => o.getWorldPosition(_fp).distanceToSquared(controls.target)
+    const o = objs.filter(o => followKey(o) === k).sort((a, b) => d(a) - d(b))[0]
+    const dist = clamp(camera.position.distanceTo(controls.target), 60, 170)
+    followTo(o, dist)
+  }
   const view = (x, z, dist = 260, phi = .9, theta = 0) => ({ target: [x, Math.max(0, (where === 'lovisa' ? lv.L : L).height(x, z)), z], dist, phi, theta })
 
   // ---------- day and night ----------
@@ -314,11 +354,8 @@ export async function createWorld(container, hooks, opts = {}) {
       if (pos && text) overlay.pop(pos, text, 'big gold')
     } else if (h.kind === 'borgaSt') travel('lovisa')
     else if (h.kind === 'lovisaSt') travel('main')
-    else if (['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods', 'cruise'].includes(h.kind)) {
-      follow = h.kind === 'tag' ? h.obj : h.obj
-      fly = null
-      hooks.onFollow?.(h.kind, h.obj)
-    } else {
+    else if (FOLLOW_KINDS.includes(h.kind)) startFollow(h.obj)
+    else {
       const p = h.obj.position
       flyTo(view(p.x, p.z, 150, .85, 0), 2.4, where)
     }
@@ -370,6 +407,7 @@ export async function createWorld(container, hooks, opts = {}) {
   let railAnim = null
   const shown = {}
   function sync(G) {
+    const had = new Set(vehicles.all)
     vehicles.tractors.set(G.traktor)
     vehicles.tractors.setTurbo(!!G.turbo)
     vehicles.trucks.set(G.lastbil)
@@ -384,6 +422,11 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!G.rail) { state.rail = false; state.railP = 0 }
     vehicles.trains.set(state.railP >= 1 ? G.tag : 0, 3)
     vehicles.trains.setFreight(G.freight || 0)
+    // a vehicle just bought: go and follow it
+    if (G.animate && autoFollow && where === 'main') {
+      const nu = vehicles.all.find(o => !had.has(o) && FOLLOW_KINDS.includes(o.userData.kind)), now = performance.now() / 1000
+      if (nu && now - lastSpawn > SPAWN_GAP) { lastSpawn = now; followTo(nu) }
+    }
     // the airport, stage by stage: go and watch each one being built
     if ((G.airLevel || 0) !== (state.airLevel || 0) && G.air !== 'done' && G.air !== 'building') {
       sites.airLevel(G.airLevel || 0, G.animate && !reduce)
@@ -547,10 +590,11 @@ export async function createWorld(container, hooks, opts = {}) {
     // camera: a scripted camera (cinematic) overrides flights and following
     if (cine) { fly = follow = null; setView(cine(dt)) } else if (fly) {
       fly.t += dt
+      if (fly.then) fly.then.getWorldPosition(fly.to.target)
       const k = easeInOut(Math.min(1, fly.t / fly.dur))
       controls.target.lerpVectors(fly.from.target, fly.to.target, k)
       camera.position.setFromSpherical(new THREE.Spherical(lerp(fly.from.dist, fly.to.dist, k), lerp(fly.from.phi, fly.to.phi, k), lerp(fly.from.theta, fly.to.theta, k))).add(controls.target)
-      if (fly.t >= fly.dur) fly = null
+      if (fly.t >= fly.dur) { const o = fly.then; fly = null; if (o?.parent && o.visible !== false) startFollow(o) }
     } else if (follow) {
       if (!follow.parent || follow.visible === false && follow.userData.kind !== 'tag') { follow = null; hooks.onFollow?.(null) }
       else {
@@ -612,14 +656,18 @@ export async function createWorld(container, hooks, opts = {}) {
       vehicles.cruise.go(dur)
       todTo = NIGHT_T; cruiseNight = performance.now() / 1000 + dur
       sites.beacon(...KREPPELBY, 0xff5fa8)
-      if (!reduce) flyTo(view(990, -6, 120, .95, .45), 2.5)
+      if (autoFollow) eventAt(vehicles.cruise.list[0], 70)
+      else if (!reduce) flyTo(view(990, -6, 120, .95, .45), 2.5)
     },
     benkkuFall: () => { sites.benkkuFall(); if (!reduce) flyTo(view(SITES.benkku[0], SITES.benkku[1], 80, .85, .3), 2) },
     // a gravel run to Hax, and the truck breaking down on the way
-    haxGo: dur => vehicles.hax.go(dur),
-    haxBreak: () => { const p = vehicles.hax.break(); if (p && !reduce) flyTo(view(p.x, p.z, 90, .9, .3), 2) },
-    jokeritCrash: i => { const p = vehicles.dumpers.destroy(i); if (p && !reduce) flyTo(view(p.x, p.z, 90, .9, .3), 2) },
-    stopFollow() { follow = null },
+    haxGo: dur => { vehicles.hax.go(dur); if (autoFollow) eventAt(vehicles.hax.obj) },
+    haxBreak: () => { if (vehicles.hax.break()) eventAt(vehicles.hax.obj) },
+    jokeritCrash: i => eventAt(vehicles.dumpers.destroy(i)),
+    // the follow chip's arrows: the next (dir 1) or previous (-1) type of vehicle on this board
+    followCycle,
+    setAutoFollow(on) { autoFollow = !!on },
+    stopFollow() { follow = null; if (fly) fly.then = null },
     setNight(on) { nightPref = on; if (!cruiseNight) todTo = on ? NIGHT_T : DAY_T },
     setWinter(on) { winter.set(on); lv?.winter.set(on) },
     // where the compass is (for checking from the console)

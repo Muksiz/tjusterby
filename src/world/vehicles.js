@@ -544,7 +544,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const fire = emit.add({ x, y: y + 3, z, rate: 10, size: 2, grow: 3, life: .9, color: 0xff9a3a, rise: 6, drift: 1, alpha: .9, bright: true, on: true })
     const smoke = emit.add({ x, y: y + 4, z, rate: 6, size: 3, grow: 12, life: 3.5, color: 0x3a3532, rise: 5, drift: 2, alpha: .6, on: true })
     wrecks.push({ o, fire, smoke, t: 0 })
-    return o.position
+    return o
   }
   const updateWrecks = dt => {
     for (let k = wrecks.length - 1; k >= 0; k--) {
@@ -807,7 +807,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
 
   // ----- the gravel run to Hax (go): one dump truck out along routes.hax and back in `dur` seconds, bouncing on the
-  // unpaved Hax road; break(): it breaks down where it is, smokes, and is towed away (hidden) after BROKEN seconds
+  // unpaved Hax road (obj: the truck); break(): it breaks down where it is (returns its position), smokes, and is towed away (hidden) after BROKEN seconds
   const BROKEN = 20
   const hx = { obj: null, P: infra.routes.hax, t0: 0, dur: 0, broke: 0, smoke: null, paved: false }
   // where it breaks down: well along the Hax road itself, whatever the clock says

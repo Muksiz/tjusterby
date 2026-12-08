@@ -27,7 +27,7 @@ const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = Object.assign(newGame(), load() || {})
-const prefs = Object.assign({ night: false, winter: false, sound: true, theme: 'green', quality: 'auto', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
+const prefs = Object.assign({ autoFollow: true, night: false, winter: false, sound: true, theme: 'green', quality: 'auto', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
@@ -608,7 +608,7 @@ const FOLLOW_NAME = { traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbile
 function followChip(kind, obj = null) {
   followObj = obj; followKind = kind
   $('#follow').hidden = !kind && cruiseMusic <= 0
-  if (kind) $('#followk').textContent = FOLLOW_NAME[kind] || ''
+  if (kind) $('#followk').textContent = kind === 'dumper' ? (obj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper') : FOLLOW_NAME[kind] || ''
   $('#followt').hidden = !kind
   radio(kind || (cruiseMusic > 0 ? 'cruise' : null), !!obj?.userData.jokerit); newsIn = 35
 }
@@ -630,11 +630,15 @@ function radioStep(dt) {
   if ($('#follow').hidden) return
   // the followed dump truck turns IFK when Jokerit is bust and it is back at the yard: a better radio
   if (followObj) radioPoor(!!followObj.userData.jokerit)
+  if (followKind === 'dumper') $('#followk').textContent = followObj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper'
   if ((newsIn -= dt) > 0) return
   const top = S.news?.[0] && plain(S.news[0])
   const text = top && top !== newsRead ? top : RADIO_FILL[Math.floor(Math.random() * RADIO_FILL.length)]
   if (radioNews(text)) { newsRead = top; newsIn = 50 + Math.random() * 30 } else newsIn = 5
 }
+// the chip's arrows: the next or previous type of vehicle (world.followCycle)
+$('#fprev').addEventListener('click', () => world?.followCycle(-1))
+$('#fnext').addEventListener('click', () => world?.followCycle(1))
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
 
 async function boot() {
@@ -655,7 +659,7 @@ async function boot() {
         $('#travel').hidden = m !== 'lovisa'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, onProgress: m => { $('#loadmsg').textContent = m } })
   } catch (err) {
     console.error(err)
     loader.classList.add('err')
@@ -879,6 +883,7 @@ function showVol(input) { input.nextElementSibling.value = `${input.value} %` }
 $('#vset').addEventListener('click', () => {
   sheet.querySelector(`input[name=theme][value="${prefs.theme}"]`).checked = true
   sheet.querySelector(`input[name=quality][value="${prefs.quality}"]`).checked = true
+  sheet.querySelector(`input[name=autofollow][value="${prefs.autoFollow ? 'on' : 'off'}"]`).checked = true
   for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
   qualityNote(); disarm()
   sheet.showModal()
@@ -888,6 +893,7 @@ sheet.addEventListener('change', e => {
   const { name, value } = e.target
   if (name === 'theme') setTheme(value)
   if (name === 'quality') { prefs.quality = value; world?.setQuality(qualityOf(value)); qualityNote() }
+  if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
   savePrefs()
 })
 // volumes follow the slider as it moves, and are saved when it is let go (the change above)
