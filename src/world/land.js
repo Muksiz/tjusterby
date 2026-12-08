@@ -77,6 +77,9 @@ export const MAIN = {
   tunnel: { x: [300, 330, 436, 466], depth: 9 },
   // its bridges over the road at Gammelbacka (r7) and at Vårberga (r3): piers at their two ends only
   railEndPiers: [[532, 201], [649, 162]],
+  // hills of the map's own, [x, z, radius, height] (on top of the terrain's): Kokonbacken, between Östbanan and the
+  // water south of Borgå
+  hills: [[610, 207, 24, 9]],
   // the Sköldvik road crosses the E18 at Kullo on a bridge, the E18 on the ground (see the interchange)
   roadOver: [{ id: 'r2', under: 'e18', h: 5.5, r0: 11.5, r1: 21 }],
   // the roads that would cross over Östbanan (none: it goes over every road on a viaduct of its own, by Ölstens over
@@ -256,6 +259,12 @@ export function buildLand(M = MAIN) {
     let h = hills(x, z) * lerp(.22, 1, smooth(8, 95, riverD(x, z)))
     if (sd >= 0) h = .7 + (h - .7) * smooth(0, 80, sd)
     else h = .7 - 2.4 * smooth(0, 3, -sd) - 1.6 * smooth(3, 14, -sd) - Math.min(9, -sd * .06)
+    // the map's own hills (M.hills: [x, z, radius, height]): a rounded top, back down to the ground at the radius,
+    // never at the shore, by a river or under the railway
+    for (const [hx, hz, hr, hh] of M.hills ?? []) {
+      const d = Math.hypot(x - hx, z - hz)
+      if (d < hr) h += hh * (.5 + .5 * Math.cos(Math.PI * d / hr)) * smooth(0, 8, sd) * smooth(8, 16, riverD(x, z)) * smooth(8, 16, railD(x, z))
+    }
     return h
   }
   // flat pads for things that get built later
