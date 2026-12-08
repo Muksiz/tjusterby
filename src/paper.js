@@ -157,7 +157,7 @@ const ALPERTTI = { id: 'l_alpertti', t: 'Löysin ötökät.', s: 'Alpertti' }
 // a short news item that turns up a little more often than either of them
 const DJYRKI = { h: 'Borgåbon Djyrki trillade naken i trapporna', t: 'Ingen kom till hjälp.' }
 // and another, just as often
-const TRAPPAN = { h: 'En man föll naken i trappan', t: 'Sonen hjälpte inte mannen opp.' }
+const TRAPPAN = { h: 'En man föll naken i trappan i Gamla stan', t: 'Sonen hjälpte inte mannen opp.' }
 // once GEM-1 has taken Tjusterby, it writes the letters too
 const GEM_LETTERS = [
   { id: 'g_klag', gen: 1, t: 'Jag har fått några klagomål på att Tjusterby är gem nu. Jag har omvandlat klagomålen.', s: 'GEM-1' },
