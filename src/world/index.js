@@ -169,7 +169,21 @@ export async function createWorld(container, hooks, opts = {}) {
   const DAY_T = .34, NIGHT_T = .85
   let tod = opts.night ? NIGHT_T : DAY_T, todTo = tod
   const sunCol = new THREE.Color(), tmp = new THREE.Color(), lightTint = new THREE.Color()
-  const C_DAY = new THREE.Color(0x15382b), C_NIGHT = new THREE.Color(0x07140f), C_DUSK = new THREE.Color(0x3a2f2a)
+  const C_DAY = new THREE.Color(), C_NIGHT = new THREE.Color(), C_DUSK = new THREE.Color()
+  // the colour theme (main.js) sets what surrounds the board: the sky by day, at night and at dusk, and the table.
+  // OLED has no table at all, so the board stands in a black void (and no snow or paperclips land around it)
+  const THEMES = {
+    green: [0x15382b, 0x07140f, 0x3a2f2a, 0x173d2f],
+    light: [0xd8dbcf, 0x07140f, 0x8a7a6a, 0xc4c6b6],
+    oled: [0x000000, 0x000000, 0x000000, null],
+  }
+  function setTheme(name) {
+    const [d, n, k, tb] = THEMES[name] || THEMES.green
+    C_DAY.set(d); C_NIGHT.set(n); C_DUSK.set(k)
+    terrain.table.visible = tb != null
+    if (tb != null) terrain.table.material.color.set(tb)
+  }
+  setTheme(opts.theme)
   let night = 0, winterK = 0
 
   // stars: a dome of points that travels with the camera, so they sit at infinity; they fade in with the night
@@ -463,6 +477,7 @@ export async function createWorld(container, hooks, opts = {}) {
     stopFollow() { follow = null },
     setNight(on) { todTo = on ? NIGHT_T : DAY_T },
     setWinter(on) { winter.set(on) },
+    setTheme,
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
     setTimeOfDay(v) { tod = todTo = v },

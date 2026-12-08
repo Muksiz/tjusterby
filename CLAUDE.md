@@ -94,6 +94,11 @@ in `api.project`) in `src/world/`.
 ## Conventions
 
 - All player-facing text is Swedish. Places are real; people, newspapers and companies are invented.
+- Colour themes (Inställningar, the gear in the panel header): pine green (default), light and OLED, chosen with
+  `data-theme` on `<html>` (set early by an inline script in `index.html`, then by `setTheme` in `main.js`; saved in
+  `prefs.theme`). Panel and map-overlay colours in `style.css` go through the variables at the top (`--text`, `--gold`,
+  `--glass`, `rgb(var(--hi) / .07)` for faint washes, …), not hard-coded hex, so all three themes follow; the light theme
+  avoids pure white. `world.setTheme` sets the sky and table round the board (OLED hides the table).
 - Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
 - Never commit to `main`: there are other developers now. Work on a feature branch and open a pull request.
 - Fonts are self-hosted via `@fontsource`; the build must make no external requests.

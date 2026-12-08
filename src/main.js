@@ -27,7 +27,7 @@ const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = Object.assign(newGame(), load() || {})
 const quality = matchMedia('(pointer: coarse)').matches || innerWidth < 820 ? 'low' : 'high'
-const prefs = Object.assign({ night: false, winter: false, sound: true }, (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
+const prefs = Object.assign({ night: false, winter: false, sound: true, theme: 'green' }, (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
 setSound(prefs.sound)
 
@@ -501,7 +501,7 @@ async function boot() {
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
-    }, { reduceMotion: reduce, quality, night: prefs.night, winter: prefs.winter, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, onProgress: m => { $('#loadmsg').textContent = m } })
   } catch (err) {
     console.error(err)
     loader.classList.add('err')
@@ -667,6 +667,26 @@ $('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePre
 $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
 $('#vsound').addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); setSound(prefs.sound); setTool() })
 setTool()
+
+// ---------- settings ----------
+// the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
+const THEMES = ['green', 'light', 'oled']
+function setTheme(t) {
+  prefs.theme = THEMES.includes(t) ? t : 'green'
+  if (prefs.theme === 'green') delete document.documentElement.dataset.theme
+  else document.documentElement.dataset.theme = prefs.theme
+  world?.setTheme(prefs.theme)
+}
+setTheme(prefs.theme)
+const sheet = $('#settings')
+$('#vset').addEventListener('click', () => {
+  sheet.querySelector(`input[value="${prefs.theme}"]`).checked = true
+  sheet.showModal()
+  sheet.querySelector('input:checked').focus()
+})
+sheet.addEventListener('change', e => { if (e.target.name === 'theme') { setTheme(e.target.value); savePrefs() } })
+// a click on the dimmed page outside the box closes it
+sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close() })
 
 // ---------- the good ending ----------
 function win() {
