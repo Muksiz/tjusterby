@@ -185,8 +185,10 @@ export async function createWorld(container, hooks, opts = {}) {
   let tod = opts.night ? NIGHT_T : DAY_T, todTo = tod
   // a night cruise in Kreppelby makes it night until cruiseNight (seconds, performance clock), then back to the player's choice
   let nightPref = !!opts.night, cruiseNight = 0
+  // deep: 0..1, how much darker than an ordinary night it is (the cruise's night has no moon to speak of)
+  let deep = 0
   const sunCol = new THREE.Color(), tmp = new THREE.Color(), lightTint = new THREE.Color()
-  const C_DAY = new THREE.Color(), C_NIGHT = new THREE.Color(), C_DUSK = new THREE.Color()
+  const C_DAY = new THREE.Color(), C_NIGHT = new THREE.Color(), C_DUSK = new THREE.Color(), C_DEEP = new THREE.Color(0x03050a)
   // the colour theme (main.js) sets what surrounds the board: the sky by day, at night and at dusk, and the table.
   // OLED has no table at all, so the board stands in a black void (and no snow or paperclips land around it)
   const THEMES = {
@@ -250,20 +252,22 @@ export async function createWorld(container, hooks, opts = {}) {
     sunCol.set(0xffa860).lerp(tmp.set(0xfff3e2), smooth(.08, .5, sinE))
     sun.color.copy(sunCol)
     sun.intensity = 3.1 * up
-    moon.intensity = .7 * night
+    // the cruise's deep night: little moon, a dark sky, only the cars' lights and the windows
+    const dn = deep * night
+    moon.intensity = .7 * night * (1 - .85 * dn)
     hemi.color.set(0xcfe6ff).lerp(tmp.set(0x33457a), night)
     hemi.groundColor.set(0x5d6b3a).lerp(tmp.set(0xa9b4bf), winterK).lerp(tmp.set(0x0e1622), night)
-    hemi.intensity = lerp(.95, .45, night)
-    scene.environmentIntensity = lerp(.5, .14, night)
+    hemi.intensity = lerp(.95, .45, night) * (1 - .8 * dn)
+    scene.environmentIntensity = lerp(.5, .14, night) * (1 - .85 * dn)
     if (lv) lv.scene.environmentIntensity = scene.environmentIntensity
     const dusk = (1 - Math.abs(smooth(-.1, .3, sinE) * 2 - 1)) * (1 - night * .6)
-    bg.copy(C_DAY).lerp(C_NIGHT, night).lerp(C_DUSK, dusk * .35)
+    bg.copy(C_DAY).lerp(C_NIGHT, night).lerp(C_DUSK, dusk * .35).lerp(C_DEEP, dn * .85)
     scene.fog.color.copy(bg)
     stars.material.opacity = smooth(.3, 1, night)
     stars.visible = stars.material.opacity > .01
     for (const m of windowMats) m.emissiveIntensity = night * 1.15
     for (const [m, d, n] of NIGHT_MATS) m.emissiveIntensity = lerp(d, n, night)
-    lightTint.setRGB(1, 1, 1).lerp(tmp.setRGB(.32, .38, .55), night)
+    lightTint.setRGB(1, 1, 1).lerp(tmp.setRGB(.32, .38, .55), night).lerp(tmp.setRGB(.16, .19, .3), dn)
     emit.setLight(lightTint)
     lv?.emit.setLight(lightTint)
   }
@@ -502,6 +506,10 @@ export async function createWorld(container, hooks, opts = {}) {
     if (tod !== todTo) {
       const left = (todTo - tod + 1) % 1, step = reduce ? 1 : dt * .28
       tod = step >= left ? todTo : (tod + step) % 1
+    }
+    {
+      const to = cruiseNight ? 1 : 0
+      if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1)
     }
     renderer.info.reset()
     applyTime()

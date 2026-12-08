@@ -90,9 +90,12 @@ Three layers, with data flowing one way:
    - Kreppelby (`p_hk` the headquarters, then `p_krep1`–`p_krep4`, `krepBuilt`): the side quest; `fx.all` multiplies all income (`allMul`).
      From the first tower a night cruise (`cruise`, `cruiseOpen`, `cruiseReady`, `cruiseCost` growing with `S.cruises`) can be held every
      `CRUISE_EVERY` s (`S.cruiseT` counts down): anger `CRUISE_ANG` lower, or council mood `CRUISE_MOOD` up. On the map (`world.cruise(dur)`)
-     it is night for `CRUISE_SHOW` s (main.js), then back to the player's day or night (`nightPref`), and old American cars
-     (`MODELS.cruise`, `vehicles.cruise`) circle `infra.routes.cruise`: a loop on Jackarbyvägen past the towers, built twice over so a
-     car is posed on the second lap (`P.lap`) with room on both sides. They can be followed (kind `cruise`, dansband on the radio).
+     it is a deeper night than usual (`deep` in `applyTime`) for `CRUISE_SHOW` s (main.js), then back to the player's day or night
+     (`nightPref`), and a chain of old American cars nose to tail, amber flashers blinking (glow sprites in two sets), takes over
+     `infra.routes.cruise`: a loop on Jackarbyvägen past the towers, built twice over so a car is posed on the second lap (`P.lap`)
+     with room on both sides. They are instanced (`vehicles.cruise`); each car is an invisible box that picking and following use.
+     Radio Tjusterby plays for the whole cruise (`cruiseMusic` in main.js), followed or not: synth covers of public-domain tunes
+     (`COVERS` in `radio.js`, written out note by note). Never add a tune still under copyright there, covers included.
    - Jackarbyvägen (`JACKARBY` in `data.js`, r11) is not in the OSM extract: it was traced by hand from a map.
      The Kullo interchange (four ramps, `L.ramps`) is built in `land.js`; trucks go out on `ramp1` and home on `ramp3`.
    - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with

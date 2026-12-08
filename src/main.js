@@ -601,13 +601,16 @@ function tip(kind, h) {
 }
 // following a vehicle turns on Radio Tjusterby (radio.js); the chip shows what it plays, and the news breaks in now and then
 let newsIn = 0, newsRead = null
-let followObj = null
+// During Kreppelby's night cruise (cruiseMusic: seconds left) the radio plays the cruise's synth covers whether a
+// vehicle is followed or not, and the chip says so; following something else switches to its station meanwhile
+let followObj = null, followKind = null, cruiseMusic = 0
+const FOLLOW_NAME = { traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', cruise: 'amerikanaren' }
 function followChip(kind, obj = null) {
-  followObj = obj
-  const f = $('#follow')
-  f.hidden = !kind
-  if (kind) $('#followk').textContent = { traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', cruise: 'amerikanaren' }[kind] || ''
-  radio(kind, !!obj?.userData.jokerit); newsIn = 35
+  followObj = obj; followKind = kind
+  $('#follow').hidden = !kind && cruiseMusic <= 0
+  if (kind) $('#followk').textContent = FOLLOW_NAME[kind] || ''
+  $('#followt').hidden = !kind
+  radio(kind || (cruiseMusic > 0 ? 'cruise' : null), !!obj?.userData.jokerit); newsIn = 35
 }
 radioListener(now => {
   const r = $('#radio')
@@ -623,6 +626,7 @@ const RADIO_FILL = [
   'Vädret: dimma över Borgå å i kväll. Laxen bryr sig inte.', 'Lyssnarhälsning: Kullbert på granngården hälsar till alla som kör grus.',
 ]
 function radioStep(dt) {
+  if (cruiseMusic > 0 && (cruiseMusic -= dt) <= 0) followChip(followKind, followObj)
   if ($('#follow').hidden) return
   // the followed dump truck turns IFK when Jokerit is bust and it is back at the yard: a better radio
   if (followObj) radioPoor(!!followObj.userData.jokerit)
@@ -797,6 +801,7 @@ $('#cruise').addEventListener('click', () => {
     note(S.paper, 'flags', 'cruise'); sfx('party')
     news(councilOn(S) ? 'Nattcruising i Kreppelby! Fullmäktige sitter i baksätet på en Cadillac och vinkar.' : 'Nattcruising i Kreppelby! Gamla amerikanare glider längs Jackarbyvägen, och byborna glömmer att vara arga.')
     afterChange(); world?.cruise(CRUISE_SHOW)
+    cruiseMusic = CRUISE_SHOW; followChip(followKind, followObj)
   }
 })
 $('#fest').addEventListener('click', () => {

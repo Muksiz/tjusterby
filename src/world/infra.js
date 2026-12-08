@@ -345,7 +345,7 @@ export function buildRoads(L, scene) {
   // U-turn at each end and back on the other. Two laps one after the other, so a car anywhere on the first lap
   // (cruiseLap long) can be posed with room on both sides (see vehicles.cruise)
   {
-    const base = slicePolyline(out.r11, [906, 78], [1066, -6]), lane = 1.3, ring = []
+    const base = slicePolyline(out.r11, [864, 135], [1066, -6]), lane = 1.3, ring = []
     const side = (P, sgn) => P.map((p, i) => {
       const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
       return [p[0] - (b[1] - a[1]) / l * lane * sgn, p[1] + (b[0] - a[0]) / l * lane * sgn] // sgn 1: right of travel, as Path.side
