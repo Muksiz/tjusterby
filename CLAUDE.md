@@ -142,6 +142,9 @@ Three layers, with data flowing one way:
    Every `MeshStandardMaterial` in the scene is patched for
    snow (`winter.js`) and then for paperclips (`gem.js`), in that order; give a new material
    `userData.noSnow` if it should stay clear in winter (roads, rail, water).
+   The water is one sheet at y = 0 per board with its own shader (`waterShader` in `terrain.js`): colour, soft edge and
+   foam come from a depth texture baked from the terrain mesh (`refreshDepth` after the ground moves, as `flood.js` does),
+   the ripples and the sky reflection from `waterTime`/`waterSky` (set in `index.js`), and `uIce` (winter.js) turns it to ice.
 
 Coordinates: map units are world units (about 44 per km). Each board has its own frame; `scripts/osm-import.py lovisa`
 writes `src/mapdata-lovisa.js` (cache `scripts/.osm-cache-lovisa.json`). Map x is world x, map y is world z (north is −z), height
@@ -150,11 +153,21 @@ cached download in `scripts/.osm-cache.json`, git-ignored): never edit it by han
 roads from it and holds the hand-placed geography (rail, airport, labels); `land.js` holds `SITES`, `TJ`
 and `DC_SPOTS`; `geo.js` holds `BOARD` (must match the script's `BOARD`) and helpers such as the seeded `rng`.
 After moving a site, check it isn't in water or on a road or the rail (`L.sdf`, `L.riverD`, `L.roadD`, `L.railD`).
-Roads: `land.js` carries a road end that stops near another road on to meet it, and makes every junction a T
-(`L.junctions`): one road runs through (the map's `oneRoad` names roads that are one road in two pieces), every other road is
-bent to arrive at a right angle and stops at its edge, and a crossing road becomes two arms (a point marked `.gap`
-is not drawn across). `infra.js` breaks the through road's edge line where each arm joins. The E18 goes over r0, r2, r4 and r9 on
-viaducts (`overCross`); a road crossing it anywhere else meets it at grade. Keep junctions off bridges.
+Roads: `src/world/roadnet.js` shapes both boards' roads (`shapeRoads`, called by `land.js`; the steps are listed at the top
+of the file) and gives them heights (`levelRoads`). A road end that stops near another road is carried on to meet it, and every
+junction is a T (`L.junctions`): one road runs through (the map's `oneRoad` names roads that are one road in two pieces), every
+other road arrives on a short straight stub at its edge, square or a little skewed, and a crossing road becomes two arms (a
+point marked `.gap` is not drawn across). Every point of a road line has its height `p.y` (and maybe `.edge`, a row of edges
+at heights of their own); `L.roadY(x, z, id)` is a road's height there, `L.net.surfaceY` its surface across it too. `net.mouths`
+are the junctions' rounded corners and `net.breaks` where `infra.js` breaks the painted lines; `height()` in `land.js` cuts and
+fills the ground to the roads' surface. The E18 goes over r0, r2, r4 and r9 on viaducts (`overCross`); a road crossing it
+anywhere else meets it at grade. Keep junctions off bridges.
+Background traffic: `net.graph` is the network as the cars see it (nodes where roads meet; road ends that are 'edge', off the
+board, or 'dead'). `traffic.js` gives each car a tour of its own through it, in its lane (straight on or round a curve at a
+junction, round in a loop at a dead end), and `updateCars` in `vehicles.js` drives them: each keeps its distance from what is
+in its way ahead, claims a junction before it drives in (`junction`; one that has waited goes next), and queues at the blockade.
+Cars come and go only at the edge of the board, never in the middle of it; at night some fade out where they are (and back in
+by day). The lorries likewise leave and rejoin the board on the E18, to the north-east.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site
@@ -163,7 +176,7 @@ in `api.project`) in `src/world/`.
 ## Conventions
 
 - All player-facing text is Swedish. Places are real; people, newspapers and companies are invented.
-- Colour themes (Inställningar, the gear in the panel header): pine green (default), light and OLED, chosen with
+- Colour themes (Inställningar, the gear with the map buttons, top right): pine green (default), light and OLED, chosen with
   `data-theme` on `<html>` (set early by an inline script in `index.html`, then by `setTheme` in `main.js`; saved in
   `prefs.theme`). Panel and map-overlay colours in `style.css` go through the variables at the top (`--text`, `--gold`,
   `--glass`, `rgb(var(--hi) / .07)` for faint washes, …), not hard-coded hex, so all three themes follow; the light theme

@@ -463,6 +463,69 @@ function rink() {
   return g
 }
 
+// Tolkis bollplan: grass with painted lines, two goals, and a summer game of eight players and a ball (see update).
+// `court`: the red gravel court beside it on the road side, as on the aerial photo
+const PITCH = [34, 22]
+function pitch(court) {
+  const [W, D] = PITCH, cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * D / W)
+  const c = cv.getContext('2d'), H = cv.height, sx = 512 / W, sz = H / D
+  for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#5e9a46' : '#66a34d'; c.fillRect(i * 512 / 12, 0, 512 / 12 + 1, H) }
+  c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 3
+  const x0 = sx, y0 = sz, x1 = 512 - x0, y1 = H - y0
+  c.strokeRect(x0, y0, x1 - x0, y1 - y0)
+  c.beginPath(); c.moveTo(256, y0); c.lineTo(256, y1); c.stroke()
+  c.beginPath(); c.arc(256, H / 2, 2.6 * sx, 0, 7); c.stroke()
+  for (const [a, d] of [[x0, 1], [x1, -1]]) {
+    c.strokeRect(Math.min(a, a + d * 4.3 * sx), H / 2 - 5.4 * sz, 4.3 * sx, 10.8 * sz)
+    c.strokeRect(Math.min(a, a + d * 1.5 * sx), H / 2 - 2.6 * sz, 1.5 * sx, 5.2 * sz)
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace
+  const g = new THREE.Group()
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: .95 }))
+  grass.position.y = .12; grass.receiveShadow = true
+  g.add(grass)
+  // the goals: white posts and crossbar, a see-through net sloping back from the bar to the ground
+  const parts = [], net = []
+  for (const s of [-1, 1]) {
+    const x = s * (W / 2 - .1)
+    parts.push(part(box(.18, 1.9, .18), 0xf4f4f2, { x, z: -2.1 }), part(box(.18, 1.9, .18), 0xf4f4f2, { x, z: 2.1 }),
+      part(box(.18, .18, 4.4), 0xf4f4f2, { x, y: 1.75 }))
+    const back = new THREE.PlaneGeometry(4.2, 2.1).rotateY(Math.PI / 2).rotateZ(s * .45)
+    net.push(back.translate(x + s * .5, .95, 0))
+    for (const z of [-2.1, 2.1]) net.push(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 1.9, z),
+      new THREE.Vector3(x + s * .05, 1.9, z), new THREE.Vector3(x, 0, z), new THREE.Vector3(x + s * .05, 1.9, z), new THREE.Vector3(x + s * 1.3, 0, z)]))
+  }
+  if (court) parts.push(part(box(5, .12, 4), 0xb5553a, { x: -W / 2 + 3, y: .02, z: D / 2 + 2.4 }))
+  g.add(mesh(merge(parts)))
+  const netMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false, roughness: 1 })
+  for (const geo of net) { if (!geo.attributes.normal) geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, netMat)) }
+  const ball = mesh(new THREE.SphereGeometry(.3, 8, 6), new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: .6 }))
+  ball.position.y = .4
+  const team = new THREE.Group(), players = [], k0 = W / 22
+  for (let k = 0; k < 8; k++) {
+    // shirts orange and blue, the keepers in green and yellow; black shorts, white socks, arms in the shirt's colour.
+    // box() stands on its base: each part's y is where it starts
+    const keeper = k % 4 === 0, shirt = keeper ? (k < 4 ? 0x3d9a4a : 0xe6c13a) : k < 4 ? 0xd6862e : 0x3c5a99, sk = skin[k % 3]
+    const p = mesh(merge([
+      ...[-.12, .12].map(z => part(box(.16, .58, .16), 0xf4f4f2, { z })),
+      part(box(.32, .3, .42), 0x222222, { y: .56 }),
+      part(box(.3, .62, .46), shirt, { y: .84 }),
+      ...[-.3, .3].map(z => part(box(.13, .56, .13), shirt, { y: .9, z })),
+      part(new THREE.SphereGeometry(.2, 10, 8), sk, { y: 1.66 }),
+      part(new THREE.SphereGeometry(.21, 10, 6, 0, 6.3, 0, 1.3), k % 3 ? 0x4a3322 : 0xd9c48a, { y: 1.69 }),
+    ]))
+    p.position.y = .12
+    // the first of each side keeps goal; the others hold a home spot and run at the ball when it is near
+    const side = k < 4 ? -1 : 1
+    const home = keeper ? [side * (W / 2 - 2), 0] : [side * [0, 6, 3, 3][k % 4] * .9 * k0, [0, 0, -4.5, 4.5][k % 4]]
+    team.add(p); players.push({ p, side, keeper, home, x: home[0], z: home[1], ph: k * 1.7 })
+  }
+  team.add(ball)
+  g.add(team)
+  g.userData.game = { team, ball, players }
+  return g
+}
+
 function swimHall() {
   const g = new THREE.Group()
   g.add(mesh(merge([
@@ -589,6 +652,11 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   // one-off sites
   const depotObj = at(depot(), ...SITES.depot, -.4); depotObj.visible = false
   const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
+  // both of Tolkis's pitches in one group, so they hover and pick as one place
+  const footballObj = new THREE.Group(), pitches = SITES.football.map(([x, z], i) => {
+    const p = pitch(i === 0); p.position.set(x, L.height(...SITES.footballMid), z); p.rotation.y = SITES.footballA; footballObj.add(p); return p
+  })
+  scene.add(footballObj)
   const yard = schakt(), schaktObj = at(yard.group, ...SITES.schakt, .5); schaktObj.visible = false
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
   const biltemaObj = at(biltema(), ...SITES.biltema); biltemaObj.visible = false
@@ -804,7 +872,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
 
   return {
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
-    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, rinkObj, swimObj, stationGroup: st.group, borgaStGroup: bst.group,
+    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
     sync(S) {
@@ -899,7 +967,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       const [x, z] = SITES.benkku
       emit.burst(x, L.height(x, z) + 1, z - 6, 30, { color: 0xc9b99a, size: 3, grow: 8, life: 2, rise: 3, speed: 10, alpha: .7 })
     },
-    update(t, dt, night, still) {
+    update(t, dt, night, still, winter = 0) {
       statue.update(dt)
       updateRisers(risers, dt)
       updateBlock(t, dt, still)
@@ -917,6 +985,24 @@ export function buildSites(L, scene, rail, emit, vehicles) {
         k.p.position.set(Math.sin(a) * k.r * 1.6, .3, Math.sin(a * 2) * k.r * .5)
         k.p.rotation.y = -Math.atan2(Math.cos(a * 2) * k.r, Math.cos(a) * k.r * 1.6)
       }
+      // the game on Tolkis bollplan: summer days only. The ball wanders, each player runs (at most `run` a second)
+      // towards it if it is near their spot, else back home; the keepers follow it along their line
+      pitches.forEach((pitch, i) => {
+        const game = pitch.userData.game, t2 = t + i * 40
+        game.team.visible = winter < .5 && night < .5
+        if (!game.team.visible || still) return
+        const [W, D] = PITCH, bx = Math.sin(t2 * .37) * (W / 2 - 3) + Math.sin(t2 * 1.3) * 1.5, bz = Math.sin(t2 * .53 + 1) * (D / 2 - 2.5)
+        game.ball.position.set(bx, .4 + Math.abs(Math.sin(t2 * 3.1)) * .5, bz)
+        for (const k of game.players) {
+          let tx = k.home[0], tz = k.home[1]
+          if (k.keeper) tz = clamp(bz * .4, -1.8, 1.8)
+          else if (Math.hypot(bx - k.home[0], bz - k.home[1]) < 8) { tx = bx - k.side * .5 + Math.sin(t2 + k.ph) * .6; tz = bz + Math.cos(t2 * 1.3 + k.ph) * .8 }
+          const dx = tx - k.x, dz = tz - k.z, d = Math.hypot(dx, dz), run = 4.5 * dt
+          if (d > .05) { const s = Math.min(1, run / d); k.x += dx * s; k.z += dz * s }
+          k.p.position.set(k.x, .12 + (d > .3 ? Math.abs(Math.sin(t2 * 9 + k.ph)) * .15 : 0), k.z)
+          k.p.rotation.y = Math.atan2(-(bz - k.z), bx - k.x)
+        }
+      })
       if (partyT > 0) {
         partyT -= dt
         guests.forEach((g, i) => { g.position.y = Math.max(0, Math.sin(t * 5 + i)) * .3 })

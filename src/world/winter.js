@@ -183,6 +183,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, spot: hasSpo
       k = reduce ? +on : Math.max(0, Math.min(1, k + (on ? dt : -dt) / 2.5))
       uSnow.value = k
       wm.color.copy(summer.color).lerp(ice, k)
+      if (wm.userData.uIce) wm.userData.uIce.value = k
       wm.opacity = lerp(summer.opacity, .9, k)
       wm.roughness = lerp(summer.roughness, .22, k)
       wm.normalScale.setScalar(lerp(summer.ns, .03, k))

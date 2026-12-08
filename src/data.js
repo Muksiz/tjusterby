@@ -1,8 +1,13 @@
 // Geography in map units (x east, z south, about 44 units per km). The coast, lakes, farmland, rivers,
 // town areas and roads come from OpenStreetMap through scripts/osm-import.py (src/mapdata.js);
 // what the game adds (Östbanan, the airport, the labels) is placed by hand here.
-import { WATER, FARM, BORGA, REF, RIVERS, OSM_ROADS } from './mapdata.js'
-export { WATER, FARM, BORGA, REF }
+import { WATER as OSM_WATER, FARM, BORGA, REF, RIVERS, OSM_ROADS } from './mapdata.js'
+export { FARM, BORGA, REF }
+// water left out of the OSM extract: the two little reedy ponds south of Tolkis bollplan (one polygon, every point
+// inside this box), so the ground there is dry
+const DROP_WATER = [[396, 358, 426, 390]]
+export const WATER = OSM_WATER.filter(R => !DROP_WATER.some(([x0, z0, x1, z1]) =>
+  R.every((v, i) => i % 2 ? v >= z0 && v <= z1 : v >= x0 && v <= x1)))
 
 // Borgå å is wide; Svartsån, through Tjusterby, is a brook (drawn `narrow` units thinner)
 export const RIVER_DEFS = [
