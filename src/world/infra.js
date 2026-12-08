@@ -521,6 +521,8 @@ export function buildRoads(L, scene) {
     // sink: the far part's meshes stay for something else to take away (Hammars' flood sinks them under the waves)
     cutRoad(stub, gone, on, sink = false) {
       if (sink) { for (const P of routes.cars) if (P.id === 'car-' + gone) P.hidden = !!on } else this.showRoad(gone, !on)
+      // and no traffic on the stub left behind: it leads nowhere now
+      for (const P of routes.cars) if (P.id === 'car-' + stub) P.hidden = !!on
       if (cones[stub]) cones[stub].visible = !!on
     },
     meshesOf(id) { return roadMeshes[id] ?? [] },
