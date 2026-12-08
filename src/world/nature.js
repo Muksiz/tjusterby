@@ -48,6 +48,15 @@ export function planTrees(L) {
     const x = r.range(BOARD.x0, BOARD.x1), z = r.range(BOARD.z0, BOARD.z1)
     if (ok(x, z)) add(x, z)
   }
+  // hand-placed woods (the map's `woods`: [x, z, radius]), denser than the random forest. Planted last, so the
+  // forest elsewhere stays where it was
+  for (const [cx, cz, rad] of L.map.woods || []) {
+    clusters.push([cx, cz, rad])
+    for (let j = 0, n = Math.round(rad * 2.6); j < n; j++) {
+      const a = r() * 6.283, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d
+      if (ok(x, z)) add(x, z)
+    }
+  }
   return { trees, clusters }
 }
 

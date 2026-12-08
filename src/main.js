@@ -543,7 +543,7 @@ const worldState = () => ({
 const drawWorld = () => { if (world) world.sync(worldState()) }
 
 // income one vehicle brings home per trip, shown as a pop when it arrives (throttled per kind)
-const TRIP = { lastbil: 30, dumper: 30, buss: 34, tag: 36 }, SHOWN = { lastbil: 14, dumper: 10, buss: 8, tag: 4 }
+const TRIP = { lastbil: 46, dumper: 30, buss: 34, tag: 36 }, SHOWN = { lastbil: 14, dumper: 10, buss: 8, tag: 4 }
 const lastPop = {}
 function tripText(k) {
   const now = performance.now()
@@ -579,6 +579,7 @@ function tip(kind, h) {
     case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Tjusterby HÖ</b>Hockeylaget med din logga på tröjan'
     case 'swim': return '<b>Simhallen</b>31 grader, uppvärmd av servrarna'
+    case 'football': return '<b>Tolkis bollplaner</b>På sommaren spelar byn fotboll här. På vintern ligger snön orörd'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
     case 'snigel': return '<b>Snigel</b>Bensinstationen vid E18. Kaffe, korv och diesel dygnet runt'
     case 'kungsporten': return '<b>Kungsporten</b>Kuninkaanportti, köpcentret vid E18. Korven till dina korvfester kommer härifrån'

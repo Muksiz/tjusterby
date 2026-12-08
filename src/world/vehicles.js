@@ -4,6 +4,7 @@ import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, wheel, MAT, mesh, signTexture } from './kit.js'
 import { fromRunway, SITES } from './land.js'
+import { traffic } from './traffic.js'
 
 const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
 
@@ -359,7 +360,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const { s, dir, leg, P } = sAt(v, v.tc)
           poseOnPath(v.obj, P, s, P.laneAt(s) * dir, wb, dir)
           const age = t - v.obj.userData.born
-          v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
+          // (at the edge of the board, on the way off it or back on: out of sight)
+          const edge = (P.edgeOut ? smooth(0, wb + 2, P.len - s) : 1) * (P.edgeIn ? smooth(0, wb + 2, s) : 1)
+          v.obj.scale.setScalar((age < .6 ? smooth(0, .6, age) : 1) * edge)
           if (stuckAt(v.obj, v)) continue
           if (v.leg !== -1 && v.leg !== leg && !still) hooks.onTrip(kind, v.obj.position)
           v.leg = leg
@@ -600,16 +603,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
 
   // ----- background traffic (instanced) -----
-  const r = rng(99), cars = []
-  // same speed for everyone on one lane, evenly spaced, so nobody drives through anybody
-  infra.routes.cars.forEach((path, k) => {
-    // oneWay: round a roundabout, so only forwards (the way back is its own route)
-    for (const dir of path.oneWay ? [1] : [1, -1]) {
-      // the E18 (route 0) is busy, the rest get a car every 200 units or so
-      const n = Math.ceil((k ? Math.max(2, path.len / 200) : 14) / 2), v = (k ? 15 : 26) + (dir > 0 ? 0 : 1.5), ph = r()
-      for (let i = 0; i < n; i++) cars.push({ path, s0: ((i + ph + r() * .3) / n) * path.len, dir, v })
-    }
-  })
+  // Each car drives a tour of its own (traffic.js): through the junctions, round at dead ends, and on and off the board
+  // only at its edge. It keeps its distance from whatever is ahead of it in its lane (another car, the blockade), slows
+  // for bends, and at night some of the cars are left out: they fade out, or in, where they are.
+  const closed = infra.closed ?? new Set(), TR = traffic(L.net, closed), r = rng(99), cars = []
+  {
+    const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + Math.ceil(Math.max(2, o.len / 200) / 2) * 2, 0)
+    const e18 = L.net.graph.roads.e18 ? 14 : 0
+    for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
+  }
   // at night only the cars with k below the night's share drive (see updateCars)
   const rk = rng(101)
   for (const c of cars) c.k = rk()
@@ -623,31 +625,204 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   carMesh.userData.dynamic = carLampF.userData.dynamic = carLampR.userData.dynamic = true
   root.add(carMesh, carLampF, carLampR)
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
-  // share: how many of the cars are out (1 by day, fewer at night). A car only comes or goes where nobody sees it:
-  // at the end of its route, where it has shrunk to nothing, or where unseen(position) says so
-  let carT = null
-  function updateCars(t, share, still, unseen) {
-    const dt = Math.max(0, t - (carT ?? t)); carT = t
-    const sAt = (c, tc) => { const L0 = c.path.len; return (((c.s0 + c.dir * c.v * tc) % L0) + L0) % L0 }
-    for (const c of cars) { c.tc ??= t; c.tcN = still ? 0 : catchUp(c.tc, t, dt); c.hold = false }
-    if (gate && !still) {
-      for (const path of infra.routes.cars) if (path.e18) {
-        const items = cars.filter(c => c.path === path && c.on && !c.stuck).map(c => ({ c, s: sAt(c, c.tc), sN: sAt(c, c.tcN), dir: c.dir, hold: false }))
-        queue(path, items, 15, 6.5)
-        for (const it of items) it.c.hold = it.hold
+  const CAR_L = 4.6, CAR_ACC = 6, DEC = 14
+  // a car on show, or coming: one that is going (at night) counts until it is half gone
+  const shown = c => c.on || c.fade > .5
+  // is anyone (shown or coming, or just anyone at all) within d of (x, z)?
+  const crowded = (x, z, d, self, all = false) => cars.some(o => o !== self && o.P && !(o.wait > 0) && (all || o.fade > 0 || o.on) && Math.hypot(o.x - x, o.z - z) < d)
+  // the board starts with the cars spread along the roads, none on top of another
+  for (const c of cars) {
+    for (let k = 0; k < 12; k++) {
+      c.P = TR.anywhere(c.kind, r) ?? TR.fromEdge(c.kind, r)
+      if (!c.P) break
+      const p = c.P.at(0)
+      c.x = p[0]; c.y = p[1]; c.z = p[2]
+      if (!crowded(c.x, c.z, 12, c, true)) break
+    }
+    c.v = c.P ? c.P.vcap[0] * c.vf : 0
+  }
+  // the blockade on a tour: how far along it the cars stop (on the E18 near the gate), cached per tour
+  let gateGen = 0
+  const gateOn = P => {
+    if (P.gateGen === gateGen) return P.gateS
+    P.gateGen = gateGen; P.gateS = null
+    if (!gate) return null
+    let bd = 14
+    for (let i = 0; i < P.n; i++) if (P.onE18[i]) { const d = Math.hypot(P.x[i] - gate.x, P.z[i] - gate.z); if (d < bd) { bd = d; P.gateS = P.s[i] } }
+    return P.gateS
+  }
+  const STOP = 15
+  // Junctions: a car about to drive into one claims it, if nobody is in it who would get in its way (anyone, but for
+  // cars going straight on along the same road), and otherwise waits short of it. It only claims it with nobody in its
+  // lane between it and the junction (free: how far it can go), so one that has waits for nobody. Returns how far it
+  // may go now. Cars not on show (at night) and ones driving through others (ghost) neither claim nor wait.
+  // A car that has waited a while goes next: nobody else may claim the junction until it has (prio).
+  const claims = new Map() // node -> the cars in it, each with its pass { thru }
+  const prio = new Map() // node -> the car that has waited longest, once that is over PATIENCE
+  const PATIENCE = 1.5
+  // (mine: the passes a car has claimed, in order; claims: node -> Map(car -> its pass there))
+  const drop = (c, J) => { claims.get(J.node)?.delete(c); c.mine = c.mine.filter(K => K !== J) }
+  const take = (c, J) => { if (!claims.has(J.node)) claims.set(J.node, new Map()); claims.get(J.node).set(c, J); c.mine.push(J) }
+  const release = c => { for (const J of c.mine) claims.get(J.node)?.delete(c); c.mine = [] }
+  // the next junction on c's tour it has not claimed (one it has may be followed by another close behind)
+  const nextOpen = c => { const N = c.P.nodes; let k = c.ni; while (k < N.length && (c.s > N[k].sOut || c.mine.includes(N[k]))) k++; return k }
+  // At a roundabout a car coming in (c, by pass J) gives way to every car that will pass its way in before leaving the
+  // ring and would be there before c is well on to it (whether on the ring or still coming in itself), and to any
+  // right at its way in; and to those going out by its own road, close by: they swing across its way in. The cars on
+  // the ring keep their distance from each other as on any road.
+  const TAU = Math.PI * 2, mod = a => ((a % TAU) + TAU) % TAU
+  const ringClash = (c, J) => (o, K) => {
+    const rb = J.node.ring, rl = (rb.ro + rb.ri) / 2, mine = Math.abs(mod(K.aOut - J.aIn + 1) - 1) < .7
+    if (o.s > K.sB) return mine && o.s < K.sB + 7 // (on its way out)
+    let d, reach // how far o has to go to c's way in, and whether it gets there
+    if (o.s < K.sA) {
+      const u = mod(K.aIn - J.aIn)
+      if (u < .15) return false // (the same way in: behind or ahead of c in its lane)
+      d = K.sA - o.s + Math.min(u, mod(K.aIn - K.aOut)) * rl; reach = u <= mod(K.aIn - K.aOut) || mine
+    } else {
+      const th = Math.atan2(o.z - rb.at[1], o.x - rb.at[0]), u = mod(th - J.aIn)
+      if (u > TAU - .3) return true
+      d = u * rl; reach = u <= mod(th - K.aOut) || (mine && u < 1.2)
+    }
+    return reach && d / Math.max(o.v, 5) < (J.sA - c.s) / Math.max(c.v, 3) + 2.2
+  }
+  const ringBlocked = (c, J) => [...(claims.get(J.node) ?? [])].some(([o, K]) => o !== c && ringClash(c, J)(o, K)) || (committed.get(J.node) ?? []).some(([o, K]) => o !== c && ringClash(c, J)(o, K))
+  function junction(c, free, dt) {
+    const N = c.P.nodes
+    while (c.ni < N.length && c.s > N[c.ni].sOut) { drop(c, N[c.ni]); c.ni++ }
+    if (!shown(c) || c.ghost > 0) { release(c); return 1e9 }
+    // a roundabout's way in, claimed, is looked at again until the car is over the give-way line: while it can still
+    // stop there it gives way to anyone come since
+    for (const K of c.mine) if (K.sL != null && c.s < K.sL && K.sL - c.s > c.v * c.v / (2 * DEC) + .5 && ringBlocked(c, K)) { drop(c, K); break }
+    const k = nextOpen(c), J = N[k]
+    if (!J) return 1e9
+    // (at a roundabout it decides at its give-way line, as late as it can stop there)
+    const to = (J.sL ?? J.sIn) - c.s
+    if (to > (J.sL != null ? 3 : 10) + c.v * c.v / (2 * DEC * .6)) { c.jw = 0; return 1e9 }
+    const inIt = claims.get(J.node) ?? new Map(), first = prio.get(J.node)
+    // (already in it: on through, never stop there)
+    if (to < 0) { take(c, J); return 1e9 }
+    // (the cars too close to it to stop count as in it)
+    const clashes = J.aIn != null ? ringClash(c, J) : (o, K) => !(J.thru && K.thru === J.thru)
+    const clash = [...inIt].some(([o, K]) => o !== c && clashes(o, K)) || (committed.get(J.node) ?? []).some(([o, K]) => o !== c && clashes(o, K))
+    // (only with nobody in its lane before it: one in a queue waits behind the car ahead, claiming nothing; at a
+    // roundabout's give-way line it may, since it is looked at again until it is over it)
+    const clear = free > to - 1 || J.sL != null
+    if (!clash && clear && (!first || first === c || first.P?.nodes[nextOpen(first)]?.node !== J.node)) {
+      take(c, J); c.jw = 0
+      prio.delete(J.node)
+      return 1e9
+    }
+    // waiting (only one that is next in its lane counts)
+    if (clear) {
+      c.jw = (c.jw || 0) + dt
+      if (c.jw > PATIENCE && (!first || first.P?.nodes[nextOpen(first)]?.node !== J.node || (first.jw || 0) < c.jw)) prio.set(J.node, c)
+    }
+    return to - 1.5
+  }
+  // share: how many of the cars are out (1 by day, fewer at night)
+  const AHEAD = 40, _q = [0, 0, 0] // (further than a car on the motorway needs to stop)
+  let clock = 0
+  // the cars that could no longer stop short of the junction ahead of them, which they have not claimed: node -> [car, pass]
+  const committed = new Map()
+  function updateCars(dt, share, still) {
+    clock += dt
+    committed.clear()
+    for (const c of cars) {
+      if (!c.P || c.wait > 0 || c.stuck || c.ghost > 0 || !shown(c)) continue
+      const J = c.P.nodes[nextOpen(c)], to = J && (J.sL ?? J.sIn) - c.s
+      if (J && to >= 0 && to < c.v * c.v / (2 * DEC) + 1) { if (!committed.has(J.node)) committed.set(J.node, []); committed.get(J.node).push([c, J]) }
+    }
+    // roads closed or opened: a car whose tour runs on to a closed road turns off another way (from a straight stretch,
+    // not in a junction; one already on a closed road fades out, below)
+    for (const c of cars) {
+      if (c.cgen === closed.gen || !c.P || c.wait > 0) continue
+      const P = c.P, k = P.index(c.s), id = P.rid[k]
+      let ahead = false
+      for (let i = k; i < P.n && !ahead; i++) ahead = closed.has(P.rid[i])
+      if (!ahead || closed.has(id)) { c.cgen = closed.gen; continue }
+      if (P.nodes.some(J => c.s > J.sIn - 2 && c.s < J.sOut + 2)) continue
+      const R = L.net.graph.roads[id], q = R && L.net.project(id, c.x, c.z)
+      if (!q || q.d > 3) continue
+      const t = [R.line[q.i + 1][0] - R.line[q.i][0], R.line[q.i + 1][1] - R.line[q.i][1]]
+      const N = TR.from(id, R.s[q.i] + q.u * Math.hypot(...t), t[0] * c.hx + t[1] * c.hz > 0 ? 1 : -1, r)
+      if (N) { release(c); c.P = N; c.s = 0; c.ni = 0 }
+      c.cgen = closed.gen
+    }
+    // the way ahead of each car, a point every unit
+    for (const c of cars) {
+      if (!c.P || c.wait > 0) continue
+      c.ahead ??= new Float32Array(AHEAD * 3 + 3)
+      for (let k = 0; k <= AHEAD; k++) { c.P.at(c.s + k, _q); c.ahead[k * 3] = _q[0]; c.ahead[k * 3 + 1] = _q[1]; c.ahead[k * 3 + 2] = _q[2] }
+    }
+    // then how fast each may go: as fast as the road allows, and no faster than lets it stop behind whatever is in its
+    // way ahead (another car on the stretch it is about to drive, unless coming the other way)
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i]
+      if (c.stuck || !c.P || c.wait > 0 || still) continue
+      let free = 1e9, by = -1
+      if (c.ghost > 0) c.ghost -= dt
+      else for (let j = 0; j < cars.length; j++) {
+        const o = cars[j]
+        if (j === i || !o.P || !shown(o) || o.wait > 0) continue
+        if (Math.abs(o.x - c.x) > AHEAD + 3 || Math.abs(o.z - c.z) > AHEAD + 3 || o.hx * c.hx + o.hz * c.hz < -.3) continue
+        // (on the same level: not on a bridge over the way, or under it)
+        let along = -1
+        for (let k = 1; k <= AHEAD; k++) {
+          const a = c.ahead, q = k * 3
+          if (Math.hypot(a[q] - o.x, a[q + 2] - o.z) < 1.6 && Math.abs(a[q + 1] - o.y) < 2) { along = k; break }
+        }
+        if (along < 0) continue
+        // two that would wait for each other (crossing paths): the one numbered first goes
+        if (o.by === i && j > i) continue
+        if (along - CAR_L < free) { free = along - CAR_L; by = j }
       }
+      const gs = gate && gateOn(c.P)
+      // held up by the blockade, or by a car that is (so nobody in the queue gives up and drives through: see held)
+      c.gated = by >= 0 && !!cars[by].gated
+      if (gs != null && c.s < gs - STOP + 1.5 && gs - STOP - c.s < free) { free = gs - STOP - c.s; by = -1; c.gated = true }
+      const jf = junction(c, free, dt)
+      if (jf < free) { free = jf; by = cars.length } // (waiting for the junction)
+      c.by = by
+      const k = c.P.index(c.s), want = Math.min(c.P.vcap[k] * c.vf, Math.sqrt(2 * DEC * .6 * Math.max(0, free - .8)), Math.max(0, free - .8) / .6)
+      c.v = clamp(want, c.v - DEC * dt, c.v + CAR_ACC * dt)
+      // held up this long by someone (or for a junction), not the blockade: drive on through (nobody waits for ever)
+      c.held = c.v < .3 && by >= 0 && !c.gated ? (c.held || 0) + dt : 0
+      if (c.held > 12) { c.ghost = 2; c.held = 0 }
     }
     cars.forEach((c, i) => {
       if (c.stuck) return
-      if (!c.hold) c.tc = still ? 0 : c.tcN
-      const L0 = c.path.len, s = sAt(c, c.tc)
-      poseOnPath(dummy, c.path, s, c.path.laneAt(s) * (c.dir > 0 ? 1 : -1), 2.6, c.dir)
-      const size = smooth(0, 8, s) * smooth(0, 8, L0 - s)
-      if (c.on !== (c.k < share) && (c.on === undefined || still || size < .15 || unseen?.(dummy.position))) c.on = c.k < share
-      dummy.scale.setScalar(c.on && !c.path.hidden ? size : 0)
+      if (!c.P) { dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); return }
+      // off the board: a new car comes on at an edge, as soon as there is room
+      if (c.wait > 0 && (c.wait -= dt) <= 0) {
+        const P = TR.fromEdge(c.kind, r), p = P?.at(0)
+        if (P && !crowded(p[0], p[2], 14, c)) { c.P = P; c.s = 0; c.ni = 0; c.v = P.vcap[0] * c.vf; c.x = p[0]; c.y = p[1]; c.z = p[2] }
+        else c.wait = .5
+      }
+      if (c.wait <= 0 && !still) {
+        c.s += c.v * dt
+        const P = c.P
+        if (P.next && c.s > P.len - 2) { release(c); c.P = TR.next(P, r); c.s -= P.len - 4; c.ni = 0 }
+        else if (!P.next && c.s >= P.len) { release(c); c.wait = .2 + r() * 1.5; c.fade = 0 }
+      }
+      // day and night: a car comes or goes where it is, if there is room for it there (and not in a junction)
+      const want = c.k < share
+      if (want !== c.on && (!want || still || (!crowded(c.x, c.z, 7, c) && !c.P.nodes.some(J => c.s > J.sIn - 3 && c.s < J.sOut + 3)))) c.on = want
+      c.fade = still ? +c.on : clamp(c.fade + (c.on ? dt : -dt) * 2.5, 0, 1)
+      if (c.wait > 0) c.fade = 0
+      const P = c.P, s = clamp(c.s, 0, P.len)
+      poseOnPath(dummy, P, s, 0, 2.6, 1)
+      c.x = dummy.position.x; c.y = dummy.position.y; c.z = dummy.position.z
+      const d = P.dir(s, 1.5); c.hx = d[0]; c.hz = d[1]
+      // a road closed under it (cut off: infra.cutRoad): the car fades out where it is, and a new one comes on at an edge
+      const ri = P.rid[P.index(s)]
+      if (c.wait <= 0 && closed.has(ri)) { c.gone = (c.gone || 0) + dt * 2.5; if (c.gone >= 1) { release(c); c.wait = .5 + r() * 2; c.gone = 0 } }
+      else c.gone = 0
+      const size = (c.wait > 0 ? 0 : c.fade * (1 - (c.gone || 0))) * (P.edgeIn ? smooth(0, 6, s) : 1) * (P.edgeOut ? smooth(0, 6, P.len - s) : 1)
+      dummy.scale.setScalar(size)
       // rattling along the unpaved Hax road
-      if (!hx.paved && c.path.id === 'car-r12') { const w = t + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
-      if (c.on) stuckAt(dummy, c)
+      if (!hx.paved && ri === 'r12' && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
+      if (size > 0) stuckAt(dummy, c)
       dummy.updateMatrix()
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix)
     })
@@ -941,16 +1116,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   return {
     all, trucks, buses, dumpers, hax, cruise, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
-    // night: 0 by day, 1 at night; it thins out the background traffic (unseen: see updateCars)
-    update(t, dt, still, blockedAt = null, night = 0, unseen = null) {
+    // night: 0 by day, 1 at night; it thins out the background traffic
+    update(t, dt, still, blockedAt = null, night = 0) {
       blocked = blockedAt; calm = still
       trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
-      updateCars(still ? 0 : t, lerp(1, .3, night), still, unseen); planeFleet.update(t, still)
+      updateCars(dt, lerp(1, .3, night), still); planeFleet.update(t, still)
     },
     // the E18 blockade: { x, z } while it stands, null when the road is open
     setGate(g) {
       if (g && gate && g.x === gate.x && g.z === gate.z) return
-      gate = g; gateS.clear()
+      gate = g; gateS.clear(); gateGen++
     },
     // a new game: everything drives again
     unstick() {

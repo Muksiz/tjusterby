@@ -152,23 +152,98 @@ function waterNormals() {
   return t
 }
 
+// ---------- water ----------
+// Shared by both boards: the clock that moves the ripples and foam, and the sky colour the water reflects at low
+// angles (index.js sets both every frame)
+export const waterTime = { value: 0 }
+export const waterSky = { value: new THREE.Color(0xcfe6ff) }
+const DEPTH_MAX = 12
+// The depth under the water sheet, from the terrain mesh's own heights (one texel per vertex, so the shore it gives
+// matches the mesh's), 0…DEPTH_MAX units in one byte. refresh(x0, z0, x1, z1) re-reads a part of it after the ground
+// moves (Hammars sinking).
+function depthMap(geo, nx, nz) {
+  const data = new Uint8Array(nx * nz), pos = geo.attributes.position
+  const tex = new THREE.DataTexture(data, nx, nz, THREE.RedFormat, THREE.UnsignedByteType)
+  tex.magFilter = tex.minFilter = THREE.LinearFilter
+  tex.unpackAlignment = 1 // one byte a texel: rows are not padded to 4
+  const refresh = (x0 = -Infinity, z0 = -Infinity, x1 = Infinity, z1 = Infinity) => {
+    const i0 = Math.max(0, Math.floor((x0 - BOARD.x0) / BW * (nx - 1))), i1 = Math.min(nx - 1, Math.ceil((x1 - BOARD.x0) / BW * (nx - 1)))
+    const j0 = Math.max(0, Math.floor((z0 - BOARD.z0) / BD * (nz - 1))), j1 = Math.min(nz - 1, Math.ceil((z1 - BOARD.z0) / BD * (nz - 1)))
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) data[j * nx + i] = clamp(-pos.getY(j * nx + i) / DEPTH_MAX, 0, 1) * 255
+    tex.needsUpdate = true
+  }
+  refresh()
+  return { tex, refresh }
+}
+// The water's shader, on top of MeshStandardMaterial: colour by depth (turquoise shallows, deep blue further out), a
+// soft edge where the depth runs out, wide enough that the terrain's triangles don't show along the shore, a band of foam along
+// it, two ripple layers sliding across each other, and the sky reflected at low angles (Fresnel). uIce (winter.js)
+// fades all of it into the material's own colour: the ice.
+function waterShader(mat, depth, nx, nz) {
+  const uIce = { value: 0 }
+  mat.userData.uIce = uIce
+  mat.customProgramCacheKey = () => 'water1'
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uDepth: { value: depth }, uWT: waterTime, uSky: waterSky, uIce })
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWaterW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWaterW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWaterW;
+uniform sampler2D uDepth;
+uniform float uWT, uIce;
+uniform vec3 uSky;
+float waterD, waterFoam;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec2 g = vec2((vWaterW.x - (${BOARD.x0.toFixed(2)})) / ${BW.toFixed(2)} * ${nx - 1}.0, (vWaterW.z - (${BOARD.z0.toFixed(2)})) / ${BD.toFixed(2)} * ${nz - 1}.0);
+  waterD = texture2D(uDepth, (g + .5) / vec2(${nx}.0, ${nz}.0)).r * ${DEPTH_MAX.toFixed(1)};
+  vec3 col = mix(vec3(.20, .60, .62), vec3(.12, .44, .57), smoothstep(.1, 1.6, waterD));
+  col = mix(col, vec3(.07, .27, .40), smoothstep(2.5, 9.0, waterD));
+  col = pow(col, vec3(2.2)); // written as sRGB, the shader works in linear
+  // foam: a broken band along the shore that breathes in and out
+  float n = texture2D(normalMap, vWaterW.xz * .021 + uWT * vec2(.004, .003)).r;
+  float band = smoothstep(1.0, .35, waterD) * smoothstep(.12, .35, waterD);
+  waterFoam = band * smoothstep(.5, .75, n + .2 * sin(uWT * 1.4 - waterD * 9.0)) * (1.0 - uIce);
+  col = mix(col, vec3(.95, .97, .96), waterFoam * .7);
+  diffuseColor.rgb = mix(col, diffuseColor.rgb, uIce);
+  float a = opacity * mix(.9, 1.0, smoothstep(.3, 3.0, waterD)) * smoothstep(.1, .9, waterD);
+  diffuseColor.a = mix(max(a, waterFoam * .7), opacity * smoothstep(.0, .15, waterD), uIce);
+}`)
+      .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
+        `vec3 mapN = normalize(texture2D( normalMap, vNormalMapUv + uWT * vec2(.011, .006) ).xyz * 2.0 - 1.0
+      + texture2D( normalMap, vNormalMapUv * 1.63 + uWT * vec2(-.008, .012) ).xyz * 2.0 - 1.0);`)
+      .replace('#include <opaque_fragment>', `{
+  float fr = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 5.0) * (1.0 - uIce) * smoothstep(.1, .9, waterD);
+  outgoingLight = mix(outgoingLight, uSky, fr * .35);
+  diffuseColor.a = mix(diffuseColor.a, 1.0, fr * .4);
+}
+#include <opaque_fragment>`)
+  }
+}
+
 export function buildTerrain(L, scene, extras, quality) {
   const groundCanvas = paintGround(L, extras)
   const groundTex = new THREE.CanvasTexture(groundCanvas)
   groundTex.colorSpace = THREE.SRGBColorSpace
   groundTex.anisotropy = 8
-  const terrain = new THREE.Mesh(terrainGeometry(L, quality.low ? 4 : 2.5), new THREE.MeshStandardMaterial({ map: groundTex, roughness: .96, metalness: 0 }))
+  const step = quality.low ? 4 : 2.5, nx = Math.round(BW / step) + 1, nz = Math.round(BD / step) + 1
+  const terrain = new THREE.Mesh(terrainGeometry(L, step), new THREE.MeshStandardMaterial({ map: groundTex, roughness: .96, metalness: 0 }))
   terrain.receiveShadow = true
   terrain.name = 'terrain'
   scene.add(terrain)
 
-  // water: one sheet at y = 0, land pokes through it
+  // water: one sheet at y = 0, land pokes through it (waterShader does the rest)
   const wn = waterNormals()
   wn.repeat.set(14, 11)
+  const depth = depthMap(terrain.geometry, nx, nz)
+  terrain.userData.refreshDepth = depth.refresh
   const water = new THREE.Mesh(new THREE.PlaneGeometry(BW, BD), new THREE.MeshStandardMaterial({
-    color: 0x2c86a0, roughness: .1, metalness: .05, transparent: true, opacity: .78,
-    normalMap: wn, normalScale: new THREE.Vector2(.35, .35), envMapIntensity: 1.2,
+    color: 0x2c86a0, roughness: .1, metalness: .05, transparent: true, opacity: .87,
+    normalMap: wn, normalScale: new THREE.Vector2(.3, .3), envMapIntensity: 1.2,
   }))
+  waterShader(water.material, depth.tex, nx, nz)
   water.rotation.x = -Math.PI / 2
   water.position.set(BOARD.x0 + BW / 2, 0, BOARD.z0 + BD / 2)
   water.receiveShadow = true
