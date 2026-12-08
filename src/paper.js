@@ -96,6 +96,7 @@ const FLAGS = {
   lfest: ['Kräftskiva på Lovisa torg', 'Hökungen bjöd hela Lovisa på kräftor och snaps på torget. Snapsvisorna hördes ända till Valkom, där de för en gångs skull dränkte lukten. ”Han är inte så dum ändå”, säger en Lovisabo med hatt.'],
   kravall: ['Kravaller i Lovisa', 'Lovisaborna samlades på torget med facklor och plakat mot kärnkraftverket och sophamnen. Polisen räknade till trehundra. En man vid namn Albert sågs vid stängslet till Hästholmen med en verktygslåda.'],
   klag: ['Lovisaborna klagar på soporna', 'Från sophamnen i Valkom kommer lukt, måsar och råttor, och ingen svarar när man ringer och klagar. ”Jag har ringt varje dag”, skriver en läsare. ”Nu skriver jag till er i stället.”'],
+  ville: ['Tjusterbybo på styrelsemöte i Gupittaa', 'En taxichaufför från Tjusterby har setts i Gupittaa med en portfölj under armen. ”Jag hälsade bara på några gamla vänner i styrelsen”, säger Ville, 61. Vilken styrelse vill han inte säga. Portföljen var tom när han åkte hem.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
   flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup. Gammelbacka, tvåhundra meter bort, har torra fötter. Googol säger att det inte har något med datacentren att göra.'],
