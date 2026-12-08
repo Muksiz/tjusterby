@@ -415,6 +415,22 @@ export function buildRoads(L, scene) {
       if (r.id === 'r12') { haxPaved.push(m); m.visible = false }
       m.receiveShadow = true
       group.add(m)
+      // a concrete skirt down each edge to the ground wherever the road stands a little above it (at the foot of a
+      // bridge's ramp, between its deck and the ground): no gap shows under the asphalt's edge. Never more than a deck's
+      // depth: higher, the bridge's own deck, piers and abutments take over
+      for (const side of [0, 1]) {
+        const pos = [], idx = []
+        rows.forEach((row, i) => {
+          // (only where a gap would show: the ground lies a little under every road's edge anyway)
+          const [x, y, z] = row[side], h = L.height(x, z), g = y - h > .7 ? h - .4 : y - .02
+          pos.push(x, y - .02, z, x, Math.max(Math.min(g, y - .02), y - 1.5), z)
+          if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+        })
+        const g = new THREE.BufferGeometry()
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
+        const sk = new THREE.Mesh(g, bridgeMat); sk.receiveShadow = true
+        group.add(sk)
+      }
       // (the Kullo ramps always run on an embankment: no bridge)
       if (r.kind !== 'ramp') bridges(L, S, r.w / 2, group, r.id)
       // the lines, broken where the network says (junction mouths, merge lanes)

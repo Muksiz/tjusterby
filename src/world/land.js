@@ -418,7 +418,8 @@ export function buildLand(M = MAIN) {
         // (over the ground as it is built up beside a road that climbs over the railway: see height())
         // (no embankments now: a road's bridge over another rests on abutments at its ends instead, infra.js)
         const emb = false
-        const up = !emb && y - base(x, z) - lift(x, z) * smooth(6.5, 9.5, railD(x, z)) > 2.6
+        // (nor does the ground follow a road's climb to its bridge over another: its abutments stand on flat ground)
+        const up = overRoad(x, z, r.id) > .05 || y - base(x, z) - lift(x, z) * smooth(6.5, 9.5, railD(x, z)) > 2.6
         const ci = Math.round((x - X0) / G), cj = Math.round((z - Z0) / G)
         for (let j = Math.max(0, cj - rc); j <= Math.min(GZ - 1, cj + rc); j++) for (let i = Math.max(0, ci - rc); i <= Math.min(GX - 1, ci + rc); i++) {
           const e = Math.hypot(X0 + i * G - x, Z0 + j * G - z) - r.w / 2, k = j * GX + i
@@ -539,8 +540,7 @@ export function buildLand(M = MAIN) {
     if (T) {
       const flat = 1 - smooth(2.5, 10, T[1]), target = T[0] - .28
       if (h > target) h = lerp(h, target, flat)
-      // (not built up beside a bridge: its abutments stand on flat ground)
-      else if (!D || D[1] > 10) {
+      else {
         const low = 1 - smooth(2.4, 3.4, target - h), emb = T[2] > .01 ? T[2] * embKeep(x, z) : 0
         h = lerp(h, target, flat * smooth(6, 12, rd) * smooth(1, 6, sd) * smooth(6.5, 9.5, rl) * Math.max(low, emb))
       }
@@ -550,7 +550,8 @@ export function buildLand(M = MAIN) {
     // through a lower road's edge under a viaduct or beside a higher road's embankment
     if (re < 7) h = Math.min(h, roadBank(x, z))
     // and flat under the bridges (deckAt)
-    if (D) h = Math.min(h, lerp(D[0] - .1, h, smooth(2, 7, D[1])))
+    // (but not under or beside a road on the ground there, a ramp leaving the bridge's road: that ground stays as laid)
+    if (D) h = Math.min(h, lerp(D[0] - .1, h, Math.max(smooth(2, 7, D[1]), T ? 1 - smooth(3, 7, T[1]) : 0)))
     return h
   }
   const isWater = (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6
