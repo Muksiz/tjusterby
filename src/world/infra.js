@@ -175,7 +175,8 @@ function bridges(L, S, half, group, id) {
       const piers = []
       for (let k = 0; k < run.length; k += 8) {
         const p = run[k], g = L.height(p.x, p.z), hgt = p.y - 1.3 - g
-        if (hgt < 2 || (id && pierInTheWay(L, p, half, id))) continue
+        // (none under a road's bridge over another, the Sköldvik road's over the E18 at Kullo: a ramp loops under it)
+        if (hgt < 2 || (id && pierInTheWay(L, p, half, id)) || (id && L.map.roadOver?.some(o => o.id === id))) continue
         piers.push({ x: p.x, y: g - 1, z: p.z, ry: Math.atan2(p.rx, p.rz), sx: 1.6, sy: hgt + 1, sz: half * 2 * .8 })
       }
       // the railway's bridges over a road at Gammelbacka and Vårberga (L.map.railEndPiers) rest on their two end piers
@@ -231,6 +232,18 @@ export function buildRoads(L, scene) {
         group.add(st); haxMeshes.push(st)
       }
       const m = new THREE.Mesh(extrude(S, [[-r.w / 2, 0], [r.w / 2, 0]], r.kind === 'e18' ? 40 : 24, rise), mats[r.kind] || mats.road)
+      // a Kullo ramp narrows away to nothing alongside the E18 (wf: its width as a share), its edge on the E18's staying put
+      if (r.wf && S.length === r.wf.length) {
+        const P = m.geometry.attributes.position
+        S.forEach((p, i) => {
+          const f = r.wf[i]
+          if (f >= 1) return
+          const a = [P.getX(2 * i), P.getZ(2 * i)], b = [P.getX(2 * i + 1), P.getZ(2 * i + 1)]
+          const [keep, move] = dLine(...a, L.e18Line) < dLine(...b, L.e18Line) ? [2 * i, 2 * i + 1] : [2 * i + 1, 2 * i]
+          P.setX(move, lerp(P.getX(keep), P.getX(move), f)); P.setZ(move, lerp(P.getZ(keep), P.getZ(move), f))
+        })
+        P.needsUpdate = true
+      }
       if (r.id === 'r12') { haxPaved.push(m); m.visible = false }
       m.receiveShadow = true
       group.add(m)

@@ -810,14 +810,14 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   // (they go under with the rest of Hammars: flood.js sinks them, see world/index.js)
   const bar = new THREE.Group(), barScreen = new THREE.Group()
   {
-    // a low timber house with a flat roof, a door and two warm windows, and BAR in red neon above the door
+    // a low timber house with a flat roof, a door and two warm windows, and SEO in red neon above the door
     bar.add(mesh(merge([
       part(box(10, 4.2, 7.5), 0x5a3a2a, { y: -.6 }), part(box(10.6, .5, 8.1), 0x2b2b2b, { y: 3.6 }),
       part(box(1.4, 2.4, .2), 0x2b1a10, { z: 3.8 }), part(box(2.4, .3, 1.4), 0x7a5a3a, { z: 4.4, y: -.1 }),
       part(box(.12, 2.6, .12), 0x444444, { x: -1.6, y: 3.9, z: 3.2 }), part(box(.12, 2.6, .12), 0x444444, { x: 1.6, y: 3.9, z: 3.2 }),
     ])))
     for (const x of [-3, 3]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), MAT.glass); w.position.set(x, 1.8, 3.77); bar.add(w) }
-    const sign = signMesh('BAR', 4.4, 1.6, { w: 256, h: 96, bg: '#1b1214', fg: '#ff3b4e', font: '900 72px Rubik, sans-serif', border: '#ff3b4e', double: true })
+    const sign = signMesh('SEO', 4.4, 1.6, { w: 256, h: 96, bg: '#1b1214', fg: '#ff3b4e', font: '900 72px Rubik, sans-serif', border: '#ff3b4e', double: true })
     sign.position.set(0, 5.6, 3.25); bar.add(sign)
     const [x, z] = SITES.bar, [fx, fz] = SITES.barFace
     at(bar, x, z, Math.atan2(fx - x, fz - z), .1)

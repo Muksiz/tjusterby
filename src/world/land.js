@@ -72,7 +72,7 @@ export const MAIN = {
   // its bridges over the road at Gammelbacka (r7) and at Vårberga (r3): piers at their two ends only
   railEndPiers: [[532, 201], [649, 162]],
   // the Sköldvik road crosses the E18 at Kullo on a bridge, the E18 on the ground (see the interchange)
-  roadOver: [{ id: 'r2', under: 'e18', h: 6, r0: 12, r1: 26 }],
+  roadOver: [{ id: 'r2', under: 'e18', h: 5.5, r0: 11.5, r1: 21 }],
   // the roads that would cross over Östbanan (none: it goes over every road on a viaduct of its own, by Ölstens over
   // the E18, its bridge over the old Helsinki road, the old road, Svartsån and the 1541 in one)
   railUnder: [],
@@ -573,14 +573,15 @@ export function buildLand(M = MAIN) {
 
   // ---------- the Kullo interchange: four ramps between the Sköldvik road and the E18 ----------
   // The E18 runs on the ground and the Sköldvik road crosses it on a bridge (roadOver). The ramps follow lines traced
-  // from a sketch (M.interchange, KULLO_RAMPS in data.js), for right-hand traffic: ramp1 on to the E18 towards Borgå
-  // and ramp2 off it from Helsingfors on the depot side, ramp4 on to it towards Helsingfors on the far side, and ramp3
-  // off it from Borgå, which runs along the E18 under the bridge and loops round to leave the Sköldvik road where
-  // ramp4 does. Each runs from the road's edge (a T junction) to the E18's outer lane, as a merge (or exit) lane
-  // alongside it; its height goes from the road's to the E18's over its first `climb` units.
-  const ramps = [], rampEnd = 3.2 // the merge lane ends over the E18's outer lane, its edge on the road's edge
+  // from the real one (M.interchange, KULLO_RAMPS in data.js), for right-hand traffic: ramp1 on to the E18 towards
+  // Borgå and ramp2 off it from Helsingfors on the depot side, ramp4 on to it towards Helsingfors on the far side, and
+  // ramp3 off it from Borgå, which runs along the E18 under the bridge and loops round to the Sköldvik road just short
+  // of where ramp4 leaves it. Each runs from the road's edge (a T junction) to the E18, alongside it with its inner edge
+  // on the E18's edge, and narrows away to nothing there (a merge lane: wf, its width as a share, per point)
+  const ramps = [], TAPER = 26
+  const e18W = roads.find(r => r.kind === 'e18')?.w ?? 11, rampEnd = e18W / 2 // where a truck leaves a ramp, from the E18's middle
   if (M.interchange) {
-    const r2 = roads.find(r => r.id === 'r2'), e = roads.find(r => r.kind === 'e18'), K = M.interchange
+    const r2 = roads.find(r => r.id === 'r2'), e = roads.find(r => r.kind === 'e18'), K = M.interchange, RW = 4.6
     const nearOn = (line, p) => {
       let best = null
       for (let i = 1; i < line.length; i++) {
@@ -591,48 +592,56 @@ export function buildLand(M = MAIN) {
       return best
     }
     const len = P => P.reduce((s, p, i) => i ? s + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0)
-    // the end at the road: where the traced line leaves r2's edge, square off it
-    const atRoad = P => {
+    // the end at the road: where the traced line leaves r2's edge, square off it (away: points this near r2 left out)
+    const atRoad = (P, away = r2.w / 2 + 3) => {
       const A = nearOn(r2.line, P[0]), side = Math.sign((P[3][0] - A.q[0]) * A.n[0] + (P[3][1] - A.q[1]) * A.n[1]) || 1
       const E = [A.q[0] + A.n[0] * side * r2.w / 2, A.q[1] + A.n[1] * side * r2.w / 2]
-      return { A, side, E, rest: P.filter(p => nearOn(r2.line, p).d > r2.w / 2 + 3) }
+      return { A, side, E, rest: P.filter((p, i) => i > 0 && nearOn(r2.line, p).d > away) }
     }
-    // the end at the E18: alongside it outside its edge, in to the outer lane over the last 30 units
+    // the end at the E18: drawn in to run alongside it, its inner edge on the E18's edge, narrowing over the last TAPER
+    // units to nothing (its middle moving in with its inner edge staying put); every 1.5 units for a smooth taper
     const toLane = P => {
-      const total = len(P), out = []
+      const D = []
+      P.forEach((p, i) => { if (i) { const q = P[i - 1], n = Math.max(1, Math.round(Math.hypot(p[0] - q[0], p[1] - q[1]) / 1.5)); for (let k = 1; k < n; k++) D.push([lerp(q[0], p[0], k / n), lerp(q[1], p[1], k / n)]) } D.push(p) })
+      const total = len(D), out = [], wf = []
       let s = 0
-      P.forEach((p, i) => {
-        if (i) s += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1])
+      D.forEach((p, i) => {
+        if (i) s += Math.hypot(p[0] - D[i - 1][0], p[1] - D[i - 1][1])
         const N = nearOn(e18Line, p), side = Math.sign((p[0] - N.q[0]) * N.n[0] + (p[1] - N.q[1]) * N.n[1]) || 1
-        const min = i === P.length - 1 ? rampEnd : lerp(e.w / 2 + 2.4, rampEnd, smooth(total - 30, total, s))
-        out.push(N.d >= min && i < P.length - 1 ? p : [N.q[0] + N.n[0] * side * min, N.q[1] + N.n[1] * side * min])
+        const f = 1 - smooth(total - TAPER, total, s), along = e.w / 2 + RW / 2 * f
+        // pulled in on to the line alongside over the 12 units before the taper, and kept there
+        const d = lerp(Math.max(N.d, along), along, smooth(total - TAPER - 12, total - TAPER, s))
+        out.push([N.q[0] + N.n[0] * side * d, N.q[1] + N.n[1] * side * d]); wf.push(f)
       })
-      return out
+      return Object.assign(out, { wf })
     }
-    const make = (id, line, A, side, on, climb) => {
-      const s = [0]
+    const make = (id, E, run, A, side, on, climb) => {
+      const line = [E, ...run], wf = [1, ...run.wf], s = [0]
       for (let k = 1; k < line.length; k++) s.push(s[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]))
       const B = line.at(-1)
-      const r = { id, kind: 'ramp', w: 4.6, line, s, A: A.q, B, on, climb, y0: roadY(A.q[0], A.q[1], 'r2'), y1: roadY(B[0], B[1], 'e18') }
+      const r = { id, kind: 'ramp', w: RW, line, wf, s, A: A.q, B, on, climb, y0: roadY(A.q[0], A.q[1], 'r2') }
       if (!junctions.some(j => Math.hypot(j.x - A.q[0], j.z - A.q[1]) < 1 && j.branches.some(b => b.side === side)))
-        junctions.push({ x: A.q[0], z: A.q[1], tw: r2.w, thr: ['r2'], branches: [{ x: A.q[0], z: A.q[1], t: A.t, n: A.n, side, id: 'r2', w: 4.6 }] })
+        junctions.push({ x: A.q[0], z: A.q[1], tw: r2.w, thr: ['r2'], branches: [{ x: A.q[0], z: A.q[1], t: A.t, n: A.n, side, id: 'r2', w: RW }] })
       ramps.push(r); roads.push(r)
       stamp(roadF, dense(line), 30, r.w / 2)
       return r
     }
-    // ramp1, ramp2, ramp4: road end, the traced line, the merge lane
-    for (const id of ['ramp1', 'ramp2', 'ramp4']) {
-      const { A, side, E, rest } = atRoad(K[id])
-      make(id, [E, ...toLane(rest)], A, side, id !== 'ramp2', 12)
+    // each: road end, the traced line, the merge lane; ramp3 passes under the bridge, where its points near the
+    // Sköldvik road are left out (its line runs straight on under the deck)
+    for (const id of ['ramp1', 'ramp2', 'ramp4', 'ramp3']) {
+      const { A, side, E, rest } = atRoad(K[id], id === 'ramp3' ? 6 : r2.w / 2 + 3)
+      make(id, E, toLane(rest), A, side, id !== 'ramp2' && id !== 'ramp3', 12)
     }
-    // ramp3: along ramp4 to where the loop leaves it (its first point), round the loop, under the bridge and along the
-    // E18 (the points close to the Sköldvik road left out: under its bridge the line runs straight on)
-    {
-      const r4 = ramps.find(r => r.id === 'ramp4'), k = r4.line.reduce((b, p, i) => Math.hypot(p[0] - K.ramp3[0][0], p[1] - K.ramp3[0][1]) < Math.hypot(r4.line[b][0] - K.ramp3[0][0], r4.line[b][1] - K.ramp3[0][1]) ? i : b, 0)
-      const run = toLane(K.ramp3.slice(1).filter(p => nearOn(r2.line, p).d > 6))
-      const A = nearOn(r2.line, r4.line[0])
-      make('ramp3', [...r4.line.slice(0, k + 1), ...run], A, Math.sign((r4.line[2][0] - A.q[0]) * A.n[0] + (r4.line[2][1] - A.q[1]) * A.n[1]) || 1, false, 12)
+  }
+  // the E18's surface beside (x, z): its middle's height, or higher where it is lifted to the ground at its edge
+  const e18Top = (x, z) => {
+    let bq = e18Line[0], bd = 1e9
+    for (let i = 1; i < e18Line.length; i++) {
+      const a = e18Line[i - 1], b = e18Line[i], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+      const q = [a[0] + dx * t, a[1] + dz * t], d = (x - q[0]) ** 2 + (z - q[1]) ** 2
+      if (d < bd) { bd = d; bq = q }
     }
+    return Math.max(roadY(bq[0], bq[1], 'e18'), roadY(x, z, 'e18'))
   }
   function rampY(x, z, id) {
     const ramp = ramps.find(r => r.id === id)
@@ -640,7 +649,8 @@ export function buildLand(M = MAIN) {
     ramp.line.forEach((p, k) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; bi = k } })
     // from the Sköldvik road's height to the ground's over its first `climb` units, and level with the E18 alongside it
     const y = lerp(ramp.y0, roadY(x, z, 'e18'), smooth(0, Math.min(ramp.climb, ramp.s.at(-1)), ramp.s[bi]))
-    return lerp(y, roadY(x, z, 'e18'), 1 - smooth(7.5, 13, dLine(x, z, e18Line)))
+    const dl = dLine(x, z, e18Line)
+    return dl > 13 ? y : lerp(y, e18Top(x, z), 1 - smooth(8, 13, dl))
   }
   const railY = (x, z) => {
     const y = Math.max(base(x, z), .9) + .55 + railLift(x, z), t = tunnelAt(x, z)
