@@ -64,7 +64,12 @@ Three layers, with data flowing one way:
    change the shape of `S` freely, never write migrations, and never change the key. It loads
    the 3D world lazily with `import('./world/index.js')`, so three.js lives in its own chunk and the
    game still runs without WebGL. `src/sound.js` synthesises every sound with Web Audio: `sfx(name)` for
-   effects, `ambient(state, dt)` from the game loop. `worldState()` maps `S` to a
+   effects (effects bus), `ambient(state, dt)` from the game loop (ambience bus); `setVolume` sets master, effects and
+   ambience from the settings. The ambience is location aware: `world.hear(dc)` (`src/world/listen.js`, grids of sea,
+   forest, farmland and E18 sampled round the camera's target, data centres by distance) gives levels and pans, and
+   each bed only ever glides (`set`, `setTargetAtTime`), so never start, stop or jump a sound there. Single calls
+   (birds, gulls, owls, cars) play into a bed's bus so they fade with it. `window.__sound()` on the dev server shows
+   every bed's gain. `worldState()` maps `S` to a
    flat description of what the map should show and passes it to `world.sync()`; `tip()` holds the
    hover texts for map objects.
 3. **`src/world/`: the diorama.** `index.js` builds the scene and returns the API `main.js` uses
@@ -94,6 +99,13 @@ in `api.project`) in `src/world/`.
 ## Conventions
 
 - All player-facing text is Swedish. Places are real; people, newspapers and companies are invented.
+- Colour themes (Inställningar, the gear in the panel header): pine green (default), light and OLED, chosen with
+  `data-theme` on `<html>` (set early by an inline script in `index.html`, then by `setTheme` in `main.js`; saved in
+  `prefs.theme`). Panel and map-overlay colours in `style.css` go through the variables at the top (`--text`, `--gold`,
+  `--glass`, `rgb(var(--hi) / .07)` for faint washes, …), not hard-coded hex, so all three themes follow; the light theme
+  avoids pure white. `world.setTheme` sets the sky and table round the board (OLED hides the table).
+- Graphics quality (`prefs.quality`: auto, low, high): the world is built at the quality it had at load;
+  `world.setQuality` changes resolution and shadows at once, the rest waits for a reload. "Börja om" lives in the settings.
 - Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
 - Never commit to `main`: there are other developers now. Work on a feature branch and open a pull request.
 - Fonts are self-hosted via `@fontsource`; the build must make no external requests.

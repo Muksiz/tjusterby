@@ -15,7 +15,7 @@ import {
   contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul,
 } from './game.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
-import { sfx, ambient, setSound } from './sound.js'
+import { sfx, ambient, setSound, setVolume, bedLevels } from './sound.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -26,10 +26,16 @@ const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = Object.assign(newGame(), load() || {})
-const quality = matchMedia('(pointer: coarse)').matches || innerWidth < 820 ? 'low' : 'high'
-const prefs = Object.assign({ night: false, winter: false, sound: true }, (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
+const prefs = Object.assign({ night: false, winter: false, sound: true, theme: 'green', quality: 'auto', vol: { master: 100, sfx: 100, amb: 100 } },
+  (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
+// graphics quality: 'auto' guesses from the screen; the world is built at the quality it has at load
+const AUTO_Q = matchMedia('(pointer: coarse)').matches || innerWidth < 820 ? 'low' : 'high'
+const qualityOf = q => q === 'low' || q === 'high' ? q : AUTO_Q
+const quality = qualityOf(prefs.quality)
 setSound(prefs.sound)
+const setVols = () => setVolume({ master: prefs.vol.master / 100, sfx: prefs.vol.sfx / 100, amb: prefs.vol.amb / 100 })
+setVols()
 
 // ---------- formatting ----------
 const nf0 = new Intl.NumberFormat('sv-FI', { maximumFractionDigits: 0 })
@@ -501,14 +507,14 @@ async function boot() {
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
-    }, { reduceMotion: reduce, quality, night: prefs.night, winter: prefs.winter, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, onProgress: m => { $('#loadmsg').textContent = m } })
   } catch (err) {
     console.error(err)
     loader.classList.add('err')
     $('#loadmsg').textContent = '3D-kartan kunde inte startas (kräver WebGL). Spelet fungerar ändå i panelen.'
     return
   }
-  if (import.meta.env.DEV) window.__world = world
+  if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
   booted = true
   loader.hidden = true
@@ -635,15 +641,17 @@ $('#plug').addEventListener('click', () => {
   const b = $('#plug')
   b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope')
 })
-let armed = false
+let armed = false, armedT = 0
+const RESTART = 'Börja om från början'
+function disarm() { armed = false; clearTimeout(armedT); $('#restart').textContent = RESTART; $('#restart').classList.remove('armed') }
 $('#restart').addEventListener('click', () => {
   if (armed) return restart()
-  armed = true; $('#restart').textContent = 'Säker? Klicka igen'
-  setTimeout(() => { armed = false; $('#restart').textContent = 'Börja om' }, 2500)
+  armed = true; $('#restart').textContent = 'Säker? Klicka igen'; $('#restart').classList.add('armed')
+  armedT = setTimeout(disarm, 3000)
 })
 function restart() {
   S = newGame(); armed = false; armedFork = null; airState = null; endState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; warned = false; jailing = false
-  $('#restart').textContent = 'Börja om'; $('#ov').hidden = true; paperAt = null; paperDot()
+  disarm(); sheet.close(); $('#ov').hidden = true; paperAt = null; paperDot()
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
   afterChange()
   world?.home()
@@ -667,6 +675,50 @@ $('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePre
 $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
 $('#vsound').addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); setSound(prefs.sound); setTool() })
 setTool()
+
+// ---------- settings ----------
+// the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
+const THEMES = ['green', 'light', 'oled']
+function setTheme(t) {
+  prefs.theme = THEMES.includes(t) ? t : 'green'
+  if (prefs.theme === 'green') delete document.documentElement.dataset.theme
+  else document.documentElement.dataset.theme = prefs.theme
+  world?.setTheme(prefs.theme)
+}
+setTheme(prefs.theme)
+const sheet = $('#settings')
+function qualityNote() {
+  const q = qualityOf(prefs.quality), name = { low: 'låg', high: 'hög' }
+  $('#qnote').textContent = (prefs.quality === 'auto' ? `Automatisk väljer ${name[AUTO_Q]} på den här skärmen. ` : '')
+    + (world && q !== quality ? 'Upplösning och skuggor är redan ändrade. Terräng, snöfall och stjärnor byts när kartan laddas om.' : '')
+  $('#reload').hidden = !world || q === quality
+}
+function showVol(input) { input.nextElementSibling.value = `${input.value} %` }
+$('#vset').addEventListener('click', () => {
+  sheet.querySelector(`input[name=theme][value="${prefs.theme}"]`).checked = true
+  sheet.querySelector(`input[name=quality][value="${prefs.quality}"]`).checked = true
+  for (const k of ['master', 'sfx', 'amb']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
+  qualityNote(); disarm()
+  sheet.showModal()
+  sheet.querySelector('input[name=theme]:checked').focus()
+})
+sheet.addEventListener('change', e => {
+  const { name, value } = e.target
+  if (name === 'theme') setTheme(value)
+  if (name === 'quality') { prefs.quality = value; world?.setQuality(qualityOf(value)); qualityNote() }
+  savePrefs()
+})
+// volumes follow the slider as it moves, and are saved when it is let go (the change above)
+sheet.addEventListener('input', e => {
+  if (!(e.target.name in prefs.vol)) return
+  prefs.vol[e.target.name] = +e.target.value; showVol(e.target); setVols()
+})
+// the effects slider plays the till, so the player hears how loud effects are
+sheet.addEventListener('change', e => { if (e.target.name === 'sfx' || e.target.name === 'master') sfx('buy') })
+$('#reload').addEventListener('click', () => { save(); location.reload() })
+sheet.addEventListener('close', disarm)
+// a click on the dimmed page outside the box closes it
+sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close() })
 
 // ---------- the good ending ----------
 function win() {
@@ -840,7 +892,12 @@ let digging = S.susp >= SUSP_DIG
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000)
   last = now
-  ambient({ night: prefs.night, trains: S.route === 'ostbanan' && S.own.tag > 0, dc: S.route === 'googol' && !S.lost ? S.own.dc : 0, gem: S.gemOn && !S.lost }, dt)
+  // the soundscape follows the camera (world.hear); without the map there is only the wind
+  const scape = booted ? world.hear(S.route === 'googol' && !S.lost ? S.own.dc : 0) : null
+  ambient({
+    night: scape ? scape.night : +prefs.night, winter: scape ? scape.winter : +prefs.winter, scape,
+    trains: S.route === 'ostbanan' && S.own.tag > 0, gem: S.gemOn && !S.lost, gemK: S.gemOn && !S.lost ? gemPct(S) / 100 : 0,
+  }, dt)
   if (S.lost || S.jailed) { update(); return }
   // the reporter publishes the moment suspicion hits 100, before it has a chance to sink again
   const exposed = exposeDue(S)

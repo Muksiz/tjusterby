@@ -64,8 +64,12 @@ light up.
 On the map: drag to pan, right-drag to rotate, scroll to zoom, double-click to zoom in on a spot.
 Click silage bales to sell hay, click a vehicle to follow it, and look out for golden bales.
 The tool buttons reset the view, switch between day and night and summer and winter, and turn the sound
-on and off. All sound is synthesised in the browser (gulls, an owl at night, train horns, the data
-centres' hum, tractor horns, the cell door); nothing plays until the first click.
+on and off. The gear in the panel header opens the settings: colour theme (pine green, light or OLED),
+master, effects and ambience volume, graphics quality, and starting over. All sound is synthesised in
+the browser, and the ambience follows the camera: zoom in on the sea for waves and gulls, on a forest
+for birdsong (owls at night, crickets over the fields), on the E18 for passing cars, or on a data centre
+for its hum; from the whole-board view there is only wind. Every layer fades as the view moves. Nothing
+plays until the first click.
 
 The map is drawn from OpenStreetMap data (© OpenStreetMap contributors, ODbL), 44 board units per km:
 the real coastline and archipelago, lakes, rivers, farmland and main roads from
@@ -99,6 +103,7 @@ build makes no external requests.
 - `src/game.js` – the rules and all numbers (buildings, projects, the fork, GEM-1); no DOM, used by the simulator
 - `src/main.js` – UI: panel, clicker, news ticker, Borgåbladet, save/load, both endings; loads the 3D world lazily
 - `src/sound.js` – sound effects and ambience, synthesised with the Web Audio API (no audio files)
+- `src/world/listen.js` – what the camera hears: sea, forest, farmland, E18 and data centres round the view
 - `src/paper.js` – Borgåbladet: its copy, and how an edition is put together from what happened (no DOM)
 - `src/data.js` – map geography and labels (map units are world units: x east, y south): the hand-placed parts (Östbanan, the airport, labels, Jackarbyvägen, Kreppelby, the farms along Hindhårsvägen) and the road selection
 - `src/mapdata.js` – generated from OpenStreetMap by `scripts/osm-import.py`: coast, islands and lakes, farmland, the Borgå and Sköldvik areas, Borgå å and Svartsån, the main roads
