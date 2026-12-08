@@ -64,14 +64,14 @@ export function wallMat(kind) {
 export class Builder {
   constructor(L) { this.L = L; this.list = []; this.occ = [] }
   free(x, z, rad) { return !this.occ.some(([ox, oz, or]) => Math.hypot(ox - x, oz - z) < (or + rad) * .9) }
-  // the whole footprint, at most 3 units between the points tried, on dry land, clear of the rivers, Östbanan and the
+  // the whole footprint, at most 3 units between the points tried, inside the board, on dry land, clear of the rivers, Östbanan and the
   // roads (a unit off their edge; a road bending past a long block's corner would slip between fewer points)
   dry(x, z, w, d, a = 0) {
     const c = Math.cos(a), s = Math.sin(a), L = this.L, nu = Math.max(2, Math.ceil(w / 3)), nv = Math.max(2, Math.ceil(d / 3))
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
       const u = i / nu - .5, v = j / nv - .5
       const px = x + u * w * c + v * d * s, pz = z - u * w * s + v * d * c // as rotation.y = a turns it
-      if (L.isWater(px, pz) || L.sdf(px, pz) < 1.5 || L.riverD(px, pz) < 10 || L.height(px, pz) < .3 || L.railD(px, pz) < 6.5 || L.roadD(px, pz) < 1 || L.onHill(px, pz)) return false
+      if (px < BOARD.x0 + 3 || px > BOARD.x1 - 3 || pz < BOARD.z0 + 3 || pz > BOARD.z1 - 3 || L.isWater(px, pz) || L.sdf(px, pz) < 1.5 || L.riverD(px, pz) < 10 || L.height(px, pz) < .3 || L.railD(px, pz) < 6.5 || L.roadD(px, pz) < 1 || L.onHill(px, pz)) return false
     }
     return true
   }

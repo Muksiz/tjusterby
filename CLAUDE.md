@@ -54,7 +54,11 @@ Three layers, with data flowing one way:
      Tjusterby C, the double track, the airport stages and Googol's cooling water. The map shows them at `SITES.schakt`, in Box.
    - Dump trucks (`dumper`, Box Schakt): a project's `haul` is how many it needs, beside `dig` (`haulShort`). On the map
      they drive out from Box along r0, each trip to a random one of `infra.routes.dumpers` (Borgå, Tjusterby, Sköldvik),
-     and back (`roam` in `vehicles.js`, `vehicles.dumpers`). For `JOB_TIME` after a project with `haul` is bought every
+     and back (`roam` in `vehicles.js`, `vehicles.dumpers`). Home is the loading spot in Box Schakt's yard (`SCHAKT_YARD`,
+     `schaktAt` and `SCHAKT_A` in land.js; drawn by `schakt()` in sites.js, on its own pad): every path starts there and leaves
+     by the gate onto r0. One truck is loaded at a time (`LOADING`; the next waits `HOLD` inside the gate), by the loader, the
+     yard's first excavator, which swings a bucketful from the heap into its bed (`loader()`, `yard.update` driven by
+     `dumpers.loading()`). For `JOB_TIME` after a project with `haul` is bought every
      trip goes to its building site instead (`infra.routes.jobs`, `dumpers.job`, from `api.project`); a 'field' piece
      in `route` is a straight haul track off the roads, to the airport and the data centre. One of the first `JOK_BY` bought carries Jokerit's
      sticker (`S.jokIdx`, by purchase order; `JOK_STEP` chance, rising by as much with each bought without it; only one ever, `S.jokHad`); `jokeritStep` rolls Pedro's sabotage every `JOK_TRIP` s:
@@ -62,12 +66,16 @@ Three layers, with data flowing one way:
      anger down or mood up, and an extra edition (flag `jokerit`). On the map that truck burns where it is
      (`world.jokeritCrash` -> `dumpers.destroy`), and the remaining Jokerit trucks turn IFK when back at the yard.
      The stickers are badges drawn on a canvas (`badge` in `vehicles.js`) in the clubs' colours, not their real logos: keep it so.
-     The paint follows the sticker (`PAINT`): IFK's trucks blue, Jokerit's red with rust. The lorries (`lastbil`) are all tankers.
+     The paint follows the sticker (`PAINT`): IFK's trucks blue, Jokerit's red with rust. The lorries (`lastbil`) are all tankers. They park at Kullo åkeri, each in a bay of its own
+     on the lot east of the depot (`DEPOT_LOT`, `depotAt` and `DEPOT_A` in land.js; drawn in sites.js `depot()`, with its own
+     pad): in from the Sköldvik road up the rear aisle and forward into the bay, out by the front aisle (`routes.lastbil` and
+     `lastbilHem` are lists, a path per bay; `shuttle` takes lists, and `park` is how long each stands at home).
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
      drives out loaded, loops round at the end (`turn`), tips (`TIP`) and drives home empty to load up (`LOADING`). It slows on
      bends and keeps `GAP` behind the truck in front, and a route change mid-trip (`reroute`) turns it back to where the new
      path branches off (`prefix`): every path in `roam` starts at home.
-     Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) until
+     Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
+     the yard's bays (`infra.routes.yard`, one path per bay; from there they go home to load up before they set off) until
      `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there down its own road (r13)
      and park in a bay (`infra.routes.coffee`, one path per bay, `dumpers.mode`), and leave one at a time. The roads round
      there are lifted for the E18's crossing over Östbanan (`lift`), but not inside Biltema's pad (`nolift`), so r13 meets the car park level
@@ -177,6 +185,11 @@ point marked `.gap` is not drawn across). Every point of a road line has its hei
 at heights of their own); `L.roadY(x, z, id)` is a road's height there, `L.net.surfaceY` its surface across it too. `net.mouths`
 are the junctions' rounded corners and `net.breaks` where `infra.js` breaks the painted lines; `height()` in `land.js` cuts and
 fills the ground to the roads' surface. Keep junctions off bridges.
+Beside any road the ground climbs no steeper than 1 in 2 for the first few units (`bankY`, `roadBank` in `land.js`), so a higher
+road's bank never pokes through a lower road. infra.js trims the road meshes to the board (`trimToBoard`, `clipToBoard`): a road
+that leaves the board is carried level a little past the edge (`pastEdge`) and cut there, and the E18's guardrail posts stop at it.
+A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway).
+`Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
 roadnet.js: each leaves r2 on a stub at a T, ramp2 forking off ramp1's, and ends in a merge lane beside the E18; ramp3 loops

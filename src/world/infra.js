@@ -1,9 +1,9 @@
 // Roads, the E18, Östbanan (double track, built progressively), bridges, catenary, signs, routes.
 import * as THREE from 'three'
 import { AIR } from '../data.js'
-import { rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
+import { BOARD, rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
-import { SITES, DC_SPOTS } from './land.js'
+import { SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt } from './land.js'
 
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
 function samplesOf(line, yAt) {
@@ -260,6 +260,46 @@ function bridges(L, S, half, group, id) {
   }
 }
 
+// Cut what a group holds flush with the board's edge: each triangle that crosses it is clipped against the edge (every
+// attribute carried along), and those wholly outside go. A road meeting the edge at a slant no longer hangs out over
+// the frame. Only meshes drawn in the group's own frame, which is the world's: the roads, their bridges, rails, lines
+function trimToBoard(group) {
+  const { x0, x1, z0, z1 } = BOARD
+  const planes = [[0, 1, -x0], [0, -1, x1], [2, 1, -z0], [2, -1, z1]] // [axis, sign, offset]: inside where sign * v + offset >= 0
+  for (const m of group.children) {
+    if (!m.isMesh || m.isInstancedMesh || !m.position.equals(_zero) || m.rotation.x || m.rotation.y || m.rotation.z || m.scale.x !== 1) continue
+    const pos = m.geometry.attributes.position
+    if (!pos) continue
+    let any = false
+    for (let i = 0; i < pos.count && !any; i++) any = pos.getX(i) < x0 || pos.getX(i) > x1 || pos.getZ(i) < z0 || pos.getZ(i) > z1
+    if (!any) continue
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, names = Object.keys(g.attributes), A = names.map(n => g.attributes[n])
+    const out = names.map(() => [])
+    // a vertex: every attribute's values in a row, position first
+    const vert = i => A.map(a => Array.from({ length: a.itemSize }, (_, c) => a.array[i * a.itemSize + c]))
+    const mix = (a, b, f) => a.map((v, k) => v.map((x, c) => x + (b[k][c] - x) * f))
+    for (let t = 0; t < g.attributes.position.count; t += 3) {
+      let poly = [vert(t), vert(t + 1), vert(t + 2)]
+      for (const [ax, sg, off] of planes) {
+        const d = v => sg * v[0][ax] + off, next = []
+        for (let k = 0; k < poly.length; k++) {
+          const a = poly[k], b = poly[(k + 1) % poly.length], da = d(a), db = d(b)
+          if (da >= 0) next.push(a)
+          if ((da >= 0) !== (db >= 0)) next.push(mix(a, b, da / (da - db)))
+        }
+        poly = next
+        if (poly.length < 3) break
+      }
+      for (let k = 1; k + 1 < poly.length; k++) for (const v of [poly[0], poly[k], poly[k + 1]]) v.forEach((vals, n) => out[n].push(...vals))
+    }
+    const geo = new THREE.BufferGeometry()
+    names.forEach((n, k) => geo.setAttribute(n, new THREE.Float32BufferAttribute(out[k], A[k].itemSize)))
+    geo.computeBoundingSphere()
+    m.geometry = geo
+  }
+}
+const _zero = new THREE.Vector3()
+
 export function buildRoads(L, scene) {
   const group = new THREE.Group()
   const mats = { e18: roadMat('e18'), road: roadMat('road'), ramp: roadMat('ramp') }
@@ -291,7 +331,18 @@ export function buildRoads(L, scene) {
   const roadMeshes = {}
   for (const r of L.roads) {
     const n0 = group.children.length
-    const line = clipToBoard(r.line, .2)
+    // an end at the board's edge runs straight on past it, level, and trimToBoard cuts it flush with the edge
+    const base = clipToBoard(r.line, .2), line = [...base]
+    const pastEdge = (p, q) => {
+      if (Math.min(p[0] - BOARD.x0, BOARD.x1 - p[0], p[1] - BOARD.z0, BOARD.z1 - p[1]) > 1.5) return null
+      const d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, e = Object.assign([p[0] + (p[0] - q[0]) / d * (r.w + 4), p[1] + (p[1] - q[1]) / d * (r.w + 4)], { y: p.y })
+      return e
+    }
+    if (line.length > 2) {
+      const a = pastEdge(line[0], line[1]), b = pastEdge(line.at(-1), line.at(-2))
+      if (a) line.unshift(a)
+      if (b) line.push(b)
+    }
     // drawn in pieces: a point marked .gap (a road crossing at a T junction) ends one
     const runs = [[]]
     for (const p of line) { runs[runs.length - 1].push(p); if (p.gap) runs.push([]) }
@@ -354,7 +405,8 @@ export function buildRoads(L, scene) {
         const open = S.map(p => joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, r.id, 1.5) || nearRamp(L, p.x + p.rx * o, p.z + p.rz * o))
         for (let k = 0; k < S.length; k += 3) {
           const p = S[k]
-          if (!open[k]) posts.push({ x: p.x + p.rx * o, y: p.y - .3, z: p.z + p.rz * o, sx: .2, sy: 1.3, sz: .2 })
+          const x = p.x + p.rx * o, z = p.z + p.rz * o
+          if (!open[k] && x > BOARD.x0 + .2 && x < BOARD.x1 - .2 && z > BOARD.z0 + .2 && z < BOARD.z1 - .2) posts.push({ x, y: p.y - .3, z, sx: .2, sy: 1.3, sz: .2 })
         }
         for (const [k, j] of runsOf(0, S.length, k => !open[k])) {
           if (j - k > 1) group.add(new THREE.Mesh(extrude(S.slice(k, j), [[side * (r.w / 2 + .45), .7], [side * (r.w / 2 + .45), 1.05]], 10), railMat))
@@ -362,7 +414,7 @@ export function buildRoads(L, scene) {
       }
       group.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: .5, roughness: .4 }), posts, { shadow: false }))
     }
-    out[r.id] = line
+    out[r.id] = base
   }
   // junction mouths: the asphalt in the rounded corners (a little under the roads that meet there), with the edge
   // lines painted round them
@@ -397,6 +449,7 @@ export function buildRoads(L, scene) {
   group.add(white.mesh(), yellow.mesh(), ...Object.values(own).flatMap(o => [o.white.mesh(), o.yellow.mesh()]))
   // a road's own lines go with its meshes: hidden with it (showRoad), and sunk with it (Hammars' flood, meshesOf)
   for (const [id, o] of Object.entries(own)) if (id !== 'r12') (roadMeshes[id] ??= []).push(o.white.mesh(), o.yellow.mesh())
+  trimToBoard(group)
   scene.add(group)
 
   // where a road is cut off (Borgnäsvägen for the airport, the road into Hammars when it floods): traffic cones across
@@ -527,6 +580,7 @@ export function buildRoads(L, scene) {
     // each piece at its own road's height (the trucks climb the ramp onto the E18 viaduct at Kullo)
     const path = new Path(pts, null)
     for (let i = 0; i < pts.length; i++) path.y[i] = ids[i] === 'field' ? L.height(pts[i][0], pts[i][1]) + .1 : pts[i].y ?? L.roadY(pts[i][0], pts[i][1], ids[i])
+    // ('lot': on the asphalt of a car park, pts carry their y)
     path.lane = sm
     path.laneAt = s => sm[path.index(s)]
     path.ids = ids
@@ -549,14 +603,19 @@ export function buildRoads(L, scene) {
   // they leave the board where the E18 does, to the north-east, and come back on there (edgeOut / edgeIn: vehicles.js
   // shrinks them out of sight at the edge)
   const ne = out.e18[0]
+  // Kullo åkeri's lot (DEPOT_LOT): one way in and one way out for each bay, a tanker to a bay (vehicles.js shuttle). In
+  // from the Sköldvik road up the rear aisle and forward into the bay; out by the front aisle and the south one
+  const D = DEPOT_LOT, lotY = L.height(...SITES.depot) + .2
+  const lot = corners => ({ pts: corners.slice(1).flatMap((q, k) => track(depotAt(...corners[k]), depotAt(...q)).slice(k ? 1 : 0)).map(p => Object.assign(p, { y: lotY })) })
+  const lotIn = depotAt(D.rear, D.slab[3] + 7), lotOut = depotAt(D.out, D.slab[3] + 7), bx = (D.x[0] + D.x[1]) / 2
+  const bays = Array.from({ length: D.bays }, (_, i) => D.z0 - i * D.w)
+  const fromBay = bz => ['lot', lot([[bx, bz], [D.front, bz], [D.front, D.south], [D.out, D.south], [D.out, D.slab[3] + 2]]), null, 0]
+  const toBay = bz => ['lot', lot([[D.rear, D.slab[3] + 2], [D.rear, bz], [bx, bz]]), null, 0]
   if (R.ramp1 && R.ramp3) {
-    routes.lastbil = route([['r2', SITES.depot, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, ne, 4, RAMP_END]])
-    routes.lastbilHem = route([['e18', ne, R.ramp3.B, 4, null, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, SITES.depot, 1.3]])
-    routes.lastbilHem.e18 = true
-    routes.lastbilHem.edgeIn = true
-  } else routes.lastbil = route([['r2', SITES.depot, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), ne, 4]])
-  routes.lastbil.e18 = true
-  routes.lastbil.edgeOut = true
+    routes.lastbil = bays.map(bz => route([fromBay(bz), ['r2', lotOut, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, ne, 4, RAMP_END]]))
+    routes.lastbilHem = bays.map(bz => Object.assign(route([['e18', ne, R.ramp3.B, 4, null, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, lotIn, 1.3], toBay(bz)]), { e18: true, edgeIn: true }))
+  } else routes.lastbil = bays.map(bz => route([fromBay(bz), ['r2', lotOut, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), ne, 4]]))
+  for (const P of routes.lastbil) Object.assign(P, { e18: true, edgeOut: true })
   routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
   // dump trucks: out from Box Schakt along the old Helsingfors road (r0), each trip to one of these, and back
   const r0r2 = meet(out.r0, out.r2)
@@ -567,18 +626,39 @@ export function buildRoads(L, scene) {
     for (let k = 0; i + step >= 0 && i + step < P.length && k < d; i += step) k += Math.hypot(P[i + step][0] - P[i][0], P[i + step][1] - P[i][1])
     return P[i]
   }
-  routes.dumpers = {
-    borga: route([['r0', SITES.schakt, before('r0', SITES.schakt, SITES.busB, 30), 1.3]]),
-    tjusterby: route([['r0', SITES.schakt, r1Jn, 1.3], ['r1', r1Jn, before('r1', r1Jn, SITES.busA, 30), 1.3]]),
-    skoldvik: route([['r0', SITES.schakt, r0r2, 1.3], ['r2', r0r2, SITES.refSign, 1.3]]),
+  // every trip starts at the loading spot in Box Schakt's yard (SCHAKT_YARD): out through the gate onto r0. In the yard
+  // they drive on the gravel ('field' pieces with points of their own, a unit apart), in the middle at the loading spot
+  // and easing out to their lane by the gate, where the ones coming home queue
+  const Y = SCHAKT_YARD
+  const yardPts = corners => {
+    const pts = []
+    for (let k = 1; k < corners.length; k++) {
+      const [a, b] = [corners[k - 1], corners[k]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]))
+      for (let i = k > 1 ? 1 : 0; i <= n; i++) pts.push(schaktAt(lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)))
+    }
+    return pts
   }
+  const gate = (() => { const g = schaktAt(Y.gate, 34); return out.r0.reduce((b, p) => Math.hypot(p[0] - g[0], p[1] - g[1]) < Math.hypot(b[0] - g[0], b[1] - g[1]) ? p : b) })()
+  const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, 1.3, 0]
+  const fromYard = to => [yardOut, ['r0', gate, to, 1.3]]
+  routes.dumpers = {
+    borga: route(fromYard(before('r0', gate, SITES.busB, 30))),
+    tjusterby: route([...fromYard(r1Jn), ['r1', r1Jn, before('r1', r1Jn, SITES.busA, 30), 1.3]]),
+    skoldvik: route([...fromYard(r0r2), ['r2', r0r2, SITES.refSign, 1.3]]),
+  }
+  // the drivers' rest without coffee (dumpState 'tired'): each parks in a bay of its own in the yard
+  routes.yard = Array.from({ length: Y.bays }, (_, i) => {
+    const bz = Y.z0 - i * Y.w
+    return Object.assign(route([['field', { pts: yardPts([Y.home, [Y.home[0], Y.cross], [Y.aisle, Y.cross], [Y.aisle, bz], [Y.bayX, bz]].filter((p, k, a) => !k || Math.hypot(p[0] - a[k - 1][0], p[1] - a[k - 1][1]) > .5)) }, null, 0]]), { rest: true, yard: true })
+  })
+  routes.loadAt = schaktAt(...Y.home)
   // and after a big project is bought, to its building site for a while (vehicles.dumpers.job)
-  const toR1 = [['r0', SITES.schakt, r1Jn, 1.3]], r1r10 = meet(out.r1, out.r10)
+  const toR1 = fromYard(r1Jn), r1r10 = meet(out.r1, out.r10)
   const airAt = (p, off = [176, 87]) => route([...toR1, ['r1', r1Jn, r1r10, 1.3], ['r10', r1r10, off, 1.3], ['field', off, short(off, p, 14), 0]])
-  const tjC = route([['r0', SITES.schakt, SITES.dumpSite, 1.3]])
+  const tjC = route(fromYard(SITES.dumpSite))
   const dc = DC_SPOTS[0], dcOff = [368, 139]
   routes.jobs = {
-    p_ostbanan: route([['r0', SITES.schakt, [358, 241], 1.3]]),
+    p_ostbanan: route(fromYard([358, 241])),
     p_station: tjC, p_dubbel: tjC,
     p_air1: airAt([AIR.x, AIR.y]), p_air2: airAt([AIR.x, AIR.y]), p_air3: airAt([AIR.x, AIR.y - 58]), p_air4: airAt([AIR.x + 58, AIR.y - 64]),
     p_kylning: route([...toR1, ['r1', r1Jn, dcOff, 1.3], ['field', dcOff, short(dcOff, dc, 14), 0]]),
@@ -588,7 +668,7 @@ export function buildRoads(L, scene) {
   const r1r13 = meet(out.r1, out.r13), bilIn = out.r13.at(-1), [bilX, bilZ] = SITES.biltema
   routes.coffee = Array.from({ length: 10 }, (_, i) => {
     const bx = bilX - 12.6 + i * 3.2
-    return Object.assign(route([...toR1, ['r1', r1Jn, r1r13, 1.3], ['r13', r1r13, bilIn, 1.3], ['field', bilIn, [bx, bilZ + 15], 0], ['field', [bx, bilZ + 15], [bx, bilZ + 7], 0]]), { coffee: true })
+    return Object.assign(route([...toR1, ['r1', r1Jn, r1r13, 1.3], ['r13', r1r13, bilIn, 1.3], ['field', bilIn, [bx, bilZ + 15], 0], ['field', [bx, bilZ + 15], [bx, bilZ + 7], 0]]), { coffee: true, rest: true })
   })
   // the gravel run to Hax: from the start of Mäntsälävägen (r6) up to the Hax road and along it into Hax
   const r6r12 = meet(out.r6, out.r12)

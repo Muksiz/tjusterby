@@ -42,6 +42,29 @@ export const SITES = {
   // life), their goal ends towards and away from the road (footballA). Always there; people play on them on summer days
   football: [[425, 321.5], [414, 340.5]], footballMid: [419.5, 331], footballA: 1.05 + Math.PI / 2,
 }
+// Kullo åkeri's lot, east of the depot: sites.js draws it, infra.js parks each tanker in a bay of its own. In the
+// depot's frame (DEPOT_A, as the building is turned; depotAt gives the world point): `bays` drive-through bays side
+// by side down z, `w` apart from z0, nose east (x from x[0] to x[1]). A tanker comes in from the Sköldvik road up the
+// rear aisle (x = rear), pulls forward into its bay, and leaves by the front aisle (front), back along the south one
+// (z = south) and out at x = out. slab: the asphalt [x0, x1, z0, z1]
+export const DEPOT_A = -.4
+export const DEPOT_LOT = { bays: 14, w: 3.6, z0: 18.1, x: [19.5, 31.5], rear: 15.5, front: 35.5, south: 23.5, out: 20.5, slab: [12, 39.5, -31.5, 26.5] }
+export const depotAt = (lx, lz) => {
+  const [x, z] = SITES.depot, c = Math.cos(DEPOT_A), s = Math.sin(DEPOT_A)
+  return [x + lx * c + lz * s, z - lx * s + lz * c]
+}
+// Box Schakt's yard (sites.js schakt(), turned SCHAKT_A; schaktAt gives the world point), in its own frame: r0 runs along
+// z = 34. slab: the gravel [x0, x1, z0, z1]. The dump trucks' home is the loading spot (home), where the loader (at
+// `loader`, digging from the heap at `heap`) fills each one; they come in and out by the gate (x = gate) and queue
+// inside it. When the drivers have had enough (dumpState 'tired') each parks in a bay of its own on the east side: from
+// home along z = cross to the aisle (x = aisle), down it and nose east into the bay (to x = bayX), `bays` of them `w`
+// apart down z from z0
+export const SCHAKT_A = .5
+export const SCHAKT_YARD = { slab: [-17, 29.5, -13, 22.5], home: [2, 6], gate: 2, loader: [-7.5, 4], heap: [-13.5, 5], cross: 10.5, aisle: 14.5, bayX: 22.5, bays: 10, w: 3.3, z0: 19 }
+export const schaktAt = (lx, lz) => {
+  const [x, z] = SITES.schakt, c = Math.cos(SCHAKT_A), s = Math.sin(SCHAKT_A)
+  return [x + lx * c + lz * s, z - lx * s + lz * c]
+}
 const AR = -AIR.a * Math.PI / 180
 export const runwayLocal = (x, z) => {
   const c = Math.cos(AR), s = Math.sin(AR), dx = x - AIR.x, dz = z - AIR.y
@@ -97,8 +120,12 @@ export const MAIN = {
     [...SITES.bar, 8, 6], [...SITES.barScreen, 5, 4],
     ...DC_SPOTS.map(([x, z]) => [x, z, 22, 24]),
     ...['station', 'borgaSt', 'krepSt'].map(k => [...SITES[k], 16, 18, { station: true }]),
-    ...['depot', 'rink', 'party', 'swim', 'schakt'].map(k => [...SITES[k], 16, 18]),
+    ...['depot', 'rink', 'party', 'swim'].map(k => [...SITES[k], 16, 18]),
+    // Box Schakt's yard and its parking bays (SCHAKT_YARD), level with the yard's middle
+    [...schaktAt(6.2, 4.7), 27, 8, { at: SITES.schakt, keep: [24, 18.5, SCHAKT_A] }],
     [...SITES.strom, 9, 8],
+    // Kullo åkeri's lot, level with the depot (DEPOT_LOT)
+    [...depotAt(25.5, -2), 33, 10, { at: SITES.depot, keep: [14.5, 31, DEPOT_A] }],
     // Biltema's store and car park, 30 by 32, at the height of its middle, and its road (r13) level with it: the roads
     // round here are lifted for the E18's crossing over Östbanan to the south (lift), but not inside this pad
     [SITES.biltema[0], SITES.biltema[1] + 4, 21, 8, { at: SITES.biltema, nolift: true }],
@@ -377,7 +404,10 @@ export function buildLand(M = MAIN) {
   // where the bridge spans what it crosses.
   // capY: the lowest of the roads over the cell (each road's height at its point nearest the cell; bridges included): the
   // ground under a road's footprint stays below it whichever road is nearest (an arm running in beside a higher one)
-  const topE = field(1e9), topY = field(1e9), topEmb = field(0), capY = field(1e9)
+  // bankY: how high the ground may stand beside the roads: a road's surface plus half the distance out from its edge, for
+  // the first few units, whichever road it is (height(): the terrain's 2.5-unit triangles would otherwise run from a high
+  // bank, a higher road's embankment beside a lower road, across the lower road's edge above the asphalt)
+  const topE = field(1e9), topY = field(1e9), topEmb = field(0), capY = field(1e9), bankY = field(1e9)
   for (const r of roads) {
     const rad = r.w / 2 + 11, rc = Math.ceil(rad / G), l = r.line, near = new Map() // cell -> [distance, y] of this road's nearest point
     for (let s = 1; s < l.length; s++) {
@@ -393,6 +423,7 @@ export function buildLand(M = MAIN) {
           const e = Math.hypot(X0 + i * G - x, Z0 + j * G - z) - r.w / 2, k = j * GX + i
           if (e < 2 && !(near.get(k)?.[0] <= e)) near.set(k, [e, y])
           if (!up && e < rad - r.w / 2 && e < topE[k]) { topE[k] = e; topY[k] = y; topEmb[k] = emb ? 1 : 0 }
+          if (!up && e < 7) bankY[k] = Math.min(bankY[k], y - .28 + .5 * Math.max(0, e))
         }
       }
     }
@@ -423,6 +454,19 @@ export function buildLand(M = MAIN) {
       y += topY[k] * wk; e += topE[k] * wk; emb += topEmb[k] * wk; w += wk
     }
     return w ? [y / w, e / w, emb / w] : null
+  }
+  // the most the ground may stand beside the roads at (x, z) (bankY), interpolated between the cells that have it
+  const roadBank = (x, z) => {
+    const fx = (x - X0) / G, fz = (z - Z0) / G, i = Math.floor(fx), j = Math.floor(fz)
+    if (i < 0 || j < 0 || i >= GX - 1 || j >= GZ - 1) return 1e9
+    let y = 0, w = 0
+    for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const k = (j + dj) * GX + i + di
+      if (bankY[k] > 1e8) return 1e9
+      const wk = (di ? fx - i : 1 - fx + i) * (dj ? fz - j : 1 - fz + j) + 1e-4
+      y += bankY[k] * wk; w += wk
+    }
+    return y / w
   }
   // the lowest road over (x, z), interpolated between the cells that have one
   const roadCap = (x, z) => {
@@ -466,6 +510,9 @@ export function buildLand(M = MAIN) {
       }
     }
     if (re < 6) h = Math.min(h, roadCap(x, z) - .28)
+    // and beside any road the ground climbs no steeper than 1 in 2 for the first few units (bankY), so it never pokes up
+    // through a lower road's edge under a viaduct or beside a higher road's embankment
+    if (re < 7) h = Math.min(h, roadBank(x, z))
     return h
   }
   const isWater = (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6

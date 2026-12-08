@@ -320,10 +320,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
 
   // ----- road fleets that shuttle back and forth -----
   // back: a different way home (the trucks leave the E18 by an off-ramp); without it they drive back the same way
-  function shuttle(kind, path, make, { speed, dwell, wb, max }, back = null) {
-    const list = []
+  // path and back may be lists, one for each vehicle in turn (Kullo åkeri's tankers: a bay each). park: how long each
+  // stands at home (the start of path) before it sets off, if not dwell
+  function shuttle(kind, path, make, { speed, dwell, wb, max, park = dwell }, back = null) {
+    const list = [], paths = [].concat(path), backs = back ? [].concat(back) : null
     let lastT = null
-    const T = path.len / speed + dwell, T1 = back ? back.len / speed + dwell : T
     const A = .08
     const ease = u => u < A ? u * u / (2 * A) / (1 - A) : u > 1 - A ? 1 - (1 - u) ** 2 / (2 * A) / (1 - A) : (u - A / 2) / (1 - A)
     return {
@@ -331,18 +332,20 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       set(n) {
         n = Math.min(n, max)
         while (list.length < n) {
-          const i = list.length, obj = make(i)
+          const i = list.length, obj = make(i), P = paths[i % paths.length], B = backs?.[i % backs.length]
+          const T = P.len / speed + park, T1 = B ? B.len / speed + dwell : P.len / speed + dwell
           Object.assign(obj.userData, { kind, born: performance.now() / 1000 })
           root.add(obj); all.push(obj)
-          list.push({ obj, off: ((i * GOLD) % 1) * (T + T1), leg: -1 })
+          list.push({ obj, P, B, T, T1, off: ((i * GOLD) % 1) * (T + T1), leg: -1 })
         }
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
       },
       update(t, still) {
         const dt = Math.max(0, t - (lastT ?? t)); lastT = t
         const sAt = (v, tc) => {
-          const tau = still ? v.off : (tc + v.off) % (T + T1), leg = tau < T ? 0 : 1, tl = leg ? tau - T : tau, TL = leg ? T1 : T
-          const u = ease(clamp((tl - dwell) / (TL - dwell), 0, 1))
+          const { T, T1, P: path, B: back } = v, w = (T + T1) || 1
+          const tau = still ? v.off : (tc + v.off) % w, leg = tau < T ? 0 : 1, tl = leg ? tau - T : tau, TL = leg ? T1 : T, d = leg ? dwell : park
+          const u = ease(clamp((tl - d) / (TL - d), 0, 1))
           if (back) return leg ? { s: u * back.len, dir: 1, leg, P: back } : { s: u * path.len, dir: 1, leg, P: path }
           return { s: leg ? (1 - u) * path.len : u * path.len, dir: leg ? -1 : 1, leg, P: path }
         }
@@ -353,7 +356,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const tcN = catchUp(v.tc, t, dt), a = sAt(v, v.tc), b = sAt(v, tcN)
           items.push({ v, tcN, s: a.s, sN: a.P === b.P ? b.s : a.s, dir: a.dir, P: a.P, hold: false })
         }
-        if (gate && !still) for (const P of back ? [path, back] : [path]) queue(P, items.filter(it => it.P === P), 16, wb + 4)
+        if (gate && !still) for (const P of new Set(items.map(it => it.P))) queue(P, items.filter(it => it.P === P), 16, wb + 4)
         for (const it of items) {
           const v = it.v
           if (!it.hold) v.tc = it.tcN
@@ -373,13 +376,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // ----- a fleet that goes somewhere different every trip -----
   // paths: { name: Path } that all start at the same place (home). Each vehicle drives out along one, turns round at
   // the end (a loop over the verge), tips its load, drives back, loads up and picks another at random. It slows down near
-  // either end, on bends and behind another one. coffee: one path per parking bay at Biltema; in 'break' mode each
-  // drives there (turning back to where its way branches off if it must) and parks, and back to work afterwards.
-  // onHome(v): called each time one is home.
-  const TURN = 2.4, TIP = 3, LOADING = 1.6, GAP = 10
-  function roam(kind, paths, make, { speed, dwell, wb, max, onHome, coffee = [] }) {
+  // either end, on bends and behind another one. Home holds one at a time (loading): the next waits HOLD out until it is
+  // free. coffee: one path per parking bay at Biltema; in 'break' mode each drives there (turning back to where its way
+  // branches off if it must) and parks, and back to work afterwards. yard: likewise, bays at home, for 'tired' (without
+  // them they stop where they are); from those they go home to load up before they set off.
+  // onHome(v): called each time one is home. loading(): the one being loaded, { obj, f } (f: 0 to 1 through LOADING)
+  const TURN = 2.4, TIP = 3, LOADING = 3, GAP = 10, HOLD = 19
+  function roam(kind, paths, make, { speed, dwell, wb, max, onHome, coffee = [], yard = [] }) {
     const list = [], all_ = Object.values(paths)
-    let jobP = null, jobT = 0, mode = 'work'
+    let jobP = null, jobT = 0, mode = 'work', loading = null
+    const restFor = m => m === 'break' ? coffee : m === 'tired' ? yard : null
     const pick = () => jobP || all_[Math.floor(Math.random() * all_.length)]
     // how far two paths from home run together
     const shared = new Map()
@@ -414,15 +420,20 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       v.parked = false; v.wait = 0; v.pending = null
       if (v.tip) { v.tip = false; v.obj.userData.bed.rotation.z = 0 }
       if (v.s <= sh + .5) { if (v.dir > 0) v.P = Q; else turn(v, Q, v.s, 1) }
-      else { v.pending = Q; if (v.dir > 0) turn(v, v.P, v.s, -1, !!v.P.coffee) }
+      else { v.pending = Q; if (v.dir > 0) turn(v, v.P, v.s, -1, !!v.P.rest) }
     }
-    const bay = v => coffee.find(Q => !list.some(u => u !== v && (u.P === Q || u.pending === Q))) || coffee[0]
+    const bay = (v, R) => R.find(Q => !list.some(u => u !== v && (u.P === Q || u.pending === Q))) || R[0]
     return {
       kind, list,
+      loading: () => loading,
       // job(P, secs): every trip goes along P for that long (a building site), then back to random ones
       job(P, secs) { jobP = P; jobT = secs },
       // back to work: one at a time out of the car park, the bay nearest the road first
-      mode(m) { if (m === 'work' && mode === 'break') for (const v of list) v.leave = v.parked ? coffee.indexOf(v.P) * 2.5 : 0; mode = m },
+      mode(m) {
+        const R = restFor(mode)
+        if (m === 'work' && R) for (const v of list) v.leave = v.parked ? Math.max(0, R.indexOf(v.P)) * 2.5 : 0
+        mode = m
+      },
       set(n) {
         n = Math.min(n, max)
         while (list.length < n) {
@@ -440,17 +451,21 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           for (const v of list) if (v.P === done && v.dir > 0 && !v.turn && !v.parked && !v.stuck) reroute(v, pick())
         }
         const k = 1 - Math.exp(-dt * 10)
+        loading = null
         list.forEach(v => {
           if (v.stuck) return
           const o = v.obj, ud = o.userData
           const age = t - ud.born
           o.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
-          if (!still && mode !== 'tired') {
-            // where to: coffee in the break, back to work after it
+          const R = restFor(mode)
+          if (!still && !(mode === 'tired' && !yard.length)) {
+            // where to: coffee in the break (or a bay at home when tired), back to work after it
             if (!v.turn) {
-              if (mode === 'break' && !v.P.coffee && !v.pending?.coffee && coffee.length) reroute(v, bay(v))
-              else if (mode === 'work' && (v.P.coffee || v.pending?.coffee) && !((v.leave -= dt) > 0)) reroute(v, pick())
+              if (R?.length && !R.includes(v.P) && !R.includes(v.pending)) reroute(v, bay(v, R))
+              else if (mode === 'work' && (v.P.rest || v.pending?.rest) && !((v.leave -= dt) > 0)) reroute(v, pick())
             }
+            // at home and turning in to be loaded, or loading
+            if (v.s === 0 && v.dir > 0 && !v.tip && (v.turn || v.wait > 0)) loading = { obj: o, f: v.turn ? 0 : clamp(1 - v.wait / LOADING, 0, 1) }
             if (v.turn) { if ((v.turn.t += dt) >= TURN) v.turn = null }
             else if (v.wait > 0) {
               v.wait -= dt
@@ -463,7 +478,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                   if (!calm) emit.burst(bx, o.position.y + 1, bz, 14, { color: 0x9a8a6a, size: 1.6, grow: 3, life: 1.1, rise: 3, speed: 6, alpha: .85 })
                 }
                 if (v.wait <= 0) { v.tip = false; ud.bed.rotation.z = 0 }
-              } else if (v.wait < LOADING / 2) ud.load.visible = true
+              } else if (v.s === 0 && v.dir > 0 && v.wait < LOADING * .55) ud.load.visible = true
             } else if (!v.parked) {
               const P = v.P, ends = Math.min(v.s, P.len - v.s)
               // slower on bends: how much the road turns over the next 12 units
@@ -479,11 +494,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                 if (along > 0 && along < GAP + 8 && lat < 2.4 && Math.cos(u.obj.rotation.y - o.rotation.y) > .3) follow = Math.min(follow, clamp((along - GAP) / 8, 0, 1))
               }
               const hurry = mode === 'break' || P.coffee ? 1.8 : 1
-              v.s += v.dir * speed * hurry * dt * clamp(ends / 14, .3, 1) * clamp(1 - bend * .45, .4, 1) * follow
-              if (v.pending && v.dir < 0 && v.s <= prefix(P, v.pending)) { v.P = v.pending; v.pending = null; v.dir = 1 }
+              const ds = v.dir * speed * hurry * dt * clamp(ends / 14, .3, 1) * clamp(1 - bend * .45, .4, 1) * follow
+              // home is taken: wait HOLD out until it is free
+              const held = v.dir < 0 && v.s > HOLD - .01 && v.s + ds < HOLD && list.some(u => u !== v && !u.stuck && !u.parked && u.s < HOLD - 7)
+              v.s = held ? HOLD : v.s + ds
+              // (from a bay at home back to work: on home first, to load up)
+              if (v.pending && v.dir < 0 && !(P.yard && !v.pending.rest) && v.s <= prefix(P, v.pending)) { v.P = v.pending; v.pending = null; v.dir = 1 }
               else if (v.dir > 0 && v.s >= P.len) {
                 v.s = P.len
-                if (P.coffee) v.parked = true
+                if (P.rest) v.parked = true
                 else { hooks.onTrip(kind, o.position); turn(v, P, P.len, -1); v.wait = ud.load.visible ? TIP : dwell * .3; v.tip = ud.load.visible }
               } else if (v.dir < 0 && v.s <= 0) {
                 const Q = v.pending || pick(); v.pending = null
@@ -515,8 +534,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   const _d0 = [0, 0], _d1 = [0, 0]
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
-  const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {} })
-  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, wb: 7, max: 14 }, infra.routes.lastbilHem) : idle('lastbil')
+  const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {}, loading: () => null })
+  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, park: 14, wb: 7, max: 14 }, infra.routes.lastbilHem) : idle('lastbil')
   // Box Schakt's dump trucks. jok: which of them (by purchase order) carry Jokerit's sticker; once Jokerit is bankrupt
   // (bust) they keep it until they are next back at the yard. destroy(i): Pedro sabotages truck i: it leaves the fleet
   // at once (game.js has already taken it off the count, and moved the later ones up), burns where it stands for
@@ -524,7 +543,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   let jokBust = false
   const WRECK = 14, wrecks = []
   const dumpers = infra.routes.dumpers ? roam('dumper', infra.routes.dumpers, () => MODELS.dumper(), {
-    speed: 20, dwell: 5, wb: 6, max: 10, coffee: infra.routes.coffee,
+    speed: 20, dwell: 5, wb: 6, max: 10, coffee: infra.routes.coffee, yard: infra.routes.yard,
     // back at the yard: Jokerit's sticker comes off once the club is gone
     onHome(v) { if (jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
   }) : idle('dumper')
