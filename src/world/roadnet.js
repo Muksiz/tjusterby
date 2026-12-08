@@ -417,7 +417,7 @@ function ringArms(roads, rb) {
 function interchange(roads, junctions, X) {
   const r2 = roads.find(r => r.id === X.road), e = roads.find(r => r.kind === 'e18')
   if (!r2 || !e || !X.ramps) return []
-  const el = e.line, w = 4.6, TAPER = 30, ALONG = 14
+  const el = e.line, w = 4.6, TAPER = 22, ALONG = 8
   // the nearest point of a line: q, its distance, index k, tangent t and normal n there
   const near = (line, p) => {
     let best = null
@@ -451,7 +451,7 @@ function interchange(roads, junctions, X) {
     while (Pt.length > 4 && near(el, Pt[Pt.length - 1]).d < e.w / 2 + w / 2 + 1.5) Pt = Pt.slice(0, -1)
     const T0 = Pt[Pt.length - 1], NT = near(el, T0), kT = NT.k, kP = near(el, Pt[Pt.length - 3]).k, st = kT >= kP ? 1 : -1
     const sT = dot([T0[0] - NT.q[0], T0[1] - NT.q[1]], NT.n) >= 0 ? 1 : -1, run = []
-    for (let k = kT + st * 9, l = 0; k >= 0 && k < el.length && l < TAPER + ALONG; k += st) {
+    for (let k = kT + st * 5, l = 0; k >= 0 && k < el.length && l < TAPER + ALONG; k += st) {
       l += dist(el[k], el[k - st])
       run.push(add(el[k], right(dirAt(el, k)), sT * (e.w / 2 + w / 2)))
     }

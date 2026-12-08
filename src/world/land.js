@@ -79,9 +79,9 @@ export const MAIN = {
   railEndPiers: [[532, 201], [649, 162]],
   // hills of the map's own, [x, z, radius, height] (on top of the terrain's): Kokonbacken, between Östbanan and the
   // water south of Borgå
-  hills: [[610, 207, 24, 9]],
+  hills: [[612, 205, 30, 12]],
   // the Sköldvik road crosses the E18 at Kullo on a bridge, the E18 on the ground (see the interchange)
-  roadOver: [{ id: 'r2', under: 'e18', h: 5.5, r0: 11.5, r1: 21 }],
+  roadOver: [{ id: 'r2', under: 'e18', h: 5.5, r0: 11.5, r1: 20 }],
   // the roads that would cross over Östbanan (none: it goes over every road on a viaduct of its own, by Ölstens over
   // the E18, its bridge over the old Helsinki road, the old road, Svartsån and the 1541 in one)
   railUnder: [],
@@ -481,6 +481,8 @@ export function buildLand(M = MAIN) {
     const t = tunnelAt(x, z)
     return !!t && !inTunnel(t.s) && tunnelDrop(t.s) > .05 && t.d < cutW(t.s) + 3 + pad
   }
+  // on one of the map's hills (no houses there: towns.js)
+  const onHill = (x, z) => (M.hills ?? []).some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr)
   const nearSite = (x, z, pad = 0) => {
     if (airW(x, z) > .02 || inCutting(x, z, pad)) return true
     for (const p of pads) {
@@ -516,6 +518,6 @@ export function buildLand(M = MAIN) {
   return {
     map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, padW, airH, farm,
-    fields, inField, roads, railLine, tracks, riverLines, noise, signs, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,
+    fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,
   }
 }
