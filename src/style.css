@@ -176,7 +176,15 @@ h1,h2,p{margin:0}
 .spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(228,180,92,.25);border-top-color:var(--env);animation:spin 1s linear infinite}
 .loader.err .spin{display:none}
 @keyframes spin{to{transform:rotate(360deg)}}
-.news{position:absolute;z-index:2;left:14px;bottom:14px;margin:0;padding:10px 14px;list-style:none;max-width:min(460px,calc(100% - 28px));background:var(--glass-solid);border:1px solid rgb(var(--hi) / .12);border-radius:14px;display:grid;gap:3px}
+.newsbox{position:absolute;z-index:2;left:14px;bottom:14px}
+.newstab{position:relative;display:flex;align-items:center;gap:6px;font:600 13px/1 Rubik,sans-serif;color:var(--gtext);background:var(--glass-solid);border:1px solid rgb(var(--hi) / .12);border-radius:999px;padding:7px 12px 7px 10px;cursor:pointer}
+.newstab svg{width:16px;height:16px}
+/* hidden below the edge until the box is hovered, focused or opened (a tap on the tab) */
+.newsbox .news{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none;transition:transform .28s ease,opacity .2s ease}
+.newsbox:hover .news,.newsbox:focus-within .news,.newsbox.open .news{transform:none;opacity:1;pointer-events:auto}
+.newstab{transition:opacity .2s}
+.newsbox:hover .newstab,.newsbox:focus-within .newstab,.newsbox.open .newstab{opacity:0}
+.news{position:absolute;z-index:1;left:0;bottom:0;width:max-content;margin:0;padding:10px 14px;list-style:none;max-width:min(460px,calc(100vw - 40px));background:var(--glass-solid);border:1px solid rgb(var(--hi) / .12);border-radius:14px;display:grid;gap:3px}
 .news:empty{display:none}
 .news li{font-size:14px;color:var(--gtext)}
 .news li:first-child{color:var(--strong);font-weight:600;font-size:15px;animation:appear .4s ease-out}
@@ -272,7 +280,8 @@ body.gem .news li:first-child{font-size:14px}
   .game{display:flex;flex-direction:column-reverse;height:auto}
   .mapbox{position:sticky;top:0;height:42vh;min-height:250px;z-index:2;border-bottom:1px solid var(--line)}
   .panel{overflow:visible;border-right:0}
-  .news{left:8px;bottom:8px;padding:6px 10px}
+  .newsbox{left:8px;bottom:8px}
+  .news{padding:6px 10px}
   .news li:not(:first-child){display:none}
   .hint{display:none}
   .lb3.big{font-size:19px}

@@ -132,9 +132,21 @@ const FX = {
     noise({ type: 'lowpass', f: 2500, d: .08, vol: .3, t });[180, 461, 757, 1103, 1520].forEach((f, i) => tone(f, { t, d: 2.4 - i * .3, vol: .12 / (i + 1) }))
     noise({ f: 5000, q: 3, d: .03, vol: .1, t: t + 1.1 }); noise({ f: 4200, q: 3, d: .03, vol: .1, t: t + 1.25 })
   },
+  // the brass compass landing or hitting a wall: a knock and a ring, louder the harder (k, 0 to 1)
+  thunk(k = .5) {
+    const t = now(), v = .15 + .85 * k
+    tone(170, { t, to: 70, d: .12, vol: .35 * v }); noise({ type: 'lowpass', f: 900, d: .06, vol: .15 * v, t })
+    ;[1180, 2730, 4110].forEach((f, i) => tone(f * (.97 + Math.random() * .06), { t, d: .5 - i * .12, vol: .035 * v / (i + 1) }))
+  },
+  // the compass landing in the water: a plop and a spray, bigger the harder (k, 0 to 1)
+  splash(k = .5) {
+    const t = now(), v = .2 + .8 * k
+    tone(420, { t, to: 160, d: .12, vol: .18 * v }); noise({ type: 'lowpass', f: 1400, to: 400, d: .35 + .3 * k, vol: .22 * v, t })
+    noise({ f: 3800, q: .7, d: .25 + .3 * k, vol: .08 * v, t: t + .03 })
+  },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }
-export function sfx(name) { if (ready() && FX[name]) FX[name]() }
+export function sfx(name, ...args) { if (ready() && FX[name]) FX[name](...args) }
 
 // ---------- ambience ----------
 const rand = (a, b) => a + Math.random() * (b - a)

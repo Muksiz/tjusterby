@@ -7,6 +7,7 @@ import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
 import { buildLand, SITES, DC_SPOTS, TJ } from './land.js'
 import { buildListener } from './listen.js'
 import { buildTerrain } from './terrain.js'
+import { buildTabletop } from './tabletop.js'
 import { planTrees, buildTrees, buildBoats, buildGulls, wind } from './nature.js'
 import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
@@ -86,6 +87,9 @@ export async function createWorld(container, hooks, opts = {}) {
   await step()
   const terrain = buildTerrain(L, scene, { clusters: plan.clusters }, { low: quality === 'low' })
   const emit = buildParticles(scene)
+  // dice, play money, spare houses and the compass you can throw (tabletop.js)
+  const tabletop = buildTabletop(L, scene, { renderer, emit, top: terrain.top, table: terrain.tableY, low: quality === 'low', reduce })
+  tabletop.onHit = (k, kind) => hooks.onCompassHit?.(k, kind)
   progress('Planterar granskogen…')
   await step()
   buildTrees(L, plan, scene)
@@ -182,7 +186,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function setTheme(name) {
     const [d, n, k, tb] = THEMES[name] || THEMES.green
     C_DAY.set(d); C_NIGHT.set(n); C_DUSK.set(k)
-    terrain.table.visible = tb != null
+    terrain.table.visible = tabletop.props.visible = tb != null
     if (tb != null) terrain.table.material.color.set(tb)
   }
   setTheme(opts.theme)
@@ -302,8 +306,32 @@ export async function createWorld(container, hooks, opts = {}) {
     const hit = ray.intersectObject(terrain.terrain)[0]
     if (hit) { const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)); flyTo({ target: hit.point.toArray(), dist: Math.max(70, sph.radius * .45), phi: sph.phi, theta: sph.theta }, 1.2) }
   })
+  // the compass: grabbed before the map controls see the press (capture phase), dragged and thrown (tabletop.js)
+  let tossing = null
+  const tossRay = e => {
+    const r = el.getBoundingClientRect()
+    ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
+    ray.setFromCamera(ndc, camera)
+    return ray
+  }
+  container.addEventListener('pointerdown', e => {
+    if (e.target !== el || e.button !== 0 || tossing != null || !tabletop.grab(tossRay(e))) return
+    e.stopPropagation(); e.preventDefault()
+    tossing = e.pointerId; down = null
+    el.style.cursor = 'grabbing'; overlay.tip(null)
+  }, true)
+  addEventListener('pointermove', e => { if (e.pointerId === tossing) tabletop.drag(tossRay(e)) })
+  const letGo = e => { if (e.pointerId !== tossing) return; tossing = null; tabletop.release(); el.style.cursor = '' }
+  addEventListener('pointerup', letGo)
+  addEventListener('pointercancel', letGo)
   function updateHover() {
-    if (!mouse) return
+    if (!mouse || tossing != null) return
+    {
+      const r = el.getBoundingClientRect()
+      ndc.set((mouse.x - r.left) / r.width * 2 - 1, -(mouse.y - r.top) / r.height * 2 + 1)
+      ray.setFromCamera(ndc, camera)
+      if (tabletop.hit(ray)) { hover = 'kompass'; el.style.cursor = 'grab'; overlay.tip(hooks.tip?.('kompass') || null, mouse.x, mouse.y); return }
+    }
     const h = pick(mouse.x, mouse.y)
     const key = h ? h.kind + (h.index ?? '') + (h.obj?.id ?? '') : null
     el.style.cursor = h ? 'pointer' : ''
@@ -423,6 +451,8 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.update(wt, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night, unseen)
     bales.update(dt)
     terrain.update(t)
+    tabletop.setIce(winterK)
+    tabletop.update(t)
     towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3)
     sites.update(t, dt, night, reduce)
     if (!reduce && !frozen) { boats(wt, gem.stage != null ? inGem : null); gulls(wt) }
@@ -479,6 +509,9 @@ export async function createWorld(container, hooks, opts = {}) {
     stopFollow() { follow = null },
     setNight(on) { todTo = on ? NIGHT_T : DAY_T },
     setWinter(on) { winter.set(on) },
+    // where the compass is (for checking from the console)
+    compassAt: () => tabletop.object.position.toArray().map(v => +v.toFixed(1)),
+    dropCompass: (x, z) => tabletop.drop(x, z),
     setTheme,
     // graphics quality: resolution and shadows change now; terrain detail, snowfall and stars only on the next load
     setQuality(q) {

@@ -203,8 +203,20 @@ let newsAction = null
 const showNews = () => {
   $('#news').innerHTML = (S.news || []).map((n, i) => `<li>${n}${i === 0 && newsAction ? ` <button class="nbtn" type="button" id="newsgo">${newsAction.label}</button>` : ''}</li>`).join('')
 }
-const news = (t, action = null) => { newsAction = action; S.news = [t, ...(S.news || [])].slice(0, 4); showNews() }
+// the box stays tucked away until it is hovered (style.css); a dot on its tab says something new has come in
+const newsSeen = () => { $('#ndot').hidden = true }
+const news = (t, action = null) => {
+  newsAction = action; S.news = [t, ...(S.news || [])].slice(0, 4); showNews()
+  if (!$('#newsbox').matches(':hover, :focus-within, .open')) $('#ndot').hidden = false
+}
 $('#news').addEventListener('click', e => { if (e.target.id === 'newsgo' && newsAction) newsAction.fn() })
+$('#newsbox').addEventListener('pointerenter', newsSeen)
+$('#newsbox').addEventListener('focusin', newsSeen)
+// touch has no hover: a tap on the tab opens or closes it
+$('#newstab').addEventListener('click', () => {
+  const open = $('#newsbox').classList.toggle('open')
+  $('#newstab').setAttribute('aria-expanded', String(open)); newsSeen()
+})
 
 // ---------- panel ----------
 // a project's effect on the villagers' anger before the election, on the council's mood after it
@@ -468,7 +480,7 @@ function tripText(k) {
 }
 function tip(kind, h) {
   const own = k => `${S.own[k]} st · +${eur(unitRate(S, k) * incomeFactor(S))}/s var`
-  if (S.gemOn && kind !== 'bale' && kind !== 'golden') return kind === 'dc' ? `<b>${aiName(S)}</b>${S.own.dc} datacenter · ${num(gemRate(S))} gem/s` : '<b>Gem</b>Det här var något annat förut'
+  if (S.gemOn && kind !== 'bale' && kind !== 'golden' && kind !== 'kompass') return kind === 'dc' ? `<b>${aiName(S)}</b>${S.own.dc} datacenter · ${num(gemRate(S))} gem/s` : '<b>Gem</b>Det här var något annat förut'
   switch (kind) {
     case 'bale': return S.gemOn ? `<b>Gem</b>Klicka för +${gem(clickValue(S))}` : `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
@@ -486,6 +498,7 @@ function tip(kind, h) {
     case 'krepSt': return '<b>Kreppelby station</b>Östbanan stannar vid skyskraporna'
     case 'borgaSt': return '<b>Borgå station</b>Östbanan mot Helsingfors och Kotka'
     case 'airport': return '<b>Helsingfors-Tjusterby flygplats</b>Du byggde den. Grattis.'
+    case 'kompass': return '<b>Kompass</b>Mässing, Borgå 1923<i>Dra och släpp för att kasta</i>'
     default: return null
   }
 }
@@ -506,6 +519,7 @@ async function boot() {
       onBale: () => hay(),
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
+      onCompassHit: (k, kind) => { if (k > .05) sfx(kind === 'splash' ? 'splash' : 'thunk', k) },
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
     }, { reduceMotion: reduce, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, onProgress: m => { $('#loadmsg').textContent = m } })
   } catch (err) {

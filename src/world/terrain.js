@@ -1,8 +1,9 @@
-// Terrain mesh, painted ground texture, water, the diorama board and the table.
+// Terrain mesh, painted ground texture, water, the diorama board (its frame is in frame.js) and the table.
 import * as THREE from 'three'
 import { BORGA, REF, FARM } from '../data.js'
 import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
 import { TJ } from './land.js'
+import { buildFrame } from './frame.js'
 
 const TEX_W = 2400, TEX_H = Math.round(TEX_W * BD / BW)
 const PX = TEX_W / BW // pixels per unit
@@ -151,44 +152,6 @@ function waterNormals() {
   return t
 }
 
-function woodTexture() {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 64
-  const g = cv.getContext('2d'), r = rng(9)
-  g.fillStyle = '#5a3820'; g.fillRect(0, 0, 1024, 64)
-  for (let i = 0; i < 90; i++) {
-    g.strokeStyle = `rgba(${r() < .5 ? '30,16,6' : '120,80,45'},${r.range(.15, .4)})`
-    g.lineWidth = r.range(.5, 2.5)
-    const y = r.range(0, 64)
-    g.beginPath(); g.moveTo(0, y)
-    for (let x = 0; x <= 1024; x += 64) g.lineTo(x, y + Math.sin(x * .01 + i) * r.range(1, 4))
-    g.stroke()
-  }
-  const t = new THREE.CanvasTexture(cv)
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
-
-function plaqueTexture() {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128
-  const g = cv.getContext('2d')
-  const gr = g.createLinearGradient(0, 0, 0, 128)
-  gr.addColorStop(0, '#e9cd7a'); gr.addColorStop(.5, '#c59a3f'); gr.addColorStop(1, '#9c7428')
-  g.fillStyle = gr; g.fillRect(0, 0, 1024, 128)
-  g.strokeStyle = '#6f5016'; g.lineWidth = 6; g.strokeRect(8, 8, 1008, 112)
-  g.fillStyle = '#3d2a08'; g.textAlign = 'center'; g.textBaseline = 'middle'
-  g.font = '400 52px "Alfa Slab One", Georgia, serif'
-  g.fillText('TJUSTERBY · BORGÅ · SKÖLDVIK', 512, 48)
-  g.font = '500 24px Rubik, sans-serif'
-  g.fillText('Modell i skala 1:35 000 · Höjder överdrivna för dramatikens skull', 512, 86)
-  g.font = '500 15px Rubik, sans-serif'
-  g.fillText('Kartdata © OpenStreetMap-bidragsgivare', 512, 110)
-  const t = new THREE.CanvasTexture(cv)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 8
-  return t
-}
-
 export function buildTerrain(L, scene, extras, quality) {
   const groundCanvas = paintGround(L, extras)
   const groundTex = new THREE.CanvasTexture(groundCanvas)
@@ -254,20 +217,8 @@ export function buildTerrain(L, scene, extras, quality) {
   resin.renderOrder = 2
   scene.add(resin)
 
-  // wooden plinth and brass plaque
-  const wood = woodTexture()
-  const woodMat = new THREE.MeshStandardMaterial({ map: wood, roughness: .55, metalness: 0, color: 0xd8b8a0 })
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(BW + 22, 12, BD + 22), woodMat)
-  plinth.position.set(BOARD.x0 + BW / 2, BOT - 6 + .01, BOARD.z0 + BD / 2)
-  plinth.receiveShadow = plinth.castShadow = true
-  scene.add(plinth)
-  const lip = new THREE.Mesh(new THREE.BoxGeometry(BW + 30, 3, BD + 30), woodMat)
-  lip.position.set(plinth.position.x, BOT - 12 - 1.5, plinth.position.z)
-  lip.receiveShadow = lip.castShadow = true
-  scene.add(lip)
-  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(170, 21), new THREE.MeshStandardMaterial({ map: plaqueTexture(), metalness: .75, roughness: .32 }))
-  plaque.position.set(BOARD.x0 + BW / 2, BOT - 6, BOARD.z1 + 11.2)
-  scene.add(plaque)
+  // the wooden frame, its inlay and the brass plaque (frame.js)
+  buildFrame(scene, BOT)
 
   // the table it all stands on
   const table = new THREE.Mesh(new THREE.CircleGeometry(4200, 64), new THREE.MeshStandardMaterial({ color: 0x173d2f, roughness: 1 }))
@@ -277,7 +228,7 @@ export function buildTerrain(L, scene, extras, quality) {
   scene.add(table)
 
   return {
-    terrain, water, groundCanvas, groundTex, texScale: PX, table,
+    terrain, water, groundCanvas, groundTex, texScale: PX, table, top: BOT, tableY: BOT - 15,
     update(t) { wn.offset.set(t * .006, t * .0035) },
   }
 }

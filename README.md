@@ -110,7 +110,9 @@ build makes no external requests.
 - `src/world/` – the three.js diorama
   - `index.js` – renderer, lights and day cycle, camera controls, picking, the API used by `main.js`
   - `land.js` – distance fields, terrain heights, fields and site positions (no three.js)
-  - `terrain.js` – terrain mesh, painted ground texture, water, board sides, plinth and table
+  - `terrain.js` – terrain mesh, painted ground texture, water, board sides and table
+  - `frame.js` – the wooden frame: bevelled plinth and lip, maple and ebony inlay, brass plaque
+  - `tabletop.js` – dice, play money and spare houses beside the board, and the brass compass you can throw
   - `towns.js` – Borgå, Tjusterby, villages, the refinery, silage bales
   - `nature.js` – trees, rocks, boats, gulls
   - `infra.js` – roads, the E18, bridges, Östbanan, vehicle routes
