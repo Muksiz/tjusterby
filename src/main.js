@@ -604,13 +604,15 @@ let newsIn = 0, newsRead = null
 // During Kreppelby's night cruise (cruiseMusic: seconds left) the radio plays the cruise's synth covers whether a
 // vehicle is followed or not, and the chip says so; following something else switches to its station meanwhile
 let followObj = null, followKind = null, cruiseMusic = 0
+// only a Jokerit dump truck has a bad radio
+const jokRadio = () => followKind === 'dumper' && !!followObj?.userData.jokerit
 const FOLLOW_NAME = { traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', cruise: 'amerikanaren' }
 function followChip(kind, obj = null) {
   followObj = obj; followKind = kind
   $('#follow').hidden = !kind && cruiseMusic <= 0
   if (kind) $('#followk').textContent = kind === 'dumper' ? (obj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper') : FOLLOW_NAME[kind] || ''
   $('#followt').hidden = !kind
-  radio(kind || (cruiseMusic > 0 ? 'cruise' : null), !!obj?.userData.jokerit); newsIn = 35
+  radio(kind || (cruiseMusic > 0 ? 'cruise' : null), jokRadio()); newsIn = 35
 }
 radioListener(now => {
   const r = $('#radio')
@@ -629,7 +631,7 @@ function radioStep(dt) {
   if (cruiseMusic > 0 && (cruiseMusic -= dt) <= 0) followChip(followKind, followObj)
   if ($('#follow').hidden) return
   // the followed dump truck turns IFK when Jokerit is bust and it is back at the yard: a better radio
-  if (followObj) radioPoor(!!followObj.userData.jokerit)
+  radioPoor(jokRadio())
   if (followKind === 'dumper') $('#followk').textContent = followObj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper'
   if ((newsIn -= dt) > 0) return
   const top = S.news?.[0] && plain(S.news[0])

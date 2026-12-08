@@ -127,7 +127,8 @@ function play(A, out, song, bar, step, t, e) {
     // brushes, a soft piano on the one and the and-of-two, a walking bass
     if (step === 0 || step === 3) for (const n of ch) voice(A, out, t, hz(n), { a: .01, d: e * 3, vol: .03, release: .4 })
     if (step % 2 === 0) voice(A, out, t, hz(step === 6 ? scaleNote(song.key, deg + 1) - 12 : root + (step === 4 ? 7 : 0)), { type: 'triangle', d: e * 1.6, vol: .12 })
-    hit(A, out, t, { type: 'bandpass', f: 4500, d: .1, vol: step % 2 ? .012 : .02 })
+    // brushes: soft swishes (short loud bursts sound like a crackling radio on a phone)
+    hit(A, out, t, { type: 'bandpass', f: 3200, d: .18, vol: step % 2 ? .005 : .009 })
     if (m != null) voice(A, out, t, hz(scaleNote(song.key, m) + 12), { type: 'triangle', a: .05, d: e * 1.8, vol: .06, release: .2 })
   } else {
     // four on the floor, open hi-hats on the off-beats, an octave bass and a pad
@@ -171,6 +172,8 @@ function build(A) {
   const all = ctx.createGain(); all.gain.value = .0001
   // the bad radio's distortion (a clipping curve, or none) and its dropouts (drop dips)
   const ws = ctx.createWaveShaper(), drop = ctx.createGain()
+  // the bad radio's crackles go through crk, shut the moment the radio is good again (some are queued ahead)
+  const crk = ctx.createGain(); crk.connect(hp)
   hp.connect(pk).connect(lp).connect(ws).connect(drop).connect(all).connect(A.out)
   const music = ctx.createGain(); music.connect(hp)
   const hiss = ctx.createBufferSource(), hf = ctx.createBiquadFilter(), hg = ctx.createGain()
@@ -180,7 +183,7 @@ function build(A) {
   const t = ctx.currentTime
   hit(A, hp, t, { type: 'bandpass', f: 2500, d: .5, vol: .08 })
   all.gain.setTargetAtTime(1, t + .2, .3)
-  const nodes = { ctx, music, all, hiss, hp, lp, hg, ws, drop }
+  const nodes = { ctx, music, all, hiss, hp, lp, hg, ws, drop, crk }
   setPoor(nodes, R.poor)
   return nodes
 }
@@ -190,7 +193,9 @@ function setPoor(n, poor) {
   const t = n.ctx.currentTime
   n.hp.frequency.setTargetAtTime(poor ? 450 : 100, t, .1); n.lp.frequency.setTargetAtTime(poor ? 2200 : 4800, t, .1)
   n.hg.gain.setTargetAtTime(poor ? .035 : .006, t, .1); n.ws.curve = poor ? CLIP : null
-  if (!poor) n.drop.gain.setTargetAtTime(1, t, .05)
+  // a good radio again: no dropouts or crackles left over from those already queued
+  n.crk.gain.cancelScheduledValues(t); n.crk.gain.setValueAtTime(poor ? 1 : 0, t)
+  if (!poor) { n.drop.gain.cancelScheduledValues(t); n.drop.gain.setTargetAtTime(1, t, .05) }
 }
 // the followed truck's radio is Jokerit's (bad) or not; its sticker can change while it is followed
 export function radioPoor(poor) {
@@ -222,7 +227,7 @@ setInterval(() => {
     play(A, R.nodes.music, R.song, R.bar, R.step, R.t, e)
     if (R.poor) {
       // crackles, and now and then the signal all but goes
-      if (Math.random() < .35) hit(A, R.nodes.hp, R.t + Math.random() * e, { f: 2500, d: .012, vol: .12 })
+      if (Math.random() < .35) hit(A, R.nodes.crk, R.t + Math.random() * e, { f: 2500, d: .012, vol: .12 })
       if (Math.random() < .02) { const g = R.nodes.drop.gain, d = .2 + Math.random() * .6; g.setTargetAtTime(.08, R.t, .02); g.setTargetAtTime(1, R.t + d, .05) }
     }
     R.t += e
