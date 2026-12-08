@@ -12,7 +12,7 @@ import {
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, gen, aiName, talking, answer, TALK_STEPS, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt,
-  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul, digShort,
+  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul, digShort, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
 } from './game.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setSound, setVolume, bedLevels } from './sound.js'
@@ -59,7 +59,8 @@ const MSG = {
   p_hockey: 'Hockeylaget spelar i din logga. Byn lugnar sig.',
   p_kaffe: 'Gratis kaffe på bussen! Pensionärerna jublar.',
   p_ensilage: 'Ensilaget går på export till Sverige. Svenskarna tycker att det luktar finskt.',
-  p_kross: 'Bergkrossen dånar bakom åkeriet. Grävmaskinerna säljer sitt eget grus.',
+  p_strom: 'Fisktrappan i Strömsberg är din. Laxen klättrar, och fullmäktige minns vem som betalade.',
+  p_kross: 'Bergkrossen dånar i Box. Grävmaskinerna säljer sitt eget grus.',
   p_plog: 'Kommunen betalar dina lastbilar för att ploga E18. Det har inte snöat än.',
   p_nattbuss: 'Nattbussen från Borgå går halv tre. Hela Tjusterby hör när den bromsar.',
   p_godstag: 'Godstågen från Sköldvik dånar förbi hela natten. Byborna räknar vagnar i stället för får.',
@@ -181,7 +182,7 @@ const DINNER = [
   'Ulf håller tal om transparens med smör på hakan.',
   'Greta låtsas inte känna dig, men äter upp sin hummer.',
 ]
-const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', grav: 'Kullo Schakt har fått sin första grävmaskin. Den stora bygget kan börja.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
+const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', grav: 'Box Schakt har fått sin första grävmaskin. Den stora bygget kan börja.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
 const CLIP = 'M1.5 15V16.5A1.5 1.5 0 0 1-1.5 16.5V4A2 2 0 0 1 2.5 4V18.5A2.5 2.5 0 0 1-2.5 18.5V8'
 const ICONS = {
   traktor: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.3)"><rect x="-6" y="-4" width="10" height="6" rx="1.5" fill="#c8312a"/><rect x="-1" y="-8" width="5" height="5" rx="1" fill="#8fd0e8" stroke="#c8312a" stroke-width="1.2"/><circle cx="2.5" cy="2.5" r="3.4" fill="#222"/><circle cx="2.5" cy="2.5" r="1.3" fill="#e4b45c"/><circle cx="-4" cy="3.2" r="2" fill="#222"/></g></svg>',
@@ -433,6 +434,14 @@ function update() {
   $('#annons').hidden = !dig || S.ads > 0
   $('#annonsc').textContent = `${eur(adCost(S))} · granskningen −${SUSP_AD}, sedan växer den hälften så fort`
   $('#annons').disabled = !canAd(S)
+  // Strömsberg's fish ladder: the upkeep can be stopped and started again
+  $('#strom').hidden = !S.done.p_strom || S.gemOn
+  if (S.done.p_strom) {
+    const on = stromOn(S)
+    $('#strom').classList.toggle('off', !on); $('#strom').setAttribute('aria-pressed', String(on))
+    $('#stromc').textContent = on ? `Underhåll ${Math.round(STROM_UPKEEP * 100)} % av inkomsten · +${nf1.format(stromRate(S) * 60)} inflytande/min. Klicka för att sluta betala`
+      : `Underhållet är stoppat. Klicka för att betala igen: +${nf1.format(STROM_INFL * SPEED * 60)} inflytande/min`
+  }
   const loss = Math.round((1 - incomeFactor(S)) * 100), warn = []
   if (blocked(S)) warn.push(`Bara ${yesCount(S)} av 5 i fullmäktige röstar ja, så inget som kräver inflytande går igenom. Bjud på hummer eller ge kuvert!`)
   if (S.susp >= SUSP_CLOSE) warn.push(`Borgåbladet har nästan hela historien om kuverten. ${S.ads ? 'Inte ens annonsen hjälper nu. Håll inne med kuverten!' : 'Köp en annons innan de publicerar!'}`)
@@ -470,7 +479,7 @@ function update() {
 // ---------- the 3D world ----------
 let world = null, booted = false, airState = S.won ? 'done' : null, endState = S.lost ? 'done' : null
 const worldState = () => ({
-  traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, kross: !!S.done.p_kross, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
+  traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
@@ -500,7 +509,8 @@ function tip(kind, h) {
     case 'flyg': return '<b>Tjusterby Air</b>Avgång var tredje minut<i>Klicka för att följa</i>'
     case 'dc': return h?.obj?.userData.brand === 'microslop' ? `<b>Microslop datacenter</b>Googol hyr ut platsen den inte behöver<br>${own('dc')}` : `<b>Googol datacenter</b>${own('dc')}`
     case 'depot': return '<b>Åkeri i Kullo</b>Här bor dina lastbilar'
-    case 'schakt': return `<b>Kullo Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
+    case 'strom': return `<b>Strömsbergs kraftverk</b>Fisktrappan i Borgå å, i Saxby${S.done.p_strom ? (stromOn(S) ? ` · du betalar underhållet, +${nf1.format(stromRate(S) * 60)} inflytande/min` : ' · underhållet är stoppat') : ''}`
+    case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Tjusterby HÖ</b>Hockeylaget med din logga på tröjan'
     case 'swim': return '<b>Simhallen</b>31 grader, uppvärmd av servrarna'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
@@ -647,6 +657,13 @@ $('#annons').addEventListener('click', () => {
     note(S.paper, 'annons'); sfx('paper')
     news(S.ads <= 2 ? 'Du köper en helsidesannons i Borgåbladet. Chefredaktören ber reportern ta det lugnt med kuverten.'
       : 'Du köper en helsidesannons till. Chefredaktören tar emot pengarna men suckar. Nina Nyfiken lyssnar allt mindre på honom.')
+    afterChange()
+  }
+})
+$('#strom').addEventListener('click', () => {
+  if (toggleStrom(S)) {
+    news(stromOn(S) ? 'Du betalar underhållet av fisktrappan i Strömsberg igen. Laxen och fullmäktige tackar.'
+      : 'Du slutar betala för fisktrappan i Strömsberg. Laxen får klättra själv, och fullmäktige märker det.')
     afterChange()
   }
 })

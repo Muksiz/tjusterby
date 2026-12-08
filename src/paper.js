@@ -31,7 +31,8 @@ const PROJ = {
   p_hockey: ['Hockeylaget får ny sponsor', 'Tjusterby HÖ spelar nästa säsong med en höbal på bröstet. Målvakten klagar: ”Den ser ut som en puck.”'],
   p_kaffe: ['Gratis kaffe på bussen', 'Pensionärerna åker nu buss till Borgå tre gånger om dagen. Ingen av dem har några ärenden där.'],
   p_ensilage: ['Tjusterbyensilage säljs i Sverige', 'Svenska kor sägs vara ”försiktigt positiva”. Svenska bönder tycker att det luktar finskt.'],
-  p_kross: ['Bergkrossen i Kullo dånar', 'Kullo Schakt har ställt upp en bergkross bakom åkeriet. Den krossar sten åtta timmar om dagen och grannarnas tålamod resten av tiden.'],
+  p_strom: ['Laxen får en trappa', 'Fisktrappan vid Strömsbergs kraftverk i Saxby har fått en ny sponsor. ”Det är för laxens skull”, säger sponsorn, som sedan dess hälsar på fullmäktige oftare.'],
+  p_kross: ['Bergkrossen i Kullo dånar', 'Box Schakt har ställt upp en bergkross vid E18 i Box. Den krossar sten åtta timmar om dagen och grannarnas tålamod resten av tiden.'],
   p_plog: ['Kommunen betalar för plogning', 'Kommunen har tecknat plogavtal för E18. Det har inte snöat, men avtalet gäller ”för säkerhets skull”.'],
   p_nattbuss: ['Nattbussen går halv tre', 'Borgås nattliv har nått Tjusterby. Det består av en buss och fyra sångare.'],
   p_ostbanan: ['Östbanan blir av!', 'Efter femtio års utredningar ska järnvägen från Helsingfors gå genom Tjusterby. Utredarna är förvånade.'],
@@ -94,7 +95,7 @@ const DIGGING = [
 const OWN_AD = { h: 'Tjusterby Hö', t: 'Ärlig handel sedan i förrgår. Inga kuvert.' }
 const FIRST = {
   lastbil: ['Första lastbilen på E18', 'En lastbil från Kullo kör nu mellan Sköldvik och Borgå. Grannarna har redan lärt sig hur den låter.'],
-  grav: ['Grävmaskinen har kommit', 'Kullo Schakt har köpt sin första grävmaskin. Den har redan grävt en grop bakom åkeriet, ”för att testa”.'],
+  grav: ['Grävmaskinen har kommit', 'Box Schakt har köpt sin första grävmaskin. Den har redan grävt en grop vid E18 i Box, ”för att testa”.'],
   buss: ['Bussen till Borgå går', 'Tjusterby har fått en egen buss. Den är oftast tom, utom när kaffet är gratis.'],
   tag: ['Första tåget genom Tjusterby', 'Tåget susade förbi klockan 06.12. En ko tittade upp.'],
   dc: ['Första datacentret surrar', 'I granskogen står nu en grå låda som surrar. Älgarna går runt den.'],
@@ -122,7 +123,7 @@ const LETTERS = [
   { id: 'l_fem', when: S => S.own.traktor >= 5, t: 'Traktorerna börjar klockan fem. Mina höns har slutat värpa, och jag har börjat.', s: 'Morgontrött, Tjusterby' },
   { id: 'l_fler', when: S => S.own.traktor >= 15, t: 'Det finns fler traktorer än människor i Tjusterby nu. Traktorerna röstar inte, men de hörs mest.', s: 'Räknade, Hindhår' },
   { id: 'l_e18', when: S => S.own.lastbil >= 3, t: 'E18 är ingen racerbana. Jag har bott vid den i fyrtio år och vet vad jag talar om.', s: 'Pensionär vid påfarten' },
-  { id: 'l_grop', when: S => S.own.grav >= 6, t: 'Det är en grop i min trädgård som inte fanns där i går. Grävmaskinen står bredvid och ser oskyldig ut.', s: 'Undrande, Kullo' },
+  { id: 'l_grop', when: S => S.own.grav >= 6, t: 'Det är en grop i min trädgård som inte fanns där i går. Grävmaskinen står bredvid och ser oskyldig ut.', s: 'Undrande, Box' },
   { id: 'l_klocka', when: S => S.own.lastbil >= 10, t: 'Lastbilarna skakar huset så mycket att min gamla väggklocka har börjat gå rätt.', s: 'Förvånad, Kullo' },
   { id: 'l_buss', when: S => S.own.buss >= 2, t: 'Äntligen en buss till Borgå! Nu kan jag åka in och klaga i stan också.', s: 'Glad, Åminsby' },
   { id: 'l_kaffe', when: S => !!S.done.p_kaffe, t: 'Jag åker buss till Borgå tre gånger om dagen för kaffets skull. Jag har inget ärende. Tack.', s: 'Kaffetant, Blinkon' },

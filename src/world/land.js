@@ -9,8 +9,10 @@ export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375,
 export const TJ = [296, 204]
 export const SITES = {
   station: [282, 246], depot: [212, 455],
-  // Kullo Schakt: the excavators' yard and gravel pit, behind the depot
-  schakt: [240, 472], rink: [262, 182], party: [268, 214], swim: [684, 128],
+  // Box Schakt: the excavators' yard and gravel pit in Box, by the E18 towards Helsingfors
+  schakt: [-44, 470],
+  // Strömsbergs kraftverk in Saxby, on the east bank of Borgå å: the fish ladder (p_strom)
+  strom: [512, -16], rink: [262, 182], party: [268, 214], swim: [684, 128],
   busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
   // Borgå station on Östbanan; its building faces the town to the north
   borgaSt: [700, 150],
@@ -372,6 +374,7 @@ export function buildLand() {
   const addPad = (x, z, r, blend, h = raw(x, z)) => pads.push({ x, z, r, blend, h })
   for (const [x, z] of DC_SPOTS) addPad(x, z, 22, 24)
   for (const k of ['station', 'borgaSt', 'krepSt', 'depot', 'rink', 'party', 'swim', 'schakt']) addPad(...SITES[k], 16, 18)
+  addPad(...SITES.strom, 9, 8)
   addPad(...SITES.kungsporten, 23, 10)
   // Kreppelby's skyscrapers
   addPad(...KREPPELBY, 24, 14)

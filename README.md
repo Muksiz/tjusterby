@@ -3,9 +3,10 @@
 A short incremental parody game (in Swedish) set in Tjusterby (Tyysteri), between Borgå (Porvoo)
 and Sköldvik (Kilpilahti). Click the silage bale to sell hay, buy tractors, trucks on the E18 and
 buses, slip brown envelopes to the council for influence, and keep the angry locals at bay with
-sausage parties. With the haulage firm comes Kullo Schakt, an earth-moving company: buy excavators, and the big
+sausage parties. With the haulage firm comes Box Schakt, an earth-moving company: buy excavators, and the big
 building projects (Östbanan, Tjusterby C, the double track, every stage of the airport) need enough of them before they
-can start. Partway down either road comes the municipal election, and after it the villagers
+can start. On Östbanan you can also pay for the fish ladder at Strömsberg's power station in Saxby: while you keep
+paying its upkeep, the council remembers, and influence trickles in by itself. Partway down either road comes the municipal election, and after it the villagers
 have no say for four years: their anger is gone, and what used to anger them now sours the council's
 mood instead. Each of the five councillors has a mood and a quirk of their own: Bengt loves envelopes,
 Pirjo lobster, Ulf trains (and hates data centres), Rauno brags about every envelope, and Greta takes

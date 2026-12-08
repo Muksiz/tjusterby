@@ -15,7 +15,7 @@ export const E18 = OSM_ROADS.e18
 // r6: Mäntsälävägen, r7: Tolkisvägen, carried on over the bridge as Emsalövägen (OSM's r8, which overlaps r7's last
 // stretch, so the two would lie on top of each other), r9: Västra Mannerheimleden (55) from Kungsporten under the E18
 // into Borgå, r10: Hindhårsvägen (OSM's r5 on west of Tjusterby, the 1531, past Hindhår to Hagalund),
-// r11: Jackarbyvägen (road 1571, from Borgå east past Kreppelby and Jackarby)
+// r11: Jackarbyvägen (road 1571, from Borgå east past Kreppelby and Jackarby), r12: the road from Hax to Mäntsälävägen
 // (Borgnäsvägen, 1492 north-west from Hindhår, is left out: the airport is built over where it would run)
 // Jackarbyvägen is not in the OpenStreetMap extract: traced from a map, so it is approximate
 export const JACKARBY = [[686, 74], [712, 64], [740, 62], [772, 74], [790, 96], [800, 120], [816, 133], [840, 138], [864, 135], [882, 121],
@@ -26,6 +26,8 @@ export const ROADS = {
   r2: OSM_ROADS.r2, r3: OSM_ROADS.r3, r4: OSM_ROADS.r4,
   r6: OSM_ROADS.r6, r7: [...OSM_ROADS.r7.slice(0, -1), ...OSM_ROADS.r8.slice(1)], r9: OSM_ROADS.r9,
   r10: OSM_ROADS.r5.filter(([x]) => x <= 343), r11: JACKARBY,
+  // r12: the road from Hax east to Mäntsälävägen (placed from a map; land.js carries its end on to meet r6)
+  r12: [[364, 30], [384, 34], [402, 37], [417, 38]],
 }
 // Kreppelby, by Jackarbyvägen: where the skyscrapers of the metropolis go (the side quest)
 export const KREPPELBY = [972, -42]
@@ -55,8 +57,10 @@ export const LABELS = [
   ['Haiko', 511, 342, 'v', 'middle'], ['Tolkis', 437, 387, 'v', 'middle'], ['Kroksnäs', 632, 422, 'v', 'middle'],
   ['Seitlax', 831, 443, 'v', 'middle'], ['Hummelsund', 750, 487, 'v', 'middle'], ['Kringelmalm', 110, 636, 'v', 'middle'],
   ['Orrby', 507, 657, 'v', 'middle'], ['Ölstens', 452, 262, 'v', 'middle'], ['Gammelbacka', 548, 202, 'v', 'middle'],
-  // north of Tjusterby and Borgå, placed from a map: Hax (Haksi) west of Mäntsälävägen, Saxby (Saksala) by Borgå å
-  ['Hax', 372, -10, 'v', 'middle'], ['Saxby', 450, -26, 'v', 'middle'],
+  // placed from a map: Hax (Haksi) west of Mäntsälävägen, with its own road out to it (r12); Saxby (Saksala) by Borgå å,
+  // with Strömsbergs kraftverk; Box out on the E18 towards Helsingfors, where the excavators live
+  ['Hax', 392, 18, 'v', 'middle'], ['Saxby', 450, -32, 'v', 'middle'], ['Box', -50, 512, 'v', 'middle'],
+  ['Strömsberg', 522, -2, 'part', 'middle'],
   // parts of Borgå (`part`): labelled like villages, but no village houses are built around them
   ['Kungsporten', 452, 146, 'part', 'middle'],
   ['Vårberga', 714, 142, 'part', 'middle'],

@@ -2,7 +2,7 @@
 import {
   fresh, tick, click, buy, project, bribe, party, dinner, aiStep, gemProject, BUILD, buildCost, unitRate, unlocked,
   visibleProjects, visibleGem, canGem, stopped, rate, gemRate, dcInfl, projInfl, blocked, councilOn, GEM_PROJECTS,
-  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, talking, answer, SUSP_KUVERT, contractStep, acceptOffer, digShort,
+  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, talking, answer, SUSP_KUVERT, contractStep, acceptOffer, digShort, stromOn, toggleStrom,
 } from '../src/game.js'
 
 const cps = +(process.argv[2] ?? 4), route = process.argv[3] === 'googol' ? 'googol' : 'ostbanan'
@@ -53,6 +53,8 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
   const target = visibleProjects(S).filter(p => !p.fork || p.fork === route).sort((a, b) => a.m - b.m)[0]
   // influence: for the next project, and on the Googol route for the next data centre
   const needInfl = Math.max(target ? projInfl(S, target) : 0, unlocked(S, 'dc') ? dcInfl(S) : 0)
+  // Strömsberg's upkeep is paid only while influence is short
+  if (S.done.p_strom && stromOn(S) !== (S.infl < needInfl + 5)) toggleStrom(S)
   // the envelope goes to the sourest councillor who takes them
   const to = COUNCIL.map((_, i) => i).filter(i => takesKuvert(S, i)).sort((a, b) => S.cm[a] - S.cm[b])[0]
   // a careful player never hands over the envelope that would finish the reporter's story: an ad first, or wait
