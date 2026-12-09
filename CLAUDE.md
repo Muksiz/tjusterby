@@ -31,6 +31,12 @@ Before you start on any task, read the open issues on `Muksiz/tjusterby` (`gh is
 `gh issue list --label "in progress"`) to see what is being worked on, what is waiting, and whether your task
 overlaps someone else's. Read the issues your task touches in full.
 
+### Pull the latest `main` first
+
+This repository moves quickly. Every time you start on something new, fetch and bring in the latest `main` before
+you change anything (`git fetch origin`, then branch from `origin/main` or `git merge origin/main` into your
+branch), so you build on what others have just merged and not on a stale copy.
+
 ### Work starts with an issue
 
 Every piece of work has a GitHub issue before anyone starts on it.
@@ -91,6 +97,8 @@ trying it by hand or on reading the code.
 
 There is no linter, so check by hand as well:
 
+- Look at `main` again: `git fetch origin` and merge `origin/main` into your branch, resolve any conflicts, and
+  run the checks below on the merged result. `main` has likely moved since you started.
 - `bun test` passes, with your new tests among them.
 - `bun run build` succeeds, and the build makes no external requests.
 - For any change to the game's numbers or rules: `bun run sim 4 ostbanan` and `bun run sim 4 googol`. Both
