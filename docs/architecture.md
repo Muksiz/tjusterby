@@ -306,7 +306,9 @@ The road network (`src/world/roadgraph.js`, `roadgeom.js`, no three.js; `roadmes
 tools): every road on a board is a segment between two nodes, `L.net.N = { nodes, segs, marks }`. A node is `plain` (a
 junction, a bend or a dead end), `ring` (a roundabout), `turn` (a turning circle), `edge` (where a road leaves the
 board) or `merge` (a merge lane's end beside the E18); a segment has a `type` (`TYPES`: `grus`, `vag`, `gata`,
-`motorvag`, `ramp`, each with its width, its `kind` as the traffic sees it, its lane and its tightest bend), its points
+`motorvag`, `ramp`, each with its width, its `kind` as the traffic sees it, its lane and its tightest bend; `gata` also
+`park`, its parking lanes: `parkingBays` gives a segment's bays, and roadmesh.js paints their ends and parks cars in
+about half, none on a bridge or by a joining road's mouth), its points
 `[x, z, y]`, and its `street`: the name of the road it is part of. `buildLand` still shapes and levels the map's roads
 with roadnet.js, then reads them into the network (`fromShaped`: junctions become nodes at the junction's middle, the
 arms reaching on to it; a crossing road's two arms meet there; `MAIN.gravel` names the gravel roads), replays the
