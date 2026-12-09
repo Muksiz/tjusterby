@@ -102,6 +102,10 @@ envelope and word printed in the game's Borgåbladet is invented.
 
 ## Run
 
+The quickest way: double-click `start.cmd` on Windows, or run `./start.sh` on macOS and Linux. It checks for
+[Bun](https://bun.sh), installs the dependencies, starts the dev server and opens the game in your browser.
+Or step by step:
+
 ```sh
 bun install
 bun run dev      # dev server
