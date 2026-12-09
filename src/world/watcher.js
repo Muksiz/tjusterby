@@ -1,7 +1,7 @@
 // The rare sighting in the Hindhår forest: some nights (sighting.js) a man sits on a stool in a gap between the trees
-// round the airport plot, facing the nearest road. The model is src/assets/people.js watcher().
+// round the airport plot, facing the nearest road. The model is src/assets/people/watcher.js.
 import { rng } from './geo.js'
-import { watcher } from '../assets/people.js'
+import { watcher } from '../assets/people/watcher.js'
 import { sighting, watcherSpots } from './sighting.js'
 
 const SCALE = .6

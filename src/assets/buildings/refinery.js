@@ -2,7 +2,7 @@
 // tanks and their lids (unit, scaled per tank), the cluster of process units, a pipe rack, the flare stack with its
 // flame, the chimney, the harbour pier and the sign.
 import * as THREE from 'three'
-import { part, merge, box, cyl, MAT, mesh, signMesh } from '../world/kit.js'
+import { part, merge, box, cyl, MAT, mesh, signMesh } from '../../world/kit.js'
 
 // a tank (unit cylinder) and its lid, each with its material; the tanks' whites
 export const tankGeo = () => cyl(1, 1, 1, 20)

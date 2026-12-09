@@ -1,5 +1,5 @@
 // The rare sighting in the Hindhår forest: when he is there (src/world/sighting.js), where he may sit, and his model
-// (src/assets/people.js watcher). Run with `bun test`.
+// (src/assets/people/watcher.js). Run with `bun test`.
 import './canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
@@ -8,7 +8,7 @@ import { buildAirForest } from '../src/world/nature.js'
 import { rng, inPoly } from '../src/world/geo.js'
 import { AIR, HINDHAR_FOREST } from '../src/data.js'
 import { sighting, watcherSpots, SIGHTING_CHANCE, GAP, OFF, NEAR } from '../src/world/sighting.js'
-import { watcher } from '../src/assets/people.js'
+import { watcher } from '../src/assets/people/watcher.js'
 
 // a night and a day, in steps, as the world's eased night runs
 const nightfall = s => { let at = -1; for (let n = 0; n <= 1; n += .05) at = s.update(n); return at }

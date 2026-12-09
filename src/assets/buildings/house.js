@@ -2,7 +2,7 @@
 // height), a unit gable roof, a chimney, and each kind's walls (house, red cottage, apartment block, barn) painted with
 // its windows, which light up at night. Where the houses stand is world/towns.js (Builder).
 import * as THREE from 'three'
-import { box, gable } from '../world/kit.js'
+import { box, gable } from '../../world/kit.js'
 
 // ---------- wall textures (window patterns) ----------
 function wallTextures(kind) {

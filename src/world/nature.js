@@ -2,9 +2,11 @@
 import * as THREE from 'three'
 import { BOARD, rng, smooth, clamp, inPoly } from './geo.js'
 import { cyl, instanced } from './kit.js'
-import { crownGeos, crownMat, LEAVES, trunkGeo, TRUNK_H, TRUNK_R, BARK, rockGeo, rockMat, ROCK, wind } from '../assets/trees.js'
-import { sailboat, motorboat, HULLS } from '../assets/boats.js'
-import { gull } from '../assets/birds.js'
+import { crownGeos, crownMat, LEAVES, trunkGeo, TRUNK_H, TRUNK_R, BARK, wind } from '../assets/nature/tree.js'
+import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
+import { sailboat, HULLS } from '../assets/nature/sailboat.js'
+import { motorboat } from '../assets/nature/motorboat.js'
+import { gull } from '../assets/nature/gull.js'
 
 export { wind }
 

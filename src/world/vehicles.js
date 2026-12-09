@@ -1,4 +1,4 @@
-// The systems that drive the vehicles: tractors, trucks, buses, trains, cars, the plane. The models are src/assets/vehicles.js.
+// The systems that drive the vehicles: tractors, trucks, buses, trains, cars, the plane. The models are in src/assets/vehicles/.
 import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
@@ -7,7 +7,18 @@ import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
 import { traffic } from './traffic.js'
 import { buildLights } from './lights.js'
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
-import { MODELS as BASE_MODELS, lamps, vehicle, KINGPIN, TRAILER_AXLE, sticker, LOWBOY_DECK, LOWBOY_NOSE, amberGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight, locoGeo, midGeo, freightLocoGeo, tankGeo, carGeo, carLamps, cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, raggCar, AMBER_AT, cruiserAmber, planeGeo } from '../assets/vehicles.js'
+import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
+import { lamps, vehicle } from '../assets/vehicles/parts.js'
+import { KINGPIN, TRAILER_AXLE } from '../assets/vehicles/tanker.js'
+import { sticker } from '../assets/vehicles/dumpTruck.js'
+import { LOWBOY_DECK, LOWBOY_NOSE } from '../assets/vehicles/lowboy.js'
+import { amberGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight } from '../assets/vehicles/lights.js'
+import { locoGeo, midGeo } from '../assets/vehicles/train.js'
+import { freightLocoGeo, tankGeo } from '../assets/vehicles/freight.js'
+import { carGeo, carLamps } from '../assets/vehicles/car.js'
+import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, cruiserAmber } from '../assets/vehicles/cruiser.js'
+import { raggCar } from '../assets/vehicles/raggare.js'
+import { planeGeo } from '../assets/vehicles/plane.js'
 
 // articulate(o, on): swing a semi-trailer (o.userData.trailer) after its tractor, o just posed. On a path (on: { P, s, dir, m },
 // m: the lane it is in, as poseOnPath's offset is multiplied: -1 out in the other lane, overtaking;

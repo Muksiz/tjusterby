@@ -9,7 +9,10 @@ import { BOARD, rng } from './geo.js'
 import { mesh, instanced } from './kit.js'
 import { SNACKVIKEN } from './winter.js'
 
-import { dieFace, note, houseGeo, R, buildCompass } from '../assets/tabletop.js'
+import { dieFace } from '../assets/tabletop/die.js'
+import { note } from '../assets/tabletop/note.js'
+import { houseGeo } from '../assets/tabletop/spareHouse.js'
+import { R, buildCompass } from '../assets/tabletop/compass.js'
 
 // ---------- the table ----------
 // L: the land (heights), renderer: for the compass's height probe, emit: particles (its splash), top: the plinth's
