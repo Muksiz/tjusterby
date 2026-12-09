@@ -205,7 +205,10 @@ Three layers, with data flowing one way:
    `boats.js` (sailboat, motorboat) and `birds.js` (the gull), used by `nature.js`; `houses.js` (the instanced body, gable
    roof and chimney, and each kind's walls with their windows, `wallMat`/`windowMats`), `landmarks.js` (cathedral,
    manor, Kungsporten's stores), `refinery.js` (tanks, process units, pipe rack, flare and flame, chimney, pier, sign)
-   and `bales.js`, used by `towns.js`. `tests/assets.test.js` builds each
+   and `bales.js`, used by `towns.js`; `vehicles.js` (every vehicle model, `MODELS` with a builder per kind at its own
+   size, their lamps, headlight beams and glare, hazard lights and indicators, the road car's and the plane's
+   geometries), used by `world/vehicles.js`, which sizes them for the board in its own `MODELS` (`BIG_SIZE`,
+   `CAR_SIZE`) and drives them. Models that paint a canvas texture build under `bun test` with `tests/canvas-stub.js`. `tests/assets.test.js` builds each
    one on its own.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types). With
