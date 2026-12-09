@@ -9,7 +9,7 @@
 //
 // applyLive(B, act) does the change on a board (B: { L, infra, vehicles, terrain, scene }) and redraws what it touched.
 import * as THREE from 'three'
-import { TYPES, planRoad, snapAt, applyAction, streetNet, segNear, RoadError, lenOf, dist } from './roadgraph.js'
+import { TYPES, planRoad, snapAt, applyAction, streetNet, segNear, RoadError, lenOf, dist, motorwayAt } from './roadgraph.js'
 import { nodeShape } from './roadgeom.js'
 
 // ---------- a change, live ----------
@@ -170,7 +170,10 @@ export function createRoadTool(ctx, on = {}) {
     clear()
     const w = TYPES[type].w
     if (tool === 'straight' || tool === 'curve') {
-      if (!start && cursor) { const s = snapAt(N(), cursor, reach()); dot(s.at, w / 2 + .4, s.node || s.seg ? mats.start : mats.ok) }
+      if (!start && cursor) {
+        if (type === 'ramp') { const m = motorwayAt(N(), cursor, TYPES.motorvag.w / 2 + reach()); dot(m ? m.at : cursor, w / 2 + .4, m ? mats.start : mats.bad) }
+        else { const s = snapAt(N(), cursor, reach()); dot(s.at, w / 2 + .4, s.node || s.seg ? mats.start : mats.ok) }
+      }
       if (start) {
         dot(start.at, w / 2 + .4, mats.start)
         const g = ghost()
@@ -200,6 +203,14 @@ export function createRoadTool(ctx, on = {}) {
   }
   function click(p) {
     if (tool === 'straight' || tool === 'curve') {
+      if (!start && type === 'ramp') {
+        // a ramp starts on the motorway: anywhere on its asphalt picks the point on its middle line
+        const m = motorwayAt(N(), p, TYPES.motorvag.w / 2 + reach())
+        if (!m) return say('En ramp börjar på motorvägen: klicka på motorvägen.', true)
+        start = { seg: m.seg.id, at: m.at }; via = null
+        say('Dra rampen snett längs med motorvägen: åt trafikens håll blir den en avfart, mot den en påfart.')
+        return redraw()
+      }
       if (!start) { start = snapAt(N(), p, reach()); via = null; say(tool === 'curve' ? 'Klicka dit kurvan ska böja sig.' : 'Klicka där vägen ska sluta.'); return redraw() }
       if (tool === 'curve' && !via) { via = [p[0], p[1]]; say('Klicka där vägen ska sluta.'); return redraw() }
       const end = snapPoint(N(), p, reach(), start.at, shift)
@@ -207,9 +218,10 @@ export function createRoadTool(ctx, on = {}) {
       if (r) {
         // the next road starts where this one ended (at its node)
         const at = end.at, n = Object.values(N().nodes).find(nd => Math.hypot(nd.x - at[0], nd.z - at[1]) < .7)
-        start = n ? { node: n.id, at: [n.x, n.z] } : null
+        // (a ramp: the next starts on the motorway again)
+        start = n && type !== 'ramp' ? { node: n.id, at: [n.x, n.z] } : null
         via = null
-        say(`${TYPES[type].name} byggd. Fortsätt, eller högerklicka för att sluta.`)
+        say(type === 'ramp' ? 'Ramp byggd. Klicka på motorvägen för att bygga en till.' : `${TYPES[type].name} byggd. Fortsätt, eller högerklicka för att sluta.`)
       }
       return redraw()
     }

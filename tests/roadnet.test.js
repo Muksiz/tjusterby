@@ -140,6 +140,25 @@ describe('building', () => {
     const mid = c.segs.flatMap(id => N.segs[id].pts).reduce((m, p) => Math.hypot(p[0] - P[i][0], p[1] - P[i][1]) < Math.hypot(m[0] - P[i][0], m[1] - P[i][1]) ? p : m)
     expect(mid[2]).toBeGreaterThan(P[i][2] + 5)
   })
+  test('a road that bends at a junction: the corners start on its own edges, with no spike', () => {
+    const N = fresh(), free = { ...env, blocked: null, rail: null }
+    applyAction(N, { op: 'build', type: 'vag', a: [500, 500], b: [540, 520] }, free)
+    applyAction(N, { op: 'build', type: 'vag', a: [540, 520], b: [590, 500] }, free)
+    const c = applyAction(N, { op: 'build', type: 'vag', a: [540, 520], b: [548, 565] }, free)
+    const j = Object.values(N.nodes).find(n => Math.hypot(n.x - 540, n.z - 520) < .5).id, sh = nodeShape(N, j)
+    expect(sh.trims[c.segs[0]]).toBeGreaterThan(0)
+    expect(segsAt(N, j).filter(s => sh.trims[s.id] === 0).length).toBe(2)
+    // every corner leaves the through road exactly on that segment's edge, half its width out from its middle line
+    for (const k of sh.corners) {
+      const thru = k.from === c.segs[0] ? k.to : k.from, P = k.from === c.segs[0] ? k.pts[k.pts.length - 1] : k.pts[0]
+      const near = Math.min(...N.segs[thru].pts.map(q => Math.hypot(q[0] - P[0], q[1] - P[1])))
+      expect(Math.abs(near - TYPES.vag.w / 2)).toBeLessThan(.4)
+    }
+  })
+  test('a ramp starts on the motorway', () => {
+    const N = fresh(), free = { ...env, blocked: null, rail: null }
+    expect(planRoad(N, 'ramp', snapAt(N, A[0]), snapAt(N, A[1]), null, free).error).toBe('En ramp börjar på motorvägen.')
+  })
   test('a ramp joins the motorway beside it, an exit or an entrance by the traffic on that side', () => {
     const e = Object.values(L.net.N.segs).find(s => s.street === 'e18' && lenOf(s.pts) > 150), P = e.pts, i = Math.floor(P.length * .3)
     const p = P[i], q = P[i + 2], dd = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / dd, (q[1] - p[1]) / dd], n = [-d[1], d[0]]
@@ -151,6 +170,7 @@ describe('building', () => {
       const act = exit ? { op: 'build', type: 'ramp', a: [p[0], p[1]], b: far } : { op: 'build', type: 'ramp', a: far, b: [p[0], p[1]] }
       const r = applyAction(N, act, free), s = N.segs[r.segs[0]], m = N.nodes[s.a]
       expect(N.segs[e.id]).toBeDefined() // the motorway left whole: no junction on it
+      expect(r.changed).toEqual([e.id]) // (drawn again: its guard rail opens beside the lane)
       expect(m.kind).toBe('merge')
       expect(s.dir).toBe(exit ? 1 : -1)
       // the lane beside the motorway, level with it: its tip at the motorway's edge, its rows widening out of it
@@ -171,7 +191,7 @@ describe('building', () => {
     }
     // straight out from the motorway, or a plain road onto it: no
     const N = fresh(), out = [p[0] + n[0] * 60, p[1] + n[1] * 60]
-    expect(planRoad(N, 'ramp', snapAt(N, [p[0], p[1]]), snapAt(N, out), null, free).error).toMatch(/snett/)
+    expect(planRoad(N, 'ramp', snapAt(N, [p[0], p[1]]), snapAt(N, out), null, free).error).toMatch(/längs med motorvägen/)
     expect(planRoad(N, 'vag', snapAt(N, [p[0], p[1]]), snapAt(N, [p[0] + d[0] * 60 + n[0] * 30, p[1] + d[1] * 60 + n[1] * 30]), null, free).error).toBe('Bara en ramp kan ansluta till motorvägen.')
   })
   test('what can\'t be built says why', () => {

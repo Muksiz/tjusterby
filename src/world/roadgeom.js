@@ -59,11 +59,11 @@ export function nodeShape(N, nid) {
     for (const o of list) out.rows[o.seg.id] = rowAt(o.seg, nid, 0)
     return out
   }
-  // the road through: the two of the same width nearest in line (a bend of up to 63° when they are alone)
+  // the road through: the two of the same width nearest in line (a bend of up to 52°, 63° when they are alone)
   let thru = null
   for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) {
     const p = list[i], q = list[j], ang = Math.acos(clamp(-(p.d[0] * q.d[0] + p.d[1] * q.d[1]), -1, 1))
-    if (Math.abs(p.h - q.h) > .01 || ang > (k === 2 ? 1.1 : .5)) continue
+    if (Math.abs(p.h - q.h) > .01 || ang > (k === 2 ? 1.1 : .9)) continue
     // (of two nearly as straight: the wider, then the one that was there first, the map's own)
     const rank = p.h * 10 + (p.seg.base && q.seg.base ? 1 : 0)
     if (!thru || (Math.abs(ang - thru.ang) < .05 ? rank > thru.rank : ang < thru.ang)) thru = { p, q, ang, rank }
@@ -136,23 +136,36 @@ function throughShape(out, nd, list, { p, q, ang }) {
   if (!arms.length) return out
   const nT = right(t), ring = []
   for (const o of arms) {
-    // the through road's edge on the arm's side: E + t * v
+    // the side of the through road the arm is on, and that side's edge of each of its two segments (X): from the node
+    // along X's way out, h out to that side
     const side = Math.sign(o.d[0] * nT[0] + o.d[1] * nT[1]) || 1, nS = [nT[0] * side, nT[1] * side]
-    const E = [C[0] + nS[0] * h, C[1] + nS[1] * h]
-    // the arm's two edges (sg -1 its left, 1 its right of the way out), where they meet that edge
+    const edgeOf = X => { const n = right(X.d), k = Math.sign(n[0] * nS[0] + n[1] * nS[1]) || 1; return { X, n: [n[0] * k, n[1] * k], k } }
+    const edges = [edgeOf(p), edgeOf(q)]
+    // the arm's two edges (sg -1 its left, 1 its right of the way out): where each first leaves the through road, on
+    // whichever segment's edge it meets ahead of the node (u along the arm, v along that segment)
     const r = right(o.d), hits = [-1, 1].map(sg => {
-      const A = [C[0] + r[0] * o.h * sg, C[1] + r[1] * o.h * sg], mm = meet(A, o.d, E, t)
-      return { sg, A, u: mm ? mm[0] : 0, v: mm ? mm[1] : 0 }
+      const A = [C[0] + r[0] * o.h * sg, C[1] + r[1] * o.h * sg]
+      let best = null
+      for (const e of edges) {
+        const E = [C[0] + e.n[0] * h, C[1] + e.n[1] * h], mm = meet(A, o.d, E, e.X.d)
+        if (!mm) continue
+        const cand = { sg, e, u: mm[0], v: mm[1] }
+        if (!best || (cand.v >= -.01) > (best.v >= -.01) || ((cand.v >= -.01) === (best.v >= -.01) && cand.u < best.u)) best = cand
+      }
+      return best ?? { sg, e: edges[1], u: 0, v: 0 }
     })
     const fi = FILLET * (1 + .15 * Math.max(o.h, h) / 2.5)
     const trim = Math.min(Math.max(0, ...hits.map(x => x.u)) + fi, MAX_TRIM, Math.max(.5, lenOf(o.seg.pts) / 2 - .5))
     out.trims[o.seg.id] = trim
     const row = out.rows[o.seg.id] = rowAt(o.seg, nd.id, trim)
-    // each corner: from the through road's edge, fi beyond where the arm's edge meets it (away from the arm), round to
-    // the arm's edge at its trim; its control point where the two edges meet
-    const vs = hits.map(x => x.v), away = x => x.v >= Math.max(...vs) ? 1 : -1
+    // each corner: from the through road's edge, fi further out along its segment than where the arm's edge meets it
+    // (on the segment's own line, so a road that bends at the node is followed), round to the arm's edge at its trim;
+    // its control point where the two edges meet
     const corner = x => {
-      const K = [E[0] + t[0] * x.v, E[1] + t[1] * x.v], a = away(x), P = [K[0] + t[0] * fi * a, K[1] + t[1] * fi * a, nd.y]
+      const { X, n } = x.e, v = Math.max(0, x.v), E = [C[0] + n[0] * h, C[1] + n[1] * h]
+      const K = [E[0] + X.d[0] * v, E[1] + X.d[1] * v]
+      const XP = fromNode(X.seg, nd.id), sP = Math.min(v + fi, lenOf(XP) - .5), c0 = pointAt(XP, sP), dP = outDir(X.seg, nd.id, Math.max(0, sP - 1.5))
+      const nP = right(dP), kP = Math.sign(nP[0] * n[0] + nP[1] * n[1]) || 1, P = [c0[0] + nP[0] * kP * h, c0[1] + nP[1] * kP * h, c0[2]]
       const Q = row[x.sg < 0 ? 0 : 1], pts = [P]
       for (let s = 1; s < 10; s++) {
         const f = s / 10, g = 1 - f
@@ -163,15 +176,17 @@ function throughShape(out, nd, list, { p, q, ang }) {
     }
     const [cl, cr] = [corner(hits[0]), corner(hits[1])]
     // (left corner: from the through road to the arm; right: from the arm back to the through road)
-    // (t points from p's side to q's: a corner starting along +t is on q)
-    const thruOn = x => x.v + fi * away(x) > 0 ? q.seg.id : p.seg.id
-    out.corners.push({ from: thruOn(hits[0]), to: o.seg.id, pts: cl }, { from: o.seg.id, to: thruOn(hits[1]), pts: [...cr].reverse() })
-    const a = cl[0], b = cr[0], c = [(a[0] + b[0]) / 2 - nS[0] * .6, (a[1] + b[1]) / 2 - nS[1] * .6, nd.y]
+    out.corners.push({ from: hits[0].e.X.seg.id, to: o.seg.id, pts: cl }, { from: o.seg.id, to: hits[1].e.X.seg.id, pts: [...cr].reverse() })
+    // the mouth: round both corners, and back along the through road's edge (by its mitre corner on this side, where
+    // the corners are on its two segments); fanned from a point on the arm's middle line, which sees all of it
     const pts = [...cl, ...[...cr].reverse()]
+    if (hits[0].e.X !== hits[1].e.X) pts.push([C[0] + nS[0] * m, C[1] + nS[1] * m, nd.y])
+    const c = [C[0] + o.d[0] * trim * .5, C[1] + o.d[1] * trim * .5, nd.y]
     out.fills.push({ c, pts })
     ring.push(...pts)
     // the through road's edge line is open across the mouth (on both its segments: each keeps its own part)
-    for (const sid of [p.seg.id, q.seg.id]) out.gaps.push({ seg: sid, a: [a[0], a[1]], b: [b[0], b[1]], ref: [C[0] + nS[0] * (h + 3), C[1] + nS[1] * (h + 3)], arm: o.seg.id })
+    const a = cl[0], b = cr[0]
+    for (const e of edges) out.gaps.push({ seg: e.X.seg.id, a: [a[0], a[1]], b: [b[0], b[1]], ref: [C[0] + e.n[0] * (h + 3) + e.X.d[0] * 3, C[1] + e.n[1] * (h + 3) + e.X.d[1] * 3], arm: o.seg.id })
   }
   out.outline = ring
   return out
