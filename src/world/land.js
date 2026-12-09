@@ -427,6 +427,8 @@ export function buildLand(M = MAIN) {
     return { id, r: R, at, dir, end: P }
   })
   for (const t of turnarounds) stamp(roadF, [t.at], 30, t.r)
+  // (the cars turning round there go round it: traffic.js)
+  net.turnarounds = turnarounds
   const railLine = clipToBoard(sampleCurve(M.RAIL, 1.5), -4)
   // Östbanan's tunnel (M.tunnel: x of where it starts down, its two mouths and where it is back up): s along the line
   const railS = railLine.reduce((a, p, i) => (a.push(i ? a[i - 1] + Math.hypot(p[0] - railLine[i - 1][0], p[1] - railLine[i - 1][1]) : 0), a), [])
