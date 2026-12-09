@@ -3,7 +3,7 @@
 import { describe, expect, test, beforeAll } from 'bun:test'
 import { MAIN, buildLand } from '../src/world/land.js'
 import { BOARD } from '../src/world/geo.js'
-import { makeVoyage, run, hullPoint, offBoard, BERTH, HULL, DOCK, AWAY } from '../src/world/voyage.js'
+import { makeVoyage, run, hullPoint, offBoard, iceLane, laneOpen, laneFloes, BERTH, HULL, DOCK, AWAY, LANE } from '../src/world/voyage.js'
 
 const V = makeVoyage()
 // the first two ships' whole visits, and the third one's arrival
@@ -131,5 +131,63 @@ describe('a run that speeds up, cruises and slows down', () => {
     const r = run(10, 2, .05)
     expect(r.at(r.T)).toBeCloseTo(10, 6)
     expect(Math.max(...Array.from({ length: 50 }, (_, i) => r.speed(i * r.T / 50)))).toBeLessThan(2)
+  })
+})
+
+describe('the lane the tanker breaks in the ice', () => {
+  const leave = V.visit(0).dock, { back, turn } = V.times
+
+  test('at the berth it lies in one open pool round the ship', () => {
+    const lane = iceLane(V, 300)
+    expect(lane.length).toBe(1)
+    expect(lane[0]).toMatchObject({ x: BERTH.x, z: BERTH.z, a: BERTH.a, age: 0, open: 1 })
+  })
+
+  test('under way it leaves a lane along its track, the newest piece where the ship is', () => {
+    const t = leave + back + turn + 60, p = V.pose(t), lane = iceLane(V, t)
+    expect(lane[0]).toMatchObject({ x: p.x, z: p.z, age: 0 })
+    // the berth, the way it backed out, the turn and the way out so far
+    expect(lane.length).toBeGreaterThan((back + turn + 60) / LANE.step * .8)
+    const past = V.pose(leave + back / 2)
+    expect(lane.some(q => Math.hypot(q.x - past.x, q.z - past.z) < 2)).toBe(true)
+    // turning on the spot breaks a pool all round: pieces at many headings in the turning place
+    const turning = lane.filter(q => Math.hypot(q.x - V.pose(leave + back + 1).x, q.z - V.pose(leave + back + 1).z) < .5)
+    expect(turning.length).toBeGreaterThan(turn / LANE.step * .8)
+  })
+
+  test('the lane stays open a while, then freezes over and is gone', () => {
+    expect(laneOpen(0)).toBe(1)
+    expect(laneOpen(LANE.hold)).toBe(1)
+    const mid = laneOpen((LANE.hold + LANE.life) / 2)
+    expect(mid).toBeGreaterThan(0); expect(mid).toBeLessThan(1)
+    expect(laneOpen(LANE.life)).toBe(0)
+    for (let a = 0; a < LANE.life; a += 5) expect(laneOpen(a + 5)).toBeLessThanOrEqual(laneOpen(a))
+    // long after it has sailed off the board the water is whole again
+    const gone = V.visit(0).dock + back + turn + V.times.out + LANE.life + 1
+    expect(V.pose(gone).phase).toBe('away')
+    expect(iceLane(V, gone)).toEqual([])
+    // and no piece is ever older than the lane lasts
+    for (const t of [leave + 500, leave + 900, V.visit(1).t0 + 10]) for (const q of iceLane(V, t)) expect(q.age).toBeLessThan(LANE.life)
+  })
+
+  test('the pieces stay put as time passes, floes and all', () => {
+    const t = leave + 400, a = iceLane(V, t), b = iceLane(V, t + .5)
+    const old = a.filter(q => q.age > LANE.step)
+    for (const q of old) {
+      const r = b.find(o => o.seed === q.seed)
+      expect(r).toBeDefined()
+      expect([r.x, r.z, r.a]).toEqual([q.x, q.z, q.a])
+      expect(laneFloes(r)).toEqual(laneFloes(q))
+    }
+  })
+
+  test('the floes float inside the lane', () => {
+    for (const q of iceLane(V, leave + 400)) for (const [x, z] of laneFloes(q)) {
+      const c = Math.cos(q.a), s = Math.sin(q.a), dx = x - q.x, dz = z - q.z
+      const u = dx * c - dz * s, w = dx * s + dz * c
+      expect(u).toBeGreaterThanOrEqual(-HULL.AFT - LANE.pad - 1e-9)
+      expect(u).toBeLessThanOrEqual(HULL.FORE + LANE.pad + 1e-9)
+      expect(Math.abs(w)).toBeLessThanOrEqual(HULL.BEAM / 2 + LANE.pad)
+    }
   })
 })

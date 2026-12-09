@@ -325,10 +325,11 @@ function refinery(L, scene, emit) {
   return {
     ship: tanker.ship, tanker,
     // off: the refinery has been turned into paperclips, nothing burns, smokes or sails; still: reduced motion
-    update(t, night, off = false, still = false) {
+    // ice: how frozen the water is, for the lane the tanker breaks in it
+    update(t, night, off = false, still = false, ice = 0) {
       flame.visible = flameIn.visible = !off
       for (const s of smokes) s.on = !off
-      tanker.update(t, off, still)
+      tanker.update(t, off, still, ice)
       if (off) { glow.intensity = 0; return }
       const f = .85 + Math.sin(t * 23) * .08 + Math.sin(t * 13.7) * .07
       flame.scale.set(1 + Math.sin(t * 17) * .08, f, 1 + Math.cos(t * 19) * .08)

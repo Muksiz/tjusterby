@@ -660,7 +660,7 @@ export async function createWorld(container, hooks, opts = {}) {
       terrain.update(t)
       tabletop.setIce(winterK)
       tabletop.update(t)
-      towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3, reduce)
+      towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3, reduce, winterK)
       if (!reduce && !frozen) { boats(wt, gem.stage != null ? inGem : null); gulls(wt) }
       emit.update(dt, reduce)
     }

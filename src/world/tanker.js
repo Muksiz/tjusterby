@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { BOARD } from './geo.js'
 import { part, merge, box, cyl, ball, NIGHT_MATS, mesh, signTexture } from './kit.js'
-import { HULL, makeVoyage, hullPoint } from './voyage.js'
+import { HULL, LANE, makeVoyage, hullPoint, iceLane, laneFloes } from './voyage.js'
 
 // the name painted on the bow, both sides, and across the stern
 const NAME = 'EAGLE S'
@@ -143,6 +143,74 @@ function lightGeometry() {
   }
 }
 
+// the lane the ship breaks in the ice (voyage.js iceLane): each piece a flat outline of the ship's footprint, its open
+// water dark, a rim of broken ice round it, and floes floating in it. Rebuilt a few times a second
+function buildLane(scene, clip) {
+  const MAX = Math.ceil(LANE.life / LANE.step) + 2, FLOES = 5
+  // the footprint, as a fan of triangles round its middle: square astern, blunt ahead, so the pieces overlap into a
+  // smooth-edged lane, and into a round pool where the ship turns on the spot
+  const A = -HULL.AFT - LANE.pad, F = HULL.FORE + LANE.pad
+  const outline = h => [[A, -h], [F - 5, -h], [F, -h * .55], [F, h * .55], [F - 5, h], [A, h]]
+  const layer = (color, roughness, y) => {
+    const pos = new Float32Array(MAX * 6 * 9), geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage))
+    const nor = new Float32Array(pos.length)
+    for (let i = 1; i < nor.length; i += 3) nor[i] = 1
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
+    const mat = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, side: THREE.DoubleSide, ...clip })
+    mat.userData.noSnow = true
+    const m = new THREE.Mesh(geo, mat)
+    m.receiveShadow = true; m.frustumCulled = false; m.visible = false
+    scene.add(m)
+    return { m, pos, y }
+  }
+  const rim = layer(0xc4d7e0, .85, .05), open = layer(0x2b5568, .12, .1)
+  const floeMat = new THREE.MeshStandardMaterial({ color: 0xe9f1f4, roughness: .8, ...clip })
+  floeMat.userData.noSnow = true
+  const floes = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, .3, 6), floeMat, MAX * FLOES)
+  floes.receiveShadow = true; floes.frustumCulled = false; floes.count = 0
+  scene.add(floes)
+  const _o = new THREE.Object3D()
+
+  const fill = (L, pieces, widen, k) => {
+    let n = 0
+    for (const q of pieces) {
+      const h = ((HULL.BEAM / 2 + LANE.pad) * q.open + widen * q.open) * k
+      if (h < .05) continue
+      const pts = outline(h).map(([u, w]) => hullPoint(q, u, w))
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length]
+        // centre, then the edge's two ends, wound to face up
+        L.pos.set([q.x, L.y, q.z, b[0], L.y, b[1], a[0], L.y, a[1]], n * 9)
+        n++
+      }
+    }
+    L.m.geometry.setDrawRange(0, n * 3)
+    L.m.geometry.attributes.position.needsUpdate = true
+    L.m.visible = n > 0
+  }
+  return {
+    // k: how frozen the water is (winter.js), 0 to 1
+    update(V, t, k) {
+      if (k < .01) { rim.m.visible = open.m.visible = false; floes.count = 0; return }
+      const pieces = iceLane(V, t)
+      fill(rim, pieces, 1.8, k)
+      fill(open, pieces, 0, k)
+      let n = 0
+      for (const q of pieces) {
+        const s = q.open * k
+        if (s < .05) continue
+        for (const [x, z, size, turn] of laneFloes(q, FLOES)) {
+          _o.position.set(x, .12, z); _o.rotation.set(0, turn, 0); _o.scale.set(size * s, 1, size * s * .8)
+          _o.updateMatrix(); floes.setMatrixAt(n++, _o.matrix)
+        }
+      }
+      floes.count = n
+      floes.instanceMatrix.needsUpdate = true
+    },
+  }
+}
+
 export function buildTanker(scene, emit) {
   // the ship is cut off at the board's south edge, so it sails off the model and not over its frame
   const edge = [new THREE.Plane(new THREE.Vector3(0, 0, -1), BOARD.z1)]
@@ -172,15 +240,18 @@ export function buildTanker(scene, emit) {
   scene.add(ship)
 
   const voyage = makeVoyage()
+  const lane = buildLane(scene, clip)
+  let laneAcc = -1
   const smoke = emit.add({ x: 0, y: FUNNEL_TOP[1], z: 0, rate: .5, size: 3.5, grow: 10, life: 5, color: 0x9ea4a7, rise: 3, drift: 3 })
   let shown = -1
   return {
     ship, voyage,
     // t: the world clock; off: the refinery is paperclips, so nothing moves and the funnel stops smoking;
-    // still: reduced motion, the ship stays at the berth
-    update(t, off = false, still = false) {
+    // still: reduced motion, the ship stays at the berth; ice: how frozen the water is (0 to 1), for the lane it breaks
+    update(t, off = false, still = false, ice = 0) {
       if (off) { smoke.on = false; return }
       const p = voyage.pose(still ? 0 : t)
+      if (Math.abs(t - laneAcc) > .25 || ice < .01) { lane.update(voyage, still ? 0 : t, ice); laneAcc = t }
       const k = p.ship % LIVERIES.length
       if (k !== shown) { hulls.forEach((m, i) => { m.visible = i === k }); shown = k }
       ship.visible = p.on

@@ -166,3 +166,49 @@ export function hullPoint(p, u, w) {
 // is the whole ship off the board (past its south edge)?
 export const offBoard = p => [[-HULL.AFT, 0], [HULL.FORE, 0], [0, -HULL.BEAM / 2], [0, HULL.BEAM / 2]]
   .every(([u, w]) => hullPoint(p, u, w)[1] > BOARD.z1)
+
+// ---------- the lane it breaks in the ice ----------
+// In winter the ship breaks the ice where its hull has been: a lane as wide as the ship (a little more), with floes in
+// it. The lane stays open for LANE.hold seconds, then freezes over from its edges until it is gone at LANE.life.
+// The lane is the ship's footprint at a pose every LANE.step seconds of world time (on a fixed grid of times, so the
+// pieces don't creep as time passes), and its footprint now.
+export const LANE = { step: 3, hold: 240, life: 420, pad: 1.5 }
+
+// how open a piece of the lane still is, age seconds after the ship was there: 1 open, 0 frozen over
+export function laneOpen(age) {
+  if (age <= LANE.hold) return 1
+  const k = clamp((age - LANE.hold) / (LANE.life - LANE.hold), 0, 1)
+  return 1 - k * k * (3 - 2 * k)
+}
+
+// the lane's pieces at world time t: each a footprint of the ship (x, z, a as a pose), its age, how open it still is
+// (open), and a seed for its floes. A ship lying still (at the berth, or turning on the spot at one heading) leaves
+// one piece, not one a step
+export function iceLane(V, t) {
+  const out = [], seen = new Set()
+  const add = (p, age) => {
+    if (!p.on) return
+    const key = `${p.x.toFixed(2)},${p.z.toFixed(2)},${p.a.toFixed(3)}`
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({ x: p.x, z: p.z, a: p.a, age, open: laneOpen(age), seed: hashKey(key) })
+  }
+  add(V.pose(t), 0)
+  for (let ts = Math.floor(t / LANE.step) * LANE.step; ts > t - LANE.life && ts >= 0; ts -= LANE.step) add(V.pose(ts), t - ts)
+  return out.filter(q => q.open > 0)
+}
+function hashKey(s) {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return (h >>> 0) % 2147483646 + 1
+}
+
+// the floes in a piece of lane: [x, z, size, turn], inside the ship's footprint, the same every time for the same piece
+export function laneFloes(q, n = 5) {
+  const r = rng(q.seed), out = []
+  for (let k = 0; k < n; k++) {
+    const u = r.range(-HULL.AFT - LANE.pad, HULL.FORE + LANE.pad), w = r.range(-1, 1) * (HULL.BEAM / 2 + LANE.pad) * .85
+    out.push([...hullPoint(q, u, w), r.range(.8, 2.4), r() * Math.PI])
+  }
+  return out
+}

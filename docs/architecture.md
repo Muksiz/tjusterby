@@ -251,6 +251,10 @@ chord along it so a long ship turns slowly), and `makeVoyage().pose(t)` gives th
 speed at any time, each visit's stay drawn from a seeded source (`DOCK`, `AWAY`). `src/world/tanker.js` builds the model
 (one hull per livery, so each ship that calls looks different) and moves it; its materials clip it at the board's edge
 (`renderer.localClippingEnabled`), so it sails off the model and not over the frame. With reduced motion it stays docked.
+In winter it breaks a lane in the ice: `iceLane(V, t)` (voyage.js) gives the ship's footprints every `LANE.step` seconds
+of world time over the last `LANE.life` (on a fixed grid of times, so they stay put), each open for `LANE.hold` seconds and
+then freezing over from its edges (`laneOpen`), with its floes (`laneFloes`, seeded per piece). tanker.js draws them a few
+times a second as flat dark water with a rim of broken ice and instanced floes, scaled by how frozen the water is (`winterK`).
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
 roadnet.js: each leaves r2 on a stub at a T, ramp2 forking off ramp1's, and ends in a merge lane beside the E18; ramp3 loops
