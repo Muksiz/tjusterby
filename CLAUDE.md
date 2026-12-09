@@ -130,7 +130,13 @@ Three layers, with data flowing one way:
      `RIOT` the town riots (`rioting`, `S.riotT`), and after `ALBERT_T` s of it `albertStep` sets `S.albert` and `S.jailed`: the
      losing ending (`albert`/`showAlbert` in main.js, checked before `showJail`). `worldState().lovisa` gives the board its data
      centre, rubbish, crowd on the square (`SITES.square`) and the fire (`world.albert` travels there); the station on the main
-     map takes the player to Lovisa only once it is open.
+     map takes the player to Lovisa only once it is open (before that, on Östbanan, it says what is still needed). Once open,
+     the Lovisa section of the panel shows from anywhere, with a button (`#golovisa`) that travels there and back, and buying
+     `p_lovisa` offers the trip in its news item. Rubbish trucks (`sopbil`, after `p_sophamn`; `p_sopsort` doubles them and
+     lowers `LOVISA_RISE`) each add `SOP_RISE` to Lovisa's anger; on its board they drive `routes.sopbil` from the west edge
+     by r0 and r2 to their turning loop at Valkom (`L.loops.valkom`, drawn by `turnLoop` in sites.js), tip there with the hatch
+     open and drive back (`sopbilHem`). Rubbish contracts (`sopStep`, `S.sop`, `acceptSop`, `declineSop`, like Neste's): a
+     municipality in `SOP_PLACES` offers money for `SOP_TRIP` s of some trucks (`busySop` off their income) and `SOP_ANG` anger.
    - Jackarbyvägen (`JACKARBY` in `data.js`, r11) is not in the OSM extract: it was traced by hand from a map.
      The Kullo interchange (four ramps, `L.ramps`) is built in `land.js`; trucks go out on `ramp1` and home on `ramp3`.
    - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with
@@ -226,8 +232,8 @@ or round a curve at a junction, anticlockwise round a roundabout, round in a loo
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
 lorries likewise leave and rejoin the board on the E18, to the north-east.
 The buses (`routes.buss` there, `bussHem` home, a shuttle with a back path) run between turning loops off the road at their
-two termini (`BUS_LOOP` in land.js: road, middle, where round it the stop is, and which side of the road; `L.busLoops` shapes
-each, sites.js lays its asphalt with `drape`'s `shape` and puts the shelter by the stop, a pad keeps houses and trees off it):
+two termini (`BUS_LOOP` in land.js: road, middle, where round it the stop is, and which side of the road; `L.loops` shapes
+each (a map's `loops`; Lovisa's rubbish trucks have one at Valkom), sites.js lays its asphalt with `drape`'s `shape` and puts the shelter by the stop, a pad keeps houses and trees off it):
 a bus turns into the stub, round the island, waits at the shelter and turns back out onto the road. Its indicators
 (`userData.blink`) follow `P.blink` (left in, right out, or the other way round) and show left as it pulls away from the stop;
 it gives way to cars where it turns out or across the road (`P.giveWay`), and slows in the loops (`P.cost`, which

@@ -2,7 +2,7 @@
 import {
   fresh, tick, click, buy, project, bribe, party, dinner, aiStep, gemProject, BUILD, buildCost, unitRate, unlocked,
   visibleProjects, visibleGem, canGem, stopped, rate, gemRate, dcInfl, projInfl, blocked, councilOn, GEM_PROJECTS,
-  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, talking, answer, SUSP_KUVERT, contractStep, acceptOffer, digShort, stromOn, toggleStrom, haulShort, jokeritStep, laxfest, gravelStep, acceptGravel, cruise, cruiseCost, lfest, albertStep, RIOT, klagStep, cleanUp,
+  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, talking, answer, SUSP_KUVERT, contractStep, acceptOffer, digShort, stromOn, toggleStrom, haulShort, jokeritStep, laxfest, gravelStep, acceptGravel, cruise, cruiseCost, lfest, albertStep, RIOT, klagStep, cleanUp, sopStep, acceptSop,
 } from '../src/game.js'
 
 const cps = +(process.argv[2] ?? 4), route = process.argv[3] === 'googol' ? 'googol' : 'ostbanan'
@@ -44,6 +44,9 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
   if (hx.broke) log.push(`${fmt(S.t)}   dumpern blev skrot på Haxvägen`)
   if (S.gravel.offer) acceptGravel(S)
   klagStep(S, 0.1)
+  // rubbish contracts: taken while Lovisa is calm enough to stand more trucks through town
+  if (sopStep(S, 0.1).paid) log.push(`${fmt(S.t)}   sopkontrakt levererat (${S.sop.jobs})`)
+  if (S.sop.offer && S.lang < RIOT - 35) acceptSop(S)
   if (S.klag.offer && S.klag.offer.left < 20 && cleanUp(S)) log.push(`${fmt(S.t)}   städar efter klagomål i Lovisa (${S.klag.cleaned})`)
   const cs = contractStep(S, 0.1)
   if (cs.paid) contractsPaid = (contractsPaid || 0) + cs.paid
@@ -91,4 +94,4 @@ for (let step = 0; step < 36000 && !S.won && !S.lost && !S.jailed; step++) {
 }
 console.log(log.join('\n'))
 const end = S.albert ? 'LOST (Albert sabotaged Lovisa)' : S.jailed ? 'JAILED (second exposé)' : S.won ? 'WON (airport)' : S.lost ? `LOST (paperclips: GEM-1 phase took ${fmt(S.t - gemAt)})` : 'not finished'
-console.log(`\n${route}: ${end} at ${fmt(S.t)} · owned ${JSON.stringify(S.own)} · kuvert ${S.kuvert} · fester ${S.fest} · middagar ${S.dinner} · annonser ${S.ads} · avslöjanden ${S.exposed} · granskning max ${Math.round(maxSusp)} · ilska max ${Math.round(maxAng)} · grus ${S.gravel.jobs}/${S.gravel.broke} · kontrakt ${S.contracts} (${Math.round(contractsPaid / 1000)}k €) · val ${fmt(electedAt)} · humör min ${Math.round(minMood)}, bojkott ${Math.round(boycott)} s`)
+console.log(`\n${route}: ${end} at ${fmt(S.t)} · owned ${JSON.stringify(S.own)} · kuvert ${S.kuvert} · fester ${S.fest} · middagar ${S.dinner} · annonser ${S.ads} · avslöjanden ${S.exposed} · granskning max ${Math.round(maxSusp)} · ilska max ${Math.round(maxAng)} · grus ${S.gravel.jobs}/${S.gravel.broke} · sopor ${S.sop.jobs} · kontrakt ${S.contracts} (${Math.round(contractsPaid / 1000)}k €) · val ${fmt(electedAt)} · humör min ${Math.round(minMood)}, bojkott ${Math.round(boycott)} s`)

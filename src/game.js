@@ -17,6 +17,8 @@ export const BUILD = [
   { id: 'buss', n: 'Buss', d: 'Tjusterby–Borgå', cost: 900, rate: 24, ang: 0.5, req: 'p_buss' },
   { id: 'tag', n: 'Tåg', d: 'Östbanan till Helsingfors', cost: 6000, rate: 110, ang: 3, req: 'p_ostbanan', route: 'ostbanan' },
   // costs no money: Googol pays for it, the council has to approve it (influence)
+  // Lovisa's rubbish trucks: Nyland's rubbish to the harbour at Valkom (they make Lovisa angrier, see SOP_RISE)
+  { id: 'sopbil', n: 'Sopbil', d: 'Kör Nylands sopor genom Lovisa till sophamnen i Valkom', cost: 90000, grow: 1.22, rate: 900, ang: 0, req: 'p_sophamn', route: 'ostbanan' },
   { id: 'dc', n: 'Datacenter', d: 'Googol bygger gratis och betalar markhyra', cost: 0, infl: 3, rate: 170, ang: 6, req: 'p_googol', route: 'googol' },
 ]
 const B = Object.fromEntries(BUILD.map(b => [b.id, b]))
@@ -78,7 +80,8 @@ export const PROJECTS = [
   // make Lovisa angrier every second (LOVISA_RISE; see the Lovisa section below)
   { id: 'p_lovisa', n: 'Östbanan förlängs till Lovisa', d: 'Tågen går vidare österut och stannar i Lovisa. Tåg ger 20 % mer. Lovisa öppnar: klicka på Borgå station för att åka dit', m: 1.2e6, i: 10, when: S => O(S) && !!S.done.p_godstag, fx: { mul: ['tag', 1.2] } },
   { id: 'p_karn', lovisa: true, n: 'Lovisa kärnkraftverk', d: 'Du köper kraftverket på Hästholmen och bygger ett datacenter bredvid som går på dess ström. All inkomst +20 %. Lovisaborna blir argare för varje sekund', m: 2.5e6, i: 12, when: S => lovisaOpen(S), fx: { all: 1.2 } },
-  { id: 'p_sophamn', lovisa: true, n: 'Sophamnen i Valkom', d: 'Hela Nylands sopor går ut på fartyg från Valkom. All inkomst +10 %. Lukten når ända till torget', m: 1.8e6, when: S => lovisaOpen(S) && !!S.done.p_karn, fx: { all: 1.1 } },
+  { id: 'p_sophamn', lovisa: true, n: 'Sophamnen i Valkom', d: 'Hela Nylands sopor går ut på fartyg från Valkom. All inkomst +10 %. Låser upp sopbilar. Lukten når ända till torget', m: 1.8e6, when: S => lovisaOpen(S) && !!S.done.p_karn, fx: { all: 1.1 } },
+  { id: 'p_sopsort', lovisa: true, n: 'Sopsortering i Valkom', d: 'Plast, papper och metall på var sitt fartyg. Sopbilar ger dubbelt, och Lovisaborna blir lite långsammare arga', m: 2.2e6, when: S => lovisaOpen(S) && S.own.sopbil >= 5, fx: { mul: ['sopbil', 2] } },
   // the airport, built in stages (air: the stage it brings the map to, see sites.js); the last one wins
   // the airport plot in Hindhår is forest: felling it is the first step (the earthworks cost what they did, split)
   { id: 'p_air0', n: 'Avverka skogen i Hindhår', d: 'Skogen där flygplatsen ska ligga måste bort. Motorsågarna väcker hela byn', m: 1.5e6, when: S => O(S) && !!S.done.p_snabb, fx: { ang: 5 } },
@@ -191,13 +194,14 @@ export const CRUISE_EVERY = 240, CRUISE_ANG = 35, CRUISE_MOOD = 8
 export const cruiseCost = S => Math.ceil(1500 * 1.6 ** S.cruises)
 // ---------- Lovisa ----------
 // Lovisa opens with p_lovisa (Östbanan): the trains stop there, and Borgå station takes the player over. Lovisa has had no election and has its own anger (S.lang), which nothing raises until the player owns
-// something there: then it climbs LOVISA_RISE a second for each of p_karn and p_sophamn. A crayfish party on the
+// something there: then it climbs LOVISA_RISE a second for each of p_karn and p_sophamn (less with p_sopsort), and SOP_RISE
+// for each rubbish truck (sopbil). A crayfish party on the
 // square (lfest, lfestCost growing with S.lfests) lowers it by LFEST_ANG. From RIOT the town riots; S.riotT counts
 // the seconds of rioting (and falls twice as fast when it is over), and at ALBERT_T Albert sabotages the power station
 // and the data centre (albertStep): S.albert, and the game is over (S.jailed, which stops everything, as prison does).
-export const LOVISA_RISE = { p_karn: .2, p_sophamn: .14 }, RIOT = 75, ALBERT_T = 40, LFEST_ANG = 30
+export const LOVISA_RISE = { p_karn: .2, p_sophamn: .14, p_sopsort: -.05 }, SOP_RISE = .012, RIOT = 75, ALBERT_T = 40, LFEST_ANG = 30
 export const lovisaOpen = S => S.route === 'ostbanan' && !!S.done.p_lovisa
-export const lovisaRise = S => S.won || S.gemOn ? 0 : Object.entries(LOVISA_RISE).reduce((a, [id, v]) => a + (S.done[id] ? v : 0), 0)
+export const lovisaRise = S => S.won || S.gemOn ? 0 : Object.entries(LOVISA_RISE).reduce((a, [id, v]) => a + (S.done[id] ? v : 0), 0) + S.own.sopbil * SOP_RISE
 export const rioting = S => S.lang >= RIOT && !S.won
 export const lfestCost = S => Math.ceil(3e5 * 1.4 ** S.lfests)
 export function lfest(S) {
@@ -254,6 +258,48 @@ export function ignoreKlag(S) {
   if (!K.offer) return false
   S.lang = Math.min(100, S.lang + KLAG_ANG)
   K.ignored++; K.last = K.offer; K.offer = null; K.next = klagWait()
+  return true
+}
+// Rubbish contracts (sopStep, like the gravel orders): once there are SOP_MIN rubbish trucks, now and then a town in
+// Nyland (SOP_PLACES) wants to be rid of its rubbish (S.sop.offer, SOP_OFFER s to answer). It needs n of the trucks
+// (sopNeed), which earn nothing else for SOP_TRIP s (busySop); on delivery it pays about three times what they would have
+// earned, and more rubbish through town makes Lovisa SOP_ANG angrier when the job is taken (acceptSop).
+export const SOP_OFFER = 30, SOP_TRIP = 45, SOP_ANG = 5, SOP_MIN = 2
+export const SOP_PLACES = ['Kervo stad', 'Träskända stad', 'Sibbo kommun', 'Mäntsälä kommun', 'Lappträsk kommun', 'Askola kommun', 'Mörskom kommun', 'Borgå stad', 'Pukkila kommun']
+const SOP_EVERY = [60, 120]
+const sopWait = () => SOP_EVERY[0] + Math.random() * (SOP_EVERY[1] - SOP_EVERY[0])
+export const sopOpen = S => lovisaOpen(S) && S.own.sopbil >= SOP_MIN && !S.gemOn && !S.jailed && !S.won
+export const busySop = S => S.sop.job ? S.sop.job.n : 0
+export function sopStep(S, dt) {
+  const J = S.sop, out = {}
+  if (!sopOpen(S)) { J.offer = null; if (J.job && (S.jailed || S.won || S.gemOn)) J.job = null; return out }
+  if (J.job) {
+    if ((J.job.left -= dt) <= 0) { earn(S, J.job.pay); out.paid = J.job.pay; out.from = J.job.from; J.jobs++; J.job = null; J.next = sopWait() }
+    return out
+  }
+  if (J.offer) {
+    if ((J.offer.left -= dt) <= 0) { J.offer = null; J.next = sopWait(); out.expired = true }
+    return out
+  }
+  if ((J.next -= dt) > 0) return out
+  // two to six trucks, never more than there are; three times what they would have earned meanwhile
+  const n = Math.min(S.own.sopbil, 2 + Math.floor(Math.random() * 5))
+  const pay = Math.ceil(n * unitRate(S, 'sopbil') * allMul(S) * incomeFactor(S) * SOP_TRIP * 3 / 1000) * 1000
+  J.offer = { from: SOP_PLACES[Math.floor(Math.random() * SOP_PLACES.length)], n, pay, left: SOP_OFFER }
+  out.offered = true
+  return out
+}
+export function acceptSop(S) {
+  const J = S.sop
+  if (!J.offer || J.job || !sopOpen(S) || S.own.sopbil < J.offer.n) return false
+  J.job = { from: J.offer.from, n: J.offer.n, pay: J.offer.pay, left: SOP_TRIP }
+  J.offer = null
+  S.lang = Math.min(100, S.lang + SOP_ANG)
+  return true
+}
+export function declineSop(S) {
+  if (!S.sop.offer) return false
+  S.sop.offer = null; S.sop.next = sopWait()
   return true
 }
 export const cruiseOpen = S => krepBuilt(S) >= 1 && !S.gemOn && !S.jailed
@@ -323,6 +369,7 @@ export const fresh = () => ({
   lax: 0, laxFests: 0, // salmon up the fish ladder, and Laxfests held (see laxfest)
   benkkuT: 0, benkkuFall: 0, benkkuDown: false, // the statue in Vårberga (see benkkuStep)
   klag: { offer: null, next: 50, cleaned: 0, ignored: 0, last: null }, // complaints about the rubbish in Lovisa (see klagStep)
+  sop: { offer: null, job: null, next: 40, jobs: 0 }, // rubbish contracts in Lovisa (see sopStep)
   gravel: { offer: null, job: null, next: 60, jobs: 0, broke: 0 }, // gravel orders (see gravelStep) // Jokerit's dump trucks (see jokeritStep)
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
 })
@@ -365,7 +412,7 @@ export const unitRate = (S, id) => B[id].rate * mulFor(S, id) * SPEED
 export const allMul = S => fx(S, 'all').reduce((a, b) => a * b, 1)
 // Kreppelby's skyscrapers built so far (0-4)
 export const krepBuilt = S => PROJECTS.filter(p => p.krep && S.done[p.id]).length
-export const rate = S => S.gemOn ? 0 : BUILD.reduce((a, b) => a + (b.id === 'dumper' && dumpState(S) !== 'work' ? 0 : S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : 0)) * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S) * (stromOn(S) ? 1 - STROM_UPKEEP : 1)
+export const rate = S => S.gemOn ? 0 : BUILD.reduce((a, b) => a + (b.id === 'dumper' && dumpState(S) !== 'work' ? 0 : S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : b.id === 'sopbil' ? busySop(S) : 0)) * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S) * (stromOn(S) ? 1 - STROM_UPKEEP : 1)
 export function clickValue(S) {
   if (S.gemOn) return gemClick(S)
   let v = S.done.p_press ? 2 : 1

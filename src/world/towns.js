@@ -331,7 +331,7 @@ export function buildTowns(L, scene, emit) {
   // cathedral first so nothing is built on top of it
   B.occ.push([SITES.cathedral[0] - 6, SITES.cathedral[1] + 4, 22], [SITES.swim[0], SITES.swim[1], 14])
   // the buses' turning loops (land.js BUS_LOOP), shelters and all
-  for (const lp of Object.values(L.busLoops ?? {})) B.occ.push([...lp.C, 13])
+  for (const lp of Object.values(L.loops ?? {})) B.occ.push([...lp.C, 13])
   // Borgå old town: tight colourful wooden houses on the hill east of the river
   for (let i = 0; i < 400; i++) {
     const x = r.range(584, 650), z = r.range(48, 114)

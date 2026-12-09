@@ -169,6 +169,27 @@ const busGeo = merge([
   part(box(6, .25, 1.8), 0xd9dcde, { x: -1, y: 3.4 }),
   ...wheels([3.4, -3.2], 1.2, .55, .5),
 ])
+// ---------- Lovisa's rubbish trucks (sopbil): a white cab, a green compactor body and its rear hatch, which swings up
+// at Valkom while it tips (userData.hose, the open hatch, shown while unloading; userData.shut, the closed one, hidden) ----------
+const SOP_GREEN = 0x3d8b45
+const sopGeo = merge([
+  part(box(2.6, 2.6, 2.6), 0xf4f4f2, { x: 3.4, y: .9 }), part(box(.2, 1.1, 2.3), GLASS, { x: 4.72, y: 2.2 }),
+  part(box(.12, .9, .9), GLASS, { x: 3.4, y: 2.3, z: 1.31 }), part(box(.12, .9, .9), GLASS, { x: 3.4, y: 2.3, z: -1.31 }),
+  part(box(.5, .3, 2.2), CHROME, { x: 4.75, y: 1 }), part(box(1, .3, .5), 0xff8a1a, { x: 3.2, y: 3.5 }),
+  part(box(9, .4, 1.8), 0x333333, { x: -.2, y: .7 }),
+  part(box(5.9, 2.9, 2.6), SOP_GREEN, { x: -1.15, y: 1.1 }), part(box(5.92, .45, 2.62), 0xf4f4f2, { x: -1.15, y: 2.1 }),
+  part(box(.3, .3, 2.62), 0x2a5e30, { x: 1.7, y: 3.7 }),
+  ...wheels([3.4, -2.6, -4], 1.1, .6, .55),
+])
+const sopHatch = open => part(new THREE.BoxGeometry(.5, 2.8, 2.5).translate(-.25, -1.4, 0), 0x2f6e37, { x: -4.1, y: 4, rz: open ? -1.15 : 0 })
+const sopShutGeo = merge([sopHatch(false)]), sopOpenGeo = merge([sopHatch(true), part(box(1.4, .5, 1.8), 0x6b6a5e, { x: -5.4, y: 0 })])
+MODELS.sopbil = () => {
+  const g = vehicle(sopGeo, lamps(4.75, -4.62, .85, 1.1)), shut = mesh(sopShutGeo, MAT.vc), open = mesh(sopOpenGeo, MAT.vc)
+  open.visible = false; g.add(shut, open)
+  g.userData.hose = open; g.userData.shut = shut
+  return g
+}
+
 // amber glow (additive sprites) for the indicators and the cruise's flashers, so they read from far off
 let _glow = null
 function amberGlow() {
@@ -541,6 +562,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             o.rotation.set(0, q.yaw, 0)
           } else poseOnPath(v.obj, P, s, P.laneAt(s) * dir, wb, dir)
           if (v.obj.userData.hose) v.obj.userData.hose.visible = !!st.unload
+          if (v.obj.userData.shut) v.obj.userData.shut.visible = !st.unload
           // indicators (the buses): where the route says (P.blink), and left in the last moments at a stop, pulling out
           if (v.obj.userData.blink) {
             let side = st.wait > 0 && st.wait < 2.5 ? -1 : 0
@@ -785,6 +807,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (w.t > WRECK) { emit.remove(w.fire); emit.remove(w.smoke); root.remove(w.o); wrecks.splice(k, 1) }
     }
   }
+  // Lovisa's rubbish trucks: in from Borgå to tip at Valkom (infra.routes.sopbil); a while off the board between trips
+  const sopbil = infra.routes.sopbil ? shuttle('sopbil', infra.routes.sopbil, () => MODELS.sopbil(), { speed: 20, dwell: 0, park: 12, wb: 6.6, max: 12 }, infra.routes.sopbilHem) : idle('sopbil')
   const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, wb: 6.6, max: 8 }, infra.routes.bussHem) : idle('buss')
 
   // ----- tractors working the fields around Tjusterby (or round the map's home) -----
@@ -1382,7 +1406,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
 
   return {
-    all, trucks, buses, dumpers, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
+    all, trucks, buses, dumpers, sopbil, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic
     update(t, dt, still, blockedAt = null, night = 0) {
@@ -1393,9 +1417,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const mover = (o, half, ref) => { if (o?.visible && o.scale.x > .5) movers.push({ x: o.position.x, y: o.position.y, z: o.position.z, hx: Math.cos(o.rotation.y), hz: -Math.sin(o.rotation.y), half, ref }) }
       for (const v of trucks.list) mover(v.obj, 5.6, v)
       for (const v of buses.list) mover(v.obj, 5.3, v)
+      for (const v of sopbil.list) mover(v.obj, 5.2, v)
       for (const v of dumpers.list) mover(v.obj, 5.2, v)
       mover(hx.obj, 5.2, hx); mover(vl.obj, 2.4, vl)
-      trucks.update(t, still); buses.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      trucks.update(t, still); buses.update(t, still); sopbil.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(dt, lerp(1, .3, night), still); planeFleet.update(t, still)
     },
     // the E18 blockade: { x, z } while it stands, null when the road is open
@@ -1405,7 +1430,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     },
     // a new game: everything drives again
     unstick() {
-      for (const v of [...trucks.list, ...buses.list, ...dumpers.list, ...tractors, ...cars, ...trains]) v.stuck = false
+      for (const v of [...trucks.list, ...buses.list, ...sopbil.list, ...dumpers.list, ...tractors, ...cars, ...trains]) v.stuck = false
     },
   }
 }

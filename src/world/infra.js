@@ -593,6 +593,48 @@ export function buildRoads(L, scene) {
     return k < 0 ? P : P.slice(0, Math.max(1, k))
   }
   // (the background traffic drives on L.net.graph: traffic.js)
+  // Turning loops off the road (L.loops: the bus termini; Lovisa's rubbish trucks at Valkom): the way into one from its
+  // road to its stop, and out from the stop back to the road (pieces for route: 'loopin', 'loopout'), on the ground, or
+  // the road's height where they are on it. And for the paths that use them: P.blink, where a bus shows its indicators
+  // ([s0, s1, side], -1 left, 1 right: into a loop on the left a left turn, out of it a right; the other way round for one
+  // on the right), P.giveWay, where they give way (vehicles.js: turning out of a loop onto the road, and across it into
+  // one on the left), and P.cost (slowIn): slower in the loops
+  const loopY = (lp, P) => P.map(p => {
+    const g = Math.max(L.height(p[0], p[1]), L.groundY ? L.groundY(p[0], p[1]) : -Infinity) + .2
+    return Object.assign([p[0], p[1]], { y: L.roadD(p[0], p[1]) < .3 ? Math.max(L.roadY(p[0], p[1], lp.id), g - .05) : g })
+  })
+  const loopIn = lp => ['loopin', { pts: loopY(lp, lp.inn) }, null, 1.3], loopOut = lp => ['loopout', { pts: loopY(lp, lp.out) }, null, 1.3]
+  const loopWays = (P, from, to) => {
+    const o1 = from ? P.s[P.ids.lastIndexOf('loopout')] : null, i0 = to ? P.s[P.ids.indexOf('loopin')] : null
+    P.blink = [...(from ? [[o1 - 14, o1 + 6, from.left ? 1 : -1]] : []), ...(to ? [[i0 - 26, i0 + 9, to.left ? -1 : 1]] : [])]
+    P.giveWay = [...(from ? [[o1 - 10, ...from.Q]] : []), ...(to?.left ? [[i0 - 1, ...to.Q]] : [])]
+    return slowIn(P, 3)
+  }
+  // slow in the loops: there they cover a unit of the way in k times as long (P.cost: the clock's length of the way,
+  // and inv: how far along it is at a clock length), easing to and from that over 14 units
+  const slowIn = (P, k) => {
+    const at = []; for (let i = 0; i < P.n; i++) if (P.ids[i] === 'loopin' || P.ids[i] === 'loopout') at.push(P.s[i])
+    if (!at.length) return P
+    const c = new Float32Array(P.n)
+    for (let i = 1, j = 0; i < P.n; i++) {
+      while (j < at.length - 1 && at[j + 1] <= P.s[i]) j++
+      const d = Math.min(...[at[j], at[j + 1]].filter(q => q != null).map(q => Math.abs(q - P.s[i])))
+      c[i] = c[i - 1] + (P.s[i] - P.s[i - 1]) * (1 + (k - 1) * (1 - smooth(0, 14, d)))
+    }
+    P.cost = {
+      len: c[P.n - 1],
+      inv: x => { let lo = 0, hi = P.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= x) lo = m; else hi = m } return P.s[lo] + (P.s[hi] - P.s[lo]) * clamp((x - c[lo]) / ((c[hi] - c[lo]) || 1), 0, 1) },
+    }
+    return P
+  }
+  const LP = L.loops
+  // Lovisa's rubbish trucks (vehicles.sopbil): onto the board from Borgå at the west end of Stora Strandvägen (r0), down
+  // Valkomvägen (r2) and round the loop at Valkom to tip beside the heaps (`unload`), and back off the board the same way
+  if (LP.valkom && out.r0 && out.r2) {
+    const r0r2 = meet(out.r0, out.r2), west = out.r0[0][0] < out.r0.at(-1)[0] ? out.r0[0] : out.r0.at(-1)
+    routes.sopbil = Object.assign(loopWays(route([['r0', west, r0r2, 1.3], ['r2', r0r2, LP.valkom.road, 1.3], loopIn(LP.valkom)]), null, LP.valkom), { edgeIn: true })
+    routes.sopbilHem = Object.assign(loopWays(route([loopOut(LP.valkom), ['r2', LP.valkom.road, r0r2, 1.3], ['r0', r0r2, west, 1.3]]), LP.valkom, null), { edgeOut: true, unload: 8 })
+  }
   // the rest only drives on the main map; L.map.routes, if a map has it, adds its own (from the route builder)
   if (L.map.id !== 'main') { Object.assign(routes, L.map.routes?.(route, out) ?? {}); return { routes, pave() {} } }
   // trucks: from the depot up the Sköldvik road and along the E18 past Borgå; buses: Tjusterby to Borgå on the old road
@@ -654,47 +696,11 @@ export function buildRoads(L, scene) {
     routes.lastbil = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.there(bz) : far(bz))
     routes.lastbilHem = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.back(bz) : farHem(bz))
   } else routes.lastbil = bays.map(bz => Object.assign(route([fromBay(bz), ['r2', lotOut, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), ne, 4]]), { e18: true, edgeOut: true }))
-  // buses: from the stop in Tjusterby's turning loop (L.busLoops) out onto Kungsvägen (r1), along the old road (r0) and
-  // into Borgå's loop to its stop, and back the same way: P there, B home (shuttle's back path); they wait at each stop.
-  // P.blink: where a bus shows its indicators, [s0, s1, side] (-1 left, 1 right): left into a loop, right out of it
-  const BL = L.busLoops
-  if (BL.busA && BL.busB) {
-    const loopY = (lp, P) => P.map(p => {
-      const g = Math.max(L.height(p[0], p[1]), L.groundY ? L.groundY(p[0], p[1]) : -Infinity) + .2
-      return Object.assign([p[0], p[1]], { y: L.roadD(p[0], p[1]) < .3 ? Math.max(L.roadY(p[0], p[1], lp.id), g - .05) : g })
-    })
-    const inn = lp => ['busin', { pts: loopY(lp, lp.inn) }, null, 1.3], outt = lp => ['busout', { pts: loopY(lp, lp.out) }, null, 1.3]
-    // (into a loop on the left a left turn, out of it a right; the other way round for one on the right)
-    const blinks = (P, from, to) => {
-      const s = id => [P.s[P.ids.indexOf(id)], P.s[P.ids.lastIndexOf(id)]], [, o1] = s('busout'), [i0] = s('busin')
-      return [[o1 - 14, o1 + 6, from.left ? 1 : -1], [i0 - 26, i0 + 9, to.left ? -1 : 1]]
-    }
-    // where they give way (vehicles.js): turning out of a loop onto the road, and across it into one on the left
-    const giveWay = (P, from, to) => {
-      const [o1, i0] = [P.s[P.ids.lastIndexOf('busout')], P.s[P.ids.indexOf('busin')]]
-      return [[o1 - 10, ...from.Q], ...(to.left ? [[i0 - 1, ...to.Q]] : [])]
-    }
-    // slow in the loops: there they cover a unit of the way in k times as long (P.cost: the clock's length of the way,
-    // and inv: how far along it is at a clock length), easing to and from that over 14 units
-    const slowIn = (P, k) => {
-      const at = []; for (let i = 0; i < P.n; i++) if (P.ids[i] === 'busin' || P.ids[i] === 'busout') at.push(P.s[i])
-      const c = new Float32Array(P.n)
-      for (let i = 1, j = 0; i < P.n; i++) {
-        while (j < at.length - 1 && at[j + 1] <= P.s[i]) j++
-        const d = Math.min(...[at[j], at[j + 1]].filter(q => q != null).map(q => Math.abs(q - P.s[i])))
-        c[i] = c[i - 1] + (P.s[i] - P.s[i - 1]) * (1 + (k - 1) * (1 - smooth(0, 14, d)))
-      }
-      P.cost = {
-        len: c[P.n - 1],
-        inv: x => { let lo = 0, hi = P.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= x) lo = m; else hi = m } return P.s[lo] + (P.s[hi] - P.s[lo]) * clamp((x - c[lo]) / ((c[hi] - c[lo]) || 1), 0, 1) },
-      }
-      return P
-    }
-    const there = route([outt(BL.busA), ['r1', BL.busA.road, r1Jn, 1.3], ['r0', r1Jn, BL.busB.road, 1.3], inn(BL.busB)])
-    const home = route([outt(BL.busB), ['r0', BL.busB.road, r1Jn, 1.3], ['r1', r1Jn, BL.busA.road, 1.3], inn(BL.busA)])
-    there.blink = blinks(there, BL.busA, BL.busB); home.blink = blinks(home, BL.busB, BL.busA)
-    there.giveWay = giveWay(there, BL.busA, BL.busB); home.giveWay = giveWay(home, BL.busB, BL.busA); slowIn(there, 3); slowIn(home, 3)
-    routes.buss = there; routes.bussHem = home
+  // buses: from the stop in Tjusterby's turning loop (L.loops) out onto Kungsvägen (r1), along the old road (r0) and
+  // into Borgå's loop to its stop, and back the same way: P there, B home (shuttle's back path); they wait at each stop
+  if (LP.busA && LP.busB) {
+    routes.buss = loopWays(route([loopOut(LP.busA), ['r1', LP.busA.road, r1Jn, 1.3], ['r0', r1Jn, LP.busB.road, 1.3], loopIn(LP.busB)]), LP.busA, LP.busB)
+    routes.bussHem = loopWays(route([loopOut(LP.busB), ['r0', LP.busB.road, r1Jn, 1.3], ['r1', r1Jn, LP.busA.road, 1.3], loopIn(LP.busA)]), LP.busB, LP.busA)
   } else routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
   // Ville's taxi to Gupittaa (vehicles.ville): from Tjusterby by the old road (r0) to the Sköldvik road, on the E18 at Kullo
   // by ramp4 and off the board to the west; home off it by ramp2, the same way back

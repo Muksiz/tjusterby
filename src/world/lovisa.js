@@ -14,7 +14,7 @@ import { planTrees, buildTrees, buildBoats, buildGulls } from './nature.js'
 import { Builder } from './towns.js'
 import { buildRoads, buildRail, buildTrack } from './infra.js'
 import { buildVehicles, MODELS, poseOnPath } from './vehicles.js'
-import { station } from './sites.js'
+import { station, turnLoop } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
 import { buildWinter, snowifyScene } from './winter.js'
@@ -164,6 +164,7 @@ function buildTown(L, scene) {
   const okLand = (x, z, pad = 0) => !L.isWater(x, z) && L.sdf(x, z) > 2 + pad && L.riverD(x, z) > 8 + pad && L.roadD(x, z) > 1.8 + pad && L.railD(x, z) > 8 + pad && !L.nearSite(x, z)
   // keep the landmarks clear
   for (const [k, rad] of [['church', 18], ['townhall', 10], ['harbour', 26], ['station', 16]]) B.occ.push([...SITES[k], rad])
+  for (const lp of Object.values(L.loops ?? {})) B.occ.push([...lp.C, 13])
   // the old town round the square: tight colourful wooden houses
   for (let i = 0; i < 500; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * 42, x = 592 + Math.cos(a) * d, z = 240 + Math.sin(a) * d
@@ -275,6 +276,9 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
   boat.rotation.y = Math.PI / 2 + .1
   harbour.add(boat)
 
+  // the rubbish trucks' turning loop at Valkom (L.loops.valkom), where they tip
+  for (const lp of Object.values(L.loops ?? {})) scene.add(turnLoop(L, lp, 47))
+
   // the rubbish (p_sophamn): heaps by the quay and on the ship's deck instead of timber
   const dump = new THREE.Group()
   dump.userData.kind = 'valkom'
@@ -383,6 +387,7 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
       const lv = G.lovisa || {}
       dump.visible = deck.visible = !!lv.sophamn
       dcObj.visible = !!lv.karn && !lv.albert; dcBurnt.visible = !!lv.albert
+      vehicles.sopbil.set(lv.albert ? 0 : lv.sopbil || 0)
       crowdN = Math.round(CROWD * clamp((lv.lang - 40) / 35, 0, 1)) || 0
       people.count = Math.min(crowd.length, crowdN)
       torches.on = !!lv.riot && !lv.albert

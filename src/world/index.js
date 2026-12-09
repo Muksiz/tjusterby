@@ -192,7 +192,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // if it is the first of its kind or a Jokerit truck, and for events: Jokerit's truck burning, the gravel run to Hax and
   // its breakdown, the night cruise. Without it events fly to a fixed view, as before.
   const FOLLOW_KINDS = ['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods', 'cruise', 'ville']
-  const CYCLE = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'flyg', 'cruise', 'ville']
+  const CYCLE = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'sopbil', 'flyg', 'cruise', 'ville']
   const followKey = o => o.userData.kind === 'dumper' ? (o.userData.jokerit ? 'dumper-jok' : 'dumper-ifk') : o.userData.kind
   let autoFollow = opts.autoFollow !== false
   function startFollow(o) { follow = o; fly = null; hooks.onFollow?.(o.userData.kind, o) }
@@ -499,7 +499,7 @@ export async function createWorld(container, hooks, opts = {}) {
     for (const k of ['depot', 'schakt', 'biltema', 'rink', 'swim', 'station', 'busStops', 'krepSt']) {
       const on = k === 'schakt' ? G.grav > 0 : G[k]
       if (on && shown[k] === false && G.animate) {
-        const p = { depot: SITES.depot, schakt: SITES.schakt, biltema: SITES.biltema, rink: SITES.rink, swim: SITES.swim, station: SITES.station, busStops: L.busLoops.busA?.C ?? SITES.busA, krepSt: SITES.krepSt }[k]
+        const p = { depot: SITES.depot, schakt: SITES.schakt, biltema: SITES.biltema, rink: SITES.rink, swim: SITES.swim, station: SITES.station, busStops: L.loops.busA?.C ?? SITES.busA, krepSt: SITES.krepSt }[k]
         sites.beacon(p[0], p[1])
         if (!reduce) flyTo(view(p[0], p[1], 210, .88, 0), 2.2)
       }
@@ -776,7 +776,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const at = {
         p_lastbil: SITES.depot, p_kross: SITES.schakt, p_strom: SITES.strom, p_biltema: SITES.biltema, p_benkku: SITES.benkku, p_damm: SITES.damm, p_haxvag: [392, 34], p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station, p_arskort: SITES.station,
-        p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: L.busLoops.busB?.C ?? SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
+        p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: L.loops.busB?.C ?? SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
         p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall, p_hk: KREPPELBY, p_krepst: SITES.krepSt,
         p_air0: [AIR.x, AIR.y], p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64],
       }[id]

@@ -59,11 +59,11 @@ export const depotAt = (lx, lz) => {
 // -z, beside the tank lids (`lids`); after unloading they make a three-point turn to `out`, facing +z, and leave the way
 // they came. apron: the asphalt beside the forecourt [x0, x1, z0, z1]
 export const SNIGEL_TANK = { park: [-17, 0], out: [-11, 5], lids: [[-13.6, 1], [-13.6, 2.3]], apron: [-23, -13.8, -11, 12.5] }
-// The bus termini (SITES.busA in Tjusterby, busB in Borgå): a turning loop beside the road at each, [road, middle of
-// the loop, where round it the stop is (degrees: 0 the far side from the road, + to the right seen from the road), the
-// loop on the left of the buses as they arrive (else the right)]. The buses don't stop on the road: buildLand shapes each
-// loop (L.busLoops), sites.js lays its asphalt and puts the shelter by the stop, infra.js routes the buses round it
-// (routes.buss). Borgå's is in the middle of town, east of the r3 junction (clear of its traffic lights)
+// The bus termini (SITES.busA in Tjusterby, busB in Borgå): a turning loop beside the road at each (a map's `loops`:
+// [road, middle of the loop, where round it the stop is (degrees: 0 the far side from the road, + to the right seen from
+// the road), the loop on the left of the buses as they arrive (else the right)]). The buses don't stop on the road:
+// buildLand shapes each loop (L.loops), sites.js lays its asphalt and puts the shelter by the stop, infra.js routes the
+// buses round it (routes.buss). Borgå's is in the middle of town, east of the r3 junction (clear of its traffic lights)
 export const BUS_LOOP = { busA: ['r1', [316.1, 184.7], -60, true], busB: ['r0', [652.3, 111.1], 0, false] }
 export const snigelAt = (lx, lz) => {
   const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
@@ -129,7 +129,7 @@ export const MAIN = {
   onLand: ['r16', 'r17', 'r18'],
   // Kungsporten: Kungsvägen, Västra Mannerheimleden, Mäntsälävägen and the way in to the car park
   roundabouts: [{ at: [480, 122], ro: 9.5, ri: 4.4, arms: ['r1', 'r9', 'r6', 'r14'] }],
-  busLoops: BUS_LOOP,
+  loops: BUS_LOOP,
   // traffic lights (lights.js) at the big junctions, each [the road through it, the other road]: the old Helsinki road
   // where Kungsvägen (r1), the Sköldvik road (r2), Västra Mannerheimleden (r9), r7 and r3 meet it, and Kungsvägen where
   // r10 leaves it
@@ -588,13 +588,14 @@ export function buildLand(M = MAIN) {
     return Math.abs(u) < f.w / 2 + pad && Math.abs(v) < f.d / 2 + pad
   })
 
-  // the bus termini's turning loops (M.busLoops: { site: [road, middle, stop, left] }). A bus arrives along the road (t),
+  // turning loops off the road (M.loops: { name: [road, middle, stop, left] }: the bus termini, the rubbish trucks' at
+  // Valkom in Lovisa). A bus arrives along the road (t),
   // turns into a short stub (left across the road, or right), round the loop (its middle on the left: one way), stops at
   // the shelter, and back out of the stub onto the road the way it came. In the loop's frame (u from the road out to its
   // middle, v to the right of that) the lines below are the middle of the way (the buses keep 1.3 to its right): inn from
   // the road to the stop, out from the stop back to the road; the road's end of both is before the stub, the way the
   // buses come (c). drive: the lanes driven (for the asphalt)
-  const busLoops = Object.fromEntries(Object.entries(M.busLoops ?? {}).map(([k, [id, C, stopDeg = 0, left = true]]) => {
+  const loops = Object.fromEntries(Object.entries(M.loops ?? {}).map(([k, [id, C, stopDeg = 0, left = true]]) => {
     const line = roads.find(r => r.id === id).line, d2 = p => (p[0] - C[0]) ** 2 + (p[1] - C[1]) ** 2
     const i = line.reduce((b, p, j) => d2(p) < d2(line[b]) ? j : b, 0), Q = line[i]
     const a = line[Math.max(0, i - 2)], b = line[Math.min(line.length - 1, i + 2)], tl = Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -616,7 +617,7 @@ export function buildLand(M = MAIN) {
   }))
 
   return {
-    busLoops,
+    loops,
     map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,

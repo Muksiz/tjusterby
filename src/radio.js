@@ -11,7 +11,7 @@
 import { audio, radioLevel, duckAmb } from './sound.js'
 
 export const STATION = 'Radio Tjusterby 98,7'
-const STYLE_OF = { traktor: 'dans', bonde: 'dans', lastbil: 'dans', dumper: 'dans', buss: 'lugn', tag: 'lugn', gods: 'lugn', lovisaGods: 'lugn', flyg: 'disco', cruise: 'cruise', ville: 'dans' }
+const STYLE_OF = { traktor: 'dans', bonde: 'dans', lastbil: 'dans', dumper: 'dans', buss: 'lugn', tag: 'lugn', gods: 'lugn', lovisaGods: 'lugn', sopbil: 'dans', flyg: 'disco', cruise: 'cruise', ville: 'dans' }
 const SONGS = {
   dans: ['Grusvägens ros', 'Dumpern och jag', 'Diesel i blodet', 'Kärlek vid Kullo', 'Måndag i Box', 'Höbalsvalsen', 'Tankbil till Sköldvik', 'Gropig väg till Hax', 'Raggarvals på Jackarbyvägen', 'Fenor i natt'],
   lugn: ['Sista tåget från Tjusterby', 'Regn över Borgå å', 'Pendeln hem', 'Kaffe på Biltema', 'Stilla kväll i Saxby', 'Perrong 2'],

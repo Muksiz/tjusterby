@@ -740,6 +740,21 @@ function swimHall() {
   return g
 }
 
+// a turning loop off the road (an entry of L.loops): asphalt over the ground up to the road's edge, round a kerbed
+// grass island with a few shrubs. Lovisa's board uses it too
+export function turnLoop(L, lp, seed) {
+  const [cx, cz] = lp.C, y0 = L.height(cx, cz), r = 14
+  const shape = (x, z) => Math.min(...lp.drive.map(P => dLine(x, z, P))) - 2.4
+  const g = new THREE.Group(); g.position.set(cx, y0, cz)
+  const kerb = part(cyl(lp.R - .95, lp.R - .8, .5, 40), 0xc9c6bd, { y: .1 }), grass = part(cyl(lp.R - 1.2, lp.R - 1.2, .52, 40), 0x7fae55, { y: .12 })
+  const rs = rng(seed), bush = []
+  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.28 + rs() * .6, d = i ? rs.range(1.2, lp.R - 2.6) : 0, sz = i ? rs.range(.6, .9) : 1.1; bush.push(part(new THREE.IcosahedronGeometry(sz, 0), rs.pick([0x3f7a3a, 0x4f8a43, 0x5c9a4a]), { x: Math.cos(a) * d, y: .5 + sz * .5, z: Math.sin(a) * d })) }
+  // (the island: on the ground at its middle; the pad keeps that level)
+  const loop = mesh(merge([drape(L, [-r, r, -r, r], 0x55595b, .5, .14, [(x, z) => [cx + x, cz + z], lp.C], shape), kerb, grass, ...bush]))
+  loop.receiveShadow = true; g.add(loop)
+  return g
+}
+
 function busStop() {
   const g = new THREE.Group()
   g.add(mesh(merge([
@@ -873,21 +888,13 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
   const swimObj = at(swimHall(), ...SITES.swim, .3); swimObj.visible = false
   const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
-  // the bus termini: each a turning loop off the road (L.busLoops: asphalt over the ground up to the road's edge, round a
+  // the bus termini: each a turning loop off the road (L.loops: asphalt over the ground up to the road's edge, round a
   // kerbed grass island with a few shrubs), the shelter on its far side (shown with p_buss)
   const stops = []
   for (const k of ['busA', 'busB']) {
-    const lp = L.busLoops?.[k]
+    const lp = L.loops?.[k]
     if (!lp) { stops.push(at(busStop(), ...SITES[k], k === 'busA' ? Math.PI / 2 + .3 : .1)); continue }
-    const [cx, cz] = lp.C, y0 = L.height(cx, cz), r = 14
-    const shape = (x, z) => Math.min(...lp.drive.map(P => dLine(x, z, P))) - 2.4
-    const g = new THREE.Group(); g.position.set(cx, y0, cz); scene.add(g)
-    const kerb = part(cyl(lp.R - .95, lp.R - .8, .5, 40), 0xc9c6bd, { y: .1 }), grass = part(cyl(lp.R - 1.2, lp.R - 1.2, .52, 40), 0x7fae55, { y: .12 })
-    const rs = rng(k === 'busA' ? 41 : 43), bush = []
-    for (let i = 0; i < 4; i++) { const a = i / 4 * 6.28 + rs() * .6, d = i ? rs.range(1.2, lp.R - 2.6) : 0, sz = i ? rs.range(.6, .9) : 1.1; bush.push(part(new THREE.IcosahedronGeometry(sz, 0), rs.pick([0x3f7a3a, 0x4f8a43, 0x5c9a4a]), { x: Math.cos(a) * d, y: .5 + sz * .5, z: Math.sin(a) * d })) }
-    const loop = mesh(merge([drape(L, [-r, r, -r, r], 0x55595b, .5, .14, [(x, z) => [cx + x, cz + z], lp.C], shape), kerb, grass, ...bush]))
-    loop.receiveShadow = true; g.add(loop)
-    // (the island: on the ground at its middle; the pad keeps that level)
+    scene.add(turnLoop(L, lp, k === 'busA' ? 41 : 43))
     stops.push(at(busStop(), ...lp.shelter, lp.shelterA, .1))
   }
   stops.forEach(s => { s.visible = false })

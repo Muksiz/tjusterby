@@ -74,7 +74,9 @@ export const LOVISA = {
   oneRoad: [],
   // a motorway: it goes over every road it crosses
   overCross: Object.keys(ROADS),
-  pads: [[...SITES.station, 16, 18], [...SITES.church, 9, 8], [...SITES.harbour, 14, 10], [...SITES.plant, 14, 8], [...SITES.dc, 14, 10], [...SITES.pernaChurch, 7, 8], [...SITES.fort, 6, 4]],
+  // the rubbish trucks' turning loop at Valkom, beside the heaps (see MAIN.loops in land.js; infra.js routes.sopbil)
+  loops: { valkom: ['r2', [622.9, 447.5], -80, false] },
+  pads: [[622.9, 447.5, 10, 6, { keep: [12, 12, 0] }], [...SITES.station, 16, 18], [...SITES.church, 9, 8], [...SITES.harbour, 14, 10], [...SITES.plant, 14, 8], [...SITES.dc, 14, 10], [...SITES.pernaChurch, 7, 8], [...SITES.fort, 6, 4]],
   air: null, interchange: false,
   built: { polys: [TOWN, HARBOUR], circles: [[...SITES.plant, 24], [...SITES.fort, 10]], rects: [] },
   paved: [[TOWN, 'rgba(206,199,180,.92)'], [HARBOUR, 'rgba(196,200,193,.95)']], plots: TOWN,
