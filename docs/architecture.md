@@ -215,9 +215,9 @@ Three layers, with data flowing one way:
    power station, harbour crane and ship, the data centre, rubbish bags), used by `world/lovisa.js`; and `tabletop.js`
    (die faces, play money, the spare houses, the compass), used by `world/tabletop.js`. The terrain was already a module
    of its own: `terrain.js` builds the ground, its painted texture and the water from the land's data in `land.js`. Vehicles can also come from files drawn in a modelling tool (`src/assets/vehicles/`, its README has the rules):
-   `vehicleFiles.js` loads every `<kind>.glb` with its `<kind>.json` settings (`import.meta.glob`, bundled by Vite) before
+   `vehicleFiles.js` loads every `<kind>.glb` (or `<kind>.obj` with its `.mtl`, `parseObj`: Tinkercad's glTF export loses the colours) with its `<kind>.json` settings (`import.meta.glob`, bundled by Vite) before
    `index.js` builds the vehicles (`loadVehicleFiles`), and `fromFile(kind)` in `vehicles.js` builds that kind from its
-   file (`buildFromScene`): turned, scaled to its `length` and stood on the ground, the lights found by colour
+   file (`buildFromScene`): turned (an OBJ z up; its long side along x and its headlights to the front), scaled to its `length` and stood on the ground, the lights found by colour
    (`LIGHT_COLORS`: white headlights with their beams, red tail lights, orange indicators), the rest merged into one body in
    its own colours. A kind without a file is built from the code; so far the bus (`MODELS.buss`) looks for one.
    Models that paint a canvas texture build under `bun test` with `tests/canvas-stub.js`. `tests/assets.test.js` builds each

@@ -7,7 +7,7 @@ import { readFileSync } from 'fs'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MODELS, buildFromScene, fromFile, LIGHT_COLORS } from '../src/assets/vehicles.js'
-import { vehicleFile, setVehicleFile } from '../src/assets/vehicleFiles.js'
+import { vehicleFile, setVehicleFile, parseObj } from '../src/assets/vehicleFiles.js'
 import { MAT } from '../src/world/kit.js'
 
 // (the model's own shape: its visible meshes, not the headlights' strips or the glows, which are hidden until lit)
@@ -93,6 +93,34 @@ describe('vehicles from files', () => {
     expect(boxOf(a).min.y).toBeCloseTo(.5, 2)
     const s = toyCar(); s.position.y = 3
     expect(boxOf(buildFromScene(s, { place: false })).min.y).toBeCloseTo(3.2, 2)
+  })
+  test('an OBJ from Tinkercad: z up, colours from its material names or the .mtl, one mesh a material', () => {
+    // a box body (blue) and two lamps, one object in two materials: as Tinkercad writes them, z up, in millimetres
+    const quad = (x0, x1, y0, y1, z) => `v ${x0} ${y0} ${z}\nv ${x1} ${y0} ${z}\nv ${x1} ${y1} ${z}\nv ${x0} ${y1} ${z}`
+    const obj = ['mtllib obj.mtl', 'o obj_0', quad(-20, 20, -8, 8, 0), quad(-20, 20, -8, 8, 12), 'usemtl color_3108787',
+      'f 1 2 3', 'f 1 3 4', 'f 5 7 6', 'f 5 8 7', 'f 1 5 6', 'f 1 6 2', 'f 3 7 8', 'f 3 8 4',
+      'o obj_1', quad(20, 21, -6, -3, 4), quad(20, 21, -6, -3, 6), quad(-21, -20, -6, -3, 4), quad(-21, -20, -6, -3, 6),
+      'usemtl color_16777215', 'f 9 10 11', 'f 9 11 12', 'f 13 14 15', 'usemtl tail', 'f 17 18 19', 'f 17 19 20', 'f 21 22 23'].join('\n')
+    const sc = parseObj(obj, 'newmtl tail\nKd 1 0 0\n')
+    const meshes = []; sc.traverse(o => { if (o.isMesh) meshes.push(o) })
+    expect(meshes.map(m => m.material.color.getHex()).sort()).toEqual([0x2f6fb3, 0xff0000, 0xffffff].sort())
+    const o = buildFromScene(sc, { obj: true, length: 4 }), b = boxOf(o)
+    // stood up (z was up), 4 long along x, the headlights (at +x in the file) at the front
+    expect(b.max.y - b.min.y).toBeCloseTo(12 * 4 / 42, 2)
+    expect(b.max.x - b.min.x).toBeCloseTo(4, 1)
+    expect(lampsOf(o, MAT.lamp).length).toBe(1)
+    expect(o.userData.beam[0].position.x).toBeGreaterThan(1.9)
+  })
+  test('without rotate a model is turned to face +x: its long side along x, the headlights at the front', () => {
+    // the toy car built backwards and sideways: headlights towards -z
+    const s = new THREE.Group(), car = toyCar(); car.rotation.y = -Math.PI / 2; s.add(car)
+    const o = buildFromScene(s), b = boxOf(o)
+    expect(b.max.x - b.min.x).toBeGreaterThan(b.max.z - b.min.z)
+    expect(o.userData.beam[0].position.x).toBeGreaterThan(2)
+    const back = new THREE.Group(), c2 = toyCar(); c2.rotation.y = Math.PI; back.add(c2)
+    expect(buildFromScene(back).userData.beam[0].position.x).toBeGreaterThan(2)
+    // turn: false leaves it as it is
+    expect(buildFromScene(back, { turn: false }).userData.beam[0].position.x).toBeLessThan(-1.5)
   })
   test('a kind with no file is built from the code', () => {
     expect(vehicleFile('buss')).toBeNull()

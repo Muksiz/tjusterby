@@ -467,7 +467,8 @@ export function planeGeo() {
 // lights, pure orange the indicators (left on the model's -z side, right on +z). Everything else is the body, in its
 // own colours. A file's settings (set): rotate [x, y, z] in degrees, to face +x with y up if the tool exported it
 // otherwise; length (the model's length along x, in the game's units) or scale; and unless place is false it is
-// stood on the ground (y = 0) and centred on x and z, then moved by offset [x, y, z].
+// stood on the ground (y = 0) and centred on x and z, then moved by offset [x, y, z]. Without rotate it is turned to
+// face +x by itself: its long side along x, its headlights at the front (turn: false leaves it as it is).
 export const LIGHT_COLORS = { head: 0xffffff, tail: 0xff0000, blink: 0xff8000 }
 const LIGHT_TOL = 12
 const _fc = new THREE.Color()
@@ -502,7 +503,8 @@ export function fromFile(kind) {
   return buildFromScene(F.scene, F.set)
 }
 export function buildFromScene(scene, set = {}) {
-  const deg = Math.PI / 180, [rx = 0, ry = 0, rz = 0] = set.rotate ?? []
+  // (an OBJ is z up unless its settings say otherwise: Tinkercad's are)
+  const deg = Math.PI / 180, [rx = 0, ry = 0, rz = 0] = set.rotate ?? (set.obj ? [-90, 0, 0] : [])
   scene.updateMatrixWorld(true)
   const R = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx * deg, ry * deg, rz * deg, 'XYZ'))
   // every mesh, turned, sorted by what it is
@@ -518,6 +520,15 @@ export function buildFromScene(scene, set = {}) {
     if (k) parts[k].push(plainGeo(o, M, null)); else parts.body.push(plainGeo(o, M, col.clone()))
   })
   if (!parts.body.length) return null
+  // facing +x: unless the settings turned it themselves, a model longer across z than along x is turned a quarter, and
+  // one with its headlights behind its tail lights turned round (the front is where the white lamps are)
+  const allGeo = () => Object.values(parts).flat(), turnY = a => { const Q = new THREE.Matrix4().makeRotationY(a); for (const g of allGeo()) g.applyMatrix4(Q) }
+  const centre = list => { const b = new THREE.Box3(); for (const g of list) b.union(boxOfGeo(g)); return b.getCenter(new THREE.Vector3()) }
+  if (!set.rotate && set.turn !== false) {
+    const b0 = new THREE.Box3(); for (const g of allGeo()) b0.union(boxOfGeo(g))
+    if (b0.max.z - b0.min.z > b0.max.x - b0.min.x) turnY(Math.PI / 2)
+    if (parts.head.length && parts.tail.length && centre(parts.head).x < centre(parts.tail).x) turnY(Math.PI)
+  }
   // its size and place
   const all = new THREE.Box3()
   for (const g of Object.values(parts).flat()) all.union(boxOfGeo(g))
