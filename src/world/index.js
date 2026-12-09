@@ -129,6 +129,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const flood = buildFlood(L, scene, { terrain: terrain.terrain, groundCanvas: terrain.groundCanvas, groundTex: terrain.groundTex, texScale: terrain.texScale, board: BOARD, emit })
   // the bar, its screen and the road down to it go under the waves with Hammars
   for (const o of [sites.bar, sites.barScreen, ...(infra.meshesOf?.('r22') ?? [])]) if (o) flood.add(o)
+  if (sites.gupiObj) flood.island(sites.gupiObj)
   // snow first: its patch has to sit inside gemify's (see winter.js)
   snowifyScene(scene); gemifyScene(scene)
 
