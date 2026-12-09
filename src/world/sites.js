@@ -324,13 +324,30 @@ export function station(L, rail, site, name, wall) {
 // themselves park in (infra.routes.lastbil, vehicles.js), white lines between the bays, arrows down the aisles, a
 // diesel pump by the way out and a driveway down to the Sköldvik road
 // asphalt laid over the ground in the depot's frame, from (x0, z0) to (x1, z1) in steps of st: each vertex `lift` over
-// the ground, and the cells on a road left out, so it runs up to the road's edge and never over it
+// the ground as drawn (L.groundY: the terrain mesh, straight between its points, can stand above L.height in a hollow
+// such as the ditch by a road; the higher of the two). It runs up to the roads' edges and never over them: a cell
+// wholly on a road is left out, and a vertex on one is slid off it, down the distance to the road, to EDGE from its
+// edge, so the asphalt's edge follows the road's
+const EDGE = .3
 function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [depotAt, SITES.depot]) {
   const y0 = L.height(...at), nx = Math.ceil((x1 - x0) / st), nz = Math.ceil((z1 - z0) / st), pos = []
-  const v = (i, j) => { const lx = lerp(x0, x1, i / nx), lz = lerp(z0, z1, j / nz); return [lx, L.height(...toW(lx, lz)) + lift - y0, lz] }
+  const gy = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
+  const rd = (lx, lz) => L.roadD(...toW(lx, lz))
+  const on = [], V = []
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+    let lx = lerp(x0, x1, i / nx), lz = lerp(z0, z1, j / nz)
+    on.push(rd(lx, lz) < EDGE)
+    for (let k = 0, d; k < 4 && (d = rd(lx, lz)) < EDGE; k++) {
+      const gx = rd(lx + .2, lz) - rd(lx - .2, lz), gz = rd(lx, lz + .2) - rd(lx, lz - .2), g = Math.hypot(gx, gz) || 1
+      lx += (EDGE - d) * gx / g; lz += (EDGE - d) * gz / g
+    }
+    V.push([lx, gy(...toW(lx, lz)) + lift - y0, lz])
+  }
+  const at_ = (i, j) => i * (nz + 1) + j
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-    if (L.roadD(...toW(lerp(x0, x1, (i + .5) / nx), lerp(z0, z1, (j + .5) / nz))) < .4) continue
-    const a = v(i, j), b = v(i, j + 1), c = v(i + 1, j), d = v(i + 1, j + 1)
+    const k = [at_(i, j), at_(i, j + 1), at_(i + 1, j), at_(i + 1, j + 1)]
+    if (k.every(q => on[q])) continue
+    const [a, b, c, d] = k.map(q => V[q])
     pos.push(...a, ...b, ...c, ...c, ...b, ...d)
   }
   const geo = new THREE.BufferGeometry()
@@ -353,8 +370,8 @@ function depot(L) {
     ...[-8, 0, 8].map(x => part(box(6, 5.6, .2), 0x9aa3a8, { x, y: 0, z: 7.55 })),
     // the lot (on its pad, level with the shed), the forecourt in front of the doors and the driveway down to the road:
     // all laid on the ground as it is (it rises towards the Kullo ramps), up to the roads' edges
-    drape(L, D.slab, ASPH, 1, .2),
-    drape(L, [-13, x0 + .5, 7.4, 19], ASPH, 1),
+    drape(L, D.slab, ASPH, .5, .2),
+    drape(L, [-13, x0 + .5, 7.4, 19], ASPH, .5),
     drape(L, [D.rear - 3.5, D.out + 3.5, z1 - .5, z1 + 9], ASPH),
     // the bays: lines between them, and a stop line at each end
     ...Array.from({ length: D.bays + 1 }, (_, k) => part(box(bl, .05, .2), LINE, { x: bx, y: .21, z: D.z0 + D.w / 2 - k * D.w })),
@@ -413,7 +430,7 @@ function schakt(L) {
   const fence = (ax, az, bx, bz_) => { const l = Math.hypot(bx - ax, bz_ - az); return part(box(l, 1.4, .3), FENCE, { x: (ax + bx) / 2, y: gy((ax + bx) / 2, (az + bz_) / 2), z: (az + bz_) / 2, ry: -Math.atan2(bz_ - az, bx - ax) }) }
   g.add(mesh(merge([
     // the gravel, and the drive out to r0 (both on the ground, clear of the road)
-    drape(L, Y.slab, GRAV, 1, .12, fr), drape(L, [Y.gate - 4.5, Y.gate + 4.5, z1 - .5, 34], GRAV, 1, .12, fr),
+    drape(L, Y.slab, GRAV, .5, .12, fr), drape(L, [Y.gate - 4.5, Y.gate + 4.5, z1 - .5, 34], GRAV, .5, .12, fr),
     // heaps, the site hut by the gate and the fence round the yard, open at the gate
     part(cone(5, 4.5, 9), 0xa08960, { x: -11, z: -8 }), part(cone(3.6, 3.2, 8), 0x8f8a7a, { x: -4, z: -10 }),
     part(cone(4.4, 4, 9), 0xa08960, { x: Y.heap[0], z: Y.heap[1] }),

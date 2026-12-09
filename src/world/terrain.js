@@ -108,6 +108,14 @@ function paintGround(L, extras) {
 }
 
 // ---------- terrain mesh ----------
+// the height of the terrain mesh (terrainGeometry: each cell split from (i + 1, j) to (i, j + 1)) at (x, z)
+function groundY(pos, nx, nz) {
+  return (x, z) => {
+    const fx = clamp((x - BOARD.x0) / BW * (nx - 1), 0, nx - 1.001), fz = clamp((z - BOARD.z0) / BD * (nz - 1), 0, nz - 1.001)
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, y = (a, b) => pos[((j + b) * nx + i + a) * 3 + 1]
+    return u + v <= 1 ? y(0, 0) + u * (y(1, 0) - y(0, 0)) + v * (y(0, 1) - y(0, 0)) : y(1, 1) + (1 - u) * (y(0, 1) - y(1, 1)) + (1 - v) * (y(1, 0) - y(1, 1))
+  }
+}
 function terrainGeometry(L, step) {
   const nx = Math.round(BW / step) + 1, nz = Math.round(BD / step) + 1
   const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2)
@@ -233,6 +241,9 @@ export function buildTerrain(L, scene, extras, quality) {
   terrain.receiveShadow = true
   terrain.name = 'terrain'
   scene.add(terrain)
+  // the ground as drawn: straight between the mesh's points, `step` apart (which L.height is not, between them), for
+  // what must lie on it without the ground showing through (sites.js drape)
+  L.groundY = groundY(terrain.geometry.attributes.position.array, nx, nz)
 
   // water: one sheet at y = 0, land pokes through it (waterShader does the rest)
   const wn = waterNormals()
