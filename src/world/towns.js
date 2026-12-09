@@ -183,51 +183,58 @@ function manor(L) {
 function kungsporten(L) {
   const [x, z] = SITES.kungsporten, r = rng(31)
   const g = new THREE.Group()
-  // stores along the back, their fronts at local z = -2; [x, width, depth, height, wall, fascia, sign, sign colour]
+  // stores along the back, their fronts at local z = -2.6; [x, width, depth, height, wall, fascia, sign, sign colour]
+  // (the site is boxed in by roads: Biltema's (r13) to the west, the way in (r14) to the east, Kungsvägen behind)
+  const F = -2.6
   const stores = [
-    [-10, 13, 9, 6, 0xe9e6df, 0xd63f2e, 'KORVKUNGEN', '#fff'],
-    [3.5, 12, 9, 5.5, 0xd9d2c4, 0x2f6fb3, 'BYGG-BOSSE', '#fff'],
-    [13.5, 7, 8, 4.5, 0xcfd6da, 0xf1c232, 'OUTLET', '#16221d'],
+    [-12.3, 14.6, 10.5, 7.5, 0xe9e6df, 0xd63f2e, 'KORVKUNGEN', '#fff'],
+    [2.1, 13.6, 10.5, 6.9, 0xd9d2c4, 0x2f6fb3, 'BYGG-BOSSE', '#fff'],
+    [13.3, 7.6, 9, 5.6, 0xcfd6da, 0xf1c232, 'OUTLET', '#16221d'],
   ]
   const parts = []
   for (const [sx, w, d, h, wall, fascia] of stores) {
     parts.push(
-      part(box(w, h + 1.5, d), wall, { x: sx, y: -1.5, z: -2 - d / 2 }),
-      part(box(w + .2, .3, d + .2), 0x7c7f80, { x: sx, y: h - .1, z: -2 - d / 2 }),
-      part(box(w + .3, 1.3, .3), fascia, { x: sx, y: h - 1.1, z: -2 }),
-      part(box(w * .9, .25, 1.8), fascia, { x: sx, y: 2.6, z: -1.1 }),
+      part(box(w, h + 1.5, d), wall, { x: sx, y: -1.5, z: F - d / 2 }),
+      part(box(w + .2, .3, d + .2), 0x7c7f80, { x: sx, y: h - .1, z: F - d / 2 }),
+      part(box(w + .3, 1.5, .3), fascia, { x: sx, y: h - 1.25, z: F }),
+      part(box(w * .9, .25, 2.1), fascia, { x: sx, y: 3.1, z: F + .95 }),
     )
   }
-  // the pylon sign by the motorway and the lamp posts
-  parts.push(part(box(.6, 12, .6), 0x5d6468, { x: 13.6, z: 11 }), part(box(.6, 12, .6), 0x5d6468, { x: 16.4, z: 11 }))
-  const lamps = [[-12, 6.5], [-2, 6.5], [8, 6.5]]
-  for (const [lx, lz] of lamps) parts.push(part(box(.25, 5, .25), 0x5d6468, { x: lx, z: lz }))
+  // the pylon sign by the motorway, in the car park's front corner, and the lamp posts down the aisle
+  parts.push(part(box(.6, 12, .6), 0x5d6468, { x: 13.6, z: 12.6 }), part(box(.6, 12, .6), 0x5d6468, { x: 16.4, z: 12.6 }))
+  const lamps = [[-14, 5.8], [-3, 5.8], [8, 5.8]]
+  for (const [lx, lz] of lamps) parts.push(part(box(.25, 6, .25), 0x5d6468, { x: lx, z: lz }))
   g.add(mesh(merge(parts)))
   // shop windows and lamps that light up at night
-  for (const [sx, w] of stores) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(w * .8, 2), MAT.glass); gl.position.set(sx, 1.2, -1.95); g.add(gl) }
-  for (const [lx, lz] of lamps) { const l = new THREE.Mesh(new THREE.BoxGeometry(.9, .25, .45), MAT.lamp); l.position.set(lx, 5, lz); g.add(l) }
+  for (const [sx, w] of stores) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(w * .8, 2.4), MAT.glass); gl.position.set(sx, 1.4, F + .05); g.add(gl) }
+  for (const [lx, lz] of lamps) { const l = new THREE.Mesh(new THREE.BoxGeometry(1.1, .3, .55), MAT.lamp); l.position.set(lx, 6, lz); g.add(l) }
   for (const [sx, w, , h, , fascia, text, fg] of stores) {
-    const sign = signMesh(text, w * .8, 1.1, { w: 512, h: 80, bg: '#' + fascia.toString(16).padStart(6, '0'), fg, font: '800 56px Rubik, sans-serif' })
-    sign.position.set(sx, h - .45, -1.8)
+    const sign = signMesh(text, w * .8, 1.3, { w: 512, h: 80, bg: '#' + fascia.toString(16).padStart(6, '0'), fg, font: '800 56px Rubik, sans-serif' })
+    sign.position.set(sx, h - .55, F + .2)
     g.add(sign)
   }
   const pylon = signMesh('KUNGSPORTEN\nKUNINKAANPORTTI', 5.6, 2.8, { w: 512, h: 256, bg: '#16221d', fg: '#f3d38a', font: '800 44px Rubik, sans-serif', border: '#f3d38a', double: true, shadow: true })
-  pylon.position.set(15, 10.4, 11.35)
+  pylon.position.set(15, 10.4, 12.95)
   g.add(pylon)
-  // the car park, ploughed in winter, with cars in two rows
+  // the car park, ploughed in winter, with cars in two rows of bays sized for the road cars (carGeo, 4.2 by 1.9, at
+  // full size): a back row by the stores and a front row by the road, an aisle between them where r14 comes in
   const clear = m => { m.userData.noSnow = true; return m }
   // (its top as high over the ground as a road's surface, land.js ROAD_UP: the way in (r14) meets its edge level)
-  const lot = mesh(box(34, 1.6, 15.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9 })), { shadow: false })
-  lot.position.set(0, ROAD_UP - 1.6, 6)
+  const lot = mesh(box(38, 1.6, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9 })), { shadow: false })
+  lot.position.set(-1.5, ROAD_UP - 1.6, 5.65)
   g.add(lot)
+  const BAY = 2.7, DEEP = 5, X0 = -20
   const stripes = [], cars = []
-  for (const row of [3, 10]) for (let k = -15; k <= 11; k += 2.2) {
-    stripes.push({ x: k, y: ROAD_UP + .01, z: row, sx: .12, sy: .02, sz: 3.4 })
-    if (k > 10 || r() < .35) continue
+  // [row centre, bays, which way a car nosed in faces]
+  for (const [row, n, nose] of [[-.1, 13, 1], [11.4, 11, -1]]) for (let k = 0; k <= n; k++) {
+    // a painted line between bays, and (once per row) one across their far end, away from the aisle
+    stripes.push({ x: X0 + k * BAY, y: ROAD_UP + .03, z: row, sx: .2, sy: .06, sz: DEEP })
+    if (k === 0) stripes.push({ x: X0 + n * BAY / 2, y: ROAD_UP + .03, z: row - nose * (DEEP / 2 - .1), sx: n * BAY + .2, sy: .06, sz: .2 })
+    if (k === n || r() < .35) continue
     const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
-    // the road cars' model, scaled to the bays: most parked nose in, towards the stores
-    const ry = (r() < .75 ? 1 : -1) * Math.PI / 2 + r.range(-.06, .06)
-    cars.push({ x: k + 1.1, y: ROAD_UP, z: row + r.range(-.25, .25), ry, s: .64, color })
+    // the road cars' model at the road cars' size: most parked nose in, away from the aisle (ry π/2 turns its nose to -z)
+    const ry = (r() < .75 ? nose : -nose) * Math.PI / 2 + r.range(-.06, .06)
+    cars.push({ x: X0 + (k + .5) * BAY + r.range(-.15, .15), y: ROAD_UP, z: row + r.range(-.25, .25), ry, s: 1, color })
   }
   g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8 })), stripes, { shadow: false }))
   g.add(instanced(carGeo, MAT.vcShiny, cars))

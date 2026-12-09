@@ -477,12 +477,15 @@ function schakt(L) {
 // y = 0, so it can rise out of the ground while it is built (a crane beside it: userData.crane)
 function biltema() {
   const g = new THREE.Group()
+  // the car park, ploughed in winter like Kungsporten's (towns.js: the same asphalt and paint)
+  const lot = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 })
+  lot.userData.noSnow = true
   g.add(mesh(merge([
-    // the car park, reaching east past the shed for the last bays
-    part(box(33.2, .2, 32), 0x55595b, { x: 1.6, z: 4 }),
+    // reaching east past the shed for the last bays
+    part(box(33.2, .2, 32), 0x55595c, { x: 1.6, z: 4 }),
     // ten bays (infra.routes.coffee), and the lane in front of them, which Biltema's road (r13) comes up into from the east
-    ...Array.from({ length: 11 }, (_, k) => part(box(.2, .05, 9), 0xeeeeee, { x: -14.2 + k * 3.2, y: .21, z: 5.5 })),
-  ])))
+    ...Array.from({ length: 11 }, (_, k) => part(box(.2, .06, 9), 0xe8e6df, { x: -14.2 + k * 3.2, y: .2, z: 5.5 })),
+  ]), lot, { shadow: false }))
   const shed = new THREE.Group()
   shed.add(mesh(merge([
     part(box(24, 7, 11), 0x1f5fae, { z: -6 }), part(box(24.4, .4, 11.4), 0x7c7f80, { y: 7, z: -6 }),
