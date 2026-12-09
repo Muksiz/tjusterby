@@ -2,7 +2,7 @@
 // the hockey rink, the swimming hall, bus stops, protesters, sausage parties, envelopes, golden bales.
 import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
-import { rng, clamp, smooth, lerp } from './geo.js'
+import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
 import { DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
@@ -329,14 +329,21 @@ export function station(L, rail, site, name, wall) {
 // wholly on a road is left out, and a vertex on one is slid off it, down the distance to the road, to EDGE from its
 // edge, so the asphalt's edge follows the road's
 const EDGE = .3
-function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [depotAt, SITES.depot]) {
+// shape(x, z), if given: a shape that isn't a rectangle, by how far outside it a point is (less than 0 inside). Only the
+// cells with a corner inside are laid, their corners outside it slid onto its edge
+function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [depotAt, SITES.depot], shape = null) {
   const y0 = L.height(...at), nx = Math.ceil((x1 - x0) / st), nz = Math.ceil((z1 - z0) / st), pos = []
   const gy = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
   const rd = (lx, lz) => L.roadD(...toW(lx, lz))
-  const on = [], V = []
+  const on = [], off = [], V = [], sh = (lx, lz) => shape(...toW(lx, lz))
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
     let lx = lerp(x0, x1, i / nx), lz = lerp(z0, z1, j / nz)
     on.push(rd(lx, lz) < EDGE)
+    off.push(!!shape && sh(lx, lz) > 0)
+    for (let k = 0, d; shape && k < 4 && (d = sh(lx, lz)) > .02; k++) {
+      const gx = sh(lx + .2, lz) - sh(lx - .2, lz), gz = sh(lx, lz + .2) - sh(lx, lz - .2), g = Math.hypot(gx, gz) || 1
+      lx -= d * gx / g; lz -= d * gz / g
+    }
     for (let k = 0, d; k < 4 && (d = rd(lx, lz)) < EDGE; k++) {
       const gx = rd(lx + .2, lz) - rd(lx - .2, lz), gz = rd(lx, lz + .2) - rd(lx, lz - .2), g = Math.hypot(gx, gz) || 1
       lx += (EDGE - d) * gx / g; lz += (EDGE - d) * gz / g
@@ -347,6 +354,7 @@ function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [dep
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const k = [at_(i, j), at_(i, j + 1), at_(i + 1, j), at_(i + 1, j + 1)]
     if (k.every(q => on[q])) continue
+    if (k.every(q => off[q])) continue
     const [a, b, c, d] = k.map(q => V[q])
     pos.push(...a, ...b, ...c, ...c, ...b, ...d)
   }
@@ -737,6 +745,7 @@ function busStop() {
   g.add(mesh(merge([
     part(box(5, .3, 2), 0x5d6468, { y: 3 }), part(box(.2, 3, 2), 0x5d6468, { x: -2.4 }), part(box(4.8, 3, .1), 0x9fd3ea, { z: -1 }),
     part(box(3, .4, .8), 0x7a5a3a, { y: .9, z: -.4 }), part(cyl(.1, .1, 4, 6), 0x777777, { x: 3.4 }),
+    part(box(8, .3, 3.6), 0xb9b6ad, { y: -.05, z: .5 }), // the platform
   ])))
   const s = signMesh('🚌 BUSS', 1.6, 1.1, { w: 128, h: 88, bg: '#1d5fa8', fg: '#fff', font: '700 26px Rubik, sans-serif', double: true })
   s.position.set(3.4, 3.6, 0)
@@ -864,7 +873,23 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
   const swimObj = at(swimHall(), ...SITES.swim, .3); swimObj.visible = false
   const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
-  const stops = [at(busStop(), ...SITES.busA, Math.PI / 2 + .3), at(busStop(), ...SITES.busB, .1)]
+  // the bus termini: each a turning loop off the road (L.busLoops: asphalt over the ground up to the road's edge, round a
+  // kerbed grass island with a few shrubs), the shelter on its far side (shown with p_buss)
+  const stops = []
+  for (const k of ['busA', 'busB']) {
+    const lp = L.busLoops?.[k]
+    if (!lp) { stops.push(at(busStop(), ...SITES[k], k === 'busA' ? Math.PI / 2 + .3 : .1)); continue }
+    const [cx, cz] = lp.C, y0 = L.height(cx, cz), r = 14
+    const shape = (x, z) => Math.min(...lp.drive.map(P => dLine(x, z, P))) - 2.4
+    const g = new THREE.Group(); g.position.set(cx, y0, cz); scene.add(g)
+    const kerb = part(cyl(lp.R - .95, lp.R - .8, .5, 40), 0xc9c6bd, { y: .1 }), grass = part(cyl(lp.R - 1.2, lp.R - 1.2, .52, 40), 0x7fae55, { y: .12 })
+    const rs = rng(k === 'busA' ? 41 : 43), bush = []
+    for (let i = 0; i < 4; i++) { const a = i / 4 * 6.28 + rs() * .6, d = i ? rs.range(1.2, lp.R - 2.6) : 0, sz = i ? rs.range(.6, .9) : 1.1; bush.push(part(new THREE.IcosahedronGeometry(sz, 0), rs.pick([0x3f7a3a, 0x4f8a43, 0x5c9a4a]), { x: Math.cos(a) * d, y: .5 + sz * .5, z: Math.sin(a) * d })) }
+    const loop = mesh(merge([drape(L, [-r, r, -r, r], 0x55595b, .5, .14, [(x, z) => [cx + x, cz + z], lp.C], shape), kerb, grass, ...bush]))
+    loop.receiveShadow = true; g.add(loop)
+    // (the island: on the ground at its middle; the pad keeps that level)
+    stops.push(at(busStop(), ...lp.shelter, lp.shelterA, .1))
+  }
   stops.forEach(s => { s.visible = false })
 
   // protesters

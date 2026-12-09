@@ -225,6 +225,13 @@ or round a curve at a junction, anticlockwise round a roundabout, round in a loo
 (`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
 lorries likewise leave and rejoin the board on the E18, to the north-east.
+The buses (`routes.buss` there, `bussHem` home, a shuttle with a back path) run between turning loops off the road at their
+two termini (`BUS_LOOP` in land.js: road, middle, where round it the stop is, and which side of the road; `L.busLoops` shapes
+each, sites.js lays its asphalt with `drape`'s `shape` and puts the shelter by the stop, a pad keeps houses and trees off it):
+a bus turns into the stub, round the island, waits at the shelter and turns back out onto the road. Its indicators
+(`userData.blink`) follow `P.blink` (left in, right out, or the other way round) and show left as it pulls away from the stop;
+it gives way to cars where it turns out or across the road (`P.giveWay`), and slows in the loops (`P.cost`, which
+`shuttle` runs its clock by). Tjusterby's stop is at busA; Borgå's loop is east of the r3 junction, not at `SITES.busB`.
 Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
 post at each way in, `STOP_LINE` from the middle, and a two-phase cycle (the through road, then the other). The cars stop at red
 in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).

@@ -59,6 +59,12 @@ export const depotAt = (lx, lz) => {
 // -z, beside the tank lids (`lids`); after unloading they make a three-point turn to `out`, facing +z, and leave the way
 // they came. apron: the asphalt beside the forecourt [x0, x1, z0, z1]
 export const SNIGEL_TANK = { park: [-17, 0], out: [-11, 5], lids: [[-13.6, 1], [-13.6, 2.3]], apron: [-23, -13.8, -11, 12.5] }
+// The bus termini (SITES.busA in Tjusterby, busB in Borgå): a turning loop beside the road at each, [road, middle of
+// the loop, where round it the stop is (degrees: 0 the far side from the road, + to the right seen from the road), the
+// loop on the left of the buses as they arrive (else the right)]. The buses don't stop on the road: buildLand shapes each
+// loop (L.busLoops), sites.js lays its asphalt and puts the shelter by the stop, infra.js routes the buses round it
+// (routes.buss). Borgå's is in the middle of town, east of the r3 junction (clear of its traffic lights)
+export const BUS_LOOP = { busA: ['r1', [316.1, 184.7], -60, true], busB: ['r0', [652.3, 111.1], 0, false] }
 export const snigelAt = (lx, lz) => {
   const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
@@ -123,6 +129,7 @@ export const MAIN = {
   onLand: ['r16', 'r17', 'r18'],
   // Kungsporten: Kungsvägen, Västra Mannerheimleden, Mäntsälävägen and the way in to the car park
   roundabouts: [{ at: [480, 122], ro: 9.5, ri: 4.4, arms: ['r1', 'r9', 'r6', 'r14'] }],
+  busLoops: BUS_LOOP,
   // traffic lights (lights.js) at the big junctions, each [the road through it, the other road]: the old Helsinki road
   // where Kungsvägen (r1), the Sköldvik road (r2), Västra Mannerheimleden (r9), r7 and r3 meet it, and Kungsvägen where
   // r10 leaves it
@@ -145,6 +152,8 @@ export const MAIN = {
     // round here are lifted for the E18's crossing over Östbanan to the south (lift), but not inside this pad
     [SITES.biltema[0], SITES.biltema[1] + 4, 21, 8, { at: SITES.biltema, nolift: true }],
     [...SITES.benkku, 7, 8], [...SITES.kungsporten, 23, 10], [...SITES.snigel, 17, 10],
+    // the buses' turning loops (BUS_LOOP), level, and the shelter on the far side clear of houses and trees
+    ...Object.values(BUS_LOOP).map(([, c]) => [...c, 10, 6, { keep: [13, 13, 0] }]),
     // one pad under both pitches, so they lie level with each other on the slope
     [...SITES.footballMid, 29, 10, { keep: [19, 27, SITES.footballA] }],
     // Kreppelby's skyscrapers
@@ -579,7 +588,35 @@ export function buildLand(M = MAIN) {
     return Math.abs(u) < f.w / 2 + pad && Math.abs(v) < f.d / 2 + pad
   })
 
+  // the bus termini's turning loops (M.busLoops: { site: [road, middle, stop, left] }). A bus arrives along the road (t),
+  // turns into a short stub (left across the road, or right), round the loop (its middle on the left: one way), stops at
+  // the shelter, and back out of the stub onto the road the way it came. In the loop's frame (u from the road out to its
+  // middle, v to the right of that) the lines below are the middle of the way (the buses keep 1.3 to its right): inn from
+  // the road to the stop, out from the stop back to the road; the road's end of both is before the stub, the way the
+  // buses come (c). drive: the lanes driven (for the asphalt)
+  const busLoops = Object.fromEntries(Object.entries(M.busLoops ?? {}).map(([k, [id, C, stopDeg = 0, left = true]]) => {
+    const line = roads.find(r => r.id === id).line, d2 = p => (p[0] - C[0]) ** 2 + (p[1] - C[1]) ** 2
+    const i = line.reduce((b, p, j) => d2(p) < d2(line[b]) ? j : b, 0), Q = line[i]
+    const a = line[Math.max(0, i - 2)], b = line[Math.min(line.length - 1, i + 2)], tl = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const Lc = Math.sqrt(d2(Q)), e = [(C[0] - Q[0]) / Lc, (C[1] - Q[1]) / Lc]
+    let t = [(b[0] - a[0]) / tl, (b[1] - a[1]) / tl]
+    if ((e[0] * t[1] - e[1] * t[0] < 0) === left) t = [-t[0], -t[1]] // (the loop on the left of t, or the right)
+    const r = [-e[1], e[0]], c = left ? 1 : -1, W = (u, v) => [Q[0] + e[0] * u + r[0] * v, Q[1] + e[1] * u + r[1] * v]
+    const R = 6.2, ring = th => W(Lc + R * Math.cos(th), R * Math.sin(th)), deg = Math.PI / 180
+    // (round the ring from 120 to -120 degrees, split at the stop)
+    const arc = [120, 90, 60, 30, 0, -30, -60, -90, -120], sd = clamp(stopDeg, -90, 90)
+    const inn = sampleCurve([W(0, -6 * c), W(1.6, -2.4 * c), W(4, -.5 * c), W(6, .3), ...arc.filter(a => a > sd + 8).map(a => ring(a * deg)), ring(sd * deg)], 1)
+    const out = sampleCurve([ring(sd * deg), ...arc.filter(a => a < sd - 8).map(a => ring(a * deg)), W(6, -.3), W(4, -.5 * c), W(1.6, -2.4 * c), W(0, -6 * c)], 1)
+    // the lanes: 1.3 to the right of the way
+    const lane = P => P.map((p, j) => { const q = P[Math.min(P.length - 1, j + 1)], o = P[Math.max(0, j - 1)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * 1.3, p[1] + dx / l * 1.3] })
+    // the shelter beyond the stop, facing the loop's middle
+    const th = sd * deg, rad = [e[0] * Math.cos(th) + r[0] * Math.sin(th), e[1] * Math.cos(th) + r[1] * Math.sin(th)]
+    const shelter = [C[0] + rad[0] * (R + 5.4), C[1] + rad[1] * (R + 5.4)]
+    return [k, { id, C, Q, t, e, R, inn, out, drive: [lane(inn), lane(out)], road: W(0, -6 * c), left, shelter, shelterA: Math.atan2(-rad[0], -rad[1]) }]
+  }))
+
   return {
+    busLoops,
     map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,

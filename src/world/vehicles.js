@@ -169,7 +169,37 @@ const busGeo = merge([
   part(box(6, .25, 1.8), 0xd9dcde, { x: -1, y: 3.4 }),
   ...wheels([3.4, -3.2], 1.2, .55, .5),
 ])
-MODELS.buss = () => vehicle(busGeo, lamps(5.25, -5.25, .95, .95))
+// amber glow (additive sprites) for the indicators and the cruise's flashers, so they read from far off
+let _glow = null
+function amberGlow() {
+  if (_glow) return _glow
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+  gr.addColorStop(0, 'rgba(255,200,90,1)'); gr.addColorStop(.2, 'rgba(255,140,10,.85)'); gr.addColorStop(1, 'rgba(255,110,0,0)')
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64)
+  return _glow = new THREE.CanvasTexture(cv)
+}
+// the bus's indicators: a lamp at each corner and a repeater on each side (model +z is the right), and a glow at the
+// corners; userData.blink(side, t): -1 left, 1 right, 0 off
+const BLINK_OFF = new THREE.MeshStandardMaterial({ color: 0xa8701c, roughness: .4 }), BLINK_ON = new THREE.MeshStandardMaterial({ color: 0xffb030, emissive: 0xff9a10, emissiveIntensity: 3, roughness: .4 })
+BLINK_OFF.userData.noSnow = BLINK_ON.userData.noSnow = true
+const BLINK_AT = [[5.23, 1.45], [-5.23, 1.45]]
+const busBlink = [-1, 1].map(sd => merge([...BLINK_AT.map(([x, y]) => part(box(.14, .32, .42), 0xffffff, { x, y, z: sd * 1.08 })), part(box(.5, .18, .06), 0xffffff, { x: 3.2, y: .2, z: sd * 1.32 })]))
+let _blinkSprite = null
+MODELS.buss = () => {
+  const g = vehicle(busGeo, lamps(5.25, -5.25, .95, .95))
+  _blinkSprite ??= new THREE.SpriteMaterial({ map: amberGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  const sides = [-1, 1].map((sd, k) => {
+    const m = new THREE.Mesh(busBlink[k], BLINK_OFF), glow = BLINK_AT.map(([x, y]) => { const q = new THREE.Sprite(_blinkSprite); q.position.set(x * 1.02, y, sd * 1.15); q.scale.setScalar(2.4); q.visible = false; return q })
+    g.add(m, ...glow)
+    return { m, glow }
+  })
+  g.userData.blink = (side, t) => {
+    const on = side !== 0 && (t * 1.6) % 1 < .5
+    sides.forEach(({ m, glow }, k) => { const lit = on && side === (k ? 1 : -1); m.material = lit ? BLINK_ON : BLINK_OFF; glow.forEach(q => { q.visible = lit }) })
+  }
+  return g
+}
 
 function trainCarGeo(front) {
   const parts = [
@@ -430,6 +460,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     let lastT = null
     const A = .08
     const ease = u => u < A ? u * u / (2 * A) / (1 - A) : u > 1 - A ? 1 - (1 - u) ** 2 / (2 * A) / (1 - A) : (u - A / 2) / (1 - A)
+    // a path's length by the clock (P.cost: slower in places, as the buses in their turning loops), and where along it
+    // a vehicle is u of the way through by the clock
+    const vlen = Q => Q.cost?.len ?? Q.len, sOf = (Q, u) => Q.cost ? Q.cost.inv(u * Q.cost.len) : u * Q.len
     return {
       kind, list,
       set(n) {
@@ -438,7 +471,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const i = list.length, obj = make(i), P = paths[i % paths.length], B = backs?.[i % backs.length]
           // (the far end: dwell, or unloading and turning round)
           const tp = B?.unload ? turnRound(P, B, wb) : null, d1 = B?.unload ? B.unload + (tp?.T ?? 0) : dwell
-          const T = P.len / speed + park, T1 = B ? B.len / speed + d1 : P.len / speed + dwell
+          const T = vlen(P) / speed + park, T1 = B ? vlen(B) / speed + d1 : vlen(P) / speed + dwell
           Object.assign(obj.userData, { kind, born: worldT })
           root.add(obj); all.push(obj)
           list.push({ obj, P, B, T, T1, d1, tp, off: ((i * GOLD) % 1) * (T + T1), leg: -1 })
@@ -455,9 +488,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const u = ease(clamp((tl - d) / (TL - d), 0, 1)), moving = tl > d && tl < TL
           if (back) {
             if (leg && tl < v.d1 && back.unload) return tl < back.unload ? { s: path.len, dir: 1, leg: 0, P: path, unload: tl > .8 && tl < back.unload - .8 } : { s: 0, dir: 1, leg, P: back, turn: tl - back.unload }
-            return leg ? { s: u * back.len, dir: 1, leg, P: back, moving } : { s: u * path.len, dir: 1, leg, P: path, moving }
+            return leg ? { s: sOf(back, u), dir: 1, leg, P: back, moving, wait: tl < d ? d - tl : 0 } : { s: sOf(path, u), dir: 1, leg, P: path, moving, wait: tl < d ? d - tl : 0 }
           }
-          return { s: leg ? (1 - u) * path.len : u * path.len, dir: leg ? -1 : 1, leg, P: path, moving }
+          return { s: leg ? (1 - u) * path.len : u * path.len, dir: leg ? -1 : 1, leg, P: path, moving, wait: tl < d ? d - tl : 0 }
         }
         const items = []
         for (const v of list) {
@@ -478,6 +511,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             for (const X of lights.onPath(it.P)) {
               const d = (X.s - it.dir * (STOP_LINE + half) - it.s) * it.dir
               if (d > -1 && d < 45 && lights.stop(X.light, X.phase(it.dir), d)) { const g = clamp((d - .3) / 16, 0, 1); if (g < f) { f = g; why = true } }
+            }
+            // giving way (P.giveWay: [s, x, z], the buses where they turn out of a loop or across the road into one): it
+            // waits before s while a car is coming within 16 of (x, z), not one going its own way (behind it)
+            const fx = Math.cos(v.obj.rotation.y), fz = -Math.sin(v.obj.rotation.y)
+            for (const [gs, gx, gz] of it.P.giveWay ?? []) {
+              const d = gs - it.s
+              if (d > -1 && d < 18 && cars.some(c => c.P && shown(c) && !(c.ghost > 0) && c.v > .5 && c.hx * fx + c.hz * fz < .7 && Math.hypot(c.x - gx, c.z - gz) < 16 && (gx - c.x) * c.hx + (gz - c.z) * c.hz > -1)) { const g = clamp((d - .3) / 12, 0, 1); if (g < f) { f = g; why = true } }
             }
             if (it.P.zone != null && it.leg === 0) {
               const d = it.P.zone - it.s
@@ -501,6 +541,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             o.rotation.set(0, q.yaw, 0)
           } else poseOnPath(v.obj, P, s, P.laneAt(s) * dir, wb, dir)
           if (v.obj.userData.hose) v.obj.userData.hose.visible = !!st.unload
+          // indicators (the buses): where the route says (P.blink), and left in the last moments at a stop, pulling out
+          if (v.obj.userData.blink) {
+            let side = st.wait > 0 && st.wait < 2.5 ? -1 : 0
+            if (!st.wait) for (const [a, b, sd] of P.blink ?? []) if (s >= a && s <= b) side = sd
+            v.obj.userData.blink(side, t)
+          }
           const age = t - v.obj.userData.born
           // (at the edge of the board, on the way off it or back on: out of sight)
           const edge = (P.edgeOut ? smooth(0, wb + 2, P.len - s) : 1) * (P.edgeIn ? smooth(0, wb + 2, s) : 1)
@@ -739,7 +785,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (w.t > WRECK) { emit.remove(w.fire); emit.remove(w.smoke); root.remove(w.o); wrecks.splice(k, 1) }
     }
   }
-  const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, wb: 6.6, max: 8 }) : idle('buss')
+  const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, wb: 6.6, max: 8 }, infra.routes.bussHem) : idle('buss')
 
   // ----- tractors working the fields around Tjusterby (or round the map's home) -----
   const [hx0, hz0] = L.map.home
@@ -1292,11 +1338,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // the flashers: every other car on the other beat
       inst(cruiserAmber, cr.amber[0], Math.ceil(N / 2)), inst(cruiserAmber, cr.amber[1], Math.floor(N / 2))]
     // the glow: four sprites a car, additive, in two sets that blink in turn
-    const cv = document.createElement('canvas'); cv.width = cv.height = 64
-    const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-    gr.addColorStop(0, 'rgba(255,200,90,1)'); gr.addColorStop(.2, 'rgba(255,140,10,.85)'); gr.addColorStop(1, 'rgba(255,110,0,0)')
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64)
-    const tex = new THREE.CanvasTexture(cv)
+    const tex = amberGlow()
     cr.glow = [0, 1].map(k => {
       const n = (k ? Math.floor(N / 2) : Math.ceil(N / 2)) * AMBER_AT.length
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
