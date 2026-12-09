@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { BORGA, REF, RIVER_DEFS, LABELS, HAMLETS } from '../data.js'
 import { BOARD, rng, inPoly, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh } from './kit.js'
-import { SITES, TJ, ROAD_UP } from './land.js'
+import { SITES, TJ, ROAD_UP, KUNGS_LOT } from './land.js'
 import { carGeo } from './vehicles.js'
 
 // ---------- wall textures (window patterns) ----------
@@ -223,14 +223,15 @@ function kungsporten(L) {
   const lot = mesh(box(38, 1.6, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9 })), { shadow: false })
   lot.position.set(-1.5, ROAD_UP - 1.6, 5.65)
   g.add(lot)
-  const BAY = 2.7, DEEP = 5, X0 = -20
+  const { BAY, DEEP, X0 } = KUNGS_LOT
   const stripes = [], cars = []
-  // [row centre, bays, which way a car nosed in faces]
-  for (const [row, n, nose] of [[-.1, 13, 1], [11.4, 11, -1]]) for (let k = 0; k <= n; k++) {
+  // (KUNGS_LOT.rows: [row centre, bays, which way a car nosed in faces]; the back row's free bays are kept for the road
+  // cars that come to park, traffic.js)
+  for (const [ri, [row, n, nose]] of KUNGS_LOT.rows.entries()) for (let k = 0; k <= n; k++) {
     // a painted line between bays, and (once per row) one across their far end, away from the aisle
     stripes.push({ x: X0 + k * BAY, y: ROAD_UP + .03, z: row, sx: .2, sy: .06, sz: DEEP })
     if (k === 0) stripes.push({ x: X0 + n * BAY / 2, y: ROAD_UP + .03, z: row - nose * (DEEP / 2 - .1), sx: n * BAY + .2, sy: .06, sz: .2 })
-    if (k === n || r() < .35) continue
+    if (k === n || r() < .35 || (ri === 0 && KUNGS_LOT.free.includes(k))) continue
     const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
     // the road cars' model at the road cars' size: most parked nose in, away from the aisle (ry π/2 turns its nose to -z)
     const ry = (r() < .75 ? nose : -nose) * Math.PI / 2 + r.range(-.06, .06)

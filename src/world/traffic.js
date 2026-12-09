@@ -10,6 +10,9 @@
 // edgeOut (it starts / ends off the board), and rid[i], the road it is on there (a curve between two: the next).
 // At a roundabout a car goes in by one road, anticlockwise (seen from above) round the ring and out by another.
 // closed: the ids of the roads closed to traffic (infra.js: a road cut off), which no new tour drives on.
+// parks: car parks (land.js KUNGS_LOT) at a dead end: a tour that gets there drives in along the aisle, noses into one of
+// its free bays and stands there (park: { s, T }: at s, for T seconds), backs out (rev: [s0, s1], driven tail first,
+// with a stop at each end, cusps) and leaves the way it came.
 import { Path, clamp, lerp } from './geo.js'
 
 const LANE = { e18: 1.5, road: 1.3 }
@@ -23,13 +26,14 @@ const BOX = { e18: 12, road: 8.5 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
-export function traffic(net, closed = new Set()) {
+export function traffic(net, closed = new Set(), parks = []) {
   const G = net.graph, R = G.roads
   // every road end off the board, the way in
   const entries = Object.values(R).flatMap(r => r.ends.flatMap((e, end) => e === 'edge' ? [{ id: r.id, s: end ? r.len : 0, dir: end ? -1 : 1, kind: r.kind }] : []))
   const open = id => !closed.has(id)
   // each dead end as a node of its own, so the cars turning round there take turns (vehicles.js: junction)
   const deads = new Map()
+  let bayTurn = 0
   const deadAt = (id, end, p) => { const k = id + ':' + end; if (!deads.has(k)) deads.set(k, { p, m: [], dead: true }); return deads.get(k) }
 
   // the points of road id from s0 to s1 (either way), shifted into the lane on the right, on its surface: [x, z, y]
@@ -69,10 +73,13 @@ export function traffic(net, closed = new Set()) {
       }
       if (!stop) {
         if (r.ends[dir > 0 ? 1 : 0] === 'edge') { legs.push({ id, s0, s1: sEnd }); break }
-        // a dead end: round in a loop and back
-        const l = r.line, q = dir > 0 ? l[l.length - 1] : l[0]
-        legs.push({ id, s0, s1: sEnd, p: [q[0], q[1]], round: true })
-        passes.push({ node: deadAt(id, dir > 0 ? 1 : 0, [q[0], q[1]]), thru: null })
+        // a dead end: round in a loop and back, or into a car park there and park
+        const l = r.line, q = dir > 0 ? l[l.length - 1] : l[0], lot = parks.find(k => k.road === id)
+        if (lot) legs.push({ id, s0, s1: sEnd, p: [q[0], q[1]], park: { lot, bay: lot.free[(bayTurn++) % lot.free.length], T: 15 + rand() * 25 } })
+        else {
+          legs.push({ id, s0, s1: sEnd, p: [q[0], q[1]], round: true })
+          passes.push({ node: deadAt(id, dir > 0 ? 1 : 0, [q[0], q[1]]), thru: null })
+        }
         total += Math.abs(sEnd - s0); s0 = s = sEnd; dir = -dir
         continue
       }
@@ -106,6 +113,7 @@ export function traffic(net, closed = new Set()) {
   // the legs' lanes, joined by curves: each leg leaves its lane TURN from the node and a Bézier takes it to the next's
   function build(legs, passes) {
     const runs = legs.map(g => stretch(g.id, g.s0, g.s1)), kinds = legs.map(g => R[g.id].kind)
+    let parked = null
     const pts = [], kind = [], rid = [], rings = [] // rings: each roundabout pass's way round (see nodes below)
     // the curve from a (heading ta) to b (heading tb), its points between them
     const joint = (a, ta, b, tb, h) => {
@@ -122,7 +130,7 @@ export function traffic(net, closed = new Set()) {
       const prev = legs[k - 1], g = legs[k]
       const T = j => Math.max(TURN[kinds[j]] ?? TURN.road, TURN[kinds[j + 1]] ?? TURN.road)
       // (at a roundabout each leg stops where it meets the ring)
-      const radOf = (q, j) => q.ring ? q.ring.ro + .8 : q.round ? 6 : T(j)
+      const radOf = (q, j) => q.ring ? q.ring.ro + .8 : q.round ? 6 : q.park ? 1 : T(j)
       if (prev?.p) { const rad = radOf(prev, k - 1); P = P.slice(Math.max(0, P.findIndex(q => dist(q, prev.p) >= rad))) }
       if (g.p) {
         const rad = radOf(g, k)
@@ -145,6 +153,29 @@ export function traffic(net, closed = new Set()) {
         const j1 = joint(a, ta, arc[0], tan(t0), 2.2), seq = [...j1, ...arc, ...joint(arc[n], tan(t1), b, tb, 2.2)]
         rings.push({ aIn, aOut: t1 - d, iL: pts.length - 1, iA: pts.length + j1.length, iB: pts.length + j1.length + n })
         for (const q of seq) { pts.push(q); kind.push('turn'); rid.push(g.id) }
+      } else if (pts.length && prev.park) {
+        // into the car park: along the aisle, into the bay, back out and away again
+        const { lot, bay, T } = prev.park, a = pts[pts.length - 1], a0 = pts[pts.length - 2] ?? a, y = a[2]
+        const W = (lx, lz) => { const q = lot.at(lx, lz); return [q[0], q[1], y] }
+        const Wd = (ux, uz) => [ux * Math.cos(lot.a) + uz * Math.sin(lot.a), -ux * Math.sin(lot.a) + uz * Math.cos(lot.a)]
+        const push = (q, kd = 'park') => { if (dist(q, pts[pts.length - 1]) < .05) return; pts.push(q); kind.push(kd); rid.push(g.id) }
+        const line = (p, q) => { const m = Math.max(1, Math.ceil(dist(p, q) / 1.2)); for (let i = 1; i <= m; i++) push([lerp(p[0], q[0], i / m), lerp(p[1], q[1], i / m), y]) }
+        const [row, , nose] = lot.rows[0], bx = lot.X0 + (bay + .5) * lot.BAY
+        const inZ = lot.aisle - 1.25, outZ = lot.aisle + 1.25, W0 = W(lot.edge - 2, inZ), W1 = W(bx + 4.2, inZ)
+        const B = W(bx, row + nose * -.2), D = W(bx - 4.6, outZ), E = W(lot.edge - 2, outZ)
+        for (const q of joint(a, unit(a[0] - a0[0], a[1] - a0[1]), W0, Wd(-1, 0), Math.max(1.5, dist(a, W0) * .4))) push(q)
+        push(W0); line(W0, W1)
+        for (const q of joint(W1, Wd(-1, 0), B, Wd(0, -nose), 2.8)) push(q)
+        push(B)
+        const iB = pts.length - 1
+        for (const q of joint(B, Wd(0, nose), D, Wd(-1, 0), 2.8)) push(q)
+        push(D)
+        const iD = pts.length - 1
+        // (forward again: a little way along the aisle first, so it doesn't turn on the spot)
+        line(D, E)
+        const b = P[0], b1 = P[1] ?? b
+        for (const q of joint(E, Wd(1, 0), b, unit(b1[0] - b[0], b1[1] - b[1]), Math.max(1.5, dist(E, b) * .4))) push(q)
+        parked = { iB, iD, T }
       } else if (pts.length) {
         // the curve from where the last leg left off to where this one begins
         const a = pts[pts.length - 1], a0 = pts[pts.length - 2] ?? a, b = P[0], b1 = P[1] ?? b
@@ -174,8 +205,11 @@ export function traffic(net, closed = new Set()) {
         if (th > 1e-3) v = Math.min(v, Math.sqrt(A_LAT * arc / th))
       }
       vcap[i] = Math.max(2.5, v)
+      if (kind[i] === 'park') vcap[i] = Math.min(vcap[i], 4)
       onE18[i] = kind[i] === 'e18' ? 1 : 0
     }
+    // (stopped dead at the bay and where it has backed out, before going forward again)
+    if (parked) for (const k of [parked.iB, parked.iD]) vcap[k] = .3
     for (let i = n - 2; i >= 0; i--) vcap[i] = Math.min(vcap[i], Math.sqrt(vcap[i + 1] ** 2 + 2 * BRAKE * (path.s[i + 1] - path.s[i])))
     // where it is in each junction it passes (within BOX of the middle), in order: vehicles.js lets one in at a time
     // (or any that go straight on along the same road)
@@ -194,7 +228,8 @@ export function traffic(net, closed = new Set()) {
       const g = node.ring && rings.shift()
       nodes.push({ node, thru, sIn: path.s[a], sOut: path.s[i - 1], ...(g && { aIn: g.aIn, aOut: g.aOut, sL: path.s[g.iL], sA: path.s[g.iA], sB: path.s[g.iB] }) })
     }
-    return Object.assign(path, { vcap, onE18, nodes, rid })
+    const park = parked && { s: path.s[parked.iB], T: parked.T }, rev = parked && [path.s[parked.iB], path.s[parked.iD]]
+    return Object.assign(path, { vcap, onE18, nodes, rid, park, rev })
   }
 
   function tour(st, rand) {

@@ -1126,7 +1126,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // Each car drives a tour of its own (traffic.js): through the junctions, round at dead ends, and on and off the board
   // only at its edge. It keeps its distance from whatever is ahead of it in its lane (another car, the blockade), slows
   // for bends, and at night some of the cars are left out: they fade out, or in, where they are.
-  const closed = infra.closed ?? new Set(), TR = traffic(L.net, closed), r = rng(99), cars = []
+  const closed = infra.closed ?? new Set(), TR = traffic(L.net, closed, L.map.parks), r = rng(99), cars = []
   {
     const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + Math.ceil(Math.max(2, o.len / 200) / 2) * 2, 0)
     const e18 = L.net.graph.roads.e18 ? 14 : 0
@@ -1324,10 +1324,18 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (jf < free) { free = jf; by = cars.length; c.heldBy = null } // (waiting for the junction)
       c.root = atGate || c.lit
       c.by = by
+      // parking (a tour into a car park, P.park): it stops in its bay and stands there T seconds (c.pt), then backs out
+      const pk = c.P.park
+      if (pk && c.parkP !== c.P) {
+        if (c.s < pk.s - 1) c.pt = 0
+        else if (c.v < .4) { c.pt = (c.pt || 0) + dt; if (c.pt > pk.T) { c.parkP = c.P; c.pt = 0 } }
+        free = Math.min(free, pk.s - c.s + .8)
+      }
       const k = c.P.index(c.s), want = Math.min(c.P.vcap[k] * c.vf, Math.sqrt(2 * DEC * .6 * Math.max(0, free - .8)), Math.max(0, free - .8) / .6)
       c.v = clamp(want, c.v - DEC * dt, c.v + CAR_ACC * dt)
       // held up this long by someone (or for a junction), not the blockade: drive on through (nobody waits for ever)
       c.held = c.v < .3 && by !== -1 && !c.gated && !c.lit ? (c.held || 0) + dt : 0
+      if (pk && c.parkP !== c.P && c.s > pk.s - 1) c.held = 0
       if (c.held > 12) { c.ghost = 2; c.held = 0 }
     }
     cars.forEach((c, i) => {
@@ -1351,9 +1359,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       c.fade = still ? +c.on : clamp(c.fade + (c.on ? dt : -dt) * 2.5, 0, 1)
       if (c.wait > 0) c.fade = 0
       const P = c.P, s = clamp(c.s, 0, P.len)
-      poseOnPath(dummy, P, s, 0, 2.6, 1)
+      let d
+      if (P.rev && s > P.rev[0] - 3 && s < P.rev[1] + 3) {
+        // in and out of a parking bay: it stops dead at each end of backing out (P.rev), where the way turns back on
+        // itself, so its heading comes from its own stretch of the way (and turned round while it backs)
+        const [a, b] = P.rev, back = s >= a && s <= b, lo = s < a ? -1e9 : back ? a : b, hi = s < a ? a : back ? b : 1e9
+        d = P.dir(clamp(s, lo + 1.3, hi - 1.3), 1.2)
+        if (back) { d[0] = -d[0]; d[1] = -d[1] }
+        P.at(s, _q); dummy.position.set(_q[0], _q[1], _q[2]); dummy.rotation.set(0, Math.atan2(-d[1], d[0]), 0)
+      } else { poseOnPath(dummy, P, s, 0, 2.6, 1); d = P.dir(s, 1.5) }
       c.x = dummy.position.x; c.y = dummy.position.y; c.z = dummy.position.z
-      const d = P.dir(s, 1.5); c.hx = d[0]; c.hz = d[1]
+      c.hx = d[0]; c.hz = d[1]
       // a road closed under it (cut off: infra.cutRoad): the car fades out where it is, and a new one comes on at an edge
       const ri = P.rid[P.index(s)]
       if (c.wait <= 0 && closed.has(ri)) { c.gone = (c.gone || 0) + dt * 2.5; if (c.gone >= 1) { release(c); c.wait = .5 + r() * 2; c.gone = 0 } }
@@ -1683,7 +1699,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
 
   return {
-    all, trucks, buses, dumpers, sopbil, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
+    all, cars, trucks, buses, dumpers, sopbil, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic
     update(t, dt, still, blockedAt = null, night = 0) {

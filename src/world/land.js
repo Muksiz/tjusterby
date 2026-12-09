@@ -147,7 +147,15 @@ export const fromRunway = (u, v) => {
 // a point in the frame of something at p turned by a (as three.js's rotation.y), lx across and lz forward
 export const along = (p, a, lx, lz) => [p[0] + lx * Math.cos(a) + lz * Math.sin(a), p[1] - lx * Math.sin(a) + lz * Math.cos(a)]
 const barA = Math.atan2(SITES.barFace[0] - SITES.bar[0], SITES.barFace[1] - SITES.bar[1])
+// Kungsporten's car park (towns.js draws it, in the site's frame: SITES.kungsporten turned kungsA): two rows of bays,
+// [row centre, bays, which way a car nosed in faces], BAY wide and DEEP from x X0, the aisle between them (aisle: its
+// middle) where the way in (r14) comes in. The back row's `free` bays are left empty for the road cars that come in
+// to park (traffic.js)
+export const KUNGS_LOT = { BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [1, 3, 5, 7, 9, 11], aisle: 5.65, edge: 17, road: 'r14', a: SITES.kungsA, at: (lx, lz) => along(SITES.kungsporten, SITES.kungsA, lx, lz) }
+
 export const MAIN = {
+  // car parks the road cars drive into and park in (traffic.js)
+  parks: [KUNGS_LOT],
   id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
   oneRoad: [['r1', 'r10'], ['r19', 'r20'], ['r21', 'r22']],
   overCross: ['r0', 'r4', 'r9'],
