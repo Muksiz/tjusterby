@@ -736,9 +736,10 @@ function gupiHut(L, at) {
   for (const f of [1 / 3, 2 / 3]) {
     const x = lerp(start[0], end[0], f), z = lerp(start[2], end[2], f)
     // (a pole's foot well into the ground, where the slope is lowest round it)
+    // (cyl and box stand on y: the pole from a unit under the ground, the crossbar at its top, the cable on that)
     const y = Math.min(...[[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]].map(([a, b]) => L.height(x + a, z + b))) - 1
-    parts.push(part(cyl(.13, .16, 5.4, 8), 0x6b4f35, { x, y: y + 2.7, z }), part(box(.9, .12, .12), 0x6b4f35, { x, y: y + 4.8, z, ry: Math.atan2(-uz, ux) + Math.PI / 2 }))
-    pts.push([x, y + 4.9, z])
+    parts.push(part(cyl(.13, .16, 5.4, 8), 0x6b4f35, { x, y, z }), part(box(.9, .12, .12), 0x6b4f35, { x, y: y + 5.28, z, ry: Math.atan2(-uz, ux) + Math.PI / 2 }))
+    pts.push([x, y + 5.42, z])
   }
   pts.push(end)
   // (each span sags a little in the middle)

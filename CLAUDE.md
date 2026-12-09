@@ -255,7 +255,7 @@ Box Schakt's gravel): it lies on the ground as drawn (`L.groundY`, the terrain m
 it can stand above `L.height`, in the ditch by a road), and its edge tucks in just under a road's edge, level with it (a
 driveway). A car park on a flat pad (`flat`) lies flat right to its edges and stops short of a road. A concrete skirt runs
 down from the outer edge a little way into the ground (not round a `shape`, nor with `skirt` false). A road that ends on a
-flat pad (`rect`) runs `LOT_IN` on into it and ends `LOT_UNDER` under its top (land.js).
+flat pad (`rect`) runs `LOT_IN` on into it and lies level on it, `LOT_UNDER` under its top, sloping to that before (land.js).
 `Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in

@@ -957,15 +957,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               const g2 = clamp((pathClear(it.P, it.s, it.dir, half, v, 24, v.ov > .5 ? -1 : 1) - 5) / 10, 0, 1)
               if (g2 < f) { f = g2; why = false; by = pathBy }
             }
-            // a bus at a stop pulls out only once the lane beside it is clear: nothing there or coming up close behind
-            // (too close to stop for it), else it waits at the stop (v.outOf: the stop it has decided to leave; from
+            // a bus at a stop pulls out only once the lane beside it and just ahead is clear (not what is behind it: the
+            // traffic coming up stops for it, yieldOut, and so does the next bus pulling in), else it waits at the stop (v.outOf: the stop it has decided to leave; from
             // then on it has right of way, yieldOut, and the traffic further back stops for it). Pulling out it still
             // waits for anything right beside it
             const c = v.cur
             if (it.P.pull && c && !(v.ghost > 0)) {
               const key = c.stop != null ? c.leg * 10 + c.stop : null, pulling = it.P.pull.some(([a, b]) => c.s >= a && c.s <= b)
               if (key != null && c.wait > 0 && c.wait < 2.5 && v.outOf !== key) {
-                if (laneBusy(v.obj, v, half + 16, half + 5)) { f = 0; why = true } else v.outOf = key
+                if (laneBusy(v.obj, v, half + 1, half + 8)) { f = 0; why = true } else v.outOf = key
               } else if (pulling && laneBusy(v.obj, v, half + 1, half + 1.5)) f = 0
               else if (key == null && !pulling) v.outOf = null
             }

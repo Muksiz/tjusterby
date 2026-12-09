@@ -329,7 +329,7 @@ const G = 4, X0 = BOARD.x0 - 16, Z0 = BOARD.z0 - 16
 // the natural ground over the next ROAD_EASE units (height(); infra.js tucks a lip under each edge, down into it)
 export const ROAD_UP = .14, ROAD_UNDER = .1, ROAD_MARGIN = 2, ROAD_EASE = 7
 // a road into a car park: how far on past its edge it runs, and how far under its top it ends
-const LOT_IN = 1.2, LOT_UNDER = .05
+const LOT_IN = 1.2, LOT_UNDER = .1
 const GX = Math.ceil((BOARD.x1 - BOARD.x0 + 32) / G) + 1, GZ = Math.ceil((BOARD.z1 - BOARD.z0 + 32) / G) + 1
 
 function field(init) { return new Float32Array(GX * GZ).fill(init) }
@@ -597,16 +597,17 @@ export function buildLand(M = MAIN) {
     P[0] += (P[0] - Q[0]) / d * LOT_IN; P[1] += (P[1] - Q[1]) / d * LOT_IN
   }
   levelRoads(net, (x, z, r) => groundY(x, z) + (liftRoads.has(r.id) ? lift(x, z) : 0) + (r.kind === 'e18' ? over(x, z) : overRoad(x, z, r.id)))
-  // and ends LOT_UNDER under the car park's top (the pad's height plus ROAD_UP, the least any store's model puts it at),
-  // easing back to its own height over its last 10 units
+  // and on the pad it lies level, LOT_UNDER under the car park's top (the pad's height plus ROAD_UP, the least any
+  // store's model puts it at), its markings too; before the pad it slopes to that over 10 units
   for (const r of net.roads) for (const end of [0, 1]) {
     const l = r.line, P = end ? l[l.length - 1] : l[0], pad = pads.find(p => p.rect && p.d(P[0], P[1]) < .5)
     if (!pad) continue
-    const dy = pad.h + ROAD_UP - LOT_UNDER - P.y
-    for (let k = 0, sl = 0; k < l.length && sl < 10; k++) {
-      const i = end ? l.length - 1 - k : k
-      if (k) sl += Math.hypot(l[i][0] - l[end ? i + 1 : i - 1][0], l[i][1] - l[end ? i + 1 : i - 1][1])
-      l[i].y += dy * (1 - smooth(0, 10, sl))
+    const y = pad.h + ROAD_UP - LOT_UNDER
+    for (let k = 0, sl = -1; k < l.length && sl < 10; k++) {
+      const i = end ? l.length - 1 - k : k, q = l[i]
+      if (sl < 0 && pad.d(q[0], q[1]) > 0) sl = 0
+      if (sl >= 0 && k) sl += Math.hypot(q[0] - l[end ? i + 1 : i - 1][0], q[1] - l[end ? i + 1 : i - 1][1])
+      q.y = sl < 0 ? y : lerp(y, q.y, smooth(0, 10, sl))
     }
   }
   const roadY = (x, z, id) => id ? net.yOn(id, x, z) : groundY(x, z) + lift(x, z)
