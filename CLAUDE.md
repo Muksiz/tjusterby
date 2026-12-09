@@ -120,7 +120,7 @@ Three layers, with data flowing one way:
    - Radio Gupi (`p_gupi`, either route): a radio mast on Teleberget (`SITES.tele`, between the two roads into Hammars), Hammars' highest point, a hill of the map's own
      (`MAIN.hills`) high enough to stand above the sea when Hammars floods (`flood.js`): then it is an island with the mast on it.
      All income +4 % and less suspicion; the mast and its hut are `gupiMast()` in sites.js (`G.gupi`). The car radio becomes Radio
-     Gupi 104,2, "your gupi dealer" (in English, always; not on the sign) (`setStation` in radio.js: its name, jingle and the slogan read before the news), and its news
+     Gupi 104,2, "your local gupi dealer" (in English, always; not on the sign) (`setStation` in radio.js: its name, jingle and the slogan read before the news), and its news
      fills in with Tjusterby Hö's press releases (`GUPI_FILL` in main.js). Bought after Hammars has sunk, the builders forget the
      mast (`GUPI_LATE`, `S.gupiLate`: the map shows the hut alone, `G.gupi` 'hut', the station is off the air, `gupiOnAir`; flag
      `gupiGlomd` in the paper), and it comes by rowboat.

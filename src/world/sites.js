@@ -620,7 +620,7 @@ function benkku() {
 
 // Radio Gupi on Teleberget (p_gupi): a lattice mast, three legs painted red and white in bands, tapering to the top,
 // with dishes on its sides, an aviation light at the top and half way up (lit at night, MAT.red), and the station's
-// hut at its foot with the station's name on it (the slogan, "your gupi dealer", is for the paper and the radio)
+// hut at its foot with the station's name on it (the slogan, "your local gupi dealer", is for the paper and the radio)
 const GUPI_H = 30
 function gupiMast() {
   const g = new THREE.Group(), mast = new THREE.Group(), parts = [], hut = [], RED = 0xd23b2c, WHITE = 0xf1efe8, STEEL = 0x8c9196

@@ -34,7 +34,7 @@ const PROJ = {
   p_strom: ['Laxen får en trappa', 'Fisktrappan vid Strömsbergs kraftverk i Saxby har fått en ny sponsor. ”Det är för laxens skull”, säger sponsorn, som sedan dess hälsar på fullmäktige oftare.'],
   p_haxvag: ['Haxvägen asfalterad', 'Vägen till Hax har fått ny asfalt. ”Nu kan man äntligen dricka kaffe i bilen”, säger en Haxbo. Groparna saknas av ingen, utom av en bilverkstad i Borgå.'],
   p_damm: ['Googol dämmer Borgå å', 'En betongvägg står nu tvärs över Borgå å vid Strömsberg, och Googols datacenter får gratis kylvatten. Nedanför dammen är ån tom på lax. I Saxby demonstrerar byborna med plakat: ”Laxen röstade inte på Googol”.'],
-  p_gupi: ['Radio Gupi i luften', 'En ny radiomast står på Teleberget, Hammars högsta punkt. Radio Gupi spelar dansband dygnet runt och kallar sig ”your gupi dealer”, på engelska. Ingen på redaktionen vet vad en gupi är. Stationens nyheter låter misstänkt lika Tjusterby Hös pressmeddelanden.'],
+  p_gupi: ['Radio Gupi i luften', 'En ny radiomast står på Teleberget, Hammars högsta punkt. Radio Gupi spelar dansband dygnet runt och kallar sig ”your local gupi dealer”, på engelska. Ingen på redaktionen vet vad en gupi är. Stationens nyheter låter misstänkt lika Tjusterby Hös pressmeddelanden.'],
   p_benkku: ['Tel Aviv imponerat', 'En tio meter hög guldstaty av Benkku har rests i Vårberga, och Tel Aviv är imponerat. Turisterna strömmar till Vårberga och lämnar en miljon i minuten efter sig. Ingen vet vem Benkku är. ”Det vet inte jag heller”, säger Benkku.'],
   p_biltema: ['Kaffe åt dumperförarna', 'Biltema har öppnat i Kungsporten, och bolagets dumperförare har hittat dit. ”Fem minuter jobb, en minut kaffe”, säger en av dem. ”Det står i kollektivavtalet. Tror jag.”'],
   p_kross: ['Bergkrossen i Kullo dånar', 'Box Schakt har ställt upp en bergkross vid E18 i Box. Den krossar sten åtta timmar om dagen och grannarnas tålamod resten av tiden.'],
@@ -98,7 +98,7 @@ const FLAGS = {
   lfest: ['Kräftskiva på Lovisa torg', 'Hökungen bjöd hela Lovisa på kräftor och snaps på torget. Snapsvisorna hördes ända till Valkom, där de för en gångs skull dränkte lukten. ”Han är inte så dum ändå”, säger en Lovisabo med hatt.'],
   kravall: ['Kravaller i Lovisa', 'Lovisaborna samlades på torget med facklor och plakat mot kärnkraftverket och sophamnen. Polisen räknade till trehundra. En man vid namn Albert sågs vid stängslet till Hästholmen med en verktygslåda.'],
   // Radio Gupi bought after Hammars has sunk (game.js GUPI_LATE)
-  gupiGlomd: ['Byggarna glömde radiomasten', 'Radio Gupis nya station på Teleberget, som numera är en ö, invigdes i går utan mast. Byggarna rodde ut hela bygget i tre roddbåtar från Hammars båtuthyrning, men masten fick inte plats och blev liggande på stranden i Gammelbacka. ”Vi trodde att det var en flaggstång”, säger arbetsledaren. ”Och vem behöver en flaggstång på en ö?” Masten ror ut i eftermiddag. Fram till dess sänder Radio Gupi, your gupi dealer, till ingen alls.'],
+  gupiGlomd: ['Byggarna glömde radiomasten', 'Radio Gupis nya station på Teleberget, som numera är en ö, invigdes i går utan mast. Byggarna rodde ut hela bygget i tre roddbåtar från Hammars båtuthyrning, men masten fick inte plats och blev liggande på stranden i Gammelbacka. ”Vi trodde att det var en flaggstång”, säger arbetsledaren. ”Och vem behöver en flaggstång på en ö?” Masten ror ut i eftermiddag. Fram till dess sänder Radio Gupi, your local gupi dealer, till ingen alls.'],
   sopor: ['Nylands sopor rullar genom Lovisa', 'Kommun efter kommun skickar sina sopor till Valkom, och sopbilarna dånar genom Lovisa dygnet runt. ”Jag räknade fyrtio bilar före frukost”, säger en Lovisabo. ”Sedan slutade jag räkna och började packa.”'],
   klag: ['Lovisaborna klagar på soporna', 'Från sophamnen i Valkom kommer lukt, måsar och råttor, och ingen svarar när man ringer och klagar. ”Jag har ringt varje dag”, skriver en läsare. ”Nu skriver jag till er i stället.”'],
   ville: ['Tjusterbybo på styrelsemöte i Gupittaa', 'En taxichaufför från Tjusterby har setts i Gupittaa med en portfölj under armen. ”Jag hälsade bara på några gamla vänner i styrelsen”, säger Ville, 61. Vilken styrelse vill han inte säga. Portföljen var tom när han åkte hem.'],
@@ -242,8 +242,8 @@ const ADS = [
   { when: S => councilOn(S), h: 'Wärdshuset i Borgå', t: 'Hummer varje dag. Fullmäktige har eget bord.' },
   { when: S => councilOn(S), h: 'Korvkiosken vid skolan', t: 'Grillkorv 2 €. Fullmäktige är inte välkomna.' },
   { when: flooded, h: 'Hammars Båtuthyrning', t: 'Nu med hemleverans, ända in i vardagsrummet.' },
-  { when: S => !!S.done.p_gupi, h: 'Radio Gupi 104,2', t: 'Your gupi dealer. Dansband dygnet runt från Teleberget.' },
-  { when: S => !!S.done.p_gupi && flooded(S), h: 'Radio Gupi 104,2', t: 'Fortfarande i luften. Teleberget är en ö nu, men masten står. Your gupi dealer.' },
+  { when: S => !!S.done.p_gupi, h: 'Radio Gupi 104,2', t: 'Your local gupi dealer. Dansband dygnet runt från Teleberget.' },
+  { when: S => !!S.done.p_gupi && flooded(S), h: 'Radio Gupi 104,2', t: 'Fortfarande i luften. Teleberget är en ö nu, men masten står. Your local gupi dealer.' },
   { when: () => true, h: 'Snäckvikens skidskola', t: 'Öppet året runt. Vi har inget val.' },
   { when: () => true, h: 'Säljes', t: 'Ko, lite använd. Svarar på namnet Rosa. Ring Kullbert.' },
 ]

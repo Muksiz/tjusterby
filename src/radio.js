@@ -16,7 +16,7 @@ import { audio, radioLevel, duckAmb } from './sound.js'
 // Radio Gupi has its own name, slogan (in English, always) and jingle, and the newsreader says the slogan
 const STATIONS = {
   tape: { name: 'Kassettbandspelaren', icon: '📼', tape: true },
-  gupi: { name: 'Radio Gupi 104,2', icon: '📻', slogan: 'your gupi dealer', say: 'Radio Gupi, your gupi dealer' },
+  gupi: { name: 'Radio Gupi 104,2', icon: '📻', slogan: 'your local gupi dealer', say: 'Radio Gupi, your local gupi dealer' },
 }
 let station = STATIONS.tape
 export const stationName = () => `${station.icon} ${station.name}` + (station.slogan ? ` · ${station.slogan}` : '')

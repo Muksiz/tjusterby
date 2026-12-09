@@ -421,17 +421,30 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // its way: one of those, or a car, going its way or across it (not coming the other way); and block: what that is
   const movers = []
   let block = null
-  const ahead = (x, y, z, fx, fz, half, px, py, pz, hx, hz, h, reach) => {
+  const ahead = (x, y, z, fx, fz, half, px, py, pz, hx, hz, h, reach, lat = 2.3) => {
     const dx = px - x, dz = pz - z, along = dx * fx + dz * fz
-    if (along <= 0 || along > reach + h + half || Math.abs(dx * fz - dz * fx) > 2.3 || Math.abs(py - y) > 2.5 || hx * fx + hz * fz < -.3) return Infinity
+    if (along <= 0 || along > reach + h + half || Math.abs(dx * fz - dz * fx) > lat || Math.abs(py - y) > 2.5 || hx * fx + hz * fz < -.3) return Infinity
     return along - h - half
+  }
+  // laneBusy(o, half, self, back, front): is anything going o's way beside it, within its lane or the next (a bus in a
+  // bay: the lane it pulls out into), from back behind its middle to front ahead of it?
+  const besideIn = (x, y, z, fx, fz, px, py, pz, hx, hz, back, front) => {
+    const dx = px - x, dz = pz - z, along = dx * fx + dz * fz
+    return along > -back && along < front && Math.abs(dx * fz - dz * fx) < 5.4 && Math.abs(py - y) < 2.5 && hx * fx + hz * fz > .5
+  }
+  function laneBusy(o, self, back, front) {
+    const x = o.position.x, y = o.position.y, z = o.position.z, fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
+    for (const m of movers) if (m.ref !== self && besideIn(x, y, z, fx, fz, m.x, m.y, m.z, m.hx, m.hz, back + m.half, front + m.half)) return true
+    for (const c of cars) if (c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c) && besideIn(x, y, z, fx, fz, c.x, c.y, c.z, c.hx, c.hz, back + CAR_L / 2, front + CAR_L / 2)) return true
+    return false
   }
   function clearAhead(o, half, self, reach = 26) {
     const x = o.position.x, y = o.position.y, z = o.position.z, fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
     let best = Infinity; block = null
     for (const m of movers) {
       if (m.ref === self) continue
-      const g = ahead(x, y, z, fx, fz, half, m.x, m.y, m.z, m.hx, m.hz, m.half, reach)
+      // (a bus pulling out of a bay ahead, indicating: the trucks behind in the lane beside stop for it too)
+      const g = ahead(x, y, z, fx, fz, half, m.x, m.y, m.z, m.hx, m.hz, m.half, reach, m.ref?.yieldOut ? 4.8 : 2.3)
       if (g < best) { best = g; block = m.ref }
     }
     for (const c of cars) {
@@ -578,6 +591,18 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               const g = clamp((clearAhead(v.obj, half, v) - 2.5) / 10, 0, 1)
               if (g < f) { f = g; why = legit(block) }
             }
+            // a bus at a stop pulls out only once the lane beside it is clear: nothing there or coming up close behind
+            // (too close to stop for it), else it waits at the stop (v.outOf: the stop it has decided to leave; from
+            // then on it has right of way, yieldOut, and the traffic further back stops for it). Pulling out it still
+            // waits for anything right beside it
+            const c = v.cur
+            if (it.P.pull && c && !(v.ghost > 0)) {
+              const key = c.stop != null ? c.leg * 10 + c.stop : null, pulling = it.P.pull.some(([a, b]) => c.s >= a && c.s <= b)
+              if (key != null && c.wait > 0 && c.wait < 2.5 && v.outOf !== key) {
+                if (laneBusy(v.obj, v, half + 16, half + 5)) { f = 0; why = true } else v.outOf = key
+              } else if (pulling && laneBusy(v.obj, v, half + 1, half + 1.5)) f = 0
+              else if (key == null && !pulling) v.outOf = null
+            }
           }
           v.legit = it.hold || (f < .3 && why)
           // (waiting behind something that isn't held for good reason: after a while, drive on through it)
@@ -601,7 +626,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             let side = atStop && st.wait < 2.5 ? -1 : 0
             if (!atStop) for (const [a, b, sd] of P.blink ?? []) if (s >= a && s <= b) side = sd
             v.obj.userData.blink(side, t)
-            v.yieldOut = atStop ? st.wait < 2.5 : (P.pull ?? []).some(([a, b]) => s >= a && s <= b)
+            v.yieldOut = atStop ? st.wait < 2.5 && v.outOf === leg * 10 + st.stop : (P.pull ?? []).some(([a, b]) => s >= a && s <= b)
           }
           const age = t - v.obj.userData.born
           // (at the edge of the board, on the way off it or back on: out of sight)
