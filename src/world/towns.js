@@ -206,7 +206,7 @@ function kungsporten(L) {
   for (const [tx, tz, n] of [[10.6, -1.7, 4], [11.5, -1.7, 3], [16.2, -1.7, 5]]) for (let i = 0; i < n; i++) parts.push(part(cyl(.42, .42, .28, 10), 0x1d1f21, { x: tx, y: ROAD_UP + i * .28, z: tz }))
   // the pylon sign by the motorway, in the car park's front corner, and the lamp posts down the aisle
   parts.push(part(box(.6, 12, .6), 0x5d6468, { x: 13.6, z: 12.6 }), part(box(.6, 12, .6), 0x5d6468, { x: 16.4, z: 12.6 }))
-  const lamps = [[-14, 5.8], [-3, 5.8], [8, 5.8]]
+  const lamps = [[-14.6, 13.6], [-3.8, 13.6], [7, 13.6]] // (on the lines between the front row's bays, at their far end)
   for (const [lx, lz] of lamps) parts.push(part(box(.25, 6, .25), 0x5d6468, { x: lx, z: lz }))
   g.add(mesh(merge(parts)))
   // shop windows and lamps that light up at night
@@ -229,13 +229,13 @@ function kungsporten(L) {
   g.add(lot)
   const { BAY, DEEP, X0 } = KUNGS_LOT
   const stripes = [], cars = []
-  // (KUNGS_LOT.rows: [row centre, bays, which way a car nosed in faces]; the back row's free bays are kept for the road
-  // cars that come to park, traffic.js, and the front row's meet bays for the raggare's meetups)
+  // (KUNGS_LOT.rows: [row centre, bays, which way a car nosed in faces]; the free bays are kept for the road cars that
+  // come to park, traffic.js, and the front row's meet bays for the raggare's meetups)
   for (const [ri, [row, n, nose]] of KUNGS_LOT.rows.entries()) for (let k = 0; k <= n; k++) {
     // a painted line between bays, and (once per row) one across their far end, away from the aisle
     stripes.push({ x: X0 + k * BAY, y: ROAD_UP + .03, z: row, sx: .2, sy: .06, sz: DEEP })
     if (k === 0) stripes.push({ x: X0 + n * BAY / 2, y: ROAD_UP + .03, z: row - nose * (DEEP / 2 - .1), sx: n * BAY + .2, sy: .06, sz: .2 })
-    if (k === n || r() < .35 || (ri === 0 && KUNGS_LOT.free.includes(k)) || (ri === 1 && KUNGS_LOT.meet.includes(k))) continue
+    if (k === n || r() < .35 || (ri === 0 && KUNGS_LOT.free.includes(k)) || (ri === 1 && (KUNGS_LOT.meet.includes(k) || KUNGS_LOT.free.includes(100 + k)))) continue
     const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
     // the road cars' model at the road cars' size: most parked nose in, away from the aisle (ry π/2 turns its nose to -z)
     const ry = (r() < .75 ? nose : -nose) * Math.PI / 2 + r.range(-.06, .06)

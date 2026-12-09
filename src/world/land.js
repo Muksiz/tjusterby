@@ -13,8 +13,6 @@ export const SITES = {
   station: [282, 246], depot: [212, 455],
   // Box Schakt: the excavators' yard and gravel pit in Box, by the E18 towards Helsingfors
   schakt: [-44, 470],
-  // where Box Schakt's dump trucks turn round: the old Helsingfors road by Tjusterby C (a point on r0, not a pad)
-  dumpSite: [331, 265],
   // Strömsbergs kraftverk in Saxby, on the east bank of Borgå å: the fish ladder (p_strom)
   strom: [512, -16], rink: [262, 182], party: [268, 214], swim: [684, 128],
   busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
@@ -122,11 +120,16 @@ export const schaktAt = (lx, lz) => {
 // road to HAUL_SHORT short of the site, for each project with one. A dirt road is laid along each once its project is
 // bought (infra.haulRoads); the forest keeps clear of them from the start (L.haulD)
 export const HAUL_SHORT = 14
-const AIR_OFF = [176, 87], DC_OFF = [368, 139]
+// (Östbanan, Tjusterby C and the double track: off the old Helsinki road up to the railway works by Tjusterby C)
+const AIR_OFF = [176, 87], DC_OFF = [368, 139], RAIL_OFF = [300, 282], RAIL_AT = [282, 246]
 export const HAULS = {
   p_air1: [AIR_OFF, [AIR.x, AIR.y]], p_air2: [AIR_OFF, [AIR.x, AIR.y]], p_air3: [AIR_OFF, [AIR.x, AIR.y - 58]], p_air4: [AIR_OFF, [AIR.x + 58, AIR.y - 64]],
   p_kylning: [DC_OFF, DC_SPOTS[0]],
+  p_ostbanan: [RAIL_OFF, RAIL_AT], p_station: [RAIL_OFF, RAIL_AT], p_dubbel: [RAIL_OFF, RAIL_AT],
 }
+// how many dump trucks a building site has room for at once, where not two (one being loaded, one waiting its turn on
+// the track: infra.js jobWay); the rest drive their usual trips meanwhile
+export const HAUL_ROOM = { p_kylning: 1 }
 // Where the dump trucks tip when they drive out without a building site to go to (infra.js routes.dumpers): from a point
 // on the road along a dirt spur to its end, where they turn round and tip onto the pile TIP_PILE further on (sites.js
 // tipPiles: brown earth, grey gravel while a väglag's order is being driven)
@@ -179,12 +182,14 @@ export const rowPlan = ({ edge, aisle, row, nose, bx }) => ({
 })
 // Kungsporten's car park (towns.js draws it, in the site's frame: SITES.kungsporten turned kungsA): two rows of bays,
 // [row centre, bays, which way a car nosed in faces], BAY wide and DEEP from x X0, the aisle between them (aisle: its
-// middle) where the way in (r14) comes in. The back row's `free` bays are left empty for the road cars that come in
-// to park (traffic.js; bays whose way out clears the lamp posts and the lot's end)
+// middle) where the way in (r14) comes in. The `free` bays are left empty for the road cars that come in to park
+// (traffic.js, each given the one with fewest bound for it as it sets off there): the back row's k, the front row's as
+// 100 + k (driven like the meetups'), all but those by the lot's ends, where backing out would leave the lot, and the
+// meet bays (the lamp posts stand along the front row's outer edge, out of the way)
 export const KUNGS_LOT = {
-  BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [3, 5, 6, 9, 10], aisle: 5.65, edge: 17, road: 'r14', T: [15, 40],
+  BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [2, 3, 4, 5, 6, 7, 8, 9, 10, 104, 105, 108, 109], aisle: 5.65, edge: 17, road: 'r14', T: [15, 40],
   at: (lx, lz) => along(SITES.kungsporten, SITES.kungsA, lx, lz),
-  plan: k => rowPlan({ edge: 17, aisle: 5.65, row: -.1, nose: 1, bx: -20 + (k + .5) * 2.7 }),
+  plan: k => k >= 100 ? KUNGS_MEET.plan(k - 100) : rowPlan({ edge: 17, aisle: 5.65, row: -.1, nose: 1, bx: -20 + (k + .5) * 2.7 }),
   // the front row's bays kept for the raggare's meetups (KUNGS_MEET; their way in and out clears the lamp posts)
   meet: [2, 3, 6, 7, 10],
 }

@@ -26,14 +26,22 @@ export const BOX = { e18: 12, road: 8.5 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
-export function traffic(net, closed = new Set(), parks = []) {
+export function traffic(net, closed = new Set(), parks = [], taken = () => new Map()) {
   const G = net.graph, R = G.roads
   // every road end off the board, the way in
   const entries = Object.values(R).flatMap(r => r.ends.flatMap((e, end) => e === 'edge' ? [{ id: r.id, s: end ? r.len : 0, dir: end ? -1 : 1, kind: r.kind }] : []))
   const open = id => !closed.has(id)
   // each dead end as a node of its own, so the cars turning round there take turns (vehicles.js: junction)
   const deads = new Map()
-  const bayTurn = new Map(), nextBay = lot => { const k = bayTurn.get(lot) ?? 0; bayTurn.set(lot, k + 1); return lot.free[k % lot.free.length] }
+  // (a bay for a car on its way in: the one with the fewest others bound for it or in it, taken(lot): bay -> how many;
+  // among those, the next in turn)
+  const bayTurn = new Map(), nextBay = lot => {
+    const k = bayTurn.get(lot) ?? 0, n = lot.free.length, busy = taken(lot)
+    let best = null, bn = Infinity
+    for (let i = 0; i < n; i++) { const b = lot.free[(k + i) % n], c = busy.get(b) ?? 0; if (c < bn) { bn = c; best = b } }
+    bayTurn.set(lot, k + 1)
+    return best
+  }
   const deadAt = (id, end, p) => { const k = id + ':' + end; if (!deads.has(k)) deads.set(k, { p, m: [], dead: true }); return deads.get(k) }
 
   // Shortest ways for the tours with a goal (vehicles.js: the raggare's meetups): how far each node is from a car park's
@@ -228,7 +236,7 @@ export function traffic(net, closed = new Set(), parks = []) {
         for (const q of plan.out) to(q, Wd(q[2], q[3]))
         const b = P[0], b1 = P[1] ?? b
         for (const q of joint(at, t, b, unit(b1[0] - b[0], b1[1] - b[1]), Math.max(1.5, dist(at, b) * .42))) push(q)
-        parked = { iB, iD, T }
+        parked = { iB, iD, T, lot, bay }
       } else if (pts.length) {
         // the curve from where the last leg left off to where this one begins
         const a = pts[pts.length - 1], a0 = pts[pts.length - 2] ?? a, b = P[0], b1 = P[1] ?? b
@@ -281,7 +289,7 @@ export function traffic(net, closed = new Set(), parks = []) {
       const g = node.ring && rings.shift()
       nodes.push({ node, thru, sIn: path.s[a], sOut: path.s[i - 1], ...(g && { aIn: g.aIn, aOut: g.aOut, sL: path.s[g.iL], sA: path.s[g.iA], sB: path.s[g.iB] }) })
     }
-    const park = parked && { s: path.s[parked.iB], T: parked.T }, rev = parked?.iD != null && [path.s[parked.iB], path.s[parked.iD]]
+    const park = parked && { s: path.s[parked.iB], T: parked.T, lot: parked.lot, bay: parked.bay }, rev = parked?.iD != null && [path.s[parked.iB], path.s[parked.iD]]
     return Object.assign(path, { vcap, onE18, nodes, rid, park, rev })
   }
 
