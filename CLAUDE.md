@@ -76,18 +76,20 @@ Three layers, with data flowing one way:
      anger down or mood up, and an extra edition (flag `jokerit`). On the map that truck burns where it is
      (`world.jokeritCrash` -> `dumpers.destroy`), and the remaining Jokerit trucks turn IFK when back at the yard.
      The stickers are badges drawn on a canvas (`badge` in `vehicles.js`) in the clubs' colours, not their real logos: keep it so.
-     The paint follows the sticker (`PAINT`): IFK's trucks blue, Jokerit's red with rust. The lorries (`lastbil`) are all tankers, articulated: a tractor and a tank semi-trailer (`userData.trailer`, swung by `articulate`: its wheels run on the path, so it lies straight when it stands, and it stays straight through Snigel's three-point turn). They park at Kullo åkeri, each in a bay of its own
+     The paint follows the sticker (`PAINT`): IFK's trucks blue, Jokerit's red with rust. The lorries (`lastbil`) are all tankers, articulated: a tractor and a tank semi-trailer (`userData.trailer`, swung by `articulate`: its wheels run on the path, so it lies straight when it stands, and out passing they follow the tractor's track into the other lane and back, `on.m`). They park at Kullo åkeri, each in a bay of its own
      on the lot east of the depot (`DEPOT_LOT`, `depotAt` and `DEPOT_A` in land.js; drawn in sites.js `depot()`, with its own
      pad): in from the Sköldvik road up the rear aisle and forward into the bay, out by the front aisle (`routes.lastbil` and
      `lastbilHem` are lists, a path per bay; `shuttle` takes lists, and `park` is how long each stands at home).
      Every other tanker (the first bought among them) delivers to the Snigel petrol station instead of leaving the board on
      the E18: by r0, r1, both Kungsporten roundabouts (`kp` in infra.js: the small one, the link r24, the big one) and r23 to the apron beside the forecourt (`SNIGEL_TANK`, `snigelAt` in
-     land.js), where it unloads with its hose out (`userData.hose`; the back path's `unload`) and makes a three-point turn
-     onto its way home; one at a time (`zone` to `zoneEnd`: the next waits on r6).
+     land.js), where it unloads with its hose out (`userData.hose`; the back path's `unload`) and drives on forward round a wide loop on
+     the lot west of the forecourt (`SNIGEL_TANK.round`, clear of the tank lids) and back along the front onto its way home; one at a
+     time (`zone` to `zoneEnd`: the next waits on r6). Snigel's pad covers the forecourt, that lot and a strip along the front.
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
      drives out loaded, turns round at the end (`turn`: a three-point turn, `threePoint`, where there is room for one, else a
      swing round), tips (`TIP`; its hazard lights and the roof beacon flash while it turns round loaded and tips,
-     `userData.hazard`, `addHazards`) and drives home empty to load up (`LOADING`). It slows on
+     `userData.hazard`, `addHazards`); one at a time at a tip: the next waits `TIPQ` short of the end with its hazards on
+     (`tipBusy`, `v.tipQ`) and drives home empty to load up (`LOADING`). It slows on
      bends and keeps `GAP` behind the truck in front, and a route change mid-trip (`reroute`) turns it back to where the new
      path branches off (`prefix`): every path in `roam` starts at home.
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
@@ -275,11 +277,11 @@ map's `parks` in land.js, it noses into one of the bays left `free` for it (`pla
 for a row of bays), stands there a while (`T`), `P.park`, backs out, `P.rev`, and drives back the way it came: Kungsporten's
 `KUNGS_LOT`, Snigel's pumps (`SNIGEL_PUMPS`: in along a pump lane, out round the back, no reversing) and Hax Bil & Plåt
 (`HAX_GARAGE`, at the end of r12: a garage the cars drive into for repairs, `haxGarage` in sites.js)). Now and then the
-raggare meet at Kungsporten (`meetStep`, every `MEET_EVERY` s): five old cars (`RAGG_KINDS`, models `raggCar`: an eighties
+raggare meet at Kungsporten or Snigel (`meetStep`, every `MEET_EVERY` s, `MEETS`; at Snigel `SNIGEL_MEET`, bays along its lot's west edge): five old cars (`RAGG_KINDS`, models `raggCar`: an eighties
 hatchback, a boxy saloon, a coupe and a fifties American; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
 their instances) come in from the nearest edges by the shortest way (`TR.toLot`: a tour with a goal, `goalCost` over
 `distFrom`), cruising slowly, park side by side in the front row's meet bays (`KUNGS_MEET`, `KUNGS_LOT.meet`) and leave the
-nearest way; Kungsporten queues meanwhile (`hooks.onMeet`, once the first has parked: the news, `MEET_NEWS` in main.js). The stores are Korvkungen,
+nearest way; Kungsporten queues meanwhile (`hooks.onMeet(place)`, once the first has parked: the news, `MEET_NEWS[place]` in main.js). The stores are Korvkungen,
 Bygg-Bosse and Motonet (towns.js `kungsporten`), and `updateCars` in
 `vehicles.js` drives them: each keeps its distance from what is in its way ahead, claims a junction before it drives in
 (`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
@@ -307,7 +309,8 @@ waiting car's front), and a two-phase cycle (the through road, then the other). 
 in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).
 Nothing drives through anything: the player's vehicles on the road are `movers` each frame, the cars stop behind them as
 behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
-slow; one held for good reason (`legit`: a red light, the blockade, Snigel taken, or behind one that is) is waited for, any
+slow (eased, `easeF`: quick to brake, gentle to pull away; a shuttle's path without a cost of its own is slower round bends,
+`bendCost`); one held for good reason (`legit`: a red light, the blockade, Snigel taken, or behind one that is) is waited for, any
 other wait gives up after `PATIENT` seconds and drives on through.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
@@ -318,8 +321,7 @@ light for 140 beyond the pass; one out passing goes back in if something comes b
 red light out there. The trucks and dumpers also look along their own way for anything on it (`pathClear`: round a
 roundabout or a bend, where `clearAhead`'s straight look misses), and the cars stop for any part of a truck's body (`bodyD`).
 Their speed (`paceAt`): the E18's, less on other roads, slow in lots, fields, loops and roundabouts and near Kungsporten,
-Kullo åkeri, Box Schakt, Biltema and Snigel (the tankers' paths are timed by it, `paced`, a `P.cost`); at a tip one dumper
-at a time turns round, the next waits `TIP_WAIT` short of it.
+Kullo åkeri, Box Schakt, Biltema and Snigel (the tankers' paths are timed by it: `bendCost`'s rate).
 Headlights (`addBeams`, `headlights(o, night, high)`): the trucks, buses, rubbish trucks and Ville's taxi light the road ahead
 at night (`nightK`, the update's night), and the high beams flash a glare at the lamps by day too.
 

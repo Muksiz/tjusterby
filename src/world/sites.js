@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
-import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt } from './land.js'
+import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
@@ -349,7 +349,7 @@ function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [dep
       lx += (EDGE - d) * gx / g; lz += (EDGE - d) * gz / g
     }
     const g0 = gy(...toW(lx, lz))
-    V.push([lx, g0 + lift - y0, lz, g0 - y0])
+    V.push([lx, g0 + lift - y0, lz, g0 - y0, lx !== lerp(x0, x1, i / nx) || lz !== lerp(z0, z1, j / nz)])
   }
   const at_ = (i, j) => i * (nz + 1) + j
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
@@ -368,7 +368,8 @@ function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [dep
     ...Array.from({ length: nx }, (_, i) => at_(nx - 1 - i, nz)), ...Array.from({ length: nz }, (_, j) => at_(0, nz - 1 - j))]
   for (let e = 1; e < edge.length; e++) {
     const p = V[edge[e - 1]], q = V[edge[e]]
-    if (on[edge[e - 1]] || on[edge[e]]) continue
+    // (not where its edge has been slid along a road's: the road's own edge is there)
+    if (on[edge[e - 1]] || on[edge[e]] || p[4] || q[4]) continue
     const top = [p[0], p[1] - .01, p[2]], top2 = [q[0], q[1] - .01, q[2]], bot = [p[0], p[3] - .3, p[2]], bot2 = [q[0], q[3] - .3, q[2]]
     // (both ways round: seen from outside whichever way the edge runs)
     sk.push(...top, ...bot, ...top2, ...top2, ...bot, ...bot2, ...top, ...top2, ...bot, ...top2, ...bot2, ...bot)
@@ -577,10 +578,12 @@ function snigel(L) {
   g.add(mesh(merge([
     // the tankers' apron (on the ground, up to the forecourt's edge), the lids of the tanks in a yellow box, and the
     // vent pipes at the back
-    drape(L, T.apron, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel]),
+    drape(L, T.apron, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel]), drape(L, T.front, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel]),
+    // the raggare's meet bays along the lot's west edge (SNIGEL_MEET): white lines between them
+    ...[...SNIGEL_MEET.Z.map(z => z - 1.4), SNIGEL_MEET.Z.at(-1) + 1.4].map(z => part(box(5, .03, .12), 0xf2f2ee, { x: -47, y: .27, z })),
     part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] - .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }), part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] + .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }),
     ...T.lids.map(([x, z]) => part(cyl(.42, .42, .08, 14), 0x3b3d3e, { x, y: .25, z })),
-    ...[-.5, .5].flatMap(dz => [part(cyl(.09, .09, 4.4, 8), 0x9aa0a3, { x: T.apron[0] + 1, z: T.apron[2] + 1.5 + dz }), part(cyl(.16, .16, .3, 8), 0x5d6468, { x: T.apron[0] + 1, y: 4.4, z: T.apron[2] + 1.5 + dz })]),
+    ...[-.5, .5].flatMap(dz => [part(cyl(.09, .09, 4.4, 8), 0x9aa0a3, { x: T.vents[0], z: T.vents[1] + dz }), part(cyl(.16, .16, .3, 8), 0x5d6468, { x: T.vents[0], y: 4.4, z: T.vents[1] + dz })]),
     // the forecourt, and the shop at its back (local -z)
     part(box(28, .25, 24), 0x8d8f8e),
     part(box(14, 4.2, 6), 0xf4f2ec, { z: -8.5 }), part(box(14.4, .7, 6.4), R, { y: 4.2, z: -8.5 }), part(box(14.1, .15, 6.1), 0x7c7f80, { y: 4.85, z: -8.5 }),

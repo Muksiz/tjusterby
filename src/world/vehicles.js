@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, wheel, MAT, mesh, signTexture } from './kit.js'
-import { fromRunway, SITES, KUNGS_MEET } from './land.js'
+import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
 import { traffic } from './traffic.js'
 import { buildLights } from './lights.js'
 
@@ -107,7 +107,18 @@ export function articulate(o, on = null) {
   let A = tr.userData.axle
   const sa = on && on.s - on.dir * (L - KINGPIN)
   if (on && sa >= 0 && sa <= on.P.len) {
-    on.P.side(sa, on.P.laneAt(sa) * on.dir * (on.m ?? 1), _ta)
+    // (out passing, on.m the lane factor: the axles follow the tractor's track, its lane factor where it was at sa)
+    const mh = tr.userData.mh ??= []
+    if (mh.P !== on.P || mh.dir !== on.dir) { mh.length = 0; mh.P = on.P; mh.dir = on.dir }
+    const m = on.m ?? 1
+    if (!mh.length || (on.s - mh[mh.length - 1][0]) * on.dir > .3) mh.push([on.s, m]); else mh[mh.length - 1][1] = m
+    while (mh.length > 2 && (sa - mh[1][0]) * on.dir > 0) mh.shift()
+    let ma = mh[0][1]
+    for (let i = 0; i < mh.length - 1; i++) {
+      const a = mh[i], b = mh[i + 1]
+      if ((sa - a[0]) * on.dir >= 0 && (b[0] - sa) * on.dir >= 0) { ma = lerp(a[1], b[1], (sa - a[0]) / ((b[0] - a[0]) || 1)); break }
+    }
+    on.P.side(sa, on.P.laneAt(sa) * on.dir * ma, _ta)
     A = tr.userData.axle = [_ta[0], _ta[2]]
   } else if (!A || Math.abs(Math.hypot(hx - A[0], hz - A[1]) - L) > 2) A = tr.userData.axle = [hx - fx * L, hz - fz * L]
   const d = Math.hypot(hx - A[0], hz - A[1]) || 1
@@ -565,6 +576,36 @@ export function threePoint(A, B) {
   return null
 }
 
+// bendCost(P): slower round bends, by the clock (P.cost, as infra.js slowIn: the clock's length of the way, and inv: how far
+// along it is at a clock length), for a shuttle's path that has no cost of its own: a unit of the way takes up to 2.5
+// times as long where the road turns, easing in before the bend and out after it, so a long truck doesn't whip round a
+// roundabout at full speed. rate(P, s), if given: the share of its speed it goes at s as well (vehicles' paceAt), which
+// replaces any cost of the path's own but a bus line's
+const _bc0 = [0, 0], _bc1 = [0, 0]
+function bendCost(P, rate = null) {
+  if (P.bent || P.cost?.left || (P.cost && !rate)) return P
+  P.bent = true
+  const n = P.n, k = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const a = P.dir(P.s[i] - 5, 3, _bc0), b = P.dir(P.s[i] + 5, 3, _bc1)
+    k[i] = 1 / clamp(1 - Math.acos(clamp(a[0] * b[0] + a[1] * b[1], -1, 1)) * .5, .4, 1)
+  }
+  const c = new Float32Array(n)
+  for (let i = 1, lo = 0, hi = 0; i < n; i++) {
+    // (the slowest within 12 units, less so further off)
+    while (P.s[i] - P.s[lo] > 12) lo++
+    while (hi < n - 1 && P.s[hi + 1] - P.s[i] <= 12) hi++
+    let m = 1
+    for (let j = lo; j <= hi; j++) m = Math.max(m, 1 + (k[j] - 1) * (1 - Math.abs(P.s[j] - P.s[i]) / 16))
+    c[i] = c[i - 1] + (P.s[i] - P.s[i - 1]) * m / (rate ? rate(P, (P.s[i] + P.s[i - 1]) / 2) : 1)
+  }
+  P.cost = {
+    len: c[n - 1],
+    inv: x => { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= x) lo = m; else hi = m } return P.s[lo] + (P.s[hi] - P.s[lo]) * clamp((x - c[lo]) / ((c[hi] - c[lo]) || 1), 0, 1) },
+  }
+  return P
+}
+
 // a single leg from pose A to pose B along a smooth curve (a cubic through their headings), forward or reversing (back):
 // { T, at(t) } like threePoint's, for the dump trucks' dock at Box Schakt (roam's dock)
 export function legTo(A, B, back = false) {
@@ -674,19 +715,6 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     return f
   }
   const pacedAt = (P, s) => (paceAt(P, s - 6) + paceAt(P, s) + paceAt(P, s + 6)) / 3
-  // a shuttle's path, timed at that pace (P.cost, as infra.js's slowIn and busWays: the clock's length of the way, and
-  // how far along it is at a clock length); not a bus line's, which has its own
-  function paced(P) {
-    if (!P || P.paced || P.cost?.left) return P
-    const c = new Float32Array(P.n)
-    for (let i = 1; i < P.n; i++) c[i] = c[i - 1] + (P.s[i] - P.s[i - 1]) / pacedAt(P, (P.s[i] + P.s[i - 1]) / 2)
-    P.cost = {
-      len: c[P.n - 1],
-      inv: x => { let lo = 0, hi = P.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= x) lo = m; else hi = m } return P.s[lo] + (P.s[hi] - P.s[lo]) * clamp((x - c[lo]) / ((c[hi] - c[lo]) || 1), 0, 1) },
-    }
-    P.paced = true
-    return P
-  }
   function clearAhead(o, half, self, reach = 26) {
     const x = o.position.x, y = o.position.y, z = o.position.z, fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
     let best = Infinity; block = null
@@ -849,8 +877,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     return tp && Object.assign(tp, { A, B: Bp })
   }
   const dummyT = new THREE.Object3D(); dummyT.rotation.order = 'YZX'
+  // ease(v, f, dt): the clock rate (or speed factor) f a vehicle may run at, eased: it brakes quickly but not in a
+  // single frame, and pulls away gently (v.fs), so it doesn't lurch when something comes into view or goes
+  const easeF = (v, f, dt) => { const p = v.fs ?? f; return v.fs = f < p ? Math.max(f, p - dt * 5) : Math.min(f, p + dt * .8) }
   function shuttle(kind, path, make, { speed, dwell, wb, max, park = dwell, half = 5, pace = false }, back = null) {
-    const list = [], paths = [].concat(path).map(P => pace ? paced(P) : P), backs = back ? [].concat(back).map(P => pace ? paced(P) : P) : null
+    const list = [], paths = [].concat(path).map(P => pace ? bendCost(P, pacedAt) : P), backs = back ? [].concat(back).map(P => pace ? bendCost(P, pacedAt) : P) : null
     let lastT = null
     const A = .08
     const ease = u => u < A ? u * u / (2 * A) / (1 - A) : u > 1 - A ? 1 - (1 - u) ** 2 / (2 * A) / (1 - A) : (u - A / 2) / (1 - A)
@@ -862,7 +893,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       set(n) {
         n = Math.min(n, max)
         while (list.length < n) {
-          const i = list.length, obj = make(i), P = paths[i % paths.length], B = backs?.[i % backs.length]
+          const i = list.length, obj = make(i), P = bendCost(paths[i % paths.length]), B = backs && bendCost(backs[i % backs.length])
           // (the far end: dwell, or unloading and turning round)
           const tp = B?.unload ? turnRound(P, B, wb) : null, d1 = B?.unload ? B.unload + (tp?.T ?? 0) : dwell
           const T = vlen(P) / speed + park, T1 = B ? vlen(B) / speed + d1 : vlen(P) / speed + dwell
@@ -886,7 +917,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             const Q = leg ? back : path, at = tl >= d && Q.cost?.left?.(u * Q.cost.len)
             return { s: sOf(Q, u), dir: 1, leg, P: Q, moving, wait: tl < d ? d - tl : at ? at[0] : 0, stop: at ? at[1] : null }
           }
-          return { s: leg ? (1 - u) * path.len : u * path.len, dir: leg ? -1 : 1, leg, P: path, moving, wait: tl < d ? d - tl : 0 }
+          return { s: sOf(path, leg ? 1 - u : u), dir: leg ? -1 : 1, leg, P: path, moving, wait: tl < d ? d - tl : 0 }
         }
         const items = []
         for (const v of list) {
@@ -947,17 +978,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           v.slow = f < .05 && !v.legit ? (v.slow || 0) + dt : 0
           if (v.slow > PATIENT) { v.ghost = 3; v.slow = 0 }
           if (v.ghost > 0) v.ghost -= dt
-          if (!it.hold) v.tc += (it.tcN - v.tc) * f
+          if (!it.hold) v.tc += (it.tcN - v.tc) * easeF(v, f, still ? 0 : dt)
           const st = sAt(v, v.tc), { s, dir, leg, P } = st
           if (st.turn != null && v.tp) {
             const q = v.tp.at(st.turn), o = v.obj
             o.position.set(q.x, Math.max(lerp(v.tp.A.y, v.tp.B.y, q.f), L.height(q.x, q.z) + .1), q.z)
             o.rotation.set(0, q.yaw, 0)
           }
-          const pl = passLane(v, still ? 0 : dt)
-          if (!(st.turn != null && v.tp)) poseOnPath(v.obj, P, s, P.laneAt(s) * dir * pl, wb, dir)
+          const m = passLane(v, still ? 0 : dt)
+          if (st.turn == null || !v.tp) poseOnPath(v.obj, P, s, P.laneAt(s) * dir * m, wb, dir)
           headlights(v.obj, nightK, flashOf(v))
-          articulate(v.obj, st.turn != null && v.tp ? null : { P, s, dir, m: pl })
+          articulate(v.obj, st.turn != null && v.tp ? null : { P, s, dir, m })
           if (v.obj.userData.hose) v.obj.userData.hose.visible = !!st.unload
           if (v.obj.userData.shut) v.obj.userData.shut.visible = !st.unload
           // indicators (the buses): where the route says (P.blink), and left in the last moments at a stop, pulling out
@@ -991,7 +1022,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // branches off if it must) and parks, and back to work afterwards. yard: likewise, bays at home, for 'tired' (without
   // them they stop where they are); from those they go home to load up before they set off.
   // onHome(v): called each time one is home. loading(): the one being loaded, { obj, f } (f: 0 to 1 through LOADING)
-  const TURN = 2.4, TIP = 3, LOADING = 3, GAP = 16, HOLD = 19, TIP_WAIT = 30
+  const TURN = 2.4, TIP = 3, LOADING = 3, GAP = 16, HOLD = 19, TIPQ = 26
   function roam(kind, paths, make, { speed, dwell, wb, max, onHome, coffee = [], yard = [], kit: withKit = false, dock = null }) {
     const list = [], all_ = Object.values(paths)
     // the dock (Box Schakt's): coming home, a truck turns off to the right dock.s from home into the dock (dockStage 1),
@@ -1002,6 +1033,19 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // (home is taken: one being loaded, reversing in, or just leaving)
     const homeBusy = v => list.some(u => u !== v && !u.stuck && (u.dockStage === 3 || (!u.dockStage && !u.parked && !u.P.rest && (u.s === 0 || (u.dir > 0 && u.s < 13)))))
     let jobP = null, jobT = 0, mode = 'work', loading = null
+    // one at a time at a tip (where a path ends): another is turning round or tipping there, leaving it, or on its way
+    // in past the queueing point; the next waits TIPQ short of the end (v.tipQ)
+    const ends = new Map(), _e = [0, 0, 0]
+    const endOf = P => { if (!ends.has(P)) { P.side(P.len, 0, _e); ends.set(P, [_e[0], _e[2]]) } return ends.get(P) }
+    const tipBusy = v => {
+      const e = endOf(v.P)
+      return list.some(u => {
+        if (u === v || u.stuck || u.parked || u.P.rest || u.P.coffee) return false
+        const f = endOf(u.P), left = u.P.len - u.s
+        if (Math.hypot(f[0] - e[0], f[1] - e[1]) > 20) return false
+        return u.dir > 0 ? left < TIPQ + .5 && !u.tipQ : left < 18
+      })
+    }
     const restFor = m => m === 'break' ? coffee : m === 'tired' ? yard : null
     const pick = () => jobP || all_[Math.floor(Math.random() * all_.length)]
     // how far two paths from home run together
@@ -1244,14 +1288,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               // (a little quicker to and from the coffee, but never faster than the trucks on the E18; slow near the ends
               // of a trip, a building site or the yard, and in the places paceAt says)
               const hurry = mode === 'break' || P.coffee ? 1.25 : 1
-              let ds = v.dir * speed * hurry * dt * clamp(ends / 26, .3, 1) * clamp(1 - bend * .45, .4, 1) * follow * pacedAt(P, v.s)
-              // at the far end only one at a time turns round and tips: the next waits TIP_WAIT short of it until it has
-              if (v.dir > 0 && !P.rest && P.len - v.s - ds < TIP_WAIT) {
-                P.at(P.len, _pc)
-                const ex = _pc[0], ez = _pc[2]
-                const busy = list.some(u => u !== v && !u.stuck && !u.parked && Math.hypot(u.obj.position.x - ex, u.obj.position.z - ez) < 22 && (u.turn || u.wait > 0 || u.tip || (u.dir > 0 && u.P.len - u.s < Math.min(TIP_WAIT - 4, P.len - v.s))))
-                if (busy) ds = Math.max(0, Math.min(ds, P.len - TIP_WAIT - v.s))
-              }
+              const ds = v.dir * speed * hurry * dt * clamp(ends / 26, .3, 1) * clamp(1 - bend * .45, .4, 1) * easeF(v, follow, dt) * pacedAt(P, v.s)
               // home is taken: wait HOLD out until it is free. With a dock: at its turn-off, turn into it if it is free,
               // else wait there
               const docks = dock && v.dir < 0 && !P.rest && !P.yard && kit?.v !== v
@@ -1263,7 +1300,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                 }
               } else {
                 const held = !docks && v.dir < 0 && v.s > HOLD - .01 && v.s + ds < HOLD && list.some(u => u !== v && !u.stuck && !u.parked && u.s < HOLD - 7)
-                v.s = held ? HOLD : v.s + ds
+                // (the tip is taken: wait TIPQ short of it with the hazards on until it is free)
+                const qEnd = P.len - TIPQ
+                v.tipQ = v.dir > 0 && !P.rest && !P.coffee && qEnd > 10 && v.s <= qEnd + .01 && v.s + ds > qEnd && tipBusy(v)
+                v.s = held ? HOLD : v.tipQ ? qEnd : v.s + ds
+                if (v.tipQ) { v.root = v.legit = true; v.slow = 0 }
               }
               // (from a bay at home back to work: on home first, to load up)
               if (v.pending && v.dir < 0 && !(P.yard && !v.pending.rest) && v.s <= prefix(P, v.pending)) { v.P = v.pending; v.pending = null; v.dir = 1 }
@@ -1306,7 +1347,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           }
           headlights(o, nightK, flashOf(v))
           // (hazards on while it turns round at the tip loaded, and while it tips)
-          ud.hazard?.(!still && (v.tip || (!!v.turn && ud.load.visible && v.s > 0)), t)
+          ud.hazard?.(!still && (v.tip || v.tipQ || (!!v.turn && ud.load.visible && v.s > 0)), t)
           stuckAt(o, v)
         })
         if (!still) kitStep(dt, t)
@@ -1540,26 +1581,29 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   let clock = 0
   // the cars that could no longer stop short of the junction ahead of them, which they have not claimed: node -> [car, pass]
   const committed = new Map()
-  // the raggare's meetups at Kungsporten, every MEET_EVERY s (once the last has gone home): they set off from the edges
-  // of the board a few seconds apart and stand in the meet bays for MEET_T s (hooks.onMeet: the news)
+  // the raggare's meetups at Kungsporten or Snigel (MEETS, either at random), every MEET_EVERY s (once the last has gone
+  // home): they set off from the edges of the board a few seconds apart and stand in the meet bays for MEET_T s
+  // (hooks.onMeet(place): the news)
   const MEET_EVERY = [200, 420], MEET_T = [70, 110]
   let meetT = 60 + r() * 90
-  let meetNews = false
+  let meetNews = null
+  const MEETS = [['kungsporten', KUNGS_MEET], ['snigel', SNIGEL_MEET]]
   function meetStep(dt) {
     if (!RAGG_KINDS.length) return
     const rs = cars.filter(c => c.ragg)
     // (the news once the first of them has parked)
-    if (meetNews && rs.some(c => c.P?.park && c.s > c.P.park.s - 1)) { meetNews = false; hooks.onMeet?.() }
+    if (meetNews && rs.some(c => c.P?.park && c.s > c.P.park.s - 1)) { hooks.onMeet?.(meetNews); meetNews = null }
     if ((meetT -= dt) > 0) return
     if (rs.some(c => c.P || c.meetP)) { meetT = 20; return }
     meetT = MEET_EVERY[0] + r() * (MEET_EVERY[1] - MEET_EVERY[0])
     const T = MEET_T[0] + r() * (MEET_T[1] - MEET_T[0])
     let n = 0
+    const [place, M] = MEETS[Math.floor(r() * MEETS.length)]
     rs.forEach((c, k) => {
-      const P = TR.toLot(KUNGS_MEET, KUNGS_MEET.bays[k % KUNGS_MEET.bays.length], T, r)
+      const P = TR.toLot(M, M.bays[k % M.bays.length], T, r)
       if (P) { c.meetP = P; c.wait = .5 + k * 2.5 + r() * 2; c.on = true; n++ }
     })
-    meetNews = n > 0
+    meetNews = n > 0 ? place : null
   }
   function updateCars(dt, share, still) {
     clock += dt

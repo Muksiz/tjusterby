@@ -68,10 +68,17 @@ export const depotAt = (lx, lz) => {
 }
 // the Snigel petrol station (sites.js snigel(), turned snigelFace; snigelAt gives the world point), in its own frame: the
 // shop at the back (-z), the canopy in the middle, r23 coming in at the front (+z). The tankers that deliver there
-// (infra.js routes.lastbil) come in off r23 across the front and down the apron on its -x side to park at `park`, facing
-// -z, beside the tank lids (`lids`); after unloading they make a three-point turn to `out`, facing +z, and leave the way
-// they came. apron: the asphalt beside the forecourt [x0, x1, z0, z1] (short of the off-ramp from Borgå, ramp7)
-export const SNIGEL_TANK = { park: [-17, 0], out: [-11, 5], lids: [[-13.6, 1], [-13.6, 2.3]], apron: [-23, -13.8, -8.5, 12.5] }
+// (infra.js routes.lastbil) come in off r23 along the front (lane `inZ`) and down beside the forecourt to park at `park`,
+// facing -z, beside the tank lids (`lids`); after unloading they drive on forward round a wide loop on the lot to the west
+// (`round`: its middle and radius, away from the lids; the trailer follows the tractor round it), back along the front
+// (lane `outZ`) and out the way they came. apron: the lot beside the forecourt, to the west (short of the off-ramp
+// from Borgå, ramp7, along its -z side), and front: the strip along
+// its front [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET) park along the
+// lot's west edge
+export const SNIGEL_TANK = {
+  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17, outZ: 14,
+  apron: [-50, -13.8, -11.5, 20], front: [-14.2, 14, 11.8, 20],
+}
 // The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side (a map's `stops`:
 // [road, a point by it]), a bay for each way with a shelter behind it. The buses pull into the bay, stand there off the
 // road while the cars go by, and pull out again. buildLand shapes it (L.stops), sites.js lays its asphalt and shelters
@@ -190,6 +197,20 @@ export const KUNGS_MEET = {
     return { inn: [[15, a - 1.25, -1, 0], [bx + 4.2, a - 1.25, -1, 0], [bx, row + .2, 0, 1]], back: [[bx - 3.6, a + 1.45, 1, 0]], out: [[15, a + 1.45, 1, 0]] }
   },
 }
+// The raggare's meetups at Snigel: side by side along the lot's west edge (SNIGEL_TANK.apron), nosed in to the west, in
+// past the canopy and along behind it (lane z 10.5), down the aisle (x -43), and out backing towards the north, along the
+// aisle and the front (the tankers' out lane) back to r23. bays: their middles along z
+export const SNIGEL_MEET = {
+  road: 'r23', trim: 6, at: (lx, lz) => snigelAt(lx, lz), bays: [0, 1, 2, 3, 4], Z: [-7.6, -4.8, -2, .8, 3.6],
+  plan: k => {
+    const bz = SNIGEL_MEET.Z[k]
+    return {
+      inn: [[7.6, 7.35, -1, 0], [-7.6, 7.35, -1, 0], [-12, 10.5, -1, 0], [-38, 10.5, -1, 0], [-43, bz + 4.6, 0, -1], [-47.2, bz, -1, 0]],
+      back: [[-43, bz - 3.2, 0, 1]],
+      out: [[-43, 10, 0, 1], [-38.5, 14, 1, 0], [4, 14, 1, 0]],
+    }
+  },
+}
 // Snigel's pumps (sites.js snigel(), its frame): two islands along x (at z ISLANDS), a pump at each end of each side, and
 // three lanes past them (LANES); r23 comes in from +x level with them. A car leaves r23 short of its end, drives down its
 // lane, stops at the pumps (x 0.6), drives on, round in front of the canopy and back out onto r23
@@ -266,8 +287,8 @@ export const MAIN = {
     // (after Kungsporten: where the two meet, Biltema's thin car park keeps its ground flat and Kungsporten's deep one
     // shows its side)
     [...along(SITES.biltema, SITES.biltemaA, 1.6, 4), 25, 8, { y: 4.8, nolift: true, rect: [17.6, 17, SITES.biltemaA] }],
-    // (Snigel's: the forecourt and the tankers' apron beside it, SNIGEL_TANK.apron)
-    [...SITES.snigel, 17, 10, { rect: [15, 13, SITES.snigelFace] }], [...snigelAt(-18.4, 2), 8, 8, { at: SITES.snigel, rect: [5.1, 11, SITES.snigelFace] }],
+    // (Snigel's forecourt and the lot west of it and along its front, SNIGEL_TANK, level with the forecourt)
+    [...snigelAt(-18, 4.25), 17, 10, { at: SITES.snigel, rect: [33, 15.75, SITES.snigelFace] }],
     // Hax Bil & Plåt's yard
     [...SITES.haxGarage, 15, 8, { rect: [14, 10, SITES.haxGarageA] }],
     [...SITES.benkku, 7, 8],

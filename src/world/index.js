@@ -118,7 +118,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const tripHooks = {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
     onVilleCrash: pos => hooks.onVilleCrash?.(pos),
-    onMeet: () => hooks.onMeet?.(),
+    onMeet: place => hooks.onMeet?.(place),
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
   const sites = buildSites(L, scene, rail, emit, vehicles)
@@ -660,7 +660,8 @@ export async function createWorld(container, hooks, opts = {}) {
     const camD = camera.position.distanceTo(controls.target)
     if (where === 'lovisa') { winter.update(dt, camera, camD, pxScale, night, gem.stage != null && gem.stage >= 4); winterK = lv.winter.update(dt, camera, camD, pxScale, night) }
     else { lv?.winter.update(dt, camera, camD, pxScale, night); winterK = winter.update(dt, camera, camD, pxScale, night, gem.stage != null && gem.stage >= 4) }
-    renderer.render(where === 'lovisa' ? lv.scene : scene, camera)
+    // (api.noRender: the dev tools' fast-forward, the world updating without being drawn)
+    if (!api.noRender) renderer.render(where === 'lovisa' ? lv.scene : scene, camera)
     camera.position.sub(shakeOff)
     ;(where === 'lovisa' ? lv.overlay : overlay).update(camera, W, H, dt)
     hoverAcc += dt
