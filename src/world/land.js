@@ -117,6 +117,12 @@ export const HAULS = {
   p_air1: [AIR_OFF, [AIR.x, AIR.y]], p_air2: [AIR_OFF, [AIR.x, AIR.y]], p_air3: [AIR_OFF, [AIR.x, AIR.y - 58]], p_air4: [AIR_OFF, [AIR.x + 58, AIR.y - 64]],
   p_kylning: [DC_OFF, DC_SPOTS[0]],
 }
+// Where the dump trucks tip when they drive out without a building site to go to (infra.js routes.dumpers): from a point
+// on the road along a dirt spur to its end, where they turn round and tip onto the pile TIP_PILE further on (sites.js
+// tipPiles: brown earth, grey gravel while a väglag's order is being driven)
+export const TIP_PILE = 6.5
+export const TIPS = { borga: [[590, 128.8], [589, 114]], tjusterby: [[331, 181], [348, 183]], skoldvik: [[224, 499], [205, 498]] }
+export const tipEnd = ([a, b]) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [lerp(b[0], a[0], TIP_PILE / d), lerp(b[1], a[1], TIP_PILE / d)] }
 export const haulEnd = ([a, b]) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [lerp(b[0], a[0], HAUL_SHORT / d), lerp(b[1], a[1], HAUL_SHORT / d)] }
 const AR = -AIR.a * Math.PI / 180
 export const runwayLocal = (x, z) => {
@@ -250,6 +256,8 @@ export const MAIN = {
     // Hax Bil & Plåt's yard
     [...SITES.haxGarage, 15, 8, { rect: [14, 10, SITES.haxGarageA] }],
     [...SITES.benkku, 7, 8],
+    // the dump trucks' tip sites: kept clear, spur and pile (TIPS)
+    ...Object.values(TIPS).map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, 0, { keep: [Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 4, 7, Math.atan2(a[1] - b[1], b[0] - a[0])] }]),
     // Borgå busstation: not flattened (its lot lies on the gentle slope), only kept clear
     [...busStAt(-3, 1.75), 0, 0, { keep: [25, 10.5, BUS_ST_A] }],
     // the top of Teleberget, flat for Radio Gupi's mast
@@ -876,7 +884,7 @@ export function buildLand(M = MAIN) {
   }))
 
   // how far (x, z) is from the nearest haul track (HAULS; the main map's)
-  const hauls = M.id === 'main' ? Object.values(HAULS).map(h => [h[0], haulEnd(h)]) : []
+  const hauls = M.id === 'main' ? [...Object.values(HAULS).map(h => [h[0], haulEnd(h)]), ...Object.values(TIPS)] : []
   const haulD = (x, z) => hauls.reduce((m, P) => Math.min(m, dLine(x, z, P)), Infinity)
   return {
     loops, stops, haulD,

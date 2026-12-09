@@ -538,7 +538,7 @@ export function gravelStep(S, dt) {
 export function acceptGravel(S) {
   const G = S.gravel
   if (!G.offer || G.job || !gravelOpen(S)) return false
-  G.job = { place: G.offer.place, where: G.offer.where, pay: G.offer.pay, left: GRAVEL_TRIP }
+  G.job = { place: G.offer.place, where: G.offer.where, from: G.offer.from, pay: G.offer.pay, left: GRAVEL_TRIP }
   G.offer = null
   return true
 }

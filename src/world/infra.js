@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { BOARD, rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
-import { BAY, SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_A, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, busStAt, HAULS, haulEnd } from './land.js'
+import { BAY, SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_A, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, busStAt, HAULS, haulEnd, TIPS, tipEnd } from './land.js'
 
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
 function samplesOf(line, yAt) {
@@ -780,7 +780,7 @@ export function buildRoads(L, scene) {
     routes.sopbilHem = Object.assign(loopWays(route([loopOut(LP.valkom), ['r2', LP.valkom.road, r0r2, 1.3], ['r0', r0r2, west, 1.3]]), LP.valkom, null), { edgeOut: true, unload: 8 })
   }
   // the rest only drives on the main map; L.map.routes, if a map has it, adds its own (from the route builder)
-  if (L.map.id !== 'main') { Object.assign(routes, L.map.routes?.(route, out) ?? {}); return { routes, pave() {}, haulRoads() {} } }
+  if (L.map.id !== 'main') { Object.assign(routes, L.map.routes?.(route, out) ?? {}); return { routes, pave() {}, haulRoads() {}, tips() {} } }
   // trucks: from the depot up the Sköldvik road and along the E18 past Borgå; buses: Tjusterby to Borgå on the old road
   const r1Jn = meet(out.r1, out.r0)
   // out by the on-ramp towards Borgå, home by the off-ramp for traffic from Borgå (under the viaduct to the depot)
@@ -936,11 +936,13 @@ export function buildRoads(L, scene) {
   const yardZ = p => { const [ox, oz] = SITES.schakt, c = Math.cos(SCHAKT_A), s = Math.sin(SCHAKT_A); return (p[0] - ox) * s + (p[1] - oz) * c }
   const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, p => 1.6 * smooth(Y.home[1], Y.home[1] + 6, yardZ(p))]
   const fromYard = to => [yardOut, ['r0', gate, to, 1.3]]
+  // (each off the road along a dirt spur to its tip, TIPS in land.js: Borgå's off r0, Tjusterby's off Kungsvägen past
+  // the bus stop's bays, Sköldvik's off the Sköldvik road)
+  const tipWay = k => ['field', TIPS[k][0], tipEnd(TIPS[k]), 0]
   routes.dumpers = {
-    borga: route(fromYard(before('r0', gate, SITES.busB, 30))),
-    // (in Tjusterby past the bus stop's bays, before Kungsvägen's bend)
-    tjusterby: route([...fromYard(r1Jn), ['r1', r1Jn, before('r1', r1Jn, [331, 160], 0), 1.3]]),
-    skoldvik: route([...fromYard(r0r2), ['r2', r0r2, SITES.refSign, 1.3]]),
+    borga: route([...fromYard(TIPS.borga[0]), tipWay('borga')]),
+    tjusterby: route([...fromYard(r1Jn), ['r1', r1Jn, TIPS.tjusterby[0], 1.3], tipWay('tjusterby')]),
+    skoldvik: route([...fromYard(r0r2), ['r2', r0r2, TIPS.skoldvik[0], 1.3], tipWay('skoldvik')]),
   }
   // the drivers' rest without coffee (dumpState 'tired'): each parks in a bay of its own in the yard
   routes.yard = Array.from({ length: Y.bays }, (_, i) => {
@@ -991,6 +993,32 @@ export function buildRoads(L, scene) {
     return g
   }
   const hauls = Object.fromEntries(Object.entries(HAULS).map(([id, h]) => [id, dirtRoad(h[0], haulEnd(h))]))
+  // the tip sites (TIPS): a dirt spur to a turning patch, and the pile beyond it, brown earth, or grey gravel while a
+  // väglag's order is being driven (tips)
+  const earthMat = new THREE.MeshStandardMaterial({ color: 0x7a6448, roughness: 1, flatShading: true })
+  const gravelMat = new THREE.MeshStandardMaterial({ color: 0x9a9894, roughness: 1, flatShading: true })
+  const piles = Object.values(TIPS).map(([a, b]) => {
+    const g = dirtRoad(a, tipEnd([a, b])), d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
+    g.visible = true
+    // the turning patch: a round of dirt where the spur ends (threePoint swings about 3 either side)
+    const e = tipEnd([a, b]), patch = new THREE.Mesh(new THREE.CircleGeometry(6, 20), dirtMat)
+    patch.rotation.x = -Math.PI / 2; patch.position.set(e[0] + u[0] * 2, 0, e[1] + u[1] * 2)
+    patch.position.y = L.height(patch.position.x, patch.position.z) + .06; patch.receiveShadow = true; g.add(patch)
+    // the pile: a lumpy flattened mound and two smaller beside it
+    const pile = new THREE.Group()
+    for (const [ox, oz, r, h] of [[0, 0, 3, 1.7], [1.8, -1.6, 1.8, 1], [-1.9, 1.2, 1.6, .8]]) {
+      const geo = new THREE.SphereGeometry(r, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2), pos = geo.attributes.position
+      for (let i = 0; i < pos.count; i++) {
+        const k = 1 + .12 * Math.sin(pos.getX(i) * 2.1 + pos.getZ(i) * 1.7)
+        pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * h / r * k, pos.getZ(i) * k)
+      }
+      geo.computeVertexNormals()
+      const m = new THREE.Mesh(geo, earthMat); m.position.set(ox, 0, oz); m.castShadow = m.receiveShadow = true; pile.add(m)
+    }
+    pile.position.set(b[0], L.height(b[0], b[1]) - .15, b[1]); pile.rotation.y = Math.atan2(u[0], u[1])
+    g.add(pile)
+    return pile
+  })
   // the coffee break at Biltema: along Kungsvägen (r1) to the small Kungsporten roundabout, round it (anticlockwise
   // seen from above, as the cars go: the angle falls) and out down Biltema's road (r13) into the lane in front of the
   // bays, then nose in to one, facing the store (one path per bay, vehicles.dumpers; the bays are drawn in sites.js)
@@ -1054,6 +1082,7 @@ export function buildRoads(L, scene) {
       if (cones[stub]) cones[stub].visible = !!on
     },
     // the haul tracks to the building sites of the projects bought (done: their ids)
+    tips(grey) { for (const p of piles) p.traverse(m => { if (m.isMesh) m.material = grey ? gravelMat : earthMat }) },
     haulRoads(done) { for (const [id, g] of Object.entries(hauls)) g.visible = done.includes(id) },
     meshesOf(id) { return roadMeshes[id] ?? [] },
     showRoad(id, on) {
