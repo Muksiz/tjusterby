@@ -138,6 +138,15 @@ export async function createWorld(container, hooks, opts = {}) {
   // the roads and their markings stop at a car park's edge (kit.js clipUnderLots): every material on them with an offset
   infra.group.traverse(o => { if (o.material?.polygonOffset) clipUnderLots(o.material) })
   updateLotClips()
+  // the flat things drawn over the ground with a polygon offset: first the surfaces (roads, car parks, the airport's
+  // apron; offset -1 or -2), then the paint on them (more), which writes no depth, so whatever stands on a road (a tyre)
+  // is drawn over its markings however far off, and only the surface under them decides what hides them
+  const layer = root => root.traverse(o => {
+    const m = o.material
+    if (!o.isMesh || !m || Array.isArray(m) || !m.polygonOffset || m.transparent) return
+    if (m.polygonOffsetFactor <= -3) { o.renderOrder = -1; m.depthWrite = false } else o.renderOrder = -2
+  })
+  layer(scene)
   snowifyScene(scene); gemifyScene(scene)
 
   // ---------- size ----------
@@ -603,7 +612,7 @@ export async function createWorld(container, hooks, opts = {}) {
     wind.value = wt
     patchAcc += dt
     updateLotClips()
-    if (patchAcc > 1.5) { patchAcc = 0; snowifyScene(scene); gemifyScene(scene) }
+    if (patchAcc > 1.5) { patchAcc = 0; layer(scene); snowifyScene(scene); gemifyScene(scene) }
     gem.update(dt, reduce)
     flood.update(wt, frozen ? 0 : dt, reduce, winterK > .5)
     if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
