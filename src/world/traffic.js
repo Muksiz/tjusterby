@@ -161,7 +161,7 @@ export function traffic(net, closed = new Set(), parks = []) {
         const push = (q, kd = 'park') => { if (dist(q, pts[pts.length - 1]) < .05) return; pts.push(q); kind.push(kd); rid.push(g.id) }
         const line = (p, q) => { const m = Math.max(1, Math.ceil(dist(p, q) / 1.2)); for (let i = 1; i <= m; i++) push([lerp(p[0], q[0], i / m), lerp(p[1], q[1], i / m), y]) }
         const [row, , nose] = lot.rows[0], bx = lot.X0 + (bay + .5) * lot.BAY
-        const inZ = lot.aisle - 1.25, outZ = lot.aisle + 1.25, W0 = W(lot.edge - 2, inZ), W1 = W(bx + 4.2, inZ)
+        const inZ = lot.aisle - 1.25, outZ = lot.aisle + 1.45, W0 = W(lot.edge - 2, inZ), W1 = W(bx + 4.2, inZ)
         const B = W(bx, row + nose * -.2), D = W(bx - 3.6, outZ), E = W(lot.edge - 2, outZ)
         for (const q of joint(a, unit(a[0] - a0[0], a[1] - a0[1]), W0, Wd(-1, 0), Math.max(1.5, dist(a, W0) * .4))) push(q)
         push(W0); line(W0, W1)

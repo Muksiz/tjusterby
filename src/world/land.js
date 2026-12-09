@@ -151,7 +151,7 @@ const barA = Math.atan2(SITES.barFace[0] - SITES.bar[0], SITES.barFace[1] - SITE
 // [row centre, bays, which way a car nosed in faces], BAY wide and DEEP from x X0, the aisle between them (aisle: its
 // middle) where the way in (r14) comes in. The back row's `free` bays are left empty for the road cars that come in
 // to park (traffic.js; bays whose way out clears the lamp posts and the lot's end)
-export const KUNGS_LOT = { BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [2, 3, 5, 6, 9, 10], aisle: 5.65, edge: 17, road: 'r14', a: SITES.kungsA, at: (lx, lz) => along(SITES.kungsporten, SITES.kungsA, lx, lz) }
+export const KUNGS_LOT = { BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [3, 5, 6, 9, 10], aisle: 5.65, edge: 17, road: 'r14', a: SITES.kungsA, at: (lx, lz) => along(SITES.kungsporten, SITES.kungsA, lx, lz) }
 
 export const MAIN = {
   // car parks the road cars drive into and park in (traffic.js)
