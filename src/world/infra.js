@@ -768,7 +768,7 @@ export function buildRoads(L, scene) {
   // (BUS_DWELL seconds), slower for BUS_SLOW units either side, and slow in a car park ('lot') and round a roundabout;
   // P.blink, its indicators (right into the bay, left out of it); and P.pull, where it pulls out of a bay (with its
   // indicator on: the cars coming up behind it stop and let it out, vehicles.js)
-  const BUS_DWELL = 5, BUS_SLOW = 26, BUS_OUT = 8, BUS_V = 20
+  const BUS_DWELL = 5, BUS_SLOW = 26, BUS_V = 20
   const busWays = (P, at) => {
     const near = q => { let bi = 0, bd = 1e9; for (let i = 0; i < P.n; i++) { const d = Math.hypot(P.x[i] - q[0], P.z[i] - q[1]); if (d < bd) { bd = d; bi = i } } return P.s[bi] }
     const ss = at.map(near), span = BAY.L + BAY.T
@@ -778,9 +778,7 @@ export function buildRoads(L, scene) {
     const slow = []; for (let i = 0; i < P.n; i++) if (P.ids[i] === 'lot') slow.push(P.s[i])
     const c = new Float32Array(P.n), k = 3.5
     for (let i = 1; i < P.n; i++) {
-      // (pulling out it is soon back up to speed: past a stop the slow stretch is a third as long, BUS_OUT; it only
-      // leaves once the lane is clear, vehicles.js)
-      const d = P.ids[i] === 'ring' ? 10 : Math.min(...ss.map(s => P.s[i] > s ? (P.s[i] - s) * BUS_SLOW / BUS_OUT : s - P.s[i]), ...slow.map(s => Math.abs(s - P.s[i])))
+      const d = P.ids[i] === 'ring' ? 10 : Math.min(...ss.map(s => Math.abs(s - P.s[i])), ...slow.map(s => Math.abs(s - P.s[i])))
       c[i] = c[i - 1] + (P.s[i] - P.s[i - 1]) * (1 + (k - 1) * (1 - smooth(0, BUS_SLOW, d)))
     }
     const base = x => { let lo = 0, hi = P.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= x) lo = m; else hi = m } return P.s[lo] + (P.s[hi] - P.s[lo]) * clamp((x - c[lo]) / ((c[hi] - c[lo]) || 1), 0, 1) }
