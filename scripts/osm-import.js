@@ -47,20 +47,30 @@ const query = ([s, w, n, e]) => {
 out body geom;`
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
-async function overpass(q) {
+async function overpass(q, tries = 4) {
   let wait = 5000
-  for (let attempt = 0; attempt < 7; attempt++) {
+  for (let attempt = 0; attempt < tries; attempt++) {
     for (const url of SERVERS) {
       try {
         const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: q }), headers: { 'User-Agent': 'tjusterby-map-import/2.0' }, signal: AbortSignal.timeout(300000) })
         const text = await res.text()
         if (text[0] === '{') { const j = JSON.parse(text); if (!j.remark) return j; console.error('overpass:', j.remark) }
-        else console.error('overpass:', url, res.status)
-      } catch (e) { console.error('overpass:', url, e.message) }
+        else console.error('overpass:', new URL(url).host, res.status, text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(-120))
+      } catch (e) { console.error('overpass:', new URL(url).host, e.message.slice(0, 80)) }
     }
     await sleep(wait); wait *= 2
   }
-  throw new Error('Overpass did not answer')
+  return null
+}
+// one box's elements; a box the servers will not answer for is asked for again as four smaller ones
+async function fetchBox([s, w, n, e], depth = 0) {
+  const data = await overpass(query([s, w, n, e].map(v => +v.toFixed(6))), depth < 2 ? 3 : 6)
+  if (data) return data.elements
+  if (depth >= 2) throw new Error('Overpass did not answer')
+  console.log('  … splitting the box in four')
+  const ms = (s + n) / 2, mw = (w + e) / 2, out = []
+  for (const box of [[s, w, ms, mw], [s, mw, ms, e], [ms, w, n, mw], [ms, mw, n, e]]) { out.push(...await fetchBox(box, depth + 1)); await sleep(2000) }
+  return out
 }
 async function osm() {
   // chunks of about 6 x 6 km, the board's box a little wider so that what crosses the edge is whole
@@ -69,11 +79,10 @@ async function osm() {
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
     const file = join(CACHE, `c_${i}_${j}.json`)
     if (args.includes('--refetch') || !existsSync(file)) {
-      const box = [s + (n - s) * j / NY, w + (e - w) * i / NX, s + (n - s) * (j + 1) / NY, w + (e - w) * (i + 1) / NX].map(v => +v.toFixed(6))
       process.stdout.write(`fetching chunk ${j * NX + i + 1}/${NX * NY} … `)
-      const data = await overpass(query(box))
-      writeFileSync(file, JSON.stringify(data))
-      console.log(`${data.elements.length} elements`)
+      const elements = await fetchBox([s + (n - s) * j / NY, w + (e - w) * i / NX, s + (n - s) * (j + 1) / NY, w + (e - w) * (i + 1) / NX])
+      writeFileSync(file, JSON.stringify({ elements }))
+      console.log(`${elements.length} elements`)
       await sleep(2000)
     }
     for (const el of JSON.parse(readFileSync(file, 'utf8')).elements) {

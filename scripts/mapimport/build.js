@@ -2,10 +2,13 @@
 // scripts/osm-import.js fetches the elements and writes what this returns.
 import { project, tileOf, tileKey, TILE } from '../../src/map/frame.js'
 import { ROAD_CLASSES, FLAG } from '../../src/map/tilefmt.js'
+import { shoreOf, groundY } from '../../src/map/ground.js'
+import { roadHeights } from './roadheight.js'
 import { simplify, clipRing, clipLine, splitAtGrid, seaRings, multipolygon, ringArea, centroid, bounds } from './geom.js'
 
 const ROADS = new Set(ROAD_CLASSES)
 const UNPAVED = new Set(['unpaved', 'gravel', 'dirt', 'ground', 'compacted', 'fine_gravel', 'sand', 'earth', 'grass', 'mud', 'pebblestone'])
+const COBBLE = new Set(['sett', 'cobblestone', 'unhewn_cobblestone'])
 const yes = v => v === 'yes' || v === 'true' || v === '1'
 // the Swedish name where there is one: everything the player sees is Swedish
 export const nameOf = t => t['name:sv'] || t.name || ''
@@ -25,6 +28,7 @@ export function classify(t) {
   if (t.bridge && t.bridge !== 'no') flags |= FLAG.bridge
   if (t.tunnel && t.tunnel !== 'no') flags |= FLAG.tunnel
   if (UNPAVED.has(t.surface) || (h === 'track' && !t.surface)) flags |= FLAG.unpaved
+  if (COBBLE.has(t.surface)) flags |= FLAG.cobble
   if (h === 'service' && t.service === 'driveway') flags |= FLAG.driveway
   if (h === 'service' && t.service === 'parking_aisle') flags |= FLAG.aisle
   return { cls: h, flags, rev, lanes: parseInt(t.lanes) || 0, layer: parseInt(t.layer) || 0, name: nameOf(t), ref: t.ref || '' }
@@ -75,39 +79,6 @@ export function buildTiles(elements, B, log = () => {}, heightAt = null) {
   const stats = { roads: 0, roadKm: 0, buildings: 0, areas: 0, lines: 0, nodes: 0 }
   const tags = e => e.tags || {}
   const closed = g => g.length > 3 && g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon
-
-  // ---------- roads: split at the nodes they share, at the board's edge and at the tile borders ----------
-  const ways = elements.filter(e => e.type === 'way' && e.geometry && e.nodes && classify(tags(e)))
-  const uses = new Map()
-  for (const w of ways) w.nodes.forEach((n, i) => uses.set(n, (uses.get(n) || 0) + (i === 0 || i === w.nodes.length - 1 ? 2 : 1)))
-  const ids = new Map()
-  let seq = 0
-  const idOf = n => { let i = ids.get(n); if (i === undefined) ids.set(n, i = seq++); return i }
-  for (const w of ways) {
-    const c = classify(tags(w))
-    let pts = P(w.geometry), nodes = w.nodes
-    if (c.rev) { pts = [...pts].reverse(); nodes = [...nodes].reverse() }
-    for (let i = 0, from = 0; i < nodes.length; i++) {
-      if (i === from || (i < nodes.length - 1 && uses.get(nodes[i]) < 2)) continue
-      // one stretch between two junctions (or ends): nodes[from] to nodes[i]
-      const part = simplify(pts.slice(from, i + 1), .3), A = part[0], Z = part[part.length - 1], na = nodes[from], nz = nodes[i]
-      from = i
-      for (const piece of clipLine(part, B)) {
-        const cells = splitAtGrid(piece, TILE)
-        let a = piece[0] === A ? idOf(na) : seq++
-        cells.forEach((p, k) => {
-          const last = k === cells.length - 1, b = last ? (piece[piece.length - 1] === Z ? idOf(nz) : seq++) : seq++
-          const t = tile((p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2)
-          t.roads.push({ a, b, cls: c.cls, name: c.name, ref: c.ref, flags: c.flags, lanes: c.lanes, layer: c.layer, pts: p })
-          stats.roads++
-          for (let j = 1; j < p.length; j++) stats.roadKm += Math.hypot(p[j][0] - p[j - 1][0], p[j][1] - p[j - 1][1]) / 1000
-          a = b
-        })
-      }
-    }
-  }
-  stats.nodes = seq
-  log(`roads: ${stats.roads} segments, ${stats.roadKm.toFixed(0)} km`)
 
   // ---------- buildings ----------
   const named = []
@@ -170,6 +141,58 @@ export function buildTiles(elements, B, log = () => {}, heightAt = null) {
     if (sea.length) spread('sea', sea)
   }
   log(`areas: ${stats.areas}`)
+
+  // ---------- roads: split at the nodes they share, given heights, cut at the board's edge and the tile borders ----------
+  const roads = () => {
+    const ways = elements.filter(e => e.type === 'way' && e.geometry && e.nodes && classify(tags(e)))
+    const uses = new Map()
+    for (const w of ways) w.nodes.forEach((n, i) => uses.set(n, (uses.get(n) || 0) + (i === 0 || i === w.nodes.length - 1 ? 2 : 1)))
+    // the stretches between junctions (or ends)
+    const parts = []
+    for (const w of ways) {
+      const c = classify(tags(w))
+      let pts = P(w.geometry), nodes = w.nodes
+      if (c.rev) { pts = [...pts].reverse(); nodes = [...nodes].reverse() }
+      for (let i = 0, from = 0; i < nodes.length; i++) {
+        if (i === from || (i < nodes.length - 1 && uses.get(nodes[i]) < 2)) continue
+        parts.push({ ...c, a: nodes[from], b: nodes[i], pts: simplify(pts.slice(from, i + 1), .3) })
+        from = i
+      }
+    }
+    // the ground under them: the height grid, cut down to the sea bed where a tile has sea (as the game draws it)
+    const shores = new Map()
+    const ground = (x, z) => {
+      if (!heightAt) return 1
+      const [ix, iz] = tileOf(x, z), k = tileKey(ix, iz)
+      let s = shores.get(k)
+      if (!s) shores.set(k, s = shoreOf(ix, iz, (i, j) => tiles.get(tileKey(i, j)) || null, () => false, B))
+      return groundY(heightAt(x, z), s.at(x, z))
+    }
+    const rails = elements.filter(e => e.type === 'way' && e.geometry && tags(e).railway === 'rail' && !tags(e).tunnel).map(e => P(e.geometry))
+    roadHeights(parts, rails, ground)
+    const ids = new Map()
+    let seq = 0
+    const idOf = n => { let i = ids.get(n); if (i === undefined) ids.set(n, i = seq++); return i }
+    for (const part of parts) {
+      const A = part.pts[0], Z = part.pts[part.pts.length - 1]
+      for (const piece of clipLine(part.pts, B)) {
+        const cells = splitAtGrid(piece, TILE)
+        let a = piece[0] === A ? idOf(part.a) : seq++
+        cells.forEach((p, k) => {
+          const last = k === cells.length - 1, b = last ? (piece[piece.length - 1] === Z ? idOf(part.b) : seq++) : seq++
+          const t = tile((p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2)
+          t.roads.push({ a, b, cls: part.cls, name: part.name, ref: part.ref, flags: part.flags, lanes: part.lanes, layer: part.layer, pts: p })
+          stats.roads++
+          for (let j = 1; j < p.length; j++) stats.roadKm += Math.hypot(p[j][0] - p[j - 1][0], p[j][1] - p[j - 1][1]) / 1000
+          a = b
+        })
+      }
+    }
+    stats.nodes = seq
+    log(`roads: ${stats.roads} segments, ${stats.roadKm.toFixed(0)} km`)
+  }
+
+  roads()
 
   // ---------- lines ----------
   const line = (kind, pts, o) => {

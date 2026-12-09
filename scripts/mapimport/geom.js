@@ -84,6 +84,9 @@ export function clipRing(R, r) {
   return P.length >= 3 ? P : []
 }
 
+// a point between two, with whatever rides along (a height) carried too
+const mixPt = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+
 // a line cut to a rectangle: the pieces inside it, each from where it comes in to where it goes out
 export function clipLine(P, r) {
   const out = []
@@ -97,7 +100,7 @@ export function clipLine(P, r) {
       if (p < 0) { if (t > t1) ok = false; else if (t > t0) t0 = t } else { if (t < t0) ok = false; else if (t < t1) t1 = t }
     }
     if (!ok || t0 > t1) { cur = null; continue }
-    const A = t0 > 0 ? [a[0] + dx * t0, a[1] + dz * t0] : a, B = t1 < 1 ? [a[0] + dx * t1, a[1] + dz * t1] : b
+    const A = t0 > 0 ? mixPt(a, b, t0) : a, B = t1 < 1 ? mixPt(a, b, t1) : b
     if (!cur || t0 > 0) { cur = [A]; out.push(cur) }
     if (B[0] !== A[0] || B[1] !== A[1]) cur.push(B)
     if (t1 < 1) cur = null
@@ -120,7 +123,7 @@ export function splitAtGrid(P, size) {
     let last = 0
     for (const t of ts) {
       if (t - last < 1e-9 || 1 - t < 1e-9) continue
-      const c = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+      const c = mixPt(a, b, t)
       cur.push(c); out.push(cur); cur = [c]; last = t
     }
     cur.push(b)

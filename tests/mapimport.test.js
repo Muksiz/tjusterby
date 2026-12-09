@@ -4,6 +4,7 @@ import { BOARDS, OLD, TILE, project, unproject, bbox, tileOf, tileRange } from '
 import { encodeTile, decodeTile, FLAG, ROAD_CLASSES } from '../src/map/tilefmt.js'
 import { simplify, clipRing, clipLine, splitAtGrid, assemble, seaRings, multipolygon, inRings, ringArea, centroid } from '../scripts/mapimport/geom.js'
 import { classify, areaKind, nameOf, buildTiles } from '../scripts/mapimport/build.js'
+import { roadHeights, ROAD_UP, CLEAR, OVER_WATER, GRADE, DRY } from '../scripts/mapimport/roadheight.js'
 import { smoothHeights, bilinear, packHeights } from '../scripts/mapimport/height.js'
 import { makeCanvas, paintTiles, encodePNG } from '../scripts/mapimport/overview.js'
 import { ALPHA, GROUND, AREA_STYLE } from '../src/map/style.js'
@@ -155,13 +156,13 @@ describe('tile format', () => {
   test('a tile survives being written and read, to the decimetre', () => {
     const t = {
       ix: 3, iz: -2,
-      roads: [{ a: 7, b: 9, cls: 'residential', name: 'Kungsvägen', ref: '1531', flags: FLAG.oneway | FLAG.bridge, lanes: 2, layer: 1, pts: [[3000, -2000], [3512.34, -1500.06]] }],
+      roads: [{ a: 7, b: 9, cls: 'residential', name: 'Kungsvägen', ref: '1531', flags: FLAG.oneway | FLAG.bridge, lanes: 2, layer: 1, pts: [[3000, -2000, 1.2], [3512.34, -1500.06, 7.25]] }],
       buildings: [{ kind: 'house', levels: 2, name: '', height: 0, pts: [[3100, -1900], [3110, -1900], [3110, -1890.5]] }, { kind: 'cathedral', levels: 0, name: 'Borgå domkyrka', height: 28.5, pts: [[3200, -1800], [3230, -1800], [3230, -1780]] }],
       areas: { sea: [[[[3000, -2000], [4000, -2000], [4000, -1000]]]], forest: [] },
       lines: { rail: [{ flags: FLAG.tunnel, name: '', width: 0, pts: [[3000, -1500], [4000, -1500]] }] },
     }
     const j = JSON.parse(JSON.stringify(encodeTile(t))), back = decodeTile(j)
-    expect(back.roads[0]).toEqual({ ...t.roads[0], pts: [[3000, -2000], [3512.3, -1500.1]] })
+    expect(back.roads[0]).toEqual({ ...t.roads[0], pts: [[3000, -2000, 1.2], [3512.3, -1500.1, 7.3]] })
     expect(back.buildings).toEqual(t.buildings)
     expect(back.areas).toEqual({ sea: t.areas.sea })
     expect(back.lines).toEqual(t.lines)
@@ -380,5 +381,57 @@ describe('water at sea level', () => {
     expect(tiles.get('0_0').areas.tide).toHaveLength(1); expect(tiles.get('0_0').areas.lake).toBeUndefined()
     expect(tiles.get('5_0').areas.lake).toHaveLength(1)
     expect(AREA_STYLE.some(([k]) => k === 'tide')).toBe(true)
+  })
+})
+
+describe('road heights', () => {
+  const part = (a, b, pts, flags = 0, layer = 0) => ({ a, b, pts, flags, layer })
+  test('a road lies just over the ground, and stays dry where the ground is under water', () => {
+    const [r] = roadHeights([part(1, 2, [[0, 0], [100, 0], [200, 0]])], [], x => x < 150 ? 4 + x / 100 : -3)
+    expect(r.pts.map(p => +p[2].toFixed(2))).toEqual([4 + ROAD_UP, 5 + ROAD_UP, DRY + ROAD_UP])
+  })
+  test('a bridge over a road is lifted clear of it, and the roads up to it climb no steeper than the grade', () => {
+    // west to east: an approach, the bridge, an approach; a road runs north-south under the bridge
+    const parts = roadHeights([
+      part(1, 2, [[0, 0], [300, 0]]), part(2, 3, [[300, 0], [340, 0]], FLAG.bridge, 1), part(3, 4, [[340, 0], [400, 0], [640, 0]]),
+      part(5, 6, [[320, -200], [320, 200]]),
+    ], [], () => 10)
+    const [west, bridge, east, under] = parts
+    const deck = 10 + CLEAR + ROAD_UP
+    expect(bridge.pts[0][2]).toBeCloseTo(deck, 6); expect(bridge.pts[1][2]).toBeCloseTo(deck, 6)
+    // the road under it stays on the ground
+    for (const p of under.pts) expect(p[2]).toBeCloseTo(10 + ROAD_UP, 6)
+    // the approaches meet the deck and come down at the grade: CLEAR / GRADE = 112 m
+    expect(west.pts[1][2]).toBeCloseTo(deck, 6)
+    expect(west.pts[0][2]).toBeCloseTo(10 + ROAD_UP, 6)
+    expect(east.pts[0][2]).toBeCloseTo(deck, 6)
+    expect(east.pts[1][2]).toBeCloseTo(deck - 60 * GRADE, 6)
+    expect(east.pts[2][2]).toBeCloseTo(10 + ROAD_UP, 6)
+  })
+  test('the lift carries on through a junction when the bridge is close to it', () => {
+    const parts = roadHeights([
+      part(1, 2, [[0, 0], [40, 0]], FLAG.bridge, 1), part(2, 3, [[40, 0], [70, 0]]), part(3, 4, [[70, 0], [300, 0]]), part(3, 5, [[70, 0], [70, 300]]),
+      part(8, 9, [[20, -50], [20, 50]]),
+    ], [], () => 0)
+    const at3 = DRY + CLEAR - 30 * GRADE + ROAD_UP
+    expect(parts[1].pts[1][2]).toBeCloseTo(at3, 6)
+    expect(parts[2].pts[0][2]).toBeCloseTo(at3, 6); expect(parts[3].pts[0][2]).toBeCloseTo(at3, 6)
+    expect(parts[2].pts[1][2]).toBeCloseTo(DRY + ROAD_UP, 6)
+  })
+  test('a bridge over water is a level deck above the sea; one over a railway is lifted; a culvert is not', () => {
+    const sea = x => x > 100 && x < 200 ? -4 : 1
+    const [, b] = roadHeights([part(1, 2, [[0, 0], [100, 0]]), part(2, 3, [[100, 0], [150, 0], [200, 0]], FLAG.bridge, 1), part(3, 4, [[200, 0], [300, 0]])], [], sea)
+    for (const p of b.pts) expect(p[2]).toBeCloseTo(OVER_WATER + ROAD_UP, 6)
+    const [r] = roadHeights([part(1, 2, [[0, 0], [50, 0]], FLAG.bridge, 1)], [[[25, -50], [25, 50]]], () => 3)
+    expect(r.pts[0][2]).toBeCloseTo(3 + CLEAR + ROAD_UP, 6)
+    const [c] = roadHeights([part(1, 2, [[0, 0], [20, 0]], FLAG.bridge, 1)], [], () => 3)
+    expect(c.pts[0][2]).toBeCloseTo(3 + ROAD_UP, 6)
+  })
+  test('buildTiles gives every road point a height, and the cut points theirs', () => {
+    const ll = (x, z) => { const [lat, lon] = unproject(B, x, z); return { lat, lon } }
+    const { tiles } = buildTiles([{ type: 'way', id: 1, tags: { highway: 'primary' }, nodes: [1, 2], geometry: [ll(500, 500), ll(1500, 500)] }], B, () => {}, x => x / 100)
+    const a = tiles.get('0_0').roads[0], b = tiles.get('1_0').roads[0]
+    expect(a.pts[0][2]).toBeCloseTo(5 + ROAD_UP, 2); expect(b.pts[1][2]).toBeCloseTo(15 + ROAD_UP, 2)
+    expect(a.pts[1][2]).toBeCloseTo(10 + ROAD_UP, 2); expect(b.pts[0][2]).toBe(a.pts[1][2])
   })
 })
