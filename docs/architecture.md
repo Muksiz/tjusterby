@@ -374,10 +374,26 @@ finds a path's 'ring' pieces). On the E18 a truck's lanes are laid out in place 
 joins its merge lane directly. Where a route turns from one road, ramp or haul track onto another, `route` rounds the
 corner (`fillet`: a curve through it, up to `FILLET` either side, the lane drawn in towards the middle round a hairpin),
 so a truck swings round a turn and never pivots on a junction's corner point.
+A roundabout's ring pieces (`ringWay`) start and end in the lane (`LANE` right of the centre line), and `laneAt` is drawn
+straight from one point's lane to the next's, so a path's way onto or off a ring keeps to its side. Those pieces and the E18's
+(`LAID`) are not smoothed into the road beside them.
+Right of way, without lights: buses go first; otherwise the main road, the roundabout and the E18 go before the side road, the
+ring and the ramps, and the right before the left. The fleets (`junctionYield`, `mergeYield` in vehicles.js; `JN`,
+`majorAt`, `jPasses`) slow for the cars coming on the main road or from the right at the next junction they pass, and a
+ramp's merge waits for the E18. Each publishes where it goes next (`v.jNext`: the node, how far, whether it is on a side
+road, a bus, going), and the cars in `junction` wait for one that is in the junction, a bus, one about to go, or one on the
+main road when they are on a side road (unless it is held itself, `jNext.held`), then for the main road, an oncoming car
+going straight when they turn, and from the right (`c.jwhy` says which; after `CAR_PATIENT` s a car goes). The rules do not
+apply at lights. A large vehicle stalled for `STALL` s (`stallStep`) takes the way (`v.boss` for `BOSS` s: it ignores the
+lights and the yielding, and the cars wait for it).
+The collision boxes are each kind's own body (`BOX`: half length and half width, scaled by `BIG_SIZE`; `CAR_HW`), and
+`pathClear` and the cars measure to the box's edge (`rectD`), not to a circle.
 In developer mode (`world.setDev`, from main.js `DEV`) a shift-click on one of the player's vehicles calls
 `vehicles.sendHome`: a timetabled fleet's vehicle (`shuttle`: tankers, buses, rubbish trucks) has its clock offset set so it
 stands at the start of its round, a bus on to the next of `LINES`; a dump truck (`roam`) is put on its way home a little
 short of it, empty, and drives in to load as after any trip.
+The B key in developer mode (`showBoxes`) draws the collision boxes over the map (`drawBoxes`): the fleets orange, magenta
+while yielding or taking the way, the cars cyan, and anything driving through another red.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out

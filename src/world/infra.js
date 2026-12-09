@@ -107,6 +107,11 @@ export function buildRoads(L, scene) {
     }
     pts.splice(a + 1, b - a - 1, ...arc); lane.splice(a + 1, b - a - 1, ...aLane); ids.splice(a + 1, b - a - 1, ...aIds)
   }
+  const LAID = new Set(['e18', 'ring'])
+  const laneOf = (P, lane) => s => {
+    const i = P.index(s), j = Math.min(i + 1, P.n - 1), d = P.s[j] - P.s[i]
+    return d > 0 ? lerp(lane[i], lane[j], clamp((s - P.s[i]) / d, 0, 1)) : lane[i]
+  }
   const route = (pieces) => {
     const pts = [], lane = [], ids = []
     // ln: the lane offset (or a function of the point: the buses into a stop's bay and out); from / to: a lane to ease in
@@ -144,11 +149,11 @@ export function buildRoads(L, scene) {
       P.forEach((p, i) => { pts.push(p); lane.push(id === 'e18' ? 0 : lanes[i]); ids.push(id) })
       if (j0 > 1 && ROUND.has(ids[j0 - 1]) && ROUND.has(id)) fillet(pts, lane, ids, j0)
     }
-    // smooth lane changes at the joins, but not into or out of the E18: lanes there count from its middle, so
-    // blending them with a ramp's would swing a truck across the carriageway
+    // smooth lane changes at the joins, but not into or out of the E18 or a roundabout (LAID): their lanes are laid out in
+    // the points already (lane 0), so blending them with a road's would swing a truck across the carriageway
     const sm = lane.map((_, i) => {
       let s = 0, n = 0
-      for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined && (ids[i + k] === ids[i] || (ids[i] !== 'e18' && ids[i + k] !== 'e18'))) { s += v; n++ } }
+      for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined && (ids[i + k] === ids[i] || (!LAID.has(ids[i]) && !LAID.has(ids[i + k])))) { s += v; n++ } }
       return s / n
     })
     // each piece at its own road's height (the trucks climb the ramp onto the E18 viaduct at Kullo)
@@ -156,7 +161,9 @@ export function buildRoads(L, scene) {
     for (let i = 0; i < pts.length; i++) path.y[i] = ids[i] === 'field' ? L.height(pts[i][0], pts[i][1]) + .1 : pts[i].y ?? L.roadY(pts[i][0], pts[i][1], ids[i])
     // ('lot': on the asphalt of a car park, pts carry their y)
     path.lane = sm
-    path.laneAt = s => sm[path.index(s)]
+    // (the lane drawn straight from one point's to the next's: where a road's lane meets a roundabout's laid-out way, no
+    // step sideways)
+    path.laneAt = laneOf(path, sm)
     path.ids = ids
     return path
   }
@@ -258,9 +265,14 @@ export function buildRoads(L, scene) {
   const toBay = bz => ['lot', lot([[D.rear, D.slab[3] + 2], [D.rear, bz], [bx, bz]]), null, 0]
   // round a roundabout's ring (rb) from road a's end to road b's, anticlockwise seen from above (the angle falls), as the
   // cars go: a piece for route. From a road's end back to the same one: all the way round, to turn back
+  const LANE = 1.3
   const ringWay = rb => {
     const [cx, cz] = rb.at, rl = (rb.ro + rb.ri) / 2, ang = p => Math.atan2(p[1] - cz, p[0] - cx), ry = rb.y ?? L.height(cx, cz)
     return (a, b) => {
+      // (a and b, where the roads meet the ring, are on their middles: in and out in the lane on the right, LANE out
+      // from it, so the way in and the way out of an arm keep apart, and the roads' own lanes run straight on into them)
+      const side = (p, dx, dz) => { const l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * LANE, p[1] + dx / l * LANE] }
+      a = side(a, cx - a[0], cz - a[1]); b = side(b, b[0] - cx, b[1] - cz)
       const aIn = ang(a), aOut = ang(b)
       let span = (aIn - aOut) % (Math.PI * 2); if (span < 0) span += Math.PI * 2; if (span < .5) span += Math.PI * 2
       const n = Math.ceil(span * 3), arc = Array.from({ length: n + 1 }, (_, i) => { const t = aIn - .3 - (span - .6) * i / n; return [cx + Math.cos(t) * rl, cz + Math.sin(t) * rl] })
@@ -451,7 +463,7 @@ export function buildRoads(L, scene) {
     const pts = []; for (let i = Q.n - 1; i >= 0; i--) pts.push([Q.x[i], Q.z[i]])
     const P = new Path(pts, null), lane = Array.from(Q.lane).reverse()
     for (let i = 0; i < Q.n; i++) P.y[i] = Q.y[Q.n - 1 - i]
-    P.lane = lane; P.laneAt = s => lane[P.index(s)]; P.ids = [...Q.ids].reverse()
+    P.lane = lane; P.laneAt = laneOf(P, lane); P.ids = [...Q.ids].reverse()
     return P
   }
   const r1r10 = meet(out.r1, out.r10)

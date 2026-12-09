@@ -373,6 +373,8 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const t of sites.towers) t.userData.kind = 'krep'
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
+  // (developer mode: B shows or hides the collision boxes, but not while typing in a field)
+  addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
@@ -816,8 +818,9 @@ export async function createWorld(container, hooks, opts = {}) {
     dropCompass: (x, z) => tabletop.drop(x, z),
     setTheme,
     // graphics quality: resolution and shadows change now; terrain detail, snowfall and stars only on the next load
-    // developer mode on or off (main.js DEV): shift-click sends a vehicle home
-    setDev(on) { dev = !!on },
+    // developer mode on or off (main.js DEV): shift-click sends a vehicle home, B shows the collision boxes
+    setDev(on) { dev = !!on; if (!dev) vehicles.showBoxes(false) },
+    showBoxes: on => vehicles.showBoxes(on),
     setQuality(q) {
       const hi = q === 'high', s = hi ? 4096 : 2048
       renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1))
