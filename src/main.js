@@ -7,7 +7,7 @@ import '@fontsource/rubik/latin-500-italic.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, GEM_PROJECTS, POLITICIANS, AI_WAIT, fresh, tick, click, buy, project, gemProject, aiStep, bribe, party, dinner, bonus,
+  BUILD, PROJECTS, GEM_PROJECTS, POLITICIANS, AI_WAIT, fresh, restore, tick, click, buy, project, gemProject, aiStep, bribe, party, dinner, bonus,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
@@ -16,6 +16,7 @@ import {
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
   sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
 } from './game.js'
+import { ICONS, CLIP } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setSound, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
@@ -30,7 +31,7 @@ const SAVE = DEV ? 'tjusterby-idle-v2-dev' : 'tjusterby-idle-v2'
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
-let S = Object.assign(newGame(), load() || {})
+let S = restore(newGame(), load())
 const prefs = Object.assign({ autoFollow: true, night: false, winter: false, sound: true, theme: 'green', quality: 'auto', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
@@ -216,19 +217,6 @@ const DINNER = [
   'Greta låtsas inte känna dig, men äter upp sin hummer.',
 ]
 const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', grav: 'Box Schakt har fått sin första grävmaskin. Den stora bygget kan börja.', dumper: 'Första dumpern rullar ut från Box, med IFK:s dekal på dörren.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
-const CLIP = 'M1.5 15V16.5A1.5 1.5 0 0 1-1.5 16.5V4A2 2 0 0 1 2.5 4V18.5A2.5 2.5 0 0 1-2.5 18.5V8'
-const ICONS = {
-  traktor: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.3)"><rect x="-6" y="-4" width="10" height="6" rx="1.5" fill="#c8312a"/><rect x="-1" y="-8" width="5" height="5" rx="1" fill="#8fd0e8" stroke="#c8312a" stroke-width="1.2"/><circle cx="2.5" cy="2.5" r="3.4" fill="#222"/><circle cx="2.5" cy="2.5" r="1.3" fill="#e4b45c"/><circle cx="-4" cy="3.2" r="2" fill="#222"/></g></svg>',
-  lastbil: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.5)"><rect x="-8" y="-3.5" width="11" height="6" rx="1" fill="#f4f1ea" stroke="#333" stroke-width=".5"/><rect x="-7" y="-1.5" width="9" height="2" fill="#e98b2a"/><rect x="3.5" y="-2.5" width="4.5" height="5" rx="1.2" fill="#c8312a"/><circle cx="-5" cy="3.2" r="1.5" fill="#222"/><circle cx="5" cy="3.2" r="1.5" fill="#222"/></g></svg>',
-  grav: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.25)"><rect x="-8" y="2" width="9" height="3" rx="1.5" fill="#2b2b2b"/><rect x="-7.5" y="-3" width="8" height="5" rx="1" fill="#f2b630"/><rect x="-3.5" y="-6.5" width="4" height="3.5" rx=".8" fill="#9fd3ea" stroke="#f2b630" stroke-width=".9"/><path d="M.5-1.5L5-6L8.5 0" fill="none" stroke="#f2b630" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 0h3l-1 3H7.5z" fill="#555"/></g></svg>',
-  dumper: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.3)"><path d="M-8-4h9l1 4h-10z" fill="#f2b630"/><rect x="2" y="-3.5" width="5" height="4" rx="1" fill="#f2b630"/><rect x="3.4" y="-2.6" width="2.6" height="1.8" rx=".4" fill="#9fd3ea"/><rect x="-8" y="0" width="15" height="1.6" fill="#555"/><circle cx="-5" cy="2.6" r="1.9" fill="#222"/><circle cx="4.5" cy="2.6" r="1.9" fill="#222"/><circle cx="-3.5" cy="-2" r="1.4" fill="#fff" stroke="#c8312a" stroke-width=".5"/></g></svg>',
-  buss: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.4)"><rect x="-7.5" y="-4" width="15" height="7.5" rx="2" fill="#2f6fb3"/><rect x="-6" y="-2.5" width="12" height="3" rx="1" fill="#cfe9ff"/><circle cx="-4" cy="3.6" r="1.5" fill="#222"/><circle cx="4" cy="3.6" r="1.5" fill="#222"/></g></svg>',
-  dc: '<svg viewBox="-12 -12 24 24"><g fill="#4b5a66"><rect x="-9" y="-9" width="18" height="5.5" rx="1"/><rect x="-9" y="-2.7" width="18" height="5.5" rx="1"/><rect x="-9" y="3.6" width="18" height="5.5" rx="1"/></g><g fill="#3ee08f"><circle cx="6" cy="-6.2" r="1.1"/><circle cx="6" cy="0" r="1.1"/><circle cx="6" cy="6.3" r="1.1"/></g></svg>',
-  tag: '<svg viewBox="-12 -12 24 24"><rect x="-8" y="-9" width="16" height="15" rx="4" fill="#f4f4f2" stroke="#2b2b2b"/><rect x="-6" y="-6.5" width="12" height="5" rx="1" fill="#8fd0e8"/><rect x="-8" y="1" width="16" height="2" fill="#d63f2e"/><path d="M-5 6l-3 4M5 6l3 4" stroke="#2b2b2b" stroke-width="1.5"/></svg>',
-  flyg: '<svg viewBox="-12 -12 24 24"><path transform="scale(1.3)" d="M0-8C.9-8 1.3-6.8 1.3-5.5V-2L8 2V3.6L1.3 1.6V5.2L3.4 6.8V8L0 7.1-3.4 8V6.8L-1.3 5.2V1.6L-8 3.6V2L-1.3-2V-5.5C-1.3-6.8-.9-8 0-8Z" fill="#3a8fd0"/></svg>',
-  gem: `<svg viewBox="-12 -12 24 24"><path transform="rotate(35) translate(0 -11.3)" d="${CLIP}" fill="none" stroke="#7d8a96" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-  fork: '<svg viewBox="-12 -12 24 24"><path d="M0 10V-9" stroke="#6b4a2a" stroke-width="2" stroke-linecap="round"/><path d="M-1-8H8l2.5 2.5L8-3H-1z" fill="#3ec27a"/><path d="M1-1H-8l-2.5 2.5L-8 4H1z" fill="#8a96a2"/></svg>',
-}
 const BALE_SVG = $('#bale').innerHTML
 const CLIP_SVG = `<svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".45" stop-color="#9aa6b1"/><stop offset=".7" stop-color="#e3e9ee"/><stop offset="1" stop-color="#6d7882"/></linearGradient></defs>
   <ellipse cx="60" cy="90" rx="44" ry="7" fill="rgba(0,0,0,.25)"/>

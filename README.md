@@ -133,6 +133,7 @@ build makes no external requests.
 
 - `src/game.js` – the rules and all numbers (buildings, projects, the fork, GEM-1); no DOM, used by the simulator
 - `src/main.js` – UI: panel, clicker, news ticker, Borgåbladet, save/load, both endings; loads the 3D world lazily
+- `src/icons.js` – the panel's SVG icons for the buildings, the goal's steps and the fork (no DOM)
 - `src/sound.js` – sound effects and ambience, synthesised with the Web Audio API (no audio files)
 - `src/world/listen.js` – what the camera hears: sea, forest, farmland, E18 and data centres round the view
 - `src/paper.js` – Borgåbladet: its copy, and how an edition is put together from what happened (no DOM)

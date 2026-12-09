@@ -176,7 +176,10 @@ Three layers, with data flowing one way:
      is `TALK` in `main.js`, as many steps as `TALK_STEPS`).
 2. **`src/main.js`: UI.** Panel, clicker, news ticker, endings, and save/load to `localStorage`
    (`SAVE = 'tjusterby-idle-v2'`). The game is unpublished, so there are no saves to preserve:
-   change the shape of `S` freely, never write migrations, and never change the key. It loads
+   change the shape of `S` freely, never write migrations, and never change the key. A save is laid over a new game
+   with `restore` (game.js), one level deep, so a field added since (a new building in `S.own`, a new field of `S.sop`)
+   starts at its fresh value instead of `undefined`. The panel's SVG icons (`ICONS`, one for every building in `BUILD`)
+   are in `src/icons.js`. It loads
    the 3D world lazily with `import('./world/index.js')`, so three.js lives in its own chunk and the
    game still runs without WebGL. `src/sound.js` synthesises every sound with Web Audio: `sfx(name)` for
    effects (effects bus), `ambient(state, dt)` from the game loop (ambience bus); `setVolume` sets master, effects and
