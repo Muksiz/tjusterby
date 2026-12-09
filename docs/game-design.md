@@ -194,6 +194,10 @@ made at once, with no reload:
 For now building is free and changes nothing in the game's numbers: a price, a council vote on big roads and the
 villagers' anger at a motorway through their fields are open ideas.
 
+Every house, farm and barn on both boards stands within reach of a road (a short drive from its edge), so the towns,
+villages and farms line their roads. Where the map has no streets yet (Borgå's and Lovisa's old towns) there are
+fewer houses until it does.
+
 ## Lovisa
 
 Late on Östbanan, the railway extends east to Lovisa (`p_lovisa`), a second board the player rides to by train.
