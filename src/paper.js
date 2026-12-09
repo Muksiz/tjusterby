@@ -102,6 +102,7 @@ const FLAGS = {
   sopor: ['Nylands sopor rullar genom Lovisa', 'Kommun efter kommun skickar sina sopor till Valkom, och sopbilarna dånar genom Lovisa dygnet runt. ”Jag räknade fyrtio bilar före frukost”, säger en Lovisabo. ”Sedan slutade jag räkna och började packa.”'],
   klag: ['Lovisaborna klagar på soporna', 'Från sophamnen i Valkom kommer lukt, måsar och råttor, och ingen svarar när man ringer och klagar. ”Jag har ringt varje dag”, skriver en läsare. ”Nu skriver jag till er i stället.”'],
   ville: ['Tjusterbybo på styrelsemöte i Gupittaa', 'En taxichaufför från Tjusterby har setts i Gupittaa med en portfölj under armen. ”Jag hälsade bara på några gamla vänner i styrelsen”, säger Ville, 61. Vilken styrelse vill han inte säga. Portföljen var tom när han åkte hem.'],
+  villekrasch: ['Dödsolycka efter vansinnesomkörning', 'En svart taxi gick om i full fart och mötte en personbil, som hamnade i diket. Två personer i bilen omkom. Taxichauffören, Ville, 61, klev ur utan en skråma och bad om en cigarett. ”Det är en Pösö”, säger han. ”Den går inte sönder, och inte jag heller.” Polisen utreder. Bilen hade en dekal från Tjusterby Hö på bakrutan.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset. Ingen vill svara, vilket hon tycker är ett svar.'],
   flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup. Gammelbacka, tvåhundra meter bort, har torra fötter. Googol säger att det inte har något med datacentren att göra.'],
@@ -274,7 +275,7 @@ export function publish(S, P, extra = false) {
   // the fork and GEM-1's start lead the paper whatever else happened
   const lead = ['p_gem', 'p_ostbanan', 'p_googol', 'p_krep4'].find(id => s.proj.includes(id))
   // Hammars sinking leads whatever else happened
-  const main = s.flags.includes('flood') ? FLAG.flood : s.flags.includes('jokerit') ? FLAG.jokerit : s.flags.includes('benkku') ? FLAG.benkku : lead ? PROJ[lead] : stories[0]
+  const main = s.flags.includes('flood') ? FLAG.flood : s.flags.includes('jokerit') ? FLAG.jokerit : s.flags.includes('villekrasch') ? FLAG.villekrasch : s.flags.includes('benkku') ? FLAG.benkku : lead ? PROJ[lead] : stories[0]
   let head, text
   if (main) [head, text] = main
   else { const q = pick(QUIET.filter(q => q.when(S))); head = q.h; text = q.t(S) }

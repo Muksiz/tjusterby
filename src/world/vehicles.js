@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, wheel, MAT, mesh, signTexture } from './kit.js'
-import { fromRunway, SITES } from './land.js'
+import { fromRunway, SITES, KUNGS_MEET } from './land.js'
 import { traffic } from './traffic.js'
 import { buildLights, STOP_LINE } from './lights.js'
 
@@ -84,6 +84,7 @@ hoseGeo.translate(-KINGPIN, 0, 0)
 MODELS.lastbil = i => {
   const G = truckGeos[i % truckGeos.length], g = vehicle(G.cab)
   g.add(new THREE.Mesh(truckLamps.front, MAT.lamp)) // (the tail lights are on the trailer)
+  addBeams(g, 5.15, .8, .8)
   const trailer = new THREE.Group(); trailer.position.x = KINGPIN
   const hose = mesh(hoseGeo, MAT.vc)
   trailer.add(mesh(G.tank, MAT.vcShiny), new THREE.Mesh(truckLamps.rear, MAT.red), hose)
@@ -130,7 +131,6 @@ const dumperGeo = (cab, rust) => merge([
   part(box(2.6, 2.6, 2.6), cab, { x: 3.4, y: .9 }), part(box(.2, 1.1, 2.3), GLASS, { x: 4.72, y: 2.2 }),
   part(box(.12, .9, .9), GLASS, { x: 3.4, y: 2.3, z: 1.31 }), part(box(.12, .9, .9), GLASS, { x: 3.4, y: 2.3, z: -1.31 }),
   part(box(.5, .3, 2.2), CHROME, { x: 4.75, y: 1 }),
-  part(box(1, .3, .5), 0xff8a1a, { x: 3.2, y: 3.5 }), // the beacon on the cab roof
   part(box(.3, 2.2, .3), 0x444444, { x: 2, y: 2.2, z: -1.05 }), // the exhaust stack
   part(box(9, .4, 1.8), 0x333333, { x: -.2, y: .7 }),
   ...[-4.7, 2.2].flatMap(x => [part(box(.1, .8, .7), BLACK, { x, y: .3, z: 1.1 }), part(box(.1, .8, .7), BLACK, { x, y: .3, z: -1.1 })]), // mudflaps
@@ -191,9 +191,30 @@ function badge(k) {
   return t
 }
 const sticker = k => STICKERS[k] ??= new THREE.MeshStandardMaterial({ roughness: .6, map: badge(k) })
+// the dump truck's hazard lights (userData.hazard(on, t): blinking while it tips): an amber lamp at each corner of the
+// cab and the chassis, with a glow, and the beacon on the cab roof (across it) flashing with them
+const HAZ_AT = [[4.8, 1.75, 1.2], [4.8, 1.75, -1.2], [-4.82, .95, .75], [-4.82, .95, -.75]]
+const hazGeo = merge(HAZ_AT.map(([x, y, z]) => part(box(.14, .3, .36), 0xffffff, { x, y, z })))
+const beaconGeo = merge([part(box(.5, .3, 1), 0xffffff, { x: 3.2, y: 3.5 })])
+const BEACON_OFF = new THREE.MeshStandardMaterial({ color: 0xff8a1a, roughness: .4 })
+BEACON_OFF.userData.noSnow = true
+function addHazards(g) {
+  _blinkSprite ??= new THREE.SpriteMaterial({ map: amberGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  const m = new THREE.Mesh(hazGeo, BLINK_OFF), beacon = new THREE.Mesh(beaconGeo, BEACON_OFF)
+  const glow = [...HAZ_AT, [3.2, 3.9, 0]].map(([x, y, z]) => { const q = new THREE.Sprite(_blinkSprite); q.position.set(x * 1.02, y, z * 1.05); q.scale.setScalar(2.4); q.visible = false; q.raycast = noPick; return q })
+  g.add(m, beacon, ...glow)
+  let was = false
+  g.userData.hazard = (on, t) => {
+    const lit = on && (t * 1.6) % 1 < .5
+    if (lit === was) return
+    was = lit; m.material = lit ? BLINK_ON : BLINK_OFF; beacon.material = lit ? BLINK_ON : BEACON_OFF; glow.forEach(q => { q.visible = lit })
+  }
+}
 MODELS.dumper = () => {
   const g = vehicle(PAINT.ifk.cab, dumperLamps), plane = new THREE.PlaneGeometry(3.4, 1.7), body = g.children[0]
+  addHazards(g)
   const bed = new THREE.Group(); bed.position.set(-4.6, 1.1, 0); g.add(bed)
+  addBeams(g, 4.75, .85, 1.1)
   const bedMesh = mesh(PAINT.ifk.bed, MAT.vcShiny); bed.add(bedMesh)
   const load = mesh(loadGeo, MAT.vc); bed.add(load)
   const sides = [1, -1].map(sd => { const m = new THREE.Mesh(plane, sticker('ifk')); m.position.set(3, 1.3, sd * 1.43); if (sd < 0) m.rotation.y = Math.PI; bed.add(m); return m })
@@ -220,7 +241,7 @@ const SOP_GREEN = 0x3d8b45
 const sopGeo = merge([
   part(box(2.6, 2.6, 2.6), 0xf4f4f2, { x: 3.4, y: .9 }), part(box(.2, 1.1, 2.3), GLASS, { x: 4.72, y: 2.2 }),
   part(box(.12, .9, .9), GLASS, { x: 3.4, y: 2.3, z: 1.31 }), part(box(.12, .9, .9), GLASS, { x: 3.4, y: 2.3, z: -1.31 }),
-  part(box(.5, .3, 2.2), CHROME, { x: 4.75, y: 1 }), part(box(1, .3, .5), 0xff8a1a, { x: 3.2, y: 3.5 }),
+  part(box(.5, .3, 2.2), CHROME, { x: 4.75, y: 1 }), part(box(.5, .3, 1), 0xff8a1a, { x: 3.2, y: 3.5 }),
   part(box(9, .4, 1.8), 0x333333, { x: -.2, y: .7 }),
   part(box(5.9, 2.9, 2.6), SOP_GREEN, { x: -1.15, y: 1.1 }), part(box(5.92, .45, 2.62), 0xf4f4f2, { x: -1.15, y: 2.1 }),
   part(box(.3, .3, 2.62), 0x2a5e30, { x: 1.7, y: 3.7 }),
@@ -258,7 +279,7 @@ MODELS.digger = () => {
 }
 MODELS.sopbil = () => {
   const g = vehicle(sopGeo, lamps(4.75, -4.62, .85, 1.1)), shut = mesh(sopShutGeo, MAT.vc), open = mesh(sopOpenGeo, MAT.vc)
-  open.visible = false; g.add(shut, open)
+  open.visible = false; g.add(shut, open); addBeams(g, 4.75, .85, 1.1)
   g.userData.hose = open; g.userData.shut = shut
   return g
 }
@@ -273,6 +294,52 @@ function amberGlow() {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64)
   return _glow = new THREE.CanvasTexture(cv)
 }
+// Headlights (addBeams): a pool of light on the road ahead (userData.beam), lit at night, and a glare at each lamp
+// (userData.flare) when the high beams are flashed; headlights(o, night, high) sets them every frame (high: 0..1)
+let _beamTex = null, _flareTex = null
+const BEAM_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(.5, 0, 0)
+function beamTex() {
+  if (_beamTex) return _beamTex
+  // along x from the lamps (left) to the far end, a cone widening and fading out
+  const W = 128, H = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const g = cv.getContext('2d'), img = g.createImageData(W, H)
+  for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) {
+    const u = i / (W - 1), v = Math.abs(j / (H - 1) - .5) * 2, half = .45 + .55 * u
+    const a = Math.max(0, 1 - v / half) ** 1.5 * Math.min(1, u * 6) * (1 - u) ** 1.3
+    const k = (j * W + i) * 4; img.data[k] = 255; img.data[k + 1] = 240; img.data[k + 2] = 200; img.data[k + 3] = a * 255
+  }
+  g.putImageData(img, 0, 0)
+  return _beamTex = new THREE.CanvasTexture(cv)
+}
+function flareTex() {
+  if (_flareTex) return _flareTex
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,246,215,.8)'); gr.addColorStop(1, 'rgba(255,240,200,0)')
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64)
+  return _flareTex = new THREE.CanvasTexture(cv)
+}
+const noPick = () => {}
+function addBeams(g, front, z, y) {
+  const beam = new THREE.Mesh(BEAM_GEO, new THREE.MeshBasicMaterial({ map: beamTex(), color: 0xfff0c8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))
+  beam.position.set(front + .2, .15, 0); beam.visible = false; beam.raycast = noPick
+  const fm = new THREE.SpriteMaterial({ map: flareTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
+  const flare = [z, -z].map(zz => { const q = new THREE.Sprite(fm); q.position.set(front + .2, y, zz); q.visible = false; q.raycast = noPick; return q })
+  g.add(beam, ...flare)
+  g.userData.beam = beam; g.userData.flare = flare
+}
+export function headlights(o, night, high = 0) {
+  const ud = o.userData
+  if (!ud.beam) return
+  const on = night > .05 || high > 0, b = ud.beam
+  b.visible = on
+  if (on) { b.material.opacity = Math.min(1, night * .8 * (1 + high) + high * .25); b.scale.set(lerp(14, 24, high), 1, lerp(8, 10, high)) }
+  const fl = high > 0 || night > .3
+  for (const q of ud.flare) { q.visible = fl; q.scale.setScalar(high > 0 ? 3.4 : 1.5) }
+  ud.flare[0].material.opacity = high > 0 ? high : night * .4
+}
+// the high beams flashed: on and off twice a second while v.flash counts down
+export const flashOf = v => v.flash > 0 && (v.flash % .5) < .25 ? 1 : 0
 // the bus's indicators: a lamp at each corner and a repeater on each side (model +z is the right), and a glow at the
 // corners; userData.blink(side, t): -1 left, 1 right, 0 off
 const BLINK_OFF = new THREE.MeshStandardMaterial({ color: 0xa8701c, roughness: .4 }), BLINK_ON = new THREE.MeshStandardMaterial({ color: 0xffb030, emissive: 0xff9a10, emissiveIntensity: 3, roughness: .4 })
@@ -281,7 +348,7 @@ const BLINK_AT = [[5.23, 1.45], [-5.23, 1.45]]
 const busBlink = [-1, 1].map(sd => merge([...BLINK_AT.map(([x, y]) => part(box(.14, .32, .42), 0xffffff, { x, y, z: sd * 1.08 })), part(box(.5, .18, .06), 0xffffff, { x: 3.2, y: .2, z: sd * 1.32 })]))
 let _blinkSprite = null
 MODELS.buss = () => {
-  const g = vehicle(busGeo, lamps(5.25, -5.25, .95, .95))
+  const g = vehicle(busGeo, lamps(5.25, -5.25, .95, .95)); addBeams(g, 5.25, .95, .95)
   _blinkSprite ??= new THREE.SpriteMaterial({ map: amberGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
   const sides = [-1, 1].map((sd, k) => {
     const m = new THREE.Mesh(busBlink[k], BLINK_OFF), glow = BLINK_AT.map(([x, y]) => { const q = new THREE.Sprite(_blinkSprite); q.position.set(x * 1.02, y, sd * 1.15); q.scale.setScalar(2.4); q.visible = false; return q })
@@ -339,6 +406,41 @@ export const carGeo = merge([
   ...wheels([1.3, -1.3], .85, .42, .3),
 ])
 const carLamps = lamps(2.12, -2.12, .65, .7)
+// The raggare's old cars (their meetups at Kungsporten: the background traffic's ragg cars): an eighties wedge-nosed
+// hatchback, a boxy seventies saloon, a low coupe with a spoiler, and a fifties American (the cruise's). Each model is
+// its paint (white, tinted per car: paint) and the rest; front, rear: where its lamps go
+const RAGG = {
+  hatch: {
+    paint: merge([part(box(4.4, .62, 1.76), 0xffffff, { y: .3 }), part(box(1.25, .3, 1.74), 0xffffff, { x: 1.55, y: .84, rz: -.13 }), part(box(2.1, .09, 1.56), 0xffffff, { x: -.5, y: 1.52 })]),
+    rest: merge([
+      part(box(2.4, .62, 1.58), GLASS, { x: -.4, y: .9 }), part(box(.95, .08, 1.5), GLASS, { x: -1.72, y: 1.22, rz: .62 }),
+      part(box(.24, .26, 1.82), 0x26282a, { x: 2.22, y: .28 }), part(box(.24, .26, 1.82), 0x26282a, { x: -2.22, y: .28 }),
+      ...[1, -1].map(sd => part(box(4.3, .1, .04), 0x26282a, { y: .62, z: sd * .89 })), part(box(.06, .2, 1.1), 0x1d1f21, { x: 2.21, y: .64 }),
+      ...wheels([1.35, -1.35], .82, .37, .28),
+    ]),
+    colors: [0xb3261e, 0xf2f0e8, 0x3c5a8c, 0x1d1f21, 0x8a8f93, 0x2e5d3a], lamps: lamps(2.21, -2.21, .62, .64), len: 4.4,
+  },
+  saloon: {
+    paint: merge([part(box(4.8, .64, 1.74), 0xffffff, { y: .3 }), part(box(2.32, .09, 1.64), 0xffffff, { x: -.25, y: 1.55 })]),
+    rest: merge([
+      part(box(2.28, .62, 1.62), GLASS, { x: -.25, y: .94 }),
+      part(box(.28, .32, 1.8), 0x26282a, { x: 2.45, y: .26 }), part(box(.28, .32, 1.8), 0x26282a, { x: -2.45, y: .26 }),
+      part(box(.06, .3, .9), CHROME, { x: 2.41, y: .6 }), ...[1, -1].map(sd => part(box(4.6, .06, .04), CHROME, { y: .72, z: sd * .88 })),
+      ...wheels([1.5, -1.45], .82, .37, .28),
+    ]),
+    colors: [0xd8c9a3, 0x24324f, 0x6b1f24, 0xe9e7df, 0x3f5b3c, 0x9a6b3a], lamps: lamps(2.41, -2.41, .6, .62), len: 4.8,
+  },
+  coupe: {
+    paint: merge([part(box(4.4, .56, 1.7), 0xffffff, { y: .3 }), part(box(1.9, .08, 1.52), 0xffffff, { x: -.5, y: 1.36 }), part(box(.3, .07, 1.6), 0xffffff, { x: -2.05, y: 1.05 })]),
+    rest: merge([
+      part(box(1.9, .5, 1.5), GLASS, { x: -.5, y: .86 }), ...[1, -1].map(sd => part(box(.1, .22, .1), 0x1d1f21, { x: -2.05, y: .85, z: sd * .6 })),
+      part(box(.22, .22, 1.76), 0x1d1f21, { x: 2.21, y: .26 }), part(box(.22, .22, 1.76), 0x1d1f21, { x: -2.21, y: .26 }),
+      ...[1, -1].map(sd => part(box(4.3, .14, .04), 0x1d1f21, { y: .56, z: sd * .86 })),
+      ...wheels([1.35, -1.35], .8, .37, .3),
+    ]),
+    colors: [0xf2c230, 0xe0702a, 0x1d1f21, 0xc8312a, 0xf2f0e8], lamps: lamps(2.21, -2.21, .6, .6), len: 4.4,
+  },
+}
 // Ville's taxi: a black saloon with a yellow sign on the roof
 const villeGeo = merge([
   part(box(4.5, .9, 1.95), 0x1d2126, { y: .35 }),
@@ -347,7 +449,7 @@ const villeGeo = merge([
   part(box(.9, .38, .5), 0xffd21f, { x: -.3, y: 2 }),
   ...wheels([1.35, -1.35], .85, .42, .3),
 ])
-MODELS.ville = () => vehicle(villeGeo, lamps(2.27, -2.27, .65, .7))
+MODELS.ville = () => { const g = vehicle(villeGeo, lamps(2.27, -2.27, .65, .7)); addBeams(g, 2.27, .65, .7); return g }
 
 // Kreppelby's night cruise: long, low American cars from the fifties, two-tone, fins, chrome and whitewalls. Drawn
 // instanced (vehicles.cruise), so the paint is in three geometries: body and roof (white, tinted per car) and the rest
@@ -369,6 +471,16 @@ const cruiserRest = merge([
 const CRUISER_PAINT = [[0xc8312a, 0xf4f4f2], [0x6cc0cc, 0xf4f4f2], [0xe8a8c4, 0xf4f4f2], [0x1d1f21, 0xc8312a], [0xf2d14a, 0x1d1f21],
   [0x3a7a5a, 0xf4f4f2], [0xf4f4f2, 0x2f6fb3], [0x7a2f5a, 0xf4f4f2], [0x2f4f8a, 0x9fd3ea], [0xe07a2a, 0xf4f4f2]]
 const cruiserLamps = lamps(2.72, -2.84, .72, .78)
+RAGG.yank = { paint: cruiserBody, roof: cruiserRoof, rest: cruiserRest, pairs: CRUISER_PAINT, lamps: cruiserLamps, len: 5.4 }
+// one of the raggare's cars, kind k, in its own paint (r: a seeded random)
+function raggCar(k, r) {
+  const M = RAGG[k], g = new THREE.Group(), tint = c => { const m = MAT.vcShiny.clone(); m.color.set(c); return m }
+  const [c1, c2] = M.pairs ? r.pick(M.pairs) : [r.pick(M.colors), null]
+  g.add(mesh(M.paint, tint(c1)), mesh(M.rest, MAT.vcShiny), new THREE.Mesh(M.lamps.front, MAT.lamp), new THREE.Mesh(M.lamps.rear, MAT.red))
+  if (M.roof) g.add(mesh(M.roof, tint(c2)))
+  g.rotation.order = 'YZX'
+  return g
+}
 // the amber flashers at the four corners (where the glow sprites go, too)
 const AMBER_AT = [[2.68, .8, .9], [2.68, .8, -.9], [-2.8, .95, .9], [-2.8, .95, -.9]]
 const cruiserAmber = merge(AMBER_AT.map(([x, y, z]) => part(box(.18, .2, .3), W, { x, y, z })))
@@ -514,7 +626,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     for (const m of movers) {
       if (m.ref === self) continue
       // (a bus pulling out of a bay ahead, indicating: the trucks behind in the lane beside stop for it too)
-      const g = ahead(x, y, z, fx, fz, half, m.x, m.y, m.z, m.hx, m.hz, m.half, reach, m.ref?.yieldOut ? 4.8 : 2.3)
+      const lat = m.ref?.yieldOut ? 4.8 : 2.3
+      // (its middle, and its back end: on a bend a long one's middle can be out of line while its back is right ahead)
+      const g = Math.min(ahead(x, y, z, fx, fz, half, m.x, m.y, m.z, m.hx, m.hz, m.half, reach, lat),
+        ahead(x, y, z, fx, fz, half, m.x - m.hx * (m.half - 1), m.y, m.z - m.hz * (m.half - 1), m.hx, m.hz, 1, reach, lat))
       if (g < best) { best = g; block = m.ref }
     }
     for (const c of cars) {
@@ -524,6 +639,78 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     return best
   }
+  // ----- overtaking, and the high beams -----
+  // A truck held up behind a car (a slow one, not one held for good reason) for LATE seconds, or behind its timetable
+  // (late), flashes its high beams at it (v.flash) and, where the road ahead is its own (no E18, ramps, tracks, lights)
+  // and about straight, with nothing coming the other way for PASS_LOOK, pulls out into the other lane and passes: v.ov
+  // eases from 0 (its lane) to 1 (the other: passLane), and back once what it passed is behind it. Cars coming the other way
+  // stop for one out in their lane (the movers in updateCars). Ville (reckless) goes at once, round bends, and looks less far.
+  const LATE = 3, PASS_LOOK = 130, _pd0 = [0, 0], _pd1 = [0, 0]
+  let nightK = 0
+  const isCar = b => !!b && b.kind != null && b.vf != null
+  // what is coming the other way within reach, in either lane in front of o: [distance, the car or mover's ref]
+  function oncoming(o, reach, self) {
+    const x = o.position.x, y = o.position.y, z = o.position.z, fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
+    let best = Infinity, by = null
+    const test = (px, py, pz, hx, hz, ref) => {
+      const dx = px - x, dz = pz - z, along = dx * fx + dz * fz
+      if (along > 0 && along < reach && along < best && Math.abs(dx * fz - dz * fx) < 5.5 && Math.abs(py - y) < 3 && hx * fx + hz * fz < -.5) { best = along; by = ref }
+    }
+    for (const m of movers) if (m.ref !== self) test(m.x, m.y, m.z, m.hx, m.hz, m.ref)
+    for (const c of cars) if (c.P && shown(c) && !(c.ghost > 0)) test(c.x, c.y, c.z, c.hx, c.hz, c)
+    return [best, by]
+  }
+  // is P, from s on for len (dir its way), an ordinary road of its own, about straight (bendy: any bend) and without lights?
+  function passable(P, s, dir, len, bendy = false) {
+    const id = P.ids?.[P.index(s)]
+    if (!id || id === 'e18' || id === 'field' || id === 'lot' || id.startsWith('ramp') || Math.abs(P.laneAt(s)) > 2) return false
+    for (let k = 4; k <= len; k += 4) { const sk = s + dir * k; if (sk < 0 || sk > P.len || P.ids[P.index(sk)] !== id) return false }
+    if (!bendy) {
+      const a = P.dir(s, 3, _pd0)
+      for (const k of [len / 2, len]) { const b = P.dir(s + dir * k, 3, _pd1); if (a[0] * b[0] + a[1] * b[1] < .94) return false }
+    }
+    for (const X of lights.onPath(P)) { const d = (X.s - s) * dir; if (d > -12 && d < len + 12) return false }
+    return true
+  }
+  // each frame for vehicle v (object o on P at s going dir, half its half length), held back to follow (0..1) by `by`:
+  // late, whether it is behind its timetable. Returns the follow to use (1 while it is out passing: the car it passes is
+  // beside it, not in its way). hooks.onClose(v, other): Ville out passing with something coming close at him
+  function passStep(v, o, P, s, dir, half, by, follow, dt, late = false, reckless = false) {
+    const fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
+    if (v.flash > 0) v.flash -= dt
+    if (v.ovOn) {
+      const pb = v.ovBy, [on, who] = oncoming(o, 14 + half, v)
+      if (reckless && on < 6 + half && !v.ovClose) { v.ovClose = true; onClose?.(v, who) }
+      // past it (or it is gone): back into its lane, now clear ahead of what it passed
+      const bp = pb?.obj ? pb.obj.position : pb, gone = !pb || (pb.obj ? !pb.obj.visible : !pb.P || !shown(pb))
+      const behind = gone || (o.position.x - bp.x) * fx + (o.position.z - bp.z) * fz > half + (pb.obj ? 5.6 : CAR_L / 2) + (reckless ? 1 : 3)
+      if (behind || (v.ovT += dt) > 10) { v.ovOn = false; v.ovBy = null }
+      else {
+        // (another car going its way, out in the lane it is in: behind that)
+        return Math.min(1, clamp((clearAheadIn(o, half, v) - 3) / 8, 0, 1))
+      }
+    } else if ((isCar(by) || (reckless && by?.obj)) && follow < .9) {
+      v.stuckT = (v.stuckT || 0) + dt
+      const want = reckless ? v.stuckT > .4 : v.stuckT > LATE || (late && v.stuckT > 1)
+      if (want && !(v.flash > 0) && !v.flashed) { v.flash = reckless ? 1 : 1.5; v.flashed = true }
+      if (want && !(v.flash > 0) && passable(P, s, dir, reckless ? 30 : 60, reckless) && oncoming(o, reckless ? 45 : PASS_LOOK, v)[0] === Infinity) {
+        Object.assign(v, { ovOn: true, ovBy: by, ovT: 0, ovClose: false, stuckT: 0, flashed: false })
+        return 1
+      }
+    } else { v.stuckT = 0; v.flashed = false }
+    return follow
+  }
+  // the room ahead of o in the lane it has pulled out into: only what is going its way there (the cars it passes are not)
+  function clearAheadIn(o, half, self) {
+    const x = o.position.x, y = o.position.y, z = o.position.z, fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
+    let best = Infinity
+    for (const m of movers) if (m.ref !== self) best = Math.min(best, ahead(x, y, z, fx, fz, half, m.x, m.y, m.z, m.hx, m.hz, m.half, 20, 1.6))
+    for (const c of cars) if (c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c)) best = Math.min(best, ahead(x, y, z, fx, fz, half, c.x, c.y, c.z, c.hx, c.hz, CAR_L / 2, 20, 1.6))
+    return best
+  }
+  // ease v.ov towards out (1) or in (0) over about a second and a half; the lane offset to pose it at is lane * passLane(v)
+  const passLane = (v, dt) => { v.ov = clamp((v.ov || 0) + (v.ovOn ? 1 : -1) * dt / 1.4, 0, 1); return 1 - 2 * smooth(0, 1, v.ov) }
+  let onClose = null
   // held for good reason (a red light, the blockade, a turn at Snigel to wait for, or behind one that is): nobody
   // gives up waiting behind it and drives through
   // Each keeps root (held itself for good reason) and heldBy (what it waits behind); legit follows heldBy to a root, so
@@ -663,7 +850,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               if (d > -1 && d < 40 && list.some(u => u !== v && inZone(u))) { const g = clamp((d - .3) / 14, 0, 1); if (g < f) { f = g; why = true } }
             }
             if (!(v.ghost > 0)) {
-              const g = clamp((clearAhead(v.obj, half, v) - 2.5) / 10, 0, 1)
+              const g = clamp((clearAhead(v.obj, half, v) - 3.5) / 10, 0, 1)
               if (g < f) { f = g; why = false; by = block }
             }
             // a bus at a stop pulls out only once the lane beside it is clear: nothing there or coming up close behind
@@ -679,6 +866,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               else if (key == null && !pulling) v.outOf = null
             }
           }
+          // (stuck behind a slow car: the high beams, and past it where it can; late: behind its timetable)
+          if (it.moving && !still && !why && !it.hold && !(v.ghost > 0) && v.cur && !it.P.pull) f = passStep(v, v.obj, it.P, it.s, it.dir, half, by, f, dt, t - v.tc > 2)
           v.root = it.hold || (f < .3 && why); v.heldBy = f < .3 && by ? by : null
           v.legit = v.root || legit(v.heldBy)
           // (waiting behind something that isn't held for good reason: after a while, drive on through it)
@@ -691,7 +880,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             const q = v.tp.at(st.turn), o = v.obj
             o.position.set(q.x, Math.max(lerp(v.tp.A.y, v.tp.B.y, q.f), L.height(q.x, q.z) + .1), q.z)
             o.rotation.set(0, q.yaw, 0)
-          } else poseOnPath(v.obj, P, s, P.laneAt(s) * dir, wb, dir)
+          } else poseOnPath(v.obj, P, s, P.laneAt(s) * dir * passLane(v, still ? 0 : dt), wb, dir)
+          headlights(v.obj, nightK, flashOf(v))
           articulate(v.obj, st.turn != null && v.tp ? null : { P, s, dir })
           if (v.obj.userData.hose) v.obj.userData.hose.visible = !!st.unload
           if (v.obj.userData.shut) v.obj.userData.shut.visible = !st.unload
@@ -726,7 +916,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // branches off if it must) and parks, and back to work afterwards. yard: likewise, bays at home, for 'tired' (without
   // them they stop where they are); from those they go home to load up before they set off.
   // onHome(v): called each time one is home. loading(): the one being loaded, { obj, f } (f: 0 to 1 through LOADING)
-  const TURN = 2.4, TIP = 3, LOADING = 3, GAP = 10, HOLD = 19
+  const TURN = 2.4, TIP = 3, LOADING = 3, GAP = 13.5, HOLD = 19
   function roam(kind, paths, make, { speed, dwell, wb, max, onHome, coffee = [], yard = [], kit: withKit = false, dock = null }) {
     const list = [], all_ = Object.values(paths)
     // the dock (Box Schakt's): coming home, a truck turns off to the right dock.s from home into the dock (dockStage 1),
@@ -752,7 +942,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       return m.get(Q)
     }
     const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
-    const target = (P, s, dir) => { poseOnPath(dummy, P, s, P.laneAt(s) * dir, wb, dir); return dummy }
+    const target = (P, s, dir, m = 1) => { poseOnPath(dummy, P, s, P.laneAt(s) * dir * m, wb, dir); return dummy }
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
     // a turn: from where it is now to (P2, s2, dir2): round to face the other way, a three-point turn (threePoint);
     // else (no room for one, or not that much of a turn) a swing round, or reversing out of a bay (back)
@@ -961,11 +1151,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                 if (along > 0 && along < GAP + 8 && lat < 2.4 && Math.cos(u.obj.rotation.y - o.rotation.y) > .3) { const g = clamp((along - GAP) / 8, 0, 1); if (g < follow) { follow = g; why = false; by = u } }
               }
               // or anything else in its way (a car, a bus), and at a red light
-              if (!(v.ghost > 0)) { const g = clamp((clearAhead(o, 5.2, v, 20) - 2.5) / 8, 0, 1); if (g < follow) { follow = g; why = false; by = block } }
+              if (!(v.ghost > 0)) { const g = clamp((clearAhead(o, 5.2, v, 20) - 3.5) / 8, 0, 1); if (g < follow) { follow = g; why = false; by = block } }
               for (const X of lights.onPath(P)) {
                 const d = (X.s - v.dir * (STOP_LINE + 5.2) - v.s) * v.dir
                 if (d > -1 && d < 40 && lights.stop(X.light, X.phase(v.dir), d)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true } }
               }
+              if (!why && !(v.ghost > 0) && !P.rest && !P.coffee) follow = passStep(v, o, P, v.s, v.dir, 5.2, by, follow, dt)
               v.root = follow < .3 && why; v.heldBy = follow < .3 && !why ? by : null
               v.legit = v.root || legit(v.heldBy)
               v.slow = follow < .05 && !v.legit ? (v.slow || 0) + dt : 0
@@ -1018,13 +1209,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           } else if (v.dockStage === 2) {
             o.position.set(dockPose.x, dockPose.y, dockPose.z); o.rotation.set(0, dockPose.yaw, 0)
           } else {
-            const T = target(v.P, v.s, v.dir)
+            const T = target(v.P, v.s, v.dir, passLane(v, still ? 0 : dt))
             if (v.fresh) { o.position.copy(T.position); o.rotation.copy(T.rotation); v.fresh = false }
             else {
               o.position.lerp(T.position, k)
               o.rotation.set(0, o.rotation.y + wrap(T.rotation.y - o.rotation.y) * k, lerp(o.rotation.z, T.rotation.z, k))
             }
           }
+          headlights(o, nightK, flashOf(v))
+          // (hazards on while it turns round at the tip loaded, and while it tips)
+          ud.hazard?.(!still && (v.tip || (!!v.turn && ud.load.visible && v.s > 0)), t)
           stuckAt(o, v)
         })
         if (!still) kitStep(dt, t)
@@ -1034,7 +1228,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const _d0 = [0, 0], _d1 = [0, 0], _kv = new THREE.Vector3()
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
   const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
-  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, park: 14, wb: 7, max: 14 }, infra.routes.lastbilHem) : idle('lastbil')
+  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, park: 14, wb: 7, max: 14, half: 5.5 }, infra.routes.lastbilHem) : idle('lastbil')
   // Box Schakt's dump trucks. jok: which of them (by purchase order) carry Jokerit's sticker; once Jokerit is bankrupt
   // (bust) they keep it until they are next back at the yard. destroy(i): Pedro sabotages truck i: it leaves the fleet
   // at once (game.js has already taken it off the count, and moved the later ones up), burns where it stands for
@@ -1063,6 +1257,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // pushed onto the verge, out of the other trucks' way
     o.position.x += Math.sin(o.rotation.y) * 6; o.position.z += Math.cos(o.rotation.y) * 6; o.position.y -= .3
     const { x, y, z } = o.position
+    if (o.userData.beam) { o.remove(o.userData.beam, ...o.userData.flare); o.userData.beam = null } // (no lights on a wreck)
     o.traverse(m => { if (m.isMesh) m.material = charred })
     o.rotation.z += .12
     emit.burst(x, y + 2, z, 26, { color: 0xff8a2a, size: 2.4, grow: 5, life: 1.2, rise: 8, speed: 12, bright: true, alpha: 1 })
@@ -1132,9 +1327,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const e18 = L.net.graph.roads.e18 ? 14 : 0
     for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
   }
+  // The raggare (RAGG_KINDS, a car each, main board only): idle until a meetup (meetStep), when each drives in from an
+  // edge of the board to Kungsporten by the shortest way (TR.toLot), cruising slowly (vf), parks in a meet bay of its own
+  // (KUNGS_MEET) for the meetup, and leaves the nearest way. They are cars like the others (out at night too, k 0), each
+  // drawn as a model of its own (c.model, raggCar) in place of its instance
+  const RAGG_KINDS = L.map.id === 'main' ? ['yank', 'hatch', 'saloon', 'coupe', 'hatch'] : []
+  for (const kind of RAGG_KINDS) cars.push({ kind: 'road', ragg: kind, vf: .62 + r() * .1, k: 0, v: 0, s: 0, P: null, meetP: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
   // at night only the cars with k below the night's share drive (see updateCars)
   const rk = rng(101)
-  for (const c of cars) c.k = rk()
+  for (const c of cars) c.k = c.ragg ? 0 : rk()
   const carMesh = new THREE.InstancedMesh(carGeo, MAT.vcShiny, cars.length)
   const carLampF = new THREE.InstancedMesh(carLamps.front, MAT.lamp, cars.length)
   const carLampR = new THREE.InstancedMesh(carLamps.rear, MAT.red, cars.length)
@@ -1144,6 +1345,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // these move every frame: nothing else (the flood in Hammars) should touch their instances
   carMesh.userData.dynamic = carLampF.userData.dynamic = carLampR.userData.dynamic = true
   root.add(carMesh, carLampF, carLampR)
+  for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   const CAR_L = 4.6, CAR_ACC = 6, DEC = 14
   // a car on show, or coming: one that is going (at night) counts until it is half gone
@@ -1152,6 +1354,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const crowded = (x, z, d, self, all = false) => cars.some(o => o !== self && o.P && !(o.wait > 0) && (all || o.fade > 0 || o.on) && Math.hypot(o.x - x, o.z - z) < d)
   // the board starts with the cars spread along the roads, none on top of another
   for (const c of cars) {
+    if (c.ragg) continue
     for (let k = 0; k < 12; k++) {
       c.P = TR.anywhere(c.kind, r) ?? TR.fromEdge(c.kind, r)
       if (!c.P) break
@@ -1249,8 +1452,30 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   let clock = 0
   // the cars that could no longer stop short of the junction ahead of them, which they have not claimed: node -> [car, pass]
   const committed = new Map()
+  // the raggare's meetups at Kungsporten, every MEET_EVERY s (once the last has gone home): they set off from the edges
+  // of the board a few seconds apart and stand in the meet bays for MEET_T s (hooks.onMeet: the news)
+  const MEET_EVERY = [200, 420], MEET_T = [70, 110]
+  let meetT = 60 + r() * 90
+  let meetNews = false
+  function meetStep(dt) {
+    if (!RAGG_KINDS.length) return
+    const rs = cars.filter(c => c.ragg)
+    // (the news once the first of them has parked)
+    if (meetNews && rs.some(c => c.P?.park && c.s > c.P.park.s - 1)) { meetNews = false; hooks.onMeet?.() }
+    if ((meetT -= dt) > 0) return
+    if (rs.some(c => c.P || c.meetP)) { meetT = 20; return }
+    meetT = MEET_EVERY[0] + r() * (MEET_EVERY[1] - MEET_EVERY[0])
+    const T = MEET_T[0] + r() * (MEET_T[1] - MEET_T[0])
+    let n = 0
+    rs.forEach((c, k) => {
+      const P = TR.toLot(KUNGS_MEET, KUNGS_MEET.bays[k % KUNGS_MEET.bays.length], T, r)
+      if (P) { c.meetP = P; c.wait = .5 + k * 2.5 + r() * 2; c.on = true; n++ }
+    })
+    meetNews = n > 0
+  }
   function updateCars(dt, share, still) {
     clock += dt
+    if (!still) meetStep(dt)
     committed.clear()
     for (const c of cars) {
       if (!c.P || c.wait > 0 || c.stuck || c.ghost > 0 || !shown(c)) continue
@@ -1283,6 +1508,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // way ahead (another car on the stretch it is about to drive, unless coming the other way)
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i]
+      // (a wreck, after Ville: it stands where it was hit for a while, then is towed away)
+      if (c.wreck > 0 && !still && (c.wreck -= dt) <= 0) { c.stuck = false; c.root = false; c.v = 0; release(c); c.wait = 1 + r(); c.fade = 0 }
       if (c.stuck || !c.P || c.wait > 0 || still) continue
       let free = 1e9, by = -1
       if (c.ghost > 0) c.ghost -= dt
@@ -1304,7 +1531,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // the player's trucks, buses and taxis (movers), likewise
       let mb = null
       if (!(c.ghost > 0)) for (const m of movers) {
-        if (Math.abs(m.x - c.x) > AHEAD + 8 || Math.abs(m.z - c.z) > AHEAD + 8 || m.hx * c.hx + m.hz * c.hz < -.3) continue
+        // (one coming the other way out in this lane, passing: it stops for that too)
+        if (Math.abs(m.x - c.x) > AHEAD + 8 || Math.abs(m.z - c.z) > AHEAD + 8 || (m.hx * c.hx + m.hz * c.hz < -.3 && !(m.ref?.ov > .3))) continue
         // (a bus pulling out of a bay ahead, indicating: a car behind it in the lane beside stops for it too)
         const yieldTo = m.ref?.yieldOut && (m.x - c.x) * m.hx + (m.z - c.z) * m.hz > m.half + CAR_L / 2 - .5, reach = yieldTo ? 4.8 : 2.2
         let along = -1
@@ -1330,6 +1558,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (c.s < pk.s - 1) c.pt = 0
         else if (c.v < .4) { c.pt = (c.pt || 0) + dt; if (c.pt > pk.T) { c.parkP = c.P; c.pt = 0 } }
         free = Math.min(free, pk.s - c.s + .8)
+        // (standing in its bay, or at the pumps, for good reason: those behind wait for it)
+        if (c.s > pk.s - 1) c.root = true
       }
       const k = c.P.index(c.s), want = Math.min(c.P.vcap[k] * c.vf, Math.sqrt(2 * DEC * .6 * Math.max(0, free - .8)), Math.max(0, free - .8) / .6)
       c.v = clamp(want, c.v - DEC * dt, c.v + CAR_ACC * dt)
@@ -1338,20 +1568,22 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (pk && c.parkP !== c.P && c.s > pk.s - 1) c.held = 0
       if (c.held > 12) { c.ghost = 2; c.held = 0 }
     }
+    const hide = (c, i) => { dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); if (c.model) c.model.visible = false }
     cars.forEach((c, i) => {
       if (c.stuck) return
-      if (!c.P) { dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); return }
-      // off the board: a new car comes on at an edge, as soon as there is room
+      if (!c.P && !c.meetP) return hide(c, i)
+      // off the board: a new car comes on at an edge, as soon as there is room (a raggare on its way to a meetup: its tour)
       if (c.wait > 0 && (c.wait -= dt) <= 0) {
-        const P = TR.fromEdge(c.kind, r), p = P?.at(0)
-        if (P && !crowded(p[0], p[2], 14, c)) { c.P = P; c.s = 0; c.ni = 0; c.v = P.vcap[0] * c.vf; c.x = p[0]; c.y = p[1]; c.z = p[2] }
+        const P = c.meetP ?? TR.fromEdge(c.kind, r), p = P?.at(0)
+        if (P && !crowded(p[0], p[2], 14, c)) { c.P = P; c.meetP = null; c.s = 0; c.ni = 0; c.v = P.vcap[0] * c.vf; c.x = p[0]; c.y = p[1]; c.z = p[2] }
         else c.wait = .5
       }
+      if (!c.P) return hide(c, i)
       if (c.wait <= 0 && !still) {
         c.s += c.v * dt
         const P = c.P
         if (P.next && c.s > P.len - 2) { release(c); c.P = TR.next(P, r); c.s -= P.len - 4; c.ni = 0 }
-        else if (!P.next && c.s >= P.len) { release(c); c.wait = .2 + r() * 1.5; c.fade = 0 }
+        else if (!P.next && c.s >= P.len) { release(c); c.fade = 0; if (c.ragg) { c.P = null; c.wait = 0; return hide(c, i) } c.wait = .2 + r() * 1.5 }
       }
       // day and night: a car comes or goes where it is, if there is room for it there (and not in a junction)
       const want = c.k < share
@@ -1379,6 +1611,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // rattling along the unpaved Hax road
       if (!hx.paved && ri === 'r12' && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
       if (size > 0) stuckAt(dummy, c)
+      // (a raggare: its own model where its instance would be)
+      if (c.model) { const m = c.model; m.visible = size > 0; m.position.copy(dummy.position); m.rotation.copy(dummy.rotation); m.scale.copy(dummy.scale); dummy.scale.setScalar(0) }
       dummy.updateMatrix()
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix)
     })
@@ -1585,6 +1819,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const half = hx.dur / 2, out = tt < half, u = out ? tt / half : (tt - half) / half
       const s = hx.P.len * (out ? smooth(0, 1, u) : 1 - smooth(0, 1, u)), dir = out ? 1 : -1
       poseOnPath(o, hx.P, s, hx.P.laneAt(s) * dir, 6, dir)
+      headlights(o, nightK, 0)
       // the potholes
       if (!hx.paved && hx.P.ids[hx.P.index(s)] === 'r12') {
         o.position.y += Math.abs(Math.sin(t * 14)) * .4
@@ -1596,7 +1831,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // ----- Ville's taxi to Gupittaa (set(left, total): seconds left of his trip, null when he is home): out along
   // routes.ville.out in the first VILLE_OUT of the trip and off the board on the E18 to the west, back in along
   // routes.ville.back in the last; in between he is in Gupittaa. Timed by its own clock, kept in step with the game's
-  const VILLE_OUT = .3
+  const VILLE_OUT = .3, VILLE_CATCH = 1.6
   const vl = { R: infra.routes.ville, obj: null, end: 0, total: 1 }
   const ville = {
     set(left, total) {
@@ -1610,20 +1845,48 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       }
       if (!vl.end || Math.abs(vl.end - now - left) > 1) { vl.end = now + left; vl.total = total }
     },
-    update(still) {
+    // driven, not posed: he keeps to the clock where the road is clear (sT) and is held up behind what is in his way, and
+    // catches up after (at up to VILLE_CATCH times his usual speed); reckless, he flashes and overtakes at once (passStep),
+    // and from the end of his leg's time drives on until he is off the board, or home
+    update(still, dt) {
       const o = vl.obj
       if (!o) return
       const f = vl.end ? 1 - (vl.end - performance.now() / 1000) / vl.total : -1
-      const out = f >= 0 && f < VILLE_OUT, back = f > 1 - VILLE_OUT && f < 1
-      o.visible = out || back
+      if (f >= 0 && f < VILLE_OUT && vl.leg !== 'out') Object.assign(vl, { leg: 'out', s: 0, crashed: false })
+      else if (f > 1 - VILLE_OUT && f < 1 && vl.leg !== 'back') Object.assign(vl, { leg: 'back', s: 0, crashed: false })
+      const out = vl.leg === 'out', P = out ? vl.R.out : vl.R.back
+      if (vl.leg && vl.s >= P.len - .01 && (out ? f >= VILLE_OUT || f < 0 : f >= 1 || f < 0)) vl.leg = null
+      o.visible = !!vl.leg
       if (!o.visible || still) return
-      const P = out ? vl.R.out : vl.R.back, u = out ? f / VILLE_OUT : (f - 1 + VILLE_OUT) / VILLE_OUT
+      const u = clamp(out ? f / VILLE_OUT : (f - 1 + VILLE_OUT) / VILLE_OUT, 0, 1)
       // easing away from home and into it, steady at the edge of the board, where he shrinks out of sight
       const ease = x => (x < .2 ? x * x / .4 : x - .1) / .9 // from rest to steady speed over the first fifth
-      const s = P.len * (out ? ease(u) : 1 - ease(1 - u))
-      poseOnPath(o, P, s, P.laneAt(s), 3, 1)
-      o.scale.setScalar(clamp((out ? P.len - s : s) / 8, 0, 1))
+      const sT = f < 0 || (out ? f >= VILLE_OUT : f >= 1) ? P.len : P.len * (out ? ease(u) : 1 - ease(1 - u))
+      let follow = 1, by = null
+      if (vl.ghost > 0) vl.ghost -= dt
+      else { follow = clamp((clearAhead(o, 2.4, vl, 18) - 1.5) / 7, 0, 1); by = block }
+      follow = passStep(vl, o, P, vl.s, 1, 2.4, by, follow, dt, true, true)
+      vl.slow = follow < .05 ? (vl.slow || 0) + dt : 0
+      if (vl.slow > PATIENT) { vl.ghost = 3; vl.slow = 0 }
+      vl.s = Math.min(sT, vl.s + VILLE_CATCH * P.len / (VILLE_OUT * vl.total) * dt * follow)
+      poseOnPath(o, P, vl.s, P.laneAt(vl.s) * passLane(vl, dt), 3, 1)
+      o.scale.setScalar(clamp((out ? P.len - vl.s : vl.s) / 8, 0, 1))
+      headlights(o, nightK, flashOf(vl))
     },
+  }
+  // something coming close at Ville while he is out passing: now and then (VILLE_CRASH, once a leg at most) it is a car,
+  // and it ends in the ditch. Not Ville: his Pösö is indestructible, and so is he (hooks.onVilleCrash: the game's toll)
+  const VILLE_CRASH = .12
+  onClose = (v, who) => {
+    if (v !== vl || vl.crashed || !isCar(who) || Math.random() > VILLE_CRASH) return
+    vl.crashed = true
+    Object.assign(who, { stuck: true, wreck: 9, v: 0, root: true })
+    const x = (who.x + vl.obj.position.x) / 2, y = who.y + 1, z = (who.z + vl.obj.position.z) / 2
+    if (!calm) {
+      emit.burst(x, y, z, 18, { color: 0xffe0a0, size: 1.2, life: .6, rise: 4, speed: 12, bright: true, alpha: 1 })
+      emit.burst(who.x, y, who.z, 14, { color: 0x6b6b6b, size: 2.2, grow: 4, life: 2.4, rise: 4, speed: 3, alpha: .7 })
+    }
+    hooks.onVilleCrash?.(vl.obj.position)
   }
 
   // ----- Kreppelby's night cruise (go): a long chain of old cars nose to tail round routes.cruise for `dur` seconds,
@@ -1714,7 +1977,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const v of sopbil.list) mover(v.obj, 5.2, v)
       for (const v of dumpers.list) mover(v.obj, 5.2, v)
       mover(hx.obj, 5.2, hx); mover(vl.obj, 2.4, vl)
-      trucks.update(t, still); buses.update(t, still); sopbil.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      nightK = night
+      trucks.update(t, still); buses.update(t, still); sopbil.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(dt, lerp(1, .3, night), still); planeFleet.update(t, still)
     },
     // the E18 blockade: { x, z } while it stands, null when the road is open

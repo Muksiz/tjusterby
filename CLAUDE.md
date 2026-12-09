@@ -53,8 +53,10 @@ Three layers, with data flowing one way:
      the rock crusher `p_kross`. A project with `dig` needs that many excavators before it can start (`digShort`): Östbanan,
      Tjusterby C, the double track, the airport stages and Googol's cooling water. The map shows them at `SITES.schakt`, in Box.
    - Dump trucks (`dumper`, Box Schakt): a project's `haul` is how many it needs, beside `dig` (`haulShort`). On the map
-     they drive out from Box along r0, each trip to a random one of `infra.routes.dumpers` (Borgå, Tjusterby, Sköldvik),
-     and back (`roam` in `vehicles.js`, `vehicles.dumpers`). Home is the loading spot in Box Schakt's yard (`SCHAKT_YARD`,
+     they drive out from Box along r0, each trip to a random one of `infra.routes.dumpers` (Borgå, Tjusterby, Sköldvik):
+     off the road along a dirt spur to a turning patch, where they tip onto a pile (`TIPS`, `tipEnd`, `TIP_PILE` in land.js,
+     kept clear as pads; drawn in infra.js, the pile grey gravel while a väglag's order is being driven, `infra.tips`,
+     `worldState().grus`), and back (`roam` in `vehicles.js`, `vehicles.dumpers`). Home is the loading spot in Box Schakt's yard (`SCHAKT_YARD`,
      `schaktAt` and `SCHAKT_A` in land.js; drawn by `schakt()` in sites.js, on its own pad): every path starts there and leaves
      by the gate onto r0. Coming home a truck turns off to the right into the dock (`SCHAKT_YARD.dock`, `routes.dock`, roam's
      `dock`: `legTo` legs, `dockStage`) and reverses from there under the loader; the next waits in the dock, the one after it at
@@ -84,7 +86,8 @@ Three layers, with data flowing one way:
      onto its way home; one at a time (`zone` to `zoneEnd`: the next waits on r6).
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
      drives out loaded, turns round at the end (`turn`: a three-point turn, `threePoint`, where there is room for one, else a
-     swing round), tips (`TIP`) and drives home empty to load up (`LOADING`). It slows on
+     swing round), tips (`TIP`; its hazard lights and the roof beacon flash while it turns round loaded and tips,
+     `userData.hazard`, `addHazards`) and drives home empty to load up (`LOADING`). It slows on
      bends and keeps `GAP` behind the truck in front, and a route change mid-trip (`reroute`) turns it back to where the new
      path branches off (`prefix`): every path in `roam` starts at home.
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
@@ -132,6 +135,11 @@ Three layers, with data flowing one way:
      suspicion, or with `VILLE_LOST` chance nothing (`VILLE_LOST_NEWS` in main.js); flag `ville` in the paper. On the map his
      black taxi (`vehicles.ville`, kind 'ville', followable) drives `infra.routes.ville.out` from Tjusterby by r0 and r2 onto
      the E18 at Kullo (ramp4) and off the board to the west, and back by ramp2 at the end of the trip (`G.ville`: seconds left).
+     He is driven, not posed: on the clock where the road is clear, held up behind what is in his way, catching up after
+     (`VILLE_CATCH`), and reckless: he flashes and overtakes at once, cars and trucks alike (`passStep`). Something coming close
+     at him while he is out passing is, with `VILLE_CRASH` chance (once a leg), a car that ends in the ditch (`onClose`: a wreck
+     that stands a while, `c.wreck`) and `onVilleCrash` -> `villeCrash` in game.js: `VILLE_CRASH_INFL` influence and
+     `VILLE_CRASH_ANG` anger or mood, the flag `villekrasch` and an extra edition. His Pösö is indestructible, and so is he.
    - Kreppelby (`p_hk` the headquarters, then `p_krep1`–`p_krep4`, `krepBuilt`): the side quest; `fx.all` multiplies all income (`allMul`).
      From the first tower a night cruise (`cruise`, `cruiseOpen`, `cruiseReady`, `cruiseCost` growing with `S.cruises`) can be held every
      `CRUISE_EVERY` s (`S.cruiseT` counts down): anger `CRUISE_ANG` lower, or council mood `CRUISE_MOOD` up. On the map (`world.cruise(dur)`)
@@ -261,8 +269,16 @@ Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the
 Background traffic: `net.graph` is the network as the cars see it (nodes where roads meet, a roundabout one node; road ends
 that are 'edge', off the board, or 'dead'). `traffic.js` gives each car a tour of its own through it, in its lane (straight on
 or round a curve at a junction, anticlockwise round a roundabout, round in a loop at a dead end; at a dead end into a car park, the
-map's `parks`, Kungsporten's `KUNGS_LOT` in land.js, it noses into one of the bays left `free` for it, stands there a while, `P.park`,
-backs out, `P.rev`, and drives back the way it came), and `updateCars` in
+map's `parks` in land.js, it noses into one of the bays left `free` for it (`plan(bay)`: its legs in, back and out, `rowPlan`
+for a row of bays), stands there a while (`T`), `P.park`, backs out, `P.rev`, and drives back the way it came: Kungsporten's
+`KUNGS_LOT`, Snigel's pumps (`SNIGEL_PUMPS`: in along a pump lane, out round the back, no reversing) and Hax Bil & Plåt
+(`HAX_GARAGE`, at the end of r12: a garage the cars drive into for repairs, `haxGarage` in sites.js)). Now and then the
+raggare meet at Kungsporten (`meetStep`, every `MEET_EVERY` s): five old cars (`RAGG_KINDS`, models `raggCar`: an eighties
+hatchback, a boxy saloon, a coupe and a fifties American; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
+their instances) come in from the nearest edges by the shortest way (`TR.toLot`: a tour with a goal, `goalCost` over
+`distFrom`), cruising slowly, park side by side in the front row's meet bays (`KUNGS_MEET`, `KUNGS_LOT.meet`) and leave the
+nearest way; Kungsporten queues meanwhile (`hooks.onMeet`, once the first has parked: the news, `MEET_NEWS` in main.js). The stores are Korvkungen,
+Bygg-Bosse and Motonet (towns.js `kungsporten`), and `updateCars` in
 `vehicles.js` drives them: each keeps its distance from what is in its way ahead, claims a junction before it drives in
 (`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
@@ -290,6 +306,12 @@ Nothing drives through anything: the player's vehicles on the road are `movers` 
 behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
 slow; one held for good reason (`legit`: a red light, the blockade, Snigel taken, or behind one that is) is waited for, any
 other wait gives up after `PATIENT` seconds and drives on through.
+A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
+(`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
+`PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out
+in the other lane at `v.ov` 1), and the cars coming the other way stop for one out in their lane. Not the buses.
+Headlights (`addBeams`, `headlights(o, night, high)`): the trucks, buses, rubbish trucks and Ville's taxi light the road ahead
+at night (`nightK`, the update's night), and the high beams flash a glare at the lamps by day too.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site

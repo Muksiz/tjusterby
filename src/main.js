@@ -12,7 +12,7 @@ import {
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, gen, aiName, talking, answer, TALK_STEPS, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt, gupiOnAir,
-  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, CRUISE_ANG, CRUISE_MOOD, CRUISE_EVERY, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
+  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_ANG, CRUISE_MOOD, CRUISE_EVERY, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
   sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
 } from './game.js'
@@ -607,7 +607,7 @@ let lovisaSeen = false, onMain = true
 // were the Lovisaborna rioting at the last tick
 let riotWas = false
 const worldState = () => ({
-  traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, lax: stromOn(S) && S.lax >= 1, damm: !!S.done.p_damm, benkku: S.done.p_benkku ? (S.benkkuDown ? 'down' : 'up') : null, gupi: S.done.p_gupi ? (S.gupiLate > 0 ? 'hut' : 'mast') : null, haxPaved: !!S.done.p_haxvag, kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
+  traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, lax: stromOn(S) && S.lax >= 1, damm: !!S.done.p_damm, benkku: S.done.p_benkku ? (S.benkkuDown ? 'down' : 'up') : null, gupi: S.done.p_gupi ? (S.gupiLate > 0 ? 'hut' : 'mast') : null, haxPaved: !!S.done.p_haxvag, grus: !!S.gravel.job?.from?.includes('väglag'), kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState, done: Object.keys(S.done).filter(k => S.done[k]),
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
@@ -749,6 +749,16 @@ async function boot() {
       onBale: () => hay(),
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
+      // the raggare's meetup at Kungsporten (vehicles.js): only the news
+      onMeet: () => news(MEET_NEWS[Math.floor(Math.random() * MEET_NEWS.length)]),
+      // Ville's taxi overtook blind and a car coming the other way ended in the ditch (vehicles.js): the toll, and the paper
+      onVilleCrash: () => {
+        if (!villeCrash(S)) return
+        sfx('crash'); note(S.paper, 'flags', 'villekrasch')
+        news(`Ville körde om i full fart och en mötande bil hamnade i diket. Två döda. Ville och hans Pösö klarade sig utan en repa. −${VILLE_CRASH_INFL} inflytande, och ${councilOn(S) ? 'fullmäktige är upprört' : 'byborna är rasande'}.`)
+        setTimeout(() => extraEdition(s => s.flags.includes('villekrasch')), 4000)
+        afterChange()
+      },
       onCompassHit: (k, kind) => { if (k > .05) sfx(kind === 'splash' ? 'splash' : 'thunk', k) },
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
       // the train to Lovisa and back (click Borgå station, or Lovisa station to come home)
@@ -927,6 +937,12 @@ $('#laxfest').addEventListener('click', () => {
   }
 })
 // what Ville says when he comes back from Gupittaa with nothing
+// the raggare's meetups at Kungsporten (the map's old cars, vehicles.js meetStep)
+const MEET_NEWS = [
+  'Raggarträff på Kungsportens parkering! Gamla bilar, öppna motorhuvar och kö i rondellerna.',
+  'Raggarna samlas vid Kungsporten igen. Den som ska till Motonet får vänta i rondellen.',
+  'Det mullrar vid Kungsporten: raggarträff, och ingen kommer in på parkeringen på en stund.',
+]
 const VILLE_LOST_NEWS = [
   'Ville är tillbaka från Gupittaa utan portföljen. Han minns en karaokebar och att styrelsen sjöng dansband till klockan tre. Inflytande: noll.',
   'Ville kom hem med en ny tatuering och ett kvitto på 40 kebaber. Styrelsen säger att de aldrig träffat honom.',

@@ -79,7 +79,7 @@ export function buildAirForest(L, scene, plot, polys) {
     const x = x0 + r.range(-2, 2), z = z0 + r.range(-2, 2), p = onPlot(x, z)
     if (!(p || polys.some(P => inPoly(x, z, P)))) continue
     if (L.roadD(x, z) < 4 || L.isWater(x, z) || r() < .1 || x < BOARD.x0 + 3 || z < BOARD.z0 + 3 || (!p && L.haulD(x, z) < 9)) continue
-    if (!p && (L.inField(x, z) || L.railD(x, z) < 9 || L.riverD(x, z) < 8 || (L.builtUp(x, z) && !L.nearSite(x, z)))) continue
+    if (!p && (L.inField(x, z) || L.keepOut(x, z, 3) || L.railD(x, z) < 9 || L.riverD(x, z) < 8 || (L.builtUp(x, z) && !L.nearSite(x, z)))) continue
     const t = r(), kind = t < .55 ? 0 : t < .8 ? 1 : 2, [u] = plot.local(x, z)
     // order: when in the felling it falls (west to east across the plot); the rest never does
     trees.push({ x, z, kind, s: r.range(.75, 1.25), a: r() * 6.3, fall: r() * 6.3, order: p ? (u - plot.u0) / (plot.u1 - plot.u0) * .7 + r() * .3 : 9, y: L.height(x, z) - .2 })

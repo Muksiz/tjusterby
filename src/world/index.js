@@ -117,6 +117,8 @@ export async function createWorld(container, hooks, opts = {}) {
   await step()
   const tripHooks = {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
+    onVilleCrash: pos => hooks.onVilleCrash?.(pos),
+    onMeet: () => hooks.onMeet?.(),
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
   const sites = buildSites(L, scene, rail, emit, vehicles)
@@ -429,7 +431,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.tractors.set(G.traktor)
     vehicles.tractors.setTurbo(!!G.turbo)
     vehicles.trucks.set(G.lastbil)
-    vehicles.hax.pave(G.haxPaved); infra.pave(G.haxPaved); infra.haulRoads(G.done || [])
+    vehicles.hax.pave(G.haxPaved); infra.pave(G.haxPaved); infra.haulRoads(G.done || []); infra.tips(!!G.grus)
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
     vehicles.buses.set(G.buss)
     vehicles.ville.set(G.ville, G.villeTrip)

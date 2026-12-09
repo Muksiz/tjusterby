@@ -339,6 +339,16 @@ export function villeStep(S, dt, rnd = Math.random) {
   S.infl += g; addSusp(S, SUSP_VILLE)
   return { infl: g }
 }
+// Ville drives like he owns the road and overtakes blind: now and then (on the map, vehicles.js onClose) a car coming the
+// other way ends in the ditch, with its people dead. His Pösö is indestructible, and so is he. The toll: VILLE_CRASH_INFL
+// influence (it was your man at the wheel) and VILLE_CRASH_ANG anger, or mood
+export const VILLE_CRASH_INFL = 5, VILLE_CRASH_ANG = 10
+export function villeCrash(S) {
+  if (S.jailed || S.gemOn || S.won) return false
+  S.infl = Math.max(0, S.infl - VILLE_CRASH_INFL); addAnger(S, VILLE_CRASH_ANG, 'ville')
+  S.villeCrashes = (S.villeCrashes || 0) + 1
+  return true
+}
 export function toggleStrom(S) { if (!S.done.p_strom || S.gemOn || S.jailed) return false; S.strom = !stromOn(S); return true }
 // On Östbanan it is Box Schakt instead: FLOOD_GRAV diggers and FLOOD_DUMP dump trucks dig so much that the sea rises
 // (only in Hammars); it stays risen even if a dumper is later lost on Haxvägen (S.floodSeen, set when the news breaks)
@@ -538,7 +548,7 @@ export function gravelStep(S, dt) {
 export function acceptGravel(S) {
   const G = S.gravel
   if (!G.offer || G.job || !gravelOpen(S)) return false
-  G.job = { place: G.offer.place, where: G.offer.where, pay: G.offer.pay, left: GRAVEL_TRIP }
+  G.job = { place: G.offer.place, where: G.offer.where, from: G.offer.from, pay: G.offer.pay, left: GRAVEL_TRIP }
   G.offer = null
   return true
 }

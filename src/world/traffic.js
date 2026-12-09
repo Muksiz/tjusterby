@@ -33,8 +33,43 @@ export function traffic(net, closed = new Set(), parks = []) {
   const open = id => !closed.has(id)
   // each dead end as a node of its own, so the cars turning round there take turns (vehicles.js: junction)
   const deads = new Map()
-  let bayTurn = 0
+  const bayTurn = new Map(), nextBay = lot => { const k = bayTurn.get(lot) ?? 0; bayTurn.set(lot, k + 1); return lot.free[k % lot.free.length] }
   const deadAt = (id, end, p) => { const k = id + ':' + end; if (!deads.has(k)) deads.set(k, { p, m: [], dead: true }); return deads.get(k) }
+
+  // Shortest ways for the tours with a goal (vehicles.js: the raggare's meetups): how far each node is from a car park's
+  // dead end, or from the nearest edge of the board, along the open roads (Dijkstra over the nodes)
+  function distFrom(seeds) {
+    const adj = new Map(), link = (a, b, w) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push([b, w]) }
+    for (const r of Object.values(R)) if (open(r.id)) for (let k = 1; k < r.stops.length; k++) { const a = r.stops[k - 1], b = r.stops[k], w = Math.abs(b.s - a.s); link(a.node, b.node, w); link(b.node, a.node, w) }
+    const D = new Map(), Q = []
+    for (const [n, d] of seeds) if (d < (D.get(n) ?? Infinity)) { D.set(n, d); Q.push([n, d]) }
+    while (Q.length) {
+      let bi = 0
+      for (let i = 1; i < Q.length; i++) if (Q[i][1] < Q[bi][1]) bi = i
+      const [n, d] = Q.splice(bi, 1)[0]
+      if (d > D.get(n)) continue
+      for (const [m, w] of adj.get(n) ?? []) if (d + w < (D.get(m) ?? Infinity)) { D.set(m, d + w); Q.push([m, d + w]) }
+    }
+    return D
+  }
+  // (each seed: the stop next to a road's end, and how far that end is from it)
+  const endSeeds = test => Object.values(R).flatMap(r => !open(r.id) ? [] : r.ends.flatMap((e, end) => {
+    if (!test(r, e, end) || !r.stops.length) return []
+    const st = end ? r.stops[r.stops.length - 1] : r.stops[0]
+    return [[st.node, Math.abs((end ? r.len : 0) - st.s)]]
+  }))
+  const lotEnd = (r, lot) => r.ends.findIndex(e => e === 'dead') // (a car park's road: its dead end)
+  const toEdge = distFrom(endSeeds((r, e) => e === 'edge'))
+  const toLot = new Map()
+  const lotDist = lot => { if (!toLot.has(lot)) toLot.set(lot, distFrom(endSeeds((r, e, end) => r.id === lot.road && end === lotEnd(r, lot)))); return toLot.get(lot) }
+  // how far it is to the goal going way (id, s, dir) from a node: to the next node, and on from there; or to the end of
+  // the road, if that is where the goal is
+  function goalCost(goal, id, s, dir) {
+    const r = R[id], stop = dir > 0 ? r.stops.find(t => t.s > s + .5) : r.stops.findLast(t => t.s < s - .5)
+    if (stop) return Math.abs(stop.s - s) + ((goal.lot ? lotDist(goal.lot) : toEdge).get(stop.node) ?? Infinity)
+    const end = dir > 0 ? 1 : 0, e = r.ends[end]
+    return (goal.lot ? id === goal.lot.road && end === lotEnd(r, goal.lot) : e === 'edge') ? Math.abs((end ? r.len : 0) - s) : Infinity
+  }
 
   // the points of road id from s0 to s1 (either way), shifted into the lane on the right, on its surface: [x, z, y]
   function stretch(id, s0, s1) {
@@ -59,13 +94,13 @@ export function traffic(net, closed = new Set(), parks = []) {
   // dead end, by turning round; and next: the state the next tour starts from, or null if it runs off the board
   function walk(st, rand) {
     const legs = [], passes = [] // passes: the nodes on the way, in order, { node, thru: the road if it goes straight on }
-    let { id, s, dir } = st, s0 = s, total = 0, next = null
+    let { id, s, dir, goal } = st, s0 = s, total = 0, next = null
     for (let n = 0; ; n++) {
       const r = R[id], stop = dir > 0 ? r.stops.find(t => t.s > s + .5) : r.stops.findLast(t => t.s < s - .5)
       const sEnd = stop ? stop.s : dir > 0 ? r.len : 0
       // far enough: stop half way along the next stretch, if it is long enough to start the next tour on (any
       // stretch will do in the end)
-      if ((total > BUDGET || n > 80) && Math.abs(sEnd - s) > (n > 80 ? 12 : 40)) {
+      if (((total > BUDGET && !goal) || n > (goal ? 300 : 80)) && Math.abs(sEnd - s) > (n > 80 ? 12 : 40)) {
         const sm = s + dir * Math.abs(sEnd - s) / 2
         legs.push({ id, s0, s1: sm })
         next = { id, s: sm - dir * 4, dir }
@@ -75,7 +110,9 @@ export function traffic(net, closed = new Set(), parks = []) {
         if (r.ends[dir > 0 ? 1 : 0] === 'edge') { legs.push({ id, s0, s1: sEnd }); break }
         // a dead end: round in a loop and back, or into a car park there and park
         const l = r.line, q = dir > 0 ? l[l.length - 1] : l[0], lot = parks.find(k => k.road === id)
-        if (lot) legs.push({ id, s0, s1: sEnd, p: [q[0], q[1]], park: { lot, bay: lot.free[(bayTurn++) % lot.free.length], T: 15 + rand() * 25 } })
+        // (a tour with a goal: its own bay there and its own time, and then off the board the nearest way)
+        if (goal?.lot && goal.lot.road === id) { legs.push({ id, s0, s1: sEnd, p: [q[0], q[1]], park: goal.park }); goal = { edge: true } }
+        else if (lot) legs.push({ id, s0, s1: sEnd, p: [q[0], q[1]], park: { lot, bay: nextBay(lot), T: lot.T[0] + rand() * (lot.T[1] - lot.T[0]) } })
         else {
           legs.push({ id, s0, s1: sEnd, p: [q[0], q[1]], round: true })
           passes.push({ node: deadAt(id, dir > 0 ? 1 : 0, [q[0], q[1]]), thru: null })
@@ -100,7 +137,8 @@ export function traffic(net, closed = new Set(), parks = []) {
         continue
       }
       let k = rand() * ways.reduce((a, w) => a + w.w, 0), way = ways[0]
-      for (const w of ways) if ((k -= w.w) < 0) { way = w; break }
+      if (goal) { let best = Infinity; for (const w of ways) { const c = goalCost(goal, w.id, w.s, w.dir); if (c < best) { best = c; way = w } } }
+      else for (const w of ways) if ((k -= w.w) < 0) { way = w; break }
       passes.push({ node: stop.node, thru: way.on ? id : null })
       if (way.on) { s = stop.s; continue }
       legs.push({ id, s0, s1: stop.s, p: stop.node.p, ring: stop.node.ring })
@@ -130,7 +168,7 @@ export function traffic(net, closed = new Set(), parks = []) {
       const prev = legs[k - 1], g = legs[k]
       const T = j => Math.max(TURN[kinds[j]] ?? TURN.road, TURN[kinds[j + 1]] ?? TURN.road)
       // (at a roundabout each leg stops where it meets the ring)
-      const radOf = (q, j) => q.ring ? q.ring.ro + .8 : q.round ? 6 : q.park ? 1 : T(j)
+      const radOf = (q, j) => q.ring ? q.ring.ro + .8 : q.round ? 6 : q.park ? (q.park.lot.trim ?? 1) : T(j)
       if (prev?.p) { const rad = radOf(prev, k - 1); P = P.slice(Math.max(0, P.findIndex(q => dist(q, prev.p) >= rad))) }
       if (g.p) {
         const rad = radOf(g, k)
@@ -154,27 +192,26 @@ export function traffic(net, closed = new Set(), parks = []) {
         rings.push({ aIn, aOut: t1 - d, iL: pts.length - 1, iA: pts.length + j1.length, iB: pts.length + j1.length + n })
         for (const q of seq) { pts.push(q); kind.push('turn'); rid.push(g.id) }
       } else if (pts.length && prev.park) {
-        // into the car park: along the aisle, into the bay, back out and away again
-        const { lot, bay, T } = prev.park, a = pts[pts.length - 1], a0 = pts[pts.length - 2] ?? a, y = a[2]
-        const W = (lx, lz) => { const q = lot.at(lx, lz); return [q[0], q[1], y] }
-        const Wd = (ux, uz) => [ux * Math.cos(lot.a) + uz * Math.sin(lot.a), -ux * Math.sin(lot.a) + uz * Math.cos(lot.a)]
-        const push = (q, kd = 'park') => { if (dist(q, pts[pts.length - 1]) < .05) return; pts.push(q); kind.push(kd); rid.push(g.id) }
-        const line = (p, q) => { const m = Math.max(1, Math.ceil(dist(p, q) / 1.2)); for (let i = 1; i <= m; i++) push([lerp(p[0], q[0], i / m), lerp(p[1], q[1], i / m), y]) }
-        const [row, , nose] = lot.rows[0], bx = lot.X0 + (bay + .5) * lot.BAY
-        const inZ = lot.aisle - 1.25, outZ = lot.aisle + 1.45, W0 = W(lot.edge - 2, inZ), W1 = W(bx + 4.2, inZ)
-        const B = W(bx, row + nose * -.2), D = W(bx - 3.6, outZ), E = W(lot.edge - 2, outZ)
-        for (const q of joint(a, unit(a[0] - a0[0], a[1] - a0[1]), W0, Wd(-1, 0), Math.max(1.5, dist(a, W0) * .4))) push(q)
-        push(W0); line(W0, W1)
-        for (const q of joint(W1, Wd(-1, 0), B, Wd(0, -nose), 2.8)) push(q)
-        push(B)
+        // into the car park (lot.plan: poses, see land.js): to where it stops, maybe backing out from there, and away
+        const { lot, bay, T } = prev.park, plan = lot.plan(bay), a = pts[pts.length - 1], a0 = pts[pts.length - 2] ?? a, y = a[2]
+        const o = lot.at(0, 0), W = ([lx, lz]) => { const q = lot.at(lx, lz); return [q[0], q[1], y] }
+        const Wd = (ux, uz) => { const q = lot.at(ux, uz); return unit(q[0] - o[0], q[1] - o[1]) }
+        const push = q => { if (dist(q, pts[pts.length - 1]) < .05) return; pts.push(q); kind.push('park'); rid.push(g.id) }
+        // (from p heading tp to the pose q, heading tq: the way it drives, so backwards when backing)
+        let at = a, t = unit(a[0] - a0[0], a[1] - a0[1])
+        const to = (q, tq) => { const Q = W(q); for (const r of joint(at, t, Q, tq, Math.max(1.5, dist(at, Q) * .42))) push(r); push(Q); at = Q; t = tq }
+        for (const q of plan.inn) to(q, Wd(q[2], q[3]))
         const iB = pts.length - 1
-        for (const q of joint(B, Wd(0, nose), D, Wd(-1, 0), 2.8)) push(q)
-        push(D)
-        const iD = pts.length - 1
-        // (forward again: a little way along the aisle first, so it doesn't turn on the spot)
-        line(D, E)
+        let iD = null
+        if (plan.back) {
+          t = [-t[0], -t[1]]
+          for (const q of plan.back) { const d = Wd(q[2], q[3]); to(q, [-d[0], -d[1]]) }
+          iD = pts.length - 1
+          t = [-t[0], -t[1]]
+        }
+        for (const q of plan.out) to(q, Wd(q[2], q[3]))
         const b = P[0], b1 = P[1] ?? b
-        for (const q of joint(E, Wd(1, 0), b, unit(b1[0] - b[0], b1[1] - b[1]), Math.max(1.5, dist(E, b) * .4))) push(q)
+        for (const q of joint(at, t, b, unit(b1[0] - b[0], b1[1] - b[1]), Math.max(1.5, dist(at, b) * .42))) push(q)
         parked = { iB, iD, T }
       } else if (pts.length) {
         // the curve from where the last leg left off to where this one begins
@@ -209,7 +246,7 @@ export function traffic(net, closed = new Set(), parks = []) {
       onE18[i] = kind[i] === 'e18' ? 1 : 0
     }
     // (stopped dead at the bay and where it has backed out, before going forward again)
-    if (parked) for (const k of [parked.iB, parked.iD]) vcap[k] = .3
+    if (parked) for (const k of [parked.iB, parked.iD]) if (k != null) vcap[k] = .3
     for (let i = n - 2; i >= 0; i--) vcap[i] = Math.min(vcap[i], Math.sqrt(vcap[i + 1] ** 2 + 2 * BRAKE * (path.s[i + 1] - path.s[i])))
     // where it is in each junction it passes (within BOX of the middle), in order: vehicles.js lets one in at a time
     // (or any that go straight on along the same road)
@@ -228,7 +265,7 @@ export function traffic(net, closed = new Set(), parks = []) {
       const g = node.ring && rings.shift()
       nodes.push({ node, thru, sIn: path.s[a], sOut: path.s[i - 1], ...(g && { aIn: g.aIn, aOut: g.aOut, sL: path.s[g.iL], sA: path.s[g.iA], sB: path.s[g.iB] }) })
     }
-    const park = parked && { s: path.s[parked.iB], T: parked.T }, rev = parked && [path.s[parked.iB], path.s[parked.iD]]
+    const park = parked && { s: path.s[parked.iB], T: parked.T }, rev = parked?.iD != null && [path.s[parked.iB], path.s[parked.iD]]
     return Object.assign(path, { vcap, onE18, nodes, rid, park, rev })
   }
 
@@ -259,6 +296,15 @@ export function traffic(net, closed = new Set(), parks = []) {
       return tour({ id: r.id, s: 8 + rand() * (r.len - 16), dir: rand() < .5 ? 1 : -1 }, rand)
     },
     next: (P, rand) => tour(P.next, rand),
+    // a tour on from the edge (a road's, not the E18's) to lot's road's dead end by the shortest way, into bay there (lot's
+    // plan) for T seconds, and then off the board the nearest way: the raggare's meetups (vehicles.js)
+    toLot(lot, bay, T, rand) {
+      // (from one of the three nearest edges, so they come soon)
+      const E = entries.filter(e => e.kind !== 'e18' && open(e.id)).map(e => [e, goalCost({ lot }, e.id, e.s, e.dir)]).filter(([, c]) => c < Infinity).sort((a, b) => a[1] - b[1]).slice(0, 3)
+      if (!E.length) return null
+      const e = E[Math.floor(rand() * E.length)][0]
+      return tour({ ...e, edge: true, goal: { lot, park: { lot, bay, T } } }, rand)
+    },
     // a new tour on from where a car is, at s along road id heading dir (1: the way the road runs): when roads close
     from: (id, s, dir, rand) => R[id] && open(id) ? tour({ id, s: clamp(s, 0, R[id].len), dir }, rand) : null,
   }
