@@ -8,7 +8,8 @@ the value at the time of writing in brackets. The constant is what counts, so ch
 ## Principles
 
 - **A parody, in Swedish.** Everything the player sees is Swedish. The places are real (Borgå, Tjusterby,
-  Sköldvik, Lovisa), and every person, company, envelope and word printed in Borgåbladet is invented. The jokes are
+  Sköldvik, Lovisa). People and companies may be real (the Eagle S, the tanker at the Sköldvik pier) or invented;
+  every envelope and word printed in Borgåbladet is invented. The jokes are
   local and dry. Hockey stickers are drawn badges, never the clubs' real logos.
 - **Short.** Either road takes about 45 minutes at 4 clicks a second (`bun run sim 4 ostbanan`,
   `bun run sim 4 googol`). A change that moves that needs a reason.

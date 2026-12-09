@@ -124,7 +124,8 @@ should finish in about 45 minutes (e.g. `bun run sim 4 ostbanan` and `bun run si
 
 ## Conventions
 
-- All player-facing text is Swedish. Places are real; people, newspapers and companies are invented.
+- All player-facing text is Swedish. Places are real; people and companies may be real or invented (the tanker at the
+  Sköldvik pier is the Eagle S). Borgåbladet's name is real, but what it prints is invented.
 - Colour themes (Inställningar, the gear with the map buttons, top right): pine green (default), light and OLED, chosen with
   `data-theme` on `<html>` (set early by an inline script in `index.html`, then by `setTheme` in `main.js`; saved in
   `prefs.theme`). Panel and map-overlay colours in `style.css` go through the variables at the top (`--text`, `--gold`,
