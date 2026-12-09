@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { lerp } from '../world/geo.js'
 import { part, merge, box, cyl, cone, wheel, MAT, mesh } from '../world/kit.js'
 import { badgeTexture } from '../world/badges.js'
+import { vehicleFile } from './vehicleFiles.js'
 
 const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
 
@@ -296,6 +297,7 @@ const BLINK_AT = [[5.23, 1.45], [-5.23, 1.45]]
 const busBlink = [-1, 1].map(sd => merge([...BLINK_AT.map(([x, y]) => part(box(.14, .32, .42), 0xffffff, { x, y, z: sd * 1.08 })), part(box(.5, .18, .06), 0xffffff, { x: 3.2, y: .2, z: sd * 1.32 })]))
 let _blinkSprite = null
 MODELS.buss = () => {
+  const f = fromFile('buss'); if (f) return f
   const g = vehicle(busGeo, lamps(5.25, -5.25, .95, .95)); addBeams(g, 5.25, .95, .95)
   _blinkSprite ??= new THREE.SpriteMaterial({ map: amberGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
   const sides = [-1, 1].map((sd, k) => {
@@ -459,6 +461,104 @@ export function planeGeo() {
   ])
 }
 
+
+// ---------- vehicles from files (vehicleFiles.js; the rules for modelling one are in src/assets/vehicles/README.md) ----------
+// The lights are found by colour, so they survive any modelling tool: pure white the headlights, pure red the tail
+// lights, pure orange the indicators (left on the model's -z side, right on +z). Everything else is the body, in its
+// own colours. A file's settings (set): rotate [x, y, z] in degrees, to face +x with y up if the tool exported it
+// otherwise; length (the model's length along x, in the game's units) or scale; and unless place is false it is
+// stood on the ground (y = 0) and centred on x and z, then moved by offset [x, y, z].
+export const LIGHT_COLORS = { head: 0xffffff, tail: 0xff0000, blink: 0xff8000 }
+const LIGHT_TOL = 12
+const _fc = new THREE.Color()
+const lightOf = hex => {
+  for (const [k, c] of Object.entries(LIGHT_COLORS)) {
+    if ([16, 8, 0].every(sh => Math.abs(((hex >> sh) & 255) - ((c >> sh) & 255)) <= LIGHT_TOL)) return k
+  }
+  return null
+}
+// a mesh's geometry in the file's frame, with only position and normal (and its colour, for the body)
+function plainGeo(m, M, color) {
+  let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+  const vc = g.attributes.color
+  for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k)
+  g.applyMatrix4(M)
+  if (!g.attributes.normal) g.computeVertexNormals()
+  if (color) {
+    const n = g.attributes.position.count, col = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) {
+      const r = vc ? vc.getX(i) : 1, gg = vc ? vc.getY(i) : 1, b = vc ? vc.getZ(i) : 1
+      col[i * 3] = color.r * r; col[i * 3 + 1] = color.g * gg; col[i * 3 + 2] = color.b * b
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  } else g.deleteAttribute('color')
+  return g
+}
+const boxOfGeo = g => (g.computeBoundingBox(), g.boundingBox)
+// the vehicle for kind from its file, or null if it has none (the caller builds it from the code)
+export function fromFile(kind) {
+  const F = vehicleFile(kind)
+  if (!F) return null
+  return buildFromScene(F.scene, F.set)
+}
+export function buildFromScene(scene, set = {}) {
+  const deg = Math.PI / 180, [rx = 0, ry = 0, rz = 0] = set.rotate ?? []
+  scene.updateMatrixWorld(true)
+  const R = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx * deg, ry * deg, rz * deg, 'XYZ'))
+  // every mesh, turned, sorted by what it is
+  const parts = { body: [], head: [], tail: [], blink: [] }
+  scene.traverse(o => {
+    if (!o.isMesh || !o.geometry?.attributes?.position) return
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material, vc = o.geometry.attributes.color
+    const col = _fc.copy(mat?.color ?? new THREE.Color(1, 1, 1))
+    // (vertex colours all alike count as the mesh's colour: a light can come with them; mixed ones are body)
+    const one = !vc || Array.from({ length: vc.count }, (_, i) => i).every(i => Math.abs(vc.getX(i) - vc.getX(0)) + Math.abs(vc.getY(i) - vc.getY(0)) + Math.abs(vc.getZ(i) - vc.getZ(0)) < .01)
+    const seen = vc && one ? col.clone().multiply(new THREE.Color(vc.getX(0), vc.getY(0), vc.getZ(0))) : col
+    const k = one ? lightOf(seen.getHex()) : null, M = R.clone().multiply(o.matrixWorld)
+    if (k) parts[k].push(plainGeo(o, M, null)); else parts.body.push(plainGeo(o, M, col.clone()))
+  })
+  if (!parts.body.length) return null
+  // its size and place
+  const all = new THREE.Box3()
+  for (const g of Object.values(parts).flat()) all.union(boxOfGeo(g))
+  const len = all.max.x - all.min.x || 1, k = set.length ? set.length / len : set.scale ?? 1
+  const [ox = 0, oy = 0, oz = 0] = set.offset ?? [], place = set.place !== false
+  const T = new THREE.Matrix4().makeTranslation(
+    (place ? -(all.min.x + all.max.x) / 2 * k : 0) + ox, (place ? -all.min.y * k : 0) + oy, (place ? -(all.min.z + all.max.z) / 2 * k : 0) + oz)
+  T.multiply(new THREE.Matrix4().makeScale(k, k, k))
+  for (const g of Object.values(parts).flat()) g.applyMatrix4(T)
+  const g = new THREE.Group()
+  g.add(mesh(merge(parts.body), MAT.vcShiny))
+  if (parts.head.length) g.add(new THREE.Mesh(merge(parts.head), MAT.lamp))
+  if (parts.tail.length) g.add(new THREE.Mesh(merge(parts.tail), MAT.red))
+  g.rotation.order = 'YZX'
+  // the headlights' strips and glare: from the front of the white lamps, as far out as their middles
+  if (parts.head.length) {
+    const b = boxOfGeo(merge(parts.head)), side = s => parts.head.map(boxOfGeo).filter(q => Math.sign(q.min.z + q.max.z) === s)
+    const zs = [1, -1].flatMap(s => side(s).map(q => Math.abs((q.min.z + q.max.z) / 2)))
+    const z = zs.length ? zs.reduce((a, c) => a + c, 0) / zs.length : (b.max.z - b.min.z) / 4
+    addBeams(g, b.max.x, Math.max(.3, z), (b.min.y + b.max.y) / 2)
+  }
+  // the indicators: each side's lamps lit in turn, and a glow at their front and back ends
+  if (parts.blink.length) {
+    _blinkSprite ??= new THREE.SpriteMaterial({ map: amberGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+    const sides = [-1, 1].map(sd => {
+      const mine = parts.blink.filter(q => { const b = boxOfGeo(q); return Math.sign(b.min.z + b.max.z) === sd })
+      if (!mine.length) return null
+      const m = new THREE.Mesh(merge(mine), BLINK_OFF), boxes = mine.map(boxOfGeo)
+      const ends = [boxes.reduce((a, q) => q.max.x > a.max.x ? q : a), boxes.reduce((a, q) => q.min.x < a.min.x ? q : a)]
+      const glow = [...new Set(ends)].map(q => { const s = new THREE.Sprite(_blinkSprite), c = q.getCenter(new THREE.Vector3()); s.position.set(c.x * 1.02, c.y, c.z * 1.06); s.scale.setScalar(2.4); s.visible = false; s.raycast = noPick; return s })
+      g.add(m, ...glow)
+      return { m, glow, sd }
+    }).filter(Boolean)
+    g.userData.blink = (side, t) => {
+      const on = side !== 0 && (t * 1.6) % 1 < .5
+      for (const { m, glow, sd } of sides) { const lit = on && side === sd; m.material = lit ? BLINK_ON : BLINK_OFF; glow.forEach(q => { q.visible = lit }) }
+    }
+  }
+  g.userData.fromFile = true
+  return g
+}
 
 // (used by world/vehicles.js)
 export { lamps, vehicle, KINGPIN, TRAILER_AXLE, sticker, amberGlow, noPick, beamMat, beamsAt, beamPair, beamNight, locoGeo, midGeo, freightLocoGeo, tankGeo, carLamps, cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, raggCar, AMBER_AT, cruiserAmber }

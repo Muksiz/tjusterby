@@ -12,6 +12,7 @@ import { planTrees, buildTrees, buildAirForest, buildBoats, buildGulls, wind } f
 import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
 import { buildVehicles } from './vehicles.js'
+import { loadVehicleFiles } from '../assets/vehicleFiles.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
@@ -127,6 +128,8 @@ export async function createWorld(container, hooks, opts = {}) {
     onVilleCrash: pos => hooks.onVilleCrash?.(pos),
     onMeet: place => hooks.onMeet?.(place),
   }
+  // (the vehicles drawn in a modelling tool, src/assets/vehicles/: read before any vehicle is built)
+  await loadVehicleFiles()
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
   const sites = buildSites(L, scene, rail, emit, vehicles)
   const boats = buildBoats(L, scene)
