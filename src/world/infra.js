@@ -74,6 +74,39 @@ export function buildRoads(L, scene) {
     const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4))
     return Array.from({ length: n + 1 }, (_, i) => [lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)])
   }
+  // The join of two road pieces in a route (pts from j on are the second's): where it turns by more than a little, the
+  // points within FILLET of the corner either side (no more than half of either piece) give way to a curve through it,
+  // a quadratic Bézier with the corner as its control point. Only between roads, ramps and haul tracks (ROUND): the E18's lanes are
+  // laid out already, and rings and lots have their own shapes
+  const FILLET = 6, ROUND = new Set([...Object.keys(out).filter(id => id !== 'e18'), 'field'])
+  const fillet = (pts, lane, ids, j) => {
+    const C = pts[j - 1], N = pts[j]
+    if (Math.hypot(N[0] - C[0], N[1] - C[1]) > 4) return
+    // back along the first piece, on along the second, each as far as r (and the index there)
+    const walk = (from, step, stop, r) => {
+      let d = 0, i = from
+      while (i + step !== stop && pts[i + step] && ids[i + step] === ids[from] && d + Math.hypot(pts[i + step][0] - pts[i][0], pts[i + step][1] - pts[i][1]) <= r) { d += Math.hypot(pts[i + step][0] - pts[i][0], pts[i + step][1] - pts[i][1]); i += step }
+      return [i, d]
+    }
+    const lenOf = (from, step) => { let d = 0, i = from; while (pts[i + step] && ids[i + step] === ids[from]) { d += Math.hypot(pts[i + step][0] - pts[i][0], pts[i + step][1] - pts[i][1]); i += step } return d }
+    const r = Math.min(FILLET, lenOf(j - 1, -1) / 2, lenOf(j, 1) / 2)
+    if (r < 1.5) return
+    const [a] = walk(j - 1, -1, -1, r), [b] = walk(j, 1, pts.length, r)
+    const A = pts[a], B = pts[b]
+    const u = [C[0] - A[0], C[1] - A[1]], v = [B[0] - C[0], B[1] - C[1]], lu = Math.hypot(...u), lv = Math.hypot(...v)
+    const cos = (u[0] * v[0] + u[1] * v[1]) / (lu * lv)
+    if (lu < .5 || lv < .5 || cos > .985) return
+    // (round a hairpin, or a short tight curve, the lane closes in towards the middle at its apex: offset further than
+    // the curve's radius there, it would loop)
+    const rho = Math.min(lu, lv) * (1 + cos) * .5, keep = Math.min(clamp((cos + .7) / .7, 0, 1), rho / (Math.max(Math.abs(lane[a]), Math.abs(lane[b])) + .4))
+    const m = Math.max(3, Math.ceil((lu + lv) / 1)), arc = [], aLane = [], aIds = []
+    for (let i = 1; i < m; i++) {
+      const t = i / m, w0 = (1 - t) * (1 - t), w1 = 2 * t * (1 - t), w2 = t * t
+      arc.push([w0 * A[0] + w1 * C[0] + w2 * B[0], w0 * A[1] + w1 * C[1] + w2 * B[1]])
+      aLane.push(lerp(lane[a], lane[b], t) * (1 - (1 - keep) * Math.sin(Math.PI * t))); aIds.push(t < .5 ? ids[a] : ids[b])
+    }
+    pts.splice(a + 1, b - a - 1, ...arc); lane.splice(a + 1, b - a - 1, ...aLane); ids.splice(a + 1, b - a - 1, ...aIds)
+  }
   const route = (pieces) => {
     const pts = [], lane = [], ids = []
     // ln: the lane offset (or a function of the point: the buses into a stop's bay and out); from / to: a lane to ease in
@@ -106,7 +139,10 @@ export function buildRoads(L, scene) {
         if (p.y != null) q.y = p.y
         return q
       })
+      // (a turn from one road onto another: rounded, so the truck swings round a curve, not about a corner)
+      const j0 = pts.length
       P.forEach((p, i) => { pts.push(p); lane.push(id === 'e18' ? 0 : lanes[i]); ids.push(id) })
+      if (j0 > 1 && ROUND.has(ids[j0 - 1]) && ROUND.has(id)) fillet(pts, lane, ids, j0)
     }
     // smooth lane changes at the joins, but not into or out of the E18: lanes there count from its middle, so
     // blending them with a ramp's would swing a truck across the carriageway
