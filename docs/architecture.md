@@ -120,7 +120,7 @@ Three layers, with data flowing one way:
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,
      flag `benkku` and an extra edition, `world.benkkuFall`.
-   - The emperor's statue (`p_kejsare`, `useless`): a naked Trump caricature with a small crown by Borgå cathedral
+   - The emperor's statue (`p_kejsare`, `useless`): the fairy-tale emperor in his new clothes (a made-up cartoon figure: round, white beard, sceptre, tall crown) by Borgå cathedral
      (`SITES.kejsare`, a pad of its own so no house stands there) for 500 000 €. Only its `fx`: suspicion -30, council mood +8,
      anger +25. The model is `assets/buildings/kejsare.js`; `sites.kejsareObj` shows once it is bought (`worldState().kejsare`).
    - Radio Gupi (`p_gupi`, either route): a radio mast on Teleberget (`SITES.tele`, between the two roads into Hammars), Hammars' highest point, a hill of the map's own
