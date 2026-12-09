@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
-import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, BUS_ST_A, busStAt } from './land.js'
+import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
@@ -569,11 +569,12 @@ function snigel(L) {
     part(box(28, .25, 24), 0x8d8f8e),
     part(box(14, 4.2, 6), 0xf4f2ec, { z: -8.5 }), part(box(14.4, .7, 6.4), R, { y: 4.2, z: -8.5 }), part(box(14.1, .15, 6.1), 0x7c7f80, { y: 4.85, z: -8.5 }),
     part(box(10, 2.6, .12), 0x9fc3dc, { y: .45, z: -5.45 }), part(box(1.6, 2.4, .14), 0x5b6d78, { x: 5, y: .3, z: -5.44 }),
-    // the canopy on four posts, white with a yellow and red edge, over two pump islands
+    // the canopy on four posts, white with a yellow and red edge, over two pump islands along the way in (SNIGEL_PUMPS:
+    // the cars fill up in the lanes either side of them)
     ...[[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]].map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x, z })),
     part(box(17, .7, 11), 0xf4f4f0, { y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { y: 5.5, z: 3 }),
-    ...[-3.2, 3.2].flatMap(x => [part(box(1.3, .3, 6.4), 0xb9b6ad, { x, z: 3 }),
-      ...[1.3, 4.7].map(z => part(box(.9, 1.8, .6), R, { x, y: .3, z })), ...[1.3, 4.7].map(z => part(box(.92, .5, .62), Y, { x, y: 1.6, z }))]),
+    ...SNIGEL_PUMPS.ISLANDS.flatMap(z => [part(box(6.4, .3, 1.3), 0xb9b6ad, { z }),
+      ...[-1.7, 1.7].map(x => part(box(.6, 1.8, .9), R, { x, y: .3, z })), ...[-1.7, 1.7].map(x => part(box(.62, .5, .92), Y, { x, y: 1.6, z }))]),
     // the price sign towards the E18 (local -x, -z corner, behind the shop: clear of where the tankers turn)
     part(box(.7, 10, .7), 0x7c7f80, { x: -13, z: -13.5 }),
   ])))
@@ -589,6 +590,28 @@ function snigel(L) {
   top.position.set(-13, 12.3, -13.5); top.rotation.y = -Math.PI / 4; g.add(top)
   const prices = signMesh('95 E10   2,19\nDIESEL   1,99\nKORV   3,50', 4.4, 3, { w: 256, h: 176, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
   prices.position.set(-13, 8.4, -13.5); prices.rotation.y = -Math.PI / 4; g.add(prices)
+  return g
+}
+
+// Hax Bil & Plåt (SITES.haxGarage, HAX_GARAGE): a long low workshop along the back of a gravelled yard, its three doors open
+// (dark inside) towards the yard, where the road cars nose in to be seen to; a sign on the roof, an old wreck and a pile of
+// tyres by the end wall
+function haxGarage(L) {
+  const g = new THREE.Group(), toW = (lx, lz) => HAX_GARAGE.at(lx, lz)
+  const wall = 0xd9cfbd, trim = 0x2f5f8f
+  g.add(mesh(merge([
+    drape(L, [-13, 13, -9.5, 9.5], 0x8f8a80, .5, .2, [toW, SITES.haxGarage]),
+    part(box(22, 4.4, 6), wall, { x: -1.5, z: -6 }), part(box(22.4, .5, 6.6), 0x6b6f72, { x: -1.5, y: 4.4, z: -6 }),
+    part(box(22.1, .6, .1), trim, { x: -1.5, y: 3.6, z: -2.95 }),
+    // the open doors: dark inside, a frame round each
+    ...HAX_GARAGE.DOORS.flatMap(x => [part(box(3.4, 3.2, .1), 0x24282b, { x, y: .2, z: -2.94 }), part(box(.2, 3.4, .14), trim, { x: x - 1.8, y: .2, z: -2.93 }), part(box(.2, 3.4, .14), trim, { x: x + 1.8, y: .2, z: -2.93 })]),
+    // the tyres by the end wall, and a wreck waiting for parts
+    ...[0, 1, 2, 3].map(i => part(cyl(.45, .45, .3, 10), 0x1d1f21, { x: 10.8, y: .2 + i * .3, z: -7.5 })),
+    ...[0, 1, 2].map(i => part(cyl(.45, .45, .3, 10), 0x1d1f21, { x: 11.8, y: .2 + i * .3, z: -6.8 })),
+    part(box(4, 1.1, 1.8), 0x8a5a3a, { x: -10.5, y: .4, z: 6.5, ry: .3 }), part(box(2, .8, 1.6), 0x7a4e33, { x: -10.8, y: 1.4, z: 6.4, ry: .3 }),
+  ])))
+  const sign = signMesh('HAX BIL & PLÅT', 9, 1.2, { w: 512, h: 72, bg: '#2f5f8f', fg: '#f4f1ea', font: '800 50px Rubik, sans-serif' })
+  sign.position.set(-1.5, 5.3, -3.1); g.add(sign)
   return g
 }
 
@@ -988,6 +1011,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
   const gupi = gupiMast(), gupiObj = at(gupi.group, ...SITES.tele, 2.3); gupiObj.visible = false
   const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
+  at(haxGarage(L), ...SITES.haxGarage, SITES.haxGarageA)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
   const salmon = emit.add({ x: 491, y: .2, z: -10, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })
   // Googol's dam across Borgå å (p_damm), and Saxby protesting beside it

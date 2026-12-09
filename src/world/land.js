@@ -31,6 +31,9 @@ export const SITES = {
   // the Snigel petrol station between Mäntsälävägen and the E18, north-east of the big Kungsporten roundabout, its
   // forecourt facing Mäntsälävägen (snigelFace: its angle), its road (r23) in off the roundabout
   snigel: [497, 95], snigelFace: -2.157,
+  // Hax Bil & Plåt, the car workshop at the end of the Hax road (r12), facing back along it (haxGarageA): no use but for
+  // the road cars that drive in to have their cars seen to (HAX_GARAGE)
+  haxGarage: [352.2, 27.65], haxGarageA: -.197,
   // Biltema (p_biltema), just west of Kungsporten and turned as it is (biltemaA), its car park towards the E18: the
   // dump truck drivers' coffee break
   biltema: [407.9, 173.5], biltemaA: .697,
@@ -147,15 +150,48 @@ export const fromRunway = (u, v) => {
 // a point in the frame of something at p turned by a (as three.js's rotation.y), lx across and lz forward
 export const along = (p, a, lx, lz) => [p[0] + lx * Math.cos(a) + lz * Math.sin(a), p[1] - lx * Math.sin(a) + lz * Math.cos(a)]
 const barA = Math.atan2(SITES.barFace[0] - SITES.bar[0], SITES.barFace[1] - SITES.bar[1])
+// Car parks the road cars drive into (the map's `parks`; traffic.js): each at the dead end of `road`, in a frame of its own
+// (at(lx, lz): the world point), its way in along -x from `edge`. `free`: the bays the road cars use, plan(bay): their
+// way, as poses [lx, lz, hx, hz] (where, and which way the car's nose points): `inn` to where it stops, `back` (or null)
+// where it backs out to, `out` on to where it drives off; T: [shortest, longest] stay; trim: how far short of the road's
+// end the way leaves the road. rowPlan: a row of bays beside an aisle along x (in at aisle - 1.25, out at aisle + 1.45),
+// a car noses into the bay at bx (facing -z if nose is 1), backs out to the west and drives back east
+export const rowPlan = ({ edge, aisle, row, nose, bx }) => ({
+  inn: [[edge - 2, aisle - 1.25, -1, 0], [bx + 4.2, aisle - 1.25, -1, 0], [bx, row - nose * .2, 0, -nose]],
+  back: [[bx - 3.6, aisle + 1.45, 1, 0]],
+  out: [[edge - 2, aisle + 1.45, 1, 0]],
+})
 // Kungsporten's car park (towns.js draws it, in the site's frame: SITES.kungsporten turned kungsA): two rows of bays,
 // [row centre, bays, which way a car nosed in faces], BAY wide and DEEP from x X0, the aisle between them (aisle: its
 // middle) where the way in (r14) comes in. The back row's `free` bays are left empty for the road cars that come in
 // to park (traffic.js; bays whose way out clears the lamp posts and the lot's end)
-export const KUNGS_LOT = { BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [3, 5, 6, 9, 10], aisle: 5.65, edge: 17, road: 'r14', a: SITES.kungsA, at: (lx, lz) => along(SITES.kungsporten, SITES.kungsA, lx, lz) }
+export const KUNGS_LOT = {
+  BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [3, 5, 6, 9, 10], aisle: 5.65, edge: 17, road: 'r14', T: [15, 40],
+  at: (lx, lz) => along(SITES.kungsporten, SITES.kungsA, lx, lz),
+  plan: k => rowPlan({ edge: 17, aisle: 5.65, row: -.1, nose: 1, bx: -20 + (k + .5) * 2.7 }),
+}
+// Snigel's pumps (sites.js snigel(), its frame): two islands along x (at z ISLANDS), a pump at each end of each side, and
+// three lanes past them (LANES); r23 comes in from +x level with them. A car leaves r23 short of its end, drives down its
+// lane, stops at the pumps (x 0.6), drives on, round in front of the canopy and back out onto r23
+export const SNIGEL_PUMPS = {
+  ISLANDS: [.9, 5.1], LANES: [-1.35, 3, 7.35], road: 'r23', free: [0, 1, 2], trim: 6, T: [8, 18],
+  at: (lx, lz) => snigelAt(lx, lz),
+  plan: k => {
+    const z = SNIGEL_PUMPS.LANES[k]
+    return { inn: [[7.6, z, -1, 0], [.6, z, -1, 0]], back: null, out: [[-7.6, z, -1, 0], [-6, 9.4, 1, 0], [8.6, 9.4, 1, 0]] }
+  },
+}
+// Hax Bil & Plåt (SITES.haxGarage, sites.js haxGarage()): the workshop along the back (z -9 to -3), three doors in it at
+// DOORS, a car nosing in at each to be seen to; r12 comes in at x 12, z 0
+export const HAX_GARAGE = {
+  DOORS: [-6.5, -1.5, 3.5], road: 'r12', free: [0, 1, 2], T: [25, 60],
+  at: (lx, lz) => along(SITES.haxGarage, SITES.haxGarageA, lx, lz),
+  plan: k => rowPlan({ edge: 12, aisle: 2, row: -3.4, nose: 1, bx: HAX_GARAGE.DOORS[k] }),
+}
 
 export const MAIN = {
   // car parks the road cars drive into and park in (traffic.js)
-  parks: [KUNGS_LOT],
+  parks: [KUNGS_LOT, SNIGEL_PUMPS, HAX_GARAGE],
   id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
   oneRoad: [['r1', 'r10'], ['r19', 'r20'], ['r21', 'r22']],
   overCross: ['r0', 'r4', 'r9'],
@@ -211,6 +247,8 @@ export const MAIN = {
     // shows its side)
     [...along(SITES.biltema, SITES.biltemaA, 1.6, 4), 25, 8, { y: 4.8, nolift: true, rect: [17.6, 17, SITES.biltemaA] }],
     [...SITES.snigel, 17, 10, { rect: [15, 13, SITES.snigelFace] }],
+    // Hax Bil & Plåt's yard
+    [...SITES.haxGarage, 15, 8, { rect: [14, 10, SITES.haxGarageA] }],
     [...SITES.benkku, 7, 8],
     // Borgå busstation: not flattened (its lot lies on the gentle slope), only kept clear
     [...busStAt(-3, 1.75), 0, 0, { keep: [25, 10.5, BUS_ST_A] }],
@@ -770,6 +808,12 @@ export function buildLand(M = MAIN) {
 
   // on one of the map's hills (no houses there: towns.js)
   const onHill = (x, z) => (M.hills ?? []).some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr)
+  // inside one of the pads' keep rectangles (the airport's own forest keeps out of them too: nature.js)
+  const keepOut = (x, z, pad = 0) => pads.some(p => {
+    if (!p.keep) return false
+    const [hw, hd, a] = p.keep, dx = x - p.x, dz = z - p.z, c = Math.cos(a), s = Math.sin(a)
+    return Math.abs(dx * c - dz * s) < hw + pad && Math.abs(dx * s + dz * c) < hd + pad
+  })
   const nearSite = (x, z, pad = 0) => {
     if (airW(x, z) > .02 || inCutting(x, z, pad)) return true
     for (const st of Object.values(stops)) if (st.near(x, z, pad)) return true
@@ -837,7 +881,7 @@ export function buildLand(M = MAIN) {
   return {
     loops, stops, haulD,
     map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts, turnarounds,
-    sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, padW, airH, farm,
+    sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, keepOut, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,
   }
 }

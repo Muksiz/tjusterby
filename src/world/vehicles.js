@@ -514,7 +514,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     for (const m of movers) {
       if (m.ref === self) continue
       // (a bus pulling out of a bay ahead, indicating: the trucks behind in the lane beside stop for it too)
-      const g = ahead(x, y, z, fx, fz, half, m.x, m.y, m.z, m.hx, m.hz, m.half, reach, m.ref?.yieldOut ? 4.8 : 2.3)
+      const lat = m.ref?.yieldOut ? 4.8 : 2.3
+      // (its middle, and its back end: on a bend a long one's middle can be out of line while its back is right ahead)
+      const g = Math.min(ahead(x, y, z, fx, fz, half, m.x, m.y, m.z, m.hx, m.hz, m.half, reach, lat),
+        ahead(x, y, z, fx, fz, half, m.x - m.hx * (m.half - 1), m.y, m.z - m.hz * (m.half - 1), m.hx, m.hz, 1, reach, lat))
       if (g < best) { best = g; block = m.ref }
     }
     for (const c of cars) {
@@ -663,7 +666,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               if (d > -1 && d < 40 && list.some(u => u !== v && inZone(u))) { const g = clamp((d - .3) / 14, 0, 1); if (g < f) { f = g; why = true } }
             }
             if (!(v.ghost > 0)) {
-              const g = clamp((clearAhead(v.obj, half, v) - 2.5) / 10, 0, 1)
+              const g = clamp((clearAhead(v.obj, half, v) - 3.5) / 10, 0, 1)
               if (g < f) { f = g; why = false; by = block }
             }
             // a bus at a stop pulls out only once the lane beside it is clear: nothing there or coming up close behind
@@ -726,7 +729,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // branches off if it must) and parks, and back to work afterwards. yard: likewise, bays at home, for 'tired' (without
   // them they stop where they are); from those they go home to load up before they set off.
   // onHome(v): called each time one is home. loading(): the one being loaded, { obj, f } (f: 0 to 1 through LOADING)
-  const TURN = 2.4, TIP = 3, LOADING = 3, GAP = 10, HOLD = 19
+  const TURN = 2.4, TIP = 3, LOADING = 3, GAP = 13.5, HOLD = 19
   function roam(kind, paths, make, { speed, dwell, wb, max, onHome, coffee = [], yard = [], kit: withKit = false, dock = null }) {
     const list = [], all_ = Object.values(paths)
     // the dock (Box Schakt's): coming home, a truck turns off to the right dock.s from home into the dock (dockStage 1),
@@ -961,7 +964,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                 if (along > 0 && along < GAP + 8 && lat < 2.4 && Math.cos(u.obj.rotation.y - o.rotation.y) > .3) { const g = clamp((along - GAP) / 8, 0, 1); if (g < follow) { follow = g; why = false; by = u } }
               }
               // or anything else in its way (a car, a bus), and at a red light
-              if (!(v.ghost > 0)) { const g = clamp((clearAhead(o, 5.2, v, 20) - 2.5) / 8, 0, 1); if (g < follow) { follow = g; why = false; by = block } }
+              if (!(v.ghost > 0)) { const g = clamp((clearAhead(o, 5.2, v, 20) - 3.5) / 8, 0, 1); if (g < follow) { follow = g; why = false; by = block } }
               for (const X of lights.onPath(P)) {
                 const d = (X.s - v.dir * (STOP_LINE + 5.2) - v.s) * v.dir
                 if (d > -1 && d < 40 && lights.stop(X.light, X.phase(v.dir), d)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true } }
@@ -1034,7 +1037,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const _d0 = [0, 0], _d1 = [0, 0], _kv = new THREE.Vector3()
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
   const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
-  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, park: 14, wb: 7, max: 14 }, infra.routes.lastbilHem) : idle('lastbil')
+  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, park: 14, wb: 7, max: 14, half: 5.5 }, infra.routes.lastbilHem) : idle('lastbil')
   // Box Schakt's dump trucks. jok: which of them (by purchase order) carry Jokerit's sticker; once Jokerit is bankrupt
   // (bust) they keep it until they are next back at the yard. destroy(i): Pedro sabotages truck i: it leaves the fleet
   // at once (game.js has already taken it off the count, and moved the later ones up), burns where it stands for
@@ -1330,6 +1333,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (c.s < pk.s - 1) c.pt = 0
         else if (c.v < .4) { c.pt = (c.pt || 0) + dt; if (c.pt > pk.T) { c.parkP = c.P; c.pt = 0 } }
         free = Math.min(free, pk.s - c.s + .8)
+        // (standing in its bay, or at the pumps, for good reason: those behind wait for it)
+        if (c.s > pk.s - 1) c.root = true
       }
       const k = c.P.index(c.s), want = Math.min(c.P.vcap[k] * c.vf, Math.sqrt(2 * DEC * .6 * Math.max(0, free - .8)), Math.max(0, free - .8) / .6)
       c.v = clamp(want, c.v - DEC * dt, c.v + CAR_ACC * dt)
