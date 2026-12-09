@@ -260,7 +260,9 @@ Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the
 (`infra.showRoad`, `infra.cutRoad`) is closed to traffic (`infra.closed`).
 Background traffic: `net.graph` is the network as the cars see it (nodes where roads meet, a roundabout one node; road ends
 that are 'edge', off the board, or 'dead'). `traffic.js` gives each car a tour of its own through it, in its lane (straight on
-or round a curve at a junction, anticlockwise round a roundabout, round in a loop at a dead end), and `updateCars` in
+or round a curve at a junction, anticlockwise round a roundabout, round in a loop at a dead end; at a dead end into a car park, the
+map's `parks`, Kungsporten's `KUNGS_LOT` in land.js, it noses into one of the bays left `free` for it, stands there a while, `P.park`,
+backs out, `P.rev`, and drives back the way it came), and `updateCars` in
 `vehicles.js` drives them: each keeps its distance from what is in its way ahead, claims a junction before it drives in
 (`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
