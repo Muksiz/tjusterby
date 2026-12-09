@@ -16,6 +16,7 @@ import { runwayTexture } from '../assets/buildings/runway.js'
 import { slab, glass, towerModel } from '../assets/buildings/tower.js'
 import { snigelLogo } from '../assets/buildings/snigelLogo.js'
 import { benkku } from '../assets/buildings/benkku.js'
+import { kejsare } from '../assets/buildings/kejsare.js'
 import { gupiMast } from '../assets/buildings/gupiMast.js'
 import { strom } from '../assets/buildings/strom.js'
 import { rink } from '../assets/buildings/rink.js'
@@ -685,6 +686,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
   const biltemaObj = at(biltema(), ...SITES.biltema, SITES.biltemaA); biltemaObj.visible = false
   const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
+  const kejsareObj = at(kejsare().group, ...SITES.kejsare, .6); kejsareObj.visible = false
   const gupi = gupiMast(), gupiObj = at(gupi.group, ...SITES.tele, 2.3); gupiObj.visible = false
   const gupiLow = gupiHut(L, [SITES.tele[0], gupiObj.position.y + 6, SITES.tele[1]]); gupiLow.visible = false; scene.add(gupiLow)
   const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
@@ -975,7 +977,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   return {
     bar, barScreen,
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
-    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, gupiObj, gupiLow, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
+    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, kejsareObj, gupiObj, gupiLow, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
     sync(S) {
@@ -994,6 +996,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       bilWant = !!S.biltema
       if (!S.animate || !bilWant) setBiltema(bilWant)
       benkkuObj.visible = !!S.benkku; statue.set(S.benkku === 'down', false)
+      kejsareObj.visible = !!S.kejsare
       gupiObj.visible = !!S.gupi; gupi.mast.visible = S.gupi === 'mast'
       // (the hut down the hill goes under with Hammars: flood.js hides it once it has)
       if (!S.flood) gupiLow.visible = !!S.gupi

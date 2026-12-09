@@ -120,6 +120,9 @@ Three layers, with data flowing one way:
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,
      flag `benkku` and an extra edition, `world.benkkuFall`.
+   - The emperor's statue (`p_kejsare`, `useless`): a naked Trump caricature with a small crown by Borgå cathedral
+     (`SITES.kejsare`, a pad of its own so no house stands there) for 500 000 €. Only its `fx`: suspicion -30, council mood +8,
+     anger +25. The model is `assets/buildings/kejsare.js`; `sites.kejsareObj` shows once it is bought (`worldState().kejsare`).
    - Radio Gupi (`p_gupi`, either route): a radio mast on Teleberget (`SITES.tele`, between the two roads into Hammars), Hammars' highest point, a hill of the map's own
      (`MAIN.hills`) high enough to stand above the sea when Hammars floods (`flood.js`): then it is an island with the mast on it.
      All income +4 % and less suspicion; the mast is `gupiMast()` in sites.js (`G.gupi`); the station's hut stands on the flat
@@ -200,7 +203,7 @@ Three layers, with data flowing one way:
    the other modules build meshes from them.
    The 3D models live in `src/assets/`, one file per asset, in a folder per family: `nature/` (tree, rock,
    sailboat, motorboat, gull, bale), `buildings/` (house, cathedral, manor, kungsporten, refinery, dataCentre, tower,
-   runway, snigelLogo, benkku, gupiMast, strom, rink, pitch, swimHall, busStop), `vehicles/` (tractor, tanker,
+   runway, snigelLogo, benkku, kejsare, gupiMast, strom, rink, pitch, swimHall, busStop), `vehicles/` (tractor, tanker,
    dumpTruck, lowboy, digger, rubbishTruck, bus, train, freight, car, ville, cruiser, raggare, plane; `parts.js` and
    `lights.js` hold what they share: wheels, lamps, headlight beams, indicators; `models.js` is `MODELS`, the
    builder of each kind by name), `machines/` (crane, excavator, loader), `people/` (person, envelope), `lovisa/`

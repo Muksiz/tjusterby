@@ -154,10 +154,13 @@ The paper is how the game tells the player what their choices did, in a local pa
 - **Benkku's statue** (`p_benkku`). A million to build, and it enrages everyone, but Tel Aviv's tourists pay
   `BENKKU_PAY` every `BENKKU_EVERY` seconds until the villagers pull it down. Then influence is halved and the
   council turns on the player.
+- **The emperor's statue** (`p_kejsare`). Half a million for a naked statue of Donald Trump, with a small crown, by
+  Borgå cathedral. No one dares say the emperor is naked: Borgåbladet looks away (suspicion -30) and the council
+  applauds (mood +8), but the village laughs (anger +25). Borgåbladet reports on his elegant suit.
 - **Radio Gupi** (`p_gupi`). Bought after Hammars sinks, the builders forget the mast, and the station is off the
   air for `GUPI_LATE` (90) seconds.
 
-The simulator never buys Ville or Benkku: they are jokes and gambles, not part of the balanced path.
+The simulator never buys Ville, Benkku or the emperor: they are jokes and gambles, not part of the balanced path.
 
 ## Building roads
 

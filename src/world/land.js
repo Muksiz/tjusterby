@@ -39,6 +39,8 @@ export const SITES = {
   biltema: [407.9, 173.5], biltemaA: .697,
   // the Benkku statue (p_benkku) in Vårberga
   benkku: [716, 130],
+  // the emperor's statue (p_kejsare) in the old town, north of the cathedral
+  kejsare: [628, 96],
   // Borgå busstation, where the buses turn round: a lot beside Lovisavägen (r4) just out of town (BUS_ST)
   busSt: [671.6, 54.1],
   // Teleberget, Hammars' highest point (MAIN.hills): Radio Gupi's mast on top (p_gupi). It stands above the sea when
@@ -329,7 +331,7 @@ export const MAIN = {
     [...snigelAt(-18, 4.25), 17, 10, { at: SITES.snigel, rect: [33, 15.75, SITES.snigelFace] }],
     // Hax Bil & Plåt's yard
     [...SITES.haxGarage, 15, 8, { rect: [14, 10, SITES.haxGarageA] }],
-    [...SITES.benkku, 7, 8],
+    [...SITES.benkku, 7, 8], [...SITES.kejsare, 6, 6],
     // the dump trucks' tip sites: kept clear, spur and pile (TIPS)
     ...Object.values(TIPS).map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, 0, { keep: [Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 4, 7, Math.atan2(a[1] - b[1], b[0] - a[0])] }]),
     // Borgå busstation: not flattened (its lot lies on the gentle slope), only kept clear
