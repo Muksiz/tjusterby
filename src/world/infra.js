@@ -893,15 +893,17 @@ export function buildRoads(L, scene) {
     const P = busWays(route([['r1', r1In, r1Ring, 1.3], ...kp.to('r24'), ...kp.from('r24').slice(1), ...A1.pieces, ['r0', r1Jn, r0r4, 1.3], ['r4', r0r4, inRoad, 1.3], lot(BUS_ST.inn)]), [A1.at])
     const B = busWays(route([lot(BUS_ST.outt), ['r4', outRoad, r0r4, 1.3], ['r0', r0r4, r1Jn, 1.3], ...A2.pieces]), [A2.at])
     // indicators: right out of each roundabout, left into the station, right out of it onto Lovisavägen; giving way
-    // across the road on the way in and to the traffic on the way out; one at a time at the platform
+    // across the road on the way in and to the traffic on the way out; one at a time at the platform (zone, zoneEnd)
     const lotIn = P.s[P.ids.indexOf('lot')], lotOut = B.s[B.ids.lastIndexOf('lot')]
     P.ids.forEach((id, i) => { if (id === 'ring' && P.ids[i + 1] !== 'ring') P.blink.push([P.s[i] - 6, P.s[i] + 2, 1]) })
     P.blink.push([lotIn - 30, lotIn + 8, -1])
     B.blink.push([lotOut - 16, lotOut + 3, 1])
     P.giveWay = [[lotIn - 1, ...inRoad]]
     B.giveWay = [[lotOut - 5, ...outRoad]]
-    P.zone = lotIn - 8
-    B.zoneEnd = lotOut + 4
+    // (the next bus drives into the station and waits there, a bus length short of the platform, not out on the road;
+    // the one at the platform has let it on once it has pulled away past the platform's end)
+    P.zone = P.len - 14
+    B.zoneEnd = B.s[B.ids.indexOf('lot')] + 12
     routes.buss = P; routes.bussHem = B
   } else routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
   // Ville's taxi to Gupittaa (vehicles.ville): from Tjusterby by the old road (r0) to the Sköldvik road, on the E18 at Kullo

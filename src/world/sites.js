@@ -331,25 +331,31 @@ export function station(L, rail, site, name, wall) {
 const EDGE = .3
 // shape(x, z), if given: a shape that isn't a rectangle, by how far outside it a point is (less than 0 inside). Only the
 // cells with a corner inside are laid, their corners outside it slid onto its edge
-function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [depotAt, SITES.depot], shape = null) {
+// flat: a car park on a flat pad (land.js MAIN.pads, rect): its top lies flat, lift over the pad (at's height), right to
+// its edges; else, where it meets a road, it comes up level with the road's surface (a driveway onto it), just under it.
+// skirt: a concrete skirt round its outer edge (false: none, a kerb has its own)
+function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [depotAt, SITES.depot], shape = null, flat = false, skirt = true) {
   const y0 = L.height(...at), nx = Math.ceil((x1 - x0) / st), nz = Math.ceil((z1 - z0) / st), pos = []
   const gy = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
   const rd = (lx, lz) => L.roadD(...toW(lx, lz))
+  // (a flat car park stops EDGE short of a road; anything else tucks in just under the road's edge, level with it)
+  const ED = flat ? EDGE : -.25
   const on = [], off = [], V = [], sh = (lx, lz) => shape(...toW(lx, lz))
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
     let lx = lerp(x0, x1, i / nx), lz = lerp(z0, z1, j / nz)
-    on.push(rd(lx, lz) < EDGE)
+    on.push(rd(lx, lz) < ED)
     off.push(!!shape && sh(lx, lz) > 0)
     for (let k = 0, d; shape && k < 4 && (d = sh(lx, lz)) > .02; k++) {
       const gx = sh(lx + .2, lz) - sh(lx - .2, lz), gz = sh(lx, lz + .2) - sh(lx, lz - .2), g = Math.hypot(gx, gz) || 1
       lx -= d * gx / g; lz -= d * gz / g
     }
-    for (let k = 0, d; k < 4 && (d = rd(lx, lz)) < EDGE; k++) {
+    for (let k = 0, d; k < 4 && (d = rd(lx, lz)) < ED; k++) {
       const gx = rd(lx + .2, lz) - rd(lx - .2, lz), gz = rd(lx, lz + .2) - rd(lx, lz - .2), g = Math.hypot(gx, gz) || 1
-      lx += (EDGE - d) * gx / g; lz += (EDGE - d) * gz / g
+      lx += (ED - d) * gx / g; lz += (ED - d) * gz / g
     }
-    const g0 = gy(...toW(lx, lz))
-    V.push([lx, g0 + lift - y0, lz, g0 - y0, lx !== lerp(x0, x1, i / nx) || lz !== lerp(z0, z1, j / nz)])
+    const w = toW(lx, lz), g0 = gy(...w), T = !flat && L.roadD(...w) < 1.5 && L.roadTop?.(...w)
+    const top = flat ? y0 + lift : T ? lerp(T[0] - .03, Math.max(g0 + lift, T[0] - .03), smooth(.3, 1.5, L.roadD(...w))) : g0 + lift
+    V.push([lx, top - y0, lz, Math.min(g0, top) - y0, lx !== lerp(x0, x1, i / nx) || lz !== lerp(z0, z1, j / nz)])
   }
   const at_ = (i, j) => i * (nz + 1) + j
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
@@ -362,15 +368,16 @@ function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [dep
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   geo.computeVertexNormals()
-  if (shape) return part(geo, color)
+  if (shape || !skirt) return part(geo, color)
   // a concrete skirt round its outer edge, from the asphalt's edge down into the ground (none along a road's edge)
   const sk = [], edge = [...Array.from({ length: nx + 1 }, (_, i) => at_(i, 0)), ...Array.from({ length: nz }, (_, j) => at_(nx, j + 1)),
     ...Array.from({ length: nx }, (_, i) => at_(nx - 1 - i, nz)), ...Array.from({ length: nz }, (_, j) => at_(0, nz - 1 - j))]
   for (let e = 1; e < edge.length; e++) {
     const p = V[edge[e - 1]], q = V[edge[e]]
-    // (not where its edge has been slid along a road's: the road's own edge is there)
-    if (on[edge[e - 1]] || on[edge[e]] || p[4] || q[4]) continue
-    const top = [p[0], p[1] - .01, p[2]], top2 = [q[0], q[1] - .01, q[2]], bot = [p[0], p[3] - .3, p[2]], bot2 = [q[0], q[3] - .3, q[2]]
+    // (not where its edge has been slid along a road's, unless it lies flat: the road's own edge is there). It goes on
+    // a little way under the ground before it ends
+    if (on[edge[e - 1]] || on[edge[e]] || (!flat && (p[4] || q[4]))) continue
+    const top = [p[0], p[1] - .01, p[2]], top2 = [q[0], q[1] - .01, q[2]], bot = [p[0], p[3] - .6, p[2]], bot2 = [q[0], q[3] - .6, q[2]]
     // (both ways round: seen from outside whichever way the edge runs)
     sk.push(...top, ...bot, ...top2, ...top2, ...bot, ...bot2, ...top, ...top2, ...bot, ...top2, ...bot2, ...bot)
   }
@@ -394,8 +401,8 @@ function depot(L) {
     part(box(26, 8, 15), 0x2f6fb3), part(gable(26, 15, 2.4, .4), 0x5d6468, { y: 8 }),
     ...[-8, 0, 8].map(x => part(box(6, 5.6, .2), 0x9aa3a8, { x, y: 0, z: 7.55 })),
     // the lot (on its pad, level with the shed), the forecourt in front of the doors and the driveway down to the road:
-    // all laid on the ground as it is (it rises towards the Kullo ramps), up to the roads' edges
-    drape(L, D.slab, ASPH, .5, .2),
+    // the lot flat on its pad, the rest laid on the ground as it is, up to the roads' edges and level with them there
+    drape(L, D.slab, ASPH, .5, .2, undefined, null, true),
     drape(L, [-13, x0 + .5, 7.4, 19], ASPH, .5),
     drape(L, [D.rear - 3.5, D.out + 3.5, z1 - .5, z1 + 9], ASPH),
     // the bays: lines between them, and a stop line at each end
@@ -572,13 +579,15 @@ function snigelLogo(w = 256, h = 256, word = true) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
 }
+// the price sign: behind the shop, beside its +x end
+const SIGN = [10.2, -10.2]
 function snigel(L) {
   const g = new THREE.Group()
   const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK
   g.add(mesh(merge([
     // the tankers' apron (on the ground, up to the forecourt's edge), the lids of the tanks in a yellow box, and the
     // vent pipes at the back
-    drape(L, T.apron, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel]), drape(L, T.front, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel]),
+    drape(L, T.apron, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel], null, true), drape(L, T.front, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel], null, true),
     // the raggare's meet bays along the lot's west edge (SNIGEL_MEET): white lines between them
     ...[...SNIGEL_MEET.Z.map(z => z - 1.4), SNIGEL_MEET.Z.at(-1) + 1.4].map(z => part(box(5, .03, .12), 0xf2f2ee, { x: -47, y: .27, z })),
     part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] - .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }), part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] + .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }),
@@ -596,10 +605,10 @@ function snigel(L) {
       // (each pump: a red body, a dark display on each side, a yellow cap on top of it)
       ...[-1.7, 1.7].flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
         part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z + .47 }), part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z - .47 })])]),
-    // the price sign towards the E18 (local -x, -z corner, behind the shop: clear of where the tankers turn)
+    // the price sign behind the shop beside its +x end (SIGN; clear of where the tankers turn)
     // (on two legs either side of the boards, along them: local x turned -45°)
-    ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: -13 + d * Math.SQRT1_2, z: -13.5 + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
-    part(box(5.5, .3, .5), 0x7c7f80, { x: -13, y: 14.6, z: -13.5, ry: -Math.PI / 4 }),
+    ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: SIGN[0] + d * Math.SQRT1_2, z: SIGN[1] + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
+    part(box(5.5, .3, .5), 0x7c7f80, { x: SIGN[0], y: 14.6, z: SIGN[1], ry: -Math.PI / 4 }),
   ])))
   const logo = snigelLogo()
   // the logo on the canopy's front and back, on the shop, and at the top of the price sign
@@ -613,9 +622,9 @@ function snigel(L) {
   const word = signMesh('SNIGEL', 6, 1.1, { w: 384, h: 72, bg: '#ffd21f', fg: '#e1251b', font: '900 56px Rubik, sans-serif' })
   word.position.set(0, 3.62, -5.34); g.add(word)
   const top = new THREE.Mesh(twoSided(4.4, 4.4), new THREE.MeshStandardMaterial({ map: logo, roughness: .5 }))
-  top.position.set(-13, 12.3, -13.5); top.rotation.y = -Math.PI / 4; g.add(top)
+  top.position.set(SIGN[0], 12.3, SIGN[1]); top.rotation.y = -Math.PI / 4; g.add(top)
   const prices = signMesh('95 E10   2,19\nDIESEL   1,99\nKORV   3,50', 4.4, 3, { w: 256, h: 176, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
-  prices.position.set(-13, 8.4, -13.5); prices.rotation.y = -Math.PI / 4; g.add(prices)
+  prices.position.set(SIGN[0], 8.4, SIGN[1]); prices.rotation.y = -Math.PI / 4; g.add(prices)
   return g
 }
 
@@ -725,9 +734,11 @@ function gupiHut(L, at) {
   const end = [at[0] - ux * 1.4, at[1], at[2] - uz * 1.4], pts = [start]
   const parts = []
   for (const f of [1 / 3, 2 / 3]) {
-    const x = lerp(start[0], end[0], f), z = lerp(start[2], end[2], f), y = L.height(x, z)
-    parts.push(part(cyl(.13, .16, 4.4, 8), 0x6b4f35, { x, y: y + 2.2 - .4, z }), part(box(.9, .12, .12), 0x6b4f35, { x, y: y + 3.8, z, ry: Math.atan2(-uz, ux) + Math.PI / 2 }))
-    pts.push([x, y + 3.9, z])
+    const x = lerp(start[0], end[0], f), z = lerp(start[2], end[2], f)
+    // (a pole's foot well into the ground, where the slope is lowest round it)
+    const y = Math.min(...[[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]].map(([a, b]) => L.height(x + a, z + b))) - 1
+    parts.push(part(cyl(.13, .16, 5.4, 8), 0x6b4f35, { x, y: y + 2.7, z }), part(box(.9, .12, .12), 0x6b4f35, { x, y: y + 4.8, z, ry: Math.atan2(-uz, ux) + Math.PI / 2 }))
+    pts.push([x, y + 4.9, z])
   }
   pts.push(end)
   // (each span sags a little in the middle)
@@ -910,7 +921,7 @@ function busStation(L) {
   parts.push(drape(L, B.slab, 0x55595b, .5, .2, [busStAt, SITES.busSt]))
   // the platform: its top a sheet on the ground, raised, with a kerb round it
   const [px0, px1, pz0, pz1] = B.platform
-  parts.push(drape(L, B.platform, 0xb9b6ad, .5, .46, [busStAt, SITES.busSt]))
+  parts.push(drape(L, B.platform, 0xb9b6ad, .5, .46, [busStAt, SITES.busSt], null, false, false))
   const kerb = (ax, az, bx, bz) => {
     const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az)))
     for (let k = 0; k < n; k++) {

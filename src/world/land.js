@@ -328,6 +328,8 @@ const G = 4, X0 = BOARD.x0 - 16, Z0 = BOARD.z0 - 16
 // the ground under it and for ROAD_MARGIN units out from its edges lies ROAD_UNDER under its surface, easing back to
 // the natural ground over the next ROAD_EASE units (height(); infra.js tucks a lip under each edge, down into it)
 export const ROAD_UP = .14, ROAD_UNDER = .1, ROAD_MARGIN = 2, ROAD_EASE = 7
+// a road into a car park: how far on past its edge it runs, and how far under its top it ends
+const LOT_IN = 1.2, LOT_UNDER = .05
 const GX = Math.ceil((BOARD.x1 - BOARD.x0 + 32) / G) + 1, GZ = Math.ceil((BOARD.z1 - BOARD.z0 + 32) / G) + 1
 
 function field(init) { return new Float32Array(GX * GZ).fill(init) }
@@ -586,13 +588,21 @@ export function buildLand(M = MAIN) {
   // M.railUnder), the E18 on its viaducts and a road on its bridge over another (roadOver); the ramps are levelled there
   // from the road they leave to the E18. roadY(x, z, id) is road id's surface there: what vehicles drive on
   const groundY = (x, z) => Math.max(base(x, z), .55) + ROAD_UP
+  // a road that ends on a flat pad (into a car park) runs on a little way into it, LOT_IN, under the car park's top
+  // (below), so its end never shows a gap at the car park's edge
+  for (const r of net.roads) for (const end of [0, 1]) {
+    const l = r.line, P = end ? l[l.length - 1] : l[0], Q = end ? l[l.length - 2] : l[1]
+    if (!Q || !pads.some(p => p.rect && p.d(P[0], P[1]) < .5)) continue
+    const d = Math.hypot(P[0] - Q[0], P[1] - Q[1]) || 1
+    P[0] += (P[0] - Q[0]) / d * LOT_IN; P[1] += (P[1] - Q[1]) / d * LOT_IN
+  }
   levelRoads(net, (x, z, r) => groundY(x, z) + (liftRoads.has(r.id) ? lift(x, z) : 0) + (r.kind === 'e18' ? over(x, z) : overRoad(x, z, r.id)))
-  // a road that ends on a flat pad (into a car park) ends at the pad's height plus ROAD_UP, as high as the car park's
-  // surface (the stores' models put it there), easing back to its own height over its last 10 units
+  // and ends LOT_UNDER under the car park's top (the pad's height plus ROAD_UP, the least any store's model puts it at),
+  // easing back to its own height over its last 10 units
   for (const r of net.roads) for (const end of [0, 1]) {
     const l = r.line, P = end ? l[l.length - 1] : l[0], pad = pads.find(p => p.rect && p.d(P[0], P[1]) < .5)
     if (!pad) continue
-    const dy = pad.h + ROAD_UP - P.y
+    const dy = pad.h + ROAD_UP - LOT_UNDER - P.y
     for (let k = 0, sl = 0; k < l.length && sl < 10; k++) {
       const i = end ? l.length - 1 - k : k
       if (k) sl += Math.hypot(l[i][0] - l[end ? i + 1 : i - 1][0], l[i][1] - l[end ? i + 1 : i - 1][1])
@@ -926,7 +936,7 @@ export function buildLand(M = MAIN) {
   return {
     loops, stops, haulD,
     map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts, turnarounds,
-    sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, keepOut, padW, airH, farm,
+    sdf, riverD, roadD, railD, base, height, roadY, roadTop, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, keepOut, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,
   }
 }
