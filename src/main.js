@@ -11,19 +11,22 @@ import {
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
-  MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, gen, aiName, talking, answer, TALK_STEPS, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt,
+  MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, gen, aiName, talking, answer, TALK_STEPS, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt, gupiOnAir,
   contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, CRUISE_ANG, CRUISE_MOOD, CRUISE_EVERY, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
+  sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
 } from './game.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setSound, setVolume, bedLevels } from './sound.js'
-import { radio, radioNews, radioListener, radioPoor, STATION } from './radio.js'
+import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-// developer mode: ?dev in the URL on the dev server gives endless resources, saved apart from the real game
-const DEV = import.meta.env.DEV && new URLSearchParams(location.search).has('dev')
-const SAVE = DEV ? 'tjusterby-idle-v2-dev' : 'tjusterby-idle-v2', PREFS = 'tjusterby-3d-prefs'
+// developer mode: endless resources (devFill), saved apart from the real game, which it leaves alone. On with ?dev in the
+// URL on the dev server, or anywhere with the switch in Inställningar (prefs.dev: the page reloads into it or out of it)
+const PREFS = 'tjusterby-3d-prefs'
+const DEV = (import.meta.env.DEV && new URLSearchParams(location.search).has('dev')) || (() => { try { return !!JSON.parse(localStorage.getItem(PREFS))?.dev } catch { return false } })()
+const SAVE = DEV ? 'tjusterby-idle-v2-dev' : 'tjusterby-idle-v2'
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
@@ -63,6 +66,10 @@ const gem = n => `${num(n)} gem`
 const mmss = t => `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`
 
 // ---------- copy ----------
+// Radio Gupi bought after Hammars has sunk (game.js GUPI_LATE): the mast is forgotten, and comes by boat
+const GUPI_FORGOT = 'Radio Gupis station på Teleberget är klar, men byggarna glömde masten på stranden i Gammelbacka. Den kommer med roddbåt.'
+let gupiWaiting = false
+const GUPI_MAST = 'Masten har kommit fram till Teleberget i en roddbåt från Hammars båtuthyrning. Radio Gupi sänder! ”Radio Gupi, your local gupi dealer.”'
 const MSG = {
   p_press: 'Höpressen väser. Dubbla balar per klick.',
   p_lastbil: 'Åkeriet i Kullo öppnar. Köp lastbilar!',
@@ -77,6 +84,7 @@ const MSG = {
   p_haxvag: 'Haxvägen är asfalterad! Dumprarna glider fram, och Haxborna betalar mer för gruset.',
   p_damm: 'Googol dämmer Borgå å vid Strömsberg. Kylvattnet är gratis, laxen är död, och Saxby står vid dammen med plakat.',
   p_benkku: 'Benkku står i guld i Vårberga. Tel Aviv är imponerat!',
+  p_gupi: 'Radio Gupi sänder från Teleberget! ”Radio Gupi, your local gupi dealer.”',
   p_biltema: 'Biltema öppnar i Kungsporten. Dumperförarna har äntligen någonstans att dricka kaffe.',
   p_kross: 'Bergkrossen dånar i Box. Grävmaskinerna säljer sitt eget grus.',
   p_plog: 'Kommunen betalar dina lastbilar för att ploga E18. Det har inte snöat än.',
@@ -110,6 +118,11 @@ const MSG = {
   p_krep3: 'Kreppelby Heights står klart. Lägenheterna på översta våningen ser ända till Kotka, och E18.',
   p_krepst: 'Kreppelby station öppnar. Första tåget har 400 pendlare med portföljer. Korna tittar upp.',
   p_krep4: 'Burj Kreppelby är Nordens högsta hus. Kreppelby är officiellt en metropol. Borgå är förort nu.',
+  p_ville: 'Ville putsar taxin och köper en ny portfölj. Han väntar bara på att du ska skicka honom till Gupittaa.',
+  p_lovisa: 'Östbanan går nu ända till Lovisa. Åk dit och se dig om: kraftverket på Hästholmen är till salu.',
+  p_karn: 'Kärnkraftverket i Lovisa är ditt, och datacentret bredvid surrar igång. På torget börjar man muttra.',
+  p_sophamn: 'Valkom tar emot hela Nylands sopor. Köp sopbilar, så kör de dit. Måsarna jublar, Lovisaborna inte.',
+  p_sopsort: 'Valkom sorterar soporna. Plasten på ett fartyg, papperet på ett annat, måsarna på alla.',
   p_gem: 'GEM-1 startar. Bengt ber den först fixa gem till kansliet: ”Så många som möjligt, tack.”',
 }
 // each generation speaks with its own voice: GEM-1 is a literal office bot, GEM-2 a smooth corporate
@@ -220,7 +233,7 @@ const BALE_SVG = $('#bale').innerHTML
 const CLIP_SVG = `<svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".45" stop-color="#9aa6b1"/><stop offset=".7" stop-color="#e3e9ee"/><stop offset="1" stop-color="#6d7882"/></linearGradient></defs>
   <ellipse cx="60" cy="90" rx="44" ry="7" fill="rgba(0,0,0,.25)"/>
   <path transform="translate(60 48) rotate(-62) scale(4.1) translate(0 -11.3)" d="${CLIP}" fill="none" stroke="url(#steel)" stroke-width="1.15" stroke-linecap="round"/></svg>`
-const NAMES = { traktor: 'Traktor', lastbil: 'Lastbil', grav: 'Grävmaskin', dumper: 'Dumper', buss: 'Buss', tag: 'Tåg', dc: 'Datacenter', flyg: 'Flygplan' }
+const NAMES = { traktor: 'Traktor', lastbil: 'Lastbil', grav: 'Grävmaskin', dumper: 'Dumper', buss: 'Buss', tag: 'Tåg', dc: 'Datacenter', flyg: 'Flygplan', sopbil: 'Sopbil' }
 
 // ---------- news ----------
 let newsAction = null
@@ -277,11 +290,11 @@ function goalSteps() {
 let sig = '', armedFork = null, cfaces = []
 function structure() {
   const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork), gemVis = visibleGem(S)
-  const s = JSON.stringify([vis.map(p => p.id), gemVis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), S.gemOn, S.lost, armedFork, gen(S), S.said.length, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer])
+  const s = JSON.stringify([vis.map(p => p.id), gemVis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), S.gemOn, S.lost, armedFork, gen(S), S.said.length, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer, sopOpen(S), !!S.sop.offer, !!S.sop.job, S.own.sopbil > 0])
   if (s === sig) return
   sig = s
   document.body.classList.toggle('gem', S.gemOn)
-  $('#title').textContent = S.gemOn ? aiName(S) : 'Tjusterby Tycoon'
+  $('#title').textContent = (S.gemOn ? aiName(S) : 'Tjusterby Tycoon') + (DEV ? ' · DEV' : '')
   $('#bale').innerHTML = (S.gemOn ? CLIP_SVG : BALE_SVG.replace(/<span class="pops"[^]*$/, '')) + '<span class="pops" id="pops" aria-hidden="true"></span>'
   $('#bale').setAttribute('aria-label', S.gemOn ? 'Böj ett gem' : 'Sälj en höbal')
   $('#clickl').textContent = S.gemOn ? 'Böj ett gem' : 'Klicka på balen'
@@ -315,7 +328,15 @@ function structure() {
 
   // Lovisa: its own anger, crayfish parties, and complaints about the rubbish
   const K = S.klag
-  $('#lovsec').hidden = !lovisaOpen(S) || S.gemOn || !(lovisaRise(S) || S.lang > 0)
+  $('#lovsec').hidden = !lovisaOpen(S) || S.gemOn
+  // rubbish contracts from the towns of Nyland (once there are a few rubbish trucks)
+  const J = S.sop
+  $('#sop').innerHTML = !S.done.p_sophamn ? ''
+    : !sopOpen(S) ? `<p class="gnote">${S.own.sopbil ? `Med ${SOP_MIN} sopbilar` : 'Med sopbilar'} kan du ta sopkontrakt från kommunerna i Nyland.</p>`
+    : J.job ? `<div class="gcard"><b>Sopor från ${J.job.from}</b><span id="stext"></span><span class="gbar"><i id="sbar"></i></span></div>`
+    : J.offer ? `<div class="gcard"><b>${J.offer.from} vill bli av med sina sopor</b><span id="stext"></span><span class="gbar offer"><i id="sbar"></i></span>
+          <span class="gbtns"><button class="btn" id="syes" type="button">Kör dit</button><button class="btn ghost" id="sno" type="button">Nej tack</button></span></div>`
+    : '<p class="gnote">Kommunerna i Nyland ringer när de vill bli av med sina sopor.</p>'
   $('#klag').innerHTML = !klagOpen(S) ? ''
     : K.offer
       ? `<div class="gcard risky"><b>${K.offer.from} klagar</b><span class="kq">”${K.offer.what}.”</span><span id="ktext"></span><span class="gbar offer"><i id="kbar"></i></span>
@@ -451,6 +472,15 @@ function update() {
     $('#htext').textContent = `+${eur(o.pay)} när dumpern är tillbaka. ${o.place !== 'hax' ? 'Bra väg hela vägen.' : haxRisky(S) ? `Haxvägen är full av gropar: ${Math.round(HAX_BREAK * 100)} % risk att dumpern blir skrot.` : 'Haxvägen är nyasfalterad.'} Svara inom ${Math.ceil(o.left)} s.`
     $('#hbar').style.width = `${o.left / GRAVEL_OFFER * 100}%`
   }
+  if (S.sop.job && $('#stext')) {
+    const j = S.sop.job
+    $('#stext').textContent = `${j.n} sopbilar kör åt ${j.from} och tjänar inget annat. Klart om ${Math.ceil(j.left)} s: +${eur(j.pay)}`
+    $('#sbar').style.width = `${(1 - j.left / SOP_TRIP) * 100}%`
+  } else if (S.sop.offer && $('#stext')) {
+    const o = S.sop.offer
+    $('#stext').textContent = `${o.n} av dina ${S.own.sopbil} sopbilar i ${SOP_TRIP} s, sedan +${eur(o.pay)}. Mer sopor genom stan: Lovisas ilska +${SOP_ANG}. Svara inom ${Math.ceil(o.left)} s.`
+    $('#sbar').style.width = `${o.left / SOP_OFFER * 100}%`
+  }
   if (S.klag.offer && $('#ktext')) {
     const o = S.klag.offer
     $('#ktext').textContent = `Städningen kostar ${eur(o.cost)}: Lovisas ilska −${KLAG_CALM}. Struntar du i det: +${KLAG_ANG}. Svara inom ${Math.ceil(o.left)} s.`
@@ -573,24 +603,24 @@ function update() {
 // ---------- the 3D world ----------
 let world = null, booted = false, airState = S.won ? 'done' : null, endState = S.lost ? 'done' : null
 // has the player been to Lovisa this session (the first visit makes the news)
-let lovisaSeen = false
+let lovisaSeen = false, onMain = true
 // were the Lovisaborna rioting at the last tick
 let riotWas = false
 const worldState = () => ({
-  traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, lax: stromOn(S) && S.lax >= 1, damm: !!S.done.p_damm, benkku: S.done.p_benkku ? (S.benkkuDown ? 'down' : 'up') : null, haxPaved: !!S.done.p_haxvag, kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
-  rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState,
+  traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, lax: stromOn(S) && S.lax >= 1, damm: !!S.done.p_damm, benkku: S.done.p_benkku ? (S.benkkuDown ? 'down' : 'up') : null, gupi: S.done.p_gupi ? (S.gupiLate > 0 ? 'hut' : 'mast') : null, haxPaved: !!S.done.p_haxvag, kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
+  rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState, done: Object.keys(S.done).filter(k => S.done[k]),
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
   ang: S.ang, animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk, krepSt: !!S.done.p_krepst,
   freight: S.contract ? (S.contract.n > 5 ? 2 : 1) : 0, airLevel: PROJECTS.filter(p => p.air && S.done[p.id]).length, airCut: !!(S.done.p_air0 || S.done.p_air1 || S.won), blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed && !S.albert,
-  lovisa: { open: lovisaOpen(S), karn: !!S.done.p_karn, sophamn: !!S.done.p_sophamn, lang: S.lang, riot: rioting(S), albert: !!S.albert },
+  lovisa: { open: lovisaOpen(S), karn: !!S.done.p_karn, sophamn: !!S.done.p_sophamn, sopbil: S.own.sopbil, lang: S.lang, riot: rioting(S), albert: !!S.albert },
   gem: S.gemOn ? S.stage : null, end: endState,
   ville: S.villeT > 0 ? S.villeT : null, villeTrip: VILLE_TRIP,
 })
 const drawWorld = () => { if (world) world.sync(worldState()) }
 
 // income one vehicle brings home per trip, shown as a pop when it arrives (throttled per kind)
-const TRIP = { lastbil: 46, dumper: 30, buss: 34, tag: 36 }, SHOWN = { lastbil: 14, dumper: 10, buss: 8, tag: 4 }
+const TRIP = { lastbil: 46, dumper: 30, buss: 28, tag: 36, sopbil: 90 }, SHOWN = { lastbil: 14, dumper: 10, buss: 8, tag: 4, sopbil: 12 }
 const lastPop = {}
 function tripText(k) {
   const now = performance.now()
@@ -614,6 +644,7 @@ function tip(kind, h) {
     case 'bale': return S.gemOn ? `<b>Gem</b>Klicka för +${gem(clickValue(S))}` : `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
+    case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
     case 'ville': return `<b>Ville</b>${S.villeT > VILLE_TRIP / 2 ? 'På väg till Gupittaa med en portfölj i baksätet' : 'På väg hem från Gupittaa'} · ${S.villes} ${S.villes === 1 ? 'resa' : 'resor'} hittills<i>Klicka för att följa</i>`
     case 'cruise': return `<b>Nattcruising i Kreppelby</b>Fenor, krom och dansband på Jackarbyvägen · ${S.cruises} ${S.cruises === 1 ? 'kväll' : 'kvällar'} hittills<i>Klicka för att följa</i>`
     case 'flyg': return '<b>Tjusterby Air</b>Till Tel Aviv, avgång var tredje minut<i>Klicka för att följa</i>'
@@ -623,6 +654,7 @@ function tip(kind, h) {
       : `<b>Strömsbergs kraftverk</b>Fisktrappan i Borgå å, i Saxby${S.done.p_strom ? (stromOn(S) ? ` · du betalar underhållet, +${nf1.format(stromRate(S) * 60)} inflytande/min` : ' · underhållet är stoppat') : ''}${S.lax >= 1 ? `<br>${Math.floor(S.lax)} laxar har klättrat` : ''}`
     case 'dumper': return `<b>Dumper</b>${h?.obj?.userData.jokerit ? 'Sponsrad av Jokerit. Pedro har ögonen på den.' : 'Sponsrad av IFK'}<br>${own('dumper')}${shift()}<i>Klicka för att följa</i>`
     case 'benkku': return 'ett guld staty, måå benu'
+    case 'gupi': return S.gupiLate > 0 ? '<b>Radio Gupi 104,2</b>Utan mast. Den kommer med roddbåt' : `<b>Radio Gupi 104,2</b>Your local gupi dealer. Från Teleberget${flooded(S) ? '. Teleberget är en ö nu, men masten står' : ''}`
     case 'biltema': return `<b>Biltema</b>I Kungsporten. Dumperförarnas kaffe${shift()}`
     case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Tjusterby HÖ</b>Hockeylaget med din logga på tröjan'
@@ -635,7 +667,7 @@ function tip(kind, h) {
     case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby. Glasfasad, höbal i receptionen'
     case 'krep': return `<b>Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((allMul(S) - 1) * 100)} %`
     case 'krepSt': return '<b>Kreppelby station</b>Östbanan stannar vid skyskraporna'
-    case 'borgaSt': return `<b>Borgå station</b>Östbanan mot Helsingfors, Lovisa och Kotka${lovisaOpen(S) ? '<i>Klicka för att åka till Lovisa</i>' : ''}`
+    case 'borgaSt': return `<b>Borgå station</b>Östbanan mot Helsingfors, Lovisa och Kotka${lovisaOpen(S) ? '<i>Klicka för att åka till Lovisa</i>' : S.route === 'ostbanan' ? '<br>Lovisa: tågen går dit när Östbanan förlängs, efter godstågen från Sköldvik' : ''}`
     // Lovisa (the second board)
     case 'lovisaSt': return '<b>Lovisa station</b>Östbanan mot Borgå och Kotka<i>Klicka för att åka tillbaka till Borgå</i>'
     case 'lovisaKyrka': return '<b>Lovisa kyrka</b>Rött tegel och ett grönt torn, syns ända från E18'
@@ -652,26 +684,29 @@ function tip(kind, h) {
     default: return null
   }
 }
-// following a vehicle turns on Radio Tjusterby (radio.js); the chip shows what it plays, and the news breaks in now and then
+// following a vehicle turns on Radio Gupi (radio.js), once its mast is built (p_gupi; before that the vehicle's worn
+// cassette plays, far worse); the chip shows what it plays, and the news breaks in now and then
 let newsIn = 0, newsRead = null
 // During Kreppelby's night cruise (cruiseMusic: seconds left) the radio plays the cruise's synth covers whether a
 // vehicle is followed or not, and the chip says so; following something else switches to its station meanwhile
-let followObj = null, followKind = null, cruiseMusic = 0
+let followObj = null, followKind = null, cruiseMusic = 0, onAir = false
 // only a Jokerit dump truck has a bad radio
 const jokRadio = () => followKind === 'dumper' && !!followObj?.userData.jokerit
-const FOLLOW_NAME = { traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', cruise: 'amerikanaren', ville: 'Villes taxi' }
+const FOLLOW_NAME = { traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', sopbil: 'sopbilen', cruise: 'amerikanaren', ville: 'Villes taxi' }
 function followChip(kind, obj = null) {
   followObj = obj; followKind = kind
   $('#follow').hidden = !kind && cruiseMusic <= 0
   if (kind) $('#followk').textContent = kind === 'dumper' ? (obj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper') : FOLLOW_NAME[kind] || ''
   $('#followt').hidden = !kind
-  radio(kind || (cruiseMusic > 0 ? 'cruise' : null), jokRadio()); newsIn = 35
+  // (no station before the mast is up: the vehicles play their cassettes, and the cruise's cars theirs)
+  onAir = gupiOnAir(S); setStation(onAir)
+  radio(kind && (onAir || cruiseMusic <= 0) ? kind : cruiseMusic > 0 ? 'cruise' : null, jokRadio()); newsIn = 35
 }
 radioListener(now => {
   const r = $('#radio')
   r.hidden = !now
   // a Jokerit truck's radio is a wreck (radioPoor)
-  if (now) r.textContent = `📻 ${STATION}${now.poor ? ' · 📶 usel mottagning' : ''} · ${now.news ? `Nyheter: ${now.news}` : `♪ ${now.title} – ${now.artist}`}`
+  if (now) r.textContent = `${stationName()}${now.poor ? ' · 📶 usel mottagning' : now.tape ? ' · slitet band' : ''} · ${now.news ? `Nyheter: ${now.news}` : `♪ ${now.title} – ${now.artist}`}`
 })
 // what the newsreader reads: the latest news if there is any it hasn't read, else the weather or the traffic
 const plain = h => h.replace(/<[^>]*>/g, '')
@@ -680,7 +715,14 @@ const RADIO_FILL = [
   'Vädret: sol i Saxby, blåsigt i Hax. Gropar på Haxvägen som vanligt.', 'Trafiken: en traktor på väg 170. Kör om med förstånd.',
   'Vädret: dimma över Borgå å i kväll. Laxen bryr sig inte.', 'Lyssnarhälsning: Kullbert på granngården hälsar till alla som kör grus.',
 ]
+// Radio Gupi reads Tjusterby Hö's press releases as news
+const GUPI_FILL = [
+  'Radio Gupi, your local gupi dealer. Tjusterby Hö meddelar att allt går bra. Mycket bra.', 'Pressmeddelande från Tjusterby Hö: fullmäktige är nöjda. Alla är nöjda.',
+  'Radio Gupi, your local gupi dealer. Lyssnarhälsning från Teleberget: masten står kvar.', 'Trafiken: inga problem någonstans. Det säger Tjusterby Hö, och de borde veta.',
+]
 function radioStep(dt) {
+  // (the mast goes up while a vehicle is followed: the radio comes on)
+  if (gupiOnAir(S) !== onAir) followChip(followKind, followObj)
   if (cruiseMusic > 0 && (cruiseMusic -= dt) <= 0) followChip(followKind, followObj)
   if ($('#follow').hidden) return
   // the followed dump truck turns IFK when Jokerit is bust and it is back at the yard: a better radio
@@ -688,7 +730,8 @@ function radioStep(dt) {
   if (followKind === 'dumper') $('#followk').textContent = followObj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper'
   if ((newsIn -= dt) > 0) return
   const top = S.news?.[0] && plain(S.news[0])
-  const text = top && top !== newsRead ? top : RADIO_FILL[Math.floor(Math.random() * RADIO_FILL.length)]
+  const fill = Math.random() < .6 ? GUPI_FILL : RADIO_FILL
+  const text = top && top !== newsRead ? top : fill[Math.floor(Math.random() * fill.length)]
   if (radioNews(text)) { newsRead = top; newsIn = 50 + Math.random() * 30 } else newsIn = 5
 }
 // the chip's arrows: the next or previous type of vehicle (world.followCycle)
@@ -712,6 +755,9 @@ async function boot() {
       onTravel: () => sfx('train'),
       onMap: m => {
         $('#travel').hidden = m !== 'lovisa'
+        onMain = m !== 'lovisa'
+        $('#golovisab').textContent = onMain ? 'Åk till Lovisa' : 'Tillbaka till Borgå'
+        $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
     }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, onProgress: m => { $('#loadmsg').textContent = m } })
@@ -779,7 +825,9 @@ document.addEventListener('click', e => {
     if (project(S, id)) {
       armedFork = null
       note(S.paper, 'proj', id); sfx(pr.gem ? 'gem' : 'project')
-      news(MSG[id]); afterChange(); world?.project(id)
+      // (Radio Gupi after Hammars has sunk: the builders forget the mast)
+      if (id === 'p_gupi' && S.gupiLate > 0) note(S.paper, 'flags', 'gupiGlomd')
+      news(id === 'p_gupi' && S.gupiLate > 0 ? GUPI_FORGOT : MSG[id] ?? pr.n, id === 'p_lovisa' && world ? { label: 'Åk dit', fn: () => world.travel('lovisa') } : null); afterChange(); world?.project(id)
       // the fork and GEM-1 get an extra edition
       if (pr.fork || pr.gem) setTimeout(() => extraEdition(s => s.proj.includes(id)), 6000)
       if (id === 'p_flyg') win()
@@ -834,6 +882,15 @@ $('#haxjob').addEventListener('click', e => {
 $('#lfest').addEventListener('click', () => {
   if (lfest(S)) { note(S.paper, 'flags', 'lfest'); sfx('party'); news('Kräftskiva på Lovisa torg! Lovisaborna sjunger snapsvisor och glömmer kärnkraftverket en stund.'); afterChange() }
 })
+$('#sop').addEventListener('click', e => {
+  if (e.target.id === 'syes') {
+    const o = S.sop.offer
+    if (o && acceptSop(S)) { sfx('buy'); news(`${o.n} sopbilar kör ${o.from}s sopor till Valkom. Lovisaborna ser dem dåna förbi.`); afterChange() }
+  }
+  if (e.target.id === 'sno' && declineSop(S)) { news('Du tackar nej. Soporna får stanna där de är, för den här gången.'); afterChange() }
+})
+// the train to Lovisa, or back to Borgå
+$('#golovisa').addEventListener('click', () => world?.travel(onMain ? 'lovisa' : 'main'))
 $('#klag').addEventListener('click', e => {
   if (e.target.id === 'kyes') {
     const o = S.klag.offer
@@ -968,6 +1025,7 @@ $('#vset').addEventListener('click', () => {
   sheet.querySelector(`input[name=theme][value="${prefs.theme}"]`).checked = true
   sheet.querySelector(`input[name=quality][value="${prefs.quality}"]`).checked = true
   sheet.querySelector(`input[name=autofollow][value="${prefs.autoFollow ? 'on' : 'off'}"]`).checked = true
+  sheet.querySelector(`input[name=dev][value="${DEV ? 'on' : 'off'}"]`).checked = true
   for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
   qualityNote(); disarm()
   sheet.showModal()
@@ -978,6 +1036,8 @@ sheet.addEventListener('change', e => {
   if (name === 'theme') setTheme(value)
   if (name === 'quality') { prefs.quality = value; world?.setQuality(qualityOf(value)); qualityNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
+  // developer mode: save this game and reload into the other one
+  if (name === 'dev') { prefs.dev = value === 'on'; savePrefs(); save(); location.reload(); return }
   savePrefs()
 })
 // volumes follow the slider as it moves, and are saved when it is let go (the change above)
@@ -1255,7 +1315,14 @@ setInterval(() => {
     news('Krasch! Dumpern bröt axeln i en grop på Haxvägen och är skrot. Du har en dumper mindre, och Haxborna är sura för att vägen är blockerad.')
     afterChange()
   }
-  // Lovisa: complaints about the rubbish, the riots, and Albert
+  // Lovisa: rubbish contracts, complaints about the rubbish, the riots, and Albert
+  const so = sopStep(S, dt)
+  // the forgotten mast arrives (GUPI_LATE)
+  if (gupiWaiting && !(S.gupiLate > 0)) { news(GUPI_MAST); afterChange() }
+  gupiWaiting = S.gupiLate > 0
+  if (so.offered) { sfx('paper'); news(`${S.sop.offer.from} ringer: de vill skeppa ut sina sopor via Valkom, ${eur(S.sop.offer.pay)}. Svara inom ${SOP_OFFER} sekunder.`); afterChange() }
+  if (so.expired) { news('Ingen svarade. Kommunen ringer någon annan.'); afterChange() }
+  if (so.paid) { sfx('buy'); note(S.paper, 'flags', 'sopor'); news(`${so.from}s sopor är på väg ut från Valkom: +${eur(so.paid)}.`); afterChange() }
   const kl = klagStep(S, dt)
   if (kl.offered) { sfx('paper'); news(`${S.klag.offer.from} i Lovisa ringer och klagar på soporna. Svara inom ${KLAG_OFFER} sekunder.`); afterChange() }
   if (kl.expired) { klagged(); afterChange() }
@@ -1318,7 +1385,7 @@ setInterval(save, 2000)
 document.addEventListener('visibilitychange', () => { last = performance.now() })
 
 // ---------- start ----------
-if (DEV) { devFill(S); $('#title').textContent += ' · DEV'; document.title += ' · DEV' }
+if (DEV) { devFill(S); document.title += ' · DEV' }
 update(); paperDot()
 if (S.news?.length) showNews()
 else news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')

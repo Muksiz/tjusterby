@@ -36,6 +36,11 @@ export const SITES = {
   biltema: [407.9, 173.5], biltemaA: .697,
   // the Benkku statue (p_benkku) in Vårberga
   benkku: [716, 130],
+  // Borgå busstation, where the buses turn round: a lot beside Lovisavägen (r4) just out of town (BUS_ST)
+  busSt: [671.6, 54.1],
+  // Teleberget, Hammars' highest point (MAIN.hills): Radio Gupi's mast on top (p_gupi). It stands above the sea when
+  // Hammars sinks (flood.js), an island with a mast on it
+  tele: [537, 251],
   // the Laxfest in Saxby, by Borgå å below Strömsberg; and Googol's dam across the river there (p_damm)
   laxfest: [531, -6], damm: [489, -16],
   // Kreppelby station on Östbanan, south of the line (Jackarbyvägen runs close by on the north side)
@@ -55,6 +60,39 @@ export const depotAt = (lx, lz) => {
   const [x, z] = SITES.depot, c = Math.cos(DEPOT_A), s = Math.sin(DEPOT_A)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
+// the Snigel petrol station (sites.js snigel(), turned snigelFace; snigelAt gives the world point), in its own frame: the
+// shop at the back (-z), the canopy in the middle, r23 coming in at the front (+z). The tankers that deliver there
+// (infra.js routes.lastbil) come in off r23 across the front and down the apron on its -x side to park at `park`, facing
+// -z, beside the tank lids (`lids`); after unloading they make a three-point turn to `out`, facing +z, and leave the way
+// they came. apron: the asphalt beside the forecourt [x0, x1, z0, z1]
+export const SNIGEL_TANK = { park: [-17, 0], out: [-11, 5], lids: [[-13.6, 1], [-13.6, 2.3]], apron: [-23, -13.8, -11, 12.5] }
+// The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side (a map's `stops`:
+// [road, a point by it]), a bay for each way with a shelter behind it. The buses pull into the bay, stand there off the
+// road while the cars go by, and pull out again. buildLand shapes it (L.stops), sites.js lays its asphalt and shelters
+export const BUS_STOP = { busA: ['r1', [336, 205]] }
+// Borgå busstation (SITES.busSt, turned BUS_ST_A; busStAt gives the world point), in its own frame: x along Lovisavägen
+// (r4) to the north-east, z out towards it (its middle at z = road). The buses (infra.js routes.buss) turn left off r4
+// into the lot (`inn`), stop at the platform (`stop`, facing +x, the platform on their right), then drive on past it and
+// round to the right, out by the lot's far end (`outt`) and right onto r4. slab: the asphalt [x0, x1, z0, z1]; platform: [x0, x1, z0, z1]
+export const BUS_ST_A = .976
+export const BUS_ST = {
+  road: 14, slab: [-28, 22, -8, 11.5], platform: [-6, 10, 1.9, 4.6],
+  inn: [[-21, 14], [-18, 12.4], [-15, 8.5], [-12, 4], [-9, 1], [-5, 0], [5, 0]],
+  // out: on from the stop past the platform's end and round to the right, out by the lot's far end onto Lovisavägen
+  stop: [5, 0],
+  outt: [[5, 0], [9, 0], [12.5, .1], [15.6, 1], [17.9, 3], [19, 5.6], [19, 8.2], [17.9, 10.6], [15.6, 12.2], [12.5, 12.8], [9, 12.9]],
+}
+export const busStAt = (lx, lz) => {
+  const [x, z] = SITES.busSt, c = Math.cos(BUS_ST_A), s = Math.sin(BUS_ST_A)
+  return [x + lx * c + lz * s, z - lx * s + lz * c]
+}
+// the bay: BAY_W wider than the road for BAY_L either side of the stop, tapering back to the road's edge over BAY_T
+// more; the buses keep BAY_LANE out from the road's middle in it, and stop BAY_AT past the stop's middle
+export const BAY = { W: 3.6, L: 9, T: 9, LANE: 4.4, AT: 2 }
+export const snigelAt = (lx, lz) => {
+  const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
+  return [x + lx * c + lz * s, z - lx * s + lz * c]
+}
 // Box Schakt's yard (sites.js schakt(), turned SCHAKT_A; schaktAt gives the world point), in its own frame: r0 runs along
 // z = 34. slab: the gravel [x0, x1, z0, z1]. The dump trucks' home is the loading spot (home), where the loader (at
 // `loader`, digging from the heap at `heap`) fills each one; they come in and out by the gate (x = gate) and queue
@@ -62,11 +100,21 @@ export const depotAt = (lx, lz) => {
 // home along z = cross to the aisle (x = aisle), down it and nose east into the bay (to x = bayX), `bays` of them `w`
 // apart down z from z0
 export const SCHAKT_A = .5
-export const SCHAKT_YARD = { slab: [-17, 29.5, -13, 22.5], home: [2, 6], gate: 2, loader: [-7.5, 4], heap: [-13.5, 5], cross: 10.5, aisle: 14.5, bayX: 22.5, bays: 10, w: 3.3, z0: 19 }
+export const SCHAKT_YARD = { slab: [-17, 29.5, -13, 22.5], home: [2, 6], gate: 2, loader: [-7.5, 4], heap: [-13.5, 5], cross: 10.5, aisle: 14.5, bayX: 22.5, bays: 10, w: 3.3, z0: 19, dock: [[9.5, 14.5], 20] }
 export const schaktAt = (lx, lz) => {
   const [x, z] = SITES.schakt, c = Math.cos(SCHAKT_A), s = Math.sin(SCHAKT_A)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
+// The dump trucks' haul tracks off the road to the big building sites (infra.js routes.jobs): from where they leave the
+// road to HAUL_SHORT short of the site, for each project with one. A dirt road is laid along each once its project is
+// bought (infra.haulRoads); the forest keeps clear of them from the start (L.haulD)
+export const HAUL_SHORT = 14
+const AIR_OFF = [176, 87], DC_OFF = [368, 139]
+export const HAULS = {
+  p_air1: [AIR_OFF, [AIR.x, AIR.y]], p_air2: [AIR_OFF, [AIR.x, AIR.y]], p_air3: [AIR_OFF, [AIR.x, AIR.y - 58]], p_air4: [AIR_OFF, [AIR.x + 58, AIR.y - 64]],
+  p_kylning: [DC_OFF, DC_SPOTS[0]],
+}
+export const haulEnd = ([a, b]) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [lerp(b[0], a[0], HAUL_SHORT / d), lerp(b[1], a[1], HAUL_SHORT / d)] }
 const AR = -AIR.a * Math.PI / 180
 export const runwayLocal = (x, z) => {
   const c = Math.cos(AR), s = Math.sin(AR), dx = x - AIR.x, dz = z - AIR.y
@@ -95,6 +143,7 @@ export const fromRunway = (u, v) => {
 //   roundabouts: { at: [x, z], ro, ri, arms, reach } drawn over a junction (infra.js); arms: the roads that meet there,
 //     the cars on them go round it one way (right-hand traffic: anticlockwise seen from above); a road that is an arm
 //     of two is a straight link between them; reach: how far out from the ring the arms turn in (roadnet ringArms)
+//   lights: [[through road, other road]]: traffic lights at the junction where the two meet (lights.js)
 // a point in the frame of something at p turned by a (as three.js's rotation.y), lx across and lz forward
 export const along = (p, a, lx, lz) => [p[0] + lx * Math.cos(a) + lz * Math.sin(a), p[1] - lx * Math.sin(a) + lz * Math.cos(a)]
 const barA = Math.atan2(SITES.barFace[0] - SITES.bar[0], SITES.barFace[1] - SITES.bar[1])
@@ -110,7 +159,7 @@ export const MAIN = {
   railEndPiers: [[532, 201], [649, 162]],
   // hills of the map's own, [x, z, radius, height] (on top of the terrain's): Kokonbacken, between Östbanan and the
   // water south of Borgå
-  hills: [[612, 205, 30, 12]],
+  hills: [[612, 205, 30, 12], [...SITES.tele, 19, 14]],
   // the Sköldvik road crosses the E18 at Kullo on a bridge, the E18 on the ground (see the interchange)
   roadOver: [{ id: 'r2', under: 'e18', h: 5.2, r0: 10.5, r1: 17.5 }],
   // the roads that would cross over Östbanan (none: it goes over every road on a viaduct of its own, by Ölstens over
@@ -126,6 +175,11 @@ export const MAIN = {
     { at: [480, 122], ro: 9.5, ri: 4.4, arms: ['r6', 'r9', 'r23', 'r24'] },
     { at: [470.6, 141.3], ro: 6, ri: 2.4, reach: 7, arms: ['r24', 'r1', 'r14', 'r13'] },
   ],
+  stops: BUS_STOP,
+  // traffic lights (lights.js) at the big junctions, each [the road through it, the other road]: the old Helsinki road
+  // where Kungsvägen (r1), the Sköldvik road (r2), Västra Mannerheimleden (r9), r7 and r3 meet it, and Kungsvägen where
+  // r10 leaves it
+  lights: [['r0', 'r1'], ['r0', 'r2'], ['r0', 'r9'], ['r0', 'r7'], ['r0', 'r3'], ['r1', 'r10']],
   pads: [
     // the Kullo interchange, flat all round so the ramps meet the Sköldvik road on level ground (before the depot's
     // pad, which wins where they overlap)
@@ -150,6 +204,10 @@ export const MAIN = {
     [...along(SITES.biltema, SITES.biltemaA, 1.6, 4), 25, 8, { y: 4.8, nolift: true, rect: [17.6, 17, SITES.biltemaA] }],
     [...SITES.snigel, 17, 10, { rect: [15, 13, SITES.snigelFace] }],
     [...SITES.benkku, 7, 8],
+    // Borgå busstation: not flattened (its lot lies on the gentle slope), only kept clear
+    [...busStAt(-3, 1.75), 0, 0, { keep: [25, 10.5, BUS_ST_A] }],
+    // the top of Teleberget, flat for Radio Gupi's mast
+    [...SITES.tele, 4.5, 10, { keep: [6, 6, 0] }],
     // one pad under both pitches, so they lie level with each other on the slope
     [...SITES.footballMid, 29, 10, { keep: [19, 27, SITES.footballA] }],
     // Kreppelby's skyscrapers
@@ -658,10 +716,55 @@ export function buildLand(M = MAIN) {
     const t = tunnelAt(x, z)
     return !!t && !inTunnel(t.s) && tunnelDrop(t.s) > .05 && t.d < cutW(t.s) + 3 + pad
   }
+  // the bus stops (M.stops: { name: [road, point] }): the road's middle at the stop (Q) and its way there (t, along the
+  // road's own direction; r to the right of it), at(u): the road's middle u along it from Q, and a bay on each side
+  // (side 1: on the right of t, for the buses going that way; -1 the other). For each bay: shape(x, z), how far
+  // outside its asphalt a point is (less than 0 inside: the road's edge to the bay's, tapering at the ends), and the
+  // shelter behind it (shelter, shelterA its angle, facing the road)
+  const stops = Object.fromEntries(Object.entries(M.stops ?? {}).map(([k, [id, P0]]) => {
+    const road = roads.find(q => q.id === id), line = road.line, hw = road.w / 2, d2 = p => (p[0] - P0[0]) ** 2 + (p[1] - P0[1]) ** 2
+    const i = line.reduce((b, p, j) => d2(p) < d2(line[b]) ? j : b, 0), Q = line[i]
+    const a = line[Math.max(0, i - 3)], b = line[Math.min(line.length - 1, i + 3)], tl = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const t = [(b[0] - a[0]) / tl, (b[1] - a[1]) / tl], r = [-t[1], t[0]]
+    // the road's middle near the stop, each point with how far along it is from Q (u) and its own way (dir)
+    const span = BAY.L + BAY.T + 14, near = []
+    for (const step of [-1, 1]) for (let j = i, u = 0; j >= 0 && j < line.length && Math.abs(u) <= span; j += step) {
+      if (j !== i || step < 0) {
+        const p = line[j], q = line[Math.min(line.length - 1, j + 1)], o = line[Math.max(0, j - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1
+        near.push({ p, u, dir: [(q[0] - o[0]) / l, (q[1] - o[1]) / l] })
+      }
+      const nx = line[j + step]; if (nx) u += step * Math.hypot(nx[0] - line[j][0], nx[1] - line[j][1])
+    }
+    near.sort((A, B) => A.u - B.u)
+    const at = u => {
+      const k = near.findIndex(n => n.u >= u)
+      if (k <= 0) return near[k < 0 ? near.length - 1 : 0].p.slice(0, 2)
+      const A = near[k - 1], B = near[k], f = (u - A.u) / ((B.u - A.u) || 1)
+      return [lerp(A.p[0], B.p[0], f), lerp(A.p[1], B.p[1], f)]
+    }
+    // (x, z) in the stop's frame: how far along the road (u) and out to the right of it (v), from its nearest point
+    const frame = (x, z) => {
+      let best = null, bd = 1e9
+      for (const n of near) { const d = (x - n.p[0]) ** 2 + (z - n.p[1]) ** 2; if (d < bd) { bd = d; best = n } }
+      const dx = x - best.p[0], dz = z - best.p[1]
+      return [best.u + dx * best.dir[0] + dz * best.dir[1], dx * -best.dir[1] + dz * best.dir[0]]
+    }
+    const width = u => hw + BAY.W * (1 - smooth(BAY.L, BAY.L + BAY.T, Math.abs(u)))
+    const bays = [1, -1].map(side => {
+      const shape = (x, z) => { const [u, v0] = frame(x, z), v = v0 * side; return Math.max(v - width(u), hw - .6 - v, Math.abs(u) - BAY.L - BAY.T) }
+      const S = at(0), rr = side * (hw + BAY.W + 2.6), shelter = [S[0] + r[0] * rr, S[1] + r[1] * rr]
+      return { side, shape, shelter, shelterA: Math.atan2(-r[0] * side, -r[1] * side), mid: [S[0] + r[0] * side * (hw + BAY.W / 2), S[1] + r[1] * side * (hw + BAY.W / 2)] }
+    })
+    // what keeps houses and trees off: the bays and the shelters behind them
+    const near_ = (x, z, pad = 0) => { if (Math.hypot(x - Q[0], z - Q[1]) > span + 12) return false; const [u, v] = frame(x, z); return Math.abs(u) < BAY.L + BAY.T + 2 + pad && Math.abs(v) < hw + BAY.W + 5 + pad }
+    return [k, { id, Q, t, r, hw, at, frame, bays, near: near_, C: Q }]
+  }))
+
   // on one of the map's hills (no houses there: towns.js)
   const onHill = (x, z) => (M.hills ?? []).some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr)
   const nearSite = (x, z, pad = 0) => {
     if (airW(x, z) > .02 || inCutting(x, z, pad)) return true
+    for (const st of Object.values(stops)) if (st.near(x, z, pad)) return true
     for (const p of pads) {
       if (p.keep) {
         // the rectangle's own axes, turned as a three.js object with rotation.y = angle
@@ -692,7 +795,39 @@ export function buildLand(M = MAIN) {
     return Math.abs(u) < f.w / 2 + pad && Math.abs(v) < f.d / 2 + pad
   })
 
+  // turning loops off the road (M.loops: { name: [road, middle, stop, left] }: the rubbish trucks' at Valkom in Lovisa).
+  // A truck (a bus, once) arrives along the road (t),
+  // turns into a short stub (left across the road, or right), round the loop (its middle on the left: one way), stops at
+  // the shelter, and back out of the stub onto the road the way it came. In the loop's frame (u from the road out to its
+  // middle, v to the right of that) the lines below are the middle of the way (the buses keep 1.3 to its right): inn from
+  // the road to the stop, out from the stop back to the road; the road's end of both is before the stub, the way the
+  // buses come (c). drive: the lanes driven (for the asphalt)
+  const loops = Object.fromEntries(Object.entries(M.loops ?? {}).map(([k, [id, C, stopDeg = 0, left = true]]) => {
+    const line = roads.find(r => r.id === id).line, d2 = p => (p[0] - C[0]) ** 2 + (p[1] - C[1]) ** 2
+    const i = line.reduce((b, p, j) => d2(p) < d2(line[b]) ? j : b, 0), Q = line[i]
+    const a = line[Math.max(0, i - 2)], b = line[Math.min(line.length - 1, i + 2)], tl = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const Lc = Math.sqrt(d2(Q)), e = [(C[0] - Q[0]) / Lc, (C[1] - Q[1]) / Lc]
+    let t = [(b[0] - a[0]) / tl, (b[1] - a[1]) / tl]
+    if ((e[0] * t[1] - e[1] * t[0] < 0) === left) t = [-t[0], -t[1]] // (the loop on the left of t, or the right)
+    const r = [-e[1], e[0]], c = left ? 1 : -1, W = (u, v) => [Q[0] + e[0] * u + r[0] * v, Q[1] + e[1] * u + r[1] * v]
+    const R = 6.2, ring = th => W(Lc + R * Math.cos(th), R * Math.sin(th)), deg = Math.PI / 180
+    // (round the ring from 120 to -120 degrees, split at the stop)
+    const arc = [120, 90, 60, 30, 0, -30, -60, -90, -120], sd = clamp(stopDeg, -90, 90)
+    const inn = sampleCurve([W(0, -6 * c), W(1.6, -2.4 * c), W(4, -.5 * c), W(6, .3), ...arc.filter(a => a > sd + 8).map(a => ring(a * deg)), ring(sd * deg)], 1)
+    const out = sampleCurve([ring(sd * deg), ...arc.filter(a => a < sd - 8).map(a => ring(a * deg)), W(6, -.3), W(4, -.5 * c), W(1.6, -2.4 * c), W(0, -6 * c)], 1)
+    // the lanes: 1.3 to the right of the way
+    const lane = P => P.map((p, j) => { const q = P[Math.min(P.length - 1, j + 1)], o = P[Math.max(0, j - 1)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * 1.3, p[1] + dx / l * 1.3] })
+    // the shelter beyond the stop, facing the loop's middle
+    const th = sd * deg, rad = [e[0] * Math.cos(th) + r[0] * Math.sin(th), e[1] * Math.cos(th) + r[1] * Math.sin(th)]
+    const shelter = [C[0] + rad[0] * (R + 5.4), C[1] + rad[1] * (R + 5.4)]
+    return [k, { id, C, Q, t, e, R, inn, out, drive: [lane(inn), lane(out)], road: W(0, -6 * c), left, shelter, shelterA: Math.atan2(-rad[0], -rad[1]) }]
+  }))
+
+  // how far (x, z) is from the nearest haul track (HAULS; the main map's)
+  const hauls = M.id === 'main' ? Object.values(HAULS).map(h => [h[0], haulEnd(h)]) : []
+  const haulD = (x, z) => hauls.reduce((m, P) => Math.min(m, dLine(x, z, P)), Infinity)
   return {
+    loops, stops, haulD,
     map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts, turnarounds,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,

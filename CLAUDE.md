@@ -56,11 +56,19 @@ Three layers, with data flowing one way:
      they drive out from Box along r0, each trip to a random one of `infra.routes.dumpers` (Borgå, Tjusterby, Sköldvik),
      and back (`roam` in `vehicles.js`, `vehicles.dumpers`). Home is the loading spot in Box Schakt's yard (`SCHAKT_YARD`,
      `schaktAt` and `SCHAKT_A` in land.js; drawn by `schakt()` in sites.js, on its own pad): every path starts there and leaves
-     by the gate onto r0. One truck is loaded at a time (`LOADING`; the next waits `HOLD` inside the gate), by the loader, the
+     by the gate onto r0. Coming home a truck turns off to the right into the dock (`SCHAKT_YARD.dock`, `routes.dock`, roam's
+     `dock`: `legTo` legs, `dockStage`) and reverses from there under the loader; the next waits in the dock, the one after it at
+     the turn-off. One truck is loaded at a time (`LOADING`), by the loader, the
      yard's first excavator, which swings a bucketful from the heap into its bed (`loader()`, `yard.update` driven by
      `dumpers.loading()`). For `JOB_TIME` after a project with `haul` is bought every
      trip goes to its building site instead (`infra.routes.jobs`, `dumpers.job`, from `api.project`); a 'field' piece
-     in `route` is a straight haul track off the roads, to the airport and the data centre. One of the first `JOK_BY` bought carries Jokerit's
+     in `route` is a straight haul track off the roads, to the airport and the data centre (`HAULS` in land.js): once its
+     project is bought a dirt road lies along it (`infra.haulRoads`, from `worldState().done`), and the forest keeps clear of
+     the tracks from the start (`L.haulD`). The first truck to set out for a new job tows Box Schakt's low-loader with an
+     excavator on it (the kit in `roam`, `MODELS.lowboy`/`MODELS.digger`): at the site the trailer is dropped beside the way,
+     turned to face home, on whichever side is clear, and the excavator drives off it to work; when `JOB_TIME` is up the next
+     truck to set out fetches it (the excavator drives back on while the truck turns round, the truck stops in front of the
+     trailer and hitches it) and tows it home. Meanwhile the yard shows one machine fewer (`yard.away`, `dumpers.kitAway`). One of the first `JOK_BY` bought carries Jokerit's
      sticker (`S.jokIdx`, by purchase order; `JOK_STEP` chance, rising by as much with each bought without it; only one ever, `S.jokHad`); `jokeritStep` rolls Pedro's sabotage every `JOK_TRIP` s:
      the truck is destroyed (`own.dumper` down, later `jokIdx` moved up), influence lost, Jokerit bankrupt (`S.jokBust`),
      anger down or mood up, and an extra edition (flag `jokerit`). On the map that truck burns where it is
@@ -70,8 +78,13 @@ Three layers, with data flowing one way:
      on the lot east of the depot (`DEPOT_LOT`, `depotAt` and `DEPOT_A` in land.js; drawn in sites.js `depot()`, with its own
      pad): in from the Sköldvik road up the rear aisle and forward into the bay, out by the front aisle (`routes.lastbil` and
      `lastbilHem` are lists, a path per bay; `shuttle` takes lists, and `park` is how long each stands at home).
+     Every other tanker (the first bought among them) delivers to the Snigel petrol station instead of leaving the board on
+     the E18: by r0, r1, both Kungsporten roundabouts (`kp` in infra.js: the small one, the link r24, the big one) and r23 to the apron beside the forecourt (`SNIGEL_TANK`, `snigelAt` in
+     land.js), where it unloads with its hose out (`userData.hose`; the back path's `unload`) and makes a three-point turn
+     onto its way home; one at a time (`zone` to `zoneEnd`: the next waits on r6).
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
-     drives out loaded, loops round at the end (`turn`), tips (`TIP`) and drives home empty to load up (`LOADING`). It slows on
+     drives out loaded, turns round at the end (`turn`: a three-point turn, `threePoint`, where there is room for one, else a
+     swing round), tips (`TIP`) and drives home empty to load up (`LOADING`). It slows on
      bends and keeps `GAP` behind the truck in front, and a route change mid-trip (`reroute`) turns it back to where the new
      path branches off (`prefix`): every path in `roam` starts at home.
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
@@ -106,6 +119,13 @@ Three layers, with data flowing one way:
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,
      flag `benkku` and an extra edition, `world.benkkuFall`.
+   - Radio Gupi (`p_gupi`, either route): a radio mast on Teleberget (`SITES.tele`, between the two roads into Hammars), Hammars' highest point, a hill of the map's own
+     (`MAIN.hills`) high enough to stand above the sea when Hammars floods (`flood.js`): then it is an island with the mast on it.
+     All income +4 % and less suspicion; the mast and its hut are `gupiMast()` in sites.js (`G.gupi`). The car radio becomes Radio
+     Gupi 104,2, "your local gupi dealer" (in English, always; not on the sign) (`setStation` in radio.js: its name, jingle and the slogan read before the news), and its news
+     fills in with Tjusterby Hö's press releases (`GUPI_FILL` in main.js). Bought after Hammars has sunk, the builders forget the
+     mast (`GUPI_LATE`, `S.gupiLate`: the map shows the hut alone, `G.gupi` 'hut', the station is off the air, `gupiOnAir`; flag
+     `gupiGlomd` in the paper), and it comes by rowboat.
    - Ville (`p_ville`, `useless`: the simulator skips it): an invented Åbo taxi driver who knows the board in Gupittaa. The
      Politik button sends him there with a briefcase (`sendVille`, `villeCost`); he is away `VILLE_TRIP` s (`S.villeT`) and back
      home (`villeStep`) brings `villeGain` influence (`VILLE_INFL` times the envelopes' multipliers) for only `SUSP_VILLE`
@@ -119,7 +139,7 @@ Three layers, with data flowing one way:
      (`nightPref`), and a chain of old American cars nose to tail, amber flashers blinking (glow sprites in two sets), takes over
      `infra.routes.cruise`: a loop on Jackarbyvägen past the towers, built twice over so a car is posed on the second lap (`P.lap`)
      with room on both sides. They are instanced (`vehicles.cruise`); each car is an invisible box that picking and following use.
-     Radio Tjusterby plays for the whole cruise (`cruiseMusic` in main.js), followed or not: synth covers of public-domain tunes
+     The radio (Radio Gupi, or before its mast the cars' own cassettes) plays for the whole cruise (`cruiseMusic` in main.js), followed or not: synth covers of public-domain tunes
      (`COVERS` in `radio.js`, written out note by note). Never add a tune still under copyright there, covers included.
    - Lovisa (Östbanan only, `lovisaOpen`): `p_lovisa` (after `p_godstag`) opens it; `p_karn` (the power station and a data
      centre beside it) and `p_sophamn` (Valkom ships out Nyland's rubbish) are bought there (`lovisa: true`) and raise all income
@@ -129,7 +149,13 @@ Three layers, with data flowing one way:
      `RIOT` the town riots (`rioting`, `S.riotT`), and after `ALBERT_T` s of it `albertStep` sets `S.albert` and `S.jailed`: the
      losing ending (`albert`/`showAlbert` in main.js, checked before `showJail`). `worldState().lovisa` gives the board its data
      centre, rubbish, crowd on the square (`SITES.square`) and the fire (`world.albert` travels there); the station on the main
-     map takes the player to Lovisa only once it is open.
+     map takes the player to Lovisa only once it is open (before that, on Östbanan, it says what is still needed). Once open,
+     the Lovisa section of the panel shows from anywhere, with a button (`#golovisa`) that travels there and back, and buying
+     `p_lovisa` offers the trip in its news item. Rubbish trucks (`sopbil`, after `p_sophamn`; `p_sopsort` doubles them and
+     lowers `LOVISA_RISE`) each add `SOP_RISE` to Lovisa's anger; on its board they drive `routes.sopbil` from the west edge
+     by r0 and r2 to their turning loop at Valkom (`L.loops.valkom`, drawn by `turnLoop` in sites.js), tip there with the hatch
+     open and drive back (`sopbilHem`). Rubbish contracts (`sopStep`, `S.sop`, `acceptSop`, `declineSop`, like Neste's): a
+     municipality in `SOP_PLACES` offers money for `SOP_TRIP` s of some trucks (`busySop` off their income) and `SOP_ANG` anger.
    - Jackarbyvägen (`JACKARBY` in `data.js`, r11) is not in the OSM extract: it was traced by hand from a map.
      The Kullo interchange (four ramps, `L.ramps`) is built in `land.js`; trucks go out on `ramp1` and home on `ramp3`.
    - `src/paper.js` is the newspaper, Borgåbladet: also DOM-free. `main.js` records events with
@@ -151,7 +177,9 @@ Three layers, with data flowing one way:
    forest, farmland and E18 sampled round the camera's target, data centres by distance) gives levels and pans, and
    each bed only ever glides (`set`, `setTargetAtTime`), so never start, stop or jump a sound there. Single calls
    (birds, gulls, owls, cars) play into a bed's bus so they fade with it. `window.__sound()` on the dev server shows
-   every bed's gain. Radio Tjusterby (`src/radio.js`) plays while the camera follows a vehicle (`followChip` -> `radio(kind)`):
+   every bed's gain. Radio Gupi (`src/radio.js`) plays while the camera follows a vehicle (`followChip` -> `radio(kind)`), once its
+   mast is built (`p_gupi`; until then there is no station, and a followed vehicle plays its worn cassette instead: the same
+   music, but far worse, muffled and hissing with the pitch wobbling and the level sagging, `R.tape`, no jingle and no news):
    a synthesised band in a style per vehicle (`STYLE_OF`), invented songs and artists, through a car-radio filter on its own
    bus (`audio()`, the Radio slider) with the ambience ducked (`duckAmb`); `radioStep` in `main.js` breaks in with the news
    (`radioNews`), read by a local Swedish speech voice if the device has one (never a network voice). A Jokerit truck's radio is
@@ -211,7 +239,9 @@ Ramps (`interchange` in roadnet.js; `MAIN.interchange` is a list): Kullo's (`KUL
 (`KUNGSPORTEN_RAMPS`: ramp5 and ramp6 off r9 east of the E18, ramp7 and ramp8 arms of the big roundabout, `ring`). The
 E18's viaduct over r9 is short and low (`MAIN.overShort`) so they meet the E18 near the ground. Ramp ids start with `ramp`;
 traffic leaves them to the lorries (`trafficGraph`).
-A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway).
+A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway,
+Box Schakt's gravel): it lies on the ground as drawn (`L.groundY`, the terrain mesh, set by `buildTerrain`; between its points
+it can stand above `L.height`, in the ditch by a road), and its edge is slid off the roads to follow them.
 `Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
@@ -235,6 +265,29 @@ or round a curve at a junction, anticlockwise round a roundabout, round in a loo
 (`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
 lorries likewise leave and rejoin the board on the E18, to the north-east.
+The buses (`routes.buss` out, `bussHem` back, a shuttle with a back path) turn round at both ends of their line, never in a
+loop of their own: from Kungsvägen (r1) round the small Kungsporten roundabout, along the link (r24), all the way round the big
+one and back the same way (`kp`, `ringWay` in infra.js) and down r1
+past Tjusterby's stop, along the old Helsinki road (r0) to Borgå and up Lovisavägen (r4), left into Borgå busstation (`BUS_ST`,
+`SITES.busSt`, `busStAt` in land.js; drawn by `busStation` in sites.js), where they stand at the platform, drive on round to the
+right and out by the lot's far end (`BUS_ST.outt`; one at a time, `zone`/`zoneEnd`), and back the same way to where they set off, short of the small roundabout.
+At Tjusterby's stop (`BUS_STOP` in land.js: a road and a point by it; `L.stops` shapes it: `at(u)` along the road, `frame`, and a
+bay on each side, one for each way, with its `shape` and shelter) the road is wider for a stretch (`BAY`): sites.js `busBays`
+lays the bays' asphalt with `drape`'s `shape` and a kerb behind, and puts a shelter behind each; `nearSite` and `B.occ` keep
+houses and trees off. A bus pulls into the bay (its lane a function of the point, `route`'s `ln`), stands there (`P.stops`,
+`P.cost.left`: the clock stands still for `BUS_DWELL` s, and runs slow either side and in the station, `busWays` in infra.js)
+while the cars go by, and pulls out without waiting: with its indicator on (the last moments at the stop, then `P.pull`) it
+has right of way (`yieldOut`), and the cars coming up behind it stop and let it out (the movers in `updateCars`). Its
+indicators (`userData.blink`) follow `P.blink`: right into the bay, left out of it, right out of each roundabout, left into the
+station, right out of it. The trip's money pops up at the stop and at the station. Turning loops (`L.loops`, `turnLoop` in
+sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbish trucks at Valkom.
+Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
+post at each way in, `STOP_LINE` from the middle, and a two-phase cycle (the through road, then the other). The cars stop at red
+in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).
+Nothing drives through anything: the player's vehicles on the road are `movers` each frame, the cars stop behind them as
+behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
+slow; one held for good reason (`legit`: a red light, the blockade, Snigel taken, or behind one that is) is waited for, any
+other wait gives up after `PATIENT` seconds and drives on through.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site
@@ -250,6 +303,8 @@ in `api.project`) in `src/world/`.
   avoids pure white. `world.setTheme` sets the sky and table round the board (OLED hides the table).
 - Graphics quality (`prefs.quality`: auto, low, high): the world is built at the quality it had at load;
   `world.setQuality` changes resolution and shadows at once, the rest waits for a reload. "Börja om" lives in the settings.
+- Developer mode (`DEV` in main.js: `devFill`, endless resources, its own save `tjusterby-idle-v2-dev`): `?dev` on the dev
+  server, or in any build the Utvecklarläge switch in the settings (`prefs.dev`), which saves and reloads the page.
 - Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
 - Never commit to `main`: there are other developers now. Work on a feature branch and open a pull request.
 - Fonts are self-hosted via `@fontsource`; the build must make no external requests.

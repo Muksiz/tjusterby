@@ -24,7 +24,7 @@ function init() {
   comp.threshold.value = -14; comp.ratio.value = 6
   master.connect(comp).connect(ctx.destination)
   sfxBus = ctx.createGain(); sfxBus.gain.value = curve(vol.sfx); sfxBus.connect(master)
-  // the ambience goes down a little while Radio Tjusterby plays (duckAmb)
+  // the ambience goes down a little while the radio plays (duckAmb)
   ambDuck = ctx.createGain(); ambDuck.connect(master)
   ambBus = ctx.createGain(); ambBus.gain.value = curve(vol.amb); ambBus.connect(ambDuck)
   radioBus = ctx.createGain(); radioBus.gain.value = curve(vol.radio); radioBus.connect(master)

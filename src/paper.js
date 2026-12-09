@@ -34,6 +34,7 @@ const PROJ = {
   p_strom: ['Laxen får en trappa', 'Fisktrappan vid Strömsbergs kraftverk i Saxby har fått en ny sponsor. ”Det är för laxens skull”, säger sponsorn, som sedan dess hälsar på fullmäktige oftare.'],
   p_haxvag: ['Haxvägen asfalterad', 'Vägen till Hax har fått ny asfalt. ”Nu kan man äntligen dricka kaffe i bilen”, säger en Haxbo. Groparna saknas av ingen, utom av en bilverkstad i Borgå.'],
   p_damm: ['Googol dämmer Borgå å', 'En betongvägg står nu tvärs över Borgå å vid Strömsberg, och Googols datacenter får gratis kylvatten. Nedanför dammen är ån tom på lax. I Saxby demonstrerar byborna med plakat: ”Laxen röstade inte på Googol”.'],
+  p_gupi: ['Radio Gupi i luften', 'En ny radiomast står på Teleberget, Hammars högsta punkt. Radio Gupi spelar dansband dygnet runt och kallar sig ”your local gupi dealer”, på engelska. Ingen på redaktionen vet vad en gupi är. Stationens nyheter låter misstänkt lika Tjusterby Hös pressmeddelanden.'],
   p_benkku: ['Tel Aviv imponerat', 'En tio meter hög guldstaty av Benkku har rests i Vårberga, och Tel Aviv är imponerat. Turisterna strömmar till Vårberga och lämnar en miljon i minuten efter sig. Ingen vet vem Benkku är. ”Det vet inte jag heller”, säger Benkku.'],
   p_biltema: ['Kaffe åt dumperförarna', 'Biltema har öppnat i Kungsporten, och bolagets dumperförare har hittat dit. ”Fem minuter jobb, en minut kaffe”, säger en av dem. ”Det står i kollektivavtalet. Tror jag.”'],
   p_kross: ['Bergkrossen i Kullo dånar', 'Box Schakt har ställt upp en bergkross vid E18 i Box. Den krossar sten åtta timmar om dagen och grannarnas tålamod resten av tiden.'],
@@ -42,6 +43,7 @@ const PROJ = {
   p_ostbanan: ['Östbanan blir av!', 'Efter femtio års utredningar ska järnvägen från Helsingfors gå genom Tjusterby. Utredarna är förvånade.'],
   p_lovisa: ['Östbanan når Lovisa', 'Tågen går nu ända till Lovisa. Stationen ligger mitt emot E18, en promenad från torget för den som har gott om tid. Lovisaborna vinkar till tåget. Ingen har ännu stigit av.'],
   p_karn: ['Hökungen köper kärnkraftverket', 'Tjusterby Hö har köpt kraftverket på Hästholmen och bygger ett datacenter bredvid. ”Vi behöver mycket ström till höet”, säger företaget. I Lovisa muttrar man på torget, högst muttrar en man som heter Albert.'],
+  p_sopsort: ['Valkom sorterar soporna', 'Sophamnen i Valkom sorterar nu plast, papper och metall på var sitt fartyg. Måsarna har inte märkt någon skillnad, men lukten på torget har mildrats en aning.'],
   p_sophamn: ['Nylands sopor till Valkom', 'Hamnen i Valkom tar nu emot sopor från hela Nyland och skeppar ut dem. Det luktar ända till torget, säger Lovisaborna. Måsarna har aldrig haft det bättre.'],
   p_hk: ['Hökungen flyttar till Kreppelby', 'Tjusterby Hö bygger nytt huvudkontor på en åker vid Jackarbyvägen. ”Kreppelby är framtiden”, säger företaget. Kreppelby har 140 invånare och en busshållplats.'],
   p_krepst: ['Kreppelby får tåg', 'Östbanan stannar nu i Kreppelby. Stationen har sex perronger och en ko som väntar på något.'],
@@ -95,6 +97,9 @@ const FLAGS = {
   jokerit: ['Jokerit har gått i konkurs', 'Pedro saboterade en dumper med Jokerits dekal, och när den brann upp var det droppen för klubben. Pedro själv säger att han bara ”kollade oljan”. Konkursförvaltaren har redan bytt till IFK-tröja. I Tjusterby dansade folk på gatorna, och fullmäktige bjöd på tårta.'],
   lfest: ['Kräftskiva på Lovisa torg', 'Hökungen bjöd hela Lovisa på kräftor och snaps på torget. Snapsvisorna hördes ända till Valkom, där de för en gångs skull dränkte lukten. ”Han är inte så dum ändå”, säger en Lovisabo med hatt.'],
   kravall: ['Kravaller i Lovisa', 'Lovisaborna samlades på torget med facklor och plakat mot kärnkraftverket och sophamnen. Polisen räknade till trehundra. En man vid namn Albert sågs vid stängslet till Hästholmen med en verktygslåda.'],
+  // Radio Gupi bought after Hammars has sunk (game.js GUPI_LATE)
+  gupiGlomd: ['Byggarna glömde radiomasten', 'Radio Gupis nya station på Teleberget, som numera är en ö, invigdes i går utan mast. Byggarna rodde ut hela bygget i tre roddbåtar från Hammars båtuthyrning, men masten fick inte plats och blev liggande på stranden i Gammelbacka. ”Vi trodde att det var en flaggstång”, säger arbetsledaren. ”Och vem behöver en flaggstång på en ö?” Masten ror ut i eftermiddag. Fram till dess sänder Radio Gupi, your local gupi dealer, till ingen alls.'],
+  sopor: ['Nylands sopor rullar genom Lovisa', 'Kommun efter kommun skickar sina sopor till Valkom, och sopbilarna dånar genom Lovisa dygnet runt. ”Jag räknade fyrtio bilar före frukost”, säger en Lovisabo. ”Sedan slutade jag räkna och började packa.”'],
   klag: ['Lovisaborna klagar på soporna', 'Från sophamnen i Valkom kommer lukt, måsar och råttor, och ingen svarar när man ringer och klagar. ”Jag har ringt varje dag”, skriver en läsare. ”Nu skriver jag till er i stället.”'],
   ville: ['Tjusterbybo på styrelsemöte i Gupittaa', 'En taxichaufför från Tjusterby har setts i Gupittaa med en portfölj under armen. ”Jag hälsade bara på några gamla vänner i styrelsen”, säger Ville, 61. Vilken styrelse vill han inte säga. Portföljen var tom när han åkte hem.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen. Polisen fick kaffe och stannade kvar.'],
@@ -237,6 +242,8 @@ const ADS = [
   { when: S => councilOn(S), h: 'Wärdshuset i Borgå', t: 'Hummer varje dag. Fullmäktige har eget bord.' },
   { when: S => councilOn(S), h: 'Korvkiosken vid skolan', t: 'Grillkorv 2 €. Fullmäktige är inte välkomna.' },
   { when: flooded, h: 'Hammars Båtuthyrning', t: 'Nu med hemleverans, ända in i vardagsrummet.' },
+  { when: S => !!S.done.p_gupi, h: 'Radio Gupi 104,2', t: 'Your local gupi dealer. Dansband dygnet runt från Teleberget.' },
+  { when: S => !!S.done.p_gupi && flooded(S), h: 'Radio Gupi 104,2', t: 'Fortfarande i luften. Teleberget är en ö nu, men masten står. Your local gupi dealer.' },
   { when: () => true, h: 'Snäckvikens skidskola', t: 'Öppet året runt. Vi har inget val.' },
   { when: () => true, h: 'Säljes', t: 'Ko, lite använd. Svarar på namnet Rosa. Ring Kullbert.' },
 ]
@@ -261,7 +268,7 @@ export function publish(S, P, extra = false) {
   const stories = [
     ...[...new Set(s.flags)].filter(f => FLAG[f]).map(f => FLAG[f]),
     ...[...s.gem].reverse().filter(g => GEM[g]).map(g => GEM[g]),
-    ...[...s.proj].reverse().filter(p => PROJ[p]).map(p => PROJ[p]),
+    ...[...s.proj].reverse().filter(p => PROJ[p] && !(p === 'p_gupi' && s.flags.includes('gupiGlomd'))).map(p => PROJ[p]),
     ...Object.keys(s.buy).filter(k => FIRST[k] && S.own[k] === s.buy[k]).map(k => FIRST[k]),
   ]
   // the fork and GEM-1's start lead the paper whatever else happened

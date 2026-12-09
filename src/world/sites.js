@@ -2,9 +2,9 @@
 // the hockey rink, the swimming hall, bus stops, protesters, sausage parties, envelopes, golden bales.
 import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
-import { rng, clamp, smooth, lerp } from './geo.js'
+import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
-import { DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt } from './land.js'
+import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, BUS_ST_A, busStAt } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
@@ -324,13 +324,38 @@ export function station(L, rail, site, name, wall) {
 // themselves park in (infra.routes.lastbil, vehicles.js), white lines between the bays, arrows down the aisles, a
 // diesel pump by the way out and a driveway down to the Sköldvik road
 // asphalt laid over the ground in the depot's frame, from (x0, z0) to (x1, z1) in steps of st: each vertex `lift` over
-// the ground, and the cells on a road left out, so it runs up to the road's edge and never over it
-function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [depotAt, SITES.depot]) {
+// the ground as drawn (L.groundY: the terrain mesh, straight between its points, can stand above L.height in a hollow
+// such as the ditch by a road; the higher of the two). It runs up to the roads' edges and never over them: a cell
+// wholly on a road is left out, and a vertex on one is slid off it, down the distance to the road, to EDGE from its
+// edge, so the asphalt's edge follows the road's
+const EDGE = .3
+// shape(x, z), if given: a shape that isn't a rectangle, by how far outside it a point is (less than 0 inside). Only the
+// cells with a corner inside are laid, their corners outside it slid onto its edge
+function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [depotAt, SITES.depot], shape = null) {
   const y0 = L.height(...at), nx = Math.ceil((x1 - x0) / st), nz = Math.ceil((z1 - z0) / st), pos = []
-  const v = (i, j) => { const lx = lerp(x0, x1, i / nx), lz = lerp(z0, z1, j / nz); return [lx, L.height(...toW(lx, lz)) + lift - y0, lz] }
+  const gy = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
+  const rd = (lx, lz) => L.roadD(...toW(lx, lz))
+  const on = [], off = [], V = [], sh = (lx, lz) => shape(...toW(lx, lz))
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+    let lx = lerp(x0, x1, i / nx), lz = lerp(z0, z1, j / nz)
+    on.push(rd(lx, lz) < EDGE)
+    off.push(!!shape && sh(lx, lz) > 0)
+    for (let k = 0, d; shape && k < 4 && (d = sh(lx, lz)) > .02; k++) {
+      const gx = sh(lx + .2, lz) - sh(lx - .2, lz), gz = sh(lx, lz + .2) - sh(lx, lz - .2), g = Math.hypot(gx, gz) || 1
+      lx -= d * gx / g; lz -= d * gz / g
+    }
+    for (let k = 0, d; k < 4 && (d = rd(lx, lz)) < EDGE; k++) {
+      const gx = rd(lx + .2, lz) - rd(lx - .2, lz), gz = rd(lx, lz + .2) - rd(lx, lz - .2), g = Math.hypot(gx, gz) || 1
+      lx += (EDGE - d) * gx / g; lz += (EDGE - d) * gz / g
+    }
+    V.push([lx, gy(...toW(lx, lz)) + lift - y0, lz])
+  }
+  const at_ = (i, j) => i * (nz + 1) + j
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-    if (L.roadD(...toW(lerp(x0, x1, (i + .5) / nx), lerp(z0, z1, (j + .5) / nz))) < .4) continue
-    const a = v(i, j), b = v(i, j + 1), c = v(i + 1, j), d = v(i + 1, j + 1)
+    const k = [at_(i, j), at_(i, j + 1), at_(i + 1, j), at_(i + 1, j + 1)]
+    if (k.every(q => on[q])) continue
+    if (k.every(q => off[q])) continue
+    const [a, b, c, d] = k.map(q => V[q])
     pos.push(...a, ...b, ...c, ...c, ...b, ...d)
   }
   const geo = new THREE.BufferGeometry()
@@ -353,8 +378,8 @@ function depot(L) {
     ...[-8, 0, 8].map(x => part(box(6, 5.6, .2), 0x9aa3a8, { x, y: 0, z: 7.55 })),
     // the lot (on its pad, level with the shed), the forecourt in front of the doors and the driveway down to the road:
     // all laid on the ground as it is (it rises towards the Kullo ramps), up to the roads' edges
-    drape(L, D.slab, ASPH, 1, .2),
-    drape(L, [-13, x0 + .5, 7.4, 19], ASPH, 1),
+    drape(L, D.slab, ASPH, .5, .2),
+    drape(L, [-13, x0 + .5, 7.4, 19], ASPH, .5),
     drape(L, [D.rear - 3.5, D.out + 3.5, z1 - .5, z1 + 9], ASPH),
     // the bays: lines between them, and a stop line at each end
     ...Array.from({ length: D.bays + 1 }, (_, k) => part(box(bl, .05, .2), LINE, { x: bx, y: .21, z: D.z0 + D.w / 2 - k * D.w })),
@@ -413,7 +438,7 @@ function schakt(L) {
   const fence = (ax, az, bx, bz_) => { const l = Math.hypot(bx - ax, bz_ - az); return part(box(l, 1.4, .3), FENCE, { x: (ax + bx) / 2, y: gy((ax + bx) / 2, (az + bz_) / 2), z: (az + bz_) / 2, ry: -Math.atan2(bz_ - az, bx - ax) }) }
   g.add(mesh(merge([
     // the gravel, and the drive out to r0 (both on the ground, clear of the road)
-    drape(L, Y.slab, GRAV, 1, .12, fr), drape(L, [Y.gate - 4.5, Y.gate + 4.5, z1 - .5, 34], GRAV, 1, .12, fr),
+    drape(L, Y.slab, GRAV, .5, .12, fr), drape(L, [Y.gate - 4.5, Y.gate + 4.5, z1 - .5, 34], GRAV, .5, .12, fr),
     // heaps, the site hut by the gate and the fence round the yard, open at the gate
     part(cone(5, 4.5, 9), 0xa08960, { x: -11, z: -8 }), part(cone(3.6, 3.2, 8), 0x8f8a7a, { x: -4, z: -10 }),
     part(cone(4.4, 4, 9), 0xa08960, { x: Y.heap[0], z: Y.heap[1] }),
@@ -431,6 +456,7 @@ function schakt(L) {
     const e = excavator(); e.position.set(x, gy(x, z) + .2, z); e.rotation.y = a; e.scale.setScalar(.8); g.add(e); return e
   })]
   machines.forEach(m => { m.visible = false })
+  let shown = 0, away = false
   const crusher = mesh(merge([
     part(box(6, 5, 5), 0x5d6468, { x: 2, z: -8 }), part(cone(3, 3, 4), 0x777777, { x: 2, y: 5, z: -8, ry: Math.PI / 4 }),
     part(box(12, .5, 1.4), 0x333333, { x: -6, y: 4, z: -8, rz: -.35 }), part(cone(4, 3.6, 9), 0x9a9a92, { x: -12, z: -1 }),
@@ -446,7 +472,9 @@ function schakt(L) {
   let tipped = false
   return {
     group: g,
-    set(n, kross) { machines.forEach((m, i) => { m.visible = i < n }); crusher.visible = !!kross },
+    // n machines (the loader first), and with away one of the others is out at a building site (vehicles.dumpers' kit)
+    set(n, kross) { shown = n; machines.forEach((m, i) => { m.visible = i < n && !(away && i === n - 1 && n > 1) }); crusher.visible = !!kross },
+    away(on) { if (!!on !== away) { away = !!on; this.set(shown, crusher.visible) } },
     update(dt, load, emit, calm) {
       if (!ld.g.visible || !dt) return
       let want = { ...heapPose, h: heapPose.h + 1.6, curl: .3 }, lump = true
@@ -503,7 +531,8 @@ function biltema() {
 }
 
 // the Snigel petrol station by the E18 (always there): a forecourt with a canopy over two pump islands, a shop at the
-// back and a tall price sign towards the motorway. Its logo is a yellow snail shell with a red rim (snigelLogo)
+// back and a tall price sign towards the motorway; beside it the apron where the tankers deliver (SNIGEL_TANK): the
+// underground tanks' lids at its edge and their vent pipes. Its logo is a yellow snail shell with a red rim (snigelLogo)
 function snigelLogo(w = 256, h = 256, word = true) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h
   const g = cv.getContext('2d')
@@ -526,10 +555,16 @@ function snigelLogo(w = 256, h = 256, word = true) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
 }
-function snigel() {
+function snigel(L) {
   const g = new THREE.Group()
-  const Y = 0xffd21f, R = 0xe1251b
+  const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK
   g.add(mesh(merge([
+    // the tankers' apron (on the ground, up to the forecourt's edge), the lids of the tanks in a yellow box, and the
+    // vent pipes at the back
+    drape(L, T.apron, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel]),
+    part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] - .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }), part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] + .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }),
+    ...T.lids.map(([x, z]) => part(cyl(.42, .42, .08, 14), 0x3b3d3e, { x, y: .25, z })),
+    ...[-.5, .5].flatMap(dz => [part(cyl(.09, .09, 4.4, 8), 0x9aa0a3, { x: T.apron[0] + 1, z: T.apron[2] + 1.5 + dz }), part(cyl(.16, .16, .3, 8), 0x5d6468, { x: T.apron[0] + 1, y: 4.4, z: T.apron[2] + 1.5 + dz })]),
     // the forecourt, and the shop at its back (local -z)
     part(box(28, .25, 24), 0x8d8f8e),
     part(box(14, 4.2, 6), 0xf4f2ec, { z: -8.5 }), part(box(14.4, .7, 6.4), R, { y: 4.2, z: -8.5 }), part(box(14.1, .15, 6.1), 0x7c7f80, { y: 4.85, z: -8.5 }),
@@ -539,8 +574,8 @@ function snigel() {
     part(box(17, .7, 11), 0xf4f4f0, { y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { y: 5.5, z: 3 }),
     ...[-3.2, 3.2].flatMap(x => [part(box(1.3, .3, 6.4), 0xb9b6ad, { x, z: 3 }),
       ...[1.3, 4.7].map(z => part(box(.9, 1.8, .6), R, { x, y: .3, z })), ...[1.3, 4.7].map(z => part(box(.92, .5, .62), Y, { x, y: 1.6, z }))]),
-    // the price sign towards the E18 (local -x, -z corner)
-    part(box(.7, 10, .7), 0x7c7f80, { x: -12, z: -10 }),
+    // the price sign towards the E18 (local -x, -z corner, behind the shop: clear of where the tankers turn)
+    part(box(.7, 10, .7), 0x7c7f80, { x: -13, z: -13.5 }),
   ])))
   const logo = snigelLogo()
   // the logo on the canopy's front and back, on the shop, and at the top of the price sign
@@ -551,9 +586,9 @@ function snigel() {
   const word = signMesh('SNIGEL', 6, 1.1, { w: 384, h: 72, bg: '#ffd21f', fg: '#e1251b', font: '900 56px Rubik, sans-serif' })
   word.position.set(0, 3.7, -5.4); g.add(word)
   const top = new THREE.Mesh(twoSided(4.4, 4.4), new THREE.MeshStandardMaterial({ map: logo, roughness: .5 }))
-  top.position.set(-12, 12.3, -10); top.rotation.y = -Math.PI / 4; g.add(top)
+  top.position.set(-13, 12.3, -13.5); top.rotation.y = -Math.PI / 4; g.add(top)
   const prices = signMesh('95 E10   2,19\nDIESEL   1,99\nKORV   3,50', 4.4, 3, { w: 256, h: 176, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
-  prices.position.set(-12, 8.4, -10); prices.rotation.y = -Math.PI / 4; g.add(prices)
+  prices.position.set(-13, 8.4, -13.5); prices.rotation.y = -Math.PI / 4; g.add(prices)
   return g
 }
 
@@ -581,6 +616,48 @@ function benkku() {
     },
     update(dt) { if (k === target) return; k = Math.min(target, k + dt / 1.4); pivot.rotation.x = -(k * k) * Math.PI / 2 },
   }
+}
+
+// Radio Gupi on Teleberget (p_gupi): a lattice mast, three legs painted red and white in bands, tapering to the top,
+// with dishes on its sides, an aviation light at the top and half way up (lit at night, MAT.red), and the station's
+// hut at its foot with the station's name on it (the slogan, "your local gupi dealer", is for the paper and the radio)
+const GUPI_H = 30
+function gupiMast() {
+  const g = new THREE.Group(), mast = new THREE.Group(), parts = [], hut = [], RED = 0xd23b2c, WHITE = 0xf1efe8, STEEL = 0x8c9196
+  // a bar of thickness t from p to q
+  const bar = (p, q, t, color) => {
+    const d = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]), len = d.length()
+    const geo = box(len, t, t)
+    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), d.normalize()))
+    geo.translate((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2)
+    parts.push(part(geo, color))
+  }
+  const leg = (i, y) => { const r = lerp(2.6, .7, y / GUPI_H), a = i * Math.PI * 2 / 3 + .4; return [Math.cos(a) * r, y + .4, Math.sin(a) * r] }
+  const N = 8, step = GUPI_H / N
+  for (let k = 0; k < N; k++) {
+    const y0 = k * step, y1 = y0 + step, c = k % 2 ? WHITE : RED
+    for (let i = 0; i < 3; i++) {
+      bar(leg(i, y0), leg(i, y1), .34, c)
+      bar(leg(i, y1), leg((i + 1) % 3, y1), .14, STEEL)
+      bar(leg(i, y0), leg((i + 1) % 3, y1), .1, STEEL)
+    }
+  }
+  // the whip on top, the dishes, the concrete footing
+  bar([0, GUPI_H + .4, 0], [0, GUPI_H + 6, 0], .22, RED)
+  for (const [y, a] of [[17, .4], [22, 2.5], [12, 4.4]]) {
+    const r = lerp(2.6, .7, y / GUPI_H) + .4, dish = new THREE.CylinderGeometry(1.1, .8, .35, 16).rotateZ(Math.PI / 2)
+    dish.rotateY(-a); dish.translate(Math.cos(a) * r, y, Math.sin(a) * r); parts.push(part(dish, 0xe9e7e0))
+  }
+  hut.push(part(box(7, .6, 7), 0xa9a69c, { y: 0 }))
+  // the hut: white, a flat roof, a door, a sign on the roof edge
+  hut.push(part(box(7.6, 3, 4), 0xf3f1ea, { x: 7, z: 2.5 }), part(box(8, .3, 4.4), 0x4d5357, { x: 7, y: 3, z: 2.5 }), part(box(1.2, 2.1, .1), 0x2f6fb3, { x: 5.2, y: 0, z: 4.55 }))
+  mast.add(mesh(merge(parts))); g.add(mesh(merge(hut)), mast)
+  const sign = signMesh('RADIO GUPI', 5.2, 1, { w: 512, h: 98, bg: '#d23b2c', fg: '#fff', font: '800 60px Rubik, sans-serif', double: true })
+  sign.position.set(7, 3.75, 4.75); g.add(sign)
+  // the aviation lights
+  for (const y of [GUPI_H + 6.2, GUPI_H / 2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.7, .7, .7), MAT.red); l.position.set(0, y, 0); mast.add(l) }
+  // mast: hidden while it is on its way (bought after Hammars sank: game.js GUPI_LATE)
+  return { group: g, mast }
 }
 
 // Strömsbergs kraftverk by Borgå å in Saxby: a red-brick power station, always there; the fish ladder (p_strom)
@@ -718,11 +795,82 @@ function swimHall() {
   return g
 }
 
+// a bus stop's bays (an entry of L.stops): asphalt beside the road on each side, out to the bay's edge, and a kerb
+// along the back of each, round the tapers
+export function busBays(L, st) {
+  const [cx, cz] = st.Q, y0 = L.height(cx, cz), g = new THREE.Group(), parts = [], span = BAY.L + BAY.T
+  for (const b of st.bays) {
+    parts.push(drape(L, [-span - 4, span + 4, -span - 4, span + 4], 0x55595b, .5, .24, [(x, z) => [cx + x, cz + z], st.Q], b.shape))
+    // the kerb: short pieces along the bay's edge, each on the ground there
+    const edge = u => { const w = st.hw + BAY.W * (1 - smooth(BAY.L, span, Math.abs(u))), p = st.at(u), q = st.at(u + .5), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, r = [-(q[1] - p[1]) / l * b.side, (q[0] - p[0]) / l * b.side]; return [p[0] + r[0] * (w + .2), p[1] + r[1] * (w + .2)] }
+    for (let u = -span; u < span; u += 1) {
+      const p = edge(u), q = edge(u + 1), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], l = Math.hypot(q[0] - p[0], q[1] - p[1])
+      const y = Math.max(L.height(...m), L.groundY ? L.groundY(...m) : -Infinity)
+      const k = box(l + .05, .32, .32); k.rotateY(-Math.atan2(q[1] - p[1], q[0] - p[0])); k.translate(m[0] - cx, y + .1 - y0, m[1] - cz)
+      parts.push(part(k, 0xc9c6bd))
+    }
+  }
+  const m = mesh(merge(parts)); m.receiveShadow = true
+  g.position.set(cx, y0, cz); g.add(m)
+  return g
+}
+
+// Borgå busstation (BUS_ST in land.js): asphalt on the gentle slope beside Lovisavägen, up to its edge, a kerbed
+// platform with a shelter on it, lamp posts and a sign by the road. Drawn turned BUS_ST_A at SITES.busSt
+function busStation(L) {
+  const B = BUS_ST, y0 = L.height(...SITES.busSt), parts = []
+  const gy = (lx, lz) => { const p = busStAt(lx, lz); return Math.max(L.height(...p), L.groundY ? L.groundY(...p) : -Infinity) - y0 }
+  parts.push(drape(L, B.slab, 0x55595b, .5, .2, [busStAt, SITES.busSt]))
+  // the platform: its top a sheet on the ground, raised, with a kerb round it
+  const [px0, px1, pz0, pz1] = B.platform
+  parts.push(drape(L, B.platform, 0xb9b6ad, .5, .46, [busStAt, SITES.busSt]))
+  const kerb = (ax, az, bx, bz) => {
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az)))
+    for (let k = 0; k < n; k++) {
+      const x = lerp(ax, bx, (k + .5) / n), z = lerp(az, bz, (k + .5) / n), l = Math.hypot(bx - ax, bz - az) / n
+      const g = box(l + .05, .62, .3); g.rotateY(-Math.atan2(bz - az, bx - ax)); g.translate(x, gy(x, z) + .17, z)
+      parts.push(part(g, 0xc9c6bd))
+    }
+  }
+  kerb(px0, pz0, px1, pz0); kerb(px1, pz0, px1, pz1); kerb(px1, pz1, px0, pz1); kerb(px0, pz1, px0, pz0)
+  // a painted line where the bus stops, and lamp posts
+  parts.push(part(box(.3, .05, 3), 0xf2d04a, { x: B.stop[0] + 5.6, y: gy(B.stop[0] + 5.6, 0) + .26, z: 0 }))
+  for (const [x, z] of [[px0 + 1, pz1 - .6], [px1 - 1, pz1 - .6], [B.slab[0] + 4, B.slab[2] + .8], [B.slab[1] - 1, B.slab[2] + .8]]) {
+    const y = gy(x, z)
+    parts.push(part(box(.3, 7, .3), 0x777777, { x, y, z }), part(box(.5, .3, 1.4), 0x777777, { x, y: y + 7, z: z + (z > 0 ? -.5 : .5) }))
+  }
+  // the sign's posts, by the way in
+  for (const x of [-6.2, 1.2]) parts.push(part(box(.25, 4.2, .25), 0x777777, { x, y: gy(x, 10.2), z: 10.2 }))
+  const g = new THREE.Group(), m = mesh(merge(parts)); m.receiveShadow = true; g.add(m)
+  // the shelter on the platform, open towards the buses (-z)
+  const sh = busStop(), sx = (px0 + px1) / 2 - 1, sz = (pz0 + pz1) / 2 + .2
+  sh.position.set(sx, gy(sx, sz) + .46, sz); sh.rotation.y = Math.PI; g.add(sh)
+  const sign = signMesh('BORGÅ BUSSTATION', 8, 1.3, { w: 512, h: 84, bg: '#1d5fa8', fg: '#fff', font: '800 50px Rubik, sans-serif', double: true })
+  sign.position.set(-2.5, Math.max(gy(-6.2, 10.2), gy(1.2, 10.2)) + 4.2, 10.2); g.add(sign)
+  return g
+}
+
+// a turning loop off the road (an entry of L.loops): asphalt over the ground up to the road's edge, round a kerbed
+// grass island with a few shrubs (Lovisa's, at Valkom)
+export function turnLoop(L, lp, seed) {
+  const [cx, cz] = lp.C, y0 = L.height(cx, cz), r = 14
+  const shape = (x, z) => Math.min(...lp.drive.map(P => dLine(x, z, P))) - 2.4
+  const g = new THREE.Group(); g.position.set(cx, y0, cz)
+  const kerb = part(cyl(lp.R - .95, lp.R - .8, .5, 40), 0xc9c6bd, { y: .1 }), grass = part(cyl(lp.R - 1.2, lp.R - 1.2, .52, 40), 0x7fae55, { y: .12 })
+  const rs = rng(seed), bush = []
+  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.28 + rs() * .6, d = i ? rs.range(1.2, lp.R - 2.6) : 0, sz = i ? rs.range(.6, .9) : 1.1; bush.push(part(new THREE.IcosahedronGeometry(sz, 0), rs.pick([0x3f7a3a, 0x4f8a43, 0x5c9a4a]), { x: Math.cos(a) * d, y: .5 + sz * .5, z: Math.sin(a) * d })) }
+  // (the island: on the ground at its middle; the pad keeps that level)
+  const loop = mesh(merge([drape(L, [-r, r, -r, r], 0x55595b, .5, .14, [(x, z) => [cx + x, cz + z], lp.C], shape), kerb, grass, ...bush]))
+  loop.receiveShadow = true; g.add(loop)
+  return g
+}
+
 function busStop() {
   const g = new THREE.Group()
   g.add(mesh(merge([
     part(box(5, .3, 2), 0x5d6468, { y: 3 }), part(box(.2, 3, 2), 0x5d6468, { x: -2.4 }), part(box(4.8, 3, .1), 0x9fd3ea, { z: -1 }),
     part(box(3, .4, .8), 0x7a5a3a, { y: .9, z: -.4 }), part(cyl(.1, .1, 4, 6), 0x777777, { x: 3.4 }),
+    part(box(8, .3, 3.6), 0xb9b6ad, { y: -.05, z: .5 }), // the platform
   ])))
   const s = signMesh('🚌 BUSS', 1.6, 1.1, { w: 128, h: 88, bg: '#1d5fa8', fg: '#fff', font: '700 26px Rubik, sans-serif', double: true })
   s.position.set(3.4, 3.6, 0)
@@ -838,7 +986,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
   const biltemaObj = at(biltema(), ...SITES.biltema, SITES.biltemaA); biltemaObj.visible = false
   const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
-  const snigelObj = at(snigel(), ...SITES.snigel, SITES.snigelFace)
+  const gupi = gupiMast(), gupiObj = at(gupi.group, ...SITES.tele, 2.3); gupiObj.visible = false
+  const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
   const salmon = emit.add({ x: 491, y: .2, z: -10, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })
   // Googol's dam across Borgå å (p_damm), and Saxby protesting beside it
@@ -850,7 +999,18 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
   const swimObj = at(swimHall(), ...SITES.swim, .3); swimObj.visible = false
   const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
-  const stops = [at(busStop(), ...SITES.busA, Math.PI / 2 + .3), at(busStop(), ...SITES.busB, .1)]
+  // the bus stop in Tjusterby (L.stops): the road wider on either side for a stretch, a bay for each way (asphalt from
+  // the road's edge out to the bay's, a kerb along its back) and a shelter behind each; and Borgå busstation (shown with
+  // p_buss)
+  const stops = []
+  const stA = L.stops?.busA
+  if (!stA) stops.push(at(busStop(), ...SITES.busA, Math.PI / 2 + .3))
+  else {
+    scene.add(busBays(L, stA))
+    for (const b of stA.bays) stops.push(at(busStop(), ...b.shelter, b.shelterA, .1))
+  }
+  // and Borgå busstation, where they turn round
+  stops.push(at(busStation(L), ...SITES.busSt, BUS_ST_A))
   stops.forEach(s => { s.visible = false })
 
   // protesters
@@ -1115,7 +1275,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   return {
     bar, barScreen,
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
-    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
+    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, gupiObj, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
     sync(S) {
@@ -1134,6 +1294,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       bilWant = !!S.biltema
       if (!S.animate || !bilWant) setBiltema(bilWant)
       benkkuObj.visible = !!S.benkku; statue.set(S.benkku === 'down', false)
+      gupiObj.visible = !!S.gupi; gupi.mast.visible = S.gupi === 'mast'
       salmon.on = !!S.lax && !S.damm
       damm.visible = !!S.damm
       schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
@@ -1215,7 +1376,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     },
     update(t, dt, night, still, winter = 0) {
       statue.update(dt)
-      if (schaktObj.visible) yard.update(dt, vehicles.dumpers?.loading?.(), emit, still)
+      if (schaktObj.visible) { yard.away(vehicles.dumpers?.kitAway?.()); yard.update(dt, vehicles.dumpers?.loading?.(), emit, still) }
       updateRisers(risers, dt)
       updateBlock(t, dt, still)
       updateKrep(t, dt, still)

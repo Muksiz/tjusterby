@@ -356,6 +356,12 @@ export function buildTowns(L, scene, emit, trees = []) {
 
   // cathedral first so nothing is built on top of it
   B.occ.push([SITES.cathedral[0] - 6, SITES.cathedral[1] + 4, 22], [SITES.swim[0], SITES.swim[1], 14])
+  // the bus stops' bays and shelters (land.js BUS_STOP), and any turning loop
+  for (const lp of Object.values(L.loops ?? {})) B.occ.push([...lp.C, 13])
+  for (const st of Object.values(L.stops ?? {})) for (const b of st.bays) {
+    B.occ.push([...b.shelter, 6])
+    for (const u of [-14, -7, 0, 7, 14]) { const p = st.at(u); B.occ.push([p[0] + st.r[0] * b.side * 6, p[1] + st.r[1] * b.side * 6, 5]) }
+  }
   // Borgå old town: tight colourful wooden houses on the hill east of the river
   for (let i = 0; i < 400; i++) {
     const x = r.range(584, 650), z = r.range(48, 114)
@@ -369,7 +375,7 @@ export function buildTowns(L, scene, emit, trees = []) {
     // the first dry spot east of the river, right on the bank
     let x = riverX(z) + 6
     while (x < riverX(z) + 40 && !B.dry(x, z, 6.4, 8.6)) x += 1
-    if (!B.dry(x, z, 6.4, 8.6) || L.railD(x, z) < 8 || L.roadD(x, z) < 4) continue
+    if (!B.dry(x, z, 6.4, 8.6) || L.railD(x, z) < 8 || L.roadD(x, z) < 4 || L.nearSite(x, z)) continue
     B.add({ kind: 'red', x, z, w: 6.4, d: 8.6, h: 5.4, a: r.range(-.06, .06), wall: 0xffffff, roof: r.pick([0x4a4645, 0x5a3a32, 0x3f4446]), rh: 4.2 })
   }
   // modern Borgå: houses, apartment blocks, shops
@@ -389,7 +395,7 @@ export function buildTowns(L, scene, emit, trees = []) {
     }
   }
   // Tjusterby: red farmhouses with white corners, barns
-  for (const [x, z] of [[304, 184], [312, 204], [290, 198], [318, 224], [296, 222], [280, 236], [308, 166]]) {
+  for (const [x, z] of [[297, 181], [312, 205], [290, 198], [318, 224], [296, 222], [280, 236], [308, 166]]) {
     if (!B.free(x, z, 6)) continue
     B.add({ kind: 'red', x, z, w: 11, d: 7, h: 4.8, a: r.range(-.15, .15), wall: 0xffffff, roof: 0x2f2b2a })
   }

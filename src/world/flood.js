@@ -9,7 +9,7 @@ import { part, merge, box, MAT, mesh } from './kit.js'
 
 export const HAMMARS = [556, 243]
 // R: reach of the sea; H: how high it rises in the middle (land lower than that goes under); FLOOR: new sea bed
-const R = 58, H = 6.6, FLOOR = -3.4
+const R = 58, H = 6.6, FLOOR = -3.4, ISLE = .3
 
 export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, texScale, board }) {
   const [cx, cz] = HAMMARS
@@ -27,9 +27,10 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
     }
     return Math.max(0, m)
   }
-  const sinkW = (x, z) => {
+  // (h: the ground's height there, if not as it is)
+  const sinkW = (x, z, h = L.height(x, z)) => {
     if (Math.hypot(x - cx, z - cz) > R) return 0
-    return clamp((level(x, z) - L.height(x, z)) / 1.2, 0, 1) * smooth(5, 11, roadD(x, z)) * smooth(9, 15, L.railD(x, z))
+    return clamp((level(x, z) - h) / 1.2, 0, 1) * smooth(5, 11, roadD(x, z)) * smooth(9, 15, L.railD(x, z))
   }
   // touching the water: under it, or within a few units of it
   const wet = (x, z) => sinkW(x, z) > .05 || [[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => sinkW(x + a, z + b) > .3)
@@ -43,8 +44,12 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
     const w = sinkW(x, z)
     if (w > 0) verts.push([i, pos.getY(i), w])
   }
+  // an island (Teleberget, under Radio Gupi's mast: island()): the hill goes under too, all but a sliver round the mast's
+  // foot, ISLE above the sea; isle: [i, y0, target] for its ground
+  let isle = []
   const setGround = k => {
     for (const [i, y0, w] of verts) pos.setY(i, lerp(y0, Math.min(y0, FLOOR), w * k))
+    for (const [i, y0, y1] of isle) pos.setY(i, Math.min(pos.getY(i), lerp(y0, y1, k)))
     pos.needsUpdate = true
     terrain.userData.refreshDepth?.(cx - R, cz - R, cx + R, cz + R)
   }
@@ -111,7 +116,7 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
 
   // other things that go under with Hammars (the bar and its screen): sunk with the ground, gone once it is under
   const extras = []
-  const setExtras = k => { for (const e of extras) { e.o.position.y = e.y - e.drop * smooth(0, .85, k); e.o.visible = k < 1 } }
+  const setExtras = k => { for (const e of extras) { e.o.position.y = e.y - e.drop * (e.keep ? k : smooth(0, .85, k)); if (!e.keep) e.o.visible = k < 1 } }
 
   let on = false, k = 0, normAcc = 0
   const apply = () => {
@@ -123,6 +128,27 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
     set(v, now = false) {
       on = !!v
       if (now) { k = +on; apply(); geo.computeVertexNormals() }
+    },
+    // o, on a hill in Hammars (Radio Gupi's mast and hut, the hut `hut` out along its x): the hill sinks with Hammars, but
+    // for a low ellipse round o's foot and its hut, ISLE above the sea, with o standing on it
+    island(o, hut = 7) {
+      const a = o.rotation.y, ux = Math.cos(a), uz = -Math.sin(a), mx = o.position.x + ux * hut / 2, mz = o.position.z + uz * hut / 2
+      const e = (x, z) => { const dx = x - mx, dz = z - mz, u = dx * ux + dz * uz, v = -dx * uz + dz * ux; return Math.hypot(u / (hut / 2 + 3.2), v / 3.6) }
+      // away from it the ground as it would be without the hill (MAIN.hills: the one o stands on), sunk like the rest
+      const hill = (L.map.hills ?? []).find(([x, z, r]) => Math.hypot(o.position.x - x, o.position.z - z) < r)
+      const bump = (x, z) => { if (!hill) return 0; const d = Math.hypot(x - hill[0], z - hill[1]); return d < hill[2] ? hill[3] * (.5 + .5 * Math.cos(Math.PI * d / hill[2])) : 0 }
+      const target = (x, z, y0) => {
+        const hb = y0 - bump(x, z), low = lerp(hb, Math.min(hb, FLOOR), sinkW(x, z, hb))
+        return lerp(ISLE, low, smooth(1, 2, e(x, z)))
+      }
+      isle = []
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), z = pos.getZ(i)
+        if (Math.abs(x - mx) > 34 || Math.abs(z - mz) > 34) continue
+        const y0 = pos.getY(i), y1 = target(x, z, y0)
+        if (y1 < y0) isle.push([i, y0, y1])
+      }
+      extras.push({ o, y: o.position.y, drop: o.position.y - ISLE, keep: true }); setExtras(k)
     },
     // o sinks with Hammars
     add(o) { extras.push({ o, y: o.position.y, drop: Math.max(4, o.position.y - FLOOR) + 8 }); setExtras(k) },

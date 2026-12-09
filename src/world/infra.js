@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { BOARD, rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
-import { SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt } from './land.js'
+import { BAY, SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_A, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, busStAt, HAULS, haulEnd } from './land.js'
 
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
 function samplesOf(line, yAt) {
@@ -660,17 +660,26 @@ export function buildRoads(L, scene) {
     const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4))
     return Array.from({ length: n + 1 }, (_, i) => [lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)])
   }
-  // a point `by` units short of `to`, coming from `from` (so a truck stops beside a building, not in it)
-  const short = (from, to, by) => { const d = Math.hypot(to[0] - from[0], to[1] - from[1]); return [lerp(to[0], from[0], by / d), lerp(to[1], from[1], by / d)] }
   const route = (pieces) => {
     const pts = [], lane = [], ids = []
-    // ln: the lane offset; from / to: a lane to ease in from at the piece's start, or out to at its end
+    // ln: the lane offset (or a function of the point: the buses into a stop's bay and out); from / to: a lane to ease in
+    // from at the piece's start, or out to at its end
     for (const [id, a, b, ln, from, to] of pieces) {
       // 'field': a straight haul track from a to b, off the roads (to a building site)
       // a.pts: explicit points
-      const P = a?.pts ?? (id === 'field' ? track(a, b) : a ? slicePolyline(out[id], a, b) : out[id]), n = P.length
+      let P = a?.pts ?? (id === 'field' ? track(a, b) : a ? slicePolyline(out[id], a, b) : out[id])
+      // where one road's piece runs on past the start of the next (into a junction, beyond the other road's middle),
+      // cut it back, and the next's start likewise, so the turn doesn't double back on itself in a little loop
+      if (pts.length > 1 && P.length > 1) {
+        const back = (p, q, r) => (q[0] - p[0]) * (r[0] - q[0]) + (q[1] - p[1]) * (r[1] - q[1]) < 0
+        while (pts.length > 2 && back(pts.at(-2), pts.at(-1), P[0])) { pts.pop(); lane.pop(); ids.pop() }
+        let k = 0
+        while (k < P.length - 2 && back(pts.at(-1), P[k], P[k + 1])) k++
+        if (k) P = P.slice(k)
+      }
+      const n = P.length
       P.forEach((p, i) => {
-        let v = ln
+        let v = typeof ln === 'function' ? ln(p) : ln
         if (from != null) v = lerp(from, v, smooth(0, 14, i))
         if (to != null) v = lerp(to, v, smooth(0, 14, n - 1 - i))
         pts.push(p); lane.push(v); ids.push(id)
@@ -699,8 +708,79 @@ export function buildRoads(L, scene) {
     return k < 0 ? P : P.slice(0, Math.max(1, k))
   }
   // (the background traffic drives on L.net.graph: traffic.js)
+  // Turning loops off the road (L.loops: Lovisa's rubbish trucks at Valkom): the way into one from its
+  // road to its stop, and out from the stop back to the road (pieces for route: 'loopin', 'loopout'), on the ground, or
+  // the road's height where they are on it. And for the paths that use them: P.blink, where a vehicle shows its indicators
+  // ([s0, s1, side], -1 left, 1 right: into a loop on the left a left turn, out of it a right; the other way round for one
+  // on the right), P.giveWay, where they give way (vehicles.js: turning out of a loop onto the road, and across it into
+  // one on the left), and P.cost (slowIn): slower in the loops
+  const loopY = (lp, P) => P.map(p => {
+    const g = Math.max(L.height(p[0], p[1]), L.groundY ? L.groundY(p[0], p[1]) : -Infinity) + .2
+    return Object.assign([p[0], p[1]], { y: L.roadD(p[0], p[1]) < .3 ? Math.max(L.roadY(p[0], p[1], lp.id), g - .05) : g })
+  })
+  const loopIn = lp => ['loopin', { pts: loopY(lp, lp.inn) }, null, 1.3], loopOut = lp => ['loopout', { pts: loopY(lp, lp.out) }, null, 1.3]
+  const loopWays = (P, from, to) => {
+    const o1 = from ? P.s[P.ids.lastIndexOf('loopout')] : null, i0 = to ? P.s[P.ids.indexOf('loopin')] : null
+    P.blink = [...(from ? [[o1 - 14, o1 + 6, from.left ? 1 : -1]] : []), ...(to ? [[i0 - 26, i0 + 9, to.left ? -1 : 1]] : [])]
+    P.giveWay = [...(from ? [[o1 - 10, ...from.Q]] : []), ...(to?.left ? [[i0 - 1, ...to.Q]] : [])]
+    return slowIn(P, 3)
+  }
+  // slow in the loops: there they cover a unit of the way in k times as long (P.cost: the clock's length of the way,
+  // and inv: how far along it is at a clock length), easing to and from that over 14 units
+  const slowIn = (P, k) => {
+    const at = []; for (let i = 0; i < P.n; i++) if (P.ids[i] === 'loopin' || P.ids[i] === 'loopout') at.push(P.s[i])
+    if (!at.length) return P
+    const c = new Float32Array(P.n)
+    for (let i = 1, j = 0; i < P.n; i++) {
+      while (j < at.length - 1 && at[j + 1] <= P.s[i]) j++
+      const d = Math.min(...[at[j], at[j + 1]].filter(q => q != null).map(q => Math.abs(q - P.s[i])))
+      c[i] = c[i - 1] + (P.s[i] - P.s[i - 1]) * (1 + (k - 1) * (1 - smooth(0, 14, d)))
+    }
+    P.cost = {
+      len: c[P.n - 1],
+      inv: x => { let lo = 0, hi = P.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= x) lo = m; else hi = m } return P.s[lo] + (P.s[hi] - P.s[lo]) * clamp((x - c[lo]) / ((c[hi] - c[lo]) || 1), 0, 1) },
+    }
+    return P
+  }
+  // a bus line's stops (at: the points on the road it stops beside, in order): P.stops, where it stands and for how long
+  // (BUS_DWELL seconds), slower for BUS_SLOW units either side, and slow in a car park ('lot') and round a roundabout;
+  // P.blink, its indicators (right into the bay, left out of it); and P.pull, where it pulls out of a bay (with its
+  // indicator on: the cars coming up behind it stop and let it out, vehicles.js)
+  const BUS_DWELL = 5, BUS_SLOW = 26, BUS_V = 20
+  const busWays = (P, at) => {
+    const near = q => { let bi = 0, bd = 1e9; for (let i = 0; i < P.n; i++) { const d = Math.hypot(P.x[i] - q[0], P.z[i] - q[1]); if (d < bd) { bd = d; bi = i } } return P.s[bi] }
+    const ss = at.map(near), span = BAY.L + BAY.T
+    P.blink = ss.flatMap(s => [[s - span - 6, s - .3, 1], [s + .01, s + span - 4, -1]])
+    P.pull = ss.map(s => [s, s + span - 4])
+    // the clock: slower near each stop and in a car park (k times as long a unit, easing over BUS_SLOW), and standing at it
+    const slow = []; for (let i = 0; i < P.n; i++) if (P.ids[i] === 'lot') slow.push(P.s[i])
+    const c = new Float32Array(P.n), k = 3.5
+    for (let i = 1; i < P.n; i++) {
+      const d = P.ids[i] === 'ring' ? 10 : Math.min(...ss.map(s => Math.abs(s - P.s[i])), ...slow.map(s => Math.abs(s - P.s[i])))
+      c[i] = c[i - 1] + (P.s[i] - P.s[i - 1]) * (1 + (k - 1) * (1 - smooth(0, BUS_SLOW, d)))
+    }
+    const base = x => { let lo = 0, hi = P.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= x) lo = m; else hi = m } return P.s[lo] + (P.s[hi] - P.s[lo]) * clamp((x - c[lo]) / ((c[hi] - c[lo]) || 1), 0, 1) }
+    const cAt = s => { let i = 0; while (i < P.n - 1 && P.s[i + 1] <= s) i++; return c[i] + (c[Math.min(P.n - 1, i + 1)] - c[i]) * clamp((s - P.s[i]) / ((P.s[i + 1] - P.s[i]) || 1), 0, 1) }
+    const D = BUS_DWELL * BUS_V, starts = ss.map((s, j) => cAt(s) + j * D)
+    P.stops = ss
+    P.cost = {
+      len: c[P.n - 1] + ss.length * D,
+      inv: x => { for (let j = 0; j < ss.length; j++) { if (x < starts[j]) return base(x - j * D); if (x <= starts[j] + D) return ss[j] } return base(x - ss.length * D) },
+      // seconds left standing at a stop, at clock x (0 when not at one), and which stop
+      left: x => { for (let j = 0; j < ss.length; j++) if (x >= starts[j] && x <= starts[j] + D) return [(starts[j] + D - x) / BUS_V, j]; return null },
+    }
+    return P
+  }
+  const LP = L.loops
+  // Lovisa's rubbish trucks (vehicles.sopbil): onto the board from Borgå at the west end of Stora Strandvägen (r0), down
+  // Valkomvägen (r2) and round the loop at Valkom to tip beside the heaps (`unload`), and back off the board the same way
+  if (LP.valkom && out.r0 && out.r2) {
+    const r0r2 = meet(out.r0, out.r2), west = out.r0[0][0] < out.r0.at(-1)[0] ? out.r0[0] : out.r0.at(-1)
+    routes.sopbil = Object.assign(loopWays(route([['r0', west, r0r2, 1.3], ['r2', r0r2, LP.valkom.road, 1.3], loopIn(LP.valkom)]), null, LP.valkom), { edgeIn: true })
+    routes.sopbilHem = Object.assign(loopWays(route([loopOut(LP.valkom), ['r2', LP.valkom.road, r0r2, 1.3], ['r0', r0r2, west, 1.3]]), LP.valkom, null), { edgeOut: true, unload: 8 })
+  }
   // the rest only drives on the main map; L.map.routes, if a map has it, adds its own (from the route builder)
-  if (L.map.id !== 'main') { Object.assign(routes, L.map.routes?.(route, out) ?? {}); return { routes, pave() {} } }
+  if (L.map.id !== 'main') { Object.assign(routes, L.map.routes?.(route, out) ?? {}); return { routes, pave() {}, haulRoads() {} } }
   // trucks: from the depot up the Sköldvik road and along the E18 past Borgå; buses: Tjusterby to Borgå on the old road
   const r1Jn = meet(out.r1, out.r0)
   // out by the on-ramp towards Borgå, home by the off-ramp for traffic from Borgå (under the viaduct to the depot)
@@ -717,12 +797,104 @@ export function buildRoads(L, scene) {
   const bays = Array.from({ length: D.bays }, (_, i) => D.z0 - i * D.w)
   const fromBay = bz => ['lot', lot([[bx, bz], [D.front, bz], [D.front, D.south], [D.out, D.south], [D.out, D.slab[3] + 2]]), null, 0]
   const toBay = bz => ['lot', lot([[D.rear, D.slab[3] + 2], [D.rear, bz], [bx, bz]]), null, 0]
+  // round a roundabout's ring (rb) from road a's end to road b's, anticlockwise seen from above (the angle falls), as the
+  // cars go: a piece for route. From a road's end back to the same one: all the way round, to turn back
+  const ringWay = rb => {
+    const [cx, cz] = rb.at, rl = (rb.ro + rb.ri) / 2, ang = p => Math.atan2(p[1] - cz, p[0] - cx), ry = rb.y ?? L.height(cx, cz)
+    return (a, b) => {
+      const aIn = ang(a), aOut = ang(b)
+      let span = (aIn - aOut) % (Math.PI * 2); if (span < 0) span += Math.PI * 2; if (span < .5) span += Math.PI * 2
+      const n = Math.ceil(span * 3), arc = Array.from({ length: n + 1 }, (_, i) => { const t = aIn - .3 - (span - .6) * i / n; return [cx + Math.cos(t) * rl, cz + Math.sin(t) * rl] })
+      return ['ring', { pts: sampleCurve([a, ...arc, b], 1).map(p => Object.assign(p, { y: ry })) }, null, 0]
+    }
+  }
+  // Kungsporten's two roundabouts: the small one at the end of Kungsvägen (r1) and the big one, the link (r24) between
+  // them. kp.to and kp.from: pieces from Kungsvägen's end round the small ring, along the link and round the big ring
+  // onto road id (or all the way round it, to turn back: id 'r24'), and back
+  const kp = (() => {
+    const sm = L.roundabouts.find(q => q.arms.includes('r1') && q.arms.includes('r24')), bg = sm && L.roundabouts.find(q => q !== sm && q.arms.includes('r24'))
+    if (!sm || !bg || !out.r24) return null
+    const r1Ring = toRing(sm, 'r1').at(-1), s24 = toRing(sm, 'r24').at(-1), b24 = toRing(bg, 'r24').at(-1), ringS = ringWay(sm), ringB = ringWay(bg)
+    const at = id => toRing(bg, id).at(-1)
+    return {
+      r1Ring, toK: toRing(sm, 'r1'),
+      to: id => [ringS(r1Ring, s24), ['r24', s24, b24, 1.3], ringB(b24, at(id))],
+      from: id => [ringB(at(id), b24), ['r24', b24, s24, 1.3], ringS(s24, r1Ring)],
+      at, far: id => toRing(bg, id)[0],
+    }
+  })()
+  // every other tanker (the first one bought among them) delivers to the Snigel petrol station: by the old Helsinki
+  // road (r0) and Kungsvägen (r1) round both Kungsporten roundabouts (kp) and in by r23 to the apron beside the
+  // forecourt (SNIGEL_TANK), where it unloads and turns round (vehicles.js shuttle: unload; one at a time, zone to
+  // zoneEnd), and home the same way. The rest take the E18 off the board to the north-east and come back on it
+  const snigel = (() => {
+    const r0r2 = meet(out.r0, out.r2)
+    if (!kp || !out.r23) return null
+    const r1Ring = kp.r1Ring, r23Ring = kp.at('r23'), r23End = kp.far('r23')
+    // on the forecourt and the apron (a smooth line through local points): on the forecourt's top, or the apron's
+    const [sx, sz] = SITES.snigel, y0 = L.height(sx, sz) + .27
+    const yard = lps => ['lot', { pts: sampleCurve(lps.map(([x, z]) => snigelAt(x, z)), 1).map(p => {
+      const [lx, lz] = [p[0] - sx, p[1] - sz], c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace), u = lx * c - lz * s, w = lx * s + lz * c
+      return Object.assign(p, { y: Math.abs(u) < 14 && Math.abs(w) < 12 ? y0 : L.height(p[0], p[1]) + .27 })
+    }) }, null, 0]
+    const T = SNIGEL_TANK, endL = (() => { const [x, z] = r23End, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace); return [(x - sx) * c - (z - sz) * s, (x - sx) * s + (z - sz) * c] })()
+    const inn = yard([endL, [endL[0] - 4, endL[1] - 1], [-8, 10.2], [-13, 9.6], [-16.2, 7.2], [T.park[0], 3.5], T.park])
+    const outt = yard([T.out, [T.out[0], 7.8], [-9, 10.6], [-4.5, 11.4], [endL[0] - 2.5, endL[1] - .5], endL])
+    const there = bz => {
+      const P = route([fromBay(bz), ['r2', lotOut, r0r2, 1.3], ['r0', r0r2, r1Jn, 1.3], ['r1', r1Jn, r1Ring, 1.3], ...kp.to('r23'), ['r23', r23Ring, r23End, 1.3], inn])
+      P.zone = P.s[P.ids.indexOf('r23')] - 6
+      return P
+    }
+    const back = bz => {
+      const B = route([outt, ['r23', r23End, r23Ring, 1.3], ...kp.from('r23'), ['r1', r1Ring, r1Jn, 1.3], ['r0', r1Jn, r0r2, 1.3], ['r2', r0r2, lotIn, 1.3], toBay(bz)])
+      B.zoneEnd = B.s[B.ids.lastIndexOf('r23')] + 4; B.unload = 10
+      return B
+    }
+    return { there, back }
+  })()
   if (R.ramp1 && R.ramp3) {
-    routes.lastbil = bays.map(bz => route([fromBay(bz), ['r2', lotOut, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, ne, 4, RAMP_END]]))
-    routes.lastbilHem = bays.map(bz => Object.assign(route([['e18', ne, R.ramp3.B, 4, null, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, lotIn, 1.3], toBay(bz)]), { e18: true, edgeIn: true }))
-  } else routes.lastbil = bays.map(bz => route([fromBay(bz), ['r2', lotOut, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), ne, 4]]))
-  for (const P of routes.lastbil) Object.assign(P, { e18: true, edgeOut: true })
-  routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
+    const far = bz => Object.assign(route([fromBay(bz), ['r2', lotOut, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, ne, 4, RAMP_END]]), { e18: true, edgeOut: true })
+    const farHem = bz => Object.assign(route([['e18', ne, R.ramp3.B, 4, null, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, lotIn, 1.3], toBay(bz)]), { e18: true, edgeIn: true })
+    routes.lastbil = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.there(bz) : far(bz))
+    routes.lastbilHem = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.back(bz) : farHem(bz))
+  } else routes.lastbil = bays.map(bz => Object.assign(route([fromBay(bz), ['r2', lotOut, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), ne, 4]]), { e18: true, edgeOut: true }))
+  // buses (L.stops, BUS_ST): from Kungsvägen (r1) round the Kungsporten roundabouts (kp: the small one, the link, all the
+  // way round the big one and back the same way) and back down it past Tjusterby's stop,
+  // along the old Helsinki road (r0) to Borgå and up Lovisavägen (r4), left into Borgå busstation to its platform; there
+  // they stand, drive on round and out by the lot's far end (bussHem) and come back the same way, past the stop's other bay, to
+  // where they set off, short of the roundabout
+  const ST = L.stops
+  if (ST.busA && kp && out.r4) {
+    const r0r4 = meet(out.r0, out.r4), toK = kp.toK, r1Ring = kp.r1Ring
+    // (where they set off: on Kungsvägen 14 short of the ring)
+    let r1In = toK[0]; for (let i = toK.length - 1, d = 0; i > 0; i--) { d += Math.hypot(toK[i][0] - toK[i - 1][0], toK[i][1] - toK[i - 1][1]); if (d >= 14) { r1In = toK[i - 1]; break } }
+    // the stop on the way from `from` to `to`: the road up to its bay, into the bay and out, and on (pieces, and the
+    // point the bus stops beside)
+    const span = BAY.L + BAY.T + 6, sa = ST.busA
+    const busStop = (from, to) => {
+      const dir = Math.sign((to[0] - from[0]) * sa.t[0] + (to[1] - from[1]) * sa.t[1]) || 1
+      const a = sa.at(-dir * span), b = sa.at(dir * span), [qx, qz] = sa.Q
+      const lane = p => { const u = dir * ((p[0] - qx) * sa.t[0] + (p[1] - qz) * sa.t[1]); return 1.3 + (BAY.LANE - 1.3) * (1 - smooth(BAY.L - 2, BAY.L + BAY.T - 1, Math.abs(u - BAY.AT))) }
+      return { pieces: [[sa.id, from, a, 1.3], [sa.id, a, b, lane], [sa.id, b, to, 1.3]], at: sa.at(dir * BAY.AT) }
+    }
+    // in the station: a smooth line through its own points, on the ground (or the road where it is on it)
+    const lot = lps => ['lot', { pts: loopY({ id: 'r4' }, sampleCurve(lps.map(p => busStAt(...p)), 1)) }, null, 0]
+    const inRoad = busStAt(...BUS_ST.inn[0]), outRoad = busStAt(...BUS_ST.outt.at(-1))
+    const A1 = busStop(r1Ring, r1Jn), A2 = busStop(r1Jn, r1In)
+    const P = busWays(route([['r1', r1In, r1Ring, 1.3], ...kp.to('r24'), ...kp.from('r24').slice(1), ...A1.pieces, ['r0', r1Jn, r0r4, 1.3], ['r4', r0r4, inRoad, 1.3], lot(BUS_ST.inn)]), [A1.at])
+    const B = busWays(route([lot(BUS_ST.outt), ['r4', outRoad, r0r4, 1.3], ['r0', r0r4, r1Jn, 1.3], ...A2.pieces]), [A2.at])
+    // indicators: right out of each roundabout, left into the station, right out of it onto Lovisavägen; giving way
+    // across the road on the way in and to the traffic on the way out; one at a time at the platform
+    const lotIn = P.s[P.ids.indexOf('lot')], lotOut = B.s[B.ids.lastIndexOf('lot')]
+    P.ids.forEach((id, i) => { if (id === 'ring' && P.ids[i + 1] !== 'ring') P.blink.push([P.s[i] - 6, P.s[i] + 2, 1]) })
+    P.blink.push([lotIn - 30, lotIn + 8, -1])
+    B.blink.push([lotOut - 16, lotOut + 3, 1])
+    P.giveWay = [[lotIn - 1, ...inRoad]]
+    B.giveWay = [[lotOut - 5, ...outRoad]]
+    P.zone = lotIn - 8
+    B.zoneEnd = lotOut + 4
+    routes.buss = P; routes.bussHem = B
+  } else routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
   // Ville's taxi to Gupittaa (vehicles.ville): from Tjusterby by the old road (r0) to the Sköldvik road, on the E18 at Kullo
   // by ramp4 and off the board to the west; home off it by ramp2, the same way back
   if (R.ramp4 && R.ramp2) {
@@ -743,7 +915,7 @@ export function buildRoads(L, scene) {
   }
   // every trip starts at the loading spot in Box Schakt's yard (SCHAKT_YARD): out through the gate onto r0. In the yard
   // they drive on the gravel ('field' pieces with points of their own, a unit apart), in the middle at the loading spot
-  // and easing out to their lane by the gate, where the ones coming home queue
+  // and easing out to their lane by the dock's turn-off, where the ones coming home queue
   const Y = SCHAKT_YARD
   const yardPts = corners => {
     const pts = []
@@ -754,11 +926,14 @@ export function buildRoads(L, scene) {
     return pts
   }
   const gate = (() => { const g = schaktAt(Y.gate, 34); return out.r0.reduce((b, p) => Math.hypot(p[0] - g[0], p[1] - g[1]) < Math.hypot(b[0] - g[0], b[1] - g[1]) ? p : b) })()
-  const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, 1.3, 0]
+  // (in the middle at the loading spot, out to its lane by the dock's turn-off, so one waiting there leaves room to pass)
+  const yardZ = p => { const [ox, oz] = SITES.schakt, c = Math.cos(SCHAKT_A), s = Math.sin(SCHAKT_A); return (p[0] - ox) * s + (p[1] - oz) * c }
+  const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, p => 1.6 * smooth(Y.home[1], Y.home[1] + 6, yardZ(p))]
   const fromYard = to => [yardOut, ['r0', gate, to, 1.3]]
   routes.dumpers = {
     borga: route(fromYard(before('r0', gate, SITES.busB, 30))),
-    tjusterby: route([...fromYard(r1Jn), ['r1', r1Jn, before('r1', r1Jn, SITES.busA, 30), 1.3]]),
+    // (in Tjusterby past the bus stop's bays, before Kungsvägen's bend)
+    tjusterby: route([...fromYard(r1Jn), ['r1', r1Jn, before('r1', r1Jn, [331, 160], 0), 1.3]]),
     skoldvik: route([...fromYard(r0r2), ['r2', r0r2, SITES.refSign, 1.3]]),
   }
   // the drivers' rest without coffee (dumpState 'tired'): each parks in a bay of its own in the yard
@@ -767,17 +942,49 @@ export function buildRoads(L, scene) {
     return Object.assign(route([['field', { pts: yardPts([Y.home, [Y.home[0], Y.cross], [Y.aisle, Y.cross], [Y.aisle, bz], [Y.bayX, bz]].filter((p, k, a) => !k || Math.hypot(p[0] - a[k - 1][0], p[1] - a[k - 1][1]) > .5)) }, null, 0]]), { rest: true, yard: true })
   })
   routes.loadAt = schaktAt(...Y.home)
+  // coming home the trucks turn off to the right at the dock (Y.dock: that far along the way in from the loading spot)
+  // and reverse from there under the loader (vehicles.js roam's dock); the next one waits there, the one after it at the
+  // turn-off. at: where one stands in the dock, facing dir
+  const d0 = schaktAt(0, 0), d1 = schaktAt(1, 0)
+  routes.dock = { s: Y.dock[1] - Y.home[1], at: schaktAt(...Y.dock[0]), dir: [d1[0] - d0[0], d1[1] - d0[1]] }
   // and after a big project is bought, to its building site for a while (vehicles.dumpers.job)
   const toR1 = fromYard(r1Jn), r1r10 = meet(out.r1, out.r10)
-  const airAt = (p, off = [176, 87]) => route([...toR1, ['r1', r1Jn, r1r10, 1.3], ['r10', r1r10, off, 1.3], ['field', off, short(off, p, 14), 0]])
+  // (to the airport by r10, to the data centre along r1; off the road along their haul tracks, HAULS in land.js)
+  const airAt = id => { const [off] = HAULS[id]; return route([...toR1, ['r1', r1Jn, r1r10, 1.3], ['r10', r1r10, off, 1.3], ['field', off, haulEnd(HAULS[id]), 0]]) }
   const tjC = route(fromYard(SITES.dumpSite))
-  const dc = DC_SPOTS[0], dcOff = [368, 139]
   routes.jobs = {
     p_ostbanan: route(fromYard([358, 241])),
     p_station: tjC, p_dubbel: tjC,
-    p_air1: airAt([AIR.x, AIR.y]), p_air2: airAt([AIR.x, AIR.y]), p_air3: airAt([AIR.x, AIR.y - 58]), p_air4: airAt([AIR.x + 58, AIR.y - 64]),
-    p_kylning: route([...toR1, ['r1', r1Jn, dcOff, 1.3], ['field', dcOff, short(dcOff, dc, 14), 0]]),
+    p_air1: airAt('p_air1'), p_air2: airAt('p_air2'), p_air3: airAt('p_air3'), p_air4: airAt('p_air4'),
+    p_kylning: route([...toR1, ['r1', r1Jn, HAULS.p_kylning[0], 1.3], ['field', HAULS.p_kylning[0], haulEnd(HAULS.p_kylning), 0]]),
   }
+  // their haul tracks off the road ('field' pieces): a dirt road laid on the ground from where it leaves the road to the
+  // site, with two ruts (shown from when its project is bought: haulRoads)
+  const dirtMat = new THREE.MeshStandardMaterial({ color: 0x8b7553, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  const rutMat = new THREE.MeshStandardMaterial({ color: 0x6c5a3f, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
+  const dirtRoad = (a, b) => {
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])), pts = Array.from({ length: n + 1 }, (_, i) => [lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)]).filter(p => L.roadD(p[0], p[1]) > -1), g = new THREE.Group()
+    if (pts.length < 2) return g
+    const band = (v0, v1, lift, mat) => {
+      const pos = [], idx = []
+      pts.forEach((p, i) => {
+        const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, r = [-(q[1] - o[1]) / l, (q[0] - o[0]) / l]
+        for (const v of [v0, v1]) {
+          const x = p[0] + r[0] * v, z = p[1] + r[1] * v
+          pos.push(x, Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity) + lift, z)
+        }
+        if (i) { const k = 2 * i; idx.push(k - 2, k - 1, k, k, k - 1, k + 1) }
+      })
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals()
+      const m = new THREE.Mesh(geo, mat); m.receiveShadow = true
+      return m
+    }
+    g.add(band(-2.6, 2.6, .07, dirtMat), band(-1.35, -.8, .09, rutMat), band(.8, 1.35, .09, rutMat))
+    g.visible = false; group.add(g)
+    return g
+  }
+  const hauls = Object.fromEntries(Object.entries(HAULS).map(([id, h]) => [id, dirtRoad(h[0], haulEnd(h))]))
   // the coffee break at Biltema: along Kungsvägen (r1) to the small Kungsporten roundabout, round it (anticlockwise
   // seen from above, as the cars go: the angle falls) and out down Biltema's road (r13) into the lane in front of the
   // bays, then nose in to one, facing the store (one path per bay, vehicles.dumpers; the bays are drawn in sites.js)
@@ -840,6 +1047,8 @@ export function buildRoads(L, scene) {
       close(stub, !!on)
       if (cones[stub]) cones[stub].visible = !!on
     },
+    // the haul tracks to the building sites of the projects bought (done: their ids)
+    haulRoads(done) { for (const [id, g] of Object.entries(hauls)) g.visible = done.includes(id) },
     meshesOf(id) { return roadMeshes[id] ?? [] },
     showRoad(id, on) {
       for (const m of roadMeshes[id] ?? []) m.visible = !!on

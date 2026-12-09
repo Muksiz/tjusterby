@@ -1,0 +1,99 @@
+// Traffic lights at the map's big junctions (M.lights: [through road, other road] pairs, each the junction where the two
+// meet). A post at every way in, on the right a little before the junction, its head towards the traffic, and one cycle
+// for the junction in two phases: the through road (phase 0, both ways), then the other road (phase 1), each green,
+// amber, then red all round for a moment. vehicles.js keeps the cars, the trucks and the buses to them (stop).
+import * as THREE from 'three'
+import { part, merge, box, mesh } from './kit.js'
+import { clamp } from './geo.js'
+
+const GREEN = [15, 12], AMBER = 3, ALLRED = 1.5
+const CYCLE = GREEN[0] + GREEN[1] + 2 * (AMBER + ALLRED)
+// the stop line: this far from the junction's middle
+export const STOP_LINE = 10
+const LAMP = [0xff3b2f, 0xffb21e, 0x3fdc5a] // red, amber, green, top to bottom
+
+export function buildLights(L, root) {
+  const G = L.net.graph, list = []
+  if (!G) return { list, update() {}, at: () => null, state: () => 'g', onPath: () => [] }
+  const width = id => L.roads.find(r => r.id === id)?.w ?? 5
+  // the point at s along graph road R, and its direction there (towards rising s)
+  const atS = (R, s) => {
+    s = clamp(s, 0, R.len)
+    let i = 0
+    while (i < R.s.length - 2 && R.s[i + 1] < s) i++
+    const a = R.line[i], b = R.line[i + 1], u = clamp((s - R.s[i]) / ((R.s[i + 1] - R.s[i]) || 1), 0, 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l }
+  }
+  const housing = [], heads = []
+  const mats = () => LAMP.map(c => new THREE.MeshStandardMaterial({ color: 0x2a2a2a, emissive: c, emissiveIntensity: 0, roughness: .4 }))
+  const lampGeo = new THREE.CylinderGeometry(.2, .2, .12, 12).rotateZ(Math.PI / 2)
+  let k = 0
+  for (const [thru, other] of L.map.lights ?? []) {
+    const node = G.nodes.find(n => !n.ring && n.m.some(m => m.id === thru) && n.m.some(m => m.id === other))
+    if (!node) continue
+    const light = { node, x: node.p[0], z: node.p[1], thru, off: (k++ * 7.3) % CYCLE, mats: [mats(), mats()] }
+    list.push(light)
+    // every way in: along each member road towards the node (both ways along a road that runs through it)
+    for (const m of node.m) {
+      const R = G.roads[m.id]
+      for (const dir of m.end === null ? [1, -1] : m.end === 0 ? [-1] : [1]) {
+        // dir 1: coming along rising s, towards the node at m.s
+        const p = atS(R, m.s - dir * STOP_LINE)
+        if (Math.hypot(p.x - light.x, p.z - light.z) < STOP_LINE * .6) continue // (a road too short to stand on)
+        const tx = p.dx * dir, tz = p.dz * dir, off = width(m.id) / 2 + 1.1
+        // on the right of the traffic coming in (right of travel: (-tz, tx)), facing it
+        const x = p.x - tz * off, z = p.z + tx * off, y = L.height(x, z), yaw = Math.atan2(tz, -tx)
+        const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; root.add(g)
+        housing.push({ g, geo: merge([
+          part(box(.25, 4.2, .25), 0x6f7478), part(box(.4, 1.6, .7), 0x1f2224, { y: 3.6 }), part(box(.06, 1.8, .9), 0x111314, { x: -.22, y: 3.5 }),
+        ]) })
+        const ph = m.id === thru ? 0 : 1
+        LAMP.forEach((_, i) => {
+          const lamp = new THREE.Mesh(lampGeo, light.mats[ph][i])
+          lamp.position.set(.24, 4.85 - i * .5, 0); g.add(lamp)
+        })
+        heads.push(g)
+      }
+    }
+  }
+  for (const { g, geo } of housing) { const m = mesh(geo); g.add(m) }
+  // the state of a phase at time t: 'g', 'y' or 'r'
+  const state = (light, ph, t) => {
+    const tau = ((t + light.off) % CYCLE + CYCLE) % CYCLE, t0 = ph ? GREEN[0] + AMBER + ALLRED : 0
+    const u = tau - t0
+    return u >= 0 && u < GREEN[ph] ? 'g' : u >= GREEN[ph] && u < GREEN[ph] + AMBER ? 'y' : 'r'
+  }
+  let now = 0
+  const byNode = new Map(list.map(l => [l.node, l]))
+  return {
+    list,
+    at: node => byNode.get(node) ?? null,
+    state: (light, ph) => state(light, ph, now),
+    // must something d short of its stop line stop there? On red, and on amber if it is far enough off to stop
+    stop(light, ph, d) { const s = state(light, ph, now); return s === 'r' || (s === 'y' && d > 7) },
+    // the lights a route (infra.js: a Path with ids, the road at each point) passes, each { light, s, phase(dir) }:
+    // where it is closest to the junction's middle, and which phase it comes in on, driven either way. Cached on the path
+    onPath(P) {
+      if (P.lightsOn) return P.lightsOn
+      const out = []
+      for (const light of list) {
+        let i = 0
+        while (i < P.n) {
+          if (Math.hypot(P.x[i] - light.x, P.z[i] - light.z) > 4) { i++; continue }
+          let best = i
+          while (i < P.n && Math.hypot(P.x[i] - light.x, P.z[i] - light.z) <= 4) { if (Math.hypot(P.x[i] - light.x, P.z[i] - light.z) < Math.hypot(P.x[best] - light.x, P.z[best] - light.z)) best = i; i++ }
+          const s = P.s[best], ids = P.ids ?? P.rid
+          out.push({ light, s, phase: dir => ids?.[P.index(clamp(s - dir * 14, 0, P.len))] === light.thru ? 0 : 1 })
+        }
+      }
+      return (P.lightsOn = out)
+    },
+    update(t) {
+      now = t
+      for (const light of list) for (const ph of [0, 1]) {
+        const s = state(light, ph, t)
+        light.mats[ph].forEach((m, i) => { m.emissiveIntensity = (i === 0 && s === 'r') || (i === 1 && s === 'y') || (i === 2 && s === 'g') ? 2.4 : 0 })
+      }
+    },
+  }
+}
