@@ -93,9 +93,9 @@ MODELS.lastbil = i => {
 }
 // articulate(o, on): swing a semi-trailer (o.userData.trailer) after its tractor, o just posed. On a path (on: { P, s, dir },
 // o posed at s) its axles run on the path TRAILER_AXLE behind the kingpin, so standing still on it the trailer lies along
-// the road. Off a path (a three-point turn) or past its ends, the axles are dragged by the kingpin (a tractrix), and the
-// trailer straightens a little with every unit driven, as a driver keeps it straight backing up. Where o was put down
-// somewhere new (bought, back on the board) the trailer starts straight behind it; it never folds past FOLD
+// the road. Past a path's ends the axles are dragged by the kingpin (a tractrix). Off a path (on null: the three-point
+// turn at Snigel, whose arcs are too tight for a semi) it stays straight behind the cab. Where o was put down somewhere
+// new (bought, back on the board) the trailer starts straight behind it; it never folds past FOLD
 const FOLD = 1.1, _ta = [0, 0, 0]
 export function articulate(o, on = null) {
   const tr = o.userData.trailer
@@ -108,12 +108,10 @@ export function articulate(o, on = null) {
     on.P.side(sa, on.P.laneAt(sa) * on.dir, _ta)
     A = tr.userData.axle = [_ta[0], _ta[2]]
   } else if (!A || Math.abs(Math.hypot(hx - A[0], hz - A[1]) - L) > 2) A = tr.userData.axle = [hx - fx * L, hz - fz * L]
-  const H0 = tr.userData.hitch ?? [hx, hz], moved = Math.hypot(hx - H0[0], hz - H0[1])
-  tr.userData.hitch = [hx, hz]
   const d = Math.hypot(hx - A[0], hz - A[1]) || 1
   let rel = Math.atan2(-(hz - A[1]) / d, (hx - A[0]) / d) - yaw
   rel = Math.atan2(Math.sin(rel), Math.cos(rel))
-  if (!on) rel *= Math.exp(-moved * .12)
+  if (!on) rel = 0
   if (Math.abs(rel) > FOLD) rel = Math.sign(rel) * FOLD
   const ty = yaw + rel
   A[0] = hx - Math.cos(ty) * L; A[1] = hz + Math.sin(ty) * L
