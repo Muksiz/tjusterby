@@ -3,7 +3,7 @@
 import { describe, expect, test, beforeAll } from 'bun:test'
 import { MAIN, buildLand } from '../src/world/land.js'
 import { BOARD } from '../src/world/geo.js'
-import { makeVoyage, run, hullPoint, offBoard, iceLane, laneOpen, laneFloes, BERTH, HULL, DOCK, AWAY, LANE } from '../src/world/voyage.js'
+import { makeVoyage, run, hullPoint, offBoard, iceLane, laneOpen, laneFloes, laneOutline, LANE_SIDE, BERTH, HULL, DOCK, AWAY, LANE } from '../src/world/voyage.js'
 
 const V = makeVoyage()
 // the first two ships' whole visits, and the third one's arrival
@@ -188,6 +188,35 @@ describe('the lane the tanker breaks in the ice', () => {
       expect(u).toBeGreaterThanOrEqual(-HULL.AFT - LANE.pad - 1e-9)
       expect(u).toBeLessThanOrEqual(HULL.FORE + LANE.pad + 1e-9)
       expect(Math.abs(w)).toBeLessThanOrEqual(HULL.BEAM / 2 + LANE.pad)
+    }
+  })
+
+  test('the lane is as wide as the hull: the ice comes right up to the ship', () => {
+    expect(LANE.pad).toBeLessThanOrEqual(.5)
+    const q = iceLane(V, leave + 400)[0], h = HULL.BEAM / 2 + LANE.pad, pts = laneOutline(q, h)
+    for (const [, w] of pts) expect(Math.abs(w)).toBeLessThanOrEqual(h + 1e-9)
+    // alongside, it reaches out at least near the hull's side everywhere
+    for (const [, w] of pts.slice(0, LANE_SIDE)) expect(Math.abs(w)).toBeGreaterThan(HULL.BEAM / 2 * .85)
+  })
+
+  test("the lane's edges are ragged, not straight, and the same every time for the same piece", () => {
+    const q = iceLane(V, leave + 400)[0], h = HULL.BEAM / 2 + LANE.pad, pts = laneOutline(q, h)
+    expect(pts.length).toBe(LANE_SIDE * 2 + 2)
+    const ws = pts.slice(0, LANE_SIDE).map(([, w]) => w)
+    expect(Math.max(...ws) - Math.min(...ws)).toBeGreaterThan(h * .05)
+    expect(laneOutline(q, h)).toEqual(pts)
+    // another salt, another outline (the rim round the slush)
+    expect(laneOutline(q, h, .12, 1)).not.toEqual(pts)
+    // with no roughness it is straight-sided again
+    for (const [, w] of laneOutline(q, h, 0).slice(0, LANE_SIDE)) expect(w).toBeCloseTo(-h, 9)
+  })
+
+  test("the outline runs round the ship's middle, so a fan from it covers the piece", () => {
+    const q = iceLane(V, leave + 400)[0], pts = laneOutline(q, HULL.BEAM / 2 + LANE.pad)
+    // down the left side from the stern, round the bow, back up the right: every turn the same way round the middle
+    for (let i = 0; i < pts.length; i++) {
+      const [u0, w0] = pts[i], [u1, w1] = pts[(i + 1) % pts.length]
+      expect(u0 * w1 - w0 * u1).toBeGreaterThanOrEqual(0)
     }
   })
 })

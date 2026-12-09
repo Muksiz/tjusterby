@@ -6,12 +6,13 @@ import { part, box, MAT } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
 import { traffic } from './traffic.js'
 import { buildLights } from './lights.js'
+import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
 import { lamps, vehicle } from '../assets/vehicles/parts.js'
 import { KINGPIN, TRAILER_AXLE } from '../assets/vehicles/tanker.js'
 import { sticker } from '../assets/vehicles/dumpTruck.js'
 import { LOWBOY_DECK, LOWBOY_NOSE } from '../assets/vehicles/lowboy.js'
-import { amberGlow, noPick, beamMat, beamsAt, headlights, beamPair, beamNight } from '../assets/vehicles/lights.js'
+import { amberGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight } from '../assets/vehicles/lights.js'
 import { locoGeo, midGeo } from '../assets/vehicles/train.js'
 import { freightLocoGeo, tankGeo } from '../assets/vehicles/freight.js'
 import { carGeo, carLamps } from '../assets/vehicles/car.js'
@@ -1210,16 +1211,26 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // at night only the cars with k below the night's share drive (see updateCars)
   const rk = rng(101)
   for (const c of cars) c.k = c.ragg ? 0 : rk()
+  // a share of them are old cars, with warm lamps (TONE); the raggare's are all old
+  const ro = rng(102)
+  for (const c of cars) c.old = !!c.ragg || ro() < OLD_SHARE
   const carMesh = new THREE.InstancedMesh(carGeo, MAT.vcShiny, cars.length)
-  const carLampF = new THREE.InstancedMesh(carLamps.front, MAT.lamp, cars.length)
+  // the front lamps: the old cars' (warm) and the modern ones' (white), each car in one and hidden in the other
+  // and each dimmed to parking lights (a car standing in its bay, c.pk past half: see beam.js PARK)
+  const carLampMs = [false, true].flatMap(park => [false, true].map(old => new THREE.InstancedMesh(carLamps.front, lampMat(old, park), cars.length)))
+  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
+  const carLampF = { setMatrixAt: (i, m) => { const c = cars[i], at = (c.pk > .5 ? 2 : 0) + (c.old ? 1 : 0); carLampMs.forEach((l, k) => l.setMatrixAt(i, k === at ? m : ZERO)) } }
+  for (const l of carLampMs) { l.frustumCulled = false; l.userData.dynamic = true } // (each holds hidden instances at the origin)
   const carLampR = new THREE.InstancedMesh(carLamps.rear, MAT.red, cars.length)
   const carBeam = new THREE.InstancedMesh(beamPair(2.12, .65), beamMat(), cars.length); carBeam.raycast = noPick; carBeam.visible = false; carBeam.frustumCulled = false
+  // a car's beam: its tone, put out as it parks (additive: darker is dimmer)
+  const _tone = new THREE.Color(), beamTone = c => _tone.set(c.old ? TONE.old.beam : TONE.modern.beam).multiplyScalar(1 - (c.pk || 0))
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
-  cars.forEach((c, i) => carMesh.setColorAt(i, new THREE.Color(r.pick(palette))))
+  cars.forEach((c, i) => { carMesh.setColorAt(i, new THREE.Color(r.pick(palette))); carBeam.setColorAt(i, beamTone(c)) })
   carMesh.castShadow = true
   // these move every frame: nothing else (the flood in Hammars) should touch their instances
-  carMesh.userData.dynamic = carLampF.userData.dynamic = carLampR.userData.dynamic = carBeam.userData.dynamic = true
-  root.add(carMesh, carLampF, carLampR, carBeam)
+  carMesh.userData.dynamic = carLampR.userData.dynamic = carBeam.userData.dynamic = true
+  root.add(carMesh, ...carLampMs, carLampR, carBeam)
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   const CAR_L = 4.6 * CAR_SIZE, CAR_ACC = 6, DEC = 14
@@ -1471,6 +1482,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       c.fade = still ? +c.on : clamp(c.fade + (c.on ? dt : -dt) * 2.5, 0, 1)
       if (c.wait > 0) c.fade = 0
       const P = c.P, s = clamp(c.s, 0, P.len)
+      // parking lights: dimmed while it stands in its bay (c.pk; its beam's tint follows it)
+      const pkd = !!P.park && c.parkP !== P && c.s > P.park.s - 1 && c.v < .4, pk0 = c.pk || 0
+      c.pk = still ? +pkd : parkFade(pk0, pkd, dt)
+      if (c.pk !== pk0) { carBeam.setColorAt(i, beamTone(c)); carBeam.instanceColor.needsUpdate = true }
       let d
       if (P.rev && s > P.rev[0] - 3 && s < P.rev[1] + 3) {
         // in and out of a parking bay: it stops dead at each end of backing out (P.rev), where the way turns back on
@@ -1492,11 +1507,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (!hx.paved && ri === 'r12' && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
       if (size > 0) stuckAt(dummy, c)
       // (a raggare: its own model where its instance would be)
-      if (c.model) { const m = c.model; m.visible = size > 0; m.position.copy(dummy.position); m.rotation.copy(dummy.rotation); m.scale.copy(dummy.scale); dummy.scale.setScalar(0); headlights(m, nightK, 0) }
+      if (c.model) { const m = c.model; m.visible = size > 0; m.position.copy(dummy.position); m.rotation.copy(dummy.rotation); m.scale.copy(dummy.scale); dummy.scale.setScalar(0); headlights(m, nightK, 0, c.pk) }
       dummy.updateMatrix()
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); carBeam.setMatrixAt(i, dummy.matrix)
     })
-    carMesh.instanceMatrix.needsUpdate = carLampF.instanceMatrix.needsUpdate = carLampR.instanceMatrix.needsUpdate = carBeam.instanceMatrix.needsUpdate = true
+    for (const l of carLampMs) l.instanceMatrix.needsUpdate = true
+    carMesh.instanceMatrix.needsUpdate = carLampR.instanceMatrix.needsUpdate = carBeam.instanceMatrix.needsUpdate = true
     beamNight(carBeam, nightK)
   }
 
@@ -1566,6 +1582,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const front = k === 0 || k === tr.cars.length - 1
           o.children[0].geometry = f ? (k === 0 ? freightLocoGeo : tankGeo) : front ? locoGeo : midGeo
           if (k === 0) beamsAt(o, f ? 6.35 : 7.95)
+          if (front) lampTone(o, f) // (the old diesel's lamps are warm)
           o.userData.kind = f ? 'gods' : 'tag'
         })
       })
@@ -1800,7 +1817,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N), inst(cruiserLamps.rear, MAT.red, N),
       // the flashers: every other car on the other beat
       inst(cruiserAmber, cr.amber[0], Math.ceil(N / 2)), inst(cruiserAmber, cr.amber[1], Math.floor(N / 2))]
-    cr.beam = inst(beamPair(2.72, .72), beamMat(), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
+    cr.beam = inst(beamPair(2.72, .72), beamMat(TONE.old.beam), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
     // the glow: four sprites a car, additive, in two sets that blink in turn
     const tex = amberGlow()
     cr.glow = [0, 1].map(k => {

@@ -14,4 +14,4 @@ const tractorGeo = merge([
   part(wheel(.5, 2.55), 0xe4b45c, { x: -1.2, y: 1.25, sx: 1, sy: 1, sz: 1 }),
 ])
 const tractorLamps = lamps(2.2, -2, .5, 1.5)
-export const traktor = () => { const g = vehicle(tractorGeo, tractorLamps); addBeams(g, 2.2, .5, 1.5); return g }
+export const traktor = () => { const g = vehicle(tractorGeo, tractorLamps, true); addBeams(g, 2.2, .5, 1.5, true); return g }

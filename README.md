@@ -76,7 +76,7 @@ Hammarsbo under the water. Then Googol switches on its AI, GEM-1, and a council 
   own numbers. Once you have answered, it bends itself into the last paperclip.
 
 The map is a 3D model-railway diorama built with three.js: Borgå with its cathedral and red shore
-storehouses, the Kungsporten (Kuninkaanportti) shopping area by the E18, the Sköldvik refinery with a flaring stack and a tanker at the pier (now and then it sails slowly off the board, breaking a lane through the ice in winter, and later another one docks), forests, fields,
+storehouses, the Kungsporten (Kuninkaanportti) shopping area by the E18, the Sköldvik refinery with a flaring stack and a tanker at the pier (now and then it sails slowly off the board, breaking a lane through the ice in winter, and later another one docks), a fishing spot in the bay east of it (anglers in rowboats in summer, ice fishers by their holes in winter), forests, fields,
 islands, boats and gulls. Everything you buy shows up on the model: tractors working the fields,
 trucks and buses on the E18 (which climbs over the railway on a bridge), Östbanan being laid track by
 track, trains stopping at Borgå station and Tjusterby C, and finally the airport with a plane flying circuits over the
@@ -133,6 +133,7 @@ build makes no external requests.
 
 - `src/game.js` – the rules and all numbers (buildings, projects, the fork, GEM-1); no DOM, used by the simulator
 - `src/main.js` – UI: panel, clicker, news ticker, Borgåbladet, save/load, both endings; loads the 3D world lazily
+- `src/icons.js` – the panel's SVG icons for the buildings, the goal's steps and the fork (no DOM)
 - `src/sound.js` – sound effects and ambience, synthesised with the Web Audio API (no audio files)
 - `src/world/listen.js` – what the camera hears: sea, forest, farmland, E18 and data centres round the view
 - `src/paper.js` – Borgåbladet: its copy, and how an edition is put together from what happened (no DOM)
@@ -156,6 +157,8 @@ build makes no external requests.
   - `nature.js` – where the trees, rocks, boats and gulls are, and how they move
   - `tanker.js` – the tanker at the Sköldvik pier: its model and liveries, moved along its voyage
   - `voyage.js` – the tanker's route and timetable: when it lies at the berth, leaves and the next one comes in (no three.js)
+  - `fishing.js` – the fishing spot east of the berth: anglers in rowboats and on the shore in summer, ice fishers, someone drilling a hole and a kicksled in winter
+  - `fishspot.js` – where the fishing spot's boats, anglers and holes go (no three.js)
   - `infra.js` – the road layer with signs and cones, Östbanan, vehicle routes
   - `vehicles.js` – the vehicles' movement (shuttles, train timetable, plane circuit, the background traffic), their models sized for the board
   - `sites.js` – where and when the data centres, airport, station, depot, rink, swimming hall, protesters, parties and envelopes appear
