@@ -198,6 +198,12 @@ Three layers, with data flowing one way:
    …). `api.project(id)` maps project ids to the map site where a beacon appears.
    `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
    the other modules build meshes from them.
+   The models themselves are moving out of the world modules into `src/assets/` (issue 64): one module per model or
+   family that only builds it (geometry, materials and the colours it comes in) and knows nothing of the land, the game
+   or where it stands; the world modules import them and place, instance and animate them. So far: `trees.js` (the three
+   crowns, trunks, bark and leaf colours, boulders, and the swaying crown material with its `wind` clock),
+   `boats.js` (sailboat, motorboat) and `birds.js` (the gull), used by `nature.js`. `tests/assets.test.js` builds each
+   one on its own.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types). With
    `prefs.autoFollow` (Inställningar, Kameran) the camera flies in and follows a vehicle bought if it is the first of its

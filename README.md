@@ -151,7 +151,7 @@ build makes no external requests.
   - `frame.js` – the wooden frame: bevelled plinth and lip, maple and ebony inlay, brass plaque
   - `tabletop.js` – dice, play money and spare houses beside the board, and the brass compass you can throw
   - `towns.js` – Borgå, Tjusterby, villages, the refinery, silage bales
-  - `nature.js` – trees, rocks, boats, gulls
+  - `nature.js` – where the trees, rocks, boats and gulls are, and how they move
   - `tanker.js` – the tanker at the Sköldvik pier: its model and liveries, moved along its voyage
   - `voyage.js` – the tanker's route and timetable: when it lies at the berth, leaves and the next one comes in (no three.js)
   - `infra.js` – the road layer with signs and cones, Östbanan, vehicle routes
@@ -161,5 +161,6 @@ build makes no external requests.
   - `flood.js` – Hammars sinking on the Googol route: the ground drops below the sea, and what stands on it goes with it
   - `gem.js` – the bad ending: a shader patch that turns materials into paperclips inside a growing front, loose 3D paperclips, the giant one
   - `particles.js`, `overlay.js`, `kit.js` – smoke and dust, HTML labels and pops, modelling helpers
+- `src/assets/` – the 3D models on their own, with no placement or game logic: `trees.js` (trees and boulders), `boats.js`, `birds.js` (gulls)
 - `src/style.css` – styles
 - `scripts/sim.js` – pacing simulator
