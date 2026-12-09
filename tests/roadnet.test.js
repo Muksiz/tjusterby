@@ -5,7 +5,7 @@ import { MAIN, buildLand } from '../src/world/land.js'
 import { LOVISA } from '../src/data-lovisa.js'
 import {
   TYPES, cloneNet, streets, streetNet, applyAction, replay, readActions, planRoad, snapAt, segsAt, degree, keptStreets,
-  setRoadActions, RoadError, lenOf, bulldoze,
+  setRoadActions, RoadError, lenOf, bulldoze, unit, nearestOn, pointAt,
 } from '../src/world/roadgraph.js'
 import { nodeShape, segShape, shapesOf } from '../src/world/roadgeom.js'
 import { roadEnv, snapPoint } from '../src/world/roadtool.js'
@@ -154,6 +154,30 @@ describe('building', () => {
       const near = Math.min(...N.segs[thru].pts.map(q => Math.hypot(q[0] - P[0], q[1] - P[1])))
       expect(Math.abs(near - TYPES.vag.w / 2)).toBeLessThan(.4)
     }
+  })
+  test('a road that curves through a junction: each corner leaves its edge along it, with no spike', () => {
+    const N = fresh(), free = { ...env, blocked: null, rail: null }
+    applyAction(N, { op: 'build', type: 'vag', a: [80, 570], b: [220, 570], via: [150, 640] }, free)
+    const mid = Object.values(N.segs).find(s => s.street === 'v1')
+    const P0 = mid.pts.reduce((b, p) => Math.abs(p[0] - 180) < Math.abs(b[0] - 180) ? p : b)
+    const c = applyAction(N, { op: 'build', type: 'vag', a: [P0[0], P0[1]], b: [P0[0] + 30, P0[1] - 45] }, free)
+    const j = Object.values(N.nodes).find(n => Math.hypot(n.x - P0[0], n.z - P0[1]) < .7).id, sh = nodeShape(N, j)
+    expect(segsAt(N, j).filter(s => sh.trims[s.id] === 0).length).toBe(2)
+    for (const k of sh.corners) {
+      // (each corner from its through road's end: the edge's own way there, and the corner's first step)
+      const onThru = k.from !== c.segs[0], pts = onThru ? k.pts : [...k.pts].reverse(), thru = N.segs[onThru ? k.from : k.to]
+      const P = pts[0], step = unit(pts[1][0] - P[0], pts[1][1] - P[1])
+      const o = nearestOn(thru.pts, P), a = pointAt(thru.pts, Math.max(0, o.s - 1)), b = pointAt(thru.pts, o.s + 1), along = unit(b[0] - a[0], b[1] - a[1])
+      expect(Math.abs(step[0] * along[0] + step[1] * along[1])).toBeGreaterThan(Math.cos(.25))
+    }
+    // and the mouth's asphalt closes along the through road's own edge, never off it over the verge
+    const inCorner = new Set(sh.corners.flatMap(k => k.pts)), thru = segsAt(N, j).filter(s => sh.trims[s.id] === 0)
+    const off = q => Math.min(...thru.map(s => nearestOn(s.pts, q).d))
+    for (const { pts } of sh.fills) pts.forEach((q, i) => {
+      const r = pts[(i + 1) % pts.length]
+      if (inCorner.has(q) && inCorner.has(r)) return
+      for (const t of [.25, .5, .75]) expect(off([q[0] + (r[0] - q[0]) * t, q[1] + (r[1] - q[1]) * t])).toBeLessThan(TYPES.vag.w / 2 + .1)
+    })
   })
   test('a ramp starts on the motorway', () => {
     const N = fresh(), free = { ...env, blocked: null, rail: null }

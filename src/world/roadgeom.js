@@ -161,12 +161,22 @@ function throughShape(out, nd, list, { p, q, ang }) {
     // each corner: from the through road's edge, fi further out along its segment than where the arm's edge meets it
     // (on the segment's own line, so a road that bends at the node is followed), round to the arm's edge at its trim;
     // its control point where the two edges meet
+    // (a point on segment X's edge on the arm's side, s along it from the node, and the way the edge runs there)
+    const edgeAt = (X, n, sP) => {
+      const XP = fromNode(X.seg, nd.id), c0 = pointAt(XP, sP), dP = outDir(X.seg, nd.id, Math.max(0, sP - 1.5))
+      const nP = right(dP), kP = Math.sign(nP[0] * n[0] + nP[1] * n[1]) || 1
+      return { P: [c0[0] + nP[0] * kP * h, c0[1] + nP[1] * kP * h, c0[2]], dP }
+    }
     const corner = x => {
       const { X, n } = x.e, v = Math.max(0, x.v), E = [C[0] + n[0] * h, C[1] + n[1] * h]
       const K = [E[0] + X.d[0] * v, E[1] + X.d[1] * v]
-      const XP = fromNode(X.seg, nd.id), sP = Math.min(v + fi, lenOf(XP) - .5), c0 = pointAt(XP, sP), dP = outDir(X.seg, nd.id, Math.max(0, sP - 1.5))
-      const nP = right(dP), kP = Math.sign(nP[0] * n[0] + nP[1] * n[1]) || 1, P = [c0[0] + nP[0] * kP * h, c0[1] + nP[1] * kP * h, c0[2]]
+      const sP = Math.min(v + fi, lenOf(X.seg.pts) - .5), { P, dP } = edgeAt(X, n, sP)
+      x.sP = sP
       const Q = row[x.sg < 0 ? 0 : 1], pts = [P]
+      // (the control point where the through road's edge, as it runs at P, meets the arm's edge: on a road that curves
+      // away from the node a straight line from the node would put it off the asphalt, and the corner would spike out)
+      const back = [-dP[0], -dP[1]], qd = outDir(o.seg, nd.id, Math.max(0, trim - 1.5)), mk = meet(P, back, Q, [-qd[0], -qd[1]])
+      if (mk && mk[0] > 0 && mk[1] > 0) { K[0] = P[0] + back[0] * mk[0]; K[1] = P[1] + back[1] * mk[0] }
       for (let s = 1; s < 10; s++) {
         const f = s / 10, g = 1 - f
         pts.push([g * g * P[0] + 2 * g * f * K[0] + f * f * Q[0], g * g * P[1] + 2 * g * f * K[1] + f * f * Q[1], lerp(P[2], Q[2], f)])
@@ -179,8 +189,16 @@ function throughShape(out, nd, list, { p, q, ang }) {
     out.corners.push({ from: hits[0].e.X.seg.id, to: o.seg.id, pts: cl }, { from: o.seg.id, to: hits[1].e.X.seg.id, pts: [...cr].reverse() })
     // the mouth: round both corners, and back along the through road's edge (by its mitre corner on this side, where
     // the corners are on its two segments); fanned from a point on the arm's middle line, which sees all of it
-    const pts = [...cl, ...[...cr].reverse()]
-    if (hits[0].e.X !== hits[1].e.X) pts.push([C[0] + nS[0] * m, C[1] + nS[1] * m, nd.y])
+    // (along the edge itself, every 1.5 units: a road that curves there would leave a straight line between the two
+    // corners off its asphalt, a spike of the mouth's asphalt out over the verge)
+    const along = (x, from, to) => {
+      const out = [], k = Math.max(1, Math.ceil(Math.abs(to - from) / 1.5))
+      for (let i = 1; i < k; i++) out.push(edgeAt(x.e.X, x.e.n, from + (to - from) * i / k).P)
+      return out
+    }
+    const [hl, hr] = hits, pts = [...cl, ...[...cr].reverse()]
+    if (hl.e.X !== hr.e.X) pts.push(...along(hr, hr.sP, 0), [C[0] + nS[0] * m, C[1] + nS[1] * m, nd.y], ...along(hl, 0, hl.sP))
+    else pts.push(...along(hr, hr.sP, hl.sP))
     const c = [C[0] + o.d[0] * trim * .5, C[1] + o.d[1] * trim * .5, nd.y]
     out.fills.push({ c, pts })
     ring.push(...pts)
