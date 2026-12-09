@@ -36,6 +36,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 2 : 1))
   renderer.shadowMap.enabled = true
+  // the Sköldvik tanker is cut off at the board's edge as it sails off it (tanker.js)
+  renderer.localClippingEnabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
@@ -659,7 +661,7 @@ export async function createWorld(container, hooks, opts = {}) {
       terrain.update(t)
       tabletop.setIce(winterK)
       tabletop.update(t)
-      towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3)
+      towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3, reduce, winterK)
       if (!reduce && !frozen) { boats(wt, gem.stage != null ? inGem : null); gulls(wt) }
       emit.update(dt, reduce)
     }

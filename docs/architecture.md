@@ -66,7 +66,7 @@ Three layers, with data flowing one way:
      pad): in from the Sköldvik road up the rear aisle and forward into the bay, out by the front aisle (`routes.lastbil` and
      `lastbilHem` are lists, a path per bay; `shuttle` takes lists, and `park` is how long each stands at home).
      Every other tanker (the first bought among them) delivers to the Snigel petrol station instead of leaving the board on
-     the E18: by r0, r1, both Kungsporten roundabouts (`kp` in infra.js: the small one, the link r24, the big one) and r23 to the apron beside the forecourt (`SNIGEL_TANK`, `snigelAt` in
+     the E18: by r0, r1, the Kungsporten roundabout (`kp` in infra.js) and r23 to the apron beside the forecourt (`SNIGEL_TANK`, `snigelAt` in
      land.js), where it unloads with its hose out (`userData.hose`; the back path's `unload`) and drives on forward round a wide loop on
      the lot west of the forecourt (`SNIGEL_TANK.round`, clear of the tank lids) and back along the front onto its way home; one at a
      time (`zone` to `zoneEnd`: the next waits on r6). Snigel's pad covers the forecourt, that lot and a strip along the front.
@@ -79,8 +79,8 @@ Three layers, with data flowing one way:
      path branches off (`prefix`): every path in `roam` starts at home.
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
      the yard's bays (`infra.routes.yard`, one path per bay; from there they go home to load up before they set off) until
-     `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there along Kungsvägen, round the small
-     Kungsporten roundabout and down Biltema's own road (r13), and park in a bay (`infra.routes.coffee`, one path per bay,
+     `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there along Kungsvägen, round the
+     Kungsporten roundabout, out on the way in to its car park (r14) and down Biltema's own road (r13), and park in a bay (`infra.routes.coffee`, one path per bay,
      `dumpers.mode`), and leave one at a time. Biltema's pad has a height of its own (`y`, as high as the E18's side of the
      car park) and no `lift`, so r13 meets the car park level. Biltema and r13 only show once it is bought; the store is
      then built like Kreppelby's towers (`updateBiltema` in sites.js: a crane, dust, the shed rising).
@@ -100,11 +100,14 @@ Three layers, with data flowing one way:
      `LAX_ANG` or raises council mood by `LAX_MOOD`. Googol instead dams Borgå å (`p_damm`, from 10 data centres): data
      centres cost `DAMM_INFL` times the influence, the salmon die and Saxby protests at the dam (`SITES.damm`).
      Hax, Saxby, Box, Strömsberg and the Hax road (r12) were placed by hand from a map, like Jackarbyvägen.
-   - Kungsporten has two roundabouts (`MAIN.roundabouts`, `ringArms` in roadnet.js): the big one (Mäntsälävägen r6,
-     Västra Mannerheimleden r9, r23 into Snigel) and west of it a small one (Kungsvägen r1, r14 into the car park, r13 to
-     Biltema), joined by r24, a road that is an arm of both (a straight link). Each is a `ring` node, drawn over its roads' ends in
-     roadmesh.js (the give-way dashes where a road comes in; while r13 is hidden its gap is filled), and the cars
-     go in by one road, anticlockwise round the ring and out by another (traffic.js).
+   - Kungsporten has one roundabout (`MAIN.roundabouts`, `ringArms` in roadnet.js) for Kungsvägen r1, Mäntsälävägen r6,
+     Västra Mannerheimleden r9, r23 into Snigel and r14 into Kungsporten's car park (a short arm, its own `reaches`
+     entry so its far end stays at the car park). Biltema's road (r13) leaves r14 at a T on its east side (`MAIN.armSide`:
+     `attach` in roadnet.js otherwise picks the gentlest curve, which would cross to the car park's side), and the E18's
+     west ramps leave r9 between the roundabout and the viaduct. The ring is a `ring` node, drawn over its roads' ends in roadmesh.js (the
+     give-way dashes where a road comes in), and while r13 is hidden the gap it leaves in r14's edge line is painted in
+     (a line across the arm's mouth, the node's `fills`). The cars go in by one road, anticlockwise
+     round the ring and out by another (traffic.js).
    - Benkku (`p_benkku`, `useless`: the simulator skips it): a gold statue in Vårberga (`SITES.benkku`) for a million that
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,
@@ -232,7 +235,7 @@ on one ends at the pad's height plus `ROAD_UP`, as high as the car park's top (K
 The lip also runs round the junctions' rounded corners (`net.mouths`) and the roundabouts' rings, but not along an edge
 that is open (a mouth, a merge lane's inner edge: the edge lines' breaks).
 Ramps (`interchange` in roadnet.js; `MAIN.interchange` is a list): Kullo's (`KULLO_RAMPS`) and Kungsporten's
-(`KUNGSPORTEN_RAMPS`: ramp5 and ramp6 off r9 east of the E18, ramp7 and ramp8 arms of the big roundabout, `ring`). The
+(`KUNGSPORTEN_RAMPS`: ramp5 and ramp6 off r9 east of the E18, ramp7 and ramp8 off it west of the E18; an interchange can also have its ramps as arms of a roundabout, `ring`). The
 E18's viaduct over r9 is short and low (`MAIN.overShort`) so they meet the E18 near the ground. Ramp ids start with `ramp`;
 traffic leaves them to the lorries (`trafficGraph`).
 A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway,
@@ -244,6 +247,17 @@ flat pad (`rect`) runs `LOT_IN` on into it and lies level with its top (the pad'
 the roads and their markings are not drawn inside them (`clipUnderLots`, rectangles updated each frame by `updateLotClips`; nor under a roundabout's ring, `clipRing`),
 so their tops need only a road's polygon offset (-2; a bigger one draws a lot over the wheels on it, far off) and their sides none.
 `Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
+The tanker at the Sköldvik pier (the Eagle S) sails on the world clock: `src/world/voyage.js` (no three.js) holds its
+route down Sköldviksfjärden to past the board's south edge (a Catmull-Rom line through `ROUTE`, the heading taken from a
+chord along it so a long ship turns slowly), and `makeVoyage().pose(t)` gives the phase (`docked`, `back` off the berth,
+`turn` round in the wide water, `out` bow first off the board, `away`, `in` bow first to the berth), place, heading and
+speed at any time, each visit's stay drawn from a seeded source (`DOCK`, `AWAY`). `src/world/tanker.js` builds the model
+(one hull per livery, so each ship that calls looks different) and moves it; its materials clip it at the board's edge
+(`renderer.localClippingEnabled`), so it sails off the model and not over the frame. With reduced motion it stays docked.
+In winter it breaks a lane in the ice: `iceLane(V, t)` (voyage.js) gives the ship's footprints every `LANE.step` seconds
+of world time over the last `LANE.life` (on a fixed grid of times, so they stay put), each open for `LANE.hold` seconds and
+then freezing over from its edges (`laneOpen`), with its floes (`laneFloes`, seeded per piece). tanker.js draws them a few
+times a second as flat dark water with a rim of broken ice and instanced floes, scaled by how frozen the water is (`winterK`).
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
 roadnet.js: each leaves r2 on a stub at a T, ramp2 forking off ramp1's, and ends in a merge lane beside the E18; ramp3 loops

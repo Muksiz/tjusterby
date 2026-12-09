@@ -222,23 +222,22 @@ export function buildRoads(L, scene) {
       return ['ring', { pts: sampleCurve([a, ...arc, b], 1).map(p => Object.assign(p, { y: ry })) }, null, 0]
     }
   }
-  // Kungsporten's two roundabouts: the small one at the end of Kungsvägen (r1) and the big one, the link (r24) between
-  // them. kp.to and kp.from: pieces from Kungsvägen's end round the small ring, along the link and round the big ring
-  // onto road id (or all the way round it, to turn back: id 'r24'), and back
+  // Kungsporten's roundabout (the one with Kungsvägen, r1, among its arms). kp.at(id): where road id meets the ring,
+  // kp.far(id): its far end; kp.ringB(a, b): round the ring from one road's end to another's; kp.to(id) and kp.from(id):
+  // from Kungsvägen round the ring onto road id, and back
   const kp = (() => {
-    const sm = L.roundabouts.find(q => q.arms.includes('r1') && q.arms.includes('r24')), bg = sm && L.roundabouts.find(q => q !== sm && q.arms.includes('r24'))
-    if (!sm || !bg || !out.r24) return null
-    const r1Ring = toRing(sm, 'r1').at(-1), s24 = toRing(sm, 'r24').at(-1), b24 = toRing(bg, 'r24').at(-1), ringS = ringWay(sm), ringB = ringWay(bg)
-    const at = id => toRing(bg, id).at(-1)
+    const rb = L.roundabouts.find(q => q.arms.includes('r1'))
+    if (!rb) return null
+    const at = id => toRing(rb, id).at(-1), ringB = ringWay(rb), r1Ring = at('r1')
     return {
-      r1Ring, toK: toRing(sm, 'r1'),
-      to: id => [ringS(r1Ring, s24), ['r24', s24, b24, 1.3], ringB(b24, at(id))],
-      from: id => [ringB(at(id), b24), ['r24', b24, s24, 1.3], ringS(s24, r1Ring)],
-      at, far: id => toRing(bg, id)[0], ringB,
+      r1Ring,
+      to: id => [ringB(r1Ring, at(id))],
+      from: id => [ringB(at(id), r1Ring)],
+      at, far: id => toRing(rb, id)[0], ringB, rb,
     }
   })()
   // every other tanker (the first one bought among them) delivers to the Snigel petrol station: by the old Helsinki
-  // road (r0) and Kungsvägen (r1) round both Kungsporten roundabouts (kp) and in by r23 to the apron beside the
+  // road (r0) and Kungsvägen (r1) round the Kungsporten roundabout (kp) and in by r23 to the apron beside the
   // forecourt (SNIGEL_TANK), where it unloads and turns round (vehicles.js shuttle: unload; one at a time, zone to
   // zoneEnd), and home the same way. The rest take the E18 off the board to the north-east and come back on it
   const snigel = (() => {
@@ -254,8 +253,9 @@ export function buildRoads(L, scene) {
     const T = SNIGEL_TANK, toL = ([x, z]) => { const c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace); return [(x - sx) * c - (z - sz) * s, (x - sx) * s + (z - sz) * c] }
     // r23 comes in beside the canopy, level with the pumps: the tankers leave it a little short of its end, in their lane,
     // and go round the front of the canopy to the apron, clear of the pump islands and the posts (and back the same way)
-    const endL = toL(r23End), k = Math.min(.45, 7 / Math.hypot(r23Ring[0] - r23End[0], r23Ring[1] - r23End[1]))
-    const r23Off = [lerp(r23End[0], r23Ring[0], k), lerp(r23End[1], r23Ring[1], k)], offL = toL(r23Off)
+    // (7 along r23 from its end, or less on a short one)
+    const endL = toL(r23End), r23Line = toRing(kp.rb, 'r23'), r23Len = r23Line.reduce((l, p, i) => i ? l + Math.hypot(p[0] - r23Line[i - 1][0], p[1] - r23Line[i - 1][1]) : 0, 0)
+    const r23Off = (() => { let d = Math.min(7, r23Len * .45); for (let i = 1; i < r23Line.length; i++) { const a = r23Line[i - 1], b = r23Line[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l >= d) return [lerp(a[0], b[0], d / l), lerp(a[1], b[1], d / l)]; d -= l } return r23Line.at(-1) })(), offL = toL(r23Off)
     const dL = [endL[0] - offL[0], endL[1] - offL[1]], dn = Math.hypot(...dL) || 1, nL = [-dL[1] / dn * 1.3, dL[0] / dn * 1.3]
     const inL = [offL[0] + nL[0], offL[1] + nL[1]], outL = [offL[0] - nL[0], offL[1] - nL[1]]
     // (in along the front's far lane and down beside the forecourt to the lids; out forward round the loop on the lot to
@@ -319,13 +319,13 @@ export function buildRoads(L, scene) {
     // each line: [the way out from r0r4 (pieces), the way back to r0r4, the stops on each, flags]
     const LINES = [
       [[['r0', r0r4, r1Jn, 1.3], ...A1.pieces, ['r10', r1r10, edgeOf('r10'), 1.3]], [['r10', edgeOf('r10'), r1r10, 1.3], ...A2.pieces, ['r0', r1Jn, r0r4, 1.3]], [A1.at], [A2.at]],
-      [[['r0', r0r4, r0r9, 1.3], ['r9', r0r9, big('r9'), 1.3], ringB(big('r9'), big('ramp8')), ['ramp8', R.ramp8.A, R.ramp8.B, 0], ['e18', R.ramp8.B, sw, 4, RAMP_END]],
+      [[['r0', r0r4, r0r9, 1.3], ['r9', r0r9, R.ramp8.A, 1.3], ['ramp8', R.ramp8.A, R.ramp8.B, 0], ['e18', R.ramp8.B, sw, 4, RAMP_END]],
         [['e18', sw, R.ramp6.B, 4, null, RAMP_END], ['ramp6', R.ramp6.B, R.ramp6.A, 0], ['r9', R.ramp6.A, r0r9, 1.3], ['r0', r0r9, r0r4, 1.3]], [], [], e18],
       [[['r0', r0r4, r0r9, 1.3], ['r9', r0r9, big('r9'), 1.3], ringB(big('r9'), big('r6')), ['r6', big('r6'), edgeOf('r6'), 1.3]],
         [['r6', edgeOf('r6'), big('r6'), 1.3], ringB(big('r6'), big('r9')), ['r9', big('r9'), r0r9, 1.3], ['r0', r0r9, r0r4, 1.3]]],
       [[['r0', r0r4, r0r3, 1.3], ['r3', r0r3, edgeOf('r3'), 1.3]], [['r3', edgeOf('r3'), r0r3, 1.3], ['r0', r0r3, r0r4, 1.3]]],
       [[['r0', r0r4, r0r9, 1.3], ['r9', r0r9, R.ramp5.A, 1.3], ['ramp5', R.ramp5.A, R.ramp5.B, 0], ['e18', R.ramp5.B, ne, 4, RAMP_END]],
-        [['e18', ne, R.ramp7.B, 4, null, RAMP_END], ['ramp7', R.ramp7.B, R.ramp7.A, 0], ringB(big('ramp7'), big('r9')), ['r9', big('r9'), r0r9, 1.3], ['r0', r0r9, r0r4, 1.3]], [], [], e18],
+        [['e18', ne, R.ramp7.B, 4, null, RAMP_END], ['ramp7', R.ramp7.B, R.ramp7.A, 0], ['r9', R.ramp7.A, r0r9, 1.3], ['r0', r0r9, r0r4, 1.3]], [], [], e18],
       [[['r0', r0r4, r0r7, 1.3], ['r7', r0r7, edgeOf('r7'), 1.3]], [['r7', edgeOf('r7'), r0r7, 1.3], ['r0', r0r7, r0r4, 1.3]]],
       [[['r0', r0r4, edgeOf('r0'), 1.3]], [['r0', edgeOf('r0'), r0r4, 1.3]]],
       [[['r0', r0r4, r0r3, 1.3], ['r3', r0r3, r3r16, 1.3], ['r16', r3r16, r16r18, 1.3], ['r18', r16r18, edgeOf('r18'), 1.3]],
@@ -413,14 +413,14 @@ export function buildRoads(L, scene) {
   if (R.ramp1 && R.ramp3 && R.ramp6 && R.ramp8 && kp) {
     const r0r9 = meet(out.r0, out.r9), big = kp.at
     const onE18 = [...fromYard(r0r2), ['r2', r0r2, R.ramp1.A, 1.3], ['ramp1', R.ramp1.A, R.ramp1.B, 0], ['e18', R.ramp1.B, R.ramp6.B, 4, RAMP_END, RAMP_END], ['ramp6', R.ramp6.B, R.ramp6.A, 0]]
-    const offE18 = [['ramp8', R.ramp8.A, R.ramp8.B, 0], ['e18', R.ramp8.B, R.ramp3.B, 4, RAMP_END, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, r0r2, 1.3], ['r0', r0r2, gate, 1.3], yardIn]
+    const offE18 = [['r9', big('r9'), R.ramp8.A, 1.3], ['ramp8', R.ramp8.A, R.ramp8.B, 0], ['e18', R.ramp8.B, R.ramp3.B, 4, RAMP_END, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, r0r2, 1.3], ['r0', r0r2, gate, 1.3], yardIn]
     const way = (there, back) => Object.assign(route(there), { e18: true, hem: Object.assign(reversed(route(back)), { e18: true }) })
     routes.dumpers.borga = way(
       [...onE18, ['r9', R.ramp6.A, r0r9, 1.3], ['r0', r0r9, TIPS.borga[0], 1.3], tipWay('borga')],
-      [tipBack('borga'), ['r0', TIPS.borga[0], r0r9, 1.3], ['r9', r0r9, big('r9'), 1.3], kp.ringB(big('r9'), big('ramp8')), ...offE18])
+      [tipBack('borga'), ['r0', TIPS.borga[0], r0r9, 1.3], ['r9', r0r9, R.ramp8.A, 1.3], ...offE18.slice(1)])
     routes.dumpers.hindhar = way(
       [...onE18, ['r9', R.ramp6.A, big('r9'), 1.3], ...kp.from('r9'), ['r1', kp.r1Ring, r1r10, 1.3], ['r10', r1r10, TIPS.hindhar[0], 1.3], tipWay('hindhar')],
-      [tipBack('hindhar'), ['r10', TIPS.hindhar[0], r1r10, 1.3], ['r1', r1r10, kp.r1Ring, 1.3], ...kp.to('ramp8'), ...offE18])
+      [tipBack('hindhar'), ['r10', TIPS.hindhar[0], r1r10, 1.3], ['r1', r1r10, kp.r1Ring, 1.3], ...kp.to('r9'), ...offE18])
   } else {
     routes.dumpers.borga = route([...fromYard(TIPS.borga[0]), tipWay('borga')])
     routes.dumpers.hindhar = route([...fromYard(r1Jn), ['r1', r1Jn, r1r10, 1.3], ['r10', r1r10, TIPS.hindhar[0], 1.3], tipWay('hindhar')])
@@ -520,24 +520,16 @@ export function buildRoads(L, scene) {
     g.add(pile)
     return pile
   })
-  // the coffee break at Biltema: along Kungsvägen (r1) to the small Kungsporten roundabout, round it (anticlockwise
-  // seen from above, as the cars go: the angle falls) and out down Biltema's road (r13) into the lane in front of the
-  // bays, then nose in to one, facing the store (one path per bay, vehicles.dumpers; the bays are drawn in sites.js)
-  const small = L.roundabouts.find(rb => rb.arms.includes('r13'))
-  const r1End = toRing(small, 'r1').at(-1), r13Start = toRing(small, 'r13').at(-1), bilIn = out.r13.at(-1)
-  const ringArc = (rb, a, b) => {
-    const [cx, cz] = rb.at, ang = q => Math.atan2(q[1] - cz, q[0] - cx), aIn = ang(a), rl = (rb.ro + rb.ri) / 2
-    let span = (aIn - ang(b)) % (Math.PI * 2)
-    if (span < 0) span += Math.PI * 2
-    const n = Math.max(2, Math.ceil(span * rl / 1.2))
-    return Array.from({ length: n + 1 }, (_, i) => { const t = aIn - span * i / n; return [cx + Math.cos(t) * rl, cz + Math.sin(t) * rl] })
-  }
+  // the coffee break at Biltema: along Kungsvägen (r1) to the Kungsporten roundabout, round it (as the cars go) and out
+  // on the way in to Kungsporten's car park (r14), off that down Biltema's road (r13) into the lane in front of the bays,
+  // then nose in to one, facing the store (one path per bay, vehicles.dumpers; the bays are drawn in sites.js)
+  const r14r13 = meet(out.r14, out.r13), bilIn = out.r13.at(-1)
   const bilAt = (lx, lz) => { const [ox, oz] = SITES.biltema, a = SITES.biltemaA, c = Math.cos(a), s = Math.sin(a); return [ox + lx * c + lz * s, oz - lx * s + lz * c] }
   // (on the car park: at its top, the pad's height plus ROAD_UP, sites.js biltema)
   const bilY = L.height(...SITES.biltema) + ROAD_UP
   routes.coffee = Array.from({ length: 10 }, (_, i) => {
     const bx = -12.6 + i * 3.2, onLot = [...track(bilIn, bilAt(bx, 15)), ...track(bilAt(bx, 15), bilAt(bx, 7)).slice(1)].map(p => Object.assign(p, { y: bilY }))
-    return Object.assign(route([...toR1, ['r1', r1Jn, r1End, 1.3], ['r1', { pts: ringArc(small, r1End, r13Start) }, null, 0], ['r13', r13Start, bilIn, 1.3], ['lot', { pts: onLot }, null, 0]]), { coffee: true, rest: true })
+    return Object.assign(route([...toR1, ['r1', r1Jn, kp.r1Ring, 1.3], ...kp.to('r14'), ['r14', kp.at('r14'), r14r13, 1.3], ['r13', r14r13, bilIn, 1.3], ['lot', { pts: onLot }, null, 0]]), { coffee: true, rest: true })
   })
   // the gravel run to Hax: from the start of Mäntsälävägen (r6) up to the Hax road and along it into Hax
   const r6r12 = meet(out.r6, out.r12)

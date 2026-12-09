@@ -543,6 +543,23 @@ export function createRoadLayer(L, parent) {
         })
       }
       const wm = white.mesh(); if (wm) g.add(wm)
+      // a road here that comes and goes (hideable): while it is away, the edge line runs on across its mouth
+      for (const s of segs) {
+        const st = streetOf(s.id)
+        // (from where the corner before it leaves the road on one side to where the one after it meets the other: the
+        // other road's edge, straight across)
+        const cIn = sh.corners.find(c => c.to === s.id), cOut = sh.corners.find(c => c.from === s.id)
+        if (!hideable(st) || !cIn || !cOut || segs.length < 3) continue
+        const fill = painter(M.white), l = cIn.pts[0], r = cOut.pts[cOut.pts.length - 1], inset = .3
+        const dx = nd.x - (l[0] + r[0]) / 2, dz = nd.z - (l[1] + r[1]) / 2, d = Math.hypot(dx, dz) || 1
+        fill.through([l, r].map(([x, z, y]) => [x + dx / d * inset, z + dz / d * inset, y]), .16)
+        const fm = fill.mesh()
+        if (!fm) continue
+        fm.visible = hidden.has(st)
+        g.add(fm)
+        if (!ringFills.has(st)) ringFills.set(st, [])
+        ringFills.get(st).push(fm)
+      }
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li); lg.computeVertexNormals()
       const lm = new THREE.Mesh(lg, gravel ? M.lipGravel : M.lip); lm.receiveShadow = true; g.add(lm)
     }
