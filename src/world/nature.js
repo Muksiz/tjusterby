@@ -173,6 +173,8 @@ export function buildTrees(L, plan, scene) {
       im.setColorAt(i, _c.setHex(r.pick(pal[k])).offsetHSL(0, 0, r.range(-.03, .03)))
     })
     im.castShadow = im.receiveShadow = true
+    // (a new road clears the trees off its way: roadtool.js)
+    im.userData.trees = true
     scene.add(im)
     out.push(im)
   })
@@ -187,6 +189,7 @@ export function buildTrees(L, plan, scene) {
     trunk.setColorAt(i, _c.setHex(t.kind === 2 ? 0xe8e6de : t.kind === 1 ? 0x8a5a3a : 0x5b4330))
   })
   trunk.castShadow = true
+  trunk.userData.trees = true
   scene.add(trunk)
 
   // boulders along the shore and in the woods

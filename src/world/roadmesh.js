@@ -1,0 +1,671 @@
+// Drawing the road network (roadgraph.js, shaped by roadgeom.js): every segment and every node its own meshes, each
+// road type its own look (TYPES): gravel with ruts and potholes, a country road with white edge lines and a yellow
+// centre line, a four-lane avenue with kerbs, pavements and street lamps, the motorway with its median and guard rails,
+// a one-way ramp with arrows. A junction's asphalt, a roundabout's ring and a turning circle belong to their nodes.
+// The layer can rebuild what an edit touched (update), show and hide a street's meshes, and light up segments (the
+// road tool's highlight). Also the drawing helpers the railway shares (samplesOf, extrude, bridges, trimToBoard).
+import * as THREE from 'three'
+import { BOARD, rng, lerp, clamp, dLine } from './geo.js'
+import { part, merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
+import { TYPES, segsAt, lenOf, nearestOn } from './roadgraph.js'
+import { nodeShape, segShape } from './roadgeom.js'
+
+// ---------- shared helpers (the railway draws with them too) ----------
+// samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
+export function samplesOf(line, yAt) {
+  const out = []
+  let s = 0
+  for (let i = 0; i < line.length; i++) {
+    const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], p = line[i]
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1
+    if (i) s += Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1])
+    out.push({ x: p[0], z: p[1], y: p.y ?? yAt(p[0], p[1]), rx: -dz / l, rz: dx / l, s, edge: p.edge })
+  }
+  return out
+}
+// the road's surface between its rows
+function ribbon(S, rows, vRepeat) {
+  const pos = new Float32Array(S.length * 6), uv = new Float32Array(S.length * 4), idx = []
+  rows.forEach(([l, r], i) => {
+    pos.set(l, i * 6); pos.set(r, i * 6 + 3)
+    uv.set([0, S[i].s / vRepeat, 1, S[i].s / vRepeat], i * 4)
+    if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+  })
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+// Ranges of arc length [[s0, s1], ...]: what is left of `on` once [a, b] is taken out, and dashes over [a, b]
+const without = (on, a, b) => on.flatMap(([s0, s1]) => s1 <= a || s0 >= b ? [[s0, s1]] : [...(s0 < a ? [[s0, a]] : []), ...(s1 > b ? [[b, s1]] : [])])
+const dashes = (a, b, len, gap) => { const out = []; for (let s = Math.ceil(a / (len + gap)) * (len + gap); s < b; s += len + gap) out.push([s, Math.min(b, s + len)]); return out }
+// Painted lines, one mesh per material: quads lying on the road. A line runs along the rows `inset` in from the left
+// edge (side -1), the right edge (1) or on the middle (0), over the ranges given; or through given points.
+function painter(material) {
+  const pos = [], idx = []
+  const quadStrip = pts => {
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y, z, nx, nz, h] = pts[i], n = pos.length / 3
+      pos.push(x - nx * h, y + .015, z - nz * h, x + nx * h, y + .015, z + nz * h)
+      if (i) idx.push(n - 2, n - 1, n, n - 1, n + 1, n)
+    }
+  }
+  return {
+    along(S, rows, side, inset, wd, ranges) {
+      const at = i => {
+        const [l, r] = rows[i], ux = r[0] - l[0], uz = r[2] - l[2], w = Math.hypot(ux, uz) || 1, o = side < 0 ? inset : side > 0 ? w - inset : w / 2
+        return [l[0] + ux / w * o, lerp(l[1], r[1], o / w), l[2] + uz / w * o, ux / w, uz / w]
+      }
+      const point = s => {
+        let i = 0
+        while (i < S.length - 2 && S[i + 1].s < s) i++
+        const f = clamp((s - S[i].s) / ((S[i + 1].s - S[i].s) || 1), 0, 1), a = at(i), b = at(i + 1)
+        return [0, 1, 2, 3, 4].map(k => lerp(a[k], b[k], f))
+      }
+      for (const [s0, s1] of ranges) {
+        if (s1 - s0 < .05 || S.length < 2) continue
+        const pts = [point(s0)]
+        for (let i = 0; i < S.length; i++) if (S[i].s > s0 && S[i].s < s1) pts.push(at(i))
+        pts.push(point(s1))
+        quadStrip(pts.map(p => [...p.slice(0, 5), wd / 2]))
+      }
+    },
+    // a line through given points [x, z, y]
+    through(P, wd) {
+      quadStrip(P.map((p, i) => {
+        const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+        return [p[0], p[2], p[1], -(b[1] - a[1]) / d, (b[0] - a[0]) / d, wd / 2]
+      }))
+    },
+    mesh() {
+      if (!idx.length) return null
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+      g.setIndex(idx)
+      g.computeVertexNormals()
+      const m = new THREE.Mesh(g, material)
+      m.receiveShadow = true
+      return m
+    },
+  }
+}
+// sweep a cross-section profile [[offsetRight, dy], ...] along the samples (dyAt(p, o): more height at offset o)
+export function extrude(S, profile, vRepeat = 10, dyAt = null) {
+  const np = profile.length, ns = S.length
+  const pos = new Float32Array(ns * np * 3), uv = new Float32Array(ns * np * 2)
+  const pu = [0]
+  for (let k = 1; k < np; k++) pu.push(pu[k - 1] + Math.hypot(profile[k][0] - profile[k - 1][0], profile[k][1] - profile[k - 1][1]))
+  for (let i = 0; i < ns; i++) {
+    const p = S[i]
+    for (let k = 0; k < np; k++) {
+      const [o, dy] = profile[k], j = i * np + k
+      pos[j * 3] = p.x + p.rx * o; pos[j * 3 + 1] = p.y + dy + (dyAt ? dyAt(p, o) : 0); pos[j * 3 + 2] = p.z + p.rz * o
+      uv[j * 2] = pu[k] / pu[np - 1]; uv[j * 2 + 1] = p.s / vRepeat
+    }
+  }
+  const idx = []
+  for (let i = 0; i < ns - 1; i++) for (let k = 0; k < np - 1; k++) {
+    const a = i * np + k, b = a + 1, c = a + np, d = c + 1
+    idx.push(a, b, c, b, d, c)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  g.userData.perSample = (np - 1) * 6
+  return g
+}
+// runs of samples in [a, b) where ok(k) holds: [[from, to], ...] with `to` exclusive
+export function runsOf(a, b, ok) {
+  const out = []
+  for (let k = a; k < b; k++) { if (!ok(k)) continue; let j = k; while (j < b && ok(j)) j++; out.push([k, j]); k = j }
+  return out
+}
+// ploughed: roads and rail take no snow in winter (see winter.js)
+export const clear = m => { m.userData.noSnow = true; return m }
+
+// ---------- textures ----------
+// asphalt; the motorway's has its median and lane lines (plain: none)
+function roadTexture(kind, plain = false) {
+  const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const g = cv.getContext('2d'), r = rng(kind === 'e18' ? 2 : kind === 'gata' ? 4 : 3)
+  g.fillStyle = kind === 'e18' ? '#4d5054' : kind === 'gata' ? '#525456' : '#585a5c'; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(${r() < .5 ? '255,255,255' : '0,0,0'},${r.range(.03, .09)})`; g.fillRect(r() * W, r() * H, 2, 2) }
+  const line = (u, w, color, dash) => {
+    g.fillStyle = color
+    if (!dash) g.fillRect(u * W - w / 2, 0, w, H)
+    else for (let y = 0; y < H; y += dash * 2) g.fillRect(u * W - w / 2, y, w, dash)
+  }
+  if (kind === 'e18' && !plain) {
+    g.fillStyle = '#6d7a5a'; g.fillRect(W * .47, 0, W * .06, H)
+    line(.25, 2.5, '#f4f4ee', 64); line(.75, 2.5, '#f4f4ee', 64)
+    line(.455, 2.5, '#f4f4ee'); line(.545, 2.5, '#f4f4ee')
+    g.fillStyle = '#c9cdcf'; g.fillRect(W * .495, 0, W * .01, H)
+  }
+  const t = new THREE.CanvasTexture(cv)
+  t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  return t
+}
+// a gravel road: packed gravel, loose stones, two worn wheel tracks and muddy potholes
+function gravelTexture() {
+  const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const g = cv.getContext('2d'), r = rng(44)
+  g.fillStyle = '#9c8a6a'; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 2600; i++) { g.fillStyle = r.pick(['#8a7a5c', '#a99878', '#b3a487', '#7c6d52', '#c2b597']); g.fillRect(r() * W, r() * H, r.range(1, 3.5), r.range(1, 3.5)) }
+  for (const u of [.3, .7]) { g.fillStyle = 'rgba(92,78,56,.35)'; g.fillRect(u * W - 9, 0, 18, H) }
+  for (let i = 0; i < 9; i++) {
+    const x = r.range(.15, .85) * W, y = r() * H, rx = r.range(6, 14), ry = r.range(8, 20)
+    g.fillStyle = 'rgba(205,190,160,.5)'; g.beginPath(); g.ellipse(x, y, rx + 3, ry + 3, 0, 0, Math.PI * 2); g.fill()
+    g.fillStyle = 'rgba(70,58,42,.85)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill()
+    g.fillStyle = 'rgba(120,130,135,.45)'; g.beginPath(); g.ellipse(x - rx * .2, y - ry * .2, rx * .5, ry * .45, 0, 0, Math.PI * 2); g.fill()
+  }
+  const t = new THREE.CanvasTexture(cv)
+  t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  return t
+}
+// how far a gravel road rises (humps) or sinks (potholes) at arc length s, offset o from the middle
+export function haxBump(s, o) {
+  const hump = .16 * Math.sin(s * .9 + Math.sin(s * .23) * 2) * Math.sin(s * .37 + 1.3) + .06 * Math.sin(s * 2.3 + o * 1.7)
+  const k = Math.round(s / 7), c = k * 7 + Math.sin(k * 12.9898) * 2.2, side = Math.sin(k * 78.233) > 0 ? 1.2 : -1.2
+  const d = Math.hypot((s - c) / 1.3, (o - side) / .9)
+  return hump - (d < 1 ? .24 * (1 - d * d) : 0)
+}
+
+// ---------- materials (shared: one of each, so lot clipping and snow apply once) ----------
+let MATS = null
+function mats() {
+  if (MATS) return MATS
+  const asphalt = kind => clear(new THREE.MeshStandardMaterial({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
+  const lip = color => { const m = new THREE.MeshStandardMaterial({ color, roughness: .95, side: THREE.DoubleSide }); m.userData.noSnow = true; return m }
+  const paint = color => clear(new THREE.MeshStandardMaterial({ color, roughness: .75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
+  MATS = {
+    surface: { vag: asphalt('road'), ramp: asphalt('road'), gata: asphalt('gata'), motorvag: asphalt('e18') },
+    gravel: clear(new THREE.MeshStandardMaterial({ map: gravelTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    // a junction's own asphalt: under the roads that meet there
+    node: clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
+    ringTop: clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    lip: lip(0x585a5c), lipE18: lip(0x4d5054), lipGravel: lip(0x8a7a5c),
+    white: paint(0xefefe6), yellow: paint(0xe9c444),
+    ringPaint: clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })),
+    turnPaint: clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })),
+    bridge: new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide }),
+    rail: new THREE.MeshStandardMaterial({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide }),
+    post: new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: .5, roughness: .4 }),
+    kerb: clear(new THREE.MeshStandardMaterial({ color: 0xb4b1a8, roughness: .9 })),
+    stone: new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }),
+    arrow: new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .8, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }),
+    island: new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: .9 }),
+    grass: new THREE.MeshStandardMaterial({ color: 0x7fae55, roughness: 1 }),
+  }
+  // (a roundabout's own: the roads under it are clipped away inside it, kit.js clipRing)
+  MATS.ringTop.userData.noLotClip = true
+  MATS.ringPaint.userData.noLotClip = true
+  return MATS
+}
+export const bridgeMaterial = () => mats().bridge
+
+// ---------- bridges ----------
+// the streets other than street `own` (L.roads) near (x, z): [street, distance off its middle, its height there]
+function nearRoads(L, x, z, own, reach) {
+  const out = []
+  for (const r of L.roads) {
+    if (r.id === own) continue
+    let bd = Infinity, bp = null
+    for (const p of r.line) { if (Math.abs(p[0] - x) > reach + r.w / 2) continue; const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; bp = p } }
+    if (bp && bd < reach + r.w / 2) out.push([r, bd, bp.y])
+  }
+  return out
+}
+// does (x, z) lie beside one of the motorway's ramps?
+const nearRamp = (L, x, z) => L.roads.some(r => r.kind === 'ramp' && r.line.some(p => Math.abs(p[0] - x) < 9 && Math.hypot(p[0] - x, p[1] - z) < 9))
+// would a pier at sample p (as wide as the road) stand on the railway, or on another road that runs underneath?
+function pierInTheWay(L, p, half, own) {
+  return [-1, 0, 1].some(k => {
+    const x = p.x + p.rx * half * .8 * k, z = p.z + p.rz * half * .8 * k
+    return L.railD(x, z) < 6.5 || (own != null && nearRoads(L, x, z, own, 2.5).some(([r, , y]) => y < p.y - 1.3))
+  })
+}
+// does another street run within `reach` of (x, z) at about height y, so it joins this one there?
+const joins = (L, x, z, y, own, reach) => nearRoads(L, x, z, own, reach).some(([, , ry]) => Math.abs(ry - y) < 1.5)
+
+// Deck, parapets and piers wherever the line runs above the ground. own: the street the road is on (none for the
+// railway), so its piers keep off the other roads and the rail, and its parapets open where another road joins it
+export function bridges(L, S, half, group, own = null) {
+  const M = mats()
+  const up = S.map(p => p.y - L.height(p.x, p.z) > 1.4)
+  let i = 0
+  while (i < S.length) {
+    if (!up[i]) { i++; continue }
+    let j = i
+    while (j < S.length && up[j]) j++
+    const inJunction = k => own != null && joins(L, S[k].x, S[k].z, S[k].y, own, half)
+    let a = i, b = j
+    while (a > 0 && i - a < 3 && !inJunction(a - 1)) a--
+    while (b < S.length && b - j < 3 && !inJunction(b)) b++
+    const run = S.slice(a, b)
+    if (run.length > 2) {
+      const slab = new THREE.Mesh(extrude(run, [[half + .6, -.15], [half + .6, -1.3], [-half - .6, -1.3], [-half - .6, -.15], [half + .6, -.15]]), M.bridge)
+      slab.castShadow = slab.receiveShadow = true
+      group.add(slab)
+      for (const side of [1, -1]) {
+        const o = side * (half + .4)
+        const at = p => [p.x + p.rx * o, p.z + p.rz * o]
+        const open = run.map(p => own != null && (joins(L, ...at(p), p.y, own, 1) || (own === 'e18' && nearRamp(L, ...at(p))) || (String(own).startsWith('ramp') && dLine(...at(p), L.e18Line) < 9)))
+        for (const [k, jj] of runsOf(0, run.length, k => !open[k])) {
+          if (jj - k < 2) continue
+          const wall = new THREE.Mesh(extrude(run.slice(k, jj), [[o + .2, 1.1], [o + .2, -.15], [o - .2, -.15], [o - .2, 1.1], [o + .2, 1.1]]), M.bridge)
+          wall.castShadow = wall.receiveShadow = true
+          group.add(wall)
+        }
+      }
+      const over = own != null && L.map.roadOver?.some(o => o.id === own)
+      const piers = []
+      for (let k = 0; k < run.length; k += 8) {
+        const p = run[k], g = L.height(p.x, p.z), hgt = p.y - 1.3 - g
+        if (hgt < 2 || pierInTheWay(L, p, half, own) || over) continue
+        piers.push({ x: p.x, y: g - 1, z: p.z, ry: Math.atan2(p.rx, p.rz), sx: 1.6, sy: hgt + 1, sz: half * 2 * .8 })
+      }
+      if (own == null && piers.length > 2 && L.map.railEndPiers?.some(([x, z]) => run.some(p => Math.hypot(p.x - x, p.z - z) < 8))) piers.splice(1, piers.length - 2)
+      if (piers.length) group.add(instanced(box(1, 1, 1), M.bridge, piers))
+      // at each end the outermost pier carried back under the deck to where it meets the ground: an abutment
+      if (piers.length || over) {
+        const idxOf = q => run.findIndex(p => p.x === q.x && p.z === q.z)
+        const w = half * .8
+        let k0 = piers.length ? idxOf(piers[0]) : -1, k1 = piers.length ? idxOf(piers[piers.length - 1]) : -1
+        const free = p => !pierInTheWay(L, p, half, own) && !(own == null && L.roadD(p.x, p.z) < 2) && !L.isWater(p.x, p.z) && L.riverD(p.x, p.z) > 6
+        if (!piers.length) {
+          let aa = 0; while (aa + 1 < run.length && free(run[aa + 1])) aa++
+          let bb = run.length - 1; while (bb - 1 > aa && free(run[bb - 1])) bb--
+          k0 = aa > 0 ? aa : -1; k1 = bb < run.length - 1 ? bb : -1
+          if (k0 >= 0 && k1 >= 0) {
+            const d = Math.min(run[k0].s - run[0].s, run.at(-1).s - run[k1].s)
+            while (k0 > 0 && run[k0].s - run[0].s > d + .01) k0--
+            while (k1 < run.length - 1 && run.at(-1).s - run[k1].s > d + .01) k1++
+          }
+        }
+        for (const [from, to, step] of [[k0, 0, -1], [k1, run.length - 1, 1]]) {
+          if (from < 0) continue
+          const seg = [run[from]]
+          for (let k = from + step; step < 0 ? k >= to : k <= to; k += step) {
+            if (!free(run[k])) break
+            seg.push(run[k])
+            if (run[k].y - 1.3 - L.height(run[k].x, run[k].z) < .05) break
+          }
+          if (seg.length < 2) continue
+          if (step < 0) seg.reverse()
+          const ab = new THREE.Mesh(extrude(seg, [[w, -1.3], [w - .001, -1.3], [-w + .001, -1.3], [-w, -1.3], [w, -1.3]], 10,
+            (p, o) => Math.abs(o) < w - .0005 ? L.height(p.x, p.z) - 1 - (p.y - 1.3) : 0), M.bridge)
+          ab.castShadow = ab.receiveShadow = true
+          group.add(ab)
+          for (const p of [seg[0], seg[seg.length - 1]]) {
+            const top = p.y - 1.3, bot = L.height(p.x, p.z) - 1, at = o => [p.x + p.rx * o, p.z + p.rz * o]
+            const v = [[...at(w), top], [...at(-w), top], [...at(-w), bot], [...at(w), bot]].map(([x, z, y]) => [x, y, z])
+            const g = new THREE.BufferGeometry()
+            g.setAttribute('position', new THREE.Float32BufferAttribute(v.flat(), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals()
+            const cap = new THREE.Mesh(g, M.bridge); cap.castShadow = cap.receiveShadow = true
+            group.add(cap)
+          }
+        }
+      }
+    }
+    i = j
+  }
+}
+
+// Cut what a group holds flush with the board's edge: each triangle that crosses it is clipped against the edge (every
+// attribute carried along), and those wholly outside go. Only meshes drawn in the world's own frame.
+const _zero = new THREE.Vector3()
+export function trimToBoard(group) {
+  const { x0, x1, z0, z1 } = BOARD
+  const planes = [[0, 1, -x0], [0, -1, x1], [2, 1, -z0], [2, -1, z1]]
+  for (const m of group.children) {
+    if (!m.isMesh || m.isInstancedMesh || !m.position.equals(_zero) || m.rotation.x || m.rotation.y || m.rotation.z || m.scale.x !== 1) continue
+    const pos = m.geometry.attributes.position
+    if (!pos) continue
+    let any = false
+    for (let i = 0; i < pos.count && !any; i++) any = pos.getX(i) < x0 || pos.getX(i) > x1 || pos.getZ(i) < z0 || pos.getZ(i) > z1
+    if (!any) continue
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, names = Object.keys(g.attributes), A = names.map(n => g.attributes[n])
+    const out = names.map(() => [])
+    const vert = i => A.map(a => Array.from({ length: a.itemSize }, (_, c) => a.array[i * a.itemSize + c]))
+    const mix = (a, b, f) => a.map((v, k) => v.map((x, c) => x + (b[k][c] - x) * f))
+    for (let t = 0; t < g.attributes.position.count; t += 3) {
+      let poly = [vert(t), vert(t + 1), vert(t + 2)]
+      for (const [ax, sg, off] of planes) {
+        const d = v => sg * v[0][ax] + off, next = []
+        for (let k = 0; k < poly.length; k++) {
+          const a = poly[k], b = poly[(k + 1) % poly.length], da = d(a), db = d(b)
+          if (da >= 0) next.push(a)
+          if ((da >= 0) !== (db >= 0)) next.push(mix(a, b, da / (da - db)))
+        }
+        poly = next
+        if (poly.length < 3) break
+      }
+      for (let k = 1; k + 1 < poly.length; k++) for (const v of [poly[0], poly[k], poly[k + 1]]) v.forEach((vals, n) => out[n].push(...vals))
+    }
+    const geo = new THREE.BufferGeometry()
+    names.forEach((n, k) => geo.setAttribute(n, new THREE.Float32BufferAttribute(out[k], A[k].itemSize)))
+    geo.computeBoundingSphere()
+    if (m.geometry !== geo) m.geometry.dispose()
+    m.geometry = geo
+  }
+}
+
+// ---------- the layer ----------
+// L: the land (L.net.N the network, L.net.shapes its nodes' shapes, L.roads its streets); parent: the group to draw in
+export function createRoadLayer(L, parent) {
+  const M = mats(), group = new THREE.Group()
+  parent.add(group)
+  const segMeshes = new Map(), nodeMeshes = new Map(), hidden = new Set(), ringFills = new Map()
+  const N = () => L.net.N
+  const streetOf = sid => L.roads.find(r => r.segs?.includes(sid))?.id ?? N().segs[sid]?.street
+
+  // ----- a segment -----
+  function drawSeg(sid) {
+    const seg = N().segs[sid], T = TYPES[seg.type], h = T.w / 2, g = new THREE.Group()
+    g.userData.seg = sid
+    const shape = segShape(N(), sid, L.net.shapes)
+    let S = shape.S
+    if (S.length < 2) return g
+    // an end at the board's edge runs straight on past it, level; trimToBoard cuts it flush with the edge
+    const past = (p, q) => {
+      if (Math.min(p.x - BOARD.x0, BOARD.x1 - p.x, p.z - BOARD.z0, BOARD.z1 - p.z) > 3) return null
+      const d = Math.hypot(p.x - q.x, p.z - q.z) || 1, k = (T.w + 4) / d, x = p.x + (p.x - q.x) * k, z = p.z + (p.z - q.z) * k
+      return { ...p, x, z, row: [[x - p.rx * h, p.y, z - p.rz * h], [x + p.rx * h, p.y, z + p.rz * h]] }
+    }
+    if (N().nodes[seg.a]?.kind === 'edge') { const e = past(S[0], S[1]); if (e) { S = [e, ...S]; let s = 0; S = S.map((p, i) => (i && (s += Math.hypot(p.x - S[i - 1].x, p.z - S[i - 1].z)), { ...p, s })) } }
+    if (N().nodes[seg.b]?.kind === 'edge') { const e = past(S[S.length - 1], S[S.length - 2]); if (e) S = [...S, { ...e, s: S[S.length - 1].s + Math.hypot(e.x - S[S.length - 1].x, e.z - S[S.length - 1].z) }] }
+    const rows = S.map(p => p.row), len = S[S.length - 1].s, own = streetOf(sid)
+    // the surface
+    if (seg.type === 'grus') {
+      // finely sampled, so the humps and potholes show; a crown in the middle and two sunken wheel tracks
+      const F = []
+      for (let i = 0; i < S.length; i++) {
+        if (i) { const q = S[i - 1], p = S[i], n = Math.ceil(Math.hypot(p.x - q.x, p.z - q.z) / .5); for (let k = 1; k < n; k++) { const t = k / n; F.push({ x: lerp(q.x, p.x, t), z: lerp(q.z, p.z, t), y: lerp(q.y, p.y, t), rx: lerp(q.rx, p.rx, t), rz: lerp(q.rz, p.rz, t), s: lerp(q.s, p.s, t) }) } }
+        F.push(S[i])
+      }
+      const prof = [[-h - .4, -.14], [-h, .02], [-1.75, -.06], [-.75, -.06], [-.3, .05], [0, .07], [.3, .05], [.75, -.06], [1.75, -.06], [h, .02], [h + .4, -.14]].map(([o, dy]) => [clamp(o, -h - .4, h + .4), dy])
+      const dyOf = new Map(prof.map(([o, dy]) => [o, dy]))
+      const gnd = (x, z) => Math.max(...[[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]].map(([u, v]) => Math.max(L.height(x + u, z + v), L.groundY ? L.groundY(x + u, z + v) : -Infinity)))
+      const bumpy = new THREE.Mesh(extrude(F, prof, 24, (p, o) => {
+        const dy = dyOf.get(o), y = p.y + dy + haxBump(p.s, o) + .06, x = p.x + p.rx * o, z = p.z + p.rz * o
+        return Math.max(y, gnd(x, z) + (Math.abs(o) > h ? .04 : .16)) - p.y - dy
+      }), M.gravel)
+      bumpy.receiveShadow = bumpy.castShadow = true
+      g.add(bumpy)
+      const rs = rng(45 + sid.length * 7 + sid.charCodeAt(sid.length - 1)), stones = []
+      for (const p of F) if (rs() < .22) {
+        const o = rs.pick([-h - .2, -h + .3, 0, h - .3, h + .2]) + rs.range(-.3, .3), sz = rs.range(.18, .42)
+        stones.push({ x: p.x + p.rx * o, y: p.y + haxBump(p.s, o) + .05, z: p.z + p.rz * o, sx: sz, sy: sz * .6, sz: sz * rs.range(.8, 1.3), ry: rs() * 3, color: rs.pick([0x8f8a82, 0x77726b, 0xa7a196, 0x6b655d]) })
+      }
+      if (stones.length) g.add(instanced(new THREE.DodecahedronGeometry(.6, 0), M.stone, stones))
+    } else {
+      const m = new THREE.Mesh(ribbon(S, rows, T.kind === 'e18' ? 40 : 24), M.surface[seg.type] ?? M.surface.vag)
+      m.receiveShadow = true
+      g.add(m)
+    }
+    if (T.kind !== 'ramp') bridges(L, S, h, g, own)
+    // the painted lines, broken where the map says (beside a merge lane)
+    const edge = { [-1]: [[0, len]], 1: [[0, len]] }, dashed = { [-1]: [], 1: [] }
+    const sOf = ([x, z]) => { let bs = 0, bd = 1e18; for (let i = 0; i < S.length - 1; i++) { const a = S[i], b = S[i + 1], dx = b.x - a.x, dz = b.z - a.z, ll = dx * dx + dz * dz, u = ll ? clamp(((x - a.x) * dx + (z - a.z) * dz) / ll, 0, 1) : 0, d = (x - a.x - u * dx) ** 2 + (z - a.z - u * dz) ** 2; if (d < bd) { bd = d; bs = lerp(a.s, b.s, u) } } return { s: bs, d: Math.sqrt(bd) } }
+    for (const b of N().marks ?? []) {
+      if (b.street !== seg.street) continue
+      const A = sOf(b.from), B = sOf(b.to)
+      if (A.d > T.w * 1.5 && B.d > T.w * 1.5) continue
+      const a = Math.min(A.s, B.s), c = Math.max(A.s, B.s)
+      if (c - a < .1) continue
+      const k = S.reduce((bi, p, i) => Math.hypot(p.x - b.ref[0], p.z - b.ref[1]) < Math.hypot(S[bi].x - b.ref[0], S[bi].z - b.ref[1]) ? i : bi, 0)
+      const side = (b.ref[0] - S[k].x) * S[k].rx + (b.ref[1] - S[k].z) * S[k].rz > 0 ? 1 : -1
+      edge[side] = without(edge[side], a, c)
+      if (b.what === 'dash') dashed[side].push(...dashes(a, c, 1.5, 1.5))
+    }
+    // a skirt down each edge, the asphalt's colour, into the ground (only down to a bridge deck's underside on a bridge;
+    // none where the edge is open onto other asphalt, a merge lane's inner edge, and it lies on the ground)
+    for (const side of [0, 1]) {
+      const sg = side ? 1 : -1, lined = [...edge[sg], ...dashed[sg]], has = s => lined.some(([a, c]) => s >= a - .6 && s <= c + .6)
+      const lp = [], idx = []
+      rows.forEach((row, i) => {
+        const [x, y, z] = row[side], hh = L.height(x, z), up = y - hh
+        const bot = up > 1.4 ? y - 1.3 : !has(S[i].s) && up < .5 ? y - .02 : Math.min(y - .45, hh - .4)
+        lp.push(x, y - .02, z, x, bot, z)
+        if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+      })
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); geo.setIndex(idx); geo.computeVertexNormals()
+      const sk = new THREE.Mesh(geo, T.kind === 'e18' ? M.lipE18 : seg.type === 'grus' ? M.lipGravel : M.lip); sk.receiveShadow = true
+      g.add(sk)
+    }
+    // the lines of each type
+    const white = painter(M.white), yellow = painter(M.yellow)
+    if (seg.type === 'vag' || seg.type === 'ramp') {
+      for (const sg of [-1, 1]) white.along(S, rows, sg, .3, .16, [...edge[sg], ...dashed[sg]])
+      if (seg.type === 'vag') yellow.along(S, rows, 0, 0, .16, dashes(0, len, 2.25, 2.25))
+    } else if (seg.type === 'motorvag') {
+      for (const sg of [-1, 1]) white.along(S, rows, sg, .44, .26, [...edge[sg], ...dashed[sg]])
+    } else if (seg.type === 'gata') {
+      // pavements each side (PAVE wide), the carriageway's edge lines, two lanes each way and a double yellow middle
+      const PAVE = 1.1, cw = h - PAVE
+      for (const sg of [-1, 1]) {
+        white.along(S, rows, sg, PAVE + .25, .16, [[0, len]])
+        white.along(S, rows, sg, PAVE + cw / 2, .14, dashes(0, len, 3, 3))
+        yellow.along(S, rows, sg, h - .16, .12, [[0, len]])
+      }
+      for (const sg of [-1, 1]) {
+        const o0 = sg * h, o1 = sg * (h - PAVE)
+        const kerb = new THREE.Mesh(extrude(S, sg > 0 ? [[o1, 0], [o1, .16], [o0, .16], [o0, 0]] : [[o0, 0], [o0, .16], [o1, .16], [o1, 0]], 10), M.kerb)
+        kerb.receiveShadow = kerb.castShadow = true
+        g.add(kerb)
+      }
+      // street lamps along the pavements, every 18 units, the two sides in turn
+      const poles = [], heads = []
+      for (let s = 6, k = 0; s < len - 3; s += 9, k++) {
+        const i = S.findIndex(p => p.s >= s), p = S[Math.max(0, i)], sg = k % 2 ? 1 : -1, o = sg * (h - .45)
+        if (!p || p.y - L.height(p.x, p.z) > 1.4) continue
+        const x = p.x + p.rx * o, z = p.z + p.rz * o
+        poles.push({ x, y: p.y + 2.4, z, sx: .14, sy: 4.8, sz: .14 })
+        heads.push({ x: x - p.rx * sg * .9, y: p.y + 4.8, z: z - p.rz * sg * .9, sx: .5, sy: .18, sz: .5 })
+      }
+      if (poles.length) g.add(instanced(cyl(1, 1, 1, 6), M.post, poles), instanced(box(1, 1, 1), MAT.lamp, heads, { shadow: false }))
+    }
+    if (seg.type === 'ramp') {
+      // arrows the way it goes (dir: 1 the way it runs, -1 against)
+      const sh = new THREE.Shape([[-1.7, -.22], [.3, -.22], [.3, -.7], [1.7, 0], [.3, .7], [.3, .22], [-1.7, .22]].map(([a, b]) => new THREE.Vector2(a, b)))
+      const arrow = new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), d = seg.dir ?? 1
+      for (const f of [.3, .62]) {
+        const k = S.findIndex(p => p.s >= f * len), p = S[clamp(k, 1, S.length - 2)], a = S[clamp(k, 1, S.length - 2) - 1], b = S[clamp(k, 1, S.length - 2) + 1]
+        const m = new THREE.Mesh(arrow, M.arrow)
+        m.position.set(p.x, p.y + .03, p.z)
+        m.rotation.y = -Math.atan2((b.z - a.z) * d, (b.x - a.x) * d)
+        m.receiveShadow = true
+        g.add(m)
+      }
+    }
+    for (const p of [white, yellow]) { const m = p.mesh(); if (m) g.add(m) }
+    // guard rails along the motorway, open where a road or a ramp joins it
+    if (T.kind === 'e18') {
+      const posts = []
+      for (const sg of [-1, 1]) {
+        const o = sg * (h + .5)
+        const open = S.map(p => joins(L, p.x + p.rx * o, p.z + p.rz * o, p.y, own, 1.5) || nearRamp(L, p.x + p.rx * o, p.z + p.rz * o))
+        for (let k = 0; k < S.length; k += 3) {
+          const p = S[k], x = p.x + p.rx * o, z = p.z + p.rz * o
+          if (!open[k] && x > BOARD.x0 + .2 && x < BOARD.x1 - .2 && z > BOARD.z0 + .2 && z < BOARD.z1 - .2) posts.push({ x, y: p.y - .3, z, sx: .2, sy: 1.3, sz: .2 })
+        }
+        for (const [k, j] of runsOf(0, S.length, k => !open[k])) if (j - k > 1) g.add(new THREE.Mesh(extrude(S.slice(k, j), [[sg * (h + .45), .7], [sg * (h + .45), 1.05]], 10), M.rail))
+      }
+      if (posts.length) g.add(instanced(box(1, 1, 1), M.post, posts, { shadow: false }))
+    }
+    trimToBoard(g)
+    return g
+  }
+
+  // ----- a node -----
+  function drawNode(nid) {
+    const nd = N().nodes[nid], g = new THREE.Group(), sh = L.net.shapes[nid]
+    g.userData.node = nid
+    if (!nd || !sh) return g
+    if (nd.kind === 'ring') drawRing(nd, g)
+    else if (nd.kind === 'turn') drawTurn(nd, g)
+    else if (sh.outline) {
+      const segs = segsAt(N(), nid), gravel = segs.every(s => s.type === 'grus')
+      // the asphalt: a fan from the middle round the outline, every triangle facing up
+      const O = sh.outline, pos = [nd.x, sh.y - .02, nd.z], uv = [nd.x / 5, nd.z / 24], idx = []
+      for (const [x, z, y] of O) { pos.push(x, y - .02, z); uv.push(x / 5, z / 24) }
+      for (let i = 0; i < O.length; i++) {
+        const a = 1 + i, b = 1 + (i + 1) % O.length, [ax, az] = O[i], [bx, bz] = O[(i + 1) % O.length]
+        // (facing up: anticlockwise seen from above, with z down the screen that is a negative cross product)
+        idx.push(...((ax - nd.x) * (bz - nd.z) - (az - nd.z) * (bx - nd.x) > 0 ? [0, b, a] : [0, a, b]))
+      }
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+      geo.setIndex(idx)
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
+      const m = new THREE.Mesh(geo, gravel ? M.gravel : M.node); m.receiveShadow = true
+      g.add(m)
+      // the edge lines round its corners, and the asphalt's lip down into the ground round them
+      const white = painter(M.white), lp = [], li = []
+      for (const c of sh.corners) {
+        const types = [c.from, c.to].map(id => N().segs[id]?.type)
+        const inset = types.includes('motorvag') ? .44 : types.includes('gata') ? 1.35 : .3
+        if (!types.includes('grus')) {
+          // in from the edge towards the middle
+          const P = c.pts.map(([x, z, y]) => { const dx = nd.x - x, dz = nd.z - z, d = Math.hypot(dx, dz) || 1; return [x + dx / d * inset, z + dz / d * inset, y] })
+          white.through(P, .16)
+        }
+        const o = lp.length / 3
+        c.pts.forEach(([x, z, y], k) => {
+          lp.push(x, y - .03, z, x, Math.min(y - .45, L.height(x, z) - .1), z)
+          if (k) { const a = o + (k - 1) * 2; li.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+        })
+      }
+      const wm = white.mesh(); if (wm) g.add(wm)
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li); lg.computeVertexNormals()
+      const lm = new THREE.Mesh(lg, gravel ? M.lipGravel : M.lip); lm.receiveShadow = true; g.add(lm)
+    }
+    trimToBoard(g)
+    return g
+  }
+  // a roundabout: a ring of asphalt over the roads' ends, a dashed give-way line where each comes in (filled where a
+  // road is away, showRoad), a solid line round the island, and the island, kerbed and grassed with a few shrubs
+  function drawRing(nd, g) {
+    const { ro, ri } = nd.ring, cx = nd.x, cz = nd.z, y0 = nd.y
+    const ring = (r0, r1, dy, mat, seg = 72) => {
+      const geo = new THREE.RingGeometry(r0, r1, seg, 1).rotateX(-Math.PI / 2), pos = geo.attributes.position
+      for (let i = 0; i < pos.count; i++) pos.setXYZ(i, cx + pos.getX(i), y0 + dy, cz + pos.getZ(i))
+      geo.computeVertexNormals()
+      const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m); return m
+    }
+    ring(ri - .2, ro, .02, M.ringTop)
+    if (!nd.clipped) { clipRing(cx, cz, ro, y0); nd.clipped = true }
+    const rl = new THREE.Mesh(new THREE.CylinderGeometry(ro, ro, 1.2, 72, 1, true), M.lip)
+    rl.position.set(cx, y0 - .62, cz); rl.receiveShadow = true; g.add(rl)
+    ring(ri + .35, ri + .55, .03, M.ringPaint)
+    const outer = ro - .45, dash = [], fills = {}
+    // the segment that comes in at angle a round the ring, if one does
+    const arms = segsAt(N(), nd.id)
+    const inArm = a => arms.find(seg => seg.pts.some(([x, z]) => Math.abs(Math.hypot(x - cx, z - cz) - ro) < 2.5 && Math.abs(Math.atan2(Math.sin(Math.atan2(z - cz, x - cx) - a), Math.cos(Math.atan2(z - cz, x - cx) - a))) < 3.2 / ro))
+    for (let k = 0; k < 96; k++) {
+      const a0 = k / 96 * Math.PI * 2, a1 = (k + 1) / 96 * Math.PI * 2, am = (a0 + a1) / 2, arm = inArm(-am), st = arm && streetOf(arm.id)
+      if (arm && k % 2 && !hideable(st)) continue
+      const geo = new THREE.RingGeometry(outer - .1, outer + .1, 2, 1, a0, a1 - a0).rotateX(-Math.PI / 2), pos = geo.attributes.position
+      for (let i = 0; i < pos.count; i++) pos.setXYZ(i, cx + pos.getX(i), y0 + .03, cz + pos.getZ(i))
+      if (arm && k % 2) (fills[st] ??= []).push(geo); else dash.push(geo)
+    }
+    if (dash.length) g.add(new THREE.Mesh(merge(dash.map(q => q.toNonIndexed())), M.ringPaint))
+    for (const [st, gs] of Object.entries(fills)) {
+      const m = new THREE.Mesh(merge(gs.map(q => q.toNonIndexed())), M.ringPaint)
+      m.visible = hidden.has(st)
+      g.add(m)
+      if (!ringFills.has(st)) ringFills.set(st, [])
+      ringFills.get(st).push(m)
+    }
+    const kerb = new THREE.Mesh(new THREE.CylinderGeometry(ri - .2, ri - .1, .45, 48), M.island)
+    kerb.position.set(cx, y0 + .2, cz); kerb.castShadow = kerb.receiveShadow = true; g.add(kerb)
+    const grass = new THREE.Mesh(new THREE.CylinderGeometry(ri - .45, ri - .45, .5, 48), M.grass)
+    grass.position.set(cx, y0 + .24, cz); grass.receiveShadow = true; g.add(grass)
+    const rs = rng(77), shrubs = []
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + rs() * .4, d = k ? rs.range(1.3, ri - 1.2) : 0, sz = k ? rs.range(.6, 1) : 1.4; shrubs.push({ x: cx + Math.cos(a) * d, y: y0 + .45 + sz * .4, z: cz + Math.sin(a) * d, s: sz, color: rs.pick([0x3f7a3a, 0x4f8a43, 0x5c9a4a, 0xc7a23b]) }) }
+    g.add(instanced(new THREE.IcosahedronGeometry(1, 0), M.stone, shrubs))
+  }
+  // a turning circle at a dead end: a round of asphalt the road runs into, a white line round its edge (open where the
+  // road comes in) and the asphalt's lip down into the ground
+  function drawTurn(nd, g) {
+    const { r, at: [cx, cz], dir } = nd.turn, y = nd.y
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), M.ringTop)
+    disc.position.set(cx, y, cz); disc.receiveShadow = true; g.add(disc)
+    const lip = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1.2, 48, 1, true), M.lip)
+    lip.position.set(cx, y - .62, cz); lip.receiveShadow = true; g.add(lip)
+    const back = Math.atan2(-dir[1], -dir[0]), open = Math.asin(Math.min(1, 2.9 / (r - .3))), pos = [], R0 = r - .38, R1 = r - .22
+    for (let k = 0; k < 64; k++) {
+      const a0 = k / 64 * Math.PI * 2, a1 = (k + 1) / 64 * Math.PI * 2, am = (a0 + a1) / 2
+      if (Math.abs(Math.atan2(Math.sin(am - back), Math.cos(am - back))) < open) continue
+      const P = (a, rr) => [cx + Math.cos(a) * rr, y + .015, cz + Math.sin(a) * rr]
+      pos.push(...P(a0, R0), ...P(a0, R1), ...P(a1, R1), ...P(a0, R0), ...P(a1, R1), ...P(a1, R0))
+    }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.computeVertexNormals()
+    g.add(new THREE.Mesh(lg, M.turnPaint))
+  }
+  // (a street that can be away, so the ring's dashes are filled for it: the map's roads that come and go)
+  const hideable = st => ['r13', 'r20', 'r22'].includes(st)
+
+  // ----- build, rebuild, take away -----
+  const dispose = obj => obj.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.isInstancedMesh) o.dispose?.() } })
+  function putSeg(sid) {
+    const old = segMeshes.get(sid)
+    if (old) { group.remove(old); dispose(old) }
+    if (!N().segs[sid]) { segMeshes.delete(sid); return }
+    const g = drawSeg(sid)
+    g.visible = !hidden.has(streetOf(sid))
+    group.add(g); segMeshes.set(sid, g)
+  }
+  function putNode(nid) {
+    const old = nodeMeshes.get(nid)
+    if (old) { group.remove(old); dispose(old) }
+    if (!N().nodes[nid]) { nodeMeshes.delete(nid); return }
+    const g = drawNode(nid)
+    group.add(g); nodeMeshes.set(nid, g)
+  }
+  for (const nid of Object.keys(N().nodes)) putNode(nid)
+  for (const sid of Object.keys(N().segs)) putSeg(sid)
+
+  return {
+    group,
+    // rebuild what a change touched (roadgraph.js: segs added or changed, nodes touched, segs removed): the nodes' shapes,
+    // every segment at those nodes, and the nodes themselves
+    update({ segs = [], nodes = [], removed = [], changed = [] }) {
+      const net = N(), touched = new Set(nodes)
+      for (const sid of [...segs, ...changed]) { const s = net.segs[sid]; if (s) { touched.add(s.a); touched.add(s.b) } }
+      for (const sid of removed) { putSeg(sid) }
+      for (const nid of [...nodeMeshes.keys()]) if (!net.nodes[nid]) putNode(nid)
+      for (const nid of touched) if (net.nodes[nid]) L.net.shapes[nid] = nodeShape(net, nid)
+      const redo = new Set([...segs, ...changed])
+      for (const nid of touched) for (const s of segsAt(net, nid)) redo.add(s.id)
+      for (const nid of touched) putNode(nid)
+      for (const sid of redo) putSeg(sid)
+    },
+    // a street's meshes (to hide or sink): its segments'
+    meshesOf(street) { return [...segMeshes.entries()].filter(([sid]) => streetOf(sid) === street).map(([, g]) => g) },
+    setVisible(street, on) {
+      if (on) hidden.delete(street); else hidden.add(street)
+      for (const g of this.meshesOf(street)) g.visible = !!on
+      for (const m of ringFills.get(street) ?? []) m.visible = !on
+    },
+    segGroup: sid => segMeshes.get(sid),
+    nodeGroup: nid => nodeMeshes.get(nid),
+  }
+}
+
+// the segment nearest (x, z) within its own width (+ more): { seg, d } (the road tool's picking)
+export function segAt(N, x, z, more = 1.5) {
+  let best = null
+  for (const seg of Object.values(N.segs)) {
+    const o = nearestOn(seg.pts, [x, z]), w = TYPES[seg.type]?.w ?? 5
+    if (o.d < w / 2 + more && (!best || o.d - w / 2 < best.d)) best = { seg, d: o.d - w / 2 }
+  }
+  return best
+}
+export { lenOf }

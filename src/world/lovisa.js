@@ -377,7 +377,7 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
   const pickables = () => [...vehicles.all, ...goods, st.group, harbour, dump, dcObj, dcBurnt, fortObj, plantObj, ...marks].filter(o => o.visible !== false)
   let shownRail = null, crowdN = 0
   return {
-    scene, L, SITES, terrain, emit, vehicles, overlay, winter: wint, listen, station: st,
+    scene, L, SITES, terrain, emit, vehicles, infra, overlay, winter: wint, listen, station: st,
     pickables,
     // the player's trains: as many as on the main map, once Östbanan is built
     sync(G, railDone) {

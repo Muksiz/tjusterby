@@ -91,8 +91,8 @@ Three layers, with data flowing one way:
      the truck breaks its axle with `HAX_BREAK` chance and is scrap (`own.dumper` down, no pay, anger or mood, the flag
      `haxbroke` in the paper). `p_haxvag` paves the road (`infra.pave`, `haxRisky`): no more breakdowns.
      On the map one truck drives `routes.hax` (r6 then r12) and bounces on the gravel (`vehicles.hax`, `world.haxGo`/`haxBreak`).
-     Unpaved, r12 is drawn bumpy (ruts, humps and potholes from `haxBump` in infra.js, loose stones) and the cars on it
-     rattle; `infra.pave` swaps in a smooth road.
+     Unpaved, r12 is drawn bumpy (a `grus` segment: ruts, humps and potholes from `haxBump` in roadmesh.js, loose stones) and the cars on it
+     rattle; `infra.pave` makes its segments a country road.
    - Strömsberg (Östbanan only): `p_strom` buys the fish ladder; while its upkeep is paid (`stromOn`, `toggleStrom`,
      `S.strom === false` when stopped) income is `STROM_UPKEEP` lower and influence grows by `STROM_INFL` a second.
      While it runs the salmon climb it (`S.lax`, `LAX_RATE` a second, a pink shimmer at the ladder unless dammed); at each
@@ -102,8 +102,8 @@ Three layers, with data flowing one way:
      Hax, Saxby, Box, Strömsberg and the Hax road (r12) were placed by hand from a map, like Jackarbyvägen.
    - Kungsporten has two roundabouts (`MAIN.roundabouts`, `ringArms` in roadnet.js): the big one (Mäntsälävägen r6,
      Västra Mannerheimleden r9, r23 into Snigel) and west of it a small one (Kungsvägen r1, r14 into the car park, r13 to
-     Biltema), joined by r24, a road that is an arm of both (a straight link). Each is drawn over its roads' ends in
-     infra.js (the give-way dashes where a road comes in; while r13 is hidden its gap is filled, `ringFills`), and the cars
+     Biltema), joined by r24, a road that is an arm of both (a straight link). Each is a `ring` node, drawn over its roads' ends in
+     roadmesh.js (the give-way dashes where a road comes in; while r13 is hidden its gap is filled), and the cars
      go in by one road, anticlockwise round the ring and out by another (traffic.js).
    - Benkku (`p_benkku`, `useless`: the simulator skips it): a gold statue in Vårberga (`SITES.benkku`) for a million that
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
@@ -259,20 +259,35 @@ Svartsån between Hindhår and Tjusterby is moved south, clear of Hindhårsväge
 bit at Hindhår) and r20, which the airport's earthworks take away (`infra.cutRoad`: cones close r19). The forest round
 Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the airport plot is felled. A road shown or cut off
 (`infra.showRoad`, `infra.cutRoad`) is closed to traffic (`infra.closed`).
-Road building (`src/world/roadplan.js`, no three.js; `src/world/roadedit.js`, the editor on the map): every road of a board
-is a piece of a road plan, `{roads: [{id, kind, pts}]}`, `kind` one of `road`, `e18` (motorway) and `ramp` (a narrow road,
-shaped like `road`). `basePlan(M)` is the map's own roads (`E18`, `ROADS`); `applyPlan(M, plan)` gives back a map with those
-replaced and new roads in `M.EXTRA` (shaped by `shapeRoads` after the others), and drops the `lights`, `oneRoad`, `overCross`,
-`overShort`, `onLand` and `railUnder` entries of roads that are gone. `buildLand` applies the board's plan (`roadPlanOf`, set
-by `setRoadPlans` from `createWorld`'s `opts.roads`) before anything else, so the rest of the world never knows a road was
-built; `L.mapBase` is the map before it. The player's plans are saved in `S.roads` (by board id). Edits are pure functions
-that return a new plan (`addRoad`, `extendRoad`, `movePoint`, `insertPoint`, `removePoint`, `cutRoad`, `removeRoad`,
-`setKind`). The roads the game itself uses (`keptRoads`: vehicle routes `ROUTE_ROADS`, parks, stops, the interchange,
-roundabouts, turnarounds, `roadOver`, loops) can be moved and lengthened but not cut, removed or given another kind, and two
-of them that meet on the map must still meet. `quickCheck` refuses roads in water, off the board, too short or with points too
-close; `checkPlan` also shapes and levels the whole network. The editor ("Bygg vägar") draws the plan as ribbons over the map,
-checks each edit and undoes it if the network can't be built; "Bygg om kartan" saves the plan and reloads the page, which
-rebuilds the world from it. If the world can't be built from the saved plans, they are dropped and the page reloads.
+The road network (`src/world/roadgraph.js`, `roadgeom.js`, no three.js; `roadmesh.js` draws it; `roadtool.js` the
+tools): every road on a board is a segment between two nodes, `L.net.N = { nodes, segs, marks }`. A node is `plain` (a
+junction, a bend or a dead end), `ring` (a roundabout), `turn` (a turning circle), `edge` (where a road leaves the
+board) or `merge` (a merge lane's end beside the E18); a segment has a `type` (`TYPES`: `grus`, `vag`, `gata`,
+`motorvag`, `ramp`, each with its width, its `kind` as the traffic sees it, its lane and its tightest bend), its points
+`[x, z, y]`, and its `street`: the name of the road it is part of. `buildLand` still shapes and levels the map's roads
+with roadnet.js, then reads them into the network (`fromShaped`: junctions become nodes at the junction's middle, the
+arms reaching on to it; a crossing road's two arms meet there; `MAIN.gravel` names the gravel roads), replays the
+player's actions on it (`replay`, `actionsOf`, set from `createWorld`'s `opts.roads` by `setRoadActions`), and only
+then stamps the roads into the ground, so a road the player built is carved in like the map's own. `streets(N)` chains
+the segments back into streets (the map's ids, `v1`, `v2`… for new roads): `L.roads` are these, and `streetNet` gives
+`L.net` from them (`yOn`, `project`, `surfaceY`, `turnarounds` and the traffic `graph`, each road with its `lane`), so the
+routes, lights, parks and the rest work as before. `L.net.base` is roadnet.js's own result.
+Actions (`applyAction`; saved in `S.roads` by board as `{ op: 'build', type, a, b, via? }`, `{ op: 'upgrade', at, type }`,
+`{ op: 'bulldoze', at }`, `at` a point on the segment): `buildRoad` plans the line (`planRoad`: straight, or a quadratic
+curve through `via`; the checks and their Swedish reasons), splits the segments it meets into junctions (`splitSeg`), goes
+over the motorway on a bridge (or a motorway over a road), and gives the new road heights from the ground (`heightsOf`:
+smoothed, bridges over water and over what it crosses, eased into the nodes at its ends). `upgrade` and `bulldoze` refuse
+the kept streets (`keptStreets`: `ROUTE_ROADS`, parks, stops, the interchange, roundabouts, turnarounds, `roadOver`, loops)
+what they can't have. An action that no longer fits when replayed is skipped (`replay`).
+Shapes (`roadgeom.js`): `nodeShape` trims each segment back from its node so the roads' edges meet in rounded corners
+(`trims`, `rows`, the `outline` round the junction, its `corners`), `segShape` gives a segment's rows from node to node.
+`roadmesh.js` (`createRoadLayer`) draws each segment (its type's surface, lines, skirts, bridges, kerbs and lamps, guard
+rails, ramp arrows, the gravel's humps and stones) and each node (a junction's asphalt and corner lines, a roundabout, a
+turning circle) as groups of their own; `update(change)` redraws what an action touched. `infra.js` holds the layer
+(`infra.layer`, `infra.refresh`) with the signs, cones and vehicle routes; `infra.pave` turns the Hax road's map
+segments from gravel to a country road. `roadtool.js`: `applyLive` does an action on a board (the network, its streets
+and traffic graph in place, the ground lowered and the trees cleared under a new road, the meshes, `vehicles.retraffic`),
+and `createRoadTool` is the tool on the map. `tests/roadnet.test.js` covers it.
 `tests/roads.test.js` (`bun test`) checks that the plan rebuilds today's network exactly and that every edit works.
 Background traffic: `net.graph` is the network as the cars see it (nodes where roads meet, a roundabout one node; road ends
 that are 'edge', off the board, or 'dead'). `traffic.js` gives each car a tour of its own through it, in its lane (straight on

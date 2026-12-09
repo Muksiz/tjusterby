@@ -118,27 +118,23 @@
     <div class="follow" id="follow" hidden><button class="farr" id="fprev" type="button" aria-label="Föregående fordonstyp" title="Föregående fordonstyp">‹</button><span id="followt">Följer <span id="followk"></span></span><button class="farr" id="fnext" type="button" aria-label="Nästa fordonstyp" title="Nästa fordonstyp">›</button><small id="radio" hidden></small></div>
     <section class="roadbox" id="roadbox" aria-labelledby="roadh" hidden>
       <header><h2 id="roadh">Vägbygge</h2><span class="free">Gratis just nu</span></header>
-      <div class="seg" role="radiogroup" aria-label="Vad du gör">
-        <button type="button" data-mode="build" aria-pressed="true">Bygg</button>
-        <button type="button" data-mode="edit" aria-pressed="false">Ändra</button>
-        <button type="button" data-mode="cut" aria-pressed="false">Riv sträcka</button>
-        <button type="button" data-mode="remove" aria-pressed="false">Riv väg</button>
+      <div class="seg" role="radiogroup" aria-label="Verktyg">
+        <button type="button" data-tool="straight" aria-pressed="true">Rak</button>
+        <button type="button" data-tool="curve" aria-pressed="false">Kurva</button>
+        <button type="button" data-tool="upgrade" aria-pressed="false">Bygg om</button>
+        <button type="button" data-tool="bulldoze" aria-pressed="false">Riv</button>
       </div>
       <div class="seg kinds" role="radiogroup" aria-label="Vägtyp">
-        <button type="button" data-kind="road" aria-pressed="true">Väg</button>
-        <button type="button" data-kind="e18" aria-pressed="false">Motorväg</button>
-        <button type="button" data-kind="ramp" aria-pressed="false">Ramp</button>
+        <button type="button" data-type="grus" aria-pressed="false">Grusväg</button>
+        <button type="button" data-type="vag" aria-pressed="true">Landsväg</button>
+        <button type="button" data-type="gata" aria-pressed="false">Stadsgata</button>
+        <button type="button" data-type="motorvag" aria-pressed="false">Motorväg</button>
+        <button type="button" data-type="ramp" aria-pressed="false">Ramp</button>
       </div>
       <p class="rstatus" id="rstatus" role="status"></p>
-      <div class="racts">
-        <button type="button" id="rdone" hidden>Klar med vägen</button>
-        <button type="button" id="rdel" hidden>Ta bort punkten</button>
-        <button type="button" id="rundo">Ångra</button>
-        <button type="button" id="rreset">Återställ alla vägar</button>
-      </div>
       <div class="racts main">
-        <button type="button" id="rcancel">Avbryt</button>
-        <button type="button" class="go" id="rapply">Bygg om kartan</button>
+        <button type="button" id="rreset">Återställ kartans vägar</button>
+        <button type="button" class="go" id="rcancel">Klar</button>
       </div>
     </section>
     <button class="travel" id="travel" type="button" hidden>← Tåget tillbaka till Borgå</button>
