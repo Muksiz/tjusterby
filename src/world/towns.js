@@ -253,7 +253,7 @@ function refinery(L, scene, emit) {
   for (let x = 176; x < 350; x += 15) for (let z = 494; z < 608; z += 14) {
     const xx = x + r.range(-2, 2), zz = z + r.range(-2, 2)
     if (!(inPoly(xx, zz, REF) && inPoly(xx - 10, zz, REF) && inPoly(xx + 10, zz, REF) && r() > .22 && !(xx > 280 && xx < 322 && zz < 524))) continue
-    if (L.sdf(xx, zz) < 9 || L.roadD(xx, zz) < 8 || Math.hypot(xx - 250, zz - 505) < 12 || Math.hypot(xx - 322, zz - 498) < 10) continue
+    if (L.sdf(xx, zz) < 9 || L.roadD(xx, zz) < 8 || Math.hypot(xx - 250, zz - 505) < 12 || Math.hypot(xx - 236, zz - 513) < 15 || Math.hypot(xx - 322, zz - 498) < 10) continue
     const rad = r.range(4.2, 6.6), h = r.range(4.5, 7.5), y = L.height(xx, zz)
     tanks.push({ x: xx, y: y - .5, z: zz, sx: rad, sz: rad, sy: h + .5, color: r.pick([0xf2f3f1, 0xe9ecec, 0xdfe4e6]) })
     tops.push({ x: xx, y: y + h, z: zz, sx: rad * 1.02, sz: rad * 1.02, sy: .6, color: 0xc7cdd1 })

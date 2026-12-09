@@ -1102,7 +1102,41 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       return m.get(Q)
     }
     const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
-    const target = (P, s, dir, m = 1) => { poseOnPath(dummy, P, s, P.laneAt(s) * dir * m, wb, dir); return dummy }
+    // Every path here is driven out and back the same way, but a roundabout only one way round: back (dir -1) over a
+    // path's 'ring' pieces a truck goes on round the ring the same way, the rest of the way round from where it came
+    // onto it out to where it left it (P.rback: each piece's s span, its ring, the angle at its far end, how far round
+    // it goes out, span, and back; ringK: how much faster its clock runs there, so it keeps its pace)
+    const rbacks = P => {
+      if (P.rback) return P.rback
+      P.rback = []
+      for (let i = 0; i < P.n; i++) {
+        if (P.ids?.[i] !== 'ring' || (i > 0 && P.ids[i - 1] === 'ring')) continue
+        let j = i; while (j < P.n - 1 && P.ids[j + 1] === 'ring') j++
+        const rb = RBS.find(q => Math.hypot(P.x[i] - q.C[0], P.z[i] - q.C[1]) < q.ro + 6)
+        if (!rb || j - i < 2) continue
+        const ang = k => Math.atan2(P.z[k] - rb.C[1], P.x[k] - rb.C[0])
+        // (how far round it goes out: summed, the way it goes)
+        let span = 0
+        for (let k = i + 1; k <= j; k++) span += Math.atan2(Math.sin(ang(k) - ang(k - 1)), Math.cos(ang(k) - ang(k - 1)))
+        const way = Math.sign(span) || -1, back = Math.PI * 2 - Math.abs(span)
+        P.rback.push({ a: P.s[i], b: P.s[j], rb, tB: ang(j), way, back, k: Math.abs(span) / back, y: P.y[i] })
+      }
+      return P.rback
+    }
+    const rbackAt = (P, s) => { for (const q of rbacks(P)) if (s > q.a && s < q.b) return q; return null }
+    const ringK = (P, s, dir) => { if (dir > 0) return 1; const q = rbackAt(P, s); return q ? q.k : 1 }
+    const target = (P, s, dir, m = 1) => {
+      const q = dir < 0 && rbackAt(P, s)
+      if (q) {
+        // (u: 1 at the piece's far end, where it comes back onto the ring, 0 where it leaves it)
+        const u = (s - q.a) / (q.b - q.a), t = q.tB + q.way * q.back * (1 - u), r = q.rb.rl
+        const vx = -Math.sin(t) * q.way, vz = Math.cos(t) * q.way
+        dummy.position.set(q.rb.C[0] + Math.cos(t) * r, q.y, q.rb.C[1] + Math.sin(t) * r)
+        dummy.rotation.set(0, Math.atan2(-vz, vx), 0)
+        return dummy
+      }
+      poseOnPath(dummy, P, s, P.laneAt(s) * dir * m, wb, dir); return dummy
+    }
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
     // a turn: from where it is now to (P2, s2, dir2): round to face the other way, a three-point turn (threePoint);
     // else (no room for one, or not that much of a turn) a swing round, or reversing out of a bay (back)
@@ -1356,7 +1390,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               // (a little quicker to and from the coffee, but never faster than the trucks on the E18; slow near the ends
               // of a trip, a building site or the yard, and in the places paceAt says)
               const hurry = mode === 'break' || P.coffee ? 1.25 : 1
-              const ds = v.dir * speed * hurry * dt * clamp(ends / 26, .3, 1) * clamp(1 - bend * .45, .4, 1) * easeF(v, follow, dt) * pacedAt(P, v.s)
+              const ds = v.dir * speed * hurry * dt * ringK(P, v.s, v.dir) * clamp(ends / 26, .3, 1) * clamp(1 - bend * .45, .4, 1) * easeF(v, follow, dt) * pacedAt(P, v.s)
               // home is taken: wait HOLD out until it is free. With a dock: at its turn-off, turn into it if it is free,
               // else wait there
               const docks = dock && v.dir < 0 && !P.rest && !P.yard && kit?.v !== v
@@ -1525,7 +1559,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const m = new Map()
     for (const c of cars) { const pk = c.P?.park; if (pk?.lot === lot && c.parkP !== c.P) m.set(pk.bay, (m.get(pk.bay) ?? 0) + 1) }
     return m
-  }), r = rng(99), cars = []
+  }, L.map.works ?? []), r = rng(99), cars = []
   {
     const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + Math.ceil(Math.max(2, o.len / 200) / 2) * 2, 0)
     const e18 = L.net.graph.roads.e18 ? 14 : 0

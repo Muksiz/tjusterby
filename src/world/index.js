@@ -693,6 +693,23 @@ export async function createWorld(container, hooks, opts = {}) {
     screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r = el.getBoundingClientRect(); return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height } },
     debugBale(i) { const p = bales.spots[i]; return { x: p.x, y: p.y + 1.4, z: p.z } },
     debugVehicle(k) { const o = vehicles.all.find(o => o.userData.kind === k && o.visible); if (!o) return null; const p = new THREE.Vector3(); o.getWorldPosition(p); return { x: p.x, y: p.y + 1.5, z: p.z } },
+    debugLoops() {
+      const out = [], o = [0, 0, 0]
+      const check = (name, P) => {
+        if (!P?.side || !P.laneAt) return
+        let prev = null, pd = null
+        for (let s = 0; s <= P.len; s += .5) {
+          P.side(s, P.laneAt(s), o); const q = [o[0], o[2]]
+          if (prev) { const d = [q[0] - prev[0], q[1] - prev[1]], l = Math.hypot(...d); if (l > 1e-3) { if (pd && d[0] * pd[0] + d[1] * pd[1] < -.2 * l * Math.hypot(...pd)) out.push([name, Math.round(s), q.map(Math.round), P.ids?.[P.index(s)]]); pd = d } }
+          prev = q
+        }
+      }
+      for (const [k, v] of Object.entries(infra.routes)) {
+        const list = Array.isArray(v) ? v : v?.len ? [v] : typeof v === 'object' && v ? Object.values(v) : []
+        list.forEach((P, i) => check(k + i, P))
+      }
+      return out.slice(0, 60)
+    },
     debugAll(k = 'dumper') { return vehicles.all.filter(o => o.userData.kind === k && o.visible).map(o => [Math.round(o.position.x), Math.round(o.position.z)]) },
     fps: 0,
     debug: import.meta.env.DEV ? { L, infra, terrain: terrain.terrain, THREE } : null,

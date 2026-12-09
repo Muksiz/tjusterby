@@ -700,12 +700,21 @@ export function buildRoads(L, scene) {
         if (k) P = P.slice(k)
       }
       const n = P.length
-      P.forEach((p, i) => {
+      const lanes = P.map((p, i) => {
         let v = typeof ln === 'function' ? ln(p) : ln
         if (from != null) v = lerp(from, v, smooth(0, 14, i))
         if (to != null) v = lerp(to, v, smooth(0, 14, n - 1 - i))
-        pts.push(p); lane.push(v); ids.push(id)
+        return v
       })
+      // (on the E18 the lane counts from its middle, out to a ramp's merge lane: laid out in it here, so a ramp's end
+      // joins it where it is, not by way of the middle, a jump back and forth the truck would loop round)
+      if (id === 'e18') P = P.map((p, i) => {
+        const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, v = lanes[i]
+        const q = [p[0] - (b[1] - a[1]) / l * v, p[1] + (b[0] - a[0]) / l * v]
+        if (p.y != null) q.y = p.y
+        return q
+      })
+      P.forEach((p, i) => { pts.push(p); lane.push(id === 'e18' ? 0 : lanes[i]); ids.push(id) })
     }
     // smooth lane changes at the joins, but not into or out of the E18: lanes there count from its middle, so
     // blending them with a ramp's would swing a truck across the carriageway
@@ -1089,7 +1098,7 @@ export function buildRoads(L, scene) {
     const bx = -12.6 + i * 3.2, onLot = [...track(bilIn, bilAt(bx, 15)), ...track(bilAt(bx, 15), bilAt(bx, 7)).slice(1)].map(p => Object.assign(p, { y: bilY }))
     // (in forward along the lane in front of the bays and into its own; out it reverses round to the left, to backOut.via
     // in the lane, and drives on forward from there onto its way out at backOut.s: roam's turn)
-    const R = route([...toR1, ['r1', r1Jn, r1End, 1.3], ['r1', { pts: ringArc(small, r1End, r13Start) }, null, 0], ['r13', r13Start, bilIn, 1.3], ['lot', { pts: onLot }, null, 0]])
+    const R = route([...toR1, ['r1', r1Jn, r1End, 1.3], ['ring', { pts: ringArc(small, r1End, r13Start).map(p => Object.assign(p, { y: small.y ?? L.height(...small.at) })) }, null, 0], ['r13', r13Start, bilIn, 1.3], ['lot', { pts: onLot }, null, 0]])
     return Object.assign(R, { coffee: true, rest: true, backOut: { via: bilAt(Math.max(bx - 2, -11), 17.2), s: R.len - 12.5 } })
   })
   // the gravel run to Hax: from the start of Mäntsälävägen (r6) up to the Hax road and along it into Hax

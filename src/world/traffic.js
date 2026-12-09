@@ -9,7 +9,8 @@
 // vcap[i], the speed it can take at point i (slower round a bend, braking in time for it), onE18[i], and edgeIn /
 // edgeOut (it starts / ends off the board), and rid[i], the road it is on there (a curve between two: the next).
 // At a roundabout a car goes in by one road, anticlockwise (seen from above) round the ring and out by another.
-// closed: the ids of the roads closed to traffic (infra.js: a road cut off), which no new tour drives on.
+// closed: the ids of the roads closed to traffic (infra.js: a road cut off), which no new tour drives on. works: roads
+// whose dead end is a workplace (the map's works), which no tour drives down to turn round.
 // parks: car parks (land.js KUNGS_LOT) at a dead end: a tour that gets there drives in along the aisle, noses into one of
 // its free bays and stands there (park: { s, T }: at s, for T seconds), backs out (rev: [s0, s1], driven tail first,
 // with a stop at each end, cusps) and leaves the way it came.
@@ -26,7 +27,7 @@ export const BOX = { e18: 12, road: 8.5 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
-export function traffic(net, closed = new Set(), parks = [], taken = () => new Map()) {
+export function traffic(net, closed = new Set(), parks = [], taken = () => new Map(), works = []) {
   const G = net.graph, R = G.roads
   // every road end off the board, the way in
   const entries = Object.values(R).flatMap(r => r.ends.flatMap((e, end) => e === 'edge' ? [{ id: r.id, s: end ? r.len : 0, dir: end ? -1 : 1, kind: r.kind }] : []))
@@ -146,6 +147,9 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
         total += Math.abs(sr - s0); s0 = s = sr; dir = -dir
         continue
       }
+      // (not down a road to a workplace at its dead end, M.works, unless there is no other way)
+      const toWork = w => works.includes(w.id) && !(w.dir > 0 ? R[w.id].stops.some(t => t.s > w.s + .5) : R[w.id].stops.some(t => t.s < w.s - .5)) && R[w.id].ends[w.dir > 0 ? 1 : 0] === 'dead'
+      if (ways.some(w => !toWork(w))) for (let i = ways.length - 1; i >= 0; i--) if (toWork(ways[i])) ways.splice(i, 1)
       let k = rand() * ways.reduce((a, w) => a + w.w, 0), way = ways[0]
       if (goal) { let best = Infinity; for (const w of ways) { const c = goalCost(goal, w.id, w.s, w.dir); if (c < best) { best = c; way = w } } }
       else for (const w of ways) if ((k -= w.w) < 0) { way = w; break }

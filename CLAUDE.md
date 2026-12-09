@@ -96,7 +96,9 @@ Three layers, with data flowing one way:
      `userData.hazard`, `addHazards`); one at a time at a tip: the next waits `TIPQ` short of the end with its hazards on
      (`tipBusy`, `v.tipQ`) and drives home empty to load up (`LOADING`). It slows on
      bends and keeps `GAP` behind the truck in front, and a route change mid-trip (`reroute`) turns it back to where the new
-     path branches off (`prefix`): every path in `roam` starts at home.
+     path branches off (`prefix`): every path in `roam` starts at home. Each path is driven out and back, but a roundabout
+     only one way round: back over a 'ring' piece a truck goes on round the same way, the rest of the way round (`rbacks`,
+     roam's `target`, `ringK` keeping its pace).
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
      the yard's bays (`infra.routes.yard`, one path per bay; from there they go home to load up before they set off) until
      `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there along Kungsvägen, round the small
@@ -249,7 +251,10 @@ surface, easing back to the natural ground over `ROAD_EASE`, and infra.js tucks 
 concrete skirt where the road stands higher). By a bridge's ramps (`byBridge`) the ground stays as it was. The big stores'
 pads (Biltema, Kungsporten, Snigel, Kullo åkeri, the bar in Hammars) have a `rect` and lie flat over all of it; a road ending
 on one ends at the pad's height plus `ROAD_UP`, as high as the car park's top (Kungsporten's way in meets its edge).
-`MAIN.turnarounds` puts a turning circle at a road's dead end (the Sköldvik road, by the refinery).
+`MAIN.turnarounds` puts a turning circle at a road's dead end (the Sköldvik road, by the refinery). `MAIN.works` lists
+roads whose dead end is a workplace (the Sköldvik road: Kullo åkeri, the tip, Neste's gate): the road cars never drive down
+them to turn round (traffic.js `toWork`); the workers' cars stand parked there instead (`staffCars` in sites.js: on Kullo
+åkeri's apron, in Box Schakt's yard by the hut, and Neste's staff car park by the gate, `NESTE_STAFF`).
 The lip also runs round the junctions' rounded corners (`net.mouths`) and the roundabouts' rings, but not along an edge
 that is open (a mouth, a merge lane's inner edge: the edge lines' breaks).
 Ramps (`interchange` in roadnet.js; `MAIN.interchange` is a list): Kullo's (`KULLO_RAMPS`) and Kungsporten's

@@ -261,6 +261,9 @@ export const MAIN = {
   // west of it, the small one (the link, Kungsvägen, the way in to the car park and Biltema's road)
   // a turning circle at the end of the Sköldvik road, by the refinery's gate
   turnarounds: [{ id: 'r2', r: 6 }],
+  // roads whose dead end is a workplace (the Sköldvik road: Kullo åkeri, the tip, Neste's gate): the road cars never drive
+  // down them to it to turn round (traffic.js), only the player's trucks; the workers' cars stand parked there (sites.js)
+  works: ['r2'],
   roundabouts: [
     { at: [480, 122], ro: 9.5, ri: 4.4, arms: ['r6', 'r9', 'r23', 'r24'] },
     { at: [470.6, 141.3], ro: 6, ri: 2.4, reach: 7, arms: ['r24', 'r1', 'r14', 'r13'] },
