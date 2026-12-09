@@ -4,6 +4,7 @@
 import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY, SIGNS, LABELS, KULLO_RAMPS, KUNGSPORTEN_RAMPS } from '../data.js'
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings, dLine } from './geo.js'
 import { shapeRoads, levelRoads } from './roadnet.js'
+import { applyPlan, roadPlanOf } from './roadplan.js'
 
 // ---------- sites (map units) ----------
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
@@ -20,8 +21,8 @@ export const SITES = {
   busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
   // Borgå station on Östbanan; its building faces the town to the north
   borgaSt: [700, 150],
-  // the big SKÖLDVIK OLJERAFFINADERI sign by the Sköldvik road
-  refSign: [214, 512],
+  // the big SKÖLDVIK OLJERAFFINADERI sign by the Sköldvik road, across it from the tip
+  refSign: [240, 510],
   // the bar at the end of the road into Hammars, facing barFace (where the road ends), and its big screen on the shore,
   // facing the bar (sites.js; both go under with Hammars, see flood.js)
   bar: [551.5, 287.3], barFace: [557.2, 281.4], barScreen: [564, 277],
@@ -130,7 +131,28 @@ export const HAULS = {
 // on the road along a dirt spur to its end, where they turn round and tip onto the pile TIP_PILE further on (sites.js
 // tipPiles: brown earth, grey gravel while a väglag's order is being driven)
 export const TIP_PILE = 6.5
-export const TIPS = { borga: [[590, 128.8], [589, 114]], tjusterby: [[331, 181], [348, 183]], skoldvik: [[224, 499], [205, 498]] }
+// TIP_SPEC: [road, a point by it, a point on the side the spur goes off to, the spur's length with the pile]. The spur
+// leaves the road at a right angle from its edge: TIPS[k] = [where it leaves the road, the far end], worked out from the
+// shaped road (tipsOn, in buildLand); until then from the road as drawn in data.js, near enough for keeping it clear.
+// Borgå's off r0, Tjusterby's off Kungsvägen past the bus stop, Sköldvik's off the Sköldvik road, Hindhår's off
+// Hindhårsvägen (r10) west of the village, into the wood north of it
+export const TIP_SPEC = {
+  borga: ['r0', [590, 128.8], [589, 114], 15], tjusterby: ['r1', [331, 181], [348, 183], 17],
+  skoldvik: ['r2', [224, 499], [205, 498], 18], hindhar: ['r10', [143, 105], [143, 90], 16],
+}
+const spurOn = (line, w, [, at, to, len]) => {
+  let best = null
+  for (let i = 0; i < line.length - 1; i++) {
+    const a = line[i], c = line[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], l2 = dx * dx + dz * dz || 1
+    const t = clamp(((at[0] - a[0]) * dx + (at[1] - a[1]) * dz) / l2, 0, 1), q = [a[0] + dx * t, a[1] + dz * t], d = Math.hypot(at[0] - q[0], at[1] - q[1])
+    if (!best || d < best.d) best = { d, q, t: [dx / Math.sqrt(l2), dz / Math.sqrt(l2)] }
+  }
+  const { q, t } = best, side = Math.sign((to[0] - q[0]) * -t[1] + (to[1] - q[1]) * t[0]) || 1, n = [-t[1] * side, t[0] * side]
+  const A = [q[0] + n[0] * w / 2, q[1] + n[1] * w / 2]
+  return [A, [A[0] + n[0] * len, A[1] + n[1] * len]]
+}
+export const TIPS = Object.fromEntries(Object.entries(TIP_SPEC).map(([k, sp]) => [k, spurOn(ROADS[sp[0]], 5, sp)]))
+const tipsOn = roads => { for (const [k, sp] of Object.entries(TIP_SPEC)) { const r = roads.find(q => q.id === sp[0]); if (r) TIPS[k] = spurOn(r.line, r.w, sp) } }
 export const tipEnd = ([a, b]) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [lerp(b[0], a[0], TIP_PILE / d), lerp(b[1], a[1], TIP_PILE / d)] }
 export const haulEnd = ([a, b]) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [lerp(b[0], a[0], HAUL_SHORT / d), lerp(b[1], a[1], HAUL_SHORT / d)] }
 const AR = -AIR.a * Math.PI / 180
@@ -381,6 +403,9 @@ function fillRings(rings, hit) {
 const ringPts = R => Array.from({ length: R.length / 2 + 1 }, (_, i) => [R[(i * 2) % R.length], R[(i * 2 + 1) % R.length]])
 
 export function buildLand(M = MAIN) {
+  // the roads the player has built, moved or torn down (roadplan.js): the board's own plan in place of its roads
+  const mapBase = M
+  M = applyPlan(M, roadPlanOf(M.id))
   const noise = makeNoise(7), noise2 = makeNoise(23)
 
   // coast: signed distance, positive on land
@@ -414,6 +439,7 @@ export function buildLand(M = MAIN) {
 
   // the roads: shaped into a network that meets cleanly (roadnet.js), levelled further down
   const net = shapeRoads(M), { roads, junctions, ramps, rampEnd, e18Line } = net
+  if (M.id === 'main') tipsOn(roads)
 
   const roadF = field(40)
   for (const r of roads) stamp(roadF, dense(r.line), 30, r.w / 2)
@@ -848,11 +874,19 @@ export function buildLand(M = MAIN) {
       return [lerp(A.p[0], B.p[0], f), lerp(A.p[1], B.p[1], f)]
     }
     // (x, z) in the stop's frame: how far along the road (u) and out to the right of it (v), from its nearest point
+    // (from the nearest point on the line between the road's points, not the nearest point itself: that one jumps from
+    // point to point where the road bends, and the bays' edges with it, in steps)
     const frame = (x, z) => {
-      let best = null, bd = 1e9
-      for (const n of near) { const d = (x - n.p[0]) ** 2 + (z - n.p[1]) ** 2; if (d < bd) { bd = d; best = n } }
-      const dx = x - best.p[0], dz = z - best.p[1]
-      return [best.u + dx * best.dir[0] + dz * best.dir[1], dx * -best.dir[1] + dz * best.dir[0]]
+      let best = null
+      for (let k = 0; k + 1 < near.length; k++) {
+        const A = near[k], B = near[k + 1], ex = B.p[0] - A.p[0], ez = B.p[1] - A.p[1], l2 = ex * ex + ez * ez || 1
+        const t = clamp(((x - A.p[0]) * ex + (z - A.p[1]) * ez) / l2, 0, 1), qx = A.p[0] + ex * t, qz = A.p[1] + ez * t, d = (x - qx) ** 2 + (z - qz) ** 2
+        if (!best || d < best.d) { const l = Math.sqrt(l2); best = { d, u: lerp(A.u, B.u, t), dir: [ex / l, ez / l], qx, qz, t, ex, ez, l2 } }
+      }
+      if (!best) { const n = near[0]; return [n.u + (x - n.p[0]) * n.dir[0] + (z - n.p[1]) * n.dir[1], (x - n.p[0]) * -n.dir[1] + (z - n.p[1]) * n.dir[0]] }
+      // (off either end of the line: on along it)
+      const dx = x - best.qx, dz = z - best.qz, along = dx * best.dir[0] + dz * best.dir[1]
+      return [best.u + along, dx * -best.dir[1] + dz * best.dir[0]]
     }
     const width = u => hw + BAY.W * (1 - smooth(BAY.L, BAY.L + BAY.T, Math.abs(u)))
     const bays = [1, -1].map(side => {
@@ -939,7 +973,7 @@ export function buildLand(M = MAIN) {
   const haulD = (x, z) => hauls.reduce((m, P) => Math.min(m, dLine(x, z, P)), Infinity)
   return {
     loops, stops, haulD,
-    map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts, turnarounds,
+    map: M, mapBase, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts, turnarounds,
     sdf, riverD, roadD, railD, base, height, roadY, roadTop, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, keepOut, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,
   }
