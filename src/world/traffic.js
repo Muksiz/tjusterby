@@ -148,8 +148,12 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
         continue
       }
       // (not down a road to a workplace at its dead end, M.works, unless there is no other way)
-      const toWork = w => works.includes(w.id) && !(w.dir > 0 ? R[w.id].stops.some(t => t.s > w.s + .5) : R[w.id].stops.some(t => t.s < w.s - .5)) && R[w.id].ends[w.dir > 0 ? 1 : 0] === 'dead'
+      const toEnd = w => !(w.dir > 0 ? R[w.id].stops.some(t => t.s > w.s + .5) : R[w.id].stops.some(t => t.s < w.s - .5)) && R[w.id].ends[w.dir > 0 ? 1 : 0] === 'dead'
+      const toWork = w => works.includes(w.id) && toEnd(w)
       if (ways.some(w => !toWork(w))) for (let i = ways.length - 1; i >= 0; i--) if (toWork(ways[i])) ways.splice(i, 1)
+      // (nor down the way to a car park with every bay taken: it would queue on the road for one)
+      const toFull = w => { if (goal) return false; const lot = parks.find(k => k.road === w.id && k.free); return lot && toEnd(w) && !lot.free.some(b => !taken(lot).get(b)) }
+      if (ways.some(w => !toFull(w))) for (let i = ways.length - 1; i >= 0; i--) if (toFull(ways[i])) ways.splice(i, 1)
       let k = rand() * ways.reduce((a, w) => a + w.w, 0), way = ways[0]
       if (goal) { let best = Infinity; for (const w of ways) { const c = goalCost(goal, w.id, w.s, w.dir); if (c < best) { best = c; way = w } } }
       else for (const w of ways) if ((k -= w.w) < 0) { way = w; break }

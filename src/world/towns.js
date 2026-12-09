@@ -225,8 +225,8 @@ function kungsporten(L) {
   // full size): a back row by the stores and a front row by the road, an aisle between them where r14 comes in
   const clear = m => { m.userData.noSnow = true; return m }
   // (its top as high over the ground as a road's surface, land.js ROAD_UP: the way in (r14) meets its edge level)
-  const lot = lotMesh(box(38, 1.6, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), { shadow: false })
-  lot.position.set(-1.5, ROAD_UP - 1.6, 5.65)
+  const lot = lotMesh(box(41, 1.6, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), { shadow: false })
+  lot.position.set(-3, ROAD_UP - 1.6, 5.65)
   g.add(lot)
   const { BAY, DEEP, X0 } = KUNGS_LOT
   const stripes = [], cars = []
