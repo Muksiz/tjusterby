@@ -499,7 +499,7 @@ export async function createWorld(container, hooks, opts = {}) {
     for (const k of ['depot', 'schakt', 'biltema', 'rink', 'swim', 'station', 'busStops', 'krepSt']) {
       const on = k === 'schakt' ? G.grav > 0 : G[k]
       if (on && shown[k] === false && G.animate) {
-        const p = { depot: SITES.depot, schakt: SITES.schakt, biltema: SITES.biltema, rink: SITES.rink, swim: SITES.swim, station: SITES.station, busStops: SITES.busA, krepSt: SITES.krepSt }[k]
+        const p = { depot: SITES.depot, schakt: SITES.schakt, biltema: SITES.biltema, rink: SITES.rink, swim: SITES.swim, station: SITES.station, busStops: L.busLoops.busA?.C ?? SITES.busA, krepSt: SITES.krepSt }[k]
         sites.beacon(p[0], p[1])
         if (!reduce) flyTo(view(p[0], p[1], 210, .88, 0), 2.2)
       }
@@ -776,7 +776,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const at = {
         p_lastbil: SITES.depot, p_kross: SITES.schakt, p_strom: SITES.strom, p_biltema: SITES.biltema, p_benkku: SITES.benkku, p_damm: SITES.damm, p_haxvag: [392, 34], p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station, p_arskort: SITES.station,
-        p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
+        p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: L.busLoops.busB?.C ?? SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
         p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall, p_hk: KREPPELBY, p_krepst: SITES.krepSt,
         p_air0: [AIR.x, AIR.y], p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64],
       }[id]
