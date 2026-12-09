@@ -60,7 +60,13 @@ Three layers, with data flowing one way:
      yard's first excavator, which swings a bucketful from the heap into its bed (`loader()`, `yard.update` driven by
      `dumpers.loading()`). For `JOB_TIME` after a project with `haul` is bought every
      trip goes to its building site instead (`infra.routes.jobs`, `dumpers.job`, from `api.project`); a 'field' piece
-     in `route` is a straight haul track off the roads, to the airport and the data centre. One of the first `JOK_BY` bought carries Jokerit's
+     in `route` is a straight haul track off the roads, to the airport and the data centre (`HAULS` in land.js): once its
+     project is bought a dirt road lies along it (`infra.haulRoads`, from `worldState().done`), and the forest keeps clear of
+     the tracks from the start (`L.haulD`). The first truck to set out for a new job tows Box Schakt's low-loader with an
+     excavator on it (the kit in `roam`, `MODELS.lowboy`/`MODELS.digger`): at the site the trailer is dropped beside the way,
+     turned to face home, on whichever side is clear, and the excavator drives off it to work; when `JOB_TIME` is up the next
+     truck to set out fetches it (the excavator drives back on while the truck turns round, the truck stops in front of the
+     trailer and hitches it) and tows it home. Meanwhile the yard shows one machine fewer (`yard.away`, `dumpers.kitAway`). One of the first `JOK_BY` bought carries Jokerit's
      sticker (`S.jokIdx`, by purchase order; `JOK_STEP` chance, rising by as much with each bought without it; only one ever, `S.jokHad`); `jokeritStep` rolls Pedro's sabotage every `JOK_TRIP` s:
      the truck is destroyed (`own.dumper` down, later `jokIdx` moved up), influence lost, Jokerit bankrupt (`S.jokBust`),
      anger down or mood up, and an extra edition (flag `jokerit`). On the map that truck burns where it is
@@ -239,15 +245,20 @@ or round a curve at a junction, anticlockwise round a roundabout, round in a loo
 (`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
 lorries likewise leave and rejoin the board on the E18, to the north-east.
-The buses (`routes.buss` one way, `bussHem` the other, a shuttle with a back path) are a line that runs through: onto the board
-from the west on r10, Kungsvägen (r1) to Tjusterby's stop, the old Helsinki road (r0) to Borgå's, and off the board to the north on
-r4, so they never turn round. At each stop (`BUS_STOP` in land.js: a road and a point by it; `L.stops` shapes it: `at(u)` along the
-road, `frame`, and a bay on each side, one for each way, with its `shape` and shelter) the road is wider for a stretch (`BAY`):
-sites.js `busBays` lays the bays' asphalt with `drape`'s `shape` and a kerb behind, and puts a shelter behind each; `nearSite`
-and `B.occ` keep houses and trees off. A bus pulls into the bay (its lane a function of the point, `route`'s `ln`), stands there
-(`P.stops`, `P.cost.left`: the clock stands still for `BUS_DWELL` s, and runs slow either side, `busWays` in infra.js) while the
-cars go by, and pulls out, giving way to a car coming up behind (`P.merge`). Its indicators (`userData.blink`) follow `P.blink`:
-right into the bay, left as it pulls out. The trip's money pops up at each stop. Turning loops (`L.loops`, `turnLoop` in
+The buses (`routes.buss` out, `bussHem` back, a shuttle with a back path) turn round at both ends of their line, never in a
+loop of their own: from Kungsvägen (r1) all the way round the Kungsporten roundabout (`ringWay` in infra.js) and back down r1
+past Tjusterby's stop, along the old Helsinki road (r0) to Borgå and up Lovisavägen (r4), left into Borgå busstation (`BUS_ST`,
+`SITES.busSt`, `busStAt` in land.js; drawn by `busStation` in sites.js), where they stand at the platform and make a three-point
+turn (`bussHem.unload`; one at a time, `zone`/`zoneEnd`), and back the same way to where they set off, short of the roundabout.
+At Tjusterby's stop (`BUS_STOP` in land.js: a road and a point by it; `L.stops` shapes it: `at(u)` along the road, `frame`, and a
+bay on each side, one for each way, with its `shape` and shelter) the road is wider for a stretch (`BAY`): sites.js `busBays`
+lays the bays' asphalt with `drape`'s `shape` and a kerb behind, and puts a shelter behind each; `nearSite` and `B.occ` keep
+houses and trees off. A bus pulls into the bay (its lane a function of the point, `route`'s `ln`), stands there (`P.stops`,
+`P.cost.left`: the clock stands still for `BUS_DWELL` s, and runs slow either side and in the station, `busWays` in infra.js)
+while the cars go by, and pulls out without waiting: with its indicator on (the last moments at the stop, then `P.pull`) it
+has right of way (`yieldOut`), and the cars coming up behind it stop and let it out (the movers in `updateCars`). Its
+indicators (`userData.blink`) follow `P.blink`: right into the bay, left out of it, right out of the roundabout, left into the
+station, right out of it. The trip's money pops up at the stop and at the station. Turning loops (`L.loops`, `turnLoop` in
 sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbish trucks at Valkom.
 Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
 post at each way in, `STOP_LINE` from the middle, and a two-phase cycle (the through road, then the other). The cars stop at red

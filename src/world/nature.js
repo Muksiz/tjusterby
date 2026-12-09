@@ -31,7 +31,7 @@ export function planTrees(L) {
     const kind = isl ? (t < .6 ? 1 : 0) : t < .52 ? 0 : t < .74 ? 1 : 2 // 0 spruce, 1 pine, 2 birch
     const s = r.range(.75, 1.3), a = r() * 6.28
     // not in front of a sign (checked after the dice, so the rest of the forest stays where it was)
-    if (!clear.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr)) trees.push({ x, z, kind, s, a })
+    if (!clear.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr) && !(L.haulD(x, z) < 9)) trees.push({ x, z, kind, s, a })
   }
   // forest wherever the real map has no farmland (and on the islands)
   for (let i = 0; i < 900; i++) {
@@ -78,7 +78,7 @@ export function buildAirForest(L, scene, plot, polys) {
   for (let x0 = Math.min(...xs); x0 <= Math.max(...xs); x0 += 5.2) for (let z0 = Math.min(...zs); z0 <= Math.max(...zs); z0 += 5.2) {
     const x = x0 + r.range(-2, 2), z = z0 + r.range(-2, 2), p = onPlot(x, z)
     if (!(p || polys.some(P => inPoly(x, z, P)))) continue
-    if (L.roadD(x, z) < 4 || L.isWater(x, z) || r() < .1 || x < BOARD.x0 + 3 || z < BOARD.z0 + 3) continue
+    if (L.roadD(x, z) < 4 || L.isWater(x, z) || r() < .1 || x < BOARD.x0 + 3 || z < BOARD.z0 + 3 || (!p && L.haulD(x, z) < 9)) continue
     if (!p && (L.inField(x, z) || L.railD(x, z) < 9 || L.riverD(x, z) < 8 || (L.builtUp(x, z) && !L.nearSite(x, z)))) continue
     const t = r(), kind = t < .55 ? 0 : t < .8 ? 1 : 2, [u] = plot.local(x, z)
     // order: when in the felling it falls (west to east across the plot); the rest never does

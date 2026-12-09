@@ -427,7 +427,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.tractors.set(G.traktor)
     vehicles.tractors.setTurbo(!!G.turbo)
     vehicles.trucks.set(G.lastbil)
-    vehicles.hax.pave(G.haxPaved); infra.pave(G.haxPaved)
+    vehicles.hax.pave(G.haxPaved); infra.pave(G.haxPaved); infra.haulRoads(G.done || [])
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
     vehicles.buses.set(G.buss)
     vehicles.ville.set(G.ville, G.villeTrip)
@@ -776,7 +776,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const at = {
         p_lastbil: SITES.depot, p_kross: SITES.schakt, p_strom: SITES.strom, p_biltema: SITES.biltema, p_benkku: SITES.benkku, p_gupi: SITES.tele, p_damm: SITES.damm, p_haxvag: [392, 34], p_hockey: SITES.rink, p_varme: SITES.swim, p_station: SITES.station, p_buss: SITES.busA, p_press: TJ, p_turbo: TJ,
         p_googol: DC_SPOTS[0], p_marbella: SITES.townhall, p_styrelse: SITES.townhall, p_lobby: SITES.townhall, p_pendel: SITES.station, p_kiosk: SITES.station, p_arskort: SITES.station,
-        p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: L.stops.busB?.Q ?? SITES.busB, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
+        p_ensilage: TJ, p_plog: SITES.depot, p_nattbuss: SITES.busSt, p_godstag: SITES.station, p_dubbel: SITES.station, p_snabb: SITES.station,
         p_bastu: SITES.townhall, p_kylning: DC_SPOTS[0], p_val: SITES.townhall, p_hk: KREPPELBY, p_krepst: SITES.krepSt,
         p_air0: [AIR.x, AIR.y], p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64],
       }[id]

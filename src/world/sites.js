@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
-import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt } from './land.js'
+import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, BUS_ST_A, busStAt } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
@@ -456,6 +456,7 @@ function schakt(L) {
     const e = excavator(); e.position.set(x, gy(x, z) + .2, z); e.rotation.y = a; e.scale.setScalar(.8); g.add(e); return e
   })]
   machines.forEach(m => { m.visible = false })
+  let shown = 0, away = false
   const crusher = mesh(merge([
     part(box(6, 5, 5), 0x5d6468, { x: 2, z: -8 }), part(cone(3, 3, 4), 0x777777, { x: 2, y: 5, z: -8, ry: Math.PI / 4 }),
     part(box(12, .5, 1.4), 0x333333, { x: -6, y: 4, z: -8, rz: -.35 }), part(cone(4, 3.6, 9), 0x9a9a92, { x: -12, z: -1 }),
@@ -471,7 +472,9 @@ function schakt(L) {
   let tipped = false
   return {
     group: g,
-    set(n, kross) { machines.forEach((m, i) => { m.visible = i < n }); crusher.visible = !!kross },
+    // n machines (the loader first), and with away one of the others is out at a building site (vehicles.dumpers' kit)
+    set(n, kross) { shown = n; machines.forEach((m, i) => { m.visible = i < n && !(away && i === n - 1 && n > 1) }); crusher.visible = !!kross },
+    away(on) { if (!!on !== away) { away = !!on; this.set(shown, crusher.visible) } },
     update(dt, load, emit, calm) {
       if (!ld.g.visible || !dt) return
       let want = { ...heapPose, h: heapPose.h + 1.6, curl: .3 }, lump = true
@@ -802,6 +805,41 @@ export function busBays(L, st) {
   return g
 }
 
+// Borgå busstation (BUS_ST in land.js): asphalt on the gentle slope beside Lovisavägen, up to its edge, a kerbed
+// platform with a shelter on it, lamp posts and a sign by the road. Drawn turned BUS_ST_A at SITES.busSt
+function busStation(L) {
+  const B = BUS_ST, y0 = L.height(...SITES.busSt), parts = []
+  const gy = (lx, lz) => { const p = busStAt(lx, lz); return Math.max(L.height(...p), L.groundY ? L.groundY(...p) : -Infinity) - y0 }
+  parts.push(drape(L, B.slab, 0x55595b, .5, .2, [busStAt, SITES.busSt]))
+  // the platform: its top a sheet on the ground, raised, with a kerb round it
+  const [px0, px1, pz0, pz1] = B.platform
+  parts.push(drape(L, B.platform, 0xb9b6ad, .5, .46, [busStAt, SITES.busSt]))
+  const kerb = (ax, az, bx, bz) => {
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az)))
+    for (let k = 0; k < n; k++) {
+      const x = lerp(ax, bx, (k + .5) / n), z = lerp(az, bz, (k + .5) / n), l = Math.hypot(bx - ax, bz - az) / n
+      const g = box(l + .05, .62, .3); g.rotateY(-Math.atan2(bz - az, bx - ax)); g.translate(x, gy(x, z) + .17, z)
+      parts.push(part(g, 0xc9c6bd))
+    }
+  }
+  kerb(px0, pz0, px1, pz0); kerb(px1, pz0, px1, pz1); kerb(px1, pz1, px0, pz1); kerb(px0, pz1, px0, pz0)
+  // a painted line where the bus stops, and lamp posts
+  parts.push(part(box(.3, .05, 3), 0xf2d04a, { x: B.stop[0] + 5.6, y: gy(B.stop[0] + 5.6, 0) + .26, z: 0 }))
+  for (const [x, z] of [[px0 + 1, pz1 - .6], [px1 - 1, pz1 - .6], [B.slab[0] + 4, B.slab[2] + .8], [B.slab[1] - 1, B.slab[2] + .8]]) {
+    const y = gy(x, z)
+    parts.push(part(box(.3, 7, .3), 0x777777, { x, y, z }), part(box(.5, .3, 1.4), 0x777777, { x, y: y + 7, z: z + (z > 0 ? -.5 : .5) }))
+  }
+  // the sign's posts, by the way in
+  for (const x of [-6.2, 1.2]) parts.push(part(box(.25, 4.2, .25), 0x777777, { x, y: gy(x, 10.2), z: 10.2 }))
+  const g = new THREE.Group(), m = mesh(merge(parts)); m.receiveShadow = true; g.add(m)
+  // the shelter on the platform, open towards the buses (-z)
+  const sh = busStop(), sx = (px0 + px1) / 2 - 1, sz = (pz0 + pz1) / 2 + .2
+  sh.position.set(sx, gy(sx, sz) + .46, sz); sh.rotation.y = Math.PI; g.add(sh)
+  const sign = signMesh('BORGÅ BUSSTATION', 8, 1.3, { w: 512, h: 84, bg: '#1d5fa8', fg: '#fff', font: '800 50px Rubik, sans-serif', double: true })
+  sign.position.set(-2.5, Math.max(gy(-6.2, 10.2), gy(1.2, 10.2)) + 4.2, 10.2); g.add(sign)
+  return g
+}
+
 // a turning loop off the road (an entry of L.loops): asphalt over the ground up to the road's edge, round a kerbed
 // grass island with a few shrubs (Lovisa's, at Valkom)
 export function turnLoop(L, lp, seed) {
@@ -951,15 +989,18 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
   const swimObj = at(swimHall(), ...SITES.swim, .3); swimObj.visible = false
   const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
-  // the bus stops (L.stops): the road wider on either side for a stretch, a bay for each way (asphalt from the road's
-  // edge out to the bay's, a kerb along its back) and a shelter behind each (shown with p_buss)
+  // the bus stop in Tjusterby (L.stops): the road wider on either side for a stretch, a bay for each way (asphalt from
+  // the road's edge out to the bay's, a kerb along its back) and a shelter behind each; and Borgå busstation (shown with
+  // p_buss)
   const stops = []
-  for (const k of ['busA', 'busB']) {
-    const st = L.stops?.[k]
-    if (!st) { stops.push(at(busStop(), ...SITES[k], k === 'busA' ? Math.PI / 2 + .3 : .1)); continue }
-    scene.add(busBays(L, st))
-    for (const b of st.bays) stops.push(at(busStop(), ...b.shelter, b.shelterA, .1))
+  const stA = L.stops?.busA
+  if (!stA) stops.push(at(busStop(), ...SITES.busA, Math.PI / 2 + .3))
+  else {
+    scene.add(busBays(L, stA))
+    for (const b of stA.bays) stops.push(at(busStop(), ...b.shelter, b.shelterA, .1))
   }
+  // and Borgå busstation, where they turn round
+  stops.push(at(busStation(L), ...SITES.busSt, BUS_ST_A))
   stops.forEach(s => { s.visible = false })
 
   // protesters
@@ -1294,7 +1335,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     },
     update(t, dt, night, still, winter = 0) {
       statue.update(dt)
-      if (schaktObj.visible) yard.update(dt, vehicles.dumpers?.loading?.(), emit, still)
+      if (schaktObj.visible) { yard.away(vehicles.dumpers?.kitAway?.()); yard.update(dt, vehicles.dumpers?.loading?.(), emit, still) }
       updateRisers(risers, dt)
       updateBlock(t, dt, still)
       updateKrep(t, dt, still)

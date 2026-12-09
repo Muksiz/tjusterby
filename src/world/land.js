@@ -34,6 +34,8 @@ export const SITES = {
   biltema: [405, 166],
   // the Benkku statue (p_benkku) in Vårberga
   benkku: [716, 130],
+  // Borgå busstation, where the buses turn round: a lot beside Lovisavägen (r4) just out of town (BUS_ST)
+  busSt: [671.6, 54.1],
   // Teleberget, Hammars' highest point (MAIN.hills): Radio Gupi's mast on top (p_gupi). It stands above the sea when
   // Hammars sinks (flood.js), an island with a mast on it
   tele: [537, 251],
@@ -62,12 +64,25 @@ export const depotAt = (lx, lz) => {
 // -z, beside the tank lids (`lids`); after unloading they make a three-point turn to `out`, facing +z, and leave the way
 // they came. apron: the asphalt beside the forecourt [x0, x1, z0, z1]
 export const SNIGEL_TANK = { park: [-17, 0], out: [-11, 5], lids: [[-13.6, 1], [-13.6, 2.3]], apron: [-23, -13.8, -11, 12.5] }
-// The bus stops (Tjusterby on Kungsvägen, Borgå on the old Helsinki road): the road a little wider for a stretch on
-// either side (a map's `stops`: [road, a point by it]), a bay for each way with a shelter behind it. The buses pull
-// into the bay, stand there off the road while the cars go by, and pull out again (infra.js routes.buss: they run
-// through, onto the board in the west and off it to the north, so they never turn round). buildLand shapes them
-// (L.stops), sites.js lays their asphalt and shelters
-export const BUS_STOP = { busA: ['r1', [336, 205]], busB: ['r0', [641.5, 102]] }
+// The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side (a map's `stops`:
+// [road, a point by it]), a bay for each way with a shelter behind it. The buses pull into the bay, stand there off the
+// road while the cars go by, and pull out again. buildLand shapes it (L.stops), sites.js lays its asphalt and shelters
+export const BUS_STOP = { busA: ['r1', [336, 205]] }
+// Borgå busstation (SITES.busSt, turned BUS_ST_A; busStAt gives the world point), in its own frame: x along Lovisavägen
+// (r4) to the north-east, z out towards it (its middle at z = road). The buses (infra.js routes.buss) turn left off r4
+// into the lot (`inn`), stop at the platform (`stop`, facing +x, the platform on their right), make a three-point turn to
+// `out` (facing -x) and leave by `outt` to the right onto r4. slab: the asphalt [x0, x1, z0, z1]; platform: [x0, x1, z0, z1]
+export const BUS_ST_A = .976
+export const BUS_ST = {
+  road: 14, slab: [-28, 22, -8, 11.5], platform: [-6, 10, 1.9, 4.6],
+  inn: [[-21, 14], [-18, 12.4], [-15, 8.5], [-12, 4], [-9, 1], [-5, 0], [5, 0]],
+  stop: [5, 0], out: [4, -1.4],
+  outt: [[4, -1.4], [-6, -1.4], [-12, -.6], [-17, 2.5], [-21, 6.5], [-24, 11], [-26, 14]],
+}
+export const busStAt = (lx, lz) => {
+  const [x, z] = SITES.busSt, c = Math.cos(BUS_ST_A), s = Math.sin(BUS_ST_A)
+  return [x + lx * c + lz * s, z - lx * s + lz * c]
+}
 // the bay: BAY_W wider than the road for BAY_L either side of the stop, tapering back to the road's edge over BAY_T
 // more; the buses keep BAY_LANE out from the road's middle in it, and stop BAY_AT past the stop's middle
 export const BAY = { W: 3.6, L: 9, T: 9, LANE: 4.4, AT: 2 }
@@ -87,6 +102,16 @@ export const schaktAt = (lx, lz) => {
   const [x, z] = SITES.schakt, c = Math.cos(SCHAKT_A), s = Math.sin(SCHAKT_A)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
+// The dump trucks' haul tracks off the road to the big building sites (infra.js routes.jobs): from where they leave the
+// road to HAUL_SHORT short of the site, for each project with one. A dirt road is laid along each once its project is
+// bought (infra.haulRoads); the forest keeps clear of them from the start (L.haulD)
+export const HAUL_SHORT = 14
+const AIR_OFF = [176, 87], DC_OFF = [368, 139]
+export const HAULS = {
+  p_air1: [AIR_OFF, [AIR.x, AIR.y]], p_air2: [AIR_OFF, [AIR.x, AIR.y]], p_air3: [AIR_OFF, [AIR.x, AIR.y - 58]], p_air4: [AIR_OFF, [AIR.x + 58, AIR.y - 64]],
+  p_kylning: [DC_OFF, DC_SPOTS[0]],
+}
+export const haulEnd = ([a, b]) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [lerp(b[0], a[0], HAUL_SHORT / d), lerp(b[1], a[1], HAUL_SHORT / d)] }
 const AR = -AIR.a * Math.PI / 180
 export const runwayLocal = (x, z) => {
   const c = Math.cos(AR), s = Math.sin(AR), dx = x - AIR.x, dz = z - AIR.y
@@ -158,6 +183,8 @@ export const MAIN = {
     // round here are lifted for the E18's crossing over Östbanan to the south (lift), but not inside this pad
     [SITES.biltema[0], SITES.biltema[1] + 4, 21, 8, { at: SITES.biltema, nolift: true }],
     [...SITES.benkku, 7, 8], [...SITES.kungsporten, 23, 10], [...SITES.snigel, 17, 10],
+    // Borgå busstation: not flattened (its lot lies on the gentle slope), only kept clear
+    [...busStAt(-3, 1.75), 0, 0, { keep: [25, 10.5, BUS_ST_A] }],
     // the top of Teleberget, flat for Radio Gupi's mast
     [...SITES.tele, 4.5, 10, { keep: [6, 6, 0] }],
     // one pad under both pitches, so they lie level with each other on the slope
@@ -667,8 +694,11 @@ export function buildLand(M = MAIN) {
     return [k, { id, C, Q, t, e, R, inn, out, drive: [lane(inn), lane(out)], road: W(0, -6 * c), left, shelter, shelterA: Math.atan2(-rad[0], -rad[1]) }]
   }))
 
+  // how far (x, z) is from the nearest haul track (HAULS; the main map's)
+  const hauls = M.id === 'main' ? Object.values(HAULS).map(h => [h[0], haulEnd(h)]) : []
+  const haulD = (x, z) => hauls.reduce((m, P) => Math.min(m, dLine(x, z, P)), Infinity)
   return {
-    loops, stops,
+    loops, stops, haulD,
     map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,
