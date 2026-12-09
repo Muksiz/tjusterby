@@ -134,6 +134,7 @@ should finish in about 45 minutes (e.g. `bun run sim 4 ostbanan` and `bun run si
 - Graphics quality (`prefs.quality`: auto, low, high): the world is built at the quality it had at load;
   `world.setQuality` changes resolution and shadows at once, the rest waits for a reload. "Börja om" lives in the settings.
 - Developer mode (`DEV` in main.js: `devFill`, endless resources, its own save `tjusterby-idle-v2-dev`): `?dev` on the dev
-  server, or in any build the Utvecklarläge switch in the settings (`prefs.dev`), which saves and reloads the page.
+  server, or in any build the Utvecklarläge switch in the settings (`prefs.dev`), which saves and reloads the page
+  Shift-click a truck or bus on the map to send it home (`world.setDev`, `vehicles.sendHome`).
 - Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
 - Fonts are self-hosted via `@fontsource`; the build must make no external requests.
