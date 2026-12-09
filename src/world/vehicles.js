@@ -91,22 +91,27 @@ MODELS.lastbil = i => {
   g.userData.hose = hose; g.userData.trailer = trailer
   return g
 }
-// articulate(o): swing a semi-trailer (o.userData.trailer) after its tractor, o just posed. The trailer's axles are dragged
-// by the kingpin (a tractrix): they stay TRAILER_AXLE behind it, moving only towards it. Where o was put down somewhere new
-// (bought, back on the board, a new trip), the trailer starts straight behind it; it never folds past FOLD
-const FOLD = 1.1
-export function articulate(o) {
+// articulate(o, on): swing a semi-trailer (o.userData.trailer) after its tractor, o just posed. On a path (on: { P, s, dir },
+// o posed at s) its axles run on the path TRAILER_AXLE behind the kingpin, so standing still on it the trailer lies along
+// the road. Past a path's ends the axles are dragged by the kingpin (a tractrix). Off a path (on null: the three-point
+// turn at Snigel, whose arcs are too tight for a semi) it stays straight behind the cab. Where o was put down somewhere
+// new (bought, back on the board) the trailer starts straight behind it; it never folds past FOLD
+const FOLD = 1.1, _ta = [0, 0, 0]
+export function articulate(o, on = null) {
   const tr = o.userData.trailer
   if (!tr) return
   const yaw = o.rotation.y, fx = Math.cos(yaw), fz = -Math.sin(yaw), L = -TRAILER_AXLE
   const hx = o.position.x + fx * KINGPIN, hz = o.position.z + fz * KINGPIN
   let A = tr.userData.axle
-  if (!A || Math.abs(Math.hypot(hx - A[0], hz - A[1]) - L) > 2) A = tr.userData.axle = [hx - fx * L, hz - fz * L]
-  let dx = hx - A[0], dz = hz - A[1]
-  const d = Math.hypot(dx, dz) || 1
-  dx /= d; dz /= d
-  let rel = Math.atan2(-dz, dx) - yaw
+  const sa = on && on.s - on.dir * (L - KINGPIN)
+  if (on && sa >= 0 && sa <= on.P.len) {
+    on.P.side(sa, on.P.laneAt(sa) * on.dir, _ta)
+    A = tr.userData.axle = [_ta[0], _ta[2]]
+  } else if (!A || Math.abs(Math.hypot(hx - A[0], hz - A[1]) - L) > 2) A = tr.userData.axle = [hx - fx * L, hz - fz * L]
+  const d = Math.hypot(hx - A[0], hz - A[1]) || 1
+  let rel = Math.atan2(-(hz - A[1]) / d, (hx - A[0]) / d) - yaw
   rel = Math.atan2(Math.sin(rel), Math.cos(rel))
+  if (!on) rel = 0
   if (Math.abs(rel) > FOLD) rel = Math.sign(rel) * FOLD
   const ty = yaw + rel
   A[0] = hx - Math.cos(ty) * L; A[1] = hz + Math.sin(ty) * L
@@ -687,7 +692,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             o.position.set(q.x, Math.max(lerp(v.tp.A.y, v.tp.B.y, q.f), L.height(q.x, q.z) + .1), q.z)
             o.rotation.set(0, q.yaw, 0)
           } else poseOnPath(v.obj, P, s, P.laneAt(s) * dir, wb, dir)
-          articulate(v.obj)
+          articulate(v.obj, st.turn != null && v.tp ? null : { P, s, dir })
           if (v.obj.userData.hose) v.obj.userData.hose.visible = !!st.unload
           if (v.obj.userData.shut) v.obj.userData.shut.visible = !st.unload
           // indicators (the buses): where the route says (P.blink), and left in the last moments at a stop, pulling out
