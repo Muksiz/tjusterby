@@ -2,6 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+Read and follow AGENTS.md first: the rules every agent here follows (an issue for every piece of work, its state
+kept current, branches and pull requests, the checks before a pull request). Claude Code loads it from here:
+
+@AGENTS.md
+
 Tjusterby Tycoon: a short incremental parody game, in Swedish, with a three.js diorama map. Plain
 JavaScript (ES modules) built with Vite. README.md describes the game, both endings and the file layout.
 
