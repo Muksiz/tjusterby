@@ -9,9 +9,10 @@ import { BOX } from './traffic.js'
 
 const GREEN = [15, 12], AMBER = 3, ALLRED = 1.5
 const CYCLE = GREEN[0] + GREEN[1] + 2 * (AMBER + ALLRED)
-// the stop line: where the cars stop (traffic.js BOX: where a route comes into the junction, the front of a car waiting
-// there), each light's stop; the posts stand a little ahead of it, level with a waiting car's front or just past it
-const POST_AHEAD = .4
+// the stop line: where the cars stop (traffic.js BOX: where a route comes into the junction; a waiting car's front is
+// .8 short of it), each light's stop; the posts stand POST_AHEAD further in, a little ahead of a waiting car's front, so
+// it plainly waits before its light
+const POST_AHEAD = 2.8
 const LAMP = [0xff3b2f, 0xffb21e, 0x3fdc5a] // red, amber, green, top to bottom
 
 export function buildLights(L, root) {

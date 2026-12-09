@@ -348,20 +348,36 @@ function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [dep
       const gx = rd(lx + .2, lz) - rd(lx - .2, lz), gz = rd(lx, lz + .2) - rd(lx, lz - .2), g = Math.hypot(gx, gz) || 1
       lx += (EDGE - d) * gx / g; lz += (EDGE - d) * gz / g
     }
-    V.push([lx, gy(...toW(lx, lz)) + lift - y0, lz])
+    const g0 = gy(...toW(lx, lz))
+    V.push([lx, g0 + lift - y0, lz, g0 - y0])
   }
   const at_ = (i, j) => i * (nz + 1) + j
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const k = [at_(i, j), at_(i, j + 1), at_(i + 1, j), at_(i + 1, j + 1)]
     if (k.every(q => on[q])) continue
     if (k.every(q => off[q])) continue
-    const [a, b, c, d] = k.map(q => V[q])
+    const [a, b, c, d] = k.map(q => V[q].slice(0, 3))
     pos.push(...a, ...b, ...c, ...c, ...b, ...d)
   }
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   geo.computeVertexNormals()
-  return part(geo, color)
+  if (shape) return part(geo, color)
+  // a concrete skirt round its outer edge, from the asphalt's edge down into the ground (none along a road's edge)
+  const sk = [], edge = [...Array.from({ length: nx + 1 }, (_, i) => at_(i, 0)), ...Array.from({ length: nz }, (_, j) => at_(nx, j + 1)),
+    ...Array.from({ length: nx }, (_, i) => at_(nx - 1 - i, nz)), ...Array.from({ length: nz }, (_, j) => at_(0, nz - 1 - j))]
+  for (let e = 1; e < edge.length; e++) {
+    const p = V[edge[e - 1]], q = V[edge[e]]
+    if (on[edge[e - 1]] || on[edge[e]]) continue
+    const top = [p[0], p[1] - .01, p[2]], top2 = [q[0], q[1] - .01, q[2]], bot = [p[0], p[3] - .3, p[2]], bot2 = [q[0], q[3] - .3, q[2]]
+    // (both ways round: seen from outside whichever way the edge runs)
+    sk.push(...top, ...bot, ...top2, ...top2, ...bot, ...bot2, ...top, ...top2, ...bot, ...top2, ...bot2, ...bot)
+  }
+  if (!sk.length) return part(geo, color)
+  const sg = new THREE.BufferGeometry()
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(sk, 3))
+  sg.computeVertexNormals()
+  return merge([part(geo, color), part(sg, 0xa9a69c)])
 }
 
 function depot(L) {
@@ -649,8 +665,8 @@ function benkku() {
 }
 
 // Radio Gupi on Teleberget (p_gupi): a lattice mast, three legs painted red and white in bands, tapering to the top,
-// with dishes on its sides, an aviation light at the top and half way up (lit at night, MAT.red), and the station's
-// hut at its foot with the station's name on it (the slogan, "your local gupi dealer", is for the paper and the radio)
+// with dishes on its sides, an aviation light at the top and half way up (lit at night, MAT.red), on a concrete footing.
+// The station's hut stands down on the flat at the hill's foot (gupiHut, SITES.gupiHut), a cable up to the mast on poles
 const GUPI_H = 30
 function gupiMast() {
   const g = new THREE.Group(), mast = new THREE.Group(), parts = [], hut = [], RED = 0xd23b2c, WHITE = 0xf1efe8, STEEL = 0x8c9196
@@ -679,15 +695,53 @@ function gupiMast() {
     dish.rotateY(-a); dish.translate(Math.cos(a) * r, y, Math.sin(a) * r); parts.push(part(dish, 0xe9e7e0))
   }
   hut.push(part(box(7, .6, 7), 0xa9a69c, { y: 0 }))
-  // the hut: white, a flat roof, a door, a sign on the roof edge
-  hut.push(part(box(7.6, 3, 4), 0xf3f1ea, { x: 7, z: 2.5 }), part(box(8, .3, 4.4), 0x4d5357, { x: 7, y: 3, z: 2.5 }), part(box(1.2, 2.1, .1), 0x2f6fb3, { x: 5.2, y: 0, z: 4.55 }))
   mast.add(mesh(merge(parts))); g.add(mesh(merge(hut)), mast)
-  const sign = signMesh('RADIO GUPI', 5.2, 1, { w: 512, h: 98, bg: '#d23b2c', fg: '#fff', font: '800 60px Rubik, sans-serif', double: true })
-  sign.position.set(7, 3.75, 4.75); g.add(sign)
   // the aviation lights
   for (const y of [GUPI_H + 6.2, GUPI_H / 2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.7, .7, .7), MAT.red); l.position.set(0, y, 0); mast.add(l) }
   // mast: hidden while it is on its way (bought after Hammars sank: game.js GUPI_LATE)
   return { group: g, mast }
+}
+// the station's hut (white, a flat roof, a door, a sign on the roof edge, its front local +z) on a concrete slab, and
+// the cable from its roof up the hill to the mast (at, its world position, 6 up its side) on wooden poles: all in world
+// coordinates, one group (it sinks with Hammars: flood.js)
+function gupiHut(L, at) {
+  const g = new THREE.Group(), [hx, hz] = SITES.gupiHut, a = SITES.gupiHutA, hy = L.height(hx, hz)
+  const hut = new THREE.Group()
+  hut.add(mesh(merge([
+    part(box(9.4, .4, 6), 0xa9a69c, { y: -.2 }),
+    part(box(7.6, 3, 4), 0xf3f1ea), part(box(8, .3, 4.4), 0x4d5357, { y: 3 }), part(box(1.2, 2.1, .1), 0x2f6fb3, { x: -1.8, z: 2.05 }),
+    // where the cable comes in: a box on the roof at the back
+    part(box(.6, .5, .6), 0x6b7074, { x: 3, y: 3.3, z: -1.4 }),
+  ])))
+  const sign = signMesh('RADIO GUPI', 5.2, 1, { w: 512, h: 98, bg: '#d23b2c', fg: '#fff', font: '800 60px Rubik, sans-serif', double: true })
+  sign.position.set(0, 3.75, 2.25); hut.add(sign)
+  hut.position.set(hx, hy, hz); hut.rotation.y = a; g.add(hut)
+  // the cable: from the roof box, over two poles, to the mast
+  const c = Math.cos(a), sn = Math.sin(a), start = [hx + 3 * c - 1.4 * sn, hy + 3.6, hz - 3 * sn - 1.4 * c]
+  const d = Math.hypot(at[0] - start[0], at[2] - start[2]), ux = (at[0] - start[0]) / d, uz = (at[2] - start[2]) / d
+  const end = [at[0] - ux * 1.4, at[1], at[2] - uz * 1.4], pts = [start]
+  const parts = []
+  for (const f of [1 / 3, 2 / 3]) {
+    const x = lerp(start[0], end[0], f), z = lerp(start[2], end[2], f), y = L.height(x, z)
+    parts.push(part(cyl(.13, .16, 4.4, 8), 0x6b4f35, { x, y: y + 2.2 - .4, z }), part(box(.9, .12, .12), 0x6b4f35, { x, y: y + 3.8, z, ry: Math.atan2(-uz, ux) + Math.PI / 2 }))
+    pts.push([x, y + 3.9, z])
+  }
+  pts.push(end)
+  // (each span sags a little in the middle)
+  for (let i = 1; i < pts.length; i++) {
+    const A = pts[i - 1], B = pts[i], n = 8, span = Math.hypot(B[0] - A[0], B[2] - A[2]), sag = span * .035
+    for (let k = 0; k < n; k++) {
+      const q = t => [lerp(A[0], B[0], t), lerp(A[1], B[1], t) - sag * 4 * t * (1 - t), lerp(A[2], B[2], t)]
+      const p0 = q(k / n), p1 = q((k + 1) / n), dv = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), len = dv.length()
+      const geo = box(len, .07, .07)
+      geo.translate(0, -.035, 0)
+      geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), dv.normalize()))
+      geo.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2)
+      parts.push(part(geo, 0x1d1f21))
+    }
+  }
+  g.add(mesh(merge(parts)))
+  return g
 }
 
 // Strömsbergs kraftverk by Borgå å in Saxby: a red-brick power station, always there; the fish ladder (p_strom)
@@ -1017,6 +1071,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const biltemaObj = at(biltema(), ...SITES.biltema, SITES.biltemaA); biltemaObj.visible = false
   const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
   const gupi = gupiMast(), gupiObj = at(gupi.group, ...SITES.tele, 2.3); gupiObj.visible = false
+  const gupiLow = gupiHut(L, [SITES.tele[0], gupiObj.position.y + 6, SITES.tele[1]]); gupiLow.visible = false; scene.add(gupiLow)
   const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
   at(haxGarage(L), ...SITES.haxGarage, SITES.haxGarageA)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
@@ -1306,7 +1361,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   return {
     bar, barScreen,
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
-    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, gupiObj, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
+    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, gupiObj, gupiLow, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
     sync(S) {
@@ -1326,6 +1381,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       if (!S.animate || !bilWant) setBiltema(bilWant)
       benkkuObj.visible = !!S.benkku; statue.set(S.benkku === 'down', false)
       gupiObj.visible = !!S.gupi; gupi.mast.visible = S.gupi === 'mast'
+      // (the hut down the hill goes under with Hammars: flood.js hides it once it has)
+      if (!S.flood) gupiLow.visible = !!S.gupi
       salmon.on = !!S.lax && !S.damm
       damm.visible = !!S.damm
       schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)

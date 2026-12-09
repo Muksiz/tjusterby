@@ -44,6 +44,9 @@ export const SITES = {
   // Teleberget, Hammars' highest point (MAIN.hills): Radio Gupi's mast on top (p_gupi). It stands above the sea when
   // Hammars sinks (flood.js), an island with a mast on it
   tele: [537, 251],
+  // Radio Gupi's hut, down on the flat at Teleberget's north foot by the Gammelbacka road (a cable up to the mast),
+  // its front towards the junction (gupiHutA)
+  gupiHut: [531, 228], gupiHutA: -2.84,
   // the Laxfest in Saxby, by Borgå å below Strömsberg; and Googol's dam across the river there (p_damm)
   laxfest: [531, -6], damm: [489, -16],
   // Kreppelby station on Östbanan, south of the line (Jackarbyvägen runs close by on the north side)
@@ -67,8 +70,8 @@ export const depotAt = (lx, lz) => {
 // shop at the back (-z), the canopy in the middle, r23 coming in at the front (+z). The tankers that deliver there
 // (infra.js routes.lastbil) come in off r23 across the front and down the apron on its -x side to park at `park`, facing
 // -z, beside the tank lids (`lids`); after unloading they make a three-point turn to `out`, facing +z, and leave the way
-// they came. apron: the asphalt beside the forecourt [x0, x1, z0, z1]
-export const SNIGEL_TANK = { park: [-17, 0], out: [-11, 5], lids: [[-13.6, 1], [-13.6, 2.3]], apron: [-23, -13.8, -11, 12.5] }
+// they came. apron: the asphalt beside the forecourt [x0, x1, z0, z1] (short of the off-ramp from Borgå, ramp7)
+export const SNIGEL_TANK = { park: [-17, 0], out: [-11, 5], lids: [[-13.6, 1], [-13.6, 2.3]], apron: [-23, -13.8, -8.5, 12.5] }
 // The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side (a map's `stops`:
 // [road, a point by it]), a bay for each way with a shelter behind it. The buses pull into the bay, stand there off the
 // road while the cars go by, and pull out again. buildLand shapes it (L.stops), sites.js lays its asphalt and shelters
@@ -263,7 +266,8 @@ export const MAIN = {
     // (after Kungsporten: where the two meet, Biltema's thin car park keeps its ground flat and Kungsporten's deep one
     // shows its side)
     [...along(SITES.biltema, SITES.biltemaA, 1.6, 4), 25, 8, { y: 4.8, nolift: true, rect: [17.6, 17, SITES.biltemaA] }],
-    [...SITES.snigel, 17, 10, { rect: [15, 13, SITES.snigelFace] }],
+    // (Snigel's: the forecourt and the tankers' apron beside it, SNIGEL_TANK.apron)
+    [...SITES.snigel, 17, 10, { rect: [15, 13, SITES.snigelFace] }], [...snigelAt(-18.4, 2), 8, 8, { at: SITES.snigel, rect: [5.1, 11, SITES.snigelFace] }],
     // Hax Bil & Plåt's yard
     [...SITES.haxGarage, 15, 8, { rect: [14, 10, SITES.haxGarageA] }],
     [...SITES.benkku, 7, 8],
@@ -271,8 +275,9 @@ export const MAIN = {
     ...Object.values(TIPS).map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, 0, { keep: [Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 4, 7, Math.atan2(a[1] - b[1], b[0] - a[0])] }]),
     // Borgå busstation: not flattened (its lot lies on the gentle slope), only kept clear
     [...busStAt(-3, 1.75), 0, 0, { keep: [25, 10.5, BUS_ST_A] }],
-    // the top of Teleberget, flat for Radio Gupi's mast
+    // the top of Teleberget, flat for Radio Gupi's mast, and the flat at its foot for the station's hut
     [...SITES.tele, 4.5, 10, { keep: [6, 6, 0] }],
+    [...SITES.gupiHut, 5, 5, { rect: [5.5, 3.8, SITES.gupiHutA] }],
     // one pad under both pitches, so they lie level with each other on the slope
     [...SITES.footballMid, 29, 10, { keep: [19, 27, SITES.footballA] }],
     // Kreppelby's skyscrapers

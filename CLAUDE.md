@@ -124,7 +124,8 @@ Three layers, with data flowing one way:
      flag `benkku` and an extra edition, `world.benkkuFall`.
    - Radio Gupi (`p_gupi`, either route): a radio mast on Teleberget (`SITES.tele`, between the two roads into Hammars), Hammars' highest point, a hill of the map's own
      (`MAIN.hills`) high enough to stand above the sea when Hammars floods (`flood.js`): then it is an island with the mast on it.
-     All income +4 % and less suspicion; the mast and its hut are `gupiMast()` in sites.js (`G.gupi`). The car radio becomes Radio
+     All income +4 % and less suspicion; the mast is `gupiMast()` in sites.js (`G.gupi`); the station's hut stands on the flat
+     at the hill's foot (`gupiHut`, `SITES.gupiHut`), a cable up to the mast on two poles, and goes under with Hammars (`flood.add`). The car radio becomes Radio
      Gupi 104,2, "your local gupi dealer" (in English, always; not on the sign) (`setStation` in radio.js: its name, jingle and the slogan read before the news), and its news
      fills in with Tjusterby Hö's press releases (`GUPI_FILL` in main.js). Bought after Hammars has sunk, the builders forget the
      mast (`GUPI_LATE`, `S.gupiLate`: the map shows the hut alone, `G.gupi` 'hut', the station is off the air, `gupiOnAir`; flag
@@ -249,7 +250,8 @@ E18's viaduct over r9 is short and low (`MAIN.overShort`) so they meet the E18 n
 traffic leaves them to the lorries (`trafficGraph`).
 A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway,
 Box Schakt's gravel): it lies on the ground as drawn (`L.groundY`, the terrain mesh, set by `buildTerrain`; between its points
-it can stand above `L.height`, in the ditch by a road), and its edge is slid off the roads to follow them.
+it can stand above `L.height`, in the ditch by a road), and its edge is slid off the roads to follow them; a concrete skirt
+runs down from its outer edge into the ground (not along a road, nor round a `shape`).
 `Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
@@ -310,7 +312,14 @@ other wait gives up after `PATIENT` seconds and drives on through.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out
-in the other lane at `v.ov` 1), and the cars coming the other way stop for one out in their lane. Not the buses.
+in the other lane at `v.ov` 1; a semi-trailer follows it out, `articulate`'s `m`), and the cars coming the other way stop for
+one out in their lane. Not the buses. Nothing may be in the other lane for `PASS_LOOK` along the way (`otherLaneBusy`), no
+light for 140 beyond the pass; one out passing goes back in if something comes before it is alongside, and never stops at a
+red light out there. The trucks and dumpers also look along their own way for anything on it (`pathClear`: round a
+roundabout or a bend, where `clearAhead`'s straight look misses), and the cars stop for any part of a truck's body (`bodyD`).
+Their speed (`paceAt`): the E18's, less on other roads, slow in lots, fields, loops and roundabouts and near Kungsporten,
+Kullo åkeri, Box Schakt, Biltema and Snigel (the tankers' paths are timed by it, `paced`, a `P.cost`); at a tip one dumper
+at a time turns round, the next waits `TIP_WAIT` short of it.
 Headlights (`addBeams`, `headlights(o, night, high)`): the trucks, buses, rubbish trucks and Ville's taxi light the road ahead
 at night (`nightK`, the update's night), and the high beams flash a glare at the lamps by day too.
 
