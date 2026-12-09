@@ -156,11 +156,11 @@ build makes no external requests.
   - `voyage.js` – the tanker's route and timetable: when it lies at the berth, leaves and the next one comes in (no three.js)
   - `infra.js` – the road layer with signs and cones, Östbanan, vehicle routes
   - `vehicles.js` – the vehicles' movement (shuttles, train timetable, plane circuit, the background traffic), their models sized for the board
-  - `sites.js` – data centres, airport, station, depot, rink, swimming hall, protesters, parties, envelopes
+  - `sites.js` – where and when the data centres, airport, station, depot, rink, swimming hall, protesters, parties and envelopes appear
   - `winter.js` – the summer/winter switch: a shader patch that puts snow on everything facing up, sea ice, falling snow; and Snäckviken's everlasting winter
   - `flood.js` – Hammars sinking on the Googol route: the ground drops below the sea, and what stands on it goes with it
   - `gem.js` – the bad ending: a shader patch that turns materials into paperclips inside a growing front, loose 3D paperclips, the giant one
   - `particles.js`, `overlay.js`, `kit.js` – smoke and dust, HTML labels and pops, modelling helpers
-- `src/assets/` – the 3D models on their own, with no placement or game logic: `trees.js` (trees and boulders), `boats.js`, `birds.js` (gulls), `houses.js`, `landmarks.js` (cathedral, manor, Kungsporten), `refinery.js`, `bales.js`, `vehicles.js` (every vehicle)
+- `src/assets/` – the 3D models on their own, with no placement or game logic: `trees.js` (trees and boulders), `boats.js`, `birds.js` (gulls), `houses.js`, `landmarks.js` (cathedral, manor, Kungsporten), `refinery.js`, `bales.js`, `vehicles.js` (every vehicle), `buildings.js`, `machines.js`, `people.js`
 - `src/style.css` – styles
 - `scripts/sim.js` – pacing simulator
