@@ -202,7 +202,10 @@ Three layers, with data flowing one way:
    family that only builds it (geometry, materials and the colours it comes in) and knows nothing of the land, the game
    or where it stands; the world modules import them and place, instance and animate them. So far: `trees.js` (the three
    crowns, trunks, bark and leaf colours, boulders, and the swaying crown material with its `wind` clock),
-   `boats.js` (sailboat, motorboat) and `birds.js` (the gull), used by `nature.js`. `tests/assets.test.js` builds each
+   `boats.js` (sailboat, motorboat) and `birds.js` (the gull), used by `nature.js`; `houses.js` (the instanced body, gable
+   roof and chimney, and each kind's walls with their windows, `wallMat`/`windowMats`), `landmarks.js` (cathedral,
+   manor, Kungsporten's stores), `refinery.js` (tanks, process units, pipe rack, flare and flame, chimney, pier, sign)
+   and `bales.js`, used by `towns.js`. `tests/assets.test.js` builds each
    one on its own.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types). With
