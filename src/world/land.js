@@ -4,6 +4,7 @@
 import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY, SIGNS, LABELS, KULLO_RAMPS, KUNGSPORTEN_RAMPS } from '../data.js'
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings, dLine } from './geo.js'
 import { shapeRoads, levelRoads } from './roadnet.js'
+import { applyPlan, roadPlanOf } from './roadplan.js'
 
 // ---------- sites (map units) ----------
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
@@ -402,6 +403,9 @@ function fillRings(rings, hit) {
 const ringPts = R => Array.from({ length: R.length / 2 + 1 }, (_, i) => [R[(i * 2) % R.length], R[(i * 2 + 1) % R.length]])
 
 export function buildLand(M = MAIN) {
+  // the roads the player has built, moved or torn down (roadplan.js): the board's own plan in place of its roads
+  const mapBase = M
+  M = applyPlan(M, roadPlanOf(M.id))
   const noise = makeNoise(7), noise2 = makeNoise(23)
 
   // coast: signed distance, positive on land
@@ -969,7 +973,7 @@ export function buildLand(M = MAIN) {
   const haulD = (x, z) => hauls.reduce((m, P) => Math.min(m, dLine(x, z, P)), Infinity)
   return {
     loops, stops, haulD,
-    map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts, turnarounds,
+    map: M, mapBase, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts, turnarounds,
     sdf, riverD, roadD, railD, base, height, roadY, roadTop, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, keepOut, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,
   }
