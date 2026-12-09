@@ -9,6 +9,8 @@ import { buildListener } from './listen.js'
 import { buildTerrain, waterTime, waterSky } from './terrain.js'
 import { buildTabletop } from './tabletop.js'
 import { planTrees, buildTrees, buildAirForest, buildBoats, buildGulls, wind } from './nature.js'
+import { buildFishing } from './fishing.js'
+import { FISH_SPOT } from './fishspot.js'
 import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
 import { buildVehicles } from './vehicles.js'
@@ -131,6 +133,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const sites = buildSites(L, scene, rail, emit, vehicles)
   const boats = buildBoats(L, scene)
   const gulls = buildGulls(scene)
+  // the fishing spot in the bay east of the Sköldvik berth: anglers in summer, ice fishers in winter
+  const fishing = buildFishing(L, scene)
   const overlay = buildOverlay(container, L)
   const gem = buildGem(L, scene, emit, { low: quality === 'low' })
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce })
@@ -663,6 +667,7 @@ export async function createWorld(container, hooks, opts = {}) {
       tabletop.update(t)
       towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3, reduce, winterK)
       if (!reduce && !frozen) { boats(wt, gem.stage != null ? inGem : null); gulls(wt) }
+      fishing.update(wt, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
       emit.update(dt, reduce)
     }
     sites.update(t, dt, night, reduce, winterK)

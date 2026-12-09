@@ -271,6 +271,12 @@ then freezing over from its edges (`laneOpen`), with its floes (`laneFloes`, see
 wide as the hull (`LANE.pad`), so the ice meets the ship, and its outline is ragged (`laneOutline`, seeded per piece).
 tanker.js draws them a few times a second as grey slush of broken ice a shade darker than the sea ice, a thin ridge of
 crushed ice round it (another outline of the piece) and floes packed in it, scaled by how frozen the water is (`winterK`).
+The fishing spot in the bay east of the berth (`FISH_SPOT`): `src/world/fishspot.js` (no three.js) plans where things go
+from the land's `sdf` and a seeded source (`fishingPlan`: anchored rowboats in deep water, an angler on the nearest bank,
+holes in the ice each with a fisher sitting `FISH.seat` from it facing it, someone drilling a new one (`drill`), a
+kicksled clear of them), and `src/world/fishing.js` draws a summer group and a winter group. `update` shows one by
+`winterK` (as the boats are hidden on the ice), bobs the boats, jigs the rods and turns the ice auger (not with reduced
+motion), and hides both once the paperclips reach the spot (`inGem`).
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
 roadnet.js: each leaves r2 on a stub at a T, ramp2 forking off ramp1's, and ends in a merge lane beside the E18; ramp3 loops
