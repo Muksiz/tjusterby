@@ -211,7 +211,10 @@ Three layers, with data flowing one way:
    `CAR_SIZE`) and drives them; `buildings.js` (data centres, office towers, Benkku's statue, Gupi's mast, Strömsberg,
    rink, pitch, swimming hall, bus stop, the runway texture), `machines.js` (crane, excavator, loader) and `people.js`
    (a person, an envelope), used by `sites.js`, which keeps the sites that are laid out on the land (airport, station,
-   depot, Schakt, Biltema, Snigel, Hax's garage, the bus station). Models that paint a canvas texture build under `bun test` with `tests/canvas-stub.js`. `tests/assets.test.js` builds each
+   depot, Schakt, Biltema, Snigel, Hax's garage, the bus station); `lovisa.js` (Lovisa's churches, town hall, fortress,
+   power station, harbour crane and ship, the data centre, rubbish bags), used by `world/lovisa.js`; and `tabletop.js`
+   (die faces, play money, the spare houses, the compass), used by `world/tabletop.js`. The terrain was already a module
+   of its own: `terrain.js` builds the ground, its painted texture and the water from the land's data in `land.js`. Models that paint a canvas texture build under `bun test` with `tests/canvas-stub.js`. `tests/assets.test.js` builds each
    one on its own.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types). With
