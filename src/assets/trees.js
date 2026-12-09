@@ -42,3 +42,6 @@ export const crownMat = () => swaying(new THREE.MeshStandardMaterial({ roughness
 export const rockGeo = () => new THREE.DodecahedronGeometry(1, 0)
 export const rockMat = () => new THREE.MeshStandardMaterial({ color: 0x8d8e89, roughness: .95, flatShading: true })
 export const ROCK = [0x8d8e89, 0x9a9690, 0x7d7f7c, 0xa39c8f]
+
+// how far each kind's crown reaches from its trunk, at scale 1 (to keep buildings out from under them)
+export const CROWN_R = [2.7, 2.6, 2.3]

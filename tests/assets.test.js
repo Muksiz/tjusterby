@@ -5,6 +5,10 @@ import * as THREE from 'three'
 import { crownGeos, LEAVES, TRUNK_H, TRUNK_R, BARK, trunkGeo, crownMat, rockGeo, ROCK, wind } from '../src/assets/trees.js'
 import { sailboat, motorboat, HULLS } from '../src/assets/boats.js'
 import { gull } from '../src/assets/birds.js'
+import { bodyGeo, bodyMats, roofGeo, chimneyGeo, HOUSE_KINDS } from '../src/assets/houses.js'
+import { cathedral, manor, KUNGS_STORES } from '../src/assets/landmarks.js'
+import { processUnits, COLUMNS, pipeRack, flareStack, FLARE_H, flame, chimney, CHIMNEY_H, pier, tankGeo, lidGeo } from '../src/assets/refinery.js'
+import { baleGeo, BALE_R } from '../src/assets/bales.js'
 
 const boxOf = o => new THREE.Box3().setFromObject(o)
 
@@ -61,5 +65,45 @@ describe('bird assets', () => {
     expect(a.L.geometry).toBe(b.L.geometry)
     expect(a.L.material).toBe(b.L.material)
     expect(a.position.length()).toBe(0)
+  })
+})
+
+// (the models with painted textures, the walls, signs and bales' wrap, need a browser's canvas: their shapes are tested here)
+describe('town assets', () => {
+  test('a house is a unit body, gable roof and chimney, scaled per house, in four kinds', () => {
+    expect(HOUSE_KINDS).toEqual(['house', 'red', 'block', 'barn'])
+    const b = bodyGeo(); b.computeBoundingBox()
+    expect(b.boundingBox.min.toArray()).toEqual([-.5, 0, -.5]); expect(b.boundingBox.max.toArray()).toEqual([.5, 1, .5])
+    // walls on the sides, the flat roof on top and bottom (BoxGeometry's face order: +x, -x, +y, -y, +z, -z)
+    expect(bodyMats('w', 'r')).toEqual(['w', 'w', 'r', 'r', 'w', 'w'])
+    const r = roofGeo(); r.computeBoundingBox()
+    expect(r.boundingBox.min.y).toBeCloseTo(0); expect(r.boundingBox.max.y).toBeCloseTo(1)
+    const c = chimneyGeo(); c.computeBoundingBox()
+    expect(c.boundingBox.min.y).toBeCloseTo(0)
+  })
+  test('the cathedral has its bell tower apart, and the manor stands at the origin', () => {
+    const g = cathedral()
+    expect(g.children.length).toBe(2)
+    expect(g.children[1].position.toArray()).toEqual([-24, 0, 14])
+    expect(boxOf(g).max.y).toBeGreaterThan(18)
+    const m = boxOf(manor())
+    expect(Math.abs(m.min.x + m.max.x)).toBeLessThan(1)
+    expect(KUNGS_STORES.map(s => s[6])).toEqual(['KORVKUNGEN', 'BYGG-BOSSE', 'MOTONET'])
+  })
+  test('the refinery parts: columns, a pipe rack its length, the flare and the chimney their heights', () => {
+    expect(boxOf(processUnits()).max.y).toBeCloseTo(Math.max(...COLUMNS.map(c => c[2])), 1)
+    const p = boxOf(pipeRack(40))
+    expect(p.max.x - p.min.x).toBeCloseTo(40, 0)
+    expect(boxOf(flareStack()).max.y).toBeCloseTo(FLARE_H, 1)
+    expect(boxOf(chimney()).max.y).toBeCloseTo(CHIMNEY_H, 1)
+    const { outer, inner } = flame()
+    expect(outer.material.transparent && !inner.material.transparent).toBe(true)
+    expect(boxOf(pier()).max.x).toBeCloseTo(22)
+    for (const g of [tankGeo(), lidGeo()]) { g.computeBoundingBox(); expect(g.boundingBox.min.y).toBeCloseTo(0); expect(g.boundingBox.max.y).toBeCloseTo(1) }
+  })
+  test('a bale lies on its side', () => {
+    const g = baleGeo(); g.computeBoundingBox()
+    expect(g.boundingBox.max.y).toBeCloseTo(BALE_R)
+    expect(g.boundingBox.max.z).toBeCloseTo(1.1)
   })
 })
