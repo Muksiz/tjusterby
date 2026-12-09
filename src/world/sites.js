@@ -6,7 +6,7 @@ import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { derbyCanvas } from './badges.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS, lotMesh } from './kit.js'
 import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt, ROAD_UP } from './land.js'
-import { planeGeo, MODELS } from './vehicles.js'
+import { planeGeo, MODELS, BIG_SIZE } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
 
@@ -479,7 +479,7 @@ function schakt(L) {
   g.add(sign)
   const ld = loader(); ld.g.position.set(Y.loader[0], gy(...Y.loader) + .1, Y.loader[1]); g.add(ld.g)
   const machines = [ld.g, ...[[11.5, 6, 2.15], [6.5, -3.5, .15], [-12, 12.5, .3], [-6, -5, -2.2], [-15, -3, 1.4]].map(([x, z, a]) => {
-    const e = excavator(); e.position.set(x, gy(x, z) + .2, z); e.rotation.y = a; e.scale.setScalar(.8); g.add(e); return e
+    const e = excavator(); e.position.set(x, gy(x, z) + .2, z); e.rotation.y = a; e.scale.setScalar(.8 * BIG_SIZE); g.add(e); return e
   })]
   machines.forEach(m => { m.visible = false })
   let shown = 0, away = false
@@ -1155,7 +1155,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const roadA = Math.atan2(uz, ux)
   const groundY = (x, z) => L.roadD(x, z) < 7 ? Math.max(L.roadY(x, z, 'e18'), L.height(x, z)) : L.height(x, z)
   // where each tractor parks: [along, across, twist]. Three herringbone across the road, then the verges
-  const SLOTS = [[-1.6, -3.7, .65], [1.4, 0, -.65], [-1.6, 3.7, .65], [1.2, 8.2, -.3], [-9, -9.5, .9], [9, 9.5, -.8], [-15, 10, .4], [15, -10, -.5]]
+  // (all between the old Helsinki road, r0, a dozen units to the north, and the fields south: none on r0)
+  const SLOTS = [[-1.6, -3.7, .65], [1.4, 0, -.65], [-1.6, 3.7, .65], [1.2, 8.2, -.3], [-9, -9.5, .9], [9, 9.5, -.8], [-17, -10.5, .4], [15, -10, -.5]]
   const beaconMat = new THREE.MeshStandardMaterial({ color: 0xff9a1a, emissive: 0xff8a00, emissiveIntensity: 0 })
   beaconMat.userData.noSnow = true
   const blockers = SLOTS.map(([a, c, tw], i) => {
@@ -1175,11 +1176,11 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   banner.position.set(bpx, groundY(bpx, bpz) + 5, bpz); banner.rotation.y = -roadA + Math.PI / 2
   const poles = mesh(merge([part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: -7 }), part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: 7 })]))
   poles.position.set(bpx, groundY(bpx, bpz), bpz); poles.rotation.y = banner.rotation.y
-  const pul = [bx - ux * 6 + px * 14, bz - uz * 6 + pz * 14]
+  const pul = [bx - ux * 4 - px * 14, bz - uz * 4 - pz * 14]
   const pulla = mesh(merge([part(box(4, 1.8, 2), 0x8a5a3a), part(box(4.2, .1, 2.2), 0xf4f1ea, { y: 1.8 }), ...[-1.2, 0, 1.2].map(x => part(new THREE.SphereGeometry(.45, 8, 6), 0xc98a3c, { x, y: 2.1 }))]))
   pulla.position.set(pul[0], groundY(...pul), pul[1])
-  // a few villagers with placards at the barricade
-  const crowd = [[-6, -4], [-5, 0], [-6.5, 4], [-4, 9], [-8, 12]].map(([a, c], i) => {
+  // a few villagers with placards at the barricade, on the E18 (none out on the old Helsinki road north of it)
+  const crowd = [[-6, -4], [-5, 0], [-6.5, 4]].map(([a, c], i) => {
     const p = person(i + 3), x = bx + ux * a + px * c, z = bz + uz * a + pz * c
     p.position.set(x, groundY(x, z), z); p.rotation.y = -roadA + Math.PI + (Math.random() - .5) * .6
     return p

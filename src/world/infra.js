@@ -458,11 +458,12 @@ export function buildRoads(L, scene) {
       // lane's inner edge: edge and dashed, worked out above) and the road lies on the ground, as the asphalt goes on there
       const sides = [-1, 1]
       for (const side of [0, 1]) {
-        const open = [...edge[sides[side]], ...dashed[sides[side]]], has = s => open.some(([a, c]) => s >= a - .6 && s <= c + .6)
+        // (has: whether the edge is lined there, closed: not open to another road's asphalt)
+        const lined = [...edge[sides[side]], ...dashed[sides[side]]], has = s => lined.some(([a, c]) => s >= a - .6 && s <= c + .6)
         const lp = [], idx = []
         rows.forEach((row, i) => {
           const [x, y, z] = row[side], h = L.height(x, z), up = y - h
-          const bot = up > 1.4 ? y - 1.3 : has(S[i].s) && up < .5 ? y - .02 : Math.min(y - .45, h - .4)
+          const bot = up > 1.4 ? y - 1.3 : !has(S[i].s) && up < .5 ? y - .02 : Math.min(y - .45, h - .4)
           lp.push(x, y - .02, z, x, bot, z)
           if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
         })

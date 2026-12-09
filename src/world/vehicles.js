@@ -103,10 +103,10 @@ const FOLD = 1.1, _ta = [0, 0, 0]
 export function articulate(o, on = null) {
   const tr = o.userData.trailer
   if (!tr) return
-  const yaw = o.rotation.y, fx = Math.cos(yaw), fz = -Math.sin(yaw), L = -TRAILER_AXLE
-  const hx = o.position.x + fx * KINGPIN, hz = o.position.z + fz * KINGPIN
+  const k = o.base ?? 1, KP = KINGPIN * k, yaw = o.rotation.y, fx = Math.cos(yaw), fz = -Math.sin(yaw), L = -TRAILER_AXLE * k
+  const hx = o.position.x + fx * KP, hz = o.position.z + fz * KP
   let A = tr.userData.axle
-  const sa = on && on.s - on.dir * (L - KINGPIN)
+  const sa = on && on.s - on.dir * (L - KP)
   if (on && sa >= 0 && sa <= on.P.len) {
     // (out passing, on.m the lane factor: the axles follow the tractor's track, its lane factor where it was at sa)
     const mh = tr.userData.mh ??= []
@@ -428,6 +428,15 @@ const villeGeo = merge([
   ...wheels([1.35, -1.35], .85, .42, .3),
 ])
 MODELS.ville = () => { const g = vehicle(villeGeo, lamps(2.27, -2.27, .65, .7)); addBeams(g, 2.27, .65, .7); return g }
+
+// sizes on the board: the road cars (and Ville's) at CAR_SIZE, the trucks, dump trucks, buses, the low-loader, the
+// excavator and the tractors at BIG_SIZE of the models' own. Each model is scaled as a whole (o.base, the scale it has when
+// fully there: the fade in and out multiply it), so its own parts (trailer, tipper, lamps) keep their places on it
+export const CAR_SIZE = .9, BIG_SIZE = .7
+const sized = (o, k) => { o.base = k; o.scale.setScalar(k); return o }
+for (const k of ['traktor', 'lastbil', 'dumper', 'lowboy', 'digger', 'sopbil', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
+{ const f = MODELS.ville; MODELS.ville = (...a) => sized(f(...a), CAR_SIZE) }
+const baseOf = o => o.base ?? 1
 
 // Kreppelby's night cruise: long, low American cars from the fifties, two-tone, fins, chrome and whitewalls. Drawn
 // instanced (vehicles.cruise), so the paint is in three geometries: body and roof (white, tinted per car) and the rest
@@ -970,7 +979,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const age = t - v.obj.userData.born
           // (at the edge of the board, on the way off it or back on: out of sight)
           const edge = (P.edgeOut ? smooth(0, wb + 2, P.len - s) : 1) * (P.edgeIn ? smooth(0, wb + 2, s) : 1)
-          v.obj.scale.setScalar((age < .6 ? smooth(0, .6, age) : 1) * edge)
+          v.obj.scale.setScalar((age < .6 ? smooth(0, .6, age) : 1) * edge * baseOf(v.obj))
           if (stuckAt(v.obj, v)) continue
           // (the money for a trip: where it turns round, or for a line with stops, at each stop and where it turns round)
           if (P.stops) { const k = st.stop != null ? leg * 10 + st.stop : st.unload != null || (leg === 1 && st.wait > 0 && st.s === 0) ? 99 : null; if (k != null && v.atStop !== k && v.atStop !== undefined && !still) hooks.onTrip(kind, v.obj.position); v.atStop = k }
@@ -1073,7 +1082,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // set out goes there ('fetch'); while it turns round and tips, the excavator drives back up onto the trailer ('load'),
     // and on its way home the truck stops in front of the trailer, hitches it ('hitch') and tows it home ('home'), where
     // the excavator is back in the yard (kitAway: one machine fewer there in the meantime)
-    const HITCH = 4.7 + LOWBOY_NOSE - 1, KIT_WB = 7, PARK_OUT = 4.4, HITCH_T = 2.5, UNLOAD_T = 6, LOAD_T = 7
+    const HITCH = (4.7 + LOWBOY_NOSE - 1) * BIG_SIZE, KIT_WB = 7 * BIG_SIZE, PARK_OUT = 4.4, HITCH_T = 2.5, UNLOAD_T = 6, LOAD_T = 7
     let kit = null, trailer = null, dig = null
     const kitPose = o => ({ x: o.position.x, y: o.position.y, z: o.position.z, yaw: o.rotation.y, rz: o.rotation.z })
     const setPose = (o, q) => { o.position.set(q.x, q.y, q.z); o.rotation.set(0, q.yaw, q.rz || 0) }
@@ -1104,7 +1113,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // (out of the yard behind its truck: shown once there is room for it on the way)
       if (K.phase === 'out' && v.s < HITCH) { trailer.visible = dig.visible = false; K.born = t; return }
       trailer.visible = dig.visible = true
-      trailer.scale.setScalar(K.phase === 'out' ? smooth(0, .6, t - K.born) : 1); dig.scale.copy(trailer.scale)
+      trailer.scale.setScalar((K.phase === 'out' ? smooth(0, .6, t - K.born) : 1) * baseOf(trailer)); dig.scale.copy(trailer.scale)
       const ud = dig.userData, work = () => { ud.upper.rotation.y = Math.sin(t * .7) * .9; ud.boom.rotation.z = .2 + Math.sin(t * 1.7) * .3 }
       if (K.phase === 'out' || K.phase === 'home') setPose(trailer, towed(v, K.P))
       if (K.phase === 'drop') {
@@ -1186,7 +1195,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           if (v.stuck) return
           const o = v.obj, ud = o.userData
           const age = t - ud.born
-          o.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
+          o.scale.setScalar((age < .6 ? smooth(0, .6, age) : 1) * baseOf(o))
           const R = restFor(mode)
           if (!still && !(mode === 'tired' && !yard.length)) {
             // where to: coffee in the break (or a bay at home when tired), back to work after it
@@ -1402,7 +1411,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         v.obj.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(yf - yr, 3.2))
         if (stuckAt(v.obj, v)) continue
         const age = t - v.obj.userData.born
-        v.obj.scale.setScalar(age < .6 ? smooth(0, .6, age) : 1)
+        v.obj.scale.setScalar((age < .6 ? smooth(0, .6, age) : 1) * baseOf(v.obj))
         if (!still && (v.puff -= dt) < 0) {
           v.puff = turbo ? .25 : .9
           emit.puff(x + fx * .8, v.obj.position.y + 4.2, z + fz * .8, { size: turbo ? 2.4 : 1.4, grow: 5, life: 1.6, color: turbo ? 0x555555 : 0x9a9a9a, rise: 3 })
@@ -1707,7 +1716,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (c.wait <= 0 && closed.has(ri)) { c.gone = (c.gone || 0) + dt * 2.5; if (c.gone >= 1) { release(c); c.wait = .5 + r() * 2; c.gone = 0 } }
       else c.gone = 0
       const size = (c.wait > 0 ? 0 : c.fade * (1 - (c.gone || 0))) * (P.edgeIn ? smooth(0, 6, s) : 1) * (P.edgeOut ? smooth(0, 6, P.len - s) : 1)
-      dummy.scale.setScalar(size)
+      dummy.scale.setScalar(size * CAR_SIZE)
       // rattling along the unpaved Hax road
       if (!hx.paved && ri === 'r12' && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
       if (size > 0) stuckAt(dummy, c)
@@ -1970,7 +1979,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (vl.slow > PATIENT) { vl.ghost = 3; vl.slow = 0 }
       vl.s = Math.min(sT, vl.s + VILLE_CATCH * P.len / (VILLE_OUT * vl.total) * dt * follow)
       poseOnPath(o, P, vl.s, P.laneAt(vl.s) * passLane(vl, dt), 3, 1)
-      o.scale.setScalar(clamp((out ? P.len - vl.s : vl.s) / 8, 0, 1))
+      o.scale.setScalar(clamp((out ? P.len - vl.s : vl.s) / 8, 0, 1) * baseOf(o))
       headlights(o, nightK, flashOf(vl))
     },
   }
@@ -1999,7 +2008,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const N = Math.floor(cr.P.lap / CRUISE_GAP)
     const proxyGeo = new THREE.BoxGeometry(5.6, 1.8, 2.2).translate(0, .9, 0), proxyMat = new THREE.MeshBasicMaterial({ visible: false })
     for (let i = 0; i < N; i++) {
-      const o = new THREE.Mesh(proxyGeo, proxyMat); o.rotation.order = 'YZX'
+      const o = new THREE.Mesh(proxyGeo, proxyMat); o.rotation.order = 'YZX'; o.scale.setScalar(CAR_SIZE)
       o.userData.kind = 'cruise'; o.visible = false
       root.add(o); all.push(o); cr.list.push(o)
     }
@@ -2070,7 +2079,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       lights.update(t)
       // (where the player's vehicles were last drawn: for the cars and each other to keep clear of)
       movers.length = 0
-      const mover = (o, half, ref) => { if (o?.visible && o.scale.x > .5) movers.push({ x: o.position.x, y: o.position.y, z: o.position.z, hx: Math.cos(o.rotation.y), hz: -Math.sin(o.rotation.y), half, ref }) }
+      const mover = (o, half, ref) => { if (o?.visible && o.scale.x > .5 * baseOf(o)) movers.push({ x: o.position.x, y: o.position.y, z: o.position.z, hx: Math.cos(o.rotation.y), hz: -Math.sin(o.rotation.y), half, ref }) }
       for (const v of trucks.list) mover(v.obj, 5.6, v)
       for (const v of buses.list) mover(v.obj, 5.3, v)
       { const tr = dumpers.trailer(); if (tr) mover(tr, 5.6, tr) }
