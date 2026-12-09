@@ -32,6 +32,8 @@ last, so each brings in more (all income +2 % for the headquarters, then +5, +8,
 Kreppelby can also get a station of its own.
 When the villagers get angry enough (30 %), they drive their tractors onto the E18 and block it, and
 the trucks and cars queue up on both sides. Either road takes about 45 minutes to finish.
+With "Bygg vägar" you can build your own roads, motorways and ramps, build on from the end of a road, reshape or tear
+down the roads on the map, and the traffic drives on what you built (free for now).
 
 Late on the Östbanan road, once the freight trains run, Östbanan can be extended east to Lovisa: then click Borgå station and you
 ride along to a second board of the same size, drawn from OpenStreetMap like the first. Lovisa has its red brick church
@@ -73,7 +75,7 @@ Hammarsbo under the water. Then Googol switches on its AI, GEM-1, and a council 
   own numbers. Once you have answered, it bends itself into the last paperclip.
 
 The map is a 3D model-railway diorama built with three.js: Borgå with its cathedral and red shore
-storehouses, the Kungsporten (Kuninkaanportti) shopping area by the E18, the Sköldvik refinery with a flaring stack and a tanker at the pier, forests, fields,
+storehouses, the Kungsporten (Kuninkaanportti) shopping area by the E18, the Sköldvik refinery with a flaring stack and a tanker at the pier (now and then it sails slowly off the board, breaking a lane through the ice in winter, and later another one docks), forests, fields,
 islands, boats and gulls. Everything you buy shows up on the model: tractors working the fields,
 trucks and buses on the E18 (which climbs over the railway on a bridge), Östbanan being laid track by
 track, trains stopping at Borgå station and Tjusterby C, and finally the airport with a plane flying circuits over the
@@ -97,10 +99,15 @@ the real coastline and archipelago, lakes, rivers, farmland and main roads from
 Söderveckoski to Seitlax and from north of Borgå down to the open sea. To redo it, run
 `python3 scripts/osm-import.py` (needs shapely; `--refetch` to download again).
 
-The places are real, and so is the name Borgåbladet (Borgå's Swedish-language newspaper); every person,
-envelope and word printed in the game's Borgåbladet is invented.
+The places are real, and so is the name Borgåbladet (Borgå's Swedish-language newspaper). People and companies
+may be real (the tanker at the Sköldvik pier is the Eagle S) or invented; every envelope and word printed in the
+game's Borgåbladet is invented.
 
 ## Run
+
+The quickest way: double-click `start.cmd` on Windows, or run `./start.sh` on macOS and Linux. It checks for
+[Bun](https://bun.sh), installs the dependencies, starts the dev server and opens the game in your browser.
+Or step by step:
 
 ```sh
 bun install
@@ -134,12 +141,16 @@ build makes no external requests.
   - `lovisa.js` – the Lovisa board, built on the first trip there: town, harbour, power station, Svartholm, trains; the player's data centre, the rubbish at Valkom, the riot on the square and Albert's fire
   - `land.js` – distance fields, terrain heights, fields and site positions (no three.js)
   - `roadnet.js` – the road network of either board: smooth roads, T junctions, the Kullo ramps, heights, and the graph the traffic drives on (no three.js)
+  - `roadplan.js` – the road plan: every road as an editable piece, the edits, and the checks that keep the network whole (no three.js)
+  - `roadedit.js` – the road editor ("Bygg vägar"): the plan drawn over the map, and building, editing and tearing down roads with the mouse
   - `traffic.js` – each car's own tour through the road graph, on and off the board only at its edge (no three.js)
   - `terrain.js` – terrain mesh, painted ground texture, water, board sides and table
   - `frame.js` – the wooden frame: bevelled plinth and lip, maple and ebony inlay, brass plaque
   - `tabletop.js` – dice, play money and spare houses beside the board, and the brass compass you can throw
   - `towns.js` – Borgå, Tjusterby, villages, the refinery, silage bales
   - `nature.js` – trees, rocks, boats, gulls
+  - `tanker.js` – the tanker at the Sköldvik pier: its model and liveries, moved along its voyage
+  - `voyage.js` – the tanker's route and timetable: when it lies at the berth, leaves and the next one comes in (no three.js)
   - `infra.js` – roads, the E18, bridges, Östbanan, vehicle routes
   - `vehicles.js` – vehicle models and their movement (shuttles, train timetable, plane circuit, the background traffic)
   - `sites.js` – data centres, airport, station, depot, rink, swimming hall, protesters, parties, envelopes

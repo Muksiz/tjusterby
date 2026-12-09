@@ -5,6 +5,7 @@ import { BOARD, rng, inPoly, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, lotMesh } from './kit.js'
 import { SITES, TJ, ROAD_UP, KUNGS_LOT } from './land.js'
 import { carGeo, CAR_SIZE } from './vehicles.js'
+import { buildTanker } from './tanker.js'
 
 // ---------- wall textures (window patterns) ----------
 function wallTextures(kind) {
@@ -308,26 +309,12 @@ function refinery(L, scene, emit) {
   const smokes = []
   smokes.push(emit.add({ x: cx, y: cy + 28.5, z: cz, rate: 2.2, size: 8, grow: 26, life: 7, color: 0xe8ebec, rise: 5, drift: 2.5 }))
   smokes.push(emit.add({ x: 301, y: y0 + 36.5, z: 511, rate: .7, size: 4, grow: 14, life: 4, color: 0xf4f6f6, rise: 4, drift: 2 }))
-  // harbour: pier and tanker ship
+  // harbour: the pier
   const pier = mesh(merge([part(box(44, 1, 4), 0xb8b2a5), ...[0, 1, 2, 3, 4].map(k => part(box(1, 4, 1), 0x6f6a5f, { x: -20 + k * 10, y: -3.5 }))]))
   pier.position.set(368, 1, 548)
   scene.add(pier)
-  const ship = mesh(merge([
-    part(box(56, 3.2, 10), 0x8b2d2a, { y: -2.4 }), part(box(56, 2.6, 10.2), 0x22313a, { y: .4 }),
-    // the bow: wedges in the hull's two colours, turned so the gable's ridge stands upright and its apex points ahead
-    part(gable(3.2, 10, 8), 0x8b2d2a, { x: 28, y: -.8, rz: -Math.PI / 2 }), part(gable(2.6, 10.2, 8.2), 0x22313a, { x: 28, y: 1.7, rz: -Math.PI / 2 }),
-    part(box(48, .4, 9.4), 0x9a3a30, { y: 3 }),
-    part(box(9, 7, 9), 0xf4f4f2, { x: -21, y: 3.2 }), part(box(10, 1.2, 9.6), 0xf4f4f2, { x: -21, y: 9.5 }),
-    part(box(8.6, 1, .2), 0x2d4a5e, { x: -21, y: 8.2, z: 4.55 }),
-    part(cyl(1.3, 1.3, 5, 10), 0x3b6b9e, { x: -24, y: 10.2 }), part(cyl(1.35, 1.35, 1, 10), 0x16221d, { x: -24, y: 14.6 }),
-    part(box(36, 1, 1.2), 0x6f787c, { x: 6, y: 3.6 }),
-    ...[-8, 0, 8, 16].map(u => part(cyl(.5, .5, 3, 6), 0xc9a63a, { x: u, y: 3.4, z: 2.5 })),
-  ]), MAT.vcShiny)
-  // the tanker lies in Sköldviksfjärden, bow to the north
-  const SX = 377, SZ = 588, SA = Math.PI / 2 + .04
-  ship.position.set(SX, 0, SZ); ship.rotation.y = SA
-  scene.add(ship)
-  smokes.push(emit.add({ x: SX - 24 * Math.cos(SA), y: 15.5, z: SZ + 24 * Math.sin(SA), rate: .5, size: 3.5, grow: 10, life: 5, color: 0x9ea4a7, rise: 3, drift: 3 }))
+  // the tanker at the pier (tanker.js): now and then it sails off the board, and later another one comes in
+  const tanker = buildTanker(scene, emit)
   const signN = signMesh('SKÖLDVIK\nOLJERAFFINADERI', 18, 6, { w: 512, h: 170, bg: '#1f4b7a', fg: '#fff', font: '700 46px Rubik, sans-serif', double: true, shadow: true })
   const [sgx, sgz] = SITES.refSign
   signN.position.set(sgx, L.height(sgx, sgz) + 4.5, sgz); signN.rotation.y = -.5
@@ -336,18 +323,18 @@ function refinery(L, scene, emit) {
   post.position.set(sgx + Math.sin(-.5) * -.35, L.height(sgx, sgz), sgz + Math.cos(-.5) * -.35); post.rotation.y = -.5
   scene.add(signN, post)
   return {
-    ship,
-    // off: the refinery has been turned into paperclips, nothing burns or smokes
-    update(t, night, off = false) {
+    ship: tanker.ship, tanker,
+    // off: the refinery has been turned into paperclips, nothing burns, smokes or sails; still: reduced motion
+    // ice: how frozen the water is, for the lane the tanker breaks in it
+    update(t, night, off = false, still = false, ice = 0) {
       flame.visible = flameIn.visible = !off
       for (const s of smokes) s.on = !off
+      tanker.update(t, off, still, ice)
       if (off) { glow.intensity = 0; return }
       const f = .85 + Math.sin(t * 23) * .08 + Math.sin(t * 13.7) * .07
       flame.scale.set(1 + Math.sin(t * 17) * .08, f, 1 + Math.cos(t * 19) * .08)
       flameIn.scale.set(1, f * 1.05, 1)
       glow.intensity = (400 + night * 2600) * f
-      ship.position.y = Math.sin(t * .6) * .25
-      ship.rotation.z = Math.sin(t * .45) * .01
     },
   }
 }

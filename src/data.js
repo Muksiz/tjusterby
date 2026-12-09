@@ -49,16 +49,17 @@ export const JACKARBY = [[686, 74], [712, 64], [740, 62], [772, 74], [790, 96], 
 export const ROADS = {
   // bent a little north at Ölstens, clear of Östbanan's tunnel mouth
   r0: OSM_ROADS.r0.flatMap(p => p[0] === 358 && p[1] === 241.5 ? [[430, 217], p] : [p]),
-  // (its end at Kungsporten bent round to come into the small roundabout from the north: MAIN.roundabouts)
+  // (its end at Kungsporten into the roundabout from the west: MAIN.roundabouts)
   r1: [...OSM_ROADS.r1.slice(0, -1), ...OSM_ROADS.r5.filter(([x]) => x > 340 && x < 440).reverse(), [446, 129.5], [453, 126.5], [458.5, 126.5]],
   r2: OSM_ROADS.r2, r3: OSM_ROADS.r3, r4: OSM_ROADS.r4,
   r6: OSM_ROADS.r6, r7: [...OSM_ROADS.r7.slice(0, -1), ...OSM_ROADS.r8.slice(1)], r9: OSM_ROADS.r9,
   r10: OSM_ROADS.r5.filter(([x]) => x <= 343), r11: JACKARBY,
   // r12: the road from Hax east to Mäntsälävägen (placed from a map; land.js carries its end on to meet r6)
   r12: [[364, 30], [384, 34], [402, 37], [417, 38]],
-  // r13: the way in to Biltema (SITES.biltema) off the small Kungsporten roundabout: south, then west between the
-  // Kungsporten car park and the E18, and up into the lane in front of Biltema's bays (only there once Biltema is built)
-  r13: [[469.4, 155.2], [464, 160], [457, 166], [447, 175.5], [439.5, 181.5], [433.5, 183.5], [430.5, 181], [427.5, 177.5]],
+  // r13: the way in to Biltema (SITES.biltema), off the way in to Kungsporten's car park (r14) between the roundabout
+  // and the car park: south, then west between the car park and the E18, and up into the lane in front of Biltema's
+  // bays (only there once Biltema is built)
+  r13: [[467.1, 143.6], [467.5, 151], [464, 160], [457, 166], [447, 175.5], [439.5, 181.5], [433.5, 183.5], [430.5, 181], [427.5, 177.5]],
   // placed from a map, on land (MAIN.onLand keeps the ground under them dry): r15: the 1541 from the old Helsinki road
   // (leaving it a little west of Ölstens) south past Tolkkinen to Tolkisvägen; r16: the 1551 south from Pellingevägen past Hummelsund and Vessölandet to
   // Sondby; r17: Kråkövägen, out to Kråkö and round the island; r18: from the 1551 past Seitlax, Barnens by, Fagersta
@@ -75,11 +76,10 @@ export const ROADS = {
   // under the water when Hammars floods (infra cutRoad: cones close what is left)
   r21: [[525.5, 211.5], [529.5, 216], [534, 218], [538.5, 220.5]],
   r22: [[538.5, 220.5], [543.5, 222.5], [548, 225], [552.5, 228], [556.5, 232.5], [558.5, 237.5], [558.5, 242.5], [559, 247.5], [560, 252.5], [560.5, 257.5], [559, 262], [557.5, 266.5], [556.5, 271.5], [557, 276.5], [557, 279.4]],
-  // Kungsporten's two roundabouts (MAIN.roundabouts): r14 the way in to the car park, off the small one into the car
-  // park's east end; r23 the way in to the Snigel petrol station (SITES.snigel), off the big one; r24 the link between them
-  r14: [[461.8, 148.8], [470.6, 141.3]],
-  r23: [[487.92, 100.12], [480, 122]],
-  r24: [[470.6, 141.3], [480, 122]],
+  // Kungsporten's roundabout (MAIN.roundabouts): r14 the way in to the car park, off it into the car park's east end;
+  // r23 the way in to the Snigel petrol station (SITES.snigel), off it to the north-east
+  r14: [[461.8, 148.8], [466.8, 138.2]],
+  r23: [[487.92, 100.12], [485.9, 105.8], [484.5, 110.5], [482, 115.5]],
 }
 // The Kullo interchange's ramps, laid out after the real one (world/land.js builds them): each from the Sköldvik road
 // (r2) to the E18, meeting the road on level ground clear of its bridge. ramp1 on to the E18 towards Borgå and ramp2
@@ -94,17 +94,17 @@ export const KULLO_RAMPS = {
 }
 // Kungsporten's ramps, short ones by the E18's viaduct over Västra Mannerheimleden (r9; land.js MAIN.overShort keeps that
 // viaduct short and low, so they meet the E18 near the ground): on the east side from r9 (ramp5 on to the E18 towards
-// Borgå, ramp6 off it from Helsingfors), on the west side arms of the big roundabout (ramp7 off the E18 from Borgå,
-// between Snigel and the E18, ramp8 on to it towards Helsingfors: short and steep, up to the E18 close by the
-// viaduct, so its merge lane ends before Biltema's road (r13) runs beside the E18)
+// Borgå, ramp6 off it from Helsingfors), and on the west side, between the viaduct and Kungsporten's roundabout, likewise
+// from r9 (ramp7 off the E18 from Borgå, north between Snigel and the E18, ramp8 on to it towards Helsingfors: short
+// and steep, up to the E18 close by the viaduct, so its merge lane ends before Biltema's road (r13) runs beside the E18)
 export const KUNGSPORTEN_RAMPS = {
   east: {
     ramp5: [[533, 125.5], [533.5, 120], [534, 114], [534.5, 109], [534.6, 105], [534.4, 102.5], [534.2, 100.5]],
     ramp6: [[518, 132], [517, 138], [514, 144], [510, 150], [505, 155.5], [499.5, 160.5], [495.5, 164.5], [492.2, 167.8]],
   },
   west: {
-    ramp7: [[494.8, 116], [500, 113.5], [505, 110.3], [508.5, 106.2], [511.2, 102], [513.4, 98], [515, 94]],
-    ramp8: [[486, 132.5], [487.5, 136], [487.8, 139], [487, 141.5], [485.5, 143.5]],
+    ramp7: [[497.5, 128.5], [498, 123], [498.5, 117.5], [501.5, 113], [505, 110.3], [508.5, 106.2], [511.2, 102], [513.4, 98], [515, 94]],
+    ramp8: [[492.5, 128], [492.5, 132.5], [490, 136], [489, 140], [487.5, 143.5], [485.5, 147]],
   },
 }
 // the forest round Hindhår, north of Hindhårsvägen (drawn by hand): its part on the airport plot is felled for the

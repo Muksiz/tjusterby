@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "sim": "bun scripts/sim.js"
+    "sim": "bun scripts/sim.js",
+    "test": "bun test"
   },
   "devDependencies": {
     "vite": "^7.1.0"

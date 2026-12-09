@@ -741,6 +741,8 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null
 
 async function boot() {
   const loader = $('#loader')
+  // the roads the player has built (S.roads, by board): each board is built from its plan
+  const plans = S.roads || {}
   try {
     const { createWorld } = await import('./world/index.js')
     world = await createWorld($('#mapbox'), {
@@ -764,15 +766,23 @@ async function boot() {
       // the train to Lovisa and back (click Borgå station, or Lovisa station to come home)
       onTravel: () => sfx('train'),
       onMap: m => {
+        if (roadEd) closeRoads() // (the editor works on the board it was opened on)
         $('#travel').hidden = m !== 'lovisa'
         onMain = m !== 'lovisa'
         $('#golovisab').textContent = onMain ? 'Åk till Lovisa' : 'Tillbaka till Borgå'
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
   } catch (err) {
     console.error(err)
+    // a road plan the map can't be built from: back to the map's own roads, and try again
+    if (Object.keys(plans).length) {
+      S.roads = {}; save()
+      try { sessionStorage.setItem('tjusterby-roads-reset', '1') } catch { /* private mode */ }
+      location.reload()
+      return
+    }
     loader.classList.add('err')
     $('#loadmsg').textContent = '3D-kartan kunde inte startas (kräver WebGL). Spelet fungerar ändå i panelen.'
     return
@@ -781,6 +791,12 @@ async function boot() {
   drawWorld()
   booted = true
   loader.hidden = true
+  try {
+    if (sessionStorage.getItem('tjusterby-roads-reset')) {
+      sessionStorage.removeItem('tjusterby-roads-reset')
+      news('Vägbygget gick inte att bygga, så kartan har fått tillbaka sina egna vägar.')
+    }
+  } catch { /* private mode */ }
   setTool()
   // the controls hint goes away once the player has used the map
   const hint = $('.hint'), hide = () => hint.classList.add('gone')
@@ -999,6 +1015,8 @@ $('#restart').addEventListener('click', () => {
   armedT = setTimeout(disarm, 3000)
 })
 function restart() {
+  // a new game has the map's own roads: a board built from the player's roads is built again
+  if (Object.keys(S.roads || {}).length) { S = newGame(); save(); location.reload(); return }
   S = newGame(); armed = false; armedFork = null; airState = null; endState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
   disarm(); sheet.close(); $('#ov').hidden = true; paperAt = null; paperDot()
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
@@ -1025,6 +1043,63 @@ $('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePre
 $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
 $('#vsound').addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); setSound(prefs.sound); setTool() })
 setTool()
+
+// ---------- the road editor (Vägbygge) ----------
+// Build, carry on, move, cut and tear down roads on the board on show (world/roadedit.js, world/roadplan.js). Free for now.
+// "Bygg om kartan" saves the board's plan with the game (S.roads) and reloads the page: the board is built from it.
+let roadEd = null
+const rbox = $('#roadbox')
+function roadUi(st) {
+  for (const b of rbox.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === st.mode))
+  const kindNow = st.mode === 'edit' && st.pickedKind ? st.pickedKind : st.kind
+  for (const b of rbox.querySelectorAll('[data-kind]')) b.setAttribute('aria-pressed', String(b.dataset.kind === kindNow))
+  $('.roadbox .kinds').hidden = !(st.mode === 'build' || (st.mode === 'edit' && st.picked))
+  $('#rdone').hidden = !st.drawing
+  $('#rdel').hidden = !(st.mode === 'edit' && st.pickedPt != null)
+  $('#rundo').disabled = !st.undo && !st.drawing
+}
+function roadStatus(text, bad) { const p = $('#rstatus'); p.textContent = text; p.classList.toggle('bad', !!bad) }
+function openRoads() {
+  if (!world || roadEd) return
+  roadEd = world.openRoads({ status: roadStatus, change: roadUi })
+  rbox.hidden = false
+  $('#vroads').classList.add('on'); $('#vroads').setAttribute('aria-expanded', 'true')
+  roadUi(roadEd.state())
+}
+function closeRoads() {
+  world?.closeRoads(); roadEd = null
+  rbox.hidden = true
+  $('#vroads').classList.remove('on'); $('#vroads').setAttribute('aria-expanded', 'false')
+}
+$('#vroads').addEventListener('click', () => roadEd ? closeRoads() : openRoads())
+rbox.addEventListener('click', e => {
+  const b = e.target.closest('button')
+  if (!b || !roadEd) return
+  if (b.dataset.mode) roadEd.setMode(b.dataset.mode)
+  else if (b.dataset.kind) roadEd.setKind(b.dataset.kind)
+})
+$('#rdone').addEventListener('click', () => roadEd?.finish())
+$('#rdel').addEventListener('click', () => roadEd?.removePoint())
+$('#rundo').addEventListener('click', () => roadEd?.undo())
+$('#rreset').addEventListener('click', () => roadEd?.reset())
+$('#rcancel').addEventListener('click', closeRoads)
+$('#rapply').addEventListener('click', () => {
+  if (!roadEd) return
+  roadStatus('Kontrollerar vägnätet…')
+  $('#rapply').disabled = true
+  setTimeout(() => {
+    const r = roadEd.check()
+    $('#rapply').disabled = false
+    if (!r.ok) return roadStatus(r.error, true)
+    S.roads = { ...(S.roads || {}) }
+    if (roadEd.edited) S.roads[roadEd.board] = roadEd.plan
+    else delete S.roads[roadEd.board]
+    save()
+    $('#loadmsg').textContent = 'Bygger om vägarna…'
+    $('#loader').hidden = false
+    location.reload()
+  }, 30)
+})
 
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
