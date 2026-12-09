@@ -6,7 +6,8 @@ import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { derbyCanvas } from './badges.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS, lotMesh } from './kit.js'
 import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt, ROAD_UP } from './land.js'
-import { planeGeo, MODELS, BIG_SIZE, carGeo, CAR_SIZE } from './vehicles.js'
+import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
+import { planeGeo, carGeo } from '../assets/vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
 

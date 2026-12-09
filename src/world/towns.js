@@ -10,7 +10,8 @@ import { tankGeo, tankMat, lidGeo, lidMat, TANK_WHITES, processUnits, pipeRack, 
 import { baleGeo, baleMat } from '../assets/bales.js'
 import { CROWN_R } from '../assets/trees.js'
 import { SITES, TJ, ROAD_UP, KUNGS_LOT } from './land.js'
-import { carGeo, CAR_SIZE } from './vehicles.js'
+import { CAR_SIZE } from './vehicles.js'
+import { carGeo } from '../assets/vehicles.js'
 import { buildTanker } from './tanker.js'
 
 export { windowMats }
