@@ -77,7 +77,7 @@ Three layers, with data flowing one way:
      pad): in from the Sköldvik road up the rear aisle and forward into the bay, out by the front aisle (`routes.lastbil` and
      `lastbilHem` are lists, a path per bay; `shuttle` takes lists, and `park` is how long each stands at home).
      Every other tanker (the first bought among them) delivers to the Snigel petrol station instead of leaving the board on
-     the E18: by r0, r1, the Kungsporten roundabout, r6 and r23 to the apron beside the forecourt (`SNIGEL_TANK`, `snigelAt` in
+     the E18: by r0, r1, both Kungsporten roundabouts (`kp` in infra.js: the small one, the link r24, the big one) and r23 to the apron beside the forecourt (`SNIGEL_TANK`, `snigelAt` in
      land.js), where it unloads with its hose out (`userData.hose`; the back path's `unload`) and makes a three-point turn
      onto its way home; one at a time (`zone` to `zoneEnd`: the next waits on r6).
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
@@ -87,10 +87,12 @@ Three layers, with data flowing one way:
      path branches off (`prefix`): every path in `roam` starts at home.
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
      the yard's bays (`infra.routes.yard`, one path per bay; from there they go home to load up before they set off) until
-     `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there down its own road (r13)
-     and park in a bay (`infra.routes.coffee`, one path per bay, `dumpers.mode`), and leave one at a time. The roads round
-     there are lifted for the E18's crossing over Östbanan (`lift`), but not inside Biltema's pad (`nolift`), so r13 meets the car park level
-     every shift. Stopped dumpers still count towards `haul`.
+     `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there along Kungsvägen, round the small
+     Kungsporten roundabout and down Biltema's own road (r13), and park in a bay (`infra.routes.coffee`, one path per bay,
+     `dumpers.mode`), and leave one at a time. Biltema's pad has a height of its own (`y`, as high as the E18's side of the
+     car park) and no `lift`, so r13 meets the car park level. Biltema and r13 only show once it is bought; the store is
+     then built like Kreppelby's towers (`updateBiltema` in sites.js: a crane, dust, the shed rising).
+     Stopped dumpers still count towards `haul`.
    - Gravel orders (`gravelStep`, `S.gravel`, `acceptGravel`, `declineGravel`): once there are dump trucks, now and then an
      invented resident or a väglag in one of `GRAVEL_PLACES` orders gravel (the Grusbeställningar card in the panel). A job
      takes `GRAVEL_TRIP` s. Hax pays `HAX_PAY` times as much, but half way, on the unpaved Hax road (r12, gravel on the map),
@@ -106,9 +108,11 @@ Three layers, with data flowing one way:
      `LAX_ANG` or raises council mood by `LAX_MOOD`. Googol instead dams Borgå å (`p_damm`, from 10 data centres): data
      centres cost `DAMM_INFL` times the influence, the salmon die and Saxby protests at the dam (`SITES.damm`).
      Hax, Saxby, Box, Strömsberg and the Hax road (r12) were placed by hand from a map, like Jackarbyvägen.
-   - Kungsporten's junction (Kungsvägen r1, Västra Mannerheimleden r9, Mäntsälävägen r6 and r14, the way in to the car
-     park) is a roundabout (`MAIN.roundabouts`): drawn over the junction in infra.js, and the cars on those roads drive
-     one-way routes in by one road, anticlockwise round the ring and out by the next (`oneWay`, `ringRoute`).
+   - Kungsporten has two roundabouts (`MAIN.roundabouts`, `ringArms` in roadnet.js): the big one (Mäntsälävägen r6,
+     Västra Mannerheimleden r9, r23 into Snigel) and west of it a small one (Kungsvägen r1, r14 into the car park, r13 to
+     Biltema), joined by r24, a road that is an arm of both (a straight link). Each is drawn over its roads' ends in
+     infra.js (the give-way dashes where a road comes in; while r13 is hidden its gap is filled, `ringFills`), and the cars
+     go in by one road, anticlockwise round the ring and out by another (traffic.js).
    - Benkku (`p_benkku`, `useless`: the simulator skips it): a gold statue in Vårberga (`SITES.benkku`) for a million that
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,
@@ -220,6 +224,19 @@ fills the ground to the roads' surface. Keep junctions off bridges.
 Beside any road the ground climbs no steeper than 1 in 2 for the first few units (`bankY`, `roadBank` in `land.js`), so a higher
 road's bank never pokes through a lower road. infra.js trims the road meshes to the board (`trimToBoard`, `clipToBoard`): a road
 that leaves the board is carried level a little past the edge (`pastEdge`) and cut there, and the E18's guardrail posts stop at it.
+The ground by the roads (`height()`, `ROAD_UP`, `ROAD_UNDER`, `ROAD_MARGIN`, `ROAD_EASE` in land.js): a road stands `ROAD_UP`
+over the ground it is levelled from; under it and `ROAD_MARGIN` out from each edge the ground lies `ROAD_UNDER` below its
+surface, easing back to the natural ground over `ROAD_EASE`, and infra.js tucks an asphalt lip under every edge into it (a
+concrete skirt where the road stands higher). By a bridge's ramps (`byBridge`) the ground stays as it was. The big stores'
+pads (Biltema, Kungsporten, Snigel, Kullo åkeri, the bar in Hammars) have a `rect` and lie flat over all of it; a road ending
+on one ends at the pad's height plus `ROAD_UP`, as high as the car park's top (Kungsporten's way in meets its edge).
+`MAIN.turnarounds` puts a turning circle at a road's dead end (the Sköldvik road, by the refinery).
+The lip also runs round the junctions' rounded corners (`net.mouths`) and the roundabouts' rings, but not along an edge
+that is open (a mouth, a merge lane's inner edge: the edge lines' breaks).
+Ramps (`interchange` in roadnet.js; `MAIN.interchange` is a list): Kullo's (`KULLO_RAMPS`) and Kungsporten's
+(`KUNGSPORTEN_RAMPS`: ramp5 and ramp6 off r9 east of the E18, ramp7 and ramp8 arms of the big roundabout, `ring`). The
+E18's viaduct over r9 is short and low (`MAIN.overShort`) so they meet the E18 near the ground. Ramp ids start with `ramp`;
+traffic leaves them to the lorries (`trafficGraph`).
 A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway,
 Box Schakt's gravel): it lies on the ground as drawn (`L.groundY`, the terrain mesh, set by `buildTerrain`; between its points
 it can stand above `L.height`, in the ditch by a road), and its edge is slid off the roads to follow them.
@@ -247,10 +264,11 @@ or round a curve at a junction, anticlockwise round a roundabout, round in a loo
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
 lorries likewise leave and rejoin the board on the E18, to the north-east.
 The buses (`routes.buss` out, `bussHem` back, a shuttle with a back path) turn round at both ends of their line, never in a
-loop of their own: from Kungsvägen (r1) all the way round the Kungsporten roundabout (`ringWay` in infra.js) and back down r1
+loop of their own: from Kungsvägen (r1) round the small Kungsporten roundabout, along the link (r24), all the way round the big
+one and back the same way (`kp`, `ringWay` in infra.js) and down r1
 past Tjusterby's stop, along the old Helsinki road (r0) to Borgå and up Lovisavägen (r4), left into Borgå busstation (`BUS_ST`,
 `SITES.busSt`, `busStAt` in land.js; drawn by `busStation` in sites.js), where they stand at the platform and make a three-point
-turn (`bussHem.unload`; one at a time, `zone`/`zoneEnd`), and back the same way to where they set off, short of the roundabout.
+turn (`bussHem.unload`; one at a time, `zone`/`zoneEnd`), and back the same way to where they set off, short of the small roundabout.
 At Tjusterby's stop (`BUS_STOP` in land.js: a road and a point by it; `L.stops` shapes it: `at(u)` along the road, `frame`, and a
 bay on each side, one for each way, with its `shape` and shelter) the road is wider for a stretch (`BAY`): sites.js `busBays`
 lays the bays' asphalt with `drape`'s `shape` and a kerb behind, and puts a shelter behind each; `nearSite` and `B.occ` keep
@@ -258,7 +276,7 @@ houses and trees off. A bus pulls into the bay (its lane a function of the point
 `P.cost.left`: the clock stands still for `BUS_DWELL` s, and runs slow either side and in the station, `busWays` in infra.js)
 while the cars go by, and pulls out without waiting: with its indicator on (the last moments at the stop, then `P.pull`) it
 has right of way (`yieldOut`), and the cars coming up behind it stop and let it out (the movers in `updateCars`). Its
-indicators (`userData.blink`) follow `P.blink`: right into the bay, left out of it, right out of the roundabout, left into the
+indicators (`userData.blink`) follow `P.blink`: right into the bay, left out of it, right out of each roundabout, left into the
 station, right out of it. The trip's money pops up at the stop and at the station. Turning loops (`L.loops`, `turnLoop` in
 sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbish trucks at Valkom.
 Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a

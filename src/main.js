@@ -33,6 +33,17 @@ const prefs = Object.assign({ autoFollow: true, night: false, winter: false, sou
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
+// the panel can be hidden to the left (the arrow by the title) and brought back from the screen's left edge (#showp)
+const setPanel = (shown, focus) => {
+  prefs.panel = shown
+  $('.game').classList.toggle('nopanel', !shown)
+  $('#hidep').setAttribute('aria-expanded', String(shown))
+  $('#showp').hidden = shown
+  if (focus) $(shown ? '#hidep' : '#showp').focus()
+}
+$('#hidep').addEventListener('click', () => { setPanel(false, true); savePrefs() })
+$('#showp').addEventListener('click', () => { setPanel(true, true); savePrefs() })
+setPanel(prefs.panel !== false)
 // graphics quality: 'auto' guesses from the screen; the world is built at the quality it has at load
 const AUTO_Q = matchMedia('(pointer: coarse)').matches || innerWidth < 820 ? 'low' : 'high'
 const qualityOf = q => q === 'low' || q === 'high' ? q : AUTO_Q

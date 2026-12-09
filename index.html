@@ -10,9 +10,10 @@
 </head>
 <body>
 <main class="game">
-  <aside class="panel">
+  <aside class="panel" id="panel">
     <header class="head">
       <h1 id="title">Tjusterby Tycoon</h1>
+      <button class="hidep" id="hidep" type="button" aria-label="Göm panelen" title="Göm panelen" aria-controls="panel" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
     <div class="goal" id="goal" aria-label="Vägen till flygplatsen"></div>
     <p class="nextstep" id="nextstep" hidden></p>
@@ -102,6 +103,7 @@
     <p class="note">En parodi. Platserna och Borgåbladets namn är verkliga, alla personer och allt som står i tidningen är påhittat.</p>
   </aside>
 
+  <button class="showp" id="showp" type="button" aria-label="Visa panelen" title="Visa panelen" aria-controls="panel" hidden><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
   <section class="mapbox" id="mapbox">
     <div class="loader" id="loader"><div class="spin" aria-hidden="true"></div><p id="loadmsg" role="status">Bygger Tjusterby…</p></div>
     <div class="tools">
