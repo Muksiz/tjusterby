@@ -369,7 +369,9 @@ Nobody drives through anybody to get on (`givesUp`): only a true deadlock, a rin
 (`inCycle`, through `heldBy`), is broken after `PATIENT` seconds, any other wait after `STUCK_LONG`. At a roundabout the fleets give
 way to the ring (`ringYield`: they stop at its edge while anything on it is at or coming round to where they join; `ringRuns`
 finds a path's 'ring' pieces). On the E18 a truck's lanes are laid out in place in its path (infra.js `route`), so a ramp's end
-joins its merge lane directly.
+joins its merge lane directly. Where a route turns from one road, ramp or haul track onto another, `route` rounds the
+corner (`fillet`: a curve through it, up to `FILLET` either side, the lane drawn in towards the middle round a hairpin),
+so a truck swings round a turn and never pivots on a junction's corner point.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out
