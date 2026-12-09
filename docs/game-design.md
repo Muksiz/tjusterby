@@ -161,13 +161,38 @@ The simulator never buys Ville or Benkku: they are jokes and gambles, not part o
 
 ## Building roads
 
-"Bygg vägar" (the road button among the map tools) opens the road editor on the board on show. The player can build a
-new road (Väg), a motorway (Motorväg) or a ramp (a narrow single-lane road), click a road's end to build on from it, move,
-add and remove a road's points, tear down a stretch of road or a whole road, and undo. Every road on the map can be edited,
-but the roads the game's own vehicles drive on (the trucks, the buses, the cruise and so on) can only
-be moved and lengthened, never torn down. "Bygg om kartan" rebuilds the map with the new roads, and the background traffic
-drives on them. For now building is free and changes nothing in the game's numbers: a price, a council vote on big roads
-and the villagers' anger at a motorway through their fields are open ideas.
+Every road on both boards is part of one road network, built the way a city builder builds roads: segments between
+nodes, each segment a road type with a look of its own, and the junctions shaped from the roads that meet there.
+"Bygg vägar" (the road button among the map tools) opens the road tools on the board on show, and every change is
+made at once, with no reload:
+
+- **Road types.** Grusväg (gravel, ruts and potholes; the Hax road is one until it is paved), Landsväg (today's country
+  road, white edge lines and a yellow centre line), Stadsgata (an avenue: four lanes, kerbs, pavements and street
+  lamps), Motorväg (the E18's look: median, lane lines, guard rails) and Ramp (narrow, one-way, with arrows).
+- **Rak** (straight) and **Kurva** (curved: start, a point the curve bends towards, end). A road snaps to a road's end
+  and onto a road's side, which makes a junction; a free end snaps to 15° steps (Shift for none). The next road starts
+  where the last one ended; right click or Escape stops. A ghost shows the road on the way, red with the reason when it
+  can't be built: through the railway, a house or a site, off the board, over open water longer than a short bridge
+  (70 units), too sharp a bend for the type, too sharp an angle at a junction, or junctions too close together.
+- Crossing a road makes a junction. The road that runs straight through it (bending by up to about 50°) keeps its lines;
+  the roads that join it meet it in rounded corners that start on its own edges. A road that crosses the motorway goes over it on a bridge, and a motorway goes over the roads it
+  crosses. Trees in the way are cleared.
+- **Ramps** are the only roads that meet the motorway, and they meet it beside it, never in a junction. A ramp starts
+  with a click on the motorway; the ghost then takes the ramp's shape wherever the pointer goes: it widens out of the
+  motorway's edge as a lane, runs beside it a little and curves away to the pointer, and the guard rail opens beside it.
+  Traffic keeps right, so a ramp that leaves the way the traffic on that side goes is an exit, and one drawn back
+  against it is an entrance (its arrows show which). A ramp that would have to turn back to reach the pointer, or any
+  other road onto the motorway, is refused.
+- **Bygg om** (upgrade): click a segment, or drag over several, to rebuild it as the type chosen.
+- **Riv** (bulldoze): click or drag over segments to remove them; dead ends left with nothing go too.
+- The roads the game's own vehicles use (the trucks, buses, the cruise, the parks, stops, the interchange,
+  roundabouts and so on) can be rebuilt as another road type but never bulldozed, and the E18 stays a motorway.
+- The background traffic drives on the new roads at once, and the cars on a road that changed find another way.
+- What the player did is saved with the game (each build, upgrade and bulldoze) and done again on the map's roads when
+  the board is built. "Återställ kartans vägar" takes the board back to the map's own roads.
+
+For now building is free and changes nothing in the game's numbers: a price, a council vote on big roads and the
+villagers' anger at a motorway through their fields are open ideas.
 
 ## Lovisa
 

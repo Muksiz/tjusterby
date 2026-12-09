@@ -19,8 +19,8 @@ import { buildGem, gemifyScene, inGem, STAGE_VIEW } from './gem.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { buildWinter, snowifyScene, snowSpot } from './winter.js'
 import { buildFlood, HAMMARS } from './flood.js'
-import { createRoadEditor } from './roadedit.js'
-import { roadPlanOf, setRoadPlans, readPlan } from './roadplan.js'
+import { createRoadTool } from './roadtool.js'
+import { setRoadActions } from './roadgraph.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 // how long (s) the dump trucks drive to a big project's building site after it is bought, before going back to the towns
@@ -90,8 +90,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const progress = opts.onProgress || (() => {})
   progress('Mäter upp landskapet…')
   await step()
-  // the roads the player has built (main.js: S.roads, a plan by board; roadplan.js): every board is built from its own
-  setRoadPlans(Object.fromEntries(Object.entries(opts.roads ?? {}).map(([k, v]) => [k, readPlan(v)]).filter(([, v]) => v)))
+  // what the player has done to the roads (main.js: S.roads, a list of actions by board; roadgraph.js): replayed on each
+  // board's road network when it is built
+  setRoadActions(opts.roads)
   const L = buildLand()
   const plan = planTrees(L)
   const listen = buildListener(L, plan.trees)
@@ -348,7 +349,7 @@ export async function createWorld(container, hooks, opts = {}) {
 
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
-  // the road editor (roadedit.js), while it is open: it has the map's clicks
+  // the road tools (roadtool.js), while they are open: they have the map's clicks
   let roadEd = null
   let hover = null, mouse = null, down = null
   const pickables = () => where === 'lovisa' ? lv.pickables() : [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.sock.visible && sites.airport.group.visible ? sites.airport.done : null, towns.kungsObj].filter(o => o && o.visible !== false)
@@ -709,7 +710,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   requestAnimationFrame(frame)
 
-  // ---------- the road editor ----------
+  // ---------- the road tools ----------
   // the point on the board on show under the pointer: [x, z], or null off it
   const groundAt = (x, y) => {
     const r = el.getBoundingClientRect()
@@ -718,13 +719,13 @@ export async function createWorld(container, hooks, opts = {}) {
     const hit = ray.intersectObject((where === 'lovisa' ? lv.terrain : terrain).terrain)[0]
     return hit ? [hit.point.x, hit.point.z] : null
   }
-  // opens the editor on the board on show, from that board's plan (the one it was built from); on: roadedit.js's hooks
+  // opens the tools on the board on show; on: roadtool.js's hooks (act: a change made, for main.js to save)
   function openRoads(on) {
     closeRoads()
     follow = null; fly = null; hooks.onFollow?.(null)
-    const B = where === 'lovisa' ? lv : { scene, L }
-    roadEd = createRoadEditor({ scene: B.scene, camera, el, container, controls, L: B.L, ground: groundAt }, roadPlanOf(B.L.mapBase.id), on)
-    roadEd.board = B.L.mapBase.id
+    const B = where === 'lovisa' ? { scene: lv.scene, L: lv.L, infra: lv.infra, vehicles: lv.vehicles, terrain: lv.terrain } : { scene, L, infra, vehicles, terrain }
+    roadEd = createRoadTool({ scene: B.scene, camera, el, container, controls, ground: groundAt, board: B }, on)
+    roadEd.board = B.L.map.id
     return roadEd
   }
   function closeRoads() { roadEd?.dispose(); roadEd = null }
@@ -734,6 +735,8 @@ export async function createWorld(container, hooks, opts = {}) {
     closeRoads,
     get roadEditor() { return roadEd },
     debugRoutes: () => infra.routes,
+    // the road network on the board on show (its land, and the road layer)
+    debugRoads: () => where === 'lovisa' ? { L: lv.L, infra: lv.infra } : { L, infra },
     debugVehicles: () => vehicles,
     sync,
     setView,

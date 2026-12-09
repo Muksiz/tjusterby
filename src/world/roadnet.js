@@ -603,13 +603,11 @@ function mouths(junctions, roads) {
 }
 
 // ---------- the network ----------
-// M: a map definition (see MAIN in land.js): E18, ROADS, EXTRA, oneRoad, RIVER_DEFS, interchange, roundabouts
+// M: a map definition (see MAIN in land.js): E18, ROADS, oneRoad, RIVER_DEFS, interchange, roundabouts
 export function shapeRoads(M) {
   const roads = [
     { id: 'e18', kind: 'e18', w: 11, pts: M.E18 },
     ...Object.entries(M.ROADS).map(([id, pts]) => ({ id, kind: 'road', w: 5, pts })),
-    // roads built by the player in a kind of their own (roadplan.js: applyPlan), each { id, kind, w, pts }
-    ...(M.EXTRA ?? []).map(({ id, kind, w, pts }) => ({ id, kind, w, pts })),
   ].map(({ pts, ...r }) => ({ ...r, line: clipToBoard(curve(pts), -4) }))
   for (const r of roads) ease(r.line, RADIUS[r.kind])
   const roundabouts = (M.roundabouts ?? []).map((rb, _, all) => ringArms(roads, rb, all))

@@ -32,8 +32,9 @@ last, so each brings in more (all income +2 % for the headquarters, then +5, +8,
 Kreppelby can also get a station of its own.
 When the villagers get angry enough (30 %), they drive their tractors onto the E18 and block it, and
 the trucks and cars queue up on both sides. Either road takes about 45 minutes to finish.
-With "Bygg vägar" you can build your own roads, motorways and ramps, build on from the end of a road, reshape or tear
-down the roads on the map, and the traffic drives on what you built (free for now).
+With "Bygg vägar" every road on the map is yours to change, city-builder style: build straight or curved gravel roads,
+country roads, avenues, motorways and ramps that join the network in junctions, rebuild a road as another type, or
+bulldoze it. Changes happen at once and the traffic drives on what you built (free for now).
 
 Late on the Östbanan road, once the freight trains run, Östbanan can be extended east to Lovisa: then click Borgå station and you
 ride along to a second board of the same size, drawn from OpenStreetMap like the first. Lovisa has its red brick church
@@ -140,9 +141,11 @@ build makes no external requests.
   - `index.js` – renderer, lights and day cycle, camera controls, picking, travel between the boards, the API used by `main.js`
   - `lovisa.js` – the Lovisa board, built on the first trip there: town, harbour, power station, Svartholm, trains; the player's data centre, the rubbish at Valkom, the riot on the square and Albert's fire
   - `land.js` – distance fields, terrain heights, fields and site positions (no three.js)
-  - `roadnet.js` – the road network of either board: smooth roads, T junctions, the Kullo ramps, heights, and the graph the traffic drives on (no three.js)
-  - `roadplan.js` – the road plan: every road as an editable piece, the edits, and the checks that keep the network whole (no three.js)
-  - `roadedit.js` – the road editor ("Bygg vägar"): the plan drawn over the map, and building, editing and tearing down roads with the mouse
+  - `roadnet.js` – the map's own roads of either board, shaped before they become the road network: smooth roads, T junctions, the Kullo ramps, heights, and the graph the traffic drives on (no three.js)
+  - `roadgraph.js` – the road network: every road a segment between nodes, the road types, building, upgrading and bulldozing, the saved actions, and the streets and traffic graph from it (no three.js)
+  - `roadgeom.js` – the shapes of the network's junctions and segments (no three.js)
+  - `roadmesh.js` – the road network drawn: each road type's look, junctions, roundabouts, turning circles, bridges
+  - `roadtool.js` – the road tools ("Bygg vägar"): straight and curved roads, upgrade and bulldoze, live on the map
   - `traffic.js` – each car's own tour through the road graph, on and off the board only at its edge (no three.js)
   - `terrain.js` – terrain mesh, painted ground texture, water, board sides and table
   - `frame.js` – the wooden frame: bevelled plinth and lip, maple and ebony inlay, brass plaque
@@ -151,7 +154,7 @@ build makes no external requests.
   - `nature.js` – trees, rocks, boats, gulls
   - `tanker.js` – the tanker at the Sköldvik pier: its model and liveries, moved along its voyage
   - `voyage.js` – the tanker's route and timetable: when it lies at the berth, leaves and the next one comes in (no three.js)
-  - `infra.js` – roads, the E18, bridges, Östbanan, vehicle routes
+  - `infra.js` – the road layer with signs and cones, Östbanan, vehicle routes
   - `vehicles.js` – vehicle models and their movement (shuttles, train timetable, plane circuit, the background traffic)
   - `sites.js` – data centres, airport, station, depot, rink, swimming hall, protesters, parties, envelopes
   - `winter.js` – the summer/winter switch: a shader patch that puts snow on everything facing up, sea ice, falling snow; and Snäckviken's everlasting winter

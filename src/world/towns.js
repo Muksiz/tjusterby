@@ -67,6 +67,8 @@ export class Builder {
   // trees: the board's trees ({ x, z, s }), planted before the buildings: no building stands where one grows
   constructor(L, trees = []) {
     this.L = L; this.list = []; this.occ = []
+    // (where the houses stand: [x, z, radius]; a new road keeps off them, roadtool.js)
+    L.houses = this.occ
     this.trees = new Map()
     for (const t of trees) { const k = `${Math.floor(t.x / 10)},${Math.floor(t.z / 10)}`; if (!this.trees.has(k)) this.trees.set(k, []); this.trees.get(k).push(t) }
   }

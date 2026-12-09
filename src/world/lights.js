@@ -71,7 +71,8 @@ export function buildLights(L, root) {
   const byNode = new Map(list.map(l => [l.node, l]))
   return {
     list,
-    at: node => byNode.get(node) ?? null,
+    // (by the node itself, or one at the same spot: the traffic graph is built again when the roads change)
+    at: node => node ? byNode.get(node) ?? list.find(l => Math.hypot(l.x - node.p[0], l.z - node.p[1]) < .5) ?? null : null,
     state: (light, ph) => state(light, ph, now),
     // must something d short of its stop line stop there? On red, and on amber if it is far enough off to stop
     stop(light, ph, d) { const s = state(light, ph, now); return s === 'r' || (s === 'y' && d > 7) },

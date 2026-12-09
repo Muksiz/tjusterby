@@ -1595,12 +1595,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // Each car drives a tour of its own (traffic.js): through the junctions, round at dead ends, and on and off the board
   // only at its edge. It keeps its distance from whatever is ahead of it in its lane (another car, the blockade), slows
   // for bends, and at night some of the cars are left out: they fade out, or in, where they are.
-  const closed = infra.closed ?? new Set(), TR = traffic(L.net, closed, L.map.parks, lot => {
-    // (the bays taken in a car park: by the cars bound for each or standing in it, not yet backing out)
+  const closed = infra.closed ?? new Set(), r = rng(99), cars = []
+  // (the bays taken in a car park: by the cars bound for each or standing in it, not yet backing out)
+  const taken = lot => {
     const m = new Map()
     for (const c of cars) { const pk = c.P?.park; if (pk?.lot === lot && c.parkP !== c.P) m.set(pk.bay, (m.get(pk.bay) ?? 0) + 1) }
     return m
-  }, L.map.works ?? []), r = rng(99), cars = []
+  }
+  let TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [])
   {
     const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + Math.ceil(Math.max(2, o.len / 200) / 2) * 2, 0)
     const e18 = L.net.graph.roads.e18 ? 14 : 0
@@ -1867,7 +1869,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (c.wait <= 0 && !still) {
         c.s += c.v * dt
         const P = c.P
-        if (P.next && c.s > P.len - 2) { release(c); c.P = TR.next(P, r); c.s -= P.len - 4; c.ni = 0 }
+        if (P.next && c.s > P.len - 2) { release(c); c.P = TR.next(P, r); c.s -= P.len - 4; c.ni = 0; if (!c.P) { c.P = P; c.fade = 0; c.wait = .5 + r() } }
         else if (!P.next && c.s >= P.len) { release(c); c.fade = 0; if (c.ragg) { c.P = null; c.wait = 0; return hide(c, i) } c.wait = .2 + r() * 1.5 }
       }
       // day and night: a car comes or goes where it is, if there is room for it there (and not in a junction)
@@ -2251,7 +2253,26 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     },
   }
 
+  // the road network changed (the road tool): the traffic graph again, and each car whose tour runs on a street that
+  // changed (gone: its ids) picks a new one from where it is, or fades out if its road is gone
+  function retraffic(gone = []) {
+    TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [])
+    const G = new Set(gone)
+    for (const c of cars) {
+      if (!c.P || c.ragg || c.wait > 0 || !c.P.rid?.some(id => G.has(id) || !L.net.graph.roads[id])) continue
+      const id = c.P.rid[c.P.index(c.s)], R = L.net.graph.roads[id], q = R && L.net.project(id, c.x, c.z)
+      let N = null
+      if (q && q.d < 3) {
+        const t = [R.line[q.i + 1][0] - R.line[q.i][0], R.line[q.i + 1][1] - R.line[q.i][1]]
+        N = TR.from(id, R.s[q.i] + q.u * Math.hypot(...t), t[0] * c.hx + t[1] * c.hz > 0 ? 1 : -1, r)
+      }
+      release(c)
+      if (N) { c.P = N; c.s = 0; c.ni = 0 } else if (TR.fromEdge(c.kind, r)) { c.fade = 0; c.wait = .5 + r() * 2 } else { c.P = null; c.fade = 0 }
+    }
+  }
+
   return {
+    retraffic,
     all, cars, trucks, buses, dumpers, sopbil, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic

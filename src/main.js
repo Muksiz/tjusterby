@@ -741,7 +741,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null
 
 async function boot() {
   const loader = $('#loader')
-  // the roads the player has built (S.roads, by board): each board is built from its plan
+  // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = S.roads || {}
   try {
     const { createWorld } = await import('./world/index.js')
@@ -776,7 +776,7 @@ async function boot() {
     }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
   } catch (err) {
     console.error(err)
-    // a road plan the map can't be built from: back to the map's own roads, and try again
+    // road changes the map can't be built with: back to the map's own roads, and try again
     if (Object.keys(plans).length) {
       S.roads = {}; save()
       try { sessionStorage.setItem('tjusterby-roads-reset', '1') } catch { /* private mode */ }
@@ -1044,24 +1044,25 @@ $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; sa
 $('#vsound').addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); setSound(prefs.sound); setTool() })
 setTool()
 
-// ---------- the road editor (Vägbygge) ----------
-// Build, carry on, move, cut and tear down roads on the board on show (world/roadedit.js, world/roadplan.js). Free for now.
-// "Bygg om kartan" saves the board's plan with the game (S.roads) and reloads the page: the board is built from it.
+// ---------- the road tools (Vägbygge) ----------
+// Build, rebuild and bulldoze roads on the board on show (world/roadtool.js, on the road network of world/roadgraph.js),
+// live. Free for now. Each change is saved with the game (S.roads: a list of actions by board) and replayed on load.
 let roadEd = null
 const rbox = $('#roadbox')
 function roadUi(st) {
-  for (const b of rbox.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === st.mode))
-  const kindNow = st.mode === 'edit' && st.pickedKind ? st.pickedKind : st.kind
-  for (const b of rbox.querySelectorAll('[data-kind]')) b.setAttribute('aria-pressed', String(b.dataset.kind === kindNow))
-  $('.roadbox .kinds').hidden = !(st.mode === 'build' || (st.mode === 'edit' && st.picked))
-  $('#rdone').hidden = !st.drawing
-  $('#rdel').hidden = !(st.mode === 'edit' && st.pickedPt != null)
-  $('#rundo').disabled = !st.undo && !st.drawing
+  for (const b of rbox.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === st.tool))
+  for (const b of rbox.querySelectorAll('[data-type]')) b.setAttribute('aria-pressed', String(b.dataset.type === st.type))
+  $('.roadbox .kinds').hidden = st.tool === 'bulldoze'
 }
 function roadStatus(text, bad) { const p = $('#rstatus'); p.textContent = text; p.classList.toggle('bad', !!bad) }
+function roadAct(a) {
+  S.roads = { ...(S.roads || {}) }
+  S.roads[roadEd.board] = [...(S.roads[roadEd.board] || []), a]
+  save()
+}
 function openRoads() {
   if (!world || roadEd) return
-  roadEd = world.openRoads({ status: roadStatus, change: roadUi })
+  roadEd = world.openRoads({ status: roadStatus, change: roadUi, act: a => roadAct(a) })
   rbox.hidden = false
   $('#vroads').classList.add('on'); $('#vroads').setAttribute('aria-expanded', 'true')
   roadUi(roadEd.state())
@@ -1075,30 +1076,18 @@ $('#vroads').addEventListener('click', () => roadEd ? closeRoads() : openRoads()
 rbox.addEventListener('click', e => {
   const b = e.target.closest('button')
   if (!b || !roadEd) return
-  if (b.dataset.mode) roadEd.setMode(b.dataset.mode)
-  else if (b.dataset.kind) roadEd.setKind(b.dataset.kind)
+  if (b.dataset.tool) roadEd.setTool(b.dataset.tool)
+  else if (b.dataset.type) roadEd.setType(b.dataset.type)
 })
-$('#rdone').addEventListener('click', () => roadEd?.finish())
-$('#rdel').addEventListener('click', () => roadEd?.removePoint())
-$('#rundo').addEventListener('click', () => roadEd?.undo())
-$('#rreset').addEventListener('click', () => roadEd?.reset())
 $('#rcancel').addEventListener('click', closeRoads)
-$('#rapply').addEventListener('click', () => {
-  if (!roadEd) return
-  roadStatus('Kontrollerar vägnätet…')
-  $('#rapply').disabled = true
-  setTimeout(() => {
-    const r = roadEd.check()
-    $('#rapply').disabled = false
-    if (!r.ok) return roadStatus(r.error, true)
-    S.roads = { ...(S.roads || {}) }
-    if (roadEd.edited) S.roads[roadEd.board] = roadEd.plan
-    else delete S.roads[roadEd.board]
-    save()
-    $('#loadmsg').textContent = 'Bygger om vägarna…'
-    $('#loader').hidden = false
-    location.reload()
-  }, 30)
+// every road on this board back as the map has it: the saved changes go, and the board is built again
+$('#rreset').addEventListener('click', () => {
+  if (!roadEd || !S.roads?.[roadEd.board]?.length) return roadStatus('Vägarna är redan som på kartan.')
+  if (!confirm('Riva allt du byggt och återställa kartans egna vägar? Kartan laddas om.')) return
+  S.roads = { ...S.roads }; delete S.roads[roadEd.board]; save()
+  $('#loadmsg').textContent = 'Återställer vägarna…'
+  $('#loader').hidden = false
+  location.reload()
 })
 
 // ---------- settings ----------

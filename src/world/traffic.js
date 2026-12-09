@@ -82,7 +82,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
 
   // the points of road id from s0 to s1 (either way), shifted into the lane on the right, on its surface: [x, z, y]
   function stretch(id, s0, s1) {
-    const r = R[id], l = r.line, S = r.s, dir = Math.sign(s1 - s0) || 1, lane = LANE[r.kind] ?? LANE.road
+    const r = R[id], l = r.line, S = r.s, dir = Math.sign(s1 - s0) || 1, lane = r.lane ?? LANE[r.kind] ?? LANE.road
     const at = s => {
       let i = 0, j = S.length - 1
       while (j - i > 1) { const m = (i + j) >> 1; if (S[m] <= s) i = m; else j = m }
@@ -327,7 +327,8 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       for (const o of rs) if ((k -= o.len) < 0) { r = o; break }
       return tour({ id: r.id, s: 8 + rand() * (r.len - 16), dir: rand() < .5 ? 1 : -1 }, rand)
     },
-    next: (P, rand) => tour(P.next, rand),
+    // (null if the road it was to go on is gone: the road network changed)
+    next: (P, rand) => P.next && R[P.next.id] ? tour({ ...P.next, s: clamp(P.next.s, 0, R[P.next.id].len) }, rand) : null,
     // a tour on from the edge (a road's, not the E18's) to lot's road's dead end by the shortest way, into bay there (lot's
     // plan) for T seconds, and then off the board the nearest way: the raggare's meetups (vehicles.js)
     toLot(lot, bay, T, rand) {

@@ -4,7 +4,8 @@
 import { WATER, FARM, RIVER_DEFS, RAIL, E18, ROADS, BORGA, REF, AIR, SOUNDS, KREPPELBY, SIGNS, LABELS, KULLO_RAMPS, KUNGSPORTEN_RAMPS } from '../data.js'
 import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, inPoly, crossings, dLine } from './geo.js'
 import { shapeRoads, levelRoads } from './roadnet.js'
-import { applyPlan, roadPlanOf } from './roadplan.js'
+import { fromShaped, replay, streetNet, actionsOf } from './roadgraph.js'
+import { shapesOf } from './roadgeom.js'
 
 // ---------- sites (map units) ----------
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
@@ -262,6 +263,8 @@ export const HAX_GARAGE = {
 export const MAIN = {
   // car parks the road cars drive into and park in (traffic.js)
   parks: [KUNGS_LOT, SNIGEL_PUMPS, HAX_GARAGE],
+  // the Hax road is gravel until it is paved (p_haxvag: infra.js pave)
+  gravel: ['r12'],
   id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
   oneRoad: [['r1', 'r10'], ['r19', 'r20'], ['r21', 'r22']],
   // Biltema's road (r13) leaves the way in to Kungsporten's car park on its east side, towards the E18 (the gentlest curve
@@ -417,9 +420,6 @@ function fillRings(rings, hit) {
 const ringPts = R => Array.from({ length: R.length / 2 + 1 }, (_, i) => [R[(i * 2) % R.length], R[(i * 2 + 1) % R.length]])
 
 export function buildLand(M = MAIN) {
-  // the roads the player has built, moved or torn down (roadplan.js): the board's own plan in place of its roads
-  const mapBase = M
-  M = applyPlan(M, roadPlanOf(M.id))
   const noise = makeNoise(7), noise2 = makeNoise(23)
 
   // coast: signed distance, positive on land
@@ -451,14 +451,15 @@ export function buildLand(M = MAIN) {
   const riverLines = M.RIVER_DEFS.map(r => ({ ...r, line: sampleCurve(r.pts, 1.5) }))
   for (const r of riverLines) stamp(river, dense(r.line), 60, -r.narrow)
 
-  // the roads: shaped into a network that meets cleanly (roadnet.js), levelled further down
-  const net = shapeRoads(M), { roads, junctions, ramps, rampEnd, e18Line } = net
+  // the map's roads: shaped into a network that meets cleanly (roadnet.js), levelled further down, and then read into
+  // the road network of nodes and segments (roadgraph.js), with the player's changes; from there on `roads` are its
+  // streets
+  const shaped = shapeRoads(M), { junctions, ramps, rampEnd, e18Line } = shaped
+  let roads = shaped.roads
   if (M.id === 'main') tipsOn(roads)
 
+  // (stamped once the network is built)
   const roadF = field(40)
-  for (const r of roads) stamp(roadF, dense(r.line), 30, r.w / 2)
-  // and the asphalt in the junctions' rounded corners (roadnet.js: mouths), round its edge
-  for (const { fans } of net.mouths) for (const F of fans) stamp(roadF, dense([...F, F[0]], 1), 30)
   // turning circles at roads' dead ends (M.turnarounds: { id, r }): a round of asphalt, radius r, that the road runs
   // into; at the height of the road's end (y, below). infra.js draws them
   const turnarounds = (M.turnarounds ?? []).map(({ id, r: R }) => {
@@ -466,9 +467,8 @@ export function buildLand(M = MAIN) {
     const dir = [(P[0] - Q[0]) / d, (P[1] - Q[1]) / d], at = [P[0] + dir[0] * (R - .6), P[1] + dir[1] * (R - .6)]
     return { id, r: R, at, dir, end: P }
   })
-  for (const t of turnarounds) stamp(roadF, [t.at], 30, t.r)
   // (the cars turning round there go round it: traffic.js)
-  net.turnarounds = turnarounds
+  shaped.turnarounds = turnarounds
   const railLine = clipToBoard(sampleCurve(M.RAIL, 1.5), -4)
   // Östbanan's tunnel (M.tunnel: x of where it starts down, its two mouths and where it is back up): s along the line
   const railS = railLine.reduce((a, p, i) => (a.push(i ? a[i - 1] + Math.hypot(p[0] - railLine[i - 1][0], p[1] - railLine[i - 1][1]) : 0), a), [])
@@ -631,16 +631,16 @@ export function buildLand(M = MAIN) {
   const groundY = (x, z) => Math.max(base(x, z), .55) + ROAD_UP
   // a road that ends on a flat pad (into a car park) runs on a little way into it, LOT_IN, under the car park's top
   // (below), so its end never shows a gap at the car park's edge
-  for (const r of net.roads) for (const end of [0, 1]) {
+  for (const r of shaped.roads) for (const end of [0, 1]) {
     const l = r.line, P = end ? l[l.length - 1] : l[0], Q = end ? l[l.length - 2] : l[1]
     if (!Q || !pads.some(p => p.rect && p.d(P[0], P[1]) < .5)) continue
     const d = Math.hypot(P[0] - Q[0], P[1] - Q[1]) || 1
     P[0] += (P[0] - Q[0]) / d * LOT_IN; P[1] += (P[1] - Q[1]) / d * LOT_IN
   }
-  levelRoads(net, (x, z, r) => groundY(x, z) + (liftRoads.has(r.id) ? lift(x, z) : 0) + (r.kind === 'e18' ? over(x, z) : overRoad(x, z, r.id)))
+  levelRoads(shaped, (x, z, r) => groundY(x, z) + (liftRoads.has(r.id) ? lift(x, z) : 0) + (r.kind === 'e18' ? over(x, z) : overRoad(x, z, r.id)))
   // and on the pad it lies level, LOT_UNDER under the car park's top (the pad's height plus ROAD_UP, the least any
   // store's model puts it at), its markings too; before the pad it slopes to that over 10 units
-  for (const r of net.roads) for (const end of [0, 1]) {
+  for (const r of shaped.roads) for (const end of [0, 1]) {
     const l = r.line, P = end ? l[l.length - 1] : l[0], pad = pads.find(p => p.rect && p.d(P[0], P[1]) < .5)
     if (!pad) continue
     const y = pad.h + ROAD_UP - LOT_UNDER
@@ -652,7 +652,21 @@ export function buildLand(M = MAIN) {
     }
   }
   // (the junctions' corners on the roads' final heights)
-  net.mouthHeights()
+  shaped.mouthHeights()
+  // The road network: the map's roads as nodes and segments, with the player's changes (the board's saved actions,
+  // roadgraph.js actionsOf) replayed on it. Its streets are the roads from here on (each with its points' heights), and
+  // net their lines' heights (yOn, surfaceY), the traffic graph and the nodes' shapes (roadgeom.js)
+  const roadEnv = { ground: groundY, water: (x, z) => sdf(x, z) < 0 || riverD(x, z) < 6, rail: (x, z) => sampleField(railF, x, z) }
+  const N = fromShaped(shaped, M)
+  replay(N, actionsOf(M.id), roadEnv)
+  const net = streetNet(N)
+  Object.assign(net, { N, shapes: shapesOf(N), env: roadEnv, roundabouts: shaped.roundabouts, base: shaped })
+  roads = net.roads
+  for (const r of roads) stamp(roadF, dense(r.line), 30, r.w / 2)
+  // and the junctions' own asphalt, round its edge (roadgeom.js: the fills of each node)
+  const nodeFans = Object.values(net.shapes).flatMap(sh => (sh.fills ?? []).map(f => [f.c, ...f.pts, f.pts[0]]))
+  for (const F of nodeFans) stamp(roadF, dense(F.slice(1), 1), 30)
+  for (const t of turnarounds) stamp(roadF, [t.at], 30, t.r)
   const roadY = (x, z, id) => id ? net.yOn(id, x, z) : groundY(x, z) + lift(x, z)
   const railY = (x, z) => {
     const y = Math.max(base(x, z), .9) + .55 + railLift(x, z), t = tunnelAt(x, z)
@@ -716,8 +730,8 @@ export function buildLand(M = MAIN) {
   stamp(climbF, climbs, 30)
   // 1 by a bridge's ramps, easing to 0 further along the road
   const byBridge = (x, z) => 1 - smooth(10, 22, sampleField(climbF, x, z))
-  // and the asphalt in the junctions' rounded corners (roadnet.js: mouths), every few tenths of a unit over each fan
-  for (const { fans } of net.mouths) for (const F of fans) for (let t = 1; t < F.length - 1; t++) {
+  // and the junctions' own asphalt (nodeFans), every few tenths of a unit over each triangle of its fan
+  for (const F of nodeFans) for (let t = 1; t < F.length - 1; t++) {
     const [a, b, c] = [F[0], F[t], F[t + 1]]
     for (let u = 0; u <= 1; u += .2) for (let v = 0; u + v <= 1.0001; v += .2) {
       const x = a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * v, z = a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v, y = a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * v
@@ -987,7 +1001,7 @@ export function buildLand(M = MAIN) {
   const haulD = (x, z) => hauls.reduce((m, P) => Math.min(m, dLine(x, z, P)), Infinity)
   return {
     loops, stops, haulD,
-    map: M, mapBase, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts, turnarounds,
+    map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts, turnarounds,
     sdf, riverD, roadD, railD, base, height, roadY, roadTop, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, keepOut, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,
   }

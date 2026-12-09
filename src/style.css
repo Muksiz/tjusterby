@@ -462,7 +462,7 @@ body.gem .news li:first-child{font-size:14px}
 .lmeter .bar{width:90px}
 .gcard .kq{font-style:italic}
 
-/* the road editor (Vägbygge): a box over the map's top left while it is open (main.js, world/roadedit.js) */
+/* the road tools (Vägbygge): a box over the map's top left while it is open (main.js, world/roadtool.js) */
 .roadbox{position:absolute;top:12px;left:14px;z-index:3;width:min(340px, calc(100% - 90px));background:var(--glass-solid);color:var(--text);border:1px solid rgb(var(--hi) / .16);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:14px}
 .roadbox[hidden]{display:none}
 .roadbox header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
