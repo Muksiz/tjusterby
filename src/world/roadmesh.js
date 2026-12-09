@@ -1,5 +1,5 @@
 // Drawing the road network (roadgraph.js, shaped by roadgeom.js): every segment and every node its own meshes, each
-// road type its own look (TYPES): gravel with ruts and potholes, a country road with white edge lines and a yellow
+// road type its own look (TYPES): gravel with ruts and potholes, cobblestones (kullersten), a country road with white edge lines and a yellow
 // centre line, a four-lane avenue with kerbs, pavements and street lamps, the motorway with its median and guard rails,
 // a one-way ramp with arrows. A junction's asphalt, a roundabout's ring and a turning circle belong to their nodes.
 // The layer can rebuild what an edit touched (update), show and hide a street's meshes, and light up segments (the
@@ -167,6 +167,29 @@ function gravelTexture() {
   t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
 }
+// a cobbled street (kullersten): rows of grey granite setts, each a little different, in dark joints, and a band of
+// long kerb stones down each edge (plain: none, for a junction). Each row is offset half a sett from the one before
+function cobbleTexture(plain = false) {
+  const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const g = cv.getContext('2d'), r = rng(51), SW = 9, SH = 7
+  g.fillStyle = '#4a4744'; g.fillRect(0, 0, W, H)
+  for (let row = 0, y = 0; y < H; row++, y += SH) {
+    for (let x = row % 2 ? -SW / 2 : 0; x < W; x += SW) {
+      const v = Math.round(r.range(-14, 14)), warm = r() < .25 ? 8 : 0
+      g.fillStyle = `rgb(${128 + v + warm},${124 + v},${118 + v - warm})`
+      g.fillRect(x + 1, y + 1, SW - 2, SH - 2)
+      g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 1.5, y + 1.2, SW - 3, 1.2)
+    }
+  }
+  if (!plain) for (const x0 of [0, W - 7]) for (let y = 0; y < H; y += 20) {
+    const v = Math.round(r.range(-10, 10))
+    g.fillStyle = '#3e3b38'; g.fillRect(x0, y, 7, 20)
+    g.fillStyle = `rgb(${150 + v},${147 + v},${140 + v})`; g.fillRect(x0 + 1, y + 1, 5, 18)
+  }
+  const t = new THREE.CanvasTexture(cv)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  return t
+}
 // how far a gravel road rises (humps) or sinks (potholes) at arc length s, offset o from the middle
 export function haxBump(s, o) {
   const hump = .16 * Math.sin(s * .9 + Math.sin(s * .23) * 2) * Math.sin(s * .37 + 1.3) + .06 * Math.sin(s * 2.3 + o * 1.7)
@@ -184,11 +207,13 @@ function mats() {
   const paint = color => clear(new THREE.MeshStandardMaterial({ color, roughness: .75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
   MATS = {
     surface: { vag: asphalt('road'), ramp: asphalt('road'), gata: asphalt('gata'), motorvag: asphalt('e18') },
+    cobble: clear(new THREE.MeshStandardMaterial({ map: cobbleTexture(), roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    cobbleNode: clear(new THREE.MeshStandardMaterial({ map: cobbleTexture(true), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
     gravel: clear(new THREE.MeshStandardMaterial({ map: gravelTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     // a junction's own asphalt, the road through it's (plain: no lines), under the roads that meet there
     node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, clear(new THREE.MeshStandardMaterial({ map: roadTexture(k, true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))])),
     ringTop: clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
-    lip: lip(0x585a5c), lipE18: lip(0x4d5054), lipGravel: lip(0x8a7a5c),
+    lip: lip(0x585a5c), lipE18: lip(0x4d5054), lipGravel: lip(0x8a7a5c), lipCobble: lip(0x6e6a64),
     white: paint(0xefefe6), yellow: paint(0xe9c444),
     ringPaint: clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })),
     turnPaint: clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })),
@@ -404,7 +429,7 @@ export function createRoadLayer(L, parent) {
       }
       if (stones.length) g.add(instanced(new THREE.DodecahedronGeometry(.6, 0), M.stone, stones))
     } else {
-      const m = new THREE.Mesh(ribbon(S, rows, T.kind === 'e18' ? 40 : 24), M.surface[seg.type] ?? M.surface.vag)
+      const m = new THREE.Mesh(ribbon(S, rows, T.kind === 'e18' ? 40 : 24), seg.type === 'sten' ? M.cobble : M.surface[seg.type] ?? M.surface.vag)
       m.receiveShadow = true
       g.add(m)
     }
@@ -450,7 +475,7 @@ export function createRoadLayer(L, parent) {
       })
       const geo = new THREE.BufferGeometry()
       geo.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); geo.setIndex(idx); geo.computeVertexNormals()
-      const sk = new THREE.Mesh(geo, T.kind === 'e18' ? M.lipE18 : seg.type === 'grus' ? M.lipGravel : M.lip); sk.receiveShadow = true
+      const sk = new THREE.Mesh(geo, T.kind === 'e18' ? M.lipE18 : seg.type === 'grus' ? M.lipGravel : seg.type === 'sten' ? M.lipCobble : M.lip); sk.receiveShadow = true
       g.add(sk)
     }
     // the lines of each type
@@ -529,7 +554,7 @@ export function createRoadLayer(L, parent) {
     if (nd.kind === 'ring') drawRing(nd, g)
     else if (nd.kind === 'turn') drawTurn(nd, g)
     else if (sh.fills?.length) {
-      const segs = segsAt(N(), nid), gravel = segs.every(s => s.type === 'grus')
+      const segs = segsAt(N(), nid), gravel = segs.every(s => s.type === 'grus'), cobble = segs.every(s => s.type === 'sten')
       // the asphalt: each fill a fan from its middle round its edge, every triangle facing up
       const pos = [], uv = [], idx = []
       for (const { c, pts } of sh.fills) {
@@ -547,14 +572,14 @@ export function createRoadLayer(L, parent) {
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
       geo.setIndex(idx)
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
-      const m = new THREE.Mesh(geo, gravel ? M.gravel : M.node[nk]); m.receiveShadow = true
+      const m = new THREE.Mesh(geo, gravel ? M.gravel : cobble ? M.cobbleNode : M.node[nk]); m.receiveShadow = true
       g.add(m)
       // the edge lines round its corners, and the asphalt's lip down into the ground round them
       const white = painter(M.white), lp = [], li = []
       for (const c of sh.corners) {
         const types = [c.from, c.to].map(id => N().segs[id]?.type)
         const inset = types.includes('motorvag') ? .44 : types.includes('gata') ? 1.35 : .3
-        if (!types.includes('grus')) {
+        if (!types.includes('grus') && !types.includes('sten')) {
           // in from the edge, onto the asphalt (the side of the curve its fill's middle is on)
           const fc = sh.fills.find(f => f.pts.includes(c.pts[1]))?.c ?? [nd.x, nd.z]
           const P = c.pts.map(([x, z, y], k) => {
@@ -590,7 +615,7 @@ export function createRoadLayer(L, parent) {
         ringFills.get(st).push(fm)
       }
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li); lg.computeVertexNormals()
-      const lm = new THREE.Mesh(lg, gravel ? M.lipGravel : M.lip); lm.receiveShadow = true; g.add(lm)
+      const lm = new THREE.Mesh(lg, gravel ? M.lipGravel : cobble ? M.lipCobble : M.lip); lm.receiveShadow = true; g.add(lm)
     }
     trimToBoard(g)
     return g
