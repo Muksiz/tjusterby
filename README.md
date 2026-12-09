@@ -110,9 +110,9 @@ bun run preview  # serve the build
 bun run sim      # simulate a playthrough to check pacing: bun run sim [clicks/s] [ostbanan|googol]
 ```
 
-Open the dev server with `?dev` (e.g. `http://localhost:5173/?dev`) for developer mode: money,
-influence and paperclips never run out, and the game saves apart from the normal one. The production
-build ignores it.
+Developer mode: money, influence and paperclips never run out, and the game saves apart from the
+normal one, which stays as it was. Switch it on and off under Inställningar → Utvecklarläge (the page
+reloads), in any build, or open the dev server with `?dev` (e.g. `http://localhost:5173/?dev`).
 
 The 3D map needs WebGL; without it the game still runs from the panel.
 

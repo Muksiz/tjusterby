@@ -301,6 +301,8 @@ in `api.project`) in `src/world/`.
   avoids pure white. `world.setTheme` sets the sky and table round the board (OLED hides the table).
 - Graphics quality (`prefs.quality`: auto, low, high): the world is built at the quality it had at load;
   `world.setQuality` changes resolution and shadows at once, the rest waits for a reload. "Börja om" lives in the settings.
+- Developer mode (`DEV` in main.js: `devFill`, endless resources, its own save `tjusterby-idle-v2-dev`): `?dev` on the dev
+  server, or in any build the Utvecklarläge switch in the settings (`prefs.dev`), which saves and reloads the page.
 - Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
 - Never commit to `main`: there are other developers now. Work on a feature branch and open a pull request.
 - Fonts are self-hosted via `@fontsource`; the build must make no external requests.

@@ -22,9 +22,11 @@ import { radio, radioNews, radioListener, radioPoor, stationName, setStation } f
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-// developer mode: ?dev in the URL on the dev server gives endless resources, saved apart from the real game
-const DEV = import.meta.env.DEV && new URLSearchParams(location.search).has('dev')
-const SAVE = DEV ? 'tjusterby-idle-v2-dev' : 'tjusterby-idle-v2', PREFS = 'tjusterby-3d-prefs'
+// developer mode: endless resources (devFill), saved apart from the real game, which it leaves alone. On with ?dev in the
+// URL on the dev server, or anywhere with the switch in Inställningar (prefs.dev: the page reloads into it or out of it)
+const PREFS = 'tjusterby-3d-prefs'
+const DEV = (import.meta.env.DEV && new URLSearchParams(location.search).has('dev')) || (() => { try { return !!JSON.parse(localStorage.getItem(PREFS))?.dev } catch { return false } })()
+const SAVE = DEV ? 'tjusterby-idle-v2-dev' : 'tjusterby-idle-v2'
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
@@ -292,7 +294,7 @@ function structure() {
   if (s === sig) return
   sig = s
   document.body.classList.toggle('gem', S.gemOn)
-  $('#title').textContent = S.gemOn ? aiName(S) : 'Tjusterby Tycoon'
+  $('#title').textContent = (S.gemOn ? aiName(S) : 'Tjusterby Tycoon') + (DEV ? ' · DEV' : '')
   $('#bale').innerHTML = (S.gemOn ? CLIP_SVG : BALE_SVG.replace(/<span class="pops"[^]*$/, '')) + '<span class="pops" id="pops" aria-hidden="true"></span>'
   $('#bale').setAttribute('aria-label', S.gemOn ? 'Böj ett gem' : 'Sälj en höbal')
   $('#clickl').textContent = S.gemOn ? 'Böj ett gem' : 'Klicka på balen'
@@ -1023,6 +1025,7 @@ $('#vset').addEventListener('click', () => {
   sheet.querySelector(`input[name=theme][value="${prefs.theme}"]`).checked = true
   sheet.querySelector(`input[name=quality][value="${prefs.quality}"]`).checked = true
   sheet.querySelector(`input[name=autofollow][value="${prefs.autoFollow ? 'on' : 'off'}"]`).checked = true
+  sheet.querySelector(`input[name=dev][value="${DEV ? 'on' : 'off'}"]`).checked = true
   for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
   qualityNote(); disarm()
   sheet.showModal()
@@ -1033,6 +1036,8 @@ sheet.addEventListener('change', e => {
   if (name === 'theme') setTheme(value)
   if (name === 'quality') { prefs.quality = value; world?.setQuality(qualityOf(value)); qualityNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
+  // developer mode: save this game and reload into the other one
+  if (name === 'dev') { prefs.dev = value === 'on'; savePrefs(); save(); location.reload(); return }
   savePrefs()
 })
 // volumes follow the slider as it moves, and are saved when it is let go (the change above)
@@ -1380,7 +1385,7 @@ setInterval(save, 2000)
 document.addEventListener('visibilitychange', () => { last = performance.now() })
 
 // ---------- start ----------
-if (DEV) { devFill(S); $('#title').textContent += ' · DEV'; document.title += ' · DEV' }
+if (DEV) { devFill(S); document.title += ' · DEV' }
 update(); paperDot()
 if (S.news?.length) showNews()
 else news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
