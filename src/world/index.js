@@ -19,6 +19,8 @@ import { buildGem, gemifyScene, inGem, STAGE_VIEW } from './gem.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { buildWinter, snowifyScene, snowSpot } from './winter.js'
 import { buildFlood, HAMMARS } from './flood.js'
+import { createRoadEditor } from './roadedit.js'
+import { roadPlanOf, setRoadPlans, readPlan } from './roadplan.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 // how long (s) the dump trucks drive to a big project's building site after it is bought, before going back to the towns
@@ -86,6 +88,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const progress = opts.onProgress || (() => {})
   progress('Mäter upp landskapet…')
   await step()
+  // the roads the player has built (main.js: S.roads, a plan by board; roadplan.js): every board is built from its own
+  setRoadPlans(Object.fromEntries(Object.entries(opts.roads ?? {}).map(([k, v]) => [k, readPlan(v)]).filter(([, v]) => v)))
   const L = buildLand()
   const plan = planTrees(L)
   const listen = buildListener(L, plan.trees)
@@ -342,6 +346,8 @@ export async function createWorld(container, hooks, opts = {}) {
 
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
+  // the road editor (roadedit.js), while it is open: it has the map's clicks
+  let roadEd = null
   let hover = null, mouse = null, down = null
   const pickables = () => where === 'lovisa' ? lv.pickables() : [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.sock.visible && sites.airport.group.visible ? sites.airport.done : null, towns.kungsObj].filter(o => o && o.visible !== false)
   function pick(x, y) {
@@ -368,6 +374,7 @@ export async function createWorld(container, hooks, opts = {}) {
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
+    if (roadEd) return // the road editor has the clicks
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
     const h = pick(e.clientX, e.clientY)
     if (!h) return
@@ -420,6 +427,7 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('pointercancel', letGo)
   function updateHover() {
     if (!mouse || tossing != null) return
+    if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
     {
       const r = el.getBoundingClientRect()
       ndc.set((mouse.x - r.left) / r.width * 2 - 1, -(mouse.y - r.top) / r.height * 2 + 1)
@@ -685,7 +693,30 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   requestAnimationFrame(frame)
 
+  // ---------- the road editor ----------
+  // the point on the board on show under the pointer: [x, z], or null off it
+  const groundAt = (x, y) => {
+    const r = el.getBoundingClientRect()
+    ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
+    ray.setFromCamera(ndc, camera)
+    const hit = ray.intersectObject((where === 'lovisa' ? lv.terrain : terrain).terrain)[0]
+    return hit ? [hit.point.x, hit.point.z] : null
+  }
+  // opens the editor on the board on show, from that board's plan (the one it was built from); on: roadedit.js's hooks
+  function openRoads(on) {
+    closeRoads()
+    follow = null; fly = null; hooks.onFollow?.(null)
+    const B = where === 'lovisa' ? lv : { scene, L }
+    roadEd = createRoadEditor({ scene: B.scene, camera, el, container, controls, L: B.L, ground: groundAt }, roadPlanOf(B.L.mapBase.id), on)
+    roadEd.board = B.L.mapBase.id
+    return roadEd
+  }
+  function closeRoads() { roadEd?.dispose(); roadEd = null }
+
   const api = {
+    openRoads,
+    closeRoads,
+    get roadEditor() { return roadEd },
     debugRoutes: () => infra.routes,
     debugVehicles: () => vehicles,
     sync,

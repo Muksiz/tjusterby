@@ -158,6 +158,16 @@ The paper is how the game tells the player what their choices did, in a local pa
 
 The simulator never buys Ville or Benkku: they are jokes and gambles, not part of the balanced path.
 
+## Building roads
+
+"Bygg vägar" (the road button among the map tools) opens the road editor on the board on show. The player can build a
+new road (Väg), a motorway (Motorväg) or a ramp (a narrow single-lane road), click a road's end to build on from it, move,
+add and remove a road's points, tear down a stretch of road or a whole road, and undo. Every road on the map can be edited,
+but the roads the game's own vehicles drive on (the trucks, the buses, the cruise and so on) can only
+be moved and lengthened, never torn down. "Bygg om kartan" rebuilds the map with the new roads, and the background traffic
+drives on them. For now building is free and changes nothing in the game's numbers: a price, a council vote on big roads
+and the villagers' anger at a motorway through their fields are open ideas.
+
 ## Lovisa
 
 Late on Östbanan, the railway extends east to Lovisa (`p_lovisa`), a second board the player rides to by train.

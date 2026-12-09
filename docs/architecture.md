@@ -256,6 +256,21 @@ Svartsån between Hindhår and Tjusterby is moved south, clear of Hindhårsväge
 bit at Hindhår) and r20, which the airport's earthworks take away (`infra.cutRoad`: cones close r19). The forest round
 Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the airport plot is felled. A road shown or cut off
 (`infra.showRoad`, `infra.cutRoad`) is closed to traffic (`infra.closed`).
+Road building (`src/world/roadplan.js`, no three.js; `src/world/roadedit.js`, the editor on the map): every road of a board
+is a piece of a road plan, `{roads: [{id, kind, pts}]}`, `kind` one of `road`, `e18` (motorway) and `ramp` (a narrow road,
+shaped like `road`). `basePlan(M)` is the map's own roads (`E18`, `ROADS`); `applyPlan(M, plan)` gives back a map with those
+replaced and new roads in `M.EXTRA` (shaped by `shapeRoads` after the others), and drops the `lights`, `oneRoad`, `overCross`,
+`overShort`, `onLand` and `railUnder` entries of roads that are gone. `buildLand` applies the board's plan (`roadPlanOf`, set
+by `setRoadPlans` from `createWorld`'s `opts.roads`) before anything else, so the rest of the world never knows a road was
+built; `L.mapBase` is the map before it. The player's plans are saved in `S.roads` (by board id). Edits are pure functions
+that return a new plan (`addRoad`, `extendRoad`, `movePoint`, `insertPoint`, `removePoint`, `cutRoad`, `removeRoad`,
+`setKind`). The roads the game itself uses (`keptRoads`: vehicle routes `ROUTE_ROADS`, parks, stops, the interchange,
+roundabouts, turnarounds, `roadOver`, loops) can be moved and lengthened but not cut, removed or given another kind, and two
+of them that meet on the map must still meet. `quickCheck` refuses roads in water, off the board, too short or with points too
+close; `checkPlan` also shapes and levels the whole network. The editor ("Bygg vägar") draws the plan as ribbons over the map,
+checks each edit and undoes it if the network can't be built; "Bygg om kartan" saves the plan and reloads the page, which
+rebuilds the world from it. If the world can't be built from the saved plans, they are dropped and the page reloads.
+`tests/roads.test.js` (`bun test`) checks that the plan rebuilds today's network exactly and that every edit works.
 Background traffic: `net.graph` is the network as the cars see it (nodes where roads meet, a roundabout one node; road ends
 that are 'edge', off the board, or 'dead'). `traffic.js` gives each car a tour of its own through it, in its lane (straight on
 or round a curve at a junction, anticlockwise round a roundabout, round in a loop at a dead end; at a dead end into a car park, the

@@ -32,6 +32,8 @@ last, so each brings in more (all income +2 % for the headquarters, then +5, +8,
 Kreppelby can also get a station of its own.
 When the villagers get angry enough (30 %), they drive their tractors onto the E18 and block it, and
 the trucks and cars queue up on both sides. Either road takes about 45 minutes to finish.
+With "Bygg vägar" you can build your own roads, motorways and ramps, build on from the end of a road, reshape or tear
+down the roads on the map, and the traffic drives on what you built (free for now).
 
 Late on the Östbanan road, once the freight trains run, Östbanan can be extended east to Lovisa: then click Borgå station and you
 ride along to a second board of the same size, drawn from OpenStreetMap like the first. Lovisa has its red brick church
@@ -134,6 +136,8 @@ build makes no external requests.
   - `lovisa.js` – the Lovisa board, built on the first trip there: town, harbour, power station, Svartholm, trains; the player's data centre, the rubbish at Valkom, the riot on the square and Albert's fire
   - `land.js` – distance fields, terrain heights, fields and site positions (no three.js)
   - `roadnet.js` – the road network of either board: smooth roads, T junctions, the Kullo ramps, heights, and the graph the traffic drives on (no three.js)
+  - `roadplan.js` – the road plan: every road as an editable piece, the edits, and the checks that keep the network whole (no three.js)
+  - `roadedit.js` – the road editor ("Bygg vägar"): the plan drawn over the map, and building, editing and tearing down roads with the mouse
   - `traffic.js` – each car's own tour through the road graph, on and off the board only at its edge (no three.js)
   - `terrain.js` – terrain mesh, painted ground texture, water, board sides and table
   - `frame.js` – the wooden frame: bevelled plinth and lip, maple and ebony inlay, brass plaque
