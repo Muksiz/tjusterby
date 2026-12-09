@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { BOARD, rng, lerp, clamp, dLine } from './geo.js'
 import { part, merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
 import { TYPES, segsAt, lenOf, nearestOn, parkingBays } from './roadgraph.js'
-import { carGeo } from '../assets/vehicles.js'
+import { carGeo } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
 import { nodeShape, segShape } from './roadgeom.js'
 
