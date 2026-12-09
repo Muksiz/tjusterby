@@ -750,7 +750,7 @@ async function boot() {
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       // the raggare's meetup at Kungsporten (vehicles.js): only the news
-      onMeet: () => news(MEET_NEWS[Math.floor(Math.random() * MEET_NEWS.length)]),
+      onMeet: place => { const N = MEET_NEWS[place] ?? MEET_NEWS.kungsporten; news(N[Math.floor(Math.random() * N.length)]) },
       // Ville's taxi overtook blind and a car coming the other way ended in the ditch (vehicles.js): the toll, and the paper
       onVilleCrash: () => {
         if (!villeCrash(S)) return
@@ -938,11 +938,18 @@ $('#laxfest').addEventListener('click', () => {
 })
 // what Ville says when he comes back from Gupittaa with nothing
 // the raggare's meetups at Kungsporten (the map's old cars, vehicles.js meetStep)
-const MEET_NEWS = [
-  'Raggarträff på Kungsportens parkering! Gamla bilar, öppna motorhuvar och kö i rondellerna.',
-  'Raggarna samlas vid Kungsporten igen. Den som ska till Motonet får vänta i rondellen.',
-  'Det mullrar vid Kungsporten: raggarträff, och ingen kommer in på parkeringen på en stund.',
-]
+const MEET_NEWS = {
+  kungsporten: [
+    'Raggarträff på Kungsportens parkering! Gamla bilar, öppna motorhuvar och kö i rondellerna.',
+    'Raggarna samlas vid Kungsporten igen. Den som ska till Motonet får vänta i rondellen.',
+    'Det mullrar vid Kungsporten: raggarträff, och ingen kommer in på parkeringen på en stund.',
+  ],
+  snigel: [
+    'Raggarträff på Snigels nya parkering! Korv, kaffe och V8:or på tomgång bredvid tankbilen.',
+    'Raggarna har hittat Snigel. Personalen säljer slut på korven, grannarna klagar på mullret.',
+    'Snigel bjuder raggarna på kaffe så länge de inte varvar vid pumparna. Det håller i fem minuter.',
+  ],
+}
 const VILLE_LOST_NEWS = [
   'Ville är tillbaka från Gupittaa utan portföljen. Han minns en karaokebar och att styrelsen sjöng dansband till klockan tre. Inflytande: noll.',
   'Ville kom hem med en ny tatuering och ett kvitto på 40 kebaber. Styrelsen säger att de aldrig träffat honom.',
