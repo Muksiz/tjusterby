@@ -473,22 +473,29 @@ function schakt(L) {
 }
 
 // Biltema by Kungsporten (p_biltema): a big blue shed with a car park in front (local +z), where the dump trucks park
-// for their coffee break (vehicles.dumpers, BILTEMA_LOT)
+// for their coffee break (vehicles.dumpers, infra.routes.coffee). The shed is a group of its own (userData.shed), standing on
+// y = 0, so it can rise out of the ground while it is built (a crane beside it: userData.crane)
 function biltema() {
   const g = new THREE.Group()
   g.add(mesh(merge([
-    part(box(30, .2, 32), 0x55595b, { z: 4 }),
-    // the lot's east end, for the last bays: deeper, as the ground rises a little towards Kungsporten
-    part(box(3.7, 1.8, 17), 0x55595b, { x: 16.35, y: -1.38, z: 8.5 }),
+    // the car park, reaching east past the shed for the last bays
+    part(box(33.2, .2, 32), 0x55595b, { x: 1.6, z: 4 }),
+    // ten bays (infra.routes.coffee), and the lane in front of them, which Biltema's road (r13) comes up into from the east
+    ...Array.from({ length: 11 }, (_, k) => part(box(.2, .05, 9), 0xeeeeee, { x: -14.2 + k * 3.2, y: .21, z: 5.5 })),
+  ])))
+  const shed = new THREE.Group()
+  shed.add(mesh(merge([
     part(box(24, 7, 11), 0x1f5fae, { z: -6 }), part(box(24.4, .4, 11.4), 0x7c7f80, { y: 7, z: -6 }),
     part(box(6, 3.2, .2), 0x9fc3dc, { y: .2, z: -.45 }),
-    // ten bays (infra.routes.coffee; the lot reaches east past the shed for them), and the lane in front of them from
-    // the road on the west side
-    ...Array.from({ length: 11 }, (_, k) => part(box(.2, .05, 9), 0xeeeeee, { x: -14.2 + k * 3.2, y: k > 8 ? .43 : .21, z: 5.5 })),
   ])))
   const sign = signMesh('BILTEMA', 12, 2.2, { w: 512, h: 96, bg: '#1f5fae', fg: '#ffffff', font: '800 66px Rubik, sans-serif' })
   sign.position.set(0, 5.2, -.38)
-  g.add(sign)
+  shed.add(sign)
+  g.add(shed)
+  const c = crane()
+  c.scale.setScalar(.55); c.position.set(15, 0, -14); c.visible = false
+  g.add(c)
+  g.userData.shed = shed; g.userData.crane = c
   return g
 }
 
@@ -826,7 +833,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   scene.add(footballObj)
   const yard = schakt(L), schaktObj = at(yard.group, ...SITES.schakt, SCHAKT_A); schaktObj.visible = false
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
-  const biltemaObj = at(biltema(), ...SITES.biltema); biltemaObj.visible = false
+  const biltemaObj = at(biltema(), ...SITES.biltema, SITES.biltemaA); biltemaObj.visible = false
   const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
   const snigelObj = at(snigel(), ...SITES.snigel, SITES.snigelFace)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
@@ -1004,6 +1011,31 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     }
   }
 
+  // Biltema built like a skyscraper: the shed rises out of its pad beside a crane, in a cloud of dust
+  let bilWant = false, bilShown = false, bilBuild = null
+  const bilShed = biltemaObj.userData.shed, bilCrane = biltemaObj.userData.crane
+  function setBiltema(on) {
+    bilShown = on; bilBuild = null
+    biltemaObj.visible = on; bilShed.scale.y = 1; bilCrane.visible = false
+  }
+  function updateBiltema(t, dt, reduce) {
+    if (!bilBuild) {
+      if (!bilWant || bilShown) return
+      bilShown = true; biltemaObj.visible = true; bilShed.scale.y = .001; bilCrane.visible = true
+      bilBuild = { t: 0, dur: reduce ? .3 : 6 }
+    }
+    const b = bilBuild, [bx, bz] = SITES.biltema, by = biltemaObj.position.y
+    b.t += dt
+    const p = Math.min(1, b.t / b.dur)
+    bilShed.scale.y = Math.max(.001, smooth(0, 1, p))
+    bilCrane.userData.jib.rotation.y = t * .5
+    if (!reduce && Math.random() < dt * 10) emit.puff(bx + (Math.random() - .5) * 22, by + 1, bz + (Math.random() - .5) * 22, { color: 0xa88a62, size: 4, grow: 10, life: 2, rise: 2, drift: 3 })
+    if (p >= 1) {
+      bilBuild = null; bilCrane.visible = false
+      if (!reduce) emit.burst(bx, by + 9, bz, 30, { color: 0xffd35a, size: 2, grow: 1, life: 1.4, rise: 8, speed: 14, bright: true, alpha: 1 })
+    }
+  }
+
   // sausage party
   const party = new THREE.Group()
   party.add(mesh(merge([
@@ -1051,6 +1083,10 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       part(box(10, 4.2, 7.5), 0x5a3a2a, { y: -.6 }), part(box(10.6, .5, 8.1), 0x2b2b2b, { y: 3.6 }),
       part(box(1.4, 2.4, .2), 0x2b1a10, { z: 3.8 }), part(box(2.4, .3, 1.4), 0x7a5a3a, { z: 4.4, y: -.1 }),
       part(box(.12, 2.6, .12), 0x444444, { x: -1.6, y: 3.9, z: 3.2 }), part(box(.12, 2.6, .12), 0x444444, { x: 1.6, y: 3.9, z: 3.2 }),
+      // a small car park in front, as wide and as deep as the bar, with three bays each side of the door (its road, r22,
+      // ends in it: the bar stands .1 up, the car park's top just under a road's surface)
+      part(box(10, .13, 7.5), 0x55595b, { y: -.1, z: 7.5 }),
+      ...[-4.85, -3.25, -1.65, 1.65, 3.25, 4.85].map(x => part(box(.14, .03, 3), 0xeeeeee, { x, y: .03, z: 5.4 })),
     ])))
     for (const x of [-3, 3]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), MAT.glass); w.position.set(x, 1.8, 3.77); bar.add(w) }
     const sign = signMesh('SEO', 4.4, 1.6, { w: 256, h: 96, bg: '#1b1214', fg: '#ff3b4e', font: '900 72px Rubik, sans-serif', border: '#ff3b4e', double: true })
@@ -1091,7 +1127,9 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       vehicles.trains.setStops([bst.s, S.station ? st.s : null, S.krepSt ? kst.s : null].filter(s => s !== null))
       depotObj.visible = !!S.depot
       plant.set(S.strom)
-      biltemaObj.visible = !!S.biltema
+      // Biltema: at once without the animation (a load, a new game), else built in update (updateBiltema)
+      bilWant = !!S.biltema
+      if (!S.animate || !bilWant) setBiltema(bilWant)
       benkkuObj.visible = !!S.benkku; statue.set(S.benkku === 'down', false)
       salmon.on = !!S.lax && !S.damm
       damm.visible = !!S.damm
@@ -1178,6 +1216,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       updateRisers(risers, dt)
       updateBlock(t, dt, still)
       updateKrep(t, dt, still)
+      updateBiltema(t, dt, still)
       if (police.visible) blueMat.emissiveIntensity = Math.sin(t * 12) > 0 ? 3 : .2
       for (const p of crowd) if (extras.visible && !still) p.position.y = groundY(p.position.x, p.position.z) + Math.max(0, Math.sin(t * 5 + p.id)) * .5
       for (const d of dcs) for (const f of d.userData.fans) f.rotation.y += dt * 9

@@ -76,10 +76,12 @@ Three layers, with data flowing one way:
      path branches off (`prefix`): every path in `roam` starts at home.
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
      the yard's bays (`infra.routes.yard`, one path per bay; from there they go home to load up before they set off) until
-     `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there down its own road (r13)
-     and park in a bay (`infra.routes.coffee`, one path per bay, `dumpers.mode`), and leave one at a time. The roads round
-     there are lifted for the E18's crossing over Östbanan (`lift`), but not inside Biltema's pad (`nolift`), so r13 meets the car park level
-     every shift. Stopped dumpers still count towards `haul`.
+     `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there along Kungsvägen, round the small
+     Kungsporten roundabout and down Biltema's own road (r13), and park in a bay (`infra.routes.coffee`, one path per bay,
+     `dumpers.mode`), and leave one at a time. Biltema's pad has a height of its own (`y`, as high as the E18's side of the
+     car park) and no `lift`, so r13 meets the car park level. Biltema and r13 only show once it is bought; the store is
+     then built like Kreppelby's towers (`updateBiltema` in sites.js: a crane, dust, the shed rising).
+     Stopped dumpers still count towards `haul`.
    - Gravel orders (`gravelStep`, `S.gravel`, `acceptGravel`, `declineGravel`): once there are dump trucks, now and then an
      invented resident or a väglag in one of `GRAVEL_PLACES` orders gravel (the Grusbeställningar card in the panel). A job
      takes `GRAVEL_TRIP` s. Hax pays `HAX_PAY` times as much, but half way, on the unpaved Hax road (r12, gravel on the map),
@@ -95,9 +97,11 @@ Three layers, with data flowing one way:
      `LAX_ANG` or raises council mood by `LAX_MOOD`. Googol instead dams Borgå å (`p_damm`, from 10 data centres): data
      centres cost `DAMM_INFL` times the influence, the salmon die and Saxby protests at the dam (`SITES.damm`).
      Hax, Saxby, Box, Strömsberg and the Hax road (r12) were placed by hand from a map, like Jackarbyvägen.
-   - Kungsporten's junction (Kungsvägen r1, Västra Mannerheimleden r9, Mäntsälävägen r6 and r14, the way in to the car
-     park) is a roundabout (`MAIN.roundabouts`): drawn over the junction in infra.js, and the cars on those roads drive
-     one-way routes in by one road, anticlockwise round the ring and out by the next (`oneWay`, `ringRoute`).
+   - Kungsporten has two roundabouts (`MAIN.roundabouts`, `ringArms` in roadnet.js): the big one (Mäntsälävägen r6,
+     Västra Mannerheimleden r9, r23 into Snigel) and west of it a small one (Kungsvägen r1, r14 into the car park, r13 to
+     Biltema), joined by r24, a road that is an arm of both (a straight link). Each is drawn over its roads' ends in
+     infra.js (the give-way dashes where a road comes in; while r13 is hidden its gap is filled, `ringFills`), and the cars
+     go in by one road, anticlockwise round the ring and out by another (traffic.js).
    - Benkku (`p_benkku`, `useless`: the simulator skips it): a gold statue in Vårberga (`SITES.benkku`) for a million that
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,
@@ -194,6 +198,19 @@ fills the ground to the roads' surface. Keep junctions off bridges.
 Beside any road the ground climbs no steeper than 1 in 2 for the first few units (`bankY`, `roadBank` in `land.js`), so a higher
 road's bank never pokes through a lower road. infra.js trims the road meshes to the board (`trimToBoard`, `clipToBoard`): a road
 that leaves the board is carried level a little past the edge (`pastEdge`) and cut there, and the E18's guardrail posts stop at it.
+The ground by the roads (`height()`, `ROAD_UP`, `ROAD_UNDER`, `ROAD_MARGIN`, `ROAD_EASE` in land.js): a road stands `ROAD_UP`
+over the ground it is levelled from; under it and `ROAD_MARGIN` out from each edge the ground lies `ROAD_UNDER` below its
+surface, easing back to the natural ground over `ROAD_EASE`, and infra.js tucks an asphalt lip under every edge into it (a
+concrete skirt where the road stands higher). By a bridge's ramps (`byBridge`) the ground stays as it was. The big stores'
+pads (Biltema, Kungsporten, Snigel, Kullo åkeri, the bar in Hammars) have a `rect` and lie flat over all of it; a road ending
+on one ends at the pad's height plus `ROAD_UP`, as high as the car park's top (Kungsporten's way in meets its edge).
+`MAIN.turnarounds` puts a turning circle at a road's dead end (the Sköldvik road, by the refinery).
+The lip also runs round the junctions' rounded corners (`net.mouths`) and the roundabouts' rings, but not along an edge
+that is open (a mouth, a merge lane's inner edge: the edge lines' breaks).
+Ramps (`interchange` in roadnet.js; `MAIN.interchange` is a list): Kullo's (`KULLO_RAMPS`) and Kungsporten's
+(`KUNGSPORTEN_RAMPS`: ramp5 and ramp6 off r9 east of the E18, ramp7 and ramp8 arms of the big roundabout, `ring`). The
+E18's viaduct over r9 is short and low (`MAIN.overShort`) so they meet the E18 near the ground. Ramp ids start with `ramp`;
+traffic leaves them to the lorries (`trafficGraph`).
 A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway).
 `Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead

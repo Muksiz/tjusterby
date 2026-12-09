@@ -129,7 +129,7 @@ export function buildAirForest(L, scene, plot, polys) {
   }
   setCut(0)
   // hide: the earthworks have begun (the felled trees are long gone, the stumps and log piles too)
-  return { setCut, hide(on) { rest.visible = !on && cut > 0 }, get cut() { return cut } }
+  return { trees, setCut, hide(on) { rest.visible = !on && cut > 0 }, get cut() { return cut } }
 }
 
 export function buildTrees(L, plan, scene) {

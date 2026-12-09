@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { BORGA, REF, RIVER_DEFS, LABELS, HAMLETS } from '../data.js'
 import { BOARD, rng, inPoly, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh } from './kit.js'
-import { SITES, TJ } from './land.js'
+import { SITES, TJ, ROAD_UP } from './land.js'
 import { carGeo } from './vehicles.js'
 
 // ---------- wall textures (window patterns) ----------
@@ -61,8 +61,26 @@ export function wallMat(kind) {
 }
 
 // Buildings collected as plain records, then drawn as a few instanced meshes
+const CROWN = [2.7, 2.6, 2.3]
 export class Builder {
-  constructor(L) { this.L = L; this.list = []; this.occ = [] }
+  // trees: the board's trees ({ x, z, s }), planted before the buildings: no building stands where one grows
+  constructor(L, trees = []) {
+    this.L = L; this.list = []; this.occ = []
+    this.trees = new Map()
+    for (const t of trees) { const k = `${Math.floor(t.x / 10)},${Math.floor(t.z / 10)}`; if (!this.trees.has(k)) this.trees.set(k, []); this.trees.get(k).push(t) }
+  }
+  // does a tree stand on the footprint, or its leaves reach over it? (its crown's radius by kind, as nature.js draws
+  // them: spruce, pine, birch)
+  treeOn(x, z, w, d, a = 0) {
+    const c = Math.cos(a), s = Math.sin(a), reach = Math.hypot(w, d) / 2 + 3
+    for (let i = Math.floor((x - reach) / 10); i <= Math.floor((x + reach) / 10); i++) for (let j = Math.floor((z - reach) / 10); j <= Math.floor((z + reach) / 10); j++) {
+      for (const t of this.trees.get(`${i},${j}`) ?? []) {
+        const dx = t.x - x, dz = t.z - z, u = dx * c - dz * s, v = dx * s + dz * c, rr = (CROWN[t.kind] ?? 2.7) * (t.s ?? 1)
+        if (Math.abs(u) < w / 2 + rr && Math.abs(v) < d / 2 + rr) return true
+      }
+    }
+    return false
+  }
   free(x, z, rad) { return !this.occ.some(([ox, oz, or]) => Math.hypot(ox - x, oz - z) < (or + rad) * .9) }
   // the whole footprint, at most 3 units between the points tried, inside the board, on dry land, clear of the rivers, Östbanan and the
   // roads (a unit off their edge; a road bending past a long block's corner would slip between fewer points)
@@ -73,9 +91,9 @@ export class Builder {
       const px = x + u * w * c + v * d * s, pz = z - u * w * s + v * d * c // as rotation.y = a turns it
       if (px < BOARD.x0 + 3 || px > BOARD.x1 - 3 || pz < BOARD.z0 + 3 || pz > BOARD.z1 - 3 || L.isWater(px, pz) || L.sdf(px, pz) < 1.5 || L.riverD(px, pz) < 10 || L.height(px, pz) < .3 || L.railD(px, pz) < 6.5 || L.roadD(px, pz) < 1 || L.onHill(px, pz)) return false
     }
-    return true
+    return !this.treeOn(x, z, w, d, a)
   }
-  // (and none on the map's hills: L.onHill)
+  // (and none on the map's hills: L.onHill, nor where a tree grows: treeOn)
   // returns null (and builds nothing) where the house would stand in the water
   add(b) {
     if (!this.dry(b.x, b.z, b.w, b.d, b.a)) return null
@@ -198,22 +216,23 @@ function kungsporten(L) {
   g.add(pylon)
   // the car park, ploughed in winter, with cars in two rows
   const clear = m => { m.userData.noSnow = true; return m }
+  // (its top as high over the ground as a road's surface, land.js ROAD_UP: the way in (r14) meets its edge level)
   const lot = mesh(box(34, 1.6, 15.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9 })), { shadow: false })
-  lot.position.set(0, -1.4, 6)
+  lot.position.set(0, ROAD_UP - 1.6, 6)
   g.add(lot)
   const stripes = [], cars = []
   for (const row of [3, 10]) for (let k = -15; k <= 11; k += 2.2) {
-    stripes.push({ x: k, y: .21, z: row, sx: .12, sy: .02, sz: 3.4 })
+    stripes.push({ x: k, y: ROAD_UP + .01, z: row, sx: .12, sy: .02, sz: 3.4 })
     if (k > 10 || r() < .35) continue
     const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
     // the road cars' model, scaled to the bays: most parked nose in, towards the stores
     const ry = (r() < .75 ? 1 : -1) * Math.PI / 2 + r.range(-.06, .06)
-    cars.push({ x: k + 1.1, y: .2, z: row + r.range(-.25, .25), ry, s: .64, color })
+    cars.push({ x: k + 1.1, y: ROAD_UP, z: row + r.range(-.25, .25), ry, s: .64, color })
   }
   g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8 })), stripes, { shadow: false }))
   g.add(instanced(carGeo, MAT.vcShiny, cars))
   g.position.set(x, L.height(x, z), z)
-  g.rotation.y = .65
+  g.rotation.y = SITES.kungsA
   return g
 }
 
@@ -321,8 +340,8 @@ function refinery(L, scene, emit) {
   }
 }
 
-export function buildTowns(L, scene, emit) {
-  const B = new Builder(L), r = rng(19)
+export function buildTowns(L, scene, emit, trees = []) {
+  const B = new Builder(L, trees), r = rng(19)
   const okLand = (x, z, pad = 0) => !L.isWater(x, z) && L.sdf(x, z) > 2 + pad && L.riverD(x, z) > 12 + pad && L.roadD(x, z) > 1.8 + pad && L.railD(x, z) > 8 + pad && !L.nearSite(x, z)
   // x of Borgå å at z, through the town (the river runs from the bay northwards)
   const RV = RIVER_DEFS[0].pts
