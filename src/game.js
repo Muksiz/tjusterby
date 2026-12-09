@@ -46,9 +46,9 @@ export const PROJECTS = [
   // Radio Gupi (either route): a mast on Teleberget, Hammars' highest point, and a station that plays your press releases
   // as news; it stays on the air when Hammars sinks (Teleberget is an island then)
   { id: 'p_gupi', n: 'Radio Gupi på Teleberget', d: 'En radiomast på Teleberget, Hammars högsta punkt. Radio Gupi, ”your local gupi dealer”, spelar dansband dygnet runt och läser upp dina pressmeddelanden som nyheter. All inkomst +4 %', m: 40000, when: S => S.earned >= 60000, fx: { all: 1.04, susp: -15 } },
-  // the emperor's statue (useless: the simulator never buys it): the fairy-tale emperor in his new clothes, by Borgå cathedral. No one
+  // the emperor's statue (useless: the simulator never buys it): a naked parody of Donald Trump by Borgå cathedral. No one
   // dares say he is naked, so Borgåbladet looks away and the council applauds, but the village laughs
-  { id: 'p_kejsare', n: 'Kejsarstatyn i Gamla Borgå', d: 'En staty av kejsaren ur sagan, i sina nya kläder, med spira och krona, vid domkyrkan. Ingen vågar säga att kejsaren är naken: Borgåbladet tittar bort och fullmäktige applåderar artigt', m: 5e5, useless: true, when: S => S.earned >= 1e6, fx: { susp: -30, mood: 8, ang: 25 } },
+  { id: 'p_kejsare', n: 'Kejsarstatyn i Gamla Borgå', d: 'En naken staty av Donald Trump, med en liten krona, vid domkyrkan. Ingen vågar säga att kejsaren är naken: Borgåbladet tittar bort och fullmäktige applåderar artigt', m: 5e5, useless: true, when: S => S.earned >= 1e6, fx: { susp: -30, mood: 8, ang: 25 } },
   { id: 'p_benkku', n: 'Benkku-statyn i Vårberga', d: 'En tio meter hög guldstaty av Benkku mitt i Vårberga. Tel Aviv blir imponerat, och turisterna ger en miljon i minuten så länge den står', m: 1e6, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
   { id: 'p_kross', n: 'Bergkross i Box', d: 'Box Schakt krossar sitt eget grus. Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },

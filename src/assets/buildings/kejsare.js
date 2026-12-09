@@ -1,51 +1,38 @@
-// The emperor's statue (p_kejsare): the fairy-tale emperor in his new clothes, by Borgå cathedral. A made-up cartoon
-// figure, not anyone real: a round little man, smooth as a doll, chin up and proud, a sceptre raised in his right hand,
-// the left fist on his hip, a long white beard and curled moustache, and a tall gold crown with points. He stands on a
-// stone plinth with a gold plaque at the front (+z).
+// The emperor's statue (p_kejsare): a parody of Donald Trump in the emperor's new clothes, by Borgå cathedral.
+// A blocky caricature, smooth as a doll: a pear of a body, short legs, a thumb up, a swoop of yellow hair and a small
+// crown, on a stone plinth with a gold plaque at the front (+z).
 import * as THREE from 'three'
-import { part, merge, box, cyl, cone, ball, mesh } from '../../world/kit.js'
+import { part, merge, box, cyl, ball, mesh } from '../../world/kit.js'
 
-const SKIN = 0xf0c4a4, BEARD = 0xf2efe8, GOLD = 0xe2b43c, STONE = 0x8d8b84, RUBY = 0xb8323a, EYE = 0x2c2c2c
+const SKIN = 0xe9a467, HAIR = 0xf3d36a, GOLD = 0xe2b43c, STONE = 0x8d8b84
 
 function kejsare() {
   const g = new THREE.Group()
   const P = 1.8 // the top of the plinth
-  // the crown's five points, round its rim
-  const points = [0, 1, 2, 3, 4].map(i => {
-    const a = i / 5 * Math.PI * 2
-    return part(cone(.22, .55, 6), GOLD, { x: Math.sin(a) * .62, y: P + 8.95, z: Math.cos(a) * .62 })
-  })
   g.add(mesh(merge([
     // the plinth and its plaque
     part(box(6, 1.4, 6), STONE), part(box(4.8, .4, 4.8), 0xa9a69c, { y: 1.4 }),
     part(box(2.4, .7, .12), GOLD, { y: .45, z: 3.02 }),
-    // short legs, a little apart, and the feet
-    part(box(.85, 2.2, .85), SKIN, { x: -.75, y: P, rz: .06 }), part(box(.85, 2.2, .85), SKIN, { x: .75, y: P, rz: -.06 }),
-    part(box(.95, .35, 1.3), SKIN, { x: -.8, y: P, z: .2 }), part(box(.95, .35, 1.3), SKIN, { x: .8, y: P, z: .2 }),
-    // a round body, a ball of an emperor
-    part(ball(1.9, 2), SKIN, { y: P + 4, sx: 1, sy: 1.05, sz: .9 }),
-    // the left arm bent, its fist on the hip
-    part(box(.65, 1.7, .65), SKIN, { x: -2.15, y: P + 4.1, rz: .7 }),
-    part(box(.65, 1.5, .65), SKIN, { x: -2.6, y: P + 3.2, rz: -.75 }),
-    part(ball(.42, 1), SKIN, { x: -1.75, y: P + 3.35 }),
-    // the right arm raised high, the sceptre in its fist
-    part(box(.65, 2.6, .65), SKIN, { x: 1.75, y: P + 5, rz: -.45 }),
-    part(ball(.45, 1), SKIN, { x: 2.95, y: P + 7.35 }),
-    part(cyl(.12, .12, 3.4, 8), GOLD, { x: 2.95, y: P + 6 }),
-    part(ball(.42, 1), GOLD, { x: 2.95, y: P + 9.5 }), part(ball(.2, 1), RUBY, { x: 2.95, y: P + 9.95 }),
-    // the head, tipped back a little: nose in the air
-    part(ball(1.15, 2), SKIN, { y: P + 7.1 }),
-    part(ball(.28, 1), SKIN, { y: P + 7.3, z: 1.12, sy: .9 }),
-    part(box(.24, .1, .1), EYE, { x: -.42, y: P + 7.65, z: 1.02 }), part(box(.24, .1, .1), EYE, { x: .42, y: P + 7.65, z: 1.02 }),
-    // the curled moustache and a long pointed beard down over the chest
-    part(box(.9, .2, .25), BEARD, { x: -.5, y: P + 6.95, z: 1.15, rz: -.25 }), part(box(.9, .2, .25), BEARD, { x: .5, y: P + 6.95, z: 1.15, rz: .25 }),
-    part(ball(.18, 1), BEARD, { x: -.98, y: P + 7.15, z: 1.12 }), part(ball(.18, 1), BEARD, { x: .98, y: P + 7.15, z: 1.12 }),
-    part(cone(.75, 2.2, 8), BEARD, { y: P + 6.95, z: .95, rx: Math.PI, sz: .6 }),
-    // a white fringe round the back of the head, and the tall crown with a ruby at the front
-    part(box(2.2, .5, .9), BEARD, { y: P + 7.05, z: -.7 }),
-    part(cyl(.78, .72, .75, 12), GOLD, { y: P + 8.2 }),
-    part(ball(.16, 1), RUBY, { y: P + 8.55, z: .8 }),
-    ...points,
+    // short legs and the feet
+    part(box(.9, 2.4, .9), SKIN, { x: -.62, y: P }), part(box(.9, 2.4, .9), SKIN, { x: .62, y: P }),
+    part(box(1, .35, 1.4), SKIN, { x: -.62, y: P, z: .2 }), part(box(1, .35, 1.4), SKIN, { x: .62, y: P, z: .2 }),
+    // a pear of a body: the belly low and forward, the chest above it
+    part(ball(1.75, 2), SKIN, { y: P + 3.75, z: .3, sx: 1.05, sy: 1.1, sz: 1 }),
+    part(box(3, 1.6, 2.2), SKIN, { y: P + 5.1 }),
+    // the left arm down at the side, the right one out in front, the thumb up
+    part(box(.7, 2.8, .7), SKIN, { x: -1.85, y: P + 3.2, rz: -.12 }),
+    part(box(.7, 2.6, .7), SKIN, { x: 1.7, y: P + 5.9, z: .2, rx: Math.PI / 2 + .4, rz: .2 }),
+    part(box(.75, .7, .75), SKIN, { x: 1.95, y: P + 5.1, z: 2.55 }), part(box(.25, .55, .25), SKIN, { x: 1.95, y: P + 5.8, z: 2.55 }),
+    // the head, its chin, and the pursed mouth
+    part(ball(1.2, 2), SKIN, { y: P + 7.5, sx: .95 }),
+    part(box(1.2, .5, .7), SKIN, { y: P + 6.5, z: .4 }),
+    part(box(.4, .22, .2), 0xc0654d, { y: P + 6.95, z: 1.08 }),
+    part(box(.22, .14, .1), 0x2c2c2c, { x: -.38, y: P + 7.55, z: 1.1 }), part(box(.22, .14, .1), 0x2c2c2c, { x: .38, y: P + 7.55, z: 1.1 }),
+    // the swoop of hair, combed forward over the brow, and the small crown on top
+    part(box(2.5, .75, 2.4), HAIR, { y: P + 7.95, z: -.1, rz: .08 }),
+    part(box(2.3, .6, 1.1), HAIR, { x: .15, y: P + 8.05, z: 1, rx: -.25, ry: -.15, rz: .1 }),
+    part(box(2.4, 1.1, .7), HAIR, { y: P + 7.3, z: -.95 }),
+    part(cyl(.7, .65, .5, 10), GOLD, { x: -.25, y: P + 8.65, z: -.3, rz: .12 }),
   ])))
   return { group: g }
 }
