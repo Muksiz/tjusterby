@@ -207,7 +207,7 @@ function kungsporten(L) {
   for (const [tx, tz, n] of [[10.6, -1.7, 4], [11.5, -1.7, 3], [16.2, -1.7, 5]]) for (let i = 0; i < n; i++) parts.push(part(cyl(.42, .42, .28, 10), 0x1d1f21, { x: tx, y: ROAD_UP + i * .28, z: tz }))
   // the pylon sign by the motorway, in the car park's front corner, and the lamp posts down the aisle
   parts.push(part(box(.6, 12, .6), 0x5d6468, { x: 13.6, z: 12.6 }), part(box(.6, 12, .6), 0x5d6468, { x: 16.4, z: 12.6 }))
-  const lamps = [[-14, 5.8], [-3, 5.8], [8, 5.8]]
+  const lamps = [[-14.6, 13.6], [-3.8, 13.6], [7, 13.6]] // (on the lines between the front row's bays, at their far end)
   for (const [lx, lz] of lamps) parts.push(part(box(.25, 6, .25), 0x5d6468, { x: lx, z: lz }))
   g.add(mesh(merge(parts)))
   // shop windows and lamps that light up at night
@@ -225,18 +225,18 @@ function kungsporten(L) {
   // full size): a back row by the stores and a front row by the road, an aisle between them where r14 comes in
   const clear = m => { m.userData.noSnow = true; return m }
   // (its top as high over the ground as a road's surface, land.js ROAD_UP: the way in (r14) meets its edge level)
-  const lot = lotMesh(box(38, 1.6, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), { shadow: false })
-  lot.position.set(-1.5, ROAD_UP - 1.6, 5.65)
+  const lot = lotMesh(box(41, 1.6, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), { shadow: false })
+  lot.position.set(-3, ROAD_UP - 1.6, 5.65)
   g.add(lot)
   const { BAY, DEEP, X0 } = KUNGS_LOT
   const stripes = [], cars = []
-  // (KUNGS_LOT.rows: [row centre, bays, which way a car nosed in faces]; the back row's free bays are kept for the road
-  // cars that come to park, traffic.js, and the front row's meet bays for the raggare's meetups)
+  // (KUNGS_LOT.rows: [row centre, bays, which way a car nosed in faces]; the free bays are kept for the road cars that
+  // come to park, traffic.js, and the front row's meet bays for the raggare's meetups)
   for (const [ri, [row, n, nose]] of KUNGS_LOT.rows.entries()) for (let k = 0; k <= n; k++) {
     // a painted line between bays, and (once per row) one across their far end, away from the aisle
     stripes.push({ x: X0 + k * BAY, y: ROAD_UP + .03, z: row, sx: .2, sy: .06, sz: DEEP })
     if (k === 0) stripes.push({ x: X0 + n * BAY / 2, y: ROAD_UP + .03, z: row - nose * (DEEP / 2 - .1), sx: n * BAY + .2, sy: .06, sz: .2 })
-    if (k === n || r() < .35 || (ri === 0 && KUNGS_LOT.free.includes(k)) || (ri === 1 && KUNGS_LOT.meet.includes(k))) continue
+    if (k === n || r() < .35 || (ri === 0 && KUNGS_LOT.free.includes(k)) || (ri === 1 && (KUNGS_LOT.meet.includes(k) || KUNGS_LOT.free.includes(100 + k)))) continue
     const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
     // the road cars' model at the road cars' size: most parked nose in, away from the aisle (ry π/2 turns its nose to -z)
     const ry = (r() < .75 ? nose : -nose) * Math.PI / 2 + r.range(-.06, .06)
@@ -254,7 +254,7 @@ function refinery(L, scene, emit) {
   for (let x = 176; x < 350; x += 15) for (let z = 494; z < 608; z += 14) {
     const xx = x + r.range(-2, 2), zz = z + r.range(-2, 2)
     if (!(inPoly(xx, zz, REF) && inPoly(xx - 10, zz, REF) && inPoly(xx + 10, zz, REF) && r() > .22 && !(xx > 280 && xx < 322 && zz < 524))) continue
-    if (L.sdf(xx, zz) < 9 || L.roadD(xx, zz) < 8 || Math.hypot(xx - 250, zz - 505) < 12 || Math.hypot(xx - 322, zz - 498) < 10) continue
+    if (L.sdf(xx, zz) < 9 || L.roadD(xx, zz) < 8 || Math.hypot(xx - 250, zz - 505) < 12 || Math.hypot(xx - 236, zz - 513) < 15 || Math.hypot(xx - 322, zz - 498) < 10) continue
     const rad = r.range(4.2, 6.6), h = r.range(4.5, 7.5), y = L.height(xx, zz)
     tanks.push({ x: xx, y: y - .5, z: zz, sx: rad, sz: rad, sy: h + .5, color: r.pick([0xf2f3f1, 0xe9ecec, 0xdfe4e6]) })
     tops.push({ x: xx, y: y + h, z: zz, sx: rad * 1.02, sz: rad * 1.02, sy: .6, color: 0xc7cdd1 })
