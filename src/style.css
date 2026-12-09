@@ -31,7 +31,24 @@ h1,h2,p{margin:0}
 
 /* ledger panel */
 .panel{overflow:auto;padding:16px 18px 20px;background:var(--panel);border-right:1px solid var(--line);scrollbar-color:var(--scroll) transparent}
-.head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+/* hiding the panel (the arrow by the title): it slides off to the left and the map takes the whole width; a strip along
+   the screen's left edge (.showp) shows a twin of the hide button where it was (but at the left) when hovered, and brings it back on a click */
+.game{transition:grid-template-columns .3s ease}
+.game.nopanel{grid-template-columns:minmax(0,0px) minmax(0,1fr)}
+.game.nopanel .panel{visibility:hidden;padding-inline:0;border-right:0}
+.hidep{flex:none;width:32px;height:32px;border-radius:10px;border:1px solid rgb(var(--hi) / .18);background:rgb(var(--hi) / .06);color:var(--mut);display:grid;place-items:center;padding:0}
+.hidep:hover{background:rgb(var(--hi) / .12);color:var(--strong)}
+.hidep svg{width:18px;height:18px}
+.showp{position:fixed;left:0;top:0;bottom:0;width:18px;z-index:5;border:0;padding:16px 0 0 8px;background:transparent;display:grid;justify-items:start;align-content:start}
+.showp[hidden]{display:none}
+/* the tab is the hide button's twin (.hidep), its wash laid over the panel's own background */
+.showp span{width:32px;height:32px;border-radius:10px;border:1px solid rgb(var(--hi) / .18);background:linear-gradient(rgb(var(--hi) / .06),rgb(var(--hi) / .06)),var(--panel);
+  color:var(--mut);display:grid;place-items:center;transform:translateX(calc(-100% - 10px));transition:transform .15s ease}
+.showp span svg{width:18px;height:18px}
+.showp:hover span,.showp:focus-visible span{transform:none}
+.showp span:hover{background:linear-gradient(rgb(var(--hi) / .12),rgb(var(--hi) / .12)),var(--panel);color:var(--strong)}
+.showp:hover{background:linear-gradient(90deg,rgb(var(--hi) / .12),transparent)}
 .head h1{font:400 26px/1.05 "Alfa Slab One",Georgia,serif}
 .link{background:none;border:0;padding:6px 0;font-size:13px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
 .goal{display:flex;align-items:center;gap:10px;margin:12px 0 14px;flex-wrap:wrap}
@@ -296,6 +313,8 @@ body.gem .news li:first-child{font-size:14px}
   .game{display:flex;flex-direction:column-reverse;height:auto}
   .mapbox{position:sticky;top:0;height:42vh;min-height:250px;z-index:2;border-bottom:1px solid var(--line)}
   .panel{overflow:visible;border-right:0}
+  .hidep,.showp{display:none}
+  .game.nopanel .panel{visibility:visible}
   .newsbox{left:8px;bottom:8px}
   .news{padding:6px 10px}
   .news li:not(:first-child){display:none}
