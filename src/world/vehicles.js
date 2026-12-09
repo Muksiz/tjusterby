@@ -5,7 +5,7 @@ import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, wheel, MAT, mesh, signTexture } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET } from './land.js'
 import { traffic } from './traffic.js'
-import { buildLights, STOP_LINE } from './lights.js'
+import { buildLights } from './lights.js'
 
 const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
 
@@ -835,7 +835,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           let f = 1, why = false, by = null
           if (it.moving && !still) {
             for (const X of lights.onPath(it.P)) {
-              const d = (X.s - it.dir * (STOP_LINE + half) - it.s) * it.dir
+              const d = (X.s - it.dir * (X.light.stop + half) - it.s) * it.dir
               if (d > -1 && d < 45 && lights.stop(X.light, X.phase(it.dir), d)) { const g = clamp((d - .3) / 16, 0, 1); if (g < f) { f = g; why = true } }
             }
             // giving way (P.giveWay: [s, x, z], where they turn out of a loop or across the road into one): it
@@ -1153,7 +1153,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               // or anything else in its way (a car, a bus), and at a red light
               if (!(v.ghost > 0)) { const g = clamp((clearAhead(o, 5.2, v, 20) - 3.5) / 8, 0, 1); if (g < follow) { follow = g; why = false; by = block } }
               for (const X of lights.onPath(P)) {
-                const d = (X.s - v.dir * (STOP_LINE + 5.2) - v.s) * v.dir
+                const d = (X.s - v.dir * (X.light.stop + 5.2) - v.s) * v.dir
                 if (d > -1 && d < 40 && lights.stop(X.light, X.phase(v.dir), d)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true } }
               }
               if (!why && !(v.ghost > 0) && !P.rest && !P.coffee) follow = passStep(v, o, P, v.s, v.dir, 5.2, by, follow, dt)

@@ -22,7 +22,7 @@ const BUDGET = 1600
 const TURN = { e18: 8, road: 5.5 }
 const A_LAT = 7, BRAKE = 9
 // a junction, for who may be in it at once: this far from its middle
-const BOX = { e18: 12, road: 8.5 }
+export const BOX = { e18: 12, road: 8.5 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
