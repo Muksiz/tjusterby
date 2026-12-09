@@ -1,9 +1,72 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents (Claude Code, Codex, Copilot, Cursor and others) when working
+with code in this repository. AGENTS.md is a symlink to this file, so both names always hold the same text: edit
+CLAUDE.md.
 
 Tjusterby Tycoon: a short incremental parody game, in Swedish, with a three.js diorama map. Plain
 JavaScript (ES modules) built with Vite. README.md describes the game, both endings and the file layout.
+
+## Workflow
+
+Several people and their agents work here at once, so everyone follows the same steps.
+
+### Read the issues board first
+
+Before you start on any task, read the open issues on `Muksiz/tjusterby` (`gh issue list`, and
+`gh issue list --label "in progress"`) to see what is being worked on, what is waiting, and whether your task
+overlaps someone else's. Read the issues your task touches in full.
+
+### Work starts with an issue
+
+Every piece of work has a GitHub issue before anyone starts on it.
+
+- Look for an issue that covers the work (`gh issue list --search "…"`). If there is none, create one first: a
+  clear title, what needs doing and why, and when it counts as done.
+- Something that needs doing but is outside the task in hand (a bug you noticed, a follow-up, an idea) gets an
+  issue of its own in `backlog`. Don't quietly fix it in an unrelated pull request, and don't leave it only in a
+  chat or a code comment.
+- One issue per piece of work. Split a big job into several issues and link them to each other.
+
+### Keep the issue's state current
+
+An issue's state shows who is doing what, so update it as the work moves, not only at the end. The state is a
+label:
+
+| State         | How it shows                                                         | When                                              |
+|---------------|----------------------------------------------------------------------|---------------------------------------------------|
+| `backlog`     | label                                                                | The issue exists, but no one has started on it.   |
+| `in progress` | label, and the issue assigned to whoever runs the agent              | From the moment you start work.                   |
+| `blocked`     | label, plus a comment saying what it waits on                        | Work can't go on until something else happens.    |
+| `in review`   | label, and the pull request linked                                   | A pull request is open and waits for review.      |
+| done          | the issue is closed (by the merged pull request: `Closes #N`)        | The change is merged to `main`.                   |
+
+- An issue has one state label at a time: remove the old one when you add the next
+  (`gh issue edit N --remove-label backlog --add-label "in progress"`).
+- If a label doesn't exist yet, create it (`gh label create "in progress"`), or ask someone with access to.
+- Before you start, check that the issue isn't already `in progress` with someone else. If it is, ask instead of
+  starting.
+- If you stop partway through, comment on what is done and what is left, and set the state back to `backlog`
+  (or `blocked`).
+- An issue that turns out not to be needed is closed as not planned, with a comment saying why.
+
+### Branches, commits and pull requests
+
+- Never commit to `main`: there are other developers. Work on a feature branch and open a pull request into `main`.
+- Keep a pull request to one issue, and put `Closes #N` in its description so merging closes the issue.
+- Write commit messages, code comments and pull request text in English. Everything the player sees is Swedish.
+- Don't merge your own pull request unless the person you work for tells you to.
+
+### Before you open a pull request
+
+There are no tests and no linter (see Commands below), so check by hand:
+
+- `bun run build` succeeds, and the build makes no external requests.
+- For any change to the game's numbers or rules: `bun run sim 4 ostbanan` and `bun run sim 4 googol`. Both
+  routes should still finish in about 45 minutes.
+- Game rules stay in `src/game.js`, with no DOM or three.js, so the simulator keeps working.
+- Update `README.md` when gameplay changes, and this file when the architecture, conventions or workflow do.
+- Try the change in the game (`bun run dev`, and `?dev` for endless resources).
 
 ## Commands
 
@@ -346,5 +409,4 @@ in `api.project`) in `src/world/`.
 - Developer mode (`DEV` in main.js: `devFill`, endless resources, its own save `tjusterby-idle-v2-dev`): `?dev` on the dev
   server, or in any build the Utvecklarläge switch in the settings (`prefs.dev`), which saves and reloads the page.
 - Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
-- Never commit to `main`: there are other developers now. Work on a feature branch and open a pull request.
 - Fonts are self-hosted via `@fontsource`; the build must make no external requests.
