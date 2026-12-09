@@ -6,7 +6,8 @@ import { describe, test, expect, afterEach } from 'bun:test'
 import { readFileSync } from 'fs'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MODELS, buildFromScene, fromFile, LIGHT_COLORS } from '../src/assets/vehicles.js'
+import { MODELS, buildFromScene, fromFile, LIGHT_COLORS, PAINT_COLORS, raggCar, cruiser } from '../src/assets/vehicles.js'
+import { rng } from '../src/world/geo.js'
 import { vehicleFile, setVehicleFile, parseObj } from '../src/assets/vehicleFiles.js'
 import { MAT } from '../src/world/kit.js'
 
@@ -30,7 +31,7 @@ function toyCar() {
 }
 const lampsOf = (o, mat) => o.children.filter(c => c.isMesh && c.material === mat)
 
-afterEach(() => setVehicleFile('buss', null))
+afterEach(() => { setVehicleFile('buss', null); setVehicleFile('raggare_yank', null) })
 
 describe('vehicles from files', () => {
   test('the lights are found by colour, the rest is the body in its own colours', () => {
@@ -121,6 +122,52 @@ describe('vehicles from files', () => {
     expect(buildFromScene(back).userData.beam[0].position.x).toBeGreaterThan(2)
     // turn: false leaves it as it is
     expect(buildFromScene(back, { turn: false }).userData.beam[0].position.x).toBeLessThan(-1.5)
+  })
+  test('magenta and cyan parts are the paint: tinted per car, each car its own colours', () => {
+    const s = toyCar(); s.children[0].material.color.set(PAINT_COLORS.paint)
+    s.add(shape(PAINT_COLORS.paint2, [2, .5, 1.6], [-.3, 1.6, 0]))
+    setVehicleFile('raggare_yank', s, { length: 5.4 })
+    const a = raggCar('yank', rng(1))
+    const tints = o => o.children.filter(c => c.isMesh && c.material !== MAT.vcShiny && c.material.vertexColors).map(c => c.material.color.getHex())
+    expect(tints(a).length).toBe(2)
+    expect(a.userData.fromFile).toBe(true)
+    expect(boxOf(a).max.x - boxOf(a).min.x).toBeCloseTo(5.4, 1)
+    // other cars, other paint jobs (from the cruisers' pairs)
+    const r = rng(3)
+    expect(new Set(Array.from({ length: 8 }, () => tints(raggCar('yank', r)).join())).size).toBeGreaterThan(2)
+  })
+  test('the settings can name a colour of the model as its paint (tint)', () => {
+    setVehicleFile('raggare_yank', toyCar(), { tint: ['#2f6fb3'] })
+    const o = raggCar('yank', rng(2))
+    expect(o.children.some(c => c.isMesh && c.material === MAT.vcShiny)).toBe(false)
+    expect(o.children.filter(c => c.isMesh && c.material.vertexColors && c.material !== MAT.vcShiny).length).toBe(1)
+  })
+  test('the night cruise draws the yank from its file: paint, roof, lamps and flashers at its corners', () => {
+    const code = cruiser()
+    expect(code.amberAt.length).toBe(4)
+    const s = toyCar(); s.children[0].material.color.set(PAINT_COLORS.paint)
+    setVehicleFile('raggare_yank', s, { length: 5.4 })
+    const C = cruiser()
+    expect(C.paint).not.toBeNull()
+    expect(C.roof).toBeNull()
+    expect(C.rest).toBeNull()
+    expect(C.lamps.front.attributes.position.count).toBe(2 * 36)
+    // the flashers are the model's orange parts, and the glows at its four corners
+    expect(C.amber.attributes.position.count).toBe(2 * 36)
+    for (const [x] of C.amberAt) expect(Math.abs(x)).toBeGreaterThan(2.4)
+    expect(C.beam.front).toBeGreaterThan(2.5)
+  })
+  test("the yank's own file (Tinkercad OBJ): its paint, lamps at the front and back, at the yank's length", () => {
+    const read = n => readFileSync(new URL(`../src/assets/vehicles/raggare_yank.${n}`, import.meta.url), 'utf8')
+    setVehicleFile('raggare_yank', parseObj(read('obj'), read('mtl')), { obj: true, ...JSON.parse(read('json')) })
+    const C = cruiser(), b = new THREE.Box3()
+    for (const g of [C.paint, C.rest, C.lamps.front, C.lamps.rear]) b.union((g.computeBoundingBox(), g.boundingBox))
+    expect(b.max.x - b.min.x).toBeCloseTo(5.4, 1)
+    expect(b.min.y).toBeCloseTo(0, 2)
+    C.lamps.front.computeBoundingBox(); C.lamps.rear.computeBoundingBox()
+    // the headlights only (not the wheels), at the front; the tail lights at the back
+    expect(C.lamps.front.boundingBox.min.x).toBeGreaterThan(2)
+    expect(C.lamps.rear.boundingBox.max.x).toBeLessThan(-2)
   })
   test('a kind with no file is built from the code', () => {
     expect(vehicleFile('buss')).toBeNull()

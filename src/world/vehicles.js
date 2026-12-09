@@ -6,7 +6,7 @@ import { part, box, MAT } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
 import { traffic } from './traffic.js'
 import { buildLights } from './lights.js'
-import { MODELS as BASE_MODELS, lamps, vehicle, KINGPIN, TRAILER_AXLE, sticker, LOWBOY_DECK, LOWBOY_NOSE, amberGlow, noPick, beamMat, beamsAt, headlights, beamPair, beamNight, locoGeo, midGeo, freightLocoGeo, tankGeo, carGeo, carLamps, cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, raggCar, AMBER_AT, cruiserAmber, planeGeo } from '../assets/vehicles.js'
+import { MODELS as BASE_MODELS, lamps, vehicle, KINGPIN, TRAILER_AXLE, sticker, LOWBOY_DECK, LOWBOY_NOSE, amberGlow, noPick, beamMat, beamsAt, headlights, beamPair, beamNight, locoGeo, midGeo, freightLocoGeo, tankGeo, carGeo, carLamps, CRUISER_PAINT, raggCar, cruiser, planeGeo } from '../assets/vehicles.js'
 
 // articulate(o, on): swing a semi-trailer (o.userData.trailer) after its tractor, o just posed. On a path (on: { P, s, dir, m },
 // m: the lane it is in, as poseOnPath's offset is multiplied: -1 out in the other lane, overtaking;
@@ -1780,20 +1780,23 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.castShadow = shadow; m.visible = false
       root.add(m); cr.meshes.push(m); return m
     }
-    const body = inst(cruiserBody, MAT.vcShiny, N, true), roof = inst(cruiserRoof, MAT.vcShiny, N, true)
+    // (the cruiser from its file if there is one, cruiser(): its paint and roof tinted per car; a model without paint
+    // keeps its own colours)
+    const C = cruiser(); cr.amberAt = C.amberAt
+    const body = C.paint && inst(C.paint, MAT.vcShiny, N, true), roof = C.roof && inst(C.roof, MAT.vcShiny, N, true)
     const c = new THREE.Color()
     for (let i = 0; i < N; i++) {
       const [b, r] = CRUISER_PAINT[(i * 7) % CRUISER_PAINT.length]
-      body.setColorAt(i, c.set(b)); roof.setColorAt(i, c.set(r))
+      body?.setColorAt(i, c.set(b)); roof?.setColorAt(i, c.set(C.paint ? r : b))
     }
-    cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N), inst(cruiserLamps.rear, MAT.red, N),
+    cr.parts = [body, roof, C.rest && inst(C.rest, MAT.vcShiny, N, true), inst(C.lamps.front, MAT.lamp, N), inst(C.lamps.rear, MAT.red, N),
       // the flashers: every other car on the other beat
-      inst(cruiserAmber, cr.amber[0], Math.ceil(N / 2)), inst(cruiserAmber, cr.amber[1], Math.floor(N / 2))]
-    cr.beam = inst(beamPair(2.72, .72), beamMat(), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
+      inst(C.amber, cr.amber[0], Math.ceil(N / 2)), inst(C.amber, cr.amber[1], Math.floor(N / 2))]
+    cr.beam = inst(beamPair(C.beam.front, C.beam.z), beamMat(), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
     // the glow: four sprites a car, additive, in two sets that blink in turn
     const tex = amberGlow()
     cr.glow = [0, 1].map(k => {
-      const n = (k ? Math.floor(N / 2) : Math.ceil(N / 2)) * AMBER_AT.length
+      const n = (k ? Math.floor(N / 2) : Math.ceil(N / 2)) * cr.amberAt.length
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
       const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, size: 5.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }))
       pts.frustumCulled = false; pts.visible = false; pts.userData.noSnow = true; root.add(pts); cr.meshes.push(pts)
@@ -1821,12 +1824,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         poseOnPath(o, cr.P, s, 0, 3.3, 1)
         if (i % 4 === 1 && !still) { const h = Math.max(0, Math.sin(t * 5 + i)); o.position.y += h * .45; o.rotation.z += h * .06 }
         o.updateMatrix()
-        for (const m of [body, roof, rest, lf, lr, beam]) m.setMatrixAt(i, o.matrix)
+        for (const m of [body, roof, rest, lf, lr, beam]) m?.setMatrixAt(i, o.matrix)
         const k = i % 2, j = i >> 1
         ;(k ? a1 : a0).setMatrixAt(j, o.matrix)
-        AMBER_AT.forEach(([x, y, z], q) => { _v.set(x, y, z).applyMatrix4(o.matrix); gp[k].setXYZ(j * AMBER_AT.length + q, _v.x, _v.y, _v.z) })
+        cr.amberAt.forEach(([x, y, z], q) => { _v.set(x, y, z).applyMatrix4(o.matrix); gp[k].setXYZ(j * cr.amberAt.length + q, _v.x, _v.y, _v.z) })
       })
-      for (const m of cr.parts) m.instanceMatrix.needsUpdate = true
+      for (const m of cr.parts) if (m) m.instanceMatrix.needsUpdate = true
       beamNight(beam, nightK)
       for (const a of gp) a.needsUpdate = true
       // hazard flashers, about 1.5 a second, the two sets in turn

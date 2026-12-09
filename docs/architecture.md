@@ -219,7 +219,7 @@ Three layers, with data flowing one way:
    `index.js` builds the vehicles (`loadVehicleFiles`), and `fromFile(kind)` in `vehicles.js` builds that kind from its
    file (`buildFromScene`): turned (an OBJ z up; its long side along x and its headlights to the front), scaled to its `length` and stood on the ground, the lights found by colour
    (`LIGHT_COLORS`: white headlights with their beams, red tail lights, orange indicators), the rest merged into one body in
-   its own colours. A kind without a file is built from the code; so far the bus (`MODELS.buss`) looks for one.
+   its own colours. Parts in magenta and cyan (`PAINT_COLORS`, or the colours a file's `tint` names) are its paint, tinted per car. A kind without a file is built from the code; so far the bus (`MODELS.buss`) and the raggare's yank look for one: `raggCar` and the night cruise (`cruiser()`: its paint, roof, rest, lamps and the flashers' corners, instanced) draw `raggare_yank` from its file.
    Models that paint a canvas texture build under `bun test` with `tests/canvas-stub.js`. `tests/assets.test.js` builds each
    one on its own.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
