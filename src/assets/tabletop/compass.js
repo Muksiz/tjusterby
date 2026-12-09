@@ -1,73 +1,9 @@
-// The tabletop's models: a die's faces, play money, the spare houses, and the brass compass with its card, bezel
-// and frosted glass. Where they lie, and the compass's throw, is world/tabletop.js.
+// The brass compass: its card, bezel and frosted glass.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { rng } from '../world/geo.js'
-import { part, merge, box, gable, MAT } from '../world/kit.js'
-
-const canvas = s => { const c = document.createElement('canvas'); c.width = c.height = s; return c }
-const tex = (cv, aniso = 8) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t }
-
-// ---------- dice ----------
-const PIPS = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [0, 1], [0, 2], [2, 0], [2, 1], [2, 2]] }
-function dieFace(n) {
-  const S = 256, cv = canvas(S), g = cv.getContext('2d')
-  const bg = g.createRadialGradient(S / 2, S / 2, S * .1, S / 2, S / 2, S * .75)
-  bg.addColorStop(0, '#f7f3ea'); bg.addColorStop(1, '#e4dccb')
-  g.fillStyle = bg; g.fillRect(0, 0, S, S)
-  for (const [i, j] of PIPS[n]) {
-    const x = S * (.25 + i * .25), y = S * (.25 + j * .25), r = S * (n === 1 ? .13 : .085)
-    const pg = g.createRadialGradient(x - r * .3, y - r * .3, r * .1, x, y, r)
-    pg.addColorStop(0, n === 1 ? '#7a120e' : '#000'); pg.addColorStop(1, n === 1 ? '#c22a22' : '#3a3530')
-    g.fillStyle = pg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
-  }
-  return new THREE.MeshStandardMaterial({ map: tex(cv), roughness: .28 })
-}
-
-// ---------- play money ----------
-function note(value, ink, tint) {
-  const W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H
-  const g = cv.getContext('2d'), r = rng(value)
-  g.fillStyle = tint; g.fillRect(0, 0, W, H)
-  // guilloche: fine interlaced waves
-  g.strokeStyle = ink; g.lineWidth = 1
-  for (let k = 0; k < 14; k++) {
-    g.globalAlpha = .13; g.beginPath()
-    for (let x = 0; x <= W; x += 4) { const y = H / 2 + Math.sin(x * .03 + k * .45) * (60 + k * 4) * Math.sin(x * .007 + k); x ? g.lineTo(x, y) : g.moveTo(x, y) }
-    g.stroke()
-  }
-  g.globalAlpha = 1
-  g.lineWidth = 6; g.strokeRect(10, 10, W - 20, H - 20); g.lineWidth = 2; g.strokeRect(20, 20, W - 40, H - 40)
-  // the oval with a manor house in it
-  g.save(); g.translate(W * .62, H * .52); g.scale(1.4, 1)
-  g.beginPath(); g.arc(0, 0, 58, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.45)'; g.fill(); g.lineWidth = 2; g.stroke()
-  g.restore()
-  g.fillStyle = ink
-  g.fillRect(W * .62 - 44, H * .52 - 6, 88, 34)
-  g.beginPath(); g.moveTo(W * .62 - 52, H * .52 - 6); g.lineTo(W * .62, H * .52 - 38); g.lineTo(W * .62 + 52, H * .52 - 6); g.fill()
-  g.fillStyle = tint
-  for (let i = 0; i < 5; i++) g.fillRect(W * .62 - 36 + i * 16, H * .52 + 2, 8, 10)
-  g.fillRect(W * .62 - 5, H * .52 + 14, 10, 14)
-  g.fillStyle = ink; g.textBaseline = 'middle'
-  g.font = '800 64px "Alfa Slab One", Georgia, serif'
-  g.textAlign = 'left'; g.fillText(value, 34, 66)
-  g.textAlign = 'right'; g.fillText(value, W - 34, H - 58)
-  g.textAlign = 'left'; g.font = '700 22px Rubik, sans-serif'; g.fillText('TJUSTERBY SPARBANK', 36, 128)
-  g.font = '500 15px Rubik, sans-serif'; g.fillText(`${value} EURO · SPELPENGAR`, 36, 154)
-  g.fillText('Inget lagligt betalningsmedel', 36, 176)
-  g.font = '500 13px Rubik, sans-serif'; g.fillText(`№ ${String(Math.floor(r() * 9e6 + 1e6))}`, 36, H - 40)
-  return tex(cv, 4)
-}
-
-// ---------- spare houses: small wooden pieces, Falu red with white corners ----------
-function houseGeo() {
-  return merge([
-    part(box(4.4, 2.8, 3), 0x9b2a22),
-    ...[[-2.15, -1.45], [2.15, -1.45], [-2.15, 1.45], [2.15, 1.45]].map(([x, z]) => part(box(.3, 2.8, .3), 0xf1ece0, { x, z })),
-    part(gable(4.4, 3, 1.8, .25), 0x2f2a28, { y: 2.8 }),
-    part(box(.7, 1.3, .1), 0xf1ece0, { y: 0, z: 1.52 }),
-  ])
-}
+import { rng } from '../../world/geo.js'
+import { part, merge, MAT } from '../../world/kit.js'
+import { canvas, tex } from './canvas.js'
 
 // ---------- the compass ----------
 // the card: a 32-point rose with a fleur-de-lis for north, a degree scale, a rope ring and the maker's name
@@ -283,4 +219,4 @@ function buildCompass(low) {
   return { group, needle, frost }
 }
 
-export { dieFace, note, houseGeo, R, buildCompass }
+export { R, buildCompass }

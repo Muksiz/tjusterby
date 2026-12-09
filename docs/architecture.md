@@ -198,24 +198,20 @@ Three layers, with data flowing one way:
    …). `api.project(id)` maps project ids to the map site where a beacon appears.
    `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
    the other modules build meshes from them.
-   The models themselves are moving out of the world modules into `src/assets/` (issue 64): one module per model or
-   family that only builds it (geometry, materials and the colours it comes in) and knows nothing of the land, the game
-   or where it stands; the world modules import them and place, instance and animate them. So far: `trees.js` (the three
-   crowns, trunks, bark and leaf colours, boulders, and the swaying crown material with its `wind` clock),
-   `boats.js` (sailboat, motorboat) and `birds.js` (the gull), used by `nature.js`; `houses.js` (the instanced body, gable
-   roof and chimney, and each kind's walls with their windows, `wallMat`/`windowMats`), `landmarks.js` (cathedral,
-   manor, Kungsporten's stores), `refinery.js` (tanks, process units, pipe rack, flare and flame, chimney, pier, sign)
-   and `bales.js`, used by `towns.js`; `vehicles.js` (every vehicle model, `MODELS` with a builder per kind at its own
-   size, their lamps, headlight beams and glare, hazard lights and indicators, the road car's and the plane's
-   geometries), used by `world/vehicles.js`, which sizes them for the board in its own `MODELS` (`BIG_SIZE`,
-   `CAR_SIZE`) and drives them; `buildings.js` (data centres, office towers, Benkku's statue, Gupi's mast, Strömsberg,
-   rink, pitch, swimming hall, bus stop, the runway texture), `machines.js` (crane, excavator, loader) and `people.js`
-   (a person, an envelope), used by `sites.js`, which keeps the sites that are laid out on the land (airport, station,
-   depot, Schakt, Biltema, Snigel, Hax's garage, the bus station); `lovisa.js` (Lovisa's churches, town hall, fortress,
-   power station, harbour crane and ship, the data centre, rubbish bags), used by `world/lovisa.js`; and `tabletop.js`
-   (die faces, play money, the spare houses, the compass), used by `world/tabletop.js`. The terrain was already a module
-   of its own: `terrain.js` builds the ground, its painted texture and the water from the land's data in `land.js`. Models that paint a canvas texture build under `bun test` with `tests/canvas-stub.js`. `tests/assets.test.js` builds each
-   one on its own.
+   The 3D models live in `src/assets/`, one file per asset, in a folder per family: `nature/` (tree, rock,
+   sailboat, motorboat, gull, bale), `buildings/` (house, cathedral, manor, kungsporten, refinery, dataCentre, tower,
+   runway, snigelLogo, benkku, gupiMast, strom, rink, pitch, swimHall, busStop), `vehicles/` (tractor, tanker,
+   dumpTruck, lowboy, digger, rubbishTruck, bus, train, freight, car, ville, cruiser, raggare, plane; `parts.js` and
+   `lights.js` hold what they share: wheels, lamps, headlight beams, indicators; `models.js` is `MODELS`, the
+   builder of each kind by name), `machines/` (crane, excavator, loader), `people/` (person, envelope), `lovisa/`
+   (church, townhall, pernaChurch, fort, plant, harbourCrane, ship, dataCentre, bags) and `tabletop/` (die, note,
+   spareHouse, compass; `canvas.js` the texture helper they share). An asset only builds its model (geometry,
+   materials and the colours it comes in) at the origin and knows nothing of the land, the game or where it stands; the
+   world modules import the files they need and place, instance and animate them. `world/vehicles.js` sizes the
+   models for the board in a `MODELS` of its own (`BIG_SIZE`, `CAR_SIZE`). The terrain is its own module too:
+   `world/terrain.js` builds the ground, its painted texture and the water from the land's data in `land.js`. The
+   `tests/assets*.test.js` build every asset on its own; the ones that paint a canvas texture do so under `bun test`
+   with `tests/canvas-stub.js`.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types). With
    `prefs.autoFollow` (Inställningar, Kameran) the camera flies in and follows a vehicle bought if it is the first of its
@@ -275,7 +271,11 @@ down from the outer edge a little way into the ground (not round a `shape`, nor 
 flat pad (`rect`) runs `LOT_IN` on into it and lies level with its top (the pad's height plus `ROAD_UP`, where every car park's top and the vehicles on it are; `LOT_UNDER` 0), sloping to that before (land.js). The car parks built with `lotMesh` (kit.js) hide it:
 the roads and their markings are not drawn inside them (`clipUnderLots`, rectangles updated each frame by `updateLotClips`; nor under a roundabout's ring, `clipRing`),
 so their tops need only a road's polygon offset (-2; a bigger one draws a lot over the wheels on it, far off) and their sides none.
-`Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
+`Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road. Every building
+is also reached by road: `Builder.add` turns down one whose footprint's edge is more than `ROAD_REACH` (12) from a road's
+edge (`nearRoad`, on land.js `roadD`), and the towns, villages and farms (main board and Lovisa) try their spots through
+`Builder.roadside`, which pulls a spot out of reach in to the near side of the nearest road (within 60 units; the roads'
+points kept in 20-unit cells), so they still fill out along their roads.
 The tanker at the Sköldvik pier (the Eagle S) sails on the world clock: `src/world/voyage.js` (no three.js) holds its
 route down Sköldviksfjärden to past the board's south edge (a Catmull-Rom line through `ROUTE`, the heading taken from a
 chord along it so a long ship turns slowly), and `makeVoyage().pose(t)` gives the phase (`docked`, `back` off the berth,
@@ -305,7 +305,7 @@ Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the
 The road network (`src/world/roadgraph.js`, `roadgeom.js`, no three.js; `roadmesh.js` draws it; `roadtool.js` the
 tools): every road on a board is a segment between two nodes, `L.net.N = { nodes, segs, marks }`. A node is `plain` (a
 junction, a bend or a dead end), `ring` (a roundabout), `turn` (a turning circle), `edge` (where a road leaves the
-board) or `merge` (a merge lane's end beside the E18); a segment has a `type` (`TYPES`: `grus`, `vag`, `gata`,
+board) or `merge` (a merge lane's end beside the E18); a segment has a `type` (`TYPES`: `grus`, `sten`, `vag`, `gata`,
 `motorvag`, `ramp`, each with its width, its `kind` as the traffic sees it, its lane and its tightest bend; `gata` also
 `park`, its parking lanes: `parkingBays` gives a segment's bays, and roadmesh.js paints their ends and parks cars in
 about half, none on a bridge or by a joining road's mouth), its points

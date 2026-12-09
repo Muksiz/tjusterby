@@ -1,7 +1,7 @@
-// Boat models: a sailboat (hull in a colour of its own, white sail) and a motorboat. Bows point along +x, the waterline
-// at y = 0. Where they sail is world/nature.js (buildBoats).
+// A sailboat: its hull in a colour of its own, a white sail; the bow along +x, the waterline at y = 0. Where it sails is
+// world/nature.js (buildBoats).
 import * as THREE from 'three'
-import { part, merge, box, cyl, cone, mesh } from '../world/kit.js'
+import { part, merge, box, cyl, cone, mesh } from '../../world/kit.js'
 
 export function sailboat(color) {
   const g = merge([
@@ -19,15 +19,6 @@ export function sailboat(color) {
   sm.castShadow = true
   grp.add(sm)
   return grp
-}
-
-export function motorboat() {
-  return mesh(merge([
-    part(box(6, 1.2, 2.4), 0xf4f4f2, { y: -.4 }),
-    part(cone(1.2, 2, 4), 0xf4f4f2, { x: 3, rz: -Math.PI / 2, y: .2 }),
-    part(box(2.2, 1.1, 1.9), 0x2b5d8a, { x: -.4, y: .8 }),
-    part(box(1.4, .7, 1.7), 0x9fd3ea, { x: .4, y: 1.1 }),
-  ]))
 }
 
 // the hull colours a sailboat is painted in

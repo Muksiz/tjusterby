@@ -1,23 +1,7 @@
-// Machine models, each at the origin: the tower crane, the excavator and the wheel loader. Where they work is
-// world/sites.js.
+// The wheel loader, with its bucket.
 import * as THREE from 'three'
-import { clamp } from '../world/geo.js'
-import { part, merge, box, cone, mesh } from '../world/kit.js'
-
-function crane() {
-  const g = new THREE.Group()
-  g.add(mesh(merge([part(box(1.4, 34, 1.4), 0xf2c230), part(box(4, 1, 4), 0x777777)])))
-  const jib = mesh(merge([part(box(34, 1, 1.2), 0xf2c230, { x: 8, y: 34 }), part(box(5, 2.2, 2.2), 0x666666, { x: -8, y: 33 }), part(box(2.4, 2.4, 2), 0xf2c230, { x: 0, y: 35 }), part(box(.15, 12, .15), 0x333333, { x: 18, y: 22 }), part(box(1.6, 1, 1.6), 0xd63f2e, { x: 18, y: 21.5 })]))
-  g.add(jib)
-  g.userData.jib = jib
-  return g
-}
-function excavator() {
-  return mesh(merge([
-    part(box(5, 1.2, 3.4), 0x2b2b2b), part(box(4.2, 2.2, 3), 0xf2b630, { y: 1.2 }), part(box(1.8, 1.8, 1.6), 0x9fd3ea, { x: 1.1, y: 3.4, z: .6 }),
-    part(box(5, .6, .6), 0xf2b630, { x: 4, y: 4.2, rz: .5 }), part(box(4, .5, .5), 0xf2b630, { x: 7.4, y: 3.2, rz: -1 }), part(box(1.4, 1.2, 1.6), 0x444444, { x: 8.4, y: .6 }),
-  ]))
-}
+import { clamp } from '../../world/geo.js'
+import { part, merge, box, cone, mesh } from '../../world/kit.js'
 
 // the loader: tracks, and an upper part that slews (upper), with a boom, a stick and a bucket on hinges; reach(yaw, d, h,
 // curl) puts the bucket's lip d out and h up from the boom's foot, towards yaw (rotation.y), tipped by curl
@@ -50,4 +34,4 @@ function loader() {
   }
 }
 
-export { crane, excavator, loader }
+export { loader }

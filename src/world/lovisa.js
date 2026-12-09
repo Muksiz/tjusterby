@@ -15,14 +15,22 @@ import { planTrees, buildTrees, buildBoats, buildGulls } from './nature.js'
 import { Builder } from './towns.js'
 import { buildRoads, buildRail, buildTrack } from './infra.js'
 import { buildVehicles, MODELS, poseOnPath } from './vehicles.js'
-import { headlights } from '../assets/vehicles.js'
+import { headlights } from '../assets/vehicles/lights.js'
 import { station, turnLoop } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
 import { buildWinter, snowifyScene } from './winter.js'
 import { box, instanced } from './kit.js'
 
-import { church, townhall, pernaChurch, fort, plant, crane, ship, dataCentre, bags } from '../assets/lovisa.js'
+import { church } from '../assets/lovisa/church.js'
+import { townhall } from '../assets/lovisa/townhall.js'
+import { pernaChurch } from '../assets/lovisa/pernaChurch.js'
+import { fort } from '../assets/lovisa/fort.js'
+import { plant } from '../assets/lovisa/plant.js'
+import { crane } from '../assets/lovisa/harbourCrane.js'
+import { ship } from '../assets/lovisa/ship.js'
+import { dataCentre } from '../assets/lovisa/dataCentre.js'
+import { bags } from '../assets/lovisa/bags.js'
 
 // put obj on the ground at (x, z), turned a
 function place(L, scene, obj, [x, z], a = 0, kind = null) {
@@ -33,7 +41,8 @@ function place(L, scene, obj, [x, z], a = 0, kind = null) {
   return obj
 }
 
-function buildTown(L, scene, trees = []) {
+// (exported for the tests: returns the buildings)
+export function buildTown(L, scene, trees = []) {
   const B = new Builder(L, trees), r = rng(41)
   const okLand = (x, z, pad = 0) => !L.isWater(x, z) && L.sdf(x, z) > 2 + pad && L.riverD(x, z) > 8 + pad && L.roadD(x, z) > 1.8 + pad && L.railD(x, z) > 8 + pad && !L.nearSite(x, z)
   // keep the landmarks clear
@@ -49,8 +58,8 @@ function buildTown(L, scene, trees = []) {
   }
   // the rest of the town: houses, a few blocks towards the middle
   const tx = TOWN.map(p => p[0]), tz = TOWN.map(p => p[1])
-  for (let i = 0; i < 2400 && B.list.length < 300; i++) {
-    const x = r.range(Math.min(...tx), Math.max(...tx)), z = r.range(Math.min(...tz), Math.max(...tz))
+  for (let i = 0; i < 6000 && B.list.length < 300; i++) {
+    const [x, z] = B.roadside(r.range(Math.min(...tx), Math.max(...tx)), r.range(Math.min(...tz), Math.max(...tz)), 5, r())
     if (!inPoly(x, z, TOWN) || !okLand(x, z)) continue
     if (Math.hypot(x - 575, z - 215) < 40 && r() < .4) {
       const w = r.range(14, 20), d = r.range(9, 11)
@@ -66,8 +75,8 @@ function buildTown(L, scene, trees = []) {
   for (const [, vx, vy, c] of LOVISA.LABELS) {
     if (c !== 'v') continue
     let n = 0
-    for (let i = 0; i < 60 && n < 7; i++) {
-      const x = vx + r.range(-34, 34), z = vy + 14 + r.range(-24, 24)
+    for (let i = 0; i < 150 && n < 7; i++) {
+      const [x, z] = B.roadside(vx + r.range(-34, 34), vy + 14 + r.range(-24, 24), 6, r())
       if (!okLand(x, z, 1) || L.inField(x, z, 3) || L.builtUp(x, z)) continue
       const barn = r() < .3, w = barn ? r.range(12, 16) : r.range(8, 11), d = barn ? r.range(7, 9) : r.range(5.5, 7)
       if (!B.free(x, z, Math.hypot(w, d) / 2 + 2)) continue
@@ -78,8 +87,8 @@ function buildTown(L, scene, trees = []) {
     }
   }
   // farms in the countryside
-  for (let i = 0; i < 1300 && B.list.length < 520; i++) {
-    const x = r.range(BOARD.x0 + 10, BOARD.x1 - 10), z = r.range(BOARD.z0 + 10, BOARD.z1 - 10)
+  for (let i = 0; i < 4000 && B.list.length < 520; i++) {
+    const [x, z] = B.roadside(r.range(BOARD.x0 + 10, BOARD.x1 - 10), r.range(BOARD.z0 + 10, BOARD.z1 - 10), 5, r())
     if (!okLand(x, z, 2) || L.builtUp(x, z) || L.inField(x, z, 2) || !(L.inField(x, z, 16))) continue
     if (!B.free(x, z, 14)) continue
     const a = r() * 3
@@ -88,6 +97,7 @@ function buildTown(L, scene, trees = []) {
     if (okLand(bx, bz) && B.free(bx, bz, 7)) B.add({ kind: 'barn', x: bx, z: bz, w: 13, d: 8, h: 5.5, a: a + Math.PI / 2, wall: 0xffffff, roof: 0x5d6468, rh: 5 })
   }
   B.build(scene)
+  return B.list
 }
 
 // the first point at sea (sdf below `deep`) going from `from` towards `dir`
