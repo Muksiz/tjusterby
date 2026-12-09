@@ -724,16 +724,6 @@ export function levelRoads(net, yAt) {
     // [left, right] of the arm's direction of travel
     if (dot([c[0] - a[0], c[1] - a[1]], right(d)) < 0) b.E.edge.reverse()
   }
-  // the mouths: each point at the height of the road it is nearer, the through road's or the arm's
-  const yMouth = (b, p) => {
-    const T = nearThr(b, p), A = byId[b.arm], dT = Math.max(0, project(T, ...p).d - b.tw / 2), dA = Math.max(0, project(A, ...p).d - b.w / 2)
-    const wT = 1 / (dT * dT + .01), wA = 1 / (dA * dA + .01)
-    return (yOn(T, ...p) * wT + yOn(A, ...p) * wA) / (wT + wA)
-  }
-  for (const m of mo) {
-    m.fans = m.fans.map(F => F.map(p => [p[0], p[1], yMouth(m.b, p)]))
-    m.lines = m.lines.map(L => L.map(p => [p[0], p[1], yMouth(m.b, p)]))
-  }
   net.yOn = (id, x, z) => yOn(byId[id], x, z)
   net.project = (id, x, z) => project(byId[id], x, z)
   // the surface of road id at (x, z), across it too (where a row's edges lie at heights of their own, as an arm's stub
@@ -747,6 +737,20 @@ export function levelRoads(net, yAt) {
     }
     return lerp(at(l[i]), at(l[j]), u)
   }
+  // the mouths: each point on the road surfaces round it, not the ground. Along the through road's edge its surface
+  // (carried on across the corner, as the arm's stub is tilted to it), eased over to the arm's own surface (its tilted
+  // stub included, net.surfaceY) up the arm. land.js calls it again once the roads' heights are final (net.mouthHeights)
+  const yMouth = (b, p) => {
+    const T = nearThr(b, p), dT = project(T, ...p).d, k = 1 - smooth(b.tw / 2 + .3, b.tw / 2 + 4, dT)
+    return lerp(net.surfaceY(b.arm, ...p), yOn(T, ...p), k)
+  }
+  net.mouthHeights = () => {
+    for (const m of mo) {
+      m.fans = m.fans.map(F => F.map(p => [p[0], p[1], yMouth(m.b, p)]))
+      m.lines = m.lines.map(L => L.map(p => [p[0], p[1], yMouth(m.b, p)]))
+    }
+  }
+  net.mouthHeights()
   // where roads meet: the surface of the one (x, z) is on, blended near the edges as the mouths are
   net.surfaceNear = (ids, x, z) => {
     let y = 0, w = 0

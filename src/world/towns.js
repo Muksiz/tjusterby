@@ -2,9 +2,9 @@
 import * as THREE from 'three'
 import { BORGA, REF, RIVER_DEFS, LABELS, HAMLETS } from '../data.js'
 import { BOARD, rng, inPoly, lerp } from './geo.js'
-import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh } from './kit.js'
+import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, lotMesh } from './kit.js'
 import { SITES, TJ, ROAD_UP, KUNGS_LOT } from './land.js'
-import { carGeo } from './vehicles.js'
+import { carGeo, CAR_SIZE } from './vehicles.js'
 
 // ---------- wall textures (window patterns) ----------
 function wallTextures(kind) {
@@ -61,7 +61,7 @@ export function wallMat(kind) {
 }
 
 // Buildings collected as plain records, then drawn as a few instanced meshes
-const CROWN = [2.7, 2.6, 2.3]
+const CROWN = [2.7, 2.6, 2.3], FILLER = .7
 export class Builder {
   // trees: the board's trees ({ x, z, s }), planted before the buildings: no building stands where one grows
   constructor(L, trees = []) {
@@ -94,8 +94,10 @@ export class Builder {
     return !this.treeOn(x, z, w, d, a)
   }
   // (and none on the map's hills: L.onHill, nor where a tree grows: treeOn)
-  // returns null (and builds nothing) where the house would stand in the water
+  // returns null (and builds nothing) where the house would stand in the water. The filler houses, blocks and barns are
+  // built at FILLER of the size asked for (footprint, height and roof), on the spot asked for
   add(b) {
+    b.w *= FILLER; b.d *= FILLER; b.h *= FILLER; if (b.rh !== undefined) b.rh *= FILLER
     if (!this.dry(b.x, b.z, b.w, b.d, b.a)) return null
     const g = this.L.height(b.x, b.z)
     b.y = g
@@ -124,7 +126,7 @@ export class Builder {
     const ch = roofed.filter((b, i) => b.kind !== 'barn' && i % 3 === 0)
     scene.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8a5a48, roughness: .9 }), ch.map(b => {
       const c = Math.cos(b.a), s = Math.sin(b.a), u = b.w * .25, v = b.d * .18
-      return { x: b.x + u * c + v * s, y: b.y + b.h + .2, z: b.z - u * s + v * c, ry: b.a, sx: .9, sy: (b.rh ?? b.d * .55) * .9 + .6, sz: .9 }
+      return { x: b.x + u * c + v * s, y: b.y + b.h + .2 * FILLER, z: b.z - u * s + v * c, ry: b.a, sx: .9 * FILLER, sy: (b.rh ?? b.d * .55) * .9 + .6 * FILLER, sz: .9 * FILLER }
     })))
   }
 }
@@ -222,7 +224,7 @@ function kungsporten(L) {
   // full size): a back row by the stores and a front row by the road, an aisle between them where r14 comes in
   const clear = m => { m.userData.noSnow = true; return m }
   // (its top as high over the ground as a road's surface, land.js ROAD_UP: the way in (r14) meets its edge level)
-  const lot = mesh(box(38, 1.6, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9 })), { shadow: false })
+  const lot = lotMesh(box(38, 1.6, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), { shadow: false })
   lot.position.set(-1.5, ROAD_UP - 1.6, 5.65)
   g.add(lot)
   const { BAY, DEEP, X0 } = KUNGS_LOT
@@ -237,9 +239,9 @@ function kungsporten(L) {
     const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
     // the road cars' model at the road cars' size: most parked nose in, away from the aisle (ry π/2 turns its nose to -z)
     const ry = (r() < .75 ? nose : -nose) * Math.PI / 2 + r.range(-.06, .06)
-    cars.push({ x: X0 + (k + .5) * BAY + r.range(-.15, .15), y: ROAD_UP, z: row + r.range(-.25, .25), ry, s: 1, color })
+    cars.push({ x: X0 + (k + .5) * BAY + r.range(-.15, .15), y: ROAD_UP, z: row + r.range(-.25, .25), ry, s: CAR_SIZE, color })
   }
-  g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8 })), stripes, { shadow: false }))
+  g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), stripes, { shadow: false }))
   g.add(instanced(carGeo, MAT.vcShiny, cars))
   g.position.set(x, L.height(x, z), z)
   g.rotation.y = SITES.kungsA

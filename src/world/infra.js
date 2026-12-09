@@ -2,8 +2,8 @@
 import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { BOARD, rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
-import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
-import { BAY, SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_A, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, busStAt, HAULS, haulEnd, TIPS, tipEnd } from './land.js'
+import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh, clipRing } from './kit.js'
+import { BAY, SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_A, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, busStAt, HAULS, haulEnd, TIPS, tipEnd, ROAD_UP } from './land.js'
 
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
 function samplesOf(line, yAt) {
@@ -185,8 +185,10 @@ const clear = m => { m.userData.noSnow = true; return m }
 const roadMat = kind => clear(new THREE.MeshStandardMaterial({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
 const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide })
 // the asphalt's edge, down into the ground beside every road (no snow on it, as on the roads)
-const lipMat = new THREE.MeshStandardMaterial({ color: 0x55585a, roughness: .95, side: THREE.DoubleSide })
+// the asphalt's skirt down its edges into the ground (roads, roundabouts, turning circles, junction corners): the road's colour
+const lipMat = new THREE.MeshStandardMaterial({ color: 0x585a5c, roughness: .95, side: THREE.DoubleSide })
 lipMat.userData.noSnow = true
+const lipE18 = lipMat.clone(); lipE18.color.set(0x4d5054); lipE18.userData.noSnow = true
 // the asphalt where an arm meets the through road: drawn under both roads (it fills the rounded corners, and the seam)
 const mouthMat = () => clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))
 
@@ -273,6 +275,13 @@ function bridges(L, S, half, group, id) {
           let a = 0; while (a + 1 < run.length && free(run[a + 1])) a++
           let b = run.length - 1; while (b - 1 > a && free(run[b - 1])) b--
           k0 = a > 0 ? a : -1; k1 = b < run.length - 1 ? b : -1
+          // and alike at both ends: each reaches in from its end only as far as the shorter of the two can (at Kullo a
+          // ramp loops under the north end)
+          if (k0 >= 0 && k1 >= 0) {
+            const d = Math.min(run[k0].s - run[0].s, run.at(-1).s - run[k1].s)
+            while (k0 > 0 && run[k0].s - run[0].s > d + .01) k0--
+            while (k1 < run.length - 1 && run.at(-1).s - run[k1].s > d + .01) k1++
+          }
         }
         for (const [from, to, step] of [[k0, 0, -1], [k1, run.length - 1, 1]]) {
           if (from < 0) continue
@@ -402,7 +411,14 @@ export function buildRoads(L, scene) {
         run.forEach((p, i) => { if (i) { const q = run[i - 1], n = Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / .5); for (let k = 1; k < n; k++) fine.push([lerp(q[0], p[0], k / n), lerp(q[1], p[1], k / n)]) } fine.push(p) })
         const F = samplesOf(fine, (x, z) => L.roadY(x, z, r.id)), h = r.w / 2
         const prof = [[-h - .4, -.14], [-h, .02], [-1.75, -.06], [-.75, -.06], [-.3, .05], [0, .07], [.3, .05], [.75, -.06], [1.75, -.06], [h, .02], [h + .4, -.14]]
-        const bumpy = new THREE.Mesh(extrude(F, prof, 24, (p, o) => haxBump(p.s, o) + .06), gravel)
+        // (never down into the ground: a hump's trough and a pothole in it stop well over it, the verges just over it. The
+        // ground is the highest of a few points round each vertex: the terrain's triangles lie over the height between them)
+        const dyOf = new Map(prof.map(([o, dy]) => [o, dy]))
+        const gnd = (x, z) => Math.max(...[[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]].map(([u, v]) => Math.max(L.height(x + u, z + v), L.groundY ? L.groundY(x + u, z + v) : -Infinity)))
+        const bumpy = new THREE.Mesh(extrude(F, prof, 24, (p, o) => {
+          const dy = dyOf.get(o), y = p.y + dy + haxBump(p.s, o) + .06, x = p.x + p.rx * o, z = p.z + p.rz * o
+          return Math.max(y, gnd(x, z) + (Math.abs(o) > h ? .04 : .16)) - p.y - dy
+        }), gravel)
         bumpy.receiveShadow = bumpy.castShadow = true
         group.add(bumpy); haxMeshes.push(bumpy)
         // loose stones along the verges and in the middle
@@ -435,27 +451,26 @@ export function buildRoads(L, scene) {
         edge[side] = without(edge[side], a, c)
         if (b.what === 'dash') dashed[side].push(...dashes(a, c, 1.5, 1.5))
       }
-      // a concrete skirt down each edge to the ground wherever the road stands a little above it (at the foot of a
-      // bridge's ramp, between its deck and the ground): no gap shows under the asphalt's edge. Never more than a deck's
-      // depth: higher, the bridge's own deck, piers and abutments take over. Everywhere else an asphalt lip down from
-      // the edge into the ground, which lies a little under the road (land.js: ROAD_UNDER); not where the edge is open
-      // (a junction's mouth, a merge lane's inner edge: edge and dashed, worked out above), as the asphalt goes on there
+      // a skirt down each edge, the asphalt's colour, from the edge on down into the ground wherever the road stands
+      // on it or a little above it (at the foot of a bridge's ramp): no gap shows under the asphalt's edge, and it ends
+      // under the ground, never in the air. Where the road is up on a bridge (bridges(): more than 1.4 over the ground)
+      // only down to the deck's underside, which takes over. None where the edge is open (a junction's mouth, a merge
+      // lane's inner edge: edge and dashed, worked out above) and the road lies on the ground, as the asphalt goes on there
       const sides = [-1, 1]
       for (const side of [0, 1]) {
-        const open = [...edge[sides[side]], ...dashed[sides[side]]], has = s => open.some(([a, c]) => s >= a - .6 && s <= c + .6)
-        const pos = [], idx = [], lp = []
+        // (has: whether the edge is lined there, closed: not open to another road's asphalt)
+        const lined = [...edge[sides[side]], ...dashed[sides[side]]], has = s => lined.some(([a, c]) => s >= a - .6 && s <= c + .6)
+        const lp = [], idx = []
         rows.forEach((row, i) => {
-          const [x, y, z] = row[side], h = L.height(x, z), high = y - h > .7, g = high ? h - .4 : y - .02
-          pos.push(x, y - .02, z, x, Math.max(Math.min(g, y - .02), y - 1.5), z)
-          lp.push(x, y - .02, z, x, high || !has(S[i].s) ? y - .02 : Math.min(y - .45, h - .1), z)
+          const [x, y, z] = row[side], h = L.height(x, z), up = y - h
+          const bot = up > 1.4 ? y - 1.3 : !has(S[i].s) && up < .5 ? y - .02 : Math.min(y - .45, h - .4)
+          lp.push(x, y - .02, z, x, bot, z)
           if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
         })
-        for (const [P, mat] of [[pos, bridgeMat], [lp, lipMat]]) {
-          const g = new THREE.BufferGeometry()
-          g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(idx); g.computeVertexNormals()
-          const sk = new THREE.Mesh(g, mat); sk.receiveShadow = true
-          group.add(sk)
-        }
+        const g = new THREE.BufferGeometry()
+        g.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); g.setIndex(idx); g.computeVertexNormals()
+        const sk = new THREE.Mesh(g, r.kind === 'e18' ? lipE18 : lipMat); sk.receiveShadow = true
+        group.add(sk)
       }
       const { white: wp, yellow: yp } = paintOf(r.id)
       const inset = r.kind === 'e18' ? .44 : .3, wd = r.kind === 'e18' ? .26 : .16
@@ -592,18 +607,25 @@ export function buildRoads(L, scene) {
   const ringFills = {}
   for (const rb of L.roundabouts) {
     const [cx, cz] = rb.at, armId = rb.arms[0], yAt = (x, z) => L.roadY(x, z, armId)
+    // the ring's surface at its middle: where the cars on it drive (ringWay below, traffic.js)
+    rb.y = yAt(cx, cz) + .02
     const ring = (r0, r1, dy, mat, seg = 72) => {
       const g = new THREE.RingGeometry(r0, r1, seg, 1).rotateX(-Math.PI / 2), pos = g.attributes.position
       for (let i = 0; i < pos.count; i++) { const x = cx + pos.getX(i), z = cz + pos.getZ(i); pos.setXYZ(i, x, yAt(x, z) + dy, z) }
       g.computeVertexNormals()
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); return m
     }
-    const ringMat = clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
+    // (the roads under it aren't drawn inside it, kit.js clipRing: so it needs only a road's offset, and the cars on it
+    // show far off)
+    const ringMat = clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
+    ringMat.userData.noLotClip = true
     ring(rb.ri - .2, rb.ro, .02, ringMat)
+    clipRing(cx, cz, rb.ro, yAt(cx, cz))
     // the asphalt's lip down into the ground round its outer edge
-    const rl = new THREE.Mesh(new THREE.CylinderGeometry(rb.ro, rb.ro, .45, 72, 1, true), lipMat)
-    rl.position.set(cx, yAt(cx, cz) - .23, cz); rl.receiveShadow = true; group.add(rl)
-    const paint = clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }))
+    const rl = new THREE.Mesh(new THREE.CylinderGeometry(rb.ro, rb.ro, 1.2, 72, 1, true), lipMat)
+    rl.position.set(cx, yAt(cx, cz) - .62, cz); rl.receiveShadow = true; group.add(rl)
+    const paint = clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))
+    paint.userData.noLotClip = true
     // the line round the island, and the outer edge, dashed where the roads come in (they give way there)
     ring(rb.ri + .35, rb.ri + .55, .03, paint)
     const outer = rb.ro - .45, dashes = [], fills = {}
@@ -640,8 +662,8 @@ export function buildRoads(L, scene) {
     const [cx, cz] = t.at, y = t.y
     const disc = new THREE.Mesh(new THREE.CircleGeometry(t.r, 48).rotateX(-Math.PI / 2), clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })))
     disc.position.set(cx, y, cz); disc.receiveShadow = true; group.add(disc)
-    const lip = new THREE.Mesh(new THREE.CylinderGeometry(t.r, t.r, .45, 48, 1, true), lipMat)
-    lip.position.set(cx, y - .245, cz); lip.receiveShadow = true; group.add(lip)
+    const lip = new THREE.Mesh(new THREE.CylinderGeometry(t.r, t.r, 1.2, 48, 1, true), lipMat)
+    lip.position.set(cx, y - .62, cz); lip.receiveShadow = true; group.add(lip)
     // the line: short pieces round the edge, none across the mouth (back along the road, -dir)
     const back = Math.atan2(-t.dir[1], -t.dir[0]), open = Math.asin(Math.min(1, 2.9 / (t.r - .3))), pos = [], R0 = t.r - .38, R1 = t.r - .22
     for (let k = 0; k < 64; k++) {
@@ -832,10 +854,10 @@ export function buildRoads(L, scene) {
     if (!kp || !out.r23) return null
     const r1Ring = kp.r1Ring, r23Ring = kp.at('r23'), r23End = kp.far('r23')
     // on the forecourt and the apron (a smooth line through local points): on the forecourt's top, or the apron's
-    const [sx, sz] = SITES.snigel, y0 = L.height(sx, sz) + .27
+    const [sx, sz] = SITES.snigel, y0 = L.height(sx, sz) + ROAD_UP
     const yard = lps => ['lot', { pts: sampleCurve(lps.map(([x, z]) => snigelAt(x, z)), 1).map(p => {
       const [lx, lz] = [p[0] - sx, p[1] - sz], c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace), u = lx * c - lz * s, w = lx * s + lz * c
-      return Object.assign(p, { y: u > -50 && u < 14 && w > -13 && w < 20 ? y0 : L.height(p[0], p[1]) + .27 })
+      return Object.assign(p, { y: u > -50 && u < 14 && w > -13 && w < 20 ? y0 : L.height(p[0], p[1]) + ROAD_UP })
     }) }, null, 0]
     const T = SNIGEL_TANK, toL = ([x, z]) => { const c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace); return [(x - sx) * c - (z - sz) * s, (x - sx) * s + (z - sz) * c] }
     // r23 comes in beside the canopy, level with the pumps: the tankers leave it a little short of its end, in their lane,
@@ -893,15 +915,17 @@ export function buildRoads(L, scene) {
     const P = busWays(route([['r1', r1In, r1Ring, 1.3], ...kp.to('r24'), ...kp.from('r24').slice(1), ...A1.pieces, ['r0', r1Jn, r0r4, 1.3], ['r4', r0r4, inRoad, 1.3], lot(BUS_ST.inn)]), [A1.at])
     const B = busWays(route([lot(BUS_ST.outt), ['r4', outRoad, r0r4, 1.3], ['r0', r0r4, r1Jn, 1.3], ...A2.pieces]), [A2.at])
     // indicators: right out of each roundabout, left into the station, right out of it onto Lovisavägen; giving way
-    // across the road on the way in and to the traffic on the way out; one at a time at the platform
+    // across the road on the way in and to the traffic on the way out; one at a time at the platform (zone, zoneEnd)
     const lotIn = P.s[P.ids.indexOf('lot')], lotOut = B.s[B.ids.lastIndexOf('lot')]
     P.ids.forEach((id, i) => { if (id === 'ring' && P.ids[i + 1] !== 'ring') P.blink.push([P.s[i] - 6, P.s[i] + 2, 1]) })
     P.blink.push([lotIn - 30, lotIn + 8, -1])
     B.blink.push([lotOut - 16, lotOut + 3, 1])
     P.giveWay = [[lotIn - 1, ...inRoad]]
     B.giveWay = [[lotOut - 5, ...outRoad]]
-    P.zone = lotIn - 8
-    B.zoneEnd = lotOut + 4
+    // (the next bus drives into the station and waits there, a bus length short of the platform, not out on the road;
+    // the one at the platform has let it on once it has pulled away past the platform's end)
+    P.zone = P.len - 14
+    B.zoneEnd = B.s[B.ids.indexOf('lot')] + 12
     routes.buss = P; routes.bussHem = B
   } else routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
   // Ville's taxi to Gupittaa (vehicles.ville): from Tjusterby by the old road (r0) to the Sköldvik road, on the E18 at Kullo
@@ -1035,9 +1059,11 @@ export function buildRoads(L, scene) {
     return Array.from({ length: n + 1 }, (_, i) => { const t = aIn - span * i / n; return [cx + Math.cos(t) * rl, cz + Math.sin(t) * rl] })
   }
   const bilAt = (lx, lz) => { const [ox, oz] = SITES.biltema, a = SITES.biltemaA, c = Math.cos(a), s = Math.sin(a); return [ox + lx * c + lz * s, oz - lx * s + lz * c] }
+  // (on the car park: at its top, the pad's height plus ROAD_UP, sites.js biltema)
+  const bilY = L.height(...SITES.biltema) + ROAD_UP
   routes.coffee = Array.from({ length: 10 }, (_, i) => {
-    const bx = -12.6 + i * 3.2
-    return Object.assign(route([...toR1, ['r1', r1Jn, r1End, 1.3], ['r1', { pts: ringArc(small, r1End, r13Start) }, null, 0], ['r13', r13Start, bilIn, 1.3], ['field', bilIn, bilAt(bx, 15), 0], ['field', bilAt(bx, 15), bilAt(bx, 7), 0]]), { coffee: true, rest: true })
+    const bx = -12.6 + i * 3.2, onLot = [...track(bilIn, bilAt(bx, 15)), ...track(bilAt(bx, 15), bilAt(bx, 7)).slice(1)].map(p => Object.assign(p, { y: bilY }))
+    return Object.assign(route([...toR1, ['r1', r1Jn, r1End, 1.3], ['r1', { pts: ringArc(small, r1End, r13Start) }, null, 0], ['r13', r13Start, bilIn, 1.3], ['lot', { pts: onLot }, null, 0]]), { coffee: true, rest: true })
   })
   // the gravel run to Hax: from the start of Mäntsälävägen (r6) up to the Hax road and along it into Hax
   const r6r12 = meet(out.r6, out.r12)
@@ -1068,7 +1094,7 @@ export function buildRoads(L, scene) {
   closed.gen = 0
   const close = (id, on) => { if (on === closed.has(id)) return; on ? closed.add(id) : closed.delete(id); closed.gen++ }
   return {
-    routes, closed,
+    group, routes, closed,
     pave(on) {
       for (const m of haxMeshes) m.visible = !on
       for (const m of haxPaved) m.visible = !!on

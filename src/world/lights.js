@@ -1,15 +1,18 @@
 // Traffic lights at the map's big junctions (M.lights: [through road, other road] pairs, each the junction where the two
-// meet). A post at every way in, on the right a little before the junction, its head towards the traffic, and one cycle
+// meet). A post at every way in, on the right at the stop line (light.stop), its head towards the traffic, and one cycle
 // for the junction in two phases: the through road (phase 0, both ways), then the other road (phase 1), each green,
 // amber, then red all round for a moment. vehicles.js keeps the cars, the trucks and the buses to them (stop).
 import * as THREE from 'three'
 import { part, merge, box, mesh } from './kit.js'
 import { clamp } from './geo.js'
+import { BOX } from './traffic.js'
 
 const GREEN = [15, 12], AMBER = 3, ALLRED = 1.5
 const CYCLE = GREEN[0] + GREEN[1] + 2 * (AMBER + ALLRED)
-// the stop line: this far from the junction's middle
-export const STOP_LINE = 10
+// the stop line: where the cars stop (traffic.js BOX: where a route comes into the junction; a waiting car's front is
+// .8 short of it), each light's stop; the posts stand POST_AHEAD further in, a little ahead of a waiting car's front, so
+// it plainly waits before its light
+const POST_AHEAD = 2.8
 const LAMP = [0xff3b2f, 0xffb21e, 0x3fdc5a] // red, amber, green, top to bottom
 
 export function buildLights(L, root) {
@@ -31,15 +34,16 @@ export function buildLights(L, root) {
   for (const [thru, other] of L.map.lights ?? []) {
     const node = G.nodes.find(n => !n.ring && n.m.some(m => m.id === thru) && n.m.some(m => m.id === other))
     if (!node) continue
-    const light = { node, x: node.p[0], z: node.p[1], thru, off: (k++ * 7.3) % CYCLE, mats: [mats(), mats()] }
+    const stop = node.m.some(m => G.roads[m.id]?.kind === 'e18') ? BOX.e18 : BOX.road
+    const light = { node, x: node.p[0], z: node.p[1], thru, stop, off: (k++ * 7.3) % CYCLE, mats: [mats(), mats()] }
     list.push(light)
     // every way in: along each member road towards the node (both ways along a road that runs through it)
     for (const m of node.m) {
       const R = G.roads[m.id]
       for (const dir of m.end === null ? [1, -1] : m.end === 0 ? [-1] : [1]) {
         // dir 1: coming along rising s, towards the node at m.s
-        const p = atS(R, m.s - dir * STOP_LINE)
-        if (Math.hypot(p.x - light.x, p.z - light.z) < STOP_LINE * .6) continue // (a road too short to stand on)
+        const p = atS(R, m.s - dir * (stop - POST_AHEAD))
+        if (Math.hypot(p.x - light.x, p.z - light.z) < stop * .6) continue // (a road too short to stand on)
         const tx = p.dx * dir, tz = p.dz * dir, off = width(m.id) / 2 + 1.1
         // on the right of the traffic coming in (right of travel: (-tz, tx)), facing it
         const x = p.x - tz * off, z = p.z + tx * off, y = L.height(x, z), yaw = Math.atan2(tz, -tx)

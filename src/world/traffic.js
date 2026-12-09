@@ -22,7 +22,7 @@ const BUDGET = 1600
 const TURN = { e18: 8, road: 5.5 }
 const A_LAT = 7, BRAKE = 9
 // a junction, for who may be in it at once: this far from its middle
-const BOX = { e18: 12, road: 8.5 }
+export const BOX = { e18: 12, road: 8.5 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -114,7 +114,9 @@ export function traffic(net, closed = new Set(), parks = []) {
         if (goal?.lot && goal.lot.road === id) { legs.push({ id, s0, s1: sEnd, p: [q[0], q[1]], park: goal.park }); goal = { edge: true } }
         else if (lot) legs.push({ id, s0, s1: sEnd, p: [q[0], q[1]], park: { lot, bay: nextBay(lot), T: lot.T[0] + rand() * (lot.T[1] - lot.T[0]) } })
         else {
-          legs.push({ id, s0, s1: sEnd, p: [q[0], q[1]], round: true })
+          // (a turning circle there, M.turnarounds: round it, about its middle)
+          const turn = net.turnarounds?.find(t => t.id === id && dist(t.end, q) < 2)
+          legs.push({ id, s0, s1: sEnd, p: [q[0], q[1]], round: true, turn })
           passes.push({ node: deadAt(id, dir > 0 ? 1 : 0, [q[0], q[1]]), thru: null })
         }
         total += Math.abs(sEnd - s0); s0 = s = sEnd; dir = -dir
@@ -168,7 +170,7 @@ export function traffic(net, closed = new Set(), parks = []) {
       const prev = legs[k - 1], g = legs[k]
       const T = j => Math.max(TURN[kinds[j]] ?? TURN.road, TURN[kinds[j + 1]] ?? TURN.road)
       // (at a roundabout each leg stops where it meets the ring)
-      const radOf = (q, j) => q.ring ? q.ring.ro + .8 : q.round ? 6 : q.park ? (q.park.lot.trim ?? 1) : T(j)
+      const radOf = (q, j) => q.ring ? q.ring.ro + .8 : q.turn ? 1 : q.round ? 6 : q.park ? (q.park.lot.trim ?? 1) : T(j)
       if (prev?.p) { const rad = radOf(prev, k - 1); P = P.slice(Math.max(0, P.findIndex(q => dist(q, prev.p) >= rad))) }
       if (g.p) {
         const rad = radOf(g, k)
@@ -191,6 +193,20 @@ export function traffic(net, closed = new Set(), parks = []) {
         const j1 = joint(a, ta, arc[0], tan(t0), 2.2), seq = [...j1, ...arc, ...joint(arc[n], tan(t1), b, tb, 2.2)]
         rings.push({ aIn, aOut: t1 - d, iL: pts.length - 1, iA: pts.length + j1.length, iB: pts.length + j1.length + n })
         for (const q of seq) { pts.push(q); kind.push('turn'); rid.push(g.id) }
+      } else if (pts.length && prev.turn) {
+        // round the turning circle anticlockwise (seen from above: the angle falls), about its middle, from the end of
+        // the road coming in on its right-hand lane to the same road going out on the other
+        const t = prev.turn, [cx, cz] = t.at, rl = t.r - 1.7
+        const a = pts[pts.length - 1], a0 = pts[pts.length - 2] ?? a, b = P[0], b1 = P[1] ?? b
+        const ang = q => Math.atan2(q[1] - cz, q[0] - cx), aIn = ang(a), aOut = ang(b)
+        let span = (aIn - aOut) % (Math.PI * 2)
+        if (span < 0) span += Math.PI * 2
+        if (span < .5) span += Math.PI * 2
+        const d = Math.min(.5, span * .15), t0 = aIn - d, t1 = t0 - (span - 2 * d), n = Math.max(2, Math.ceil((t0 - t1) * rl / 1))
+        const arc = Array.from({ length: n + 1 }, (_, i) => { const u = t0 - (t0 - t1) * i / n; return [cx + Math.cos(u) * rl, cz + Math.sin(u) * rl, lerp(a[2], b[2], i / n)] })
+        const tan = u => [Math.sin(u), -Math.cos(u)]
+        const ta = unit(a[0] - a0[0], a[1] - a0[1]), tb = unit(b1[0] - b[0], b1[1] - b[1])
+        for (const q of [...joint(a, ta, arc[0], tan(t0), 1.6), ...arc, ...joint(arc[n], tan(t1), b, tb, 1.6)]) { pts.push(q); kind.push('turn'); rid.push(g.id) }
       } else if (pts.length && prev.park) {
         // into the car park (lot.plan: poses, see land.js): to where it stops, maybe backing out from there, and away
         const { lot, bay, T } = prev.park, plan = lot.plan(bay), a = pts[pts.length - 1], a0 = pts[pts.length - 2] ?? a, y = a[2]

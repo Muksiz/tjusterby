@@ -30,7 +30,7 @@ export const SITES = {
   kungsporten: [443.6, 153.6], kungsA: .697,
   // the Snigel petrol station between Mäntsälävägen and the E18, north-east of the big Kungsporten roundabout, its
   // forecourt facing Mäntsälävägen (snigelFace: its angle), its road (r23) in off the roundabout
-  snigel: [497, 95], snigelFace: -2.157,
+  snigel: [494.92, 93.62], snigelFace: -2.157,
   // Hax Bil & Plåt, the car workshop at the end of the Hax road (r12), facing back along it (haxGarageA): no use but for
   // the road cars that drive in to have their cars seen to (HAX_GARAGE)
   haxGarage: [352.2, 27.65], haxGarageA: -.197,
@@ -44,6 +44,9 @@ export const SITES = {
   // Teleberget, Hammars' highest point (MAIN.hills): Radio Gupi's mast on top (p_gupi). It stands above the sea when
   // Hammars sinks (flood.js), an island with a mast on it
   tele: [537, 251],
+  // Radio Gupi's hut, down on the flat at Teleberget's north foot by the Gammelbacka road (a cable up to the mast),
+  // its front towards the junction (gupiHutA)
+  gupiHut: [531, 228], gupiHutA: -2.84,
   // the Laxfest in Saxby, by Borgå å below Strömsberg; and Googol's dam across the river there (p_damm)
   laxfest: [531, -6], damm: [489, -16],
   // Kreppelby station on Östbanan, south of the line (Jackarbyvägen runs close by on the north side)
@@ -68,12 +71,12 @@ export const depotAt = (lx, lz) => {
 // (infra.js routes.lastbil) come in off r23 along the front (lane `inZ`) and down beside the forecourt to park at `park`,
 // facing -z, beside the tank lids (`lids`); after unloading they drive on forward round a wide loop on the lot to the west
 // (`round`: its middle and radius, away from the lids; the trailer follows the tractor round it), back along the front
-// (lane `outZ`) and out the way they came. apron: the lot beside the forecourt, to the west, and front: the strip along
-// its front [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET) park along the
+// (lane `outZ`) and out the way they came. lot: the one lot round the forecourt, west of it and along its front
+// (short of the off-ramp from Borgå, ramp7, along its -z side) [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET) park along the
 // lot's west edge
 export const SNIGEL_TANK = {
   park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17, outZ: 14,
-  apron: [-50, -13.8, -13, 20], front: [-14.2, 14, 11.8, 20],
+  lot: [-50, 14, -11.5, 20],
 }
 // The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side (a map's `stops`:
 // [road, a point by it]), a bay for each way with a shelter behind it. The buses pull into the bay, stand there off the
@@ -193,7 +196,7 @@ export const KUNGS_MEET = {
     return { inn: [[15, a - 1.25, -1, 0], [bx + 4.2, a - 1.25, -1, 0], [bx, row + .2, 0, 1]], back: [[bx - 3.6, a + 1.45, 1, 0]], out: [[15, a + 1.45, 1, 0]] }
   },
 }
-// The raggare's meetups at Snigel: side by side along the lot's west edge (SNIGEL_TANK.apron), nosed in to the west, in
+// The raggare's meetups at Snigel: side by side along the lot's west edge (SNIGEL_TANK.lot), nosed in to the west, in
 // past the canopy and along behind it (lane z 10.5), down the aisle (x -43), and out backing towards the north, along the
 // aisle and the front (the tankers' out lane) back to r23. bays: their middles along z
 export const SNIGEL_MEET = {
@@ -284,7 +287,7 @@ export const MAIN = {
     // shows its side)
     [...along(SITES.biltema, SITES.biltemaA, 1.6, 4), 25, 8, { y: 4.8, nolift: true, rect: [17.6, 17, SITES.biltemaA] }],
     // (Snigel's forecourt and the lot west of it and along its front, SNIGEL_TANK, level with the forecourt)
-    [...snigelAt(-18, 3.5), 17, 10, { at: SITES.snigel, rect: [33, 16.5, SITES.snigelFace] }],
+    [...snigelAt(-18, 4.25), 17, 10, { at: SITES.snigel, rect: [33, 15.75, SITES.snigelFace] }],
     // Hax Bil & Plåt's yard
     [...SITES.haxGarage, 15, 8, { rect: [14, 10, SITES.haxGarageA] }],
     [...SITES.benkku, 7, 8],
@@ -292,8 +295,9 @@ export const MAIN = {
     ...Object.values(TIPS).map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, 0, { keep: [Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 4, 7, Math.atan2(a[1] - b[1], b[0] - a[0])] }]),
     // Borgå busstation: not flattened (its lot lies on the gentle slope), only kept clear
     [...busStAt(-3, 1.75), 0, 0, { keep: [25, 10.5, BUS_ST_A] }],
-    // the top of Teleberget, flat for Radio Gupi's mast
+    // the top of Teleberget, flat for Radio Gupi's mast, and the flat at its foot for the station's hut
     [...SITES.tele, 4.5, 10, { keep: [6, 6, 0] }],
+    [...SITES.gupiHut, 5, 5, { rect: [5.5, 3.8, SITES.gupiHutA] }],
     // one pad under both pitches, so they lie level with each other on the slope
     [...SITES.footballMid, 29, 10, { keep: [19, 27, SITES.footballA] }],
     // Kreppelby's skyscrapers
@@ -323,6 +327,8 @@ const G = 4, X0 = BOARD.x0 - 16, Z0 = BOARD.z0 - 16
 // the ground under it and for ROAD_MARGIN units out from its edges lies ROAD_UNDER under its surface, easing back to
 // the natural ground over the next ROAD_EASE units (height(); infra.js tucks a lip under each edge, down into it)
 export const ROAD_UP = .14, ROAD_UNDER = .1, ROAD_MARGIN = 2, ROAD_EASE = 7
+// a road into a car park: how far on past its edge it runs, and how far under its top it ends
+const LOT_IN = 1.2, LOT_UNDER = 0
 const GX = Math.ceil((BOARD.x1 - BOARD.x0 + 32) / G) + 1, GZ = Math.ceil((BOARD.z1 - BOARD.z0 + 32) / G) + 1
 
 function field(init) { return new Float32Array(GX * GZ).fill(init) }
@@ -421,6 +427,8 @@ export function buildLand(M = MAIN) {
     return { id, r: R, at, dir, end: P }
   })
   for (const t of turnarounds) stamp(roadF, [t.at], 30, t.r)
+  // (the cars turning round there go round it: traffic.js)
+  net.turnarounds = turnarounds
   const railLine = clipToBoard(sampleCurve(M.RAIL, 1.5), -4)
   // Östbanan's tunnel (M.tunnel: x of where it starts down, its two mouths and where it is back up): s along the line
   const railS = railLine.reduce((a, p, i) => (a.push(i ? a[i - 1] + Math.hypot(p[0] - railLine[i - 1][0], p[1] - railLine[i - 1][1]) : 0), a), [])
@@ -581,19 +589,30 @@ export function buildLand(M = MAIN) {
   // M.railUnder), the E18 on its viaducts and a road on its bridge over another (roadOver); the ramps are levelled there
   // from the road they leave to the E18. roadY(x, z, id) is road id's surface there: what vehicles drive on
   const groundY = (x, z) => Math.max(base(x, z), .55) + ROAD_UP
+  // a road that ends on a flat pad (into a car park) runs on a little way into it, LOT_IN, under the car park's top
+  // (below), so its end never shows a gap at the car park's edge
+  for (const r of net.roads) for (const end of [0, 1]) {
+    const l = r.line, P = end ? l[l.length - 1] : l[0], Q = end ? l[l.length - 2] : l[1]
+    if (!Q || !pads.some(p => p.rect && p.d(P[0], P[1]) < .5)) continue
+    const d = Math.hypot(P[0] - Q[0], P[1] - Q[1]) || 1
+    P[0] += (P[0] - Q[0]) / d * LOT_IN; P[1] += (P[1] - Q[1]) / d * LOT_IN
+  }
   levelRoads(net, (x, z, r) => groundY(x, z) + (liftRoads.has(r.id) ? lift(x, z) : 0) + (r.kind === 'e18' ? over(x, z) : overRoad(x, z, r.id)))
-  // a road that ends on a flat pad (into a car park) ends at the pad's height plus ROAD_UP, as high as the car park's
-  // surface (the stores' models put it there), easing back to its own height over its last 10 units
+  // and on the pad it lies level, LOT_UNDER under the car park's top (the pad's height plus ROAD_UP, the least any
+  // store's model puts it at), its markings too; before the pad it slopes to that over 10 units
   for (const r of net.roads) for (const end of [0, 1]) {
     const l = r.line, P = end ? l[l.length - 1] : l[0], pad = pads.find(p => p.rect && p.d(P[0], P[1]) < .5)
     if (!pad) continue
-    const dy = pad.h + ROAD_UP - P.y
-    for (let k = 0, sl = 0; k < l.length && sl < 10; k++) {
-      const i = end ? l.length - 1 - k : k
-      if (k) sl += Math.hypot(l[i][0] - l[end ? i + 1 : i - 1][0], l[i][1] - l[end ? i + 1 : i - 1][1])
-      l[i].y += dy * (1 - smooth(0, 10, sl))
+    const y = pad.h + ROAD_UP - LOT_UNDER
+    for (let k = 0, sl = -1; k < l.length && sl < 10; k++) {
+      const i = end ? l.length - 1 - k : k, q = l[i]
+      if (sl < 0 && pad.d(q[0], q[1]) > 0) sl = 0
+      if (sl >= 0 && k) sl += Math.hypot(q[0] - l[end ? i + 1 : i - 1][0], q[1] - l[end ? i + 1 : i - 1][1])
+      q.y = sl < 0 ? y : lerp(y, q.y, smooth(0, 10, sl))
     }
   }
+  // (the junctions' corners on the roads' final heights)
+  net.mouthHeights()
   const roadY = (x, z, id) => id ? net.yOn(id, x, z) : groundY(x, z) + lift(x, z)
   const railY = (x, z) => {
     const y = Math.max(base(x, z), .9) + .55 + railLift(x, z), t = tunnelAt(x, z)
@@ -921,7 +940,7 @@ export function buildLand(M = MAIN) {
   return {
     loops, stops, haulD,
     map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts, turnarounds,
-    sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, keepOut, padW, airH, farm,
+    sdf, riverD, roadD, railD, base, height, roadY, roadTop, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, keepOut, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,
   }
 }

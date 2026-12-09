@@ -3,9 +3,10 @@
 import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine } from './geo.js'
-import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
-import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt } from './land.js'
-import { planeGeo, MODELS } from './vehicles.js'
+import { derbyCanvas } from './badges.js'
+import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS, lotMesh } from './kit.js'
+import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt, ROAD_UP } from './land.js'
+import { planeGeo, MODELS, BIG_SIZE } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
 
@@ -331,37 +332,62 @@ export function station(L, rail, site, name, wall) {
 const EDGE = .3
 // shape(x, z), if given: a shape that isn't a rectangle, by how far outside it a point is (less than 0 inside). Only the
 // cells with a corner inside are laid, their corners outside it slid onto its edge
-function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [depotAt, SITES.depot], shape = null) {
+// flat: a car park on a flat pad (land.js MAIN.pads, rect): its top lies flat, lift over the pad (at's height), right to
+// its edges; else, where it meets a road, it comes up level with the road's surface (a driveway onto it), just under it.
+// skirt: a concrete skirt round its outer edge (false: none, a kerb has its own)
+function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [depotAt, SITES.depot], shape = null, flat = false, skirt = true) {
   const y0 = L.height(...at), nx = Math.ceil((x1 - x0) / st), nz = Math.ceil((z1 - z0) / st), pos = []
   const gy = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
   const rd = (lx, lz) => L.roadD(...toW(lx, lz))
+  // (a flat car park lies over the end of a road that runs into it, and stops short of any that passes it by: it is laid
+  // where no road passes; anything else tucks in just under the road's edge, level with it)
+  const ED = flat ? -Infinity : -.25
   const on = [], off = [], V = [], sh = (lx, lz) => shape(...toW(lx, lz))
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
     let lx = lerp(x0, x1, i / nx), lz = lerp(z0, z1, j / nz)
-    on.push(rd(lx, lz) < EDGE)
+    on.push(rd(lx, lz) < ED)
     off.push(!!shape && sh(lx, lz) > 0)
     for (let k = 0, d; shape && k < 4 && (d = sh(lx, lz)) > .02; k++) {
       const gx = sh(lx + .2, lz) - sh(lx - .2, lz), gz = sh(lx, lz + .2) - sh(lx, lz - .2), g = Math.hypot(gx, gz) || 1
       lx -= d * gx / g; lz -= d * gz / g
     }
-    for (let k = 0, d; k < 4 && (d = rd(lx, lz)) < EDGE; k++) {
+    for (let k = 0, d; k < 4 && (d = rd(lx, lz)) < ED; k++) {
       const gx = rd(lx + .2, lz) - rd(lx - .2, lz), gz = rd(lx, lz + .2) - rd(lx, lz - .2), g = Math.hypot(gx, gz) || 1
-      lx += (EDGE - d) * gx / g; lz += (EDGE - d) * gz / g
+      lx += (ED - d) * gx / g; lz += (ED - d) * gz / g
     }
-    V.push([lx, gy(...toW(lx, lz)) + lift - y0, lz])
+    const w = toW(lx, lz), g0 = gy(...w), T = !flat && L.roadD(...w) < 1.5 && L.roadTop?.(...w)
+    const top = flat ? y0 + lift : T ? lerp(T[0] - .03, Math.max(g0 + lift, T[0] - .03), smooth(.3, 1.5, L.roadD(...w))) : g0 + lift
+    V.push([lx, top - y0, lz, Math.min(g0, top) - y0, lx !== lerp(x0, x1, i / nx) || lz !== lerp(z0, z1, j / nz)])
   }
   const at_ = (i, j) => i * (nz + 1) + j
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const k = [at_(i, j), at_(i, j + 1), at_(i + 1, j), at_(i + 1, j + 1)]
     if (k.every(q => on[q])) continue
     if (k.every(q => off[q])) continue
-    const [a, b, c, d] = k.map(q => V[q])
+    const [a, b, c, d] = k.map(q => V[q].slice(0, 3))
     pos.push(...a, ...b, ...c, ...c, ...b, ...d)
   }
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   geo.computeVertexNormals()
-  return part(geo, color)
+  if (shape || !skirt) return part(geo, color)
+  // a concrete skirt round its outer edge, from the asphalt's edge down into the ground (none along a road's edge)
+  const sk = [], edge = [...Array.from({ length: nx + 1 }, (_, i) => at_(i, 0)), ...Array.from({ length: nz }, (_, j) => at_(nx, j + 1)),
+    ...Array.from({ length: nx }, (_, i) => at_(nx - 1 - i, nz)), ...Array.from({ length: nz }, (_, j) => at_(0, nz - 1 - j))]
+  for (let e = 1; e < edge.length; e++) {
+    const p = V[edge[e - 1]], q = V[edge[e]]
+    // (not where its edge has been slid along a road's, unless it lies flat: the road's own edge is there). It goes on
+    // a little way under the ground before it ends
+    if (on[edge[e - 1]] || on[edge[e]] || (!flat && (p[4] || q[4]))) continue
+    const top = [p[0], p[1] - .01, p[2]], top2 = [q[0], q[1] - .01, q[2]], bot = [p[0], p[3] - .6, p[2]], bot2 = [q[0], q[3] - .6, q[2]]
+    // (both ways round: seen from outside whichever way the edge runs)
+    sk.push(...top, ...bot, ...top2, ...top2, ...bot, ...bot2, ...top, ...top2, ...bot, ...top2, ...bot2, ...bot)
+  }
+  if (!sk.length) return part(geo, color)
+  const sg = new THREE.BufferGeometry()
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(sk, 3))
+  sg.computeVertexNormals()
+  return merge([part(geo, color), part(sg, 0xa9a69c)])
 }
 
 function depot(L) {
@@ -377,8 +403,8 @@ function depot(L) {
     part(box(26, 8, 15), 0x2f6fb3), part(gable(26, 15, 2.4, .4), 0x5d6468, { y: 8 }),
     ...[-8, 0, 8].map(x => part(box(6, 5.6, .2), 0x9aa3a8, { x, y: 0, z: 7.55 })),
     // the lot (on its pad, level with the shed), the forecourt in front of the doors and the driveway down to the road:
-    // all laid on the ground as it is (it rises towards the Kullo ramps), up to the roads' edges
-    drape(L, D.slab, ASPH, .5, .2),
+    // the lot flat on its pad, the rest laid on the ground as it is, up to the roads' edges and level with them there
+    drape(L, D.slab, ASPH, .5, .2, undefined, null, true),
     drape(L, [-13, x0 + .5, 7.4, 19], ASPH, .5),
     drape(L, [D.rear - 3.5, D.out + 3.5, z1 - .5, z1 + 9], ASPH),
     // the bays: lines between them, and a stop line at each end
@@ -453,7 +479,7 @@ function schakt(L) {
   g.add(sign)
   const ld = loader(); ld.g.position.set(Y.loader[0], gy(...Y.loader) + .1, Y.loader[1]); g.add(ld.g)
   const machines = [ld.g, ...[[11.5, 6, 2.15], [6.5, -3.5, .15], [-12, 12.5, .3], [-6, -5, -2.2], [-15, -3, 1.4]].map(([x, z, a]) => {
-    const e = excavator(); e.position.set(x, gy(x, z) + .2, z); e.rotation.y = a; e.scale.setScalar(.8); g.add(e); return e
+    const e = excavator(); e.position.set(x, gy(x, z) + .2, z); e.rotation.y = a; e.scale.setScalar(.8 * BIG_SIZE); g.add(e); return e
   })]
   machines.forEach(m => { m.visible = false })
   let shown = 0, away = false
@@ -506,13 +532,14 @@ function schakt(L) {
 function biltema() {
   const g = new THREE.Group()
   // the car park, ploughed in winter like Kungsporten's (towns.js: the same asphalt and paint)
-  const lot = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 })
+  // (drawn over the end of its road, which runs on into it just under its top: kit.js MAT.lot)
+  const lot = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   lot.userData.noSnow = true
-  g.add(mesh(merge([
+  g.add(lotMesh(merge([
     // reaching east past the shed for the last bays
-    part(box(33.2, .2, 32), 0x55595c, { x: 1.6, z: 4 }),
+    part(box(33.2, .2, 32), 0x55595c, { x: 1.6, y: ROAD_UP - .2, z: 4 }),
     // ten bays (infra.routes.coffee), and the lane in front of them, which Biltema's road (r13) comes up into from the east
-    ...Array.from({ length: 11 }, (_, k) => part(box(.2, .06, 9), 0xe8e6df, { x: -14.2 + k * 3.2, y: .2, z: 5.5 })),
+    ...Array.from({ length: 11 }, (_, k) => part(box(.2, .06, 9), 0xe8e6df, { x: -14.2 + k * 3.2, y: ROAD_UP - .03, z: 5.5 })),
   ]), lot, { shadow: false }))
   const shed = new THREE.Group()
   shed.add(mesh(merge([
@@ -555,34 +582,40 @@ function snigelLogo(w = 256, h = 256, word = true) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
 }
+// the price sign: behind the shop, beside its +x end
+const SIGN = [10.2, -10.2]
 function snigel(L) {
   const g = new THREE.Group()
   const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK
-  g.add(mesh(merge([
-    // the tankers' apron (on the ground, up to the forecourt's edge), the lids of the tanks in a yellow box, and the
-    // vent pipes at the back
-    drape(L, T.apron, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel]), drape(L, T.front, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel]),
+  // the lot west of the forecourt and the strip along its front, and the forecourt itself (drawn over the end of r23,
+  // which runs on into it just under its top: MAT.lot)
+  g.add(lotMesh(merge([
+    drape(L, T.lot, 0x8c8e8d, .5, ROAD_UP, [snigelAt, SITES.snigel], null, true),
+    // (and on it, so they show over it: the pump islands, the raggare's meet bays, the tanks' lids in their yellow box)
+    ...SNIGEL_PUMPS.ISLANDS.map(z => part(box(6.4, .3, 1.3), 0xb9b6ad, { z })),
     // the raggare's meet bays along the lot's west edge (SNIGEL_MEET): white lines between them
-    ...[...SNIGEL_MEET.Z.map(z => z - 1.4), SNIGEL_MEET.Z.at(-1) + 1.4].map(z => part(box(5, .03, .12), 0xf2f2ee, { x: -47, y: .27, z })),
-    part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] - .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }), part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] + .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }),
-    ...T.lids.map(([x, z]) => part(cyl(.42, .42, .08, 14), 0x3b3d3e, { x, y: .25, z })),
+    ...[...SNIGEL_MEET.Z.map(z => z - 1.4), SNIGEL_MEET.Z.at(-1) + 1.4].map(z => part(box(5, .03, .12), 0xf2f2ee, { x: -47, y: ROAD_UP, z })),
+    part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] - .75, y: ROAD_UP, z: (T.lids[0][1] + T.lids[1][1]) / 2 }), part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] + .75, y: ROAD_UP, z: (T.lids[0][1] + T.lids[1][1]) / 2 }),
+    ...T.lids.map(([x, z]) => part(cyl(.42, .42, .08, 14), 0x3b3d3e, { x, y: ROAD_UP - .05, z })),
+  ]), MAT.lot))
+  g.add(mesh(merge([
+    // the tanks' vent pipes at the back
     ...[-.5, .5].flatMap(dz => [part(cyl(.09, .09, 4.4, 8), 0x9aa0a3, { x: T.vents[0], z: T.vents[1] + dz }), part(cyl(.16, .16, .3, 8), 0x5d6468, { x: T.vents[0], y: 4.4, z: T.vents[1] + dz })]),
-    // the forecourt, and the shop at its back (local -z)
-    part(box(28, .25, 24), 0x8d8f8e),
+    // the shop at the forecourt's back (local -z)
     part(box(14, 4.2, 6), 0xf4f2ec, { z: -8.5 }), part(box(14.4, .7, 6.4), R, { y: 4.2, z: -8.5 }), part(box(14.1, .15, 6.1), 0x7c7f80, { y: 4.85, z: -8.5 }),
     part(box(10, 2.6, .12), 0x9fc3dc, { y: .45, z: -5.45 }), part(box(1.6, 2.4, .14), 0x5b6d78, { x: 5, y: .3, z: -5.44 }),
     // the canopy on four posts, white with a yellow and red edge, over two pump islands along the way in (SNIGEL_PUMPS:
     // the cars fill up in the lanes either side of them)
     ...[[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]].map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x, z })),
     part(box(17, .7, 11), 0xf4f4f0, { y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { y: 5.5, z: 3 }),
-    ...SNIGEL_PUMPS.ISLANDS.flatMap(z => [part(box(6.4, .3, 1.3), 0xb9b6ad, { z }),
+    ...SNIGEL_PUMPS.ISLANDS.flatMap(z => [
       // (each pump: a red body, a dark display on each side, a yellow cap on top of it)
       ...[-1.7, 1.7].flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
         part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z + .47 }), part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z - .47 })])]),
-    // the price sign towards the E18 (local -x, -z corner, behind the shop: clear of where the tankers turn)
+    // the price sign behind the shop beside its +x end (SIGN; clear of where the tankers turn)
     // (on two legs either side of the boards, along them: local x turned -45°)
-    ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: -13 + d * Math.SQRT1_2, z: -13.5 + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
-    part(box(5.5, .3, .5), 0x7c7f80, { x: -13, y: 14.6, z: -13.5, ry: -Math.PI / 4 }),
+    ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: SIGN[0] + d * Math.SQRT1_2, z: SIGN[1] + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
+    part(box(5.5, .3, .5), 0x7c7f80, { x: SIGN[0], y: 14.6, z: SIGN[1], ry: -Math.PI / 4 }),
   ])))
   const logo = snigelLogo()
   // the logo on the canopy's front and back, on the shop, and at the top of the price sign
@@ -596,9 +629,9 @@ function snigel(L) {
   const word = signMesh('SNIGEL', 6, 1.1, { w: 384, h: 72, bg: '#ffd21f', fg: '#e1251b', font: '900 56px Rubik, sans-serif' })
   word.position.set(0, 3.62, -5.34); g.add(word)
   const top = new THREE.Mesh(twoSided(4.4, 4.4), new THREE.MeshStandardMaterial({ map: logo, roughness: .5 }))
-  top.position.set(-13, 12.3, -13.5); top.rotation.y = -Math.PI / 4; g.add(top)
+  top.position.set(SIGN[0], 12.3, SIGN[1]); top.rotation.y = -Math.PI / 4; g.add(top)
   const prices = signMesh('95 E10   2,19\nDIESEL   1,99\nKORV   3,50', 4.4, 3, { w: 256, h: 176, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
-  prices.position.set(-13, 8.4, -13.5); prices.rotation.y = -Math.PI / 4; g.add(prices)
+  prices.position.set(SIGN[0], 8.4, SIGN[1]); prices.rotation.y = -Math.PI / 4; g.add(prices)
   return g
 }
 
@@ -608,8 +641,9 @@ function snigel(L) {
 function haxGarage(L) {
   const g = new THREE.Group(), toW = (lx, lz) => HAX_GARAGE.at(lx, lz)
   const wall = 0xd9cfbd, trim = 0x2f5f8f
+  // the yard: flat on its pad right to its edges, over the end of the Hax road (kit.js lotMesh)
+  g.add(lotMesh(drape(L, [-13, 13, -9.5, 9.5], 0x8f8a80, .5, ROAD_UP, [toW, SITES.haxGarage], null, true), MAT.lot))
   g.add(mesh(merge([
-    drape(L, [-13, 13, -9.5, 9.5], 0x8f8a80, .5, .2, [toW, SITES.haxGarage]),
     part(box(22, 4.4, 6), wall, { x: -1.5, z: -6 }), part(box(22.4, .5, 6.6), 0x6b6f72, { x: -1.5, y: 4.4, z: -6 }),
     part(box(22.1, .6, .1), trim, { x: -1.5, y: 3.6, z: -2.95 }),
     // the open doors: dark inside, a frame round each
@@ -651,8 +685,8 @@ function benkku() {
 }
 
 // Radio Gupi on Teleberget (p_gupi): a lattice mast, three legs painted red and white in bands, tapering to the top,
-// with dishes on its sides, an aviation light at the top and half way up (lit at night, MAT.red), and the station's
-// hut at its foot with the station's name on it (the slogan, "your local gupi dealer", is for the paper and the radio)
+// with dishes on its sides, an aviation light at the top and half way up (lit at night, MAT.red), on a concrete footing.
+// The station's hut stands down on the flat at the hill's foot (gupiHut, SITES.gupiHut), a cable up to the mast on poles
 const GUPI_H = 30
 function gupiMast() {
   const g = new THREE.Group(), mast = new THREE.Group(), parts = [], hut = [], RED = 0xd23b2c, WHITE = 0xf1efe8, STEEL = 0x8c9196
@@ -681,15 +715,56 @@ function gupiMast() {
     dish.rotateY(-a); dish.translate(Math.cos(a) * r, y, Math.sin(a) * r); parts.push(part(dish, 0xe9e7e0))
   }
   hut.push(part(box(7, .6, 7), 0xa9a69c, { y: 0 }))
-  // the hut: white, a flat roof, a door, a sign on the roof edge
-  hut.push(part(box(7.6, 3, 4), 0xf3f1ea, { x: 7, z: 2.5 }), part(box(8, .3, 4.4), 0x4d5357, { x: 7, y: 3, z: 2.5 }), part(box(1.2, 2.1, .1), 0x2f6fb3, { x: 5.2, y: 0, z: 4.55 }))
   mast.add(mesh(merge(parts))); g.add(mesh(merge(hut)), mast)
-  const sign = signMesh('RADIO GUPI', 5.2, 1, { w: 512, h: 98, bg: '#d23b2c', fg: '#fff', font: '800 60px Rubik, sans-serif', double: true })
-  sign.position.set(7, 3.75, 4.75); g.add(sign)
   // the aviation lights
   for (const y of [GUPI_H + 6.2, GUPI_H / 2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.7, .7, .7), MAT.red); l.position.set(0, y, 0); mast.add(l) }
   // mast: hidden while it is on its way (bought after Hammars sank: game.js GUPI_LATE)
   return { group: g, mast }
+}
+// the station's hut (white, a flat roof, a door, a sign on the roof edge, its front local +z) on a concrete slab, and
+// the cable from its roof up the hill to the mast (at, its world position, 6 up its side) on wooden poles: all in world
+// coordinates, one group (it sinks with Hammars: flood.js)
+function gupiHut(L, at) {
+  const g = new THREE.Group(), [hx, hz] = SITES.gupiHut, a = SITES.gupiHutA, hy = L.height(hx, hz)
+  const hut = new THREE.Group()
+  hut.add(mesh(merge([
+    part(box(9.4, .4, 6), 0xa9a69c, { y: -.2 }),
+    part(box(7.6, 3, 4), 0xf3f1ea), part(box(8, .3, 4.4), 0x4d5357, { y: 3 }), part(box(1.2, 2.1, .1), 0x2f6fb3, { x: -1.8, z: 2.05 }),
+    // where the cable comes in: a box on the roof at the back
+    part(box(.6, .5, .6), 0x6b7074, { x: 3, y: 3.3, z: -1.4 }),
+  ])))
+  const sign = signMesh('RADIO GUPI', 5.2, 1, { w: 512, h: 98, bg: '#d23b2c', fg: '#fff', font: '800 60px Rubik, sans-serif', double: true })
+  sign.position.set(0, 3.75, 2.25); hut.add(sign)
+  hut.position.set(hx, hy, hz); hut.rotation.y = a; g.add(hut)
+  // the cable: from the roof box, over two poles, to the mast
+  const c = Math.cos(a), sn = Math.sin(a), start = [hx + 3 * c - 1.4 * sn, hy + 3.6, hz - 3 * sn - 1.4 * c]
+  const d = Math.hypot(at[0] - start[0], at[2] - start[2]), ux = (at[0] - start[0]) / d, uz = (at[2] - start[2]) / d
+  const end = [at[0] - ux * 1.4, at[1], at[2] - uz * 1.4], pts = [start]
+  const parts = []
+  for (const f of [1 / 3, 2 / 3]) {
+    const x = lerp(start[0], end[0], f), z = lerp(start[2], end[2], f)
+    // (a pole's foot well into the ground, where the slope is lowest round it)
+    // (cyl and box stand on y: the pole from a unit under the ground, the crossbar at its top, the cable on that)
+    const y = Math.min(...[[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]].map(([a, b]) => L.height(x + a, z + b))) - 1
+    parts.push(part(cyl(.13, .16, 5.4, 8), 0x6b4f35, { x, y, z }), part(box(.9, .12, .12), 0x6b4f35, { x, y: y + 5.28, z, ry: Math.atan2(-uz, ux) + Math.PI / 2 }))
+    pts.push([x, y + 5.42, z])
+  }
+  pts.push(end)
+  // (each span sags a little in the middle)
+  for (let i = 1; i < pts.length; i++) {
+    const A = pts[i - 1], B = pts[i], n = 8, span = Math.hypot(B[0] - A[0], B[2] - A[2]), sag = span * .035
+    for (let k = 0; k < n; k++) {
+      const q = t => [lerp(A[0], B[0], t), lerp(A[1], B[1], t) - sag * 4 * t * (1 - t), lerp(A[2], B[2], t)]
+      const p0 = q(k / n), p1 = q((k + 1) / n), dv = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), len = dv.length()
+      const geo = box(len, .07, .07)
+      geo.translate(0, -.035, 0)
+      geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), dv.normalize()))
+      geo.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2)
+      parts.push(part(geo, 0x1d1f21))
+    }
+  }
+  g.add(mesh(merge(parts)))
+  return g
 }
 
 // Strömsbergs kraftverk by Borgå å in Saxby: a red-brick power station, always there; the fish ladder (p_strom)
@@ -750,9 +825,8 @@ function rink() {
 }
 
 // Tolkis bollplan: grass with painted lines, two goals, and a summer game of eight players and a ball (see update).
-// `court`: the red gravel court beside it on the road side, as on the aerial photo
 const PITCH = [34, 22]
-function pitch(court) {
+function pitch() {
   const [W, D] = PITCH, cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * D / W)
   const c = cv.getContext('2d'), H = cv.height, sx = 512 / W, sz = H / D
   for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#5e9a46' : '#66a34d'; c.fillRect(i * 512 / 12, 0, 512 / 12 + 1, H) }
@@ -781,7 +855,6 @@ function pitch(court) {
     for (const z of [-2.1, 2.1]) net.push(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 1.9, z),
       new THREE.Vector3(x + s * .05, 1.9, z), new THREE.Vector3(x, 0, z), new THREE.Vector3(x + s * .05, 1.9, z), new THREE.Vector3(x + s * 1.3, 0, z)]))
   }
-  if (court) parts.push(part(box(5, .12, 4), 0xb5553a, { x: -W / 2 + 3, y: .02, z: D / 2 + 2.4 }))
   g.add(mesh(merge(parts)))
   const netMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false, roughness: 1 })
   for (const geo of net) { if (!geo.attributes.normal) geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, netMat)) }
@@ -833,14 +906,29 @@ export function busBays(L, st) {
   const [cx, cz] = st.Q, y0 = L.height(cx, cz), g = new THREE.Group(), parts = [], span = BAY.L + BAY.T
   for (const b of st.bays) {
     parts.push(drape(L, [-span - 4, span + 4, -span - 4, span + 4], 0x55595b, .5, .24, [(x, z) => [cx + x, cz + z], st.Q], b.shape))
-    // the kerb: short pieces along the bay's edge, each on the ground there
+    // the kerb: one smooth piece along the bay's edge, round the tapers: its height eased along it (the ground's, a
+    // running mean), and its foot reaching down into the ground
     const edge = u => { const w = st.hw + BAY.W * (1 - smooth(BAY.L, span, Math.abs(u))), p = st.at(u), q = st.at(u + .5), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, r = [-(q[1] - p[1]) / l * b.side, (q[0] - p[0]) / l * b.side]; return [p[0] + r[0] * (w + .2), p[1] + r[1] * (w + .2)] }
-    for (let u = -span; u < span; u += 1) {
-      const p = edge(u), q = edge(u + 1), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], l = Math.hypot(q[0] - p[0], q[1] - p[1])
-      const y = Math.max(L.height(...m), L.groundY ? L.groundY(...m) : -Infinity)
-      const k = box(l + .05, .32, .32); k.rotateY(-Math.atan2(q[1] - p[1], q[0] - p[0])); k.translate(m[0] - cx, y + .1 - y0, m[1] - cz)
-      parts.push(part(k, 0xc9c6bd))
+    const E = [], ST = .5
+    for (let u = -span; u <= span + 1e-6; u += ST) E.push(edge(u))
+    const gy = E.map(p => Math.max(L.height(...p), L.groundY ? L.groundY(...p) : -Infinity))
+    const ys = gy.map((_, i) => { let t = 0, n = 0; for (let k = -4; k <= 4; k++) if (gy[i + k] !== undefined) { t += gy[i + k]; n++ } return Math.max(t / n, gy[i]) })
+    const pos = [], idx = []
+    E.forEach((p, i) => {
+      const a = E[Math.max(0, i - 1)], c = E[Math.min(E.length - 1, i + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1
+      const nx = -(c[1] - a[1]) / l * .16, nz = (c[0] - a[0]) / l * .16, top = ys[i] + .42 - y0, foot = Math.min(gy[i], ys[i]) - .25 - y0
+      for (const [sx, y] of [[-1, foot], [-1, top], [1, top], [1, foot]]) pos.push(p[0] + nx * sx - cx, y, p[1] + nz * sx - cz)
+    })
+    for (let i = 0; i + 1 < E.length; i++) for (let f = 0; f < 3; f++) {
+      const a = i * 4 + f, b2 = a + 1, c = a + 4, d = a + 5
+      idx.push(a, b2, c, b2, d, c, a, c, b2, b2, c, d)
     }
+    // the ends closed
+    for (const o of [0, (E.length - 1) * 4]) idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2)
+    // (each face both ways round, so whichever way the bay runs it is seen from outside; flat-shaded)
+    let kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); kg.setIndex(idx)
+    kg = kg.toNonIndexed(); kg.computeVertexNormals()
+    parts.push(part(kg, 0xc9c6bd))
   }
   const m = mesh(merge(parts)); m.receiveShadow = true
   g.position.set(cx, y0, cz); g.add(m)
@@ -855,7 +943,7 @@ function busStation(L) {
   parts.push(drape(L, B.slab, 0x55595b, .5, .2, [busStAt, SITES.busSt]))
   // the platform: its top a sheet on the ground, raised, with a kerb round it
   const [px0, px1, pz0, pz1] = B.platform
-  parts.push(drape(L, B.platform, 0xb9b6ad, .5, .46, [busStAt, SITES.busSt]))
+  parts.push(drape(L, B.platform, 0xb9b6ad, .5, .46, [busStAt, SITES.busSt], null, false, false))
   const kerb = (ax, az, bx, bz) => {
     const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az)))
     for (let k = 0; k < n; k++) {
@@ -1011,7 +1099,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
   // both of Tolkis's pitches in one group, so they hover and pick as one place
   const footballObj = new THREE.Group(), pitches = SITES.football.map(([x, z], i) => {
-    const p = pitch(i === 0); p.position.set(x, L.height(...SITES.footballMid), z); p.rotation.y = SITES.footballA; footballObj.add(p); return p
+    const p = pitch(); p.position.set(x, L.height(...SITES.footballMid), z); p.rotation.y = SITES.footballA; footballObj.add(p); return p
   })
   scene.add(footballObj)
   const yard = schakt(L), schaktObj = at(yard.group, ...SITES.schakt, SCHAKT_A); schaktObj.visible = false
@@ -1019,6 +1107,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const biltemaObj = at(biltema(), ...SITES.biltema, SITES.biltemaA); biltemaObj.visible = false
   const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
   const gupi = gupiMast(), gupiObj = at(gupi.group, ...SITES.tele, 2.3); gupiObj.visible = false
+  const gupiLow = gupiHut(L, [SITES.tele[0], gupiObj.position.y + 6, SITES.tele[1]]); gupiLow.visible = false; scene.add(gupiLow)
   const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
   at(haxGarage(L), ...SITES.haxGarage, SITES.haxGarageA)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
@@ -1066,7 +1155,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const roadA = Math.atan2(uz, ux)
   const groundY = (x, z) => L.roadD(x, z) < 7 ? Math.max(L.roadY(x, z, 'e18'), L.height(x, z)) : L.height(x, z)
   // where each tractor parks: [along, across, twist]. Three herringbone across the road, then the verges
-  const SLOTS = [[-1.6, -3.7, .65], [1.4, 0, -.65], [-1.6, 3.7, .65], [1.2, 8.2, -.3], [-9, -9.5, .9], [9, 9.5, -.8], [-15, 10, .4], [15, -10, -.5]]
+  // (all between the old Helsinki road, r0, a dozen units to the north, and the fields south: none on r0)
+  const SLOTS = [[-1.6, -3.7, .65], [1.4, 0, -.65], [-1.6, 3.7, .65], [1.2, 8.2, -.3], [-9, -9.5, .9], [9, 9.5, -.8], [-17, -10.5, .4], [15, -10, -.5]]
   const beaconMat = new THREE.MeshStandardMaterial({ color: 0xff9a1a, emissive: 0xff8a00, emissiveIntensity: 0 })
   beaconMat.userData.noSnow = true
   const blockers = SLOTS.map(([a, c, tw], i) => {
@@ -1086,11 +1176,11 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   banner.position.set(bpx, groundY(bpx, bpz) + 5, bpz); banner.rotation.y = -roadA + Math.PI / 2
   const poles = mesh(merge([part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: -7 }), part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: 7 })]))
   poles.position.set(bpx, groundY(bpx, bpz), bpz); poles.rotation.y = banner.rotation.y
-  const pul = [bx - ux * 6 + px * 14, bz - uz * 6 + pz * 14]
+  const pul = [bx - ux * 4 - px * 14, bz - uz * 4 - pz * 14]
   const pulla = mesh(merge([part(box(4, 1.8, 2), 0x8a5a3a), part(box(4.2, .1, 2.2), 0xf4f1ea, { y: 1.8 }), ...[-1.2, 0, 1.2].map(x => part(new THREE.SphereGeometry(.45, 8, 6), 0xc98a3c, { x, y: 2.1 }))]))
   pulla.position.set(pul[0], groundY(...pul), pul[1])
-  // a few villagers with placards at the barricade
-  const crowd = [[-6, -4], [-5, 0], [-6.5, 4], [-4, 9], [-8, 12]].map(([a, c], i) => {
+  // a few villagers with placards at the barricade, on the E18 (none out on the old Helsinki road north of it)
+  const crowd = [[-6, -4], [-5, 0], [-6.5, 4]].map(([a, c], i) => {
     const p = person(i + 3), x = bx + ux * a + px * c, z = bz + uz * a + pz * c
     p.position.set(x, groundY(x, z), z); p.rotation.y = -roadA + Math.PI + (Math.random() - .5) * .6
     return p
@@ -1279,24 +1369,22 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       part(box(10, 4.2, 7.5), 0x5a3a2a, { y: -.6 }), part(box(10.6, .5, 8.1), 0x2b2b2b, { y: 3.6 }),
       part(box(1.4, 2.4, .2), 0x2b1a10, { z: 3.8 }), part(box(2.4, .3, 1.4), 0x7a5a3a, { z: 4.4, y: -.1 }),
       part(box(.12, 2.6, .12), 0x444444, { x: -1.6, y: 3.9, z: 3.2 }), part(box(.12, 2.6, .12), 0x444444, { x: 1.6, y: 3.9, z: 3.2 }),
-      // a small car park in front, as wide and as deep as the bar, with three bays each side of the door (its road, r22,
-      // ends in it: the bar stands .1 up, the car park's top just under a road's surface)
+    ])))
+    // a small car park in front, as wide and as deep as the bar, with three bays each side of the door (its road, r22,
+    // ends in it, under its top: the bar stands .1 up)
+    bar.add(lotMesh(merge([
       part(box(10, .13, 7.5), 0x55595b, { y: -.1, z: 7.5 }),
       ...[-4.85, -3.25, -1.65, 1.65, 3.25, 4.85].map(x => part(box(.14, .03, 3), 0xeeeeee, { x, y: .03, z: 5.4 })),
-    ])))
+    ]), MAT.lot))
     for (const x of [-3, 3]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), MAT.glass); w.position.set(x, 1.8, 3.77); bar.add(w) }
     const sign = signMesh('SEO', 4.4, 1.6, { w: 256, h: 96, bg: '#1b1214', fg: '#ff3b4e', font: '900 72px Rubik, sans-serif', border: '#ff3b4e', double: true })
     sign.position.set(0, 5.6, 3.25); bar.add(sign)
     const [x, z] = SITES.bar, [fx, fz] = SITES.barFace
     at(bar, x, z, Math.atan2(fx - x, fz - z), .1)
-    // the screen: as wide as a house and as thin as a board, on two legs, facing the bar
+    // the screen: as wide as a house and as thin as a board, on two legs, facing the bar. Tonight it is the derby, IFK
+    // against Jokerit (badges.js), stretched to fill the screen
     const tv = document.createElement('canvas'); tv.width = 512; tv.height = 288
-    const g = tv.getContext('2d')
-    g.fillStyle = '#2f7a3c'; g.fillRect(0, 0, 512, 288)
-    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 4; g.strokeRect(24, 30, 464, 228); g.beginPath(); g.moveTo(256, 30); g.lineTo(256, 258); g.stroke()
-    g.beginPath(); g.arc(256, 144, 40, 0, 6.3); g.stroke()
-    g.fillStyle = '#10141a'; g.fillRect(0, 0, 512, 54)
-    g.fillStyle = '#fff'; g.font = '800 34px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FINLAND 3 – 2 SVERIGE', 256, 28)
+    tv.getContext('2d').drawImage(derbyCanvas(), 0, 0, 512, 288)
     const tex = new THREE.CanvasTexture(tv); tex.colorSpace = THREE.SRGBColorSpace
     barScreen.add(mesh(merge([part(box(.5, 5, .5), 0x2b2b2b, { x: -4.4 }), part(box(.5, 5, .5), 0x2b2b2b, { x: 4.4 }), part(box(13, 7.6, .5), 0x111111, { y: 4.4 })])))
     const face = new THREE.Mesh(new THREE.PlaneGeometry(12.3, 6.9), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .55, roughness: .4 }))
@@ -1308,7 +1396,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   return {
     bar, barScreen,
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
-    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, gupiObj, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
+    risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, gupiObj, gupiLow, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
     sync(S) {
@@ -1328,6 +1416,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       if (!S.animate || !bilWant) setBiltema(bilWant)
       benkkuObj.visible = !!S.benkku; statue.set(S.benkku === 'down', false)
       gupiObj.visible = !!S.gupi; gupi.mast.visible = S.gupi === 'mast'
+      // (the hut down the hill goes under with Hammars: flood.js hides it once it has)
+      if (!S.flood) gupiLow.visible = !!S.gupi
       salmon.on = !!S.lax && !S.damm
       damm.visible = !!S.damm
       schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
