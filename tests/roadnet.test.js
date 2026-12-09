@@ -5,7 +5,7 @@ import { MAIN, buildLand } from '../src/world/land.js'
 import { LOVISA } from '../src/data-lovisa.js'
 import {
   TYPES, cloneNet, streets, streetNet, applyAction, replay, readActions, planRoad, snapAt, segsAt, degree, keptStreets,
-  setRoadActions, RoadError, lenOf,
+  setRoadActions, RoadError, lenOf, bulldoze,
 } from '../src/world/roadgraph.js'
 import { nodeShape, segShape, shapesOf } from '../src/world/roadgeom.js'
 import { roadEnv, snapPoint } from '../src/world/roadtool.js'
@@ -114,7 +114,16 @@ describe('building', () => {
     expect(j).toBeDefined()
     const sh = nodeShape(N, j)
     expect(sh.outline.length).toBeGreaterThan(8)
-    expect(Object.values(sh.trims).every(t => t > 0)).toBe(true)
+    // one road runs through (two segments of one street, untrimmed), the other's two arms are trimmed back to its
+    // edges and join it in rounded corners, its edge lines open across each arm's mouth
+    const segs = segsAt(N, j), thru = segs.filter(s => sh.trims[s.id] === 0), arms = segs.filter(s => sh.trims[s.id] > 0)
+    expect(thru.length).toBe(2)
+    expect(thru[0].street).toBe(thru[1].street)
+    expect(arms.length).toBe(2)
+    expect(arms.every(s => sh.trims[s.id] >= TYPES.vag.w / 2)).toBe(true)
+    expect(sh.fills.length).toBe(2)
+    expect(sh.corners.length).toBe(4)
+    expect(sh.gaps.length).toBe(4)
   })
   test('a road over the motorway goes over it on a bridge, with no junction', () => {
     const N = fresh(), e = Object.values(N.segs).find(s => s.street === 'e18' && lenOf(s.pts) > 200)
@@ -130,6 +139,40 @@ describe('building', () => {
     expect(c.nodes.every(nid => segsAt(N, nid).every(s => s.street !== 'e18'))).toBe(true)
     const mid = c.segs.flatMap(id => N.segs[id].pts).reduce((m, p) => Math.hypot(p[0] - P[i][0], p[1] - P[i][1]) < Math.hypot(m[0] - P[i][0], m[1] - P[i][1]) ? p : m)
     expect(mid[2]).toBeGreaterThan(P[i][2] + 5)
+  })
+  test('a ramp joins the motorway beside it, an exit or an entrance by the traffic on that side', () => {
+    const e = Object.values(L.net.N.segs).find(s => s.street === 'e18' && lenOf(s.pts) > 150), P = e.pts, i = Math.floor(P.length * .3)
+    const p = P[i], q = P[i + 2], dd = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / dd, (q[1] - p[1]) / dd], n = [-d[1], d[0]]
+    const free = { ...env, blocked: null, rail: null }
+    // (right-hand traffic: on the motorway's right of d it goes along d)
+    for (const [along, side, exit] of [[1, 1, true], [-1, 1, false], [-1, -1, true], [1, -1, false]]) {
+      const N = fresh(), far = [p[0] + d[0] * 70 * along + n[0] * 28 * side, p[1] + d[1] * 70 * along + n[1] * 28 * side]
+      // (drawn either way round: from the motorway out, or from the far end in)
+      const act = exit ? { op: 'build', type: 'ramp', a: [p[0], p[1]], b: far } : { op: 'build', type: 'ramp', a: far, b: [p[0], p[1]] }
+      const r = applyAction(N, act, free), s = N.segs[r.segs[0]], m = N.nodes[s.a]
+      expect(N.segs[e.id]).toBeDefined() // the motorway left whole: no junction on it
+      expect(m.kind).toBe('merge')
+      expect(s.dir).toBe(exit ? 1 : -1)
+      // the lane beside the motorway, level with it: its tip at the motorway's edge, its rows widening out of it
+      const lane = s.pts.filter(pt => pt[3])
+      expect(lane.length).toBeGreaterThan(10)
+      // (how far out from the motorway's middle line)
+      const off = pt => Math.min(...P.map(c => Math.hypot(pt[0] - c[0], pt[1] - c[1])))
+      expect(off(lane[0])).toBeLessThan(TYPES.motorvag.w / 2)
+      expect(off(lane[lane.length - 1])).toBeGreaterThan(TYPES.motorvag.w / 2 + 1)
+      expect(Math.abs(lane[3][2] - P[i][2])).toBeLessThan(.6)
+      const w0 = Math.hypot(lane[0][3][0][0] - lane[0][3][1][0], lane[0][3][0][1] - lane[0][3][1][1]), w1 = Math.hypot(lane[lane.length - 1][3][0][0] - lane[lane.length - 1][3][1][0], lane[lane.length - 1][3][0][1] - lane[lane.length - 1][3][1][1])
+      expect(w0).toBeLessThan(.5)
+      expect(Math.abs(w1 - TYPES.ramp.w)).toBeLessThan(.1)
+      // the motorway's edge line dashed beside it; bulldozed, the ramp takes its markings with it
+      expect(N.marks.filter(k => k.by === r.street).map(k => k.what).sort()).toEqual(['dash', 'edge'])
+      bulldoze(N, r.segs[0])
+      expect(N.marks.some(k => k.by === r.street)).toBe(false)
+    }
+    // straight out from the motorway, or a plain road onto it: no
+    const N = fresh(), out = [p[0] + n[0] * 60, p[1] + n[1] * 60]
+    expect(planRoad(N, 'ramp', snapAt(N, [p[0], p[1]]), snapAt(N, out), null, free).error).toMatch(/snett/)
+    expect(planRoad(N, 'vag', snapAt(N, [p[0], p[1]]), snapAt(N, [p[0] + d[0] * 60 + n[0] * 30, p[1] + d[1] * 60 + n[1] * 30]), null, free).error).toBe('Bara en ramp kan ansluta till motorvägen.')
   })
   test('what can\'t be built says why', () => {
     const N = fresh()

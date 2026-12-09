@@ -146,7 +146,8 @@ function roadTexture(kind, plain = false) {
     g.fillStyle = '#c9cdcf'; g.fillRect(W * .495, 0, W * .01, H)
   }
   const t = new THREE.CanvasTexture(cv)
-  t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  // (repeating both ways: a junction's asphalt is laid by its x and z, far past one road's width)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
 }
 // a gravel road: packed gravel, loose stones, two worn wheel tracks and muddy potholes
@@ -184,8 +185,8 @@ function mats() {
   MATS = {
     surface: { vag: asphalt('road'), ramp: asphalt('road'), gata: asphalt('gata'), motorvag: asphalt('e18') },
     gravel: clear(new THREE.MeshStandardMaterial({ map: gravelTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
-    // a junction's own asphalt: under the roads that meet there
-    node: clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
+    // a junction's own asphalt, the road through it's (plain: no lines), under the roads that meet there
+    node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, clear(new THREE.MeshStandardMaterial({ map: roadTexture(k, true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))])),
     ringTop: clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     lip: lip(0x585a5c), lipE18: lip(0x4d5054), lipGravel: lip(0x8a7a5c),
     white: paint(0xefefe6), yellow: paint(0xe9c444),
@@ -422,6 +423,20 @@ export function createRoadLayer(L, parent) {
       edge[side] = without(edge[side], a, c)
       if (b.what === 'dash') dashed[side].push(...dashes(a, c, 1.5, 1.5))
     }
+    // and open where another road joins this one at a junction it runs through (roadgeom.js: the node's gaps)
+    const open = { [-1]: [], 1: [] }
+    for (const nid of [seg.a, seg.b]) for (const gp of L.net.shapes[nid]?.gaps ?? []) {
+      if (gp.seg !== sid) continue
+      const A = sOf(gp.a), B = sOf(gp.b)
+      if (A.d > h + 2 && B.d > h + 2) continue
+      const k = S.reduce((bi, p, i) => Math.hypot(p.x - gp.ref[0], p.z - gp.ref[1]) < Math.hypot(S[bi].x - gp.ref[0], S[bi].z - gp.ref[1]) ? i : bi, 0)
+      const side = (gp.ref[0] - S[k].x) * S[k].rx + (gp.ref[1] - S[k].z) * S[k].rz > 0 ? 1 : -1
+      const a = Math.max(0, Math.min(A.s, B.s) - .2), c = Math.min(len, Math.max(A.s, B.s) + .2)
+      if (c - a < .1) continue
+      edge[side] = without(edge[side], a, c)
+      open[side].push([a, c])
+    }
+    const isOpen = (sg, s) => open[sg].some(([a, c]) => s > a && s < c)
     // a skirt down each edge, the asphalt's colour, into the ground (only down to a bridge deck's underside on a bridge;
     // none where the edge is open onto other asphalt, a merge lane's inner edge, and it lies on the ground)
     for (const side of [0, 1]) {
@@ -449,21 +464,25 @@ export function createRoadLayer(L, parent) {
       // pavements each side (PAVE wide), the carriageway's edge lines, two lanes each way and a double yellow middle
       const PAVE = 1.1, cw = h - PAVE
       for (const sg of [-1, 1]) {
-        white.along(S, rows, sg, PAVE + .25, .16, [[0, len]])
+        white.along(S, rows, sg, PAVE + .25, .16, edge[sg])
         white.along(S, rows, sg, PAVE + cw / 2, .14, dashes(0, len, 3, 3))
         yellow.along(S, rows, sg, h - .16, .12, [[0, len]])
       }
       for (const sg of [-1, 1]) {
         const o0 = sg * h, o1 = sg * (h - PAVE)
-        const kerb = new THREE.Mesh(extrude(S, sg > 0 ? [[o1, 0], [o1, .16], [o0, .16], [o0, 0]] : [[o0, 0], [o0, .16], [o1, .16], [o1, 0]], 10), M.kerb)
-        kerb.receiveShadow = kerb.castShadow = true
-        g.add(kerb)
+        // (in runs: none across the mouth of a road that joins it)
+        for (const [k, j] of runsOf(0, S.length, k => !isOpen(sg, S[k].s))) {
+          if (j - k < 2) continue
+          const kerb = new THREE.Mesh(extrude(S.slice(k, j), sg > 0 ? [[o1, 0], [o1, .16], [o0, .16], [o0, 0]] : [[o0, 0], [o0, .16], [o1, .16], [o1, 0]], 10), M.kerb)
+          kerb.receiveShadow = kerb.castShadow = true
+          g.add(kerb)
+        }
       }
       // street lamps along the pavements, every 18 units, the two sides in turn
       const poles = [], heads = []
       for (let s = 6, k = 0; s < len - 3; s += 9, k++) {
         const i = S.findIndex(p => p.s >= s), p = S[Math.max(0, i)], sg = k % 2 ? 1 : -1, o = sg * (h - .45)
-        if (!p || p.y - L.height(p.x, p.z) > 1.4) continue
+        if (!p || p.y - L.height(p.x, p.z) > 1.4 || open[sg].some(([a, c]) => s > a - 2 && s < c + 2)) continue
         const x = p.x + p.rx * o, z = p.z + p.rz * o
         poles.push({ x, y: p.y + 2.4, z, sx: .14, sy: 4.8, sz: .14 })
         heads.push({ x: x - p.rx * sg * .9, y: p.y + 4.8, z: z - p.rz * sg * .9, sx: .5, sy: .18, sz: .5 })
@@ -509,22 +528,26 @@ export function createRoadLayer(L, parent) {
     if (!nd || !sh) return g
     if (nd.kind === 'ring') drawRing(nd, g)
     else if (nd.kind === 'turn') drawTurn(nd, g)
-    else if (sh.outline) {
+    else if (sh.fills?.length) {
       const segs = segsAt(N(), nid), gravel = segs.every(s => s.type === 'grus')
-      // the asphalt: a fan from the middle round the outline, every triangle facing up
-      const O = sh.outline, pos = [nd.x, sh.y - .02, nd.z], uv = [nd.x / 5, nd.z / 24], idx = []
-      for (const [x, z, y] of O) { pos.push(x, y - .02, z); uv.push(x / 5, z / 24) }
-      for (let i = 0; i < O.length; i++) {
-        const a = 1 + i, b = 1 + (i + 1) % O.length, [ax, az] = O[i], [bx, bz] = O[(i + 1) % O.length]
-        // (facing up: anticlockwise seen from above, with z down the screen that is a negative cross product)
-        idx.push(...((ax - nd.x) * (bz - nd.z) - (az - nd.z) * (bx - nd.x) > 0 ? [0, b, a] : [0, a, b]))
+      // the asphalt: each fill a fan from its middle round its edge, every triangle facing up
+      const pos = [], uv = [], idx = []
+      for (const { c, pts } of sh.fills) {
+        const o = pos.length / 3
+        for (const [x, z, y] of [c, ...pts]) { pos.push(x, y - .02, z); uv.push(x / 5, z / 24) }
+        for (let i = 0; i < pts.length; i++) {
+          const a = o + 1 + i, b = o + 1 + (i + 1) % pts.length, [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length]
+          // (facing up: anticlockwise seen from above, with z down the screen that is a negative cross product)
+          idx.push(...((ax - c[0]) * (bz - c[1]) - (az - c[1]) * (bx - c[0]) > 0 ? [o, b, a] : [o, a, b]))
+        }
       }
+      const widest = segs.reduce((w, s) => TYPES[s.type].w > TYPES[w.type].w ? s : w, segs[0]), nk = widest.type === 'gata' ? 'gata' : widest.type === 'motorvag' ? 'e18' : 'road'
       const geo = new THREE.BufferGeometry()
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
       geo.setIndex(idx)
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
-      const m = new THREE.Mesh(geo, gravel ? M.gravel : M.node); m.receiveShadow = true
+      const m = new THREE.Mesh(geo, gravel ? M.gravel : M.node[nk]); m.receiveShadow = true
       g.add(m)
       // the edge lines round its corners, and the asphalt's lip down into the ground round them
       const white = painter(M.white), lp = [], li = []
@@ -532,8 +555,14 @@ export function createRoadLayer(L, parent) {
         const types = [c.from, c.to].map(id => N().segs[id]?.type)
         const inset = types.includes('motorvag') ? .44 : types.includes('gata') ? 1.35 : .3
         if (!types.includes('grus')) {
-          // in from the edge towards the middle
-          const P = c.pts.map(([x, z, y]) => { const dx = nd.x - x, dz = nd.z - z, d = Math.hypot(dx, dz) || 1; return [x + dx / d * inset, z + dz / d * inset, y] })
+          // in from the edge, onto the asphalt (the side of the curve its fill's middle is on)
+          const fc = sh.fills.find(f => f.pts.includes(c.pts[1]))?.c ?? [nd.x, nd.z]
+          const P = c.pts.map(([x, z, y], k) => {
+            const a = c.pts[Math.max(0, k - 1)], b = c.pts[Math.min(c.pts.length - 1, k + 1)], t = [b[0] - a[0], b[1] - a[1]], tl = Math.hypot(...t) || 1
+            let n = [-t[1] / tl, t[0] / tl]
+            if ((fc[0] - x) * n[0] + (fc[1] - z) * n[1] < 0) n = [-n[0], -n[1]]
+            return [x + n[0] * inset, z + n[1] * inset, y]
+          })
           white.through(P, .16)
         }
         const o = lp.length / 3

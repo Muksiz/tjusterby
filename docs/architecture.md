@@ -293,8 +293,14 @@ over the motorway on a bridge (or a motorway over a road), and gives the new roa
 smoothed, bridges over water and over what it crosses, eased into the nodes at its ends). `upgrade` and `bulldoze` refuse
 the kept streets (`keptStreets`: `ROUTE_ROADS`, parks, stops, the interchange, roundabouts, turnarounds, `roadOver`, loops)
 what they can't have. An action that no longer fits when replayed is skipped (`replay`).
-Shapes (`roadgeom.js`): `nodeShape` trims each segment back from its node so the roads' edges meet in rounded corners
-(`trims`, `rows`, the `outline` round the junction, its `corners`), `segShape` gives a segment's rows from node to node.
+Shapes (`roadgeom.js`): `nodeShape` picks the road through a node (the two segments of one width nearest in line): they
+meet untrimmed in one mitred row, so the road and its lines run on through it (two alone make a bend), and every other
+segment is an arm, trimmed back to that road's edge and joined to it in two rounded corners (`fills`: the arm's mouth,
+`corners`, and `gaps`, where the through road's edge lines and kerbs open). A node with no road through it is trimmed
+all round with the asphalt in the middle. `segShape` gives a segment's rows from node to node. A ramp built onto the
+motorway (`rampMerge` in roadgraph.js) does not split it: it ends in a `merge` node beside it, its first points a
+merge lane with rows of their own (widening out of the motorway's edge), its `dir` an exit or an entrance by the
+right-hand traffic on that side, and `N.marks` dash the motorway's edge line beside it.
 `roadmesh.js` (`createRoadLayer`) draws each segment (its type's surface, lines, skirts, bridges, kerbs and lamps, guard
 rails, ramp arrows, the gravel's humps and stones) and each node (a junction's asphalt and corner lines, a roundabout, a
 turning circle) as groups of their own; `update(change)` redraws what an action touched. `infra.js` holds the layer

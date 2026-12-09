@@ -6,10 +6,17 @@
 // alone at a node meet in one shared row, square to the way through; a dead end just stops; a roundabout's ring and a
 // turning circle cover the end of the roads that come into them.
 //
+// Where two segments of the same width run on through a junction in line (a T, or a crossroads), they are one road
+// through it, untrimmed, its markings carried on, and each other road (an arm) is trimmed back to that road's edge and
+// joins it in two rounded corners: the asphalt of the node is only the arm's mouth. Two segments alone at a node bend
+// in one mitred row.
+//
 // nodeShape(N, nid): { trims: { [segment id]: how far from the node it is trimmed }, rows: { [segment id]: its end row
-// there [left, right] (left and right of the way out of the node), each [x, z, y] }, outline: the node's asphalt as a
-// ring of points [x, z, y] round it (none where there is none), corners: the rounded corners' curves (where the edge
-// lines go), y: its middle's height }
+// there [left, right] (left and right of the way out of the node), each [x, z, y] }, fills: the node's asphalt, pieces
+// { c: [x, z, y], pts: [[x, z, y], ...] } each a fan from c round pts (none where there is none), outline: all of
+// them as one ring (or null), corners: the rounded corners' curves { from, to, pts } (where the edge lines go), gaps:
+// where a road through it is open to an arm { seg, a, b, ref } (its edge line broken from a to b on ref's side),
+// y: its middle's height }
 // segShape(N, sid, shapes): the segment's samples { x, z, y, rx, rz, s } from one trim to the other, each with its
 // row of edges, the end rows the nodes' own.
 import { clamp, lerp } from './geo.js'
@@ -44,7 +51,7 @@ function around(N, nid) {
 }
 
 export function nodeShape(N, nid) {
-  const nd = N.nodes[nid], list = around(N, nid), out = { trims: {}, rows: {}, outline: null, corners: [], y: nd.y, kind: nd.kind }
+  const nd = N.nodes[nid], list = around(N, nid), out = { trims: {}, rows: {}, outline: null, fills: [], corners: [], gaps: [], y: nd.y, kind: nd.kind }
   for (const o of list) out.trims[o.seg.id] = 0
   const k = list.length
   // a dead end, a roundabout, a turning circle, a merge lane's end or the way off the board: nothing to trim
@@ -52,18 +59,16 @@ export function nodeShape(N, nid) {
     for (const o of list) out.rows[o.seg.id] = rowAt(o.seg, nid, 0)
     return out
   }
-  // two of the same width nearly in line: one shared row, square to the way through, no asphalt of the node's own
-  if (k === 2) {
-    const [p, q] = list, ang = Math.acos(clamp(-(p.d[0] * q.d[0] + p.d[1] * q.d[1]), -1, 1))
-    if (ang < .5 && Math.abs(p.h - q.h) < .01) {
-      const t = unit(q.d[0] - p.d[0], q.d[1] - p.d[1]) // the way through, from p's side to q's
-      for (const o of [p, q]) {
-        const dd = o === q ? t : [-t[0], -t[1]], n = right(dd), h = o.h, c = [nd.x, nd.z]
-        out.rows[o.seg.id] = [[c[0] - n[0] * h, c[1] - n[1] * h, nd.y], [c[0] + n[0] * h, c[1] + n[1] * h, nd.y]]
-      }
-      return out
-    }
+  // the road through: the two of the same width nearest in line (a bend of up to 63° when they are alone)
+  let thru = null
+  for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) {
+    const p = list[i], q = list[j], ang = Math.acos(clamp(-(p.d[0] * q.d[0] + p.d[1] * q.d[1]), -1, 1))
+    if (Math.abs(p.h - q.h) > .01 || ang > (k === 2 ? 1.1 : .5)) continue
+    // (of two nearly as straight: the wider, then the one that was there first, the map's own)
+    const rank = p.h * 10 + (p.seg.base && q.seg.base ? 1 : 0)
+    if (!thru || (Math.abs(ang - thru.ang) < .05 ? rank > thru.rank : ang < thru.ang)) thru = { p, q, ang, rank }
   }
+  if (thru) return throughShape(out, nd, list, thru)
   // each pair of neighbours round the node (i, then j anticlockwise): where i's edge on j's side meets j's edge on i's
   // side; each segment is trimmed back to beyond the farther of its two corners, and a little more for the curve
   const C = [nd.x, nd.z]
@@ -114,6 +119,61 @@ export function nodeShape(N, nid) {
   })
   out.outline = ring
   out.corners = corners
+  out.fills = [{ c: [nd.x, nd.z, nd.y], pts: ring }]
+  return out
+}
+
+// A node with a road through it (thru: { p, q, ang }): p and q meet in one row at the middle, mitred where they bend,
+// and every other segment is an arm, trimmed to where its edges meet the through road's edge, with a rounded corner each
+// side and its mouth the node's asphalt
+function throughShape(out, nd, list, { p, q, ang }) {
+  const C = [nd.x, nd.z], t = unit(q.d[0] - p.d[0], q.d[1] - p.d[1]), h = p.h, m = h / Math.cos(ang / 2)
+  for (const o of [p, q]) {
+    const n = right(o === q ? t : [-t[0], -t[1]])
+    out.rows[o.seg.id] = [[C[0] - n[0] * m, C[1] - n[1] * m, nd.y], [C[0] + n[0] * m, C[1] + n[1] * m, nd.y]]
+  }
+  const arms = list.filter(o => o !== p && o !== q)
+  if (!arms.length) return out
+  const nT = right(t), ring = []
+  for (const o of arms) {
+    // the through road's edge on the arm's side: E + t * v
+    const side = Math.sign(o.d[0] * nT[0] + o.d[1] * nT[1]) || 1, nS = [nT[0] * side, nT[1] * side]
+    const E = [C[0] + nS[0] * h, C[1] + nS[1] * h]
+    // the arm's two edges (sg -1 its left, 1 its right of the way out), where they meet that edge
+    const r = right(o.d), hits = [-1, 1].map(sg => {
+      const A = [C[0] + r[0] * o.h * sg, C[1] + r[1] * o.h * sg], mm = meet(A, o.d, E, t)
+      return { sg, A, u: mm ? mm[0] : 0, v: mm ? mm[1] : 0 }
+    })
+    const fi = FILLET * (1 + .15 * Math.max(o.h, h) / 2.5)
+    const trim = Math.min(Math.max(0, ...hits.map(x => x.u)) + fi, MAX_TRIM, Math.max(.5, lenOf(o.seg.pts) / 2 - .5))
+    out.trims[o.seg.id] = trim
+    const row = out.rows[o.seg.id] = rowAt(o.seg, nd.id, trim)
+    // each corner: from the through road's edge, fi beyond where the arm's edge meets it (away from the arm), round to
+    // the arm's edge at its trim; its control point where the two edges meet
+    const vs = hits.map(x => x.v), away = x => x.v >= Math.max(...vs) ? 1 : -1
+    const corner = x => {
+      const K = [E[0] + t[0] * x.v, E[1] + t[1] * x.v], a = away(x), P = [K[0] + t[0] * fi * a, K[1] + t[1] * fi * a, nd.y]
+      const Q = row[x.sg < 0 ? 0 : 1], pts = [P]
+      for (let s = 1; s < 10; s++) {
+        const f = s / 10, g = 1 - f
+        pts.push([g * g * P[0] + 2 * g * f * K[0] + f * f * Q[0], g * g * P[1] + 2 * g * f * K[1] + f * f * Q[1], lerp(P[2], Q[2], f)])
+      }
+      pts.push(Q)
+      return pts
+    }
+    const [cl, cr] = [corner(hits[0]), corner(hits[1])]
+    // (left corner: from the through road to the arm; right: from the arm back to the through road)
+    // (t points from p's side to q's: a corner starting along +t is on q)
+    const thruOn = x => x.v + fi * away(x) > 0 ? q.seg.id : p.seg.id
+    out.corners.push({ from: thruOn(hits[0]), to: o.seg.id, pts: cl }, { from: o.seg.id, to: thruOn(hits[1]), pts: [...cr].reverse() })
+    const a = cl[0], b = cr[0], c = [(a[0] + b[0]) / 2 - nS[0] * .6, (a[1] + b[1]) / 2 - nS[1] * .6, nd.y]
+    const pts = [...cl, ...[...cr].reverse()]
+    out.fills.push({ c, pts })
+    ring.push(...pts)
+    // the through road's edge line is open across the mouth (on both its segments: each keeps its own part)
+    for (const sid of [p.seg.id, q.seg.id]) out.gaps.push({ seg: sid, a: [a[0], a[1]], b: [b[0], b[1]], ref: [C[0] + nS[0] * (h + 3), C[1] + nS[1] * (h + 3)], arm: o.seg.id })
+  }
+  out.outline = ring
   return out
 }
 
@@ -159,7 +219,12 @@ export function segShape(N, sid, shapes) {
   const fine = [pts[0]]
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i], n = Math.ceil(dist(a, b) / STEP)
-    for (let k = 1; k < n; k++) fine.push([lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n), lerp(a[2], b[2], k / n)])
+    for (let k = 1; k < n; k++) {
+      const f = k / n, q = [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)]
+      // (between two points of a merge lane, its rows too: a row of its own on every sample, or the edges zigzag)
+      if (a[3] && b[3]) q.push([0, 1].map(e => [0, 1, 2].map(c => lerp(a[3][e][c], b[3][e][c], f))))
+      fine.push(q)
+    }
     fine.push(b)
   }
   const h = half(seg), S = []
@@ -177,14 +242,26 @@ export function segShape(N, sid, shapes) {
   // (from a, the way out of a is the segment's own way: left and right as they are)
   if (ra && !P[0][3]) S[0].row = keep(ra)
   if (rb && !P[P.length - 1][3]) S[S.length - 1].row = flip(rb)
+  // (a mitred end row reaches further along on its outer side: the samples it reaches past are left out, or the edge
+  // folds back on itself)
+  const prune = (from, step) => {
+    const e = S[from], k = from + step * 2
+    if (!S[k]) return
+    const d = unit(S[k].x - e.x, S[k].z - e.z), reach = Math.max(...e.row.map(q => (q[0] - e.x) * d[0] + (q[2] - e.z) * d[1]))
+    while (S.length > 3) {
+      const i = from === 0 ? 1 : S.length - 2, p = S[i]
+      if ((p.x - e.x) * d[0] + (p.z - e.z) * d[1] > reach + .3) break
+      S.splice(i, 1)
+      if (from) from = S.length - 1
+    }
+  }
+  prune(0, 1); prune(S.length - 1, -1)
   return { seg, S, s0, s1, len: S[S.length - 1].s }
 }
 
 // the asphalt of a node as triangles: a fan from its middle round its outline ([[x, z, y] x 3], ...)
-export function nodeTriangles(shape, nd) {
-  const O = shape.outline
-  if (!O || O.length < 3) return []
-  const c = [nd.x, nd.z, shape.y], out = []
-  for (let i = 0; i < O.length; i++) out.push([c, O[i], O[(i + 1) % O.length]])
+export function nodeTriangles(shape) {
+  const out = []
+  for (const { c, pts } of shape.fills ?? []) for (let i = 0; i < pts.length; i++) out.push([c, pts[i], pts[(i + 1) % pts.length]])
   return out
 }

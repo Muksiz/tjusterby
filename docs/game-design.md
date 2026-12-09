@@ -174,8 +174,14 @@ made at once, with no reload:
   where the last one ended; right click or Escape stops. A ghost shows the road on the way, red with the reason when it
   can't be built: through the railway, a house or a site, off the board, over open water longer than a short bridge
   (70 units), too sharp a bend for the type, too sharp an angle at a junction, or junctions too close together.
-- Crossing a road makes a junction. A road that crosses the motorway goes over it on a bridge, and a motorway goes over
-  the roads it crosses. Trees in the way are cleared.
+- Crossing a road makes a junction. The road that runs straight through it keeps its lines; the roads that join it meet
+  it in rounded corners. A road that crosses the motorway goes over it on a bridge, and a motorway goes over the roads it
+  crosses. Trees in the way are cleared.
+- **Ramps** are the only roads that meet the motorway, and they meet it beside it, never in a junction: drawn from a
+  point on the motorway at a shallow angle, the ramp widens out of its edge as a lane, runs beside it a little and then
+  curves away. Traffic keeps right, so a ramp that leaves the way the traffic on that side goes is an exit, and one
+  drawn back against it is an entrance (its arrows show which). A ramp straight out from the motorway, or any other road
+  onto it, is refused.
 - **Bygg om** (upgrade): click a segment, or drag over several, to rebuild it as the type chosen.
 - **Riv** (bulldoze): click or drag over segments to remove them; dead ends left with nothing go too.
 - The roads the game's own vehicles use (the trucks, buses, the cruise, the parks, stops, the interchange,

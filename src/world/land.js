@@ -653,8 +653,8 @@ export function buildLand(M = MAIN) {
   Object.assign(net, { N, shapes: shapesOf(N), env: roadEnv, roundabouts: shaped.roundabouts, base: shaped })
   roads = net.roads
   for (const r of roads) stamp(roadF, dense(r.line), 30, r.w / 2)
-  // and the junctions' own asphalt, round its edge (roadgeom.js: the outline round each node)
-  const nodeFans = Object.entries(net.shapes).filter(([, sh]) => sh.outline).map(([nid, sh]) => [[N.nodes[nid].x, N.nodes[nid].z, sh.y], ...sh.outline, sh.outline[0]])
+  // and the junctions' own asphalt, round its edge (roadgeom.js: the fills of each node)
+  const nodeFans = Object.values(net.shapes).flatMap(sh => (sh.fills ?? []).map(f => [f.c, ...f.pts, f.pts[0]]))
   for (const F of nodeFans) stamp(roadF, dense(F.slice(1), 1), 30)
   for (const t of turnarounds) stamp(roadF, [t.at], 30, t.r)
   const roadY = (x, z, id) => id ? net.yOn(id, x, z) : groundY(x, z) + lift(x, z)

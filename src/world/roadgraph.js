@@ -300,6 +300,47 @@ export function streets(N) {
 //   ground(x, z): the height a road on the ground has there; water(x, z): whether there is water there;
 //   rail(x, z): how far the railway is; blocked(x, z, w): why nothing can be built there (a house, a site), or null
 const MAX_WATER = 70, MIN_SEG = 8, MIN_ANGLE = .45, SNAP = .6
+// a ramp's merge lane beside the motorway: how long its taper and the run beside it are, how far out from the
+// motorway's middle its tip lies (as roadnet.js's), and how steeply a ramp may leave the motorway
+const TAPER = 22, ALONG = 10, RAMP_TIP = 4, RAMP_ANGLE = .9
+
+// A ramp that starts or ends on the motorway (sn, on a motorway segment) and leads to far: it never meets the motorway
+// in a junction, it runs beside it as a lane (Cities: Skylines' way). From the point it snapped to, the lane widens out
+// of the motorway's edge over TAPER, runs on beside it for ALONG, and then curves away to far. Which way along the
+// motorway it runs is the way far lies; whether it is an exit or an entrance is the traffic on that side (right-hand
+// traffic): a ramp that leaves the way the traffic beside it goes is an exit, one that comes in from behind it an
+// entrance. { line: from the motorway to far, each lane point with its row [left, right] as a 4th, lane: how many
+// points the lane is, exit, mseg, marks } or { error }
+export function rampMerge(N, sn, far) {
+  const seg = N.segs[sn.seg], M = seg.pts, LM = lenOf(M), s0 = nearestOn(M, sn.at).s
+  const dM = dirAt(M, s0), Q = pointAt(M, s0), n = [-dM[1], dM[0]]
+  const v = unit(far[0] - Q[0], far[1] - Q[1]), sg = Math.sign((far[0] - Q[0]) * n[0] + (far[1] - Q[1]) * n[1]) || 1
+  if (Math.acos(Math.min(1, Math.abs(v[0] * dM[0] + v[1] * dM[1]))) > RAMP_ANGLE) return { error: 'En ramp lämnar motorvägen snett, inte rakt ut: dra den längs med motorvägen.' }
+  const along = Math.sign(v[0] * dM[0] + v[1] * dM[1]) || 1, exit = along === sg
+  const mw = TYPES[seg.type].w / 2, w = TYPES.ramp.w, off = mw + w / 2, run = TAPER + ALONG
+  if (s0 + along * run < 2 || s0 + along * run > LM - 2) return { error: 'För nära motorvägens ände.' }
+  if (dist(Q, far) < run + 12) return { error: 'Rampen är för kort.' }
+  const lane = []
+  for (let t = 0; t <= run + .01; t += 1.5) {
+    const s = s0 + along * t, c = pointAt(M, s), d = dirAt(M, s), r = [-d[1] * sg, d[0] * sg], u = Math.min(1, t / TAPER)
+    const o = lerp(RAMP_TIP, off, smooth(0, .7, u)), at = k => [c[0] + r[0] * k, c[1] + r[1] * k, c[2]]
+    const inner = at(mw), outer = at(lerp(mw, mw + w, smooth(0, .6, u)))
+    // (left and right of the lane's own way, along * d: the outer edge is on its right when sg and along agree)
+    lane.push([...at(o), sg * along > 0 ? [inner, outer] : [outer, inner]])
+  }
+  // then away to far: a curve leaving the lane's end the way it runs
+  const R = lane[lane.length - 1], dR = dirAt(M, s0 + along * run), tR = [dR[0] * along, dR[1] * along], h = dist(R, far) * .45
+  const rest = pathLine([R[0] + tR[0] * 1.5, R[1] + tR[1] * 1.5], far, [R[0] + tR[0] * h, R[1] + tR[1] * h])
+  const line = [...lane, ...rest]
+  // the motorway's edge line dashed beside the lane; the lane's own edge on the motorway's side left off
+  const ref = (k, o) => [lane[k][0] + n[0] * sg * o, lane[k][1] + n[1] * sg * o]
+  const inn = k => { const r = lane[k][3]; return sg * along > 0 ? r[0] : r[1] }
+  const marks = [
+    { street: seg.street, what: 'dash', from: inn(0).slice(0, 2), to: inn(lane.length - 1).slice(0, 2), ref: ref(0, w) },
+    { what: 'edge', from: lane[0].slice(0, 2), to: lane[lane.length - 1].slice(0, 2), ref: inn(0).slice(0, 2) },
+  ]
+  return { line, lane: lane.length, exit, mseg: seg.id, marks, y: Q[2] }
+}
 
 // the line a road takes from a to b: straight, or curved through via (a quadratic Bézier), every 1.5 units
 export function pathLine(a, b, via = null) {
@@ -341,8 +382,19 @@ export function planRoad(N, type, a, b, via, env = {}) {
   const T = TYPES[type]
   if (!T) return { error: 'Okänd vägtyp.' }
   const A = a.node ? [N.nodes[a.node].x, N.nodes[a.node].z] : a.at, B = b.node ? [N.nodes[b.node].x, N.nodes[b.node].z] : b.at
-  const line = pathLine(A, B, via), out = { line, ends: [a, b], cross: [], error: null }
+  let line = pathLine(A, B, via), out = { line, ends: [a, b], cross: [], error: null }
   const err = m => { out.error = m; return out }
+  // a ramp onto the motorway: its line beside it from there (rampMerge), its ends turned so the motorway's is first
+  const onMotorway = sn => sn.seg && TYPES[N.segs[sn.seg]?.type]?.kind === 'e18'
+  if (T.kind === 'ramp' && (onMotorway(a) || onMotorway(b))) {
+    if (onMotorway(a) && onMotorway(b)) return err('En ramp går mellan motorvägen och en annan väg.')
+    const [m, o] = onMotorway(a) ? [a, b] : [b, a], far = o.node ? [N.nodes[o.node].x, N.nodes[o.node].z] : o.at
+    const R = rampMerge(N, m, far)
+    if (R.error) return err(R.error)
+    line = out.line = R.line
+    out.ends = [a, b] = [m, o]
+    out.merge = R
+  }
   const L = lenOf(line)
   if (L < MIN_SEG) return err('Vägen är för kort.')
   if (!onBoard(A, 2) || !onBoard(B, 2)) return err('Vägen går utanför kartan.')
@@ -351,7 +403,7 @@ export function planRoad(N, type, a, b, via, env = {}) {
   // on the board, off the railway, clear of houses; across water only on a short bridge
   // (near an end on the network the road is still on that road's asphalt: a junction by a level crossing is fine)
   let wet = 0, s = 0
-  const onNet = s => (s < T.w + 4 && (a.node || a.seg)) || (L - s < T.w + 4 && (b.node || b.seg))
+  const onNet = s => (s < (out.merge ? TAPER + ALONG : 0) + T.w + 4 && (a.node || a.seg)) || (L - s < T.w + 4 && (b.node || b.seg))
   for (let i = 0; i < line.length; i++) {
     const p = line[i]
     if (i) s += dist(p, line[i - 1])
@@ -359,6 +411,8 @@ export function planRoad(N, type, a, b, via, env = {}) {
     if (env.rail && env.rail(p[0], p[1]) < 2.5 + T.w / 2 && !onNet(s)) return err('Järnvägen är i vägen.')
     if (env.water?.(p[0], p[1]) && i) wet += dist(p, line[i - 1])
     if (env.blocked) { const why = env.blocked(p[0], p[1], T.w); if (why) return err(why) }
+    // (a merge lane clear of other ramps beside the motorway)
+    if (out.merge && i < out.merge.lane && i > 4) { const o = segNear(N, p, T.w * .9); if (o && o.seg.id !== out.merge.mseg) return err('En annan väg är i vägen.') }
   }
   if (wet > MAX_WATER) return err('För långt över vatten för en bro.')
   // the network it meets: where it crosses a segment (not one it starts or ends on), and the angles at its ends
@@ -393,6 +447,11 @@ export function planRoad(N, type, a, b, via, env = {}) {
   for (let i = 1; i < stops.length; i++) if (stops[i] - stops[i - 1] < MIN_SEG) return err('För korta bitar mellan korsningarna.')
   // the angles where it meets a node or a segment
   for (const [end, sn] of [[0, a], [1, b]]) {
+    if (end === 0 && out.merge) continue
+    // the motorway meets only ramps (beside it) and other motorways
+    const meets = sn.node ? segsAt(N, sn.node).map(s => TYPES[s.type].kind) : sn.seg ? [TYPES[N.segs[sn.seg].type].kind] : []
+    if (T.kind !== 'e18' && meets.includes('e18')) return err(T.kind === 'ramp' ? 'Dra rampen från en punkt längs med motorvägen.' : 'Bara en ramp kan ansluta till motorvägen.')
+    if (T.kind === 'e18' && meets.some(k => k !== 'e18')) return err('En motorväg kan bara fortsätta i en annan motorväg.')
     const out0 = end ? leaving([...line].reverse()) : leaving(line)
     const others = sn.node ? segsAt(N, sn.node).map(s => leaving(fromNode(s, sn.node))) : sn.seg ? (() => { const seg = N.segs[sn.seg], s = nearestOn(seg.pts, sn.at).s, d = dirAt(seg.pts, s); return [d, [-d[0], -d[1]]] })() : []
     if (others.some(d => angle(d, out0) < MIN_ANGLE)) return err('Vägarna möts i för spetsig vinkel.')
@@ -452,6 +511,7 @@ export function heightsOf(line, env, y0, y1, over = []) {
 export function buildRoad(N, type, a, b, via = null, env = {}, street = null) {
   const P = planRoad(N, type, a, b, via, env)
   if (P.error) fail(P.error)
+  const MG = P.merge
   const removed = [], touched = new Set()
   // (the roads it goes over on a bridge: where, and how high they are there)
   const over = P.cross.filter(c => c.over).map(c => [c.sNew, pointAt(N.segs[c.seg].pts, c.s)[2]])
@@ -470,6 +530,8 @@ export function buildRoad(N, type, a, b, via = null, env = {}, street = null) {
   // the two ends: a node, a segment split there, or a new dead end
   const L = lenOf(P.line)
   const endAt = (sn, s) => {
+    // (a ramp's end beside the motorway: a merge node of its own, the motorway left whole)
+    if (MG && s === 0) return { pending: [P.line[0][0], P.line[0][1]], y: MG.y }
     if (sn.node) { touched.add(sn.node); return N.nodes[sn.node] }
     if (sn.seg) {
       const hit = segNear(N, sn.at, .5)
@@ -484,9 +546,19 @@ export function buildRoad(N, type, a, b, via = null, env = {}, street = null) {
   }
   let A = endAt(P.ends[0], 0), B = endAt(P.ends[1], L)
   // heights: the ends' nodes', bridges over what it crosses on the way
-  const ys = heightsOf(P.line, env, A.pending ? null : A.y, B.pending ? null : B.y, over)
+  const ys = heightsOf(P.line, env, A.pending ? A.y ?? null : A.y, B.pending ? null : B.y, over)
   const line = P.line.map((p, i) => [p[0], p[1], ys[i]])
-  if (A.pending) A = addNode(N, A.pending[0], A.pending[1], line[0][2])
+  if (MG) {
+    // the lane level with the motorway beside it, the ramp eased away from it over 14 units
+    const sl = [0]
+    for (let i = 1; i < line.length; i++) sl.push(sl[i - 1] + dist(line[i], line[i - 1]))
+    const k = MG.lane - 1, yEnd = P.line[k][2]
+    line.forEach((p, i) => {
+      if (i <= k) { p[2] = P.line[i][2]; p.push(P.line[i][3].map(q => [q[0], q[1], p[2]])) }
+      else p[2] = lerp(p[2], yEnd, 1 - smooth(0, 14, sl[i] - sl[k]))
+    })
+  }
+  if (A.pending) A = addNode(N, A.pending[0], A.pending[1], line[0][2], MG ? { kind: 'merge' } : {})
   if (B.pending) B = addNode(N, B.pending[0], B.pending[1], line[line.length - 1][2])
   touched.add(A.id); touched.add(B.id)
   // the junctions on the way at the new road's height there (the crossed road meets it level)
@@ -504,9 +576,11 @@ export function buildRoad(N, type, a, b, via = null, env = {}, street = null) {
     const s0 = cuts[i - 1].s, s1 = cuts[i].s
     const pts = line.filter((p, k) => { const sk = nearestOn(line, p).s; return sk > s0 + .4 && sk < s1 - .4 }).map(p => [...p])
     const na = cuts[i - 1].node, nb = cuts[i].node
-    pts.unshift([na.x, na.z, na.y]); pts.push([nb.x, nb.z, nb.y])
-    segs.push(addSeg(N, type, na.id, nb.id, pts, { street }).id)
+    pts.unshift(MG && i === 1 ? [...line[0]] : [na.x, na.z, na.y]); pts.push([nb.x, nb.z, nb.y])
+    // (a ramp's way: 1 along its points, -1 against them; from the motorway, an exit runs along them)
+    segs.push(addSeg(N, type, na.id, nb.id, pts, { street, ...(MG && { dir: MG.exit ? 1 : -1 }) }).id)
   }
+  if (MG) (N.marks ??= []).push(...MG.marks.map(m => ({ ...m, street: m.street ?? street, by: street })))
   return { segs, nodes: [...touched], removed, street }
 }
 // the points of segment seg near node nd eased to height y over 14 units
@@ -522,7 +596,10 @@ export function bulldoze(N, sid) {
   const seg = N.segs[sid]
   if (!seg) fail('Den vägen finns inte.')
   if (seg.keep) fail('Den vägen behövs: bilarna, bussarna och lastbilarna kör på den. Du kan bygga om den, men inte riva den.')
+  if (TYPES[seg.type].kind === 'e18' && Object.values(N.nodes).some(n => n.kind === 'merge' && nearestOn(seg.pts, [n.x, n.z]).d < TYPES[seg.type].w)) fail('En ramp ansluter här. Riv rampen först.')
   delete N.segs[sid]
+  // (a ramp gone from beside the motorway: its markings with it)
+  if (N.marks && seg.type === 'ramp' && [seg.a, seg.b].some(nid => N.nodes[nid]?.kind === 'merge')) N.marks = N.marks.filter(m => m.by !== seg.street)
   const nodes = []
   for (const nid of [seg.a, seg.b]) {
     if (!N.nodes[nid]) continue
