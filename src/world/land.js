@@ -328,7 +328,7 @@ const G = 4, X0 = BOARD.x0 - 16, Z0 = BOARD.z0 - 16
 // the natural ground over the next ROAD_EASE units (height(); infra.js tucks a lip under each edge, down into it)
 export const ROAD_UP = .14, ROAD_UNDER = .1, ROAD_MARGIN = 2, ROAD_EASE = 7
 // a road into a car park: how far on past its edge it runs, and how far under its top it ends
-const LOT_IN = 1.2, LOT_UNDER = .1
+const LOT_IN = 1.2, LOT_UNDER = 0
 const GX = Math.ceil((BOARD.x1 - BOARD.x0 + 32) / G) + 1, GZ = Math.ceil((BOARD.z1 - BOARD.z0 + 32) / G) + 1
 
 function field(init) { return new Float32Array(GX * GZ).fill(init) }

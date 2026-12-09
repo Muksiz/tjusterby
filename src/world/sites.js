@@ -5,7 +5,7 @@ import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { derbyCanvas } from './badges.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS, lotMesh } from './kit.js'
-import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt } from './land.js'
+import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt, ROAD_UP } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
@@ -537,9 +537,9 @@ function biltema() {
   lot.userData.noSnow = true
   g.add(lotMesh(merge([
     // reaching east past the shed for the last bays
-    part(box(33.2, .2, 32), 0x55595c, { x: 1.6, z: 4 }),
+    part(box(33.2, .2, 32), 0x55595c, { x: 1.6, y: ROAD_UP - .2, z: 4 }),
     // ten bays (infra.routes.coffee), and the lane in front of them, which Biltema's road (r13) comes up into from the east
-    ...Array.from({ length: 11 }, (_, k) => part(box(.2, .06, 9), 0xe8e6df, { x: -14.2 + k * 3.2, y: .2, z: 5.5 })),
+    ...Array.from({ length: 11 }, (_, k) => part(box(.2, .06, 9), 0xe8e6df, { x: -14.2 + k * 3.2, y: ROAD_UP - .03, z: 5.5 })),
   ]), lot, { shadow: false }))
   const shed = new THREE.Group()
   shed.add(mesh(merge([
@@ -590,13 +590,13 @@ function snigel(L) {
   // the lot west of the forecourt and the strip along its front, and the forecourt itself (drawn over the end of r23,
   // which runs on into it just under its top: MAT.lot)
   g.add(lotMesh(merge([
-    drape(L, T.lot, 0x8c8e8d, .5, .25, [snigelAt, SITES.snigel], null, true),
+    drape(L, T.lot, 0x8c8e8d, .5, ROAD_UP, [snigelAt, SITES.snigel], null, true),
     // (and on it, so they show over it: the pump islands, the raggare's meet bays, the tanks' lids in their yellow box)
     ...SNIGEL_PUMPS.ISLANDS.map(z => part(box(6.4, .3, 1.3), 0xb9b6ad, { z })),
     // the raggare's meet bays along the lot's west edge (SNIGEL_MEET): white lines between them
-    ...[...SNIGEL_MEET.Z.map(z => z - 1.4), SNIGEL_MEET.Z.at(-1) + 1.4].map(z => part(box(5, .03, .12), 0xf2f2ee, { x: -47, y: .27, z })),
-    part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] - .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }), part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] + .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }),
-    ...T.lids.map(([x, z]) => part(cyl(.42, .42, .08, 14), 0x3b3d3e, { x, y: .25, z })),
+    ...[...SNIGEL_MEET.Z.map(z => z - 1.4), SNIGEL_MEET.Z.at(-1) + 1.4].map(z => part(box(5, .03, .12), 0xf2f2ee, { x: -47, y: ROAD_UP, z })),
+    part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] - .75, y: ROAD_UP, z: (T.lids[0][1] + T.lids[1][1]) / 2 }), part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] + .75, y: ROAD_UP, z: (T.lids[0][1] + T.lids[1][1]) / 2 }),
+    ...T.lids.map(([x, z]) => part(cyl(.42, .42, .08, 14), 0x3b3d3e, { x, y: ROAD_UP - .05, z })),
   ]), MAT.lot))
   g.add(mesh(merge([
     // the tanks' vent pipes at the back
@@ -641,8 +641,9 @@ function snigel(L) {
 function haxGarage(L) {
   const g = new THREE.Group(), toW = (lx, lz) => HAX_GARAGE.at(lx, lz)
   const wall = 0xd9cfbd, trim = 0x2f5f8f
+  // the yard: flat on its pad right to its edges, over the end of the Hax road (kit.js lotMesh)
+  g.add(lotMesh(drape(L, [-13, 13, -9.5, 9.5], 0x8f8a80, .5, ROAD_UP, [toW, SITES.haxGarage], null, true), MAT.lot))
   g.add(mesh(merge([
-    drape(L, [-13, 13, -9.5, 9.5], 0x8f8a80, .5, .2, [toW, SITES.haxGarage]),
     part(box(22, 4.4, 6), wall, { x: -1.5, z: -6 }), part(box(22.4, .5, 6.6), 0x6b6f72, { x: -1.5, y: 4.4, z: -6 }),
     part(box(22.1, .6, .1), trim, { x: -1.5, y: 3.6, z: -2.95 }),
     // the open doors: dark inside, a frame round each
@@ -905,14 +906,29 @@ export function busBays(L, st) {
   const [cx, cz] = st.Q, y0 = L.height(cx, cz), g = new THREE.Group(), parts = [], span = BAY.L + BAY.T
   for (const b of st.bays) {
     parts.push(drape(L, [-span - 4, span + 4, -span - 4, span + 4], 0x55595b, .5, .24, [(x, z) => [cx + x, cz + z], st.Q], b.shape))
-    // the kerb: short pieces along the bay's edge, each on the ground there
+    // the kerb: one smooth piece along the bay's edge, round the tapers: its height eased along it (the ground's, a
+    // running mean), and its foot reaching down into the ground
     const edge = u => { const w = st.hw + BAY.W * (1 - smooth(BAY.L, span, Math.abs(u))), p = st.at(u), q = st.at(u + .5), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, r = [-(q[1] - p[1]) / l * b.side, (q[0] - p[0]) / l * b.side]; return [p[0] + r[0] * (w + .2), p[1] + r[1] * (w + .2)] }
-    for (let u = -span; u < span; u += 1) {
-      const p = edge(u), q = edge(u + 1), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], l = Math.hypot(q[0] - p[0], q[1] - p[1])
-      const y = Math.max(L.height(...m), L.groundY ? L.groundY(...m) : -Infinity)
-      const k = box(l + .05, .32, .32); k.rotateY(-Math.atan2(q[1] - p[1], q[0] - p[0])); k.translate(m[0] - cx, y + .1 - y0, m[1] - cz)
-      parts.push(part(k, 0xc9c6bd))
+    const E = [], ST = .5
+    for (let u = -span; u <= span + 1e-6; u += ST) E.push(edge(u))
+    const gy = E.map(p => Math.max(L.height(...p), L.groundY ? L.groundY(...p) : -Infinity))
+    const ys = gy.map((_, i) => { let t = 0, n = 0; for (let k = -4; k <= 4; k++) if (gy[i + k] !== undefined) { t += gy[i + k]; n++ } return Math.max(t / n, gy[i]) })
+    const pos = [], idx = []
+    E.forEach((p, i) => {
+      const a = E[Math.max(0, i - 1)], c = E[Math.min(E.length - 1, i + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1
+      const nx = -(c[1] - a[1]) / l * .16, nz = (c[0] - a[0]) / l * .16, top = ys[i] + .42 - y0, foot = Math.min(gy[i], ys[i]) - .25 - y0
+      for (const [sx, y] of [[-1, foot], [-1, top], [1, top], [1, foot]]) pos.push(p[0] + nx * sx - cx, y, p[1] + nz * sx - cz)
+    })
+    for (let i = 0; i + 1 < E.length; i++) for (let f = 0; f < 3; f++) {
+      const a = i * 4 + f, b2 = a + 1, c = a + 4, d = a + 5
+      idx.push(a, b2, c, b2, d, c, a, c, b2, b2, c, d)
     }
+    // the ends closed
+    for (const o of [0, (E.length - 1) * 4]) idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2)
+    // (each face both ways round, so whichever way the bay runs it is seen from outside; flat-shaded)
+    let kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); kg.setIndex(idx)
+    kg = kg.toNonIndexed(); kg.computeVertexNormals()
+    parts.push(part(kg, 0xc9c6bd))
   }
   const m = mesh(merge(parts)); m.receiveShadow = true
   g.position.set(cx, y0, cz); g.add(m)

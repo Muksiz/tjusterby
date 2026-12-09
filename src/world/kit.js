@@ -64,8 +64,12 @@ export function mesh(geo, mat = MAT.vc, { shadow = true, receive = true } = {}) 
 // a car park as two meshes: the faces that look up drawn with `mat`, its sides and skirt without any offset, so the
 // ground hides them where they reach under it. The top is registered as a lot: the roads and their markings that run
 // into it are not drawn inside it (clipUnderLots), so it needs no more offset than a road's to show over the ground
-const LOTS = [], MAX_LOTS = 16
+const LOTS = [], MAX_LOTS = 16, MAX_RINGS = 16
 const lotU = { value: Array.from({ length: MAX_LOTS * 2 }, () => new THREE.Vector4()) }
+// and the roundabouts' rings (infra.js): [centre x, z, outer radius, the ring's height]; a road isn't drawn under one
+const ringU = { value: Array.from({ length: MAX_RINGS }, () => new THREE.Vector4(0, 0, 0, -1e9)) }
+let rings = 0
+export function clipRing(x, z, r, y) { if (rings < MAX_RINGS) ringU.value[rings++].set(x, z, r, y) }
 const SIDES = new WeakMap()
 export function lotMesh(geo, mat = MAT.lot, opts) {
   if (geo.index) geo = geo.toNonIndexed()
@@ -112,26 +116,32 @@ export function updateLotClips() {
     B.set((bb.max.x - bb.min.x) / 2 * _lw.x, (bb.max.z - bb.min.z) / 2 * _lw.z, _lv.y, 1)
   })
 }
-// a road's or a marking's material: not drawn inside a car park (a little under its top or higher up, a bridge, is)
+// a road's or a marking's material: not drawn inside a car park or a roundabout's ring (from a little over its top up,
+// a bridge, it is). A ring's own materials are marked userData.noLotClip
 export function clipUnderLots(m) {
-  if (!m?.isMaterial || m.userData.lotClip) return
+  if (!m?.isMaterial || m.userData.lotClip || m.userData.noLotClip) return
   m.userData.lotClip = true
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey()
   m.customProgramCacheKey = () => key + '|lots'
   m.onBeforeCompile = (sh, r) => {
     prev?.call(m, sh, r)
     sh.uniforms.uLots = lotU
+    sh.uniforms.uRings = ringU
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLotW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvLotW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vLotW;\nuniform vec4 uLots[${MAX_LOTS * 2}];`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vLotW;\nuniform vec4 uLots[${MAX_LOTS * 2}];\nuniform vec4 uRings[${MAX_RINGS}];`)
       .replace('void main() {', `void main() {
   for (int i = 0; i < ${MAX_LOTS}; i++) {
     vec4 a = uLots[i * 2], b = uLots[i * 2 + 1];
     if (b.w < .5 || vLotW.y > b.z + .6) continue;
     vec2 d = vLotW.xz - a.xy;
     if (abs(dot(d, a.zw)) < b.x && abs(dot(d, vec2(-a.w, a.z))) < b.y) discard;
+  }
+  for (int i = 0; i < ${MAX_RINGS}; i++) {
+    vec4 c = uRings[i];
+    if (vLotW.y < c.w + .6 && distance(vLotW.xz, c.xy) < c.z - .05) discard;
   }`)
   }
   m.needsUpdate = true
