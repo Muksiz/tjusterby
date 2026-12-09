@@ -308,7 +308,7 @@ export function buildRoads(L, scene) {
     // (in along the front's far lane and down beside the forecourt to the lids; out forward round the loop on the lot to
     // the west, SNIGEL_TANK.round, and back along the front's near lane)
     const { c: [cx, cz], r: rr } = T.round, arc = Array.from({ length: 17 }, (_, i) => [cx + Math.cos(-Math.PI * i / 16) * rr, cz + Math.sin(-Math.PI * i / 16) * rr])
-    const inn = yard([inL, [inL[0] + dL[0] / dn * 2.5, inL[1] + dL[1] / dn * 2.5 + .8], [11.6, 8], [9.4, 13.4], [4, T.inZ], [T.wait, T.inZ], [-8, T.inZ], [-13.6, 15.4], [-16.4, 11], [T.park[0], 5], T.park])
+    const inn = yard([inL, [inL[0] + dL[0] / dn * 2.5, inL[1] + dL[1] / dn * 2.5 + .8], [11.6, 8], [9.4, 13.4], [4, T.inZ], [T.wait, T.inZ], [-13.6, 15.4], [-16.4, 11], [T.park[0], 5], T.park])
     const outt = yard([T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + 2, 12], [cx - rr + 6.5, T.outZ], [4, T.outZ], [9.8, 12.6], [12.6, 6.6], [outL[0] + dL[0] / dn * 2.5, outL[1] + dL[1] / dn * 2.5 + .6], outL])
     const there = bz => {
       const P = route([fromBay(bz), ['r2', lotOut, r0r2, 1.3], ['r0', r0r2, r1Jn, 1.3], ['r1', r1Jn, r1Ring, 1.3], ...kp.to('r23'), ['r23', r23Ring, r23Off, 1.3], inn])

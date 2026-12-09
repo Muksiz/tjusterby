@@ -71,12 +71,12 @@ export const depotAt = (lx, lz) => {
 // (infra.js routes.lastbil) come in off r23 along the front (lane `inZ`) and down beside the forecourt to park at `park`,
 // facing -z, beside the tank lids (`lids`); after unloading they drive on forward round a wide loop on the lot to the west
 // (`round`: its middle and radius, away from the lids; the trailer follows the tractor round it), back along the front
-// (lane `outZ`) and out the way they came. One at a time: the next drives in and waits on the front's far lane at x `wait`
-// (off the roundabout) until the one before has unloaded and come back past it. lot: the one lot round the forecourt, west of it and along its front
+// (lane `outZ`) and out the way they came. One at a time: the next drives in and waits on the front's far lane at x `wait`,
+// well to the left of the canopy, the ones after it queued behind it along the front (off the roundabout and the cars' way in) until the one before has unloaded and come back past it. lot: the one lot round the forecourt, west of it and along its front
 // (short of the off-ramp from Borgå, ramp7, along its -z side) [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET) park along the
 // lot's west edge
 export const SNIGEL_TANK = {
-  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17.5, outZ: 13.5, wait: -4,
+  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17.5, outZ: 13.5, wait: -10,
   lot: [-50, 14, -11.5, 20],
 }
 // The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side (a map's `stops`:
@@ -245,14 +245,17 @@ export const SNIGEL_MEET = {
   },
 }
 // Snigel's pumps (sites.js snigel(), its frame): two islands along x (at z ISLANDS), a pump at each end of each side, and
-// three lanes past them (LANES); r23 comes in from +x level with them. A car leaves r23 short of its end, drives down its
-// lane, stops at the pumps (x 0.6), drives on, round in front of the canopy and back out onto r23
+// three lanes past them (LANES); r23 comes in from +x level with them. A car leaves r23 short of its end, drives in on the
+// shop side to its lane (one of the two nearest the shop: `free`), stops at the pumps (x 0.6), drives on, round in front
+// of the canopy and back out onto r23. The front of the forecourt, left of the canopy, is the tankers' (SNIGEL_TANK)
 export const SNIGEL_PUMPS = {
-  ISLANDS: [.9, 5.1], LANES: [-1.35, 3, 7.35], road: 'r23', free: [0, 1, 2], trim: 6, T: [8, 18],
+  ISLANDS: [.9, 5.1], LANES: [-1.35, 3, 7.35], road: 'r23', free: [0, 1], trim: 6, T: [8, 18],
   at: (lx, lz) => snigelAt(lx, lz),
   plan: k => {
+    // (in on the shop side, straight on from r23's lane in, to the two lanes nearest the shop: the front, to the left of
+    // the canopy, is the tankers')
     const z = SNIGEL_PUMPS.LANES[k]
-    return { inn: [[7.6, z, -1, 0], [.6, z, -1, 0]], back: null, out: [[-7.6, z, -1, 0], [-6, 9.4, 1, 0], [8.6, 9.4, 1, 0]] }
+    return { inn: [[12, -1.35, -1, 0], [7.6, z, -1, 0], [.6, z, -1, 0]], back: null, out: [[-7.6, z, -1, 0], [-6, 9.4, 1, 0], [8.6, 9.4, 1, 0]] }
   },
 }
 // Hax Bil & Plåt (SITES.haxGarage, sites.js haxGarage()): the workshop along the back (z -9 to -3), three doors in it at
