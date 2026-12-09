@@ -34,6 +34,7 @@ const PROJ = {
   p_strom: ['Laxen får en trappa', 'Fisktrappan vid Strömsbergs kraftverk i Saxby har fått en ny sponsor. ”Det är för laxens skull”, säger sponsorn, som sedan dess hälsar på fullmäktige oftare.'],
   p_haxvag: ['Haxvägen asfalterad', 'Vägen till Hax har fått ny asfalt. ”Nu kan man äntligen dricka kaffe i bilen”, säger en Haxbo. Groparna saknas av ingen, utom av en bilverkstad i Borgå.'],
   p_damm: ['Googol dämmer Borgå å', 'En betongvägg står nu tvärs över Borgå å vid Strömsberg, och Googols datacenter får gratis kylvatten. Nedanför dammen är ån tom på lax. I Saxby demonstrerar byborna med plakat: ”Laxen röstade inte på Googol”.'],
+  p_gupi: ['Radio Gupi i luften', 'En ny radiomast står på Teleberget, Hammars högsta punkt. Radio Gupi spelar dansband dygnet runt och kallar sig ”din gupi-dealer”. Ingen på redaktionen vet vad en gupi är. Stationens nyheter låter misstänkt lika Tjusterby Hös pressmeddelanden.'],
   p_benkku: ['Tel Aviv imponerat', 'En tio meter hög guldstaty av Benkku har rests i Vårberga, och Tel Aviv är imponerat. Turisterna strömmar till Vårberga och lämnar en miljon i minuten efter sig. Ingen vet vem Benkku är. ”Det vet inte jag heller”, säger Benkku.'],
   p_biltema: ['Kaffe åt dumperförarna', 'Biltema har öppnat i Kungsporten, och bolagets dumperförare har hittat dit. ”Fem minuter jobb, en minut kaffe”, säger en av dem. ”Det står i kollektivavtalet. Tror jag.”'],
   p_kross: ['Bergkrossen i Kullo dånar', 'Box Schakt har ställt upp en bergkross vid E18 i Box. Den krossar sten åtta timmar om dagen och grannarnas tålamod resten av tiden.'],
@@ -239,6 +240,8 @@ const ADS = [
   { when: S => councilOn(S), h: 'Wärdshuset i Borgå', t: 'Hummer varje dag. Fullmäktige har eget bord.' },
   { when: S => councilOn(S), h: 'Korvkiosken vid skolan', t: 'Grillkorv 2 €. Fullmäktige är inte välkomna.' },
   { when: flooded, h: 'Hammars Båtuthyrning', t: 'Nu med hemleverans, ända in i vardagsrummet.' },
+  { when: S => !!S.done.p_gupi, h: 'Radio Gupi 104,2', t: 'Din gupi-dealer. Dansband dygnet runt från Teleberget.' },
+  { when: S => !!S.done.p_gupi && flooded(S), h: 'Radio Gupi 104,2', t: 'Fortfarande i luften. Teleberget är en ö nu, men masten står. Din gupi-dealer.' },
   { when: () => true, h: 'Snäckvikens skidskola', t: 'Öppet året runt. Vi har inget val.' },
   { when: () => true, h: 'Säljes', t: 'Ko, lite använd. Svarar på namnet Rosa. Ring Kullbert.' },
 ]

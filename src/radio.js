@@ -1,4 +1,4 @@
-// Radio Tjusterby 98,7: plays while the camera follows a vehicle (main.js: followChip). Like every sound in the game it
+// Radio Tjusterby 98,7 (Radio Gupi 104,2 once its mast is up, setStation): plays while the camera follows a vehicle (main.js: followChip). Like every sound in the game it
 // is synthesised (sound.js gives the audio context and the radio's bus): a little band plays made-up songs in the style
 // of the vehicle (dansband for tractors and trucks, synth covers for Kreppelby's cruising cars, coffee-table jazz on the bus and the train, disco on the plane),
 // through a filter that makes it sound like a car radio, with a station jingle between songs. radioNews(text) breaks in
@@ -10,7 +10,15 @@
 // however it is played): only the public domain, or invented songs.
 import { audio, radioLevel, duckAmb } from './sound.js'
 
-export const STATION = 'Radio Tjusterby 98,7'
+// the station: Radio Tjusterby, or Radio Gupi from its mast on Teleberget once that is built (setStation): its own name,
+// slogan and jingle, and the newsreader says the slogan
+const STATIONS = {
+  tjusterby: { name: 'Radio Tjusterby 98,7', say: 'Radio Tjusterby 98 komma 7' },
+  gupi: { name: 'Radio Gupi 104,2', slogan: 'din gupi-dealer', say: 'Radio Gupi, din gupi-dealer' },
+}
+let station = STATIONS.tjusterby
+export const stationName = () => station.name + (station.slogan ? ` · ${station.slogan}` : '')
+export function setStation(gupi) { station = gupi ? STATIONS.gupi : STATIONS.tjusterby }
 const STYLE_OF = { traktor: 'dans', bonde: 'dans', lastbil: 'dans', dumper: 'dans', buss: 'lugn', tag: 'lugn', gods: 'lugn', lovisaGods: 'lugn', sopbil: 'dans', flyg: 'disco', cruise: 'cruise', ville: 'dans' }
 const SONGS = {
   dans: ['Grusvägens ros', 'Dumpern och jag', 'Diesel i blodet', 'Kärlek vid Kullo', 'Måndag i Box', 'Höbalsvalsen', 'Tankbil till Sköldvik', 'Gropig väg till Hax', 'Raggarvals på Jackarbyvägen', 'Fenor i natt'],
@@ -205,6 +213,12 @@ export function radioPoor(poor) {
   if (R.song && !R.reading) onNow?.({ title: R.song.title, artist: R.song.artist, poor: R.poor })
 }
 function jingle(A, out, t) {
+  // Radio Gupi's call sign: "Gu-pi", two notes down and up on a square lead, then a chord
+  if (station === STATIONS.gupi) {
+    voice(A, out, t, hz(76), { type: 'square', a: .01, d: .22, vol: .045, lp: 2400 }); voice(A, out, t + .26, hz(83), { type: 'square', a: .01, d: .34, vol: .045, lp: 2400 })
+    for (const n of [59, 63, 66]) voice(A, out, t + .66, hz(n), { type: 'triangle', a: .02, d: .9, vol: .05, release: .4 })
+    return 1.9
+  }
   // the station's call sign: a bell arpeggio over a chord
   ;[72, 76, 79, 84].forEach((n, i) => bell(A, out, t + i * .14, hz(n)))
   for (const n of [60, 64, 67]) voice(A, out, t + .56, hz(n), { type: 'triangle', a: .02, d: .9, vol: .05, release: .4 })
@@ -275,7 +289,7 @@ export function radioNews(text) {
   const level = radioLevel()
   readingUntil = performance.now() + 7000
   if (voices.length && level > .01) {
-    const u = new SpeechSynthesisUtterance(`${STATION.replace(',', ' komma ')}. Nyheter. ${text}`)
+    const u = new SpeechSynthesisUtterance(`${station.say}. Nyheter. ${text}`)
     u.voice = voices[0]; u.lang = voices[0].lang; u.rate = 1.05; u.volume = Math.min(1, level * 1.4)
     u.onend = u.onerror = () => { readingUntil = performance.now() + 600 }
     readingUntil = performance.now() + 30000

@@ -43,6 +43,9 @@ export const PROJECTS = [
   { id: 'p_biltema', n: 'Biltema i Kungsporten', d: 'Dumperförarna får ett ställe att ta kaffe på. Utan det lägger de av efter fem minuter; med det jobbar de fem och fikar en', m: 1500, when: S => S.own.dumper >= 1, fx: {} },
   { id: 'p_haxvag', n: 'Asfaltera Haxvägen', d: 'Ny asfalt på vägen till Hax. Inga fler dumprar i groparna, och Haxborna betalar fortfarande bäst för gruset', m: 25000, i: 4, dig: 4, haul: 2, when: S => S.gravel.broke >= 1 || S.gravel.jobs >= 3, fx: { ang: -8 } },
   { id: 'p_ville', n: 'Ville', d: 'Ville körde taxi i Åbo i trettio år och känner styrelsen i Gupittaa. Skicka dit honom med en portfölj: mycket inflytande, och Borgåbladet har ingen reporter i Åbo', m: 4000, useless: true, when: S => S.kuvert >= 4 && S.earned >= 20000, fx: {} },
+  // Radio Gupi (either route): a mast on Teleberget, Hammars' highest point, and a station that plays your press releases
+  // as news; it stays on the air when Hammars sinks (Teleberget is an island then)
+  { id: 'p_gupi', n: 'Radio Gupi på Teleberget', d: 'En radiomast på Teleberget, Hammars högsta punkt. Radio Gupi, din gupi-dealer, spelar dansband dygnet runt och läser upp dina pressmeddelanden som nyheter. All inkomst +4 %', m: 40000, when: S => S.earned >= 60000, fx: { all: 1.04, susp: -15 } },
   { id: 'p_benkku', n: 'Benkku-statyn i Vårberga', d: 'En tio meter hög guldstaty av Benkku mitt i Vårberga. Tel Aviv blir imponerat, och turisterna ger en miljon i minuten så länge den står', m: 1e6, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
   { id: 'p_kross', n: 'Bergkross i Box', d: 'Box Schakt krossar sitt eget grus. Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },

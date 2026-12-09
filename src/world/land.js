@@ -34,6 +34,9 @@ export const SITES = {
   biltema: [405, 166],
   // the Benkku statue (p_benkku) in Vårberga
   benkku: [716, 130],
+  // Teleberget, Hammars' highest point (MAIN.hills): Radio Gupi's mast on top (p_gupi). It stands above the sea when
+  // Hammars sinks (flood.js), an island with a mast on it
+  tele: [576, 220],
   // the Laxfest in Saxby, by Borgå å below Strömsberg; and Googol's dam across the river there (p_damm)
   laxfest: [531, -6], damm: [489, -16],
   // Kreppelby station on Östbanan, south of the line (Jackarbyvägen runs close by on the north side)
@@ -122,7 +125,7 @@ export const MAIN = {
   railEndPiers: [[532, 201], [649, 162]],
   // hills of the map's own, [x, z, radius, height] (on top of the terrain's): Kokonbacken, between Östbanan and the
   // water south of Borgå
-  hills: [[612, 205, 30, 12]],
+  hills: [[612, 205, 30, 12], [...SITES.tele, 27, 15]],
   // the Sköldvik road crosses the E18 at Kullo on a bridge, the E18 on the ground (see the interchange)
   roadOver: [{ id: 'r2', under: 'e18', h: 5.5, r0: 11.5, r1: 20 }],
   // the roads that would cross over Östbanan (none: it goes over every road on a viaduct of its own, by Ölstens over
@@ -155,6 +158,8 @@ export const MAIN = {
     // round here are lifted for the E18's crossing over Östbanan to the south (lift), but not inside this pad
     [SITES.biltema[0], SITES.biltema[1] + 4, 21, 8, { at: SITES.biltema, nolift: true }],
     [...SITES.benkku, 7, 8], [...SITES.kungsporten, 23, 10], [...SITES.snigel, 17, 10],
+    // the top of Teleberget, flat for Radio Gupi's mast
+    [...SITES.tele, 4.5, 10, { keep: [6, 6, 0] }],
     // one pad under both pitches, so they lie level with each other on the slope
     [...SITES.footballMid, 29, 10, { keep: [19, 27, SITES.footballA] }],
     // Kreppelby's skyscrapers

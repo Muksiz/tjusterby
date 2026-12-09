@@ -107,6 +107,11 @@ Three layers, with data flowing one way:
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,
      flag `benkku` and an extra edition, `world.benkkuFall`.
+   - Radio Gupi (`p_gupi`, either route): a radio mast on Teleberget (`SITES.tele`), Hammars' highest point, a hill of the map's own
+     (`MAIN.hills`) high enough to stand above the sea when Hammars floods (`flood.js`): then it is an island with the mast on it.
+     All income +4 % and less suspicion; the mast and its hut are `gupiMast()` in sites.js (`G.gupi`). The car radio becomes Radio
+     Gupi 104,2, "din gupi-dealer" (`setStation` in radio.js: its name, jingle and the slogan read before the news), and its news
+     fills in with Tjusterby Hö's press releases (`GUPI_FILL` in main.js).
    - Ville (`p_ville`, `useless`: the simulator skips it): an invented Åbo taxi driver who knows the board in Gupittaa. The
      Politik button sends him there with a briefcase (`sendVille`, `villeCost`); he is away `VILLE_TRIP` s (`S.villeT`) and back
      home (`villeStep`) brings `villeGain` influence (`VILLE_INFL` times the envelopes' multipliers) for only `SUSP_VILLE`
