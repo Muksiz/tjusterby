@@ -15,6 +15,7 @@ import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
 import { buildVehicles } from './vehicles.js'
 import { buildSites } from './sites.js'
+import { buildWatcher } from './watcher.js'
 import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
 import { buildGem, gemifyScene, inGem, STAGE_VIEW } from './gem.js'
@@ -113,6 +114,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // the forest round Hindhår; its part on the airport plot is felled by the first airport step (p_air0)
   const airForest = L.map.air ? buildAirForest(L, scene, { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, local: runwayLocal, at: fromRunway }, HINDHAR_FOREST, plan.trees) : null
   let felling = null
+  // some rare nights a man sits on a stool in the forest round Hindhår (watcher.js)
+  const hindharMan = airForest ? buildWatcher(L, scene, airForest.trees) : null
+  window.__hindhar = hindharMan
   progress('Bygger Borgå…')
   await step()
   // (no building where a tree grows)
@@ -677,6 +681,7 @@ export async function createWorld(container, hooks, opts = {}) {
       emit.update(dt, reduce)
     }
     sites.update(t, dt, night, reduce, winterK)
+    hindharMan?.update(wt, night, reduce)
     if (felling != null && airForest) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     // camera: a scripted camera (cinematic) overrides flights and following
     if (cine) { fly = follow = null; setView(cine(dt)) } else if (fly) {
