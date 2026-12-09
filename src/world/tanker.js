@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { BOARD } from './geo.js'
 import { part, merge, box, cyl, ball, NIGHT_MATS, mesh, signTexture } from './kit.js'
-import { HULL, LANE, makeVoyage, hullPoint, iceLane, laneFloes } from './voyage.js'
+import { HULL, LANE, LANE_SIDE, makeVoyage, hullPoint, iceLane, laneFloes, laneOutline } from './voyage.js'
 
 // the name painted on the bow, both sides, and across the stern
 const NAME = 'EAGLE S'
@@ -143,16 +143,14 @@ function lightGeometry() {
   }
 }
 
-// the lane the ship breaks in the ice (voyage.js iceLane): each piece a flat outline of the ship's footprint, its open
-// water dark, a rim of broken ice round it, and floes floating in it. Rebuilt a few times a second
+// the lane the ship breaks in the ice (voyage.js iceLane): each piece a flat, ragged outline of the ship's footprint
+// (laneOutline), grey slush of broken ice a shade darker than the sea ice, a thin ridge of crushed ice pushed up round
+// it, and floes packed in it. Rebuilt a few times a second
 function buildLane(scene, clip) {
-  const MAX = Math.ceil(LANE.life / LANE.step) + 2, FLOES = 5
-  // the footprint, as a fan of triangles round its middle: square astern, blunt ahead, so the pieces overlap into a
-  // smooth-edged lane, and into a round pool where the ship turns on the spot
-  const A = -HULL.AFT - LANE.pad, F = HULL.FORE + LANE.pad
-  const outline = h => [[A, -h], [F - 5, -h], [F, -h * .55], [F, h * .55], [F - 5, h], [A, h]]
-  const layer = (color, roughness, y) => {
-    const pos = new Float32Array(MAX * 6 * 9), geo = new THREE.BufferGeometry()
+  const MAX = Math.ceil(LANE.life / LANE.step) + 2, FLOES = 12
+  // each piece's outline as a fan of triangles round its middle
+  const layer = (color, roughness, y, rough, salt) => {
+    const pos = new Float32Array(MAX * (LANE_SIDE * 2 + 2) * 9), geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage))
     const nor = new Float32Array(pos.length)
     for (let i = 1; i < nor.length; i += 3) nor[i] = 1
@@ -162,9 +160,9 @@ function buildLane(scene, clip) {
     const m = new THREE.Mesh(geo, mat)
     m.receiveShadow = true; m.frustumCulled = false; m.visible = false
     scene.add(m)
-    return { m, pos, y }
+    return { m, pos, y, rough, salt }
   }
-  const rim = layer(0xc4d7e0, .85, .05), open = layer(0x2b5568, .12, .1)
+  const rim = layer(0xb2c8d3, .9, .05, .3, 1), open = layer(0x7d9aa8, .75, .1, .14, 0)
   const floeMat = new THREE.MeshStandardMaterial({ color: 0xe9f1f4, roughness: .8, ...clip })
   floeMat.userData.noSnow = true
   const floes = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, .3, 6), floeMat, MAX * FLOES)
@@ -177,7 +175,7 @@ function buildLane(scene, clip) {
     for (const q of pieces) {
       const h = ((HULL.BEAM / 2 + LANE.pad) * q.open + widen * q.open) * k
       if (h < .05) continue
-      const pts = outline(h).map(([u, w]) => hullPoint(q, u, w))
+      const pts = laneOutline(q, h, L.rough, L.salt).map(([u, w]) => hullPoint(q, u, w))
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i], b = pts[(i + 1) % pts.length]
         // centre, then the edge's two ends, wound to face up
@@ -194,7 +192,7 @@ function buildLane(scene, clip) {
     update(V, t, k) {
       if (k < .01) { rim.m.visible = open.m.visible = false; floes.count = 0; return }
       const pieces = iceLane(V, t)
-      fill(rim, pieces, 1.8, k)
+      fill(rim, pieces, .7, k)
       fill(open, pieces, 0, k)
       let n = 0
       for (const q of pieces) {
