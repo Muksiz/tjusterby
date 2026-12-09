@@ -247,6 +247,17 @@ flat pad (`rect`) runs `LOT_IN` on into it and lies level with its top (the pad'
 the roads and their markings are not drawn inside them (`clipUnderLots`, rectangles updated each frame by `updateLotClips`; nor under a roundabout's ring, `clipRing`),
 so their tops need only a road's polygon offset (-2; a bigger one draws a lot over the wheels on it, far off) and their sides none.
 `Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
+The tanker at the Sköldvik pier (the Eagle S) sails on the world clock: `src/world/voyage.js` (no three.js) holds its
+route down Sköldviksfjärden to past the board's south edge (a Catmull-Rom line through `ROUTE`, the heading taken from a
+chord along it so a long ship turns slowly), and `makeVoyage().pose(t)` gives the phase (`docked`, `back` off the berth,
+`turn` round in the wide water, `out` bow first off the board, `away`, `in` bow first to the berth), place, heading and
+speed at any time, each visit's stay drawn from a seeded source (`DOCK`, `AWAY`). `src/world/tanker.js` builds the model
+(one hull per livery, so each ship that calls looks different) and moves it; its materials clip it at the board's edge
+(`renderer.localClippingEnabled`), so it sails off the model and not over the frame. With reduced motion it stays docked.
+In winter it breaks a lane in the ice: `iceLane(V, t)` (voyage.js) gives the ship's footprints every `LANE.step` seconds
+of world time over the last `LANE.life` (on a fixed grid of times, so they stay put), each open for `LANE.hold` seconds and
+then freezing over from its edges (`laneOpen`), with its floes (`laneFloes`, seeded per piece). tanker.js draws them a few
+times a second as flat dark water with a rim of broken ice and instanced floes, scaled by how frozen the water is (`winterK`).
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
 roadnet.js: each leaves r2 on a stub at a T, ramp2 forking off ramp1's, and ends in a merge lane beside the E18; ramp3 loops
