@@ -222,7 +222,7 @@ function kungsporten(L) {
   // full size): a back row by the stores and a front row by the road, an aisle between them where r14 comes in
   const clear = m => { m.userData.noSnow = true; return m }
   // (its top as high over the ground as a road's surface, land.js ROAD_UP: the way in (r14) meets its edge level)
-  const lot = mesh(box(38, 1.6, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9 })), { shadow: false })
+  const lot = mesh(box(38, 1.6, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 })), { shadow: false })
   lot.position.set(-1.5, ROAD_UP - 1.6, 5.65)
   g.add(lot)
   const { BAY, DEEP, X0 } = KUNGS_LOT
@@ -239,7 +239,7 @@ function kungsporten(L) {
     const ry = (r() < .75 ? nose : -nose) * Math.PI / 2 + r.range(-.06, .06)
     cars.push({ x: X0 + (k + .5) * BAY + r.range(-.15, .15), y: ROAD_UP, z: row + r.range(-.25, .25), ry, s: 1, color })
   }
-  g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8 })), stripes, { shadow: false }))
+  g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8, polygonOffset: true, polygonOffsetFactor: -14, polygonOffsetUnits: -14 })), stripes, { shadow: false }))
   g.add(instanced(carGeo, MAT.vcShiny, cars))
   g.position.set(x, L.height(x, z), z)
   g.rotation.y = SITES.kungsA

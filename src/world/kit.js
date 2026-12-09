@@ -43,6 +43,9 @@ export const wheel = (r, w) => new THREE.CylinderGeometry(r, r, w, 12).rotateX(M
 
 export const MAT = {
   vc: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .05 }),
+  // a car park's surface and its markings: drawn over a road and its markings where they overlap (a road runs on into a
+  // car park, just under its top: infra.js draws roads at polygonOffset -2 and their markings at -6 to -8)
+  lot: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .05, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 }),
   vcFlat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, flatShading: true }),
   vcShiny: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .25 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x9fd3ea, roughness: .08, metalness: .6, emissive: 0xffd99a, emissiveIntensity: 0 }),

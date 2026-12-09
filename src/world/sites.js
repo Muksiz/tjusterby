@@ -530,7 +530,8 @@ function schakt(L) {
 function biltema() {
   const g = new THREE.Group()
   // the car park, ploughed in winter like Kungsporten's (towns.js: the same asphalt and paint)
-  const lot = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 })
+  // (drawn over the end of its road, which runs on into it just under its top: kit.js MAT.lot)
+  const lot = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 })
   lot.userData.noSnow = true
   g.add(mesh(merge([
     // reaching east past the shed for the last bays
@@ -584,24 +585,29 @@ const SIGN = [10.2, -10.2]
 function snigel(L) {
   const g = new THREE.Group()
   const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK
+  // the lot west of the forecourt and the strip along its front, and the forecourt itself (drawn over the end of r23,
+  // which runs on into it just under its top: MAT.lot)
   g.add(mesh(merge([
-    // the tankers' apron (on the ground, up to the forecourt's edge), the lids of the tanks in a yellow box, and the
-    // vent pipes at the back
     drape(L, T.apron, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel], null, true), drape(L, T.front, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel], null, true),
+    part(box(28, .25, 24), 0x8d8f8e),
+    // (and on it, so they show over it: the pump islands, the raggare's meet bays, the tanks' lids in their yellow box)
+    ...SNIGEL_PUMPS.ISLANDS.map(z => part(box(6.4, .3, 1.3), 0xb9b6ad, { z })),
     // the raggare's meet bays along the lot's west edge (SNIGEL_MEET): white lines between them
     ...[...SNIGEL_MEET.Z.map(z => z - 1.4), SNIGEL_MEET.Z.at(-1) + 1.4].map(z => part(box(5, .03, .12), 0xf2f2ee, { x: -47, y: .27, z })),
     part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] - .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }), part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] + .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }),
     ...T.lids.map(([x, z]) => part(cyl(.42, .42, .08, 14), 0x3b3d3e, { x, y: .25, z })),
+  ]), MAT.lot))
+  g.add(mesh(merge([
+    // the tanks' vent pipes at the back
     ...[-.5, .5].flatMap(dz => [part(cyl(.09, .09, 4.4, 8), 0x9aa0a3, { x: T.vents[0], z: T.vents[1] + dz }), part(cyl(.16, .16, .3, 8), 0x5d6468, { x: T.vents[0], y: 4.4, z: T.vents[1] + dz })]),
-    // the forecourt, and the shop at its back (local -z)
-    part(box(28, .25, 24), 0x8d8f8e),
+    // the shop at the forecourt's back (local -z)
     part(box(14, 4.2, 6), 0xf4f2ec, { z: -8.5 }), part(box(14.4, .7, 6.4), R, { y: 4.2, z: -8.5 }), part(box(14.1, .15, 6.1), 0x7c7f80, { y: 4.85, z: -8.5 }),
     part(box(10, 2.6, .12), 0x9fc3dc, { y: .45, z: -5.45 }), part(box(1.6, 2.4, .14), 0x5b6d78, { x: 5, y: .3, z: -5.44 }),
     // the canopy on four posts, white with a yellow and red edge, over two pump islands along the way in (SNIGEL_PUMPS:
     // the cars fill up in the lanes either side of them)
     ...[[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]].map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x, z })),
     part(box(17, .7, 11), 0xf4f4f0, { y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { y: 5.5, z: 3 }),
-    ...SNIGEL_PUMPS.ISLANDS.flatMap(z => [part(box(6.4, .3, 1.3), 0xb9b6ad, { z }),
+    ...SNIGEL_PUMPS.ISLANDS.flatMap(z => [
       // (each pump: a red body, a dark display on each side, a yellow cap on top of it)
       ...[-1.7, 1.7].flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
         part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z + .47 }), part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z - .47 })])]),
@@ -1347,11 +1353,13 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       part(box(10, 4.2, 7.5), 0x5a3a2a, { y: -.6 }), part(box(10.6, .5, 8.1), 0x2b2b2b, { y: 3.6 }),
       part(box(1.4, 2.4, .2), 0x2b1a10, { z: 3.8 }), part(box(2.4, .3, 1.4), 0x7a5a3a, { z: 4.4, y: -.1 }),
       part(box(.12, 2.6, .12), 0x444444, { x: -1.6, y: 3.9, z: 3.2 }), part(box(.12, 2.6, .12), 0x444444, { x: 1.6, y: 3.9, z: 3.2 }),
-      // a small car park in front, as wide and as deep as the bar, with three bays each side of the door (its road, r22,
-      // ends in it: the bar stands .1 up, the car park's top just under a road's surface)
+    ])))
+    // a small car park in front, as wide and as deep as the bar, with three bays each side of the door (its road, r22,
+    // ends in it, under its top: the bar stands .1 up)
+    bar.add(mesh(merge([
       part(box(10, .13, 7.5), 0x55595b, { y: -.1, z: 7.5 }),
       ...[-4.85, -3.25, -1.65, 1.65, 3.25, 4.85].map(x => part(box(.14, .03, 3), 0xeeeeee, { x, y: .03, z: 5.4 })),
-    ])))
+    ]), MAT.lot))
     for (const x of [-3, 3]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), MAT.glass); w.position.set(x, 1.8, 3.77); bar.add(w) }
     const sign = signMesh('SEO', 4.4, 1.6, { w: 256, h: 96, bg: '#1b1214', fg: '#ff3b4e', font: '900 72px Rubik, sans-serif', border: '#ff3b4e', double: true })
     sign.position.set(0, 5.6, 3.25); bar.add(sign)
