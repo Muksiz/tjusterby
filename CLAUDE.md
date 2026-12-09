@@ -71,10 +71,27 @@ label:
 - Write commit messages, code comments and pull request text in English. Everything the player sees is Swedish.
 - Don't merge your own pull request unless the person you work for tells you to.
 
+### Write your own tests
+
+Prove that what you build works with headless tests of your own, written alongside the change. Don't rely on
+trying it by hand or on reading the code.
+
+- Tests live in `tests/`, named `*.test.js`, and run with `bun test` (Bun's built-in runner, no extra packages).
+  `tests/game.test.js` is an example to copy.
+- Test the logic directly: the modules with no DOM or three.js (`src/game.js`, `src/paper.js`,
+  `src/world/roadnet.js`, `land.js`, `traffic.js`). If what you build can't be tested that way, move its logic into
+  a module that can be, and keep the drawing separate.
+- Cover what the change is for, the edge cases, and that the features it touches still work. A bug fix gets a
+  test that fails without the fix.
+- Keep tests fast and deterministic: pass a seeded random source where the code takes one (`rnd`), and don't
+  depend on timing.
+- Never delete or weaken a test to make it pass. If a test is wrong, say why in the pull request.
+
 ### Before you open a pull request
 
-There are no tests and no linter (see Commands below), so check by hand:
+There is no linter, so check by hand as well:
 
+- `bun test` passes, with your new tests among them.
 - `bun run build` succeeds, and the build makes no external requests.
 - For any change to the game's numbers or rules: `bun run sim 4 ostbanan` and `bun run sim 4 googol`. Both
   routes should still finish in about 45 minutes.
@@ -91,9 +108,10 @@ bun run dev                        # Vite dev server; open with ?dev for endless
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
+bun test                           # the headless tests in tests/
 ```
 
-There are no tests and no linter. `bun run sim` is how balance changes are checked: both routes
+There is no linter. `bun test` runs the tests, and `bun run sim` is how balance changes are checked: both routes
 should finish in about 45 minutes (e.g. `bun run sim 4 ostbanan` and `bun run sim 4 googol`).
 
 ## Conventions
