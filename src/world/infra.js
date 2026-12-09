@@ -22,7 +22,8 @@ export function buildRoads(L, scene) {
   const layer = createRoadLayer(L, group)
   // each street's line as far as the board's edge: what the vehicle routes follow
   const out = {}
-  const lines = () => { for (const k in out) delete out[k]; for (const r of L.roads) out[r.id] = clipToBoard(r.line, .2) }
+  // (a map street the player has cut: the whole of it, as it was, L.net.street; the vehicles are not drawn on the gaps)
+  const lines = () => { for (const k in out) delete out[k]; for (const r of L.roads) out[r.id] = clipToBoard(r.line, .2); for (const id of L.net.cut ?? []) out[id] = clipToBoard(L.net.street(id).line, .2) }
   lines()
   scene.add(group)
 
@@ -30,7 +31,7 @@ export function buildRoads(L, scene) {
   // the end of what is left (the stub's end where the cut-off part began), and a barrier
   const cones = {}
   for (const [id, gone] of [['r19', 'r20'], ['r21', 'r22']]) {
-    const S = L.roads.find(r => r.id === id)?.line, G = L.roads.find(r => r.id === gone)?.line
+    const S = L.net.street(id)?.line, G = L.net.street(gone)?.line
     if (!S || !G) continue
     // from the stub's end where the cut-off part began, inwards
     const dEnd = p => Math.min(...[G[0], G.at(-1)].map(q => Math.hypot(p[0] - q[0], p[1] - q[1])))
@@ -646,8 +647,8 @@ export function buildRoads(L, scene) {
       if (changed.length) layer.update({ changed })
       return changed
     },
-    // after the road network changed (the road tool): the streets' lines again (routes keep theirs: the streets they
-    // use can't be torn down)
+    // after the road network changed (the road tool): the streets' lines again (routes keep theirs: a street of theirs
+    // torn down is driven as it was whole, the vehicles hidden over the gap: vehicles.js)
     refresh(change) { layer.update(change); lines() },
     // cut a road off: the far part (gone) and its traffic go, cones close the stub: Borgnäsvägen (r19 + r20) for the
     // airport's earthworks, the road into Hammars (r21 + r22) when Hammars floods. The stub stays open as far as the

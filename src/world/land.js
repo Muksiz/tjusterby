@@ -881,7 +881,7 @@ export function buildLand(M = MAIN) {
   // outside its asphalt a point is (less than 0 inside: the road's edge to the bay's, tapering at the ends), and the
   // shelter behind it (shelter, shelterA its angle, facing the road)
   const stops = Object.fromEntries(Object.entries(M.stops ?? {}).map(([k, [id, P0]]) => {
-    const road = roads.find(q => q.id === id), line = road.line, hw = road.w / 2, d2 = p => (p[0] - P0[0]) ** 2 + (p[1] - P0[1]) ** 2
+    const road = net.street(id), line = road.line, hw = road.w / 2, d2 = p => (p[0] - P0[0]) ** 2 + (p[1] - P0[1]) ** 2
     const i = line.reduce((b, p, j) => d2(p) < d2(line[b]) ? j : b, 0), Q = line[i]
     const a = line[Math.max(0, i - 3)], b = line[Math.min(line.length - 1, i + 3)], tl = Math.hypot(b[0] - a[0], b[1] - a[1])
     const t = [(b[0] - a[0]) / tl, (b[1] - a[1]) / tl], r = [-t[1], t[0]]
@@ -976,7 +976,7 @@ export function buildLand(M = MAIN) {
   // the road to the stop, out from the stop back to the road; the road's end of both is before the stub, the way the
   // buses come (c). drive: the lanes driven (for the asphalt)
   const loops = Object.fromEntries(Object.entries(M.loops ?? {}).map(([k, [id, C, stopDeg = 0, left = true]]) => {
-    const line = roads.find(r => r.id === id).line, d2 = p => (p[0] - C[0]) ** 2 + (p[1] - C[1]) ** 2
+    const line = net.street(id).line, d2 = p => (p[0] - C[0]) ** 2 + (p[1] - C[1]) ** 2
     const i = line.reduce((b, p, j) => d2(p) < d2(line[b]) ? j : b, 0), Q = line[i]
     const a = line[Math.max(0, i - 2)], b = line[Math.min(line.length - 1, i + 2)], tl = Math.hypot(b[0] - a[0], b[1] - a[1])
     const Lc = Math.sqrt(d2(Q)), e = [(C[0] - Q[0]) / Lc, (C[1] - Q[1]) / Lc]
