@@ -20,10 +20,10 @@ export const ROAD_SPEC = {
   service: { w: 3.6, surf: 'light' },
   track: { w: 3, surf: 'gravel' },
 }
-// surfaces' colours [r, g, b] 0…1 (linear-ish greys; the material multiplies them in)
+// surfaces' colours [r, g, b] 0…1 as they should look (sRGB)
 export const SURFACE = {
-  dark: [.30, .31, .33], asphalt: [.36, .37, .38], light: [.44, .44, .44], paved: [.56, .53, .48], gravel: [.60, .54, .43], cobble: [.50, .47, .43],
-  line: [.93, .93, .90], bank: [.42, .50, .30], deck: [.62, .62, .60],
+  dark: [.36, .37, .39], asphalt: [.43, .44, .45], light: [.52, .52, .51], paved: [.66, .62, .56], gravel: [.68, .61, .48], cobble: [.56, .53, .49],
+  line: [.95, .95, .92], bank: [.47, .56, .34], deck: [.70, .70, .68],
 }
 
 // a road's width and surface from its class, flags and lanes

@@ -6,7 +6,7 @@ import { tileRoads } from '../map/roadshape.js'
 function geometry({ pos, col, idx }) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col.map(v => Math.pow(v, 2.2)), 3))
   g.setIndex(idx)
   g.computeVertexNormals()
   return g
