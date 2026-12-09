@@ -387,7 +387,9 @@ a rounded fan, narrow at the car and widening ahead, in which two spots by the l
 pool over a faint spill, with a dim glow on the road at the lamps; the right side reaches a little further. Old
 vehicles (the raggare's cars, the cruise, tractors, Neste's diesel, `OLD_SHARE` of the background cars: `c.old`) have
 warm lamps (`MAT.lamp`, `TONE.old`), the rest white ones (`MAT.ledLamp`, `TONE.modern`); `lampTone(g, old)` sets a
-model's, and the background cars draw their front lamps in two instanced meshes, one per tone.
+model's, and the background cars draw their front lamps in instanced meshes, one per tone. A car standing in its bay
+dims to parking lights (`c.pk`, `parkFade`, `PARK`): its beam goes out (the instanced beam's tint, or `headlights`'s
+`park`) and its lamps switch to `MAT.lampPark`/`MAT.ledLampPark`, lit at `PARK.glass` of their full night glow.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site

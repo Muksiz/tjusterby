@@ -1,6 +1,6 @@
 // Headless tests for the headlights' pattern and tones in src/world/beam.js: run with `bun test`.
 import { describe, expect, test } from 'bun:test'
-import { beamAlpha, LAMP_V, BEAM_W, TONE } from '../src/world/beam.js'
+import { beamAlpha, LAMP_V, BEAM_W, TONE, PARK, parkFade } from '../src/world/beam.js'
 
 const rgb = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255]
 
@@ -67,5 +67,31 @@ describe('headlight tones', () => {
     expect(Math.abs(mr - mb)).toBeLessThan(30)
     expect(mb).toBeGreaterThan(ob)
     for (const k of ['lamp', 'glow']) expect(rgb(TONE.old[k])[2]).toBeLessThan(rgb(TONE.modern[k])[2])
+  })
+})
+
+describe('parking lights', () => {
+  test('a parked car dims to its parking lights over about PARK.T seconds, and back when it drives off', () => {
+    let k = 0
+    for (let t = 0; t < PARK.T / 2; t += .05) k = parkFade(k, true, .05)
+    expect(k).toBeGreaterThan(.3)
+    expect(k).toBeLessThan(.7)
+    for (let t = 0; t < PARK.T; t += .05) k = parkFade(k, true, .05)
+    expect(k).toBe(1)
+    k = parkFade(k, true, 1)
+    expect(k).toBe(1)
+    k = parkFade(k, false, PARK.T / 4)
+    expect(k).toBeCloseTo(.75, 5)
+    k = parkFade(k, false, 10)
+    expect(k).toBe(0)
+  })
+
+  test('standing still a frame (dt 0) changes nothing', () => {
+    expect(parkFade(.4, true, 0)).toBe(.4)
+    expect(parkFade(.4, false, 0)).toBe(.4)
+  })
+
+  test('parking lights are dimmer than the lamps, but still lit', () => {
+    for (const k of ['glass', 'glare']) { expect(PARK[k]).toBeGreaterThan(0); expect(PARK[k]).toBeLessThan(.5) }
   })
 })

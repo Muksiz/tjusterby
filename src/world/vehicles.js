@@ -7,7 +7,7 @@ import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
 import { traffic } from './traffic.js'
 import { buildLights } from './lights.js'
 import { badgeTexture } from './badges.js'
-import { beamAlpha, BEAM_W, TONE, OLD_SHARE } from './beam.js'
+import { beamAlpha, BEAM_W, TONE, OLD_SHARE, PARK, parkFade } from './beam.js'
 
 const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
 
@@ -315,24 +315,29 @@ function addBeams(g, front, z, y, old = false) {
   g.userData.beam = [beam]; g.userData.beamW = z * BEAM_W; g.userData.flare = flare
   lampTone(g, old)
 }
-// light a model's lamps, beam and glare old (warm) or modern (white)
+// light a model's lamps, beam and glare old (warm) or modern (white); userData.lamps: its front lamps' meshes
+const LAMP_MATS = [MAT.lamp, MAT.ledLamp, MAT.lampPark, MAT.ledLampPark]
+const lampMat = (old, park) => park ? (old ? MAT.lampPark : MAT.ledLampPark) : old ? MAT.lamp : MAT.ledLamp
 function lampTone(g, old) {
   const T = old ? TONE.old : TONE.modern
-  for (const c of g.children) if (c.material === MAT.lamp || c.material === MAT.ledLamp) c.material = old ? MAT.lamp : MAT.ledLamp
+  g.userData.lamps = g.children.filter(c => LAMP_MATS.includes(c.material)); g.userData.old = old
+  for (const c of g.userData.lamps) c.material = lampMat(old, false)
   if (!g.userData.beam) return
   g.userData.beam[0].material.color.set(T.beam); g.userData.flare[0].material.color.set(T.beam)
 }
 // move a model's lamps' strips and glare to a front at x (a train swapped to freight: the diesel's front is further back)
 function beamsAt(o, front) { for (const q of [...o.userData.beam, ...o.userData.flare]) q.position.x = front + .2 }
-export function headlights(o, night, high = 0) {
+// park: 0..1, how far it has dimmed to its parking lights (standing in a bay: see beam.js PARK)
+export function headlights(o, night, high = 0, park = 0) {
   const ud = o.userData
   if (!ud.beam) return
-  const on = night > .05 || high > 0
-  if (on) ud.beam[0].material.opacity = night * BEAM_NIGHT + high * BEAM_HIGH
+  const on = (night > .05 && park < 1) || high > 0
+  if (on) ud.beam[0].material.opacity = night * BEAM_NIGHT * (1 - park) + high * BEAM_HIGH
+  if (ud.lamps) for (const l of ud.lamps) l.material = lampMat(ud.old, park > .5)
   for (const b of ud.beam) { b.visible = on; if (on) b.scale.set(lerp(BEAM_L, 24, high), 1, ud.beamW * lerp(1, 1.25, high)) }
   const fl = high > 0 || night > .3
   for (const q of ud.flare) { q.visible = fl; q.scale.setScalar(high > 0 ? 3.4 : 1.5) }
-  ud.flare[0].material.opacity = high > 0 ? high : night * .4
+  ud.flare[0].material.opacity = high > 0 ? high : night * .4 * lerp(1, PARK.glare, park)
 }
 // the quad of a model with lamps at (front, ±z), in the model's frame, for an InstancedMesh
 const beamPair = (front, z) => BEAM_GEO.clone().scale(BEAM_L, 1, z * BEAM_W).translate(front + .2, .15, 0)
@@ -1633,17 +1638,21 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   for (const c of cars) c.old = !!c.ragg || ro() < OLD_SHARE
   const carMesh = new THREE.InstancedMesh(carGeo, MAT.vcShiny, cars.length)
   // the front lamps: the old cars' (warm) and the modern ones' (white), each car in one and hidden in the other
-  const carLampOld = new THREE.InstancedMesh(carLamps.front, MAT.lamp, cars.length), carLampNew = new THREE.InstancedMesh(carLamps.front, MAT.ledLamp, cars.length)
-  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), carLampF = { setMatrixAt: (i, m) => { carLampOld.setMatrixAt(i, cars[i].old ? m : ZERO); carLampNew.setMatrixAt(i, cars[i].old ? ZERO : m) } }
-  carLampOld.frustumCulled = carLampNew.frustumCulled = false // (each holds hidden instances at the origin)
+  // and each dimmed to parking lights (a car standing in its bay, c.pk past half: see beam.js PARK)
+  const carLampMs = [false, true].flatMap(park => [false, true].map(old => new THREE.InstancedMesh(carLamps.front, lampMat(old, park), cars.length)))
+  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
+  const carLampF = { setMatrixAt: (i, m) => { const c = cars[i], at = (c.pk > .5 ? 2 : 0) + (c.old ? 1 : 0); carLampMs.forEach((l, k) => l.setMatrixAt(i, k === at ? m : ZERO)) } }
+  for (const l of carLampMs) { l.frustumCulled = false; l.userData.dynamic = true } // (each holds hidden instances at the origin)
   const carLampR = new THREE.InstancedMesh(carLamps.rear, MAT.red, cars.length)
   const carBeam = new THREE.InstancedMesh(beamPair(2.12, .65), beamMat(), cars.length); carBeam.raycast = noPick; carBeam.visible = false; carBeam.frustumCulled = false
+  // a car's beam: its tone, put out as it parks (additive: darker is dimmer)
+  const _tone = new THREE.Color(), beamTone = c => _tone.set(c.old ? TONE.old.beam : TONE.modern.beam).multiplyScalar(1 - (c.pk || 0))
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
-  cars.forEach((c, i) => { carMesh.setColorAt(i, new THREE.Color(r.pick(palette))); carBeam.setColorAt(i, new THREE.Color(c.old ? TONE.old.beam : TONE.modern.beam)) })
+  cars.forEach((c, i) => { carMesh.setColorAt(i, new THREE.Color(r.pick(palette))); carBeam.setColorAt(i, beamTone(c)) })
   carMesh.castShadow = true
   // these move every frame: nothing else (the flood in Hammars) should touch their instances
-  carMesh.userData.dynamic = carLampOld.userData.dynamic = carLampNew.userData.dynamic = carLampR.userData.dynamic = carBeam.userData.dynamic = true
-  root.add(carMesh, carLampOld, carLampNew, carLampR, carBeam)
+  carMesh.userData.dynamic = carLampR.userData.dynamic = carBeam.userData.dynamic = true
+  root.add(carMesh, ...carLampMs, carLampR, carBeam)
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   const CAR_L = 4.6 * CAR_SIZE, CAR_ACC = 6, DEC = 14
@@ -1895,6 +1904,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       c.fade = still ? +c.on : clamp(c.fade + (c.on ? dt : -dt) * 2.5, 0, 1)
       if (c.wait > 0) c.fade = 0
       const P = c.P, s = clamp(c.s, 0, P.len)
+      // parking lights: dimmed while it stands in its bay (c.pk; its beam's tint follows it)
+      const pkd = !!P.park && c.parkP !== P && c.s > P.park.s - 1 && c.v < .4, pk0 = c.pk || 0
+      c.pk = still ? +pkd : parkFade(pk0, pkd, dt)
+      if (c.pk !== pk0) { carBeam.setColorAt(i, beamTone(c)); carBeam.instanceColor.needsUpdate = true }
       let d
       if (P.rev && s > P.rev[0] - 3 && s < P.rev[1] + 3) {
         // in and out of a parking bay: it stops dead at each end of backing out (P.rev), where the way turns back on
@@ -1916,11 +1929,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (!hx.paved && ri === 'r12' && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
       if (size > 0) stuckAt(dummy, c)
       // (a raggare: its own model where its instance would be)
-      if (c.model) { const m = c.model; m.visible = size > 0; m.position.copy(dummy.position); m.rotation.copy(dummy.rotation); m.scale.copy(dummy.scale); dummy.scale.setScalar(0); headlights(m, nightK, 0) }
+      if (c.model) { const m = c.model; m.visible = size > 0; m.position.copy(dummy.position); m.rotation.copy(dummy.rotation); m.scale.copy(dummy.scale); dummy.scale.setScalar(0); headlights(m, nightK, 0, c.pk) }
       dummy.updateMatrix()
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); carBeam.setMatrixAt(i, dummy.matrix)
     })
-    carMesh.instanceMatrix.needsUpdate = carLampOld.instanceMatrix.needsUpdate = carLampNew.instanceMatrix.needsUpdate = carLampR.instanceMatrix.needsUpdate = carBeam.instanceMatrix.needsUpdate = true
+    for (const l of carLampMs) l.instanceMatrix.needsUpdate = true
+    carMesh.instanceMatrix.needsUpdate = carLampR.instanceMatrix.needsUpdate = carBeam.instanceMatrix.needsUpdate = true
     beamNight(carBeam, nightK)
   }
 

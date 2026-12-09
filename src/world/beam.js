@@ -38,5 +38,13 @@ export const TONE = {
   old: { lamp: 0xfff0c0, glow: 0xffc864, beam: 0xffcf78 },
   modern: { lamp: 0xf4f8ff, glow: 0xeef4ff, beam: 0xe4eeff },
 }
+// parking lights: a car standing in its bay dims its lamps (the glass glows at PARK.glass of its full light, the glare at
+// PARK.glare) and puts out its beam; parkFade moves its parked share k (0 driving, 1 parked) towards where it is,
+// in about PARK.T seconds
+export const PARK = { glass: .22, glare: .4, T: .8 }
+export function parkFade(k, parked, dt) {
+  const to = parked ? 1 : 0, step = dt / PARK.T
+  return k < to ? Math.min(to, k + step) : Math.max(to, k - step)
+}
 // the share of the background traffic that is old cars
 export const OLD_SHARE = .3
