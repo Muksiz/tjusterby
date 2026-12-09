@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine } from './geo.js'
+import { derbySign } from './badges.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS, lotMesh } from './kit.js'
 import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
@@ -1346,11 +1347,12 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   // (they go under with the rest of Hammars: flood.js sinks them, see world/index.js)
   const bar = new THREE.Group(), barScreen = new THREE.Group()
   {
-    // a low timber house with a flat roof, a door and two warm windows, and SEO in red neon above the door
+    // a low timber house with a flat roof, a door and two warm windows, and over the door a sign: SEO in red neon, and
+    // under it the derby, IFK's badge against Jokerit's (badges.js)
     bar.add(mesh(merge([
       part(box(10, 4.2, 7.5), 0x5a3a2a, { y: -.6 }), part(box(10.6, .5, 8.1), 0x2b2b2b, { y: 3.6 }),
       part(box(1.4, 2.4, .2), 0x2b1a10, { z: 3.8 }), part(box(2.4, .3, 1.4), 0x7a5a3a, { z: 4.4, y: -.1 }),
-      part(box(.12, 2.6, .12), 0x444444, { x: -1.6, y: 3.9, z: 3.2 }), part(box(.12, 2.6, .12), 0x444444, { x: 1.6, y: 3.9, z: 3.2 }),
+      part(box(.12, 3, .12), 0x444444, { x: -2, y: 3.9, z: 3.2 }), part(box(.12, 3, .12), 0x444444, { x: 2, y: 3.9, z: 3.2 }),
     ])))
     // a small car park in front, as wide and as deep as the bar, with three bays each side of the door (its road, r22,
     // ends in it, under its top: the bar stands .1 up)
@@ -1359,8 +1361,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       ...[-4.85, -3.25, -1.65, 1.65, 3.25, 4.85].map(x => part(box(.14, .03, 3), 0xeeeeee, { x, y: .03, z: 5.4 })),
     ]), MAT.lot))
     for (const x of [-3, 3]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), MAT.glass); w.position.set(x, 1.8, 3.77); bar.add(w) }
-    const sign = signMesh('SEO', 4.4, 1.6, { w: 256, h: 96, bg: '#1b1214', fg: '#ff3b4e', font: '900 72px Rubik, sans-serif', border: '#ff3b4e', double: true })
-    sign.position.set(0, 5.6, 3.25); bar.add(sign)
+    const sign = new THREE.Mesh(twoSided(6.4, 2.4), new THREE.MeshStandardMaterial({ map: derbySign(), roughness: .6 }))
+    sign.position.set(0, 6, 3.25); bar.add(sign)
     const [x, z] = SITES.bar, [fx, fz] = SITES.barFace
     at(bar, x, z, Math.atan2(fx - x, fz - z), .1)
     // the screen: as wide as a house and as thin as a board, on two legs, facing the bar

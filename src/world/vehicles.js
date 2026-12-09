@@ -6,6 +6,7 @@ import { part, merge, box, cyl, cone, wheel, MAT, mesh, signTexture } from './ki
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
 import { traffic } from './traffic.js'
 import { buildLights } from './lights.js'
+import { badgeTexture } from './badges.js'
 
 const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
 
@@ -165,44 +166,9 @@ const PAINT = {
 // the load: a heap of crushed rock inside the rim, its top clear above the rim's (no flicker where they meet)
 const loadGeo = merge([part(box(5.6, .55, 2.3), 0x8f7a5a, { x: 3, y: 2.55 }), part(cone(1.6, 1.1, 7), 0x9a8566, { x: 3, y: 3, sx: 1.6, sz: .7 })])
 const dumperLamps = lamps(4.75, -4.65, .85, 1.1)
-// stickers: badges painted here in the clubs' colours (not their real logos). IFK: a red and blue shield on white;
-// Jokerit: a round black badge with a red rim and a jester's cap, the jokers being the club's name
+// stickers: the clubs' badges (badges.js)
 const STICKERS = {}
-function badge(k) {
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256
-  const g = cv.getContext('2d')
-  const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r) }
-  if (k === 'ifk') {
-    g.fillStyle = '#f6f4ee'; round(6, 6, 500, 244, 28); g.fill()
-    g.lineWidth = 10; g.strokeStyle = '#1d4f9a'; g.stroke()
-    // the shield: blue, a white diagonal band and a red field below it
-    const shield = () => { g.beginPath(); g.moveTo(40, 40); g.lineTo(196, 40); g.lineTo(196, 130); g.quadraticCurveTo(196, 200, 118, 226); g.quadraticCurveTo(40, 200, 40, 130); g.closePath() }
-    shield(); g.fillStyle = '#1d4f9a'; g.fill()
-    g.save(); shield(); g.clip()
-    g.fillStyle = '#c8312a'; g.beginPath(); g.moveTo(40, 226); g.lineTo(40, 150); g.lineTo(196, 80); g.lineTo(196, 226); g.fill()
-    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(40, 132); g.lineTo(196, 62); g.lineTo(196, 92); g.lineTo(40, 162); g.fill()
-    g.restore()
-    shield(); g.lineWidth = 8; g.strokeStyle = '#f2c230'; g.stroke()
-    g.fillStyle = '#f2c230'; g.font = '800 40px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', 118, 90)
-    g.fillStyle = '#1d4f9a'; g.font = '900 120px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('IFK', 352, 112)
-    g.fillStyle = '#c8312a'; g.font = '700 30px Rubik, sans-serif'; g.fillText('HELSINGFORS', 352, 196)
-  } else {
-    g.fillStyle = '#121212'; round(6, 6, 500, 244, 28); g.fill()
-    g.lineWidth = 10; g.strokeStyle = '#d63f2e'; g.stroke()
-    // the badge: a red ring, a black disc, a jester's cap with three points and bells
-    g.fillStyle = '#d63f2e'; g.beginPath(); g.arc(128, 128, 104, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#121212'; g.beginPath(); g.arc(128, 128, 86, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#f4f4f2'; g.fillRect(70, 150, 116, 26)
-    const point = (x1, tx, ty, x2, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(x1, 152); g.quadraticCurveTo((x1 + tx) / 2, ty + 40, tx, ty); g.quadraticCurveTo((x2 + tx) / 2, ty + 50, x2, 152); g.fill() }
-    point(72, 58, 72, 118, '#d63f2e'); point(104, 128, 54, 152, '#f4f4f2'); point(138, 198, 72, 184, '#d63f2e')
-    g.fillStyle = '#f2c230'; for (const [x, y] of [[58, 72], [128, 54], [198, 72]]) { g.beginPath(); g.arc(x, y, 10, 0, Math.PI * 2); g.fill() }
-    g.fillStyle = '#f4f4f2'; g.font = '800 76px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('JOKERIT', 362, 112)
-    g.fillStyle = '#d63f2e'; g.font = '700 28px Rubik, sans-serif'; g.fillText('HELSINKI', 362, 186)
-  }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
-  return t
-}
-const sticker = k => STICKERS[k] ??= new THREE.MeshStandardMaterial({ roughness: .6, map: badge(k) })
+const sticker = k => STICKERS[k] ??= new THREE.MeshStandardMaterial({ roughness: .6, map: badgeTexture(k) })
 // the dump truck's hazard lights (userData.hazard(on, t): blinking while it tips): an amber lamp at each corner of the
 // cab and the chassis, with a glow, and the beacon on the cab roof (across it) flashing with them
 const HAZ_AT = [[4.8, 1.75, 1.2], [4.8, 1.75, -1.2], [-4.82, .95, .75], [-4.82, .95, -.75]]
