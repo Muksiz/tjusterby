@@ -795,6 +795,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const legit = b => { for (let i = 0; b && i < 12; i++) { if (b.root) return true; b = b.heldBy } return false }
   // a vehicle that has had to wait this long behind something that isn't held for good reason drives through it
   const PATIENT = 10
+  // how far the player's vehicles stop short of the one in front, bumper to bumper
+  const KEEP = 2.5
   // blocked(x, z): has this spot turned to paperclips? A vehicle that gets there is stuck for good, knocked askew
   let blocked = null, calm = false
   const stuckAt = (o, v) => {
@@ -909,7 +911,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         }
         if (gate && !still) for (const P of new Set(items.map(it => it.P))) queue(P, items.filter(it => it.P === P), 16, wb + 4)
         // in a one-at-a-time place: on its way in past zone, or not yet out past zoneEnd on the way back
-        const inZone = u => { const c = u.cur; return !!c && (c.P.zone != null && c.leg === 0 && c.s >= c.P.zone || c.P.zoneEnd != null && c.P === u.B && c.s <= c.P.zoneEnd) }
+        const inZone = u => { const c = u.cur; return !!c && (c.P.zone != null && c.s >= c.P.zone || c.P.zoneEnd != null && c.s <= c.P.zoneEnd) }
         for (const it of items) {
           const v = it.v
           // how fast its clock may run: slower as it closes on something in its way, a red light or a place taken
@@ -927,14 +929,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               const d = gs - it.s
               if (d > -1 && d < 18 && cars.some(c => c.P && shown(c) && !(c.ghost > 0) && c.v > .5 && c.hx * fx + c.hz * fz < .7 && Math.hypot(c.x - gx, c.z - gz) < 16 && (gx - c.x) * c.hx + (gz - c.z) * c.hz > -1)) { const g = clamp((d - .3) / 12, 0, 1); if (g < f) { f = g; why = true } }
             }
-            if (it.P.zone != null && it.leg === 0) {
+            if (it.P.zone != null) {
               const d = it.P.zone - it.s
               if (d > -1 && d < 40 && list.some(u => u !== v && inZone(u))) { const g = clamp((d - .3) / 14, 0, 1); if (g < f) { f = g; why = true } }
             }
             if (!(v.ghost > 0)) {
-              const g = clamp((clearAhead(v.obj, half, v) - 5) / 10, 0, 1)
+              const g = clamp((clearAhead(v.obj, half, v) - KEEP) / 10, 0, 1)
               if (g < f) { f = g; why = false; by = block }
-              const g2 = clamp((pathClear(it.P, it.s, it.dir, half, v, 24, v.ov > .5 ? -1 : 1) - 5) / 10, 0, 1)
+              const g2 = clamp((pathClear(it.P, it.s, it.dir, half, v, 24, v.ov > .5 ? -1 : 1) - KEEP) / 10, 0, 1)
               if (g2 < f) { f = g2; why = false; by = pathBy }
             }
             // a bus at a stop pulls out only once the lane beside it and just ahead is clear (not what is behind it: the
@@ -989,7 +991,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           v.obj.scale.setScalar((age < .6 ? smooth(0, .6, age) : 1) * edge * baseOf(v.obj))
           if (stuckAt(v.obj, v)) continue
           // (the money for a trip: where it turns round, or for a line with stops, at each stop and where it turns round)
-          if (P.stops) { const k = st.stop != null ? leg * 10 + st.stop : st.unload != null || (leg === 1 && st.wait > 0 && st.s === 0) ? 99 : null; if (k != null && v.atStop !== k && v.atStop !== undefined && !still) hooks.onTrip(kind, v.obj.position); v.atStop = k }
+          if (P.stops) { const k = st.stop != null ? leg * 10 + st.stop : st.unload != null || (leg === (P.edgeOut ? 0 : 1) && st.wait > 0 && st.s === 0) ? 99 : null; if (k != null && v.atStop !== k && v.atStop !== undefined && !still) hooks.onTrip(kind, v.obj.position); v.atStop = k }
           else if (v.leg !== -1 && v.leg !== leg && !still) hooks.onTrip(kind, v.obj.position)
           v.leg = leg
         }
@@ -1004,7 +1006,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // branches off if it must) and parks, and back to work afterwards. yard: likewise, bays at home, for 'tired' (without
   // them they stop where they are); from those they go home to load up before they set off.
   // onHome(v): called each time one is home. loading(): the one being loaded, { obj, f } (f: 0 to 1 through LOADING)
-  const TURN = 2.4, TIP = 3, LOADING = 3, GAP = 16, HOLD = 19, TIPQ = 26
+  // (DH: a dump truck's half length as drawn; GAP: how far apart two of them stop, centre to centre, KEEP bumper to
+  // bumper from anything else)
+  const DH = 5.2 * BIG_SIZE, TURN = 2.4, TIP = 3, LOADING = 3, GAP = 2 * DH + 4.4, HOLD = 19, TIPQ = 26
   function roam(kind, paths, make, { speed, dwell, wb, max, onHome, coffee = [], yard = [], kit: withKit = false, dock = null }) {
     wb *= BIG_SIZE
     const list = [], all_ = Object.values(paths)
@@ -1016,21 +1020,39 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // (home is taken: one being loaded, reversing in, or just leaving)
     const homeBusy = v => list.some(u => u !== v && !u.stuck && (u.dockStage === 3 || (!u.dockStage && !u.parked && !u.P.rest && (u.s === 0 || (u.dir > 0 && u.s < 13)))))
     let jobP = null, jobT = 0, mode = 'work', loading = null
-    // one at a time at a tip (where a path ends): another is turning round or tipping there, leaving it, or on its way
-    // in past the queueing point; the next waits TIPQ short of the end (v.tipQ)
-    const ends = new Map(), _e = [0, 0, 0]
+    // one at a time at a tip (where a path ends): the next waits short of it (v.tipQ, at qOf(P).q) until none is
+    // turning in, tipping, turning round or on its way out there, and queued ones go in the order they came (v.qAt).
+    // Where the path ends along a short dirt spur off the road, they wait on the road before the turn-off, so one never
+    // starts to turn in while another is in the spur (one lane), and one coming out must be clear of the turn-off
+    const ends = new Map(), _e = [0, 0, 0], quays = new Map()
+    let qN = 0
     const endOf = P => { if (!ends.has(P)) { P.side(P.len, 0, _e); ends.set(P, [_e[0], _e[2]]) } return ends.get(P) }
+    const qOf = P => {
+      if (!quays.has(P)) {
+        let i = P.n - 1; while (i > 0 && P.ids[i - 1] === 'field') i--
+        const spur = P.len - P.s[i], short = spur > .5 && spur < 40
+        const q = short ? Math.min(P.len - TIPQ, P.s[i] - 12) : P.len - TIPQ
+        quays.set(P, { q, inn: P.len - q, out: Math.max(18, short ? spur + DH + 3 : 0) })
+      }
+      return quays.get(P)
+    }
     const tipBusy = v => {
       const e = endOf(v.P)
       return list.some(u => {
         if (u === v || u.stuck || u.parked || u.P.rest || u.P.coffee) return false
-        const f = endOf(u.P), left = u.P.len - u.s
+        const f = endOf(u.P), left = u.P.len - u.s, Q = qOf(u.P)
         if (Math.hypot(f[0] - e[0], f[1] - e[1]) > 20) return false
-        return u.dir > 0 ? left < TIPQ + .5 && !u.tipQ : left < 18
+        if (u.tipQ) return u.qAt < (v.qAt ?? Infinity)
+        return u.dir > 0 ? left < Q.inn + .5 : left < Q.out
       })
     }
     const restFor = m => m === 'break' ? coffee : m === 'tired' ? yard : null
-    const pick = () => jobP || all_[Math.floor(Math.random() * all_.length)]
+    // each truck has a tip of its own (v.home, an index into paths: the one fewest have when it is bought) and drives
+    // only there, but to a building site while there is a job. A path with a way home of its own (P.hem: on the E18 and
+    // its one-way ramps) is driven out and P.hem back; P.hem runs from home to the same end, so the trip back along it
+    // (dir -1) is the way home the right way round
+    const homeOf = () => { const n = all_.map((_, k) => list.filter(u => u.home === k).length); return n.indexOf(Math.min(...n)) }
+    const pick = v => jobP || all_[v?.home ?? 0]
     // how far two paths from home run together
     const shared = new Map()
     const prefix = (P, Q) => {
@@ -1070,11 +1092,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       v.parked = false; v.wait = 0; v.pending = null
       if (v.tip) { v.tip = false; v.obj.userData.bed.rotation.z = 0 }
       if (v.s <= sh + .5) { if (v.dir > 0) v.P = Q; else turn(v, Q, v.s, 1) }
-      else { v.pending = Q; if (v.dir > 0) turn(v, v.P, v.s, -1, !!v.P.rest) }
+      else { v.pending = Q; if (v.dir > 0 && !v.P.hem) turn(v, v.P, v.s, -1, !!v.P.rest) }
     }
     // home: where to next (the kit: home with it, or off with it to the site, or to fetch it)
     function homeNext(v) {
-      let Q = v.pending || pick(); v.pending = null
+      let Q = v.pending || pick(v); v.pending = null
       if (kit?.v === v && kit.phase === 'home') endKit()
       else if (kit && !kit.v && mode === 'work' && !Q.rest) {
         if (kit.phase === 'wait' && Q === kit.P) Object.assign(kit, { v, phase: 'out', t: 0, born: worldT })
@@ -1183,10 +1205,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       set(n) {
         n = Math.min(n, max)
         while (list.length < n) {
-          const obj = make(), P = pick()
+          const obj = make(), home = homeOf(), P = jobP || all_[home], dir = Math.random() < .5 ? 1 : -1, Q = dir < 0 && P.hem ? P.hem : P
           Object.assign(obj.userData, { kind, born: worldT })
           root.add(obj); all.push(obj)
-          list.push({ obj, P, s: Math.random() * P.len, dir: Math.random() < .5 ? 1 : -1, wait: 0, fresh: true })
+          list.push({ obj, P: Q, home, s: Math.random() * Q.len, dir, wait: 0, fresh: true })
         }
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
       },
@@ -1195,7 +1217,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (jobP && !still && (jobT -= dt) <= 0) {
           const done = jobP; jobP = null
           if (kit?.phase === 'wait') endKit(); else if (kit) kit.over = true
-          for (const v of list) if (v.P === done && v.dir > 0 && !v.turn && !v.parked && !v.stuck && v !== kit?.v) reroute(v, pick())
+          for (const v of list) if (v.P === done && v.dir > 0 && !v.turn && !v.parked && !v.stuck && v !== kit?.v) reroute(v, pick(v))
         }
         const k = 1 - Math.exp(-dt * 10)
         loading = null
@@ -1209,7 +1231,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             // where to: coffee in the break (or a bay at home when tired), back to work after it
             if (!v.turn && !v.dockStage) {
               if (R?.length && !R.includes(v.P) && !R.includes(v.pending)) reroute(v, bay(v, R))
-              else if (mode === 'work' && (v.P.rest || v.pending?.rest) && !((v.leave -= dt) > 0)) reroute(v, pick())
+              else if (mode === 'work' && (v.P.rest || v.pending?.rest) && !((v.leave -= dt) > 0)) reroute(v, pick(v))
             }
             // at home and turning in to be loaded, or loading
             if (v.s === 0 && v.dir > 0 && !v.tip && (v.turn || v.wait > 0)) loading = { obj: o, f: v.turn ? 0 : clamp(1 - v.wait / LOADING, 0, 1) }
@@ -1254,8 +1276,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               }
               // or anything else in its way (a car, a bus), and at a red light
               if (!(v.ghost > 0)) {
-                const g = clamp((clearAhead(o, 5.2, v, 20) - 5) / 8, 0, 1); if (g < follow) { follow = g; why = false; by = block }
-                const g2 = clamp((pathClear(P, v.s, v.dir, 5.2, v, 22, v.ov > .5 ? -1 : 1) - 5) / 8, 0, 1); if (g2 < follow) { follow = g2; why = false; by = pathBy }
+                const g = clamp((clearAhead(o, DH, v, 20) - KEEP) / 8, 0, 1); if (g < follow) { follow = g; why = false; by = block }
+                const g2 = clamp((pathClear(P, v.s, v.dir, DH, v, 22, v.ov > .5 ? -1 : 1) - KEEP) / 8, 0, 1); if (g2 < follow) { follow = g2; why = false; by = pathBy }
               }
               // (out passing it goes through a red light rather than stop in the other lane)
               if (!(v.ov > .05)) for (const X of lights.onPath(P)) {
@@ -1283,9 +1305,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                 }
               } else {
                 const held = !docks && v.dir < 0 && v.s > HOLD - .01 && v.s + ds < HOLD && list.some(u => u !== v && !u.stuck && !u.parked && u.s < HOLD - 7)
-                // (the tip is taken: wait TIPQ short of it with the hazards on until it is free)
-                const qEnd = P.len - TIPQ
+                // (the tip is taken: wait short of it (qOf) with the hazards on until it is free)
+                const qEnd = qOf(P).q
                 v.tipQ = v.dir > 0 && !P.rest && !P.coffee && qEnd > 10 && v.s <= qEnd + .01 && v.s + ds > qEnd && tipBusy(v)
+                if (v.tipQ) v.qAt ??= qN++; else if (v.s > qEnd + .01 || v.dir < 0) v.qAt = undefined
                 v.s = held ? HOLD : v.tipQ ? qEnd : v.s + ds
                 if (v.tipQ) { v.root = v.legit = true; v.slow = 0 }
               }
@@ -1295,7 +1318,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                 v.s = P.len
                 if (P.rest) v.parked = true
                 else {
-                  hooks.onTrip(kind, o.position); turn(v, P, P.len, -1); v.wait = ud.load.visible ? TIP : dwell * .3; v.tip = ud.load.visible
+                  hooks.onTrip(kind, o.position); turn(v, P.hem ?? P, (P.hem ?? P).len, -1); v.wait = ud.load.visible ? TIP : dwell * .3; v.tip = ud.load.visible
                   // (towing the kit: it drops the trailer as it turns; come to fetch it: the excavator drives on)
                   if (kit?.v === v && kit.phase === 'out') Object.assign(kit, { phase: 'drop', t: 0, T: v.turn?.T ?? TURN, from: kitPose(trailer) })
                   else if (kit?.v === v && kit.phase === 'fetch') Object.assign(kit, { phase: 'load', t: 0 })
@@ -1388,7 +1411,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   // Lovisa's rubbish trucks: in from Borgå to tip at Valkom (infra.routes.sopbil); a while off the board between trips
   const sopbil = infra.routes.sopbil ? shuttle('sopbil', infra.routes.sopbil, () => MODELS.sopbil(), { speed: 20, dwell: 0, park: 12, wb: 6.6, max: 12 }, infra.routes.sopbilHem) : idle('sopbil')
-  const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 4, park: 1.5, wb: 6.6, max: 8 }, infra.routes.bussHem) : idle('buss')
+  const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 3, park: 6, wb: 6.6, max: 8 }, infra.routes.bussHem) : idle('buss')
 
   // ----- tractors working the fields around Tjusterby (or round the map's home) -----
   const [hx0, hz0] = L.map.home
