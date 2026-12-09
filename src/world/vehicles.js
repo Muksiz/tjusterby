@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, wheel, MAT, mesh, signTexture } from './kit.js'
-import { fromRunway, SITES } from './land.js'
+import { fromRunway, SITES, KUNGS_MEET } from './land.js'
 import { traffic } from './traffic.js'
 import { buildLights, STOP_LINE } from './lights.js'
 
@@ -131,7 +131,6 @@ const dumperGeo = (cab, rust) => merge([
   part(box(2.6, 2.6, 2.6), cab, { x: 3.4, y: .9 }), part(box(.2, 1.1, 2.3), GLASS, { x: 4.72, y: 2.2 }),
   part(box(.12, .9, .9), GLASS, { x: 3.4, y: 2.3, z: 1.31 }), part(box(.12, .9, .9), GLASS, { x: 3.4, y: 2.3, z: -1.31 }),
   part(box(.5, .3, 2.2), CHROME, { x: 4.75, y: 1 }),
-  part(box(1, .3, .5), 0xff8a1a, { x: 3.2, y: 3.5 }), // the beacon on the cab roof
   part(box(.3, 2.2, .3), 0x444444, { x: 2, y: 2.2, z: -1.05 }), // the exhaust stack
   part(box(9, .4, 1.8), 0x333333, { x: -.2, y: .7 }),
   ...[-4.7, 2.2].flatMap(x => [part(box(.1, .8, .7), BLACK, { x, y: .3, z: 1.1 }), part(box(.1, .8, .7), BLACK, { x, y: .3, z: -1.1 })]), // mudflaps
@@ -192,8 +191,28 @@ function badge(k) {
   return t
 }
 const sticker = k => STICKERS[k] ??= new THREE.MeshStandardMaterial({ roughness: .6, map: badge(k) })
+// the dump truck's hazard lights (userData.hazard(on, t): blinking while it tips): an amber lamp at each corner of the
+// cab and the chassis, with a glow, and the beacon on the cab roof (across it) flashing with them
+const HAZ_AT = [[4.8, 1.75, 1.2], [4.8, 1.75, -1.2], [-4.82, .95, .75], [-4.82, .95, -.75]]
+const hazGeo = merge(HAZ_AT.map(([x, y, z]) => part(box(.14, .3, .36), 0xffffff, { x, y, z })))
+const beaconGeo = merge([part(box(.5, .3, 1), 0xffffff, { x: 3.2, y: 3.5 })])
+const BEACON_OFF = new THREE.MeshStandardMaterial({ color: 0xff8a1a, roughness: .4 })
+BEACON_OFF.userData.noSnow = true
+function addHazards(g) {
+  _blinkSprite ??= new THREE.SpriteMaterial({ map: amberGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  const m = new THREE.Mesh(hazGeo, BLINK_OFF), beacon = new THREE.Mesh(beaconGeo, BEACON_OFF)
+  const glow = [...HAZ_AT, [3.2, 3.9, 0]].map(([x, y, z]) => { const q = new THREE.Sprite(_blinkSprite); q.position.set(x * 1.02, y, z * 1.05); q.scale.setScalar(2.4); q.visible = false; q.raycast = noPick; return q })
+  g.add(m, beacon, ...glow)
+  let was = false
+  g.userData.hazard = (on, t) => {
+    const lit = on && (t * 1.6) % 1 < .5
+    if (lit === was) return
+    was = lit; m.material = lit ? BLINK_ON : BLINK_OFF; beacon.material = lit ? BLINK_ON : BEACON_OFF; glow.forEach(q => { q.visible = lit })
+  }
+}
 MODELS.dumper = () => {
   const g = vehicle(PAINT.ifk.cab, dumperLamps), plane = new THREE.PlaneGeometry(3.4, 1.7), body = g.children[0]
+  addHazards(g)
   const bed = new THREE.Group(); bed.position.set(-4.6, 1.1, 0); g.add(bed)
   addBeams(g, 4.75, .85, 1.1)
   const bedMesh = mesh(PAINT.ifk.bed, MAT.vcShiny); bed.add(bedMesh)
@@ -222,7 +241,7 @@ const SOP_GREEN = 0x3d8b45
 const sopGeo = merge([
   part(box(2.6, 2.6, 2.6), 0xf4f4f2, { x: 3.4, y: .9 }), part(box(.2, 1.1, 2.3), GLASS, { x: 4.72, y: 2.2 }),
   part(box(.12, .9, .9), GLASS, { x: 3.4, y: 2.3, z: 1.31 }), part(box(.12, .9, .9), GLASS, { x: 3.4, y: 2.3, z: -1.31 }),
-  part(box(.5, .3, 2.2), CHROME, { x: 4.75, y: 1 }), part(box(1, .3, .5), 0xff8a1a, { x: 3.2, y: 3.5 }),
+  part(box(.5, .3, 2.2), CHROME, { x: 4.75, y: 1 }), part(box(.5, .3, 1), 0xff8a1a, { x: 3.2, y: 3.5 }),
   part(box(9, .4, 1.8), 0x333333, { x: -.2, y: .7 }),
   part(box(5.9, 2.9, 2.6), SOP_GREEN, { x: -1.15, y: 1.1 }), part(box(5.92, .45, 2.62), 0xf4f4f2, { x: -1.15, y: 2.1 }),
   part(box(.3, .3, 2.62), 0x2a5e30, { x: 1.7, y: 3.7 }),
@@ -387,6 +406,41 @@ export const carGeo = merge([
   ...wheels([1.3, -1.3], .85, .42, .3),
 ])
 const carLamps = lamps(2.12, -2.12, .65, .7)
+// The raggare's old cars (their meetups at Kungsporten: the background traffic's ragg cars): an eighties wedge-nosed
+// hatchback, a boxy seventies saloon, a low coupe with a spoiler, and a fifties American (the cruise's). Each model is
+// its paint (white, tinted per car: paint) and the rest; front, rear: where its lamps go
+const RAGG = {
+  hatch: {
+    paint: merge([part(box(4.4, .62, 1.76), 0xffffff, { y: .3 }), part(box(1.25, .3, 1.74), 0xffffff, { x: 1.55, y: .84, rz: -.13 }), part(box(2.1, .09, 1.56), 0xffffff, { x: -.5, y: 1.52 })]),
+    rest: merge([
+      part(box(2.4, .62, 1.58), GLASS, { x: -.4, y: .9 }), part(box(.95, .08, 1.5), GLASS, { x: -1.72, y: 1.22, rz: .62 }),
+      part(box(.24, .26, 1.82), 0x26282a, { x: 2.22, y: .28 }), part(box(.24, .26, 1.82), 0x26282a, { x: -2.22, y: .28 }),
+      ...[1, -1].map(sd => part(box(4.3, .1, .04), 0x26282a, { y: .62, z: sd * .89 })), part(box(.06, .2, 1.1), 0x1d1f21, { x: 2.21, y: .64 }),
+      ...wheels([1.35, -1.35], .82, .37, .28),
+    ]),
+    colors: [0xb3261e, 0xf2f0e8, 0x3c5a8c, 0x1d1f21, 0x8a8f93, 0x2e5d3a], lamps: lamps(2.21, -2.21, .62, .64), len: 4.4,
+  },
+  saloon: {
+    paint: merge([part(box(4.8, .64, 1.74), 0xffffff, { y: .3 }), part(box(2.32, .09, 1.64), 0xffffff, { x: -.25, y: 1.55 })]),
+    rest: merge([
+      part(box(2.28, .62, 1.62), GLASS, { x: -.25, y: .94 }),
+      part(box(.28, .32, 1.8), 0x26282a, { x: 2.45, y: .26 }), part(box(.28, .32, 1.8), 0x26282a, { x: -2.45, y: .26 }),
+      part(box(.06, .3, .9), CHROME, { x: 2.41, y: .6 }), ...[1, -1].map(sd => part(box(4.6, .06, .04), CHROME, { y: .72, z: sd * .88 })),
+      ...wheels([1.5, -1.45], .82, .37, .28),
+    ]),
+    colors: [0xd8c9a3, 0x24324f, 0x6b1f24, 0xe9e7df, 0x3f5b3c, 0x9a6b3a], lamps: lamps(2.41, -2.41, .6, .62), len: 4.8,
+  },
+  coupe: {
+    paint: merge([part(box(4.4, .56, 1.7), 0xffffff, { y: .3 }), part(box(1.9, .08, 1.52), 0xffffff, { x: -.5, y: 1.36 }), part(box(.3, .07, 1.6), 0xffffff, { x: -2.05, y: 1.05 })]),
+    rest: merge([
+      part(box(1.9, .5, 1.5), GLASS, { x: -.5, y: .86 }), ...[1, -1].map(sd => part(box(.1, .22, .1), 0x1d1f21, { x: -2.05, y: .85, z: sd * .6 })),
+      part(box(.22, .22, 1.76), 0x1d1f21, { x: 2.21, y: .26 }), part(box(.22, .22, 1.76), 0x1d1f21, { x: -2.21, y: .26 }),
+      ...[1, -1].map(sd => part(box(4.3, .14, .04), 0x1d1f21, { y: .56, z: sd * .86 })),
+      ...wheels([1.35, -1.35], .8, .37, .3),
+    ]),
+    colors: [0xf2c230, 0xe0702a, 0x1d1f21, 0xc8312a, 0xf2f0e8], lamps: lamps(2.21, -2.21, .6, .6), len: 4.4,
+  },
+}
 // Ville's taxi: a black saloon with a yellow sign on the roof
 const villeGeo = merge([
   part(box(4.5, .9, 1.95), 0x1d2126, { y: .35 }),
@@ -417,6 +471,16 @@ const cruiserRest = merge([
 const CRUISER_PAINT = [[0xc8312a, 0xf4f4f2], [0x6cc0cc, 0xf4f4f2], [0xe8a8c4, 0xf4f4f2], [0x1d1f21, 0xc8312a], [0xf2d14a, 0x1d1f21],
   [0x3a7a5a, 0xf4f4f2], [0xf4f4f2, 0x2f6fb3], [0x7a2f5a, 0xf4f4f2], [0x2f4f8a, 0x9fd3ea], [0xe07a2a, 0xf4f4f2]]
 const cruiserLamps = lamps(2.72, -2.84, .72, .78)
+RAGG.yank = { paint: cruiserBody, roof: cruiserRoof, rest: cruiserRest, pairs: CRUISER_PAINT, lamps: cruiserLamps, len: 5.4 }
+// one of the raggare's cars, kind k, in its own paint (r: a seeded random)
+function raggCar(k, r) {
+  const M = RAGG[k], g = new THREE.Group(), tint = c => { const m = MAT.vcShiny.clone(); m.color.set(c); return m }
+  const [c1, c2] = M.pairs ? r.pick(M.pairs) : [r.pick(M.colors), null]
+  g.add(mesh(M.paint, tint(c1)), mesh(M.rest, MAT.vcShiny), new THREE.Mesh(M.lamps.front, MAT.lamp), new THREE.Mesh(M.lamps.rear, MAT.red))
+  if (M.roof) g.add(mesh(M.roof, tint(c2)))
+  g.rotation.order = 'YZX'
+  return g
+}
 // the amber flashers at the four corners (where the glow sprites go, too)
 const AMBER_AT = [[2.68, .8, .9], [2.68, .8, -.9], [-2.8, .95, .9], [-2.8, .95, -.9]]
 const cruiserAmber = merge(AMBER_AT.map(([x, y, z]) => part(box(.18, .2, .3), W, { x, y, z })))
@@ -1153,6 +1217,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             }
           }
           headlights(o, nightK, flashOf(v))
+          // (hazards on while it turns round at the tip loaded, and while it tips)
+          ud.hazard?.(!still && (v.tip || (!!v.turn && ud.load.visible && v.s > 0)), t)
           stuckAt(o, v)
         })
         if (!still) kitStep(dt, t)
@@ -1261,9 +1327,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const e18 = L.net.graph.roads.e18 ? 14 : 0
     for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
   }
+  // The raggare (RAGG_KINDS, a car each, main board only): idle until a meetup (meetStep), when each drives in from an
+  // edge of the board to Kungsporten by the shortest way (TR.toLot), cruising slowly (vf), parks in a meet bay of its own
+  // (KUNGS_MEET) for the meetup, and leaves the nearest way. They are cars like the others (out at night too, k 0), each
+  // drawn as a model of its own (c.model, raggCar) in place of its instance
+  const RAGG_KINDS = L.map.id === 'main' ? ['yank', 'hatch', 'saloon', 'coupe', 'hatch'] : []
+  for (const kind of RAGG_KINDS) cars.push({ kind: 'road', ragg: kind, vf: .62 + r() * .1, k: 0, v: 0, s: 0, P: null, meetP: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
   // at night only the cars with k below the night's share drive (see updateCars)
   const rk = rng(101)
-  for (const c of cars) c.k = rk()
+  for (const c of cars) c.k = c.ragg ? 0 : rk()
   const carMesh = new THREE.InstancedMesh(carGeo, MAT.vcShiny, cars.length)
   const carLampF = new THREE.InstancedMesh(carLamps.front, MAT.lamp, cars.length)
   const carLampR = new THREE.InstancedMesh(carLamps.rear, MAT.red, cars.length)
@@ -1273,6 +1345,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // these move every frame: nothing else (the flood in Hammars) should touch their instances
   carMesh.userData.dynamic = carLampF.userData.dynamic = carLampR.userData.dynamic = true
   root.add(carMesh, carLampF, carLampR)
+  for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   const CAR_L = 4.6, CAR_ACC = 6, DEC = 14
   // a car on show, or coming: one that is going (at night) counts until it is half gone
@@ -1281,6 +1354,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const crowded = (x, z, d, self, all = false) => cars.some(o => o !== self && o.P && !(o.wait > 0) && (all || o.fade > 0 || o.on) && Math.hypot(o.x - x, o.z - z) < d)
   // the board starts with the cars spread along the roads, none on top of another
   for (const c of cars) {
+    if (c.ragg) continue
     for (let k = 0; k < 12; k++) {
       c.P = TR.anywhere(c.kind, r) ?? TR.fromEdge(c.kind, r)
       if (!c.P) break
@@ -1378,8 +1452,30 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   let clock = 0
   // the cars that could no longer stop short of the junction ahead of them, which they have not claimed: node -> [car, pass]
   const committed = new Map()
+  // the raggare's meetups at Kungsporten, every MEET_EVERY s (once the last has gone home): they set off from the edges
+  // of the board a few seconds apart and stand in the meet bays for MEET_T s (hooks.onMeet: the news)
+  const MEET_EVERY = [200, 420], MEET_T = [70, 110]
+  let meetT = 60 + r() * 90
+  let meetNews = false
+  function meetStep(dt) {
+    if (!RAGG_KINDS.length) return
+    const rs = cars.filter(c => c.ragg)
+    // (the news once the first of them has parked)
+    if (meetNews && rs.some(c => c.P?.park && c.s > c.P.park.s - 1)) { meetNews = false; hooks.onMeet?.() }
+    if ((meetT -= dt) > 0) return
+    if (rs.some(c => c.P || c.meetP)) { meetT = 20; return }
+    meetT = MEET_EVERY[0] + r() * (MEET_EVERY[1] - MEET_EVERY[0])
+    const T = MEET_T[0] + r() * (MEET_T[1] - MEET_T[0])
+    let n = 0
+    rs.forEach((c, k) => {
+      const P = TR.toLot(KUNGS_MEET, KUNGS_MEET.bays[k % KUNGS_MEET.bays.length], T, r)
+      if (P) { c.meetP = P; c.wait = .5 + k * 2.5 + r() * 2; c.on = true; n++ }
+    })
+    meetNews = n > 0
+  }
   function updateCars(dt, share, still) {
     clock += dt
+    if (!still) meetStep(dt)
     committed.clear()
     for (const c of cars) {
       if (!c.P || c.wait > 0 || c.stuck || c.ghost > 0 || !shown(c)) continue
@@ -1472,20 +1568,22 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (pk && c.parkP !== c.P && c.s > pk.s - 1) c.held = 0
       if (c.held > 12) { c.ghost = 2; c.held = 0 }
     }
+    const hide = (c, i) => { dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); if (c.model) c.model.visible = false }
     cars.forEach((c, i) => {
       if (c.stuck) return
-      if (!c.P) { dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); return }
-      // off the board: a new car comes on at an edge, as soon as there is room
+      if (!c.P && !c.meetP) return hide(c, i)
+      // off the board: a new car comes on at an edge, as soon as there is room (a raggare on its way to a meetup: its tour)
       if (c.wait > 0 && (c.wait -= dt) <= 0) {
-        const P = TR.fromEdge(c.kind, r), p = P?.at(0)
-        if (P && !crowded(p[0], p[2], 14, c)) { c.P = P; c.s = 0; c.ni = 0; c.v = P.vcap[0] * c.vf; c.x = p[0]; c.y = p[1]; c.z = p[2] }
+        const P = c.meetP ?? TR.fromEdge(c.kind, r), p = P?.at(0)
+        if (P && !crowded(p[0], p[2], 14, c)) { c.P = P; c.meetP = null; c.s = 0; c.ni = 0; c.v = P.vcap[0] * c.vf; c.x = p[0]; c.y = p[1]; c.z = p[2] }
         else c.wait = .5
       }
+      if (!c.P) return hide(c, i)
       if (c.wait <= 0 && !still) {
         c.s += c.v * dt
         const P = c.P
         if (P.next && c.s > P.len - 2) { release(c); c.P = TR.next(P, r); c.s -= P.len - 4; c.ni = 0 }
-        else if (!P.next && c.s >= P.len) { release(c); c.wait = .2 + r() * 1.5; c.fade = 0 }
+        else if (!P.next && c.s >= P.len) { release(c); c.fade = 0; if (c.ragg) { c.P = null; c.wait = 0; return hide(c, i) } c.wait = .2 + r() * 1.5 }
       }
       // day and night: a car comes or goes where it is, if there is room for it there (and not in a junction)
       const want = c.k < share
@@ -1513,6 +1611,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // rattling along the unpaved Hax road
       if (!hx.paved && ri === 'r12' && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
       if (size > 0) stuckAt(dummy, c)
+      // (a raggare: its own model where its instance would be)
+      if (c.model) { const m = c.model; m.visible = size > 0; m.position.copy(dummy.position); m.rotation.copy(dummy.rotation); m.scale.copy(dummy.scale); dummy.scale.setScalar(0) }
       dummy.updateMatrix()
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix)
     })

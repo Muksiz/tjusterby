@@ -86,7 +86,8 @@ Three layers, with data flowing one way:
      onto its way home; one at a time (`zone` to `zoneEnd`: the next waits on r6).
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
      drives out loaded, turns round at the end (`turn`: a three-point turn, `threePoint`, where there is room for one, else a
-     swing round), tips (`TIP`) and drives home empty to load up (`LOADING`). It slows on
+     swing round), tips (`TIP`; its hazard lights and the roof beacon flash while it turns round loaded and tips,
+     `userData.hazard`, `addHazards`) and drives home empty to load up (`LOADING`). It slows on
      bends and keeps `GAP` behind the truck in front, and a route change mid-trip (`reroute`) turns it back to where the new
      path branches off (`prefix`): every path in `roam` starts at home.
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
@@ -271,7 +272,13 @@ or round a curve at a junction, anticlockwise round a roundabout, round in a loo
 map's `parks` in land.js, it noses into one of the bays left `free` for it (`plan(bay)`: its legs in, back and out, `rowPlan`
 for a row of bays), stands there a while (`T`), `P.park`, backs out, `P.rev`, and drives back the way it came: Kungsporten's
 `KUNGS_LOT`, Snigel's pumps (`SNIGEL_PUMPS`: in along a pump lane, out round the back, no reversing) and Hax Bil & Plåt
-(`HAX_GARAGE`, at the end of r12: a garage the cars drive into for repairs, `haxGarage` in sites.js)), and `updateCars` in
+(`HAX_GARAGE`, at the end of r12: a garage the cars drive into for repairs, `haxGarage` in sites.js)). Now and then the
+raggare meet at Kungsporten (`meetStep`, every `MEET_EVERY` s): five old cars (`RAGG_KINDS`, models `raggCar`: an eighties
+hatchback, a boxy saloon, a coupe and a fifties American; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
+their instances) come in from the nearest edges by the shortest way (`TR.toLot`: a tour with a goal, `goalCost` over
+`distFrom`), cruising slowly, park side by side in the front row's meet bays (`KUNGS_MEET`, `KUNGS_LOT.meet`) and leave the
+nearest way; Kungsporten queues meanwhile (`hooks.onMeet`, once the first has parked: the news, `MEET_NEWS` in main.js). The stores are Korvkungen,
+Bygg-Bosse and Motonet (towns.js `kungsporten`), and `updateCars` in
 `vehicles.js` drives them: each keeps its distance from what is in its way ahead, claims a junction before it drives in
 (`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The

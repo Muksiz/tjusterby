@@ -574,18 +574,25 @@ function snigel(L) {
     ...[[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]].map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x, z })),
     part(box(17, .7, 11), 0xf4f4f0, { y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { y: 5.5, z: 3 }),
     ...SNIGEL_PUMPS.ISLANDS.flatMap(z => [part(box(6.4, .3, 1.3), 0xb9b6ad, { z }),
-      ...[-1.7, 1.7].map(x => part(box(.6, 1.8, .9), R, { x, y: .3, z })), ...[-1.7, 1.7].map(x => part(box(.62, .5, .92), Y, { x, y: 1.6, z }))]),
+      // (each pump: a red body, a dark display on each side, a yellow cap on top of it)
+      ...[-1.7, 1.7].flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
+        part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z + .47 }), part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z - .47 })])]),
     // the price sign towards the E18 (local -x, -z corner, behind the shop: clear of where the tankers turn)
-    part(box(.7, 10, .7), 0x7c7f80, { x: -13, z: -13.5 }),
+    // (on two legs either side of the boards, along them: local x turned -45°)
+    ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: -13 + d * Math.SQRT1_2, z: -13.5 + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
+    part(box(5.5, .3, .5), 0x7c7f80, { x: -13, y: 14.6, z: -13.5, ry: -Math.PI / 4 }),
   ])))
   const logo = snigelLogo()
   // the logo on the canopy's front and back, on the shop, and at the top of the price sign
-  for (const [x, y, z, ry, s] of [[0, 5.3, 8.62, 0, 2.2], [0, 5.3, -2.62, Math.PI, 2.2], [-5, 2.9, -5.42, 0, 1.6]]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshStandardMaterial({ map: logo, roughness: .5 }))
+  // (the canopy's on a panel standing just clear of its rim, which reaches 8.65 and -2.65; the shop's beside its window)
+  const logoMat = new THREE.MeshStandardMaterial({ map: logo, roughness: .5 })
+  for (const [x, y, z, ry, s, panel] of [[0, 5.35, 8.8, 0, 2.2, true], [0, 5.35, -2.8, Math.PI, 2.2, true], [-6, 3.1, -5.34, 0, 1.5, false]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), logoMat)
     m.position.set(x, y, z); m.rotation.y = ry; g.add(m)
+    if (panel) { const b = mesh(merge([part(box(s + .1, s + .1, .1), Y, { y: -(s + .1) / 2, z: -.06 })])); b.position.copy(m.position); b.rotation.y = ry; g.add(b) }
   }
   const word = signMesh('SNIGEL', 6, 1.1, { w: 384, h: 72, bg: '#ffd21f', fg: '#e1251b', font: '900 56px Rubik, sans-serif' })
-  word.position.set(0, 3.7, -5.4); g.add(word)
+  word.position.set(0, 3.62, -5.34); g.add(word)
   const top = new THREE.Mesh(twoSided(4.4, 4.4), new THREE.MeshStandardMaterial({ map: logo, roughness: .5 }))
   top.position.set(-13, 12.3, -13.5); top.rotation.y = -Math.PI / 4; g.add(top)
   const prices = signMesh('95 E10   2,19\nDIESEL   1,99\nKORV   3,50', 4.4, 3, { w: 256, h: 176, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })

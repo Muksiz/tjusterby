@@ -175,6 +175,17 @@ export const KUNGS_LOT = {
   BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [3, 5, 6, 9, 10], aisle: 5.65, edge: 17, road: 'r14', T: [15, 40],
   at: (lx, lz) => along(SITES.kungsporten, SITES.kungsA, lx, lz),
   plan: k => rowPlan({ edge: 17, aisle: 5.65, row: -.1, nose: 1, bx: -20 + (k + .5) * 2.7 }),
+  // the front row's bays kept for the raggare's meetups (KUNGS_MEET; their way in and out clears the lamp posts)
+  meet: [2, 3, 6, 7, 10],
+}
+// The raggare's meetups (vehicles.js): they park side by side in the front row's `meet` bays, nosed in towards the road,
+// in from the aisle's near lane, back out across it and away along its far lane (traffic.js toLot)
+export const KUNGS_MEET = {
+  road: 'r14', at: KUNGS_LOT.at, bays: KUNGS_LOT.meet,
+  plan: k => {
+    const bx = KUNGS_LOT.X0 + (k + .5) * KUNGS_LOT.BAY, a = KUNGS_LOT.aisle, row = KUNGS_LOT.rows[1][0]
+    return { inn: [[15, a - 1.25, -1, 0], [bx + 4.2, a - 1.25, -1, 0], [bx, row + .2, 0, 1]], back: [[bx - 3.6, a + 1.45, 1, 0]], out: [[15, a + 1.45, 1, 0]] }
+  },
 }
 // Snigel's pumps (sites.js snigel(), its frame): two islands along x (at z ISLANDS), a pump at each end of each side, and
 // three lanes past them (LANES); r23 comes in from +x level with them. A car leaves r23 short of its end, drives down its

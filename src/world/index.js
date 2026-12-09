@@ -118,6 +118,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const tripHooks = {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
     onVilleCrash: pos => hooks.onVilleCrash?.(pos),
+    onMeet: () => hooks.onMeet?.(),
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
   const sites = buildSites(L, scene, rail, emit, vehicles)

@@ -184,12 +184,12 @@ function kungsporten(L) {
   const [x, z] = SITES.kungsporten, r = rng(31)
   const g = new THREE.Group()
   // stores along the back, their fronts at local z = -2.6; [x, width, depth, height, wall, fascia, sign, sign colour]
-  // (the site is boxed in by roads: Biltema's (r13) to the west, the way in (r14) to the east, Kungsvägen behind)
+  // (Motonet, the car-parts store, at the east end; the site is boxed in by roads: Biltema's (r13) to the west, the way in (r14) to the east, Kungsvägen behind)
   const F = -2.6
   const stores = [
     [-12.3, 14.6, 10.5, 7.5, 0xe9e6df, 0xd63f2e, 'KORVKUNGEN', '#fff'],
     [2.1, 13.6, 10.5, 6.9, 0xd9d2c4, 0x2f6fb3, 'BYGG-BOSSE', '#fff'],
-    [13.3, 7.6, 9, 5.6, 0xcfd6da, 0xf1c232, 'OUTLET', '#16221d'],
+    [13.3, 7.6, 9, 5.6, 0xe4e7ea, 0x1f3f8f, 'MOTONET', '#fff'],
   ]
   const parts = []
   for (const [sx, w, d, h, wall, fascia] of stores) {
@@ -200,6 +200,8 @@ function kungsporten(L) {
       part(box(w * .9, .25, 2.1), fascia, { x: sx, y: 3.1, z: F + .95 }),
     )
   }
+  // Motonet's tyres out front, in stacks by its door
+  for (const [tx, tz, n] of [[10.6, -1.7, 4], [11.5, -1.7, 3], [16.2, -1.7, 5]]) for (let i = 0; i < n; i++) parts.push(part(cyl(.42, .42, .28, 10), 0x1d1f21, { x: tx, y: ROAD_UP + i * .28, z: tz }))
   // the pylon sign by the motorway, in the car park's front corner, and the lamp posts down the aisle
   parts.push(part(box(.6, 12, .6), 0x5d6468, { x: 13.6, z: 12.6 }), part(box(.6, 12, .6), 0x5d6468, { x: 16.4, z: 12.6 }))
   const lamps = [[-14, 5.8], [-3, 5.8], [8, 5.8]]
@@ -226,12 +228,12 @@ function kungsporten(L) {
   const { BAY, DEEP, X0 } = KUNGS_LOT
   const stripes = [], cars = []
   // (KUNGS_LOT.rows: [row centre, bays, which way a car nosed in faces]; the back row's free bays are kept for the road
-  // cars that come to park, traffic.js)
+  // cars that come to park, traffic.js, and the front row's meet bays for the raggare's meetups)
   for (const [ri, [row, n, nose]] of KUNGS_LOT.rows.entries()) for (let k = 0; k <= n; k++) {
     // a painted line between bays, and (once per row) one across their far end, away from the aisle
     stripes.push({ x: X0 + k * BAY, y: ROAD_UP + .03, z: row, sx: .2, sy: .06, sz: DEEP })
     if (k === 0) stripes.push({ x: X0 + n * BAY / 2, y: ROAD_UP + .03, z: row - nose * (DEEP / 2 - .1), sx: n * BAY + .2, sy: .06, sz: .2 })
-    if (k === n || r() < .35 || (ri === 0 && KUNGS_LOT.free.includes(k))) continue
+    if (k === n || r() < .35 || (ri === 0 && KUNGS_LOT.free.includes(k)) || (ri === 1 && KUNGS_LOT.meet.includes(k))) continue
     const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
     // the road cars' model at the road cars' size: most parked nose in, away from the aisle (ry π/2 turns its nose to -z)
     const ry = (r() < .75 ? nose : -nose) * Math.PI / 2 + r.range(-.06, .06)
