@@ -166,7 +166,8 @@ export const fromRunway = (u, v) => {
 
 // The main map. A map definition holds its geography (WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS,
 // LABELS) and what the builders need to know about it:
-//   oneRoad: pairs of roads that are one road in two pieces (they run straight through their junction)
+//   oneRoad: pairs of roads that are one road in two pieces (they run straight through their junction); armSide:
+//     { road: [x, z] } a road that arrives at a T from the side of the through road that point is on
 //   overCross: the roads the E18 goes over on a viaduct of its own
 //   pads: [x, z, radius, blend, { at, y, nolift, station, keep }?] flattened for things built on them (at height y, or at the height at
 //     `at`, default the middle; nolift: no lift for rail crossings inside it; station: a station's, where the railway
@@ -181,7 +182,7 @@ export const fromRunway = (u, v) => {
 //   plaque: [title, subtitle] on the frame's brass plaque; id: 'main' or 'lovisa'
 //   roundabouts: { at: [x, z], ro, ri, arms, reach } drawn over a junction (infra.js); arms: the roads that meet there,
 //     the cars on them go round it one way (right-hand traffic: anticlockwise seen from above); a road that is an arm
-//     of two is a straight link between them; reach: how far out from the ring the arms turn in (roadnet ringArms)
+//     of two is a straight link between them; reach: how far out from the ring the arms turn in (roadnet ringArms; reaches: { id: reach } for one arm)
 //   lights: [[through road, other road]]: traffic lights at the junction where the two meet (lights.js)
 // a point in the frame of something at p turned by a (as three.js's rotation.y), lx across and lz forward
 export const along = (p, a, lx, lz) => [p[0] + lx * Math.cos(a) + lz * Math.sin(a), p[1] - lx * Math.sin(a) + lz * Math.cos(a)]
@@ -255,6 +256,9 @@ export const MAIN = {
   parks: [KUNGS_LOT, SNIGEL_PUMPS, HAX_GARAGE],
   id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
   oneRoad: [['r1', 'r10'], ['r19', 'r20'], ['r21', 'r22']],
+  // Biltema's road (r13) leaves the way in to Kungsporten's car park on its east side, towards the E18 (the gentlest curve
+  // would have it cross over to the car park's side)
+  armSide: { r13: [480, 140] },
   overCross: ['r0', 'r4', 'r9'],
   overShort: { r9: { h: 4.5, r0: 10, r1: 40 } },
   // Östbanan goes into a tunnel just past Tjusterby C and comes back up before its bridge at Gammelbacka: x of where
@@ -272,13 +276,13 @@ export const MAIN = {
   railUnder: [],
   // roads drawn from a map over what the simplified coast has as water: the ground under them is land
   onLand: ['r16', 'r17', 'r18'],
-  // Kungsporten: the big roundabout (Mäntsälävägen, Västra Mannerheimleden, the way in to Snigel and the link) and,
-  // west of it, the small one (the link, Kungsvägen, the way in to the car park and Biltema's road)
   // a turning circle at the end of the Sköldvik road, by the refinery's gate
   turnarounds: [{ id: 'r2', r: 6 }],
+  // Kungsporten: one roundabout for Kungsvägen (r1, from Tjusterby and Hindhår), Mäntsälävägen (r6), Västra
+  // Mannerheimleden (r9, with the E18's ramps on it, short of the roundabout), the way in to Snigel (r23) and the way in
+  // to Kungsporten's car park (r14, with Biltema's road, r13, off it)
   roundabouts: [
-    { at: [480, 122], ro: 9.5, ri: 4.4, arms: ['r6', 'r9', 'r23', 'r24'] },
-    { at: [470.6, 141.3], ro: 6, ri: 2.4, reach: 7, arms: ['r24', 'r1', 'r14', 'r13'] },
+    { at: [473, 125], ro: 9, ri: 4.2, reach: 9, reaches: { r14: 16, r9: 6 }, arms: ['r1', 'r6', 'r9', 'r23', 'r14'] },
   ],
   stops: BUS_STOP,
   // traffic lights (lights.js) at the big junctions, each [the road through it, the other road]: the old Helsinki road
@@ -289,7 +293,7 @@ export const MAIN = {
     // the Kullo interchange, flat all round so the ramps meet the Sköldvik road on level ground (before the depot's
     // pad, which wins where they overlap)
     [179, 421, 58, 30, { nolift: true }],
-    [480, 122, 12, 10], [470.6, 141.3, 8, 8],
+    [473, 125, 12, 10],
     // the bar in Hammars and the small car park in front of it, as big as the bar (sites.js), all flat; its screen
     [...along(SITES.bar, barA, 0, 3.75), 6, 6, { at: SITES.bar, rect: [5.6, 7.9, barA] }], [...SITES.barScreen, 5, 4],
     ...DC_SPOTS.map(([x, z]) => [x, z, 22, 24]),
@@ -330,7 +334,7 @@ export const MAIN = {
   interchange: [
     { road: 'r2', ramps: KULLO_RAMPS, order: ['ramp1', 'ramp2', 'ramp4', 'ramp3'] },
     { road: 'r9', ramps: KUNGSPORTEN_RAMPS.east, on: ['ramp5'], taper: 16, along: 6 },
-    { ring: 0, from: 'r9', ramps: KUNGSPORTEN_RAMPS.west, on: ['ramp8'], taper: 16, along: 6, clear: 3 },
+    { road: 'r9', ramps: KUNGSPORTEN_RAMPS.west, on: ['ramp8'], taper: 16, along: 6, clear: 3 },
   ],
   built: { polys: [BORGA, REF], circles: [[...KREPPELBY, 30]], rects: [[TJ[0] - 50, TJ[1] - 54, TJ[0] + 40, TJ[1] + 36]] },
   paved: [[BORGA, 'rgba(206,199,180,.92)'], [REF, 'rgba(196,200,193,.95)']], plots: BORGA,

@@ -296,8 +296,9 @@ function makeJunctions(roads, M) {
   // It leaves its line at K, far enough out (and clear of the through road) for a gentle curve to the start of a
   // straight stub (S) that arrives at the through road's edge (E), square or up to `skew` off square, aimed at F.
   // Tries further and further out until the curve is no tighter than a road may be.
-  const attach = (A, F, t, tw, w, skew, thrLines) => {
-    const n = right(t)
+  // (side: a point on the side of the through road the arm must leave from, where the gentlest curve would be the other)
+  const attach = (A, F, t, tw, w, skew, thrLines, sidePt = null) => {
+    const n = right(t), want = sidePt && (Math.sign(dot([sidePt[0] - F[0], sidePt[1] - F[1]], n)) || 1)
     let best = null
     for (let D = tw / 2 + 10; D <= tw / 2 + 50; D += 4) {
       let k = A.length - 1
@@ -307,7 +308,7 @@ function makeJunctions(roads, M) {
       if (skew) { const c = unit(F[0] - K[0], F[1] - K[1]); phi = clamp(Math.atan2(into[0] * c[1] - into[1] * c[0], dot(into, c)), -skew, skew) }
       const arr = rot(into, phi), E = add(F, arr, -tw / 2 / Math.cos(phi)), S = add(E, arr, -STUB)
       const h = dist(K, S) * .4, bez = cubic(K, add(K, dirAt(A, k), h), add(S, arr, -h), S)
-      const bend = maxBend([A[Math.max(0, k - 1)], ...bez])
+      const bend = maxBend([A[Math.max(0, k - 1)], ...bez]) + (want && side !== want ? 1e3 : 0)
       if (!best || bend < best.bend) best = { k, bez, E, S, arr, phi, side, bend }
       if (bend < 1 / (RADIUS.road * .9) || k <= 1) break
     }
@@ -363,7 +364,7 @@ function makeJunctions(roads, M) {
       if (thr.includes(a.r)) continue
       const r = a.r, l = r.line
       if (!a.through) {
-        const A = view(r, a.start), at = attach(A, F, t, tw, r.w, SKEW, thrLines)
+        const A = view(r, a.start), at = attach(A, F, t, tw, r.w, SKEW, thrLines, M.armSide?.[r.id])
         put(r, a.start, [...A.slice(0, at.k + 1), ...at.path])
         jn.branches.push(branch(r, at))
       } else {
@@ -389,8 +390,10 @@ function makeJunctions(roads, M) {
 // infra.js draws the ring over the ends; traffic goes round it (trafficGraph).
 const RING_IN = 1.5 // how far under the ring a road ends
 function ringArms(roads, rb, all) {
-  const C = rb.at, ends = [], reach = rb.reach ?? 12
+  const C = rb.at, ends = []
   for (const id of rb.arms) {
+    // (reach: how far out from the ring an arm is bent round to meet it; a map can give one arm its own, rb.reaches)
+    const reach = rb.reaches?.[id] ?? rb.reach ?? 12
     const r = roads.find(o => o.id === id)
     if (!r) continue
     const start = dist(r.line[0], C) < dist(r.line[r.line.length - 1], C), A = start ? r.line.slice().reverse() : r.line.slice()
@@ -583,7 +586,7 @@ function mouths(junctions, roads) {
     out.push({ b, fans, lines, corners: corners.map(c => c.C), reach: hw * cs + Math.max(...corners.map(c => c.R)) })
     // the through road's edge line breaks across the mouth; the arm's edge lines stop where the corners begin, and
     // its centre line before the stub
-    for (const id of b.thr) breaks.push({ id, what: 'edge', from: bend(L.T2), to: bend(Rr.T2), ref: E, loose: b.thr.length > 1 })
+    for (const id of b.thr) breaks.push({ id, what: 'edge', from: bend(L.T2), to: bend(Rr.T2), ref: E, loose: b.thr.length > 1, arm: b.arm })
     for (const c of corners) breaks.push({ id: b.arm, what: 'edge', from: c.T1, to: add(c.C, into, 3), ref: c.T1 })
     breaks.push({ id: b.arm, what: 'centre', from: add(b.S, back, 1.5), to: add(E, into, .5) })
   }
