@@ -949,9 +949,26 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const T = vlen(P) / speed + park, T1 = B ? vlen(B) / speed + d1 : vlen(P) / speed + dwell
           Object.assign(obj.userData, { kind, born: worldT })
           root.add(obj); all.push(obj)
-          list.push({ obj, P, B, T, T1, d1, tp, off: ((i * GOLD) % 1) * (T + T1), leg: -1 })
+          list.push({ obj, P, B, T, T1, d1, tp, off: ((i * GOLD) % 1) * (T + T1), leg: -1, line: i % paths.length })
         }
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
+      },
+      // (developer mode: back to the start of its round, standing at home, the depot or the bus station, as if its clock
+      // had just come round; a bus on to the next line, newLine)
+      sendHome(obj, newLine = false) {
+        const v = list.find(u => u.obj === obj)
+        if (!v || v.stuck) return false
+        if (newLine && paths.length > 1) {
+          v.line = (v.line + 1) % paths.length
+          const P = bendCost(paths[v.line]), B = backs && bendCost(backs[v.line % backs.length])
+          v.tp = B?.unload ? turnRound(P, B, wb) : null; v.d1 = B?.unload ? B.unload + (v.tp?.T ?? 0) : dwell
+          Object.assign(v, { P, B, T: vlen(P) / speed + park, T1: B ? vlen(B) / speed + v.d1 : vlen(P) / speed + dwell })
+        }
+        const w = (v.T + v.T1) || 1
+        v.tc ??= lastT ?? 0
+        v.off = ((-v.tc % w) + w) % w
+        Object.assign(v, { ghost: 2, slow: 0, ov: 0, ovOn: false, outOf: null, leg: -1, atStop: undefined, heldBy: null })
+        return true
       },
       update(t, still) {
         const dt = Math.max(0, t - (lastT ?? t)); lastT = t
@@ -1330,6 +1347,21 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         const R = restFor(mode)
         if (m === 'work' && R) for (const v of list) v.leave = v.parked ? Math.max(0, R.indexOf(v.P)) * 2.5 : 0
         mode = m
+      },
+      // (developer mode: put it back on its way home, a little short of it (past the dock's turn-off, where there is
+      // one), empty and done with whatever it was doing; it drives in and loads up as after any trip)
+      sendHome(obj) {
+        const v = list.find(u => u.obj === obj)
+        if (!v || v.stuck) return false
+        if (kit?.v === v) endKit()
+        const P = all_[v.home] ?? all_[0], Q = P.hem ?? P
+        if (v.tip) v.obj.userData.bed.rotation.z = 0
+        v.obj.userData.load.visible = false
+        Object.assign(v, {
+          P: Q, dir: -1, s: Math.min(Q.len * .5, (dock ? dock.s : 0) + 16), turn: null, wait: 0, tip: false, tipQ: false, qAt: undefined,
+          site: false, empty: false, parked: false, pending: null, dockStage: 0, leave: 0, ghost: 3, slow: 0, ov: 0, ovOn: false, heldBy: null, fresh: false,
+        })
+        return true
       },
       set(n) {
         n = Math.min(n, max)
@@ -2274,6 +2306,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   return {
     retraffic,
     all, cars, trucks, buses, dumpers, sopbil, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
+    // developer mode (world index.js, shift-click): one of the player's trucks back to its depot, a bus to the bus station
+    // and on to another line, to clear a jam. Returns what it did ('depot', 'station') or null
+    sendHome(obj) {
+      if (buses.sendHome?.(obj, true)) return 'station'
+      for (const F of [trucks, dumpers, sopbil]) if (F.sendHome?.(obj)) return 'depot'
+      return null
+    },
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic
     update(t, dt, still, blockedAt = null, night = 0) {
