@@ -56,7 +56,9 @@ Three layers, with data flowing one way:
      they drive out from Box along r0, each trip to a random one of `infra.routes.dumpers` (Borgå, Tjusterby, Sköldvik),
      and back (`roam` in `vehicles.js`, `vehicles.dumpers`). Home is the loading spot in Box Schakt's yard (`SCHAKT_YARD`,
      `schaktAt` and `SCHAKT_A` in land.js; drawn by `schakt()` in sites.js, on its own pad): every path starts there and leaves
-     by the gate onto r0. One truck is loaded at a time (`LOADING`; the next waits `HOLD` inside the gate), by the loader, the
+     by the gate onto r0. Coming home a truck turns off to the right into the dock (`SCHAKT_YARD.dock`, `routes.dock`, roam's
+     `dock`: `legTo` legs, `dockStage`) and reverses from there under the loader; the next waits in the dock, the one after it at
+     the turn-off. One truck is loaded at a time (`LOADING`), by the loader, the
      yard's first excavator, which swings a bucketful from the heap into its bed (`loader()`, `yard.update` driven by
      `dumpers.loading()`). For `JOB_TIME` after a project with `haul` is bought every
      trip goes to its building site instead (`infra.routes.jobs`, `dumpers.job`, from `api.project`); a 'field' piece

@@ -407,6 +407,31 @@ export function threePoint(A, B) {
   return null
 }
 
+// a single leg from pose A to pose B along a smooth curve (a cubic through their headings), forward or reversing (back):
+// { T, at(t) } like threePoint's, for the dump trucks' dock at Box Schakt (roam's dock)
+export function legTo(A, B, back = false) {
+  const g = back ? -1 : 1, dA = [Math.cos(A.yaw) * g, -Math.sin(A.yaw) * g], dB = [Math.cos(B.yaw) * g, -Math.sin(B.yaw) * g]
+  const k = Math.hypot(B.x - A.x, B.z - A.z) * .45, P1 = [A.x + dA[0] * k, A.z + dA[1] * k], P2 = [B.x - dB[0] * k, B.z - dB[1] * k]
+  const N = 48, pts = [], len = [0]
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, a = (1 - u) ** 3, b = 3 * u * (1 - u) ** 2, c = 3 * u * u * (1 - u), d = u ** 3
+    pts.push([a * A.x + b * P1[0] + c * P2[0] + d * B.x, a * A.z + b * P1[1] + c * P2[1] + d * B.z])
+    if (i) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+  }
+  const T = len[N] / TP_V + .4, yawAt = i => { const p = pts[Math.max(0, i - 1)], q = pts[Math.min(N, i + 1)]; return Math.atan2(-(q[1] - p[1]) * g, (q[0] - p[0]) * g) }
+  const yaws = pts.map((_, i) => i === 0 ? A.yaw : i === N ? B.yaw : yawAt(i))
+  for (let i = 1; i <= N; i++) yaws[i] = yaws[i - 1] + Math.atan2(Math.sin(yaws[i] - yaws[i - 1]), Math.cos(yaws[i] - yaws[i - 1]))
+  return {
+    T, back,
+    at(t) {
+      const want = smooth(0, 1, clamp(t / T, 0, 1)) * len[N]
+      let i = 0; while (i < N - 1 && len[i + 1] < want) i++
+      const f = clamp((want - len[i]) / ((len[i + 1] - len[i]) || 1), 0, 1)
+      return { x: lerp(pts[i][0], pts[i + 1][0], f), z: lerp(pts[i][1], pts[i + 1][1], f), yaw: lerp(yaws[i], yaws[i + 1], f), f: clamp(t / T, 0, 1), back }
+    },
+  }
+}
+
 const GOLD = .6180339887
 export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const root = new THREE.Group()
@@ -650,8 +675,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // them they stop where they are); from those they go home to load up before they set off.
   // onHome(v): called each time one is home. loading(): the one being loaded, { obj, f } (f: 0 to 1 through LOADING)
   const TURN = 2.4, TIP = 3, LOADING = 3, GAP = 10, HOLD = 19
-  function roam(kind, paths, make, { speed, dwell, wb, max, onHome, coffee = [], yard = [], kit: withKit = false }) {
+  function roam(kind, paths, make, { speed, dwell, wb, max, onHome, coffee = [], yard = [], kit: withKit = false, dock = null }) {
     const list = [], all_ = Object.values(paths)
+    // the dock (Box Schakt's): coming home, a truck turns off to the right dock.s from home into the dock (dockStage 1),
+    // stands there (2) until home is free, and reverses from it under the loader (3). One in the dock at a time: the next
+    // waits at the turn-off
+    const dockPose = dock && { x: dock.at[0], y: L.height(dock.at[0], dock.at[1]) + .1, z: dock.at[1], yaw: Math.atan2(-dock.dir[1], dock.dir[0]) }
+    const poseOf = o => ({ x: o.position.x, y: o.position.y, z: o.position.z, yaw: o.rotation.y })
+    // (home is taken: one being loaded, reversing in, or just leaving)
+    const homeBusy = v => list.some(u => u !== v && !u.stuck && (u.dockStage === 3 || (!u.dockStage && !u.parked && !u.P.rest && (u.s === 0 || (u.dir > 0 && u.s < 13)))))
     let jobP = null, jobT = 0, mode = 'work', loading = null
     const restFor = m => m === 'break' ? coffee : m === 'tired' ? yard : null
     const pick = () => jobP || all_[Math.floor(Math.random() * all_.length)]
@@ -695,6 +727,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (v.tip) { v.tip = false; v.obj.userData.bed.rotation.z = 0 }
       if (v.s <= sh + .5) { if (v.dir > 0) v.P = Q; else turn(v, Q, v.s, 1) }
       else { v.pending = Q; if (v.dir > 0) turn(v, v.P, v.s, -1, !!v.P.rest) }
+    }
+    // home: where to next (the kit: home with it, or off with it to the site, or to fetch it)
+    function homeNext(v) {
+      let Q = v.pending || pick(); v.pending = null
+      if (kit?.v === v && kit.phase === 'home') endKit()
+      else if (kit && !kit.v && mode === 'work' && !Q.rest) {
+        if (kit.phase === 'wait' && Q === kit.P) Object.assign(kit, { v, phase: 'out', t: 0, born: worldT })
+        else if (kit.phase === 'call') { Q = kit.P; Object.assign(kit, { v, phase: 'fetch', t: 0 }) }
+      }
+      return Q
     }
     const bay = (v, R) => R.find(Q => !list.some(u => u !== v && (u.P === Q || u.pending === Q))) || R[0]
     // ----- the kit (withKit: Box Schakt's): an excavator on a low-loader for a building site -----
@@ -821,14 +863,26 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const R = restFor(mode)
           if (!still && !(mode === 'tired' && !yard.length)) {
             // where to: coffee in the break (or a bay at home when tired), back to work after it
-            if (!v.turn) {
+            if (!v.turn && !v.dockStage) {
               if (R?.length && !R.includes(v.P) && !R.includes(v.pending)) reroute(v, bay(v, R))
               else if (mode === 'work' && (v.P.rest || v.pending?.rest) && !((v.leave -= dt) > 0)) reroute(v, pick())
             }
             // at home and turning in to be loaded, or loading
             if (v.s === 0 && v.dir > 0 && !v.tip && (v.turn || v.wait > 0)) loading = { obj: o, f: v.turn ? 0 : clamp(1 - v.wait / LOADING, 0, 1) }
-            if (v.turn) { if ((v.turn.t += dt) >= v.turn.T) v.turn = null }
-            else if (v.wait > 0) {
+            if (v.dockStage === 3) loading = { obj: o, f: 0 }
+            if (v.turn) {
+              if ((v.turn.t += dt) >= v.turn.T) {
+                v.turn = null
+                if (v.dockStage === 1) v.dockStage = 2
+                // (reversed in under the loader: home, loading)
+                else if (v.dockStage === 3) { v.dockStage = 0; onHome?.(v); v.P = homeNext(v); v.s = 0; v.dir = 1; v.wait = LOADING; v.tip = false }
+              }
+            } else if (v.dockStage === 2) {
+              if (!homeBusy(v)) {
+                const B = target(all_[0], 0, 1), Bp = { x: B.position.x, y: B.position.y, z: B.position.z, yaw: B.rotation.y }, tp = legTo(dockPose, Bp, true)
+                v.turn = { A: dockPose, B: Bp, t: 0, T: tp.T, tp }; v.dockStage = 3
+              }
+            } else if (v.wait > 0) {
               v.wait -= dt
               if (v.tip) {
                 const f = 1 - v.wait / TIP
@@ -866,9 +920,19 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               if (v.ghost > 0) v.ghost -= dt
               const hurry = mode === 'break' || P.coffee ? 1.8 : 1
               const ds = v.dir * speed * hurry * dt * clamp(ends / 14, .3, 1) * clamp(1 - bend * .45, .4, 1) * follow
-              // home is taken: wait HOLD out until it is free
-              const held = v.dir < 0 && v.s > HOLD - .01 && v.s + ds < HOLD && list.some(u => u !== v && !u.stuck && !u.parked && u.s < HOLD - 7)
-              v.s = held ? HOLD : v.s + ds
+              // home is taken: wait HOLD out until it is free. With a dock: at its turn-off, turn into it if it is free,
+              // else wait there
+              const docks = dock && v.dir < 0 && !P.rest && !P.yard && kit?.v !== v
+              if (docks && v.s > dock.s - .01 && v.s + ds <= dock.s) {
+                v.s = dock.s
+                if (!list.some(u => u !== v && (u.dockStage === 1 || u.dockStage === 2))) {
+                  const A = poseOf(o), tp = legTo(A, dockPose)
+                  v.turn = { A, B: dockPose, t: 0, T: tp.T, tp }; v.dockStage = 1
+                }
+              } else {
+                const held = !docks && v.dir < 0 && v.s > HOLD - .01 && v.s + ds < HOLD && list.some(u => u !== v && !u.stuck && !u.parked && u.s < HOLD - 7)
+                v.s = held ? HOLD : v.s + ds
+              }
               // (from a bay at home back to work: on home first, to load up)
               if (v.pending && v.dir < 0 && !(P.yard && !v.pending.rest) && v.s <= prefix(P, v.pending)) { v.P = v.pending; v.pending = null; v.dir = 1 }
               else if (v.dir > 0 && v.s >= P.len) {
@@ -881,14 +945,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                   else if (kit?.v === v && kit.phase === 'fetch') Object.assign(kit, { phase: 'load', t: 0 })
                 }
               } else if (v.dir < 0 && v.s <= 0) {
-                let Q = v.pending || pick(); v.pending = null
-                // (the kit: home with it, or off with it to the site, or to fetch it)
-                if (kit?.v === v && kit.phase === 'home') endKit()
-                else if (kit && !kit.v && mode === 'work' && !Q.rest) {
-                  if (kit.phase === 'wait' && Q === kit.P) Object.assign(kit, { v, phase: 'out', t: 0, born: t })
-                  else if (kit.phase === 'call') { Q = kit.P; Object.assign(kit, { v, phase: 'fetch', t: 0 }) }
-                }
-                onHome?.(v); turn(v, Q, 0, 1); v.wait = LOADING; v.tip = false
+                onHome?.(v); turn(v, homeNext(v), 0, 1); v.wait = LOADING; v.tip = false
               }
             }
           }
@@ -905,6 +962,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             const x = mx + (tn.A.x - mx) * c + fx * sn * tn.bulge, z = mz + (tn.A.z - mz) * c + fz * sn * tn.bulge
             o.position.set(x, Math.max(lerp(tn.A.y, tn.B.y, f), L.height(x, z) + .1), z)
             o.rotation.set(0, tn.A.yaw + (tn.B.yaw - tn.A.yaw) * f, 0)
+          } else if (v.dockStage === 2) {
+            o.position.set(dockPose.x, dockPose.y, dockPose.z); o.rotation.set(0, dockPose.yaw, 0)
           } else {
             const T = target(v.P, v.s, v.dir)
             if (v.fresh) { o.position.copy(T.position); o.rotation.copy(T.rotation); v.fresh = false }
@@ -930,7 +989,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   let jokBust = false
   const WRECK = 14, wrecks = []
   const dumpers = infra.routes.dumpers ? roam('dumper', infra.routes.dumpers, () => MODELS.dumper(), {
-    speed: 20, dwell: 5, wb: 6, max: 10, coffee: infra.routes.coffee, yard: infra.routes.yard, kit: true,
+    speed: 20, dwell: 5, wb: 6, max: 10, coffee: infra.routes.coffee, yard: infra.routes.yard, kit: true, dock: infra.routes.dock,
     // back at the yard: Jokerit's sticker comes off once the club is gone
     onHome(v) { if (jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
   }) : idle('dumper')

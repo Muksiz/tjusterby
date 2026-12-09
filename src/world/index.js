@@ -669,6 +669,7 @@ export async function createWorld(container, hooks, opts = {}) {
   requestAnimationFrame(frame)
 
   const api = {
+    debugRoutes: () => infra.routes,
     sync,
     setView,
     screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r = el.getBoundingClientRect(); return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height } },

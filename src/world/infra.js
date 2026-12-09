@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { BOARD, rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
-import { BAY, SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, busStAt, HAULS, haulEnd } from './land.js'
+import { BAY, SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_A, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, busStAt, HAULS, haulEnd } from './land.js'
 
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
 function samplesOf(line, yAt) {
@@ -667,7 +667,17 @@ export function buildRoads(L, scene) {
     for (const [id, a, b, ln, from, to] of pieces) {
       // 'field': a straight haul track from a to b, off the roads (to a building site)
       // a.pts: explicit points
-      const P = a?.pts ?? (id === 'field' ? track(a, b) : a ? slicePolyline(out[id], a, b) : out[id]), n = P.length
+      let P = a?.pts ?? (id === 'field' ? track(a, b) : a ? slicePolyline(out[id], a, b) : out[id])
+      // where one road's piece runs on past the start of the next (into a junction, beyond the other road's middle),
+      // cut it back, and the next's start likewise, so the turn doesn't double back on itself in a little loop
+      if (pts.length > 1 && P.length > 1) {
+        const back = (p, q, r) => (q[0] - p[0]) * (r[0] - q[0]) + (q[1] - p[1]) * (r[1] - q[1]) < 0
+        while (pts.length > 2 && back(pts.at(-2), pts.at(-1), P[0])) { pts.pop(); lane.pop(); ids.pop() }
+        let k = 0
+        while (k < P.length - 2 && back(pts.at(-1), P[k], P[k + 1])) k++
+        if (k) P = P.slice(k)
+      }
+      const n = P.length
       P.forEach((p, i) => {
         let v = typeof ln === 'function' ? ln(p) : ln
         if (from != null) v = lerp(from, v, smooth(0, 14, i))
@@ -905,7 +915,7 @@ export function buildRoads(L, scene) {
   }
   // every trip starts at the loading spot in Box Schakt's yard (SCHAKT_YARD): out through the gate onto r0. In the yard
   // they drive on the gravel ('field' pieces with points of their own, a unit apart), in the middle at the loading spot
-  // and easing out to their lane by the gate, where the ones coming home queue
+  // and easing out to their lane by the dock's turn-off, where the ones coming home queue
   const Y = SCHAKT_YARD
   const yardPts = corners => {
     const pts = []
@@ -916,7 +926,9 @@ export function buildRoads(L, scene) {
     return pts
   }
   const gate = (() => { const g = schaktAt(Y.gate, 34); return out.r0.reduce((b, p) => Math.hypot(p[0] - g[0], p[1] - g[1]) < Math.hypot(b[0] - g[0], b[1] - g[1]) ? p : b) })()
-  const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, 1.3, 0]
+  // (in the middle at the loading spot, out to its lane by the dock's turn-off, so one waiting there leaves room to pass)
+  const yardZ = p => { const [ox, oz] = SITES.schakt, c = Math.cos(SCHAKT_A), s = Math.sin(SCHAKT_A); return (p[0] - ox) * s + (p[1] - oz) * c }
+  const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, p => 1.6 * smooth(Y.home[1], Y.home[1] + 6, yardZ(p))]
   const fromYard = to => [yardOut, ['r0', gate, to, 1.3]]
   routes.dumpers = {
     borga: route(fromYard(before('r0', gate, SITES.busB, 30))),
@@ -930,6 +942,11 @@ export function buildRoads(L, scene) {
     return Object.assign(route([['field', { pts: yardPts([Y.home, [Y.home[0], Y.cross], [Y.aisle, Y.cross], [Y.aisle, bz], [Y.bayX, bz]].filter((p, k, a) => !k || Math.hypot(p[0] - a[k - 1][0], p[1] - a[k - 1][1]) > .5)) }, null, 0]]), { rest: true, yard: true })
   })
   routes.loadAt = schaktAt(...Y.home)
+  // coming home the trucks turn off to the right at the dock (Y.dock: that far along the way in from the loading spot)
+  // and reverse from there under the loader (vehicles.js roam's dock); the next one waits there, the one after it at the
+  // turn-off. at: where one stands in the dock, facing dir
+  const d0 = schaktAt(0, 0), d1 = schaktAt(1, 0)
+  routes.dock = { s: Y.dock[1] - Y.home[1], at: schaktAt(...Y.dock[0]), dir: [d1[0] - d0[0], d1[1] - d0[1]] }
   // and after a big project is bought, to its building site for a while (vehicles.dumpers.job)
   const toR1 = fromYard(r1Jn), r1r10 = meet(out.r1, out.r10)
   // (to the airport by r10, to the data centre along r1; off the road along their haul tracks, HAULS in land.js)
