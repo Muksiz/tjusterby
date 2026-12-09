@@ -41,36 +41,76 @@ const tractorGeo = merge([
 const tractorLamps = lamps(2.2, -2, .5, 1.5)
 MODELS.traktor = () => vehicle(tractorGeo, tractorLamps)
 
-function truckGeo(tanker, color) {
-  return merge([
-    part(box(2.6, 2.8, 2.5), color, { x: 3.8, y: .9 }), part(box(.2, 1.1, 2.2), GLASS, { x: 5.1, y: 2.3 }),
-    part(box(2.4, .6, 2.4), color, { x: 3.7, y: 3.7 }), part(box(.25, .6, 2.6), CHROME, { x: 5.12, y: 1.1 }),
-    part(box(9, .4, 1.6), 0x333333, { x: -.5, y: .7 }),
-    ...(tanker ? [
-      // tank centred over the trailer chassis (x -5 .. 2.3), not hanging off the back
-      part(new THREE.CylinderGeometry(1.2, 1.2, 7, 16), 0xd7dbde, { x: -1.5, y: 2.35, rz: Math.PI / 2 }),
-      part(box(6.2, .25, .6), 0x9aa0a3, { x: -1.5, y: 3.45 }),
-      part(new THREE.CylinderGeometry(1.22, 1.22, .35, 16), 0x2f6fb3, { x: -4.9, y: 2.35, rz: Math.PI / 2 }),
-      part(new THREE.CylinderGeometry(1.22, 1.22, .35, 16), 0x2f6fb3, { x: 1.9, y: 2.35, rz: Math.PI / 2 }),
-      part(box(.5, .4, 1.5), 0x555555, { x: -3.4, y: 1.05 }), part(box(.5, .4, 1.5), 0x555555, { x: .4, y: 1.05 }),
-      // the rear bumper, which carries the tail lights (truckLamps), and mudflaps behind the back wheels
-      part(box(.3, .45, 2.3), 0x333333, { x: -5.1, y: .75 }),
-      part(box(.1, .7, .6), BLACK, { x: -4.75, y: .25, z: .85 }), part(box(.1, .7, .6), BLACK, { x: -4.75, y: .25, z: -.85 }),
-    ] : [
-      part(box(7.8, 3.2, 2.5), 0xf4f1ea, { x: -1.6, y: 1 }), part(box(7.82, .7, 2.52), 0xe98b2a, { x: -1.6, y: 2.2 }),
-    ]),
-    ...wheels([3.8, -2.6, -4], 1.05, .55, .5),
+// The tankers are articulated (a semi-trailer): a tractor unit, and the tank on a trailer hinged at the fifth wheel,
+// KINGPIN ahead of the middle, that follows it round the bends (userData.trailer, swung by `articulate`). The trailer's
+// geometry is drawn in the truck's own frame and moved back by KINGPIN, so it pivots about the kingpin
+const KINGPIN = 1.3, TRAILER_AXLE = -4.15 - KINGPIN
+const cabGeo = color => merge([
+  part(box(2.6, 2.8, 2.5), color, { x: 3.8, y: .9 }), part(box(.2, 1.1, 2.2), GLASS, { x: 5.1, y: 2.3 }),
+  part(box(2.4, .6, 2.4), color, { x: 3.7, y: 3.7 }), part(box(.25, .6, 2.6), CHROME, { x: 5.12, y: 1.1 }),
+  part(box(4.4, .4, 1.4), 0x333333, { x: 2.6, y: .7 }), // the tractor's chassis
+  part(cyl(.75, .75, .12, 14), 0x222222, { x: KINGPIN, y: 1.02 }), // the fifth wheel
+  part(cyl(.12, .12, 1.8, 6), CHROME, { x: 2.35, y: 2.6, z: -1 }), // the exhaust stack behind the cab
+  ...[.55, 2.05].map(x => part(box(.12, .7, 2.3), BLACK, { x, y: .3 })), // mudflaps behind the axles
+  ...wheels([3.8, 1.3], 1.05, .55, .5),
+])
+const semiTankGeo = color => {
+  const g = merge([
+    // the tank, from just behind the cab to the back, on the trailer's chassis
+    part(new THREE.CylinderGeometry(1.2, 1.2, 6.6, 16), 0xd7dbde, { x: -2, y: 2.35, rz: Math.PI / 2 }),
+    part(box(5.8, .25, .6), 0x9aa0a3, { x: -2, y: 3.45 }),
+    part(new THREE.CylinderGeometry(1.22, 1.22, .35, 16), color, { x: -5.15, y: 2.35, rz: Math.PI / 2 }),
+    part(new THREE.CylinderGeometry(1.22, 1.22, .35, 16), color, { x: 1.15, y: 2.35, rz: Math.PI / 2 }),
+    part(box(6.6, .35, 1.5), 0x333333, { x: -2.2, y: .95 }),
+    part(box(.5, .4, 1.5), 0x555555, { x: -3.4, y: 1.05 }),
+    // the landing legs, wound up, under its front
+    ...[1, -1].map(sd => part(box(.18, .8, .18), 0x555555, { x: -.3, y: .7, z: sd * .65 })),
+    // the rear bumper, which carries the tail lights, and mudflaps behind the back wheels
+    part(box(.3, .45, 2.3), 0x333333, { x: -5.4, y: .75 }),
+    part(box(.1, .7, .6), BLACK, { x: -5.15, y: .25, z: .85 }), part(box(.1, .7, .6), BLACK, { x: -5.15, y: .25, z: -.85 }),
+    ...wheels([-3.6, -4.7], 1.05, .55, .5),
   ])
+  g.translate(-KINGPIN, 0, 0)
+  return g
 }
-const truckLamps = lamps(5.15, -5.3, .8, .8)
-// all tankers (diesel from Sköldvik), so they don't get mixed up with Box Schakt's dump trucks
-const truckGeos = [truckGeo(true, 0xf4f4f2), truckGeo(true, 0x3a8a4a), truckGeo(true, 0x6a6e72), truckGeo(true, 0xe4b45c)]
+const truckLamps = lamps(5.15, -5.6, .8, .8)
+truckLamps.rear.translate(-KINGPIN, 0, 0)
+// all tankers (diesel from Sköldvik), so they don't get mixed up with Box Schakt's dump trucks: the cab in the haulier's colour, the tank's ends to match
+const TANKER_PAINT = [0xf4f4f2, 0x3a8a4a, 0x6a6e72, 0xe4b45c]
+const truckGeos = TANKER_PAINT.map(c => ({ cab: cabGeo(c), tank: semiTankGeo(c === 0xf4f4f2 ? 0x2f6fb3 : c) }))
 // the delivery hose (userData.hose, shown while it unloads): from the tank's right side down to the lids on the ground
 const hoseGeo = merge([part(cyl(.1, .1, 2.3, 8), 0x1d1f21, { x: -1.5, y: 1.4, z: 1.2, rx: 2.164 }), part(box(.4, .4, .4), 0x9aa0a3, { x: -1.5, y: 1.25, z: 1.25 })])
+hoseGeo.translate(-KINGPIN, 0, 0)
 MODELS.lastbil = i => {
-  const g = vehicle(truckGeos[i % truckGeos.length], truckLamps), hose = mesh(hoseGeo, MAT.vc)
-  hose.visible = false; g.add(hose); g.userData.hose = hose
+  const G = truckGeos[i % truckGeos.length], g = vehicle(G.cab)
+  g.add(new THREE.Mesh(truckLamps.front, MAT.lamp)) // (the tail lights are on the trailer)
+  const trailer = new THREE.Group(); trailer.position.x = KINGPIN
+  const hose = mesh(hoseGeo, MAT.vc)
+  trailer.add(mesh(G.tank, MAT.vcShiny), new THREE.Mesh(truckLamps.rear, MAT.red), hose)
+  hose.visible = false; g.add(trailer)
+  g.userData.hose = hose; g.userData.trailer = trailer
   return g
+}
+// articulate(o): swing a semi-trailer (o.userData.trailer) after its tractor, o just posed. The trailer's axles are dragged
+// by the kingpin (a tractrix): they stay TRAILER_AXLE behind it, moving only towards it. Where o was put down somewhere new
+// (bought, back on the board, a new trip), the trailer starts straight behind it; it never folds past FOLD
+const FOLD = 1.1
+export function articulate(o) {
+  const tr = o.userData.trailer
+  if (!tr) return
+  const yaw = o.rotation.y, fx = Math.cos(yaw), fz = -Math.sin(yaw), L = -TRAILER_AXLE
+  const hx = o.position.x + fx * KINGPIN, hz = o.position.z + fz * KINGPIN
+  let A = tr.userData.axle
+  if (!A || Math.abs(Math.hypot(hx - A[0], hz - A[1]) - L) > 2) A = tr.userData.axle = [hx - fx * L, hz - fz * L]
+  let dx = hx - A[0], dz = hz - A[1]
+  const d = Math.hypot(dx, dz) || 1
+  dx /= d; dz /= d
+  let rel = Math.atan2(-dz, dx) - yaw
+  rel = Math.atan2(Math.sin(rel), Math.cos(rel))
+  if (Math.abs(rel) > FOLD) rel = Math.sign(rel) * FOLD
+  const ty = yaw + rel
+  A[0] = hx - Math.cos(ty) * L; A[1] = hz + Math.sin(ty) * L
+  tr.rotation.y = rel
 }
 
 // ---------- dump trucks (Box Schakt), with a hockey club's sticker on each side of the tipper ----------
@@ -481,7 +521,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   // held for good reason (a red light, the blockade, a turn at Snigel to wait for, or behind one that is): nobody
   // gives up waiting behind it and drives through
-  const legit = b => !!b && (b.legit || b.gated || b.lit)
+  // Each keeps root (held itself for good reason) and heldBy (what it waits behind); legit follows heldBy to a root, so
+  // a ring of vehicles each waiting behind the next (round a roundabout) never counts as held for good reason and
+  // gives up in time
+  const legit = b => { for (let i = 0; b && i < 12; i++) { if (b.root) return true; b = b.heldBy } return false }
   // a vehicle that has had to wait this long behind something that isn't held for good reason drives through it
   const PATIENT = 10
   // blocked(x, z): has this spot turned to paperclips? A vehicle that gets there is stuck for good, knocked askew
@@ -597,7 +640,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         for (const it of items) {
           const v = it.v
           // how fast its clock may run: slower as it closes on something in its way, a red light or a place taken
-          let f = 1, why = false
+          let f = 1, why = false, by = null
           if (it.moving && !still) {
             for (const X of lights.onPath(it.P)) {
               const d = (X.s - it.dir * (STOP_LINE + half) - it.s) * it.dir
@@ -616,7 +659,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             }
             if (!(v.ghost > 0)) {
               const g = clamp((clearAhead(v.obj, half, v) - 2.5) / 10, 0, 1)
-              if (g < f) { f = g; why = legit(block) }
+              if (g < f) { f = g; why = false; by = block }
             }
             // a bus at a stop pulls out only once the lane beside it is clear: nothing there or coming up close behind
             // (too close to stop for it), else it waits at the stop (v.outOf: the stop it has decided to leave; from
@@ -631,7 +674,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               else if (key == null && !pulling) v.outOf = null
             }
           }
-          v.legit = it.hold || (f < .3 && why)
+          v.root = it.hold || (f < .3 && why); v.heldBy = f < .3 && by ? by : null
+          v.legit = v.root || legit(v.heldBy)
           // (waiting behind something that isn't held for good reason: after a while, drive on through it)
           v.slow = f < .05 && !v.legit ? (v.slow || 0) + dt : 0
           if (v.slow > PATIENT) { v.ghost = 3; v.slow = 0 }
@@ -643,6 +687,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             o.position.set(q.x, Math.max(lerp(v.tp.A.y, v.tp.B.y, q.f), L.height(q.x, q.z) + .1), q.z)
             o.rotation.set(0, q.yaw, 0)
           } else poseOnPath(v.obj, P, s, P.laneAt(s) * dir, wb, dir)
+          articulate(v.obj)
           if (v.obj.userData.hose) v.obj.userData.hose.visible = !!st.unload
           if (v.obj.userData.shut) v.obj.userData.shut.visible = !st.unload
           // indicators (the buses): where the route says (P.blink), and left in the last moments at a stop, pulling out
@@ -903,20 +948,21 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               const bend = Math.acos(clamp(d0[0] * d1[0] + d0[1] * d1[1], -1, 1))
               // and behind another truck going the same way
               const fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
-              let follow = 1, why = false
+              let follow = 1, why = false, by = null
               for (const u of list) {
                 if (u === v || u.parked) continue
                 const dx = u.obj.position.x - o.position.x, dz = u.obj.position.z - o.position.z
                 const along = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx)
-                if (along > 0 && along < GAP + 8 && lat < 2.4 && Math.cos(u.obj.rotation.y - o.rotation.y) > .3) { const g = clamp((along - GAP) / 8, 0, 1); if (g < follow) { follow = g; why = !!u.legit } }
+                if (along > 0 && along < GAP + 8 && lat < 2.4 && Math.cos(u.obj.rotation.y - o.rotation.y) > .3) { const g = clamp((along - GAP) / 8, 0, 1); if (g < follow) { follow = g; why = false; by = u } }
               }
               // or anything else in its way (a car, a bus), and at a red light
-              if (!(v.ghost > 0)) { const g = clamp((clearAhead(o, 5.2, v, 20) - 2.5) / 8, 0, 1); if (g < follow) { follow = g; why = legit(block) } }
+              if (!(v.ghost > 0)) { const g = clamp((clearAhead(o, 5.2, v, 20) - 2.5) / 8, 0, 1); if (g < follow) { follow = g; why = false; by = block } }
               for (const X of lights.onPath(P)) {
                 const d = (X.s - v.dir * (STOP_LINE + 5.2) - v.s) * v.dir
                 if (d > -1 && d < 40 && lights.stop(X.light, X.phase(v.dir), d)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true } }
               }
-              v.legit = follow < .3 && why
+              v.root = follow < .3 && why; v.heldBy = follow < .3 && !why ? by : null
+              v.legit = v.root || legit(v.heldBy)
               v.slow = follow < .05 && !v.legit ? (v.slow || 0) + dt : 0
               if (v.slow > PATIENT) { v.ghost = 3; v.slow = 0 }
               if (v.ghost > 0) v.ghost -= dt
@@ -1265,10 +1311,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       }
       const gs = gate && gateOn(c.P)
       // held up by the blockade, or by a car that is (so nobody in the queue gives up and drives through: see held)
-      c.gated = by >= 0 ? !!(cars[by].gated || cars[by].lit) : by === -2 && legit(mb)
-      if (gs != null && c.s < gs - STOP + 1.5 && gs - STOP - c.s < free) { free = gs - STOP - c.s; by = -1; c.gated = true }
+      c.heldBy = by >= 0 ? cars[by] : by === -2 ? mb : null
+      c.gated = legit(c.heldBy)
+      let atGate = false
+      if (gs != null && c.s < gs - STOP + 1.5 && gs - STOP - c.s < free) { free = gs - STOP - c.s; by = -1; c.gated = atGate = true; c.heldBy = null }
       const jf = junction(c, free, dt)
-      if (jf < free) { free = jf; by = cars.length } // (waiting for the junction)
+      if (jf < free) { free = jf; by = cars.length; c.heldBy = null } // (waiting for the junction)
+      c.root = atGate || c.lit
       c.by = by
       const k = c.P.index(c.s), want = Math.min(c.P.vcap[k] * c.vf, Math.sqrt(2 * DEC * .6 * Math.max(0, free - .8)), Math.max(0, free - .8) / .6)
       c.v = clamp(want, c.v - DEC * dt, c.v + CAR_ACC * dt)
