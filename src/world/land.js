@@ -611,6 +611,8 @@ export function buildLand(M = MAIN) {
       q.y = sl < 0 ? y : lerp(y, q.y, smooth(0, 10, sl))
     }
   }
+  // (the junctions' corners on the roads' final heights)
+  net.mouthHeights()
   const roadY = (x, z, id) => id ? net.yOn(id, x, z) : groundY(x, z) + lift(x, z)
   const railY = (x, z) => {
     const y = Math.max(base(x, z), .9) + .55 + railLift(x, z), t = tunnelAt(x, z)

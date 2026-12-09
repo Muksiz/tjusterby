@@ -432,7 +432,7 @@ MODELS.ville = () => { const g = vehicle(villeGeo, lamps(2.27, -2.27, .65, .7));
 // sizes on the board: the road cars (and Ville's) at CAR_SIZE, the trucks, dump trucks, buses, the low-loader, the
 // excavator and the tractors at BIG_SIZE of the models' own. Each model is scaled as a whole (o.base, the scale it has when
 // fully there: the fade in and out multiply it), so its own parts (trailer, tipper, lamps) keep their places on it
-export const CAR_SIZE = .9, BIG_SIZE = .7
+export const CAR_SIZE = .8, BIG_SIZE = .7
 const sized = (o, k) => { o.base = k; o.scale.setScalar(k); return o }
 for (const k of ['traktor', 'lastbil', 'dumper', 'lowboy', 'digger', 'sopbil', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
 { const f = MODELS.ville; MODELS.ville = (...a) => sized(f(...a), CAR_SIZE) }
