@@ -327,7 +327,9 @@ map's `parks` in land.js, it noses into one of the bays left `free` for it (`pla
 for a row of bays; given as its tour is planned: the one with fewest others bound for it or standing in it, `traffic`'s
 `taken`; a car park with every bay taken is not driven to at all, unless it is the only way), stands there a while (`T`),
 `P.park`, backs out, `P.rev`, and drives back the way it came: Kungsporten's `KUNGS_LOT` (every bay but the meetups',
-the paving long enough at the far end, `WEST`, for its end bays to back out on), Snigel's pumps (`SNIGEL_PUMPS`: in along a pump lane, out round the back, no reversing) and Hax Bil & Plåt
+the paving long enough at the far end, `WEST`, for its end bays to back out on; its lanes in and out start `edge`, a few
+units in from the east end, so a car has room to swing over from r14's end, and the two bays beside the way in turn
+straight in off the road), Snigel's pumps (`SNIGEL_PUMPS`: in along a pump lane, out round the back, no reversing) and Hax Bil & Plåt
 (`HAX_GARAGE`, at the end of r12: a garage the cars drive into for repairs, `haxGarage` in sites.js)). Now and then the
 raggare meet at Kungsporten or Snigel (`meetStep`, every `MEET_EVERY` s, `MEETS`; at Snigel `SNIGEL_MEET`, bays along its lot's west edge): five old cars (`RAGG_KINDS`, models `raggCar`: an eighties
 hatchback, a boxy saloon, a coupe and a fifties American; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
