@@ -121,6 +121,8 @@ bun run sim      # simulate a playthrough to check pacing: bun run sim [clicks/s
 Developer mode: money, influence and paperclips never run out, and the game saves apart from the
 normal one, which stays as it was. Switch it on and off under Inställningar → Utvecklarläge (the page
 reloads), in any build, or open the dev server with `?dev` (e.g. `http://localhost:5173/?dev`).
+To clear a traffic jam in developer mode, shift-click one of your trucks on the map to send it back to its
+depot, or a bus to the bus station, where it starts on another line.
 
 The 3D map needs WebGL; without it the game still runs from the panel.
 
@@ -150,18 +152,19 @@ build makes no external requests.
   - `terrain.js` – terrain mesh, painted ground texture, water, board sides and table
   - `frame.js` – the wooden frame: bevelled plinth and lip, maple and ebony inlay, brass plaque
   - `tabletop.js` – dice, play money and spare houses beside the board, and the brass compass you can throw
-  - `towns.js` – Borgå, Tjusterby, villages, the refinery, silage bales
-  - `nature.js` – trees, rocks, boats, gulls
+  - `towns.js` – where Borgå's, Tjusterby's and the villages' houses stand, the refinery, silage bales
+  - `nature.js` – where the trees, rocks, boats and gulls are, and how they move
   - `tanker.js` – the tanker at the Sköldvik pier: its model and liveries, moved along its voyage
   - `voyage.js` – the tanker's route and timetable: when it lies at the berth, leaves and the next one comes in (no three.js)
   - `fishing.js` – the fishing spot east of the berth: anglers in rowboats and on the shore in summer, ice fishers, someone drilling a hole and a kicksled in winter
   - `fishspot.js` – where the fishing spot's boats, anglers and holes go (no three.js)
   - `infra.js` – the road layer with signs and cones, Östbanan, vehicle routes
-  - `vehicles.js` – vehicle models and their movement (shuttles, train timetable, plane circuit, the background traffic)
-  - `sites.js` – data centres, airport, station, depot, rink, swimming hall, protesters, parties, envelopes
+  - `vehicles.js` – the vehicles' movement (shuttles, train timetable, plane circuit, the background traffic), their models sized for the board
+  - `sites.js` – where and when the data centres, airport, station, depot, rink, swimming hall, protesters, parties and envelopes appear
   - `winter.js` – the summer/winter switch: a shader patch that puts snow on everything facing up, sea ice, falling snow; and Snäckviken's everlasting winter
   - `flood.js` – Hammars sinking on the Googol route: the ground drops below the sea, and what stands on it goes with it
   - `gem.js` – the bad ending: a shader patch that turns materials into paperclips inside a growing front, loose 3D paperclips, the giant one
   - `particles.js`, `overlay.js`, `kit.js` – smoke and dust, HTML labels and pops, modelling helpers
+- `src/assets/` – the 3D models on their own, with no placement or game logic: `trees.js` (trees and boulders), `boats.js`, `birds.js` (gulls), `houses.js`, `landmarks.js` (cathedral, manor, Kungsporten), `refinery.js`, `bales.js`, `vehicles.js` (every vehicle), `buildings.js`, `machines.js`, `people.js`, `lovisa.js` (Lovisa's landmarks), `tabletop.js` (dice, money, houses, compass)
 - `src/style.css` – styles
 - `scripts/sim.js` – pacing simulator

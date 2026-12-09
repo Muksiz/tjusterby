@@ -1,68 +1,23 @@
-// Borgå, Tjusterby, the villages, Sköldvik refinery, silage bales.
+// Borgå, Tjusterby, the villages, Sköldvik refinery, silage bales: where they stand and what they do. The models are in
+// src/assets/ (houses.js, landmarks.js, refinery.js, bales.js).
 import * as THREE from 'three'
 import { BORGA, REF, RIVER_DEFS, LABELS, HAMLETS } from '../data.js'
 import { BOARD, rng, inPoly, lerp } from './geo.js'
-import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, lotMesh } from './kit.js'
+import { box, MAT, instanced, lotMesh } from './kit.js'
+import { windowMats, houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/houses.js'
+import { cathedral, manor, kungsportenStores } from '../assets/landmarks.js'
+import { tankGeo, tankMat, lidGeo, lidMat, TANK_WHITES, processUnits, pipeRack, flareStack, FLARE_H, flame as flameModel, chimney, CHIMNEY_H, pier as pierModel, refinerySign, signPosts } from '../assets/refinery.js'
+import { baleGeo, baleMat } from '../assets/bales.js'
+import { CROWN_R } from '../assets/trees.js'
 import { SITES, TJ, ROAD_UP, KUNGS_LOT } from './land.js'
-import { carGeo, CAR_SIZE } from './vehicles.js'
+import { CAR_SIZE } from './vehicles.js'
+import { carGeo } from '../assets/vehicles.js'
 import { buildTanker } from './tanker.js'
 
-// ---------- wall textures (window patterns) ----------
-function wallTextures(kind) {
-  const W = 128, H = 64
-  const c = document.createElement('canvas'), e = document.createElement('canvas')
-  c.width = e.width = W; c.height = e.height = H
-  const g = c.getContext('2d'), ge = e.getContext('2d')
-  ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H)
-  const win = (x, y, w, h, frame, lit) => {
-    g.fillStyle = frame; g.fillRect(x - 2, y - 2, w + 4, h + 4)
-    g.fillStyle = '#3b4a55'; g.fillRect(x, y, w, h)
-    g.fillStyle = 'rgba(190,225,240,.35)'; g.fillRect(x, y, w, h * .45)
-    g.fillStyle = frame; g.fillRect(x + w / 2 - 1, y, 2, h); g.fillRect(x, y + h / 2 - 1, w, 2)
-    if (lit) { ge.fillStyle = '#ffcf7a'; ge.fillRect(x, y, w, h) }
-  }
-  if (kind === 'house') {
-    g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, W, H)
-    for (let y = 4; y < H; y += 6) { g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(0, y, W, 1) }
-    win(18, 20, 18, 22, '#fbfbf8', true); win(92, 20, 18, 22, '#fbfbf8', false)
-    g.fillStyle = '#6a5040'; g.fillRect(56, 26, 16, 38)
-    ge.fillStyle = '#000'
-  } else if (kind === 'red') {
-    g.fillStyle = '#9e2b22'; g.fillRect(0, 0, W, H)
-    for (let x = 0; x < W; x += 5) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(x, 0, 1, H) }
-    g.fillStyle = '#f3efe6'; g.fillRect(0, 0, 7, H); g.fillRect(W - 7, 0, 7, H); g.fillRect(0, 0, W, 4)
-    win(22, 20, 16, 20, '#f3efe6', true); win(90, 20, 16, 20, '#f3efe6', true)
-    g.fillStyle = '#5e3427'; g.fillRect(56, 28, 16, 36)
-  } else if (kind === 'block') {
-    g.fillStyle = '#efece6'; g.fillRect(0, 0, W, H)
-    for (let f = 0; f < 4; f++) for (let k = 0; k < 6; k++) {
-      const x = 8 + k * 20, y = 5 + f * 15
-      g.fillStyle = '#44525c'; g.fillRect(x, y, 12, 9)
-      g.fillStyle = 'rgba(190,225,240,.3)'; g.fillRect(x, y, 12, 4)
-      if ((f * 7 + k * 3) % 5 < 3) { ge.fillStyle = (f + k) % 3 ? '#ffd38a' : '#cfe4ff'; ge.fillRect(x, y, 12, 9) }
-    }
-  } else if (kind === 'barn') {
-    g.fillStyle = '#8f2a21'; g.fillRect(0, 0, W, H)
-    for (let x = 0; x < W; x += 6) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x, 0, 1.5, H) }
-    g.fillStyle = '#f3efe6'; g.fillRect(40, 18, 48, 46); g.fillStyle = '#7a241c'; g.fillRect(44, 22, 40, 42)
-    g.strokeStyle = '#f3efe6'; g.lineWidth = 3; g.beginPath(); g.moveTo(44, 22); g.lineTo(84, 64); g.moveTo(84, 22); g.lineTo(44, 64); g.stroke()
-  }
-  const t = new THREE.CanvasTexture(c), te = new THREE.CanvasTexture(e)
-  t.colorSpace = te.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 4
-  return [t, te]
-}
-
-export const windowMats = []
-export function wallMat(kind) {
-  const [map, em] = wallTextures(kind)
-  const m = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0, roughness: .85 })
-  windowMats.push(m)
-  return m
-}
+export { windowMats }
 
 // Buildings collected as plain records, then drawn as a few instanced meshes
-const CROWN = [2.7, 2.6, 2.3], FILLER = .7
+const FILLER = .7
 export class Builder {
   // trees: the board's trees ({ x, z, s }), planted before the buildings: no building stands where one grows
   constructor(L, trees = []) {
@@ -78,7 +33,7 @@ export class Builder {
     const c = Math.cos(a), s = Math.sin(a), reach = Math.hypot(w, d) / 2 + 3
     for (let i = Math.floor((x - reach) / 10); i <= Math.floor((x + reach) / 10); i++) for (let j = Math.floor((z - reach) / 10); j <= Math.floor((z + reach) / 10); j++) {
       for (const t of this.trees.get(`${i},${j}`) ?? []) {
-        const dx = t.x - x, dz = t.z - z, u = dx * c - dz * s, v = dx * s + dz * c, rr = (CROWN[t.kind] ?? 2.7) * (t.s ?? 1)
+        const dx = t.x - x, dz = t.z - z, u = dx * c - dz * s, v = dx * s + dz * c, rr = (CROWN_R[t.kind] ?? 2.7) * (t.s ?? 1)
         if (Math.abs(u) < w / 2 + rr && Math.abs(v) < d / 2 + rr) return true
       }
     }
@@ -109,120 +64,48 @@ export class Builder {
     return b
   }
   build(scene) {
-    const kinds = { house: wallMat('house'), red: wallMat('red'), block: wallMat('block'), barn: wallMat('barn') }
-    const flatRoof = new THREE.MeshStandardMaterial({ color: 0x5f6366, roughness: .9 })
-    const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0)
-    for (const [k, mat] of Object.entries(kinds)) {
+    const { walls, flatRoof } = houseMats(), unit = bodyGeo()
+    for (const [k, mat] of Object.entries(walls)) {
       const items = this.list.filter(b => b.kind === k)
       if (!items.length) continue
-      const im = instanced(unit, [mat, mat, flatRoof, flatRoof, mat, mat], items.map(b => ({
+      const im = instanced(unit, bodyMats(mat, flatRoof), items.map(b => ({
         x: b.x, y: b.y - 1.4, z: b.z, ry: b.a, sx: b.w, sy: b.h + 1.4, sz: b.d, color: b.wall ?? 0xffffff,
       })))
       scene.add(im)
     }
     const roofed = this.list.filter(b => b.roof !== undefined)
-    const roofs = instanced(gable(1, 1, 1, .07), new THREE.MeshStandardMaterial({ roughness: .75, flatShading: true }), roofed.map(b => ({
+    const roofs = instanced(roofGeo(), roofMat(), roofed.map(b => ({
       x: b.x, y: b.y + b.h, z: b.z, ry: b.a, sx: b.w, sy: b.rh ?? b.d * .55, sz: b.d, color: b.roof,
     })))
     scene.add(roofs)
     // chimneys on some houses
     const ch = roofed.filter((b, i) => b.kind !== 'barn' && i % 3 === 0)
-    scene.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8a5a48, roughness: .9 }), ch.map(b => {
+    scene.add(instanced(chimneyGeo(), chimneyMat(), ch.map(b => {
       const c = Math.cos(b.a), s = Math.sin(b.a), u = b.w * .25, v = b.d * .18
       return { x: b.x + u * c + v * s, y: b.y + b.h + .2 * FILLER, z: b.z - u * s + v * c, ry: b.a, sx: .9 * FILLER, sy: (b.rh ?? b.d * .55) * .9 + .6 * FILLER, sz: .9 * FILLER }
     })))
   }
 }
 
-function cathedral(L) {
-  const [x, z] = SITES.cathedral
-  const g = new THREE.Group()
-  const stone = 0xf1ece0, roofC = 0x3a3d41
-  const body = merge([
-    part(box(30, 10, 13), stone, { y: -2 }),
-    part(gable(30, 13, 12, .4), roofC, { y: 8 }),
-    part(box(8, 8, 15), stone, { x: 9, y: -2, ry: Math.PI / 2 }),
-    part(box(6, 13, 6), stone, { x: -17, y: -2 }),
-    part(cone(4.8, 9, 4), roofC, { x: -17, y: 11, ry: Math.PI / 4 }),
-    part(box(1.2, 4.6, .3), 0x5a4a3a, { x: -17, y: -1.8, z: 3.05 }),
-    ...[-9, -3, 3, 9].map(u => part(box(1.4, 3.6, .3), 0x4c6a8a, { x: u, y: 2.5, z: 6.55 })),
-    ...[-9, -3, 3, 9].map(u => part(box(1.4, 3.6, .3), 0x4c6a8a, { x: u, y: 2.5, z: -6.55 })),
-    part(box(6.5, 9, .4), stone, { x: 15.2, y: 8, rx: 0 }),
-  ])
-  g.add(mesh(body))
-  // separate bell tower
-  const bell = merge([
-    part(box(6, 11, 6), 0xf4f0e6, { y: -2 }),
-    part(cone(4.8, 8, 4), roofC, { y: 9, ry: Math.PI / 4 }),
-    part(cyl(.15, .15, 4, 4), 0x333333, { y: 16.5 }),
-    part(box(2.4, .25, .25), 0x333333, { y: 19 }),
-    part(box(1.8, 2.4, .3), 0x2e2a26, { y: 5, z: 3.05 }),
-  ])
-  const bt = mesh(bell); bt.position.set(-24, 0, 14)
-  g.add(bt)
+// the cathedral and the manor (landmarks.js), set on the ground at their sites
+function placeCathedral(L) {
+  const [x, z] = SITES.cathedral, g = cathedral()
   g.position.set(x, L.height(x, z), z)
   g.rotation.y = .12
   return g
 }
-
-function manor(L) {
-  const [x, z] = SITES.manor
-  const g = merge([
-    part(box(16, 7.5, 9), 0xe9c35a, { y: -1.5 }),
-    part(box(.6, 7.5, 9.2), 0xfbf8ef, { x: -8, y: -1.5 }), part(box(.6, 7.5, 9.2), 0xfbf8ef, { x: 8, y: -1.5 }),
-    part(gable(16, 9, 5, .5), 0x2f2b2a, { y: 6 }),
-    ...[-5.5, -2, 2, 5.5].map(u => part(box(1.4, 2, .2), 0x3b4a55, { x: u, y: 2.2, z: 4.55 })),
-    ...[-5.5, 5.5].map(u => part(box(1.4, 2, .2), 0x3b4a55, { x: u, y: -.6 + 1.5, z: 4.55 })),
-    part(box(2, 3.2, .2), 0x6a5040, { y: 0, z: 4.6 }),
-    part(box(4, .4, 2.4), 0xfbf8ef, { y: 3, z: 5.6 }),
-    part(cyl(.18, .18, 3, 6), 0xfbf8ef, { x: -1.7, y: 0, z: 6.5 }), part(cyl(.18, .18, 3, 6), 0xfbf8ef, { x: 1.7, y: 0, z: 6.5 }),
-    part(box(1.1, 3, 1.1), 0xfbf8ef, { x: 4, y: 9.5 }),
-  ])
-  const m = mesh(g)
+function placeManor(L) {
+  const [x, z] = SITES.manor, m = manor()
   m.position.set(x, L.height(x, z), z)
   m.rotation.y = -.04
   return m
 }
 
-// Kungsporten: big-box stores and a car park facing the E18, with a pylon sign for the motorway
+// Kungsporten: big-box stores (landmarks.js) and a car park facing the E18, with a pylon sign for the motorway
 function kungsporten(L) {
   const [x, z] = SITES.kungsporten, r = rng(31)
-  const g = new THREE.Group()
-  // stores along the back, their fronts at local z = -2.6; [x, width, depth, height, wall, fascia, sign, sign colour]
-  // (Motonet, the car-parts store, at the east end; the site is boxed in by roads: Biltema's (r13) to the west, the way in (r14) to the east, Kungsvägen behind)
-  const F = -2.6
-  const stores = [
-    [-12.3, 14.6, 10.5, 7.5, 0xe9e6df, 0xd63f2e, 'KORVKUNGEN', '#fff'],
-    [2.1, 13.6, 10.5, 6.9, 0xd9d2c4, 0x2f6fb3, 'BYGG-BOSSE', '#fff'],
-    [13.3, 7.6, 9, 5.6, 0xe4e7ea, 0x1f3f8f, 'MOTONET', '#fff'],
-  ]
-  const parts = []
-  for (const [sx, w, d, h, wall, fascia] of stores) {
-    parts.push(
-      part(box(w, h + 1.5, d), wall, { x: sx, y: -1.5, z: F - d / 2 }),
-      part(box(w + .2, .3, d + .2), 0x7c7f80, { x: sx, y: h - .1, z: F - d / 2 }),
-      part(box(w + .3, 1.5, .3), fascia, { x: sx, y: h - 1.25, z: F }),
-      part(box(w * .9, .25, 2.1), fascia, { x: sx, y: 3.1, z: F + .95 }),
-    )
-  }
-  // Motonet's tyres out front, in stacks by its door
-  for (const [tx, tz, n] of [[10.6, -1.7, 4], [11.5, -1.7, 3], [16.2, -1.7, 5]]) for (let i = 0; i < n; i++) parts.push(part(cyl(.42, .42, .28, 10), 0x1d1f21, { x: tx, y: ROAD_UP + i * .28, z: tz }))
-  // the pylon sign by the motorway, in the car park's front corner, and the lamp posts down the aisle
-  parts.push(part(box(.6, 12, .6), 0x5d6468, { x: 13.6, z: 12.6 }), part(box(.6, 12, .6), 0x5d6468, { x: 16.4, z: 12.6 }))
-  const lamps = [[-14.6, 13.6], [-3.8, 13.6], [7, 13.6]] // (on the lines between the front row's bays, at their far end)
-  for (const [lx, lz] of lamps) parts.push(part(box(.25, 6, .25), 0x5d6468, { x: lx, z: lz }))
-  g.add(mesh(merge(parts)))
-  // shop windows and lamps that light up at night
-  for (const [sx, w] of stores) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(w * .8, 2.4), MAT.glass); gl.position.set(sx, 1.4, F + .05); g.add(gl) }
-  for (const [lx, lz] of lamps) { const l = new THREE.Mesh(new THREE.BoxGeometry(1.1, .3, .55), MAT.lamp); l.position.set(lx, 6, lz); g.add(l) }
-  for (const [sx, w, , h, , fascia, text, fg] of stores) {
-    const sign = signMesh(text, w * .8, 1.3, { w: 512, h: 80, bg: '#' + fascia.toString(16).padStart(6, '0'), fg, font: '800 56px Rubik, sans-serif' })
-    sign.position.set(sx, h - .55, F + .2)
-    g.add(sign)
-  }
-  const pylon = signMesh('KUNGSPORTEN\nKUNINKAANPORTTI', 5.6, 2.8, { w: 512, h: 256, bg: '#16221d', fg: '#f3d38a', font: '800 44px Rubik, sans-serif', border: '#f3d38a', double: true, shadow: true })
-  pylon.position.set(15, 10.4, 12.95)
-  g.add(pylon)
+  // the stores along the back (landmarks.js), Motonet's tyres standing on the car park
+  const g = kungsportenStores({ ground: ROAD_UP })
   // the car park, ploughed in winter, with cars in two rows of bays sized for the road cars (carGeo, 4.2 by 1.9, at
   // full size): a back row by the stores and a front row by the road, an aisle between them where r14 comes in
   const clear = m => { m.userData.noSnow = true; return m }
@@ -258,69 +141,53 @@ function refinery(L, scene, emit) {
     if (!(inPoly(xx, zz, REF) && inPoly(xx - 10, zz, REF) && inPoly(xx + 10, zz, REF) && r() > .22 && !(xx > 280 && xx < 322 && zz < 524))) continue
     if (L.sdf(xx, zz) < 9 || L.roadD(xx, zz) < 8 || Math.hypot(xx - 250, zz - 505) < 12 || Math.hypot(xx - 236, zz - 513) < 15 || Math.hypot(xx - 322, zz - 498) < 10) continue
     const rad = r.range(4.2, 6.6), h = r.range(4.5, 7.5), y = L.height(xx, zz)
-    tanks.push({ x: xx, y: y - .5, z: zz, sx: rad, sz: rad, sy: h + .5, color: r.pick([0xf2f3f1, 0xe9ecec, 0xdfe4e6]) })
+    tanks.push({ x: xx, y: y - .5, z: zz, sx: rad, sz: rad, sy: h + .5, color: r.pick(TANK_WHITES) })
     tops.push({ x: xx, y: y + h, z: zz, sx: rad * 1.02, sz: rad * 1.02, sy: .6, color: 0xc7cdd1 })
   }
-  scene.add(instanced(cyl(1, 1, 1, 20), new THREE.MeshStandardMaterial({ roughness: .3, metalness: .3 }), tanks))
-  scene.add(instanced(new THREE.CylinderGeometry(.85, 1, 1, 20).translate(0, .5, 0), new THREE.MeshStandardMaterial({ roughness: .5 }), tops))
-  // process units: distillation columns, cracker, pipe racks
-  const proc = []
+  scene.add(instanced(tankGeo(), tankMat(), tanks))
+  scene.add(instanced(lidGeo(), lidMat(), tops))
+  // process units: distillation columns, cracker, pipe racks (refinery.js)
   const y0 = L.height(300, 508)
-  for (const [x, z, h, rr] of [[292, 516, 30, 1.6], [301, 511, 36, 2], [310, 518, 26, 1.4], [318, 508, 22, 2.6], [287, 506, 18, 1.2]]) {
-    proc.push(part(cyl(rr, rr, h, 12), 0xc9cfd2, { x: x - 300, z: z - 508 }))
-    proc.push(part(cyl(rr * 1.05, rr * 1.05, 1.2, 12), 0xd63f2e, { x: x - 300, z: z - 508, y: h - 1.2 }))
-    for (let k = 4; k < h - 2; k += 5) proc.push(part(cyl(rr * 1.25, rr * 1.25, .35, 12), 0x8f989d, { x: x - 300, z: z - 508, y: k }))
-  }
-  proc.push(part(box(30, 6, 12), 0xa9b2b6, { x: -2, z: -2, y: -1 }))
-  proc.push(part(box(34, 1, 2), 0x6f787c, { x: -2, z: 8, y: 7 }), part(box(2, 7, 2), 0x6f787c, { x: -18, z: 8, y: 0 }), part(box(2, 7, 2), 0x6f787c, { x: 14, z: 8, y: 0 }))
-  for (let k = 0; k < 4; k++) proc.push(part(cyl(.35, .35, 34, 6), [0xd8c25a, 0x9aa3a8, 0xc85a3a, 0x9aa3a8][k], { x: -19, z: 6.5 + k * .9, y: 8, rz: -Math.PI / 2 }))
-  const pm = mesh(merge(proc), MAT.vcShiny)
+  const pm = processUnits()
   pm.position.set(300, y0, 508)
   scene.add(pm)
   // long pipe racks to the harbour
   const rack = []
   for (const [x0, z0, x1, z1] of [[250, 530, 330, 548], [300, 520, 300, 560], [330, 546, 352, 548]]) {
-    const len = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0), n = Math.floor(len / 8)
+    const len = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0)
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, yy = L.height(mx, mz)
-    const g = [part(box(len, .5, 2.4), 0x6f787c, { y: 3.4 })]
-    for (let k = 0; k < 3; k++) g.push(part(cyl(.3, .3, len, 6), [0xd8c25a, 0x9aa3a8, 0xc85a3a][k], { y: 4.2, z: -.8 + k * .8, rz: Math.PI / 2, x: len / 2 }))
-    for (let k = 0; k <= n; k++) g.push(part(box(.4, 3.4, 2.4), 0x6f787c, { x: -len / 2 + k * len / n }))
-    const m = mesh(merge(g), MAT.vcShiny)
+    const m = pipeRack(len)
     m.position.set(mx, Math.max(yy, .5), mz); m.rotation.y = -a
     scene.add(m)
   }
   // flare stack and chimney
   const fx = 250, fz = 505, fy = L.height(fx, fz)
-  const flare = mesh(merge([
-    part(cyl(.7, 1, 40, 8), 0xb8bec2), part(cyl(.9, .9, 1.4, 8), 0xd63f2e, { y: 38.6 }),
-    part(box(.2, 40, .2), 0x777777, { x: 1.4 }), part(box(.2, 40, .2), 0x777777, { x: -1.4 }),
-  ]), MAT.vcShiny)
+  const flare = flareStack()
   flare.position.set(fx, fy, fz)
   scene.add(flare)
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(1.4, 7, 8, 1, true).translate(0, 3.5, 0), new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: .9, toneMapped: false }))
-  const flameIn = new THREE.Mesh(new THREE.ConeGeometry(.8, 4.5, 8).translate(0, 2.2, 0), new THREE.MeshBasicMaterial({ color: 0xfff0a0, toneMapped: false }))
-  flame.position.set(fx, fy + 40, fz); flameIn.position.copy(flame.position)
+  const { outer: flame, inner: flameIn } = flameModel()
+  flame.position.set(fx, fy + FLARE_H, fz); flameIn.position.copy(flame.position)
   scene.add(flame, flameIn)
   const glow = new THREE.PointLight(0xff8a2b, 0, 120, 1.6)
   glow.position.set(fx, fy + 44, fz)
   scene.add(glow)
   const cx = 322, cz = 498, cy = L.height(cx, cz)
-  const chim = mesh(merge([part(cyl(1.6, 2.2, 28, 12), 0xd9dcdc), part(cyl(1.65, 1.65, 2, 12), 0xd63f2e, { y: 22 }), part(cyl(1.65, 1.65, 2, 12), 0xd63f2e, { y: 26 })]), MAT.vcShiny)
+  const chim = chimney()
   chim.position.set(cx, cy, cz)
   scene.add(chim)
   const smokes = []
-  smokes.push(emit.add({ x: cx, y: cy + 28.5, z: cz, rate: 2.2, size: 8, grow: 26, life: 7, color: 0xe8ebec, rise: 5, drift: 2.5 }))
+  smokes.push(emit.add({ x: cx, y: cy + CHIMNEY_H + .5, z: cz, rate: 2.2, size: 8, grow: 26, life: 7, color: 0xe8ebec, rise: 5, drift: 2.5 }))
   smokes.push(emit.add({ x: 301, y: y0 + 36.5, z: 511, rate: .7, size: 4, grow: 14, life: 4, color: 0xf4f6f6, rise: 4, drift: 2 }))
   // harbour: the pier
-  const pier = mesh(merge([part(box(44, 1, 4), 0xb8b2a5), ...[0, 1, 2, 3, 4].map(k => part(box(1, 4, 1), 0x6f6a5f, { x: -20 + k * 10, y: -3.5 }))]))
+  const pier = pierModel()
   pier.position.set(368, 1, 548)
   scene.add(pier)
   // the tanker at the pier (tanker.js): now and then it sails off the board, and later another one comes in
   const tanker = buildTanker(scene, emit)
-  const signN = signMesh('SKÖLDVIK\nOLJERAFFINADERI', 18, 6, { w: 512, h: 170, bg: '#1f4b7a', fg: '#fff', font: '700 46px Rubik, sans-serif', double: true, shadow: true })
+  const signN = refinerySign()
   const [sgx, sgz] = SITES.refSign
   signN.position.set(sgx, L.height(sgx, sgz) + 4.5, sgz); signN.rotation.y = -.5
-  const post = mesh(merge([part(box(.5, 4, .5), 0x555555, { x: -6 }), part(box(.5, 4, .5), 0x555555, { x: 6 })]))
+  const post = signPosts()
   // the posts stand just behind the sign, so they don't poke through its face
   post.position.set(sgx + Math.sin(-.5) * -.35, L.height(sgx, sgz), sgz + Math.cos(-.5) * -.35); post.rotation.y = -.5
   scene.add(signN, post)
@@ -433,8 +300,8 @@ export function buildTowns(L, scene, emit, trees = []) {
     if (okLand(bx, bz) && B.free(bx, bz, 7)) B.add({ kind: 'barn', x: bx, z: bz, w: 13, d: 8, h: 5.5, a: a + Math.PI / 2, wall: 0xffffff, roof: 0x5d6468, rh: 5 })
   }
   B.build(scene)
-  scene.add(cathedral(L))
-  scene.add(manor(L))
+  scene.add(placeCathedral(L))
+  scene.add(placeManor(L))
   const kungsObj = kungsporten(L)
   scene.add(kungsObj)
   const ref = refinery(L, scene, emit)
@@ -455,15 +322,7 @@ export function buildBales(L, scene) {
       spots.push({ x, z, a: r() * 3, y: L.height(x, z) })
     }
   }
-  const geo = new THREE.CylinderGeometry(1.5, 1.5, 2.2, 18).rotateX(Math.PI / 2)
-  const tex = (() => {
-    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64
-    const g = cv.getContext('2d'); g.fillStyle = '#f6f7f3'; g.fillRect(0, 0, 64, 64)
-    g.fillStyle = 'rgba(120,150,120,.25)'; for (let i = 0; i < 64; i += 9) g.fillRect(0, i, 64, 2)
-    g.fillStyle = '#8fbf5b'; g.fillRect(20, 0, 3, 64); g.fillRect(40, 0, 3, 64)
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t
-  })()
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: .35, metalness: 0, color: 0xffffff })
+  const geo = baleGeo(), mat = baleMat()
   const im = new THREE.InstancedMesh(geo, mat, spots.length)
   im.castShadow = im.receiveShadow = true
   const o = new THREE.Object3D(), squash = new Float32Array(spots.length)

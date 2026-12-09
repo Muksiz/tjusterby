@@ -774,6 +774,8 @@ async function boot() {
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
     }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
+    // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
+    world.setDev?.(DEV)
   } catch (err) {
     console.error(err)
     // road changes the map can't be built with: back to the map's own roads, and try again

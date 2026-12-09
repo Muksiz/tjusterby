@@ -355,7 +355,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   // the road tools (roadtool.js), while they are open: they have the map's clicks
   let roadEd = null
-  let hover = null, mouse = null, down = null
+  let hover = null, mouse = null, down = null, dev = false
   const pickables = () => where === 'lovisa' ? lv.pickables() : [bales.mesh, sites.golden, ...vehicles.all, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, sites.airport.sock.visible && sites.airport.group.visible ? sites.airport.done : null, towns.kungsObj].filter(o => o && o.visible !== false)
   function pick(x, y) {
     const r = renderer.domElement.getBoundingClientRect()
@@ -385,6 +385,12 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
     const h = pick(e.clientX, e.clientY)
     if (!h) return
+    // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
+    // and on to another line, to clear a jam)
+    if (dev && e.shiftKey && h.obj && where === 'main') {
+      const did = vehicles.sendHome(h.obj)
+      if (did) { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 5, z: p.z }, did === 'station' ? 'Till busstationen' : 'Hem till depån'); return }
+    }
     if (h.kind === 'bale') {
       bales.hit(h.index)
       const p = bales.spots[h.index]
@@ -815,6 +821,8 @@ export async function createWorld(container, hooks, opts = {}) {
     dropCompass: (x, z) => tabletop.drop(x, z),
     setTheme,
     // graphics quality: resolution and shadows change now; terrain detail, snowfall and stars only on the next load
+    // developer mode on or off (main.js DEV): shift-click sends a vehicle home
+    setDev(on) { dev = !!on },
     setQuality(q) {
       const hi = q === 'high', s = hi ? 4096 : 2048
       renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1))

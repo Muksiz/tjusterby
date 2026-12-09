@@ -198,6 +198,24 @@ Three layers, with data flowing one way:
    …). `api.project(id)` maps project ids to the map site where a beacon appears.
    `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
    the other modules build meshes from them.
+   The models themselves are moving out of the world modules into `src/assets/` (issue 64): one module per model or
+   family that only builds it (geometry, materials and the colours it comes in) and knows nothing of the land, the game
+   or where it stands; the world modules import them and place, instance and animate them. So far: `trees.js` (the three
+   crowns, trunks, bark and leaf colours, boulders, and the swaying crown material with its `wind` clock),
+   `boats.js` (sailboat, motorboat) and `birds.js` (the gull), used by `nature.js`; `houses.js` (the instanced body, gable
+   roof and chimney, and each kind's walls with their windows, `wallMat`/`windowMats`), `landmarks.js` (cathedral,
+   manor, Kungsporten's stores), `refinery.js` (tanks, process units, pipe rack, flare and flame, chimney, pier, sign)
+   and `bales.js`, used by `towns.js`; `vehicles.js` (every vehicle model, `MODELS` with a builder per kind at its own
+   size, their lamps, headlight beams and glare, hazard lights and indicators, the road car's and the plane's
+   geometries), used by `world/vehicles.js`, which sizes them for the board in its own `MODELS` (`BIG_SIZE`,
+   `CAR_SIZE`) and drives them; `buildings.js` (data centres, office towers, Benkku's statue, Gupi's mast, Strömsberg,
+   rink, pitch, swimming hall, bus stop, the runway texture), `machines.js` (crane, excavator, loader) and `people.js`
+   (a person, an envelope), used by `sites.js`, which keeps the sites that are laid out on the land (airport, station,
+   depot, Schakt, Biltema, Snigel, Hax's garage, the bus station); `lovisa.js` (Lovisa's churches, town hall, fortress,
+   power station, harbour crane and ship, the data centre, rubbish bags), used by `world/lovisa.js`; and `tabletop.js`
+   (die faces, play money, the spare houses, the compass), used by `world/tabletop.js`. The terrain was already a module
+   of its own: `terrain.js` builds the ground, its painted texture and the water from the land's data in `land.js`. Models that paint a canvas texture build under `bun test` with `tests/canvas-stub.js`. `tests/assets.test.js` builds each
+   one on its own.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types). With
    `prefs.autoFollow` (Inställningar, Kameran) the camera flies in and follows a vehicle bought if it is the first of its
@@ -377,7 +395,13 @@ Nobody drives through anybody to get on (`givesUp`): only a true deadlock, a rin
 (`inCycle`, through `heldBy`), is broken after `PATIENT` seconds, any other wait after `STUCK_LONG`. At a roundabout the fleets give
 way to the ring (`ringYield`: they stop at its edge while anything on it is at or coming round to where they join; `ringRuns`
 finds a path's 'ring' pieces). On the E18 a truck's lanes are laid out in place in its path (infra.js `route`), so a ramp's end
-joins its merge lane directly.
+joins its merge lane directly. Where a route turns from one road, ramp or haul track onto another, `route` rounds the
+corner (`fillet`: a curve through it, up to `FILLET` either side, the lane drawn in towards the middle round a hairpin),
+so a truck swings round a turn and never pivots on a junction's corner point.
+In developer mode (`world.setDev`, from main.js `DEV`) a shift-click on one of the player's vehicles calls
+`vehicles.sendHome`: a timetabled fleet's vehicle (`shuttle`: tankers, buses, rubbish trucks) has its clock offset set so it
+stands at the start of its round, a bus on to the next of `LINES`; a dump truck (`roam`) is put on its way home a little
+short of it, empty, and drives in to load as after any trip.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out
