@@ -396,10 +396,24 @@ export async function createWorld(container, hooks, opts = {}) {
     else if (h.kind === 'lovisaSt') travel('main')
     else if (FOLLOW_KINDS.includes(h.kind)) startFollow(h.obj)
     else {
-      const p = h.obj.position
+      const p = focusOf(h.obj)
       flyTo(view(p.x, p.z, 150, .85, 0), 2.4, where)
     }
   })
+  // where a clicked place is: the middle of its shown meshes, not its own position (Tolkis bollplan, Gupi's hut and
+  // Valkom's harbour and tip are groups at the origin with their parts placed on the map)
+  const focusBox = new THREE.Box3(), partBox = new THREE.Box3()
+  function focusOf(o) {
+    focusBox.makeEmpty()
+    o.updateWorldMatrix(true, true)
+    o.traverseVisible(m => {
+      if (!m.isMesh) return
+      if (m.isInstancedMesh) { if (!m.count) return; m.computeBoundingBox(); partBox.copy(m.boundingBox) }
+      else { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); partBox.copy(m.geometry.boundingBox) }
+      focusBox.union(partBox.applyMatrix4(m.matrixWorld))
+    })
+    return focusBox.isEmpty() ? o.getWorldPosition(new THREE.Vector3()) : focusBox.getCenter(new THREE.Vector3())
+  }
   el.addEventListener('dblclick', e => {
     const r = el.getBoundingClientRect()
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)

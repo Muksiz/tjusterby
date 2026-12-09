@@ -13,7 +13,7 @@ import { buildTerrain } from './terrain.js'
 import { planTrees, buildTrees, buildBoats, buildGulls } from './nature.js'
 import { Builder } from './towns.js'
 import { buildRoads, buildRail, buildTrack } from './infra.js'
-import { buildVehicles, MODELS, poseOnPath } from './vehicles.js'
+import { buildVehicles, MODELS, poseOnPath, headlights } from './vehicles.js'
 import { station, turnLoop } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
@@ -350,7 +350,7 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
     scene.add(o); goods.push(o)
   }
   const GP = old.path, CAR = 13.2, GV = 9, GOODS_T = GP.len / GV * 2 + 40 + 60
-  function updateGoods(t) {
+  function updateGoods(t, night) {
     // out (front first) for len/GV s, 40 s at the quay, back, then 60 s off the board
     const T1 = GP.len / GV, tau = t % GOODS_T
     let s, dir
@@ -362,6 +362,7 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
       const sc = s - (k + .5) * CAR
       o.visible = sc > 6 && sc < GP.len
       if (o.visible) poseOnPath(o, GP, sc, 0, CAR * .68, dir)
+      if (k === 0) headlights(o, night, 0)
     })
   }
 
@@ -395,7 +396,7 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
     },
     update(t, wt, dt, night, still) {
       vehicles.update(wt, dt, still, null, night)
-      updateGoods(still ? 200 : wt)
+      updateGoods(still ? 200 : wt, night)
       terrain.update(t)
       for (const c of cranes) c.userData.jib.rotation.y = Math.sin(t * .12 + c.position.z) * .9
       if (!still) { boats(wt); gulls(wt) }
