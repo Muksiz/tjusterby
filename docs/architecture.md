@@ -271,7 +271,11 @@ down from the outer edge a little way into the ground (not round a `shape`, nor 
 flat pad (`rect`) runs `LOT_IN` on into it and lies level with its top (the pad's height plus `ROAD_UP`, where every car park's top and the vehicles on it are; `LOT_UNDER` 0), sloping to that before (land.js). The car parks built with `lotMesh` (kit.js) hide it:
 the roads and their markings are not drawn inside them (`clipUnderLots`, rectangles updated each frame by `updateLotClips`; nor under a roundabout's ring, `clipRing`),
 so their tops need only a road's polygon offset (-2; a bigger one draws a lot over the wheels on it, far off) and their sides none.
-`Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
+`Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road. Every building
+is also reached by road: `Builder.add` turns down one whose footprint's edge is more than `ROAD_REACH` (12) from a road's
+edge (`nearRoad`, on land.js `roadD`), and the towns, villages and farms (main board and Lovisa) try their spots through
+`Builder.roadside`, which pulls a spot out of reach in to the near side of the nearest road (within 60 units; the roads'
+points kept in 20-unit cells), so they still fill out along their roads.
 The tanker at the Sköldvik pier (the Eagle S) sails on the world clock: `src/world/voyage.js` (no three.js) holds its
 route down Sköldviksfjärden to past the board's south edge (a Catmull-Rom line through `ROUTE`, the heading taken from a
 chord along it so a long ship turns slowly), and `makeVoyage().pose(t)` gives the phase (`docked`, `back` off the berth,

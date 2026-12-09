@@ -20,6 +20,10 @@ export { windowMats }
 
 // Buildings collected as plain records, then drawn as a few instanced meshes
 const FILLER = .7
+// every building is reached by road: the edge of its footprint at most ROAD_REACH from a road's edge (a drive's length)
+export const ROAD_REACH = 12
+// (a spot tried further than PULL from every road is given up, not pulled in: Builder.roadside)
+const PULL = 60
 export class Builder {
   // trees: the board's trees ({ x, z, s }), planted before the buildings: no building stands where one grows
   constructor(L, trees = []) {
@@ -54,11 +58,39 @@ export class Builder {
     return !this.treeOn(x, z, w, d, a)
   }
   // (and none on the map's hills: L.onHill, nor where a tree grows: treeOn)
-  // returns null (and builds nothing) where the house would stand in the water. The filler houses, blocks and barns are
+  // is a road near enough to drive up to it? (land.js roadD: the distance off the nearest road's edge, at its middle)
+  nearRoad(x, z, w, d) { return this.L.roadD(x, z) - Math.hypot(w, d) / 2 <= ROAD_REACH }
+  // a spot to try for a building of radius rad: (x, z) if a road is near enough, else the same side of the nearest road
+  // within reach of it (so the towns and farms still fill out, along their roads). u in [0, 1) picks how far back
+  // (the roads' middles sampled every 2 units into 20-unit cells; none within PULL of it: (x, z), which add turns down)
+  roadside(x, z, rad, u) {
+    if (this.L.roadD(x, z) - rad <= ROAD_REACH * .8) return [x, z]
+    if (!this.cells) {
+      this.cells = new Map()
+      for (const r of this.L.roads) for (let i = 1; i < r.line.length; i++) {
+        const a = r.line[i - 1], b = r.line[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2))
+        for (let k = 0; k < n; k++) {
+          const p = [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n), r.w / 2], key = `${Math.floor(p[0] / 20)},${Math.floor(p[1] / 20)}`
+          if (!this.cells.has(key)) this.cells.set(key, [])
+          this.cells.get(key).push(p)
+        }
+      }
+    }
+    let best = null
+    const ci = Math.floor(x / 20), cj = Math.floor(z / 20), reach = Math.ceil(PULL / 20)
+    for (let i = ci - reach; i <= ci + reach; i++) for (let j = cj - reach; j <= cj + reach; j++) {
+      for (const p of this.cells.get(`${i},${j}`) ?? []) { const d = Math.hypot(p[0] - x, p[1] - z), e = d - p[2]; if (!best || e < best.e) best = { e, p, d } }
+    }
+    if (!best || best.e > PULL || best.d < 1e-6) return [x, z]
+    const k = (best.p[2] + rad + 1.5 + u * (ROAD_REACH * .8 - 1.5)) / best.d
+    return [best.p[0] + (x - best.p[0]) * k, best.p[1] + (z - best.p[1]) * k]
+  }
+  // returns null (and builds nothing) where the house would stand in the water, or out of reach of the roads
+  // (nearRoad). The filler houses, blocks and barns are
   // built at FILLER of the size asked for (footprint, height and roof), on the spot asked for
   add(b) {
     b.w *= FILLER; b.d *= FILLER; b.h *= FILLER; if (b.rh !== undefined) b.rh *= FILLER
-    if (!this.dry(b.x, b.z, b.w, b.d, b.a)) return null
+    if (!this.dry(b.x, b.z, b.w, b.d, b.a) || !this.nearRoad(b.x, b.z, b.w, b.d)) return null
     const g = this.L.height(b.x, b.z)
     b.y = g
     this.list.push(b)
@@ -243,8 +275,8 @@ export function buildTowns(L, scene, emit, trees = []) {
   }
   // modern Borgå: houses, apartment blocks, shops
   const bx = BORGA.map(p => p[0]), bz = BORGA.map(p => p[1])
-  for (let i = 0; i < 2400 && B.list.length < 380; i++) {
-    const x = r.range(Math.min(...bx), Math.max(...bx)), z = r.range(Math.min(...bz), Math.max(...bz))
+  for (let i = 0; i < 6000 && B.list.length < 380; i++) {
+    const [x, z] = B.roadside(r.range(Math.min(...bx), Math.max(...bx)), r.range(Math.min(...bz), Math.max(...bz)), 5, r())
     if (!inPoly(x, z, BORGA) || !okLand(x, z)) continue
     const centre = Math.hypot(x - 650, z - 125) < 45 || Math.hypot(x - 562, z - 122) < 32
     if (centre && r() < .6) {
@@ -267,8 +299,8 @@ export function buildTowns(L, scene, emit, trees = []) {
   const villages = LABELS.filter(l => l[3] === 'v')
   for (const [, vx, vy] of villages) {
     let n = 0
-    for (let i = 0; i < 60 && n < 7; i++) {
-      const x = vx + r.range(-34, 34), z = vy + 14 + r.range(-24, 24)
+    for (let i = 0; i < 150 && n < 7; i++) {
+      const [x, z] = B.roadside(vx + r.range(-34, 34), vy + 14 + r.range(-24, 24), 6, r())
       if (!okLand(x, z, 1) || L.inField(x, z, 3) || L.builtUp(x, z)) continue
       const barn = r() < .3, w = barn ? r.range(12, 16) : r.range(8, 11), d = barn ? r.range(7, 9) : r.range(5.5, 7)
       if (!B.free(x, z, Math.hypot(w, d) / 2 + 2)) continue
@@ -282,7 +314,7 @@ export function buildTowns(L, scene, emit, trees = []) {
   for (const [hx, hz] of HAMLETS) {
     let n = 0
     for (let i = 0; i < 50 && n < 3; i++) {
-      const x = hx + r.range(-16, 16), z = hz + r.range(-14, 14)
+      const [x, z] = B.roadside(hx + r.range(-16, 16), hz + r.range(-14, 14), 6, r())
       if (!okLand(x, z, 1) || L.inField(x, z, 3) || L.builtUp(x, z)) continue
       const barn = n > 0 && r() < .6, w = barn ? r.range(12, 15) : r.range(8, 10), d = barn ? r.range(7, 8.5) : r.range(5.5, 6.5)
       if (!B.free(x, z, Math.hypot(w, d) / 2 + 2)) continue
@@ -292,8 +324,8 @@ export function buildTowns(L, scene, emit, trees = []) {
     }
   }
   // lonely farms in the countryside
-  for (let i = 0; i < 1300 && B.list.length < 600; i++) {
-    const x = r.range(BOARD.x0 + 10, BOARD.x1 - 10), z = r.range(BOARD.z0 + 10, BOARD.z1 - 10)
+  for (let i = 0; i < 4000 && B.list.length < 600; i++) {
+    const [x, z] = B.roadside(r.range(BOARD.x0 + 10, BOARD.x1 - 10), r.range(BOARD.z0 + 10, BOARD.z1 - 10), 5, r())
     if (!okLand(x, z, 2) || L.builtUp(x, z) || L.inField(x, z, 2) || !(L.inField(x, z, 16))) continue
     if (!B.free(x, z, 14)) continue
     const a = r() * 3
