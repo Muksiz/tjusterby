@@ -30,7 +30,7 @@ export const SITES = {
   kungsporten: [443.6, 153.6], kungsA: .697,
   // the Snigel petrol station between Mäntsälävägen and the E18, north-east of the big Kungsporten roundabout, its
   // forecourt facing Mäntsälävägen (snigelFace: its angle), its road (r23) in off the roundabout
-  snigel: [497, 95], snigelFace: -2.157,
+  snigel: [494.92, 93.62], snigelFace: -2.157,
   // Hax Bil & Plåt, the car workshop at the end of the Hax road (r12), facing back along it (haxGarageA): no use but for
   // the road cars that drive in to have their cars seen to (HAX_GARAGE)
   haxGarage: [352.2, 27.65], haxGarageA: -.197,
@@ -71,13 +71,12 @@ export const depotAt = (lx, lz) => {
 // (infra.js routes.lastbil) come in off r23 along the front (lane `inZ`) and down beside the forecourt to park at `park`,
 // facing -z, beside the tank lids (`lids`); after unloading they drive on forward round a wide loop on the lot to the west
 // (`round`: its middle and radius, away from the lids; the trailer follows the tractor round it), back along the front
-// (lane `outZ`) and out the way they came. apron: the lot beside the forecourt, to the west (short of the off-ramp
-// from Borgå, ramp7, along its -z side), and front: the strip along
-// its front [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET) park along the
+// (lane `outZ`) and out the way they came. lot: the one lot round the forecourt, west of it and along its front
+// (short of the off-ramp from Borgå, ramp7, along its -z side) [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET) park along the
 // lot's west edge
 export const SNIGEL_TANK = {
   park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17, outZ: 14,
-  apron: [-50, -13.8, -11.5, 20], front: [-14.2, 14, 11.8, 20],
+  lot: [-50, 14, -11.5, 20],
 }
 // The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side (a map's `stops`:
 // [road, a point by it]), a bay for each way with a shelter behind it. The buses pull into the bay, stand there off the
@@ -197,7 +196,7 @@ export const KUNGS_MEET = {
     return { inn: [[15, a - 1.25, -1, 0], [bx + 4.2, a - 1.25, -1, 0], [bx, row + .2, 0, 1]], back: [[bx - 3.6, a + 1.45, 1, 0]], out: [[15, a + 1.45, 1, 0]] }
   },
 }
-// The raggare's meetups at Snigel: side by side along the lot's west edge (SNIGEL_TANK.apron), nosed in to the west, in
+// The raggare's meetups at Snigel: side by side along the lot's west edge (SNIGEL_TANK.lot), nosed in to the west, in
 // past the canopy and along behind it (lane z 10.5), down the aisle (x -43), and out backing towards the north, along the
 // aisle and the front (the tankers' out lane) back to r23. bays: their middles along z
 export const SNIGEL_MEET = {

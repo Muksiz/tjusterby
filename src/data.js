@@ -78,7 +78,7 @@ export const ROADS = {
   // Kungsporten's two roundabouts (MAIN.roundabouts): r14 the way in to the car park, off the small one into the car
   // park's east end; r23 the way in to the Snigel petrol station (SITES.snigel), off the big one; r24 the link between them
   r14: [[461.8, 148.8], [470.6, 141.3]],
-  r23: [[490, 101.5], [480, 122]],
+  r23: [[487.92, 100.12], [480, 122]],
   r24: [[470.6, 141.3], [480, 122]],
 }
 // The Kullo interchange's ramps, laid out after the real one (world/land.js builds them): each from the Sköldvik road

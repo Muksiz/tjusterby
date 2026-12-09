@@ -338,8 +338,9 @@ function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [dep
   const y0 = L.height(...at), nx = Math.ceil((x1 - x0) / st), nz = Math.ceil((z1 - z0) / st), pos = []
   const gy = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
   const rd = (lx, lz) => L.roadD(...toW(lx, lz))
-  // (a flat car park stops EDGE short of a road; anything else tucks in just under the road's edge, level with it)
-  const ED = flat ? EDGE : -.25
+  // (a flat car park lies over the end of a road that runs into it, and stops short of any that passes it by: it is laid
+  // where no road passes; anything else tucks in just under the road's edge, level with it)
+  const ED = flat ? -Infinity : -.25
   const on = [], off = [], V = [], sh = (lx, lz) => shape(...toW(lx, lz))
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
     let lx = lerp(x0, x1, i / nx), lz = lerp(z0, z1, j / nz)
@@ -588,8 +589,7 @@ function snigel(L) {
   // the lot west of the forecourt and the strip along its front, and the forecourt itself (drawn over the end of r23,
   // which runs on into it just under its top: MAT.lot)
   g.add(mesh(merge([
-    drape(L, T.apron, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel], null, true), drape(L, T.front, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel], null, true),
-    part(box(28, .25, 24), 0x8d8f8e),
+    drape(L, T.lot, 0x8c8e8d, .5, .25, [snigelAt, SITES.snigel], null, true),
     // (and on it, so they show over it: the pump islands, the raggare's meet bays, the tanks' lids in their yellow box)
     ...SNIGEL_PUMPS.ISLANDS.map(z => part(box(6.4, .3, 1.3), 0xb9b6ad, { z })),
     // the raggare's meet bays along the lot's west edge (SNIGEL_MEET): white lines between them
