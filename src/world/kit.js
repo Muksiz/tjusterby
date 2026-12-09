@@ -61,6 +61,35 @@ export function mesh(geo, mat = MAT.vc, { shadow = true, receive = true } = {}) 
   return m
 }
 
+// a car park as two meshes: the faces that look up drawn with `mat` (polygon offset: over the road that runs into it), its
+// sides and skirt without the offset, so the ground hides them where they reach under it (a big offset on a face seen
+// edge-on pulls it through the ground in front)
+const SIDES = new WeakMap()
+export function lotMesh(geo, mat = MAT.lot, opts) {
+  if (geo.index) geo = geo.toNonIndexed()
+  let side = SIDES.get(mat)
+  if (!side) { side = mat.clone(); side.polygonOffset = false; SIDES.set(mat, side) }
+  const P = geo.attributes.position, up = [], rest = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+  for (let t = 0; t < P.count; t += 3) {
+    a.fromBufferAttribute(P, t); b.fromBufferAttribute(P, t + 1); c.fromBufferAttribute(P, t + 2)
+    const n = b.sub(a).cross(c.sub(a)).normalize();
+    (n.y > .5 ? up : rest).push(t)
+  }
+  const pick = ts => {
+    const g = new THREE.BufferGeometry()
+    for (const [k, A] of Object.entries(geo.attributes)) {
+      const w = A.itemSize, out = new Float32Array(ts.length * 3 * w)
+      ts.forEach((t, i) => out.set(A.array.subarray(t * w, (t + 3) * w), i * 3 * w))
+      g.setAttribute(k, new THREE.BufferAttribute(out, w))
+    }
+    return g
+  }
+  const g = new THREE.Group()
+  if (up.length) g.add(mesh(pick(up), mat, opts))
+  if (rest.length) g.add(mesh(pick(rest), side, opts))
+  return g
+}
+
 // Canvas texture with text (signs, banners, labels painted on things)
 export function signTexture(text, { w = 256, h = 64, bg = '#fff', fg = '#16221d', font = '600 40px Rubik, sans-serif', border = null } = {}) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h

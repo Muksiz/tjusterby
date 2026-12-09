@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine } from './geo.js'
-import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
+import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS, lotMesh } from './kit.js'
 import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
@@ -534,7 +534,7 @@ function biltema() {
   // (drawn over the end of its road, which runs on into it just under its top: kit.js MAT.lot)
   const lot = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 })
   lot.userData.noSnow = true
-  g.add(mesh(merge([
+  g.add(lotMesh(merge([
     // reaching east past the shed for the last bays
     part(box(33.2, .2, 32), 0x55595c, { x: 1.6, z: 4 }),
     // ten bays (infra.routes.coffee), and the lane in front of them, which Biltema's road (r13) comes up into from the east
@@ -588,7 +588,7 @@ function snigel(L) {
   const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK
   // the lot west of the forecourt and the strip along its front, and the forecourt itself (drawn over the end of r23,
   // which runs on into it just under its top: MAT.lot)
-  g.add(mesh(merge([
+  g.add(lotMesh(merge([
     drape(L, T.lot, 0x8c8e8d, .5, .25, [snigelAt, SITES.snigel], null, true),
     // (and on it, so they show over it: the pump islands, the raggare's meet bays, the tanks' lids in their yellow box)
     ...SNIGEL_PUMPS.ISLANDS.map(z => part(box(6.4, .3, 1.3), 0xb9b6ad, { z })),
@@ -823,9 +823,8 @@ function rink() {
 }
 
 // Tolkis bollplan: grass with painted lines, two goals, and a summer game of eight players and a ball (see update).
-// `court`: the red gravel court beside it on the road side, as on the aerial photo
 const PITCH = [34, 22]
-function pitch(court) {
+function pitch() {
   const [W, D] = PITCH, cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * D / W)
   const c = cv.getContext('2d'), H = cv.height, sx = 512 / W, sz = H / D
   for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#5e9a46' : '#66a34d'; c.fillRect(i * 512 / 12, 0, 512 / 12 + 1, H) }
@@ -854,7 +853,6 @@ function pitch(court) {
     for (const z of [-2.1, 2.1]) net.push(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 1.9, z),
       new THREE.Vector3(x + s * .05, 1.9, z), new THREE.Vector3(x, 0, z), new THREE.Vector3(x + s * .05, 1.9, z), new THREE.Vector3(x + s * 1.3, 0, z)]))
   }
-  if (court) parts.push(part(box(5, .12, 4), 0xb5553a, { x: -W / 2 + 3, y: .02, z: D / 2 + 2.4 }))
   g.add(mesh(merge(parts)))
   const netMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false, roughness: 1 })
   for (const geo of net) { if (!geo.attributes.normal) geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, netMat)) }
@@ -1084,7 +1082,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
   // both of Tolkis's pitches in one group, so they hover and pick as one place
   const footballObj = new THREE.Group(), pitches = SITES.football.map(([x, z], i) => {
-    const p = pitch(i === 0); p.position.set(x, L.height(...SITES.footballMid), z); p.rotation.y = SITES.footballA; footballObj.add(p); return p
+    const p = pitch(); p.position.set(x, L.height(...SITES.footballMid), z); p.rotation.y = SITES.footballA; footballObj.add(p); return p
   })
   scene.add(footballObj)
   const yard = schakt(L), schaktObj = at(yard.group, ...SITES.schakt, SCHAKT_A); schaktObj.visible = false
@@ -1356,7 +1354,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     ])))
     // a small car park in front, as wide and as deep as the bar, with three bays each side of the door (its road, r22,
     // ends in it, under its top: the bar stands .1 up)
-    bar.add(mesh(merge([
+    bar.add(lotMesh(merge([
       part(box(10, .13, 7.5), 0x55595b, { y: -.1, z: 7.5 }),
       ...[-4.85, -3.25, -1.65, 1.65, 3.25, 4.85].map(x => part(box(.14, .03, 3), 0xeeeeee, { x, y: .03, z: 5.4 })),
     ]), MAT.lot))
