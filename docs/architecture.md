@@ -305,7 +305,7 @@ Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the
 The road network (`src/world/roadgraph.js`, `roadgeom.js`, no three.js; `roadmesh.js` draws it; `roadtool.js` the
 tools): every road on a board is a segment between two nodes, `L.net.N = { nodes, segs, marks }`. A node is `plain` (a
 junction, a bend or a dead end), `ring` (a roundabout), `turn` (a turning circle), `edge` (where a road leaves the
-board) or `merge` (a merge lane's end beside the E18); a segment has a `type` (`TYPES`: `grus`, `vag`, `gata`,
+board) or `merge` (a merge lane's end beside the E18); a segment has a `type` (`TYPES`: `grus`, `sten`, `vag`, `gata`,
 `motorvag`, `ramp`, each with its width, its `kind` as the traffic sees it, its lane and its tightest bend), its points
 `[x, z, y]`, and its `street`: the name of the road it is part of. `buildLand` still shapes and levels the map's roads
 with roadnet.js, then reads them into the network (`fromShaped`: junctions become nodes at the junction's middle, the

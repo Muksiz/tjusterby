@@ -21,12 +21,13 @@ import { BOARD, clamp, lerp, smooth, crossings } from './geo.js'
 // from the middle the cars drive
 export const TYPES = {
   grus: { name: 'Grusväg', w: 4.4, kind: 'road', lane: 1.1, radius: 10 },
+  sten: { name: 'Kullerstensgata', w: 6, kind: 'road', lane: 1.5, radius: 10 },
   vag: { name: 'Landsväg', w: 5, kind: 'road', lane: 1.3, radius: 10 },
   gata: { name: 'Stadsgata', w: 8.6, kind: 'road', lane: 2.1, radius: 12 },
   motorvag: { name: 'Motorväg', w: 11, kind: 'e18', lane: 1.5, radius: 40 },
   ramp: { name: 'Ramp', w: 4.6, kind: 'ramp', lane: 0, radius: 12 },
 }
-export const TYPE_ORDER = ['grus', 'vag', 'gata', 'motorvag', 'ramp']
+export const TYPE_ORDER = ['grus', 'sten', 'vag', 'gata', 'motorvag', 'ramp']
 const KIND_TYPE = { road: 'vag', e18: 'motorvag', ramp: 'ramp' }
 
 // the roads the game's own vehicles drive (infra.js routes): kept, as are the map's car parks, bus stops, interchange,
