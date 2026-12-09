@@ -2,13 +2,17 @@
 // the parts the world relies on.
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
-import { crownGeos, LEAVES, TRUNK_H, TRUNK_R, BARK, trunkGeo, crownMat, rockGeo, ROCK, wind } from '../src/assets/trees.js'
-import { sailboat, motorboat, HULLS } from '../src/assets/boats.js'
-import { gull } from '../src/assets/birds.js'
-import { bodyGeo, bodyMats, roofGeo, chimneyGeo, HOUSE_KINDS } from '../src/assets/houses.js'
-import { cathedral, manor, KUNGS_STORES } from '../src/assets/landmarks.js'
-import { processUnits, COLUMNS, pipeRack, flareStack, FLARE_H, flame, chimney, CHIMNEY_H, pier, tankGeo, lidGeo } from '../src/assets/refinery.js'
-import { baleGeo, BALE_R } from '../src/assets/bales.js'
+import { crownGeos, LEAVES, TRUNK_H, TRUNK_R, BARK, trunkGeo, crownMat, wind } from '../src/assets/nature/tree.js'
+import { rockGeo, ROCK } from '../src/assets/nature/rock.js'
+import { sailboat, HULLS } from '../src/assets/nature/sailboat.js'
+import { motorboat } from '../src/assets/nature/motorboat.js'
+import { gull } from '../src/assets/nature/gull.js'
+import { bodyGeo, bodyMats, roofGeo, chimneyGeo, HOUSE_KINDS } from '../src/assets/buildings/house.js'
+import { cathedral } from '../src/assets/buildings/cathedral.js'
+import { manor } from '../src/assets/buildings/manor.js'
+import { KUNGS_STORES } from '../src/assets/buildings/kungsporten.js'
+import { processUnits, COLUMNS, pipeRack, flareStack, FLARE_H, flame, chimney, CHIMNEY_H, pier, tankGeo, lidGeo } from '../src/assets/buildings/refinery.js'
+import { baleGeo, BALE_R } from '../src/assets/nature/bale.js'
 
 const boxOf = o => new THREE.Box3().setFromObject(o)
 

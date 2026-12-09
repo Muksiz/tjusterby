@@ -1,17 +1,19 @@
 // Borgå, Tjusterby, the villages, Sköldvik refinery, silage bales: where they stand and what they do. The models are in
-// src/assets/ (houses.js, landmarks.js, refinery.js, bales.js).
+// src/assets/buildings/ (house.js, cathedral.js, manor.js, kungsporten.js, refinery.js) and nature/bale.js.
 import * as THREE from 'three'
 import { BORGA, REF, RIVER_DEFS, LABELS, HAMLETS } from '../data.js'
 import { BOARD, rng, inPoly, lerp } from './geo.js'
 import { box, MAT, instanced, lotMesh } from './kit.js'
-import { windowMats, houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/houses.js'
-import { cathedral, manor, kungsportenStores } from '../assets/landmarks.js'
-import { tankGeo, tankMat, lidGeo, lidMat, TANK_WHITES, processUnits, pipeRack, flareStack, FLARE_H, flame as flameModel, chimney, CHIMNEY_H, pier as pierModel, refinerySign, signPosts } from '../assets/refinery.js'
-import { baleGeo, baleMat } from '../assets/bales.js'
-import { CROWN_R } from '../assets/trees.js'
+import { windowMats, houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/buildings/house.js'
+import { cathedral } from '../assets/buildings/cathedral.js'
+import { manor } from '../assets/buildings/manor.js'
+import { kungsportenStores } from '../assets/buildings/kungsporten.js'
+import { tankGeo, tankMat, lidGeo, lidMat, TANK_WHITES, processUnits, pipeRack, flareStack, FLARE_H, flame as flameModel, chimney, CHIMNEY_H, pier as pierModel, refinerySign, signPosts } from '../assets/buildings/refinery.js'
+import { baleGeo, baleMat } from '../assets/nature/bale.js'
+import { CROWN_R } from '../assets/nature/tree.js'
 import { SITES, TJ, ROAD_UP, KUNGS_LOT } from './land.js'
 import { CAR_SIZE } from './vehicles.js'
-import { carGeo } from '../assets/vehicles.js'
+import { carGeo } from '../assets/vehicles/car.js'
 import { buildTanker } from './tanker.js'
 
 export { windowMats }
@@ -87,7 +89,7 @@ export class Builder {
   }
 }
 
-// the cathedral and the manor (landmarks.js), set on the ground at their sites
+// the cathedral and the manor (assets/buildings), set on the ground at their sites
 function placeCathedral(L) {
   const [x, z] = SITES.cathedral, g = cathedral()
   g.position.set(x, L.height(x, z), z)
@@ -101,10 +103,10 @@ function placeManor(L) {
   return m
 }
 
-// Kungsporten: big-box stores (landmarks.js) and a car park facing the E18, with a pylon sign for the motorway
+// Kungsporten: big-box stores (assets/buildings/kungsporten.js) and a car park facing the E18, with a pylon sign for the motorway
 function kungsporten(L) {
   const [x, z] = SITES.kungsporten, r = rng(31)
-  // the stores along the back (landmarks.js), Motonet's tyres standing on the car park
+  // the stores along the back (assets/buildings/kungsporten.js), Motonet's tyres standing on the car park
   const g = kungsportenStores({ ground: ROAD_UP })
   // the car park, ploughed in winter, with cars in two rows of bays sized for the road cars (carGeo, 4.2 by 1.9, at
   // full size): a back row by the stores and a front row by the road, an aisle between them where r14 comes in
@@ -146,7 +148,7 @@ function refinery(L, scene, emit) {
   }
   scene.add(instanced(tankGeo(), tankMat(), tanks))
   scene.add(instanced(lidGeo(), lidMat(), tops))
-  // process units: distillation columns, cracker, pipe racks (refinery.js)
+  // process units: distillation columns, cracker, pipe racks (assets/buildings/refinery.js)
   const y0 = L.height(300, 508)
   const pm = processUnits()
   pm.position.set(300, y0, 508)

@@ -1,51 +1,6 @@
-// Landmark models, each built at the origin (the world places and turns it: world/towns.js): Borgå cathedral with its
-// bell tower, the yellow manor, and Kungsporten's row of big-box stores with their signs and the pylon by the E18.
+// Kungsporten's stores along the back, their signs and the pylon by the E18.
 import * as THREE from 'three'
-import { part, merge, box, cyl, cone, gable, MAT, mesh, signMesh } from '../world/kit.js'
-
-// the cathedral, and its bell tower apart to the south-west
-export function cathedral() {
-  const g = new THREE.Group()
-  const stone = 0xf1ece0, roofC = 0x3a3d41
-  const body = merge([
-    part(box(30, 10, 13), stone, { y: -2 }),
-    part(gable(30, 13, 12, .4), roofC, { y: 8 }),
-    part(box(8, 8, 15), stone, { x: 9, y: -2, ry: Math.PI / 2 }),
-    part(box(6, 13, 6), stone, { x: -17, y: -2 }),
-    part(cone(4.8, 9, 4), roofC, { x: -17, y: 11, ry: Math.PI / 4 }),
-    part(box(1.2, 4.6, .3), 0x5a4a3a, { x: -17, y: -1.8, z: 3.05 }),
-    ...[-9, -3, 3, 9].map(u => part(box(1.4, 3.6, .3), 0x4c6a8a, { x: u, y: 2.5, z: 6.55 })),
-    ...[-9, -3, 3, 9].map(u => part(box(1.4, 3.6, .3), 0x4c6a8a, { x: u, y: 2.5, z: -6.55 })),
-    part(box(6.5, 9, .4), stone, { x: 15.2, y: 8, rx: 0 }),
-  ])
-  g.add(mesh(body))
-  // separate bell tower
-  const bell = merge([
-    part(box(6, 11, 6), 0xf4f0e6, { y: -2 }),
-    part(cone(4.8, 8, 4), roofC, { y: 9, ry: Math.PI / 4 }),
-    part(cyl(.15, .15, 4, 4), 0x333333, { y: 16.5 }),
-    part(box(2.4, .25, .25), 0x333333, { y: 19 }),
-    part(box(1.8, 2.4, .3), 0x2e2a26, { y: 5, z: 3.05 }),
-  ])
-  const bt = mesh(bell); bt.position.set(-24, 0, 14)
-  g.add(bt)
-  return g
-}
-
-// the manor: yellow with white corners, a porch on columns
-export function manor() {
-  return mesh(merge([
-    part(box(16, 7.5, 9), 0xe9c35a, { y: -1.5 }),
-    part(box(.6, 7.5, 9.2), 0xfbf8ef, { x: -8, y: -1.5 }), part(box(.6, 7.5, 9.2), 0xfbf8ef, { x: 8, y: -1.5 }),
-    part(gable(16, 9, 5, .5), 0x2f2b2a, { y: 6 }),
-    ...[-5.5, -2, 2, 5.5].map(u => part(box(1.4, 2, .2), 0x3b4a55, { x: u, y: 2.2, z: 4.55 })),
-    ...[-5.5, 5.5].map(u => part(box(1.4, 2, .2), 0x3b4a55, { x: u, y: -.6 + 1.5, z: 4.55 })),
-    part(box(2, 3.2, .2), 0x6a5040, { y: 0, z: 4.6 }),
-    part(box(4, .4, 2.4), 0xfbf8ef, { y: 3, z: 5.6 }),
-    part(cyl(.18, .18, 3, 6), 0xfbf8ef, { x: -1.7, y: 0, z: 6.5 }), part(cyl(.18, .18, 3, 6), 0xfbf8ef, { x: 1.7, y: 0, z: 6.5 }),
-    part(box(1.1, 3, 1.1), 0xfbf8ef, { x: 4, y: 9.5 }),
-  ]))
-}
+import { part, merge, box, cyl, MAT, mesh, signMesh } from '../../world/kit.js'
 
 // Kungsporten's stores along the back, their fronts at z = KUNGS_FRONT; [x, width, depth, height, wall, fascia, sign, sign colour]
 // (Motonet, the car-parts store, at the east end). ground: how high the car park's top stands (Motonet's tyres stand on it)

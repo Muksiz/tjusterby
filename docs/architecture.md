@@ -198,24 +198,20 @@ Three layers, with data flowing one way:
    …). `api.project(id)` maps project ids to the map site where a beacon appears.
    `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
    the other modules build meshes from them.
-   The models themselves are moving out of the world modules into `src/assets/` (issue 64): one module per model or
-   family that only builds it (geometry, materials and the colours it comes in) and knows nothing of the land, the game
-   or where it stands; the world modules import them and place, instance and animate them. So far: `trees.js` (the three
-   crowns, trunks, bark and leaf colours, boulders, and the swaying crown material with its `wind` clock),
-   `boats.js` (sailboat, motorboat) and `birds.js` (the gull), used by `nature.js`; `houses.js` (the instanced body, gable
-   roof and chimney, and each kind's walls with their windows, `wallMat`/`windowMats`), `landmarks.js` (cathedral,
-   manor, Kungsporten's stores), `refinery.js` (tanks, process units, pipe rack, flare and flame, chimney, pier, sign)
-   and `bales.js`, used by `towns.js`; `vehicles.js` (every vehicle model, `MODELS` with a builder per kind at its own
-   size, their lamps, headlight beams and glare, hazard lights and indicators, the road car's and the plane's
-   geometries), used by `world/vehicles.js`, which sizes them for the board in its own `MODELS` (`BIG_SIZE`,
-   `CAR_SIZE`) and drives them; `buildings.js` (data centres, office towers, Benkku's statue, Gupi's mast, Strömsberg,
-   rink, pitch, swimming hall, bus stop, the runway texture), `machines.js` (crane, excavator, loader) and `people.js`
-   (a person, an envelope), used by `sites.js`, which keeps the sites that are laid out on the land (airport, station,
-   depot, Schakt, Biltema, Snigel, Hax's garage, the bus station); `lovisa.js` (Lovisa's churches, town hall, fortress,
-   power station, harbour crane and ship, the data centre, rubbish bags), used by `world/lovisa.js`; and `tabletop.js`
-   (die faces, play money, the spare houses, the compass), used by `world/tabletop.js`. The terrain was already a module
-   of its own: `terrain.js` builds the ground, its painted texture and the water from the land's data in `land.js`. Models that paint a canvas texture build under `bun test` with `tests/canvas-stub.js`. `tests/assets.test.js` builds each
-   one on its own.
+   The 3D models live in `src/assets/`, one file per asset, in a folder per family: `nature/` (tree, rock,
+   sailboat, motorboat, gull, bale), `buildings/` (house, cathedral, manor, kungsporten, refinery, dataCentre, tower,
+   runway, snigelLogo, benkku, gupiMast, strom, rink, pitch, swimHall, busStop), `vehicles/` (tractor, tanker,
+   dumpTruck, lowboy, digger, rubbishTruck, bus, train, freight, car, ville, cruiser, raggare, plane; `parts.js` and
+   `lights.js` hold what they share: wheels, lamps, headlight beams, indicators; `models.js` is `MODELS`, the
+   builder of each kind by name), `machines/` (crane, excavator, loader), `people/` (person, envelope), `lovisa/`
+   (church, townhall, pernaChurch, fort, plant, harbourCrane, ship, dataCentre, bags) and `tabletop/` (die, note,
+   spareHouse, compass; `canvas.js` the texture helper they share). An asset only builds its model (geometry,
+   materials and the colours it comes in) at the origin and knows nothing of the land, the game or where it stands; the
+   world modules import the files they need and place, instance and animate them. `world/vehicles.js` sizes the
+   models for the board in a `MODELS` of its own (`BIG_SIZE`, `CAR_SIZE`). The terrain is its own module too:
+   `world/terrain.js` builds the ground, its painted texture and the water from the land's data in `land.js`. The
+   `tests/assets*.test.js` build every asset on its own; the ones that paint a canvas texture do so under `bun test`
+   with `tests/canvas-stub.js`.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types). With
    `prefs.autoFollow` (Inställningar, Kameran) the camera flies in and follows a vehicle bought if it is the first of its

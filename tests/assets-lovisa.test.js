@@ -1,9 +1,20 @@
-// Lovisa's and the tabletop's models (src/assets/lovisa.js, tabletop.js): each builds on its own, at the origin.
+// Lovisa's and the tabletop's models (src/assets/lovisa/, tabletop/): each builds on its own, at the origin.
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
-import { church, townhall, pernaChurch, fort, plant, crane, ship, dataCentre, bags } from '../src/assets/lovisa.js'
-import { dieFace, note, houseGeo, R, buildCompass } from '../src/assets/tabletop.js'
+import { church } from '../src/assets/lovisa/church.js'
+import { townhall } from '../src/assets/lovisa/townhall.js'
+import { pernaChurch } from '../src/assets/lovisa/pernaChurch.js'
+import { fort } from '../src/assets/lovisa/fort.js'
+import { plant } from '../src/assets/lovisa/plant.js'
+import { crane } from '../src/assets/lovisa/harbourCrane.js'
+import { ship } from '../src/assets/lovisa/ship.js'
+import { dataCentre } from '../src/assets/lovisa/dataCentre.js'
+import { bags } from '../src/assets/lovisa/bags.js'
+import { dieFace } from '../src/assets/tabletop/die.js'
+import { note } from '../src/assets/tabletop/note.js'
+import { houseGeo } from '../src/assets/tabletop/spareHouse.js'
+import { R, buildCompass } from '../src/assets/tabletop/compass.js'
 
 const boxOf = o => new THREE.Box3().setFromObject(o)
 

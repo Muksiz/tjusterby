@@ -1,9 +1,13 @@
-// The vehicle models (src/assets/vehicles.js): every kind builds on its own, at its own size, facing +x on the ground,
+// The vehicle models (src/assets/vehicles/): every kind builds on its own, at its own size, facing +x on the ground,
 // with the lamps and parts the world drives; the world's MODELS are the same models sized for the board.
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
-import { MODELS, carGeo, planeGeo, headlights, KINGPIN } from '../src/assets/vehicles.js'
+import { MODELS } from '../src/assets/vehicles/models.js'
+import { carGeo } from '../src/assets/vehicles/car.js'
+import { planeGeo } from '../src/assets/vehicles/plane.js'
+import { headlights } from '../src/assets/vehicles/lights.js'
+import { KINGPIN } from '../src/assets/vehicles/tanker.js'
 import { MODELS as BOARD, CAR_SIZE, BIG_SIZE } from '../src/world/vehicles.js'
 
 const KINDS = [['traktor'], ['lastbil', 0], ['lastbil', 3], ['dumper'], ['lowboy'], ['digger'], ['sopbil'], ['buss'], ['tagCar', true, true], ['tagCar', false, false], ['freight', true], ['freight', false], ['ville']]
