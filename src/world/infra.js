@@ -1070,7 +1070,7 @@ export function buildRoads(L, scene) {
   closed.gen = 0
   const close = (id, on) => { if (on === closed.has(id)) return; on ? closed.add(id) : closed.delete(id); closed.gen++ }
   return {
-    routes, closed,
+    group, routes, closed,
     pave(on) {
       for (const m of haxMeshes) m.visible = !on
       for (const m of haxPaved) m.visible = !!on

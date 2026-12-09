@@ -16,7 +16,7 @@ import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
 import { buildGem, gemifyScene, inGem, STAGE_VIEW } from './gem.js'
-import { NIGHT_MATS } from './kit.js'
+import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { buildWinter, snowifyScene, snowSpot } from './winter.js'
 import { buildFlood, HAMMARS } from './flood.js'
 
@@ -135,6 +135,9 @@ export async function createWorld(container, hooks, opts = {}) {
   if (sites.gupiObj) flood.island(sites.gupiObj, 0)
   if (sites.gupiLow) flood.add(sites.gupiLow)
   // snow first: its patch has to sit inside gemify's (see winter.js)
+  // the roads and their markings stop at a car park's edge (kit.js clipUnderLots): every material on them with an offset
+  infra.group.traverse(o => { if (o.material?.polygonOffset) clipUnderLots(o.material) })
+  updateLotClips()
   snowifyScene(scene); gemifyScene(scene)
 
   // ---------- size ----------
@@ -599,6 +602,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!frozen) wt += dt
     wind.value = wt
     patchAcc += dt
+    updateLotClips()
     if (patchAcc > 1.5) { patchAcc = 0; snowifyScene(scene); gemifyScene(scene) }
     gem.update(dt, reduce)
     flood.update(wt, frozen ? 0 : dt, reduce, winterK > .5)

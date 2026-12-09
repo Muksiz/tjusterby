@@ -55,9 +55,9 @@ export function badgeTexture(k) {
   return t
 }
 
-// the sign over SEO's door on a derby night: the bar's name in red neon, and under it IFK's shield, IFK – JOKERIT,
-// Jokerit's ring
-export function derbySign() {
+// the derby on the big screen by SEO (sites.js, stretched to fill it): the bar's name in red neon, and under it IFK's
+// shield, IFK vs JOKERIT, Jokerit's ring
+export function derbyCanvas() {
   const cv = document.createElement('canvas'); cv.width = 768; cv.height = 288
   const g = cv.getContext('2d')
   g.fillStyle = '#1b1214'; g.fillRect(0, 0, 768, 288)
@@ -72,6 +72,5 @@ export function derbySign() {
   g.textAlign = 'right'; g.fillStyle = '#5f95e6'; g.fillText('IFK', 304, 192)
   g.textAlign = 'center'; g.fillStyle = '#f2c230'; g.font = '800 40px Rubik, sans-serif'; g.fillText('vs', 346, 196)
   g.textAlign = 'left'; g.fillStyle = '#f4f4f2'; g.font = '900 64px Rubik, sans-serif'; g.fillText('JOKERIT', 386, 192, 206)
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
-  return t
+  return cv
 }

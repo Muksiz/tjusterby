@@ -75,7 +75,7 @@ Three layers, with data flowing one way:
      the truck is destroyed (`own.dumper` down, later `jokIdx` moved up), influence lost, Jokerit bankrupt (`S.jokBust`),
      anger down or mood up, and an extra edition (flag `jokerit`). On the map that truck burns where it is
      (`world.jokeritCrash` -> `dumpers.destroy`), and the remaining Jokerit trucks turn IFK when back at the yard.
-     The stickers are badges drawn on a canvas (`badges.js`, also on the sign over SEO's door) in the clubs' colours, not their real logos: keep it so.
+     The stickers are badges drawn on a canvas (`badges.js`, also on the big screen by SEO) in the clubs' colours, not their real logos: keep it so.
      The paint follows the sticker (`PAINT`): IFK's trucks blue, Jokerit's red with rust. The lorries (`lastbil`) are all tankers, articulated: a tractor and a tank semi-trailer (`userData.trailer`, swung by `articulate`: its wheels run on the path, so it lies straight when it stands, and out passing they follow the tractor's track into the other lane and back, `on.m`). They park at Kullo åkeri, each in a bay of its own
      on the lot east of the depot (`DEPOT_LOT`, `depotAt` and `DEPOT_A` in land.js; drawn in sites.js `depot()`, with its own
      pad): in from the Sköldvik road up the rear aisle and forward into the bay, out by the front aisle (`routes.lastbil` and
@@ -255,8 +255,9 @@ Box Schakt's gravel): it lies on the ground as drawn (`L.groundY`, the terrain m
 it can stand above `L.height`, in the ditch by a road), and its edge tucks in just under a road's edge, level with it (a
 driveway). A car park on a flat pad (`flat`) lies flat right to its edges and stops short of a road. A concrete skirt runs
 down from the outer edge a little way into the ground (not round a `shape`, nor with `skirt` false). A road that ends on a
-flat pad (`rect`) runs `LOT_IN` on into it and lies level on it, `LOT_UNDER` under its top, sloping to that before (land.js). The car parks' surfaces and markings are drawn over it
-(`MAT.lot` and the like: polygonOffset -12, past the roads' -2 and their markings' -6 to -8), so it never shows through.
+flat pad (`rect`) runs `LOT_IN` on into it and lies level on it, `LOT_UNDER` under its top, sloping to that before (land.js). The car parks built with `lotMesh` (kit.js) hide it:
+the roads and their markings are not drawn inside them (`clipUnderLots`, rectangles updated each frame by `updateLotClips`),
+so their tops need only a road's polygon offset (-2; a bigger one draws a lot over the wheels on it, far off) and their sides none.
 `Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in

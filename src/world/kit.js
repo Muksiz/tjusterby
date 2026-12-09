@@ -43,9 +43,9 @@ export const wheel = (r, w) => new THREE.CylinderGeometry(r, r, w, 12).rotateX(M
 
 export const MAT = {
   vc: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .05 }),
-  // a car park's surface and its markings: drawn over a road and its markings where they overlap (a road runs on into a
-  // car park, just under its top: infra.js draws roads at polygonOffset -2 and their markings at -6 to -8)
-  lot: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .05, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 }),
+  // a car park's surface and its markings (lotMesh): the roads running into it are not drawn inside it (clipUnderLots),
+  // so it needs only a road's offset (infra.js: -2). A bigger one would draw it over the wheels on it, far off
+  lot: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   vcFlat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, flatShading: true }),
   vcShiny: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .25 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x9fd3ea, roughness: .08, metalness: .6, emissive: 0xffd99a, emissiveIntensity: 0 }),
@@ -61,9 +61,11 @@ export function mesh(geo, mat = MAT.vc, { shadow = true, receive = true } = {}) 
   return m
 }
 
-// a car park as two meshes: the faces that look up drawn with `mat` (polygon offset: over the road that runs into it), its
-// sides and skirt without the offset, so the ground hides them where they reach under it (a big offset on a face seen
-// edge-on pulls it through the ground in front)
+// a car park as two meshes: the faces that look up drawn with `mat`, its sides and skirt without any offset, so the
+// ground hides them where they reach under it. The top is registered as a lot: the roads and their markings that run
+// into it are not drawn inside it (clipUnderLots), so it needs no more offset than a road's to show over the ground
+const LOTS = [], MAX_LOTS = 16
+const lotU = { value: Array.from({ length: MAX_LOTS * 2 }, () => new THREE.Vector4()) }
 const SIDES = new WeakMap()
 export function lotMesh(geo, mat = MAT.lot, opts) {
   if (geo.index) geo = geo.toNonIndexed()
@@ -85,9 +87,54 @@ export function lotMesh(geo, mat = MAT.lot, opts) {
     return g
   }
   const g = new THREE.Group()
-  if (up.length) g.add(mesh(pick(up), mat, opts))
+  if (up.length) {
+    const top = mesh(pick(up), mat, opts); g.add(top)
+    if (LOTS.length < MAX_LOTS) { top.geometry.computeBoundingBox(); LOTS.push(top) }
+  }
   if (rest.length) g.add(mesh(pick(rest), side, opts))
   return g
+}
+// the lots' rectangles in world space, for clipUnderLots: [centre x, z, the lot's local x as cos, sin], [half its size
+// along x, z, its top's height, on]. Each frame (world/index.js): a lot can move, sink (the flood) or be hidden
+const _lv = new THREE.Vector3(), _lx = new THREE.Vector3(), _lw = new THREE.Vector3()
+export function updateLotClips() {
+  LOTS.forEach((m, i) => {
+    const A = lotU.value[i * 2], B = lotU.value[i * 2 + 1]
+    let on = true
+    for (let o = m; o; o = o.parent) if (!o.visible) { on = false; break }
+    if (!on || !m.parent) { B.w = 0; return }
+    const bb = m.geometry.boundingBox
+    _lv.set((bb.min.x + bb.max.x) / 2, bb.max.y, (bb.min.z + bb.max.z) / 2).applyMatrix4(m.matrixWorld)
+    _lx.set(1, 0, 0).transformDirection(m.matrixWorld)
+    _lw.setFromMatrixScale(m.matrixWorld)
+    const l = Math.hypot(_lx.x, _lx.z) || 1
+    A.set(_lv.x, _lv.z, _lx.x / l, _lx.z / l)
+    B.set((bb.max.x - bb.min.x) / 2 * _lw.x, (bb.max.z - bb.min.z) / 2 * _lw.z, _lv.y, 1)
+  })
+}
+// a road's or a marking's material: not drawn inside a car park (a little under its top or higher up, a bridge, is)
+export function clipUnderLots(m) {
+  if (!m?.isMaterial || m.userData.lotClip) return
+  m.userData.lotClip = true
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey()
+  m.customProgramCacheKey = () => key + '|lots'
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r)
+    sh.uniforms.uLots = lotU
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLotW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvLotW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vLotW;\nuniform vec4 uLots[${MAX_LOTS * 2}];`)
+      .replace('void main() {', `void main() {
+  for (int i = 0; i < ${MAX_LOTS}; i++) {
+    vec4 a = uLots[i * 2], b = uLots[i * 2 + 1];
+    if (b.w < .5 || vLotW.y > b.z + .6) continue;
+    vec2 d = vLotW.xz - a.xy;
+    if (abs(dot(d, a.zw)) < b.x && abs(dot(d, vec2(-a.w, a.z))) < b.y) discard;
+  }`)
+  }
+  m.needsUpdate = true
 }
 
 // Canvas texture with text (signs, banners, labels painted on things)
