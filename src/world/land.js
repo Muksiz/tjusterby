@@ -59,12 +59,15 @@ export const depotAt = (lx, lz) => {
 // -z, beside the tank lids (`lids`); after unloading they make a three-point turn to `out`, facing +z, and leave the way
 // they came. apron: the asphalt beside the forecourt [x0, x1, z0, z1]
 export const SNIGEL_TANK = { park: [-17, 0], out: [-11, 5], lids: [[-13.6, 1], [-13.6, 2.3]], apron: [-23, -13.8, -11, 12.5] }
-// The bus termini (SITES.busA in Tjusterby, busB in Borgå): a turning loop beside the road at each (a map's `loops`:
-// [road, middle of the loop, where round it the stop is (degrees: 0 the far side from the road, + to the right seen from
-// the road), the loop on the left of the buses as they arrive (else the right)]). The buses don't stop on the road:
-// buildLand shapes each loop (L.loops), sites.js lays its asphalt and puts the shelter by the stop, infra.js routes the
-// buses round it (routes.buss). Borgå's is in the middle of town, east of the r3 junction (clear of its traffic lights)
-export const BUS_LOOP = { busA: ['r1', [316.1, 184.7], -60, true], busB: ['r0', [652.3, 111.1], 0, false] }
+// The bus stops (Tjusterby on Kungsvägen, Borgå on the old Helsinki road): the road a little wider for a stretch on
+// either side (a map's `stops`: [road, a point by it]), a bay for each way with a shelter behind it. The buses pull
+// into the bay, stand there off the road while the cars go by, and pull out again (infra.js routes.buss: they run
+// through, onto the board in the west and off it to the north, so they never turn round). buildLand shapes them
+// (L.stops), sites.js lays their asphalt and shelters
+export const BUS_STOP = { busA: ['r1', [336, 205]], busB: ['r0', [641.5, 102]] }
+// the bay: BAY_W wider than the road for BAY_L either side of the stop, tapering back to the road's edge over BAY_T
+// more; the buses keep BAY_LANE out from the road's middle in it, and stop BAY_AT past the stop's middle
+export const BAY = { W: 3.6, L: 9, T: 9, LANE: 4.4, AT: 2 }
 export const snigelAt = (lx, lz) => {
   const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
@@ -129,7 +132,7 @@ export const MAIN = {
   onLand: ['r16', 'r17', 'r18'],
   // Kungsporten: Kungsvägen, Västra Mannerheimleden, Mäntsälävägen and the way in to the car park
   roundabouts: [{ at: [480, 122], ro: 9.5, ri: 4.4, arms: ['r1', 'r9', 'r6', 'r14'] }],
-  loops: BUS_LOOP,
+  stops: BUS_STOP,
   // traffic lights (lights.js) at the big junctions, each [the road through it, the other road]: the old Helsinki road
   // where Kungsvägen (r1), the Sköldvik road (r2), Västra Mannerheimleden (r9), r7 and r3 meet it, and Kungsvägen where
   // r10 leaves it
@@ -152,8 +155,6 @@ export const MAIN = {
     // round here are lifted for the E18's crossing over Östbanan to the south (lift), but not inside this pad
     [SITES.biltema[0], SITES.biltema[1] + 4, 21, 8, { at: SITES.biltema, nolift: true }],
     [...SITES.benkku, 7, 8], [...SITES.kungsporten, 23, 10], [...SITES.snigel, 17, 10],
-    // the buses' turning loops (BUS_LOOP), level, and the shelter on the far side clear of houses and trees
-    ...Object.values(BUS_LOOP).map(([, c]) => [...c, 10, 6, { keep: [13, 13, 0] }]),
     // one pad under both pitches, so they lie level with each other on the slope
     [...SITES.footballMid, 29, 10, { keep: [19, 27, SITES.footballA] }],
     // Kreppelby's skyscrapers
@@ -554,10 +555,55 @@ export function buildLand(M = MAIN) {
     const t = tunnelAt(x, z)
     return !!t && !inTunnel(t.s) && tunnelDrop(t.s) > .05 && t.d < cutW(t.s) + 3 + pad
   }
+  // the bus stops (M.stops: { name: [road, point] }): the road's middle at the stop (Q) and its way there (t, along the
+  // road's own direction; r to the right of it), at(u): the road's middle u along it from Q, and a bay on each side
+  // (side 1: on the right of t, for the buses going that way; -1 the other). For each bay: shape(x, z), how far
+  // outside its asphalt a point is (less than 0 inside: the road's edge to the bay's, tapering at the ends), and the
+  // shelter behind it (shelter, shelterA its angle, facing the road)
+  const stops = Object.fromEntries(Object.entries(M.stops ?? {}).map(([k, [id, P0]]) => {
+    const road = roads.find(q => q.id === id), line = road.line, hw = road.w / 2, d2 = p => (p[0] - P0[0]) ** 2 + (p[1] - P0[1]) ** 2
+    const i = line.reduce((b, p, j) => d2(p) < d2(line[b]) ? j : b, 0), Q = line[i]
+    const a = line[Math.max(0, i - 3)], b = line[Math.min(line.length - 1, i + 3)], tl = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const t = [(b[0] - a[0]) / tl, (b[1] - a[1]) / tl], r = [-t[1], t[0]]
+    // the road's middle near the stop, each point with how far along it is from Q (u) and its own way (dir)
+    const span = BAY.L + BAY.T + 14, near = []
+    for (const step of [-1, 1]) for (let j = i, u = 0; j >= 0 && j < line.length && Math.abs(u) <= span; j += step) {
+      if (j !== i || step < 0) {
+        const p = line[j], q = line[Math.min(line.length - 1, j + 1)], o = line[Math.max(0, j - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1
+        near.push({ p, u, dir: [(q[0] - o[0]) / l, (q[1] - o[1]) / l] })
+      }
+      const nx = line[j + step]; if (nx) u += step * Math.hypot(nx[0] - line[j][0], nx[1] - line[j][1])
+    }
+    near.sort((A, B) => A.u - B.u)
+    const at = u => {
+      const k = near.findIndex(n => n.u >= u)
+      if (k <= 0) return near[k < 0 ? near.length - 1 : 0].p.slice(0, 2)
+      const A = near[k - 1], B = near[k], f = (u - A.u) / ((B.u - A.u) || 1)
+      return [lerp(A.p[0], B.p[0], f), lerp(A.p[1], B.p[1], f)]
+    }
+    // (x, z) in the stop's frame: how far along the road (u) and out to the right of it (v), from its nearest point
+    const frame = (x, z) => {
+      let best = null, bd = 1e9
+      for (const n of near) { const d = (x - n.p[0]) ** 2 + (z - n.p[1]) ** 2; if (d < bd) { bd = d; best = n } }
+      const dx = x - best.p[0], dz = z - best.p[1]
+      return [best.u + dx * best.dir[0] + dz * best.dir[1], dx * -best.dir[1] + dz * best.dir[0]]
+    }
+    const width = u => hw + BAY.W * (1 - smooth(BAY.L, BAY.L + BAY.T, Math.abs(u)))
+    const bays = [1, -1].map(side => {
+      const shape = (x, z) => { const [u, v0] = frame(x, z), v = v0 * side; return Math.max(v - width(u), hw - .6 - v, Math.abs(u) - BAY.L - BAY.T) }
+      const S = at(0), rr = side * (hw + BAY.W + 2.6), shelter = [S[0] + r[0] * rr, S[1] + r[1] * rr]
+      return { side, shape, shelter, shelterA: Math.atan2(-r[0] * side, -r[1] * side), mid: [S[0] + r[0] * side * (hw + BAY.W / 2), S[1] + r[1] * side * (hw + BAY.W / 2)] }
+    })
+    // what keeps houses and trees off: the bays and the shelters behind them
+    const near_ = (x, z, pad = 0) => { if (Math.hypot(x - Q[0], z - Q[1]) > span + 12) return false; const [u, v] = frame(x, z); return Math.abs(u) < BAY.L + BAY.T + 2 + pad && Math.abs(v) < hw + BAY.W + 5 + pad }
+    return [k, { id, Q, t, r, hw, at, frame, bays, near: near_, C: Q }]
+  }))
+
   // on one of the map's hills (no houses there: towns.js)
   const onHill = (x, z) => (M.hills ?? []).some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr)
   const nearSite = (x, z, pad = 0) => {
     if (airW(x, z) > .02 || inCutting(x, z, pad)) return true
+    for (const st of Object.values(stops)) if (st.near(x, z, pad)) return true
     for (const p of pads) {
       if (p.keep) {
         // the rectangle's own axes, turned as a three.js object with rotation.y = angle
@@ -588,8 +634,8 @@ export function buildLand(M = MAIN) {
     return Math.abs(u) < f.w / 2 + pad && Math.abs(v) < f.d / 2 + pad
   })
 
-  // turning loops off the road (M.loops: { name: [road, middle, stop, left] }: the bus termini, the rubbish trucks' at
-  // Valkom in Lovisa). A bus arrives along the road (t),
+  // turning loops off the road (M.loops: { name: [road, middle, stop, left] }: the rubbish trucks' at Valkom in Lovisa).
+  // A truck (a bus, once) arrives along the road (t),
   // turns into a short stub (left across the road, or right), round the loop (its middle on the left: one way), stops at
   // the shelter, and back out of the stub onto the road the way it came. In the loop's frame (u from the road out to its
   // middle, v to the right of that) the lines below are the middle of the way (the buses keep 1.3 to its right): inn from
@@ -617,7 +663,7 @@ export function buildLand(M = MAIN) {
   }))
 
   return {
-    loops,
+    loops, stops,
     map: M, net, junctions, ramps, rampEnd, e18Line, roundabouts: net.roundabouts,
     sdf, riverD, roadD, railD, base, height, roadY, railY, lift, railCross, railOver, railLift, isWater, builtUp, nearSite, padW, airH, farm,
     fields, inField, roads, railLine, tracks, riverLines, noise, signs, onHill, tunnel, tunnelAt, tunnelDrop, inTunnel, cutW,

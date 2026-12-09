@@ -231,13 +231,16 @@ or round a curve at a junction, anticlockwise round a roundabout, round in a loo
 (`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
 lorries likewise leave and rejoin the board on the E18, to the north-east.
-The buses (`routes.buss` there, `bussHem` home, a shuttle with a back path) run between turning loops off the road at their
-two termini (`BUS_LOOP` in land.js: road, middle, where round it the stop is, and which side of the road; `L.loops` shapes
-each (a map's `loops`; Lovisa's rubbish trucks have one at Valkom), sites.js lays its asphalt with `drape`'s `shape` and puts the shelter by the stop, a pad keeps houses and trees off it):
-a bus turns into the stub, round the island, waits at the shelter and turns back out onto the road. Its indicators
-(`userData.blink`) follow `P.blink` (left in, right out, or the other way round) and show left as it pulls away from the stop;
-it gives way to cars where it turns out or across the road (`P.giveWay`), and slows in the loops (`P.cost`, which
-`shuttle` runs its clock by). Tjusterby's stop is at busA; Borgå's loop is east of the r3 junction, not at `SITES.busB`.
+The buses (`routes.buss` one way, `bussHem` the other, a shuttle with a back path) are a line that runs through: onto the board
+from the west on r10, Kungsvägen (r1) to Tjusterby's stop, the old Helsinki road (r0) to Borgå's, and off the board to the north on
+r4, so they never turn round. At each stop (`BUS_STOP` in land.js: a road and a point by it; `L.stops` shapes it: `at(u)` along the
+road, `frame`, and a bay on each side, one for each way, with its `shape` and shelter) the road is wider for a stretch (`BAY`):
+sites.js `busBays` lays the bays' asphalt with `drape`'s `shape` and a kerb behind, and puts a shelter behind each; `nearSite`
+and `B.occ` keep houses and trees off. A bus pulls into the bay (its lane a function of the point, `route`'s `ln`), stands there
+(`P.stops`, `P.cost.left`: the clock stands still for `BUS_DWELL` s, and runs slow either side, `busWays` in infra.js) while the
+cars go by, and pulls out, giving way to a car coming up behind (`P.merge`). Its indicators (`userData.blink`) follow `P.blink`:
+right into the bay, left as it pulls out. The trip's money pops up at each stop. Turning loops (`L.loops`, `turnLoop` in
+sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbish trucks at Valkom.
 Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
 post at each way in, `STOP_LINE` from the middle, and a two-phase cycle (the through road, then the other). The cars stop at red
 in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).

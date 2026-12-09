@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
-import { DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt } from './land.js'
+import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
@@ -740,8 +740,28 @@ function swimHall() {
   return g
 }
 
+// a bus stop's bays (an entry of L.stops): asphalt beside the road on each side, out to the bay's edge, and a kerb
+// along the back of each, round the tapers
+export function busBays(L, st) {
+  const [cx, cz] = st.Q, y0 = L.height(cx, cz), g = new THREE.Group(), parts = [], span = BAY.L + BAY.T
+  for (const b of st.bays) {
+    parts.push(drape(L, [-span - 4, span + 4, -span - 4, span + 4], 0x55595b, .5, .24, [(x, z) => [cx + x, cz + z], st.Q], b.shape))
+    // the kerb: short pieces along the bay's edge, each on the ground there
+    const edge = u => { const w = st.hw + BAY.W * (1 - smooth(BAY.L, span, Math.abs(u))), p = st.at(u), q = st.at(u + .5), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, r = [-(q[1] - p[1]) / l * b.side, (q[0] - p[0]) / l * b.side]; return [p[0] + r[0] * (w + .2), p[1] + r[1] * (w + .2)] }
+    for (let u = -span; u < span; u += 1) {
+      const p = edge(u), q = edge(u + 1), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], l = Math.hypot(q[0] - p[0], q[1] - p[1])
+      const y = Math.max(L.height(...m), L.groundY ? L.groundY(...m) : -Infinity)
+      const k = box(l + .05, .32, .32); k.rotateY(-Math.atan2(q[1] - p[1], q[0] - p[0])); k.translate(m[0] - cx, y + .1 - y0, m[1] - cz)
+      parts.push(part(k, 0xc9c6bd))
+    }
+  }
+  const m = mesh(merge(parts)); m.receiveShadow = true
+  g.position.set(cx, y0, cz); g.add(m)
+  return g
+}
+
 // a turning loop off the road (an entry of L.loops): asphalt over the ground up to the road's edge, round a kerbed
-// grass island with a few shrubs. Lovisa's board uses it too
+// grass island with a few shrubs (Lovisa's, at Valkom)
 export function turnLoop(L, lp, seed) {
   const [cx, cz] = lp.C, y0 = L.height(cx, cz), r = 14
   const shape = (x, z) => Math.min(...lp.drive.map(P => dLine(x, z, P))) - 2.4
@@ -888,14 +908,14 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
   const swimObj = at(swimHall(), ...SITES.swim, .3); swimObj.visible = false
   const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
-  // the bus termini: each a turning loop off the road (L.loops: asphalt over the ground up to the road's edge, round a
-  // kerbed grass island with a few shrubs), the shelter on its far side (shown with p_buss)
+  // the bus stops (L.stops): the road wider on either side for a stretch, a bay for each way (asphalt from the road's
+  // edge out to the bay's, a kerb along its back) and a shelter behind each (shown with p_buss)
   const stops = []
   for (const k of ['busA', 'busB']) {
-    const lp = L.loops?.[k]
-    if (!lp) { stops.push(at(busStop(), ...SITES[k], k === 'busA' ? Math.PI / 2 + .3 : .1)); continue }
-    scene.add(turnLoop(L, lp, k === 'busA' ? 41 : 43))
-    stops.push(at(busStop(), ...lp.shelter, lp.shelterA, .1))
+    const st = L.stops?.[k]
+    if (!st) { stops.push(at(busStop(), ...SITES[k], k === 'busA' ? Math.PI / 2 + .3 : .1)); continue }
+    scene.add(busBays(L, st))
+    for (const b of st.bays) stops.push(at(busStop(), ...b.shelter, b.shelterA, .1))
   }
   stops.forEach(s => { s.visible = false })
 

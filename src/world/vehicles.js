@@ -481,7 +481,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     let lastT = null
     const A = .08
     const ease = u => u < A ? u * u / (2 * A) / (1 - A) : u > 1 - A ? 1 - (1 - u) ** 2 / (2 * A) / (1 - A) : (u - A / 2) / (1 - A)
-    // a path's length by the clock (P.cost: slower in places, as the buses in their turning loops), and where along it
+    // a path's length by the clock (P.cost: slower in places, as the rubbish trucks in their turning loop, or standing at a bus stop on the way), and where along it
     // a vehicle is u of the way through by the clock
     const vlen = Q => Q.cost?.len ?? Q.len, sOf = (Q, u) => Q.cost ? Q.cost.inv(u * Q.cost.len) : u * Q.len
     return {
@@ -509,7 +509,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const u = ease(clamp((tl - d) / (TL - d), 0, 1)), moving = tl > d && tl < TL
           if (back) {
             if (leg && tl < v.d1 && back.unload) return tl < back.unload ? { s: path.len, dir: 1, leg: 0, P: path, unload: tl > .8 && tl < back.unload - .8 } : { s: 0, dir: 1, leg, P: back, turn: tl - back.unload }
-            return leg ? { s: sOf(back, u), dir: 1, leg, P: back, moving, wait: tl < d ? d - tl : 0 } : { s: sOf(path, u), dir: 1, leg, P: path, moving, wait: tl < d ? d - tl : 0 }
+            // (standing at a stop on the way, P.cost.left: the buses)
+            const Q = leg ? back : path, at = tl >= d && Q.cost?.left?.(u * Q.cost.len)
+            return { s: sOf(Q, u), dir: 1, leg, P: Q, moving, wait: tl < d ? d - tl : at ? at[0] : 0, stop: at ? at[1] : null }
           }
           return { s: leg ? (1 - u) * path.len : u * path.len, dir: leg ? -1 : 1, leg, P: path, moving, wait: tl < d ? d - tl : 0 }
         }
@@ -533,12 +535,19 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               const d = (X.s - it.dir * (STOP_LINE + half) - it.s) * it.dir
               if (d > -1 && d < 45 && lights.stop(X.light, X.phase(it.dir), d)) { const g = clamp((d - .3) / 16, 0, 1); if (g < f) { f = g; why = true } }
             }
-            // giving way (P.giveWay: [s, x, z], the buses where they turn out of a loop or across the road into one): it
+            // giving way (P.giveWay: [s, x, z], where they turn out of a loop or across the road into one): it
             // waits before s while a car is coming within 16 of (x, z), not one going its own way (behind it)
             const fx = Math.cos(v.obj.rotation.y), fz = -Math.sin(v.obj.rotation.y)
             for (const [gs, gx, gz] of it.P.giveWay ?? []) {
               const d = gs - it.s
               if (d > -1 && d < 18 && cars.some(c => c.P && shown(c) && !(c.ghost > 0) && c.v > .5 && c.hx * fx + c.hz * fz < .7 && Math.hypot(c.x - gx, c.z - gz) < 16 && (gx - c.x) * c.hx + (gz - c.z) * c.hz > -1)) { const g = clamp((d - .3) / 12, 0, 1); if (g < f) { f = g; why = true } }
+            }
+            // pulling out of a bus stop's bay (P.merge: [s, x, z]): it waits, at the very end of its stop or on its way
+            // out, while a car is coming up behind it in the lane within 24 of (x, z)
+            for (const [ms, mx, mz] of it.P.merge ?? []) {
+              const d = it.s - ms
+              if (d < -.5 || d > 12 || (d < .05 && (v.cur?.wait ?? 0) > .6)) continue
+              if (cars.some(c => c.P && shown(c) && !(c.ghost > 0) && c.hx * fx + c.hz * fz > .7 && Math.hypot(c.x - mx, c.z - mz) < 24 && (mx - c.x) * c.hx + (mz - c.z) * c.hz > -2 && Math.abs((c.x - v.obj.position.x) * fz - (c.z - v.obj.position.z) * fx) < 6)) { f = 0; why = true }
             }
             if (it.P.zone != null && it.leg === 0) {
               const d = it.P.zone - it.s
@@ -574,7 +583,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const edge = (P.edgeOut ? smooth(0, wb + 2, P.len - s) : 1) * (P.edgeIn ? smooth(0, wb + 2, s) : 1)
           v.obj.scale.setScalar((age < .6 ? smooth(0, .6, age) : 1) * edge)
           if (stuckAt(v.obj, v)) continue
-          if (v.leg !== -1 && v.leg !== leg && !still) hooks.onTrip(kind, v.obj.position)
+          // (the money for a trip: where it turns round, or for a line that runs through, at each stop)
+          if (P.stops) { const k = st.stop != null ? leg * 10 + st.stop : null; if (k != null && v.atStop !== k && v.atStop !== undefined && !still) hooks.onTrip(kind, v.obj.position); v.atStop = k }
+          else if (v.leg !== -1 && v.leg !== leg && !still) hooks.onTrip(kind, v.obj.position)
           v.leg = leg
         }
       },
