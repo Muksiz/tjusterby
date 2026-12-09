@@ -116,7 +116,6 @@ export async function createWorld(container, hooks, opts = {}) {
   let felling = null
   // some rare nights a man sits on a stool in the forest round Hindhår (watcher.js)
   const hindharMan = airForest ? buildWatcher(L, scene, airForest.trees) : null
-  window.__hindhar = hindharMan
   progress('Bygger Borgå…')
   await step()
   // (no building where a tree grows)

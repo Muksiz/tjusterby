@@ -4,7 +4,7 @@ import { inPoly } from './geo.js'
 
 // Each nightfall (night rising past NIGHT_ON) rolls once: with `chance` he is there that night, at one of `spots`
 // spots, until the night lifts (night falling below NIGHT_OFF); otherwise not until the next nightfall.
-export const SIGHTING_CHANCE = 1
+export const SIGHTING_CHANCE = 1 / 50
 export const NIGHT_ON = .6, NIGHT_OFF = .4
 
 // spots: how many places he may sit; rnd: a random source (0..1)
