@@ -381,7 +381,13 @@ roundabout or a bend, where `clearAhead`'s straight look misses), and the cars s
 Their speed (`paceAt`): the E18's, less on other roads, slow in lots, fields, loops and roundabouts and near Kungsporten,
 Kullo åkeri, Box Schakt, Biltema and Snigel (the tankers' paths are timed by it: `bendCost`'s rate).
 Headlights (`addBeams`, `headlights(o, night, high)`): the trucks, buses, rubbish trucks and Ville's taxi light the road ahead
-at night (`nightK`, the update's night), and the high beams flash a glare at the lamps by day too.
+at night (`nightK`, the update's night), and the high beams flash a glare at the lamps by day too. Each vehicle has one
+quad of light ahead of its lamps, textured with `beamAlpha` (`world/beam.js`, no three.js, tested in `tests/beam.test.js`):
+a rounded fan, narrow at the car and widening ahead, in which two spots by the lamps widen and run together into one
+pool over a faint spill, with a dim glow on the road at the lamps; the right side reaches a little further. Old
+vehicles (the raggare's cars, the cruise, tractors, Neste's diesel, `OLD_SHARE` of the background cars: `c.old`) have
+warm lamps (`MAT.lamp`, `TONE.old`), the rest white ones (`MAT.ledLamp`, `TONE.modern`); `lampTone(g, old)` sets a
+model's, and the background cars draw their front lamps in two instanced meshes, one per tone.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site

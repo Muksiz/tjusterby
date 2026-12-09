@@ -7,6 +7,7 @@ import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
 import { traffic } from './traffic.js'
 import { buildLights } from './lights.js'
 import { badgeTexture } from './badges.js'
+import { beamAlpha, BEAM_W, TONE, OLD_SHARE } from './beam.js'
 
 const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0
 
@@ -19,11 +20,12 @@ function lamps(front, rear, z, y) {
     rear: merge([part(box(.2, .4, .5), 0xffffff, { x: rear, y, z }), part(box(.2, .4, .5), 0xffffff, { x: rear, y, z: -z })]),
   }
 }
-function vehicle(body, l) {
+// (old: the warm lamps of an old vehicle, else modern white ones; see TONE)
+function vehicle(body, l, old = false) {
   const g = new THREE.Group()
   g.add(mesh(body, MAT.vcShiny))
   if (l) {
-    const f = new THREE.Mesh(l.front, MAT.lamp), r = new THREE.Mesh(l.rear, MAT.red)
+    const f = new THREE.Mesh(l.front, old ? MAT.lamp : MAT.ledLamp), r = new THREE.Mesh(l.rear, MAT.red)
     g.add(f, r)
   }
   g.rotation.order = 'YZX'
@@ -40,7 +42,7 @@ const tractorGeo = merge([
   part(wheel(.5, 2.55), 0xe4b45c, { x: -1.2, y: 1.25, sx: 1, sy: 1, sz: 1 }),
 ])
 const tractorLamps = lamps(2.2, -2, .5, 1.5)
-MODELS.traktor = () => { const g = vehicle(tractorGeo, tractorLamps); addBeams(g, 2.2, .5, 1.5); return g }
+MODELS.traktor = () => { const g = vehicle(tractorGeo, tractorLamps, true); addBeams(g, 2.2, .5, 1.5, true); return g }
 
 // The tankers are articulated (a semi-trailer): a tractor unit, and the tank on a trailer hinged at the fifth wheel,
 // KINGPIN ahead of the middle, that follows it round the bends (userData.trailer, swung by `articulate`). The trailer's
@@ -84,7 +86,7 @@ const hoseGeo = merge([part(cyl(.1, .1, 2.3, 8), 0x1d1f21, { x: -1.5, y: 1.4, z:
 hoseGeo.translate(-KINGPIN, 0, 0)
 MODELS.lastbil = i => {
   const G = truckGeos[i % truckGeos.length], g = vehicle(G.cab)
-  g.add(new THREE.Mesh(truckLamps.front, MAT.lamp)) // (the tail lights are on the trailer)
+  g.add(new THREE.Mesh(truckLamps.front, MAT.ledLamp)) // (the tail lights are on the trailer)
   addBeams(g, 5.15, .8, .8)
   const trailer = new THREE.Group(); trailer.position.x = KINGPIN
   const hose = mesh(hoseGeo, MAT.vc)
@@ -272,21 +274,21 @@ function amberGlow() {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64)
   return _glow = new THREE.CanvasTexture(cv)
 }
-// Headlights (addBeams): a strip of light on the road ahead of each front lamp (userData.beam, one a lamp), lit at
-// night, and a glare at each lamp (userData.flare) when the high beams are flashed; headlights(o, night, high) sets them
-// every frame (high: 0..1). The instanced cars (the background traffic, the cruise) have the two strips as one geometry
-// (beamPair) whose opacity follows the night (beamNight)
+// Headlights (addBeams): one quad on the road ahead of the front lamps (userData.beam, an array of it), its texture the
+// pattern of both lamps (beamAlpha: a rounded fan in which two spots run together into one pool), lit at night, and a glare at each lamp
+// (userData.flare) when the high beams are flashed; headlights(o, night, high) sets them every frame (high: 0..1). Old
+// vehicles light warm yellow, modern ones white (TONE, lampTone). The instanced cars (the background traffic, the
+// cruise) have the quad in one geometry (beamPair), tinted per car, whose opacity follows the night (beamNight)
 let _beamTex = null, _flareTex = null
 const BEAM_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(.5, 0, 0)
 function beamTex() {
   if (_beamTex) return _beamTex
-  // along x from the lamps (left) to the far end, a cone widening and fading out
-  const W = 128, H = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  // along x from the lamps (left) to the far end; the canvas's rows run from the model's -z (top) to +z (its right)
+  const W = 128, H = 96, cv = document.createElement('canvas'); cv.width = W; cv.height = H
   const g = cv.getContext('2d'), img = g.createImageData(W, H)
   for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) {
-    const u = i / (W - 1), v = Math.abs(j / (H - 1) - .5) * 2, half = .45 + .55 * u
-    const a = Math.max(0, 1 - v / half) ** 1.5 * Math.min(1, u * 6) * (1 - u) ** 1.3
-    const k = (j * W + i) * 4; img.data[k] = 255; img.data[k + 1] = 240; img.data[k + 2] = 200; img.data[k + 3] = a * 255
+    const a = beamAlpha((i + .5) / W, ((j + .5) / H) * 2 - 1)
+    const k = (j * W + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = a * 255
   }
   g.putImageData(img, 0, 0)
   return _beamTex = new THREE.CanvasTexture(cv)
@@ -295,21 +297,30 @@ function flareTex() {
   if (_flareTex) return _flareTex
   const cv = document.createElement('canvas'); cv.width = cv.height = 64
   const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,246,215,.8)'); gr.addColorStop(1, 'rgba(255,240,200,0)')
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)')
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64)
   return _flareTex = new THREE.CanvasTexture(cv)
 }
 const noPick = () => {}
-// a strip's width (on the road, where it is widest), times the lamp's distance from the middle; its length at night
-const BEAM_W = 2.4, BEAM_L = 14
-const beamMat = () => new THREE.MeshBasicMaterial({ map: beamTex(), color: 0xfff0c8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
-function addBeams(g, front, z, y) {
-  const mat = beamMat()
-  const beam = [z, -z].map(zz => { const b = new THREE.Mesh(BEAM_GEO, mat); b.position.set(front + .2, .15, zz); b.visible = false; b.raycast = noPick; return b })
+// the quad's length at night
+const BEAM_L = 14
+// the quad's opacity at full night, and the most a flash of the high beams adds (additive on snow: kept well below 1)
+const BEAM_NIGHT = .55, BEAM_HIGH = .2
+const beamMat = (color = 0xffffff) => new THREE.MeshBasicMaterial({ map: beamTex(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
+function addBeams(g, front, z, y, old = false) {
+  const beam = new THREE.Mesh(BEAM_GEO, beamMat()); beam.position.set(front + .2, .15, 0); beam.visible = false; beam.raycast = noPick
   const fm = new THREE.SpriteMaterial({ map: flareTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
   const flare = [z, -z].map(zz => { const q = new THREE.Sprite(fm); q.position.set(front + .2, y, zz); q.visible = false; q.raycast = noPick; return q })
-  g.add(...beam, ...flare)
-  g.userData.beam = beam; g.userData.beamW = z * BEAM_W; g.userData.flare = flare
+  g.add(beam, ...flare)
+  g.userData.beam = [beam]; g.userData.beamW = z * BEAM_W; g.userData.flare = flare
+  lampTone(g, old)
+}
+// light a model's lamps, beam and glare old (warm) or modern (white)
+function lampTone(g, old) {
+  const T = old ? TONE.old : TONE.modern
+  for (const c of g.children) if (c.material === MAT.lamp || c.material === MAT.ledLamp) c.material = old ? MAT.lamp : MAT.ledLamp
+  if (!g.userData.beam) return
+  g.userData.beam[0].material.color.set(T.beam); g.userData.flare[0].material.color.set(T.beam)
 }
 // move a model's lamps' strips and glare to a front at x (a train swapped to freight: the diesel's front is further back)
 function beamsAt(o, front) { for (const q of [...o.userData.beam, ...o.userData.flare]) q.position.x = front + .2 }
@@ -317,16 +328,16 @@ export function headlights(o, night, high = 0) {
   const ud = o.userData
   if (!ud.beam) return
   const on = night > .05 || high > 0
-  if (on) ud.beam[0].material.opacity = Math.min(1, night * .8 * (1 + high) + high * .25)
+  if (on) ud.beam[0].material.opacity = night * BEAM_NIGHT + high * BEAM_HIGH
   for (const b of ud.beam) { b.visible = on; if (on) b.scale.set(lerp(BEAM_L, 24, high), 1, ud.beamW * lerp(1, 1.25, high)) }
   const fl = high > 0 || night > .3
   for (const q of ud.flare) { q.visible = fl; q.scale.setScalar(high > 0 ? 3.4 : 1.5) }
   ud.flare[0].material.opacity = high > 0 ? high : night * .4
 }
-// the two strips of a model with lamps at (front, ±z), as one geometry in the model's frame, for an InstancedMesh
-const beamPair = (front, z) => merge([z, -z].map(zz => BEAM_GEO.clone().scale(BEAM_L, 1, z * BEAM_W).translate(front + .2, .15, zz)))
+// the quad of a model with lamps at (front, ±z), in the model's frame, for an InstancedMesh
+const beamPair = (front, z) => BEAM_GEO.clone().scale(BEAM_L, 1, z * BEAM_W).translate(front + .2, .15, 0)
 // an instanced pair's mesh lit for the night (off by day, as headlights does)
-function beamNight(m, night) { m.visible = night > .05; m.material.opacity = Math.min(1, night * .8) }
+function beamNight(m, night) { m.visible = night > .05; m.material.opacity = night * BEAM_NIGHT }
 // the high beams flashed: on and off twice a second while v.flash counts down
 export const flashOf = v => v.flash > 0 && (v.flash % .5) < .25 ? 1 : 0
 // the bus's indicators: a lamp at each corner and a repeater on each side (model +z is the right), and a glow at the
@@ -387,7 +398,7 @@ const tankGeo = merge([
   part(cyl(.5, .5, .5, 8), 0x2a2f33, { y: 3.9 }),
   part(box(2.4, .7, 2.6), 0x333333, { x: 4.4, y: .1 }), part(box(2.4, .7, 2.6), 0x333333, { x: -4.4, y: .1 }),
 ])
-MODELS.freight = loco => { const g = vehicle(loco ? freightLocoGeo : tankGeo, loco ? lamps(6.35, -6.35, 1, 1.1) : null); if (loco) addBeams(g, 6.35, 1, 1.1); return g }
+MODELS.freight = loco => { const g = vehicle(loco ? freightLocoGeo : tankGeo, loco ? lamps(6.35, -6.35, 1, 1.1) : null, true); if (loco) addBeams(g, 6.35, 1, 1.1, true); return g }
 
 // the cars on the roads, also parked at Kungsporten (towns.js)
 export const carGeo = merge([
@@ -482,7 +493,7 @@ function raggCar(k, r) {
   g.add(mesh(M.paint, tint(c1)), mesh(M.rest, MAT.vcShiny), new THREE.Mesh(M.lamps.front, MAT.lamp), new THREE.Mesh(M.lamps.rear, MAT.red))
   if (M.roof) g.add(mesh(M.roof, tint(c2)))
   const bb = (M.lamps.front.computeBoundingBox(), M.lamps.front.boundingBox) // (its lamps: where the strips start)
-  addBeams(g, bb.max.x - .1, bb.max.z - .3, (bb.min.y + bb.max.y) / 2)
+  addBeams(g, bb.max.x - .1, bb.max.z - .3, (bb.min.y + bb.max.y) / 2, true)
   g.rotation.order = 'YZX'
   return g
 }
@@ -1617,16 +1628,22 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // at night only the cars with k below the night's share drive (see updateCars)
   const rk = rng(101)
   for (const c of cars) c.k = c.ragg ? 0 : rk()
+  // a share of them are old cars, with warm lamps (TONE); the raggare's are all old
+  const ro = rng(102)
+  for (const c of cars) c.old = !!c.ragg || ro() < OLD_SHARE
   const carMesh = new THREE.InstancedMesh(carGeo, MAT.vcShiny, cars.length)
-  const carLampF = new THREE.InstancedMesh(carLamps.front, MAT.lamp, cars.length)
+  // the front lamps: the old cars' (warm) and the modern ones' (white), each car in one and hidden in the other
+  const carLampOld = new THREE.InstancedMesh(carLamps.front, MAT.lamp, cars.length), carLampNew = new THREE.InstancedMesh(carLamps.front, MAT.ledLamp, cars.length)
+  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), carLampF = { setMatrixAt: (i, m) => { carLampOld.setMatrixAt(i, cars[i].old ? m : ZERO); carLampNew.setMatrixAt(i, cars[i].old ? ZERO : m) } }
+  carLampOld.frustumCulled = carLampNew.frustumCulled = false // (each holds hidden instances at the origin)
   const carLampR = new THREE.InstancedMesh(carLamps.rear, MAT.red, cars.length)
   const carBeam = new THREE.InstancedMesh(beamPair(2.12, .65), beamMat(), cars.length); carBeam.raycast = noPick; carBeam.visible = false; carBeam.frustumCulled = false
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
-  cars.forEach((c, i) => carMesh.setColorAt(i, new THREE.Color(r.pick(palette))))
+  cars.forEach((c, i) => { carMesh.setColorAt(i, new THREE.Color(r.pick(palette))); carBeam.setColorAt(i, new THREE.Color(c.old ? TONE.old.beam : TONE.modern.beam)) })
   carMesh.castShadow = true
   // these move every frame: nothing else (the flood in Hammars) should touch their instances
-  carMesh.userData.dynamic = carLampF.userData.dynamic = carLampR.userData.dynamic = carBeam.userData.dynamic = true
-  root.add(carMesh, carLampF, carLampR, carBeam)
+  carMesh.userData.dynamic = carLampOld.userData.dynamic = carLampNew.userData.dynamic = carLampR.userData.dynamic = carBeam.userData.dynamic = true
+  root.add(carMesh, carLampOld, carLampNew, carLampR, carBeam)
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   const CAR_L = 4.6 * CAR_SIZE, CAR_ACC = 6, DEC = 14
@@ -1903,7 +1920,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       dummy.updateMatrix()
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); carBeam.setMatrixAt(i, dummy.matrix)
     })
-    carMesh.instanceMatrix.needsUpdate = carLampF.instanceMatrix.needsUpdate = carLampR.instanceMatrix.needsUpdate = carBeam.instanceMatrix.needsUpdate = true
+    carMesh.instanceMatrix.needsUpdate = carLampOld.instanceMatrix.needsUpdate = carLampNew.instanceMatrix.needsUpdate = carLampR.instanceMatrix.needsUpdate = carBeam.instanceMatrix.needsUpdate = true
     beamNight(carBeam, nightK)
   }
 
@@ -1973,6 +1990,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const front = k === 0 || k === tr.cars.length - 1
           o.children[0].geometry = f ? (k === 0 ? freightLocoGeo : tankGeo) : front ? locoGeo : midGeo
           if (k === 0) beamsAt(o, f ? 6.35 : 7.95)
+          if (front) lampTone(o, f) // (the old diesel's lamps are warm)
           o.userData.kind = f ? 'gods' : 'tag'
         })
       })
@@ -2207,7 +2225,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N), inst(cruiserLamps.rear, MAT.red, N),
       // the flashers: every other car on the other beat
       inst(cruiserAmber, cr.amber[0], Math.ceil(N / 2)), inst(cruiserAmber, cr.amber[1], Math.floor(N / 2))]
-    cr.beam = inst(beamPair(2.72, .72), beamMat(), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
+    cr.beam = inst(beamPair(2.72, .72), beamMat(TONE.old.beam), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
     // the glow: four sprites a car, additive, in two sets that blink in turn
     const tex = amberGlow()
     cr.glow = [0, 1].map(k => {
