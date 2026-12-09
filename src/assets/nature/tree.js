@@ -1,8 +1,8 @@
-// Tree and boulder models: the crowns of the three kinds (spruce, pine, birch), their trunks and leaf colours, and the
-// wind that sways them. Only the models: where the trees stand and how they are drawn (instanced) is world/nature.js.
+// The tree: the crowns of the three kinds (spruce, pine, birch), their trunks and leaf colours, and the wind that sways
+// them. Only the model: where the trees stand and how they are drawn (instanced) is world/nature.js.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { cyl, cone } from '../world/kit.js'
+import { cyl, cone } from '../../world/kit.js'
 
 // kinds by index: 0 spruce, 1 pine, 2 birch
 export const SPRUCE = 0, PINE = 1, BIRCH = 2
@@ -37,11 +37,6 @@ export function swaying(mat) {
   return mat
 }
 export const crownMat = () => swaying(new THREE.MeshStandardMaterial({ roughness: .9, flatShading: true }))
-
-// a boulder (unit size, squashed and turned per rock) and the greys it comes in
-export const rockGeo = () => new THREE.DodecahedronGeometry(1, 0)
-export const rockMat = () => new THREE.MeshStandardMaterial({ color: 0x8d8e89, roughness: .95, flatShading: true })
-export const ROCK = [0x8d8e89, 0x9a9690, 0x7d7f7c, 0xa39c8f]
 
 // how far each kind's crown reaches from its trunk, at scale 1 (to keep buildings out from under them)
 export const CROWN_R = [2.7, 2.6, 2.3]

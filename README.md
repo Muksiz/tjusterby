@@ -161,6 +161,6 @@ build makes no external requests.
   - `flood.js` – Hammars sinking on the Googol route: the ground drops below the sea, and what stands on it goes with it
   - `gem.js` – the bad ending: a shader patch that turns materials into paperclips inside a growing front, loose 3D paperclips, the giant one
   - `particles.js`, `overlay.js`, `kit.js` – smoke and dust, HTML labels and pops, modelling helpers
-- `src/assets/` – the 3D models on their own, with no placement or game logic: `trees.js` (trees and boulders), `boats.js`, `birds.js` (gulls), `houses.js`, `landmarks.js` (cathedral, manor, Kungsporten), `refinery.js`, `bales.js`, `vehicles.js` (every vehicle), `buildings.js`, `machines.js`, `people.js`, `lovisa.js` (Lovisa's landmarks), `tabletop.js` (dice, money, houses, compass)
+- `src/assets/` – the 3D models, one file per asset, with no placement or game logic: `nature/` (trees, rocks, boats, gulls, bales), `buildings/` (houses, cathedral, manor, Kungsporten, the refinery, data centres, towers, rink, pitch, swimming hall, …), `vehicles/` (one file per vehicle, `models.js` the registry), `machines/`, `people/`, `lovisa/` (Lovisa's landmarks), `tabletop/` (dice, money, spare houses, compass)
 - `src/style.css` – styles
 - `scripts/sim.js` – pacing simulator
