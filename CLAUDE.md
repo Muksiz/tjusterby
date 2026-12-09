@@ -267,8 +267,8 @@ The buses (`routes.buss` out, `bussHem` back, a shuttle with a back path) turn r
 loop of their own: from Kungsvägen (r1) round the small Kungsporten roundabout, along the link (r24), all the way round the big
 one and back the same way (`kp`, `ringWay` in infra.js) and down r1
 past Tjusterby's stop, along the old Helsinki road (r0) to Borgå and up Lovisavägen (r4), left into Borgå busstation (`BUS_ST`,
-`SITES.busSt`, `busStAt` in land.js; drawn by `busStation` in sites.js), where they stand at the platform and make a three-point
-turn (`bussHem.unload`; one at a time, `zone`/`zoneEnd`), and back the same way to where they set off, short of the small roundabout.
+`SITES.busSt`, `busStAt` in land.js; drawn by `busStation` in sites.js), where they stand at the platform, drive on round to the
+right and out by the lot's far end (`BUS_ST.outt`; one at a time, `zone`/`zoneEnd`), and back the same way to where they set off, short of the small roundabout.
 At Tjusterby's stop (`BUS_STOP` in land.js: a road and a point by it; `L.stops` shapes it: `at(u)` along the road, `frame`, and a
 bay on each side, one for each way, with its `shape` and shelter) the road is wider for a stretch (`BAY`): sites.js `busBays`
 lays the bays' asphalt with `drape`'s `shape` and a kerb behind, and puts a shelter behind each; `nearSite` and `B.occ` keep

@@ -72,14 +72,15 @@ export const SNIGEL_TANK = { park: [-17, 0], out: [-11, 5], lids: [[-13.6, 1], [
 export const BUS_STOP = { busA: ['r1', [336, 205]] }
 // Borgå busstation (SITES.busSt, turned BUS_ST_A; busStAt gives the world point), in its own frame: x along Lovisavägen
 // (r4) to the north-east, z out towards it (its middle at z = road). The buses (infra.js routes.buss) turn left off r4
-// into the lot (`inn`), stop at the platform (`stop`, facing +x, the platform on their right), make a three-point turn to
-// `out` (facing -x) and leave by `outt` to the right onto r4. slab: the asphalt [x0, x1, z0, z1]; platform: [x0, x1, z0, z1]
+// into the lot (`inn`), stop at the platform (`stop`, facing +x, the platform on their right), then drive on past it and
+// round to the right, out by the lot's far end (`outt`) and right onto r4. slab: the asphalt [x0, x1, z0, z1]; platform: [x0, x1, z0, z1]
 export const BUS_ST_A = .976
 export const BUS_ST = {
   road: 14, slab: [-28, 22, -8, 11.5], platform: [-6, 10, 1.9, 4.6],
   inn: [[-21, 14], [-18, 12.4], [-15, 8.5], [-12, 4], [-9, 1], [-5, 0], [5, 0]],
-  stop: [5, 0], out: [4, -1.4],
-  outt: [[4, -1.4], [-6, -1.4], [-12, -.6], [-17, 2.5], [-21, 6.5], [-24, 11], [-26, 14]],
+  // out: on from the stop past the platform's end and round to the right, out by the lot's far end onto Lovisavägen
+  stop: [5, 0],
+  outt: [[5, 0], [9, 0], [12.5, .1], [15.6, 1], [17.9, 3], [19, 5.6], [19, 8.2], [17.9, 10.6], [15.6, 12.2], [12.5, 12.8], [9, 12.9]],
 }
 export const busStAt = (lx, lz) => {
   const [x, z] = SITES.busSt, c = Math.cos(BUS_ST_A), s = Math.sin(BUS_ST_A)

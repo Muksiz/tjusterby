@@ -851,7 +851,7 @@ export function buildRoads(L, scene) {
   // buses (L.stops, BUS_ST): from Kungsvägen (r1) round the Kungsporten roundabouts (kp: the small one, the link, all the
   // way round the big one and back the same way) and back down it past Tjusterby's stop,
   // along the old Helsinki road (r0) to Borgå and up Lovisavägen (r4), left into Borgå busstation to its platform; there
-  // they stand and make a three-point turn (bussHem: unload) and come back the same way, past the stop's other bay, to
+  // they stand, drive on round and out by the lot's far end (bussHem) and come back the same way, past the stop's other bay, to
   // where they set off, short of the roundabout
   const ST = L.stops
   if (ST.busA && kp && out.r4) {
@@ -882,7 +882,7 @@ export function buildRoads(L, scene) {
     P.giveWay = [[lotIn - 1, ...inRoad]]
     B.giveWay = [[lotOut - 5, ...outRoad]]
     P.zone = lotIn - 8
-    Object.assign(B, { zoneEnd: lotOut + 4, unload: 6 })
+    B.zoneEnd = lotOut + 4
     routes.buss = P; routes.bussHem = B
   } else routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
   // Ville's taxi to Gupittaa (vehicles.ville): from Tjusterby by the old road (r0) to the Sköldvik road, on the E18 at Kullo
