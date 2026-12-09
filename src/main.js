@@ -671,8 +671,8 @@ function tip(kind, h) {
     default: return null
   }
 }
-// following a vehicle turns on Radio Gupi (radio.js), once its mast is built (p_gupi; before that a followed vehicle is
-// silent); the chip shows what it plays, and the news breaks in now and then
+// following a vehicle turns on Radio Gupi (radio.js), once its mast is built (p_gupi; before that the vehicle's worn
+// cassette plays, far worse); the chip shows what it plays, and the news breaks in now and then
 let newsIn = 0, newsRead = null
 // During Kreppelby's night cruise (cruiseMusic: seconds left) the radio plays the cruise's synth covers whether a
 // vehicle is followed or not, and the chip says so; following something else switches to its station meanwhile
@@ -685,15 +685,15 @@ function followChip(kind, obj = null) {
   $('#follow').hidden = !kind && cruiseMusic <= 0
   if (kind) $('#followk').textContent = kind === 'dumper' ? (obj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper') : FOLLOW_NAME[kind] || ''
   $('#followt').hidden = !kind
-  // (no station before the mast is up: the cruise's cars play their cassettes)
+  // (no station before the mast is up: the vehicles play their cassettes, and the cruise's cars theirs)
   onAir = gupiOnAir(S); setStation(onAir)
-  radio(kind && onAir ? kind : cruiseMusic > 0 ? 'cruise' : null, jokRadio()); newsIn = 35
+  radio(kind && (onAir || cruiseMusic <= 0) ? kind : cruiseMusic > 0 ? 'cruise' : null, jokRadio()); newsIn = 35
 }
 radioListener(now => {
   const r = $('#radio')
   r.hidden = !now
   // a Jokerit truck's radio is a wreck (radioPoor)
-  if (now) r.textContent = `${stationName()}${now.poor ? ' · 📶 usel mottagning' : ''} · ${now.news ? `Nyheter: ${now.news}` : `♪ ${now.title} – ${now.artist}`}`
+  if (now) r.textContent = `${stationName()}${now.poor ? ' · 📶 usel mottagning' : now.tape ? ' · slitet band' : ''} · ${now.news ? `Nyheter: ${now.news}` : `♪ ${now.title} – ${now.artist}`}`
 })
 // what the newsreader reads: the latest news if there is any it hasn't read, else the weather or the traffic
 const plain = h => h.replace(/<[^>]*>/g, '')

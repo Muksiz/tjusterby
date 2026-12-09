@@ -172,7 +172,8 @@ Three layers, with data flowing one way:
    each bed only ever glides (`set`, `setTargetAtTime`), so never start, stop or jump a sound there. Single calls
    (birds, gulls, owls, cars) play into a bed's bus so they fade with it. `window.__sound()` on the dev server shows
    every bed's gain. Radio Gupi (`src/radio.js`) plays while the camera follows a vehicle (`followChip` -> `radio(kind)`), once its
-   mast is built (`p_gupi`; until then there is no station, and a followed vehicle is silent):
+   mast is built (`p_gupi`; until then there is no station, and a followed vehicle plays its worn cassette instead: the same
+   music, but far worse, muffled and hissing with the pitch wobbling and the level sagging, `R.tape`, no jingle and no news):
    a synthesised band in a style per vehicle (`STYLE_OF`), invented songs and artists, through a car-radio filter on its own
    bus (`audio()`, the Radio slider) with the ambience ducked (`duckAmb`); `radioStep` in `main.js` breaks in with the news
    (`radioNews`), read by a local Swedish speech voice if the device has one (never a network voice). A Jokerit truck's radio is
