@@ -433,6 +433,9 @@ MODELS.ville = () => { const g = vehicle(villeGeo, lamps(2.27, -2.27, .65, .7));
 // excavator and the tractors at BIG_SIZE of the models' own. Each model is scaled as a whole (o.base, the scale it has when
 // fully there: the fade in and out multiply it), so its own parts (trailer, tipper, lamps) keep their places on it
 export const CAR_SIZE = .8, BIG_SIZE = .7
+// a bus at a stop: how long it indicates before it leaves (s), and how far a car must reach past its tail to count as
+// beside it rather than behind (see shuttle)
+const BUS_BLINK = 1.3, BUS_BESIDE = 1.5
 const sized = (o, k) => { o.base = k; o.scale.setScalar(k); return o }
 for (const k of ['traktor', 'lastbil', 'dumper', 'lowboy', 'digger', 'sopbil', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
 { const f = MODELS.ville; MODELS.ville = (...a) => sized(f(...a), CAR_SIZE) }
@@ -754,7 +757,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (reckless && on < 6 + half && !v.ovClose) { v.ovClose = true; onClose?.(v, who) }
       // past it (or it is gone): back into its lane, now clear ahead of what it passed
       const bp = pb?.obj ? pb.obj.position : pb, gone = !pb || (pb.obj ? !pb.obj.visible : !pb.P || !shown(pb))
-      const behind = gone || (o.position.x - bp.x) * fx + (o.position.z - bp.z) * fz > half + (pb.obj ? 5.6 : CAR_L / 2) + (reckless ? 1 : 3)
+      const behind = gone || (o.position.x - bp.x) * fx + (o.position.z - bp.z) * fz > half + (pb.obj ? 5.6 * BIG_SIZE : CAR_L / 2) + (reckless ? 1 : 3)
       // (not reckless: something coming in the other lane before it is alongside what it is passing: back in behind it)
       const back = !reckless && !gone && (o.position.x - bp.x) * fx + (o.position.z - bp.z) * fz < -(half + (pb.obj ? 5.6 : CAR_L / 2) - 1) && otherLaneBusy(P, s, dir, 45 + half, v)
       if (behind || back || (v.ovT += dt) > 10) { v.ovOn = false; v.ovBy = null }
@@ -856,6 +859,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // single frame, and pulls away gently (v.fs), so it doesn't lurch when something comes into view or goes
   const easeF = (v, f, dt) => { const p = v.fs ?? f; return v.fs = f < p ? Math.max(f, p - dt * 5) : Math.min(f, p + dt * .8) }
   function shuttle(kind, path, make, { speed, dwell, wb, max, park = dwell, half = 5, pace = false }, back = null) {
+    // (the models' lengths, at the size they are drawn at: all of them BIG_SIZE)
+    wb *= BIG_SIZE; half *= BIG_SIZE
     const list = [], paths = [].concat(path).map(P => pace ? bendCost(P, pacedAt) : P), backs = back ? [].concat(back).map(P => pace ? bendCost(P, pacedAt) : P) : null
     let lastT = null
     const A = .08
@@ -935,13 +940,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             // a bus at a stop pulls out only once the lane beside it and just ahead is clear (not what is behind it: the
             // traffic coming up stops for it, yieldOut, and so does the next bus pulling in), else it waits at the stop (v.outOf: the stop it has decided to leave; from
             // then on it has right of way, yieldOut, and the traffic further back stops for it). Pulling out it still
-            // waits for anything right beside it
+            // waits for anything right beside it. "Behind" is anything not overlapping it by BUS_BESIDE: a car that has
+            // stopped behind it, its nose by its tail, waiting for it, never holds it (else each waits for the other).
+            // It indicates BUS_BLINK seconds before it leaves
             const c = v.cur
             if (it.P.pull && c && !(v.ghost > 0)) {
               const key = c.stop != null ? c.leg * 10 + c.stop : null, pulling = it.P.pull.some(([a, b]) => c.s >= a && c.s <= b)
-              if (key != null && c.wait > 0 && c.wait < 2.5 && v.outOf !== key) {
-                if (laneBusy(v.obj, v, half + 1, half + 8)) { f = 0; why = true } else v.outOf = key
-              } else if (pulling && laneBusy(v.obj, v, half + 1, half + 1.5)) f = 0
+              if (key != null && c.wait > 0 && c.wait < BUS_BLINK && v.outOf !== key) {
+                if (laneBusy(v.obj, v, half - BUS_BESIDE, half + 8)) { f = 0; why = true } else v.outOf = key
+              } else if (pulling && laneBusy(v.obj, v, half - BUS_BESIDE, half + 1.5)) f = 0
               else if (key == null && !pulling) v.outOf = null
             }
           }
@@ -971,10 +978,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           // the cars coming up behind it stop and let it out (yieldOut; see the cars and the movers)
           if (v.obj.userData.blink) {
             const atStop = st.stop != null && st.wait > 0
-            let side = atStop && st.wait < 2.5 ? -1 : 0
+            let side = atStop && st.wait < BUS_BLINK ? -1 : 0
             if (!atStop) for (const [a, b, sd] of P.blink ?? []) if (s >= a && s <= b) side = sd
             v.obj.userData.blink(side, t)
-            v.yieldOut = atStop ? st.wait < 2.5 && v.outOf === leg * 10 + st.stop : (P.pull ?? []).some(([a, b]) => s >= a && s <= b)
+            v.yieldOut = atStop ? st.wait < BUS_BLINK && v.outOf === leg * 10 + st.stop : (P.pull ?? []).some(([a, b]) => s >= a && s <= b)
           }
           const age = t - v.obj.userData.born
           // (at the edge of the board, on the way off it or back on: out of sight)
@@ -999,6 +1006,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // onHome(v): called each time one is home. loading(): the one being loaded, { obj, f } (f: 0 to 1 through LOADING)
   const TURN = 2.4, TIP = 3, LOADING = 3, GAP = 16, HOLD = 19, TIPQ = 26
   function roam(kind, paths, make, { speed, dwell, wb, max, onHome, coffee = [], yard = [], kit: withKit = false, dock = null }) {
+    wb *= BIG_SIZE
     const list = [], all_ = Object.values(paths)
     // the dock (Box Schakt's): coming home, a truck turns off to the right dock.s from home into the dock (dockStage 1),
     // stands there (2) until home is free, and reverses from it under the loader (3). One in the dock at a time: the next
@@ -1451,7 +1459,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   root.add(carMesh, carLampF, carLampR)
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
-  const CAR_L = 4.6, CAR_ACC = 6, DEC = 14
+  const CAR_L = 4.6 * CAR_SIZE, CAR_ACC = 6, DEC = 14
   // a car on show, or coming: one that is going (at night) counts until it is half gone
   const shown = c => c.on || c.fade > .5
   // is anyone (shown or coming, or just anyone at all) within d of (x, z)?
@@ -2079,7 +2087,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       lights.update(t)
       // (where the player's vehicles were last drawn: for the cars and each other to keep clear of)
       movers.length = 0
-      const mover = (o, half, ref) => { if (o?.visible && o.scale.x > .5 * baseOf(o)) movers.push({ x: o.position.x, y: o.position.y, z: o.position.z, hx: Math.cos(o.rotation.y), hz: -Math.sin(o.rotation.y), half, ref }) }
+      // (half: its model's half length, at the size it is drawn at, o.base)
+      const mover = (o, half, ref) => { if (o?.visible && o.scale.x > .5 * baseOf(o)) movers.push({ x: o.position.x, y: o.position.y, z: o.position.z, hx: Math.cos(o.rotation.y), hz: -Math.sin(o.rotation.y), half: half * baseOf(o), ref }) }
       for (const v of trucks.list) mover(v.obj, 5.6, v)
       for (const v of buses.list) mover(v.obj, 5.3, v)
       { const tr = dumpers.trailer(); if (tr) mover(tr, 5.6, tr) }
