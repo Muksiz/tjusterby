@@ -144,8 +144,10 @@ export const MAIN = {
     // the big stores and their car parks, flat all over (rect, turned with them): Biltema's (33 by 32), as high as the
     // E18's side of its car park (y), and with no lift for the E18's crossing over Östbanan to the south; Kungsporten's
     // stores and car park; Snigel's forecourt (28 by 24)
+    [...along(SITES.kungsporten, SITES.kungsA, -1.25, .45), 23, 10, { at: SITES.kungsporten, rect: [19.25, 14.45, SITES.kungsA] }],
+    // (after Kungsporten: where the two meet, Biltema's thin car park keeps its ground flat and Kungsporten's deep one
+    // shows its side)
     [...along(SITES.biltema, SITES.biltemaA, 1.6, 4), 25, 8, { y: 4.8, nolift: true, rect: [17.6, 17, SITES.biltemaA] }],
-    [...along(SITES.kungsporten, SITES.kungsA, 0, 1.4), 23, 10, { at: SITES.kungsporten, rect: [18, 13.5, SITES.kungsA] }],
     [...SITES.snigel, 17, 10, { rect: [15, 13, SITES.snigelFace] }],
     [...SITES.benkku, 7, 8],
     // one pad under both pitches, so they lie level with each other on the slope
