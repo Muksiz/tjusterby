@@ -107,11 +107,13 @@ Three layers, with data flowing one way:
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,
      flag `benkku` and an extra edition, `world.benkkuFall`.
-   - Radio Gupi (`p_gupi`, either route): a radio mast on Teleberget (`SITES.tele`), Hammars' highest point, a hill of the map's own
+   - Radio Gupi (`p_gupi`, either route): a radio mast on Teleberget (`SITES.tele`, between the two roads into Hammars), Hammars' highest point, a hill of the map's own
      (`MAIN.hills`) high enough to stand above the sea when Hammars floods (`flood.js`): then it is an island with the mast on it.
      All income +4 % and less suspicion; the mast and its hut are `gupiMast()` in sites.js (`G.gupi`). The car radio becomes Radio
-     Gupi 104,2, "din gupi-dealer" (`setStation` in radio.js: its name, jingle and the slogan read before the news), and its news
-     fills in with Tjusterby Hö's press releases (`GUPI_FILL` in main.js).
+     Gupi 104,2, "your gupi dealer" (in English, always; not on the sign) (`setStation` in radio.js: its name, jingle and the slogan read before the news), and its news
+     fills in with Tjusterby Hö's press releases (`GUPI_FILL` in main.js). Bought after Hammars has sunk, the builders forget the
+     mast (`GUPI_LATE`, `S.gupiLate`: the map shows the hut alone, `G.gupi` 'hut', the station is off the air, `gupiOnAir`; flag
+     `gupiGlomd` in the paper), and it comes by rowboat.
    - Ville (`p_ville`, `useless`: the simulator skips it): an invented Åbo taxi driver who knows the board in Gupittaa. The
      Politik button sends him there with a briefcase (`sendVille`, `villeCost`); he is away `VILLE_TRIP` s (`S.villeT`) and back
      home (`villeStep`) brings `villeGain` influence (`VILLE_INFL` times the envelopes' multipliers) for only `SUSP_VILLE`
@@ -125,7 +127,7 @@ Three layers, with data flowing one way:
      (`nightPref`), and a chain of old American cars nose to tail, amber flashers blinking (glow sprites in two sets), takes over
      `infra.routes.cruise`: a loop on Jackarbyvägen past the towers, built twice over so a car is posed on the second lap (`P.lap`)
      with room on both sides. They are instanced (`vehicles.cruise`); each car is an invisible box that picking and following use.
-     Radio Tjusterby plays for the whole cruise (`cruiseMusic` in main.js), followed or not: synth covers of public-domain tunes
+     The radio (Radio Gupi, or before its mast the cars' own cassettes) plays for the whole cruise (`cruiseMusic` in main.js), followed or not: synth covers of public-domain tunes
      (`COVERS` in `radio.js`, written out note by note). Never add a tune still under copyright there, covers included.
    - Lovisa (Östbanan only, `lovisaOpen`): `p_lovisa` (after `p_godstag`) opens it; `p_karn` (the power station and a data
      centre beside it) and `p_sophamn` (Valkom ships out Nyland's rubbish) are bought there (`lovisa: true`) and raise all income
@@ -163,7 +165,8 @@ Three layers, with data flowing one way:
    forest, farmland and E18 sampled round the camera's target, data centres by distance) gives levels and pans, and
    each bed only ever glides (`set`, `setTargetAtTime`), so never start, stop or jump a sound there. Single calls
    (birds, gulls, owls, cars) play into a bed's bus so they fade with it. `window.__sound()` on the dev server shows
-   every bed's gain. Radio Tjusterby (`src/radio.js`) plays while the camera follows a vehicle (`followChip` -> `radio(kind)`):
+   every bed's gain. Radio Gupi (`src/radio.js`) plays while the camera follows a vehicle (`followChip` -> `radio(kind)`), once its
+   mast is built (`p_gupi`; until then there is no station, and a followed vehicle is silent):
    a synthesised band in a style per vehicle (`STYLE_OF`), invented songs and artists, through a car-radio filter on its own
    bus (`audio()`, the Radio slider) with the ambience ducked (`duckAmb`); `radioStep` in `main.js` breaks in with the news
    (`radioNews`), read by a local Swedish speech voice if the device has one (never a network voice). A Jokerit truck's radio is

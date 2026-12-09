@@ -45,7 +45,7 @@ export const PROJECTS = [
   { id: 'p_ville', n: 'Ville', d: 'Ville körde taxi i Åbo i trettio år och känner styrelsen i Gupittaa. Skicka dit honom med en portfölj: mycket inflytande, och Borgåbladet har ingen reporter i Åbo', m: 4000, useless: true, when: S => S.kuvert >= 4 && S.earned >= 20000, fx: {} },
   // Radio Gupi (either route): a mast on Teleberget, Hammars' highest point, and a station that plays your press releases
   // as news; it stays on the air when Hammars sinks (Teleberget is an island then)
-  { id: 'p_gupi', n: 'Radio Gupi på Teleberget', d: 'En radiomast på Teleberget, Hammars högsta punkt. Radio Gupi, din gupi-dealer, spelar dansband dygnet runt och läser upp dina pressmeddelanden som nyheter. All inkomst +4 %', m: 40000, when: S => S.earned >= 60000, fx: { all: 1.04, susp: -15 } },
+  { id: 'p_gupi', n: 'Radio Gupi på Teleberget', d: 'En radiomast på Teleberget, Hammars högsta punkt. Radio Gupi, ”your gupi dealer”, spelar dansband dygnet runt och läser upp dina pressmeddelanden som nyheter. All inkomst +4 %', m: 40000, when: S => S.earned >= 60000, fx: { all: 1.04, susp: -15 } },
   { id: 'p_benkku', n: 'Benkku-statyn i Vårberga', d: 'En tio meter hög guldstaty av Benkku mitt i Vårberga. Tel Aviv blir imponerat, och turisterna ger en miljon i minuten så länge den står', m: 1e6, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
   { id: 'p_kross', n: 'Bergkross i Box', d: 'Box Schakt krossar sitt eget grus. Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
@@ -342,6 +342,10 @@ export function villeStep(S, dt, rnd = Math.random) {
 export function toggleStrom(S) { if (!S.done.p_strom || S.gemOn || S.jailed) return false; S.strom = !stromOn(S); return true }
 // On Östbanan it is Box Schakt instead: FLOOD_GRAV diggers and FLOOD_DUMP dump trucks dig so much that the sea rises
 // (only in Hammars); it stays risen even if a dumper is later lost on Haxvägen (S.floodSeen, set when the news breaks)
+// Radio Gupi (p_gupi) bought after Hammars has sunk: the builders row out to Teleberget, an island now, and forget the mast
+// on the shore; it comes GUPI_LATE seconds later, and the station is on the air (gupiOnAir) only from then
+export const GUPI_LATE = 90
+export const gupiOnAir = S => !!S.done.p_gupi && !(S.gupiLate > 0)
 export const FLOOD_GRAV = 15, FLOOD_DUMP = 10
 export const flooded = S => S.route === 'googol' ? S.own.dc >= FLOOD_DC
   : S.route === 'ostbanan' && (!!S.floodSeen || (S.own.grav >= FLOOD_GRAV && S.own.dumper >= FLOOD_DUMP))
@@ -371,6 +375,7 @@ export const fresh = () => ({
   cruises: 0, cruiseT: 0, // Kreppelby's night cruises held, and seconds until the next one can be (see cruise)
   lax: 0, laxFests: 0, // salmon up the fish ladder, and Laxfests held (see laxfest)
   benkkuT: 0, benkkuFall: 0, benkkuDown: false, // the statue in Vårberga (see benkkuStep)
+  gupiLate: 0, // seconds until Radio Gupi's forgotten mast arrives (GUPI_LATE)
   klag: { offer: null, next: 50, cleaned: 0, ignored: 0, last: null }, // complaints about the rubbish in Lovisa (see klagStep)
   sop: { offer: null, job: null, next: 40, jobs: 0 }, // rubbish contracts in Lovisa (see sopStep)
   gravel: { offer: null, job: null, next: 60, jobs: 0, broke: 0 }, // gravel orders (see gravelStep) // Jokerit's dump trucks (see jokeritStep)
@@ -571,6 +576,7 @@ export function tick(S, dt) {
   if (S.gemOn) { earnGem(S, gemRate(S) * dt); return }
   earn(S, rate(S) * dt)
   if (S.cruiseT > 0) S.cruiseT -= dt
+  if (S.gupiLate > 0) S.gupiLate = Math.max(0, S.gupiLate - dt)
   const lr = lovisaRise(S)
   if (lr) S.lang = Math.min(100, S.lang + lr * dt)
   S.riotT = rioting(S) ? S.riotT + dt : Math.max(0, S.riotT - 2 * dt)
@@ -632,6 +638,7 @@ export function project(S, id) {
   S.money -= p.m; S.infl -= projInfl(S, p); S.done[id] = true
   if (p.fork) S.route = p.fork
   if (id === 'p_biltema') S.dumpT = Math.min(S.dumpT, DUMP_SHIFT) // tired drivers go for their coffee first
+  if (id === 'p_gupi' && flooded(S)) S.gupiLate = GUPI_LATE
   if (p.fx?.ang) addAnger(S, p.fx.ang, projSrc(p))
   if (p.fx?.infl) S.infl += p.fx.infl
   if (p.fx?.mood) addMood(S, p.fx.mood)

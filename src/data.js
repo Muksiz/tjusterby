@@ -126,7 +126,7 @@ export const LABELS = [
   // placed from a map: Hax (Haksi) west of Mäntsälävägen, with its own road out to it (r12); Saxby (Saksala) by Borgå å,
   // with Strömsbergs kraftverk; Box out on the E18 towards Helsingfors, where the excavators live
   ['Hax', 392, 18, 'v', 'middle'], ['Saxby', 450, -32, 'v', 'middle'], ['Box', -50, 512, 'v', 'middle'],
-  ['Strömsberg', 522, -2, 'part', 'middle'], ['Teleberget', 588, 240, 'part', 'middle'],
+  ['Strömsberg', 522, -2, 'part', 'middle'], ['Teleberget', 537, 273, 'part', 'middle'],
   // parts of Borgå (`part`): labelled like villages, but no village houses are built around them
   ['Kungsporten', 452, 146, 'part', 'middle'],
   ['Vårberga', 714, 142, 'part', 'middle'],

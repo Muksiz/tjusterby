@@ -1,4 +1,4 @@
-// Radio Tjusterby 98,7 (Radio Gupi 104,2 once its mast is up, setStation): plays while the camera follows a vehicle (main.js: followChip). Like every sound in the game it
+// Radio Gupi 104,2 (once its mast on Teleberget is up, setStation; a cassette in the cruise's cars before): plays while the camera follows a vehicle (main.js: followChip). Like every sound in the game it
 // is synthesised (sound.js gives the audio context and the radio's bus): a little band plays made-up songs in the style
 // of the vehicle (dansband for tractors and trucks, synth covers for Kreppelby's cruising cars, coffee-table jazz on the bus and the train, disco on the plane),
 // through a filter that makes it sound like a car radio, with a station jingle between songs. radioNews(text) breaks in
@@ -10,15 +10,16 @@
 // however it is played): only the public domain, or invented songs.
 import { audio, radioLevel, duckAmb } from './sound.js'
 
-// the station: Radio Tjusterby, or Radio Gupi from its mast on Teleberget once that is built (setStation): its own name,
-// slogan and jingle, and the newsreader says the slogan
+// There is no radio station until Radio Gupi's mast on Teleberget is built (p_gupi): until then a followed vehicle is
+// silent (main.js followChip), and the night cruise plays on the old cars' cassette decks (tape: no jingle, no news).
+// Radio Gupi has its own name, slogan (in English, always) and jingle, and the newsreader says the slogan
 const STATIONS = {
-  tjusterby: { name: 'Radio Tjusterby 98,7', say: 'Radio Tjusterby 98 komma 7' },
-  gupi: { name: 'Radio Gupi 104,2', slogan: 'din gupi-dealer', say: 'Radio Gupi, din gupi-dealer' },
+  tape: { name: 'Kassettbandspelaren', icon: '📼', tape: true },
+  gupi: { name: 'Radio Gupi 104,2', icon: '📻', slogan: 'your gupi dealer', say: 'Radio Gupi, your gupi dealer' },
 }
-let station = STATIONS.tjusterby
-export const stationName = () => station.name + (station.slogan ? ` · ${station.slogan}` : '')
-export function setStation(gupi) { station = gupi ? STATIONS.gupi : STATIONS.tjusterby }
+let station = STATIONS.tape
+export const stationName = () => `${station.icon} ${station.name}` + (station.slogan ? ` · ${station.slogan}` : '')
+export function setStation(gupi) { station = gupi ? STATIONS.gupi : STATIONS.tape }
 const STYLE_OF = { traktor: 'dans', bonde: 'dans', lastbil: 'dans', dumper: 'dans', buss: 'lugn', tag: 'lugn', gods: 'lugn', lovisaGods: 'lugn', sopbil: 'dans', flyg: 'disco', cruise: 'cruise', ville: 'dans' }
 const SONGS = {
   dans: ['Grusvägens ros', 'Dumpern och jag', 'Diesel i blodet', 'Kärlek vid Kullo', 'Måndag i Box', 'Höbalsvalsen', 'Tankbil till Sköldvik', 'Gropig väg till Hax', 'Raggarvals på Jackarbyvägen', 'Fenor i natt'],
@@ -213,6 +214,8 @@ export function radioPoor(poor) {
   if (R.song && !R.reading) onNow?.({ title: R.song.title, artist: R.song.artist, poor: R.poor })
 }
 function jingle(A, out, t) {
+  // (a cassette: only the hiss between songs)
+  if (station.tape) return 1.2
   // Radio Gupi's call sign: "Gu-pi", two notes down and up on a square lead, then a chord
   if (station === STATIONS.gupi) {
     voice(A, out, t, hz(76), { type: 'square', a: .01, d: .22, vol: .045, lp: 2400 }); voice(A, out, t + .26, hz(83), { type: 'square', a: .01, d: .34, vol: .045, lp: 2400 })
@@ -279,7 +282,7 @@ function endNews() {
 // text: a headline (plain text). Returns false if the radio is off or already reading.
 export function radioNews(text) {
   const A = audio()
-  if (!R?.nodes || !A || R.reading) return false
+  if (!R?.nodes || !A || R.reading || station.tape) return false
   R.reading = true
   const ctx = A.ctx, t = ctx.currentTime
   R.nodes.music.gain.setTargetAtTime(.12, t, .3)

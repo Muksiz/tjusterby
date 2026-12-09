@@ -607,10 +607,10 @@ function benkku() {
 
 // Radio Gupi on Teleberget (p_gupi): a lattice mast, three legs painted red and white in bands, tapering to the top,
 // with dishes on its sides, an aviation light at the top and half way up (lit at night, MAT.red), and the station's
-// hut at its foot with its sign: "Radio Gupi, din gupi-dealer"
+// hut at its foot with the station's name on it (the slogan, "your gupi dealer", is for the paper and the radio)
 const GUPI_H = 30
 function gupiMast() {
-  const g = new THREE.Group(), parts = [], RED = 0xd23b2c, WHITE = 0xf1efe8, STEEL = 0x8c9196
+  const g = new THREE.Group(), mast = new THREE.Group(), parts = [], hut = [], RED = 0xd23b2c, WHITE = 0xf1efe8, STEEL = 0x8c9196
   // a bar of thickness t from p to q
   const bar = (p, q, t, color) => {
     const d = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]), len = d.length()
@@ -635,15 +635,16 @@ function gupiMast() {
     const r = lerp(2.6, .7, y / GUPI_H) + .4, dish = new THREE.CylinderGeometry(1.1, .8, .35, 16).rotateZ(Math.PI / 2)
     dish.rotateY(-a); dish.translate(Math.cos(a) * r, y, Math.sin(a) * r); parts.push(part(dish, 0xe9e7e0))
   }
-  parts.push(part(box(7, .6, 7), 0xa9a69c, { y: 0 }))
+  hut.push(part(box(7, .6, 7), 0xa9a69c, { y: 0 }))
   // the hut: white, a flat roof, a door, a sign on the roof edge
-  parts.push(part(box(7.6, 3, 4), 0xf3f1ea, { x: 7, z: 2.5 }), part(box(8, .3, 4.4), 0x4d5357, { x: 7, y: 3, z: 2.5 }), part(box(1.2, 2.1, .1), 0x2f6fb3, { x: 5.2, y: 0, z: 4.55 }))
-  const m = mesh(merge(parts)); g.add(m)
-  const sign = signMesh('RADIO GUPI · din gupi-dealer', 7.8, .9, { w: 832, h: 96, bg: '#d23b2c', fg: '#fff', font: '800 44px Rubik, sans-serif', double: true })
+  hut.push(part(box(7.6, 3, 4), 0xf3f1ea, { x: 7, z: 2.5 }), part(box(8, .3, 4.4), 0x4d5357, { x: 7, y: 3, z: 2.5 }), part(box(1.2, 2.1, .1), 0x2f6fb3, { x: 5.2, y: 0, z: 4.55 }))
+  mast.add(mesh(merge(parts))); g.add(mesh(merge(hut)), mast)
+  const sign = signMesh('RADIO GUPI', 5.2, 1, { w: 512, h: 98, bg: '#d23b2c', fg: '#fff', font: '800 60px Rubik, sans-serif', double: true })
   sign.position.set(7, 3.75, 4.75); g.add(sign)
   // the aviation lights
-  for (const y of [GUPI_H + 6.2, GUPI_H / 2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.7, .7, .7), MAT.red); l.position.set(0, y, 0); g.add(l) }
-  return g
+  for (const y of [GUPI_H + 6.2, GUPI_H / 2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.7, .7, .7), MAT.red); l.position.set(0, y, 0); mast.add(l) }
+  // mast: hidden while it is on its way (bought after Hammars sank: game.js GUPI_LATE)
+  return { group: g, mast }
 }
 
 // Strömsbergs kraftverk by Borgå å in Saxby: a red-brick power station, always there; the fish ladder (p_strom)
@@ -937,7 +938,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
   const biltemaObj = at(biltema(), ...SITES.biltema); biltemaObj.visible = false
   const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
-  const gupiObj = at(gupiMast(), ...SITES.tele, 2.3); gupiObj.visible = false
+  const gupi = gupiMast(), gupiObj = at(gupi.group, ...SITES.tele, 2.3); gupiObj.visible = false
   const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
   const salmon = emit.add({ x: 491, y: .2, z: -10, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })
@@ -1211,7 +1212,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       plant.set(S.strom)
       biltemaObj.visible = !!S.biltema
       benkkuObj.visible = !!S.benkku; statue.set(S.benkku === 'down', false)
-      gupiObj.visible = !!S.gupi
+      gupiObj.visible = !!S.gupi; gupi.mast.visible = S.gupi === 'mast'
       salmon.on = !!S.lax && !S.damm
       damm.visible = !!S.damm
       schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
