@@ -70,8 +70,13 @@ Three layers, with data flowing one way:
      on the lot east of the depot (`DEPOT_LOT`, `depotAt` and `DEPOT_A` in land.js; drawn in sites.js `depot()`, with its own
      pad): in from the Sköldvik road up the rear aisle and forward into the bay, out by the front aisle (`routes.lastbil` and
      `lastbilHem` are lists, a path per bay; `shuttle` takes lists, and `park` is how long each stands at home).
+     Every other tanker (the first bought among them) delivers to the Snigel petrol station instead of leaving the board on
+     the E18: by r0, r1, the Kungsporten roundabout, r6 and r23 to the apron beside the forecourt (`SNIGEL_TANK`, `snigelAt` in
+     land.js), where it unloads with its hose out (`userData.hose`; the back path's `unload`) and makes a three-point turn
+     onto its way home; one at a time (`zone` to `zoneEnd`: the next waits on r6).
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
-     drives out loaded, loops round at the end (`turn`), tips (`TIP`) and drives home empty to load up (`LOADING`). It slows on
+     drives out loaded, turns round at the end (`turn`: a three-point turn, `threePoint`, where there is room for one, else a
+     swing round), tips (`TIP`) and drives home empty to load up (`LOADING`). It slows on
      bends and keeps `GAP` behind the truck in front, and a route change mid-trip (`reroute`) turns it back to where the new
      path branches off (`prefix`): every path in `roam` starts at home.
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
@@ -220,6 +225,13 @@ or round a curve at a junction, anticlockwise round a roundabout, round in a loo
 (`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
 lorries likewise leave and rejoin the board on the E18, to the north-east.
+Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
+post at each way in, `STOP_LINE` from the middle, and a two-phase cycle (the through road, then the other). The cars stop at red
+in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).
+Nothing drives through anything: the player's vehicles on the road are `movers` each frame, the cars stop behind them as
+behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
+slow; one held for good reason (`legit`: a red light, the blockade, Snigel taken, or behind one that is) is waited for, any
+other wait gives up after `PATIENT` seconds and drives on through.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site

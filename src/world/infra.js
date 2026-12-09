@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { BOARD, rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
-import { SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt } from './land.js'
+import { SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt } from './land.js'
 
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
 function samplesOf(line, yAt) {
@@ -611,11 +611,49 @@ export function buildRoads(L, scene) {
   const bays = Array.from({ length: D.bays }, (_, i) => D.z0 - i * D.w)
   const fromBay = bz => ['lot', lot([[bx, bz], [D.front, bz], [D.front, D.south], [D.out, D.south], [D.out, D.slab[3] + 2]]), null, 0]
   const toBay = bz => ['lot', lot([[D.rear, D.slab[3] + 2], [D.rear, bz], [bx, bz]]), null, 0]
+  // every other tanker (the first one bought among them) delivers to the Snigel petrol station: by the old Helsinki
+  // road (r0) and Kungsvägen (r1) round the Kungsporten roundabout onto Mäntsälävägen (r6) and in by r23 to the apron
+  // beside the forecourt (SNIGEL_TANK), where it unloads and turns round (vehicles.js shuttle: unload; one at a time,
+  // zone to zoneEnd), and home the same way. The rest take the E18 off the board to the north-east and come back on it
+  const snigel = (() => {
+    const rb = L.roundabouts.find(q => q.arms.includes('r1') && q.arms.includes('r6')), r0r2 = meet(out.r0, out.r2), r6r23 = meet(out.r6, out.r23)
+    if (!rb || !out.r23) return null
+    const r1Ring = toRing(rb, 'r1').at(-1), r6Ring = toRing(rb, 'r6').at(-1), r23End = out.r23.at(-1)
+    // round the ring from road a's end to road b's, anticlockwise seen from above (the angle falls), as the cars go
+    const [cx, cz] = rb.at, rl = (rb.ro + rb.ri) / 2, ang = p => Math.atan2(p[1] - cz, p[0] - cx), ry = rb.y ?? L.height(cx, cz)
+    const ring = (a, b) => {
+      const aIn = ang(a), aOut = ang(b)
+      let span = (aIn - aOut) % (Math.PI * 2); if (span < 0) span += Math.PI * 2; if (span < .5) span += Math.PI * 2
+      const n = Math.ceil(span * 3), arc = Array.from({ length: n + 1 }, (_, i) => { const t = aIn - .3 - (span - .6) * i / n; return [cx + Math.cos(t) * rl, cz + Math.sin(t) * rl] })
+      return ['ring', { pts: sampleCurve([a, ...arc, b], 1).map(p => Object.assign(p, { y: ry })) }, null, 0]
+    }
+    // on the forecourt and the apron (a smooth line through local points): on the forecourt's top, or the apron's
+    const [sx, sz] = SITES.snigel, y0 = L.height(sx, sz) + .27
+    const yard = lps => ['lot', { pts: sampleCurve(lps.map(([x, z]) => snigelAt(x, z)), 1).map(p => {
+      const [lx, lz] = [p[0] - sx, p[1] - sz], c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace), u = lx * c - lz * s, w = lx * s + lz * c
+      return Object.assign(p, { y: Math.abs(u) < 14 && Math.abs(w) < 12 ? y0 : L.height(p[0], p[1]) + .27 })
+    }) }, null, 0]
+    const T = SNIGEL_TANK, endL = (() => { const [x, z] = r23End, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace); return [(x - sx) * c - (z - sz) * s, (x - sx) * s + (z - sz) * c] })()
+    const inn = yard([endL, [endL[0] - 4, endL[1] - 1], [-8, 10.2], [-13, 9.6], [-16.2, 7.2], [T.park[0], 3.5], T.park])
+    const outt = yard([T.out, [T.out[0], 7.8], [-9, 10.6], [-4.5, 11.4], [endL[0] - 2.5, endL[1] - .5], endL])
+    const there = bz => {
+      const P = route([fromBay(bz), ['r2', lotOut, r0r2, 1.3], ['r0', r0r2, r1Jn, 1.3], ['r1', r1Jn, r1Ring, 1.3], ring(r1Ring, r6Ring), ['r6', r6Ring, r6r23, 1.3], ['r23', r6r23, r23End, 1.3], inn])
+      P.zone = P.s[P.ids.indexOf('r23')] - 6
+      return P
+    }
+    const back = bz => {
+      const B = route([outt, ['r23', r23End, r6r23, 1.3], ['r6', r6r23, r6Ring, 1.3], ring(r6Ring, r1Ring), ['r1', r1Ring, r1Jn, 1.3], ['r0', r1Jn, r0r2, 1.3], ['r2', r0r2, lotIn, 1.3], toBay(bz)])
+      B.zoneEnd = B.s[B.ids.lastIndexOf('r23')] + 4; B.unload = 10
+      return B
+    }
+    return { there, back }
+  })()
   if (R.ramp1 && R.ramp3) {
-    routes.lastbil = bays.map(bz => route([fromBay(bz), ['r2', lotOut, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, ne, 4, RAMP_END]]))
-    routes.lastbilHem = bays.map(bz => Object.assign(route([['e18', ne, R.ramp3.B, 4, null, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, lotIn, 1.3], toBay(bz)]), { e18: true, edgeIn: true }))
-  } else routes.lastbil = bays.map(bz => route([fromBay(bz), ['r2', lotOut, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), ne, 4]]))
-  for (const P of routes.lastbil) Object.assign(P, { e18: true, edgeOut: true })
+    const far = bz => Object.assign(route([fromBay(bz), ['r2', lotOut, R.ramp1.A, 1.3], ['ramp1', null, null, 0], ['e18', R.ramp1.B, ne, 4, RAMP_END]]), { e18: true, edgeOut: true })
+    const farHem = bz => Object.assign(route([['e18', ne, R.ramp3.B, 4, null, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, lotIn, 1.3], toBay(bz)]), { e18: true, edgeIn: true })
+    routes.lastbil = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.there(bz) : far(bz))
+    routes.lastbilHem = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.back(bz) : farHem(bz))
+  } else routes.lastbil = bays.map(bz => Object.assign(route([fromBay(bz), ['r2', lotOut, meet(out.r2, out.e18), 1.3], ['e18', meet(out.r2, out.e18), ne, 4]]), { e18: true, edgeOut: true }))
   routes.buss = route([['r1', SITES.busA, r1Jn, 1.3], ['r0', r1Jn, SITES.busB, 1.3]])
   // Ville's taxi to Gupittaa (vehicles.ville): from Tjusterby by the old road (r0) to the Sköldvik road, on the E18 at Kullo
   // by ramp4 and off the board to the west; home off it by ramp2, the same way back

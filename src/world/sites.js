@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS } from './kit.js'
-import { DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt } from './land.js'
+import { DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt } from './land.js'
 import { planeGeo, MODELS } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
@@ -510,7 +510,8 @@ function biltema() {
 }
 
 // the Snigel petrol station by the E18 (always there): a forecourt with a canopy over two pump islands, a shop at the
-// back and a tall price sign towards the motorway. Its logo is a yellow snail shell with a red rim (snigelLogo)
+// back and a tall price sign towards the motorway; beside it the apron where the tankers deliver (SNIGEL_TANK): the
+// underground tanks' lids at its edge and their vent pipes. Its logo is a yellow snail shell with a red rim (snigelLogo)
 function snigelLogo(w = 256, h = 256, word = true) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h
   const g = cv.getContext('2d')
@@ -533,10 +534,16 @@ function snigelLogo(w = 256, h = 256, word = true) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
 }
-function snigel() {
+function snigel(L) {
   const g = new THREE.Group()
-  const Y = 0xffd21f, R = 0xe1251b
+  const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK
   g.add(mesh(merge([
+    // the tankers' apron (on the ground, up to the forecourt's edge), the lids of the tanks in a yellow box, and the
+    // vent pipes at the back
+    drape(L, T.apron, 0x8a8c8b, .5, .25, [snigelAt, SITES.snigel]),
+    part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] - .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }), part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] + .75, y: .25, z: (T.lids[0][1] + T.lids[1][1]) / 2 }),
+    ...T.lids.map(([x, z]) => part(cyl(.42, .42, .08, 14), 0x3b3d3e, { x, y: .25, z })),
+    ...[-.5, .5].flatMap(dz => [part(cyl(.09, .09, 4.4, 8), 0x9aa0a3, { x: T.apron[0] + 1, z: T.apron[2] + 1.5 + dz }), part(cyl(.16, .16, .3, 8), 0x5d6468, { x: T.apron[0] + 1, y: 4.4, z: T.apron[2] + 1.5 + dz })]),
     // the forecourt, and the shop at its back (local -z)
     part(box(28, .25, 24), 0x8d8f8e),
     part(box(14, 4.2, 6), 0xf4f2ec, { z: -8.5 }), part(box(14.4, .7, 6.4), R, { y: 4.2, z: -8.5 }), part(box(14.1, .15, 6.1), 0x7c7f80, { y: 4.85, z: -8.5 }),
@@ -546,8 +553,8 @@ function snigel() {
     part(box(17, .7, 11), 0xf4f4f0, { y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { y: 5.5, z: 3 }),
     ...[-3.2, 3.2].flatMap(x => [part(box(1.3, .3, 6.4), 0xb9b6ad, { x, z: 3 }),
       ...[1.3, 4.7].map(z => part(box(.9, 1.8, .6), R, { x, y: .3, z })), ...[1.3, 4.7].map(z => part(box(.92, .5, .62), Y, { x, y: 1.6, z }))]),
-    // the price sign towards the E18 (local -x, -z corner)
-    part(box(.7, 10, .7), 0x7c7f80, { x: -12, z: -10 }),
+    // the price sign towards the E18 (local -x, -z corner, behind the shop: clear of where the tankers turn)
+    part(box(.7, 10, .7), 0x7c7f80, { x: -13, z: -13.5 }),
   ])))
   const logo = snigelLogo()
   // the logo on the canopy's front and back, on the shop, and at the top of the price sign
@@ -558,9 +565,9 @@ function snigel() {
   const word = signMesh('SNIGEL', 6, 1.1, { w: 384, h: 72, bg: '#ffd21f', fg: '#e1251b', font: '900 56px Rubik, sans-serif' })
   word.position.set(0, 3.7, -5.4); g.add(word)
   const top = new THREE.Mesh(twoSided(4.4, 4.4), new THREE.MeshStandardMaterial({ map: logo, roughness: .5 }))
-  top.position.set(-12, 12.3, -10); top.rotation.y = -Math.PI / 4; g.add(top)
+  top.position.set(-13, 12.3, -13.5); top.rotation.y = -Math.PI / 4; g.add(top)
   const prices = signMesh('95 E10   2,19\nDIESEL   1,99\nKORV   3,50', 4.4, 3, { w: 256, h: 176, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
-  prices.position.set(-12, 8.4, -10); prices.rotation.y = -Math.PI / 4; g.add(prices)
+  prices.position.set(-13, 8.4, -13.5); prices.rotation.y = -Math.PI / 4; g.add(prices)
   return g
 }
 
@@ -845,7 +852,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
   const biltemaObj = at(biltema(), ...SITES.biltema); biltemaObj.visible = false
   const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
-  const snigelObj = at(snigel(), ...SITES.snigel, SITES.snigelFace)
+  const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
   const salmon = emit.add({ x: 491, y: .2, z: -10, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })
   // Googol's dam across Borgå å (p_damm), and Saxby protesting beside it

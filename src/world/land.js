@@ -53,6 +53,16 @@ export const depotAt = (lx, lz) => {
   const [x, z] = SITES.depot, c = Math.cos(DEPOT_A), s = Math.sin(DEPOT_A)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
+// the Snigel petrol station (sites.js snigel(), turned snigelFace; snigelAt gives the world point), in its own frame: the
+// shop at the back (-z), the canopy in the middle, r23 coming in at the front (+z). The tankers that deliver there
+// (infra.js routes.lastbil) come in off r23 across the front and down the apron on its -x side to park at `park`, facing
+// -z, beside the tank lids (`lids`); after unloading they make a three-point turn to `out`, facing +z, and leave the way
+// they came. apron: the asphalt beside the forecourt [x0, x1, z0, z1]
+export const SNIGEL_TANK = { park: [-17, 0], out: [-11, 5], lids: [[-13.6, 1], [-13.6, 2.3]], apron: [-23, -13.8, -11, 12.5] }
+export const snigelAt = (lx, lz) => {
+  const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
+  return [x + lx * c + lz * s, z - lx * s + lz * c]
+}
 // Box Schakt's yard (sites.js schakt(), turned SCHAKT_A; schaktAt gives the world point), in its own frame: r0 runs along
 // z = 34. slab: the gravel [x0, x1, z0, z1]. The dump trucks' home is the loading spot (home), where the loader (at
 // `loader`, digging from the heap at `heap`) fills each one; they come in and out by the gate (x = gate) and queue
@@ -91,6 +101,7 @@ export const fromRunway = (u, v) => {
 //   plaque: [title, subtitle] on the frame's brass plaque; id: 'main' or 'lovisa'
 //   roundabouts: { at: [x, z], ro, ri, arms } drawn over a junction (infra.js); arms: the roads that meet there,
 //     the cars on them go round it one way (right-hand traffic: anticlockwise seen from above)
+//   lights: [[through road, other road]]: traffic lights at the junction where the two meet (lights.js)
 export const MAIN = {
   id: 'main', WATER, FARM, RIVER_DEFS, E18, ROADS, RAIL, SOUNDS, SIGNS, LABELS,
   oneRoad: [['r1', 'r10'], ['r1', 'r9'], ['r19', 'r20'], ['r21', 'r22']],
@@ -112,6 +123,10 @@ export const MAIN = {
   onLand: ['r16', 'r17', 'r18'],
   // Kungsporten: Kungsvägen, Västra Mannerheimleden, Mäntsälävägen and the way in to the car park
   roundabouts: [{ at: [480, 122], ro: 9.5, ri: 4.4, arms: ['r1', 'r9', 'r6', 'r14'] }],
+  // traffic lights (lights.js) at the big junctions, each [the road through it, the other road]: the old Helsinki road
+  // where Kungsvägen (r1), the Sköldvik road (r2), Västra Mannerheimleden (r9), r7 and r3 meet it, and Kungsvägen where
+  // r10 leaves it
+  lights: [['r0', 'r1'], ['r0', 'r2'], ['r0', 'r9'], ['r0', 'r7'], ['r0', 'r3'], ['r1', 'r10']],
   pads: [
     // the Kullo interchange, flat all round so the ramps meet the Sköldvik road on level ground (before the depot's
     // pad, which wins where they overlap)
