@@ -15,8 +15,6 @@ export const SITES = {
   station: [282, 246], depot: [212, 455],
   // Box Schakt: the excavators' yard and gravel pit in Box, by the E18 towards Helsingfors
   schakt: [-44, 470],
-  // where Box Schakt's dump trucks turn round: the old Helsingfors road by Tjusterby C (a point on r0, not a pad)
-  dumpSite: [331, 265],
   // Strömsbergs kraftverk in Saxby, on the east bank of Borgå å: the fish ladder (p_strom)
   strom: [512, -16], rink: [262, 182], party: [268, 214], swim: [684, 128],
   busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
@@ -73,11 +71,12 @@ export const depotAt = (lx, lz) => {
 // (infra.js routes.lastbil) come in off r23 along the front (lane `inZ`) and down beside the forecourt to park at `park`,
 // facing -z, beside the tank lids (`lids`); after unloading they drive on forward round a wide loop on the lot to the west
 // (`round`: its middle and radius, away from the lids; the trailer follows the tractor round it), back along the front
-// (lane `outZ`) and out the way they came. lot: the one lot round the forecourt, west of it and along its front
+// (lane `outZ`) and out the way they came. One at a time: the next drives in and waits on the front's far lane at x `wait`
+// (off the roundabout) until the one before has unloaded and come back past it. lot: the one lot round the forecourt, west of it and along its front
 // (short of the off-ramp from Borgå, ramp7, along its -z side) [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET) park along the
 // lot's west edge
 export const SNIGEL_TANK = {
-  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17, outZ: 14,
+  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17.5, outZ: 13.5, wait: -4,
   lot: [-50, 14, -11.5, 20],
 }
 // The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side (a map's `stops`:
@@ -123,11 +122,16 @@ export const schaktAt = (lx, lz) => {
 // road to HAUL_SHORT short of the site, for each project with one. A dirt road is laid along each once its project is
 // bought (infra.haulRoads); the forest keeps clear of them from the start (L.haulD)
 export const HAUL_SHORT = 14
-const AIR_OFF = [176, 87], DC_OFF = [368, 139]
+// (Östbanan, Tjusterby C and the double track: off the old Helsinki road up to the railway works by Tjusterby C)
+const AIR_OFF = [176, 87], DC_OFF = [368, 139], RAIL_OFF = [300, 282], RAIL_AT = [282, 246]
 export const HAULS = {
   p_air1: [AIR_OFF, [AIR.x, AIR.y]], p_air2: [AIR_OFF, [AIR.x, AIR.y]], p_air3: [AIR_OFF, [AIR.x, AIR.y - 58]], p_air4: [AIR_OFF, [AIR.x + 58, AIR.y - 64]],
   p_kylning: [DC_OFF, DC_SPOTS[0]],
+  p_ostbanan: [RAIL_OFF, RAIL_AT], p_station: [RAIL_OFF, RAIL_AT], p_dubbel: [RAIL_OFF, RAIL_AT],
 }
+// how many dump trucks a building site has room for at once, where not two (one being loaded, one waiting its turn on
+// the track: infra.js jobWay); the rest drive their usual trips meanwhile
+export const HAUL_ROOM = { p_kylning: 1 }
 // Where the dump trucks tip when they drive out without a building site to go to (infra.js routes.dumpers): from a point
 // on the road along a dirt spur to its end, where they turn round and tip onto the pile TIP_PILE further on (sites.js
 // tipPiles: brown earth, grey gravel while a väglag's order is being driven)
@@ -195,19 +199,22 @@ const barA = Math.atan2(SITES.barFace[0] - SITES.bar[0], SITES.barFace[1] - SITE
 // where it backs out to, `out` on to where it drives off; T: [shortest, longest] stay; trim: how far short of the road's
 // end the way leaves the road. rowPlan: a row of bays beside an aisle along x (in at aisle - 1.25, out at aisle + 1.45),
 // a car noses into the bay at bx (facing -z if nose is 1), backs out to the west and drives back east
-export const rowPlan = ({ edge, aisle, row, nose, bx }) => ({
-  inn: [[edge - 2, aisle - 1.25, -1, 0], [bx + 4.2, aisle - 1.25, -1, 0], [bx, row - nose * .2, 0, -nose]],
-  back: [[bx - 3.6, aisle + 1.45, 1, 0]],
+export const rowPlan = ({ edge, aisle, row, nose, bx, west = -Infinity }) => ({
+  // (a bay by the way in turns straight in; one by the far end backs out short of the lot's edge, west)
+  inn: [[edge - 2, aisle - 1.25, -1, 0], ...bx + 4.2 < edge - 4 ? [[bx + 4.2, aisle - 1.25, -1, 0]] : [], [bx, row - nose * .2, 0, -nose]],
+  back: [[Math.max(bx - 3.6, west), aisle + 1.45, 1, 0]],
   out: [[edge - 2, aisle + 1.45, 1, 0]],
 })
 // Kungsporten's car park (towns.js draws it, in the site's frame: SITES.kungsporten turned kungsA): two rows of bays,
 // [row centre, bays, which way a car nosed in faces], BAY wide and DEEP from x X0, the aisle between them (aisle: its
-// middle) where the way in (r14) comes in. The back row's `free` bays are left empty for the road cars that come in
-// to park (traffic.js; bays whose way out clears the lamp posts and the lot's end)
+// middle) where the way in (r14) comes in. The `free` bays are left empty for the road cars that come in to park
+// (traffic.js, each given the one with fewest bound for it as it sets off there): the back row's k, the front row's as
+// 100 + k (driven like the meetups'), every bay but the meet bays (the lamp posts stand along the front row's outer
+// edge, out of the way). WEST: how far west a car backing out may go (the paving runs to X0 - 3)
 export const KUNGS_LOT = {
-  BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [3, 5, 6, 9, 10], aisle: 5.65, edge: 17, road: 'r14', T: [15, 40],
+  BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 100, 101, 104, 105, 108, 109], aisle: 5.65, edge: 17, WEST: -21.5, road: 'r14', T: [15, 40],
   at: (lx, lz) => along(SITES.kungsporten, SITES.kungsA, lx, lz),
-  plan: k => rowPlan({ edge: 17, aisle: 5.65, row: -.1, nose: 1, bx: -20 + (k + .5) * 2.7 }),
+  plan: k => k >= 100 ? KUNGS_MEET.plan(k - 100) : rowPlan({ edge: 17, aisle: 5.65, row: -.1, nose: 1, bx: -20 + (k + .5) * 2.7, west: -21.5 }),
   // the front row's bays kept for the raggare's meetups (KUNGS_MEET; their way in and out clears the lamp posts)
   meet: [2, 3, 6, 7, 10],
 }
@@ -217,7 +224,7 @@ export const KUNGS_MEET = {
   road: 'r14', at: KUNGS_LOT.at, bays: KUNGS_LOT.meet,
   plan: k => {
     const bx = KUNGS_LOT.X0 + (k + .5) * KUNGS_LOT.BAY, a = KUNGS_LOT.aisle, row = KUNGS_LOT.rows[1][0]
-    return { inn: [[15, a - 1.25, -1, 0], [bx + 4.2, a - 1.25, -1, 0], [bx, row + .2, 0, 1]], back: [[bx - 3.6, a + 1.45, 1, 0]], out: [[15, a + 1.45, 1, 0]] }
+    return { inn: [[15, a - 1.25, -1, 0], [bx + 4.2, a - 1.25, -1, 0], [bx, row + .2, 0, 1]], back: [[Math.max(bx - 3.6, KUNGS_LOT.WEST), a + 1.45, 1, 0]], out: [[15, a + 1.45, 1, 0]] }
   },
 }
 // The raggare's meetups at Snigel: side by side along the lot's west edge (SNIGEL_TANK.lot), nosed in to the west, in
@@ -230,7 +237,7 @@ export const SNIGEL_MEET = {
     return {
       inn: [[7.6, 7.35, -1, 0], [-7.6, 7.35, -1, 0], [-12, 10.5, -1, 0], [-38, 10.5, -1, 0], [-43, bz + 4.6, 0, -1], [-47.2, bz, -1, 0]],
       back: [[-43, bz - 3.2, 0, 1]],
-      out: [[-43, 10, 0, 1], [-38.5, 14, 1, 0], [4, 14, 1, 0]],
+      out: [[-43, 10, 0, 1], [-38.5, SNIGEL_TANK.outZ, 1, 0], [4, SNIGEL_TANK.outZ, 1, 0]],
     }
   },
 }
@@ -282,6 +289,9 @@ export const MAIN = {
   onLand: ['r16', 'r17', 'r18'],
   // a turning circle at the end of the Sköldvik road, by the refinery's gate
   turnarounds: [{ id: 'r2', r: 6 }],
+  // roads whose dead end is a workplace (the Sköldvik road: Kullo åkeri, the tip, Neste's gate): the road cars never drive
+  // down them to it to turn round (traffic.js), only the player's trucks; the workers' cars stand parked there (sites.js)
+  works: ['r2'],
   // Kungsporten: one roundabout for Kungsvägen (r1, from Tjusterby and Hindhår), Mäntsälävägen (r6), Västra
   // Mannerheimleden (r9, with the E18's ramps on it, short of the roundabout), the way in to Snigel (r23) and the way in
   // to Kungsporten's car park (r14, with Biltema's road, r13, off it)

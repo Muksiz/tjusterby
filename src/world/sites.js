@@ -6,7 +6,7 @@ import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { derbyCanvas } from './badges.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, NIGHT_MATS, lotMesh } from './kit.js'
 import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt, ROAD_UP } from './land.js'
-import { planeGeo, MODELS, BIG_SIZE } from './vehicles.js'
+import { planeGeo, MODELS, BIG_SIZE, carGeo, CAR_SIZE } from './vehicles.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
 
@@ -390,6 +390,26 @@ function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [dep
   return merge([part(geo, color), part(sg, 0xa9a69c)])
 }
 
+// the workers' cars, parked where they work (Kullo åkeri, Box Schakt, Neste's gate at Sköldvik): the road cars' model,
+// each at [lx, lz, ry] in a site's frame (toW, at: as drape's), on the ground there
+export const STAFF_COLORS = [0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a, 0xb8a27a]
+function staffCars(L, spots, [toW, at], seed) {
+  const r = rng(seed), y0 = L.height(...at)
+  return instanced(carGeo, MAT.vcShiny, spots.map(([lx, lz, ry], i) => {
+    const [x, z] = toW(lx, lz)
+    return { x: lx, y: Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity) - y0 + .2, z: lz, ry: ry + r.range(-.05, .05), s: CAR_SIZE, color: STAFF_COLORS[(seed * 5 + i * 3) % STAFF_COLORS.length] }
+  }))
+}
+// Neste's staff car park at Sköldvik, beside the end of the road by the refinery's gate (NESTE_STAFF: its middle), off
+// the road a little way, a row of cars nosed in away from it
+export const NESTE_STAFF = [236, 513]
+function nesteStaff(L) {
+  const [cx, cz] = NESTE_STAFF, fr = [(lx, lz) => [cx + lx, cz + lz], NESTE_STAFF], g = new THREE.Group()
+  g.add(mesh(merge([drape(L, [-11, 6, -6.2, 6.2], 0x55595b, .5, .14, fr)])))
+  g.add(staffCars(L, [-4.2, -1.4, 1.4, 4.2].map(z => [2.6, z, 0]), fr, 31))
+  g.position.set(cx, L.height(cx, cz), cz)
+  return g
+}
 function depot(L) {
   const g = new THREE.Group(), D = DEPOT_LOT, [x0, x1, z0, z1] = D.slab, ASPH = 0x55595b, LINE = 0xeeeeee
   const bx = (D.x[0] + D.x[1]) / 2, bl = D.x[1] - D.x[0]
@@ -419,6 +439,8 @@ function depot(L) {
   const sign = signMesh('KULLO ÅKERI', 12, 2, { w: 512, h: 80, bg: '#fff', fg: '#2f6fb3', font: '800 56px Rubik, sans-serif' })
   sign.position.set(0, 9.2, 7.65)
   g.add(sign)
+  // (the workers' cars, on the apron in front of the doors, along its far edge, nosed in towards the building)
+  g.add(staffCars(L, [-11.2, -8.6, -6, -3.4].map(x => [x, 16.6, Math.PI / 2]), [depotAt, SITES.depot], 11))
   return g
 }
 
@@ -474,6 +496,8 @@ function schakt(L) {
     part(box(x1 - Y.aisle - 2.5, .1, Y.w * Y.bays), 0x9c9a92, { x: (Y.aisle + 2 + x1 - .5) / 2, y: gy(Y.bayX, 4) + .1, z: Y.z0 + Y.w / 2 - Y.w * Y.bays / 2 }),
     ...[...bz.map(z => z + Y.w / 2), bz.at(-1) - Y.w / 2].map(z => part(box(x1 - Y.aisle - 3, .05, .25), 0xeeeeee, { x: (Y.aisle + 2.5 + x1 - .5) / 2, y: gy(Y.bayX, z) + .2, z })),
   ])))
+  // (the workers' cars, inside the fence between the hut and the gate, nosed in towards the fence)
+  g.add(staffCars(L, [[-6.2, 19.6, -Math.PI / 2], [-3.8, 19.6, -Math.PI / 2]], fr, 12))
   const sign = signMesh('BOX SCHAKT', 10, 1.7, { w: 512, h: 80, bg: '#f2b630', fg: '#2b2b2b', font: '800 54px Rubik, sans-serif', double: true })
   sign.position.set(-11, 4.6, 18.8)
   g.add(sign)
@@ -1099,6 +1123,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
 
   // one-off sites
   const depotObj = at(depot(L), ...SITES.depot, DEPOT_A); depotObj.visible = false
+  scene.add(nesteStaff(L))
   const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
   // both of Tolkis's pitches in one group, so they hover and pick as one place
   const footballObj = new THREE.Group(), pitches = SITES.football.map(([x, z], i) => {

@@ -4,7 +4,7 @@ import { AIR } from '../data.js'
 import { BOARD, rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
 import { createRoadLayer, samplesOf, extrude, runsOf, clear, bridges, trimToBoard, bridgeMaterial } from './roadmesh.js'
-import { BAY, SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_A, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, busStAt, HAULS, haulEnd, TIPS, tipEnd, ROAD_UP } from './land.js'
+import { BAY, SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_A, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, busStAt, HAULS, HAUL_ROOM, haulEnd, TIPS, tipEnd, ROAD_UP } from './land.js'
 
 function ballastTexture() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
@@ -92,12 +92,21 @@ export function buildRoads(L, scene) {
         if (k) P = P.slice(k)
       }
       const n = P.length
-      P.forEach((p, i) => {
+      const lanes = P.map((p, i) => {
         let v = typeof ln === 'function' ? ln(p) : ln
         if (from != null) v = lerp(from, v, smooth(0, 14, i))
         if (to != null) v = lerp(to, v, smooth(0, 14, n - 1 - i))
-        pts.push(p); lane.push(v); ids.push(id)
+        return v
       })
+      // (on the E18 the lane counts from its middle, out to a ramp's merge lane: laid out in it here, so a ramp's end
+      // joins it where it is, not by way of the middle, a jump back and forth the truck would loop round)
+      if (id === 'e18') P = P.map((p, i) => {
+        const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, v = lanes[i]
+        const q = [p[0] - (b[1] - a[1]) / l * v, p[1] + (b[0] - a[0]) / l * v]
+        if (p.y != null) q.y = p.y
+        return q
+      })
+      P.forEach((p, i) => { pts.push(p); lane.push(id === 'e18' ? 0 : lanes[i]); ids.push(id) })
     }
     // smooth lane changes at the joins, but not into or out of the E18: lanes there count from its middle, so
     // blending them with a ramp's would swing a truck across the carriageway
@@ -240,6 +249,8 @@ export function buildRoads(L, scene) {
   // road (r0) and Kungsvägen (r1) round the Kungsporten roundabout (kp) and in by r23 to the apron beside the
   // forecourt (SNIGEL_TANK), where it unloads and turns round (vehicles.js shuttle: unload; one at a time, zone to
   // zoneEnd), and home the same way. The rest take the E18 off the board to the north-east and come back on it
+  // how far along P its point nearest q is
+  const nearS = (P, q) => { let bi = 0, bd = 1e9; for (let i = 0; i < P.n; i++) { const d = Math.hypot(P.x[i] - q[0], P.z[i] - q[1]); if (d < bd) { bd = d; bi = i } } return P.s[bi] }
   const snigel = (() => {
     const r0r2 = meet(out.r0, out.r2)
     if (!kp || !out.r23) return null
@@ -261,16 +272,18 @@ export function buildRoads(L, scene) {
     // (in along the front's far lane and down beside the forecourt to the lids; out forward round the loop on the lot to
     // the west, SNIGEL_TANK.round, and back along the front's near lane)
     const { c: [cx, cz], r: rr } = T.round, arc = Array.from({ length: 17 }, (_, i) => [cx + Math.cos(-Math.PI * i / 16) * rr, cz + Math.sin(-Math.PI * i / 16) * rr])
-    const inn = yard([inL, [inL[0] + dL[0] / dn * 2.5, inL[1] + dL[1] / dn * 2.5 + .8], [11.6, 8], [9.4, 13.4], [4, T.inZ], [-8, T.inZ], [-13.6, 15.4], [-16.4, 11], [T.park[0], 5], T.park])
+    const inn = yard([inL, [inL[0] + dL[0] / dn * 2.5, inL[1] + dL[1] / dn * 2.5 + .8], [11.6, 8], [9.4, 13.4], [4, T.inZ], [T.wait, T.inZ], [-8, T.inZ], [-13.6, 15.4], [-16.4, 11], [T.park[0], 5], T.park])
     const outt = yard([T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + 2, 12], [cx - rr + 6.5, T.outZ], [4, T.outZ], [9.8, 12.6], [12.6, 6.6], [outL[0] + dL[0] / dn * 2.5, outL[1] + dL[1] / dn * 2.5 + .6], outL])
     const there = bz => {
       const P = route([fromBay(bz), ['r2', lotOut, r0r2, 1.3], ['r0', r0r2, r1Jn, 1.3], ['r1', r1Jn, r1Ring, 1.3], ...kp.to('r23'), ['r23', r23Ring, r23Off, 1.3], inn])
-      P.zone = P.s[P.ids.indexOf('r23')] - 6
+      // (the next waits in Snigel's lot, on the front's far lane, not out on the roundabout)
+      P.zone = nearS(P, snigelAt(T.wait, T.inZ))
       return P
     }
     const back = bz => {
       const B = route([outt, ['r23', r23Off, r23Ring, 1.3], ...kp.from('r23'), ['r1', r1Ring, r1Jn, 1.3], ['r0', r1Jn, r0r2, 1.3], ['r2', r0r2, lotIn, 1.3], toBay(bz)])
-      B.zoneEnd = B.s[B.ids.lastIndexOf('r23')] + 4; B.unload = 10
+      // (out of the way once back along the front past where the next waits)
+      B.zoneEnd = nearS(B, snigelAt(T.wait + 4, T.outZ)); B.unload = 10
       return B
     }
     return { there, back }
@@ -439,13 +452,16 @@ export function buildRoads(L, scene) {
   // and after a big project is bought, to its building site for a while (vehicles.dumpers.job)
   const toR1 = fromYard(r1Jn)
   // (to the airport by r10, to the data centre along r1; off the road along their haul tracks, HAULS in land.js)
-  const airAt = id => { const [off] = HAULS[id]; return route([...toR1, ['r1', r1Jn, r1r10, 1.3], ['r10', r1r10, off, 1.3], ['field', off, haulEnd(HAULS[id]), 0]]) }
-  const tjC = route(fromYard(SITES.dumpSite))
+  // (a job's path: P.job, and P.room, how many trucks the site has room for at once: HAUL_ROOM, else two where its
+  // track off the road is long enough for one to wait its turn on it, short of the one being loaded)
+  const jobWay = (id, pieces) => Object.assign(route(pieces), { job: true, room: HAUL_ROOM[id] ?? (Math.hypot(...[0, 1].map(i => haulEnd(HAULS[id])[i] - HAULS[id][0][i])) >= 45 ? 2 : 1) })
+  const haulWay = id => ['field', HAULS[id][0], haulEnd(HAULS[id]), 0]
+  const airAt = id => jobWay(id, [...toR1, ['r1', r1Jn, r1r10, 1.3], ['r10', r1r10, HAULS[id][0], 1.3], haulWay(id)])
+  const railWorks = jobWay('p_station', [...fromYard(HAULS.p_station[0]), haulWay('p_station')])
   routes.jobs = {
-    p_ostbanan: route(fromYard([358, 241])),
-    p_station: tjC, p_dubbel: tjC,
+    p_ostbanan: railWorks, p_station: railWorks, p_dubbel: railWorks,
     p_air1: airAt('p_air1'), p_air2: airAt('p_air2'), p_air3: airAt('p_air3'), p_air4: airAt('p_air4'),
-    p_kylning: route([...toR1, ['r1', r1Jn, HAULS.p_kylning[0], 1.3], ['field', HAULS.p_kylning[0], haulEnd(HAULS.p_kylning), 0]]),
+    p_kylning: jobWay('p_kylning', [...toR1, ['r1', r1Jn, HAULS.p_kylning[0], 1.3], haulWay('p_kylning')]),
   }
   // their haul tracks off the road ('field' pieces): a dirt road laid on the ground from where it leaves the road to the
   // site, with two ruts (shown from when its project is bought: haulRoads)
@@ -474,10 +490,27 @@ export function buildRoads(L, scene) {
       return m
     }
     g.add(band(-2.6, 2.6, .07, dirtMat), band(-1.35, -.8, .09, rutMat), band(.8, 1.35, .09, rutMat))
+    // (and at its end the dig: a patch of bare earth where the trucks turn round and are loaded, the excavator beside)
+    {
+      const [ex, ez] = pts.at(-1), R = 11, N = 28, pos = [ex, L.height(ex, ez) + .06, ez], idx = []
+      for (let k = 0; k <= N; k++) {
+        const a = k / N * Math.PI * 2, rr = R * (1 + .12 * Math.sin(a * 3 + 1.3)), x = ex + Math.cos(a) * rr, z = ez + Math.sin(a) * rr
+        pos.push(x, Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity) + .06, z)
+        if (k) idx.push(0, k + 1, k)
+      }
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals()
+      const m = new THREE.Mesh(geo, dirtMat); m.receiveShadow = true; g.add(m)
+    }
     g.visible = false; group.add(g)
     return g
   }
-  const hauls = Object.fromEntries(Object.entries(HAULS).map(([id, h]) => [id, dirtRoad(h[0], haulEnd(h))]))
+  // (one dirt road for the projects that share a track: shown once any of them is bought)
+  const haulG = new Map(), hauls = Object.fromEntries(Object.entries(HAULS).map(([id, h]) => {
+    const key = JSON.stringify(h)
+    if (!haulG.has(key)) haulG.set(key, dirtRoad(h[0], haulEnd(h)))
+    return [id, haulG.get(key)]
+  }))
   // the tip sites (TIPS): a dirt spur to a turning patch, and the pile beyond it, brown earth, or grey gravel while a
   // väglag's order is being driven (tips)
   const earthMat = new THREE.MeshStandardMaterial({ color: 0x7a6448, roughness: 1, flatShading: true })
@@ -529,7 +562,10 @@ export function buildRoads(L, scene) {
   const bilY = L.height(...SITES.biltema) + ROAD_UP
   routes.coffee = Array.from({ length: 10 }, (_, i) => {
     const bx = -12.6 + i * 3.2, onLot = [...track(bilIn, bilAt(bx, 15)), ...track(bilAt(bx, 15), bilAt(bx, 7)).slice(1)].map(p => Object.assign(p, { y: bilY }))
-    return Object.assign(route([...toR1, ['r1', r1Jn, kp.r1Ring, 1.3], ...kp.to('r14'), ['r14', kp.at('r14'), r14r13, 1.3], ['r13', r14r13, bilIn, 1.3], ['lot', { pts: onLot }, null, 0]]), { coffee: true, rest: true })
+    // (in forward along the lane in front of the bays and into its own; out it reverses round to the left, to backOut.via
+    // in the lane, and drives on forward from there onto its way out at backOut.s: roam's turn)
+    const R = route([...toR1, ['r1', r1Jn, kp.r1Ring, 1.3], ...kp.to('r14'), ['r14', kp.at('r14'), r14r13, 1.3], ['r13', r14r13, bilIn, 1.3], ['lot', { pts: onLot }, null, 0]])
+    return Object.assign(R, { coffee: true, rest: true, backOut: { via: bilAt(Math.max(bx - 2, -11), 17.2), s: R.len - 12.5 } })
   })
   // the gravel run to Hax: from the start of Mäntsälävägen (r6) up to the Hax road and along it into Hax
   const r6r12 = meet(out.r6, out.r12)
@@ -588,7 +624,7 @@ export function buildRoads(L, scene) {
     },
     // the haul tracks to the building sites of the projects bought (done: their ids)
     tips(grey) { for (const p of piles) p.traverse(m => { if (m.isMesh) m.material = grey ? gravelMat : earthMat }) },
-    haulRoads(done) { for (const [id, g] of Object.entries(hauls)) g.visible = done.includes(id) },
+    haulRoads(done) { for (const g of haulG.values()) g.visible = false; for (const [id, g] of Object.entries(hauls)) if (done.includes(id)) g.visible = true },
     meshesOf(id) { return layer.meshesOf(id) },
     showRoad(id, on) {
       layer.setVisible(id, on)

@@ -46,11 +46,16 @@ Three layers, with data flowing one way:
      `dock`: `legTo` legs, `dockStage`) and reverses from there under the loader; the next waits in the dock, the one after it at
      the turn-off. One truck is loaded at a time (`LOADING`), by the loader, the
      yard's first excavator, which swings a bucketful from the heap into its bed (`loader()`, `yard.update` driven by
-     `dumpers.loading()`). For `JOB_TIME` after a project with `haul` is bought every
-     trip goes to its building site instead (`infra.routes.jobs`, `dumpers.job`, from `api.project`); a 'field' piece
-     in `route` is a straight haul track off the roads, to the airport and the data centre (`HAULS` in land.js): once its
-     project is bought a dirt road lies along it (`infra.haulRoads`, from `worldState().done`), and the forest keeps clear of
-     the tracks from the start (`L.haulD`). No two trees stand closer than `TREE_GAP` (3) trunk to trunk (`spacing` in nature.js,
+     `dumpers.loading()`). For `JOB_TIME` after a project with `haul` is bought the trucks
+     go to its building site instead of their own tips (`infra.routes.jobs`, `dumpers.job`, from `api.project`), as many at a
+     time as it has room for (`P.room`: two where its track is long enough for one to wait its turn, else one, `HAUL_ROOM`;
+     the rest drive their usual trips meanwhile, `pick`): they set out empty (`v.empty`), the excavator there loads them
+     (`v.site`, `SITE_LOAD`), and they bring the earth home and tip it in the yard before loading up (`backHome`). A truck
+     on its way to the site when the job ends still goes. A 'field' piece in `route` is a straight haul track off the roads
+     (`HAULS` in land.js): to the airport, the data centre, and the railway works by Tjusterby C (Östbanan, Tjusterby C and
+     the double track). Once its project is bought a dirt road lies along it with a patch of bare earth at its end, the dig
+     (`infra.haulRoads`, from `worldState().done`; one road for the projects that share a track), and the forest keeps
+     clear of the tracks from the start (`L.haulD`). No two trees stand closer than `TREE_GAP` (3) trunk to trunk (`spacing` in nature.js,
      the Hindhår forest included). The first truck to set out for a new job tows Box Schakt's low-loader with an
      excavator on it (the kit in `roam`, `MODELS.lowboy`/`MODELS.digger`): at the site the trailer is dropped beside the way,
      turned to face home, on whichever side is clear, and the excavator drives off it to work; when `JOB_TIME` is up the next
@@ -69,19 +74,22 @@ Three layers, with data flowing one way:
      the E18: by r0, r1, the Kungsporten roundabout (`kp` in infra.js) and r23 to the apron beside the forecourt (`SNIGEL_TANK`, `snigelAt` in
      land.js), where it unloads with its hose out (`userData.hose`; the back path's `unload`) and drives on forward round a wide loop on
      the lot west of the forecourt (`SNIGEL_TANK.round`, clear of the tank lids) and back along the front onto its way home; one at a
-     time (`zone` to `zoneEnd`: the next waits on r6). Snigel's pad covers the forecourt, that lot and a strip along the front.
+     time (`zone` to `zoneEnd`: the next drives into Snigel and waits on the front's far lane, `SNIGEL_TANK.wait`, off the roundabout). Snigel's pad covers the forecourt, that lot and a strip along the front.
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
      drives out loaded, turns round at the end (`turn`: a three-point turn, `threePoint`, where there is room for one, else a
      swing round), tips (`TIP`; its hazard lights and the roof beacon flash while it turns round loaded and tips,
      `userData.hazard`, `addHazards`); one at a time at a tip: the next waits on the road before the spur's turn-off (`qOf`), its hazards on,
      until the one there is out of the spur, and queued ones go in turn (`tipBusy`, `v.tipQ`, `v.qAt`) and drives home empty to load up (`LOADING`). It slows on
      bends and keeps `GAP` behind the truck in front, and a route change mid-trip (`reroute`) turns it back to where the new
-     path branches off (`prefix`): every path in `roam` starts at home.
+     path branches off (`prefix`): every path in `roam` starts at home. A path without a way home of its own (`P.hem`) is
+     driven out and back, but a roundabout only one way round: back over a 'ring' piece a truck goes on round the same
+     way, the rest of the way round (`rbacks`, roam's `target`, `ringK` keeping its pace).
      Coffee (`dumpState`, `S.dumpT`): after `DUMP_SHIFT` s of work the drivers stop ('tired', no dumper income) and park in
      the yard's bays (`infra.routes.yard`, one path per bay; from there they go home to load up before they set off) until
      `p_biltema` is bought; with it they take `DUMP_BREAK` s at `SITES.biltema`: they drive there along Kungsvägen, round the
-     Kungsporten roundabout, out on the way in to its car park (r14) and down Biltema's own road (r13), and park in a bay (`infra.routes.coffee`, one path per bay,
-     `dumpers.mode`), and leave one at a time. Biltema's pad has a height of its own (`y`, as high as the E18's side of the
+     Kungsporten roundabout, out on the way in to its car park (r14) and down Biltema's own road (r13), and drive forward into a bay (`infra.routes.coffee`, one path per bay,
+     `dumpers.mode`), and leave one at a time, reversing round to the left into the lane in front of the bays and on
+     forward from there (`P.backOut`, roam's `turn`). Biltema's pad has a height of its own (`y`, as high as the E18's side of the
      car park) and no `lift`, so r13 meets the car park level. Biltema and r13 only show once it is bought; the store is
      then built like Kreppelby's towers (`updateBiltema` in sites.js: a crane, dust, the shed rising).
      Stopped dumpers still count towards `haul`.
@@ -231,7 +239,10 @@ surface, easing back to the natural ground over `ROAD_EASE`, and infra.js tucks 
 concrete skirt where the road stands higher). By a bridge's ramps (`byBridge`) the ground stays as it was. The big stores'
 pads (Biltema, Kungsporten, Snigel, Kullo åkeri, the bar in Hammars) have a `rect` and lie flat over all of it; a road ending
 on one ends at the pad's height plus `ROAD_UP`, as high as the car park's top (Kungsporten's way in meets its edge).
-`MAIN.turnarounds` puts a turning circle at a road's dead end (the Sköldvik road, by the refinery).
+`MAIN.turnarounds` puts a turning circle at a road's dead end (the Sköldvik road, by the refinery). `MAIN.works` lists
+roads whose dead end is a workplace (the Sköldvik road: Kullo åkeri, the tip, Neste's gate): the road cars never drive down
+them to turn round (traffic.js `toWork`); the workers' cars stand parked there instead (`staffCars` in sites.js: on Kullo
+åkeri's apron, in Box Schakt's yard by the hut, and Neste's staff car park by the gate, `NESTE_STAFF`).
 The lip also runs round the junctions' rounded corners (`net.mouths`) and the roundabouts' rings, but not along an edge
 that is open (a mouth, a merge lane's inner edge: the edge lines' breaks).
 Ramps (`interchange` in roadnet.js; `MAIN.interchange` is a list): Kullo's (`KULLO_RAMPS`) and Kungsporten's
@@ -313,8 +324,10 @@ Background traffic: `net.graph` is the network as the cars see it (nodes where r
 that are 'edge', off the board, or 'dead'). `traffic.js` gives each car a tour of its own through it, in its lane (straight on
 or round a curve at a junction, anticlockwise round a roundabout, round in a loop at a dead end; at a dead end into a car park, the
 map's `parks` in land.js, it noses into one of the bays left `free` for it (`plan(bay)`: its legs in, back and out, `rowPlan`
-for a row of bays), stands there a while (`T`), `P.park`, backs out, `P.rev`, and drives back the way it came: Kungsporten's
-`KUNGS_LOT`, Snigel's pumps (`SNIGEL_PUMPS`: in along a pump lane, out round the back, no reversing) and Hax Bil & Plåt
+for a row of bays; given as its tour is planned: the one with fewest others bound for it or standing in it, `traffic`'s
+`taken`; a car park with every bay taken is not driven to at all, unless it is the only way), stands there a while (`T`),
+`P.park`, backs out, `P.rev`, and drives back the way it came: Kungsporten's `KUNGS_LOT` (every bay but the meetups',
+the paving long enough at the far end, `WEST`, for its end bays to back out on), Snigel's pumps (`SNIGEL_PUMPS`: in along a pump lane, out round the back, no reversing) and Hax Bil & Plåt
 (`HAX_GARAGE`, at the end of r12: a garage the cars drive into for repairs, `haxGarage` in sites.js)). Now and then the
 raggare meet at Kungsporten or Snigel (`meetStep`, every `MEET_EVERY` s, `MEETS`; at Snigel `SNIGEL_MEET`, bays along its lot's west edge): five old cars (`RAGG_KINDS`, models `raggCar`: an eighties
 hatchback, a boxy saloon, a coupe and a fifties American; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
@@ -339,7 +352,8 @@ lays the bays' asphalt with `drape`'s `shape` and a kerb behind, and puts a shel
 houses and trees off. A bus pulls into the bay (its lane a function of the point, `route`'s `ln`), stands there (`P.stops`,
 `P.cost.left`: the clock stands still for `BUS_DWELL` s, and runs slow either side and in the station, `busWays` in infra.js)
 while the cars go by, and pulls out without waiting: with its indicator on (the last moments at the stop, then `P.pull`) it
-has right of way (`yieldOut`), and the cars coming up behind it stop and let it out (the movers in `updateCars`). Its
+has right of way (`yieldOut`), and the cars and trucks coming up behind it stop and let it out (the movers in `updateCars`,
+`clearAhead`), from the moment it indicates, so a gap opens beside it as the one alongside moves on. Its
 indicators (`userData.blink`) follow `P.blink`: right into the bay, left out of it, right out of each roundabout, left into the
 station, right out of it. The trip's money pops up at the stop and at the station. Turning loops (`L.loops`, `turnLoop` in
 sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbish trucks at Valkom.
@@ -350,8 +364,12 @@ in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a r
 Nothing drives through anything: the player's vehicles on the road are `movers` each frame, the cars stop behind them as
 behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
 slow (eased, `easeF`: quick to brake, gentle to pull away; a shuttle's path without a cost of its own is slower round bends,
-`bendCost`); one held for good reason (`legit`: a red light, the blockade, Snigel taken, or behind one that is) is waited for, any
-other wait gives up after `PATIENT` seconds and drives on through.
+`bendCost`); one held for good reason (`legit`: a red light, the blockade, Snigel taken, or behind one that is) is waited for.
+Nobody drives through anybody to get on (`givesUp`): only a true deadlock, a ring of vehicles each waiting behind the next
+(`inCycle`, through `heldBy`), is broken after `PATIENT` seconds, any other wait after `STUCK_LONG`. At a roundabout the fleets give
+way to the ring (`ringYield`: they stop at its edge while anything on it is at or coming round to where they join; `ringRuns`
+finds a path's 'ring' pieces). On the E18 a truck's lanes are laid out in place in its path (infra.js `route`), so a ramp's end
+joins its merge lane directly.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out
