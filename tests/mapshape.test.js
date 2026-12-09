@@ -87,3 +87,31 @@ describe('buildings', () => {
     for (const v of B.pos) expect(Number.isFinite(v)).toBe(true)
   })
 })
+
+describe('trees', () => {
+  const { tileTrees, treeShare } = require('../src/map/treeplace.js')
+  const rect = (x, z, w, d) => [[x, z], [x + w, z], [x + w, z + d], [x, z + d]]
+  test('trees stand in the forest, off the roads, the houses and the water, the same every time', () => {
+    const t = tile(2, 3, [road(1, 2, [[2000, 3500, 0], [3000, 3500, 0]], 'primary')], [{ kind: 'yes', levels: 0, height: 0, name: '', pts: rect(2300, 3200, 20, 12) }],
+      { forest: [[rect(2000, 3000, 1000, 700)]], lake: [[rect(2600, 3050, 200, 150)]] })
+    const T = tileTrees(t)
+    expect(T.n).toBeGreaterThan(4500); expect(T.n).toBeLessThan(7000)
+    for (let i = 0; i < T.n; i++) {
+      const [x, z, h, k] = T.data.subarray(i * 4, i * 4 + 4)
+      expect(x >= 2000 && x <= 3000 && z >= 3000 && z <= 3704).toBe(true)
+      expect(Math.abs(z - 3500) > 5).toBe(true)
+      expect(x > 2604 && x < 2796 && z > 3054 && z < 3196).toBe(false)
+      expect(x > 2300 && x < 2320 && z > 3200 && z < 3212).toBe(false)
+      expect(h > 4 && h < 20).toBe(true); expect([0, 1, 2]).toContain(k)
+    }
+    expect(tileTrees(t).data).toEqual(T.data)
+    // the first half is spread over the whole forest, not one corner of it
+    let west = 0
+    for (let i = 0; i < T.n / 2; i++) if (T.data[i * 4] < 2500) west++
+    expect(west / (T.n / 2)).toBeGreaterThan(.4); expect(west / (T.n / 2)).toBeLessThan(.6)
+    expect(tileTrees(tile(0, 0)).n).toBe(0)
+  })
+  test('far tiles draw fewer of their trees', () => {
+    expect(treeShare(100)).toBe(1); expect(treeShare(2000)).toBeLessThan(treeShare(1000)); expect(treeShare(100, true)).toBe(.5)
+  })
+})

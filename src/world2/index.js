@@ -10,6 +10,7 @@ import { buildGround } from './terrain.js'
 import { createTiles } from './tiles.js'
 import { buildRoads } from './roads.js'
 import { buildBuildings } from './buildings.js'
+import { buildTrees } from './trees.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -68,7 +69,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const map = await openMap(f => fetch(base + f))
   progress('Mäter upp landskapet…')
   const ground = await buildGround(scene, map, { low: quality === 'low', url: f => base + f })
-  const layers = [ground.layer, buildRoads(map), buildBuildings()]
+  const layers = [ground.layer, buildRoads(map), buildBuildings(), buildTrees({ low: quality === 'low' })]
   const tiles = createTiles(map, scene, layers)
   const groundAt = (x, z) => tiles.groundAt(x, z) ?? Math.max(0, map.heights.at(x, z))
 

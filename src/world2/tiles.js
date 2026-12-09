@@ -55,6 +55,7 @@ export function createTiles(map, scene, layers) {
         const keep = new Set((r ? tilesNear(x, z, r + 1200, map.exists) : []).map(t => t.key))
         for (const [k, ctx] of shown) if (!keep.has(k)) { dispose(ctx); shown.delete(k) }
       }
+      for (const ctx of shown.values()) for (const l of layers) l.update?.(ctx, x, z)
       // one tile a frame, nearest first
       if (queue.length && building.size < 2) make(queue.shift())
       return queue.length + building.size
