@@ -71,11 +71,12 @@ export const depotAt = (lx, lz) => {
 // (infra.js routes.lastbil) come in off r23 along the front (lane `inZ`) and down beside the forecourt to park at `park`,
 // facing -z, beside the tank lids (`lids`); after unloading they drive on forward round a wide loop on the lot to the west
 // (`round`: its middle and radius, away from the lids; the trailer follows the tractor round it), back along the front
-// (lane `outZ`) and out the way they came. lot: the one lot round the forecourt, west of it and along its front
+// (lane `outZ`) and out the way they came. One at a time: the next drives in and waits on the front's far lane at x `wait`
+// (off the roundabout) until the one before has unloaded and come back past it. lot: the one lot round the forecourt, west of it and along its front
 // (short of the off-ramp from Borgå, ramp7, along its -z side) [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET) park along the
 // lot's west edge
 export const SNIGEL_TANK = {
-  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17, outZ: 14,
+  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17.5, outZ: 13.5, wait: -4,
   lot: [-50, 14, -11.5, 20],
 }
 // The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side (a map's `stops`:
@@ -206,7 +207,7 @@ export const SNIGEL_MEET = {
     return {
       inn: [[7.6, 7.35, -1, 0], [-7.6, 7.35, -1, 0], [-12, 10.5, -1, 0], [-38, 10.5, -1, 0], [-43, bz + 4.6, 0, -1], [-47.2, bz, -1, 0]],
       back: [[-43, bz - 3.2, 0, 1]],
-      out: [[-43, 10, 0, 1], [-38.5, 14, 1, 0], [4, 14, 1, 0]],
+      out: [[-43, 10, 0, 1], [-38.5, SNIGEL_TANK.outZ, 1, 0], [4, SNIGEL_TANK.outZ, 1, 0]],
     }
   },
 }

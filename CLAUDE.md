@@ -84,7 +84,7 @@ Three layers, with data flowing one way:
      the E18: by r0, r1, both Kungsporten roundabouts (`kp` in infra.js: the small one, the link r24, the big one) and r23 to the apron beside the forecourt (`SNIGEL_TANK`, `snigelAt` in
      land.js), where it unloads with its hose out (`userData.hose`; the back path's `unload`) and drives on forward round a wide loop on
      the lot west of the forecourt (`SNIGEL_TANK.round`, clear of the tank lids) and back along the front onto its way home; one at a
-     time (`zone` to `zoneEnd`: the next waits on r6). Snigel's pad covers the forecourt, that lot and a strip along the front.
+     time (`zone` to `zoneEnd`: the next drives into Snigel and waits on the front's far lane, `SNIGEL_TANK.wait`, off the roundabout). Snigel's pad covers the forecourt, that lot and a strip along the front.
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
      drives out loaded, turns round at the end (`turn`: a three-point turn, `threePoint`, where there is room for one, else a
      swing round), tips (`TIP`; its hazard lights and the roof beacon flash while it turns round loaded and tips,
@@ -314,8 +314,11 @@ in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a r
 Nothing drives through anything: the player's vehicles on the road are `movers` each frame, the cars stop behind them as
 behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
 slow (eased, `easeF`: quick to brake, gentle to pull away; a shuttle's path without a cost of its own is slower round bends,
-`bendCost`); one held for good reason (`legit`: a red light, the blockade, Snigel taken, or behind one that is) is waited for, any
-other wait gives up after `PATIENT` seconds and drives on through.
+`bendCost`); one held for good reason (`legit`: a red light, the blockade, Snigel taken, or behind one that is) is waited for.
+Nobody drives through anybody to get on (`givesUp`): only a true deadlock, a ring of vehicles each waiting behind the next
+(`inCycle`, through `heldBy`), is broken after `PATIENT` seconds, any other wait after `STUCK_LONG`. At a roundabout the fleets give
+way to the ring (`ringYield`: they stop at its edge while anything on it is at or coming round to where they join; `ringRuns`
+finds a path's 'ring' pieces).
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out

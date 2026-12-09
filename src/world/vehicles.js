@@ -649,6 +649,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // to anything whose body is on it: round a roundabout or a bend too, where clearAhead's straight look misses things.
   // Returns the gap; pathBy: what is there
   let pathBy = null
+  const _pw = [0, 0]
   function pathClear(P, s, dir, half, self, reach = 24, m = 1) {
     let best = Infinity; pathBy = null
     for (let k = half + 1; k <= half + reach; k += 1.5) {
@@ -656,13 +657,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (sk < 0 || sk > P.len) break
       P.side(sk, P.laneAt(sk) * dir * m, _pc)
       const x = _pc[0], y = _pc[1], z = _pc[2], g = k - half - 1
+      // (the way it goes there: nothing facing it counts, one waiting to come into a roundabout by the lane beside, unless
+      // it is out passing in this lane)
+      const w = P.dir(sk, 2, _pw), wx = w[0] * dir, wz = w[1] * dir
       for (const u of movers) {
         if (u.ref === self || Math.abs(u.x - x) > u.half + 3 || Math.abs(u.z - z) > u.half + 3 || Math.abs(u.y - y) > 2.5) continue
+        if (u.hx * wx + u.hz * wz < -.3 && !(u.ref?.ov > .3)) continue
         if (bodyD(x, z, u.x, u.z, u.hx, u.hz, u.half) < 1.9) { best = g; pathBy = u.ref; break }
       }
       if (best < Infinity) break
       for (const c of cars) {
-        if (!c.P || c.wait > 0 || c.ghost > 0 || !shown(c) || Math.abs(c.x - x) > 5 || Math.abs(c.z - z) > 5 || Math.abs(c.y - y) > 2.5) continue
+        if (!c.P || c.wait > 0 || c.ghost > 0 || !shown(c) || Math.abs(c.x - x) > 5 || Math.abs(c.z - z) > 5 || Math.abs(c.y - y) > 2.5 || c.hx * wx + c.hz * wz < -.3) continue
         if (bodyD(x, z, c.x, c.z, c.hx, c.hz, CAR_L / 2) < 1.7) { best = g; pathBy = c; break }
       }
       if (best < Infinity) break
@@ -793,8 +798,56 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // a ring of vehicles each waiting behind the next (round a roundabout) never counts as held for good reason and
   // gives up in time
   const legit = b => { for (let i = 0; b && i < 12; i++) { if (b.root) return true; b = b.heldBy } return false }
-  // a vehicle that has had to wait this long behind something that isn't held for good reason drives through it
-  const PATIENT = 10
+  // Nobody drives through anybody to get on: a vehicle waits its turn in the queue. Only a true deadlock (stuck: a ring of
+  // vehicles each waiting behind the next, back round to itself) is broken, by one of them driving through after PATIENT
+  // seconds; any other wait that isn't for good reason (behind a car waiting for a junction) only after STUCK_LONG
+  const PATIENT = 10, STUCK_LONG = 45
+  const inCycle = x => { let b = x.heldBy; for (let i = 0; b && i < 16; i++) { if (b === x) return true; b = b.heldBy } return false }
+  const givesUp = (x, t) => t > STUCK_LONG || (t > PATIENT && inCycle(x))
+  // ----- roundabouts: give way to the traffic on the ring -----
+  // The fleets' paths round a roundabout are their 'ring' pieces (infra.js ringWay). Before each (on its way in, either way
+  // along the path) a vehicle stops at the give-way line, the ring's outer edge, while anything on the ring is coming up to
+  // where it joins it, or is there (ringYield: the share of its speed it may run at)
+  const RBS = (L.map.roundabouts ?? []).map(rb => ({ C: rb.at, ro: rb.ro, ri: rb.ri, rl: (rb.ro + rb.ri) / 2 }))
+  function ringRuns(P) {
+    if (P.rings) return P.rings
+    P.rings = []
+    if (!RBS.length || !P.ids) return P.rings
+    const d = (i, rb) => Math.hypot(P.x[i] - rb.C[0], P.z[i] - rb.C[1])
+    for (let i = 0; i < P.n; i++) {
+      if (P.ids[i] !== 'ring' || (i > 0 && P.ids[i - 1] === 'ring')) continue
+      let j = i; while (j < P.n - 1 && P.ids[j + 1] === 'ring') j++
+      const rb = RBS.find(rb => d(i, rb) < rb.ro + 6)
+      if (!rb) continue
+      // (joining: where the way first reaches the ring's middle, and the stop line short of the ring's edge, each way)
+      let eA = i; while (eA < j && Math.abs(d(eA, rb) - rb.rl) > .8) eA++
+      let eB = j; while (eB > i && Math.abs(d(eB, rb) - rb.rl) > .8) eB--
+      let sA = i; while (sA > 0 && d(sA, rb) < rb.ro + .5) sA--
+      let sB = j; while (sB < P.n - 1 && d(sB, rb) < rb.ro + .5) sB++
+      P.rings.push({ rb, A: { stop: P.s[sA], E: [P.x[eA], P.z[eA]] }, B: { stop: P.s[sB], E: [P.x[eB], P.z[eB]] } })
+    }
+    return P.rings
+  }
+  // is anything on rb's ring at E, or coming round to it?
+  function ringBusy(rb, E, self) {
+    const on = (x, z) => Math.abs(Math.hypot(x - rb.C[0], z - rb.C[1]) - rb.rl) < (rb.ro - rb.ri) / 2 + 1.2
+    const near = (x, z, hx, hz, moving) => {
+      const dx = E[0] - x, dz = E[1] - z, dE = Math.hypot(dx, dz)
+      return dE < 4.5 || (moving && dE < 18 && dx * hx + dz * hz > .3 * dE)
+    }
+    for (const c of cars) if (c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c) && on(c.x, c.z) && near(c.x, c.z, c.hx, c.hz, c.v > .5)) return true
+    for (const u of movers) if (u.ref !== self && on(u.x, u.z) && near(u.x, u.z, u.hx, u.hz, true)) return true
+    return false
+  }
+  function ringYield(P, s, dir, half, self) {
+    let g = 1
+    for (const R of ringRuns(P)) {
+      const W = dir > 0 ? R.A : R.B, d = (W.stop - s) * dir - half
+      if (d < -1.5 || d > 24) continue
+      if (ringBusy(R.rb, W.E, self)) g = Math.min(g, clamp((d - .3) / 10, 0, 1))
+    }
+    return g
+  }
   // blocked(x, z): has this spot turned to paperclips? A vehicle that gets there is stuck for good, knocked askew
   let blocked = null, calm = false
   const stuckAt = (o, v) => {
@@ -931,6 +984,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               const d = it.P.zone - it.s
               if (d > -1 && d < 40 && list.some(u => u !== v && inZone(u))) { const g = clamp((d - .3) / 14, 0, 1); if (g < f) { f = g; why = true } }
             }
+            // (at a roundabout: giving way to the ring)
+            if (!(v.ov > .05)) { const g = ringYield(it.P, it.s, it.dir, half, v); if (g < f) { f = g; why = true } }
             if (!(v.ghost > 0)) {
               const g = clamp((clearAhead(v.obj, half, v) - 5) / 10, 0, 1)
               if (g < f) { f = g; why = false; by = block }
@@ -958,7 +1013,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           v.legit = v.root || legit(v.heldBy)
           // (waiting behind something that isn't held for good reason: after a while, drive on through it)
           v.slow = f < .05 && !v.legit ? (v.slow || 0) + dt : 0
-          if (v.slow > PATIENT) { v.ghost = 3; v.slow = 0 }
+          if (givesUp(v, v.slow)) { v.ghost = 3; v.slow = 0 }
           if (v.ghost > 0) v.ghost -= dt
           if (!it.hold) v.tc += (it.tcN - v.tc) * easeF(v, f, still ? 0 : dt)
           const st = sAt(v, v.tc), { s, dir, leg, P } = st
@@ -1262,11 +1317,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                 const d = (X.s - v.dir * (X.light.stop + 5.2) - v.s) * v.dir
                 if (d > -1 && d < 40 && lights.stop(X.light, X.phase(v.dir), d)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true } }
               }
+              { const g = ringYield(P, v.s, v.dir, 5.2, v); if (g < follow) { follow = g; why = true } }
               if (!why && !(v.ghost > 0) && !P.rest && !P.coffee) follow = passStep(v, o, P, v.s, v.dir, 5.2, by, follow, dt)
               v.root = follow < .3 && why; v.heldBy = follow < .3 && !why ? by : null
               v.legit = v.root || legit(v.heldBy)
               v.slow = follow < .05 && !v.legit ? (v.slow || 0) + dt : 0
-              if (v.slow > PATIENT) { v.ghost = 3; v.slow = 0 }
+              if (givesUp(v, v.slow)) { v.ghost = 3; v.slow = 0 }
               if (v.ghost > 0) v.ghost -= dt
               // (a little quicker to and from the coffee, but never faster than the trucks on the E18; slow near the ends
               // of a trip, a building site or the yard, and in the places paceAt says)
@@ -1683,7 +1739,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // held up this long by someone (or for a junction), not the blockade: drive on through (nobody waits for ever)
       c.held = c.v < .3 && by !== -1 && !c.gated && !c.lit ? (c.held || 0) + dt : 0
       if (pk && c.parkP !== c.P && c.s > pk.s - 1) c.held = 0
-      if (c.held > 12) { c.ghost = 2; c.held = 0 }
+      if (givesUp(c, c.held)) { c.ghost = 2; c.held = 0 }
     }
     const hide = (c, i) => { dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); if (c.model) c.model.visible = false }
     cars.forEach((c, i) => {
