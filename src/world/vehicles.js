@@ -525,7 +525,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       }
     }
   }
-  const catchUp = (tc, t, dt) => Math.min(t, tc + dt * (1 + clamp((t - tc) * .05, 0, .45)))
+  // (a clock that has been held runs a little fast until it is back on time: at most 10 % over, so a truck after a red
+  // light doesn't race off; it only shifts the timetable, the game's income doesn't come from the map)
+  const catchUp = (tc, t, dt) => Math.min(t, tc + dt * (1 + clamp((t - tc) * .01, 0, .1)))
 
   // ----- road fleets that shuttle back and forth -----
   // back: a different way home (the trucks leave the E18 by an off-ramp); without it they drive back the same way
