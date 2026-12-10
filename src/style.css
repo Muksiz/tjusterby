@@ -104,8 +104,6 @@ h1,h2,p{margin:0}
 .bank{position:sticky;top:0;z-index:2;background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim),0 4px 14px rgb(0 0 0 / .1);border-radius:18px;padding:14px 16px;transition:padding .18s ease,background .18s ease,box-shadow .18s ease}
 .panel.scrolled .bank{background:var(--glass-solid);box-shadow:inset 0 1px 0 var(--rim),0 10px 24px rgb(0 0 0 / .28);padding:10px 14px}
 .panel.scrolled .money{font-size:clamp(22px,2.2vw,26px)}
-.panel.scrolled .clickv{display:none}
-.panel.scrolled #bale{width:64px;height:54px}
 .panel.scrolled .pills{margin-top:6px;gap:5px}
 .panel.scrolled .pill{padding:3px 9px 3px 6px;font-size:12px}
 .panel.scrolled .pill svg{width:15px;height:15px}
@@ -143,19 +141,6 @@ h1,h2,p{margin:0}
 .bar i.hot{background:var(--red)}
 .warn{margin-top:10px;font-size:14px;color:var(--warnt);background:rgba(255,90,69,.14);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:12px;padding:7px 10px}
 .warn[hidden]{display:none}
-
-/* clicker */
-.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.clickv{font-size:14px;color:var(--mut);margin-top:4px}
-.clickv b{color:var(--strong);font-weight:600}
-#bale{position:relative;width:118px;height:100px;flex:none;border:0;background:radial-gradient(circle at 50% 60%,rgba(228,180,92,.3),transparent 70%);border-radius:50%;padding:2px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#bale svg{width:100%;height:100%;display:block;transition:transform .12s}
-#bale:hover svg{transform:scale(1.05) rotate(-2deg)}
-#bale.hit svg{animation:squish .18s ease-out}
-@keyframes squish{40%{transform:scale(.88,.93)}}
-.pops{position:absolute;inset:0;pointer-events:none;overflow:visible}
-.pops span{position:absolute;top:30%;font-weight:700;font-size:17px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);animation:fly 1s ease-out forwards;white-space:nowrap}
-@keyframes fly{to{transform:translateY(-60px);opacity:0}}
 
 /* sections */
 .sec{margin-top:16px}
@@ -325,7 +310,6 @@ body.gem{--pine:#1b2026;--pine2:#242b33;--line:#3a4550;--mut:#b3bfca;--env:#c9d3
 body.gem .head h1{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;font-weight:700;letter-spacing:.06em}
 body.gem .rate{color:var(--aiblue)}
 body.gem .money{font-size:clamp(22px,2.3vw,30px);white-space:normal}
-body.gem #bale{background:radial-gradient(circle at 50% 60%,rgba(159,216,255,.25),transparent 70%)}
 body.gem .bar i{background:var(--aiblue)}
 .proj.ai{border-color:#9fd8ff;background:#f2f7fb}
 .proj.ai:disabled{background:rgba(159,216,255,.08);border-color:rgba(159,216,255,.4);color:var(--dis)}
