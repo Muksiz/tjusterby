@@ -2,7 +2,7 @@
 // (addBeams, headlights), and the instanced cars' beam pairs (beamPair, beamNight).
 import * as THREE from 'three'
 import { lerp } from '../../world/geo.js'
-import { MAT } from '../../world/kit.js'
+import { MAT, part, merge, box } from '../../world/kit.js'
 import { beamAlpha, BEAM_W, TONE, PARK } from '../../world/beam.js'
 
 // amber glow (additive sprites) for the indicators and the cruise's flashers, so they read from far off
@@ -93,3 +93,29 @@ BLINK_OFF.userData.noSnow = BLINK_ON.userData.noSnow = true
 let _blinkSprite = null
 export const blinkSprite = () => _blinkSprite ??= new THREE.SpriteMaterial({ map: amberGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
 export { BLINK_OFF, BLINK_ON }
+
+// Side marker lamps (a lorry's small amber lamps along each side): lit amber while it drives, and those on one side
+// blinking with that side's indicator. sideMarkers(g, rows) puts them on the model: rows [[parent, [[x, y], ...], z]],
+// a row on each side (±z) of the parent (the cab, or a trailer that swings on its own). g.userData.markers(side, t)
+// sets them each frame: side -1 left, 1 right, 2 both (hazards), 0 none blinking, null all off (parked)
+const MARK_ON = new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff7a10, emissiveIntensity: 1.4, roughness: .4 })
+MARK_ON.userData.noSnow = true
+const markGeo = at => merge(at.map(([x, y]) => part(box(.2, .1, .05), 0xffffff, { x, y })))
+export function sideMarkers(g, rows) {
+  const sides = [[], []]
+  for (const [parent, at, z] of rows) {
+    const geo = markGeo(at)
+    sides.forEach((ms, k) => { const m = new THREE.Mesh(geo, MARK_ON); m.position.z = (k ? 1 : -1) * z; m.raycast = noPick; parent.add(m); ms.push(m) })
+  }
+  let was = null
+  g.userData.markers = (side, t) => {
+    const on = (t * 1.6) % 1 < .5, key = side == null ? 'off' : side === 0 ? 'on' : side + (on ? 'b' : 'd')
+    if (key === was) return
+    was = key
+    sides.forEach((ms, k) => {
+      const sd = k ? 1 : -1, blinking = side === sd || side === 2
+      const mat = side == null ? BLINK_OFF : blinking ? (on ? BLINK_ON : BLINK_OFF) : MARK_ON
+      for (const m of ms) m.material = mat
+    })
+  }
+}
