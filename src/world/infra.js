@@ -738,9 +738,10 @@ export function buildRail(L, scene) {
     const m = new THREE.Mesh(extrude(S, [[t + o - .13, .2], [t + o - .13, .5], [t + o + .13, .5], [t + o + .13, .2]]), steel)
     parts.push(m)
   }
-  // a grassy shoulder down to the ground where the track runs a little above it (up to where it climbs onto a viaduct)
-  const ground = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o)
-  const shoulder = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-8.5, 0], [8.5, 0], [5.6, -.6]], 8,
+  // a grassy shoulder down to the ground where the track runs a little above it (up to where it climbs onto a viaduct),
+  // BW out from the middle (wider on an embankment: the simplified map's, L.map.railBankW)
+  const ground = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o), BW = L.map.railBankW ?? 8.5
+  const shoulder = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-BW, 0], [BW, 0], [5.6, -.6]], 8,
     (p, o) => Math.abs(o) < 6 ? 0 : p.y - L.height(p.x, p.z) > 1.7 ? -.6 : Math.min(-.6, ground(p, o) - .25 - p.y)), clear(new THREE.MeshStandardMaterial({ color: 0x93ad62, roughness: 1 })))
   shoulder.receiveShadow = true
   // none beside a viaduct's deck, nor down in a cutting or the tunnel: there it is folded away to nothing

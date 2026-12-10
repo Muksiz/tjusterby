@@ -695,8 +695,7 @@ board stays the game's map.
   to fly in, and following: `followable` is the list the vehicles' pieces will add to, `camera.js` `followNext` the
   follow chip's order, `eventAt` an event to follow or fly to.
 - The traffic (issue #141): `index.js` builds `world/vehicles.js` as the board does, over this map's street network,
-  with the player's vehicles' routes from #142 and #143 (the trains come with #144)
-  and a stand-in railway path. The background cars drive every street; `L.map.carEvery` (360: a car each so many units
+  with the player's vehicles' routes from #142 and #143 and the railway from #144. The background cars drive every street; `L.map.carEvery` (360: a car each so many units
   of street, none on a street shorter) keeps them about as many as on the board, since this map has nine times the
   streets. `traffic.js` `pickLights` puts traffic lights (`L.map.lights`, as `world/lights.js` reads them) at the
   junctions where two big streets meet (by OpenStreetMap's class), the biggest first and kept apart. The car parks
@@ -719,7 +718,16 @@ board stays the game's map.
   edge in the direction each leaves the board (`pickEdges`: the edge end nearest, a different one each), Hagalund's
   through the stop; Ville's taxi from the stop off the map to the west; and `cruiseOn` the cruise's loop on the street
   past Kreppelby's towers, which also makes it a deep night as on the board. The tractors need only the fields.
+- Östbanan and the trains (issue #144, `rail.js`): the board's line (`data.js` `RAIL`, through `fromOld`) laid on this
+  map's ground as it is: `railProfile` eases its height along it, never under the ground, takes it over the big roads
+  (tertiary and up, the motorway) and the water on viaducts `RAIL_CLEAR` up, climbing to them no steeper than
+  `RAIL_GRADE`, and level across the small streets, bridging one only where the ground round it is too steep to come
+  down to it. `L.railY` and `L.railD` come from it. `world/infra.js` `buildRail` draws it, given a land whose ground
+  under the track is the embankment's top (`bankAt`), so it lays a deck only on the viaducts and its shoulder slopes
+  down to the real ground (`L.map.railBankW` out). Houses on its way are left out and the trees keep off it, as on the
+  board. `sync` lays it down when Östbanan is bought and runs the trains and freight as the board does.
 - `tests/simpletraffic.test.js` covers which junctions get lights.
+- `tests/simplerail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
 - `tests/simplebuses.test.js` covers the lines' edges, the station square to its street, the stop off the junctions
   and the cruise's loop.
 - `tests/simplefleet.test.js` covers the way along the streets, the tip spurs and the depot and yard facing their

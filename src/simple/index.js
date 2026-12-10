@@ -23,7 +23,8 @@ import { buildParticles } from '../world/particles.js'
 import { buildVehicles } from '../world/vehicles.js'
 import { Path } from '../world/geo.js'
 import { pickLights } from './traffic.js'
-import { routeKit, dirtWorks } from '../world/infra.js'
+import { routeKit, dirtWorks, buildRail } from '../world/infra.js'
+import { railProfile, pointGrid } from './rail.js'
 import { planner } from './ways.js'
 import { faceStreets, gateTracks, placeDirt, fleetRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
@@ -151,8 +152,27 @@ export async function createWorld(container, hooks, opts = {}) {
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: L.height, low: quality === 'low' })
   buildWater(scene, new Int16Array(wbuf), meta.water, terrain.water.material)
   const groundAt = (x, z) => Math.max(0, L.height(x, z))
+  // Östbanan (rail.js): the board's line on this map, riding over the ground and up over the roads and the water
+  L.map.RAIL = RAIL.map(([x, z]) => fromOld(S, x, z))
+  const railLine = clipToBoard(sampleCurve(L.map.RAIL, 1.5), 0)
+  let railBank = null
+  {
+    // (a road's surface where the line crosses one: its own height, as the roads are drawn)
+    // (big: the motorway, its ramps and the tertiary streets and up, which it bridges; the rest cross it on the level)
+    const big = r => r.kind === 'e18' || r.segs.some(id => ['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'secondary', 'tertiary'].includes(N.segs[id]?.cls))
+    const rp = L.roads.flatMap(r => { const b = big(r); return r.line.map(p => [p[0], p[1], p.y ?? L.height(p[0], p[1]), r.w / 2, b]) }), near = pointGrid(rp, 10)
+    const roadAt = (x, z) => {
+      let out = null
+      near(x, z, 12, k => { const p = rp[k]; if (Math.hypot(p[0] - x, p[1] - z) < p[3] + 2.5 && (!out || p[4] > out.big || (p[4] === out.big && p[2] > out.y))) out = { y: p[2], big: p[4] } })
+      return out
+    }
+    const R = railProfile(railLine, { ground: L.height, roadAt, water })
+    L.railY = R.railY; L.railD = R.railD; railBank = R.bankAt
+  }
   progress('Bygger husen…')
+  // (none on the railway's way: as on the board, it is kept clear from the start)
   const houses = hlist.map(([kind, x, z, w, d, h, a, wall, roof, rh]) => ({ kind, x, z, w, d, h, a, wall, roof, rh }))
+    .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2)
   const houseMesh = buildHouses(scene, houses, L.height)
   buildPlaces(scene, places, L.height)
   // (no tree on a house, a tank or a landmark)
@@ -173,6 +193,7 @@ export async function createWorld(container, hooks, opts = {}) {
   {
     const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
     hg = freeOf([...Object.values(TIPS).flatMap(t => along(t, 9)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
+      ...railLine.filter((p, i) => i % 3 === 0).map(p => ({ x: p[0], z: p[1], w: 16, d: 16 })),
       ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])])
   }
   const overlay = buildOverlay(container, { map: { LABELS: places.labels }, height: groundAt })
@@ -182,8 +203,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the farm fields: where a golden bale may lie, and later the tractors work)
   const farm = (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h && /^farm/.test(KINDS[idx[j * G.w + i]]) }
   L.fields = fieldsOf(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && hg.free(x, z, 2) })
-  // (what sites.js asks of the land that this map does not have yet: the railway (issue #144), the airport's plot (#145))
-  L.railD = () => 99
+  // (what sites.js asks of the land that this map does not have yet: the airport's plot (#145))
   L.airH = L.height(AIR.x, AIR.y)
   // the road's surface: street id's own height at its point nearest (x, z) (its line carries one at every point: a street
   // is graded and bridged above the ground), else the ground's
@@ -201,7 +221,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const streetOf = L.net.street
   L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   const emit = buildParticles(scene)
-  const rail = railStub()
+  // (built on its embankment: under the track the ground is the bank's top, so buildRail lays a deck only on the viaducts,
+  // and the shoulder slopes from it down to the real ground, railBankW out)
+  L.map.railBankW = 13
+  const rail = buildRail(Object.assign(Object.create(L), { height: (x, z) => { const b = railBank(x, z); return b == null ? L.height(x, z) : Math.max(L.height(x, z), b) } }), scene)
   // ---------- the traffic (world/vehicles.js, issue #141) ----------
   // the background cars on every street, the traffic lights at the big junctions (traffic.js pickLights); the fleets
   // that drive the game's routes (tankers, dump trucks, buses, trains) come with their own pieces (#142 to #144), so
@@ -225,17 +248,6 @@ export async function createWorld(container, hooks, opts = {}) {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
   })
   const sites = buildSites(L, scene, rail, emit, vehicles)
-  // the old board's rail line on this map, for the stations to stand by until the railway is built (issue #144)
-  function railStub() {
-    const pts = sampleCurve(RAIL.map(([x, z]) => fromOld(S, x, z)), 2), S2 = []
-    let s = 0
-    pts.forEach((p, i) => {
-      const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1
-      if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])
-      S2.push({ x: p[0], z: p[1], y: L.height(p[0], p[1]) + 1, rx: -dz / l, rz: dx / l, s })
-    })
-    return { S: S2, path: new Path(S2.map(p => [p.x, p.z]), (x, z) => L.height(x, z) + 1), portalS: 0, show() {}, plan() {}, frontAt: p => S2[Math.floor(p * (S2.length - 1))] }
-  }
   const forest = createForest(scene, { yAt: L.height, low: quality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: L.roadD, water, houses: hg, rect: S }) })
 
   let VW = 1, VH = 1, pxScale = 1, cover = { ...opts.cover }, coverTo = { ...opts.cover }, free = { x: 0, y: 0, w: 1, h: 1 }
@@ -324,7 +336,21 @@ export async function createWorld(container, hooks, opts = {}) {
   // ---------- the game's state on the map (main.js worldState) ----------
   const shown = {}, state = { dc: 0 }
   const look = (x, z, dist = 210) => { if (!reduce) flyTo(view(x, z, dist, .88, 0), 2.2) }
+  // Östbanan built: laid down the line over a few seconds (railAnim), then the trains run
+  const railState = { rail: false, p: 0, station: false }
+  let railAnim = null
+  const railMid = railLine[railLine.length >> 1]
   function sync(G) {
+    if (G.rail && !railState.rail) {
+      railState.rail = true
+      if (G.animate && !reduce) { railAnim = { t: 0, dur: 7 }; flyTo(view(railMid[0], railMid[1], 900, .78, 0), 2.6) } else { railState.p = 1; rail.show(1) }
+    }
+    if (!G.rail) { railState.rail = false; railState.p = 0; railAnim = null }
+    vehicles.trains.set(railState.p >= 1 ? G.tag : 0, 3)
+    vehicles.trains.setFreight(G.freight || 0)
+    if (G.station && !railState.station) overlay.label('station', 'Tjusterby C', SITES.station[0], SITES.station[1] + 14)
+    if (!G.station) overlay.unlabel('station')
+    railState.station = G.station
     // the trucks (fleet.js routes)
     const had = new Set(vehicles.all)
     vehicles.tractors.set(G.traktor); vehicles.tractors.setTurbo(!!G.turbo)
@@ -340,7 +366,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (o) followTo(o)
     }
     sites.sync({
-      dc: G.dc, railProgress: 0, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: false,
+      dc: G.dc, railProgress: railState.p, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: G.station && railState.p >= 1,
       depot: G.depot, flood: G.flood, grav: G.grav, kross: G.kross, strom: G.strom, biltema: G.biltema, benkku: G.benkku, gupi: G.gupi, lax: G.lax, damm: G.damm, schakt: G.grav > 0, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
     })
     // something new built: a beacon over it, and the camera goes to have a look
@@ -501,6 +527,15 @@ export async function createWorld(container, hooks, opts = {}) {
     clock += dt
     if ((hoverAcc += dt) > .08) { hoverAcc = 0; updateHover() }
     emit.update(dt, reduce)
+    if (railAnim) {
+      railAnim.t += dt
+      railState.p = Math.min(1, railAnim.t / railAnim.dur)
+      rail.show(railState.p)
+      // (dust where the line is being laid)
+      const f = rail.frontAt(railState.p)
+      if (Math.random() < dt * 30) emit.puff(f.x, f.y + 1, f.z, { color: 0xa88a62, size: 4, grow: 10, life: 1.8, rise: 2, drift: 3 })
+      if (railState.p >= 1) { railAnim = null; hooks.onRailDone?.() }
+    }
     vehicles.update(clock, dt, reduce, null, night)
     sites.update(clock, dt, night, reduce, winterK)
     waiting = terrain.update(camera.position)
