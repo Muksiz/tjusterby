@@ -1,6 +1,6 @@
 // Tinkercad models turned into the game's own code (scripts/model-import.js): the OBJ read with its colours, each shape
 // sorted by colour (lights, paint, body), turned, sized and placed; the source it writes, which the asset editor can
-// read and edit part by part; and the raggare's yank made that way (src/assets/vehicles/yank.js, cruiser.js).
+// read and edit part by part; and the raggare's yank and Volvo made that way (yank.js, cruiser.js, volvo.js).
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import { parseObj, placeShapes, roleOf, pieces, modelSource, shapesSource, ROLE_COLORS } from '../scripts/model-import.js'
@@ -40,11 +40,26 @@ describe('model import', () => {
     expect(own[0].f).toEqual([[0, 1, 2], [0, 2, 3]])
   })
   test('a colour says what a shape is, a shade off still counts, and a tint colour is paint', () => {
-    expect(roleOf(0xffffff)).toBe('head'); expect(roleOf(0xf8f8f8)).toBe('head'); expect(roleOf(0xf0f0ee)).toBe('body')
+    expect(roleOf(0xffffff)).toBe('head'); expect(roleOf(0xfefefe)).toBe('head'); expect(roleOf(0xf0f0ee)).toBe('body')
     expect(roleOf(0xff0000)).toBe('tail'); expect(roleOf(0xc8312a)).toBe('body')
     expect(roleOf(ROLE_COLORS.blink)).toBe('blink'); expect(roleOf(0xffb02e)).toBe('body')
     expect(roleOf(0xff00ff)).toBe('paint'); expect(roleOf(0x00ffff)).toBe('paint2')
     expect(roleOf(0x61676a, 0x61676a)).toBe('paint'); expect(roleOf(0xf4f4f2, null, 0xf4f4f2)).toBe('paint2')
+    // the running lights' near-white is not a headlight: the nearest rule colour wins
+    expect(roleOf(0xfafafa)).toBe('drl'); expect(roleOf(0xfdfdfd)).toBe('head'); expect(roleOf(0xf6f6f6)).toBe('drl'); expect(roleOf(0xf4f4f4)).toBe('head')
+  })
+  test('lights only at the ends: a white piece mid-car (a hubcap) is body', () => {
+    const P = placeShapes(parseObj(tinkerObj([
+      [0x61676a, [[-20, 20, -8, 8, 1, 12]]],
+      [0xffffff, [[-21, -20, -6, -4, 5, 7], [-21, -20, 4, 6, 5, 7], [-13, -11, -9, -8, 1, 3], [11, 13, -9, -8, 1, 3]]],
+      [0xfafafa, [[-21, -20, -3, -2, 4, 5], [-21, -20, 2, 3, 4, 5]]],
+      [0xff0000, [[20, 21, -6, -4, 5, 7], [20, 21, 4, 6, 5, 7]]],
+    ])), { length: 4.2, tint: 0x61676a })
+    const of = r => P.filter(p => p.role === r)
+    expect(of('head').length).toBe(2); expect(of('drl').length).toBe(2)
+    for (const p of [...of('head'), ...of('drl')]) expect(p.at[0]).toBeGreaterThan(2)
+    expect(of('body').filter(p => p.color === 0xffffff).length).toBe(2)
+    expect(modelSource(P, { name: 't' })).toContain('export const drl = merge([')
   })
   test('placed: z up to y up, its length, on the ground, centred, its headlights at the front (+x)', () => {
     const P = placed(), all = P.flatMap(p => p.v.map(v => v.map((c, k) => c + p.at[k])))
@@ -128,5 +143,23 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     const paintOf = o => o.children.find(c => c.isMesh && c.material.color && c.material.color.getHex() !== 0xffffff)?.material.color.getHex()
     expect(new Set(cars.map(paintOf)).size).toBeGreaterThan(2)
     expect(cars[0].userData.beam.length).toBe(1)
+  })
+  test('the Volvo (volvo.js): headlights, running lights and indicators at its ends, lit as they should be', async () => {
+    const V = await import('../src/assets/vehicles/volvo.js')
+    const { raggCar } = await import('../src/assets/vehicles/raggare.js')
+    const { MAT } = await import('../src/world/kit.js'), { BLINK_OFF } = await import('../src/assets/vehicles/lights.js')
+    const { rng } = await import('../src/world/geo.js')
+    const b = g => (g.computeBoundingBox(), g.boundingBox)
+    expect(b(V.rest).max.x - b(V.rest).min.x).toBeGreaterThan(4.6)
+    expect(b(V.front).min.x).toBeGreaterThan(2.1); expect(b(V.drl).min.x).toBeGreaterThan(2.1); expect(b(V.rear).max.x).toBeLessThan(-2.1)
+    // the indicators at both ends, on both sides
+    const p = V.blink.attributes.position, xs = [], zs = []
+    for (let i = 0; i < p.count; i++) { xs.push(p.getX(i)); zs.push(p.getZ(i)) }
+    expect(Math.max(...xs)).toBeGreaterThan(2.1); expect(Math.min(...xs)).toBeLessThan(-2.1)
+    expect(Math.max(...zs)).toBeGreaterThan(.7); expect(Math.min(...zs)).toBeLessThan(-.7)
+    const car = raggCar('volvo', rng(5)), mats = car.children.map(c => c.material)
+    expect(mats).toContain(MAT.drl); expect(mats).toContain(BLINK_OFF)
+    expect(car.userData.lamps.length).toBe(1)
+    expect(car.userData.lamps[0].geometry).toBe(V.front)
   })
 })

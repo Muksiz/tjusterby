@@ -8,24 +8,28 @@
 // writes src/assets/vehicles/<name>.js (the parts, sorted by what they are) and <name>.shapes.js (each shape's
 // triangles, centred on itself). Re-importing overwrites both, and with them any edits made in the asset editor.
 //
-// Each shape's colour says what it is: pure white #FFFFFF the headlights, pure red #FF0000 the tail lights, pure
-// orange #FF8000 indicators or flashers, magenta #FF00FF (or the --tint colour) the paint, tinted per car, cyan #00FFFF
-// (or --tint2) the second paint; anything else is the body in its own colour. Within 12 of each of red, green and blue
-// still counts. The model is taken as z up (Tinkercad's), turned to run along x with its white headlights at the front,
+// Each shape's colour says what it is: pure white #FFFFFF the headlights, #FAFAFA daytime running lights (lit dimmer),
+// pure red #FF0000 the tail lights, pure orange #FF8000 indicators or flashers, magenta #FF00FF (or the --tint colour)
+// the paint, tinted per car, cyan #00FFFF (or --tint2) the second paint; anything else is the body in its own colour.
+// Within 12 of each of red, green and blue still counts (the nearest of them, so #FAFAFA is not a headlight; the
+// running lights only within 4). The model is taken as z up (Tinkercad's), turned to run along x with its white headlights at the front,
 // scaled to --length (in the game's units) and stood on the ground (y = 0), centred on x and z.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const ROLE_COLORS = { head: 0xffffff, tail: 0xff0000, blink: 0xff8000, paint: 0xff00ff, paint2: 0x00ffff }
+export const ROLE_COLORS = { head: 0xffffff, drl: 0xfafafa, tail: 0xff0000, blink: 0xff8000, paint: 0xff00ff, paint2: 0x00ffff }
 const TOL = 12
-const near = (a, b) => [16, 8, 0].every(sh => Math.abs(((a >> sh) & 255) - ((b >> sh) & 255)) <= TOL)
+const gap = (a, b) => Math.max(...[16, 8, 0].map(sh => Math.abs(((a >> sh) & 255) - ((b >> sh) & 255))))
+const near = (a, b) => gap(a, b) <= TOL
 // what a shape in colour c is (tint, tint2: colours of the model that are its paint)
 export function roleOf(c, tint = null, tint2 = null) {
   if (tint != null && near(c, tint)) return 'paint'
   if (tint2 != null && near(c, tint2)) return 'paint2'
-  for (const [k, v] of Object.entries(ROLE_COLORS)) if (near(c, v)) return k
-  return 'body'
+  // the nearest role colour within the tolerance (white and the running lights' near-white are close)
+  // (the running lights only within 4 of #FAFAFA, so an off-white such as #F0F0EE stays body)
+  const fit = Object.entries(ROLE_COLORS).map(([k, v]) => [k, gap(c, v)]).filter(([k, d]) => d <= (k === 'drl' ? 4 : TOL))
+  return fit.sort((a, b) => a[1] - b[1])[0]?.[0] ?? 'body'
 }
 
 // an OBJ's shapes: [{ name, color, v: [[x, y, z]…], f: [[a, b, c]…] }], one per object (o) and material (usemtl);
@@ -82,7 +86,7 @@ export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z
   // z up to y up: (x, y, z) -> (x, z, -y)
   // (the lights a part a lamp, so each can be placed on its own)
   let S = shapes.map(s => ({ ...s, role: roleOf(s.color, tint, tint2), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
-    .flatMap(s => ['head', 'tail', 'blink'].includes(s.role) ? pieces(s) : [s])
+    .flatMap(s => ['head', 'drl', 'tail', 'blink'].includes(s.role) ? pieces(s) : [s])
   const all = () => box3(S.flatMap(s => s.v))
   const turn = f => { S = S.map(s => ({ ...s, v: s.v.map(f) })) }
   // its long side along x
@@ -94,8 +98,13 @@ export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z
   // its length, on the ground, centred
   const b = all(), k = length ? length / (b.hi[0] - b.lo[0]) : 1, c = mid(b)
   turn(([x, y, z]) => [(x - c[0]) * k, (y - b.lo[1]) * k, (z - c[2]) * k])
+  // lamps only at the ends: a white or red piece away from them (a hubcap, a white trim) is the body's
+  { const { lo, hi } = all(), end = (hi[0] - lo[0]) * .1
+    S = S.map(s => { const x = mid(box3(s.v))[0]
+      const off = ['head', 'drl'].includes(s.role) ? x < hi[0] - end : s.role === 'tail' ? x > lo[0] + end : false
+      return off ? { ...s, role: 'body' } : s }) }
   // (named by what they are, front to back within each, short so the asset editor's list shows them: head1, tail2, body3)
-  const PRE = { paint: 'paint', paint2: 'roof', body: 'body', head: 'head', tail: 'tail', blink: 'blink' }, n = {}
+  const PRE = { paint: 'paint', paint2: 'roof', body: 'body', head: 'head', drl: 'drl', tail: 'tail', blink: 'blink' }, n = {}
   return S.map(s => { const m = mid(box3(s.v)); return { from: s.name, color: s.color, role: s.role, at: m.map(r3), v: s.v.map(p => p.map((v, q) => r3(v - m[q]))), f: s.f } })
     .sort((a, b) => b.at[0] - a.at[0] || a.at[2] - b.at[2])
     .map(p => ({ ...p, name: `${PRE[p.role]}${n[p.role] = (n[p.role] ?? 0) + 1}` }))
@@ -104,8 +113,8 @@ export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z
 
 const hex = c => '0x' + c.toString(16).padStart(6, '0')
 const num = v => { const t = String(r3(v)); return t.replace(/^(-?)0\./, '$1.') }
-const LABEL = { head: 'the headlights', tail: 'the tail lights', blink: 'the indicators', paint: 'the paint (white, tinted per car)', paint2: 'the second paint (white, tinted per car)', body: 'the body, in its own colours' }
-// the model's source: a part(…) a shape, in a list per role (paint, paint2, rest, head, tail, blink), merged
+const LABEL = { head: 'the headlights', drl: 'the daytime running lights (dimmer than the headlights)', tail: 'the tail lights', blink: 'the indicators', paint: 'the paint (white, tinted per car)', paint2: 'the second paint (white, tinted per car)', body: 'the body, in its own colours' }
+// the model's source: a part(…) a shape, in a list per role (paint, paint2, rest, head, drl, tail, blink), merged
 export function modelSource(parts, { name, from = 'Tinkercad' } = {}) {
   const list = role => parts.filter(p => p.role === role)
   const line = p => `  part(shape(S.${p.name}), ${p.role === 'paint' || p.role === 'paint2' ? '0xffffff' : hex(p.color)}, { x: ${num(p.at[0])}, y: ${num(p.at[1])}, z: ${num(p.at[2])} }), // ${p.from}${p.role === 'paint' || p.role === 'paint2' ? `, ${hex(p.color)} in ${from}` : ''}`
@@ -120,6 +129,7 @@ ${block('paint', 'paint')}
 ${block('paint2', 'paint2')}
 ${block('body', 'rest')}
 ${block('head', 'front')}
+${block('drl', 'drl')}
 ${block('tail', 'rear')}
 ${block('blink', 'blink')}`
 }
@@ -145,5 +155,5 @@ if (import.meta.main) {
   writeFileSync(join(dir, `${name}.js`), modelSource(parts, { name }))
   writeFileSync(join(dir, `${name}.shapes.js`), shapesSource(parts, { name }))
   const count = r => parts.filter(p => p.role === r).length
-  console.log(`${name}: ${parts.length} shapes (paint ${count('paint')}, second paint ${count('paint2')}, body ${count('body')}, headlights ${count('head')}, tail lights ${count('tail')}, indicators ${count('blink')}) -> src/assets/vehicles/${name}.js, ${name}.shapes.js`)
+  console.log(`${name}: ${parts.length} shapes (paint ${count('paint')}, second paint ${count('paint2')}, body ${count('body')}, headlights ${count('head')}, running lights ${count('drl')}, tail lights ${count('tail')}, indicators ${count('blink')}) -> src/assets/vehicles/${name}.js, ${name}.shapes.js`)
 }

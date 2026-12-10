@@ -18,6 +18,7 @@ the yank. **Importing again overwrites both files, and with them any edits made 
 | Colour  | Hex       | Becomes                                                                        |
 |---------|-----------|--------------------------------------------------------------------------------|
 | White   | `#FFFFFF` | Headlights (`front`): lit at night, with the beam on the road and the glare     |
+| Near-white | `#FAFAFA` | Daytime running lights (`drl`): lit by day and night, dimmer than the headlights |
 | Red     | `#FF0000` | Tail lights (`rear`): lit at night                                              |
 | Orange  | `#FF8000` | Indicators or flashers (`blink`)                                                |
 | Magenta | `#FF00FF` | Paint (`paint`): drawn white, each car its own colour                           |
@@ -25,9 +26,12 @@ the yank. **Importing again overwrites both files, and with them any edits made 
 
 - `--tint RRGGBB` (and `--tint2`) names a colour of your own model as the paint instead of magenta (cyan): the yank's
   grey body `61676A` is.
-- A shade within about 12 of each of red, green and blue still counts, so use other whites and reds for everything else,
+- A shade within about 12 of each of red, green and blue still counts (the nearest rule colour wins, so `#FAFAFA` is a
+  running light, not a headlight; running lights only within 4), so use other whites and reds for everything else,
   wheels included: `#F0F0EE` for white paint, `#C8312A` for red.
 - Every other colour is the body (`rest`), kept as it is.
+- Lights are only at the ends: a white or red piece further than a tenth of the length from the front (white) or back
+  (red), such as a hubcap, is counted as body.
 - Each lamp of the lights becomes a part of its own, even when they are one group in Tinkercad, so each can be placed
   in the editor. The body and the paint stay one part a Tinkercad shape.
 
@@ -42,6 +46,7 @@ now: the yank 5.4, cars about 4.4 to 4.8, the bus 10.4.
 | Name   | Vehicle                                                                 | Command                                                                                   |
 |--------|-------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | `yank` | the raggare's fifties cruiser, at their meetups and on the night cruise | `bun scripts/model-import.js scripts/models/yank/tinker.obj scripts/models/yank/obj.mtl --name yank --length 5.4 --tint 61676A` |
+| `volvo` | the raggare's eighties estate (a 745), at their meetups | `bun scripts/model-import.js scripts/models/volvo/tinker.obj scripts/models/volvo/obj.mtl --name volvo --length 4.8` |
 
 The yank's flashers on the night cruise: orange parts at the front become its amber flashers (until it has some,
 `cruiser.js` adds two lamps of its own at the front corners). It needs none at the back: like an old American car, it

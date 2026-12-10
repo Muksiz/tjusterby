@@ -233,7 +233,7 @@ Three layers, with data flowing one way:
    scaled to `--length` and stood on the ground, and written as `src/assets/vehicles/<name>.js`, a `part(shape(…))`
    a shape in lists `paint`, `paint2`, `rest`, `front`, `rear`, `blink`, with the shapes' triangles in
    `<name>.shapes.js` (`shape.js` makes them geometries). So the asset editor edits an imported model like any other.
-   The raggare's yank is the first (`yank.js`, used by `cruiser.js`: the meetups' `raggCar` and the night cruise,
+   The raggare's yank was the first (`yank.js`, used by `cruiser.js`: the meetups' `raggCar` and the night cruise,
    which takes its flashers and beam from it (amber flashers in front, the model's orange `blink` parts or two lamps of its
    own until it has them; behind, the outer red tail light a side flashes, as on an old American car (`cruiserTail`); glows at `AMBER_AT` and `TAIL_AT`;
    `CRUISER_BEAM`), and has no roof of its own colour
@@ -393,7 +393,8 @@ units in from the east end, so a car has room to swing over from r14's end, and 
 straight in off the road), Snigel's pumps (`SNIGEL_PUMPS`: in on the shop side to one of the two pump lanes nearest the shop, out round the front of the canopy, no reversing; the front, left of the canopy, is the tankers') and Hax Bil & Plåt
 (`HAX_GARAGE`, at the end of r12: a garage the cars drive into for repairs, `haxGarage` in sites.js)). Now and then the
 raggare meet at Kungsporten or Snigel (`meetStep`, every `MEET_EVERY` s, `MEETS`; at Snigel `SNIGEL_MEET`, bays along its lot's west edge): five old cars (`RAGG_KINDS`, models `raggCar`: an eighties
-hatchback, a boxy saloon, a coupe and a fifties American; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
+hatchback, an eighties estate (`volvo.js`, from Tinkercad, with daytime running lights: `MAT.drl`), a coupe and a
+fifties American; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
 their instances) come in from the nearest edges by the shortest way (`TR.toLot`: a tour with a goal, `goalCost` over
 `distFrom`), cruising slowly, park side by side in the front row's meet bays (`KUNGS_MEET`, `KUNGS_LOT.meet`) and leave the
 nearest way; Kungsporten queues meanwhile (`hooks.onMeet(place)`, once the first has parked: the news, `MEET_NEWS[place]` in main.js). The stores are Korvkungen,
