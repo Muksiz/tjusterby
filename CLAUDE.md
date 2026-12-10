@@ -83,7 +83,8 @@ label:
 ### Write your own tests
 
 Prove that what you build works with headless tests of your own, written alongside the change. Don't rely on
-trying it by hand or on reading the code.
+trying it by hand or on reading the code. A new test is not necessary when the change or new feature is really
+small (e.g. removing a button or minor UI/copy tweaks).
 
 - Tests live in `tests/`, named `*.test.js`, and run with `bun test` (Bun's built-in runner, no extra packages).
   `tests/game.test.js` is an example to copy.
@@ -103,7 +104,7 @@ There is no linter, so check by hand as well:
 
 - Look at `main` again: `git fetch origin` and merge `origin/main` into your branch, resolve any conflicts, and
   run the checks below on the merged result. `main` has likely moved since you started.
-- `bun test` passes, with your new tests among them.
+- `bun test` passes, with any new tests among them.
 - `bun run build` succeeds, and the build makes no external requests.
 - For any change to the game's numbers or rules: `bun run sim 4 ostbanan` and `bun run sim 4 googol`. Both
   routes should still finish in about 45 minutes.
