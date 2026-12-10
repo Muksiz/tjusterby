@@ -18,3 +18,12 @@ export function stepTod(tod, mode, dt, { cruise = false, reduce = false } = {}) 
   const left = (to - tod + 1) % 1, step = reduce ? 1 : dt * EASE
   return { tod: step >= left ? to : (tod + step) % 1, to }
 }
+
+// The season, likewise: the leaf/snowflake button goes summer, winter, or the cycle (the default), where summer and winter
+// take turns, SEASON_DAYS days (of CYCLE s) each. The cycle's clock (t, seconds) runs in world/index.js whatever the
+// time-of-day mode, and stands still once everything has become paperclips.
+export const SEASONS = ['summer', 'winter', 'cycle']
+export const SEASON_DAYS = 2
+export const nextSeason = mode => SEASONS[(SEASONS.indexOf(mode) + 1) % SEASONS.length]
+// is it winter in mode, t seconds into the cycle (summer first)?
+export const winterAt = (mode, t = 0) => mode === 'winter' || (mode === 'cycle' && Math.floor(t / (SEASON_DAYS * CYCLE)) % 2 === 1)

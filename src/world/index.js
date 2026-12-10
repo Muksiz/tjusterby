@@ -15,7 +15,7 @@ import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
 import { buildVehicles } from './vehicles.js'
 import { debugView } from './debugview.js'
-import { DAY_T, NIGHT_T, TIME_MODES, stepTod } from './daytime.js'
+import { DAY_T, NIGHT_T, TIME_MODES, stepTod, SEASONS, winterAt } from './daytime.js'
 import { nameNodes, nearestNode, jamLog, exportLog } from '../debuglog.js'
 import { REASONS } from '../debug.js'
 import { buildSites } from './sites.js'
@@ -182,7 +182,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const overlay = buildOverlay(container, L)
   const gem = buildGem(L, scene, emit, { low: quality === 'low' })
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce })
-  winter.set(opts.winter, true)
+  // summer, winter or the cycle (daytime.js SEASONS), and how far into the cycle (s)
+  let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
+  winter.set(winterAt(seasonMode, yearT), true)
   // after everything else is built: it collects what stands in Hammars
   const flood = buildFlood(L, scene, { terrain: terrain.terrain, groundCanvas: terrain.groundCanvas, groundTex: terrain.groundTex, texScale: terrain.texScale, board: BOARD, emit })
   // the bar, its screen and the road down to it go under the waves with Hammars
@@ -713,6 +715,9 @@ export async function createWorld(container, hooks, opts = {}) {
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
     // (the clock stands still once everything has become paperclips)
     if (!frozen) tod = stepTod(tod, timeMode, dt, { cruise: !!cruiseNight, reduce }).tod
+    // the seasons' cycle: the snow comes and goes (winter.js eases it)
+    if (seasonMode === 'cycle' && !frozen) yearT += dt
+    { const w = winterAt(seasonMode, yearT); if (w !== winter.on) { winter.set(w); lv?.winter.set(w) } }
     {
       const to = cruiseNight ? 1 : 0
       if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1)
@@ -907,7 +912,8 @@ export async function createWorld(container, hooks, opts = {}) {
     setTime(mode) { if (TIME_MODES.includes(mode)) timeMode = mode },
     // debug mode's stress test: k times the fleets' caps and the road cars (main.js draws the world again after)
     setStress(k) { vehicles.setStress(k) },
-    setWinter(on) { winter.set(on); lv?.winter.set(on) },
+    // summer, winter or the cycle (daytime.js SEASONS)
+    setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; const w = winterAt(mode, yearT); winter.set(w); lv?.winter.set(w) },
     // where the compass is (for checking from the console)
     compassAt: () => tabletop.object.position.toArray().map(v => +v.toFixed(1)),
     dropCompass: (x, z) => tabletop.drop(x, z),
@@ -952,7 +958,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const vs = vehicles.debugList(true).map(i => ({ id: i.id, kind: i.kind, state: i.state, why: i.why ?? null, for: Math.round(i.wt || 0), route: i.route ?? null, goal: i.goal ?? null, junction: junctionOf(i.next, null)?.id ?? null, x: Math.round(i.x), z: Math.round(i.z), roads: i.roads }))
       const count = k => vs.filter(v => v.kind === k).length
       return exportLog(tlog, {
-        meta: { saved: new Date().toISOString(), board: where, cars: count('bil'), tankers: count('lastbil'), buses: count('buss'), dumpers: count('dumper'), rubbish: count('sopbil'), time: timeMode, tod: +tod.toFixed(3), ...meta },
+        meta: { saved: new Date().toISOString(), board: where, cars: count('bil'), tankers: count('lastbil'), buses: count('buss'), dumpers: count('dumper'), rubbish: count('sopbil'), time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on, ...meta },
         junctions: named, routes: routeList(), vehicles: vs, reasons: Object.fromEntries(Object.entries(REASONS).map(([k, [t]]) => [k, t])),
         details: details == null ? null : { text: details, followed: selInfo ? { id: selInfo.id, name: selInfo.name, why: selInfo.why ?? null, route: selInfo.route ?? null, goal: selInfo.goal ?? null, junction: jName(junctionOf(selInfo.next, selInfo.x, selInfo.z)), x: Math.round(selInfo.x), z: Math.round(selInfo.z) } : null, camera: controls.target.toArray().map(v => Math.round(v)) },
       })

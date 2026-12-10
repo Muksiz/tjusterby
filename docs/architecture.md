@@ -512,6 +512,9 @@ midnight, the sun up until .7). The sun/moon button (main.js, `prefs.time`) goes
 cycle, the default, a day lasts `CYCLE` s (`stepTod`), and switching to day or night eases forward through dusk or dawn.
 world/index.js `applyTime` lights the board from `tod` and gives the vehicles the night (`nightK`), which thins the
 background traffic and keeps the commuters home. A night cruise holds it at night whatever the mode.
+The season likewise (daytime.js `SEASONS`, `prefs.season`): the leaf/snowflake button goes summer, winter, cycle
+(`nextSeason`); in the cycle, the default, summer and winter take turns `SEASON_DAYS` days each (`winterAt`, over
+world/index.js `yearT`), and winter.js eases the snow in and out.
 Headlights (`addBeams`, `headlights(o, night, high)`): the trucks, buses, rubbish trucks and Ville's taxi light the road ahead
 at night (`nightK`, the update's night), and the high beams flash a glare at the lamps by day too. Each vehicle has one
 quad of light ahead of its lamps, textured with `beamAlpha` (`world/beam.js`, no three.js, tested in `tests/beam.test.js`):

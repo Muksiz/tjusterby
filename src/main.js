@@ -1,5 +1,5 @@
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
-import { TIME_MODES, nextMode } from './world/daytime.js'
+import { TIME_MODES, nextMode, SEASONS, nextSeason } from './world/daytime.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
@@ -35,7 +35,7 @@ const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = restore(newGame(), load())
-const prefs = Object.assign({ autoFollow: true, winter: false, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
+const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
@@ -43,6 +43,9 @@ prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 // day, night or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
 if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
 delete prefs.night
+// summer, winter or the seasons' cycle, likewise
+if (!SEASONS.includes(prefs.season)) prefs.season = prefs.winter ? 'winter' : 'cycle'
+delete prefs.winter
 delete prefs.dev
 delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
@@ -736,7 +739,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, winter: prefs.winter, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -986,12 +989,14 @@ function setTool() {
   $('#vday').classList.toggle('night', prefs.time === 'night')
   $('#vday').classList.toggle('cycle', prefs.time === 'cycle')
   $('#vday').setAttribute('aria-label', { day: 'Byt till natt', night: 'Låt dag och natt växla', cycle: 'Byt till dag' }[prefs.time])
-  $('#vwinter').classList.toggle('winter', prefs.winter)
-  $('#vwinter').setAttribute('aria-label', prefs.winter ? 'Byt till sommar' : 'Byt till vinter')
+  // the leaf/snowflake button: summer, winter or the seasons' cycle
+  $('#vwinter').classList.toggle('winter', prefs.season === 'winter')
+  $('#vwinter').classList.toggle('cycle', prefs.season === 'cycle')
+  $('#vwinter').setAttribute('aria-label', { summer: 'Byt till vinter', winter: 'Låt årstiderna växla', cycle: 'Byt till sommar' }[prefs.season])
 }
 $('#travel').addEventListener('click', () => world?.travel('main'))
 $('#vday').addEventListener('click', () => { prefs.time = nextMode(prefs.time); savePrefs(); world?.setTime(prefs.time); setTool() })
-$('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
+$('#vwinter').addEventListener('click', () => { prefs.season = nextSeason(prefs.season); savePrefs(); world?.setSeason(prefs.season); setTool() })
 setTool()
 
 // ---------- ledger: sticky compact bank & collapsible sections ----------
@@ -1380,7 +1385,7 @@ setInterval(() => {
   // the soundscape follows the camera (world.hear); without the map there is only the wind
   const scape = booted ? world.hear(S.route === 'googol' && !S.lost ? S.own.dc : 0) : null
   ambient({
-    night: scape ? scape.night : +(prefs.time === 'night'), winter: scape ? scape.winter : +prefs.winter, scape,
+    night: scape ? scape.night : +(prefs.time === 'night'), winter: scape ? scape.winter : +(prefs.season === 'winter'), scape,
     trains: S.route === 'ostbanan' && S.own.tag > 0, gem: S.gemOn && !S.lost, gemK: S.gemOn && !S.lost ? gemPct(S) / 100 : 0,
   }, dt)
   radioStep(dt)

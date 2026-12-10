@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test'
-import { DAY_T, NIGHT_T, CYCLE, TIME_MODES, nextMode, targetOf, stepTod } from '../src/world/daytime.js'
+import { DAY_T, NIGHT_T, CYCLE, TIME_MODES, nextMode, targetOf, stepTod, SEASONS, SEASON_DAYS, nextSeason, winterAt } from '../src/world/daytime.js'
 
 describe('time of day', () => {
   test('the button goes day, night, cycle and round again', () => {
@@ -41,5 +41,24 @@ describe('time of day', () => {
 
   test('with reduced motion a switch is at once', () => {
     expect(stepTod(DAY_T, 'night', .016, { reduce: true }).tod).toBe(NIGHT_T)
+  })
+})
+
+describe('seasons', () => {
+  test('the button goes summer, winter, cycle and round again', () => {
+    expect(nextSeason('summer')).toBe('winter')
+    expect(nextSeason('winter')).toBe('cycle')
+    expect(nextSeason('cycle')).toBe('summer')
+  })
+
+  test('summer and winter hold; the cycle takes turns, SEASON_DAYS days each, summer first', () => {
+    const SEASON = SEASON_DAYS * CYCLE
+    expect(winterAt('summer', 5 * SEASON)).toBe(false)
+    expect(winterAt('winter', 0)).toBe(true)
+    expect(winterAt('cycle', 0)).toBe(false)
+    expect(winterAt('cycle', SEASON - 1)).toBe(false)
+    expect(winterAt('cycle', SEASON + 1)).toBe(true)
+    expect(winterAt('cycle', 2 * SEASON + 1)).toBe(false)
+    expect(SEASONS).toEqual(['summer', 'winter', 'cycle'])
   })
 })

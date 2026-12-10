@@ -229,7 +229,8 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .tool .cut{stroke:var(--pine)}
 #vday .moon,#vday .cyc,#vday.night .sun,#vday.cycle .sun{display:none}
 #vday.night .moon,#vday.cycle .cyc{display:block}
-#vwinter .flake,#vwinter.winter .leaf{display:none}
+#vwinter .flake,#vwinter .cyc,#vwinter.winter .leaf,#vwinter.cycle .leaf{display:none}
+#vwinter.cycle .cyc{display:block}
 #vwinter.winter .flake{display:block}
 /* centred over the part of the map the ledger leaves free */
 /* debug mode's readout (main.js setDebug): bottom right of the map, over it, never in the way of a click */

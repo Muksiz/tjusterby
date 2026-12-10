@@ -6,7 +6,7 @@
 
 ## Höjdpunkter
 
-- **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data. Dagen går över i natt och tillbaka (sol/måne-knappen växlar mellan dag, natt och dygnet runt), och pendlarna kör till jobbet på dagen och hem igen.
+- **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data. Dagen går över i natt och tillbaka (sol/måne-knappen växlar mellan dag, natt och dygnet runt), sommar blir vinter (löv/snöflinga-knappen: sommar, vinter eller årstiderna som växlar), och pendlarna kör till jobbet på dagen och hem igen.
 - **Politik & press:** Ge kuvert, ordna korvgrillfester och bjud fullmäktige på hummermiddag.
 - **Syntetiserad ljudbild:** Ljudeffekter, bilradio och kamerastyrd ambiens.
 
