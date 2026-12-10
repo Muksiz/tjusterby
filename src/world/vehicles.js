@@ -552,9 +552,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     return g
   }
-  // stuck this long whatever the reason (f: how fast it may go): it goes anyway for BOSS seconds
-  const stallStep = (v, f, dt) => {
+  // stuck this long whatever the reason (f: how fast it may go): it goes anyway for BOSS seconds. Not at a traffic
+  // light (rs 'light') or waiting for room past one ('box'): those clear by themselves, and a boss would run the red
+  const stallStep = (v, f, dt, rs) => {
     if (v.boss > 0) { v.boss -= dt; return }
+    if (rs === 'light' || rs === 'box') return
     v.stall = f < .05 ? (v.stall || 0) + dt : 0
     if (v.stall > STALL) { v.boss = BOSS; v.stall = 0; dbgEv('boss', v) }
   }
@@ -750,7 +752,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           v.slow = f < .05 && !v.legit ? (v.slow || 0) + dt : 0
           if (givesUp(v, v.slow)) { v.ghost = 3; v.slow = 0; dbgEv('ghost', v) }
           if (v.ghost > 0) v.ghost -= dt
-          if (it.moving && !still) stallStep(v, f, dt)
+          if (it.moving && !still) stallStep(v, f, dt, rs)
           // (held up itself, at a red light or in a queue: the cars need not give way to it yet)
           if (v.jNext) v.jNext.held = !it.moving || f < .3
           if (!it.hold) v.tc += (it.tcN - v.tc) * easeF(v, f, still ? 0 : dt)
@@ -1160,7 +1162,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               { const g = ringYield(P, v.s, v.dir, DH, v); if (g < follow) { follow = g; why = true; rs = 'ring' } }
               { const gj = junctionYield(v, P, v.s, v.dir, DH, speed, dt), gm = mergeYield(v, P, v.s, v.dir, DH, dt), g = Math.min(gj, gm); if (g < follow) { follow = g; why = true; rs = gm < gj ? 'merge' : 'junction' } }
               if (!why && !(v.ghost > 0) && !P.rest && !P.coffee) follow = passStep(v, o, P, v.s, v.dir, DH, by, follow, dt)
-              stallStep(v, follow, dt)
+              stallStep(v, follow, dt, rs)
               if (v.jNext) v.jNext.held = follow < .3
               v.root = follow < .3 && why; v.heldBy = follow < .3 && !why ? by : null
               v.why = follow < .3 ? rs : null
