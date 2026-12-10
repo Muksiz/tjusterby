@@ -97,7 +97,7 @@ describe('model import', () => {
 
 describe('the raggare yank, from Tinkercad (yank.js)', () => {
   test('its lamps at the front and back, its length, no roof of its own colour', async () => {
-    const { cruiserBody, cruiserRoof, cruiserRest, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, CRUISER_BEAM } = await import('../src/assets/vehicles/cruiser.js')
+    const { cruiserBody, cruiserRoof, cruiserRest, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } = await import('../src/assets/vehicles/cruiser.js')
     const b = g => (g.computeBoundingBox(), g.boundingBox)
     expect(b(cruiserRest).max.x - b(cruiserRest).min.x).toBeCloseTo(5.4, 1)
     expect(b(cruiserRest).min.y).toBeCloseTo(0, 2)
@@ -112,6 +112,12 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     expect(TAIL_AT.length).toBe(2)
     for (const [x, , z] of TAIL_AT) { expect(x).toBeLessThan(-2.3); expect(Math.abs(z)).toBeGreaterThan(.3) }
     expect(TAIL_AT[0][2] * TAIL_AT[1][2]).toBeLessThan(0)
+    // of its two tail lights a side the outer one flashes, the inner one stays lit
+    const n = g => g.attributes.position.count, zs = g => { const p = g.attributes.position; return [...Array(n(g)).keys()].map(i => Math.abs(p.getZ(i))) }
+    expect(n(cruiserTail.flash) + n(cruiserTail.steady)).toBe(n(cruiserLamps.rear))
+    expect(n(cruiserTail.flash)).toBe(n(cruiserTail.steady))
+    expect(Math.min(...zs(cruiserTail.flash))).toBeGreaterThan(Math.max(...zs(cruiserTail.steady)))
+    for (const [, , z] of TAIL_AT) expect(Math.abs(z)).toBeGreaterThan(.5)
     expect(cruiserAmber.attributes.position.count).toBeGreaterThan(0)
     expect(CRUISER_BEAM.front).toBeCloseTo(b(cruiserLamps.front).max.x, 3)
   })

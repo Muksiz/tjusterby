@@ -12,9 +12,10 @@ const CRUISER_PAINT = [[0xc8312a, 0xf4f4f2], [0x6cc0cc, 0xf4f4f2], [0xe8a8c4, 0x
   [0x3a7a5a, 0xf4f4f2], [0xf4f4f2, 0x2f6fb3], [0x7a2f5a, 0xf4f4f2], [0x2f4f8a, 0x9fd3ea], [0xe07a2a, 0xf4f4f2]]
 const cruiserLamps = { front, rear }
 // The flashers. In front, amber: the model's own (orange in Tinkercad: blink), else two lamps of our own at the
-// front corners. Behind, an old American car flashes its red tail lights (cruiserLamps.rear), so there are no amber
-// lamps there. The glow sprites go to the middle of each side's lamps (AMBER_AT in front, TAIL_AT behind), worked out
-// from the parts, so they follow them when they are moved in the asset editor.
+// front corners. Behind, an old American car flashes its red tail lights, so there are no amber lamps there: the
+// outer lamp on each side flashes (cruiserTail.flash), the inner one stays lit (cruiserTail.steady). The glow sprites
+// go to the middle of each side's flashers (AMBER_AT in front, TAIL_AT behind). Both are worked out from the parts,
+// so they follow them when they are moved in the asset editor.
 const AMBER = blink ? [blink] : [
   part(box(.1, .12, .2), W, { x: 2.6, y: .7, z: .8 }),
   part(box(.1, .12, .2), W, { x: 2.6, y: .7, z: -.8 }),
@@ -26,8 +27,26 @@ const sides = g => {
   for (let i = 0; i < p.count; i++) b[p.getZ(i) >= 0 ? 0 : 1].expandByPoint(v.fromBufferAttribute(p, i))
   return b.filter(x => !x.isEmpty()).map(x => x.getCenter(new THREE.Vector3()).toArray())
 }
-const AMBER_AT = sides(cruiserAmber), TAIL_AT = sides(rear)
+// the tail lights split by their triangles: those further out than half way between the innermost and outermost lamp
+// flash, the rest stay lit (a non-indexed geometry: shape() and merge() make them so)
+const splitOut = g => {
+  const p = g.attributes.position, tri = p.count / 3, zOf = t => Math.abs(p.getZ(t * 3) + p.getZ(t * 3 + 1) + p.getZ(t * 3 + 2)) / 3
+  let lo = Infinity, hi = 0
+  for (let t = 0; t < tri; t++) { const z = zOf(t); lo = Math.min(lo, z); hi = Math.max(hi, z) }
+  const pick = out => {
+    const ts = [...Array(tri).keys()].filter(t => (zOf(t) > (lo + hi) / 2) === out), r = new THREE.BufferGeometry()
+    for (const [k, a] of Object.entries(g.attributes)) {
+      const arr = new a.array.constructor(ts.length * 3 * a.itemSize)
+      ts.forEach((t, i) => arr.set(a.array.subarray(t * 3 * a.itemSize, (t + 1) * 3 * a.itemSize), i * 3 * a.itemSize))
+      r.setAttribute(k, new THREE.BufferAttribute(arr, a.itemSize, a.normalized))
+    }
+    return r
+  }
+  return { steady: pick(false), flash: pick(true) }
+}
+const cruiserTail = splitOut(rear)
+const AMBER_AT = sides(cruiserAmber), TAIL_AT = sides(cruiserTail.flash)
 // where the headlights' beam starts and how far out the lamps are (the instanced cars' beam pair)
 const CRUISER_BEAM = (() => { front.computeBoundingBox(); const b = front.boundingBox; return { front: b.max.x, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) * .75 } })()
 
-export { W, cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, CRUISER_BEAM }
+export { W, cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, cruiserTail, CRUISER_BEAM }

@@ -45,4 +45,4 @@ now: the yank 5.4, cars about 4.4 to 4.8, the bus 10.4.
 
 The yank's flashers on the night cruise: orange parts at the front become its amber flashers (until it has some,
 `cruiser.js` adds two lamps of its own at the front corners). It needs none at the back: like an old American car, it
-flashes its red tail lights there.
+flashes its red tail lights there: the outer one on each side (`cruiserTail.flash`), the inner one stays lit.

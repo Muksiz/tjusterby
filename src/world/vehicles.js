@@ -19,7 +19,7 @@ import { amberGlow, redGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headli
 import { locoGeo, midGeo } from '../assets/vehicles/train.js'
 import { freightLocoGeo, tankGeo } from '../assets/vehicles/freight.js'
 import { carGeo, carLamps } from '../assets/vehicles/car.js'
-import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
+import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 
@@ -2062,7 +2062,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       root.add(o); all.push(o); cr.list.push(o)
     }
     cr.amber = [0, 1].map(() => new THREE.MeshStandardMaterial({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 0, roughness: .4 }))
-    // the tail lights flash red (an old American car's rear indicators), so each beat has its own red
+    // the outer tail lights flash red (an old American car's rear indicators), so each beat has its own red
     cr.red = [0, 1].map(() => { const m = MAT.red.clone(); m.emissive.set(0xff0800); return m })
     const inst = (geo, mat, n, shadow) => {
       const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.castShadow = shadow; m.visible = false
@@ -2075,11 +2075,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const [b, r] = CRUISER_PAINT[(i * 7) % CRUISER_PAINT.length]
       body.setColorAt(i, c.set(b)); roof?.setColorAt(i, c.set(r))
     }
-    // the flashers, amber in front and the tail lights behind: every other car on the other beat
+    // the flashers, amber in front and the outer tail lights behind: every other car on the other beat (the inner tail
+    // lights stay lit)
     const half = k => k ? Math.floor(N / 2) : Math.ceil(N / 2)
-    cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N),
+    cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N), inst(cruiserTail.steady, MAT.red, N),
       inst(cruiserAmber, cr.amber[0], half(0)), inst(cruiserAmber, cr.amber[1], half(1)),
-      inst(cruiserLamps.rear, cr.red[0], half(0)), inst(cruiserLamps.rear, cr.red[1], half(1))]
+      inst(cruiserTail.flash, cr.red[0], half(0)), inst(cruiserTail.flash, cr.red[1], half(1))]
     cr.beam = inst(beamPair(CRUISER_BEAM.front, CRUISER_BEAM.z), beamMat(TONE.old.beam), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
     // the glow: a sprite at each side's flashers, amber in front (AMBER_AT) and red behind (TAIL_AT), additive, in two
     // sets a colour that blink in turn
@@ -2105,7 +2106,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (!cr.dur) return
       const tt = performance.now() / 1000 - cr.t0
       if (tt >= cr.dur) { cr.dur = 0; for (const o of [...cr.list, ...cr.meshes]) { o.visible = false; o.userData.gapHid = false } return }
-      const N = cr.list.length, [body, roof, rest, lf, a0, a1, r0, r1, beam] = cr.parts
+      const N = cr.list.length, [body, roof, rest, lf, lr, a0, a1, r0, r1, beam] = cr.parts
       const gaps = L.net.gaps?.length > 0
       cr.list.forEach((o, i) => {
         // the second lap of the doubled ring: room for the wheelbase on both sides (see routes.cruise)
@@ -2115,7 +2116,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         const onGap = gaps && L.net.gapAt(o.position.x, o.position.z)
         o.scale.setScalar(onGap ? 0 : CAR_SIZE)
         o.updateMatrix()
-        for (const m of [body, roof, rest, lf, beam]) m?.setMatrixAt(i, o.matrix)
+        for (const m of [body, roof, rest, lf, lr, beam]) m?.setMatrixAt(i, o.matrix)
         const k = i % 2, j = i >> 1
         ;(k ? a1 : a0).setMatrixAt(j, o.matrix); (k ? r1 : r0).setMatrixAt(j, o.matrix)
         for (const g of cr.glow) if (g.k === k) g.at.forEach(([x, y, z], q) => {

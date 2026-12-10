@@ -235,7 +235,7 @@ Three layers, with data flowing one way:
    `<name>.shapes.js` (`shape.js` makes them geometries). So the asset editor edits an imported model like any other.
    The raggare's yank is the first (`yank.js`, used by `cruiser.js`: the meetups' `raggCar` and the night cruise,
    which takes its flashers and beam from it (amber flashers in front, the model's orange `blink` parts or two lamps of its
-   own until it has them; behind, the red tail lights flash, as on an old American car; glows at `AMBER_AT` and `TAIL_AT`;
+   own until it has them; behind, the outer red tail light a side flashes, as on an old American car (`cruiserTail`); glows at `AMBER_AT` and `TAIL_AT`;
    `CRUISER_BEAM`), and has no roof of its own colour
    when `cruiserRoof` is null). Its Tinkercad export is in `scripts/models/yank/`. `tests/model-import.test.js`.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
