@@ -260,6 +260,8 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .dbgdbtns #dbgcopy:hover{background:var(--acc-hi)}
 #dbgjson{font:500 11px/1.35 ui-monospace,Menlo,Consolas,monospace;resize:none}
 #dbgout{padding:22px;gap:16px}
+.dbgshot{margin:0;display:grid;gap:6px}
+.dbgshot img{width:100%;max-height:34vh;object-fit:contain;border-radius:10px;background:#0003}
 .sheet form[hidden],.dbgdet[hidden]{display:none}
 /* debug mode's junction ids on the map (world/index.js nameJunctions) */
 .lb3.tag3{font:600 10px/1 ui-monospace,Menlo,Consolas,monospace;color:#fff;background:rgb(10 20 30 / .62);padding:1px 3px;border-radius:3px;text-shadow:none;translate:-50% -100%;pointer-events:none}

@@ -14,6 +14,7 @@ import { lamps, vehicle } from '../assets/vehicles/parts.js'
 import { KINGPIN, TRAILER_AXLE } from '../assets/vehicles/tanker.js'
 import { sticker } from '../assets/vehicles/dumpTruck.js'
 import { LOWBOY_DECK, LOWBOY_NOSE } from '../assets/vehicles/lowboy.js'
+import { turnsCached, blinkSide } from './blinker.js'
 import { amberGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight } from '../assets/vehicles/lights.js'
 import { locoGeo, midGeo } from '../assets/vehicles/train.js'
 import { freightLocoGeo, tankGeo } from '../assets/vehicles/freight.js'
@@ -210,6 +211,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // box to clear), and is there room past it on P for something half long going dir (if not, it waits at the stop line
   // on green too, rather than stand in the box when the other way gets green)
   const inBox = (light, x, z) => Math.hypot(x - light.x, z - light.z) < light.stop - .5
+  const lightLoad = []
   function boxBusy(light) {
     for (const m of movers) for (const k of [-.9, 0, .9]) if (inBox(light, m.x + m.hx * m.half * k, m.z + m.hz * m.half * k)) return true
     for (const c of cars) if (c.P && shown(c) && !(c.wait > 0) && !(c.ghost > 0) && (inBox(light, c.x, c.z) || inBox(light, c.x - c.hx * CAR_L / 2, c.z - c.hz * CAR_L / 2))) return true
@@ -789,6 +791,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             v.obj.userData.blink(side, t)
             v.yieldOut = atStop ? st.wait < BUS_BLINK : (P.pull ?? []).some(([a, b]) => s >= a && s <= b)
           }
+          // the trucks' side marker lamps: amber, those on one side blinking coming up to a turn that way (blinker.js),
+          // and where the route says (P.blink: into and out of the rubbish trucks' loops)
+          if (v.obj.userData.markers) {
+            let side = 0
+            if (st.turn == null) {
+              if (dir > 0) for (const [a, b, sd] of P.blink ?? []) if (s >= a && s <= b) side = sd
+              side ||= blinkSide(turnsCached(P), s, dir)
+            }
+            v.blinkSide = side; v.obj.userData.markers(side, t)
+          }
           const age = t - v.obj.userData.born
           // (at the edge of the board, on the way off it or back on: out of sight)
           const edge = (P.edgeOut ? smooth(0, wb + 2, P.len - s) : 1) * (P.edgeIn ? smooth(0, wb + 2, s) : 1)
@@ -1008,6 +1020,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       trailer.scale.setScalar((K.phase === 'out' ? smooth(0, .6, t - K.born) : 1) * baseOf(trailer)); dig.scale.copy(trailer.scale)
       const ud = dig.userData, work = () => { ud.upper.rotation.y = Math.sin(t * .7) * .9; ud.boom.rotation.z = .2 + Math.sin(t * 1.7) * .3 }
       if (K.phase === 'out' || K.phase === 'home') setPose(trailer, towed(v, K.P))
+      // (its side marker lamps: with its truck's while towed, else off)
+      trailer.userData.markers?.(K.phase === 'out' || K.phase === 'home' ? v.blinkSide ?? 0 : null, t)
       if (K.phase === 'drop') {
         // swung round beside the way while the truck turns, nose towards its side and round
         const f = smooth(0, 1, K.t / K.T), A = K.from, B = K.park, c = Math.cos(Math.PI * f), sn = Math.sin(Math.PI * f)
@@ -1246,8 +1260,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             }
           }
           headlights(o, nightK, flashOf(v))
-          // (hazards on while it turns round at the tip loaded, and while it tips)
-          ud.hazard?.(!still && (v.tip || v.tipQ || (!!v.turn && ud.load.visible && v.s > 0)), t)
+          // (hazards on while it turns round at the tip loaded, and while it tips; its side markers blink with them, else
+          // with its indicators coming up to a turn, and are off parked in the yard)
+          const haz = !still && !!(v.tip || v.tipQ || (!!v.turn && ud.load.visible && v.s > 0))
+          ud.hazard?.(haz, t)
+          v.blinkSide = haz ? 2 : v.parked ? null : tn || v.dockStage || !v.P ? 0 : blinkSide(turnsCached(v.P), v.s, v.dir)
+          ud.markers?.(v.blinkSide, t)
           stuckAt(o, v)
         })
         if (!still) kitStep(dt, t)
@@ -2268,7 +2286,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     lightsAt: node => !!lights.at(node),
     // a lit junction's lights now (debug mode): its through road, and the state of each phase ('g', 'y', 'r'), and how
     // long its all-red has been held for a busy box
-    lightState(node) { const l = lights.at(node); return l ? { thru: l.thru, main: lights.state(l, 0), other: lights.state(l, 1), held: l.sig.held } : null },
+    lightState(node) { const l = lights.at(node); return l ? { thru: l.thru, main: lights.state(l, 0), other: lights.state(l, 1), held: l.sig.held, want: l.group[0].want ?? null } : null },
     debugLog(on) { dbgOn = !!on; if (!on) dbgEvents.length = 0 },
     // debug mode's stress test: k times the fleets' caps and the road cars (1: as in normal play). The fleets take it at
     // their next set(n) (world.setStress draws the world again); the spare cars come on from the edges over a few seconds
@@ -2304,7 +2322,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const v of sopbil.list) mover(v.obj, BOX.sopbil, v)
       for (const v of dumpers.list) mover(v.obj, BOX.dumper, v)
       mover(hx.obj, BOX.hax, hx); mover(vl.obj, BOX.ville, vl)
-      lights.update(still ? 0 : dt, boxBusy)
+      // (the queues at the lights: the cars on the roads and the trucks and buses, which count double)
+      lightLoad.length = 0
+      for (const c of cars) if (c.P && shown(c)) lightLoad.push(c)
+      for (const m of movers) lightLoad.push({ x: m.x, z: m.z, hx: m.hx, hz: m.hz, w: 2 })
+      lights.update(still ? 0 : dt, boxBusy, lightLoad)
       nightK = night
       trucks.update(t, still); buses.update(t, still); sopbil.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(dt, lerp(1, .3, night), still); planeFleet.update(t, still)

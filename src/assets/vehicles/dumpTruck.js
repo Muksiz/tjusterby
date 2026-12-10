@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { part, merge, box, cone, MAT, mesh } from '../../world/kit.js'
 import { badgeTexture } from '../../world/badges.js'
 import { BLACK, GLASS, CHROME, wheels, lamps, vehicle } from './parts.js'
-import { noPick, addBeams, BLINK_OFF, BLINK_ON, blinkSprite } from './lights.js'
+import { noPick, addBeams, BLINK_OFF, BLINK_ON, blinkSprite, sideMarkers } from './lights.js'
 
 // ---------- dump trucks (Box Schakt), with a hockey club's sticker on each side of the tipper ----------
 // the tipper (bed) is its own group, hinged at its back edge (x -4.6) so it can tip; the gravel load sits in it
@@ -20,6 +20,7 @@ const dumperGeo = (cab, rust) => merge([
   part(box(.5, .3, 2.2), CHROME, { x: 4.75, y: 1 }),
   part(box(.3, 2.2, .3), 0x444444, { x: 2, y: 2.2, z: -1.05 }), // the exhaust stack
   part(box(9, .4, 1.8), 0x333333, { x: -.2, y: .7 }),
+  ...[1, -1].map(sd => part(box(4.4, .14, .06), 0x2a2a2a, { x: .4, y: .55, z: sd * 1.18 })), // the side guards
   ...[-4.7, 2.2].flatMap(x => [part(box(.1, .8, .7), BLACK, { x, y: .3, z: 1.1 }), part(box(.1, .8, .7), BLACK, { x, y: .3, z: -1.1 })]), // mudflaps
   ...wheels([3.4, -2.6, -4], 1.1, .6, .55),
   ...(rust ? rustCab : []),
@@ -65,6 +66,7 @@ function addHazards(g) {
 export const dumper = () => {
   const g = vehicle(PAINT.ifk.cab, dumperLamps), plane = new THREE.PlaneGeometry(3.4, 1.7), body = g.children[0]
   addHazards(g)
+  sideMarkers(g, [[g, [[4.4, .3]], 1.33], [g, [[2.3, .55], [.4, .55], [-1.5, .55]], 1.22]])
   const bed = new THREE.Group(); bed.position.set(-4.6, 1.1, 0); g.add(bed)
   addBeams(g, 4.75, .85, 1.1)
   const bedMesh = mesh(PAINT.ifk.bed, MAT.vcShiny); bed.add(bedMesh)

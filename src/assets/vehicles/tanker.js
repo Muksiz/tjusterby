@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
 import { BLACK, GLASS, CHROME, wheels, lamps, vehicle } from './parts.js'
-import { addBeams } from './lights.js'
+import { addBeams, sideMarkers } from './lights.js'
 
 // The tankers are articulated (a semi-trailer): a tractor unit, and the tank on a trailer hinged at the fifth wheel,
 // KINGPIN ahead of the middle, that follows it round the bends (userData.trailer, swung by `articulate`). The trailer's
@@ -30,6 +30,8 @@ const semiTankGeo = color => {
     ...[1, -1].map(sd => part(box(.18, .8, .18), 0x555555, { x: -.3, y: .7, z: sd * .65 })),
     // the rear bumper, which carries the tail lights, and mudflaps behind the back wheels
     part(box(.3, .45, 2.3), 0x333333, { x: -5.4, y: .75 }),
+    // the side guards between the landing legs and the wheels, which carry the side marker lamps
+    ...[1, -1].map(sd => part(box(3.5, .14, .06), 0x2a2a2a, { x: -1.15, y: .75, z: sd * 1.2 })),
     part(box(.1, .7, .6), BLACK, { x: -5.15, y: .25, z: .85 }), part(box(.1, .7, .6), BLACK, { x: -5.15, y: .25, z: -.85 }),
     ...wheels([-3.6, -4.7], 1.05, .55, .5),
   ])
@@ -53,6 +55,8 @@ export const lastbil = i => {
   trailer.add(mesh(G.tank, MAT.vcShiny), new THREE.Mesh(truckLamps.rear, MAT.red), hose)
   hose.visible = false; g.add(trailer)
   g.userData.hose = hose; g.userData.trailer = trailer
+  // the side marker lamps: one low on the cab, three along the trailer's side guards and one by its tail
+  sideMarkers(g, [[g, [[4.7, .25]], 1.28], [trailer, [.4, -1.15, -2.7].map(x => [x - KINGPIN, .75]), 1.24], [trailer, [[-5.3 - KINGPIN, .75]], 1.17]])
   return g
 }
 

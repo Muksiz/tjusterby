@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { part, merge, box, MAT } from '../../world/kit.js'
 import { wheels, lamps, vehicle } from './parts.js'
+import { sideMarkers } from './lights.js'
 
 // Box Schakt's low-loader (the dump trucks tow it to a building site with an excavator on it: vehicles.dumpers' kit): a
 // low deck (its top at LOWBOY_DECK) between a gooseneck at the front, which rides on the truck, and two axles and the
@@ -15,4 +16,8 @@ const lowboyGeo = merge([
   ...wheels([-2.6, -3.7], 1, .42, .5),
 ])
 const lowboyLamps = lamps(0, -4.85, 1, .75).rear
-export const lowboy = () => { const g = vehicle(lowboyGeo); g.add(new THREE.Mesh(lowboyLamps, MAT.red)); return g }
+export const lowboy = () => {
+  const g = vehicle(lowboyGeo); g.add(new THREE.Mesh(lowboyLamps, MAT.red))
+  sideMarkers(g, [[g, [[2.5, .62], [-.5, .62], [-4.6, .62]], 1.4], [g, [[5.5, 1.55]], 1.22]])
+  return g
+}

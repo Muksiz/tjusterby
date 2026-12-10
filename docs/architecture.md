@@ -423,7 +423,13 @@ while the cars go by, and pulls out without waiting: with its indicator on (the 
 has right of way (`yieldOut`), and the cars and trucks coming up behind it stop and let it out (the movers in `updateCars`,
 `clearAhead`), from the moment it indicates, so a gap opens beside it as the one alongside moves on. Its
 indicators (`userData.blink`) follow `P.blink`: right into the bay, left out of it, right out of each roundabout, left into the
-station, right out of it. The trip's money pops up at the stop and at the station. Turning loops (`L.loops`, `turnLoop` in
+station, right out of it. The trip's money pops up at the stop and at the station. The trucks (tankers and their trailers, dump trucks, rubbish
+trucks, the low-loader) carry small amber side marker lamps (`sideMarkers` in assets/vehicles/lights.js,
+`userData.markers(side, t)`): lit while they drive, off parked, and those on one side blinking coming up to a turn that way.
+Where a route turns is worked out from its shape (`turnsOf` in world/blinker.js, no three.js, tests/blinker.test.js: the
+heading swinging by more than `MIN` within `WIN` units; round a roundabout only the right indicator on the way out), and
+`P.blink` where a route says (the rubbish trucks' loops); a dump truck's hazards blink them all, and the low-loader's
+follow the truck towing it. Turning loops (`L.loops`, `turnLoop` in
 sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbish trucks at Valkom.
 Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
 post at each way in at its stop line (`light.stop`: where the cars stop, traffic.js `BOX`; the post just ahead of a
@@ -431,7 +437,12 @@ waiting car's front), and a two-phase cycle (the through road, then the other). 
 in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).
 The cycle itself is `signal.js` (no three.js; tests/signal.test.js): each light keeps its own clock (`light.sig`), and the
 all-red before a green is held while anyone is still in the junction box (`boxBusy` in vehicles.js, up to `HOLD_MAX`), so
-something that came in late is never crossing when the other way gets green. Nobody goes in on green without room past
+something that came in late is never crossing when the other way gets green. The green is actuated: each light counts the queue on its
+phases' ways in (`light.ways`: pieces back along each road from the stop line, `approachLoad` in signal.js, a truck or bus
+counting double, and anyone asking `lights.stop` within 40 of it, so nobody waiting is missed), and `stepSignal` holds a
+green past its time while more than `CLEARED` is still queued on it (up to `MAX_GREEN`; for good while nobody waits on the
+other road), and ends it early after `MIN_GREEN` once nothing comes on it and the other road waits. Lights grouped on one
+clock sum their queues. The followed junction's readout shows them (`kö` through road/other). Nobody goes in on green without room past
 the box either: a fleet vehicle checks its path beyond the box for its own length (`roomPast`, reason `box`, `by` what
 takes the room), and a car the same stretch for stopped cars and for trucks and buses (`j:box`). Only what goes its way or
 across takes that room, never one coming the other way (`moverTakes`, `carTakes` in signal.js): the lanes close in at a
@@ -503,7 +514,10 @@ the red light. Only a stuck vehicle is a jam (`isStuck`): one in a ring of vehic
 deadlock, after `JAM_AFTER` s; magenta on the map), or one held `LONG_WAIT` s whatever the reason (a parked car never is). The readout lists the
 junctions where something got stuck ("Fastnat", by each junction's `stuck` seconds); "Spara logg" first asks what the player saw
 (the `#dbgdlg` dialog: text required), then shows it all as JSON to copy (`#dbgcopy`: the clipboard, else the text
-selected for the person to copy; an app's web view, such as the preview's, may allow no downloads) or download (`#dbgdl`) (`world.debugLog(meta, details)`, `exportLog`: a `readme`
+selected for the person to copy; an app's web view, such as the preview's, may allow no downloads) or download (`#dbgdl`), with a picture of
+the map as it was when "Spara logg" was pressed (`world.debugShot`: the view rendered, the labels and debug tags drawn in from
+the HTML overlay, a JPEG) shown beside it to save or download (`#dbgimgdl`) under the log's name, both shared at once where
+the page may (`#dbgshare`, the share sheet), its name in `details.screenshot` (`world.debugLog(meta, details)`, `exportLog`: a `readme`
 with instructions for whoever reads it, then `details`: that text, the vehicle or junction followed and the camera, then
 only what is blocked: the junctions where something got stuck and those in `focus` (the one followed, the one the camera
 looks at), the vehicles stuck now with what holds them up and the head of their queue (`stuckNow`), those held at those
