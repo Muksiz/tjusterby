@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, box, MAT } from './kit.js'
-import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
+import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
 import { traffic } from './traffic.js'
 import { MAP_CAP, STRESS_MAX } from '../caps.js'
 import { buildLights } from './lights.js'
@@ -1387,8 +1387,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   let TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [])
   {
-    const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + Math.ceil(Math.max(2, o.len / 200) / 2) * 2, 0)
-    const e18 = L.net.graph.roads.e18 ? 14 : 0
+    // (a map may ask for fewer: carEvery, a car each so many units of street, none on a street shorter; the simplified
+    // map has nine times the streets)
+    const every = L.map.carEvery, perRoad = o => every ? Math.round(o.len / every / 2) * 2 : Math.ceil(Math.max(2, o.len / 200) / 2) * 2
+    const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + perRoad(o), 0)
+    const e18 = L.net.graph.roads.e18 || every && Object.values(L.net.graph.roads).some(o => o.kind === 'e18') ? 14 : 0
     for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
   }
   // The raggare (RAGG_KINDS, a car each, main board only): idle until a meetup (meetStep), when each drives in from an
@@ -1601,7 +1604,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const MEET_EVERY = [200, 420], MEET_T = [70, 110]
   let meetT = 60 + r() * 90
   let meetNews = null
-  const MEETS = [['kungsporten', KUNGS_MEET], ['snigel', SNIGEL_MEET]]
+  // (a map with its own lots on its own roads gives them: L.map.meets)
+  const MEETS = L.map.meets ?? [['kungsporten', KUNGS_MEET], ['snigel', SNIGEL_MEET]]
   function meetStep(dt) {
     if (!RAGG_KINDS.length) return
     const rs = cars.filter(c => c.ragg)
@@ -1884,7 +1888,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   function buildPlaneRoute() {
     const g = L.airH + 2.3
     const R = (u, alt, v = 0) => { const [x, z] = fromRunway(u, v); return [x, g + alt, z] }
-    const W = (x, alt, z) => [x, g + alt, z]
+    // (the circuit round the board: its points given on the old board, oldAt puts them on the map shown)
+    const W = (x, alt, z) => { const [a, b] = oldAt(x, z); return [a, g + alt, b] }
     // [point, speed]
     const K = [
       [R(-86, 0), 3], [R(-60, 0), 14], [R(0, 0), 34], [R(40, 0), 42], [R(90, 6), 46], [R(170, 22), 48],

@@ -11,6 +11,12 @@ import { shapesOf } from './roadgeom.js'
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
 // TJ: the middle of Tjusterby (bales, tractors, press beacons)
 export const TJ = [296, 204]
+// Where a point given as numbers for this board stands on the board being built: here, where it is. The simplified map
+// (src/simple/game.js) sets f to its own projection of the old board, so the few spots the world's modules write as
+// numbers (sites.js: the E18 blockade, Neste's staff car park) land at their real place there too; the places in
+// SITES and the tables below it it sets outright.
+export const OLD_AT = { f: (x, z) => [x, z] }
+export const oldAt = (x, z) => OLD_AT.f(x, z)
 export const SITES = {
   station: [282, 246], depot: [212, 455],
   // Box Schakt: the excavators' yard and gravel pit in Box, by the E18 towards Helsingfors
@@ -54,16 +60,18 @@ export const SITES = {
   // Tolkis bollplan: two football pitches sharing a sideline west of Tolkisvägen, north of the reedy ponds (as in real
   // life), their goal ends towards and away from the road (footballA). Always there; people play on them on summer days
   football: [[425, 321.5], [414, 340.5]], footballMid: [419.5, 331], footballA: 1.05 + Math.PI / 2,
+  // how Kullo åkeri's depot, Box Schakt's yard and Borgå busstation are turned (depotAt, schaktAt, busStAt; the
+  // simplified map turns them to face their street: src/simple/fleet.js faceStreets)
+  depotA: -.4, schaktA: .5, busStA: .976,
 }
 // Kullo åkeri's lot, east of the depot: sites.js draws it, infra.js parks each tanker in a bay of its own. In the
-// depot's frame (DEPOT_A, as the building is turned; depotAt gives the world point): `bays` drive-through bays side
+// depot's frame (SITES.depotA, as the building is turned; depotAt gives the world point): `bays` drive-through bays side
 // by side down z, `w` apart from z0, nose east (x from x[0] to x[1]). A tanker comes in from the Sköldvik road up the
 // rear aisle (x = rear), pulls forward into its bay, and leaves by the front aisle (front), back along the south one
 // (z = south) and out at x = out. slab: the asphalt [x0, x1, z0, z1]
-export const DEPOT_A = -.4
 export const DEPOT_LOT = { bays: 14, w: 3.6, z0: 18.1, x: [19.5, 31.5], rear: 15.5, front: 35.5, south: 23.5, out: 20.5, slab: [12, 39.5, -31.5, 26.5] }
 export const depotAt = (lx, lz) => {
-  const [x, z] = SITES.depot, c = Math.cos(DEPOT_A), s = Math.sin(DEPOT_A)
+  const [x, z] = SITES.depot, c = Math.cos(SITES.depotA), s = Math.sin(SITES.depotA)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
 // the Snigel petrol station (sites.js snigel(), turned snigelFace; snigelAt gives the world point), in its own frame: the
@@ -83,11 +91,10 @@ export const SNIGEL_TANK = {
 // [road, a point by it]), a bay for each way with a shelter behind it. The buses pull into the bay, stand there off the
 // road while the cars go by, and pull out again. buildLand shapes it (L.stops), sites.js lays its asphalt and shelters
 export const BUS_STOP = { busA: ['r1', [336, 205]] }
-// Borgå busstation (SITES.busSt, turned BUS_ST_A; busStAt gives the world point), in its own frame: x along Lovisavägen
+// Borgå busstation (SITES.busSt, turned SITES.busStA; busStAt gives the world point), in its own frame: x along Lovisavägen
 // (r4) to the north-east, z out towards it (its middle at z = road). The buses (infra.js routes.buss) turn left off r4
 // into the lot (`inn`), stop at the platform (`stop`, facing +x, the platform on their right), then drive on past it and
 // round to the right, out by the lot's far end (`outt`) and right onto r4. slab: the asphalt [x0, x1, z0, z1]; platform: [x0, x1, z0, z1]
-export const BUS_ST_A = .976
 export const BUS_ST = {
   road: 14, slab: [-28, 22, -8, 11.5], platform: [-6, 10, 1.9, 4.6],
   inn: [[-21, 14], [-18, 12.4], [-15, 8.5], [-12, 4], [-9, 1], [-5, 0], [5, 0]],
@@ -96,7 +103,7 @@ export const BUS_ST = {
   outt: [[5, 0], [9, 0], [12.5, .1], [15.6, 1], [17.9, 3], [19, 5.6], [19, 8.2], [17.9, 10.6], [15.6, 12.2], [12.5, 12.8], [9, 12.9]],
 }
 export const busStAt = (lx, lz) => {
-  const [x, z] = SITES.busSt, c = Math.cos(BUS_ST_A), s = Math.sin(BUS_ST_A)
+  const [x, z] = SITES.busSt, c = Math.cos(SITES.busStA), s = Math.sin(SITES.busStA)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
 // the bay: BAY_W wider than the road for BAY_L either side of the stop, tapering back to the road's edge over BAY_T
@@ -106,16 +113,15 @@ export const snigelAt = (lx, lz) => {
   const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
-// Box Schakt's yard (sites.js schakt(), turned SCHAKT_A; schaktAt gives the world point), in its own frame: r0 runs along
+// Box Schakt's yard (sites.js schakt(), turned SITES.schaktA; schaktAt gives the world point), in its own frame: r0 runs along
 // z = 34. slab: the gravel [x0, x1, z0, z1]. The dump trucks' home is the loading spot (home), where the loader (at
 // `loader`, digging from the heap at `heap`) fills each one; they come in and out by the gate (x = gate) and queue
 // inside it. When the drivers have had enough (dumpState 'tired') each parks in a bay of its own on the east side: from
 // home along z = cross to the aisle (x = aisle), down it and nose east into the bay (to x = bayX), `bays` of them `w`
 // apart down z from z0
-export const SCHAKT_A = .5
 export const SCHAKT_YARD = { slab: [-17, 29.5, -13, 22.5], home: [2, 6], gate: 2, loader: [-7.5, 4], heap: [-13.5, 5], cross: 10.5, aisle: 14.5, bayX: 22.5, bays: 10, w: 3.3, z0: 19, dock: [[9.5, 14.5], 20] }
 export const schaktAt = (lx, lz) => {
-  const [x, z] = SITES.schakt, c = Math.cos(SCHAKT_A), s = Math.sin(SCHAKT_A)
+  const [x, z] = SITES.schakt, c = Math.cos(SITES.schaktA), s = Math.sin(SITES.schaktA)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
 // The dump trucks' haul tracks off the road to the big building sites (infra.js routes.jobs): from where they leave the
@@ -328,10 +334,10 @@ export const MAIN = {
     ...['station', 'borgaSt', 'krepSt'].map(k => [...SITES[k], 16, 18, { station: true }]),
     ...['depot', 'rink', 'party', 'swim'].map(k => [...SITES[k], 16, 18]),
     // Box Schakt's yard and its parking bays (SCHAKT_YARD), level with the yard's middle
-    [...schaktAt(6.2, 4.7), 27, 8, { at: SITES.schakt, keep: [24, 18.5, SCHAKT_A] }],
+    [...schaktAt(6.2, 4.7), 27, 8, { at: SITES.schakt, keep: [24, 18.5, SITES.schaktA] }],
     [...SITES.strom, 9, 8],
     // Kullo åkeri's shed and lot, all flat and level with the depot (DEPOT_LOT)
-    [...depotAt(13, -2), 33, 10, { at: SITES.depot, rect: [27.5, 31.5, DEPOT_A] }],
+    [...depotAt(13, -2), 33, 10, { at: SITES.depot, rect: [27.5, 31.5, SITES.depotA] }],
     // the big stores and their car parks, flat all over (rect, turned with them): Biltema's (33 by 32), as high as the
     // E18's side of its car park (y), and with no lift for the E18's crossing over Östbanan to the south; Kungsporten's
     // stores and car park; Snigel's forecourt (28 by 24)
@@ -347,7 +353,7 @@ export const MAIN = {
     // the dump trucks' tip sites: kept clear, spur and pile (TIPS)
     ...Object.values(TIPS).map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, 0, { keep: [Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 4, 7, Math.atan2(a[1] - b[1], b[0] - a[0])] }]),
     // Borgå busstation: not flattened (its lot lies on the gentle slope), only kept clear
-    [...busStAt(-3, 1.75), 0, 0, { keep: [25, 10.5, BUS_ST_A] }],
+    [...busStAt(-3, 1.75), 0, 0, { keep: [25, 10.5, SITES.busStA] }],
     // the top of Teleberget, flat for Radio Gupi's mast, and the flat at its foot for the station's hut
     [...SITES.tele, 4.5, 10, { keep: [6, 6, 0] }],
     [...SITES.gupiHut, 5, 5, { rect: [5.5, 3.8, SITES.gupiHutA] }],
@@ -432,6 +438,58 @@ function fillRings(rings, hit) {
   }
 }
 const ringPts = R => Array.from({ length: R.length / 2 + 1 }, (_, i) => [R[(i * 2) % R.length], R[(i * 2 + 1) % R.length]])
+
+// the bus stops (M.stops: { name: [road, point] }): the road's middle at the stop (Q) and its way there (t, along the
+// road's own direction; r to the right of it), at(u): the road's middle u along it from Q, and a bay on each side
+// (side 1: on the right of t, for the buses going that way; -1 the other). For each bay: shape(x, z), how far
+// outside its asphalt a point is (less than 0 inside: the road's edge to the bay's, tapering at the ends), and the
+// shelter behind it (shelter, shelterA its angle, facing the road)
+export function busStopOn(id, road, P0) {
+  const line = road.line, hw = road.w / 2, d2 = p => (p[0] - P0[0]) ** 2 + (p[1] - P0[1]) ** 2
+  const i = line.reduce((b, p, j) => d2(p) < d2(line[b]) ? j : b, 0), Q = line[i]
+  const a = line[Math.max(0, i - 3)], b = line[Math.min(line.length - 1, i + 3)], tl = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const t = [(b[0] - a[0]) / tl, (b[1] - a[1]) / tl], r = [-t[1], t[0]]
+  // the road's middle near the stop, each point with how far along it is from Q (u) and its own way (dir)
+  const span = BAY.L + BAY.T + 14, near = []
+  for (const step of [-1, 1]) for (let j = i, u = 0; j >= 0 && j < line.length && Math.abs(u) <= span; j += step) {
+    if (j !== i || step < 0) {
+      const p = line[j], q = line[Math.min(line.length - 1, j + 1)], o = line[Math.max(0, j - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1
+      near.push({ p, u, dir: [(q[0] - o[0]) / l, (q[1] - o[1]) / l] })
+    }
+    const nx = line[j + step]; if (nx) u += step * Math.hypot(nx[0] - line[j][0], nx[1] - line[j][1])
+  }
+  near.sort((A, B) => A.u - B.u)
+  const at = u => {
+    const k = near.findIndex(n => n.u >= u)
+    if (k <= 0) return near[k < 0 ? near.length - 1 : 0].p.slice(0, 2)
+    const A = near[k - 1], B = near[k], f = (u - A.u) / ((B.u - A.u) || 1)
+    return [lerp(A.p[0], B.p[0], f), lerp(A.p[1], B.p[1], f)]
+  }
+  // (x, z) in the stop's frame: how far along the road (u) and out to the right of it (v), from its nearest point
+  // (from the nearest point on the line between the road's points, not the nearest point itself: that one jumps from
+  // point to point where the road bends, and the bays' edges with it, in steps)
+  const frame = (x, z) => {
+    let best = null
+    for (let k = 0; k + 1 < near.length; k++) {
+      const A = near[k], B = near[k + 1], ex = B.p[0] - A.p[0], ez = B.p[1] - A.p[1], l2 = ex * ex + ez * ez || 1
+      const t = clamp(((x - A.p[0]) * ex + (z - A.p[1]) * ez) / l2, 0, 1), qx = A.p[0] + ex * t, qz = A.p[1] + ez * t, d = (x - qx) ** 2 + (z - qz) ** 2
+      if (!best || d < best.d) { const l = Math.sqrt(l2); best = { d, u: lerp(A.u, B.u, t), dir: [ex / l, ez / l], qx, qz, t, ex, ez, l2 } }
+    }
+    if (!best) { const n = near[0]; return [n.u + (x - n.p[0]) * n.dir[0] + (z - n.p[1]) * n.dir[1], (x - n.p[0]) * -n.dir[1] + (z - n.p[1]) * n.dir[0]] }
+    // (off either end of the line: on along it)
+    const dx = x - best.qx, dz = z - best.qz, along = dx * best.dir[0] + dz * best.dir[1]
+    return [best.u + along, dx * -best.dir[1] + dz * best.dir[0]]
+  }
+  const width = u => hw + BAY.W * (1 - smooth(BAY.L, BAY.L + BAY.T, Math.abs(u)))
+  const bays = [1, -1].map(side => {
+    const shape = (x, z) => { const [u, v0] = frame(x, z), v = v0 * side; return Math.max(v - width(u), hw - .6 - v, Math.abs(u) - BAY.L - BAY.T) }
+    const S = at(0), rr = side * (hw + BAY.W + 2.6), shelter = [S[0] + r[0] * rr, S[1] + r[1] * rr]
+    return { side, shape, shelter, shelterA: Math.atan2(-r[0] * side, -r[1] * side), mid: [S[0] + r[0] * side * (hw + BAY.W / 2), S[1] + r[1] * side * (hw + BAY.W / 2)] }
+  })
+  // what keeps houses and trees off: the bays and the shelters behind them
+  const near_ = (x, z, pad = 0) => { if (Math.hypot(x - Q[0], z - Q[1]) > span + 12) return false; const [u, v] = frame(x, z); return Math.abs(u) < BAY.L + BAY.T + 2 + pad && Math.abs(v) < hw + BAY.W + 5 + pad }
+  return { id, Q, t, r, hw, at, frame, bays, near: near_, C: Q }
+}
 
 export function buildLand(M = MAIN) {
   const noise = makeNoise(7), noise2 = makeNoise(23)
@@ -889,57 +947,8 @@ export function buildLand(M = MAIN) {
     const t = tunnelAt(x, z)
     return !!t && !inTunnel(t.s) && tunnelDrop(t.s) > .05 && t.d < cutW(t.s) + 3 + pad
   }
-  // the bus stops (M.stops: { name: [road, point] }): the road's middle at the stop (Q) and its way there (t, along the
-  // road's own direction; r to the right of it), at(u): the road's middle u along it from Q, and a bay on each side
-  // (side 1: on the right of t, for the buses going that way; -1 the other). For each bay: shape(x, z), how far
-  // outside its asphalt a point is (less than 0 inside: the road's edge to the bay's, tapering at the ends), and the
-  // shelter behind it (shelter, shelterA its angle, facing the road)
-  const stops = Object.fromEntries(Object.entries(M.stops ?? {}).map(([k, [id, P0]]) => {
-    const road = net.street(id), line = road.line, hw = road.w / 2, d2 = p => (p[0] - P0[0]) ** 2 + (p[1] - P0[1]) ** 2
-    const i = line.reduce((b, p, j) => d2(p) < d2(line[b]) ? j : b, 0), Q = line[i]
-    const a = line[Math.max(0, i - 3)], b = line[Math.min(line.length - 1, i + 3)], tl = Math.hypot(b[0] - a[0], b[1] - a[1])
-    const t = [(b[0] - a[0]) / tl, (b[1] - a[1]) / tl], r = [-t[1], t[0]]
-    // the road's middle near the stop, each point with how far along it is from Q (u) and its own way (dir)
-    const span = BAY.L + BAY.T + 14, near = []
-    for (const step of [-1, 1]) for (let j = i, u = 0; j >= 0 && j < line.length && Math.abs(u) <= span; j += step) {
-      if (j !== i || step < 0) {
-        const p = line[j], q = line[Math.min(line.length - 1, j + 1)], o = line[Math.max(0, j - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1
-        near.push({ p, u, dir: [(q[0] - o[0]) / l, (q[1] - o[1]) / l] })
-      }
-      const nx = line[j + step]; if (nx) u += step * Math.hypot(nx[0] - line[j][0], nx[1] - line[j][1])
-    }
-    near.sort((A, B) => A.u - B.u)
-    const at = u => {
-      const k = near.findIndex(n => n.u >= u)
-      if (k <= 0) return near[k < 0 ? near.length - 1 : 0].p.slice(0, 2)
-      const A = near[k - 1], B = near[k], f = (u - A.u) / ((B.u - A.u) || 1)
-      return [lerp(A.p[0], B.p[0], f), lerp(A.p[1], B.p[1], f)]
-    }
-    // (x, z) in the stop's frame: how far along the road (u) and out to the right of it (v), from its nearest point
-    // (from the nearest point on the line between the road's points, not the nearest point itself: that one jumps from
-    // point to point where the road bends, and the bays' edges with it, in steps)
-    const frame = (x, z) => {
-      let best = null
-      for (let k = 0; k + 1 < near.length; k++) {
-        const A = near[k], B = near[k + 1], ex = B.p[0] - A.p[0], ez = B.p[1] - A.p[1], l2 = ex * ex + ez * ez || 1
-        const t = clamp(((x - A.p[0]) * ex + (z - A.p[1]) * ez) / l2, 0, 1), qx = A.p[0] + ex * t, qz = A.p[1] + ez * t, d = (x - qx) ** 2 + (z - qz) ** 2
-        if (!best || d < best.d) { const l = Math.sqrt(l2); best = { d, u: lerp(A.u, B.u, t), dir: [ex / l, ez / l], qx, qz, t, ex, ez, l2 } }
-      }
-      if (!best) { const n = near[0]; return [n.u + (x - n.p[0]) * n.dir[0] + (z - n.p[1]) * n.dir[1], (x - n.p[0]) * -n.dir[1] + (z - n.p[1]) * n.dir[0]] }
-      // (off either end of the line: on along it)
-      const dx = x - best.qx, dz = z - best.qz, along = dx * best.dir[0] + dz * best.dir[1]
-      return [best.u + along, dx * -best.dir[1] + dz * best.dir[0]]
-    }
-    const width = u => hw + BAY.W * (1 - smooth(BAY.L, BAY.L + BAY.T, Math.abs(u)))
-    const bays = [1, -1].map(side => {
-      const shape = (x, z) => { const [u, v0] = frame(x, z), v = v0 * side; return Math.max(v - width(u), hw - .6 - v, Math.abs(u) - BAY.L - BAY.T) }
-      const S = at(0), rr = side * (hw + BAY.W + 2.6), shelter = [S[0] + r[0] * rr, S[1] + r[1] * rr]
-      return { side, shape, shelter, shelterA: Math.atan2(-r[0] * side, -r[1] * side), mid: [S[0] + r[0] * side * (hw + BAY.W / 2), S[1] + r[1] * side * (hw + BAY.W / 2)] }
-    })
-    // what keeps houses and trees off: the bays and the shelters behind them
-    const near_ = (x, z, pad = 0) => { if (Math.hypot(x - Q[0], z - Q[1]) > span + 12) return false; const [u, v] = frame(x, z); return Math.abs(u) < BAY.L + BAY.T + 2 + pad && Math.abs(v) < hw + BAY.W + 5 + pad }
-    return [k, { id, Q, t, r, hw, at, frame, bays, near: near_, C: Q }]
-  }))
+  // the bus stops (M.stops: { name: [road, point] }): busStopOn
+  const stops = Object.fromEntries(Object.entries(M.stops ?? {}).map(([k, [id, P0]]) => [k, busStopOn(id, net.street(id), P0)]))
 
   // on one of the map's hills (no houses there: towns.js)
   const onHill = (x, z) => (M.hills ?? []).some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr)

@@ -3,10 +3,10 @@
 // the hockey rink, the swimming hall, bus stops, protesters, sausage parties, envelopes, golden bales.
 import * as THREE from 'three'
 import { AIR, KREPPELBY } from '../data.js'
-import { rng, clamp, smooth, lerp, dLine } from './geo.js'
+import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
 import { derbyCanvas } from './badges.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
-import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 import { carGeo } from '../assets/vehicles/car.js'
@@ -264,7 +264,7 @@ function staffCars(L, spots, [toW, at], seed) {
 // the road a little way, a row of cars nosed in away from it
 export const NESTE_STAFF = [236, 513]
 function nesteStaff(L) {
-  const [cx, cz] = NESTE_STAFF, fr = [(lx, lz) => [cx + lx, cz + lz], NESTE_STAFF], g = new THREE.Group()
+  const [cx, cz] = oldAt(...NESTE_STAFF), fr = [(lx, lz) => [cx + lx, cz + lz], [cx, cz]], g = new THREE.Group()
   g.add(mesh(merge([drape(L, [-11, 6, -6.2, 6.2], 0x55595b, .5, .14, fr)])))
   g.add(staffCars(L, [-4.2, -1.4, 1.4, 4.2].map(z => [2.6, z, 0]), fr, 31))
   g.position.set(cx, L.height(cx, cz), cz)
@@ -572,7 +572,7 @@ export function busBays(L, st) {
 }
 
 // Borgå busstation (BUS_ST in land.js): asphalt on the gentle slope beside Lovisavägen, up to its edge, a kerbed
-// platform with a shelter on it, lamp posts and a sign by the road. Drawn turned BUS_ST_A at SITES.busSt
+// platform with a shelter on it, lamp posts and a sign by the road. Drawn turned SITES.busStA at SITES.busSt
 function busStation(L) {
   const B = BUS_ST, y0 = L.height(...SITES.busSt), parts = []
   const gy = (lx, lz) => { const p = busStAt(lx, lz); return Math.max(L.height(...p), L.groundY ? L.groundY(...p) : -Infinity) - y0 }
@@ -673,7 +673,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   scene.add(kst.group)
 
   // one-off sites
-  const depotObj = at(depot(L), ...SITES.depot, DEPOT_A); depotObj.visible = false
+  const depotObj = at(depot(L), ...SITES.depot, SITES.depotA); depotObj.visible = false
   scene.add(nesteStaff(L))
   const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
   // both of Tolkis's pitches in one group, so they hover and pick as one place
@@ -681,7 +681,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     const p = pitch(); p.position.set(x, L.height(...SITES.footballMid), z); p.rotation.y = SITES.footballA; footballObj.add(p); return p
   })
   scene.add(footballObj)
-  const yard = schakt(L), schaktObj = at(yard.group, ...SITES.schakt, SCHAKT_A); schaktObj.visible = false
+  const yard = schakt(L), schaktObj = at(yard.group, ...SITES.schakt, SITES.schaktA); schaktObj.visible = false
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
   const biltemaObj = at(biltema(), ...SITES.biltema, SITES.biltemaA); biltemaObj.visible = false
   const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
@@ -690,7 +690,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
   at(haxGarage(L), ...SITES.haxGarage, SITES.haxGarageA)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
-  const salmon = emit.add({ x: 491, y: .2, z: -10, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })
+  const salmon = emit.add({ x: SITES.damm[0] + 2, y: .2, z: SITES.damm[1] + 6, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })
   // Googol's dam across Borgå å (p_damm), and Saxby protesting beside it
   const damm = new THREE.Group()
   damm.add(mesh(merge([part(box(26, 7, 3.4), 0xa7a7a0, { y: -3 }), part(box(26.4, .5, 3.8), 0x8a8a84, { y: 4 }), part(box(3, 9, 4.4), 0x95958e, { x: 0, y: -3 })])))
@@ -711,11 +711,12 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     for (const b of stA.bays) stops.push(at(busStop(), ...b.shelter, b.shelterA, .1))
   }
   // and Borgå busstation, where they turn round
-  stops.push(at(busStation(L), ...SITES.busSt, BUS_ST_A))
+  stops.push(at(busStation(L), ...SITES.busSt, SITES.busStA))
   stops.forEach(s => { s.visible = false })
 
   // protesters
-  const SPOTS = [[262, 196], [272, 206], [258, 214], [316, 160], [310, 150], [324, 196], [270, 188], [304, 172], [252, 205], [318, 238], [276, 232], [248, 222], [328, 214], [266, 222]]
+  // (round Tjusterby: from TJ)
+  const SPOTS = [[-34, -8], [-24, 2], [-38, 10], [20, -44], [14, -54], [28, -8], [-26, -16], [8, -32], [-44, 1], [22, 34], [-20, 28], [-48, 18], [32, 10], [-30, 18]].map(([u, v]) => [TJ[0] + u, TJ[1] + v])
   const people = SPOTS.map(([x, z], i) => {
     for (let k = 0; k < 30 && (L.roadD(x, z) < 1.5 || L.railD(x, z) < 8); k++) { x += Math.cos(k) * 2; z += Math.sin(k) * 2 }
     const p = person(i)
@@ -727,7 +728,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   // Tjusterby (by the fields at Blinkon), more of them the angrier the village is. Traffic queues up behind them (vehicles.setGate).
   const block = new THREE.Group()
   const e18 = L.net.street('e18').line
-  const bi = e18.reduce((b, p, i) => Math.hypot(p[0] - 270, p[1] - 319) < Math.hypot(e18[b][0] - 270, e18[b][1] - 319) ? i : b, 0)
+  const [b0, b1] = oldAt(270, 319), bi = e18.reduce((b, p, i) => Math.hypot(p[0] - b0, p[1] - b1) < Math.hypot(e18[b][0] - b0, e18[b][1] - b1) ? i : b, 0)
   const [bx, bz] = e18[bi]
   const ad = [e18[bi + 3][0] - e18[bi - 3][0], e18[bi + 3][1] - e18[bi - 3][1]], al = Math.hypot(...ad)
   const ux = ad[0] / al, uz = ad[1] / al, px = -uz, pz = ux // along the road, and across it
@@ -1043,7 +1044,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       })
     },
     spawnGolden() {
-      const r = Math.random, cand = L.fields.filter(f => f.x > 40 && f.x < 960 && f.z > -20 && f.z < 700)
+      const r = Math.random, cand = L.fields.filter(f => f.x > BOARD.x0 + 120 && f.x < BOARD.x1 - 160 && f.z > BOARD.z0 + 60 && f.z < BOARD.z1 - 180)
       const f = cand[Math.floor(r() * cand.length)]
       const g = new THREE.Group()
       const bale = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 4, 24).rotateX(Math.PI / 2), goldMat)

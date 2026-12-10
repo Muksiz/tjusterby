@@ -28,6 +28,7 @@ import { paintGround, finishGround, waterOf, shapeHeights, distanceIn } from './
 import { KINDS } from '../src/simple/paint.js'
 import { pickHouses, roadIndex } from './simplemap/houses.js'
 import { placeLabels, centreOf, refineryTanks } from './simplemap/places.js'
+import { placeGame, gamePlaces } from './simplemap/gamesites.js'
 import { encodePNG } from './simplemap/png.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -118,7 +119,20 @@ const site = (name, back = 0) => { const p = centreOf(elements, name, proj); if 
 const sites = { cathedral: site('Borgå domkyrka'), kungsporten: site('Biltema', 6), refinery: site('Jalostamo') }
 const allBuildings = tiles.flatMap(t => t.buildings)
 const tanks = refineryTanks(allBuildings, { inBoard, ok: (x, z) => !env.water(x, z) && RI.nearest(x, z, 30).e > 7 && (!sites.refinery || Math.hypot(x - sites.refinery[0], z - sites.refinery[1]) > 30) })
-const keep = [[sites.cathedral, 16], [sites.kungsporten, 34], [sites.refinery, 30]].filter(k => k[0]).map(([p, r]) => [p[0], p[1], r]).concat(tanks.map(t => [t.x, t.z, t.r + 2]))
+// the game's own places (gamesites.js), and the houses kept off them
+const dWater = distanceIn(mask.water.map(v => 1 - v), mask.w, mask.h)
+const dryFor = (x, z) => { const k = cellOf(x, z); return k < 0 ? -1 : mask.water[k] ? -1 : dWater[k] }
+const named = name => { const p = centreOf(elements, name, proj); return p && inBoard(...p) ? p : null }
+const game = placeGame({
+  toNew: proj, named, fixed: sites,
+  land: (x, z, r) => inBoard(x, z) && dryFor(x, z) > r && x - r > S.x0 && z - r > S.z0 && x + r < S.x1 && z + r < S.z1,
+  shoreAt: (x, z, r) => dryFor(x, z) <= r + 3,
+  onWater: (x, z) => inWater(x, z),
+  road: (x, z) => RI.nearest(x, z, 60).e,
+})
+if (game.lost.length) console.log(`game places with no good spot: ${game.lost.join(' ')}`)
+const ROOM = Object.fromEntries(gamePlaces().map(p => [p.key, p.r]))
+const keep = Object.entries(game.places).filter(([k, p]) => ROOM[k] > 0 && typeof p[0] === 'number').map(([k, p]) => [p[0], p[1], ROOM[k]]).concat([[sites.cathedral, 16], [sites.kungsporten, 34], [sites.refinery, 30]].filter(k => k[0]).map(([p, r]) => [p[0], p[1], r]).concat(tanks.map(t => [t.x, t.z, t.r + 2])))
 console.log(`places: ${labels.length} labels, ${tanks.length} tanks, sites ${Object.keys(sites).filter(k => sites[k]).join(' ')} (${took()})`)
 
 // ---------- the houses ----------
@@ -129,7 +143,7 @@ for (const h of houses) kinds[h.kind] = (kinds[h.kind] || 0) + 1
 console.log(`houses: ${houses.length} ${JSON.stringify(kinds)} (${took()})`)
 
 // ---------- write ----------
-writeFileSync(join(OUT, 'places.json'), JSON.stringify({ labels, sites, tanks }))
+writeFileSync(join(OUT, 'places.json'), JSON.stringify({ labels, sites, tanks, game: game.places, rooms: ROOM }))
 writeFileSync(join(OUT, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, h.x, h.z, +h.w.toFixed(2), +h.d.toFixed(2), +h.h.toFixed(2), h.a, h.wall, h.roof ?? -1, h.rh ?? -1])))
 writeFileSync(join(OUT, 'roads.json'), JSON.stringify(N))
 const packed = packHeights(heights, grid.w, grid.d), hz = deflateSync(Buffer.from(packed.buffer), { level: 9 })

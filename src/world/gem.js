@@ -6,11 +6,12 @@
 // where the data centres stood.
 import * as THREE from 'three'
 import { BOARD, rng, clamp, smooth } from './geo.js'
-import { DC_SPOTS, TJ } from './land.js'
+import { DC_SPOTS, TJ, oldAt } from './land.js'
 
-// where the conversion spreads from: the data centres, Tjusterby, Borgå, Sköldvik
-const BLOBS = [DC_SPOTS[0].slice(0, 2), TJ, [630, 110], [270, 545]]
-// radius of each blob per stage (-1 = not yet); stage -1 is GEM-1 just switched on
+// where the conversion spreads from: the data centres, Tjusterby, Borgå, Sköldvik (read when the world is built: the
+// first two are the game's places, wherever the map shown puts them; the others given on the old board, through oldAt)
+const blobs = () => [DC_SPOTS[0].slice(0, 2), TJ.slice(0, 2), oldAt(630, 110), oldAt(270, 545)]
+// radius of each blob per stage (-1 = not yet), on the old board; stage -1 is GEM-1 just switched on
 const RADII = {
   '-1': [55, -1, -1, -1],
   0: [95, -1, -1, -1],
@@ -21,10 +22,13 @@ const RADII = {
   5: [4700, 135, 150, 180],
   6: [4700, 135, 150, 180],
 }
-// camera views that show each stage happen: [x, z, distance]
-export const STAGE_VIEW = { 1: [320, 170, 420], 2: [620, 120, 440], 3: [280, 500, 520], 4: [520, 400, 1450], 5: [520, 400, 1800] }
+// camera views that show each stage happen: [x, z, distance], on the old board
+const STAGE_VIEW = { 1: [320, 170, 420], 2: [620, 120, 440], 3: [280, 500, 520], 4: [520, 400, 1450], 5: [520, 400, 1800] }
+// (on the map shown: k, how many of its units to one of the old board's, as buildGem was given it)
+let K = 1
+export const stageView = st => { const v = STAGE_VIEW[st]; return v && [...oldAt(v[0], v[1]), v[2] * K] }
 
-const uGem = { value: BLOBS.map(([x, z]) => new THREE.Vector3(x, z, -1)) }
+const uGem = { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, -1)) }
 const uGemOn = { value: 0 }
 // uGemT: time, for the shaking; uGemShake: how hard the front shakes (1 while it spreads, calmer when it rests)
 const uGemT = { value: 0 }, uGemShake = { value: 0 }
@@ -152,18 +156,23 @@ export function clipGeometry(wire = .12, tubular = 64, radial = 5) {
   return new THREE.TubeGeometry(curve, tubular, wire, radial).translate(0, -1.9, 0)
 }
 
-export function buildGem(L, scene, emit, { low = false } = {}) {
+// k: how many of the map's units to one of the old board's (a simplified map is drawn bigger), for the front's reach
+export function buildGem(L, scene, emit, { low = false, k = 1 } = {}) {
+  K = k
+  blobs().forEach(([x, z], i) => uGem.value[i].set(x, z, -1))
+  const RAD = st => RADII[st].map(v => v < 0 ? v : v * k)
   const steel = new THREE.MeshStandardMaterial({ color: 0xe8eef4, metalness: .9, roughness: .24 })
   steel.userData.noGem = true
 
   // loose paperclips and heaps, lying on the board; they appear as the front passes
-  const N = low ? 700 : 1300, r = rng(91)
+  // (as many to the area as on the old board)
+  const N = Math.round((low ? 700 : 1300) * Math.min(k * k, 6)), r = rng(91)
   const geo = clipGeometry(.13, 48, 4).rotateX(-Math.PI / 2)
   const clips = new THREE.InstancedMesh(geo, steel, N)
   clips.receiveShadow = true
   clips.frustumCulled = false
   const items = []
-  const heaps = Array.from({ length: 50 }, () => [r.range(BOARD.x0 + 20, BOARD.x1 - 20), r.range(BOARD.z0 + 20, BOARD.z1 - 20)])
+  const heaps = Array.from({ length: Math.round(50 * Math.min(k * k, 6)) }, () => [r.range(BOARD.x0 + 20, BOARD.x1 - 20), r.range(BOARD.z0 + 20, BOARD.z1 - 20)])
   const _o = new THREE.Object3D(), _c = new THREE.Color()
   for (let i = 0; i < N; i++) {
     let x, z
@@ -244,7 +253,7 @@ export function buildGem(L, scene, emit, { low = false } = {}) {
       clips.visible = st != null
       flyers.visible = st != null
       if (st == null) { fly.forEach(f => { f.on = false }); _o.scale.setScalar(0); _o.updateMatrix(); for (let i = 0; i < FLY; i++) flyers.setMatrixAt(i, _o.matrix); flyers.instanceMatrix.needsUpdate = true; uGemShake.value = 0 }
-      const R = st == null ? [-1, -1, -1, -1] : RADII[st]
+      const R = st == null ? [-1, -1, -1, -1] : RAD(st)
       R.forEach((v, i) => { target[i] = v; if (instant || st == null || v < 0) uGem.value[i].z = v })
       if (st == null || instant) {
         items.forEach((it, i) => { const on = st != null && front(it.x, it.z) < 0; it.t = on ? 9 : -1; setItem(i, on ? 1 : 0) })
@@ -265,7 +274,7 @@ export function buildGem(L, scene, emit, { low = false } = {}) {
         const tgt = target[i]
         if (tgt < 0 || v.z >= tgt) return
         if (v.z < 0) v.z = 0
-        v.z = still ? tgt : Math.min(tgt, v.z + clamp((tgt - v.z) * .3, 22, 120) * dt)
+        v.z = still ? tgt : Math.min(tgt, v.z + clamp((tgt - v.z) * .3, 22 * K, 120 * K) * dt)
         moving = true
       })
       // paperclips pop up just behind the front

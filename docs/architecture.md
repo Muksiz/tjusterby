@@ -39,9 +39,9 @@ Three layers, with data flowing one way:
      `TIPS` in land.js, each spur off a road at a right angle), each tip by a way of its own (Borgå by r15 to r7 south of town, clear of the lights in Borgå; Hindhår on the E18; on one-way
      ramps the way home is its own path, `P.hem`, running from home to the tip so it is driven back with dir -1):
      off the road along a dirt spur to a turning patch, where they tip onto a pile (`TIPS`, `tipEnd`, `TIP_PILE` in land.js,
-     kept clear as pads; drawn in infra.js, the pile grey gravel while a väglag's order is being driven, `infra.tips`,
+     kept clear as pads; drawn by infra.js `dirtWorks`, the pile grey gravel while a väglag's order is being driven, `infra.tips`,
      `worldState().grus`), and back (`roam` in `vehicles.js`, `vehicles.dumpers`). Home is the loading spot in Box Schakt's yard (`SCHAKT_YARD`,
-     `schaktAt` and `SCHAKT_A` in land.js; drawn by `schakt()` in sites.js, on its own pad): every path starts there and leaves
+     `schaktAt` and `SITES.schaktA` in land.js; drawn by `schakt()` in sites.js, on its own pad): every path starts there and leaves
      by the gate onto r0. Coming home a truck turns off to the right into the dock (`SCHAKT_YARD.dock`, `routes.dock`, roam's
      `dock`: `legTo` legs, `dockStage`) and reverses from there under the loader; the next waits in the dock, the one after it at
      the turn-off. One truck is loaded at a time (`LOADING`), by the loader, the
@@ -67,7 +67,7 @@ Three layers, with data flowing one way:
      (`world.jokeritCrash` -> `dumpers.destroy`), and the remaining Jokerit trucks turn IFK when back at the yard.
      The stickers are badges drawn on a canvas (`badges.js`, also on the big screen by SEO) in the clubs' colours, not their real logos: keep it so.
      The paint follows the sticker (`PAINT`): IFK's trucks blue, Jokerit's red with rust. The lorries (`lastbil`) are all tankers, articulated: a tractor and a tank semi-trailer (`userData.trailer`, swung by `articulate`: its wheels run on the path, so it lies straight when it stands, and out passing they follow the tractor's track into the other lane and back, `on.m`). They park at Kullo åkeri, each in a bay of its own
-     on the lot east of the depot (`DEPOT_LOT`, `depotAt` and `DEPOT_A` in land.js; drawn in sites.js `depot()`, with its own
+     on the lot east of the depot (`DEPOT_LOT`, `depotAt` and `SITES.depotA` in land.js; drawn in sites.js `depot()`, with its own
      pad): in from the Sköldvik road up the rear aisle and forward into the bay, out by the front aisle (`routes.lastbil` and
      `lastbilHem` are lists, a path per bay; `shuttle` takes lists, and `park` is how long each stands at home).
      Every other tanker (the first bought among them) delivers to the Snigel petrol station instead of leaving the board on
@@ -669,7 +669,7 @@ board stays the game's map.
   smoothed distance field so it runs smooth between pixels), `houses.js` (`pickHouses`: about one
   real building in fifteen, the bigger first, each as one of the game's houses with room round it, off the roads,
   within a short drive of one, its long side along the road), `places.js` (the old board's place names where
-  OpenStreetMap has them, the refinery's tanks from the real ones) and `png.js`.
+  OpenStreetMap has them, the refinery's tanks from the real ones), `gamesites.js` (the game's places, below) and `png.js`.
 - `src/simple/` draws it: `index.js` (the world: camera, lights, the frame loop), `terrain.js` (the ground in 128-unit
   chunks, each as fine as its distance asks, half a unit close by, `lod.js`; seams share their normals; the picture looked up a little off
   its place by noise so its pixels do not show), `paint.js` (the kinds' colours, in the old board's palette, and the
@@ -684,6 +684,114 @@ board stays the game's map.
   `places.js` (the cathedral, Kungsporten's stores and the Sköldvik refinery from `src/assets/buildings/`). Place names use
   the old board's overlay. `world/geo.js` `setBoard` sets the board's rectangle for the road code before anything is
   built.
+- The game's places (issue #139, part of the port tracked in #138). The old board is a plain projection of the real
+  map (`frame.js` `OLD`, `oldToLatLon`, `fromOld`: `scripts/osm-import.py`'s `P` inverted exactly), so every
+  place in `world/land.js` `SITES`, `DC_SPOTS`, `TJ` and `data.js` `AIR`, `KREPPELBY` has a real point.
+  `scripts/simplemap/gamesites.js` `placeGame` moves each one there, then (`fitSite`) to the nearest free ground
+  that has room for it (its radius in `SPEC`: off the water, the roads, the houses and the other places, near a road;
+  by the shore, or on the water, where it must be), or where OpenStreetMap names it (`real`), or where the map
+  already builds it (`fixed`: the cathedral, Kungsporten); the points that go with a place (`with`, a `list`) move with
+  it. It writes them to `places.json` `game` (and each one's room, `rooms`, which the trees keep off). In the game,
+  `src/simple/game.js` `useGamePlaces` lays them over those tables before anything is built, and points
+  `land.js` `OLD_AT` at this map: `oldAt(x, z)` turns the few spots `sites.js` gives as numbers (the E18
+  blockade, Neste's staff car park, the Hax road's beacon) into this map's; the rest of `sites.js` places its things
+  relative to `SITES` and `TJ`. `fieldsOf` lays out farm fields on the farmland (for the golden bale, later the
+  tractors). `index.js` then builds `world/sites.js` and `world/particles.js` as the board does, with stand-ins for
+  what this map does not have yet (the railway: the old line moved over, for the stations to stand by; no trains or
+  trucks), and its `sync` shows what the game has bought, with the board's beacons, events (party, Laxfest, Benkku,
+  the envelope, the dinner) and the golden bale.
+- The camera, the panel and the clock (issue #140). The panel floats over the map as on the board: `setCover` and
+  `world/view.js` frame the camera in the part of the window it leaves free; `camera.js` `homeView` is home over
+  Tjusterby (closer in a narrow window). Day and night run on `world/daytime.js`'s clock; `sky.js` (`sunAt`: the
+  sun's direction, the night and the dusk by the time of day; `buildSky`: the light, the sky's colour by theme, the
+  moon and the stars) lights the map, and the windows and lamps (`house.js` `windowMats`, `kit.js` `NIGHT_MATS`) glow
+  at night. Winter is `world/winter.js` as on the board (snow on what faces up, ice on the water; Snäckviken's own
+  winter stays the board's), its patch laid on the trees and houses as they are planted. `hear` is `world/listen.js`
+  over this board, its forest from the ground picture. Hover tips and clicks on the game's buildings, a double click
+  to fly in, and following: `followable` is the list the vehicles' pieces will add to, `camera.js` `followNext` the
+  follow chip's order, `eventAt` an event to follow or fly to.
+- The traffic (issue #141): `index.js` builds `world/vehicles.js` as the board does, over this map's street network,
+  with the player's vehicles' routes from #142 and #143 and the railway from #144. The background cars drive every street; `L.map.carEvery` (360: a car each so many units
+  of street, none on a street shorter) keeps them about as many as on the board, since this map has nine times the
+  streets. `traffic.js` `pickLights` puts traffic lights (`L.map.lights`, as `world/lights.js` reads them) at the
+  junctions where two big streets meet (by OpenStreetMap's class), the biggest first and kept apart. The car parks
+  wait for #152.
+- The tankers and dump trucks (issue #142): the board writes each route by hand, street by street (`world/infra.js`);
+  here `ways.js` `planner` finds the shortest way along the streets through the traffic graph, round the roundabouts
+  on it, snapping a point to the nearest street that is joined to the rest (not the motorway, which only its ramps join).
+  `fleet.js` `fleetRoutes` builds the routes `world/vehicles.js` reads (`infra.routes`) with the board's own route
+  builder, `world/infra.js` `routeKit`: the tankers out of Kullo depot's lot to the Snigel station and back, or off the
+  board towards Kotka (the street end nearest the north-east corner); the dump trucks from Box Schakt's yard to the four
+  tips, the building sites, coffee at Biltema and the gravel run to Hax. Before that, `faceStreets` turns the depot
+  and the yard (`SITES.depotA`, `SITES.schaktA`) so their gates face their street, and `placeDirt` lays the tips
+  (`TIPS`: a spur off the street nearest where the board has each, on open ground) and the haul tracks to the building
+  sites (`HAULS`), which the trees then keep off; `world/infra.js` `dirtWorks` draws them as on the board.
+- The buses, Ville's taxi, the tractors and the night cruise (issue #143, `buses.js`): the stop in Tjusterby
+  (`L.stops.busA`, `placeStop`) is laid with the board's own `land.js` `busStopOn` on the street nearest where the
+  board has it, kept off that street's junctions; `world/sites.js` draws its bays and shelters. `faceStreets` turns Borgå
+  busstation (`SITES.busStA`) square to its street and sets it back so the street runs along its frame's `z = road`.
+  `busRoutes` builds the eight lines (`LINES`, named as on the board) from the station along the streets to the map's
+  edge in the direction each leaves the board (`pickEdges`: the edge end nearest, a different one each), Hagalund's
+  through the stop; Ville's taxi from the stop off the map to the west; and `cruiseOn` the cruise's loop on the street
+  past Kreppelby's towers, which also makes it a deep night as on the board. The tractors need only the fields.
+- Östbanan and the trains (issue #144, `rail.js`): the board's line (`data.js` `RAIL`, through `fromOld`) laid on this
+  map's ground as it is: `railProfile` eases its height along it, never under the ground, takes it over the big roads
+  (tertiary and up, the motorway) and the water on viaducts `RAIL_CLEAR` up, climbing to them no steeper than
+  `RAIL_GRADE`, and level across the small streets, bridging one only where the ground round it is too steep to come
+  down to it. `L.railY` and `L.railD` come from it. `world/infra.js` `buildRail` draws it, given a land whose ground
+  under the track is the embankment's top (`bankAt`), so it lays a deck only on the viaducts and its shoulder slopes
+  down to the real ground (`L.map.railBankW` out). Houses on its way are left out and the trees keep off it, as on the
+  board. `sync` lays it down when Östbanan is bought and runs the trains and freight as the board does.
+- The projects' landmarks and events (issue #145). Most stand where `useGamePlaces` puts them and need nothing more
+  (`world/sites.js`: the data centres, the dam, the fish ladder and Laxfest, Benkku, Radio Gupi, Kreppelby's towers,
+  Biltema, the party, dinner, envelope and golden bale). Three needed the map itself:
+  - The airport (`airport.js`): its plot round `AIR` is laid over the real ground before the roads and the ground are
+    shaped, as the board has it from the start. `levelPlot` levels the ground there to its mean height (`L.airH`) and
+    eases it back over `PLOT.blend`; `clearPlot` takes the streets running onto it off the network; the houses on it
+    are left out, its ground is painted as meadow and its brook taken off the water. `world/nature.js` `buildAirForest`
+    plants its forest (only on the plot), felled by p_air0, and `sync` builds the four stages and the plane as the
+    board does. The plane's circuit (`world/vehicles.js`) is given on the board's coordinates, through `oldAt`.
+  - Hammars' flood (`world/flood.js`): where the board has it, as far round in this map's units (`at`, `R`), and
+    every road keeps its ground (`sunk: null`). This ground is drawn in chunks, so the flood does not move the
+    terrain's points: it gives `groundY` (the ground with the sea as far up as it has come, an island left round Radio
+    Gupi's mast), which the terrain and the forest draw from, and `chunks.refresh` rebuilds their chunks round Hammars
+    as the sea rises (`terrain.refresh`, `forest.refresh`; the forest leaves out the trees under it once it is in).
+  - GEM-1 (`world/gem.js`): the front starts from the data centres and Tjusterby where this map has them, and from
+    Borgå and Sköldvik through `oldAt`; `buildGem`'s `k` scales its reach, the paperclips' number and `stageView`'s
+    camera distances to this map's units. `endGem` sinks the data centres and raises the giant paperclip.
+  The tabletop, the man in the Hindhår forest and developer mode's send-home are left for issue #153.
+- The sea (issue #146, `sea.js`): `seaSdf` works out how far each point is from the shore from the map's own water
+  (`L.sdf`, as the board's sea-going modules ask). `harbour` lays Sköldvik's harbour on this coast: a jetty out from
+  the shore nearest where the board has its pier, the tanker alongside it bow to the shore, and its way out straight
+  astern and then down the board's route (`voyage.js` `ROUTE`, through `oldAt`) to beyond the south edge.
+  `world/tanker.js` `buildTanker` takes that as its plan (`makeVoyage`'s berth, route, turn and `k`, which keeps
+  the board's timings on the longer way). `fishSpot` moves the fishing spot (`fishspot.js` `FISH_SPOT`) to the
+  water near where the board has it, about as far out as there. The boats keep to the sea south of where the board has
+  them (`buildBoats` `z0`, more of them), and the gulls fly where the board has them (`buildGulls`'s `at`).
+- The car parks (issue #152, `lots.js`): the board's lots (`land.js` `KUNGS_LOT`, `SNIGEL_PUMPS`, `HAX_GARAGE` and the
+  raggare's `KUNGS_MEET`, `SNIGEL_MEET`) each hang off the dead end of a road of their own (`SPURS`). `fitSite`
+  first moves and turns Snigel and Hax Bil & Plåt to the nearest pose where their lot lies on no street, water or
+  slope and their road, straight out the way the board's runs, meets a street square on and clear of its junctions
+  (Kungsporten stays with its stores, which the import placed, turned `kungsA` with them). `layLots` lays each road on
+  the network before the streets are built from it, one at a time, so each lot is fitted with the roads before it on
+  the map; `parksOn` gives the map its `parks` and `meets` (`vehicles.js` reads `L.map.meets` where a map has its
+  own) as copies of the board's lots on those roads. Kungsporten's lot is drawn by `towns.js` `kungsportenLot`, on
+  the board and here; the houses and trees keep off the lots and their roads (`onLots`, `lotPoints`, `nearLots`).
+- `tests/simpletraffic.test.js` covers which junctions get lights.
+- `tests/simplerail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
+- `tests/simplelots.test.js` covers fitting a place to the streets, and the cars, commuters and raggare finding their
+  way into each lot on the main map's network.
+- `tests/simplesea.test.js` covers the distance to the shore, the harbour, the fishing spot and a voyage in another
+  harbour.
+- `tests/simpleevents.test.js` covers the airport's plot (levelled, its streets taken off), the flood on a ground in
+  chunks (its height, the island, the chunks rebuilt) and GEM-1's front and views on a bigger map.
+- `tests/simplebuses.test.js` covers the lines' edges, the station square to its street, the stop off the junctions
+  and the cruise's loop.
+- `tests/simplefleet.test.js` covers the way along the streets, the tip spurs and the depot and yard facing their
+  street, and that the main board's streets are joined.
+- `tests/simplecamera.test.js` covers home, the follow chip's order and the sun through the day.
+- `tests/simplegame.test.js` covers the old board's projection, fitting a place, placing every place on a made-up
+  map, `useGamePlaces`, the fields, and that every place written for the main board is on it.
 - `tests/simplemap.test.js` covers the frame, the sheets, the road builder on made-up ways, the ground under roads,
   the houses, trees and tanks, and checks the network written for the main board (two-way, joined, no sharp junctions).
 

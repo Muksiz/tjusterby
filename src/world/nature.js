@@ -195,17 +195,18 @@ export function buildTrees(L, plan, scene) {
 }
 
 // ---------- boats ----------
-export function buildBoats(L, scene) {
+// z0: the northmost the boats sail (the board's fjords and sea, not the river through Borgå); n: how many at most
+export function buildBoats(L, scene, { z0 = 200, n = 11 } = {}) {
   const r = rng(77), boats = []
   // find loops that stay in deep enough water
   // loops in open water: the fjords and the sea in the south
   const tries = []
-  for (let i = 0; i < 600 && tries.length < 30; i++) {
-    const x = r.range(BOARD.x0 + 40, BOARD.x1 - 40), z = r.range(200, BOARD.z1 - 30)
+  for (let i = 0; i < 600 * Math.ceil(n / 11) && tries.length < 30 * Math.ceil(n / 11); i++) {
+    const x = r.range(BOARD.x0 + 40, BOARD.x1 - 40), z = r.range(z0, BOARD.z1 - 30)
     if (L.sdf(x, z) < -20 && tries.every(([px, pz]) => Math.hypot(px - x, pz - z) > 70)) tries.push([x, z])
   }
   for (const [cx, cz] of tries) {
-    if (boats.length >= 11) break
+    if (boats.length >= n) break
     const rx = r.range(18, 40), rz = r.range(10, 26), rot = r() * 3
     let ok = true
     for (let a = 0; a < 6.28; a += .3) {
@@ -240,12 +241,14 @@ export function buildBoats(L, scene) {
 }
 
 // ---------- gulls ----------
-export function buildGulls(scene) {
+// at(x, z): where the board's (x, z) is on the map shown (land.js oldAt)
+export function buildGulls(scene, at = (x, z) => [x, z]) {
   const r = rng(5), gulls = []
   for (let i = 0; i < 14; i++) {
     const g = gull(), { L, R } = g
     scene.add(g)
-    gulls.push({ g, L, R, cx: r.range(330, 1000), cz: r.range(380, 840), rad: r.range(30, 90), y: r.range(26, 60), w: r.range(.12, .25) * (r() < .5 ? -1 : 1), ph: r() * 6 })
+    const [cx, cz] = at(r.range(330, 1000), r.range(380, 840))
+    gulls.push({ g, L, R, cx, cz, rad: r.range(30, 90), y: r.range(26, 60), w: r.range(.12, .25) * (r() < .5 ? -1 : 1), ph: r() * 6 })
   }
   return function update(t) {
     for (const k of gulls) {

@@ -95,7 +95,17 @@ export function createTerrain(scene, { rect, tex, yAt, low = false }) {
 
   let last = null
   return {
-    group, water, chunks,
+    group, water, chunks, texture: t,
+    // the ground in (x0, z0)-(x1, z1) has changed (yAt gives other heights there: Hammars' flood): its chunks made again
+    refresh(x0, z0, x1, z1) {
+      const old = []
+      for (let cj = Math.floor(z0 / CHUNK); cj <= Math.floor(z1 / CHUNK); cj++) for (let ci = Math.floor(x0 / CHUNK); ci <= Math.floor(x1 / CHUNK); ci++) {
+        for (const [k, g] of geoms) if (k.startsWith(ci + ',' + cj + ':')) { old.push(g); geoms.delete(k) }
+        const c = chunks.get(ci + ',' + cj)
+        if (c) { const q = c.q; c.q = -1; show(ci, cj, q) }
+      }
+      for (const g of old) g.dispose()
+    },
     // call every frame with the camera's place: each chunk at the detail its distance asks for, a few rebuilt a frame
     update(cam) {
       if (!last || Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z) > 12) {
