@@ -189,8 +189,10 @@ made at once, with no reload:
   other road onto the motorway, is refused.
 - **Bygg om** (upgrade): click a segment, or drag over several, to rebuild it as the type chosen.
 - **Riv** (bulldoze): click or drag over segments to remove them; dead ends left with nothing go too.
-- The roads the game's own vehicles use (the trucks, buses, the cruise, the parks, stops, the interchange,
-  roundabouts and so on) can be rebuilt as another road type but never bulldozed, and the E18 stays a motorway.
+- Any road can be bulldozed, the ones the game's own vehicles use too (the trucks, buses, the cruise, the parks, stops,
+  the interchange, roundabouts and so on). Those vehicles keep their routes, but vanish over the stretch that is gone and
+  come back past it (or when a road is built there again); the cars on that stretch go. They can be rebuilt as another
+  road type, but keep their kind, and the E18 stays a motorway.
 - The background traffic drives on the new roads at once, and the cars on a road that changed find another way.
 - What the player did is saved with the game (each build, upgrade and bulldoze) and done again on the map's roads when
   the board is built. "Återställ kartans vägar" takes the board back to the map's own roads.

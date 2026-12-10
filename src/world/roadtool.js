@@ -120,7 +120,7 @@ export function snapPoint(N, p, r, from = null, free = false) {
 }
 
 // ---------- the tool ----------
-const COL = { ok: 0x8fd3ff, bad: 0xff3b2f, up: 0xffc531, del: 0xff3b2f, kept: 0x9a9a9a, start: 0xffffff }
+const COL = { ok: 0x8fd3ff, bad: 0xff3b2f, up: 0xffc531, del: 0xff3b2f, start: 0xffffff }
 // ctx: { scene, camera, el, container, controls, ground(clientX, clientY) -> [x, z] | null, board: B (see applyLive) }
 // on: { status(text, bad), change(state), act(action) (a change made: main.js saves it) }
 export function createRoadTool(ctx, on = {}) {
@@ -186,7 +186,7 @@ export function createRoadTool(ctx, on = {}) {
       }
     } else if (hover) {
       const seg = N().segs[hover]
-      if (seg) band(seg.pts, TYPES[seg.type].w + .8, tool === 'bulldoze' ? (seg.keep ? mats.kept : mats.del) : mats.up)
+      if (seg) band(seg.pts, TYPES[seg.type].w + .8, tool === 'bulldoze' ? mats.del : mats.up)
     }
     on.change?.(state())
   }
@@ -237,7 +237,7 @@ export function createRoadTool(ctx, on = {}) {
     const P = seg.pts, mid = P[Math.floor(P.length / 2)]
     const at = round(P.length > 2 ? mid : [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2])
     if (tool === 'upgrade') { if (seg.type !== type && act({ op: 'upgrade', at, type })) say(`Ombyggd till ${TYPES[type].name.toLowerCase()}.`) }
-    else if (act({ op: 'bulldoze', at })) say('Vägen är riven.')
+    else if (act({ op: 'bulldoze', at })) say(seg.keep ? 'Vägen är riven. Bussarna och lastbilarna som körde här försvinner på den sträckan.' : 'Vägen är riven.')
     hover = null
   }
   const round = p => [+p[0].toFixed(2), +p[1].toFixed(2)]

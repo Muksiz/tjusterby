@@ -2011,6 +2011,20 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     },
   }
 
+  // a road vehicle over a gap the player bulldozed out of a map street (L.net.gaps: its route still runs the street as it
+  // was whole) is not drawn there, and is again once it is past it (or the gap is built over); trains and planes are not
+  // on the roads
+  function hideOnGaps() {
+    const gaps = L.net.gaps?.length > 0
+    for (const o of all) {
+      const k = o.userData.kind
+      if (k === 'tag' || k === 'flyg') continue
+      const on = gaps && L.net.gapAt(o.position.x, o.position.z)
+      if (on && o.visible) { o.visible = false; o.userData.gapHid = true }
+      else if (!on && o.userData.gapHid) { o.visible = true; o.userData.gapHid = false }
+    }
+  }
+
   // the road network changed (the road tool): the traffic graph again, and each car whose tour runs on a street that
   // changed (gone: its ids) picks a new one from where it is, or fades out if its road is gone
   function retraffic(gone = []) {
@@ -2091,6 +2105,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       nightK = night
       trucks.update(t, still); buses.update(t, still); sopbil.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(dt, lerp(1, .3, night), still); planeFleet.update(t, still)
+      hideOnGaps()
       if (boxLines.visible) drawBoxes()
     },
     // developer mode (world index.js, the B key): the collision boxes drawn on the road, the player's vehicles orange

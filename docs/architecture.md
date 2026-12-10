@@ -343,9 +343,14 @@ Actions (`applyAction`; saved in `S.roads` by board as `{ op: 'build', type, a, 
 `{ op: 'bulldoze', at }`, `at` a point on the segment): `buildRoad` plans the line (`planRoad`: straight, or a quadratic
 curve through `via`; the checks and their Swedish reasons), splits the segments it meets into junctions (`splitSeg`), goes
 over the motorway on a bridge (or a motorway over a road), and gives the new road heights from the ground (`heightsOf`:
-smoothed, bridges over water and over what it crosses, eased into the nodes at its ends). `upgrade` and `bulldoze` refuse
+smoothed, bridges over water and over what it crosses, eased into the nodes at its ends). `upgrade` refuses
 the kept streets (`keptStreets`: `ROUTE_ROADS`, parks, stops, the interchange, roundabouts, turnarounds, `roadOver`, loops)
-what they can't have. An action that no longer fits when replayed is skipped (`replay`).
+a change of kind; `bulldoze` takes any segment (only a motorway with a ramp still on it waits for the ramp). `fromShaped`
+keeps each map street whole in `N.whole`; `streetNet` gives `cut` (the map streets no longer whole), `street(id)` (a cut
+one as it was whole, its ghost: what infra.js's routes, land.js's bus stops and loops and sites.js lay themselves out on,
+and what `yOn`/`project`/`surfaceY` use for a street that is gone altogether), `gaps` (a ghost's points every 2 units with
+no road under them) and `gapAt(x, z)`. The game's vehicles keep driving their routes, and `hideOnGaps` (vehicles.js) hides
+a road vehicle while it is over a gap; the background traffic on a bulldozed stretch fades out (`retraffic`). An action that no longer fits when replayed is skipped (`replay`).
 Shapes (`roadgeom.js`): `nodeShape` picks the road through a node (the two segments of one width nearest in line): they
 meet untrimmed in one mitred row, so the road and its lines run on through it (two alone make a bend), and every other
 segment is an arm, trimmed back to that road's edge and joined to it in two rounded corners (`fills`: the arm's mouth,
