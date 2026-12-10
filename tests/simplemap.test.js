@@ -4,7 +4,7 @@ import { test, expect, describe } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
 import { K, RATIO, SIMPLE, project, unproject, hUnits, hMetres } from '../src/simple/frame.js'
 import { toTM35, fromTM35 } from '../scripts/mapimport/tm35.js'
-import { sheetOf, sheetsFor, sheetUrl, sampleGrid } from '../scripts/simplemap/dem.js'
+import { sheetOf, sheetsFor, sheetUrl } from '../scripts/simplemap/dem.js'
 import { buildNetwork, edgesAt } from '../scripts/simplemap/roads.js'
 import { makeGrid, packHeights, unpackHeights, roadBeds, groundY, ROAD_UP, FILL } from '../src/simple/ground.js'
 import { chunkLod } from '../src/simple/lod.js'
@@ -52,13 +52,6 @@ describe('elevation model', () => {
     expect(sheetOf(308001, 6666001 + 12000).name).toBe('L4112')
     expect(sheetsFor(308001, 6666001, 308001 + 30000, 6666001 + 5000).map(s => s.name).sort()).toEqual(['L4111', 'L4113'])
     expect(sheetUrl('L4312')).toBe('https://kartat.kapsi.fi/files/korkeusmalli/hila_10m/etrs-tm35fin-n2000/L4/L43/L4312.tif')
-  })
-  test('sampling a sheet is bilinear, and nodata is left out', () => {
-    // a 3 by 3 sheet 10 m a pixel, rising 1 m a pixel eastwards; one pixel nodata
-    const g = Float32Array.from([0, 1, 2, 0, 1, 2, 0, -9999, 2]), sheet = { e0: 0, n1: 30, dx: 10, w: 3, d: 3, nodata: -9999, g }
-    const out = sampleGrid({ x0: 0, z0: 0, x1: 1, z1: 0 }, 1, [sheet], (x, z) => [10 + x * 5, 25 - z])
-    expect(out.data[0]).toBeCloseTo(0.5, 5)
-    expect(out.data[1]).toBeCloseTo(1, 5)
   })
 })
 
@@ -145,7 +138,7 @@ describe('ground under the roads', () => {
   test('ground chunks get coarser with distance, sooner on low quality', () => {
     const cam = { x: 64, y: 50, z: 64 }
     const q = d => chunkLod(Math.floor((64 + d) / 128), 0, cam, false)
-    expect(q(0)).toBe(1)
+    expect(q(0)).toBe(.5)
     expect(q(3000)).toBe(8)
     for (let d = 0; d < 3000; d += 128) expect(q(d + 128)).toBeGreaterThanOrEqual(q(d))
     expect(chunkLod(4, 0, cam, true)).toBeGreaterThanOrEqual(chunkLod(4, 0, cam, false))
@@ -274,5 +267,94 @@ describe.skipIf(!existsSync(FILE))('the main board\'s network', () => {
     // the motorway is there, all the way across
     const e18 = list.filter(s => s.kind === 'e18')
     expect(e18.length).toBeGreaterThan(0)
+  })
+})
+
+// ---------- the terrain from the 2 m model, the lakes and rivers ----------
+import { sheet2Of, sheets2For, sheet2Url, fillFromSheet } from '../scripts/simplemap/dem.js'
+import { waterLevels, levelNear, waterSdf, sampler } from '../scripts/simplemap/water.js'
+import { shapeHeights, LAND, BANK, IN_SHELF } from '../scripts/simplemap/land.js'
+import { waterSheet, NONE } from '../src/simple/water.js'
+import { heightsOf } from '../src/world/roadgraph.js'
+
+describe('2 m elevation model', () => {
+  test('its sheets are the 10 m sheet\'s name and a letter, column by column from the west, south first', () => {
+    // (as the National Land Survey publishes them: L4312A at E 404 000, N 6 678 000; L4312C east of it; L4312H the
+    // north-east corner)
+    expect(sheet2Of(404001, 6678001).name).toBe('L4312A')
+    expect(sheet2Of(404001, 6684001).name).toBe('L4312B')
+    expect(sheet2Of(410001, 6678001).name).toBe('L4312C')
+    expect(sheet2Of(427999, 6689999).name).toBe('L4312H')
+    expect(sheets2For(404001, 6678001, 415999, 6683999).map(s => s.name).sort()).toEqual(['L4312A', 'L4312C'])
+    expect(sheet2Url('L4312A')).toBe('https://kartat.kapsi.fi/files/korkeusmalli/hila_2m/etrs-tm35fin-n2000/L4/L43/L4312A.tif')
+  })
+  test('a grid point takes the weighted mean of the pixels round it, leaving nodata out, and keeps what it has', () => {
+    // a 4 by 4 sheet of 2 m pixels; grid points 2 m apart in a board whose TM35 is the same numbers
+    const g = Float32Array.from({ length: 16 }, (_, k) => k), sheet = { e0: 0, n1: 8, dx: 2, w: 4, d: 4, nodata: -9999, g }
+    g[5] = -9999
+    const grid = { x0: 0, z0: 0, step: 2, w: 3, d: 3, data: new Float32Array(9).fill(NaN) }
+    grid.data[8] = 77
+    fillFromSheet(grid, sheet, (x, z) => [x + 1, 7 - z], [0, 0, 2, 2])
+    // (point (0, 0) is pixel (0, 0): its neighbours 0, 1, 4 (and 5 left out), weighted 4, 2, 2)
+    expect(grid.data[0]).toBeCloseTo((0 * 4 + 1 * 2 + 4 * 2) / 8, 5)
+    expect(grid.data[8]).toBe(77)
+    expect(Number.isNaN(grid.data[4])).toBe(false)
+  })
+})
+
+describe('lakes and rivers', () => {
+  // a board 12 by 8 units: a river along z 3 to 4 (two pixels wide), its ground falling eastwards; sea at the east end
+  const S = { x0: 0, z0: 0 }, w = 12, h = 8
+  const water = new Uint8Array(w * h), sea = new Uint8Array(w * h)
+  for (let i = 0; i < w; i++) for (const j of [3, 4]) { water[j * w + i] = 1; if (i >= 10) sea[j * w + i] = 1 }
+  const mask = { w, h, water, sea }, ground = (x, z) => (12 - x) * .1 + (z < 3 || z > 5 ? 1 : 0)
+  const levels = waterLevels(S, mask, ground)
+  test('a river lies at its own level, falling along its valley, the sea at 0', () => {
+    expect(Number.isNaN(levels[0])).toBe(true)
+    expect(levels[3 * w + 2]).toBeGreaterThan(levels[3 * w + 8])
+    expect(levels[3 * w + 2]).toBeCloseTo(ground(2.5, 3.5), 0)
+    expect(Number.isNaN(levels[3 * w + 11])).toBe(true)
+    const near = levelNear(mask, levels)
+    expect(near[3 * w + 11]).toBe(0)
+    expect(near[1 * w + 5]).toBeCloseTo(levels[3 * w + 5], 5)
+    expect(Number.isNaN(near[7 * w + 5]) || near[7 * w + 5] === levels[4 * w + 5]).toBe(true)
+  })
+  test('the ground: a bed under the river below its level, banks above it', () => {
+    const near = levelNear(mask, levels), sdf = sampler(S, waterSdf(mask), w, h), lv = sampler(S, near, w, h)
+    expect(sdf(5.5, 4)).toBeGreaterThan(0)
+    expect(sdf(5.5, .5)).toBeLessThan(0)
+    const grid = { x0: 0, z0: 0, step: .5, w: 24, d: 16, data: new Float32Array(24 * 16).fill(2) }
+    const H = shapeHeights(S, grid, mask, { sdf, near: lv }), at = (x, z) => H[Math.round(z / .5) * 24 + Math.round(x / .5)]
+    expect(at(4, 4)).toBeLessThan(lv(4, 4) - IN_SHELF + 1e-6)
+    expect(at(4, 1)).toBeGreaterThanOrEqual(Math.max(LAND, lv(4, 1) + BANK) - 1e-6)
+    // (the sea's bed below 0)
+    expect(at(11, 4)).toBeLessThan(0)
+  })
+  test('the water sheet covers each pixel with a level, its corners at the mean level round them', () => {
+    const L = new Int16Array(6).fill(NONE)
+    L[0] = 100; L[1] = 300
+    const { pos, idx } = waterSheet(L, 3, 2, 10, 20)
+    expect(idx.length).toBe(12)
+    const ys = new Map()
+    for (let k = 0; k < pos.length; k += 3) ys.set(pos[k] + ',' + pos[k + 2], pos[k + 1])
+    expect(ys.get('10,20')).toBeCloseTo(1, 6)
+    expect(ys.get('11,20')).toBeCloseTo(2, 6)
+    expect(ys.get('12,21')).toBeCloseTo(3, 6)
+  })
+  test('a road over a river climbs over the river\'s own level', () => {
+    const line = Array.from({ length: 41 }, (_, i) => [i, 0])
+    const env = { ground: () => 5, water: x => x > 18 && x < 22, waterY: () => 4.8 }
+    const y = heightsOf(line, env, 5, 5)
+    expect(y[20]).toBeGreaterThan(4.8 + 3)
+    // (one level for the whole board still works)
+    expect(heightsOf(line, { ...env, waterY: 0 }, 5, 5)[20]).toBeGreaterThanOrEqual(5)
+  })
+  test('the ground is left alone under a bridge\'s deck, but follows a road on the ground', () => {
+    const P = (x, y) => Object.assign([x, 0], { y, w: 5 })
+    const deck = roadBeds([{ w: 5, line: [P(0, 9), P(100, 9)] }], 12, () => 1)
+    expect(deck.near(50, 0)).toBeNull()
+    expect(groundY(1, deck.near(50, 0))).toBe(1)
+    const low = roadBeds([{ w: 5, line: [P(0, 2), P(100, 2)] }], 12, () => 1)
+    expect(groundY(1, low.near(50, 0))).toBeCloseTo(2 - ROAD_UP, 5)
   })
 })

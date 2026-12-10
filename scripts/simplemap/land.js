@@ -79,18 +79,23 @@ export function distanceIn(on, w, h) {
   return D
 }
 
-// The height grid in units: the elevation model (metres, `grid` from dem.js sampleGrid, over the board) drawn at the
-// map's height scale (frame.js hUnits), the land at least LAND over the water, and under the sea a bed sloping down from
-// its shore (SHELF units down at the shore, deepening by SLOPE a unit out, to DEEP). Lakes keep their own level.
-export const LAND = .12, SHELF = .45, SLOPE = .3, DEEP = 6
-export function shapeHeights(S, grid, mask) {
+// The height grid in units: the elevation model (metres, `grid` from dem.js, over the board) drawn at the map's height
+// scale (frame.js hUnits), the land at least LAND over the sea and BANK over the lake or river beside it; under the
+// water a bed sloping down from its shore: under the sea SHELF units down at the shore, deepening by SLOPE a unit out,
+// to DEEP; under a lake or river from its own level (water.js waterLevels), IN_SHELF down, by IN_SLOPE, to IN_DEEP.
+// water: { sdf, near } (water.js waterSdf, levelNear, read with sampler): how far inside the water a point is, and the
+// level of the water nearest it.
+export const LAND = .12, SHELF = .45, SLOPE = .3, DEEP = 6, BANK = .1, IN_SHELF = .25, IN_SLOPE = .35, IN_DEEP = 1.2
+export function shapeHeights(S, grid, mask, { sdf, near }) {
   const { w, d, step, data } = grid, out = new Float32Array(w * d)
-  const dSea = distanceIn(mask.sea, mask.w, mask.h)
   const cell = (x, z) => { const i = Math.min(mask.w - 1, Math.max(0, Math.floor(x - S.x0))), j = Math.min(mask.h - 1, Math.max(0, Math.floor(z - S.z0))); return j * mask.w + i }
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) {
-    const x = grid.x0 + i * step, z = grid.z0 + j * step, k = cell(x, z), m = data[j * w + i]
-    if (mask.sea[k]) out[j * w + i] = -Math.min(DEEP, SHELF + dSea[k] * SLOPE)
-    else out[j * w + i] = Math.max(LAND, hUnits(Math.max(0, m)))
+    const x = grid.x0 + i * step, z = grid.z0 + j * step, k = cell(x, z), m = data[j * w + i], s = sdf(x, z), lv = near(x, z)
+    const land = Math.max(LAND, hUnits(Number.isFinite(m) ? Math.max(0, m) : 0))
+    if (s > 0) {
+      const sea = mask.sea[k] || !Number.isFinite(lv) || lv <= 0
+      out[j * w + i] = sea ? -Math.min(DEEP, SHELF + s * SLOPE) : lv - Math.min(IN_DEEP, IN_SHELF + s * IN_SLOPE)
+    } else out[j * w + i] = Number.isFinite(lv) ? Math.max(land, lv + BANK) : land
   }
   return out
 }

@@ -7,7 +7,7 @@ import { roadBeds, groundY } from './ground.js'
 
 // N: the network; list: its streets (roadgraph.js streets); natural(x, z): the ground's height before any road; water(x, z)
 export function roadLand(N, list, { natural, water }) {
-  const beds = roadBeds(list)
+  const beds = roadBeds(list, 12, natural)
   const height = (x, z) => groundY(natural(x, z), beds.near(x, z))
   const net = Object.assign(streetNet(N, list), { N, shapes: shapesOf(N) })
   // the motorway's line (the bridges' code asks how far a ramp is from it)

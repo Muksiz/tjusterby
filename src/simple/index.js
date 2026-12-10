@@ -9,6 +9,7 @@ import { setBoard } from '../world/geo.js'
 import { SIMPLE, project } from './frame.js'
 import { makeGrid, unpackHeights } from './ground.js'
 import { createTerrain } from './terrain.js'
+import { buildWater } from './water.js'
 import { buildRoads } from './roads.js'
 import { createForest, buildHouses } from './nature.js'
 import { plantChunk, houseGrid } from './forest.js'
@@ -81,14 +82,16 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Läser kartan…')
   const base = import.meta.env.BASE_URL + 'map/simple-' + board + '/'
   const meta = await (await fetch(base + 'meta.json')).json()
-  const [N, hlist, places, hbuf, image] = await Promise.all([
+  const [N, hlist, places, hbuf, wbuf, image] = await Promise.all([
     fetch(base + meta.roads).then(r => r.json()),
     fetch(base + meta.houses).then(r => r.json()),
     fetch(base + meta.places).then(r => r.json()),
     fetch(base + meta.height.file).then(r => r.arrayBuffer()).then(b => meta.height.deflated ? inflate(b) : b),
+    fetch(base + meta.water.file).then(r => r.arrayBuffer()).then(b => meta.water.deflated ? inflate(b) : b),
     loadImage(base + meta.ground.file),
   ])
-  const H = meta.height, natural = makeGrid(H, unpackHeights(new Int16Array(hbuf), H.w, H.d)).at
+  // (kept in hundredths of a unit: the grid is big)
+  const H = meta.height, natural = makeGrid(H, unpackHeights(new Int16Array(hbuf), H.w, H.d, false), .01).at
   // the ground picture: its kinds (paint.js KINDS, in its red channel), then coloured here
   const G = meta.ground, cv = document.createElement('canvas')
   cv.width = G.w; cv.height = G.h
@@ -106,6 +109,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const L = roads.L
   progress('Formar landskapet…')
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: L.height, low: quality === 'low' })
+  buildWater(scene, new Int16Array(wbuf), meta.water, terrain.water.material)
   const groundAt = (x, z) => Math.max(0, L.height(x, z))
   progress('Bygger husen…')
   const houses = hlist.map(([kind, x, z, w, d, h, a, wall, roof, rh]) => ({ kind, x, z, w, d, h, a, wall, roof, rh }))

@@ -14,12 +14,13 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync, readdirSync } from 
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { deflateSync } from 'node:zlib'
-import { SIMPLE, K, project, unproject } from '../src/simple/frame.js'
+import { SIMPLE, K, project, unproject, hUnits } from '../src/simple/frame.js'
 import { decodeTile } from '../src/map/tilefmt.js'
 import { setBoard } from '../src/world/geo.js'
 import { makeGrid, packHeights } from '../src/simple/ground.js'
-import { toTM35 } from './mapimport/tm35.js'
-import { sheetsFor, sheetUrl, sampleGrid } from './simplemap/dem.js'
+import { toTM35, fromTM35 } from './mapimport/tm35.js'
+import { sheets2For, sheet2Url, fillFromSheet } from './simplemap/dem.js'
+import { waterLevels, levelNear, waterSdf, sampler } from './simplemap/water.js'
 import { cachedElements, roadWays } from './simplemap/osm.js'
 import { buildNetwork, edgesAt } from './simplemap/roads.js'
 import { writeNet } from './simplemap/net.js'
@@ -39,25 +40,39 @@ setBoard(S)
 const t0 = performance.now(), took = () => ((performance.now() - t0) / 1000).toFixed(1) + 's'
 
 // ---------- the elevation model ----------
-const STEP = 1.25 // units between height samples: 10 m, the model's own
+// The 2 m model, sampled every STEP units (5 m: a 2 m sample is a quarter of a car at this scale, so finer would not
+// show), each sample the weighted mean of the 3 x 3 pixels round it.
+const STEP = .625
 async function dem() {
   const { fromFile } = await import('geotiff')
-  const corners = [[S.x0, S.z0], [S.x1, S.z0], [S.x0, S.z1], [S.x1, S.z1]].map(([x, z]) => toTM35(...unproject(S, x, z)))
+  const toTM = (x, z) => toTM35(...unproject(S, x, z))
+  const corners = [[S.x0, S.z0], [S.x1, S.z0], [S.x0, S.z1], [S.x1, S.z1]].map(([x, z]) => toTM(x, z))
   const box = [0, 1].map(k => [Math.min(...corners.map(c => c[k])), Math.max(...corners.map(c => c[k]))])
-  const sheets = []
-  for (const sh of sheetsFor(box[0][0], box[1][0], box[0][1], box[1][1])) {
-    const file = join(DEM, sh.name + '.tif')
+  const w = Math.ceil((S.x1 - S.x0) / STEP) + 1, d = Math.ceil((S.z1 - S.z0) / STEP) + 1
+  const grid = { x0: S.x0, z0: S.z0, step: STEP, w, d, data: new Float32Array(w * d).fill(NaN) }
+  const dir = join(DEM, '2m'), used = []
+  mkdirSync(dir, { recursive: true })
+  for (const sh of sheets2For(box[0][0], box[1][0], box[0][1], box[1][1])) {
+    const file = join(dir, sh.name + '.tif')
     if (!existsSync(file)) {
       console.log('fetching', sh.name)
-      const res = await fetch(sheetUrl(sh.name))
+      const res = await fetch(sheet2Url(sh.name))
+      // (open sea: no sheet)
+      if (res.status === 404) continue
       if (!res.ok) throw new Error(`${sh.name}: ${res.status}`)
       writeFileSync(file, Buffer.from(await res.arrayBuffer()))
     }
-    const img = await (await fromFile(file)).getImage(), [e0, , , n1] = img.getBoundingBox()
-    sheets.push({ name: sh.name, e0, n1, dx: img.getResolution()[0], w: img.getWidth(), d: img.getHeight(), nodata: img.getGDALNoData(), g: (await img.readRasters({ samples: [0] }))[0] })
+    const img = await (await fromFile(file)).getImage(), [e0, n0, e1, n1] = img.getBoundingBox()
+    const sheet = { e0, n1, dx: img.getResolution()[0], w: img.getWidth(), d: img.getHeight(), nodata: img.getGDALNoData(), g: (await img.readRasters({ samples: [0] }))[0] }
+    // (the grid points the sheet covers: its corners on the board, a little wider)
+    const cs = [[e0, n0], [e1, n0], [e0, n1], [e1, n1]].map(([E, N]) => project(S, ...fromTM35(E, N)))
+    const bx = [Math.floor((Math.min(...cs.map(c => c[0])) - S.x0) / STEP) - 2, Math.floor((Math.min(...cs.map(c => c[1])) - S.z0) / STEP) - 2, Math.ceil((Math.max(...cs.map(c => c[0])) - S.x0) / STEP) + 2, Math.ceil((Math.max(...cs.map(c => c[1])) - S.z0) / STEP) + 2]
+    fillFromSheet(grid, sheet, toTM, bx)
+    used.push(sh.name)
   }
-  const grid = sampleGrid(S, STEP, sheets, (x, z) => toTM35(...unproject(S, x, z)))
-  console.log(`heights: ${grid.w} x ${grid.d} from ${sheets.map(s => s.name).join(' ')} (${took()})`)
+  let empty = 0
+  for (let k = 0; k < w * d; k++) if (Number.isNaN(grid.data[k])) { grid.data[k] = -1; empty++ }
+  console.log(`heights: ${w} x ${d} from the 2 m model, ${used.length} sheets (${(empty / (w * d) * 100).toFixed(1)}% open sea) (${took()})`)
   return grid
 }
 
@@ -72,7 +87,10 @@ const grid = await dem()
 const demAt = makeGrid(grid, grid.data).at
 const pic = paintGround(S, tiles)
 const mask = waterOf(S, pic, tiles, demAt)
-const heights = shapeHeights(S, grid, mask)
+// the lakes and rivers at their own levels; the sea at 0
+const levels = waterLevels(S, mask, (x, z) => hUnits(Math.max(0, demAt(x, z))))
+const near = levelNear(mask, levels), nearAt = sampler(S, near, mask.w, mask.h)
+const heights = shapeHeights(S, grid, mask, { sdf: sampler(S, waterSdf(mask), mask.w, mask.h), near: nearAt })
 finishGround(pic, mask, distanceIn(mask.sea.map(v => 1 - v), mask.w, mask.h))
 const ground = makeGrid(grid, heights)
 console.log(`ground and water (${took()})`)
@@ -83,7 +101,10 @@ const elements = cachedElements(join(ROOT, 'scripts', '.osm-cache', id)), proj =
 const ways = roadWays(elements, proj)
 const G = buildNetwork(ways, S, { keep: KEEP })
 const cellOf = (x, z) => { const i = Math.floor(x - S.x0), j = Math.floor(z - S.z0); return i >= 0 && j >= 0 && i < mask.w && j < mask.h ? j * mask.w + i : -1 }
-const env = { ground: (x, z) => ground.at(x, z), water: (x, z) => { const k = cellOf(x, z); return k >= 0 && mask.water[k] === 1 }, waterY: 0 }
+// (a road's ground over water is the water's level, not its bed: it crosses on a bridge over the water)
+const inWater = (x, z) => { const k = cellOf(x, z); return k >= 0 && mask.water[k] === 1 }
+const levelAt = (x, z) => { const k = cellOf(x, z), v = k >= 0 ? near[k] : NaN; return Number.isFinite(v) ? v : 0 }
+const env = { ground: (x, z) => inWater(x, z) ? Math.max(ground.at(x, z), levelAt(x, z)) : ground.at(x, z), water: inWater, waterY: levelAt }
 const { N, ramps, refused } = writeNet(G, id, env)
 const at = edgesAt(G)
 console.log(`roads: ${Object.keys(N.nodes).length} nodes, ${Object.keys(N.segs).length} segments, ${ramps} ramps (${refused.length} refused: ${[...new Set(refused)].join('; ')}) (${took()})`)
@@ -113,6 +134,17 @@ writeFileSync(join(OUT, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, 
 writeFileSync(join(OUT, 'roads.json'), JSON.stringify(N))
 const packed = packHeights(heights, grid.w, grid.d), hz = deflateSync(Buffer.from(packed.buffer), { level: 9 })
 writeFileSync(join(OUT, 'height.bin'), hz)
+// the lakes' and rivers' levels, a pixel to a unit (Int16 hundredths of a unit; -32768 where there is none): the
+// water and a pixel round it, so its surface reaches under the banks
+const wl = new Int16Array(mask.w * mask.h).fill(-32768)
+for (let k = 0; k < wl.length; k++) if (!mask.sea[k] && Number.isFinite(near[k]) && near[k] > 0) {
+  const i = k % mask.w, j = (k - i) / mask.w
+  let wet = mask.water[k]
+  for (let b = -1; b <= 1 && !wet; b++) for (let a = -1; a <= 1 && !wet; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < mask.w && jj < mask.h && mask.water[jj * mask.w + ii] && !mask.sea[jj * mask.w + ii]) wet = 1 }
+  if (wet) wl[k] = Math.round(near[k] * 100)
+}
+const wz = deflateSync(Buffer.from(wl.buffer), { level: 9 })
+writeFileSync(join(OUT, 'water.bin'), wz)
 // (the kinds in the red channel: paint.js KINDS)
 const kpx = new Uint8Array(pic.w * pic.h * 4)
 for (let k = 0; k < pic.w * pic.h; k++) { kpx[k * 4] = pic.idx[k]; kpx[k * 4 + 3] = 255 }
@@ -120,9 +152,10 @@ writeFileSync(join(OUT, 'ground.png'), encodePNG(kpx, pic.w, pic.h))
 const meta = {
   v: 1, board: id, rect: { x0: S.x0, z0: S.z0, x1: S.x1, z1: S.z1 }, k: K,
   height: { file: 'height.bin', x0: grid.x0, z0: grid.z0, step: grid.step, w: grid.w, d: grid.d, deflated: true },
+  water: { file: 'water.bin', x0: S.x0, z0: S.z0, w: mask.w, h: mask.h, deflated: true },
   ground: { file: 'ground.png', x0: S.x0, z0: S.z0, w: pic.w, h: pic.h, kinds: KINDS },
   roads: 'roads.json', houses: 'houses.json', places: 'places.json',
   attribution: 'Kartdata © OpenStreetMap-bidragsgivare (ODbL). Höjddata © Lantmäteriverket i Finland (CC BY 4.0).',
 }
 writeFileSync(join(OUT, 'meta.json'), JSON.stringify(meta))
-console.log(`wrote ${OUT}: roads ${(JSON.stringify(N).length / 1e6).toFixed(2)} MB, heights ${(hz.length / 1e6).toFixed(2)} MB (${took()})`)
+console.log(`wrote ${OUT}: roads ${(JSON.stringify(N).length / 1e6).toFixed(2)} MB, heights ${(hz.length / 1e6).toFixed(2)} MB, water ${(wz.length / 1e6).toFixed(2)} MB (${took()})`)

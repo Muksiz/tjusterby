@@ -37,7 +37,8 @@ const COLOUR = {
   quarry: (x, z) => mixc([196, 180, 146], [170, 156, 126], N1(x * .2, z * .2)),
   cemetery: (x, z) => mixc(meadow(x, z), [120, 160, 96], .5), allot: (x, z) => mixc(meadow(x, z), [176, 190, 110], .5),
   park: (x, z) => mixc(meadow(x, z), [130, 176, 92], .5), golf: () => [150, 196, 104], pitch: () => [126, 182, 92],
-  water: () => PAL.lake,
+  // (a lake's or river's bed, under its own water: src/simple/water.js)
+  water: (x, z) => mixc(PAL.shallow, PAL.mid, .45 + N3(x * .1, z * .1) * .3),
   // (the sea's bed by its depth in units: sand, then shallow, then deep, seen through the sea's surface)
   sea: (x, z, depth) => depth < 1.2 ? mixc(PAL.sand, PAL.shallow, sm(.4, 1.2, depth)) : depth < 3.5 ? mixc(PAL.shallow, PAL.mid, sm(1.2, 3.5, depth)) : mixc(PAL.mid, PAL.deep, sm(3.5, 6, depth)),
 }

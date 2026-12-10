@@ -632,11 +632,13 @@ board stays the game's map.
   1.35 m to a unit), so `RATIO` ≈ 6. Heights are drawn at `VZ` = 2 times the map's own scale (`hUnits`). The boards are
   the realistic map's (`src/map/frame.js` `BOARDS`) divided by `K`.
 - `scripts/simplemap.js [main|lovisa]` (Bun) builds it from what `scripts/osm-import.js` left (the OpenStreetMap cache
-  and `public/map/<board>/`'s tiles: run that first) and the National Land Survey of Finland's 10 m elevation model
-  (bare earth, fetched as GeoTIFF sheets from the kapsi.fi mirror and cached in `scripts/.dem-cache/`, git-ignored;
-  `scripts/simplemap/dem.js` names the sheets). It writes `public/map/simple-<board>/`: `meta.json`, `roads.json` (the
-  road network in the game's own format, `world/roadgraph.js`), `height.bin` (the 10 m grid as Int16 centi-units, each
-  row as differences from the one above, deflated), `ground.png` (the kind of ground, a pixel to a unit, as an index
+  and `public/map/<board>/`'s tiles: run that first) and the National Land Survey of Finland's 2 m elevation model
+  (bare earth, 6 by 6 km GeoTIFF sheets from the kapsi.fi mirror, cached in `scripts/.dem-cache/2m/`, git-ignored;
+  `scripts/simplemap/dem.js` names the sheets and samples them every 0.625 units, 5 m, each sample the weighted mean of
+  the 3 x 3 pixels round it). It writes `public/map/simple-<board>/`: `meta.json`, `roads.json` (the
+  road network in the game's own format, `world/roadgraph.js`), `height.bin` (that grid as Int16 centi-units, each
+  row as differences from the one above, deflated; kept as Int16 in the game too), `water.bin` (each lake's and river's
+  level, a pixel to a unit, Int16 centi-units, deflated), `ground.png` (the kind of ground, a pixel to a unit, as an index
   into `src/simple/paint.js` `KINDS` in its red channel), `houses.json` and `places.json`. Committed; never edit by hand.
 - The import's logic, without IO, in `scripts/simplemap/`: `roads.js` (`buildNetwork`: picks the prominent roads (every
   tertiary road and up, the lesser ones only when their name runs far, and the ones the game names), joins them at
@@ -644,15 +646,20 @@ board stays the game's map.
   two-way road between them, takes the motorway's ramps out (the game builds its own), merges close nodes, drops
   duplicate and short dead-end pieces, thins parallel lesser roads, merges junctions closer than 8 units, spreads arms
   that meet too sharply, joins pieces end to end and smooths them), `net.js` (`writeNet`: heights from the ground,
-  bridges where OpenStreetMap had them, then the ramps with `roadgraph.js buildRoad`), `land.js` (the picture of kinds,
-  the water and the sea, the height grid with the sea bed sloping from the shore), `houses.js` (`pickHouses`: about one
+  bridges over water (at the water's own level: `heightsOf` takes `env.waterY` as a function too) and where OpenStreetMap
+  had them, a junction by a bridge raised to its ramp, then the ramps with `roadgraph.js buildRoad`), `land.js` (the
+  picture of kinds, the water and the sea, the height grid: banks over the water beside them, a bed under all water),
+  `water.js` (each lake's and river's level from the model, which lays them flat at their surface; the shore as a
+  smoothed distance field so it runs smooth between pixels), `houses.js` (`pickHouses`: about one
   real building in fifteen, the bigger first, each as one of the game's houses with room round it, off the roads,
   within a short drive of one, its long side along the road), `places.js` (the old board's place names where
   OpenStreetMap has them, the refinery's tanks from the real ones) and `png.js`.
 - `src/simple/` draws it: `index.js` (the world: camera, lights, the frame loop), `terrain.js` (the ground in 128-unit
-  chunks, each as fine as its distance asks, `lod.js`; seams share their normals; the picture looked up a little off
+  chunks, each as fine as its distance asks, half a unit close by, `lod.js`; seams share their normals; the picture looked up a little off
   its place by noise so its pixels do not show), `paint.js` (the kinds' colours, in the old board's palette, and the
-  sea bed by its depth), `ground.js` (`groundY`: the ground cut and filled to the roads' beds), `land.js` (the land as
+  sea bed by its depth), `ground.js` (`groundY`: the ground cut and filled to the roads' beds; a bridge's deck, more than `FILL` over the
+  natural ground, leaves the ground under it be), `water.js` (one sheet of water over the lakes and rivers at their
+  levels; the sea is a plane at 0), `land.js` (the land as
   `world/roadmesh.js` asks for it), `roads.js` (the game's own road layer, its meshes merged by area), `forest.js` and
   `nature.js` (trees planted chunk by chunk round the point looked at, each kind one instanced mesh; the houses),
   `places.js` (the cathedral, Kungsporten's stores and the Sköldvik refinery from `src/assets/buildings/`). Place names use

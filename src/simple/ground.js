@@ -3,23 +3,25 @@
 // over it. No DOM, no three.js.
 import { lerp, clamp } from '../world/geo.js'
 
-// the grid: { x0, z0, step, w, d } and its samples (Float32Array, units, row by row from the north-west)
-export function makeGrid(h, data) {
+// the grid: { x0, z0, step, w, d } and its samples (row by row from the north-west), in units times `scale` (an
+// Int16Array of hundredths with scale .01 keeps a big grid small)
+export function makeGrid(h, data, scale = 1) {
   const { x0, z0, step, w, d } = h
   const at = (x, z) => {
     const fx = clamp((x - x0) / step, 0, w - 1.0001), fz = clamp((z - z0) / step, 0, d - 1.0001)
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * w + i
-    return (data[k] * (1 - u) + data[k + 1] * u) * (1 - v) + (data[k + w] * (1 - u) + data[k + w + 1] * u) * v
+    return ((data[k] * (1 - u) + data[k + 1] * u) * (1 - v) + (data[k + w] * (1 - u) + data[k + w + 1] * u) * v) * scale
   }
   return { ...h, data, at }
 }
 
-// Unpack the import's height file: Int16 hundredths of a unit, each row the differences from the row above
-export function unpackHeights(i16, w, d) {
-  const out = new Float32Array(w * d)
+// Unpack the import's height file: Int16 hundredths of a unit, each row the differences from the row above. Into
+// the same hundredths (an Int16Array, for makeGrid with scale .01), or units (Float32Array) with `units`
+export function unpackHeights(i16, w, d, units = true) {
+  const out = units ? new Float32Array(w * d) : new Int16Array(w * d), k = units ? .01 : 1
   let prev = new Int32Array(w)
   for (let j = 0; j < d; j++) {
-    for (let i = 0; i < w; i++) { const v = j ? prev[i] + i16[j * w + i] : i16[i]; prev[i] = v; out[j * w + i] = v / 100 }
+    for (let i = 0; i < w; i++) { const v = j ? prev[i] + i16[j * w + i] : i16[i]; prev[i] = v; out[j * w + i] = v * k }
   }
   return out
 }
@@ -32,13 +34,16 @@ export function packHeights(f, w, d) {
 
 // The roads' beds. From the streets (roadgraph.js streets: lines of [x, z] with .y and .w), a lookup of the road near a
 // point: near(x, z) -> { d: distance from the road's middle, y: its surface there, w: its width } for the nearest road
-// within `reach`, or null. Points are kept in cells of C units.
-export function roadBeds(streets, reach = 12) {
+// within `reach`, or null. Points are kept in cells of C units. natural(x, z), when given: the ground before any road, so
+// the pieces of a bridge's deck (more than FILL over it) are left out.
+export function roadBeds(streets, reach = 12, natural = null) {
   const C = 8, cells = new Map(), key = (i, j) => i * 65536 + j
   for (const r of streets) {
     const l = r.line
     for (let i = 0; i < l.length - 1; i++) {
       const a = l[i], b = l[i + 1], piece = { a, b, w: Math.max(a.w ?? r.w, b.w ?? r.w) }
+      // (a bridge's deck, higher over the natural ground than the ground is ever raised, leaves the ground under it be)
+      if (natural && a.y - natural(a[0], a[1]) > FILL && b.y - natural(b[0], b[1]) > FILL) continue
       for (let cj = Math.floor((Math.min(a[1], b[1]) - reach) / C); cj <= Math.floor((Math.max(a[1], b[1]) + reach) / C); cj++)
         for (let ci = Math.floor((Math.min(a[0], b[0]) - reach) / C); ci <= Math.floor((Math.max(a[0], b[0]) + reach) / C); ci++) {
           const k = key(ci, cj)

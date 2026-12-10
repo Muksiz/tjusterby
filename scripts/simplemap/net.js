@@ -59,7 +59,8 @@ export function writeNet(G, board, env) {
   }
   const ny = new Map([...G.nodes.values()].map(n => [n.id, nodeY(n)]))
   const H = new Map()
-  const heights = (e, over = []) => heightsOf(e.pts, env, ny.get(e.a), ny.get(e.b), over)
+  // (free: each road's own heights, its ends not held to its nodes')
+  const heights = (e, over = [], free = false) => heightsOf(e.pts, env, free ? null : ny.get(e.a), free ? null : ny.get(e.b), over)
   for (const e of edges) H.set(e.id, heights(e))
   // bridges: the upper of each crossing raised over the lower (as the lower lies there)
   const X = crossings(edges), over = new Map()
@@ -69,7 +70,13 @@ export function writeNet(G, board, env) {
     if (!over.has(U.id)) over.set(U.id, [])
     over.get(U.id).push([su, yd])
   }
-  for (const [id, list] of over) H.set(id, heights(G.edges.get(id), list))
+  // a junction by a bridge (where a road climbs to cross water or another road) stands as high as the bridge's ramp
+  // there, so the bridge is not pulled down to the ground at its end
+  for (const e of edges) {
+    const y = heights(e, over.get(e.id) ?? [], true)
+    for (const [nid, v] of [[e.a, y[0]], [e.b, y[y.length - 1]]]) if (v > ny.get(nid)) ny.set(nid, v)
+  }
+  for (const e of edges) H.set(e.id, heights(e, over.get(e.id) ?? []))
   const N = toNet(G, board, { nodeY: n => ny.get(n.id), heights: e => H.get(e.id) })
   // the ramps
   let ramps = 0
