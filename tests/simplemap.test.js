@@ -1,0 +1,278 @@
+// The simplified map at 1:6 (issue #136): its frame, the elevation model's sheets, the road builder, the ground under
+// the roads, the houses, trees and landmarks it picks, and the network it wrote for the main board.
+import { test, expect, describe } from 'bun:test'
+import { readFileSync, existsSync } from 'node:fs'
+import { K, RATIO, SIMPLE, project, unproject, hUnits, hMetres } from '../src/simple/frame.js'
+import { toTM35, fromTM35 } from '../scripts/mapimport/tm35.js'
+import { sheetOf, sheetsFor, sheetUrl, sampleGrid } from '../scripts/simplemap/dem.js'
+import { buildNetwork, edgesAt } from '../scripts/simplemap/roads.js'
+import { makeGrid, packHeights, unpackHeights, roadBeds, groundY, ROAD_UP, FILL } from '../src/simple/ground.js'
+import { chunkLod } from '../src/simple/lod.js'
+import { footprint, pickHouses, roadIndex } from '../scripts/simplemap/houses.js'
+import { plantChunk, houseGrid, ALPHA_FOREST, ALPHA_OPEN } from '../src/simple/forest.js'
+import { refineryTanks } from '../scripts/simplemap/places.js'
+import { distanceIn } from '../scripts/simplemap/land.js'
+import { TYPES, streets } from '../src/world/roadgraph.js'
+
+// (roadgraph.js planRoad: the sharpest angle two roads may meet at)
+const MIN_ANGLE = .45
+
+const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+
+describe('frame', () => {
+  test('the models stand about six times bigger than at true scale', () => {
+    expect(RATIO).toBeGreaterThan(5.5)
+    expect(RATIO).toBeLessThan(6.5)
+  })
+  test('project and unproject are each other\'s inverse', () => {
+    const S = SIMPLE.main, [x, z] = project(S, 60.38, 25.6), [la, lo] = unproject(S, x, z)
+    expect(la).toBeCloseTo(60.38, 6)
+    expect(lo).toBeCloseTo(25.6, 6)
+    // a kilometre east is 1000 / K units
+    const [x2] = project(S, 60.38, 25.6 + 1000 / (111320 * Math.cos(60.38 * Math.PI / 180)))
+    expect(x2 - x).toBeCloseTo(1000 / K, 0)
+  })
+  test('heights go to units and back', () => {
+    expect(hMetres(hUnits(37))).toBeCloseTo(37, 9)
+  })
+})
+
+describe('elevation model', () => {
+  test('TM35FIN round trip', () => {
+    const [E, N] = toTM35(60.4, 25.6), [la, lo] = fromTM35(E, N)
+    expect(la).toBeCloseTo(60.4, 7)
+    expect(lo).toBeCloseTo(25.6, 7)
+    // 27° E is the zone's middle: E = 500 000
+    expect(toTM35(60, 27)[0]).toBeCloseTo(500000, 3)
+  })
+  test('the map sheets are named as the National Land Survey names them', () => {
+    // (L4111's south-west corner is at E 308 000, N 6 666 000; a 10 m sheet is 24 by 12 km)
+    expect(sheetOf(308001, 6666001).name).toBe('L4111')
+    expect(sheetOf(308001 + 24000, 6666001).name).toBe('L4111'.slice(0, 4) + '3')
+    expect(sheetOf(308001, 6666001 + 12000).name).toBe('L4112')
+    expect(sheetsFor(308001, 6666001, 308001 + 30000, 6666001 + 5000).map(s => s.name).sort()).toEqual(['L4111', 'L4113'])
+    expect(sheetUrl('L4312')).toBe('https://kartat.kapsi.fi/files/korkeusmalli/hila_10m/etrs-tm35fin-n2000/L4/L43/L4312.tif')
+  })
+  test('sampling a sheet is bilinear, and nodata is left out', () => {
+    // a 3 by 3 sheet 10 m a pixel, rising 1 m a pixel eastwards; one pixel nodata
+    const g = Float32Array.from([0, 1, 2, 0, 1, 2, 0, -9999, 2]), sheet = { e0: 0, n1: 30, dx: 10, w: 3, d: 3, nodata: -9999, g }
+    const out = sampleGrid({ x0: 0, z0: 0, x1: 1, z1: 0 }, 1, [sheet], (x, z) => [10 + x * 5, 25 - z])
+    expect(out.data[0]).toBeCloseTo(0.5, 5)
+    expect(out.data[1]).toBeCloseTo(1, 5)
+  })
+})
+
+// ---------- the road builder on made-up ways ----------
+let wid = 0
+const way = (pts, tags, ids) => ({ id: ++wid, nodes: ids ?? pts.map((_, i) => wid * 1000 + i), pts, tags })
+const line = (a, b, n = 20) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n])
+const rect = { x0: -500, z0: -500, x1: 1500, z1: 1500 }
+
+describe('road builder', () => {
+  test('a divided road becomes one two-way road on the line between its carriageways', () => {
+    // two one-way carriageways 5 units apart running opposite ways, meeting a two-way road at each end
+    const A = 900001, B = 900002
+    const east = line([0, 0], [400, 0]), west = line([400, 5], [0, 5])
+    const ways = [
+      way(east, { highway: 'primary', name: 'Storvägen', oneway: 'yes' }, [A, ...east.slice(1, -1).map((_, i) => 800000 + i), B]),
+      way(west, { highway: 'primary', name: 'Storvägen', oneway: 'yes' }, [B, ...west.slice(1, -1).map((_, i) => 810000 + i), A]),
+      way([[-300, 2], [0, 0]], { highway: 'primary', name: 'Storvägen' }, [700001, A]),
+      way([[400, 0], [700, 3]], { highway: 'primary', name: 'Storvägen' }, [B, 700002]),
+    ]
+    const G = buildNetwork(ways, rect)
+    const E = [...G.edges.values()]
+    expect(E.every(e => !e.oneway)).toBe(true)
+    // one road from end to end, along the middle
+    const mids = E.flatMap(e => e.pts).filter(p => p[0] > 50 && p[0] < 350)
+    expect(mids.length).toBeGreaterThan(0)
+    for (const p of mids) expect(Math.abs(p[1] - 2.5)).toBeLessThan(1.2)
+    const total = E.reduce((s, e) => s + e.pts.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - e.pts[i][0], p[1] - e.pts[i][1]), 0), 0)
+    expect(total).toBeLessThan(1100)
+  })
+  test('a roundabout becomes one ring node with its roads joined to it', () => {
+    const c = [500, 500], R = 6, ring = Array.from({ length: 13 }, (_, i) => [c[0] + R * Math.cos(i / 12 * 6.283), c[1] + R * Math.sin(i / 12 * 6.283)])
+    const rid = ring.map((_, i) => i === 12 ? 600000 : 600000 + i)
+    const arms = [0, 3, 6, 9].map(k => way([[c[0] + 200 * Math.cos(k / 12 * 6.283), c[1] + 200 * Math.sin(k / 12 * 6.283)], ring[k]], { highway: 'secondary', name: 'Arm' + k }, [610000 + k, rid[k]]))
+    const G = buildNetwork([way(ring, { highway: 'secondary', junction: 'roundabout' }, rid), ...arms], rect)
+    const rings = [...G.nodes.values()].filter(n => n.kind === 'ring')
+    expect(rings.length).toBe(1)
+    expect(Math.hypot(rings[0].x - c[0], rings[0].z - c[1])).toBeLessThan(1)
+    expect(edgesAt(G).get(rings[0].id).length).toBe(4)
+  })
+  test('small roads are left out, short spurs pruned', () => {
+    const G = buildNetwork([
+      way(line([0, 0], [600, 0]), { highway: 'secondary', name: 'Huvudvägen' }),
+      way(line([300, 0], [300, 20], 4), { highway: 'tertiary', name: 'Stumpen' }, [wid * 1000 + 1000 + 10, 1, 2, 3, 4]),
+      way(line([100, 50], [400, 50]), { highway: 'service' }),
+      way(line([100, 80], [140, 80]), { highway: 'residential', name: 'Kortgatan' }),
+    ], rect)
+    const names = new Set([...G.edges.values()].map(e => e.name))
+    expect(names.has('Huvudvägen')).toBe(true)
+    expect(names.has('Kortgatan')).toBe(false)
+    expect([...G.edges.values()].some(e => e.cls === 'service')).toBe(false)
+    expect(names.has('Stumpen')).toBe(false)
+  })
+  test('a road leaving the board ends at its edge', () => {
+    const G = buildNetwork([way(line([0, 0], [2000, 0], 40), { highway: 'primary', name: 'Ut' })], rect)
+    const edge = [...G.nodes.values()].filter(n => n.kind === 'edge')
+    expect(edge.length).toBe(1)
+    expect(edge[0].x).toBeCloseTo(rect.x1, 3)
+  })
+})
+
+describe('ground under the roads', () => {
+  test('heights pack into whole centi-units and back', () => {
+    const w = 5, d = 4, f = Float32Array.from({ length: w * d }, (_, i) => Math.sin(i) * 9 - 2)
+    const back = unpackHeights(packHeights(f, w, d), w, d)
+    for (let i = 0; i < w * d; i++) expect(Math.abs(back[i] - f[i])).toBeLessThanOrEqual(.005 + 1e-6)
+  })
+  test('a grid is read bilinearly and held at its edges', () => {
+    const g = makeGrid({ x0: 0, z0: 0, step: 2, w: 2, d: 2 }, Float32Array.from([0, 2, 4, 6]))
+    expect(g.at(1, 1)).toBeCloseTo(3, 6)
+    expect(g.at(-5, -5)).toBeCloseTo(0, 6)
+    expect(g.at(9, 9)).toBeCloseTo(6, 2)
+  })
+  test('the ground lies just under a road\'s surface on it and eases back to its own height away from it', () => {
+    const st = y => [{ w: 5, line: [Object.assign([0, 0], { y, w: 5 }), Object.assign([100, 0], { y, w: 5 })] }]
+    const beds = roadBeds(st(3))
+    const nat = () => 1
+    expect(groundY(nat(), beds.near(50, 0))).toBeCloseTo(3 - ROAD_UP, 3)
+    expect(groundY(nat(), beds.near(50, 30))).toBeCloseTo(1, 6)
+    // (never raised more than FILL: higher, the road is on a bridge)
+    const high = roadBeds(st(9))
+    expect(groundY(nat(), high.near(50, 0))).toBeLessThanOrEqual(1 + FILL + 1e-6)
+  })
+  test('ground chunks get coarser with distance, sooner on low quality', () => {
+    const cam = { x: 64, y: 50, z: 64 }
+    const q = d => chunkLod(Math.floor((64 + d) / 128), 0, cam, false)
+    expect(q(0)).toBe(1)
+    expect(q(3000)).toBe(8)
+    for (let d = 0; d < 3000; d += 128) expect(q(d + 128)).toBeGreaterThanOrEqual(q(d))
+    expect(chunkLod(4, 0, cam, true)).toBeGreaterThanOrEqual(chunkLod(4, 0, cam, false))
+  })
+  test('distances inside a mask', () => {
+    const w = 7, on = new Uint8Array(w).fill(1)
+    on[0] = 0
+    const D = distanceIn(on, w, 1)
+    expect([...D]).toEqual([0, 1, 2, 3, 4, 5, 6])
+  })
+})
+
+// ---------- houses, trees, landmarks ----------
+const N0 = {
+  board: 't', nodes: { a: { id: 'a', x: 0, z: 0, kind: 'end' }, b: { id: 'b', x: 400, z: 0, kind: 'end' } },
+  segs: { s1: { id: 's1', type: 'vag', a: 'a', b: 'b', pts: line([0, 0], [400, 0], 80).map(p => [...p, 0]) } },
+}
+// a square building `m` metres a side, its middle at (x, z) units
+const bld = (x, z, m, kind = 'house') => ({ kind, levels: 0, pts: [[x * K - m / 2, z * K - m / 2], [x * K + m / 2, z * K - m / 2], [x * K + m / 2, z * K + m / 2], [x * K - m / 2, z * K + m / 2]] })
+
+describe('houses', () => {
+  test('a footprint\'s middle, area and long side', () => {
+    const f = footprint([[0, 0], [40, 0], [40, 10], [0, 10]])
+    expect(f.x).toBeCloseTo(20 / K, 6)
+    expect(f.z).toBeCloseTo(5 / K, 6)
+    expect(f.area).toBeCloseTo(400, 6)
+    expect(Math.abs(Math.sin(f.a))).toBeCloseTo(0, 6)
+  })
+  test('far fewer houses than buildings, none on the road, in the water or on each other, all near a road', () => {
+    const list = []
+    for (let x = 10; x < 390; x += 3) for (const z of [8, 14, -9, 60]) list.push(bld(x, z, 11))
+    list.push(bld(200, 0, 12)) // on the road
+    list.push(bld(50, 11, 4)) // too small
+    list.push(bld(120, 8, 12, 'shed'))
+    const roads = roadIndex(N0), water = (x, z) => x > 300 && z > 0
+    const H = pickHouses(list, { roads, water })
+    expect(H.length).toBeGreaterThan(20)
+    expect(H.length).toBeLessThan(list.length / 3)
+    for (const h of H) {
+      expect(roads.nearest(h.x, h.z).e).toBeGreaterThan(0)
+      expect(roads.nearest(h.x, h.z).e).toBeLessThan(30)
+      expect(water(h.x, h.z)).toBe(false)
+      expect(Math.abs(h.z)).toBeGreaterThan(2.5)
+    }
+    for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) {
+      const a = H[i], b = H[j]
+      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan((Math.hypot(a.w, a.d) + Math.hypot(b.w, b.d)) / 2)
+    }
+    // (beside the road, its long side along it)
+    for (const h of H) if (Math.abs(h.z) < 12) expect(Math.abs(Math.sin(h.a))).toBeLessThan(.05)
+    // the same every time
+    expect(pickHouses(list, { roads, water })).toEqual(H)
+  })
+  test('the refinery\'s tanks are the real ones, none overlapping', () => {
+    const list = [bld(10, 10, 40, 'storage_tank'), bld(12, 10, 30, 'storage_tank'), bld(60, 10, 30, 'storage_tank'), bld(90, 10, 8, 'storage_tank'), bld(200, 10, 30)]
+    const T = refineryTanks(list)
+    expect(T.length).toBe(2)
+    for (const t of T) expect(t.r).toBeGreaterThanOrEqual(4.2)
+    expect(Math.hypot(T[0].x - T[1].x, T[0].z - T[1].z)).toBeGreaterThan(T[0].r + T[1].r)
+  })
+})
+
+describe('trees', () => {
+  const env = (kind) => ({ kindAt: () => kind, roadD: (x, z) => Math.abs(z - 64), water: (x) => x > 100, houses: houseGrid([{ x: 40, z: 30, w: 8, d: 6 }]), rect: { x0: -999, z0: -999, x1: 999, z1: 999 } })
+  test('dense in the forest, a tree now and then in the open, none on a road, in the water or on a house', () => {
+    const forest = plantChunk(0, 0, env(ALPHA_FOREST)), open = plantChunk(0, 0, env(ALPHA_OPEN))
+    expect(forest.length).toBeGreaterThan(500)
+    expect(open.length).toBeLessThan(forest.length / 20)
+    for (const t of forest) {
+      expect(Math.abs(t.z - 64)).toBeGreaterThanOrEqual(2.2)
+      expect(t.x).toBeLessThanOrEqual(100)
+      expect(Math.hypot(t.x - 40, t.z - 30)).toBeGreaterThan(5)
+    }
+  })
+  test('each chunk the same every time', () => {
+    expect(plantChunk(3, -2, env(ALPHA_FOREST))).toEqual(plantChunk(3, -2, env(ALPHA_FOREST)))
+  })
+})
+
+// ---------- the network written for the main board ----------
+const FILE = ROOT + '/public/map/simple-main/roads.json'
+describe.skipIf(!existsSync(FILE))('the main board\'s network', () => {
+  const N = JSON.parse(readFileSync(FILE, 'utf8')), segs = Object.values(N.segs), nodes = N.nodes
+  test('every road is two-way, and every segment joins two nodes that exist', () => {
+    for (const s of segs) {
+      expect(nodes[s.a]).toBeDefined()
+      expect(nodes[s.b]).toBeDefined()
+      expect(TYPES[s.type]).toBeDefined()
+      if (s.type !== 'ramp') expect(s.dir).toBeUndefined()
+    }
+  })
+  test('segments start and end on their nodes', () => {
+    for (const s of segs) {
+      const a = nodes[s.a], b = nodes[s.b], p = s.pts[0], q = s.pts[s.pts.length - 1]
+      // (a roundabout's roads stop at its edge)
+      const tol = n => n.kind === 'ring' ? n.ring.ro + 2 : .05
+      expect(Math.hypot(p[0] - a.x, p[1] - a.z)).toBeLessThanOrEqual(tol(a))
+      expect(Math.hypot(q[0] - b.x, q[1] - b.z)).toBeLessThanOrEqual(tol(b))
+    }
+  })
+  test('no two junctions on top of each other', () => {
+    const J = Object.values(nodes)
+    for (let i = 0; i < J.length; i++) for (let j = i + 1; j < J.length; j++) expect(Math.hypot(J[i].x - J[j].x, J[i].z - J[j].z)).toBeGreaterThan(2)
+  })
+  test('the roads meeting at a junction part at an angle the game can draw', () => {
+    const arms = new Map()
+    for (const s of segs) for (const [end, id] of [[0, s.a], [1, s.b]]) {
+      if (s.type === 'ramp' || nodes[id].kind === 'ring') continue
+      const P = end ? s.pts.slice().reverse() : s.pts
+      let k = 1, d = 0
+      while (k < P.length - 1 && d < 4) { d += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); k++ }
+      if (!arms.has(id)) arms.set(id, [])
+      arms.get(id).push(Math.atan2(P[k][1] - P[0][1], P[k][0] - P[0][0]))
+    }
+    let bad = 0
+    for (const list of arms.values()) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      let d = Math.abs(list[i] - list[j]) % (2 * Math.PI)
+      if (d > Math.PI) d = 2 * Math.PI - d
+      if (d < MIN_ANGLE * .8) bad++
+    }
+    expect(bad).toBe(0)
+  })
+  test('the game reads it into streets', () => {
+    const list = streets(N)
+    expect(list.length).toBeGreaterThan(50)
+    // the motorway is there, all the way across
+    const e18 = list.filter(s => s.kind === 'e18')
+    expect(e18.length).toBeGreaterThan(0)
+  })
+})

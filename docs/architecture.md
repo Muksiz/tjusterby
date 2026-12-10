@@ -618,8 +618,48 @@ A new map at 1 unit = 1 metre is being built beside the board, from real map dat
 - `scripts/mapimport/` is the import's own logic, also without IO: `geom.js` (simplify, clip, split at the tile grid, join ways into rings, the sea from coastlines: land on the left, water on the right), `build.js` (`buildTiles`: OpenStreetMap elements to tiles; `classify` for roads, `areaKind` for areas), `roadheight.js` (every road point gets a height: on the ground, bridges as level decks lifted clear of what they cross, embankments up to them no steeper than `GRADE`), `height.js` (Copernicus is a surface model, so the lowest of each neighbourhood is taken and blurred) and `overview.js` (the picture and a PNG writer).
 - A tile holds its roads (split at junctions and at the tile borders, each with its two node ids, class, name in Swedish where there is one, flags, lanes and points `[x, z, y]`), buildings (footprint, floors, kind, name), areas by kind (polygons of rings filled by the even-odd rule: `sea`, `tide` for inland water at sea level, `lake`, `forest`, `farm`, `res`, …) and lines (`rail`, `river`, `pier`, `runway`). Tiles that are only open sea are listed in the meta and not written.
 - `tests/mapimport.test.js` and `tests/mapground.test.js` cover all of it on small made-up maps.
-- `src/world2/` is the world that draws it, opened with `?map=ny` (`main.js` picks `world2/index.js` over `world/index.js`; methods it does not have yet answer with a no-op). From far away the board is one coarse mesh with `overview.png` on it; closer in, `tiles.js` loads the 1 km tiles round the point the camera looks at (`showRadius`), one a frame, and each layer adds its part to a tile's group: `terrain.js` (ground mesh from the height grid and shore field, a texture painted from the tile's areas, a water sheet), `roads.js`, `buildings.js` and `trees.js`. The coarse mesh is cut away where a tile is shown.
+- `src/world2/` is the world that draws it, opened with `?map=ny1` (`main.js` picks `world2/index.js` over `world/index.js`; methods it does not have yet answer with a no-op). From far away the board is one coarse mesh with `overview.png` on it; closer in, `tiles.js` loads the 1 km tiles round the point the camera looks at (`showRadius`), one a frame, and each layer adds its part to a tile's group: `terrain.js` (ground mesh from the height grid and shore field, a texture painted from the tile's areas, a water sheet), `roads.js`, `buildings.js` and `trees.js`. The coarse mesh is cut away where a tile is shown.
 - The layers' shapes are plain arrays made in `src/map/`, testable without three.js: `roadshape.js` (`specOf`: a road's width, surface and lines from its class, lanes and flags; `tileNet`: a tile's segments and the neighbours' that meet them as a small network for `world/roadgeom.js`, which takes a per-segment width `w` and an adjacency index `N.at`; `tileRoads`: asphalt, painted lines, embankments and bridge sides), `buildshape.js` (`lookOf`: shed, house, block, hall, shop, tank, church or public from the kind, the size and the land; gabled roofs on near-rectangles, flat roofs by ear clipping) and `treeplace.js` (`tileTrees`: a steady, evenly thinning list of spruce, pine and birch off the roads, buildings and water; `treeShare`: how many a far tile draws). `tests/mapshape.test.js` covers them.
+
+## The simplified map at 1:6 (being built, issue #136)
+
+A second map from the same real data, made to play on rather than to be exact: the real place, but the game's own roads,
+houses and trees at the game's size on it, about six times bigger than at true scale. Opened with `?map=ny` (`main.js`
+picks `simple/index.js`; methods it does not have yet answer with a no-op). Until it has everything the board has, the
+board stays the game's map.
+
+- Scale (`src/simple/frame.js`): `K` = 8 m of the real map to a unit, while the models keep the old board's size (about
+  1.35 m to a unit), so `RATIO` ≈ 6. Heights are drawn at `VZ` = 2 times the map's own scale (`hUnits`). The boards are
+  the realistic map's (`src/map/frame.js` `BOARDS`) divided by `K`.
+- `scripts/simplemap.js [main|lovisa]` (Bun) builds it from what `scripts/osm-import.js` left (the OpenStreetMap cache
+  and `public/map/<board>/`'s tiles: run that first) and the National Land Survey of Finland's 10 m elevation model
+  (bare earth, fetched as GeoTIFF sheets from the kapsi.fi mirror and cached in `scripts/.dem-cache/`, git-ignored;
+  `scripts/simplemap/dem.js` names the sheets). It writes `public/map/simple-<board>/`: `meta.json`, `roads.json` (the
+  road network in the game's own format, `world/roadgraph.js`), `height.bin` (the 10 m grid as Int16 centi-units, each
+  row as differences from the one above, deflated), `ground.png` (the kind of ground, a pixel to a unit, as an index
+  into `src/simple/paint.js` `KINDS` in its red channel), `houses.json` and `places.json`. Committed; never edit by hand.
+- The import's logic, without IO, in `scripts/simplemap/`: `roads.js` (`buildNetwork`: picks the prominent roads (every
+  tertiary road and up, the lesser ones only when their name runs far, and the ones the game names), joins them at
+  OpenStreetMap's shared nodes, makes each roundabout one ring node, pulls a divided road's two carriageways onto one
+  two-way road between them, takes the motorway's ramps out (the game builds its own), merges close nodes, drops
+  duplicate and short dead-end pieces, thins parallel lesser roads, merges junctions closer than 8 units, spreads arms
+  that meet too sharply, joins pieces end to end and smooths them), `net.js` (`writeNet`: heights from the ground,
+  bridges where OpenStreetMap had them, then the ramps with `roadgraph.js buildRoad`), `land.js` (the picture of kinds,
+  the water and the sea, the height grid with the sea bed sloping from the shore), `houses.js` (`pickHouses`: about one
+  real building in fifteen, the bigger first, each as one of the game's houses with room round it, off the roads,
+  within a short drive of one, its long side along the road), `places.js` (the old board's place names where
+  OpenStreetMap has them, the refinery's tanks from the real ones) and `png.js`.
+- `src/simple/` draws it: `index.js` (the world: camera, lights, the frame loop), `terrain.js` (the ground in 128-unit
+  chunks, each as fine as its distance asks, `lod.js`; seams share their normals; the picture looked up a little off
+  its place by noise so its pixels do not show), `paint.js` (the kinds' colours, in the old board's palette, and the
+  sea bed by its depth), `ground.js` (`groundY`: the ground cut and filled to the roads' beds), `land.js` (the land as
+  `world/roadmesh.js` asks for it), `roads.js` (the game's own road layer, its meshes merged by area), `forest.js` and
+  `nature.js` (trees planted chunk by chunk round the point looked at, each kind one instanced mesh; the houses),
+  `places.js` (the cathedral, Kungsporten's stores and the Sköldvik refinery from `src/assets/buildings/`). Place names use
+  the old board's overlay. `world/geo.js` `setBoard` sets the board's rectangle for the road code before anything is
+  built.
+- `tests/simplemap.test.js` covers the frame, the sheets, the road builder on made-up ways, the ground under roads,
+  the houses, trees and tanks, and checks the network written for the main board (two-way, joined, no sharp junctions).
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site
