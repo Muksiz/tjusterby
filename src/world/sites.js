@@ -6,7 +6,7 @@ import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
 import { derbyCanvas } from './badges.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
-import { BAY, DC_SPOTS, SITES, TJ, oldAt, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 import { carGeo } from '../assets/vehicles/car.js'
@@ -673,7 +673,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   scene.add(kst.group)
 
   // one-off sites
-  const depotObj = at(depot(L), ...SITES.depot, DEPOT_A); depotObj.visible = false
+  const depotObj = at(depot(L), ...SITES.depot, SITES.depotA); depotObj.visible = false
   scene.add(nesteStaff(L))
   const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
   // both of Tolkis's pitches in one group, so they hover and pick as one place
@@ -681,7 +681,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     const p = pitch(); p.position.set(x, L.height(...SITES.footballMid), z); p.rotation.y = SITES.footballA; footballObj.add(p); return p
   })
   scene.add(footballObj)
-  const yard = schakt(L), schaktObj = at(yard.group, ...SITES.schakt, SCHAKT_A); schaktObj.visible = false
+  const yard = schakt(L), schaktObj = at(yard.group, ...SITES.schakt, SITES.schaktA); schaktObj.visible = false
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
   const biltemaObj = at(biltema(), ...SITES.biltema, SITES.biltemaA); biltemaObj.visible = false
   const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false

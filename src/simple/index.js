@@ -23,6 +23,11 @@ import { buildParticles } from '../world/particles.js'
 import { buildVehicles } from '../world/vehicles.js'
 import { Path } from '../world/geo.js'
 import { pickLights } from './traffic.js'
+import { routeKit, dirtWorks } from '../world/infra.js'
+import { planner } from './ways.js'
+import { faceStreets, gateTracks, placeDirt, fleetRoutes } from './fleet.js'
+import { TIPS, HAULS } from '../world/land.js'
+import { clipToBoard } from '../world/geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt } from '../world/land.js'
 import { RAIL, KREPPELBY, AIR } from '../data.js'
 import { sampleCurve } from '../world/geo.js'
@@ -150,9 +155,20 @@ export async function createWorld(container, hooks, opts = {}) {
   buildPlaces(scene, places, L.height)
   // (no tree on a house, a tank or a landmark)
   const SITE_R = { cathedral: 16, kungsporten: 34, refinery: 40 }
-  const hg = houseGrid([...houses, ...places.tanks.map(t => ({ x: t.x, z: t.z, w: t.r * 1.5, d: t.r * 1.5 })),
+  const freeOf = extra => houseGrid([...extra, ...houses, ...places.tanks.map(t => ({ x: t.x, z: t.z, w: t.r * 1.5, d: t.r * 1.5 })),
     ...Object.entries(places.sites).filter(([, p]) => p).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
     ...Object.entries(places.game ?? {}).filter(([k, p]) => typeof p[0] === 'number' && places.rooms?.[k] > 0).map(([k, p]) => ({ x: p[0], z: p[1], w: places.rooms[k] * 1.42, d: places.rooms[k] * 1.42 }))])
+  let hg = freeOf([])
+  // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
+  const ways = planner(L.net.graph)
+  faceStreets(ways)
+  // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
+  const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
+  placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3 && hg.free(x, z, 4))
+  {
+    const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
+    hg = freeOf([...Object.values(TIPS).flatMap(t => along(t, 9)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8))])
+  }
   const overlay = buildOverlay(container, { map: { LABELS: places.labels }, height: groundAt })
 
   // ---------- what the game builds (sites.js, at the places on this map) ----------
@@ -163,7 +179,18 @@ export async function createWorld(container, hooks, opts = {}) {
   // (what sites.js asks of the land that this map does not have yet: the railway (issue #144), the airport's plot (#145))
   L.railD = () => 99
   L.airH = L.height(AIR.x, AIR.y)
-  L.roadY = (x, z) => L.height(x, z) + .12
+  // the road's surface: street id's own height at its point nearest (x, z) (its line carries one at every point: a street
+  // is graded and bridged above the ground), else the ground's
+  {
+    const byId = new Map(L.roads.map(r => [r.id, r.line]))
+    L.roadY = (x, z, id) => {
+      const P = id && byId.get(id)
+      if (!P || P[0]?.y == null) return L.height(x, z) + .12
+      let b = P[0], bd = Infinity
+      for (const p of P) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < bd) { bd = d; b = p } }
+      return bd < 36 ? b.y : L.height(x, z) + .12
+    }
+  }
   const e18Id = L.roads.filter(s => s.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.id
   const streetOf = L.net.street
   L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
@@ -179,7 +206,15 @@ export async function createWorld(container, hooks, opts = {}) {
   L.map.lights = pickLights(L.net.graph, N, L.roads)
   L.map.carEvery = 360
   L.isWater = water
-  const infra = { routes: {}, closed: new Set(), cutRoad() {}, showRoad() {}, pave() { return [] }, haulRoads() {}, tips() {} }
+  // the player's trucks' routes along the streets (fleet.js), built with the board's route builder; the dirt roads
+  // (each street's line carries its surface's height at every point, as the roads are drawn: the routes keep to it)
+  const out = Object.fromEntries(L.roads.map(r => [r.id, clipToBoard(r.line, .2)]))
+  const dirtG = new THREE.Group(); scene.add(dirtG)
+  const dirt = dirtWorks(L, dirtG, HAULS, TIPS)
+  const infra = {
+    routes: fleetRoutes(L, routeKit(L, out), ways), closed: new Set(), cutRoad() {}, showRoad() {}, pave() { return [] },
+    haulRoads: done => dirt.haulRoads(done), tips: grey => dirt.tips(grey),
+  }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
   })
@@ -224,9 +259,9 @@ export async function createWorld(container, hooks, opts = {}) {
     controls.touches.ONE = on ? THREE.TOUCH.ROTATE : PAN.one
   }
   // ---------- following ----------
-  // what can be followed: the vehicles, as their pieces of the port add them (each an Object3D with userData.kind);
-  // the follow chip's arrows go through their kinds in camera.js FOLLOW_ORDER
-  const followable = []
+  // what can be followed: the player's vehicles (world/vehicles.js all, each an Object3D with userData.kind); the follow
+  // chip's arrows go through their kinds in camera.js FOLLOW_ORDER
+  const followable = vehicles.all
   let autoFollow = opts.autoFollow !== false
   function startFollow(o) { follow = o; fly = null; hooks.onFollow?.(o.userData.kind, o) }
   const _fp = new THREE.Vector3()
@@ -282,6 +317,18 @@ export async function createWorld(container, hooks, opts = {}) {
   const shown = {}, state = { dc: 0 }
   const look = (x, z, dist = 210) => { if (!reduce) flyTo(view(x, z, dist, .88, 0), 2.2) }
   function sync(G) {
+    // the trucks (fleet.js routes)
+    const had = new Set(vehicles.all)
+    vehicles.trucks.set(G.lastbil)
+    vehicles.hax.pave(G.haxPaved); infra.haulRoads(G.done || []); infra.tips(!!G.grus)
+    vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
+    // a vehicle just bought: go and follow it, if it is the first of its kind on the map, or wears Jokerit's sticker
+    if (G.animate && autoFollow) {
+      const kinds = new Set([...had].map(o => o.userData.kind))
+      const nu = vehicles.all.filter(o => !had.has(o))
+      const o = nu.find(o => o.userData.jokerit) ?? nu.find(o => !kinds.has(o.userData.kind))
+      if (o) followTo(o)
+    }
     sites.sync({
       dc: G.dc, railProgress: 0, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: false,
       depot: G.depot, flood: G.flood, grav: G.grav, kross: G.kross, strom: G.strom, biltema: G.biltema, benkku: G.benkku, gupi: G.gupi, lax: G.lax, damm: G.damm, schakt: G.grav > 0, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
@@ -458,7 +505,7 @@ export async function createWorld(container, hooks, opts = {}) {
     fps: 0,
     meta, N, L,
     get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, pick, THREE } : null,
+    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE } : null,
     setView,
     home: () => flyTo(home()),
     flyTo: async (x, z, dist, phi, theta) => flyTo(view(x, z, dist, phi, theta)),
@@ -490,6 +537,10 @@ export async function createWorld(container, hooks, opts = {}) {
     stopFollow() { follow = null; if (fly) fly.then = null },
     // (for the vehicles' pieces of the port: what can be followed, and an event to go and look at)
     followable, eventAt,
+    // a gravel run to Hax, and the truck breaking down on the way; Pedro sabotages Jokerit's dump truck i
+    haxGo: dur => { vehicles.hax.go(dur); if (autoFollow) eventAt(vehicles.hax.obj) },
+    haxBreak: () => { if (vehicles.hax.break()) eventAt(vehicles.hax.obj) },
+    jokeritCrash: i => eventAt(vehicles.dumpers.destroy(i)),
     // debug mode's stress test: more background cars (debug.js)
     setStress(k) { vehicles.setStress?.(k) },
     setQuality(q) { renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : 1)); resize() },
@@ -510,6 +561,9 @@ export async function createWorld(container, hooks, opts = {}) {
     get hasGolden() { return !!sites.golden },
     // a beacon over where a project is built (the dump trucks' jobs come with them, issue #142)
     project(id) {
+      // (the dump trucks drive to its building site for a while; once the airport's terminal goes up it needs no more)
+      const job = infra.routes.jobs[id]
+      if (job) vehicles.dumpers.job(job, id === 'p_air3' || id === 'p_air4' ? 6 : 480)
       const at = PROJECT_AT[id]?.()
       if (at) sites.beacon(at[0], at[1])
     },

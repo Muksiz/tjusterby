@@ -60,16 +60,18 @@ export const SITES = {
   // Tolkis bollplan: two football pitches sharing a sideline west of Tolkisvägen, north of the reedy ponds (as in real
   // life), their goal ends towards and away from the road (footballA). Always there; people play on them on summer days
   football: [[425, 321.5], [414, 340.5]], footballMid: [419.5, 331], footballA: 1.05 + Math.PI / 2,
+  // how Kullo åkeri's depot and Box Schakt's yard are turned (depotAt, schaktAt; the simplified map turns them to
+  // face their street: src/simple/fleet.js faceStreets)
+  depotA: -.4, schaktA: .5,
 }
 // Kullo åkeri's lot, east of the depot: sites.js draws it, infra.js parks each tanker in a bay of its own. In the
-// depot's frame (DEPOT_A, as the building is turned; depotAt gives the world point): `bays` drive-through bays side
+// depot's frame (SITES.depotA, as the building is turned; depotAt gives the world point): `bays` drive-through bays side
 // by side down z, `w` apart from z0, nose east (x from x[0] to x[1]). A tanker comes in from the Sköldvik road up the
 // rear aisle (x = rear), pulls forward into its bay, and leaves by the front aisle (front), back along the south one
 // (z = south) and out at x = out. slab: the asphalt [x0, x1, z0, z1]
-export const DEPOT_A = -.4
 export const DEPOT_LOT = { bays: 14, w: 3.6, z0: 18.1, x: [19.5, 31.5], rear: 15.5, front: 35.5, south: 23.5, out: 20.5, slab: [12, 39.5, -31.5, 26.5] }
 export const depotAt = (lx, lz) => {
-  const [x, z] = SITES.depot, c = Math.cos(DEPOT_A), s = Math.sin(DEPOT_A)
+  const [x, z] = SITES.depot, c = Math.cos(SITES.depotA), s = Math.sin(SITES.depotA)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
 // the Snigel petrol station (sites.js snigel(), turned snigelFace; snigelAt gives the world point), in its own frame: the
@@ -112,16 +114,15 @@ export const snigelAt = (lx, lz) => {
   const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
-// Box Schakt's yard (sites.js schakt(), turned SCHAKT_A; schaktAt gives the world point), in its own frame: r0 runs along
+// Box Schakt's yard (sites.js schakt(), turned SITES.schaktA; schaktAt gives the world point), in its own frame: r0 runs along
 // z = 34. slab: the gravel [x0, x1, z0, z1]. The dump trucks' home is the loading spot (home), where the loader (at
 // `loader`, digging from the heap at `heap`) fills each one; they come in and out by the gate (x = gate) and queue
 // inside it. When the drivers have had enough (dumpState 'tired') each parks in a bay of its own on the east side: from
 // home along z = cross to the aisle (x = aisle), down it and nose east into the bay (to x = bayX), `bays` of them `w`
 // apart down z from z0
-export const SCHAKT_A = .5
 export const SCHAKT_YARD = { slab: [-17, 29.5, -13, 22.5], home: [2, 6], gate: 2, loader: [-7.5, 4], heap: [-13.5, 5], cross: 10.5, aisle: 14.5, bayX: 22.5, bays: 10, w: 3.3, z0: 19, dock: [[9.5, 14.5], 20] }
 export const schaktAt = (lx, lz) => {
-  const [x, z] = SITES.schakt, c = Math.cos(SCHAKT_A), s = Math.sin(SCHAKT_A)
+  const [x, z] = SITES.schakt, c = Math.cos(SITES.schaktA), s = Math.sin(SITES.schaktA)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
 // The dump trucks' haul tracks off the road to the big building sites (infra.js routes.jobs): from where they leave the
@@ -334,10 +335,10 @@ export const MAIN = {
     ...['station', 'borgaSt', 'krepSt'].map(k => [...SITES[k], 16, 18, { station: true }]),
     ...['depot', 'rink', 'party', 'swim'].map(k => [...SITES[k], 16, 18]),
     // Box Schakt's yard and its parking bays (SCHAKT_YARD), level with the yard's middle
-    [...schaktAt(6.2, 4.7), 27, 8, { at: SITES.schakt, keep: [24, 18.5, SCHAKT_A] }],
+    [...schaktAt(6.2, 4.7), 27, 8, { at: SITES.schakt, keep: [24, 18.5, SITES.schaktA] }],
     [...SITES.strom, 9, 8],
     // Kullo åkeri's shed and lot, all flat and level with the depot (DEPOT_LOT)
-    [...depotAt(13, -2), 33, 10, { at: SITES.depot, rect: [27.5, 31.5, DEPOT_A] }],
+    [...depotAt(13, -2), 33, 10, { at: SITES.depot, rect: [27.5, 31.5, SITES.depotA] }],
     // the big stores and their car parks, flat all over (rect, turned with them): Biltema's (33 by 32), as high as the
     // E18's side of its car park (y), and with no lift for the E18's crossing over Östbanan to the south; Kungsporten's
     // stores and car park; Snigel's forecourt (28 by 24)

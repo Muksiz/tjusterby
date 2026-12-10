@@ -39,9 +39,9 @@ Three layers, with data flowing one way:
      `TIPS` in land.js, each spur off a road at a right angle), each tip by a way of its own (Borgå by r15 to r7 south of town, clear of the lights in Borgå; Hindhår on the E18; on one-way
      ramps the way home is its own path, `P.hem`, running from home to the tip so it is driven back with dir -1):
      off the road along a dirt spur to a turning patch, where they tip onto a pile (`TIPS`, `tipEnd`, `TIP_PILE` in land.js,
-     kept clear as pads; drawn in infra.js, the pile grey gravel while a väglag's order is being driven, `infra.tips`,
+     kept clear as pads; drawn by infra.js `dirtWorks`, the pile grey gravel while a väglag's order is being driven, `infra.tips`,
      `worldState().grus`), and back (`roam` in `vehicles.js`, `vehicles.dumpers`). Home is the loading spot in Box Schakt's yard (`SCHAKT_YARD`,
-     `schaktAt` and `SCHAKT_A` in land.js; drawn by `schakt()` in sites.js, on its own pad): every path starts there and leaves
+     `schaktAt` and `SITES.schaktA` in land.js; drawn by `schakt()` in sites.js, on its own pad): every path starts there and leaves
      by the gate onto r0. Coming home a truck turns off to the right into the dock (`SCHAKT_YARD.dock`, `routes.dock`, roam's
      `dock`: `legTo` legs, `dockStage`) and reverses from there under the loader; the next waits in the dock, the one after it at
      the turn-off. One truck is loaded at a time (`LOADING`), by the loader, the
@@ -67,7 +67,7 @@ Three layers, with data flowing one way:
      (`world.jokeritCrash` -> `dumpers.destroy`), and the remaining Jokerit trucks turn IFK when back at the yard.
      The stickers are badges drawn on a canvas (`badges.js`, also on the big screen by SEO) in the clubs' colours, not their real logos: keep it so.
      The paint follows the sticker (`PAINT`): IFK's trucks blue, Jokerit's red with rust. The lorries (`lastbil`) are all tankers, articulated: a tractor and a tank semi-trailer (`userData.trailer`, swung by `articulate`: its wheels run on the path, so it lies straight when it stands, and out passing they follow the tractor's track into the other lane and back, `on.m`). They park at Kullo åkeri, each in a bay of its own
-     on the lot east of the depot (`DEPOT_LOT`, `depotAt` and `DEPOT_A` in land.js; drawn in sites.js `depot()`, with its own
+     on the lot east of the depot (`DEPOT_LOT`, `depotAt` and `SITES.depotA` in land.js; drawn in sites.js `depot()`, with its own
      pad): in from the Sköldvik road up the rear aisle and forward into the bay, out by the front aisle (`routes.lastbil` and
      `lastbilHem` are lists, a path per bay; `shuttle` takes lists, and `park` is how long each stands at home).
      Every other tanker (the first bought among them) delivers to the Snigel petrol station instead of leaving the board on
@@ -695,13 +695,25 @@ board stays the game's map.
   to fly in, and following: `followable` is the list the vehicles' pieces will add to, `camera.js` `followNext` the
   follow chip's order, `eventAt` an event to follow or fly to.
 - The traffic (issue #141): `index.js` builds `world/vehicles.js` as the board does, over this map's street network,
-  with no routes yet (the tankers, dump trucks, buses and trains come with #142 to #144, and stand idle until then)
+  with the player's trucks' routes from #142 (the buses and trains come with #143 and #144)
   and a stand-in railway path. The background cars drive every street; `L.map.carEvery` (360: a car each so many units
   of street, none on a street shorter) keeps them about as many as on the board, since this map has nine times the
   streets. `traffic.js` `pickLights` puts traffic lights (`L.map.lights`, as `world/lights.js` reads them) at the
   junctions where two big streets meet (by OpenStreetMap's class), the biggest first and kept apart. The car parks
   wait for #152.
+- The tankers and dump trucks (issue #142): the board writes each route by hand, street by street (`world/infra.js`);
+  here `ways.js` `planner` finds the shortest way along the streets through the traffic graph, round the roundabouts
+  on it, snapping a point to the nearest street that is joined to the rest (not the motorway, which only its ramps join).
+  `fleet.js` `fleetRoutes` builds the routes `world/vehicles.js` reads (`infra.routes`) with the board's own route
+  builder, `world/infra.js` `routeKit`: the tankers out of Kullo depot's lot to the Snigel station and back, or off the
+  board towards Kotka (the street end nearest the north-east corner); the dump trucks from Box Schakt's yard to the four
+  tips, the building sites, coffee at Biltema and the gravel run to Hax. Before that, `faceStreets` turns the depot
+  and the yard (`SITES.depotA`, `SITES.schaktA`) so their gates face their street, and `placeDirt` lays the tips
+  (`TIPS`: a spur off the street nearest where the board has each, on open ground) and the haul tracks to the building
+  sites (`HAULS`), which the trees then keep off; `world/infra.js` `dirtWorks` draws them as on the board.
 - `tests/simpletraffic.test.js` covers which junctions get lights.
+- `tests/simplefleet.test.js` covers the way along the streets, the tip spurs and the depot and yard facing their
+  street, and that the main board's streets are joined.
 - `tests/simplecamera.test.js` covers home, the follow chip's order and the sun through the day.
 - `tests/simplegame.test.js` covers the old board's projection, fitting a place, placing every place on a made-up
   map, `useGamePlaces`, the fields, and that every place written for the main board is on it.
