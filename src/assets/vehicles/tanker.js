@@ -2,7 +2,8 @@
 import * as THREE from 'three'
 import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
 import { BLACK, GLASS, CHROME, wheels, lamps, vehicle } from './parts.js'
-import { addBeams } from './lights.js'
+import { addBeams, sideMarkers } from './lights.js'
+import { hubs, mirrors, grille, roofLamps, steps, fuelTank, addDetail, detailGeo } from './detail.js'
 
 // The tankers are articulated (a semi-trailer): a tractor unit, and the tank on a trailer hinged at the fifth wheel,
 // KINGPIN ahead of the middle, that follows it round the bends (userData.trailer, swung by `articulate`). The trailer's
@@ -30,6 +31,8 @@ const semiTankGeo = color => {
     ...[1, -1].map(sd => part(box(.18, .8, .18), 0x555555, { x: -.3, y: .7, z: sd * .65 })),
     // the rear bumper, which carries the tail lights, and mudflaps behind the back wheels
     part(box(.3, .45, 2.3), 0x333333, { x: -5.4, y: .75 }),
+    // the side guards between the landing legs and the wheels, which carry the side marker lamps
+    ...[1, -1].map(sd => part(box(3.5, .14, .06), 0x2a2a2a, { x: -1.15, y: .75, z: sd * 1.2 })),
     part(box(.1, .7, .6), BLACK, { x: -5.15, y: .25, z: .85 }), part(box(.1, .7, .6), BLACK, { x: -5.15, y: .25, z: -.85 }),
     ...wheels([-3.6, -4.7], 1.05, .55, .5),
   ])
@@ -44,6 +47,22 @@ const truckGeos = TANKER_PAINT.map(c => ({ cab: cabGeo(c), tank: semiTankGeo(c =
 // the delivery hose (userData.hose, shown while it unloads): from the tank's right side down to the lids on the ground
 const hoseGeo = merge([part(cyl(.1, .1, 2.3, 8), 0x1d1f21, { x: -1.5, y: 1.4, z: 1.2, rx: 2.164 }), part(box(.4, .4, .4), 0x9aa0a3, { x: -1.5, y: 1.25, z: 1.25 })])
 hoseGeo.translate(-KINGPIN, 0, 0)
+// the close-up detail (detail.js): the cab's mirrors, grille, roof lamps, steps and fuel tank and its wheels' hubs; the
+// trailer's bands round the tank, the ladder at its back and its hubs (in the trailer's frame)
+const cabDetail = detailGeo([
+  ...mirrors(4.95, 3, 1.25), ...grille(5.13, 1.8, 1.7, 3), ...roofLamps(4.85, 4.3, .9, 5), ...steps(4.75, .45, 1.2),
+  ...fuelTank(1.95, 3.15, .75, .95), ...hubs([3.8, 1.3], 1.05, .55, .5),
+])
+const tankDetail = (() => {
+  const g = detailGeo([
+    ...[-.4, -3.6].map(x => part(new THREE.CylinderGeometry(1.24, 1.24, .12, 20), 0x6a6e72, { x, y: 2.35, rz: Math.PI / 2 })),
+    ...[1, -1].map(sd => part(box(.06, 2.2, .06), 0x6a6e72, { x: -5.36, y: 1.3, z: sd * .3 })),
+    ...[1.5, 1.9, 2.3, 2.7, 3.1].map(y => part(box(.06, .05, .6), 0x6a6e72, { x: -5.36, y })),
+    ...hubs([-3.6, -4.7], 1.05, .55, .5),
+  ])
+  g.translate(-KINGPIN, 0, 0)
+  return g
+})()
 export const lastbil = i => {
   const G = truckGeos[i % truckGeos.length], g = vehicle(G.cab)
   g.add(new THREE.Mesh(truckLamps.front, MAT.ledLamp)) // (the tail lights are on the trailer)
@@ -53,6 +72,9 @@ export const lastbil = i => {
   trailer.add(mesh(G.tank, MAT.vcShiny), new THREE.Mesh(truckLamps.rear, MAT.red), hose)
   hose.visible = false; g.add(trailer)
   g.userData.hose = hose; g.userData.trailer = trailer
+  // the side marker lamps: one low on the cab, three along the trailer's side guards and one by its tail
+  addDetail(g, cabDetail); addDetail(trailer, tankDetail)
+  sideMarkers(g, [[g, [[4.7, .25]], 1.28], [trailer, [.4, -1.15, -2.7].map(x => [x - KINGPIN, .75]), 1.24], [trailer, [[-5.3 - KINGPIN, .75]], 1.17]])
   return g
 }
 

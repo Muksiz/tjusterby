@@ -104,13 +104,38 @@ const scale = (text, k) => {
   return `${wrap(text)} * ${fmt(k)}`
 }
 
+// A part's short name for the editor's lists: its geometry and that geometry's first sizes, as written
+// ('box 6×2.6×2.7', 'cylinder 1.2×1.2×6.6', 'cone 1.6×1.1×7'), or the name it is made from (a shared geometry: 'hoseGeo')
+const GEO_NAME = t => t.replace(/^new\s+/, '').replace(/^THREE\./, '').replace(/Geometry$/, '').replace(/^[A-Z]/, c => c.toLowerCase())
+export function shortGeo(text) {
+  const t = text.trim(), m = /^(?:new\s+)?([A-Za-z_$][\w$.]*)\s*\(/.exec(t)
+  if (!m) return t.length > 24 ? t.slice(0, 23) + '…' : t
+  const name = GEO_NAME(m[1])
+  let args = []
+  try { const last = m[1].split('.').at(-1), call = findCall(t, t.indexOf(last + '(') >= 0 ? t.indexOf(last + '(') : t.indexOf(last)); args = call.args.map(a => t.slice(a.s, a.e)) } catch { /* not a plain call */ }
+  const nums = args.slice(0, 3).map(a => NUM.test(a) ? fmt(+a) : a.length > 8 ? '…' : a)
+  return nums.length ? `${name} ${nums.join('×')}` : name
+}
+// 'dumpTruck:29 · box 6×2.6×2.7': the file's name, the line and the geometry (text: the part call as written)
+export function partLabel(file, line, text) {
+  const f = file.split('/').at(-1).replace(/\.js$/, '')
+  let geo = ''
+  try { const call = findCall(text, 0); geo = call.args[0] ? shortGeo(text.slice(call.args[0].s, call.args[0].e)) : '' } catch { geo = '' }
+  return `${f}:${line}${geo ? ` · ${geo}` : ''}`
+}
+
 // what can be edited on the part at (line, col): { name, color: its colour if it is written as a number (else null),
-// opts: whether its placing is an object literal (or missing), text: the call as written }
-export function partInfo(src, line, col) {
+// opts: whether its placing is an object literal (or missing), text: the call as written, label: its short name,
+// values: its placing as written, { x, y, z, sx, sy, sz }: a number, or the text where it is worked out (sd * 1.325),
+// the default where it is not written }
+export function partInfo(src, line, col, file = '') {
   const at = indexOf(src, line, col), call = findCall(src, at)
   const c = call.args[1], o = call.args[2]
   const ct = c ? src.slice(c.s, c.e) : ''
-  return { name: call.name, color: HEX.test(ct) || /^\d+$/.test(ct) ? Number(ct) : null, opts: !o || !!entries(src, o.s, o.e), text: src.slice(at, call.close + 1) }
+  const text = src.slice(at, call.close + 1), es = o ? entries(src, o.s, o.e) : []
+  const values = { x: 0, y: 0, z: 0, sx: 1, sy: 1, sz: 1 }
+  for (const en of es ?? []) if (en.key in values) { const v = en.short ? en.key : src.slice(en.vs, en.ve); values[en.key] = NUM.test(v) ? +v : v }
+  return { name: call.name, color: HEX.test(ct) || /^\d+$/.test(ct) ? Number(ct) : null, opts: !o || !!es, text, label: partLabel(file, line, text), values: es ? values : null }
 }
 
 // the source with the part at (line, col) edited: move [dx, dy, dz] (added to x, y, z), scale [kx, ky, kz] (sx, sy, sz

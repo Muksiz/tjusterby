@@ -1,6 +1,6 @@
 // Headless tests for the asset editor's source edits (src/editor/source.js): run with `bun test`.
 import { describe, test, expect } from 'bun:test'
-import { indexOf, findCall, entries, fmt, partInfo, editPart } from '../src/editor/source.js'
+import { indexOf, findCall, entries, fmt, partInfo, editPart, shortGeo, partLabel } from '../src/editor/source.js'
 
 const SRC = [
   "const a = merge([",
@@ -26,6 +26,21 @@ describe('asset editor: finding a part in the source', () => {
     expect(partInfo(SRC, ...at(2))).toMatchObject({ name: 'part', color: 0x2a66b8, opts: true })
     expect(partInfo(SRC, ...at(2, 1))).toMatchObject({ color: null, opts: true })
     expect(partInfo(SRC, ...at(6))).toMatchObject({ color: 0xffffff, opts: false })
+  })
+  test('short names: the file, the line and the geometry with its sizes', () => {
+    expect(shortGeo('box(6, 2.6, 2.7)')).toBe('box 6×2.6×2.7')
+    expect(shortGeo('new THREE.CylinderGeometry(1.2, 1.2, 6.6, 16)')).toBe('cylinder 1.2×1.2×6.6')
+    expect(shortGeo('cyl(.12, .12, 1.8, 6)')).toBe('cyl .12×.12×1.8')
+    expect(shortGeo('hoseGeo')).toBe('hoseGeo')
+    expect(shortGeo('box(w, h, .06)')).toBe('box w×h×.06')
+    expect(partLabel('src/assets/vehicles/dumpTruck.js', 29, 'part(box(6, 2.6, 2.7), body, { x: 3 })')).toBe('dumpTruck:29 · box 6×2.6×2.7')
+    expect(partInfo(SRC, ...at(2), 'src/a/b.js').label).toBe('b:2 · box 2.6×2.6×2.6')
+  })
+  test('its placing as written: numbers, worked-out values as text, defaults where missing', () => {
+    expect(partInfo(SRC, ...at(2)).values).toEqual({ x: 3.4, y: .9, z: 0, sx: 1, sy: 1, sz: 1 })
+    expect(partInfo(SRC, ...at(3)).values).toMatchObject({ x: 3, y: 2.6, z: 'sd * 1.325' })
+    expect(partInfo(SRC, ...at(5)).values).toMatchObject({ x: 'x', y: 3, sx: 1.6 })
+    expect(partInfo(SRC, ...at(6)).values).toBe(null)
   })
   test('numbers as the source writes them', () => {
     expect([fmt(.5), fmt(-.25), fmt(3.4000001), fmt(2), fmt(0)]).toEqual(['.5', '-.25', '3.4', '2', '0'])

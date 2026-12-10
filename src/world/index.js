@@ -200,7 +200,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function crossInfo(n) {
     if (!n) return null
     const ls = vehicles.lightState(n.node), others = n.roads.filter(r => r !== ls?.thru).join('/')
-    const lights = ls && `${ls.thru} ${LIGHT_WORD[ls.main]} · ${others} ${LIGHT_WORD[ls.other]}${ls.held > .5 ? ` · allrött hålls (${Math.round(ls.held)} s)` : ''}`
+    const lights = ls && `${ls.thru} ${LIGHT_WORD[ls.main]} · ${others} ${LIGHT_WORD[ls.other]}${ls.held > .5 ? ` · allrött hålls (${Math.round(ls.held)} s)` : ''}${ls.want ? ` · kö ${Math.round(ls.want[0])}/${Math.round(ls.want[1])}` : ''}`
     return { cross: true, id: n.id, name: n.name, kind: n.kind, x: n.x, z: n.z, lights, held: tlog.heldAt(n.id) }
   }
   const logItem = i => ({ id: i.id, kind: i.kind, why: i.why, node: junctionOf(i.next, i.x, i.z)?.id ?? null, x: i.x, z: i.z, by: i.by ?? null })
@@ -1023,6 +1023,45 @@ export async function createWorld(container, hooks, opts = {}) {
       })
     },
     debugLogClear() { tlog.clear() },
+    // a picture of the map as it is on screen, for the traffic log (main.js saves it beside the log): the view rendered
+    // now, with the labels over it (HTML: the vehicles' ids and the junctions' K tags in debug mode, the place names)
+    // drawn in, at most maxW wide; a JPEG data URL
+    debugShot(maxW = 1600) {
+      const cv = renderer.domElement
+      renderer.render(where === 'lovisa' ? lv.scene : scene, camera)
+      const k = Math.min(1, maxW / cv.width), out = document.createElement('canvas')
+      out.width = Math.round(cv.width * k); out.height = Math.round(cv.height * k)
+      const g = out.getContext('2d')
+      g.drawImage(cv, 0, 0, out.width, out.height)
+      const r = cv.getBoundingClientRect(), sx = out.width / r.width, sy = out.height / r.height
+      const box = b => [(b.left - r.left) * sx, (b.top - r.top) * sy, b.width * sx, b.height * sy]
+      const range = document.createRange()
+      for (const el of container.querySelectorAll('.ovl .lb3')) {
+        const cs = getComputedStyle(el), b = el.getBoundingClientRect()
+        if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .1 || b.right < r.left || b.left > r.right || b.bottom < r.top || b.top > r.bottom) continue
+        g.globalAlpha = +cs.opacity
+        // (a tag's box: its background, rounded)
+        if (!/rgba\(.*, 0\)|transparent/.test(cs.backgroundColor)) {
+          const [x, y, w, h] = box(b)
+          g.fillStyle = cs.backgroundColor; g.beginPath(); g.roundRect(x, y, w, h, 3 * sy); g.fill()
+        }
+        // each piece of text where the page put it, in its element's font and colour, with a soft halo like its shadow
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+          if (!t.textContent.trim()) continue
+          range.selectNodeContents(t)
+          const tb = range.getBoundingClientRect(), ts = getComputedStyle(t.parentElement), [x, y, w, h] = box(tb)
+          g.font = `${ts.fontStyle} ${ts.fontWeight} ${parseFloat(ts.fontSize) * sy}px ${ts.fontFamily}`
+          g.textBaseline = 'middle'; g.textAlign = 'left'
+          const sh = ts.textShadow.match(/rgba?\([^)]*\)/)
+          g.shadowColor = sh ? sh[0] : 'transparent'; g.shadowBlur = sh ? 4 * sy : 0
+          g.fillStyle = ts.color; g.fillText(t.textContent.trim(), x + (w - g.measureText(t.textContent.trim()).width) / 2, y + h / 2)
+          g.shadowBlur = 0; g.shadowColor = 'transparent'
+        }
+        g.globalAlpha = 1
+      }
+      return out.toDataURL('image/jpeg', .85)
+    },
     showBoxes: on => vehicles.showBoxes(on),
     setQuality(q) {
       const hi = q === 'high', s = hi ? 4096 : 2048

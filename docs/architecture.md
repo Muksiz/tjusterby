@@ -234,7 +234,7 @@ Three layers, with data flowing one way:
    ground, the lights found by colour (`LIGHT_COLORS`: white headlights with their beam, red tail lights, orange
    indicators), parts in magenta and cyan (`PAINT_COLORS`, or the colours a file's `tint` names) its paint, tinted per
    car, and the rest merged into one body in its own colours. A kind without a file is built from the code; so far the
-   bus (`buss`) and the raggare's yank look for one: `raggCar` and the night cruise (`cruiser()`: its paint, roof,
+   raggare's yank looks for one: `raggCar` and the night cruise (`cruiser()`: its paint, roof,
    rest, lamps and the flashers' corners, instanced) draw `raggare_yank` from its file. `tests/vehicle-files.test.js`.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types), and its ✕
@@ -433,7 +433,13 @@ while the cars go by, and pulls out without waiting: with its indicator on (the 
 has right of way (`yieldOut`), and the cars and trucks coming up behind it stop and let it out (the movers in `updateCars`,
 `clearAhead`), from the moment it indicates, so a gap opens beside it as the one alongside moves on. Its
 indicators (`userData.blink`) follow `P.blink`: right into the bay, left out of it, right out of each roundabout, left into the
-station, right out of it. The trip's money pops up at the stop and at the station. Turning loops (`L.loops`, `turnLoop` in
+station, right out of it. The trip's money pops up at the stop and at the station. The trucks (tankers and their trailers, dump trucks, rubbish
+trucks, the low-loader) and the buses carry small amber side marker lamps (`sideMarkers` in assets/vehicles/lights.js,
+`userData.markers(side, t)`): lit while they drive, off parked, and those on one side blinking coming up to a turn that way.
+Where a route turns is worked out from its shape (`turnsOf` in world/blinker.js, no three.js, tests/blinker.test.js: the
+heading swinging by more than `MIN` within `WIN` units; round a roundabout only the right indicator on the way out), and
+`P.blink` where a route says (the rubbish trucks' loops); a dump truck's hazards blink them all, and the low-loader's
+follow the truck towing it; a bus's blink with its own indicators. Turning loops (`L.loops`, `turnLoop` in
 sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbish trucks at Valkom.
 Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
 post at each way in at its stop line (`light.stop`: where the cars stop, traffic.js `BOX`; the post just ahead of a
@@ -441,7 +447,12 @@ waiting car's front), and a two-phase cycle (the through road, then the other). 
 in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).
 The cycle itself is `signal.js` (no three.js; tests/signal.test.js): each light keeps its own clock (`light.sig`), and the
 all-red before a green is held while anyone is still in the junction box (`boxBusy` in vehicles.js, up to `HOLD_MAX`), so
-something that came in late is never crossing when the other way gets green. Nobody goes in on green without room past
+something that came in late is never crossing when the other way gets green. The green is actuated: each light counts the queue on its
+phases' ways in (`light.ways`: pieces back along each road from the stop line, `approachLoad` in signal.js, a truck or bus
+counting double, and anyone asking `lights.stop` within 40 of it, so nobody waiting is missed), and `stepSignal` holds a
+green past its time while more than `CLEARED` is still queued on it (up to `MAX_GREEN`; for good while nobody waits on the
+other road), and ends it early after `MIN_GREEN` once nothing comes on it and the other road waits. Lights grouped on one
+clock sum their queues. The followed junction's readout shows them (`kö` through road/other). Nobody goes in on green without room past
 the box either: a fleet vehicle checks its path beyond the box for its own length (`roomPast`, reason `box`, `by` what
 takes the room), and a car the same stretch for stopped cars and for trucks and buses (`j:box`). Only what goes its way or
 across takes that room, never one coming the other way (`moverTakes`, `carTakes` in signal.js): the lanes close in at a
@@ -513,7 +524,10 @@ the red light. Only a stuck vehicle is a jam (`isStuck`): one in a ring of vehic
 deadlock, after `JAM_AFTER` s; magenta on the map), or one held `LONG_WAIT` s whatever the reason (a parked car never is). The readout lists the
 junctions where something got stuck ("Fastnat", by each junction's `stuck` seconds); "Spara logg" first asks what the player saw
 (the `#dbgdlg` dialog: text required), then shows it all as JSON to copy (`#dbgcopy`: the clipboard, else the text
-selected for the person to copy; an app's web view, such as the preview's, may allow no downloads) or download (`#dbgdl`) (`world.debugLog(meta, details)`, `exportLog`: a `readme`
+selected for the person to copy; an app's web view, such as the preview's, may allow no downloads) or download (`#dbgdl`), with a picture of
+the map as it was when "Spara logg" was pressed (`world.debugShot`: the view rendered, the labels and debug tags drawn in from
+the HTML overlay, a JPEG) shown beside it to save or download (`#dbgimgdl`) under the log's name, both shared at once where
+the page may (`#dbgshare`, the share sheet), its name in `details.screenshot` (`world.debugLog(meta, details)`, `exportLog`: a `readme`
 with instructions for whoever reads it, then `details`: that text, the vehicle or junction followed and the camera, then
 only what is blocked: the junctions where something got stuck and those in `focus` (the one followed, the one the camera
 looks at), the vehicles stuck now with what holds them up and the head of their queue (`stuckNow`), those held at those
@@ -572,6 +586,22 @@ vite.config.js), which rewrites that call in the file (src/editor/source.js `edi
 missing keys added, a worked-out value wrapped, `(sd * 1.325) + .2`; a colour or placing not written out there is
 refused, not guessed). Vite reloads the page with the change, and the model, part and camera are kept. Only files
 under src/ are written. tests/assetedit.test.js covers the rewriting.
+
+The view is drawn sharp (at least twice the screen's pixels), lit as the game lights its vehicles (ACES, a room
+environment) with soft shadows; Frame (F) puts the camera on the whole model, Shadows and Wire switch those. Every part has
+a short name, `dumpTruck:30 · box 6×2.6×2.7` (`partLabel`, `shortGeo`: the file, the line and the geometry with its first
+sizes as written), and the model's parts are listed by it on the left (`/__asset/infos` names them all in one request;
+a swatch of each part's colour, `·2` for a second call of the same name on one line, `×n` for the pieces one call makes):
+hovering one outlines it, clicking picks it. A picked part has arrows (TransformControls on a pivot at its middle):
+dragging moves its vertices for the preview, snapped to the step in the part's own frame, and letting go writes the move.
+The arrow keys (x, z) and PgUp/PgDn (y) move it by the step (Shift: ten), and its placing as written (`partInfo` `values`: a
+number, or the text where it is worked out) can be typed in. None of this changes the game's models: they stay merged
+geometries, one draw per material.
+
+Close up, the trucks and the bus show more detail (assets/vehicles/detail.js: rounder tyres with rims and caps, mirrors,
+grille bars, steps, amber roof lamps, a fuel tank, the tanker's bands and ladder): each model's detail is one merged
+geometry shared by all of that model, in a `THREE.LOD` (`addDetail`) that the renderer shows only within `DETAIL_NEAR` of
+the camera, so the map far off draws what it drew before and vehicles.js does nothing for it per frame.
 
 ## The realistic-scale map (being built, issue #89)
 

@@ -16,7 +16,6 @@ Kinds that can come from a file so far:
 
 | Kind           | Vehicle                                                     | Length |
 |----------------|-------------------------------------------------------------|--------|
-| `buss`         | the bus                                                     | 10.7   |
 | `raggare_yank` | the raggare's fifties cruiser, at their meetups and on Kreppelby's night cruise | 5.4 |
 
 (More follow as their loaders are added: issue #79.)

@@ -1,9 +1,12 @@
-// The bus, with its indicators (or from its file: fromFile.js).
+// The bus, with its indicators.
 import * as THREE from 'three'
 import { part, merge, box } from '../../world/kit.js'
 import { GLASS, wheels, lamps, vehicle } from './parts.js'
-import { addBeams, BLINK_OFF, BLINK_ON, blinkSprite } from './lights.js'
-import { fromFile } from './fromFile.js'
+import { addBeams, BLINK_OFF, BLINK_ON, blinkSprite, sideMarkers } from './lights.js'
+import { hubs, mirrors, addDetail, detailGeo } from './detail.js'
+
+// the close-up detail (detail.js): mirrors out ahead of the front, and the wheels' hubs
+const busDetail = detailGeo([...mirrors(5.05, 3.1, 1.3), ...hubs([3.4, -3.2], 1.2, .55, .5)])
 
 const busGeo = merge([
   part(box(10.4, 2.6, 2.6), 0x2f6fb3, { y: .55 }),
@@ -19,9 +22,11 @@ const busGeo = merge([
 const BLINK_AT = [[5.23, 1.45], [-5.23, 1.45]]
 const busBlink = [-1, 1].map(sd => merge([...BLINK_AT.map(([x, y]) => part(box(.14, .32, .42), 0xffffff, { x, y, z: sd * 1.08 })), part(box(.5, .18, .06), 0xffffff, { x: 3.2, y: .2, z: sd * 1.32 })]))
 export const buss = () => {
-  // (from its file, buss.glb, if there is one)
-  const f = fromFile('buss'); if (f) return f
   const g = vehicle(busGeo, lamps(5.25, -5.25, .95, .95)); addBeams(g, 5.25, .95, .95)
+  addDetail(g, busDetail)
+  // the side marker lamps, along the bottom edge of each side: one ahead of the front wheels, three between the wheels
+  // and two behind the back ones (they blink with its indicators: vehicles.js)
+  sideMarkers(g, [[g, [4.6, 1.5, .1, -1.3, -4.25, -4.85].map(x => [x, .58]), 1.31]])
   const _blinkSprite = blinkSprite()
   const sides = [-1, 1].map((sd, k) => {
     const m = new THREE.Mesh(busBlink[k], BLINK_OFF), glow = BLINK_AT.map(([x, y]) => { const q = new THREE.Sprite(_blinkSprite); q.position.set(x * 1.02, y, sd * 1.15); q.scale.setScalar(2.4); q.visible = false; return q })

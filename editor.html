@@ -9,47 +9,69 @@
   <style>
     *{box-sizing:border-box}
     html,body{margin:0;height:100%;font:13px/1.4 system-ui,sans-serif;color:#e8eee9;background:#1b2420}
-    body{display:grid;grid-template-columns:190px 1fr 290px;height:100vh}
+    body{display:grid;grid-template-columns:270px 1fr 300px;height:100vh}
     aside{background:#121a16;padding:12px;overflow:auto}
     h1{font-size:14px;margin:0 0 10px}h2{font-size:12px;margin:14px 0 6px;color:#9fb5a8;text-transform:uppercase;letter-spacing:.05em}
-    #models button{display:block;width:100%;text-align:left;margin:2px 0;padding:6px 8px;border:0;border-radius:6px;background:#1e2a24;color:inherit;cursor:pointer}
-    #models button.on{background:#3d7a55}
+    #models button,#parts button{display:block;width:100%;text-align:left;margin:2px 0;padding:6px 8px;border:0;border-radius:6px;background:#1e2a24;color:inherit;cursor:pointer}
+    #models button.on,#parts button.on{background:#3d7a55}
+    #parts button{font:12px ui-monospace,Menlo,Consolas,monospace;padding:4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #parts button:hover{background:#2c3b33}
+    #parts button.on:hover{background:#468a61}
+    #parts .n{color:#9fb5a8}
+    #parts .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:0;box-shadow:0 0 0 1px #0006}
     #view{position:relative;overflow:hidden}
     #view canvas{display:block}
-    #hint{position:absolute;left:10px;bottom:8px;color:#9fb5a8;font-size:12px;pointer-events:none}
+    #hint{position:absolute;left:10px;bottom:8px;color:#9fb5a8;font-size:12px;pointer-events:none;text-shadow:0 1px 2px #000}
+    #tools{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+    #tools button{padding:5px 9px;border:0;border-radius:6px;background:#121a16cc;color:inherit;cursor:pointer}
+    #tools button.on{background:#3d7a55}
     code,.mono{font:12px ui-monospace,Menlo,Consolas,monospace}
-    #src{word-break:break-all;background:#0c1210;padding:6px;border-radius:6px;display:block;white-space:pre-wrap}
-    .row{display:grid;grid-template-columns:22px 1fr 1fr;gap:4px;align-items:center;margin:3px 0}
-    .row button,#sel button{padding:5px;border:0;border-radius:6px;background:#2c3b33;color:inherit;cursor:pointer}
-    .row button:hover{background:#3d5246}
-    input[type=number]{width:70px;background:#0c1210;color:inherit;border:1px solid #2c3b33;border-radius:4px;padding:3px}
+    #label{font:600 14px ui-monospace,Menlo,Consolas,monospace;color:#ffe14d}
+    details{margin-top:4px}summary{cursor:pointer;color:#9fb5a8}
+    #src{word-break:break-all;background:#0c1210;padding:6px;border-radius:6px;display:block;white-space:pre-wrap;margin-top:4px}
+    .grid{display:grid;grid-template-columns:22px 1fr 1fr 1fr;gap:4px;align-items:center;margin:3px 0}
+    .grid button,#sel button{padding:5px;border:0;border-radius:6px;background:#2c3b33;color:inherit;cursor:pointer}
+    .grid button:hover{background:#3d5246}
+    input[type=number],input.num{width:100%;background:#0c1210;color:inherit;border:1px solid #2c3b33;border-radius:4px;padding:3px 4px;font:12px ui-monospace,Menlo,Consolas,monospace}
+    input.num.expr{color:#9fb5a8}
     #msg{min-height:1.4em;color:#ffcf6e}#msg.ok{color:#8fe3a8}
     .dim{color:#9fb5a8}
+    kbd{font:11px ui-monospace,monospace;background:#2c3b33;border-radius:3px;padding:0 4px}
   </style>
 </head>
 <body>
   <aside>
     <h1>Asset editor</h1>
     <div id="models"></div>
+    <h2>Parts <span id="pcount" class="dim"></span></h2>
+    <div id="parts"></div>
   </aside>
-  <div id="view"><div id="hint">Click a part to pick it · drag to turn · wheel to zoom · right-drag to pan</div></div>
+  <div id="view">
+    <div id="tools"><button id="frame" title="Frame the model (F)">Frame</button><button id="shadows" title="Shadows">Shadows</button><button id="wire" title="Wireframe">Wire</button></div>
+    <div id="hint">Click a part, or pick it in the list · drag the arrows to move it · <kbd>←→</kbd> x <kbd>↑↓</kbd> z <kbd>PgUp/PgDn</kbd> y (<kbd>Shift</kbd> ×10) · <kbd>Esc</kbd> none · <kbd>F</kbd> frame</div>
+  </div>
   <aside id="side">
     <h2>Model</h2>
     <div id="dims" class="mono dim"></div>
-    <div id="none" class="dim">Pick a part on the model.</div>
+    <div id="none" class="dim">Pick a part on the model or in the list.</div>
     <div id="sel" hidden>
       <h2>Part</h2>
-      <code id="src"></code>
+      <div id="label"></div>
+      <details><summary>Source</summary><code id="src"></code></details>
       <p id="shared" class="dim"></p>
+      <h2>Place <span class="dim">(as written)</span></h2>
+      <div class="grid"><span></span><b>x</b><b>y</b><b>z</b></div>
+      <div class="grid"><span class="dim">at</span><input class="num" data-k="x"><input class="num" data-k="y"><input class="num" data-k="z"></div>
+      <div class="grid"><span class="dim">size</span><input class="num" data-k="sx"><input class="num" data-k="sy"><input class="num" data-k="sz"></div>
       <h2>Move</h2>
-      <label class="dim">Step <input id="step" type="number" value="0.1" step="0.05" min="0.01"></label>
-      <div class="row"><b>x</b><button data-move="0,-1">− back</button><button data-move="0,1">+ forward</button></div>
-      <div class="row"><b>y</b><button data-move="1,-1">− down</button><button data-move="1,1">+ up</button></div>
-      <div class="row"><b>z</b><button data-move="2,-1">− left</button><button data-move="2,1">+ right</button></div>
+      <label class="dim">Step <input id="step" type="number" value="0.1" step="0.05" min="0.01" style="width:70px"></label>
+      <div class="grid"><b>x</b><button data-move="0,-1">− back</button><button data-move="0,1">+ fwd</button><span></span></div>
+      <div class="grid"><b>y</b><button data-move="1,-1">− down</button><button data-move="1,1">+ up</button><span></span></div>
+      <div class="grid"><b>z</b><button data-move="2,-1">− left</button><button data-move="2,1">+ right</button><span></span></div>
       <h2>Size</h2>
-      <div class="row"><b>x</b><button data-scale="0,-1">− shorter</button><button data-scale="0,1">+ longer</button></div>
-      <div class="row"><b>y</b><button data-scale="1,-1">− lower</button><button data-scale="1,1">+ taller</button></div>
-      <div class="row"><b>z</b><button data-scale="2,-1">− narrower</button><button data-scale="2,1">+ wider</button></div>
+      <div class="grid"><b>x</b><button data-scale="0,-1">− shorter</button><button data-scale="0,1">+ longer</button><span></span></div>
+      <div class="grid"><b>y</b><button data-scale="1,-1">− lower</button><button data-scale="1,1">+ taller</button><span></span></div>
+      <div class="grid"><b>z</b><button data-scale="2,-1">− narrower</button><button data-scale="2,1">+ wider</button><span></span></div>
       <h2>Colour</h2>
       <input id="color" type="color"> <span id="colorNote" class="dim"></span>
     </div>

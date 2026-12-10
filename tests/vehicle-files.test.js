@@ -1,13 +1,11 @@
 // Vehicles drawn in a modelling tool (src/assets/vehicles/: loaded by files.js, built by fromFile.js):
-// the lights found by colour, the settings (turn, length, placing on the ground), the bus's
-// own file against the code's bus, and the code's model for a kind with no file.
+// the lights found by colour, the settings (turn, length, placing on the ground), the paint, the yank's own file, and
+// the code's model for a kind with no file.
 import './canvas-stub.js'
 import { describe, test, expect, afterEach } from 'bun:test'
 import { readFileSync } from 'fs'
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { buildFromScene, fromFile, LIGHT_COLORS, PAINT_COLORS, cruiser } from '../src/assets/vehicles/fromFile.js'
-import { MODELS } from '../src/assets/vehicles/models.js'
 import { raggCar } from '../src/assets/vehicles/raggare.js'
 import { rng } from '../src/world/geo.js'
 import { vehicleFile, setVehicleFile, parseObj } from '../src/assets/vehicles/files.js'
@@ -15,10 +13,6 @@ import { MAT } from '../src/world/kit.js'
 
 // (the model's own shape: its visible meshes, not the headlights' strips or the glows, which are hidden until lit)
 const boxOf = o => { const b = new THREE.Box3(); o.updateMatrixWorld(true); o.traverse(c => { if (c.isMesh && c.visible) b.union(new THREE.Box3().setFromObject(c)) }); return b }
-const read = async name => {
-  const b = readFileSync(new URL(`../src/assets/vehicles/${name}`, import.meta.url))
-  return (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')).scene
-}
 const settings = name => JSON.parse(readFileSync(new URL(`../src/assets/vehicles/${name}`, import.meta.url), 'utf8'))
 // a box of colour c at (x, y, z), w x h x d, as a modelling tool exports one shape
 const shape = (c, [w, h, d], [x, y, z]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: c })); m.position.set(x, y, z); return m }
@@ -35,7 +29,7 @@ function toyCar() {
 const HEAD = [MAT.lamp, MAT.ledLamp]
 const lampsOf = (o, mat) => o.children.filter(c => c.isMesh && (mat === MAT.lamp ? HEAD.includes(c.material) : c.material === mat))
 
-afterEach(() => { setVehicleFile('buss', null); setVehicleFile('raggare_yank', null) })
+afterEach(() => setVehicleFile('raggare_yank', null))
 
 describe('vehicles from files', () => {
   test('the lights are found by colour, the rest is the body in its own colours', () => {
@@ -174,25 +168,9 @@ describe('vehicles from files', () => {
     expect(C.lamps.rear.boundingBox.max.x).toBeLessThan(-2)
   })
   test('a kind with no file is built from the code', () => {
-    expect(vehicleFile('buss')).toBeNull()
-    expect(fromFile('buss')).toBeNull()
-    const o = MODELS.buss()
-    expect(o.userData.fromFile).toBeUndefined()
-    expect(typeof o.userData.blink).toBe('function')
+    expect(vehicleFile('raggare_hatch')).toBeNull()
+    expect(fromFile('raggare_hatch')).toBeNull()
+    expect(raggCar('hatch', rng(1)).userData.fromFile).toBeUndefined()
   })
-  test('the bus from its file is the code bus: its size, lamps, beams and indicators', async () => {
-    const code = boxOf(MODELS.buss())
-    setVehicleFile('buss', await read('buss.glb'), settings('buss.json'))
-    const o = MODELS.buss(), b = boxOf(o)
-    expect(o.userData.fromFile).toBe(true)
-    for (const k of ['x', 'y', 'z']) {
-      expect(b.min[k]).toBeCloseTo(code.min[k], 1)
-      expect(b.max[k]).toBeCloseTo(code.max[k], 1)
-    }
-    expect(lampsOf(o, MAT.lamp).length).toBe(1)
-    expect(lampsOf(o, MAT.red).length).toBe(1)
-    expect(o.userData.beam[0].position.x).toBeCloseTo(5.35 + .2, 1)
-    o.userData.blink(1, 0)
-    expect(o.children.filter(c => c.isSprite && c.visible).length).toBeGreaterThan(0)
-  })
+
 })

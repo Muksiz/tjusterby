@@ -1103,10 +1103,24 @@ $('#dbgfold').addEventListener('click', () => { foldDebug(!prefs.debugFold); sav
 // (first asking the person what they saw: their own words go at the top of the file, details)
 const dbgDlg = $('#dbgdlg')
 // (two steps: what they saw, then the log itself to copy, or to download where the page may: an app's web view may not)
-let dbgLog = null
+// The picture of the map (world.debugShot: the view with the vehicles' ids and the junctions' K tags drawn in) is taken
+// the moment Spara logg is pressed, as the person saw it, and offered beside the log under the same name (.jpg), its
+// name in the log (details.screenshot); shared together where the page may (a phone's share sheet)
+let dbgLog = null, dbgShot = null, dbgStamp = ''
 const dbgStep = out => { $('#dbgform').hidden = out; $('#dbgout').hidden = !out; if (!out) { dbgLog = null; $('#dbgjson').value = ''; $('#dbgcopied').textContent = '' } }
+const dbgName = ext => `tjusterby-trafiklogg-${dbgStamp}.${ext}`
+const dbgFiles = async () => [
+  new File([JSON.stringify(dbgLog, null, 1)], dbgName('json'), { type: 'application/json' }),
+  ...(dbgShot ? [new File([await (await fetch(dbgShot)).blob()], dbgName('jpg'), { type: 'image/jpeg' })] : []),
+]
+const dbgDownload = (blob, name) => {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob); a.download = name; a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
 $('#dbgsave').addEventListener('click', () => {
   if (!world?.debugLog) return
+  try { dbgShot = world.debugShot?.() ?? null } catch { dbgShot = null }
   const sel = world.debugStats?.(HELD)?.sel
   $('#dbgfollowed').textContent = sel ? `Du följer ${sel.name}${sel.id ? ` (${sel.id})` : ''}: det kommer med i loggen.` : ''
   dbgStep(false)
@@ -1121,8 +1135,13 @@ $('#dbgform').addEventListener('submit', e => {
   if (!text) return
   const data = world?.debugLog?.({ game: { own: S.own, route: S.route ?? null, gem: S.gemOn ? S.stage : null, ang: Math.round(S.ang) } }, text)
   if (!data) return
+  dbgStamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
+  if (data.details) data.details.screenshot = dbgShot ? dbgName('jpg') : null
   dbgLog = data
   $('#dbgjson').value = JSON.stringify(data)
+  $('#dbgshotfig').hidden = $('#dbgimgdl').hidden = !dbgShot
+  if (dbgShot) $('#dbgimg').src = dbgShot
+  $('#dbgshare').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([''], 'x.json', { type: 'application/json' })] }))
   $('#dbgdetails').value = ''
   dbgStep(true)
   $('#dbgcopy').focus()
@@ -1135,14 +1154,11 @@ $('#dbgcopy').addEventListener('click', async () => {
   try { ok = document.execCommand('copy') } catch { ok = false }
   say(ok ? 'Kopierad. Klistra in den i chatten.' : 'Kunde inte kopiera. Texten är markerad: håll fingret på den och välj Kopiera.')
 })
-$('#dbgdl').addEventListener('click', () => {
+$('#dbgdl').addEventListener('click', () => { if (dbgLog) dbgDownload(new Blob([JSON.stringify(dbgLog, null, 1)], { type: 'application/json' }), dbgName('json')) })
+$('#dbgimgdl').addEventListener('click', async () => { if (dbgShot) dbgDownload(await (await fetch(dbgShot)).blob(), dbgName('jpg')) })
+$('#dbgshare').addEventListener('click', async () => {
   if (!dbgLog) return
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(dbgLog, null, 1)], { type: 'application/json' }))
-  a.download = `tjusterby-trafiklogg-${stamp}.json`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  try { await navigator.share({ files: await dbgFiles(), title: 'Tjusterby trafiklogg' }) } catch { /* cancelled, or not allowed here */ }
 })
 $('#dbgclear').addEventListener('click', () => { world?.debugLogClear?.(); drawDebug() })
 // ---------- settings ----------
