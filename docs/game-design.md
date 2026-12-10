@@ -19,7 +19,9 @@ the value at the time of writing in brackets. The constant is what counts, so ch
   suspicion, and help comes with a catch (Neste's trains, the dam, Benkku's statue). A new feature should hand the
   player a trade-off, not a free bonus.
 - **Big moments get the paper.** The fork, the election, an exposé, a disaster: each gets an extra edition of
-  Borgåbladet and a line in the news ticker.
+  Borgåbladet.
+- **Nothing nags.** No news ticker over the map and no dots announcing a new edition or an event: the paper waits on its
+  button until the player wants to read it, and golden bales are found by looking at the map.
 
 ## The core loop
 

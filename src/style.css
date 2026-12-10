@@ -1,71 +1,108 @@
 /* VOICE   occasion: a quick, cheeky incremental tycoon game
-   IDEA    a ledger panel beside a living model-railway map of Tjusterby, Borgå and Sköldvik
+   IDEA    a ledger of glass floating over a living model-railway map of Tjusterby, Borgå and Sköldvik
    PICTURE a 3D model railway diorama on a pine-green table, filling up with tractors, trucks on the E18, buses, then trains and the airport,
            or Googol's servers and a steel tide of paperclips (the GEM-1 panel turns to steel and monospace)
    COLOUR  pine-green table, map's own field and sea colours, manila envelope gold for money, alarm red for anger
    TYPE    Alfa Slab One for title and the big money figure, Rubik for everything else
-   LAYOUT  laptop: 400px ledger left, map fills the rest; phone: map band on top, ledger scrolls below */
-:root{--pine:#0d3226;--pine2:#15402f;--line:#28533f;--ink:#16221d;--mut:#a9cbbb;--env:#e4b45c;--envd:#b8862e;--red:#ff5a45;--ok:#3ec27a;color-scheme:dark;
-  /* the colour theme (Inställningar): pine green is the default, [data-theme] on <html> picks light or OLED below.
+   LAYOUT  laptop: the map fills the window and the ledger floats over its left side as a sheet of frosted glass; phone: the map
+           fills the screen, its top band clear, and the glass ledger scrolls in a sheet over the rest
+   GLASS   liquid glass (#101): the ledger and the settings are heavy frosted glass, the boxes over the map a lighter glass of their
+           own, and the controls inside the ledger glass without a blur of their own (they sit on the ledger's), so the page pays for
+           one large blur. --bd tones the map down (dark themes) or lifts it (light) before the tint, so text stays readable over
+           snow or night; tests/glass.test.js checks the contrast of every theme's text over the worst map behind it */
+:root{--pine:#0d3226;--pine2:#15402f;--line:#28533f;--ink:#16221d;--mut:#b4d4c5;--env:#e4b45c;--envd:#b8862e;--red:#ff5a45;--ok:#3ec27a;color-scheme:dark;
+  /* the colour theme (Inställningar): pine green (Mossa) is the default, [data-theme] on <html> picks light (Dimma) or
+     OLED (Norrsken) below. Each has its own accent, --acc, on every button, slider and selected state (--acc-hi hovered,
+     --acc-ink the text on it, --acc-soft its faint form, --acc-sheen/--acc-tint the light over it); envelope manila (--env)
+     is left for the envelopes. --gold is the highlight text (money, prices): birch cream, sea teal or mint.
      --hi is the channel of the faint washes over the panel (rgb(var(--hi) / .07)): white on dark themes, ink on the light one.
-     --gold is envelope gold used as text on the panel; --glass the boxes that float over the map */
+     --glass the boxes that float over the map */
+  --acc:#a9d8b4;--acc-hi:#c0e5c9;--acc-ink:#0f2a1e;--acc-soft:rgb(169 216 180 / .38);--acc-sheen:.28;--acc-tint:transparent;--acc-shadow:rgb(0 20 10 / .3);
   --text:#eef5f0;--strong:#fff;--hi:255 255 255;--panel:linear-gradient(#103a2c,#0c2f23);--scroll:#2f6450;--focus:#fff;
-  --gold:var(--env);--goldsoft:#d6b26a;--dis:#dbe9e2;--warnt:#ffd0c8;--not:#ffb4a6;--note:rgba(169,203,187,.75);--offc:#8fa79b;
-  --glass:rgba(10,30,22,.82);--glass-hi:rgba(25,60,45,.92);--glass-solid:rgba(10,30,22,.92);--gtext:#c9ddd3;--tooltext:#dcebe3;
-  --map:#15382b;--card:#2b3a2f;--cardt:#dbe9e2;--aiblue:#9fd8ff}
-html[data-theme=light]{--pine:#e6e4da;--pine2:#f1efe6;--line:#d0cdbf;--mut:#52645b;--red:#d63f2e;--ok:#279356;color-scheme:light;
-  --text:#1f2a24;--strong:#16211c;--hi:22 34 29;--panel:linear-gradient(#ebe9df,#e2e0d5);--scroll:#bdb9a8;--focus:#16221d;
-  --gold:#83601c;--goldsoft:#83601c;--dis:#3c4c44;--warnt:#8f2416;--not:#b03a2e;--note:#66766e;--offc:#9aa79f;
-  --glass:rgba(241,239,230,.92);--glass-hi:#f6f4ec;--glass-solid:rgba(241,239,230,.96);--gtext:#3c4c44;--tooltext:#24352d;
-  --map:#d8dbcf;--card:#f4ecd8;--paper:#f8f6ef;--cardt:#3c4c44;--aiblue:#2a6d99}
-html[data-theme=oled]{--pine:#000;--pine2:#0b0d0c;--line:#1f2823;--mut:#9fb3a9;
-  --text:#e8efeb;--panel:#000;--scroll:#26302b;--glass:rgba(0,0,0,.8);--glass-hi:#111;--glass-solid:rgba(0,0,0,.92);
-  --gtext:#c3cfc9;--tooltext:#dfe7e3;--map:#000;--card:#0b0d0c;--cardt:#d5e0da}
+  --gold:#f2d9ae;--goldsoft:#d6b26a;--dis:#dbe9e2;--warnt:#ffd0c8;--not:#ffb4a6;--offc:#8fa79b;
+  --gtext:#c9ddd3;--tooltext:#dcebe3;--map:#15382b;--card:rgb(255 255 255 / .06);--cardt:#dbe9e2;--aiblue:#9fd8ff;
+  /* the glass. --frost tints the ledger and the settings, --glass the boxes over the map (--glass-hi hovered, --glass-solid
+     the tooltip); --bd tones what is behind before the tint; --rim lights the glass's top edge and --edge draws its outline;
+     --ctl-a/--ctl-b/--ctl-rim are the controls inside the ledger. --panel is the solid ledger without glass (reduced
+     transparency, or a browser without backdrop-filter) */
+  --frost:rgb(11 42 31 / .64);--glass:rgb(11 42 31 / .48);--glass-hi:rgb(22 64 47 / .62);--glass-solid:rgb(11 42 31 / .8);
+  --bd:contrast(.55) brightness(.7);--blur:26px;--blur-o:14px;--sat:1.8;
+  --rim:rgb(255 255 255 / .2);--edge:rgb(255 255 255 / .12);--shade:0 18px 50px rgb(0 0 0 / .32),0 2px 8px rgb(0 0 0 / .16);
+  --ctl-a:rgb(255 255 255 / .08);--ctl-b:rgb(255 255 255 / .03);--ctl-rim:rgb(255 255 255 / .16)}
+/* Dimma över fjärden: misty blue-grey glass (never white), slate ink instead of black, and the sea's teal for the accent */
+html[data-theme=light]{--pine:#e3e9eb;--pine2:#eef2f3;--line:#c9d3d7;--mut:#4a5a64;--red:#d63f2e;--ok:#279356;color-scheme:light;
+  --text:#1f2d35;--strong:#142229;--hi:31 45 53;--panel:linear-gradient(#eef2f3,#e3e9eb);--scroll:#b4c2c8;--focus:#1f2d35;
+  --gold:#1b6170;--goldsoft:#715214;--dis:#3d4d56;--warnt:#8f2416;--not:#b03a2e;--offc:#97a6ae;
+  --gtext:#3d4d56;--tooltext:#22313a;--map:#dde5e8;--card:rgb(255 255 255 / .55);--paper:#f6f8f8;--cardt:#3d4d56;--aiblue:#2a6d99;
+  --frost:rgb(238 242 243 / .72);--glass:rgb(238 242 243 / .58);--glass-hi:rgb(246 249 250 / .74);--glass-solid:rgb(238 242 243 / .88);
+  --bd:contrast(.45) brightness(1.7);
+  --rim:rgb(255 255 255 / .75);--edge:rgb(31 45 53 / .1);--shade:0 18px 50px rgb(25 45 55 / .16),0 2px 8px rgb(25 45 55 / .08);
+  --ctl-a:rgb(255 255 255 / .55);--ctl-b:rgb(255 255 255 / .22);--ctl-rim:rgb(255 255 255 / .8);
+  --acc:#236b7a;--acc-hi:#1c5f6d;--acc-ink:#fff;--acc-soft:rgb(35 107 122 / .35);--acc-sheen:.12;--acc-shadow:rgb(20 60 70 / .22)}
+/* Norrsken: black glass, cool grey text and an aurora mint accent with a faint violet sheen */
+html[data-theme=oled]{--pine:#000;--pine2:#0b0d0f;--line:#22282d;--mut:#a3afb9;
+  --text:#e4e9ee;--panel:#000;--scroll:#2a3036;--gtext:#c3ccd4;--tooltext:#dde4ea;--map:#000;--cardt:#d3dbe2;--gold:#7ee8c6;
+  --acc:#6ee7c0;--acc-hi:#8ff0d2;--acc-ink:#04261c;--acc-soft:rgb(110 231 192 / .32);--acc-tint:rgb(180 156 255 / .55);--acc-shadow:rgb(110 231 192 / .2);
+  --frost:rgb(0 0 0 / .66);--glass:rgb(0 0 0 / .55);--glass-hi:rgb(24 24 24 / .7);--glass-solid:rgb(0 0 0 / .86);
+  --rim:rgb(255 255 255 / .13);--edge:rgb(255 255 255 / .09);--ctl-a:rgb(255 255 255 / .07);--ctl-b:rgb(255 255 255 / .03);--ctl-rim:rgb(255 255 255 / .11)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
 body{background:var(--pine);color:var(--text);font:16px/1.45 Rubik,system-ui,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 h1,h2,p{margin:0}
-.game{display:grid;grid-template-columns:minmax(0,410px) minmax(0,1fr);height:100%}
+/* the map (.mapbox) fills the window and the ledger (.panel) floats over its left side. --inset is how much of the map's
+   left the ledger takes, for the boxes over the map to stand clear of it; it eases to 0 as the ledger slides away (registered,
+   so it can be transitioned). The camera frames the rest of the map on its own (main.js mapCover, world/view.js) */
+@property --inset{syntax:'<length>';inherits:true;initial-value:0px}
+.game{--gap:12px;--pw:min(410px,calc(100vw - 2 * var(--gap)));--inset:calc(var(--pw) + var(--gap));height:100%;transition:--inset .3s ease}
+.game.nopanel{--inset:0px}
+
+/* the glass: a sheet of frosted glass (the ledger, the settings) and the lighter glass of the boxes over the map. The ledger's
+   controls get no blur of their own: they are lit glass on its frost (.bank, .row, .pill, ...) */
+.panel,.sheet{background:linear-gradient(160deg,rgb(255 255 255 / .06),transparent 45%),var(--frost);border:1px solid var(--edge);
+  box-shadow:inset 0 1px 0 var(--rim),inset 0 -1px 0 rgb(255 255 255 / .04),var(--shade);
+  -webkit-backdrop-filter:blur(var(--blur)) saturate(var(--sat)) var(--bd);backdrop-filter:blur(var(--blur)) saturate(var(--sat)) var(--bd)}
+.tool,.follow,.travel,.hint,.roadbox,.tip3,.showp span{border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);
+  -webkit-backdrop-filter:blur(var(--blur-o)) saturate(var(--sat)) var(--bd);backdrop-filter:blur(var(--blur-o)) saturate(var(--sat)) var(--bd)}
 
 /* ledger panel */
-.panel{overflow:auto;padding:16px 18px 20px;background:var(--panel);border-right:1px solid var(--line);scrollbar-color:var(--scroll) transparent}
+.panel{position:fixed;z-index:4;top:var(--gap);left:var(--gap);bottom:var(--gap);width:var(--pw);overflow:auto;overscroll-behavior:contain;
+  padding:16px 18px 20px;border-radius:26px;scrollbar-color:var(--scroll) transparent;scrollbar-width:thin;transition:transform .3s ease,visibility 0s}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-/* hiding the panel (the arrow by the title): it slides off to the left and the map takes the whole width; a strip along
-   the screen's left edge (.showp) shows a twin of the hide button where it was (but at the left) when hovered, and brings it back on a click */
-.game{transition:grid-template-columns .3s ease}
-.game.nopanel{grid-template-columns:minmax(0,0px) minmax(0,1fr)}
-.game.nopanel .panel{visibility:hidden;padding-inline:0;border-right:0}
-.hidep{flex:none;width:32px;height:32px;border-radius:10px;border:1px solid rgb(var(--hi) / .18);background:rgb(var(--hi) / .06);color:var(--mut);display:grid;place-items:center;padding:0}
-.hidep:hover{background:rgb(var(--hi) / .12);color:var(--strong)}
+/* hiding the panel (the arrow by the title): it slides off to the left over the map, which stays as it is; a strip along
+   the screen's left edge (.showp) shows a twin of the hide button where it was (but at the left) when hovered, and brings it back on a click.
+   The edge works both ways: with the panel out (.showp.open) hovering it only lights the edge, no tab, and a click hides the panel */
+.hidep{flex:none;width:32px;height:32px;border-radius:10px;border:1px solid var(--edge);background:linear-gradient(var(--ctl-a),var(--ctl-b));box-shadow:inset 0 1px 0 var(--ctl-rim);color:var(--mut);display:grid;place-items:center;padding:0}
+.hidep:hover{background:linear-gradient(var(--ctl-a),var(--ctl-a));color:var(--strong)}
 .hidep svg{width:18px;height:18px}
+.game.nopanel .panel{transform:translateX(calc(-100% - 2 * var(--gap)));visibility:hidden;transition:transform .3s ease,visibility 0s .3s}
 .showp{position:fixed;left:0;top:0;bottom:0;width:18px;z-index:5;border:0;padding:16px 0 0 8px;background:transparent;display:grid;justify-items:start;align-content:start}
 .showp[hidden]{display:none}
-/* the tab is the hide button's twin (.hidep), its wash laid over the panel's own background */
-.showp span{width:32px;height:32px;border-radius:10px;border:1px solid rgb(var(--hi) / .18);background:linear-gradient(rgb(var(--hi) / .06),rgb(var(--hi) / .06)),var(--panel);
+/* the tab is the hide button's twin (.hidep), in the glass of the boxes over the map */
+.showp span{width:32px;height:32px;border-radius:10px;background:var(--glass);
   color:var(--mut);display:grid;place-items:center;transform:translateX(calc(-100% - 10px));transition:transform .15s ease}
 .showp span svg{width:18px;height:18px}
 .showp:hover span,.showp:focus-visible span{transform:none}
-.showp span:hover{background:linear-gradient(rgb(var(--hi) / .12),rgb(var(--hi) / .12)),var(--panel);color:var(--strong)}
+.showp span:hover{background:var(--glass-hi);color:var(--strong)}
 .showp:hover{background:linear-gradient(90deg,rgb(var(--hi) / .12),transparent)}
+.showp.open span{display:none}
 .head h1{font:400 26px/1.05 "Alfa Slab One",Georgia,serif}
 .link{background:none;border:0;padding:6px 0;font-size:13px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
 .goal{display:flex;align-items:center;gap:10px;margin:12px 0 14px;flex-wrap:wrap}
-.gl{font-size:13px;font-weight:600;color:var(--mut)}
 .steps{display:flex;align-items:center;flex:1}
 .gs{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgb(var(--hi) / .08);border:1.5px dashed rgb(var(--hi) / .3);flex:none}
 .gs svg{width:18px;height:18px;opacity:.35}
 .gs.on{background:#fff;border:1.5px solid #fff}
 .gs.on svg{opacity:1}
-.gs.end{width:36px;height:36px;border-color:var(--env)}
+.gs.end{width:36px;height:36px;border-color:var(--acc)}
 .gs.end svg{width:22px;height:22px}
 .ln{flex:1;height:2px;background:rgb(var(--hi) / .18);min-width:6px}
-.bank{background:var(--pine2);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.bank{background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim),0 4px 14px rgb(0 0 0 / .1);border-radius:18px;padding:14px 16px}
 .money{font:400 clamp(28px,3.2vw,38px)/1.05 "Alfa Slab One",Georgia,serif;color:var(--strong);white-space:nowrap;font-variant-numeric:tabular-nums}
 .rate{color:var(--gold);font-weight:600;margin-top:2px}
 .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.pill{display:inline-flex;align-items:center;gap:6px;background:rgb(var(--hi) / .07);border-radius:999px;padding:5px 12px 5px 8px;font-size:14px;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:6px;background:rgb(var(--hi) / .07);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:999px;padding:5px 12px 5px 8px;font-size:14px;white-space:nowrap}
 .pill[hidden],.act[hidden]{display:none}
 .faces{display:inline-flex;gap:1px}
 .faces svg{width:17px;height:17px;display:block}
@@ -75,7 +112,7 @@ h1,h2,p{margin:0}
 .council{margin-top:10px}
 .council[hidden]{display:none}
 .cnote{font-size:13px;color:var(--mut);margin:0 0 6px}
-.cm{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:5px 6px 5px 4px;border-radius:10px;background:rgb(var(--hi) / .05);margin-bottom:4px}
+.cm{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:5px 6px 5px 4px;border-radius:12px;background:rgb(var(--hi) / .05);box-shadow:inset 0 1px 0 var(--ctl-rim);margin-bottom:4px}
 .cm.no{background:rgba(255,90,69,.12)}
 .cface svg{width:24px;height:24px;display:block}
 .cn{min-width:0;line-height:1.2}
@@ -85,16 +122,16 @@ h1,h2,p{margin:0}
 .cv .bar{width:48px;height:5px}
 .cv .bar i{background:var(--ok)}
 .cm.no .cv b{color:var(--not)}
-.kbtn{background:var(--env);color:#2b1d05;border:0;border-radius:9px;padding:5px 9px;font-size:13px;font-weight:700;line-height:1.15;min-width:66px;box-shadow:0 2px 0 var(--envd)}
+.kbtn{background:var(--gold-glass);color:#2b1d05;border:0;border-radius:10px;padding:5px 9px;font-size:13px;font-weight:700;line-height:1.15;min-width:66px;box-shadow:var(--gold-rim)}
 .kbtn span{display:block;font-size:11px;font-weight:500}
-.kbtn:hover{background:#efc472}
+.kbtn:hover{background:var(--gold-glass-hi)}
 .kbtn:disabled{opacity:.45;cursor:not-allowed}
 #moodbar.hot{background:var(--red)}
 .pill svg{width:18px;height:18px}
 .bar{width:60px;height:7px;border-radius:4px;background:rgb(var(--hi) / .15);overflow:hidden}
 .bar i{display:block;height:100%;background:#ffb347;transition:width .4s}
 .bar i.hot{background:var(--red)}
-.warn{margin-top:10px;font-size:14px;color:var(--warnt);background:rgba(255,90,69,.14);border-radius:10px;padding:7px 10px}
+.warn{margin-top:10px;font-size:14px;color:var(--warnt);background:rgba(255,90,69,.14);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:12px;padding:7px 10px}
 .warn[hidden]{display:none}
 
 /* clicker */
@@ -115,17 +152,25 @@ h1,h2,p{margin:0}
 .sec[hidden]{display:none}
 .sec h2{font:400 18px "Alfa Slab One",Georgia,serif;margin-bottom:8px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.act{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--env);color:#2b1d05;border:0;border-radius:12px;padding:9px 12px;min-height:56px;box-shadow:0 3px 0 var(--envd)}
+/* tinted glass: the theme's accent (the actions, the paper's buttons, the selected segment) or envelope manila (the council's
+   envelope buttons) through a lit sheet, with a bright top edge, a darker lower lip and a soft shadow. Set on body, not :root,
+   so they read body.gem's steel */
+body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255 255 / 0) 55%),linear-gradient(100deg,var(--acc-tint),transparent 70%),var(--acc);
+  --acc-glass-hi:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255 255 / 0) 60%),linear-gradient(100deg,var(--acc-tint),transparent 70%),var(--acc-hi);
+  --acc-rim:inset 0 1px 0 rgb(255 255 255 / .5),inset 0 -2px 0 rgb(0 0 0 / .12),0 4px 12px var(--acc-shadow);
+  --gold-glass:linear-gradient(rgb(255 255 255 / .28),rgb(255 255 255 / 0) 55%),var(--env);--gold-glass-hi:linear-gradient(rgb(255 255 255 / .42),rgb(255 255 255 / .08) 60%),var(--env);
+  --gold-rim:inset 0 1px 0 rgb(255 255 255 / .6),inset 0 -2px 0 rgb(0 0 0 / .12),0 4px 12px rgb(60 40 0 / .22)}
+.act{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--acc-glass);color:var(--acc-ink);border:0;border-radius:14px;padding:9px 12px;min-height:56px;box-shadow:var(--acc-rim);transition:transform .12s ease}
 .act span{font-size:13px;font-weight:500}
-.act:hover{background:#efc472}
-.act:active{transform:translateY(2px);box-shadow:0 1px 0 var(--envd)}
-.act.off{background:rgb(var(--hi) / .07);color:var(--text);box-shadow:none}
-.act.off:hover{background:rgb(var(--hi) / .12)}
+.act:hover{background:var(--acc-glass-hi)}
+.act:active{transform:scale(.97)}
+.act.off{background:linear-gradient(var(--ctl-a),var(--ctl-b));color:var(--text);box-shadow:inset 0 1px 0 var(--ctl-rim);outline:1px solid var(--edge);outline-offset:-1px}
+.act.off:hover{background:linear-gradient(var(--ctl-a),var(--ctl-a))}
 .act:disabled,.row:disabled{opacity:.45;cursor:not-allowed;transform:none}
-.proj:disabled{cursor:not-allowed;background:rgb(var(--hi) / .06);color:var(--dis);border-color:rgba(228,180,92,.35)}
+.proj:disabled{cursor:not-allowed;background:rgb(var(--hi) / .06);color:var(--dis);border-color:var(--acc-soft);box-shadow:inset 0 1px 0 var(--ctl-rim)}
 .proj:disabled .pt span{color:var(--mut)}
 .proj:disabled .cost.infl{color:var(--goldsoft)}
-.proj{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;color:var(--ink);border:2px solid var(--env);border-radius:12px;padding:9px 12px;margin-bottom:8px;animation:appear .4s ease-out}
+.proj{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;color:var(--ink);border:2px solid var(--acc);border-radius:14px;padding:9px 12px;margin-bottom:8px;box-shadow:inset 0 1px 0 #fff,0 4px 14px rgb(0 0 0 / .14);animation:appear .4s ease-out}
 .proj:hover:not(:disabled){background:#fff6e2}
 .proj.final{border-color:#3a8fd0;background:#eef6ff}
 .proj.final:disabled{background:rgba(58,143,208,.14);border-color:rgba(58,143,208,.6)}
@@ -137,21 +182,20 @@ h1,h2,p{margin:0}
 .cost.infl{font-size:13px;color:#8a6420}
 .cost.dig{font-size:13px;color:var(--mut)}
 .cost.dig.short{color:var(--red)}
-.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;text-align:left;background:rgb(var(--hi) / .06);border:1px solid var(--line);border-radius:12px;padding:8px 12px 8px 8px;margin-bottom:6px;min-height:56px}
-.row:hover:not(:disabled){background:rgb(var(--hi) / .12)}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;text-align:left;background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:14px;padding:8px 12px 8px 8px;margin-bottom:6px;min-height:56px}
+.row:hover:not(:disabled){background:linear-gradient(var(--ctl-a),var(--ctl-a)),linear-gradient(var(--ctl-b),var(--ctl-b))}
 .row.locked{opacity:.4;border-style:dashed}
 .row.locked .ic svg{filter:grayscale(1)}
-.ic{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.9);display:grid;place-items:center}
+.ic{width:40px;height:40px;border-radius:11px;background:linear-gradient(#fff,rgb(255 255 255 / .82));box-shadow:inset 0 -1px 0 rgb(0 0 0 / .06),0 1px 3px rgb(0 0 0 / .12);display:grid;place-items:center}
 .ic svg{width:30px;height:30px}
 .rt b{display:block;font-size:15px}
 .rt span{font-size:13px;color:var(--mut)}
 .rc{display:flex;flex-direction:column;align-items:flex-end}
 .rc .cost{color:var(--gold)}
 .own{font-size:13px;color:var(--mut);white-space:nowrap}
-.note{margin-top:18px;font-size:13px;color:var(--note)}
 
 /* 3D map */
-.mapbox{position:relative;overflow:hidden;background:var(--map)}
+.mapbox{position:fixed;inset:0;z-index:0;overflow:hidden;background:var(--map)}
 .gl3d{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 .gl3d:focus-visible{box-shadow:inset 0 0 0 3px #fff}
 .ovl{position:absolute;inset:0;pointer-events:none;overflow:hidden;contain:strict}
@@ -169,12 +213,12 @@ h1,h2,p{margin:0}
 .pop3.big{font-size:24px}
 .pop3.gold{color:#ffd35a}
 .pop3.infl{color:#f3d38a}
-.tip3{position:absolute;left:0;top:0;z-index:3;pointer-events:none;background:var(--glass-solid);border:1px solid rgb(var(--hi) / .16);border-radius:10px;padding:7px 11px;font-size:13px;color:var(--gtext);max-width:240px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.tip3{position:absolute;left:0;top:0;z-index:3;pointer-events:none;background:var(--glass-solid);border-radius:12px;padding:7px 11px;font-size:13px;color:var(--gtext);max-width:240px}
 .tip3[hidden]{display:none}
 .tip3 b{display:block;color:var(--strong);font-size:14px}
 .tip3 i{display:block;font-style:normal;color:var(--gold);margin-top:2px}
 .tools{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:2}
-.tool{width:40px;height:40px;border-radius:12px;border:1px solid rgb(var(--hi) / .18);background:var(--glass);color:var(--tooltext);display:grid;place-items:center;padding:0}
+.tool{width:40px;height:40px;border-radius:13px;background:var(--glass);color:var(--tooltext);display:grid;place-items:center;padding:0}
 .tool svg{width:22px;height:22px}
 #vset svg{width:19px;height:19px}
 .tool:hover{background:var(--glass-hi);color:var(--strong)}
@@ -183,15 +227,16 @@ h1,h2,p{margin:0}
 #vday.night .moon{display:block}
 #vwinter .flake,#vwinter.winter .leaf{display:none}
 #vwinter.winter .flake{display:block}
-.follow{position:absolute;top:12px;left:50%;translate:-50% 0;z-index:2;background:var(--glass-solid);border:1px solid rgb(var(--hi) / .16);border-radius:999px;padding:7px 16px;font-size:14px;font-weight:600;pointer-events:none}
+/* centred over the part of the map the ledger leaves free */
+.follow{position:absolute;top:12px;left:calc(var(--inset) + (100% - var(--inset)) / 2);translate:-50% 0;z-index:2;background:var(--glass);border-radius:999px;padding:7px 16px;font-size:14px;font-weight:600;pointer-events:none}
 .follow[hidden]{display:none}
 /* Lovisa: the way back, and the fade while the train is on its way */
-.travel{position:absolute;top:50px;left:14px;z-index:2;background:var(--glass-solid);color:var(--text);border:1px solid rgb(var(--hi) / .16);border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.travel{position:absolute;top:50px;left:calc(var(--inset) + 14px);z-index:2;background:var(--glass);color:var(--text);border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .travel:hover{background:var(--glass-hi);color:var(--strong)}
 .travel[hidden]{display:none}
-.mapfade{position:absolute;inset:0;z-index:3;display:grid;place-content:center;background:var(--map);color:var(--tooltext);font-weight:600;opacity:0;pointer-events:none;transition:opacity .45s}
+.mapfade{position:absolute;inset:0;z-index:3;display:grid;place-content:center;padding-left:var(--inset);background:var(--map);color:var(--tooltext);font-weight:600;opacity:0;pointer-events:none;transition:opacity .45s}
 .mapfade.on{opacity:1;pointer-events:auto}
-.follow{text-align:center;max-width:min(560px, calc(100% - 140px))}
+.follow{text-align:center;max-width:min(560px, calc(100% - var(--inset) - 140px))}
 .follow small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--gtext);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .follow small[hidden]{display:none}
 /* the arrows that step through the types of vehicle to follow */
@@ -199,31 +244,17 @@ h1,h2,p{margin:0}
 .follow .farr:hover{color:var(--gold);background:rgb(var(--hi) / .07)}
 .follow .farr:focus-visible{outline:2px solid var(--gold)}
 #followt[hidden]{display:none}
-.nbtn{background:var(--env);color:#2b1d05;border:0;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
-.nbtn{margin-left:6px;padding:2px 10px}
-.hint{position:absolute;top:14px;left:14px;font-size:13px;color:var(--gtext);background:var(--glass);border-radius:8px;padding:4px 9px;pointer-events:none;max-width:calc(100% - 90px)}
+.hint{position:absolute;top:14px;left:calc(var(--inset) + 14px);font-size:13px;color:var(--gtext);background:var(--glass);border-radius:10px;padding:4px 9px;pointer-events:none;max-width:calc(100% - var(--inset) - 90px)}
 .hint{transition:opacity .6s}
 .hint.gone{opacity:0}
-.loader{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--map);color:var(--tooltext);font-weight:600;text-align:center;padding:20px}
+.loader{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--map);color:var(--tooltext);font-weight:600;text-align:center;padding:20px 20px 20px calc(var(--inset) + 20px)}
 .loader[hidden]{display:none}
-.spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(228,180,92,.25);border-top-color:var(--env);animation:spin 1s linear infinite}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--acc-soft);border-top-color:var(--acc);animation:spin 1s linear infinite}
 .loader.err .spin{display:none}
 @keyframes spin{to{transform:rotate(360deg)}}
-.newsbox{position:absolute;z-index:2;left:14px;bottom:14px}
-.newstab{position:relative;display:flex;align-items:center;gap:6px;font:600 13px/1 Rubik,sans-serif;color:var(--gtext);background:var(--glass-solid);border:1px solid rgb(var(--hi) / .12);border-radius:999px;padding:7px 12px 7px 10px;cursor:pointer}
-.newstab svg{width:16px;height:16px}
-/* hidden below the edge until the box is hovered, focused or opened (a tap on the tab) */
-.newsbox .news{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none;transition:transform .28s ease,opacity .2s ease}
-.newsbox:hover .news,.newsbox:focus-within .news,.newsbox.open .news{transform:none;opacity:1;pointer-events:auto}
-.newstab{transition:opacity .2s}
-.newsbox:hover .newstab,.newsbox:focus-within .newstab,.newsbox.open .newstab{opacity:0}
-.news{position:absolute;z-index:1;left:0;bottom:0;width:max-content;margin:0;padding:10px 14px;list-style:none;max-width:min(460px,calc(100vw - 40px));background:var(--glass-solid);border:1px solid rgb(var(--hi) / .12);border-radius:14px;display:grid;gap:3px}
-.news:empty{display:none}
-.news li{font-size:14px;color:var(--gtext)}
-.news li:first-child{color:var(--strong);font-weight:600;font-size:15px;animation:appear .4s ease-out}
 
 /* win newspaper */
-.ov{position:fixed;inset:0;background:rgba(4,20,14,.55);display:grid;place-items:center;padding:16px;z-index:5}
+.ov{position:fixed;inset:0;background:rgba(4,20,14,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px;z-index:5}
 .ov[hidden]{display:none}
 .paper{position:relative;background:#fbfaf6;color:var(--ink);width:min(540px,100%);max-height:calc(100% - 16px);overflow:auto;border-radius:6px;padding:20px 24px 22px;box-shadow:0 24px 60px rgba(0,0,0,.45);animation:drop .5s ease-out}
 @keyframes drop{from{transform:translateY(-20px) rotate(-3deg);opacity:0}}
@@ -235,13 +266,14 @@ h1,h2,p{margin:0}
 .score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}
 .score div{background:#f0eee6;border-radius:8px;padding:6px 10px;font-size:13px;color:#5a6a62}
 .score b{display:block;font-size:17px;color:var(--ink);white-space:nowrap}
-.btn{background:var(--env);color:#2b1d05;border:0;border-radius:12px;min-height:50px;font-weight:700;font-size:16px;box-shadow:0 3px 0 var(--envd)}
+.btn{background:var(--acc-glass);color:var(--acc-ink);border:0;border-radius:14px;min-height:50px;font-weight:700;font-size:16px;box-shadow:var(--acc-rim)}
+.btn:hover:not(:disabled){background:var(--acc-glass-hi)}
 .btn.ghost{background:#e9ece9;color:var(--ink);box-shadow:none}
 
 /* the fork: Östbanan or Googol */
 .fnote{font-size:14px;color:var(--mut);margin-bottom:8px}
 .fork{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.fcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border-radius:14px;padding:10px 12px 12px;border:2px solid;animation:appear .4s ease-out}
+.fcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border-radius:16px;padding:10px 12px 12px;border:2px solid;box-shadow:inset 0 1px 0 #fff,0 4px 14px rgb(0 0 0 / .14);animation:appear .4s ease-out}
 .fcard b{font-size:16px;line-height:1.15}
 .fcard .fd{font-size:13px;line-height:1.35}
 .fcard .fi{width:36px;height:36px;border-radius:10px;background:#fff;display:grid;place-items:center}
@@ -256,24 +288,26 @@ h1,h2,p{margin:0}
 .fcard.armed{box-shadow:0 0 0 3px var(--focus)}
 .fcard.armed .fa{background:var(--red)}
 .fcard:disabled{opacity:.55;cursor:not-allowed}
-.gs.q{border-style:solid;border-color:var(--env)}
+.gs.q{border-style:solid;border-color:var(--acc)}
 .gs.q svg{opacity:.9}
-.dcnote{margin-top:8px;font-size:13px;color:var(--mut);background:rgb(var(--hi) / .05);border-radius:10px;padding:7px 10px}
+.dcnote{margin-top:8px;font-size:13px;color:var(--mut);background:rgb(var(--hi) / .05);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:12px;padding:7px 10px}
 .dcnote[hidden],#plugwrap[hidden],#pol[hidden]{display:none}
 .proj.gemp{border-color:#8a96a2;background:#eef1f4}
 .proj.gemp:disabled{background:rgba(138,150,162,.14);border-color:rgba(138,150,162,.6)}
 
 /* GEM-1 has taken over: the ledger turns to steel */
-body.gem{--pine:#1b2026;--pine2:#242b33;--line:#3a4550;--mut:#a7b3bf;--env:#c9d3dc;--envd:#7d8a96;--gold:var(--env);--panel:linear-gradient(#232a32,#181d23);--map:#1b2026;--glass-solid:rgba(20,26,32,.94);background:var(--pine)}
-[data-theme=light] body.gem{--pine:#e1e4e6;--pine2:#eceef0;--line:#c5ccd2;--mut:#55626e;--gold:#4b5a66;--panel:linear-gradient(#e7eaec,#dce0e3);--map:#dce0e3;--glass-solid:rgba(234,237,239,.96)}
-[data-theme=oled] body.gem{--pine:#000;--pine2:#0c0e10;--line:#262d34;--panel:#000;--map:#000;--glass-solid:rgba(0,0,0,.92)}
+/* (and the glass turns to steel: a cold grey tint in every theme) */
+body.gem{--pine:#1b2026;--pine2:#242b33;--line:#3a4550;--mut:#b3bfca;--env:#c9d3dc;--envd:#7d8a96;--gold:var(--env);
+  --acc:#c9d3dc;--acc-hi:#dde4ea;--acc-ink:#1b2026;--acc-soft:rgb(201 211 220 / .35);--acc-sheen:.28;--acc-tint:transparent;--acc-shadow:rgb(0 0 0 / .25);--panel:linear-gradient(#232a32,#181d23);--map:#1b2026;
+  --frost:rgb(27 32 38 / .74);--glass:rgb(27 32 38 / .52);--glass-hi:rgb(44 52 61 / .66);--glass-solid:rgb(20 26 32 / .86);background:var(--pine)}
+[data-theme=light] body.gem{--pine:#e1e4e6;--pine2:#eceef0;--line:#c5ccd2;--mut:#4b5864;--gold:#4b5a66;--panel:linear-gradient(#e7eaec,#dce0e3);--map:#dce0e3;
+  --frost:rgb(233 236 238 / .76);--glass:rgb(233 236 238 / .6);--glass-hi:rgb(242 244 246 / .76);--glass-solid:rgb(234 237 239 / .9)}
+[data-theme=oled] body.gem{--pine:#000;--pine2:#0c0e10;--line:#262d34;--panel:#000;--map:#000;--frost:rgb(0 0 0 / .7);--glass:rgb(0 0 0 / .56);--glass-solid:rgb(0 0 0 / .88)}
 body.gem .head h1{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;font-weight:700;letter-spacing:.06em}
 body.gem .rate{color:var(--aiblue)}
 body.gem .money{font-size:clamp(22px,2.3vw,30px);white-space:normal}
 body.gem #bale{background:radial-gradient(circle at 50% 60%,rgba(159,216,255,.25),transparent 70%)}
 body.gem .bar i{background:var(--aiblue)}
-body.gem .news li{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;font-size:13px}
-body.gem .news li:first-child{font-size:14px}
 .proj.ai{border-color:#9fd8ff;background:#f2f7fb}
 .proj.ai:disabled{background:rgba(159,216,255,.08);border-color:rgba(159,216,255,.4);color:var(--dis)}
 .proj.ai .cost.infl{color:#2a6d99}
@@ -308,16 +342,13 @@ body.gem .news li:first-child{font-size:14px}
 .credit{font-size:13px;color:#5a6a62}
 .credit a{color:#2a6d99;text-underline-offset:2px}
 
+/* phone: the map fills the screen and its top band (--band) stays clear; the ledger is a sheet of glass from the band down
+   that scrolls on its own, over the rest of the map, and the boxes over the map keep to the band */
 @media(max-width:820px){
-  body{height:auto}
-  .game{display:flex;flex-direction:column-reverse;height:auto}
-  .mapbox{position:sticky;top:0;height:42vh;min-height:250px;z-index:2;border-bottom:1px solid var(--line)}
-  .panel{overflow:visible;border-right:0}
+  .game{--inset:0px;--band:max(250px,42vh)}
+  .panel{top:var(--band);left:8px;right:8px;bottom:0;width:auto;border-radius:22px 22px 0 0;border-bottom:0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
   .hidep,.showp{display:none}
-  .game.nopanel .panel{visibility:visible}
-  .newsbox{left:8px;bottom:8px}
-  .news{padding:6px 10px}
-  .news li:not(:first-child){display:none}
+  .game.nopanel .panel{visibility:visible;transform:none}
   .hint{display:none}
   .lb3.big{font-size:19px}
   .lb3.dir,.lb3.v,.lb3.part{display:none}
@@ -328,8 +359,7 @@ body.gem .news li:first-child{font-size:14px}
 
 /* Borgåbladet */
 .tool{position:relative}
-.tool[hidden],.tdot[hidden]{display:none}
-.tdot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:var(--red);border:2px solid var(--pine)}
+.tool[hidden]{display:none}
 .paper.bladet{width:min(660px,100%)}
 .mastsub{text-align:center;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5a6a62;margin:-2px 0 4px}
 .kick{display:inline-block;background:#c8312a;color:#fff;font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:3px;margin-bottom:8px}
@@ -377,21 +407,18 @@ body.gem .news li:first-child{font-size:14px}
 .pq.under blockquote{font-style:italic;color:#1d5268}
 
 /* Neste's freight contracts */
-.gods .gcard{display:grid;gap:6px;background:var(--card);border:2px solid #e4b45c;border-radius:12px;padding:10px 12px;animation:appear .4s ease-out}
+.gods .gcard{display:grid;gap:6px;background:var(--card);border:2px solid var(--acc);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:14px;padding:10px 12px;animation:appear .4s ease-out}
 .gods .gcard.on{border-color:#7fbf8f}
 .gods .gcard.risky{border-color:var(--red)}
 .gods .gcard b{font-size:15px}
 .gods .gcard>span{font-size:13px;color:var(--cardt)}
 .gods .gbar{display:block;height:6px;border-radius:3px;background:rgb(var(--hi) / .12);overflow:hidden}
 .gods .gbar i{display:block;height:100%;width:0;background:#7fbf8f;transition:width .2s linear}
-.gods .gbar.offer i{background:#e4b45c}
+.gods .gbar.offer i{background:var(--acc)}
 .gods .gbtns{display:flex;gap:8px}
 .gods .gbtns .btn{flex:1;padding:8px 10px}
 .gods .gnote{font-size:13px;color:var(--mut)}
 
-/* the next step towards the airport */
-.nextstep{margin:-6px 0 12px;font-size:13px;color:var(--mut)}
-.nextstep b{color:var(--gold);font-weight:600}
 
 /* the light theme: white things need an edge on a light panel, and GEM's pale blue needs to go darker */
 [data-theme=light] .gs.on{background:var(--paper);border-color:var(--ink)}
@@ -404,57 +431,58 @@ body.gem .news li:first-child{font-size:14px}
 [data-theme=light] .proj.ai:disabled{background:rgba(42,109,153,.06);border-color:rgba(42,109,153,.35)}
 
 /* settings */
-.sheet{width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--pine2);color:var(--text);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.sheet{width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:0;border-radius:24px;color:var(--text)}
 .sheet[open]{animation:appear .25s ease-out}
-.sheet::backdrop{background:rgba(4,20,14,.55)}
+.sheet::backdrop{background:rgba(4,20,14,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .sheet form{padding:16px 18px 18px}
 .sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .sheet h2{font:400 22px "Alfa Slab One",Georgia,serif}
-.sheet .x{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:rgb(var(--hi) / .06);display:grid;place-items:center;padding:0}
+.sheet .x{width:36px;height:36px;border-radius:11px;border:1px solid var(--edge);background:linear-gradient(var(--ctl-a),var(--ctl-b));box-shadow:inset 0 1px 0 var(--ctl-rim);display:grid;place-items:center;padding:0}
 .sheet .x svg{width:18px;height:18px}
 .sheet .x:hover{background:rgb(var(--hi) / .12)}
 .sheet fieldset{border:0;margin:0;padding:0}
-.sheet fieldset+fieldset{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.sheet fieldset+fieldset{margin-top:18px;padding-top:14px;border-top:1px solid var(--edge)}
 .sheet legend{float:left;width:100%;font-weight:600;font-size:14px;color:var(--mut);padding:0;margin-bottom:8px}
 .sheet legend+*{clear:both}
 .themes{display:grid;gap:8px}
-.th{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:12px;padding:8px 12px 8px 8px;border:2px solid var(--line);border-radius:12px;background:rgb(var(--hi) / .04);cursor:pointer}
+.th{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:12px;padding:8px 12px 8px 8px;border:2px solid var(--edge);border-radius:14px;background:linear-gradient(var(--ctl-a),var(--ctl-b));box-shadow:inset 0 1px 0 var(--ctl-rim);cursor:pointer}
 .th:hover{background:rgb(var(--hi) / .09)}
-.th:has(input:checked){border-color:var(--env);background:rgb(var(--hi) / .09)}
+.th:has(input:checked){border-color:var(--acc);background:rgb(var(--hi) / .09)}
 .th:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
 .th input{position:absolute;opacity:0;pointer-events:none}
 .th b{display:block;font-size:15px}
 .th small{display:block;font-size:13px;color:var(--mut);line-height:1.35}
-.th b::after{content:"";display:none;width:16px;height:16px;margin-left:6px;vertical-align:-2px;border-radius:50%;background:var(--env) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.3l2.2 2.2 4.8-4.8' fill='none' stroke='%232b1d05' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.th b::after{content:"✓";display:none;width:16px;height:16px;margin-left:6px;vertical-align:1px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-size:11px;font-weight:700;line-height:16px;text-align:center}
 .th:has(input:checked) b::after{display:inline-block}
 /* a little ledger in each theme's colours */
 .sw{position:relative;height:44px;border-radius:8px;overflow:hidden;border:1px solid rgb(var(--hi) / .2)}
 .sw i{position:absolute;display:block;border-radius:3px}
-.sw .p{inset:0 22px 0 0}
-.sw .m{inset:0 0 0 42px}
-.sw .a{left:6px;top:7px;width:28px;height:6px}
-.sw .b{left:6px;top:18px;width:18px;height:4px}
-.sw .c{left:6px;top:28px;width:14px;height:9px;background:#e4b45c}
-.sw.green .p{background:#0d3226}.sw.green .m{background:#3c7d4f}.sw.green .a{background:#fff}.sw.green .b{background:#e4b45c}
-.sw.light .p{background:#e6e4da}.sw.light .m{background:#9cc97c}.sw.light .a{background:#16221d}.sw.light .b{background:#83601c}
-.sw.oled .p{background:#000}.sw.oled .m{background:#2f5b3a}.sw.oled .a{background:#fff}.sw.oled .b{background:#e4b45c}
+.sw .m{inset:0;border-radius:0;background-image:linear-gradient(135deg,transparent 55%,rgb(40 110 150 / .8) 55%)}
+.sw .p{left:4px;top:4px;bottom:4px;width:34px;border-radius:6px;box-shadow:inset 0 1px 0 rgb(255 255 255 / .35)}
+.sw .a{left:9px;top:10px;width:22px;height:5px}
+.sw .b{left:9px;top:19px;width:14px;height:4px}
+.sw .c{left:9px;top:28px;width:13px;height:8px}
+/* (the swatches show each theme's own colours whatever theme is on, so they are spelled out here) */
+.sw.green .p{background:rgb(11 42 31 / .78)}.sw.green .m{background-color:#3c7d4f}.sw.green .a{background:#fff}.sw.green .b{background:#f2d9ae}.sw.green .c{background:#a9d8b4}
+.sw.light .p{background:rgb(238 242 243 / .84)}.sw.light .m{background-color:#9cc97c}.sw.light .a{background:#1f2d35}.sw.light .b{background:#1b6170}.sw.light .c{background:#236b7a}
+.sw.oled .p{background:rgb(0 0 0 / .84)}.sw.oled .m{background-color:#2f5b3a}.sw.oled .a{background:#e4e9ee}.sw.oled .b{background:#7ee8c6}.sw.oled .c{background:linear-gradient(100deg,#b49cff,#6ee7c0 70%)}
 .sl{display:grid;grid-template-columns:96px minmax(0,1fr) 44px;align-items:center;gap:10px;min-height:36px;font-size:15px}
-.sl input{width:100%;accent-color:var(--env);cursor:pointer}
+.sl input{width:100%;accent-color:var(--acc);cursor:pointer}
 .sl output{text-align:right;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mut)}
 .snote{font-size:13px;color:var(--mut);margin-top:6px;line-height:1.4}
 .snote:empty{display:none}
-.segs{display:grid;grid-template-columns:repeat(var(--n, 3),1fr);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;background:rgb(var(--hi) / .04)}
+.segs{display:grid;grid-template-columns:repeat(var(--n, 3),1fr);border:1px solid var(--edge);border-radius:14px;padding:3px;gap:3px;background:rgb(var(--hi) / .05);box-shadow:inset 0 1px 2px rgb(0 0 0 / .12)}
 .segs.two{--n:2}
 .segs label{position:relative;display:grid;place-items:center;min-height:38px;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;color:var(--mut)}
 .segs label:hover{color:var(--text)}
 .segs input{position:absolute;opacity:0;pointer-events:none}
-.segs label:has(input:checked){background:var(--env);color:#2b1d05;box-shadow:0 2px 0 var(--envd)}
+.segs label:has(input:checked){background:var(--acc-glass);color:var(--acc-ink);box-shadow:var(--acc-rim)}
 .segs label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:1px}
 .sbtn{width:100%;min-height:44px;margin-top:8px;font-size:15px}
 .sbtn.danger{background:none;border:2px solid var(--red);color:var(--red);border-radius:12px;font-weight:700}
 .sbtn.danger:hover,.sbtn.danger.armed{background:var(--red);color:#fff}
 .sheet fieldset>.sbtn.danger{margin-top:0}
-.sbtn.plain{background:rgb(var(--hi) / .07);border:1px solid var(--line);border-radius:12px;font-weight:600}
+.sbtn.plain{background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:12px;font-weight:600}
 .sbtn.plain:hover{background:rgb(var(--hi) / .13)}
 /* Lovisa: the town's own anger, and the complaint's quote */
 .lmeter{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px}
@@ -463,16 +491,16 @@ body.gem .news li:first-child{font-size:14px}
 .gcard .kq{font-style:italic}
 
 /* the road tools (Vägbygge): a box over the map's top left while it is open (main.js, world/roadtool.js) */
-.roadbox{position:absolute;top:12px;left:14px;z-index:3;width:min(340px, calc(100% - 90px));background:var(--glass-solid);color:var(--text);border:1px solid rgb(var(--hi) / .16);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.roadbox{position:absolute;top:12px;left:calc(var(--inset) + 14px);z-index:3;width:min(340px, calc(100% - var(--inset) - 90px));background:var(--glass);color:var(--text);border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:14px}
 .roadbox[hidden]{display:none}
 .roadbox header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .roadbox h2{margin:0;font-size:16px}
 .roadbox .free{font-size:12px;color:var(--gold);font-weight:600}
 .roadbox .seg{display:flex;gap:4px;flex-wrap:wrap}
-.roadbox button{font:inherit;font-size:13px;font-weight:600;color:var(--text);background:rgb(var(--hi) / .07);border:1px solid rgb(var(--hi) / .14);border-radius:999px;padding:5px 11px;cursor:pointer}
+.roadbox button{font:inherit;font-size:13px;font-weight:600;color:var(--text);background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:999px;padding:5px 11px;cursor:pointer}
 .roadbox button:hover{background:rgb(var(--hi) / .14);color:var(--strong)}
 .roadbox button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-.roadbox button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--pine)}
+.roadbox button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
 .roadbox button[hidden]{display:none}
 .roadbox .kinds[hidden]{display:none}
 .roadbox .rstatus{margin:0;min-height:2.6em;color:var(--gtext);line-height:1.3}
@@ -482,4 +510,16 @@ body.gem .news li:first-child{font-size:14px}
 .roadbox .go{background:var(--ok);border-color:var(--ok);color:#fff}
 .roadbox .go:hover{background:var(--ok);filter:brightness(1.1);color:#fff}
 .roadbox .go:disabled{opacity:.5;cursor:default;filter:none}
-.tool.on{background:var(--gold);color:var(--pine)}
+.tool.on{background:var(--acc);color:var(--acc-ink)}
+
+/* without glass (the player asks for less transparency, or the browser has no backdrop-filter): solid surfaces. Last in the
+   file, so it wins over every surface's own background above */
+@media(prefers-reduced-transparency:reduce){
+  .panel,.sheet,.tool,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.ov,.sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .panel,.sheet{background:var(--panel)}
+  .tool,.follow,.travel,.hint,.roadbox,.showp span,.tool:hover,.travel:hover,.showp span:hover{background:var(--glass-solid)}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .panel,.sheet{background:var(--panel)}
+  .tool,.follow,.travel,.hint,.roadbox,.showp span,.tool:hover,.travel:hover,.showp span:hover{background:var(--glass-solid)}
+}
