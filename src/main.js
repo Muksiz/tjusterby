@@ -16,7 +16,7 @@ import {
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
   sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
 } from './game.js'
-import { ICONS, CLIP } from './icons.js'
+import { ICONS } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
@@ -239,10 +239,6 @@ const DINNER = [
   'Greta låtsas inte känna dig, men äter upp sin hummer.',
 ]
 const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', grav: 'Box Schakt har fått sin första grävmaskin. Den stora bygget kan börja.', dumper: 'Första dumpern rullar ut från Box, med IFK:s dekal på dörren.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
-const BALE_SVG = $('#bale').innerHTML
-const CLIP_SVG = `<svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".45" stop-color="#9aa6b1"/><stop offset=".7" stop-color="#e3e9ee"/><stop offset="1" stop-color="#6d7882"/></linearGradient></defs>
-  <ellipse cx="60" cy="90" rx="44" ry="7" fill="rgba(0,0,0,.25)"/>
-  <path transform="translate(60 48) rotate(-62) scale(4.1) translate(0 -11.3)" d="${CLIP}" fill="none" stroke="url(#steel)" stroke-width="1.15" stroke-linecap="round"/></svg>`
 const NAMES = { traktor: 'Traktor', lastbil: 'Lastbil', grav: 'Grävmaskin', dumper: 'Dumper', buss: 'Buss', tag: 'Tåg', dc: 'Datacenter', flyg: 'Flygplan', sopbil: 'Sopbil' }
 
 // ---------- news ----------
@@ -290,9 +286,6 @@ function structure() {
   sig = s
   document.body.classList.toggle('gem', S.gemOn)
   $('#title').textContent = (S.gemOn ? aiName(S) : 'Tjusterby Tycoon') + (DEV ? ' · DEV' : '')
-  $('#bale').innerHTML = (S.gemOn ? CLIP_SVG : BALE_SVG.replace(/<span class="pops"[^]*$/, '')) + '<span class="pops" id="pops" aria-hidden="true"></span>'
-  $('#bale').setAttribute('aria-label', S.gemOn ? 'Böj ett gem' : 'Sälj en höbal')
-  $('#clickl').textContent = S.gemOn ? 'Böj ett gem' : 'Klicka på balen'
 
   // the fork
   $('#forksec').hidden = !forks.length
@@ -401,7 +394,6 @@ function update() {
   if (S.gemOn) {
     $('#money').textContent = gem(S.gem)
     $('#rate').textContent = `${num(gemRate(S))} gem per sekund`
-    $('#clickv').textContent = `+${gem(clickValue(S))} per klick`
     $('#inflp').hidden = true; $('#angp').hidden = true; $('#gemp').hidden = false
     $('#moodp').hidden = !councilOn(S); faces()
     $('#mood').textContent = S.done.g_by ? '0 ledamöter kvar' : 'tillfrågas inte'
@@ -454,7 +446,6 @@ function update() {
   const r = rate(S)
   $('#money').textContent = eurFloor(S.money)
   $('#rate').textContent = `${eur(r)} per sekund`
-  $('#clickv').textContent = `+${eur(clickValue(S))} per klick`
   const council = councilOn(S)
   $('#gemp').hidden = true; $('#angp').hidden = council; $('#moodp').hidden = !council
   $('#inflp').hidden = !(S.kuvert > 0 || visibleProjects(S).some(p => p.i) || S.route === 'googol')
@@ -774,27 +765,14 @@ async function boot() {
 }
 
 // ---------- actions ----------
-function pop(text) {
-  if (reduce) return
-  const el = document.createElement('span')
-  el.textContent = text
-  el.style.left = `${25 + Math.random() * 50}%`
-  $('#pops').appendChild(el)
-  el.addEventListener('animationend', () => el.remove())
-}
 function hay() {
+  if (S.lost || S.jailed) return
   const v = click(S)
   sfx(S.gemOn ? 'clip' : 'bale')
   if (S.clicks === 1) news('Första höbalen såld. Kullbert på granngården höjer på ögonbrynen.')
   update()
   return S.gemOn ? `+${gem(v)}` : `+${eur(v)}`
 }
-$('#bale').addEventListener('click', () => {
-  if (S.lost || S.jailed) return
-  pop(hay())
-  const b = $('#bale')
-  b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit')
-})
 let forkTimer = 0
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-b]'), p = e.target.closest('[data-p]'), g = e.target.closest('[data-g]')
@@ -997,13 +975,10 @@ function afterChange() { update(); drawWorld(); save() }
 // ---------- map tools ----------
 function setTool() {
   $('#vday').classList.toggle('night', prefs.night)
-  $('#vday').dataset.tip = prefs.night ? 'Natt (klicka för dag)' : 'Dag (klicka för natt)'
   $('#vday').setAttribute('aria-label', prefs.night ? 'Byt till dag' : 'Byt till natt')
   $('#vwinter').classList.toggle('winter', prefs.winter)
-  $('#vwinter').dataset.tip = prefs.winter ? 'Vinter (klicka för sommar)' : 'Sommar (klicka för vinter)'
   $('#vwinter').setAttribute('aria-label', prefs.winter ? 'Byt till sommar' : 'Byt till vinter')
 }
-$('#vhome').addEventListener('click', () => world?.home())
 $('#travel').addEventListener('click', () => world?.travel('main'))
 $('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePrefs(); world?.setNight(prefs.night); setTool() })
 $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
@@ -1298,7 +1273,6 @@ function paperHTML(ed, i, n) {
   return `<div class="paper bladet${ed.gem ? ` gem${ed.gem}` : ''}" role="dialog" aria-modal="true" aria-labelledby="ph">
     <div class="mast">${ed.gem === 2 ? 'GEMbladet' : 'Borgåbladet'}</div>
     ${ed.gem ? `<div class="mastsub">${ed.gem === 2 ? 'Tidigare Borgåbladet · Tryckt på gem' : `Redigeras tillfälligt av ${ed.ai || 'GEM-1'}`}</div>` : ''}
-    <div class="dl"><span>Nr ${ed.no}</span><span>Tjusterby-upplagan</span><span>2,50 €</span></div>
     ${ed.extra ? '<div class="kick">Extranummer</div>' : ''}
     <h2 id="ph">${ed.head}</h2>
     <p class="lead">${ed.text}</p>

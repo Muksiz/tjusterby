@@ -25,7 +25,7 @@ the value at the time of writing in brackets. The constant is what counts, so ch
 
 ## The core loop
 
-1. **Click** the silage bale to sell hay. Golden bales turn up on the map now and then and are worth a lot
+1. **Click** the silage bales on the map to sell hay. Golden bales turn up on the map now and then and are worth a lot
    (`bonusValue`).
 2. **Buy buildings** (`BUILD`): tractor, truck (lastbil), excavator (grav), dump truck (dumper), bus, then train
    or data centre depending on the road. Each earns per second, and each costs `COST_GROWTH` (1.16) times more than
