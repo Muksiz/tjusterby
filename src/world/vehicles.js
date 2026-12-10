@@ -1841,10 +1841,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         root.add(hx.obj); all.push(hx.obj)
       }
       if (hx.smoke) { emit.remove(hx.smoke); hx.smoke = null }
-      hx.obj.visible = true; hx.t0 = performance.now() / 1000; hx.dur = dur; hx.broke = 0
+      hx.obj.visible = true; hx.obj.userData.gapHid = false; hx.t0 = performance.now() / 1000; hx.dur = dur; hx.broke = 0
     },
     break() {
-      if (!hx.obj?.visible || hx.broke) return null
+      if (!hx.obj || (!hx.obj.visible && !hx.obj.userData.gapHid) || hx.broke) return null
       hx.broke = BROKEN
       poseOnPath(hx.obj, hx.P, brokeS, hx.P.laneAt(brokeS), 6, 1)
       const { x, y, z } = hx.obj.position
@@ -1856,14 +1856,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     pave(on) { hx.paved = !!on },
     update(t, dt, still) {
       const o = hx.obj
-      if (!o?.visible) return
+      if (!o || (!o.visible && !o.userData.gapHid)) return
       if (hx.broke) {
-        if (!still && (hx.broke -= dt) <= 0) { emit.remove(hx.smoke); hx.smoke = null; o.visible = false; hx.broke = 0; hx.dur = 0 }
+        if (!still && (hx.broke -= dt) <= 0) { emit.remove(hx.smoke); hx.smoke = null; o.visible = false; o.userData.gapHid = false; hx.broke = 0; hx.dur = 0 }
         return
       }
       // timed by the clock, like the job itself in game.js, so a slow frame rate doesn't leave it behind
       const tt = performance.now() / 1000 - hx.t0
-      if (tt >= hx.dur) { o.visible = false; hx.dur = 0; return }
+      if (tt >= hx.dur) { o.visible = false; o.userData.gapHid = false; hx.dur = 0; return }
       const half = hx.dur / 2, out = tt < half, u = out ? tt / half : (tt - half) / half
       const s = hx.P.len * (out ? smooth(0, 1, u) : 1 - smooth(0, 1, u)), dir = out ? 1 : -1
       poseOnPath(o, hx.P, s, hx.P.laneAt(s) * dir, 6, dir)
@@ -1983,24 +1983,30 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (!cr.P) return
       if (!cr.list.length) cruiseBuild()
       cr.t0 = performance.now() / 1000; cr.dur = dur
-      for (const o of [...cr.list, ...cr.meshes]) o.visible = true
+      for (const o of [...cr.list, ...cr.meshes]) { o.visible = true; o.userData.gapHid = false }
     },
     get on() { return cr.dur > 0 },
     update(t, still) {
       if (!cr.dur) return
       const tt = performance.now() / 1000 - cr.t0
-      if (tt >= cr.dur) { cr.dur = 0; for (const o of [...cr.list, ...cr.meshes]) o.visible = false; return }
+      if (tt >= cr.dur) { cr.dur = 0; for (const o of [...cr.list, ...cr.meshes]) { o.visible = false; o.userData.gapHid = false } return }
       const N = cr.list.length, [body, roof, rest, lf, lr, a0, a1, beam] = cr.parts, gp = cr.glow.map(g => g.geometry.attributes.position)
+      const gaps = L.net.gaps?.length > 0
       cr.list.forEach((o, i) => {
         // the second lap of the doubled ring: room for the wheelbase on both sides (see routes.cruise)
         const s = 6 + ((i / N) * cr.P.lap + (still ? 0 : CRUISE_V * tt)) % cr.P.lap
         poseOnPath(o, cr.P, s, 0, 3.3, 1)
         if (i % 4 === 1 && !still) { const h = Math.max(0, Math.sin(t * 5 + i)); o.position.y += h * .45; o.rotation.z += h * .06 }
+        const onGap = gaps && L.net.gapAt(o.position.x, o.position.z)
+        o.scale.setScalar(onGap ? 0 : CAR_SIZE)
         o.updateMatrix()
         for (const m of [body, roof, rest, lf, lr, beam]) m.setMatrixAt(i, o.matrix)
         const k = i % 2, j = i >> 1
         ;(k ? a1 : a0).setMatrixAt(j, o.matrix)
-        AMBER_AT.forEach(([x, y, z], q) => { _v.set(x, y, z).applyMatrix4(o.matrix); gp[k].setXYZ(j * AMBER_AT.length + q, _v.x, _v.y, _v.z) })
+        AMBER_AT.forEach(([x, y, z], q) => {
+          if (onGap) gp[k].setXYZ(j * AMBER_AT.length + q, 0, -999, 0)
+          else { _v.set(x, y, z).applyMatrix4(o.matrix); gp[k].setXYZ(j * AMBER_AT.length + q, _v.x, _v.y, _v.z) }
+        })
       })
       for (const m of cr.parts) m.instanceMatrix.needsUpdate = true
       beamNight(beam, nightK)

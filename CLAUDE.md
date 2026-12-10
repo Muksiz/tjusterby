@@ -78,7 +78,7 @@ label:
 - Put a `Closes #N` in the pull request's description for every issue it finishes, so merging closes them all. A pull
   request may finish several issues this way; move each to `in review` with the pull request linked.
 - Write commit messages, code comments and pull request text in English. Everything the player sees is Swedish.
-- Don't merge your own pull request unless the person you work for tells you to.
+- Don't merge a pull request unless the person you work for tells you to (the human developer may merge their own pull request).
 
 ### Write your own tests
 
@@ -130,23 +130,4 @@ should finish in about 45 minutes (e.g. `bun run sim 4 ostbanan` and `bun run si
 
 - All player-facing text is Swedish. Places are real; people and companies may be real or invented (the tanker at the
   Sköldvik pier is the Eagle S). Borgåbladet's name is real, but what it prints is invented.
-- Colour themes (Inställningar, the gear with the map buttons, top right): pine green (default), light and OLED, chosen with
-  `data-theme` on `<html>` (set early by an inline script in `index.html`, then by `setTheme` in `main.js`; saved in
-  `prefs.theme`). Panel and map-overlay colours in `style.css` go through the variables at the top (`--text`, `--gold`,
-  `--glass`, `rgb(var(--hi) / .07)` for faint washes, …), not hard-coded hex, so all three themes follow; the light theme
-  avoids pure white. The UI is liquid glass over a full-window map: the panel and settings frosted (`--frost`), the boxes over
-  the map lighter (`--glass`), the panel's controls lit glass without a blur of their own (`--ctl-a`, `--ctl-b`,
-  `--ctl-rim`). Don't add a `backdrop-filter` inside the panel. `tests/glass.test.js` checks text contrast over the worst
-  map behind the glass: retune a tint or text colour until it passes, never loosen the test. Each theme has its own accent
-  for buttons, sliders and selected states (`--acc`, `--acc-hi`, `--acc-ink`; Mossa, Dimma, Norrsken): use it, not
-  yellow. Envelope manila (`--env`) is only for the envelopes (the Kuvert buttons). `world.setTheme` sets the sky and table
-  round the board (OLED hides the table).
-- Graphics quality (`prefs.quality`: high by default, or low): the world is built at the quality it had at load;
-  `world.setQuality` changes resolution and shadows at once, the rest waits for a reload. "Börja om" lives in the settings.
-- Developer mode (`DEV` in main.js: `devFill`, endless resources, its own save `tjusterby-idle-v2-dev`): `?dev` in the URL
-  (the Utvecklarläge switch in the settings adds or removes `?dev` and reloads).
-  Shift-click a truck or bus on the map to send it home (`world.setDev`, `vehicles.sendHome`). B toggles the collision boxes (`world.showBoxes`).
-  Debug mode (Felsökningsläge, `src/debug.js`, `prefs.debug`) is a settings switch shown only in developer mode: the
-  collision boxes and a readout in the map's corner (`#dbg`, `world.debugStats`). Put new debug tools behind it.
-- Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
 - Fonts are self-hosted via `@fontsource`; the build must make no external requests.

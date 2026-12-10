@@ -126,4 +126,98 @@ describe('the boards with the vehicles\' roads gone', () => {
     // the background cars are only on roads that are there
     for (const c of B.vehicles.cars) if (c.visible && c.userData.kind !== 'tag') expect(B.L.net.gapAt(c.position.x, c.position.z)).toBe(false)
   }, 60000)
+
+  test('main: Hax truck keeps moving through a bulldozed gap and reappears past it', () => {
+    const N = fresh(), seg = segsOf(N, 'r12')[0]
+    setRoadActions({ main: [{ op: 'bulldoze', at: segMid(N, seg.id) }] })
+    const B = board(MAIN)
+    setRoadActions({})
+    const origNow = performance.now
+    let now = 10000
+    performance.now = () => now
+    try {
+      const before = B.vehicles.all.length
+      B.vehicles.hax.go(10)
+      const hxObj = B.vehicles.all[before]
+      let sawHidden = false, movedWhileHidden = false, sawReappear = false, lastX = null, lastZ = null
+      for (let i = 0; i <= 105; i++) {
+        now = 10000 + i * 100
+        B.vehicles.update(i * .1, .1, false, null, 0)
+        if (hxObj.userData.gapHid) {
+          expect(hxObj.visible).toBe(false)
+          if (sawHidden && (hxObj.position.x !== lastX || hxObj.position.z !== lastZ)) movedWhileHidden = true
+          sawHidden = true
+          lastX = hxObj.position.x; lastZ = hxObj.position.z
+        } else if (sawHidden && hxObj.visible) {
+          sawReappear = true
+        }
+      }
+      expect(sawHidden).toBe(true)
+      expect(movedWhileHidden).toBe(true)
+      expect(sawReappear).toBe(true)
+      expect(hxObj.visible).toBe(false)
+      expect(hxObj.userData.gapHid).toBe(false)
+    } finally {
+      performance.now = origNow
+    }
+  })
+
+  test('main: cruise cars over a bulldozed gap are hidden in their instanced meshes and reappear past it', () => {
+    const B = board(MAIN)
+    // split r11 in the middle so bulldozing one half leaves part of the cruise on a gap and part on intact road
+    const r11 = B.L.net.roads.find(r => r.id === 'r11'), mi = Math.floor(r11.line.length / 2)
+    const mid = r11.line[mi], nxt = r11.line[mi + 1]
+    const dx = nxt[0] - mid[0], dz = nxt[1] - mid[1], dl = Math.hypot(dx, dz)
+    applyLive(B, { op: 'build', type: 'vag', a: [mid[0], mid[1]], b: [mid[0] + dz / dl * 35, mid[1] - dx / dl * 35] })
+    const seg = segsOf(B.L.net.N, 'r11')[0]
+    applyLive(B, { op: 'bulldoze', at: segMid(B.L.net.N, seg.id) })
+    const origNow = performance.now
+    let now = 20000
+    performance.now = () => now
+    try {
+      const seen = new Set()
+      B.scene.traverse(o => { if (o.isInstancedMesh) seen.add(o) })
+      B.vehicles.cruise.go(60)
+      const cruiseInsts = []
+      B.scene.traverse(o => { if (o.isInstancedMesh && !seen.has(o)) cruiseInsts.push(o) })
+      B.vehicles.update(0, .1, false, null, 0)
+      const list = B.vehicles.cruise.list
+      const onGap = [], offGap = []
+      const m = new THREE.Matrix4()
+      const scaleOf = mat => Math.hypot(mat.elements[0], mat.elements[1], mat.elements[2])
+      const inst = cruiseInsts.find(o => o.count === list.length)
+      expect(inst).toBeDefined()
+      list.forEach((o, i) => {
+        inst.getMatrixAt(i, m)
+        if (B.L.net.gapAt(o.position.x, o.position.z)) {
+          onGap.push(i)
+          expect(o.visible).toBe(false)
+          expect(scaleOf(m)).toBe(0)
+        } else {
+          offGap.push(i)
+          expect(o.visible).toBe(true)
+          expect(scaleOf(m)).toBeGreaterThan(0)
+        }
+      })
+      expect(onGap.length).toBeGreaterThan(0)
+      expect(offGap.length).toBeGreaterThan(0)
+      // advance until one of the hidden cars leaves the gap and reappears
+      let reappeared = false
+      for (let step = 1; step <= 60 && !reappeared; step++) {
+        now = 20000 + step * 500
+        B.vehicles.update(step * .5, .1, false, null, 0)
+        for (const i of onGap) {
+          if (!B.L.net.gapAt(list[i].position.x, list[i].position.z)) {
+            inst.getMatrixAt(i, m)
+            expect(list[i].visible).toBe(true)
+            expect(scaleOf(m)).toBeGreaterThan(0)
+            reappeared = true
+          }
+        }
+      }
+      expect(reappeared).toBe(true)
+    } finally {
+      performance.now = origNow
+    }
+  })
 })
