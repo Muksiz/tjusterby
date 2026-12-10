@@ -21,6 +21,7 @@ the yank. **Importing again overwrites both files, and with them any edits made 
 | Near-white | `#FAFAFA` | Daytime running lights (`drl`): lit by day and night, dimmer than the headlights |
 | Yellow  | `#FFDD00` | Fog lights (`fog`): lit dimly, at night only |
 | Near-white | `#FEFEFE` (exactly) | Reverse lights: white glass that never lights (body) |
+| Near-white | `#FBFBFB` (exactly) | A sign board (`sign`): the bus's route number display, not drawn itself, only its number |
 | Red     | `#FF0000` | Tail lights (`rear`): lit at night                                              |
 | Orange  | `#FF8000` | Indicators or flashers (`blink`)                                                |
 | Magenta | `#FF00FF` | Paint (`paint`): drawn white, each car its own colour                           |
@@ -50,6 +51,7 @@ now: the yank 5.4, the Volvo 4.8, the Corolla 4.25, the Lada 4.1, the Golf 4, th
 |--------|-------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | `yank` | the raggare's fifties cruiser, at their meetups and on the night cruise | `bun scripts/model-import.js scripts/models/yank/tinker.obj scripts/models/yank/obj.mtl --name yank --length 5.4` |
 | `golf` | the raggare's eighties hatchback (a mk2), at their meetups | `bun scripts/model-import.js scripts/models/golf/tinker.obj scripts/models/golf/obj.mtl --name golf --length 4` |
+| `bus10` | the bus, in its own livery; its orange lamps at the ends are indicators, along the sides side markers (`bus.js`) | `bun scripts/model-import.js scripts/models/bus/tinker.obj scripts/models/bus/obj.mtl --name bus10 --length 10.4` |
 | `ville206` | Ville's taxi, a silver hatchback in its own colours (no paint, no indicators) | `bun scripts/model-import.js scripts/models/ville/tinker.obj scripts/models/ville/obj.mtl --name ville206 --length 3.85` |
 | `corolla` | the raggare's KE70 DX saloon, at their meetups | `bun scripts/model-import.js scripts/models/corolla/tinker.obj scripts/models/corolla/obj.mtl --name corolla --length 4.25` |
 | `lada` | the raggare's seventies saloon (a 1200), at their meetups | `bun scripts/model-import.js scripts/models/lada/tinker.obj scripts/models/lada/obj.mtl --name lada --length 4.1` |

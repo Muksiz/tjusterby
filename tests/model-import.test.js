@@ -46,7 +46,7 @@ describe('model import', () => {
     expect(roleOf(0xff00ff)).toBe('paint'); expect(roleOf(0x00ffff)).toBe('paint2')
     expect(roleOf(0x61676a, 0x61676a)).toBe('paint'); expect(roleOf(0xe91d2d)).toBe('body'); expect(roleOf(0xf4f4f2, null, 0xf4f4f2)).toBe('paint2')
     // the running lights' near-white is not a headlight: the nearest rule colour wins
-    expect(roleOf(0xfafafa)).toBe('drl'); expect(roleOf(0xfefefe)).toBe('body'); expect(roleOf(0xffdd00)).toBe('fog'); expect(roleOf(0xffffff)).toBe('head'); expect(roleOf(0xfdfdfd)).toBe('head'); expect(roleOf(0xf6f6f6)).toBe('drl'); expect(roleOf(0xf4f4f4)).toBe('head')
+    expect(roleOf(0xfafafa)).toBe('drl'); expect(roleOf(0xfefefe)).toBe('body'); expect(roleOf(0xfbfbfb)).toBe('sign'); expect(roleOf(0xffdd00)).toBe('fog'); expect(roleOf(0xffffff)).toBe('head'); expect(roleOf(0xfdfdfd)).toBe('head'); expect(roleOf(0xf6f6f6)).toBe('drl'); expect(roleOf(0xf4f4f4)).toBe('head')
   })
   test('lights only at the ends: a white piece mid-car (a hubcap) is body', () => {
     const P = placeShapes(parseObj(tinkerObj([
@@ -171,6 +171,20 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     expect(b(V.rest).max.x - b(V.rest).min.x).toBeGreaterThan(3.7)
     expect(b(V.front).min.x).toBeGreaterThan(1.6); expect(b(V.rear).max.x).toBeLessThan(-1.5)
     const g = ville(); expect(g.userData.lamps.length).toBe(1); expect(g.userData.beam.length).toBe(1)
+  })
+  test('the bus (bus10.js): indicators at its ends, side markers along its sides, route boards front and back', async () => {
+    const { buss, BUS_SIGN } = await import('../src/assets/vehicles/bus.js'), { BLINK_ON, BLINK_OFF } = await import('../src/assets/vehicles/lights.js')
+    const b = g => (g.computeBoundingBox(), g.boundingBox)
+    expect(b(BUS_SIGN).max.x).toBeGreaterThan(5); expect(b(BUS_SIGN).min.x).toBeLessThan(-5)
+    const g = buss(), mats = () => g.children.map(c => c.material)
+    g.userData.blink(-1, .1); expect(mats()).toContain(BLINK_ON)
+    g.userData.blink(0, .1); expect(mats()).not.toContain(BLINK_ON); expect(mats()).toContain(BLINK_OFF)
+    expect(typeof g.userData.markers).toBe('function')
+    // the displays: see-through, only the number, front and back, dark until it has one
+    const disp = () => g.children.filter(c => c.userData.display)
+    expect(disp().length).toBe(2); expect(disp().every(c => !c.visible)).toBe(true)
+    g.userData.route('2H'); expect(disp().every(c => c.visible && c.material.map)).toBe(true)
+    expect(disp().map(c => Math.sign(c.position.x)).sort()).toEqual([-1, 1])
   })
   test('the Volvo (volvo.js): headlights, running lights and indicators at its ends, lit as they should be', async () => {
     const V = await import('../src/assets/vehicles/volvo.js')

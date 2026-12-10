@@ -114,6 +114,12 @@ export function sideMarkers(g, rows) {
     const geo = markGeo(at)
     sides.forEach((ms, k) => { const m = new THREE.Mesh(geo, MARK_ON); m.position.z = (k ? 1 : -1) * z; m.raycast = noPick; parent.add(m); ms.push(m) })
   }
+  markerSides(g, sides)
+}
+// side marker lamps already on the model (an imported model's: sides, [left meshes, right meshes]), lit and blinking as
+// sideMarkers' (userData.markers)
+export function markerSides(g, sides) {
+  for (const ms of sides) for (const m of ms) { m.material = MARK_ON; m.raycast = noPick }
   let was = null
   g.userData.markers = (side, t) => {
     const on = (t * 1.6) % 1 < .5, key = side == null ? 'off' : side === 0 ? 'on' : side + (on ? 'b' : 'd')

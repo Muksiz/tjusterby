@@ -442,7 +442,10 @@ trucks, the low-loader) and the buses carry small amber side marker lamps (`side
 Where a route turns is worked out from its shape (`turnsOf` in world/blinker.js, no three.js, tests/blinker.test.js: the
 heading swinging by more than `MIN` within `WIN` units; round a roundabout only the right indicator on the way out), and
 `P.blink` where a route says (the rubbish trucks' loops); a dump truck's hazards blink them all, and the low-loader's
-follow the truck towing it; a bus's blink with its own indicators. Turning loops (`L.loops`, `turnLoop` in
+follow the truck towing it; a bus's blink with its own indicators. The bus is a Tinkercad model (`bus10.js`, in its own
+livery): `bus.js` sorts its orange lamps into indicators (at its ends) and side markers (along its sides, `markerSides`),
+and draws only the number on its route displays (`#FBFBFB`, `BUS_SIGN`; `userData.route(text)`, dim orange, dark
+until a route sets one). Turning loops (`L.loops`, `turnLoop` in
 sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbish trucks at Valkom.
 Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
 post at each way in at its stop line (`light.stop`: where the cars stop, traffic.js `BOX`; the post just ahead of a
