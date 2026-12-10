@@ -251,9 +251,11 @@ describe('upgrading and bulldozing', () => {
     const ramp = Object.values(N.segs).find(s => s.type === 'ramp')
     expect(tryAct(N, { op: 'upgrade', at: at(N, ramp.id), type: 'vag' }).error).toBeTruthy()
   })
-  test('the roads the vehicles need can\'t be bulldozed; a new one can, and its dead ends go with it', () => {
-    const N = fresh(), r6 = Object.values(N.segs).find(s => s.street === 'r6')
-    expect(tryAct(N, { op: 'bulldoze', at: at(N, r6.id) }).error).toMatch(/behövs/)
+  // (until #87 the roads the vehicles need could not be bulldozed; now any road can: tests/bulldoze.test.js)
+  test('any road can be bulldozed, the ones the vehicles need too; a new one\'s dead ends go with it', () => {
+    const N0 = fresh(), r6 = Object.values(N0.segs).find(s => s.street === 'r6')
+    expect(tryAct(N0, { op: 'bulldoze', at: at(N0, r6.id) }).removed).toEqual([r6.id])
+    const N = fresh()
     const nodes0 = Object.keys(N.nodes).length, segs0 = ids(N).length
     const c = applyAction(N, { op: 'build', type: 'grus', a: A[0], b: A[1] }, env)
     applyAction(N, { op: 'bulldoze', at: at(N, c.segs[0]) }, env)

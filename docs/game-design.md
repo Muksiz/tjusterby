@@ -19,7 +19,9 @@ the value at the time of writing in brackets. The constant is what counts, so ch
   suspicion, and help comes with a catch (Neste's trains, the dam, Benkku's statue). A new feature should hand the
   player a trade-off, not a free bonus.
 - **Big moments get the paper.** The fork, the election, an exposé, a disaster: each gets an extra edition of
-  Borgåbladet and a line in the news ticker.
+  Borgåbladet.
+- **Nothing nags.** No news ticker over the map and no dots announcing a new edition or an event: the paper waits on its
+  button until the player wants to read it, and golden bales are found by looking at the map.
 
 ## The core loop
 
@@ -168,8 +170,9 @@ made at once, with no reload:
 
 - **Road types.** Grusväg (gravel, ruts and potholes; the Hax road is one until it is paved), Kullerstensgata
   (cobblestones: grey granite setts edged with long kerb stones, as in Borgå's old town), Landsväg (today's country
-  road, white edge lines and a yellow centre line), Stadsgata (an avenue: four lanes, kerbs, pavements and street
-  lamps), Motorväg (the E18's look: median, lane lines, guard rails) and Ramp (narrow, one-way, with arrows).
+  road, white edge lines and a yellow centre line), Stadsgata (an avenue: four lanes, a parking lane each side with
+  painted bays and cars parked in about half of them, kerbs, pavements and street lamps), Motorväg (the E18's look:
+  median, lane lines, guard rails) and Ramp (narrow, one-way, with arrows).
 - **Rak** (straight) and **Kurva** (curved: start, a point the curve bends towards, end). A road snaps to a road's end
   and onto a road's side, which makes a junction; a free end snaps to 15° steps (Shift for none). The next road starts
   where the last one ended; right click or Escape stops. A ghost shows the road on the way, red with the reason when it
@@ -186,8 +189,10 @@ made at once, with no reload:
   other road onto the motorway, is refused.
 - **Bygg om** (upgrade): click a segment, or drag over several, to rebuild it as the type chosen.
 - **Riv** (bulldoze): click or drag over segments to remove them; dead ends left with nothing go too.
-- The roads the game's own vehicles use (the trucks, buses, the cruise, the parks, stops, the interchange,
-  roundabouts and so on) can be rebuilt as another road type but never bulldozed, and the E18 stays a motorway.
+- Any road can be bulldozed, the ones the game's own vehicles use too (the trucks, buses, the cruise, the parks, stops,
+  the interchange, roundabouts and so on). Those vehicles keep their routes, but vanish over the stretch that is gone and
+  come back past it (or when a road is built there again); the cars on that stretch go. They can be rebuilt as another
+  road type, but keep their kind, and the E18 stays a motorway.
 - The background traffic drives on the new roads at once, and the cars on a road that changed find another way.
 - What the player did is saved with the game (each build, upgrade and bulldoze) and done again on the map's roads when
   the board is built. "Återställ kartans vägar" takes the board back to the map's own roads.

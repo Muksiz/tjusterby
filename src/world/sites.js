@@ -726,7 +726,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   // E18 blockade: the villagers' tractors drive in from the fields and park across the E18 south-west of
   // Tjusterby (by the fields at Blinkon), more of them the angrier the village is. Traffic queues up behind them (vehicles.setGate).
   const block = new THREE.Group()
-  const e18 = L.roads.find(r => r.id === 'e18').line
+  const e18 = L.net.street('e18').line
   const bi = e18.reduce((b, p, i) => Math.hypot(p[0] - 270, p[1] - 319) < Math.hypot(e18[b][0] - 270, e18[b][1] - 319) ? i : b, 0)
   const [bx, bz] = e18[bi]
   const ad = [e18[bi + 3][0] - e18[bi - 3][0], e18[bi + 3][1] - e18[bi - 3][1]], al = Math.hypot(...ad)

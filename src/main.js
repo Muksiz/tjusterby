@@ -24,34 +24,54 @@ import { radio, radioNews, radioListener, radioPoor, stationName, setStation } f
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 // developer mode: endless resources (devFill), saved apart from the real game, which it leaves alone. On with ?dev in the
-// URL on the dev server, or anywhere with the switch in Inställningar (prefs.dev: the page reloads into it or out of it)
+// URL (the Utvecklarläge switch in Inställningar adds or removes ?dev and reloads into the other save)
 const PREFS = 'tjusterby-3d-prefs'
 const NEW_MAP = new URLSearchParams(location.search).get('map') === 'ny'
-const DEV = (import.meta.env.DEV && new URLSearchParams(location.search).has('dev')) || (() => { try { return !!JSON.parse(localStorage.getItem(PREFS))?.dev } catch { return false } })()
+const DEV = new URLSearchParams(location.search).has('dev')
 const SAVE = DEV ? 'tjusterby-idle-v2-dev' : 'tjusterby-idle-v2'
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = restore(newGame(), load())
-const prefs = Object.assign({ autoFollow: true, night: false, winter: false, sound: true, theme: 'green', quality: 'auto', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
+const prefs = Object.assign({ autoFollow: true, night: false, winter: false, sound: true, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
+prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
+delete prefs.dev
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
-// the panel can be hidden to the left (the arrow by the title) and brought back from the screen's left edge (#showp)
+// the panel is hidden with the arrow by its title (#hidep) and brought back from the screen's left edge (#showp). The edge
+// works both ways: with the panel out, hovering it lights the edge (no tab: the arrow by the title is the panel's own button)
+// and a click there hides the panel too. (Then the edge is left out of the tab order: #hidep does the same for the keyboard.)
 const setPanel = (shown, focus) => {
   prefs.panel = shown
   $('.game').classList.toggle('nopanel', !shown)
   $('#hidep').setAttribute('aria-expanded', String(shown))
-  $('#showp').hidden = shown
+  const edge = $('#showp'), label = shown ? 'Göm panelen' : 'Visa panelen'
+  edge.classList.toggle('open', shown)
+  edge.setAttribute('aria-label', label); edge.title = label
+  edge.setAttribute('aria-expanded', String(shown))
+  edge.tabIndex = shown ? -1 : 0
   if (focus) $(shown ? '#hidep' : '#showp').focus()
+  setMapCover(mapCover())
 }
+// the map fills the window and the panel floats over it: how many px of the map it covers, so the camera frames the rest
+// (world/view.js). Read from the layout, not the panel's sliding transform, so the camera eases along on its own.
+const PHONE = matchMedia('(max-width: 820px)')
+// (world.setCover once the map is up; `world` itself is declared further down)
+let setMapCover = () => {}
+function mapCover() {
+  const p = $('#panel')
+  if (PHONE.matches) return { bottom: Math.max(0, innerHeight - p.offsetTop) }
+  if (prefs.panel === false) return {}
+  // the panel's right edge, and the same gap again beyond it
+  return { left: p.offsetLeft * 2 + p.offsetWidth }
+}
+addEventListener('resize', () => setMapCover(mapCover(), true))
 $('#hidep').addEventListener('click', () => { setPanel(false, true); savePrefs() })
-$('#showp').addEventListener('click', () => { setPanel(true, true); savePrefs() })
+$('#showp').addEventListener('click', () => { const show = prefs.panel === false; setPanel(show, show); savePrefs() })
 setPanel(prefs.panel !== false)
-// graphics quality: 'auto' guesses from the screen; the world is built at the quality it has at load
-const AUTO_Q = matchMedia('(pointer: coarse)').matches || innerWidth < 820 ? 'low' : 'high'
-const qualityOf = q => q === 'low' || q === 'high' ? q : AUTO_Q
-const quality = qualityOf(prefs.quality)
+// graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
+const quality = prefs.quality
 setSound(prefs.sound)
 const setVols = () => setVolume({ master: prefs.vol.master / 100, sfx: prefs.vol.sfx / 100, amb: prefs.vol.amb / 100, radio: prefs.vol.radio / 100 })
 setVols()
@@ -225,24 +245,9 @@ const CLIP_SVG = `<svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGra
 const NAMES = { traktor: 'Traktor', lastbil: 'Lastbil', grav: 'Grävmaskin', dumper: 'Dumper', buss: 'Buss', tag: 'Tåg', dc: 'Datacenter', flyg: 'Flygplan', sopbil: 'Sopbil' }
 
 // ---------- news ----------
-let newsAction = null
-const showNews = () => {
-  $('#news').innerHTML = (S.news || []).map((n, i) => `<li>${n}${i === 0 && newsAction ? ` <button class="nbtn" type="button" id="newsgo">${newsAction.label}</button>` : ''}</li>`).join('')
-}
-// the box stays tucked away until it is hovered (style.css); a dot on its tab says something new has come in
-const newsSeen = () => { $('#ndot').hidden = true }
-const news = (t, action = null) => {
-  newsAction = action; S.news = [t, ...(S.news || [])].slice(0, 4); showNews()
-  if (!$('#newsbox').matches(':hover, :focus-within, .open')) $('#ndot').hidden = false
-}
-$('#news').addEventListener('click', e => { if (e.target.id === 'newsgo' && newsAction) newsAction.fn() })
-$('#newsbox').addEventListener('pointerenter', newsSeen)
-$('#newsbox').addEventListener('focusin', newsSeen)
-// touch has no hover: a tap on the tab opens or closes it
-$('#newstab').addEventListener('click', () => {
-  const open = $('#newsbox').classList.toggle('open')
-  $('#newstab').setAttribute('aria-expanded', String(open)); newsSeen()
-})
+// what has just happened, newest first. It is not shown on screen (the ticker is gone, #106; Borgåbladet is read from its
+// button): Radio Gupi reads the newest line as its news bulletin while a vehicle is followed (radioStep)
+const news = t => { S.news = [t, ...(S.news || [])].slice(0, 4) }
 
 // ---------- panel ----------
 // a project's effect on the villagers' anger before the election, on the council's mood after it
@@ -376,7 +381,9 @@ function structure() {
 
   // goal
   const steps = goalSteps()
-  $('#goal').innerHTML = `<span class="gl">${S.gemOn ? 'Mål: gem' : 'Mål: flygplatsen'}</span><span class="steps">` + steps.map(([k, on], i) =>
+  // only the round indicators: no label and no "next step" hint (#107); the name is for screen readers
+  $('#goal').setAttribute('aria-label', S.gemOn ? 'Vägen till gem' : 'Vägen till flygplatsen')
+  $('#goal').innerHTML = `<span class="steps">` + steps.map(([k, on], i) =>
     `${i ? '<i class="ln"></i>' : ''}<span class="gs${on ? ' on' : ''}${i === steps.length - 1 ? ' end' : ''}${k === 'fork' ? ' q' : ''}"${k === 'fork' ? ' title="Vägskäl: Östbanan eller Googol"' : ''}>${ICONS[k]}</span>`).join('') + '</span>'
 }
 // GEM-Ω's conversation: your last answer, its reply, and the next question with your choices
@@ -388,41 +395,8 @@ function talkBox() {
   el.innerHTML = (last ? `<p class="you">${last[0]}</p><p class="ai">${last[1]}</p>` : '')
     + (n < TALK.length ? `<p class="ai">${TALK[n].q()}</p><div class="ans">${TALK[n].a.map(([t], k) => `<button type="button" data-a="${k}">${t}</button>`).join('')}</div>` : '')
 }
-// "Nästa steg": what to do to get on towards the airport (before the fork, and on Östbanan; Googol has its own pace)
-const ST = n => n === 1 ? 'ett tåg' : `${n} tåg`
-// the excavators and dump trucks a project still lacks, as words ('' when it has them all)
-const machines = p => {
-  const g = digShort(S, p), d = haulShort(S, p)
-  const a = [g ? (g === 1 ? 'en grävmaskin' : `${g} grävmaskiner`) + (S.own.grav ? ' till' : '') : '', d ? (d === 1 ? 'en dumper' : `${d} dumprar`) + (S.own.dumper ? ' till' : '') : '']
-  return a.filter(Boolean).join(' och ')
-}
-const RAIL_STEPS = [['p_pendel', 3], ['p_station', 6], ['p_godstag', 10], ['p_dubbel', 14], ['p_snabb', 20]]
-function nextStep() {
-  if (S.won || S.lost || S.jailed || S.gemOn) return null
-  if (dumpState(S) === 'tired') return 'Dumperförarna har lagt av: köp <b>Biltema i Kungsporten</b>, så får de sin kaffepaus.'
-  if (S.route === 'googol') return null
-  const P = id => PROJECTS.find(p => p.id === id), shown = id => visibleProjects(S).some(p => p.id === id)
-  if (!S.route) {
-    if (!S.done.p_lastbil) return shown('p_lastbil') ? 'Köp projektet <b>Åkeri i Kullo</b> för att få lastbilar.' : `Sälj hö för ${eur(Math.max(0, 90 - S.earned))} till, så kan du öppna ett åkeri.`
-    if (!S.done.p_buss) return shown('p_buss') ? 'Köp <b>Busstillstånd</b> (kräver inflytande: ge ett kuvert).' : `Köp ${S.own.lastbil ? 'en lastbil till' : 'två lastbilar'}, så söker du busstillstånd.`
-    if (S.own.buss < 2) return `Köp ${S.own.buss ? 'en buss till' : 'två bussar'}, så kommer du till vägskälet.`
-    if (machines(P('p_ostbanan'))) return `Köp ${machines(P('p_ostbanan'))}, så kan Östbanan byggas. Googol gräver själv.`
-    return 'Välj väg i <b>Vägskäl</b>: Östbanan mot flygplatsen, eller Googol.'
-  }
-  for (const [id, n] of RAIL_STEPS) {
-    if (S.done[id]) continue
-    if (shown(id)) return machines(P(id)) ? `Köp ${machines(P(id))}, så kan du bygga <b>${P(id).n}</b>.` : `Köp projektet <b>${P(id).n}</b>.`
-    return `Köp ${ST(n - S.own.tag)} till, så kan du köpa <b>${P(id).n}</b>.`
-  }
-  const air = PROJECTS.find(p => (p.air || p.win) && !S.done[p.id])
-  if (air && machines(air)) return `Köp ${machines(air)}, så kan du bygga <b>${air.n}</b>.`
-  return air ? `Bygg vidare på flygplatsen: <b>${air.n}</b>.` : null
-}
 function update() {
   structure()
-  const ns = nextStep()
-  $('#nextstep').hidden = !ns
-  if (ns && $('#nextstep').innerHTML !== `Nästa steg: ${ns}`) $('#nextstep').innerHTML = `Nästa steg: ${ns}`
   if (S.gemOn) {
     $('#money').textContent = gem(S.gem)
     $('#rate').textContent = `${num(gemRate(S))} gem per sekund`
@@ -763,9 +737,10 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
+    setMapCover = (c, now) => world.setCover(c, now)
   } catch (err) {
     console.error(err)
     // road changes the map can't be built with: back to the map's own roads, and try again
@@ -845,7 +820,7 @@ document.addEventListener('click', e => {
       note(S.paper, 'proj', id); sfx(pr.gem ? 'gem' : 'project')
       // (Radio Gupi after Hammars has sunk: the builders forget the mast)
       if (id === 'p_gupi' && S.gupiLate > 0) note(S.paper, 'flags', 'gupiGlomd')
-      news(id === 'p_gupi' && S.gupiLate > 0 ? GUPI_FORGOT : MSG[id] ?? pr.n, id === 'p_lovisa' && world ? { label: 'Åk dit', fn: () => world.travel('lovisa') } : null); afterChange(); world?.project(id)
+      news(id === 'p_gupi' && S.gupiLate > 0 ? GUPI_FORGOT : MSG[id] ?? pr.n); afterChange(); world?.project(id)
       // the fork and GEM-1 get an extra edition
       if (pr.fork || pr.gem) setTimeout(() => extraEdition(s => s.proj.includes(id)), 6000)
       if (id === 'p_flyg') win()
@@ -1094,10 +1069,9 @@ function setTheme(t) {
 setTheme(prefs.theme)
 const sheet = $('#settings')
 function qualityNote() {
-  const q = qualityOf(prefs.quality), name = { low: 'låg', high: 'hög' }
-  $('#qnote').textContent = (prefs.quality === 'auto' ? `Automatisk väljer ${name[AUTO_Q]} på den här skärmen. ` : '')
-    + (world && q !== quality ? 'Upplösning och skuggor är redan ändrade. Terräng, snöfall och stjärnor byts när kartan laddas om.' : '')
-  $('#reload').hidden = !world || q === quality
+  const changed = Boolean(world && prefs.quality !== quality)
+  $('#qnote').textContent = changed ? 'Upplösning och skuggor är redan ändrade. Terräng, snöfall och stjärnor byts när kartan laddas om.' : ''
+  $('#reload').hidden = !changed
 }
 function showVol(input) { input.nextElementSibling.value = `${input.value} %` }
 $('#vset').addEventListener('click', () => {
@@ -1113,10 +1087,17 @@ $('#vset').addEventListener('click', () => {
 sheet.addEventListener('change', e => {
   const { name, value } = e.target
   if (name === 'theme') setTheme(value)
-  if (name === 'quality') { prefs.quality = value; world?.setQuality(qualityOf(value)); qualityNote() }
+  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality); qualityNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
-  // developer mode: save this game and reload into the other one
-  if (name === 'dev') { prefs.dev = value === 'on'; savePrefs(); save(); location.reload(); return }
+  // developer mode: save this game and reload with or without ?dev in the URL
+  if (name === 'dev') {
+    save()
+    const p = new URLSearchParams(location.search)
+    if (value === 'on') p.set('dev', ''); else p.delete('dev')
+    const q = p.toString().replace(/(^|&)dev=(?=&|$)/, '$1dev')
+    location.replace(location.pathname + (q ? `?${q}` : '') + location.hash)
+    return
+  }
   savePrefs()
 })
 // volumes follow the slider as it moves, and are saved when it is let go (the change above)
@@ -1283,14 +1264,14 @@ function newEdition(extra) {
   if (S.won || S.lost || S.jailed) return
   const ed = publish(S, S.paper, extra)
   sfx('paper')
-  news(`Borgåbladet${extra ? ', extranummer' : ` nr ${ed.no}`}: ”${ed.head}”`, { label: 'Läs', fn: () => showPaper() })
+  news(`Borgåbladet${extra ? ', extranummer' : ` nr ${ed.no}`}: ”${ed.head}”`)
   paperDot(); save()
 }
 // an extra edition, unless a regular one has carried the story already
 function extraEdition(pending) { if (pending(S.paper.since)) newEdition(true) }
+// the paper's button on the map, once there is an edition to read (no dot for a new one: #106)
 function paperDot() {
   $('#vpaper').hidden = !S.paper.list.length
-  $('#pdot').hidden = S.paper.read >= S.paper.no
 }
 const MOODNUM = { nöjd: 80, avvaktande: 45, sur: 10 }
 // a Hammarsbo, from under the water: blue, round-mouthed, with bubbles
@@ -1407,7 +1388,7 @@ setInterval(() => {
   if (kl.expired) { klagged(); afterChange() }
   if (rioting(S) !== riotWas) {
     riotWas = rioting(S)
-    if (riotWas) { note(S.paper, 'flags', 'kravall'); sfx('honk'); news('Kravaller i Lovisa! Lovisaborna samlas på torget med facklor, och Albert har setts vid stängslet till kärnkraftverket.', { label: 'Visa', fn: () => world?.lovisaRiot() }) }
+    if (riotWas) { note(S.paper, 'flags', 'kravall'); sfx('honk'); news('Kravaller i Lovisa! Lovisaborna samlas på torget med facklor, och Albert har setts vid stängslet till kärnkraftverket.') }
     else news('Det lugnar sig i Lovisa. Albert går hem, för den här gången.')
     afterChange()
   }
@@ -1453,8 +1434,8 @@ setInterval(() => {
     if (goldenIn <= 0) {
       goldenIn = 80 + Math.random() * 70
       if (!world.hasGolden) {
-        const p = world.spawnGolden()
-        news('En guldbal glänser någonstans på kartan! Hitta den innan den försvinner.', { label: 'Visa', fn: () => world.flyTo(p.x, p.z, 170, .9, 0) })
+        world.spawnGolden()
+        news('En guldbal glänser någonstans på kartan! Hitta den innan den försvinner.')
       }
     }
   }
@@ -1466,8 +1447,7 @@ document.addEventListener('visibilitychange', () => { last = performance.now() }
 // ---------- start ----------
 if (DEV) { devFill(S); document.title += ' · DEV' }
 update(); paperDot()
-if (S.news?.length) showNews()
-else news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
+if (!S.news?.length) news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
 if (S.won) showWin()
 if (S.lost) showLose()
 if (S.albert) showAlbert()

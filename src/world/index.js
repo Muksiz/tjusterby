@@ -24,6 +24,7 @@ import { buildWinter, snowifyScene, snowSpot } from './winter.js'
 import { buildFlood, HAMMARS } from './flood.js'
 import { createRoadTool } from './roadtool.js'
 import { setRoadActions } from './roadgraph.js'
+import { viewWindow, easeCover, sameCover } from './view.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 // how long (s) the dump trucks drive to a big project's building site after it is bought, before going back to the towns
@@ -164,22 +165,29 @@ export async function createWorld(container, hooks, opts = {}) {
   snowifyScene(scene); gemifyScene(scene)
 
   // ---------- size ----------
-  let W = 1, H = 1, pxScale = 1
+  // the map fills the window and the panel floats over it: `cover` is how many px of the canvas the UI covers on each
+  // side (main.js, setCover), and the camera frames the part left free (view.js). It eases to `coverTo` as the panel slides.
+  let W = 1, H = 1, pxScale = 1, cover = { ...opts.cover }, coverTo = { ...opts.cover }, free = { x: 0, y: 0, w: 1, h: 1 }
+  function frameView() {
+    const v = viewWindow(W, H, cover)
+    free = v.free
+    camera.aspect = v.aspect
+    camera.setViewOffset(...v.view) // (updates the projection)
+    pxScale = v.height * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360))
+    emit.setScale(pxScale)
+    lv?.emit.setScale(pxScale)
+  }
   function resize() {
     W = Math.max(1, container.clientWidth); H = Math.max(1, container.clientHeight)
     renderer.setSize(W, H, false)
-    camera.aspect = W / H
-    camera.updateProjectionMatrix()
-    pxScale = H * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360))
-    emit.setScale(pxScale)
-    lv?.emit.setScale(pxScale)
+    frameView()
   }
   new ResizeObserver(resize).observe(container)
   resize()
 
   // ---------- camera moves ----------
   const home = () => {
-    const narrow = W / H < 1.1
+    const narrow = free.w / free.h < 1.1
     return narrow ? { target: [330, 0, 250], dist: 560, phi: .95, theta: 0 } : { target: [520, 0, 410], dist: 1620, phi: .8, theta: 0 }
   }
   function setView(v) {
@@ -272,7 +280,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // OLED has no table at all, so the board stands in a black void (and no snow or paperclips land around it)
   const THEMES = {
     green: [0x15382b, 0x07140f, 0x3a2f2a, 0x173d2f],
-    light: [0xd8dbcf, 0x07140f, 0x8a7a6a, 0xc4c6b6],
+    // Dimma: a misty blue-grey sky and table, to go with the light theme's glass
+    light: [0xd9e2e6, 0x0b1519, 0x7f8890, 0xc3ced3],
     oled: [0x000000, 0x000000, 0x000000, null],
   }
   let themeTable = null
@@ -380,6 +389,8 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const t of sites.towers) t.userData.kind = 'krep'
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
+  // (developer mode: B shows or hides the collision boxes, but not while typing in a field)
+  addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
@@ -634,6 +645,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const dt = Math.min(.1, (now - last) / 1000)
     last = now
     t += dt
+    if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) { cruiseNight = 0; todTo = nightPref ? NIGHT_T : DAY_T }
     if (tod !== todTo) {
       const left = (todTo - tod + 1) % 1, step = reduce ? 1 : dt * .28
@@ -807,8 +819,6 @@ export async function createWorld(container, hooks, opts = {}) {
       lv.sync(lastG, railDone())
       flyTo(view(lv.SITES.dc[0] + 20, lv.SITES.dc[1] + 40, 260, .9, .5), 2.6, 'lovisa')
     },
-    // the riot on Lovisa's square
-    lovisaRiot: async () => { await travel('lovisa'); flyTo(view(lv.SITES.square[0], lv.SITES.square[1], 110, .85, .3), 2, 'lovisa') },
     benkkuFall: () => { sites.benkkuFall(); if (!reduce) flyTo(view(SITES.benkku[0], SITES.benkku[1], 80, .85, .3), 2) },
     // a gravel run to Hax, and the truck breaking down on the way
     haxGo: dur => { vehicles.hax.go(dur); if (autoFollow) eventAt(vehicles.hax.obj) },
@@ -824,9 +834,13 @@ export async function createWorld(container, hooks, opts = {}) {
     compassAt: () => tabletop.object.position.toArray().map(v => +v.toFixed(1)),
     dropCompass: (x, z) => tabletop.drop(x, z),
     setTheme,
+    // the px of the canvas the UI covers on each side ({ left, top, right, bottom }): the camera eases to frame the rest,
+    // or jumps there with `now` (the first layout)
+    setCover(c, now = false) { coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
     // graphics quality: resolution and shadows change now; terrain detail, snowfall and stars only on the next load
-    // developer mode on or off (main.js DEV): shift-click sends a vehicle home
-    setDev(on) { dev = !!on },
+    // developer mode on or off (main.js DEV): shift-click sends a vehicle home, B shows the collision boxes
+    setDev(on) { dev = !!on; if (!dev) vehicles.showBoxes(false) },
+    showBoxes: on => vehicles.showBoxes(on),
     setQuality(q) {
       const hi = q === 'high', s = hi ? 4096 : 2048
       renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1))
