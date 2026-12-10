@@ -19,7 +19,7 @@
      --glass the boxes that float over the map */
   --acc:#a9d8b4;--acc-hi:#c0e5c9;--acc-ink:#0f2a1e;--acc-soft:rgb(169 216 180 / .38);--acc-sheen:.28;--acc-tint:transparent;--acc-shadow:rgb(0 20 10 / .3);
   --text:#eef5f0;--strong:#fff;--hi:255 255 255;--panel:linear-gradient(#103a2c,#0c2f23);--scroll:#2f6450;--focus:#fff;
-  --gold:#f2d9ae;--goldsoft:#d6b26a;--dis:#dbe9e2;--warnt:#ffd0c8;--not:#ffb4a6;--offc:#8fa79b;
+  --gold:#f2d9ae;--goldsoft:#d6b26a;--dis:#dbe9e2;--warnt:#ffd0c8;--not:#ffb4a6;
   --gtext:#c9ddd3;--tooltext:#dcebe3;--map:#15382b;--card:rgb(255 255 255 / .06);--cardt:#dbe9e2;--aiblue:#9fd8ff;
   /* the glass. --frost tints the ledger and the settings, --glass the boxes over the map (--glass-hi hovered, --glass-solid
      the tooltip); --bd tones what is behind before the tint; --rim lights the glass's top edge and --edge draws its outline;
@@ -32,7 +32,7 @@
 /* Dimma över fjärden: misty blue-grey glass (never white), slate ink instead of black, and the sea's teal for the accent */
 html[data-theme=light]{--pine:#e3e9eb;--pine2:#eef2f3;--line:#c9d3d7;--mut:#4a5a64;--red:#d63f2e;--ok:#279356;color-scheme:light;
   --text:#1f2d35;--strong:#142229;--hi:31 45 53;--panel:linear-gradient(#eef2f3,#e3e9eb);--scroll:#b4c2c8;--focus:#1f2d35;
-  --gold:#1b6170;--goldsoft:#715214;--dis:#3d4d56;--warnt:#8f2416;--not:#b03a2e;--offc:#97a6ae;
+  --gold:#1b6170;--goldsoft:#715214;--dis:#3d4d56;--warnt:#8f2416;--not:#b03a2e;
   --gtext:#3d4d56;--tooltext:#22313a;--map:#dde5e8;--card:rgb(255 255 255 / .55);--paper:#f6f8f8;--cardt:#3d4d56;--aiblue:#2a6d99;
   --frost:rgb(238 242 243 / .72);--glass:rgb(238 242 243 / .58);--glass-hi:rgb(246 249 250 / .74);--glass-solid:rgb(238 242 243 / .88);
   --bd:contrast(.45) brightness(1.7);
@@ -66,7 +66,7 @@ h1,h2,p{margin:0}
 .panel,.sheet{background:linear-gradient(160deg,rgb(255 255 255 / .06),transparent 45%),var(--frost);border:1px solid var(--edge);
   box-shadow:inset 0 1px 0 var(--rim),inset 0 -1px 0 rgb(255 255 255 / .04),var(--shade);
   -webkit-backdrop-filter:blur(var(--blur)) saturate(var(--sat)) var(--bd);backdrop-filter:blur(var(--blur)) saturate(var(--sat)) var(--bd)}
-.tool,.follow,.travel,.hint,.roadbox,.tip3,.showp span{border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);
+.tools,.follow,.travel,.hint,.roadbox,.tip3,.showp span{border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);
   -webkit-backdrop-filter:blur(var(--blur-o)) saturate(var(--sat)) var(--bd);backdrop-filter:blur(var(--blur-o)) saturate(var(--sat)) var(--bd)}
 
 /* ledger panel */
@@ -101,7 +101,12 @@ h1,h2,p{margin:0}
 .gs.end{width:36px;height:36px;border-color:var(--acc)}
 .gs.end svg{width:22px;height:22px}
 .ln{flex:1;height:2px;background:rgb(var(--hi) / .18);min-width:6px}
-.bank{background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim),0 4px 14px rgb(0 0 0 / .1);border-radius:18px;padding:14px 16px}
+.bank{position:sticky;top:0;z-index:2;background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim),0 4px 14px rgb(0 0 0 / .1);border-radius:18px;padding:14px 16px;transition:padding .18s ease,background .18s ease,box-shadow .18s ease}
+.panel.scrolled .bank{background:var(--glass-solid);box-shadow:inset 0 1px 0 var(--rim),0 10px 24px rgb(0 0 0 / .28);padding:10px 14px}
+.panel.scrolled .money{font-size:clamp(22px,2.2vw,26px)}
+.panel.scrolled .pills{margin-top:6px;gap:5px}
+.panel.scrolled .pill{padding:3px 9px 3px 6px;font-size:12px}
+.panel.scrolled .pill svg{width:15px;height:15px}
 .money{font:400 clamp(28px,3.2vw,38px)/1.05 "Alfa Slab One",Georgia,serif;color:var(--strong);white-space:nowrap;font-variant-numeric:tabular-nums}
 .rate{color:var(--gold);font-weight:600;margin-top:2px}
 .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -137,23 +142,16 @@ h1,h2,p{margin:0}
 .warn{margin-top:10px;font-size:14px;color:var(--warnt);background:rgba(255,90,69,.14);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:12px;padding:7px 10px}
 .warn[hidden]{display:none}
 
-/* clicker */
-.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.clickv{font-size:14px;color:var(--mut);margin-top:4px}
-.clickv b{color:var(--strong);font-weight:600}
-#bale{position:relative;width:118px;height:100px;flex:none;border:0;background:radial-gradient(circle at 50% 60%,rgba(228,180,92,.3),transparent 70%);border-radius:50%;padding:2px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#bale svg{width:100%;height:100%;display:block;transition:transform .12s}
-#bale:hover svg{transform:scale(1.05) rotate(-2deg)}
-#bale.hit svg{animation:squish .18s ease-out}
-@keyframes squish{40%{transform:scale(.88,.93)}}
-.pops{position:absolute;inset:0;pointer-events:none;overflow:visible}
-.pops span{position:absolute;top:30%;font-weight:700;font-size:17px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);animation:fly 1s ease-out forwards;white-space:nowrap}
-@keyframes fly{to{transform:translateY(-60px);opacity:0}}
-
 /* sections */
 .sec{margin-top:16px}
 .sec[hidden]{display:none}
 .sec h2{font:400 18px "Alfa Slab One",Georgia,serif;margin-bottom:8px}
+.sec.collapsed h2{margin-bottom:0}
+.sec.collapsed>:not(h2){display:none}
+.sech{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:2px 0;background:none;border:0;font:inherit;color:inherit;text-align:left}
+.sech .chev{width:16px;height:16px;color:var(--mut);flex:none;transition:transform .18s ease,color .15s ease}
+.sech:hover .chev{color:var(--strong)}
+.sec.collapsed .sech .chev{transform:rotate(-90deg)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 /* tinted glass: the theme's accent (the actions, the paper's buttons, the selected segment) or envelope manila (the council's
    envelope buttons) through a lit sheet, with a bright top edge, a darker lower lip and a soft shadow. Set on body, not :root,
@@ -223,11 +221,11 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .tip3[hidden]{display:none}
 .tip3 b{display:block;color:var(--strong);font-size:14px}
 .tip3 i{display:block;font-style:normal;color:var(--gold);margin-top:2px}
-.tools{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:2}
-.tool{width:40px;height:40px;border-radius:13px;background:var(--glass);color:var(--tooltext);display:grid;place-items:center;padding:0}
-.tool svg{width:22px;height:22px}
-#vset svg{width:19px;height:19px}
-.tool:hover{background:var(--glass-hi);color:var(--strong)}
+.tools{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:16px;background:var(--glass);z-index:2}
+.tool{position:relative;width:38px;height:38px;border:0;border-radius:12px;background:transparent;color:var(--tooltext);display:grid;place-items:center;padding:0;transition:background .12s ease,color .12s ease}
+.tool svg{width:21px;height:21px}
+#vset svg{width:18px;height:18px}
+.tool:hover{background:rgb(var(--hi) / .12);color:var(--strong)}
 .tool .cut{stroke:var(--pine)}
 #vday .moon,#vday.night .sun{display:none}
 #vday.night .moon{display:block}
@@ -319,7 +317,6 @@ body.gem{--pine:#1b2026;--pine2:#242b33;--line:#3a4550;--mut:#b3bfca;--env:#c9d3
 body.gem .head h1{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;font-weight:700;letter-spacing:.06em}
 body.gem .rate{color:var(--aiblue)}
 body.gem .money{font-size:clamp(22px,2.3vw,30px);white-space:normal}
-body.gem #bale{background:radial-gradient(circle at 50% 60%,rgba(159,216,255,.25),transparent 70%)}
 body.gem .bar i{background:var(--aiblue)}
 .proj.ai{border-color:#9fd8ff;background:#f2f7fb}
 .proj.ai:disabled{background:rgba(159,216,255,.08);border-color:rgba(159,216,255,.4);color:var(--dis)}
@@ -374,7 +371,8 @@ body.gem .bar i{background:var(--aiblue)}
 .tool{position:relative}
 .tool[hidden]{display:none}
 .paper.bladet{width:min(660px,100%)}
-.mastsub{text-align:center;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5a6a62;margin:-2px 0 4px}
+.bladet:not(.jail) .mast{margin-bottom:14px}
+.mastsub{text-align:center;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5a6a62;margin:-10px 0 14px}
 .kick{display:inline-block;background:#c8312a;color:#fff;font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:3px;margin-bottom:8px}
 .bladet .lead{font-size:17px;margin-bottom:12px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;border-top:1px solid var(--ink);padding-top:10px;margin-bottom:12px}
@@ -399,11 +397,6 @@ body.gem .bar i{background:var(--aiblue)}
 .bladet.gem1{background:#f1f3f5}
 .bladet.gem2{background:#e4e8ec;filter:grayscale(1)}
 @media (max-width:600px){.cols{grid-template-columns:1fr}}
-
-/* sound toggle */
-#vsound .cross,#vsound.off .waves{display:none}
-#vsound.off .cross{display:inline}
-#vsound.off{color:var(--offc)}
 
 /* the Borgåbladet ending: prison */
 .stamp.jailst{border-color:#2b2b2b;color:#2b2b2b;margin-left:10px}
@@ -525,11 +518,11 @@ body.gem .bar i{background:var(--aiblue)}
 /* without glass (the player asks for less transparency, or the browser has no backdrop-filter): solid surfaces. Last in the
    file, so it wins over every surface's own background above */
 @media(prefers-reduced-transparency:reduce){
-  .panel,.sheet,.tool,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.ov,.sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .panel,.sheet,.tools,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.ov,.sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
   .panel,.sheet{background:var(--panel)}
-  .tool,.follow,.travel,.hint,.roadbox,.showp span,.tool:hover,.travel:hover,.showp span:hover{background:var(--glass-solid)}
+  .tools,.follow,.travel,.hint,.roadbox,.showp span,.travel:hover,.showp span:hover{background:var(--glass-solid)}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .panel,.sheet{background:var(--panel)}
-  .tool,.follow,.travel,.hint,.roadbox,.showp span,.tool:hover,.travel:hover,.showp span:hover{background:var(--glass-solid)}
+  .tools,.follow,.travel,.hint,.roadbox,.showp span,.travel:hover,.showp span:hover{background:var(--glass-solid)}
 }

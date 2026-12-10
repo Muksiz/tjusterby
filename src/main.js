@@ -17,9 +17,9 @@ import {
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
   sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
 } from './game.js'
-import { ICONS, CLIP } from './icons.js'
+import { ICONS } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
-import { sfx, ambient, setSound, setVolume, bedLevels } from './sound.js'
+import { sfx, ambient, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
 
 const $ = s => document.querySelector(s)
@@ -34,11 +34,13 @@ const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = restore(newGame(), load())
-const prefs = Object.assign({ autoFollow: true, night: false, winter: false, sound: true, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
+const prefs = Object.assign({ autoFollow: true, night: false, winter: false, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
+prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 delete prefs.dev
+delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
 // the panel is hidden with the arrow by its title (#hidep) and brought back from the screen's left edge (#showp). The edge
 // works both ways: with the panel out, hovering it lights the edge (no tab: the arrow by the title is the panel's own button)
@@ -73,7 +75,6 @@ $('#showp').addEventListener('click', () => { const show = prefs.panel === false
 setPanel(prefs.panel !== false)
 // graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
 const quality = prefs.quality
-setSound(prefs.sound)
 const setVols = () => setVolume({ master: prefs.vol.master / 100, sfx: prefs.vol.sfx / 100, amb: prefs.vol.amb / 100, radio: prefs.vol.radio / 100 })
 setVols()
 
@@ -239,10 +240,6 @@ const DINNER = [
   'Greta låtsas inte känna dig, men äter upp sin hummer.',
 ]
 const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', grav: 'Box Schakt har fått sin första grävmaskin. Den stora bygget kan börja.', dumper: 'Första dumpern rullar ut från Box, med IFK:s dekal på dörren.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
-const BALE_SVG = $('#bale').innerHTML
-const CLIP_SVG = `<svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".45" stop-color="#9aa6b1"/><stop offset=".7" stop-color="#e3e9ee"/><stop offset="1" stop-color="#6d7882"/></linearGradient></defs>
-  <ellipse cx="60" cy="90" rx="44" ry="7" fill="rgba(0,0,0,.25)"/>
-  <path transform="translate(60 48) rotate(-62) scale(4.1) translate(0 -11.3)" d="${CLIP}" fill="none" stroke="url(#steel)" stroke-width="1.15" stroke-linecap="round"/></svg>`
 const NAMES = { traktor: 'Traktor', lastbil: 'Lastbil', grav: 'Grävmaskin', dumper: 'Dumper', buss: 'Buss', tag: 'Tåg', dc: 'Datacenter', flyg: 'Flygplan', sopbil: 'Sopbil' }
 
 // ---------- news ----------
@@ -290,9 +287,6 @@ function structure() {
   sig = s
   document.body.classList.toggle('gem', S.gemOn)
   $('#title').textContent = (S.gemOn ? aiName(S) : 'Tjusterby Tycoon') + (DEV ? ' · DEV' : '')
-  $('#bale').innerHTML = (S.gemOn ? CLIP_SVG : BALE_SVG.replace(/<span class="pops"[^]*$/, '')) + '<span class="pops" id="pops" aria-hidden="true"></span>'
-  $('#bale').setAttribute('aria-label', S.gemOn ? 'Böj ett gem' : 'Sälj en höbal')
-  $('#clickl').textContent = S.gemOn ? 'Böj ett gem' : 'Klicka på balen'
 
   // the fork
   $('#forksec').hidden = !forks.length
@@ -401,7 +395,6 @@ function update() {
   if (S.gemOn) {
     $('#money').textContent = gem(S.gem)
     $('#rate').textContent = `${num(gemRate(S))} gem per sekund`
-    $('#clickv').textContent = `+${gem(clickValue(S))} per klick`
     $('#inflp').hidden = true; $('#angp').hidden = true; $('#gemp').hidden = false
     $('#moodp').hidden = !councilOn(S); faces()
     $('#mood').textContent = S.done.g_by ? '0 ledamöter kvar' : 'tillfrågas inte'
@@ -454,7 +447,6 @@ function update() {
   const r = rate(S)
   $('#money').textContent = eurFloor(S.money)
   $('#rate').textContent = `${eur(r)} per sekund`
-  $('#clickv').textContent = `+${eur(clickValue(S))} per klick`
   const council = councilOn(S)
   $('#gemp').hidden = true; $('#angp').hidden = council; $('#moodp').hidden = !council
   $('#inflp').hidden = !(S.kuvert > 0 || visibleProjects(S).some(p => p.i) || S.route === 'googol')
@@ -770,33 +762,21 @@ async function boot() {
   } catch { /* private mode */ }
   setTool()
   // the controls hint goes away once the player has used the map
-  const hint = $('.hint'), hide = () => hint.classList.add('gone')
-  $('#mapbox canvas').addEventListener('pointerdown', hide, { once: true })
-  setTimeout(hide, 25000)
+  const hint = $('.hint'), hide = () => hint.classList.add('gone'), cvs = $('#mapbox canvas')
+  cvs.addEventListener('pointerdown', hide, { once: true })
+  cvs.addEventListener('wheel', hide, { once: true, passive: true })
+  setTimeout(hide, 15000)
 }
 
 // ---------- actions ----------
-function pop(text) {
-  if (reduce) return
-  const el = document.createElement('span')
-  el.textContent = text
-  el.style.left = `${25 + Math.random() * 50}%`
-  $('#pops').appendChild(el)
-  el.addEventListener('animationend', () => el.remove())
-}
 function hay() {
+  if (S.lost || S.jailed) return
   const v = click(S)
   sfx(S.gemOn ? 'clip' : 'bale')
   if (S.clicks === 1) news('Första höbalen såld. Kullbert på granngården höjer på ögonbrynen.')
   update()
   return S.gemOn ? `+${gem(v)}` : `+${eur(v)}`
 }
-$('#bale').addEventListener('click', () => {
-  if (S.lost || S.jailed) return
-  pop(hay())
-  const b = $('#bale')
-  b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit')
-})
 let forkTimer = 0
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-b]'), p = e.target.closest('[data-p]'), g = e.target.closest('[data-g]')
@@ -999,21 +979,32 @@ function afterChange() { update(); drawWorld(); save() }
 // ---------- map tools ----------
 function setTool() {
   $('#vday').classList.toggle('night', prefs.night)
-  $('#vday').title = prefs.night ? 'Natt (klicka för dag)' : 'Dag (klicka för natt)'
   $('#vday').setAttribute('aria-label', prefs.night ? 'Byt till dag' : 'Byt till natt')
   $('#vwinter').classList.toggle('winter', prefs.winter)
-  $('#vwinter').title = prefs.winter ? 'Vinter (klicka för sommar)' : 'Sommar (klicka för vinter)'
   $('#vwinter').setAttribute('aria-label', prefs.winter ? 'Byt till sommar' : 'Byt till vinter')
-  $('#vsound').classList.toggle('off', !prefs.sound)
-  $('#vsound').title = prefs.sound ? 'Ljud på (klicka för att stänga av)' : 'Ljud av (klicka för att slå på)'
-  $('#vsound').setAttribute('aria-label', prefs.sound ? 'Stäng av ljudet' : 'Slå på ljudet')
 }
-$('#vhome').addEventListener('click', () => world?.home())
 $('#travel').addEventListener('click', () => world?.travel('main'))
 $('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePrefs(); world?.setNight(prefs.night); setTool() })
 $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
-$('#vsound').addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); setSound(prefs.sound); setTool() })
 setTool()
+
+// ---------- ledger: sticky compact bank & collapsible sections ----------
+const panelEl = $('#panel')
+panelEl.addEventListener('scroll', () => {
+  const y = panelEl.scrollTop
+  if (y > 90) panelEl.classList.add('scrolled')
+  else if (y < 24) panelEl.classList.remove('scrolled')
+}, { passive: true })
+for (const btn of panelEl.querySelectorAll('.sec .sech')) {
+  const sec = btn.closest('.sec'), id = sec.id
+  const setFold = on => { sec.classList.toggle('collapsed', on); btn.setAttribute('aria-expanded', String(!on)) }
+  if (id && prefs.folded[id]) setFold(true)
+  btn.addEventListener('click', () => {
+    const next = !sec.classList.contains('collapsed')
+    setFold(next)
+    if (id) { if (next) prefs.folded[id] = true; else delete prefs.folded[id]; savePrefs() }
+  })
+}
 
 // ---------- the road tools (Vägbygge) ----------
 // Build, rebuild and bulldoze roads on the board on show (world/roadtool.js, on the road network of world/roadgraph.js),
@@ -1316,7 +1307,6 @@ function paperHTML(ed, i, n) {
   return `<div class="paper bladet${ed.gem ? ` gem${ed.gem}` : ''}" role="dialog" aria-modal="true" aria-labelledby="ph">
     <div class="mast">${ed.gem === 2 ? 'GEMbladet' : 'Borgåbladet'}</div>
     ${ed.gem ? `<div class="mastsub">${ed.gem === 2 ? 'Tidigare Borgåbladet · Tryckt på gem' : `Redigeras tillfälligt av ${ed.ai || 'GEM-1'}`}</div>` : ''}
-    <div class="dl"><span>Nr ${ed.no}</span><span>Tjusterby-upplagan</span><span>2,50 €</span></div>
     ${ed.extra ? '<div class="kick">Extranummer</div>' : ''}
     <h2 id="ph">${ed.head}</h2>
     <p class="lead">${ed.text}</p>
