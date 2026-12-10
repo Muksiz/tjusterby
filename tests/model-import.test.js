@@ -1,0 +1,122 @@
+// Tinkercad models turned into the game's own code (scripts/model-import.js): the OBJ read with its colours, each shape
+// sorted by colour (lights, paint, body), turned, sized and placed; the source it writes, which the asset editor can
+// read and edit part by part; and the raggare's yank made that way (src/assets/vehicles/yank.js, cruiser.js).
+import './canvas-stub.js'
+import { describe, test, expect } from 'bun:test'
+import { parseObj, placeShapes, roleOf, pieces, modelSource, shapesSource, ROLE_COLORS } from '../scripts/model-import.js'
+import { partInfo, editPart } from '../src/editor/source.js'
+
+// an OBJ as Tinkercad writes one: z up, in millimetres, each shape an object (o) and group (g) in one colour
+// (color_<n>), the lights grouped (two lamps one shape). A car 40 long, 16 wide, 12 high, its front at -x
+const quadBox = (x0, x1, y0, y1, z0, z1) => [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]
+const BOX_F = [[1, 3, 2], [1, 4, 3], [5, 6, 7], [5, 7, 8], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 4, 8], [3, 8, 7], [4, 1, 5], [4, 5, 8]]
+function tinkerObj(shapes) {
+  let out = ['mtllib obj.mtl'], n = 0, i = 0
+  for (const [color, boxes] of shapes) {
+    out.push(`o obj_${n}`, `g group_${n}_${color}`, `usemtl color_${color}`)
+    for (const b of boxes) { const v = quadBox(...b); out.push(...v.map(p => `v ${p.join(' ')}`)); out.push(...BOX_F.map(f => `f ${f.map(k => k + i).join(' ')}`)); i += 8 }
+    n++
+  }
+  return out.join('\n')
+}
+const CAR = tinkerObj([
+  [0x61676a, [[-20, 20, -8, 8, 1, 12]]], // the body (its paint, by --tint)
+  [0xffffff, [[-21, -20, -6, -4, 5, 7], [-21, -20, 4, 6, 5, 7]]], // two headlights, one shape, at -x
+  [0xff0000, [[20, 21, -6, -4, 5, 7], [20, 21, 4, 6, 5, 7]]], // two tail lights at +x
+  [0x1d1f21, [[-14, -10, -9, 9, 0, 4], [10, 14, -9, 9, 0, 4]]], // the wheels: black
+])
+const placed = () => placeShapes(parseObj(CAR), { length: 4.2, tint: 0x61676a })
+
+describe('model import', () => {
+  test('the OBJ is read a shape an object, its colour from the material name or the .mtl', () => {
+    const S = parseObj(CAR)
+    expect(S.map(s => s.name)).toEqual(['obj_0', 'obj_1', 'obj_2', 'obj_3'])
+    expect(S.map(s => s.color)).toEqual([0x61676a, 0xffffff, 0xff0000, 0x1d1f21])
+    expect(S[1].f.length).toBe(24)
+    // an .mtl's Kd wins, as 0..1 per channel
+    const own = parseObj('o a\nusemtl mine\nv 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3 4\n', 'newmtl mine\nKd 1 0.5 0\n')
+    expect(own[0].color).toBe(0xff8000)
+    // a polygon is a fan of triangles
+    expect(own[0].f).toEqual([[0, 1, 2], [0, 2, 3]])
+  })
+  test('a colour says what a shape is, a shade off still counts, and a tint colour is paint', () => {
+    expect(roleOf(0xffffff)).toBe('head'); expect(roleOf(0xf8f8f8)).toBe('head'); expect(roleOf(0xf0f0ee)).toBe('body')
+    expect(roleOf(0xff0000)).toBe('tail'); expect(roleOf(0xc8312a)).toBe('body')
+    expect(roleOf(ROLE_COLORS.blink)).toBe('blink'); expect(roleOf(0xffb02e)).toBe('body')
+    expect(roleOf(0xff00ff)).toBe('paint'); expect(roleOf(0x00ffff)).toBe('paint2')
+    expect(roleOf(0x61676a, 0x61676a)).toBe('paint'); expect(roleOf(0xf4f4f2, null, 0xf4f4f2)).toBe('paint2')
+  })
+  test('placed: z up to y up, its length, on the ground, centred, its headlights at the front (+x)', () => {
+    const P = placed(), all = P.flatMap(p => p.v.map(v => v.map((c, k) => c + p.at[k])))
+    const lo = k => Math.min(...all.map(v => v[k])), hi = k => Math.max(...all.map(v => v[k]))
+    expect(hi(0) - lo(0)).toBeCloseTo(4.2, 2)
+    expect(lo(1)).toBeCloseTo(0, 3)
+    expect(hi(1) - lo(1)).toBeCloseTo(12 * 4.2 / 42, 2)
+    expect((lo(0) + hi(0)) / 2).toBeCloseTo(0, 3)
+    expect((lo(2) + hi(2)) / 2).toBeCloseTo(0, 3)
+    const heads = P.filter(p => p.role === 'head'), tails = P.filter(p => p.role === 'tail')
+    // turned round: the white lamps were at -x in the file
+    for (const h of heads) expect(h.at[0]).toBeGreaterThan(2)
+    for (const t of tails) expect(t.at[0]).toBeLessThan(-2)
+  })
+  test('the lights a part a lamp (a group split into its pieces); the body and paint stay whole', () => {
+    const P = placed()
+    expect(P.filter(p => p.role === 'head').length).toBe(2)
+    expect(P.filter(p => p.role === 'tail').length).toBe(2)
+    expect(P.filter(p => p.role === 'paint').length).toBe(1)
+    // the two wheels are one body shape: not split
+    expect(P.filter(p => p.role === 'body').length).toBe(1)
+    expect(pieces({ name: 'x', v: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], f: [[0, 1, 2]] }).length).toBe(1)
+    // named by what they are: head1, head2, …
+    expect(P.map(p => p.name).sort()).toEqual(['body1', 'head1', 'head2', 'paint1', 'tail1', 'tail2'])
+  })
+  test('a model built sideways is turned to run along x', () => {
+    const side = tinkerObj([[0x61676a, [[-8, 8, -20, 20, 1, 12]]], [0xffffff, [[-6, -4, -21, -20, 5, 7]]], [0xff0000, [[-6, -4, 20, 21, 5, 7]]]])
+    const P = placeShapes(parseObj(side), { length: 4.2 }), xs = P.flatMap(p => p.v.map(v => v[0] + p.at[0]))
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(4.2, 2)
+    expect(P.find(p => p.role === 'head').at[0]).toBeGreaterThan(2)
+  })
+  test('the source it writes: a part(…) a shape, which the asset editor reads and moves part by part', () => {
+    const P = placed(), src = modelSource(P, { name: 'toy' })
+    expect(shapesSource(P, { name: 'toy' })).toContain('head1: { v: [')
+    expect(src).toContain('export const paint = merge([')
+    expect(src).toContain('export const front = merge([')
+    expect(src).toContain('export const paint2 = null')
+    // the first headlight's call: where it is, as the editor finds it from a stack trace
+    const lines = src.split('\n'), line = lines.findIndex(l => l.includes('S.head1')) + 1, col = lines[line - 1].indexOf('part(') + 1
+    const info = partInfo(src, line, col, 'src/assets/vehicles/toy.js')
+    expect(info.color).toBe(0xffffff)
+    expect(info.values.x).toBeGreaterThan(2)
+    const moved = editPart(src, line, col, { move: [0, .1, 0] })
+    expect(partInfo(moved, line, col).values.y).toBeCloseTo(info.values.y + .1, 3)
+    // the paint is drawn white, to be tinted
+    const pl = lines.findIndex(l => l.includes('S.paint1')) + 1
+    expect(partInfo(src, pl, lines[pl - 1].indexOf('part(') + 1).color).toBe(0xffffff)
+  })
+})
+
+describe('the raggare yank, from Tinkercad (yank.js)', () => {
+  test('its lamps at the front and back, its length, no roof of its own colour', async () => {
+    const { cruiserBody, cruiserRoof, cruiserRest, cruiserLamps, AMBER_AT, cruiserAmber, CRUISER_BEAM } = await import('../src/assets/vehicles/cruiser.js')
+    const b = g => (g.computeBoundingBox(), g.boundingBox)
+    expect(b(cruiserRest).max.x - b(cruiserRest).min.x).toBeCloseTo(5.4, 1)
+    expect(b(cruiserRest).min.y).toBeCloseTo(0, 2)
+    expect(b(cruiserLamps.front).min.x).toBeGreaterThan(2.4)
+    expect(b(cruiserLamps.rear).max.x).toBeLessThan(-2.4)
+    expect(cruiserRoof).toBeNull()
+    expect(cruiserBody.attributes.color.getX(0)).toBe(1)
+    // the flashers at its four corners, and the beam from the front of its headlights
+    expect(AMBER_AT.length).toBe(4)
+    for (const [x, , z] of AMBER_AT) { expect(Math.abs(x)).toBeGreaterThan(2.3); expect(Math.abs(z)).toBeGreaterThan(.5) }
+    expect(cruiserAmber.attributes.position.count).toBe(4 * 36)
+    expect(CRUISER_BEAM.front).toBeCloseTo(b(cruiserLamps.front).max.x, 3)
+  })
+  test('at a meetup: painted per car, its lamps lit and beams on', async () => {
+    const { raggCar } = await import('../src/assets/vehicles/raggare.js')
+    const { rng } = await import('../src/world/geo.js')
+    const r = rng(3), cars = Array.from({ length: 8 }, () => raggCar('yank', r))
+    const paintOf = o => o.children.find(c => c.isMesh && c.material.color && c.material.color.getHex() !== 0xffffff)?.material.color.getHex()
+    expect(new Set(cars.map(paintOf)).size).toBeGreaterThan(2)
+    expect(cars[0].userData.beam.length).toBe(1)
+  })
+})

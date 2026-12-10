@@ -226,16 +226,16 @@ Three layers, with data flowing one way:
    `world/terrain.js` builds the ground, its painted texture and the water from the land's data in `land.js`. The
    `tests/assets*.test.js` build every asset on its own; the ones that paint a canvas texture do so under `bun test`
    with `tests/canvas-stub.js`.
-   Vehicles can also come from files drawn in a modelling tool, in `src/assets/vehicles/` (its README has the rules):
-   `vehicles/files.js` loads every `<kind>.glb` (or `<kind>.obj` with its `.mtl`, `parseObj`: Tinkercad's glTF export
-   loses the colours) with its `<kind>.json` settings (`import.meta.glob`, bundled by Vite) before `index.js` builds the
-   vehicles (`loadVehicleFiles`), and `vehicles/fromFile.js` turns a file into a vehicle (`geosOf`, then `assemble`):
-   turned (an OBJ z up; its long side along x and its headlights to the front), scaled to its `length` and stood on the
-   ground, the lights found by colour (`LIGHT_COLORS`: white headlights with their beam, red tail lights, orange
-   indicators), parts in magenta and cyan (`PAINT_COLORS`, or the colours a file's `tint` names) its paint, tinted per
-   car, and the rest merged into one body in its own colours. A kind without a file is built from the code; so far the
-   raggare's yank looks for one: `raggCar` and the night cruise (`cruiser()`: its paint, roof,
-   rest, lamps and the flashers' corners, instanced) draw `raggare_yank` from its file. `tests/vehicle-files.test.js`.
+   A vehicle can also be drawn in Tinkercad and imported into code (`scripts/model-import.js`, the rules in
+   `src/assets/vehicles/README.md`): its OBJ export is read with its colours, each shape sorted by colour (white
+   headlights, red tail lights, orange indicators, magenta or a `--tint` colour the paint, cyan the second paint,
+   the rest body; the lights split a lamp a part), turned (z up; its long side along x; the headlights to the front),
+   scaled to `--length` and stood on the ground, and written as `src/assets/vehicles/<name>.js`, a `part(shape(…))`
+   a shape in lists `paint`, `paint2`, `rest`, `front`, `rear`, `blink`, with the shapes' triangles in
+   `<name>.shapes.js` (`shape.js` makes them geometries). So the asset editor edits an imported model like any other.
+   The raggare's yank is the first (`yank.js`, used by `cruiser.js`: the meetups' `raggCar` and the night cruise,
+   which takes its flashers' corners and beam from it, `AMBER_AT`, `CRUISER_BEAM`, and has no roof of its own colour
+   when `cruiserRoof` is null). Its Tinkercad export is in `scripts/models/yank/`. `tests/model-import.test.js`.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types), and its ✕
    (`#fstop`) or Escape lets go. While following, a drag (left button or one finger) orbits round the vehicle instead of

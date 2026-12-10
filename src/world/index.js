@@ -13,7 +13,6 @@ import { buildFishing } from './fishing.js'
 import { FISH_SPOT } from './fishspot.js'
 import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
-import { loadVehicleFiles } from '../assets/vehicles/files.js'
 import { buildVehicles } from './vehicles.js'
 import { debugView } from './debugview.js'
 import { DAY_T, NIGHT_T, TIME_MODES, stepTod, SEASONS, winterAt } from './daytime.js'
@@ -138,8 +137,6 @@ export async function createWorld(container, hooks, opts = {}) {
     onVilleCrash: pos => hooks.onVilleCrash?.(pos),
     onMeet: place => hooks.onMeet?.(place),
   }
-  // (the vehicles drawn in a modelling tool, src/assets/vehicles/: read before any vehicle is built)
-  await loadVehicleFiles()
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
   // debug mode (src/debug.js): the roads, routes and held-up marks (debugview.js), and a stand-in for a background car
   // being followed (it has no model of its own to follow: userData.car is the car, moved to it each frame)

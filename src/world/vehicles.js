@@ -19,8 +19,7 @@ import { amberGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, bea
 import { locoGeo, midGeo } from '../assets/vehicles/train.js'
 import { freightLocoGeo, tankGeo } from '../assets/vehicles/freight.js'
 import { carGeo, carLamps } from '../assets/vehicles/car.js'
-import { CRUISER_PAINT } from '../assets/vehicles/cruiser.js'
-import { cruiser } from '../assets/vehicles/fromFile.js'
+import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, cruiserAmber, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 
@@ -2067,23 +2066,21 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.castShadow = shadow; m.visible = false
       root.add(m); cr.meshes.push(m); return m
     }
-    // (the cruiser from its file if there is one, cruiser(): its paint and roof tinted per car; a model without paint
-    // keeps its own colours)
-    const C = cruiser(); cr.amberAt = C.amberAt
-    const body = C.paint && inst(C.paint, MAT.vcShiny, N, true), roof = C.roof && inst(C.roof, MAT.vcShiny, N, true)
+    // (a roof in its own paint only if the model has one: cruiserRoof)
+    const body = inst(cruiserBody, MAT.vcShiny, N, true), roof = cruiserRoof && inst(cruiserRoof, MAT.vcShiny, N, true)
     const c = new THREE.Color()
     for (let i = 0; i < N; i++) {
       const [b, r] = CRUISER_PAINT[(i * 7) % CRUISER_PAINT.length]
-      body?.setColorAt(i, c.set(b)); roof?.setColorAt(i, c.set(C.paint ? r : b))
+      body.setColorAt(i, c.set(b)); roof?.setColorAt(i, c.set(r))
     }
-    cr.parts = [body, roof, C.rest && inst(C.rest, MAT.vcShiny, N, true), inst(C.lamps.front, MAT.lamp, N), inst(C.lamps.rear, MAT.red, N),
+    cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N), inst(cruiserLamps.rear, MAT.red, N),
       // the flashers: every other car on the other beat
-      inst(C.amber, cr.amber[0], Math.ceil(N / 2)), inst(C.amber, cr.amber[1], Math.floor(N / 2))]
-    cr.beam = inst(beamPair(C.beam.front, C.beam.z), beamMat(TONE.old.beam), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
+      inst(cruiserAmber, cr.amber[0], Math.ceil(N / 2)), inst(cruiserAmber, cr.amber[1], Math.floor(N / 2))]
+    cr.beam = inst(beamPair(CRUISER_BEAM.front, CRUISER_BEAM.z), beamMat(TONE.old.beam), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
     // the glow: four sprites a car, additive, in two sets that blink in turn
     const tex = amberGlow()
     cr.glow = [0, 1].map(k => {
-      const n = (k ? Math.floor(N / 2) : Math.ceil(N / 2)) * cr.amberAt.length
+      const n = (k ? Math.floor(N / 2) : Math.ceil(N / 2)) * AMBER_AT.length
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
       const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, size: 5.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }))
       pts.frustumCulled = false; pts.visible = false; pts.userData.noSnow = true; root.add(pts); cr.meshes.push(pts)
@@ -2117,9 +2114,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         for (const m of [body, roof, rest, lf, lr, beam]) m?.setMatrixAt(i, o.matrix)
         const k = i % 2, j = i >> 1
         ;(k ? a1 : a0).setMatrixAt(j, o.matrix)
-        cr.amberAt.forEach(([x, y, z], q) => {
-          if (onGap) gp[k].setXYZ(j * cr.amberAt.length + q, 0, -999, 0)
-          else { _v.set(x, y, z).applyMatrix4(o.matrix); gp[k].setXYZ(j * cr.amberAt.length + q, _v.x, _v.y, _v.z) }
+        AMBER_AT.forEach(([x, y, z], q) => {
+          if (onGap) gp[k].setXYZ(j * AMBER_AT.length + q, 0, -999, 0)
+          else { _v.set(x, y, z).applyMatrix4(o.matrix); gp[k].setXYZ(j * AMBER_AT.length + q, _v.x, _v.y, _v.z) }
         })
       })
       for (const m of cr.parts) if (m) m.instanceMatrix.needsUpdate = true

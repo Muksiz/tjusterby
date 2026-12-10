@@ -4,7 +4,6 @@ import { part, merge, box, MAT, mesh } from '../../world/kit.js'
 import { GLASS, CHROME, wheels, lamps } from './parts.js'
 import { addBeams } from './lights.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps } from './cruiser.js'
-import { fileGeos, assemble } from './fromFile.js'
 
 // The raggare's old cars (their meetups at Kungsporten: the background traffic's ragg cars): an eighties wedge-nosed
 // hatchback, a boxy seventies saloon, a low coupe with a spoiler, and a fifties American (the cruise's). Each model is
@@ -44,11 +43,8 @@ const RAGG = {
 RAGG.yank = { paint: cruiserBody, roof: cruiserRoof, rest: cruiserRest, pairs: CRUISER_PAINT, lamps: cruiserLamps, len: 5.4 }
 // one of the raggare's cars, kind k, in its own paint (r: a seeded random)
 function raggCar(k, r) {
-  const M = RAGG[k], [c1, c2] = M.pairs ? r.pick(M.pairs) : [r.pick(M.colors), null]
-  // (the yank from its file, if there is one: raggare_yank)
-  const G = k === 'yank' && fileGeos('raggare_yank')
-  if (G) return assemble(G, [c1, c2], true)
-  const g = new THREE.Group(), tint = c => { const m = MAT.vcShiny.clone(); m.color.set(c); return m }
+  const M = RAGG[k], g = new THREE.Group(), tint = c => { const m = MAT.vcShiny.clone(); m.color.set(c); return m }
+  const [c1, c2] = M.pairs ? r.pick(M.pairs) : [r.pick(M.colors), null]
   g.add(mesh(M.paint, tint(c1)), mesh(M.rest, MAT.vcShiny), new THREE.Mesh(M.lamps.front, MAT.lamp), new THREE.Mesh(M.lamps.rear, MAT.red))
   if (M.roof) g.add(mesh(M.roof, tint(c2)))
   const bb = (M.lamps.front.computeBoundingBox(), M.lamps.front.boundingBox) // (its lamps: where the strips start)
