@@ -489,7 +489,8 @@ index.js gives `jamLog` the vehicles held up (`vehicles.debugList`: id, why, the
 up), and the drive-throughs and stall breaks as they happen (`vehicles.debugEvents`, from `givesUp` and `stallStep`). The log
 keeps each junction's vehicle-seconds held, its peak and its reasons, jam events (held `JAM_AFTER` s or more, and when they
 end), and a sample every `SAMPLE_EVERY` s. The readout shows the worst junctions so far; "Spara logg" first asks what the player saw
-(the `#dbgdlg` dialog: text required), then saves it all as JSON (`world.debugLog(meta, details)`, `exportLog`: a `readme`
+(the `#dbgdlg` dialog: text required), then shows it all as JSON to copy (`#dbgcopy`: the clipboard, else the text
+selected for the person to copy; an app's web view, such as the preview's, may allow no downloads) or download (`#dbgdl`) (`world.debugLog(meta, details)`, `exportLog`: a `readme`
 with instructions for whoever reads it, then `details`: that text, the vehicle followed and the camera, then the ids,
 routes, vehicles, hotspots, events and samples), "Nollställ" starts it again. An agent can do the same from Playwright on the dev server:
 `window.__world.debugLog()`. Keep `LOG_README` in step with what the file holds.

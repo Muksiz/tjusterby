@@ -1098,26 +1098,47 @@ $('#dbgfold').addEventListener('click', () => { foldDebug(!prefs.debugFold); sav
 // the traffic log (src/debuglog.js): saved as a JSON file with instructions for whoever reads it, and the game's state
 // (first asking the person what they saw: their own words go at the top of the file, details)
 const dbgDlg = $('#dbgdlg')
+// (two steps: what they saw, then the log itself to copy, or to download where the page may: an app's web view may not)
+let dbgLog = null
+const dbgStep = out => { $('#dbgform').hidden = out; $('#dbgout').hidden = !out; if (!out) { dbgLog = null; $('#dbgjson').value = ''; $('#dbgcopied').textContent = '' } }
 $('#dbgsave').addEventListener('click', () => {
   if (!world?.debugLog) return
   const sel = world.debugStats?.(HELD)?.sel
   $('#dbgfollowed').textContent = sel ? `Du följer ${sel.name}${sel.id ? ` (${sel.id})` : ''}: det kommer med i loggen.` : ''
+  dbgStep(false)
   dbgDlg.showModal()
   $('#dbgdetails').focus()
 })
-for (const b of ['#dbgcancel', '#dbgcancelx']) $(b).addEventListener('click', () => dbgDlg.close())
+for (const b of ['#dbgcancel', '#dbgcancelx', '#dbgdone']) $(b).addEventListener('click', () => dbgDlg.close())
+dbgDlg.addEventListener('close', () => dbgStep(false))
 $('#dbgform').addEventListener('submit', e => {
+  e.preventDefault()
   const text = $('#dbgdetails').value.trim()
-  if (!text) { e.preventDefault(); return }
+  if (!text) return
   const data = world?.debugLog?.({ game: { own: S.own, route: S.route ?? null, gem: S.gemOn ? S.stage : null, ang: Math.round(S.ang) } }, text)
   if (!data) return
+  dbgLog = data
+  $('#dbgjson').value = JSON.stringify(data)
+  $('#dbgdetails').value = ''
+  dbgStep(true)
+  $('#dbgcopy').focus()
+})
+$('#dbgcopy').addEventListener('click', async () => {
+  const ta = $('#dbgjson'), say = t => { $('#dbgcopied').textContent = t }
+  try { await navigator.clipboard.writeText(ta.value); say('Kopierad. Klistra in den i chatten.'); return } catch { /* no clipboard here: select it instead */ }
+  ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length)
+  let ok = false
+  try { ok = document.execCommand('copy') } catch { ok = false }
+  say(ok ? 'Kopierad. Klistra in den i chatten.' : 'Kunde inte kopiera. Texten är markerad: håll fingret på den och välj Kopiera.')
+})
+$('#dbgdl').addEventListener('click', () => {
+  if (!dbgLog) return
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(dbgLog, null, 1)], { type: 'application/json' }))
   a.download = `tjusterby-trafiklogg-${stamp}.json`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-  $('#dbgdetails').value = ''
 })
 $('#dbgclear').addEventListener('click', () => { world?.debugLogClear?.(); drawDebug() })
 // ---------- settings ----------

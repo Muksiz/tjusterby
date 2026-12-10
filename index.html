@@ -134,6 +134,12 @@
     <p class="snote" id="dbgfollowed"></p>
     <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgcancel">Avbryt</button><button class="sbtn" type="submit" id="dbgok">Spara</button></div>
   </form>
+  <div class="dbgdet" id="dbgout" hidden>
+    <p>Loggen är klar. Kopiera den och klistra in den i chatten med den som felsöker, eller ladda ner den som fil.</p>
+    <textarea id="dbgjson" rows="6" readonly aria-label="Trafikloggen som text"></textarea>
+    <p class="snote" id="dbgcopied" role="status"></p>
+    <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgdone">Klar</button><button class="sbtn plain" type="button" id="dbgdl">Ladda ner</button><button class="sbtn" type="button" id="dbgcopy">Kopiera</button></div>
+  </div>
 </dialog>
 <dialog class="sheet" id="settings" aria-labelledby="seth">
   <form method="dialog">
