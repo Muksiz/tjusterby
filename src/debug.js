@@ -34,6 +34,7 @@ export const REASONS = {
   merge: ['Väntar på lucka på E18', 'yield'],
   ahead: ['I kö bakom ett fordon', 'queue'],
   path: ['Något står i vägen', 'queue'],
+  box: ['Ingen plats efter korsningen', 'queue'],
   busout: ['Väntar på lucka från hållplatsen', 'yield'],
   queue: ['Väntar på sin tur', 'queue'],
   tipq: ['I kö till tippen', 'queue'],

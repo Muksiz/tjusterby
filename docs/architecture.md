@@ -429,6 +429,11 @@ Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pair
 post at each way in at its stop line (`light.stop`: where the cars stop, traffic.js `BOX`; the post just ahead of a
 waiting car's front), and a two-phase cycle (the through road, then the other). The cars stop at red
 in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).
+The cycle itself is `signal.js` (no three.js; tests/signal.test.js): each light keeps its own clock (`light.sig`), and the
+all-red before a green is held while anyone is still in the junction box (`boxBusy` in vehicles.js, up to `HOLD_MAX`), so
+something that came in late is never crossing when the other way gets green. Nobody goes in on green without room past
+the box either: a fleet vehicle checks its path beyond the box for its own length (`roomPast`, reason `box`), and a car
+the same stretch for stopped cars and for trucks and buses (`j:box`).
 Nothing drives through anything: the player's vehicles on the road are `movers` each frame, the cars stop behind them as
 behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
 slow (eased, `easeF`: quick to brake, gentle to pull away; a shuttle's path without a cost of its own is slower round bends,

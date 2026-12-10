@@ -77,6 +77,7 @@ tjusterby/
 │       ├── fishing.js              # Sommar- och vinterfiske öster om Sköldvik
 │       ├── fishspot.js             # Placering av båtar, fiskare och pimpelhål
 │       ├── lights.js / beam.js     # Trafikljus och fordonens strålkastarkäglor
+│       ├── signal.js               # Trafikljusens cykel (allrött väntar tills korsningen är tom)
 │       ├── badges.js               # Klubbmärken och dekaler ritade på canvas
 │       ├── watcher.js              # Nattlig observation i skogen runt Hindhår
 │       ├── sighting.js             # Slump- och platslogik för nattobservationen
