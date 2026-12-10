@@ -24,9 +24,9 @@ const busBlink = [-1, 1].map(sd => merge([...BLINK_AT.map(([x, y]) => part(box(.
 export const buss = () => {
   const g = vehicle(busGeo, lamps(5.25, -5.25, .95, .95)); addBeams(g, 5.25, .95, .95)
   addDetail(g, busDetail)
-  // the side marker lamps, along the bottom edge of each side: two ahead of the front wheels, three between the wheels
+  // the side marker lamps, along the bottom edge of each side: one ahead of the front wheels, three between the wheels
   // and two behind the back ones (they blink with its indicators: vehicles.js)
-  sideMarkers(g, [[g, [4.85, 4.3, 1.5, .1, -1.3, -4.25, -4.85].map(x => [x, .58]), 1.31]])
+  sideMarkers(g, [[g, [4.6, 1.5, .1, -1.3, -4.25, -4.85].map(x => [x, .58]), 1.31]])
   const _blinkSprite = blinkSprite()
   const sides = [-1, 1].map((sd, k) => {
     const m = new THREE.Mesh(busBlink[k], BLINK_OFF), glow = BLINK_AT.map(([x, y]) => { const q = new THREE.Sprite(_blinkSprite); q.position.set(x * 1.02, y, sd * 1.15); q.scale.setScalar(2.4); q.visible = false; return q })
