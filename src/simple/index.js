@@ -24,6 +24,14 @@ import { SITES, DC_SPOTS, TJ, oldAt } from '../world/land.js'
 import { RAIL, KREPPELBY, AIR } from '../data.js'
 import { sampleCurve } from '../world/geo.js'
 import { fromOld } from './frame.js'
+import { viewWindow, easeCover, sameCover } from '../world/view.js'
+import { stepTod, TIME_MODES, SEASONS, winterAt, DAY_T, NIGHT_T } from '../world/daytime.js'
+import { buildWinter, snowifyScene, snowSpot } from '../world/winter.js'
+import { buildListener } from '../world/listen.js'
+import { NIGHT_MATS } from '../world/kit.js'
+import { windowMats } from '../assets/buildings/house.js'
+import { buildSky } from './sky.js'
+import { homeView, followNext } from './camera.js'
 
 // where each project is built, for its beacon (as src/world/index.js api.project has it; read when asked, once the
 // places are laid)
@@ -96,7 +104,7 @@ export async function createWorld(container, hooks, opts = {}) {
   sun.shadow.bias = -.0004
   sun.shadow.normalBias = .4
   scene.add(sun, sun.target)
-  const SUN_DIR = new THREE.Vector3(.45, .78, .44).normalize()
+  const sunDir = new THREE.Vector3(.45, .78, .44).normalize()
 
   progress('Läser kartan…')
   const base = import.meta.env.BASE_URL + 'map/simple-' + board + '/'
@@ -173,6 +181,8 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   const forest = createForest(scene, { yAt: L.height, low: quality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: L.roadD, water, houses: hg, rect: S }) })
 
+  let VW = 1, VH = 1, pxScale = 1, cover = { ...opts.cover }, coverTo = { ...opts.cover }, free = { x: 0, y: 0, w: 1, h: 1 }
+
   // ---------- the camera ----------
   const view = (x, z, dist = 260, phi = .9, theta = 0) => ({ target: [x, groundAt(x, z), z], dist, phi, theta })
   function setView(v) {
@@ -180,20 +190,77 @@ export async function createWorld(container, hooks, opts = {}) {
     camera.position.setFromSpherical(new THREE.Spherical(v.dist, v.phi, v.theta)).add(controls.target)
     controls.update()
   }
-  let fly = null
+  let fly = null, follow = null, cine = null
   function flyTo(v, dur = 1.8) {
     if (reduce) { setView(v); return }
+    follow = null
     const sph = new THREE.Spherical().setFromVector3(new THREE.Vector3().subVectors(camera.position, controls.target))
     let dTheta = v.theta - sph.theta
     while (dTheta > Math.PI) dTheta -= Math.PI * 2
     while (dTheta < -Math.PI) dTheta += Math.PI * 2
     fly = { t: 0, dur, from: { target: controls.target.clone(), dist: sph.radius, phi: sph.phi, theta: sph.theta }, to: { target: new THREE.Vector3(...v.target), dist: v.dist, phi: v.phi, theta: sph.theta + dTheta } }
   }
-  controls.addEventListener('start', () => { fly = null })
+  // grabbing the map stops a flight; a followed vehicle stays followed, and a drag turns the view round it instead
+  controls.addEventListener('start', () => { if (fly?.then && !follow) hooks.onFollow?.(null); fly = null })
+  const PAN = { left: controls.mouseButtons.LEFT, one: controls.touches.ONE }
+  function orbitFollow(on) {
+    controls.mouseButtons.LEFT = on ? THREE.MOUSE.ROTATE : PAN.left
+    controls.touches.ONE = on ? THREE.TOUCH.ROTATE : PAN.one
+  }
+  // ---------- following ----------
+  // what can be followed: the vehicles, as their pieces of the port add them (each an Object3D with userData.kind);
+  // the follow chip's arrows go through their kinds in camera.js FOLLOW_ORDER
+  const followable = []
+  let autoFollow = opts.autoFollow !== false
+  function startFollow(o) { follow = o; fly = null; hooks.onFollow?.(o.userData.kind, o) }
+  const _fp = new THREE.Vector3()
+  function followTo(o, dist = 80) {
+    if (!o?.parent || cine) return
+    const sph = new THREE.Spherical().setFromVector3(_fp.subVectors(camera.position, controls.target))
+    o.getWorldPosition(_fp)
+    if (reduce) { setView(view(_fp.x, _fp.z, dist, .9, sph.theta)); startFollow(o); return }
+    flyTo(view(_fp.x, _fp.z, dist, .9, sph.theta), 1.6)
+    // (the chip changes at once, while the camera is on its way)
+    if (fly) { fly.then = o; hooks.onFollow?.(o.userData.kind, o) }
+  }
+  // an event: follow o, or (autoFollow off) fly to where it is
+  function eventAt(o, dist = 90) {
+    if (!o) return
+    if (autoFollow) followTo(o, dist)
+    else if (!reduce) flyTo(view(o.position.x, o.position.z, dist, .9, .3), 2)
+  }
+  function followCycle(dir) {
+    const objs = followable.filter(o => o.visible !== false && o.parent)
+    const cur = follow ?? fly?.then
+    const key = o => o.userData.kind === 'dumper' ? (o.userData.jokerit ? 'dumper-jok' : 'dumper-ifk') : o.userData.kind
+    const o = followNext(objs.map(o => ({ o, kind: key(o), d: o.getWorldPosition(_fp).distanceToSquared(controls.target) })), cur ? key(cur) : null, dir)
+    if (o) followTo(o, clamp(camera.position.distanceTo(controls.target), 60, 170))
+  }
   // (the camera starts over Tjusterby)
   const tj = places.labels.find(l => l[0] === 'Tjusterby') ?? [0, (S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2]
-  const home = () => view(tj[1], tj[2], 320, .95, .2)
+  const home = () => { const v = homeView(tj[1], tj[2], free); return view(v.x, v.z, v.dist, v.phi, v.theta) }
   setView(home())
+
+  // ---------- day, night and the seasons ----------
+  // tod: .34 is midday, .85 midnight (world/daytime.js); timeMode: day, night or the cycle, the player's choice
+  let timeMode = TIME_MODES.includes(opts.time) ? opts.time : opts.night ? 'night' : 'cycle'
+  let tod = timeMode === 'night' ? NIGHT_T : DAY_T, night = 0, winterK = 0
+  let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
+  const sky = buildSky(scene, renderer, { hemi, sun, bg, quality })
+  const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
+  // (no boats yet, issue #146; Snäckviken's own winter is the old board's)
+  const winter = buildWinter(scene, { water: terrain.water, boats: [], quality, reduce, spot: false })
+  snowSpot(false)
+  winter.set(winterAt(seasonMode, yearT), true)
+  snowifyScene(scene)
+  // ---------- what the camera hears (world/listen.js) ----------
+  const listen = (() => {
+    // (the forest as points, from the ground picture: listen.js counts trees a cell; the trees themselves are planted
+    // only round the camera)
+    const trees = []
+    for (let z = S.z0; z < S.z1; z += 6) for (let x = S.x0; x < S.x1; x += 6) if (kindAt(x, z) === ALPHA.forest) trees.push({ x, z })
+    return buildListener({ sdf: (x, z) => natural(x, z) < 0 ? -1 : 1, farm, e18Line: L.e18Line }, trees)
+  })()
 
   // ---------- the game's state on the map (main.js worldState) ----------
   const shown = {}, state = { dc: 0 }
@@ -222,43 +289,117 @@ export async function createWorld(container, hooks, opts = {}) {
     if (G.hq && !state.hq && G.animate) look(KREPPELBY[0], KREPPELBY[1], 200)
     state.hq = !!G.hq
   }
-  // a click: a golden bale is taken (the rest of the map's clicks come with the camera and panel, issue #140)
+  // ---------- picking ----------
+  // what the pointer is over: the golden bale, a vehicle that can be followed, or one of the game's buildings; a tip
+  // names it (main.js hooks.tip), a click takes the bale, follows the vehicle or flies to the building
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
-  let down = null
+  // (the buildings named by what they are, for the tips: main.js tip)
+  for (const t of sites.towers) t.userData.kind = 'krep'
+  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt']]) if (obj) obj.userData.kind = kind
+  const pickables = () => [sites.golden, ...followable, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup].filter(o => o && o.visible !== false)
+  function pick(x, y) {
+    const r = el.getBoundingClientRect()
+    ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
+    ray.setFromCamera(ndc, camera)
+    // (the raycaster also hits hidden meshes, an unbuilt stage: the nearest one that is shown)
+    const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true }
+    const hit = ray.intersectObjects(pickables(), true).find(h => shown(h.object))
+    if (!hit) return null
+    let o = hit.object
+    while (o && !o.userData.kind && o !== sites.golden) o = o.parent
+    if (!o) return null
+    return { kind: o === sites.golden ? 'golden' : o.userData.kind, obj: o, point: hit.point }
+  }
+  // where a clicked place is: the middle of its shown meshes (some are groups at the origin with their parts on the map)
+  const focusBox = new THREE.Box3(), partBox = new THREE.Box3()
+  function focusOf(o) {
+    focusBox.makeEmpty()
+    o.updateWorldMatrix(true, true)
+    o.traverseVisible(m => {
+      if (!m.isMesh) return
+      if (m.isInstancedMesh) { if (!m.count) return; m.computeBoundingBox(); partBox.copy(m.boundingBox) }
+      else { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); partBox.copy(m.geometry.boundingBox) }
+      focusBox.union(partBox.applyMatrix4(m.matrixWorld))
+    })
+    return focusBox.isEmpty() ? o.getWorldPosition(new THREE.Vector3()) : focusBox.getCenter(new THREE.Vector3())
+  }
+  let down = null, mouse = null, hoverAcc = 0
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
+  el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
+  el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
-    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0 || !sites.golden) return
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
+    const h = pick(e.clientX, e.clientY)
+    if (!h) return
+    if (h.kind === 'golden') {
+      const pos = sites.takeGolden(), text = hooks.onGolden?.()
+      if (pos && text) overlay.pop(pos, text, 'big gold')
+    } else if (followable.includes(h.obj)) startFollow(h.obj)
+    else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, 150, .85, 0), 2.4) }
+  })
+  // a double click on the ground flies in to it
+  el.addEventListener('dblclick', e => {
     const r = el.getBoundingClientRect()
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
     ray.setFromCamera(ndc, camera)
-    if (!ray.intersectObject(sites.golden, true).length) return
-    const pos = sites.takeGolden(), text = hooks.onGolden?.()
-    if (pos && text) overlay.pop(pos, text, 'big gold')
+    const hit = ray.intersectObjects(terrain.group?.children ?? [])[0]
+    if (hit) { const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)); flyTo({ target: hit.point.toArray(), dist: Math.max(70, sph.radius * .45), phi: sph.phi, theta: sph.theta }, 1.2) }
   })
+  function updateHover() {
+    if (!mouse) return
+    const h = pick(mouse.x, mouse.y)
+    el.style.cursor = h ? 'pointer' : ''
+    overlay.tip(h ? hooks.tip?.(h.kind, h) || null : null, mouse.x, mouse.y)
+  }
 
+  // ---------- size ----------
+  // the map fills the window and the panel floats over it: cover is how many px of the canvas the UI covers on each
+  // side (main.js setCover), and the camera frames the part left free (world/view.js), easing to coverTo as it slides
+  function frameView() {
+    const v = viewWindow(VW, VH, cover)
+    free = v.free
+    camera.aspect = v.aspect
+    camera.setViewOffset(...v.view)
+    pxScale = v.height * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360))
+    emit.setScale(pxScale)
+  }
   function resize() {
-    const w = container.clientWidth || 1, h = container.clientHeight || 1
-    renderer.setSize(w, h, false)
-    camera.aspect = w / h
-    camera.updateProjectionMatrix()
+    VW = Math.max(1, container.clientWidth); VH = Math.max(1, container.clientHeight)
+    renderer.setSize(VW, VH, false)
+    frameView()
   }
   new ResizeObserver(resize).observe(container)
   resize()
 
   // ---------- every frame ----------
-  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0
+  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0, snowAcc = 0
   const off = new THREE.Vector3()
   function frame(now) {
     requestAnimationFrame(frame)
     const dt = Math.min(.1, (now - last) / 1000)
     last = now
+    if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
+    tod = stepTod(tod, timeMode, dt, { reduce }).tod
+    if (seasonMode === 'cycle') yearT += dt
+    { const w = winterAt(seasonMode, yearT); if (w !== winter.on) winter.set(w) }
+    // a scripted camera (cinematic) overrides flights and following
+    orbitFollow(!!(follow || fly?.then))
+    if (cine) { fly = follow = null; setView(cine(dt)) }
     if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
+      if (fly.then) fly.then.getWorldPosition(fly.to.target)
       const k = easeInOut(fly.t), a = fly.from, b = fly.to
       controls.target.lerpVectors(a.target, b.target, k)
       const dist = Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * k)
       camera.position.setFromSpherical(new THREE.Spherical(dist, a.phi + (b.phi - a.phi) * k, a.theta + (b.theta - a.theta) * k)).add(controls.target)
-      if (fly.t >= 1) fly = null
+      if (fly.t >= 1) { const o = fly.then; fly = null; if (o?.parent && o.visible !== false) startFollow(o) }
+    } else if (follow) {
+      if (!follow.parent || follow.visible === false) { follow = null; hooks.onFollow?.(null) }
+      else {
+        follow.getWorldPosition(_fp)
+        const d = _fp.sub(controls.target).multiplyScalar(Math.min(1, dt * 4))
+        controls.target.add(d); camera.position.add(d)
+      }
     }
     controls.update()
     // the point looked at rides on the ground
@@ -269,15 +410,23 @@ export async function createWorld(container, hooks, opts = {}) {
     camera.updateProjectionMatrix()
     scene.fog.near = dist * 2.5 + 900; scene.fog.far = dist * 7 + 7000
     const s = clamp(dist * .9, 60, 900), sc = sun.shadow.camera
+    const lights = sky.apply(tod, { winter: winterK, at: controls.target, eye: camera.position, lit })
+    night = lights.night
+    sunDir.set(...lights.dir)
     if (Math.abs(sc.right - s) > s * .15 || sun.target.position.distanceTo(controls.target) > s * .25) {
       sc.left = -s; sc.right = s; sc.top = s; sc.bottom = -s; sc.near = 10; sc.far = 3000
       sc.updateProjectionMatrix()
       sun.target.position.copy(controls.target)
-      sun.position.copy(controls.target).addScaledVector(SUN_DIR, 1200)
     }
+    sun.position.copy(sun.target.position).addScaledVector(sunDir, 1200)
+    emit.setLight(sky.tint)
+    winterK = winter.update(dt, camera, dist, pxScale, night)
+    // (trees and houses planted since: the snow reaches their materials)
+    if ((snowAcc += dt) > 1.5) { snowAcc = 0; snowifyScene(scene) }
     clock += dt
+    if ((hoverAcc += dt) > .08) { hoverAcc = 0; updateHover() }
     emit.update(dt, reduce)
-    sites.update(clock, dt, 0, reduce, 0)
+    sites.update(clock, dt, night, reduce, winterK)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist)
     overlay.update(camera, container.clientWidth, container.clientHeight, dt)
@@ -287,13 +436,12 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   requestAnimationFrame(frame)
 
-  const THEMES = { green: 0xa9c4d6, light: 0xd8dbcf, oled: 0x000000 }
   const noop = () => {}
   const api = {
     fps: 0,
     meta, N, L,
     get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, THREE } : null,
+    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, pick, THREE } : null,
     setView,
     home: () => flyTo(home()),
     flyTo: async (x, z, dist, phi, theta) => flyTo(view(x, z, dist, phi, theta)),
@@ -302,9 +450,29 @@ export async function createWorld(container, hooks, opts = {}) {
     travel: async () => {},
     get where() { return 'main' },
     get roadEditor() { return null },
-    get night() { return 0 },
-    hear: () => ({ near: 0, sea: 0, forest: 0, field: 0, road: 0, dc: 0, pan: { sea: 0, forest: 0, field: 0, road: 0, dc: 0 }, night: 0, winter: 0 }),
-    setTheme(name) { bg.set(THEMES[name] ?? THEMES.green) },
+    get night() { return night },
+    // what the camera hears (world/listen.js), with the eased night and winter so the sound crossfades with the light
+    hear(dc) {
+      const r = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), l = Math.hypot(r.x, r.z) || 1, p = camera.position
+      const out = listen(controls.target.x, controls.target.z, p.distanceTo(controls.target), r.x / l, r.z / l, [p.x, p.y, p.z], dc)
+      out.night = night; out.winter = winterK
+      return out
+    },
+    setTheme(name) { sky.setTheme(name) },
+    // the panel's cover (main.js): now skips the slide
+    setCover(c, now = false) { coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
+    // day, night or the cycle (daytime.js TIME_MODES); summer, winter or the cycle (SEASONS)
+    setTime(mode) { if (TIME_MODES.includes(mode)) timeMode = mode },
+    setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; winter.set(winterAt(mode, yearT)) },
+    setTimeOfDay(v) { tod = v },
+    // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
+    cinematic(fn) { cine = fn },
+    // the follow chip's arrows: the next (dir 1) or previous (-1) kind of vehicle
+    followCycle,
+    setAutoFollow(on) { autoFollow = !!on },
+    stopFollow() { follow = null; if (fly) fly.then = null },
+    // (for the vehicles' pieces of the port: what can be followed, and an event to go and look at)
+    followable, eventAt,
     setQuality(q) { renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : 1)); resize() },
     screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r = el.getBoundingClientRect(); return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height } },
     label: (...a) => overlay.label(...a),
@@ -330,6 +498,7 @@ export async function createWorld(container, hooks, opts = {}) {
     endGem: async () => {},
   }
   api.setTheme(opts.theme)
+  setView(home())
   if (import.meta.env.DEV) window.__world = api
   return new Proxy(api, { get: (t, k) => k in t ? t[k] : typeof k === 'string' && k !== 'then' ? noop : undefined })
 }

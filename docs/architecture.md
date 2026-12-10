@@ -683,7 +683,18 @@ board stays the game's map.
   tractors). `index.js` then builds `world/sites.js` and `world/particles.js` as the board does, with stand-ins for
   what this map does not have yet (the railway: the old line moved over, for the stations to stand by; no trains or
   trucks), and its `sync` shows what the game has bought, with the board's beacons, events (party, Laxfest, Benkku,
-  the envelope, the dinner) and the golden bale. The camera's visits and the panel come with #140.
+  the envelope, the dinner) and the golden bale.
+- The camera, the panel and the clock (issue #140). The panel floats over the map as on the board: `setCover` and
+  `world/view.js` frame the camera in the part of the window it leaves free; `camera.js` `homeView` is home over
+  Tjusterby (closer in a narrow window). Day and night run on `world/daytime.js`'s clock; `sky.js` (`sunAt`: the
+  sun's direction, the night and the dusk by the time of day; `buildSky`: the light, the sky's colour by theme, the
+  moon and the stars) lights the map, and the windows and lamps (`house.js` `windowMats`, `kit.js` `NIGHT_MATS`) glow
+  at night. Winter is `world/winter.js` as on the board (snow on what faces up, ice on the water; Snäckviken's own
+  winter stays the board's), its patch laid on the trees and houses as they are planted. `hear` is `world/listen.js`
+  over this board, its forest from the ground picture. Hover tips and clicks on the game's buildings, a double click
+  to fly in, and following: `followable` is the list the vehicles' pieces will add to, `camera.js` `followNext` the
+  follow chip's order, `eventAt` an event to follow or fly to.
+- `tests/simplecamera.test.js` covers home, the follow chip's order and the sun through the day.
 - `tests/simplegame.test.js` covers the old board's projection, fitting a place, placing every place on a made-up
   map, `useGamePlaces`, the fields, and that every place written for the main board is on it.
 - `tests/simplemap.test.js` covers the frame, the sheets, the road builder on made-up ways, the ground under roads,
