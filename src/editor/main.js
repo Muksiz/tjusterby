@@ -14,7 +14,10 @@ const { TransformControls } = await import('three/addons/controls/TransformContr
 const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js')
 const { MODELS } = await import('../assets/vehicles/models.js')
 const { carGeo } = await import('../assets/vehicles/car.js')
-const { mesh } = await import('../world/kit.js')
+const { mesh, MAT } = await import('../world/kit.js')
+const { raggCar } = await import('../assets/vehicles/raggare.js')
+const { cruiserBody, cruiserRest, cruiserLamps, cruiserAmber } = await import('../assets/vehicles/cruiser.js')
+const { rng } = await import('../world/geo.js')
 const { fmt } = await import('./source.js')
 
 // the models to edit: a name and how to build one (the builders' arguments where they take any)
@@ -25,6 +28,13 @@ const LIST = [
   ['Car', () => { const g = new THREE.Group(); g.add(mesh(carGeo)); return g }],
   ['Train: locomotive', () => MODELS.tagCar(true, true)], ['Train: carriage', () => MODELS.tagCar(false)],
   ['Freight: locomotive', () => MODELS.freight(true)], ['Freight: tank wagon', () => MODELS.freight(false)],
+  // the raggare's yank (yank.js, from Tinkercad): at their meetups, and on the night cruise with its amber flashers
+  ['Raggare: yank', () => raggCar('yank', rng(3))],
+  ['Raggare: Volvo', () => raggCar('volvo', rng(3))],
+  ['Raggare: Golf', () => raggCar('golf', rng(3))],
+  ['Raggare: Lada', () => raggCar('lada', rng(3))],
+  ['Raggare: Corolla', () => raggCar('corolla', rng(3))],
+  ['Night cruise: yank', () => { const g = new THREE.Group(), red = MAT.vcShiny.clone(); red.color.set(0xc8312a); g.add(mesh(cruiserBody, red), mesh(cruiserRest), mesh(cruiserLamps.front), mesh(cruiserLamps.rear)); const amber = MAT.vc.clone(); amber.color.set(0xffa020); g.add(mesh(cruiserAmber, amber)); return g // the rear flashers are the tail lights }],
 ]
 const KEEP = 'tjusterby-asset-editor'
 const kept = JSON.parse(sessionStorage.getItem(KEEP) || '{}')

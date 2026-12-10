@@ -132,7 +132,7 @@ Three layers, with data flowing one way:
      Politik button sends him there with a briefcase (`sendVille`, `villeCost`); he is away `VILLE_TRIP` s (`S.villeT`) and back
      home (`villeStep`) brings `villeGain` influence (`VILLE_INFL` times the envelopes' multipliers) for only `SUSP_VILLE`
      suspicion, or with `VILLE_LOST` chance nothing (`VILLE_LOST_NEWS` in main.js); flag `ville` in the paper. On the map his
-     black taxi (`vehicles.ville`, kind 'ville', followable) drives `infra.routes.ville.out` from Tjusterby by r0 and r2 onto
+     silver taxi (a Tinkercad model, `ville206.js`; `vehicles.ville`, kind 'ville', followable) drives `infra.routes.ville.out` from Tjusterby by r0 and r2 onto
      the E18 at Kullo (ramp4) and off the board to the west, and back by ramp2 at the end of the trip (`G.ville`: seconds left).
      He is driven, not posed: on the clock where the road is clear, held up behind what is in his way, catching up after
      (`VILLE_CATCH`), and reckless: he flashes and overtakes at once, cars and trucks alike (`passStep`). Something coming close
@@ -226,6 +226,18 @@ Three layers, with data flowing one way:
    `world/terrain.js` builds the ground, its painted texture and the water from the land's data in `land.js`. The
    `tests/assets*.test.js` build every asset on its own; the ones that paint a canvas texture do so under `bun test`
    with `tests/canvas-stub.js`.
+   A vehicle can also be drawn in Tinkercad and imported into code (`scripts/model-import.js`, the rules in
+   `src/assets/vehicles/README.md`): its OBJ export is read with its colours, each shape sorted by colour (white
+   headlights, red tail lights, orange indicators, magenta or a `--tint` colour the paint, cyan the second paint,
+   the rest body; the lights split a lamp a part), turned (z up; its long side along x; the headlights to the front),
+   scaled to `--length` and stood on the ground, and written as `src/assets/vehicles/<name>.js`, a `part(shape(…))`
+   a shape in lists `paint`, `paint2`, `rest`, `front`, `rear`, `blink`, with the shapes' triangles in
+   `<name>.shapes.js` (`shape.js` makes them geometries). So the asset editor edits an imported model like any other.
+   The raggare's yank was the first (`yank.js`, used by `cruiser.js`: the meetups' `raggCar` and the night cruise,
+   which takes its flashers and beam from it (amber flashers in front, the model's orange `blink` parts or two lamps of its
+   own until it has them; behind, the outer red tail light a side flashes, as on an old American car (`cruiserTail`); glows at `AMBER_AT` and `TAIL_AT`;
+   `CRUISER_BEAM`), and has no roof of its own colour
+   when `cruiserRoof` is null). Its Tinkercad export is in `scripts/models/yank/`. `tests/model-import.test.js`.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types), and its ✕
    (`#fstop`) or Escape lets go. While following, a drag (left button or one finger) orbits round the vehicle instead of
@@ -381,7 +393,8 @@ units in from the east end, so a car has room to swing over from r14's end, and 
 straight in off the road), Snigel's pumps (`SNIGEL_PUMPS`: in on the shop side to one of the two pump lanes nearest the shop, out round the front of the canopy, no reversing; the front, left of the canopy, is the tankers') and Hax Bil & Plåt
 (`HAX_GARAGE`, at the end of r12: a garage the cars drive into for repairs, `haxGarage` in sites.js)). Now and then the
 raggare meet at Kungsporten or Snigel (`meetStep`, every `MEET_EVERY` s, `MEETS`; at Snigel `SNIGEL_MEET`, bays along its lot's west edge): five old cars (`RAGG_KINDS`, models `raggCar`: an eighties
-hatchback, a boxy saloon, a coupe and a fifties American; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
+hatchback (`golf.js`) and estate (`volvo.js`, with daytime running lights: `MAT.drl`), a seventies Soviet saloon
+(`lada.js`), a Japanese saloon (`corolla.js`, with fog lights: `MAT.fog`) and a fifties American, all from Tinkercad; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
 their instances) come in from the nearest edges by the shortest way (`TR.toLot`: a tour with a goal, `goalCost` over
 `distFrom`), cruising slowly, park side by side in the front row's meet bays (`KUNGS_MEET`, `KUNGS_LOT.meet`) and leave the
 nearest way; Kungsporten queues meanwhile (`hooks.onMeet(place)`, once the first has parked: the news, `MEET_NEWS[place]` in main.js). The stores are Korvkungen,
@@ -429,7 +442,10 @@ trucks, the low-loader) and the buses carry small amber side marker lamps (`side
 Where a route turns is worked out from its shape (`turnsOf` in world/blinker.js, no three.js, tests/blinker.test.js: the
 heading swinging by more than `MIN` within `WIN` units; round a roundabout only the right indicator on the way out), and
 `P.blink` where a route says (the rubbish trucks' loops); a dump truck's hazards blink them all, and the low-loader's
-follow the truck towing it; a bus's blink with its own indicators. Turning loops (`L.loops`, `turnLoop` in
+follow the truck towing it; a bus's blink with its own indicators. The bus is a Tinkercad model (`bus10.js`, in its own
+livery): `bus.js` sorts its orange lamps into indicators (at its ends) and side markers (along its sides, `markerSides`),
+and draws only the number on its route displays (`#FBFBFB`, `BUS_SIGN`; `userData.route(text)`, dim orange, dark
+until a route sets one). Turning loops (`L.loops`, `turnLoop` in
 sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbish trucks at Valkom.
 Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
 post at each way in at its stop line (`light.stop`: where the cars stop, traffic.js `BOX`; the post just ahead of a

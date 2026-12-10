@@ -1,35 +1,70 @@
-// The bus, with its indicators.
+// The bus, with its indicators and side markers: drawn in Tinkercad (bus10.js) in its own livery, always the same.
 import * as THREE from 'three'
-import { part, merge, box } from '../../world/kit.js'
-import { GLASS, wheels, lamps, vehicle } from './parts.js'
-import { addBeams, BLINK_OFF, BLINK_ON, blinkSprite, sideMarkers } from './lights.js'
-import { hubs, mirrors, addDetail, detailGeo } from './detail.js'
+import { vehicle } from './parts.js'
+import { addBeams, BLINK_OFF, BLINK_ON, blinkSprite, markerSides, noPick } from './lights.js'
+import { splitTris } from './shape.js'
+import { rest, front, rear, blink, sign } from './bus10.js'
 
-// the close-up detail (detail.js): mirrors out ahead of the front, and the wheels' hubs
-const busDetail = detailGeo([...mirrors(5.05, 3.1, 1.3), ...hubs([3.4, -3.2], 1.2, .55, .5)])
+// its orange lamps (blink) sorted by where they are, so they follow them when they are moved in the asset editor: at the
+// ends (the outer 15 % of its length) the indicators, along the sides the side markers; left (-z) or right (+z)
+rest.computeBoundingBox()
+const END = rest.boundingBox.max.x * .85
+const LAMP = splitTris(blink, (x, y, z) => (Math.abs(x) > END ? 'ind' : 'mark') + (z < 0 ? 'L' : 'R'))
+// the indicators' glows: at the middle of each indicator (left, right)
+const GLOW_AT = ['L', 'R'].map(sd => {
+  const p = LAMP['ind' + sd].attributes.position, at = []
+  for (const end of [1, -1]) {
+    const b = new THREE.Box3(), v = new THREE.Vector3()
+    for (let i = 0; i < p.count; i++) if (Math.sign(p.getX(i)) === end) b.expandByPoint(v.fromBufferAttribute(p, i))
+    if (!b.isEmpty()) at.push(b.getCenter(new THREE.Vector3()))
+  }
+  return at
+})
+// the route number displays, front and back (sign, #FBFBFB in Tinkercad): the box itself is not drawn (see-through),
+// only its number, dimly lit orange, on its outer face. userData.route(text) sets it ('' or null: dark)
+export const BUS_SIGN = sign
+const DISPLAYS = sign ? Object.entries(splitTris(sign, x => x > 0 ? 'front' : 'rear')).map(([k, geo]) => {
+  geo.computeBoundingBox()
+  const b = geo.boundingBox, out = k === 'front' ? 1 : -1
+  return { out, w: b.max.z - b.min.z, h: b.max.y - b.min.y, at: new THREE.Vector3(out > 0 ? b.max.x + .005 : b.min.x - .005, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2) }
+}) : []
+// a route number drawn in orange on a clear canvas the shape of its display (w by h), cached
+const ROUTE_TEX = new Map()
+function routeTex(text, w, h) {
+  const key = `${text}|${w.toFixed(2)}|${h.toFixed(2)}`
+  if (ROUTE_TEX.has(key)) return ROUTE_TEX.get(key)
+  const H = 64, W = Math.max(64, Math.round(H * w / h)), cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const g = cv.getContext('2d')
+  let px = H * .8
+  g.font = `bold ${px}px monospace`
+  const tw = g.measureText(text).width
+  if (tw > W * .9) { px *= W * .9 / tw; g.font = `bold ${px}px monospace` }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgb(255,140,30)'
+  g.fillText(text, W / 2, H / 2 + px * .05)
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace
+  ROUTE_TEX.set(key, t)
+  return t
+}
+front.computeBoundingBox()
+const fb = front.boundingBox
 
-const busGeo = merge([
-  part(box(10.4, 2.6, 2.6), 0x2f6fb3, { y: .55 }),
-  part(box(10.42, 1.1, 2.62), GLASS, { y: 1.9 }),
-  part(box(10.4, .35, 2.6), 0xf4f4f2, { y: 3.1 }),
-  part(box(.12, 1.7, 2.3), GLASS, { x: 5.2, y: 1.4 }),
-  part(box(.12, .4, 1.6), 0xffb02e, { x: 5.22, y: 2.85 }),
-  part(box(6, .25, 1.8), 0xd9dcde, { x: -1, y: 3.4 }),
-  ...wheels([3.4, -3.2], 1.2, .55, .5),
-])
-// the bus's indicators: a lamp at each corner and a repeater on each side (model +z is the right), and a glow at the
-// corners; userData.blink(side, t): -1 left, 1 right, 0 off
-const BLINK_AT = [[5.23, 1.45], [-5.23, 1.45]]
-const busBlink = [-1, 1].map(sd => merge([...BLINK_AT.map(([x, y]) => part(box(.14, .32, .42), 0xffffff, { x, y, z: sd * 1.08 })), part(box(.5, .18, .06), 0xffffff, { x: 3.2, y: .2, z: sd * 1.32 })]))
+// userData.blink(side, t): -1 left, 1 right, 0 off; userData.markers(side, t): the side markers (lit, blinking with them);
+// userData.route(text): the number on its displays
 export const buss = () => {
-  const g = vehicle(busGeo, lamps(5.25, -5.25, .95, .95)); addBeams(g, 5.25, .95, .95)
-  addDetail(g, busDetail)
-  // the side marker lamps, along the bottom edge of each side: one ahead of the front wheels, three between the wheels
-  // and two behind the back ones (they blink with its indicators: vehicles.js)
-  sideMarkers(g, [[g, [4.6, 1.5, .1, -1.3, -4.25, -4.85].map(x => [x, .58]), 1.31]])
+  const g = vehicle(rest, { front, rear })
+  addBeams(g, fb.max.x - .1, fb.max.z - .3, (fb.min.y + fb.max.y) / 2)
+  const shown = DISPLAYS.map(d => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h).rotateY(d.out * Math.PI / 2),
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0xb0b0b0 }))
+    m.position.copy(d.at); m.visible = false; m.raycast = noPick; Object.assign(m.userData, { noSnow: true, display: true }); g.add(m)
+    return { m, d }
+  })
+  g.userData.route = text => { for (const { m, d } of shown) { m.visible = !!text; if (text) m.material.map = routeTex(String(text), d.w, d.h), m.material.needsUpdate = true } }
+  markerSides(g, ['L', 'R'].map(sd => { const m = new THREE.Mesh(LAMP['mark' + sd]); g.add(m); return [m] }))
   const _blinkSprite = blinkSprite()
-  const sides = [-1, 1].map((sd, k) => {
-    const m = new THREE.Mesh(busBlink[k], BLINK_OFF), glow = BLINK_AT.map(([x, y]) => { const q = new THREE.Sprite(_blinkSprite); q.position.set(x * 1.02, y, sd * 1.15); q.scale.setScalar(2.4); q.visible = false; return q })
+  const sides = ['L', 'R'].map((sd, k) => {
+    const m = new THREE.Mesh(LAMP['ind' + sd], BLINK_OFF)
+    const glow = GLOW_AT[k].map(at => { const q = new THREE.Sprite(_blinkSprite); q.position.copy(at).multiplyScalar(1.01); q.scale.setScalar(1.8); q.visible = false; q.raycast = noPick; return q })
     g.add(m, ...glow)
     return { m, glow }
   })
@@ -39,4 +74,3 @@ export const buss = () => {
   }
   return g
 }
-
