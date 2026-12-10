@@ -46,7 +46,7 @@ const hoseGeo = merge([part(cyl(.1, .1, 2.3, 8), 0x1d1f21, { x: -1.5, y: 1.4, z:
 hoseGeo.translate(-KINGPIN, 0, 0)
 export const lastbil = i => {
   const G = truckGeos[i % truckGeos.length], g = vehicle(G.cab)
-  g.add(new THREE.Mesh(truckLamps.front, MAT.lamp)) // (the tail lights are on the trailer)
+  g.add(new THREE.Mesh(truckLamps.front, MAT.ledLamp)) // (the tail lights are on the trailer)
   addBeams(g, 5.15, .8, .8)
   const trailer = new THREE.Group(); trailer.position.x = KINGPIN
   const hose = mesh(hoseGeo, MAT.vc)

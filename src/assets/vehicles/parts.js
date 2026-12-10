@@ -12,11 +12,12 @@ function lamps(front, rear, z, y) {
     rear: merge([part(box(.2, .4, .5), 0xffffff, { x: rear, y, z }), part(box(.2, .4, .5), 0xffffff, { x: rear, y, z: -z })]),
   }
 }
-function vehicle(body, l) {
+// (old: the warm lamps of an old vehicle, else modern white ones; see TONE)
+function vehicle(body, l, old = false) {
   const g = new THREE.Group()
   g.add(mesh(body, MAT.vcShiny))
   if (l) {
-    const f = new THREE.Mesh(l.front, MAT.lamp), r = new THREE.Mesh(l.rear, MAT.red)
+    const f = new THREE.Mesh(l.front, old ? MAT.lamp : MAT.ledLamp), r = new THREE.Mesh(l.rear, MAT.red)
     g.add(f, r)
   }
   g.rotation.order = 'YZX'

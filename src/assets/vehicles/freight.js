@@ -16,6 +16,6 @@ const tankGeo = merge([
   part(cyl(.5, .5, .5, 8), 0x2a2f33, { y: 3.9 }),
   part(box(2.4, .7, 2.6), 0x333333, { x: 4.4, y: .1 }), part(box(2.4, .7, 2.6), 0x333333, { x: -4.4, y: .1 }),
 ])
-export const freight = loco => { const g = vehicle(loco ? freightLocoGeo : tankGeo, loco ? lamps(6.35, -6.35, 1, 1.1) : null); if (loco) addBeams(g, 6.35, 1, 1.1); return g }
+export const freight = loco => { const g = vehicle(loco ? freightLocoGeo : tankGeo, loco ? lamps(6.35, -6.35, 1, 1.1) : null, true); if (loco) addBeams(g, 6.35, 1, 1.1, true); return g }
 
 export { freightLocoGeo, tankGeo }
