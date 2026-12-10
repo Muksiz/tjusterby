@@ -549,6 +549,20 @@ model's, and the background cars draw their front lamps in instanced meshes, one
 dims to parking lights (`c.pk`, `parkFade`, `PARK`): its beam goes out (the instanced beam's tint, or `headlights`'s
 `park`) and its lamps switch to `MAT.lampPark`/`MAT.ledLampPark`, lit at `PARK.glass` of their full night glow.
 
+## The asset editor
+
+`editor.html` (on the dev server only: `bun run dev`, then `/editor.html`; the build leaves it out) edits the vehicle
+models where they are written. Every model is `part(geometry, colour, { x, y, z, rx, ry, rz, sx, sy, sz })` calls merged
+into a geometry (world/kit.js). The editor sets `globalThis.__ASSET_TRACE` before the models load: then `part` keeps
+where it was called from (`userData.src`, `file:line:col` from the stack) and `merge` which vertices came from which call
+(`userData.parts`; the game never sets it). The page (src/editor/main.js) draws a model with the game's own builder
+(`MODELS`), picks a part by the face clicked, outlines every piece that call makes (one in a loop or a shared helper
+makes several), and sends an edit (move, size, colour) to the dev server (`/__asset/edit`, the `asset-editor` plugin in
+vite.config.js), which rewrites that call in the file (src/editor/source.js `editPart`: numbers added to or multiplied,
+missing keys added, a worked-out value wrapped, `(sd * 1.325) + .2`; a colour or placing not written out there is
+refused, not guessed). Vite reloads the page with the change, and the model, part and camera are kept. Only files
+under src/ are written. tests/assetedit.test.js covers the rewriting.
+
 ## The realistic-scale map (being built, issue #89)
 
 A new map at 1 unit = 1 metre is being built beside the board, from real map data. Until it has everything the board has, the board stays the game's map.

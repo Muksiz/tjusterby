@@ -20,7 +20,7 @@ Eller:
 
 ```sh
 bun install          # Dependencies
-bun run dev          # Development server
+bun run dev          # Development server (asset editor: /editor.html)
 bun run build        # Vite build
 bun test             # Run all tests
 ```
@@ -56,6 +56,7 @@ tjusterby/
 │   │   ├── people/                 # Invånare, demonstranter och fiskare
 │   │   ├── lovisa/                 # Landmärken i Lovisa
 │   │   └── tabletop/               # Tärningar, spelpengar, reservhus och kompass
+│   ├── editor/                     # Modellredigeraren (editor.html, bara på utvecklingsservern)
 │   └── world/                      # 3D-dioramat i Three.js
 │       ├── index.js                # Renderer, ljus, kamera, interaktion och kartbyten
 │       ├── lovisa.js               # Lovisa-kartan: stad, hamn, kärnkraftverk och upplopp

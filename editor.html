@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tjusterby asset editor</title>
+  <!-- The asset editor: a developer tool on the dev server (bun run dev, then /editor.html), not part of the game or its
+       build. src/editor/ and docs/architecture.md say how it works -->
+  <style>
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;font:13px/1.4 system-ui,sans-serif;color:#e8eee9;background:#1b2420}
+    body{display:grid;grid-template-columns:190px 1fr 290px;height:100vh}
+    aside{background:#121a16;padding:12px;overflow:auto}
+    h1{font-size:14px;margin:0 0 10px}h2{font-size:12px;margin:14px 0 6px;color:#9fb5a8;text-transform:uppercase;letter-spacing:.05em}
+    #models button{display:block;width:100%;text-align:left;margin:2px 0;padding:6px 8px;border:0;border-radius:6px;background:#1e2a24;color:inherit;cursor:pointer}
+    #models button.on{background:#3d7a55}
+    #view{position:relative;overflow:hidden}
+    #view canvas{display:block}
+    #hint{position:absolute;left:10px;bottom:8px;color:#9fb5a8;font-size:12px;pointer-events:none}
+    code,.mono{font:12px ui-monospace,Menlo,Consolas,monospace}
+    #src{word-break:break-all;background:#0c1210;padding:6px;border-radius:6px;display:block;white-space:pre-wrap}
+    .row{display:grid;grid-template-columns:22px 1fr 1fr;gap:4px;align-items:center;margin:3px 0}
+    .row button,#sel button{padding:5px;border:0;border-radius:6px;background:#2c3b33;color:inherit;cursor:pointer}
+    .row button:hover{background:#3d5246}
+    input[type=number]{width:70px;background:#0c1210;color:inherit;border:1px solid #2c3b33;border-radius:4px;padding:3px}
+    #msg{min-height:1.4em;color:#ffcf6e}#msg.ok{color:#8fe3a8}
+    .dim{color:#9fb5a8}
+  </style>
+</head>
+<body>
+  <aside>
+    <h1>Asset editor</h1>
+    <div id="models"></div>
+  </aside>
+  <div id="view"><div id="hint">Click a part to pick it · drag to turn · wheel to zoom · right-drag to pan</div></div>
+  <aside id="side">
+    <h2>Model</h2>
+    <div id="dims" class="mono dim"></div>
+    <div id="none" class="dim">Pick a part on the model.</div>
+    <div id="sel" hidden>
+      <h2>Part</h2>
+      <code id="src"></code>
+      <p id="shared" class="dim"></p>
+      <h2>Move</h2>
+      <label class="dim">Step <input id="step" type="number" value="0.1" step="0.05" min="0.01"></label>
+      <div class="row"><b>x</b><button data-move="0,-1">− back</button><button data-move="0,1">+ forward</button></div>
+      <div class="row"><b>y</b><button data-move="1,-1">− down</button><button data-move="1,1">+ up</button></div>
+      <div class="row"><b>z</b><button data-move="2,-1">− left</button><button data-move="2,1">+ right</button></div>
+      <h2>Size</h2>
+      <div class="row"><b>x</b><button data-scale="0,-1">− shorter</button><button data-scale="0,1">+ longer</button></div>
+      <div class="row"><b>y</b><button data-scale="1,-1">− lower</button><button data-scale="1,1">+ taller</button></div>
+      <div class="row"><b>z</b><button data-scale="2,-1">− narrower</button><button data-scale="2,1">+ wider</button></div>
+      <h2>Colour</h2>
+      <input id="color" type="color"> <span id="colorNote" class="dim"></span>
+    </div>
+    <p id="msg"></p>
+  </aside>
+  <script type="module" src="./src/editor/main.js"></script>
+</body>
+</html>
