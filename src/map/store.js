@@ -15,8 +15,23 @@ export async function heightBytes(fetchFile, file) {
   return out.buffer
 }
 
+// Where a host takes only so many files (the preview), the tiles can be packed: meta.packs, { pack file: [tile files] },
+// each pack a JSON object of tile file -> the tile's JSON. A tile is then read from its pack, fetched the first time one of
+// its tiles is asked for.
+export function packed(fetchFile, packs) {
+  const where = new Map(), got = new Map()
+  for (const [file, names] of Object.entries(packs)) for (const n of names) where.set(n, file)
+  return name => {
+    const file = where.get(name)
+    if (!file) return fetchFile(name)
+    if (!got.has(file)) got.set(file, Promise.resolve(fetchFile(file)).then(r => r.json()))
+    return got.get(file).then(p => ({ ok: true, json: async () => p[name] }))
+  }
+}
+
 export async function openMap(fetchFile) {
   const meta = await (await fetchFile('meta.json')).json()
+  if (meta.packs) fetchFile = packed(fetchFile, meta.packs)
   const heights = makeHeights(meta.height, new Int16Array(await heightBytes(fetchFile, meta.height.file)))
   const have = new Set(meta.tiles), sea = new Set(meta.sea), range = tileRange(meta.rect)
   const ready = new Map(), loading = new Map()

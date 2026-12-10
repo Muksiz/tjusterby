@@ -4,3 +4,4 @@ dist
 .DS_Store
 scripts/.osm-cache*.json
 scripts/.osm-cache/
+dist-preview
