@@ -126,8 +126,8 @@ bun run sim      # simulate a playthrough to check pacing: bun run sim [clicks/s
 ```
 
 Developer mode: money, influence and paperclips never run out, and the game saves apart from the
-normal one, which stays as it was. Switch it on and off under Inställningar → Utvecklarläge (the page
-reloads), in any build, or open the dev server with `?dev` (e.g. `http://localhost:5173/?dev`).
+normal one, which stays as it was. Open the page with `?dev` (e.g. `http://localhost:5173/?dev`), or switch
+it on and off under Inställningar → Utvecklarläge (which adds or removes `?dev` and reloads).
 To clear a traffic jam in developer mode, shift-click one of your trucks on the map to send it back to its
 depot, or a bus to the bus station, where it starts on another line.
 

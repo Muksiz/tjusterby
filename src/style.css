@@ -434,24 +434,22 @@ body.gem .bar i{background:var(--aiblue)}
 .sheet{width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:0;border-radius:24px;color:var(--text)}
 .sheet[open]{animation:appear .25s ease-out}
 .sheet::backdrop{background:rgba(4,20,14,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
-.sheet form{padding:16px 18px 18px}
-.sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.sheet form{display:grid;gap:24px;padding:22px}
+.sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sheet h2{font:400 22px "Alfa Slab One",Georgia,serif}
 .sheet .x{width:36px;height:36px;border-radius:11px;border:1px solid var(--edge);background:linear-gradient(var(--ctl-a),var(--ctl-b));box-shadow:inset 0 1px 0 var(--ctl-rim);display:grid;place-items:center;padding:0}
 .sheet .x svg{width:18px;height:18px}
 .sheet .x:hover{background:rgb(var(--hi) / .12)}
 .sheet fieldset{border:0;margin:0;padding:0}
-.sheet fieldset+fieldset{margin-top:18px;padding-top:14px;border-top:1px solid var(--edge)}
-.sheet legend{float:left;width:100%;font-weight:600;font-size:14px;color:var(--mut);padding:0;margin-bottom:8px}
+.sheet legend{float:left;width:100%;font-weight:600;font-size:14px;line-height:1.2;color:var(--mut);padding:0;margin-bottom:10px}
 .sheet legend+*{clear:both}
-.themes{display:grid;gap:8px}
+.themes{display:grid;gap:10px}
 .th{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:12px;padding:8px 12px 8px 8px;border:2px solid var(--edge);border-radius:14px;background:linear-gradient(var(--ctl-a),var(--ctl-b));box-shadow:inset 0 1px 0 var(--ctl-rim);cursor:pointer}
 .th:hover{background:rgb(var(--hi) / .09)}
 .th:has(input:checked){border-color:var(--acc);background:rgb(var(--hi) / .09)}
 .th:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
 .th input{position:absolute;opacity:0;pointer-events:none}
 .th b{display:block;font-size:15px}
-.th small{display:block;font-size:13px;color:var(--mut);line-height:1.35}
 .th b::after{content:"✓";display:none;width:16px;height:16px;margin-left:6px;vertical-align:1px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-size:11px;font-weight:700;line-height:16px;text-align:center}
 .th:has(input:checked) b::after{display:inline-block}
 /* a little ledger in each theme's colours */
@@ -466,10 +464,11 @@ body.gem .bar i{background:var(--aiblue)}
 .sw.green .p{background:rgb(11 42 31 / .78)}.sw.green .m{background-color:#3c7d4f}.sw.green .a{background:#fff}.sw.green .b{background:#f2d9ae}.sw.green .c{background:#a9d8b4}
 .sw.light .p{background:rgb(238 242 243 / .84)}.sw.light .m{background-color:#9cc97c}.sw.light .a{background:#1f2d35}.sw.light .b{background:#1b6170}.sw.light .c{background:#236b7a}
 .sw.oled .p{background:rgb(0 0 0 / .84)}.sw.oled .m{background-color:#2f5b3a}.sw.oled .a{background:#e4e9ee}.sw.oled .b{background:#7ee8c6}.sw.oled .c{background:linear-gradient(100deg,#b49cff,#6ee7c0 70%)}
-.sl{display:grid;grid-template-columns:96px minmax(0,1fr) 44px;align-items:center;gap:10px;min-height:36px;font-size:15px}
+.vols{display:grid;gap:12px}
+.sl{display:grid;grid-template-columns:96px minmax(0,1fr) 44px;align-items:center;gap:10px;min-height:28px;font-size:15px}
 .sl input{width:100%;accent-color:var(--acc);cursor:pointer}
 .sl output{text-align:right;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mut)}
-.snote{font-size:13px;color:var(--mut);margin-top:6px;line-height:1.4}
+.snote{font-size:13px;color:var(--mut);margin-top:10px;line-height:1.4}
 .snote:empty{display:none}
 .segs{display:grid;grid-template-columns:repeat(var(--n, 3),1fr);border:1px solid var(--edge);border-radius:14px;padding:3px;gap:3px;background:rgb(var(--hi) / .05);box-shadow:inset 0 1px 2px rgb(0 0 0 / .12)}
 .segs.two{--n:2}
@@ -478,12 +477,10 @@ body.gem .bar i{background:var(--aiblue)}
 .segs input{position:absolute;opacity:0;pointer-events:none}
 .segs label:has(input:checked){background:var(--acc-glass);color:var(--acc-ink);box-shadow:var(--acc-rim)}
 .segs label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:1px}
-.sbtn{width:100%;min-height:44px;margin-top:8px;font-size:15px}
-.sbtn.danger{background:none;border:2px solid var(--red);color:var(--red);border-radius:12px;font-weight:700}
-.sbtn.danger:hover,.sbtn.danger.armed{background:var(--red);color:#fff}
-.sheet fieldset>.sbtn.danger{margin-top:0}
-.sbtn.plain{background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:12px;font-weight:600}
+.sbtn{width:100%;min-height:44px;margin-top:10px;font-size:15px;font-weight:600;background:linear-gradient(var(--ctl-a),var(--ctl-b));border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:14px}
 .sbtn.plain:hover{background:rgb(var(--hi) / .13)}
+.sbtn.danger:hover,.sbtn.danger.armed{background:var(--red);border-color:var(--red);color:#fff;box-shadow:inset 0 1px 0 rgb(255 255 255 / .28)}
+.sheet fieldset>.sbtn.danger{margin-top:0}
 /* Lovisa: the town's own anger, and the complaint's quote */
 .lmeter{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px}
 .lmeter span:first-child{flex:1}
