@@ -78,7 +78,7 @@ Three layers, with data flowing one way:
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
      drives out loaded, turns round at the end (`turn`: a three-point turn, `threePoint`, where there is room for one, else a
      swing round), tips (`TIP`; its hazard lights and the roof beacon flash while it turns round loaded and tips,
-     `userData.hazard`, `addHazards`); one at a time at a tip: the next waits on the road before the spur's turn-off (`qOf`), its hazards on,
+     `userData.hazard`, `addHazards`); one at a time at a tip: the next waits on the road before the spur's turn-off (`qOf`), its hazards on, pulled over onto the verge (`v.pull`, `PULL`) so the traffic behind it can get by,
      until the one there is out of the spur, and queued ones go in turn (`tipBusy`, `v.tipQ`, `v.qAt`) and drives home empty to load up (`LOADING`). It slows on
      bends and keeps `GAP` behind the truck in front, and a route change mid-trip (`reroute`) turns it back to where the new
      path branches off (`prefix`): every path in `roam` starts at home. A path without a way home of its own (`P.hem`) is
@@ -410,8 +410,8 @@ does.
 The buses (`routes.buss` out, `bussHem` back: one line to each bus, in the order bought, `LINES` in infra.js) set off from
 Borgå busstation (`BUS_ST`, `SITES.busSt`, `busStAt` in land.js; drawn by `busStation` in sites.js), right out onto Lovisavägen
 (r4) into town and along the old Helsinki road (r0), and each drives out to a road that leaves the board (edgeOut) and back the
-same way (edgeIn), left into the station to its platform, where it stands (`park`) before the next trip (one at a time,
-`zone` on the way in, `zoneEnd` on the way out). The lines: Hagalund (r1 past Tjusterby's stop, r10), Helsingfors (the E18 west by
+same way (edgeIn), left into the station to its platform, where it stands (`park`) before the next trip (two at a time,
+`zone` on the way in, `zoneEnd` on the way out, `zoneRoom` 2: the second pulls up behind the one at the stop). The lines: Hagalund (r1 past Tjusterby's stop, r10), Helsingfors (the E18 west by
 Kungsporten's ramp8, home by ramp6), Mäntsälä (r6), Pellinge (r3), Kotka (the E18 north-east by ramp5, home by ramp7), Emsalö
 (r7), Box (r0 west) and Seitlax (r3, r16, r18). Roundabouts are driven as the cars do (`kp`, `ringWay` in infra.js).
 At Tjusterby's stop (`BUS_STOP` in land.js: a road and a point by it; `L.stops` shapes it: `at(u)` along the road, `frame`, and a
@@ -433,7 +433,8 @@ follow the truck towing it; a bus's blink with its own indicators. Turning loops
 sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbish trucks at Valkom.
 Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
 post at each way in at its stop line (`light.stop`: where the cars stop, traffic.js `BOX`; the post just ahead of a
-waiting car's front), and a two-phase cycle (the through road, then the other). The cars stop at red
+waiting car's front; a truck or bus waits `LIGHT_BACK` (vehicles.js) further back, so one turning in from the road across
+can swing round its front), and a two-phase cycle (the through road, then the other). The cars stop at red
 in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).
 The cycle itself is `signal.js` (no three.js; tests/signal.test.js): each light keeps its own clock (`light.sig`), and the
 all-red before a green is held while anyone is still in the junction box (`boxBusy` in vehicles.js, up to `HOLD_MAX`), so
@@ -456,8 +457,12 @@ Nobody drives through anybody to get on (`givesUp`): only a true deadlock, a rin
 way to the ring (`ringYield`: they stop at its edge while anything on it is at or coming round to where they join; `ringRuns`
 finds a path's 'ring' pieces). On the E18 a truck's lanes are laid out in place in its path (infra.js `route`), so a ramp's end
 joins its merge lane directly. Where a route turns from one road, ramp or haul track onto another, `route` rounds the
-corner (`fillet`: a curve through it, up to `FILLET` either side, the lane drawn in towards the middle round a hairpin),
-so a truck swings round a turn and never pivots on a junction's corner point.
+corner (`fillet`: a curve through it, up to `FILLET` either side and wider round a sharp turn, the lane drawn in towards
+the middle only round a hairpin, past 120°), so a truck swings round a turn in its own lane and never pivots on a junction's
+corner point. A road piece given the ordinary lane (`ROAD_LANE`, 1.3) drives that road's own (`laneOn`: the road graph's
+`lane`, roadgraph.js `TYPES`, the one the cars keep to), so on the roads every vehicle shares one line, and the fleets leave
+it only for their own stops, yards, tips and sites. On the E18 the trucks and buses keep to the outer lane and the cars to
+the inner one, so the cars don't queue behind them.
 A roundabout's ring pieces (`ringWay`) start and end in the lane (`LANE` right of the centre line), and `laneAt` is drawn
 straight from one point's lane to the next's, so a path's way onto or off a ring keeps to its side. Those pieces and the E18's
 (`LAID`) are not smoothed into the road beside them.
@@ -522,6 +527,9 @@ with instructions for whoever reads it, then `details`: that text, the vehicle o
 only what is blocked: the junctions where something got stuck and those in `focus` (the one followed, the one the camera
 looks at), the vehicles stuck now with what holds them up and the head of their queue (`stuckNow`), those held at those
 junctions, the one followed, and their routes, reasons and events, with the last samples), "Nollställ" starts it again.
+For a script stress-testing the junctions (debug mode on, `prefs.debugStress` 1–3, `world.noRender` to run the traffic
+without drawing it) `world.debugReport()` (dev only) returns the whole log instead: every junction that held anyone (`nodes`,
+with name and kind), all events, the samples and every named junction's place.
 A click on a junction's K label (or near its middle, with no vehicle there) follows the junction (`crossProxy`,
 `followJunction`): the readout shows its lights and who waits there, longest first (`crossInfo`, `jamLog.heldAt`,
 debug.js `crossLines`). Zoomed in (the camera within `TAG_ZOOM`), every vehicle near what the camera looks at wears its id
