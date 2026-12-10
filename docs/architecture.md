@@ -752,8 +752,19 @@ board stays the game's map.
   the board's timings on the longer way). `fishSpot` moves the fishing spot (`fishspot.js` `FISH_SPOT`) to the
   water near where the board has it, about as far out as there. The boats keep to the sea south of where the board has
   them (`buildBoats` `z0`, more of them), and the gulls fly where the board has them (`buildGulls`'s `at`).
+- The car parks (issue #152, `lots.js`): the board's lots (`land.js` `KUNGS_LOT`, `SNIGEL_PUMPS`, `HAX_GARAGE` and the
+  raggare's `KUNGS_MEET`, `SNIGEL_MEET`) each hang off the dead end of a road of their own (`SPURS`). `fitSite`
+  first moves and turns Snigel and Hax Bil & Plåt to the nearest pose where their lot lies on no street, water or
+  slope and their road, straight out the way the board's runs, meets a street square on and clear of its junctions
+  (Kungsporten stays with its stores, which the import placed, turned `kungsA` with them). `layLots` lays each road on
+  the network before the streets are built from it, one at a time, so each lot is fitted with the roads before it on
+  the map; `parksOn` gives the map its `parks` and `meets` (`vehicles.js` reads `L.map.meets` where a map has its
+  own) as copies of the board's lots on those roads. Kungsporten's lot is drawn by `towns.js` `kungsportenLot`, on
+  the board and here; the houses and trees keep off the lots and their roads (`onLots`, `lotPoints`, `nearLots`).
 - `tests/simpletraffic.test.js` covers which junctions get lights.
 - `tests/simplerail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
+- `tests/simplelots.test.js` covers fitting a place to the streets, and the cars, commuters and raggare finding their
+  way into each lot on the main map's network.
 - `tests/simplesea.test.js` covers the distance to the shore, the harbour, the fishing spot and a voyage in another
   harbour.
 - `tests/simpleevents.test.js` covers the airport's plot (levelled, its streets taken off), the flood on a ground in

@@ -1604,7 +1604,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const MEET_EVERY = [200, 420], MEET_T = [70, 110]
   let meetT = 60 + r() * 90
   let meetNews = null
-  const MEETS = [['kungsporten', KUNGS_MEET], ['snigel', SNIGEL_MEET]]
+  // (a map with its own lots on its own roads gives them: L.map.meets)
+  const MEETS = L.map.meets ?? [['kungsporten', KUNGS_MEET], ['snigel', SNIGEL_MEET]]
   function meetStep(dt) {
     if (!RAGG_KINDS.length) return
     const rs = cars.filter(c => c.ragg)

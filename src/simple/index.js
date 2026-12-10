@@ -7,7 +7,7 @@ import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { setBoard, smooth } from '../world/geo.js'
 import { SIMPLE, project } from './frame.js'
-import { makeGrid, unpackHeights, wetness, fieldAt } from './ground.js'
+import { makeGrid, unpackHeights, wetness, fieldAt, ROAD_UP } from './ground.js'
 import { createTerrain } from './terrain.js'
 import { buildWater } from './water.js'
 import { buildRoads } from './roads.js'
@@ -40,6 +40,8 @@ import { buildFishing } from '../world/fishing.js'
 import { FISH_SPOT } from '../world/fishspot.js'
 import { pier as pierModel } from '../assets/buildings/refinery.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
+import { SPURS, fitSite, pointsOf, layLots, parksOn, nearLots, onLots, lotPoints } from './lots.js'
+import { kungsportenLot } from '../world/towns.js'
 import { buildFlood, HAMMARS } from '../world/flood.js'
 import { buildGem, gemifyScene, inGem, stageView } from '../world/gem.js'
 import { RAIL, KREPPELBY, AIR } from '../data.js'
@@ -142,6 +144,8 @@ export async function createWorld(container, hooks, opts = {}) {
   ])
   // the game's places on this map, before anything is built on them
   useGamePlaces(S, places.game ?? {})
+  // (Kungsporten's car park turned with its stores, as the import placed them)
+  if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
   // (kept in hundredths of a unit: the grid is big)
   const H = meta.height, ground0 = makeGrid(H, unpackHeights(new Int16Array(hbuf), H.w, H.d, false), .01).at
   // the airport's plot (airport.js): level, open and clear of streets, houses and water from the start, as on the board
@@ -167,6 +171,20 @@ export async function createWorld(container, hooks, opts = {}) {
   const water = (x, z) => kindAt(x, z) === ALPHA.water
   const wet = fieldAt(wetness(k => KIND_ALPHA[idx[k]] === ALPHA.water, G.w, G.h), G.w, G.h, G.x0, G.z0, 1 / 255)
 
+  // the board's car parks (lots.js): Snigel's and Hax's places fitted to the streets here (each lot clear of them, on
+  // land, its road straight out to one), then each lot on a short road of its own, from its way in out to the street
+  // (one by one: each fitted to the streets with the roads before it on them)
+  const laidLots = []
+  {
+    const on = (x, z) => x > S.x0 + 4 && x < S.x1 - 4 && z > S.z0 + 4 && z < S.z1 - 4 && !water(x, z)
+    for (const sp of SPURS) {
+      if (sp.site) {
+        const f = fitSite({ x0: SITES[sp.site][0], z0: SITES[sp.site][1], a0: SITES[sp.face], rect: sp.rect, end: sp.end, out: sp.out }, pointsOf(N), { ok: on, ground: natural })
+        if (f) { SITES[sp.site] = [f.x, f.z]; SITES[sp.face] = f.a; if (places.game?.[sp.site]) places.game[sp.site] = [f.x, f.z] }
+      }
+      laidLots.push(...layLots(N, { ground: natural }, [sp]))
+    }
+  }
   progress('Lägger vägarna…')
   const roads = buildRoads(scene, N, { natural, water, wet })
   const L = roads.L
@@ -197,15 +215,21 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Bygger husen…')
   // (none on the railway's way: as on the board, it is kept clear from the start)
   const houses = hlist.map(([kind, x, z, w, d, h, a, wall, roof, rh]) => ({ kind, x, z, w, d, h, a, wall, roof, rh }))
-    .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2))
+    .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2))
   const houseMesh = buildHouses(scene, houses, L.height)
   buildPlaces(scene, places, L.height)
+  // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
+  if (places.sites?.kungsporten) {
+    const [x, z, a] = places.sites.kungsporten, lot = kungsportenLot({ up: ROAD_UP, depth: 4 })
+    lot.position.set(x, L.height(x, z), z); lot.rotation.y = a
+    scene.add(lot)
+  }
   // (no tree on a house, a tank or a landmark)
   const SITE_R = { cathedral: 16, kungsporten: 34, refinery: 40 }
   // (nor on the airport's plot: its own forest, buildAirForest, stands there until it is felled)
   const plotPts = []
   for (let u = -AIR.len / 2 - PLOT.du; u <= AIR.len / 2 + PLOT.du; u += 8) for (let v = PLOT.v0; v <= PLOT.v1; v += 8) { const [x, z] = fromRunway(u, v); plotPts.push({ x, z, w: 12, d: 12 }) }
-  const freeOf = extra => houseGrid([...extra, ...plotPts, ...houses, ...places.tanks.map(t => ({ x: t.x, z: t.z, w: t.r * 1.5, d: t.r * 1.5 })),
+  const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...houses, ...places.tanks.map(t => ({ x: t.x, z: t.z, w: t.r * 1.5, d: t.r * 1.5 })),
     ...Object.entries(places.sites).filter(([, p]) => p).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
     ...Object.entries(places.game ?? {}).filter(([k, p]) => typeof p[0] === 'number' && places.rooms?.[k] > 0).map(([k, p]) => ({ x: p[0], z: p[1], w: places.rooms[k] * 1.42, d: places.rooms[k] * 1.42 }))])
   let hg = freeOf([])
@@ -257,7 +281,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // that drive the game's routes (tankers, dump trucks, buses, trains) come with their own pieces (#142 to #144), so
   // they have none here yet and stand idle
   L.map.home = TJ
-  L.map.parks ??= []
+  // (the car parks on their roads, lots.js; the raggare's meetups in two of them)
+  { const { parks, meets } = parksOn(L.roads, laidLots); L.map.parks = parks; L.map.meets = meets }
   L.map.works ??= []
   L.map.lights = pickLights(L.net.graph, N, L.roads)
   L.map.carEvery = 360
