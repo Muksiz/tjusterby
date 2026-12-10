@@ -46,6 +46,8 @@ html[data-theme=oled]{--pine:#000;--pine2:#0b0d0f;--line:#22282d;--mut:#a3afb9;
   --frost:rgb(0 0 0 / .66);--glass:rgb(0 0 0 / .55);--glass-hi:rgb(24 24 24 / .7);--glass-solid:rgb(0 0 0 / .86);
   --rim:rgb(255 255 255 / .13);--edge:rgb(255 255 255 / .09);--ctl-a:rgb(255 255 255 / .07);--ctl-b:rgb(255 255 255 / .03);--ctl-rim:rgb(255 255 255 / .11)}
 *{box-sizing:border-box;min-width:0}
+/* the hidden attribute always hides, whatever display a class gives the element */
+[hidden]{display:none!important}
 html,body{margin:0;height:100%}
 body{background:var(--pine);color:var(--text);font:16px/1.45 Rubik,system-ui,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -237,6 +239,7 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .dbg{position:absolute;right:12px;bottom:12px;z-index:4;max-width:min(360px, calc(100% - var(--inset) - 24px));max-height:calc(100% - 140px);display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--glass);color:var(--text)}
 .dbgh{display:flex;align-items:center;gap:6px;width:100%;padding:7px 12px;border:0;background:none;color:inherit;font-family:inherit;font-weight:700;font-size:12px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
 .dbgh{flex:none}
+.dbg[hidden]{display:none}
 .dbgfh{margin-left:auto;font-weight:600;letter-spacing:0;text-transform:none;opacity:.75}
 .dbgh svg{width:14px;height:14px;transition:rotate .2s}
 .dbg.fold .dbgh svg{rotate:180deg}
