@@ -236,9 +236,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   // (roomBy: what takes the room, for debug mode. Only what goes its way, or across it, counts: signal.js moverTakes)
   let roomBy = null
-  function roomPast(P, X, dir, half, self) {
+  const roomPast = (P, X, dir, half, self) => roomFrom(P, X.s + dir * X.light.stop, dir, half, self)
+  // (the same past any point s0 on P: past a roundabout's way out, ringYield)
+  function roomFrom(P, s0, dir, half, self) {
     roomBy = null
-    const s0 = X.s + dir * X.light.stop
     for (let u = 1; u <= 2 * half + 4; u += 2) {
       const s = s0 + dir * u
       if (s < 0 || s > P.len) break
@@ -488,12 +489,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     for (const u of movers) if (u.ref !== self && on(u.x, u.z) && near(u.x, u.z, u.hx, u.hz, true)) return true
     return false
   }
+  // Nor does it go on to the ring with no room for it past its way out (out: the stop line there, roomFrom): it would
+  // stop on the ring, those behind it on the ring too, and a full ring stops every way in, its own way out included (the
+  // buses and tankers locked the Kungsporten ring so, each 'ahead' of the next). ringBy: what takes that room
+  let ringBy = null
   function ringYield(P, s, dir, half, self) {
     let g = 1
+    ringBy = null
     for (const R of ringRuns(P)) {
-      const W = dir > 0 ? R.A : R.B, d = (W.stop - s) * dir - half
+      const W = dir > 0 ? R.A : R.B, out = dir > 0 ? R.B : R.A, d = (W.stop - s) * dir - half
       if (d < -1.5 || d > 24) continue
-      if (ringBusy(R.rb, W.E, self)) g = Math.min(g, clamp((d - .3) / 10, 0, 1))
+      if (ringBusy(R.rb, W.E, self) || (!roomFrom(P, out.stop + dir * RING_CLEAR, dir, half, self) && (ringBy = roomBy))) g = Math.min(g, clamp((d - .3) / 10, 0, 1))
     }
     return g
   }
@@ -749,7 +755,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               if (d > -1 && d < 40 && list.filter(u => u !== v && inZone(u)).length >= (it.P.zoneRoom ?? 1)) { const g = clamp((d - .3) / 14, 0, 1); if (g < f) { f = g; why = true; rs = 'zone' } }
             }
             // (at a roundabout: giving way to the ring; at a junction and off a ramp, to whoever has right of way)
-            if (!(v.ov > .05)) { const g = ringYield(it.P, it.s, it.dir, half, v); if (g < f) { f = g; why = true; rs = 'ring' } }
+            if (!(v.ov > .05)) { const g = ringYield(it.P, it.s, it.dir, half, v); if (g < f) { f = g; why = true; rs = 'ring'; by = ringBy } }
             { const gj = junctionYield(v, it.P, it.s, it.dir, half, speed, dt), gm = mergeYield(v, it.P, it.s, it.dir, half, dt), g = Math.min(gj, gm); if (g < f) { f = g; why = true; rs = gm < gj ? 'merge' : 'junction' } }
             if (!(v.ghost > 0)) {
               const g = clamp((clearAhead(v.obj, half, v) - KEEP) / 10, 0, 1)
@@ -1203,12 +1209,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                 if (d > -1 && d < 40 && lights.stop(X.light, X.phase(v.dir), d)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'light' } }
                 else if (d > -1 && d < 30 && (!roomPast(P, X, v.dir, DH, v) || !linkFree(Xs, X, v.dir, DH))) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'box'; by = roomBy } }
               } }
-              { const g = ringYield(P, v.s, v.dir, DH, v); if (g < follow) { follow = g; why = true; rs = 'ring' } }
+              { const g = ringYield(P, v.s, v.dir, DH, v); if (g < follow) { follow = g; why = true; rs = 'ring'; by = ringBy } }
               { const gj = junctionYield(v, P, v.s, v.dir, DH, speed, dt), gm = mergeYield(v, P, v.s, v.dir, DH, dt), g = Math.min(gj, gm); if (g < follow) { follow = g; why = true; rs = gm < gj ? 'merge' : 'junction' } }
               if (!why && !(v.ghost > 0) && !P.rest && !P.coffee) follow = passStep(v, o, P, v.s, v.dir, DH, by, follow, dt)
               stallStep(v, follow, dt, rs)
               if (v.jNext) v.jNext.held = follow < .3
-              v.root = follow < .3 && why; v.heldBy = follow < .3 && (!why || rs === 'box') ? by : null
+              v.root = follow < .3 && why; v.heldBy = follow < .3 && (!why || rs === 'box' || rs === 'ring') ? by : null
               v.why = follow < .3 ? rs : null
               v.legit = v.root || legit(v.heldBy)
               v.slow = follow < .05 && !v.legit ? (v.slow || 0) + dt : 0
@@ -1526,13 +1532,21 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // (no room just past its way out of the ring, J.sB, for c: a car standing there or a truck or bus in the way. It
   // would stop on the ring, and the ring, full, stops every way in: so it waits at the give-way line instead)
   const _e = [0, 0, 0]
+  // (sB is on the ring's middle line: from there out over its edge and a car's length and a gap beyond, and RING_CLEAR
+  // more: one stopped right at the edge would stand in the way of those going on round, a truck's swing especially)
+  // (one crawling there, slower than EXIT_CRAWL, counts as standing: a queue that still rolls stops a moment later)
+  const RING_CLEAR = 2.5, EXIT_CRAWL = 4
   function exitFull(c, J) {
-    for (let u = 1; u <= CAR_L + 3; u += 1.5) {
+    // (and a car's room more for each one already on the ring for the same way out: they get there first)
+    let ahead = 0
+    for (const [o, K] of claims.get(J.node) ?? []) if (o !== c && K.aOut != null && Math.abs(mod(K.aOut - J.aOut + 1) - 1) < .3) ahead++
+    const rb = J.node.ring, reach = rb.ro - (rb.ro + rb.ri) / 2 + CAR_L + RING_CLEAR + 4 + ahead * (CAR_L + 2)
+    for (let u = 1; u <= reach; u += 1.5) {
       const s = J.sB + u
       if (s > c.P.len) break
       c.P.at(s, _e); c.P.at(s + 1, _q)
       const x = _e[0], z = _e[2], nl = Math.hypot(_q[0] - x, _q[2] - z) || 1, fx = (_q[0] - x) / nl, fz = (_q[2] - z) / nl
-      for (const o of cars) if (o !== c && o.P && o.wait <= 0 && !(o.ghost > 0) && shown(o) && o.v < 1.5 && carTakes(x, z, fx, fz, o, 1.6) && Math.abs(o.y - _e[1]) < 2) return true
+      for (const o of cars) if (o !== c && o.P && o.wait <= 0 && !(o.ghost > 0) && shown(o) && o.v < EXIT_CRAWL && carTakes(x, z, fx, fz, o, 1.6) && Math.abs(o.y - _e[1]) < 2) return true
       for (const m of movers) if (Math.abs(m.x - x) < m.half + 2 && Math.abs(m.z - z) < m.half + 2 && rectD(x, z, m) < CAR_HW && m.hx * fx + m.hz * fz > ONCOMING) return true
     }
     return false
@@ -1545,7 +1559,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     if (!shown(c) || c.ghost > 0) { release(c); return 1e9 }
     // a roundabout's way in, claimed, is looked at again until the car is over the give-way line: while it can still
     // stop there it gives way to anyone come since
-    for (const K of c.mine) if (K.sL != null && c.s < K.sL && K.sL - c.s > c.v * c.v / (2 * DEC) + .5 && ringBlocked(c, K)) { drop(c, K); break }
+    // (and, its way out full by now, it stays off the ring: exitFull)
+    for (const K of c.mine) if (K.sL != null && c.s < K.sL && K.sL - c.s > c.v * c.v / (2 * DEC) + .5 && (ringBlocked(c, K) || exitFull(c, K))) { drop(c, K); break }
     const k = nextOpen(c), J = N[k]
     if (!J) return 1e9
     // (at a roundabout it decides at its give-way line, as late as it can stop there)
@@ -2334,8 +2349,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const c of cars) if (c.spare && c.spare <= stress && !c.P && !(c.wait > 0)) c.wait = .5 + r() * 8
     },
     // debug mode's queue scenario (scripts, window.__world.debugQueue): n background cars standing nose to tail on road
-    // id, from the stop line of the junction it shares with road toward back along it, up to n or the whole road (r9 from
-    // K8 back to the K1 roundabout: the traffic coming round the ring for r9 then queues into the ring). Each drives on
+    // id, from the stop line of the junction it shares with road toward back along it, up to n or the whole road short of
+    // its other end (r9 from K8 back to the K1 roundabout: the traffic coming round the ring for r9 then queues there). Each drives on
     // from there on a tour of its own. Returns the cars' ids; debugQueueLeft(ids) how many of them have not yet passed that junction
     debugQueue(id, toward, n = 20) {
       const G = L.net.graph, R = G?.roads[id]
@@ -2348,8 +2363,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (out.length >= n) break
         if (c.stuck || c.ragg || c.job || c.meetP || c.spare > stress || !c.P) continue
         // (past the road's start: on back round the ring, the cars that went into it)
+        // (not up into the junction at its other end, the ring: a queue on purpose, not one standing in the ring)
         const s = s0 - dir * out.length * gap
-        const P = s >= 0 && s <= R.len ? TR.from(id, s, dir, r) : null
+        const P = s >= 12 && s <= R.len - 12 ? TR.from(id, s, dir, r) : null
         if (!P) break
         release(c); c.P = P; c.s = 0; c.ni = 0; c.v = 0; c.wait = 0; c.ghost = 0; c.held = 0; c.jw = 0; c.parkP = null
         c.on = true; c.fade = 1; c.qNode = node

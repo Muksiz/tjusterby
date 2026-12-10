@@ -460,9 +460,13 @@ the box either: a fleet vehicle checks its path beyond the box for its own lengt
 takes the room), and a car the same stretch for stopped cars and for trucks and buses (`j:box`). Only what goes its way or
 across takes that room, never one coming the other way (`moverTakes`, `carTakes` in signal.js): the lanes close in at a
 junction's mouth, and two buses facing each other across one would otherwise each wait for the other for good.
-At a roundabout a car does not go on to the ring with no room just past its way out of it (`exitFull`, reason `j:exit`):
-it would stop on the ring, and a full ring stops every way in (r9's queue back from K8 into the Kungsporten ring locked
-K10 and the car park's exit).
+At a roundabout nothing goes on to the ring with no room past its way out of it: it would stop on the ring, those behind
+it on the ring too, and a full ring stops every way in (r9's queue back from K8 locked the Kungsporten ring, K10 and the
+car park's exit, and the buses and tankers on it, each 'ahead' of the next). A car (`exitFull`, reason `j:exit`) wants a
+car's length and `RING_CLEAR` past the ring's edge, one more for each car already on the ring for the same way out, with
+anyone slower than `EXIT_CRAWL` there counting as standing; it looks again until it is over the give-way line, dropping
+its claim. A truck or bus (`ringYield`, reason `ring`, `by` what takes the room) wants its own length past its stop line
+there and `RING_CLEAR` (`roomFrom`, as `roomPast` at a light).
 Nothing drives through anything: the player's vehicles on the road are `movers` each frame, the cars stop behind them as
 behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
 slow (eased, `easeF`: quick to brake, gentle to pull away; a shuttle's path without a cost of its own is slower round bends,
