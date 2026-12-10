@@ -157,8 +157,7 @@ Three layers, with data flowing one way:
      losing ending (`albert`/`showAlbert` in main.js, checked before `showJail`). `worldState().lovisa` gives the board its data
      centre, rubbish, crowd on the square (`SITES.square`) and the fire (`world.albert` travels there); the station on the main
      map takes the player to Lovisa only once it is open (before that, on Östbanan, it says what is still needed). Once open,
-     the Lovisa section of the panel shows from anywhere, with a button (`#golovisa`) that travels there and back, and buying
-     `p_lovisa` offers the trip in its news item. Rubbish trucks (`sopbil`, after `p_sophamn`; `p_sopsort` doubles them and
+     the Lovisa section of the panel shows from anywhere, with a button (`#golovisa`) that travels there and back. Rubbish trucks (`sopbil`, after `p_sophamn`; `p_sopsort` doubles them and
      lowers `LOVISA_RISE`) each add `SOP_RISE` to Lovisa's anger; on its board they drive `routes.sopbil` from the west edge
      by r0 and r2 to their turning loop at Valkom (`L.loops.valkom`, drawn by `turnLoop` in sites.js), tip there with the hatch
      open and drive back (`sopbilHem`). Rubbish contracts (`sopStep`, `S.sop`, `acceptSop`, `declineSop`, like Neste's): a
@@ -174,7 +173,7 @@ Three layers, with data flowing one way:
      (`gen(S)`, `aiName(S)`: GEM-2, GEM-3, GEM-Ω), and each generation's lines in `main.js` are keyed by
      it. The last project waits for the conversation with GEM-Ω (`talking`, `answer`, `S.said`; the text
      is `TALK` in `main.js`, as many steps as `TALK_STEPS`).
-2. **`src/main.js`: UI.** Panel, clicker, news ticker, endings, and save/load to `localStorage`
+2. **`src/main.js`: UI.** Panel, clicker, endings, and save/load to `localStorage`
    (`SAVE = 'tjusterby-idle-v2'`). The game is unpublished, so there are no saves to preserve:
    change the shape of `S` freely, never write migrations, and never change the key. A save is laid over a new game
    with `restore` (game.js), one level deep, so a field added since (a new building in `S.own`, a new field of `S.sop`)
@@ -192,10 +191,22 @@ Three layers, with data flowing one way:
    music, but far worse, muffled and hissing with the pitch wobbling and the level sagging, `R.tape`, no jingle and no news):
    a synthesised band in a style per vehicle (`STYLE_OF`), invented songs and artists, through a car-radio filter on its own
    bus (`audio()`, the Radio slider) with the ambience ducked (`duckAmb`); `radioStep` in `main.js` breaks in with the news
-   (`radioNews`), read by a local Swedish speech voice if the device has one (never a network voice). A Jokerit truck's radio is
+   (`radioNews`: the newest line `news()` recorded in `S.news`, which is no longer shown on screen), read by a local Swedish speech voice if the device has one (never a network voice). A Jokerit truck's radio is
    a wreck (`radioPoor`: thin, distorted, crackling, out of tune, cutting out); `world` passes the followed object to `onFollow`. `worldState()` maps `S` to a
    flat description of what the map should show and passes it to `world.sync()`; `tip()` holds the
    hover texts for map objects.
+   Layout and glass (#101): the map (`#mapbox`, fixed, the whole window) lies under everything, and the panel floats over its
+   left side (on a phone: a sheet from the map's top band down). `mapCover()` measures how many px of the map the panel
+   covers, from the layout rather than its sliding transform, and passes it to `world.setCover` (and `createWorld`'s
+   `cover`), so the camera frames the rest: `world/view.js` (no three.js) turns the cover into `camera.aspect` and
+   `camera.setViewOffset`, with the field of view spanning the free part's height, and eases it when the panel slides.
+   Picking, labels and `screen()` all go through the camera's matrices, so they follow without change. In `style.css` the
+   panel and the settings are frosted glass (`backdrop-filter` with `--blur`, `--sat` and the theme's `--bd` tone, under the
+   `--frost` tint), the boxes over the map a lighter glass (`--glass`), and the controls inside the panel lit glass with no
+   blur of their own, so the page pays for one large blur. The boxes over the map stand clear of the panel with `--inset`
+   (a registered property that eases with the panel). `prefers-reduced-transparency` and browsers without
+   `backdrop-filter` get solid surfaces (`--panel`, `--glass-solid`). `tests/glass.test.js` reads every theme's colours
+   from the stylesheet and checks text contrast over the worst map behind the glass.
 3. **`src/world/`: the diorama.** `index.js` builds the scene and returns the API `main.js` uses
    (`sync`, `pop`, `flyTo`, `kuvert`, `party`, `spawnGolden`, `buildAirport`, `endGem`, `project`,
    …). `api.project(id)` maps project ids to the map site where a beacon appears.

@@ -51,7 +51,7 @@ Every few minutes a new edition of Borgåbladet comes out, with extra editions f
 headline and short news about what you have done since the last one, letters from annoyed villagers
 (which the council stops answering after the election), a word from a councillor, whose face shows
 their mood, an ad and the weather. On the Googol road GEM-1 and its successors slowly take the paper over. Open it from
-the newspaper button on the map or the ticker's "Läs" button, and leaf back through older editions.
+the newspaper button on the map whenever you like, and leaf back through older editions.
 
 Once the buses run, the game forks, and you can only pick one road:
 
@@ -85,10 +85,17 @@ front of paperclips spreads across the board, giant paperclips pop up behind it,
 at the end the data centres sink and one huge paperclip rises in their place. At night the windows
 light up.
 
+The map fills the window and the panel floats over it as a sheet of frosted glass, with the map's colours moving behind it;
+the boxes over the map are glass too. The arrow by the title (or a click on the screen's left edge) hides the panel, and
+the tab that comes out at the left edge brings it back; the camera keeps the board centred in whatever the panel leaves
+free. On a phone the map's top band stays clear and the glass panel scrolls below it. If the system asks for less
+transparency, the glass turns solid.
+
 On the map: drag to pan, right-drag to rotate, scroll to zoom, double-click to zoom in on a spot.
 Click silage bales to sell hay, click a vehicle to follow it, and look out for golden bales.
 The tool buttons reset the view, switch between day and night and summer and winter, and turn the sound
-on and off. The gear with the map buttons (top right) opens the settings: colour theme (pine green, light or OLED),
+on and off. The gear with the map buttons (top right) opens the settings: colour theme (pine green with pale moss buttons, a misty light
+theme with the sea's teal, or OLED black with aurora mint),
 master, effects and ambience volume, graphics quality, and starting over. All sound is synthesised in
 the browser, and the ambience follows the camera: zoom in on the sea for waves and gulls, on a forest
 for birdsong (owls at night, crickets over the fields), on the E18 for passing cars, or on a data centre
@@ -132,7 +139,7 @@ build makes no external requests.
 ## Layout
 
 - `src/game.js` – the rules and all numbers (buildings, projects, the fork, GEM-1); no DOM, used by the simulator
-- `src/main.js` – UI: panel, clicker, news ticker, Borgåbladet, save/load, both endings; loads the 3D world lazily
+- `src/main.js` – UI: panel, clicker, Borgåbladet, save/load, both endings; loads the 3D world lazily
 - `src/icons.js` – the panel's SVG icons for the buildings, the goal's steps and the fork (no DOM)
 - `src/sound.js` – sound effects and ambience, synthesised with the Web Audio API (no audio files)
 - `src/world/listen.js` – what the camera hears: sea, forest, farmland, E18 and data centres round the view
@@ -165,7 +172,8 @@ build makes no external requests.
   - `winter.js` – the summer/winter switch: a shader patch that puts snow on everything facing up, sea ice, falling snow; and Snäckviken's everlasting winter
   - `flood.js` – Hammars sinking on the Googol route: the ground drops below the sea, and what stands on it goes with it
   - `gem.js` – the bad ending: a shader patch that turns materials into paperclips inside a growing front, loose 3D paperclips, the giant one
+  - `view.js` – the camera view that frames the part of the map the floating panel leaves free (no three.js)
   - `particles.js`, `overlay.js`, `kit.js` – smoke and dust, HTML labels and pops, modelling helpers
 - `src/assets/` – the 3D models, one file per asset, with no placement or game logic: `nature/` (trees, rocks, boats, gulls, bales), `buildings/` (houses, cathedral, manor, Kungsporten, the refinery, data centres, towers, rink, pitch, swimming hall, …), `vehicles/` (one file per vehicle, `models.js` the registry), `machines/`, `people/`, `lovisa/` (Lovisa's landmarks), `tabletop/` (dice, money, spare houses, compass)
-- `src/style.css` – styles
+- `src/style.css` – styles: the layout, the glass, the three colour themes and the phone layout
 - `scripts/sim.js` – pacing simulator
