@@ -7,7 +7,7 @@ import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
 import { traffic } from './traffic.js'
 import { MAP_CAP, STRESS_MAX } from '../caps.js'
 import { buildLights } from './lights.js'
-import { moverTakes, carTakes } from './signal.js'
+import { moverTakes, carTakes, oncomingMutual } from './signal.js'
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
 import { lamps, vehicle } from '../assets/vehicles/parts.js'
@@ -264,6 +264,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const t = clamp((x - mx) * hx + (z - mz) * hz, -(half - .5), half - .5)
     return Math.hypot(x - mx - hx * t, z - mz - hz * t)
   }
+  // two big ones meeting in a bend, each held up by the other (heldBy, last frame), coming towards each other (fx fz:
+  // self's way there; oncomingMutual in signal.js): they are passing, not queueing, and only the corners of their long
+  // boxes swing across the middle of the bend. Then only the other's middle line in self's lane holds it (bodyD), not
+  // any corner of its box (without this both stood for good)
+  const meets = (u, self, fx, fz) => !!self && oncomingMutual(self, u.ref, u.hx * fx + u.hz * fz)
   // the room ahead of a mover along its own way (P from s, dir its way, in its lane at m times the lane: overtaking, -1),
   // to anything whose body is on it: round a roundabout or a bend too, where clearAhead's straight look misses things.
   // Returns the gap; pathBy: what is there
@@ -282,6 +287,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const w = P.dir(sk, 2, _pw), wx = w[0] * dir, wz = w[1] * dir
       for (const u of movers) {
         if (u.ref === self || Math.abs(u.x - x) > u.half + 3 || Math.abs(u.z - z) > u.half + 3 || Math.abs(u.y - y) > 2.5) continue
+        if (meets(u, self, wx, wz)) { if (bodyD(x, z, u.x, u.z, u.hx, u.hz, u.half) < hw + .2) { best = g; pathBy = u.ref; break } continue }
         // (its collision box against ours, a nose as wide as we are, hw; one in the lane beside, going our way or the
         // other, is just clear of it)
         const facing = u.hx * wx + u.hz * wz < -.3 && !(u.ref?.ov > .3)
@@ -324,7 +330,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const x = o.position.x, y = o.position.y, z = o.position.z, fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
     let best = Infinity; block = null
     for (const m of movers) {
-      if (m.ref === self) continue
+      // (nor one waiting for self: its straight look sees one pointed at it that its way out turns away from, as a tanker
+      // leaving Snigel's lot at one waiting to turn in; pathClear still stops it for anything really on its way)
+      if (m.ref === self || (self && m.ref?.heldBy === self)) continue
       // (a bus pulling out of a bay ahead, indicating: the trucks behind in the lane beside stop for it too)
       const lat = m.ref?.yieldOut ? 4.8 : 2.3
       // (its middle, and its back end: on a bend a long one's middle can be out of line while its back is right ahead)
@@ -2197,7 +2205,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       state: c.P.park && c.s > c.P.park.s - 1 && c.v < .4 ? 'parked' : c.v < .5 ? 'held' : 'moving',
       why: c.v < .5 ? c.why : null, wt: c.wt || 0, goal: carGoal(c), roads: roadsAhead(c.P, c.s, 1, c.P.rid),
       route: c.P.tourId ? `TOUR-${c.P.tourId}` : null, next: N && N.sIn - c.s < 60 ? N.node : null, by: c.v < .5 ? idOf(c.heldBy) : null,
-      x: c.x, z: c.z, way: { P: c.P, s: c.s, dir: 1 }, ghost: c.ghost > 0, boss: false,
+      x: c.x, y: c.y, z: c.z, way: { P: c.P, s: c.s, dir: 1 }, ghost: c.ghost > 0, boss: false,
     }
   }
   function fleetInfo(F, v) {
@@ -2213,7 +2221,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // (a path driven back along itself: the same route, ':tillbaka')
       route: P.routeId ? P.routeId + (dir < 0 ? ':tillbaka' : '') : null,
       next: v.jNext?.N ?? null, by: v.why ? idOf(v.heldBy) : null,
-      x: obj.position.x, z: obj.position.z, way: { P, s, dir }, ghost: v.ghost > 0, boss: v.boss > 0,
+      x: obj.position.x, y: obj.position.y, z: obj.position.z, way: { P, s, dir }, ghost: v.ghost > 0, boss: v.boss > 0,
     }
   }
   function debugInfo(obj) {
@@ -2258,6 +2266,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // (the traffic lights, for probing their clocks from a script: lights.js)
     debugLights: () => lights,
     lightsAt: node => !!lights.at(node),
+    // a lit junction's lights now (debug mode): its through road, and the state of each phase ('g', 'y', 'r'), and how
+    // long its all-red has been held for a busy box
+    lightState(node) { const l = lights.at(node); return l ? { thru: l.thru, main: lights.state(l, 0), other: lights.state(l, 1), held: l.sig.held } : null },
     debugLog(on) { dbgOn = !!on; if (!on) dbgEvents.length = 0 },
     // debug mode's stress test: k times the fleets' caps and the road cars (1: as in normal play). The fleets take it at
     // their next set(n) (world.setStress draws the world again); the spare cars come on from the edges over a few seconds

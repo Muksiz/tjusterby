@@ -661,11 +661,13 @@ const FOLLOW_NAME = { bil: 'bilen', traktor: 'traktorn', bonde: 'traktorn', last
 function followChip(kind, obj = null) {
   followObj = obj; followKind = kind
   $('#follow').hidden = !kind && cruiseMusic <= 0
-  if (kind) $('#followk').textContent = kind === 'dumper' ? (obj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper') : FOLLOW_NAME[kind] || ''
+  if (kind) $('#followk').textContent = kind === 'dumper' ? (obj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper') : kind === 'korsning' ? `korsning ${obj?.userData.junction?.id ?? ''}` : FOLLOW_NAME[kind] || ''
   $('#followt').hidden = !kind; $('#fstop').hidden = !kind
   // (no station before the mast is up: the vehicles play their cassettes, and the cruise's cars theirs)
   onAir = gupiOnAir(S); setStation(onAir)
-  radio(kind && (onAir || cruiseMusic <= 0) ? kind : cruiseMusic > 0 ? 'cruise' : null, jokRadio()); newsIn = 35
+  // (a junction followed in debug mode has no radio)
+  const rk = kind === 'korsning' ? null : kind
+  radio(rk && (onAir || cruiseMusic <= 0) ? rk : cruiseMusic > 0 ? 'cruise' : null, jokRadio()); newsIn = 35
 }
 radioListener(now => {
   const r = $('#radio')

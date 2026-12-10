@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { debugOn, debugLines, debugFleet, selLines, reasonText, reasonColor, REASONS, REASON_COLORS, MANY, settle, settleRows, isStuck, LONG_WAIT } from '../src/debug.js'
+import { CROSS_ROWS, debugOn, debugLines, debugFleet, selLines, reasonText, reasonColor, REASONS, REASON_COLORS, MANY, settle, settleRows, isStuck, LONG_WAIT } from '../src/debug.js'
 
 describe('debug mode', () => {
   test('is on only in developer mode with the switch on', () => {
@@ -42,12 +42,12 @@ describe('debug mode', () => {
     expect(lines.slice(0, 4)).toEqual(['58 fps', 'Bilar: 31', 'Tankbilar: 4 (1 står)', 'Bussar: 2'])
     // (the reasons, most first, none with none)
     expect(lines.slice(4, 8)).toEqual(['', 'Väntar:', '  5 × Rött ljus', '  2 × I kö bakom en bil'])
-    expect(lines.at(-1)).toBe('Klicka på ett fordon för att följa det')
+    expect(lines.at(-1)).toBe('Klicka på ett fordon eller en korsning (K-märket) för att följa den')
   })
 
   test('the readout copes with no snapshot or missing parts', () => {
     expect(debugLines(null)).toEqual([])
-    expect(debugLines({})).toEqual(['0 fps', 'Bilar: 0', '', 'Klicka på ett fordon för att följa det'])
+    expect(debugLines({})).toEqual(['0 fps', 'Bilar: 0', '', 'Klicka på ett fordon eller en korsning (K-märket) för att följa den'])
   })
 
   test('the vehicle followed: what it does and why, its goal and its roads', () => {
@@ -169,5 +169,18 @@ describe('fleet caps and the stress test', () => {
       expect(S.jokIdx.length).toBe(1)
       expect(S.jokIdx[0]).toBeLessThan(MAP_CAP.dumper)
     }
+  })
+
+  test('a junction followed: its lights and who waits there, longest first, the stuck marked', () => {
+    const held = [{ id: 'BUS-2', why: 'box', for: 80, stuck: true, by: 'BUS-4' }, { id: 'BIL-3', why: 'light', for: 12, stuck: false }]
+    const lines = selLines({ cross: true, id: 'K7', name: 'r0×r7', kind: 'ljus', lights: 'r0 rött · r7 grönt', held })
+    expect(lines[0]).toBe('K7 · r0×r7 (trafikljus)')
+    expect(lines).toContain('  Ljus: r0 rött · r7 grönt')
+    expect(lines).toContain('  Väntar här: 2, fast: 1')
+    expect(lines).toContain('  ! BUS-2: Ingen plats efter korsningen (80 s), bakom BUS-4')
+    expect(lines).toContain('  · BIL-3: Rött ljus (12 s)')
+    expect(selLines({ cross: true, id: 'K1', name: 'Rondell r1/r6', kind: 'rondell', held: [] })).toEqual(['K1 · Rondell r1/r6 (rondell)', '  Ingen väntar här'])
+    const many = Array.from({ length: CROSS_ROWS + 3 }, (_, i) => ({ id: 'BIL-' + i, why: 'light', for: 1 }))
+    expect(selLines({ cross: true, id: 'K2', name: 'r0×r1', held: many }).at(-1)).toBe('  … och 3 till')
   })
 })

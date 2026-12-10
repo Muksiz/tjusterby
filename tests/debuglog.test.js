@@ -102,14 +102,41 @@ describe('the traffic log', () => {
     L.sample(0, .5, [held('A', 'path')])
     L.note(1, 'ghost', { id: 'DUMP-3', node: 'K4' })
     expect(L.events.at(-1)).toMatchObject({ t: 1, type: 'ghost', id: 'DUMP-3' })
-    const file = exportLog(L, { meta: { board: 'main' }, junctions: nameNodes([node(0, 0, ['r0', 'r1'])]), routes: [{ id: 'BUS:Box' }], vehicles: [{ id: 'BUS-1' }], reasons: { path: 'Något står i vägen' } })
+    // (a junction in focus is in the file even with nothing stuck there: the one followed, or looked at)
+    const file = exportLog(L, { meta: { board: 'main' }, junctions: nameNodes([node(0, 0, ['r0', 'r1'])]), routes: [{ id: 'BUS:Box' }], vehicles: [{ id: 'BUS-1' }], reasons: { path: 'Något står i vägen' }, focus: ['K1'] })
     expect(file.readme).toBe(LOG_README)
     expect(file.readme.join(' ')).toMatch(/Felsökningsläge/)
     expect(file.meta).toMatchObject({ board: 'main', jamAfter: JAM_AFTER })
     expect(file.junctions[0]).toEqual({ id: 'K1', name: 'r0×r1', kind: 'korsning', x: 0, z: 0, roads: ['r0', 'r1'] })
     expect(file.junctions[0].node).toBeUndefined()
-    expect(JSON.parse(JSON.stringify(file)).events.length).toBe(1)
+    // (the ghost was at K4, not in the file: only the events of the junctions and vehicles in it)
+    expect(JSON.parse(JSON.stringify(file)).events.length).toBe(0)
     L.clear()
     expect([L.events.length, L.samples.length, L.hotspots().length, L.span]).toEqual([0, 0, 0, 0])
+  })
+
+  test('the saved file holds only what is blocked, not the whole map', () => {
+    const L = jamLog()
+    // X and Y wait on each other at K7 (a ring: stuck after JAM_AFTER s); A waits at a red light at K2, not stuck
+    for (let t = 0; t <= JAM_AFTER + 1; t += .5) L.sample(t, .5, [held('A', 'light', 'K2'), held('X', 'path', 'K7', 'Y'), held('Y', 'path', 'K7', 'X')])
+    L.note(3, 'ghost', { id: 'DUMP-9', node: 'K9' })
+    const junctions = nameNodes([node(0, 0, ['r0', 'r1']), node(50, 0, ['r0', 'r2']), node(90, 0, ['r0', 'r3'])]).map((n, i) => ({ ...n, id: ['K2', 'K7', 'K9'][i] }))
+    const vehicles = [{ id: 'A', route: 'BUS:Box' }, { id: 'X', route: 'DUMP:borga:tillbaka', why: 'path' }, { id: 'Y', why: 'path' }, { id: 'Q', route: 'TANK:e18-2' }]
+    const routes = [{ id: 'BUS:Box' }, { id: 'DUMP:borga' }, { id: 'TANK:e18-2' }]
+    const file = exportLog(L, { junctions, vehicles, routes, reasons: { light: 'Rött ljus', path: 'Något står i vägen', loop: 'Låst' } })
+    expect(file.junctions.map(j => j.id)).toEqual(['K7'])
+    expect(file.vehicles.map(v => v.id)).toEqual(['X', 'Y'])
+    expect(file.routes.map(r => r.id)).toEqual(['DUMP:borga'])
+    expect(file.hotspots.map(h => h.node)).toEqual(['K7'])
+    expect(file.events.every(e => ['X', 'Y'].includes(e.id))).toBe(true)
+    expect(Object.keys(file.reasons)).toEqual(['path'])
+    expect(file.meta).toMatchObject({ stuckNow: 2, heldNow: 3 })
+    // the vehicle followed, and the junction looked at, come too
+    const f2 = exportLog(L, { junctions, vehicles, routes, focus: ['K2'], details: { text: 'x', followed: { id: 'Q' } } })
+    expect(f2.junctions.map(j => j.id).sort()).toEqual(['K2', 'K7'])
+    expect(f2.vehicles.map(v => v.id).sort()).toEqual(['A', 'Q', 'X', 'Y'])
+    // who waits at a junction now, longest first, stuck or not
+    expect(L.heldAt('K7').map(h => [h.id, h.stuck])).toEqual([['X', true], ['Y', true]])
+    expect(L.heldAt('K2')[0]).toMatchObject({ id: 'A', why: 'light', stuck: false })
   })
 })

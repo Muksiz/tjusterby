@@ -262,6 +262,9 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 #dbgout{padding:22px;gap:16px}
 .sheet form[hidden],.dbgdet[hidden]{display:none}
 /* debug mode's junction ids on the map (world/index.js nameJunctions) */
+.lb3.tag3{font:600 10px/1 ui-monospace,Menlo,Consolas,monospace;color:#fff;background:rgb(10 20 30 / .62);padding:1px 3px;border-radius:3px;text-shadow:none;translate:-50% -100%;pointer-events:none}
+.lb3.tag3.held{background:rgb(160 30 20 / .8)}
+.lb3.tag3.stuck{background:rgb(200 20 160 / .9)}
 .lb3.dbgk{font:700 11px/1 ui-monospace,Menlo,Consolas,monospace;color:#7fe3ff;background:rgb(10 20 30 / .7);padding:2px 4px;border-radius:4px;text-shadow:none}
 .follow{position:absolute;top:12px;left:calc(var(--cover) + (100% - var(--cover)) / 2);translate:-50% 0;z-index:2;background:var(--glass);border-radius:999px;padding:7px 16px;font-size:14px;font-weight:600;pointer-events:none}
 .follow[hidden]{display:none}

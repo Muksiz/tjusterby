@@ -41,3 +41,9 @@ export function moverTakes(x, z, fx, fz, m) {
   return Math.abs(dx * m.hx + dz * m.hz) < m.half + .5 && Math.abs(dx * m.hz - dz * m.hx) < m.hw + .3
 }
 export const carTakes = (x, z, fx, fz, c, r) => c.hx * fx + c.hz * fz >= ONCOMING && Math.abs(c.x - x) < r && Math.abs(c.z - z) < r
+
+// Two of the player's vehicles each held up by the other (a.heldBy is b, b.heldBy is a), coming towards each other (dot:
+// how far their headings agree, below MEET_DOT): they are meeting, each in its own lane, and only the corners of their
+// long boxes swing across the middle of a bend (vehicles.js pathClear then looks only at the other's middle line)
+export const MEET_DOT = -.3
+export const oncomingMutual = (a, b, dot) => !!a && !!b && a !== b && dot < MEET_DOT && a.heldBy === b && b.heldBy === a

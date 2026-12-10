@@ -143,6 +143,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const dbg = debugView(scene, L, infra, vehicles), carProxy = new THREE.Object3D()
   carProxy.userData.kind = 'bil'; carProxy.visible = false
   scene.add(carProxy)
+  // (and one for a junction followed: a click on its K label; userData.junction is the named junction, debuglog.js)
+  const crossProxy = new THREE.Object3D()
+  crossProxy.userData.kind = 'korsning'
+  scene.add(crossProxy)
   let selInfo = null
   // debug mode's junction ids (src/debuglog.js nameNodes: K1…, by name, again when the network changes), labelled on the
   // map, and the traffic log it keeps while on (jamLog: fed twice a second, saved by main.js with world.debugLog())
@@ -172,6 +176,29 @@ export async function createWorld(container, hooks, opts = {}) {
     const walk = v => { if (v?.at && v.len != null) add(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk) }
     walk(infra.routes)
     return out
+  }
+  // debug mode, zoomed in (the camera within TAG_ZOOM of what it looks at): the ids of the vehicles within TAG_NEAR of it
+  // (over the diamond a held one wears: debugview.js)
+  const TAG_ZOOM = 170, TAG_NEAR = 130
+  let tagT = 0, tagsOn = false
+  function drawTags() {
+    const tg = controls.target
+    if (!dbg.on || where !== 'main' || camera.position.distanceTo(tg) > TAG_ZOOM) { if (tagsOn) { overlay.tags([]); tagsOn = false } return }
+    const stuck = new Set(tlog.stuckNow().map(h => h.id)), out = []
+    for (const i of vehicles.debugList(true)) {
+      if (Math.abs(i.x - tg.x) > TAG_NEAR || Math.abs(i.z - tg.z) > TAG_NEAR || i.state === 'parked') continue
+      out.push({ text: i.id, x: i.x, y: (i.y ?? L.height(i.x, i.z)) + (i.kind === 'bil' ? 9 : 10.5), z: i.z, cls: stuck.has(i.id) ? 'stuck' : i.why ? 'held' : '' })
+    }
+    overlay.tags(out); tagsOn = true
+  }
+  // a junction followed, for the readout (debug.js selLines) and the log: who waits there now (the log's last sample), its
+  // lights if it has any
+  const LIGHT_WORD = { g: 'grönt', y: 'gult', r: 'rött' }
+  function crossInfo(n) {
+    if (!n) return null
+    const ls = vehicles.lightState(n.node), others = n.roads.filter(r => r !== ls?.thru).join('/')
+    const lights = ls && `${ls.thru} ${LIGHT_WORD[ls.main]} · ${others} ${LIGHT_WORD[ls.other]}${ls.held > .5 ? ` · allrött hålls (${Math.round(ls.held)} s)` : ''}`
+    return { cross: true, id: n.id, name: n.name, kind: n.kind, x: n.x, z: n.z, lights, held: tlog.heldAt(n.id) }
   }
   const logItem = i => ({ id: i.id, kind: i.kind, why: i.why, node: junctionOf(i.next, i.x, i.z)?.id ?? null, x: i.x, z: i.z, by: i.by ?? null })
   const sites = buildSites(L, scene, rail, emit, vehicles)
@@ -435,6 +462,24 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     return best
   }
+  // debug mode: the junction whose K label (or middle) is near the screen point (x, y), or null; label: only by its label
+  function junctionNear(x, y, label = false) {
+    const r = renderer.domElement.getBoundingClientRect()
+    let best = null, bd = label ? 16 : 22
+    for (const n of named) for (const dy of label ? [18] : [18, 0]) {
+      _cp.set(n.x, Math.max(0, L.height(n.x, n.z)) + dy, n.z).project(camera)
+      if (_cp.z > 1) continue
+      // (the label stands just above the point: its middle about 8 px higher)
+      const d = Math.hypot(r.left + (_cp.x + 1) / 2 * r.width - x, r.top + (1 - _cp.y) / 2 * r.height - (dy ? 8 : 0) - y)
+      if (d < bd) { bd = d; best = n }
+    }
+    return best
+  }
+  function followJunction(n) {
+    crossProxy.userData.junction = n
+    crossProxy.position.set(n.x, Math.max(0, L.height(n.x, n.z)), n.z)
+    startFollow(crossProxy)
+  }
   // (the stand-in where its car is; hidden once the car has left the road, so following it ends)
   function moveProxy() {
     const c = carProxy.userData.car
@@ -454,9 +499,14 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
     let h = pick(e.clientX, e.clientY)
     // (debug mode: a background car near the click, unless one of the player's vehicles was hit: follow it)
+    // (or a junction: its K label first, then a car, then near the junction's middle: follow the junction)
     if (dbg.on && where === 'main' && !e.shiftKey && !FOLLOW_KINDS.includes(h?.kind)) {
+      const j = junctionNear(e.clientX, e.clientY, true)
+      if (j) { followJunction(j); return }
       const c = carNear(e.clientX, e.clientY)
       if (c) { carProxy.userData.car = c; moveProxy(); startFollow(carProxy); return }
+      const j2 = !h && junctionNear(e.clientX, e.clientY)
+      if (j2) { followJunction(j2); return }
     }
     if (!h) return
     // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
@@ -756,10 +806,12 @@ export async function createWorld(container, hooks, opts = {}) {
     // debug mode: the followed vehicle's state, its way ahead, the marks
     if (dbg.on) {
       if (carProxy.userData.car) moveProxy()
-      selInfo = follow && where === 'main' ? vehicles.debugInfo(follow) : null
+      selInfo = follow === crossProxy ? crossInfo(crossProxy.userData.junction) : follow && where === 'main' ? vehicles.debugInfo(follow) : null
       // (its reason as its queue's head has it: debug.js settle, from the log's last sample)
       if (selInfo?.why) { const h = tlog.heldNow.find(h => h.id === selInfo.id); if (h) selInfo = { ...selInfo, why: h.why, head: h.head ?? null, loop: !!h.loop } }
       dbg.update(dt, selInfo)
+      // (zoomed in: every vehicle near what the camera looks at wears its id, red while held, magenta when stuck)
+      if ((tagT += dt) >= .1) { tagT = 0; drawTags() }
       // the log, twice a second: who is held up where and why, and who drove through or took the way
       if ((logT += dt) >= .5 && !frozen) {
         nameJunctions()
@@ -926,7 +978,7 @@ export async function createWorld(container, hooks, opts = {}) {
       vehicles.showBoxes(!!on); dbg.set(on); vehicles.debugLog(on)
       if (on && !dbg.logging) { dbg.logging = true; tlog.clear(); namedOf = null; nameJunctions() }
       if (!on) { dbg.logging = false; for (const n of named) overlay.unlabel('dbg' + n.id) }
-      if (!on) { selInfo = null; carProxy.userData.car = null; carProxy.visible = false; if (follow === carProxy) { follow = null; hooks.onFollow?.(null) } }
+      if (!on) { selInfo = null; carProxy.userData.car = null; carProxy.visible = false; overlay.tags([]); tagsOn = false; if (follow === carProxy || follow === crossProxy) { follow = null; hooks.onFollow?.(null) } }
     },
     // a snapshot for debug mode's readout (debugLines): the frame rate, the background cars on the road, and each of the
     // player's fleets on the road and how many of them have stood or crawled for more than `held` s
@@ -941,7 +993,7 @@ export async function createWorld(container, hooks, opts = {}) {
         fleets: { Tankbilar: fleet(vehicles.trucks), Bussar: fleet(vehicles.buses), Dumprar: fleet(vehicles.dumpers), Sopbilar: fleet(vehicles.sopbil) },
         // what the vehicles held up now are waiting for (reason code -> how many), and the one followed
         held: settleRows(vehicles.debugHeld()).reduce((a, h) => { a[h[3]] = (a[h[3]] || 0) + 1; return a }, {}),
-        sel: selInfo && { ...selInfo, way: undefined, next: undefined, junction: jName(junctionOf(selInfo.next, selInfo.state === 'moving' && !selInfo.why ? null : selInfo.x, selInfo.z)) },
+        sel: selInfo?.cross ? selInfo : selInfo && { ...selInfo, way: undefined, next: undefined, junction: jName(junctionOf(selInfo.next, selInfo.state === 'moving' && !selInfo.why ? null : selInfo.x, selInfo.z)) },
         // the junctions with the most held near them since the log started, and how long it has run
         hot: tlog.hotspots(3).map(h => ({ ...h, name: named.find(n => n.id === h.node)?.name ?? '' })),
         span: tlog.span,
@@ -954,10 +1006,17 @@ export async function createWorld(container, hooks, opts = {}) {
       nameJunctions()
       const vs = vehicles.debugList(true).map(i => ({ id: i.id, kind: i.kind, state: i.state, why: i.why ?? null, for: Math.round(i.wt || 0), route: i.route ?? null, goal: i.goal ?? null, junction: junctionOf(i.next, null)?.id ?? null, x: Math.round(i.x), z: Math.round(i.z), roads: i.roads }))
       const count = k => vs.filter(v => v.kind === k).length
+      const followedAt = selInfo && !selInfo.cross ? junctionOf(selInfo.next, selInfo.x, selInfo.z) : null
+      const followed = !selInfo ? null : selInfo.cross
+        ? { junction: selInfo.id, name: selInfo.name, kind: selInfo.kind, lights: selInfo.lights ?? null, held: selInfo.held }
+        : { id: selInfo.id, name: selInfo.name, why: selInfo.why ?? null, route: selInfo.route ?? null, goal: selInfo.goal ?? null, junction: jName(followedAt), x: Math.round(selInfo.x), z: Math.round(selInfo.z) }
       return exportLog(tlog, {
         meta: { saved: new Date().toISOString(), board: where, cars: count('bil'), tankers: count('lastbil'), buses: count('buss'), dumpers: count('dumper'), rubbish: count('sopbil'), time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on, ...meta },
         junctions: named, routes: routeList(), vehicles: vs, reasons: Object.fromEntries(Object.entries(REASONS).map(([k, [t]]) => [k, t])),
-        details: details == null ? null : { text: details, followed: selInfo ? { id: selInfo.id, name: selInfo.name, why: selInfo.why ?? null, route: selInfo.route ?? null, goal: selInfo.goal ?? null, junction: jName(junctionOf(selInfo.next, selInfo.x, selInfo.z)), x: Math.round(selInfo.x), z: Math.round(selInfo.z) } : null, camera: controls.target.toArray().map(v => Math.round(v)) },
+        details: details == null ? null : { text: details, followed, camera: controls.target.toArray().map(v => Math.round(v)) },
+        // (only what is blocked goes in the file, and the junctions in focus: the one followed, or the one followed vehicle
+        // is at, and the one the camera looks at)
+        focus: [selInfo?.cross ? selInfo.id : followedAt?.id, nearestNode(named, controls.target.x, controls.target.z, 60)?.id].filter(Boolean),
       })
     },
     debugLogClear() { tlog.clear() },

@@ -121,8 +121,21 @@ export function debugLines(st, sel = null) {
 }
 
 // the vehicle followed: what it is, what it does and why, where it is going and by which roads
+// a junction followed (sel.cross: world index.js): its id and name, its lights, and who waits there, longest first
+export const CROSS_ROWS = 8
+const CROSS_KIND = { rondell: 'rondell', ljus: 'trafikljus', korsning: 'korsning', möte: 'vägmöte' }
+function crossLines(sel) {
+  const lines = [`${sel.id} · ${sel.name}${CROSS_KIND[sel.kind] ? ` (${CROSS_KIND[sel.kind]})` : ''}`]
+  if (sel.lights) lines.push(`  Ljus: ${sel.lights}`)
+  const held = sel.held ?? [], stuck = held.filter(h => h.stuck).length
+  lines.push(held.length ? `  Väntar här: ${held.length}${stuck ? `, fast: ${stuck}` : ''}` : '  Ingen väntar här')
+  for (const h of held.slice(0, CROSS_ROWS)) lines.push(`  ${h.stuck ? '!' : '·'} ${h.id}: ${h.loop ? REASONS.loop[0] : reasonText(h.why)} (${Math.round(h.for)} s)${h.by ? `, bakom ${h.by}` : ''}`)
+  if (held.length > CROSS_ROWS) lines.push(`  … och ${held.length - CROSS_ROWS} till`)
+  return lines
+}
 export function selLines(sel) {
-  if (!sel) return ['Klicka på ett fordon för att följa det']
+  if (!sel) return ['Klicka på ett fordon eller en korsning (K-märket) för att följa den']
+  if (sel.cross) return crossLines(sel)
   const lines = [`${sel.name ?? sel.kind ?? 'Fordon'}${sel.id && sel.id !== sel.kind ? ` · ${sel.id}` : ''}`]
   let doing = sel.why ? reasonText(sel.why) : STATES[sel.state] ?? sel.state ?? ''
   if (sel.why && sel.wt >= 1) doing += ` (${Math.round(sel.wt)} s)`

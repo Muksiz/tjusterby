@@ -504,8 +504,14 @@ deadlock, after `JAM_AFTER` s; magenta on the map), or one held `LONG_WAIT` s wh
 junctions where something got stuck ("Fastnat", by each junction's `stuck` seconds); "Spara logg" first asks what the player saw
 (the `#dbgdlg` dialog: text required), then shows it all as JSON to copy (`#dbgcopy`: the clipboard, else the text
 selected for the person to copy; an app's web view, such as the preview's, may allow no downloads) or download (`#dbgdl`) (`world.debugLog(meta, details)`, `exportLog`: a `readme`
-with instructions for whoever reads it, then `details`: that text, the vehicle followed and the camera, then the ids,
-routes, vehicles, hotspots, events and samples), "Nollställ" starts it again. An agent can do the same from Playwright on the dev server:
+with instructions for whoever reads it, then `details`: that text, the vehicle or junction followed and the camera, then
+only what is blocked: the junctions where something got stuck and those in `focus` (the one followed, the one the camera
+looks at), the vehicles stuck now with what holds them up and the head of their queue (`stuckNow`), those held at those
+junctions, the one followed, and their routes, reasons and events, with the last samples), "Nollställ" starts it again.
+A click on a junction's K label (or near its middle, with no vehicle there) follows the junction (`crossProxy`,
+`followJunction`): the readout shows its lights and who waits there, longest first (`crossInfo`, `jamLog.heldAt`,
+debug.js `crossLines`). Zoomed in (the camera within `TAG_ZOOM`), every vehicle near what the camera looks at wears its id
+(`drawTags`, overlay.js `tags`), red while held and magenta when stuck. An agent can do the same from Playwright on the dev server:
 `window.__world.debugLog()`. Keep `LOG_README` in step with what the file holds.
 While debug mode is on the game can't end badly: main.js sets `S.noEnd` (every tick, and in `setDebug`), and game.js then
 skips jail on the second exposé (`exposeDue`), Albert's sabotage (`albertStep`) and GEM's ending project (`gemProject`).
@@ -518,7 +524,10 @@ in the other lane at `v.ov` 1; a semi-trailer follows it out, `articulate`'s `m`
 one out in their lane. Not the buses. Nothing may be in the other lane for `PASS_LOOK` along the way (`otherLaneBusy`), no
 light for 140 beyond the pass; one out passing goes back in if something comes before it is alongside, and never stops at a
 red light out there. The trucks and dumpers also look along their own way for anything on it (`pathClear`: round a
-roundabout or a bend, where `clearAhead`'s straight look misses), and the cars stop for any part of a truck's body (`bodyD`).
+roundabout or a bend, where `clearAhead`'s straight look misses), and the cars stop for any part of a truck's body (`bodyD`). Two of the
+player's vehicles meeting in a bend, each held up by the other and coming towards each other, are passing, not queueing
+(`passing`, signal.js `oncomingMutual`): the first to look goes on, and the other waits for it to pass. Without it both
+stood for good where their long boxes swing across the middle of the bend.
 Their speed (`paceAt`): the E18's, less on other roads, slow in lots, fields, loops and roundabouts and near Kungsporten,
 Kullo åkeri, Box Schakt, Biltema and Snigel (the tankers' paths are timed by it: `bendCost`'s rate).
 Time of day (`src/world/daytime.js`, DOM-free and tested): `tod` runs round the clock (`DAY_T` midday, `NIGHT_T`

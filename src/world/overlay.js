@@ -27,6 +27,10 @@ export function buildOverlay(root, L) {
   }
   const extra = {}
   const pops = []
+  // tags: small labels that move with what they name (debug mode: the vehicles' ids), from a pool of elements; set
+  // with tags(list) as often as they move, placed each frame
+  const tagEls = []
+  let tagList = []
   const tip = document.createElement('div')
   tip.className = 'tip3'
   tip.hidden = true
@@ -49,6 +53,17 @@ export function buildOverlay(root, L) {
       const l = extra[id]
       if (!l) return
       l.el.remove(); labels.splice(labels.indexOf(l), 1); delete extra[id]
+    },
+    // [{ text, x, y, z, cls }]: the tags on show now (an empty list hides them all)
+    tags(list) {
+      tagList = list
+      while (tagEls.length < list.length) { const el = document.createElement('div'); el.className = 'lb3 tag3'; layer.appendChild(el); tagEls.push({ el, text: null, cls: null }) }
+      tagEls.forEach((t, i) => {
+        const it = list[i]
+        if (!it) { if (t.text !== null) { t.el.style.display = 'none'; t.text = null } return }
+        if (t.text !== it.text) { t.el.textContent = t.text = it.text }
+        if (t.cls !== (it.cls ?? '')) { t.cls = it.cls ?? ''; t.el.className = `lb3 tag3 ${t.cls}` }
+      })
     },
     pop(pos, text, cls = '') {
       const el = document.createElement('div')
@@ -86,6 +101,13 @@ export function buildOverlay(root, L) {
         l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
         l.el.style.opacity = Math.min(1, (far - d) / 160).toFixed(2)
       }
+      tagList.forEach((it, i) => {
+        const el = tagEls[i].el
+        _v.set(it.x, it.y, it.z).project(camera)
+        if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) { el.style.display = 'none'; return }
+        el.style.display = ''
+        el.style.transform = `translate(${((_v.x * .5 + .5) * w).toFixed(1)}px, ${((-_v.y * .5 + .5) * h).toFixed(1)}px)`
+      })
       for (let i = pops.length - 1; i >= 0; i--) {
         const p = pops[i]
         p.t += dt

@@ -1,6 +1,6 @@
 // Headless tests for the traffic lights' cycle in src/world/signal.js: run with `bun test`.
 import { describe, test, expect } from 'bun:test'
-import { GREEN, AMBER, ALLRED, CYCLE, HOLD_MAX, phaseState, newSignal, stepSignal, moverTakes, carTakes } from '../src/world/signal.js'
+import { GREEN, AMBER, ALLRED, CYCLE, HOLD_MAX, phaseState, newSignal, stepSignal, moverTakes, carTakes, oncomingMutual } from '../src/world/signal.js'
 
 const run = (sig, secs, busy = () => false, dt = .1) => { for (let t = 0; t < secs; t += dt) stepSignal(sig, dt, busy(t)) }
 
@@ -63,5 +63,25 @@ describe('room past a light', () => {
   test('one clear of the point takes none', () => {
     expect(moverTakes(10, 0, 1, 0, bus(1, 0, 30, 0))).toBe(false)
     expect(moverTakes(10, 0, 1, 0, bus(1, 0, 10, 3))).toBe(false)
+  })
+})
+
+describe('two big ones meeting in a bend', () => {
+  test('each held up by the other, coming towards each other: they are meeting', () => {
+    const a = {}, b = {}
+    a.heldBy = b; b.heldBy = a
+    // (headings 144° apart, as two dump trucks in the bend at K4 that stood for good)
+    expect(oncomingMutual(a, b, Math.cos(144 / 57.3))).toBe(true)
+    // once a moves it is no longer held by b
+    a.heldBy = null
+    expect(oncomingMutual(b, a, Math.cos(144 / 57.3))).toBe(false)
+  })
+  test('one behind another going the same way, or held by something else, still waits', () => {
+    const a = {}, b = {}, c = {}
+    a.heldBy = b; b.heldBy = a
+    expect(oncomingMutual(a, b, .9)).toBe(false)
+    a.heldBy = c
+    expect(oncomingMutual(a, b, -1)).toBe(false)
+    expect(oncomingMutual(a, null, -1)).toBe(false)
   })
 })
