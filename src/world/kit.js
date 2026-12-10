@@ -1,5 +1,6 @@
 // Small modelling kit: merge coloured primitives into one geometry, shared materials, sign textures.
 import * as THREE from 'three'
+import { PARK } from './beam.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3()
@@ -50,10 +51,15 @@ export const MAT = {
   vcShiny: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .25 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x9fd3ea, roughness: .08, metalness: .6, emissive: 0xffd99a, emissiveIntensity: 0 }),
   lamp: new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),
+  // a modern vehicle's white headlamps (MAT.lamp, warm, is also an old car's: see beam.js TONE)
+  ledLamp: new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xeef4ff, emissiveIntensity: 0, roughness: .4 }),
+  // the two lamps dimmed to parking lights (see beam.js PARK)
+  lampPark: new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),
+  ledLampPark: new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xeef4ff, emissiveIntensity: 0, roughness: .4 }),
   red: new THREE.MeshStandardMaterial({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: .4 }),
 }
 // emissive materials that follow the night: [material, day intensity, night intensity]
-export const NIGHT_MATS = [[MAT.glass, 0, .55], [MAT.lamp, .05, 2.2], [MAT.red, .4, 2.4]]
+export const NIGHT_MATS = [[MAT.glass, 0, .55], [MAT.lamp, .05, 2.2], [MAT.ledLamp, .05, 2.2], [MAT.lampPark, .05, 2.2 * PARK.glass], [MAT.ledLampPark, .05, 2.2 * PARK.glass], [MAT.red, .4, 2.4]]
 
 export function mesh(geo, mat = MAT.vc, { shadow = true, receive = true } = {}) {
   const m = new THREE.Mesh(geo, mat)

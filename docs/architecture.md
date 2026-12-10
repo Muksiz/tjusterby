@@ -176,7 +176,10 @@ Three layers, with data flowing one way:
      is `TALK` in `main.js`, as many steps as `TALK_STEPS`).
 2. **`src/main.js`: UI.** Panel, clicker, news ticker, endings, and save/load to `localStorage`
    (`SAVE = 'tjusterby-idle-v2'`). The game is unpublished, so there are no saves to preserve:
-   change the shape of `S` freely, never write migrations, and never change the key. It loads
+   change the shape of `S` freely, never write migrations, and never change the key. A save is laid over a new game
+   with `restore` (game.js), one level deep, so a field added since (a new building in `S.own`, a new field of `S.sop`)
+   starts at its fresh value instead of `undefined`. The panel's SVG icons (`ICONS`, one for every building in `BUILD`)
+   are in `src/icons.js`. It loads
    the 3D world lazily with `import('./world/index.js')`, so three.js lives in its own chunk and the
    game still runs without WebGL. `src/sound.js` synthesises every sound with Web Audio: `sfx(name)` for
    effects (effects bus), `ambient(state, dt)` from the game loop (ambience bus); `setVolume` sets master, effects and
@@ -198,6 +201,20 @@ Three layers, with data flowing one way:
    …). `api.project(id)` maps project ids to the map site where a beacon appears.
    `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
    the other modules build meshes from them.
+   The 3D models live in `src/assets/`, one file per asset, in a folder per family: `nature/` (tree, rock,
+   sailboat, motorboat, gull, bale), `buildings/` (house, cathedral, manor, kungsporten, refinery, dataCentre, tower,
+   runway, snigelLogo, benkku, gupiMast, strom, rink, pitch, swimHall, busStop), `vehicles/` (tractor, tanker,
+   dumpTruck, lowboy, digger, rubbishTruck, bus, train, freight, car, ville, cruiser, raggare, plane; `parts.js` and
+   `lights.js` hold what they share: wheels, lamps, headlight beams, indicators; `models.js` is `MODELS`, the
+   builder of each kind by name), `machines/` (crane, excavator, loader), `people/` (person, envelope), `lovisa/`
+   (church, townhall, pernaChurch, fort, plant, harbourCrane, ship, dataCentre, bags) and `tabletop/` (die, note,
+   spareHouse, compass; `canvas.js` the texture helper they share). An asset only builds its model (geometry,
+   materials and the colours it comes in) at the origin and knows nothing of the land, the game or where it stands; the
+   world modules import the files they need and place, instance and animate them. `world/vehicles.js` sizes the
+   models for the board in a `MODELS` of its own (`BIG_SIZE`, `CAR_SIZE`). The terrain is its own module too:
+   `world/terrain.js` builds the ground, its painted texture and the water from the land's data in `land.js`. The
+   `tests/assets*.test.js` build every asset on its own; the ones that paint a canvas texture do so under `bun test`
+   with `tests/canvas-stub.js`.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types). With
    `prefs.autoFollow` (Inställningar, Kameran) the camera flies in and follows a vehicle bought if it is the first of its
@@ -257,7 +274,11 @@ down from the outer edge a little way into the ground (not round a `shape`, nor 
 flat pad (`rect`) runs `LOT_IN` on into it and lies level with its top (the pad's height plus `ROAD_UP`, where every car park's top and the vehicles on it are; `LOT_UNDER` 0), sloping to that before (land.js). The car parks built with `lotMesh` (kit.js) hide it:
 the roads and their markings are not drawn inside them (`clipUnderLots`, rectangles updated each frame by `updateLotClips`; nor under a roundabout's ring, `clipRing`),
 so their tops need only a road's polygon offset (-2; a bigger one draws a lot over the wheels on it, far off) and their sides none.
-`Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road.
+`Builder.dry` in towns.js checks a footprint every 3 units, inside the board and 1 unit clear of every road. Every building
+is also reached by road: `Builder.add` turns down one whose footprint's edge is more than `ROAD_REACH` (12) from a road's
+edge (`nearRoad`, on land.js `roadD`), and the towns, villages and farms (main board and Lovisa) try their spots through
+`Builder.roadside`, which pulls a spot out of reach in to the near side of the nearest road (within 60 units; the roads'
+points kept in 20-unit cells), so they still fill out along their roads.
 The tanker at the Sköldvik pier (the Eagle S) sails on the world clock: `src/world/voyage.js` (no three.js) holds its
 route down Sköldviksfjärden to past the board's south edge (a Catmull-Rom line through `ROUTE`, the heading taken from a
 chord along it so a long ship turns slowly), and `makeVoyage().pose(t)` gives the phase (`docked`, `back` off the berth,
@@ -267,8 +288,16 @@ speed at any time, each visit's stay drawn from a seeded source (`DOCK`, `AWAY`)
 (`renderer.localClippingEnabled`), so it sails off the model and not over the frame. With reduced motion it stays docked.
 In winter it breaks a lane in the ice: `iceLane(V, t)` (voyage.js) gives the ship's footprints every `LANE.step` seconds
 of world time over the last `LANE.life` (on a fixed grid of times, so they stay put), each open for `LANE.hold` seconds and
-then freezing over from its edges (`laneOpen`), with its floes (`laneFloes`, seeded per piece). tanker.js draws them a few
-times a second as flat dark water with a rim of broken ice and instanced floes, scaled by how frozen the water is (`winterK`).
+then freezing over from its edges (`laneOpen`), with its floes (`laneFloes`, seeded per piece). Each piece is only as
+wide as the hull (`LANE.pad`), so the ice meets the ship, and its outline is ragged (`laneOutline`, seeded per piece).
+tanker.js draws them a few times a second as grey slush of broken ice a shade darker than the sea ice, a thin ridge of
+crushed ice round it (another outline of the piece) and floes packed in it, scaled by how frozen the water is (`winterK`).
+The fishing spot in the bay east of the berth (`FISH_SPOT`): `src/world/fishspot.js` (no three.js) plans where things go
+from the land's `sdf` and a seeded source (`fishingPlan`: anchored rowboats in deep water, an angler on the nearest bank,
+holes in the ice each with a fisher sitting `FISH.seat` from it facing it, someone drilling a new one (`drill`), a
+kicksled clear of them), and `src/world/fishing.js` draws a summer group and a winter group. `update` shows one by
+`winterK` (as the boats are hidden on the ice), bobs the boats, jigs the rods and turns the ice auger (not with reduced
+motion), and hides both once the paperclips reach the spot (`inGem`).
 The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
 (`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
 roadnet.js: each leaves r2 on a stub at a T, ramp2 forking off ramp1's, and ends in a merge lane beside the E18; ramp3 loops
@@ -287,7 +316,7 @@ Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the
 The road network (`src/world/roadgraph.js`, `roadgeom.js`, no three.js; `roadmesh.js` draws it; `roadtool.js` the
 tools): every road on a board is a segment between two nodes, `L.net.N = { nodes, segs, marks }`. A node is `plain` (a
 junction, a bend or a dead end), `ring` (a roundabout), `turn` (a turning circle), `edge` (where a road leaves the
-board) or `merge` (a merge lane's end beside the E18); a segment has a `type` (`TYPES`: `grus`, `vag`, `gata`,
+board) or `merge` (a merge lane's end beside the E18); a segment has a `type` (`TYPES`: `grus`, `sten`, `vag`, `gata`,
 `motorvag`, `ramp`, each with its width, its `kind` as the traffic sees it, its lane and its tightest bend), its points
 `[x, z, y]`, and its `street`: the name of the road it is part of. `buildLand` still shapes and levels the map's roads
 with roadnet.js, then reads them into the network (`fromShaped`: junctions become nodes at the junction's middle, the
@@ -405,7 +434,15 @@ roundabout or a bend, where `clearAhead`'s straight look misses), and the cars s
 Their speed (`paceAt`): the E18's, less on other roads, slow in lots, fields, loops and roundabouts and near Kungsporten,
 Kullo åkeri, Box Schakt, Biltema and Snigel (the tankers' paths are timed by it: `bendCost`'s rate).
 Headlights (`addBeams`, `headlights(o, night, high)`): the trucks, buses, rubbish trucks and Ville's taxi light the road ahead
-at night (`nightK`, the update's night), and the high beams flash a glare at the lamps by day too.
+at night (`nightK`, the update's night), and the high beams flash a glare at the lamps by day too. Each vehicle has one
+quad of light ahead of its lamps, textured with `beamAlpha` (`world/beam.js`, no three.js, tested in `tests/beam.test.js`):
+a rounded fan, narrow at the car and widening ahead, in which two spots by the lamps widen and run together into one
+pool over a faint spill, with a dim glow on the road at the lamps; the right side reaches a little further. Old
+vehicles (the raggare's cars, the cruise, tractors, Neste's diesel, `OLD_SHARE` of the background cars: `c.old`) have
+warm lamps (`MAT.lamp`, `TONE.old`), the rest white ones (`MAT.ledLamp`, `TONE.modern`); `lampTone(g, old)` sets a
+model's, and the background cars draw their front lamps in instanced meshes, one per tone. A car standing in its bay
+dims to parking lights (`c.pk`, `parkFade`, `PARK`): its beam goes out (the instanced beam's tint, or `headlights`'s
+`park`) and its lamps switch to `MAT.lampPark`/`MAT.ledLampPark`, lit at `PARK.glass` of their full night glow.
 
 Adding a building or project usually touches all three layers: the entry in `game.js`, its panel
 text and possibly `worldState()` in `main.js`, and its model and `sync` handling (or a beacon site

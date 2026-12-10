@@ -166,7 +166,8 @@ nodes, each segment a road type with a look of its own, and the junctions shaped
 "Bygg vägar" (the road button among the map tools) opens the road tools on the board on show, and every change is
 made at once, with no reload:
 
-- **Road types.** Grusväg (gravel, ruts and potholes; the Hax road is one until it is paved), Landsväg (today's country
+- **Road types.** Grusväg (gravel, ruts and potholes; the Hax road is one until it is paved), Kullerstensgata
+  (cobblestones: grey granite setts edged with long kerb stones, as in Borgå's old town), Landsväg (today's country
   road, white edge lines and a yellow centre line), Stadsgata (an avenue: four lanes, kerbs, pavements and street
   lamps), Motorväg (the E18's look: median, lane lines, guard rails) and Ramp (narrow, one-way, with arrows).
 - **Rak** (straight) and **Kurva** (curved: start, a point the curve bends towards, end). A road snaps to a road's end
@@ -193,6 +194,10 @@ made at once, with no reload:
 
 For now building is free and changes nothing in the game's numbers: a price, a council vote on big roads and the
 villagers' anger at a motorway through their fields are open ideas.
+
+Every house, farm and barn on both boards stands within reach of a road (a short drive from its edge), so the towns,
+villages and farms line their roads. Where the map has no streets yet (Borgå's and Lovisa's old towns) there are
+fewer houses until it does.
 
 ## Lovisa
 
