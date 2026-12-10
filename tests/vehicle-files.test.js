@@ -13,7 +13,6 @@ import { MAT } from '../src/world/kit.js'
 
 // (the model's own shape: its visible meshes, not the headlights' strips or the glows, which are hidden until lit)
 const boxOf = o => { const b = new THREE.Box3(); o.updateMatrixWorld(true); o.traverse(c => { if (c.isMesh && c.visible) b.union(new THREE.Box3().setFromObject(c)) }); return b }
-const settings = name => JSON.parse(readFileSync(new URL(`../src/assets/vehicles/${name}`, import.meta.url), 'utf8'))
 // a box of colour c at (x, y, z), w x h x d, as a modelling tool exports one shape
 const shape = (c, [w, h, d], [x, y, z]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: c })); m.position.set(x, y, z); return m }
 // a small vehicle in the game's frame (+x forward, y up, +z its right): a body, two headlights, two tail lights,
