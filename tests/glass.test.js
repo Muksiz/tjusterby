@@ -129,6 +129,16 @@ describe('text on the accent buttons stays readable', () => {
     const kb = css.slice(css.indexOf('.kbtn{'), css.indexOf('}', css.indexOf('.kbtn{')))
     expect(kb).toContain('var(--gold-glass)')
   })
+
+  test('an action card that can\'t be used is unlit glass with muted text, not a faded accent', () => {
+    // --mut on --frost + --ctl-a is checked for contrast above; a faded accent (opacity) is not, and washed out in Dimma
+    const sel = '.act:disabled{', i = css.indexOf(sel)
+    expect(i).toBeGreaterThan(-1)
+    const body = css.slice(i, css.indexOf('}', i))
+    expect(body).toContain('opacity:1')
+    expect(body).toContain('var(--ctl-a)')
+    expect(body).toContain('color:var(--mut)')
+  })
 })
 
 describe('the glass is defined for every theme', () => {
