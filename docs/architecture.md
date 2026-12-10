@@ -571,6 +571,14 @@ model's, and the background cars draw their front lamps in instanced meshes, one
 dims to parking lights (`c.pk`, `parkFade`, `PARK`): its beam goes out (the instanced beam's tint, or `headlights`'s
 `park`) and its lamps switch to `MAT.lampPark`/`MAT.ledLampPark`, lit at `PARK.glass` of their full night glow.
 
+## Cinematics
+
+`cinematics/` holds films made apart from the game, not linked from it yet. `cinematics/intro/` is the intro: its
+own three.js scene with its own, more detailed models, textures and synthesised sound, nothing imported from `src/`.
+Like the game, its logic (`lib/`: timeline, road, cameras, sky, sound) has no DOM or three.js and is tested in
+`cinematics/intro/tests/`; `render.js` renders it to a video through headless Chromium and ffmpeg. Its README
+describes the film, the commands and the files. The song it plays is never in the repository.
+
 ## The asset editor
 
 `editor.html` (on the dev server only: `bun run dev`, then `/editor.html`; the build leaves it out) edits the vehicle
