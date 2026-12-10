@@ -158,7 +158,7 @@ describe('the glass is defined for every theme', () => {
 
   test('the surfaces that blur are the ledger, the settings and the boxes over the map, and the fallbacks turn them all off', () => {
     const blurred = new Set([...css.matchAll(/([^{}]+)\{[^}]*(?<!-webkit-)backdrop-filter:blur\(var\(--blur/g)].flatMap(m => m[1].split(',').map(s => s.trim())))
-    for (const sel of ['.panel', '.sheet', '.tool', '.follow', '.travel', '.hint', '.roadbox', '.tip3']) expect([sel, blurred.has(sel)]).toEqual([sel, true])
+    for (const sel of ['.panel', '.sheet', '.tools', '.follow', '.travel', '.hint', '.roadbox', '.tip3']) expect([sel, blurred.has(sel)]).toEqual([sel, true])
     const reduced = /@media\(prefers-reduced-transparency:reduce\)\{([^]*?)\n\}/.exec(css)?.[1] ?? ''
     for (const sel of blurred) expect([sel, reduced.includes(sel)]).toEqual([sel, true])
     // and they come after everything, so they win

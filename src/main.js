@@ -33,9 +33,10 @@ const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = restore(newGame(), load())
-const prefs = Object.assign({ autoFollow: true, night: false, winter: false, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
+const prefs = Object.assign({ autoFollow: true, night: false, winter: false, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
+prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 delete prefs.dev
 delete prefs.sound
@@ -766,9 +767,10 @@ async function boot() {
   } catch { /* private mode */ }
   setTool()
   // the controls hint goes away once the player has used the map
-  const hint = $('.hint'), hide = () => hint.classList.add('gone')
-  $('#mapbox canvas').addEventListener('pointerdown', hide, { once: true })
-  setTimeout(hide, 25000)
+  const hint = $('.hint'), hide = () => hint.classList.add('gone'), cvs = $('#mapbox canvas')
+  cvs.addEventListener('pointerdown', hide, { once: true })
+  cvs.addEventListener('wheel', hide, { once: true, passive: true })
+  setTimeout(hide, 15000)
 }
 
 // ---------- actions ----------
@@ -995,10 +997,10 @@ function afterChange() { update(); drawWorld(); save() }
 // ---------- map tools ----------
 function setTool() {
   $('#vday').classList.toggle('night', prefs.night)
-  $('#vday').title = prefs.night ? 'Natt (klicka för dag)' : 'Dag (klicka för natt)'
+  $('#vday').dataset.tip = prefs.night ? 'Natt (klicka för dag)' : 'Dag (klicka för natt)'
   $('#vday').setAttribute('aria-label', prefs.night ? 'Byt till dag' : 'Byt till natt')
   $('#vwinter').classList.toggle('winter', prefs.winter)
-  $('#vwinter').title = prefs.winter ? 'Vinter (klicka för sommar)' : 'Sommar (klicka för vinter)'
+  $('#vwinter').dataset.tip = prefs.winter ? 'Vinter (klicka för sommar)' : 'Sommar (klicka för vinter)'
   $('#vwinter').setAttribute('aria-label', prefs.winter ? 'Byt till sommar' : 'Byt till vinter')
 }
 $('#vhome').addEventListener('click', () => world?.home())
@@ -1006,6 +1008,24 @@ $('#travel').addEventListener('click', () => world?.travel('main'))
 $('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePrefs(); world?.setNight(prefs.night); setTool() })
 $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
 setTool()
+
+// ---------- ledger: sticky compact bank & collapsible sections ----------
+const panelEl = $('#panel')
+panelEl.addEventListener('scroll', () => {
+  const y = panelEl.scrollTop
+  if (y > 90) panelEl.classList.add('scrolled')
+  else if (y < 24) panelEl.classList.remove('scrolled')
+}, { passive: true })
+for (const btn of panelEl.querySelectorAll('.sec .sech')) {
+  const sec = btn.closest('.sec'), id = sec.id
+  const setFold = on => { sec.classList.toggle('collapsed', on); btn.setAttribute('aria-expanded', String(!on)) }
+  if (id && prefs.folded[id]) setFold(true)
+  btn.addEventListener('click', () => {
+    const next = !sec.classList.contains('collapsed')
+    setFold(next)
+    if (id) { if (next) prefs.folded[id] = true; else delete prefs.folded[id]; savePrefs() }
+  })
+}
 
 // ---------- the road tools (Vägbygge) ----------
 // Build, rebuild and bulldoze roads on the board on show (world/roadtool.js, on the road network of world/roadgraph.js),
