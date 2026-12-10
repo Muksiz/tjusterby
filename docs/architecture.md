@@ -744,8 +744,18 @@ board stays the game's map.
     Borgå and Sköldvik through `oldAt`; `buildGem`'s `k` scales its reach, the paperclips' number and `stageView`'s
     camera distances to this map's units. `endGem` sinks the data centres and raises the giant paperclip.
   The tabletop, the man in the Hindhår forest and developer mode's send-home are left for issue #153.
+- The sea (issue #146, `sea.js`): `seaSdf` works out how far each point is from the shore from the map's own water
+  (`L.sdf`, as the board's sea-going modules ask). `harbour` lays Sköldvik's harbour on this coast: a jetty out from
+  the shore nearest where the board has its pier, the tanker alongside it bow to the shore, and its way out straight
+  astern and then down the board's route (`voyage.js` `ROUTE`, through `oldAt`) to beyond the south edge.
+  `world/tanker.js` `buildTanker` takes that as its plan (`makeVoyage`'s berth, route, turn and `k`, which keeps
+  the board's timings on the longer way). `fishSpot` moves the fishing spot (`fishspot.js` `FISH_SPOT`) to the
+  water near where the board has it, about as far out as there. The boats keep to the sea south of where the board has
+  them (`buildBoats` `z0`, more of them), and the gulls fly where the board has them (`buildGulls`'s `at`).
 - `tests/simpletraffic.test.js` covers which junctions get lights.
 - `tests/simplerail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
+- `tests/simplesea.test.js` covers the distance to the shore, the harbour, the fishing spot and a voyage in another
+  harbour.
 - `tests/simpleevents.test.js` covers the airport's plot (levelled, its streets taken off), the flood on a ground in
   chunks (its height, the island, the chunks rebuilt) and GEM-1's front and views on a bigger map.
 - `tests/simplebuses.test.js` covers the lines' edges, the station square to its street, the stop off the junctions

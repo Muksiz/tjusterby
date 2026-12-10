@@ -33,7 +33,13 @@ import { BAY } from '../world/land.js'
 import { TIPS, HAULS } from '../world/land.js'
 import { clipToBoard } from '../world/geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway } from '../world/land.js'
-import { buildAirForest } from '../world/nature.js'
+import { buildAirForest, buildBoats, buildGulls } from '../world/nature.js'
+import { buildTanker } from '../world/tanker.js'
+import { ROUTE } from '../world/voyage.js'
+import { buildFishing } from '../world/fishing.js'
+import { FISH_SPOT } from '../world/fishspot.js'
+import { pier as pierModel } from '../assets/buildings/refinery.js'
+import { seaSdf, harbour, fishSpot } from './sea.js'
 import { buildFlood, HAMMARS } from '../world/flood.js'
 import { buildGem, gemifyScene, inGem, stageView } from '../world/gem.js'
 import { RAIL, KREPPELBY, AIR } from '../data.js'
@@ -289,6 +295,24 @@ export async function createWorld(container, hooks, opts = {}) {
   })
   for (const o of [sites.bar, sites.barScreen, sites.gupiLow]) if (o) flood.add(o)
   if (sites.gupiObj) flood.island(sites.gupiObj, 0)
+  // ---------- the sea (sea.js): the tanker at Sköldvik, the boats, the gulls and the fishing spot ----------
+  // (how far from the shore each point is, as the board's modules ask: L.sdf)
+  L.sdf = seaSdf(water, S)
+  // the harbour on this coast: the pier out from the shore where the board has it, the tanker alongside, and its way
+  // out down the fjord as the board has it, on to beyond the south edge
+  const port = harbour(L.sdf, oldAt(368, 548), ROUTE.slice(2).map(p => oldAt(...p)))
+  let tanker = null
+  if (port) {
+    const pier = pierModel()
+    pier.position.set(port.pier.x, 1, port.pier.z); pier.rotation.y = port.pier.a
+    scene.add(pier)
+    tanker = buildTanker(scene, emit, { berth: port.berth, route: port.route, turn: 3, k: oldK })
+  }
+  // the fishing spot: in the bay east of the berth, a little out from the shore
+  { const p = fishSpot(L.sdf, oldAt(FISH_SPOT.x, FISH_SPOT.z)); if (p) { FISH_SPOT.x = p[0]; FISH_SPOT.z = p[1] } }
+  const fishing = buildFishing(L, scene)
+  const boats = buildBoats(L, scene, { z0: oldAt(0, 200)[1], n: 16 })
+  const gulls = buildGulls(scene, oldAt)
   // GEM-1's paperclips (world/gem.js), spreading as far over this map as over the board
   const gem = buildGem(L, scene, emit, { low: quality === 'low', k: oldK })
   let frozen = false, endAnim = null
@@ -362,8 +386,8 @@ export async function createWorld(container, hooks, opts = {}) {
   let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
   const sky = buildSky(scene, renderer, { hemi, sun, bg, quality })
   const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
-  // (no boats yet, issue #146; Snäckviken's own winter is the old board's)
-  const winter = buildWinter(scene, { water: terrain.water, boats: [], quality, reduce, spot: false })
+  // (Snäckviken's own winter is the old board's)
+  const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce, spot: false })
   snowSpot(false)
   winter.set(winterAt(seasonMode, yearT), true)
   // (snow first: its patch has to sit inside gemify's, winter.js)
@@ -620,6 +644,10 @@ export async function createWorld(container, hooks, opts = {}) {
       if (railState.p >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
     gem.update(dt, reduce)
+    // the sea: the tanker on its voyage (still once the refinery is paperclips), the boats and gulls, the anglers
+    tanker?.update(clock, gem.stage != null && gem.stage >= 3, reduce, winterK)
+    if (!reduce && !frozen) { boats(clock, gem.stage != null ? inGem : null); gulls(clock) }
+    fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
     if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     vehicles.update(clock, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
     sites.update(clock, frozen ? 0 : dt, night, reduce, winterK)

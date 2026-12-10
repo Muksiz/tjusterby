@@ -209,7 +209,8 @@ function buildLane(scene, clip) {
   }
 }
 
-export function buildTanker(scene, emit) {
+// plan: another map's harbour, for voyage.js makeVoyage (the board's if none)
+export function buildTanker(scene, emit, plan) {
   // the ship is cut off at the board's south edge, so it sails off the model and not over its frame
   const edge = [new THREE.Plane(new THREE.Vector3(0, 0, -1), BOARD.z1)]
   const clip = { clippingPlanes: edge, clipShadows: true }
@@ -237,7 +238,7 @@ export function buildTanker(scene, emit) {
   ship.add(mesh(names, name, { shadow: false, receive: false }))
   scene.add(ship)
 
-  const voyage = makeVoyage()
+  const voyage = makeVoyage(undefined, plan)
   const lane = buildLane(scene, clip)
   let laneAcc = -1
   const smoke = emit.add({ x: 0, y: FUNNEL_TOP[1], z: 0, rate: .5, size: 3.5, grow: 10, life: 5, color: 0x9ea4a7, rise: 3, drift: 3 })
