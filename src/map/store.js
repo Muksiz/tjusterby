@@ -5,9 +5,19 @@ import { tileKey, tileRange } from './frame.js'
 import { decodeTile } from './tilefmt.js'
 import { makeHeights } from './ground.js'
 
+// the height grid's bytes: height.bin as it is, or (where a host serves no .bin files, such as the preview) a .json
+// file holding them as base64, { b64 }
+export async function heightBytes(fetchFile, file) {
+  const res = await fetchFile(file)
+  if (!file.endsWith('.json')) return res.arrayBuffer()
+  const bin = atob((await res.json()).b64), out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out.buffer
+}
+
 export async function openMap(fetchFile) {
   const meta = await (await fetchFile('meta.json')).json()
-  const heights = makeHeights(meta.height, new Int16Array(await (await fetchFile(meta.height.file)).arrayBuffer()))
+  const heights = makeHeights(meta.height, new Int16Array(await heightBytes(fetchFile, meta.height.file)))
   const have = new Set(meta.tiles), sea = new Set(meta.sea), range = tileRange(meta.rect)
   const ready = new Map(), loading = new Map()
   const onBoard = (ix, iz) => ix >= range.ix0 && ix <= range.ix1 && iz >= range.iz0 && iz <= range.iz1
