@@ -788,14 +788,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             const atStop = st.stop != null && st.wait > 0
             let side = atStop && st.wait < BUS_BLINK ? -1 : 0
             if (!atStop) for (const [a, b, sd] of P.blink ?? []) if (s >= a && s <= b) side = sd
-            v.obj.userData.blink(side, t)
+            v.obj.userData.blink(side, t); v.busSide = side
             v.yieldOut = atStop ? st.wait < BUS_BLINK : (P.pull ?? []).some(([a, b]) => s >= a && s <= b)
           }
-          // the trucks' side marker lamps: amber, those on one side blinking coming up to a turn that way (blinker.js),
+          // the trucks' and buses' side marker lamps: amber, those on one side blinking coming up to a turn that way (blinker.js),
           // and where the route says (P.blink: into and out of the rubbish trucks' loops)
           if (v.obj.userData.markers) {
-            let side = 0
-            if (st.turn == null) {
+            // (a bus: its own indicators', as above)
+            let side = v.obj.userData.blink ? v.busSide ?? 0 : 0
+            if (st.turn == null && !v.obj.userData.blink) {
               if (dir > 0) for (const [a, b, sd] of P.blink ?? []) if (s >= a && s <= b) side = sd
               side ||= blinkSide(turnsCached(P), s, dir)
             }
