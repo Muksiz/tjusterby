@@ -1,7 +1,7 @@
 // The intro cinematic's logic: the road, the car's drive, the cameras, the sky and the engine sound.
 import { test, expect, describe } from 'bun:test'
 import { makeRoad, LANE } from '../lib/road.js'
-import { T, carS, carV, rpm, gear, hour, DRIVE, CRUISE, snowfall, titleAlpha, studioAlpha, studioScale, fade, DRIVER, throttle, clouds, trailStart } from '../lib/timeline.js'
+import { T, carS, carV, rpm, gear, hour, DRIVE, CRUISE, snowfall, titleAlpha, studioAlpha, studioScale, fade, DRIVER, throttle, clouds, trailStart, FLASH_AT, flash } from '../lib/timeline.js'
 import { carPose, camera, listener, CAR } from '../lib/shots.js'
 import { sunAltAz, starDir, darkness, LAT } from '../lib/astro.js'
 import { synth, rms } from '../lib/v8.js'
@@ -155,6 +155,12 @@ describe('sky and time', () => {
     expect(studioAlpha(T.studioIn - .1)).toBe(0); expect(studioAlpha(T.studioIn + 1.5)).toBe(1); expect(studioAlpha(T.end - 1)).toBe(0)
     for (let t = T.studioIn; t < T.end; t += .05) expect(Math.abs(studioScale(t + .05) - studioScale(t))).toBeLessThan(.005)
     expect(titleAlpha(T.studioIn)).toBe(0)
+  })
+  test('the speed camera fires as the car races past it, far over the limit, while the shot still looks down the road', () => {
+    expect(carV(FLASH_AT) * 3.6).toBeGreaterThan(110)
+    expect(FLASH_AT).toBeGreaterThan(T.shotC); expect(FLASH_AT).toBeLessThan(T.tilt)
+    expect(flash(FLASH_AT)).toBeCloseTo(1, 5); expect(flash(FLASH_AT - .2)).toBe(0); expect(flash(FLASH_AT + 1)).toBeLessThan(.001)
+    expect(sfxEvents().some(e => e.kind === 'shutter' && e.t === FLASH_AT)).toBe(true)
   })
   test('the film is shorter than the first cut, but the title comes as long after the song starts', () => {
     expect(T.end).toBeLessThan(50)

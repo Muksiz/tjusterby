@@ -1,6 +1,6 @@
 // Binds the synth to the cinematic: what the engine does and where the microphone is, moment by moment, and when
 // each sound effect plays.
-import { T, rpm, throttle, carV, gear, DRIVER, FADE_OUT } from './timeline.js'
+import { T, rpm, throttle, carV, gear, DRIVER, FADE_OUT, FLASH_AT } from './timeline.js'
 import { listener } from './shots.js'
 import { smooth } from './rand.js'
 import { synth } from './v8.js'
@@ -34,6 +34,8 @@ export function sfxEvents() {
   // the gearbox: the kickdown as he floors it, and the upshift
   ev.push({ t: T.floor + .1, kind: 'clunk', gain: .16 })
   for (let t = T.floor + .5; t < T.shotC; t += .01) if (gear(t) > gear(t - .01)) { ev.push({ t, kind: 'clunk', gain: .1 }); break }
+  // the speed camera, just ahead on the right
+  ev.push({ t: FLASH_AT, kind: 'shutter', gain: .06, pan: .4, far: .2 })
   // the cuts: out of the car, and into the time-lapse
   ev.push({ t: T.shotC - .5, kind: 'whoosh', gain: .05 }, { t: T.lapse - .6, kind: 'whoosh', gain: .06 })
   return ev

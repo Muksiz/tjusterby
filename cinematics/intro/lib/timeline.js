@@ -21,6 +21,13 @@ export const T = {
   lapseEnd: 49.6, // the clouds keep racing into the fade
   end: 49.6,
 }
+// the speed camera by the road fires as the car, far over the limit, races past it
+export const FLASH_AT = 23.2
+export function flash(t) {
+  const k = t - FLASH_AT
+  if (k < -.05) return 0
+  return Math.exp(-((k / .025) ** 2)) + (k > 0 ? .35 * Math.exp(-k / .09) : 0)
+}
 export const FPS = 30
 export const FRAMES = Math.round(T.end * FPS)
 

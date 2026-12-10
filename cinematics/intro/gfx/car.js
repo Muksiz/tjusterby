@@ -462,9 +462,7 @@ export function buildCar({ env }) {
     body.add(s, s.target)
     spots.push(s)
   }
-  const dashLight = new THREE.PointLight(0x6fe8d0, .35, 1.4, 2)
-  dashLight.position.set(.38, .9, DRV)
-  cabin.add(dashLight)
+  // no light for the gauges: they glow by themselves, and a lamp here glinted green in the windscreen
 
   const glow = glowTexture(128)
   const glowM = (c, o) => new THREE.SpriteMaterial({ map: glow, color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending })

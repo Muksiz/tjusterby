@@ -14,7 +14,8 @@ edutainment. About 50 seconds.
    he smiles, and 0.4 s later floors it: the automatic kicks down and the engine winds up. The camera swings round to
    his face (the phone's back, a realme C100, faces it), then he clips the phone back and cruises with one hand on the
    wheel. The radio shows the time.
-3. **Outside (21.8 s on).** The car pulls away and the camera tilts up to the northern sky; "Tjusterby Tycoon" fades
+3. **Outside (21.8 s on).** The car pulls away at well over 130 km/h; a speed camera by the road flashes as it
+   passes. The camera tilts up to the northern sky; "Tjusterby Tycoon" fades
    in, 14.3 s after the song started.
 4. **The time-lapse.** Once round: evening, a clear night with the stars wheeling round the pole star (the title
    stays up through it), and the next morning with clouds racing by, where "Gupi Games Studio" fades in. Picture and

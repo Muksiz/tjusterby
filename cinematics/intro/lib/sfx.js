@@ -27,6 +27,8 @@ const VOICES = {
   } },
   // a swipe across the screen: a short rising hiss
   swipe: { len: .3, make: () => { const f1 = svf(); return (t, n, sr) => f1(n, 1200 + 5000 * t / .3, .7, sr).bp * Math.sin(Math.PI * Math.min(1, t / .3)) } },
+  // the speed camera firing: a sharp electric snap with a faint whine as the flash discharges
+  shutter: { len: .25, make: () => { const f1 = svf(); return (t, n, sr) => f1(n, 4200, .5, sr).bp * Math.exp(-t / .006) + Math.sin(2 * Math.PI * (5200 - 9000 * t) * t) * Math.exp(-t / .05) * .25 } },
   // the automatic's clunk as it changes gear
   clunk: { len: .3, make: () => { const f1 = svf(); return (t, n, sr) => Math.sin(2 * Math.PI * (70 - 30 * t) * t) * env(t, .004, .06) + f1(n, 900, .8, sr).bp * env(t, .001, .012) * .6 } },
   // the phone snapping into its clip on the dash

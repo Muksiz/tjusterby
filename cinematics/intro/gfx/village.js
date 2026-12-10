@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rng, noise2, smooth, mix } from '../lib/rand.js'
 import { roadY, LANE } from '../lib/road.js'
+import { carS, FLASH_AT, flash } from '../lib/timeline.js'
 import { groundH } from './terrain.js'
 import { FARMS, birches } from './forest.js'
 import { boardsTexture, speedSign, elkSign, glowTexture } from './textures.js'
@@ -264,6 +265,44 @@ export function buildVillage(road, { env, glow } = {}) {
     stand.position.set(p.x, roadY(338) + .4, p.z); stand.rotation.y = -p.yaw
     stand.traverse(o => { o.castShadow = true })
     group.add(stand)
+  }
+
+  // the speed camera: a grey roadside unit on a pole on the cliff side, facing the oncoming traffic, a little ahead of
+  // where the car is when it fires
+  const camS = carS(FLASH_AT) + 9
+  const flashGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(128), color: 0xf4f8ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))
+  const flashLight = new THREE.SpotLight(0xf0f4ff, 0, 25, .32, .5, 1.6)
+  {
+    const p = at(camS, -5.3), y = roadY(camS)
+    const unit = new THREE.Group()
+    const grey = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: .45, metalness: .5, envMap: env, envMapIntensity: .5 })
+    unit.add(new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, 2.9, 12).translate(0, 1.45, 0), grey))
+    unit.add(new THREE.Mesh(put(box(.48, .7, .42), { y: 2.75 }), grey))
+    unit.add(new THREE.Mesh(put(box(.56, .05, .5), { y: 3.45 }), grey)) // the roof over it
+    unit.add(new THREE.Mesh(put(box(.5, .06, .44), { y: 3.5 }), m.snow))
+    // its face, towards the cars coming: the camera's dark lens, the flash window, a yellow-black band
+    unit.add(new THREE.Mesh(put(new THREE.CircleGeometry(.08, 24), { x: -.245, y: 3.22, ry: -Math.PI / 2 }), new THREE.MeshStandardMaterial({ color: 0x08090c, roughness: .05, metalness: .3 })))
+    const fw = new THREE.MeshStandardMaterial({ color: 0xd8dce4, emissive: 0xf0f4ff, emissiveIntensity: 0, roughness: .2 })
+    unit.add(new THREE.Mesh(put(new THREE.PlaneGeometry(.26, .12), { x: -.245, y: 2.98, ry: -Math.PI / 2 }), fw))
+    for (let i = 0; i < 6; i++) unit.add(new THREE.Mesh(put(new THREE.PlaneGeometry(.07, .06), { x: -.244, y: 2.8, z: -.175 + i * .07, ry: -Math.PI / 2 }), i % 2 ? m.dark : new THREE.MeshStandardMaterial({ color: 0xe8b818, roughness: .6 })))
+    unit.position.set(p.x, y + .2, p.z); unit.rotation.y = -p.yaw
+    unit.traverse(o => { if (o.isMesh) o.castShadow = true })
+    group.add(unit)
+    unit.updateMatrixWorld(true)
+    flashGlow.position.copy(unit.localToWorld(new THREE.Vector3(-.3, 2.98, 0)))
+    flashGlow.scale.set(2.2, 2.2, 1)
+    group.add(flashGlow)
+    flashLight.position.copy(unit.localToWorld(new THREE.Vector3(-.3, 2.98, 0)))
+    const tg = road.at(camS - 9) // aimed at the car as it fires
+    flashLight.target.position.set(tg.x - tg.lx * LANE, roadY(camS - 9) + .6, tg.z - tg.lz * LANE)
+    group.add(flashLight, flashLight.target)
+    updaters.push(t => {
+      const k = flash(t)
+      fw.emissiveIntensity = 6 * k
+      flashGlow.material.opacity = .85 * Math.min(1, k)
+      flashLight.intensity = 180 * k
+      flashLight.visible = k > .002
+    })
   }
 
   // the light each frame: windows warm at dusk and night, dark by day
