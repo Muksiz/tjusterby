@@ -4,8 +4,8 @@
 // glide up and down, and buses that gulls, birdsong, owls and passing cars play into, which glide the same
 // way. So moving the camera crossfades the soundscape. Three volumes (master, effects, ambience) come from
 // the settings. Nothing plays until the player has clicked or pressed a key (browsers require that), and
-// nothing at all while muted.
-let ctx = null, master = null, sfxBus = null, ambBus = null, ambDuck = null, radioBus = null, noiseBuf = null, brownBuf = null, on = true
+// nothing at all while master volume is zero.
+let ctx = null, master = null, sfxBus = null, ambBus = null, ambDuck = null, radioBus = null, noiseBuf = null, brownBuf = null
 const vol = { master: 1, sfx: 1, amb: 1, radio: .7 }
 const MASTER = .55
 // sliders are linear, ears are not
@@ -18,7 +18,7 @@ function init() {
   if (!AC) return false
   ctx = new AC()
   master = ctx.createGain()
-  master.gain.value = on ? MASTER * curve(vol.master) : 0
+  master.gain.value = MASTER * curve(vol.master)
   // a gentle limiter so stacked effects never clip
   const comp = ctx.createDynamicsCompressor()
   comp.threshold.value = -14; comp.ratio.value = 6
@@ -40,28 +40,23 @@ function init() {
 const unlock = () => { if (init() && ctx.state === 'suspended') ctx.resume() }
 addEventListener('pointerdown', unlock, { capture: true })
 addEventListener('keydown', unlock, { capture: true })
-document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (on) ctx.resume() })
+document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (vol.master > 0) ctx.resume() })
 
-export function setSound(v) {
-  on = !!v
-  if (!ctx) return
-  master.gain.setTargetAtTime(on ? MASTER * curve(vol.master) : 0, now(), .05)
-  if (on && ctx.state === 'suspended' && !document.hidden) ctx.resume()
-}
 // v: any of { master, sfx, amb, radio }, each 0 to 1
 export function setVolume(v) {
   Object.assign(vol, v)
   if (!ctx) return
-  master.gain.setTargetAtTime(on ? MASTER * curve(vol.master) : 0, now(), .05)
+  master.gain.setTargetAtTime(MASTER * curve(vol.master), now(), .05)
   sfxBus.gain.setTargetAtTime(curve(vol.sfx), now(), .05)
   ambBus.gain.setTargetAtTime(curve(vol.amb), now(), .05)
   radioBus.gain.setTargetAtTime(curve(vol.radio), now(), .05)
+  if (vol.master > 0 && ctx.state === 'suspended' && !document.hidden) ctx.resume()
 }
-const ready = () => on && ctx && ctx.state === 'running'
+const ready = () => vol.master > 0 && ctx && ctx.state === 'running'
 // for the radio (radio.js): the context, its bus and white noise while sound can play, else null; how loud the radio is
 // overall (for the newsreader's voice, which does not go through Web Audio); and the ambience ducked or not
 export const audio = () => ready() ? { ctx, out: radioBus, noise: noiseBuf } : null
-export const radioLevel = () => on ? curve(vol.master) * curve(vol.radio) : 0
+export const radioLevel = () => curve(vol.master) * curve(vol.radio)
 export function duckAmb(d) { if (ctx) ambDuck.gain.setTargetAtTime(d ? .45 : 1, now(), .6) }
 
 // ---------- building blocks ----------
@@ -290,7 +285,7 @@ function car(out) {
 const NOTHING = { near: 0, sea: 0, forest: 0, field: 0, road: 0, dc: 0, pan: {} }
 let gullIn = 3, birdIn = 1, owlIn = 6, carIn = 2, trainIn = 15
 export function ambient(st, dt) {
-  if (!ctx || !on || document.hidden) return
+  if (!ctx || vol.master <= 0 || document.hidden) return
   if (ctx.state !== 'running') return
   if (!B) buildBeds()
   const S = st.scape || NOTHING, P = S.pan, night = st.night, day = 1 - night, winter = st.winter, summer = 1 - winter

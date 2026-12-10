@@ -18,7 +18,7 @@ import {
 } from './game.js'
 import { ICONS, CLIP } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
-import { sfx, ambient, setSound, setVolume, bedLevels } from './sound.js'
+import { sfx, ambient, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
 
 const $ = s => document.querySelector(s)
@@ -33,11 +33,12 @@ const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = restore(newGame(), load())
-const prefs = Object.assign({ autoFollow: true, night: false, winter: false, sound: true, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
+const prefs = Object.assign({ autoFollow: true, night: false, winter: false, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 delete prefs.dev
+delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
 // the panel is hidden with the arrow by its title (#hidep) and brought back from the screen's left edge (#showp). The edge
 // works both ways: with the panel out, hovering it lights the edge (no tab: the arrow by the title is the panel's own button)
@@ -72,7 +73,6 @@ $('#showp').addEventListener('click', () => { const show = prefs.panel === false
 setPanel(prefs.panel !== false)
 // graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
 const quality = prefs.quality
-setSound(prefs.sound)
 const setVols = () => setVolume({ master: prefs.vol.master / 100, sfx: prefs.vol.sfx / 100, amb: prefs.vol.amb / 100, radio: prefs.vol.radio / 100 })
 setVols()
 
@@ -1000,15 +1000,11 @@ function setTool() {
   $('#vwinter').classList.toggle('winter', prefs.winter)
   $('#vwinter').title = prefs.winter ? 'Vinter (klicka för sommar)' : 'Sommar (klicka för vinter)'
   $('#vwinter').setAttribute('aria-label', prefs.winter ? 'Byt till sommar' : 'Byt till vinter')
-  $('#vsound').classList.toggle('off', !prefs.sound)
-  $('#vsound').title = prefs.sound ? 'Ljud på (klicka för att stänga av)' : 'Ljud av (klicka för att slå på)'
-  $('#vsound').setAttribute('aria-label', prefs.sound ? 'Stäng av ljudet' : 'Slå på ljudet')
 }
 $('#vhome').addEventListener('click', () => world?.home())
 $('#travel').addEventListener('click', () => world?.travel('main'))
 $('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePrefs(); world?.setNight(prefs.night); setTool() })
 $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
-$('#vsound').addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); setSound(prefs.sound); setTool() })
 setTool()
 
 // ---------- the road tools (Vägbygge) ----------
