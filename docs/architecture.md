@@ -789,8 +789,27 @@ board stays the game's map.
   again over the box it covers (`terrain.refresh`, `forest.refresh`: the trees keep off the new road, and grow back
   where one was bulldozed). What a road can't run through: houses (`L.houses`), the landmarks and the game's places
   (`L.nearSite`), the airport's plot and the car parks (`L.keepOut`), and the railway (`L.net.env.rail`).
+- Lovisa (issue #148): `scripts/simplemap.js lovisa` builds its board into `public/map/simple-lovisa/` as it does the
+  main one. Lovisa's old board is a projection of its own (`frame.js` `OLD_LOVISA`; `fromOld` takes the board's own), so
+  `scripts/simplemap/lovisasites.js` `placeLovisa` moves `data-lovisa.js` `SITES` over, to their real spots where
+  OpenStreetMap names them near the old one (the church, the power station, Svartholm, Pernå's church), the rest to the
+  nearest ground with room (`LOVISA_SPEC`: the harbour by the shore, the rubbish heaps clear of every road), into
+  `places.json` `game`; the labels are Lovisa's (`placeLabels`'s `labels`). `src/simple/board.js` reads a board's files
+  and makes its land ready (`loadBoard`, `paintBoard`, `roadSurface`, `railOn`), for the main map and Lovisa alike.
+  `src/simple/lovisa.js` `buildLovisa` builds Lovisa the first time the player goes there, as `world/lovisa.js` does on
+  the board: its own scene, terrain, roads, houses, forest and overlay, the landmarks, Valkom's cranes, ship, containers
+  and heaps, the data centre, the crowd and Albert's fire, Östbanan and Lovisa station, the old freight line to the
+  harbour and its train, the farmers, the boats and gulls. `src/simple/lovisaland.js` (no three.js) has its places
+  (`lovisaSites`), the lines (`railOf`, `freightOf`), the rubbish trucks' turning loop beside the heaps
+  (`valkomLoop`, with `world/land.js` `turningLoop`, now its own function) and their way there from the board's west
+  edge along the streets and back (`sopRoutes`). `index.js` `travel` swaps the scene on show (Borgå station there,
+  Lovisa station back, `api.travel`, Albert's sabotage), moves the lights, the moon and the stars with it, and keeps a
+  view for each board; while in Lovisa only Lovisa is animated, as on the board. The player's roads there are saved
+  under `LOVISA_ROADS` ('ny-lovisa') and the road tools work there too.
 - `tests/simpletraffic.test.js` covers which junctions get lights.
 - `tests/simplerail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
+- `tests/simplelovisa.test.js` covers Lovisa's places (moved, fitted, on land), its lines, the loop beside the heaps and
+  the rubbish trucks' way there and back.
 - `tests/simpleroads.test.js` covers building, rebuilding and bulldozing on the main map's network, saving and replaying
   apart from the old board, and a map built with a new road.
 - `tests/simplelots.test.js` covers fitting a place to the streets, and the cars, commuters and raggare finding their
