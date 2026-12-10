@@ -6,10 +6,11 @@ import { K, RATIO, SIMPLE, project, unproject, hUnits, hMetres } from '../src/si
 import { toTM35, fromTM35 } from '../scripts/mapimport/tm35.js'
 import { sheetOf, sheetsFor, sheetUrl } from '../scripts/simplemap/dem.js'
 import { buildNetwork, edgesAt } from '../scripts/simplemap/roads.js'
-import { makeGrid, packHeights, unpackHeights, roadBeds, groundY, ROAD_UP, FILL } from '../src/simple/ground.js'
+import { makeGrid, packHeights, unpackHeights, roadBeds, groundY, groundAt, wetness, fieldAt, ROAD_UP, FILL } from '../src/simple/ground.js'
+import { groundOf } from '../src/simple/land.js'
 import { chunkLod } from '../src/simple/lod.js'
 import { footprint, pickHouses, roadIndex } from '../scripts/simplemap/houses.js'
-import { plantChunk, houseGrid, ALPHA_FOREST, ALPHA_OPEN } from '../src/simple/forest.js'
+import { plantChunk, houseGrid, ALPHA_FOREST, ALPHA_OPEN, CROWN } from '../src/simple/forest.js'
 import { refineryTanks } from '../scripts/simplemap/places.js'
 import { distanceIn } from '../scripts/simplemap/land.js'
 import { TYPES, streets } from '../src/world/roadgraph.js'
@@ -208,7 +209,8 @@ describe('trees', () => {
     expect(forest.length).toBeGreaterThan(500)
     expect(open.length).toBeLessThan(forest.length / 20)
     for (const t of forest) {
-      expect(Math.abs(t.z - 64)).toBeGreaterThanOrEqual(2.2)
+      // (its whole crown off the road)
+      expect(Math.abs(t.z - 64)).toBeGreaterThan(CROWN[t.kind] * t.s)
       expect(t.x).toBeLessThanOrEqual(100)
       expect(Math.hypot(t.x - 40, t.z - 30)).toBeGreaterThan(5)
     }
@@ -356,5 +358,52 @@ describe('lakes and rivers', () => {
     expect(groundY(1, deck.near(50, 0))).toBe(1)
     const low = roadBeds([{ w: 5, line: [P(0, 2), P(100, 2)] }], 12, () => 1)
     expect(groundY(1, low.near(50, 0))).toBeCloseTo(2 - ROAD_UP, 5)
+  })
+})
+
+describe('ground by the roads, under bridges and in the water', () => {
+  const P = (x, z, y, w = 5) => Object.assign([x, z], { y, w })
+  test('two roads side by side at different heights: the ground runs smooth, under both', () => {
+    // (a slip road a metre and more under the road beside it, their edges overlapping, as by the E18; with one road at a
+    // time the ground jumped by the difference between them, and the slope drawn across the jump covered the lower one)
+    const beds = roadBeds([{ w: 11, line: [P(0, 0, 5, 11), P(200, 0, 5, 11)] }, { w: 5, line: [P(0, 7, 3.8), P(200, 7, 3.8)] }], 12)
+    const nat = () => 4.5, h = z => groundAt(nat(), beds.all(100, z))
+    let prev = h(-12)
+    for (let z = -12; z <= 20; z += .05) {
+      const y = h(z)
+      expect(Math.abs(y - prev)).toBeLessThan(.2)
+      prev = y
+      if (Math.abs(z) <= 5.5) expect(y).toBeLessThanOrEqual(5 - ROAD_UP + 1e-9)
+      if (Math.abs(z - 7) <= 2.5) expect(y).toBeLessThanOrEqual(3.8 - ROAD_UP + 1e-9)
+    }
+    // (far off, the natural ground)
+    expect(h(30)).toBe(4.5)
+  })
+  test('one road alone: the same ground as before', () => {
+    const one = roadBeds([{ w: 5, line: [P(0, 0, 2), P(100, 0, 2)] }], 12)
+    for (const z of [0, 2, 3, 4, 6, 9]) for (const nat of [0, 1.5, 3.5]) expect(groundAt(nat, one.all(50, z))).toBeCloseTo(groundY(nat, one.near(50, z)), 9)
+  })
+  test('wetness runs smooth from land into the water', () => {
+    const w = 10, h = 4, f = wetness(k => k % w >= 5, w, h), at = fieldAt(f, w, h, 0, 0, 1 / 255)
+    expect(at(1, 2)).toBe(0)
+    expect(at(9.5, 2)).toBe(1)
+    let prev = 0
+    for (let x = 0; x <= 10; x += .1) { const v = at(x, 2); expect(v).toBeGreaterThanOrEqual(prev - 1e-9); expect(v - prev).toBeLessThan(.1); prev = v }
+  })
+  test('a road on a bank beside a river leaves the river open; a bridge leaves the ground under it be; trees keep off both', () => {
+    // a river along z 10 to 14 (natural bed at -1), land at 1; a road at 2 along z 6, a bridge at 7 across the river at x 50
+    const water = (x, z) => z >= 10 && z < 14, natural = (x, z) => water(x, z) ? -1 : 1
+    const pix = new Uint8Array(100 * 30).map((_, k) => water(k % 100, Math.floor(k / 100)) ? 1 : 0)
+    const wet = fieldAt(wetness(k => pix[k], 100, 30), 100, 30, 0, 0, 1 / 255)
+    const streets = [{ w: 5, line: [P(0, 6, 2), P(100, 6, 2)] }, { w: 5, line: [P(50, 0, 2), P(50, 8, 2.6), P(50, 9, 7), P(50, 15, 7), P(50, 16, 2.6), P(50, 24, 2)] }]
+    const L = groundOf(streets, { natural, wet })
+    // (the river's bed under the road's bank and under the bridge)
+    for (const x of [20, 50, 80]) for (const z of [11, 12, 13]) expect(L.height(x, z)).toBeCloseTo(-1, 6)
+    // (the road's own bed)
+    expect(L.height(20, 6)).toBeCloseTo(2 - ROAD_UP, 6)
+    // (how far from a road counts the bridge's deck)
+    expect(L.roadD(50, 12)).toBe(0)
+    const trees = plantChunk(0, 0, { kindAt: () => ALPHA_FOREST, roadD: L.roadD, water, houses: houseGrid([]), rect: { x0: -999, z0: -999, x1: 999, z1: 999 } })
+    for (const t of trees) expect(L.roadD(t.x, t.z)).toBeGreaterThan(CROWN[t.kind] * t.s)
   })
 })

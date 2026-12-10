@@ -7,6 +7,9 @@ import { CHUNK } from './lod.js'
 export const ALPHA_FOREST = 125, ALPHA_OPEN = 190
 // a tree to every CELL by CELL square at most, jittered; how many of them grow in the forest and in the open
 export const CELL = 4.2, IN_FOREST = .82, IN_OPEN = .012
+// each kind's crown radius at scale 1 (tree.js crownGeos: spruce, pine, birch): a tree stands its crown and a little
+// more off a road's edge, a bridge's too, so no branch reaches over the road
+export const CROWN = [2.7, 2.3, 2.2]
 
 // the houses as a lookup: free(x, z, r) is false where a tree of crown radius r would touch one
 export function houseGrid(houses, C = 24) {
@@ -36,8 +39,9 @@ export function plantChunk(ci, cj, { kindAt, roadD, water, houses, rect }) {
     if (x < rect.x0 + 2 || z < rect.z0 + 2 || x > rect.x1 - 2 || z > rect.z1 - 2) continue
     const g = kindAt(x, z)
     if (g === ALPHA_FOREST ? t > IN_FOREST : g === ALPHA_OPEN ? t > IN_OPEN : true) continue
-    if (roadD(x, z) < 2.2 || water(x, z) || !houses.free(x, z, 3)) continue
-    out.push({ x, z, kind: k < .52 ? 0 : k < .74 ? 1 : 2, s, a })
+    const kind = k < .52 ? 0 : k < .74 ? 1 : 2
+    if (roadD(x, z) < CROWN[kind] * s + 1 || water(x, z) || !houses.free(x, z, 3)) continue
+    out.push({ x, z, kind, s, a })
   }
   return out
 }

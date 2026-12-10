@@ -44,9 +44,9 @@ export function bake(group) {
 }
 
 // N: the network; ground: { at(x, z) natural ground }, water(x, z). Returns { L, group }
-export function buildRoads(scene, N, { natural, water }) {
+export function buildRoads(scene, N, { natural, water, wet }) {
   const list = streets(N)
-  const L = roadLand(N, list, { natural, water })
+  const L = roadLand(N, list, { natural, water, wet })
   const tmp = new THREE.Group()
   createRoadLayer(L, tmp)
   const group = bake(tmp)

@@ -7,7 +7,7 @@ import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { setBoard } from '../world/geo.js'
 import { SIMPLE, project } from './frame.js'
-import { makeGrid, unpackHeights } from './ground.js'
+import { makeGrid, unpackHeights, wetness, fieldAt } from './ground.js'
 import { createTerrain } from './terrain.js'
 import { buildWater } from './water.js'
 import { buildRoads } from './roads.js'
@@ -103,9 +103,10 @@ export async function createWorld(container, hooks, opts = {}) {
   // what kind of ground (style.js ALPHA: water, forest, open, hard) is at (x, z)
   const kindAt = (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? KIND_ALPHA[idx[j * G.w + i]] : 0 }
   const water = (x, z) => kindAt(x, z) === ALPHA.water
+  const wet = fieldAt(wetness(k => KIND_ALPHA[idx[k]] === ALPHA.water, G.w, G.h), G.w, G.h, G.x0, G.z0, 1 / 255)
 
   progress('Lägger vägarna…')
-  const roads = buildRoads(scene, N, { natural, water })
+  const roads = buildRoads(scene, N, { natural, water, wet })
   const L = roads.L
   progress('Formar landskapet…')
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: L.height, low: quality === 'low' })

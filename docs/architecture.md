@@ -657,8 +657,11 @@ board stays the game's map.
 - `src/simple/` draws it: `index.js` (the world: camera, lights, the frame loop), `terrain.js` (the ground in 128-unit
   chunks, each as fine as its distance asks, half a unit close by, `lod.js`; seams share their normals; the picture looked up a little off
   its place by noise so its pixels do not show), `paint.js` (the kinds' colours, in the old board's palette, and the
-  sea bed by its depth), `ground.js` (`groundY`: the ground cut and filled to the roads' beds; a bridge's deck, more than `FILL` over the
-  natural ground, leaves the ground under it be), `water.js` (one sheet of water over the lakes and rivers at their
+  sea bed by its depth), `ground.js` (`groundY`: the ground cut and filled to a road's bed; `groundAt`: to every road near at once, the most
+  any raises it less the most any lowers it, never above a road over it, so it runs smooth where roads meet or run side
+  by side at different heights; a bridge's deck, more than `FILL` over the natural ground, leaves the ground under it
+  be; `wetness`: the water smoothed across its shore, so the ground is never filled into a lake or river), `land.js`
+  (`groundOf`: the ground and how far a road is, as the game reads them), `water.js` (one sheet of water over the lakes and rivers at their
   levels; the sea is a plane at 0), `land.js` (the land as
   `world/roadmesh.js` asks for it), `roads.js` (the game's own road layer, its meshes merged by area), `forest.js` and
   `nature.js` (trees planted chunk by chunk round the point looked at, each kind one instanced mesh; the houses),
