@@ -251,21 +251,15 @@ export async function createWorld(container, hooks, opts = {}) {
     while (dTheta < -Math.PI) dTheta += Math.PI * 2
     fly = { t: 0, dur, from: { target: controls.target.clone(), dist: sph.radius, phi: sph.phi, theta: sph.theta }, to: { target: new THREE.Vector3(...v.target), dist: v.dist, phi: v.phi, theta: sph.theta + dTheta } }
   }
-  // grabbing the map stops a flight; a followed vehicle stays followed while the view turns or zooms, and is let go
-  // only when the map is dragged sideways (a pan: the left button or one finger; with Ctrl, Shift or Cmd MapControls
-  // turns the left button into a rotation and the right one into a pan) by more than a click's worth
+  // grabbing the map stops a flight. A followed vehicle stays followed whatever the camera does: while following, a
+  // drag (the left button or one finger) turns the view round the vehicle instead of panning (orbitFollow, set each
+  // frame), and the follow chip's ✕ (or Escape) lets it go
   controls.addEventListener('start', () => { if (fly?.then && !follow) hooks.onFollow?.(null); fly = null })
-  let panFrom = null
-  renderer.domElement.addEventListener('pointerdown', e => {
-    const mod = e.ctrlKey || e.metaKey || e.shiftKey
-    const pan = e.pointerType === 'touch' ? e.isPrimary : (e.button === 0 && !mod) || (e.button === 2 && mod)
-    panFrom = pan ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null
-  })
-  renderer.domElement.addEventListener('pointermove', e => {
-    if (!panFrom || !follow || e.pointerId !== panFrom.id || Math.hypot(e.clientX - panFrom.x, e.clientY - panFrom.y) < 6) return
-    panFrom = null; follow = null; hooks.onFollow?.(null)
-  })
-  addEventListener('pointerup', () => { panFrom = null })
+  const PAN = { left: controls.mouseButtons.LEFT, one: controls.touches.ONE }
+  function orbitFollow(on) {
+    controls.mouseButtons.LEFT = on ? THREE.MOUSE.ROTATE : PAN.left
+    controls.touches.ONE = on ? THREE.TOUCH.ROTATE : PAN.one
+  }
   // ---------- following ----------
   // The vehicles that can be followed, and the order the follow chip's arrows go through their types (followCycle):
   // IFK's and Jokerit's dump trucks count as two types. followTo(o) flies in close and then follows o; the flight keeps
@@ -775,6 +769,7 @@ export async function createWorld(container, hooks, opts = {}) {
     hindharMan?.update(wt, night, reduce)
     if (felling != null && airForest) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     // camera: a scripted camera (cinematic) overrides flights and following
+    orbitFollow(!!(follow || fly?.then))
     if (cine) { fly = follow = null; setView(cine(dt)) } else if (fly) {
       fly.t += dt
       if (fly.then) fly.then.getWorldPosition(fly.to.target)

@@ -662,7 +662,7 @@ function followChip(kind, obj = null) {
   followObj = obj; followKind = kind
   $('#follow').hidden = !kind && cruiseMusic <= 0
   if (kind) $('#followk').textContent = kind === 'dumper' ? (obj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper') : FOLLOW_NAME[kind] || ''
-  $('#followt').hidden = !kind
+  $('#followt').hidden = !kind; $('#fstop').hidden = !kind
   // (no station before the mast is up: the vehicles play their cassettes, and the cruise's cars theirs)
   onAir = gupiOnAir(S); setStation(onAir)
   radio(kind && (onAir || cruiseMusic <= 0) ? kind : cruiseMusic > 0 ? 'cruise' : null, jokRadio()); newsIn = 35
@@ -702,6 +702,7 @@ function radioStep(dt) {
 // the chip's arrows: the next or previous type of vehicle (world.followCycle)
 $('#fprev').addEventListener('click', () => world?.followCycle(-1))
 $('#fnext').addEventListener('click', () => world?.followCycle(1))
+$('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
 
 async function boot() {
@@ -1093,6 +1094,7 @@ function foldDebug(fold) {
   $('#dbg').classList.toggle('fold', fold)
   $('#dbgfold').setAttribute('aria-expanded', String(!fold))
   $('#dbgfold').title = fold ? 'Visa felsökningen' : 'Dölj felsökningen'
+  $('#dbgfh').textContent = fold ? 'Visa' : 'Dölj'
 }
 $('#dbgfold').addEventListener('click', () => { foldDebug(!prefs.debugFold); savePrefs(); drawDebug() })
 // the traffic log (src/debuglog.js): saved as a JSON file with instructions for whoever reads it, and the game's state

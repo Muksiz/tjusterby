@@ -227,7 +227,9 @@ Three layers, with data flowing one way:
    `tests/assets*.test.js` build every asset on its own; the ones that paint a canvas texture do so under `bun test`
    with `tests/canvas-stub.js`.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
-   through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types). With
+   through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types), and its ✕
+   (`#fstop`) or Escape lets go. While following, a drag (left button or one finger) orbits round the vehicle instead of
+   panning (`orbitFollow` swaps MapControls' LEFT/ONE each frame), so moving the camera never drops the follow. With
    `prefs.autoFollow` (Inställningar, Kameran) the camera flies in and follows a vehicle bought if it is the first of its
    kind or a Jokerit truck, and events (`eventAt`): Jokerit's burning truck, the gravel run to Hax, the night cruise. `buildLand(M)` works on a map definition: `MAIN` (in `land.js`) or `LOVISA` (`src/data-lovisa.js`; the fields are
    listed above `MAIN`). Terrain, frame, roads, rail, vehicles, overlay, listener and winter read what differs from

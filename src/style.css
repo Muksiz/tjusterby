@@ -234,13 +234,15 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 #vwinter.winter .flake{display:block}
 /* centred over the part of the map the ledger leaves free */
 /* debug mode's readout (main.js setDebug): bottom right of the map, over it, never in the way of a click */
-.dbg{position:absolute;right:12px;bottom:12px;z-index:4;max-width:min(360px, calc(100% - var(--inset) - 24px));max-height:calc(100% - 140px);overflow:auto;border-radius:12px;background:var(--glass);color:var(--text)}
+.dbg{position:absolute;right:12px;bottom:12px;z-index:4;max-width:min(360px, calc(100% - var(--inset) - 24px));max-height:calc(100% - 140px);display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--glass);color:var(--text)}
 .dbgh{display:flex;align-items:center;gap:6px;width:100%;padding:7px 12px;border:0;background:none;color:inherit;font-family:inherit;font-weight:700;font-size:12px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
-.dbgh svg{width:14px;height:14px;margin-left:auto;transition:rotate .2s}
+.dbgh{flex:none}
+.dbgfh{margin-left:auto;font-weight:600;letter-spacing:0;text-transform:none;opacity:.75}
+.dbgh svg{width:14px;height:14px;transition:rotate .2s}
 .dbg.fold .dbgh svg{rotate:180deg}
-.dbg pre{margin:0;padding:0 12px 10px;font:600 12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+.dbg pre{flex:1 1 auto;min-height:0;overflow:auto;margin:0;padding:0 12px 10px;font:600 12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
 .dbg.fold pre,.dbg.fold .dbgbtns{display:none}
-.dbgbtns{display:flex;gap:6px;padding:0 12px 10px}
+.dbgbtns{flex:none;display:flex;gap:6px;padding:0 12px 10px}
 .dbgbtns button{flex:1;padding:6px 8px;border:0;border-radius:8px;background:var(--acc);color:var(--acc-ink);font:600 12px/1.2 Rubik,sans-serif;cursor:pointer}
 .dbgbtns button:hover{background:var(--acc-hi)}
 /* debug mode's save dialog (main.js): what the person saw goes into the log's details */
@@ -273,7 +275,7 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .follow .farr{pointer-events:auto;background:none;border:0;color:var(--text);font:inherit;font-size:20px;line-height:1;padding:0 8px;cursor:pointer;vertical-align:-1px;border-radius:999px}
 .follow .farr:hover{color:var(--gold);background:rgb(var(--hi) / .07)}
 .follow .farr:focus-visible{outline:2px solid var(--gold)}
-#followt[hidden]{display:none}
+#followt[hidden],#fstop[hidden]{display:none}
 .hint{position:absolute;top:14px;left:calc(var(--inset) + 14px);font-size:13px;color:var(--gtext);background:var(--glass);border-radius:10px;padding:4px 9px;pointer-events:none;max-width:calc(100% - var(--inset) - 90px)}
 .hint{transition:opacity .6s}
 .hint.gone{opacity:0}
@@ -385,6 +387,8 @@ body.gem .bar i{background:var(--aiblue)}
   .fork{grid-template-columns:1fr}
   /* (the debug readout: on the map band, left of the tools, never under the panel) */
   .dbg{top:12px;left:12px;right:auto;bottom:auto;max-width:calc(100% - 88px);max-height:calc(var(--band) - 24px)}
+  /* the follow chip goes below the debug header (an open readout covers it until folded) */
+  .mapbox:has(.dbg:not([hidden])) .follow{top:58px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 

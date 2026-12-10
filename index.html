@@ -94,11 +94,11 @@
       <button class="tool" id="vset" type="button" aria-label="Inställningar" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M10.16 4.63 10.32 1.94 13.68 1.94 13.84 4.63 15.91 5.49 17.92 3.7 20.3 6.08 18.51 8.09 19.37 10.16 22.06 10.32 22.06 13.68 19.37 13.84 18.51 15.91 20.3 17.92 17.92 20.3 15.91 18.51 13.84 19.37 13.68 22.06 10.32 22.06 10.16 19.37 8.09 18.51 6.08 20.3 3.7 17.92 5.49 15.91 4.63 13.84 1.94 13.68 1.94 10.32 4.63 10.16 5.49 8.09 3.7 6.08 6.08 3.7 8.09 5.49ZM12 8.3a3.7 3.7 0 1 0 0 7.4a3.7 3.7 0 1 0 0 -7.4Z" fill="currentColor"/></svg></button>
     </div>
     <section class="dbg" id="dbg" aria-label="Felsökning" hidden>
-      <button class="dbgh" id="dbgfold" type="button" aria-expanded="true" aria-controls="dbgtext">Felsökning<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="dbgh" id="dbgfold" type="button" aria-expanded="true" aria-controls="dbgtext">Felsökning<span class="dbgfh" id="dbgfh">Dölj</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <pre id="dbgtext"></pre>
       <div class="dbgbtns" id="dbgbtns"><button type="button" id="dbgsave">Spara logg</button><button type="button" id="dbgclear">Nollställ</button></div>
     </section>
-    <div class="follow" id="follow" hidden><button class="farr" id="fprev" type="button" aria-label="Föregående fordonstyp" title="Föregående fordonstyp">‹</button><span id="followt">Följer <span id="followk"></span></span><button class="farr" id="fnext" type="button" aria-label="Nästa fordonstyp" title="Nästa fordonstyp">›</button><small id="radio" hidden></small></div>
+    <div class="follow" id="follow" hidden><button class="farr" id="fprev" type="button" aria-label="Föregående fordonstyp" title="Föregående fordonstyp">‹</button><span id="followt">Följer <span id="followk"></span></span><button class="farr" id="fnext" type="button" aria-label="Nästa fordonstyp" title="Nästa fordonstyp">›</button><button class="farr" id="fstop" type="button" aria-label="Sluta följa" title="Sluta följa" hidden>✕</button><small id="radio" hidden></small></div>
     <section class="roadbox" id="roadbox" aria-labelledby="roadh" hidden>
       <header><h2 id="roadh">Vägbygge</h2><span class="free">Gratis just nu</span></header>
       <div class="seg" role="radiogroup" aria-label="Verktyg">
