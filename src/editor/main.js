@@ -34,7 +34,8 @@ const LIST = [
   ['Raggare: Golf', () => raggCar('golf', rng(3))],
   ['Raggare: Lada', () => raggCar('lada', rng(3))],
   ['Raggare: Corolla', () => raggCar('corolla', rng(3))],
-  ['Night cruise: yank', () => { const g = new THREE.Group(), red = MAT.vcShiny.clone(); red.color.set(0xc8312a); g.add(mesh(cruiserBody, red), mesh(cruiserRest), mesh(cruiserLamps.front), mesh(cruiserLamps.rear)); const amber = MAT.vc.clone(); amber.color.set(0xffa020); g.add(mesh(cruiserAmber, amber)); return g // the rear flashers are the tail lights }],
+  // (the rear flashers are the tail lights)
+  ['Night cruise: yank', () => { const g = new THREE.Group(), red = MAT.vcShiny.clone(); red.color.set(0xc8312a); g.add(mesh(cruiserBody, red), mesh(cruiserRest), mesh(cruiserLamps.front), mesh(cruiserLamps.rear)); const amber = MAT.vc.clone(); amber.color.set(0xffa020); g.add(mesh(cruiserAmber, amber)); return g }],
 ]
 const KEEP = 'tjusterby-asset-editor'
 const kept = JSON.parse(sessionStorage.getItem(KEEP) || '{}')
