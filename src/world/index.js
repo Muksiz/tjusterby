@@ -22,7 +22,7 @@ import { buildSites } from './sites.js'
 import { buildWatcher } from './watcher.js'
 import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
-import { buildGem, gemifyScene, inGem, STAGE_VIEW } from './gem.js'
+import { buildGem, gemifyScene, inGem, stageView } from './gem.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { buildWinter, snowifyScene, snowSpot } from './winter.js'
 import { buildFlood, HAMMARS } from './flood.js'
@@ -686,7 +686,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (gst !== gem.stage) {
       gem.set(gst, !G.animate || reduce)
       if (gst == null) vehicles.unstick()
-      const v = gst === -1 ? [DC_SPOTS[0][0], DC_SPOTS[0][1] - 10, 330] : STAGE_VIEW[gst]
+      const v = gst === -1 ? [DC_SPOTS[0][0], DC_SPOTS[0][1] - 10, 330] : stageView(gst)
       if (v && G.animate && !reduce) flyTo(view(v[0], v[1], v[2], gst >= 4 ? .8 : .88, 0), 2.6)
     }
     frozen = gst != null && gst >= 5

@@ -726,8 +726,28 @@ board stays the game's map.
   under the track is the embankment's top (`bankAt`), so it lays a deck only on the viaducts and its shoulder slopes
   down to the real ground (`L.map.railBankW` out). Houses on its way are left out and the trees keep off it, as on the
   board. `sync` lays it down when Östbanan is bought and runs the trains and freight as the board does.
+- The projects' landmarks and events (issue #145). Most stand where `useGamePlaces` puts them and need nothing more
+  (`world/sites.js`: the data centres, the dam, the fish ladder and Laxfest, Benkku, Radio Gupi, Kreppelby's towers,
+  Biltema, the party, dinner, envelope and golden bale). Three needed the map itself:
+  - The airport (`airport.js`): its plot round `AIR` is laid over the real ground before the roads and the ground are
+    shaped, as the board has it from the start. `levelPlot` levels the ground there to its mean height (`L.airH`) and
+    eases it back over `PLOT.blend`; `clearPlot` takes the streets running onto it off the network; the houses on it
+    are left out, its ground is painted as meadow and its brook taken off the water. `world/nature.js` `buildAirForest`
+    plants its forest (only on the plot), felled by p_air0, and `sync` builds the four stages and the plane as the
+    board does. The plane's circuit (`world/vehicles.js`) is given on the board's coordinates, through `oldAt`.
+  - Hammars' flood (`world/flood.js`): where the board has it, as far round in this map's units (`at`, `R`), and
+    every road keeps its ground (`sunk: null`). This ground is drawn in chunks, so the flood does not move the
+    terrain's points: it gives `groundY` (the ground with the sea as far up as it has come, an island left round Radio
+    Gupi's mast), which the terrain and the forest draw from, and `chunks.refresh` rebuilds their chunks round Hammars
+    as the sea rises (`terrain.refresh`, `forest.refresh`; the forest leaves out the trees under it once it is in).
+  - GEM-1 (`world/gem.js`): the front starts from the data centres and Tjusterby where this map has them, and from
+    Borgå and Sköldvik through `oldAt`; `buildGem`'s `k` scales its reach, the paperclips' number and `stageView`'s
+    camera distances to this map's units. `endGem` sinks the data centres and raises the giant paperclip.
+  The tabletop, the man in the Hindhår forest and developer mode's send-home are left for issue #153.
 - `tests/simpletraffic.test.js` covers which junctions get lights.
 - `tests/simplerail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
+- `tests/simpleevents.test.js` covers the airport's plot (levelled, its streets taken off), the flood on a ground in
+  chunks (its height, the island, the chunks rebuilt) and GEM-1's front and views on a bigger map.
 - `tests/simplebuses.test.js` covers the lines' edges, the station square to its street, the stop off the junctions
   and the cruise's loop.
 - `tests/simplefleet.test.js` covers the way along the streets, the tip spurs and the depot and yard facing their

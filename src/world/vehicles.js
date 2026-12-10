@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, box, MAT } from './kit.js'
-import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
+import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
 import { traffic } from './traffic.js'
 import { MAP_CAP, STRESS_MAX } from '../caps.js'
 import { buildLights } from './lights.js'
@@ -1887,7 +1887,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   function buildPlaneRoute() {
     const g = L.airH + 2.3
     const R = (u, alt, v = 0) => { const [x, z] = fromRunway(u, v); return [x, g + alt, z] }
-    const W = (x, alt, z) => [x, g + alt, z]
+    // (the circuit round the board: its points given on the old board, oldAt puts them on the map shown)
+    const W = (x, alt, z) => { const [a, b] = oldAt(x, z); return [a, g + alt, b] }
     // [point, speed]
     const K = [
       [R(-86, 0), 3], [R(-60, 0), 14], [R(0, 0), 34], [R(40, 0), 42], [R(90, 6), 46], [R(170, 22), 48],

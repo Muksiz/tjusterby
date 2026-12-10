@@ -14,9 +14,10 @@ const MAX = 60000
 
 export function createForest(scene, { yAt, plant, low = false }) {
   const geos = crownGeos(), cap = low ? MAX / 2 : MAX
-  const crowns = geos.map(g => { const im = new THREE.InstancedMesh(g, crownMat(), cap); im.count = 0; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im })
+  // (dynamic: rewritten as the view moves, so nothing else moves their trees, world/flood.js)
+  const crowns = geos.map(g => { const im = new THREE.InstancedMesh(g, crownMat(), cap); im.count = 0; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.userData.dynamic = true; scene.add(im); return im })
   const trunks = new THREE.InstancedMesh(trunkGeo(), new THREE.MeshStandardMaterial({ roughness: 1 }), cap)
-  trunks.count = 0; trunks.castShadow = true; trunks.frustumCulled = false; scene.add(trunks)
+  trunks.count = 0; trunks.castShadow = true; trunks.frustumCulled = false; trunks.userData.dynamic = true; scene.add(trunks)
   const plans = new Map()
   // a chunk's trees as matrices and colours, made once
   function planOf(ci, cj) {
@@ -38,6 +39,11 @@ export function createForest(scene, { yAt, plant, low = false }) {
   return {
     crowns, trunks,
     get count() { return trunks.count },
+    // the ground in (x0, z0)-(x1, z1) has changed (yAt or plant give other answers there): its trees planted again
+    refresh(x0, z0, x1, z1) {
+      for (let cj = Math.floor(z0 / CHUNK); cj <= Math.floor(z1 / CHUNK); cj++) for (let ci = Math.floor(x0 / CHUNK); ci <= Math.floor(x1 / CHUNK); ci++) plans.delete(ci + ',' + cj)
+      last = null; shown = ''
+    },
     // target: the point looked at, dist: the camera's distance from it
     update(target, dist) {
       const R = Math.min(low ? 420 : 700, 260 + dist * 1.1)

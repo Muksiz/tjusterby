@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { setBoard } from '../world/geo.js'
+import { setBoard, smooth } from '../world/geo.js'
 import { SIMPLE, project } from './frame.js'
 import { makeGrid, unpackHeights, wetness, fieldAt } from './ground.js'
 import { createTerrain } from './terrain.js'
@@ -15,7 +15,8 @@ import { createForest, buildHouses } from './nature.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { buildPlaces } from './places.js'
 import { buildOverlay } from '../world/overlay.js'
-import { paintColours, KIND_ALPHA, KINDS } from './paint.js'
+import { paintColours, KIND_ALPHA, KINDS, KIND } from './paint.js'
+import { levelPlot, clearPlot, onPlot, plotPoly, PLOT } from './airport.js'
 import { ALPHA } from '../map/style.js'
 import { useGamePlaces, fieldsOf } from './game.js'
 import { buildSites } from '../world/sites.js'
@@ -31,7 +32,10 @@ import { placeStop, busRoutes } from './buses.js'
 import { BAY } from '../world/land.js'
 import { TIPS, HAULS } from '../world/land.js'
 import { clipToBoard } from '../world/geo.js'
-import { SITES, DC_SPOTS, TJ, oldAt } from '../world/land.js'
+import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway } from '../world/land.js'
+import { buildAirForest } from '../world/nature.js'
+import { buildFlood, HAMMARS } from '../world/flood.js'
+import { buildGem, gemifyScene, inGem, stageView } from '../world/gem.js'
 import { RAIL, KREPPELBY, AIR } from '../data.js'
 import { sampleCurve } from '../world/geo.js'
 import { fromOld } from './frame.js'
@@ -58,6 +62,8 @@ const PROJECT_AT = {
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
+// how long (s) an airport stage takes to go up (sites.airLevel)
+const AIR_ANIM = 6
 
 async function inflate(buf) {
   const ds = new DecompressionStream('deflate'), out = new Response(new Blob([buf]).stream().pipeThrough(ds))
@@ -131,14 +137,24 @@ export async function createWorld(container, hooks, opts = {}) {
   // the game's places on this map, before anything is built on them
   useGamePlaces(S, places.game ?? {})
   // (kept in hundredths of a unit: the grid is big)
-  const H = meta.height, natural = makeGrid(H, unpackHeights(new Int16Array(hbuf), H.w, H.d, false), .01).at
+  const H = meta.height, ground0 = makeGrid(H, unpackHeights(new Int16Array(hbuf), H.w, H.d, false), .01).at
+  // the airport's plot (airport.js): level, open and clear of streets, houses and water from the start, as on the board
+  const plot = levelPlot(ground0), natural = plot.height
+  clearPlot(N)
+  const wlev = new Int16Array(wbuf)
+  {
+    const Wm = meta.water
+    for (let j = 0; j < Wm.h; j++) for (let i = 0; i < Wm.w; i++) if (onPlot(Wm.x0 + i + .5, Wm.z0 + j + .5, PLOT.blend * .5)) wlev[j * Wm.w + i] = -32768
+  }
   // the ground picture: its kinds (paint.js KINDS, in its red channel), then coloured here
   const G = meta.ground, cv = document.createElement('canvas')
   cv.width = G.w; cv.height = G.h
   const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(image, 0, 0)
   const raw = cx.getImageData(0, 0, G.w, G.h), idx = new Uint8Array(G.w * G.h)
   for (let k = 0; k < idx.length; k++) idx[k] = raw.data[k * 4]
-  raw.data.set(paintColours(idx, G.w, G.h, G.x0, G.z0, (x, z) => Math.max(0, -natural(x, z))))
+  // (the plot a meadow, its brook gone under it)
+  for (let j = 0; j < G.h; j++) for (let i = 0; i < G.w; i++) if (onPlot(G.x0 + i + .5, G.z0 + j + .5, PLOT.blend * .5)) idx[j * G.w + i] = KIND.meadow
+  raw.data.set(paintColours(idx, G.w, G.h, G.x0, G.z0, (x, z) => Math.max(0, -ground0(x, z))))
   cx.putImageData(raw, 0, 0)
   // what kind of ground (style.js ALPHA: water, forest, open, hard) is at (x, z)
   const kindAt = (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? KIND_ALPHA[idx[j * G.w + i]] : 0 }
@@ -149,8 +165,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const roads = buildRoads(scene, N, { natural, water, wet })
   const L = roads.L
   progress('Formar landskapet…')
-  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: L.height, low: quality === 'low' })
-  buildWater(scene, new Int16Array(wbuf), meta.water, terrain.water.material)
+  // (the ground as drawn: Hammars' flood lowers it where the sea comes, groundY, once it is built below)
+  let flood = null
+  const drawnY = (x, z) => flood ? flood.groundY(x, z, L.height(x, z)) : L.height(x, z)
+  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: quality === 'low' })
+  buildWater(scene, wlev, meta.water, terrain.water.material)
   const groundAt = (x, z) => Math.max(0, L.height(x, z))
   // Östbanan (rail.js): the board's line on this map, riding over the ground and up over the roads and the water
   L.map.RAIL = RAIL.map(([x, z]) => fromOld(S, x, z))
@@ -172,12 +191,15 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Bygger husen…')
   // (none on the railway's way: as on the board, it is kept clear from the start)
   const houses = hlist.map(([kind, x, z, w, d, h, a, wall, roof, rh]) => ({ kind, x, z, w, d, h, a, wall, roof, rh }))
-    .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2)
+    .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2))
   const houseMesh = buildHouses(scene, houses, L.height)
   buildPlaces(scene, places, L.height)
   // (no tree on a house, a tank or a landmark)
   const SITE_R = { cathedral: 16, kungsporten: 34, refinery: 40 }
-  const freeOf = extra => houseGrid([...extra, ...houses, ...places.tanks.map(t => ({ x: t.x, z: t.z, w: t.r * 1.5, d: t.r * 1.5 })),
+  // (nor on the airport's plot: its own forest, buildAirForest, stands there until it is felled)
+  const plotPts = []
+  for (let u = -AIR.len / 2 - PLOT.du; u <= AIR.len / 2 + PLOT.du; u += 8) for (let v = PLOT.v0; v <= PLOT.v1; v += 8) { const [x, z] = fromRunway(u, v); plotPts.push({ x, z, w: 12, d: 12 }) }
+  const freeOf = extra => houseGrid([...extra, ...plotPts, ...houses, ...places.tanks.map(t => ({ x: t.x, z: t.z, w: t.r * 1.5, d: t.r * 1.5 })),
     ...Object.entries(places.sites).filter(([, p]) => p).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
     ...Object.entries(places.game ?? {}).filter(([k, p]) => typeof p[0] === 'number' && places.rooms?.[k] > 0).map(([k, p]) => ({ x: p[0], z: p[1], w: places.rooms[k] * 1.42, d: places.rooms[k] * 1.42 }))])
   let hg = freeOf([])
@@ -203,8 +225,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the farm fields: where a golden bale may lie, and later the tractors work)
   const farm = (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h && /^farm/.test(KINDS[idx[j * G.w + i]]) }
   L.fields = fieldsOf(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && hg.free(x, z, 2) })
-  // (what sites.js asks of the land that this map does not have yet: the airport's plot (#145))
-  L.airH = L.height(AIR.x, AIR.y)
+  L.airH = plot.airH
   // the road's surface: street id's own height at its point nearest (x, z) (its line carries one at every point: a street
   // is graded and bridged above the ground), else the ground's
   {
@@ -248,7 +269,29 @@ export async function createWorld(container, hooks, opts = {}) {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
   })
   const sites = buildSites(L, scene, rail, emit, vehicles)
-  const forest = createForest(scene, { yAt: L.height, low: quality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: L.roadD, water, houses: hg, rect: S }) })
+  // the forest on the airport's plot (world/nature.js), felled by the first airport step (p_air0)
+  // (only its trees on the plot: the outline given is the plot's own, a little inside it)
+  const airPlot = { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, local: runwayLocal, at: fromRunway }
+  // (and none off it: what the board asks of the ground round the plot, this map leaves out)
+  const offPlot = { haulD: () => 99, inField: () => false, keepOut: () => true, builtUp: () => false, nearSite: () => false, riverD: () => 99 }
+  const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
+  let felling = null
+  // (the trees in Hammars go down with it, and are gone once the sea is in)
+  const forest = createForest(scene, { yAt: drawnY, low: quality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: L.roadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
+  // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
+  // keeps its ground
+  // (oldK: how many of this map's units to one of the old board's)
+  const hamC = oldAt(...HAMMARS), oldK = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
+  flood = buildFlood(L, scene, {
+    groundCanvas: cv, groundTex: terrain.texture, texScale: 1, board: { x0: G.x0, z0: G.z0 }, emit, at: hamC, R: 58 * oldK, H: 6, sunk: null,
+    chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b) } },
+  })
+  for (const o of [sites.bar, sites.barScreen, sites.gupiLow]) if (o) flood.add(o)
+  if (sites.gupiObj) flood.island(sites.gupiObj, 0)
+  // GEM-1's paperclips (world/gem.js), spreading as far over this map as over the board
+  const gem = buildGem(L, scene, emit, { low: quality === 'low', k: oldK })
+  let frozen = false, endAnim = null
 
   let VW = 1, VH = 1, pxScale = 1, cover = { ...opts.cover }, coverTo = { ...opts.cover }, free = { x: 0, y: 0, w: 1, h: 1 }
 
@@ -323,7 +366,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const winter = buildWinter(scene, { water: terrain.water, boats: [], quality, reduce, spot: false })
   snowSpot(false)
   winter.set(winterAt(seasonMode, yearT), true)
-  snowifyScene(scene)
+  // (snow first: its patch has to sit inside gemify's, winter.js)
+  snowifyScene(scene); gemifyScene(scene)
   // ---------- what the camera hears (world/listen.js) ----------
   const listen = (() => {
     // (the forest as points, from the ground picture: listen.js counts trees a cell; the trees themselves are planted
@@ -338,6 +382,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const look = (x, z, dist = 210) => { if (!reduce) flyTo(view(x, z, dist, .88, 0), 2.2) }
   // Östbanan built: laid down the line over a few seconds (railAnim), then the trains run
   const railState = { rail: false, p: 0, station: false }
+  const airState = { level: 0, cut: false, air: null }
   let railAnim = null
   const railMid = railLine[railLine.length >> 1]
   function sync(G) {
@@ -351,6 +396,42 @@ export async function createWorld(container, hooks, opts = {}) {
     if (G.station && !railState.station) overlay.label('station', 'Tjusterby C', SITES.station[0], SITES.station[1] + 14)
     if (!G.station) overlay.unlabel('station')
     railState.station = G.station
+    // the airport, stage by stage: go and watch each one being built
+    const lev = G.airLevel || 0
+    if (lev !== airState.level && G.air !== 'done' && G.air !== 'building') {
+      sites.airLevel(lev, G.animate && !reduce, AIR_ANIM)
+      if (lev > airState.level && G.animate && !reduce) flyTo(view(AIR.x, AIR.y - 20, 330, .88, 0), 2.4)
+    }
+    airState.level = lev
+    // the forest on the plot: felled tree by tree when the first step is bought, gone once the earthworks start
+    if (G.airCut && !airState.cut) {
+      if (G.animate && !reduce) { felling = 0; flyTo(view(AIR.x, AIR.y - 20, 300, .88, 0), 2.4) } else airForest.setCut(1)
+    }
+    if (!G.airCut) { felling = null; airForest.setCut(0) }
+    airForest.hide(lev >= 1 || G.air === 'done')
+    airState.cut = !!G.airCut
+    if (G.air === 'done' && airState.air !== 'done') { sites.setAirport(2); vehicles.plane.show(true); overlay.label('air', 'Helsingfors-Tjusterby flygplats', AIR.x, AIR.y - 70, 'big') }
+    if (!G.air && airState.air) { sites.setAirport(0); vehicles.plane.show(false) }
+    if (!G.air) overlay.unlabel('air')
+    airState.air = G.air
+    // the sea rises in Hammars; the first time, the camera goes to have a look
+    if (!!G.flood !== flood.on) {
+      flood.set(G.flood, !G.animate || reduce)
+      if (G.flood && G.animate && !reduce) flyTo(view(hamC[0], hamC[1] + 6, 520, .8, 0), 2.6)
+    }
+    // GEM-1: the paperclip front, frozen traffic once the board is gone, the end
+    const gst = G.gem ?? null
+    if (gst !== gem.stage) {
+      gem.set(gst, !G.animate || reduce)
+      if (gst == null) vehicles.unstick()
+      const v = gst === -1 ? [DC_SPOTS[0][0], DC_SPOTS[0][1] - 10, 330 * oldK] : stageView(gst)
+      if (v && G.animate && !reduce) flyTo(view(v[0], v[1], v[2], gst >= 4 ? .8 : .88, 0), 2.6)
+    }
+    frozen = gst != null && gst >= 5
+    container.classList.toggle('gemworld', frozen)
+    if (G.end === 'done') { gem.show(true); sites.sinkDCs(1) }
+    if (!G.end && state.end) { gem.show(false); endAnim = null }
+    state.end = G.end
     // the trucks (fleet.js routes)
     const had = new Set(vehicles.all)
     vehicles.tractors.set(G.traktor); vehicles.tractors.setTurbo(!!G.turbo)
@@ -523,10 +604,12 @@ export async function createWorld(container, hooks, opts = {}) {
     emit.setLight(sky.tint)
     winterK = winter.update(dt, camera, dist, pxScale, night)
     // (trees and houses planted since: the snow reaches their materials)
-    if ((snowAcc += dt) > 1.5) { snowAcc = 0; snowifyScene(scene) }
+    if ((snowAcc += dt) > 1.5) { snowAcc = 0; snowifyScene(scene); gemifyScene(scene) }
     clock += dt
     if ((hoverAcc += dt) > .08) { hoverAcc = 0; updateHover() }
     emit.update(dt, reduce)
+    flood.update(clock, dt, reduce, winterK > .5)
+    if (felling != null) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     if (railAnim) {
       railAnim.t += dt
       railState.p = Math.min(1, railAnim.t / railAnim.dur)
@@ -536,12 +619,22 @@ export async function createWorld(container, hooks, opts = {}) {
       if (Math.random() < dt * 30) emit.puff(f.x, f.y + 1, f.z, { color: 0xa88a62, size: 4, grow: 10, life: 1.8, rise: 2, drift: 3 })
       if (railState.p >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
-    vehicles.update(clock, dt, reduce, null, night)
-    sites.update(clock, dt, night, reduce, winterK)
+    gem.update(dt, reduce)
+    if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
+    vehicles.update(clock, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
+    sites.update(clock, frozen ? 0 : dt, night, reduce, winterK)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist)
     overlay.update(camera, container.clientWidth, container.clientHeight, dt)
+    // (the world shudders while GEM-1's front moves)
+    const quake = reduce ? 0 : gem.shake, shakeOff = new THREE.Vector3()
+    if (quake > .02) {
+      const k = quake * camera.position.distanceTo(controls.target) * .0035
+      shakeOff.set((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)
+      camera.position.add(shakeOff)
+    }
     renderer.render(scene, camera)
+    camera.position.sub(shakeOff)
     frames++
     if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now }
   }
@@ -623,8 +716,23 @@ export async function createWorld(container, hooks, opts = {}) {
       const at = PROJECT_AT[id]?.()
       if (at) sites.beacon(at[0], at[1])
     },
-    buildAirport: async () => {},
-    endGem: async () => {},
+    // the airport's last step: the terminal and the runway go up, then the plane takes off and the camera follows it
+    async buildAirport() {
+      flyTo(view(AIR.x, AIR.y - 20, 330, .88, 0), 2.4)
+      await sites.buildAirport(reduce ? .3 : 7)
+      vehicles.plane.show(true)
+      overlay.label('air', 'Helsingfors-Tjusterby flygplats', AIR.x, AIR.y - 70, 'big')
+      airState.air = 'done'
+      if (!reduce) { follow = vehicles.plane.obj; hooks.onFollow?.('flyg') }
+    },
+    // the bad ending: the camera pulls back, the data centres sink and a giant paperclip rises
+    async endGem() {
+      follow = null; hooks.onFollow?.(null)
+      flyTo(view(DC_SPOTS[0][0], DC_SPOTS[0][1] + 10, 520 * oldK, .92, 0), 2.4)
+      endAnim = { t: 0 }
+      gem.rise(reduce ? .1 : 5.5)
+      return new Promise(res => setTimeout(res, reduce ? 300 : 6500))
+    },
   }
   api.setTheme(opts.theme)
   setView(home())
