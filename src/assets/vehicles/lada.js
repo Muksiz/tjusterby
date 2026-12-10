@@ -30,6 +30,9 @@ export const front = merge([
 // the daytime running lights (dimmer than the headlights): none
 export const drl = null
 
+// the fog lights (lit dimly at night): none
+export const fog = null
+
 // the tail lights
 export const rear = merge([
   part(shape(S.tail1), 0xff0000, { x: -1.949, y: .659, z: -.448 }), // obj_2_2

@@ -40,13 +40,13 @@ describe('model import', () => {
     expect(own[0].f).toEqual([[0, 1, 2], [0, 2, 3]])
   })
   test('a colour says what a shape is, a shade off still counts, and a tint colour is paint', () => {
-    expect(roleOf(0xffffff)).toBe('head'); expect(roleOf(0xfefefe)).toBe('head'); expect(roleOf(0xf0f0ee)).toBe('body')
+    expect(roleOf(0xffffff)).toBe('head'); expect(roleOf(0xfdfdfd)).toBe('head'); expect(roleOf(0xf0f0ee)).toBe('body')
     expect(roleOf(0xff0000)).toBe('tail'); expect(roleOf(0xc8312a)).toBe('body')
     expect(roleOf(ROLE_COLORS.blink)).toBe('blink'); expect(roleOf(0xffb02e)).toBe('body')
     expect(roleOf(0xff00ff)).toBe('paint'); expect(roleOf(0x00ffff)).toBe('paint2')
     expect(roleOf(0x61676a, 0x61676a)).toBe('paint'); expect(roleOf(0xe91d2d)).toBe('body'); expect(roleOf(0xf4f4f2, null, 0xf4f4f2)).toBe('paint2')
     // the running lights' near-white is not a headlight: the nearest rule colour wins
-    expect(roleOf(0xfafafa)).toBe('drl'); expect(roleOf(0xfdfdfd)).toBe('head'); expect(roleOf(0xf6f6f6)).toBe('drl'); expect(roleOf(0xf4f4f4)).toBe('head')
+    expect(roleOf(0xfafafa)).toBe('drl'); expect(roleOf(0xfefefe)).toBe('body'); expect(roleOf(0xffdd00)).toBe('fog'); expect(roleOf(0xffffff)).toBe('head'); expect(roleOf(0xfdfdfd)).toBe('head'); expect(roleOf(0xf6f6f6)).toBe('drl'); expect(roleOf(0xf4f4f4)).toBe('head')
   })
   test('lights only at the ends: a white piece mid-car (a hubcap) is body', () => {
     const P = placeShapes(parseObj(tinkerObj([
@@ -147,7 +147,7 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
   test('every raggare car is an imported model with its lamps at its ends', async () => {
     const { raggCar } = await import('../src/assets/vehicles/raggare.js')
     const { MAT } = await import('../src/world/kit.js'), { rng } = await import('../src/world/geo.js')
-    for (const k of ['golf', 'lada', 'volvo', 'yank']) {
+    for (const k of ['golf', 'corolla', 'lada', 'volvo', 'yank']) {
       const car = raggCar(k, rng(1))
       const lamp = m => car.children.find(c => c.material === m).geometry
       const b = g => (g.computeBoundingBox(), g.boundingBox), box = b(lamp(MAT.vcShiny))
@@ -155,6 +155,14 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
       expect(car.userData.lamps.length).toBe(1)
       expect(b(car.userData.lamps[0].geometry).min.x).toBeGreaterThan(box.max.x - .4)
     }
+  })
+  test("the Corolla's fog lights are at its front, lit at night only", async () => {
+    const C = await import('../src/assets/vehicles/corolla.js'), { raggCar } = await import('../src/assets/vehicles/raggare.js')
+    const { MAT, NIGHT_MATS } = await import('../src/world/kit.js'), { rng } = await import('../src/world/geo.js')
+    C.fog.computeBoundingBox(); expect(C.fog.boundingBox.min.x).toBeGreaterThan(1.8)
+    expect(raggCar('corolla', rng(2)).children.some(c => c.material === MAT.fog)).toBe(true)
+    const [, day, night] = NIGHT_MATS.find(([m]) => m === MAT.fog), [, , head] = NIGHT_MATS.find(([m]) => m === MAT.lamp)
+    expect(day).toBe(0); expect(night).toBeGreaterThan(0); expect(night).toBeLessThan(head)
   })
   test('the Volvo (volvo.js): headlights, running lights and indicators at its ends, lit as they should be', async () => {
     const V = await import('../src/assets/vehicles/volvo.js')
