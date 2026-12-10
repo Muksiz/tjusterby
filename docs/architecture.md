@@ -393,8 +393,8 @@ units in from the east end, so a car has room to swing over from r14's end, and 
 straight in off the road), Snigel's pumps (`SNIGEL_PUMPS`: in on the shop side to one of the two pump lanes nearest the shop, out round the front of the canopy, no reversing; the front, left of the canopy, is the tankers') and Hax Bil & Plåt
 (`HAX_GARAGE`, at the end of r12: a garage the cars drive into for repairs, `haxGarage` in sites.js)). Now and then the
 raggare meet at Kungsporten or Snigel (`meetStep`, every `MEET_EVERY` s, `MEETS`; at Snigel `SNIGEL_MEET`, bays along its lot's west edge): five old cars (`RAGG_KINDS`, models `raggCar`: an eighties
-hatchback (`golf.js`) and estate (`volvo.js`, with daytime running lights: `MAT.drl`), both from Tinkercad, a coupe
-and a fifties American; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
+hatchback (`golf.js`) and estate (`volvo.js`, with daytime running lights: `MAT.drl`), a seventies Soviet saloon
+(`lada.js`) and a fifties American, all from Tinkercad; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
 their instances) come in from the nearest edges by the shortest way (`TR.toLot`: a tour with a goal, `goalCost` over
 `distFrom`), cruising slowly, park side by side in the front row's meet bays (`KUNGS_MEET`, `KUNGS_LOT.meet`) and leave the
 nearest way; Kungsporten queues meanwhile (`hooks.onMeet(place)`, once the first has parked: the news, `MEET_NEWS[place]` in main.js). The stores are Korvkungen,

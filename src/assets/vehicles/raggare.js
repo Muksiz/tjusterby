@@ -1,33 +1,23 @@
-// The raggare's old cars: the Golf, the Volvo, the coupe and the yank, drawn instanced (raggCar).
+// The raggare's old cars, all drawn in Tinkercad and imported (scripts/model-import.js), drawn as models of their own (raggCar).
 import * as THREE from 'three'
-import { part, merge, box, MAT, mesh } from '../../world/kit.js'
-import { GLASS, wheels, lamps } from './parts.js'
+import { MAT, mesh } from '../../world/kit.js'
 import { addBeams, BLINK_OFF } from './lights.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, cruiserAmber } from './cruiser.js'
 import * as volvo from './volvo.js'
 import * as golf from './golf.js'
+import * as lada from './lada.js'
 
 // The raggare's old cars (their meetups at Kungsporten: the background traffic's ragg cars): an eighties German
-// hatchback (golf.js), a low coupe with a spoiler, an eighties Swedish estate (volvo.js) and a fifties American (the
-// cruise's), all but the coupe drawn in Tinkercad. Each model is its paint (white, tinted per car: paint) and the rest; front, rear:
+// hatchback (golf.js), a seventies Soviet saloon (lada.js), an eighties Swedish estate (volvo.js) and a fifties
+// American (the cruise's, yank.js). Each model is its paint (white, tinted per car: paint) and the rest; front, rear:
 // where its lamps go; drl: daytime running lights (dimmer, lit by day too); blink: its indicators (unlit)
+const imported = (M, colors) => ({ paint: M.paint, rest: M.rest, lamps: { front: M.front, rear: M.rear }, drl: M.drl, blink: M.blink, colors })
 const RAGG = {
-  coupe: {
-    paint: merge([part(box(4.4, .56, 1.7), 0xffffff, { y: .3 }), part(box(1.9, .08, 1.52), 0xffffff, { x: -.5, y: 1.36 }), part(box(.3, .07, 1.6), 0xffffff, { x: -2.05, y: 1.05 })]),
-    rest: merge([
-      part(box(1.9, .5, 1.5), GLASS, { x: -.5, y: .86 }), ...[1, -1].map(sd => part(box(.1, .22, .1), 0x1d1f21, { x: -2.05, y: .85, z: sd * .6 })),
-      part(box(.22, .22, 1.76), 0x1d1f21, { x: 2.21, y: .26 }), part(box(.22, .22, 1.76), 0x1d1f21, { x: -2.21, y: .26 }),
-      ...[1, -1].map(sd => part(box(4.3, .14, .04), 0x1d1f21, { y: .56, z: sd * .86 })),
-      ...wheels([1.35, -1.35], .8, .37, .3),
-    ]),
-    colors: [0xf2c230, 0xe0702a, 0x1d1f21, 0xc8312a, 0xf2f0e8], lamps: lamps(2.21, -2.21, .6, .6), len: 4.4,
-  },
+  golf: imported(golf, [0xb3261e, 0xf2f0e8, 0x3c5a8c, 0x1d1f21, 0x8a8f93, 0x2e5d3a]),
+  lada: imported(lada, [0xe8e2c8, 0x8a2a20, 0x2f5a7a, 0x4a6a3a, 0xd9a83a, 0x6b6f70]),
+  volvo: imported(volvo, [0xe4e1d8, 0x24324f, 0x7a1c22, 0x3f4f43, 0x8d9296, 0x1d1f21, 0x9a6b3a]),
+  yank: { paint: cruiserBody, roof: cruiserRoof, rest: cruiserRest, pairs: CRUISER_PAINT, lamps: cruiserLamps, blink: cruiserAmber },
 }
-RAGG.golf = { paint: golf.paint, rest: golf.rest, lamps: { front: golf.front, rear: golf.rear }, blink: golf.blink,
-  colors: [0xb3261e, 0xf2f0e8, 0x3c5a8c, 0x1d1f21, 0x8a8f93, 0x2e5d3a], len: 4 }
-RAGG.volvo = { paint: volvo.paint, rest: volvo.rest, lamps: { front: volvo.front, rear: volvo.rear }, drl: volvo.drl, blink: volvo.blink,
-  colors: [0xe4e1d8, 0x24324f, 0x7a1c22, 0x3f4f43, 0x8d9296, 0x1d1f21, 0x9a6b3a], len: 4.8 }
-RAGG.yank = { paint: cruiserBody, roof: cruiserRoof, rest: cruiserRest, pairs: CRUISER_PAINT, lamps: cruiserLamps, blink: cruiserAmber, len: 5.4 }
 // one of the raggare's cars, kind k, in its own paint (r: a seeded random)
 function raggCar(k, r) {
   const M = RAGG[k], g = new THREE.Group(), tint = c => { const m = MAT.vcShiny.clone(); m.color.set(c); return m }

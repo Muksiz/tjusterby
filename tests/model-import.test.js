@@ -144,6 +144,18 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     expect(new Set(cars.map(paintOf)).size).toBeGreaterThan(2)
     expect(cars[0].userData.beam.length).toBe(1)
   })
+  test('every raggare car is an imported model with its lamps at its ends', async () => {
+    const { raggCar } = await import('../src/assets/vehicles/raggare.js')
+    const { MAT } = await import('../src/world/kit.js'), { rng } = await import('../src/world/geo.js')
+    for (const k of ['golf', 'lada', 'volvo', 'yank']) {
+      const car = raggCar(k, rng(1))
+      const lamp = m => car.children.find(c => c.material === m).geometry
+      const b = g => (g.computeBoundingBox(), g.boundingBox), box = b(lamp(MAT.vcShiny))
+      expect(b(lamp(MAT.red)).max.x).toBeLessThan(box.min.x + .4)
+      expect(car.userData.lamps.length).toBe(1)
+      expect(b(car.userData.lamps[0].geometry).min.x).toBeGreaterThan(box.max.x - .4)
+    }
+  })
   test('the Volvo (volvo.js): headlights, running lights and indicators at its ends, lit as they should be', async () => {
     const V = await import('../src/assets/vehicles/volvo.js')
     const { raggCar } = await import('../src/assets/vehicles/raggare.js')

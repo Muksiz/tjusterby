@@ -1387,7 +1387,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // edge of the board to Kungsporten by the shortest way (TR.toLot), cruising slowly (vf), parks in a meet bay of its own
   // (KUNGS_MEET) for the meetup, and leaves the nearest way. They are cars like the others (out at night too, k 0), each
   // drawn as a model of its own (c.model, raggCar) in place of its instance
-  const RAGG_KINDS = L.map.id === 'main' ? ['yank', 'golf', 'volvo', 'coupe', 'golf'] : []
+  const RAGG_KINDS = L.map.id === 'main' ? ['yank', 'golf', 'volvo', 'lada', 'golf'] : []
   for (const kind of RAGG_KINDS) cars.push({ kind: 'road', ragg: kind, vf: .62 + r() * .1, k: 0, v: 0, s: 0, P: null, meetP: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
   // The commuters: a car for each staff bay of a car park (lot.staff, kept out of lot.free) and one more, each driving
   // in from home to work by day (TR.toLot, into a staff bay that is free), standing there WORK_T s and driving home
