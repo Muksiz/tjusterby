@@ -3,7 +3,7 @@ import { test, expect, describe } from 'bun:test'
 import { TILE } from '../src/map/frame.js'
 import { encodeTile } from '../src/map/tilefmt.js'
 import { makeHeights, shoreOf, groundY, tileGround, tilesNear, REACH } from '../src/map/ground.js'
-import { openMap } from '../src/map/store.js'
+import { openMap, heightBytes, packed } from '../src/map/store.js'
 
 const empty = (ix, iz) => ({ ix, iz, roads: [], buildings: [], areas: {}, lines: {} })
 const sq = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
@@ -106,5 +106,30 @@ describe('store', () => {
     expect(map.exists('2_2')).toBe(true); expect(map.exists('3_0')).toBe(false); expect(map.exists('-1_0')).toBe(false)
     await map.load(1, 1)
     expect(asked.filter(f => f === 't_1_1.json')).toHaveLength(1)
+  })
+})
+
+describe('the height grid file', () => {
+  test('as a .json of base64 (for hosts that serve no .bin) it reads the same bytes as the .bin', async () => {
+    const raw = new Int16Array([0, 1, -1, 32767, -32768, 1234])
+    const bytes = new Uint8Array(raw.buffer)
+    const b64 = Buffer.from(bytes).toString('base64')
+    const files = { 'height.bin': bytes, 'height.json': JSON.stringify({ b64 }) }
+    const fetchFile = async f => ({ ok: true, arrayBuffer: async () => files[f].buffer.slice(0), json: async () => JSON.parse(files[f]) })
+    expect([...new Int16Array(await heightBytes(fetchFile, 'height.bin'))]).toEqual([...raw])
+    expect([...new Int16Array(await heightBytes(fetchFile, 'height.json'))]).toEqual([...raw])
+  })
+})
+
+describe('packed tiles', () => {
+  test('a tile in a pack is read from it, the pack fetched once; anything else as before', async () => {
+    const calls = []
+    const files = { 'p_1.json': { 't_1_0.json': { a: 1 }, 't_1_1.json': { a: 2 } }, 'meta.json': { m: true } }
+    const fetchFile = async f => { calls.push(f); return { ok: true, json: async () => files[f] } }
+    const get = packed(fetchFile, { 'p_1.json': ['t_1_0.json', 't_1_1.json'] })
+    expect(await (await get('t_1_0.json')).json()).toEqual({ a: 1 })
+    expect(await (await get('t_1_1.json')).json()).toEqual({ a: 2 })
+    expect(await (await get('meta.json')).json()).toEqual({ m: true })
+    expect(calls).toEqual(['p_1.json', 'meta.json'])
   })
 })

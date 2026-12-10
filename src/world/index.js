@@ -14,6 +14,10 @@ import { FISH_SPOT } from './fishspot.js'
 import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
 import { buildVehicles } from './vehicles.js'
+import { debugView } from './debugview.js'
+import { DAY_T, NIGHT_T, TIME_MODES, stepTod, SEASONS, winterAt } from './daytime.js'
+import { nameNodes, nearestNode, jamLog, exportLog } from '../debuglog.js'
+import { REASONS, settleRows } from '../debug.js'
 import { buildSites } from './sites.js'
 import { buildWatcher } from './watcher.js'
 import { buildParticles } from './particles.js'
@@ -134,6 +138,69 @@ export async function createWorld(container, hooks, opts = {}) {
     onMeet: place => hooks.onMeet?.(place),
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
+  // debug mode (src/debug.js): the roads, routes and held-up marks (debugview.js), and a stand-in for a background car
+  // being followed (it has no model of its own to follow: userData.car is the car, moved to it each frame)
+  const dbg = debugView(scene, L, infra, vehicles), carProxy = new THREE.Object3D()
+  carProxy.userData.kind = 'bil'; carProxy.visible = false
+  scene.add(carProxy)
+  // (and one for a junction followed: a click on its K label; userData.junction is the named junction, debuglog.js)
+  const crossProxy = new THREE.Object3D()
+  crossProxy.userData.kind = 'korsning'
+  scene.add(crossProxy)
+  let selInfo = null
+  // debug mode's junction ids (src/debuglog.js nameNodes: K1…, by name, again when the network changes), labelled on the
+  // map, and the traffic log it keeps while on (jamLog: fed twice a second, saved by main.js with world.debugLog())
+  let named = [], nodeIds = new Map(), namedOf = null, logT = 0
+  const tlog = jamLog()
+  const junctionOf = (node, x, z) => (node && nodeIds.get(node)) ?? (x != null ? nearestNode(named, x, z) : null)
+  const jName = n => n ? `${n.id} ${n.name}` : null
+  function nameJunctions() {
+    if (L.net.graph === namedOf) return
+    for (const n of named) overlay.unlabel('dbg' + n.id)
+    namedOf = L.net.graph
+    named = nameNodes(L.net.graph.nodes, vehicles.lightsAt)
+    nodeIds = new Map(named.map(n => [n.node, n]))
+    if (dbg.on) for (const n of named) overlay.label('dbg' + n.id, n.id, n.x, n.z, 'dbgk')
+  }
+  // every route of the player's fleets, for the log: id, goal, the roads it takes, length
+  function routeList() {
+    const out = [], seen = new Set()
+    const add = P => {
+      if (!P?.len || seen.has(P)) return
+      seen.add(P)
+      const roads = []
+      for (const id of P.ids ?? []) if (id && id !== roads.at(-1) && /^(r\d|e18|ramp|ring)/.test(id)) roads.push(id)
+      if (P.routeId) out.push({ id: P.routeId, goal: P.goal ?? null, goalBack: P.goalBack ?? null, roads, len: Math.round(P.len) })
+      if (P.hem) add(P.hem)
+    }
+    const walk = v => { if (v?.at && v.len != null) add(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk) }
+    walk(infra.routes)
+    return out
+  }
+  // debug mode, zoomed in (the camera within TAG_ZOOM of what it looks at): the ids of the vehicles within TAG_NEAR of it
+  // (over the diamond a held one wears: debugview.js)
+  const TAG_ZOOM = 170, TAG_NEAR = 130
+  let tagT = 0, tagsOn = false
+  function drawTags() {
+    const tg = controls.target
+    if (!dbg.on || where !== 'main' || camera.position.distanceTo(tg) > TAG_ZOOM) { if (tagsOn) { overlay.tags([]); tagsOn = false } return }
+    const stuck = new Set(tlog.stuckNow().map(h => h.id)), out = []
+    for (const i of vehicles.debugList(true)) {
+      if (Math.abs(i.x - tg.x) > TAG_NEAR || Math.abs(i.z - tg.z) > TAG_NEAR || i.state === 'parked') continue
+      out.push({ text: i.id, x: i.x, y: (i.y ?? L.height(i.x, i.z)) + (i.kind === 'bil' ? 9 : 10.5), z: i.z, cls: stuck.has(i.id) ? 'stuck' : i.why ? 'held' : '' })
+    }
+    overlay.tags(out); tagsOn = true
+  }
+  // a junction followed, for the readout (debug.js selLines) and the log: who waits there now (the log's last sample), its
+  // lights if it has any
+  const LIGHT_WORD = { g: 'grönt', y: 'gult', r: 'rött' }
+  function crossInfo(n) {
+    if (!n) return null
+    const ls = vehicles.lightState(n.node), others = n.roads.filter(r => r !== ls?.thru).join('/')
+    const lights = ls && `${ls.thru} ${LIGHT_WORD[ls.main]} · ${others} ${LIGHT_WORD[ls.other]}${ls.held > .5 ? ` · allrött hålls (${Math.round(ls.held)} s)` : ''}`
+    return { cross: true, id: n.id, name: n.name, kind: n.kind, x: n.x, z: n.z, lights, held: tlog.heldAt(n.id) }
+  }
+  const logItem = i => ({ id: i.id, kind: i.kind, why: i.why, node: junctionOf(i.next, i.x, i.z)?.id ?? null, x: i.x, z: i.z, by: i.by ?? null })
   const sites = buildSites(L, scene, rail, emit, vehicles)
   const boats = buildBoats(L, scene)
   const gulls = buildGulls(scene)
@@ -142,7 +209,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const overlay = buildOverlay(container, L)
   const gem = buildGem(L, scene, emit, { low: quality === 'low' })
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce })
-  winter.set(opts.winter, true)
+  // summer, winter or the cycle (daytime.js SEASONS), and how far into the cycle (s)
+  let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
+  winter.set(winterAt(seasonMode, yearT), true)
   // after everything else is built: it collects what stands in Hammars
   const flood = buildFlood(L, scene, { terrain: terrain.terrain, groundCanvas: terrain.groundCanvas, groundTex: terrain.groundTex, texScale: terrain.texScale, board: BOARD, emit })
   // the bar, its screen and the road down to it go under the waves with Hammars
@@ -209,21 +278,15 @@ export async function createWorld(container, hooks, opts = {}) {
     while (dTheta < -Math.PI) dTheta += Math.PI * 2
     fly = { t: 0, dur, from: { target: controls.target.clone(), dist: sph.radius, phi: sph.phi, theta: sph.theta }, to: { target: new THREE.Vector3(...v.target), dist: v.dist, phi: v.phi, theta: sph.theta + dTheta } }
   }
-  // grabbing the map stops a flight; a followed vehicle stays followed while the view turns or zooms, and is let go
-  // only when the map is dragged sideways (a pan: the left button or one finger; with Ctrl, Shift or Cmd MapControls
-  // turns the left button into a rotation and the right one into a pan) by more than a click's worth
+  // grabbing the map stops a flight. A followed vehicle stays followed whatever the camera does: while following, a
+  // drag (the left button or one finger) turns the view round the vehicle instead of panning (orbitFollow, set each
+  // frame), and the follow chip's ✕ (or Escape) lets it go
   controls.addEventListener('start', () => { if (fly?.then && !follow) hooks.onFollow?.(null); fly = null })
-  let panFrom = null
-  renderer.domElement.addEventListener('pointerdown', e => {
-    const mod = e.ctrlKey || e.metaKey || e.shiftKey
-    const pan = e.pointerType === 'touch' ? e.isPrimary : (e.button === 0 && !mod) || (e.button === 2 && mod)
-    panFrom = pan ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null
-  })
-  renderer.domElement.addEventListener('pointermove', e => {
-    if (!panFrom || !follow || e.pointerId !== panFrom.id || Math.hypot(e.clientX - panFrom.x, e.clientY - panFrom.y) < 6) return
-    panFrom = null; follow = null; hooks.onFollow?.(null)
-  })
-  addEventListener('pointerup', () => { panFrom = null })
+  const PAN = { left: controls.mouseButtons.LEFT, one: controls.touches.ONE }
+  function orbitFollow(on) {
+    controls.mouseButtons.LEFT = on ? THREE.MOUSE.ROTATE : PAN.left
+    controls.touches.ONE = on ? THREE.TOUCH.ROTATE : PAN.one
+  }
   // ---------- following ----------
   // The vehicles that can be followed, and the order the follow chip's arrows go through their types (followCycle):
   // IFK's and Jokerit's dump trucks count as two types. followTo(o) flies in close and then follows o; the flight keeps
@@ -267,11 +330,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const view = (x, z, dist = 260, phi = .9, theta = 0) => ({ target: [x, Math.max(0, (where === 'lovisa' ? lv.L : L).height(x, z)), z], dist, phi, theta })
 
   // ---------- day and night ----------
-  // tod: .34 is midday, .85 midnight; switching eases forward through dusk or dawn
-  const DAY_T = .34, NIGHT_T = .85
-  let tod = opts.night ? NIGHT_T : DAY_T, todTo = tod
+  // tod: .34 is midday, .85 midnight (daytime.js); timeMode: day, night or the cycle, the player's choice
+  let timeMode = TIME_MODES.includes(opts.time) ? opts.time : opts.night ? 'night' : 'cycle'
+  let tod = timeMode === 'night' ? NIGHT_T : DAY_T
   // a night cruise in Kreppelby makes it night until cruiseNight (seconds, performance clock), then back to the player's choice
-  let nightPref = !!opts.night, cruiseNight = 0
+  let cruiseNight = 0
   // deep: 0..1, how much darker than an ordinary night it is (the cruise's night has no moon to speak of)
   let deep = 0
   const sunCol = new THREE.Color(), tmp = new THREE.Color(), lightTint = new THREE.Color()
@@ -386,6 +449,43 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     return { kind: o.userData.kind, obj: o, point: hit.point }
   }
+  // (debug mode: the background car whose middle is nearest the point on the screen, within 18 px)
+  const _cp = new THREE.Vector3()
+  function carNear(x, y) {
+    const r = renderer.domElement.getBoundingClientRect()
+    let best = null, bd = 18
+    for (const c of vehicles.carsOn()) {
+      _cp.set(c.x, c.y + 1, c.z).project(camera)
+      if (_cp.z > 1) continue
+      const d = Math.hypot(r.left + (_cp.x + 1) / 2 * r.width - x, r.top + (1 - _cp.y) / 2 * r.height - y)
+      if (d < bd) { bd = d; best = c }
+    }
+    return best
+  }
+  // debug mode: the junction whose K label (or middle) is near the screen point (x, y), or null; label: only by its label
+  function junctionNear(x, y, label = false) {
+    const r = renderer.domElement.getBoundingClientRect()
+    let best = null, bd = label ? 16 : 22
+    for (const n of named) for (const dy of label ? [18] : [18, 0]) {
+      _cp.set(n.x, Math.max(0, L.height(n.x, n.z)) + dy, n.z).project(camera)
+      if (_cp.z > 1) continue
+      // (the label stands just above the point: its middle about 8 px higher)
+      const d = Math.hypot(r.left + (_cp.x + 1) / 2 * r.width - x, r.top + (1 - _cp.y) / 2 * r.height - (dy ? 8 : 0) - y)
+      if (d < bd) { bd = d; best = n }
+    }
+    return best
+  }
+  function followJunction(n) {
+    crossProxy.userData.junction = n
+    crossProxy.position.set(n.x, Math.max(0, L.height(n.x, n.z)), n.z)
+    startFollow(crossProxy)
+  }
+  // (the stand-in where its car is; hidden once the car has left the road, so following it ends)
+  function moveProxy() {
+    const c = carProxy.userData.car
+    carProxy.visible = !!(c && dbg.on && vehicles.debugInfo(carProxy))
+    if (carProxy.visible) carProxy.position.set(c.x, c.y, c.z)
+  }
   for (const t of sites.towers) t.userData.kind = 'krep'
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
@@ -397,7 +497,17 @@ export async function createWorld(container, hooks, opts = {}) {
   el.addEventListener('pointerup', e => {
     if (roadEd) return // the road editor has the clicks
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
-    const h = pick(e.clientX, e.clientY)
+    let h = pick(e.clientX, e.clientY)
+    // (debug mode: a background car near the click, unless one of the player's vehicles was hit: follow it)
+    // (or a junction: its K label first, then a car, then near the junction's middle: follow the junction)
+    if (dbg.on && where === 'main' && !e.shiftKey && !FOLLOW_KINDS.includes(h?.kind)) {
+      const j = junctionNear(e.clientX, e.clientY, true)
+      if (j) { followJunction(j); return }
+      const c = carNear(e.clientX, e.clientY)
+      if (c) { carProxy.userData.car = c; moveProxy(); startFollow(carProxy); return }
+      const j2 = !h && junctionNear(e.clientX, e.clientY)
+      if (j2) { followJunction(j2); return }
+    }
     if (!h) return
     // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
     // and on to another line, to clear a jam)
@@ -646,11 +756,12 @@ export async function createWorld(container, hooks, opts = {}) {
     last = now
     t += dt
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
-    if (cruiseNight && performance.now() / 1000 > cruiseNight) { cruiseNight = 0; todTo = nightPref ? NIGHT_T : DAY_T }
-    if (tod !== todTo) {
-      const left = (todTo - tod + 1) % 1, step = reduce ? 1 : dt * .28
-      tod = step >= left ? todTo : (tod + step) % 1
-    }
+    if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
+    // (the clock stands still once everything has become paperclips)
+    if (!frozen) tod = stepTod(tod, timeMode, dt, { cruise: !!cruiseNight, reduce }).tod
+    // the seasons' cycle: the snow comes and goes (winter.js eases it)
+    if (seasonMode === 'cycle' && !frozen) yearT += dt
+    { const w = winterAt(seasonMode, yearT); if (w !== winter.on) { winter.set(w); lv?.winter.set(w) } }
     {
       const to = cruiseNight ? 1 : 0
       if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1)
@@ -692,9 +803,27 @@ export async function createWorld(container, hooks, opts = {}) {
       emit.update(dt, reduce)
     }
     sites.update(t, dt, night, reduce, winterK)
+    // debug mode: the followed vehicle's state, its way ahead, the marks
+    if (dbg.on) {
+      if (carProxy.userData.car) moveProxy()
+      selInfo = follow === crossProxy ? crossInfo(crossProxy.userData.junction) : follow && where === 'main' ? vehicles.debugInfo(follow) : null
+      // (its reason as its queue's head has it: debug.js settle, from the log's last sample)
+      if (selInfo?.why) { const h = tlog.heldNow.find(h => h.id === selInfo.id); if (h) selInfo = { ...selInfo, why: h.why, head: h.head ?? null, loop: !!h.loop } }
+      dbg.update(dt, selInfo)
+      // (zoomed in: every vehicle near what the camera looks at wears its id, red while held, magenta when stuck)
+      if ((tagT += dt) >= .1) { tagT = 0; drawTags() }
+      // the log, twice a second: who is held up where and why, and who drove through or took the way
+      if ((logT += dt) >= .5 && !frozen) {
+        nameJunctions()
+        tlog.sample(t, logT, vehicles.debugList().map(logItem))
+        for (const [type, id, i] of vehicles.debugEvents()) tlog.note(t, type, { id, kind: i?.kind ?? null, why: i?.why ?? null, node: i ? junctionOf(i.next, i.x, i.z)?.id ?? null : null, x: i ? Math.round(i.x) : null, z: i ? Math.round(i.z) : null })
+        logT = 0
+      }
+    }
     hindharMan?.update(wt, night, reduce)
     if (felling != null && airForest) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     // camera: a scripted camera (cinematic) overrides flights and following
+    orbitFollow(!!(follow || fly?.then))
     if (cine) { fly = follow = null; setView(cine(dt)) } else if (fly) {
       fly.t += dt
       if (fly.then) fly.then.getWorldPosition(fly.to.target)
@@ -808,7 +937,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // Kreppelby's night cruise: night falls, and old cars cruise Jackarbyvägen past the towers for dur seconds
     cruise(dur) {
       vehicles.cruise.go(dur)
-      todTo = NIGHT_T; cruiseNight = performance.now() / 1000 + dur
+      cruiseNight = performance.now() / 1000 + dur
       sites.beacon(...KREPPELBY, 0xff5fa8)
       if (autoFollow) eventAt(vehicles.cruise.list[0], 70)
       else if (!reduce) flyTo(view(990, -6, 120, .95, .45), 2.5)
@@ -828,8 +957,12 @@ export async function createWorld(container, hooks, opts = {}) {
     followCycle,
     setAutoFollow(on) { autoFollow = !!on },
     stopFollow() { follow = null; if (fly) fly.then = null },
-    setNight(on) { nightPref = on; if (!cruiseNight) todTo = on ? NIGHT_T : DAY_T },
-    setWinter(on) { winter.set(on); lv?.winter.set(on) },
+    // day, night or the cycle (daytime.js TIME_MODES)
+    setTime(mode) { if (TIME_MODES.includes(mode)) timeMode = mode },
+    // debug mode's stress test: k times the fleets' caps and the road cars (main.js draws the world again after)
+    setStress(k) { vehicles.setStress(k) },
+    // summer, winter or the cycle (daytime.js SEASONS)
+    setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; const w = winterAt(mode, yearT); winter.set(w); lv?.winter.set(w) },
     // where the compass is (for checking from the console)
     compassAt: () => tabletop.object.position.toArray().map(v => +v.toFixed(1)),
     dropCompass: (x, z) => tabletop.drop(x, z),
@@ -840,6 +973,53 @@ export async function createWorld(container, hooks, opts = {}) {
     // graphics quality: resolution and shadows change now; terrain detail, snowfall and stars only on the next load
     // developer mode on or off (main.js DEV): shift-click sends a vehicle home, B shows the collision boxes
     setDev(on) { dev = !!on; if (!dev) vehicles.showBoxes(false) },
+    // debug mode (main.js, src/debug.js): the collision boxes on while it is on
+    setDebug(on) {
+      vehicles.showBoxes(!!on); dbg.set(on); vehicles.debugLog(on)
+      if (on && !dbg.logging) { dbg.logging = true; tlog.clear(); namedOf = null; nameJunctions() }
+      if (!on) { dbg.logging = false; for (const n of named) overlay.unlabel('dbg' + n.id) }
+      if (!on) { selInfo = null; carProxy.userData.car = null; carProxy.visible = false; overlay.tags([]); tagsOn = false; if (follow === carProxy || follow === crossProxy) { follow = null; hooks.onFollow?.(null) } }
+    },
+    // a snapshot for debug mode's readout (debugLines): the frame rate, the background cars on the road, and each of the
+    // player's fleets on the road and how many of them have stood or crawled for more than `held` s
+    debugStats(held = 10) {
+      const fleet = F => {
+        const on = (F?.list ?? []).filter(v => v.obj?.visible && !v.parked)
+        return { n: on.length, held: on.filter(v => (v.slow || 0) > held).length }
+      }
+      return {
+        fps: api.fps,
+        cars: vehicles.cars.filter(c => c.on).length,
+        fleets: { Tankbilar: fleet(vehicles.trucks), Bussar: fleet(vehicles.buses), Dumprar: fleet(vehicles.dumpers), Sopbilar: fleet(vehicles.sopbil) },
+        // what the vehicles held up now are waiting for (reason code -> how many), and the one followed
+        held: settleRows(vehicles.debugHeld()).reduce((a, h) => { a[h[3]] = (a[h[3]] || 0) + 1; return a }, {}),
+        sel: selInfo?.cross ? selInfo : selInfo && { ...selInfo, way: undefined, next: undefined, junction: jName(junctionOf(selInfo.next, selInfo.state === 'moving' && !selInfo.why ? null : selInfo.x, selInfo.z)) },
+        // the junctions with the most held near them since the log started, and how long it has run
+        hot: tlog.hotspots(3).map(h => ({ ...h, name: named.find(n => n.id === h.node)?.name ?? '' })),
+        span: tlog.span,
+      }
+    },
+    // debug mode's traffic log as a file's contents (src/debuglog.js exportLog: readme, ids, hotspots, events, samples);
+    // meta: anything to add to its meta (main.js: the game's state)
+    // details: what the person saw, in their own words (main.js asks before saving)
+    debugLog(meta = {}, details = null) {
+      nameJunctions()
+      const vs = vehicles.debugList(true).map(i => ({ id: i.id, kind: i.kind, state: i.state, why: i.why ?? null, for: Math.round(i.wt || 0), route: i.route ?? null, goal: i.goal ?? null, junction: junctionOf(i.next, null)?.id ?? null, x: Math.round(i.x), z: Math.round(i.z), roads: i.roads }))
+      const count = k => vs.filter(v => v.kind === k).length
+      const followedAt = selInfo && !selInfo.cross ? junctionOf(selInfo.next, selInfo.x, selInfo.z) : null
+      const followed = !selInfo ? null : selInfo.cross
+        ? { junction: selInfo.id, name: selInfo.name, kind: selInfo.kind, lights: selInfo.lights ?? null, held: selInfo.held }
+        : { id: selInfo.id, name: selInfo.name, why: selInfo.why ?? null, route: selInfo.route ?? null, goal: selInfo.goal ?? null, junction: jName(followedAt), x: Math.round(selInfo.x), z: Math.round(selInfo.z) }
+      return exportLog(tlog, {
+        meta: { saved: new Date().toISOString(), board: where, cars: count('bil'), tankers: count('lastbil'), buses: count('buss'), dumpers: count('dumper'), rubbish: count('sopbil'), time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on, ...meta },
+        junctions: named, routes: routeList(), vehicles: vs, reasons: Object.fromEntries(Object.entries(REASONS).map(([k, [t]]) => [k, t])),
+        details: details == null ? null : { text: details, followed, camera: controls.target.toArray().map(v => Math.round(v)) },
+        // (only what is blocked goes in the file, and the junctions in focus: the one followed, or the one followed vehicle
+        // is at, and the one the camera looks at)
+        focus: [selInfo?.cross ? selInfo.id : followedAt?.id, nearestNode(named, controls.target.x, controls.target.z, 60)?.id].filter(Boolean),
+      })
+    },
+    debugLogClear() { tlog.clear() },
     showBoxes: on => vehicles.showBoxes(on),
     setQuality(q) {
       const hi = q === 'high', s = hi ? 4096 : 2048
@@ -857,7 +1037,7 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
-    setTimeOfDay(v) { tod = todTo = v },
+    setTimeOfDay(v) { tod = v },
     get night() { return night },
     async kuvert() {
       const p = await sites.envelope()

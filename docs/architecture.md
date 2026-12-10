@@ -36,7 +36,7 @@ Three layers, with data flowing one way:
      Tjusterby C, the double track, the airport stages and Googol's cooling water. The map shows them at `SITES.schakt`, in Box.
    - Dump trucks (`dumper`, Box Schakt): a project's `haul` is how many it needs, beside `dig` (`haulShort`). On the map
      they drive out from Box along r0, each to its own tip in `infra.routes.dumpers` (`v.home`, the one fewest have when it is bought: Sköldvik, Tjusterby, Borgå, Hindhår;
-     `TIPS` in land.js, each spur off a road at a right angle), each tip by a way of its own (Borgå and Hindhår on the E18; on one-way
+     `TIPS` in land.js, each spur off a road at a right angle), each tip by a way of its own (Borgå by r15 to r7 south of town, clear of the lights in Borgå; Hindhår on the E18; on one-way
      ramps the way home is its own path, `P.hem`, running from home to the tip so it is driven back with dir -1):
      off the road along a dirt spur to a turning patch, where they tip onto a pile (`TIPS`, `tipEnd`, `TIP_PILE` in land.js,
      kept clear as pads; drawn in infra.js, the pile grey gravel while a väglag's order is being driven, `infra.tips`,
@@ -143,7 +143,7 @@ Three layers, with data flowing one way:
      From the first tower a night cruise (`cruise`, `cruiseOpen`, `cruiseReady`, `cruiseCost` growing with `S.cruises`) can be held every
      `CRUISE_EVERY` s (`S.cruiseT` counts down): anger `CRUISE_ANG` lower, or council mood `CRUISE_MOOD` up. On the map (`world.cruise(dur)`)
      it is a deeper night than usual (`deep` in `applyTime`) for `CRUISE_SHOW` s (main.js), then back to the player's day or night
-     (`nightPref`), and a chain of old American cars nose to tail, amber flashers blinking (glow sprites in two sets), takes over
+     (`timeMode`), and a chain of old American cars nose to tail, amber flashers blinking (glow sprites in two sets), takes over
      `infra.routes.cruise`: a loop on Jackarbyvägen past the towers, built twice over so a car is posed on the second lap (`P.lap`)
      with room on both sides. They are instanced (`vehicles.cruise`); each car is an invisible box that picking and following use.
      The radio (Radio Gupi, or before its mast the cars' own cassettes) plays for the whole cruise (`cruiseMusic` in main.js), followed or not: synth covers of public-domain tunes
@@ -227,7 +227,9 @@ Three layers, with data flowing one way:
    `tests/assets*.test.js` build every asset on its own; the ones that paint a canvas texture do so under `bun test`
    with `tests/canvas-stub.js`.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
-   through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types). With
+   through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types), and its ✕
+   (`#fstop`) or Escape lets go. While following, a drag (left button or one finger) orbits round the vehicle instead of
+   panning (`orbitFollow` swaps MapControls' LEFT/ONE each frame), so moving the camera never drops the follow. With
    `prefs.autoFollow` (Inställningar, Kameran) the camera flies in and follows a vehicle bought if it is the first of its
    kind or a Jokerit truck, and events (`eventAt`): Jokerit's burning truck, the gravel run to Hax, the night cruise. `buildLand(M)` works on a map definition: `MAIN` (in `land.js`) or `LOVISA` (`src/data-lovisa.js`; the fields are
    listed above `MAIN`). Terrain, frame, roads, rail, vehicles, overlay, listener and winter read what differs from
@@ -388,6 +390,23 @@ Bygg-Bosse and Motonet (towns.js `kungsporten`), and `updateCars` in
 (`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
 lorries likewise leave and rejoin the board on the E18, to the north-east.
+Commuters and yards: a car park may keep `staff` bays out of its `free` ones (Kungsporten's far end of the back row). Each
+staff bay has a commuter (`c.job`, one more than the bays, vehicles.js `WORK_T`, `HOME_T`, `toWork`): by day (`nightK` under
+.4) it drives in from an edge to a staff bay that is free (`TR.toLot`), stands there `WORK_T` s, drives home and stays home
+`HOME_T` s. Commuters are out at night too (`k` 0), so a car parked at work stays. Home is for now the nearest edge of the
+board (toLot's way out). When yards are added: give the map a list of yards (a dead end each, with bays and a `plan` like a
+car park's, land.js `rowPlan`), give each commuter its own yard (`c.home`), start it there instead of off the board, and
+send it home with a tour that has the yard for its goal (`walk`'s `goal`, `goalCost` over `distFrom` seeded at the yard's
+dead end, as `toLot` is) in place of `goal = { edge: true }`; the tour to work then starts from the yard (`TR.from` its road)
+instead of `fromEdge`. Keep `HOME_T` as the time spent at home, and let the night (`nightK`) keep them there. Another
+workplace's car park gets commuters by giving it `staff` bays and adding it to the map's `parks`.
+How many of each fleet the map draws is capped in normal play (src/caps.js `MAP_CAP`: tankers 5, dump trucks 8, rubbish
+trucks 4, tractors 8, trains 4; the buses one per line, `routes.buss.length`), however many the player owns. Jokerit's
+sticker goes on one of the first `JOK_BY` dump trucks bought, and only among the `JOK_SHOWN` (`MAP_CAP.dumper`) the map
+draws. Debug mode's stress test (settings: 1×, 2×, 3×, `prefs.debugStress`, `stressOf`) multiplies the caps
+(`vehicles.setStress`, `world.setStress`) and puts as many times the road cars on the board: each road car has
+`STRESS_MAX - 1` spares (`c.spare` 2, 3, …), off the board until the test wants them and faded out again when it no longer
+does.
 The buses (`routes.buss` out, `bussHem` back: one line to each bus, in the order bought, `LINES` in infra.js) set off from
 Borgå busstation (`BUS_ST`, `SITES.busSt`, `busStAt` in land.js; drawn by `busStation` in sites.js), right out onto Lovisavägen
 (r4) into town and along the old Helsinki road (r0), and each drives out to a road that leaves the board (edgeOut) and back the
@@ -410,6 +429,13 @@ Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pair
 post at each way in at its stop line (`light.stop`: where the cars stop, traffic.js `BOX`; the post just ahead of a
 waiting car's front), and a two-phase cycle (the through road, then the other). The cars stop at red
 in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).
+The cycle itself is `signal.js` (no three.js; tests/signal.test.js): each light keeps its own clock (`light.sig`), and the
+all-red before a green is held while anyone is still in the junction box (`boxBusy` in vehicles.js, up to `HOLD_MAX`), so
+something that came in late is never crossing when the other way gets green. Nobody goes in on green without room past
+the box either: a fleet vehicle checks its path beyond the box for its own length (`roomPast`, reason `box`, `by` what
+takes the room), and a car the same stretch for stopped cars and for trucks and buses (`j:box`). Only what goes its way or
+across takes that room, never one coming the other way (`moverTakes`, `carTakes` in signal.js): the lanes close in at a
+junction's mouth, and two buses facing each other across one would otherwise each wait for the other for good.
 Nothing drives through anything: the player's vehicles on the road are `movers` each frame, the cars stop behind them as
 behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
 slow (eased, `easeF`: quick to brake, gentle to pull away; a shuttle's path without a cost of its own is slower round bends,
@@ -441,6 +467,56 @@ stands at the start of its round, a bus on to the next of `LINES`; a dump truck 
 short of it, empty, and drives in to load as after any trip.
 The B key in developer mode (`showBoxes`) draws the collision boxes over the map (`drawBoxes`): the fleets orange, magenta
 while yielding or taking the way, the cars cyan, and anything driving through another red.
+Debug mode (Felsökningsläge, `src/debug.js`: DOM-free and tested) is a switch in the settings that shows only in
+developer mode, saved in `prefs.debug` and ignored outside developer mode. While on:
+- every vehicle the map holds is on it (`debugFleet` in main.js `worldState`: each fleet asked for `MANY`, and each fleet's
+  own cap in vehicles.js keeps it to what it holds; the depot, Box Schakt, the bus stops and the railway with them). Only
+  what is drawn changes, not the game or the save.
+- `world/debugview.js` draws the roads as the cars see them (`L.net.graph`, pale blue, crosses at the nodes; drawn again
+  when the network changes), the fleets' routes (every path in `infra.routes`, orange), a diamond over each vehicle held
+  up in the colour of why (`vehicles.debugHeld`, `reasonColor`: red lights, giving way, queueing, the blockade, parked), and
+  for the vehicle followed its way ahead (a green ribbon) to a ring at its goal. The collision boxes are on too.
+- A click on a vehicle follows it, as always, and a click near a background car follows that (index.js `carNear`, by its
+  place on the screen; `carProxy`, a stand-in moved to it each frame, is what the camera follows).
+- main.js `setDebug` refreshes a readout in the map's bottom-right corner (`#dbg`, folded away with its header, saved in
+  `prefs.debugFold`) twice a second from `world.debugStats(HELD)`: the frame rate, the cars, each fleet on the road and how
+  many have stood for more than `HELD` s, how many are held up for each reason, and the vehicle followed
+  (`vehicles.debugInfo`: its state, why it waits and for how long, its goal and the roads ahead; `selLines`).
+Why a vehicle is held up is a reason code set where it slows: `v.why` in `shuttle` and `roam` (the strongest limit that
+frame: `light`, `giveway`, `zone`, `ring`, `junction`, `merge`, `ahead`, `path`, `busout`, `queue`, `tipq`, `home`), `c.why`
+for a car (`light`, `blockade`, `park`, `car`, `mover`, or `j:` and `junction`'s own reason, `c.jwhy`), with `v.wt` / `c.wt`
+how long. `REASONS` in src/debug.js gives each its Swedish text and colour. A route's goal is `P.goal` (and `P.goalBack`
+for one driven back along itself), set at the end of infra.js `buildRoads`; a car's comes from its tour (`carGoal`: a
+car park's `name`, the edge, or the next tour). New debug views go behind the same switch.
+The traffic log (`src/debuglog.js`, DOM-free and tested) runs while debug mode is on. Every junction of the traffic graph has
+an id and a name (`nameNodes`: K1…Kn in the order of the names, so the same network gives the same ids; the name from the
+roads that meet, 'r0×r2' or 'Rondell r1/r9/r23', and a kind: rondell, ljus, korsning or möte), labelled on the map
+(index.js `nameJunctions`, again when the network changes). The vehicles have ids (vehicles.js `idOf`: TANK-n, BUS-n, DUMP-n,
+SOP-n by their place in the fleet, BIL-n / RAGG-n by the car pool's slot), and so do the routes (`P.routeId` in infra.js:
+TANK:snigel-1, BUS:Pellinge, BUS:Pellinge:hem, DUMP:hindhar, …; a car's tour `TOUR-n`, traffic.js `tourId`). Twice a second
+index.js gives `jamLog` the vehicles held up (`vehicles.debugList`: id, why, the junction it is at or coming to, what holds it
+up), and the drive-throughs and stall breaks as they happen (`vehicles.debugEvents`, from `givesUp` and `stallStep`). The log
+keeps each junction's vehicle-seconds held, its peak and its reasons, jam events, and a sample every `SAMPLE_EVERY` s.
+A vehicle queued behind another (`FOLLOW`: car, mover, ahead, path) takes the reason of the one at the head of its queue
+(`settle` in src/debug.js, by the `by` ids; the map's marks and the readout too, `settleRows`), so a queue at a red light is
+the red light. Only a stuck vehicle is a jam (`isStuck`): one in a ring of vehicles each waiting for the next (`loop`, a
+deadlock, after `JAM_AFTER` s; magenta on the map), or one held `LONG_WAIT` s whatever the reason (a parked car never is). The readout lists the
+junctions where something got stuck ("Fastnat", by each junction's `stuck` seconds); "Spara logg" first asks what the player saw
+(the `#dbgdlg` dialog: text required), then shows it all as JSON to copy (`#dbgcopy`: the clipboard, else the text
+selected for the person to copy; an app's web view, such as the preview's, may allow no downloads) or download (`#dbgdl`) (`world.debugLog(meta, details)`, `exportLog`: a `readme`
+with instructions for whoever reads it, then `details`: that text, the vehicle or junction followed and the camera, then
+only what is blocked: the junctions where something got stuck and those in `focus` (the one followed, the one the camera
+looks at), the vehicles stuck now with what holds them up and the head of their queue (`stuckNow`), those held at those
+junctions, the one followed, and their routes, reasons and events, with the last samples), "Nollställ" starts it again.
+A click on a junction's K label (or near its middle, with no vehicle there) follows the junction (`crossProxy`,
+`followJunction`): the readout shows its lights and who waits there, longest first (`crossInfo`, `jamLog.heldAt`,
+debug.js `crossLines`). Zoomed in (the camera within `TAG_ZOOM`), every vehicle near what the camera looks at wears its id
+(`drawTags`, overlay.js `tags`), red while held and magenta when stuck. An agent can do the same from Playwright on the dev server:
+`window.__world.debugLog()`. Keep `LOG_README` in step with what the file holds.
+While debug mode is on the game can't end badly: main.js sets `S.noEnd` (every tick, and in `setDebug`), and game.js then
+skips jail on the second exposé (`exposeDue`), Albert's sabotage (`albertStep`) and GEM's ending project (`gemProject`).
+The win (`p_flyg`) still ends the game. `S.noEnd` goes into the save with the rest of `S`, but each tick sets it again from
+the switch, so a save loaded without debug mode can still end.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out
@@ -448,9 +524,20 @@ in the other lane at `v.ov` 1; a semi-trailer follows it out, `articulate`'s `m`
 one out in their lane. Not the buses. Nothing may be in the other lane for `PASS_LOOK` along the way (`otherLaneBusy`), no
 light for 140 beyond the pass; one out passing goes back in if something comes before it is alongside, and never stops at a
 red light out there. The trucks and dumpers also look along their own way for anything on it (`pathClear`: round a
-roundabout or a bend, where `clearAhead`'s straight look misses), and the cars stop for any part of a truck's body (`bodyD`).
+roundabout or a bend, where `clearAhead`'s straight look misses), and the cars stop for any part of a truck's body (`bodyD`). Two of the
+player's vehicles meeting in a bend, each held up by the other and coming towards each other, are passing, not queueing
+(`passing`, signal.js `oncomingMutual`): the first to look goes on, and the other waits for it to pass. Without it both
+stood for good where their long boxes swing across the middle of the bend.
 Their speed (`paceAt`): the E18's, less on other roads, slow in lots, fields, loops and roundabouts and near Kungsporten,
 Kullo åkeri, Box Schakt, Biltema and Snigel (the tankers' paths are timed by it: `bendCost`'s rate).
+Time of day (`src/world/daytime.js`, DOM-free and tested): `tod` runs round the clock (`DAY_T` midday, `NIGHT_T`
+midnight, the sun up until .7). The sun/moon button (main.js, `prefs.time`) goes day, night, cycle (`nextMode`); in the
+cycle, the default, a day lasts `CYCLE` s (`stepTod`), and switching to day or night eases forward through dusk or dawn.
+world/index.js `applyTime` lights the board from `tod` and gives the vehicles the night (`nightK`), which thins the
+background traffic and keeps the commuters home. A night cruise holds it at night whatever the mode.
+The season likewise (daytime.js `SEASONS`, `prefs.season`): the leaf/snowflake button goes summer, winter, cycle
+(`nextSeason`); in the cycle, the default, summer and winter take turns `SEASON_DAYS` days each (`winterAt`, over
+world/index.js `yearT`), and winter.js eases the snow in and out.
 Headlights (`addBeams`, `headlights(o, night, high)`): the trucks, buses, rubbish trucks and Ville's taxi light the road ahead
 at night (`nightK`, the update's night), and the high beams flash a glare at the lamps by day too. Each vehicle has one
 quad of light ahead of its lamps, textured with `beamAlpha` (`world/beam.js`, no three.js, tested in `tests/beam.test.js`):
@@ -462,12 +549,26 @@ model's, and the background cars draw their front lamps in instanced meshes, one
 dims to parking lights (`c.pk`, `parkFade`, `PARK`): its beam goes out (the instanced beam's tint, or `headlights`'s
 `park`) and its lamps switch to `MAT.lampPark`/`MAT.ledLampPark`, lit at `PARK.glass` of their full night glow.
 
+## The asset editor
+
+`editor.html` (on the dev server only: `bun run dev`, then `/editor.html`; the build leaves it out) edits the vehicle
+models where they are written. Every model is `part(geometry, colour, { x, y, z, rx, ry, rz, sx, sy, sz })` calls merged
+into a geometry (world/kit.js). The editor sets `globalThis.__ASSET_TRACE` before the models load: then `part` keeps
+where it was called from (`userData.src`, `file:line:col` from the stack) and `merge` which vertices came from which call
+(`userData.parts`; the game never sets it). The page (src/editor/main.js) draws a model with the game's own builder
+(`MODELS`), picks a part by the face clicked, outlines every piece that call makes (one in a loop or a shared helper
+makes several), and sends an edit (move, size, colour) to the dev server (`/__asset/edit`, the `asset-editor` plugin in
+vite.config.js), which rewrites that call in the file (src/editor/source.js `editPart`: numbers added to or multiplied,
+missing keys added, a worked-out value wrapped, `(sd * 1.325) + .2`; a colour or placing not written out there is
+refused, not guessed). Vite reloads the page with the change, and the model, part and camera are kept. Only files
+under src/ are written. tests/assetedit.test.js covers the rewriting.
+
 ## The realistic-scale map (being built, issue #89)
 
 A new map at 1 unit = 1 metre is being built beside the board, from real map data. Until it has everything the board has, the board stays the game's map.
 
 - `scripts/osm-import.js [main|lovisa]` (Bun; `--refetch` to download again) fetches the board's area from OpenStreetMap through Overpass in chunks (cached in `scripts/.osm-cache/`, git-ignored; a chunk the servers refuse is asked for again in four parts) and the terrain heights from Copernicus GLO-30, and writes `public/map/<board>/`: `meta.json`, one `t_<ix>_<iz>.json` for each 1 km tile, `height.bin` (a 30 m grid of Int16 decimetres) and `overview.png` (the whole board as one picture, 8 m to a pixel, its alpha the kind of ground). These files are committed, and the build copies them as they are, so the game makes no outside requests. Never edit them by hand.
-- `src/map/` is shared by the import and the game, with no DOM and no three.js: `frame.js` (the projection: the same origin as the old board, so an old map point times `OLD`, 1000 / 44, is the same place; `BOARDS`, the tile grid), `tilefmt.js` (the tile format: `encodeTile`, `decodeTile`, `ROAD_CLASSES`, `FLAG`), `style.js` (the ground's colours, shared by the overview picture and the game), `raster.js` (scanline painting, exact distance fields), `ground.js` (the height grid, the shore field of a tile, `groundY`: the land climbs out of the sea in a low beach and the sea bed slopes away) and `store.js` (`openMap`: loads the meta, the heights and tiles on demand).
+- `src/map/` is shared by the import and the game, with no DOM and no three.js: `frame.js` (the projection: the same origin as the old board, so an old map point times `OLD`, 1000 / 44, is the same place; `BOARDS`, the tile grid), `tilefmt.js` (the tile format: `encodeTile`, `decodeTile`, `ROAD_CLASSES`, `FLAG`), `style.js` (the ground's colours, shared by the overview picture and the game), `raster.js` (scanline painting, exact distance fields), `ground.js` (the height grid, the shore field of a tile, `groundY`: the land climbs out of the sea in a low beach and the sea bed slopes away) and `store.js` (`openMap`: loads the meta, the heights and tiles on demand). For a host that serves no `.bin` files and only so many files (the preview artifact: at most 512), `scripts/pack-preview.js` copies `dist/` to `dist-preview/` with the heights as base64 JSON (`heightBytes`) and the tiles packed one file per column (`meta.packs`, read by `packed`).
 - `scripts/mapimport/` is the import's own logic, also without IO: `geom.js` (simplify, clip, split at the tile grid, join ways into rings, the sea from coastlines: land on the left, water on the right), `build.js` (`buildTiles`: OpenStreetMap elements to tiles; `classify` for roads, `areaKind` for areas), `roadheight.js` (every road point gets a height: on the ground, bridges as level decks lifted clear of what they cross, embankments up to them no steeper than `GRADE`), `height.js` (Copernicus is a surface model, so the lowest of each neighbourhood is taken and blurred) and `overview.js` (the picture and a PNG writer).
 - A tile holds its roads (split at junctions and at the tile borders, each with its two node ids, class, name in Swedish where there is one, flags, lanes and points `[x, z, y]`), buildings (footprint, floors, kind, name), areas by kind (polygons of rings filled by the even-odd rule: `sea`, `tide` for inland water at sea level, `lake`, `forest`, `farm`, `res`, …) and lines (`rail`, `river`, `pier`, `runway`). Tiles that are only open sea are listed in the meta and not written.
 - `tests/mapimport.test.js` and `tests/mapground.test.js` cover all of it on small made-up maps.

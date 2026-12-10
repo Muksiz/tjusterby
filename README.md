@@ -6,7 +6,7 @@
 
 ## Höjdpunkter
 
-- **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data.
+- **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data. Dagen går över i natt och tillbaka (sol/måne-knappen växlar mellan dag, natt och dygnet runt), sommar blir vinter (löv/snöflinga-knappen: sommar, vinter eller årstiderna som växlar), och pendlarna kör till jobbet på dagen och hem igen.
 - **Politik & press:** Ge kuvert, ordna korvgrillfester och bjud fullmäktige på hummermiddag.
 - **Syntetiserad ljudbild:** Ljudeffekter, bilradio och kamerastyrd ambiens.
 
@@ -20,7 +20,7 @@ Eller:
 
 ```sh
 bun install          # Dependencies
-bun run dev          # Development server
+bun run dev          # Development server (asset editor: /editor.html)
 bun run build        # Vite build
 bun test             # Run all tests
 ```
@@ -29,6 +29,8 @@ bun test             # Run all tests
 > **Utvecklarläge (`?dev`):** Öppna spelet med `?dev` i adressen (t.ex. `http://localhost:5173/?dev`) eller växla under *Inställningar → Utvecklarläge* för oändliga resurser och en separat sparfil.
 > - **Shift + klick** på en lastbil eller buss skickar tillbaka fordonet till depån respektive busstationen.
 > - **B** visar och döljer fordonens kollisionsboxar.
+> - **Felsökningsläge** (under *Inställningar*, syns bara i utvecklarläget) sätter ut alla fordon kartan rymmer och visar vägarna, rutterna och kollisionsboxarna. En färgad romb över ett fordon visar varför det står (rött: rödljus, gult: väjer, blått: kö). Klicka på ett fordon, även en vanlig bil, för att följa det och se dess väg framåt, mål och status. Mätaren i hörnet kan fällas ihop. *Stresstest* (1×, 2×, 3×) sätter ut fler fordon än taket i vanligt spel, och lika många gånger fler bilar.
+> - Felsökningsläget för också en **trafiklogg**: varje korsning har ett id (K1, K2 …) på kartan, fordonen och rutterna har id:n (BUS-3, TANK:snigel-1 …), och mätaren visar var det köat mest. *Spara logg* frågar först vad du såg och visar sedan allt som JSON att kopiera (och klistra in i chatten) eller ladda ner med instruktioner för den som läser filen (en människa eller en annan AI-agent); *Nollställ* börjar om. I felsökningsläget kan spelet inte sluta illa: inget fängelse, inget sabotage av Albert och inget sista gem (men vinsten går fortfarande).
 
 ---
 
@@ -54,6 +56,7 @@ tjusterby/
 │   │   ├── people/                 # Invånare, demonstranter och fiskare
 │   │   ├── lovisa/                 # Landmärken i Lovisa
 │   │   └── tabletop/               # Tärningar, spelpengar, reservhus och kompass
+│   ├── editor/                     # Modellredigeraren (editor.html, bara på utvecklingsservern)
 │   └── world/                      # 3D-dioramat i Three.js
 │       ├── index.js                # Renderer, ljus, kamera, interaktion och kartbyten
 │       ├── lovisa.js               # Lovisa-kartan: stad, hamn, kärnkraftverk och upplopp
@@ -75,6 +78,7 @@ tjusterby/
 │       ├── fishing.js              # Sommar- och vinterfiske öster om Sköldvik
 │       ├── fishspot.js             # Placering av båtar, fiskare och pimpelhål
 │       ├── lights.js / beam.js     # Trafikljus och fordonens strålkastarkäglor
+│       ├── signal.js               # Trafikljusens cykel (allrött väntar tills korsningen är tom)
 │       ├── badges.js               # Klubbmärken och dekaler ritade på canvas
 │       ├── watcher.js              # Nattlig observation i skogen runt Hindhår
 │       ├── sighting.js             # Slump- och platslogik för nattobservationen

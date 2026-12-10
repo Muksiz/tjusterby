@@ -4,6 +4,7 @@
 // put data centres in Tjusterby (the bad ending). Googol builds for free, but every data centre
 // needs the council's blessing, paid for in influence. Enough data centres and Googol switches on
 // its AI, GEM-1, which is asked to make sure the council never runs out of paperclips ("gem").
+import { MAP_CAP } from './caps.js'
 
 export const BUILD = [
   // stop: once this holds, no more are sold (the early buildings earn too little later on); stopped: why, for the panel
@@ -214,7 +215,7 @@ export function lfest(S) {
   return true
 }
 export function albertStep(S) {
-  if (S.jailed || S.won || S.riotT < ALBERT_T) return false
+  if (S.jailed || S.won || S.noEnd || S.riotT < ALBERT_T) return false
   S.albert = true; S.jailed = true
   return true
 }
@@ -609,16 +610,19 @@ export function tick(S, dt) {
   if (S.susp > 0) addSusp(S, -SUSP_DECAY * dt)
 }
 // the reporter has the whole story: Borgåbladet runs it. Returns true when it happens (main.js prints it).
-// The second time the prosecutor reads it too: S.jailed, and the game is over.
+// The second time the prosecutor reads it too: S.jailed, and the game is over (not with S.noEnd: see devFill).
 export function exposeDue(S) {
   if (S.gemOn || S.jailed || S.susp < 100) return false
   S.susp = 0; S.exposed++
-  if (S.exposed >= EXPOSE_JAIL) { S.jailed = true; return true }
+  if (S.exposed >= EXPOSE_JAIL && !S.noEnd) { S.jailed = true; return true }
   if (councilOn(S)) addMood(S, -EXPOSE_MOOD); else S.ang = Math.min(100, S.ang + EXPOSE_ANG)
   return true
 }
 // developer mode (?dev on the dev server): money, influence and paperclips never run out. earned follows money,
 // so projects that wait for earnings show up too.
+// S.noEnd (debug mode, main.js: src/debug.js debugOn): no bad ending can happen. No prison when the story runs a second
+// time (exposeDue), no sabotage by Albert (albertStep), and GEM-1 never carries out its last project (gemProject, p.end).
+// The good ending, bought on purpose (p_flyg), still can.
 export const DEV_FUND = 1e8
 export function devFill(S) {
   if (S.gemOn) { S.gem = Math.max(S.gem, DEV_FUND); return }
@@ -675,7 +679,7 @@ function startGem(S) {
 }
 export function gemProject(S, id) {
   const p = GEM_PROJECTS.find(p => p.id === id)
-  if (!p || !canGem(S, p) || visibleGem(S)[0] !== p) return false
+  if (!p || !canGem(S, p) || visibleGem(S)[0] !== p || (p.end && S.noEnd)) return false
   S.gem -= p.g; S.done[id] = true; S.aiWait = 0
   if (p.stage != null) S.stage = p.stage
   if (id === 'g_by') S.ang = 0
@@ -738,7 +742,7 @@ export function dinner(S) {
 // much for the club: Jokerit goes bankrupt, Borgåbladet prints it and everyone cheers up (villagers' anger before the
 // election, the council's mood after it). From then on there are no Jokerit trucks: the ones left get IFK's sticker
 // when they are next back at the yard, and Pedro has nothing left to sabotage.
-export const JOK_STEP = 0.1, JOK_BY = 10, JOK_SHOWN = 10, JOK_TRIP = 40, JOK_CRASH = 0.2
+export const JOK_STEP = 0.125, JOK_BY = 8, JOK_SHOWN = MAP_CAP.dumper, JOK_TRIP = 40, JOK_CRASH = 0.2
 export const JOK_INFL = 5, JOK_JOY_ANG = 35, JOK_JOY_MOOD = 30
 // what happens each tick; returns { crash: { truck, infl } } when Pedro sabotages a Jokerit truck (main.js and the map)
 export function jokeritStep(S, dt) {

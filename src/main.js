@@ -1,3 +1,5 @@
+import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
+import { TIME_MODES, nextMode, SEASONS, nextSeason } from './world/daytime.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
@@ -33,11 +35,17 @@ const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = restore(newGame(), load())
-const prefs = Object.assign({ autoFollow: true, night: false, winter: false, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
+const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
+// day, night or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
+if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
+delete prefs.night
+// summer, winter or the seasons' cycle, likewise
+if (!SEASONS.includes(prefs.season)) prefs.season = prefs.winter ? 'winter' : 'cycle'
+delete prefs.winter
 delete prefs.dev
 delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
@@ -561,7 +569,7 @@ let world = null, booted = false, airState = S.won ? 'done' : null, endState = S
 let lovisaSeen = false, onMain = true
 // were the Lovisaborna rioting at the last tick
 let riotWas = false
-const worldState = () => ({
+const worldState = () => withDebug({
   traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, lax: stromOn(S) && S.lax >= 1, damm: !!S.done.p_damm, benkku: S.done.p_benkku ? (S.benkkuDown ? 'down' : 'up') : null, gupi: S.done.p_gupi ? (S.gupiLate > 0 ? 'hut' : 'mast') : null, haxPaved: !!S.done.p_haxvag, grus: !!S.gravel.job?.from?.includes('väglag'), kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState, done: Object.keys(S.done).filter(k => S.done[k]),
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
@@ -572,6 +580,8 @@ const worldState = () => ({
   gem: S.gemOn ? S.stage : null, end: endState,
   ville: S.villeT > 0 ? S.villeT : null, villeTrip: VILLE_TRIP,
 })
+// (debug mode: every vehicle the map holds, src/debug.js debugFleet; only what is drawn, not the game)
+function withDebug(G) { return debugOn(DEV, prefs) ? debugFleet(G) : G }
 const drawWorld = () => { if (world) world.sync(worldState()) }
 
 // income one vehicle brings home per trip, shown as a pop when it arrives (throttled per kind)
@@ -647,15 +657,17 @@ let newsIn = 0, newsRead = null
 let followObj = null, followKind = null, cruiseMusic = 0, onAir = false
 // only a Jokerit dump truck has a bad radio
 const jokRadio = () => followKind === 'dumper' && !!followObj?.userData.jokerit
-const FOLLOW_NAME = { traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', sopbil: 'sopbilen', cruise: 'amerikanaren', ville: 'Villes taxi' }
+const FOLLOW_NAME = { bil: 'bilen', traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', sopbil: 'sopbilen', cruise: 'amerikanaren', ville: 'Villes taxi' }
 function followChip(kind, obj = null) {
   followObj = obj; followKind = kind
   $('#follow').hidden = !kind && cruiseMusic <= 0
-  if (kind) $('#followk').textContent = kind === 'dumper' ? (obj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper') : FOLLOW_NAME[kind] || ''
-  $('#followt').hidden = !kind
+  if (kind) $('#followk').textContent = kind === 'dumper' ? (obj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper') : kind === 'korsning' ? `korsning ${obj?.userData.junction?.id ?? ''}` : FOLLOW_NAME[kind] || ''
+  $('#followt').hidden = !kind; $('#fstop').hidden = !kind
   // (no station before the mast is up: the vehicles play their cassettes, and the cruise's cars theirs)
   onAir = gupiOnAir(S); setStation(onAir)
-  radio(kind && (onAir || cruiseMusic <= 0) ? kind : cruiseMusic > 0 ? 'cruise' : null, jokRadio()); newsIn = 35
+  // (a junction followed in debug mode has no radio)
+  const rk = kind === 'korsning' ? null : kind
+  radio(rk && (onAir || cruiseMusic <= 0) ? rk : cruiseMusic > 0 ? 'cruise' : null, jokRadio()); newsIn = 35
 }
 radioListener(now => {
   const r = $('#radio')
@@ -692,6 +704,7 @@ function radioStep(dt) {
 // the chip's arrows: the next or previous type of vehicle (world.followCycle)
 $('#fprev').addEventListener('click', () => world?.followCycle(-1))
 $('#fnext').addEventListener('click', () => world?.followCycle(1))
+$('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
 
 async function boot() {
@@ -729,9 +742,10 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
+    setDebug()
     setMapCover = (c, now) => world.setCover(c, now)
   } catch (err) {
     console.error(err)
@@ -974,14 +988,18 @@ function afterChange() { update(); drawWorld(); save() }
 
 // ---------- map tools ----------
 function setTool() {
-  $('#vday').classList.toggle('night', prefs.night)
-  $('#vday').setAttribute('aria-label', prefs.night ? 'Byt till dag' : 'Byt till natt')
-  $('#vwinter').classList.toggle('winter', prefs.winter)
-  $('#vwinter').setAttribute('aria-label', prefs.winter ? 'Byt till sommar' : 'Byt till vinter')
+  // the sun/moon button: day, night or the cycle (world/daytime.js), and what a click goes to next
+  $('#vday').classList.toggle('night', prefs.time === 'night')
+  $('#vday').classList.toggle('cycle', prefs.time === 'cycle')
+  $('#vday').setAttribute('aria-label', { day: 'Byt till natt', night: 'Låt dag och natt växla', cycle: 'Byt till dag' }[prefs.time])
+  // the leaf/snowflake button: summer, winter or the seasons' cycle
+  $('#vwinter').classList.toggle('winter', prefs.season === 'winter')
+  $('#vwinter').classList.toggle('cycle', prefs.season === 'cycle')
+  $('#vwinter').setAttribute('aria-label', { summer: 'Byt till vinter', winter: 'Låt årstiderna växla', cycle: 'Byt till sommar' }[prefs.season])
 }
 $('#travel').addEventListener('click', () => world?.travel('main'))
-$('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePrefs(); world?.setNight(prefs.night); setTool() })
-$('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
+$('#vday').addEventListener('click', () => { prefs.time = nextMode(prefs.time); savePrefs(); world?.setTime(prefs.time); setTool() })
+$('#vwinter').addEventListener('click', () => { prefs.season = nextSeason(prefs.season); savePrefs(); world?.setSeason(prefs.season); setTool() })
 setTool()
 
 // ---------- ledger: sticky compact bank & collapsible sections ----------
@@ -1048,6 +1066,85 @@ $('#rreset').addEventListener('click', () => {
   location.reload()
 })
 
+// ---------- debug mode ----------
+// Felsökningsläge (src/debug.js): only in developer mode, saved in prefs.debug. The collision boxes on the map and a
+// readout in the corner (#dbg), refreshed twice a second while it is on
+// (the readout folds away with its header's button, #dbgfold; prefs.debugFold keeps that)
+let dbgTimer = 0
+function setDebug() {
+  const on = debugOn(DEV, prefs), box = $('#dbg')
+  // (no bad ending while debugging: game.js S.noEnd; also set each tick)
+  S.noEnd = on
+  world?.setDebug?.(on)
+  // (the stress test: more vehicles than normal play's caps, caps.js; only in debug mode)
+  world?.setStress?.(on ? stressOf(prefs) : 1)
+  drawWorld()
+  box.hidden = !on
+  // (folded to start with on a phone, where it would cover most of the map)
+  foldDebug(prefs.debugFold ?? matchMedia('(max-width:820px)').matches)
+  clearInterval(dbgTimer)
+  if (!on) return
+  drawDebug(); dbgTimer = setInterval(drawDebug, 500)
+}
+function drawDebug() {
+  if (prefs.debugFold) return
+  const st = world?.debugStats?.(HELD)
+  $('#dbgtext').textContent = debugLines(st, st?.sel).join('\n')
+}
+function foldDebug(fold) {
+  prefs.debugFold = fold
+  $('#dbg').classList.toggle('fold', fold)
+  $('#dbgfold').setAttribute('aria-expanded', String(!fold))
+  $('#dbgfold').title = fold ? 'Visa felsökningen' : 'Dölj felsökningen'
+  $('#dbgfh').textContent = fold ? 'Visa' : 'Dölj'
+}
+$('#dbgfold').addEventListener('click', () => { foldDebug(!prefs.debugFold); savePrefs(); drawDebug() })
+// the traffic log (src/debuglog.js): saved as a JSON file with instructions for whoever reads it, and the game's state
+// (first asking the person what they saw: their own words go at the top of the file, details)
+const dbgDlg = $('#dbgdlg')
+// (two steps: what they saw, then the log itself to copy, or to download where the page may: an app's web view may not)
+let dbgLog = null
+const dbgStep = out => { $('#dbgform').hidden = out; $('#dbgout').hidden = !out; if (!out) { dbgLog = null; $('#dbgjson').value = ''; $('#dbgcopied').textContent = '' } }
+$('#dbgsave').addEventListener('click', () => {
+  if (!world?.debugLog) return
+  const sel = world.debugStats?.(HELD)?.sel
+  $('#dbgfollowed').textContent = sel ? `Du följer ${sel.name}${sel.id ? ` (${sel.id})` : ''}: det kommer med i loggen.` : ''
+  dbgStep(false)
+  dbgDlg.showModal()
+  $('#dbgdetails').focus()
+})
+for (const b of ['#dbgcancel', '#dbgcancelx', '#dbgdone']) $(b).addEventListener('click', () => dbgDlg.close())
+dbgDlg.addEventListener('close', () => dbgStep(false))
+$('#dbgform').addEventListener('submit', e => {
+  e.preventDefault()
+  const text = $('#dbgdetails').value.trim()
+  if (!text) return
+  const data = world?.debugLog?.({ game: { own: S.own, route: S.route ?? null, gem: S.gemOn ? S.stage : null, ang: Math.round(S.ang) } }, text)
+  if (!data) return
+  dbgLog = data
+  $('#dbgjson').value = JSON.stringify(data)
+  $('#dbgdetails').value = ''
+  dbgStep(true)
+  $('#dbgcopy').focus()
+})
+$('#dbgcopy').addEventListener('click', async () => {
+  const ta = $('#dbgjson'), say = t => { $('#dbgcopied').textContent = t }
+  try { await navigator.clipboard.writeText(ta.value); say('Kopierad. Klistra in den i chatten.'); return } catch { /* no clipboard here: select it instead */ }
+  ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length)
+  let ok = false
+  try { ok = document.execCommand('copy') } catch { ok = false }
+  say(ok ? 'Kopierad. Klistra in den i chatten.' : 'Kunde inte kopiera. Texten är markerad: håll fingret på den och välj Kopiera.')
+})
+$('#dbgdl').addEventListener('click', () => {
+  if (!dbgLog) return
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(dbgLog, null, 1)], { type: 'application/json' }))
+  a.download = `tjusterby-trafiklogg-${stamp}.json`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+})
+$('#dbgclear').addEventListener('click', () => { world?.debugLogClear?.(); drawDebug() })
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
 const THEMES = ['green', 'light', 'oled']
@@ -1070,6 +1167,9 @@ $('#vset').addEventListener('click', () => {
   sheet.querySelector(`input[name=quality][value="${prefs.quality}"]`).checked = true
   sheet.querySelector(`input[name=autofollow][value="${prefs.autoFollow ? 'on' : 'off'}"]`).checked = true
   sheet.querySelector(`input[name=dev][value="${DEV ? 'on' : 'off'}"]`).checked = true
+  $('#debugset').hidden = !DEV
+  sheet.querySelector(`input[name=debug][value="${prefs.debug ? 'on' : 'off'}"]`).checked = true
+  sheet.querySelector(`input[name=stress][value="${stressOf(prefs)}"]`).checked = true
   for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
   qualityNote(); disarm()
   sheet.showModal()
@@ -1080,6 +1180,8 @@ sheet.addEventListener('change', e => {
   if (name === 'theme') setTheme(value)
   if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality); qualityNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
+  if (name === 'debug') { prefs.debug = value === 'on'; setDebug() }
+  if (name === 'stress') { prefs.debugStress = +value; setDebug() }
   // developer mode: save this game and reload with or without ?dev in the URL
   if (name === 'dev') {
     save()
@@ -1308,12 +1410,14 @@ setInterval(() => {
   // the soundscape follows the camera (world.hear); without the map there is only the wind
   const scape = booted ? world.hear(S.route === 'googol' && !S.lost ? S.own.dc : 0) : null
   ambient({
-    night: scape ? scape.night : +prefs.night, winter: scape ? scape.winter : +prefs.winter, scape,
+    night: scape ? scape.night : +(prefs.time === 'night'), winter: scape ? scape.winter : +(prefs.season === 'winter'), scape,
     trains: S.route === 'ostbanan' && S.own.tag > 0, gem: S.gemOn && !S.lost, gemK: S.gemOn && !S.lost ? gemPct(S) / 100 : 0,
   }, dt)
   radioStep(dt)
   if (S.lost || S.jailed) { update(); return }
   // the reporter publishes the moment suspicion hits 100, before it has a chance to sink again
+  // (debug mode: no bad ending, game.js S.noEnd)
+  S.noEnd = debugOn(DEV, prefs)
   const exposed = exposeDue(S)
   tick(S, dt)
   if (DEV) devFill(S)

@@ -118,6 +118,7 @@ There is no linter, so check by hand as well:
 ```sh
 bun install
 bun run dev                        # Vite dev server; open with ?dev for endless resources (devFill)
+                                   # /editor.html on it: the asset editor (vehicle models, written back to src)
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases

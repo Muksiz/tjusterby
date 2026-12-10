@@ -139,10 +139,11 @@ export const TIP_PILE = 6.5
 // TIP_SPEC: [road, a point by it, a point on the side the spur goes off to, the spur's length with the pile]. The spur
 // leaves the road at a right angle from its edge: TIPS[k] = [where it leaves the road, the far end], worked out from the
 // shaped road (tipsOn, in buildLand); until then from the road as drawn in data.js, near enough for keeping it clear.
-// Borgå's off r0, Tjusterby's off Kungsvägen past the bus stop, Sköldvik's off the Sköldvik road, Hindhår's off
+// Borgå's off the Emsalö road (r7) between r15 and r21, nearer r21 so a queue for it stays clear of r15, south of town
+// (not by r0's lights in Borgå, where a dump truck turning in or queueing for it stood in a junction), Tjusterby's off Kungsvägen past the bus stop, Sköldvik's off the Sköldvik road, Hindhår's off
 // Hindhårsvägen (r10) west of the village, into the wood north of it
 export const TIP_SPEC = {
-  borga: ['r0', [590, 128.8], [589, 114], 15], tjusterby: ['r1', [331, 181], [348, 183], 17],
+  borga: ['r7', [504, 252], [516, 258], 15], tjusterby: ['r1', [331, 181], [348, 183], 17],
   skoldvik: ['r2', [224, 499], [205, 498], 18], hindhar: ['r10', [143, 105], [143, 90], 16],
 }
 const spurOn = (line, w, [, at, to, len]) => {
@@ -210,11 +211,14 @@ export const rowPlan = ({ edge, aisle, row, nose, bx, west = -Infinity }) => ({
 // [row centre, bays, which way a car nosed in faces], BAY wide and DEEP from x X0, the aisle between them (aisle: its
 // middle) where the way in (r14) comes in. The `free` bays are left empty for the road cars that come in to park
 // (traffic.js, each given the one with fewest bound for it as it sets off there): the back row's k, the front row's as
-// 100 + k (driven like the meetups'), every bay but the meet bays (the lamp posts stand along the front row's outer
+// 100 + k (driven like the meetups'), every bay but the meet bays and the staff's (`staff`: the far end of the back
+// row, for the commuters who work at the stores, vehicles.js toWork) (the lamp posts stand along the front row's outer
 // edge, out of the way). WEST: how far west a car backing out may go (the paving runs to X0 - 3); edge: where the lanes
 // in and out start, a few units in from the lot's east end, so a car has room to swing over from r14's end into them
 export const KUNGS_LOT = {
-  BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 100, 101, 104, 105, 108, 109], aisle: 5.65, edge: 14, WEST: -21.5, road: 'r14', T: [15, 40],
+  // (its name, for debug mode)
+  name: 'Kungsportens parkering',
+  BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [5, 6, 7, 8, 9, 10, 11, 12, 100, 101, 104, 105, 108, 109], staff: [0, 1, 2, 3, 4], aisle: 5.65, edge: 14, WEST: -21.5, road: 'r14', T: [15, 40],
   at: (lx, lz) => along(SITES.kungsporten, SITES.kungsA, lx, lz),
   plan: k => k >= 100 ? KUNGS_MEET.plan(k - 100) : rowPlan({ edge: KUNGS_LOT.edge, aisle: 5.65, row: -.1, nose: 1, bx: -20 + (k + .5) * 2.7, west: -21.5 }),
   // the front row's bays kept for the raggare's meetups (KUNGS_MEET; their way in and out clears the lamp posts)
@@ -249,6 +253,8 @@ export const SNIGEL_MEET = {
 // shop side to its lane (one of the two nearest the shop: `free`), stops at the pumps (x 0.6), drives on, round in front
 // of the canopy and back out onto r23. The front of the forecourt, left of the canopy, is the tankers' (SNIGEL_TANK)
 export const SNIGEL_PUMPS = {
+  // (its name, for debug mode)
+  name: 'Snigels pumpar',
   ISLANDS: [.9, 5.1], LANES: [-1.35, 3, 7.35], road: 'r23', free: [0, 1], trim: 6, T: [8, 18],
   at: (lx, lz) => snigelAt(lx, lz),
   plan: k => {
@@ -261,6 +267,8 @@ export const SNIGEL_PUMPS = {
 // Hax Bil & Plåt (SITES.haxGarage, sites.js haxGarage()): the workshop along the back (z -9 to -3), three doors in it at
 // DOORS, a car nosing in at each to be seen to; r12 comes in at x 12, z 0
 export const HAX_GARAGE = {
+  // (its name, for debug mode)
+  name: 'Hax garage',
   DOORS: [-6.5, -1.5, 3.5], road: 'r12', free: [0, 1, 2], T: [25, 60],
   at: (lx, lz) => along(SITES.haxGarage, SITES.haxGarageA, lx, lz),
   plan: k => rowPlan({ edge: 12, aisle: 2, row: -3.4, nose: 1, bx: HAX_GARAGE.DOORS[k] }),

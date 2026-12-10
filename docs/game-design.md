@@ -243,6 +243,9 @@ On the Googol road, after Hammars sinks, GEM-1 switches on (`p_gem`). From then 
 The prison and Lovisa endings close with a last Borgåbladet front page saying how it ended. Every ending
 shows a score: play time, clicks and envelopes.
 
+In debug mode (developer mode only) the game can't end badly (`S.noEnd`): no prison, no sabotage, and GEM-Ω's last
+project can't be started. The win still can.
+
 ## Open questions
 
 - README says the full-page ad works "a little less each time", but `canAd` lets the player buy it only once.

@@ -16,9 +16,36 @@ export function part(geo, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, 
   const n = g.attributes.position.count, col = new Float32Array(n * 3)
   for (let i = 0; i < n; i++) { col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  if (globalThis.__ASSET_TRACE) g.userData.src = callSite()
   return g
 }
-export const merge = parts => mergeGeometries(parts.flat().filter(Boolean), false)
+export function merge(parts) {
+  const list = parts.flat().filter(Boolean), out = mergeGeometries(list, false)
+  if (globalThis.__ASSET_TRACE && out) out.userData.parts = traceParts(list)
+  return out
+}
+// The asset editor (editor.html, src/editor/) sets globalThis.__ASSET_TRACE before the models load: then each part
+// remembers where in the source it was made (src: 'src/…/file.js:line:col', from the stack: the first caller outside
+// this file), and a merged geometry which vertices came from which part (userData.parts: [{ start, count, src }], parts
+// merged before keep theirs). The game never sets it
+function callSite() {
+  for (const l of (new Error().stack ?? '').split('\n').slice(1)) {
+    const m = /(\/src\/[^?:)\s]+\.js)(?:\?[^:)\s]*)?:(\d+):(\d+)/.exec(l)
+    if (m && !m[1].endsWith('/world/kit.js')) return `${m[1].slice(1)}:${m[2]}:${m[3]}`
+  }
+  return null
+}
+function traceParts(list) {
+  const out = []
+  let start = 0
+  for (const g of list) {
+    const n = g.attributes.position.count
+    if (g.userData.parts) for (const p of g.userData.parts) out.push({ ...p, start: start + p.start })
+    else out.push({ start, count: n, src: g.userData.src ?? null })
+    start += n
+  }
+  return out
+}
 
 // primitives with their base on y = 0 unless noted
 export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0)
