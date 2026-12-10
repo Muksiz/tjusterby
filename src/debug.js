@@ -50,8 +50,38 @@ export const REASONS = {
   'j:box': ['Korsningen är full', 'queue'],
   'j:ring': ['Lämnar företräde i rondellen', 'yield'],
   'j:turn': ['Väntar på sin tur i korsningen', 'yield'],
+  loop: ['Låst: kön går runt i en ring', 'stuck'],
 }
-export const REASON_COLORS = { light: 0xff3b30, yield: 0xffcc00, queue: 0x3a8dff, block: 0xb04dff, park: 0x8e8e93 }
+export const REASON_COLORS = { light: 0xff3b30, yield: 0xffcc00, queue: 0x3a8dff, block: 0xb04dff, park: 0x8e8e93, stuck: 0xff2bd6 }
+// One held behind another (FOLLOW) is in that one's queue: it takes the reason of the vehicle at the head of the queue
+// (settle), so a queue at a red light reads as the red light and a queue behind a bus giving way as giving way. Every
+// other reason is an ordinary wait. A wait is a problem (stuck) only when the queue runs round in a ring (each held by
+// the next: a deadlock), or when it lasts far longer than any ordinary wait should (LONG_WAIT s)
+export const FOLLOW = new Set(['car', 'mover', 'ahead', 'path'])
+export const LONG_WAIT = 75
+// list: [{ id, why, by (the id of what holds it up), … }] -> the same, those in a queue with why from its head (and
+// behind: their own reason, head: the head's id), those in a ring with loop: true
+export function settle(list) {
+  const byId = new Map(list.map(h => [h.id, h]))
+  return list.map(h => {
+    if (!FOLLOW.has(h.why)) return h
+    let cur = h
+    const seen = new Set([h.id])
+    while (FOLLOW.has(cur.why) && cur.by != null) {
+      if (seen.has(cur.by)) return { ...h, loop: true }
+      const next = byId.get(cur.by)
+      if (!next) break
+      seen.add(next.id); cur = next
+    }
+    return cur === h || FOLLOW.has(cur.why) ? h : { ...h, why: cur.why, behind: h.why, head: cur.id }
+  })
+}
+// vehicles.debugHeld's rows ([x, y, z, why, id, by]) settled: [x, y, z, why, id, by, loop]
+export const settleRows = rows => settle(rows.map(([x, y, z, why, id, by]) => ({ x, y, z, why, id, by })))
+  .map(h => [h.x, h.y, h.z, h.loop ? 'loop' : h.why, h.id, h.by, !!h.loop])
+// is a vehicle held for (s) like this stuck: in a ring for JAM_AFTER s, or held LONG_WAIT s whatever the reason
+export const isStuck = (h, held, jamAfter = 15) => held >= (h.loop ? jamAfter : LONG_WAIT)
+
 export const reasonText = code => REASONS[code]?.[0] ?? (code ? `Väntar (${code})` : null)
 export const reasonColor = code => REASON_COLORS[REASONS[code]?.[1]] ?? 0xffffff
 
@@ -79,10 +109,11 @@ export function debugLines(st, sel = null) {
     for (const [code, n] of held) lines.push(`  ${n} × ${reasonText(code)}`)
   }
   // (the junctions with the most waiting near them since the log started: st.hot, from src/debuglog.js hotspots)
-  const hot = (st.hot ?? []).filter(h => h.held > 0)
+  // (only where something got stuck: an ordinary queue at a red light is no problem)
+  const hot = (st.hot ?? []).filter(h => h.stuck > 0)
   if (hot.length) {
-    lines.push('', `Värst köat (${Math.round(st.span ?? 0)} s logg):`)
-    for (const h of hot) lines.push(`  ${h.node} ${h.name}: ${h.held} s${h.jams ? `, ${h.jams} köer` : ''}`)
+    lines.push('', `Fastnat (${Math.round(st.span ?? 0)} s logg):`)
+    for (const h of hot) lines.push(`  ${h.node} ${h.name}: ${h.stuck} s${h.jams ? `, ${h.jams} gånger` : ''}`)
   }
   lines.push('', ...selLines(sel))
   return lines
@@ -101,7 +132,8 @@ export function selLines(sel) {
   if (sel.goal) lines.push(`  Mål: ${sel.goal}`)
   if (sel.route) lines.push(`  Rutt: ${sel.route}`)
   if (sel.junction) lines.push(`  Korsning: ${sel.junction}`)
-  if (sel.by) lines.push(`  Står bakom: ${sel.by}`)
+  if (sel.by) lines.push(`  Står bakom: ${sel.by}${sel.head && sel.head !== sel.by ? `, kön börjar vid ${sel.head}` : ''}`)
+  if (sel.loop) lines.push('  Låst: kön går runt i en ring')
   if (sel.roads?.length) lines.push(`  Väg: ${sel.roads.join(' → ')}`)
   return lines
 }

@@ -494,8 +494,12 @@ SOP-n by their place in the fleet, BIL-n / RAGG-n by the car pool's slot), and s
 TANK:snigel-1, BUS:Pellinge, BUS:Pellinge:hem, DUMP:hindhar, …; a car's tour `TOUR-n`, traffic.js `tourId`). Twice a second
 index.js gives `jamLog` the vehicles held up (`vehicles.debugList`: id, why, the junction it is at or coming to, what holds it
 up), and the drive-throughs and stall breaks as they happen (`vehicles.debugEvents`, from `givesUp` and `stallStep`). The log
-keeps each junction's vehicle-seconds held, its peak and its reasons, jam events (held `JAM_AFTER` s or more, and when they
-end), and a sample every `SAMPLE_EVERY` s. The readout shows the worst junctions so far; "Spara logg" first asks what the player saw
+keeps each junction's vehicle-seconds held, its peak and its reasons, jam events, and a sample every `SAMPLE_EVERY` s.
+A vehicle queued behind another (`FOLLOW`: car, mover, ahead, path) takes the reason of the one at the head of its queue
+(`settle` in src/debug.js, by the `by` ids; the map's marks and the readout too, `settleRows`), so a queue at a red light is
+the red light. Only a stuck vehicle is a jam (`isStuck`): one in a ring of vehicles each waiting for the next (`loop`, a
+deadlock, after `JAM_AFTER` s; magenta on the map), or one held `LONG_WAIT` s whatever the reason. The readout lists the
+junctions where something got stuck ("Fastnat", by each junction's `stuck` seconds); "Spara logg" first asks what the player saw
 (the `#dbgdlg` dialog: text required), then shows it all as JSON to copy (`#dbgcopy`: the clipboard, else the text
 selected for the person to copy; an app's web view, such as the preview's, may allow no downloads) or download (`#dbgdl`) (`world.debugLog(meta, details)`, `exportLog`: a `readme`
 with instructions for whoever reads it, then `details`: that text, the vehicle followed and the camera, then the ids,

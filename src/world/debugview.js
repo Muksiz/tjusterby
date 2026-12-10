@@ -3,7 +3,7 @@
 // vehicle held up in the colour of why (vehicles.debugHeld, reasonColor), and for the vehicle followed its way ahead (a
 // green ribbon: WebGL draws lines one pixel wide) to its goal (a ring). Drawn over everything, never picked.
 import * as THREE from 'three'
-import { reasonColor } from '../debug.js'
+import { reasonColor, settleRows } from '../debug.js'
 import { noPick } from '../assets/vehicles/lights.js'
 
 const LIFT = .6, AHEAD = 900, STEP = 2
@@ -99,7 +99,7 @@ export function debugView(scene, L, infra, vehicles) {
   const col = new THREE.Color(), m4 = new THREE.Matrix4()
   function drawMarks() {
     let n = 0
-    for (const [x, y, z, code] of vehicles.debugHeld()) {
+    for (const [x, y, z, code] of settleRows(vehicles.debugHeld())) {
       if (n >= MARKS) break
       marks.setMatrixAt(n, m4.makeTranslation(x, y + 7, z))
       marks.setColorAt(n++, col.setHex(reasonColor(code)))

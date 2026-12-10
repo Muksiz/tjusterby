@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { nameNodes, nearestNode, jamLog, exportLog, JAM_AFTER, LOG_README } from '../src/debuglog.js'
+import { LONG_WAIT } from '../src/debug.js'
 import { buildLand } from '../src/world/land.js'
 
 const node = (x, z, ids, extra = {}, end = null) => ({ p: [x, z], m: ids.map((id, i) => ({ id, end: end?.[i] ?? null })), ...extra })
@@ -47,21 +48,40 @@ describe('junction ids', () => {
 describe('the traffic log', () => {
   const held = (id, why, node = 'K1', by = null) => ({ id, kind: 'bil', why, node, x: 1, z: 2, by })
 
-  test('a vehicle held JAM_AFTER s or more is a jam, which ends when it moves', () => {
+  test('a vehicle held LONG_WAIT s is a jam, which ends when it moves; an ordinary wait at a light is not', () => {
     const L = jamLog()
     let t = 0
-    for (; t <= JAM_AFTER + 1; t += .5) L.sample(t, .5, [held('BIL-1', 'light', 'K1', 'BUS-2'), ...(t < 3 ? [held('BIL-2', 'car', 'K1')] : [])])
+    for (; t <= LONG_WAIT + 1; t += .5) L.sample(t, .5, [held('BIL-1', 'light', 'K1', 'BUS-2'), ...(t < JAM_AFTER + 5 ? [held('BIL-2', 'light', 'K1')] : [])])
     const jam = L.events.filter(e => e.type === 'jam')
     expect(jam.length).toBe(1)
     expect(jam[0]).toMatchObject({ id: 'BIL-1', why: 'light', node: 'K1', by: 'BUS-2' })
-    // (BIL-2 moved after 3 s: never a jam, no end)
+    // (BIL-2 waited 20 s at the light and went: an ordinary wait, never a jam)
     expect(L.events.some(e => e.id === 'BIL-2')).toBe(false)
     expect(L.longest(1)[0]).toMatchObject({ id: 'BIL-1', node: 'K1' })
     L.sample(t, .5, [])
     const end = L.events.find(e => e.type === 'jamEnd')
     expect(end.id).toBe('BIL-1')
-    expect(end.dur).toBeGreaterThanOrEqual(JAM_AFTER)
+    expect(end.dur).toBeGreaterThanOrEqual(LONG_WAIT)
     expect(L.longest()).toEqual([])
+  })
+
+  test('a queue takes its head\'s reason; a ring of vehicles waiting on each other is a jam after JAM_AFTER s', () => {
+    const L = jamLog()
+    let t = 0
+    for (; t <= JAM_AFTER + 1; t += .5) L.sample(t, .5, [
+      held('A', 'light', 'K2'), held('B', 'car', 'K2', 'A'), held('C', 'mover', 'K2', 'B'),
+      held('X', 'path', 'K7', 'Y'), held('Y', 'car', 'K7', 'Z'), held('Z', 'ahead', 'K7', 'X'),
+    ])
+    const now = Object.fromEntries(L.heldNow.map(h => [h.id, h]))
+    expect(now.B).toMatchObject({ why: 'light', behind: 'car', head: 'A' })
+    expect(now.C).toMatchObject({ why: 'light', behind: 'mover', head: 'A' })
+    expect(now.X.loop).toBe(true)
+    const jams = L.events.filter(e => e.type === 'jam').map(e => e.id).sort()
+    expect(jams).toEqual(['X', 'Y', 'Z'])
+    const [first] = L.hotspots()
+    expect(first.node).toBe('K7')
+    expect(first.stuck).toBeGreaterThan(0)
+    expect(L.hotspots().find(h => h.node === 'K2').stuck).toBe(0)
   })
 
   test('junctions add up their waiting, the peak at once and the reasons; the worst first', () => {

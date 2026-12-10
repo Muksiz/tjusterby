@@ -1,6 +1,7 @@
 // Debug mode's traffic log (Felsökningsläge, src/debug.js): ids and names for the junctions, and a record of congestion
 // and jams that can be saved as a file (exportLog) with instructions for whoever reads it, a person or another agent.
 // No DOM or three.js here, so it can be tested; world/index.js feeds it from vehicles.js and main.js saves the file.
+import { settle, isStuck } from './debug.js'
 
 // ---------- junction ids ----------
 // Every node of the traffic graph (L.net.graph.nodes: where roads meet, a roundabout one node) gets an id, K1, K2, …,
@@ -42,21 +43,24 @@ export function nearestNode(named, x, z, r = 30) {
 // ---------- the log ----------
 // sample(t, dt, held): every so often (index.js: twice a second) with the vehicles held up right now, each
 // { id, kind, why, node (a junction id or null), x, z, by (the id of what holds it up, or null) }. From that it keeps:
-// - per junction: vehicle-seconds held near it (held), the most held there at once (peak), how many jams started there
-//   (jams), and the seconds by reason (reasons)
-// - events: a jam starts once a vehicle has been held JAM_AFTER s (jam), and ends when it moves (jamEnd: with how long);
+// The vehicles in a queue take the reason of the one at its head first (debug.js settle: a queue at a red light is the red
+// light), and only a vehicle that is stuck counts as a jam (isStuck: in a ring of vehicles each waiting for the next for
+// JAM_AFTER s, a deadlock; or held LONG_WAIT s whatever the reason)
+// - per junction: vehicle-seconds held near it (held), of those stuck (stuck), the most held there at once (peak), how
+//   many jams started there (jams), and the seconds by reason (reasons)
+// - events: a jam starts once a vehicle is stuck (jam), and ends when it moves (jamEnd: with how long);
 //   note(t, type, data) adds others ('ghost': one gave up waiting and drove through; 'boss': a big vehicle stalled took
 //   the way)
 // - samples: every SAMPLE_EVERY s, how many were held and for what
 export const JAM_AFTER = 15, SAMPLE_EVERY = 10, MAX_EVENTS = 3000, MAX_SAMPLES = 2000
 export function jamLog() {
   let open = new Map(), nodes = new Map(), events = [], samples = [], since = null, now = 0, nextSample = 0, heldNow = []
-  const nodeOf = id => { if (!nodes.has(id)) nodes.set(id, { held: 0, peak: 0, jams: 0, reasons: {} }); return nodes.get(id) }
+  const nodeOf = id => { if (!nodes.has(id)) nodes.set(id, { held: 0, stuck: 0, peak: 0, jams: 0, reasons: {} }); return nodes.get(id) }
   const push = e => { events.push(e); if (events.length > MAX_EVENTS) events.shift() }
   const r1 = v => Math.round(v * 10) / 10
   return {
     sample(t, dt, held) {
-      since ??= t; now = t; heldNow = held
+      since ??= t; now = t; held = settle(held); heldNow = held
       const at = new Map()
       for (const h of held) {
         const key = h.node ?? '-'
@@ -65,10 +69,13 @@ export function jamLog() {
         at.set(key, (at.get(key) ?? 0) + 1)
         let o = open.get(h.id)
         if (!o) { o = { t0: t, logged: false }; open.set(h.id, o) }
-        Object.assign(o, h)
-        if (!o.logged && t - o.t0 >= JAM_AFTER) {
-          o.logged = true; N.jams++
-          push({ t: r1(t), type: 'jam', id: h.id, kind: h.kind, why: h.why, node: h.node ?? null, x: Math.round(h.x), z: Math.round(h.z), by: h.by ?? null })
+        Object.assign(o, h); o.loop = !!h.loop
+        if (isStuck(h, t - o.t0, JAM_AFTER)) {
+          N.stuck += dt
+          if (!o.logged) {
+            o.logged = true; N.jams++
+            push({ t: r1(t), type: 'jam', id: h.id, kind: h.kind, why: h.why, node: h.node ?? null, x: Math.round(h.x), z: Math.round(h.z), by: h.by ?? null, ...(h.head ? { head: h.head, behind: h.behind } : {}), ...(h.loop ? { loop: true } : {}) })
+          }
         }
       }
       for (const [k, n] of at) { const N = nodeOf(k); N.peak = Math.max(N.peak, n) }
@@ -87,10 +94,11 @@ export function jamLog() {
     },
     note(t, type, data) { push({ t: r1(t), type, ...data }) },
     clear() { open = new Map(); nodes = new Map(); events = []; samples = []; since = null; nextSample = 0; heldNow = [] },
-    // the junctions with the most held there, most first: [{ node, held (s), peak, jams, reasons (s, most first) }]
+    // the junctions where most got stuck, then with the most held there, most first:
+    // [{ node, stuck (s), held (s), peak, jams, reasons (s, most first) }]
     hotspots(n = 10) {
-      return [...nodes].filter(([k]) => k !== '-').sort((a, b) => b[1].held - a[1].held).slice(0, n).map(([node, N]) => ({
-        node, held: Math.round(N.held), peak: N.peak, jams: N.jams,
+      return [...nodes].filter(([k]) => k !== '-').sort((a, b) => b[1].stuck - a[1].stuck || b[1].held - a[1].held).slice(0, n).map(([node, N]) => ({
+        node, stuck: Math.round(N.stuck), held: Math.round(N.held), peak: N.peak, jams: N.jams,
         reasons: Object.fromEntries(Object.entries(N.reasons).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, Math.round(v)])),
       }))
     },
@@ -103,7 +111,7 @@ export function jamLog() {
     get events() { return events },
     get samples() { return samples },
     get heldNow() { return heldNow },
-    nodeStats: () => Object.fromEntries([...nodes].map(([k, N]) => [k, { held: Math.round(N.held), peak: N.peak, jams: N.jams }])),
+    nodeStats: () => Object.fromEntries([...nodes].map(([k, N]) => [k, { stuck: Math.round(N.stuck), held: Math.round(N.held), peak: N.peak, jams: N.jams }])),
   }
 }
 
@@ -116,9 +124,9 @@ export const LOG_README = [
   'Start with details: what the person who saved the log saw, in their own words (details.text, often in Swedish), the vehicle they were following then (details.followed: its id, why it waited, route, goal, junction and place) and where the camera looked (details.camera, x y z). That is the problem to explain; the rest of the file is the evidence.',
   'Times (t, span) are seconds of the world clock since the log started. Positions (x, z) are world units on the board, as in src/world (land.js SITES, roads in the map data).',
   'Ids: junctions K1…Kn (junctions[]: name from the roads that meet, kind rondell/ljus/korsning/möte, position). The ids follow the names, so the same road network gives the same ids; if roads were built or bulldozed, match by name. Vehicles: TANK-n (tankers, Kullo åkeri), BUS-n, DUMP-n (dump trucks, Box Schakt), SOP-n (rubbish trucks), BIL-n (background cars), RAGG-n (raggare cars); n is the vehicle\'s place in its fleet, BIL-n in the car pool (a pool slot is reused by the next car). Routes: route ids in routes[] (TANK:snigel-1, BUS:Pellinge, BUS:Pellinge:hem, DUMP:hindhar, …) with their goal and roads; a car\'s route is its tour (TOUR-n), new each time it sets off.',
-  'Why a vehicle is held (why): see reasons{} for the Swedish text of each code. Fleets (src/world/vehicles.js shuttle and roam, v.why): light, giveway, zone, ring, junction, merge, ahead, path, busout, queue, tipq, home. Cars (updateCars, c.why): light, blockade, park, car (behind a car), mover (behind a truck or bus), j:<x> (at a junction: big, main, oncoming, right, box, ring, turn).',
-  'hotspots[]: junctions by vehicle-seconds held near them (within 30 units), with the most held at once (peak), how many jams started there and the seconds by reason. "-" (not listed) is held away from any junction.',
-  'events[]: jam (a vehicle held JAM_AFTER s or more: who, why, where, held up by whom), jamEnd (it moved: how long it was held), ghost (one gave up waiting and drove through what held it: givesUp in vehicles.js), boss (a large vehicle stalled for STALL s took the way: stallStep). by is the id of what holds it up, when known.',
+  'Why a vehicle is held (why): see reasons{} for the Swedish text of each code. Fleets (src/world/vehicles.js shuttle and roam, v.why): light, giveway, zone, ring, junction, merge, ahead, path, busout, queue, tipq, home. Cars (updateCars, c.why): light, blockade, park, car (behind a car), mover (behind a truck or bus), j:<x> (at a junction: big, main, oncoming, right, box, ring, turn). One queued behind another (car, mover, ahead, path) is logged with the reason of the vehicle at the head of its queue (src/debug.js settle), its own in behind and that vehicle in head: a car behind one at a red light is light. loop: the queue runs round in a ring, each waiting for the next (a deadlock).',
+  'hotspots[]: junctions by vehicle-seconds stuck near them (within 30 units; see events), then held, with the most held at once (peak), how many jams started there and the seconds by reason. "-" (not listed) is held away from any junction.',
+  'events[]: jam (a vehicle stuck: in a loop for JAM_AFTER s, or held LONG_WAIT s whatever the reason; ordinary waits at red lights and junctions are not jams: who, why, where, held up by whom), jamEnd (it moved: how long it was held), ghost (one gave up waiting and drove through what held it: givesUp in vehicles.js), boss (a large vehicle stalled for STALL s took the way: stallStep). by is the id of what holds it up, when known.',
   'samples[]: every SAMPLE_EVERY s, how many vehicles were held and for which reasons. vehicles[]: every vehicle on the road when saved, with its state, reason, route, goal and next junction. longest[]: the vehicles held longest when saved.',
   'Where to look in the code: right of way and yielding in vehicles.js (junctionYield, mergeYield, ringYield, junction(), stallStep, givesUp), the routes in infra.js (route, routes.*), the cars\' tours in traffic.js, junction ids in src/debuglog.js, the overlay in world/debugview.js. docs/architecture.md describes the traffic and debug mode.',
   'A good first step: sort hotspots by held, read the jam events at the worst junction (why and by), follow one of those vehicles in debug mode (click it) and watch the reason and its way ahead.',

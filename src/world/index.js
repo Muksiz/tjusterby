@@ -17,7 +17,7 @@ import { buildVehicles } from './vehicles.js'
 import { debugView } from './debugview.js'
 import { DAY_T, NIGHT_T, TIME_MODES, stepTod, SEASONS, winterAt } from './daytime.js'
 import { nameNodes, nearestNode, jamLog, exportLog } from '../debuglog.js'
-import { REASONS } from '../debug.js'
+import { REASONS, settleRows } from '../debug.js'
 import { buildSites } from './sites.js'
 import { buildWatcher } from './watcher.js'
 import { buildParticles } from './particles.js'
@@ -757,6 +757,8 @@ export async function createWorld(container, hooks, opts = {}) {
     if (dbg.on) {
       if (carProxy.userData.car) moveProxy()
       selInfo = follow && where === 'main' ? vehicles.debugInfo(follow) : null
+      // (its reason as its queue's head has it: debug.js settle, from the log's last sample)
+      if (selInfo?.why) { const h = tlog.heldNow.find(h => h.id === selInfo.id); if (h) selInfo = { ...selInfo, why: h.why, head: h.head ?? null, loop: !!h.loop } }
       dbg.update(dt, selInfo)
       // the log, twice a second: who is held up where and why, and who drove through or took the way
       if ((logT += dt) >= .5 && !frozen) {
@@ -938,7 +940,7 @@ export async function createWorld(container, hooks, opts = {}) {
         cars: vehicles.cars.filter(c => c.on).length,
         fleets: { Tankbilar: fleet(vehicles.trucks), Bussar: fleet(vehicles.buses), Dumprar: fleet(vehicles.dumpers), Sopbilar: fleet(vehicles.sopbil) },
         // what the vehicles held up now are waiting for (reason code -> how many), and the one followed
-        held: vehicles.debugHeld().reduce((a, h) => { a[h[3]] = (a[h[3]] || 0) + 1; return a }, {}),
+        held: settleRows(vehicles.debugHeld()).reduce((a, h) => { a[h[3]] = (a[h[3]] || 0) + 1; return a }, {}),
         sel: selInfo && { ...selInfo, way: undefined, next: undefined, junction: jName(junctionOf(selInfo.next, selInfo.state === 'moving' && !selInfo.why ? null : selInfo.x, selInfo.z)) },
         // the junctions with the most held near them since the log started, and how long it has run
         hot: tlog.hotspots(3).map(h => ({ ...h, name: named.find(n => n.id === h.node)?.name ?? '' })),

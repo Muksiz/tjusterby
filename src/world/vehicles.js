@@ -2221,11 +2221,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     return obj?.userData.kind ? { id: obj.userData.kind, kind: obj.userData.kind, name: obj.userData.kind, state: 'moving', why: null, wt: 0, goal: null, roads: [], way: null } : null
   }
-  // every vehicle held up right now, and why: [x, y, z, reason code] (the marks over them in debug mode)
+  // every vehicle held up right now, and why: [x, y, z, reason code, id, by (the id of what holds it up)] (the marks
+  // over them in debug mode, after debug.js settleRows)
   function debugHeld() {
     const out = []
-    for (const F of FLEETS()) for (const v of F.list) if (v.why && !v.stuck && v.obj.visible) out.push([v.obj.position.x, v.obj.position.y, v.obj.position.z, v.why])
-    for (const c of cars) if (c.P && c.wait <= 0 && !c.stuck && shown(c) && c.v < .5 && c.why) out.push([c.x, c.y, c.z, c.why])
+    for (const F of FLEETS()) for (const v of F.list) if (v.why && !v.stuck && v.obj.visible) out.push([v.obj.position.x, v.obj.position.y, v.obj.position.z, v.why, idOf(v), idOf(v.heldBy)])
+    for (const c of cars) if (c.P && c.wait <= 0 && !c.stuck && shown(c) && c.v < .5 && c.why) out.push([c.x, c.y, c.z, c.why, idOf(c), idOf(c.heldBy)])
     return out
   }
   // every vehicle on the road (all: also those not held), as debugInfo says, without its way: for the log

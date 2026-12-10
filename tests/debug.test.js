@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { debugOn, debugLines, debugFleet, selLines, reasonText, reasonColor, REASONS, REASON_COLORS, MANY } from '../src/debug.js'
+import { debugOn, debugLines, debugFleet, selLines, reasonText, reasonColor, REASONS, REASON_COLORS, MANY, settle, settleRows, isStuck, LONG_WAIT } from '../src/debug.js'
 
 describe('debug mode', () => {
   test('is on only in developer mode with the switch on', () => {
@@ -68,11 +68,24 @@ describe('debug readout, ids and the log', () => {
     expect(l).toContain('  Korsning: K7 r0×r4')
     expect(l).toContain('  Står bakom: BIL-12')
   })
-  test('the worst junctions so far', () => {
-    const lines = debugLines({ fps: 1, cars: 0, hot: [{ node: 'K3', name: 'r0×r2', held: 40, jams: 2 }, { node: 'K9', name: 'r1×r10', held: 0 }], span: 120.4 })
-    expect(lines).toContain('Värst köat (120 s logg):')
-    expect(lines).toContain('  K3 r0×r2: 40 s, 2 köer')
-    expect(lines.some(l => l.includes('K9'))).toBe(false)
+  test('the junctions where something got stuck, not those with ordinary queues', () => {
+    const lines = debugLines({ fps: 1, cars: 0, hot: [{ node: 'K3', name: 'r0×r2', stuck: 40, held: 300, jams: 2 }, { node: 'K4', name: 'r0×r2', stuck: 0, held: 500 }], span: 120.4 })
+    expect(lines).toContain('Fastnat (120 s logg):')
+    expect(lines).toContain('  K3 r0×r2: 40 s, 2 gånger')
+    expect(lines.some(l => l.includes('K4'))).toBe(false)
+  })
+  test('settle: a queue reads as its head, a ring is a loop, a queue behind a moving one keeps its own reason', () => {
+    const out = Object.fromEntries(settle([
+      { id: 'A', why: 'j:main' }, { id: 'B', why: 'car', by: 'A' }, { id: 'C', why: 'ahead', by: 'B' },
+      { id: 'D', why: 'car', by: 'MOVING' }, { id: 'E', why: 'path', by: 'F' }, { id: 'F', why: 'car', by: 'E' }, { id: 'G', why: 'car' },
+    ]).map(h => [h.id, h]))
+    expect(out.C).toMatchObject({ why: 'j:main', behind: 'ahead', head: 'A' })
+    expect(out.D.why).toBe('car'); expect(out.G.why).toBe('car')
+    expect(out.E.loop).toBe(true); expect(out.F.loop).toBe(true)
+    expect(out.A).toEqual({ id: 'A', why: 'j:main' })
+    expect(settleRows([[1, 2, 3, 'light', 'A', null], [4, 5, 6, 'car', 'B', 'A']])[1]).toEqual([4, 5, 6, 'light', 'B', 'A', false])
+    expect(isStuck({ why: 'light' }, LONG_WAIT - 1)).toBe(false); expect(isStuck({ why: 'light' }, LONG_WAIT)).toBe(true)
+    expect(isStuck({ why: 'car', loop: true }, 15)).toBe(true)
   })
 })
 
