@@ -204,3 +204,60 @@ describe('a light in a group skips its empty other road', () => {
     expect(red).toBe(0)
   })
 })
+
+// the last-car rule: a green lasts until the cars it let go have left, late comers stop
+import { wayPos, queueOn, markGreen, greenStep, toldStop, QUEUE_GAP, LAST_LEFT, LAST_EXT } from '../src/world/signal.js'
+describe('last car', () => {
+  // a straight way in along +x to a light at x = 0 (stop box 6): pieces from the stop line back
+  const way = [0, 1, 2, 3, 4, 5].map(i => ({ x: -6 - i * 10, z: 0, tx: 1, tz: 0, len: 10 }))
+  const ways = [{ way, x: 0, z: 0, stop: 6 }]
+  const car = (d, id) => ({ x: -6 - d, z: 0, hx: 1, hz: 0, ref: id })
+  test('wayPos: distance back from the stop line, heading in only', () => {
+    expect(wayPos(way, car(0, 1))).toBeCloseTo(0)
+    expect(wayPos(way, car(23, 1))).toBeCloseTo(23)
+    expect(wayPos(way, { ...car(5, 1), hx: -1 })).toBeNull()
+    expect(wayPos(way, { ...car(5, 1), z: 8 })).toBeNull()
+    expect(wayPos(way, car(80, 1))).toBeNull()
+  })
+  test('queueOn: from the stop line back, broken by a gap', () => {
+    const q = queueOn(way, [car(14, 'c'), car(2, 'a'), car(8, 'b'), car(14 + QUEUE_GAP + 5, 'far')])
+    expect(q.map(o => o.v.ref)).toEqual(['a', 'b', 'c'])
+    expect(queueOn(way, [car(30, 'x')])).toEqual([])
+  })
+  test('the green lasts until the last car marked has left', () => {
+    const vs = [car(2, 'a'), car(8, 'b'), car(14, 'c')]
+    const G = markGreen(0, ways, vs)
+    expect(G.last[0]).toBe('c')
+    expect(greenStep(G, ways, vs, 5)).toBe(3)
+    // a and b through the junction and beyond its box
+    vs[0].x = 20; vs[1].x = 12
+    expect(greenStep(G, ways, vs, 5)).toBe(1)
+    vs[2].x = 3   // c in the box: still to go
+    expect(greenStep(G, ways, vs, 5)).toBe(1)
+    vs[2].x = 15
+    expect(greenStep(G, ways, vs, 5)).toBe(0)
+  })
+  test('a late comer stops when few are left; with more left it is the new last, at most LAST_EXT times', () => {
+    const vs = Array.from({ length: LAST_LEFT + 2 }, (_, i) => car(2 + i * 6, 'q' + i))
+    const G = markGreen(0, ways, vs)
+    const late = []
+    for (let k = 0; k < LAST_EXT + 1; k++) { const c = car(40 + k * 6, 'late' + k); late.push(c); vs.push(c); greenStep(G, ways, vs, 5) }
+    late.slice(0, LAST_EXT).forEach(c => expect(toldStop(G, 0, c.ref)).toBe(false))
+    expect(G.last[0]).toBe('late' + (LAST_EXT - 1))
+    expect(toldStop(G, 0, late[LAST_EXT].ref)).toBe(true)
+    // only for this phase
+    expect(toldStop(G, 1, late[LAST_EXT].ref)).toBe(false)
+    // with few left a new comer stops at once
+    const G2 = markGreen(0, ways, [car(2, 'a')]), vs2 = [car(2, 'a'), car(30, 'b')]
+    greenStep(G2, ways, vs2, 5)
+    expect(toldStop(G2, 0, 'b')).toBe(true)
+  })
+  test('with no one waiting on the other road no one is stopped', () => {
+    const vs = [car(2, 'a'), car(30, 'b')]
+    const G = markGreen(0, ways, [vs[0]])
+    greenStep(G, ways, vs, 5)
+    expect(toldStop(G, 0, 'b')).toBe(true)
+    expect(greenStep(G, ways, vs, 0)).toBe(2)
+    expect(toldStop(G, 0, 'b')).toBe(false)
+  })
+})

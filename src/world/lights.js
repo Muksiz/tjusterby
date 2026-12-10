@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { part, merge, box, mesh } from './kit.js'
 import { clamp } from './geo.js'
 import { BOX } from './traffic.js'
-import { CYCLE, phaseState, newSignal, stepSignal, approachLoad, skipSide, skippedState, RIVAL_R } from './signal.js'
+import { CYCLE, phaseState, newSignal, stepSignal, approachLoad, skipSide, skippedState, RIVAL_R, markGreen, greenStep, toldStop } from './signal.js'
 
 // the stop line: where the cars stop (traffic.js BOX: where a route comes into the junction; a waiting car's front is
 // .8 short of it), each light's stop; the posts stand POST_AHEAD further in, a little ahead of a waiting car's front, so
@@ -91,7 +91,14 @@ export function buildLights(L, root) {
     // must something d short of its stop line stop there? On red, and on amber if it is far enough off to stop
     // (each asking counts towards that phase's queue this frame, light.asked: so anyone waiting at a red light, on a way in
     // the counted pieces miss, still gets its green)
-    stop(light, ph, d) { const s = state(light, ph); if (d < 40) { light.group[0].asked[ph]++; light.own[ph]++ } return s === 'r' || (s === 'y' && d > 7) },
+    // who: the car, truck or bus asking: at green, one told to stop there (signal.js greenStep: it came up too late for
+    // this green) takes it as amber. Not at a light that skips its other road: its through road's green is not a phase's
+    stop(light, ph, d, who) {
+      const s = state(light, ph)
+      if (d < 40) { light.group[0].asked[ph]++; light.own[ph]++ }
+      if (s === 'g' && who && !light.skip && toldStop(light.group[0].ctl, ph, who)) return d > 7
+      return s === 'r' || (s === 'y' && d > 7)
+    },
     // the lights a route (infra.js: a Path with ids, the road at each point) passes, each { light, s, phase(dir) }:
     // where it is closest to the junction's middle, and which phase it comes in on, driven either way. Cached on the path
     onPath(P) {
@@ -117,6 +124,14 @@ export function buildLights(L, root) {
         // the next cycle, and holding the others' green for it would only keep it, and the through road at the rest,
         // waiting longer)
         const want = vs ? [0, 1].map(ph => Math.max(light.asked[ph], light.group.reduce((n, l) => ph && l.skip ? n : n + l.ways[ph].reduce((k, w) => k + approachLoad(w, vs), 0), 0))) : undefined
+        // (the green phase: the last-car rule, signal.js. Its want is how many of those let go are still to go)
+        const g = phaseState(light.sig.tau, 0) === 'g' ? 0 : phaseState(light.sig.tau, 1) === 'g' ? 1 : -1
+        if (g < 0) light.ctl = null
+        else if (vs) {
+          const ways = light.group.flatMap(l => g && l.skip ? [] : l.ways[g].map(way => ({ way, x: l.x, z: l.z, stop: l.stop })))
+          if (light.ctl?.ph !== g) light.ctl = markGreen(g, ways, vs)
+          want[g] = greenStep(light.ctl, ways, vs, want[1 - g])
+        }
         light.asked[0] = light.asked[1] = 0
         light.want = want
         stepSignal(light.sig, dt, !!busy && light.group.some(busy), want)

@@ -444,7 +444,15 @@ something that came in late is never crossing when the other way gets green. The
 phases' ways in (`light.ways`: pieces back along each road from the stop line, `approachLoad` in signal.js, a truck or bus
 counting double, and anyone asking `lights.stop` within 40 of it, so nobody waiting is missed), and `stepSignal` holds a
 green past its time while more than `CLEARED` is still queued on it (up to `MAX_GREEN`; for good while nobody waits on the
-other road), and ends it early after `MIN_GREEN` once nothing comes on it and the other road waits. Lights grouped on one
+other road), and ends it early after `MIN_GREEN` once nothing comes on it and the other road waits. Which queue that is,
+on the green phase, is the last-car rule (`markGreen`, `greenStep` in signal.js, kept as `light.ctl` on the group's first
+light): as a phase turns green, each of its ways in has its queue counted (`queueOn`: from the stop line back, each within
+`QUEUE_GAP` of the one before) and the last of each marked, and the green lasts until all those cars have left the
+junction (off their way in and out of the box: `CLEARED` is 0, `MAX_GREEN` a safety cap). One who comes up meanwhile
+goes too, as the way's new last, while more than `LAST_LEFT` are still to go, at most `LAST_EXT` times a way each green;
+otherwise it takes the light as amber (`lights.stop(light, ph, d, who)`, `toldStop`) and waits for the next green. With
+nobody waiting on the other road nobody is stopped, and the green stays. The room past the box (`roomPast`, `j:box`,
+`linkFree`, below) keeps the last car from going in to stand in the middle. Lights grouped on one
 clock (`SYNC_R`: K8, K7 and K5 on r0 in Borgå) sum their queues. Each light of a group decides, as the group's through-road
 green ends, whether to skip its own other road that cycle (`skipSide`, `light.skip`: it keeps its through road green
 instead): when nobody waits there, or when a light of the group closer than `RIVAL_R` has a bigger queue on its other road

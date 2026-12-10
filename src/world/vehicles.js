@@ -740,7 +740,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             // (out passing, it goes through rather than stop in the other lane: passable keeps that from happening)
             if (!(v.ov > .05) && !(v.boss > 0)) { const Xs = lights.onPath(it.P); for (const X of Xs) {
               const d = (X.s - it.dir * (X.light.stop + lightBack(Xs, X, it.dir, half) + half) - it.s) * it.dir
-              if (d > -1 && d < 45 && lights.stop(X.light, X.phase(it.dir), d)) { const g = clamp((d - .3) / 16, 0, 1); if (g < f) { f = g; why = true; rs = 'light' } }
+              if (d > -1 && d < 45 && lights.stop(X.light, X.phase(it.dir), d, v)) { const g = clamp((d - .3) / 16, 0, 1); if (g < f) { f = g; why = true; rs = 'light' } }
               else if (d > -1 && d < 30 && (!roomPast(it.P, X, it.dir, half, v) || !linkFree(Xs, X, it.dir, half))) { const g = clamp((d - .3) / 16, 0, 1); if (g < f) { f = g; why = true; rs = 'box'; by = roomBy } }
             } }
             // giving way (P.giveWay: [s, x, z], where they turn out of a loop or across the road into one): it
@@ -1206,7 +1206,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               // (out passing it goes through a red light rather than stop in the other lane)
               if (!(v.ov > .05) && !(v.boss > 0)) { const Xs = lights.onPath(P); for (const X of Xs) {
                 const d = (X.s - v.dir * (X.light.stop + lightBack(Xs, X, v.dir, DH) + DH) - v.s) * v.dir
-                if (d > -1 && d < 40 && lights.stop(X.light, X.phase(v.dir), d)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'light' } }
+                if (d > -1 && d < 40 && lights.stop(X.light, X.phase(v.dir), d, v)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'light' } }
                 else if (d > -1 && d < 30 && (!roomPast(P, X, v.dir, DH, v) || !linkFree(Xs, X, v.dir, DH))) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'box'; by = roomBy } }
               } }
               { const g = ringYield(P, v.s, v.dir, DH, v); if (g < follow) { follow = g; why = true; rs = 'ring'; by = ringBy } }
@@ -1571,7 +1571,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     if (to < 0) { take(c, J); return 1e9 }
     // traffic lights: stop at red (and at amber if it can), by the way it comes in (the road it is on short of it)
     const lt = lights.at(J.node)
-    if (lt && lights.stop(lt, c.P.rid[c.P.index(Math.max(0, J.sIn - 2))] === lt.thru ? 0 : 1, to - c.v * c.v / (2 * DEC) + 7)) { c.lit = true; c.jw = 0; return to - 1.5 }
+    if (lt && lights.stop(lt, c.P.rid[c.P.index(Math.max(0, J.sIn - 2))] === lt.thru ? 0 : 1, to - c.v * c.v / (2 * DEC) + 7, c)) { c.lit = true; c.jw = 0; return to - 1.5 }
     // right of way (see junctionYield), at a junction that is not a roundabout, while it can still stop short of it:
     // a bus, a big vehicle that goes, or is in it, or is on the main road when this car is on a side road; then the
     // cars on the main road (from a side road), the ones coming the other way going straight on (turning across their
@@ -2365,7 +2365,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         // (past the road's start: on back round the ring, the cars that went into it)
         // (not up into the junction at its other end, the ring: a queue on purpose, not one standing in the ring)
         const s = s0 - dir * out.length * gap
-        const P = s >= 12 && s <= R.len - 12 ? TR.from(id, s, dir, r) : null
+        const P = (dir > 0 ? s >= 12 && s <= R.len : s >= 0 && s <= R.len - 12) ? TR.from(id, s, dir, r) : null
         if (!P) break
         release(c); c.P = P; c.s = 0; c.ni = 0; c.v = 0; c.wait = 0; c.ghost = 0; c.held = 0; c.jw = 0; c.parkP = null
         c.on = true; c.fade = 1; c.qNode = node
@@ -2408,7 +2408,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // (the queues at the lights: the cars on the roads and the trucks and buses, which count double)
       lightLoad.length = 0
       for (const c of cars) if (c.P && shown(c)) lightLoad.push(c)
-      for (const m of movers) lightLoad.push({ x: m.x, z: m.z, hx: m.hx, hz: m.hz, w: 2 })
+      for (const m of movers) lightLoad.push({ x: m.x, z: m.z, hx: m.hx, hz: m.hz, w: 2, ref: m.ref })
       lights.update(still ? 0 : dt, boxBusy, lightLoad)
       nightK = night
       trucks.update(t, still); buses.update(t, still); sopbil.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
