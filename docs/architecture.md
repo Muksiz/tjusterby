@@ -441,6 +441,11 @@ stands at the start of its round, a bus on to the next of `LINES`; a dump truck 
 short of it, empty, and drives in to load as after any trip.
 The B key in developer mode (`showBoxes`) draws the collision boxes over the map (`drawBoxes`): the fleets orange, magenta
 while yielding or taking the way, the cars cyan, and anything driving through another red.
+Debug mode (Felsökningsläge, `src/debug.js`: `debugOn`, `debugLines`; DOM-free and tested) is a switch in the settings that
+shows only in developer mode, saved in `prefs.debug` and ignored outside developer mode. While on, main.js `setDebug` turns
+the collision boxes on (`world.setDebug`) and refreshes a readout in the map's bottom-right corner (`#dbg`) twice a second
+from `world.debugStats(HELD)`: the frame rate, the background cars on the road, and each of the player's fleets on the road
+with how many have stood or crawled for more than `HELD` s. New debug views go behind the same switch.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out

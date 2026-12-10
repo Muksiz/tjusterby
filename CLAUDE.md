@@ -146,5 +146,7 @@ should finish in about 45 minutes (e.g. `bun run sim 4 ostbanan` and `bun run si
 - Developer mode (`DEV` in main.js: `devFill`, endless resources, its own save `tjusterby-idle-v2-dev`): `?dev` in the URL
   (the Utvecklarläge switch in the settings adds or removes `?dev` and reloads).
   Shift-click a truck or bus on the map to send it home (`world.setDev`, `vehicles.sendHome`). B toggles the collision boxes (`world.showBoxes`).
+  Debug mode (Felsökningsläge, `src/debug.js`, `prefs.debug`) is a settings switch shown only in developer mode: the
+  collision boxes and a readout in the map's corner (`#dbg`, `world.debugStats`). Put new debug tools behind it.
 - Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
 - Fonts are self-hosted via `@fontsource`; the build must make no external requests.

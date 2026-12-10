@@ -234,6 +234,8 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 #vwinter .flake,#vwinter.winter .leaf{display:none}
 #vwinter.winter .flake{display:block}
 /* centred over the part of the map the ledger leaves free */
+/* debug mode's readout (main.js setDebug): bottom right of the map, over it, never in the way of a click */
+.dbg{position:absolute;right:12px;bottom:12px;z-index:2;margin:0;padding:8px 12px;border-radius:12px;background:var(--glass);color:var(--text);font:600 12px/1.45 ui-monospace,Menlo,Consolas,monospace;pointer-events:none;white-space:pre}
 .follow{position:absolute;top:12px;left:calc(var(--cover) + (100% - var(--cover)) / 2);translate:-50% 0;z-index:2;background:var(--glass);border-radius:999px;padding:7px 16px;font-size:14px;font-weight:600;pointer-events:none}
 .follow[hidden]{display:none}
 /* Lovisa: the way back, and the fade while the train is on its way */

@@ -840,6 +840,21 @@ export async function createWorld(container, hooks, opts = {}) {
     // graphics quality: resolution and shadows change now; terrain detail, snowfall and stars only on the next load
     // developer mode on or off (main.js DEV): shift-click sends a vehicle home, B shows the collision boxes
     setDev(on) { dev = !!on; if (!dev) vehicles.showBoxes(false) },
+    // debug mode (main.js, src/debug.js): the collision boxes on while it is on
+    setDebug(on) { vehicles.showBoxes(!!on) },
+    // a snapshot for debug mode's readout (debugLines): the frame rate, the background cars on the road, and each of the
+    // player's fleets on the road and how many of them have stood or crawled for more than `held` s
+    debugStats(held = 10) {
+      const fleet = F => {
+        const on = (F?.list ?? []).filter(v => v.obj?.visible && !v.parked)
+        return { n: on.length, held: on.filter(v => (v.slow || 0) > held).length }
+      }
+      return {
+        fps: api.fps,
+        cars: vehicles.cars.filter(c => c.on).length,
+        fleets: { Lastbilar: fleet(vehicles.trucks), Bussar: fleet(vehicles.buses), Dumprar: fleet(vehicles.dumpers), Sopbilar: fleet(vehicles.sopbil) },
+      }
+    },
     showBoxes: on => vehicles.showBoxes(on),
     setQuality(q) {
       const hi = q === 'high', s = hi ? 4096 : 2048

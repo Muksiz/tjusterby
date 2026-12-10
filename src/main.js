@@ -1,3 +1,4 @@
+import { debugOn, debugLines, HELD } from './debug.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
@@ -740,6 +741,7 @@ async function boot() {
     }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
+    setDebug()
     setMapCover = (c, now) => world.setCover(c, now)
   } catch (err) {
     console.error(err)
@@ -1057,6 +1059,19 @@ $('#rreset').addEventListener('click', () => {
   location.reload()
 })
 
+// ---------- debug mode ----------
+// Felsökningsläge (src/debug.js): only in developer mode, saved in prefs.debug. The collision boxes on the map and a
+// readout in the corner (#dbg), refreshed twice a second while it is on
+let dbgTimer = 0
+function setDebug() {
+  const on = debugOn(DEV, prefs), box = $('#dbg')
+  world?.setDebug?.(on)
+  box.hidden = !on
+  clearInterval(dbgTimer)
+  if (!on) return
+  const draw = () => { box.textContent = debugLines(world?.debugStats?.(HELD)).join('\n') }
+  draw(); dbgTimer = setInterval(draw, 500)
+}
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
 const THEMES = ['green', 'light', 'oled']
@@ -1079,6 +1094,8 @@ $('#vset').addEventListener('click', () => {
   sheet.querySelector(`input[name=quality][value="${prefs.quality}"]`).checked = true
   sheet.querySelector(`input[name=autofollow][value="${prefs.autoFollow ? 'on' : 'off'}"]`).checked = true
   sheet.querySelector(`input[name=dev][value="${DEV ? 'on' : 'off'}"]`).checked = true
+  $('#debugset').hidden = !DEV
+  sheet.querySelector(`input[name=debug][value="${prefs.debug ? 'on' : 'off'}"]`).checked = true
   for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
   qualityNote(); disarm()
   sheet.showModal()
@@ -1089,6 +1106,7 @@ sheet.addEventListener('change', e => {
   if (name === 'theme') setTheme(value)
   if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality); qualityNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
+  if (name === 'debug') { prefs.debug = value === 'on'; setDebug() }
   // developer mode: save this game and reload with or without ?dev in the URL
   if (name === 'dev') {
     save()
