@@ -18,12 +18,14 @@ import { BOARD, clamp, lerp, smooth, crossings } from './geo.js'
 
 // ---------- road types: each its own look (roadmesh.js) ----------
 // w: width; kind: how the traffic and the old code see it ('road', 'e18' for a motorway, 'ramp'); lane: how far out
-// from the middle the cars drive
+// from the middle the cars drive; park (a street with parking lanes): its pavement's and parking lane's widths and a
+// bay's length
 export const TYPES = {
   grus: { name: 'Grusväg', w: 4.4, kind: 'road', lane: 1.1, radius: 10 },
   sten: { name: 'Kullerstensgata', w: 6, kind: 'road', lane: 1.5, radius: 10 },
   vag: { name: 'Landsväg', w: 5, kind: 'road', lane: 1.3, radius: 10 },
-  gata: { name: 'Stadsgata', w: 8.6, kind: 'road', lane: 2.1, radius: 12 },
+  // (park: a parking lane each side between the pavement and the traffic: parkingBays)
+  gata: { name: 'Stadsgata', w: 13, kind: 'road', lane: 2.1, radius: 12, park: { pave: 1.1, lane: 2.2, bay: 5.6 } },
   motorvag: { name: 'Motorväg', w: 11, kind: 'e18', lane: 1.5, radius: 40 },
   ramp: { name: 'Ramp', w: 4.6, kind: 'ramp', lane: 0, radius: 12 },
 }
@@ -79,6 +81,25 @@ export function pointAt(P, s) {
     acc += l
   }
   return [...P[0]]
+}
+// the parking bays along a segment of a type with parking lanes (TYPES[type].park): one every bay's length down each
+// side, in the parking lane's middle, none within PARK_CLEAR of either end (the junction's corners, a dead end). Each is
+// { x, z, y, a, side, s }: a, the way the traffic beside it goes (as rotation.y; traffic keeps right, side 1 is on the
+// right going along the line), s its middle's arc length. [] for a type without parking
+export const PARK_CLEAR = 10
+export function parkingBays(pts, type) {
+  const T = TYPES[type], P = T?.park
+  if (!P) return []
+  const L = lenOf(pts), off = T.w / 2 - P.pave - P.lane / 2, out = []
+  const n = Math.floor((L - 2 * PARK_CLEAR) / P.bay)
+  if (n < 1) return out
+  const s0 = (L - n * P.bay) / 2
+  for (let k = 0; k < n; k++) {
+    const s = s0 + (k + .5) * P.bay, p = pointAt(pts, s), a = pointAt(pts, Math.max(0, s - 1)), b = pointAt(pts, Math.min(L, s + 1))
+    const [tx, tz] = unit(b[0] - a[0], b[1] - a[1])
+    for (const side of [1, -1]) out.push({ x: p[0] - tz * off * side, z: p[1] + tx * off * side, y: p[2], a: -Math.atan2(tz * side, tx * side), side, s })
+  }
+  return out
 }
 // a line cut at arc length s: [up to s, from s], the point at s in both
 function cutLine(P, s) {

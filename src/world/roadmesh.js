@@ -7,7 +7,9 @@
 import * as THREE from 'three'
 import { BOARD, rng, lerp, clamp, dLine } from './geo.js'
 import { part, merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
-import { TYPES, segsAt, lenOf, nearestOn } from './roadgraph.js'
+import { TYPES, segsAt, lenOf, nearestOn, parkingBays } from './roadgraph.js'
+import { carGeo } from '../assets/vehicles/car.js'
+import { CAR_SIZE } from './vehicles.js'
 import { nodeShape, segShape } from './roadgeom.js'
 
 // ---------- shared helpers (the railway draws with them too) ----------
@@ -486,11 +488,12 @@ export function createRoadLayer(L, parent) {
     } else if (seg.type === 'motorvag') {
       for (const sg of [-1, 1]) white.along(S, rows, sg, .44, .26, [...edge[sg], ...dashed[sg]])
     } else if (seg.type === 'gata') {
-      // pavements each side (PAVE wide), the carriageway's edge lines, two lanes each way and a double yellow middle
-      const PAVE = 1.1, cw = h - PAVE
+      // pavements each side (PAVE wide), a parking lane (PARK wide) inside each, the carriageway's edge lines, two lanes
+      // each way and a double yellow middle
+      const { pave: PAVE, lane: PARK } = T.park, cw = h - PAVE - PARK
       for (const sg of [-1, 1]) {
-        white.along(S, rows, sg, PAVE + .25, .16, edge[sg])
-        white.along(S, rows, sg, PAVE + cw / 2, .14, dashes(0, len, 3, 3))
+        white.along(S, rows, sg, PAVE + PARK, .16, edge[sg])
+        white.along(S, rows, sg, PAVE + PARK + cw / 2, .14, dashes(0, len, 3, 3))
         yellow.along(S, rows, sg, h - .16, .12, [[0, len]])
       }
       for (const sg of [-1, 1]) {
@@ -513,6 +516,17 @@ export function createRoadLayer(L, parent) {
         heads.push({ x: x - p.rx * sg * .9, y: p.y + 4.8, z: z - p.rz * sg * .9, sx: .5, sy: .18, sz: .5 })
       }
       if (poles.length) g.add(instanced(cyl(1, 1, 1, 6), M.post, poles), instanced(box(1, 1, 1), MAT.lamp, heads, { shadow: false }))
+      // the parking bays (roadgraph.js parkingBays): a painted end to each, and a car parked in about half, facing the
+      // way the traffic beside it goes; none on a bridge or by the mouth of a road that joins it
+      const ticks = [], cars = [], rp = rng(71 + [...sid].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % 9973)
+      for (const b of parkingBays(seg.pts, seg.type)) {
+        const { s: bs } = sOf([b.x, b.z]), dx = Math.cos(b.a), dz = -Math.sin(b.a), BAY = T.park.bay
+        if (b.y - L.height(b.x, b.z) > 1.4 || open[-1].concat(open[1]).some(([a, c]) => bs > a - BAY && bs < c + BAY)) continue
+        for (const e of [-.5, .5]) ticks.push({ x: b.x + dx * BAY * e, y: b.y + .03, z: b.z + dz * BAY * e, sx: .14, sy: .04, sz: PARK - .2, ry: b.a })
+        if (rp() < .55) cars.push({ x: b.x + dx * rp.range(-.4, .4), y: b.y, z: b.z + dz * rp.range(-.4, .4), ry: b.a + rp.range(-.03, .03), s: CAR_SIZE, color: rp.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a, 0xb8862b]) })
+      }
+      if (ticks.length) g.add(instanced(box(1, 1, 1), M.white, ticks, { shadow: false }))
+      if (cars.length) { const pc = instanced(carGeo, MAT.vcShiny, cars); pc.name = 'parked'; g.add(pc) }
     }
     if (seg.type === 'ramp') {
       // arrows the way it goes (dir: 1 the way it runs, -1 against)
