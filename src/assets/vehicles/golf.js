@@ -35,8 +35,8 @@ export const drl = null
 
 // the tail lights
 export const rear = merge([
-  part(shape(S.tail1), 0xe91d2d, { x: -1.857, y: .674, z: -.748 }), // obj_8_1
-  part(shape(S.tail2), 0xe91d2d, { x: -1.857, y: .674, z: .748 }), // obj_8_2
+  part(shape(S.tail1), 0xff0000, { x: -1.857, y: .674, z: -.748 }), // obj_8_1
+  part(shape(S.tail2), 0xff0000, { x: -1.857, y: .674, z: .748 }), // obj_8_2
 ])
 
 // the indicators

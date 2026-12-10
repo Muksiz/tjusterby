@@ -3,14 +3,14 @@
 // one part(…) call a Tinkercad shape, so the asset editor (editor.html) can move, size and recolour each part, the
 // lights included:
 //
-//   bun scripts/model-import.js <tinker.obj> [obj.mtl] --name yank --length 5.4 [--tint 61676A] [--tint2 F4F4F2] [--tail E91D2D]
+//   bun scripts/model-import.js <tinker.obj> [obj.mtl] --name yank --length 5.4 [--tint 61676A] [--tint2 F4F4F2]
 //
 // writes src/assets/vehicles/<name>.js (the parts, sorted by what they are) and <name>.shapes.js (each shape's
 // triangles, centred on itself). Re-importing overwrites both, and with them any edits made in the asset editor.
 //
 // Each shape's colour says what it is: pure white #FFFFFF the headlights, #FAFAFA daytime running lights (lit dimmer),
 // pure red #FF0000 the tail lights, pure orange #FF8000 indicators or flashers, magenta #FF00FF (or the --tint colour)
-// the paint, tinted per car, cyan #00FFFF (or --tint2) the second paint (and --tail: the model's own tail-light red); anything else is the body in its own colour.
+// the paint, tinted per car, cyan #00FFFF (or --tint2) the second paint; anything else is the body in its own colour.
 // Within 12 of each of red, green and blue still counts (the nearest of them, so #FAFAFA is not a headlight; the
 // running lights only within 4). The model is taken as z up (Tinkercad's), turned to run along x with its white headlights at the front,
 // scaled to --length (in the game's units) and stood on the ground (y = 0), centred on x and z.
@@ -22,9 +22,8 @@ export const ROLE_COLORS = { head: 0xffffff, drl: 0xfafafa, tail: 0xff0000, blin
 const TOL = 12
 const gap = (a, b) => Math.max(...[16, 8, 0].map(sh => Math.abs(((a >> sh) & 255) - ((b >> sh) & 255))))
 const near = (a, b) => gap(a, b) <= TOL
-// what a shape in colour c is (tint, tint2: colours of the model that are its paint; tail: its tail lights' colour)
-export function roleOf(c, tint = null, tint2 = null, tail = null) {
-  if (tail != null && near(c, tail)) return 'tail'
+// what a shape in colour c is (tint, tint2: colours of the model that are its paint)
+export function roleOf(c, tint = null, tint2 = null) {
   if (tint != null && near(c, tint)) return 'paint'
   if (tint2 != null && near(c, tint2)) return 'paint2'
   // the nearest role colour within the tolerance (white and the running lights' near-white are close)
@@ -82,11 +81,11 @@ export function pieces(s) {
 }
 
 // The shapes turned, sized and placed for the game, each with its role and its centre: [{ name, color, role, at: [x, y,
-// z], v (around at), f }]. opts: length, tint, tint2, tail, up ('z', Tinkercad's, or 'y')
-export function placeShapes(shapes, { length, tint = null, tint2 = null, tail = null, up = 'z' } = {}) {
+// z], v (around at), f }]. opts: length, tint, tint2, up ('z', Tinkercad's, or 'y')
+export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z' } = {}) {
   // z up to y up: (x, y, z) -> (x, z, -y)
   // (the lights a part a lamp, so each can be placed on its own)
-  let S = shapes.map(s => ({ ...s, role: roleOf(s.color, tint, tint2, tail), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
+  let S = shapes.map(s => ({ ...s, role: roleOf(s.color, tint, tint2), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
     .flatMap(s => ['head', 'drl', 'tail', 'blink'].includes(s.role) ? pieces(s) : [s])
   const all = () => box3(S.flatMap(s => s.v))
   const turn = f => { S = S.map(s => ({ ...s, v: s.v.map(f) })) }
@@ -149,9 +148,9 @@ if (import.meta.main) {
   const a = process.argv.slice(2), opt = k => { const i = a.indexOf(`--${k}`); return i >= 0 ? a[i + 1] : null }
   const files = a.filter((t, i) => !t.startsWith('--') && !a[i - 1]?.startsWith('--'))
   const name = opt('name'), length = +opt('length') || null
-  if (!files[0] || !name) { console.error('usage: bun scripts/model-import.js <tinker.obj> [obj.mtl] --name <name> --length <game units> [--tint RRGGBB] [--tint2 RRGGBB] [--tail RRGGBB]'); process.exit(1) }
+  if (!files[0] || !name) { console.error('usage: bun scripts/model-import.js <tinker.obj> [obj.mtl] --name <name> --length <game units> [--tint RRGGBB] [--tint2 RRGGBB]'); process.exit(1) }
   const hexOpt = k => opt(k) ? parseInt(opt(k).replace(/^#|^0x/, ''), 16) : null
-  const parts = placeShapes(parseObj(readFileSync(files[0], 'utf8'), files[1] ? readFileSync(files[1], 'utf8') : ''), { length, tint: hexOpt('tint'), tint2: hexOpt('tint2'), tail: hexOpt('tail') })
+  const parts = placeShapes(parseObj(readFileSync(files[0], 'utf8'), files[1] ? readFileSync(files[1], 'utf8') : ''), { length, tint: hexOpt('tint'), tint2: hexOpt('tint2') })
   const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'assets', 'vehicles')
   writeFileSync(join(dir, `${name}.js`), modelSource(parts, { name }))
   writeFileSync(join(dir, `${name}.shapes.js`), shapesSource(parts, { name }))
