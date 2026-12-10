@@ -22,7 +22,8 @@ export function buildRoads(L, scene) {
   const layer = createRoadLayer(L, group)
   // each street's line as far as the board's edge: what the vehicle routes follow
   const out = {}
-  const lines = () => { for (const k in out) delete out[k]; for (const r of L.roads) out[r.id] = clipToBoard(r.line, .2) }
+  // (a map street the player has cut: the whole of it, as it was, L.net.street; the vehicles are not drawn on the gaps)
+  const lines = () => { for (const k in out) delete out[k]; for (const r of L.roads) out[r.id] = clipToBoard(r.line, .2); for (const id of L.net.cut ?? []) out[id] = clipToBoard(L.net.street(id).line, .2) }
   lines()
   scene.add(group)
 
@@ -30,7 +31,7 @@ export function buildRoads(L, scene) {
   // the end of what is left (the stub's end where the cut-off part began), and a barrier
   const cones = {}
   for (const [id, gone] of [['r19', 'r20'], ['r21', 'r22']]) {
-    const S = L.roads.find(r => r.id === id)?.line, G = L.roads.find(r => r.id === gone)?.line
+    const S = L.net.street(id)?.line, G = L.net.street(gone)?.line
     if (!S || !G) continue
     // from the stub's end where the cut-off part began, inwards
     const dEnd = p => Math.min(...[G[0], G.at(-1)].map(q => Math.hypot(p[0] - q[0], p[1] - q[1])))
@@ -107,6 +108,11 @@ export function buildRoads(L, scene) {
     }
     pts.splice(a + 1, b - a - 1, ...arc); lane.splice(a + 1, b - a - 1, ...aLane); ids.splice(a + 1, b - a - 1, ...aIds)
   }
+  const LAID = new Set(['e18', 'ring'])
+  const laneOf = (P, lane) => s => {
+    const i = P.index(s), j = Math.min(i + 1, P.n - 1), d = P.s[j] - P.s[i]
+    return d > 0 ? lerp(lane[i], lane[j], clamp((s - P.s[i]) / d, 0, 1)) : lane[i]
+  }
   const route = (pieces) => {
     const pts = [], lane = [], ids = []
     // ln: the lane offset (or a function of the point: the buses into a stop's bay and out); from / to: a lane to ease in
@@ -144,11 +150,11 @@ export function buildRoads(L, scene) {
       P.forEach((p, i) => { pts.push(p); lane.push(id === 'e18' ? 0 : lanes[i]); ids.push(id) })
       if (j0 > 1 && ROUND.has(ids[j0 - 1]) && ROUND.has(id)) fillet(pts, lane, ids, j0)
     }
-    // smooth lane changes at the joins, but not into or out of the E18: lanes there count from its middle, so
-    // blending them with a ramp's would swing a truck across the carriageway
+    // smooth lane changes at the joins, but not into or out of the E18 or a roundabout (LAID): their lanes are laid out in
+    // the points already (lane 0), so blending them with a road's would swing a truck across the carriageway
     const sm = lane.map((_, i) => {
       let s = 0, n = 0
-      for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined && (ids[i + k] === ids[i] || (ids[i] !== 'e18' && ids[i + k] !== 'e18'))) { s += v; n++ } }
+      for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined && (ids[i + k] === ids[i] || (!LAID.has(ids[i]) && !LAID.has(ids[i + k])))) { s += v; n++ } }
       return s / n
     })
     // each piece at its own road's height (the trucks climb the ramp onto the E18 viaduct at Kullo)
@@ -156,7 +162,9 @@ export function buildRoads(L, scene) {
     for (let i = 0; i < pts.length; i++) path.y[i] = ids[i] === 'field' ? L.height(pts[i][0], pts[i][1]) + .1 : pts[i].y ?? L.roadY(pts[i][0], pts[i][1], ids[i])
     // ('lot': on the asphalt of a car park, pts carry their y)
     path.lane = sm
-    path.laneAt = s => sm[path.index(s)]
+    // (the lane drawn straight from one point's to the next's: where a road's lane meets a roundabout's laid-out way, no
+    // step sideways)
+    path.laneAt = laneOf(path, sm)
     path.ids = ids
     return path
   }
@@ -258,9 +266,14 @@ export function buildRoads(L, scene) {
   const toBay = bz => ['lot', lot([[D.rear, D.slab[3] + 2], [D.rear, bz], [bx, bz]]), null, 0]
   // round a roundabout's ring (rb) from road a's end to road b's, anticlockwise seen from above (the angle falls), as the
   // cars go: a piece for route. From a road's end back to the same one: all the way round, to turn back
+  const LANE = 1.3
   const ringWay = rb => {
     const [cx, cz] = rb.at, rl = (rb.ro + rb.ri) / 2, ang = p => Math.atan2(p[1] - cz, p[0] - cx), ry = rb.y ?? L.height(cx, cz)
     return (a, b) => {
+      // (a and b, where the roads meet the ring, are on their middles: in and out in the lane on the right, LANE out
+      // from it, so the way in and the way out of an arm keep apart, and the roads' own lanes run straight on into them)
+      const side = (p, dx, dz) => { const l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * LANE, p[1] + dx / l * LANE] }
+      a = side(a, cx - a[0], cz - a[1]); b = side(b, b[0] - cx, b[1] - cz)
       const aIn = ang(a), aOut = ang(b)
       let span = (aIn - aOut) % (Math.PI * 2); if (span < 0) span += Math.PI * 2; if (span < .5) span += Math.PI * 2
       const n = Math.ceil(span * 3), arc = Array.from({ length: n + 1 }, (_, i) => { const t = aIn - .3 - (span - .6) * i / n; return [cx + Math.cos(t) * rl, cz + Math.sin(t) * rl] })
@@ -308,7 +321,7 @@ export function buildRoads(L, scene) {
     // (in along the front's far lane and down beside the forecourt to the lids; out forward round the loop on the lot to
     // the west, SNIGEL_TANK.round, and back along the front's near lane)
     const { c: [cx, cz], r: rr } = T.round, arc = Array.from({ length: 17 }, (_, i) => [cx + Math.cos(-Math.PI * i / 16) * rr, cz + Math.sin(-Math.PI * i / 16) * rr])
-    const inn = yard([inL, [inL[0] + dL[0] / dn * 2.5, inL[1] + dL[1] / dn * 2.5 + .8], [11.6, 8], [9.4, 13.4], [4, T.inZ], [T.wait, T.inZ], [-8, T.inZ], [-13.6, 15.4], [-16.4, 11], [T.park[0], 5], T.park])
+    const inn = yard([inL, [inL[0] + dL[0] / dn * 2.5, inL[1] + dL[1] / dn * 2.5 + .8], [11.6, 8], [9.4, 13.4], [4, T.inZ], [T.wait, T.inZ], [-13.6, 15.4], [-16.4, 11], [T.park[0], 5], T.park])
     const outt = yard([T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + 2, 12], [cx - rr + 6.5, T.outZ], [4, T.outZ], [9.8, 12.6], [12.6, 6.6], [outL[0] + dL[0] / dn * 2.5, outL[1] + dL[1] / dn * 2.5 + .6], outL])
     const there = bz => {
       const P = route([fromBay(bz), ['r2', lotOut, r0r2, 1.3], ['r0', r0r2, r1Jn, 1.3], ['r1', r1Jn, r1Ring, 1.3], ...kp.to('r23'), ['r23', r23Ring, r23Off, 1.3], inn])
@@ -439,11 +452,10 @@ export function buildRoads(L, scene) {
   // and each tip by a way of its own, so they don't all crowd the old road:
   //   Sköldvik: the old Helsinki road (r0) to Kullo and down the Sköldvik road (r2)
   //   Tjusterby: r0 on to Tjusterby and up Kungsvägen (r1) past the bus stop
-  //   Borgå: on to the E18 at Kullo (ramp1), off it at Kungsporten (ramp6), Västra Mannerheimleden (r9) and r0 into Borgå;
-  //     home round Kungsporten's big roundabout, on to the E18 (ramp8) and off it at Kullo (ramp3)
-  //   Hindhår: the E18 likewise to Kungsporten, round both roundabouts on to Kungsvägen (r1) and Hindhårsvägen (r10); home
+  //   Borgå: r0 east to r15 and on to the Emsalö road (r7), south of town, away from the lights in Borgå
+  //   Hindhår: on to the E18 at Kullo (ramp1), off it at Kungsporten (ramp6), round both roundabouts on to Kungsvägen (r1) and Hindhårsvägen (r10); home
   //     the same way back to the E18 and Kullo
-  // The ramps are one way, so those two have a way home of their own (P.hem): the trip home built as it is driven, then
+  // The ramps are one way, so that one has a way home of their own (P.hem): the trip home built as it is driven, then
   // turned to run from home to the tip like the way out (vehicles.js drives it backwards)
   const tipWay = k => ['field', TIPS[k][0], tipEnd(TIPS[k]), 0], tipBack = k => ['field', tipEnd(TIPS[k]), TIPS[k][0], 0]
   const yardIn = ['field', { pts: yardPts([[Y.gate, 28], Y.home]) }, null, yardOut[3]]
@@ -451,7 +463,7 @@ export function buildRoads(L, scene) {
     const pts = []; for (let i = Q.n - 1; i >= 0; i--) pts.push([Q.x[i], Q.z[i]])
     const P = new Path(pts, null), lane = Array.from(Q.lane).reverse()
     for (let i = 0; i < Q.n; i++) P.y[i] = Q.y[Q.n - 1 - i]
-    P.lane = lane; P.laneAt = s => lane[P.index(s)]; P.ids = [...Q.ids].reverse()
+    P.lane = lane; P.laneAt = laneOf(P, lane); P.ids = [...Q.ids].reverse()
     return P
   }
   const r1r10 = meet(out.r1, out.r10)
@@ -459,19 +471,21 @@ export function buildRoads(L, scene) {
     skoldvik: route([...fromYard(r0r2), ['r2', r0r2, TIPS.skoldvik[0], 1.3], tipWay('skoldvik')]),
     tjusterby: route([...fromYard(r1Jn), ['r1', r1Jn, TIPS.tjusterby[0], 1.3], tipWay('tjusterby')]),
   }
+  // Borgå's tip is south of town on Emsalövägen: along r0 to r15 (an unlit junction), r15 to r7, and back the same way,
+  // clear of the lights at Kungsporten and in Borgå
+  if (out.r15 && out.r7) {
+    const r0r15 = meet(out.r0, out.r15), r15r7 = meet(out.r15, out.r7)
+    routes.dumpers.borga = route([...fromYard(r0r15), ['r15', r0r15, r15r7, 1.3], ['r7', r15r7, TIPS.borga[0], 1.3], tipWay('borga')])
+  }
   if (R.ramp1 && R.ramp3 && R.ramp6 && R.ramp8 && kp) {
     const r0r9 = meet(out.r0, out.r9), big = kp.at
     const onE18 = [...fromYard(r0r2), ['r2', r0r2, R.ramp1.A, 1.3], ['ramp1', R.ramp1.A, R.ramp1.B, 0], ['e18', R.ramp1.B, R.ramp6.B, 4, RAMP_END, RAMP_END], ['ramp6', R.ramp6.B, R.ramp6.A, 0]]
     const offE18 = [['r9', big('r9'), R.ramp8.A, 1.3], ['ramp8', R.ramp8.A, R.ramp8.B, 0], ['e18', R.ramp8.B, R.ramp3.B, 4, RAMP_END, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, r0r2, 1.3], ['r0', r0r2, gate, 1.3], yardIn]
     const way = (there, back) => Object.assign(route(there), { e18: true, hem: Object.assign(reversed(route(back)), { e18: true }) })
-    routes.dumpers.borga = way(
-      [...onE18, ['r9', R.ramp6.A, r0r9, 1.3], ['r0', r0r9, TIPS.borga[0], 1.3], tipWay('borga')],
-      [tipBack('borga'), ['r0', TIPS.borga[0], r0r9, 1.3], ['r9', r0r9, R.ramp8.A, 1.3], ...offE18.slice(1)])
     routes.dumpers.hindhar = way(
       [...onE18, ['r9', R.ramp6.A, big('r9'), 1.3], ...kp.from('r9'), ['r1', kp.r1Ring, r1r10, 1.3], ['r10', r1r10, TIPS.hindhar[0], 1.3], tipWay('hindhar')],
       [tipBack('hindhar'), ['r10', TIPS.hindhar[0], r1r10, 1.3], ['r1', r1r10, kp.r1Ring, 1.3], ...kp.to('r9'), ...offE18])
   } else {
-    routes.dumpers.borga = route([...fromYard(TIPS.borga[0]), tipWay('borga')])
     routes.dumpers.hindhar = route([...fromYard(r1Jn), ['r1', r1Jn, r1r10, 1.3], ['r10', r1r10, TIPS.hindhar[0], 1.3], tipWay('hindhar')])
   }
   // the drivers' rest without coffee (dumpState 'tired'): each parks in a bay of its own in the yard
@@ -626,6 +640,19 @@ export function buildRoads(L, scene) {
     P.lap = P.s[ring.length]
     routes.cruise = P
   }
+  // what each route is for (P.goal; P.goalBack for one driven back along itself): debug mode shows a vehicle's goal
+  // (and an id, P.routeId, for debug mode's log: TANK:snigel-1, BUS:Pellinge, BUS:Pellinge:hem, DUMP:hindhar, …)
+  const goal = (P, g, back, id) => { if (!P) return; P.goal ??= g; if (back) P.goalBack ??= back; if (id) P.routeId ??= id }
+  ;[routes.lastbil ?? []].flat().forEach((P, i) => goal(P, P.edgeOut ? 'E18 mot Kotka, av kartan' : 'Snigel: lossar bränsle', 'Hem till Kullo åkeri', `TANK:${P.edgeOut ? 'e18' : 'snigel'}-${i + 1}`))
+  ;[routes.lastbilHem ?? []].flat().forEach((P, i) => goal(P, 'Hem till Kullo åkeri', null, `TANK:hem-${i + 1}`))
+  const LINE_NAMES = ['Hagalund', 'Helsingfors', 'Mäntsälä', 'Pellinge', 'Kotka', 'Emsalö', 'Box', 'Seitlax']
+  ;[routes.buss ?? []].flat().forEach((P, i) => goal(P, `Linje ${LINE_NAMES[i] ?? i + 1}, av kartan`, 'Borgå busstation', `BUS:${LINE_NAMES[i] ?? i + 1}`))
+  ;[routes.bussHem ?? []].flat().forEach((P, i) => goal(P, 'Borgå busstation', null, `BUS:${LINE_NAMES[i] ?? i + 1}:hem`))
+  goal(routes.sopbil, 'Valkom: tömmer soporna', null, 'SOP:valkom'); goal(routes.sopbilHem, 'Av kartan mot Borgå', null, 'SOP:valkom:hem')
+  const TIP_NAMES = { skoldvik: 'Sköldvik', tjusterby: 'Tjusterby', borga: 'Borgå', hindhar: 'Hindhår' }
+  for (const [k, P] of Object.entries(routes.dumpers ?? {})) { goal(P, `Tippar i ${TIP_NAMES[k] ?? k}`, 'Hem till Box Schakt, lastar', `DUMP:${k}`); goal(P.hem, 'Hem till Box Schakt, lastar', null, `DUMP:${k}:hem`) }
+  routes.coffee?.forEach((P, i) => goal(P, 'Fika på Biltema', 'Från fikat', `DUMP:fika-${i + 1}`))
+  routes.yard?.forEach((P, i) => goal(P, 'Vilar på gården', 'Från gården', `DUMP:gård-${i + 1}`))
   // the roads closed to traffic (traffic.js drives round them; vehicles.js fades out the cars on them), and a counter
   // that moves on each change
   const closed = new Set()
@@ -646,8 +673,8 @@ export function buildRoads(L, scene) {
       if (changed.length) layer.update({ changed })
       return changed
     },
-    // after the road network changed (the road tool): the streets' lines again (routes keep theirs: the streets they
-    // use can't be torn down)
+    // after the road network changed (the road tool): the streets' lines again (routes keep theirs: a street of theirs
+    // torn down is driven as it was whole, the vehicles hidden over the gap: vehicles.js)
     refresh(change) { layer.update(change); lines() },
     // cut a road off: the far part (gone) and its traffic go, cones close the stub: Borgnäsvägen (r19 + r20) for the
     // airport's earthworks, the road into Hammars (r21 + r22) when Hammars floods. The stub stays open as far as the

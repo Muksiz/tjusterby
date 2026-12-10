@@ -301,9 +301,12 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     return Object.assign(path, { vcap, onE18, nodes, rid, park, rev })
   }
 
+  // (tourId: a number for each tour, for debug mode's log)
+  let tours = 0
   function tour(st, rand) {
     const { legs, passes, next } = walk(st, rand)
     const P = build(legs, passes)
+    P.tourId = ++tours
     P.edgeIn = !!st.edge
     P.edgeOut = !next
     P.next = next

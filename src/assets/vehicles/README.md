@@ -2,7 +2,7 @@
 
 A vehicle can be drawn in Tinkercad, Onshape, Blender or any tool that exports **glTF (`.glb`)** or **OBJ**, and dropped
 in here. From Tinkercad use OBJ: its glTF export loses the colours.
-The game builds that vehicle from the file instead of from the code in `src/assets/vehicles.js`; a vehicle without a
+The game builds that vehicle from the file instead of from the code (the `.js` files in this folder); a vehicle without a
 file is still built from the code. The game keeps everything that isn't shape: headlights and their beams at night,
 tail lights, indicators.
 
@@ -41,7 +41,7 @@ Kinds that can come from a file so far:
    long side goes along the road and the end with the white headlights to the front. Only if that goes wrong, turn it
    with `rotate` in the settings.
 5. **Size.** Any units: set `length` to how long the vehicle is in the game's units and it is scaled to fit. The
-   current lengths: bus 10.7 (the code models are in `src/assets/vehicles.js`; one game unit is about 23 m on the map,
+   current lengths: bus 10.7 (the code models are the `.js` files here; one game unit is about 23 m on the map,
    and vehicles are drawn larger than life).
 6. **Keep it simple.** Blocky shapes, few faces: the whole board is low-poly. A CAD tool's export can be heavy, so pick
    its coarsest setting.

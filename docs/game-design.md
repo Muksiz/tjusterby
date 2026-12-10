@@ -19,11 +19,13 @@ the value at the time of writing in brackets. The constant is what counts, so ch
   suspicion, and help comes with a catch (Neste's trains, the dam, Benkku's statue). A new feature should hand the
   player a trade-off, not a free bonus.
 - **Big moments get the paper.** The fork, the election, an exposé, a disaster: each gets an extra edition of
-  Borgåbladet and a line in the news ticker.
+  Borgåbladet.
+- **Nothing nags.** No news ticker over the map and no dots announcing a new edition or an event: the paper waits on its
+  button until the player wants to read it, and golden bales are found by looking at the map.
 
 ## The core loop
 
-1. **Click** the silage bale to sell hay. Golden bales turn up on the map now and then and are worth a lot
+1. **Click** the silage bales on the map to sell hay. Golden bales turn up on the map now and then and are worth a lot
    (`bonusValue`).
 2. **Buy buildings** (`BUILD`): tractor, truck (lastbil), excavator (grav), dump truck (dumper), bus, then train
    or data centre depending on the road. Each earns per second, and each costs `COST_GROWTH` (1.16) times more than
@@ -166,9 +168,11 @@ nodes, each segment a road type with a look of its own, and the junctions shaped
 "Bygg vägar" (the road button among the map tools) opens the road tools on the board on show, and every change is
 made at once, with no reload:
 
-- **Road types.** Grusväg (gravel, ruts and potholes; the Hax road is one until it is paved), Landsväg (today's country
-  road, white edge lines and a yellow centre line), Stadsgata (an avenue: four lanes, kerbs, pavements and street
-  lamps), Motorväg (the E18's look: median, lane lines, guard rails) and Ramp (narrow, one-way, with arrows).
+- **Road types.** Grusväg (gravel, ruts and potholes; the Hax road is one until it is paved), Kullerstensgata
+  (cobblestones: grey granite setts edged with long kerb stones, as in Borgå's old town), Landsväg (today's country
+  road, white edge lines and a yellow centre line), Stadsgata (an avenue: four lanes, a parking lane each side with
+  painted bays and cars parked in about half of them, kerbs, pavements and street lamps), Motorväg (the E18's look:
+  median, lane lines, guard rails) and Ramp (narrow, one-way, with arrows).
 - **Rak** (straight) and **Kurva** (curved: start, a point the curve bends towards, end). A road snaps to a road's end
   and onto a road's side, which makes a junction; a free end snaps to 15° steps (Shift for none). The next road starts
   where the last one ended; right click or Escape stops. A ghost shows the road on the way, red with the reason when it
@@ -185,14 +189,20 @@ made at once, with no reload:
   other road onto the motorway, is refused.
 - **Bygg om** (upgrade): click a segment, or drag over several, to rebuild it as the type chosen.
 - **Riv** (bulldoze): click or drag over segments to remove them; dead ends left with nothing go too.
-- The roads the game's own vehicles use (the trucks, buses, the cruise, the parks, stops, the interchange,
-  roundabouts and so on) can be rebuilt as another road type but never bulldozed, and the E18 stays a motorway.
+- Any road can be bulldozed, the ones the game's own vehicles use too (the trucks, buses, the cruise, the parks, stops,
+  the interchange, roundabouts and so on). Those vehicles keep their routes, but vanish over the stretch that is gone and
+  come back past it (or when a road is built there again); the cars on that stretch go. They can be rebuilt as another
+  road type, but keep their kind, and the E18 stays a motorway.
 - The background traffic drives on the new roads at once, and the cars on a road that changed find another way.
 - What the player did is saved with the game (each build, upgrade and bulldoze) and done again on the map's roads when
   the board is built. "Återställ kartans vägar" takes the board back to the map's own roads.
 
 For now building is free and changes nothing in the game's numbers: a price, a council vote on big roads and the
 villagers' anger at a motorway through their fields are open ideas.
+
+Every house, farm and barn on both boards stands within reach of a road (a short drive from its edge), so the towns,
+villages and farms line their roads. Where the map has no streets yet (Borgå's and Lovisa's old towns) there are
+fewer houses until it does.
 
 ## Lovisa
 
@@ -232,6 +242,9 @@ On the Googol road, after Hammars sinks, GEM-1 switches on (`p_gem`). From then 
 
 The prison and Lovisa endings close with a last Borgåbladet front page saying how it ended. Every ending
 shows a score: play time, clicks and envelopes.
+
+In debug mode (developer mode only) the game can't end badly (`S.noEnd`): no prison, no sabotage, and GEM-Ω's last
+project can't be started. The win still can.
 
 ## Open questions
 

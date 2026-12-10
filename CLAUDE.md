@@ -73,20 +73,25 @@ label:
 ### Branches, commits and pull requests
 
 - Never commit to `main`: there are other developers. Work on a feature branch and open a pull request into `main`.
-- Keep a pull request to one issue, and put `Closes #N` in its description so merging closes the issue.
+- If the person you work for already has an open pull request on GitHub (`gh pr list --author @me`), add your work to
+  it: push your commits to its branch instead of opening a new pull request. Only open a new one when they have none.
+- Put a `Closes #N` in the pull request's description for every issue it finishes, so merging closes them all. A pull
+  request may finish several issues this way; move each to `in review` with the pull request linked.
 - Write commit messages, code comments and pull request text in English. Everything the player sees is Swedish.
-- Don't merge your own pull request unless the person you work for tells you to.
+- Don't merge a pull request unless the person you work for tells you to (the human developer may merge their own pull request).
 
 ### Write your own tests
 
 Prove that what you build works with headless tests of your own, written alongside the change. Don't rely on
-trying it by hand or on reading the code.
+trying it by hand or on reading the code. A new test is not necessary when the change or new feature is really
+small (e.g. removing a button or minor UI/copy tweaks).
 
 - Tests live in `tests/`, named `*.test.js`, and run with `bun test` (Bun's built-in runner, no extra packages).
   `tests/game.test.js` is an example to copy.
 - Test the logic directly: the modules with no DOM or three.js (`src/game.js`, `src/paper.js`,
-  `src/world/roadnet.js`, `roadgraph.js`, `roadgeom.js`, `land.js`, `traffic.js`). If what you build can't be tested that way, move its logic into
-  a module that can be, and keep the drawing separate.
+  `src/world/roadnet.js`, `roadgraph.js`, `roadgeom.js`, `land.js`, `traffic.js`, `beam.js`, `fishspot.js`,
+  `view.js`). If what you build can't be tested that way, move its logic into a module that can be, and keep the
+  drawing separate.
 - Cover what the change is for, the edge cases, and that the features it touches still work. A bug fix gets a
   test that fails without the fix.
 - Keep tests fast and deterministic: pass a seeded random source where the code takes one (`rnd`), and don't
@@ -99,7 +104,7 @@ There is no linter, so check by hand as well:
 
 - Look at `main` again: `git fetch origin` and merge `origin/main` into your branch, resolve any conflicts, and
   run the checks below on the merged result. `main` has likely moved since you started.
-- `bun test` passes, with your new tests among them.
+- `bun test` passes, with any new tests among them.
 - `bun run build` succeeds, and the build makes no external requests.
 - For any change to the game's numbers or rules: `bun run sim 4 ostbanan` and `bun run sim 4 googol`. Both
   routes should still finish in about 45 minutes.
@@ -113,6 +118,7 @@ There is no linter, so check by hand as well:
 ```sh
 bun install
 bun run dev                        # Vite dev server; open with ?dev for endless resources (devFill)
+                                   # /editor.html on it: the asset editor (vehicle models, written back to src)
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
@@ -126,15 +132,4 @@ should finish in about 45 minutes (e.g. `bun run sim 4 ostbanan` and `bun run si
 
 - All player-facing text is Swedish. Places are real; people and companies may be real or invented (the tanker at the
   Sköldvik pier is the Eagle S). Borgåbladet's name is real, but what it prints is invented.
-- Colour themes (Inställningar, the gear with the map buttons, top right): pine green (default), light and OLED, chosen with
-  `data-theme` on `<html>` (set early by an inline script in `index.html`, then by `setTheme` in `main.js`; saved in
-  `prefs.theme`). Panel and map-overlay colours in `style.css` go through the variables at the top (`--text`, `--gold`,
-  `--glass`, `rgb(var(--hi) / .07)` for faint washes, …), not hard-coded hex, so all three themes follow; the light theme
-  avoids pure white. `world.setTheme` sets the sky and table round the board (OLED hides the table).
-- Graphics quality (`prefs.quality`: auto, low, high): the world is built at the quality it had at load;
-  `world.setQuality` changes resolution and shadows at once, the rest waits for a reload. "Börja om" lives in the settings.
-- Developer mode (`DEV` in main.js: `devFill`, endless resources, its own save `tjusterby-idle-v2-dev`): `?dev` on the dev
-  server, or in any build the Utvecklarläge switch in the settings (`prefs.dev`), which saves and reloads the page
-  Shift-click a truck or bus on the map to send it home (`world.setDev`, `vehicles.sendHome`).
-- Respect `prefers-reduced-motion` (`reduce` in `main.js` and `world/index.js` shortens animations).
 - Fonts are self-hosted via `@fontsource`; the build must make no external requests.

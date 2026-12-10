@@ -1,23 +1,29 @@
 // Borgå, Tjusterby, the villages, Sköldvik refinery, silage bales: where they stand and what they do. The models are in
-// src/assets/ (houses.js, landmarks.js, refinery.js, bales.js).
+// src/assets/buildings/ (house.js, cathedral.js, manor.js, kungsporten.js, refinery.js) and nature/bale.js.
 import * as THREE from 'three'
 import { BORGA, REF, RIVER_DEFS, LABELS, HAMLETS } from '../data.js'
 import { BOARD, rng, inPoly, lerp } from './geo.js'
 import { box, MAT, instanced, lotMesh } from './kit.js'
-import { windowMats, houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/houses.js'
-import { cathedral, manor, kungsportenStores } from '../assets/landmarks.js'
-import { tankGeo, tankMat, lidGeo, lidMat, TANK_WHITES, processUnits, pipeRack, flareStack, FLARE_H, flame as flameModel, chimney, CHIMNEY_H, pier as pierModel, refinerySign, signPosts } from '../assets/refinery.js'
-import { baleGeo, baleMat } from '../assets/bales.js'
-import { CROWN_R } from '../assets/trees.js'
+import { windowMats, houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/buildings/house.js'
+import { cathedral } from '../assets/buildings/cathedral.js'
+import { manor } from '../assets/buildings/manor.js'
+import { kungsportenStores } from '../assets/buildings/kungsporten.js'
+import { tankGeo, tankMat, lidGeo, lidMat, TANK_WHITES, processUnits, pipeRack, flareStack, FLARE_H, flame as flameModel, chimney, CHIMNEY_H, pier as pierModel, refinerySign, signPosts } from '../assets/buildings/refinery.js'
+import { baleGeo, baleMat } from '../assets/nature/bale.js'
+import { CROWN_R } from '../assets/nature/tree.js'
 import { SITES, TJ, ROAD_UP, KUNGS_LOT } from './land.js'
 import { CAR_SIZE } from './vehicles.js'
-import { carGeo } from '../assets/vehicles.js'
+import { carGeo } from '../assets/vehicles/car.js'
 import { buildTanker } from './tanker.js'
 
 export { windowMats }
 
 // Buildings collected as plain records, then drawn as a few instanced meshes
 const FILLER = .7
+// every building is reached by road: the edge of its footprint at most ROAD_REACH from a road's edge (a drive's length)
+export const ROAD_REACH = 12
+// (a spot tried further than PULL from every road is given up, not pulled in: Builder.roadside)
+const PULL = 60
 export class Builder {
   // trees: the board's trees ({ x, z, s }), planted before the buildings: no building stands where one grows
   constructor(L, trees = []) {
@@ -52,11 +58,39 @@ export class Builder {
     return !this.treeOn(x, z, w, d, a)
   }
   // (and none on the map's hills: L.onHill, nor where a tree grows: treeOn)
-  // returns null (and builds nothing) where the house would stand in the water. The filler houses, blocks and barns are
+  // is a road near enough to drive up to it? (land.js roadD: the distance off the nearest road's edge, at its middle)
+  nearRoad(x, z, w, d) { return this.L.roadD(x, z) - Math.hypot(w, d) / 2 <= ROAD_REACH }
+  // a spot to try for a building of radius rad: (x, z) if a road is near enough, else the same side of the nearest road
+  // within reach of it (so the towns and farms still fill out, along their roads). u in [0, 1) picks how far back
+  // (the roads' middles sampled every 2 units into 20-unit cells; none within PULL of it: (x, z), which add turns down)
+  roadside(x, z, rad, u) {
+    if (this.L.roadD(x, z) - rad <= ROAD_REACH * .8) return [x, z]
+    if (!this.cells) {
+      this.cells = new Map()
+      for (const r of this.L.roads) for (let i = 1; i < r.line.length; i++) {
+        const a = r.line[i - 1], b = r.line[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2))
+        for (let k = 0; k < n; k++) {
+          const p = [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n), r.w / 2], key = `${Math.floor(p[0] / 20)},${Math.floor(p[1] / 20)}`
+          if (!this.cells.has(key)) this.cells.set(key, [])
+          this.cells.get(key).push(p)
+        }
+      }
+    }
+    let best = null
+    const ci = Math.floor(x / 20), cj = Math.floor(z / 20), reach = Math.ceil(PULL / 20)
+    for (let i = ci - reach; i <= ci + reach; i++) for (let j = cj - reach; j <= cj + reach; j++) {
+      for (const p of this.cells.get(`${i},${j}`) ?? []) { const d = Math.hypot(p[0] - x, p[1] - z), e = d - p[2]; if (!best || e < best.e) best = { e, p, d } }
+    }
+    if (!best || best.e > PULL || best.d < 1e-6) return [x, z]
+    const k = (best.p[2] + rad + 1.5 + u * (ROAD_REACH * .8 - 1.5)) / best.d
+    return [best.p[0] + (x - best.p[0]) * k, best.p[1] + (z - best.p[1]) * k]
+  }
+  // returns null (and builds nothing) where the house would stand in the water, or out of reach of the roads
+  // (nearRoad). The filler houses, blocks and barns are
   // built at FILLER of the size asked for (footprint, height and roof), on the spot asked for
   add(b) {
     b.w *= FILLER; b.d *= FILLER; b.h *= FILLER; if (b.rh !== undefined) b.rh *= FILLER
-    if (!this.dry(b.x, b.z, b.w, b.d, b.a)) return null
+    if (!this.dry(b.x, b.z, b.w, b.d, b.a) || !this.nearRoad(b.x, b.z, b.w, b.d)) return null
     const g = this.L.height(b.x, b.z)
     b.y = g
     this.list.push(b)
@@ -87,7 +121,7 @@ export class Builder {
   }
 }
 
-// the cathedral and the manor (landmarks.js), set on the ground at their sites
+// the cathedral and the manor (assets/buildings), set on the ground at their sites
 function placeCathedral(L) {
   const [x, z] = SITES.cathedral, g = cathedral()
   g.position.set(x, L.height(x, z), z)
@@ -101,10 +135,10 @@ function placeManor(L) {
   return m
 }
 
-// Kungsporten: big-box stores (landmarks.js) and a car park facing the E18, with a pylon sign for the motorway
+// Kungsporten: big-box stores (assets/buildings/kungsporten.js) and a car park facing the E18, with a pylon sign for the motorway
 function kungsporten(L) {
   const [x, z] = SITES.kungsporten, r = rng(31)
-  // the stores along the back (landmarks.js), Motonet's tyres standing on the car park
+  // the stores along the back (assets/buildings/kungsporten.js), Motonet's tyres standing on the car park
   const g = kungsportenStores({ ground: ROAD_UP })
   // the car park, ploughed in winter, with cars in two rows of bays sized for the road cars (carGeo, 4.2 by 1.9, at
   // full size): a back row by the stores and a front row by the road, an aisle between them where r14 comes in
@@ -146,7 +180,7 @@ function refinery(L, scene, emit) {
   }
   scene.add(instanced(tankGeo(), tankMat(), tanks))
   scene.add(instanced(lidGeo(), lidMat(), tops))
-  // process units: distillation columns, cracker, pipe racks (refinery.js)
+  // process units: distillation columns, cracker, pipe racks (assets/buildings/refinery.js)
   const y0 = L.height(300, 508)
   const pm = processUnits()
   pm.position.set(300, y0, 508)
@@ -241,8 +275,8 @@ export function buildTowns(L, scene, emit, trees = []) {
   }
   // modern Borgå: houses, apartment blocks, shops
   const bx = BORGA.map(p => p[0]), bz = BORGA.map(p => p[1])
-  for (let i = 0; i < 2400 && B.list.length < 380; i++) {
-    const x = r.range(Math.min(...bx), Math.max(...bx)), z = r.range(Math.min(...bz), Math.max(...bz))
+  for (let i = 0; i < 6000 && B.list.length < 380; i++) {
+    const [x, z] = B.roadside(r.range(Math.min(...bx), Math.max(...bx)), r.range(Math.min(...bz), Math.max(...bz)), 5, r())
     if (!inPoly(x, z, BORGA) || !okLand(x, z)) continue
     const centre = Math.hypot(x - 650, z - 125) < 45 || Math.hypot(x - 562, z - 122) < 32
     if (centre && r() < .6) {
@@ -265,8 +299,8 @@ export function buildTowns(L, scene, emit, trees = []) {
   const villages = LABELS.filter(l => l[3] === 'v')
   for (const [, vx, vy] of villages) {
     let n = 0
-    for (let i = 0; i < 60 && n < 7; i++) {
-      const x = vx + r.range(-34, 34), z = vy + 14 + r.range(-24, 24)
+    for (let i = 0; i < 150 && n < 7; i++) {
+      const [x, z] = B.roadside(vx + r.range(-34, 34), vy + 14 + r.range(-24, 24), 6, r())
       if (!okLand(x, z, 1) || L.inField(x, z, 3) || L.builtUp(x, z)) continue
       const barn = r() < .3, w = barn ? r.range(12, 16) : r.range(8, 11), d = barn ? r.range(7, 9) : r.range(5.5, 7)
       if (!B.free(x, z, Math.hypot(w, d) / 2 + 2)) continue
@@ -280,7 +314,7 @@ export function buildTowns(L, scene, emit, trees = []) {
   for (const [hx, hz] of HAMLETS) {
     let n = 0
     for (let i = 0; i < 50 && n < 3; i++) {
-      const x = hx + r.range(-16, 16), z = hz + r.range(-14, 14)
+      const [x, z] = B.roadside(hx + r.range(-16, 16), hz + r.range(-14, 14), 6, r())
       if (!okLand(x, z, 1) || L.inField(x, z, 3) || L.builtUp(x, z)) continue
       const barn = n > 0 && r() < .6, w = barn ? r.range(12, 15) : r.range(8, 10), d = barn ? r.range(7, 8.5) : r.range(5.5, 6.5)
       if (!B.free(x, z, Math.hypot(w, d) / 2 + 2)) continue
@@ -290,8 +324,8 @@ export function buildTowns(L, scene, emit, trees = []) {
     }
   }
   // lonely farms in the countryside
-  for (let i = 0; i < 1300 && B.list.length < 600; i++) {
-    const x = r.range(BOARD.x0 + 10, BOARD.x1 - 10), z = r.range(BOARD.z0 + 10, BOARD.z1 - 10)
+  for (let i = 0; i < 4000 && B.list.length < 600; i++) {
+    const [x, z] = B.roadside(r.range(BOARD.x0 + 10, BOARD.x1 - 10), r.range(BOARD.z0 + 10, BOARD.z1 - 10), 5, r())
     if (!okLand(x, z, 2) || L.builtUp(x, z) || L.inField(x, z, 2) || !(L.inField(x, z, 16))) continue
     if (!B.free(x, z, 14)) continue
     const a = r() * 3

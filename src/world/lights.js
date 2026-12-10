@@ -6,18 +6,19 @@ import * as THREE from 'three'
 import { part, merge, box, mesh } from './kit.js'
 import { clamp } from './geo.js'
 import { BOX } from './traffic.js'
+import { CYCLE, phaseState, newSignal, stepSignal } from './signal.js'
 
-const GREEN = [15, 12], AMBER = 3, ALLRED = 1.5
-const CYCLE = GREEN[0] + GREEN[1] + 2 * (AMBER + ALLRED)
 // the stop line: where the cars stop (traffic.js BOX: where a route comes into the junction; a waiting car's front is
 // .8 short of it), each light's stop; the posts stand POST_AHEAD further in, a little ahead of a waiting car's front, so
 // it plainly waits before its light
 const POST_AHEAD = 2.8
+// lights on the same through road closer than this share a cycle
+const SYNC_R = 90
 const LAMP = [0xff3b2f, 0xffb21e, 0x3fdc5a] // red, amber, green, top to bottom
 
 export function buildLights(L, root) {
   const G = L.net.graph, list = []
-  if (!G) return { list, update() {}, at: () => null, state: () => 'g', onPath: () => [] }
+  if (!G) return { list, update() {}, at: () => null, state: () => 'g', stop: () => false, onPath: () => [] }
   const width = id => L.roads.find(r => r.id === id)?.w ?? 5
   // the point at s along graph road R, and its direction there (towards rising s)
   const atS = (R, s) => {
@@ -35,7 +36,7 @@ export function buildLights(L, root) {
     const node = G.nodes.find(n => !n.ring && n.m.some(m => m.id === thru) && n.m.some(m => m.id === other))
     if (!node) continue
     const stop = node.m.some(m => G.roads[m.id]?.kind === 'e18') ? BOX.e18 : BOX.road
-    const light = { node, x: node.p[0], z: node.p[1], thru, stop, off: (k++ * 7.3) % CYCLE, mats: [mats(), mats()] }
+    const light = { node, x: node.p[0], z: node.p[1], thru, stop, sig: newSignal((k++ * 7.3) % CYCLE), mats: [mats(), mats()] }
     list.push(light)
     // every way in: along each member road towards the node (both ways along a road that runs through it)
     for (const m of node.m) {
@@ -61,21 +62,24 @@ export function buildLights(L, root) {
     }
   }
   for (const { g, geo } of housing) { const m = mesh(geo); g.add(m) }
-  // the state of a phase at time t: 'g', 'y' or 'r'
-  const state = (light, ph, t) => {
-    const tau = ((t + light.off) % CYCLE + CYCLE) % CYCLE, t0 = ph ? GREEN[0] + AMBER + ALLRED : 0
-    const u = tau - t0
-    return u >= 0 && u < GREEN[ph] ? 'g' : u >= GREEN[ph] && u < GREEN[ph] + AMBER ? 'y' : 'r'
+  // lights close together on the same through road (in Borgå, the three on r0 where r9, r7 and r3 meet it) run as one, on
+  // one clock: the through road green at all of them at once, so a queue let go at one isn't stopped at the next, and the
+  // all-red waits for every box in the group to clear
+  const sigs = []
+  for (const light of list) {
+    const near = list.find(o => o !== light && o.sig !== light.sig && o.thru === light.thru && sigs.includes(o.sig) && Math.hypot(o.x - light.x, o.z - light.z) < SYNC_R)
+    if (near) { light.sig = near.sig; near.group.push(light); light.group = near.group } else { sigs.push(light.sig); light.group = [light] }
   }
-  let now = 0
+  // the state of a phase now: 'g', 'y' or 'r' (signal.js)
+  const state = (light, ph) => phaseState(light.sig.tau, ph)
   const byNode = new Map(list.map(l => [l.node, l]))
   return {
     list,
     // (by the node itself, or one at the same spot: the traffic graph is built again when the roads change)
     at: node => node ? byNode.get(node) ?? list.find(l => Math.hypot(l.x - node.p[0], l.z - node.p[1]) < .5) ?? null : null,
-    state: (light, ph) => state(light, ph, now),
+    state: (light, ph) => state(light, ph),
     // must something d short of its stop line stop there? On red, and on amber if it is far enough off to stop
-    stop(light, ph, d) { const s = state(light, ph, now); return s === 'r' || (s === 'y' && d > 7) },
+    stop(light, ph, d) { const s = state(light, ph); return s === 'r' || (s === 'y' && d > 7) },
     // the lights a route (infra.js: a Path with ids, the road at each point) passes, each { light, s, phase(dir) }:
     // where it is closest to the junction's middle, and which phase it comes in on, driven either way. Cached on the path
     onPath(P) {
@@ -93,10 +97,11 @@ export function buildLights(L, root) {
       }
       return (P.lightsOn = out)
     },
-    update(t) {
-      now = t
+    // on by dt; busy(light): is anyone in its junction box (the all-red waits for it to clear: signal.js)
+    update(dt, busy) {
+      for (const light of list) if (light.group[0] === light) stepSignal(light.sig, dt, !!busy && light.group.some(busy))
       for (const light of list) for (const ph of [0, 1]) {
-        const s = state(light, ph, t)
+        const s = state(light, ph)
         light.mats[ph].forEach((m, i) => { m.emissiveIntensity = (i === 0 && s === 'r') || (i === 1 && s === 'y') || (i === 2 && s === 'g') ? 2.4 : 0 })
       }
     },

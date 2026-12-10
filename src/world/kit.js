@@ -1,5 +1,6 @@
 // Small modelling kit: merge coloured primitives into one geometry, shared materials, sign textures.
 import * as THREE from 'three'
+import { PARK } from './beam.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3()
@@ -15,9 +16,36 @@ export function part(geo, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, 
   const n = g.attributes.position.count, col = new Float32Array(n * 3)
   for (let i = 0; i < n; i++) { col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  if (globalThis.__ASSET_TRACE) g.userData.src = callSite()
   return g
 }
-export const merge = parts => mergeGeometries(parts.flat().filter(Boolean), false)
+export function merge(parts) {
+  const list = parts.flat().filter(Boolean), out = mergeGeometries(list, false)
+  if (globalThis.__ASSET_TRACE && out) out.userData.parts = traceParts(list)
+  return out
+}
+// The asset editor (editor.html, src/editor/) sets globalThis.__ASSET_TRACE before the models load: then each part
+// remembers where in the source it was made (src: 'src/…/file.js:line:col', from the stack: the first caller outside
+// this file), and a merged geometry which vertices came from which part (userData.parts: [{ start, count, src }], parts
+// merged before keep theirs). The game never sets it
+function callSite() {
+  for (const l of (new Error().stack ?? '').split('\n').slice(1)) {
+    const m = /(\/src\/[^?:)\s]+\.js)(?:\?[^:)\s]*)?:(\d+):(\d+)/.exec(l)
+    if (m && !m[1].endsWith('/world/kit.js')) return `${m[1].slice(1)}:${m[2]}:${m[3]}`
+  }
+  return null
+}
+function traceParts(list) {
+  const out = []
+  let start = 0
+  for (const g of list) {
+    const n = g.attributes.position.count
+    if (g.userData.parts) for (const p of g.userData.parts) out.push({ ...p, start: start + p.start })
+    else out.push({ start, count: n, src: g.userData.src ?? null })
+    start += n
+  }
+  return out
+}
 
 // primitives with their base on y = 0 unless noted
 export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0)
@@ -50,10 +78,15 @@ export const MAT = {
   vcShiny: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .25 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x9fd3ea, roughness: .08, metalness: .6, emissive: 0xffd99a, emissiveIntensity: 0 }),
   lamp: new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),
+  // a modern vehicle's white headlamps (MAT.lamp, warm, is also an old car's: see beam.js TONE)
+  ledLamp: new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xeef4ff, emissiveIntensity: 0, roughness: .4 }),
+  // the two lamps dimmed to parking lights (see beam.js PARK)
+  lampPark: new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),
+  ledLampPark: new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xeef4ff, emissiveIntensity: 0, roughness: .4 }),
   red: new THREE.MeshStandardMaterial({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: .4 }),
 }
 // emissive materials that follow the night: [material, day intensity, night intensity]
-export const NIGHT_MATS = [[MAT.glass, 0, .55], [MAT.lamp, .05, 2.2], [MAT.red, .4, 2.4]]
+export const NIGHT_MATS = [[MAT.glass, 0, .55], [MAT.lamp, .05, 2.2], [MAT.ledLamp, .05, 2.2], [MAT.lampPark, .05, 2.2 * PARK.glass], [MAT.ledLampPark, .05, 2.2 * PARK.glass], [MAT.red, .4, 2.4]]
 
 export function mesh(geo, mat = MAT.vc, { shadow = true, receive = true } = {}) {
   const m = new THREE.Mesh(geo, mat)

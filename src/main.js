@@ -1,3 +1,5 @@
+import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
+import { TIME_MODES, nextMode, SEASONS, nextSeason } from './world/daytime.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
@@ -7,7 +9,7 @@ import '@fontsource/rubik/latin-500-italic.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, GEM_PROJECTS, POLITICIANS, AI_WAIT, fresh, tick, click, buy, project, gemProject, aiStep, bribe, party, dinner, bonus,
+  BUILD, PROJECTS, GEM_PROJECTS, POLITICIANS, AI_WAIT, fresh, restore, tick, click, buy, project, gemProject, aiStep, bribe, party, dinner, bonus,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
@@ -16,41 +18,70 @@ import {
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
   sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
 } from './game.js'
+import { ICONS } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
-import { sfx, ambient, setSound, setVolume, bedLevels } from './sound.js'
+import { sfx, ambient, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 // developer mode: endless resources (devFill), saved apart from the real game, which it leaves alone. On with ?dev in the
-// URL on the dev server, or anywhere with the switch in Inställningar (prefs.dev: the page reloads into it or out of it)
+// URL (the Utvecklarläge switch in Inställningar adds or removes ?dev and reloads into the other save)
 const PREFS = 'tjusterby-3d-prefs'
-const DEV = (import.meta.env.DEV && new URLSearchParams(location.search).has('dev')) || (() => { try { return !!JSON.parse(localStorage.getItem(PREFS))?.dev } catch { return false } })()
+const NEW_MAP = new URLSearchParams(location.search).get('map') === 'ny'
+const DEV = new URLSearchParams(location.search).has('dev')
 const SAVE = DEV ? 'tjusterby-idle-v2-dev' : 'tjusterby-idle-v2'
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
-let S = Object.assign(newGame(), load() || {})
-const prefs = Object.assign({ autoFollow: true, night: false, winter: false, sound: true, theme: 'green', quality: 'auto', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
+let S = restore(newGame(), load())
+const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
+prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
+prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
+// day, night or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
+if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
+delete prefs.night
+// summer, winter or the seasons' cycle, likewise
+if (!SEASONS.includes(prefs.season)) prefs.season = prefs.winter ? 'winter' : 'cycle'
+delete prefs.winter
+delete prefs.dev
+delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
-// the panel can be hidden to the left (the arrow by the title) and brought back from the screen's left edge (#showp)
+// the panel is hidden with the arrow by its title (#hidep) and brought back from the screen's left edge (#showp). The edge
+// works both ways: with the panel out, hovering it lights the edge (no tab: the arrow by the title is the panel's own button)
+// and a click there hides the panel too. (Then the edge is left out of the tab order: #hidep does the same for the keyboard.)
 const setPanel = (shown, focus) => {
   prefs.panel = shown
   $('.game').classList.toggle('nopanel', !shown)
   $('#hidep').setAttribute('aria-expanded', String(shown))
-  $('#showp').hidden = shown
+  const edge = $('#showp'), label = shown ? 'Göm panelen' : 'Visa panelen'
+  edge.classList.toggle('open', shown)
+  edge.setAttribute('aria-label', label); edge.title = label
+  edge.setAttribute('aria-expanded', String(shown))
+  edge.tabIndex = shown ? -1 : 0
   if (focus) $(shown ? '#hidep' : '#showp').focus()
+  setMapCover(mapCover())
 }
+// the map fills the window and the panel floats over it: how many px of the map it covers, so the camera frames the rest
+// (world/view.js). Read from the layout, not the panel's sliding transform, so the camera eases along on its own.
+const PHONE = matchMedia('(max-width: 820px)')
+// (world.setCover once the map is up; `world` itself is declared further down)
+let setMapCover = () => {}
+function mapCover() {
+  const p = $('#panel')
+  if (PHONE.matches) return { bottom: Math.max(0, innerHeight - p.offsetTop) }
+  if (prefs.panel === false) return {}
+  // the panel's right edge, and the same gap again beyond it
+  return { left: p.offsetLeft * 2 + p.offsetWidth }
+}
+addEventListener('resize', () => setMapCover(mapCover(), true))
 $('#hidep').addEventListener('click', () => { setPanel(false, true); savePrefs() })
-$('#showp').addEventListener('click', () => { setPanel(true, true); savePrefs() })
+$('#showp').addEventListener('click', () => { const show = prefs.panel === false; setPanel(show, show); savePrefs() })
 setPanel(prefs.panel !== false)
-// graphics quality: 'auto' guesses from the screen; the world is built at the quality it has at load
-const AUTO_Q = matchMedia('(pointer: coarse)').matches || innerWidth < 820 ? 'low' : 'high'
-const qualityOf = q => q === 'low' || q === 'high' ? q : AUTO_Q
-const quality = qualityOf(prefs.quality)
-setSound(prefs.sound)
+// graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
+const quality = prefs.quality
 const setVols = () => setVolume({ master: prefs.vol.master / 100, sfx: prefs.vol.sfx / 100, amb: prefs.vol.amb / 100, radio: prefs.vol.radio / 100 })
 setVols()
 
@@ -216,44 +247,12 @@ const DINNER = [
   'Greta låtsas inte känna dig, men äter upp sin hummer.',
 ]
 const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', grav: 'Box Schakt har fått sin första grävmaskin. Den stora bygget kan börja.', dumper: 'Första dumpern rullar ut från Box, med IFK:s dekal på dörren.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
-const CLIP = 'M1.5 15V16.5A1.5 1.5 0 0 1-1.5 16.5V4A2 2 0 0 1 2.5 4V18.5A2.5 2.5 0 0 1-2.5 18.5V8'
-const ICONS = {
-  traktor: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.3)"><rect x="-6" y="-4" width="10" height="6" rx="1.5" fill="#c8312a"/><rect x="-1" y="-8" width="5" height="5" rx="1" fill="#8fd0e8" stroke="#c8312a" stroke-width="1.2"/><circle cx="2.5" cy="2.5" r="3.4" fill="#222"/><circle cx="2.5" cy="2.5" r="1.3" fill="#e4b45c"/><circle cx="-4" cy="3.2" r="2" fill="#222"/></g></svg>',
-  lastbil: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.5)"><rect x="-8" y="-3.5" width="11" height="6" rx="1" fill="#f4f1ea" stroke="#333" stroke-width=".5"/><rect x="-7" y="-1.5" width="9" height="2" fill="#e98b2a"/><rect x="3.5" y="-2.5" width="4.5" height="5" rx="1.2" fill="#c8312a"/><circle cx="-5" cy="3.2" r="1.5" fill="#222"/><circle cx="5" cy="3.2" r="1.5" fill="#222"/></g></svg>',
-  grav: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.25)"><rect x="-8" y="2" width="9" height="3" rx="1.5" fill="#2b2b2b"/><rect x="-7.5" y="-3" width="8" height="5" rx="1" fill="#f2b630"/><rect x="-3.5" y="-6.5" width="4" height="3.5" rx=".8" fill="#9fd3ea" stroke="#f2b630" stroke-width=".9"/><path d="M.5-1.5L5-6L8.5 0" fill="none" stroke="#f2b630" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 0h3l-1 3H7.5z" fill="#555"/></g></svg>',
-  dumper: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.3)"><path d="M-8-4h9l1 4h-10z" fill="#f2b630"/><rect x="2" y="-3.5" width="5" height="4" rx="1" fill="#f2b630"/><rect x="3.4" y="-2.6" width="2.6" height="1.8" rx=".4" fill="#9fd3ea"/><rect x="-8" y="0" width="15" height="1.6" fill="#555"/><circle cx="-5" cy="2.6" r="1.9" fill="#222"/><circle cx="4.5" cy="2.6" r="1.9" fill="#222"/><circle cx="-3.5" cy="-2" r="1.4" fill="#fff" stroke="#c8312a" stroke-width=".5"/></g></svg>',
-  buss: '<svg viewBox="-12 -12 24 24"><g transform="scale(1.4)"><rect x="-7.5" y="-4" width="15" height="7.5" rx="2" fill="#2f6fb3"/><rect x="-6" y="-2.5" width="12" height="3" rx="1" fill="#cfe9ff"/><circle cx="-4" cy="3.6" r="1.5" fill="#222"/><circle cx="4" cy="3.6" r="1.5" fill="#222"/></g></svg>',
-  dc: '<svg viewBox="-12 -12 24 24"><g fill="#4b5a66"><rect x="-9" y="-9" width="18" height="5.5" rx="1"/><rect x="-9" y="-2.7" width="18" height="5.5" rx="1"/><rect x="-9" y="3.6" width="18" height="5.5" rx="1"/></g><g fill="#3ee08f"><circle cx="6" cy="-6.2" r="1.1"/><circle cx="6" cy="0" r="1.1"/><circle cx="6" cy="6.3" r="1.1"/></g></svg>',
-  tag: '<svg viewBox="-12 -12 24 24"><rect x="-8" y="-9" width="16" height="15" rx="4" fill="#f4f4f2" stroke="#2b2b2b"/><rect x="-6" y="-6.5" width="12" height="5" rx="1" fill="#8fd0e8"/><rect x="-8" y="1" width="16" height="2" fill="#d63f2e"/><path d="M-5 6l-3 4M5 6l3 4" stroke="#2b2b2b" stroke-width="1.5"/></svg>',
-  flyg: '<svg viewBox="-12 -12 24 24"><path transform="scale(1.3)" d="M0-8C.9-8 1.3-6.8 1.3-5.5V-2L8 2V3.6L1.3 1.6V5.2L3.4 6.8V8L0 7.1-3.4 8V6.8L-1.3 5.2V1.6L-8 3.6V2L-1.3-2V-5.5C-1.3-6.8-.9-8 0-8Z" fill="#3a8fd0"/></svg>',
-  gem: `<svg viewBox="-12 -12 24 24"><path transform="rotate(35) translate(0 -11.3)" d="${CLIP}" fill="none" stroke="#7d8a96" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-  fork: '<svg viewBox="-12 -12 24 24"><path d="M0 10V-9" stroke="#6b4a2a" stroke-width="2" stroke-linecap="round"/><path d="M-1-8H8l2.5 2.5L8-3H-1z" fill="#3ec27a"/><path d="M1-1H-8l-2.5 2.5L-8 4H1z" fill="#8a96a2"/></svg>',
-}
-const BALE_SVG = $('#bale').innerHTML
-const CLIP_SVG = `<svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".45" stop-color="#9aa6b1"/><stop offset=".7" stop-color="#e3e9ee"/><stop offset="1" stop-color="#6d7882"/></linearGradient></defs>
-  <ellipse cx="60" cy="90" rx="44" ry="7" fill="rgba(0,0,0,.25)"/>
-  <path transform="translate(60 48) rotate(-62) scale(4.1) translate(0 -11.3)" d="${CLIP}" fill="none" stroke="url(#steel)" stroke-width="1.15" stroke-linecap="round"/></svg>`
 const NAMES = { traktor: 'Traktor', lastbil: 'Lastbil', grav: 'Grävmaskin', dumper: 'Dumper', buss: 'Buss', tag: 'Tåg', dc: 'Datacenter', flyg: 'Flygplan', sopbil: 'Sopbil' }
 
 // ---------- news ----------
-let newsAction = null
-const showNews = () => {
-  $('#news').innerHTML = (S.news || []).map((n, i) => `<li>${n}${i === 0 && newsAction ? ` <button class="nbtn" type="button" id="newsgo">${newsAction.label}</button>` : ''}</li>`).join('')
-}
-// the box stays tucked away until it is hovered (style.css); a dot on its tab says something new has come in
-const newsSeen = () => { $('#ndot').hidden = true }
-const news = (t, action = null) => {
-  newsAction = action; S.news = [t, ...(S.news || [])].slice(0, 4); showNews()
-  if (!$('#newsbox').matches(':hover, :focus-within, .open')) $('#ndot').hidden = false
-}
-$('#news').addEventListener('click', e => { if (e.target.id === 'newsgo' && newsAction) newsAction.fn() })
-$('#newsbox').addEventListener('pointerenter', newsSeen)
-$('#newsbox').addEventListener('focusin', newsSeen)
-// touch has no hover: a tap on the tab opens or closes it
-$('#newstab').addEventListener('click', () => {
-  const open = $('#newsbox').classList.toggle('open')
-  $('#newstab').setAttribute('aria-expanded', String(open)); newsSeen()
-})
+// what has just happened, newest first. It is not shown on screen (the ticker is gone, #106; Borgåbladet is read from its
+// button): Radio Gupi reads the newest line as its news bulletin while a vehicle is followed (radioStep)
+const news = t => { S.news = [t, ...(S.news || [])].slice(0, 4) }
 
 // ---------- panel ----------
 // a project's effect on the villagers' anger before the election, on the council's mood after it
@@ -295,9 +294,6 @@ function structure() {
   sig = s
   document.body.classList.toggle('gem', S.gemOn)
   $('#title').textContent = (S.gemOn ? aiName(S) : 'Tjusterby Tycoon') + (DEV ? ' · DEV' : '')
-  $('#bale').innerHTML = (S.gemOn ? CLIP_SVG : BALE_SVG.replace(/<span class="pops"[^]*$/, '')) + '<span class="pops" id="pops" aria-hidden="true"></span>'
-  $('#bale').setAttribute('aria-label', S.gemOn ? 'Böj ett gem' : 'Sälj en höbal')
-  $('#clickl').textContent = S.gemOn ? 'Böj ett gem' : 'Klicka på balen'
 
   // the fork
   $('#forksec').hidden = !forks.length
@@ -387,7 +383,9 @@ function structure() {
 
   // goal
   const steps = goalSteps()
-  $('#goal').innerHTML = `<span class="gl">${S.gemOn ? 'Mål: gem' : 'Mål: flygplatsen'}</span><span class="steps">` + steps.map(([k, on], i) =>
+  // only the round indicators: no label and no "next step" hint (#107); the name is for screen readers
+  $('#goal').setAttribute('aria-label', S.gemOn ? 'Vägen till gem' : 'Vägen till flygplatsen')
+  $('#goal').innerHTML = `<span class="steps">` + steps.map(([k, on], i) =>
     `${i ? '<i class="ln"></i>' : ''}<span class="gs${on ? ' on' : ''}${i === steps.length - 1 ? ' end' : ''}${k === 'fork' ? ' q' : ''}"${k === 'fork' ? ' title="Vägskäl: Östbanan eller Googol"' : ''}>${ICONS[k]}</span>`).join('') + '</span>'
 }
 // GEM-Ω's conversation: your last answer, its reply, and the next question with your choices
@@ -399,45 +397,11 @@ function talkBox() {
   el.innerHTML = (last ? `<p class="you">${last[0]}</p><p class="ai">${last[1]}</p>` : '')
     + (n < TALK.length ? `<p class="ai">${TALK[n].q()}</p><div class="ans">${TALK[n].a.map(([t], k) => `<button type="button" data-a="${k}">${t}</button>`).join('')}</div>` : '')
 }
-// "Nästa steg": what to do to get on towards the airport (before the fork, and on Östbanan; Googol has its own pace)
-const ST = n => n === 1 ? 'ett tåg' : `${n} tåg`
-// the excavators and dump trucks a project still lacks, as words ('' when it has them all)
-const machines = p => {
-  const g = digShort(S, p), d = haulShort(S, p)
-  const a = [g ? (g === 1 ? 'en grävmaskin' : `${g} grävmaskiner`) + (S.own.grav ? ' till' : '') : '', d ? (d === 1 ? 'en dumper' : `${d} dumprar`) + (S.own.dumper ? ' till' : '') : '']
-  return a.filter(Boolean).join(' och ')
-}
-const RAIL_STEPS = [['p_pendel', 3], ['p_station', 6], ['p_godstag', 10], ['p_dubbel', 14], ['p_snabb', 20]]
-function nextStep() {
-  if (S.won || S.lost || S.jailed || S.gemOn) return null
-  if (dumpState(S) === 'tired') return 'Dumperförarna har lagt av: köp <b>Biltema i Kungsporten</b>, så får de sin kaffepaus.'
-  if (S.route === 'googol') return null
-  const P = id => PROJECTS.find(p => p.id === id), shown = id => visibleProjects(S).some(p => p.id === id)
-  if (!S.route) {
-    if (!S.done.p_lastbil) return shown('p_lastbil') ? 'Köp projektet <b>Åkeri i Kullo</b> för att få lastbilar.' : `Sälj hö för ${eur(Math.max(0, 90 - S.earned))} till, så kan du öppna ett åkeri.`
-    if (!S.done.p_buss) return shown('p_buss') ? 'Köp <b>Busstillstånd</b> (kräver inflytande: ge ett kuvert).' : `Köp ${S.own.lastbil ? 'en lastbil till' : 'två lastbilar'}, så söker du busstillstånd.`
-    if (S.own.buss < 2) return `Köp ${S.own.buss ? 'en buss till' : 'två bussar'}, så kommer du till vägskälet.`
-    if (machines(P('p_ostbanan'))) return `Köp ${machines(P('p_ostbanan'))}, så kan Östbanan byggas. Googol gräver själv.`
-    return 'Välj väg i <b>Vägskäl</b>: Östbanan mot flygplatsen, eller Googol.'
-  }
-  for (const [id, n] of RAIL_STEPS) {
-    if (S.done[id]) continue
-    if (shown(id)) return machines(P(id)) ? `Köp ${machines(P(id))}, så kan du bygga <b>${P(id).n}</b>.` : `Köp projektet <b>${P(id).n}</b>.`
-    return `Köp ${ST(n - S.own.tag)} till, så kan du köpa <b>${P(id).n}</b>.`
-  }
-  const air = PROJECTS.find(p => (p.air || p.win) && !S.done[p.id])
-  if (air && machines(air)) return `Köp ${machines(air)}, så kan du bygga <b>${air.n}</b>.`
-  return air ? `Bygg vidare på flygplatsen: <b>${air.n}</b>.` : null
-}
 function update() {
   structure()
-  const ns = nextStep()
-  $('#nextstep').hidden = !ns
-  if (ns && $('#nextstep').innerHTML !== `Nästa steg: ${ns}`) $('#nextstep').innerHTML = `Nästa steg: ${ns}`
   if (S.gemOn) {
     $('#money').textContent = gem(S.gem)
     $('#rate').textContent = `${num(gemRate(S))} gem per sekund`
-    $('#clickv').textContent = `+${gem(clickValue(S))} per klick`
     $('#inflp').hidden = true; $('#angp').hidden = true; $('#gemp').hidden = false
     $('#moodp').hidden = !councilOn(S); faces()
     $('#mood').textContent = S.done.g_by ? '0 ledamöter kvar' : 'tillfrågas inte'
@@ -490,7 +454,6 @@ function update() {
   const r = rate(S)
   $('#money').textContent = eurFloor(S.money)
   $('#rate').textContent = `${eur(r)} per sekund`
-  $('#clickv').textContent = `+${eur(clickValue(S))} per klick`
   const council = councilOn(S)
   $('#gemp').hidden = true; $('#angp').hidden = council; $('#moodp').hidden = !council
   $('#inflp').hidden = !(S.kuvert > 0 || visibleProjects(S).some(p => p.i) || S.route === 'googol')
@@ -606,7 +569,7 @@ let world = null, booted = false, airState = S.won ? 'done' : null, endState = S
 let lovisaSeen = false, onMain = true
 // were the Lovisaborna rioting at the last tick
 let riotWas = false
-const worldState = () => ({
+const worldState = () => withDebug({
   traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, lax: stromOn(S) && S.lax >= 1, damm: !!S.done.p_damm, benkku: S.done.p_benkku ? (S.benkkuDown ? 'down' : 'up') : null, gupi: S.done.p_gupi ? (S.gupiLate > 0 ? 'hut' : 'mast') : null, haxPaved: !!S.done.p_haxvag, grus: !!S.gravel.job?.from?.includes('väglag'), kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState, done: Object.keys(S.done).filter(k => S.done[k]),
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
@@ -617,6 +580,8 @@ const worldState = () => ({
   gem: S.gemOn ? S.stage : null, end: endState,
   ville: S.villeT > 0 ? S.villeT : null, villeTrip: VILLE_TRIP,
 })
+// (debug mode: every vehicle the map holds, src/debug.js debugFleet; only what is drawn, not the game)
+function withDebug(G) { return debugOn(DEV, prefs) ? debugFleet(G) : G }
 const drawWorld = () => { if (world) world.sync(worldState()) }
 
 // income one vehicle brings home per trip, shown as a pop when it arrives (throttled per kind)
@@ -692,15 +657,17 @@ let newsIn = 0, newsRead = null
 let followObj = null, followKind = null, cruiseMusic = 0, onAir = false
 // only a Jokerit dump truck has a bad radio
 const jokRadio = () => followKind === 'dumper' && !!followObj?.userData.jokerit
-const FOLLOW_NAME = { traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', sopbil: 'sopbilen', cruise: 'amerikanaren', ville: 'Villes taxi' }
+const FOLLOW_NAME = { bil: 'bilen', traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', sopbil: 'sopbilen', cruise: 'amerikanaren', ville: 'Villes taxi' }
 function followChip(kind, obj = null) {
   followObj = obj; followKind = kind
   $('#follow').hidden = !kind && cruiseMusic <= 0
-  if (kind) $('#followk').textContent = kind === 'dumper' ? (obj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper') : FOLLOW_NAME[kind] || ''
-  $('#followt').hidden = !kind
+  if (kind) $('#followk').textContent = kind === 'dumper' ? (obj?.userData.jokerit ? 'Jokerits dumper' : 'IFK:s dumper') : kind === 'korsning' ? `korsning ${obj?.userData.junction?.id ?? ''}` : FOLLOW_NAME[kind] || ''
+  $('#followt').hidden = !kind; $('#fstop').hidden = !kind
   // (no station before the mast is up: the vehicles play their cassettes, and the cruise's cars theirs)
   onAir = gupiOnAir(S); setStation(onAir)
-  radio(kind && (onAir || cruiseMusic <= 0) ? kind : cruiseMusic > 0 ? 'cruise' : null, jokRadio()); newsIn = 35
+  // (a junction followed in debug mode has no radio)
+  const rk = kind === 'korsning' ? null : kind
+  radio(rk && (onAir || cruiseMusic <= 0) ? rk : cruiseMusic > 0 ? 'cruise' : null, jokRadio()); newsIn = 35
 }
 radioListener(now => {
   const r = $('#radio')
@@ -737,6 +704,7 @@ function radioStep(dt) {
 // the chip's arrows: the next or previous type of vehicle (world.followCycle)
 $('#fprev').addEventListener('click', () => world?.followCycle(-1))
 $('#fnext').addEventListener('click', () => world?.followCycle(1))
+$('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
 
 async function boot() {
@@ -744,7 +712,8 @@ async function boot() {
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = S.roads || {}
   try {
-    const { createWorld } = await import('./world/index.js')
+    // ?map=ny: the realistic-scale map being built in src/world2/ (issue #89), in place of the board
+    const { createWorld } = NEW_MAP ? await import('./world2/index.js') : await import('./world/index.js')
     world = await createWorld($('#mapbox'), {
       tripText,
       tip,
@@ -773,9 +742,11 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
+    setDebug()
+    setMapCover = (c, now) => world.setCover(c, now)
   } catch (err) {
     console.error(err)
     // road changes the map can't be built with: back to the map's own roads, and try again
@@ -801,33 +772,21 @@ async function boot() {
   } catch { /* private mode */ }
   setTool()
   // the controls hint goes away once the player has used the map
-  const hint = $('.hint'), hide = () => hint.classList.add('gone')
-  $('#mapbox canvas').addEventListener('pointerdown', hide, { once: true })
-  setTimeout(hide, 25000)
+  const hint = $('.hint'), hide = () => hint.classList.add('gone'), cvs = $('#mapbox canvas')
+  cvs.addEventListener('pointerdown', hide, { once: true })
+  cvs.addEventListener('wheel', hide, { once: true, passive: true })
+  setTimeout(hide, 15000)
 }
 
 // ---------- actions ----------
-function pop(text) {
-  if (reduce) return
-  const el = document.createElement('span')
-  el.textContent = text
-  el.style.left = `${25 + Math.random() * 50}%`
-  $('#pops').appendChild(el)
-  el.addEventListener('animationend', () => el.remove())
-}
 function hay() {
+  if (S.lost || S.jailed) return
   const v = click(S)
   sfx(S.gemOn ? 'clip' : 'bale')
   if (S.clicks === 1) news('Första höbalen såld. Kullbert på granngården höjer på ögonbrynen.')
   update()
   return S.gemOn ? `+${gem(v)}` : `+${eur(v)}`
 }
-$('#bale').addEventListener('click', () => {
-  if (S.lost || S.jailed) return
-  pop(hay())
-  const b = $('#bale')
-  b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit')
-})
 let forkTimer = 0
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-b]'), p = e.target.closest('[data-p]'), g = e.target.closest('[data-g]')
@@ -855,7 +814,7 @@ document.addEventListener('click', e => {
       note(S.paper, 'proj', id); sfx(pr.gem ? 'gem' : 'project')
       // (Radio Gupi after Hammars has sunk: the builders forget the mast)
       if (id === 'p_gupi' && S.gupiLate > 0) note(S.paper, 'flags', 'gupiGlomd')
-      news(id === 'p_gupi' && S.gupiLate > 0 ? GUPI_FORGOT : MSG[id] ?? pr.n, id === 'p_lovisa' && world ? { label: 'Åk dit', fn: () => world.travel('lovisa') } : null); afterChange(); world?.project(id)
+      news(id === 'p_gupi' && S.gupiLate > 0 ? GUPI_FORGOT : MSG[id] ?? pr.n); afterChange(); world?.project(id)
       // the fork and GEM-1 get an extra edition
       if (pr.fork || pr.gem) setTimeout(() => extraEdition(s => s.proj.includes(id)), 6000)
       if (id === 'p_flyg') win()
@@ -1029,22 +988,37 @@ function afterChange() { update(); drawWorld(); save() }
 
 // ---------- map tools ----------
 function setTool() {
-  $('#vday').classList.toggle('night', prefs.night)
-  $('#vday').title = prefs.night ? 'Natt (klicka för dag)' : 'Dag (klicka för natt)'
-  $('#vday').setAttribute('aria-label', prefs.night ? 'Byt till dag' : 'Byt till natt')
-  $('#vwinter').classList.toggle('winter', prefs.winter)
-  $('#vwinter').title = prefs.winter ? 'Vinter (klicka för sommar)' : 'Sommar (klicka för vinter)'
-  $('#vwinter').setAttribute('aria-label', prefs.winter ? 'Byt till sommar' : 'Byt till vinter')
-  $('#vsound').classList.toggle('off', !prefs.sound)
-  $('#vsound').title = prefs.sound ? 'Ljud på (klicka för att stänga av)' : 'Ljud av (klicka för att slå på)'
-  $('#vsound').setAttribute('aria-label', prefs.sound ? 'Stäng av ljudet' : 'Slå på ljudet')
+  // the sun/moon button: day, night or the cycle (world/daytime.js), and what a click goes to next
+  $('#vday').classList.toggle('night', prefs.time === 'night')
+  $('#vday').classList.toggle('cycle', prefs.time === 'cycle')
+  $('#vday').setAttribute('aria-label', { day: 'Byt till natt', night: 'Låt dag och natt växla', cycle: 'Byt till dag' }[prefs.time])
+  // the leaf/snowflake button: summer, winter or the seasons' cycle
+  $('#vwinter').classList.toggle('winter', prefs.season === 'winter')
+  $('#vwinter').classList.toggle('cycle', prefs.season === 'cycle')
+  $('#vwinter').setAttribute('aria-label', { summer: 'Byt till vinter', winter: 'Låt årstiderna växla', cycle: 'Byt till sommar' }[prefs.season])
 }
-$('#vhome').addEventListener('click', () => world?.home())
 $('#travel').addEventListener('click', () => world?.travel('main'))
-$('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePrefs(); world?.setNight(prefs.night); setTool() })
-$('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
-$('#vsound').addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); setSound(prefs.sound); setTool() })
+$('#vday').addEventListener('click', () => { prefs.time = nextMode(prefs.time); savePrefs(); world?.setTime(prefs.time); setTool() })
+$('#vwinter').addEventListener('click', () => { prefs.season = nextSeason(prefs.season); savePrefs(); world?.setSeason(prefs.season); setTool() })
 setTool()
+
+// ---------- ledger: sticky compact bank & collapsible sections ----------
+const panelEl = $('#panel')
+panelEl.addEventListener('scroll', () => {
+  const y = panelEl.scrollTop
+  if (y > 90) panelEl.classList.add('scrolled')
+  else if (y < 24) panelEl.classList.remove('scrolled')
+}, { passive: true })
+for (const btn of panelEl.querySelectorAll('.sec .sech')) {
+  const sec = btn.closest('.sec'), id = sec.id
+  const setFold = on => { sec.classList.toggle('collapsed', on); btn.setAttribute('aria-expanded', String(!on)) }
+  if (id && prefs.folded[id]) setFold(true)
+  btn.addEventListener('click', () => {
+    const next = !sec.classList.contains('collapsed')
+    setFold(next)
+    if (id) { if (next) prefs.folded[id] = true; else delete prefs.folded[id]; savePrefs() }
+  })
+}
 
 // ---------- the road tools (Vägbygge) ----------
 // Build, rebuild and bulldoze roads on the board on show (world/roadtool.js, on the road network of world/roadgraph.js),
@@ -1092,6 +1066,85 @@ $('#rreset').addEventListener('click', () => {
   location.reload()
 })
 
+// ---------- debug mode ----------
+// Felsökningsläge (src/debug.js): only in developer mode, saved in prefs.debug. The collision boxes on the map and a
+// readout in the corner (#dbg), refreshed twice a second while it is on
+// (the readout folds away with its header's button, #dbgfold; prefs.debugFold keeps that)
+let dbgTimer = 0
+function setDebug() {
+  const on = debugOn(DEV, prefs), box = $('#dbg')
+  // (no bad ending while debugging: game.js S.noEnd; also set each tick)
+  S.noEnd = on
+  world?.setDebug?.(on)
+  // (the stress test: more vehicles than normal play's caps, caps.js; only in debug mode)
+  world?.setStress?.(on ? stressOf(prefs) : 1)
+  drawWorld()
+  box.hidden = !on
+  // (folded to start with on a phone, where it would cover most of the map)
+  foldDebug(prefs.debugFold ?? matchMedia('(max-width:820px)').matches)
+  clearInterval(dbgTimer)
+  if (!on) return
+  drawDebug(); dbgTimer = setInterval(drawDebug, 500)
+}
+function drawDebug() {
+  if (prefs.debugFold) return
+  const st = world?.debugStats?.(HELD)
+  $('#dbgtext').textContent = debugLines(st, st?.sel).join('\n')
+}
+function foldDebug(fold) {
+  prefs.debugFold = fold
+  $('#dbg').classList.toggle('fold', fold)
+  $('#dbgfold').setAttribute('aria-expanded', String(!fold))
+  $('#dbgfold').title = fold ? 'Visa felsökningen' : 'Dölj felsökningen'
+  $('#dbgfh').textContent = fold ? 'Visa' : 'Dölj'
+}
+$('#dbgfold').addEventListener('click', () => { foldDebug(!prefs.debugFold); savePrefs(); drawDebug() })
+// the traffic log (src/debuglog.js): saved as a JSON file with instructions for whoever reads it, and the game's state
+// (first asking the person what they saw: their own words go at the top of the file, details)
+const dbgDlg = $('#dbgdlg')
+// (two steps: what they saw, then the log itself to copy, or to download where the page may: an app's web view may not)
+let dbgLog = null
+const dbgStep = out => { $('#dbgform').hidden = out; $('#dbgout').hidden = !out; if (!out) { dbgLog = null; $('#dbgjson').value = ''; $('#dbgcopied').textContent = '' } }
+$('#dbgsave').addEventListener('click', () => {
+  if (!world?.debugLog) return
+  const sel = world.debugStats?.(HELD)?.sel
+  $('#dbgfollowed').textContent = sel ? `Du följer ${sel.name}${sel.id ? ` (${sel.id})` : ''}: det kommer med i loggen.` : ''
+  dbgStep(false)
+  dbgDlg.showModal()
+  $('#dbgdetails').focus()
+})
+for (const b of ['#dbgcancel', '#dbgcancelx', '#dbgdone']) $(b).addEventListener('click', () => dbgDlg.close())
+dbgDlg.addEventListener('close', () => dbgStep(false))
+$('#dbgform').addEventListener('submit', e => {
+  e.preventDefault()
+  const text = $('#dbgdetails').value.trim()
+  if (!text) return
+  const data = world?.debugLog?.({ game: { own: S.own, route: S.route ?? null, gem: S.gemOn ? S.stage : null, ang: Math.round(S.ang) } }, text)
+  if (!data) return
+  dbgLog = data
+  $('#dbgjson').value = JSON.stringify(data)
+  $('#dbgdetails').value = ''
+  dbgStep(true)
+  $('#dbgcopy').focus()
+})
+$('#dbgcopy').addEventListener('click', async () => {
+  const ta = $('#dbgjson'), say = t => { $('#dbgcopied').textContent = t }
+  try { await navigator.clipboard.writeText(ta.value); say('Kopierad. Klistra in den i chatten.'); return } catch { /* no clipboard here: select it instead */ }
+  ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length)
+  let ok = false
+  try { ok = document.execCommand('copy') } catch { ok = false }
+  say(ok ? 'Kopierad. Klistra in den i chatten.' : 'Kunde inte kopiera. Texten är markerad: håll fingret på den och välj Kopiera.')
+})
+$('#dbgdl').addEventListener('click', () => {
+  if (!dbgLog) return
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(dbgLog, null, 1)], { type: 'application/json' }))
+  a.download = `tjusterby-trafiklogg-${stamp}.json`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+})
+$('#dbgclear').addEventListener('click', () => { world?.debugLogClear?.(); drawDebug() })
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
 const THEMES = ['green', 'light', 'oled']
@@ -1104,10 +1157,9 @@ function setTheme(t) {
 setTheme(prefs.theme)
 const sheet = $('#settings')
 function qualityNote() {
-  const q = qualityOf(prefs.quality), name = { low: 'låg', high: 'hög' }
-  $('#qnote').textContent = (prefs.quality === 'auto' ? `Automatisk väljer ${name[AUTO_Q]} på den här skärmen. ` : '')
-    + (world && q !== quality ? 'Upplösning och skuggor är redan ändrade. Terräng, snöfall och stjärnor byts när kartan laddas om.' : '')
-  $('#reload').hidden = !world || q === quality
+  const changed = Boolean(world && prefs.quality !== quality)
+  $('#qnote').textContent = changed ? 'Upplösning och skuggor är redan ändrade. Terräng, snöfall och stjärnor byts när kartan laddas om.' : ''
+  $('#reload').hidden = !changed
 }
 function showVol(input) { input.nextElementSibling.value = `${input.value} %` }
 $('#vset').addEventListener('click', () => {
@@ -1115,6 +1167,9 @@ $('#vset').addEventListener('click', () => {
   sheet.querySelector(`input[name=quality][value="${prefs.quality}"]`).checked = true
   sheet.querySelector(`input[name=autofollow][value="${prefs.autoFollow ? 'on' : 'off'}"]`).checked = true
   sheet.querySelector(`input[name=dev][value="${DEV ? 'on' : 'off'}"]`).checked = true
+  $('#debugset').hidden = !DEV
+  sheet.querySelector(`input[name=debug][value="${prefs.debug ? 'on' : 'off'}"]`).checked = true
+  sheet.querySelector(`input[name=stress][value="${stressOf(prefs)}"]`).checked = true
   for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
   qualityNote(); disarm()
   sheet.showModal()
@@ -1123,10 +1178,19 @@ $('#vset').addEventListener('click', () => {
 sheet.addEventListener('change', e => {
   const { name, value } = e.target
   if (name === 'theme') setTheme(value)
-  if (name === 'quality') { prefs.quality = value; world?.setQuality(qualityOf(value)); qualityNote() }
+  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality); qualityNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
-  // developer mode: save this game and reload into the other one
-  if (name === 'dev') { prefs.dev = value === 'on'; savePrefs(); save(); location.reload(); return }
+  if (name === 'debug') { prefs.debug = value === 'on'; setDebug() }
+  if (name === 'stress') { prefs.debugStress = +value; setDebug() }
+  // developer mode: save this game and reload with or without ?dev in the URL
+  if (name === 'dev') {
+    save()
+    const p = new URLSearchParams(location.search)
+    if (value === 'on') p.set('dev', ''); else p.delete('dev')
+    const q = p.toString().replace(/(^|&)dev=(?=&|$)/, '$1dev')
+    location.replace(location.pathname + (q ? `?${q}` : '') + location.hash)
+    return
+  }
   savePrefs()
 })
 // volumes follow the slider as it moves, and are saved when it is let go (the change above)
@@ -1293,14 +1357,14 @@ function newEdition(extra) {
   if (S.won || S.lost || S.jailed) return
   const ed = publish(S, S.paper, extra)
   sfx('paper')
-  news(`Borgåbladet${extra ? ', extranummer' : ` nr ${ed.no}`}: ”${ed.head}”`, { label: 'Läs', fn: () => showPaper() })
+  news(`Borgåbladet${extra ? ', extranummer' : ` nr ${ed.no}`}: ”${ed.head}”`)
   paperDot(); save()
 }
 // an extra edition, unless a regular one has carried the story already
 function extraEdition(pending) { if (pending(S.paper.since)) newEdition(true) }
+// the paper's button on the map, once there is an edition to read (no dot for a new one: #106)
 function paperDot() {
   $('#vpaper').hidden = !S.paper.list.length
-  $('#pdot').hidden = S.paper.read >= S.paper.no
 }
 const MOODNUM = { nöjd: 80, avvaktande: 45, sur: 10 }
 // a Hammarsbo, from under the water: blue, round-mouthed, with bubbles
@@ -1311,7 +1375,6 @@ function paperHTML(ed, i, n) {
   return `<div class="paper bladet${ed.gem ? ` gem${ed.gem}` : ''}" role="dialog" aria-modal="true" aria-labelledby="ph">
     <div class="mast">${ed.gem === 2 ? 'GEMbladet' : 'Borgåbladet'}</div>
     ${ed.gem ? `<div class="mastsub">${ed.gem === 2 ? 'Tidigare Borgåbladet · Tryckt på gem' : `Redigeras tillfälligt av ${ed.ai || 'GEM-1'}`}</div>` : ''}
-    <div class="dl"><span>Nr ${ed.no}</span><span>Tjusterby-upplagan</span><span>2,50 €</span></div>
     ${ed.extra ? '<div class="kick">Extranummer</div>' : ''}
     <h2 id="ph">${ed.head}</h2>
     <p class="lead">${ed.text}</p>
@@ -1347,12 +1410,14 @@ setInterval(() => {
   // the soundscape follows the camera (world.hear); without the map there is only the wind
   const scape = booted ? world.hear(S.route === 'googol' && !S.lost ? S.own.dc : 0) : null
   ambient({
-    night: scape ? scape.night : +prefs.night, winter: scape ? scape.winter : +prefs.winter, scape,
+    night: scape ? scape.night : +(prefs.time === 'night'), winter: scape ? scape.winter : +(prefs.season === 'winter'), scape,
     trains: S.route === 'ostbanan' && S.own.tag > 0, gem: S.gemOn && !S.lost, gemK: S.gemOn && !S.lost ? gemPct(S) / 100 : 0,
   }, dt)
   radioStep(dt)
   if (S.lost || S.jailed) { update(); return }
   // the reporter publishes the moment suspicion hits 100, before it has a chance to sink again
+  // (debug mode: no bad ending, game.js S.noEnd)
+  S.noEnd = debugOn(DEV, prefs)
   const exposed = exposeDue(S)
   tick(S, dt)
   if (DEV) devFill(S)
@@ -1417,7 +1482,7 @@ setInterval(() => {
   if (kl.expired) { klagged(); afterChange() }
   if (rioting(S) !== riotWas) {
     riotWas = rioting(S)
-    if (riotWas) { note(S.paper, 'flags', 'kravall'); sfx('honk'); news('Kravaller i Lovisa! Lovisaborna samlas på torget med facklor, och Albert har setts vid stängslet till kärnkraftverket.', { label: 'Visa', fn: () => world?.lovisaRiot() }) }
+    if (riotWas) { note(S.paper, 'flags', 'kravall'); sfx('honk'); news('Kravaller i Lovisa! Lovisaborna samlas på torget med facklor, och Albert har setts vid stängslet till kärnkraftverket.') }
     else news('Det lugnar sig i Lovisa. Albert går hem, för den här gången.')
     afterChange()
   }
@@ -1463,8 +1528,8 @@ setInterval(() => {
     if (goldenIn <= 0) {
       goldenIn = 80 + Math.random() * 70
       if (!world.hasGolden) {
-        const p = world.spawnGolden()
-        news('En guldbal glänser någonstans på kartan! Hitta den innan den försvinner.', { label: 'Visa', fn: () => world.flyTo(p.x, p.z, 170, .9, 0) })
+        world.spawnGolden()
+        news('En guldbal glänser någonstans på kartan! Hitta den innan den försvinner.')
       }
     }
   }
@@ -1476,8 +1541,7 @@ document.addEventListener('visibilitychange', () => { last = performance.now() }
 // ---------- start ----------
 if (DEV) { devFill(S); document.title += ' · DEV' }
 update(); paperDot()
-if (S.news?.length) showNews()
-else news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
+if (!S.news?.length) news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
 if (S.won) showWin()
 if (S.lost) showLose()
 if (S.albert) showAlbert()

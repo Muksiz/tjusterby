@@ -8,11 +8,25 @@ import { derbyCanvas } from './badges.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
 import { BAY, DC_SPOTS, SITES, fromRunway, DEPOT_LOT, DEPOT_A, depotAt, SCHAKT_A, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
-import { planeGeo, carGeo } from '../assets/vehicles.js'
+import { planeGeo } from '../assets/vehicles/plane.js'
+import { carGeo } from '../assets/vehicles/car.js'
 
-import { ledMat2, dataCentre, runwayTexture, slab, glass, towerModel, snigelLogo, benkku, gupiMast, strom, rink, PITCH, pitch, swimHall, busStop } from '../assets/buildings.js'
-import { crane, excavator, loader } from '../assets/machines.js'
-import { person, envelope } from '../assets/people.js'
+import { ledMat2, dataCentre } from '../assets/buildings/dataCentre.js'
+import { runwayTexture } from '../assets/buildings/runway.js'
+import { slab, glass, towerModel } from '../assets/buildings/tower.js'
+import { snigelLogo } from '../assets/buildings/snigelLogo.js'
+import { benkku } from '../assets/buildings/benkku.js'
+import { gupiMast } from '../assets/buildings/gupiMast.js'
+import { strom } from '../assets/buildings/strom.js'
+import { rink } from '../assets/buildings/rink.js'
+import { PITCH, pitch } from '../assets/buildings/pitch.js'
+import { swimHall } from '../assets/buildings/swimHall.js'
+import { busStop } from '../assets/buildings/busStop.js'
+import { crane } from '../assets/machines/crane.js'
+import { excavator } from '../assets/machines/excavator.js'
+import { loader } from '../assets/machines/loader.js'
+import { person } from '../assets/people/person.js'
+import { envelope } from '../assets/people/envelope.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
 
@@ -712,7 +726,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   // E18 blockade: the villagers' tractors drive in from the fields and park across the E18 south-west of
   // Tjusterby (by the fields at Blinkon), more of them the angrier the village is. Traffic queues up behind them (vehicles.setGate).
   const block = new THREE.Group()
-  const e18 = L.roads.find(r => r.id === 'e18').line
+  const e18 = L.net.street('e18').line
   const bi = e18.reduce((b, p, i) => Math.hypot(p[0] - 270, p[1] - 319) < Math.hypot(e18[b][0] - 270, e18[b][1] - 319) ? i : b, 0)
   const [bx, bz] = e18[bi]
   const ad = [e18[bi + 3][0] - e18[bi - 3][0], e18[bi + 3][1] - e18[bi - 3][1]], al = Math.hypot(...ad)

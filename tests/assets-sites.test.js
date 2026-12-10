@@ -1,11 +1,24 @@
-// The building, machine and people models (src/assets/buildings.js, machines.js, people.js): each builds on its own,
+// The building, machine and people models (src/assets/buildings/, machines/, people/): each builds on its own,
 // at the origin, standing on the ground.
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
-import { dataCentre, runwayTexture, slab, towerModel, snigelLogo, benkku, gupiMast, strom, rink, PITCH, pitch, swimHall, busStop } from '../src/assets/buildings.js'
-import { crane, excavator, loader } from '../src/assets/machines.js'
-import { person, envelope, skin } from '../src/assets/people.js'
+import { dataCentre } from '../src/assets/buildings/dataCentre.js'
+import { runwayTexture } from '../src/assets/buildings/runway.js'
+import { slab, towerModel } from '../src/assets/buildings/tower.js'
+import { snigelLogo } from '../src/assets/buildings/snigelLogo.js'
+import { benkku } from '../src/assets/buildings/benkku.js'
+import { gupiMast } from '../src/assets/buildings/gupiMast.js'
+import { strom } from '../src/assets/buildings/strom.js'
+import { rink } from '../src/assets/buildings/rink.js'
+import { PITCH, pitch } from '../src/assets/buildings/pitch.js'
+import { swimHall } from '../src/assets/buildings/swimHall.js'
+import { busStop } from '../src/assets/buildings/busStop.js'
+import { crane } from '../src/assets/machines/crane.js'
+import { excavator } from '../src/assets/machines/excavator.js'
+import { loader } from '../src/assets/machines/loader.js'
+import { person, skin } from '../src/assets/people/person.js'
+import { envelope } from '../src/assets/people/envelope.js'
 import { NIGHT_MATS } from '../src/world/kit.js'
 
 const boxOf = o => new THREE.Box3().setFromObject(o.isObject3D ? o : o.obj ?? o.group ?? o.g)

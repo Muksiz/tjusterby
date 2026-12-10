@@ -1,14 +1,16 @@
-// Vehicles drawn in a modelling tool (src/assets/vehicles/, loaded by src/assets/vehicleFiles.js, built by fromFile in
-// src/assets/vehicles.js): the lights found by colour, the settings (turn, length, placing on the ground), the bus's
+// Vehicles drawn in a modelling tool (src/assets/vehicles/: loaded by files.js, built by fromFile.js):
+// the lights found by colour, the settings (turn, length, placing on the ground), the bus's
 // own file against the code's bus, and the code's model for a kind with no file.
 import './canvas-stub.js'
 import { describe, test, expect, afterEach } from 'bun:test'
 import { readFileSync } from 'fs'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MODELS, buildFromScene, fromFile, LIGHT_COLORS, PAINT_COLORS, raggCar, cruiser } from '../src/assets/vehicles.js'
+import { buildFromScene, fromFile, LIGHT_COLORS, PAINT_COLORS, cruiser } from '../src/assets/vehicles/fromFile.js'
+import { MODELS } from '../src/assets/vehicles/models.js'
+import { raggCar } from '../src/assets/vehicles/raggare.js'
 import { rng } from '../src/world/geo.js'
-import { vehicleFile, setVehicleFile, parseObj } from '../src/assets/vehicleFiles.js'
+import { vehicleFile, setVehicleFile, parseObj } from '../src/assets/vehicles/files.js'
 import { MAT } from '../src/world/kit.js'
 
 // (the model's own shape: its visible meshes, not the headlights' strips or the glows, which are hidden until lit)
@@ -29,7 +31,9 @@ function toyCar() {
   for (const z of [.85, -.85]) s.add(shape(LIGHT_COLORS.blink, [.1, .15, .1], [2.05, 1.2, z]))
   return s
 }
-const lampsOf = (o, mat) => o.children.filter(c => c.isMesh && c.material === mat)
+// (the headlights are lit warm on an old car, white on a modern one: lampTone)
+const HEAD = [MAT.lamp, MAT.ledLamp]
+const lampsOf = (o, mat) => o.children.filter(c => c.isMesh && (mat === MAT.lamp ? HEAD.includes(c.material) : c.material === mat))
 
 afterEach(() => { setVehicleFile('buss', null); setVehicleFile('raggare_yank', null) })
 
@@ -40,14 +44,14 @@ describe('vehicles from files', () => {
     expect(lampsOf(o, MAT.red).length).toBe(1)
     const body = o.children.find(c => c.isMesh && c.material === MAT.vcShiny)
     expect(body.geometry.attributes.color).toBeDefined()
-    // the headlights' strips start at the front of the white lamps, as far out as their middles
-    expect(o.userData.beam.length).toBe(2)
+    // the headlights' beam starts at the front of the white lamps, the glare at each lamp, as far out as their middles
+    expect(o.userData.beam.length).toBe(1)
     expect(o.userData.beam[0].position.x).toBeCloseTo(2.1 + .2, 1)
-    expect(Math.abs(o.userData.beam[0].position.z)).toBeCloseTo(.6, 1)
+    expect(o.userData.flare.map(q => Math.abs(q.position.z))).toEqual([expect.closeTo(.6, 1), expect.closeTo(.6, 1)])
   })
   test('the indicators blink on one side at a time: left on -z, right on +z', () => {
     const o = buildFromScene(toyCar())
-    const blinkers = o.children.filter(c => c.isMesh && c.visible && c.material !== MAT.vcShiny && c.material !== MAT.lamp && c.material !== MAT.red)
+    const blinkers = o.children.filter(c => c.isMesh && c.visible && c.material !== MAT.vcShiny && !HEAD.includes(c.material) && c.material !== MAT.red)
     expect(blinkers.length).toBe(2)
     const left = blinkers.find(m => boxOf(m).max.z < 0), right = blinkers.find(m => boxOf(m).min.z > 0)
     o.userData.blink(-1, 0)

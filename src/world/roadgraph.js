@@ -18,15 +18,18 @@ import { BOARD, clamp, lerp, smooth, crossings } from './geo.js'
 
 // ---------- road types: each its own look (roadmesh.js) ----------
 // w: width; kind: how the traffic and the old code see it ('road', 'e18' for a motorway, 'ramp'); lane: how far out
-// from the middle the cars drive
+// from the middle the cars drive; park (a street with parking lanes): its pavement's and parking lane's widths and a
+// bay's length
 export const TYPES = {
   grus: { name: 'Grusväg', w: 4.4, kind: 'road', lane: 1.1, radius: 10 },
+  sten: { name: 'Kullerstensgata', w: 6, kind: 'road', lane: 1.5, radius: 10 },
   vag: { name: 'Landsväg', w: 5, kind: 'road', lane: 1.3, radius: 10 },
-  gata: { name: 'Stadsgata', w: 8.6, kind: 'road', lane: 2.1, radius: 12 },
+  // (park: a parking lane each side between the pavement and the traffic: parkingBays)
+  gata: { name: 'Stadsgata', w: 13, kind: 'road', lane: 2.1, radius: 12, park: { pave: 1.1, lane: 2.2, bay: 5.6 } },
   motorvag: { name: 'Motorväg', w: 11, kind: 'e18', lane: 1.5, radius: 40 },
   ramp: { name: 'Ramp', w: 4.6, kind: 'ramp', lane: 0, radius: 12 },
 }
-export const TYPE_ORDER = ['grus', 'vag', 'gata', 'motorvag', 'ramp']
+export const TYPE_ORDER = ['grus', 'sten', 'vag', 'gata', 'motorvag', 'ramp']
 const KIND_TYPE = { road: 'vag', e18: 'motorvag', ramp: 'ramp' }
 
 // the roads the game's own vehicles drive (infra.js routes): kept, as are the map's car parks, bus stops, interchange,
@@ -79,6 +82,25 @@ export function pointAt(P, s) {
   }
   return [...P[0]]
 }
+// the parking bays along a segment of a type with parking lanes (TYPES[type].park): one every bay's length down each
+// side, in the parking lane's middle, none within PARK_CLEAR of either end (the junction's corners, a dead end). Each is
+// { x, z, y, a, side, s }: a, the way the traffic beside it goes (as rotation.y; traffic keeps right, side 1 is on the
+// right going along the line), s its middle's arc length. [] for a type without parking
+export const PARK_CLEAR = 10
+export function parkingBays(pts, type) {
+  const T = TYPES[type], P = T?.park
+  if (!P) return []
+  const L = lenOf(pts), off = T.w / 2 - P.pave - P.lane / 2, out = []
+  const n = Math.floor((L - 2 * PARK_CLEAR) / P.bay)
+  if (n < 1) return out
+  const s0 = (L - n * P.bay) / 2
+  for (let k = 0; k < n; k++) {
+    const s = s0 + (k + .5) * P.bay, p = pointAt(pts, s), a = pointAt(pts, Math.max(0, s - 1)), b = pointAt(pts, Math.min(L, s + 1))
+    const [tx, tz] = unit(b[0] - a[0], b[1] - a[1])
+    for (const side of [1, -1]) out.push({ x: p[0] - tz * off * side, z: p[1] + tx * off * side, y: p[2], a: -Math.atan2(tz * side, tx * side), side, s })
+  }
+  return out
+}
 // a line cut at arc length s: [up to s, from s], the point at s in both
 function cutLine(P, s) {
   let acc = 0
@@ -117,7 +139,8 @@ function addSeg(N, type, a, b, pts, props = {}) {
   N.segs[id] = { id, type, a, b, pts, street: null, ...props }
   return N.segs[id]
 }
-export const segsAt = (N, nid) => Object.values(N.segs).filter(s => s.a === nid || s.b === nid)
+// (a network with an index, `N.at`: node id -> its segments, is read from that: the realistic-scale map's tiles, src/map/roadshape.js)
+export const segsAt = (N, nid) => N.at ? N.at.get(nid) ?? [] : Object.values(N.segs).filter(s => s.a === nid || s.b === nid)
 export const degree = (N, nid) => segsAt(N, nid).length
 // the way out of node nid along segment s: its points from that node on
 export const fromNode = (s, nid) => s.a === nid ? s.pts : [...s.pts].reverse()
@@ -240,6 +263,9 @@ export function fromShaped(net, M) {
   }
   // the map's merge-lane markings: the motorway's edge line dashed beside a merge lane, none on the lane's inner edge
   N.marks = (net.breaks ?? []).filter(b => b.what === 'dash' || (byId[b.id]?.kind === 'ramp' && b.from?.e18k != null)).map(b => ({ street: b.id, what: b.what, from: [...b.from].slice(0, 2), to: [...b.to].slice(0, 2), ref: [...b.ref].slice(0, 2) }))
+  // each map street as it is whole (its line [x, z, y], width, kind and length): what the game's vehicles, bus stops and
+  // loops are laid out on, even after the player bulldozes part or all of it (streetNet: cut, street)
+  N.whole = Object.fromEntries(streets(N).map(s => [s.id, { w: s.w, kind: s.kind, len: lenOf(s.line), line: s.line.map(p => [+p[0].toFixed(3), +p[1].toFixed(3), +(p.y ?? 0).toFixed(3)]) }]))
   return N
 }
 
@@ -595,12 +621,12 @@ function easeEnd(seg, nd, y) {
   P.forEach((p, i) => { if (i) s += dist(p, P[i - 1]); p[2] = lerp(p[2], y, 1 - smooth(0, 14, s)) })
 }
 
-// Bulldoze segment sid. The roads the game's vehicles need (keep) can't be. Its nodes go with it when nothing else
-// meets there. Returns { removed: [sid], nodes: the nodes left that it touched }.
+// Bulldoze segment sid, any road, the ones the game's vehicles need (keep) too: their vehicles still drive the street as
+// it was whole (streetNet: street), and are not drawn over the part that is gone (gaps). Its nodes go with it when
+// nothing else meets there. Returns { removed: [sid], nodes: the nodes left that it touched }.
 export function bulldoze(N, sid) {
   const seg = N.segs[sid]
   if (!seg) fail('Den vägen finns inte.')
-  if (seg.keep) fail('Den vägen behövs: bilarna, bussarna och lastbilarna kör på den. Du kan bygga om den, men inte riva den.')
   if (TYPES[seg.type].kind === 'e18' && Object.values(N.nodes).some(n => n.kind === 'merge' && nearestOn(seg.pts, [n.x, n.z]).d < TYPES[seg.type].w)) fail('En ramp ansluter här. Riv rampen först.')
   delete N.segs[sid]
   // (a ramp gone from beside the motorway: its markings with it)
@@ -691,13 +717,32 @@ export function streetNet(N, list = streets(N)) {
   })
   const byId = Object.fromEntries(roads.map(r => [r.id, r]))
   for (const r of roads) index(r)
+  // the map's streets that are not whole any more (a part or all of it bulldozed): cut, and each as it was whole (a
+  // ghost: what street(id) gives for it, and what the lookups by id use for one that is gone altogether)
+  const cut = new Set(), ghosts = {}
+  for (const [id, wh] of Object.entries(N.whole ?? {})) {
+    const r = byId[id]
+    if (r && !byId[id + '.2'] && Math.abs(r.len - wh.len) < 1) continue
+    cut.add(id)
+    const line = wh.line.map(p => Object.assign([p[0], p[1]], { y: p[2] })), s = [0]
+    for (let i = 1; i < line.length; i++) s.push(s[i - 1] + dist(line[i], line[i - 1]))
+    ghosts[id] = { id, kind: wh.kind, w: wh.w, line, s, len: s[s.length - 1], ghost: true }
+    index(ghosts[id])
+  }
+  const any = id => byId[id] ?? ghosts[id]
   const yOn = (r, x, z) => { const { i, u } = project(r, x, z), l = r.line; return lerp(l[i].y, l[Math.min(i + 1, l.length - 1)].y, u) }
   const net = {
     roads: roads.map(r => r),
-    yOn: (id, x, z) => yOn(byId[id], x, z),
-    project: (id, x, z) => project(byId[id], x, z),
+    cut,
+    // a street by id as the game's own things lay themselves out on it: the map street whole (its ghost when it is cut)
+    street: id => ghosts[id] ?? byId[id],
+    // where a cut street's ghost runs with no road under it: points every 2 units, [x, z] (gapAt: is (x, z) near one?)
+    gaps: [],
+    gapAt: () => false,
+    yOn: (id, x, z) => yOn(any(id), x, z),
+    project: (id, x, z) => project(any(id), x, z),
     surfaceY: (id, x, z) => {
-      const r = byId[id], { i, u } = project(r, x, z), l = r.line, j = Math.min(i + 1, l.length - 1)
+      const r = any(id), { i, u } = project(r, x, z), l = r.line, j = Math.min(i + 1, l.length - 1)
       const at = p => {
         if (!p.edge) return p.y
         const [a, b] = p.edge, dx = b[0] - a[0], dz = b[1] - a[1]
@@ -709,7 +754,7 @@ export function streetNet(N, list = streets(N)) {
   net.surfaceNear = (ids, x, z) => {
     let y = 0, w = 0
     for (const id of ids) {
-      const r = byId[id], d = Math.max(0, project(r, x, z).d - r.w / 2), k = 1 / (d * d + .01)
+      const r = any(id), d = Math.max(0, project(r, x, z).d - r.w / 2), k = 1 / (d * d + .01)
       y += net.surfaceY(id, x, z) * k; w += k
     }
     return y / w
@@ -754,6 +799,25 @@ export function streetNet(N, list = streets(N)) {
     const p = end ? r.line[r.line.length - 1] : r.line[0]
     return nd?.kind === 'edge' || !onBoard(p, 2) ? 'edge' : 'dead'
   })
+  // the gaps: a ghost's points with no street within its half width (and a little) of them
+  if (cut.size) {
+    const cells = new Map(), C = 8, key = (i, j) => i * 8192 + j
+    for (const g of Object.values(ghosts)) {
+      for (let s = 0; s <= g.len; s += 2) {
+        const p = pointAt(g.line.map(q => [q[0], q[1], q.y]), s)
+        if (roads.some(r => { const m = r.w / 2 + 1.5, b = r.box; return p[0] > b[0] - m && p[0] < b[2] + m && p[1] > b[1] - m && p[1] < b[3] + m && project(r, p[0], p[1]).d < m })) continue
+        net.gaps.push([p[0], p[1]])
+        const k = key(Math.floor(p[0] / C), Math.floor(p[1] / C))
+        if (!cells.has(k)) cells.set(k, [])
+        cells.get(k).push(p)
+      }
+    }
+    net.gapAt = (x, z, r = 3) => {
+      for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++)
+        for (const p of cells.get(key(i, j)) ?? []) if (Math.hypot(p[0] - x, p[1] - z) < r) return true
+      return false
+    }
+  }
   net.graph = { nodes, roads: {} }
   for (const r of car) {
     const stops = []
@@ -788,6 +852,7 @@ function index(r) {
       }
   }
   r.grid = grid
+  r.box = [Math.min(...l.map(p => p[0])), Math.min(...l.map(p => p[1])), Math.max(...l.map(p => p[0])), Math.max(...l.map(p => p[1]))]
 }
 
 // the player's saved actions, by board id ({ main, lovisa }), set before the world is built (index.js: opts.roads)
