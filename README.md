@@ -74,6 +74,7 @@ tjusterby/
 │       ├── sites.js                # Byggarbetsplatser, flygplats, stationer och fester
 │       ├── towns.js                # Bebyggelse i Borgå, Tjusterby, byarna och Sköldvik
 │       ├── nature.js               # Skog, klippor, båtar och måsar
+│       ├── refineryplan.js         # Sköldviks raffinaderi: cisterner, kulor, processenhet, rörbryggor, kontrollrum och arbetare
 │       ├── tanker.js / voyage.js   # Tankfartyget vid Sköldvik och dess tidtabell
 │       ├── fishing.js              # Sommar- och vinterfiske öster om Sköldvik
 │       ├── fishspot.js             # Placering av båtar, fiskare och pimpelhål

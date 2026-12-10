@@ -217,7 +217,7 @@ Three layers, with data flowing one way:
    runway, snigelLogo, benkku, gupiMast, strom, rink, pitch, swimHall, busStop), `vehicles/` (tractor, tanker,
    dumpTruck, lowboy, digger, rubbishTruck, bus, train, freight, car, ville, cruiser, raggare, plane; `parts.js` and
    `lights.js` hold what they share: wheels, lamps, headlight beams, indicators; `models.js` is `MODELS`, the
-   builder of each kind by name), `machines/` (crane, excavator, loader), `people/` (person, envelope), `lovisa/`
+   builder of each kind by name), `machines/` (crane, excavator, loader), `people/` (person, envelope, worker), `lovisa/`
    (church, townhall, pernaChurch, fort, plant, harbourCrane, ship, dataCentre, bags) and `tabletop/` (die, note,
    spareHouse, compass; `canvas.js` the texture helper they share). An asset only builds its model (geometry,
    materials and the colours it comes in) at the origin and knows nothing of the land, the game or where it stands; the
@@ -304,6 +304,29 @@ is also reached by road: `Builder.add` turns down one whose footprint's edge is 
 edge (`nearRoad`, on land.js `roadD`), and the towns, villages and farms (main board and Lovisa) try their spots through
 `Builder.roadside`, which pulls a spot out of reach in to the near side of the nearest road (within 60 units; the roads'
 points kept in 20-unit cells), so they still fill out along their roads.
+Sköldvik refinery is laid out in `src/world/refineryplan.js` (no three.js): a few big tanks (`CRUDE`, floating roofs;
+`PRODUCT`, cone roofs), each in a square bund (`bundOf`), a row of LPG spheres (`SPHERES`), the process unit (`PROCESS`,
+its parts within `PROCESS_FOOT`), the stacks (`STACKS`), the flare (`FLARE`, at the north edge), the control building
+by the staff car park (`CONTROL`), the light masts (`MASTS`) and pipe racks
+(`RACKS`: paths of right-angle runs, `rackRuns`; `loop` puts an expansion loop on the longest run, `loopOf`). Each
+rack's pipes are planned there too (`rackPipes`: one path per pipe round the corners and the loop, down into the ground
+at both ends), and the process unit's in the model file (`PROCESS_PIPES`: each from the run along the ground into a
+column or the heater), so no pipe ends in the air. They stand on
+the OSM outline `REF` and `REF_YARD`, the bay of land east of its southern tongue, paved and built up with it (land.js
+`MAIN`). towns.js `refinery` draws the plan with the models in `assets/buildings/refinery.js` (`tankFarm`, `bunds`,
+`sphereSet`: one merged mesh each; `processUnits`, `rack`, `stack`, `lightMast`). The big sign stands at `SITES.refSign`
+(turned `refSignA`), clear of Neste's staff car park (sites.js `NESTE_LOT`). The workers in blue and yellow
+(`WORKERS`; `workerSpots` places them on the ground, the process unit's decks and platforms, a ladder, a floating roof,
+a sphere and a stack, from the same heights the models use) are one merged mesh (`assets/people/worker.js` `workers`),
+shown by day only and not once the refinery is shut (`workersOut`). The tests stand the models up and cast rays at them
+to check that each worker stands on something and inside nothing. The workers are the size of the game's other people
+(person.js, ~3.6 tall: `WORKER_SCALE`). The flare (`flareStack`: the stack in a lattice derrick, red warning lights on
+MAT.red) burns after dark only: `flareLook(night, t, off, wind)` (refineryplan.js, no three.js) gives how much of the
+flame shows (none by day), its flicker, its lean downwind (particles.js `WIND`), its glow and how much smoke and how many
+sparks; `flareFlame` draws it as three nested teardrops with a shader of their own (tongues, wobble, lean, edges fading)
+and two additive glow sprites. Platform railings are closed rings (`railing`): an open cylinder's far side is culled. `tests/refinery.test.js` checks
+that everything stays on that ground, clear of the shore, the road, the gate and each other, and that the racks run
+through nothing, and that their pipes neither clash nor dangle.
 The tanker at the Sköldvik pier (the Eagle S) sails on the world clock: `src/world/voyage.js` (no three.js) holds its
 route down Sköldviksfjärden to past the board's south edge (a Catmull-Rom line through `ROUTE`, the heading taken from a
 chord along it so a long ship turns slowly), and `makeVoyage().pose(t)` gives the phase (`docked`, `back` off the berth,

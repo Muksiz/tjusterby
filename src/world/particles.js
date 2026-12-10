@@ -1,6 +1,9 @@
 // Soft billboard particles for smoke, steam, dust and sparkles: one draw call for all of them.
 import * as THREE from 'three'
 
+// the wind the particles drift on ([x, z] per second; the flare's flame leans with it, towns.js)
+export const WIND = [1.2, -.4]
+
 export function buildParticles(scene, max = 1400) {
   const pos = new Float32Array(max * 3), col = new Float32Array(max * 3), size = new Float32Array(max), alpha = new Float32Array(max)
   const vel = new Float32Array(max * 3), age = new Float32Array(max).fill(1e9), life = new Float32Array(max).fill(1), s0 = new Float32Array(max), grow = new Float32Array(max), a0 = new Float32Array(max), glow = new Uint8Array(max)
@@ -52,7 +55,7 @@ export function buildParticles(scene, max = 1400) {
     age[i] = 0; life[i] = lf * (.8 + Math.random() * .4); s0[i] = sz; grow[i] = gr; a0[i] = al
   }
   const emitters = []
-  let windX = 1.2, windZ = -.4
+  let [windX, windZ] = WIND
   return {
     puff: spawn,
     add(e) { e.acc = 0; e.on = e.on ?? true; emitters.push(e); return e },
