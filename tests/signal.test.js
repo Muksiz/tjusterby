@@ -142,3 +142,65 @@ describe('two big ones meeting in a bend', () => {
     expect(oncomingMutual(a, null, -1)).toBe(false)
   })
 })
+
+// K8 (r0×r9) and K7 (r0×r7) in Borgå stand 29 apart on r0, on one clock: a bus turning out of r9 that had to stop for
+// K7's red was left in K8's box, and K8's all-red waited for it while K7 stayed red for the bus ahead of it
+import { nextLight, linkClear, LINK_SPARE } from '../src/world/signal.js'
+describe('lights close together', () => {
+  const box = { stop: 8.5 }, K8 = { light: box, s: 100 }, K7 = { light: box, s: 129 }, far = { light: box, s: 300 }
+  const Xs = [far, K7, K8]
+  test('the next light along the path, either way, and the room between their boxes', () => {
+    expect(nextLight(Xs, K8, 1).X).toBe(K7)
+    expect(nextLight(Xs, K8, 1).room).toBeCloseTo(12)
+    expect(nextLight(Xs, K7, -1).X).toBe(K8)
+    expect(nextLight(Xs, far, 1)).toBeNull()
+  })
+  test('nothing goes through K8 on green when K7 ahead is red and the stretch between is too short for it', () => {
+    const next = nextLight(Xs, K8, 1)
+    // (a bus, 9.2 long, fits in the 12 between the boxes with LINK_SPARE over, stopped at K7's line: roomPast keeps a
+    // second one out while it stands there; something longer doesn't fit at all)
+    expect(linkClear(next, 9.2, true)).toBe(true)
+    expect(linkClear(next, 11, true)).toBe(false)
+    expect(linkClear(next, 11, false)).toBe(true)
+    expect(linkClear(next, next.room - LINK_SPARE + .1, true)).toBe(false)
+    // (where the next light is far, it waits there, clear of this one's box)
+    expect(linkClear(nextLight(Xs, K7, 1), 11, true)).toBe(true)
+    expect(linkClear(null, 11, true)).toBe(true)
+  })
+})
+
+// K7 on r0 in Borgå runs on one clock with K8 and K5: its own other road (r7) empty, it kept r0 red all the same
+// while the group's other-road green served the queue on r9 at K8
+import { skipSide, skippedState, RIVAL_R } from '../src/world/signal.js'
+describe('a light in a group skips its empty other road', () => {
+  test('decided as the through road green ends, held until it is green again', () => {
+    expect(skipSide(false, true, false, 0)).toBe(true)
+    expect(skipSide(false, true, false, 2)).toBe(false)
+    // (one who comes up meanwhile waits for the next cycle: it is decided only as the green ends)
+    expect(skipSide(true, false, false, 3)).toBe(true)
+    expect(skipSide(false, false, false, 0)).toBe(false)
+    expect(skipSide(true, false, true, 0)).toBe(false)
+  })
+  test('next to a light with a bigger queue on its other road (the rival, closer than RIVAL_R), it skips too, until its own is the bigger', () => {
+    // K7, 29 from K8: r9's queue of 9 at K8 lets out on to r0 towards K7
+    expect(skipSide(false, true, false, 2, 9)).toBe(true)
+    expect(skipSide(false, true, false, 9, 9)).toBe(false)
+    expect(skipSide(false, true, false, 10, 9)).toBe(false)
+    // and the rival itself (its own queue the bigger) does not
+    expect(skipSide(false, true, false, 9, 2)).toBe(false)
+  })
+  test('skipping: the through road green, the other red', () => {
+    expect(skippedState(0)).toBe('g')
+    expect(skippedState(1)).toBe('r')
+  })
+  test('over a cycle with no one on its other road, the through road never turns red', () => {
+    let sig = newSignal(0), skip = false, was = true, red = 0
+    for (let t = 0; t < 2 * CYCLE; t += .1) {
+      stepSignal(sig, .1, false)
+      const g0 = phaseState(sig.tau, 0) === 'g'
+      skip = skipSide(skip, was, g0, 0); was = g0
+      if ((skip ? skippedState(0) : phaseState(sig.tau, 0)) !== 'g') red++
+    }
+    expect(red).toBe(0)
+  })
+})

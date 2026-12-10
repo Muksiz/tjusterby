@@ -45,3 +45,17 @@ describe('fleet routes', () => {
     for (const B of infra.routes.bussHem) { expect(B.zoneRoom).toBe(2); expect(B.zone).toBeLessThan(B.len) }
   })
 })
+
+// Tjusterby C: the railway works' digs (the haul track's end, haulEnd) lay beside the station building, not in it, where
+// the dump trucks used to turn round inside it once it was built (the building: x 274-291, z 253-262)
+import { HAULS, haulEnd } from '../src/world/land.js'
+describe('the railway works by Tjusterby C', () => {
+  const inBuilding = ([x, z], m = 3) => x > 274 - m && x < 291 + m && z > 253 - m && z < 262 + m
+  test.each(['p_station', 'p_dubbel'])('%s digs clear of the station building', id => {
+    expect(inBuilding(haulEnd(HAULS[id]))).toBe(false)
+  })
+  test('the two digs lie apart', () => {
+    const [a, b] = ['p_station', 'p_dubbel'].map(id => haulEnd(HAULS[id]))
+    expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(20)
+  })
+})

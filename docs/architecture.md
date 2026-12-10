@@ -52,8 +52,9 @@ Three layers, with data flowing one way:
      the rest drive their usual trips meanwhile, `pick`): they set out empty (`v.empty`), the excavator there loads them
      (`v.site`, `SITE_LOAD`), and they bring the earth home and tip it in the yard before loading up (`backHome`). A truck
      on its way to the site when the job ends still goes. A 'field' piece in `route` is a straight haul track off the roads
-     (`HAULS` in land.js): to the airport, the data centre, and the railway works by Tjusterby C (Östbanan, Tjusterby C and
-     the double track). Once its project is bought a dirt road lies along it with a patch of bare earth at its end, the dig
+     (`HAULS` in land.js): to the airport, the data centre, and the railway works by Tjusterby C (Östbanan at the
+     rail, `RAIL_AT`; the station building's site beside it, `STATION_AT`, and the double track's further east,
+     `DUBBEL_AT`, so no dig ends inside the station once it stands). Once its project is bought a dirt road lies along it with a patch of bare earth at its end, the dig
      (`infra.haulRoads`, from `worldState().done`; one road for the projects that share a track), and the forest keeps
      clear of the tracks from the start (`L.haulD`). No two trees stand closer than `TREE_GAP` (3) trunk to trunk (`spacing` in nature.js,
      the Hindhår forest included). The first truck to set out for a new job tows Box Schakt's low-loader with an
@@ -228,8 +229,9 @@ Three layers, with data flowing one way:
    with `tests/canvas-stub.js`.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types), and its ✕
-   (`#fstop`) or Escape lets go. While following, a drag (left button or one finger) orbits round the vehicle instead of
-   panning (`orbitFollow` swaps MapControls' LEFT/ONE each frame), so moving the camera never drops the follow. With
+   (`#fstop`) or Escape lets go. While following, the camera glides onto the vehicle and then moves with it rigidly
+   (`folCam`: the vehicle's own motion is added to target and camera each frame), so the player can pan, turn and zoom as
+   usual and the offset chosen is kept (to look ahead along its way); moving the camera never drops the follow. With
    `prefs.autoFollow` (Inställningar, Kameran) the camera flies in and follows a vehicle bought if it is the first of its
    kind or a Jokerit truck, and events (`eventAt`): Jokerit's burning truck, the gravel run to Hax, the night cruise. `buildLand(M)` works on a map definition: `MAIN` (in `land.js`) or `LOVISA` (`src/data-lovisa.js`; the fields are
    listed above `MAIN`). Terrain, frame, roads, rail, vehicles, overlay, listener and winter read what differs from
@@ -443,11 +445,24 @@ phases' ways in (`light.ways`: pieces back along each road from the stop line, `
 counting double, and anyone asking `lights.stop` within 40 of it, so nobody waiting is missed), and `stepSignal` holds a
 green past its time while more than `CLEARED` is still queued on it (up to `MAX_GREEN`; for good while nobody waits on the
 other road), and ends it early after `MIN_GREEN` once nothing comes on it and the other road waits. Lights grouped on one
-clock sum their queues. The followed junction's readout shows them (`kö` through road/other). Nobody goes in on green without room past
+clock (`SYNC_R`: K8, K7 and K5 on r0 in Borgå) sum their queues. Each light of a group decides, as the group's through-road
+green ends, whether to skip its own other road that cycle (`skipSide`, `light.skip`: it keeps its through road green
+instead): when nobody waits there, or when a light of the group closer than `RIVAL_R` has a bigger queue on its other road
+(K7 beside K8: what r9 lets out at K8 fills the 29 units between them at once, so K7 takes it on green rather than stop it
+in K8's box; K7's own queue grows until it is the bigger one). A skipping light's other-road queue does not count towards
+the group's: holding the others' green for it would only keep everyone waiting. At a grouped light the all-red does not
+wait for a truck or bus held in the box, nor a car stopped a while behind another there (`boxBusy`): what holds them waits
+at the next light of the group, on the same clock. A truck or bus does not go through on green when the next light along
+is so close (`nextLight`, `linkClear` in signal.js: room between the boxes less than its length and `LINK_SPARE`) and red
+for it: it would be left standing in the box behind; and it waits at the car's stop line, not `LIGHT_BACK` further back,
+on such a short stretch (`SHORT_LINK`), so it leaves the box behind clear. The followed junction's readout shows them (`kö` through road/other). Nobody goes in on green without room past
 the box either: a fleet vehicle checks its path beyond the box for its own length (`roomPast`, reason `box`, `by` what
 takes the room), and a car the same stretch for stopped cars and for trucks and buses (`j:box`). Only what goes its way or
 across takes that room, never one coming the other way (`moverTakes`, `carTakes` in signal.js): the lanes close in at a
 junction's mouth, and two buses facing each other across one would otherwise each wait for the other for good.
+At a roundabout a car does not go on to the ring with no room just past its way out of it (`exitFull`, reason `j:exit`):
+it would stop on the ring, and a full ring stops every way in (r9's queue back from K8 into the Kungsporten ring locked
+K10 and the car park's exit).
 Nothing drives through anything: the player's vehicles on the road are `movers` each frame, the cars stop behind them as
 behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
 slow (eased, `easeF`: quick to brake, gentle to pull away; a shuttle's path without a cost of its own is slower round bends,
@@ -530,6 +545,12 @@ junctions, the one followed, and their routes, reasons and events, with the last
 For a script stress-testing the junctions (debug mode on, `prefs.debugStress` 1–3, `world.noRender` to run the traffic
 without drawing it) `world.debugReport()` (dev only) returns the whole log instead: every junction that held anyone (`nodes`,
 with name and kind), all events, the samples and every named junction's place.
+Scripts need not wait for the traffic in real time: with `world.paused` set the frame loop leaves the world alone, and
+`world.debugStep(secs, dt)` runs the main board's traffic on by `secs` of world time as fast as it computes, the log kept
+as in play. Scenarios set traffic up on purpose: `world.debugQueue(road, toward, n)` stands up to `n` background cars
+nose to tail on `road` back from its junction with `toward` (`debugQueue('r9', 'r0')`: r9 from K8 back to the
+Kungsporten roundabout), each on a tour of its own from there; `debugQueueLeft(ids)` counts those not yet through that
+junction and `debugQueueState(ids)` gives each one's state; `debugLights()` every light's states, skip, hold and queues.
 A click on a junction's K label (or near its middle, with no vehicle there) follows the junction (`crossProxy`,
 `followJunction`): the readout shows its lights and who waits there, longest first (`crossInfo`, `jamLog.heldAt`,
 debug.js `crossLines`). Zoomed in (the camera within `TAG_ZOOM`), every vehicle near what the camera looks at wears its id

@@ -49,6 +49,7 @@ export const REASONS = {
   'j:right': ['Högerregeln', 'yield'],
   'j:box': ['Korsningen är full', 'queue'],
   'j:ring': ['Lämnar företräde i rondellen', 'yield'],
+  'j:exit': ['Ingen plats efter rondellen', 'queue'],
   'j:turn': ['Väntar på sin tur i korsningen', 'yield'],
   loop: ['Låst: kön går runt i en ring', 'stuck'],
 }

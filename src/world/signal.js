@@ -78,3 +78,37 @@ export const carTakes = (x, z, fx, fz, c, r) => c.hx * fx + c.hz * fz >= ONCOMIN
 // long boxes swing across the middle of a bend (vehicles.js pathClear then looks only at the other's middle line)
 export const MEET_DOT = -.3
 export const oncomingMutual = (a, b, dot) => !!a && !!b && a !== b && dot < MEET_DOT && a.heldBy === b && b.heldBy === a
+
+// Lights close together along a path (lights.js onPath: [{ light, s }], light.stop its box's half size): the next
+// light from X the way dir goes, and how much room the stretch between the two boxes leaves ({ X, room }), or null
+export function nextLight(Xs, X, dir) {
+  let best = null, bd = Infinity
+  for (const Y of Xs) { const d = (Y.s - X.s) * dir; if (Y !== X && d > 0 && d < bd) { bd = d; best = Y } }
+  return best ? { X: best, room: bd - X.light.stop - best.light.stop } : null
+}
+// May something len long go through the light X on green, the way dir goes? Not when the next light is so close that
+// it can't stand clear of X's box while that one is red (next: nextLight; red: is the next red or amber for it): it
+// would be left standing in X's box, where it holds up X's all-red and the other way (K8 and K7 on r0 in Borgå)
+export const linkClear = (next, len, red) => !next || next.room > len + LINK_SPARE || !red
+export const LINK_SPARE = 2
+// A short stretch from the last light (room between the boxes less than this many lengths of the vehicle): a truck or
+// bus waits at the car's stop line there, not further back (vehicles.js LIGHT_BACK), so it leaves the box behind clear
+export const SHORT_LINK = 1.6
+
+// One light of a group on one clock (lights.js: K8, K7 and K5 on r0 in Borgå), its other road's phase skipped when
+// nobody waits there: as the group's through-road green ends (wasG0: it was green a moment ago, g0: is it now), a light
+// with no one on its own other road (side: how many wait or come up there) keeps its through road green until the
+// group's through road is green again, rather than turn it red for an empty side road while the group serves another
+// light's. One who comes up to it meanwhile waits for the next cycle. Returns whether it skips now.
+// rival: the queue on the other road of a light of the group so close on the through road (closer than RIVAL_R) that
+// what it lets out on to the through road fills the stretch between them in a moment (r9 at K8, for K7). With a
+// smaller queue than that one this light skips too, so its through road takes what the rival lets out rather than
+// stop it in the rival's box; its own queue grows until it is the bigger one, and then it has its turn
+export const RIVAL_R = 40
+export function skipSide(skip, wasG0, g0, side, rival = 0) {
+  if (g0) return false
+  if (wasG0) return side <= 0 || side < rival
+  return skip
+}
+// a phase's state at a light that skips its other road (skipSide): the through road green, the other red
+export const skippedState = ph => ph === 0 ? 'g' : 'r'
