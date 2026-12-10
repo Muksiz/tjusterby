@@ -11,6 +11,12 @@ import { shapesOf } from './roadgeom.js'
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
 // TJ: the middle of Tjusterby (bales, tractors, press beacons)
 export const TJ = [296, 204]
+// Where a point given as numbers for this board stands on the board being built: here, where it is. The simplified map
+// (src/simple/game.js) sets f to its own projection of the old board, so the few spots the world's modules write as
+// numbers (sites.js: the E18 blockade, Neste's staff car park) land at their real place there too; the places in
+// SITES and the tables below it it sets outright.
+export const OLD_AT = { f: (x, z) => [x, z] }
+export const oldAt = (x, z) => OLD_AT.f(x, z)
 export const SITES = {
   station: [282, 246], depot: [212, 455],
   // Box Schakt: the excavators' yard and gravel pit in Box, by the E18 towards Helsingfors

@@ -23,3 +23,12 @@ export const unproject = (S, x, z) => unprojectM(S.B, x * K, z * K)
 // a height in metres (above the sea) in units, and back
 export const hUnits = m => m * VZ / K
 export const hMetres = u => u * K / VZ
+
+// The old board (src/world/, src/data.js) is a plain projection of the real map (scripts/osm-import.py `P`: 44 units a
+// km round LAT0, LON0, shifted by OX, OZ into its frame), so a point on it turns back into latitude and longitude
+// exactly, and onto this map from there (issue #139).
+export const OLD = { LAT0: 60.432, LON0: 25.40, OX: 20, OZ: 70, K: 44, KLAT: 111.2, KLON: 111.32 * Math.cos(60.36 * Math.PI / 180) }
+export const oldToLatLon = (x, z, M = OLD) => [M.LAT0 - (z + M.OZ) / (M.KLAT * M.K), M.LON0 + (x + M.OX) / (M.KLON * M.K)]
+export const latLonToOld = (lat, lon, M = OLD) => [(lon - M.LON0) * M.KLON * M.K - M.OX, (M.LAT0 - lat) * M.KLAT * M.K - M.OZ]
+// an old board point on board S
+export const fromOld = (S, x, z) => project(S, ...oldToLatLon(x, z))

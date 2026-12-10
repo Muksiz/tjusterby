@@ -15,8 +15,27 @@ import { createForest, buildHouses } from './nature.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { buildPlaces } from './places.js'
 import { buildOverlay } from '../world/overlay.js'
-import { paintColours, KIND_ALPHA } from './paint.js'
+import { paintColours, KIND_ALPHA, KINDS } from './paint.js'
 import { ALPHA } from '../map/style.js'
+import { useGamePlaces, fieldsOf } from './game.js'
+import { buildSites } from '../world/sites.js'
+import { buildParticles } from '../world/particles.js'
+import { SITES, DC_SPOTS, TJ, oldAt } from '../world/land.js'
+import { RAIL, KREPPELBY, AIR } from '../data.js'
+import { sampleCurve } from '../world/geo.js'
+import { fromOld } from './frame.js'
+
+// where each project is built, for its beacon (as src/world/index.js api.project has it; read when asked, once the
+// places are laid)
+const PROJECT_AT = {
+  p_lastbil: () => SITES.depot, p_kross: () => SITES.schakt, p_strom: () => SITES.strom, p_biltema: () => SITES.biltema, p_benkku: () => SITES.benkku, p_gupi: () => SITES.tele,
+  p_damm: () => SITES.damm, p_haxvag: () => oldAt(392, 34), p_hockey: () => SITES.rink, p_varme: () => SITES.swim, p_station: () => SITES.station, p_buss: () => SITES.busA, p_press: () => TJ, p_turbo: () => TJ,
+  p_googol: () => DC_SPOTS[0], p_marbella: () => SITES.townhall, p_styrelse: () => SITES.townhall, p_lobby: () => SITES.townhall, p_pendel: () => SITES.station,
+  p_kiosk: () => SITES.station, p_arskort: () => SITES.station, p_ensilage: () => TJ, p_plog: () => SITES.depot, p_nattbuss: () => SITES.busSt,
+  p_godstag: () => SITES.station, p_dubbel: () => SITES.station, p_snabb: () => SITES.station, p_bastu: () => SITES.townhall, p_kylning: () => DC_SPOTS[0],
+  p_val: () => SITES.townhall, p_hk: () => KREPPELBY, p_krepst: () => SITES.krepSt,
+  p_air0: () => [AIR.x, AIR.y], p_air1: () => [AIR.x, AIR.y], p_air2: () => [AIR.x, AIR.y], p_air3: () => [AIR.x, AIR.y - 58], p_air4: () => [AIR.x + 58, AIR.y - 64],
+}
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -90,6 +109,8 @@ export async function createWorld(container, hooks, opts = {}) {
     fetch(base + meta.water.file).then(r => r.arrayBuffer()).then(b => meta.water.deflated ? inflate(b) : b),
     loadImage(base + meta.ground.file),
   ])
+  // the game's places on this map, before anything is built on them
+  useGamePlaces(S, places.game ?? {})
   // (kept in hundredths of a unit: the grid is big)
   const H = meta.height, natural = makeGrid(H, unpackHeights(new Int16Array(hbuf), H.w, H.d, false), .01).at
   // the ground picture: its kinds (paint.js KINDS, in its red channel), then coloured here
@@ -119,8 +140,37 @@ export async function createWorld(container, hooks, opts = {}) {
   // (no tree on a house, a tank or a landmark)
   const SITE_R = { cathedral: 16, kungsporten: 34, refinery: 40 }
   const hg = houseGrid([...houses, ...places.tanks.map(t => ({ x: t.x, z: t.z, w: t.r * 1.5, d: t.r * 1.5 })),
-    ...Object.entries(places.sites).filter(([, p]) => p).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 }))])
+    ...Object.entries(places.sites).filter(([, p]) => p).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
+    ...Object.entries(places.game ?? {}).filter(([k, p]) => typeof p[0] === 'number' && places.rooms?.[k] > 0).map(([k, p]) => ({ x: p[0], z: p[1], w: places.rooms[k] * 1.42, d: places.rooms[k] * 1.42 }))])
   const overlay = buildOverlay(container, { map: { LABELS: places.labels }, height: groundAt })
+
+  // ---------- what the game builds (sites.js, at the places on this map) ----------
+  progress('Bygger platserna…')
+  // (the farm fields: where a golden bale may lie, and later the tractors work)
+  const farm = (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h && /^farm/.test(KINDS[idx[j * G.w + i]]) }
+  L.fields = fieldsOf(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && hg.free(x, z, 2) })
+  // (what sites.js asks of the land that this map does not have yet: the railway (issue #144), the airport's plot (#145))
+  L.railD = () => 99
+  L.airH = L.height(AIR.x, AIR.y)
+  L.roadY = (x, z) => L.height(x, z) + .12
+  const e18Id = L.roads.filter(s => s.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.id
+  const streetOf = L.net.street
+  L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
+  const emit = buildParticles(scene)
+  const rail = railStub()
+  const vehicles = { trains: { setStops() {} }, setGate() {}, dumpers: {} }
+  const sites = buildSites(L, scene, rail, emit, vehicles)
+  // the old board's rail line on this map, for the stations to stand by until the railway is built (issue #144)
+  function railStub() {
+    const pts = sampleCurve(RAIL.map(([x, z]) => fromOld(S, x, z)), 2), S2 = []
+    let s = 0
+    pts.forEach((p, i) => {
+      const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1
+      if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])
+      S2.push({ x: p[0], z: p[1], y: L.height(p[0], p[1]) + 1, rx: -dz / l, rz: dx / l, s })
+    })
+    return { S: S2, show() {}, plan() {} }
+  }
   const forest = createForest(scene, { yAt: L.height, low: quality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: L.roadD, water, houses: hg, rect: S }) })
 
   // ---------- the camera ----------
@@ -145,6 +195,47 @@ export async function createWorld(container, hooks, opts = {}) {
   const home = () => view(tj[1], tj[2], 320, .95, .2)
   setView(home())
 
+  // ---------- the game's state on the map (main.js worldState) ----------
+  const shown = {}, state = { dc: 0 }
+  const look = (x, z, dist = 210) => { if (!reduce) flyTo(view(x, z, dist, .88, 0), 2.2) }
+  function sync(G) {
+    sites.sync({
+      dc: G.dc, railProgress: 0, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: false,
+      depot: G.depot, flood: G.flood, grav: G.grav, kross: G.kross, strom: G.strom, biltema: G.biltema, benkku: G.benkku, gupi: G.gupi, lax: G.lax, damm: G.damm, schakt: G.grav > 0, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
+    })
+    // something new built: a beacon over it, and the camera goes to have a look
+    for (const k of ['depot', 'schakt', 'biltema', 'rink', 'swim', 'busStops']) {
+      const on = k === 'schakt' ? G.grav > 0 : G[k]
+      if (on && shown[k] === false && G.animate) { const p = { busStops: SITES.busA }[k] ?? SITES[k]; sites.beacon(p[0], p[1]); look(p[0], p[1]) }
+      shown[k] = !!on
+    }
+    if (G.dc > state.dc && G.animate) { const [x, z] = DC_SPOTS[Math.min(G.dc, DC_SPOTS.length) - 1]; sites.beacon(x, z, 0x3ee08f) }
+    state.dc = G.dc
+    if (G.police && !state.police && G.animate) look(SITES.manor[0] - 6, SITES.manor[1] + 10, 120)
+    state.police = G.police
+    if ((G.krep || 0) > (state.krep || 0) && G.animate) look(KREPPELBY[0], KREPPELBY[1], 330)
+    if ((G.krep >= 4) !== (state.krep >= 4)) {
+      if (G.krep >= 4) overlay.label('krepbig', 'Metropolen Kreppelby', KREPPELBY[0] - 10, KREPPELBY[1] + 44, 'big')
+      else overlay.unlabel('krepbig')
+    }
+    state.krep = G.krep || 0
+    if (G.hq && !state.hq && G.animate) look(KREPPELBY[0], KREPPELBY[1], 200)
+    state.hq = !!G.hq
+  }
+  // a click: a golden bale is taken (the rest of the map's clicks come with the camera and panel, issue #140)
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
+  let down = null
+  el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
+  el.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0 || !sites.golden) return
+    const r = el.getBoundingClientRect()
+    ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
+    ray.setFromCamera(ndc, camera)
+    if (!ray.intersectObject(sites.golden, true).length) return
+    const pos = sites.takeGolden(), text = hooks.onGolden?.()
+    if (pos && text) overlay.pop(pos, text, 'big gold')
+  })
+
   function resize() {
     const w = container.clientWidth || 1, h = container.clientHeight || 1
     renderer.setSize(w, h, false)
@@ -155,7 +246,7 @@ export async function createWorld(container, hooks, opts = {}) {
   resize()
 
   // ---------- every frame ----------
-  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0
+  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0
   const off = new THREE.Vector3()
   function frame(now) {
     requestAnimationFrame(frame)
@@ -184,6 +275,9 @@ export async function createWorld(container, hooks, opts = {}) {
       sun.target.position.copy(controls.target)
       sun.position.copy(controls.target).addScaledVector(SUN_DIR, 1200)
     }
+    clock += dt
+    emit.update(dt, reduce)
+    sites.update(clock, dt, 0, reduce, 0)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist)
     overlay.update(camera, container.clientWidth, container.clientHeight, dt)
@@ -199,7 +293,7 @@ export async function createWorld(container, hooks, opts = {}) {
     fps: 0,
     meta, N, L,
     get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, THREE } : null,
+    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, THREE } : null,
     setView,
     home: () => flyTo(home()),
     flyTo: async (x, z, dist, phi, theta) => flyTo(view(x, z, dist, phi, theta)),
@@ -207,7 +301,6 @@ export async function createWorld(container, hooks, opts = {}) {
     flyToLatLon: (lat, lon, dist = 200, phi = .9, theta = 0) => { const [x, z] = project(S, lat, lon); flyTo(view(x, z, dist, phi, theta)) },
     travel: async () => {},
     get where() { return 'main' },
-    get hasGolden() { return false },
     get roadEditor() { return null },
     get night() { return 0 },
     hear: () => ({ near: 0, sea: 0, forest: 0, field: 0, road: 0, dc: 0, pan: { sea: 0, forest: 0, field: 0, road: 0, dc: 0 }, night: 0, winter: 0 }),
@@ -217,8 +310,22 @@ export async function createWorld(container, hooks, opts = {}) {
     label: (...a) => overlay.label(...a),
     unlabel: id => overlay.unlabel(id),
     tip: (...a) => overlay.tip(...a),
-    kuvert: async () => null,
-    spawnGolden: () => null,
+    sync,
+    pop: (pos, text, cls) => overlay.pop(pos, text, cls),
+    kuvert: () => sites.envelope(),
+    party() { sites.party(); sites.beacon(...SITES.party, 0xff7a5c) },
+    // a lobster dinner with the council at the town hall
+    dinner() { sites.beacon(...SITES.townhall, 0xe4b45c) },
+    // a Laxfest in Saxby, by the rapids below Strömsberg
+    laxfest() { sites.party(28, SITES.laxfest, 'lax'); sites.beacon(...SITES.laxfest, 0xe9b8a8); look(SITES.laxfest[0] - 12, SITES.laxfest[1], 110) },
+    benkkuFall() { sites.benkkuFall(); look(SITES.benkku[0], SITES.benkku[1], 80) },
+    spawnGolden: () => sites.spawnGolden(),
+    get hasGolden() { return !!sites.golden },
+    // a beacon over where a project is built (the dump trucks' jobs come with them, issue #142)
+    project(id) {
+      const at = PROJECT_AT[id]?.()
+      if (at) sites.beacon(at[0], at[1])
+    },
     buildAirport: async () => {},
     endGem: async () => {},
   }

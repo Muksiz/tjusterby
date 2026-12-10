@@ -653,7 +653,7 @@ board stays the game's map.
   smoothed distance field so it runs smooth between pixels), `houses.js` (`pickHouses`: about one
   real building in fifteen, the bigger first, each as one of the game's houses with room round it, off the roads,
   within a short drive of one, its long side along the road), `places.js` (the old board's place names where
-  OpenStreetMap has them, the refinery's tanks from the real ones) and `png.js`.
+  OpenStreetMap has them, the refinery's tanks from the real ones), `gamesites.js` (the game's places, below) and `png.js`.
 - `src/simple/` draws it: `index.js` (the world: camera, lights, the frame loop), `terrain.js` (the ground in 128-unit
   chunks, each as fine as its distance asks, half a unit close by, `lod.js`; seams share their normals; the picture looked up a little off
   its place by noise so its pixels do not show), `paint.js` (the kinds' colours, in the old board's palette, and the
@@ -668,6 +668,24 @@ board stays the game's map.
   `places.js` (the cathedral, Kungsporten's stores and the Sköldvik refinery from `src/assets/buildings/`). Place names use
   the old board's overlay. `world/geo.js` `setBoard` sets the board's rectangle for the road code before anything is
   built.
+- The game's places (issue #139, part of the port tracked in #138). The old board is a plain projection of the real
+  map (`frame.js` `OLD`, `oldToLatLon`, `fromOld`: `scripts/osm-import.py`'s `P` inverted exactly), so every
+  place in `world/land.js` `SITES`, `DC_SPOTS`, `TJ` and `data.js` `AIR`, `KREPPELBY` has a real point.
+  `scripts/simplemap/gamesites.js` `placeGame` moves each one there, then (`fitSite`) to the nearest free ground
+  that has room for it (its radius in `SPEC`: off the water, the roads, the houses and the other places, near a road;
+  by the shore, or on the water, where it must be), or where OpenStreetMap names it (`real`), or where the map
+  already builds it (`fixed`: the cathedral, Kungsporten); the points that go with a place (`with`, a `list`) move with
+  it. It writes them to `places.json` `game` (and each one's room, `rooms`, which the trees keep off). In the game,
+  `src/simple/game.js` `useGamePlaces` lays them over those tables before anything is built, and points
+  `land.js` `OLD_AT` at this map: `oldAt(x, z)` turns the few spots `sites.js` gives as numbers (the E18
+  blockade, Neste's staff car park, the Hax road's beacon) into this map's; the rest of `sites.js` places its things
+  relative to `SITES` and `TJ`. `fieldsOf` lays out farm fields on the farmland (for the golden bale, later the
+  tractors). `index.js` then builds `world/sites.js` and `world/particles.js` as the board does, with stand-ins for
+  what this map does not have yet (the railway: the old line moved over, for the stations to stand by; no trains or
+  trucks), and its `sync` shows what the game has bought, with the board's beacons, events (party, Laxfest, Benkku,
+  the envelope, the dinner) and the golden bale. The camera's visits and the panel come with #140.
+- `tests/simplegame.test.js` covers the old board's projection, fitting a place, placing every place on a made-up
+  map, `useGamePlaces`, the fields, and that every place written for the main board is on it.
 - `tests/simplemap.test.js` covers the frame, the sheets, the road builder on made-up ways, the ground under roads,
   the houses, trees and tanks, and checks the network written for the main board (two-way, joined, no sharp junctions).
 
