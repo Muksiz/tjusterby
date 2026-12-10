@@ -86,6 +86,8 @@ describe('debug readout, ids and the log', () => {
     expect(settleRows([[1, 2, 3, 'light', 'A', null], [4, 5, 6, 'car', 'B', 'A']])[1]).toEqual([4, 5, 6, 'light', 'B', 'A', false])
     expect(isStuck({ why: 'light' }, LONG_WAIT - 1)).toBe(false); expect(isStuck({ why: 'light' }, LONG_WAIT)).toBe(true)
     expect(isStuck({ why: 'car', loop: true }, 15)).toBe(true)
+    // a parked car is parked, not stuck; one queued behind a car parking is held all the same
+    expect(isStuck({ why: 'park' }, 500)).toBe(false); expect(isStuck({ why: 'park', behind: 'car', head: 'A' }, LONG_WAIT)).toBe(true)
   })
 })
 

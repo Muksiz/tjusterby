@@ -7,6 +7,7 @@ import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
 import { traffic } from './traffic.js'
 import { MAP_CAP, STRESS_MAX } from '../caps.js'
 import { buildLights } from './lights.js'
+import { moverTakes, carTakes } from './signal.js'
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
 import { lamps, vehicle } from '../assets/vehicles/parts.js'
@@ -214,18 +215,19 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     for (const c of cars) if (c.P && shown(c) && !(c.wait > 0) && !(c.ghost > 0) && (inBox(light, c.x, c.z) || inBox(light, c.x - c.hx * CAR_L / 2, c.z - c.hz * CAR_L / 2))) return true
     return false
   }
+  // (roomBy: what takes the room, for debug mode. Only what goes its way, or across it, counts: signal.js moverTakes)
+  let roomBy = null
   function roomPast(P, X, dir, half, self) {
+    roomBy = null
     const s0 = X.s + dir * X.light.stop
     for (let u = 1; u <= 2 * half + 4; u += 2) {
       const s = s0 + dir * u
       if (s < 0 || s > P.len) break
+      // (fx, fz: its way of travel there)
       const i = P.index(s), x = P.x[i], z = P.z[i]
-      for (const m of movers) {
-        if (m.ref === self) continue
-        const dx = x - m.x, dz = z - m.z, along = dx * m.hx + dz * m.hz, lat = Math.abs(dx * m.hz - dz * m.hx)
-        if (Math.abs(along) < m.half + .5 && lat < m.hw + .3) return false
-      }
-      for (const c of cars) if (c.P && shown(c) && !(c.wait > 0) && !(c.ghost > 0) && c.v < 1.5 && Math.abs(c.x - x) < 1.8 && Math.abs(c.z - z) < 1.8) return false
+      const j = Math.min(P.n - 1, Math.max(0, i + dir)), tl = Math.hypot(P.x[j] - x, P.z[j] - z) || 1, fx = (P.x[j] - x) / tl, fz = (P.z[j] - z) / tl
+      for (const m of movers) if (m.ref !== self && moverTakes(x, z, fx, fz, m)) { roomBy = m.ref; return false }
+      for (const c of cars) if (c.P && shown(c) && !(c.wait > 0) && !(c.ghost > 0) && c.v < 1.5 && carTakes(x, z, fx, fz, c, 1.8)) { roomBy = c; return false }
     }
     return true
   }
@@ -705,7 +707,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             if (!(v.ov > .05) && !(v.boss > 0)) for (const X of lights.onPath(it.P)) {
               const d = (X.s - it.dir * (X.light.stop + half) - it.s) * it.dir
               if (d > -1 && d < 45 && lights.stop(X.light, X.phase(it.dir), d)) { const g = clamp((d - .3) / 16, 0, 1); if (g < f) { f = g; why = true; rs = 'light' } }
-              else if (d > -1 && d < 30 && !roomPast(it.P, X, it.dir, half, v)) { const g = clamp((d - .3) / 16, 0, 1); if (g < f) { f = g; why = true; rs = 'box' } }
+              else if (d > -1 && d < 30 && !roomPast(it.P, X, it.dir, half, v)) { const g = clamp((d - .3) / 16, 0, 1); if (g < f) { f = g; why = true; rs = 'box'; by = roomBy } }
             }
             // giving way (P.giveWay: [s, x, z], where they turn out of a loop or across the road into one): it
             // waits before s while a car is coming within 16 of (x, z), not one going its own way (behind it)
@@ -1157,14 +1159,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               if (!(v.ov > .05) && !(v.boss > 0)) for (const X of lights.onPath(P)) {
                 const d = (X.s - v.dir * (X.light.stop + DH) - v.s) * v.dir
                 if (d > -1 && d < 40 && lights.stop(X.light, X.phase(v.dir), d)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'light' } }
-                else if (d > -1 && d < 30 && !roomPast(P, X, v.dir, DH, v)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'box' } }
+                else if (d > -1 && d < 30 && !roomPast(P, X, v.dir, DH, v)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'box'; by = roomBy } }
               }
               { const g = ringYield(P, v.s, v.dir, DH, v); if (g < follow) { follow = g; why = true; rs = 'ring' } }
               { const gj = junctionYield(v, P, v.s, v.dir, DH, speed, dt), gm = mergeYield(v, P, v.s, v.dir, DH, dt), g = Math.min(gj, gm); if (g < follow) { follow = g; why = true; rs = gm < gj ? 'merge' : 'junction' } }
               if (!why && !(v.ghost > 0) && !P.rest && !P.coffee) follow = passStep(v, o, P, v.s, v.dir, DH, by, follow, dt)
               stallStep(v, follow, dt, rs)
               if (v.jNext) v.jNext.held = follow < .3
-              v.root = follow < .3 && why; v.heldBy = follow < .3 && !why ? by : null
+              v.root = follow < .3 && why; v.heldBy = follow < .3 && (!why || rs === 'box') ? by : null
               v.why = follow < .3 ? rs : null
               v.legit = v.root || legit(v.heldBy)
               v.slow = follow < .05 && !v.legit ? (v.slow || 0) + dt : 0
@@ -1525,9 +1527,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const k0 = Math.ceil(J.sOut - c.s), k1 = k0 + Math.ceil(CAR_L + 2)
       if (k0 > 0 && k1 <= AHEAD) for (let k = k0; k <= k1; k++) {
         const a = c.ahead, q = k * 3, x = a[q], z = a[q + 2]
-        for (const o of cars) if (o !== c && o.P && o.wait <= 0 && !(o.ghost > 0) && shown(o) && o.v < 1.5 && Math.abs(o.x - x) < 1.6 && Math.abs(o.z - z) < 1.6 && Math.abs(o.y - a[q + 1]) < 2) { c.jwhy = 'box'; return to - 1.5 }
+        // (its way there, fx fz: one coming the other way is in the other lane and takes no room, signal.js carTakes)
+        const nl = Math.hypot(a[q + 3] - x, a[q + 5] - z), fx = nl > 1e-3 ? (a[q + 3] - x) / nl : c.hx, fz = nl > 1e-3 ? (a[q + 5] - z) / nl : c.hz
+        for (const o of cars) if (o !== c && o.P && o.wait <= 0 && !(o.ghost > 0) && shown(o) && o.v < 1.5 && carTakes(x, z, fx, fz, o, 1.6) && Math.abs(o.y - a[q + 1]) < 2) { c.jwhy = 'box'; return to - 1.5 }
         // (and at traffic lights a truck or a bus there, standing or not: the box must be clear when the light turns)
-        if (lt) for (const m of movers) { const dx = x - m.x, dz = z - m.z; if (Math.abs(dx * m.hx + dz * m.hz) < m.half + .5 && Math.abs(dx * m.hz - dz * m.hx) < m.hw + .3 && Math.abs(m.y - a[q + 1]) < 3) { c.jwhy = 'box'; return to - 1.5 } }
+        if (lt) for (const m of movers) { if (moverTakes(x, z, fx, fz, m) && Math.abs(m.y - a[q + 1]) < 3) { c.jwhy = 'box'; return to - 1.5 } }
         for (const m of movers) if (Math.abs(m.x - x) < m.half + 2 && Math.abs(m.z - z) < m.half + 2 && rectD(x, z, m) < CAR_HW) { c.jwhy = 'box'; return to - 1.5 }
       }
     }
@@ -2251,6 +2255,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     retraffic,
     all, cars, trucks, buses, dumpers, sopbil, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
     debugInfo, debugHeld, debugList, debugEvents, carsOn, idOf,
+    // (the traffic lights, for probing their clocks from a script: lights.js)
+    debugLights: () => lights,
     lightsAt: node => !!lights.at(node),
     debugLog(on) { dbgOn = !!on; if (!on) dbgEvents.length = 0 },
     // debug mode's stress test: k times the fleets' caps and the road cars (1: as in normal play). The fleets take it at

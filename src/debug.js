@@ -79,8 +79,9 @@ export function settle(list) {
 // vehicles.debugHeld's rows ([x, y, z, why, id, by]) settled: [x, y, z, why, id, by, loop]
 export const settleRows = rows => settle(rows.map(([x, y, z, why, id, by]) => ({ x, y, z, why, id, by })))
   .map(h => [h.x, h.y, h.z, h.loop ? 'loop' : h.why, h.id, h.by, !!h.loop])
-// is a vehicle held for (s) like this stuck: in a ring for JAM_AFTER s, or held LONG_WAIT s whatever the reason
-export const isStuck = (h, held, jamAfter = 15) => held >= (h.loop ? jamAfter : LONG_WAIT)
+// is a vehicle held for (s) like this stuck: in a ring for JAM_AFTER s, or held LONG_WAIT s whatever the reason, but a
+// parked car is never stuck (one queued behind a car parking can be)
+export const isStuck = (h, held, jamAfter = 15) => h.why === 'park' && !h.behind ? false : held >= (h.loop ? jamAfter : LONG_WAIT)
 
 export const reasonText = code => REASONS[code]?.[0] ?? (code ? `Väntar (${code})` : null)
 export const reasonColor = code => REASON_COLORS[REASONS[code]?.[1]] ?? 0xffffff

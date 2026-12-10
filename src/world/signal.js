@@ -28,3 +28,16 @@ export function stepSignal(sig, dt, busy) {
   sig.tau = tau >= CYCLE ? tau - CYCLE : tau
   return sig
 }
+
+// Room past a light (vehicles.js roomPast, and the cars at a lit junction): does something at (m.x, m.z), heading (m.hx,
+// m.hz), take the room at the point (x, z) on the way out, for one going (fx, fz) there? A truck or bus (m.half long and
+// m.hw wide either side of its middle) where its body covers the point; a car (r: how near counts) standing there. Only
+// what goes the same way or across counts: one coming the other way is in the other lane, however close the two lanes
+// run in the junction's mouth (two buses facing each other across a junction would otherwise each wait for the other)
+export const ONCOMING = -.5
+export function moverTakes(x, z, fx, fz, m) {
+  if (m.hx * fx + m.hz * fz < ONCOMING) return false
+  const dx = x - m.x, dz = z - m.z
+  return Math.abs(dx * m.hx + dz * m.hz) < m.half + .5 && Math.abs(dx * m.hz - dz * m.hx) < m.hw + .3
+}
+export const carTakes = (x, z, fx, fz, c, r) => c.hx * fx + c.hz * fz >= ONCOMING && Math.abs(c.x - x) < r && Math.abs(c.z - z) < r

@@ -19,6 +19,15 @@ describe('Borgå tip', () => {
   test('the tip is well away from Borgå\'s junctions', () => {
     for (const id of ['r9', 'r7', 'r3']) expect(Math.hypot(TIPS.borga[0][0] - lit(id).x, TIPS.borga[0][1] - lit(id).z)).toBeGreaterThan(100)
   })
+  test('a queue for it has room before the last junction on the way (it stood back through r7×r15)', () => {
+    const P = infra.routes.dumpers.borga
+    // the last junction it passes on the way (a node of the road graph with three or more ways), and the road left from there
+    let last = -1
+    for (const n of L.net.graph.nodes) if (n.m.length > 1 || n.ring) for (let i = 0; i < P.n; i++) if (Math.hypot(P.x[i] - n.p[0], P.z[i] - n.p[1]) < 4) last = Math.max(last, i)
+    expect(last).toBeGreaterThan(0)
+    // room for the place it waits (26 short of the end) and three dump trucks behind it
+    expect(P.len - P.s[last]).toBeGreaterThan(26 + 3 * 17)
+  })
 })
 
 describe('lights in Borgå run as one', () => {

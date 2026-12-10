@@ -432,8 +432,10 @@ in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a r
 The cycle itself is `signal.js` (no three.js; tests/signal.test.js): each light keeps its own clock (`light.sig`), and the
 all-red before a green is held while anyone is still in the junction box (`boxBusy` in vehicles.js, up to `HOLD_MAX`), so
 something that came in late is never crossing when the other way gets green. Nobody goes in on green without room past
-the box either: a fleet vehicle checks its path beyond the box for its own length (`roomPast`, reason `box`), and a car
-the same stretch for stopped cars and for trucks and buses (`j:box`).
+the box either: a fleet vehicle checks its path beyond the box for its own length (`roomPast`, reason `box`, `by` what
+takes the room), and a car the same stretch for stopped cars and for trucks and buses (`j:box`). Only what goes its way or
+across takes that room, never one coming the other way (`moverTakes`, `carTakes` in signal.js): the lanes close in at a
+junction's mouth, and two buses facing each other across one would otherwise each wait for the other for good.
 Nothing drives through anything: the player's vehicles on the road are `movers` each frame, the cars stop behind them as
 behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
 slow (eased, `easeF`: quick to brake, gentle to pull away; a shuttle's path without a cost of its own is slower round bends,
@@ -498,7 +500,7 @@ keeps each junction's vehicle-seconds held, its peak and its reasons, jam events
 A vehicle queued behind another (`FOLLOW`: car, mover, ahead, path) takes the reason of the one at the head of its queue
 (`settle` in src/debug.js, by the `by` ids; the map's marks and the readout too, `settleRows`), so a queue at a red light is
 the red light. Only a stuck vehicle is a jam (`isStuck`): one in a ring of vehicles each waiting for the next (`loop`, a
-deadlock, after `JAM_AFTER` s; magenta on the map), or one held `LONG_WAIT` s whatever the reason. The readout lists the
+deadlock, after `JAM_AFTER` s; magenta on the map), or one held `LONG_WAIT` s whatever the reason (a parked car never is). The readout lists the
 junctions where something got stuck ("Fastnat", by each junction's `stuck` seconds); "Spara logg" first asks what the player saw
 (the `#dbgdlg` dialog: text required), then shows it all as JSON to copy (`#dbgcopy`: the clipboard, else the text
 selected for the person to copy; an app's web view, such as the preview's, may allow no downloads) or download (`#dbgdl`) (`world.debugLog(meta, details)`, `exportLog`: a `readme`

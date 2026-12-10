@@ -1,6 +1,6 @@
 // Headless tests for the traffic lights' cycle in src/world/signal.js: run with `bun test`.
 import { describe, test, expect } from 'bun:test'
-import { GREEN, AMBER, ALLRED, CYCLE, HOLD_MAX, phaseState, newSignal, stepSignal } from '../src/world/signal.js'
+import { GREEN, AMBER, ALLRED, CYCLE, HOLD_MAX, phaseState, newSignal, stepSignal, moverTakes, carTakes } from '../src/world/signal.js'
 
 const run = (sig, secs, busy = () => false, dt = .1) => { for (let t = 0; t < secs; t += dt) stepSignal(sig, dt, busy(t)) }
 
@@ -42,5 +42,26 @@ describe('traffic light cycle', () => {
     const sig = newSignal(CYCLE - ALLRED / 2)
     run(sig, HOLD_MAX + 3, () => true)
     expect(phaseState(sig.tau, 0)).toBe('g')
+  })
+})
+
+describe('room past a light', () => {
+  // a bus (half 6.5 long, 1 wide either side) standing at (x, z), heading (hx, hz)
+  const bus = (hx, hz, x = 10, z = 0) => ({ x, z, hx, hz, half: 6.5, hw: 1 })
+  test('one coming the other way takes no room, even with the lanes close together', () => {
+    // the point on the way out, at (10, 0), going +x; the bus faces -x, 1.2 to the side where the lanes close in (in
+    // the game 1.3 against a reach of 1.31 held two buses facing each other across K5 for good)
+    expect(moverTakes(10, 0, 1, 0, bus(-1, 0, 10, 1.2))).toBe(false)
+    expect(carTakes(10, 0, 1, 0, { x: 10.5, z: 1.2, hx: -1, hz: 0 }, 1.8)).toBe(false)
+  })
+  test('one going the same way or across does', () => {
+    expect(moverTakes(10, 0, 1, 0, bus(1, 0))).toBe(true)
+    expect(moverTakes(10, 0, 1, 0, bus(0, 1, 10, 0))).toBe(true)
+    expect(carTakes(10, 0, 1, 0, { x: 10.5, z: .5, hx: 1, hz: 0 }, 1.8)).toBe(true)
+    expect(carTakes(10, 0, 1, 0, { x: 10.5, z: .5, hx: 0, hz: -1 }, 1.8)).toBe(true)
+  })
+  test('one clear of the point takes none', () => {
+    expect(moverTakes(10, 0, 1, 0, bus(1, 0, 30, 0))).toBe(false)
+    expect(moverTakes(10, 0, 1, 0, bus(1, 0, 10, 3))).toBe(false)
   })
 })
