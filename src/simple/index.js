@@ -20,6 +20,9 @@ import { ALPHA } from '../map/style.js'
 import { useGamePlaces, fieldsOf } from './game.js'
 import { buildSites } from '../world/sites.js'
 import { buildParticles } from '../world/particles.js'
+import { buildVehicles } from '../world/vehicles.js'
+import { Path } from '../world/geo.js'
+import { pickLights } from './traffic.js'
 import { SITES, DC_SPOTS, TJ, oldAt } from '../world/land.js'
 import { RAIL, KREPPELBY, AIR } from '../data.js'
 import { sampleCurve } from '../world/geo.js'
@@ -166,7 +169,20 @@ export async function createWorld(container, hooks, opts = {}) {
   L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   const emit = buildParticles(scene)
   const rail = railStub()
-  const vehicles = { trains: { setStops() {} }, setGate() {}, dumpers: {} }
+  // ---------- the traffic (world/vehicles.js, issue #141) ----------
+  // the background cars on every street, the traffic lights at the big junctions (traffic.js pickLights); the fleets
+  // that drive the game's routes (tankers, dump trucks, buses, trains) come with their own pieces (#142 to #144), so
+  // they have none here yet and stand idle
+  L.map.home = TJ
+  L.map.parks ??= []
+  L.map.works ??= []
+  L.map.lights = pickLights(L.net.graph, N, L.roads)
+  L.map.carEvery = 360
+  L.isWater = water
+  const infra = { routes: {}, closed: new Set(), cutRoad() {}, showRoad() {}, pave() { return [] }, haulRoads() {}, tips() {} }
+  const vehicles = buildVehicles(L, scene, infra, rail, emit, {
+    onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
+  })
   const sites = buildSites(L, scene, rail, emit, vehicles)
   // the old board's rail line on this map, for the stations to stand by until the railway is built (issue #144)
   function railStub() {
@@ -177,7 +193,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])
       S2.push({ x: p[0], z: p[1], y: L.height(p[0], p[1]) + 1, rx: -dz / l, rz: dx / l, s })
     })
-    return { S: S2, show() {}, plan() {} }
+    return { S: S2, path: new Path(S2.map(p => [p.x, p.z]), (x, z) => L.height(x, z) + 1), portalS: 0, show() {}, plan() {}, frontAt: p => S2[Math.floor(p * (S2.length - 1))] }
   }
   const forest = createForest(scene, { yAt: L.height, low: quality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: L.roadD, water, houses: hg, rect: S }) })
 
@@ -426,6 +442,7 @@ export async function createWorld(container, hooks, opts = {}) {
     clock += dt
     if ((hoverAcc += dt) > .08) { hoverAcc = 0; updateHover() }
     emit.update(dt, reduce)
+    vehicles.update(clock, dt, reduce, null, night)
     sites.update(clock, dt, night, reduce, winterK)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist)
@@ -441,7 +458,7 @@ export async function createWorld(container, hooks, opts = {}) {
     fps: 0,
     meta, N, L,
     get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, pick, THREE } : null,
+    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, pick, THREE } : null,
     setView,
     home: () => flyTo(home()),
     flyTo: async (x, z, dist, phi, theta) => flyTo(view(x, z, dist, phi, theta)),
@@ -473,6 +490,8 @@ export async function createWorld(container, hooks, opts = {}) {
     stopFollow() { follow = null; if (fly) fly.then = null },
     // (for the vehicles' pieces of the port: what can be followed, and an event to go and look at)
     followable, eventAt,
+    // debug mode's stress test: more background cars (debug.js)
+    setStress(k) { vehicles.setStress?.(k) },
     setQuality(q) { renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : 1)); resize() },
     screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r = el.getBoundingClientRect(); return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height } },
     label: (...a) => overlay.label(...a),

@@ -1387,8 +1387,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   let TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [])
   {
-    const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + Math.ceil(Math.max(2, o.len / 200) / 2) * 2, 0)
-    const e18 = L.net.graph.roads.e18 ? 14 : 0
+    // (a map may ask for fewer: carEvery, a car each so many units of street, none on a street shorter; the simplified
+    // map has nine times the streets)
+    const every = L.map.carEvery, perRoad = o => every ? Math.round(o.len / every / 2) * 2 : Math.ceil(Math.max(2, o.len / 200) / 2) * 2
+    const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + perRoad(o), 0)
+    const e18 = L.net.graph.roads.e18 || every && Object.values(L.net.graph.roads).some(o => o.kind === 'e18') ? 14 : 0
     for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
   }
   // The raggare (RAGG_KINDS, a car each, main board only): idle until a meetup (meetStep), when each drives in from an

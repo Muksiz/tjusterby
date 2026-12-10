@@ -694,6 +694,14 @@ board stays the game's map.
   over this board, its forest from the ground picture. Hover tips and clicks on the game's buildings, a double click
   to fly in, and following: `followable` is the list the vehicles' pieces will add to, `camera.js` `followNext` the
   follow chip's order, `eventAt` an event to follow or fly to.
+- The traffic (issue #141): `index.js` builds `world/vehicles.js` as the board does, over this map's street network,
+  with no routes yet (the tankers, dump trucks, buses and trains come with #142 to #144, and stand idle until then)
+  and a stand-in railway path. The background cars drive every street; `L.map.carEvery` (360: a car each so many units
+  of street, none on a street shorter) keeps them about as many as on the board, since this map has nine times the
+  streets. `traffic.js` `pickLights` puts traffic lights (`L.map.lights`, as `world/lights.js` reads them) at the
+  junctions where two big streets meet (by OpenStreetMap's class), the biggest first and kept apart. The car parks
+  wait for #152.
+- `tests/simpletraffic.test.js` covers which junctions get lights.
 - `tests/simplecamera.test.js` covers home, the follow chip's order and the sun through the day.
 - `tests/simplegame.test.js` covers the old board's projection, fitting a place, placing every place on a made-up
   map, `useGamePlaces`, the fields, and that every place written for the main board is on it.
