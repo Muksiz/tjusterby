@@ -24,17 +24,19 @@ import { radio, radioNews, radioListener, radioPoor, stationName, setStation } f
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 // developer mode: endless resources (devFill), saved apart from the real game, which it leaves alone. On with ?dev in the
-// URL on the dev server, or anywhere with the switch in Inställningar (prefs.dev: the page reloads into it or out of it)
+// URL (the Utvecklarläge switch in Inställningar adds or removes ?dev and reloads into the other save)
 const PREFS = 'tjusterby-3d-prefs'
-const DEV = (import.meta.env.DEV && new URLSearchParams(location.search).has('dev')) || (() => { try { return !!JSON.parse(localStorage.getItem(PREFS))?.dev } catch { return false } })()
+const DEV = new URLSearchParams(location.search).has('dev')
 const SAVE = DEV ? 'tjusterby-idle-v2-dev' : 'tjusterby-idle-v2'
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = restore(newGame(), load())
-const prefs = Object.assign({ autoFollow: true, night: false, winter: false, sound: true, theme: 'green', quality: 'auto', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
+const prefs = Object.assign({ autoFollow: true, night: false, winter: false, sound: true, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 } },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
+prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
+delete prefs.dev
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
 // the panel is hidden with the arrow by its title (#hidep) and brought back from the screen's left edge (#showp). The edge
 // works both ways: with the panel out, hovering it lights the edge (no tab: the arrow by the title is the panel's own button)
@@ -67,10 +69,8 @@ addEventListener('resize', () => setMapCover(mapCover(), true))
 $('#hidep').addEventListener('click', () => { setPanel(false, true); savePrefs() })
 $('#showp').addEventListener('click', () => { const show = prefs.panel === false; setPanel(show, show); savePrefs() })
 setPanel(prefs.panel !== false)
-// graphics quality: 'auto' guesses from the screen; the world is built at the quality it has at load
-const AUTO_Q = matchMedia('(pointer: coarse)').matches || innerWidth < 820 ? 'low' : 'high'
-const qualityOf = q => q === 'low' || q === 'high' ? q : AUTO_Q
-const quality = qualityOf(prefs.quality)
+// graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
+const quality = prefs.quality
 setSound(prefs.sound)
 const setVols = () => setVolume({ master: prefs.vol.master / 100, sfx: prefs.vol.sfx / 100, amb: prefs.vol.amb / 100, radio: prefs.vol.radio / 100 })
 setVols()
@@ -1067,10 +1067,9 @@ function setTheme(t) {
 setTheme(prefs.theme)
 const sheet = $('#settings')
 function qualityNote() {
-  const q = qualityOf(prefs.quality), name = { low: 'låg', high: 'hög' }
-  $('#qnote').textContent = (prefs.quality === 'auto' ? `Automatisk väljer ${name[AUTO_Q]} på den här skärmen. ` : '')
-    + (world && q !== quality ? 'Upplösning och skuggor är redan ändrade. Terräng, snöfall och stjärnor byts när kartan laddas om.' : '')
-  $('#reload').hidden = !world || q === quality
+  const changed = Boolean(world && prefs.quality !== quality)
+  $('#qnote').textContent = changed ? 'Upplösning och skuggor är redan ändrade. Terräng, snöfall och stjärnor byts när kartan laddas om.' : ''
+  $('#reload').hidden = !changed
 }
 function showVol(input) { input.nextElementSibling.value = `${input.value} %` }
 $('#vset').addEventListener('click', () => {
@@ -1086,10 +1085,17 @@ $('#vset').addEventListener('click', () => {
 sheet.addEventListener('change', e => {
   const { name, value } = e.target
   if (name === 'theme') setTheme(value)
-  if (name === 'quality') { prefs.quality = value; world?.setQuality(qualityOf(value)); qualityNote() }
+  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality); qualityNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
-  // developer mode: save this game and reload into the other one
-  if (name === 'dev') { prefs.dev = value === 'on'; savePrefs(); save(); location.reload(); return }
+  // developer mode: save this game and reload with or without ?dev in the URL
+  if (name === 'dev') {
+    save()
+    const p = new URLSearchParams(location.search)
+    if (value === 'on') p.set('dev', ''); else p.delete('dev')
+    const q = p.toString().replace(/(^|&)dev=(?=&|$)/, '$1dev')
+    location.replace(location.pathname + (q ? `?${q}` : '') + location.hash)
+    return
+  }
   savePrefs()
 })
 // volumes follow the slider as it moves, and are saved when it is let go (the change above)

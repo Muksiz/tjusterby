@@ -144,24 +144,20 @@
 <dialog class="sheet" id="settings" aria-labelledby="seth">
   <form method="dialog">
     <header><h2 id="seth">Inställningar</h2><button class="x" type="submit" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
-    <fieldset class="themes">
-      <legend>Färgtema</legend>
-      <label class="th"><input type="radio" name="theme" value="green"><span class="sw green" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><span><b>Tallgrön</b><small>Grönt glas över det gröna modellbordet, med knappar i ljus mossa. Originalet.</small></span></label>
-      <label class="th"><input type="radio" name="theme" value="light"><span class="sw light" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><span><b>Ljust</b><small>Dimmigt blågrått glas och havets turkos. Mjukt för ögonen, lättläst i solsken.</small></span></label>
-      <label class="th"><input type="radio" name="theme" value="oled"><span class="sw oled" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><span><b>OLED</b><small>Svart glas, norrskensgröna knappar och helsvart bakgrund. Sparar batteri på OLED-skärmar.</small></span></label>
+    <fieldset class="themes" aria-label="Färgtema">
+      <label class="th"><input type="radio" name="theme" value="green"><span class="sw green" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>Tallgrön</b></label>
+      <label class="th"><input type="radio" name="theme" value="light"><span class="sw light" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>Ljust</b></label>
+      <label class="th"><input type="radio" name="theme" value="oled"><span class="sw oled" aria-hidden="true"><i class="m"></i><i class="p"></i><i class="a"></i><i class="b"></i><i class="c"></i></span><b>OLED</b></label>
     </fieldset>
-    <fieldset class="vols">
-      <legend>Ljud</legend>
+    <fieldset class="vols" aria-label="Ljud">
       <label class="sl"><span>Huvudvolym</span><input type="range" name="master" min="0" max="100" step="1"><output></output></label>
       <label class="sl"><span>Effekter</span><input type="range" name="sfx" min="0" max="100" step="1"><output></output></label>
       <label class="sl"><span>Omgivning</span><input type="range" name="amb" min="0" max="100" step="1"><output></output></label>
       <label class="sl"><span>Radio</span><input type="range" name="radio" min="0" max="100" step="1"><output></output></label>
-      <p class="snote">Omgivningen hörs där du tittar. Zooma in mot havet, skogen, E18 eller ett datacenter. Radion (eller kassettbandet, innan Radio Gupi finns) spelar när du följer ett fordon, och under nattcruisingen.</p>
     </fieldset>
     <fieldset>
       <legend>Grafik</legend>
-      <div class="segs">
-        <label><input type="radio" name="quality" value="auto"><span>Automatisk</span></label>
+      <div class="segs two">
         <label><input type="radio" name="quality" value="low"><span>Låg</span></label>
         <label><input type="radio" name="quality" value="high"><span>Hög</span></label>
       </div>
@@ -169,12 +165,11 @@
       <button class="sbtn plain" id="reload" type="button" hidden>Ladda om kartan nu</button>
     </fieldset>
     <fieldset>
-      <legend>Kameran</legend>
+      <legend>Kamera</legend>
       <div class="segs two">
         <label><input type="radio" name="autofollow" value="on"><span>Följ händelser</span></label>
         <label><input type="radio" name="autofollow" value="off"><span>Stå still</span></label>
       </div>
-      <p class="snote">Följ händelser: kameran följer det första fordonet av varje sort, nya Jokerit-dumprar och det som händer, som Jokerits brinnande dumper eller grusturen till Hax. Pilarna vid ”Följer …” byter fordonstyp.</p>
     </fieldset>
     <fieldset>
       <legend>Utvecklarläge</legend>
@@ -182,12 +177,9 @@
         <label><input type="radio" name="dev" value="off"><span>Av</span></label>
         <label><input type="radio" name="dev" value="on"><span>På</span></label>
       </div>
-      <p class="snote">Oändligt med pengar, inflytande och gem, så att du kan prova allt. Utvecklarläget har ett eget sparat spel: ditt vanliga spel ligger kvar orört och fortsätter där du var när du slår av det. Sidan laddas om.</p>
     </fieldset>
     <fieldset>
-      <legend>Spelet</legend>
       <button class="sbtn danger" id="restart" type="button">Börja om från början</button>
-      <p class="snote">Allt du har byggt och alla pengar försvinner. Inställningarna sparas.</p>
     </fieldset>
   </form>
 </dialog>
