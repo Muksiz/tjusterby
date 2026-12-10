@@ -577,6 +577,22 @@ missing keys added, a worked-out value wrapped, `(sd * 1.325) + .2`; a colour or
 refused, not guessed). Vite reloads the page with the change, and the model, part and camera are kept. Only files
 under src/ are written. tests/assetedit.test.js covers the rewriting.
 
+The view is drawn sharp (at least twice the screen's pixels), lit as the game lights its vehicles (ACES, a room
+environment) with soft shadows; Frame (F) puts the camera on the whole model, Shadows and Wire switch those. Every part has
+a short name, `dumpTruck:30 · box 6×2.6×2.7` (`partLabel`, `shortGeo`: the file, the line and the geometry with its first
+sizes as written), and the model's parts are listed by it on the left (`/__asset/infos` names them all in one request;
+a swatch of each part's colour, `·2` for a second call of the same name on one line, `×n` for the pieces one call makes):
+hovering one outlines it, clicking picks it. A picked part has arrows (TransformControls on a pivot at its middle):
+dragging moves its vertices for the preview, snapped to the step in the part's own frame, and letting go writes the move.
+The arrow keys (x, z) and PgUp/PgDn (y) move it by the step (Shift: ten), and its placing as written (`partInfo` `values`: a
+number, or the text where it is worked out) can be typed in. None of this changes the game's models: they stay merged
+geometries, one draw per material.
+
+Close up, the trucks and the bus show more detail (assets/vehicles/detail.js: rounder tyres with rims and caps, mirrors,
+grille bars, steps, amber roof lamps, a fuel tank, the tanker's bands and ladder): each model's detail is one merged
+geometry shared by all of that model, in a `THREE.LOD` (`addDetail`) that the renderer shows only within `DETAIL_NEAR` of
+the camera, so the map far off draws what it drew before and vehicles.js does nothing for it per frame.
+
 ## The realistic-scale map (being built, issue #89)
 
 A new map at 1 unit = 1 metre is being built beside the board, from real map data. Until it has everything the board has, the board stays the game's map.

@@ -5,6 +5,7 @@ import { part, merge, box, cone, MAT, mesh } from '../../world/kit.js'
 import { badgeTexture } from '../../world/badges.js'
 import { BLACK, GLASS, CHROME, wheels, lamps, vehicle } from './parts.js'
 import { noPick, addBeams, BLINK_OFF, BLINK_ON, blinkSprite, sideMarkers } from './lights.js'
+import { hubs, mirrors, grille, roofLamps, steps, addDetail, detailGeo } from './detail.js'
 
 // ---------- dump trucks (Box Schakt), with a hockey club's sticker on each side of the tipper ----------
 // the tipper (bed) is its own group, hinged at its back edge (x -4.6) so it can tip; the gravel load sits in it
@@ -63,9 +64,16 @@ function addHazards(g) {
     was = lit; m.material = lit ? BLINK_ON : BLINK_OFF; beacon.material = lit ? BLINK_ON : BEACON_OFF; glow.forEach(q => { q.visible = lit })
   }
 }
+// the close-up detail (detail.js): the cab's mirrors, grille, roof lamps and steps, and the wheels' hubs (the rubbish truck
+// has the same cab and wheels: rubbishTruck.js)
+export const cabDetailGeo = detailGeo([
+  ...mirrors(4.55, 2.9, 1.3), ...grille(4.73, 1.45, 1.9, 4), ...roofLamps(4.6, 3.5, .9, 4), ...steps(4.4, .45, 1.25),
+  ...hubs([3.4, -2.6, -4], 1.1, .6, .55),
+])
 export const dumper = () => {
   const g = vehicle(PAINT.ifk.cab, dumperLamps), plane = new THREE.PlaneGeometry(3.4, 1.7), body = g.children[0]
   addHazards(g)
+  addDetail(g, cabDetailGeo)
   sideMarkers(g, [[g, [[4.4, .3]], 1.33], [g, [[2.3, .55], [.4, .55], [-1.5, .55]], 1.22]])
   const bed = new THREE.Group(); bed.position.set(-4.6, 1.1, 0); g.add(bed)
   addBeams(g, 4.75, .85, 1.1)

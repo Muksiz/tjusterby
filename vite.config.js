@@ -16,9 +16,14 @@ function assetEditor() {
       server.middlewares.use('/__asset', async (req, res) => {
         const send = (code, o) => { res.statusCode = code; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)) }
         try {
-          const { file, line, col, edit } = await body(req)
+          const { file, line, col, edit, srcs } = await body(req)
+          // (many parts at once, by their 'file:line:col': the model's parts list)
+          if (req.url.startsWith('/infos')) {
+            const files = {}, read = f => files[f] ??= readFileSync(fileOf(f), 'utf8')
+            return send(200, srcs.map(s => { const [f, l, c] = s.split(/:(?=\d)/); try { return partInfo(read(f), +l, +c, f) } catch (e) { return { error: e.message, label: s } } }))
+          }
           const path = fileOf(file), src = readFileSync(path, 'utf8')
-          if (req.url.startsWith('/info')) return send(200, partInfo(src, line, col))
+          if (req.url.startsWith('/info')) return send(200, partInfo(src, line, col, file))
           if (req.url.startsWith('/edit') && req.method === 'POST') {
             const out = editPart(src, line, col, edit)
             if (out !== src) writeFileSync(path, out)

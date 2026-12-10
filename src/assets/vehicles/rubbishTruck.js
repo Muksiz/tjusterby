@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { part, merge, box, MAT, mesh } from '../../world/kit.js'
 import { GLASS, CHROME, wheels, lamps, vehicle } from './parts.js'
 import { addBeams, sideMarkers } from './lights.js'
+import { addDetail } from './detail.js'
+import { cabDetailGeo } from './dumpTruck.js'
 
 // ---------- Lovisa's rubbish trucks (sopbil): a white cab, a green compactor body and its rear hatch, which swings up
 // at Valkom while it tips (userData.hose, the open hatch, shown while unloading; userData.shut, the closed one, hidden) ----------
@@ -22,6 +24,7 @@ export const sopbil = () => {
   const g = vehicle(sopGeo, lamps(4.75, -4.62, .85, 1.1)), shut = mesh(sopShutGeo, MAT.vc), open = mesh(sopOpenGeo, MAT.vc)
   open.visible = false; g.add(shut, open); addBeams(g, 4.75, .85, 1.1)
   g.userData.hose = open; g.userData.shut = shut
+  addDetail(g, cabDetailGeo)
   sideMarkers(g, [[g, [[4.4, .3]], 1.33], [g, [[1.2, .5], [-.9, .5]], 1.32]])
   return g
 }
