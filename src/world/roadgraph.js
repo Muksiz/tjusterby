@@ -139,7 +139,8 @@ function addSeg(N, type, a, b, pts, props = {}) {
   N.segs[id] = { id, type, a, b, pts, street: null, ...props }
   return N.segs[id]
 }
-export const segsAt = (N, nid) => Object.values(N.segs).filter(s => s.a === nid || s.b === nid)
+// (a network with an index, `N.at`: node id -> its segments, is read from that: the realistic-scale map's tiles, src/map/roadshape.js)
+export const segsAt = (N, nid) => N.at ? N.at.get(nid) ?? [] : Object.values(N.segs).filter(s => s.a === nid || s.b === nid)
 export const degree = (N, nid) => segsAt(N, nid).length
 // the way out of node nid along segment s: its points from that node on
 export const fromNode = (s, nid) => s.a === nid ? s.pts : [...s.pts].reverse()
