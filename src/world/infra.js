@@ -639,6 +639,18 @@ export function buildRoads(L, scene) {
     P.lap = P.s[ring.length]
     routes.cruise = P
   }
+  // what each route is for (P.goal; P.goalBack for one driven back along itself): debug mode shows a vehicle's goal
+  const goal = (P, g, back) => { if (!P) return; P.goal ??= g; if (back) P.goalBack ??= back }
+  for (const P of [routes.lastbil ?? []].flat()) goal(P, P.edgeOut ? 'E18 mot Kotka, av kartan' : 'Snigel: lossar bränsle', 'Hem till Kullo åkeri')
+  for (const P of [routes.lastbilHem ?? []].flat()) goal(P, 'Hem till Kullo åkeri')
+  const LINE_NAMES = ['Hagalund', 'Helsingfors', 'Mäntsälä', 'Pellinge', 'Kotka', 'Emsalö', 'Box', 'Seitlax']
+  ;[routes.buss ?? []].flat().forEach((P, i) => goal(P, `Linje ${LINE_NAMES[i] ?? i + 1}, av kartan`, 'Borgå busstation'))
+  for (const P of [routes.bussHem ?? []].flat()) goal(P, 'Borgå busstation')
+  goal(routes.sopbil, 'Valkom: tömmer soporna'); goal(routes.sopbilHem, 'Av kartan mot Borgå')
+  const TIP_NAMES = { skoldvik: 'Sköldvik', tjusterby: 'Tjusterby', borga: 'Borgå', hindhar: 'Hindhår' }
+  for (const [k, P] of Object.entries(routes.dumpers ?? {})) { goal(P, `Tippar i ${TIP_NAMES[k] ?? k}`, 'Hem till Box Schakt, lastar'); goal(P.hem, 'Hem till Box Schakt, lastar') }
+  for (const P of routes.coffee ?? []) goal(P, 'Fika på Biltema', 'Från fikat')
+  for (const P of routes.yard ?? []) goal(P, 'Vilar på gården', 'Från gården')
   // the roads closed to traffic (traffic.js drives round them; vehicles.js fades out the cars on them), and a counter
   // that moves on each change
   const closed = new Set()

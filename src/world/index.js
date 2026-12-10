@@ -14,6 +14,7 @@ import { FISH_SPOT } from './fishspot.js'
 import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
 import { buildVehicles } from './vehicles.js'
+import { debugView } from './debugview.js'
 import { buildSites } from './sites.js'
 import { buildWatcher } from './watcher.js'
 import { buildParticles } from './particles.js'
@@ -134,6 +135,12 @@ export async function createWorld(container, hooks, opts = {}) {
     onMeet: place => hooks.onMeet?.(place),
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, tripHooks)
+  // debug mode (src/debug.js): the roads, routes and held-up marks (debugview.js), and a stand-in for a background car
+  // being followed (it has no model of its own to follow: userData.car is the car, moved to it each frame)
+  const dbg = debugView(scene, L, infra, vehicles), carProxy = new THREE.Object3D()
+  carProxy.userData.kind = 'bil'; carProxy.visible = false
+  scene.add(carProxy)
+  let selInfo = null
   const sites = buildSites(L, scene, rail, emit, vehicles)
   const boats = buildBoats(L, scene)
   const gulls = buildGulls(scene)
@@ -386,6 +393,25 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     return { kind: o.userData.kind, obj: o, point: hit.point }
   }
+  // (debug mode: the background car whose middle is nearest the point on the screen, within 18 px)
+  const _cp = new THREE.Vector3()
+  function carNear(x, y) {
+    const r = renderer.domElement.getBoundingClientRect()
+    let best = null, bd = 18
+    for (const c of vehicles.carsOn()) {
+      _cp.set(c.x, c.y + 1, c.z).project(camera)
+      if (_cp.z > 1) continue
+      const d = Math.hypot(r.left + (_cp.x + 1) / 2 * r.width - x, r.top + (1 - _cp.y) / 2 * r.height - y)
+      if (d < bd) { bd = d; best = c }
+    }
+    return best
+  }
+  // (the stand-in where its car is; hidden once the car has left the road, so following it ends)
+  function moveProxy() {
+    const c = carProxy.userData.car
+    carProxy.visible = !!(c && dbg.on && vehicles.debugInfo(carProxy))
+    if (carProxy.visible) carProxy.position.set(c.x, c.y, c.z)
+  }
   for (const t of sites.towers) t.userData.kind = 'krep'
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
@@ -397,7 +423,12 @@ export async function createWorld(container, hooks, opts = {}) {
   el.addEventListener('pointerup', e => {
     if (roadEd) return // the road editor has the clicks
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
-    const h = pick(e.clientX, e.clientY)
+    let h = pick(e.clientX, e.clientY)
+    // (debug mode: a background car near the click, unless one of the player's vehicles was hit: follow it)
+    if (dbg.on && where === 'main' && !e.shiftKey && !FOLLOW_KINDS.includes(h?.kind)) {
+      const c = carNear(e.clientX, e.clientY)
+      if (c) { carProxy.userData.car = c; moveProxy(); startFollow(carProxy); return }
+    }
     if (!h) return
     // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
     // and on to another line, to clear a jam)
@@ -692,6 +723,12 @@ export async function createWorld(container, hooks, opts = {}) {
       emit.update(dt, reduce)
     }
     sites.update(t, dt, night, reduce, winterK)
+    // debug mode: the followed vehicle's state, its way ahead, the marks
+    if (dbg.on) {
+      if (carProxy.userData.car) moveProxy()
+      selInfo = follow && where === 'main' ? vehicles.debugInfo(follow) : null
+      dbg.update(dt, selInfo)
+    }
     hindharMan?.update(wt, night, reduce)
     if (felling != null && airForest) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     // camera: a scripted camera (cinematic) overrides flights and following
@@ -841,7 +878,10 @@ export async function createWorld(container, hooks, opts = {}) {
     // developer mode on or off (main.js DEV): shift-click sends a vehicle home, B shows the collision boxes
     setDev(on) { dev = !!on; if (!dev) vehicles.showBoxes(false) },
     // debug mode (main.js, src/debug.js): the collision boxes on while it is on
-    setDebug(on) { vehicles.showBoxes(!!on) },
+    setDebug(on) {
+      vehicles.showBoxes(!!on); dbg.set(on)
+      if (!on) { selInfo = null; carProxy.userData.car = null; carProxy.visible = false; if (follow === carProxy) { follow = null; hooks.onFollow?.(null) } }
+    },
     // a snapshot for debug mode's readout (debugLines): the frame rate, the background cars on the road, and each of the
     // player's fleets on the road and how many of them have stood or crawled for more than `held` s
     debugStats(held = 10) {
@@ -852,7 +892,10 @@ export async function createWorld(container, hooks, opts = {}) {
       return {
         fps: api.fps,
         cars: vehicles.cars.filter(c => c.on).length,
-        fleets: { Lastbilar: fleet(vehicles.trucks), Bussar: fleet(vehicles.buses), Dumprar: fleet(vehicles.dumpers), Sopbilar: fleet(vehicles.sopbil) },
+        fleets: { Tankbilar: fleet(vehicles.trucks), Bussar: fleet(vehicles.buses), Dumprar: fleet(vehicles.dumpers), Sopbilar: fleet(vehicles.sopbil) },
+        // what the vehicles held up now are waiting for (reason code -> how many), and the one followed
+        held: vehicles.debugHeld().reduce((a, h) => { a[h[3]] = (a[h[3]] || 0) + 1; return a }, {}),
+        sel: selInfo && { ...selInfo, way: undefined },
       }
     },
     showBoxes: on => vehicles.showBoxes(on),

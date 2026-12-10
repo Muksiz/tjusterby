@@ -441,11 +441,27 @@ stands at the start of its round, a bus on to the next of `LINES`; a dump truck 
 short of it, empty, and drives in to load as after any trip.
 The B key in developer mode (`showBoxes`) draws the collision boxes over the map (`drawBoxes`): the fleets orange, magenta
 while yielding or taking the way, the cars cyan, and anything driving through another red.
-Debug mode (Felsökningsläge, `src/debug.js`: `debugOn`, `debugLines`; DOM-free and tested) is a switch in the settings that
-shows only in developer mode, saved in `prefs.debug` and ignored outside developer mode. While on, main.js `setDebug` turns
-the collision boxes on (`world.setDebug`) and refreshes a readout in the map's bottom-right corner (`#dbg`) twice a second
-from `world.debugStats(HELD)`: the frame rate, the background cars on the road, and each of the player's fleets on the road
-with how many have stood or crawled for more than `HELD` s. New debug views go behind the same switch.
+Debug mode (Felsökningsläge, `src/debug.js`: DOM-free and tested) is a switch in the settings that shows only in
+developer mode, saved in `prefs.debug` and ignored outside developer mode. While on:
+- every vehicle the map holds is on it (`debugFleet` in main.js `worldState`: each fleet asked for `MANY`, and each fleet's
+  own cap in vehicles.js keeps it to what it holds; the depot, Box Schakt, the bus stops and the railway with them). Only
+  what is drawn changes, not the game or the save.
+- `world/debugview.js` draws the roads as the cars see them (`L.net.graph`, pale blue, crosses at the nodes; drawn again
+  when the network changes), the fleets' routes (every path in `infra.routes`, orange), a diamond over each vehicle held
+  up in the colour of why (`vehicles.debugHeld`, `reasonColor`: red lights, giving way, queueing, the blockade, parked), and
+  for the vehicle followed its way ahead (a green ribbon) to a ring at its goal. The collision boxes are on too.
+- A click on a vehicle follows it, as always, and a click near a background car follows that (index.js `carNear`, by its
+  place on the screen; `carProxy`, a stand-in moved to it each frame, is what the camera follows).
+- main.js `setDebug` refreshes a readout in the map's bottom-right corner (`#dbg`, folded away with its header, saved in
+  `prefs.debugFold`) twice a second from `world.debugStats(HELD)`: the frame rate, the cars, each fleet on the road and how
+  many have stood for more than `HELD` s, how many are held up for each reason, and the vehicle followed
+  (`vehicles.debugInfo`: its state, why it waits and for how long, its goal and the roads ahead; `selLines`).
+Why a vehicle is held up is a reason code set where it slows: `v.why` in `shuttle` and `roam` (the strongest limit that
+frame: `light`, `giveway`, `zone`, `ring`, `junction`, `merge`, `ahead`, `path`, `busout`, `queue`, `tipq`, `home`), `c.why`
+for a car (`light`, `blockade`, `park`, `car`, `mover`, or `j:` and `junction`'s own reason, `c.jwhy`), with `v.wt` / `c.wt`
+how long. `REASONS` in src/debug.js gives each its Swedish text and colour. A route's goal is `P.goal` (and `P.goalBack`
+for one driven back along itself), set at the end of infra.js `buildRoads`; a car's comes from its tour (`carGoal`: a
+car park's `name`, the edge, or the next tour). New debug views go behind the same switch.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out

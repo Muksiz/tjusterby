@@ -29,7 +29,7 @@ bun test             # Run all tests
 > **Utvecklarläge (`?dev`):** Öppna spelet med `?dev` i adressen (t.ex. `http://localhost:5173/?dev`) eller växla under *Inställningar → Utvecklarläge* för oändliga resurser och en separat sparfil.
 > - **Shift + klick** på en lastbil eller buss skickar tillbaka fordonet till depån respektive busstationen.
 > - **B** visar och döljer fordonens kollisionsboxar.
-> - **Felsökningsläge** (under *Inställningar*, syns bara i utvecklarläget) visar kollisionsboxarna och en mätare i kartans hörn: bildfrekvens, bilar på vägarna och dina fordon (hur många som står still).
+> - **Felsökningsläge** (under *Inställningar*, syns bara i utvecklarläget) sätter ut alla fordon kartan rymmer och visar vägarna, rutterna och kollisionsboxarna. En färgad romb över ett fordon visar varför det står (rött: rödljus, gult: väjer, blått: kö). Klicka på ett fordon, även en vanlig bil, för att följa det och se dess väg framåt, mål och status. Mätaren i hörnet kan fällas ihop.
 
 ---
 

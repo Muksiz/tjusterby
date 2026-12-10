@@ -1,4 +1,4 @@
-import { debugOn, debugLines, HELD } from './debug.js'
+import { debugOn, debugLines, debugFleet, HELD } from './debug.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
@@ -570,7 +570,7 @@ let world = null, booted = false, airState = S.won ? 'done' : null, endState = S
 let lovisaSeen = false, onMain = true
 // were the Lovisaborna rioting at the last tick
 let riotWas = false
-const worldState = () => ({
+const worldState = () => withDebug({
   traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, lax: stromOn(S) && S.lax >= 1, damm: !!S.done.p_damm, benkku: S.done.p_benkku ? (S.benkkuDown ? 'down' : 'up') : null, gupi: S.done.p_gupi ? (S.gupiLate > 0 ? 'hut' : 'mast') : null, haxPaved: !!S.done.p_haxvag, grus: !!S.gravel.job?.from?.includes('väglag'), kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState, done: Object.keys(S.done).filter(k => S.done[k]),
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
@@ -581,6 +581,8 @@ const worldState = () => ({
   gem: S.gemOn ? S.stage : null, end: endState,
   ville: S.villeT > 0 ? S.villeT : null, villeTrip: VILLE_TRIP,
 })
+// (debug mode: every vehicle the map holds, src/debug.js debugFleet; only what is drawn, not the game)
+function withDebug(G) { return debugOn(DEV, prefs) ? debugFleet(G) : G }
 const drawWorld = () => { if (world) world.sync(worldState()) }
 
 // income one vehicle brings home per trip, shown as a pop when it arrives (throttled per kind)
@@ -656,7 +658,7 @@ let newsIn = 0, newsRead = null
 let followObj = null, followKind = null, cruiseMusic = 0, onAir = false
 // only a Jokerit dump truck has a bad radio
 const jokRadio = () => followKind === 'dumper' && !!followObj?.userData.jokerit
-const FOLLOW_NAME = { traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', sopbil: 'sopbilen', cruise: 'amerikanaren', ville: 'Villes taxi' }
+const FOLLOW_NAME = { bil: 'bilen', traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', sopbil: 'sopbilen', cruise: 'amerikanaren', ville: 'Villes taxi' }
 function followChip(kind, obj = null) {
   followObj = obj; followKind = kind
   $('#follow').hidden = !kind && cruiseMusic <= 0
@@ -1062,16 +1064,30 @@ $('#rreset').addEventListener('click', () => {
 // ---------- debug mode ----------
 // Felsökningsläge (src/debug.js): only in developer mode, saved in prefs.debug. The collision boxes on the map and a
 // readout in the corner (#dbg), refreshed twice a second while it is on
+// (the readout folds away with its header's button, #dbgfold; prefs.debugFold keeps that)
 let dbgTimer = 0
 function setDebug() {
   const on = debugOn(DEV, prefs), box = $('#dbg')
   world?.setDebug?.(on)
+  drawWorld()
   box.hidden = !on
+  foldDebug(!!prefs.debugFold)
   clearInterval(dbgTimer)
   if (!on) return
-  const draw = () => { box.textContent = debugLines(world?.debugStats?.(HELD)).join('\n') }
-  draw(); dbgTimer = setInterval(draw, 500)
+  drawDebug(); dbgTimer = setInterval(drawDebug, 500)
 }
+function drawDebug() {
+  if (prefs.debugFold) return
+  const st = world?.debugStats?.(HELD)
+  $('#dbgtext').textContent = debugLines(st, st?.sel).join('\n')
+}
+function foldDebug(fold) {
+  prefs.debugFold = fold
+  $('#dbg').classList.toggle('fold', fold)
+  $('#dbgfold').setAttribute('aria-expanded', String(!fold))
+  $('#dbgfold').title = fold ? 'Visa felsökningen' : 'Dölj felsökningen'
+}
+$('#dbgfold').addEventListener('click', () => { foldDebug(!prefs.debugFold); savePrefs(); drawDebug() })
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
 const THEMES = ['green', 'light', 'oled']

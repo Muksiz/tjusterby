@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { debugOn, debugLines } from '../src/debug.js'
+import { debugOn, debugLines, debugFleet, selLines, reasonText, reasonColor, REASONS, REASON_COLORS, MANY } from '../src/debug.js'
 
 describe('debug mode', () => {
   test('is on only in developer mode with the switch on', () => {
@@ -10,13 +10,52 @@ describe('debug mode', () => {
     expect(debugOn(true, null)).toBe(false)
   })
 
-  test('the readout lists the frame rate, the cars and the fleets on the road', () => {
-    const lines = debugLines({ fps: 58, cars: 31, fleets: { Lastbilar: { n: 4, held: 1 }, Bussar: { n: 2, held: 0 }, Dumprar: { n: 0, held: 0 } } })
-    expect(lines).toEqual(['58 fps', 'Bilar: 31', 'Lastbilar: 4 (1 står)', 'Bussar: 2'])
+  test('puts every vehicle on the map, with what they need, and leaves the rest of the state alone', () => {
+    const G = { traktor: 1, lastbil: 0, dumper: 0, buss: 2, tag: 0, grav: 0, depot: false, busStops: false, rail: false, ang: 40, dc: 3, lovisa: { open: true, sopbil: 1 } }
+    const D = debugFleet(G)
+    for (const k of ['traktor', 'lastbil', 'dumper', 'buss', 'tag']) expect(D[k]).toBe(MANY)
+    expect(D.lovisa.sopbil).toBe(MANY)
+    expect(D.lovisa.open).toBe(true)
+    expect(D.grav).toBe(1)
+    expect(D.depot && D.busStops && D.rail).toBe(true)
+    expect(D.dumpMode).toBe('work')
+    expect([D.ang, D.dc]).toEqual([40, 3])
+    // (a copy: the game's own state is untouched)
+    expect(G.lastbil).toBe(0)
+    expect(G.lovisa.sopbil).toBe(1)
+    expect(debugFleet({ ...G, grav: 3 }).grav).toBe(3)
+  })
+
+  test('every reason has Swedish text and a colour of its kind', () => {
+    for (const [code, [text, kind]] of Object.entries(REASONS)) {
+      expect(reasonText(code)).toBe(text)
+      expect(reasonColor(code)).toBe(REASON_COLORS[kind])
+    }
+    expect(reasonColor('light')).not.toBe(reasonColor('j:right'))
+    expect(reasonText('nyss')).toBe('Väntar (nyss)')
+    expect(reasonText(null)).toBe(null)
+    expect(reasonColor('nyss')).toBe(0xffffff)
+  })
+
+  test('the readout lists the frame rate, the cars, the fleets on the road and why vehicles wait', () => {
+    const lines = debugLines({ fps: 58, cars: 31, fleets: { Tankbilar: { n: 4, held: 1 }, Bussar: { n: 2, held: 0 }, Dumprar: { n: 0, held: 0 } }, held: { car: 2, light: 5, park: 0 } })
+    expect(lines.slice(0, 4)).toEqual(['58 fps', 'Bilar: 31', 'Tankbilar: 4 (1 står)', 'Bussar: 2'])
+    // (the reasons, most first, none with none)
+    expect(lines.slice(4, 8)).toEqual(['', 'Väntar:', '  5 × Rött ljus', '  2 × I kö bakom en bil'])
+    expect(lines.at(-1)).toBe('Klicka på ett fordon för att följa det')
   })
 
   test('the readout copes with no snapshot or missing parts', () => {
     expect(debugLines(null)).toEqual([])
-    expect(debugLines({})).toEqual(['0 fps', 'Bilar: 0'])
+    expect(debugLines({})).toEqual(['0 fps', 'Bilar: 0', '', 'Klicka på ett fordon för att följa det'])
+  })
+
+  test('the vehicle followed: what it does and why, its goal and its roads', () => {
+    expect(selLines({ name: 'Buss', state: 'moving', why: 'j:right', wt: 4.4, goal: 'Linje Pellinge, av kartan', roads: ['r0', 'r3'] }))
+      .toEqual(['Buss', '  Högerregeln (4 s)', '  Mål: Linje Pellinge, av kartan', '  Väg: r0 → r3'])
+    expect(selLines({ name: 'Bil', state: 'moving', why: null, wt: 0, speed: 10, goal: 'Av kartan via r6', roads: [] }))
+      .toEqual(['Bil', '  Kör', '  36 km/h', '  Mål: Av kartan via r6'])
+    expect(selLines({ name: 'Dumper', state: 'tip', why: null, goal: null, boss: true, ghost: false })).toEqual(['Dumper', '  Tippar, tar sig fram'])
+    expect(selLines({ name: 'Tankbil', state: 'moving', why: 'light', wt: .4, ghost: true })[1]).toBe('  Rött ljus, kör igenom')
   })
 })
