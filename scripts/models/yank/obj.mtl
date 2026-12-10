@@ -30,15 +30,15 @@ Kd 0.6549019607843137 0.6784313725490196 0.6941176470588235
 d 1
 illum 0.0
 
-newmtl color_16711935
-Ka 0 0 0 
-Kd 1 0 1
-d 1
-illum 0.0
-
 newmtl color_16744448
 Ka 0 0 0 
 Kd 1 0.5019607843137255 0
+d 1
+illum 0.0
+
+newmtl color_16711935
+Ka 0 0 0 
+Kd 1 0 1
 d 1
 illum 0.0
 
