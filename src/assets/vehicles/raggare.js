@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { part, merge, box, MAT, mesh } from '../../world/kit.js'
 import { GLASS, CHROME, wheels, lamps } from './parts.js'
 import { addBeams, BLINK_OFF } from './lights.js'
-import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps } from './cruiser.js'
+import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, cruiserAmber } from './cruiser.js'
 import * as volvo from './volvo.js'
 
 // The raggare's old cars (their meetups at Kungsporten: the background traffic's ragg cars): an eighties wedge-nosed
@@ -34,7 +34,7 @@ const RAGG = {
 }
 RAGG.volvo = { paint: volvo.paint, rest: volvo.rest, lamps: { front: volvo.front, rear: volvo.rear }, drl: volvo.drl, blink: volvo.blink,
   colors: [0xe4e1d8, 0x24324f, 0x7a1c22, 0x3f4f43, 0x8d9296, 0x1d1f21, 0x9a6b3a], len: 4.8 }
-RAGG.yank = { paint: cruiserBody, roof: cruiserRoof, rest: cruiserRest, pairs: CRUISER_PAINT, lamps: cruiserLamps, len: 5.4 }
+RAGG.yank = { paint: cruiserBody, roof: cruiserRoof, rest: cruiserRest, pairs: CRUISER_PAINT, lamps: cruiserLamps, blink: cruiserAmber, len: 5.4 }
 // one of the raggare's cars, kind k, in its own paint (r: a seeded random)
 function raggCar(k, r) {
   const M = RAGG[k], g = new THREE.Group(), tint = c => { const m = MAT.vcShiny.clone(); m.color.set(c); return m }
