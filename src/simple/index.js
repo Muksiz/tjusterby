@@ -11,6 +11,9 @@ import { makeGrid, unpackHeights, wetness, fieldAt, ROAD_UP } from './ground.js'
 import { createTerrain } from './terrain.js'
 import { buildWater } from './water.js'
 import { buildRoads } from './roads.js'
+import { groundOf } from './land.js'
+import { setRoadActions, actionsOf, replay } from '../world/roadgraph.js'
+import { applyLive, createRoadTool } from '../world/roadtool.js'
 import { createForest, buildHouses } from './nature.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { buildPlaces } from './places.js'
@@ -40,7 +43,7 @@ import { buildFishing } from '../world/fishing.js'
 import { FISH_SPOT } from '../world/fishspot.js'
 import { pier as pierModel } from '../assets/buildings/refinery.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
-import { SPURS, fitSite, pointsOf, layLots, parksOn, nearLots, onLots, lotPoints } from './lots.js'
+import { layAll, parksOn, nearLots, onLots, lotPoints } from './lots.js'
 import { kungsportenLot } from '../world/towns.js'
 import { buildFlood, HAMMARS } from '../world/flood.js'
 import { buildGem, gemifyScene, inGem, stageView } from '../world/gem.js'
@@ -87,6 +90,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const progress = opts.onProgress || (() => {})
   const board = 'main', S = SIMPLE[board]
   setBoard(S)
+  // what the player has done to the roads (main.js S.roads, by board; roadgraph.js): this map's under a key of its own,
+  // apart from the old board's ('main')
+  const ROAD_BOARD = 'ny-' + board
+  setRoadActions(opts.roads)
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 2 : 1))
   renderer.shadowMap.enabled = true
@@ -174,20 +181,19 @@ export async function createWorld(container, hooks, opts = {}) {
   // the board's car parks (lots.js): Snigel's and Hax's places fitted to the streets here (each lot clear of them, on
   // land, its road straight out to one), then each lot on a short road of its own, from its way in out to the street
   // (one by one: each fitted to the streets with the roads before it on them)
-  const laidLots = []
-  {
-    const on = (x, z) => x > S.x0 + 4 && x < S.x1 - 4 && z > S.z0 + 4 && z < S.z1 - 4 && !water(x, z)
-    for (const sp of SPURS) {
-      if (sp.site) {
-        const f = fitSite({ x0: SITES[sp.site][0], z0: SITES[sp.site][1], a0: SITES[sp.face], rect: sp.rect, end: sp.end, out: sp.out }, pointsOf(N), { ok: on, ground: natural })
-        if (f) { SITES[sp.site] = [f.x, f.z]; SITES[sp.face] = f.a; if (places.game?.[sp.site]) places.game[sp.site] = [f.x, f.z] }
-      }
-      laidLots.push(...layLots(N, { ground: natural }, [sp]))
-    }
+  const laidLots = layAll(N, { rect: S, natural, water, game: places.game })
+  // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
+  const waterY = (x, z) => {
+    const Wm = meta.water, i = Math.floor(x - Wm.x0), j = Math.floor(z - Wm.z0), v = i >= 0 && j >= 0 && i < Wm.w && j < Wm.h ? wlev[j * Wm.w + i] : -32768
+    return v === -32768 ? 0 : v / 100
   }
+  const roadEnv = { ground: natural, water, waterY }
+  replay(N, actionsOf(ROAD_BOARD), roadEnv)
   progress('Lägger vägarna…')
   const roads = buildRoads(scene, N, { natural, water, wet })
   const L = roads.L
+  // (what a road the player builds is planned in, roadtool.js roadEnv: the railway too, once it is laid)
+  L.net.env = { ...roadEnv, rail: (x, z) => L.railD?.(x, z) ?? 99 }
   progress('Formar landskapet…')
   // (the ground as drawn: Hammars' flood lowers it where the sea comes, groundY, once it is built below)
   let flood = null
@@ -229,10 +235,18 @@ export async function createWorld(container, hooks, opts = {}) {
   // (nor on the airport's plot: its own forest, buildAirForest, stands there until it is felled)
   const plotPts = []
   for (let u = -AIR.len / 2 - PLOT.du; u <= AIR.len / 2 + PLOT.du; u += 8) for (let v = PLOT.v0; v <= PLOT.v1; v += 8) { const [x, z] = fromRunway(u, v); plotPts.push({ x, z, w: 12, d: 12 }) }
-  const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...houses, ...places.tanks.map(t => ({ x: t.x, z: t.z, w: t.r * 1.5, d: t.r * 1.5 })),
+  // (the landmarks, the refinery's tanks and the game's places: no road through them either, roadtool.js)
+  const siteList = [...places.tanks.map(t => ({ x: t.x, z: t.z, w: t.r * 1.5, d: t.r * 1.5 })),
     ...Object.entries(places.sites).filter(([, p]) => p).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
-    ...Object.entries(places.game ?? {}).filter(([k, p]) => typeof p[0] === 'number' && places.rooms?.[k] > 0).map(([k, p]) => ({ x: p[0], z: p[1], w: places.rooms[k] * 1.42, d: places.rooms[k] * 1.42 }))])
+    ...Object.entries(places.game ?? {}).filter(([k, p]) => typeof p[0] === 'number' && places.rooms?.[k] > 0).map(([k, p]) => ({ x: p[0], z: p[1], w: places.rooms[k] * 1.42, d: places.rooms[k] * 1.42 }))]
+  const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...houses, ...siteList])
   let hg = freeOf([])
+  {
+    const sg = houseGrid(siteList)
+    L.houses = houses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
+    L.nearSite = (x, z, pad = 0) => !sg.free(x, z, pad)
+    L.keepOut = (x, z, pad = 0) => onPlot(x, z, pad) || onLots(x, z, pad)
+  }
   // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
   const ways = planner(L.net.graph)
   faceStreets(ways)
@@ -295,6 +309,13 @@ export async function createWorld(container, hooks, opts = {}) {
   const infra = {
     routes: { ...fleetRoutes(L, kit, ways), ...busRoutes(L, kit, ways, L.stops.busA) }, closed: new Set(), cutRoad() {}, showRoad() {}, pave() { return [] },
     haulRoads: done => dirt.haulRoads(done), tips: grey => dirt.tips(grey),
+    // the road tool changed the network (roadtool.js applyLive): its roads drawn again, and the ground shaped to the
+    // streets as they are now (applyRoad draws the terrain and forest round the change again)
+    refresh(change) {
+      roads.refresh(change)
+      const G = groundOf(L.roads, { natural, wet })
+      L.height = L.groundY = G.height; L.roadD = G.roadD; L.beds = G.beds
+    },
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
@@ -308,7 +329,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in)
-  const forest = createForest(scene, { yAt: drawnY, low: quality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: L.roadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  const forest = createForest(scene, { yAt: drawnY, low: quality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
   // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
   // keeps its ground
@@ -694,7 +715,41 @@ export async function createWorld(container, hooks, opts = {}) {
   requestAnimationFrame(frame)
 
   const noop = () => {}
+  // ---------- the road tools (world/roadtool.js), on this map's network ----------
+  const groundUnder = (cx, cy) => {
+    const r = el.getBoundingClientRect()
+    ndc.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1)
+    ray.setFromCamera(ndc, camera)
+    const hit = ray.intersectObjects(terrain.group?.children ?? [])[0]
+    return hit ? [hit.point.x, hit.point.z] : null
+  }
+  // a change to the roads, live (applyLive), and the terrain and forest drawn again over the box it covers: the
+  // segments it adds, changes and takes away, and the junctions it touched, with the ground's ease round them
+  const roadBoard = { scene, L, infra, vehicles, terrain: null }
+  const applyRoad = act => {
+    const was = { ...L.net.N.segs }
+    const change = applyLive(roadBoard, act), segs = L.net.N.segs
+    const box = [Infinity, Infinity, -Infinity, -Infinity], grow = P => { for (const p of P) { box[0] = Math.min(box[0], p[0] - 16); box[1] = Math.min(box[1], p[1] - 16); box[2] = Math.max(box[2], p[0] + 16); box[3] = Math.max(box[3], p[1] + 16) } }
+    for (const id of [...(change.segs ?? []), ...(change.changed ?? [])]) if (segs[id]) grow(segs[id].pts)
+    for (const id of change.removed ?? []) if (was[id]) grow(was[id].pts)
+    for (const nid of change.nodes ?? []) { const n = L.net.N.nodes[nid]; if (n) grow([[n.x, n.z]]) }
+    if (box[0] < box[2]) { const [x0, z0, x1, z1] = box; terrain.refresh(x0, z0, x1, z1); forest.refresh(x0, z0, x1, z1) }
+    return change
+  }
+  let roadEd = null
+  function openRoads(on) {
+    closeRoads()
+    follow = null; fly = null; hooks.onFollow?.(null)
+    roadEd = createRoadTool({ scene, camera, el, container, controls, ground: groundUnder, board: roadBoard, apply: applyRoad }, on)
+    roadEd.board = ROAD_BOARD
+    return roadEd
+  }
+  function closeRoads() { roadEd?.dispose(); roadEd = null }
+
   const api = {
+    openRoads,
+    closeRoads,
+    get roadEditor() { return roadEd },
     fps: 0,
     meta, N, L,
     get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },

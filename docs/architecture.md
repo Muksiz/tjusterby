@@ -761,8 +761,22 @@ board stays the game's map.
   the map; `parksOn` gives the map its `parks` and `meets` (`vehicles.js` reads `L.map.meets` where a map has its
   own) as copies of the board's lots on those roads. Kungsporten's lot is drawn by `towns.js` `kungsportenLot`, on
   the board and here; the houses and trees keep off the lots and their roads (`onLots`, `lotPoints`, `nearLots`).
+  `layAll` does all of it as the map is built.
+- The road tools (issue #147): "Bygg vägar" works on this map's network as on the board (`world/roadtool.js`). The
+  player's changes are saved under the map's own key (`S.roads['ny-main']`, apart from the old board's `main`) and
+  replayed (`roadgraph.js` `replay`) on the network as the map has it, after the airport's plot is cleared and the car
+  parks' roads are laid, before the streets are built from it. `roads.js` keeps the road layer (`createRoadLayer`)
+  out of the scene and draws it baked into a few meshes per square of the board; `refresh(change)` redraws what a change
+  touched in the layer and bakes only the squares it lies in again. A change live (`applyRoad`, the tool's `apply`):
+  `applyLive` changes the network, the streets and the traffic; `infra.refresh` redraws the roads and works the ground
+  out again from the streets (`land.js` `groundOf`: `L.height`, `L.roadD`), and the terrain and forest are drawn
+  again over the box it covers (`terrain.refresh`, `forest.refresh`: the trees keep off the new road, and grow back
+  where one was bulldozed). What a road can't run through: houses (`L.houses`), the landmarks and the game's places
+  (`L.nearSite`), the airport's plot and the car parks (`L.keepOut`), and the railway (`L.net.env.rail`).
 - `tests/simpletraffic.test.js` covers which junctions get lights.
 - `tests/simplerail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
+- `tests/simpleroads.test.js` covers building, rebuilding and bulldozing on the main map's network, saving and replaying
+  apart from the old board, and a map built with a new road.
 - `tests/simplelots.test.js` covers fitting a place to the streets, and the cars, commuters and raggare finding their
   way into each lot on the main map's network.
 - `tests/simplesea.test.js` covers the distance to the shore, the harbour, the fishing spot and a voyage in another
