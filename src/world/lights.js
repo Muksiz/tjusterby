@@ -12,6 +12,8 @@ import { CYCLE, phaseState, newSignal, stepSignal } from './signal.js'
 // .8 short of it), each light's stop; the posts stand POST_AHEAD further in, a little ahead of a waiting car's front, so
 // it plainly waits before its light
 const POST_AHEAD = 2.8
+// lights on the same through road closer than this share a cycle
+const SYNC_R = 90
 const LAMP = [0xff3b2f, 0xffb21e, 0x3fdc5a] // red, amber, green, top to bottom
 
 export function buildLights(L, root) {
@@ -60,6 +62,14 @@ export function buildLights(L, root) {
     }
   }
   for (const { g, geo } of housing) { const m = mesh(geo); g.add(m) }
+  // lights close together on the same through road (in Borgå, the three on r0 where r9, r7 and r3 meet it) run as one, on
+  // one clock: the through road green at all of them at once, so a queue let go at one isn't stopped at the next, and the
+  // all-red waits for every box in the group to clear
+  const sigs = []
+  for (const light of list) {
+    const near = list.find(o => o !== light && o.sig !== light.sig && o.thru === light.thru && sigs.includes(o.sig) && Math.hypot(o.x - light.x, o.z - light.z) < SYNC_R)
+    if (near) { light.sig = near.sig; near.group.push(light); light.group = near.group } else { sigs.push(light.sig); light.group = [light] }
+  }
   // the state of a phase now: 'g', 'y' or 'r' (signal.js)
   const state = (light, ph) => phaseState(light.sig.tau, ph)
   const byNode = new Map(list.map(l => [l.node, l]))
@@ -89,7 +99,7 @@ export function buildLights(L, root) {
     },
     // on by dt; busy(light): is anyone in its junction box (the all-red waits for it to clear: signal.js)
     update(dt, busy) {
-      for (const light of list) stepSignal(light.sig, dt, !!busy?.(light))
+      for (const light of list) if (light.group[0] === light) stepSignal(light.sig, dt, !!busy && light.group.some(busy))
       for (const light of list) for (const ph of [0, 1]) {
         const s = state(light, ph)
         light.mats[ph].forEach((m, i) => { m.emissiveIntensity = (i === 0 && s === 'r') || (i === 1 && s === 'y') || (i === 2 && s === 'g') ? 2.4 : 0 })

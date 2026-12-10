@@ -139,10 +139,11 @@ export const TIP_PILE = 6.5
 // TIP_SPEC: [road, a point by it, a point on the side the spur goes off to, the spur's length with the pile]. The spur
 // leaves the road at a right angle from its edge: TIPS[k] = [where it leaves the road, the far end], worked out from the
 // shaped road (tipsOn, in buildLand); until then from the road as drawn in data.js, near enough for keeping it clear.
-// Borgå's off r0, Tjusterby's off Kungsvägen past the bus stop, Sköldvik's off the Sköldvik road, Hindhår's off
+// Borgå's off the Emsalö road (r7) between r15 and r21, south of town (not by r0's lights in Borgå, where a dump truck
+// turning in or queueing for it stood in a junction), Tjusterby's off Kungsvägen past the bus stop, Sköldvik's off the Sköldvik road, Hindhår's off
 // Hindhårsvägen (r10) west of the village, into the wood north of it
 export const TIP_SPEC = {
-  borga: ['r0', [590, 128.8], [589, 114], 15], tjusterby: ['r1', [331, 181], [348, 183], 17],
+  borga: ['r7', [471, 302], [459, 294], 15], tjusterby: ['r1', [331, 181], [348, 183], 17],
   skoldvik: ['r2', [224, 499], [205, 498], 18], hindhar: ['r10', [143, 105], [143, 90], 16],
 }
 const spurOn = (line, w, [, at, to, len]) => {

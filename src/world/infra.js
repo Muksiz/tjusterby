@@ -452,11 +452,10 @@ export function buildRoads(L, scene) {
   // and each tip by a way of its own, so they don't all crowd the old road:
   //   Sköldvik: the old Helsinki road (r0) to Kullo and down the Sköldvik road (r2)
   //   Tjusterby: r0 on to Tjusterby and up Kungsvägen (r1) past the bus stop
-  //   Borgå: on to the E18 at Kullo (ramp1), off it at Kungsporten (ramp6), Västra Mannerheimleden (r9) and r0 into Borgå;
-  //     home round Kungsporten's big roundabout, on to the E18 (ramp8) and off it at Kullo (ramp3)
-  //   Hindhår: the E18 likewise to Kungsporten, round both roundabouts on to Kungsvägen (r1) and Hindhårsvägen (r10); home
+  //   Borgå: r0 east to r15 and on to the Emsalö road (r7), south of town, away from the lights in Borgå
+  //   Hindhår: on to the E18 at Kullo (ramp1), off it at Kungsporten (ramp6), round both roundabouts on to Kungsvägen (r1) and Hindhårsvägen (r10); home
   //     the same way back to the E18 and Kullo
-  // The ramps are one way, so those two have a way home of their own (P.hem): the trip home built as it is driven, then
+  // The ramps are one way, so that one has a way home of their own (P.hem): the trip home built as it is driven, then
   // turned to run from home to the tip like the way out (vehicles.js drives it backwards)
   const tipWay = k => ['field', TIPS[k][0], tipEnd(TIPS[k]), 0], tipBack = k => ['field', tipEnd(TIPS[k]), TIPS[k][0], 0]
   const yardIn = ['field', { pts: yardPts([[Y.gate, 28], Y.home]) }, null, yardOut[3]]
@@ -472,19 +471,21 @@ export function buildRoads(L, scene) {
     skoldvik: route([...fromYard(r0r2), ['r2', r0r2, TIPS.skoldvik[0], 1.3], tipWay('skoldvik')]),
     tjusterby: route([...fromYard(r1Jn), ['r1', r1Jn, TIPS.tjusterby[0], 1.3], tipWay('tjusterby')]),
   }
+  // Borgå's tip is south of town on Emsalövägen: along r0 to r15 (an unlit junction), r15 to r7, and back the same way,
+  // clear of the lights at Kungsporten and in Borgå
+  if (out.r15 && out.r7) {
+    const r0r15 = meet(out.r0, out.r15), r15r7 = meet(out.r15, out.r7)
+    routes.dumpers.borga = route([...fromYard(r0r15), ['r15', r0r15, r15r7, 1.3], ['r7', r15r7, TIPS.borga[0], 1.3], tipWay('borga')])
+  }
   if (R.ramp1 && R.ramp3 && R.ramp6 && R.ramp8 && kp) {
     const r0r9 = meet(out.r0, out.r9), big = kp.at
     const onE18 = [...fromYard(r0r2), ['r2', r0r2, R.ramp1.A, 1.3], ['ramp1', R.ramp1.A, R.ramp1.B, 0], ['e18', R.ramp1.B, R.ramp6.B, 4, RAMP_END, RAMP_END], ['ramp6', R.ramp6.B, R.ramp6.A, 0]]
     const offE18 = [['r9', big('r9'), R.ramp8.A, 1.3], ['ramp8', R.ramp8.A, R.ramp8.B, 0], ['e18', R.ramp8.B, R.ramp3.B, 4, RAMP_END, RAMP_END], ['ramp3', R.ramp3.B, R.ramp3.A, 0], ['r2', R.ramp3.A, r0r2, 1.3], ['r0', r0r2, gate, 1.3], yardIn]
     const way = (there, back) => Object.assign(route(there), { e18: true, hem: Object.assign(reversed(route(back)), { e18: true }) })
-    routes.dumpers.borga = way(
-      [...onE18, ['r9', R.ramp6.A, r0r9, 1.3], ['r0', r0r9, TIPS.borga[0], 1.3], tipWay('borga')],
-      [tipBack('borga'), ['r0', TIPS.borga[0], r0r9, 1.3], ['r9', r0r9, R.ramp8.A, 1.3], ...offE18.slice(1)])
     routes.dumpers.hindhar = way(
       [...onE18, ['r9', R.ramp6.A, big('r9'), 1.3], ...kp.from('r9'), ['r1', kp.r1Ring, r1r10, 1.3], ['r10', r1r10, TIPS.hindhar[0], 1.3], tipWay('hindhar')],
       [tipBack('hindhar'), ['r10', TIPS.hindhar[0], r1r10, 1.3], ['r1', r1r10, kp.r1Ring, 1.3], ...kp.to('r9'), ...offE18])
   } else {
-    routes.dumpers.borga = route([...fromYard(TIPS.borga[0]), tipWay('borga')])
     routes.dumpers.hindhar = route([...fromYard(r1Jn), ['r1', r1Jn, r1r10, 1.3], ['r10', r1r10, TIPS.hindhar[0], 1.3], tipWay('hindhar')])
   }
   // the drivers' rest without coffee (dumpState 'tired'): each parks in a bay of its own in the yard
