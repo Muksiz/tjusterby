@@ -558,9 +558,12 @@ export async function createWorld(container, hooks, opts = {}) {
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
-    const h = pick(e.clientX, e.clientY)
+    let h = pick(e.clientX, e.clientY)
+    // a gull near the click (they're small, so near is enough), unless a vehicle or the golden bale was hit
+    if (!followable.includes(h?.obj) && h?.kind !== 'golden') { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     if (!h) return
-    if (h.kind === 'golden') {
+    if (h.kind === 'mås') startFollow(h.obj)
+    else if (h.kind === 'golden') {
       const pos = sites.takeGolden(), text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
     } else if (followable.includes(h.obj)) startFollow(h.obj)
@@ -576,7 +579,8 @@ export async function createWorld(container, hooks, opts = {}) {
   })
   function updateHover() {
     if (!mouse) return
-    const h = pick(mouse.x, mouse.y)
+    let h = pick(mouse.x, mouse.y)
+    if (!followable.includes(h?.obj) && h?.kind !== 'golden') { const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     el.style.cursor = h ? 'pointer' : ''
     overlay.tip(h ? hooks.tip?.(h.kind, h) || null : null, mouse.x, mouse.y)
   }

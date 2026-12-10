@@ -508,6 +508,11 @@ export async function createWorld(container, hooks, opts = {}) {
       const j2 = !h && junctionNear(e.clientX, e.clientY)
       if (j2) { followJunction(j2); return }
     }
+    // a gull near the click (they're small, so near is enough), unless a vehicle, a bale or the golden bale was hit
+    if (where === 'main' && !FOLLOW_KINDS.includes(h?.kind) && h?.kind !== 'bale' && h?.kind !== 'golden') {
+      const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect())
+      if (g) { startFollow(g); return }
+    }
     if (!h) return
     // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
     // and on to another line, to clear a jam)
@@ -585,7 +590,12 @@ export async function createWorld(container, hooks, opts = {}) {
       ray.setFromCamera(ndc, camera)
       if (where === 'main' && tabletop.hit(ray)) { hover = 'kompass'; el.style.cursor = 'grab'; overlay.tip(hooks.tip?.('kompass') || null, mouse.x, mouse.y); return }
     }
-    const h = pick(mouse.x, mouse.y)
+    let h = pick(mouse.x, mouse.y)
+    // (a gull near the pointer, as a click would take it)
+    if (where === 'main' && !FOLLOW_KINDS.includes(h?.kind) && h?.kind !== 'bale' && h?.kind !== 'golden') {
+      const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect())
+      if (g) h = { kind: 'mås', obj: g }
+    }
     const key = h ? h.kind + (h.index ?? '') + (h.obj?.id ?? '') : null
     el.style.cursor = h ? 'pointer' : ''
     if (!h) { overlay.tip(null); hover = null; return }

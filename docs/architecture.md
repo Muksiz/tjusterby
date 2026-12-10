@@ -213,7 +213,8 @@ Three layers, with data flowing one way:
    `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
    the other modules build meshes from them.
    The 3D models live in `src/assets/`, one file per asset, in a folder per family: `nature/` (tree, rock,
-   sailboat, motorboat, gull, bale), `buildings/` (house, cathedral, manor, kungsporten, refinery, dataCentre, tower,
+   sailboat, motorboat, gull (a herring gull whose wings bend at the wrist and glide between bursts of flapping, `wingPose`; all
+   the gulls are one flock, `gullFlock`: five instanced meshes, five draw calls), bale), `buildings/` (house, cathedral, manor, kungsporten, refinery, dataCentre, tower,
    runway, snigelLogo, benkku, gupiMast, strom, rink, pitch, swimHall, busStop), `vehicles/` (tractor, tanker,
    dumpTruck, lowboy, digger, rubbishTruck, bus, train, freight, car, ville, cruiser, raggare, plane; `parts.js` and
    `lights.js` hold what they share: wheels, lamps, headlight beams, indicators; `models.js` is `MODELS`, the
@@ -238,7 +239,10 @@ Three layers, with data flowing one way:
    own until it has them; behind, the outer red tail light a side flashes, as on an old American car (`cruiserTail`); glows at `AMBER_AT` and `TAIL_AT`;
    `CRUISER_BEAM`), and has no roof of its own colour
    when `cruiserRoof` is null). Its Tinkercad export is in `scripts/models/yank/`. `tests/model-import.test.js`.
-   Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
+   Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it, and so does a click near a gull
+   (on both maps; `buildGulls` in `world/nature.js` gives each gull an empty stand-in, kind 'mås', and `near` finds the one
+   drawn within `NEAR_PX` of the pointer, since a gull is only a few pixels wide; it has no radio, and the chip's arrows
+   leave it out); the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types), and its ✕
    (`#fstop`) or Escape lets go. While following, a drag (left button or one finger) orbits round the vehicle instead of
    panning (`orbitFollow` swaps MapControls' LEFT/ONE each frame), so moving the camera never drops the follow. With
