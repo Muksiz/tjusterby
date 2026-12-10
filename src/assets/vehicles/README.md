@@ -25,7 +25,8 @@ the yank. **Importing again overwrites both files, and with them any edits made 
 | Cyan    | `#00FFFF` | Second paint (`paint2`): a two-tone roof                                        |
 
 - `--tint RRGGBB` (and `--tint2`) names a colour of your own model as the paint instead of magenta (cyan), for a
-  model drawn in its own colours.
+  model drawn in its own colours. `--tail RRGGBB` does the same for the tail lights (the golf's are Tinkercad's swatch
+  red `E91D2D`).
 - A shade within about 12 of each of red, green and blue still counts (the nearest rule colour wins, so `#FAFAFA` is a
   running light, not a headlight; running lights only within 4), so use other whites and reds for everything else,
   wheels included: `#F0F0EE` for white paint, `#C8312A` for red.
@@ -46,6 +47,7 @@ now: the yank 5.4, cars about 4.4 to 4.8, the bus 10.4.
 | Name   | Vehicle                                                                 | Command                                                                                   |
 |--------|-------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | `yank` | the raggare's fifties cruiser, at their meetups and on the night cruise | `bun scripts/model-import.js scripts/models/yank/tinker.obj scripts/models/yank/obj.mtl --name yank --length 5.4` |
+| `golf` | the raggare's eighties hatchback (a mk2), at their meetups | `bun scripts/model-import.js scripts/models/golf/tinker.obj scripts/models/golf/obj.mtl --name golf --length 4 --tail E91D2D` |
 | `volvo` | the raggare's eighties estate (a 745), at their meetups | `bun scripts/model-import.js scripts/models/volvo/tinker.obj scripts/models/volvo/obj.mtl --name volvo --length 4.8` |
 
 The yank's flashers on the night cruise: orange parts at the front become its amber flashers (until it has some,

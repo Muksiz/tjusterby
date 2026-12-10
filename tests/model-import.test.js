@@ -44,7 +44,7 @@ describe('model import', () => {
     expect(roleOf(0xff0000)).toBe('tail'); expect(roleOf(0xc8312a)).toBe('body')
     expect(roleOf(ROLE_COLORS.blink)).toBe('blink'); expect(roleOf(0xffb02e)).toBe('body')
     expect(roleOf(0xff00ff)).toBe('paint'); expect(roleOf(0x00ffff)).toBe('paint2')
-    expect(roleOf(0x61676a, 0x61676a)).toBe('paint'); expect(roleOf(0xf4f4f2, null, 0xf4f4f2)).toBe('paint2')
+    expect(roleOf(0x61676a, 0x61676a)).toBe('paint'); expect(roleOf(0xe91d2d)).toBe('body'); expect(roleOf(0xe91d2d, null, null, 0xe91d2d)).toBe('tail'); expect(roleOf(0xf4f4f2, null, 0xf4f4f2)).toBe('paint2')
     // the running lights' near-white is not a headlight: the nearest rule colour wins
     expect(roleOf(0xfafafa)).toBe('drl'); expect(roleOf(0xfdfdfd)).toBe('head'); expect(roleOf(0xf6f6f6)).toBe('drl'); expect(roleOf(0xf4f4f4)).toBe('head')
   })
