@@ -1079,6 +1079,18 @@ function foldDebug(fold) {
   $('#dbgfold').title = fold ? 'Visa felsökningen' : 'Dölj felsökningen'
 }
 $('#dbgfold').addEventListener('click', () => { foldDebug(!prefs.debugFold); savePrefs(); drawDebug() })
+// the traffic log (src/debuglog.js): saved as a JSON file with instructions for whoever reads it, and the game's state
+$('#dbgsave').addEventListener('click', () => {
+  const data = world?.debugLog?.({ game: { own: S.own, route: S.route ?? null, gem: S.gemOn ? S.stage : null, ang: Math.round(S.ang) } })
+  if (!data) return
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
+  a.download = `tjusterby-trafiklogg-${stamp}.json`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+})
+$('#dbgclear').addEventListener('click', () => { world?.debugLogClear?.(); drawDebug() })
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
 const THEMES = ['green', 'light', 'oled']

@@ -640,17 +640,18 @@ export function buildRoads(L, scene) {
     routes.cruise = P
   }
   // what each route is for (P.goal; P.goalBack for one driven back along itself): debug mode shows a vehicle's goal
-  const goal = (P, g, back) => { if (!P) return; P.goal ??= g; if (back) P.goalBack ??= back }
-  for (const P of [routes.lastbil ?? []].flat()) goal(P, P.edgeOut ? 'E18 mot Kotka, av kartan' : 'Snigel: lossar bränsle', 'Hem till Kullo åkeri')
-  for (const P of [routes.lastbilHem ?? []].flat()) goal(P, 'Hem till Kullo åkeri')
+  // (and an id, P.routeId, for debug mode's log: TANK:snigel-1, BUS:Pellinge, BUS:Pellinge:hem, DUMP:hindhar, …)
+  const goal = (P, g, back, id) => { if (!P) return; P.goal ??= g; if (back) P.goalBack ??= back; if (id) P.routeId ??= id }
+  ;[routes.lastbil ?? []].flat().forEach((P, i) => goal(P, P.edgeOut ? 'E18 mot Kotka, av kartan' : 'Snigel: lossar bränsle', 'Hem till Kullo åkeri', `TANK:${P.edgeOut ? 'e18' : 'snigel'}-${i + 1}`))
+  ;[routes.lastbilHem ?? []].flat().forEach((P, i) => goal(P, 'Hem till Kullo åkeri', null, `TANK:hem-${i + 1}`))
   const LINE_NAMES = ['Hagalund', 'Helsingfors', 'Mäntsälä', 'Pellinge', 'Kotka', 'Emsalö', 'Box', 'Seitlax']
-  ;[routes.buss ?? []].flat().forEach((P, i) => goal(P, `Linje ${LINE_NAMES[i] ?? i + 1}, av kartan`, 'Borgå busstation'))
-  for (const P of [routes.bussHem ?? []].flat()) goal(P, 'Borgå busstation')
-  goal(routes.sopbil, 'Valkom: tömmer soporna'); goal(routes.sopbilHem, 'Av kartan mot Borgå')
+  ;[routes.buss ?? []].flat().forEach((P, i) => goal(P, `Linje ${LINE_NAMES[i] ?? i + 1}, av kartan`, 'Borgå busstation', `BUS:${LINE_NAMES[i] ?? i + 1}`))
+  ;[routes.bussHem ?? []].flat().forEach((P, i) => goal(P, 'Borgå busstation', null, `BUS:${LINE_NAMES[i] ?? i + 1}:hem`))
+  goal(routes.sopbil, 'Valkom: tömmer soporna', null, 'SOP:valkom'); goal(routes.sopbilHem, 'Av kartan mot Borgå', null, 'SOP:valkom:hem')
   const TIP_NAMES = { skoldvik: 'Sköldvik', tjusterby: 'Tjusterby', borga: 'Borgå', hindhar: 'Hindhår' }
-  for (const [k, P] of Object.entries(routes.dumpers ?? {})) { goal(P, `Tippar i ${TIP_NAMES[k] ?? k}`, 'Hem till Box Schakt, lastar'); goal(P.hem, 'Hem till Box Schakt, lastar') }
-  for (const P of routes.coffee ?? []) goal(P, 'Fika på Biltema', 'Från fikat')
-  for (const P of routes.yard ?? []) goal(P, 'Vilar på gården', 'Från gården')
+  for (const [k, P] of Object.entries(routes.dumpers ?? {})) { goal(P, `Tippar i ${TIP_NAMES[k] ?? k}`, 'Hem till Box Schakt, lastar', `DUMP:${k}`); goal(P.hem, 'Hem till Box Schakt, lastar', null, `DUMP:${k}:hem`) }
+  routes.coffee?.forEach((P, i) => goal(P, 'Fika på Biltema', 'Från fikat', `DUMP:fika-${i + 1}`))
+  routes.yard?.forEach((P, i) => goal(P, 'Vilar på gården', 'Från gården', `DUMP:gård-${i + 1}`))
   // the roads closed to traffic (traffic.js drives round them; vehicles.js fades out the cars on them), and a counter
   // that moves on each change
   const closed = new Set()

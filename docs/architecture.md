@@ -462,6 +462,19 @@ for a car (`light`, `blockade`, `park`, `car`, `mover`, or `j:` and `junction`'s
 how long. `REASONS` in src/debug.js gives each its Swedish text and colour. A route's goal is `P.goal` (and `P.goalBack`
 for one driven back along itself), set at the end of infra.js `buildRoads`; a car's comes from its tour (`carGoal`: a
 car park's `name`, the edge, or the next tour). New debug views go behind the same switch.
+The traffic log (`src/debuglog.js`, DOM-free and tested) runs while debug mode is on. Every junction of the traffic graph has
+an id and a name (`nameNodes`: K1…Kn in the order of the names, so the same network gives the same ids; the name from the
+roads that meet, 'r0×r2' or 'Rondell r1/r9/r23', and a kind: rondell, ljus, korsning or möte), labelled on the map
+(index.js `nameJunctions`, again when the network changes). The vehicles have ids (vehicles.js `idOf`: TANK-n, BUS-n, DUMP-n,
+SOP-n by their place in the fleet, BIL-n / RAGG-n by the car pool's slot), and so do the routes (`P.routeId` in infra.js:
+TANK:snigel-1, BUS:Pellinge, BUS:Pellinge:hem, DUMP:hindhar, …; a car's tour `TOUR-n`, traffic.js `tourId`). Twice a second
+index.js gives `jamLog` the vehicles held up (`vehicles.debugList`: id, why, the junction it is at or coming to, what holds it
+up), and the drive-throughs and stall breaks as they happen (`vehicles.debugEvents`, from `givesUp` and `stallStep`). The log
+keeps each junction's vehicle-seconds held, its peak and its reasons, jam events (held `JAM_AFTER` s or more, and when they
+end), and a sample every `SAMPLE_EVERY` s. The readout shows the worst junctions so far; "Spara logg" saves it all as JSON
+(`world.debugLog()`, `exportLog`: a `readme` with instructions for whoever reads it, then the ids, routes, vehicles,
+hotspots, events and samples), "Nollställ" starts it again. An agent can do the same from Playwright on the dev server:
+`window.__world.debugLog()`. Keep `LOG_README` in step with what the file holds.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out

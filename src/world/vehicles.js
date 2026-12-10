@@ -202,6 +202,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // clearAhead(o, half, self): how much room there is in front of o (its half length half) before the nearest thing in
   // its way: one of those, or a car, going its way or across it (not coming the other way); and block: what that is
   const movers = []
+  // (debug mode's log, src/debuglog.js: who gave up waiting and drove through (ghost), who took the way (boss); index.js
+  // drains it)
+  const dbgEvents = []
+  let dbgOn = false
+  const dbgEv = (type, x) => { if (dbgOn && dbgEvents.length < 500) dbgEvents.push([type, x]) }
   let block = null
   const ahead = (x, y, z, fx, fz, half, px, py, pz, hx, hz, h, reach, lat = 2.3) => {
     const dx = px - x, dz = pz - z, along = dx * fx + dz * fz
@@ -524,7 +529,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const stallStep = (v, f, dt) => {
     if (v.boss > 0) { v.boss -= dt; return }
     v.stall = f < .05 ? (v.stall || 0) + dt : 0
-    if (v.stall > STALL) { v.boss = BOSS; v.stall = 0 }
+    if (v.stall > STALL) { v.boss = BOSS; v.stall = 0; dbgEv('boss', v) }
   }
   // how far the player's vehicles stop short of the one in front, bumper to bumper
   const KEEP = 2.5
@@ -715,7 +720,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           v.legit = v.root || legit(v.heldBy)
           // (waiting behind something that isn't held for good reason: after a while, drive on through it)
           v.slow = f < .05 && !v.legit ? (v.slow || 0) + dt : 0
-          if (givesUp(v, v.slow)) { v.ghost = 3; v.slow = 0 }
+          if (givesUp(v, v.slow)) { v.ghost = 3; v.slow = 0; dbgEv('ghost', v) }
           if (v.ghost > 0) v.ghost -= dt
           if (it.moving && !still) stallStep(v, f, dt)
           // (held up itself, at a red light or in a queue: the cars need not give way to it yet)
@@ -1132,7 +1137,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               v.why = follow < .3 ? rs : null
               v.legit = v.root || legit(v.heldBy)
               v.slow = follow < .05 && !v.legit ? (v.slow || 0) + dt : 0
-              if (givesUp(v, v.slow)) { v.ghost = 3; v.slow = 0 }
+              if (givesUp(v, v.slow)) { v.ghost = 3; v.slow = 0; dbgEv('ghost', v) }
               if (v.ghost > 0) v.ghost -= dt
               // (a little quicker to and from the coffee, but never faster than the trucks on the E18; slow near the ends
               // of a trip, a building site or the yard, and in the places paceAt says)
@@ -1616,7 +1621,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // held up this long by someone (or for a junction), not the blockade: drive on through (nobody waits for ever)
       c.held = c.v < .3 && by !== -1 && !c.gated && !c.lit ? (c.held || 0) + dt : 0
       if (pk && c.parkP !== c.P && c.s > pk.s - 1) c.held = 0
-      if (givesUp(c, c.held)) { c.ghost = 2; c.held = 0 }
+      if (givesUp(c, c.held)) { c.ghost = 2; c.held = 0; dbgEv('ghost', c) }
     }
     const hide = (c, i) => { dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); carBeam.setMatrixAt(i, dummy.matrix); if (c.model) c.model.visible = false }
     cars.forEach((c, i) => {
@@ -2107,32 +2112,51 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     if (P.edgeOut) return `Av kartan via ${P.rid?.[P.n - 1] ?? 'kanten'}`
     return P.next ? `Vidare på ${P.next.id}` : 'Vänder'
   }
+  // ids for the log and the readout: TANK-n, BUS-n, DUMP-n, SOP-n (the place in its fleet), BIL-n / RAGG-n (the place
+  // in the car pool); anything else by its kind
+  const PREFIX = { lastbil: 'TANK', buss: 'BUS', dumper: 'DUMP', sopbil: 'SOP' }
+  function idOf(x) {
+    if (!x) return null
+    const ci = cars.indexOf(x)
+    if (ci >= 0) return `${x.ragg ? 'RAGG' : 'BIL'}-${ci + 1}`
+    for (const F of FLEETS()) { const i = F.list.indexOf(x); if (i >= 0) return `${PREFIX[F.kind] ?? F.kind}-${i + 1}` }
+    return x.obj?.userData.kind ?? x.userData?.kind ?? null
+  }
+  function carInfo(c) {
+    if (!c.P || c.wait > 0 || c.stuck || !shown(c)) return null
+    const N = c.P.nodes?.[c.ni]
+    return {
+      id: idOf(c), kind: 'bil', name: c.ragg ? 'Raggarbil' : c.kind === 'e18' ? 'Bil på E18' : 'Bil', speed: c.v,
+      state: c.P.park && c.s > c.P.park.s - 1 && c.v < .4 ? 'parked' : c.v < .5 ? 'held' : 'moving',
+      why: c.v < .5 ? c.why : null, wt: c.wt || 0, goal: carGoal(c), roads: roadsAhead(c.P, c.s, 1, c.P.rid),
+      route: c.P.tourId ? `TOUR-${c.P.tourId}` : null, next: N && N.sIn - c.s < 60 ? N.node : null, by: c.v < .5 ? idOf(c.heldBy) : null,
+      x: c.x, z: c.z, way: { P: c.P, s: c.s, dir: 1 }, ghost: c.ghost > 0, boss: false,
+    }
+  }
+  function fleetInfo(F, v) {
+    const obj = v.obj, shuttle = !!v.cur, P = shuttle ? v.cur.P : v.P, s = shuttle ? v.cur.s : v.s, dir = shuttle ? v.cur.dir : v.dir
+    if (!P) return null
+    const state = v.stuck ? 'stuck' : shuttle
+      ? v.cur.turn != null ? 'turn' : v.cur.unload ? 'unload' : !v.cur.moving ? (v.cur.stop != null ? 'stop' : 'dwell') : 'moving'
+      : v.parked ? 'parked' : v.turn ? 'turn' : v.tip ? 'tip' : v.site ? 'site' : v.wait > 0 ? 'load' : 'moving'
+    return {
+      id: idOf(v), kind: F.kind, name: { lastbil: 'Tankbil', buss: 'Buss', dumper: obj.userData.jokerit ? 'Jokerits dumper' : 'Dumper', sopbil: 'Sopbil' }[F.kind] ?? F.kind,
+      state, why: state === 'moving' ? v.why ?? null : null, wt: v.wt || 0,
+      goal: (dir > 0 ? P.goal : P.goalBack ?? P.goal) ?? null, roads: roadsAhead(P, s, dir, P.ids),
+      // (a path driven back along itself: the same route, ':tillbaka')
+      route: P.routeId ? P.routeId + (dir < 0 ? ':tillbaka' : '') : null,
+      next: v.jNext?.N ?? null, by: v.why ? idOf(v.heldBy) : null,
+      x: obj.position.x, z: obj.position.z, way: { P, s, dir }, ghost: v.ghost > 0, boss: v.boss > 0,
+    }
+  }
   function debugInfo(obj) {
     const c = obj?.userData.car
-    if (c) {
-      if (!c.P || c.wait > 0 || c.stuck || !shown(c)) return null
-      return {
-        kind: 'bil', name: c.ragg ? 'Raggarbil' : c.kind === 'e18' ? 'Bil på E18' : 'Bil', speed: c.v,
-        state: c.P.park && c.s > c.P.park.s - 1 && c.v < .4 ? 'parked' : c.v < .5 ? 'held' : 'moving',
-        why: c.v < .5 ? c.why : null, wt: c.wt || 0, goal: carGoal(c), roads: roadsAhead(c.P, c.s, 1, c.P.rid),
-        way: { P: c.P, s: c.s, dir: 1 }, ghost: c.ghost > 0, boss: false,
-      }
-    }
+    if (c) return carInfo(c)
     for (const F of FLEETS()) {
       const v = F.list.find(v => v.obj === obj)
-      if (!v) continue
-      const shuttle = !!v.cur, P = shuttle ? v.cur.P : v.P, s = shuttle ? v.cur.s : v.s, dir = shuttle ? v.cur.dir : v.dir
-      const state = v.stuck ? 'stuck' : shuttle
-        ? v.cur.turn != null ? 'turn' : v.cur.unload ? 'unload' : !v.cur.moving ? (v.cur.stop != null ? 'stop' : 'dwell') : 'moving'
-        : v.parked ? 'parked' : v.turn ? 'turn' : v.tip ? 'tip' : v.site ? 'site' : v.wait > 0 ? 'load' : 'moving'
-      return {
-        kind: F.kind, name: { lastbil: 'Tankbil', buss: 'Buss', dumper: obj.userData.jokerit ? 'Jokerits dumper' : 'Dumper', sopbil: 'Sopbil' }[F.kind] ?? F.kind,
-        state, why: state === 'moving' ? v.why ?? null : null, wt: v.wt || 0,
-        goal: (dir > 0 ? P.goal : P.goalBack ?? P.goal) ?? null, roads: roadsAhead(P, s, dir, P.ids),
-        way: { P, s, dir }, ghost: v.ghost > 0, boss: v.boss > 0,
-      }
+      if (v) return fleetInfo(F, v)
     }
-    return obj?.userData.kind ? { kind: obj.userData.kind, name: obj.userData.kind, state: 'moving', why: null, wt: 0, goal: null, roads: [], way: null } : null
+    return obj?.userData.kind ? { id: obj.userData.kind, kind: obj.userData.kind, name: obj.userData.kind, state: 'moving', why: null, wt: 0, goal: null, roads: [], way: null } : null
   }
   // every vehicle held up right now, and why: [x, y, z, reason code] (the marks over them in debug mode)
   function debugHeld() {
@@ -2141,12 +2165,30 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     for (const c of cars) if (c.P && c.wait <= 0 && !c.stuck && shown(c) && c.v < .5 && c.why) out.push([c.x, c.y, c.z, c.why])
     return out
   }
+  // every vehicle on the road (all: also those not held), as debugInfo says, without its way: for the log
+  function debugList(all = false) {
+    const out = []
+    for (const F of FLEETS()) for (const v of F.list) if (!v.stuck && v.obj.visible && (all || v.why)) { const i = fleetInfo(F, v); if (i) out.push(i) }
+    for (const c of cars) if (all || (c.v < .5 && c.why)) { const i = carInfo(c); if (i && (all || i.why)) out.push(i) }
+    return out
+  }
+  // the log's events since last asked: [type, id, info]
+  function debugEvents() {
+    const out = dbgEvents.map(([type, x]) => {
+      const i = cars.includes(x) ? carInfo(x) : (() => { for (const F of FLEETS()) if (F.list.includes(x)) return fleetInfo(F, x) })()
+      return [type, idOf(x), i]
+    })
+    dbgEvents.length = 0
+    return out
+  }
   // the background cars on the road (for picking one in debug mode)
   const carsOn = () => cars.filter(c => c.P && c.wait <= 0 && !c.stuck && shown(c))
   return {
     retraffic,
     all, cars, trucks, buses, dumpers, sopbil, hax, cruise, ville, tractors: tractorFleet, trains: trainFleet, plane: planeFleet,
-    debugInfo, debugHeld, carsOn,
+    debugInfo, debugHeld, debugList, debugEvents, carsOn, idOf,
+    lightsAt: node => !!lights.at(node),
+    debugLog(on) { dbgOn = !!on; if (!on) dbgEvents.length = 0 },
     // developer mode (world index.js, shift-click): one of the player's trucks back to its depot, a bus to the bus station
     // and on to another line, to clear a jam. Returns what it did ('depot', 'station') or null
     sendHome(obj) {

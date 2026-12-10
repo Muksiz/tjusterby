@@ -1,0 +1,95 @@
+import { describe, expect, test } from 'bun:test'
+import { nameNodes, nearestNode, jamLog, exportLog, JAM_AFTER, LOG_README } from '../src/debuglog.js'
+import { buildLand } from '../src/world/land.js'
+
+const node = (x, z, ids, extra = {}, end = null) => ({ p: [x, z], m: ids.map((id, i) => ({ id, end: end?.[i] ?? null })), ...extra })
+
+describe('junction ids', () => {
+  test('every junction gets an id and a name from its roads, the same each time', () => {
+    const nodes = [node(10, 0, ['r2', 'r0', 'r2']), node(50, 0, ['r10', 'r1', 'r9'], { ring: { ro: 10 } }), node(90, 5, ['r3', 'r0']), node(0, 0, ['ramp1', 'e18'], {}, [1, 0])]
+    const lit = n => n === nodes[2]
+    const a = nameNodes(nodes, lit), b = nameNodes([...nodes].reverse(), lit)
+    expect(a.map(n => [n.id, n.name, n.kind])).toEqual(b.map(n => [n.id, n.name, n.kind]))
+    const by = Object.fromEntries(a.map(n => [n.name, n]))
+    // (r2 runs through, r0 ends there: a junction; two that meet end to end: a meeting)
+    expect(by['r0×r2'].kind).toBe('korsning')
+    expect(by['e18×ramp1'].kind).toBe('möte')
+    expect(by['r0×r3'].kind).toBe('ljus')
+    // (roads in their number's order, r9 before r10; a roundabout by name)
+    expect(by['Rondell r1/r9/r10'].kind).toBe('rondell')
+    expect(by['e18×ramp1']).toBeDefined()
+    expect(new Set(a.map(n => n.id)).size).toBe(4)
+    expect(a.every(n => /^K\d+$/.test(n.id))).toBe(true)
+  })
+
+  test('two junctions of the same roads are told apart', () => {
+    const a = nameNodes([node(0, 0, ['r0', 'r1', 'r4']), node(100, 0, ['r0', 'r1', 'r4'])])
+    expect(a.map(n => n.name).sort()).toEqual(['r0×r1×r4', 'r0×r1×r4 #2'])
+    expect(a[0].kind).toBe('korsning')
+  })
+
+  test('the nearest junction within reach, or none', () => {
+    const a = nameNodes([node(0, 0, ['r0', 'r1']), node(100, 0, ['r2', 'r3'])])
+    expect(nearestNode(a, 90, 5).name).toBe('r2×r3')
+    expect(nearestNode(a, 50, 0)).toBe(null)
+  })
+
+  test('the real map: every node of the traffic graph is named, ids unique', () => {
+    const L = buildLand()
+    const named = nameNodes(L.net.graph.nodes)
+    expect(named.length).toBe(L.net.graph.nodes.length)
+    expect(new Set(named.map(n => n.id)).size).toBe(named.length)
+    expect(new Set(named.map(n => n.name)).size).toBe(named.length)
+    expect(named.some(n => n.kind === 'rondell')).toBe(true)
+  })
+})
+
+describe('the traffic log', () => {
+  const held = (id, why, node = 'K1', by = null) => ({ id, kind: 'bil', why, node, x: 1, z: 2, by })
+
+  test('a vehicle held JAM_AFTER s or more is a jam, which ends when it moves', () => {
+    const L = jamLog()
+    let t = 0
+    for (; t <= JAM_AFTER + 1; t += .5) L.sample(t, .5, [held('BIL-1', 'light', 'K1', 'BUS-2'), ...(t < 3 ? [held('BIL-2', 'car', 'K1')] : [])])
+    const jam = L.events.filter(e => e.type === 'jam')
+    expect(jam.length).toBe(1)
+    expect(jam[0]).toMatchObject({ id: 'BIL-1', why: 'light', node: 'K1', by: 'BUS-2' })
+    // (BIL-2 moved after 3 s: never a jam, no end)
+    expect(L.events.some(e => e.id === 'BIL-2')).toBe(false)
+    expect(L.longest(1)[0]).toMatchObject({ id: 'BIL-1', node: 'K1' })
+    L.sample(t, .5, [])
+    const end = L.events.find(e => e.type === 'jamEnd')
+    expect(end.id).toBe('BIL-1')
+    expect(end.dur).toBeGreaterThanOrEqual(JAM_AFTER)
+    expect(L.longest()).toEqual([])
+  })
+
+  test('junctions add up their waiting, the peak at once and the reasons; the worst first', () => {
+    const L = jamLog()
+    for (let t = 0; t < 10; t += 1) L.sample(t, 1, [held('A', 'light', 'K2'), held('B', 'j:right', 'K2'), held('C', 'car', 'K5'), held('D', 'car', null)])
+    const [first, second] = L.hotspots()
+    expect(first).toMatchObject({ node: 'K2', held: 20, peak: 2 })
+    expect(first.reasons).toEqual({ light: 10, 'j:right': 10 })
+    expect(second.node).toBe('K5')
+    // (held away from any junction is not a hotspot)
+    expect(L.hotspots().some(h => h.node === '-')).toBe(false)
+    expect(L.span).toBe(9)
+    expect(L.samples[0]).toMatchObject({ t: 0, held: 4, reasons: { light: 1, 'j:right': 1, car: 2 } })
+  })
+
+  test('other events, clearing, and the saved file', () => {
+    const L = jamLog()
+    L.sample(0, .5, [held('A', 'path')])
+    L.note(1, 'ghost', { id: 'DUMP-3', node: 'K4' })
+    expect(L.events.at(-1)).toMatchObject({ t: 1, type: 'ghost', id: 'DUMP-3' })
+    const file = exportLog(L, { meta: { board: 'main' }, junctions: nameNodes([node(0, 0, ['r0', 'r1'])]), routes: [{ id: 'BUS:Box' }], vehicles: [{ id: 'BUS-1' }], reasons: { path: 'Något står i vägen' } })
+    expect(file.readme).toBe(LOG_README)
+    expect(file.readme.join(' ')).toMatch(/Felsökningsläge/)
+    expect(file.meta).toMatchObject({ board: 'main', jamAfter: JAM_AFTER })
+    expect(file.junctions[0]).toEqual({ id: 'K1', name: 'r0×r1', kind: 'korsning', x: 0, z: 0, roads: ['r0', 'r1'] })
+    expect(file.junctions[0].node).toBeUndefined()
+    expect(JSON.parse(JSON.stringify(file)).events.length).toBe(1)
+    L.clear()
+    expect([L.events.length, L.samples.length, L.hotspots().length, L.span]).toEqual([0, 0, 0, 0])
+  })
+})

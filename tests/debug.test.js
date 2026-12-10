@@ -59,3 +59,19 @@ describe('debug mode', () => {
     expect(selLines({ name: 'Tankbil', state: 'moving', why: 'light', wt: .4, ghost: true })[1]).toBe('  Rött ljus, kör igenom')
   })
 })
+
+describe('debug readout, ids and the log', () => {
+  test('the followed vehicle shows its id, route, junction and what holds it', () => {
+    const l = selLines({ id: 'BUS-3', kind: 'buss', name: 'Buss', state: 'moving', why: 'ahead', wt: 3, goal: 'Borgå busstation', route: 'BUS:Box:hem', junction: 'K7 r0×r4', by: 'BIL-12' })
+    expect(l[0]).toBe('Buss · BUS-3')
+    expect(l).toContain('  Rutt: BUS:Box:hem')
+    expect(l).toContain('  Korsning: K7 r0×r4')
+    expect(l).toContain('  Står bakom: BIL-12')
+  })
+  test('the worst junctions so far', () => {
+    const lines = debugLines({ fps: 1, cars: 0, hot: [{ node: 'K3', name: 'r0×r2', held: 40, jams: 2 }, { node: 'K9', name: 'r1×r10', held: 0 }], span: 120.4 })
+    expect(lines).toContain('Värst köat (120 s logg):')
+    expect(lines).toContain('  K3 r0×r2: 40 s, 2 köer')
+    expect(lines.some(l => l.includes('K9'))).toBe(false)
+  })
+})

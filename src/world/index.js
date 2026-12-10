@@ -15,6 +15,8 @@ import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
 import { buildVehicles } from './vehicles.js'
 import { debugView } from './debugview.js'
+import { nameNodes, nearestNode, jamLog, exportLog } from '../debuglog.js'
+import { REASONS } from '../debug.js'
 import { buildSites } from './sites.js'
 import { buildWatcher } from './watcher.js'
 import { buildParticles } from './particles.js'
@@ -141,6 +143,36 @@ export async function createWorld(container, hooks, opts = {}) {
   carProxy.userData.kind = 'bil'; carProxy.visible = false
   scene.add(carProxy)
   let selInfo = null
+  // debug mode's junction ids (src/debuglog.js nameNodes: K1…, by name, again when the network changes), labelled on the
+  // map, and the traffic log it keeps while on (jamLog: fed twice a second, saved by main.js with world.debugLog())
+  let named = [], nodeIds = new Map(), namedOf = null, logT = 0
+  const tlog = jamLog()
+  const junctionOf = (node, x, z) => (node && nodeIds.get(node)) ?? (x != null ? nearestNode(named, x, z) : null)
+  const jName = n => n ? `${n.id} ${n.name}` : null
+  function nameJunctions() {
+    if (L.net.graph === namedOf) return
+    for (const n of named) overlay.unlabel('dbg' + n.id)
+    namedOf = L.net.graph
+    named = nameNodes(L.net.graph.nodes, vehicles.lightsAt)
+    nodeIds = new Map(named.map(n => [n.node, n]))
+    if (dbg.on) for (const n of named) overlay.label('dbg' + n.id, n.id, n.x, n.z, 'dbgk')
+  }
+  // every route of the player's fleets, for the log: id, goal, the roads it takes, length
+  function routeList() {
+    const out = [], seen = new Set()
+    const add = P => {
+      if (!P?.len || seen.has(P)) return
+      seen.add(P)
+      const roads = []
+      for (const id of P.ids ?? []) if (id && id !== roads.at(-1) && /^(r\d|e18|ramp|ring)/.test(id)) roads.push(id)
+      if (P.routeId) out.push({ id: P.routeId, goal: P.goal ?? null, goalBack: P.goalBack ?? null, roads, len: Math.round(P.len) })
+      if (P.hem) add(P.hem)
+    }
+    const walk = v => { if (v?.at && v.len != null) add(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk) }
+    walk(infra.routes)
+    return out
+  }
+  const logItem = i => ({ id: i.id, kind: i.kind, why: i.why, node: junctionOf(i.next, i.x, i.z)?.id ?? null, x: i.x, z: i.z, by: i.by ?? null })
   const sites = buildSites(L, scene, rail, emit, vehicles)
   const boats = buildBoats(L, scene)
   const gulls = buildGulls(scene)
@@ -728,6 +760,13 @@ export async function createWorld(container, hooks, opts = {}) {
       if (carProxy.userData.car) moveProxy()
       selInfo = follow && where === 'main' ? vehicles.debugInfo(follow) : null
       dbg.update(dt, selInfo)
+      // the log, twice a second: who is held up where and why, and who drove through or took the way
+      if ((logT += dt) >= .5 && !frozen) {
+        nameJunctions()
+        tlog.sample(t, logT, vehicles.debugList().map(logItem))
+        for (const [type, id, i] of vehicles.debugEvents()) tlog.note(t, type, { id, kind: i?.kind ?? null, why: i?.why ?? null, node: i ? junctionOf(i.next, i.x, i.z)?.id ?? null : null, x: i ? Math.round(i.x) : null, z: i ? Math.round(i.z) : null })
+        logT = 0
+      }
     }
     hindharMan?.update(wt, night, reduce)
     if (felling != null && airForest) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
@@ -879,7 +918,9 @@ export async function createWorld(container, hooks, opts = {}) {
     setDev(on) { dev = !!on; if (!dev) vehicles.showBoxes(false) },
     // debug mode (main.js, src/debug.js): the collision boxes on while it is on
     setDebug(on) {
-      vehicles.showBoxes(!!on); dbg.set(on)
+      vehicles.showBoxes(!!on); dbg.set(on); vehicles.debugLog(on)
+      if (on && !dbg.logging) { dbg.logging = true; tlog.clear(); namedOf = null; nameJunctions() }
+      if (!on) { dbg.logging = false; for (const n of named) overlay.unlabel('dbg' + n.id) }
       if (!on) { selInfo = null; carProxy.userData.car = null; carProxy.visible = false; if (follow === carProxy) { follow = null; hooks.onFollow?.(null) } }
     },
     // a snapshot for debug mode's readout (debugLines): the frame rate, the background cars on the road, and each of the
@@ -895,9 +936,24 @@ export async function createWorld(container, hooks, opts = {}) {
         fleets: { Tankbilar: fleet(vehicles.trucks), Bussar: fleet(vehicles.buses), Dumprar: fleet(vehicles.dumpers), Sopbilar: fleet(vehicles.sopbil) },
         // what the vehicles held up now are waiting for (reason code -> how many), and the one followed
         held: vehicles.debugHeld().reduce((a, h) => { a[h[3]] = (a[h[3]] || 0) + 1; return a }, {}),
-        sel: selInfo && { ...selInfo, way: undefined },
+        sel: selInfo && { ...selInfo, way: undefined, next: undefined, junction: jName(junctionOf(selInfo.next, selInfo.state === 'moving' && !selInfo.why ? null : selInfo.x, selInfo.z)) },
+        // the junctions with the most held near them since the log started, and how long it has run
+        hot: tlog.hotspots(3).map(h => ({ ...h, name: named.find(n => n.id === h.node)?.name ?? '' })),
+        span: tlog.span,
       }
     },
+    // debug mode's traffic log as a file's contents (src/debuglog.js exportLog: readme, ids, hotspots, events, samples);
+    // meta: anything to add to its meta (main.js: the game's state)
+    debugLog(meta = {}) {
+      nameJunctions()
+      const vs = vehicles.debugList(true).map(i => ({ id: i.id, kind: i.kind, state: i.state, why: i.why ?? null, for: Math.round(i.wt || 0), route: i.route ?? null, goal: i.goal ?? null, junction: junctionOf(i.next, null)?.id ?? null, x: Math.round(i.x), z: Math.round(i.z), roads: i.roads }))
+      const count = k => vs.filter(v => v.kind === k).length
+      return exportLog(tlog, {
+        meta: { saved: new Date().toISOString(), board: where, cars: count('bil'), tankers: count('lastbil'), buses: count('buss'), dumpers: count('dumper'), rubbish: count('sopbil'), night: nightPref, ...meta },
+        junctions: named, routes: routeList(), vehicles: vs, reasons: Object.fromEntries(Object.entries(REASONS).map(([k, [t]]) => [k, t])),
+      })
+    },
+    debugLogClear() { tlog.clear() },
     showBoxes: on => vehicles.showBoxes(on),
     setQuality(q) {
       const hi = q === 'high', s = hi ? 4096 : 2048

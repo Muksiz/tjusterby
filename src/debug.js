@@ -74,6 +74,12 @@ export function debugLines(st, sel = null) {
     lines.push('', 'Väntar:')
     for (const [code, n] of held) lines.push(`  ${n} × ${reasonText(code)}`)
   }
+  // (the junctions with the most waiting near them since the log started: st.hot, from src/debuglog.js hotspots)
+  const hot = (st.hot ?? []).filter(h => h.held > 0)
+  if (hot.length) {
+    lines.push('', `Värst köat (${Math.round(st.span ?? 0)} s logg):`)
+    for (const h of hot) lines.push(`  ${h.node} ${h.name}: ${h.held} s${h.jams ? `, ${h.jams} köer` : ''}`)
+  }
   lines.push('', ...selLines(sel))
   return lines
 }
@@ -81,7 +87,7 @@ export function debugLines(st, sel = null) {
 // the vehicle followed: what it is, what it does and why, where it is going and by which roads
 export function selLines(sel) {
   if (!sel) return ['Klicka på ett fordon för att följa det']
-  const lines = [sel.name ?? sel.kind ?? 'Fordon']
+  const lines = [`${sel.name ?? sel.kind ?? 'Fordon'}${sel.id && sel.id !== sel.kind ? ` · ${sel.id}` : ''}`]
   let doing = sel.why ? reasonText(sel.why) : STATES[sel.state] ?? sel.state ?? ''
   if (sel.why && sel.wt >= 1) doing += ` (${Math.round(sel.wt)} s)`
   if (sel.boss) doing += ', tar sig fram'
@@ -89,6 +95,9 @@ export function selLines(sel) {
   if (doing) lines.push(`  ${doing}`)
   if (sel.speed != null) lines.push(`  ${Math.round(sel.speed * 3.6)} km/h`)
   if (sel.goal) lines.push(`  Mål: ${sel.goal}`)
+  if (sel.route) lines.push(`  Rutt: ${sel.route}`)
+  if (sel.junction) lines.push(`  Korsning: ${sel.junction}`)
+  if (sel.by) lines.push(`  Står bakom: ${sel.by}`)
   if (sel.roads?.length) lines.push(`  Väg: ${sel.roads.join(' → ')}`)
   return lines
 }
