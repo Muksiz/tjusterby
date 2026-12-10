@@ -3,14 +3,17 @@
 // colour of why (REASONS), and for the vehicle followed (a click on it, a background car too) its way ahead, its goal and
 // what it is doing, in a readout in the corner (debugLines) that can be folded away.
 // No DOM or three.js here, so it can be tested; main.js draws the readout and world/index.js, debugview.js the map's part.
+import { STRESS_MAX } from './caps.js'
 
 // debug mode is on when the player switched it on (prefs.debug) and the game runs in developer mode
 export const debugOn = (dev, prefs) => Boolean(dev && prefs?.debug)
 
-// every vehicle there is, as many as the map holds (each fleet has its own cap in world/vehicles.js, which keeps the
-// count down to it), and what they need on the map: the depot, Box Schakt, the bus stops and the railway. Only what is
+// every vehicle there is, as many as the map holds (each fleet has its own cap, caps.js MAP_CAP, times the stress test's
+// factor, stressOf; world/vehicles.js keeps the count down to it), and what they need on the map: the depot, Box Schakt, the bus stops and the railway. Only what is
 // drawn changes: the game itself (the save, the income) does not
 export const MANY = 99
+// the stress test's factor (prefs.debugStress): 1 (normal play's caps, caps.js MAP_CAP) to STRESS_MAX
+export const stressOf = prefs => Math.min(STRESS_MAX, Math.max(1, Math.round(+prefs?.debugStress || 1)))
 export function debugFleet(G) {
   return {
     ...G,

@@ -1,4 +1,5 @@
-import { debugOn, debugLines, debugFleet, HELD } from './debug.js'
+import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
+import { TIME_MODES, nextMode } from './world/daytime.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
@@ -34,11 +35,14 @@ const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = restore(newGame(), load())
-const prefs = Object.assign({ autoFollow: true, night: false, winter: false, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
+const prefs = Object.assign({ autoFollow: true, winter: false, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
+// day, night or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
+if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
+delete prefs.night
 delete prefs.dev
 delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
@@ -732,7 +736,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, night: prefs.night, winter: prefs.winter, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, winter: prefs.winter, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -978,13 +982,15 @@ function afterChange() { update(); drawWorld(); save() }
 
 // ---------- map tools ----------
 function setTool() {
-  $('#vday').classList.toggle('night', prefs.night)
-  $('#vday').setAttribute('aria-label', prefs.night ? 'Byt till dag' : 'Byt till natt')
+  // the sun/moon button: day, night or the cycle (world/daytime.js), and what a click goes to next
+  $('#vday').classList.toggle('night', prefs.time === 'night')
+  $('#vday').classList.toggle('cycle', prefs.time === 'cycle')
+  $('#vday').setAttribute('aria-label', { day: 'Byt till natt', night: 'Låt dag och natt växla', cycle: 'Byt till dag' }[prefs.time])
   $('#vwinter').classList.toggle('winter', prefs.winter)
   $('#vwinter').setAttribute('aria-label', prefs.winter ? 'Byt till sommar' : 'Byt till vinter')
 }
 $('#travel').addEventListener('click', () => world?.travel('main'))
-$('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePrefs(); world?.setNight(prefs.night); setTool() })
+$('#vday').addEventListener('click', () => { prefs.time = nextMode(prefs.time); savePrefs(); world?.setTime(prefs.time); setTool() })
 $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
 setTool()
 
@@ -1062,9 +1068,12 @@ function setDebug() {
   // (no bad ending while debugging: game.js S.noEnd; also set each tick)
   S.noEnd = on
   world?.setDebug?.(on)
+  // (the stress test: more vehicles than normal play's caps, caps.js; only in debug mode)
+  world?.setStress?.(on ? stressOf(prefs) : 1)
   drawWorld()
   box.hidden = !on
-  foldDebug(!!prefs.debugFold)
+  // (folded to start with on a phone, where it would cover most of the map)
+  foldDebug(prefs.debugFold ?? matchMedia('(max-width:820px)').matches)
   clearInterval(dbgTimer)
   if (!on) return
   drawDebug(); dbgTimer = setInterval(drawDebug, 500)
@@ -1130,6 +1139,7 @@ $('#vset').addEventListener('click', () => {
   sheet.querySelector(`input[name=dev][value="${DEV ? 'on' : 'off'}"]`).checked = true
   $('#debugset').hidden = !DEV
   sheet.querySelector(`input[name=debug][value="${prefs.debug ? 'on' : 'off'}"]`).checked = true
+  sheet.querySelector(`input[name=stress][value="${stressOf(prefs)}"]`).checked = true
   for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
   qualityNote(); disarm()
   sheet.showModal()
@@ -1141,6 +1151,7 @@ sheet.addEventListener('change', e => {
   if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality); qualityNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
   if (name === 'debug') { prefs.debug = value === 'on'; setDebug() }
+  if (name === 'stress') { prefs.debugStress = +value; setDebug() }
   // developer mode: save this game and reload with or without ?dev in the URL
   if (name === 'dev') {
     save()
@@ -1369,7 +1380,7 @@ setInterval(() => {
   // the soundscape follows the camera (world.hear); without the map there is only the wind
   const scape = booted ? world.hear(S.route === 'googol' && !S.lost ? S.own.dc : 0) : null
   ambient({
-    night: scape ? scape.night : +prefs.night, winter: scape ? scape.winter : +prefs.winter, scape,
+    night: scape ? scape.night : +(prefs.time === 'night'), winter: scape ? scape.winter : +prefs.winter, scape,
     trains: S.route === 'ostbanan' && S.own.tag > 0, gem: S.gemOn && !S.lost, gemK: S.gemOn && !S.lost ? gemPct(S) / 100 : 0,
   }, dt)
   radioStep(dt)

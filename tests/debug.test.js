@@ -121,3 +121,38 @@ describe('the saved log asks for details', () => {
     expect(exportLog(jamLog()).details).toBe(null)
   })
 })
+
+describe('fleet caps and the stress test', () => {
+  test('normal play draws a small fleet of each', async () => {
+    const { MAP_CAP, STRESS_MAX } = await import('../src/caps.js')
+    expect(MAP_CAP.dumper).toBe(8)
+    expect(MAP_CAP.lastbil).toBe(5)
+    expect(STRESS_MAX).toBeGreaterThan(1)
+  })
+
+  test('the stress factor is 1 unless debug mode asks for more, and never past STRESS_MAX', async () => {
+    const { stressOf } = await import('../src/debug.js')
+    const { STRESS_MAX } = await import('../src/caps.js')
+    expect(stressOf({})).toBe(1)
+    expect(stressOf(null)).toBe(1)
+    expect(stressOf({ debugStress: 2 })).toBe(2)
+    expect(stressOf({ debugStress: 99 })).toBe(STRESS_MAX)
+    expect(stressOf({ debugStress: 'x' })).toBe(1)
+  })
+
+  test('Jokerit\'s sticker always lands on one of the dump trucks the map draws', async () => {
+    const { fresh, buy, JOK_BY, JOK_SHOWN, JOK_STEP } = await import('../src/game.js')
+    const { MAP_CAP } = await import('../src/caps.js')
+    expect(JOK_SHOWN).toBe(MAP_CAP.dumper)
+    expect(JOK_BY).toBeLessThanOrEqual(JOK_SHOWN)
+    // (certain by the JOK_BY-th)
+    expect(JOK_STEP * JOK_BY).toBeGreaterThanOrEqual(1)
+    for (let run = 0; run < 50; run++) {
+      const S = fresh()
+      S.money = 1e12; S.done.p_lastbil = true
+      for (let i = 0; i < 12; i++) buy(S, 'dumper')
+      expect(S.jokIdx.length).toBe(1)
+      expect(S.jokIdx[0]).toBeLessThan(MAP_CAP.dumper)
+    }
+  })
+})

@@ -15,6 +15,7 @@ import { buildTowns, buildBales, windowMats } from './towns.js'
 import { buildRoads, buildRail } from './infra.js'
 import { buildVehicles } from './vehicles.js'
 import { debugView } from './debugview.js'
+import { DAY_T, NIGHT_T, TIME_MODES, stepTod } from './daytime.js'
 import { nameNodes, nearestNode, jamLog, exportLog } from '../debuglog.js'
 import { REASONS } from '../debug.js'
 import { buildSites } from './sites.js'
@@ -306,11 +307,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const view = (x, z, dist = 260, phi = .9, theta = 0) => ({ target: [x, Math.max(0, (where === 'lovisa' ? lv.L : L).height(x, z)), z], dist, phi, theta })
 
   // ---------- day and night ----------
-  // tod: .34 is midday, .85 midnight; switching eases forward through dusk or dawn
-  const DAY_T = .34, NIGHT_T = .85
-  let tod = opts.night ? NIGHT_T : DAY_T, todTo = tod
+  // tod: .34 is midday, .85 midnight (daytime.js); timeMode: day, night or the cycle, the player's choice
+  let timeMode = TIME_MODES.includes(opts.time) ? opts.time : opts.night ? 'night' : 'cycle'
+  let tod = timeMode === 'night' ? NIGHT_T : DAY_T
   // a night cruise in Kreppelby makes it night until cruiseNight (seconds, performance clock), then back to the player's choice
-  let nightPref = !!opts.night, cruiseNight = 0
+  let cruiseNight = 0
   // deep: 0..1, how much darker than an ordinary night it is (the cruise's night has no moon to speak of)
   let deep = 0
   const sunCol = new THREE.Color(), tmp = new THREE.Color(), lightTint = new THREE.Color()
@@ -709,11 +710,9 @@ export async function createWorld(container, hooks, opts = {}) {
     last = now
     t += dt
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
-    if (cruiseNight && performance.now() / 1000 > cruiseNight) { cruiseNight = 0; todTo = nightPref ? NIGHT_T : DAY_T }
-    if (tod !== todTo) {
-      const left = (todTo - tod + 1) % 1, step = reduce ? 1 : dt * .28
-      tod = step >= left ? todTo : (tod + step) % 1
-    }
+    if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
+    // (the clock stands still once everything has become paperclips)
+    if (!frozen) tod = stepTod(tod, timeMode, dt, { cruise: !!cruiseNight, reduce }).tod
     {
       const to = cruiseNight ? 1 : 0
       if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1)
@@ -884,7 +883,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // Kreppelby's night cruise: night falls, and old cars cruise Jackarbyvägen past the towers for dur seconds
     cruise(dur) {
       vehicles.cruise.go(dur)
-      todTo = NIGHT_T; cruiseNight = performance.now() / 1000 + dur
+      cruiseNight = performance.now() / 1000 + dur
       sites.beacon(...KREPPELBY, 0xff5fa8)
       if (autoFollow) eventAt(vehicles.cruise.list[0], 70)
       else if (!reduce) flyTo(view(990, -6, 120, .95, .45), 2.5)
@@ -904,7 +903,10 @@ export async function createWorld(container, hooks, opts = {}) {
     followCycle,
     setAutoFollow(on) { autoFollow = !!on },
     stopFollow() { follow = null; if (fly) fly.then = null },
-    setNight(on) { nightPref = on; if (!cruiseNight) todTo = on ? NIGHT_T : DAY_T },
+    // day, night or the cycle (daytime.js TIME_MODES)
+    setTime(mode) { if (TIME_MODES.includes(mode)) timeMode = mode },
+    // debug mode's stress test: k times the fleets' caps and the road cars (main.js draws the world again after)
+    setStress(k) { vehicles.setStress(k) },
     setWinter(on) { winter.set(on); lv?.winter.set(on) },
     // where the compass is (for checking from the console)
     compassAt: () => tabletop.object.position.toArray().map(v => +v.toFixed(1)),
@@ -950,7 +952,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const vs = vehicles.debugList(true).map(i => ({ id: i.id, kind: i.kind, state: i.state, why: i.why ?? null, for: Math.round(i.wt || 0), route: i.route ?? null, goal: i.goal ?? null, junction: junctionOf(i.next, null)?.id ?? null, x: Math.round(i.x), z: Math.round(i.z), roads: i.roads }))
       const count = k => vs.filter(v => v.kind === k).length
       return exportLog(tlog, {
-        meta: { saved: new Date().toISOString(), board: where, cars: count('bil'), tankers: count('lastbil'), buses: count('buss'), dumpers: count('dumper'), rubbish: count('sopbil'), night: nightPref, ...meta },
+        meta: { saved: new Date().toISOString(), board: where, cars: count('bil'), tankers: count('lastbil'), buses: count('buss'), dumpers: count('dumper'), rubbish: count('sopbil'), time: timeMode, tod: +tod.toFixed(3), ...meta },
         junctions: named, routes: routeList(), vehicles: vs, reasons: Object.fromEntries(Object.entries(REASONS).map(([k, [t]]) => [k, t])),
         details: details == null ? null : { text: details, followed: selInfo ? { id: selInfo.id, name: selInfo.name, why: selInfo.why ?? null, route: selInfo.route ?? null, goal: selInfo.goal ?? null, junction: jName(junctionOf(selInfo.next, selInfo.x, selInfo.z)), x: Math.round(selInfo.x), z: Math.round(selInfo.z) } : null, camera: controls.target.toArray().map(v => Math.round(v)) },
       })
@@ -973,7 +975,7 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
-    setTimeOfDay(v) { tod = todTo = v },
+    setTimeOfDay(v) { tod = v },
     get night() { return night },
     async kuvert() {
       const p = await sites.envelope()

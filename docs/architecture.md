@@ -143,7 +143,7 @@ Three layers, with data flowing one way:
      From the first tower a night cruise (`cruise`, `cruiseOpen`, `cruiseReady`, `cruiseCost` growing with `S.cruises`) can be held every
      `CRUISE_EVERY` s (`S.cruiseT` counts down): anger `CRUISE_ANG` lower, or council mood `CRUISE_MOOD` up. On the map (`world.cruise(dur)`)
      it is a deeper night than usual (`deep` in `applyTime`) for `CRUISE_SHOW` s (main.js), then back to the player's day or night
-     (`nightPref`), and a chain of old American cars nose to tail, amber flashers blinking (glow sprites in two sets), takes over
+     (`timeMode`), and a chain of old American cars nose to tail, amber flashers blinking (glow sprites in two sets), takes over
      `infra.routes.cruise`: a loop on Jackarbyvägen past the towers, built twice over so a car is posed on the second lap (`P.lap`)
      with room on both sides. They are instanced (`vehicles.cruise`); each car is an invisible box that picking and following use.
      The radio (Radio Gupi, or before its mast the cars' own cassettes) plays for the whole cruise (`cruiseMusic` in main.js), followed or not: synth covers of public-domain tunes
@@ -388,6 +388,23 @@ Bygg-Bosse and Motonet (towns.js `kungsporten`), and `updateCars` in
 (`junction`; one that has waited goes next), and queues at the blockade. Cars come and go only at the edge of the board, never in
 the middle of it; at night some fade out where they are (and back in by day), and so do those on a road that is closed. The
 lorries likewise leave and rejoin the board on the E18, to the north-east.
+Commuters and yards: a car park may keep `staff` bays out of its `free` ones (Kungsporten's far end of the back row). Each
+staff bay has a commuter (`c.job`, one more than the bays, vehicles.js `WORK_T`, `HOME_T`, `toWork`): by day (`nightK` under
+.4) it drives in from an edge to a staff bay that is free (`TR.toLot`), stands there `WORK_T` s, drives home and stays home
+`HOME_T` s. Commuters are out at night too (`k` 0), so a car parked at work stays. Home is for now the nearest edge of the
+board (toLot's way out). When yards are added: give the map a list of yards (a dead end each, with bays and a `plan` like a
+car park's, land.js `rowPlan`), give each commuter its own yard (`c.home`), start it there instead of off the board, and
+send it home with a tour that has the yard for its goal (`walk`'s `goal`, `goalCost` over `distFrom` seeded at the yard's
+dead end, as `toLot` is) in place of `goal = { edge: true }`; the tour to work then starts from the yard (`TR.from` its road)
+instead of `fromEdge`. Keep `HOME_T` as the time spent at home, and let the night (`nightK`) keep them there. Another
+workplace's car park gets commuters by giving it `staff` bays and adding it to the map's `parks`.
+How many of each fleet the map draws is capped in normal play (src/caps.js `MAP_CAP`: tankers 5, dump trucks 8, rubbish
+trucks 4, tractors 8, trains 4; the buses one per line, `routes.buss.length`), however many the player owns. Jokerit's
+sticker goes on one of the first `JOK_BY` dump trucks bought, and only among the `JOK_SHOWN` (`MAP_CAP.dumper`) the map
+draws. Debug mode's stress test (settings: 1×, 2×, 3×, `prefs.debugStress`, `stressOf`) multiplies the caps
+(`vehicles.setStress`, `world.setStress`) and puts as many times the road cars on the board: each road car has
+`STRESS_MAX - 1` spares (`c.spare` 2, 3, …), off the board until the test wants them and faded out again when it no longer
+does.
 The buses (`routes.buss` out, `bussHem` back: one line to each bus, in the order bought, `LINES` in infra.js) set off from
 Borgå busstation (`BUS_ST`, `SITES.busSt`, `busStAt` in land.js; drawn by `busStation` in sites.js), right out onto Lovisavägen
 (r4) into town and along the old Helsinki road (r0), and each drives out to a road that leaves the board (edgeOut) and back the
@@ -490,6 +507,11 @@ red light out there. The trucks and dumpers also look along their own way for an
 roundabout or a bend, where `clearAhead`'s straight look misses), and the cars stop for any part of a truck's body (`bodyD`).
 Their speed (`paceAt`): the E18's, less on other roads, slow in lots, fields, loops and roundabouts and near Kungsporten,
 Kullo åkeri, Box Schakt, Biltema and Snigel (the tankers' paths are timed by it: `bendCost`'s rate).
+Time of day (`src/world/daytime.js`, DOM-free and tested): `tod` runs round the clock (`DAY_T` midday, `NIGHT_T`
+midnight, the sun up until .7). The sun/moon button (main.js, `prefs.time`) goes day, night, cycle (`nextMode`); in the
+cycle, the default, a day lasts `CYCLE` s (`stepTod`), and switching to day or night eases forward through dusk or dawn.
+world/index.js `applyTime` lights the board from `tod` and gives the vehicles the night (`nightK`), which thins the
+background traffic and keeps the commuters home. A night cruise holds it at night whatever the mode.
 Headlights (`addBeams`, `headlights(o, night, high)`): the trucks, buses, rubbish trucks and Ville's taxi light the road ahead
 at night (`nightK`, the update's night), and the high beams flash a glare at the lamps by day too. Each vehicle has one
 quad of light ahead of its lamps, textured with `beamAlpha` (`world/beam.js`, no three.js, tested in `tests/beam.test.js`):

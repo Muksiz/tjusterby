@@ -15,9 +15,11 @@ const kungsTours = (taken, n = 200) => {
 }
 
 describe('car parks', () => {
-  test('Kungsporten has every bay but the meetups\' for the road cars', () => {
-    expect(KUNGS_LOT.free.length).toBe(KUNGS_LOT.rows[0][1] + KUNGS_LOT.rows[1][1] - KUNGS_LOT.meet.length)
-    for (const k of KUNGS_LOT.free) {
+  test('Kungsporten has every bay but the meetups\' for the road cars and the staff', () => {
+    expect(KUNGS_LOT.free.length + KUNGS_LOT.staff.length).toBe(KUNGS_LOT.rows[0][1] + KUNGS_LOT.rows[1][1] - KUNGS_LOT.meet.length)
+    // (the staff's bays are theirs: no shopper is sent to one)
+    for (const k of KUNGS_LOT.staff) expect(KUNGS_LOT.free).not.toContain(k)
+    for (const k of [...KUNGS_LOT.free, ...KUNGS_LOT.staff]) {
       const pl = KUNGS_LOT.plan(k)
       // it backs out no further west than the paving
       for (const [x] of pl.back) expect(x).toBeGreaterThanOrEqual(KUNGS_LOT.WEST)
@@ -29,6 +31,25 @@ describe('car parks', () => {
   test('with free bays, some tours come back to park', () => {
     const tours = kungsTours(() => new Map())
     expect(tours.some(P => P.park?.lot === KUNGS_LOT)).toBe(true)
+  })
+
+  test('a commuter drives in to its staff bay, stays its time and leaves the board', () => {
+    const T = traffic(L.net, new Set(), L.map.parks), r = rng(3)
+    for (const bay of KUNGS_LOT.staff) {
+      const P = T.toLot(KUNGS_LOT, bay, 300, r)
+      expect(P).not.toBeNull()
+      expect(P.edgeIn).toBe(true)
+      expect(P.park).toMatchObject({ lot: KUNGS_LOT, bay, T: 300 })
+      // home: off the board (until the map has yards)
+      expect(P.edgeOut).toBe(true)
+    }
+  })
+
+  test('shoppers are never sent to a staff bay', () => {
+    const tours = kungsTours(() => new Map(), 400)
+    const bays = tours.filter(P => P.park?.lot === KUNGS_LOT).map(P => P.park.bay)
+    expect(bays.length).toBeGreaterThan(0)
+    for (const b of bays) expect(KUNGS_LOT.staff).not.toContain(b)
   })
 
   test('with every bay taken, no tour drives in to wait for one', () => {

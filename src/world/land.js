@@ -210,13 +210,14 @@ export const rowPlan = ({ edge, aisle, row, nose, bx, west = -Infinity }) => ({
 // [row centre, bays, which way a car nosed in faces], BAY wide and DEEP from x X0, the aisle between them (aisle: its
 // middle) where the way in (r14) comes in. The `free` bays are left empty for the road cars that come in to park
 // (traffic.js, each given the one with fewest bound for it as it sets off there): the back row's k, the front row's as
-// 100 + k (driven like the meetups'), every bay but the meet bays (the lamp posts stand along the front row's outer
+// 100 + k (driven like the meetups'), every bay but the meet bays and the staff's (`staff`: the far end of the back
+// row, for the commuters who work at the stores, vehicles.js toWork) (the lamp posts stand along the front row's outer
 // edge, out of the way). WEST: how far west a car backing out may go (the paving runs to X0 - 3); edge: where the lanes
 // in and out start, a few units in from the lot's east end, so a car has room to swing over from r14's end into them
 export const KUNGS_LOT = {
   // (its name, for debug mode)
   name: 'Kungsportens parkering',
-  BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 100, 101, 104, 105, 108, 109], aisle: 5.65, edge: 14, WEST: -21.5, road: 'r14', T: [15, 40],
+  BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [5, 6, 7, 8, 9, 10, 11, 12, 100, 101, 104, 105, 108, 109], staff: [0, 1, 2, 3, 4], aisle: 5.65, edge: 14, WEST: -21.5, road: 'r14', T: [15, 40],
   at: (lx, lz) => along(SITES.kungsporten, SITES.kungsA, lx, lz),
   plan: k => k >= 100 ? KUNGS_MEET.plan(k - 100) : rowPlan({ edge: KUNGS_LOT.edge, aisle: 5.65, row: -.1, nose: 1, bx: -20 + (k + .5) * 2.7, west: -21.5 }),
   // the front row's bays kept for the raggare's meetups (KUNGS_MEET; their way in and out clears the lamp posts)

@@ -4,6 +4,7 @@
 // put data centres in Tjusterby (the bad ending). Googol builds for free, but every data centre
 // needs the council's blessing, paid for in influence. Enough data centres and Googol switches on
 // its AI, GEM-1, which is asked to make sure the council never runs out of paperclips ("gem").
+import { MAP_CAP } from './caps.js'
 
 export const BUILD = [
   // stop: once this holds, no more are sold (the early buildings earn too little later on); stopped: why, for the panel
@@ -741,7 +742,7 @@ export function dinner(S) {
 // much for the club: Jokerit goes bankrupt, Borgåbladet prints it and everyone cheers up (villagers' anger before the
 // election, the council's mood after it). From then on there are no Jokerit trucks: the ones left get IFK's sticker
 // when they are next back at the yard, and Pedro has nothing left to sabotage.
-export const JOK_STEP = 0.1, JOK_BY = 10, JOK_SHOWN = 10, JOK_TRIP = 40, JOK_CRASH = 0.2
+export const JOK_STEP = 0.125, JOK_BY = 8, JOK_SHOWN = MAP_CAP.dumper, JOK_TRIP = 40, JOK_CRASH = 0.2
 export const JOK_INFL = 5, JOK_JOY_ANG = 35, JOK_JOY_MOOD = 30
 // what happens each tick; returns { crash: { truck, infl } } when Pedro sabotages a Jokerit truck (main.js and the map)
 export function jokeritStep(S, dt) {

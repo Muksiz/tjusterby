@@ -5,6 +5,7 @@ import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, box, MAT } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
 import { traffic } from './traffic.js'
+import { MAP_CAP, STRESS_MAX } from '../caps.js'
 import { buildLights } from './lights.js'
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
@@ -197,6 +198,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const lights = buildLights(L, root)
   // the world clock (update's t): a vehicle grows in over its first moments after it is bought (userData.born)
   let worldT = 0
+  // debug mode's stress test: the fleets drawn up to stress times their cap (MAP_CAP), and as many times the road cars
+  let stress = 1
   // ----- keeping out of each other's way -----
   // movers: the player's vehicles on the roads this frame (where they were last drawn), for the cars and each other.
   // clearAhead(o, half, self): how much room there is in front of o (its half length half) before the nearest thing in
@@ -609,7 +612,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     return {
       kind, list,
       set(n) {
-        n = Math.min(n, max)
+        n = Math.min(n, max * stress)
         while (list.length < n) {
           const i = list.length, obj = make(i), P = bendCost(paths[i % paths.length]), B = backs && bendCost(backs[i % backs.length])
           // (the far end: dwell, or unloading and turning round)
@@ -1040,7 +1043,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         return true
       },
       set(n) {
-        n = Math.min(n, max)
+        n = Math.min(n, max * stress)
         while (list.length < n) {
           const obj = make(), home = homeOf(), P = jobP || all_[home], dir = Math.random() < .5 ? 1 : -1, Q = dir < 0 && P.hem ? P.hem : P
           Object.assign(obj.userData, { kind, born: worldT })
@@ -1216,7 +1219,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const _d0 = [0, 0], _d1 = [0, 0], _kv = new THREE.Vector3()
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
   const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
-  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, park: 14, wb: 7, max: 14, pace: true }, infra.routes.lastbilHem) : idle('lastbil')
+  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, park: 14, wb: 7, max: MAP_CAP.lastbil, pace: true }, infra.routes.lastbilHem) : idle('lastbil')
   // Box Schakt's dump trucks. jok: which of them (by purchase order) carry Jokerit's sticker; once Jokerit is bankrupt
   // (bust) they keep it until they are next back at the yard. destroy(i): Pedro sabotages truck i: it leaves the fleet
   // at once (game.js has already taken it off the count, and moved the later ones up), burns where it stands for
@@ -1224,7 +1227,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   let jokBust = false
   const WRECK = 14, wrecks = []
   const dumpers = infra.routes.dumpers ? roam('dumper', infra.routes.dumpers, () => MODELS.dumper(), {
-    speed: 20, dwell: 5, wb: 6, max: 10, coffee: infra.routes.coffee, yard: infra.routes.yard, kit: true, dock: infra.routes.dock,
+    speed: 20, dwell: 5, wb: 6, max: MAP_CAP.dumper, coffee: infra.routes.coffee, yard: infra.routes.yard, kit: true, dock: infra.routes.dock,
     // back at the yard: Jokerit's sticker comes off once the club is gone
     onHome(v) { if (jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
   }) : idle('dumper')
@@ -1263,8 +1266,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
   }
   // Lovisa's rubbish trucks: in from Borgå to tip at Valkom (infra.routes.sopbil); a while off the board between trips
-  const sopbil = infra.routes.sopbil ? shuttle('sopbil', infra.routes.sopbil, () => MODELS.sopbil(), { speed: 20, dwell: 0, park: 12, wb: 6.6, max: 12 }, infra.routes.sopbilHem) : idle('sopbil')
-  const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 3, park: 6, wb: 6.6, max: 8 }, infra.routes.bussHem) : idle('buss')
+  const sopbil = infra.routes.sopbil ? shuttle('sopbil', infra.routes.sopbil, () => MODELS.sopbil(), { speed: 20, dwell: 0, park: 12, wb: 6.6, max: MAP_CAP.sopbil }, infra.routes.sopbilHem) : idle('sopbil')
+  const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 3, park: 6, wb: 6.6, max: infra.routes.buss.length }, infra.routes.bussHem) : idle('buss')
 
   // ----- tractors working the fields around Tjusterby (or round the map's home) -----
   const [hx0, hz0] = L.map.home
@@ -1273,7 +1276,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   let turbo = false
   const tractorFleet = {
     set(n) {
-      n = Math.min(n, 18, fields.length)
+      n = Math.min(n, MAP_CAP.traktor * stress, fields.length)
       while (tractors.length < n) {
         const i = tractors.length, f = fields[i], obj = MODELS.traktor()
         Object.assign(obj.userData, { kind: 'traktor', born: worldT })
@@ -1329,12 +1332,28 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // drawn as a model of its own (c.model, raggCar) in place of its instance
   const RAGG_KINDS = L.map.id === 'main' ? ['yank', 'hatch', 'saloon', 'coupe', 'hatch'] : []
   for (const kind of RAGG_KINDS) cars.push({ kind: 'road', ragg: kind, vf: .62 + r() * .1, k: 0, v: 0, s: 0, P: null, meetP: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
+  // The commuters: a car for each staff bay of a car park (lot.staff, kept out of lot.free) and one more, each driving
+  // in from home to work by day (TR.toLot, into a staff bay that is free), standing there WORK_T s and driving home
+  // again, where it stays HOME_T s. Home is for now the nearest edge of the board (toLot's way out); once the map has
+  // yards, see docs/architecture.md ("Commuters and yards"). They don't set off at night (nightK), and are out at night
+  // too (k 0), so a car parked at work stays there.
+  const WORK_T = [240, 480], HOME_T = [40, 120]
+  const rc = rng(103)
+  for (const lot of L.map.parks ?? []) for (let k = 0; k <= (lot.staff?.length ?? -1); k++) {
+    cars.push({ kind: 'road', job: lot, vf: .9 + rc() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 2 + cars.length % 7 * 6 + rc() * 4, ghost: 0, ni: 0, mine: [], by: -1 })
+  }
+  // debug mode's stress test: STRESS_MAX - 1 more of each road car, each on the road only while stress is at least its
+  // spare (2, 3, …); off the board otherwise
+  {
+    const base = cars.filter(c => !c.ragg && !c.job)
+    for (let sp = 2; sp <= STRESS_MAX; sp++) for (const c of base) cars.push({ kind: c.kind, spare: sp, vf: .9 + rc() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
+  }
   // at night only the cars with k below the night's share drive (see updateCars)
   const rk = rng(101)
-  for (const c of cars) c.k = c.ragg ? 0 : rk()
+  for (const c of cars) c.k = c.ragg || c.job ? 0 : c.spare ? rc() : rk()
   // a share of them are old cars, with warm lamps (TONE); the raggare's are all old
   const ro = rng(102)
-  for (const c of cars) c.old = !!c.ragg || ro() < OLD_SHARE
+  for (const c of cars) c.old = !!c.ragg || (c.spare || c.job ? rc() : ro()) < OLD_SHARE
   const carMesh = new THREE.InstancedMesh(carGeo, MAT.vcShiny, cars.length)
   // the front lamps: the old cars' (warm) and the modern ones' (white), each car in one and hidden in the other
   // and each dimmed to parking lights (a car standing in its bay, c.pk past half: see beam.js PARK)
@@ -1347,7 +1366,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // a car's beam: its tone, put out as it parks (additive: darker is dimmer)
   const _tone = new THREE.Color(), beamTone = c => _tone.set(c.old ? TONE.old.beam : TONE.modern.beam).multiplyScalar(1 - (c.pk || 0))
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
-  cars.forEach((c, i) => { carMesh.setColorAt(i, new THREE.Color(r.pick(palette))); carBeam.setColorAt(i, beamTone(c)) })
+  cars.forEach((c, i) => { carMesh.setColorAt(i, new THREE.Color((c.spare || c.job ? rc : r).pick(palette))); carBeam.setColorAt(i, beamTone(c)) })
   carMesh.castShadow = true
   // these move every frame: nothing else (the flood in Hammars) should touch their instances
   carMesh.userData.dynamic = carLampR.userData.dynamic = carBeam.userData.dynamic = true
@@ -1359,9 +1378,19 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const shown = c => c.on || c.fade > .5
   // is anyone (shown or coming, or just anyone at all) within d of (x, z)?
   const crowded = (x, z, d, self, all = false) => cars.some(o => o !== self && o.P && !(o.wait > 0) && (all || o.fade > 0 || o.on) && Math.hypot(o.x - x, o.z - z) < d)
+  // a commuter's way to work: by day, from an edge into a free staff bay of its car park for WORK_T s, and home again (null
+  // at night, or with every staff bay taken: it waits at home)
+  const toWork = c => {
+    if (nightK > .4) return null
+    const lot = c.job, busy = taken(lot), bay = lot.staff.find(b => !busy.get(b))
+    if (bay == null) return null
+    const P = TR.toLot(lot, bay, WORK_T[0] + r() * (WORK_T[1] - WORK_T[0]), r)
+    if (P) P.job = true
+    return P
+  }
   // the board starts with the cars spread along the roads, none on top of another
   for (const c of cars) {
-    if (c.ragg) continue
+    if (c.ragg || c.job || c.spare) continue
     for (let k = 0; k < 12; k++) {
       c.P = TR.anywhere(c.kind, r) ?? TR.fromEdge(c.kind, r)
       if (!c.P) break
@@ -1626,25 +1655,29 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const hide = (c, i) => { dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); carBeam.setMatrixAt(i, dummy.matrix); if (c.model) c.model.visible = false }
     cars.forEach((c, i) => {
       if (c.stuck) return
-      if (!c.P && !c.meetP) return hide(c, i)
-      // off the board: a new car comes on at an edge, as soon as there is room (a raggare on its way to a meetup: its tour)
+      if (!c.P && !c.meetP && !(c.wait > 0)) return hide(c, i)
+      // off the board: a new car comes on at an edge, as soon as there is room (a raggare on its way to a meetup: its tour;
+      // a commuter: to work, by day; a stress test's spare: only while the test wants it)
       if (c.wait > 0 && (c.wait -= dt) <= 0) {
-        const P = c.meetP ?? TR.fromEdge(c.kind, r), p = P?.at(0)
+        if (c.spare > stress) { c.wait = 0; c.P = null; return hide(c, i) }
+        const P = c.meetP ?? (c.job ? toWork(c) : TR.fromEdge(c.kind, r)), p = P?.at(0)
         if (P && !crowded(p[0], p[2], 14, c)) { c.P = P; c.meetP = null; c.s = 0; c.ni = 0; c.v = P.vcap[0] * c.vf; c.x = p[0]; c.y = p[1]; c.z = p[2] }
-        else c.wait = .5
+        else c.wait = c.job && !P ? 5 : .5
       }
       if (!c.P) return hide(c, i)
       if (c.wait <= 0 && !still) {
         c.s += c.v * dt
         const P = c.P
         if (P.next && c.s > P.len - 2) { release(c); c.P = TR.next(P, r); c.s -= P.len - 4; c.ni = 0; if (!c.P) { c.P = P; c.fade = 0; c.wait = .5 + r() } }
-        else if (!P.next && c.s >= P.len) { release(c); c.fade = 0; if (c.ragg) { c.P = null; c.wait = 0; return hide(c, i) } c.wait = .2 + r() * 1.5 }
+        else if (!P.next && c.s >= P.len) { release(c); c.fade = 0; if (c.ragg) { c.P = null; c.wait = 0; return hide(c, i) } c.wait = P.job ? HOME_T[0] + r() * (HOME_T[1] - HOME_T[0]) : .2 + r() * 1.5 }
       }
       // day and night: a car comes or goes where it is, if there is room for it there (and not in a junction)
-      const want = c.k < share
+      const want = c.k < share && !(c.spare > stress)
       if (want !== c.on && (!want || still || (!crowded(c.x, c.z, 7, c) && !c.P.nodes.some(J => c.s > J.sIn - 3 && c.s < J.sOut + 3)))) c.on = want
       c.fade = still ? +c.on : clamp(c.fade + (c.on ? dt : -dt) * 2.5, 0, 1)
       if (c.wait > 0) c.fade = 0
+      // (a spare the stress test no longer wants: gone once it has faded out)
+      if (c.spare > stress && !c.on && c.fade === 0) { release(c); c.P = null; c.wait = 0; return hide(c, i) }
       const P = c.P, s = clamp(c.s, 0, P.len)
       // parking lights: dimmed while it stands in its bay (c.pk; its beam's tint follows it)
       const pkd = !!P.park && c.parkP !== P && c.s > P.park.s - 1 && c.v < .4, pk0 = c.pk || 0
@@ -1722,7 +1755,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   const trainFleet = {
     set(n, nCars = 3) {
-      n = Math.min(n, 4)
+      n = Math.min(n, MAP_CAP.tag)
       if (!schedule || schedule.nCars !== nCars) schedule = makeSchedule(nCars)
       while (trains.length < n) {
         const i = trains.length, cars = []
@@ -2189,6 +2222,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     debugInfo, debugHeld, debugList, debugEvents, carsOn, idOf,
     lightsAt: node => !!lights.at(node),
     debugLog(on) { dbgOn = !!on; if (!on) dbgEvents.length = 0 },
+    // debug mode's stress test: k times the fleets' caps and the road cars (1: as in normal play). The fleets take it at
+    // their next set(n) (world.setStress draws the world again); the spare cars come on from the edges over a few seconds
+    setStress(k) {
+      stress = clamp(Math.round(k) || 1, 1, STRESS_MAX)
+      for (const c of cars) if (c.spare && c.spare <= stress && !c.P && !(c.wait > 0)) c.wait = .5 + r() * 8
+    },
     // developer mode (world index.js, shift-click): one of the player's trucks back to its depot, a bus to the bus station
     // and on to another line, to clear a jam. Returns what it did ('depot', 'station') or null
     sendHome(obj) {
