@@ -74,7 +74,7 @@ Three layers, with data flowing one way:
      the E18: by r0, r1, the Kungsporten roundabout (`kp` in infra.js) and r23 to the apron beside the forecourt (`SNIGEL_TANK`, `snigelAt` in
      land.js), where it unloads with its hose out (`userData.hose`; the back path's `unload`) and drives on forward round a wide loop on
      the lot west of the forecourt (`SNIGEL_TANK.round`, clear of the tank lids) and back along the front onto its way home; one at a
-     time (`zone` to `zoneEnd`: the next drives into Snigel and waits on the front's far lane, `SNIGEL_TANK.wait`, off the roundabout). Snigel's pad covers the forecourt, that lot and a strip along the front.
+     time (`zone` to `zoneEnd`: the next drives into Snigel and waits on the front's far lane, `SNIGEL_TANK.wait`, well left of the canopy, the rest queued behind it along the front, off the roundabout and clear of the cars' way in on the shop side). Snigel's pad covers the forecourt, that lot and a strip along the front.
      The model's tipper is its own group (`userData.bed`, hinged at its back) with the load in it (`userData.load`): a truck
      drives out loaded, turns round at the end (`turn`: a three-point turn, `threePoint`, where there is room for one, else a
      swing round), tips (`TIP`; its hazard lights and the roof beacon flash while it turns round loaded and tips,
@@ -367,7 +367,9 @@ map's `parks` in land.js, it noses into one of the bays left `free` for it (`pla
 for a row of bays; given as its tour is planned: the one with fewest others bound for it or standing in it, `traffic`'s
 `taken`; a car park with every bay taken is not driven to at all, unless it is the only way), stands there a while (`T`),
 `P.park`, backs out, `P.rev`, and drives back the way it came: Kungsporten's `KUNGS_LOT` (every bay but the meetups',
-the paving long enough at the far end, `WEST`, for its end bays to back out on), Snigel's pumps (`SNIGEL_PUMPS`: in along a pump lane, out round the back, no reversing) and Hax Bil & Plåt
+the paving long enough at the far end, `WEST`, for its end bays to back out on; its lanes in and out start `edge`, a few
+units in from the east end, so a car has room to swing over from r14's end, and the two bays beside the way in turn
+straight in off the road), Snigel's pumps (`SNIGEL_PUMPS`: in on the shop side to one of the two pump lanes nearest the shop, out round the front of the canopy, no reversing; the front, left of the canopy, is the tankers') and Hax Bil & Plåt
 (`HAX_GARAGE`, at the end of r12: a garage the cars drive into for repairs, `haxGarage` in sites.js)). Now and then the
 raggare meet at Kungsporten or Snigel (`meetStep`, every `MEET_EVERY` s, `MEETS`; at Snigel `SNIGEL_MEET`, bays along its lot's west edge): five old cars (`RAGG_KINDS`, models `raggCar`: an eighties
 hatchback, a boxy saloon, a coupe and a fifties American; cars in `cars` with `c.ragg`, drawn as `c.model` in place of
@@ -412,10 +414,26 @@ finds a path's 'ring' pieces). On the E18 a truck's lanes are laid out in place 
 joins its merge lane directly. Where a route turns from one road, ramp or haul track onto another, `route` rounds the
 corner (`fillet`: a curve through it, up to `FILLET` either side, the lane drawn in towards the middle round a hairpin),
 so a truck swings round a turn and never pivots on a junction's corner point.
+A roundabout's ring pieces (`ringWay`) start and end in the lane (`LANE` right of the centre line), and `laneAt` is drawn
+straight from one point's lane to the next's, so a path's way onto or off a ring keeps to its side. Those pieces and the E18's
+(`LAID`) are not smoothed into the road beside them.
+Right of way, without lights: buses go first; otherwise the main road, the roundabout and the E18 go before the side road, the
+ring and the ramps, and the right before the left. The fleets (`junctionYield`, `mergeYield` in vehicles.js; `JN`,
+`majorAt`, `jPasses`) slow for the cars coming on the main road or from the right at the next junction they pass, and a
+ramp's merge waits for the E18. Each publishes where it goes next (`v.jNext`: the node, how far, whether it is on a side
+road, a bus, going), and the cars in `junction` wait for one that is in the junction, a bus, one about to go, or one on the
+main road when they are on a side road (unless it is held itself, `jNext.held`), then for the main road, an oncoming car
+going straight when they turn, and from the right (`c.jwhy` says which; after `CAR_PATIENT` s a car goes). The rules do not
+apply at lights. A large vehicle stalled for `STALL` s (`stallStep`) takes the way (`v.boss` for `BOSS` s: it ignores the
+lights and the yielding, and the cars wait for it).
+The collision boxes are each kind's own body (`BOX`: half length and half width, scaled by `BIG_SIZE`; `CAR_HW`), and
+`pathClear` and the cars measure to the box's edge (`rectD`), not to a circle.
 In developer mode (`world.setDev`, from main.js `DEV`) a shift-click on one of the player's vehicles calls
 `vehicles.sendHome`: a timetabled fleet's vehicle (`shuttle`: tankers, buses, rubbish trucks) has its clock offset set so it
 stands at the start of its round, a bus on to the next of `LINES`; a dump truck (`roam`) is put on its way home a little
 short of it, empty, and drives in to load as after any trip.
+The B key in developer mode (`showBoxes`) draws the collision boxes over the map (`drawBoxes`): the fleets orange, magenta
+while yielding or taking the way, the cars cyan, and anything driving through another red.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out

@@ -71,12 +71,12 @@ export const depotAt = (lx, lz) => {
 // (infra.js routes.lastbil) come in off r23 along the front (lane `inZ`) and down beside the forecourt to park at `park`,
 // facing -z, beside the tank lids (`lids`); after unloading they drive on forward round a wide loop on the lot to the west
 // (`round`: its middle and radius, away from the lids; the trailer follows the tractor round it), back along the front
-// (lane `outZ`) and out the way they came. One at a time: the next drives in and waits on the front's far lane at x `wait`
-// (off the roundabout) until the one before has unloaded and come back past it. lot: the one lot round the forecourt, west of it and along its front
+// (lane `outZ`) and out the way they came. One at a time: the next drives in and waits on the front's far lane at x `wait`,
+// well to the left of the canopy, the ones after it queued behind it along the front (off the roundabout and the cars' way in) until the one before has unloaded and come back past it. lot: the one lot round the forecourt, west of it and along its front
 // (short of the off-ramp from Borgå, ramp7, along its -z side) [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET) park along the
 // lot's west edge
 export const SNIGEL_TANK = {
-  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17.5, outZ: 13.5, wait: -4,
+  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17.5, outZ: 13.5, wait: -10,
   lot: [-50, 14, -11.5, 20],
 }
 // The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side (a map's `stops`:
@@ -200,8 +200,9 @@ const barA = Math.atan2(SITES.barFace[0] - SITES.bar[0], SITES.barFace[1] - SITE
 // end the way leaves the road. rowPlan: a row of bays beside an aisle along x (in at aisle - 1.25, out at aisle + 1.45),
 // a car noses into the bay at bx (facing -z if nose is 1), backs out to the west and drives back east
 export const rowPlan = ({ edge, aisle, row, nose, bx, west = -Infinity }) => ({
-  // (a bay by the way in turns straight in; one by the far end backs out short of the lot's edge, west)
-  inn: [[edge - 2, aisle - 1.25, -1, 0], ...bx + 4.2 < edge - 4 ? [[bx + 4.2, aisle - 1.25, -1, 0]] : [], [bx, row - nose * .2, 0, -nose]],
+  // (a bay near the way in turns straight in, one beside it straight off the road; one by the far end backs out short
+  // of the lot's edge, west)
+  inn: [...bx + 3 > edge - 2 ? [] : [[edge - 2, aisle - 1.25, -1, 0]], ...bx + 4.2 < edge - 4 ? [[bx + 4.2, aisle - 1.25, -1, 0]] : [], [bx, row - nose * .2, 0, -nose]],
   back: [[Math.max(bx - 3.6, west), aisle + 1.45, 1, 0]],
   out: [[edge - 2, aisle + 1.45, 1, 0]],
 })
@@ -210,11 +211,12 @@ export const rowPlan = ({ edge, aisle, row, nose, bx, west = -Infinity }) => ({
 // middle) where the way in (r14) comes in. The `free` bays are left empty for the road cars that come in to park
 // (traffic.js, each given the one with fewest bound for it as it sets off there): the back row's k, the front row's as
 // 100 + k (driven like the meetups'), every bay but the meet bays (the lamp posts stand along the front row's outer
-// edge, out of the way). WEST: how far west a car backing out may go (the paving runs to X0 - 3)
+// edge, out of the way). WEST: how far west a car backing out may go (the paving runs to X0 - 3); edge: where the lanes
+// in and out start, a few units in from the lot's east end, so a car has room to swing over from r14's end into them
 export const KUNGS_LOT = {
-  BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 100, 101, 104, 105, 108, 109], aisle: 5.65, edge: 17, WEST: -21.5, road: 'r14', T: [15, 40],
+  BAY: 2.7, DEEP: 5, X0: -20, rows: [[-.1, 13, 1], [11.4, 11, -1]], free: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 100, 101, 104, 105, 108, 109], aisle: 5.65, edge: 14, WEST: -21.5, road: 'r14', T: [15, 40],
   at: (lx, lz) => along(SITES.kungsporten, SITES.kungsA, lx, lz),
-  plan: k => k >= 100 ? KUNGS_MEET.plan(k - 100) : rowPlan({ edge: 17, aisle: 5.65, row: -.1, nose: 1, bx: -20 + (k + .5) * 2.7, west: -21.5 }),
+  plan: k => k >= 100 ? KUNGS_MEET.plan(k - 100) : rowPlan({ edge: KUNGS_LOT.edge, aisle: 5.65, row: -.1, nose: 1, bx: -20 + (k + .5) * 2.7, west: -21.5 }),
   // the front row's bays kept for the raggare's meetups (KUNGS_MEET; their way in and out clears the lamp posts)
   meet: [2, 3, 6, 7, 10],
 }
@@ -224,7 +226,8 @@ export const KUNGS_MEET = {
   road: 'r14', at: KUNGS_LOT.at, bays: KUNGS_LOT.meet,
   plan: k => {
     const bx = KUNGS_LOT.X0 + (k + .5) * KUNGS_LOT.BAY, a = KUNGS_LOT.aisle, row = KUNGS_LOT.rows[1][0]
-    return { inn: [[15, a - 1.25, -1, 0], [bx + 4.2, a - 1.25, -1, 0], [bx, row + .2, 0, 1]], back: [[Math.max(bx - 3.6, KUNGS_LOT.WEST), a + 1.45, 1, 0]], out: [[15, a + 1.45, 1, 0]] }
+    const e = KUNGS_LOT.edge - 2
+    return { inn: [[e, a - 1.25, -1, 0], [bx + 4.2, a - 1.25, -1, 0], [bx, row + .2, 0, 1]], back: [[Math.max(bx - 3.6, KUNGS_LOT.WEST), a + 1.45, 1, 0]], out: [[e, a + 1.45, 1, 0]] }
   },
 }
 // The raggare's meetups at Snigel: side by side along the lot's west edge (SNIGEL_TANK.lot), nosed in to the west, in
@@ -242,14 +245,17 @@ export const SNIGEL_MEET = {
   },
 }
 // Snigel's pumps (sites.js snigel(), its frame): two islands along x (at z ISLANDS), a pump at each end of each side, and
-// three lanes past them (LANES); r23 comes in from +x level with them. A car leaves r23 short of its end, drives down its
-// lane, stops at the pumps (x 0.6), drives on, round in front of the canopy and back out onto r23
+// three lanes past them (LANES); r23 comes in from +x level with them. A car leaves r23 short of its end, drives in on the
+// shop side to its lane (one of the two nearest the shop: `free`), stops at the pumps (x 0.6), drives on, round in front
+// of the canopy and back out onto r23. The front of the forecourt, left of the canopy, is the tankers' (SNIGEL_TANK)
 export const SNIGEL_PUMPS = {
-  ISLANDS: [.9, 5.1], LANES: [-1.35, 3, 7.35], road: 'r23', free: [0, 1, 2], trim: 6, T: [8, 18],
+  ISLANDS: [.9, 5.1], LANES: [-1.35, 3, 7.35], road: 'r23', free: [0, 1], trim: 6, T: [8, 18],
   at: (lx, lz) => snigelAt(lx, lz),
   plan: k => {
+    // (in on the shop side, straight on from r23's lane in, to the two lanes nearest the shop: the front, to the left of
+    // the canopy, is the tankers')
     const z = SNIGEL_PUMPS.LANES[k]
-    return { inn: [[7.6, z, -1, 0], [.6, z, -1, 0]], back: null, out: [[-7.6, z, -1, 0], [-6, 9.4, 1, 0], [8.6, 9.4, 1, 0]] }
+    return { inn: [[12, -1.35, -1, 0], [7.6, z, -1, 0], [.6, z, -1, 0]], back: null, out: [[-7.6, z, -1, 0], [-6, 9.4, 1, 0], [8.6, 9.4, 1, 0]] }
   },
 }
 // Hax Bil & Plåt (SITES.haxGarage, sites.js haxGarage()): the workshop along the back (z -9 to -3), three doors in it at
