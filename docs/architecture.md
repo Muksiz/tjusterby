@@ -132,7 +132,7 @@ Three layers, with data flowing one way:
      Politik button sends him there with a briefcase (`sendVille`, `villeCost`); he is away `VILLE_TRIP` s (`S.villeT`) and back
      home (`villeStep`) brings `villeGain` influence (`VILLE_INFL` times the envelopes' multipliers) for only `SUSP_VILLE`
      suspicion, or with `VILLE_LOST` chance nothing (`VILLE_LOST_NEWS` in main.js); flag `ville` in the paper. On the map his
-     black taxi (`vehicles.ville`, kind 'ville', followable) drives `infra.routes.ville.out` from Tjusterby by r0 and r2 onto
+     silver taxi (a Tinkercad model, `ville206.js`; `vehicles.ville`, kind 'ville', followable) drives `infra.routes.ville.out` from Tjusterby by r0 and r2 onto
      the E18 at Kullo (ramp4) and off the board to the west, and back by ramp2 at the end of the trip (`G.ville`: seconds left).
      He is driven, not posed: on the clock where the road is clear, held up behind what is in his way, catching up after
      (`VILLE_CATCH`), and reckless: he flashes and overtakes at once, cars and trucks alike (`passStep`). Something coming close

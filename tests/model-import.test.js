@@ -164,6 +164,14 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     const [, day, night] = NIGHT_MATS.find(([m]) => m === MAT.fog), [, , head] = NIGHT_MATS.find(([m]) => m === MAT.lamp)
     expect(day).toBe(0); expect(night).toBeGreaterThan(0); expect(night).toBeLessThan(head)
   })
+  test("Ville's taxi (ville206.js): its own colours, lamps at its ends, no indicators", async () => {
+    const V = await import('../src/assets/vehicles/ville206.js'), { ville } = await import('../src/assets/vehicles/ville.js')
+    expect(V.paint).toBe(null); expect(V.blink).toBe(null)
+    const b = g => (g.computeBoundingBox(), g.boundingBox)
+    expect(b(V.rest).max.x - b(V.rest).min.x).toBeGreaterThan(3.7)
+    expect(b(V.front).min.x).toBeGreaterThan(1.6); expect(b(V.rear).max.x).toBeLessThan(-1.5)
+    const g = ville(); expect(g.userData.lamps.length).toBe(1); expect(g.userData.beam.length).toBe(1)
+  })
   test('the Volvo (volvo.js): headlights, running lights and indicators at its ends, lit as they should be', async () => {
     const V = await import('../src/assets/vehicles/volvo.js')
     const { raggCar } = await import('../src/assets/vehicles/raggare.js')
