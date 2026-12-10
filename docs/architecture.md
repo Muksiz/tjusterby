@@ -695,7 +695,7 @@ board stays the game's map.
   to fly in, and following: `followable` is the list the vehicles' pieces will add to, `camera.js` `followNext` the
   follow chip's order, `eventAt` an event to follow or fly to.
 - The traffic (issue #141): `index.js` builds `world/vehicles.js` as the board does, over this map's street network,
-  with the player's trucks' routes from #142 (the buses and trains come with #143 and #144)
+  with the player's vehicles' routes from #142 and #143 (the trains come with #144)
   and a stand-in railway path. The background cars drive every street; `L.map.carEvery` (360: a car each so many units
   of street, none on a street shorter) keeps them about as many as on the board, since this map has nine times the
   streets. `traffic.js` `pickLights` puts traffic lights (`L.map.lights`, as `world/lights.js` reads them) at the
@@ -711,7 +711,17 @@ board stays the game's map.
   and the yard (`SITES.depotA`, `SITES.schaktA`) so their gates face their street, and `placeDirt` lays the tips
   (`TIPS`: a spur off the street nearest where the board has each, on open ground) and the haul tracks to the building
   sites (`HAULS`), which the trees then keep off; `world/infra.js` `dirtWorks` draws them as on the board.
+- The buses, Ville's taxi, the tractors and the night cruise (issue #143, `buses.js`): the stop in Tjusterby
+  (`L.stops.busA`, `placeStop`) is laid with the board's own `land.js` `busStopOn` on the street nearest where the
+  board has it, kept off that street's junctions; `world/sites.js` draws its bays and shelters. `faceStreets` turns Borgå
+  busstation (`SITES.busStA`) square to its street and sets it back so the street runs along its frame's `z = road`.
+  `busRoutes` builds the eight lines (`LINES`, named as on the board) from the station along the streets to the map's
+  edge in the direction each leaves the board (`pickEdges`: the edge end nearest, a different one each), Hagalund's
+  through the stop; Ville's taxi from the stop off the map to the west; and `cruiseOn` the cruise's loop on the street
+  past Kreppelby's towers, which also makes it a deep night as on the board. The tractors need only the fields.
 - `tests/simpletraffic.test.js` covers which junctions get lights.
+- `tests/simplebuses.test.js` covers the lines' edges, the station square to its street, the stop off the junctions
+  and the cruise's loop.
 - `tests/simplefleet.test.js` covers the way along the streets, the tip spurs and the depot and yard facing their
   street, and that the main board's streets are joined.
 - `tests/simplecamera.test.js` covers home, the follow chip's order and the sun through the day.

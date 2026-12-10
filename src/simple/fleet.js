@@ -4,7 +4,7 @@
 // haul tracks to the building sites (world/land.js TIPS, HAULS), worked out afresh for this map.
 import { lerp, sampleCurve, BOARD } from '../world/geo.js'
 import {
-  SITES, DC_SPOTS, oldAt, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, TIPS, TIP_SPEC, HAULS,
+  SITES, DC_SPOTS, oldAt, BUS_ST, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, TIPS, TIP_SPEC, HAULS,
   tipEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
 } from '../world/land.js'
 import { AIR } from '../data.js'
@@ -18,6 +18,16 @@ export function faceStreets(P) {
     if (!q) continue
     // (the angle that turns the gate's own direction onto the street's)
     SITES[k + 'A'] = Math.atan2(q.p[0] - x, q.p[1] - z) - Math.atan2(gate[0], gate[1])
+  }
+  // Borgå busstation: its frame's x along the street, z = BUS_ST.road on the street's middle (the buses turn in and out
+  // of it there), so turned square to the street and set back from it
+  {
+    const [x, z] = SITES.busSt, q = P.snap(x, z)
+    if (q && q.d > 1) {
+      const u = [(q.p[0] - x) / q.d, (q.p[1] - z) / q.d]
+      SITES.busStA = Math.atan2(u[0], u[1])
+      SITES.busSt = [q.p[0] - u[0] * BUS_ST.road, q.p[1] - u[1] * BUS_ST.road]
+    }
   }
 }
 
@@ -52,14 +62,12 @@ export function placeDirt(P, clear) {
   }
 }
 
-// L: the land (L.net.graph, L.height); kit: infra.js routeKit(L, out). Returns the routes world/vehicles.js reads
-// (infra.routes): lastbil and lastbilHem (a way out and home for each of the depot's bays), dumpers (a way to each tip),
-// yard, loadAt, dock, jobs, coffee, hax.
-export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
-  const { route, track, ringWay, toRing } = kit
-  const G = L.net.graph, R = G.roads
-  // the pieces for a way along the streets from point a to point b (each snapped to the street nearest), round the
-  // roundabouts on it; null when there is none. (A street's piece ends where it meets a ring, not at the ring's middle.)
+// The pieces (for infra.js route) of a way along the streets: streets(a, b) from point a to point b, each snapped to the
+// street nearest, round the roundabouts on it (a street's piece ends where it meets a ring, not at the ring's middle);
+// { pieces, from, to: the street points }, or null when there is none. offRoad(a, b): a track on the ground between two
+// points off the road, if they are apart.
+export function streetWays(L, kit, P) {
+  const { ringWay, toRing } = kit, R = L.net.graph.roads
   const ringOf = n => ({ at: n.ring.at, ro: n.ring.ro, ri: n.ring.ri, y: n.ring.y })
   function streets(a, b) {
     const A = P.snap(...a), B = P.snap(...b)
@@ -74,10 +82,19 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
       const p1 = next?.ring ? toRing(ringOf(next.ring), l.id).at(-1) : pointOn(R[l.id], l.s1)
       out.push([l.id, p0, p1, 1.3])
     })
-    return { pieces: out, from: A.p, to: B.p }
+    return { pieces: out, from: A.p, to: B.p, len: legs.reduce((t, l) => t + (l.ring ? 0 : Math.abs(l.s1 - l.s0)), 0) }
   }
-  // off the road to (or from) a point a little way from it: a track on the ground
   const offRoad = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 1.5 ? [['field', a, b, 0]] : []
+  return { streets, offRoad }
+}
+
+// L: the land (L.net.graph, L.height); kit: infra.js routeKit(L, out). Returns the routes world/vehicles.js reads
+// (infra.routes): lastbil and lastbilHem (a way out and home for each of the depot's bays), dumpers (a way to each tip),
+// yard, loadAt, dock, jobs, coffee, hax.
+export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
+  const { route, track } = kit
+  const G = L.net.graph
+  const { streets, offRoad } = streetWays(L, kit, P)
   const routes = {}
 
   // ----- Kullo åkeri's tankers -----

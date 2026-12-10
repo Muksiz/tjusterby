@@ -6,7 +6,7 @@ import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
 import { derbyCanvas } from './badges.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
-import { BAY, DC_SPOTS, SITES, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, BUS_ST_A, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 import { carGeo } from '../assets/vehicles/car.js'
@@ -572,7 +572,7 @@ export function busBays(L, st) {
 }
 
 // Borgå busstation (BUS_ST in land.js): asphalt on the gentle slope beside Lovisavägen, up to its edge, a kerbed
-// platform with a shelter on it, lamp posts and a sign by the road. Drawn turned BUS_ST_A at SITES.busSt
+// platform with a shelter on it, lamp posts and a sign by the road. Drawn turned SITES.busStA at SITES.busSt
 function busStation(L) {
   const B = BUS_ST, y0 = L.height(...SITES.busSt), parts = []
   const gy = (lx, lz) => { const p = busStAt(lx, lz); return Math.max(L.height(...p), L.groundY ? L.groundY(...p) : -Infinity) - y0 }
@@ -711,7 +711,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     for (const b of stA.bays) stops.push(at(busStop(), ...b.shelter, b.shelterA, .1))
   }
   // and Borgå busstation, where they turn round
-  stops.push(at(busStation(L), ...SITES.busSt, BUS_ST_A))
+  stops.push(at(busStation(L), ...SITES.busSt, SITES.busStA))
   stops.forEach(s => { s.visible = false })
 
   // protesters

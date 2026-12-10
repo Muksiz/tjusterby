@@ -26,6 +26,8 @@ import { pickLights } from './traffic.js'
 import { routeKit, dirtWorks } from '../world/infra.js'
 import { planner } from './ways.js'
 import { faceStreets, gateTracks, placeDirt, fleetRoutes } from './fleet.js'
+import { placeStop, busRoutes } from './buses.js'
+import { BAY } from '../world/land.js'
 import { TIPS, HAULS } from '../world/land.js'
 import { clipToBoard } from '../world/geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt } from '../world/land.js'
@@ -165,9 +167,13 @@ export async function createWorld(container, hooks, opts = {}) {
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
   placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3 && hg.free(x, z, 4))
+  // the bus stop in Tjusterby (buses.js), its bays and shelters drawn by world/sites.js
+  L.stops = {}
+  { const st = placeStop(ways, new Map(L.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
   {
     const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
-    hg = freeOf([...Object.values(TIPS).flatMap(t => along(t, 9)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8))])
+    hg = freeOf([...Object.values(TIPS).flatMap(t => along(t, 9)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
+      ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])])
   }
   const overlay = buildOverlay(container, { map: { LABELS: places.labels }, height: groundAt })
 
@@ -210,9 +216,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // (each street's line carries its surface's height at every point, as the roads are drawn: the routes keep to it)
   const out = Object.fromEntries(L.roads.map(r => [r.id, clipToBoard(r.line, .2)]))
   const dirtG = new THREE.Group(); scene.add(dirtG)
-  const dirt = dirtWorks(L, dirtG, HAULS, TIPS)
+  const dirt = dirtWorks(L, dirtG, HAULS, TIPS), kit = routeKit(L, out)
   const infra = {
-    routes: fleetRoutes(L, routeKit(L, out), ways), closed: new Set(), cutRoad() {}, showRoad() {}, pave() { return [] },
+    routes: { ...fleetRoutes(L, kit, ways), ...busRoutes(L, kit, ways, L.stops.busA) }, closed: new Set(), cutRoad() {}, showRoad() {}, pave() { return [] },
     haulRoads: done => dirt.haulRoads(done), tips: grey => dirt.tips(grey),
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, {
@@ -296,6 +302,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // tod: .34 is midday, .85 midnight (world/daytime.js); timeMode: day, night or the cycle, the player's choice
   let timeMode = TIME_MODES.includes(opts.time) ? opts.time : opts.night ? 'night' : 'cycle'
   let tod = timeMode === 'night' ? NIGHT_T : DAY_T, night = 0, winterK = 0
+  // a night cruise in Kreppelby makes it night until cruiseNight (seconds, performance clock), darker than most (deep)
+  let cruiseNight = 0, deep = 0
   let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
   const sky = buildSky(scene, renderer, { hemi, sun, bg, quality })
   const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
@@ -319,6 +327,8 @@ export async function createWorld(container, hooks, opts = {}) {
   function sync(G) {
     // the trucks (fleet.js routes)
     const had = new Set(vehicles.all)
+    vehicles.tractors.set(G.traktor); vehicles.tractors.setTurbo(!!G.turbo)
+    vehicles.buses.set(G.buss); vehicles.ville.set(G.ville, G.villeTrip)
     vehicles.trucks.set(G.lastbil)
     vehicles.hax.pave(G.haxPaved); infra.haulRoads(G.done || []); infra.tips(!!G.grus)
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
@@ -442,7 +452,9 @@ export async function createWorld(container, hooks, opts = {}) {
     const dt = Math.min(.1, (now - last) / 1000)
     last = now
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
-    tod = stepTod(tod, timeMode, dt, { reduce }).tod
+    if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
+    tod = stepTod(tod, timeMode, dt, { cruise: !!cruiseNight, reduce }).tod
+    { const to = cruiseNight ? 1 : 0; if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1) }
     if (seasonMode === 'cycle') yearT += dt
     { const w = winterAt(seasonMode, yearT); if (w !== winter.on) winter.set(w) }
     // a scripted camera (cinematic) overrides flights and following
@@ -473,7 +485,7 @@ export async function createWorld(container, hooks, opts = {}) {
     camera.updateProjectionMatrix()
     scene.fog.near = dist * 2.5 + 900; scene.fog.far = dist * 7 + 7000
     const s = clamp(dist * .9, 60, 900), sc = sun.shadow.camera
-    const lights = sky.apply(tod, { winter: winterK, at: controls.target, eye: camera.position, lit })
+    const lights = sky.apply(tod, { deep, winter: winterK, at: controls.target, eye: camera.position, lit })
     night = lights.night
     sunDir.set(...lights.dir)
     if (Math.abs(sc.right - s) > s * .15 || sun.target.position.distanceTo(controls.target) > s * .25) {
@@ -538,6 +550,15 @@ export async function createWorld(container, hooks, opts = {}) {
     // (for the vehicles' pieces of the port: what can be followed, and an event to go and look at)
     followable, eventAt,
     // a gravel run to Hax, and the truck breaking down on the way; Pedro sabotages Jokerit's dump truck i
+    // Kreppelby's night cruise: night falls, and old cars cruise the street past the towers for dur seconds
+    cruise(dur) {
+      if (!infra.routes.cruise) return
+      vehicles.cruise.go(dur)
+      cruiseNight = performance.now() / 1000 + dur
+      sites.beacon(...KREPPELBY, 0xff5fa8)
+      if (autoFollow) eventAt(vehicles.cruise.list[0], 70)
+      else if (!reduce) flyTo(view(KREPPELBY[0], KREPPELBY[1], 120, .95, .45), 2.5)
+    },
     haxGo: dur => { vehicles.hax.go(dur); if (autoFollow) eventAt(vehicles.hax.obj) },
     haxBreak: () => { if (vehicles.hax.break()) eventAt(vehicles.hax.obj) },
     jokeritCrash: i => eventAt(vehicles.dumpers.destroy(i)),
