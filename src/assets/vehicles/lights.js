@@ -7,13 +7,20 @@ import { beamAlpha, BEAM_W, TONE, PARK } from '../../world/beam.js'
 
 // amber glow (additive sprites) for the indicators and the cruise's flashers, so they read from far off
 let _glow = null
-function amberGlow() {
-  if (_glow) return _glow
+function glowTex(stops) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64
   const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-  gr.addColorStop(0, 'rgba(255,200,90,1)'); gr.addColorStop(.2, 'rgba(255,140,10,.85)'); gr.addColorStop(1, 'rgba(255,110,0,0)')
+  stops.forEach(([at, c]) => gr.addColorStop(at, c))
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64)
-  return _glow = new THREE.CanvasTexture(cv)
+  return new THREE.CanvasTexture(cv)
+}
+function amberGlow() {
+  return _glow ??= glowTex([[0, 'rgba(255,200,90,1)'], [.2, 'rgba(255,140,10,.85)'], [1, 'rgba(255,110,0,0)']])
+}
+// the same in red: a tail light flashing (the night cruise's old cars)
+let _redGlow
+function redGlow() {
+  return _redGlow ??= glowTex([[0, 'rgba(255,70,50,1)'], [.2, 'rgba(230,10,0,.8)'], [1, 'rgba(200,0,0,0)']])
 }
 // Headlights (addBeams): one quad on the road ahead of the front lamps (userData.beam, an array of it), its texture the
 // pattern of both lamps (beamAlpha: a rounded fan in which two spots run together into one pool), lit at night, and a glare at each lamp
@@ -85,7 +92,7 @@ const beamPair = (front, z) => BEAM_GEO.clone().scale(BEAM_L, 1, z * BEAM_W).tra
 // an instanced pair's mesh lit for the night (off by day, as headlights does)
 function beamNight(m, night) { m.visible = night > .05; m.material.opacity = night * BEAM_NIGHT }
 
-export { amberGlow, noPick, beamMat, addBeams, beamsAt, lampMat, lampTone, beamPair, beamNight }
+export { amberGlow, redGlow, noPick, beamMat, addBeams, beamsAt, lampMat, lampTone, beamPair, beamNight }
 
 // the indicators' and hazard lights' materials, off and on, and the glow round them when lit (the bus, the dump truck)
 const BLINK_OFF = new THREE.MeshStandardMaterial({ color: 0xa8701c, roughness: .4 }), BLINK_ON = new THREE.MeshStandardMaterial({ color: 0xffb030, emissive: 0xff9a10, emissiveIntensity: 3, roughness: .4 })

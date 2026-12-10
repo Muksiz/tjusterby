@@ -42,3 +42,7 @@ now: the yank 5.4, cars about 4.4 to 4.8, the bus 10.4.
 | Name   | Vehicle                                                                 | Command                                                                                   |
 |--------|-------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | `yank` | the raggare's fifties cruiser, at their meetups and on the night cruise | `bun scripts/model-import.js scripts/models/yank/tinker.obj scripts/models/yank/obj.mtl --name yank --length 5.4 --tint 61676A` |
+
+The yank's flashers on the night cruise: orange parts at the front become its amber flashers (until it has some,
+`cruiser.js` adds two lamps of its own at the front corners). It needs none at the back: like an old American car, it
+flashes its red tail lights there.

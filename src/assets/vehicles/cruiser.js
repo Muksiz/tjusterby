@@ -1,7 +1,7 @@
-// The raggare's yank: body, roof and the rest, its paint jobs, lamps and amber corners (drawn instanced on the cruise).
+// The raggare's yank: body, roof and the rest, its paint jobs, lamps and flashers (drawn instanced on the cruise).
 import * as THREE from 'three'
 import { part, merge, box } from '../../world/kit.js'
-import { paint, paint2, rest, front, rear } from './yank.js'
+import { paint, paint2, rest, front, rear, blink } from './yank.js'
 
 // Kreppelby's night cruise: long, low American cars, drawn in Tinkercad (yank.js, imported by
 // scripts/model-import.js). Drawn instanced (vehicles.cruise), so the paint is in its own geometries: body and roof
@@ -11,17 +11,23 @@ const cruiserBody = paint, cruiserRoof = paint2, cruiserRest = rest
 const CRUISER_PAINT = [[0xc8312a, 0xf4f4f2], [0x6cc0cc, 0xf4f4f2], [0xe8a8c4, 0xf4f4f2], [0x1d1f21, 0xc8312a], [0xf2d14a, 0x1d1f21],
   [0x3a7a5a, 0xf4f4f2], [0xf4f4f2, 0x2f6fb3], [0x7a2f5a, 0xf4f4f2], [0x2f4f8a, 0x9fd3ea], [0xe07a2a, 0xf4f4f2]]
 const cruiserLamps = { front, rear }
-// the amber flashers at the four corners, a part each (the glow sprites go where they are: AMBER_AT)
-const AMBER = [
+// The flashers. In front, amber: the model's own (orange in Tinkercad: blink), else two lamps of our own at the
+// front corners. Behind, an old American car flashes its red tail lights (cruiserLamps.rear), so there are no amber
+// lamps there. The glow sprites go to the middle of each side's lamps (AMBER_AT in front, TAIL_AT behind), worked out
+// from the parts, so they follow them when they are moved in the asset editor.
+const AMBER = blink ? [blink] : [
   part(box(.1, .12, .2), W, { x: 2.6, y: .7, z: .8 }),
   part(box(.1, .12, .2), W, { x: 2.6, y: .7, z: -.8 }),
-  part(box(.1, .12, .2), W, { x: -2.63, y: .46, z: .82 }),
-  part(box(.1, .12, .2), W, { x: -2.63, y: .46, z: -.82 }),
 ]
-const centre = g => (g.computeBoundingBox(), g.boundingBox.getCenter(new THREE.Vector3()).toArray())
-const AMBER_AT = AMBER.map(centre)
-const cruiserAmber = merge(AMBER)
+const cruiserAmber = AMBER.length > 1 ? merge(AMBER) : AMBER[0]
+// the middle of a lamp group's left and right halves (by z)
+const sides = g => {
+  const p = g.attributes.position, b = [new THREE.Box3(), new THREE.Box3()], v = new THREE.Vector3()
+  for (let i = 0; i < p.count; i++) b[p.getZ(i) >= 0 ? 0 : 1].expandByPoint(v.fromBufferAttribute(p, i))
+  return b.filter(x => !x.isEmpty()).map(x => x.getCenter(new THREE.Vector3()).toArray())
+}
+const AMBER_AT = sides(cruiserAmber), TAIL_AT = sides(rear)
 // where the headlights' beam starts and how far out the lamps are (the instanced cars' beam pair)
 const CRUISER_BEAM = (() => { front.computeBoundingBox(); const b = front.boundingBox; return { front: b.max.x, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) * .75 } })()
 
-export { W, cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, cruiserAmber, CRUISER_BEAM }
+export { W, cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, CRUISER_BEAM }

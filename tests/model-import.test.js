@@ -97,7 +97,7 @@ describe('model import', () => {
 
 describe('the raggare yank, from Tinkercad (yank.js)', () => {
   test('its lamps at the front and back, its length, no roof of its own colour', async () => {
-    const { cruiserBody, cruiserRoof, cruiserRest, cruiserLamps, AMBER_AT, cruiserAmber, CRUISER_BEAM } = await import('../src/assets/vehicles/cruiser.js')
+    const { cruiserBody, cruiserRoof, cruiserRest, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, CRUISER_BEAM } = await import('../src/assets/vehicles/cruiser.js')
     const b = g => (g.computeBoundingBox(), g.boundingBox)
     expect(b(cruiserRest).max.x - b(cruiserRest).min.x).toBeCloseTo(5.4, 1)
     expect(b(cruiserRest).min.y).toBeCloseTo(0, 2)
@@ -105,10 +105,14 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     expect(b(cruiserLamps.rear).max.x).toBeLessThan(-2.4)
     expect(cruiserRoof).toBeNull()
     expect(cruiserBody.attributes.color.getX(0)).toBe(1)
-    // the flashers at its four corners, and the beam from the front of its headlights
-    expect(AMBER_AT.length).toBe(4)
-    for (const [x, , z] of AMBER_AT) { expect(Math.abs(x)).toBeGreaterThan(2.3); expect(Math.abs(z)).toBeGreaterThan(.5) }
-    expect(cruiserAmber.attributes.position.count).toBe(4 * 36)
+    // amber flashers in front only, one glow a side; behind, the red tail lights flash (one glow a side); the beam from the front of its headlights
+    expect(AMBER_AT.length).toBe(2)
+    for (const [x, , z] of AMBER_AT) { expect(x).toBeGreaterThan(2.3); expect(Math.abs(z)).toBeGreaterThan(.5) }
+    expect(AMBER_AT[0][2] * AMBER_AT[1][2]).toBeLessThan(0)
+    expect(TAIL_AT.length).toBe(2)
+    for (const [x, , z] of TAIL_AT) { expect(x).toBeLessThan(-2.3); expect(Math.abs(z)).toBeGreaterThan(.3) }
+    expect(TAIL_AT[0][2] * TAIL_AT[1][2]).toBeLessThan(0)
+    expect(cruiserAmber.attributes.position.count).toBeGreaterThan(0)
     expect(CRUISER_BEAM.front).toBeCloseTo(b(cruiserLamps.front).max.x, 3)
   })
   test('at a meetup: painted per car, its lamps lit and beams on', async () => {
