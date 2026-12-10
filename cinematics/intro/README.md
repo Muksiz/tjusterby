@@ -1,9 +1,9 @@
 # Intro cinematic
 
 A standalone three.js film, separate from the game (not linked from it yet): a winter drive at dusk in an old
-American muscle car, the title, a star-trail time-lapse and the studio card. Every model, texture and sound is made
-here from scratch (nothing is shared with `src/`). The look borrows from late-90s PC games, early CGI and CD-ROM
-edutainment. About 50 seconds.
+American muscle car, the studio card, a star-trail time-lapse and the game's title. Every model, texture and sound
+is made here from scratch (nothing is shared with `src/`). The look borrows from late-90s PC games, early CGI and
+CD-ROM edutainment. About 50 seconds.
 
 ## The film
 
@@ -15,11 +15,11 @@ edutainment. About 50 seconds.
    his face (the phone's back, a realme C100, faces it), then he clips the phone back and cruises with one hand on the
    wheel. The radio shows the time.
 3. **Outside (21.8 s on).** The car pulls away at well over 130 km/h; a speed camera by the road flashes as it
-   passes. The camera tilts up to the northern sky; "Tjusterby Tycoon" fades
-   in, 14.3 s after the song started.
-4. **The time-lapse.** Once round: evening, a clear night with the stars wheeling round the pole star (the title
-   stays up through it), and the next morning with clouds racing by, where "Gupi Games Studio" fades in. Picture and
-   sound fade out together.
+   passes. The camera tilts up to the northern sky; "Gupi Games Studio presents" fades in, 14.3 s after the song
+   started.
+4. **The time-lapse.** Once round: evening, a clear night with the stars wheeling round the pole star ("Gupi Games
+   Studio presents" stays up through it), and the next morning with clouds racing by, where "Tjusterby Tycoon" fades
+   in. Picture and sound fade out together.
 
 The titles are dark matte letters with a soft bevel whose edges catch the light of the picture behind them.
 

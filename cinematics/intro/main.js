@@ -100,8 +100,9 @@ async function init() {
   if (hide.includes('cabin')) car.userData.cabin.visible = false
   if (hide.includes('snow')) snow.mesh.visible = false
   if (hide.includes('birches')) village.getObjectByName('birches').visible = false
-  const title = titleTexture(), studio = titleTexture([['GUPI GAMES', 540, 280, 52], ['STUDIO', 790, 150, 120]])
-  post.retro.uniforms.tTitle.value = title.tex
+  // first the studio presents, through the dusk and the star trails; then the game's name over the racing day clouds
+  const studio = titleTexture([['GUPI GAMES STUDIO', 520, 215, 34], ['PRESENTS', 760, 130, 110]]), title = titleTexture()
+  post.retro.uniforms.tTitle.value = studio.tex
   post.retro.uniforms.uTitleAspect.value = title.aspect
 
   const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2])
@@ -202,13 +203,14 @@ async function init() {
     R.uTime.value = t
     R.uFade.value = fade(t)
     if (t < T.studioIn) {
-      R.tTitle.value = title.tex
+      // the first card, "Gupi Games Studio presents"
+      R.tTitle.value = studio.tex
       R.uTitleA.value = titleAlpha(t)
       R.uTitleS.value = mix(.94, 1.04, smooth(T.titleIn, T.titleOut + 1.6, t))
       R.uShine.value = mix(-.6, 1.6, smooth(T.titleIn + .6, T.titleIn + 2.6, t))
     } else {
-      // the studio's card fades in and out, drifting a little closer, like the title
-      R.tTitle.value = studio.tex
+      // the second card, the game's name: fades in and out, drifting a little closer
+      R.tTitle.value = title.tex
       R.uTitleA.value = studioAlpha(t)
       R.uTitleS.value = studioScale(t)
       R.uShine.value = mix(-.6, 1.6, smooth(T.studioIn + .4, T.studioIn + 2.2, t))

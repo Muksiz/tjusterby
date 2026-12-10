@@ -12,9 +12,9 @@ export const T = {
   phoneDown: 18.0, // the phone goes back into the clip; his hand to the shifter
   shotC: 21.8, // outside again: the car drives off, the camera tilts up
   tilt: 24.1, // the tilt to the sky begins
-  titleIn: 29.1, // 14.3 s after the song starts, as in the first cut
-  titleOut: 40.3, // it stays through the star trails, mirroring them
-  studioIn: 43.3, // the studio's card fades in over the racing day clouds, after the stars
+  titleIn: 29.1, // the first card, "Gupi Games Studio presents": 14.3 s after the song starts, as in the first cut
+  titleOut: 40.3, // it stays through the star trails, catching their light
+  studioIn: 43.3, // the second card, the game's name, fades in over the racing day clouds, after the stars
 
   lapse: 33.4, // the time-lapse, once round: evening, a clear night with the stars wheeling, the next morning; it
   // begins while the title is still fading
@@ -157,7 +157,7 @@ export const FADE_OUT = 3
 export function fade(t) {
   return smooth(0, 2, t) * (1 - smooth(T.end - FADE_OUT, T.end - .1, t))
 }
-// the studio card: fades in over the racing clouds, fades out just before the picture does
+// the second card (the game's name): fades in over the racing clouds, fades out just before the picture does
 export function studioAlpha(t) { return smooth(T.studioIn, T.studioIn + 1.3, t) * (1 - smooth(T.end - 2.6, T.end - 1.2, t)) }
 export function studioScale(t) { return 0.96 + .06 * smooth(T.studioIn, T.end, t) }
 export function titleAlpha(t) { return smooth(T.titleIn, T.titleIn + 1.2, t) * (1 - smooth(T.titleOut, T.titleOut + 1.4, t)) }
