@@ -78,7 +78,7 @@ label:
 - Put a `Closes #N` in the pull request's description for every issue it finishes, so merging closes them all. A pull
   request may finish several issues this way; move each to `in review` with the pull request linked.
 - Write commit messages, code comments and pull request text in English. Everything the player sees is Swedish.
-- Don't merge your own pull request unless the person you work for tells you to.
+- You may merge your own pull request once it is up to date with `main` and all checks pass.
 
 ### Write your own tests
 
