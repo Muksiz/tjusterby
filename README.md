@@ -30,7 +30,7 @@ bun test             # Run all tests
 > - **Shift + klick** på en lastbil eller buss skickar tillbaka fordonet till depån respektive busstationen.
 > - **B** visar och döljer fordonens kollisionsboxar.
 > - **Felsökningsläge** (under *Inställningar*, syns bara i utvecklarläget) sätter ut alla fordon kartan rymmer och visar vägarna, rutterna och kollisionsboxarna. En färgad romb över ett fordon visar varför det står (rött: rödljus, gult: väjer, blått: kö). Klicka på ett fordon, även en vanlig bil, för att följa det och se dess väg framåt, mål och status. Mätaren i hörnet kan fällas ihop.
-> - Felsökningsläget för också en **trafiklogg**: varje korsning har ett id (K1, K2 …) på kartan, fordonen och rutterna har id:n (BUS-3, TANK:snigel-1 …), och mätaren visar var det köat mest. *Spara logg* sparar allt som JSON med instruktioner för den som läser filen (en människa eller en annan AI-agent); *Nollställ* börjar om.
+> - Felsökningsläget för också en **trafiklogg**: varje korsning har ett id (K1, K2 …) på kartan, fordonen och rutterna har id:n (BUS-3, TANK:snigel-1 …), och mätaren visar var det köat mest. *Spara logg* frågar först vad du såg och sparar sedan allt som JSON med instruktioner för den som läser filen (en människa eller en annan AI-agent); *Nollställ* börjar om. I felsökningsläget kan spelet inte sluta illa: inget fängelse, inget sabotage av Albert och inget sista gem (men vinsten går fortfarande).
 
 ---
 

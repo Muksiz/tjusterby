@@ -113,6 +113,7 @@ export function jamLog() {
 export const LOG_README = [
   'Tjusterby Tycoon traffic debug log, saved from debug mode (Felsökningsläge).',
   'How it was made: run the dev server (bun run dev), open the game with ?dev, Inställningar → Felsökningsläge → På. The log runs while debug mode is on; "Spara logg" in the Felsökning panel (bottom right of the map) saves it, "Nollställ" starts it again. From a script (Playwright) the same is window.__world.debugLog() on the dev server.',
+  'Start with details: what the person who saved the log saw, in their own words (details.text, often in Swedish), the vehicle they were following then (details.followed: its id, why it waited, route, goal, junction and place) and where the camera looked (details.camera, x y z). That is the problem to explain; the rest of the file is the evidence.',
   'Times (t, span) are seconds of the world clock since the log started. Positions (x, z) are world units on the board, as in src/world (land.js SITES, roads in the map data).',
   'Ids: junctions K1…Kn (junctions[]: name from the roads that meet, kind rondell/ljus/korsning/möte, position). The ids follow the names, so the same road network gives the same ids; if roads were built or bulldozed, match by name. Vehicles: TANK-n (tankers, Kullo åkeri), BUS-n, DUMP-n (dump trucks, Box Schakt), SOP-n (rubbish trucks), BIL-n (background cars), RAGG-n (raggare cars); n is the vehicle\'s place in its fleet, BIL-n in the car pool (a pool slot is reused by the next car). Routes: route ids in routes[] (TANK:snigel-1, BUS:Pellinge, BUS:Pellinge:hem, DUMP:hindhar, …) with their goal and roads; a car\'s route is its tour (TOUR-n), new each time it sets off.',
   'Why a vehicle is held (why): see reasons{} for the Swedish text of each code. Fleets (src/world/vehicles.js shuttle and roam, v.why): light, giveway, zone, ring, junction, merge, ahead, path, busout, queue, tipq, home. Cars (updateCars, c.why): light, blockade, park, car (behind a car), mover (behind a truck or bus), j:<x> (at a junction: big, main, oncoming, right, box, ring, turn).',
@@ -122,10 +123,12 @@ export const LOG_README = [
   'Where to look in the code: right of way and yielding in vehicles.js (junctionYield, mergeYield, ringYield, junction(), stallStep, givesUp), the routes in infra.js (route, routes.*), the cars\' tours in traffic.js, junction ids in src/debuglog.js, the overlay in world/debugview.js. docs/architecture.md describes the traffic and debug mode.',
   'A good first step: sort hotspots by held, read the jam events at the worst junction (why and by), follow one of those vehicles in debug mode (click it) and watch the reason and its way ahead.',
 ]
-// the file: { readme, meta, reasons, junctions, routes, vehicles, hotspots, longest, events, samples }
-export function exportLog(log, { meta = {}, junctions = [], routes = [], vehicles = [], reasons = {} } = {}) {
+// the file: { readme, details, meta, reasons, junctions, routes, vehicles, hotspots, longest, events, samples }
+// details: what the person who saved it saw ({ text, followed, camera }: main.js asks before saving)
+export function exportLog(log, { meta = {}, junctions = [], routes = [], vehicles = [], reasons = {}, details = null } = {}) {
   return {
     readme: LOG_README,
+    details,
     meta: { ...meta, span: log.span, jamAfter: JAM_AFTER, sampleEvery: SAMPLE_EVERY },
     reasons,
     junctions: junctions.map(({ id, name, kind, x, z, roads }) => ({ id, name, kind, x, z, roads })),

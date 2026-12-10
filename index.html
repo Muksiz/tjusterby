@@ -126,6 +126,15 @@
   </section>
 </main>
 <div class="ov" id="ov" hidden></div>
+<dialog class="sheet" id="dbgdlg" aria-labelledby="dbgdh">
+  <form method="dialog" id="dbgform">
+    <header><h2 id="dbgdh">Spara trafiklogg</h2><button class="x" type="button" id="dbgcancelx" aria-label="Avbryt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>
+    <label class="dbgdet"><span>Vad såg du? Beskriv problemet: vilka fordon (id:n som BUS-3), vilken korsning (K4), vad som hände och vad som borde ha hänt.</span>
+      <textarea name="details" id="dbgdetails" rows="6" required minlength="3" placeholder="T.ex. TANK-5 och DUMP-8 står still i K4 (r0×r2) och väntar på varandra sedan en minut."></textarea></label>
+    <p class="snote" id="dbgfollowed"></p>
+    <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgcancel">Avbryt</button><button class="sbtn" type="submit" id="dbgok">Spara</button></div>
+  </form>
+</dialog>
 <dialog class="sheet" id="settings" aria-labelledby="seth">
   <form method="dialog">
     <header><h2 id="seth">Inställningar</h2><button class="x" type="submit" aria-label="Stäng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></header>

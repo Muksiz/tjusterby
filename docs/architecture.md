@@ -471,10 +471,15 @@ TANK:snigel-1, BUS:Pellinge, BUS:Pellinge:hem, DUMP:hindhar, …; a car's tour `
 index.js gives `jamLog` the vehicles held up (`vehicles.debugList`: id, why, the junction it is at or coming to, what holds it
 up), and the drive-throughs and stall breaks as they happen (`vehicles.debugEvents`, from `givesUp` and `stallStep`). The log
 keeps each junction's vehicle-seconds held, its peak and its reasons, jam events (held `JAM_AFTER` s or more, and when they
-end), and a sample every `SAMPLE_EVERY` s. The readout shows the worst junctions so far; "Spara logg" saves it all as JSON
-(`world.debugLog()`, `exportLog`: a `readme` with instructions for whoever reads it, then the ids, routes, vehicles,
-hotspots, events and samples), "Nollställ" starts it again. An agent can do the same from Playwright on the dev server:
+end), and a sample every `SAMPLE_EVERY` s. The readout shows the worst junctions so far; "Spara logg" first asks what the player saw
+(the `#dbgdlg` dialog: text required), then saves it all as JSON (`world.debugLog(meta, details)`, `exportLog`: a `readme`
+with instructions for whoever reads it, then `details`: that text, the vehicle followed and the camera, then the ids,
+routes, vehicles, hotspots, events and samples), "Nollställ" starts it again. An agent can do the same from Playwright on the dev server:
 `window.__world.debugLog()`. Keep `LOG_README` in step with what the file holds.
+While debug mode is on the game can't end badly: main.js sets `S.noEnd` (every tick, and in `setDebug`), and game.js then
+skips jail on the second exposé (`exposeDue`), Albert's sabotage (`albertStep`) and GEM's ending project (`gemProject`).
+The win (`p_flyg`) still ends the game. `S.noEnd` goes into the save with the rest of `S`, but each tick sets it again from
+the switch, so a save loaded without debug mode can still end.
 A truck held up behind a car for `LATE` s (or late on its timetable, a shuttle's clock behind) flashes its high beams
 (`v.flash`, `flashOf`) and, where the road ahead is its own, about straight, without lights and with nothing coming for
 `PASS_LOOK` (`passable`, `oncoming`), overtakes: `passStep` gives the follow to use, `passLane` the lane offset's factor (out

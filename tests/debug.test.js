@@ -75,3 +75,49 @@ describe('debug readout, ids and the log', () => {
     expect(lines.some(l => l.includes('K9'))).toBe(false)
   })
 })
+
+import { fresh, exposeDue, albertStep, gemProject, visibleGem, canGem, GEM_PROJECTS, EXPOSE_JAIL, ALBERT_T } from '../src/game.js'
+import { jamLog, exportLog, LOG_README } from '../src/debuglog.js'
+
+describe('no bad ending in debug mode (S.noEnd)', () => {
+  test('the story run a second time sends nobody to prison', () => {
+    for (const noEnd of [false, true]) {
+      const S = fresh()
+      Object.assign(S, { exposed: EXPOSE_JAIL - 1, susp: 100, noEnd })
+      expect(exposeDue(S)).toBe(true)
+      expect(S.jailed).toBe(!noEnd)
+    }
+  })
+  test('Albert does not sabotage', () => {
+    for (const noEnd of [false, true]) {
+      const S = fresh()
+      Object.assign(S, { riotT: ALBERT_T + 5, noEnd })
+      expect(albertStep(S)).toBe(!noEnd)
+      expect(!!S.albert).toBe(!noEnd)
+      expect(!!S.jailed).toBe(!noEnd)
+    }
+  })
+  test("GEM-1's last project, the end, is never carried out", () => {
+    const end = GEM_PROJECTS.find(p => p.end)
+    for (const noEnd of [false, true]) {
+      const S = fresh()
+      // (the talk with GEM-Ω over: every question answered)
+      Object.assign(S, { gemOn: true, gem: 1e15, stage: 5, noEnd, said: Array(10).fill('ja') })
+      for (const p of GEM_PROJECTS) if (p !== end) S.done[p.id] = true
+      expect(visibleGem(S)[0]).toBe(end)
+      expect(canGem(S, end)).toBe(true)
+      expect(gemProject(S, end.id)).toBe(!noEnd)
+      expect(!!S.lost).toBe(!noEnd)
+    }
+  })
+})
+
+describe('the saved log asks for details', () => {
+  test('what the person saw comes first in the file, and the readme says to start there', () => {
+    const file = exportLog(jamLog(), { details: { text: 'BUS-3 står i K4', followed: { id: 'BUS-3' }, camera: [1, 2, 3] } })
+    expect(Object.keys(file).slice(0, 2)).toEqual(['readme', 'details'])
+    expect(file.details.text).toBe('BUS-3 står i K4')
+    expect(LOG_README.some(l => l.startsWith('Start with details'))).toBe(true)
+    expect(exportLog(jamLog()).details).toBe(null)
+  })
+})

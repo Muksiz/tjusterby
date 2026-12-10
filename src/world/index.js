@@ -944,13 +944,15 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     // debug mode's traffic log as a file's contents (src/debuglog.js exportLog: readme, ids, hotspots, events, samples);
     // meta: anything to add to its meta (main.js: the game's state)
-    debugLog(meta = {}) {
+    // details: what the person saw, in their own words (main.js asks before saving)
+    debugLog(meta = {}, details = null) {
       nameJunctions()
       const vs = vehicles.debugList(true).map(i => ({ id: i.id, kind: i.kind, state: i.state, why: i.why ?? null, for: Math.round(i.wt || 0), route: i.route ?? null, goal: i.goal ?? null, junction: junctionOf(i.next, null)?.id ?? null, x: Math.round(i.x), z: Math.round(i.z), roads: i.roads }))
       const count = k => vs.filter(v => v.kind === k).length
       return exportLog(tlog, {
         meta: { saved: new Date().toISOString(), board: where, cars: count('bil'), tankers: count('lastbil'), buses: count('buss'), dumpers: count('dumper'), rubbish: count('sopbil'), night: nightPref, ...meta },
         junctions: named, routes: routeList(), vehicles: vs, reasons: Object.fromEntries(Object.entries(REASONS).map(([k, [t]]) => [k, t])),
+        details: details == null ? null : { text: details, followed: selInfo ? { id: selInfo.id, name: selInfo.name, why: selInfo.why ?? null, route: selInfo.route ?? null, goal: selInfo.goal ?? null, junction: jName(junctionOf(selInfo.next, selInfo.x, selInfo.z)), x: Math.round(selInfo.x), z: Math.round(selInfo.z) } : null, camera: controls.target.toArray().map(v => Math.round(v)) },
       })
     },
     debugLogClear() { tlog.clear() },

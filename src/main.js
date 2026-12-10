@@ -1059,6 +1059,8 @@ $('#rreset').addEventListener('click', () => {
 let dbgTimer = 0
 function setDebug() {
   const on = debugOn(DEV, prefs), box = $('#dbg')
+  // (no bad ending while debugging: game.js S.noEnd; also set each tick)
+  S.noEnd = on
   world?.setDebug?.(on)
   drawWorld()
   box.hidden = !on
@@ -1080,8 +1082,20 @@ function foldDebug(fold) {
 }
 $('#dbgfold').addEventListener('click', () => { foldDebug(!prefs.debugFold); savePrefs(); drawDebug() })
 // the traffic log (src/debuglog.js): saved as a JSON file with instructions for whoever reads it, and the game's state
+// (first asking the person what they saw: their own words go at the top of the file, details)
+const dbgDlg = $('#dbgdlg')
 $('#dbgsave').addEventListener('click', () => {
-  const data = world?.debugLog?.({ game: { own: S.own, route: S.route ?? null, gem: S.gemOn ? S.stage : null, ang: Math.round(S.ang) } })
+  if (!world?.debugLog) return
+  const sel = world.debugStats?.(HELD)?.sel
+  $('#dbgfollowed').textContent = sel ? `Du följer ${sel.name}${sel.id ? ` (${sel.id})` : ''}: det kommer med i loggen.` : ''
+  dbgDlg.showModal()
+  $('#dbgdetails').focus()
+})
+for (const b of ['#dbgcancel', '#dbgcancelx']) $(b).addEventListener('click', () => dbgDlg.close())
+$('#dbgform').addEventListener('submit', e => {
+  const text = $('#dbgdetails').value.trim()
+  if (!text) { e.preventDefault(); return }
+  const data = world?.debugLog?.({ game: { own: S.own, route: S.route ?? null, gem: S.gemOn ? S.stage : null, ang: Math.round(S.ang) } }, text)
   if (!data) return
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
   const a = document.createElement('a')
@@ -1089,6 +1103,7 @@ $('#dbgsave').addEventListener('click', () => {
   a.download = `tjusterby-trafiklogg-${stamp}.json`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  $('#dbgdetails').value = ''
 })
 $('#dbgclear').addEventListener('click', () => { world?.debugLogClear?.(); drawDebug() })
 // ---------- settings ----------
@@ -1360,6 +1375,8 @@ setInterval(() => {
   radioStep(dt)
   if (S.lost || S.jailed) { update(); return }
   // the reporter publishes the moment suspicion hits 100, before it has a chance to sink again
+  // (debug mode: no bad ending, game.js S.noEnd)
+  S.noEnd = debugOn(DEV, prefs)
   const exposed = exposeDue(S)
   tick(S, dt)
   if (DEV) devFill(S)

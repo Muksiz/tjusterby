@@ -214,7 +214,7 @@ export function lfest(S) {
   return true
 }
 export function albertStep(S) {
-  if (S.jailed || S.won || S.riotT < ALBERT_T) return false
+  if (S.jailed || S.won || S.noEnd || S.riotT < ALBERT_T) return false
   S.albert = true; S.jailed = true
   return true
 }
@@ -609,16 +609,19 @@ export function tick(S, dt) {
   if (S.susp > 0) addSusp(S, -SUSP_DECAY * dt)
 }
 // the reporter has the whole story: Borgåbladet runs it. Returns true when it happens (main.js prints it).
-// The second time the prosecutor reads it too: S.jailed, and the game is over.
+// The second time the prosecutor reads it too: S.jailed, and the game is over (not with S.noEnd: see devFill).
 export function exposeDue(S) {
   if (S.gemOn || S.jailed || S.susp < 100) return false
   S.susp = 0; S.exposed++
-  if (S.exposed >= EXPOSE_JAIL) { S.jailed = true; return true }
+  if (S.exposed >= EXPOSE_JAIL && !S.noEnd) { S.jailed = true; return true }
   if (councilOn(S)) addMood(S, -EXPOSE_MOOD); else S.ang = Math.min(100, S.ang + EXPOSE_ANG)
   return true
 }
 // developer mode (?dev on the dev server): money, influence and paperclips never run out. earned follows money,
 // so projects that wait for earnings show up too.
+// S.noEnd (debug mode, main.js: src/debug.js debugOn): no bad ending can happen. No prison when the story runs a second
+// time (exposeDue), no sabotage by Albert (albertStep), and GEM-1 never carries out its last project (gemProject, p.end).
+// The good ending, bought on purpose (p_flyg), still can.
 export const DEV_FUND = 1e8
 export function devFill(S) {
   if (S.gemOn) { S.gem = Math.max(S.gem, DEV_FUND); return }
@@ -675,7 +678,7 @@ function startGem(S) {
 }
 export function gemProject(S, id) {
   const p = GEM_PROJECTS.find(p => p.id === id)
-  if (!p || !canGem(S, p) || visibleGem(S)[0] !== p) return false
+  if (!p || !canGem(S, p) || visibleGem(S)[0] !== p || (p.end && S.noEnd)) return false
   S.gem -= p.g; S.done[id] = true; S.aiWait = 0
   if (p.stage != null) S.stage = p.stage
   if (id === 'g_by') S.ang = 0
