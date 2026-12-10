@@ -130,6 +130,8 @@ normal one, which stays as it was. Open the page with `?dev` (e.g. `http://local
 it on and off under Inställningar → Utvecklarläge (which adds or removes `?dev` and reloads).
 To clear a traffic jam in developer mode, shift-click one of your trucks on the map to send it back to its
 depot, or a bus to the bus station, where it starts on another line.
+Press B in developer mode to show the vehicles' collision boxes (orange: your trucks, magenta: giving way or
+taking the way, cyan: cars, red: driving through something).
 
 The 3D map needs WebGL; without it the game still runs from the panel.
 
