@@ -380,7 +380,8 @@ body.gem .bar i{background:var(--aiblue)}
 .tool{position:relative}
 .tool[hidden]{display:none}
 .paper.bladet{width:min(660px,100%)}
-.mastsub{text-align:center;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5a6a62;margin:-2px 0 4px}
+.bladet:not(.jail) .mast{margin-bottom:14px}
+.mastsub{text-align:center;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5a6a62;margin:-10px 0 14px}
 .kick{display:inline-block;background:#c8312a;color:#fff;font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:3px;margin-bottom:8px}
 .bladet .lead{font-size:17px;margin-bottom:12px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;border-top:1px solid var(--ink);padding-top:10px;margin-bottom:12px}
