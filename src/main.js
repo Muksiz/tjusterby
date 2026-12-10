@@ -997,13 +997,10 @@ function afterChange() { update(); drawWorld(); save() }
 // ---------- map tools ----------
 function setTool() {
   $('#vday').classList.toggle('night', prefs.night)
-  $('#vday').dataset.tip = prefs.night ? 'Natt (klicka för dag)' : 'Dag (klicka för natt)'
   $('#vday').setAttribute('aria-label', prefs.night ? 'Byt till dag' : 'Byt till natt')
   $('#vwinter').classList.toggle('winter', prefs.winter)
-  $('#vwinter').dataset.tip = prefs.winter ? 'Vinter (klicka för sommar)' : 'Sommar (klicka för vinter)'
   $('#vwinter').setAttribute('aria-label', prefs.winter ? 'Byt till sommar' : 'Byt till vinter')
 }
-$('#vhome').addEventListener('click', () => world?.home())
 $('#travel').addEventListener('click', () => world?.travel('main'))
 $('#vday').addEventListener('click', () => { prefs.night = !prefs.night; savePrefs(); world?.setNight(prefs.night); setTool() })
 $('#vwinter').addEventListener('click', () => { prefs.winter = !prefs.winter; savePrefs(); world?.setWinter(prefs.winter); setTool() })
