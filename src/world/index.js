@@ -65,7 +65,7 @@ import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
 import { buildSky } from './sky.js'
-import { homeView, followNext, boughtToFollow } from './camera.js'
+import { homeView, followNext, boughtToFollow, groundCamera, CAM_CLEARANCE } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
@@ -898,9 +898,14 @@ export async function createWorld(container, hooks, opts = {}) {
       if (follow) { follow = null; hooks.onFollow?.(null) }
     }
     controls.update()
-    // the point looked at rides on the ground
-    const gy = groundHere(controls.target.x, controls.target.z)
-    if (Math.abs(gy - controls.target.y) > .01) { const d = gy - controls.target.y; controls.target.y += d; camera.position.y += d }
+    // Keep the camera clear of the ground and glide controls.target onto the ground along the view ray so flying or
+    // panning stays level without bumping camera.position.y over distant terrain; skip during cine/fly/follow.
+    if (!cine && !fly && !follow) {
+      groundCamera(camera.position, controls.target, groundHere, dt, { min: controls.minDistance, max: controls.maxDistance })
+    } else if (follow) {
+      const floor = groundHere(camera.position.x, camera.position.z) + CAM_CLEARANCE
+      if (camera.position.y < floor) { camera.position.y = floor; camera.lookAt(controls.target) }
+    }
     const dist = off.subVectors(camera.position, controls.target).length()
     camera.near = clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()
