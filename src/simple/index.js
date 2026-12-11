@@ -137,8 +137,12 @@ export async function createWorld(container, hooks, opts = {}) {
   scene.add(sun, sun.target)
   const sunDir = new THREE.Vector3(.45, .78, .44).normalize()
 
-  progress('Läser kartan…')
-  const B = await loadBoard(board), { meta, N, hlist, places, ground0, G, idx, cv } = B
+  const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))
+  progress('Läser kartan…', .06)
+  await paint()
+  const B = await loadBoard(board, (n, tot) => progress('Läser kartan…', .06 + (n / tot) * .24)), { meta, N, hlist, places, ground0, G, idx, cv } = B
+  progress('Målar marken…', .34)
+  await paint()
   // the game's places on this map, before anything is built on them
   useGamePlaces(S, places.game ?? {})
   // (Kungsporten's car park turned with its stores, as the import placed them)
@@ -154,6 +158,11 @@ export async function createWorld(container, hooks, opts = {}) {
   // the ground picture (board.js), the plot a meadow on it, its brook gone under it
   for (let j = 0; j < G.h; j++) for (let i = 0; i < G.w; i++) if (onPlot(G.x0 + i + .5, G.z0 + j + .5, PLOT.blend * .5)) idx[j * G.w + i] = KIND.meadow
   const { kindAt, water, wet, farm, waterY } = paintBoard(B, (x, z) => Math.max(0, -ground0(x, z)))
+  // show the painted 2D map behind the loading pill while the 3D layers are built
+  {
+    const tj0 = places.labels.find(l => l[0] === 'Tjusterby') ?? [0, (S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2]
+    opts.onPreview?.(cv, [(tj0[1] - G.x0) / G.w, (tj0[2] - G.z0) / G.h])
+  }
 
   // the board's car parks (lots.js): Snigel's and Hax's places fitted to the streets here (each lot clear of them, on
   // land, its road straight out to one), then each lot on a short road of its own, from its way in out to the street
@@ -162,12 +171,14 @@ export async function createWorld(container, hooks, opts = {}) {
   // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
   const roadEnv = { ground: natural, water, waterY }
   replay(N, actionsOf(ROAD_BOARD), roadEnv)
-  progress('Lägger vägarna…')
+  progress('Lägger vägarna…', .48)
+  await paint()
   const roads = buildRoads(scene, N, { natural, water, wet })
   const L = roads.L
   // (what a road the player builds is planned in, roadtool.js roadEnv: the railway too, once it is laid)
   L.net.env = { ...roadEnv, rail: (x, z) => L.railD?.(x, z) ?? 99 }
-  progress('Formar landskapet…')
+  progress('Formar landskapet…', .62)
+  await paint()
   // (the ground as drawn: Hammars' flood lowers it where the sea comes, groundY, once it is built below)
   let flood = null
   const drawnY = (x, z) => flood ? flood.groundY(x, z, L.height(x, z)) : L.height(x, z)
@@ -178,7 +189,8 @@ export async function createWorld(container, hooks, opts = {}) {
   L.map.RAIL = RAIL.map(([x, z]) => fromOld(S, x, z))
   const railLine = clipToBoard(sampleCurve(L.map.RAIL, 1.5), 0)
   const railBank = railOn(L, N, railLine, water).bankAt
-  progress('Bygger husen…')
+  progress('Bygger husen…', .74)
+  await paint()
   // (none on the railway's way: as on the board, it is kept clear from the start)
   const houses = houseList(hlist)
     .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2))
@@ -225,7 +237,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const overlay = buildOverlay(container, { map: { LABELS: places.labels }, height: groundAt })
 
   // ---------- what the game builds (sites.js, at the places on this map) ----------
-  progress('Bygger platserna…')
+  progress('Bygger platserna…', .86)
+  await paint()
   // (the farm fields: where a golden bale may lie, and later the tractors work)
   L.fields = fieldsOf(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && hg.free(x, z, 2) })
   L.airH = plot.airH
@@ -415,6 +428,8 @@ export async function createWorld(container, hooks, opts = {}) {
   snowSpot(false)
   winter.set(winterAt(seasonMode, yearT), true)
   // (snow first: its patch has to sit inside gemify's, winter.js)
+  progress('Förbereder utsikten…', .95)
+  await paint()
   snowifyScene(scene); gemifyScene(scene)
   // ---------- what the camera hears (world/listen.js) ----------
   const listen = (() => {

@@ -68,7 +68,7 @@ h1,h2,p{margin:0}
 .panel,.sheet{background:linear-gradient(160deg,rgb(255 255 255 / .06),transparent 45%),var(--frost);border:1px solid var(--edge);
   box-shadow:inset 0 1px 0 var(--rim),inset 0 -1px 0 rgb(255 255 255 / .04),var(--shade);
   -webkit-backdrop-filter:blur(var(--blur)) saturate(var(--sat)) var(--bd);backdrop-filter:blur(var(--blur)) saturate(var(--sat)) var(--bd)}
-.tools,.dbg,.follow,.travel,.hint,.roadbox,.tip3,.showp span{border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);
+.tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.loadpill{border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);
   -webkit-backdrop-filter:blur(var(--blur-o)) saturate(var(--sat)) var(--bd);backdrop-filter:blur(var(--blur-o)) saturate(var(--sat)) var(--bd)}
 
 /* ledger panel */
@@ -228,7 +228,20 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .tool svg{width:21px;height:21px}
 #vset svg{width:18px;height:18px}
 .tool:hover{background:rgb(var(--hi) / .12);color:var(--strong)}
-.tool .cut{stroke:var(--pine)}
+.tool .cut,.topt .cut{stroke:var(--pine)}
+.toolg{position:relative;display:flex;align-items:center}
+/* flyout opening to the left of multi-option toolbar buttons (#168) */
+.toolpop{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%) translateX(6px);display:flex;align-items:center;gap:2px;padding:4px;border-radius:14px;background:var(--glass-solid);
+  opacity:0;pointer-events:none;transition:opacity .15s ease,transform .15s ease}
+/* invisible bridge so moving the pointer from the button into the flyout never drops hover */
+.toolpop::after{content:"";position:absolute;top:-4px;bottom:-4px;left:100%;width:14px}
+.toolg:hover .toolpop,.toolg:focus-within .toolpop{opacity:1;transform:translateY(-50%);pointer-events:auto}
+.topt{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--tooltext);font-size:13px;font-weight:600;white-space:nowrap;transition:background .12s ease,color .12s ease}
+.topt svg{width:17px;height:17px;flex:none}
+.topt:hover{background:rgb(var(--hi) / .12);color:var(--strong)}
+.topt[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+.topt[aria-pressed=true] .cut{stroke:var(--acc)}
+@media(hover:none){.toolg:hover .toolpop{opacity:0;pointer-events:none}}
 #vday .moon,#vday .cyc,#vday.night .sun,#vday.cycle .sun{display:none}
 #vday.night .moon,#vday.cycle .cyc{display:block}
 #vwinter .flake,#vwinter .cyc,#vwinter.winter .leaf,#vwinter.cycle .leaf{display:none}
@@ -287,11 +300,31 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .hint{position:absolute;top:14px;left:calc(var(--inset) + 14px);font-size:13px;color:var(--gtext);background:var(--glass);border-radius:10px;padding:4px 9px;pointer-events:none;max-width:calc(100% - var(--inset) - 90px)}
 .hint{transition:opacity .6s}
 .hint.gone{opacity:0}
-.loader{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--map);color:var(--tooltext);font-weight:600;text-align:center;padding:20px 20px 20px calc(var(--cover) + 20px)}
+.loader{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:20px 20px 20px calc(var(--cover) + 20px);background:var(--map);overflow:hidden;
+  transition:opacity .55s ease,visibility 0s}
 .loader[hidden]{display:none}
-.spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--acc-soft);border-top-color:var(--acc);animation:spin 1s linear infinite}
-.loader.err .spin{display:none}
-@keyframes spin{to{transform:rotate(360deg)}}
+.loader.out{opacity:0;pointer-events:none}
+.loadbg{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;opacity:0;transform:scale(1.03);filter:blur(2px) brightness(.72) saturate(.95);pointer-events:none;
+  transition:opacity .6s ease,transform .9s ease-out}
+.loader.winter .loadbg{filter:blur(2px) brightness(.86) saturate(.92)}
+[data-theme=light] .loadbg{filter:blur(2px) brightness(1.08) saturate(.88)}
+[data-theme=light] .loader.winter .loadbg{filter:blur(2px) brightness(1.04) saturate(.9)}
+.loader.hasbg .loadbg{opacity:1;transform:scale(1)}
+.loadpill{position:relative;z-index:1;display:inline-flex;align-items:baseline;gap:14px;max-width:calc(100% - 24px);padding:10px 18px;border-radius:999px;background:var(--glass);color:var(--text);
+  transition:transform .45s ease,opacity .45s ease}
+.loader.out .loadpill{transform:translateY(-6px) scale(.97);opacity:0}
+#loadmsg{font-size:14.5px;font-weight:600;color:var(--tooltext);white-space:nowrap}
+.ldots i{font-style:normal;opacity:1}
+.ldots i:nth-child(1){animation:ldot1 1.2s steps(1,end) infinite}
+.ldots i:nth-child(2){animation:ldot2 1.2s steps(1,end) infinite}
+.ldots i:nth-child(3){animation:ldot3 1.2s steps(1,end) infinite}
+@keyframes ldot1{0%{opacity:0}25%,100%{opacity:1}}
+@keyframes ldot2{0%,49.9%{opacity:0}50%,100%{opacity:1}}
+@keyframes ldot3{0%,74.9%{opacity:0}75%,100%{opacity:1}}
+.loadpct{font:600 13px/1 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--mut);font-variant-numeric:tabular-nums;flex:none}
+.loader.err .loadbg,.loader.err .loadpct,.loader.err .ldots{display:none}
+.loader.err .loadpill{border-radius:18px;padding:14px 18px;max-width:min(360px,100%)}
+.loader.err #loadmsg{color:var(--warnt);text-align:center;white-space:normal}
 
 /* win newspaper */
 .ov{position:fixed;inset:0;background:rgba(4,20,14,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px;z-index:5}
@@ -397,6 +430,8 @@ body.gem .bar i{background:var(--aiblue)}
   .dbg{top:12px;left:12px;right:auto;bottom:auto;max-width:calc(100% - 88px);max-height:calc(var(--band) - 24px)}
   /* the follow chip goes below the debug header (an open readout covers it until folded) */
   .mapbox:has(.dbg:not([hidden])) .follow{top:58px}
+  /* keep the loading pill in the visible map band above the bottom panel sheet */
+  .loader{padding:16px 14px calc(100vh - var(--band) + 14px)}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -551,11 +586,11 @@ body.gem .bar i{background:var(--aiblue)}
 /* without glass (the player asks for less transparency, or the browser has no backdrop-filter): solid surfaces. Last in the
    file, so it wins over every surface's own background above */
 @media(prefers-reduced-transparency:reduce){
-  .panel,.sheet,.tools,.dbg,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.ov,.sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .panel,.sheet,.tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.loadpill,.ov,.sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
   .panel,.sheet{background:var(--panel)}
-  .tools,.dbg,.follow,.travel,.hint,.roadbox,.showp span,.travel:hover,.showp span:hover{background:var(--glass-solid)}
+  .tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.showp span,.loadpill,.travel:hover,.showp span:hover{background:var(--glass-solid)}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .panel,.sheet{background:var(--panel)}
-  .tools,.dbg,.follow,.travel,.hint,.roadbox,.showp span,.travel:hover,.showp span:hover{background:var(--glass-solid)}
+  .tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.showp span,.loadpill,.travel:hover,.showp span:hover{background:var(--glass-solid)}
 }
