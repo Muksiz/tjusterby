@@ -34,43 +34,125 @@ export function packHeights(f, w, d) {
 
 // The roads' beds. From the streets (roadgraph.js streets: lines of [x, z] with .y and .w), a lookup of the road near a
 // point: near(x, z) -> { d: distance from the road's middle, y: its surface there, w: its width } for the nearest road
-// within `reach`, or null; all(x, z) -> every road piece within `reach` (its nearest point each), for groundAt. Points are kept in cells of C units. natural(x, z), when given: the ground before any road, so
-// the pieces of a bridge's deck (more than FILL over it) are left out.
+// within `reach`, or null; all(x, z) -> every road piece within `reach` (its nearest point each), for groundAt;
+// heightAt(nat, x, z) -> groundAt(nat, all(x, z)) without allocating; distAt(x, z) -> distance off the nearest road's
+// edge within `reach` (0 on the road, 99 beyond `reach`) without allocating. Points are kept in cells of C units.
+// natural(x, z), when given: the ground before any road, so the pieces of a bridge's deck (more than FILL over it) are
+// left out.
 export function roadBeds(streets, reach = 12, natural = null) {
   const C = 8, cells = new Map(), key = (i, j) => i * 65536 + j
   for (const r of streets) {
     const l = r.line
     for (let i = 0; i < l.length - 1; i++) {
-      const a = l[i], b = l[i + 1], piece = { a, b, w: Math.max(a.w ?? r.w, b.w ?? r.w) }
+      const a = l[i], b = l[i + 1]
       // (a bridge's deck, higher over the natural ground than the ground is ever raised, leaves the ground under it be)
       if (natural && a.y - natural(a[0], a[1]) > FILL && b.y - natural(b[0], b[1]) > FILL) continue
-      for (let cj = Math.floor((Math.min(a[1], b[1]) - reach) / C); cj <= Math.floor((Math.max(a[1], b[1]) + reach) / C); cj++)
-        for (let ci = Math.floor((Math.min(a[0], b[0]) - reach) / C); ci <= Math.floor((Math.max(a[0], b[0]) + reach) / C); ci++) {
+      const ax = a[0], az = a[1], ay = a.y, bx = b[0], bz = b[1], by = b.y
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz
+      const w = Math.max(a.w ?? r.w, b.w ?? r.w), hw = w * .5
+      const lim = reach + hw, lim2 = lim >= 0 ? (lim + 1e-9) * (lim + 1e-9) : -1
+      const piece = { ax, az, ay, dx, dz, by, l2, w, hw, lim2 }
+      for (let cj = Math.floor((Math.min(az, bz) - reach) / C); cj <= Math.floor((Math.max(az, bz) + reach) / C); cj++)
+        for (let ci = Math.floor((Math.min(ax, bx) - reach) / C); ci <= Math.floor((Math.max(ax, bx) + reach) / C); ci++) {
           const k = key(ci, cj)
-          if (!cells.has(k)) cells.set(k, [])
-          cells.get(k).push(piece)
+          let cell = cells.get(k)
+          if (!cell) { cell = []; cells.set(k, cell) }
+          cell.push(piece)
         }
     }
   }
-  const bedOf = ({ a, b, w }, x, z) => {
-    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, u = l2 ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1) : 0
-    return { d: Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u), y: lerp(a.y, b.y, u), w }
+  const bedOf = (p, x, z) => {
+    const px = x - p.ax, pz = z - p.az
+    let u = p.l2 ? (px * p.dx + pz * p.dz) / p.l2 : 0
+    if (u < 0) u = 0
+    else if (u > 1) u = 1
+    const ex = px - p.dx * u, ez = pz - p.dz * u
+    return { d: Math.sqrt(ex * ex + ez * ez), y: lerp(p.ay, p.by, u), w: p.w }
   }
   return {
     near(x, z) {
-      let best = null
-      for (const p of cells.get(key(Math.floor(x / C), Math.floor(z / C))) ?? []) {
-        const bed = bedOf(p, x, z)
+      const list = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
+      if (!list) return null
+      let best = null, bestEdge = Infinity
+      for (let i = 0, len = list.length; i < len; i++) {
+        const p = list[i], bed = bedOf(p, x, z), edge = bed.d - p.hw
         // (nearest by how far outside its own edge: a wide road's edge counts, not its middle)
-        if (bed.d - bed.w / 2 > reach || (best && bed.d - bed.w / 2 >= best.d - best.w / 2)) continue
-        best = bed
+        if (edge > reach || edge >= bestEdge) continue
+        best = bed; bestEdge = edge
       }
       return best
     },
     all(x, z) {
+      const list = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
+      if (!list) return []
       const out = []
-      for (const p of cells.get(key(Math.floor(x / C), Math.floor(z / C))) ?? []) { const bed = bedOf(p, x, z); if (bed.d - bed.w / 2 <= reach) out.push(bed) }
+      for (let i = 0, len = list.length; i < len; i++) {
+        const p = list[i], bed = bedOf(p, x, z)
+        if (bed.d - p.hw <= reach) out.push(bed)
+      }
       return out
+    },
+    // zero-allocation hot path identical to groundAt(nat, all(x, z))
+    heightAt(nat, x, z) {
+      const list = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
+      if (!list) return nat
+      let up = 0, down = 0, cap = Infinity, hit = false
+      const natFill = nat + FILL
+      for (let i = 0, len = list.length; i < len; i++) {
+        const p = list[i]
+        const px = x - p.ax, pz = z - p.az
+        let u = p.l2 ? (px * p.dx + pz * p.dz) / p.l2 : 0
+        if (u < 0) u = 0
+        else if (u > 1) u = 1
+        const ex = px - p.dx * u, ez = pz - p.dz * u
+        const d2 = ex * ex + ez * ez
+        if (d2 > p.lim2) continue
+        const edge = Math.sqrt(d2) - p.hw
+        if (edge > reach) continue
+        hit = true
+        const by = p.ay + (p.by - p.ay) * u
+        const top = by - ROAD_UP < natFill ? by - ROAD_UP : natFill
+        const delta = top - nat
+        const out = edge - 1.2
+        if (out <= 0) {
+          if (delta > up) up = delta
+          if (delta < down) down = delta
+        } else {
+          const ease = (delta < 0 ? -delta : delta) * BANK + 2
+          if (out < ease) {
+            const k = out / ease
+            const dy = delta * (1 - k * k * (3 - 2 * k))
+            if (dy > up) up = dy
+            if (dy < down) down = dy
+          }
+        }
+        const c = top + (edge > CAP ? edge - CAP : 0)
+        if (c < cap) cap = c
+      }
+      if (!hit) return nat
+      const res = nat + up + down
+      return res < cap ? res : cap
+    },
+    // zero-allocation hot path identical to: const b = near(x, z); return b ? Math.max(0, b.d - b.w / 2) : 99
+    distAt(x, z) {
+      const list = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
+      if (!list) return 99
+      let best = Infinity
+      for (let i = 0, len = list.length; i < len; i++) {
+        const p = list[i]
+        const px = x - p.ax, pz = z - p.az
+        let u = p.l2 ? (px * p.dx + pz * p.dz) / p.l2 : 0
+        if (u < 0) u = 0
+        else if (u > 1) u = 1
+        const ex = px - p.dx * u, ez = pz - p.dz * u
+        const d2 = ex * ex + ez * ez
+        if (d2 > p.lim2) continue
+        const edge = Math.sqrt(d2) - p.hw
+        if (edge > reach || edge >= best) continue
+        if (edge <= 0) return 0
+        best = edge
+      }
+      return best === Infinity ? 99 : best
     },
   }
 }
