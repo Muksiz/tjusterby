@@ -419,8 +419,14 @@ body.gem .bar i{background:var(--aiblue)}
 @media(max-width:820px){
   .game{--inset:0px;--cover:0px;--band:max(250px,42vh)}
   .panel{top:var(--band);left:8px;right:8px;bottom:0;width:auto;border-radius:22px 22px 0 0;border-bottom:0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
-  .hidep,.showp{display:none}
-  .game.nopanel .panel{visibility:visible;transform:none}
+  /* the sheet folds down to its title bar (--peek, set by main.js setPanel) with the arrow by the title, which points
+     down to fold it and up to open it; a tap on the folded bar opens it too */
+  .showp{display:none}
+  .panel{transition:transform .3s ease}
+  .hidep svg{transform:rotate(-90deg);transition:transform .3s ease}
+  .game.nopanel .hidep svg{transform:rotate(90deg)}
+  .game.nopanel .panel{visibility:visible;transform:translateY(calc(100% - var(--peek, 64px)));overflow:hidden;transition:transform .3s ease}
+  .game.nopanel .panel .head{cursor:pointer}
   .hint{display:none}
   .lb3.big{font-size:19px}
   .lb3.dir,.lb3.v,.lb3.part{display:none}
