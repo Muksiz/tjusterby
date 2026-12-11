@@ -11,8 +11,8 @@ the value at the time of writing in brackets. The constant is what counts, so ch
   Sköldvik, Lovisa). People and companies may be real (the Eagle S, the tanker at the Sköldvik pier) or invented;
   every envelope and word printed in Borgåbladet is invented. The jokes are
   local and dry. Hockey stickers are drawn badges, never the clubs' real logos.
-- **Short.** Either road takes about 45 minutes at 4 clicks a second (`bun run sim 4 ostbanan`,
-  `bun run sim 4 googol`). A change that moves that needs a reason.
+- **Short.** Either road is a short playthrough. The target length is not decided yet; `bun run sim 4 ostbanan`
+  and `bun run sim 4 googol` show how long each takes at 4 clicks a second.
 - **Everything shows on the map.** What the player buys appears on the diorama: tractors in the fields, trucks
   on the E18, track being laid, data centres rising out of the forest. A new feature needs something to see.
 - **Every action has a cost elsewhere.** Growth angers the villagers (or sours the council), influence costs
