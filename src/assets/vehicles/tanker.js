@@ -80,13 +80,22 @@ function boxRay(geo) {
   }
 }
 
-// (i: which truck; they all look the same, in the hauliers' one livery)
-export const lastbil = () => {
+// the cab's paint (the model's magenta, cab.paint) in the hauliers' colours, one a truck (i): the model's own blue, then
+// white, green, grey and gold, as the tankers had before; one material a colour, shared
+const TANKER_PAINT = [0x3b55a3, 0xf4f4f2, 0x3a8a4a, 0x6a6e72, 0xe4b45c]
+const PAINT_MAT = new Map()
+const paintMat = c => { if (!PAINT_MAT.has(c)) { const m = MAT.vcShiny.clone(); m.color.set(c); PAINT_MAT.set(c, m) } return PAINT_MAT.get(c) }
+export const lastbil = (i = 0) => {
   const g = vehicle(cab.rest, { front: cab.front, rear: cab.rear })
   const cabMesh = g.children[0], cabFront = g.children[1]
   cabMesh.castShadow = false
   g.add(makeShadowProxy(cabShadowGeo))
   addBeams(g, BEAM.x, BEAM.z, BEAM.y)
+  if (cab.paint) {
+    const pm = mesh(cab.paint, paintMat(TANKER_PAINT[((i | 0) % TANKER_PAINT.length + TANKER_PAINT.length) % TANKER_PAINT.length]), { shadow: false })
+    if (!globalThis.__ASSET_TRACE) pm.raycast = boxRay(cab.paint)
+    g.add(pm)
+  }
   const trailer = new THREE.Group(); trailer.position.x = KINGPIN
   const trailerMesh = mesh(trailerGeo.rest, MAT.vcShiny, { shadow: false })
   const hose = mesh(hoseGeo, MAT.vc)
@@ -111,4 +120,4 @@ export const lastbil = () => {
   return g
 }
 
-export { KINGPIN, TRAILER_AXLE, CAB_AXLES }
+export { KINGPIN, TRAILER_AXLE, CAB_AXLES, TANKER_PAINT }

@@ -1,21 +1,25 @@
 // The bus, with its indicators and side markers: drawn in Tinkercad (bus10.js) in its own livery, always the same.
 import * as THREE from 'three'
+import { MAT } from '../../world/kit.js'
 import { vehicle } from './parts.js'
 import { addBeams, BLINK_OFF, BLINK_ON, blinkSprite, markerSides, noPick } from './lights.js'
 import { splitTris } from './shape.js'
-import { rest, front, rear, blink, sign } from './bus10.js'
+import { rest, front, rear, drl, indicators, markers, sign } from './bus10.js'
 
-// its orange lamps (blink) sorted by where they are, so they follow them when they are moved in the asset editor: at the
-// ends (the outer 15 % of its length) the indicators, along the sides the side markers; left (-z) or right (+z)
+// its orange lamps as the model groups them (bus10.js): the indicators (the turn signals at its corners, and the side
+// repeaters behind the front wheels, blinking with them) and the side markers along its sides; each split into left
+// (-z) and right (+z)
+const sideOf = (x, y, z) => z < 0 ? 'L' : 'R'
+const IND = indicators ? splitTris(indicators, sideOf) : {}, MARK = markers ? splitTris(markers, sideOf) : {}
 rest.computeBoundingBox()
 const END = rest.boundingBox.max.x * .85
-const LAMP = splitTris(blink, (x, y, z) => (Math.abs(x) > END ? 'ind' : 'mark') + (z < 0 ? 'L' : 'R'))
-// the indicators' glows: at the middle of each indicator (left, right)
+// the indicators' glows: at the middle of each side's turn signal, front and back (the outer 15 % of its length; the
+// side repeaters get none)
 const GLOW_AT = ['L', 'R'].map(sd => {
-  const p = LAMP['ind' + sd].attributes.position, at = []
-  for (const end of [1, -1]) {
+  const p = IND[sd]?.attributes.position, at = []
+  if (p) for (const end of [1, -1]) {
     const b = new THREE.Box3(), v = new THREE.Vector3()
-    for (let i = 0; i < p.count; i++) if (Math.sign(p.getX(i)) === end) b.expandByPoint(v.fromBufferAttribute(p, i))
+    for (let i = 0; i < p.count; i++) if (p.getX(i) * end > END) b.expandByPoint(v.fromBufferAttribute(p, i))
     if (!b.isEmpty()) at.push(b.getCenter(new THREE.Vector3()))
   }
   return at
@@ -60,10 +64,12 @@ export const buss = () => {
     return { m, d }
   })
   g.userData.route = text => { for (const { m, d } of shown) { m.visible = !!text; if (text) m.material.map = routeTex(String(text), d.w, d.h), m.material.needsUpdate = true } }
-  markerSides(g, ['L', 'R'].map(sd => { const m = new THREE.Mesh(LAMP['mark' + sd]); g.add(m); return [m] }))
+  // the marker lamps high on its front corners (#FAFAFA in Tinkercad: drl), lit dimly day and night
+  if (drl) g.add(new THREE.Mesh(drl, MAT.drl))
+  markerSides(g, ['L', 'R'].map(sd => MARK[sd] ? [g.add(new THREE.Mesh(MARK[sd])) && g.children.at(-1)] : []))
   const _blinkSprite = blinkSprite()
   const sides = ['L', 'R'].map((sd, k) => {
-    const m = new THREE.Mesh(LAMP['ind' + sd], BLINK_OFF)
+    const m = new THREE.Mesh(IND[sd] ?? new THREE.BufferGeometry(), BLINK_OFF)
     const glow = GLOW_AT[k].map(at => { const q = new THREE.Sprite(_blinkSprite); q.position.copy(at).multiplyScalar(1.01); q.scale.setScalar(1.8); q.visible = false; q.raycast = noPick; return q })
     g.add(m, ...glow)
     return { m, glow }

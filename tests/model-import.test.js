@@ -180,6 +180,10 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     g.userData.blink(-1, .1); expect(mats()).toContain(BLINK_ON)
     g.userData.blink(0, .1); expect(mats()).not.toContain(BLINK_ON); expect(mats()).toContain(BLINK_OFF)
     expect(typeof g.userData.markers).toBe('function')
+    // the side repeaters blink with the turn signals: lit on their side, somewhere behind the front corner
+    const B = await import('../src/assets/vehicles/bus10.js'), bx = g2 => (g2.computeBoundingBox(), g2.boundingBox)
+    expect(bx(B.indicators).max.x).toBeGreaterThan(5); expect(bx(B.indicators).min.x).toBeLessThan(-5)
+    expect(bx(B.markers).max.x).toBeLessThan(bx(B.indicators).max.x - .5)
     // the displays: see-through, only the number, front and back, dark until it has one
     const disp = () => g.children.filter(c => c.userData.display)
     expect(disp().length).toBe(2); expect(disp().every(c => !c.visible)).toBe(true)
@@ -224,8 +228,30 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     g.userData.markers(null, .1); expect(lit()).toBe(0); expect(marks()).toBe(4)
     g.userData.markers(-1, .1); expect(lit()).toBe(2); expect(marks()).toBe(4)
     g.userData.markers(2, .1); expect(lit()).toBe(4)
+    // the cab's paint in the hauliers' colours, one a truck
+    const { TANKER_PAINT } = await import('../src/assets/vehicles/tanker.js')
+    const paintOf = t => t.children.find(c => c.geometry === cab.paint).material.color.getHex()
+    expect(paintOf(lastbil(0))).toBe(TANKER_PAINT[0]); expect(paintOf(lastbil(1))).toBe(TANKER_PAINT[1])
+    expect(paintOf(lastbil(TANKER_PAINT.length))).toBe(TANKER_PAINT[0])
     // the beams from the low corner headlights
     expect(g.userData.flare[0].position.y).toBeLessThan(1.2)
+  })
+  test('orange groups: one with a lamp at an end is indicators (side repeaters too), one without is side markers', () => {
+    const P = placeShapes(parseObj(tinkerObj([
+      [0x61676a, [[-50, 50, -10, 10, 1, 30]]],
+      [0xffffff, [[50, 51, -8, -6, 5, 7], [50, 51, 6, 8, 5, 7]]],
+      // a side's turn signals in one group: front corner, rear corner, and a repeater on the side behind the front
+      [0xff8000, [[50, 51, -10, -9, 3, 5], [-51, -50, -10, -9, 3, 5], [30, 32, -11, -10, 8, 9]]],
+      // the side markers: along the side, none at an end
+      [0xff8000, [[10, 12, -11, -10, 3, 4], [-10, -8, -11, -10, 3, 4]]],
+    ])), { length: 10.2 })
+    const ind = P.filter(p => p.role === 'blink' && p.ind), mark = P.filter(p => p.role === 'blink' && !p.ind)
+    expect(ind.length).toBe(3); expect(mark.length).toBe(2)
+    expect(ind.some(p => Math.abs(p.at[0]) < 4)).toBe(true)
+    const src = modelSource(P, { name: 't' })
+    expect(src).toContain('export const indicators = merge([')
+    expect(src).toContain('export const markers = merge([')
+    expect(src).toContain('export const blink = indicators || markers ? merge([indicators, markers]) : null')
   })
   test('the Volvo (volvo.js): headlights, running lights and indicators at its ends, lit as they should be', async () => {
     const V = await import('../src/assets/vehicles/volvo.js')
