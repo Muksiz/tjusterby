@@ -141,10 +141,10 @@ describe('rebuilding and bulldozing', () => {
 })
 
 describe('saving and loading', () => {
-  test('the map\'s roads are saved apart from the old board\'s', () => {
-    setRoadActions({ main: [{ op: 'build', type: 'vag', a: [1, 2], b: [3, 4] }], 'ny-main': [{ op: 'bulldoze', at: [5, 6] }] })
-    expect(actionsOf('ny-main')).toEqual([{ op: 'bulldoze', at: [5, 6] }])
-    expect(actionsOf('main').length).toBe(1)
+  test('the main map\'s roads are saved under main, apart from Lovisa\'s', () => {
+    setRoadActions({ main: [{ op: 'build', type: 'vag', a: [1, 2], b: [3, 4] }], lovisa: [{ op: 'bulldoze', at: [5, 6] }] })
+    expect(actionsOf('main')).toEqual([{ op: 'build', type: 'vag', a: [1, 2], b: [3, 4] }])
+    expect(actionsOf('lovisa')).toEqual([{ op: 'bulldoze', at: [5, 6] }])
     setRoadActions({})
   })
   test('the actions replayed on the map\'s network give the same network', () => {

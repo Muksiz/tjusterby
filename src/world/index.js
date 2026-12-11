@@ -98,9 +98,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const progress = opts.onProgress || (() => {})
   const board = 'main', S = MAPS[board]
   setBoard(S)
-  // what the player has done to the roads (main.js S.roads, by board; roadgraph.js): this map's under a key of its own,
-  // apart from the old board's ('main')
-  const ROAD_BOARD = 'ny-' + board
+  // what the player has done to the roads (main.js S.roads, by board; roadgraph.js): the main map's under 'main', Lovisa's
+  // under LOVISA_ROADS
+  const ROAD_BOARD = board
   setRoadActions(opts.roads)
   setDetailLow(curQuality === 'low')
   const renderer = new THREE.WebGLRenderer({ antialias: curQuality === 'high', powerPreference: 'high-performance' })
@@ -741,7 +741,7 @@ export async function createWorld(container, hooks, opts = {}) {
     scene, L, infra, vehicles, overlay, camera, controls, el, container,
     follow: { get: () => follow, start: o => startFollow(o), stop: () => { follow = null; hooks.onFollow?.(null) } },
     onMain: () => where === 'main',
-    meta: () => ({ board: where === 'lovisa' ? 'ny-lovisa' : 'ny-main', time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
+    meta: () => ({ board: where === 'lovisa' ? LOVISA_ROADS : ROAD_BOARD, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
     fps: () => api.fps,
     render: () => renderer.render(where === 'lovisa' ? lv.scene : scene, camera),
   })

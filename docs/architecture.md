@@ -723,8 +723,7 @@ The world's map (below) is built from real map data in two steps; this is the fi
 The map from the real data, made to play on rather than to be exact: the real place, but the game's own roads, houses
 and trees at the game's size on it, about six times bigger than at true scale. `main.js` builds it (`world/index.js`).
 It replaced the old diorama board (issue #150; the board itself was removed in #167, `src/world/` and `src/simple/`
-merged into one). The player's roads are saved by board as `S.roads['ny-main']` and `'ny-lovisa'` (the names from
-when the old board's `S.roads.main` was saved beside them; kept, so saves keep their roads).
+merged into one). The player's roads are saved by board as `S.roads.main` and `S.roads.lovisa`.
 
 - Scale (`src/world/scale.js`): `K` = 8 m of the real map to a unit, while the models keep the old board's size (about
   1.35 m to a unit), so `RATIO` ≈ 6. Heights are drawn at `VZ` = 2 times the map's own scale (`hUnits`). The boards are
@@ -913,9 +912,9 @@ when the old board's `S.roads.main` was saved beside them; kept, so saves keep t
   the board and here; the houses and trees keep off the lots and their roads (`onLots`, `lotPoints`, `nearLots`).
   `layAll` does all of it as the map is built.
 - The road tools (issue #147): "Bygg vägar" works on this map's network as on the board (`world/roadtool.js`). The
-  player's changes are saved under the map's own key (`S.roads['ny-main']`, apart from the old board's `main`) and
-  replayed (`roadgraph.js` `replay`) on the network as the map has it, after the airport's plot is cleared and the car
-  parks' roads are laid, before the streets are built from it. `roads.js` keeps the road layer (`createRoadLayer`)
+  player's changes are saved under the board's key (`S.roads.main`) and
+  replayed (`roadgraph.js` `replay`) on the network as the map has it, after the roads the game cuts off are made
+  streets of their own (`cuts.js`) and the car parks' roads are laid, before the streets are built from it. `roads.js` keeps the road layer (`createRoadLayer`)
   out of the scene and draws it baked into a few meshes per square of the board; `refresh(change)` redraws what a change
   touched in the layer and bakes only the squares it lies in again. A change live (`applyRoad`, the tool's `apply`):
   `applyLive` changes the network, the streets and the traffic; `infra.refresh` redraws the roads and works the ground
@@ -939,11 +938,11 @@ when the old board's `S.roads.main` was saved beside them; kept, so saves keep t
   edge along the streets and back (`sopRoutes`). `index.js` `travel` swaps the scene on show (Borgå station there,
   Lovisa station back, `api.travel`, Albert's sabotage), moves the lights, the moon and the stars with it, and keeps a
   view for each board; while in Lovisa only Lovisa is animated, as on the board. The player's roads there are saved
-  under `LOVISA_ROADS` ('ny-lovisa') and the road tools work there too.
+  under `LOVISA_ROADS` ('lovisa') and the road tools work there too.
 - `tests/worldtraffic.test.js` covers which junctions get lights.
 - `tests/worldrail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
 - Debug mode (issue #149) runs on the main map as on the board, through `world/debugmode.js`; in Lovisa it waits, as its
-  traffic does. The log's `meta.board` is 'ny-main' (or 'ny-lovisa').
+  traffic does. The log's `meta.board` is 'main' (or 'lovisa').
 - The tabletop, the watcher and developer mode (issue #153, #172): `src/world/table.js` stands the board (main and Lovisa) on
   its table as the old one is: its sides and frame (`world/frame.js` `buildSides` and
   `buildFrame`, now sized from the board it is built for) with the plaque at this map's scale (1:12 000), and the table,

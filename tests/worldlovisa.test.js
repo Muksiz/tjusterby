@@ -68,9 +68,11 @@ describe('Lovisa\'s places moved from the old board', () => {
     // (the station on Östbanan's line and the square kept where the old board has them)
     expect(places.station).toEqual(fromOld(S, ...OLD_SITES.station).map(v => +v.toFixed(2)))
   })
-  test('the player\'s roads in Lovisa are saved apart from the main map\'s and the old board\'s', () => {
-    setRoadActions({ lovisa: [{ op: 'bulldoze', at: [1, 2] }], 'ny-main': [], [LOVISA_ROADS]: [{ op: 'bulldoze', at: [3, 4] }] })
+  test('the player\'s roads in Lovisa are saved under lovisa, apart from the main map\'s', () => {
+    expect(LOVISA_ROADS).toBe('lovisa')
+    setRoadActions({ main: [{ op: 'bulldoze', at: [1, 2] }], [LOVISA_ROADS]: [{ op: 'bulldoze', at: [3, 4] }] })
     expect(actionsOf(LOVISA_ROADS)).toEqual([{ op: 'bulldoze', at: [3, 4] }])
+    expect(actionsOf('main')).toEqual([{ op: 'bulldoze', at: [1, 2] }])
     setRoadActions({})
   })
 })

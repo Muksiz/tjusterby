@@ -8,7 +8,7 @@ import { streetWays } from './fleet.js'
 
 // where the player's road changes on this board are saved (main.js S.roads, roadgraph.js), apart from the main map's
 // and the old board's
-export const LOVISA_ROADS = 'ny-lovisa'
+export const LOVISA_ROADS = 'lovisa'
 
 // Lovisa's places ({ key: [x, z] }, the old board's keys, data-lovisa.js SITES): where the import put them (game),
 // else moved from the old board
