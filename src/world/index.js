@@ -25,7 +25,7 @@ import { planRefinery, levelRefinery, signAngle } from './refinery.js'
 import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
 import { KIND } from './paint.js'
-import { levelPlot, onPlot, plotPoly, PLOT } from './airport.js'
+import { levelPlot, visitPlot, onPlot, plotPoly, PLOT } from './airport.js'
 import { cutOut, cutEnds, sinks } from './cuts.js'
 import { tunnelOn, tunnelY } from './tunnel.js'
 import { ALPHA } from '../map/style.js'
@@ -66,7 +66,6 @@ import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
 import { buildSky } from './sky.js'
 import { homeView, followNext, boughtToFollow } from './camera.js'
-import { LOVISA_ROADS } from './lovisaland.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
@@ -172,13 +171,9 @@ export async function createWorld(container, hooks, opts = {}) {
     flood: cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet'),
   }
   for (const c of Object.values(cuts)) c.ends = cutEnds(N, c.ids)
-  const wlev = B.wlev
-  {
-    const Wm = meta.water
-    for (let j = 0; j < Wm.h; j++) for (let i = 0; i < Wm.w; i++) if (onPlot(Wm.x0 + i + .5, Wm.z0 + j + .5, PLOT.blend * .5)) wlev[j * Wm.w + i] = -32768
-  }
-  // the ground picture (board.js), the plot a meadow on it, its brook gone under it
-  for (let j = 0; j < G.h; j++) for (let i = 0; i < G.w; i++) if (onPlot(G.x0 + i + .5, G.z0 + j + .5, PLOT.blend * .5)) idx[j * G.w + i] = KIND.meadow
+  // Replace the brook with meadow on the airport plot.
+  visitPlot(meta.water, .5, k => { B.wlev[k] = -32768 })
+  visitPlot(G, 0, k => { idx[k] = KIND.meadow })
   const { kindAt, water, wet, farm, waterY } = paintBoard(B, (x, z) => Math.max(0, -ground0(x, z)))
   // show the painted 2D map behind the loading pill while the 3D layers are built
   {
@@ -220,7 +215,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const drawnY = (x, z) => flood ? flood.groundY(x, z, L.height(x, z)) : L.height(x, z)
   const chunkPool = createChunkPool()
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low', worker: chunkPool })
-  buildWater(scene, wlev, meta.water, terrain.water.material, S)
+  buildWater(scene, B.wlev, meta.water, terrain.water.material, S)
   // the old board's water on the sea and the lakes (water.js dressWater: by depth, foam, ripples, the sky, the ice): how
   // deep the water stands over the ground as drawn (the sea at 0, a lake or river at its own level; Hammars' flood
   // lowers the ground, and its depth is read again as it does)
@@ -746,7 +741,7 @@ export async function createWorld(container, hooks, opts = {}) {
     scene, L, infra, vehicles, overlay, camera, controls, el, container,
     follow: { get: () => follow, start: o => startFollow(o), stop: () => { follow = null; hooks.onFollow?.(null) } },
     onMain: () => where === 'main',
-    meta: () => ({ board: where === 'lovisa' ? LOVISA_ROADS : ROAD_BOARD, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
+    meta: () => ({ board: where, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
     fps: () => api.fps,
     backend,
     render: () => renderer.render(where === 'lovisa' ? lv.scene : scene, camera),
@@ -857,7 +852,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const off = new THREE.Vector3(), shakeOff = new THREE.Vector3()
   function frame(now) {
     requestAnimationFrame(frame)
-    const dt = Math.min(.1, (now - last) / 1000)
+    // Construction follows game time even at low frame rates. Keep physics steps small.
+    const elapsed = Math.max(0, Math.min(1, (now - last) / 1000))
+    const dt = Math.min(.1, elapsed)
     last = now
     // (the dev tools' fast-forward holds the world still between its steps: api.debugStep)
     if (api.paused) return
@@ -951,9 +948,9 @@ export async function createWorld(container, hooks, opts = {}) {
     winterK = winter.update(dt, camera, dist, pxScale, night, gem.stage != null && gem.stage >= 4)
     emit.update(dt, reduce)
     flood.update(clock, dt, reduce, winterK > .5)
-    if (felling != null) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
+    if (felling != null) { felling = Math.min(1, felling + elapsed / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     if (railAnim) {
-      railAnim.t += dt
+      railAnim.t += elapsed
       railState.p = Math.min(1, railAnim.t / railAnim.dur)
       rail.show(railState.p)
       // (dust where the line is being laid)
@@ -961,16 +958,16 @@ export async function createWorld(container, hooks, opts = {}) {
       if (Math.random() < dt * 30) emit.puff(f.x, f.y + 1, f.z, { color: 0xa88a62, size: 4, grow: 10, life: 1.8, rise: 2, drift: 3 })
       if (railState.p >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
-    gem.update(dt, reduce)
+    gem.update(dt, reduce, elapsed)
     // the refinery (animated flare, day/night workers and stacks) and the sea (tanker, boats, gulls, anglers)
     const refOff = gem.stage != null && gem.stage >= 3
     refinery.update(clock, night, refOff, reduce)
     tanker?.update(clock, refOff, reduce, winterK)
     if (!reduce && !frozen) { boats(clock, gem.stage != null ? inGem : null); gulls(clock) }
     fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
-    if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
+    if (endAnim) { endAnim.t += elapsed; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     vehicles.update(clock, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
-    sites.update(clock, frozen ? 0 : dt, night, reduce, winterK)
+    sites.update(clock, frozen ? 0 : dt, night, reduce, winterK, frozen ? 0 : elapsed)
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
     dm.update(clock, dt, frozen)
     bales.update(dt)
@@ -1030,7 +1027,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const bd = where === 'lovisa' ? { scene: lv.scene, L: lv.L, infra: lv.infra, vehicles: lv.vehicles, terrain: null } : roadBoard
     const apply = where === 'lovisa' ? applyOn(bd, lv.terrain, lv.forest) : applyRoad
     roadEd = createRoadTool({ scene: bd.scene, camera, el, container, controls, ground: groundUnder, board: bd, apply }, on)
-    roadEd.board = where === 'lovisa' ? LOVISA_ROADS : ROAD_BOARD
+    roadEd.board = where
     return roadEd
   }
   function closeRoads() { roadEd?.dispose(); roadEd = null }
@@ -1049,6 +1046,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function travel(to, now = false) {
     if (to === where) return Promise.resolve()
     if (travelling) return travelling
+    hooks.onTravelError?.(false)
     travelling = (async () => {
       const say = t => { fade.firstChild.textContent = t }
       say(to === 'lovisa' ? 'Tåget går till Lovisa…' : 'Tåget går till Borgå…')
@@ -1082,9 +1080,13 @@ export async function createWorld(container, hooks, opts = {}) {
         try { await renderer.compileAsync?.(lv.scene, camera) } catch { /* compiles lazily on first render */ }
       }
       hooks.onMap?.(to)
+    })().catch(err => {
+      console.error(err)
+      hooks.onTravelError?.(true)
+    }).finally(() => {
       fade.classList.remove('on')
       travelling = null
-    })()
+    })
     return travelling
   }
 

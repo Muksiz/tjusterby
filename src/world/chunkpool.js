@@ -14,6 +14,10 @@ export function createChunkPool({ size, createWorker = defaultCreateWorker } = {
   let disposed = false
 
   const failSlot = slot => {
+    const index = workers.indexOf(slot)
+    if (index < 0) return
+    workers.splice(index, 1)
+    slot.worker.terminate?.()
     for (const [id, entry] of pending) {
       if (entry.slot !== slot) continue
       pending.delete(id)
@@ -34,7 +38,7 @@ export function createChunkPool({ size, createWorker = defaultCreateWorker } = {
         slot.busy = Math.max(0, slot.busy - 1)
         if (!disposed) entry.onDone?.(buf, null)
       }
-      worker.onerror = () => failSlot(slot)
+      worker.onerror = worker.onmessageerror = () => failSlot(slot)
       workers.push(slot)
     }
   } catch {
@@ -52,7 +56,13 @@ export function createChunkPool({ size, createWorker = defaultCreateWorker } = {
       const id = nextId++
       best.busy++
       pending.set(id, { slot: best, onDone })
-      best.worker.postMessage({ ...msg, id }, transfer)
+      try {
+        best.worker.postMessage({ ...msg, id }, transfer)
+      } catch {
+        pending.delete(id)
+        failSlot(best)
+        return 0 // caller builds synchronously
+      }
       return id
     },
     cancel(id) {

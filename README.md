@@ -23,7 +23,13 @@ Eller:
 bun install          # Dependencies
 bun run dev          # Development server (asset editor: /editor.html)
 bun run build        # Vite build
-bun test             # Run all tests
+bun test             # Snabba tester utan webbläsare
+
+# Valfria manuella tester i Chromium och Firefox
+bunx playwright install chromium firefox  # Första gången och efter uppgraderingar
+bun run test:browser  # Spel och regressioner
+bun run test:perf     # Produktionsbygge, laddningstid och bildfrekvens
+bun run test:all      # Bun och webbläsartester, utan prestandamätning
 ```
 
 > [!TIP]

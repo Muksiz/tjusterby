@@ -56,6 +56,11 @@ Really small changes (removing a button, copy tweaks) don't need one.
 - Cover the purpose, the edge cases and the features the change touches. A bug fix gets a test that fails without it.
 - Keep tests fast and deterministic: pass a seeded `rnd` where the code takes one, and don't depend on timing.
 
+Playwright is slow. Agents should write and maintain browser regressions in `tests/browser/*.pw.js` but
+must leave Playwright runs to a human. This includes `bun run test:browser`, `bun run test:perf` and
+`bun run test:all`. Agents may remind the user that Playwright is set up and suggest the relevant Bun
+command for the user to run. These checks are optional. Agents still run `bun test` and the checks below.
+
 ## Before you open a pull request
 
 Merge `origin/main` again, then check the merged result:

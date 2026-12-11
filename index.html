@@ -20,6 +20,10 @@
     <section class="bank">
       <div class="money" id="money">0 €</div>
       <div class="rate" id="rate">0 € per sekund</div>
+      <div id="fallback" hidden>
+        <button class="btn" type="button" id="sellHay">Sälj hö</button>
+        <button class="btn ghost" type="button" id="retryMap">Försök igen med kartan</button>
+      </div>
       <div class="pills">
         <span class="pill" id="inflp" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="5" width="16" height="11" rx="1.5" fill="#e4b45c"/><path d="M2 6l8 6 8-6" fill="none" stroke="#8a6420" stroke-width="1.4"/></svg><b id="infl">0</b> inflytande</span>
         <span class="pill" id="angp"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 19V8M5 8V2.5M10 8V1.5M15 8V2.5M5 8H15" fill="none" stroke="#ff7a5c" stroke-width="2.2" stroke-linecap="round"/></svg>Ilska<span class="bar"><i id="angbar"></i></span><b id="ang">0 %</b></span>
@@ -67,6 +71,7 @@
     <section class="sec" id="lovsec" hidden>
       <h2><button class="sech" type="button" aria-expanded="true"><span>Lovisa</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
       <p class="lmeter"><span>Lovisabornas ilska</span><span class="bar"><i id="langbar"></i></span><b id="lang">0 %</b></p>
+      <p class="warn" id="travelError" role="alert" hidden>Resan misslyckades. Försök igen.</p>
       <div class="two"><button class="act" id="golovisa" type="button"><b id="golovisab">Åk till Lovisa</b><span id="golovisac">Tåget från Borgå station</span></button><button class="act" id="lfest" type="button"><b>Kräftskiva på Lovisa torg</b><span id="lfestc"></span></button></div>
       <div class="gods" id="sop"></div>
       <div class="gods" id="klag"></div>

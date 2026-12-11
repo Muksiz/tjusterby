@@ -49,3 +49,17 @@ export function clearPlot(N, margin = 6) {
 // buildAirForest: the trees it plants on the plot (and fells for p_air0)
 export const plotPoly = (p = { u0: -AIR.len / 2 - PLOT.du, u1: AIR.len / 2 + PLOT.du, v0: PLOT.v0, v1: PLOT.v1 }) =>
   [[p.u0, p.v0], [p.u1, p.v0], [p.u1, p.v1], [p.u0, p.v1]].map(([u, v]) => fromRunway(u, v))
+
+// Visit only the grid cells inside the expanded plot. Water samples cell centres, ground samples corners.
+export function visitPlot({ x0, z0, w, h }, offset, visit) {
+  const margin = PLOT.blend / 2
+  const corners = plotPoly()
+  function bounds(axis, origin, size) {
+    const values = corners.map(p => p[axis] - origin - offset)
+    return [Math.max(0, Math.floor(Math.min(...values) - margin)), Math.min(size - 1, Math.ceil(Math.max(...values) + margin))]
+  }
+  const [a, b] = bounds(0, x0, w), [c, d] = bounds(1, z0, h)
+  for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) {
+    if (onPlot(x0 + i + offset, z0 + j + offset, margin)) visit(j * w + i)
+  }
+}
