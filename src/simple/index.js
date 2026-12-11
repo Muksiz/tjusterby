@@ -33,7 +33,7 @@ import { BAY } from '../world/land.js'
 import { TIPS, HAULS } from '../world/land.js'
 import { clipToBoard } from '../world/geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway } from '../world/land.js'
-import { createKeys, keyStep } from '../world/keys.js'
+import { createKeys, keyStep, keyTyping } from '../world/keys.js'
 import { buildAirForest, buildBoats, buildGulls } from '../world/nature.js'
 import { buildTanker } from '../world/tanker.js'
 import { ROUTE } from '../world/voyage.js'
@@ -552,12 +552,14 @@ export async function createWorld(container, hooks, opts = {}) {
     return focusBox.isEmpty() ? o.getWorldPosition(new THREE.Vector3()) : focusBox.getCenter(new THREE.Vector3())
   }
   let down = null, mouse = null, hoverAcc = 0
-  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn;
+  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, R or Space up, F or C down;
   // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
   const keys = createKeys()
-  const typing = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) }
-  addEventListener('keydown', e => { if (keys.down(e, typing()) && e.code.startsWith('Arrow')) e.preventDefault() })
-  addEventListener('keyup', e => keys.up(e))
+  // (Space and the arrows would scroll the page, and Space press a button just clicked: the camera has them instead)
+  const typing = e => { const a = document.activeElement; return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible')) }
+  const own = e => e.code.startsWith('Arrow') || e.code === 'Space'
+  addEventListener('keydown', e => { if (keys.down(e, typing(e)) && own(e)) e.preventDefault() })
+  addEventListener('keyup', e => { if (keys.up(e) && own(e) && !typing(e)) e.preventDefault() })
   addEventListener('blur', () => keys.clear())
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
@@ -643,7 +645,7 @@ export async function createWorld(container, hooks, opts = {}) {
       }
     }
     // (the keyboard moves the camera: that lets go of a vehicle or gull followed, or stops a flight, as a drag would)
-    if (!cine && keyStep(keys, camera.position, controls.target, dt)) {
+    if (!cine && keyStep(keys, camera.position, controls.target, dt, null, { min: controls.minDistance, max: controls.maxDistance })) {
       fly = null
       if (follow) { follow = null; hooks.onFollow?.(null) }
     }

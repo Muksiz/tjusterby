@@ -7,7 +7,7 @@
 ## Höjdpunkter
 
 - **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data. Dagen går över i natt och tillbaka (sol/måne-knappen växlar mellan dag, natt och dygnet runt), sommar blir vinter (löv/snöflinga-knappen: sommar, vinter eller årstiderna som växlar), och pendlarna kör till jobbet på dagen och hem igen.
-- **Kameran:** Dra eller WASD (och piltangenterna) för att flytta, högerdra eller Q/E för att vrida, Shift för att flytta snabbare. Tangenterna läses efter var de sitter, så WASD fungerar även med Dvorak, AZERTY och andra layouter.
+- **Kameran:** Dra eller WASD (och piltangenterna) för att flytta, högerdra eller Q/E för att vrida, hjul, R/F eller mellanslag/C för att höja och sänka (zooma), Shift för att flytta snabbare. Tangenterna läses efter var de sitter, så WASD fungerar även med Dvorak, AZERTY och andra layouter.
 - **Politik & press:** Ge kuvert, ordna korvgrillfester och bjud fullmäktige på hummermiddag.
 - **Syntetiserad ljudbild:** Ljudeffekter, bilradio och kamerastyrd ambiens.
 
@@ -75,7 +75,7 @@ tjusterby/
 │       ├── sites.js                # Byggarbetsplatser, flygplats, stationer och fester
 │       ├── towns.js                # Bebyggelse i Borgå, Tjusterby, byarna och Sköldvik
 │       ├── nature.js               # Skog, klippor, båtar och måsar
-│       ├── keys.js                 # Kameran från tangentbordet (WASD, pilar, Q/E)
+│       ├── keys.js                 # Kameran från tangentbordet (WASD, pilar, Q/E, R/F, mellanslag/C)
 │       ├── refineryplan.js         # Sköldviks raffinaderi: cisterner, kulor, processenhet, rörbryggor, kontrollrum och arbetare
 │       ├── tanker.js / voyage.js   # Tankfartyget vid Sköldvik och dess tidtabell
 │       ├── fishing.js              # Sommar- och vinterfiske öster om Sköldvik

@@ -1,6 +1,6 @@
 // Headless tests for moving the camera from the keyboard (src/world/keys.js, issue #159).
 import { describe, expect, test } from 'bun:test'
-import { createKeys, keyMove, keyStep, forCamera, SPEED, FAST, TURN } from '../src/world/keys.js'
+import { createKeys, keyMove, keyStep, forCamera, keyTyping, SPEED, FAST, TURN, CLIMB } from '../src/world/keys.js'
 
 // a key event as the browser gives it: code is the key's place, key the character the layout types there
 const ev = (code, key = code, mods = {}) => ({ code, key, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...mods })
@@ -18,10 +18,30 @@ describe('the keys', () => {
     expect(d.down(ev('Comma', 'w'))).toBe(false)
     expect(d.active).toBe(false)
   })
-  test('the arrows do the same, Q and E (by place) turn', () => {
+  test('the arrows do the same, Q and E (by place) turn, R and F (by place: Dvorak\'s p and u) rise and sink', () => {
     const k = createKeys()
     for (const c of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE']) k.down(ev(c))
     expect([...k.held].sort()).toEqual(['back', 'fwd', 'left', 'right', 'turnL', 'turnR'])
+    const d = createKeys()
+    d.down(ev('KeyR', 'p')); d.down(ev('KeyF', 'u'))
+    expect([...d.held].sort()).toEqual(['down', 'up'])
+  })
+  test('Space rises too, and C (Dvorak\'s j) sinks; Ctrl does nothing (Ctrl+W would close the tab)', () => {
+    const k = createKeys()
+    k.down(ev('Space', ' ')); k.down(ev('KeyC', 'j'))
+    expect([...k.held].sort()).toEqual(['down', 'up'])
+    expect(k.down(ev('ControlLeft', 'Control', { ctrlKey: true }))).toBe(false)
+  })
+  test('typing: a field takes every key; a button reached with Tab takes Space, one just clicked does not', () => {
+    const el = (tagName, role = null, extra = {}) => ({ tagName, getAttribute: a => a === 'role' ? role : null, ...extra })
+    expect(keyTyping(ev('KeyW'), el('INPUT'))).toBe(true)
+    expect(keyTyping(ev('KeyW'), el('DIV', null, { isContentEditable: true }))).toBe(true)
+    expect(keyTyping(ev('Space'), el('BUTTON'), true)).toBe(true)
+    expect(keyTyping(ev('Space'), el('DIV', 'switch'), true)).toBe(true)
+    expect(keyTyping(ev('Space'), el('BUTTON'), false)).toBe(false)
+    expect(keyTyping(ev('KeyW'), el('BUTTON'), true)).toBe(false)
+    expect(keyTyping(ev('Space'), null)).toBe(false)
+    expect(keyTyping(ev('Space'), el('CANVAS'), true)).toBe(false)
   })
   test('let go, the key stops; Shift is fast; the window losing focus lets go of everything', () => {
     const k = createKeys()
@@ -42,7 +62,7 @@ describe('the keys', () => {
     // (Ctrl pressed before letting go of A: A must not stick)
     k.up(ev('KeyA', 'a', { ctrlKey: true }))
     expect(k.active).toBe(false)
-    expect(forCamera(ev('Space'))).toBe(false)
+    expect(forCamera(ev('KeyX'))).toBe(false)
   })
 })
 
@@ -95,6 +115,30 @@ describe('a frame of it on the camera', () => {
     k.down(ev('KeyW'))
     for (let i = 0; i < 50; i++) keyStep(k, camera, target, .1, b)
     close(target.z, -5); close(camera.z - target.z, 70)
+  })
+  test('R rises and F sinks along the line of sight: the angle and the point looked at stay', () => {
+    for (const [code, sign] of [['KeyR', 1], ['KeyF', -1]]) {
+      const k = createKeys(), { camera, target } = cam()
+      k.down(ev(code))
+      expect(keyStep(k, camera, target, .5)).toBe(true)
+      close(camera.y, 50 * Math.exp(sign * CLIMB * .5)); close(camera.z, 70 * Math.exp(sign * CLIMB * .5))
+      close(target.x, 10); close(target.y, 0); close(target.z, 0)
+      // (opposite keys cancel; nothing turns)
+      close(camera.x, 10)
+    }
+    const k = createKeys(); k.down(ev('KeyR')); k.down(ev('KeyF'))
+    expect(keyMove(k.held, { theta: 0, dist: 100, dt: .1 }).zoom).toBe(1)
+  })
+  test('rising and sinking stop at the zoom limits', () => {
+    const range = { min: 40, max: 120 }
+    for (const [code, to] of [['KeyR', 120], ['KeyF', 40]]) {
+      const k = createKeys(), { camera, target } = cam()
+      k.down(ev(code))
+      for (let i = 0; i < 60; i++) keyStep(k, camera, target, .1, null, range)
+      close(Math.hypot(camera.x - target.x, camera.y - target.y, camera.z - target.z), to)
+      // (at the limit, another frame changes nothing)
+      expect(keyStep(k, camera, target, .1, null, range)).toBe(false)
+    }
   })
   test('nothing held: nothing moves', () => {
     const { camera, target } = cam()

@@ -241,8 +241,10 @@ Three layers, with data flowing one way:
    when `cruiserRoof` is null). Its Tinkercad export is in `scripts/models/yank/`. `tests/model-import.test.js`.
    The keyboard moves the camera too (`world/keys.js`, both maps): the keys are read by place (`KeyboardEvent.code`), so
    the WASD places work on any layout (Dvorak, AZERTY); the arrows do the same, Q and E turn round the point looked at,
+   R or Space rise and F or C sink (along the line of sight, inside `minDistance`–`maxDistance`, keeping the angle),
    Shift is faster, and the speed scales with the camera's distance. `createKeys` tracks what is held (not while typing in
-   a field, nor with Ctrl, Cmd or Alt), and `keyStep` moves the camera and its target together each frame, inside the
+   a field, nor with Ctrl, Cmd or Alt; `keyTyping` lets Space press a button reached with Tab via `:focus-visible`, while
+   taking Space from a button only clicked), and `keyStep` moves the camera and its target together each frame, inside the
    board's bounds; moving lets go of a follow and stops a flight. It replaces MapControls' own arrow keys
    (`listenToKeyEvents`), which only worked with the map focused.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it, and so does a click near a gull
