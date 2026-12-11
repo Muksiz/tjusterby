@@ -35,8 +35,7 @@ function drive(B, frames = 400) {
 const allUsed = N => Object.values(N.segs).filter(s => used.has(s.street)).sort((a, b) => (b.type === 'ramp') - (a.type === 'ramp')).map(s => ({ op: 'bulldoze', at: segMid(N, s.id) }))
 
 describe('bulldozing the roads the vehicles need', () => {
-  // (fails on the map until #194 is fixed: then drop .failing)
-  test.failing('a segment of a road the fleets drive can be bulldozed; the street is then cut, and kept whole for the routes', () => {
+  test('a segment of a road the fleets drive can be bulldozed; the street is then cut, and kept whole for the routes', () => {
     const id = long[0], N = fresh(), segs = segsOf(N, id), seg = segs[Math.floor(segs.length / 2)], whole = streetNet(N).street(id)
     const mid = segMid(N, seg.id)
     const c = applyAction(N, { op: 'bulldoze', at: mid }, env)
@@ -57,8 +56,7 @@ describe('bulldozing the roads the vehicles need', () => {
     // and the lookups by id work on the whole of it
     expect(Number.isFinite(net.yOn(id, mid[0], mid[1]))).toBe(true)
   })
-  // (fails on the map until #194 is fixed: then drop .failing)
-  test.failing('a whole street can go: lookups by its id still work, on the street as it was', () => {
+  test('a whole street can go: lookups by its id still work, on the street as it was', () => {
     const id = long[1], N = fresh()
     for (const s of segsOf(N, id)) applyAction(N, { op: 'bulldoze', at: segMid(N, s.id) }, env)
     const net = streetNet(N)
@@ -69,8 +67,7 @@ describe('bulldozing the roads the vehicles need', () => {
     expect(Number.isFinite(net.yOn(id, p[0], p[1]))).toBe(true)
     expect(Number.isFinite(net.surfaceY(id, p[0], p[1]))).toBe(true)
   })
-  // (fails on the map until #194 is fixed: then drop .failing)
-  test.failing('a road built where one was closes the gap', () => {
+  test('a road built where one was closes the gap', () => {
     // (a straight stretch of a road the fleets drive: one the tool can build again)
     const N = fresh(), { blocked, ...free } = env
     void blocked
@@ -90,18 +87,25 @@ describe('bulldozing the roads the vehicles need', () => {
     applyAction(N, { op: 'build', type: 'vag', a: [m[0], m[1]], b: [m[0] + 40, m[1] + 25] }, env)
     expect(streetNet(N).cut.size).toBe(0)
   })
+  test('a map street that starts in several pieces is not cut until one of its segments is bulldozed', () => {
+    const N = fresh()
+    const multi = Object.keys(N.whole).find(id => N.whole[id + '.2'])
+    expect(multi).toBeDefined()
+    expect(streetNet(N).cut.has(multi)).toBe(false)
+    const seg = segsOf(N, multi)[0]
+    applyAction(N, { op: 'bulldoze', at: segMid(N, seg.id) }, env)
+    expect(streetNet(N).cut.has(multi)).toBe(true)
+  })
 })
 
 describe('the main map with the vehicles\' roads gone', () => {
-  // (fails on the map until #194 is fixed: then drop .failing)
-  test.failing('built with every road the fleets drive bulldozed, the vehicles drive and are hidden over the gaps', () => {
+  test('built with every road the fleets drive bulldozed, the vehicles drive and are hidden over the gaps', () => {
     const B = mainBoard({ actions: allUsed(fresh()) })
     expect(B.L.net.cut.size).toBeGreaterThanOrEqual(20)
     expect(B.L.net.gaps.length).toBeGreaterThan(50)
     expect(drive(B, 600)).toBeGreaterThan(0)
   }, 60000)
-  // (fails on the map until #194 is fixed: then drop .failing)
-  test.failing('main: bulldozed live under the traffic, the cars there go and the vehicles keep driving', () => {
+  test('main: bulldozed live under the traffic, the cars there go and the vehicles keep driving', () => {
     const B = mainBoard()
     drive(B, 100)
     for (const id of long.slice(0, 3)) {
@@ -114,8 +118,7 @@ describe('the main map with the vehicles\' roads gone', () => {
     for (const c of B.vehicles.cars) if (c.visible && c.userData.kind !== 'tag') expect(B.L.net.gapAt(c.position.x, c.position.z)).toBe(false)
   }, 60000)
 
-  // (fails on the map until #194 is fixed: then drop .failing)
-  test.failing('main: Hax truck keeps moving through a bulldozed gap and reappears past it', () => {
+  test('main: Hax truck keeps moving through a bulldozed gap and reappears past it', () => {
     const N = fresh(), seg = segsOf(N, 'Haxvägen')[0]
     const B = mainBoard({ actions: [{ op: 'bulldoze', at: segMid(N, seg.id) }] })
     const origNow = performance.now
@@ -148,8 +151,7 @@ describe('the main map with the vehicles\' roads gone', () => {
     }
   })
 
-  // (fails on the map until #194 is fixed: then drop .failing)
-  test.failing('main: cruise cars over a bulldozed gap are hidden in their instanced meshes and reappear past it', () => {
+  test('main: cruise cars over a bulldozed gap are hidden in their instanced meshes and reappear past it', () => {
     const B = mainBoard()
     // split Kreppelbyvägen (the cruise's road) in the middle so bulldozing one half leaves part of the cruise on a gap
     // and part on intact road

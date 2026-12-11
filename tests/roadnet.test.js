@@ -227,8 +227,7 @@ describe('building', () => {
 })
 
 describe('upgrading and bulldozing', () => {
-  // (fails on the map until #194 is fixed: then drop .failing)
-  test.failing('a road can be rebuilt as another type, within its kind for the roads the vehicles need', () => {
+  test('a road can be rebuilt as another type, within its kind for the roads the vehicles need', () => {
     const N = fresh(), r6 = Object.values(N.segs).find(s => s.street === ROAD && s.type === 'vag')
     expect(applyAction(N, { op: 'upgrade', at: at(N, r6.id), type: 'gata' }, env).changed).toEqual([r6.id])
     expect(N.segs[r6.id].type).toBe('gata')
@@ -237,6 +236,11 @@ describe('upgrading and bulldozing', () => {
     expect(tryAct(N, { op: 'upgrade', at: at(N, e.id), type: 'vag' }).error).toBe('E18 förblir en motorväg.')
     const ramp = Object.values(N.segs).find(s => s.type === 'ramp')
     expect(tryAct(N, { op: 'upgrade', at: at(N, ramp.id), type: 'vag' }).error).toBeTruthy()
+    // a road the player built on open ground is not marked keep, so it can become a motorway and back
+    const built = applyAction(N, { op: 'build', type: 'vag', a: A[0], b: A[1] }, env)
+    expect(N.segs[built.segs[0]].keep).toBeUndefined()
+    expect(applyAction(N, { op: 'upgrade', at: at(N, built.segs[0]), type: 'motorvag' }, env).changed).toEqual([built.segs[0]])
+    expect(applyAction(N, { op: 'upgrade', at: at(N, built.segs[0]), type: 'vag' }, env).changed).toEqual([built.segs[0]])
   })
   // (until #87 the roads the vehicles need could not be bulldozed; now any road can: tests/bulldoze.test.js)
   test('any road can be bulldozed, the ones the vehicles need too; a new one\'s dead ends go with it', () => {

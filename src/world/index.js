@@ -13,7 +13,7 @@ import { buildWater, dressWater } from './water.js'
 import { waterTime, waterSky } from './watershader.js'
 import { buildRoads } from './roads.js'
 import { groundOf } from './roadland.js'
-import { setRoadActions, actionsOf, replay, cloneNet } from './roadgraph.js'
+import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
 import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
 import { plantChunk, houseGrid } from './forest.js'
@@ -194,9 +194,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
   natural = levelPads(natural, padsOf(places.game, places.rooms), { water }).height
   const laidLots = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
+  keepWhole(N)
   // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
-  const roadEnv = { ground: natural, water, waterY }
-  replay(N, actionsOf(ROAD_BOARD), roadEnv)
+  const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
+  const wholeNet = roadActs.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
+  replay(N, roadActs, roadEnv)
   progress('Lägger vägarna…', .48)
   await paint()
   const roads = buildRoads(scene, N, { natural, water, wet })
@@ -294,14 +296,15 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
   // (the trucks and buses keep to the main roads: ways.js smallStreets)
-  const ways = planner(L.net.graph, { weight: smallStreets(L.roads, N), ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
+  const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
+  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : smallStreets(L.roads, N), ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
   placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3 && hg.free(x, z, 4), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) })
   // the bus stop in Tjusterby (buses.js), its bays and shelters drawn by world/sites.js
   L.stops = {}
-  { const st = placeStop(ways, new Map(L.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
+  { const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
   {
     const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
     hg = freeOf([...Object.values(TIPS).flatMap(t => along(t, 9)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
@@ -319,7 +322,7 @@ export async function createWorld(container, hooks, opts = {}) {
   L.airH = plot.airH
   // the road's surface (board.js)
   roadSurface(L)
-  const e18Id = L.roads.filter(s => s.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.id
+  const e18Id = fleetNet.roads.filter(s => s.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.id
   const streetOf = L.net.street
   L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   const emit = buildParticles(scene)
@@ -345,7 +348,7 @@ export async function createWorld(container, hooks, opts = {}) {
   L.isWater = water
   // the player's trucks' routes along the streets (fleet.js), built with the board's route builder; the dirt roads
   // (each street's line carries its surface's height at every point, as the roads are drawn: the routes keep to it)
-  const out = Object.fromEntries(L.roads.map(r => [r.id, clipToBoard(r.line, .2)]))
+  const out = Object.fromEntries(fleetNet.roads.map(r => [r.id, clipToBoard(r.line, .2)]))
   const dirtG = new THREE.Group(); scene.add(dirtG)
   const dirt = dirtWorks(L, dirtG, HAULS, TIPS), kit = routeKit(L, out)
   // the roads closed to traffic (traffic.js drives round them, vehicles.js fades out the cars on them), and a counter that
@@ -464,7 +467,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const pier = pierModel()
     pier.position.set(port.pier.x, 1, port.pier.z); pier.rotation.y = port.pier.a
     scene.add(pier)
-    tanker = buildTanker(scene, emit, { berth: port.berth, route: port.route, turn: 3, k: oldK })
+    tanker = buildTanker(scene, emit, { berth: port.berth, route: port.route, turn: port.turn, k: oldK })
   }
   // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
   // (the sea takes it)

@@ -23,7 +23,7 @@ import { planner } from './ways.js'
 import { lovisaSites, railOf, freightOf, westEdge, valkomLoop, sopRoutes, LOVISA_ROADS } from './lovisaland.js'
 import { fromOld } from './scale.js'
 import { ALPHA } from '../map/style.js'
-import { actionsOf, replay } from './roadgraph.js'
+import { actionsOf, replay, keepWhole, streetNet } from './roadgraph.js'
 import { routeKit, buildRail, buildTrack } from './infra.js'
 import { buildVehicles, MODELS, poseOnPath } from './vehicles.js'
 import { headlights } from '../assets/vehicles/lights.js'
@@ -59,8 +59,10 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   const SITES = lovisaSites(S, places.game)
   const { kindAt, water, wet, farm, waterY } = paintBoard(B, (x, z) => Math.max(0, -natural(x, z)))
   // the player's roads here (main.js S.roads, under LOVISA_ROADS), replayed on the network as the map has it
-  const roadEnv = { ground: natural, water, waterY }
-  replay(N, actionsOf(LOVISA_ROADS), roadEnv)
+  keepWhole(N)
+  const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(LOVISA_ROADS)
+  const wholeNet = roadActs.length ? streetNet(N) : null
+  replay(N, roadActs, roadEnv)
   progress('Lägger Lovisas vägar…')
   const roads = buildRoads(scene, N, { natural, water, wet })
   roads.setQuality(low)
@@ -92,7 +94,8 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     return railD(o.x, o.z) > 8 + r && Object.entries(ROOM).every(([k, rr]) => Math.hypot(o.x - SITES[k][0], o.z - SITES[k][1]) > rr + r)
   })
   // the rubbish trucks' turning loop at Valkom, beside the heaps, off their way in from Borgå, and the houses off it
-  const P = planner(L.net.graph), from = westEdge(P)
+  const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
+  const P = planner(fleetNet.graph), from = westEdge(P)
   const loop = from && valkomLoop(L, P, SITES.dump, from, { room: 30, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 3 && natural(x, z) > .2 })
   L.loops = loop ? { valkom: loop } : {}
   const offLoop = o => !loop || Math.hypot(o.x - loop.C[0], o.z - loop.C[1]) > 16 + Math.max(o.w, o.d) / 2
@@ -115,7 +118,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   L.fields = fieldsOf(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && hg.free(x, z, 2) })
   roadSurface(L)
   {
-    const e18Id = L.roads.filter(s => s.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.id, streetOf = L.net.street
+    const e18Id = fleetNet.roads.filter(s => s.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.id, streetOf = L.net.street
     L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   }
   L.map.home = SITES.square
@@ -224,7 +227,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   scene.add(st.group)
 
   // ---------- the vehicles ----------
-  const out = Object.fromEntries(L.roads.map(r => [r.id, clipToBoard(r.line, .2)]))
+  const out = Object.fromEntries(fleetNet.roads.map(r => [r.id, clipToBoard(r.line, .2)]))
   const kit = routeKit(L, out)
   const infra = {
     routes: loop && from ? sopRoutes(L, kit, P, loop, from) : {}, closed: new Set(), cutRoad() {}, showRoad() {}, pave() { return [] }, haulRoads() {}, tips() {},

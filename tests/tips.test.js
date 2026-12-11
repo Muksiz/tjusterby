@@ -17,14 +17,14 @@ describe('the tips', () => {
     expect(lights.length).toBe(L.map.lights.length)
     for (const P of Object.values(R.dumpers)) for (const n of lights) expect(Math.hypot(end(P)[0] - n.p[0], end(P)[1] - n.p[1])).toBeGreaterThan(100)
   })
-  // (fails on the map until #196 is fixed: then drop .failing)
-  test.failing('a queue for Borgå\'s has room before the last junction on the way', () => {
-    const P = R.dumpers.borga
-    // the last junction it passes on the way (a node of the road graph with three or more ways), and the road left from there
-    let last = -1
-    for (const n of L.net.graph.nodes) if (n.m.length > 1 || n.ring) for (let i = 0; i < P.n; i++) if (Math.hypot(P.x[i] - n.p[0], P.z[i] - n.p[1]) < 4) last = Math.max(last, i)
-    expect(last).toBeGreaterThan(0)
-    // room for the place it waits (26 short of the end) and three dump trucks behind it
-    expect(P.len - P.s[last]).toBeGreaterThan(26 + 3 * 17)
+  test('a queue for every tip has room before the last junction on the way', () => {
+    for (const P of Object.values(R.dumpers)) {
+      // the last junction it passes on the way (a node of the road graph with three or more ways), and the road left from there
+      let last = -1
+      for (const n of L.net.graph.nodes) if (n.m.length > 1 || n.ring) for (let i = 0; i < P.n; i++) if (Math.hypot(P.x[i] - n.p[0], P.z[i] - n.p[1]) < 4) last = Math.max(last, i)
+      expect(last).toBeGreaterThan(0)
+      // room for the place it waits (26 short of the end) and three dump trucks behind it
+      expect(P.len - P.s[last]).toBeGreaterThan(26 + 3 * 17)
+    }
   })
 })
