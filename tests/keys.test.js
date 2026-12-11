@@ -60,6 +60,17 @@ describe('the keys', () => {
     k.down(ev('KeyD')); k.down(ev('KeyQ')); k.down(ev('KeyR'))
     k.clear()
     expect(k.active).toBe(false); expect(k.fast).toBe(false)
+    // two keys for the same action: letting go of one keeps it going until both are up
+    k.down(ev('KeyW')); k.down(ev('ArrowUp'))
+    k.up(ev('KeyW'))
+    expect([...k.held]).toEqual(['fwd'])
+    k.up(ev('ArrowUp'))
+    expect(k.active).toBe(false)
+    // stuck Shift (e.g. keyup swallowed by a browser menu): cleared when an event arrives with shiftKey false
+    k.down(ev('ShiftLeft', 'Shift', { shiftKey: true }))
+    expect(k.active).toBe(true)
+    k.syncShift({ shiftKey: false })
+    expect(k.active).toBe(false)
   })
   test('not while typing in a field, nor with Ctrl, Cmd or Alt held (shortcuts); but a key let go is let go anyway', () => {
     const k = createKeys()
@@ -124,16 +135,18 @@ describe('a frame of it on the camera', () => {
     k.down(ev('KeyW'))
     for (let i = 0; i < 50; i++) keyStep(k, camera, target, .1, b)
     close(target.z, -5); close(camera.z - target.z, 70)
+    expect(keyStep(k, camera, target, .1, b)).toBe(false)
   })
-  test('Space rises and Shift sinks along the line of sight: the angle and the point looked at stay', () => {
+  test('Space rises straight up and Shift sinks straight down: camera x and z stay, and the view angle stays', () => {
     for (const [code, sign] of [['Space', 1], ['ShiftLeft', -1]]) {
       const k = createKeys(), { camera, target } = cam()
       k.down(ev(code))
       expect(keyStep(k, camera, target, .5)).toBe(true)
-      close(camera.y, 50 * Math.exp(sign * CLIMB * .5)); close(camera.z, 70 * Math.exp(sign * CLIMB * .5))
-      close(target.x, 10); close(target.y, 0); close(target.z, 0)
-      // (opposite keys cancel; nothing turns)
-      close(camera.x, 10)
+      const s = Math.exp(sign * CLIMB * .5)
+      close(camera.x, 10); close(camera.y, 50 * s); close(camera.z, 70)
+      close(target.x, 10); close(target.y, 0); close(target.z, 70 - 70 * s)
+      // same view angle: (camera - target) scaled by s
+      close((camera.y - target.y) / (camera.z - target.z), 50 / 70)
     }
     const k = createKeys(); k.down(ev('Space')); k.down(ev('ShiftLeft'))
     expect(keyMove(k.held, { theta: 0, dist: 100, dt: .1 }).zoom).toBe(1)

@@ -493,14 +493,26 @@ export async function createWorld(container, hooks, opts = {}) {
   // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
   const keys = createKeys()
   // (Space and the arrows would scroll the page, and Space press a button just clicked: the camera has them instead)
-  const typing = e => { const a = document.activeElement; return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible')) }
+  const typing = e => {
+    if (roadEd && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) return true
+    const a = document.activeElement
+    return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible'))
+  }
   const own = e => e.code.startsWith('Arrow') || e.code === 'Space'
   addEventListener('keydown', e => { if (keys.down(e, typing(e)) && own(e)) e.preventDefault() })
   addEventListener('keyup', e => { if (keys.up(e) && own(e) && !typing(e)) e.preventDefault() })
-  addEventListener('blur', () => keys.clear())
+  addEventListener('blur', () => { keys.clear(); rightDrag = false })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); rightDrag = false } })
+  // releasing a right-click drag off the canvas (e.g. over the panel) would open the browser menu; suppress it, and if
+  // a menu still opens (Firefox opens it on Shift+right-click regardless), drop held keys so none stick after it closes
+  let rightDrag = false, rightUp = -1e9
+  addEventListener('pointerup', e => { if (e.button === 2 && rightDrag) { rightDrag = false; rightUp = performance.now() } })
+  addEventListener('pointercancel', () => { rightDrag = false })
+  addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
+  addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
-  el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
-  el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
+  el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now() } })
+  el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
     if (roadEd) return // the road editor has the clicks

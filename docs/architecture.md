@@ -241,12 +241,14 @@ Three layers, with data flowing one way:
    when `cruiserRoof` is null). Its Tinkercad export is in `scripts/models/yank/`. `tests/model-import.test.js`.
    The keyboard moves the camera too (`world/keys.js`, both maps): the keys are read by place (`KeyboardEvent.code`), so
    the WASD places work on any layout (Dvorak, AZERTY); the arrows do the same, Q and E turn round the point looked at,
-   Space rises and Shift sinks (along the line of sight, inside `minDistance`–`maxDistance`, keeping the angle),
-   R (by place) is faster, and the speed scales with the camera's distance. `createKeys` tracks what is held (not while typing in
-   a field, nor with Ctrl, Cmd or Alt; `keyTyping` lets Space press a button reached with Tab via `:focus-visible`, while
-   taking Space from a button only clicked), and `keyStep` moves the camera and its target together each frame, inside the
-   board's bounds; moving lets go of a follow and stops a flight. It replaces MapControls' own arrow keys
-   (`listenToKeyEvents`), which only worked with the map focused.
+   Space rises straight up and Shift sinks straight down (camera x and z stay, shifting the target on the ground to keep
+   the view angle, inside `minDistance`–`maxDistance`),
+   R (by place) is faster, and the speed scales with the camera's distance. `createKeys` tracks held physical codes (not
+   while typing in a field, nor with Ctrl, Cmd or Alt; `keyTyping` lets Space press a button reached with Tab via
+   `:focus-visible`, while taking Space from a button only clicked; cleared on `blur`, `visibilitychange`, or an unprevented
+   / Shift `contextmenu` so browser menus cannot leave a key stuck, and `syncShift` drops stale Shift state), and `keyStep`
+   moves the camera and its target together each frame, inside the board's bounds; moving lets go of a follow and stops a
+   flight. It replaces MapControls' own arrow keys (`listenToKeyEvents`), which only worked with the map focused.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it, and so does a click near a gull
    (on both maps; `buildGulls` in `world/nature.js` gives each gull an empty stand-in, kind 'mås', and `near` finds the one
    drawn within `NEAR_PX` of the pointer, since a gull is only a few pixels wide; it has no radio, and the chip's arrows

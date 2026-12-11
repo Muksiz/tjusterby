@@ -3,8 +3,8 @@
 // The keys are read by where they sit on the keyboard (KeyboardEvent.code, named after a US QWERTY board), not by the
 // letter they type, so the keys in the WASD places move the camera on any layout: Dvorak's "," "a" "o" "e", AZERTY's
 // "z" "q" "s" "d", Swedish QWERTY's own letters. The arrows do the same; Q and E (also by place) turn the camera round
-// the point it looks at; Space raises it and Shift lowers it (along its line of sight, keeping its angle: as the wheel
-// zooms); R (by place) goes faster.
+// the point it looks at; Space raises it straight up and Shift lowers it straight down (camera x and z stay, shifting
+// the point looked at on the ground to keep the view angle); R (by place) goes faster.
 //
 // createKeys(): which of those keys are held (keys.down(e), keys.up(e), keys.clear(); down and up say whether the key
 // was one of them, to keep the page from scrolling). keyMove(held, { theta, dist, dt, fast }): how far to move the
@@ -37,29 +37,35 @@ export function keyTyping(e, el, byKey = false) {
 }
 
 export function createKeys() {
-  const held = new Set()
-  let fast = false
+  const codes = new Set(), held = new Set()
+  const sync = () => {
+    held.clear()
+    for (const c of codes) { const a = KEY_ACTIONS[c]; if (a && a !== 'fast') held.add(a) }
+  }
   return {
     held,
-    get fast() { return fast },
+    get fast() { return codes.has('KeyR') },
     down(e, typing = false) {
+      if (e.shiftKey === false) { codes.delete('ShiftLeft'); codes.delete('ShiftRight'); sync() }
       if (!forCamera(e, typing)) return false
-      const a = KEY_ACTIONS[e.code]
-      if (a === 'fast') fast = true
-      else held.add(a)
+      codes.add(e.code); sync()
       return true
     },
     // (a key let go is let go even with a modifier now held or a field now focused, or it would stick)
     up(e) {
-      const a = KEY_ACTIONS[e.code]
-      if (!a) return false
-      if (a === 'fast') fast = false
-      // (another key for the same action still held: e.g. W let go while ArrowUp is down. Rare: let go of both.)
-      else held.delete(a)
+      if (e.shiftKey === false) { codes.delete('ShiftLeft'); codes.delete('ShiftRight') }
+      if (!(e.code in KEY_ACTIONS)) { sync(); return false }
+      codes.delete(e.code); sync()
       return true
     },
-    // the window lost focus: nothing is held any more (no keyup comes for keys let go elsewhere)
-    clear() { held.clear(); fast = false },
+    // drop stuck Shift keys if a pointer or key event arrives with shiftKey false (e.g. keyup swallowed by a browser menu)
+    syncShift(e) {
+      if (e.shiftKey === false && (codes.has('ShiftLeft') || codes.has('ShiftRight'))) {
+        codes.delete('ShiftLeft'); codes.delete('ShiftRight'); sync()
+      }
+    },
+    // the window lost focus, hid, or opened a context menu: nothing is held any more (no keyup comes for keys let go elsewhere)
+    clear() { codes.clear(); held.clear() },
     get active() { return held.size > 0 },
   }
 }
@@ -83,30 +89,35 @@ export function keyMove(held, { theta, dist, dt, fast = false }) {
 
 // one frame of keyboard movement on camera (its position) and target (the point it looks at), both { x, y, z } and
 // changed in place: the two move together (the view's angle and distance stay), the target kept inside bounds
-// ({ x0, x1, z0, z1 }, optional) and the camera with it; then turned round the target, and raised or lowered (its
-// distance kept within range: { min, max }, optional). Returns whether anything moved.
+// ({ x0, x1, z0, z1 }, optional) and the camera with it; then turned round the target; then raised straight up or lowered
+// straight down (camera x and z stay, target shifts on the ground to keep the view angle, distance kept within range:
+// { min, max }, optional). Returns whether anything moved.
 export function keyStep(keys, camera, target, dt, bounds = null, range = null) {
   if (!keys.active) return false
-  const ox = camera.x - target.x, oz = camera.z - target.z
-  const theta = Math.atan2(ox, oz), dist = Math.hypot(ox, camera.y - target.y, oz)
+  let ox = camera.x - target.x, oy = camera.y - target.y, oz = camera.z - target.z
+  const theta = Math.atan2(ox, oz), dist = Math.hypot(ox, oy, oz)
   const { dx, dz, dTheta, zoom } = keyMove(keys.held, { theta, dist, dt, fast: keys.fast })
   let tx = target.x + dx, tz = target.z + dz
   if (bounds) { tx = Math.min(bounds.x1, Math.max(bounds.x0, tx)); tz = Math.min(bounds.z1, Math.max(bounds.z0, tz)) }
-  camera.x += tx - target.x; camera.z += tz - target.z
+  const mx = tx - target.x, mz = tz - target.z
+  camera.x += mx; camera.z += mz
   target.x = tx; target.z = tz
   if (dTheta) {
     const c = Math.cos(dTheta), s = Math.sin(dTheta)
-    camera.x = target.x + ox * c + oz * s
-    camera.z = target.z - ox * s + oz * c
+    const nx = ox * c + oz * s, nz = -ox * s + oz * c
+    ox = nx; oz = nz
+    camera.x = target.x + ox
+    camera.z = target.z + oz
   }
   let k = zoom
-  if (range) k = Math.min(range.max, Math.max(range.min, dist * zoom)) / dist
+  if (range && dist > 0) k = Math.min(range.max, Math.max(range.min, dist * zoom)) / dist
   // (at a limit, k is 1 give or take rounding: nothing to do)
   if (Math.abs(k - 1) < 1e-9) k = 1
   if (k !== 1) {
-    camera.x = target.x + (camera.x - target.x) * k
-    camera.y = target.y + (camera.y - target.y) * k
-    camera.z = target.z + (camera.z - target.z) * k
+    camera.y = target.y + oy * k
+    let ntx = camera.x - ox * k, ntz = camera.z - oz * k
+    if (bounds) { ntx = Math.min(bounds.x1, Math.max(bounds.x0, ntx)); ntz = Math.min(bounds.z1, Math.max(bounds.z0, ntz)) }
+    target.x = ntx; target.z = ntz
   }
-  return dx !== 0 || dz !== 0 || dTheta !== 0 || k !== 1
+  return mx !== 0 || mz !== 0 || dTheta !== 0 || k !== 1
 }
