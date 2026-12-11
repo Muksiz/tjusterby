@@ -528,7 +528,7 @@ main road when they are on a side road (unless it is held itself, `jNext.held`),
 going straight when they turn, and from the right (`c.jwhy` says which; after `CAR_PATIENT` s a car goes). The rules do not
 apply at lights. A large vehicle stalled for `STALL` s (`stallStep`) takes the way (`v.boss` for `BOSS` s: it ignores the
 lights and the yielding, and the cars wait for it).
-The collision boxes are each kind's own body (`BOX`: half length and half width, scaled by each kind's size, `sizeOf`: `BIG_SIZE` but the tanker's smaller; `CAR_HW`), and
+The collision boxes are each kind's own body (`BOX`: half length and half width, scaled by `BIG_SIZE`; `CAR_HW`), and
 `pathClear` and the cars measure to the box's edge (`rectD`), not to a circle.
 In developer mode (`world.setDev`, from main.js `DEV`) a shift-click on one of the player's vehicles calls
 `vehicles.sendHome`: a timetabled fleet's vehicle (`shuttle`: tankers, buses, rubbish trucks) has its clock offset set so it
