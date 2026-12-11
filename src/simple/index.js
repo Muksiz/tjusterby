@@ -24,7 +24,7 @@ import { debugMode } from '../world/debugmode.js'
 import { KIND } from './paint.js'
 import { levelPlot, clearPlot, onPlot, plotPoly, PLOT } from './airport.js'
 import { ALPHA } from '../map/style.js'
-import { useGamePlaces, fieldsOf } from './game.js'
+import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
 import { buildSites } from '../world/sites.js'
 import { buildParticles } from '../world/particles.js'
 import { buildVehicles } from '../world/vehicles.js'
@@ -199,9 +199,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const railBank = railOn(L, N, railLine, water).bankAt
   progress('Bygger husen…', .74)
   await paint()
-  // (none on the railway's way: as on the board, it is kept clear from the start)
+  // (none on the railway's way: as on the board, it is kept clear from the start; nor on the ground a game place takes,
+  // game.js gameFootprints: Tolkis's pitches, Radio Gupi's hut and the rest stand where the map has houses)
+  const foot = gameFootprints(places.game, places.rooms)
   const houses = houseList(hlist)
-    .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2))
+    .filter(o => !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + Math.max(o.w, o.d) / 2) && L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2))
   const houseMesh = buildHouses(scene, houses, L.height)
   buildPlaces(scene, places, L.height)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
@@ -220,7 +222,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const siteList = [
     ...refPlan.clearances(SITES.refSign, refSignA),
     ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
-    ...Object.entries(places.game ?? {}).filter(([k, p]) => typeof p[0] === 'number' && places.rooms?.[k] > 0).map(([k, p]) => ({ x: p[0], z: p[1], w: places.rooms[k] * 1.42, d: places.rooms[k] * 1.42 }))]
+    ...gameFootprints(places.game, places.rooms, []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 }))]
   const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...houses, ...siteList])
   let hg = freeOf([])
   {

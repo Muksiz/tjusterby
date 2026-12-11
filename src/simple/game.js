@@ -38,3 +38,20 @@ export function fieldsOf(rect, { farm, ok, max = 600, seed = 11 }) {
   }
   return fields
 }
+
+// The ground every game place takes on this map, for the houses and the trees to keep off: [{ x, z, r }]. A place the
+// import fitted a room round (places.json `rooms`) takes that room; the parts that stand apart from it (the bar's terrace
+// and screen, Radio Gupi's hut) and each spot of a list (Tolkis's two pitches) take their own, PART_R. The landmarks
+// already on the map (the cathedral, Kungsporten) and the points with no room (the airport's middle, Tjusterby's) are
+// left out. game, rooms: places.json's
+export const PART_R = { barFace: 5, barScreen: 8, gupiHut: 7, football: 24 }
+export function gameFootprints(game = {}, rooms = {}, skip = ['cathedral', 'kungsporten']) {
+  const out = []
+  for (const [k, p] of Object.entries(game)) {
+    if (skip.includes(k) || !Array.isArray(p)) continue
+    const r = PART_R[k] ?? rooms[k] ?? 0
+    if (!(r > 0)) continue
+    for (const q of Array.isArray(p[0]) ? p : [p]) out.push({ x: q[0], z: q[1], r })
+  }
+  return out
+}

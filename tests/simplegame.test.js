@@ -4,7 +4,7 @@ import { test, expect, describe } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
 import { OLD, oldToLatLon, latLonToOld, fromOld, SIMPLE, project } from '../src/simple/frame.js'
 import { fitSite, placeGame, gamePlaces, REACH } from '../scripts/simplemap/gamesites.js'
-import { useGamePlaces, fieldsOf } from '../src/simple/game.js'
+import { useGamePlaces, fieldsOf, gameFootprints, PART_R } from '../src/simple/game.js'
 import { SITES, DC_SPOTS, TJ, oldAt, OLD_AT } from '../src/world/land.js'
 import { AIR, KREPPELBY } from '../src/data.js'
 
@@ -67,6 +67,15 @@ describe('placing the game', () => {
   test('a place on the water is on the water', () => {
     for (const p of gamePlaces().filter(p => p.water)) expect(placed.places[p.key][1]).toBeLessThan(-60)
   })
+  test("the parts of one thing keep their places from it at the models' size, not the map's", () => {
+    // (the map here is twice the old board: the bar's screen and Tolkis's pitches stay as far off as they were)
+    const off = (a, b) => [b[0] - a[0], b[1] - a[1]].map(v => +v.toFixed(2))
+    expect(off(placed.places.bar, placed.places.barScreen)).toEqual(off(SITES.bar, SITES.barScreen))
+    expect(off(placed.places.bar, placed.places.barFace)).toEqual(off(SITES.bar, SITES.barFace))
+    expect(off(placed.places.tele, placed.places.gupiHut)).toEqual(off(SITES.tele, SITES.gupiHut))
+    expect(off(...placed.places.football)).toEqual(off(...SITES.football))
+    expect(off(placed.places.footballMid, placed.places.football[0])).toEqual(off(SITES.footballMid, SITES.football[0]))
+  })
   test('a real place is put where the map names it, and a fixed one where it was built', () => {
     const r = placeGame({ toNew, land: () => true, road, named: n => n === 'Borgå simhall' ? [5, 5] : null, fixed: { cathedral: [77, 88] } })
     expect(r.places.swim).toEqual([5, 5]); expect(r.places.cathedral).toEqual([77, 88])
@@ -108,5 +117,19 @@ describe.if(existsSync(PLACES))('the main board\'s places', () => {
       expect(v).toBeDefined()
       for (const [x, z] of p.list ? v : [v]) { expect(x).toBeGreaterThan(S.x0); expect(x).toBeLessThan(S.x1); expect(z).toBeGreaterThan(S.z0); expect(z).toBeLessThan(S.z1) }
     }
+  })
+})
+
+describe('the ground the game places take', () => {
+  test('a room round each fitted place, its own round each part and each spot of a list, none for the landmarks', () => {
+    const game = { depot: [10, 20], bar: [0, 0], barScreen: [5, 5], football: [[100, 0], [120, 0]], footballMid: [110, 0], tj: [1, 1], cathedral: [50, 50] }
+    const rooms = { depot: 34, bar: 12, football: 22, tj: 0, cathedral: 16 }
+    const f = gameFootprints(game, rooms)
+    expect(f).toContainEqual({ x: 10, z: 20, r: 34 })
+    expect(f).toContainEqual({ x: 5, z: 5, r: PART_R.barScreen })
+    expect(f.filter(q => q.r === PART_R.football).map(q => q.x)).toEqual([100, 120])
+    // (no room: Tjusterby's middle, the pitches' middle; a landmark already on the map)
+    expect(f.some(q => q.x === 1 || q.x === 110 || q.x === 50)).toBe(false)
+    expect(gameFootprints(game, rooms, []).some(q => q.x === 50)).toBe(true)
   })
 })

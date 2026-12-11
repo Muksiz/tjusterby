@@ -796,7 +796,12 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   that has room for it (its radius in `SPEC`: off the water, the roads, the houses and the other places, near a road;
   by the shore, or on the water, where it must be), or where OpenStreetMap names it (`real`), or where the map
   already builds it (`fixed`: the cathedral, Kungsporten); the points that go with a place (`with`, a `list`) move with
-  it. It writes them to `places.json` `game` (and each one's room, `rooms`, which the trees keep off). In the game,
+  it, keeping their offsets from it in units as on the old board: they are parts of one thing at the models' size
+  (the bar's terrace and screen, Radio Gupi's hut, Tolkis's two pitches), and this map is about 2.8 times the old
+  board's scale (125 units a km against 44), so converting each from latitude and longitude on its own would pull them
+  apart. It writes them to `places.json` `game` (and each one's room, `rooms`). `game.js` `gameFootprints` gives the
+  ground each takes (its room, and `PART_R` round each part and each spot of a list), which the houses (they are
+  dropped there, as on the airport's plot) and the trees keep off. In the game,
   `src/simple/game.js` `useGamePlaces` lays them over those tables before anything is built, and points
   `land.js` `OLD_AT` at this map: `oldAt(x, z)` turns the few spots `sites.js` gives as numbers (the E18
   blockade, Neste's staff car park, the Hax road's beacon) into this map's; the rest of `sites.js` places its things

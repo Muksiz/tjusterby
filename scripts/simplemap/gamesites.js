@@ -89,9 +89,12 @@ export function placeGame({ toNew, named = () => null, fixed = {}, land, shoreAt
       at = fitSite(...moved, p.r, { ok, road, mode: p.road ?? 'reach' }) ?? (lost.push(p.key), moved)
     }
     if (p.r > 0) taken.push([at[0], at[1], p.r])
-    const dx = at[0] - moved[0], dz = at[1] - moved[1], r2 = v => +v.toFixed(2)
-    // (a list's spots, and the points that go with a place, moved as it was)
-    const shift = ([x, z]) => { const [mx, mz] = toNew(...oldToLatLon(x, z)); return [r2(mx + dx), r2(mz + dz)] }
+    const r2 = v => +v.toFixed(2)
+    // (a list's spots, and the points that go with a place, kept where they stand from it on the old board: they are
+    // parts of one thing, drawn at the models' size, which this map keeps (frame.js OBJ); moved over the map's own scale
+    // instead, about 2.8 times the old board's, the bar's screen would stand forty units off it and Tolkis's two
+    // pitches far apart)
+    const shift = ([x, z]) => [r2(at[0] + x - p.x), r2(at[1] + z - p.z)]
     out[p.key] = p.list ? SITES[p.key].map(shift) : [r2(at[0]), r2(at[1])]
     for (const w of p.with ?? []) out[w] = Array.isArray(SITES[w]?.[0]) ? SITES[w].map(shift) : shift(SITES[w])
   }
