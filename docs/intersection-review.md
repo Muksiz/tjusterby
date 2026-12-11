@@ -226,6 +226,22 @@ end, each turning off at the far junction, stood in each other's box for good (`
 stages it). After, none of the four is in any seed's top ten. What holds now is mostly K100 (n149, lit), K162
 (n260, lit), K154 (n314, lit), K34 (n21) and K119 (n312, trucks and buses at the junction: `j:big`).
 
+## Trips and queue-aware routing: no other way round
+
+Road cars can drive trips (a goal, the cheapest way, `traffic.js`), but trips are switched off because they overload the
+main roads' junctions. With trips on, the headless stress run (stress 3, 240 s, seeds 1–3) holds about 15.5 % of car
+time, against 4.6 % for the random tours. The trips now also count the measured queues (`congest`). With them on,
+only about 1.5 % of a trip's junction choices change, even at seven times the cost per queued car, and the held share
+stays the same. The map's streets have almost no other way between the trips' goals. The queues are on the corridors
+every trip must use:
+
+- Västra Mannerheimleden: n252, n251, n244, n228.
+- Helsingforsvägen: n231, n125, n124.
+- K34 (n21).
+
+This is junction capacity, not routing. Those junctions need more room (turn lanes, a roundabout, lights) before trips
+can be switched on.
+
 ## Rules the traffic follows (EU / Finland)
 
 What the vehicles in `src/world/vehicles.js` and `src/world/fleet.js` do at a junction. These rules decide what

@@ -1737,9 +1737,27 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     })
     meetNews = n > 0 ? place : null
   }
+  // the queues, for the trips' costs (traffic.js congest): every CONGEST_EVERY s, each car standing in a queue up to the
+  // junction ahead of it (within CONGEST_REACH of it), by the road and the way it comes in on
+  const CONGEST_EVERY = 3, CONGEST_REACH = 80
+  let congestT = 0
+  const _queued = []
+  function reportQueues() {
+    _queued.length = 0
+    for (const c of cars) {
+      if (!c.P?.rdir || c.wait > 0 || c.ghost > 0 || c.stuck || !shown(c) || c.v > 1.5 || !c.why || c.why === 'park' || c.why === 'blockade') continue
+      const J = c.P.nodes[nextOpen(c)]
+      if (!J || J.sIn - c.s > CONGEST_REACH) continue
+      const i = c.P.index(Math.max(0, J.sIn - 1))
+      _queued.push([c.P.rid[i], J.node, c.P.rdir[i]])
+    }
+    if (TR.congest?.(_queued, congestT)) replans++
+  }
+  let replans = 0
   function updateCars(dt, share, still) {
     clock += dt
     if (!still) meetStep(dt)
+    if (!still && (congestT += dt) >= CONGEST_EVERY) { reportQueues(); congestT = 0 }
     committed.clear()
     for (const c of cars) {
       if (!c.P || c.wait > 0 || c.stuck || c.ghost > 0 || !shown(c)) continue
@@ -2482,6 +2500,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       return F.list.length
     },
     // ... and all of them gone again
+    // the queues' costs on the trips' ways (traffic.js congest): { delays, planned, replans }
+    debugQueues: () => ({ delays: TR.delays ?? new Map(), planned: TR.planned ?? new Map(), replans }),
     debugUnsummon() { for (const F of summoned) F.set(0); summoned.length = 0 },
     get summonedCount() { return summoned.reduce((a, F) => a + F.list.length, 0) },
     // a scenario of a few cars on their own (tests, scripts): every background car off the road (only), and then each

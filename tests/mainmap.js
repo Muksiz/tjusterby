@@ -102,7 +102,9 @@ export function mainRoutes(M = mainMap()) {
   if (M === shared && sharedRoutes) return sharedRoutes
   const { L, N, wholeNet, wholeWeight } = M
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
-  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : smallStreets(L.roads, N), ok: r => r.kind !== 'e18' })
+  // (the background cars' trips weigh the streets as the game does: index.js)
+  L.roadWeight = smallStreets(L.roads, N)
+  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18' })
   faceStreets(ways)
   L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads)
   // (the tips and haul tracks moved onto the map, on open ground off the streets: no houses here)
