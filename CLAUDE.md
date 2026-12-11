@@ -23,7 +23,8 @@ Several people and their agents work here at once.
 - **Issues first.** Read the open issues on `Muksiz/tjusterby` (`gh issue list`, `gh issue list --label "in progress"`)
   and check that your task doesn't overlap someone else's. Every bigger piece of work needs an issue: find one or create it
   (what, why, when it's done). Split big jobs into linked issues.
-- **Pull `main` first**, every time you start something: `git fetch origin`, then branch from or merge `origin/main`.
+- **Pull `main` first**, every time you start something: `git fetch origin`, then merge `origin/main` into your personal
+  branch.
 - **Keep the issue's state label current**, one label at a time (`gh issue edit N --remove-label backlog --add-label
   "in progress"`):
   - `backlog`: no one has started.
@@ -33,9 +34,11 @@ Several people and their agents work here at once.
   - done: closed by the merged pull request (`Closes #N`).
   - Stopping partway: comment on what's done and what's left, and set it back to `backlog` or `blocked`. Not needed:
     close as not planned, with a comment saying why.
-- **Branches and pull requests.** Never commit to `main`. If the person you work for has an open pull request
-  (`gh pr list --author @me`), push to its branch; otherwise open one. Add `Closes #N` for every issue it finishes.
-  Don't merge unless the person you work for tells you to.
+- **Branches and pull requests.** Never commit to `main`. Don't create a branch for each feature: each person has one
+  personal branch (e.g. `jani-dev`) that their agents commit to and open pull requests from. Ask which it is if you
+  don't know. If the person you work for has an open pull request (`gh pr list --author @me`), push to its branch;
+  otherwise open one from their branch. Add `Closes #N` for every issue it finishes. Don't merge unless the person you
+  work for tells you to.
 - **Language.** Commit messages, code comments and pull request text in English; everything the player sees in
   Swedish.
 
