@@ -92,8 +92,19 @@
   <section class="mapbox" id="mapbox">
     <div class="loader" id="loader" style="--p:0">
       <canvas class="loadbg" id="loadbg" aria-hidden="true"></canvas>
-      <div class="loadpill" id="loadbar" role="progressbar" aria-label="Laddar karta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <p id="loadmsg" role="status"><span id="loadtxt">Laddar karta</span><span class="ldots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></p>
+      <div class="loadstatus" id="loadbar" role="progressbar" aria-label="Laddar karta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <svg class="compass" viewBox="-50 -50 100 100" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle r="46" opacity=".3"/>
+          <circle class="loadarc" r="46" pathLength="1" stroke-dashoffset="1" transform="rotate(-90)" stroke-width="3" stroke-linecap="round"/>
+          <circle r="39" pathLength="32" stroke-dasharray=".16 1.84" stroke-width="4" opacity=".65"/>
+          <path d="M0 -41v8 M41 0h-8 M0 41v-8 M-41 0h8" stroke-width="2"/>
+          <g class="needle" stroke="none">
+            <path d="M0 -29 8 0H-8Z" fill="var(--bearing)"/>
+            <path d="M0 29 8 0H-8Z" fill="currentColor"/>
+            <circle r="3" fill="var(--map)"/>
+          </g>
+        </svg>
+        <p id="loadmsg" role="status">Laddar karta</p>
         <span class="loadpct" id="loadpct" aria-hidden="true">0 %</span>
       </div>
     </div>
