@@ -715,7 +715,9 @@ function renderLoad(snap) {
   if (!loader) return
   loader.style.setProperty('--p', snap.progress.toFixed(4))
   loader.classList.toggle('err', snap.error)
-  $('#loadmsg').textContent = snap.message
+  const txt = $('#loadtxt')
+  if (txt) txt.textContent = snap.message
+  else $('#loadmsg').textContent = snap.message
   const pct = $('#loadpct')
   if (pct) pct.textContent = `${snap.pct} %`
   const bar = $('#loadbar')

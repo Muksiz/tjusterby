@@ -302,10 +302,17 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .loader.out .loadpill{transform:translateY(-6px);opacity:0}
 .loadrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 #loadmsg{font-size:14px;font-weight:600;color:var(--tooltext)}
+.ldots i{font-style:normal;opacity:1}
+.ldots i:nth-child(1){animation:ldot1 1.2s steps(1,end) infinite}
+.ldots i:nth-child(2){animation:ldot2 1.2s steps(1,end) infinite}
+.ldots i:nth-child(3){animation:ldot3 1.2s steps(1,end) infinite}
+@keyframes ldot1{0%{opacity:0}25%,100%{opacity:1}}
+@keyframes ldot2{0%,49.9%{opacity:0}50%,100%{opacity:1}}
+@keyframes ldot3{0%,74.9%{opacity:0}75%,100%{opacity:1}}
 .loadpct{font:600 12.5px/1 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--mut);font-variant-numeric:tabular-nums;flex:none}
 .loadbar{height:4px;border-radius:999px;background:rgb(var(--hi) / .14);overflow:hidden}
 .loadbar i{display:block;height:100%;width:calc(var(--p,0) * 100%);border-radius:inherit;background:var(--acc);transition:width .24s ease-out}
-.loader.err .loadbg,.loader.err .loadbar,.loader.err .loadpct{display:none}
+.loader.err .loadbg,.loader.err .loadbar,.loader.err .loadpct,.loader.err .ldots{display:none}
 .loader.err .loadpill{width:min(360px,100%)}
 .loader.err #loadmsg{color:var(--warnt);text-align:center}
 
