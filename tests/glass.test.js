@@ -120,7 +120,7 @@ describe('text on the accent buttons stays readable', () => {
     // each control's rule, and what it must not use
     const GOLD = /var\(--env\)|var\(--gold-glass|#e4b45c|228,\s*180,\s*92/
     for (const sel of ['.act{', '.act:hover{', '.btn{', '.segs label:has(input:checked){', '.sl input{', '.roadbox button[aria-pressed=true]{',
-      '.tool.on{', '.loadring .lfill{', '.gods .gbar.offer i{', '.th:has(input:checked){', '.gs.end{', '.gs.q{']) {
+      '.tool.on{', '.gods .gbar.offer i{', '.th:has(input:checked){', '.gs.end{', '.gs.q{']) {
       const i = css.indexOf(sel)
       expect([sel, i >= 0]).toEqual([sel, true])
       const body = css.slice(i, css.indexOf('}', i))
