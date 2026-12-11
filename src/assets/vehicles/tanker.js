@@ -1,7 +1,7 @@
 // The articulated tanker: a tractor unit and a tank trailer hinged at the kingpin, with its delivery hose. Both drawn in
 // Tinkercad and imported together (tanker-cab.js, tanker-cab-trailer.js: scripts/model-import.js --trailer), coupled
 // where their green cylinders meet (HINGE).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
 import { vehicle } from './parts.js'
 import { addBeams, BLINK_OFF, BLINK_ON, MARK_ON } from './lights.js'

@@ -1,14 +1,20 @@
 // Winter: snow on everything that faces up, sea ice, and falling snow.
-// Snow is a shader patch on the standard materials (like gemify in gem.js): it whitens surfaces by how much
+// Snow is a TSL patch on WorldStandardMaterial (like gemify in gem.js): it whitens surfaces by how much
 // they face up and fades in with uSnow, so nothing has to be repainted. A material with userData.noSnow
 // (roads, rail, water) keeps its colour.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import {
+  uniform, Fn, If, float, vec2, vec3, sin, dot, cross, dFdx, dFdy, fract, floor,
+  atan, length, smoothstep, mix, max, clamp, uv, positionWorld, positionView,
+  instancedBufferAttribute, varying, diffuseColor,
+} from 'three/tsl'
+import { standardMat } from './material.js'
 import { lerp } from './geo.js'
 
-const uSnow = { value: 0 }
+const uSnow = uniform(0)
 // Snäckviken: a little bay where it is always winter, whatever the season switch says (x, z, radius)
 export const SNACKVIKEN = [716, 672, 46]
-const uSpot = { value: new THREE.Vector3(...SNACKVIKEN) }
+const uSpot = uniform(new THREE.Vector3(...SNACKVIKEN))
 // the spot is a uniform shared by every map's materials: it is only there while the main map is on show
 export const snowSpot = on => { uSpot.value.z = on ? SNACKVIKEN[2] : 0 }
 // where the spot is on a map other than the board's (the map's bay): before buildWinter
@@ -17,51 +23,44 @@ export function setSnowSpot(x, z, r) {
   uSpot.value.set(x, z, uSpot.value.z > 0 ? r : 0)
 }
 
-// declared in the fragment shader; GEM_ON comes from gemify, which runs after snowify, so paperclips stay bare
-const FRAG = `
-if (uSnow > 0.001 || uSpot.z > 0.0) {
-  // flat world normal from the screen derivatives; faces the camera, which is always above the board
-  vec3 sN = normalize(cross(dFdx(vSnowW), dFdy(vSnowW)));
-  float sH = fract(sin(dot(floor(vSnowW.xz * .35), vec2(12.9898, 78.233))) * 43758.5453);
-  float sSpot = 0.0;
-  if (uSpot.z > 0.0) {
-    vec2 sD = vSnowW.xz - uSpot.xy;
-    float sA = atan(sD.y, sD.x);
-    // a ragged edge, not a circle
-    float sR = length(sD) + sin(sA * 5.0 + 1.3) * 4.5 + sin(sA * 11.0 + 4.0) * 2.0 + (sH - .5) * 3.0;
-    sSpot = 1.0 - smoothstep(uSpot.z * .72, uSpot.z, sR);
-  }
-  float sK = smoothstep(.35, .78, sN.y) * smoothstep(.1, .6, vSnowW.y) * (.86 + .14 * sH) * max(uSnow, sSpot);
-#ifdef GEM_ON
-  sK *= 1.0 - gemK;
-#endif
-  float sL = dot(diffuseColor.rgb, vec3(.3, .59, .11));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.76, .79, .83) * (.88 + .3 * sL), sK);
-}`
+export const snowUniforms = { uSnow, uSpot }
 
-// patch a standard material so it takes snow; must run before gemify on the same material
+// patch a standard material so it takes snow; runs in WorldStandardMaterial.setupDiffuseColor
+// after vertexColor/instanceColor and respects gemK so paperclips stay bare
 export function snowify(m) {
-  if (!m?.isMeshStandardMaterial || m.userData.snow || m.userData.noSnow || m.userData.gem) return
+  if (!m?.isWorldStandardMaterial || m.userData.snow || m.userData.noSnow || m.userData.gem) return
   m.userData.snow = true
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey()
-  m.customProgramCacheKey = () => key + '|snow2'
-  m.onBeforeCompile = (sh, r) => {
-    prev?.call(m, sh, r)
-    sh.uniforms.uSnow = uSnow
-    sh.uniforms.uSpot = uSpot
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSnowW;')
-      .replace('#include <project_vertex>', `#include <project_vertex>
-{
-  vec4 sw = vec4(transformed, 1.0);
-#ifdef USE_INSTANCING
-  sw = instanceMatrix * sw;
-#endif
-  vSnowW = (modelMatrix * sw).xyz;
-}`)
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSnowW;\nuniform float uSnow;\nuniform vec3 uSpot;')
-      .replace('#include <color_fragment>', '#include <color_fragment>' + FRAG)
+  m.fx.snow = {
+    key: 'snow2',
+    apply(_builder, st) {
+      If(uSnow.greaterThan(0.001).or(uSpot.z.greaterThan(0.0)), () => {
+        const posW = positionWorld
+        // flat world normal from screen derivatives; faces the camera, which is always above the board
+        const sN = cross(dFdx(posW), dFdy(posW)).normalize()
+        const sH = fract(sin(dot(floor(posW.xz.mul(0.35)), vec2(12.9898, 78.233))).mul(43758.5453))
+        const sSpot = float(0.0).toVar()
+        If(uSpot.z.greaterThan(0.0), () => {
+          const sD = posW.xz.sub(uSpot.xy)
+          const sA = atan(sD.y, sD.x)
+          // a ragged edge, not a circle
+          const sR = length(sD)
+            .add(sin(sA.mul(5.0).add(1.3)).mul(4.5))
+            .add(sin(sA.mul(11.0).add(4.0)).mul(2.0))
+            .add(sH.sub(0.5).mul(3.0))
+          sSpot.assign(float(1.0).sub(smoothstep(uSpot.z.mul(0.72), uSpot.z, sR)))
+        })
+        const sK = smoothstep(0.35, 0.78, sN.y)
+          .mul(smoothstep(0.1, 0.6, posW.y))
+          .mul(float(0.86).add(sH.mul(0.14)))
+          .mul(max(uSnow, sSpot))
+          .toVar()
+        if (st.gemK) sK.mulAssign(float(1.0).sub(st.gemK))
+        const sL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))
+        diffuseColor.rgb.assign(
+          mix(diffuseColor.rgb, vec3(0.76, 0.79, 0.83).mul(float(0.88).add(sL.mul(0.3))), sK)
+        )
+      })
+    },
   }
   m.needsUpdate = true
 }
@@ -72,39 +71,35 @@ export function snowifyScene(scene) {
   })
 }
 
-// falling snow: a box of flakes around the camera, scaled with the zoom and wrapped in the shader so the
-// flakes stay put in the world while the camera pans
+// falling snow: an instanced box of flakes around the camera, scaled with the zoom and wrapped in the shader
+// so the flakes stay put in the world while the camera pans (instanced Sprite + PointsNodeMaterial for WebGPU)
 function snowfall(n) {
   const pos = new Float32Array(n * 3)
   for (let i = 0; i < pos.length; i++) pos[i] = Math.random()
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { uOff: { value: new THREE.Vector3() }, uS: { value: 500 }, uT: { value: 0 }, uPx: { value: 1 }, uA: { value: 0 }, uB: { value: 1 } },
-    vertexShader: `
-uniform vec3 uOff; uniform float uS, uT, uPx, uA;
-varying float vA;
-void main() {
-  vec3 u = position;
-  u.y -= uT * (.05 + .03 * u.x);
-  u.x += sin(uT * .8 + u.z * 40.0) * .012;
-  vec3 p = (fract(u - uOff) - .5) * uS;
-  vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  gl_Position = projectionMatrix * mv;
-  gl_PointSize = clamp(uPx * uS * (.0009 + .0009 * fract(u.z * 91.0)) / -mv.z, 1.0, 6.0);
-  vA = uA * smoothstep(.04 * uS, .14 * uS, -mv.z);
-}`,
-    fragmentShader: `
-uniform float uB;
-varying float vA;
-void main() {
-  float d = length(gl_PointCoord - .5);
-  gl_FragColor = vec4(vec3(.95, .97, 1.0) * uB, vA * (1.0 - smoothstep(.25, .5, d)));
-}`,
-    transparent: true, depthWrite: false, fog: false,
+  const seedAttr = new THREE.InstancedBufferAttribute(pos, 3)
+  const aSeed = instancedBufferAttribute(seedAttr)
+  const uOff = uniform(new THREE.Vector3()), uS = uniform(500), uT = uniform(0), uPx = uniform(1), uA = uniform(0), uB = uniform(1)
+  const mat = new THREE.PointsNodeMaterial({
+    transparent: true, depthWrite: false, fog: false, sizeAttenuation: false,
   })
+  mat.positionNode = Fn(() => {
+    const u = aSeed.toVar()
+    u.y.subAssign(uT.mul(float(0.05).add(u.x.mul(0.03))))
+    u.x.addAssign(sin(uT.mul(0.8).add(u.z.mul(40.0))).mul(0.012))
+    return fract(u.sub(uOff)).sub(0.5).mul(uS)
+  })()
+  const negZ = max(float(1.0), positionView.z.negate())
+  mat.sizeNode = clamp(uPx.mul(uS).mul(float(0.0009).add(fract(aSeed.z.mul(91.0)).mul(0.0009))).div(negZ), 1.0, 6.0)
+  const vA = varying(uA.mul(smoothstep(uS.mul(0.04), uS.mul(0.14), positionView.z.negate())))
+  const d = length(uv().sub(0.5))
+  mat.colorNode = vec3(0.95, 0.97, 1.0).mul(uB)
+  mat.opacityNode = vA.mul(float(1.0).sub(smoothstep(0.25, 0.5, d)))
   mat.userData.noGem = mat.userData.noSnow = true
-  const pts = new THREE.Points(geo, mat)
+  mat.userData.uniforms = { uOff, uS, uT, uPx, uA, uB }
+  const pts = new THREE.Sprite(mat)
+  pts.count = n
+  pts.userData.maxCount = n
+  pts.userData.seedAttr = seedAttr
   pts.frustumCulled = false; pts.visible = false
   return pts
 }
@@ -118,7 +113,7 @@ function snackviken(scene, reduce) {
   const c = cv.getContext('2d'), gr = c.createRadialGradient(64, 64, 0, 64, 64, 64)
   gr.addColorStop(0, '#fff'); gr.addColorStop(.72, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)')
   c.fillStyle = gr; c.fillRect(0, 0, 128, 128)
-  const iceMat = new THREE.MeshStandardMaterial({ color: 0xc9dde6, roughness: .25, metalness: .05, transparent: true, alphaMap: new THREE.CanvasTexture(cv), depthWrite: false })
+  const iceMat = standardMat({ color: 0xc9dde6, roughness: .25, metalness: .05, transparent: true, alphaMap: new THREE.CanvasTexture(cv), depthWrite: false })
   iceMat.userData.noSnow = true
   const ice = new THREE.Mesh(new THREE.CircleGeometry(r * 1.05, 48).rotateX(-Math.PI / 2), iceMat)
   ice.position.y = .05; ice.renderOrder = 2; ice.receiveShadow = true
@@ -128,31 +123,25 @@ function snackviken(scene, reduce) {
     // (as thick a fall however big the bay)
     const n = Math.min(5000, Math.round(900 * (r / 46) ** 2)), p = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r * .9; p.set([Math.cos(a) * d, Math.random(), Math.sin(a) * d], i * 3) }
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.BufferAttribute(p, 3))
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uT: { value: 0 }, uPx: { value: 1 }, uB: { value: 1 } },
-      vertexShader: `
-uniform float uT, uPx;
-void main() {
-  vec3 p = position;
-  float y = fract(p.y - uT * (.035 + .02 * fract(p.x * 7.13)));
-  p.x += sin(uT * .9 + p.z) * 1.2;
-  p.y = 1.0 + y * 46.0;
-  vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  gl_Position = projectionMatrix * mv;
-  gl_PointSize = clamp(uPx * .5 / -mv.z, 1.0, 5.0);
-}`,
-      fragmentShader: `
-uniform float uB;
-void main() {
-  float d = length(gl_PointCoord - .5);
-  gl_FragColor = vec4(vec3(.96, .98, 1.0) * uB, .85 * (1.0 - smoothstep(.25, .5, d)));
-}`,
-      transparent: true, depthWrite: false, fog: false,
+    const seedAttr = new THREE.InstancedBufferAttribute(p, 3)
+    const aSeed = instancedBufferAttribute(seedAttr)
+    const uT = uniform(0), uPx = uniform(1), uB = uniform(1)
+    const mat = new THREE.PointsNodeMaterial({
+      transparent: true, depthWrite: false, fog: false, sizeAttenuation: false,
     })
+    mat.positionNode = Fn(() => {
+      const q = aSeed.toVar()
+      const y = fract(q.y.sub(uT.mul(float(0.035).add(fract(q.x.mul(7.13)).mul(0.02)))))
+      return vec3(q.x.add(sin(uT.mul(0.9).add(q.z)).mul(1.2)), float(1.0).add(y.mul(46.0)), q.z)
+    })()
+    mat.sizeNode = clamp(uPx.mul(0.5).div(max(float(1.0), positionView.z.negate())), 1.0, 5.0)
+    const d = length(uv().sub(0.5))
+    mat.colorNode = vec3(0.96, 0.98, 1.0).mul(uB)
+    mat.opacityNode = float(0.85).mul(float(1.0).sub(smoothstep(0.25, 0.5, d)))
     mat.userData.noGem = mat.userData.noSnow = true
-    flakes = new THREE.Points(geo, mat)
+    mat.userData.uniforms = { uT, uPx, uB }
+    flakes = new THREE.Sprite(mat)
+    flakes.count = n
     flakes.frustumCulled = false
     g.add(flakes)
   }
@@ -163,7 +152,7 @@ void main() {
     g.visible = !gone
     if (!flakes) return
     t += dt
-    const u = flakes.material.uniforms
+    const u = flakes.material.userData.uniforms
     u.uT.value = t; u.uPx.value = pxScale; u.uB.value = lerp(1, .45, night)
   }
 }
@@ -178,7 +167,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, spot: hasSpo
   const spot = hasSpot ? snackviken(scene, reduce) : () => {}
   const flakes = reduce ? null : snowfall(5000)
   if (flakes) {
-    flakes.geometry.setDrawRange(0, quality === 'high' ? 5000 : 1000)
+    flakes.count = quality === 'high' ? 5000 : 1000
     scene.add(flakes)
   }
   const centre = new THREE.Vector3(), lastCentre = new THREE.Vector3(), fwd = new THREE.Vector3()
@@ -188,7 +177,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, spot: hasSpo
     // now: skip the fade (when the map loads)
     set(v, now = false) { on = !!v; if (now) k = +on },
     get on() { return on },
-    setQuality(q) { if (flakes) flakes.geometry.setDrawRange(0, q === 'high' ? 5000 : 1000) },
+    setQuality(q) { if (flakes) flakes.count = q === 'high' ? 5000 : 1000 },
     // k eases towards on/off; returns it for the lighting
     // gone: Snäckviken has turned to paperclips (or the board has), and its winter with it
     update(dt, camera, dist, pxScale, night, gone = false) {
@@ -204,7 +193,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, spot: hasSpo
       if (flakes) {
         flakes.visible = k > .01
         if (flakes.visible) {
-          const u = flakes.material.uniforms, S = Math.max(80, Math.min(1600, dist * 1.1))
+          const u = flakes.material.userData.uniforms, S = Math.max(80, Math.min(1600, dist * 1.1))
           camera.getWorldDirection(fwd)
           centre.copy(camera.position).addScaledVector(fwd, S * .5)
           // the box follows the camera; the offset keeps the flakes still in the world

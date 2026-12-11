@@ -1,5 +1,5 @@
 // The freight train: a diesel locomotive and a tank wagon.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl } from '../../world/kit.js'
 import { lamps, vehicle } from './parts.js'
 import { addBeams } from './lights.js'

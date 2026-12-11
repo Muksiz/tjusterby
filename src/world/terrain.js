@@ -2,7 +2,12 @@
 // camera needs (a half-unit between points close by, eight far off — merged into 4x4 super-chunks where every child is
 // coarse), cut and filled to the roads (ground.js), with the import's ground picture on it; and the sea, one sheet at
 // y = 0.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import {
+  uniform, Fn, If, float, vec2, vec4, sin, dot, mod, floor, fract,
+  mix, smoothstep, distance, uv, texture, positionWorld,
+} from 'three/tsl'
+import { standardMat } from './material.js'
 import { chunkLod, CHUNK, TERRAIN_SUPER } from './lod.js'
 
 // reusable height-sample scratch buffer so chunk builds do not churn temporary TypedArrays
@@ -125,32 +130,39 @@ export function chunkGeometry(ci, cj, q, yAt, rect, tex) {
 
 // a little noise in the ground's colour close up, so a pixel of the picture (a unit) does not show as a flat square;
 // fades out smoothly with distance from the camera and is skipped altogether on low quality
-function detailed(mat, tex, uDetail, uCam) {
-  mat.customProgramCacheKey = () => 'terrain-detail'
-  mat.onBeforeCompile = sh => {
-    sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-    sh.uniforms.mapPx = { value: new THREE.Vector2(1 / tex.w, -1 / tex.h) }
-    sh.uniforms.uDetail = uDetail
-    sh.uniforms.uCam = uCam
-    sh.fragmentShader = 'varying vec3 vW;\nuniform vec2 mapPx;\nuniform float uDetail;\nuniform vec3 uCam;\nfloat hh(vec2 p){ p = mod(p, 289.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }\n' +
-      sh.fragmentShader.replace('#include <map_fragment>', `
-      // (the picture looked up a little off its place, by noise, so the edges between kinds wander instead of stepping;
-      // skipped on low quality and faded out far from the camera)
-      vec2 uvOff = vec2(0.0);
-      float shade = 1.0;
-      if (uDetail > 0.5) {
-        float dFade = 1.0 - smoothstep(220.0, 750.0, distance(vW.xz, uCam.xz));
-        if (dFade > 0.01) {
-          vec2 wob = vec2(vn(vW.xz * .9) - .5, vn(vW.xz * .9 + 17.3) - .5) * 1.1 + vec2(vn(vW.xz * 2.3) - .5, vn(vW.xz * 2.3 + 5.7) - .5) * .25;
-          uvOff = wob * mapPx * dFade;
-          float nz = vn(vW.xz * 1.7) * .5 + vn(vW.xz * .43) * .35 + vn(vW.xz * .09) * .45;
-          shade = mix(1.0, .86 + nz * .2, dFade);
-        }
-      }
-      vec4 sampledDiffuseColor = texture2D(map, vMapUv + uvOff);
-      diffuseColor *= sampledDiffuseColor;
-      diffuseColor.rgb *= shade;`)
-  }
+const terrainHash = Fn(([p]) => fract(sin(dot(mod(p, 289.0), vec2(127.1, 311.7))).mul(43758.5453)))
+const terrainNoise = Fn(([p]) => {
+  const i = floor(p), f = fract(p)
+  const u = f.mul(f).mul(float(3.0).sub(f.mul(2.0)))
+  return mix(
+    mix(terrainHash(i), terrainHash(i.add(vec2(1.0, 0.0))), u.x),
+    mix(terrainHash(i.add(vec2(0.0, 1.0))), terrainHash(i.add(vec2(1.0, 1.0))), u.x),
+    u.y
+  )
+})
+
+function detailed(mat, mapTex, tex, uDetail, uCam) {
+  const mapPx = uniform(new THREE.Vector2(1 / tex.w, -1 / tex.h))
+  mat.fx.terrain = { key: 'terrain-detail' }
+  mat.colorNode = Fn(() => {
+    const uvOff = vec2(0.0).toVar()
+    const shade = float(1.0).toVar()
+    If(uDetail.greaterThan(0.5), () => {
+      const dFade = float(1.0).sub(smoothstep(220.0, 750.0, distance(positionWorld.xz, uCam.xz)))
+      If(dFade.greaterThan(0.01), () => {
+        const p = positionWorld.xz
+        const wob = vec2(terrainNoise(p.mul(0.9)).sub(0.5), terrainNoise(p.mul(0.9).add(17.3)).sub(0.5)).mul(1.1)
+          .add(vec2(terrainNoise(p.mul(2.3)).sub(0.5), terrainNoise(p.mul(2.3).add(5.7)).sub(0.5)).mul(0.25))
+        uvOff.assign(wob.mul(mapPx).mul(dFade))
+        const nz = terrainNoise(p.mul(1.7)).mul(0.5)
+          .add(terrainNoise(p.mul(0.43)).mul(0.35))
+          .add(terrainNoise(p.mul(0.09)).mul(0.45))
+        shade.assign(mix(1.0, float(0.86).add(nz.mul(0.2)), dFade))
+      })
+    })
+    const sampled = texture(mapTex, uv().add(uvOff))
+    return vec4(sampled.rgb.mul(shade), sampled.a)
+  })()
   return mat
 }
 
@@ -163,9 +175,9 @@ export function createTerrain(scene, { rect, tex, yAt, low = false, worker = nul
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = isLow ? 1 : 8
   t.needsUpdate = true
-  const uDetail = { value: isLow ? 0 : 1 }
-  const uCam = { value: new THREE.Vector3() }
-  const mat = detailed(new THREE.MeshStandardMaterial({ map: t, roughness: .96, metalness: 0 }), tex, uDetail, uCam)
+  const uDetail = uniform(isLow ? 0 : 1)
+  const uCam = uniform(new THREE.Vector3())
+  const mat = detailed(standardMat({ map: t, roughness: .96, metalness: 0 }), t, tex, uDetail, uCam)
   const group = new THREE.Group()
   group.name = 'ground'
   scene.add(group)
@@ -265,7 +277,7 @@ export function createTerrain(scene, { rect, tex, yAt, low = false, worker = nul
 
   // the sea
   const water = new THREE.Mesh(new THREE.PlaneGeometry(rect.x1 - rect.x0, rect.z1 - rect.z0).rotateX(-Math.PI / 2).translate((rect.x0 + rect.x1) / 2, 0, (rect.z0 + rect.z1) / 2),
-    new THREE.MeshStandardMaterial({ color: 0x2c86a0, roughness: .12, metalness: .05, transparent: true, opacity: .8 }))
+    standardMat({ color: 0x2c86a0, roughness: .12, metalness: .05, transparent: true, opacity: .8 }))
   water.name = 'sea'
   water.receiveShadow = true
   scene.add(water)

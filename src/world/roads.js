@@ -2,7 +2,7 @@
 // game's own (src/world/roadgraph.js), drawn by the game's own road layer (roadmesh.js) on a land made for this map.
 // Drawn, each segment and node's meshes are merged by material into a few meshes per area of the board, as the board
 // has far more roads than the old one.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { streets } from './roadgraph.js'
 import { createRoadLayer } from './roadmesh.js'

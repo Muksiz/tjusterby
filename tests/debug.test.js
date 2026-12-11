@@ -50,6 +50,11 @@ describe('debug mode', () => {
     expect(debugLines({})).toEqual(['0 fps', 'Bilar: 0', '', 'Klicka på ett fordon eller en korsning (K-märket) för att följa den'])
   })
 
+  test('the readout shows the active renderer backend (WebGPU or WebGL 2) when provided', () => {
+    expect(debugLines({ fps: 89, backend: 'webgpu', cars: 12 })[0]).toBe('89 fps · WebGPU')
+    expect(debugLines({ fps: 60, backend: 'webgl2', cars: 12 })[0]).toBe('60 fps · WebGL 2')
+  })
+
   test('the vehicle followed: what it does and why, its goal and its roads', () => {
     expect(selLines({ name: 'Buss', state: 'moving', why: 'j:right', wt: 4.4, goal: 'Linje Pellinge, av kartan', roads: ['r0', 'r3'] }))
       .toEqual(['Buss', '  Högerregeln (4 s)', '  Mål: Linje Pellinge, av kartan', '  Väg: r0 → r3'])

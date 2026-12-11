@@ -1,5 +1,5 @@
 // The raggare's yank: body, roof and the rest, its paint jobs, lamps and flashers (drawn instanced on the cruise).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box } from '../../world/kit.js'
 import { paint, paint2, rest, front, rear, blink } from './yank.js'
 

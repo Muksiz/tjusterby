@@ -188,6 +188,15 @@
       <button class="sbtn plain" id="reload" type="button" hidden>Ladda om kartan nu</button>
     </fieldset>
     <fieldset>
+      <legend>Grafikmotor</legend>
+      <div class="segs two">
+        <label><input type="radio" name="renderer" value="webgpu"><span>WebGPU</span></label>
+        <label><input type="radio" name="renderer" value="webgl"><span>WebGL 2</span></label>
+      </div>
+      <p class="snote" id="gnote"></p>
+      <button class="sbtn plain" id="greload" type="button" hidden>Ladda om kartan nu</button>
+    </fieldset>
+    <fieldset>
       <legend>Kamera</legend>
       <div class="segs two">
         <label><input type="radio" name="autofollow" value="on"><span>Följ händelser</span></label>

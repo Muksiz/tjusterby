@@ -35,11 +35,12 @@ const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = restore(newGame(), load())
-const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
+const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', renderer: 'webgpu', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
+prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
 // day, night or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
 if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
 delete prefs.night
@@ -82,6 +83,8 @@ $('#showp').addEventListener('click', () => { const show = prefs.panel === false
 setPanel(prefs.panel !== false)
 // graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
 const quality = prefs.quality
+const urlWebGL = new URLSearchParams(location.search).has('webgl')
+const bootRenderer = urlWebGL ? 'webgl' : prefs.renderer
 const setVols = () => setVolume({ master: prefs.vol.master / 100, sfx: prefs.vol.sfx / 100, amb: prefs.vol.amb / 100, radio: prefs.vol.radio / 100 })
 setVols()
 
@@ -791,7 +794,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)), onPreview: showPreview })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)), onPreview: showPreview })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -805,7 +808,7 @@ async function boot() {
       location.reload()
       return
     }
-    renderLoad(loadState.fail('3D-kartan kunde inte startas (kräver WebGL). Spelet fungerar ändå i panelen.'))
+    renderLoad(loadState.fail('3D-kartan kunde inte startas (kräver WebGPU eller WebGL 2). Spelet fungerar ändå i panelen.'))
     return
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
@@ -1249,17 +1252,31 @@ function qualityNote() {
   $('#qnote').textContent = changed ? 'Upplösning, skuggor, träd, terräng, glas och effekter är redan ändrade. Ladda om kartan för att även byta kantutjämning.' : ''
   $('#reload').hidden = !changed
 }
+function rendererNote() {
+  const want = prefs.renderer
+  const changed = Boolean(world && want !== bootRenderer)
+  const fallback = Boolean(world && !changed && want === 'webgpu' && world.backend === 'webgl2')
+  $('#gnote').textContent = changed
+    ? `Ladda om kartan för att byta till ${want === 'webgl' ? 'WebGL 2' : 'WebGPU'}.`
+    : fallback
+      ? 'WebGPU saknas i webbläsaren — kör WebGL 2.'
+      : world?.backend
+        ? `Kör ${world.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'}.`
+        : ''
+  $('#greload').hidden = !changed
+}
 function showVol(input) { input.nextElementSibling.value = `${input.value} %` }
 $('#vset').addEventListener('click', () => {
   sheet.querySelector(`input[name=theme][value="${prefs.theme}"]`).checked = true
   sheet.querySelector(`input[name=quality][value="${prefs.quality}"]`).checked = true
+  sheet.querySelector(`input[name=renderer][value="${prefs.renderer}"]`).checked = true
   sheet.querySelector(`input[name=autofollow][value="${prefs.autoFollow ? 'on' : 'off'}"]`).checked = true
   sheet.querySelector(`input[name=dev][value="${DEV ? 'on' : 'off'}"]`).checked = true
   $('#debugset').hidden = !DEV
   sheet.querySelector(`input[name=debug][value="${prefs.debug ? 'on' : 'off'}"]`).checked = true
   sheet.querySelector(`input[name=stress][value="${stressOf(prefs)}"]`).checked = true
   for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
-  qualityNote(); disarm()
+  qualityNote(); rendererNote(); disarm()
   sheet.showModal()
   sheet.querySelector('input[name=theme]:checked').focus()
 })
@@ -1267,6 +1284,7 @@ sheet.addEventListener('change', e => {
   const { name, value } = e.target
   if (name === 'theme') setTheme(value)
   if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; applyQualityAttr(prefs.quality); world?.setQuality(prefs.quality); qualityNote() }
+  if (name === 'renderer') { prefs.renderer = value === 'webgl' ? 'webgl' : 'webgpu'; rendererNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
   if (name === 'debug') { prefs.debug = value === 'on'; setDebug() }
   if (name === 'stress') { prefs.debugStress = +value; setDebug() }
@@ -1289,6 +1307,17 @@ sheet.addEventListener('input', e => {
 // the effects slider plays the till, so the player hears how loud effects are
 sheet.addEventListener('change', e => { if (e.target.name === 'sfx' || e.target.name === 'master') sfx('buy') })
 $('#reload').addEventListener('click', () => { save(); location.reload() })
+$('#greload').addEventListener('click', () => {
+  save(); savePrefs()
+  if (urlWebGL && prefs.renderer === 'webgpu') {
+    const p = new URLSearchParams(location.search)
+    p.delete('webgl')
+    const q = p.toString().replace(/(^|&)dev=(?=&|$)/, '$1dev')
+    location.replace(location.pathname + (q ? `?${q}` : '') + location.hash)
+    return
+  }
+  location.reload()
+})
 sheet.addEventListener('close', disarm)
 // a click on the dimmed page outside the box closes it
 sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close() })

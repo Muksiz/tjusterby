@@ -36,10 +36,11 @@ describe('tree assets', () => {
     const r = rockGeo(); r.computeBoundingSphere()
     expect(r.boundingSphere.radius).toBeCloseTo(1)
     expect(ROCK.length).toBeGreaterThan(1)
-    const m = crownMat(), sh = { uniforms: {}, vertexShader: '#include <begin_vertex>' }
-    m.onBeforeCompile(sh)
-    expect(sh.uniforms.uTime).toBe(wind)
-    expect(sh.vertexShader).toContain('uTime')
+    const m = crownMat()
+    expect(m.isWorldStandardMaterial).toBe(true)
+    expect(m.fx.sway?.key).toBe('tree-inst-sway')
+    expect(typeof m.fx.sway?.post).toBe('function')
+    expect(wind.isUniformNode).toBe(true)
   })
 })
 

@@ -1,9 +1,10 @@
 // The world (issue #136): the real place at about 1:6, so the roads, houses, trees and cars on it stand about six times
 // as big as they would at true scale, built by scripts/worldmap.js into public/map/main/ (and Lovisa's board,
 // lovisa.js). createWorld's API is what main.js calls.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { createWorldRenderer } from './material.js'
 import { setBoard, smooth } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
@@ -103,13 +104,13 @@ export async function createWorld(container, hooks, opts = {}) {
   const ROAD_BOARD = board
   setRoadActions(opts.roads)
   setDetailLow(curQuality === 'low')
-  const renderer = new THREE.WebGLRenderer({ antialias: curQuality === 'high', powerPreference: 'high-performance' })
+  const forceWebGL = Boolean(opts.forceWebGL) || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('webgl'))
+  const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL })
   renderer.setPixelRatio(Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1))
   renderer.shadowMap.enabled = curQuality === 'high'
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
-  renderer.localClippingEnabled = true
   renderer.domElement.className = 'gl3d'
   renderer.domElement.tabIndex = 0
   renderer.domElement.setAttribute('aria-label', '3D-karta över Tjusterby, Borgå och Sköldvik, förenklad. Dra för att panorera, högerklicka och dra för att vrida, scrolla för att zooma.')
@@ -745,8 +746,9 @@ export async function createWorld(container, hooks, opts = {}) {
     scene, L, infra, vehicles, overlay, camera, controls, el, container,
     follow: { get: () => follow, start: o => startFollow(o), stop: () => { follow = null; hooks.onFollow?.(null) } },
     onMain: () => where === 'main',
-    meta: () => ({ board: where === 'lovisa' ? LOVISA_ROADS : ROAD_BOARD, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
+    meta: () => ({ board: where === 'lovisa' ? LOVISA_ROADS : ROAD_BOARD, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
     fps: () => api.fps,
+    backend,
     render: () => renderer.render(where === 'lovisa' ? lv.scene : scene, camera),
   })
   let down = null, mouse = null, hoverAcc = 0
@@ -838,7 +840,8 @@ export async function createWorld(container, hooks, opts = {}) {
     free = v.free
     camera.aspect = v.aspect
     camera.setViewOffset(...v.view)
-    pxScale = v.height * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360))
+    // PointsNodeMaterial multiplies sizeNode by screenDPR internally, so pxScale stays in logical CSS pixels
+    pxScale = v.height / (2 * Math.tan(camera.fov * Math.PI / 360))
     emit.setScale(pxScale); lv?.emit.setScale(pxScale)
   }
   function resize() {
@@ -1198,22 +1201,16 @@ export async function createWorld(container, hooks, opts = {}) {
     debugRoutes: () => where === 'lovisa' ? lv.infra.routes : infra.routes,
     debugRoads: () => where === 'lovisa' ? { L: lv.L, infra: lv.infra } : { L, infra },
     debugVehicles: () => vehicles,
+    backend,
     setQuality(q) {
       const low = q === 'low'
       curQuality = low ? 'low' : 'high'
       renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 2))
       resize()
-      const shadowOn = !low, shadowChanged = renderer.shadowMap.enabled !== shadowOn
+      const shadowOn = !low
       renderer.shadowMap.enabled = shadowOn
       sun.castShadow = shadowOn
       if (!shadowOn && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null }
-      if (shadowChanged) {
-        const seen = new Set()
-        for (const root of lv ? [scene, lv.scene] : [scene]) root.traverse(o => {
-          if (!o.material) return
-          for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (!seen.has(m)) { seen.add(m); m.needsUpdate = true }
-        })
-      }
       terrain.setQuality(low)
       forest.setQuality(low)
       roads.setQuality(low)

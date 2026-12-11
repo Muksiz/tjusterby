@@ -1,7 +1,7 @@
 // The map's trees and houses drawn (issue #136, #171): the game's own models (src/assets/nature/tree.js,
 // src/assets/buildings/house.js). Trees are merged into chunk meshes across 3 LOD tiers with pre-built 512x512
 // whole-map LOD 2 super-chunks so the entire map is forested with zero pan stalls; houses all at once.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { chunkTreeMat } from '../assets/nature/tree.js'
 import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/buildings/house.js'
 import { instanced } from './kit.js'
@@ -16,7 +16,7 @@ const _proj = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _box = new TH
 function makeFrustum(camera) {
   if (!camera?.projectionMatrix || !camera?.matrixWorldInverse) return null
   _proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-  _frustum.setFromProjectionMatrix(_proj)
+  _frustum.setFromProjectionMatrix(_proj, camera.coordinateSystem, camera.reversedDepth)
   return _frustum
 }
 

@@ -1,5 +1,5 @@
 // The power station.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, mesh } from '../../world/kit.js'
 
 // the nuclear power station on Hästholmen: two reactor buildings with domed containments, the turbine hall

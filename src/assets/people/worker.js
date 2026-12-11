@@ -2,7 +2,7 @@
 // a few poses. The model faces +z with its feet at the origin, WORKER_H tall to the hat's top: the size of the game's
 // other people (person.js HUMAN_H: 1.8 m at the cars' board scale), drawn at 1.8 and scaled by WORKER_SCALE.
 // workerParts gives its coloured parts (to merge many into one mesh: workers); worker gives one as a mesh.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, cyl, mesh, MAT } from '../../world/kit.js'
 import { skin, HUMAN_SCALE, HUMAN_H } from './person.js'
 

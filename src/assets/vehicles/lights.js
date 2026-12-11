@@ -1,6 +1,7 @@
 // Vehicle lights: the amber glow, the headlight beams on the road and the glare of the high beams
 // (addBeams, headlights), and the instanced cars' beam pairs (beamPair, beamNight).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { lerp } from '../../world/geo.js'
 import { MAT, part, merge, box } from '../../world/kit.js'
 import { beamAlpha, BEAM_W, TONE, PARK } from '../../world/beam.js'
@@ -95,7 +96,7 @@ function beamNight(m, night) { m.visible = night > .05; m.material.opacity = nig
 export { amberGlow, redGlow, noPick, beamMat, addBeams, beamsAt, lampMat, lampTone, beamPair, beamNight }
 
 // the indicators' and hazard lights' materials, off and on, and the glow round them when lit (the bus, the dump truck)
-const BLINK_OFF = new THREE.MeshStandardMaterial({ color: 0xa8701c, roughness: .4 }), BLINK_ON = new THREE.MeshStandardMaterial({ color: 0xffb030, emissive: 0xff9a10, emissiveIntensity: 3, roughness: .4 })
+const BLINK_OFF = standardMat({ color: 0xa8701c, roughness: .4 }), BLINK_ON = standardMat({ color: 0xffb030, emissive: 0xff9a10, emissiveIntensity: 3, roughness: .4 })
 BLINK_OFF.userData.noSnow = BLINK_ON.userData.noSnow = true
 let _blinkSprite = null
 export const blinkSprite = () => _blinkSprite ??= new THREE.SpriteMaterial({ map: amberGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
@@ -105,7 +106,7 @@ export { BLINK_OFF, BLINK_ON, MARK_ON }
 // blinking with that side's indicator. sideMarkers(g, rows) puts them on the model: rows [[parent, [[x, y], ...], z]],
 // a row on each side (±z) of the parent (the cab, or a trailer that swings on its own). g.userData.markers(side, t)
 // sets them each frame: side -1 left, 1 right, 2 both (hazards), 0 none blinking, null all off (parked)
-const MARK_ON = new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff7a10, emissiveIntensity: 1.4, roughness: .4 })
+const MARK_ON = standardMat({ color: 0xffa040, emissive: 0xff7a10, emissiveIntensity: 1.4, roughness: .4 })
 MARK_ON.userData.noSnow = true
 const markGeo = at => merge(at.map(([x, y]) => part(box(.2, .1, .05), 0xffffff, { x, y })))
 export function sideMarkers(g, rows) {

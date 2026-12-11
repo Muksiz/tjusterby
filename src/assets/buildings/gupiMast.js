@@ -1,5 +1,5 @@
 // Radio Gupi's mast on Teleberget.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { lerp } from '../../world/geo.js'
 import { part, merge, box, MAT, mesh } from '../../world/kit.js'
 

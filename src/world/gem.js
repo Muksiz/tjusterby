@@ -1,11 +1,18 @@
 // The bad ending: GEM-1 turns the model into paperclips.
 //
-// Every standard material on the board gets a small shader patch: inside the "front" (a few growing
+// Every standard material on the board gets a TSL shader patch: inside the "front" (a few growing
 // circles) the surface becomes a heap of steel paperclips, with a cold glow where the front is moving.
 // On top of that, real 3D paperclips pop up as the front passes, and at the very end a giant one rises
 // where the data centres stood.
-import * as THREE from 'three'
-import { BOARD, rng, clamp, smooth } from './geo.js'
+import * as THREE from 'three/webgpu'
+import {
+  uniform, uniformArray, Fn, If, Loop, select, float, vec2, vec3, vec4,
+  sin, cos, dot, fract, floor, abs, length, min, clamp, smoothstep, mix, fwidth,
+  positionLocal, positionWorld, normalWorldGeometry, modelWorldMatrix, modelWorldMatrixInverse,
+  diffuseColor, diffuseContribution, roughness, metalness,
+} from 'three/tsl'
+import { standardMat } from './material.js'
+import { BOARD, rng, clamp as clampNum, smooth } from './geo.js'
 import { DC_SPOTS, TJ, oldAt } from './land.js'
 
 // where the conversion spreads from: the data centres, Tjusterby, Borgå, Sköldvik (read when the world is built: the
@@ -28,110 +35,137 @@ const STAGE_VIEW = { 1: [320, 170, 420], 2: [620, 120, 440], 3: [280, 500, 520],
 let K = 1
 export const stageView = st => { const v = STAGE_VIEW[st]; return v && [...oldAt(v[0], v[1]), v[2] * K] }
 
-const uGem = { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, -1)) }
-const uGemOn = { value: 0 }
+const gemBlobs = [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, -1))
+const uGem = uniformArray(gemBlobs, 'vec3')
+const uGemOn = uniform(0)
 // uGemT: time, for the shaking; uGemShake: how hard the front shakes (1 while it spreads, calmer when it rests)
-const uGemT = { value: 0 }, uGemShake = { value: 0 }
+const uGemT = uniform(0), uGemShake = uniform(0)
 const wob = (x, z) => (Math.sin(x * .031) + Math.sin(z * .027 + 1.3) + Math.sin((x + z) * .019 + 2.1)) * 7
 // signed distance to the front, negative inside; the same sum as in the shader
 function front(x, z) {
   let d = 1e5
-  for (const v of uGem.value) if (v.z > 0) d = Math.min(d, Math.hypot(x - v.x, z - v.y) - v.z)
+  for (const v of gemBlobs) if (v.z > 0) d = Math.min(d, Math.hypot(x - v.x, z - v.y) - v.z)
   return d + wob(x, z)
 }
 // is this spot paperclips already?
 export const inGem = (x, z) => uGemOn.value > 0 && front(x, z) < 0
 
-const GLSL_FRONT = /* glsl */`
-uniform vec3 uGem[4];
-uniform float uGemOn;
-uniform float uGemT;
-uniform float uGemShake;
-float gemHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float gemFront(vec3 w) {
-  float d = 1e5;
-  for (int i = 0; i < 4; i++) if (uGem[i].z > 0.0) d = min(d, length(w.xz - uGem[i].xy) - uGem[i].z);
-  return d + (sin(w.x * .031) + sin(w.z * .027 + 1.3) + sin((w.x + w.z) * .019 + 2.1)) * 7.0;
-}
-`
-const GLSL_COMMON = GLSL_FRONT + /* glsl */`
-varying vec3 vGemW;
-varying vec3 vGemN;
-float gemSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+// ---------- TSL helpers ----------
+const gemHash = Fn(([p]) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)))
+
+const gemFront = Fn(([w]) => {
+  const d = float(1e5).toVar()
+  Loop(4, ({ i }) => {
+    const g = uGem.element(i)
+    If(g.z.greaterThan(0.0), () => {
+      d.assign(min(d, length(w.xz.sub(g.xy)).sub(g.z)))
+    })
+  })
+  return d.add(
+    sin(w.x.mul(0.031))
+      .add(sin(w.z.mul(0.027).add(1.3)))
+      .add(sin(w.x.add(w.z).mul(0.019).add(2.1)))
+      .mul(7.0)
+  )
+})
+
+const gemSeg = Fn(([p, a, b]) => {
+  const pa = p.sub(a), ba = b.sub(a)
+  return length(pa.sub(ba.mul(clamp(dot(pa, ba).div(dot(ba, ba)), 0.0, 1.0))))
+})
+
 // two nested loops of wire: a paperclip, seen from above, in a unit cell
-float gemClip(vec2 p) {
-  float d = abs(gemSeg(p, vec2(-.2, 0.0), vec2(.2, 0.0)) - .16);
-  return min(d, abs(gemSeg(p, vec2(-.12, .035), vec2(.17, .035)) - .095));
-}
-vec3 gemPattern(vec2 q) {
-  float px = length(fwidth(q));
-  vec3 col = vec3(.12, .14, .18);
-  for (int l = 0; l < 2; l++) {
-    vec2 o = vec2(float(l) * .5, float(l) * .37);
-    vec2 c = floor(q + o), f = fract(q + o) - .5;
-    float h = gemHash(c + o * 13.0), a = h * 6.2832, cs = cos(a), sn = sin(a);
-    vec2 p = mat2(cs, -sn, sn, cs) * (f + (vec2(gemHash(c + 3.1), gemHash(c + 7.7)) - .5) * .25);
-    float m = 1.0 - smoothstep(.032 - px, .032 + px, gemClip(p));
-    vec3 c2 = vec3(.7, .76, .83) * (.75 + .35 * gemHash(c + 9.0));
-    if (h > .95) c2 = h > .985 ? vec3(.85, .2, .2) : h > .97 ? vec3(.2, .45, .85) : vec3(.95, .78, .2);
-    col = mix(col, c2, m);
-  }
-  return mix(col, vec3(.4, .45, .53), smoothstep(.1, .35, px));
-}
-`
+const gemClip = Fn(([p]) => {
+  const d = abs(gemSeg(p, vec2(-0.2, 0.0), vec2(0.2, 0.0)).sub(0.16))
+  return min(d, abs(gemSeg(p, vec2(-0.12, 0.035), vec2(0.17, 0.035)).sub(0.095)))
+})
+
+const gemPattern = Fn(([q]) => {
+  const px = length(fwidth(q))
+  const col = vec3(0.12, 0.14, 0.18).toVar()
+  Loop(2, ({ i }) => {
+    const fl = float(i)
+    const o = vec2(fl.mul(0.5), fl.mul(0.37))
+    const c = floor(q.add(o))
+    const f = fract(q.add(o)).sub(0.5)
+    const h = gemHash(c.add(o.mul(13.0)))
+    const a = h.mul(6.2832), cs = cos(a), sn = sin(a)
+    const fp = f.add(vec2(gemHash(c.add(3.1)), gemHash(c.add(7.7))).sub(0.5).mul(0.25))
+    const p = vec2(cs.mul(fp.x).sub(sn.mul(fp.y)), sn.mul(fp.x).add(cs.mul(fp.y)))
+    const m = float(1.0).sub(smoothstep(float(0.032).sub(px), float(0.032).add(px), gemClip(p)))
+    const base = vec3(0.7, 0.76, 0.83).mul(float(0.75).add(gemHash(c.add(9.0)).mul(0.35)))
+    const c2 = select(
+      h.greaterThan(0.95),
+      select(h.greaterThan(0.985), vec3(0.85, 0.2, 0.2), select(h.greaterThan(0.97), vec3(0.2, 0.45, 0.85), vec3(0.95, 0.78, 0.2))),
+      base
+    )
+    col.assign(mix(col, c2, m))
+  })
+  return mix(col, vec3(0.4, 0.45, 0.53), smoothstep(0.1, 0.35, px))
+})
 
 // patch a standard material so that it turns to paperclips inside the front
 export function gemify(m) {
-  if (!m?.isMeshStandardMaterial || m.userData.gem || m.userData.noGem) return false
+  if (!m?.isWorldStandardMaterial || m.userData.gem || m.userData.noGem) return false
   m.userData.gem = true
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey()
-  m.customProgramCacheKey = () => key + '|gem1'
-  m.onBeforeCompile = (sh, r) => {
-    prev?.call(m, sh, r)
-    sh.uniforms.uGem = uGem
-    sh.uniforms.uGemOn = uGemOn
-    sh.uniforms.uGemT = uGemT
-    sh.uniforms.uGemShake = uGemShake
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + GLSL_FRONT + 'varying vec3 vGemW;\nvarying vec3 vGemN;')
-      .replace('#include <project_vertex>', `#include <project_vertex>
-{
-  vec4 gw = vec4(transformed, 1.0);
-  vec3 gn = objectNormal;
-#ifdef USE_INSTANCING
-  gw = instanceMatrix * gw;
-  gn = mat3(instanceMatrix) * gn;
-#endif
-  vGemW = (modelMatrix * gw).xyz;
-  vGemN = normalize(mat3(modelMatrix) * gn);
-  // the world shudders along the front, and what is behind it is crumpled
-  if (uGemOn > 0.5) {
-    float gd = gemFront(vGemW);
-    float edge = (1.0 - smoothstep(0.0, 16.0, abs(gd))) * uGemShake;
-    float crumple = 1.0 - smoothstep(-6.0, 0.0, gd);
-    vec3 w = vGemW;
-    vec3 d = vec3(sin(uGemT * 31.0 + w.x * 1.7 + w.z * .3), .5 + .5 * sin(uGemT * 43.0 + w.z * 1.3), cos(uGemT * 27.0 + w.z * 1.9 - w.x * .4)) * edge * 1.1;
-    d += (vec3(gemHash(floor(w.xz * .7)), gemHash(floor(w.zx * .7) + 3.0), gemHash(floor(w.xz * .7) + 7.0)) - .5) * crumple * .7;
-    mvPosition.xyz += mat3(viewMatrix) * d;
-    gl_Position = projectionMatrix * mvPosition;
-  }
-}`)
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n#define GEM_ON\n' + GLSL_COMMON)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-float gemK = 0.0, gemE = 0.0;
-if (uGemOn > 0.5) {
-  float gd = gemFront(vGemW);
-  gemK = 1.0 - smoothstep(-1.5, 1.5, gd);
-  gemE = 1.0 - smoothstep(0.0, 6.0, abs(gd));
-  vec3 an = abs(vGemN);
-  vec2 q = (an.y > .55 ? vGemW.xz : an.x > an.z ? vGemW.zy : vGemW.xy) * .42;
-  diffuseColor.rgb = mix(diffuseColor.rgb, gemPattern(q), gemK);
-  diffuseColor.a = mix(diffuseColor.a, 1.0, gemK);
-}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .3, gemK);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, .88, gemK);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(.45, .85, 1.0) * gemE * (1.4 + uGemShake * (1.2 + 1.2 * sin(uGemT * 23.0 + vGemW.x * .2) * sin(uGemT * 17.0 + vGemW.z * .23)));')
+  m.fx.gem = {
+    key: 'gem1',
+    vertex() {
+      // the world shudders along the front, and what is behind it is crumpled
+      If(uGemOn.greaterThan(0.5), () => {
+        const w = modelWorldMatrix.mul(vec4(positionLocal, 1.0)).xyz
+        const gd = gemFront(w)
+        const edge = float(1.0).sub(smoothstep(0.0, 16.0, abs(gd))).mul(uGemShake)
+        const crumple = float(1.0).sub(smoothstep(-6.0, 0.0, gd))
+        const d1 = vec3(
+          sin(uGemT.mul(31.0).add(w.x.mul(1.7)).add(w.z.mul(0.3))),
+          float(0.5).add(sin(uGemT.mul(43.0).add(w.z.mul(1.3))).mul(0.5)),
+          cos(uGemT.mul(27.0).add(w.z.mul(1.9)).sub(w.x.mul(0.4)))
+        ).mul(edge.mul(1.1))
+        const d2 = vec3(
+          gemHash(floor(w.xz.mul(0.7))),
+          gemHash(floor(w.zx.mul(0.7)).add(3.0)),
+          gemHash(floor(w.xz.mul(0.7)).add(7.0))
+        ).sub(0.5).mul(crumple.mul(0.7))
+        positionLocal.addAssign(modelWorldMatrixInverse.mul(vec4(d1.add(d2), 0.0)).xyz)
+      })
+    },
+    init(_builder, st) {
+      st.gemK = float(0.0).toVar()
+      st.gemE = float(0.0).toVar()
+      If(uGemOn.greaterThan(0.5), () => {
+        const gd = gemFront(positionWorld)
+        st.gemK.assign(float(1.0).sub(smoothstep(-1.5, 1.5, gd)))
+        st.gemE.assign(float(1.0).sub(smoothstep(0.0, 6.0, abs(gd))))
+      })
+    },
+    apply(_builder, st) {
+      If(uGemOn.greaterThan(0.5), () => {
+        const an = abs(normalWorldGeometry)
+        const q = select(
+          an.y.greaterThan(0.55),
+          positionWorld.xz,
+          select(an.x.greaterThan(an.z), positionWorld.zy, positionWorld.xy)
+        ).mul(0.42)
+        diffuseColor.rgb.assign(mix(diffuseColor.rgb, gemPattern(q), st.gemK))
+        diffuseColor.a.assign(mix(diffuseColor.a, 1.0, st.gemK))
+      })
+    },
+    variants(_builder, st) {
+      If(uGemOn.greaterThan(0.5), () => {
+        roughness.assign(mix(roughness, 0.3, st.gemK))
+        metalness.assign(mix(metalness, 0.88, st.gemK))
+        diffuseContribution.assign(diffuseColor.rgb.mul(metalness.oneMinus()))
+      })
+    },
+    emissive(_builder, st) {
+      const pulse = sin(uGemT.mul(23.0).add(positionWorld.x.mul(0.2)))
+        .mul(sin(uGemT.mul(17.0).add(positionWorld.z.mul(0.23))))
+        .mul(1.2)
+      return vec3(0.45, 0.85, 1.0)
+        .mul(st.gemE)
+        .mul(float(1.4).add(uGemShake.mul(float(1.2).add(pulse))))
+    },
   }
   m.needsUpdate = true
   return true
@@ -159,9 +193,9 @@ export function clipGeometry(wire = .12, tubular = 64, radial = 5) {
 // k: how many of the map's units to one of the old board's (a map is drawn bigger), for the front's reach
 export function buildGem(L, scene, emit, { low = false, k = 1 } = {}) {
   K = k
-  blobs().forEach(([x, z], i) => uGem.value[i].set(x, z, -1))
+  blobs().forEach(([x, z], i) => gemBlobs[i].set(x, z, -1))
   const RAD = st => RADII[st].map(v => v < 0 ? v : v * k)
-  const steel = new THREE.MeshStandardMaterial({ color: 0xe8eef4, metalness: .9, roughness: .24 })
+  const steel = standardMat({ color: 0xe8eef4, metalness: .9, roughness: .24 })
   steel.userData.noGem = true
 
   // loose paperclips and heaps, lying on the board; they appear as the front passes
@@ -219,7 +253,7 @@ export function buildGem(L, scene, emit, { low = false, k = 1 } = {}) {
   }
   // a random spot on the front, near a blob that is still growing if there is one
   const edgePoint = () => {
-    const live = uGem.value.map((v, i) => [v, i]).filter(([v]) => v.z > 0)
+    const live = gemBlobs.map((v, i) => [v, i]).filter(([v]) => v.z > 0)
     const growing = live.filter(([v, i]) => v.z < target[i] - .5)
     const pool = growing.length ? growing : live
     if (!pool.length) return null
@@ -254,7 +288,7 @@ export function buildGem(L, scene, emit, { low = false, k = 1 } = {}) {
       flyers.visible = st != null
       if (st == null) { fly.forEach(f => { f.on = false }); _o.scale.setScalar(0); _o.updateMatrix(); for (let i = 0; i < FLY; i++) flyers.setMatrixAt(i, _o.matrix); flyers.instanceMatrix.needsUpdate = true; uGemShake.value = 0 }
       const R = st == null ? [-1, -1, -1, -1] : RAD(st)
-      R.forEach((v, i) => { target[i] = v; if (instant || st == null || v < 0) uGem.value[i].z = v })
+      R.forEach((v, i) => { target[i] = v; if (instant || st == null || v < 0) gemBlobs[i].z = v })
       if (st == null || instant) {
         items.forEach((it, i) => { const on = st != null && front(it.x, it.z) < 0; it.t = on ? 9 : -1; setItem(i, on ? 1 : 0) })
         clips.instanceMatrix.needsUpdate = true
@@ -270,11 +304,11 @@ export function buildGem(L, scene, emit, { low = false, k = 1 } = {}) {
       if (stage == null) return
       // grow the front towards the stage's radii
       moving = false
-      uGem.value.forEach((v, i) => {
+      gemBlobs.forEach((v, i) => {
         const tgt = target[i]
         if (tgt < 0 || v.z >= tgt) return
         if (v.z < 0) v.z = 0
-        v.z = still ? tgt : Math.min(tgt, v.z + clamp((tgt - v.z) * .3, 22 * K, 120 * K) * dt)
+        v.z = still ? tgt : Math.min(tgt, v.z + clampNum((tgt - v.z) * .3, 22 * K, 120 * K) * dt)
         moving = true
       })
       // paperclips pop up just behind the front
@@ -329,7 +363,7 @@ export function buildGem(L, scene, emit, { low = false, k = 1 } = {}) {
       }
       if (monT >= 0 && monT < 1e9) {
         monT += dt
-        const k = clamp(monT / mon.userData.dur, 0, 1), e = 1 - (1 - k) ** 3
+        const k = clampNum(monT / mon.userData.dur, 0, 1), e = 1 - (1 - k) ** 3
         mon.position.y = monY - 3.8 * MON.s * (1 - e)
         mon.rotation.y = .5 + (1 - e) * 1.4
         if (!still && Math.random() < dt * 30 && k < 1) emit.puff(MON.x + (Math.random() - .5) * 40, Math.max(0, L.height(MON.x, MON.z)) + 2, MON.z + (Math.random() - .5) * 30, { color: 0xb8c4cc, size: 6, grow: 16, life: 2.4, rise: 3, drift: 4 })

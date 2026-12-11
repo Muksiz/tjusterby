@@ -1,5 +1,5 @@
 // Snigel's logo, a canvas texture.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 
 // the Snigel petrol station by the E18 (always there): a forecourt with a canopy over two pump islands, a shop at the
 // back and a tall price sign towards the motorway; beside it the apron where the tankers deliver (SNIGEL_TANK): the

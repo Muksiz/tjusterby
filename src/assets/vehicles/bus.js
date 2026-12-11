@@ -1,5 +1,5 @@
 // The bus, with its indicators and side markers: drawn in Tinkercad (bus10.js) in its own livery, always the same.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { MAT } from '../../world/kit.js'
 import { vehicle } from './parts.js'
 import { addBeams, BLINK_OFF, BLINK_ON, blinkSprite, markerSides, noPick } from './lights.js'

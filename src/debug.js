@@ -100,7 +100,8 @@ export const HELD = 10
 // vehicles are held up for right now (st.held: code -> how many), and the vehicle followed (sel: world.debugInfo)
 export function debugLines(st, sel = null) {
   if (!st) return []
-  const lines = [`${st.fps ?? 0} fps`, `Bilar: ${st.cars ?? 0}`]
+  const gpu = st.backend === 'webgpu' ? ' · WebGPU' : st.backend === 'webgl2' ? ' · WebGL 2' : ''
+  const lines = [`${st.fps ?? 0} fps${gpu}`, `Bilar: ${st.cars ?? 0}`]
   for (const [name, f] of Object.entries(st.fleets ?? {})) {
     if (!f?.n) continue
     lines.push(`${name}: ${f.n}${f.held ? ` (${f.held} står)` : ''}`)

@@ -7,7 +7,8 @@
 // hand as a child: L.hand, R.hand). gullFlock(n): n gulls as five instanced meshes, posed by flock.set(i, matrix, pose).
 // wingPose(t, ph): how a gull's wings stand at time t: flapping in bursts, gliding between them with the gull's bent
 // wings.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { part, merge } from '../../world/kit.js'
 
 const WHITE = 0xf5f5f2, GREY = 0xaab4bb, BLACK = 0x26282a, BILL = 0xf2c230, SPOT = 0xd0342a, LEG = 0xe8b49a
@@ -61,7 +62,7 @@ function build() {
   ])
   return {
     body, armL: arm, armR: mirrorZ(arm), handL: hand, handR: mirrorZ(hand),
-    mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, flatShading: false }),
+    mat: standardMat({ vertexColors: true, roughness: .75, flatShading: false }),
   }
 }
 export const GULL = () => (shared ??= build())

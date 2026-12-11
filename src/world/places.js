@@ -2,7 +2,7 @@
 // own models (src/assets/buildings/) for the cathedral, Kungsporten, and the full Sköldvik refinery ported from
 // world/towns.js (tanks in bunds, LPG spheres, process unit, pipe racks, stacks, light masts, control room, workers,
 // animated night flare, smoke, sparks and entrance sign). The place names are drawn by the old board's overlay.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { cathedral } from '../assets/buildings/cathedral.js'
 import { kungsportenStores } from '../assets/buildings/kungsporten.js'
 import { manor } from '../assets/buildings/manor.js'

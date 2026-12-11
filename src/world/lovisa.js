@@ -6,7 +6,8 @@
 // and Pernå's church stand where they really are. sync(G) shows what the player owns here (G.lovisa: the data centre
 // by the power station, the rubbish at Valkom), the crowd on the square as Lovisa's anger climbs, and the fire after
 // Albert's sabotage.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from './material.js'
 import { rng, clamp, smooth, sampleCurve, clipToBoard } from './geo.js'
 import { loadBoard, paintBoard, houseList, roadSurface, railOn } from './board.js'
 import { buildRoads } from './roads.js'
@@ -162,7 +163,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     if (L.sdf(x, z) < 2 || L.roadD(x, z) < 3 || railD(x, z) < 4) continue
     for (let k = 0; k < cr.int(1, 3); k++) boxes.push({ x, y: Math.max(L.height(x, z), .6) + k * 2.6, z, sx: 2.6, sy: 2.6, sz: 6.2, color: cr.pick([0xc8312a, 0x2f6fb3, 0xe4b45c, 0x3d7a4d, 0x9aa3a8, 0xd9573f]) })
   }
-  harbour.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .7, metalness: .2 }), boxes))
+  harbour.add(instanced(box(1, 1, 1), standardMat({ roughness: .7, metalness: .2 }), boxes))
   const boat = ship()
   boat.position.set(berth[0] + 4, .9, berth[1])
   boat.rotation.y = Math.PI / 2 + .1
@@ -200,7 +201,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     if (water(x, z) || L.sdf(x, z) < 2) continue
     crowd.push({ x, y: L.height(x, z) + 1.2, z, ry: cr2() * 6.283, sx: 1, sy: 2.4, sz: .7, ph: cr2() * 6.283, color: cr2.pick([0x2d4a63, 0x7a2a22, 0x3d5a3a, 0x4a4440, 0xc9a26b, 0x6a6e72, 0xd9573f]) })
   }
-  const people = instanced(box(1, 1, 1).translate(0, -.5, 0), new THREE.MeshStandardMaterial({ roughness: .8 }), crowd, { shadow: false })
+  const people = instanced(box(1, 1, 1).translate(0, -.5, 0), standardMat({ roughness: .8 }), crowd, { shadow: false })
   people.count = 0
   scene.add(people)
   const _o = new THREE.Object3D()

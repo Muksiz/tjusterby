@@ -1,6 +1,7 @@
 // What lies on the table beside the board, as if a game were in progress: two dice, play money and spare houses
 // at the front right.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from './material.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { BOARD, rng } from './geo.js'
 import { mesh, instanced } from './kit.js'
@@ -27,11 +28,11 @@ export function buildTabletop(L, scene, { table } = {}) {
   }
 
   // play money: a pile of each note, and a few loose ones fanned out
-  const edge = new THREE.MeshStandardMaterial({ color: 0xeee8d8, roughness: .9 })
+  const edge = standardMat({ color: 0xeee8d8, roughness: .9 })
   const noteGeo = new THREE.BoxGeometry(30, .22, 15)
   const r = rng(77)
   for (const [i, [v, ink, tint]] of [[20, '#1f4f8a', '#cddcef'], [50, '#a4531a', '#f3d9bf'], [100, '#1f6b3d', '#cfe8d4']].entries()) {
-    const face = new THREE.MeshStandardMaterial({ map: note(v, ink, tint), roughness: .85 })
+    const face = standardMat({ map: note(v, ink, tint), roughness: .85 })
     const n = 9 + Math.floor(r() * 6), cx = x1 - 190 + i * 36, cz = z1 + 40 + (i % 2) * 6, items = []
     for (let k = 0; k < n; k++) items.push({ x: cx + r.range(-.6, .6), y: table + .11 + k * .23, z: cz + r.range(-.6, .6), ry: r.range(-.07, .07) + (i - 1) * .12 })
     if (i === 2) for (let k = 0; k < 3; k++) items.push({ x: cx + 14 + k * 6, y: table + .11 + k * .23, z: cz + 14 + k * 3, ry: -.5 + k * .35 })

@@ -1,5 +1,7 @@
 // Small modelling kit: merge coloured primitives into one geometry, shared materials, sign textures.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { uniformArray, If, Loop, Discard, vec2, dot, abs, distance, positionWorld } from 'three/tsl'
+import { standardMat } from './material.js'
 import { PARK } from './beam.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -70,24 +72,24 @@ export function gable(w, d, h, over = 0) {
 export const wheel = (r, w) => new THREE.CylinderGeometry(r, r, w, 12).rotateX(Math.PI / 2)
 
 export const MAT = {
-  vc: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .05 }),
+  vc: standardMat({ vertexColors: true, roughness: .72, metalness: .05 }),
   // a car park's surface and its markings (lotMesh): the roads running into it are not drawn inside it (clipUnderLots),
   // so it needs only a road's offset (infra.js: -2). A bigger one would draw it over the wheels on it, far off
-  lot: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-  vcFlat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, flatShading: true }),
-  vcShiny: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .25 }),
-  glass: new THREE.MeshStandardMaterial({ color: 0x9fd3ea, roughness: .08, metalness: .6, emissive: 0xffd99a, emissiveIntensity: 0 }),
-  lamp: new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),
+  lot: standardMat({ vertexColors: true, roughness: .72, metalness: .05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+  vcFlat: standardMat({ vertexColors: true, roughness: .85, flatShading: true }),
+  vcShiny: standardMat({ vertexColors: true, roughness: .32, metalness: .25 }),
+  glass: standardMat({ color: 0x9fd3ea, roughness: .08, metalness: .6, emissive: 0xffd99a, emissiveIntensity: 0 }),
+  lamp: standardMat({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),
   // a modern vehicle's white headlamps (MAT.lamp, warm, is also an old car's: see beam.js TONE)
-  ledLamp: new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xeef4ff, emissiveIntensity: 0, roughness: .4 }),
+  ledLamp: standardMat({ color: 0xf4f8ff, emissive: 0xeef4ff, emissiveIntensity: 0, roughness: .4 }),
   // the two lamps dimmed to parking lights (see beam.js PARK)
-  lampPark: new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),
-  ledLampPark: new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xeef4ff, emissiveIntensity: 0, roughness: .4 }),
+  lampPark: standardMat({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),
+  ledLampPark: standardMat({ color: 0xf4f8ff, emissive: 0xeef4ff, emissiveIntensity: 0, roughness: .4 }),
   // daytime running lights: lit day and night, dimmer than the headlights at night
-  drl: new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffe6b0, emissiveIntensity: 0, roughness: .4 }),
+  drl: standardMat({ color: 0xfff6e0, emissive: 0xffe6b0, emissiveIntensity: 0, roughness: .4 }),
   // fog lights: yellow glass, lit dimly at night only
-  fog: new THREE.MeshStandardMaterial({ color: 0xe8c840, emissive: 0xffd040, emissiveIntensity: 0, roughness: .4 }),
-  red: new THREE.MeshStandardMaterial({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: .4 }),
+  fog: standardMat({ color: 0xe8c840, emissive: 0xffd040, emissiveIntensity: 0, roughness: .4 }),
+  red: standardMat({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: .4 }),
 }
 // emissive materials that follow the night: [material, day intensity, night intensity]
 export const NIGHT_MATS = [[MAT.glass, 0, .55], [MAT.lamp, .05, 2.2], [MAT.ledLamp, .05, 2.2], [MAT.lampPark, .05, 2.2 * PARK.glass], [MAT.ledLampPark, .05, 2.2 * PARK.glass], [MAT.red, .4, 2.4], [MAT.drl, .6, .8], [MAT.fog, 0, .7]]
@@ -102,11 +104,13 @@ export function mesh(geo, mat = MAT.vc, { shadow = true, receive = true } = {}) 
 // ground hides them where they reach under it. The top is registered as a lot: the roads and their markings that run
 // into it are not drawn inside it (clipUnderLots), so it needs no more offset than a road's to show over the ground
 const LOTS = [], MAX_LOTS = 16, MAX_RINGS = 16
-const lotU = { value: Array.from({ length: MAX_LOTS * 2 }, () => new THREE.Vector4()) }
+const lotArr = Array.from({ length: MAX_LOTS * 2 }, () => new THREE.Vector4())
+const lotU = uniformArray(lotArr, 'vec4')
 // and the roundabouts' rings (infra.js): [centre x, z, outer radius, the ring's height]; a road isn't drawn under one
-const ringU = { value: Array.from({ length: MAX_RINGS }, () => new THREE.Vector4(0, 0, 0, -1e9)) }
+const ringArr = Array.from({ length: MAX_RINGS }, () => new THREE.Vector4(0, 0, 0, -1e9))
+const ringU = uniformArray(ringArr, 'vec4')
 let rings = 0
-export function clipRing(x, z, r, y) { if (rings < MAX_RINGS) ringU.value[rings++].set(x, z, r, y) }
+export function clipRing(x, z, r, y) { if (rings < MAX_RINGS) ringArr[rings++].set(x, z, r, y) }
 // how many lots and rings are registered, and how many the shader has room for (debug mode, the tests)
 export const clipCounts = () => ({ lots: LOTS.length, rings, maxLots: MAX_LOTS, maxRings: MAX_RINGS })
 const SIDES = new WeakMap()
@@ -142,7 +146,7 @@ export function lotMesh(geo, mat = MAT.lot, opts) {
 const _lv = new THREE.Vector3(), _lx = new THREE.Vector3(), _lw = new THREE.Vector3()
 export function updateLotClips() {
   LOTS.forEach((m, i) => {
-    const A = lotU.value[i * 2], B = lotU.value[i * 2 + 1]
+    const A = lotArr[i * 2], B = lotArr[i * 2 + 1]
     let on = true
     for (let o = m; o; o = o.parent) if (!o.visible) { on = false; break }
     if (!on || !m.parent) { B.w = 0; return }
@@ -158,30 +162,27 @@ export function updateLotClips() {
 // a road's or a marking's material: not drawn inside a car park or a roundabout's ring (from a little over its top up,
 // a bridge, it is). A ring's own materials are marked userData.noLotClip
 export function clipUnderLots(m) {
-  if (!m?.isMaterial || m.userData.lotClip || m.userData.noLotClip) return
+  if (!m?.isWorldStandardMaterial || m.userData.lotClip || m.userData.noLotClip) return
   m.userData.lotClip = true
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey()
-  m.customProgramCacheKey = () => key + '|lots'
-  m.onBeforeCompile = (sh, r) => {
-    prev?.call(m, sh, r)
-    sh.uniforms.uLots = lotU
-    sh.uniforms.uRings = ringU
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLotW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvLotW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vLotW;\nuniform vec4 uLots[${MAX_LOTS * 2}];\nuniform vec4 uRings[${MAX_RINGS}];`)
-      .replace('void main() {', `void main() {
-  for (int i = 0; i < ${MAX_LOTS}; i++) {
-    vec4 a = uLots[i * 2], b = uLots[i * 2 + 1];
-    if (b.w < .5 || vLotW.y > b.z + .6) continue;
-    vec2 d = vLotW.xz - a.xy;
-    if (abs(dot(d, a.zw)) < b.x && abs(dot(d, vec2(-a.w, a.z))) < b.y) discard;
-  }
-  for (int i = 0; i < ${MAX_RINGS}; i++) {
-    vec4 c = uRings[i];
-    if (vLotW.y < c.w + .6 && distance(vLotW.xz, c.xy) < c.z - .05) discard;
-  }`)
+  m.fx.lots = {
+    key: 'lots',
+    discard() {
+      Loop(MAX_LOTS, ({ i }) => {
+        const a = lotU.element(i.mul(2)), b = lotU.element(i.mul(2).add(1))
+        If(b.w.greaterThanEqual(0.5).and(positionWorld.y.lessThanEqual(b.z.add(0.6))), () => {
+          const d = positionWorld.xz.sub(a.xy)
+          If(abs(dot(d, a.zw)).lessThan(b.x).and(abs(dot(d, vec2(a.w.negate(), a.z))).lessThan(b.y)), () => {
+            Discard()
+          })
+        })
+      })
+      Loop(MAX_RINGS, ({ i }) => {
+        const c = ringU.element(i)
+        If(positionWorld.y.lessThan(c.w.add(0.6)).and(distance(positionWorld.xz, c.xy).lessThan(c.z.sub(0.05))), () => {
+          Discard()
+        })
+      })
+    },
   }
   m.needsUpdate = true
 }
@@ -204,7 +205,7 @@ export function signTexture(text, { w = 256, h = 64, bg = '#fff', fg = '#16221d'
 export const twoSided = (w, h) => mergeGeometries([new THREE.PlaneGeometry(w, h), new THREE.PlaneGeometry(w, h).rotateY(Math.PI)])
 export function signMesh(text, w, h, opts = {}) {
   const tex = signTexture(text, opts)
-  const m = new THREE.Mesh(opts.double ? twoSided(w, h) : new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: .6 }))
+  const m = new THREE.Mesh(opts.double ? twoSided(w, h) : new THREE.PlaneGeometry(w, h), standardMat({ map: tex, roughness: .6 }))
   m.castShadow = !!opts.shadow
   return m
 }

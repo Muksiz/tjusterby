@@ -1,5 +1,5 @@
 // The tower crane.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, mesh } from '../../world/kit.js'
 
 function crane() {

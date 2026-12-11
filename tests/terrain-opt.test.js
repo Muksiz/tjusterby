@@ -329,9 +329,11 @@ describe('sky live quality support', () => {
       const at = new THREE.Vector3(), eye = new THREE.Vector3()
 
       const sky = buildSky(scene, renderer, { hemi, sun, bg, quality: 'high' })
-      expect(sky.stars.geometry.attributes.position.count).toBe(1600)
-      expect(sky.stars.geometry.drawRange.count).toBe(1600)
-      expect(sky.stars.material.size).toBeCloseTo(6.4, 5)
+      expect(sky.stars.isSprite).toBe(true)
+      expect(sky.stars.material.isPointsNodeMaterial).toBe(true)
+      expect(sky.stars.userData.posAttr.count).toBe(1600)
+      expect(sky.stars.count).toBe(1600)
+      expect(sky.stars.material.size).toBeCloseTo(3.2, 5)
 
       sky.apply(DAY_T, { at, eye })
       const highEnv = scene.environmentIntensity
@@ -341,7 +343,7 @@ describe('sky live quality support', () => {
       // Switch to Low quality live
       pr = 1
       sky.setQuality('low')
-      expect(sky.stars.geometry.drawRange.count).toBe(400)
+      expect(sky.stars.count).toBe(400)
       expect(sky.stars.material.size).toBeCloseTo(3.2, 5)
 
       sky.apply(DAY_T, { at, eye })
@@ -351,8 +353,8 @@ describe('sky live quality support', () => {
       // Switch back to High quality live
       pr = 2
       sky.setQuality('high')
-      expect(sky.stars.geometry.drawRange.count).toBe(1600)
-      expect(sky.stars.material.size).toBeCloseTo(6.4, 5)
+      expect(sky.stars.count).toBe(1600)
+      expect(sky.stars.material.size).toBeCloseTo(3.2, 5)
       sky.apply(NIGHT_T, { at, eye })
       expect(scene.environmentIntensity).toBeGreaterThan(.1)
     } finally {

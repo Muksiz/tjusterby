@@ -1,44 +1,47 @@
-// Soft billboard particles for smoke, steam, dust and sparkles: one draw call for all of them.
-import * as THREE from 'three'
+// Soft billboard particles for smoke, steam, dust and sparkles: one instanced draw call for all of them.
+import * as THREE from 'three/webgpu'
+import {
+  uniform, instancedBufferAttribute, select, float, dot, max,
+  uv, positionView, varying,
+} from 'three/tsl'
 
 // the wind the particles drift on ([x, z] per second; the flare's flame leans with it, towns.js)
 export const WIND = [1.2, -.4]
 
-export function buildParticles(scene, max = 1400) {
-  const pos = new Float32Array(max * 3), col = new Float32Array(max * 3), size = new Float32Array(max), alpha = new Float32Array(max)
-  const vel = new Float32Array(max * 3), age = new Float32Array(max).fill(1e9), life = new Float32Array(max).fill(1), s0 = new Float32Array(max), grow = new Float32Array(max), a0 = new Float32Array(max), glow = new Uint8Array(max)
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage))
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage))
-  geo.setAttribute('size', new THREE.BufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage))
-  geo.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1).setUsage(THREE.DynamicDrawUsage))
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { uScale: { value: 600 }, uLight: { value: new THREE.Color(1, 1, 1) } },
-    vertexShader: `
-      attribute float size; attribute float alpha; attribute vec3 color;
-      varying float vA; varying vec3 vC;
-      uniform float uScale;
-      void main() {
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * mv;
-        gl_PointSize = size * uScale / max(1.0, -mv.z);
-        vA = alpha; vC = color;
-      }`,
-    fragmentShader: `
-      varying float vA; varying vec3 vC;
-      uniform vec3 uLight;
-      void main() {
-        vec2 d = gl_PointCoord - .5;
-        float r = dot(d, d) * 4.0;
-        if (r > 1.0) discard;
-        float a = vA * (1.0 - r) * (1.0 - r);
-        vec3 c = vC.r > 1.5 ? vC - 1.0 : vC * uLight;
-        gl_FragColor = vec4(c, a);
-        #include <colorspace_fragment>
-      }`,
-    transparent: true, depthWrite: false,
+export function buildParticles(scene, maxCount = 1400) {
+  const pos = new Float32Array(maxCount * 3), col = new Float32Array(maxCount * 3), size = new Float32Array(maxCount), alpha = new Float32Array(maxCount)
+  const vel = new Float32Array(maxCount * 3), age = new Float32Array(maxCount).fill(1e9), life = new Float32Array(maxCount).fill(1), s0 = new Float32Array(maxCount), grow = new Float32Array(maxCount), a0 = new Float32Array(maxCount), glow = new Uint8Array(maxCount)
+  const posAttr = new THREE.InstancedBufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)
+  const colAttr = new THREE.InstancedBufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage)
+  const sizeAttr = new THREE.InstancedBufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage)
+  const alphaAttr = new THREE.InstancedBufferAttribute(alpha, 1).setUsage(THREE.DynamicDrawUsage)
+
+  const uScale = uniform(600), uLight = uniform(new THREE.Color(1, 1, 1))
+  const aPos = instancedBufferAttribute(posAttr)
+  const aCol = instancedBufferAttribute(colAttr)
+  const aSize = instancedBufferAttribute(sizeAttr)
+  const aAlpha = instancedBufferAttribute(alphaAttr)
+
+  const mat = new THREE.PointsNodeMaterial({
+    transparent: true, depthWrite: false, sizeAttenuation: false,
   })
-  const points = new THREE.Points(geo, mat)
+  mat.positionNode = aPos
+  mat.sizeNode = aSize.mul(uScale).div(max(float(1.0), positionView.z.negate()))
+  const vCol = varying(aCol)
+  const vAlpha = varying(aAlpha)
+  const d = uv().sub(0.5)
+  const r = dot(d, d).mul(4.0)
+  mat.colorNode = select(vCol.r.greaterThan(1.5), vCol.sub(1.0), vCol.mul(uLight))
+  mat.opacityNode = (() => {
+    const oneMinusR = float(1.0).sub(r)
+    return vAlpha.mul(oneMinusR).mul(oneMinusR)
+  })()
+  mat.maskNode = r.lessThanEqual(1.0)
+  mat.userData.noSnow = mat.userData.noGem = true
+
+  const points = new THREE.Sprite(mat)
+  points.count = maxCount
+  points.userData.attributes = { position: posAttr, color: colAttr, size: sizeAttr, alpha: alphaAttr }
   points.frustumCulled = false
   points.renderOrder = 3
   scene.add(points)
@@ -46,7 +49,7 @@ export function buildParticles(scene, max = 1400) {
   let next = 0, spawned = false, rateScale = 1
   const c = new THREE.Color()
   function spawn(x, y, z, { size: sz = 3, grow: gr = 6, life: lf = 3, color = 0xffffff, rise = 3, drift = 1, spread = .6, alpha: al = .75, vx = 0, vy = 0, vz = 0, bright = false } = {}) {
-    const i = next; next = (next + 1) % max
+    const i = next; next = (next + 1) % maxCount
     pos[i * 3] = x + (Math.random() - .5) * spread; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z + (Math.random() - .5) * spread
     vel[i * 3] = vx + (Math.random() - .5) * drift; vel[i * 3 + 1] = vy + rise * (.7 + Math.random() * .6); vel[i * 3 + 2] = vz + (Math.random() - .5) * drift
     c.set(color)
@@ -67,8 +70,8 @@ export function buildParticles(scene, max = 1400) {
         spawn(x, y, z, { ...opts, vx: Math.cos(a) * sp * Math.random(), vz: Math.sin(a) * sp * Math.random(), spread: opts.spread ?? 3 })
       }
     },
-    setScale(v) { mat.uniforms.uScale.value = v },
-    setLight(color) { mat.uniforms.uLight.value.copy(color) },
+    setScale(v) { uScale.value = v },
+    setLight(color) { uLight.value.copy(color) },
     setQuality(q) { rateScale = q === 'low' ? .45 : 1 },
     update(dt, still) {
       if (!still) for (const e of emitters) {
@@ -79,7 +82,7 @@ export function buildParticles(scene, max = 1400) {
       const colorDirty = spawned
       spawned = false
       let dirty = colorDirty
-      for (let i = 0; i < max; i++) {
+      for (let i = 0; i < maxCount; i++) {
         if (age[i] > life[i]) { if (alpha[i]) { alpha[i] = 0; dirty = true } continue }
         dirty = true
         age[i] += dt
@@ -91,8 +94,8 @@ export function buildParticles(scene, max = 1400) {
         alpha[i] = a0[i] * Math.min(1, t * 6) * (1 - t) * (glow[i] ? 1 : 1)
       }
       if (dirty) {
-        geo.attributes.position.needsUpdate = geo.attributes.size.needsUpdate = geo.attributes.alpha.needsUpdate = true
-        if (colorDirty) geo.attributes.color.needsUpdate = true
+        posAttr.needsUpdate = sizeAttr.needsUpdate = alphaAttr.needsUpdate = true
+        if (colorDirty) colAttr.needsUpdate = true
       }
     },
     wind(x, z) { windX = x; windZ = z },

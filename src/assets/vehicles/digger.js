@@ -1,5 +1,5 @@
 // The excavator the low-loader carries.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, MAT, mesh } from '../../world/kit.js'
 import { GLASS } from './parts.js'
 

@@ -1,6 +1,6 @@
 // Merged tree-chunk geometry and 3-tier LOD rules for the map (issue #171).
 // No DOM dependency: pure math + Three.js BufferGeometry packing so tests and benchmarks run headlessly.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { CHUNK } from './lod.js'
 import { crownGeos, lod1CrownGeos, lod2CrownGeos, trunkGeo, LEAVES, BARK, TRUNK_H, TRUNK_R } from '../assets/nature/tree.js'
 

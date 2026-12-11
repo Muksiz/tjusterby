@@ -1,6 +1,6 @@
 // Shared vehicle parts: the colours of tyres, glass and chrome, a pair of wheels, a pair of lamps, and a
 // vehicle group from a body and its lamps (forward = +x, ground at y = 0).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, wheel, MAT, mesh } from '../../world/kit.js'
 
 const BLACK = 0x1d1f21, GLASS = 0x2d4656, CHROME = 0xc9cdd0

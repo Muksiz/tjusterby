@@ -1,6 +1,8 @@
 // The vehicles' route builder (routeKit) and the dump trucks' dirt roads (dirtWorks), on the map's streets; Östbanan
 // (double track, built progressively), its bridges, catenary and signs (buildRail, buildTrack).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { uniform, uniformArray, If, Loop, Discard, vec2, dot, abs, positionWorld } from 'three/tsl'
+import { standardMat } from './material.js'
 import { rng, sampleCurve, clipToBoard, slicePolyline, Path, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, MAT, mesh, instanced } from './kit.js'
 import { samplesOf, extrude, runsOf, clear, bridges } from './roadmesh.js'
@@ -226,8 +228,8 @@ export function routeKit(L, out) {
 export function dirtWorks(L, group, HAULS, TIPS) {
   // their haul tracks off the road ('field' pieces): a dirt road laid on the ground from where it leaves the road to the
   // site, with two ruts (shown from when its project is bought: haulRoads)
-  const dirtMat = new THREE.MeshStandardMaterial({ color: 0x8b7553, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-  const rutMat = new THREE.MeshStandardMaterial({ color: 0x6c5a3f, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
+  const dirtMat = standardMat({ color: 0x8b7553, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  const rutMat = standardMat({ color: 0x6c5a3f, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
   // (the ground's highest round (x, z): the terrain's triangles lie over the heights between its vertices, so a thing laid
   // on the ground at a point's own height dips under it nearby)
   const gndMax = (x, z, d = .8) => Math.max(...[[0, 0], [d, 0], [-d, 0], [0, d], [0, -d], [d * .7, d * .7], [-d * .7, -d * .7], [d * .7, -d * .7], [-d * .7, d * .7]].map(([u, v]) => Math.max(L.height(x + u, z + v), L.groundY ? L.groundY(x + u, z + v) : -Infinity)))
@@ -274,8 +276,8 @@ export function dirtWorks(L, group, HAULS, TIPS) {
   }))
   // the tip sites (TIPS): a dirt spur to a turning patch, and the pile beyond it, brown earth, or grey gravel while a
   // väglag's order is being driven (tips)
-  const earthMat = new THREE.MeshStandardMaterial({ color: 0x7a6448, roughness: 1, flatShading: true })
-  const gravelMat = new THREE.MeshStandardMaterial({ color: 0x9a9894, roughness: 1, flatShading: true })
+  const earthMat = standardMat({ color: 0x7a6448, roughness: 1, flatShading: true })
+  const gravelMat = standardMat({ color: 0x9a9894, roughness: 1, flatShading: true })
   const piles = Object.values(TIPS).map(([a, b]) => {
     const g = dirtRoad(a, tipEnd([a, b])), d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
     g.visible = true
@@ -328,10 +330,10 @@ export function buildRail(L, scene) {
   const group = new THREE.Group()
   group.visible = false
   const parts = []
-  const ballast = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-4.3, 0], [4.3, 0], [5.6, -.6]], 8), clear(new THREE.MeshStandardMaterial({ map: ballastTexture(), roughness: 1 })))
+  const ballast = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-4.3, 0], [4.3, 0], [5.6, -.6]], 8), clear(standardMat({ map: ballastTexture(), roughness: 1 })))
   ballast.receiveShadow = true
   parts.push(ballast)
-  const steel = clear(new THREE.MeshStandardMaterial({ color: 0x8a8f93, metalness: .8, roughness: .3 }))
+  const steel = clear(standardMat({ color: 0x8a8f93, metalness: .8, roughness: .3 }))
   for (const t of [-2.4, 2.4]) for (const o of [-.8, .8]) {
     const m = new THREE.Mesh(extrude(S, [[t + o - .13, .2], [t + o - .13, .5], [t + o + .13, .5], [t + o + .13, .2]]), steel)
     parts.push(m)
@@ -340,7 +342,7 @@ export function buildRail(L, scene) {
   // BW out from the middle (wider on an embankment: the map's, L.map.railBankW)
   const ground = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o), BW = L.map.railBankW ?? 8.5
   const shoulder = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-BW, 0], [BW, 0], [5.6, -.6]], 8,
-    (p, o) => Math.abs(o) < 6 ? 0 : p.y - L.height(p.x, p.z) > 1.7 ? -.6 : Math.min(-.6, ground(p, o) - .25 - p.y)), clear(new THREE.MeshStandardMaterial({ color: 0x93ad62, roughness: 1 })))
+    (p, o) => Math.abs(o) < 6 ? 0 : p.y - L.height(p.x, p.z) > 1.7 ? -.6 : Math.min(-.6, ground(p, o) - .25 - p.y)), clear(standardMat({ color: 0x93ad62, roughness: 1 })))
   shoulder.receiveShadow = true
   // none beside a viaduct's deck, nor down in a cutting or the tunnel: there it is folded away to nothing
   {
@@ -362,7 +364,7 @@ export function buildRail(L, scene) {
     const p = S[k]
     sl.push({ x: p.x + p.rx * t, y: p.y + .02, z: p.z + p.rz * t, ry: -Math.atan2(p.rz, p.rx), sx: 2.6, sy: .22, sz: .55 })
   }
-  const sleepers = instanced(box(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0x5b4a3c, roughness: 1 })), sl, { shadow: false })
+  const sleepers = instanced(box(1, 1, 1), clear(standardMat({ color: 0x5b4a3c, roughness: 1 })), sl, { shadow: false })
   group.add(sleepers)
   // catenary masts with cantilevers over both tracks
   const mastGeo = merge([
@@ -434,12 +436,12 @@ export function buildRail(L, scene) {
       })
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
-      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xaaa69d, roughness: .85, side: THREE.DoubleSide }))
+      const m = new THREE.Mesh(g, standardMat({ color: 0xaaa69d, roughness: .85, side: THREE.DoubleSide }))
       m.castShadow = m.receiveShadow = true
       group.add(m)
     }
     // the floor between the walls, under the ballast
-    const floor = new THREE.Mesh(extrude(R, [[-CW - .05, -.62], [CW + .05, -.62]]), new THREE.MeshStandardMaterial({ color: 0x8f877a, roughness: 1, side: THREE.DoubleSide }))
+    const floor = new THREE.Mesh(extrude(R, [[-CW - .05, -.62], [CW + .05, -.62]]), standardMat({ color: 0x8f877a, roughness: 1, side: THREE.DoubleSide }))
     floor.receiveShadow = true
     group.add(floor)
   }
@@ -467,24 +469,21 @@ export function buildRail(L, scene) {
         rects.push(new THREE.Vector4((A.x + B.x) / 2, (A.z + B.z) / 2, (B.x - A.x) / l, (B.z - A.z) / l), new THREE.Vector4(l / 2, CW + .05, 0, 0))
       }
     }
-    const N = rects.length / 2, uCut = { value: 0 }
-    const m = terrain.material, prev = m.onBeforeCompile, key = m.customProgramCacheKey()
-    m.customProgramCacheKey = () => key + '|cut' + N
-    m.onBeforeCompile = (sh, r) => {
-      prev?.call(m, sh, r)
-      sh.uniforms.uCut = uCut
-      sh.uniforms.uCutR = { value: rects }
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vCutW;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vCutW;\nuniform float uCut;\nuniform vec4 uCutR[${N * 2}];`)
-        .replace('void main() {', `void main() {
-  if (uCut > .5) for (int i = 0; i < ${N}; i++) {
-    vec4 a = uCutR[i * 2], b = uCutR[i * 2 + 1];
-    vec2 d = vCutW.xz - a.xy;
-    if (abs(dot(d, a.zw)) < b.x && abs(dot(d, vec2(-a.w, a.z))) < b.y) discard;
-  }`)
+    const N = rects.length / 2, uCut = uniform(0), uCutR = uniformArray(rects, 'vec4')
+    const m = terrain.material
+    m.fx.cut = {
+      key: 'cut' + N,
+      discard() {
+        If(uCut.greaterThan(0.5), () => {
+          Loop(N, ({ i }) => {
+            const a = uCutR.element(i.mul(2)), b = uCutR.element(i.mul(2).add(1))
+            const d = positionWorld.xz.sub(a.xy)
+            If(abs(dot(d, a.zw)).lessThan(b.x).and(abs(dot(d, vec2(a.w.negate(), a.z))).lessThan(b.y)), () => {
+              Discard()
+            })
+          })
+        })
+      },
     }
     m.needsUpdate = true
     // the cuttings go down below the sea's level: a mask over them, drawn after everything solid and before the water
@@ -536,14 +535,14 @@ export function buildRail(L, scene) {
 export function buildTrack(L, scene, line) {
   const S = samplesOf(line, L.railY)
   const group = new THREE.Group()
-  const ballast = new THREE.Mesh(extrude(S, [[-3.2, -.6], [-2.2, 0], [2.2, 0], [3.2, -.6]], 8), clear(new THREE.MeshStandardMaterial({ map: ballastTexture(), roughness: 1, color: 0xb8ac98 })))
+  const ballast = new THREE.Mesh(extrude(S, [[-3.2, -.6], [-2.2, 0], [2.2, 0], [3.2, -.6]], 8), clear(standardMat({ map: ballastTexture(), roughness: 1, color: 0xb8ac98 })))
   ballast.receiveShadow = true
   group.add(ballast)
-  const steel = clear(new THREE.MeshStandardMaterial({ color: 0x7a6f66, metalness: .6, roughness: .5 }))
+  const steel = clear(standardMat({ color: 0x7a6f66, metalness: .6, roughness: .5 }))
   for (const o of [-.8, .8]) group.add(new THREE.Mesh(extrude(S, [[o - .13, .2], [o - .13, .5], [o + .13, .5], [o + .13, .2]]), steel))
   bridges(L, S, 3, group)
   const sl = S.map(p => ({ x: p.x, y: p.y + .02, z: p.z, ry: -Math.atan2(p.rz, p.rx), sx: 2.6, sy: .22, sz: .55 }))
-  group.add(instanced(box(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0x4f4034, roughness: 1 })), sl, { shadow: false }))
+  group.add(instanced(box(1, 1, 1), clear(standardMat({ color: 0x4f4034, roughness: 1 })), sl, { shadow: false }))
   scene.add(group)
   return { path: new Path(line, L.railY), group }
 }

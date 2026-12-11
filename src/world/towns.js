@@ -1,6 +1,7 @@
 // Kungsporten's car park and the silage bales near Tjusterby. The models are in src/assets/ (buildings/kungsporten.js
 // draws the stores, nature/bale.js the bales).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from './material.js'
 import { rng } from './geo.js'
 import { box, MAT, instanced, lotMesh } from './kit.js'
 import { baleGeo, baleMat } from '../assets/nature/bale.js'
@@ -16,7 +17,7 @@ export function kungsportenLot({ up = ROAD_UP, depth = 1.6 } = {}) {
   // full size): a back row by the stores and a front row by the road, an aisle between them where r14 comes in
   const clear = m => { m.userData.noSnow = true; return m }
   // (its top as high over the ground as a road's surface, land.js ROAD_UP: the way in (r14) meets its edge level)
-  const lot = lotMesh(box(41, depth, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), { shadow: false })
+  const lot = lotMesh(box(41, depth, 16.5), clear(standardMat({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), { shadow: false })
   lot.position.set(-3, up - depth, 5.65)
   g.add(lot)
   const { BAY, DEEP, X0 } = KUNGS_LOT
@@ -33,7 +34,7 @@ export function kungsportenLot({ up = ROAD_UP, depth = 1.6 } = {}) {
     const ry = (r() < .75 ? nose : -nose) * Math.PI / 2 + r.range(-.06, .06)
     cars.push({ x: X0 + (k + .5) * BAY + r.range(-.15, .15), y: up, z: row + r.range(-.25, .25), ry, s: CAR_SIZE, color })
   }
-  g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), stripes, { shadow: false }))
+  g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(standardMat({ color: 0xe8e6df, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), stripes, { shadow: false }))
   g.add(instanced(carGeo, MAT.vcShiny, cars))
   return g
 }

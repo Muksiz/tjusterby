@@ -2,7 +2,8 @@
 // rowboats and one on the shore; winter: ice fishers on boxes by their holes, someone drilling a new hole with an ice
 // auger (it turns), and a kicksled. update(t, k, night, still, gone) swaps the two with the ice (k: winter.js's, as the boats are hidden),
 // bobs the boats and jigs the rods (not with still), and hides it all once the paperclips have the bay (gone).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from './material.js'
 import { rng } from './geo.js'
 import { part, merge, box, cyl, cone, mesh, MAT } from './kit.js'
 import { fishingPlan, FISH } from './fishspot.js'
@@ -83,8 +84,8 @@ function rowboat() {
 }
 
 // a hole in the ice: dark water in a ring of slush and the drilled-out ice beside it
-const HOLE_MAT = new THREE.MeshStandardMaterial({ color: 0x1c3440, roughness: .1 })
-const SLUSH_MAT = new THREE.MeshStandardMaterial({ color: 0xe4eef2, roughness: .85 })
+const HOLE_MAT = standardMat({ color: 0x1c3440, roughness: .1 })
+const SLUSH_MAT = standardMat({ color: 0xe4eef2, roughness: .85 })
 HOLE_MAT.userData.noSnow = SLUSH_MAT.userData.noSnow = true
 function hole() {
   const g = new THREE.Group()
