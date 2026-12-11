@@ -47,7 +47,7 @@ Several people and their agents work here at once.
 
 ## Tests
 
-Prove your change works with headless tests in `tests/` (`*.test.js`, run by `bun test`; copy `tests/game.test.js`).
+Prove your change works with headless tests in `tests/` (`*.test.js`, run by `bun run test`; copy `tests/game.test.js`).
 Really small changes (removing a button, copy tweaks) don't need one.
 
 - Test logic directly in the modules with no DOM or three.js (`src/game.js`, `src/paper.js`, most of `src/world/`:
@@ -56,16 +56,16 @@ Really small changes (removing a button, copy tweaks) don't need one.
 - Cover the purpose, the edge cases and the features the change touches. A bug fix gets a test that fails without it.
 - Keep tests fast and deterministic: pass a seeded `rnd` where the code takes one, and don't depend on timing.
 
-Playwright is slow. Agents should write and maintain browser regressions in `tests/browser/*.pw.js` but
-must leave Playwright runs to a human. This includes `bun run test:browser`, `bun run test:perf` and
-`bun run test:all`. Agents may remind the user that Playwright is set up and suggest the relevant Bun
-command for the user to run. These checks are optional. Agents still run `bun test` and the checks below.
+Playwright is slow. Agents should maintain browser tests in `tests/browser/*.pw.js` and leave execution
+to a human. Agents may remind the user that Playwright is set up and suggest `bun run playwright` for
+regressions or `bun run benchmark` for performance measurements. Both are optional. Agents still run
+`bun run test` and the checks below.
 
 ## Before you open a pull request
 
 Merge `origin/main` again, then check the merged result:
 
-- `bun test` passes.
+- `bun run test` passes.
 - `bun run lint` passes (Oxlint, `.oxlintrc.json`): fix what it finds rather than silencing it, and prefix a
   deliberately unused name with `_`.
 - `bun run build` succeeds and the build makes no external requests.
@@ -83,7 +83,7 @@ bun run dev                        # Vite dev server; ?dev for endless resources
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
-bun test                           # tests in tests/ and cinematics/intro/tests/
+bun run test                       # tests in tests/ and cinematics/intro/tests/
 bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
 bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap

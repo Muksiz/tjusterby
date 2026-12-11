@@ -10,9 +10,8 @@
     "preview": "vite preview",
     "sim": "bun scripts/sim.js",
     "test": "bun test",
-    "test:browser": "playwright test",
-    "test:perf": "bun run build && PERF=1 playwright test",
-    "test:all": "bun test && bun run test:browser",
+    "playwright": "playwright test",
+    "benchmark": "bun run build && PERF=1 playwright test",
     "lint": "oxlint --deny-warnings"
   },
   "devDependencies": {

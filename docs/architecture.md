@@ -67,8 +67,8 @@ Standalone Three.js intro film with its own models, headless logic (`lib/`), tes
 
 ## Testing
 
-Headless tests live in `tests/*.test.js` (plus `cinematics/intro/tests/`) and run via `bun test`. `tests/mainmap.js` builds the real map from `public/map/main/` without a DOM, and `tests/canvas-stub.js` stubs canvas textures for asset tests.
+Headless tests live in `tests/*.test.js` (plus `cinematics/intro/tests/`) and run via `bun run test`. `tests/mainmap.js` builds the real map from `public/map/main/` without a DOM, and `tests/canvas-stub.js` stubs canvas textures for asset tests.
 
-Playwright regression tests live in `tests/browser/*.pw.js`. This naming keeps them out of Bun's test discovery. Humans can run `bun run test:browser` against an isolated Vite server on port 5178, or `bun run test:perf` against a production preview on 4188. Install the matching browsers with `bunx playwright install chromium firefox`. The two projects run sequentially. Performance samples have no hardware-specific pass threshold. Chromium may use software rendering.
+Playwright regression tests live in `tests/browser/*.pw.js`. This naming keeps them out of Bun's test discovery. Humans can run `bun run playwright` against an isolated Vite server on port 5178, or `bun run benchmark` against a production preview on 4188. Install the matching browsers with `bunx playwright install chromium firefox`. The two projects run sequentially. Performance samples have no hardware-specific pass threshold. Chromium may use software rendering.
 
 Map startup errors preserve both road plans. The panel provides manual sales and a reload button in fallback mode. The game session owns delayed UI callbacks, which check the current state object before running. A failed board transition releases the overlay and travel promise so the player can retry. Construction timers can advance up to one second per frame, while movement still uses the shorter step.
