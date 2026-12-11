@@ -159,7 +159,7 @@ export function haulTrack(P, to, ok, { reach = 240, step = 3, pad = 0, gap = 30 
 // { pieces, from, to: the street points }, or null when there is none. offRoad(a, b): a track on the ground between two
 // points off the road, if they are apart.
 export function streetWays(L, kit, P) {
-  const { ringWay, toRing } = kit, R = L.net.graph.roads
+  const { ringWay, toRing } = kit, roadOf = id => L.net.street?.(id) ?? L.net.graph.roads[id]
   const ringOf = n => ({ at: n.ring.at, ro: n.ring.ro, ri: n.ring.ri, y: n.ring.y })
   function streets(a, b) {
     const A = P.snap(...a), B = P.snap(...b)
@@ -170,8 +170,8 @@ export function streetWays(L, kit, P) {
     legs.forEach((l, i) => {
       if (l.ring) { const rb = ringOf(l.ring); out.push(ringWay(rb)(toRing(rb, l.from).at(-1), toRing(rb, l.to).at(-1))); return }
       const prev = legs[i - 1], next = legs[i + 1]
-      const p0 = prev?.ring ? toRing(ringOf(prev.ring), l.id).at(-1) : pointOn(R[l.id], l.s0)
-      const p1 = next?.ring ? toRing(ringOf(next.ring), l.id).at(-1) : pointOn(R[l.id], l.s1)
+      const p0 = prev?.ring ? toRing(ringOf(prev.ring), l.id).at(-1) : pointOn(roadOf(l.id), l.s0)
+      const p1 = next?.ring ? toRing(ringOf(next.ring), l.id).at(-1) : pointOn(roadOf(l.id), l.s1)
       out.push([l.id, p0, p1, 1.3])
     })
     return { pieces: out, from: A.p, to: B.p, len: legs.reduce((t, l) => t + (l.ring ? 0 : Math.abs(l.s1 - l.s0)), 0) }
@@ -185,7 +185,6 @@ export function streetWays(L, kit, P) {
 // yard, loadAt, dock, jobs, coffee, hax.
 export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   const { route, track } = kit
-  const G = L.net.graph
   const { streets, offRoad } = streetWays(L, kit, P)
   const routes = {}
 

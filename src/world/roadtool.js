@@ -133,7 +133,7 @@ export function createRoadTool(ctx, on = {}) {
   scene.add(group)
   const mat = c => new THREE.MeshBasicMaterial({ color: c, depthTest: false, depthWrite: false, transparent: true, opacity: .55, toneMapped: false, side: THREE.DoubleSide, fog: false })
   const mats = Object.fromEntries(Object.entries(COL).map(([k, c]) => [k, mat(c)]))
-  const clear = () => { for (const o of [...group.children]) { o.geometry.dispose(); group.remove(o) } }
+  const clear = () => { for (const o of Array.from(group.children)) { o.geometry.dispose(); group.remove(o) } }
   const yAt = (x, z) => Math.max(L.height(x, z), .2)
   // a band w wide along points ([x, z] or [x, z, y]), just over the road or the ground
   const band = (P, w, m) => {

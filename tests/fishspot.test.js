@@ -1,10 +1,11 @@
-// Headless tests for the fishing spot's plan in src/world/fishspot.js: run with `bun test`.
-import { describe, expect, test } from 'bun:test'
-import { buildLand } from '../src/world/land.js'
+// Headless tests for the fishing spot's plan in src/world/fishspot.js, on the main map: run with `bun test`.
+import { describe, expect, test, afterAll } from 'bun:test'
 import { rng } from '../src/world/geo.js'
 import { fishingPlan, shoreAngler, FISH_SPOT, FISH } from '../src/world/fishspot.js'
+import { mainSea, restoreMap } from './mainmap.js'
 
-const L = buildLand()
+afterAll(restoreMap)
+const { L } = mainSea()
 const P = fishingPlan(L.sdf, rng(31))
 const near = (p, d) => Math.hypot(p.x - FISH_SPOT.x, p.z - FISH_SPOT.z) <= d
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)

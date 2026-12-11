@@ -1,7 +1,9 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test, afterAll } from 'bun:test'
 import { nameNodes, nearestNode, jamLog, exportLog, JAM_AFTER, LOG_README } from '../src/debuglog.js'
 import { LONG_WAIT } from '../src/debug.js'
-import { buildLand } from '../src/world/land.js'
+import { mainMap, restoreMap } from './mainmap.js'
+
+afterAll(restoreMap)
 
 const node = (x, z, ids, extra = {}, end = null) => ({ p: [x, z], m: ids.map((id, i) => ({ id, end: end?.[i] ?? null })), ...extra })
 
@@ -36,7 +38,7 @@ describe('junction ids', () => {
   })
 
   test('the real map: every node of the traffic graph is named, ids unique', () => {
-    const L = buildLand()
+    const { L } = mainMap()
     const named = nameNodes(L.net.graph.nodes)
     expect(named.length).toBe(L.net.graph.nodes.length)
     expect(new Set(named.map(n => n.id)).size).toBe(named.length)

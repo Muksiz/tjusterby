@@ -1,8 +1,7 @@
 // The systems that drive the vehicles: tractors, trucks, buses, trains, cars, the plane. The models are in src/assets/vehicles/.
 import * as THREE from 'three'
-import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
-import { part, box, MAT } from './kit.js'
+import { MAT } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
 import { traffic } from './traffic.js'
 import { MAP_CAP, STRESS_MAX } from '../caps.js'
@@ -10,9 +9,8 @@ import { buildLights } from './lights.js'
 import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, SHORT_LINK } from './signal.js'
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
-import { lamps, vehicle } from '../assets/vehicles/parts.js'
+import { vehicle } from '../assets/vehicles/parts.js'
 import { KINGPIN, TRAILER_AXLE, CAB_AXLES } from '../assets/vehicles/tanker.js'
-import { sticker } from '../assets/vehicles/dumpTruck.js'
 import { LOWBOY_DECK, LOWBOY_NOSE } from '../assets/vehicles/lowboy.js'
 import { turnsCached, blinkSide } from './blinker.js'
 import { amberGlow, redGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight } from '../assets/vehicles/lights.js'
@@ -1936,7 +1934,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           if (k === 0) headlights(o, nightK, 0)
         })
         // a train that runs into the paperclips derails: every car stays where it is, askew
-        if (tr.cars.some(o => o.visible && blocked?.(o.position.x, o.position.z))) { tr.stuck = true; tr.cars.forEach(o => { if (o.visible) stuckAt(o, { stuck: false }) || (o.rotation.y += (Math.random() - .5) * .6) }); continue }
+        if (tr.cars.some(o => o.visible && blocked?.(o.position.x, o.position.z))) { tr.stuck = true; tr.cars.forEach(o => { if (o.visible && !stuckAt(o, { stuck: false })) o.rotation.y += (Math.random() - .5) * .6 }); continue }
         if (tr.leg !== st.leg && tr.leg !== -1 && !still) {
           const l = schedule.legs[st.leg]
           if (l.wait !== undefined && l.event === 'station') hooks.onTrip('tag', tr.cars[1].position)

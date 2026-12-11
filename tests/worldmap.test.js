@@ -297,8 +297,8 @@ describe('2 m elevation model', () => {
     const grid = { x0: 0, z0: 0, step: 2, w: 3, d: 3, data: new Float32Array(9).fill(NaN) }
     grid.data[8] = 77
     fillFromSheet(grid, sheet, (x, z) => [x + 1, 7 - z], [0, 0, 2, 2])
-    // (point (0, 0) is pixel (0, 0): its neighbours 0, 1, 4 (and 5 left out), weighted 4, 2, 2)
-    expect(grid.data[0]).toBeCloseTo((0 * 4 + 1 * 2 + 4 * 2) / 8, 5)
+    // (point (0, 0) is pixel (0, 0): its neighbours 0, 1, 4 (and 5 left out), weighted 4, 2, 2; pixel 0 is 0, so it adds nothing)
+    expect(grid.data[0]).toBeCloseTo((1 * 2 + 4 * 2) / 8, 5)
     expect(grid.data[8]).toBe(77)
     expect(Number.isNaN(grid.data[4])).toBe(false)
   })

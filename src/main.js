@@ -9,12 +9,12 @@ import '@fontsource/rubik/latin-500-italic.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, GEM_PROJECTS, POLITICIANS, AI_WAIT, fresh, restore, tick, click, buy, project, gemProject, aiStep, bribe, party, dinner, bonus,
+  BUILD, PROJECTS, POLITICIANS, AI_WAIT, fresh, restore, tick, click, buy, project, gemProject, aiStep, bribe, party, dinner, bonus,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
   visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
-  COUNCIL, moodAvg, yesCount, votesYes, takesKuvert, projSrc, adCost, adEffect, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
+  COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, gen, aiName, talking, answer, TALK_STEPS, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt, gupiOnAir,
-  contractStep, acceptOffer, declineOffer, busyTrains, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_ANG, CRUISE_MOOD, CRUISE_EVERY, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
+  contractStep, acceptOffer, declineOffer, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_ANG, CRUISE_MOOD, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
   sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
 } from './game.js'
@@ -754,7 +754,6 @@ function hideLoader() {
 const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 
 async function boot() {
-  const loader = $('#loader')
   renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = S.roads || {}
@@ -1095,7 +1094,7 @@ function roadUi(st) {
 }
 function roadStatus(text, bad) { const p = $('#rstatus'); p.textContent = text; p.classList.toggle('bad', !!bad) }
 function roadAct(a) {
-  S.roads = { ...(S.roads || {}) }
+  S.roads = { ...S.roads }
   S.roads[roadEd.board] = [...(S.roads[roadEd.board] || []), a]
   save()
 }

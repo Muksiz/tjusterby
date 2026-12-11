@@ -59,7 +59,6 @@ const seeds = seedsArg.split(',').map(Number)
     await p.close()
   }
   await b.close()
-  const sum = (f) => all.map(f)
   const fmt = (o, n = 8) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k}:${v}`).join(' ')
   for (const [i, r] of all.entries()) {
     const heldTot = Object.values(r.held).reduce((a, b) => a + b, 0)

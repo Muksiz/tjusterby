@@ -62,11 +62,30 @@ export function harbour(sdf, pier, route) {
   // a heading a turns local +x to (cos a, -sin a), as three.js's rotation.y does
   const out = Math.atan2(-oz, ox), along = (d, s = 0) => [x + ox * d - oz * s, z + oz * d + ox * s]
   // the ship: alongside the jetty, a little off its side, its bow 4 out from the shore
-  const side = 2 + HULL.BEAM / 2 + 3
-  const [sx, sz] = along(HULL.FORE + 4, side)
+  const side = 2 + HULL.BEAM / 2 + 3, d0 = HULL.FORE + 4
+  const [sx, sz] = along(d0, side)
   const berth = { x: sx, z: sz, a: out + Math.PI }
   const [px, pz] = along(PIER / 2)
-  return { pier: { x: px, z: pz, a: out }, berth, route: [[sx, sz], along(HULL.FORE + 4 + 40, side), ...route] }
+  // two points straight astern so the Catmull-Rom line starts straight along the berth (no heading snap on departure
+  // or docking), turning round in the wide water at the second (turn: 2)
+  const p1 = along(d0 + 18, side), p2 = along(d0 + 36, side), mid = []
+  if (route.length) {
+    const r0 = route[0], dx = r0[0] - p2[0], dz = r0[1] - p2[1], D = Math.hypot(dx, dz) || 1
+    const tx = dx / D, tz = dz / D
+    // when the fjord route lies far off-axis, bridge the bend through deep water so the ship curves smoothly
+    if (D > 120 && ox * tx + oz * tz < .7) {
+      const deepen = (p, minD = -50) => {
+        let [qx, qz] = p
+        for (let i = 0; i < 20 && sdf(qx, qz) > minD; i++) {
+          const dgx = sdf(qx + 2, qz) - sdf(qx - 2, qz), dgz = sdf(qx, qz + 2) - sdf(qx, qz - 2), dl = Math.hypot(dgx, dgz) || 1
+          qx -= dgx / dl * 3; qz -= dgz / dl * 3
+        }
+        return [qx, qz]
+      }
+      mid.push(deepen([p2[0] + ox * 15 + tx * 45, p2[1] + oz * 15 + tz * 45]), deepen([p2[0] + tx * 135, p2[1] + tz * 135]))
+    }
+  }
+  return { pier: { x: px, z: pz, a: out }, berth, route: [[sx, sz], p1, p2, ...mid, ...route], turn: 2 }
 }
 
 // the fishing spot (world/fishspot.js FISH_SPOT): in the water nearest `near` that is about `depth` from the shore,

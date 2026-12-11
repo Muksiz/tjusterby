@@ -2,7 +2,7 @@
 // line, down its cuttings to the mouths and under the ground between them.
 import { test, expect, describe } from 'bun:test'
 import { tunnelOn, tunnelY } from '../src/world/tunnel.js'
-import { MAIN } from '../src/world/land.js'
+import { TUNNEL } from '../src/world/land.js'
 import { MAPS, fromOld } from '../src/world/scale.js'
 import { sampleCurve } from '../src/world/geo.js'
 import { RAIL } from '../src/data.js'
@@ -57,7 +57,7 @@ describe('the line\'s height with it', () => {
 describe('on the map', () => {
   test("the board's tunnel lies on Östbanan here, a few hundred units long", () => {
     const S = MAPS.main, line = sampleCurve(RAIL.map(([x, z]) => fromOld(S, x, z)), 1.5)
-    const T = tunnelOn(line, sampleCurve(RAIL, 1.5), (x, z) => fromOld(S, x, z), MAIN.tunnel)
+    const T = tunnelOn(line, sampleCurve(RAIL, 1.5), (x, z) => fromOld(S, x, z), TUNNEL)
     expect(T).not.toBe(null)
     const { s0, s1, s2, s3 } = T.tunnel
     expect(s1 - s0).toBeGreaterThan(30)

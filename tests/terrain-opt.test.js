@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
-import { roadBeds, groundAt, ROAD_UP, FILL } from '../src/world/ground.js'
+import { roadBeds, groundAt, ROAD_UP } from '../src/world/ground.js'
 import { groundOf } from '../src/world/roadland.js'
 import { chunkLod, CHUNK, TERRAIN_SUPER } from '../src/world/lod.js'
 import { createTerrain, chunkGeometry, regionGeometry } from '../src/world/terrain.js'

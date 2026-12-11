@@ -1,13 +1,10 @@
-// The rare sighting in the Hindhår forest: when he is there (src/world/sighting.js), where he may sit, and his model
-// (src/assets/people/watcher.js). Run with `bun test`.
+// The rare sighting in the Hindhår forest: when he is there (src/world/sighting.js) and his model
+// (src/assets/people/watcher.js); where he may sit on the main map is in worldtable.test.js. Run with `bun test`.
 import './canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
-import { buildLand, runwayLocal, fromRunway } from '../src/world/land.js'
-import { buildAirForest } from '../src/world/nature.js'
-import { rng, inPoly } from '../src/world/geo.js'
-import { AIR, HINDHAR_FOREST } from '../src/data.js'
-import { sighting, watcherSpots, SIGHTING_CHANCE, GAP, OFF, NEAR } from '../src/world/sighting.js'
+import { rng } from '../src/world/geo.js'
+import { sighting, SIGHTING_CHANCE } from '../src/world/sighting.js'
 import { watcher } from '../src/assets/people/watcher.js'
 
 // a night and a day, in steps, as the world's eased night runs
@@ -44,34 +41,6 @@ describe('when he is there', () => {
   test('no spots: never there', () => {
     const s = sighting({ spots: 0, chance: 1, rnd: rng(1) })
     expect(nightfall(s)).toBe(-1)
-  })
-})
-
-describe('where he may sit', () => {
-  const L = buildLand()
-  const forest = buildAirForest(L, new THREE.Scene(), { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, local: runwayLocal, at: fromRunway }, HINDHAR_FOREST)
-  const spots = watcherSpots(L, forest.trees, rng(73))
-  test('a dozen gaps in the Hindhår forest, off the roads and the water, clear of every trunk', () => {
-    expect(spots.length).toBe(12)
-    for (const p of spots) {
-      expect(HINDHAR_FOREST.some(P => inPoly(p.x, p.z, P))).toBe(true)
-      expect(L.isWater(p.x, p.z)).toBe(false)
-      expect(L.inField(p.x, p.z) || L.builtUp(p.x, p.z) || L.nearSite(p.x, p.z) || L.keepOut(p.x, p.z, 8)).toBeFalsy()
-      expect(L.roadD(p.x, p.z)).toBeGreaterThanOrEqual(OFF)
-      expect(L.roadD(p.x, p.z)).toBeLessThanOrEqual(NEAR)
-      for (const t of forest.trees) expect(Math.hypot(t.x - p.x, t.z - p.z)).toBeGreaterThanOrEqual(GAP)
-    }
-  })
-  test('none on the airport plot, where the forest is felled', () => {
-    const kept = forest.trees.filter(t => t.order >= 9)
-    for (const p of spots) {
-      const nearest = Math.min(...forest.trees.map(t => Math.hypot(t.x - p.x, t.z - p.z)))
-      const nearestKept = Math.min(...kept.map(t => Math.hypot(t.x - p.x, t.z - p.z)))
-      expect(nearestKept).toBe(nearest)
-    }
-  })
-  test('each faces the nearest road: a step that way brings him closer to it', () => {
-    for (const p of spots) expect(L.roadD(p.x + Math.sin(p.a) * 3, p.z + Math.cos(p.a) * 3)).toBeLessThan(L.roadD(p.x, p.z))
   })
 })
 

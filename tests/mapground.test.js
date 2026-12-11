@@ -58,7 +58,7 @@ describe('the shore', () => {
     b.areas.sea = [[[[1000, 500], [2000, 633.3], [2000, 1000], [1000, 1000]]]]
     const at = (ix, iz) => ix === 0 && iz === 0 ? a : ix === 1 && iz === 0 ? b : iz >= 1 ? null : empty(ix, iz)
     const seaBelow = (ix, iz) => iz >= 1
-    const H = { at: (x, z) => 3 + x / 500 }
+    const H = { at: x => 3 + x / 500 }
     const q = 16, sa = shoreOf(0, 0, at, seaBelow), sb = shoreOf(1, 0, at, seaBelow)
     const edge = (shore, z) => groundY(H.at(1000, z), shore.at(1000, z))
     for (let j = 0; j <= q; j++) expect(edge(sa, j * 1000 / q)).toBeCloseTo(edge(sb, j * 1000 / q), 5)

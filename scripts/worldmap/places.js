@@ -27,7 +27,7 @@ export function placeLabels(elements, project, inBoard, labels = LABELS) {
     if (!had || rank < had.rank) byName.set(n, { e, rank })
   }
   const out = []
-  for (const [text, , , cls, anchor] of labels) {
+  for (const [text, , , cls] of labels) {
     if (cls === 'sub' || cls === 'dir') continue
     const hit = byName.get(text)
     if (!hit) continue

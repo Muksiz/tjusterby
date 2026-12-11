@@ -1,23 +1,33 @@
 // Headless tests for the Sköldvik tanker's voyages (src/world/voyage.js): the ship lies at the berth, leaves now and
-// then down the fjord and off the board, and the next one sails in and docks. Run with `bun test`.
-import { describe, expect, test, beforeAll } from 'bun:test'
-import { MAIN, buildLand } from '../src/world/land.js'
+// then down the fjord and off the board, and the next one sails in and docks. The voyages on the main map's harbour
+// (sea.js harbour, as index.js lays it), the lane in the ice on the board's own. Run with `bun test`.
+import { describe, expect, test, afterAll } from 'bun:test'
 import { BOARD } from '../src/world/geo.js'
-import { makeVoyage, run, hullPoint, offBoard, iceLane, laneOpen, laneFloes, laneOutline, LANE_SIDE, BERTH, HULL, DOCK, AWAY, LANE } from '../src/world/voyage.js'
+import { oldAt } from '../src/world/land.js'
+import { harbour } from '../src/world/sea.js'
+import { makeVoyage, run, hullPoint, offBoard, iceLane, laneOpen, laneFloes, laneOutline, LANE_SIDE, BERTH, HULL, DOCK, AWAY, LANE, ROUTE } from '../src/world/voyage.js'
+import { mainSea, restoreMap } from './mainmap.js'
 
-const V = makeVoyage()
-// the first two ships' whole visits, and the third one's arrival
-const END = V.visit(2).t0 + 5
 const angle = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+// the board's own voyage, for what asks no land (the run's speeds, the lane in the ice)
+const V = makeVoyage()
 
 describe('the tanker at Sköldvik', () => {
-  let L
-  beforeAll(() => { L = buildLand(MAIN) })
+  afterAll(restoreMap)
+  // the harbour on the main map's coast where the board has it, and the voyage on it, as index.js makes them (k: an
+  // old board unit in the map's)
+  const { L } = mainSea()
+  const k = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
+  const port = harbour(L.sdf, oldAt(368, 548), ROUTE.slice(2).map(p => oldAt(...p)))
+  const plan = { berth: port.berth, route: port.route, turn: port.turn, k }, B = port.berth
+  const V = makeVoyage(undefined, plan)
+  // the first two ships' whole visits, and the third one's arrival
+  const END = V.visit(2).t0 + 5
 
   test('the berth is where the tanker has always lain, and it lies there when the game starts', () => {
     const p = V.pose(0)
     expect(p.phase).toBe('docked')
-    expect([p.x, p.z, p.a]).toEqual([BERTH.x, BERTH.z, BERTH.a])
+    expect([p.x, p.z, p.a]).toEqual([B.x, B.z, B.a])
     expect(p.on).toBe(true)
     expect(V.pose(DOCK[0] - 1).phase).toBe('docked')
   })
@@ -42,7 +52,7 @@ describe('the tanker at Sköldvik', () => {
       const p = V.pose(t)
       phases.add(p.phase)
       if (p.on && q.on) {
-        expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeLessThan(1.5)
+        expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeLessThan(1.5 * k)
         expect(angle(p.a, q.a)).toBeLessThan(.06)
       }
       q = p
@@ -55,9 +65,9 @@ describe('the tanker at Sköldvik', () => {
     const b = V.pose(t0 + back / 2), o = V.pose(t0 + back + turn + out / 2)
     expect(b.phase).toBe('back')
     expect(o.phase).toBe('out')
-    // backing: heading still roughly as at the berth (bow north) while it moves south
-    expect(angle(b.a, BERTH.a)).toBeLessThan(.6)
-    expect(b.z).toBeGreaterThan(BERTH.z)
+    // backing: heading still roughly as at the berth while it moves astern
+    expect(angle(b.a, B.a)).toBeLessThan(.6)
+    expect((b.x - B.x) * -Math.cos(B.a) + (b.z - B.z) * Math.sin(B.a)).toBeGreaterThan(10)
     // out: the bow points south, the way it goes
     expect(Math.sin(o.a)).toBeLessThan(-.5)
     // turned round: about half a turn between backing and sailing out
@@ -78,11 +88,11 @@ describe('the tanker at Sköldvik', () => {
     const v1 = V.visit(1), p = V.pose(v1.t0)
     expect(p.phase).toBe('docked')
     expect(p.ship).toBe(1)
-    expect([p.x, p.z, p.a]).toEqual([BERTH.x, BERTH.z, BERTH.a])
+    expect([p.x, p.z, p.a]).toEqual([B.x, B.z, B.a])
     const coming = V.pose(v1.t0 - 30)
     expect(coming.phase).toBe('in')
     expect(coming.ship).toBe(1)
-    expect(angle(coming.a, BERTH.a)).toBeLessThan(.6)
+    expect(angle(coming.a, B.a)).toBeLessThan(.6)
     expect(coming.v).toBeGreaterThan(0)
   })
 
@@ -105,15 +115,16 @@ describe('the tanker at Sköldvik', () => {
   })
 
   test('it moves really slowly', () => {
-    for (let t = 0; t < END; t += 2) expect(V.pose(t).v).toBeLessThanOrEqual(2)
+    // (2 units a second on the board: k times that in the map's units)
+    for (let t = 0; t < END; t += 2) expect(V.pose(t).v).toBeLessThanOrEqual(2 * k)
     expect(V.times.out + V.times.back + V.times.turn).toBeGreaterThan(300)
   })
 
   test('the same world time always gives the same pose', () => {
-    const W = makeVoyage()
+    const W = makeVoyage(undefined, plan)
     for (const t of [0, 700, 900, 1234.5, 2500, 4000, 9000]) expect(W.pose(t)).toEqual(V.pose(t))
     // asked out of order, too
-    expect(makeVoyage().pose(4000)).toEqual(V.pose(4000))
+    expect(makeVoyage(undefined, plan).pose(4000)).toEqual(V.pose(4000))
   })
 })
 

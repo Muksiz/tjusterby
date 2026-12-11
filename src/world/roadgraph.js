@@ -7,9 +7,8 @@
 // also be a roundabout (ring), a turning circle (turn), the end of a merge lane beside the motorway (merge), or a road's
 // way off the board (edge).
 //
-// Today's roads come from the map (roadnet.js shapes and levels them) and are read into the network once (fromShaped):
-// each keeps its name as the street of its segments (r6, e18, ...), so the vehicles' routes, the car parks, the traffic
-// lights and the Hax road still find them. The player's changes are a list of actions (build, upgrade, bulldoze),
+// Today's roads come from the map's import (public/map/<board>/roads.json, already a network): each keeps its name as
+// the street of its segments, so the vehicles' routes, the car parks, the traffic lights and the Hax road find them. The player's changes are a list of actions (build, upgrade, bulldoze),
 // replayed on that network every time the board is built (replay), and applied live while playing.
 //
 // streets(net): the segments read back into whole roads (one per street, split where it is cut), and trafficGraph
@@ -30,26 +29,6 @@ export const TYPES = {
   ramp: { name: 'Ramp', w: 4.6, kind: 'ramp', lane: 0, radius: 12 },
 }
 export const TYPE_ORDER = ['grus', 'sten', 'vag', 'gata', 'motorvag', 'ramp']
-const KIND_TYPE = { road: 'vag', e18: 'motorvag', ramp: 'ramp' }
-
-// the roads the game's own vehicles drive (infra.js routes): kept, as are the map's car parks, bus stops, interchange,
-// roundabouts, turning circles and bridges over other roads (keptStreets)
-export const ROUTE_ROADS = {
-  main: ['e18', 'r0', 'r1', 'r2', 'r4', 'r6', 'r9', 'r10', 'r11', 'r12', 'r13', 'r19', 'r20', 'r21', 'r22', 'r23', 'r24'],
-  lovisa: ['e18', 'r0', 'r2'],
-}
-export function keptStreets(M) {
-  const ids = new Set(ROUTE_ROADS[M.id] ?? ['e18'])
-  ids.add('e18')
-  for (const p of M.parks ?? []) if (p.road) ids.add(p.road)
-  for (const v of Object.values(M.stops ?? {})) if (Array.isArray(v) && typeof v[0] === 'string') ids.add(v[0])
-  for (const X of [M.interchange ?? []].flat()) if (X) { if (X.road) ids.add(X.road); if (X.from) ids.add(X.from); for (const id of Object.keys(X.ramps ?? {})) ids.add(id) }
-  for (const rb of M.roundabouts ?? []) for (const a of rb.arms) ids.add(a)
-  for (const t of M.turnarounds ?? []) ids.add(t.id)
-  for (const o of M.roadOver ?? []) { ids.add(o.id); ids.add(o.under) }
-  for (const [id] of Object.values(M.loops ?? {})) ids.add(id)
-  return ids
-}
 
 export class RoadError extends Error {}
 const fail = msg => { throw new RoadError(msg) }
@@ -127,8 +106,18 @@ function resample(P, step = 1.5) {
 const onBoard = ([x, z], m = 0) => x > BOARD.x0 + m && x < BOARD.x1 - m && z > BOARD.z0 + m && z < BOARD.z1 - m
 
 // ---------- the network ----------
-export function emptyNet(board) { return { board, nodes: {}, segs: {}, seq: { n: 0, s: 0, v: 0 } } }
 export function cloneNet(N) { return JSON.parse(JSON.stringify(N)) }
+// Record the map's own streets before player actions are replayed: every segment keeps its kind on upgrade (seg.keep),
+// and each street is saved whole (N.whole) so bulldozing part or all of it leaves a ghost for the routes and lookups
+// (streetNet: cut, street, gaps).
+export function keepWhole(N) {
+  for (const s of Object.values(N.segs)) s.keep = true
+  N.whole = Object.fromEntries(streets(N).map(s => [s.id, {
+    w: s.w, kind: s.kind, len: lenOf(s.line),
+    line: s.line.map(p => [+p[0].toFixed(3), +p[1].toFixed(3), +(p.y ?? 0).toFixed(3)]),
+  }]))
+  return N
+}
 function addNode(N, x, z, y, props = {}) {
   const id = 'n' + ++N.seq.n
   N.nodes[id] = { id, x, z, y, kind: 'plain', ...props }
@@ -174,104 +163,9 @@ export function splitSeg(N, sid, at) {
   return node
 }
 
-// ---------- today's roads, read into the network ----------
-// net: the shaped and levelled network (roadnet.js shapeRoads, levelRoads), M its map. Every junction, two road ends
-// that meet, roundabout and turning circle becomes a node; each road is cut into segments there.
-export function fromShaped(net, M) {
-  const N = emptyNet(M.id), kept = keptStreets(M), gravel = new Set(M.gravel ?? [])
-  const nodeOf = (p, y, props) => nodeNear(N, p, .5) ?? addNode(N, p[0], p[1], y, props)
-  const byId = Object.fromEntries(net.roads.map(r => [r.id, r]))
-  const yOf = p => p.y ?? 0
-  // per road: through cuts { k, node }, ends { start, end } each a node (and the node's point, if the line stops short
-  // of it: an arm at the through road's edge), and gaps { k, node } (a crossing road's two arms)
-  const plan = Object.fromEntries(net.roads.map(r => [r.id, { cuts: [], gaps: [], ends: [null, null] }]))
-  const endOf = (r, p) => dist(r.line[0], p) <= dist(r.line[r.line.length - 1], p) ? 0 : 1
-  for (const J of net.junctions) {
-    const F = [J.x, J.z], thr = J.thr.map(id => byId[id])
-    // the through road's height at the junction's middle
-    const t0 = thr[0], k0 = t0.line.reduce((bi, p, i) => dist(p, F) < dist(t0.line[bi], F) ? i : bi, 0)
-    const node = nodeOf(F, yOf(t0.line[k0]))
-    for (const r of thr) {
-      const k = r.line.reduce((bi, p, i) => dist(p, F) < dist(r.line[bi], F) ? i : bi, 0)
-      if (k === 0) plan[r.id].ends[0] = { node }
-      else if (k === r.line.length - 1) plan[r.id].ends[1] = { node }
-      else if (!plan[r.id].cuts.some(c => c.node === node)) plan[r.id].cuts.push({ k, node })
-    }
-    for (const b of J.branches) {
-      const r = byId[b.arm], k = r.line.indexOf(b.E)
-      if (b.E.gap) plan[r.id].gaps.push({ k, node })
-      else if (k > 0 && k < r.line.length - 1 && r.line[k - 1]?.gap) continue // (the second arm of a crossing road: its gap)
-      else plan[r.id].ends[k === 0 ? 0 : k === r.line.length - 1 ? 1 : endOf(r, F)] = { node, reach: true }
-    }
-  }
-  // two road ends that meet alone (or as the through road of a junction, where only ends meet)
-  for (const j of net.joins) {
-    const [e0] = j.ends, p = e0.start ? e0.r.line[0] : e0.r.line[e0.r.line.length - 1]
-    const node = nodeOf(p, yOf(p))
-    for (const e of j.ends) plan[e.r.id].ends[e.start ? 0 : 1] ??= { node }
-  }
-  // roundabouts: one node each, the ring; its roads end under the ring's edge
-  for (const rb of net.roundabouts ?? []) {
-    const node = addNode(N, rb.at[0], rb.at[1], rb.y, { kind: 'ring', ring: { ro: rb.ro, ri: rb.ri } })
-    for (const e of rb.ends) if (plan[e.id]) plan[e.id].ends[e.start ? 0 : 1] = { node, ring: true }
-  }
-  // turning circles at a road's dead end
-  for (const t of net.turnarounds ?? []) {
-    const r = byId[t.id], end = endOf(r, t.end), p = end ? r.line[r.line.length - 1] : r.line[0]
-    plan[t.id].ends[end] = { node: addNode(N, p[0], p[1], yOf(p), { kind: 'turn', turn: { r: t.r, at: t.at, dir: t.dir } }) }
-  }
-  // a ramp that forks off another ramp (no junction of its own): a node on that one
-  for (const r of net.roads) if (r.kind === 'ramp' && !plan[r.id].ends[0]) {
-    const p = r.line[0]
-    for (const o of net.roads) if (o !== r) {
-      const k = o.line.findIndex(q => dist(q, p) < .3)
-      if (k > 0 && k < o.line.length - 1) { const node = nodeOf(p, yOf(p)); plan[o.id].cuts.push({ k, node }); plan[r.id].ends[0] = { node }; break }
-    }
-  }
-  // the segments
-  for (const r of net.roads) {
-    const P = plan[r.id], l = r.line
-    const type = gravel.has(r.id) ? 'grus' : KIND_TYPE[r.kind] ?? 'vag'
-    const ramp = r.kind === 'ramp' && (net.ramps?.find(q => q.id === r.id) ?? r)
-    // (a ramp's way: 1 along its line, -1 against it; its arrows show it)
-    const flags = { street: r.id, base: true, ...(kept.has(r.id) && { keep: true }), ...(ramp && { dir: ramp.on ? 1 : -1 }) }
-    // a point of the line as [x, z, y], with a merge lane's own row (its edges beside the motorway) as a 4th
-    const pt = p => p.e18k != null && p.edge ? [p[0], p[1], yOf(p), p.edge.map(q => [q[0], q[1], q[2]])] : [p[0], p[1], yOf(p)]
-    // the ends: the node there (a dead end's own when there is none)
-    const endNode = end => {
-      const e = P.ends[end], p = end ? l[l.length - 1] : l[0]
-      if (e) return e
-      const off = !onBoard(p, 3), merge = r.kind === 'ramp' && p.e18k != null
-      return { node: addNode(N, p[0], p[1], yOf(p), { kind: off ? 'edge' : merge ? 'merge' : 'end' }) }
-    }
-    const [E0, E1] = [endNode(0), endNode(1)]
-    // break points along the line, in order: cuts (shared point) and gaps (two arms)
-    const marks = [...P.cuts.map(c => ({ ...c, gap: false })), ...P.gaps.map(g => ({ ...g, gap: true }))].sort((a, b) => a.k - b.k)
-    let from = 0, startNode = E0.node, startReach = E0.reach
-    const emit = (to, endNode, endReach) => {
-      const pts = l.slice(from, to + 1).map(pt)
-      // an arm reaches on to its junction's middle (straight on from the through road's edge)
-      if (startReach && !(startNode === E0.node && E0.ring)) pts.unshift([startNode.x, startNode.z, startNode.y])
-      if (endReach) pts.push([endNode.x, endNode.z, endNode.y])
-      addSeg(N, type, startNode.id, endNode.id, pts, flags)
-    }
-    for (const m of marks) {
-      if (m.gap) { emit(m.k, m.node, true); from = m.k + 1; startNode = m.node; startReach = true }
-      else { emit(m.k, m.node, false); from = m.k; startNode = m.node; startReach = false }
-    }
-    emit(l.length - 1, E1.node, E1.reach)
-  }
-  // the map's merge-lane markings: the motorway's edge line dashed beside a merge lane, none on the lane's inner edge
-  N.marks = (net.breaks ?? []).filter(b => b.what === 'dash' || (byId[b.id]?.kind === 'ramp' && b.from?.e18k != null)).map(b => ({ street: b.id, what: b.what, from: [...b.from].slice(0, 2), to: [...b.to].slice(0, 2), ref: [...b.ref].slice(0, 2) }))
-  // each map street as it is whole (its line [x, z, y], width, kind and length): what the game's vehicles, bus stops and
-  // loops are laid out on, even after the player bulldozes part or all of it (streetNet: cut, street)
-  N.whole = Object.fromEntries(streets(N).map(s => [s.id, { w: s.w, kind: s.kind, len: lenOf(s.line), line: s.line.map(p => [+p[0].toFixed(3), +p[1].toFixed(3), +(p.y ?? 0).toFixed(3)]) }]))
-  return N
-}
-
 // ---------- streets: the segments read back into whole roads ----------
-// Each street's segments chained end to end through the nodes, as one line (its points [x, z] with .y, as roadnet.js
-// gives them; and .w, the width there). A street that is cut (a segment bulldozed out of it) becomes several: the
+// Each street's segments chained end to end through the nodes, as one line (its points [x, z] with .y, the road's
+// height there; and .w, the width there). A street that is cut (a segment bulldozed out of it) becomes several: the
 // longest keeps its name, the others are name.2, name.3. A new road built on from the end of another new one (at a node
 // of two) is one street with it. Ramps are streets too (the old interchange's code finds them by name).
 export function streets(N) {
@@ -327,7 +221,7 @@ export function streets(N) {
 //   rail(x, z): how far the railway is; blocked(x, z, w): why nothing can be built there (a house, a site), or null
 const MAX_WATER = 70, MIN_SEG = 8, MIN_ANGLE = .45, SNAP = .6
 // a ramp's merge lane beside the motorway: how long its taper and the run beside it are, how far out from the
-// motorway's middle its tip lies (as roadnet.js's), and how steeply a ramp may leave the motorway
+// motorway's middle its tip lies, and how steeply a ramp may leave the motorway
 const TAPER = 22, ALONG = 10, RAMP_TIP = 4
 
 // A ramp that starts or ends on the motorway (sn, on a motorway segment) and leads to far: it never meets the motorway
@@ -513,7 +407,7 @@ export function heightsOf(line, env, y0, y1, over = []) {
   for (let i = 1; i < n; i++) s.push(s[i - 1] + dist(line[i], line[i - 1]))
   const L = s[n - 1], g = line.map(p => env.ground ? env.ground(p[0], p[1]) : 0)
   // a bridge over water: its deck well over the water, ramping down at about 1 in 7
-  const lift = new Array(n).fill(-Infinity)
+  const lift = Array.from({ length: n }, () => -Infinity)
   const bump = (sc, top, flat) => { for (let i = 0; i < n; i++) lift[i] = Math.max(lift[i], top - Math.max(0, Math.abs(s[i] - sc) - flat) / 7) }
   // (env.waterY: the water's level, one for the whole board or waterY(x, z) where it differs, as on the map)
   const wy = (x, z) => typeof env.waterY === 'function' ? env.waterY(x, z) : env.waterY ?? .55
@@ -605,7 +499,7 @@ export function buildRoad(N, type, a, b, via = null, env = {}, street = null) {
   const segs = []
   for (let i = 1; i < cuts.length; i++) {
     const s0 = cuts[i - 1].s, s1 = cuts[i].s
-    const pts = line.filter((p, k) => { const sk = nearestOn(line, p).s; return sk > s0 + .4 && sk < s1 - .4 }).map(p => [...p])
+    const pts = line.filter(p => { const sk = nearestOn(line, p).s; return sk > s0 + .4 && sk < s1 - .4 }).map(p => [...p])
     const na = cuts[i - 1].node, nb = cuts[i].node
     pts.unshift(MG && i === 1 ? [...line[0]] : [na.x, na.z, na.y]); pts.push([nb.x, nb.z, nb.y])
     // (a ramp's way: 1 along its points, -1 against them; from the motorway, an exit runs along them)
@@ -724,7 +618,7 @@ export function streetNet(N, list = streets(N)) {
   const cut = new Set(), ghosts = {}
   for (const [id, wh] of Object.entries(N.whole ?? {})) {
     const r = byId[id]
-    if (r && !byId[id + '.2'] && Math.abs(r.len - wh.len) < 1) continue
+    if (r && (N.whole[id + '.2'] || !byId[id + '.2']) && Math.abs(r.len - wh.len) < 1) continue
     cut.add(id)
     const line = wh.line.map(p => Object.assign([p[0], p[1]], { y: p[2] })), s = [0]
     for (let i = 1; i < line.length; i++) s.push(s[i - 1] + dist(line[i], line[i - 1]))

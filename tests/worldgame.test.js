@@ -51,7 +51,7 @@ describe('fitting a place', () => {
 describe('placing the game', () => {
   // a synthetic map: the old board doubled in size, land everywhere, a road every 60 units, water south of z = -60
   const toNew = (lat, lon) => latLonToOld(lat, lon).map(v => v * 2)
-  const road = (x, z) => Math.min(((x % 60) + 60) % 60, 60 - ((x % 60) + 60) % 60)
+  const road = x => Math.min(((x % 60) + 60) % 60, 60 - ((x % 60) + 60) % 60)
   const placed = placeGame({ toNew, land: (x, z) => z > -60, onWater: (x, z) => z < -60, shoreAt: () => true, road, named: () => null, fixed: {} })
   test('every place is placed, none lost', () => {
     expect(placed.lost).toEqual([])

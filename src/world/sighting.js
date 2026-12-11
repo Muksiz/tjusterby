@@ -1,5 +1,4 @@
 // A rare sighting at night (the man on a stool in the Hindhår forest, world/watcher.js): no DOM or three.js.
-import { HINDHAR_FOREST } from '../data.js'
 import { inPoly } from './geo.js'
 
 // Each nightfall (night rising past NIGHT_ON) rolls once: with `chance` he is there that night, at one of `spots`
@@ -25,10 +24,10 @@ export function sighting({ spots = 1, chance = SIGHTING_CHANCE, rnd = Math.rando
 
 // Where he may sit: gaps in the forest round Hindhår, off the airport plot, each facing the nearest road.
 // L: the land; trees: buildAirForest's (order 9: off the plot, never felled); rnd: e.g. geo.js rng(seed); polys: the
-// forest's outline (the board's own; the map gives it moved to its own units)
+// forest's outline in the map's units (watch.js hindharForest)
 // within NEAR of a road, but no closer than OFF: in the trees, with the road in sight (roadD stops at 40)
 export const GAP = 4, WOODS = 9, OFF = 8, NEAR = 30
-export function watcherSpots(L, trees, rnd, n = 12, polys = HINDHAR_FOREST) {
+export function watcherSpots(L, trees, rnd, n, polys) {
   const keep = trees.filter(t => t.order >= 9), spots = []
   const xs = polys.flat().map(p => p[0]), zs = polys.flat().map(p => p[1])
   const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs)

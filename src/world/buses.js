@@ -51,7 +51,7 @@ export function pickEdges(ends, targets) {
 // off the street's junctions (its bays need a straight stretch). P: the planner; byId: the streets by id (their line
 // and width w)
 export function placeStop(P, byId) {
-  const [id0, at] = BUS_STOP.busA, a = oldAt(...at), q = P.snap(a[0], a[1])
+  const [, at] = BUS_STOP.busA, a = oldAt(...at), q = P.snap(a[0], a[1])
   if (!q) return null
   const road = byId.get(q.id), r = P.roads.find(o => o.id === q.id)
   if (!road || !r) return null

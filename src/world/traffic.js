@@ -1,6 +1,6 @@
 // Background traffic: where the cars go. No three.js: vehicles.js draws them and keeps them apart.
 //
-// Every car follows a tour of its own through the road graph (roadnet.js: net.graph): along a road, at a junction
+// Every car follows a tour of its own through the road graph (roadgraph.js streetNet: net.graph): along a road, at a junction
 // straight on or round a curve onto another, at a dead end round in a loop and back. A tour either runs off the board at an
 // edge (the car leaves; a new one comes on at an edge) or, after `BUDGET` units, ends part way along a road, where the
 // next one starts (next): so a car only ever comes or goes at the edge of the board.
@@ -23,6 +23,8 @@ const BUDGET = 1600
 export const TRIP_EDGE = .3, TRIP_PARK = .1, TRIP_POOL = 48
 // (what turning round at a dead end costs a trip, in units of road, on top of the way there and back)
 const TURN_COST = 60
+// (how many goals a trip tries for one it can get to, before it heads off the board)
+const TRIP_TRIES = 6
 // how far from a junction's middle a car leaves one road and joins the next (the curve between)
 const TURN = { e18: 8, road: 5.5 }
 const A_LAT = 7, BRAKE = 9
@@ -49,59 +51,80 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
   }
   const deadAt = (id, end, p) => { const k = id + ':' + end; if (!deads.has(k)) deads.set(k, { p, m: [], dead: true }); return deads.get(k) }
 
-  // Shortest ways for the tours with a goal (vehicles.js: the raggare's meetups): how far each node is from a car park's
-  // dead end, or from the nearest edge of the board, along the open roads (Dijkstra over the nodes)
-  function distFrom(seeds) {
-    const adj = new Map(), link = (a, b, w) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push([b, w]) }
-    for (const r of Object.values(R)) if (open(r.id)) { const k = weight(r.id); for (let i = 1; i < r.stops.length; i++) { const a = r.stops[i - 1], b = r.stops[i], w = Math.abs(b.s - a.s) * k; link(a.node, b.node, w); link(b.node, a.node, w) } }
-    const D = new Map(), H = []
+  // The cheapest ways for the tours with a goal (the raggare's meetups, vehicles.js; the trips, below), at the cost of
+  // each street's length times its weight. A car can't turn back at a junction (walk: never back along the road it came
+  // by), only round at a dead end (TURN_COST more), so the costs are not by node but by how a car comes to one: along
+  // which road, from which side (an arrival, id|k|dir: at road id's k-th stop, heading dir). A goal is a junction, a
+  // car park's dead end or the edge of the board; each one's costs come from a Dijkstra run back from it over the
+  // arrivals (a heap), kept.
+  const lotEnd = r => r.ends.findIndex(e => e === 'dead') // (a car park's road: its dead end)
+  const ix = (r, s) => r.stops.findIndex(t => Math.abs(t.s - s) < 1)
+  const key = (id, k, dir) => id + '|' + k + '|' + dir
+  // every node's arrivals ([id, k, dir]), along the open roads
+  const arrivals = new Map()
+  for (const r of Object.values(R)) {
+    if (!open(r.id)) continue
+    r.stops.forEach((t, k) => {
+      if (!arrivals.has(t.node)) arrivals.set(t.node, [])
+      // (heading on along the road (dir 1) a car comes to the stop from the road before it, heading back from the road
+      // after it: a stop at the road's very end has the one side only)
+      if (t.s > .5) arrivals.get(t.node).push([r.id, k, 1])
+      if (t.s < r.len - .5) arrivals.get(t.node).push([r.id, k, -1])
+    })
+  }
+  const terminal = (goal, id, end) => goal.lot ? id === goal.lot.road && end === lotEnd(R[id]) : !!goal.edge && R[id].ends[end] === 'edge'
+  const plans = new Map()
+  function plan(goal) {
+    const gk = goal.lot ?? goal.node ?? 'edge'
+    if (plans.has(gk)) return plans.get(gk)
+    const A = new Map(), H = []
     const push = e => { H.push(e); let i = H.length - 1; while (i) { const j = (i - 1) >> 1; if (H[j][1] <= H[i][1]) break; [H[i], H[j]] = [H[j], H[i]]; i = j } }
     const pop = () => {
       const top = H[0], last = H.pop()
       if (H.length) { H[0] = last; let i = 0; for (;;) { const a = 2 * i + 1, b = a + 1; let m = i; if (a < H.length && H[a][1] < H[m][1]) m = a; if (b < H.length && H[b][1] < H[m][1]) m = b; if (m === i) break; [H[i], H[m]] = [H[m], H[i]]; i = m } }
       return top
     }
-    for (const [n, d] of seeds) if (d < (D.get(n) ?? Infinity)) { D.set(n, d); push([n, d]) }
+    const set = (st, v) => { const k = key(...st); if (v < (A.get(k) ?? Infinity)) { A.set(k, v); push([st, v]) } }
+    // a way out of a node, leave [id, k, dir], costs v from there: every arrival there may take it but the one it
+    // would turn back along
+    const out = (node, [id, k, dir], v) => { for (const st of arrivals.get(node) ?? []) if (!(st[0] === id && st[1] === k && st[2] === -dir)) set(st, v) }
+    if (goal.node) for (const st of arrivals.get(goal.node) ?? []) set(st, 0)
+    for (const r of Object.values(R)) {
+      if (!open(r.id) || !r.stops.length) continue
+      for (const end of [0, 1]) if (terminal(goal, r.id, end)) {
+        const k = end ? r.stops.length - 1 : 0
+        out(r.stops[k].node, [r.id, k, end ? 1 : -1], Math.abs((end ? r.len : 0) - r.stops[k].s) * weight(r.id))
+      }
+    }
     while (H.length) {
-      const [n, d] = pop()
-      if (d > D.get(n)) continue
-      for (const [m, w] of adj.get(n) ?? []) if (d + w < (D.get(m) ?? Infinity)) { D.set(m, d + w); push([m, d + w]) }
+      const [[id, k, dir], v] = pop()
+      if (v > A.get(key(id, k, dir))) continue
+      const r = R[id], w = weight(id), p = k - dir
+      // (come along the stretch from the stop behind; or round at the dead end behind it, if there is one)
+      if (p >= 0 && p < r.stops.length) out(r.stops[p].node, [id, p, dir], Math.abs(r.stops[k].s - r.stops[p].s) * w + v)
+      else { const end = dir > 0 ? 0 : 1; if (r.ends[end] === 'dead') out(r.stops[k].node, [id, k, -dir], 2 * Math.abs((end ? r.len : 0) - r.stops[k].s) * w + TURN_COST + v) }
     }
-    return D
+    plans.set(gk, A)
+    return A
   }
-  // (each seed: the stop next to a road's end, and how far that end is from it)
-  const endSeeds = test => Object.values(R).flatMap(r => !open(r.id) ? [] : r.ends.flatMap((e, end) => {
-    if (!test(r, e, end) || !r.stops.length) return []
-    const st = end ? r.stops[r.stops.length - 1] : r.stops[0]
-    return [[st.node, Math.abs((end ? r.len : 0) - st.s)]]
-  }))
-  const lotEnd = (r, lot) => r.ends.findIndex(e => e === 'dead') // (a car park's road: its dead end)
-  const toEdge = distFrom(endSeeds((r, e) => e === 'edge'))
-  const toLot = new Map()
-  const lotDist = lot => { if (!toLot.has(lot)) toLot.set(lot, distFrom(endSeeds((r, e, end) => r.id === lot.road && end === lotEnd(r, lot)))); return toLot.get(lot) }
-  // how far it is to the goal going way (id, s, dir) from a node: to the next node, and on from there; or to the end of
-  // the road, if that is where the goal is
+  // the cost to the goal from s along road id heading dir: on to the next stop and from there, or down to the end of
+  // the road (the goal; or a dead end to turn round in and back to the stop behind)
   function goalCost(goal, id, s, dir) {
-    const r = R[id], k = weight(id), stop = dir > 0 ? r.stops.find(t => t.s > s + .5) : r.stops.findLast(t => t.s < s - .5)
-    if (stop) return Math.abs(stop.s - s) * k + (goalDist(goal).get(stop.node) ?? Infinity)
-    const end = dir > 0 ? 1 : 0, e = r.ends[end], toEnd = Math.abs((end ? r.len : 0) - s)
-    if (goal.lot ? id === goal.lot.road && end === lotEnd(r, goal.lot) : !goal.node && e === 'edge') return toEnd * k
-    // (a trip may go down a dead end to turn round there and come back, if that is the way: to the end, back past
-    // where it is, to the junction behind it, and on from there)
-    if (goal.trip && e === 'dead') {
-      const back = dir > 0 ? r.stops.findLast(t => t.s < s + .5) : r.stops.find(t => t.s > s - .5)
-      if (back) return (2 * toEnd + Math.abs(s - back.s)) * k + TURN_COST + (goalDist(goal).get(back.node) ?? Infinity)
-    }
-    return Infinity
+    const r = R[id], w = weight(id), A = plan(goal), at = (k, d) => A.get(key(id, k, d)) ?? Infinity
+    const here = ix(r, s), next = here >= 0 ? here + dir : dir > 0 ? r.stops.findIndex(t => t.s > s) : r.stops.findLastIndex(t => t.s < s)
+    if (next >= 0 && next < r.stops.length && (here < 0 || here !== next)) return Math.abs(r.stops[next].s - s) * w + at(next, dir)
+    const end = dir > 0 ? 1 : 0, toEnd = Math.abs((end ? r.len : 0) - s)
+    if (terminal(goal, id, end)) return toEnd * w
+    if (r.ends[end] !== 'dead') return Infinity
+    const back = here >= 0 ? here : dir > 0 ? r.stops.findLastIndex(t => t.s < s) : r.stops.findIndex(t => t.s > s)
+    return back < 0 ? Infinity : (2 * toEnd + Math.abs(s - r.stops[back].s)) * w + TURN_COST + at(back, -dir)
   }
-  const goalDist = goal => goal.lot ? lotDist(goal.lot) : goal.node ? nodeDist(goal.node) : toEdge
 
   // Trips (trips set: the map's road cars): a tour that starts without a goal is given one, so a car drives somewhere
   // the cheapest way (weight: a street's cost per unit of length, ways.js smallStreets) instead of wandering, and the
   // traffic gathers on the main roads, with the small streets only at either end of a trip. A goal is off the board
   // (TRIP_EDGE of them), a free bay in a car park at a dead end (TRIP_PARK), or one of TRIP_POOL junctions picked once
-  // (each a Dijkstra over the nodes, kept). Reached, the car goes on by the old random walk to the end of its tour.
-  const nodeD = new Map(), nodeDist = n => { if (!nodeD.has(n)) nodeD.set(n, distFrom([[n, 0]])); return nodeD.get(n) }
+  // (each planned once, plan). Reached, the car goes on by the old random walk to the end of its tour.
   let pool = null
   function tripGoal(rand) {
     const u = rand()
@@ -345,7 +368,12 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
   // (tourId: a number for each tour, for debug mode's log)
   let tours = 0
   function tour(st, rand) {
-    if (trips && !st.goal && R[st.id]?.kind !== 'e18') st = { ...st, goal: tripGoal(rand) }
+    // (a goal it can get to from here: some of the map's streets meet the rest only off the board)
+    if (trips && !st.goal && R[st.id]?.kind !== 'e18') {
+      let goal = null
+      for (let k = 0; k < TRIP_TRIES && !goal; k++) { const g = tripGoal(rand); if (g && goalCost(g, st.id, st.s, st.dir) < Infinity) goal = g }
+      st = { ...st, goal: goal ?? { edge: true, trip: true } }
+    }
     const { legs, passes, next, reached } = walk(st, rand)
     const P = build(legs, passes)
     P.tourId = ++tours
@@ -355,6 +383,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     P.trip = st.goal?.trip ? (st.goal.node ? 'node' : st.goal.lot ? 'lot' : 'edge') : null
     P.tripTo = st.goal?.node ?? null
     P.reached = reached
+    P.startS = st.s; P.startDir = st.dir
     return P
   }
 

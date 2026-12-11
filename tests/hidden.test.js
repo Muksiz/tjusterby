@@ -13,7 +13,7 @@ const displays = sel => [...css.matchAll(/(?<=^|[}\n])\s*([^{}@]+)\{([^}]*)\}/g)
 const global = /(^|})\s*\[hidden\]\s*\{\s*display\s*:\s*none\s*!important/.test(css)
 
 test('every element hidden in the markup stays hidden whatever its class sets', () => {
-  const tags = [...html.matchAll(/<[a-z][^>]*\shidden(?=[\s>\/])[^>]*>/g)].map(m => m[0])
+  const tags = [...html.matchAll(/<[a-z][^>]*\shidden(?=[\s>/])[^>]*>/g)].map(m => m[0])
   expect(tags.length).toBeGreaterThan(5)
   for (const t of tags) {
     const id = t.match(/\sid="([^"]+)"/)?.[1], cls = t.match(/\sclass="([^"]+)"/)?.[1]?.split(/\s+/) ?? []

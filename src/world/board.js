@@ -55,7 +55,7 @@ export function paintBoard(B, depth) {
   const kindAt = (x, z) => { const k = at(x, z); return k < 0 ? 0 : KIND_ALPHA[idx[k]] }
   const water = (x, z) => kindAt(x, z) === ALPHA.water
   const wet = fieldAt(wetness(k => KIND_ALPHA[idx[k]] === ALPHA.water, G.w, G.h), G.w, G.h, G.x0, G.z0, 1 / 255)
-  const farm = (x, z) => { const k = at(x, z); return k >= 0 && /^farm/.test(KINDS[idx[k]]) }
+  const farm = (x, z) => { const k = at(x, z); return k >= 0 && KINDS[idx[k]]?.startsWith('farm') === true }
   const waterY = (x, z) => {
     const Wm = meta.water, i = Math.floor(x - Wm.x0), j = Math.floor(z - Wm.z0), v = i >= 0 && j >= 0 && i < Wm.w && j < Wm.h ? wlev[j * Wm.w + i] : -32768
     return v === -32768 ? 0 : v / 100

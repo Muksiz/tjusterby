@@ -2,7 +2,7 @@
 // signs, the snow poles along the road and the power line across the field.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { rng, noise2, smooth, mix } from '../lib/rand.js'
+import { rng, smooth } from '../lib/rand.js'
 import { roadY, LANE } from '../lib/road.js'
 import { carS, FLASH_AT, flash } from '../lib/timeline.js'
 import { groundH } from './terrain.js'
@@ -58,7 +58,7 @@ function house({ w = 11, d = 7, h = 3, rise = 2.6, clad = 'red', storeys = 1, ch
   walls.material.map.rotation = 0
   g.add(walls)
   // white corner boards, eaves and window frames; the windows' panes glow
-  const white = [], panes = [], dark = []
+  const white = [], panes = []
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) white.push(put(box(.2, H, .2), { x: sx * (w / 2 + .02), z: sz * (d / 2 + .02) }))
   white.push(put(new THREE.BoxGeometry(w + .3, .18, .14), { y: H - .1, z: d / 2 + .06 }), put(new THREE.BoxGeometry(w + .3, .18, .14), { y: H - .1, z: -d / 2 - .06 }))
   const nWin = Math.max(2, Math.floor(w / 2.6))

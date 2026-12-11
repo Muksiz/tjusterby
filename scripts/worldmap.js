@@ -22,7 +22,7 @@ import { toTM35, fromTM35 } from './mapimport/tm35.js'
 import { sheets2For, sheet2Url, fillFromSheet } from './worldmap/dem.js'
 import { waterLevels, levelNear, waterSdf, sampler } from './worldmap/water.js'
 import { cachedElements, roadWays } from './worldmap/osm.js'
-import { buildNetwork, edgesAt } from './worldmap/roads.js'
+import { buildNetwork } from './worldmap/roads.js'
 import { writeNet } from './worldmap/net.js'
 import { paintGround, finishGround, waterOf, shapeHeights, distanceIn } from './worldmap/land.js'
 import { KINDS } from '../src/world/paint.js'
@@ -109,7 +109,6 @@ const inWater = (x, z) => { const k = cellOf(x, z); return k >= 0 && mask.water[
 const levelAt = (x, z) => { const k = cellOf(x, z), v = k >= 0 ? near[k] : NaN; return Number.isFinite(v) ? v : 0 }
 const env = { ground: (x, z) => inWater(x, z) ? Math.max(ground.at(x, z), levelAt(x, z)) : ground.at(x, z), water: inWater, waterY: levelAt }
 const { N, ramps, refused } = writeNet(G, id, env)
-const at = edgesAt(G)
 console.log(`roads: ${Object.keys(N.nodes).length} nodes, ${Object.keys(N.segs).length} segments, ${ramps} ramps (${refused.length} refused: ${[...new Set(refused)].join('; ')}) (${took()})`)
 
 // ---------- the places ----------

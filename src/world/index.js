@@ -13,7 +13,7 @@ import { buildWater, dressWater } from './water.js'
 import { waterTime, waterSky } from './watershader.js'
 import { buildRoads } from './roads.js'
 import { groundOf } from './roadland.js'
-import { setRoadActions, actionsOf, replay, cloneNet } from './roadgraph.js'
+import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
 import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
 import { plantChunk, houseGrid } from './forest.js'
@@ -31,14 +31,13 @@ import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildVehicles } from './vehicles.js'
-import { Path } from './geo.js'
 import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
 import { planner, smallStreets } from './ways.js'
 import { faceStreets, gateTracks, placeDirt, fleetRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
-import { TIPS, HAULS, MAIN } from './land.js'
+import { TIPS, HAULS, TUNNEL } from './land.js'
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
@@ -195,9 +194,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
   natural = levelPads(natural, padsOf(places.game, places.rooms), { water }).height
   const laidLots = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
+  keepWhole(N)
   // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
-  const roadEnv = { ground: natural, water, waterY }
-  replay(N, actionsOf(ROAD_BOARD), roadEnv)
+  const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
+  const wholeNet = roadActs.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
+  replay(N, roadActs, roadEnv)
   progress('Lägger vägarna…', .48)
   await paint()
   const roads = buildRoads(scene, N, { natural, water, wet })
@@ -232,7 +233,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // its tunnel from Tjusterby C to Gammelbacka, where the board has it (tunnel.js): down a cutting, under the ground and
   // the roads over it (its mouths kept off the streets), up another; there the line keeps to the ground, no viaduct or
   // embankment, and the land's tunnel lookups are the ones the board's rail builder draws its walls and headwalls from
-  const tun = tunnelOn(railLine, sampleCurve(RAIL, 1.5), (x, z) => fromOld(S, x, z), MAIN.tunnel, L.roads.map(r => r.line))
+  const tun = tunnelOn(railLine, sampleCurve(RAIL, 1.5), (x, z) => fromOld(S, x, z), TUNNEL, L.roads.map(r => r.line))
   const railR = railOn(L, N, railLine, water, { keep: tun?.span })
   const railBank = tun ? (x, z, half) => tun.span(x, z) ? null : railR.bankAt(x, z, half) : railR.bankAt
   if (tun) {
@@ -297,14 +298,15 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the trucks and buses keep to the main roads: ways.js smallStreets)
   // (and the background cars' trips weigh the streets the same: traffic.js)
   L.roadWeight = smallStreets(L.roads, N)
-  const ways = planner(L.net.graph, { weight: L.roadWeight, ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
+  const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
+  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
   placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3 && hg.free(x, z, 4), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) })
   // the bus stop in Tjusterby (buses.js), its bays and shelters drawn by world/sites.js
   L.stops = {}
-  { const st = placeStop(ways, new Map(L.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
+  { const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
   {
     const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
     hg = freeOf([...Object.values(TIPS).flatMap(t => along(t, 9)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
@@ -322,7 +324,7 @@ export async function createWorld(container, hooks, opts = {}) {
   L.airH = plot.airH
   // the road's surface (board.js)
   roadSurface(L)
-  const e18Id = L.roads.filter(s => s.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.id
+  const e18Id = fleetNet.roads.filter(s => s.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.id
   const streetOf = L.net.street
   L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   const emit = buildParticles(scene)
@@ -348,13 +350,13 @@ export async function createWorld(container, hooks, opts = {}) {
   L.isWater = water
   // the player's trucks' routes along the streets (fleet.js), built with the board's route builder; the dirt roads
   // (each street's line carries its surface's height at every point, as the roads are drawn: the routes keep to it)
-  const out = Object.fromEntries(L.roads.map(r => [r.id, clipToBoard(r.line, .2)]))
+  const out = Object.fromEntries(fleetNet.roads.map(r => [r.id, clipToBoard(r.line, .2)]))
   const dirtG = new THREE.Group(); scene.add(dirtG)
   const dirt = dirtWorks(L, dirtG, HAULS, TIPS), kit = routeKit(L, out)
   // the roads closed to traffic (traffic.js drives round them, vehicles.js fades out the cars on them), and a counter that
   // moves on each change (as world/infra.js has them)
   const closed = Object.assign(new Set(), { gen: 0 })
-  const close = (id, on) => { if (on === closed.has(id)) return; on ? closed.add(id) : closed.delete(id); closed.gen++ }
+  const close = (id, on) => { if (on === closed.has(id)) return; if (on) closed.add(id); else closed.delete(id); closed.gen++ }
   // cones and a barrier across each cut road's way in (places.js buildCones), shown while it is cut
   for (const c of Object.values(cuts)) c.cones = buildCones(scene, c.ends, L.height)
   const cutNow = {}, shownNow = {}
@@ -467,7 +469,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const pier = pierModel()
     pier.position.set(port.pier.x, 1, port.pier.z); pier.rotation.y = port.pier.a
     scene.add(pier)
-    tanker = buildTanker(scene, emit, { berth: port.berth, route: port.route, turn: 3, k: oldK })
+    tanker = buildTanker(scene, emit, { berth: port.berth, route: port.route, turn: port.turn, k: oldK })
   }
   // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
   // (the sea takes it)
@@ -515,7 +517,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // vehicle drives on
   const folCam = { o: null, last: null }
   controls.addEventListener('start', () => {
-    if (fly?.then && !follow) hooks.onFollow?.(null); fly = null
+    if (fly?.follow && !follow) hooks.onFollow?.(null); fly = null
     // (grabbing the map mid-glide: the view stays where the player took it)
     if (follow && folCam.o === follow && !folCam.last) folCam.last = follow.getWorldPosition(new THREE.Vector3())
   })
@@ -540,7 +542,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (reduce) { setView(view(_fp.x, _fp.z, dist, .9, sph.theta)); startFollow(o); return }
     flyTo(view(_fp.x, _fp.z, dist, .9, sph.theta), 1.6)
     // (the chip changes at once, while the camera is on its way)
-    if (fly) { fly.then = o; hooks.onFollow?.(o.userData.kind, o) }
+    if (fly) { fly.follow = o; hooks.onFollow?.(o.userData.kind, o) }
   }
   // an event: follow o, or (autoFollow off) fly to where it is
   function eventAt(o, dist = 90) {
@@ -550,7 +552,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   function followCycle(dir) {
     const objs = followNow().filter(o => o.visible !== false && o.parent)
-    const cur = follow ?? fly?.then
+    const cur = follow ?? fly?.follow
     const key = o => o.userData.kind === 'dumper' ? (o.userData.jokerit ? 'dumper-jok' : 'dumper-ifk') : o.userData.kind
     const o = followNext(objs.map(o => ({ o, kind: key(o), d: o.getWorldPosition(_fp).distanceToSquared(controls.target) })), cur ? key(cur) : null, dir)
     if (o) followTo(o, clamp(camera.position.distanceTo(controls.target), 60, 170))
@@ -863,16 +865,16 @@ export async function createWorld(container, hooks, opts = {}) {
     if (seasonMode === 'cycle') yearT += dt
     { const w = winterAt(seasonMode, yearT); if (w !== winter.on) { winter.set(w); lv?.winter.set(w) } }
     // a scripted camera (cinematic) overrides flights and following
-    orbitFollow(!!(follow || fly?.then))
+    orbitFollow(!!(follow || fly?.follow))
     if (cine) { fly = follow = null; setView(cine(dt)) }
     if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
-      if (fly.then) fly.then.getWorldPosition(fly.to.target)
+      if (fly.follow) fly.follow.getWorldPosition(fly.to.target)
       const k = easeInOut(fly.t), a = fly.from, b = fly.to
       controls.target.lerpVectors(a.target, b.target, k)
       const dist = Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * k)
       camera.position.setFromSpherical(new THREE.Spherical(dist, a.phi + (b.phi - a.phi) * k, a.theta + (b.theta - a.theta) * k)).add(controls.target)
-      if (fly.t >= 1) { const o = fly.then; fly = null; if (o?.parent && o.visible !== false) startFollow(o) }
+      if (fly.t >= 1) { const o = fly.follow; fly = null; if (o?.parent && o.visible !== false) startFollow(o) }
     } else if (follow) {
       if (!follow.parent || follow.visible === false) { follow = null; hooks.onFollow?.(null) }
       else {
@@ -1149,7 +1151,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // the follow chip's arrows: the next (dir 1) or previous (-1) kind of vehicle
     followCycle,
     setAutoFollow(on) { autoFollow = !!on },
-    stopFollow() { follow = null; if (fly) fly.then = null },
+    stopFollow() { follow = null; if (fly) fly.follow = null },
     // (for the vehicles' pieces of the port: what can be followed, and an event to go and look at)
     followable, eventAt,
     // a gravel run to Hax, and the truck breaking down on the way; Pedro sabotages Jokerit's dump truck i

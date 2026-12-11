@@ -1,7 +1,6 @@
 // The swimming hall.
 import * as THREE from 'three'
 import { part, merge, box, MAT, mesh, signMesh } from '../../world/kit.js'
-import { glass } from './tower.js'
 
 function swimHall() {
   const g = new THREE.Group()

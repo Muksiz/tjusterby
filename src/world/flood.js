@@ -139,7 +139,7 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
     island(o, hut = 7) {
       const a = o.rotation.y, ux = Math.cos(a), uz = -Math.sin(a), mx = o.position.x + ux * hut / 2, mz = o.position.z + uz * hut / 2
       const e = (x, z) => { const dx = x - mx, dz = z - mz, u = dx * ux + dz * uz, v = -dx * uz + dz * ux; return Math.hypot(u / (hut / 2 + 3.2), v / 3.6) }
-      // away from it the ground as it would be without the hill (MAIN.hills: the one o stands on), sunk like the rest
+      // away from it the ground as it would be without the hill (L.map.hills: the one o stands on), sunk like the rest
       const hill = (L.map.hills ?? []).find(([x, z, r]) => Math.hypot(o.position.x - x, o.position.z - z) < r)
       const bump = (x, z) => { if (!hill) return 0; const d = Math.hypot(x - hill[0], z - hill[1]); return d < hill[2] ? hill[3] * (.5 + .5 * Math.cos(Math.PI * d / hill[2])) : 0 }
       const target = (x, z, y0) => {
