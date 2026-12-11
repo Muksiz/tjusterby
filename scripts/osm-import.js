@@ -1,12 +1,12 @@
 #!/usr/bin/env bun
-// Build the realistic-scale map's tiles (issue #89) from OpenStreetMap and Copernicus GLO-30:
+// Build the OpenStreetMap import's tiles (issue #89) from OpenStreetMap and Copernicus GLO-30, for scripts/worldmap.js:
 //
 //   bun scripts/osm-import.js [main|lovisa] [--refetch]
 //
 // Fetches the board's area from Overpass in chunks (cached in scripts/.osm-cache/<board>/, git-ignored) and the
-// terrain heights from Copernicus' open bucket, and writes public/map/<board>/: meta.json, one t_<ix>_<iz>.json per
-// 1 km tile (src/map/tilefmt.js), height.bin and overview.png (the whole board as one picture, for the far view). The build copies public/ as it is, so the game itself never
-// makes a request outside its own files.
+// terrain heights from Copernicus' open bucket, and writes scripts/osm-tiles/<board>/ (kept in the repository, not
+// served: scripts/worldmap.js reads it): meta.json, one t_<ix>_<iz>.json per 1 km tile (src/map/tilefmt.js), height.bin
+// and overview.png (the whole board as one picture).
 // Map data © OpenStreetMap contributors, ODbL. Heights: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus
 // Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 import { mkdirSync, existsSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs'
@@ -23,7 +23,7 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const args = process.argv.slice(2), id = args.find(a => !a.startsWith('-')) || 'main'
 const B = BOARDS[id]
 if (!B) { console.error(`unknown board ${id}: one of ${Object.keys(BOARDS).join(', ')}`); process.exit(1) }
-const CACHE = join(ROOT, 'scripts', '.osm-cache', id), OUT = join(ROOT, 'public', 'map', id)
+const CACHE = join(ROOT, 'scripts', '.osm-cache', id), OUT = join(ROOT, 'scripts', 'osm-tiles', id)
 mkdirSync(CACHE, { recursive: true })
 
 // ---------- OpenStreetMap ----------

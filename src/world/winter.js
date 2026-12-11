@@ -11,7 +11,7 @@ export const SNACKVIKEN = [716, 672, 46]
 const uSpot = { value: new THREE.Vector3(...SNACKVIKEN) }
 // the spot is a uniform shared by every map's materials: it is only there while the main map is on show
 export const snowSpot = on => { uSpot.value.z = on ? SNACKVIKEN[2] : 0 }
-// where the spot is on a map other than the board's (the simplified map's bay): before buildWinter
+// where the spot is on a map other than the board's (the map's bay): before buildWinter
 export function setSnowSpot(x, z, r) {
   SNACKVIKEN.splice(0, 3, x, z, r)
   uSpot.value.set(x, z, uSpot.value.z > 0 ? r : 0)

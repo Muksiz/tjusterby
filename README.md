@@ -6,7 +6,7 @@
 
 ## Höjdpunkter
 
-- **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data och höjddata från Lantmäteriverket: den verkliga trakten runt Tjusterby i ungefär skala 1:12 000, där vägar, hus och träd står i spelets storlek. Den gamla, mindre spelplanen finns kvar med `?map=gammal` så länge den behövs. Dagen går över i natt och tillbaka (sol/måne-knappen växlar mellan dag, natt och dygnet runt), sommar blir vinter (löv/snöflinga-knappen: sommar, vinter eller årstiderna som växlar), och pendlarna kör till jobbet på dagen och hem igen.
+- **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data och höjddata från Lantmäteriverket: den verkliga trakten runt Tjusterby i ungefär skala 1:12 000, där vägar, hus och träd står i spelets storlek. Dagen går över i natt och tillbaka (sol/måne-knappen växlar mellan dag, natt och dygnet runt), sommar blir vinter (löv/snöflinga-knappen: sommar, vinter eller årstiderna som växlar), och pendlarna kör till jobbet på dagen och hem igen.
 - **Kameran:** Dra eller WASD (och piltangenterna) för att flytta, högerdra eller Q/E för att vrida, hjul eller mellanslag/Shift för att höja och sänka (zooma), R för att flytta snabbare. Tangenterna läses efter var de sitter, så WASD fungerar även med Dvorak, AZERTY och andra layouter.
 - **Politik & press:** Ge kuvert, ordna korvgrillfester och bjud fullmäktige på hummermiddag.
 - **Syntetiserad ljudbild:** Ljudeffekter, bilradio och kamerastyrd ambiens.
@@ -58,15 +58,19 @@ tjusterby/
 │   │   ├── lovisa/                 # Landmärken i Lovisa
 │   │   └── tabletop/               # Tärningar, spelpengar och reservhus
 │   ├── editor/                     # Modellredigeraren (editor.html, bara på utvecklingsservern)
-│   ├── simple/                     # Kartan: den verkliga trakten i ungefär 1:6 mot modellerna (standard)
-│   │   ├── index.js                # Renderer, ljus, kamera, interaktion och resan till Lovisa
-│   │   ├── lovisa.js               # Lovisa på den nya kartan
-│   │   └── table.js                # Spelplanens sidor, ram och bord
-│   └── world/                      # 3D-dioramat i Three.js (fordon, platser, vägar; delas av båda kartorna)
-│       ├── index.js                # Den gamla spelplanen (?map=gammal)
-│       ├── lovisa.js               # Lovisa-kartan: stad, hamn, kärnkraftverk och upplopp
-│       ├── terrain.js              # Terrängmesh, marktextur, vatten och bordsskiva
-│       ├── land.js / geo.js        # Höjdfält, avståndsfält, tomtplatser och geometri
+│   ├── map/                        # Kartimportens format och mark (delas av skripten och spelet)
+│   └── world/                      # Världen: den verkliga trakten i ungefär 1:6 mot modellerna, i Three.js
+│       ├── index.js                # Renderer, ljus, kamera, interaktion och resan till Lovisa
+│       ├── lovisa.js               # Lovisa: stad, hamn, kärnkraftverk och upplopp
+│       ├── board.js / scale.js     # Kartans filer och skala (public/map/main, public/map/lovisa)
+│       ├── terrain.js / ground.js  # Marken i rutor, skuren och fylld till vägarna
+│       ├── water.js / watershader.js  # Sjöar, älvar och hav, med djup, skum, krusningar och is
+│       ├── roads.js / roadland.js  # Vägnätet från kartan, bakat per område
+│       ├── forest.js / scenery.js  # Skog, hus och stenblock
+│       ├── places.js / props.js    # Domkyrkan, Kungsporten, herrgården, raffinaderiet, skyltar och strandbodar
+│       ├── table.js                # Spelplanens sidor, ram och bord
+│       ├── cuts.js / tunnel.js     # Vägar som spelet stänger, och Östbanans tunnel
+│       ├── land.js / geo.js        # Spelets platser och den gamla planens vägnät (testernas karta), geometri
 │       ├── frame.js / tabletop.js  # Träram med mässingsskylt samt föremål runt brädet
 │       ├── roadnet.js              # Grundvägnät, korsningar, ramper och höjder
 │       ├── roadgraph.js            # Väggraf för nybygge, uppgradering och rivning
@@ -77,8 +81,8 @@ tjusterby/
 │       ├── vehicles.js             # Fordonsrörelser, tidtabeller och skalning
 │       ├── infra.js                # Östbanan, vägskyltar, koner och fordonsrutter
 │       ├── sites.js                # Byggarbetsplatser, flygplats, stationer och fester
-│       ├── towns.js                # Bebyggelse i Borgå, Tjusterby, byarna och Sköldvik
-│       ├── nature.js               # Skog, klippor, båtar och måsar
+│       ├── towns.js                # Kungsportens parkering och höbalarna
+│       ├── nature.js               # Skogen på flygfältet, båtar och måsar
 │       ├── keys.js                 # Kameran från tangentbordet (WASD, pilar, Q/E, mellanslag/Shift, R)
 │       ├── refineryplan.js         # Sköldviks raffinaderi: cisterner, kulor, processenhet, rörbryggor, kontrollrum och arbetare
 │       ├── tanker.js / voyage.js   # Tankfartyget vid Sköldvik och dess tidtabell
@@ -99,7 +103,9 @@ tjusterby/
 │   └── intro/                      # Introfilmen (fristående three.js-film, inte i spelet än)
 ├── scripts/
 │   ├── sim.js                      # Simulator för spelbalans och tempo
-│   └── osm-import.py               # Importerar kartdata från OpenStreetMap
+│   ├── osm-import.js               # Hämtar OpenStreetMap-data och höjder till scripts/osm-tiles/
+│   ├── worldmap.js                 # Bygger världens karta (public/map/) av importen och Lantmäteriets höjdmodell
+│   └── osm-import.py               # Den gamla planens OpenStreetMap-data (src/mapdata.js)
 ├── docs/
 │   ├── game-design.md              # Speldesign, system och balansregler
 │   └── architecture.md             # Teknisk arkitektur och kodstruktur

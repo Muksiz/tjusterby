@@ -8,10 +8,10 @@ import { describe, test, expect, afterAll } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import * as THREE from 'three'
-import { waterSheet, NONE } from '../src/simple/water.js'
-import { bake, buildRoads } from '../src/simple/roads.js'
+import { waterSheet, NONE } from '../src/world/water.js'
+import { bake, buildRoads } from '../src/world/roads.js'
 import { createRoadLayer } from '../src/world/roadmesh.js'
-import { roadLand } from '../src/simple/land.js'
+import { roadLand } from '../src/world/roadland.js'
 import { streets } from '../src/world/roadgraph.js'
 import { BOARD, setBoard } from '../src/world/geo.js'
 import { instanced, box } from '../src/world/kit.js'
@@ -81,10 +81,10 @@ describe('waterSheet greedy 2D quad merging', () => {
     expect(mws.idx.length / 3).toBeLessThan(waterPx)
   })
 
-  const META = ROOT + 'public/map/simple-main/meta.json'
-  test.skipIf(!existsSync(META))('drops real simple-main water.bin triangles by >85% (from 324K to <45K) with exact area', () => {
+  const META = ROOT + 'public/map/main/meta.json'
+  test.skipIf(!existsSync(META))('drops real main water.bin triangles by >85% (from 324K to <45K) with exact area', () => {
     const meta = JSON.parse(readFileSync(META, 'utf8'))
-    const raw = readFileSync(ROOT + 'public/map/simple-main/' + meta.water.file)
+    const raw = readFileSync(ROOT + 'public/map/main/' + meta.water.file)
     const buf = meta.water.deflated ? inflateSync(raw) : raw
     const levels = new Int16Array(buf.buffer, buf.byteOffset, buf.byteLength / 2)
     let waterPx = 0

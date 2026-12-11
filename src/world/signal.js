@@ -50,7 +50,7 @@ export function stepSignal(sig, dt, busy, want) {
 }
 
 // The streets in a light's through phase (phase 0): the through street, and where it ends at the junction, the street
-// that carries straight on from it (on the simplified map a road can change its name at a light: Helsingforsvägen
+// that carries straight on from it (on the map a road can change its name at a light: Helsingforsvägen
 // going on as Nya Borgåvägen; run apart, the traffic going straight on would wait with the side road's). arms: the ways
 // out of the junction, { id, a: their direction in radians }; straight: how far off straight on (radians) still counts
 export const STRAIGHT = 45 * Math.PI / 180

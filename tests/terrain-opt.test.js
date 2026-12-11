@@ -1,11 +1,11 @@
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
-import { roadBeds, groundAt, ROAD_UP, FILL } from '../src/simple/ground.js'
-import { groundOf } from '../src/simple/land.js'
-import { chunkLod, CHUNK, TERRAIN_SUPER } from '../src/simple/lod.js'
-import { createTerrain, chunkGeometry, regionGeometry } from '../src/simple/terrain.js'
-import { SIMPLE } from '../src/simple/frame.js'
-import { buildSky } from '../src/simple/sky.js'
+import { roadBeds, groundAt, ROAD_UP, FILL } from '../src/world/ground.js'
+import { groundOf } from '../src/world/roadland.js'
+import { chunkLod, CHUNK, TERRAIN_SUPER } from '../src/world/lod.js'
+import { createTerrain, chunkGeometry, regionGeometry } from '../src/world/terrain.js'
+import { MAPS } from '../src/world/scale.js'
+import { buildSky } from '../src/world/sky.js'
 import { DAY_T, NIGHT_T } from '../src/world/daytime.js'
 
 const P = (x, z, y, w = 5) => Object.assign([x, z], { y, w })
@@ -148,7 +148,7 @@ describe('terrain LOD (High vs Low and TERRAIN_SUPER)', () => {
 })
 
 describe('pre-allocated TypedArrays in regionGeometry / chunkGeometry', () => {
-  const rect = SIMPLE.main
+  const rect = MAPS.main
   const tex = { image: {}, x0: rect.x0, z0: rect.z0, w: rect.x1 - rect.x0, h: rect.z1 - rect.z0 }
   const yAt = (x, z) => Math.sin(x * .01) * 4 + Math.cos(z * .01) * 3
 
@@ -184,7 +184,7 @@ describe('pre-allocated TypedArrays in regionGeometry / chunkGeometry', () => {
 })
 
 describe('createTerrain super-chunks, live LOD, refresh and setQuality', () => {
-  const rect = SIMPLE.main
+  const rect = MAPS.main
   const tex = { image: {}, x0: rect.x0, z0: rect.z0, w: rect.x1 - rect.x0, h: rect.z1 - rect.z0 }
 
   test('starts with ~48 coarse super-chunks instead of 594 base chunks, covering the whole board', () => {

@@ -1,6 +1,6 @@
-// The realistic-scale map's ground (issue #89): heights from the import's height grid, cut down to the sea bed where
-// the map has water at sea level. No DOM, no three.js.
-import { TILE, tileKey } from './frame.js'
+// The OpenStreetMap import's ground (scripts/osm-import.js, scripts/mapimport/): heights from its height grid, cut down
+// to the sea bed where the map has water at sea level. No DOM, no three.js.
+import { TILE } from './frame.js'
 import { SEA_KINDS } from './style.js'
 import { scanRings, shoreField } from './raster.js'
 
@@ -65,24 +65,4 @@ export function shoreOf(ix, iz, tileAt, allSea = () => false, rect = null) {
 export function groundY(h, d) {
   if (d >= 0) return Math.max(h, .15 + Math.min(d, 15) * .07)
   return -(.25 + Math.min(-d, REACH) * .09)
-}
-
-// a tile's ground as a grid of (q + 1) * (q + 1) heights, row by row from the north-west
-export function tileGround(ix, iz, heights, shore, q = 64) {
-  const out = new Float32Array((q + 1) * (q + 1)), s = TILE / q
-  for (let j = 0; j <= q; j++) for (let i = 0; i <= q; i++) {
-    const x = ix * TILE + i * s, z = iz * TILE + j * s
-    out[j * (q + 1) + i] = groundY(heights.at(x, z), shore.at(x, z))
-  }
-  return out
-}
-
-// the tiles a view needs: every tile on the board within `r` metres of (x, z), nearest first
-export function tilesNear(x, z, r, has) {
-  const out = []
-  for (let iz = Math.floor((z - r) / TILE); iz <= Math.floor((z + r) / TILE); iz++) for (let ix = Math.floor((x - r) / TILE); ix <= Math.floor((x + r) / TILE); ix++) {
-    const cx = Math.max(ix * TILE, Math.min(x, (ix + 1) * TILE)), cz = Math.max(iz * TILE, Math.min(z, (iz + 1) * TILE)), d = Math.hypot(cx - x, cz - z)
-    if (d <= r && has(tileKey(ix, iz))) out.push({ ix, iz, key: tileKey(ix, iz), d })
-  }
-  return out.sort((a, b) => a.d - b.d)
 }

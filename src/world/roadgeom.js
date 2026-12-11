@@ -23,7 +23,7 @@ import { clamp, lerp } from './geo.js'
 import { TYPES, segsAt, fromNode, lenOf, pointAt, dist, unit } from './roadgraph.js'
 
 const FILLET = 2.6, MAX_TRIM = 22, STEP = 1.5
-// (a segment may carry a width of its own, `w`: the realistic-scale map's roads, src/map/roadshape.js)
+// (a segment may carry a width of its own, `w`)
 const half = seg => (seg.w ?? TYPES[seg.type]?.w ?? 5) / 2
 const right = d => [-d[1], d[0]] // to the right of travel (as infra.js's rx, rz)
 const cross2 = (a, b) => a[0] * b[1] - a[1] * b[0]

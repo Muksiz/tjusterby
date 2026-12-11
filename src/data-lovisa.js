@@ -2,9 +2,9 @@
 // about 44 units per km; the board's north-west corner is at 60.52°N, 25.952°E). The coast, lakes, farmland, rivers,
 // the town and the roads come from OpenStreetMap through `scripts/osm-import.py lovisa` (src/mapdata-lovisa.js);
 // what the game adds (Östbanan and its station, the labels, the landmarks) is placed by hand here.
-// Reached by train: click Borgå station on the main map (world/lovisa.js builds it).
+// Reached by train: click Borgå station on the main map (world/lovisa.js builds it from public/map/lovisa/).
 import { WATER, FARM, TOWN, HARBOUR, RIVERS, OSM_ROADS, OLD_RAIL } from './mapdata-lovisa.js'
-export { TOWN, HARBOUR, OLD_RAIL }
+export { HARBOUR, OLD_RAIL }
 
 // Lovisaån runs through the town into the bay; Tessjöån and Forsby å are narrower
 export const RIVER_DEFS = [

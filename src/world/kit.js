@@ -107,6 +107,8 @@ const lotU = { value: Array.from({ length: MAX_LOTS * 2 }, () => new THREE.Vecto
 const ringU = { value: Array.from({ length: MAX_RINGS }, () => new THREE.Vector4(0, 0, 0, -1e9)) }
 let rings = 0
 export function clipRing(x, z, r, y) { if (rings < MAX_RINGS) ringU.value[rings++].set(x, z, r, y) }
+// how many lots and rings are registered, and how many the shader has room for (debug mode, the tests)
+export const clipCounts = () => ({ lots: LOTS.length, rings, maxLots: MAX_LOTS, maxRings: MAX_RINGS })
 const SIDES = new WeakMap()
 export function lotMesh(geo, mat = MAT.lot, opts) {
   if (geo.index) geo = geo.toNonIndexed()
@@ -136,7 +138,7 @@ export function lotMesh(geo, mat = MAT.lot, opts) {
   return g
 }
 // the lots' rectangles in world space, for clipUnderLots: [centre x, z, the lot's local x as cos, sin], [half its size
-// along x, z, its top's height, on]. Each frame (world/index.js): a lot can move, sink (the flood) or be hidden
+// along x, z, its top's height, on]. Each frame (index.js): a lot can move, sink (the flood) or be hidden
 const _lv = new THREE.Vector3(), _lx = new THREE.Vector3(), _lw = new THREE.Vector3()
 export function updateLotClips() {
   LOTS.forEach((m, i) => {

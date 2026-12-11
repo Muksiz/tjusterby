@@ -1,6 +1,6 @@
 // The tree: the crowns of the three kinds (spruce, pine, birch), their trunks and leaf colours, and the wind that sways
 // them. Only the model: where the trees stand and how they are drawn is world/nature.js (instanced) and
-// simple/nature.js (merged chunk meshes with three LOD tiers).
+// world/scenery.js (merged chunk meshes with three LOD tiers).
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -53,7 +53,7 @@ export function swaying(mat) {
 }
 export const crownMat = () => swaying(new THREE.MeshStandardMaterial({ roughness: .9, flatShading: true }))
 
-// Material for merged non-instanced tree-chunk meshes (simple/treechunks.js): vertex colours, flat shading, and
+// Material for merged non-instanced tree-chunk meshes (world/treechunks.js): vertex colours, flat shading, and
 // optional wind sway driven by a per-vertex vec2 aSway (x: height weight, 0 on trunks; y: phase) gated by uSway
 // (stored at mat.userData.uSway so quality switches can toggle sway live).
 export function chunkTreeMat({ sway = true } = {}) {

@@ -156,7 +156,7 @@ export function clipGeometry(wire = .12, tubular = 64, radial = 5) {
   return new THREE.TubeGeometry(curve, tubular, wire, radial).translate(0, -1.9, 0)
 }
 
-// k: how many of the map's units to one of the old board's (a simplified map is drawn bigger), for the front's reach
+// k: how many of the map's units to one of the old board's (a map is drawn bigger), for the front's reach
 export function buildGem(L, scene, emit, { low = false, k = 1 } = {}) {
   K = k
   blobs().forEach(([x, z], i) => uGem.value[i].set(x, z, -1))
