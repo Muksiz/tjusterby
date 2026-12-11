@@ -10,19 +10,23 @@ import { SIMPLE, project } from './frame.js'
 import { ROAD_UP } from './ground.js'
 import { loadBoard, paintBoard, houseList, roadSurface, railOn } from './board.js'
 import { createTerrain } from './terrain.js'
-import { buildWater } from './water.js'
+import { buildWater, dressWater } from './water.js'
+import { waterTime, waterSky } from '../world/terrain.js'
 import { buildRoads } from './roads.js'
 import { groundOf } from './land.js'
 import { setRoadActions, actionsOf, replay, cloneNet } from '../world/roadgraph.js'
 import { applyLive, createRoadTool } from '../world/roadtool.js'
-import { createForest, buildHouses } from './nature.js'
+import { createForest, buildHouses, buildRocks } from './nature.js'
 import { plantChunk, houseGrid } from './forest.js'
-import { buildPlaces, buildRefinery } from './places.js'
+import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
+import { planRocks, shoreStores, placeSigns } from './props.js'
 import { planRefinery, levelRefinery, signAngle } from './refinery.js'
 import { buildOverlay } from '../world/overlay.js'
 import { debugMode } from '../world/debugmode.js'
 import { KIND } from './paint.js'
-import { levelPlot, clearPlot, onPlot, plotPoly, PLOT } from './airport.js'
+import { levelPlot, onPlot, plotPoly, PLOT } from './airport.js'
+import { cutOut, cutEnds, sinks } from './cuts.js'
+import { tunnelOn, tunnelY } from './tunnel.js'
 import { ALPHA } from '../map/style.js'
 import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
 import { buildSites } from '../world/sites.js'
@@ -35,7 +39,7 @@ import { planner, smallStreets } from './ways.js'
 import { faceStreets, gateTracks, placeDirt, fleetRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from '../world/land.js'
-import { TIPS, HAULS } from '../world/land.js'
+import { TIPS, HAULS, MAIN } from '../world/land.js'
 import { clipToBoard } from '../world/geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway } from '../world/land.js'
 import { createKeys, keyStep, keyTyping } from '../world/keys.js'
@@ -51,17 +55,17 @@ import { layAll, parksOn, nearLots, onLots, lotPoints, tuckRingArms } from './lo
 import { kungsportenLot } from '../world/towns.js'
 import { buildFlood, HAMMARS } from '../world/flood.js'
 import { buildGem, gemifyScene, inGem, stageView } from '../world/gem.js'
-import { RAIL, KREPPELBY, AIR } from '../data.js'
+import { RAIL, KREPPELBY, AIR, SIGNS } from '../data.js'
 import { sampleCurve } from '../world/geo.js'
 import { fromOld } from './frame.js'
 import { viewWindow, easeCover, sameCover } from '../world/view.js'
 import { stepTod, TIME_MODES, SEASONS, winterAt, DAY_T, NIGHT_T } from '../world/daytime.js'
-import { buildWinter, snowifyScene, snowSpot } from '../world/winter.js'
+import { buildWinter, snowifyScene, snowSpot, setSnowSpot } from '../world/winter.js'
 import { buildListener } from '../world/listen.js'
 import { NIGHT_MATS } from '../world/kit.js'
 import { windowMats } from '../assets/buildings/house.js'
 import { buildSky } from './sky.js'
-import { homeView, followNext } from './camera.js'
+import { homeView, followNext, boughtToFollow } from './camera.js'
 import { LOVISA_ROADS } from './lovisaland.js'
 import { buildTable } from './table.js'
 import { buildBales } from '../world/towns.js'
@@ -75,7 +79,7 @@ import { setDetailLow } from '../assets/vehicles/detail.js'
 // places are laid)
 const PROJECT_AT = {
   p_lastbil: () => SITES.depot, p_kross: () => SITES.schakt, p_strom: () => SITES.strom, p_biltema: () => SITES.biltema, p_benkku: () => SITES.benkku, p_gupi: () => SITES.tele,
-  p_damm: () => SITES.damm, p_haxvag: () => oldAt(392, 34), p_hockey: () => SITES.rink, p_varme: () => SITES.swim, p_station: () => SITES.station, p_buss: () => SITES.busA, p_press: () => TJ, p_turbo: () => TJ,
+  p_damm: () => SITES.damm, p_haxvag: () => SITES.haxGarage, p_hockey: () => SITES.rink, p_varme: () => SITES.swim, p_station: () => SITES.station, p_buss: () => SITES.busA, p_press: () => TJ, p_turbo: () => TJ,
   p_googol: () => DC_SPOTS[0], p_marbella: () => SITES.townhall, p_styrelse: () => SITES.townhall, p_lobby: () => SITES.townhall, p_pendel: () => SITES.station,
   p_kiosk: () => SITES.station, p_arskort: () => SITES.station, p_ensilage: () => TJ, p_plog: () => SITES.depot, p_nattbuss: () => SITES.busSt,
   p_godstag: () => SITES.station, p_dubbel: () => SITES.station, p_snabb: () => SITES.station, p_bastu: () => SITES.townhall, p_kylning: () => DC_SPOTS[0],
@@ -153,12 +157,21 @@ export async function createWorld(container, hooks, opts = {}) {
   useGamePlaces(S, places.game ?? {})
   // (Kungsporten's car park turned with its stores, as the import placed them)
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
+  // (Snäckviken's name on its bay, as the board has it: the bay where it is always winter, below)
+  if (!places.labels.some(l => l[0] === 'Snäckviken')) places.labels.push(['Snäckviken', ...oldAt(716, 700), 'part', 'middle'])
   // the airport's plot (airport.js): level, open and clear of streets, houses and water from the start, as on the board;
   // Sköldvik oil refinery (refinery.js): its footprints levelled to a graded industrial pad
   const refPlan = planRefinery()
   const plot = levelPlot(ground0), refLevel = levelRefinery(plot.height, refPlan)
   let natural = refLevel.height
-  clearPlot(N)
+  // (the streets across it stay until its earthworks start, then are cut off, cuts.js: each piece on the plot a street
+  // of its own, as the board's Borgnäsvägen; and the ones Hammars' flood takes, where the board's road to the bar is)
+  const hamC = oldAt(...HAMMARS), oldK = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
+  const cuts = {
+    plot: cutOut(N, s => s.pts.some(p => onPlot(p[0], p[1], 6)), 'flygplatsen'),
+    flood: cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet'),
+  }
+  for (const c of Object.values(cuts)) c.ends = cutEnds(N, c.ids)
   const wlev = B.wlev
   {
     const Wm = meta.water
@@ -191,6 +204,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const roads = buildRoads(scene, N, { natural, water, wet })
   roads.setQuality(curQuality === 'low')
   const L = roads.L
+  // the cut pieces' streets (cuts above), by their names
+  for (const c of Object.values(cuts)) c.streets = L.roads.filter(r => c.names.includes(r.name)).map(r => r.id)
+  const cutIds = new Set(Object.values(cuts).flatMap(c => c.streets))
+  // the gravel road out to Hax (and Hax gård's own, lots.js), its potholes until p_haxvag paves it (vehicles.js)
+  L.map.haxRoad = 'Haxvägen'
   // (what a road the player builds is planned in, roadtool.js roadEnv: the railway too, once it is laid)
   L.net.env = { ...roadEnv, rail: (x, z) => L.railD?.(x, z) ?? 99 }
   progress('Formar landskapet…', .62)
@@ -199,12 +217,33 @@ export async function createWorld(container, hooks, opts = {}) {
   let flood = null
   const drawnY = (x, z) => flood ? flood.groundY(x, z, L.height(x, z)) : L.height(x, z)
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low' })
-  buildWater(scene, wlev, meta.water, terrain.water.material)
+  buildWater(scene, wlev, meta.water, terrain.water.material, S)
+  // the old board's water on the sea and the lakes (water.js dressWater: by depth, foam, ripples, the sky, the ice): how
+  // deep the water stands over the ground as drawn (the sea at 0, a lake or river at its own level; Hammars' flood
+  // lowers the ground, and its depth is read again as it does)
+  const waterLook = dressWater(terrain.water.material, S, (x, z) => {
+    const lev = waterY(x, z)
+    if (ground0(x, z) - lev > 2 && !(flood && Math.hypot(x - hamC[0], z - hamC[1]) < 58 * oldK + 40)) return 0
+    return lev - drawnY(x, z)
+  })
   const groundAt = (x, z) => Math.max(0, L.height(x, z))
   // Östbanan (rail.js): the board's line on this map, riding over the ground and up over the roads and the water
   L.map.RAIL = RAIL.map(([x, z]) => fromOld(S, x, z))
   const railLine = clipToBoard(sampleCurve(L.map.RAIL, 1.5), 0)
-  const railBank = railOn(L, N, railLine, water).bankAt
+  // its tunnel from Tjusterby C to Gammelbacka, where the board has it (tunnel.js): down a cutting, under the ground and
+  // the roads over it (its mouths kept off the streets), up another; there the line keeps to the ground, no viaduct or
+  // embankment, and the land's tunnel lookups are the ones the board's rail builder draws its walls and headwalls from
+  const tun = tunnelOn(railLine, sampleCurve(RAIL, 1.5), (x, z) => fromOld(S, x, z), MAIN.tunnel, L.roads.map(r => r.line))
+  const railR = railOn(L, N, railLine, water, { keep: tun?.span })
+  const railBank = tun ? (x, z, half) => tun.span(x, z) ? null : railR.bankAt(x, z, half) : railR.bankAt
+  if (tun) {
+    Object.assign(L, { tunnel: tun.tunnel, tunnelAt: tun.at, tunnelDrop: tun.drop, inTunnel: tun.inside })
+    L.railY = tunnelY(tun, L.railY, (x, z) => L.height(x, z))
+    // (nothing kept off the ground over the tunnel: houses and trees stand on it, as on the board)
+    const railD = L.railD, { s1, s2 } = tun.tunnel
+    L.railD = (x, z) => { const d = railD(x, z); if (d > 30) return d; const t = tun.at(x, z); return t && t.s > s1 + 4 && t.s < s2 - 4 ? 99 : d }
+  }
+  const underground = (x, z) => L.railD(x, z) === 99
   progress('Bygger husen…', .74)
   await paint()
   // (none on the railway's way: as on the board, it is kept clear from the start; nor on the ground a game place takes,
@@ -212,8 +251,24 @@ export async function createWorld(container, hooks, opts = {}) {
   const foot = gameFootprints(places.game, places.rooms)
   const houses = houseList(hlist)
     .filter(o => !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + Math.max(o.w, o.d) / 2) && L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2))
+  // Borgå's red storehouses (strandbodar) on the river's east bank below the cathedral, as the board has them
+  // (props.js shoreStores), where nothing else stands
+  {
+    const cat = places.sites?.cathedral
+    if (cat) {
+      const ok = (x, z, r) => L.roadD(x, z) > 4 && L.railD(x, z) > 8 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
+        Math.hypot(cat[0] - x, cat[1] - z) > 16 + r
+      // (the small houses the map has on the bank there give way to them)
+      const { stores, gone } = shoreStores({ water, ok, houses, x0: cat[0] - 10, z0: cat[1] + 10, z1: cat[1] + 80 })
+      for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
+      houses.push(...stores)
+    }
+  }
   const houseMesh = buildHouses(scene, houses, L.height)
-  buildPlaces(scene, places, L.height)
+  const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
+  // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
+  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD })
+  buildSigns(scene, signs, L.height)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
   if (places.sites?.kungsporten) {
     const [x, z, a] = places.sites.kungsporten, lot = kungsportenLot({ up: ROAD_UP, depth: 4 })
@@ -241,7 +296,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
   // (the trucks and buses keep to the main roads: ways.js smallStreets)
-  const ways = planner(L.net.graph, { weight: smallStreets(L.roads, N) })
+  const ways = planner(L.net.graph, { weight: smallStreets(L.roads, N), ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
@@ -252,7 +307,8 @@ export async function createWorld(container, hooks, opts = {}) {
   {
     const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
     hg = freeOf([...Object.values(TIPS).flatMap(t => along(t, 9)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
-      ...railLine.filter((p, i) => i % 3 === 0).map(p => ({ x: p[0], z: p[1], w: 16, d: 16 })),
+      ...railLine.filter((p, i) => i % 3 === 0 && !underground(p[0], p[1])).map(p => ({ x: p[0], z: p[1], w: 16, d: 16 })),
+      ...signs.map(s => ({ x: s.x, z: s.z, w: 12, d: 12 })),
       ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])])
   }
   const overlay = buildOverlay(container, { map: { LABELS: places.labels }, height: groundAt })
@@ -276,6 +332,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // and the shoulder slopes from it down to the real ground, railBankW out)
   L.map.railBankW = 13
   const rail = buildRail(Object.assign(Object.create(L), { height: (x, z) => { const b = railBank(x, z); return b == null ? L.height(x, z) : Math.max(L.height(x, z), b) } }), scene)
+  // (the ground over its cuttings left open once it is built: world/infra.js attachTerrain, on the chunks' material)
+  rail.attachTerrain({ material: terrain.material, parent: scene })
   // ---------- the traffic (world/vehicles.js, issue #141) ----------
   // the background cars on every street, the traffic lights at the big junctions (traffic.js pickLights); the fleets
   // that drive the game's routes (tankers, dump trucks, buses, trains) come with their own pieces (#142 to #144), so
@@ -292,8 +350,44 @@ export async function createWorld(container, hooks, opts = {}) {
   const out = Object.fromEntries(L.roads.map(r => [r.id, clipToBoard(r.line, .2)]))
   const dirtG = new THREE.Group(); scene.add(dirtG)
   const dirt = dirtWorks(L, dirtG, HAULS, TIPS), kit = routeKit(L, out)
+  // the roads closed to traffic (traffic.js drives round them, vehicles.js fades out the cars on them), and a counter that
+  // moves on each change (as world/infra.js has them)
+  const closed = Object.assign(new Set(), { gen: 0 })
+  const close = (id, on) => { if (on === closed.has(id)) return; on ? closed.add(id) : closed.delete(id); closed.gen++ }
+  // cones and a barrier across each cut road's way in (places.js buildCones), shown while it is cut
+  for (const c of Object.values(cuts)) c.cones = buildCones(scene, c.ends, L.height)
+  const cutNow = {}, shownNow = {}
+  let paved = false
   const infra = {
-    routes: { ...fleetRoutes(L, kit, ways), ...busRoutes(L, kit, ways, L.stops.busA) }, closed: new Set(), cutRoad() {}, showRoad() {}, pave() { return [] },
+    routes: { ...fleetRoutes(L, kit, ways), ...busRoutes(L, kit, ways, L.stops.busA) }, closed,
+    // a cut (cuts: 'plot' or 'flood') on or off: its streets hidden and closed, its cones up
+    cutRoad(which, on) {
+      const c = cuts[which]
+      if (!c || cutNow[which] === !!on) return
+      cutNow[which] = !!on
+      for (const id of c.streets) { roads.setVisible(id, !on); close(id, !!on) }
+      c.cones.visible = !!on
+    },
+    // a street shown and open, or hidden and closed (Biltema's road, before Biltema is built)
+    showRoad(id, on) {
+      if (shownNow[id] === !!on || !L.roads.some(r => r.id === id)) return
+      shownNow[id] = !!on
+      roads.setVisible(id, on); close(id, !on)
+    },
+    // Haxvägen (and Hax gård's road) gravel until p_haxvag paves it, as the board's r12 (world/infra.js pave). Returns
+    // the segments changed
+    pave(on) {
+      if (paved === !!on) return []
+      paved = !!on
+      const changed = []
+      for (const seg of Object.values(L.net.N.segs)) {
+        if (seg.street !== 'Haxvägen' && seg.street !== 'Hax gård') continue
+        if (on && seg.type === 'grus') { seg.type = 'vag'; seg.paved = true; changed.push(seg.id) }
+        else if (!on && seg.paved) { seg.type = 'grus'; delete seg.paved; changed.push(seg.id) }
+      }
+      if (changed.length) redrawSegs(changed)
+      return changed
+    },
     haulRoads: done => dirt.haulRoads(done), tips: grey => dirt.tips(grey),
     // the road tool changed the network (roadtool.js applyLive): its roads drawn again, and the ground shaped to the
     // streets as they are now (applyRoad draws the terrain and forest round the change again)
@@ -323,12 +417,24 @@ export async function createWorld(container, hooks, opts = {}) {
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
   // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
   // keeps its ground
-  // (oldK: how many of this map's units to one of the old board's)
-  const hamC = oldAt(...HAMMARS), oldK = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
+  // (oldK: how many of this map's units to one of the old board's: hamC and oldK above)
   flood = buildFlood(L, scene, {
-    groundCanvas: cv, groundTex: terrain.texture, texScale: 1, board: { x0: G.x0, z0: G.z0 }, emit, at: hamC, R: 58 * oldK, H: 6, sunk: null,
-    chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b) } },
+    groundCanvas: cv, groundTex: terrain.texture, texScale: 1, board: { x0: G.x0, z0: G.z0 }, emit, at: hamC, R: 58 * oldK, H: 6, sunk: cuts.flood.streets,
+    chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b); waterLook.refresh(...b) } },
   })
+  // (its roads go under with it: a copy of each, which the flood sinks, shown in place of the road while the sea is in)
+  const sunkRoads = new THREE.Group()
+  sunkRoads.visible = false
+  scene.add(sunkRoads)
+  for (const id of cuts.flood.streets) { const g = roads.copyOf(id); sunkRoads.add(g); flood.add(g) }
+  // a change to some segments of the network (Haxvägen paved): drawn again, and the ground and forest round them
+  function redrawSegs(ids) {
+    infra.refresh({ changed: ids })
+    const box = [Infinity, Infinity, -Infinity, -Infinity]
+    for (const id of ids) for (const p of L.net.N.segs[id]?.pts ?? []) { box[0] = Math.min(box[0], p[0] - 16); box[1] = Math.min(box[1], p[1] - 16); box[2] = Math.max(box[2], p[0] + 16); box[3] = Math.max(box[3], p[1] + 16) }
+    if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box) }
+    snowifyScene(scene); gemifyScene(scene)
+  }
   for (const o of [sites.bar, sites.barScreen, sites.gupiLow]) if (o) flood.add(o)
   // the hay bales on the fields nearest Tjusterby (world/towns.js), a click each for a little money (main.js hay), as
   // far round as on the board
@@ -357,6 +463,12 @@ export async function createWorld(container, hooks, opts = {}) {
     scene.add(pier)
     tanker = buildTanker(scene, emit, { berth: port.berth, route: port.route, turn: 3, k: oldK })
   }
+  // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
+  // (the sea takes it)
+  buildRocks(scene, planRocks(S, {
+    sdf: L.sdf, roadD: L.roadD, railD: L.railD, field: farm,
+    free: (x, z) => hg.free(x, z, 3) && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10,
+  }), L.height)
   // the fishing spot: in the bay east of the berth, a little out from the shore
   { const p = fishSpot(L.sdf, oldAt(FISH_SPOT.x, FISH_SPOT.z)); if (p) { FISH_SPOT.x = p[0]; FISH_SPOT.z = p[1] } }
   const fishing = buildFishing(L, scene)
@@ -451,9 +563,11 @@ export async function createWorld(container, hooks, opts = {}) {
   let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
   const sky = buildSky(scene, renderer, { hemi, sun, bg, quality: curQuality })
   const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
-  // (Snäckviken's own winter is the old board's)
-  const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, spot: false })
-  snowSpot(false)
+  // Snäckviken, the bay where it is always winter (winter.js, as on the board): at its head on this coast, a little
+  // south of where the board's point falls here, and as big on the land
+  { const [x, z] = oldAt(716, 681); setSnowSpot(x, z, 46 * oldK * .45) }
+  const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce })
+  snowSpot(true)
   winter.set(winterAt(seasonMode, yearT), true)
   // (snow first: its patch has to sit inside gemify's, winter.js)
   progress('Förbereder utsikten…', .95)
@@ -470,7 +584,9 @@ export async function createWorld(container, hooks, opts = {}) {
 
   // ---------- the game's state on the map (main.js worldState) ----------
   const shown = {}, state = { dc: 0 }
-  const look = (x, z, dist = 210) => { if (!reduce) flyTo(view(x, z, dist, .88, 0), 2.2) }
+  // (a flight the game asks for on the main map: none while the player is in Lovisa, as on the board's flyTo(…, 'main'))
+  const flyMain = (v, dur) => { if (where === 'main') flyTo(v, dur) }
+  const look = (x, z, dist = 210, phi = .88) => { if (!reduce) flyMain(view(x, z, dist, phi, 0), 2.2) }
   // Östbanan built: laid down the line over a few seconds (railAnim), then the trains run
   const railState = { rail: false, p: 0, station: false }
   const airState = { level: 0, cut: false, air: null }
@@ -479,7 +595,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function sync(G) {
     if (G.rail && !railState.rail) {
       railState.rail = true
-      if (G.animate && !reduce) { railAnim = { t: 0, dur: 7 }; flyTo(view(railMid[0], railMid[1], 900, .78, 0), 2.6) } else { railState.p = 1; rail.show(1) }
+      if (G.animate && !reduce) { railAnim = { t: 0, dur: 7 }; flyMain(view(railMid[0], railMid[1], 900, .78, 0), 2.6) } else { railState.p = 1; rail.show(1) }
     }
     if (!G.rail) { railState.rail = false; railState.p = 0; railAnim = null }
     vehicles.trains.set(railState.p >= 1 ? G.tag : 0, 3)
@@ -491,12 +607,12 @@ export async function createWorld(container, hooks, opts = {}) {
     const lev = G.airLevel || 0
     if (lev !== airState.level && G.air !== 'done' && G.air !== 'building') {
       sites.airLevel(lev, G.animate && !reduce, AIR_ANIM)
-      if (lev > airState.level && G.animate && !reduce) flyTo(view(AIR.x, AIR.y - 20, 330, .88, 0), 2.4)
+      if (lev > airState.level && G.animate && !reduce) flyMain(view(AIR.x, AIR.y - 20, 330, .88, 0), 2.4)
     }
     airState.level = lev
     // the forest on the plot: felled tree by tree when the first step is bought, gone once the earthworks start
     if (G.airCut && !airState.cut) {
-      if (G.animate && !reduce) { felling = 0; flyTo(view(AIR.x, AIR.y - 20, 300, .88, 0), 2.4) } else airForest.setCut(1)
+      if (G.animate && !reduce) { felling = 0; flyMain(view(AIR.x, AIR.y - 20, 300, .88, 0), 2.4) } else airForest.setCut(1)
     }
     if (!G.airCut) { felling = null; airForest.setCut(0) }
     airForest.hide(lev >= 1 || G.air === 'done')
@@ -506,9 +622,12 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!G.air) overlay.unlabel('air')
     airState.air = G.air
     // the sea rises in Hammars; the first time, the camera goes to have a look
+    // (and the road into it cut off at the streets that stay, its own going down with it)
+    infra.cutRoad('flood', !!G.flood)
+    sunkRoads.visible = !!G.flood
     if (!!G.flood !== flood.on) {
       flood.set(G.flood, !G.animate || reduce)
-      if (G.flood && G.animate && !reduce) flyTo(view(hamC[0], hamC[1] + 6, 520, .8, 0), 2.6)
+      if (G.flood && G.animate && !reduce) flyMain(view(hamC[0], hamC[1] + 6, 520, .8, 0), 2.6)
     }
     // GEM-1: the paperclip front, frozen traffic once the board is gone, the end
     const gst = G.gem ?? null
@@ -516,7 +635,7 @@ export async function createWorld(container, hooks, opts = {}) {
       gem.set(gst, !G.animate || reduce)
       if (gst == null) vehicles.unstick()
       const v = gst === -1 ? [DC_SPOTS[0][0], DC_SPOTS[0][1] - 10, 330 * oldK] : stageView(gst)
-      if (v && G.animate && !reduce) flyTo(view(v[0], v[1], v[2], gst >= 4 ? .8 : .88, 0), 2.6)
+      if (v && G.animate && !reduce) flyMain(view(v[0], v[1], v[2], gst >= 4 ? .8 : .88, 0), 2.6)
     }
     frozen = gst != null && gst >= 5
     container.classList.toggle('gemworld', frozen)
@@ -528,38 +647,41 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.tractors.set(G.traktor); vehicles.tractors.setTurbo(!!G.turbo)
     vehicles.buses.set(G.buss); vehicles.ville.set(G.ville, G.villeTrip)
     vehicles.trucks.set(G.lastbil)
-    vehicles.hax.pave(G.haxPaved); infra.haulRoads(G.done || []); infra.tips(!!G.grus)
+    vehicles.hax.pave(G.haxPaved); infra.pave(G.haxPaved); infra.haulRoads(G.done || []); infra.tips(!!G.grus)
+    // the streets across the airport's plot cut off once its earthworks start; Biltema's road only once it is built
+    infra.cutRoad('plot', lev >= 1 || G.air === 'done')
+    infra.showRoad('Biltemas infart', !!G.biltema)
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
     // newly spawned fleet vehicles get snow & paperclip shader patches without per-frame scene polling
     if (vehicles.all.length > had.size) { snowifyScene(scene); gemifyScene(scene) }
     // a vehicle just bought: go and follow it, if it is the first of its kind on the map, or wears Jokerit's sticker
-    if (G.animate && autoFollow) {
-      const kinds = new Set([...had].map(o => o.userData.kind))
-      const nu = vehicles.all.filter(o => !had.has(o))
-      const o = nu.find(o => o.userData.jokerit) ?? nu.find(o => !kinds.has(o.userData.kind))
-      if (o) followTo(o)
-    }
+    // (camera.js boughtToFollow: only on the main board, and only the kinds the camera follows)
+    if (G.animate && autoFollow) { const o = boughtToFollow(had, vehicles.all, where); if (o) followTo(o) }
     sites.sync({
       dc: G.dc, railProgress: railState.p, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: G.station && railState.p >= 1,
       depot: G.depot, flood: G.flood, grav: G.grav, kross: G.kross, strom: G.strom, biltema: G.biltema, benkku: G.benkku, gupi: G.gupi, lax: G.lax, damm: G.damm, schakt: G.grav > 0, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
     })
     // something new built: a beacon over it, and the camera goes to have a look
-    for (const k of ['depot', 'schakt', 'biltema', 'rink', 'swim', 'busStops']) {
+    for (const k of ['depot', 'schakt', 'biltema', 'rink', 'swim', 'station', 'busStops', 'krepSt']) {
       const on = k === 'schakt' ? G.grav > 0 : G[k]
-      if (on && shown[k] === false && G.animate) { const p = { busStops: SITES.busA }[k] ?? SITES[k]; sites.beacon(p[0], p[1]); look(p[0], p[1]) }
+      if (on && shown[k] === false && G.animate) { const p = { busStops: L.stops.busA?.Q ?? SITES.busA }[k] ?? SITES[k]; sites.beacon(p[0], p[1]); look(p[0], p[1]) }
       shown[k] = !!on
     }
     if (G.dc > state.dc && G.animate) { const [x, z] = DC_SPOTS[Math.min(G.dc, DC_SPOTS.length) - 1]; sites.beacon(x, z, 0x3ee08f) }
     state.dc = G.dc
+    // the E18 tractor blockade: have a look when it starts (where the board has it, sites.js)
+    if (G.blockade && !state.blockade && G.animate && !reduce) { const [x, z] = oldAt(268, 322); flyMain(view(x, z, 170, .9, .35), 2.4) }
+    state.blockade = G.blockade
     if (G.police && !state.police && G.animate) look(SITES.manor[0] - 6, SITES.manor[1] + 10, 120)
     state.police = G.police
-    if ((G.krep || 0) > (state.krep || 0) && G.animate) look(KREPPELBY[0], KREPPELBY[1], 330)
+    // (each skyscraper watched as it goes up: the view raised and looking more from the side, to see the tower)
+    if ((G.krep || 0) > (state.krep || 0) && G.animate && !reduce) { const v = view(KREPPELBY[0], KREPPELBY[1], 330, 1.08, 0); v.target[1] += 28; flyMain(v, 2.6) }
     if ((G.krep >= 4) !== (state.krep >= 4)) {
       if (G.krep >= 4) overlay.label('krepbig', 'Metropolen Kreppelby', KREPPELBY[0] - 10, KREPPELBY[1] + 44, 'big')
       else overlay.unlabel('krepbig')
     }
     state.krep = G.krep || 0
-    if (G.hq && !state.hq && G.animate) look(KREPPELBY[0], KREPPELBY[1], 200)
+    if (G.hq && !state.hq && G.animate) look(KREPPELBY[0], KREPPELBY[1], 200, .9)
     state.hq = !!G.hq
     // Lovisa runs the same trains; without Östbanan (a new game) there is no way there, and the player comes home
     lastG = G
@@ -572,8 +694,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   // (the buildings named by what they are, for the tips: main.js tip)
   for (const t of sites.towers) t.userData.kind = 'krep'
-  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt']]) if (obj) obj.userData.kind = kind
-  const pickables = () => [bales.mesh, sites.golden, ...followable, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup].filter(o => o && o.visible !== false)
+  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.kungsObj, 'kungsporten']]) if (obj) obj.userData.kind = kind
+  // (the airport once it is open: its finished buildings, sites.js airport.done, named 'airport' in pick)
+  const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
+  const pickables = () => [bales.mesh, sites.golden, ...followable, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.kungsObj].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
   function pick(x, y) {
     const r = el.getBoundingClientRect()
@@ -586,7 +710,11 @@ export async function createWorld(container, hooks, opts = {}) {
     if (hit.object === bales.mesh) return { kind: 'bale', index: hit.instanceId, point: hit.point }
     let o = hit.object
     while (o && !o.userData.kind && o !== sites.golden) o = o.parent
-    if (!o) return null
+    if (!o) {
+      const done = where === 'main' && airDone()
+      if (done) for (let p = hit.object; p; p = p.parent) if (p === done) return { kind: 'airport', obj: p, point: hit.point }
+      return null
+    }
     return { kind: o === sites.golden ? 'golden' : o.userData.kind, obj: o, point: hit.point }
   }
   // where a clicked place is: the middle of its shown meshes (some are groups at the origin with their parts on the map)
@@ -618,7 +746,12 @@ export async function createWorld(container, hooks, opts = {}) {
   // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
   const keys = createKeys()
   // (Space and the arrows would scroll the page, and Space press a button just clicked: the camera has them instead)
-  const typing = e => { const a = document.activeElement; return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible')) }
+  // (while the road tools are open, Shift is theirs: it turns off the angle snap, and must not lower the camera)
+  const typing = e => {
+    if (roadEd && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) return true
+    const a = document.activeElement
+    return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible'))
+  }
   const own = e => e.code.startsWith('Arrow') || e.code === 'Space'
   addEventListener('keydown', e => { if (keys.down(e, typing(e)) && own(e)) e.preventDefault() })
   addEventListener('keyup', e => { if (keys.up(e) && own(e) && !typing(e)) e.preventDefault() })
@@ -635,12 +768,14 @@ export async function createWorld(container, hooks, opts = {}) {
   el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
+    if (roadEd) return // (the road tools have the clicks)
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
     let h = pick(e.clientX, e.clientY)
     // (debug mode: a junction's K label, a background car, or near a junction, unless one of the player's vehicles was hit)
     if (!e.shiftKey && !(h && followNow().includes(h.obj)) && dm.click(e.clientX, e.clientY, !!h)) return
     // a gull near the click (they're small, so near is enough), unless a vehicle or the golden bale was hit
-    if (!followable.includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
+    // (the gulls are the main board's)
+    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     if (!h) return
     // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
     // and on to another line, to clear a jam)
@@ -668,6 +803,7 @@ export async function createWorld(container, hooks, opts = {}) {
   })
   // a double click on the ground flies in to it
   el.addEventListener('dblclick', e => {
+    if (roadEd) return
     const r = el.getBoundingClientRect()
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
     ray.setFromCamera(ndc, camera)
@@ -679,8 +815,9 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
   function updateHover() {
     if (!mouse) return
+    if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
     let h = pick(mouse.x, mouse.y)
-    if (!followable.includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
+    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     el.style.cursor = h ? 'pointer' : ''
     overlay.tip(h ? hooks.tip?.(h.kind, h) || null : null, mouse.x, mouse.y)
   }
@@ -761,6 +898,9 @@ export async function createWorld(container, hooks, opts = {}) {
     camera.updateProjectionMatrix()
     scene.fog.near = dist * 2.5 + 900; scene.fog.far = dist * 7 + 7000
     const lights = sky.apply(tod, { deep, winter: winterK, at: controls.target, eye: camera.position, lit })
+    // what the water reflects at low angles: the sky, as bright as it is; its ripples and foam on the clock (world/terrain.js)
+    waterSky.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .9)
+    if (!reduce && !frozen) { waterTime.value = clock; waterLook.update(clock) }
     night = lights.night
     sunDir.set(...lights.dir)
     if (sun.castShadow) {
@@ -782,7 +922,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // in Lovisa only its board is animated: the fleets here run on the clock, so they are where they should be on the
     // way back, and the background traffic waits where it was; both boards' seasons ease along, the one on show last
     if (where === 'lovisa') {
-      winter.update(dt, camera, dist, pxScale, night)
+      winter.update(dt, camera, dist, pxScale, night, gem.stage != null && gem.stage >= 4)
       winterK = lv.winter.update(dt, camera, dist, pxScale, night)
       lv.emit.setLight(sky.tint)
       lv.scene.environmentIntensity = scene.environmentIntensity
@@ -794,7 +934,8 @@ export async function createWorld(container, hooks, opts = {}) {
       return
     }
     lv?.winter.update(dt, camera, dist, pxScale, night)
-    winterK = winter.update(dt, camera, dist, pxScale, night)
+    // (Snäckviken's winter goes with it when GEM-1's paperclips take it)
+    winterK = winter.update(dt, camera, dist, pxScale, night, gem.stage != null && gem.stage >= 4)
     emit.update(dt, reduce)
     flood.update(clock, dt, reduce, winterK > .5)
     if (felling != null) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
@@ -918,6 +1059,8 @@ export async function createWorld(container, hooks, opts = {}) {
       const sc = to === 'lovisa' ? lv.scene : scene
       sc.add(hemi, sun, sun.target, sky.moon, sky.moon.target, sky.stars)
       overlay.show(to === 'main'); lv?.overlay.show(to === 'lovisa')
+      // (Snäckviken's snow is the main map's: the spot is a uniform every map's materials share)
+      snowSpot(to === 'main')
       overlay.tip(null)
       const v = views[to]
       if (v) { controls.target.copy(v.target); camera.position.copy(v.pos); controls.update() }
@@ -991,7 +1134,7 @@ export async function createWorld(container, hooks, opts = {}) {
     setCover(c, now = false) { coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
     // day, night or the cycle (daytime.js TIME_MODES); summer, winter or the cycle (SEASONS)
     setTime(mode) { if (TIME_MODES.includes(mode)) timeMode = mode },
-    setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; winter.set(winterAt(mode, yearT)) },
+    setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; const w = winterAt(mode, yearT); winter.set(w); lv?.winter.set(w) },
     setTimeOfDay(v) { tod = v },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },

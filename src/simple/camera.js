@@ -22,3 +22,16 @@ export function followNext(list, kind, dir) {
   const k = dir > 0 ? keys.find(k => FOLLOW_ORDER.indexOf(k) > at) ?? keys[0] : keys.findLast(k => FOLLOW_ORDER.indexOf(k) < at) ?? keys.at(-1)
   return list.filter(v => v.kind === k).sort((a, b) => a.d - b.d)[0].o
 }
+
+// The kinds of vehicle the camera follows by itself when one is bought (world/index.js FOLLOW_KINDS)
+export const FOLLOW_KINDS = ['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods', 'cruise', 'ville']
+
+// A vehicle just bought, to go and follow: the first of its kind on the map, or one with Jokerit's sticker. had: the
+// vehicles there were before; all: those there are now (each { userData: { kind, jokerit } }); where: the board on show.
+// Only on the main board, and only a kind in FOLLOW_KINDS. Returns the vehicle, or null.
+export function boughtToFollow(had, all, where = 'main') {
+  if (where !== 'main') return null
+  const kinds = new Set([...had].map(o => o.userData.kind))
+  const nu = all.filter(o => !had.has(o) && FOLLOW_KINDS.includes(o.userData.kind))
+  return nu.find(o => o.userData.jokerit) ?? nu.find(o => !kinds.has(o.userData.kind)) ?? null
+}

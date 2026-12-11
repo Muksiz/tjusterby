@@ -5,6 +5,8 @@
 import * as THREE from 'three'
 import { cathedral } from '../assets/buildings/cathedral.js'
 import { kungsportenStores } from '../assets/buildings/kungsporten.js'
+import { manor } from '../assets/buildings/manor.js'
+import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from '../world/kit.js'
 import {
   TANK_WHITES, processUnits, HEATER_STACK, rack as rackModel, tankFarm, bunds, sphereSet, stack,
   lightMast, controlRoom, flareStack, FLARE_H, flareFlame, refinerySign, signPosts,
@@ -15,14 +17,36 @@ import { WIND } from '../world/particles.js'
 import { ROAD_UP } from './ground.js'
 
 // sites: { name: [x, z, a] } (a: rotation.y, its front towards the nearest road)
-export function buildPlaces(scene, { sites }, yAt) {
+export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
   const g = new THREE.Group()
   g.name = 'places'
   const put = (m, [x, z, a]) => { m.position.set(x, yAt(x, z), z); m.rotation.y = a; g.add(m); return m }
   if (sites?.cathedral) put(cathedral(), sites.cathedral)
-  if (sites?.kungsporten) put(kungsportenStores({ ground: ROAD_UP }), sites.kungsporten)
+  // (Kungsporten's stores can be clicked and named, as on the board: world/index.js kungsObj)
+  g.kungsObj = sites?.kungsporten ? put(kungsportenStores({ ground: ROAD_UP }), sites.kungsporten) : null
+  // Tjusterby manor (world/towns.js placeManor), where the police come for the player and the envelopes leave from
+  if (manorAt) put(manor(), [manorAt[0], manorAt[1], -.04])
   scene.add(g)
   return g
+}
+
+// The road signs (props.js placeSigns: [{ text, x, z, a, kind }]) as the board draws them (world/infra.js): a panel on
+// two posts, the E18's a green shield, the places' blue
+const SHIELD = { bg: '#127a3e', fg: '#fff', font: '700 64px Rubik, sans-serif', border: '#fff' }
+const PLACE = { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' }
+export function buildSigns(scene, signs, yAt) {
+  const all = new THREE.Group()
+  all.name = 'signs'
+  for (const s of signs) {
+    const [w, h, look] = s.kind === 'e18' ? [6, 3.4, SHIELD] : [8, 4, PLACE]
+    const g = new THREE.Group(), face = signMesh(s.text, w, h, { w: 256, h: 128, double: true, ...look })
+    face.position.y = 4.4
+    g.add(face, mesh(merge([part(box(.35, 4.4, .35), 0x777777, { x: -w / 2 + 1 }), part(box(.35, 4.4, .35), 0x777777, { x: w / 2 - 1 })])))
+    g.position.set(s.x, yAt(s.x, s.z), s.z); g.rotation.y = s.a
+    all.add(g)
+  }
+  scene.add(all)
+  return all
 }
 
 // The full Sköldvik oil refinery on the simplified map (plan: refinery.js planRefinery()). Mirrors world/towns.js
@@ -117,4 +141,29 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   }
   update(0, 0, false, true)
   return { group: g, crew, fire, glow, smokes, flareSmoke, sparks, update }
+}
+
+// Traffic cones and a red and white barrier across each way into a cut road (cuts.js cutEnds: [{ x, z, dx, dz, w }],
+// (dx, dz) along the cut piece), a little way into it, as the board closes its (world/infra.js). One group, hidden
+// until the road is cut.
+export function buildCones(scene, ends, yAt) {
+  const grp = new THREE.Group()
+  grp.name = 'cones'
+  const coneGeo = merge([part(cone(.45, 1.1, 10), 0xff6a1a), part(cyl(.47, .47, .18, 10), 0xf4f4f2, { y: .45 }), part(box(1.1, .12, 1.1), 0x222222)])
+  const items = []
+  for (const e of ends) {
+    const nx = -e.dz, nz = e.dx, half = e.w / 2
+    const at = (along, across) => [e.x + e.dx * along + nx * across, e.z + e.dz * along + nz * across]
+    // (cones across the way in, the outer ones a little further in; the barrier in front of them)
+    for (let k = -1; k <= 1.001; k += .5) { const [x, z] = at(6 + Math.abs(k) * 1.2, k * half); items.push({ x, y: yAt(x, z) + .05, z }) }
+    const [bx, bz] = at(4.5, 0), hw = Math.max(2.6, half), n = Math.max(2, Math.round(hw / .45))
+    const barrier = mesh(merge([part(box(.2, 1.1, .2), 0x777777, { x: -hw }), part(box(.2, 1.1, .2), 0x777777, { x: hw }),
+      ...Array.from({ length: n }, (_, i) => part(box(.9, .45, .12), i % 2 ? 0xffffff : 0xd63f2e, { x: -hw + .45 + (2 * hw - .9) * i / (n - 1), y: .9 }))]))
+    barrier.position.set(bx, yAt(bx, bz), bz); barrier.rotation.y = -Math.atan2(nz, nx)
+    grp.add(barrier)
+  }
+  if (items.length) grp.add(instanced(coneGeo, MAT.vc, items))
+  grp.visible = false
+  scene.add(grp)
+  return grp
 }

@@ -81,8 +81,9 @@ export function roadSurface(L) {
 
 // Östbanan's line (railLine, evenly spaced) over this board's ground (rail.js railProfile): up over the big roads (the
 // motorway, its ramps and the tertiary streets and up), level with the rest. Sets L.railY, L.railD; returns railProfile's
-// result (bankAt: the embankment's top)
-export function railOn(L, N, railLine, water) {
+// result (bankAt: the embankment's top). keep(x, z): where the line keeps to the ground whatever it crosses (Östbanan's
+// tunnel and its cuttings, tunnel.js: the roads and the water there pass over it)
+export function railOn(L, N, railLine, water, { keep = () => false } = {}) {
   const big = r => r.kind === 'e18' || r.segs.some(id => ['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'secondary', 'tertiary'].includes(N.segs[id]?.cls))
   const rp = L.roads.flatMap(r => { const b = big(r); return r.line.map(p => [p[0], p[1], p.y ?? L.height(p[0], p[1]), r.w / 2, b]) }), near = pointGrid(rp, 10)
   // (a road's surface where the line crosses one: its own height, as the roads are drawn)
@@ -91,7 +92,7 @@ export function railOn(L, N, railLine, water) {
     near(x, z, 12, k => { const p = rp[k]; if (Math.hypot(p[0] - x, p[1] - z) < p[3] + 2.5 && (!out || p[4] > out.big || (p[4] === out.big && p[2] > out.y))) out = { y: p[2], big: p[4] } })
     return out
   }
-  const R = railProfile(railLine, { ground: L.height, roadAt, water })
+  const R = railProfile(railLine, { ground: L.height, roadAt: (x, z) => keep(x, z) ? null : roadAt(x, z), water: (x, z) => !keep(x, z) && water(x, z) })
   L.railY = R.railY; L.railD = R.railD
   return R
 }

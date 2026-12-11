@@ -12,15 +12,17 @@ export const HAMMARS = [556, 243]
 const FLOOR = -3.4, ISLE = .3
 
 // at, R, H: where, how far and how high (the board's by default); sunk: the road that goes under (the rest keep their
-// ground). terrain: the ground's one mesh, lowered point by point; or, on a ground drawn in chunks (the simplified map),
+// ground; a list of ids for several). terrain: the ground's one mesh, lowered point by point; or, on a ground drawn in chunks (the simplified map),
 // chunks: { refresh(x0, z0, x1, z1) } rebuilds the chunks there, whose heights come from groundY (below)
 export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, texScale, board, at = HAMMARS, R = 58, H = 6.6, sunk = 'r22', chunks = null }) {
   const [cx, cz] = at
   // how far the ground at (x, z) goes under (0: stays, 1: sea bed)
   const level = (x, z) => H * (1 - smooth(R * .6, R, Math.hypot(x - cx, z - cz)))
-  // the roads that keep their ground: all but the one down to the bar (r22), which goes under with the village
+  // the roads that keep their ground: all but the one down to the bar (r22), which goes under with the village (sunk:
+  // a road's id, or a list of them: the simplified map's, simple/cuts.js)
+  const gone = new Set([sunk].flat())
   const segs = []
-  for (const r of L.roads) if (r.id !== sunk) r.line.forEach((p, i) => { if (i && Math.hypot(p[0] - cx, p[1] - cz) < R + 20) segs.push([r.line[i - 1], p, r.w / 2]) })
+  for (const r of L.roads) if (!gone.has(r.id)) r.line.forEach((p, i) => { if (i && Math.hypot(p[0] - cx, p[1] - cz) < R + 20) segs.push([r.line[i - 1], p, r.w / 2]) })
   const roadD = (x, z) => {
     if (L.roadD(x, z) > 11) return L.roadD(x, z)
     let m = 1e9

@@ -206,6 +206,8 @@ export function legTo(A, B, back = false) {
 
 const GOLD = .6180339887
 export function buildVehicles(L, scene, infra, rail, emit, hooks) {
+  // the gravel road out to Hax (its potholes; paved with p_haxvag): the board's r12, or the map's own (L.map.haxRoad)
+  const HAX_ROAD = L.map.haxRoad ?? 'r12'
   const root = new THREE.Group()
   scene.add(root)
   const all = [] // pickable { obj, kind }
@@ -1830,7 +1832,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const size = (c.wait > 0 ? 0 : c.fade * (1 - (c.gone || 0))) * (P.edgeIn ? smooth(0, 6, s) : 1) * (P.edgeOut ? smooth(0, 6, P.len - s) : 1)
       dummy.scale.setScalar(size * CAR_SIZE)
       // rattling along the unpaved Hax road
-      if (!hx.paved && ri === 'r12' && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
+      if (!hx.paved && ri === HAX_ROAD && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
       if (size > 0) stuckAt(dummy, c)
       // (a raggare: its own model where its instance would be)
       if (c.model) { const m = c.model; m.visible = size > 0; m.position.copy(dummy.position); m.rotation.copy(dummy.rotation); m.scale.copy(dummy.scale); dummy.scale.setScalar(0); headlights(m, nightK, 0, c.pk) }
@@ -2010,7 +2012,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const BROKEN = 20
   const hx = { obj: null, P: infra.routes.hax, t0: 0, dur: 0, broke: 0, smoke: null, paved: false }
   // where it breaks down: well along the Hax road itself, whatever the clock says
-  const brokeS = hx.P ? (() => { const i = hx.P.ids.indexOf('r12'), s0 = i < 0 ? 0 : hx.P.s[i]; return s0 + (hx.P.len - s0) * .6 })() : 0
+  const brokeS = hx.P ? (() => { const i = hx.P.ids.indexOf(HAX_ROAD), s0 = i < 0 ? 0 : hx.P.s[i]; return s0 + (hx.P.len - s0) * .6 })() : 0
   const hax = {
     go(dur) {
       if (!hx.P) return
@@ -2048,7 +2050,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       poseOnPath(o, hx.P, s, hx.P.laneAt(s) * dir, 6, dir)
       headlights(o, nightK, 0)
       // the potholes
-      if (!hx.paved && hx.P.ids[hx.P.index(s)] === 'r12') {
+      if (!hx.paved && hx.P.ids[hx.P.index(s)] === HAX_ROAD) {
         o.position.y += Math.abs(Math.sin(t * 14)) * .4
         o.rotation.z += Math.sin(t * 9) * .08; o.rotation.x += Math.sin(t * 11.5) * .05
       }

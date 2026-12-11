@@ -1,6 +1,6 @@
 // The simplified map's camera and day (issue #140): home, the follow chip's order, and the sun through the day.
 import { test, expect, describe } from 'bun:test'
-import { homeView, followNext, FOLLOW_ORDER } from '../src/simple/camera.js'
+import { homeView, followNext, FOLLOW_ORDER, FOLLOW_KINDS, boughtToFollow } from '../src/simple/camera.js'
 import { sunAt, SKY } from '../src/simple/sky.js'
 import { DAY_T, NIGHT_T } from '../src/world/daytime.js'
 
@@ -64,5 +64,27 @@ describe('the sun', () => {
   })
   test('every theme has a sky by day, at night and at dusk', () => {
     for (const k of ['green', 'light', 'oled']) expect(SKY[k]).toHaveLength(3)
+  })
+})
+
+describe('following a vehicle just bought (issue #186)', () => {
+  const car = (kind, jokerit = false) => ({ userData: { kind, jokerit } })
+  test('the first of its kind on the main board', () => {
+    const old = car('buss'), nu = car('lastbil')
+    expect(boughtToFollow(new Set([old]), [old, nu], 'main')).toBe(nu)
+  })
+  test('not another of a kind already there, unless it wears Jokerit\'s sticker', () => {
+    const a = car('dumper'), b = car('dumper'), j = car('dumper', true)
+    expect(boughtToFollow(new Set([a]), [a, b], 'main')).toBeNull()
+    expect(boughtToFollow(new Set([a]), [a, b, j], 'main')).toBe(j)
+  })
+  test('nothing while the player is in Lovisa', () => {
+    expect(boughtToFollow(new Set(), [car('lastbil')], 'lovisa')).toBeNull()
+  })
+  test('only the kinds the camera follows', () => {
+    expect(FOLLOW_KINDS).not.toContain('sopbil')
+    expect(boughtToFollow(new Set(), [car('sopbil')], 'main')).toBeNull()
+    const t = car('traktor')
+    expect(boughtToFollow(new Set(), [car('sopbil'), t], 'main')).toBe(t)
   })
 })

@@ -11,6 +11,11 @@ export const SNACKVIKEN = [716, 672, 46]
 const uSpot = { value: new THREE.Vector3(...SNACKVIKEN) }
 // the spot is a uniform shared by every map's materials: it is only there while the main map is on show
 export const snowSpot = on => { uSpot.value.z = on ? SNACKVIKEN[2] : 0 }
+// where the spot is on a map other than the board's (the simplified map's bay): before buildWinter
+export function setSnowSpot(x, z, r) {
+  SNACKVIKEN.splice(0, 3, x, z, r)
+  uSpot.value.set(x, z, uSpot.value.z > 0 ? r : 0)
+}
 
 // declared in the fragment shader; GEM_ON comes from gemify, which runs after snowify, so paperclips stay bare
 const FRAG = `
@@ -120,7 +125,8 @@ function snackviken(scene, reduce) {
   g.add(ice)
   let flakes = null
   if (!reduce) {
-    const n = 900, p = new Float32Array(n * 3)
+    // (as thick a fall however big the bay)
+    const n = Math.min(5000, Math.round(900 * (r / 46) ** 2)), p = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r * .9; p.set([Math.cos(a) * d, Math.random(), Math.sin(a) * d], i * 3) }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3))

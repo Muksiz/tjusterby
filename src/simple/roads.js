@@ -108,7 +108,7 @@ export function bake(group, only = null) {
 }
 
 // N: the network; ground: { at(x, z) natural ground }, water(x, z). Returns { L, group, layer, refresh(change),
-// setQuality(low) }: refresh redraws what a change to the network touched (roadgraph.js's change: the road layer's own
+// setQuality(low), setVisible(street, on), copyOf(street) }: refresh redraws what a change to the network touched (roadgraph.js's change: the road layer's own
 // update) and bakes the squares it lies in again; setQuality(low) hides pebbles and guardrail posts on low quality
 export function buildRoads(scene, N, { natural, water, wet, low = false }) {
   const list = streets(N)
@@ -131,6 +131,10 @@ export function buildRoads(scene, N, { natural, water, wet, low = false }) {
     const sqs = new Set(), after = new Set()
     tmp.traverse(o => { if (!o.isMesh) return; after.add(o); if (!before.has(o)) sqs.add(squareOf(o)) })
     for (const [o, sq] of before) if (!after.has(o)) sqs.add(sq)
+    rebake(sqs)
+  }
+  // the squares sqs baked again from the road layer as it is now
+  function rebake(sqs) {
     if (!sqs.size) return
     for (const m of [...group.children]) if (sqs.has(m.userData.sq)) {
       group.remove(m)
@@ -139,9 +143,24 @@ export function buildRoads(scene, N, { natural, water, wet, low = false }) {
     }
     for (const m of [...bake(tmp, sqs).children]) { applyQuality(m); group.add(m) }
   }
+  // a street shown or hidden (a road the game cuts off, cuts.js; Biltema's road before Biltema): the layer's meshes
+  // of it, and the squares they lie in baked again (bake leaves out what is hidden)
+  function setVisible(street, on) {
+    const sqs = new Set()
+    for (const g of layer.meshesOf(street)) { if (g.visible === !!on) continue; g.updateMatrixWorld(true); g.traverse(o => { if (o.isMesh) sqs.add(squareOf(o)) }) }
+    layer.setVisible(street, on)
+    rebake(sqs)
+  }
+  // a copy of a street's meshes as they are drawn, for something else to move (Hammars' flood sinks it)
+  function copyOf(street) {
+    const g = new THREE.Group()
+    tmp.updateMatrixWorld(true)
+    for (const m of layer.meshesOf(street)) { const c = m.clone(); m.matrixWorld.decompose(c.position, c.quaternion, c.scale); g.add(c) }
+    return g
+  }
   function setQuality(q) {
     isLow = q === 'low' || (q !== 'high' && !!q)
     for (const m of group.children) applyQuality(m)
   }
-  return { L, group, layer, refresh, setQuality }
+  return { L, group, layer, refresh, setQuality, setVisible, copyOf }
 }

@@ -767,12 +767,17 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   by side at different heights; a bridge's deck, more than `FILL` over the natural ground, leaves the ground under it
   be; `wetness`: the water smoothed across its shore, so the ground is never filled into a lake or river), `land.js`
   (`groundOf`: the ground and how far a road is, as the game reads them), `water.js` (one greedy-merged sheet of water over the lakes and rivers at their
-  levels; the sea is a plane at 0), `roads.js` (the game's own road layer, its static and instanced meshes merged by 512-unit area, with
-  low-quality toggle for loose pebbles and E18 posts), `forest.js`, `treechunks.js` and
+  levels; the sea is a plane at 0; `dressWater` gives both the old board's water shader, `world/terrain.js`
+  `waterShader`, over a depth map of the whole board, `depthGrid`, two units a texel, read again where Hammars' flood
+  lowers the ground: colour by depth, foam, ripples, the sky, and `uIce` for winter), `roads.js` (the game's own road
+  layer, its static and instanced meshes merged by 512-unit area, with low-quality toggle for loose pebbles and E18
+  posts; `setVisible` hides a street by baking its squares again without it, `copyOf` copies a street's meshes for the
+  flood to sink), `forest.js`, `treechunks.js` and
   `nature.js` (trees baked into merged static vertex-colored chunk meshes across 3 LOD tiers: pre-built whole-map 512-unit
   LOD 2 super-chunks plus lazy time-budgeted 128-unit LOD 1/LOD 0 chunks with per-chunk frustum culling, LOD 0 shadows and
   wind sway on High only; the houses),
-  `places.js` (the cathedral and Kungsporten's stores via `buildPlaces`, and the full reworked Sköldvik oil refinery via
+  `places.js` (the cathedral, Kungsporten's stores, which can be clicked, and Tjusterby manor via `buildPlaces`; the road
+  signs, `buildSigns`; the cones and barriers across a cut road, `buildCones`; and the full reworked Sköldvik oil refinery via
   `buildRefinery`, ported from `world/towns.js` with `src/assets/buildings/refinery.js` and `assets/people/worker.js`:
   crude/product tanks in walled bunds, LPG spheres, process unit, pipe racks with expansion loop, stacks, light masts,
   control room, 16 daytime workers, animated night flare with PointLight glow/smoke/sparks, GEM-1 shutdown, and the
@@ -951,6 +956,29 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   own trees: `src/simple/watch.js` moves the forest's outline over (`hindharForest`) and gathers the trees `forest.js`
   plants inside it (`treesIn`), and `sighting.js` `watcherSpots` takes the outline. Developer mode's shift-click sends a
   truck or bus home and B shows the collision boxes (`api.setDev`), as on the board.
+- What the old board had and this map lacked (issues #182–#186):
+  - `props.js` (no three.js) places the boulders on the shores and in the woods (`planRocks`, drawn by `nature.js`
+    `buildRocks`), Borgå's red storehouses on the river's east bank below the cathedral (`shoreStores`, added to the
+    houses) and the road signs beside the nearest road of their kind to where the board has them (`placeSigns`).
+  - `cuts.js` (no three.js): the roads the game cuts off. Before the streets are read, `cutOut` makes each piece on the
+    airport's plot, and each in Hammars that the flood takes (`sinks`), a street of its own (its street's name and a
+    tag); `cutEnds` finds where they meet the streets that stay, for the cones. `index.js` `infra.cutRoad('plot' |
+    'flood', on)` hides and closes them (a `closed` set with `gen`, as `world/infra.js`), the fleets' planner never
+    uses them, and the flood sinks copies of Hammars' roads (`roads.copyOf`) and the ground under them
+    (`buildFlood`'s `sunk` takes a list). `infra.showRoad` hides Biltema's road until Biltema is built; `infra.pave`
+    turns Haxvägen and Hax gård's road from gravel to asphalt, and `L.map.haxRoad` tells `world/vehicles.js` which
+    street has the potholes (the board's `r12` by default).
+  - `tunnel.js` (no three.js): Östbanan's tunnel from Tjusterby C to Gammelbacka, `world/land.js` `MAIN.tunnel`'s x
+    found on this map's line (`tunnelOn`; a street that would cross a cutting has the mouth moved past it), with the
+    land's `tunnel`, `tunnelAt`, `tunnelDrop`, `inTunnel` and the line's height under the ground (`tunnelY`), so
+    `world/infra.js` `buildRail` draws the cuttings, walls and headwalls and `attachTerrain` cuts the chunks' ground
+    over the cuttings. `board.js` `railOn`'s `keep` keeps the line on the ground there (no viaduct, no embankment).
+  - Snäckviken's winter (`world/winter.js` `setSnowSpot`: the spot moved to this map's bay, before `buildWinter`).
+  - In `index.js`: Kungsporten and the open airport can be clicked; the road tools have Shift and the clicks while
+    open; the gulls and the vehicles picked are the board's on show; `setSeason` reaches Lovisa; the flights the game
+    asks for (`flyMain`) only on the main map, as the board's `flyTo(…, 'main')`; the E18 blockade, the stations and
+    Kreppelby's towers have their views and beacons; and auto-follow (`camera.js` `boughtToFollow`) only on the main
+    map and only `FOLLOW_KINDS`.
 - The hay bales on the fields nearest Tjusterby (`world/towns.js` `buildBales`, as far round as on the board: `reach`),
   Ville's crash and the raggare's meetups (the vehicles' `onVilleCrash`, `onMeet` hooks) and the scripts' debug helpers
   (`debugBale`, `debugVehicle`, `debugAll`, `debugLoops`) are on this map too (issue #150).
@@ -969,6 +997,9 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   way into each lot on the main map's network.
 - `tests/simplesea.test.js` covers the distance to the shore, the harbour, the fishing spot and a voyage in another
   harbour.
+- `tests/simpleprops.test.js` covers the boulders, Borgå's storehouses and the road signs; `tests/simplecuts.test.js`
+  the roads cut off (the plot's, Hammars'), and their ways in; `tests/simpletunnel.test.js` the tunnel on this map's
+  line, its depth, and a street over a cutting.
 - `tests/simpleevents.test.js` covers the airport's plot (levelled, its streets taken off), the flood on a ground in
   chunks (its height, the island, the chunks rebuilt) and GEM-1's front and views on a bigger map.
 - `tests/simplebuses.test.js` covers the lines' edges, the station square to its street, the stop off the junctions
@@ -976,7 +1007,8 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
 - `tests/simplefleet.test.js` covers the way along the streets, the tip spurs (and their gap from the junctions), the
   haul tracks and the railway's digs beside the line, the depot and yard facing their street, and that the main board's
   streets are joined.
-- `tests/simplecamera.test.js` covers home, the follow chip's order and the sun through the day.
+- `tests/simplecamera.test.js` covers home, the follow chip's order, following a vehicle just bought, and the sun
+  through the day.
 - `tests/simplegame.test.js` covers the old board's projection, fitting a place, placing every place on a made-up
   map, `useGamePlaces`, the fields, and that every place written for the main board is on it.
 - `tests/simplemap.test.js` covers the frame, the sheets, the road builder on made-up ways, the ground under roads,

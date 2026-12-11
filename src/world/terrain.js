@@ -138,7 +138,7 @@ function terrainGeometry(L, step) {
   return geo
 }
 
-function waterNormals() {
+export function waterNormals() {
   const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n
   const g = cv.getContext('2d'), img = g.createImageData(n, n), r = rng(3)
   // sum of a few tileable waves -> height -> normals
@@ -165,7 +165,7 @@ function waterNormals() {
 // angles (index.js sets both every frame)
 export const waterTime = { value: 0 }
 export const waterSky = { value: new THREE.Color(0xcfe6ff) }
-const DEPTH_MAX = 12
+export const DEPTH_MAX = 12
 // The depth under the water sheet, from the terrain mesh's own heights (one texel per vertex, so the shore it gives
 // matches the mesh's), 0…DEPTH_MAX units in one byte. refresh(x0, z0, x1, z1) re-reads a part of it after the ground
 // moves (Hammars sinking).
@@ -186,11 +186,12 @@ function depthMap(geo, nx, nz) {
 // The water's shader, on top of MeshStandardMaterial: colour by depth (turquoise shallows, deep blue further out), a
 // soft edge where the depth runs out, wide enough that the terrain's triangles don't show along the shore, a band of foam along
 // it, two ripple layers sliding across each other, and the sky reflected at low angles (Fresnel). uIce (winter.js)
-// fades all of it into the material's own colour: the ice.
-function waterShader(mat, depth, nx, nz) {
+// fades all of it into the material's own colour: the ice. frame: the area the depth map covers ({ x0, z0, w, d }; the
+// board's, or the simplified map's: simple/water.js)
+export function waterShader(mat, depth, nx, nz, frame = { x0: BOARD.x0, z0: BOARD.z0, w: BW, d: BD }) {
   const uIce = { value: 0 }
   mat.userData.uIce = uIce
-  mat.customProgramCacheKey = () => 'water1'
+  mat.customProgramCacheKey = () => `water1|${frame.x0}|${frame.z0}|${frame.w}|${frame.d}|${nx}|${nz}`
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uDepth: { value: depth }, uWT: waterTime, uSky: waterSky, uIce })
     sh.vertexShader = sh.vertexShader
@@ -205,7 +206,7 @@ uniform vec3 uSky;
 float waterD, waterFoam;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
-  vec2 g = vec2((vWaterW.x - (${BOARD.x0.toFixed(2)})) / ${BW.toFixed(2)} * ${nx - 1}.0, (vWaterW.z - (${BOARD.z0.toFixed(2)})) / ${BD.toFixed(2)} * ${nz - 1}.0);
+  vec2 g = vec2((vWaterW.x - (${frame.x0.toFixed(2)})) / ${frame.w.toFixed(2)} * ${nx - 1}.0, (vWaterW.z - (${frame.z0.toFixed(2)})) / ${frame.d.toFixed(2)} * ${nz - 1}.0);
   waterD = texture2D(uDepth, (g + .5) / vec2(${nx}.0, ${nz}.0)).r * ${DEPTH_MAX.toFixed(1)};
   vec3 col = mix(vec3(.20, .60, .62), vec3(.12, .44, .57), smoothstep(.1, 1.6, waterD));
   col = mix(col, vec3(.07, .27, .40), smoothstep(2.5, 9.0, waterD));

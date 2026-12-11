@@ -2,6 +2,7 @@
 // (water.bin: the water and a pixel round it, Int16 hundredths of a unit, -32768 where there is none), each corner at
 // the mean level of the pixels round it, so a river steps down its valley as the elevation model has it.
 import * as THREE from 'three'
+import { waterShader, waterNormals, DEPTH_MAX } from '../world/terrain.js'
 
 export const NONE = -32768
 
@@ -120,9 +121,15 @@ export function waterSheet(levels, w, h, x0, z0) {
   return { pos, idx }
 }
 
-export function buildWater(scene, levels, { w, h, x0, z0 }, material) {
+// uvRect: the board, for the ripples' texture coordinates to run on from the sea's (its plane's, terrain.js)
+export function buildWater(scene, levels, { w, h, x0, z0 }, material, uvRect = null) {
   const { pos, idx } = waterSheet(levels, w, h, x0, z0), g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  if (uvRect) {
+    const R = uvRect, uv = new Float32Array(pos.length / 3 * 2)
+    for (let i = 0, k = 0; i < pos.length; i += 3, k += 2) { uv[k] = (pos[i] - R.x0) / (R.x1 - R.x0); uv[k + 1] = (R.z1 - pos[i + 2]) / (R.z1 - R.z0) }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  }
   g.setIndex(idx)
   g.computeVertexNormals()
   const m = new THREE.Mesh(g, material)
@@ -130,4 +137,43 @@ export function buildWater(scene, levels, { w, h, x0, z0 }, material) {
   m.receiveShadow = true
   scene.add(m)
   return m
+}
+
+// The water's depth over the board (rect), a byte a texel `step` units apart, 0 to DEPTH_MAX units (as the old board's
+// depth map, world/terrain.js): depthAt(x, z) how deep the water stands there (0 or less on land). box: [x0, z0, x1, z1],
+// only that part (into data, as made before). Returns { data, nx, nz }. No three.js.
+export function depthGrid(rect, depthAt, { step = 2, data = null, box = null } = {}) {
+  const nx = Math.round((rect.x1 - rect.x0) / step) + 1, nz = Math.round((rect.z1 - rect.z0) / step) + 1
+  data ??= new Uint8Array(nx * nz)
+  const [bx0, bz0, bx1, bz1] = box ?? [-Infinity, -Infinity, Infinity, Infinity]
+  const i0 = Math.max(0, Math.floor((bx0 - rect.x0) / step)), i1 = Math.min(nx - 1, Math.ceil((bx1 - rect.x0) / step))
+  const j0 = Math.max(0, Math.floor((bz0 - rect.z0) / step)), j1 = Math.min(nz - 1, Math.ceil((bz1 - rect.z0) / step))
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const d = depthAt(rect.x0 + i * step, rect.z0 + j * step)
+    data[j * nx + i] = d > 0 ? Math.round(Math.min(1, d / DEPTH_MAX) * 255) : 0
+  }
+  return { data, nx, nz, step }
+}
+
+// The old board's water on this map's sea and lakes (world/terrain.js waterShader: colour by depth, foam along the
+// shore, ripples, the sky reflected; and uIce, which winter.js fades it to ice with). material: the sea's (terrain.js),
+// which the lakes and rivers share; rect: the board; depthAt as depthGrid's. Returns { refresh(x0, z0, x1, z1): the
+// depth there again (the ground moved: Hammars' flood), update(t): the ripples moved on }.
+export function dressWater(material, rect, depthAt, { step = 2 } = {}) {
+  const grid = depthGrid(rect, depthAt, { step })
+  const tex = new THREE.DataTexture(grid.data, grid.nx, grid.nz, THREE.RedFormat, THREE.UnsignedByteType)
+  tex.magFilter = tex.minFilter = THREE.LinearFilter
+  tex.unpackAlignment = 1
+  tex.needsUpdate = true
+  const W = rect.x1 - rect.x0, D = rect.z1 - rect.z0
+  const wn = waterNormals()
+  // (a ripple tile a little bigger than the board's, 64: seen from further off on this map, they would be noise)
+  wn.repeat.set(W / 110, D / 110)
+  Object.assign(material, { normalMap: wn, normalScale: new THREE.Vector2(.3, .3), envMapIntensity: 1.2, roughness: .1, opacity: .87 })
+  waterShader(material, tex, grid.nx, grid.nz, { x0: rect.x0, z0: rect.z0, w: (grid.nx - 1) * step, d: (grid.nz - 1) * step })
+  material.needsUpdate = true
+  return {
+    refresh(x0, z0, x1, z1) { depthGrid(rect, depthAt, { step, data: grid.data, box: [x0, z0, x1, z1] }); tex.needsUpdate = true },
+    update(t) { wn.offset.set(t * .006, t * .0035) },
+  }
 }

@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { chunkTreeMat } from '../assets/nature/tree.js'
 import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/buildings/house.js'
 import { instanced } from '../world/kit.js'
+import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
 import { CHUNK, SUPER, SUPER_CELLS, LOD_THRESH, superRange, treeChunkLod, packTreeChunk } from './treechunks.js'
 
 const TREE_CACHE_MAX = 200
@@ -430,4 +431,23 @@ export function buildHouses(scene, houses, yAt) {
   })))
   scene.add(g)
   return g
+}
+
+// The boulders (props.js planRocks: [{ x, z, s, a, sq, c }]) as the board draws them (world/nature.js): one instanced
+// mesh, each rock half sunk into the ground at yAt
+export function buildRocks(scene, rocks, yAt) {
+  const m = new THREE.InstancedMesh(rockGeo(), rockMat(), Math.max(1, rocks.length)), o = new THREE.Object3D(), c = new THREE.Color()
+  m.count = rocks.length
+  rocks.forEach((k, i) => {
+    o.position.set(k.x, yAt(k.x, k.z) + k.s * .2, k.z)
+    o.rotation.set(k.a, k.a * 1.7, 0)
+    o.scale.set(k.s, k.s * k.sq, k.s * 1.1)
+    o.updateMatrix()
+    m.setMatrixAt(i, o.matrix)
+    m.setColorAt(i, c.setHex(ROCK[k.c % ROCK.length]))
+  })
+  m.castShadow = m.receiveShadow = true
+  m.name = 'rocks'
+  scene.add(m)
+  return m
 }

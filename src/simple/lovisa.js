@@ -13,7 +13,7 @@ import { buildRoads } from './roads.js'
 import { groundOf } from './land.js'
 import { railProfile } from './rail.js'
 import { createTerrain } from './terrain.js'
-import { buildWater } from './water.js'
+import { buildWater, dressWater } from './water.js'
 import { createForest, buildHouses } from './nature.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { fieldsOf } from './game.js'
@@ -70,7 +70,9 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   L.isWater = water
   progress('Målar Lovisa…')
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: (x, z) => L.height(x, z), low })
-  buildWater(scene, B.wlev, meta.water, terrain.water.material)
+  buildWater(scene, B.wlev, meta.water, terrain.water.material, S)
+  // the old board's water here too (water.js dressWater), and its ice in winter
+  const waterLook = dressWater(terrain.water.material, S, (x, z) => { const lev = waterY(x, z); return natural(x, z) - lev > 2 ? 0 : lev - L.height(x, z) })
   const groundAt = (x, z) => Math.max(0, L.height(x, z))
   // the board on its table, with Lovisa's plaque (table.js)
   const board = buildTable(scene, (x, z) => L.height(x, z), 'lovisa')
@@ -316,6 +318,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     // t: the clock (s), dt; night 0..1; still: reduced motion; eye: the camera's position, at: the point it looks at,
     // dist: how far apart. Returns how many terrain chunks are still to come (terrain.update)
     update(t, dt, night, still, { eye, at, dist, camera }) {
+      if (!still) waterLook.update(t)
       vehicles.update(t, dt, still, null, night)
       updateGoods(still ? 200 : t, night)
       for (const c of cranes) c.userData.jib.rotation.y = Math.sin(t * .12 + c.position.z) * .9
