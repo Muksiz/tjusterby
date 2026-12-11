@@ -3,7 +3,7 @@
 // way into the lots on the main map's own network.
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { SPURS, fitSite, pointsOf, layLots, parksOn, onLots, lotPoints } from '../src/simple/lots.js'
+import { SPURS, fitSite, layAll, parksOn, onLots, lotPoints } from '../src/simple/lots.js'
 import { useGamePlaces } from '../src/simple/game.js'
 import { SIMPLE } from '../src/simple/frame.js'
 import { SITES, DC_SPOTS, TJ, OLD_AT, KUNGS_LOT, along } from '../src/world/land.js'
@@ -60,13 +60,7 @@ describe('the lots on the main map', () => {
     useGamePlaces(S, places.game)
     SITES.kungsA = places.sites.kungsporten[2]
     // (as index.js does: each place fitted with the roads before it laid, then its own road)
-    for (const sp of SPURS) {
-      if (sp.site) {
-        const f = fitSite({ x0: SITES[sp.site][0], z0: SITES[sp.site][1], a0: SITES[sp.face], rect: sp.rect, end: sp.end, out: sp.out }, pointsOf(N))
-        if (f) { SITES[sp.site] = [f.x, f.z]; SITES[sp.face] = f.a }
-      }
-      laid.push(...layLots(N, {}, [sp]))
-    }
+    laid = layAll(N, { rect: S })
     list = streets(N); net = streetNet(N, list); ({ parks, meets } = parksOn(list, laid))
   })
   afterAll(() => {

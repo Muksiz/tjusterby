@@ -16,8 +16,9 @@ import { R, buildCompass } from '../assets/tabletop/compass.js'
 
 // ---------- the table ----------
 // L: the land (heights), renderer: for the compass's height probe, emit: particles (its splash), top: the plinth's
-// top face (the board stands on it), table: the table's height
-export function buildTabletop(L, scene, { renderer, emit, top, table, low = false, reduce = false } = {}) {
+// top face (the board stands on it), table: the table's height; level(x, z): the water's surface where there is open
+// water, else null (the sea at 0 where the land is below it, unless the map says); spot: Snäckviken's ice, [x, z, r]
+export function buildTabletop(L, scene, { renderer, emit, top, table, low = false, reduce = false, level = (x, z) => L.height(x, z) < -.4 ? 0 : null, spot = SNACKVIKEN } = {}) {
   const props = new THREE.Group()
   scene.add(props)
   const { x0, x1, z0, z1 } = BOARD
@@ -59,13 +60,14 @@ export function buildTabletop(L, scene, { renderer, emit, top, table, low = fals
   const out = (x, z) => Math.max(x0 - x, x - x1, z0 - z, z - z1, 0)
   // sea ice: all of it in winter (setIce), and Snäckviken's always
   let iceK = 0
-  const frozen = (x, z) => iceK > .5 || Math.hypot(x - SNACKVIKEN[0], z - SNACKVIKEN[1]) < SNACKVIKEN[2] * .8
-  const wet = (x, z) => out(x, z) === 0 && L.height(x, z) < -.4 && !frozen(x, z)
+  const frozen = (x, z) => iceK > .5 || Math.hypot(x - spot[0], z - spot[1]) < spot[2] * .8
+  // (the water's surface where the compass would float, or null)
+  const wet = (x, z) => out(x, z) === 0 && !frozen(x, z) ? level(x, z) : null
   // the floor when nothing stands there: the land (the sea bed under open water, the ice on frozen water), the
   // plinth's top, the lip and the table (which the OLED theme hides from the probe)
   const floor = (x, z) => {
     const o = out(x, z)
-    if (o === 0) { const h = L.height(x, z); return frozen(x, z) ? Math.max(h, 0) : h }
+    if (o === 0) { const h = L.height(x, z); return frozen(x, z) ? Math.max(h, level(x, z) ?? h) : h }
     return o <= 11 ? top : o <= 15 ? top - 12 : table
   }
   const probe = renderer ? surfaceProbe(renderer, scene, o => o === compass) : null
@@ -137,7 +139,7 @@ export function buildTabletop(L, scene, { renderer, emit, top, table, low = fals
       _p.add(hold.off)
       // keep the pointer's spot within reach of the camera's working area
       _p.x = Math.min(Math.max(_p.x, x0 - FAR), x1 + FAR); _p.z = Math.min(Math.max(_p.z, z0 - FAR), z1 + FAR)
-      const under = Math.max(support(_p.x, _p.z, true).y, wet(_p.x, _p.z) ? 0 : -Infinity)
+      const under = Math.max(support(_p.x, _p.z, true).y, wet(_p.x, _p.z) ?? -Infinity)
       hold.at.set(_p.x, Math.max(-hold.plane.constant, under + 10), _p.z)
     },
     // let go: it flies off with the hand's speed, a little upwards, and spinning
@@ -188,7 +190,7 @@ export function buildTabletop(L, scene, { renderer, emit, top, table, low = fals
         const s = support(pos.x, pos.z, moving)
         // open water: it floats, low in the water, bobbing, unless it rests on something there (a shallow, a boat)
         const bob = reduce ? 0 : Math.sin(t * 1.4) * .3 + Math.sin(t * .83 + 1) * .2
-        const line = wet(pos.x, pos.z) ? -DRAFT + bob : -Infinity
+        const wl = wet(pos.x, pos.z), line = wl != null ? wl - DRAFT + bob : -Infinity
         const wasFloating = floating
         floating = line > s.y && pos.y < line + 1
         if (floating) {

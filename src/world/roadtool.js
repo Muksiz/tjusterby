@@ -121,7 +121,8 @@ export function snapPoint(N, p, r, from = null, free = false) {
 
 // ---------- the tool ----------
 const COL = { ok: 0x8fd3ff, bad: 0xff3b2f, up: 0xffc531, del: 0xff3b2f, start: 0xffffff }
-// ctx: { scene, camera, el, container, controls, ground(clientX, clientY) -> [x, z] | null, board: B (see applyLive) }
+// ctx: { scene, camera, el, container, controls, ground(clientX, clientY) -> [x, z] | null, board: B (see applyLive),
+//   apply(action): does it on the board, where a map does more than applyLive (optional) }
 // on: { status(text, bad), change(state), act(action) (a change made: main.js saves it) }
 export function createRoadTool(ctx, on = {}) {
   const { scene, camera, el, controls } = ctx, box = ctx.container ?? el, B = ctx.board, L = B.L
@@ -193,7 +194,7 @@ export function createRoadTool(ctx, on = {}) {
 
   function act(a) {
     try {
-      const change = applyLive(B, a)
+      const change = ctx.apply ? ctx.apply(a) : applyLive(B, a)
       on.act?.(a)
       return change
     } catch (e) {

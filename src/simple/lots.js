@@ -3,7 +3,7 @@
 // off the dead end of a short road of its own (data.js r14, r23, r12); here each gets that road again, from its lot's
 // way in out to the nearest real street, so the board's lots (land.js KUNGS_LOT, …) work on this map unchanged, only
 // on the new road. No DOM, no three.js.
-import { KUNGS_LOT, KUNGS_MEET, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_TANK, HAX_GARAGE, along } from '../world/land.js'
+import { KUNGS_LOT, KUNGS_MEET, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_TANK, HAX_GARAGE, SITES, along } from '../world/land.js'
 import { buildRoad, nearestOn, TYPES, dist, unit } from '../world/roadgraph.js'
 
 // each lot's road: its name (Swedish: the street's name in the hover tips), the lots on it, its dead end and a point
@@ -55,6 +55,22 @@ export function layLots(N, env = {}, spurs = SPURS) {
     }
   }
   return out
+}
+
+// All of it, as the map is built (before its streets are): Snigel's and Hax's places fitted to the streets (each lot
+// clear of them, on land inside the board, rect, its road straight out to one; SITES and game, places.json's, moved
+// with them), then each lot on its own road, one by one, each fitted with the roads before it on the network. Returns
+// layLots's list.
+export function layAll(N, { rect, natural = () => 0, water = () => false, game = null }) {
+  const on = (x, z) => x > rect.x0 + 4 && x < rect.x1 - 4 && z > rect.z0 + 4 && z < rect.z1 - 4 && !water(x, z), laid = []
+  for (const sp of SPURS) {
+    if (sp.site) {
+      const f = fitSite({ x0: SITES[sp.site][0], z0: SITES[sp.site][1], a0: SITES[sp.face], rect: sp.rect, end: sp.end, out: sp.out }, pointsOf(N), { ok: on, ground: natural })
+      if (f) { SITES[sp.site] = [f.x, f.z]; SITES[sp.face] = f.a; if (game?.[sp.site]) game[sp.site] = [f.x, f.z] }
+    }
+    laid.push(...layLots(N, { ground: natural }, [sp]))
+  }
+  return laid
 }
 
 // The lots on the streets as built (L.roads): each lot (a copy of the board's) on the road whose dead end is its
