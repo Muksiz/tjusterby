@@ -26,9 +26,11 @@ const geoBox = mod => {
 }
 
 describe('human scale', () => {
-  test('HUMAN_SCALE matches CAR_SIZE (1.8 m human = 1.44 board units)', () => {
-    expect(HUMAN_SCALE).toBe(CAR_SIZE)
-    expect(HUMAN_H).toBeCloseTo(1.8 * CAR_SIZE, 6)
+  // (people keep the cars' old board scale, .8, while the cars are drawn at CAR_SIZE .9: the cars' models are being
+  // redrawn to one scale, and people are sized on their own)
+  test('HUMAN_SCALE is .8 (1.8 m human = 1.44 board units)', () => {
+    expect(HUMAN_SCALE).toBe(.8)
+    expect(HUMAN_H).toBeCloseTo(1.44, 6)
     expect(WORKER_SCALE).toBe(HUMAN_SCALE)
     expect(WORKER_H).toBe(HUMAN_H)
   })
