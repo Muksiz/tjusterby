@@ -38,12 +38,16 @@ Several people and their agents work here at once.
     close as not planned, with a comment saying why.
 - **Branches and pull requests.** Never commit to `main`. Don't create a branch for each feature: each person has one
   personal branch (e.g. `jani-dev`), or one per agent if they run several at once (e.g. `jani-codex`). Commit only to the
-  branch your folder has checked out; if that's `main`, ask which to use. If that branch has an open pull request
-  (`gh pr list --head <branch>`), push to it; otherwise open one from the branch. Add `Closes #N` for every issue it
-  finishes. Don't merge unless the person you work for tells you to.
-- **Several agents on one computer.** Each agent works in its own git worktree, on its own branch. Stay in your folder:
-  don't switch its branch, and don't touch the other worktrees or their branches. Don't use `git stash`, which all
-  worktrees share. Playwright's ports are fixed, so run it in one worktree at a time.
+  branch your directory has checked out; if that's `main`, ask which to use. If that branch has an open pull request
+  (`gh pr list --head <branch>`), push to it; otherwise open one from the branch (unless your work is collected in
+  another branch, see below). Add `Closes #N` for every issue it finishes. Don't merge unless the person you work for
+  tells you to.
+- **Several agents on one computer.** Each agent works in its own git worktree, on its own branch. Stay in your
+  directory: don't switch its branch, and don't touch the other worktrees or their branches. Don't use `git stash`,
+  which all worktrees share. Playwright's ports are fixed, so run it in one worktree at a time.
+- **Collecting several agents' work.** If the person you work for collects their agents' work in one branch, commit to
+  your own branch and don't open a pull request: the collecting branch gets one for everything. List the issues you
+  finished so it can close them. Jani collects `jani-codex` and `jani-antigravity` in `jani-dev`.
 - **Language.** Commit messages, code comments and pull request text in English; everything the player sees in
   Swedish.
 - **Lovisa stays unloaded.** Lovisa (`src/world/lovisa.js`, `public/map/lovisa/`) is an afterthought separate from the
