@@ -1,9 +1,8 @@
-// Where the forests, rocks, boats and gulls are, and how they move: the models themselves are in src/assets/.
+// The forest on the airport's plot, the boats and the gulls, and how they move: the models themselves are in src/assets/.
 import * as THREE from 'three'
 import { BOARD, rng, smooth, clamp, inPoly } from './geo.js'
 import { cyl, instanced } from './kit.js'
 import { crownGeos, crownMat, LEAVES, trunkGeo, TRUNK_H, TRUNK_R, BARK, wind } from '../assets/nature/tree.js'
-import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
 import { sailboat, HULLS } from '../assets/nature/sailboat.js'
 import { motorboat } from '../assets/nature/motorboat.js'
 import { gullFlock, wingPose, GULL_SCALE } from '../assets/nature/gull.js'
@@ -22,47 +21,6 @@ function spacing(gap = TREE_GAP) {
     },
     take(t) { const k = key(Math.floor(t.x / gap), Math.floor(t.z / gap)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(t); return t },
   }
-}
-
-// Where the forests are (also used to darken the ground under them)
-export function planTrees(L) {
-  const r = rng(17), trees = [], clusters = [], gap = spacing()
-  // the signs stay in view: [x, z, radius] with no trees
-  const clear = [...L.signs.map(g => [g.x, g.z, 10]), ...L.map.clear]
-  const ok = (x, z) => x > BOARD.x0 + 3 && x < BOARD.x1 - 3 && z > BOARD.z0 + 3 && z < BOARD.z1 - 3 &&
-    L.sdf(x, z) > 3 && L.riverD(x, z) > 8 && !L.builtUp(x, z) && L.roadD(x, z) > 2.5 && L.railD(x, z) > 9 && !L.nearSite(x, z, 4) && !L.inField(x, z, 2)
-  const add = (x, z, isl) => {
-    const t = r()
-    const kind = isl ? (t < .6 ? 1 : 0) : t < .52 ? 0 : t < .74 ? 1 : 2 // 0 spruce, 1 pine, 2 birch
-    const s = r.range(.75, 1.3), a = r() * 6.28
-    // not in front of a sign (checked after the dice, so the rest of the forest stays where it was)
-    if (!clear.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr) && !(L.haulD(x, z) < 9) && gap.room(x, z)) trees.push(gap.take({ x, z, kind, s, a }))
-  }
-  // forest wherever the real map has no farmland (and on the islands)
-  for (let i = 0; i < 900; i++) {
-    const cx = r.range(BOARD.x0, BOARD.x1), cz = r.range(BOARD.z0, BOARD.z1), rad = r.range(14, 40), n = Math.round(rad * r.range(.7, 1.2))
-    if (!ok(cx, cz) || L.farm(cx, cz)) continue
-    clusters.push([cx, cz, rad])
-    for (let j = 0; j < n; j++) {
-      const a = r() * 6.283, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d
-      if (ok(x, z) && !L.farm(x, z)) add(x, z, L.sdf(x, z) < 30 && r() < .5)
-    }
-  }
-  // lone trees in the meadows and along field edges
-  for (let i = 0; i < 1000; i++) {
-    const x = r.range(BOARD.x0, BOARD.x1), z = r.range(BOARD.z0, BOARD.z1)
-    if (ok(x, z)) add(x, z)
-  }
-  // hand-placed woods (the map's `woods`: [x, z, radius]), denser than the random forest. Planted last, so the
-  // forest elsewhere stays where it was
-  for (const [cx, cz, rad] of L.map.woods || []) {
-    clusters.push([cx, cz, rad])
-    for (let j = 0, n = Math.round(rad * 2.6); j < n; j++) {
-      const a = r() * 6.283, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d
-      if (ok(x, z)) add(x, z)
-    }
-  }
-  return { trees, clusters }
 }
 
 const _o = new THREE.Object3D(), _c = new THREE.Color()
@@ -132,66 +90,6 @@ export function buildAirForest(L, scene, plot, polys, others = []) {
   setCut(0)
   // hide: the earthworks have begun (the felled trees are long gone, the stumps and log piles too)
   return { trees, setCut, hide(on) { rest.visible = !on && cut > 0 }, get cut() { return cut } }
-}
-
-export function buildTrees(L, plan, scene) {
-  const geos = crownGeos(), pal = LEAVES, trunkH = TRUNK_H, trunkR = TRUNK_R
-  const r = rng(4)
-  const byKind = [[], [], []]
-  for (const t of plan.trees) byKind[t.kind].push(t)
-  const out = []
-  byKind.forEach((list, k) => {
-    const mat = crownMat()
-    const im = new THREE.InstancedMesh(geos[k], mat, list.length)
-    list.forEach((t, i) => {
-      _o.position.set(t.x, L.height(t.x, t.z) - .2, t.z)
-      _o.rotation.set(0, t.a, 0)
-      t.sy = t.s * r.range(.85, 1.2)
-      _o.scale.set(t.s * r.range(.9, 1.1), t.sy, t.s * r.range(.9, 1.1))
-      _o.updateMatrix()
-      im.setMatrixAt(i, _o.matrix)
-      im.setColorAt(i, _c.setHex(r.pick(pal[k])).offsetHSL(0, 0, r.range(-.03, .03)))
-    })
-    im.castShadow = im.receiveShadow = true
-    // (a new road clears the trees off its way: roadtool.js)
-    im.userData.trees = true
-    scene.add(im)
-    out.push(im)
-  })
-  // trunks for every tree in one mesh
-  const trunk = new THREE.InstancedMesh(trunkGeo(), new THREE.MeshStandardMaterial({ roughness: 1 }), plan.trees.length)
-  plan.trees.forEach((t, i) => {
-    _o.position.set(t.x, L.height(t.x, t.z) - .3, t.z)
-    _o.rotation.set(0, 0, 0)
-    _o.scale.set(trunkR[t.kind] * t.s, trunkH[t.kind] * t.sy + .3, trunkR[t.kind] * t.s)
-    _o.updateMatrix()
-    trunk.setMatrixAt(i, _o.matrix)
-    trunk.setColorAt(i, _c.setHex(BARK[t.kind]))
-  })
-  trunk.castShadow = true
-  trunk.userData.trees = true
-  scene.add(trunk)
-
-  // boulders along the shore and in the woods
-  const rocks = [], rr = rng(31)
-  for (let i = 0; i < 2600 && rocks.length < 260; i++) {
-    const x = rr.range(BOARD.x0 + 4, BOARD.x1 - 4), z = rr.range(BOARD.z0 + 4, BOARD.z1 - 4), sd = L.sdf(x, z)
-    const shore = sd > -3 && sd < 5, woods = sd > 8 && rr() < .1
-    if (!(shore || woods) || L.roadD(x, z) < 3 || L.railD(x, z) < 8 || L.builtUp(x, z) || L.nearSite(x, z) || L.inField(x, z)) continue
-    rocks.push({ x, z, s: rr.range(.6, shore ? 2.2 : 1.4), a: rr() * 6, sq: rr.range(.5, .8) })
-  }
-  const rockMesh = new THREE.InstancedMesh(rockGeo(), rockMat(), rocks.length)
-  rocks.forEach((k, i) => {
-    _o.position.set(k.x, L.height(k.x, k.z) + k.s * .2, k.z)
-    _o.rotation.set(k.a, k.a * 1.7, 0)
-    _o.scale.set(k.s, k.s * k.sq, k.s * 1.1)
-    _o.updateMatrix()
-    rockMesh.setMatrixAt(i, _o.matrix)
-    rockMesh.setColorAt(i, _c.setHex(rr.pick(ROCK)))
-  })
-  rockMesh.castShadow = rockMesh.receiveShadow = true
-  scene.add(rockMesh)
-  return out
 }
 
 // ---------- boats ----------

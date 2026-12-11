@@ -1,0 +1,51 @@
+// The airport's plot on the map (issue #145): where the game builds Helsingfors-Tjusterby flygplats
+// (world/sites.js, at data.js AIR, which useGamePlaces moves onto this map). On the old board the plot is a level
+// clearing in the forest round Hindhår from the start; here it is laid over the real ground the same way, before
+// the roads and the ground are shaped: the ground levelled to the plot's mean height and eased into the land round
+// it, its streets taken off it (as the board's own roads through it are cut once the earthworks start), and kept
+// clear of houses. No DOM, no three.js.
+import { runwayLocal, fromRunway } from './land.js'
+import { AIR } from '../data.js'
+import { lerp, smooth } from './geo.js'
+
+// the plot in runway coordinates (u along the runway, v across it; as world/land.js levels it on the board)
+export const PLOT = { du: 14, v0: -86, v1: 26, blend: 40 }
+
+// how far (x, z) is outside the plot (0 inside)
+export function plotD(x, z) {
+  const [u, v] = runwayLocal(x, z)
+  const du = Math.max(0, Math.abs(u) - AIR.len / 2 - PLOT.du), dv = Math.max(0, v - PLOT.v1, PLOT.v0 - v)
+  return Math.hypot(du, dv)
+}
+export const onPlot = (x, z, margin = 0) => plotD(x, z) <= margin
+
+// natural(x, z): the ground's height. Returns { height(x, z): the ground with the plot level, airH: its height }:
+// level on the plot, easing back to the ground over PLOT.blend round it.
+export function levelPlot(natural) {
+  let sum = 0, n = 0
+  for (let u = -AIR.len / 2; u <= AIR.len / 2; u += 10) for (let v = PLOT.v0 + 6; v <= PLOT.v1; v += 10) { sum += natural(...fromRunway(u, v)); n++ }
+  // (never under the sea: a plot by the shore stands a little over it)
+  const airH = Math.max(.6, sum / n)
+  const height = (x, z) => {
+    const h = natural(x, z), d = plotD(x, z)
+    return d >= PLOT.blend ? h : lerp(h, airH, 1 - smooth(0, PLOT.blend, d))
+  }
+  return { height, airH }
+}
+
+// N: the road network; takes off it every segment that runs onto the plot (margin out from it), and any node left
+// with none. Returns the ids taken.
+export function clearPlot(N, margin = 6) {
+  const gone = []
+  for (const [id, s] of Object.entries(N.segs)) if (s.pts.some(p => onPlot(p[0], p[1], margin))) { delete N.segs[id]; gone.push(id) }
+  if (gone.length && N.nodes) {
+    const used = new Set(Object.values(N.segs).flatMap(s => [s.a, s.b]))
+    for (const nid of Object.keys(N.nodes)) if (!used.has(nid) && !used.has(+nid)) delete N.nodes[nid]
+  }
+  return gone
+}
+
+// the outline of plot ({ u0, u1, v0, v1 } in runway coordinates; the whole plot if none), for world/nature.js
+// buildAirForest: the trees it plants on the plot (and fells for p_air0)
+export const plotPoly = (p = { u0: -AIR.len / 2 - PLOT.du, u1: AIR.len / 2 + PLOT.du, v0: PLOT.v0, v1: PLOT.v1 }) =>
+  [[p.u0, p.v0], [p.u1, p.v0], [p.u1, p.v1], [p.u0, p.v1]].map(([u, v]) => fromRunway(u, v))

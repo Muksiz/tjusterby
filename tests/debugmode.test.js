@@ -1,7 +1,7 @@
-// Debug mode's part of the world (src/world/debugmode.js, issue #149), which the old board and the simplified map share:
+// Debug mode's part of the world (src/world/debugmode.js, issue #149):
 // on and off, the junctions' K ids on the map, the log fed as the traffic runs, the readout's numbers, the log file and
-// the report, and following a junction or a background car by a click near it. Built over the old board's world as the
-// game builds it (a headless scene: no renderer).
+// the report, and following a junction or a background car by a click near it. Built over the old board's network (land.js buildLand, the
+// tests' small fixed map) (a headless scene: no renderer).
 import './canvas-stub.js'
 import { test, expect, describe, beforeAll } from 'bun:test'
 import * as THREE from 'three'

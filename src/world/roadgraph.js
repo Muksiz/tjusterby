@@ -139,7 +139,7 @@ function addSeg(N, type, a, b, pts, props = {}) {
   N.segs[id] = { id, type, a, b, pts, street: null, ...props }
   return N.segs[id]
 }
-// (a network with an index, `N.at`: node id -> its segments, is read from that: the realistic-scale map's tiles, src/map/roadshape.js)
+// (a network with an index, `N.at`: node id -> its segments, is read from that)
 export const segsAt = (N, nid) => N.at ? N.at.get(nid) ?? [] : Object.values(N.segs).filter(s => s.a === nid || s.b === nid)
 export const degree = (N, nid) => segsAt(N, nid).length
 // the way out of node nid along segment s: its points from that node on
@@ -515,7 +515,7 @@ export function heightsOf(line, env, y0, y1, over = []) {
   // a bridge over water: its deck well over the water, ramping down at about 1 in 7
   const lift = new Array(n).fill(-Infinity)
   const bump = (sc, top, flat) => { for (let i = 0; i < n; i++) lift[i] = Math.max(lift[i], top - Math.max(0, Math.abs(s[i] - sc) - flat) / 7) }
-  // (env.waterY: the water's level, one for the whole board or waterY(x, z) where it differs, as on the simplified map)
+  // (env.waterY: the water's level, one for the whole board or waterY(x, z) where it differs, as on the map)
   const wy = (x, z) => typeof env.waterY === 'function' ? env.waterY(x, z) : env.waterY ?? .55
   for (let i = 0; i < n; i++) if (env.water?.(line[i][0], line[i][1])) bump(s[i], wy(line[i][0], line[i][1]) + 3.6, 2)
   for (const [sc, y] of over) bump(sc, y + 6.8, 6)

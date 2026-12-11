@@ -1,7 +1,7 @@
 // The refinery's models, each at the origin (where they stand on the map: world/refineryplan.js, drawn by world/towns.js
 // refinery): the big tanks (floating and cone roofs) in their bunds, the LPG spheres, the process unit (columns in a
 // red steel frame, green pipes, the heater), pipe racks with expansion loops, the stacks, light masts, the flare with
-// its flame, the harbour pier and the sign. The plain unit tank and lid are the simplified map's (simple/places.js).
+// its flame, the harbour pier and the sign. The plain unit tank and lid are the map's (world/places.js).
 import * as THREE from 'three'
 import { part, merge, box, cyl, cone, ball, MAT, mesh, signMesh } from '../../world/kit.js'
 import { FLARE_BASE, RACK_W, LOOP_W, LOOP_D, TIER, DROP_OUT, BUND_PAD, BUND_H, SPHERE_LEG, MAST_H, STACK_DECK, FLOAT_ROOF, CONTROL_PORCH, rackRuns, rackPipes } from '../../world/refineryplan.js'
@@ -399,14 +399,14 @@ export function flareFlame() {
   }
 }
 
-// the simplified map's flame (simple/places.js): an outer and an inner cone, set at the stack's top
+// the map's flame (world/places.js): an outer and an inner cone, set at the stack's top
 export function flame() {
   const outer = new THREE.Mesh(new THREE.ConeGeometry(1.4, 7, 8, 1, true).translate(0, 3.5, 0), new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: .9, toneMapped: false }))
   const inner = new THREE.Mesh(new THREE.ConeGeometry(.8, 4.5, 8).translate(0, 2.2, 0), new THREE.MeshBasicMaterial({ color: 0xfff0a0, toneMapped: false }))
   return { outer, inner }
 }
 
-// the chimney the simplified map stands by its process unit: a stack (above) CHIMNEY_H high
+// the chimney the map stands by its process unit: a stack (above) CHIMNEY_H high
 export const CHIMNEY_H = 28
 export const chimney = () => stack(CHIMNEY_H)
 

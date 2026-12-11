@@ -6,3 +6,4 @@ scripts/.osm-cache*.json
 scripts/.osm-cache/
 scripts/.dem-cache/
 dist-preview
+.claude/

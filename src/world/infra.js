@@ -16,7 +16,7 @@ function ballastTexture() {
   return t
 }
 
-// The route builder (buildRoads, and the simplified map: src/simple/fleet.js): a vehicle route as a Path through pieces of
+// The route builder (buildRoads, and the map: src/world/fleet.js): a vehicle route as a Path through pieces of
 // the map's streets (out: each street's line, by id), roundabouts, car parks and tracks off the road, with the lanes the
 // vehicles keep to and the indicators and slow stretches the trips need
 export function routeKit(L, out) {
@@ -220,7 +220,7 @@ export function routeKit(L, out) {
   return { track, laneOf, route, toRing, loopY, loopIn, loopOut, loopWays, slowIn, busWays, ringWay, reversed, ROAD_LANE }
 }
 
-// The dump trucks' dirt roads (buildRoads, and the simplified map: src/simple/fleet.js): a haul track to each building
+// The dump trucks' dirt roads (buildRoads, and the map: src/world/fleet.js): a haul track to each building
 // site in HAULS (shown from when its project is bought: haulRoads), and a tip site at each of TIPS, its spur, turning
 // patch and pile (grey gravel while a väglag's order is driven: tips)
 export function dirtWorks(L, group, HAULS, TIPS) {
@@ -739,7 +739,7 @@ export function buildRail(L, scene) {
     parts.push(m)
   }
   // a grassy shoulder down to the ground where the track runs a little above it (up to where it climbs onto a viaduct),
-  // BW out from the middle (wider on an embankment: the simplified map's, L.map.railBankW)
+  // BW out from the middle (wider on an embankment: the map's, L.map.railBankW)
   const ground = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o), BW = L.map.railBankW ?? 8.5
   const shoulder = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-BW, 0], [BW, 0], [5.6, -.6]], 8,
     (p, o) => Math.abs(o) < 6 ? 0 : p.y - L.height(p.x, p.z) > 1.7 ? -.6 : Math.min(-.6, ground(p, o) - .25 - p.y)), clear(new THREE.MeshStandardMaterial({ color: 0x93ad62, roughness: 1 })))

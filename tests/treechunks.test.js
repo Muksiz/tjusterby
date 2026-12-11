@@ -1,4 +1,4 @@
-// Merged tree-chunks and 3-tier LOD for the simplified map (issue #171): geometry budgets, shader composition with
+// Merged tree-chunks and 3-tier LOD for the map (issue #171): geometry budgets, shader composition with
 // snowify/gemify, deterministic packing, hierarchical super-chunk splitting without holes or double-draw, shadows,
 // live quality switching, and area refresh.
 import { describe, test, expect } from 'bun:test'
@@ -7,8 +7,8 @@ import {
   SPRUCE, PINE, BIRCH,
   crownGeos, lod1CrownGeos, lod2CrownGeos, trunkGeo, chunkTreeMat, wind,
 } from '../src/assets/nature/tree.js'
-import { CHUNK, SUPER, SUPER_CELLS, superRange, treeChunkLod, packTreeChunk } from '../src/simple/treechunks.js'
-import { createForest } from '../src/simple/nature.js'
+import { CHUNK, SUPER, SUPER_CELLS, superRange, treeChunkLod, packTreeChunk } from '../src/world/treechunks.js'
+import { createForest } from '../src/world/scenery.js'
 import { snowifyScene } from '../src/world/winter.js'
 import { gemifyScene } from '../src/world/gem.js'
 

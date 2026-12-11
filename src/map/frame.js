@@ -1,4 +1,4 @@
-// The realistic-scale map's frame (issue #89): 1 unit = 1 metre, x east, z south. No DOM, no three.js: shared by the
+// The OpenStreetMap import's frame (issue #89): 1 unit = 1 metre, x east, z south. No DOM, no three.js: shared by the
 // import script (scripts/osm-import.js) and the game.
 // Each board has the same origin as the old 44-units-per-km board (scripts/osm-import.py), so an old map point times
 // OLD (1000 / 44) is the same place here.

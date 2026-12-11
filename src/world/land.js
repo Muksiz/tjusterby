@@ -12,8 +12,8 @@ import { REF_YARD } from './refineryplan.js'
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
 // TJ: the middle of Tjusterby (bales, tractors, press beacons)
 export const TJ = [296, 204]
-// Where a point given as numbers for this board stands on the board being built: here, where it is. The simplified map
-// (src/simple/game.js) sets f to its own projection of the old board, so the few spots the world's modules write as
+// Where a point given as numbers for this board stands on the board being built: here, where it is. The map
+// (src/world/game.js) sets f to its own projection of the old board, so the few spots the world's modules write as
 // numbers (sites.js: the E18 blockade, Neste's staff car park) land at their real place there too; the places in
 // SITES and the tables below it it sets outright.
 export const OLD_AT = { f: (x, z) => [x, z] }
@@ -63,7 +63,7 @@ export const SITES = {
   // life), their goal ends towards and away from the road (footballA). Always there; people play on them on summer days
   football: [[425, 321.5], [414, 340.5]], footballMid: [419.5, 331], footballA: 1.05 + Math.PI / 2,
   // how Kullo åkeri's depot, Box Schakt's yard and Borgå busstation are turned (depotAt, schaktAt, busStAt; the
-  // simplified map turns them to face their street: src/simple/fleet.js faceStreets)
+  // map turns them to face their street: src/world/fleet.js faceStreets)
   depotA: -.4, schaktA: .5, busStA: .976,
 }
 // Kullo åkeri's lot, east of the depot: sites.js draws it, infra.js parks each tanker in a bay of its own. In the
@@ -968,7 +968,7 @@ export function buildLand(M = MAIN) {
   const { polys = [], circles = [], rects = [] } = M.built
   const builtUp = (x, z) => circles.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r) || polys.some(P => inPoly(x, z, P)) ||
     rects.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)
-  // road signs, nudged off the carriageway and the rail (trees keep clear of them: see planTrees)
+  // road signs, nudged off the carriageway and the rail (trees keep clear of them)
   const signs = M.SIGNS.map(([text, x, z, a, kind]) => {
     for (let k = 0; k < 40 && (roadD(x, z) < 2.5 || railD(x, z) < 9); k++) { x += Math.cos(k * 2.4) * k * .6; z += Math.sin(k * 2.4) * k * .6 }
     return { text, x, z, a, kind }

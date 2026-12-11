@@ -1,282 +1,331 @@
-// Terrain mesh, painted ground texture, water, the diorama board (its frame is in frame.js) and the table.
+// The map's ground (issue #136): the board in square chunks, each a mesh as fine as its distance from the
+// camera needs (a half-unit between points close by, eight far off — merged into 4x4 super-chunks where every child is
+// coarse), cut and filled to the roads (ground.js), with the import's ground picture on it; and the sea, one sheet at
+// y = 0.
 import * as THREE from 'three'
-import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
-import { buildFrame, buildSides } from './frame.js'
+import { chunkLod, CHUNK, TERRAIN_SUPER } from './lod.js'
 
-const TEX_W = 2400, TEX_H = Math.round(TEX_W * BD / BW)
-const PX = TEX_W / BW // pixels per unit
+// reusable height-sample scratch buffer so chunk builds do not churn temporary TypedArrays
+let scratchH = new Float32Array(0)
 
-const hex = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255]
-const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
+// the mesh of a rectangular terrain region [x0, x0 + w] x [z0, z0 + d] (clamped to rect) with points `q` units apart,
+// and a skirt round its edge that hangs down so no gap shows against a coarser neighbour. Pre-allocates exact-sized
+// TypedArrays directly (Uint16Array when vertex count <= 65535, else Uint32Array).
+export function regionGeometry(x0, z0, w, d, q, yAt, rect, tex) {
+  const nx = Math.round(w / q) + 1, nz = Math.round(d / q) + 1
+  const gridV = nx * nz
+  const totalV = gridV + 2 * (nx + nz)
+  const gridI = (nx - 1) * (nz - 1) * 6
+  const totalI = gridI + (2 * (nx - 1) + 2 * (nz - 1)) * 6
 
-// ---------- ground texture ----------
-function paintGround(L, extras) {
-  const M = L.map
-  const cv = document.createElement('canvas')
-  cv.width = TEX_W; cv.height = TEX_H
-  const g = cv.getContext('2d')
-  // 1. base colours from height, coast and noise at quarter resolution
-  const lw = TEX_W / 4, lh = Math.round(TEX_H / 4), low = document.createElement('canvas')
-  low.width = lw; low.height = lh
-  const lg = low.getContext('2d'), img = lg.createImageData(lw, lh), D = img.data
-  const meadowA = hex(0x9ebe69), meadowB = hex(0x86aa55), meadowC = hex(0xb3c97a), sand = hex(0xe3d5a3), mud = hex(0x8f8a5c)
-  const shallow = hex(0xbfc79a), mid = hex(0x3e8d8c), deep = hex(0x1d5268), forestFloor = hex(0x5f7f45)
-  for (let j = 0; j < lh; j++) for (let i = 0; i < lw; i++) {
-    const x = BOARD.x0 + (i + .5) / lw * BW, z = BOARD.z0 + (j + .5) / lh * BD
-    const sd = L.sdf(x, z), rd = L.riverD(x, z)
-    let c
-    if (sd < 0) {
-      const h = L.base(x, z)
-      c = h > -1.2 ? mix(sand, shallow, smooth(.7, -1.2, h)) : h > -5 ? mix(shallow, mid, smooth(-1.2, -5, h)) : mix(mid, deep, smooth(-5, -10, h))
-    } else {
-      const n1 = L.noise(x * .012, z * .012), n2 = L.noise(x * .05 + 40, z * .05)
-      c = mix(meadowA, meadowB, clamp(n1 + .5, 0, 1))
-      c = mix(c, meadowC, clamp(n2 * 1.4, 0, .5))
-      const h = L.base(x, z)
-      c = mix(c, forestFloor, smooth(9, 16, h) * .35)
-      c = mix(c, sand, 1 - smooth(1.5, 6, sd))
+  const pos = new Float32Array(totalV * 3)
+  const uv = new Float32Array(totalV * 2)
+  const nor = new Float32Array(totalV * 3)
+  const idx = totalV <= 65535 ? new Uint16Array(totalI) : new Uint32Array(totalI)
+
+  // (heights one point beyond the edge too, so the normals are the same on both sides of a seam)
+  const mx = nx + 2, mz = nz + 2, mCount = mx * mz
+  if (scratchH.length < mCount) scratchH = new Float32Array(mCount)
+  const H = scratchH
+  const rx0 = rect.x0, rx1 = rect.x1, rz0 = rect.z0, rz1 = rect.z1
+  for (let j = 0; j < mz; j++) {
+    const rawZ = z0 + (j - 1) * q
+    const cz = rawZ < rz0 ? rz0 : rawZ > rz1 ? rz1 : rawZ
+    const rowOff = j * mx
+    for (let i = 0; i < mx; i++) {
+      const rawX = x0 + (i - 1) * q
+      const cx = rawX < rx0 ? rx0 : rawX > rx1 ? rx1 : rawX
+      H[rowOff + i] = yAt(cx, cz)
     }
-    if (rd < 11) c = mix(c, mud, (1 - smooth(4, 11, rd)) * .8)
-    const k = (j * lw + i) * 4
-    D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = 255
   }
-  lg.putImageData(img, 0, 0)
-  g.imageSmoothingEnabled = true
-  g.imageSmoothingQuality = 'high'
-  g.drawImage(low, 0, 0, TEX_W, TEX_H)
-  g.save()
-  g.scale(PX, PX)
-  g.translate(-BOARD.x0, -BOARD.z0)
-  const poly = (P, close = true) => { g.beginPath(); P.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); if (close) g.closePath() }
 
-  // 2. forest floor under tree clusters
-  for (const [x, z, rad] of extras.clusters) {
-    const gr = g.createRadialGradient(x, z, 0, x, z, rad * 1.25)
-    gr.addColorStop(0, 'rgba(62,92,48,.55)'); gr.addColorStop(1, 'rgba(62,92,48,0)')
-    g.fillStyle = gr; g.beginPath(); g.arc(x, z, rad * 1.25, 0, 7); g.fill()
-  }
-  // 3. farmland (from the real map), then the fields on it
-  g.fillStyle = 'rgba(196,200,112,.42)'
-  g.beginPath()
-  for (const R of M.FARM) { for (let i = 0; i < R.length; i += 2) i ? g.lineTo(R[i], R[i + 1]) : g.moveTo(R[i], R[i + 1]); g.closePath() }
-  g.fill('evenodd')
-  const crop = { hay: ['#b9cf6c', '#a9c463'], wheat: ['#e0c46d', '#d4b65c'], barley: ['#d6c983', '#cbbd72'], rape: ['#e8d84a', '#d9c93d'], stubble: ['#cdb98a', '#bca777'], oats: ['#c8d07c', '#bac36d'] }
-  const rnd = rng(5)
-  for (const f of L.fields) {
-    const [c1, c2] = crop[f.crop]
-    g.save(); g.translate(f.x, f.z); g.rotate(f.a)
-    g.fillStyle = 'rgba(70,90,40,.35)'; g.fillRect(-f.w / 2 - 1.2, -f.d / 2 - 1.2, f.w + 2.4, f.d + 2.4)
-    g.fillStyle = c1; g.fillRect(-f.w / 2, -f.d / 2, f.w, f.d)
-    if (f.rows) {
-      g.fillStyle = c2
-      const vertical = rnd() < .5, n = vertical ? f.w : f.d
-      for (let t = -n / 2 + .6; t < n / 2; t += 2.2) vertical ? g.fillRect(t, -f.d / 2, 1, f.d) : g.fillRect(-f.w / 2, t, f.w, 1)
-    } else {
-      for (let k = 0; k < 30; k++) { g.fillStyle = rnd() < .5 ? c2 : 'rgba(255,255,230,.18)'; g.fillRect(rnd.range(-f.w / 2, f.w / 2 - 4), rnd.range(-f.d / 2, f.d / 2 - 3), rnd.range(2, 6), rnd.range(1, 3)) }
+  const invW = 1 / tex.w, invH = 1 / tex.h, q2 = 2 * q, q2sq = q2 * q2
+  let p3 = 0, u2 = 0
+  for (let j = 0; j < nz; j++) {
+    const rawZ = z0 + j * q
+    const z = rawZ < rz0 ? rz0 : rawZ > rz1 ? rz1 : rawZ
+    const v = 1 - (z - tex.z0) * invH
+    const hRow = (j + 1) * mx + 1
+    for (let i = 0; i < nx; i++) {
+      const rawX = x0 + i * q
+      const x = rawX < rx0 ? rx0 : rawX > rx1 ? rx1 : rawX
+      const k = hRow + i
+      pos[p3] = x; pos[p3 + 1] = H[k]; pos[p3 + 2] = z
+      uv[u2++] = (x - tex.x0) * invW; uv[u2++] = v
+      const nxv = H[k - 1] - H[k + 1], nzv = H[k - mx] - H[k + mx]
+      const invL = 1 / Math.sqrt(nxv * nxv + q2sq + nzv * nzv)
+      nor[p3] = nxv * invL; nor[p3 + 1] = q2 * invL; nor[p3 + 2] = nzv * invL
+      p3 += 3
     }
-    g.restore()
   }
-  // 4. towns: paved ground, plots
-  for (const [P, fill] of M.paved) { g.fillStyle = fill; poly(P); g.fill() }
-  const bx = M.plots.map(p => p[0]), bz = M.plots.map(p => p[1])
-  for (let k = 0; k < 220; k++) {
-    const x = rnd.range(Math.min(...bx), Math.max(...bx)), z = rnd.range(Math.min(...bz), Math.max(...bz))
-    if (!L.builtUp(x, z)) continue
-    g.fillStyle = rnd() < .5 ? 'rgba(150,170,110,.55)' : 'rgba(180,172,150,.5)'
-    g.fillRect(x, z, rnd.range(4, 9), rnd.range(3, 7))
+
+  let ii = 0
+  for (let j = 0; j < nz - 1; j++) {
+    const r0 = j * nx, r1 = r0 + nx
+    for (let i = 0; i < nx - 1; i++) {
+      const a = r0 + i, b = r1 + i
+      idx[ii++] = a; idx[ii++] = b; idx[ii++] = a + 1
+      idx[ii++] = a + 1; idx[ii++] = b; idx[ii++] = b + 1
+    }
   }
-  // village greens and yards
-  for (const [x, z, rx, rz] of M.greens) { g.fillStyle = 'rgba(170,196,110,.6)'; g.beginPath(); g.ellipse(x, z, rx, rz, 0, 0, 7); g.fill() }
-  // 5. gravel shoulders under roads (Östbanan brings its own ballast when it is built)
-  g.lineCap = 'round'; g.lineJoin = 'round'
-  for (const r of L.roads) {
-    // (Biltema's road is only there once Biltema is built: no shoulder before)
-    if (r.id === 'r13') continue
-    g.strokeStyle = 'rgba(120,112,88,.55)'; g.lineWidth = r.w + 3; poly(r.line, false); g.stroke()
+
+  // the skirt: each edge's points again, lower, written straight into the pre-allocated buffers
+  const drop = 1.5 + q
+  let vi = gridV
+  const addEdge = (start, step, count) => {
+    const o = vi
+    for (let m = 0; m < count; m++) {
+      const k = start + m * step, k3 = k * 3, v3 = vi * 3
+      pos[v3] = pos[k3]; pos[v3 + 1] = pos[k3 + 1] - drop; pos[v3 + 2] = pos[k3 + 2]
+      nor[v3] = nor[k3]; nor[v3 + 1] = nor[k3 + 1]; nor[v3 + 2] = nor[k3 + 2]
+      uv[vi * 2] = uv[k * 2]; uv[vi * 2 + 1] = uv[k * 2 + 1]
+      vi++
+    }
+    for (let m = 0; m < count - 1; m++) {
+      const a = start + m * step, b = a + step, c = o + m
+      idx[ii++] = a; idx[ii++] = c; idx[ii++] = b
+      idx[ii++] = b; idx[ii++] = c; idx[ii++] = c + 1
+    }
   }
-  // 6. surf on the shore (shows through the water)
-  g.restore()
-  // 7. grain
-  const grain = document.createElement('canvas'); grain.width = grain.height = 128
-  const gg = grain.getContext('2d'), gi = gg.createImageData(128, 128)
-  for (let k = 0; k < gi.data.length; k += 4) { const v = 128 + (rnd() - .5) * 60; gi.data[k] = gi.data[k + 1] = gi.data[k + 2] = v; gi.data[k + 3] = 40 }
-  gg.putImageData(gi, 0, 0)
-  g.globalCompositeOperation = 'overlay'
-  g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(0, 0, TEX_W, TEX_H)
-  g.globalCompositeOperation = 'source-over'
-  return cv
+  addEdge(0, 1, nx)
+  addEdge(nz * nx - 1, -1, nx)
+  addEdge((nz - 1) * nx, -nx, nz)
+  addEdge(nx - 1, nx, nz)
+
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
+  g.setIndex(new THREE.BufferAttribute(idx, 1))
+  return g
 }
 
-// ---------- terrain mesh ----------
-// the height of the terrain mesh (terrainGeometry: each cell split from (i + 1, j) to (i, j + 1)) at (x, z)
-function groundY(pos, nx, nz) {
-  return (x, z) => {
-    const fx = clamp((x - BOARD.x0) / BW * (nx - 1), 0, nx - 1.001), fz = clamp((z - BOARD.z0) / BD * (nz - 1), 0, nz - 1.001)
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, y = (a, b) => pos[((j + b) * nx + i + a) * 3 + 1]
-    return u + v <= 1 ? y(0, 0) + u * (y(1, 0) - y(0, 0)) + v * (y(0, 1) - y(0, 0)) : y(1, 1) + (1 - u) * (y(0, 1) - y(1, 1)) + (1 - v) * (y(1, 0) - y(1, 1))
-  }
-}
-function terrainGeometry(L, step) {
-  const nx = Math.round(BW / step) + 1, nz = Math.round(BD / step) + 1
-  const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2)
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = BOARD.x0 + i / (nx - 1) * BW, z = BOARD.z0 + j / (nz - 1) * BD, k = j * nx + i
-    pos[k * 3] = x; pos[k * 3 + 1] = L.height(x, z); pos[k * 3 + 2] = z
-    uv[k * 2] = i / (nx - 1); uv[k * 2 + 1] = 1 - j / (nz - 1)
-  }
-  const idx = new Uint32Array((nx - 1) * (nz - 1) * 6)
-  let t = 0
-  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1
-    idx[t++] = a; idx[t++] = c; idx[t++] = b; idx[t++] = b; idx[t++] = c; idx[t++] = d
-  }
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-  geo.setIndex(new THREE.BufferAttribute(idx, 1))
-  geo.computeVertexNormals()
-  return geo
+export function chunkGeometry(ci, cj, q, yAt, rect, tex) {
+  return regionGeometry(ci * CHUNK, cj * CHUNK, CHUNK, CHUNK, q, yAt, rect, tex)
 }
 
-function waterNormals() {
-  const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n
-  const g = cv.getContext('2d'), img = g.createImageData(n, n), r = rng(3)
-  // sum of a few tileable waves -> height -> normals
-  const waves = Array.from({ length: 14 }, () => ({ kx: r.int(-6, 6), ky: r.int(-6, 6), p: r() * 7, a: r.range(.3, 1) })).filter(w => w.kx || w.ky)
-  const H = new Float32Array(n * n)
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    let h = 0
-    for (const w of waves) h += Math.sin((w.kx * x + w.ky * y) / n * Math.PI * 2 + w.p) * w.a / Math.hypot(w.kx, w.ky)
-    H[y * n + x] = h
-  }
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const dx = H[y * n + (x + 1) % n] - H[y * n + (x + n - 1) % n], dy = H[((y + 1) % n) * n + x] - H[((y + n - 1) % n) * n + x]
-    const l = Math.hypot(dx * 6, dy * 6, 1), k = (y * n + x) * 4
-    img.data[k] = (-dx * 6 / l * .5 + .5) * 255; img.data[k + 1] = (-dy * 6 / l * .5 + .5) * 255; img.data[k + 2] = (1 / l * .5 + .5) * 255; img.data[k + 3] = 255
-  }
-  g.putImageData(img, 0, 0)
-  const t = new THREE.CanvasTexture(cv)
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  return t
-}
-
-// ---------- water ----------
-// Shared by both boards: the clock that moves the ripples and foam, and the sky colour the water reflects at low
-// angles (index.js sets both every frame)
-export const waterTime = { value: 0 }
-export const waterSky = { value: new THREE.Color(0xcfe6ff) }
-const DEPTH_MAX = 12
-// The depth under the water sheet, from the terrain mesh's own heights (one texel per vertex, so the shore it gives
-// matches the mesh's), 0…DEPTH_MAX units in one byte. refresh(x0, z0, x1, z1) re-reads a part of it after the ground
-// moves (Hammars sinking).
-function depthMap(geo, nx, nz) {
-  const data = new Uint8Array(nx * nz), pos = geo.attributes.position
-  const tex = new THREE.DataTexture(data, nx, nz, THREE.RedFormat, THREE.UnsignedByteType)
-  tex.magFilter = tex.minFilter = THREE.LinearFilter
-  tex.unpackAlignment = 1 // one byte a texel: rows are not padded to 4
-  const refresh = (x0 = -Infinity, z0 = -Infinity, x1 = Infinity, z1 = Infinity) => {
-    const i0 = Math.max(0, Math.floor((x0 - BOARD.x0) / BW * (nx - 1))), i1 = Math.min(nx - 1, Math.ceil((x1 - BOARD.x0) / BW * (nx - 1)))
-    const j0 = Math.max(0, Math.floor((z0 - BOARD.z0) / BD * (nz - 1))), j1 = Math.min(nz - 1, Math.ceil((z1 - BOARD.z0) / BD * (nz - 1)))
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) data[j * nx + i] = clamp(-pos.getY(j * nx + i) / DEPTH_MAX, 0, 1) * 255
-    tex.needsUpdate = true
-  }
-  refresh()
-  return { tex, refresh }
-}
-// The water's shader, on top of MeshStandardMaterial: colour by depth (turquoise shallows, deep blue further out), a
-// soft edge where the depth runs out, wide enough that the terrain's triangles don't show along the shore, a band of foam along
-// it, two ripple layers sliding across each other, and the sky reflected at low angles (Fresnel). uIce (winter.js)
-// fades all of it into the material's own colour: the ice.
-function waterShader(mat, depth, nx, nz) {
-  const uIce = { value: 0 }
-  mat.userData.uIce = uIce
-  mat.customProgramCacheKey = () => 'water1'
+// a little noise in the ground's colour close up, so a pixel of the picture (a unit) does not show as a flat square;
+// fades out smoothly with distance from the camera and is skipped altogether on low quality
+function detailed(mat, tex, uDetail, uCam) {
+  mat.customProgramCacheKey = () => 'terrain-detail'
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uDepth: { value: depth }, uWT: waterTime, uSky: waterSky, uIce })
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWaterW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWaterW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>
-varying vec3 vWaterW;
-uniform sampler2D uDepth;
-uniform float uWT, uIce;
-uniform vec3 uSky;
-float waterD, waterFoam;`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-{
-  vec2 g = vec2((vWaterW.x - (${BOARD.x0.toFixed(2)})) / ${BW.toFixed(2)} * ${nx - 1}.0, (vWaterW.z - (${BOARD.z0.toFixed(2)})) / ${BD.toFixed(2)} * ${nz - 1}.0);
-  waterD = texture2D(uDepth, (g + .5) / vec2(${nx}.0, ${nz}.0)).r * ${DEPTH_MAX.toFixed(1)};
-  vec3 col = mix(vec3(.20, .60, .62), vec3(.12, .44, .57), smoothstep(.1, 1.6, waterD));
-  col = mix(col, vec3(.07, .27, .40), smoothstep(2.5, 9.0, waterD));
-  col = pow(col, vec3(2.2)); // written as sRGB, the shader works in linear
-  // foam: a broken band along the shore that breathes in and out
-  float n = texture2D(normalMap, vWaterW.xz * .021 + uWT * vec2(.004, .003)).r;
-  float band = smoothstep(1.0, .35, waterD) * smoothstep(.12, .35, waterD);
-  waterFoam = band * smoothstep(.5, .75, n + .2 * sin(uWT * 1.4 - waterD * 9.0)) * (1.0 - uIce);
-  col = mix(col, vec3(.95, .97, .96), waterFoam * .7);
-  diffuseColor.rgb = mix(col, diffuseColor.rgb, uIce);
-  float a = opacity * mix(.9, 1.0, smoothstep(.3, 3.0, waterD)) * smoothstep(.1, .9, waterD);
-  diffuseColor.a = mix(max(a, waterFoam * .7), opacity * smoothstep(.0, .15, waterD), uIce);
-}`)
-      .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
-        `vec3 mapN = normalize(texture2D( normalMap, vNormalMapUv + uWT * vec2(.011, .006) ).xyz * 2.0 - 1.0
-      + texture2D( normalMap, vNormalMapUv * 1.63 + uWT * vec2(-.008, .012) ).xyz * 2.0 - 1.0);`)
-      .replace('#include <opaque_fragment>', `{
-  float fr = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 5.0) * (1.0 - uIce) * smoothstep(.1, .9, waterD);
-  outgoingLight = mix(outgoingLight, uSky, fr * .35);
-  diffuseColor.a = mix(diffuseColor.a, 1.0, fr * .4);
-}
-#include <opaque_fragment>`)
+    sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    sh.uniforms.mapPx = { value: new THREE.Vector2(1 / tex.w, -1 / tex.h) }
+    sh.uniforms.uDetail = uDetail
+    sh.uniforms.uCam = uCam
+    sh.fragmentShader = 'varying vec3 vW;\nuniform vec2 mapPx;\nuniform float uDetail;\nuniform vec3 uCam;\nfloat hh(vec2 p){ p = mod(p, 289.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }\n' +
+      sh.fragmentShader.replace('#include <map_fragment>', `
+      // (the picture looked up a little off its place, by noise, so the edges between kinds wander instead of stepping;
+      // skipped on low quality and faded out far from the camera)
+      vec2 uvOff = vec2(0.0);
+      float shade = 1.0;
+      if (uDetail > 0.5) {
+        float dFade = 1.0 - smoothstep(220.0, 750.0, distance(vW.xz, uCam.xz));
+        if (dFade > 0.01) {
+          vec2 wob = vec2(vn(vW.xz * .9) - .5, vn(vW.xz * .9 + 17.3) - .5) * 1.1 + vec2(vn(vW.xz * 2.3) - .5, vn(vW.xz * 2.3 + 5.7) - .5) * .25;
+          uvOff = wob * mapPx * dFade;
+          float nz = vn(vW.xz * 1.7) * .5 + vn(vW.xz * .43) * .35 + vn(vW.xz * .09) * .45;
+          shade = mix(1.0, .86 + nz * .2, dFade);
+        }
+      }
+      vec4 sampledDiffuseColor = texture2D(map, vMapUv + uvOff);
+      diffuseColor *= sampledDiffuseColor;
+      diffuseColor.rgb *= shade;`)
   }
+  return mat
 }
 
-export function buildTerrain(L, scene, extras, quality) {
-  const groundCanvas = paintGround(L, extras)
-  const groundTex = new THREE.CanvasTexture(groundCanvas)
-  groundTex.colorSpace = THREE.SRGBColorSpace
-  groundTex.anisotropy = 8
-  const step = quality.low ? 4 : 2.5, nx = Math.round(BW / step) + 1, nz = Math.round(BD / step) + 1
-  const terrain = new THREE.Mesh(terrainGeometry(L, step), new THREE.MeshStandardMaterial({ map: groundTex, roughness: .96, metalness: 0 }))
-  terrain.receiveShadow = true
-  terrain.name = 'terrain'
-  scene.add(terrain)
-  // the ground as drawn: straight between the mesh's points, `step` apart (which L.height is not, between them), for
-  // what must lie on it without the ground showing through (sites.js drape)
-  L.groundY = groundY(terrain.geometry.attributes.position.array, nx, nz)
+// rect: the board; tex: { image, x0, z0, w, h } the ground picture; yAt(x, z): the ground as drawn
+export function createTerrain(scene, { rect, tex, yAt, low = false }) {
+  let isLow = !!low
+  const t = new THREE.Texture(tex.image)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = isLow ? 1 : 8
+  t.needsUpdate = true
+  const uDetail = { value: isLow ? 0 : 1 }
+  const uCam = { value: new THREE.Vector3() }
+  const mat = detailed(new THREE.MeshStandardMaterial({ map: t, roughness: .96, metalness: 0 }), tex, uDetail, uCam)
+  const group = new THREE.Group()
+  group.name = 'ground'
+  scene.add(group)
 
-  // water: one sheet at y = 0, land pokes through it (waterShader does the rest)
-  const wn = waterNormals()
-  wn.repeat.set(14, 11)
-  const depth = depthMap(terrain.geometry, nx, nz)
-  terrain.userData.refreshDepth = depth.refresh
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(BW, BD), new THREE.MeshStandardMaterial({
-    color: 0x2c86a0, roughness: .1, metalness: .05, transparent: true, opacity: .87,
-    normalMap: wn, normalScale: new THREE.Vector2(.3, .3), envMapIntensity: 1.2,
-  }))
-  waterShader(water.material, depth.tex, nx, nz)
-  water.rotation.x = -Math.PI / 2
-  water.position.set(BOARD.x0 + BW / 2, 0, BOARD.z0 + BD / 2)
+  const ci0 = Math.floor(rect.x0 / CHUNK), cj0 = Math.floor(rect.z0 / CHUNK)
+  const ci1 = Math.ceil(rect.x1 / CHUNK) - 1, cj1 = Math.ceil(rect.z1 / CHUNK) - 1
+  const SUPER = Math.round(TERRAIN_SUPER / CHUNK)
+  const si0 = Math.floor(ci0 / SUPER), sj0 = Math.floor(cj0 / SUPER)
+  const si1 = Math.floor(ci1 / SUPER), sj1 = Math.floor(cj1 / SUPER)
+
+  const chunks = new Map() // "ci,cj" -> { mesh, q }
+  const geoms = new Map() // "ci,cj:q" -> geometry (kept for going back)
+  const supers = new Map() // "si,sj" -> { key, si, sj, a0, a1, b0, b1, mesh, split, wantSplit, dirty }
+  let queue = []
+
+  const geometryOf = (ci, cj, q) => {
+    const k = ci + ',' + cj + ':' + q
+    if (!geoms.has(k)) geoms.set(k, chunkGeometry(ci, cj, q, yAt, rect, tex))
+    return geoms.get(k)
+  }
+  const superGeometry = s => regionGeometry(
+    s.a0 * CHUNK, s.b0 * CHUNK,
+    (s.a1 - s.a0 + 1) * CHUNK, (s.b1 - s.b0 + 1) * CHUNK,
+    8, yAt, rect, tex,
+  )
+  function rebuildSuper(s) {
+    const g = superGeometry(s), old = s.mesh.geometry
+    s.mesh.geometry = g
+    old.dispose()
+    s.dirty = false
+  }
+  function childrenReady(s) {
+    for (let cj = s.b0; cj <= s.b1; cj++)
+      for (let ci = s.a0; ci <= s.a1; ci++)
+        if (!chunks.has(ci + ',' + cj)) return false
+    return true
+  }
+  function splitSuper(s) {
+    if (s.split) return
+    group.remove(s.mesh)
+    for (let cj = s.b0; cj <= s.b1; cj++)
+      for (let ci = s.a0; ci <= s.a1; ci++)
+        group.add(chunks.get(ci + ',' + cj).mesh)
+    s.split = true
+  }
+  function unsplitSuper(s) {
+    if (!s.split) return
+    for (let cj = s.b0; cj <= s.b1; cj++)
+      for (let ci = s.a0; ci <= s.a1; ci++) {
+        const c = chunks.get(ci + ',' + cj)
+        if (c) group.remove(c.mesh)
+      }
+    if (s.dirty) rebuildSuper(s)
+    group.add(s.mesh)
+    s.split = false
+  }
+  function showChild(ci, cj, q, s) {
+    const k = ci + ',' + cj, c = chunks.get(k)
+    if (!c || c.q !== q) {
+      const g = geometryOf(ci, cj, q)
+      if (c) {
+        c.mesh.geometry = g
+        c.q = q
+      } else {
+        const m = new THREE.Mesh(g, mat)
+        m.receiveShadow = true
+        m.name = 'chunk ' + k
+        chunks.set(k, { mesh: m, q })
+        if (s.split) group.add(m)
+      }
+    }
+    if (!s.split && s.wantSplit && childrenReady(s)) splitSuper(s)
+  }
+
+  // the first view: coarse 4x4 super-chunks across the board
+  for (let sj = sj0; sj <= sj1; sj++) for (let si = si0; si <= si1; si++) {
+    const a0 = Math.max(ci0, si * SUPER), a1 = Math.min(ci1, si * SUPER + SUPER - 1)
+    const b0 = Math.max(cj0, sj * SUPER), b1 = Math.min(cj1, sj * SUPER + SUPER - 1)
+    const key = si + ',' + sj
+    const s = { key, si, sj, a0, a1, b0, b1, mesh: null, split: false, wantSplit: false, dirty: false }
+    const m = new THREE.Mesh(superGeometry(s), mat)
+    m.receiveShadow = true
+    m.name = 'super ' + key
+    s.mesh = m
+    group.add(m)
+    supers.set(key, s)
+  }
+
+  // the sea
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(rect.x1 - rect.x0, rect.z1 - rect.z0).rotateX(-Math.PI / 2).translate((rect.x0 + rect.x1) / 2, 0, (rect.z0 + rect.z1) / 2),
+    new THREE.MeshStandardMaterial({ color: 0x2c86a0, roughness: .12, metalness: .05, transparent: true, opacity: .8 }))
+  water.name = 'sea'
   water.receiveShadow = true
-  water.renderOrder = 1
   scene.add(water)
 
-  // board sides: layered soil, and see-through resin where the sea meets the edge (frame.js)
-  const BOT = -24
-  buildSides(scene, L.height, BOT)
-
-  // the wooden frame, its inlay and the brass plaque (frame.js)
-  buildFrame(scene, BOT, L.map.plaque)
-
-  // the table it all stands on
-  const table = new THREE.Mesh(new THREE.CircleGeometry(4200, 64), new THREE.MeshStandardMaterial({ color: 0x173d2f, roughness: 1 }))
-  table.rotation.x = -Math.PI / 2
-  table.position.set(BOARD.x0 + BW / 2, BOT - 15, BOARD.z0 + BD / 2)
-  table.receiveShadow = true
-  scene.add(table)
-
+  let last = null
   return {
-    terrain, water, groundCanvas, groundTex, texScale: PX, table, top: BOT, tableY: BOT - 15,
-    update(t) { wn.offset.set(t * .006, t * .0035) },
+    group, water, chunks, supers, texture: t, material: mat, uDetail, uCam,
+    setQuality(lowArg) {
+      isLow = typeof lowArg === 'string' ? lowArg === 'low' : !!lowArg
+      uDetail.value = isLow ? 0 : 1
+      t.anisotropy = isLow ? 1 : 8
+      t.needsUpdate = true
+      last = null
+    },
+    // the ground in (x0, z0)-(x1, z1) has changed (yAt gives other heights there: Hammars' flood, road tool): its
+    // base chunks and super-chunks made again
+    refresh(x0, z0, x1, z1) {
+      const old = []
+      const a0 = Math.max(ci0, Math.floor(x0 / CHUNK)), a1 = Math.min(ci1, Math.floor(x1 / CHUNK))
+      const b0 = Math.max(cj0, Math.floor(z0 / CHUNK)), b1 = Math.min(cj1, Math.floor(z1 / CHUNK))
+      const touched = new Set()
+      for (let cj = b0; cj <= b1; cj++) for (let ci = a0; ci <= a1; ci++) {
+        const k = ci + ',' + cj, prefix = k + ':'
+        for (const [gk, g] of geoms) if (gk.startsWith(prefix)) { old.push(g); geoms.delete(gk) }
+        const s = supers.get(Math.floor(ci / SUPER) + ',' + Math.floor(cj / SUPER))
+        if (s) touched.add(s)
+        const c = chunks.get(k)
+        if (c) {
+          if (s?.split) c.mesh.geometry = geometryOf(ci, cj, c.q)
+          else chunks.delete(k)
+        }
+      }
+      for (const s of touched) {
+        if (s.split) s.dirty = true
+        else rebuildSuper(s)
+      }
+      for (const g of old) g.dispose()
+      if (queue.length) last = null
+    },
+    // call every frame with the camera's place: super-chunks stay coarse when all children want q = 8, and split
+    // into fine base chunks within a per-frame time budget when closer
+    update(cam) {
+      uCam.value.set(cam.x, cam.y, cam.z)
+      if (!last || Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z) > 12) {
+        last = { x: cam.x, y: cam.y, z: cam.z }
+        queue = []
+        for (const s of supers.values()) {
+          let needSplit = false
+          for (let cj = s.b0; cj <= s.b1 && !needSplit; cj++)
+            for (let ci = s.a0; ci <= s.a1; ci++)
+              if (chunkLod(ci, cj, cam, isLow) < 8) { needSplit = true; break }
+          s.wantSplit = needSplit
+          if (!needSplit) {
+            if (s.split) unsplitSuper(s)
+            continue
+          }
+          const sx0 = s.a0 * CHUNK, sz0 = s.b0 * CHUNK, sx1 = (s.a1 + 1) * CHUNK, sz1 = (s.b1 + 1) * CHUNK
+          const sBoxDist = Math.hypot(Math.max(sx0 - cam.x, 0, cam.x - sx1), Math.max(sz0 - cam.z, 0, cam.z - sz1))
+          const sd = Math.hypot((sx0 + sx1) * .5 - cam.x, (sz0 + sz1) * .5 - cam.z)
+          for (let cj = s.b0; cj <= s.b1; cj++) for (let ci = s.a0; ci <= s.a1; ci++) {
+            const q = chunkLod(ci, cj, cam, isLow), c = chunks.get(ci + ',' + cj)
+            if (!c || c.q !== q) {
+              const d = Math.hypot((ci + .5) * CHUNK - cam.x, (cj + .5) * CHUNK - cam.z)
+              queue.push({ ci, cj, q, s, prio: s.split ? d : sBoxDist, sd, d })
+            }
+          }
+          if (!s.split && childrenReady(s)) splitSuper(s)
+        }
+        queue.sort((a, b) => (a.prio - b.prio) || (a.sd - b.sd) || (a.d - b.d))
+        // (geometries far from use are let go)
+        if (geoms.size > 300) {
+          for (const s of supers.values()) {
+            if (s.split || s.wantSplit) continue
+            for (let cj = s.b0; cj <= s.b1; cj++)
+              for (let ci = s.a0; ci <= s.a1; ci++)
+                chunks.delete(ci + ',' + cj)
+          }
+          for (const [k, g] of geoms) {
+            const [cc, q] = k.split(':')
+            if (chunks.get(cc)?.q !== +q) { g.dispose(); geoms.delete(k) }
+          }
+        }
+      }
+      const t0 = performance.now()
+      for (let n = 0; n < 4 && queue.length; n++) {
+        if (n > 0 && performance.now() - t0 > 2.5) break
+        const { ci, cj, q, s } = queue.shift()
+        showChild(ci, cj, q, s)
+      }
+      return queue.length
+    },
   }
 }

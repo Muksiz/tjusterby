@@ -1,5 +1,5 @@
-// Debug mode's part of the world (src/debug.js says what it is for), shared by the old board (world/index.js) and the
-// simplified map (simple/index.js): the roads, routes and held-up marks (debugview.js), following a background car or a
+// Debug mode's part of the world (src/debug.js says what it is for; index.js builds it): the roads, routes and held-up
+// marks (debugview.js), following a background car or a
 // junction, the junctions' K ids on the map, the vehicles' ids when zoomed in, the traffic log (debuglog.js jamLog) and
 // what the world's API gives main.js from it (debugStats, debugLog, debugReport, debugShot).
 //

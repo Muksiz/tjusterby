@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents (Claude Code, Codex, Copilot, Cu
 with code in this repository. AGENTS.md is a symlink to this file, so both names always hold the same text: edit
 CLAUDE.md.
 
-Tjusterby Tycoon: a short incremental parody game, in Swedish, with a three.js diorama map. Plain
+Tjusterby Tycoon: a short incremental parody game, in Swedish, with a three.js map of the real place. Plain
 JavaScript (ES modules) built with Vite. README.md describes the game, both endings and the file layout.
 
 ## Docs
@@ -90,7 +90,8 @@ small (e.g. removing a button or minor UI/copy tweaks).
   `tests/game.test.js` is an example to copy.
 - Test the logic directly: the modules with no DOM or three.js (`src/game.js`, `src/paper.js`,
   `src/world/roadnet.js`, `roadgraph.js`, `roadgeom.js`, `land.js`, `traffic.js`, `beam.js`, `fishspot.js`, `refineryplan.js`, `keys.js`,
-  `view.js`). If what you build can't be tested that way, move its logic into a module that can be, and keep the
+  `view.js`, and the map's own: `scale.js`, `ground.js`, `roadland.js`, `game.js`, `lots.js`, `fleet.js`, `props.js`, `cuts.js`,
+  `tunnel.js`, …; `land.js` `buildLand` is a small fixed map to run them on, and `public/map/main/` the real one). If what you build can't be tested that way, move its logic into a module that can be, and keep the
   drawing separate.
 - Cover what the change is for, the edge cases, and that the features it touches still work. A bug fix gets a
   test that fails without the fix.
@@ -121,6 +122,7 @@ bun run dev                        # Vite dev server; open with ?dev for endless
                                    # /editor.html on it: the asset editor (vehicle models, written back to src)
 bun scripts/model-import.js <tinker.obj> <obj.mtl> --name <n> --length <units>   # a Tinkercad model into src/assets/vehicles (its README)
 # … --trailer <trailer.obj> <trailer.mtl>: a truck and its trailer, coupled at their green cylinders
+bun scripts/worldmap.js [main|lovisa]   # build the map into public/map/<board>/ (reads scripts/osm-tiles/: bun scripts/osm-import.js first)
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases

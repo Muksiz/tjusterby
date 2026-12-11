@@ -1,5 +1,5 @@
 // Hammars sinks: on the Googol route the data centres warm the climate and the sea rises, but only in Hammars.
-// The village's low ground sinks below sea level (the terrain mesh is lowered, the seabed repainted), and every
+// The village's low ground sinks below sea level (the ground's chunks rebuilt lower, the seabed repainted), and every
 // house, barn and tree on it, or touching the new water, goes down with it. Afterwards it is just sea, with a
 // rowboat from the Hammars boat hire. Roads and the railway keep their ground (they become causeways), all but the
 // road down to the bar, which goes under with it.
@@ -12,15 +12,18 @@ export const HAMMARS = [556, 243]
 const FLOOR = -3.4, ISLE = .3
 
 // at, R, H: where, how far and how high (the board's by default); sunk: the road that goes under (the rest keep their
-// ground). terrain: the ground's one mesh, lowered point by point; or, on a ground drawn in chunks (the simplified map),
-// chunks: { refresh(x0, z0, x1, z1) } rebuilds the chunks there, whose heights come from groundY (below)
-export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, texScale, board, at = HAMMARS, R = 58, H = 6.6, sunk = 'r22', chunks = null }) {
+// ground; a list of ids for several). chunks: { refresh(x0, z0, x1, z1) } rebuilds the ground's chunks there, whose
+// heights come from groundY (below); groundCanvas, groundTex, texScale, board: the ground's picture, where the sea bed
+// is painted
+export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, board, at = HAMMARS, R = 58, H = 6.6, sunk = 'r22', chunks }) {
   const [cx, cz] = at
   // how far the ground at (x, z) goes under (0: stays, 1: sea bed)
   const level = (x, z) => H * (1 - smooth(R * .6, R, Math.hypot(x - cx, z - cz)))
-  // the roads that keep their ground: all but the one down to the bar (r22), which goes under with the village
+  // the roads that keep their ground: all but those that go under with the village (sunk: a road's id, or a list of
+  // them: cuts.js)
+  const gone = new Set([sunk].flat())
   const segs = []
-  for (const r of L.roads) if (r.id !== sunk) r.line.forEach((p, i) => { if (i && Math.hypot(p[0] - cx, p[1] - cz) < R + 20) segs.push([r.line[i - 1], p, r.w / 2]) })
+  for (const r of L.roads) if (!gone.has(r.id)) r.line.forEach((p, i) => { if (i && Math.hypot(p[0] - cx, p[1] - cz) < R + 20) segs.push([r.line[i - 1], p, r.w / 2]) })
   const roadD = (x, z) => {
     if (L.roadD(x, z) > 11) return L.roadD(x, z)
     let m = 1e9
@@ -39,27 +42,12 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
   const wet = (x, z) => sinkW(x, z) > .05 || [[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => sinkW(x + a, z + b) > .3)
 
   // ---------- the ground ----------
-  const geo = terrain?.geometry, pos = geo?.attributes.position
-  const verts = []
-  for (let i = 0; i < (pos?.count ?? 0); i++) {
-    const x = pos.getX(i), z = pos.getZ(i)
-    if (Math.abs(x - cx) > R || Math.abs(z - cz) > R) continue
-    const w = sinkW(x, z)
-    if (w > 0) verts.push([i, pos.getY(i), w])
-  }
-  // an island (Teleberget, under Radio Gupi's mast: island()): the hill goes under too, all but a sliver round the mast's
-  // foot, ISLE above the sea; isle: [i, y0, target] for its ground
-  let isle = [], isleAt = null, refreshedK = -1
+  // (the chunks rebuilt now and then as the sea rises, and when it is done; their heights from groundY, below). An
+  // island (Teleberget, under Radio Gupi's mast: island()): the hill goes under too, all but a sliver round the mast's
+  // foot, ISLE above the sea; isleAt(x, z, y0): its ground's height there, or null away from it
+  let isleAt = null, refreshedK = -1
   const setGround = k => {
-    if (chunks) {
-      // (the chunks rebuilt now and then as the sea rises, and when it is done)
-      if (Math.abs(k - refreshedK) > .04 || ((k === 0 || k === 1) && k !== refreshedK)) { refreshedK = k; chunks.refresh(cx - R, cz - R, cx + R, cz + R) }
-      return
-    }
-    for (const [i, y0, w] of verts) pos.setY(i, lerp(y0, Math.min(y0, FLOOR), w * k))
-    for (const [i, y0, y1] of isle) pos.setY(i, Math.min(pos.getY(i), lerp(y0, y1, k)))
-    pos.needsUpdate = true
-    terrain.userData.refreshDepth?.(cx - R, cz - R, cx + R, cz + R)
+    if (Math.abs(k - refreshedK) > .04 || ((k === 0 || k === 1) && k !== refreshedK)) { refreshedK = k; chunks.refresh(cx - R, cz - R, cx + R, cz + R) }
   }
 
   // ---------- the sea bed, painted over the meadow ----------
@@ -126,7 +114,7 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
   const extras = []
   const setExtras = k => { for (const e of extras) { e.o.position.y = e.y - e.drop * (e.keep ? k : smooth(0, .85, k)); if (!e.keep) e.o.visible = k < 1 } }
 
-  let on = false, k = 0, normAcc = 0
+  let on = false, k = 0
   const apply = () => {
     setGround(k); setItems(k); setExtras(k)
     paint(k > .45)
@@ -135,9 +123,9 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
     // now: no animation (loading a saved game, or a new game)
     set(v, now = false) {
       on = !!v
-      if (now) { k = +on; apply(); geo?.computeVertexNormals() }
+      if (now) { k = +on; apply() }
     },
-    // on a ground drawn in chunks: the height of the ground at (x, z) (y0 as it is) with the sea as far up as it has come
+    // the height of the ground at (x, z) (y0 as it is) with the sea as far up as it has come
     groundY(x, z, y0) {
       if (k <= 0 || Math.abs(x - cx) > R + 34 || Math.abs(z - cz) > R + 34) return y0
       const t = isleAt?.(x, z, y0)
@@ -158,15 +146,8 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
         const hb = y0 - bump(x, z), low = lerp(hb, Math.min(hb, FLOOR), sinkW(x, z, hb))
         return lerp(ISLE, low, smooth(1, 2, e(x, z)))
       }
-      isle = []
-      // (on a ground in chunks: round it, the island's ground, the sinking further out included)
+      // (round it, the island's ground, the sinking further out included)
       isleAt = (x, z, y0) => Math.abs(x - mx) > 34 || Math.abs(z - mz) > 34 ? null : target(x, z, y0)
-      for (let i = 0; i < (pos?.count ?? 0); i++) {
-        const x = pos.getX(i), z = pos.getZ(i)
-        if (Math.abs(x - mx) > 34 || Math.abs(z - mz) > 34) continue
-        const y0 = pos.getY(i), y1 = target(x, z, y0)
-        if (y1 < y0) isle.push([i, y0, y1])
-      }
       extras.push({ o, y: o.position.y, drop: o.position.y - ISLE, keep: true }); setExtras(k)
     },
     // o sinks with Hammars
@@ -180,8 +161,6 @@ export function buildFlood(L, scene, { terrain, groundCanvas, groundTex, emit, t
         // the sea takes its time: about 14 seconds
         k = reduce ? to : Math.max(0, Math.min(1, k + (on ? dt : -dt * 3) / 14))
         apply()
-        normAcc += dt
-        if (normAcc > .5 || k === to) { normAcc = 0; geo?.computeVertexNormals() }
         if (on && !reduce && Math.random() < dt * 10) {
           const a = Math.random() * 6.28, r = Math.random() * R * .6
           emit.puff(cx + Math.cos(a) * r, .3, cz + Math.sin(a) * r, { color: 0xe8f4f8, size: 1.6, grow: 4, life: 1.2, rise: 2, alpha: .8 })
