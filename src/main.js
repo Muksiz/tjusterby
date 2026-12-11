@@ -22,7 +22,7 @@ import { ICONS } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
-import { createLoadState, previewCrop, snowifyPreview } from './loader.js'
+import { createLoadState, isMapLoading, previewCrop, snowifyPreview } from './loader.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -708,7 +708,10 @@ $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(nu
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
 
 const loadState = createLoadState()
+const setLoading = on => $('.game').classList.toggle('loading', on)
 function renderLoad(snap) {
+  if (isMapLoading(snap)) setLoading(true)
+  else if (snap.error) setLoading(false)
   const loader = $('#loader')
   if (!loader) return
   loader.style.setProperty('--p', snap.progress.toFixed(4))
@@ -742,6 +745,7 @@ function showPreview(src, focus) {
   loader.classList.add('hasbg')
 }
 function hideLoader() {
+  setLoading(false)
   const loader = $('#loader')
   if (!loader || loader.hidden) return
   if (reduce) { loader.hidden = true; return }
