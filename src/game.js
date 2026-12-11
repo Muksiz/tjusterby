@@ -434,8 +434,8 @@ function mulFor(S, id) {
 }
 // share of income left after the protests (before the fork) or the sour council (after it)
 export const incomeFactor = S => councilOn(S) ? 1 - Math.max(0, 50 - moodAvg(S)) / 100 : 1 - S.ang / 200
-// overall pace: everything that runs by itself (income, the lobbyist, GEM-1) is scaled by this, so that
-// both routes take about 45 minutes; clicks are not
+// overall pace: everything that runs by itself (income, the lobbyist, GEM-1) is scaled by this, which sets
+// how long both routes take; clicks are not
 export const SPEED = 0.7
 export const unitRate = (S, id) => B[id].rate * mulFor(S, id) * SPEED
 export const allMul = S => fx(S, 'all').reduce((a, b) => a * b, 1)

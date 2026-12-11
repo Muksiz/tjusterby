@@ -1,14 +1,11 @@
 // Debug mode's part of the world (src/world/debugmode.js, issue #149):
 // on and off, the junctions' K ids on the map, the log fed as the traffic runs, the readout's numbers, the log file and
-// the report, and following a junction or a background car by a click near it. Built over the old board's network (land.js buildLand, the
-// tests' small fixed map) (a headless scene: no renderer).
+// the report, and following a junction or a background car by a click near it. Built over the main map
+// (tests/mainmap.js) and its fleets' routes (a headless scene: no renderer).
 import './canvas-stub.js'
-import { test, expect, describe, beforeAll } from 'bun:test'
+import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import * as THREE from 'three'
-import { MAIN, buildLand } from '../src/world/land.js'
-import { setRoadActions } from '../src/world/roadgraph.js'
-import { buildRoads, buildRail } from '../src/world/infra.js'
-import { buildVehicles } from '../src/world/vehicles.js'
+import { mainBoard, restoreMap } from './mainmap.js'
 import { debugMode } from '../src/world/debugmode.js'
 
 const W = 1000, H = 800
@@ -19,12 +16,8 @@ describe('debug mode over a built world', () => {
   // where a point is on the (W by H) screen
   const screen = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H] }
   beforeAll(() => {
-    setRoadActions({})
-    const L = buildLand(MAIN), scene = new THREE.Scene(), infra = buildRoads(L, scene), rail = buildRail(L, scene)
-    const emit = new Proxy({}, { get: () => () => ({ set() {} }) })
-    const vehicles = buildVehicles(L, scene, infra, rail, emit, new Proxy({}, { get: () => () => {} }))
-    vehicles.trucks?.set(4); vehicles.buses?.set(2); vehicles.dumpers?.set(3)
-    B = { L, scene, infra, vehicles }
+    B = mainBoard()
+    const { L, scene, infra, vehicles } = B
     labels = new Map(); tags = []
     const overlay = { label: (id, text, x, z, cls) => labels.set(id, { text, x, z, cls }), unlabel: id => labels.delete(id), tags: l => { tags = l } }
     camera = new THREE.PerspectiveCamera(36, W / H, 3, 9000)
@@ -121,10 +114,12 @@ describe('debug mode over a built world', () => {
     expect(dm.click(W / 2, H / 2, false)).toBe(false)
     dm.set(true)
   })
-  test('not on the main board (the old board\'s Lovisa on show): clicks pass through', () => {
+  test('not on the main board (Lovisa on show): clicks pass through', () => {
     const d2 = debugMode({ scene: B.scene, L: B.L, infra: B.infra, vehicles: B.vehicles, overlay: { label() {}, unlabel() {}, tags() {} }, camera, controls: { target: new THREE.Vector3() }, el: { getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: H }) }, container: null, follow: { get: () => null, start() {}, stop() {} }, onMain: () => false, meta: () => ({}), fps: () => 0, render() {} })
     d2.set(true)
     expect(d2.click(W / 2, H / 2, false)).toBe(false)
     d2.set(false)
   })
 })
+
+afterAll(restoreMap)

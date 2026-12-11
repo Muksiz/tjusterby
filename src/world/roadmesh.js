@@ -233,7 +233,6 @@ function mats() {
   MATS.ringPaint.userData.noLotClip = true
   return MATS
 }
-export const bridgeMaterial = () => mats().bridge
 
 // ---------- bridges ----------
 // cached bounding box [x0, x1, z0, z1] per road line, so nearRoads/nearRamp skip distant streets in O(1)

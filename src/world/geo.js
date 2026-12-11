@@ -22,27 +22,6 @@ export const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 export const lerp = (a, b, t) => a + (b - a) * t
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 
-// ---------- 2D noise (Perlin) ----------
-export function makeNoise(seed) {
-  const r = rng(seed), p = new Uint8Array(512), perm = Array.from({ length: 256 }, (_, i) => i)
-  for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1));[perm[i], perm[j]] = [perm[j], perm[i]] }
-  for (let i = 0; i < 512; i++) p[i] = perm[i & 255]
-  const fade = t => t * t * t * (t * (t * 6 - 15) + 10)
-  const grad = (h, x, y) => { const u = h & 1 ? x : -x, v = h & 2 ? y : -y; return h & 4 ? u + v * .5 : u * .5 + v }
-  const noise = (x, y) => {
-    const X = Math.floor(x), Y = Math.floor(y), xf = x - X, yf = y - Y, xi = X & 255, yi = Y & 255
-    const u = fade(xf), v = fade(yf)
-    const aa = p[p[xi] + yi], ab = p[p[xi] + yi + 1], ba = p[p[xi + 1] + yi], bb = p[p[xi + 1] + yi + 1]
-    return lerp(lerp(grad(aa, xf, yf), grad(ba, xf - 1, yf), u), lerp(grad(ab, xf, yf - 1), grad(bb, xf - 1, yf - 1), u), v)
-  }
-  noise.fbm = (x, y, oct = 4) => {
-    let a = 0, amp = .5, f = 1
-    for (let i = 0; i < oct; i++) { a += noise(x * f, y * f) * amp; f *= 2.03; amp *= .5 }
-    return a
-  }
-  return noise
-}
-
 // ---------- curves ----------
 // Uniform Catmull-Rom through the points (same curve as the old SVG map), sampled about every `step` units.
 export function sampleCurve(pts, step = 2, closed = false) {
@@ -95,15 +74,6 @@ export function crossings(A, B) {
     }
   }
   return out
-}
-// Where two polylines meet: the midpoint of their closest pair of points.
-export function meet(A, B) {
-  let best = 1e18, p = A[0]
-  for (const a of A) for (const b of B) {
-    const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
-    if (d < best) { best = d; p = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }
-  }
-  return p
 }
 
 // ---------- polygons and distances ----------

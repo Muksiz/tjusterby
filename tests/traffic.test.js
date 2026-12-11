@@ -1,16 +1,20 @@
-// Headless tests for the road cars' tours (src/world/traffic.js): car parks at a dead end hand out their bays, and a
-// car park with every bay taken is not driven to. Run with `bun test`.
-import { describe, expect, test } from 'bun:test'
-import { MAIN, buildLand, KUNGS_LOT } from '../src/world/land.js'
+// Headless tests for the road cars' tours on the main map (src/world/traffic.js): car parks at a dead end hand out
+// their bays, and a car park with every bay taken is not driven to. Run with `bun test`.
+import { describe, expect, test, afterAll } from 'bun:test'
+import { KUNGS_LOT } from '../src/world/land.js'
 import { traffic } from '../src/world/traffic.js'
 import { rng } from '../src/world/geo.js'
+import { mainMap, restoreMap } from './mainmap.js'
 
-const L = buildLand(MAIN)
-// tours from the far end of Kungsporten's way in (r14), heading out towards the roundabout, and whether any parks there
+afterAll(restoreMap)
+const L = mainMap().L
+// Kungsporten's car park as the map lays it (lots.js parksOn: the lot on the road it is at the end of)
+const KUNGS = L.map.parks.find(p => p.name === KUNGS_LOT.name)
+// tours from the far end of Kungsporten's way in, heading out, and whether any parks there
 const kungsTours = (taken, n = 200) => {
-  const T = traffic(L.net, new Set(), L.map.parks, taken), r = rng(7), R = L.net.graph.roads.r14
+  const T = traffic(L.net, new Set(), L.map.parks, taken), r = rng(7), R = L.net.graph.roads[KUNGS.road]
   const out = []
-  for (let i = 0; i < n; i++) { const P = T.from('r14', R.len - 2, -1, r); if (P) out.push(P) }
+  for (let i = 0; i < n; i++) { const P = T.from(KUNGS.road, R.len - 2, -1, r); if (P) out.push(P) }
   return out
 }
 
@@ -30,16 +34,16 @@ describe('car parks', () => {
 
   test('with free bays, some tours come back to park', () => {
     const tours = kungsTours(() => new Map())
-    expect(tours.some(P => P.park?.lot === KUNGS_LOT)).toBe(true)
+    expect(tours.some(P => P.park?.lot === KUNGS)).toBe(true)
   })
 
   test('a commuter drives in to its staff bay, stays its time and leaves the board', () => {
     const T = traffic(L.net, new Set(), L.map.parks), r = rng(3)
     for (const bay of KUNGS_LOT.staff) {
-      const P = T.toLot(KUNGS_LOT, bay, 300, r)
+      const P = T.toLot(KUNGS, bay, 300, r)
       expect(P).not.toBeNull()
       expect(P.edgeIn).toBe(true)
-      expect(P.park).toMatchObject({ lot: KUNGS_LOT, bay, T: 300 })
+      expect(P.park).toMatchObject({ lot: KUNGS, bay, T: 300 })
       // home: off the board (until the map has yards)
       expect(P.edgeOut).toBe(true)
     }
@@ -47,15 +51,15 @@ describe('car parks', () => {
 
   test('shoppers are never sent to a staff bay', () => {
     const tours = kungsTours(() => new Map(), 400)
-    const bays = tours.filter(P => P.park?.lot === KUNGS_LOT).map(P => P.park.bay)
+    const bays = tours.filter(P => P.park?.lot === KUNGS).map(P => P.park.bay)
     expect(bays.length).toBeGreaterThan(0)
     for (const b of bays) expect(KUNGS_LOT.staff).not.toContain(b)
   })
 
   test('with every bay taken, no tour drives in to wait for one', () => {
     const full = new Map(KUNGS_LOT.free.map(b => [b, 1]))
-    const tours = kungsTours(lot => lot === KUNGS_LOT ? full : new Map())
+    const tours = kungsTours(lot => lot === KUNGS ? full : new Map())
     expect(tours.length).toBeGreaterThan(0)
-    expect(tours.some(P => P.park?.lot === KUNGS_LOT)).toBe(false)
+    expect(tours.some(P => P.park?.lot === KUNGS)).toBe(false)
   })
 })

@@ -38,7 +38,7 @@ import { planner, smallStreets } from './ways.js'
 import { faceStreets, gateTracks, placeDirt, fleetRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
-import { TIPS, HAULS, MAIN } from './land.js'
+import { TIPS, HAULS, TUNNEL } from './land.js'
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
@@ -232,7 +232,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // its tunnel from Tjusterby C to Gammelbacka, where the board has it (tunnel.js): down a cutting, under the ground and
   // the roads over it (its mouths kept off the streets), up another; there the line keeps to the ground, no viaduct or
   // embankment, and the land's tunnel lookups are the ones the board's rail builder draws its walls and headwalls from
-  const tun = tunnelOn(railLine, sampleCurve(RAIL, 1.5), (x, z) => fromOld(S, x, z), MAIN.tunnel, L.roads.map(r => r.line))
+  const tun = tunnelOn(railLine, sampleCurve(RAIL, 1.5), (x, z) => fromOld(S, x, z), TUNNEL, L.roads.map(r => r.line))
   const railR = railOn(L, N, railLine, water, { keep: tun?.span })
   const railBank = tun ? (x, z, half) => tun.span(x, z) ? null : railR.bankAt(x, z, half) : railR.bankAt
   if (tun) {
