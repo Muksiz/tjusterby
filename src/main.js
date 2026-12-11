@@ -30,7 +30,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 // URL (the Utvecklarläge switch in Inställningar adds or removes ?dev and reloads into the other save)
 const PREFS = 'tjusterby-3d-prefs'
 const DEV = new URLSearchParams(location.search).has('dev')
-const SAVE = DEV ? 'tjusterby-idle-v2-dev' : 'tjusterby-idle-v2'
+const SAVE = DEV ? 'tjusterby-idle-dev' : 'tjusterby-idle'
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })

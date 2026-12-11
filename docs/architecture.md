@@ -175,8 +175,10 @@ Three layers, with data flowing one way:
      it. The last project waits for the conversation with GEM-Ω (`talking`, `answer`, `S.said`; the text
      is `TALK` in `main.js`, as many steps as `TALK_STEPS`).
 2. **`src/main.js`: UI.** Panel, clicker, endings, and save/load to `localStorage`
-   (`SAVE = 'tjusterby-idle-v2'`). The game is unpublished, so there are no saves to preserve:
-   change the shape of `S` freely, never write migrations, and never change the key. A save is laid over a new game
+   (`SAVE = 'tjusterby-idle'`; `'tjusterby-idle-dev'` with `?dev`). The game is in development and not published
+   anywhere, so there are no players' saves to preserve: the shape of `S`, the storage keys (the save's, the settings'
+   `tjusterby-3d-prefs`, the player's roads' `S.roads.main` / `.lovisa`) and the like can all be changed freely, and a
+   change that resets the developers' own games is fine. Never write migrations for them. A save is laid over a new game
    with `restore` (game.js), one level deep, so a field added since (a new building in `S.own`, a new field of `S.sop`)
    starts at its fresh value instead of `undefined`. The panel's SVG icons (`ICONS`, one for every building in `BUILD`)
    are in `src/icons.js`. It loads
@@ -709,8 +711,8 @@ the camera, so the map far off draws what it drew before and vehicles.js does no
 
 ## The OpenStreetMap import (issue #89)
 
-The world's map (below) is built from real map data in two steps; this is the first. (It was the start of a map at
-1 unit = 1 metre, `src/world2/`, given up for the one at 1:6 and removed in #167; its tiles are what the second step reads.)
+The world's map (below) is built from real map data in two steps; this is the first: its tiles are what the second
+step reads.
 
 - `scripts/osm-import.js [main|lovisa]` (Bun; `--refetch` to download again) fetches the board's area from OpenStreetMap through Overpass in chunks (cached in `scripts/.osm-cache/`, git-ignored; a chunk the servers refuse is asked for again in four parts) and the terrain heights from Copernicus GLO-30, and writes `scripts/osm-tiles/<board>/`: `meta.json`, one `t_<ix>_<iz>.json` for each 1 km tile, `height.bin` (a 30 m grid of Int16 decimetres) and `overview.png` (the whole board as one picture, 8 m to a pixel, its alpha the kind of ground). These files are committed so the map can be built again without downloading them; they are not served. Never edit them by hand.
 - `src/map/` is shared by the import and the game, with no DOM and no three.js: `frame.js` (the projection: the same origin as the old board, so an old map point times `OLD`, 1000 / 44, is the same place; `BOARDS`, the tile grid), `tilefmt.js` (the tile format: `encodeTile`, `decodeTile`, `ROAD_CLASSES`, `FLAG`), `style.js` (the ground's colours), `raster.js` (scanline painting, exact distance fields), `poly.js`, `ground.js` (the height grid, the shore field of a tile, `groundY`: the land climbs out of the sea in a low beach and the sea bed slopes away) and `store.js` (`heightBytes`: a grid file's bytes, from the `.bin` or, for a host that serves no `.bin` files (the preview artifact), a base64 `.json`; `scripts/pack-preview.js` copies `dist/` to `dist-preview/` with them so).
