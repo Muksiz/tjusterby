@@ -3,7 +3,7 @@
 // way into the lots on the main map's own network.
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { SPURS, fitSite, layAll, parksOn, onLots, lotPoints } from '../src/simple/lots.js'
+import { SPURS, fitSite, layAll, JUNCTION_CLEAR, parksOn, onLots, lotPoints } from '../src/simple/lots.js'
 import { useGamePlaces } from '../src/simple/game.js'
 import { SIMPLE } from '../src/simple/frame.js'
 import { SITES, DC_SPOTS, TJ, OLD_AT, KUNGS_LOT, along } from '../src/world/land.js'
@@ -44,6 +44,26 @@ describe('fitting a place to the streets', () => {
     const cross = [...street.map(p => [...p.slice(0, 5), Math.min(Math.abs(p[0]), 300 - Math.abs(p[0]))])]
     const f = fitSite({ x0: 0, z0: 30, a0: -Math.PI / 2, ...lot }, cross, { search: 0 })
     expect(f === null || Math.abs(along([f.x, f.z], f.a, ...lot.end)[0]) >= 12).toBe(true)
+  })
+  test('nor with its road running past a roundabout to the street beyond', () => {
+    // (a roundabout at (0, 0): arms east and south ending 9 out, its ring not among the points, so its middle looks
+    // clear; a street north-south at x = 40. A site west of the ring, facing east, would run its road 6 from the ring's
+    // middle to that street, as Snigel's ran through K194's)
+    const arm = (dx, dz, id) => { const out = []; for (let t = 9; t <= 200; t += 2) out.push([dx * t, dz * t, 2.5, 'road', id, t - 9]); return out }
+    const net = [...arm(1, 0, 'e'), ...arm(0, -1, 's')]
+    for (let z = -200; z <= 200; z += 2) net.push([40, z, 2.5, 'road', 'x', Math.min(z + 200, 200 - z)])
+    const crosses = f => {
+      const E = along([f.x, f.z], f.a, ...lot.end), O = along([f.x, f.z], f.a, ...lot.out), l = Math.hypot(O[0] - E[0], O[1] - E[1])
+      for (let t = 0; t <= 90; t++) if (Math.hypot(E[0] + (O[0] - E[0]) / l * t, E[1] + (O[1] - E[1]) / l * t) < JUNCTION_CLEAR - .01) return true
+      return false
+    }
+    const site = { x0: -62, z0: 6, a0: 0, ...lot }
+    // (without the gap it stays as it stands, its road past the ring)
+    expect(fitSite(site, net, { gap: 0, search: 0, reach: [8, 90] })).toMatchObject({ x: -62, z: 6, a: 0 })
+    expect(crosses({ x: -62, z: 6, a: 0 })).toBe(true)
+    const f = fitSite(site, net, { reach: [8, 90] })
+    expect(f).not.toBe(null)
+    expect(crosses(f)).toBe(false)
   })
 })
 
@@ -119,5 +139,15 @@ describe('the lots on the main map', () => {
     }
     expect(onLots(SITES.snigel[0] + 400, SITES.snigel[1])).toBe(false)
     expect(lotPoints().length).toBeGreaterThan(20)
+  })
+  test('no fitted lot road runs through or past a junction (K194: Snigel through the ring)', () => {
+    for (const sp of SPURS.filter(s => s.site)) {
+      const r = net.graph.roads[sp.name], start = r.ends[0] === 'node' ? r.line[0] : r.line[r.line.length - 1]
+      for (const n of net.graph.nodes) {
+        // (its own junction aside: every other one, a roundabout's ring with it, stays clear of its whole line)
+        if (Math.hypot(n.p[0] - start[0], n.p[1] - start[1]) < 1) continue
+        expect(Math.min(...r.line.map(q => Math.hypot(q[0] - n.p[0], q[1] - n.p[1])))).toBeGreaterThan((n.ring?.ro ?? 0) + 4)
+      }
+    }
   })
 })

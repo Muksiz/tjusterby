@@ -147,12 +147,15 @@ export function debugMode(ctx) {
       // (zoomed in: every vehicle near what the camera looks at wears its id, red while held, magenta when stuck)
       if ((tagT += dt) >= .1) { tagT = 0; drawTags() }
       // the log, twice a second: who is held up where and why, and who drove through or took the way
-      if ((logT += dt) >= .5 && !frozen) {
-        nameJunctions()
-        tlog.sample(t, logT, vehicles.debugList().map(logItem))
-        for (const [type, id, i] of vehicles.debugEvents()) tlog.note(t, type, { id, kind: i?.kind ?? null, why: i?.why ?? null, node: i ? junctionOf(i.next, i.x, i.z)?.id ?? null : null, x: i ? Math.round(i.x) : null, z: i ? Math.round(i.z) : null })
-        logT = 0
-      }
+      if (!frozen) this.sample(t, dt)
+    },
+    // (the log alone, also from the dev tools' fast-forward, index.js debugStep)
+    sample(t, dt) {
+      if (!dbg.on || (logT += dt) < .5) return
+      nameJunctions()
+      tlog.sample(t, logT, vehicles.debugList().map(logItem))
+      for (const [type, id, i] of vehicles.debugEvents()) tlog.note(t, type, { id, kind: i?.kind ?? null, why: i?.why ?? null, node: i ? junctionOf(i.next, i.x, i.z)?.id ?? null : null, x: i ? Math.round(i.x) : null, z: i ? Math.round(i.z) : null })
+      logT = 0
     },
     // on or off (main.js setDebug): the collision boxes, the view, the log
     set(on) {

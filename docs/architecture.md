@@ -52,8 +52,9 @@ Three layers, with data flowing one way:
      the rest drive their usual trips meanwhile, `pick`): they set out empty (`v.empty`), the excavator there loads them
      (`v.site`, `SITE_LOAD`), and they bring the earth home and tip it in the yard before loading up (`backHome`). A truck
      on its way to the site when the job ends still goes. A 'field' piece in `route` is a straight haul track off the roads
-     (`HAULS` in land.js): to the airport, the data centre, and the railway works by Tjusterby C (Östbanan, Tjusterby C and
-     the double track). Once its project is bought a dirt road lies along it with a patch of bare earth at its end, the dig
+     (`HAULS` in land.js): to the airport, the data centre, and the railway works by Tjusterby C (Östbanan at the
+     rail, `RAIL_AT`; the station building's site beside it, `STATION_AT`, and the double track's further east,
+     `DUBBEL_AT`, so no dig ends inside the station once it stands). Once its project is bought a dirt road lies along it with a patch of bare earth at its end, the dig
      (`infra.haulRoads`, from `worldState().done`; one road for the projects that share a track), and the forest keeps
      clear of the tracks from the start (`L.haulD`). No two trees stand closer than `TREE_GAP` (3) trunk to trunk (`spacing` in nature.js,
      the Hindhår forest included). The first truck to set out for a new job tows Box Schakt's low-loader with an
@@ -254,8 +255,10 @@ Three layers, with data flowing one way:
    drawn within `NEAR_PX` of the pointer, since a gull is only a few pixels wide; it has no radio, and the chip's arrows
    leave it out); the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types), and its ✕
-   (`#fstop`) or Escape lets go. While following, a drag (left button or one finger) orbits round the vehicle instead of
-   panning (`orbitFollow` swaps MapControls' LEFT/ONE each frame), so moving the camera never drops the follow. With
+   (`#fstop`) or Escape lets go. While following, the camera glides onto the vehicle and then moves with it rigidly
+   (`folCam`: the vehicle's own motion is added to target and camera each frame), so the player can pan, turn and zoom as
+   usual and the offset chosen is kept (to look ahead along its way); moving the camera never drops the follow (on both
+   maps: `src/simple/index.js` does the same). With
    `prefs.autoFollow` (Inställningar, Kameran) the camera flies in and follows a vehicle bought if it is the first of its
    kind or a Jokerit truck, and events (`eventAt`): Jokerit's burning truck, the gravel run to Hax, the night cruise. `buildLand(M)` works on a map definition: `MAIN` (in `land.js`) or `LOVISA` (`src/data-lovisa.js`; the fields are
    listed above `MAIN`). Terrain, frame, roads, rail, vehicles, overlay, listener and winter read what differs from
@@ -487,20 +490,51 @@ sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbi
 Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
 post at each way in at its stop line (`light.stop`: where the cars stop, traffic.js `BOX`; the post just ahead of a
 waiting car's front; a truck or bus waits `LIGHT_BACK` (vehicles.js) further back, so one turning in from the road across
-can swing round its front), and a two-phase cycle (the through road, then the other). The cars stop at red
+can swing round its front), and a two-phase cycle (the through road, then the other). The through phase is the
+through road's ways in, and where the through road ends at the junction the way straight on from it too (`mainStreets`
+in signal.js, `light.main`, `light.phaseOf(road id)`: on the simplified map a road can change its name at a light,
+Helsingforsvägen going on as Nya Borgåvägen, and its two halves must share a green). The cars stop at red
 in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).
 The cycle itself is `signal.js` (no three.js; tests/signal.test.js): each light keeps its own clock (`light.sig`), and the
 all-red before a green is held while anyone is still in the junction box (`boxBusy` in vehicles.js, up to `HOLD_MAX`), so
-something that came in late is never crossing when the other way gets green. The green is actuated: each light counts the queue on its
+something that came in late is never crossing when the other way gets green. A car standing still for the red does not
+count: it stops short of its way into the junction, and where another junction is close by (Alexandersgatan's light on the
+simplified map, Fredsgatan's junction a few units off) its stop line lies inside the box, so the all-red would wait for it
+while it waits for its green. The green is actuated: each light counts the queue on its
 phases' ways in (`light.ways`: pieces back along each road from the stop line, `approachLoad` in signal.js, a truck or bus
 counting double, and anyone asking `lights.stop` within 40 of it, so nobody waiting is missed), and `stepSignal` holds a
 green past its time while more than `CLEARED` is still queued on it (up to `MAX_GREEN`; for good while nobody waits on the
-other road), and ends it early after `MIN_GREEN` once nothing comes on it and the other road waits. Lights grouped on one
-clock sum their queues. The followed junction's readout shows them (`kö` through road/other). Nobody goes in on green without room past
+other road), and ends it early after `MIN_GREEN` once nothing comes on it and the other road waits. Which queue that is,
+on the green phase, is the last-car rule (`markGreen`, `greenStep` in signal.js, kept as `light.ctl` on the group's first
+light): as a phase turns green, each of its ways in has its queue counted (`queueOn`: from the stop line back, each within
+`QUEUE_GAP` of the one before) and the last of each marked, and the green lasts until all those cars have left the
+junction (off their way in and out of the box: `CLEARED` is 0, `MAX_GREEN` a safety cap). One who comes up meanwhile
+goes too, as the way's new last, while more than `LAST_LEFT` are still to go, at most `LAST_EXT` times a way each green;
+otherwise it takes the light as amber (`lights.stop(light, ph, d, who)`, `toldStop`) and waits for the next green. With
+nobody waiting on the other road nobody is stopped, and the green stays. The room past the box (`roomPast`, `j:box`,
+`linkFree`, below) keeps the last car from going in to stand in the middle. Lights grouped on one
+clock (`SYNC_R`: K8, K7 and K5 on r0 in Borgå) sum their queues. Each light of a group decides, as the group's through-road
+green ends, whether to skip its own other road that cycle (`skipSide`, `light.skip`: it keeps its through road green
+instead): when nobody waits there, or when a light of the group closer than `RIVAL_R` has a bigger queue on its other road
+(K7 beside K8: what r9 lets out at K8 fills the 29 units between them at once, so K7 takes it on green rather than stop it
+in K8's box; K7's own queue grows until it is the bigger one). A skipping light's other-road queue does not count towards
+the group's: holding the others' green for it would only keep everyone waiting. At a grouped light the all-red does not
+wait for a truck or bus held in the box, nor a car stopped a while behind another there (`boxBusy`): what holds them waits
+at the next light of the group, on the same clock. A truck or bus does not go through on green when the next light along
+is so close (`nextLight`, `linkClear` in signal.js: room between the boxes less than its length and `LINK_SPARE`) and red
+for it: it would be left standing in the box behind; and it waits at the car's stop line, not `LIGHT_BACK` further back,
+on such a short stretch (`SHORT_LINK`), so it leaves the box behind clear. The followed junction's readout shows them (`kö` through road/other). Nobody goes in on green without room past
 the box either: a fleet vehicle checks its path beyond the box for its own length (`roomPast`, reason `box`, `by` what
 takes the room), and a car the same stretch for stopped cars and for trucks and buses (`j:box`). Only what goes its way or
 across takes that room, never one coming the other way (`moverTakes`, `carTakes` in signal.js): the lanes close in at a
 junction's mouth, and two buses facing each other across one would otherwise each wait for the other for good.
+At a roundabout nothing goes on to the ring with no room past its way out of it: it would stop on the ring, those behind
+it on the ring too, and a full ring stops every way in (r9's queue back from K8 locked the Kungsporten ring, K10 and the
+car park's exit, and the buses and tankers on it, each 'ahead' of the next). A car (`exitFull`, reason `j:exit`) wants a
+car's length and `RING_CLEAR` past the ring's edge, one more for each car already on the ring for the same way out, with
+anyone slower than `EXIT_CRAWL` there counting as standing; it looks again until it is over the give-way line, dropping
+its claim. A truck or bus (`ringYield`, reason `ring`, `by` what takes the room) wants its own length past its stop line
+there and `RING_CLEAR` (`roomFrom`, as `roomPast` at a light).
 Nothing drives through anything: the player's vehicles on the road are `movers` each frame, the cars stop behind them as
 behind each other, and the fleets (`shuttle`, `roam`) slow behind cars and each other (`clearAhead`) by running their clocks
 slow (eased, `easeF`: quick to brake, gentle to pull away; a shuttle's path without a cost of its own is slower round bends,
@@ -587,6 +621,16 @@ junctions, the one followed, and their routes, reasons and events, with the last
 For a script stress-testing the junctions (debug mode on, `prefs.debugStress` 1–3, `world.noRender` to run the traffic
 without drawing it) `world.debugReport()` (dev only) returns the whole log instead: every junction that held anyone (`nodes`,
 with name and kind), all events, the samples and every named junction's place.
+Scripts need not wait for the traffic in real time: with `world.paused` set the frame loop leaves the world alone, and
+`world.debugStep(secs, dt)` runs the main board's traffic on by `secs` of world time as fast as it computes, the log kept
+as in play. Scenarios set traffic up on purpose: `world.debugQueue(road, toward, n)` stands up to `n` background cars
+nose to tail on `road` back from its junction with `toward` (`debugQueue('r9', 'r0')`: r9 from K8 back to the
+Kungsporten roundabout), each on a tour of its own from there; `debugQueueLeft(ids)` counts those not yet through that
+junction and `debugQueueState(ids)` gives each one's state; `debugLights()` every light's place, roads (`thru`, `side`),
+states, skip, hold and queues; `debugClaims(x, z)` who has claimed, is committed to or has priority at the junctions near
+a point. All of these work on both maps (`src/world/index.js` and `src/simple/index.js`, `world.noRender` too); on the
+simplified map a road is named by its street (`debugQueue('Grönkullavägen', 'Nya Borgåvägen')`). The log sampling is
+debugmode.js `sample`, which both the frame and `debugStep` call.
 A click on a junction's K label (or near its middle, with no vehicle there) follows the junction (`crossProxy`,
 `followJunction`): the readout shows its lights and who waits there, longest first (`crossInfo`, `jamLog.heldAt`,
 debug.js `crossLines`). Zoomed in (the camera within `TAG_ZOOM`), every vehicle near what the camera looks at wears its id
@@ -752,7 +796,12 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   that has room for it (its radius in `SPEC`: off the water, the roads, the houses and the other places, near a road;
   by the shore, or on the water, where it must be), or where OpenStreetMap names it (`real`), or where the map
   already builds it (`fixed`: the cathedral, Kungsporten); the points that go with a place (`with`, a `list`) move with
-  it. It writes them to `places.json` `game` (and each one's room, `rooms`, which the trees keep off). In the game,
+  it, keeping their offsets from it in units as on the old board: they are parts of one thing at the models' size
+  (the bar's terrace and screen, Radio Gupi's hut, Tolkis's two pitches), and this map is about 2.8 times the old
+  board's scale (125 units a km against 44), so converting each from latitude and longitude on its own would pull them
+  apart. It writes them to `places.json` `game` (and each one's room, `rooms`). `game.js` `gameFootprints` gives the
+  ground each takes (its room, and `PART_R` round each part and each spot of a list), which the houses (they are
+  dropped there, as on the airport's plot) and the trees keep off. In the game,
   `src/simple/game.js` `useGamePlaces` lays them over those tables before anything is built, and points
   `land.js` `OLD_AT` at this map: `oldAt(x, z)` turns the few spots `sites.js` gives as numbers (the E18
   blockade, Neste's staff car park, the Hax road's beacon) into this map's; the rest of `sites.js` places its things
@@ -785,8 +834,14 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   board towards Kotka (the street end nearest the north-east corner); the dump trucks from Box Schakt's yard to the four
   tips, the building sites, coffee at Biltema and the gravel run to Hax. Before that, `faceStreets` turns the depot
   and the yard (`SITES.depotA`, `SITES.schaktA`) so their gates face their street, and `placeDirt` lays the tips
-  (`TIPS`: a spur off the street nearest where the board has each, on open ground) and the haul tracks to the building
-  sites (`HAULS`), which the trees then keep off; `world/infra.js` `dirtWorks` draws them as on the board.
+  (`TIPS`: a spur off the street nearest where the board has each, on open ground, never within `JUNCTION_GAP` of a
+  junction, ways.js `spurNear`: a dump truck queueing to tip would stand in it) and the haul tracks to the building
+  sites (`HAULS`), which the trees then keep off; `world/infra.js` `dirtWorks` draws them as on the board. Each haul
+  track starts at the street point nearest its site with open ground all the way in (`haulTrack`: no house, water,
+  railway embankment or other street on it, and not off a junction). The railway's three sites (Östbanan, Tjusterby C,
+  the double track) would lie on the line's embankment if moved from the board as they are, so each is a dig of its own
+  beside the line (`RAIL_DIGS`: how far along from the station; `besideLine`, `fitPad`), its track in from a street that
+  doesn't cross the line.
 - The buses, Ville's taxi, the tractors and the night cruise (issue #143, `buses.js`): the stop in Tjusterby
   (`L.stops.busA`, `placeStop`) is laid with the board's own `land.js` `busStopOn` on the street nearest where the
   board has it, kept off that street's junctions; `world/sites.js` draws its bays and shelters. `faceStreets` turns Borgå
@@ -832,8 +887,11 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
 - The car parks (issue #152, `lots.js`): the board's lots (`land.js` `KUNGS_LOT`, `SNIGEL_PUMPS`, `HAX_GARAGE` and the
   raggare's `KUNGS_MEET`, `SNIGEL_MEET`) each hang off the dead end of a road of their own (`SPURS`). `fitSite`
   first moves and turns Snigel and Hax Bil & Plåt to the nearest pose where their lot lies on no street, water or
-  slope and their road, straight out the way the board's runs, meets a street square on and clear of its junctions
-  (Kungsporten stays with its stores, which the import placed, turned `kungsA` with them). `layLots` lays each road on
+  slope and their road, straight out the way the board's runs, meets a street square on and clear of its junctions:
+  the road keeps `JUNCTION_CLEAR` (18) from every street's end all the way out, since a roundabout's ring is not yet
+  among the points and its middle would look like open ground (Snigel's road once ran across K194's ring) (Kungsporten stays with its stores, which the import placed, turned `kungsA` with them). Biltema is fitted the same
+  way, with a road of its own (`Biltemas infart`) and no lot for the road cars: the import starts it just west of
+  Kungsporten's stores, north of the E18 (`gamesites.js` `by`), and the dump trucks' coffee runs drive in along it. `layLots` lays each road on
   the network before the streets are built from it, one at a time, so each lot is fitted with the roads before it on
   the map; `parksOn` gives the map its `parks` and `meets` (`vehicles.js` reads `L.map.meets` where a map has its
   own) as copies of the board's lots on those roads. Kungsporten's lot is drawn by `towns.js` `kungsportenLot`, on
@@ -901,8 +959,9 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   chunks (its height, the island, the chunks rebuilt) and GEM-1's front and views on a bigger map.
 - `tests/simplebuses.test.js` covers the lines' edges, the station square to its street, the stop off the junctions
   and the cruise's loop.
-- `tests/simplefleet.test.js` covers the way along the streets, the tip spurs and the depot and yard facing their
-  street, and that the main board's streets are joined.
+- `tests/simplefleet.test.js` covers the way along the streets, the tip spurs (and their gap from the junctions), the
+  haul tracks and the railway's digs beside the line, the depot and yard facing their street, and that the main board's
+  streets are joined.
 - `tests/simplecamera.test.js` covers home, the follow chip's order and the sun through the day.
 - `tests/simplegame.test.js` covers the old board's projection, fitting a place, placing every place on a made-up
   map, `useGamePlaces`, the fields, and that every place written for the main board is on it.

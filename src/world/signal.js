@@ -21,8 +21,10 @@ export const newSignal = (off = 0) => ({ tau: ((off % CYCLE) + CYCLE) % CYCLE, h
 // out, the cycle runs on the clock alone): a green lasts at least MIN_GREEN, then
 // - ends early (gaps out) once nothing more comes on it while the other phase has traffic waiting;
 // - is held past its time while its queue has more than CLEARED left in it, so the line clears (up to MAX_GREEN), and
-//   for as long as nothing waits on the other phase (no one to switch for)
-export const MIN_GREEN = 6, MAX_GREEN = [32, 26], CLEARED = 1
+//   for as long as nothing waits on the other phase (no one to switch for).
+// With the last-car rule (markGreen, greenStep below) the queue on the green phase is what is still to go of the cars
+// let go this green: it turns amber as the last of them leaves the junction
+export const MIN_GREEN = 6, MAX_GREEN = [45, 40], CLEARED = 0
 // the phase green at tau, or -1
 const greenAt = tau => phaseState(tau, 0) === 'g' ? 0 : phaseState(tau, 1) === 'g' ? 1 : -1
 
@@ -45,6 +47,25 @@ export function stepSignal(sig, dt, busy, want) {
   sig.held = hold ? sig.held + dt : 0
   sig.tau = tau >= CYCLE ? tau - CYCLE : tau
   return sig
+}
+
+// The streets in a light's through phase (phase 0): the through street, and where it ends at the junction, the street
+// that carries straight on from it (on the simplified map a road can change its name at a light: Helsingforsvägen
+// going on as Nya Borgåvägen; run apart, the traffic going straight on would wait with the side road's). arms: the ways
+// out of the junction, { id, a: their direction in radians }; straight: how far off straight on (radians) still counts
+export const STRAIGHT = 45 * Math.PI / 180
+export function mainStreets(arms, thru, straight = STRAIGHT) {
+  const main = new Set([thru]), own = arms.filter(a => a.id === thru)
+  if (own.length !== 1) return main
+  let best = null, bd = straight
+  for (const a of arms) {
+    if (a.id === thru) continue
+    // (how far from opposite it points)
+    const off = Math.abs(Math.PI - Math.abs(((a.a - own[0].a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI))
+    if (off < bd) { bd = off; best = a.id }
+  }
+  if (best != null) main.add(best)
+  return main
 }
 
 // how much traffic comes up to a way in, counted from the vehicles vs ({ x, z, hx, hz, w }: w how much one counts, a
@@ -78,3 +99,101 @@ export const carTakes = (x, z, fx, fz, c, r) => c.hx * fx + c.hz * fz >= ONCOMIN
 // long boxes swing across the middle of a bend (vehicles.js pathClear then looks only at the other's middle line)
 export const MEET_DOT = -.3
 export const oncomingMutual = (a, b, dot) => !!a && !!b && a !== b && dot < MEET_DOT && a.heldBy === b && b.heldBy === a
+
+// Lights close together along a path (lights.js onPath: [{ light, s }], light.stop its box's half size): the next
+// light from X the way dir goes, and how much room the stretch between the two boxes leaves ({ X, room }), or null
+export function nextLight(Xs, X, dir) {
+  let best = null, bd = Infinity
+  for (const Y of Xs) { const d = (Y.s - X.s) * dir; if (Y !== X && d > 0 && d < bd) { bd = d; best = Y } }
+  return best ? { X: best, room: bd - X.light.stop - best.light.stop } : null
+}
+// May something len long go through the light X on green, the way dir goes? Not when the next light is so close that
+// it can't stand clear of X's box while that one is red (next: nextLight; red: is the next red or amber for it): it
+// would be left standing in X's box, where it holds up X's all-red and the other way (K8 and K7 on r0 in Borgå)
+export const linkClear = (next, len, red) => !next || next.room > len + LINK_SPARE || !red
+export const LINK_SPARE = 2
+// A short stretch from the last light (room between the boxes less than this many lengths of the vehicle): a truck or
+// bus waits at the car's stop line there, not further back (vehicles.js LIGHT_BACK), so it leaves the box behind clear
+export const SHORT_LINK = 1.6
+
+// One light of a group on one clock (lights.js: K8, K7 and K5 on r0 in Borgå), its other road's phase skipped when
+// nobody waits there: as the group's through-road green ends (wasG0: it was green a moment ago, g0: is it now), a light
+// with no one on its own other road (side: how many wait or come up there) keeps its through road green until the
+// group's through road is green again, rather than turn it red for an empty side road while the group serves another
+// light's. One who comes up to it meanwhile waits for the next cycle. Returns whether it skips now.
+// rival: the queue on the other road of a light of the group so close on the through road (closer than RIVAL_R) that
+// what it lets out on to the through road fills the stretch between them in a moment (r9 at K8, for K7). With a
+// smaller queue than that one this light skips too, so its through road takes what the rival lets out rather than
+// stop it in the rival's box; its own queue grows until it is the bigger one, and then it has its turn
+export const RIVAL_R = 40
+export function skipSide(skip, wasG0, g0, side, rival = 0) {
+  if (g0) return false
+  if (wasG0) return side <= 0 || side < rival
+  return skip
+}
+// a phase's state at a light that skips its other road (skipSide): the through road green, the other red
+export const skippedState = ph => ph === 0 ? 'g' : 'r'
+
+// ----- the last car -----
+// As a phase turns green each of its ways in has its queue (queueOn: from the stop line back, each within QUEUE_GAP of the
+// one before), and the last of each queue is marked: those cars go (fate go), and the green lasts until every one of
+// them has left the junction (greenStep's count, the phase's want: stepSignal ends the green at 0). One who comes up
+// behind meanwhile: with more than LAST_LEFT still to go it is marked the new last of its way and goes too, at most
+// LAST_EXT times a way each green; otherwise it takes the light as turning amber and stops (fate stop, lights.stop),
+// and waits for the next green. With nobody waiting on the other road nobody is stopped: the green just stays.
+// ways: [{ way, x, z, stop }] (each way in of the phase, at the light it leads to: x, z its middle, stop its box);
+// vs: the vehicles ({ x, z, hx, hz, ref? }: ref, or the object itself, is who it is)
+export const QUEUE_HEAD = 15, QUEUE_GAP = 12, LAST_LEFT = 3, LAST_EXT = 2
+const who = v => v.ref ?? v
+// how far back from the stop line a vehicle on the way in is (along its pieces), or null: not on it, heading in
+export function wayPos(way, v, lat = 4.5) {
+  let back = 0
+  for (const q of way) {
+    const dx = v.x - q.x, dz = v.z - q.z, along = -(dx * q.tx + dz * q.tz), side = Math.abs(dx * q.tz - dz * q.tx)
+    if (along > -1 && along < q.len && side < lat && v.hx * q.tx + v.hz * q.tz > .6) return back + Math.max(0, along)
+    back += q.len
+  }
+  return null
+}
+// the queue on a way in, nearest the stop line first: [{ v, d }]
+export function queueOn(way, vs) {
+  const on = []
+  for (const v of vs) { const d = wayPos(way, v); if (d != null) on.push({ v, d }) }
+  on.sort((a, b) => a.d - b.d)
+  const out = []
+  for (const o of on) { if (out.length ? o.d - out.at(-1).d > QUEUE_GAP : o.d > QUEUE_HEAD) break; out.push(o) }
+  return out
+}
+// a new green for phase ph: its ways' queues go, the last of each marked
+export function markGreen(ph, ways, vs) {
+  const G = { ph, fate: new Map(), ext: ways.map(() => 0), last: ways.map(() => null) }
+  ways.forEach((w, i) => { for (const { v } of queueOn(w.way, vs)) { G.fate.set(who(v), { go: true, w: i }); G.last[i] = who(v) } })
+  return G
+}
+// on a frame of the green: who has left the junction (off its way in and out of the box), who comes up and whether it
+// goes, and how many still go (the phase's want). other: the traffic waiting on the other road
+export function greenStep(G, ways, vs, other) {
+  const at = new Map(vs.map(v => [who(v), v]))
+  let left = 0
+  for (const [id, f] of G.fate) {
+    if (!f.go) continue
+    const v = at.get(id), w = ways[f.w]
+    if (!v || !w || (wayPos(w.way, v) == null && Math.hypot(v.x - w.x, v.z - w.z) > w.stop)) { G.fate.delete(id); continue }
+    left++
+  }
+  if (other <= 0) for (const [id, f] of G.fate) if (!f.go) G.fate.delete(id)
+  ways.forEach((w, i) => {
+    const on = []
+    for (const v of vs) { if (G.fate.has(who(v))) continue; const d = wayPos(w.way, v); if (d != null) on.push({ v, d }) }
+    on.sort((a, b) => a.d - b.d)
+    for (const { v } of on) {
+      const go = other <= 0 || (left > LAST_LEFT && G.ext[i] < LAST_EXT)
+      if (go && other > 0) { G.ext[i]++; G.last[i] = who(v) }
+      G.fate.set(who(v), { go, w: i })
+      if (go) left++
+    }
+  })
+  return left
+}
+// is v told to stop at a green (it came up too late: greenStep)?
+export const toldStop = (G, ph, v) => !!G && G.ph === ph && G.fate.get(v)?.go === false

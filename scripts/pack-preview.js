@@ -12,10 +12,11 @@ for (const board of readdirSync(join(OUT, 'map'))) {
   const dir = join(OUT, 'map', board), metaF = join(dir, 'meta.json')
   if (!existsSync(metaF)) continue
   const meta = JSON.parse(readFileSync(metaF, 'utf8'))
-  if (meta.height?.file?.endsWith('.bin')) {
-    const bin = join(dir, meta.height.file), json = meta.height.file.replace(/\.bin$/, '.json')
+  // (the height grid, and on the simplified map the water too: src/map/store.js heightBytes reads either)
+  for (const g of [meta.height, meta.water]) if (g?.file?.endsWith('.bin')) {
+    const bin = join(dir, g.file), json = g.file.replace(/\.bin$/, '.json')
     writeFileSync(join(dir, json), JSON.stringify({ b64: readFileSync(bin).toString('base64') }))
-    rmSync(bin); meta.height.file = json
+    rmSync(bin); g.file = json
   }
   const cols = new Map()
   for (const f of readdirSync(dir)) {

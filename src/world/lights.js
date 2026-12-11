@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { part, merge, box, mesh } from './kit.js'
 import { clamp } from './geo.js'
 import { BOX } from './traffic.js'
-import { CYCLE, phaseState, newSignal, stepSignal, approachLoad } from './signal.js'
+import { CYCLE, phaseState, newSignal, stepSignal, approachLoad, skipSide, skippedState, RIVAL_R, markGreen, greenStep, toldStop, mainStreets } from './signal.js'
 
 // the stop line: where the cars stop (traffic.js BOX: where a route comes into the junction; a waiting car's front is
 // .8 short of it), each light's stop; the posts stand POST_AHEAD further in, a little ahead of a waiting car's front, so
@@ -38,7 +38,10 @@ export function buildLights(L, root) {
     const node = G.nodes.find(n => !n.ring && n.m.some(m => m.id === thru) && n.m.some(m => m.id === other))
     if (!node) continue
     const stop = node.m.some(m => G.roads[m.id]?.kind === 'e18') ? BOX.e18 : BOX.road
-    const light = { node, x: node.p[0], z: node.p[1], thru, stop, sig: newSignal((k++ * 7.3) % CYCLE), mats: [mats(), mats()], ways: [[], []], asked: [0, 0] }
+    // (the streets on the through phase: the through street, and the one straight on from it where it ends here)
+    const arms = node.m.flatMap(m => (m.end === null ? [1, -1] : m.end === 0 ? [-1] : [1]).map(dir => { const q = atS(G.roads[m.id], m.s - dir * 12); return { id: m.id, a: Math.atan2(q.z - node.p[1], q.x - node.p[0]) } }))
+    const main = mainStreets(arms, thru)
+    const light = { node, x: node.p[0], z: node.p[1], thru, main, phaseOf: id => main.has(id) ? 0 : 1, stop, sig: newSignal((k++ * 7.3) % CYCLE), mats: [mats(), mats()], ways: [[], []], asked: [0, 0], own: [0, 0], skip: false, g0: false }
     list.push(light)
     // every way in: along each member road towards the node (both ways along a road that runs through it)
     for (const m of node.m) {
@@ -54,7 +57,7 @@ export function buildLights(L, root) {
         housing.push({ g, geo: merge([
           part(box(.25, 4.2, .25), 0x6f7478), part(box(.4, 1.6, .7), 0x1f2224, { y: 3.6 }), part(box(.06, 1.8, .9), 0x111314, { x: -.22, y: 3.5 }),
         ]) })
-        const ph = m.id === thru ? 0 : 1
+        const ph = light.phaseOf(m.id)
         // the way in, back along the road from the stop line, for counting the queue on it
         const way = []
         for (let b = 0; b < WAY_BACK && (dir > 0 ? m.s - stop - b > 0 : m.s + stop + b < R.len); b += WAY_STEP) {
@@ -80,7 +83,8 @@ export function buildLights(L, root) {
     if (near) { light.sig = near.sig; near.group.push(light); light.group = near.group } else { sigs.push(light.sig); light.group = [light] }
   }
   // the state of a phase now: 'g', 'y' or 'r' (signal.js)
-  const state = (light, ph) => phaseState(light.sig.tau, ph)
+  // (at a light of a group that skips its other road this cycle, signal.js skipSide: its through road stays green)
+  const state = (light, ph) => light.skip ? skippedState(ph) : phaseState(light.sig.tau, ph)
   const byNode = new Map(list.map(l => [l.node, l]))
   return {
     list,
@@ -90,7 +94,14 @@ export function buildLights(L, root) {
     // must something d short of its stop line stop there? On red, and on amber if it is far enough off to stop
     // (each asking counts towards that phase's queue this frame, light.asked: so anyone waiting at a red light, on a way in
     // the counted pieces miss, still gets its green)
-    stop(light, ph, d) { const s = state(light, ph); if (d < 40) light.group[0].asked[ph]++; return s === 'r' || (s === 'y' && d > 7) },
+    // who: the car, truck or bus asking: at green, one told to stop there (signal.js greenStep: it came up too late for
+    // this green) takes it as amber. Not at a light that skips its other road: its through road's green is not a phase's
+    stop(light, ph, d, who) {
+      const s = state(light, ph)
+      if (d < 40) { light.group[0].asked[ph]++; light.own[ph]++ }
+      if (s === 'g' && who && !light.skip && toldStop(light.group[0].ctl, ph, who)) return d > 7
+      return s === 'r' || (s === 'y' && d > 7)
+    },
     // the lights a route (infra.js: a Path with ids, the road at each point) passes, each { light, s, phase(dir) }:
     // where it is closest to the junction's middle, and which phase it comes in on, driven either way. Cached on the path
     onPath(P) {
@@ -103,7 +114,7 @@ export function buildLights(L, root) {
           let best = i
           while (i < P.n && Math.hypot(P.x[i] - light.x, P.z[i] - light.z) <= 4) { if (Math.hypot(P.x[i] - light.x, P.z[i] - light.z) < Math.hypot(P.x[best] - light.x, P.z[best] - light.z)) best = i; i++ }
           const s = P.s[best], ids = P.ids ?? P.rid
-          out.push({ light, s, phase: dir => ids?.[P.index(clamp(s - dir * 14, 0, P.len))] === light.thru ? 0 : 1 })
+          out.push({ light, s, phase: dir => light.phaseOf(ids?.[P.index(clamp(s - dir * 14, 0, P.len))]) })
         }
       }
       return (P.lightsOn = out)
@@ -112,11 +123,34 @@ export function buildLights(L, root) {
     // vehicles on the map ({ x, z, hx, hz, w }), for the queues on each phase's ways in (a group's summed: one clock)
     update(dt, busy, vs) {
       for (const light of list) if (light.group[0] === light) {
-        const want = vs ? [0, 1].map(ph => Math.max(light.asked[ph], light.group.reduce((n, l) => n + l.ways[ph].reduce((k, w) => k + approachLoad(w, vs), 0), 0))) : undefined
+        // (a phase's queue: summed over the group's lights; not a light that skips the phase: its queue there waits for
+        // the next cycle, and holding the others' green for it would only keep it, and the through road at the rest,
+        // waiting longer)
+        const want = vs ? [0, 1].map(ph => Math.max(light.asked[ph], light.group.reduce((n, l) => ph && l.skip ? n : n + l.ways[ph].reduce((k, w) => k + approachLoad(w, vs), 0), 0))) : undefined
+        // (the green phase: the last-car rule, signal.js. Its want is how many of those let go are still to go)
+        const g = phaseState(light.sig.tau, 0) === 'g' ? 0 : phaseState(light.sig.tau, 1) === 'g' ? 1 : -1
+        if (g < 0) light.ctl = null
+        else if (vs) {
+          const ways = light.group.flatMap(l => g && l.skip ? [] : l.ways[g].map(way => ({ way, x: l.x, z: l.z, stop: l.stop })))
+          if (light.ctl?.ph !== g) light.ctl = markGreen(g, ways, vs)
+          want[g] = greenStep(light.ctl, ways, vs, want[1 - g])
+        }
         light.asked[0] = light.asked[1] = 0
         light.want = want
         stepSignal(light.sig, dt, !!busy && light.group.some(busy), want)
       }
+      // (each light of a group: its own other road empty as the through road's green ends, it skips that phase)
+      // (side: the queue on a light's own other road; the rival's, a light of the group closer than RIVAL_R: signal.js)
+      const side = l => Math.max(l.own[1], vs ? l.ways[1].reduce((k, w) => k + approachLoad(w, vs), 0) : 1)
+      for (const light of list) {
+        const g0 = phaseState(light.sig.tau, 0) === 'g'
+        if (light.group.length > 1 && light.g0 && !g0) {
+          const rival = Math.max(0, ...light.group.filter(o => o !== light && Math.hypot(o.x - light.x, o.z - light.z) < RIVAL_R).map(side))
+          light.skip = skipSide(light.skip, light.g0, g0, side(light), rival)
+        } else if (light.group.length > 1) light.skip = skipSide(light.skip, light.g0, g0, 1)
+        light.g0 = g0
+      }
+      for (const light of list) light.own[0] = light.own[1] = 0
       for (const light of list) for (const ph of [0, 1]) {
         const s = state(light, ph)
         light.mats[ph].forEach((m, i) => { m.emissiveIntensity = (i === 0 && s === 'r') || (i === 1 && s === 'y') || (i === 2 && s === 'g') ? 2.4 : 0 })

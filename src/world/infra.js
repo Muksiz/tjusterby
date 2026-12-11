@@ -623,9 +623,9 @@ export function buildRoads(L, scene) {
   const jobWay = (id, pieces) => Object.assign(route(pieces), { job: true, room: HAUL_ROOM[id] ?? (Math.hypot(...[0, 1].map(i => haulEnd(HAULS[id])[i] - HAULS[id][0][i])) >= 45 ? 2 : 1) })
   const haulWay = id => ['field', HAULS[id][0], haulEnd(HAULS[id]), 0]
   const airAt = id => jobWay(id, [...toR1, ['r1', r1Jn, r1r10, 1.3], ['r10', r1r10, HAULS[id][0], 1.3], haulWay(id)])
-  const railWorks = jobWay('p_station', [...fromYard(HAULS.p_station[0]), haulWay('p_station')])
+  const railWorks = id => jobWay(id, [...fromYard(HAULS[id][0]), haulWay(id)])
   routes.jobs = {
-    p_ostbanan: railWorks, p_station: railWorks, p_dubbel: railWorks,
+    p_ostbanan: railWorks('p_ostbanan'), p_station: railWorks('p_station'), p_dubbel: railWorks('p_dubbel'),
     p_air1: airAt('p_air1'), p_air2: airAt('p_air2'), p_air3: airAt('p_air3'), p_air4: airAt('p_air4'),
     p_kylning: jobWay('p_kylning', [...toR1, ['r1', r1Jn, HAULS.p_kylning[0], 1.3], haulWay('p_kylning')]),
   }

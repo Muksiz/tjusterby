@@ -2,9 +2,9 @@
 // spurs, and the depot and yard turned to face their street (src/simple/fleet.js).
 import { test, expect, describe } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
-import { nearOn, pointOn, planner, spurNear, spurFrom } from '../src/simple/ways.js'
-import { faceStreets, gateTracks } from '../src/simple/fleet.js'
-import { SITES, depotAt, schaktAt, DEPOT_LOT, SCHAKT_YARD } from '../src/world/land.js'
+import { nearOn, pointOn, planner, spurNear, spurFrom, JUNCTION_GAP } from '../src/simple/ways.js'
+import { faceStreets, gateTracks, placeDirt, besideLine, fitPad, haulTrack, RAIL_DIGS, RAIL_CLEAR, PAD } from '../src/simple/fleet.js'
+import { SITES, depotAt, schaktAt, DEPOT_LOT, SCHAKT_YARD, HAULS, TIPS, haulEnd } from '../src/world/land.js'
 
 // a street from its line, with the length along it at each point
 const street = (id, line, kind = 'road') => {
@@ -100,11 +100,79 @@ describe('the tips', () => {
     // (none at all)
     expect(spurNear(P, 200, 1, { len: 16, clear: () => false })).toBe(null)
   })
+  test('never off a junction: a truck queueing to tip would stand in it', () => {
+    // (nearest A to B's junction at x 100; the spur leaves A at least JUNCTION_GAP from it, and from C's at x 300)
+    const [a] = spurNear(P, 104, 1, { to: [104, 50], len: 16, clear: () => true })
+    expect(Math.abs(a[0] - 100)).toBeGreaterThanOrEqual(JUNCTION_GAP)
+    expect(Math.abs(a[0] - 300)).toBeGreaterThanOrEqual(JUNCTION_GAP)
+    // (a roundabout's ring further: its ring is 10 round at x 500, A ending on it at 490)
+    const [b] = spurNear(P, 480, 1, { to: [480, 50], len: 16, clear: () => true })
+    expect(490 - b[0]).toBeGreaterThanOrEqual(JUNCTION_GAP + 10)
+  })
   test('the turning patch at its end clear all round', () => {
     // a house 10 units past where a spur north from x 200 would end: that spur is refused
     const house = (x, z) => Math.hypot(x - 200, z - 30) > 4
     const sp = spurNear(P, 200, 1, { to: [200, 50], len: 16, clear: house })
     expect(Math.hypot(sp[1][0] - 200, sp[1][1] - 30)).toBeGreaterThan(8)
+  })
+})
+
+describe('the building sites', () => {
+  test('a point beside a line, along it from the point nearest another, on the side that one is on', () => {
+    const line = [[0, 0], [200, 0], [400, 0]]
+    // (the station south of the line, +z)
+    expect(besideLine(line, [200, 20], 50, 26)).toEqual([250, 26])
+    expect(besideLine(line, [200, 20], -50, 26)).toEqual([150, 26])
+    expect(besideLine(line, [200, -20], 50, 26)).toEqual([250, -26])
+    // (east is east whichever way the line was drawn)
+    const back = besideLine(line.slice().reverse(), [200, 20], 50, 26)
+    expect(back[0]).toBeCloseTo(250); expect(back[1]).toBeCloseTo(26)
+    expect(besideLine(line, [200, 20], 300, 26)).toBe(null)
+  })
+  test("a dig's patch moved off ground that isn't open, all of it open", () => {
+    const ok = (x, z) => Math.hypot(x - 100, z - 100) > 15
+    const p = fitPad([100, 100], ok)
+    expect(Math.hypot(p[0] - 100, p[1] - 100)).toBeGreaterThan(15 + PAD - .01)
+    expect(fitPad([100, 100], () => false)).toBe(null)
+  })
+  test('a haul track from the nearest street point with open ground all the way', () => {
+    const P = planner(G)
+    // (nothing in the way: from D, nearest; the street points are tried every 3 along it)
+    const [q] = haulTrack(P, [200, -60], () => true)
+    expect(Math.abs(q[0] - 200)).toBeLessThanOrEqual(3); expect(q[1]).toBeCloseTo(-100)
+    // a house between D and the site: from A instead, and never past the house
+    const house = (x, z) => Math.hypot(x - 200, z + 80) > 10
+    const [q2, to] = haulTrack(P, [200, -60], house)
+    expect(P.snap(...q2).d).toBeLessThan(.01)
+    expect(Math.hypot(q2[0] - 200, q2[1] + 100)).toBeGreaterThan(1)
+    const d = Math.hypot(to[0] - q2[0], to[1] - q2[1])
+    for (let k = 6; k <= d; k += 1) expect(house(q2[0] + (to[0] - q2[0]) * k / d, q2[1] + (to[1] - q2[1]) * k / d)).toBe(true)
+    expect(haulTrack(P, [200, -60], () => false)).toBe(null)
+  })
+  test("the railway's digs beside the line, each its own, their tracks never on it", () => {
+    const keep = { H: JSON.parse(JSON.stringify(HAULS)), T: JSON.parse(JSON.stringify(TIPS)) }
+    try {
+      const P = planner(G)
+      // the railway east-west south of A (z 60), crossed by E; the station on its south side
+      const line = Array.from({ length: 71 }, (_, i) => [i * 10, 60]), railD = (x, z) => Math.abs(z - 60)
+      const clear = (x, z) => Math.abs(z) > 3 && Math.abs(x - 500) > 3
+      placeDirt(P, clear, { line, railD, station: [450, 75] })
+      const pads = Object.keys(RAIL_DIGS).map(id => {
+        const [a, b] = HAULS[id], e = haulEnd([a, b]), d = Math.hypot(e[0] - a[0], e[1] - a[1])
+        // (the dig clear of the embankment, the track off it all the way, from a street)
+        expect(railD(...e)).toBeGreaterThan(PAD + RAIL_CLEAR)
+        for (let k = 6; k <= d; k += 1) expect(railD(a[0] + (e[0] - a[0]) * k / d, a[1] + (e[1] - a[1]) * k / d)).toBeGreaterThan(RAIL_CLEAR)
+        expect(P.snap(...a).d).toBeLessThan(.01)
+        return e
+      })
+      // (on the station's side, the station's past the platforms' east end, Östbanan's to the west)
+      for (const e of pads) expect(e[1]).toBeGreaterThan(60)
+      expect(pads[1][0]).toBeGreaterThan(450 + 28); expect(pads[0][0]).toBeLessThan(450)
+      for (let i = 0; i < pads.length; i++) for (let j = i + 1; j < pads.length; j++) expect(Math.hypot(pads[i][0] - pads[j][0], pads[i][1] - pads[j][1])).toBeGreaterThan(PAD * 2)
+    } finally {
+      for (const k of Object.keys(HAULS)) delete HAULS[k]
+      Object.assign(HAULS, keep.H); Object.assign(TIPS, keep.T)
+    }
   })
 })
 

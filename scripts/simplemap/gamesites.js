@@ -15,15 +15,17 @@ import { oldToLatLon } from '../../src/simple/frame.js'
 // footprint is as big in units on the new map); road: 'reach' (a road within REACH of its edge, to drive in by),
 // 'by' (beside a road, a bus stop or a sign), 'none' (anywhere); shore: by the water's edge; water: on the water (a dam
 // across the river); real: its name in OpenStreetMap, to stand where it really is; with: the other SITES keys that move
-// with it, as a group (a bar and its screen).
+// with it, as a group (a bar and its screen); by: [a fixed place, dx, dz], to be fitted from that point off it instead.
 const SPEC = {
   station: { r: 26 }, depot: { r: 34 }, schakt: { r: 32 }, strom: { r: 16, shore: true }, rink: { r: 14 }, party: { r: 8 },
   swim: { r: 16, real: 'Borgå simhall' }, busA: { r: 3, road: 'by' }, busB: { r: 3, road: 'by' }, townhall: { r: 10 },
   cathedral: { r: 16, fixed: true }, manor: { r: 12 }, borgaSt: { r: 24, real: 'Borgå järnvägsstation' }, refSign: { r: 4, road: 'by' },
   bar: { r: 12, with: ['barFace', 'barScreen'] }, kungsporten: { r: 34, fixed: true },
   snigel: { r: 24, real: 'St1 Porvoo Kuninkaanportti' }, haxGarage: { r: 12 },
-  // (not at the real Biltema: Kungsporten's stores stand there on this map, and Biltema is a store of its own beside them)
-  biltema: { r: 26 },
+  // (not at the real Biltema: Kungsporten's stores stand there on this map, and Biltema is a store of its own beside them,
+  // by: fitted from a point off a fixed place, here west of the stores between them and the brook, north of the E18;
+  // simple/lots.js then fits it to its own road in)
+  biltema: { r: 26, by: ['kungsporten', -66, 26] },
   benkku: { r: 6 }, busSt: { r: 22 }, tele: { r: 8, road: 'none', with: ['gupiHut'] }, laxfest: { r: 10, shore: true },
   damm: { r: 0, road: 'none', water: true }, krepSt: { r: 26 }, football: { r: 22, list: true, with: ['footballMid'] },
 }
@@ -79,7 +81,7 @@ export function placeGame({ toNew, named = () => null, fixed = {}, land, shoreAt
   const taken = [], out = {}, lost = []
   const clear = (x, z, r) => taken.every(t => Math.hypot(t[0] - x, t[1] - z) > t[2] + r)
   for (const p of gamePlaces()) {
-    const moved = toNew(...oldToLatLon(p.x, p.z))
+    const moved = p.by && fixed[p.by[0]] ? [fixed[p.by[0]][0] + p.by[1], fixed[p.by[0]][1] + p.by[2]] : toNew(...oldToLatLon(p.x, p.z))
     let at = moved
     if (p.fixed && fixed[p.key]) at = fixed[p.key].slice(0, 2)
     else if (p.real && named(p.real)) at = named(p.real)
@@ -89,9 +91,12 @@ export function placeGame({ toNew, named = () => null, fixed = {}, land, shoreAt
       at = fitSite(...moved, p.r, { ok, road, mode: p.road ?? 'reach' }) ?? (lost.push(p.key), moved)
     }
     if (p.r > 0) taken.push([at[0], at[1], p.r])
-    const dx = at[0] - moved[0], dz = at[1] - moved[1], r2 = v => +v.toFixed(2)
-    // (a list's spots, and the points that go with a place, moved as it was)
-    const shift = ([x, z]) => { const [mx, mz] = toNew(...oldToLatLon(x, z)); return [r2(mx + dx), r2(mz + dz)] }
+    const r2 = v => +v.toFixed(2)
+    // (a list's spots, and the points that go with a place, kept where they stand from it on the old board: they are
+    // parts of one thing, drawn at the models' size, which this map keeps (frame.js OBJ); moved over the map's own scale
+    // instead, about 2.8 times the old board's, the bar's screen would stand forty units off it and Tolkis's two
+    // pitches far apart)
+    const shift = ([x, z]) => [r2(at[0] + x - p.x), r2(at[1] + z - p.z)]
     out[p.key] = p.list ? SITES[p.key].map(shift) : [r2(at[0]), r2(at[1])]
     for (const w of p.with ?? []) out[w] = Array.isArray(SITES[w]?.[0]) ? SITES[w].map(shift) : shift(SITES[w])
   }

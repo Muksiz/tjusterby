@@ -216,15 +216,16 @@ export async function createWorld(container, hooks, opts = {}) {
     while (dTheta < -Math.PI) dTheta += Math.PI * 2
     fly = { t: 0, dur, from: { target: controls.target.clone(), dist: sph.radius, phi: sph.phi, theta: sph.theta }, to: { target: new THREE.Vector3(...v.target), dist: v.dist, phi: v.phi, theta: sph.theta + dTheta } }
   }
-  // grabbing the map stops a flight. A followed vehicle stays followed whatever the camera does: while following, a
-  // drag (the left button or one finger) turns the view round the vehicle instead of panning (orbitFollow, set each
-  // frame), and the follow chip's ✕ (or Escape) lets it go
-  controls.addEventListener('start', () => { if (fly?.then && !follow) hooks.onFollow?.(null); fly = null })
-  const PAN = { left: controls.mouseButtons.LEFT, one: controls.touches.ONE }
-  function orbitFollow(on) {
-    controls.mouseButtons.LEFT = on ? THREE.MOUSE.ROTATE : PAN.left
-    controls.touches.ONE = on ? THREE.TOUCH.ROTATE : PAN.one
-  }
+  // grabbing the map stops a flight. A followed vehicle stays followed whatever the camera does: the camera first glides
+  // onto it, then moves with it rigidly (folCam), so a drag still pans, turns or zooms the view as usual and the offset
+  // the player chose is kept as the vehicle drives on (to look ahead along its way). The follow chip's ✕ (or Escape)
+  // lets it go
+  const folCam = { o: null, last: null }
+  controls.addEventListener('start', () => {
+    if (fly?.then && !follow) hooks.onFollow?.(null); fly = null
+    // (grabbing the map mid-glide: the view stays where the player took it)
+    if (follow && folCam.o === follow && !folCam.last) folCam.last = follow.getWorldPosition(new THREE.Vector3())
+  })
   // ---------- following ----------
   // The vehicles that can be followed, and the order the follow chip's arrows go through their types (followCycle):
   // IFK's and Jokerit's dump trucks count as two types. followTo(o) flies in close and then follows o; the flight keeps
@@ -235,7 +236,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const CYCLE = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'sopbil', 'flyg', 'cruise', 'ville']
   const followKey = o => o.userData.kind === 'dumper' ? (o.userData.jokerit ? 'dumper-jok' : 'dumper-ifk') : o.userData.kind
   let autoFollow = opts.autoFollow !== false
-  function startFollow(o) { follow = o; fly = null; hooks.onFollow?.(o.userData.kind, o) }
+  function startFollow(o) { follow = o; fly = null; folCam.o = null; hooks.onFollow?.(o.userData.kind, o) }
   const _fp = new THREE.Vector3()
   function followTo(o, dist = 80) {
     if (!o?.parent || cine) return
@@ -666,6 +667,8 @@ export async function createWorld(container, hooks, opts = {}) {
   function frame(now) {
     const dt = Math.min(.1, (now - last) / 1000)
     last = now
+    // (the dev tools' fast-forward holds the world still between its steps: api.debugStep)
+    if (api.paused) { requestAnimationFrame(frame); return }
     t += dt
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
@@ -718,7 +721,6 @@ export async function createWorld(container, hooks, opts = {}) {
     hindharMan?.update(wt, night, reduce)
     if (felling != null && airForest) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     // camera: a scripted camera (cinematic) overrides flights and following
-    orbitFollow(!!(follow || fly?.then))
     if (cine) { fly = follow = null; setView(cine(dt)) } else if (fly) {
       fly.t += dt
       if (fly.then) fly.then.getWorldPosition(fly.to.target)
@@ -730,8 +732,17 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!follow.parent || follow.visible === false && follow.userData.kind !== 'tag') { follow = null; hooks.onFollow?.(null) }
       else {
         const p = new THREE.Vector3(); follow.getWorldPosition(p)
-        const d = p.sub(controls.target).multiplyScalar(Math.min(1, dt * 4))
-        controls.target.add(d); camera.position.add(d)
+        if (folCam.o !== follow) { folCam.o = follow; folCam.last = null }
+        // (gliding on until the view is on the vehicle; then the vehicle's own motion, so the player's pan stays; a jump
+        // (a train re-entering, say) glides again)
+        const moved = folCam.last && p.clone().sub(folCam.last)
+        if (moved && moved.lengthSq() > 25 * 25) folCam.last = null
+        if (folCam.last) { controls.target.add(moved); camera.position.add(moved); folCam.last.copy(p) }
+        else {
+          const d = p.clone().sub(controls.target).multiplyScalar(Math.min(1, dt * 4))
+          controls.target.add(d); camera.position.add(d)
+          if (p.distanceToSquared(controls.target) < 1) folCam.last = p
+        }
       }
     }
     // (the keyboard moves the camera: that lets go of a vehicle followed, or stops a flight, as a drag would)
@@ -878,6 +889,22 @@ export async function createWorld(container, hooks, opts = {}) {
     // debug mode's traffic log as a file's contents (meta: what to add to its meta; details: what the person saw)
     debugLog: (meta, details) => dm.log(meta, details),
     debugLogClear: () => dm.clear(),
+    // (for scripts, the dev tools' fast-forward: the main board's traffic on by secs of world time in steps of dt, as
+    // fast as it computes, not drawn, with the debug log kept as in play. The world stands still between calls while
+    // paused is set, so a script steps it alone: api.paused = true, then debugStep as often as it likes)
+    debugStep(secs, dt = 1 / 30) {
+      for (let u = 0; u < secs; u += dt) {
+        t += dt; wt += dt
+        vehicles.update(wt, dt, reduce, null, night)
+        dm.sample(t, dt)
+      }
+    },
+    // (for scripts: a queue of cars on a road, back from the junction with another, and how many have not yet passed it:
+    // vehicles.js debugQueue)
+    debugQueue: (id, toward, n) => vehicles.debugQueue(id, toward, n),
+    debugQueueLeft: ids => vehicles.debugQueueLeft(ids),
+    debugQueueState: ids => vehicles.debugQueueState(ids),
+    debugLights: () => vehicles.lightsList?.() ?? null,
     // (for scripts: the stress tests) every junction's numbers since the log started
     debugReport: () => dm.report(),
     // a picture of the map as it is on screen, with its labels, for the traffic log; a JPEG data URL

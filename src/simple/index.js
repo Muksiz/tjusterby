@@ -24,7 +24,7 @@ import { debugMode } from '../world/debugmode.js'
 import { KIND } from './paint.js'
 import { levelPlot, clearPlot, onPlot, plotPoly, PLOT } from './airport.js'
 import { ALPHA } from '../map/style.js'
-import { useGamePlaces, fieldsOf } from './game.js'
+import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
 import { buildSites } from '../world/sites.js'
 import { buildParticles } from '../world/particles.js'
 import { buildVehicles } from '../world/vehicles.js'
@@ -199,9 +199,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const railBank = railOn(L, N, railLine, water).bankAt
   progress('Bygger husen…', .74)
   await paint()
-  // (none on the railway's way: as on the board, it is kept clear from the start)
+  // (none on the railway's way: as on the board, it is kept clear from the start; nor on the ground a game place takes,
+  // game.js gameFootprints: Tolkis's pitches, Radio Gupi's hut and the rest stand where the map has houses)
+  const foot = gameFootprints(places.game, places.rooms)
   const houses = houseList(hlist)
-    .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2))
+    .filter(o => !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + Math.max(o.w, o.d) / 2) && L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2))
   const houseMesh = buildHouses(scene, houses, L.height)
   buildPlaces(scene, places, L.height)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
@@ -220,7 +222,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const siteList = [
     ...refPlan.clearances(SITES.refSign, refSignA),
     ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
-    ...Object.entries(places.game ?? {}).filter(([k, p]) => typeof p[0] === 'number' && places.rooms?.[k] > 0).map(([k, p]) => ({ x: p[0], z: p[1], w: places.rooms[k] * 1.42, d: places.rooms[k] * 1.42 }))]
+    ...gameFootprints(places.game, places.rooms, []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 }))]
   const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...houses, ...siteList])
   let hg = freeOf([])
   {
@@ -234,7 +236,7 @@ export async function createWorld(container, hooks, opts = {}) {
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
-  placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3 && hg.free(x, z, 4))
+  placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3 && hg.free(x, z, 4), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) })
   // the bus stop in Tjusterby (buses.js), its bays and shelters drawn by world/sites.js
   L.stops = {}
   { const st = placeStop(ways, new Map(L.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
@@ -381,7 +383,15 @@ export async function createWorld(container, hooks, opts = {}) {
     fly = { t: 0, dur, from: { target: controls.target.clone(), dist: sph.radius, phi: sph.phi, theta: sph.theta }, to: { target: new THREE.Vector3(...v.target), dist: v.dist, phi: v.phi, theta: sph.theta + dTheta } }
   }
   // grabbing the map stops a flight; a followed vehicle stays followed, and a drag turns the view round it instead
-  controls.addEventListener('start', () => { if (fly?.then && !follow) hooks.onFollow?.(null); fly = null })
+  // A followed vehicle stays followed whatever the camera does: the camera first glides onto it, then moves with it
+  // rigidly (folCam), so a drag still pans, turns or zooms the view and the offset the player chose is kept as the
+  // vehicle drives on (as on the old map, world/index.js)
+  const folCam = { o: null, last: null }
+  controls.addEventListener('start', () => {
+    if (fly?.then && !follow) hooks.onFollow?.(null); fly = null
+    // (grabbing the map mid-glide: the view stays where the player took it)
+    if (follow && folCam.o === follow && !folCam.last) folCam.last = follow.getWorldPosition(new THREE.Vector3())
+  })
   const PAN = { left: controls.mouseButtons.LEFT, one: controls.touches.ONE }
   function orbitFollow(on) {
     controls.mouseButtons.LEFT = on ? THREE.MOUSE.ROTATE : PAN.left
@@ -692,6 +702,8 @@ export async function createWorld(container, hooks, opts = {}) {
     requestAnimationFrame(frame)
     const dt = Math.min(.1, (now - last) / 1000)
     last = now
+    // (the dev tools' fast-forward holds the world still between its steps: api.debugStep)
+    if (api.paused) return
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
     tod = stepTod(tod, timeMode, dt, { cruise: !!cruiseNight, reduce }).tod
@@ -713,8 +725,17 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!follow.parent || follow.visible === false) { follow = null; hooks.onFollow?.(null) }
       else {
         follow.getWorldPosition(_fp)
-        const d = _fp.sub(controls.target).multiplyScalar(Math.min(1, dt * 4))
-        controls.target.add(d); camera.position.add(d)
+        if (folCam.o !== follow) { folCam.o = follow; folCam.last = null }
+        // (gliding on until the view is on the vehicle; then the vehicle's own motion, so the player's pan stays; a jump
+        // (a train re-entering, say) glides again)
+        const moved = folCam.last && _fp.clone().sub(folCam.last)
+        if (moved && moved.lengthSq() > 25 * 25) folCam.last = null
+        if (folCam.last) { controls.target.add(moved); camera.position.add(moved); folCam.last.copy(_fp) }
+        else {
+          const d = _fp.clone().sub(controls.target).multiplyScalar(Math.min(1, dt * 4))
+          controls.target.add(d); camera.position.add(d)
+          if (_fp.distanceToSquared(controls.target) < 1) folCam.last = _fp.clone()
+        }
       }
     }
     // (the keyboard moves the camera: that lets go of a vehicle or gull followed, or stops a flight, as a drag would)
@@ -802,7 +823,8 @@ export async function createWorld(container, hooks, opts = {}) {
       shakeOff.set((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)
       camera.position.add(shakeOff)
     }
-    renderer.render(scene, camera)
+    // (api.noRender: the dev tools' fast-forward, the world updating without being drawn)
+    if (!api.noRender) renderer.render(scene, camera)
     if (quake > .02) camera.position.sub(shakeOff)
     frames++
     if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now }
@@ -991,6 +1013,23 @@ export async function createWorld(container, hooks, opts = {}) {
     debugStats: (held = 10) => dm.stats(held),
     debugLog: (meta, details) => dm.log(meta, details),
     debugLogClear: () => dm.clear(),
+    // (for scripts, the dev tools' fast-forward: the main board's traffic on by secs of world time in steps of dt, as
+    // fast as it computes, not drawn, with the debug log kept as in play. The world stands still between calls while
+    // paused is set, so a script steps it alone: api.paused = true, then debugStep as often as it likes)
+    debugStep(secs, dt = 1 / 30) {
+      for (let u = 0; u < secs; u += dt) {
+        clock += dt
+        vehicles.update(clock, dt, reduce, gem.stage != null ? inGem : null, night)
+        dm.sample(clock, dt)
+      }
+    },
+    // (for scripts: a queue of cars on a road, back from the junction with another, and how many have not yet passed it:
+    // vehicles.js debugQueue)
+    debugQueue: (id, toward, n) => vehicles.debugQueue(id, toward, n),
+    debugQueueLeft: ids => vehicles.debugQueueLeft(ids),
+    debugQueueState: ids => vehicles.debugQueueState(ids),
+    debugClaims: (x, z) => vehicles.debugClaims(x, z),
+    debugLights: () => vehicles.lightsList?.() ?? null,
     debugReport: () => dm.report(),
     debugShot: (maxW = 1600) => dm.shot(maxW),
     showBoxes: on => vehicles.showBoxes(on),

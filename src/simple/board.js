@@ -1,6 +1,7 @@
 // A simplified board's files read and its land made ready, shared by the main map (index.js) and Lovisa (lovisa.js,
 // issue #148): what scripts/simplemap.js wrote into public/map/simple-<board>/, the ground picture coloured, what kind
 // of ground is where, the roads' surfaces and the railway's profile over them.
+import { heightBytes } from '../map/store.js'
 import { SIMPLE } from './frame.js'
 import { makeGrid, unpackHeights, wetness, fieldAt } from './ground.js'
 import { paintColours, KIND_ALPHA, KINDS } from './paint.js'
@@ -27,8 +28,9 @@ export async function loadBoard(id, onFile) {
     track(fetch(base + meta.roads).then(r => r.json())),
     track(fetch(base + meta.houses).then(r => r.json())),
     track(fetch(base + meta.places).then(r => r.json())),
-    track(fetch(base + meta.height.file).then(r => r.arrayBuffer()).then(b => meta.height.deflated ? inflate(b) : b)),
-    track(fetch(base + meta.water.file).then(r => r.arrayBuffer()).then(b => meta.water.deflated ? inflate(b) : b)),
+    // (heightBytes: a .bin as it is, or as base64 in a .json where a host serves no .bin files, the preview)
+    track(heightBytes(f => fetch(base + f), meta.height.file).then(b => meta.height.deflated ? inflate(b) : b)),
+    track(heightBytes(f => fetch(base + f), meta.water.file).then(b => meta.water.deflated ? inflate(b) : b)),
     track(loadImage(base + meta.ground.file)),
   ])
   // (kept in hundredths of a unit: the grid is big)

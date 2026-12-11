@@ -93,7 +93,9 @@ export function planner(G, { ok = r => r.kind !== 'e18' } = {}) {
     for (let i = 0; i < legs.length; i++) if (legs[i].ring) legs[i].from = legs[i - 1]?.id ?? null
     return legs.filter(l => l.ring || Math.abs(l.s1 - l.s0) > .01)
   }
-  return { snap, way, roads: joined }
+  // the junctions along a street: how far along it each is, and the roundabout's outer radius there (0 for a plain one)
+  const junctions = id => (at.get(id) ?? []).map(j => ({ s: j.s, r: G.nodes[j.k].ring?.ro ?? 0 }))
+  return { snap, way, roads: joined, junctions }
 }
 
 // a spur off a street at a right angle from its edge (the old board's tips: world/land.js spurOn): from the street point
@@ -111,7 +113,10 @@ export function dirOn(r, s) {
 // A spur off the street nearest (x, z) to dry, open ground: towards `to` if that side is clear (clear(x, z): no water,
 // road or house there), else the other side, else further along the street; room: the clear radius round its end.
 // Returns [a, b] or null.
-export function spurNear(P, x, z, { to = null, len = 16, w = 5, clear, reach = 160, room = 12 }) {
+// Never within gap of a junction along the street (a roundabout's ring further): a truck turning in, or queueing for the
+// one tipping, would stand in it.
+export const JUNCTION_GAP = 45
+export function spurNear(P, x, z, { to = null, len = 16, w = 5, clear, reach = 160, room = 12, gap = JUNCTION_GAP }) {
   const near = P.snap(x, z)
   if (!near) return null
   const r = P.roads.find(q => q.id === near.id)
@@ -123,10 +128,13 @@ export function spurNear(P, x, z, { to = null, len = 16, w = 5, clear, reach = 1
     return true
   }
   for (let d = 0; d <= reach; d += 4) for (const s of d ? [near.s + d, near.s - d] : [near.s]) {
-    if (s < 12 || s > r.len - 12) continue
+    if (s < 12 || s > r.len - 12 || nearJunction(P, r.id, s, gap)) continue
     const q = pointOn(r, s), t = dirOn(r, s)
     const pref = to ? (Math.sign((to[0] - q[0]) * -t[1] + (to[1] - q[1]) * t[0]) || 1) : 1
     for (const side of [pref, -pref]) { const sp = spurFrom(q, t, w, side, len); if (free(sp)) return sp }
   }
   return null
 }
+
+// whether s along street id is within gap of a junction on it (a roundabout's: of its ring)
+export const nearJunction = (P, id, s, gap) => !!P.junctions?.(id).some(j => Math.abs(j.s - s) < gap + j.r)

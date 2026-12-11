@@ -130,12 +130,14 @@ export const schaktAt = (lx, lz) => {
 // road to HAUL_SHORT short of the site, for each project with one. A dirt road is laid along each once its project is
 // bought (infra.haulRoads); the forest keeps clear of them from the start (L.haulD)
 export const HAUL_SHORT = 14
-// (Östbanan, Tjusterby C and the double track: off the old Helsinki road up to the railway works by Tjusterby C)
-const AIR_OFF = [176, 87], DC_OFF = [368, 139], RAIL_OFF = [300, 282], RAIL_AT = [282, 246]
+// (Östbanan: off the old Helsinki road up to the railway works where Tjusterby C will stand; Tjusterby C: to the
+// station's east end, beside the building (STATION_AT: not on it, where the trucks turned round in the waiting room);
+// the double track, bought once the station stands: further east along the line, past the platforms' end)
+const AIR_OFF = [176, 87], DC_OFF = [368, 139], RAIL_OFF = [300, 282], RAIL_AT = [282, 246], STATION_AT = [303, 251], DUBBEL_AT = [340, 250]
 export const HAULS = {
   p_air1: [AIR_OFF, [AIR.x, AIR.y]], p_air2: [AIR_OFF, [AIR.x, AIR.y]], p_air3: [AIR_OFF, [AIR.x, AIR.y - 58]], p_air4: [AIR_OFF, [AIR.x + 58, AIR.y - 64]],
   p_kylning: [DC_OFF, DC_SPOTS[0]],
-  p_ostbanan: [RAIL_OFF, RAIL_AT], p_station: [RAIL_OFF, RAIL_AT], p_dubbel: [RAIL_OFF, RAIL_AT],
+  p_ostbanan: [RAIL_OFF, RAIL_AT], p_station: [RAIL_OFF, STATION_AT], p_dubbel: [RAIL_OFF, DUBBEL_AT],
 }
 // how many dump trucks a building site has room for at once, where not two (one being loaded, one waiting its turn on
 // the track: infra.js jobWay); the rest drive their usual trips meanwhile

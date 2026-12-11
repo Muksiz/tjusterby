@@ -13,10 +13,15 @@ import { buildRoad, nearestOn, TYPES, dist, unit } from '../world/roadgraph.js'
 export const SPURS = [
   { name: 'Kungsportens parkering', lots: [KUNGS_LOT, KUNGS_MEET], at: (x, z) => KUNGS_LOT.at(x, z), end: [17.04, 8], out: [27.67, 3.08], type: 'vag' },
   { name: 'Snigels infart', lots: [SNIGEL_PUMPS, SNIGEL_MEET], at: (x, z) => SNIGEL_PUMPS.at(x, z), end: [9.29, 2.24], out: [15.14, .78], type: 'vag', site: 'snigel', face: 'snigelFace', rect: [SNIGEL_TANK.lot[0], SNIGEL_TANK.lot[1], SNIGEL_TANK.lot[2], SNIGEL_TANK.lot[3]] },
+  // (Biltema: no lot for the road cars, only its own road in, the dump trucks' coffee stop. Its car park, sites.js
+  // biltema, runs over the end of the road, from -15 to 18 across and -12 to 20 deep, the shed at the back)
+  { name: 'Biltemas infart', lots: [], at: (x, z) => along(SITES.biltema, SITES.biltemaA, x, z), end: [-1, 18], out: [-1, 30], type: 'vag', site: 'biltema', face: 'biltemaA', rect: [-15, 18.2, -12, 20] },
   { name: 'Hax gård', lots: [HAX_GARAGE], at: (x, z) => HAX_GARAGE.at(x, z), end: [12.03, 0], out: [32.43, 0], type: 'grus', site: 'haxGarage', face: 'haxGarageA', rect: [-13, 13, -9.5, 9.5] },
 ]
 // how far out a road may run to meet a street, and how long it runs straight out of its lot before it bends
 const REACH = 140, STRAIGHT = 12
+// how far a fitted site's road keeps from the streets' ends (junctions, roundabouts: their ring runs out to about 10)
+export const JUNCTION_CLEAR = 18
 
 // the nearest point on a street (not the motorway nor a ramp) to p: { seg, at, d }
 function streetNear(N, p, skip = new Set()) {
@@ -92,10 +97,12 @@ export function parksOn(roads, laid) {
 // A pose for a site that fits its lot on this map: { x, z, a } (a as rotation.y) near (x0, z0), the nearest of those
 // where the lot (rect, in its frame, 'clear' units round it) lies on no street, water nor slope (ok(x, z): land; ground:
 // the height; no more than 'slope' up or down over it), and its road, straight out from its end the way out points, meets
-// a street (not the motorway) between reach[0] and reach[1] out, not at a slant nor near a junction. roads: [[x, z, half width, kind], …]
+// a street (not the motorway) between reach[0] and reach[1] out, not at a slant nor within gap of a street's end (a junction, a roundabout) on the way. roads: [[x, z, half width, kind], …]
 // (pointsOf). Keeps a's turn as it is where that fits; null when nothing near does.
-export function fitSite({ x0, z0, a0, rect, end, out }, roads, { ok = () => true, ground = () => 0, clear = 3, slope = 4, reach = [8, 50], search = 90, step = 5 } = {}) {
+export function fitSite({ x0, z0, a0, rect, end, out }, roads, { ok = () => true, ground = () => 0, clear = 3, slope = 4, reach = [8, 50], search = 90, step = 5, gap = JUNCTION_CLEAR } = {}) {
   const C = 16, grid = new Map(), key = (i, j) => i * 65536 + j
+  // (the streets' ends: junctions and roundabouts, whose rings are not among the points yet, and dead ends)
+  const ends = roads.filter(p => p[5] === 0), nearEnd = (x, z) => ends.some(p => Math.hypot(p[0] - x, p[1] - z) < gap)
   roads.forEach((p, k) => { const kk = key(Math.floor(p[0] / C), Math.floor(p[1] / C)); if (!grid.has(kk)) grid.set(kk, []); grid.get(kk).push(k) })
   // the road point nearest (x, z) within r (past its half width): its index, or -1
   const roadAt = (x, z, r) => {
@@ -119,9 +126,11 @@ export function fitSite({ x0, z0, a0, rect, end, out }, roads, { ok = () => true
     const E = along([x, z], a, ...end), O = along([x, z], a, ...out), l = Math.hypot(O[0] - E[0], O[1] - E[1]), d = [(O[0] - E[0]) / l, (O[1] - E[1]) / l]
     for (let t = 1; t <= reach[1]; t += 1) {
       const px = E[0] + d[0] * t, pz = E[1] + d[1] * t, k = roadAt(px, pz, 0)
+      // (never through nor past a junction: a roundabout's ring is not in the points, so its middle looks clear)
+      if (nearEnd(px, pz)) return false
       if (k < 0) { if (!ok(px, pz)) return false; continue }
       // (a street, not the motorway nor a ramp, met well clear of its junctions: roadgraph keeps them MIN_SEG apart)
-      if (t < reach[0] || roads[k][3] !== 'road' || roads[k][5] < 12) return false
+      if (t < reach[0] || roads[k][3] !== 'road' || roads[k][5] < gap) return false
       // (the street's way there: from its neighbouring points)
       const q = roads[k], n = roads[k + 1]?.[4] === q[4] ? roads[k + 1] : roads[k - 1], tx = n[0] - q[0], tz = n[1] - q[1], tl = Math.hypot(tx, tz) || 1
       return Math.abs(d[0] * tz - d[1] * tx) / tl > .6
