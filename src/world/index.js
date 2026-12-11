@@ -489,7 +489,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
   // (developer mode: B shows or hides the collision boxes, but not while typing in a field)
-  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, R or Space up, F down;
+  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, Space up, Shift down, R fast;
   // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
   const keys = createKeys()
   // (Space and the arrows would scroll the page, and Space press a button just clicked: the camera has them instead)

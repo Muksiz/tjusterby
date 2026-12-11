@@ -3,8 +3,8 @@
 // The keys are read by where they sit on the keyboard (KeyboardEvent.code, named after a US QWERTY board), not by the
 // letter they type, so the keys in the WASD places move the camera on any layout: Dvorak's "," "a" "o" "e", AZERTY's
 // "z" "q" "s" "d", Swedish QWERTY's own letters. The arrows do the same; Q and E (also by place) turn the camera round
-// the point it looks at; R or Space raise it and F lowers it (along its line of sight, keeping its angle: as the wheel
-// zooms); Shift goes faster.
+// the point it looks at; Space raises it and Shift lowers it (along its line of sight, keeping its angle: as the wheel
+// zooms); R (by place) goes faster.
 //
 // createKeys(): which of those keys are held (keys.down(e), keys.up(e), keys.clear(); down and up say whether the key
 // was one of them, to keep the page from scrolling). keyMove(held, { theta, dist, dt, fast }): how far to move the
@@ -15,9 +15,10 @@ export const KEY_ACTIONS = {
   KeyA: 'left', ArrowLeft: 'left',
   KeyD: 'right', ArrowRight: 'right',
   KeyQ: 'turnL', KeyE: 'turnR',
-  KeyR: 'up', Space: 'up', KeyF: 'down',
+  Space: 'up', ShiftLeft: 'down', ShiftRight: 'down',
+  KeyR: 'fast',
 }
-// speed: SPEED camera-distances a second (so it feels the same zoomed in or out), FAST times that with Shift; TURN
+// speed: SPEED camera-distances a second (so it feels the same zoomed in or out), FAST times that with R; TURN
 // radians a second; CLIMB: the distance grows by e^CLIMB a second rising (so it feels the same high or low)
 export const SPEED = .9, FAST = 2.5, TURN = 1.4, CLIMB = 1.1
 
@@ -42,18 +43,19 @@ export function createKeys() {
     held,
     get fast() { return fast },
     down(e, typing = false) {
-      fast = !!e.shiftKey
       if (!forCamera(e, typing)) return false
-      held.add(KEY_ACTIONS[e.code])
+      const a = KEY_ACTIONS[e.code]
+      if (a === 'fast') fast = true
+      else held.add(a)
       return true
     },
     // (a key let go is let go even with a modifier now held or a field now focused, or it would stick)
     up(e) {
-      fast = !!e.shiftKey
       const a = KEY_ACTIONS[e.code]
       if (!a) return false
+      if (a === 'fast') fast = false
       // (another key for the same action still held: e.g. W let go while ArrowUp is down. Rare: let go of both.)
-      held.delete(a)
+      else held.delete(a)
       return true
     },
     // the window lost focus: nothing is held any more (no keyup comes for keys let go elsewhere)

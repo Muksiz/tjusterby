@@ -18,20 +18,23 @@ describe('the keys', () => {
     expect(d.down(ev('Comma', 'w'))).toBe(false)
     expect(d.active).toBe(false)
   })
-  test('the arrows do the same, Q and E (by place) turn, R and F (by place: Dvorak\'s p and u) rise and sink', () => {
+  test('the arrows do the same, Q and E (by place) turn, Space rises and Shift sinks', () => {
     const k = createKeys()
     for (const c of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE']) k.down(ev(c))
     expect([...k.held].sort()).toEqual(['back', 'fwd', 'left', 'right', 'turnL', 'turnR'])
     const d = createKeys()
-    d.down(ev('KeyR', 'p')); d.down(ev('KeyF', 'u'))
+    d.down(ev('Space', ' ')); d.down(ev('ShiftLeft', 'Shift', { shiftKey: true }))
+    expect([...d.held].sort()).toEqual(['down', 'up'])
+    d.up(ev('ShiftLeft', 'Shift'))
+    d.down(ev('ShiftRight', 'Shift', { shiftKey: true }))
     expect([...d.held].sort()).toEqual(['down', 'up'])
   })
-  test('Space rises too; C and Ctrl do nothing', () => {
+  test('F, C and Ctrl do nothing', () => {
     const k = createKeys()
-    k.down(ev('Space', ' '))
-    expect([...k.held]).toEqual(['up'])
+    expect(k.down(ev('KeyF', 'f'))).toBe(false)
     expect(k.down(ev('KeyC', 'c'))).toBe(false)
     expect(k.down(ev('ControlLeft', 'Control', { ctrlKey: true }))).toBe(false)
+    expect(k.active).toBe(false)
   })
   test('typing: a field takes every key; a button reached with Tab takes Space, one just clicked does not', () => {
     const el = (tagName, role = null, extra = {}) => ({ tagName, getAttribute: a => a === 'role' ? role : null, ...extra })
@@ -44,15 +47,19 @@ describe('the keys', () => {
     expect(keyTyping(ev('Space'), null)).toBe(false)
     expect(keyTyping(ev('Space'), el('CANVAS'), true)).toBe(false)
   })
-  test('let go, the key stops; Shift is fast; the window losing focus lets go of everything', () => {
+  test('let go, the key stops; R (by place: Dvorak\'s p) is fast; the window losing focus lets go of everything', () => {
     const k = createKeys()
-    k.down(ev('KeyW', 'w', { shiftKey: true }))
+    k.down(ev('KeyR', 'p'))
+    expect(k.fast).toBe(true); expect(k.active).toBe(false)
+    k.down(ev('KeyW', 'w'))
     expect(k.fast).toBe(true); expect(k.active).toBe(true)
+    k.up(ev('KeyR', 'p'))
+    expect(k.fast).toBe(false); expect(k.active).toBe(true)
     k.up(ev('KeyW', 'w'))
-    expect(k.active).toBe(false); expect(k.fast).toBe(false)
-    k.down(ev('KeyD')); k.down(ev('KeyQ'))
-    k.clear()
     expect(k.active).toBe(false)
+    k.down(ev('KeyD')); k.down(ev('KeyQ')); k.down(ev('KeyR'))
+    k.clear()
+    expect(k.active).toBe(false); expect(k.fast).toBe(false)
   })
   test('not while typing in a field, nor with Ctrl, Cmd or Alt held (shortcuts); but a key let go is let go anyway', () => {
     const k = createKeys()
@@ -63,6 +70,7 @@ describe('the keys', () => {
     // (Ctrl pressed before letting go of A: A must not stick)
     k.up(ev('KeyA', 'a', { ctrlKey: true }))
     expect(k.active).toBe(false)
+    expect(forCamera(ev('KeyF'))).toBe(false)
     expect(forCamera(ev('KeyC'))).toBe(false)
   })
 })
@@ -80,7 +88,7 @@ describe('the movement', () => {
     const e = keyMove(held('fwd', 'right'), { ...o, theta: -Math.PI / 2 })
     close(e.dx, v / Math.SQRT2); close(e.dz, v / Math.SQRT2)
   })
-  test('diagonals no faster than straight; opposite keys cancel; faster zoomed out and with Shift', () => {
+  test('diagonals no faster than straight; opposite keys cancel; faster zoomed out and with R', () => {
     const o = { theta: .7, dist: 80, dt: .05 }
     const len = m => Math.hypot(m.dx, m.dz)
     close(len(keyMove(held('fwd', 'left'), o)), len(keyMove(held('fwd'), o)))
@@ -117,8 +125,8 @@ describe('a frame of it on the camera', () => {
     for (let i = 0; i < 50; i++) keyStep(k, camera, target, .1, b)
     close(target.z, -5); close(camera.z - target.z, 70)
   })
-  test('R rises and F sinks along the line of sight: the angle and the point looked at stay', () => {
-    for (const [code, sign] of [['KeyR', 1], ['KeyF', -1]]) {
+  test('Space rises and Shift sinks along the line of sight: the angle and the point looked at stay', () => {
+    for (const [code, sign] of [['Space', 1], ['ShiftLeft', -1]]) {
       const k = createKeys(), { camera, target } = cam()
       k.down(ev(code))
       expect(keyStep(k, camera, target, .5)).toBe(true)
@@ -127,12 +135,12 @@ describe('a frame of it on the camera', () => {
       // (opposite keys cancel; nothing turns)
       close(camera.x, 10)
     }
-    const k = createKeys(); k.down(ev('KeyR')); k.down(ev('KeyF'))
+    const k = createKeys(); k.down(ev('Space')); k.down(ev('ShiftLeft'))
     expect(keyMove(k.held, { theta: 0, dist: 100, dt: .1 }).zoom).toBe(1)
   })
   test('rising and sinking stop at the zoom limits', () => {
     const range = { min: 40, max: 120 }
-    for (const [code, to] of [['KeyR', 120], ['KeyF', 40]]) {
+    for (const [code, to] of [['Space', 120], ['ShiftLeft', 40]]) {
       const k = createKeys(), { camera, target } = cam()
       k.down(ev(code))
       for (let i = 0; i < 60; i++) keyStep(k, camera, target, .1, null, range)
