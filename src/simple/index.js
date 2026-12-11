@@ -234,7 +234,7 @@ export async function createWorld(container, hooks, opts = {}) {
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
-  placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3 && hg.free(x, z, 4))
+  placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3 && hg.free(x, z, 4), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) })
   // the bus stop in Tjusterby (buses.js), its bays and shelters drawn by world/sites.js
   L.stops = {}
   { const st = placeStop(ways, new Map(L.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }

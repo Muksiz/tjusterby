@@ -49,6 +49,25 @@ export function stepSignal(sig, dt, busy, want) {
   return sig
 }
 
+// The streets in a light's through phase (phase 0): the through street, and where it ends at the junction, the street
+// that carries straight on from it (on the simplified map a road can change its name at a light: Helsingforsvägen
+// going on as Nya Borgåvägen; run apart, the traffic going straight on would wait with the side road's). arms: the ways
+// out of the junction, { id, a: their direction in radians }; straight: how far off straight on (radians) still counts
+export const STRAIGHT = 45 * Math.PI / 180
+export function mainStreets(arms, thru, straight = STRAIGHT) {
+  const main = new Set([thru]), own = arms.filter(a => a.id === thru)
+  if (own.length !== 1) return main
+  let best = null, bd = straight
+  for (const a of arms) {
+    if (a.id === thru) continue
+    // (how far from opposite it points)
+    const off = Math.abs(Math.PI - Math.abs(((a.a - own[0].a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI))
+    if (off < bd) { bd = off; best = a.id }
+  }
+  if (best != null) main.add(best)
+  return main
+}
+
 // how much traffic comes up to a way in, counted from the vehicles vs ({ x, z, hx, hz, w }: w how much one counts, a
 // bus or truck more than a car). The way in is a list of pieces back along its road from the stop line (each { x, z,
 // tx, tz, len }: its end nearer the junction, the direction traffic comes in, and its length back from there): a vehicle

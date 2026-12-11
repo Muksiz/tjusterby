@@ -228,9 +228,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // (at lights run as one with others close by, not a truck or bus held there itself, waiting for room past it, nor a
     // car stopped a while behind another: what holds it waits at the next light, on the same clock, so holding the
     // all-red for it would hold everyone, it too. At a light on its own the all-red waits for it as for anyone)
+    // Nor, at any light, a car standing still for a red light (it stops short of its way into the junction, so it is not
+    // crossing it): where another junction is close by its stop line can lie in the box, and the all-red held for it would wait for it while it waits for its green (Alexandersgatan's light, with
+    // Fredsgatan's junction a few units off)
     const grouped = light.group.length > 1
     for (const m of movers) if (!(grouped && m.ref?.why)) for (const k of [-.9, 0, .9]) if (inBox(light, m.x + m.hx * m.half * k, m.z + m.hz * m.half * k)) return true
-    for (const c of cars) if (c.P && shown(c) && !(c.wait > 0) && !(c.ghost > 0) && !(grouped && c.held > 1 && (c.why === 'car' || c.why === 'mover')) && (inBox(light, c.x, c.z) || inBox(light, c.x - c.hx * CAR_L / 2, c.z - c.hz * CAR_L / 2))) return true
+    for (const c of cars) if (c.P && shown(c) && !(c.wait > 0) && !(c.ghost > 0) && !(grouped && c.held > 1 && (c.why === 'car' || c.why === 'mover')) && !(c.why === 'light' && c.v < .5) && (inBox(light, c.x, c.z) || inBox(light, c.x - c.hx * CAR_L / 2, c.z - c.hz * CAR_L / 2))) return true
     return false
   }
   // (a truck or bus half long, going dir past the light X on its path's lights Xs: how far back of the car's stop line
@@ -1582,7 +1585,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     if (to < 0) { take(c, J); return 1e9 }
     // traffic lights: stop at red (and at amber if it can), by the way it comes in (the road it is on short of it)
     const lt = lights.at(J.node)
-    if (lt && lights.stop(lt, c.P.rid[c.P.index(Math.max(0, J.sIn - 2))] === lt.thru ? 0 : 1, to - c.v * c.v / (2 * DEC) + 7, c)) { c.lit = true; c.jw = 0; return to - 1.5 }
+    if (lt && lights.stop(lt, lt.phaseOf(c.P.rid[c.P.index(Math.max(0, J.sIn - 2))]), to - c.v * c.v / (2 * DEC) + 7, c)) { c.lit = true; c.jw = 0; return to - 1.5 }
     // right of way (see junctionYield), at a junction that is not a roundabout, while it can still stop short of it:
     // a bus, a big vehicle that goes, or is in it, or is on the main road when this car is on a side road; then the
     // cars on the main road (from a side road), the ones coming the other way going straight on (turning across their
@@ -2358,7 +2361,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // (the traffic lights, for probing their clocks from a script: lights.js)
     debugLights: () => lights,
     lightsAt: node => !!lights.at(node),
-    lightsList: () => lights.list.map(l => ({ x: Math.round(l.x), z: Math.round(l.z), thru: l.thru, side: [...new Set(l.node.m.map(m => m.id))].filter(id => id !== l.thru), s0: lights.state(l, 0), s1: lights.state(l, 1), skip: l.skip, held: +l.sig.held.toFixed(1), want: l.group[0].want ? l.group[0].want.map(v => +v.toFixed(1)) : null })),
+    lightsList: () => lights.list.map(l => ({ x: Math.round(l.x), z: Math.round(l.z), thru: l.thru, main: [...l.main], side: [...new Set(l.node.m.map(m => m.id))].filter(id => !l.main.has(id)), s0: lights.state(l, 0), s1: lights.state(l, 1), skip: l.skip, held: +l.sig.held.toFixed(1), want: l.group[0].want ? l.group[0].want.map(v => +v.toFixed(1)) : null })),
     // a lit junction's lights now (debug mode): its through road, and the state of each phase ('g', 'y', 'r'), and how
     // long its all-red has been held for a busy box
     lightState(node) { const l = lights.at(node); return l ? { thru: l.thru, main: lights.state(l, 0), other: lights.state(l, 1), held: l.sig.held, want: l.group[0].want ?? null } : null },

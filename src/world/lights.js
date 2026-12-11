@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { part, merge, box, mesh } from './kit.js'
 import { clamp } from './geo.js'
 import { BOX } from './traffic.js'
-import { CYCLE, phaseState, newSignal, stepSignal, approachLoad, skipSide, skippedState, RIVAL_R, markGreen, greenStep, toldStop } from './signal.js'
+import { CYCLE, phaseState, newSignal, stepSignal, approachLoad, skipSide, skippedState, RIVAL_R, markGreen, greenStep, toldStop, mainStreets } from './signal.js'
 
 // the stop line: where the cars stop (traffic.js BOX: where a route comes into the junction; a waiting car's front is
 // .8 short of it), each light's stop; the posts stand POST_AHEAD further in, a little ahead of a waiting car's front, so
@@ -38,7 +38,10 @@ export function buildLights(L, root) {
     const node = G.nodes.find(n => !n.ring && n.m.some(m => m.id === thru) && n.m.some(m => m.id === other))
     if (!node) continue
     const stop = node.m.some(m => G.roads[m.id]?.kind === 'e18') ? BOX.e18 : BOX.road
-    const light = { node, x: node.p[0], z: node.p[1], thru, stop, sig: newSignal((k++ * 7.3) % CYCLE), mats: [mats(), mats()], ways: [[], []], asked: [0, 0], own: [0, 0], skip: false, g0: false }
+    // (the streets on the through phase: the through street, and the one straight on from it where it ends here)
+    const arms = node.m.flatMap(m => (m.end === null ? [1, -1] : m.end === 0 ? [-1] : [1]).map(dir => { const q = atS(G.roads[m.id], m.s - dir * 12); return { id: m.id, a: Math.atan2(q.z - node.p[1], q.x - node.p[0]) } }))
+    const main = mainStreets(arms, thru)
+    const light = { node, x: node.p[0], z: node.p[1], thru, main, phaseOf: id => main.has(id) ? 0 : 1, stop, sig: newSignal((k++ * 7.3) % CYCLE), mats: [mats(), mats()], ways: [[], []], asked: [0, 0], own: [0, 0], skip: false, g0: false }
     list.push(light)
     // every way in: along each member road towards the node (both ways along a road that runs through it)
     for (const m of node.m) {
@@ -54,7 +57,7 @@ export function buildLights(L, root) {
         housing.push({ g, geo: merge([
           part(box(.25, 4.2, .25), 0x6f7478), part(box(.4, 1.6, .7), 0x1f2224, { y: 3.6 }), part(box(.06, 1.8, .9), 0x111314, { x: -.22, y: 3.5 }),
         ]) })
-        const ph = m.id === thru ? 0 : 1
+        const ph = light.phaseOf(m.id)
         // the way in, back along the road from the stop line, for counting the queue on it
         const way = []
         for (let b = 0; b < WAY_BACK && (dir > 0 ? m.s - stop - b > 0 : m.s + stop + b < R.len); b += WAY_STEP) {
@@ -111,7 +114,7 @@ export function buildLights(L, root) {
           let best = i
           while (i < P.n && Math.hypot(P.x[i] - light.x, P.z[i] - light.z) <= 4) { if (Math.hypot(P.x[i] - light.x, P.z[i] - light.z) < Math.hypot(P.x[best] - light.x, P.z[best] - light.z)) best = i; i++ }
           const s = P.s[best], ids = P.ids ?? P.rid
-          out.push({ light, s, phase: dir => ids?.[P.index(clamp(s - dir * 14, 0, P.len))] === light.thru ? 0 : 1 })
+          out.push({ light, s, phase: dir => light.phaseOf(ids?.[P.index(clamp(s - dir * 14, 0, P.len))]) })
         }
       }
       return (P.lightsOn = out)

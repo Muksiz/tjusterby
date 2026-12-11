@@ -8,7 +8,7 @@ import {
   tipEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
 } from '../world/land.js'
 import { AIR } from '../data.js'
-import { planner, spurNear, pointOn } from './ways.js'
+import { planner, spurNear, pointOn, nearJunction } from './ways.js'
 
 // Kullo åkeri's depot and Box Schakt's yard turned so their gates (each on its +z side) face the street nearest them,
 // as on the board, where a road runs past each gate. P: the planner (ways.js)
@@ -43,23 +43,115 @@ export function gateTracks(P) {
 // The tips and the haul tracks on this map, laid over land.js TIPS and HAULS (before the forest is planted, so it keeps
 // off them, and before the dirt roads are drawn). P: the planner; clear(x, z): open ground. Each tip near where the old
 // board has it (oldAt), off the street nearest it, on the side towards its old far end if that is clear.
-export function placeDirt(P, clear) {
+// rail: { line: Östbanan's line here, railD(x, z), station: Tjusterby C's site, onPlot(x, z): on the airport's plot or by
+// its edge (open: its houses go, and the trees there are its own) }, for the railway's building sites:
+// on the old board they lie where its maker drew them, which on this map is on the line's embankment itself (a dig on
+// the tracks by the platforms' end, its haul track along the line); here each is a dig of its own beside the line
+// (RAIL_DIGS), its track in from a street that doesn't cross it. Every haul track starts at the nearest street point
+// with open ground all the way to its site (haulTrack): not over a house, the water, the railway or another street.
+export function placeDirt(P, clear, rail = null) {
   for (const [k, [, at, to, len]] of Object.entries(TIP_SPEC)) {
     const a = oldAt(...at), sp = spurNear(P, a[0], a[1], { to: oldAt(...to), len, clear })
     if (sp) TIPS[k] = sp
   }
-  // the haul tracks: from the street nearest the site, straight to it
+  const railD = rail?.railD ?? (() => 99)
+  // (the ground a haul track crosses: open, and off the railway's embankment)
+  const open = (x, z) => clear(x, z) && railD(x, z) > RAIL_CLEAR
   const RAIL = oldAt(282, 246)
   const site = { p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64], p_kylning: DC_SPOTS[0].slice(0, 2), p_ostbanan: RAIL, p_station: RAIL, p_dubbel: RAIL }
-  const air = P.snap(AIR.x, AIR.y)
-  for (const [id, to] of Object.entries(site)) {
-    // (the airport's stages share one track off the road)
-    const q = id.startsWith('p_air') ? air : P.snap(...to)
-    if (!q) continue
-    // (a site close by the road: the track still runs a little way in, so the trucks leave the road to be loaded)
-    const d = Math.hypot(to[0] - q.p[0], to[1] - q.p[1]), k = Math.max(d, HAUL_SHORT + 10) / (d || 1)
-    HAULS[id] = [q.p, [q.p[0] + (to[0] - q.p[0]) * k, q.p[1] + (to[1] - q.p[1]) * k]]
+  // the railway's digs: beside the line, clear of it, each its own (the dig's patch round its pad, HAUL_SHORT short of
+  // the track's end)
+  const pads = {}
+  if (rail?.line?.length > 1 && rail.station) {
+    for (const [id, along] of Object.entries(RAIL_DIGS)) {
+      const want = besideLine(rail.line, rail.station, along, RAIL_OFF)
+      const taken = Object.values(pads)
+      const pad = want && fitPad(want, (x, z) => open(x, z) && taken.every(t => Math.hypot(t[0] - x, t[1] - z) > PAD * 2.4) && railD(x, z) > PAD + RAIL_CLEAR)
+      if (pad) pads[id] = pad
+    }
   }
+  // (the airport's stages share one track off the road: the plot itself is open, its houses gone)
+  const airOpen = (x, z) => rail?.onPlot?.(x, z) || open(x, z)
+  const air = haulTrack(P, [AIR.x, AIR.y], airOpen)
+  for (const [id, to] of Object.entries(site)) {
+    let q, end
+    // (from the street to the pad, and on HAUL_SHORT past it, where land.js haulEnd puts the pad back; with no open way
+    // to it, as the old board has it)
+    const t = pads[id] && haulTrack(P, pads[id], open, { pad: PAD })
+    if (t) {
+      q = t[0]
+      const d = Math.hypot(pads[id][0] - q[0], pads[id][1] - q[1]) || 1
+      end = [pads[id][0] + (pads[id][0] - q[0]) / d * HAUL_SHORT, pads[id][1] + (pads[id][1] - q[1]) / d * HAUL_SHORT]
+    } else {
+      q = id.startsWith('p_air') ? air?.[0] : haulTrack(P, to, airOpen, { pad: SITE_PAD })?.[0]
+      q ??= P.snap(...to)?.p
+      if (!q) continue
+      // (a site close by the road: the track still runs a little way in, so the trucks leave the road to be loaded)
+      const d = Math.hypot(to[0] - q[0], to[1] - q[1]), k = Math.max(d, HAUL_SHORT + 10) / (d || 1)
+      end = [q[0] + (to[0] - q[0]) * k, q[1] + (to[1] - q[1]) * k]
+    }
+    HAULS[id] = [q, end]
+  }
+}
+
+// the railway's building sites, by how far along the line from Tjusterby C each dig is (east, the way the old board's
+// double track went, is +): Östbanan's works west of where the station comes, the station's beside the building past
+// the platforms' end (sites.js station: 28 either side of its middle), the double track's further east
+export const RAIL_DIGS = { p_ostbanan: -75, p_station: 42, p_dubbel: 115 }
+// how far from the line's middle a dig is wanted, the open ground a haul track keeps off it (the embankment), and the
+// radius of a dig's patch (infra.js dirtWorks draws it 11 round, a little ragged)
+export const RAIL_OFF = 26, RAIL_CLEAR = 10, PAD = 12
+// (a site the import fitted a room round, a data centre: the last of its track, inside that room, is the site's own)
+const SITE_PAD = 26
+
+// the point `along` units along a line (a list of [x, z]) from its point nearest `from`, `off` out to the side `from`
+// is on (east: along the way the line's x grows). Null past the line's ends
+export function besideLine(line, from, along, off) {
+  const s = [0]
+  for (let i = 1; i < line.length; i++) s.push(s[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
+  let bi = 0, bd = Infinity
+  line.forEach((p, i) => { const d = Math.hypot(p[0] - from[0], p[1] - from[1]); if (d < bd) { bd = d; bi = i } })
+  const east = line.at(-1)[0] >= line[0][0] ? 1 : -1, want = s[bi] + along * east
+  if (want < 0 || want > s.at(-1)) return null
+  let i = 1
+  while (i < line.length - 1 && s[i] < want) i++
+  const a = line[i - 1], b = line[i], l = (s[i] - s[i - 1]) || 1, u = (want - s[i - 1]) / l
+  const t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]
+  // (the side the station is on)
+  const sb = line[bi], tb = line[Math.min(line.length - 1, bi + 1)], ta = line[Math.max(0, bi - 1)]
+  const side = Math.sign((from[0] - sb[0]) * -(tb[1] - ta[1]) + (from[1] - sb[1]) * (tb[0] - ta[0])) || 1
+  return [p[0] - t[1] * off * side, p[1] + t[0] * off * side]
+}
+
+// the nearest point to `want` where a dig's patch, PAD round, is all open ground (ok), searched in rings out to far
+export function fitPad(want, ok, { far = 60, step = 2 } = {}) {
+  const fits = (x, z) => ok(x, z) && [PAD / 2, PAD].every(r => Array.from({ length: 12 }, (_, k) => k * Math.PI / 6).every(a => ok(x + Math.cos(a) * r, z + Math.sin(a) * r)))
+  for (let d = 0; d <= far; d += step) {
+    const n = d ? Math.ceil(d * 2 * Math.PI / step) : 1
+    for (let k = 0; k < n; k++) { const x = want[0] + Math.cos(k / n * 2 * Math.PI) * d, z = want[1] + Math.sin(k / n * 2 * Math.PI) * d; if (fits(x, z)) return [x, z] }
+  }
+  return null
+}
+
+// A haul track to a building site at `to`: from the street point (P.roads, every `step` along each) nearest it whose
+// straight way there is open ground (ok), from a few units off the road (its verge) to `pad` short of the site (the dig
+// itself is checked on its own), and none within gap of a junction. -> [the street point, to], or null when there is none within reach
+export function haulTrack(P, to, ok, { reach = 240, step = 3, pad = 0, gap = 30 } = {}) {
+  const cands = []
+  // (not off a junction: a truck slowing to turn in would stand in it)
+  for (const r of P.roads) for (let s = 0; s <= r.len; s += step) {
+    if (nearJunction(P, r.id, s, gap)) continue
+    const q = pointOn(r, s), d = Math.hypot(to[0] - q[0], to[1] - q[1])
+    if (d <= reach && d > pad + 6) cands.push([d, q])
+  }
+  cands.sort((a, b) => a[0] - b[0])
+  for (const [d, q] of cands) {
+    const u = [(to[0] - q[0]) / d, (to[1] - q[1]) / d]
+    let fine = true
+    for (let k = 6; k <= d - pad && fine; k += 1.5) fine = ok(q[0] + u[0] * k, q[1] + u[1] * k)
+    if (fine) return [q, to]
+  }
+  return null
 }
 
 // The pieces (for infra.js route) of a way along the streets: streets(a, b) from point a to point b, each snapped to the

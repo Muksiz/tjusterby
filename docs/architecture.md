@@ -490,11 +490,17 @@ sites.js, `loopIn`/`loopOut`/`loopWays` in infra.js) are left for Lovisa's rubbi
 Traffic lights (`lights.js`, the map's `lights`: [through road, other road] pairs) stand at the big junctions on r0 and r1: a
 post at each way in at its stop line (`light.stop`: where the cars stop, traffic.js `BOX`; the post just ahead of a
 waiting car's front; a truck or bus waits `LIGHT_BACK` (vehicles.js) further back, so one turning in from the road across
-can swing round its front), and a two-phase cycle (the through road, then the other). The cars stop at red
+can swing round its front), and a two-phase cycle (the through road, then the other). The through phase is the
+through road's ways in, and where the through road ends at the junction the way straight on from it too (`mainStreets`
+in signal.js, `light.main`, `light.phaseOf(road id)`: on the simplified map a road can change its name at a light,
+Helsingforsvägen going on as Nya Borgåvägen, and its two halves must share a green). The cars stop at red
 in `junction` (`c.lit`), and the player's fleets too (`lights.onPath`: where a route passes each, and its phase either way).
 The cycle itself is `signal.js` (no three.js; tests/signal.test.js): each light keeps its own clock (`light.sig`), and the
 all-red before a green is held while anyone is still in the junction box (`boxBusy` in vehicles.js, up to `HOLD_MAX`), so
-something that came in late is never crossing when the other way gets green. The green is actuated: each light counts the queue on its
+something that came in late is never crossing when the other way gets green. A car standing still for the red does not
+count: it stops short of its way into the junction, and where another junction is close by (Alexandersgatan's light on the
+simplified map, Fredsgatan's junction a few units off) its stop line lies inside the box, so the all-red would wait for it
+while it waits for its green. The green is actuated: each light counts the queue on its
 phases' ways in (`light.ways`: pieces back along each road from the stop line, `approachLoad` in signal.js, a truck or bus
 counting double, and anyone asking `lights.stop` within 40 of it, so nobody waiting is missed), and `stepSignal` holds a
 green past its time while more than `CLEARED` is still queued on it (up to `MAX_GREEN`; for good while nobody waits on the
@@ -823,8 +829,14 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   board towards Kotka (the street end nearest the north-east corner); the dump trucks from Box Schakt's yard to the four
   tips, the building sites, coffee at Biltema and the gravel run to Hax. Before that, `faceStreets` turns the depot
   and the yard (`SITES.depotA`, `SITES.schaktA`) so their gates face their street, and `placeDirt` lays the tips
-  (`TIPS`: a spur off the street nearest where the board has each, on open ground) and the haul tracks to the building
-  sites (`HAULS`), which the trees then keep off; `world/infra.js` `dirtWorks` draws them as on the board.
+  (`TIPS`: a spur off the street nearest where the board has each, on open ground, never within `JUNCTION_GAP` of a
+  junction, ways.js `spurNear`: a dump truck queueing to tip would stand in it) and the haul tracks to the building
+  sites (`HAULS`), which the trees then keep off; `world/infra.js` `dirtWorks` draws them as on the board. Each haul
+  track starts at the street point nearest its site with open ground all the way in (`haulTrack`: no house, water,
+  railway embankment or other street on it, and not off a junction). The railway's three sites (Östbanan, Tjusterby C,
+  the double track) would lie on the line's embankment if moved from the board as they are, so each is a dig of its own
+  beside the line (`RAIL_DIGS`: how far along from the station; `besideLine`, `fitPad`), its track in from a street that
+  doesn't cross the line.
 - The buses, Ville's taxi, the tractors and the night cruise (issue #143, `buses.js`): the stop in Tjusterby
   (`L.stops.busA`, `placeStop`) is laid with the board's own `land.js` `busStopOn` on the street nearest where the
   board has it, kept off that street's junctions; `world/sites.js` draws its bays and shelters. `faceStreets` turns Borgå
@@ -939,8 +951,9 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   chunks (its height, the island, the chunks rebuilt) and GEM-1's front and views on a bigger map.
 - `tests/simplebuses.test.js` covers the lines' edges, the station square to its street, the stop off the junctions
   and the cruise's loop.
-- `tests/simplefleet.test.js` covers the way along the streets, the tip spurs and the depot and yard facing their
-  street, and that the main board's streets are joined.
+- `tests/simplefleet.test.js` covers the way along the streets, the tip spurs (and their gap from the junctions), the
+  haul tracks and the railway's digs beside the line, the depot and yard facing their street, and that the main board's
+  streets are joined.
 - `tests/simplecamera.test.js` covers home, the follow chip's order and the sun through the day.
 - `tests/simplegame.test.js` covers the old board's projection, fitting a place, placing every place on a made-up
   map, `useGamePlaces`, the fields, and that every place written for the main board is on it.

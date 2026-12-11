@@ -1,6 +1,6 @@
 // Headless tests for the traffic lights' cycle in src/world/signal.js: run with `bun test`.
 import { describe, test, expect } from 'bun:test'
-import { GREEN, AMBER, ALLRED, CYCLE, HOLD_MAX, MIN_GREEN, MAX_GREEN, phaseState, newSignal, stepSignal, approachLoad, moverTakes, carTakes, oncomingMutual } from '../src/world/signal.js'
+import { GREEN, AMBER, ALLRED, CYCLE, HOLD_MAX, MIN_GREEN, MAX_GREEN, phaseState, newSignal, stepSignal, approachLoad, moverTakes, carTakes, oncomingMutual, mainStreets } from '../src/world/signal.js'
 
 const run = (sig, secs, busy = () => false, dt = .1) => { for (let t = 0; t < secs; t += dt) stepSignal(sig, dt, busy(t)) }
 
@@ -259,5 +259,24 @@ describe('last car', () => {
     expect(toldStop(G, 0, 'b')).toBe(true)
     expect(greenStep(G, ways, vs, 0)).toBe(2)
     expect(toldStop(G, 0, 'b')).toBe(false)
+  })
+})
+
+describe('the through phase', () => {
+  const deg = d => d * Math.PI / 180
+  test('the through street alone where it runs through the junction', () => {
+    const arms = [{ id: 'A', a: deg(0) }, { id: 'A', a: deg(180) }, { id: 'B', a: deg(90) }, { id: 'C', a: deg(-90) }]
+    expect([...mainStreets(arms, 'A')]).toEqual(['A'])
+  })
+  test('where it ends, the street straight on from it too (a road that changes its name at the light)', () => {
+    // (Helsingforsvägen at -36°, going on as Nya Borgåvägen at 147°, Sköldviksvägen off it at 55°)
+    const arms = [{ id: 'H', a: deg(-36) }, { id: 'N', a: deg(147) }, { id: 'S', a: deg(55) }]
+    expect([...mainStreets(arms, 'H')].sort()).toEqual(['H', 'N'])
+    // (across the ±180° seam)
+    expect([...mainStreets([{ id: 'H', a: deg(170) }, { id: 'N', a: deg(-15) }, { id: 'S', a: deg(80) }], 'H')].sort()).toEqual(['H', 'N'])
+  })
+  test('not a street that turns off: a T where the through street ends has no straight on', () => {
+    const arms = [{ id: 'L', a: deg(-85) }, { id: 'M', a: deg(-168) }, { id: 'V', a: deg(-19) }]
+    expect([...mainStreets(arms, 'L')]).toEqual(['L'])
   })
 })
