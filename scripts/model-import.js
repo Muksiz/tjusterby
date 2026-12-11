@@ -170,7 +170,10 @@ export function placePair(truck, trailer, opts) {
   const rest = P.filter(p => p.role !== 'hinge'), lo = q => Math.min(...q.v.map(v => v[1] + q.at[1]))
   const ground = rest.filter(p => p.group === 'trailer' && lo(p) < .02 && p.at[0] < hinge[0])
   const gb = box3(ground.flatMap(p => p.v.map(v => v.map((w, k) => w + p.at[k]))))
-  return { truck: rest.filter(p => p.group === 'truck'), trailer: rest.filter(p => p.group === 'trailer'), hinge, axle: r3((gb.lo[0] + gb.hi[0]) / 2) }
+  // the truck's axles: the middles of its frontmost and rearmost parts on the ground (its wheels)
+  const wheels = rest.filter(p => p.group === 'truck' && lo(p) < .02).map(p => p.at[0])
+  return { truck: rest.filter(p => p.group === 'truck'), trailer: rest.filter(p => p.group === 'trailer'), hinge, axle: r3((gb.lo[0] + gb.hi[0]) / 2),
+    axles: wheels.length ? [r3(Math.max(...wheels)), r3(Math.min(...wheels))] : null }
 }
 
 // the command line
@@ -194,7 +197,7 @@ if (import.meta.main) {
     const tf = a.slice(ti + 1).filter(t => !t.startsWith('--')).slice(0, 2).filter(t => /\.(obj|mtl)$/i.test(t))
     const truckFiles = files.filter(f => !tf.includes(f))
     const R = placePair(read(...truckFiles), read(...tf), opts)
-    out(R.truck, name, `\n// where the trailer is hinged (the green cylinders' centre), and where its wheels run (x; the middle of them)\nexport const HINGE = [${R.hinge.map(num).join(', ')}]\nexport const TRAILER_AXLE = ${num(R.axle)}\n`)
+    out(R.truck, name, `\n// where the trailer is hinged (the green cylinders' centre), and where its wheels run (x; the middle of them)\nexport const HINGE = [${R.hinge.map(num).join(', ')}]\nexport const TRAILER_AXLE = ${num(R.axle)}\n// the truck's own axles (x): front, rear\nexport const AXLES = [${(R.axles ?? [0, 0]).map(num).join(', ')}]\n`)
     out(R.trailer, `${name}-trailer`, `\n// (drawn in the truck's frame: ${name}.js's HINGE is where it turns)\n`)
   } else out(placeShapes(read(...files), opts), name)
 }
