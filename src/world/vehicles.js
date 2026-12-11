@@ -65,14 +65,17 @@ export function articulate(o, on = null) {
 export const flashOf = v => v.flash > 0 && (v.flash % .5) < .25 ? 1 : 0
 
 // sizes on the board: the road cars (and Ville's) at CAR_SIZE, the trucks, dump trucks, buses, the low-loader, the
-// excavator and the tractors at BIG_SIZE of the models' own. Each model is scaled as a whole (o.base, the scale it has when
-// fully there: the fade in and out multiply it), so its own parts (trailer, tipper, lamps) keep their places on it
-export const CAR_SIZE = .8, BIG_SIZE = .7
+// excavator and the tractors at BIG_SIZE of the models' own, except where SIZE_OF says (the tanker smaller, so its
+// mirrors stay inside a lane). Each model is scaled as a whole (o.base, the scale it has when fully there: the fade in and
+// out multiply it), so its own parts (trailer, tipper, lamps) keep their places on it
+export const CAR_SIZE = .85, BIG_SIZE = .7
+const SIZE_OF = { lastbil: .65 }
+export const sizeOf = k => SIZE_OF[k] ?? BIG_SIZE
 // a truck or bus waits at a red light this much further back than a car's stop line (lights.js stop, traffic.js BOX), so
 // one turning in from the road across can swing round its front (they cut the corner more than a car). (Not the cars as
 // well: stress-tested, their queues then spill back into the junctions behind on the old Helsinki road)
 const LIGHT_BACK = 2.5
-// the player's vehicles' collision boxes: [half length, half width] as the models are drawn (unscaled; all at BIG_SIZE
+// the player's vehicles' collision boxes: [half length, half width] as the models are drawn (unscaled; at sizeOf
 // on the map), the cab and body, not the mirrors (vehicles.js movers, pathClear, the cars)
 const BOX = { lastbil: [6.9, 1.75], buss: [6.9, 1.5], dumper: [6.1, 1.75], sopbil: [6, 1.6], trailer: [5.6, 1.7], hax: [5.2, 1.5], ville: [1.93, .9] }
 // a bus at a stop: how long it indicates before it leaves (s), and how far a car must reach past its tail to count as
@@ -81,7 +84,7 @@ const BUS_BLINK = 1.3, BUS_BESIDE = 1.5
 const sized = (o, k) => { o.base = k; o.scale.setScalar(k); return o }
 // the models as sized on the board (the assets' own, BASE_MODELS, stay at their own size)
 export const MODELS = { ...BASE_MODELS }
-for (const k of ['traktor', 'lastbil', 'dumper', 'lowboy', 'digger', 'sopbil', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
+for (const k of ['traktor', 'lastbil', 'dumper', 'lowboy', 'digger', 'sopbil', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), sizeOf(k)) }
 { const f = MODELS.ville; MODELS.ville = (...a) => sized(f(...a), CAR_SIZE) }
 const baseOf = o => o.base ?? 1
 
@@ -643,8 +646,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // single frame, and pulls away gently (v.fs), so it doesn't lurch when something comes into view or goes
   const easeF = (v, f, dt) => { const p = v.fs ?? f; return v.fs = f < p ? Math.max(f, p - dt * 5) : Math.min(f, p + dt * .8) }
   function shuttle(kind, path, make, { speed, dwell, wb, max, park = dwell, half = 5, pace = false }, back = null) {
-    // (the models' lengths, at the size they are drawn at: all of them BIG_SIZE)
-    wb *= BIG_SIZE; half = (BOX[kind]?.[0] ?? half) * BIG_SIZE
+    // (the models' lengths, at the size they are drawn at)
+    wb *= sizeOf(kind); half = (BOX[kind]?.[0] ?? half) * sizeOf(kind)
     const list = [], paths = [].concat(path).map(P => pace ? bendCost(P, pacedAt) : P), backs = back ? [].concat(back).map(P => pace ? bendCost(P, pacedAt) : P) : null
     let lastT = null
     const A = .08
