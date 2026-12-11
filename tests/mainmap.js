@@ -32,7 +32,7 @@ import { AIR, KREPPELBY, RAIL } from '../src/data.js'
 import { setBoard, BOARD, clipToBoard, sampleCurve } from '../src/world/geo.js'
 import { roadSurface, railOn } from '../src/world/board.js'
 import { routeKit } from '../src/world/infra.js'
-import { faceStreets, placeDirt, fleetRoutes } from '../src/world/fleet.js'
+import { faceStreets, placeDirt, fleetRoutes, junctionRoutes } from '../src/world/fleet.js'
 import { placeStop, busRoutes } from '../src/world/buses.js'
 import { planner, smallStreets } from '../src/world/ways.js'
 import { levelPlot, onPlot } from '../src/world/airport.js'
@@ -96,6 +96,8 @@ export function buildMain({ actions = [] } = {}) {
 
 export const mainMap = () => shared ??= buildMain()
 
+// (each routes' kit and street planner, for the summoned vehicles' ways: mainBoard's infra.junctionRoutes)
+const kits = new WeakMap()
 export function mainRoutes(M = mainMap()) {
   if (M === shared && sharedRoutes) return sharedRoutes
   const { L, N, wholeNet, wholeWeight } = M
@@ -112,6 +114,7 @@ export function mainRoutes(M = mainMap()) {
   const kit = routeKit(L, Object.fromEntries(fleetNet.roads.map(r => [r.id, clipToBoard(r.line, .2)])))
   const routes = { ...fleetRoutes(L, kit, ways), ...busRoutes(L, kit, ways, L.stops.busA) }
   if (M === shared) sharedRoutes = routes
+  kits.set(routes, { kit, ways })
   return routes
 }
 
@@ -119,7 +122,8 @@ export function mainBoard(opts) {
   const M = buildMain(opts), { L } = M, scene = new THREE.Scene()
   // (fields for the tractors, when a test gives some: the map's own need the ground picture)
   if (opts?.fields) L.fields = opts.fields
-  const infra = { routes: mainRoutes(M), closed: Object.assign(new Set(), { gen: 0 }), cutRoad() {}, refresh() {} }
+  const routes = mainRoutes(M), K = kits.get(routes)
+  const infra = { routes, closed: Object.assign(new Set(), { gen: 0 }), cutRoad() {}, refresh() {}, junctionRoutes: node => junctionRoutes(L, K.kit, node, { P: K.ways }) }
   // (the particles and the sounds: every call does nothing)
   const emit = new Proxy({}, { get: () => () => ({ set() {} }) })
   const vehicles = buildVehicles(L, scene, infra, {}, emit, new Proxy({}, { get: () => () => {} }))

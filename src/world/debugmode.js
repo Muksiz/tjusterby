@@ -128,6 +128,15 @@ export function debugMode(ctx) {
     // the car followed now (its stand-in's), or null
     get car() { return follow.get() === carProxy ? carProxy.userData.car : null },
     followCar(c) { carProxy.userData.car = c; moveProxy(); follow.start(carProxy) },
+    // the junction the debug tools act on (main.js): the one followed, else the one nearest the middle of the view
+    // (within 150), or null. { id (K), name, x, z, node }
+    selected() {
+      if (!dbg.on) return null
+      const f = follow.get()
+      if (f === crossProxy) return crossProxy.userData.junction
+      nameJunctions()
+      return nearestNode(named, controls.target.x, controls.target.z, 150)
+    },
     // a click at (x, y) the map did not give to one of the player's vehicles: a junction's K label first, then a background
     // car, then (nothing else hit: hit is false) near a junction's middle, followed; true if it took the click
     click(x, y, hit) {

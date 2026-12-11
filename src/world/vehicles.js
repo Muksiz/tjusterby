@@ -4,6 +4,7 @@ import { rng, clamp, smooth, lerp, Path } from './geo.js'
 import { MAT } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
 import { traffic, BOX as JBOX } from './traffic.js'
+import { pointOn } from './ways.js'
 import { MAP_CAP, STRESS_MAX } from '../caps.js'
 import { buildLights } from './lights.js'
 import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, SHORT_LINK } from './signal.js'
@@ -2294,7 +2295,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // what one vehicle is doing: one of the player's fleets (by its model) or a background car (by its stand-in in
   // index.js, userData.car). { kind, name, state, why, wt (s held), goal, roads (the roads ahead, in order), way: { P, s,
   // dir } (where it is on its path, for drawing the rest of it), ghost, boss }; null if it is not on the road
-  const FLEETS = () => [trucks, buses, dumpers, sopbil].filter(F => F?.list)
+  // debug mode's summoned vehicles (debugSummon): n of a kind at once on ways through a junction from each of its arms
+  // to each other (infra.junctionRoutes), out and back the way they came, each lot a fleet of its own (shuttle) that the
+  // rest give way to and keep clear of as they do the player's, until debugUnsummon
+  const summoned = []
+  const SUMMON = { lastbil: { wb: 7 }, buss: { wb: 6.6 }, dumper: { wb: 6 }, sopbil: { wb: 6.6 } }
+  const FLEETS = () => [trucks, buses, dumpers, sopbil, ...summoned].filter(F => F?.list)
   const roadsAhead = (P, s, dir, ids) => {
     const out = []
     if (!ids) return out
@@ -2426,13 +2432,39 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       }
       return out.map(c => cars.indexOf(c))
     },
+    // debug mode: n vehicles of kind (lastbil, buss, dumper, sopbil) summoned to the junction node (a graph node), on
+    // ways from each of its arms through it to each other (infra.junctionRoutes); background cars (kind 'bil') come up
+    // each arm towards it in a queue instead, each on a tour of its own from there. Returns how many came
+    debugSummon(kind, node, n = 10) {
+      if (kind === 'bil') {
+        const arms = []
+        for (const m of node?.m ?? []) for (const dir of m.end == null ? [1, -1] : [m.end === 0 ? 1 : -1]) arms.push([m.id, m.s, -dir])
+        if (!arms.length) return 0
+        // (dir: the way towards the junction; each car CAR_L + 3 behind the one before it on its arm, from 14 out)
+        const list = Array.from({ length: n }, (_, k) => { const [id, s, dir] = arms[k % arms.length], back = 14 + Math.floor(k / arms.length) * (CAR_L + 3); return [id, s - dir * back, dir, null] })
+        return this.debugScene(list, false).filter(i => i >= 0).length
+      }
+      const opt = SUMMON[kind], paths = opt && infra.junctionRoutes?.(node)
+      if (!paths?.length) return 0
+      const F = shuttle(kind, paths, i => MODELS[kind](i), { speed: kmh(VEHICLE_MAX[kind] ?? VEHICLE_MAX.lastbil), dwell: 2, park: 2, wb: opt.wb, max: 1e3, pace: true })
+      F.set(n)
+      // (one on each path at once; the next lot 4 s behind them: their clocks 4 s short of coming round to the start)
+      F.list.forEach((v, i) => { const w = v.T + v.T1, b = Math.floor(i / paths.length); v.off = ((w - b * 4) % w + w) % w; v.tc = null })
+      summoned.push(F)
+      return F.list.length
+    },
+    // ... and all of them gone again
+    debugUnsummon() { for (const F of summoned) F.set(0); summoned.length = 0 },
+    get summonedCount() { return summoned.reduce((a, F) => a + F.list.length, 0) },
     // a scenario of a few cars on their own (tests, scripts): every background car off the road (only), and then each
     // one asked for put on road id at s going dir, on a tour to the graph node goal (its nid, or the node nearest a
     // point [x, z]: a dead end's has no nid; or null), turning on to the roads via in order. Returns their indices
     debugScene(list, only = true) {
       const G = L.net.graph
       if (only) for (const c of cars) { release(c); c.P = null; c.wait = 1e9 }
-      const free = cars.filter(c => !c.P && !c.stuck && !c.ragg && !c.job && !c.meetP && !c.spare)
+      // (the cars off the road first, then the ones on it furthest from the first car's place)
+      const p0 = list[0] && G.roads[list[0][0]] ? pointOn(G.roads[list[0][0]], list[0][1]) : [0, 0]
+      const free = cars.filter(c => !c.stuck && !c.ragg && !c.job && !c.meetP && !c.spare && (only || !c.P || c.wait <= 0)).sort((a, b) => (!!a.P - !!b.P) || Math.hypot(b.x - p0[0], b.z - p0[1]) - Math.hypot(a.x - p0[0], a.z - p0[1]))
       return list.map(([id, s, dir, goal, via], k) => {
         const to = goal == null ? null : Array.isArray(goal) ? G.nodes.reduce((a, n) => Math.hypot(n.p[0] - goal[0], n.p[1] - goal[1]) < Math.hypot(a.p[0] - goal[0], a.p[1] - goal[1]) ? n : a) : G.nodes.find(n => n.nid === goal)
         const c = free[k], P = c && TR.from(id, s, dir, r, to, via)
@@ -2476,6 +2508,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const v of buses.list) mover(v.obj, BOX.buss, v)
       { const tr = dumpers.trailer(); if (tr) mover(tr, BOX.trailer, tr) }
       for (const v of sopbil.list) mover(v.obj, BOX.sopbil, v)
+      for (const F of summoned) for (const v of F.list) mover(v.obj, BOX[F.kind], v)
       for (const v of dumpers.list) mover(v.obj, BOX.dumper, v)
       mover(hx.obj, BOX.hax, hx); mover(vl.obj, BOX.ville, vl)
       // (the queues at the lights: the cars on the roads and the trucks and buses, which count double)
@@ -2485,6 +2518,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       lights.update(still ? 0 : dt, boxBusy, lightLoad)
       nightK = night
       trucks.update(t, still); buses.update(t, still); sopbil.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
+      for (const F of summoned) F.update(t, still)
       updateCars(dt, lerp(1, .3, night), still); planeFleet.update(t, still)
       hideOnGaps()
       if (boxLines.visible) drawBoxes()

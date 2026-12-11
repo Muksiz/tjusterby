@@ -261,6 +261,13 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .dbgbtns{flex:none;display:flex;gap:6px;padding:0 12px 10px}
 .dbgbtns button{flex:1;padding:6px 8px;border:0;border-radius:8px;background:var(--acc);color:var(--acc-ink);font:600 12px/1.2 Rubik,sans-serif;cursor:pointer}
 .dbgbtns button:hover{background:var(--acc-hi)}
+.dbgtools{padding:2px 0 6px}
+body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
+.dbgsel{margin:0 0 8px;font:600 13px/1.3 Rubik,sans-serif}
+.dbgtgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dbgtgrid button{padding:8px;border:0;border-radius:8px;background:var(--acc);color:var(--acc-ink);font:600 12px/1.2 Rubik,sans-serif;cursor:pointer}
+.dbgtgrid button:hover{background:var(--acc-hi)}
+.dbgtgrid button:disabled{opacity:.5;cursor:default}
 /* debug mode's save dialog (main.js): what the person saw goes into the log's details */
 .dbgdet{display:grid;gap:8px;font-size:14px;line-height:1.4}
 .dbgdet textarea{width:100%;resize:vertical;padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:linear-gradient(var(--ctl-a),var(--ctl-b));color:var(--text);font:400 14px/1.4 Rubik,sans-serif}

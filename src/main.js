@@ -1151,6 +1151,8 @@ function setDebug() {
   world?.setStress?.(on ? stressOf(prefs) : 1)
   drawWorld()
   box.hidden = !on
+  // (the debug tools in place of the game's build and project buttons: the game is endless then anyway; style.css)
+  document.body.classList.toggle('dbgmode', on)
   // (folded to start with on a phone, where it would cover most of the map)
   foldDebug(prefs.debugFold ?? matchMedia('(max-width:820px)').matches)
   clearInterval(dbgTimer)
@@ -1158,6 +1160,9 @@ function setDebug() {
   drawDebug(); dbgTimer = setInterval(drawDebug, 500)
 }
 function drawDebug() {
+  { const j = world?.debugSelected?.(), n = world?.debugSummoned?.() ?? 0
+    $('#dbgsel').textContent = (j ? `Korsning ${j.id}: ${j.name}` : 'Ingen korsning vald (flytta vyn till en)') + (n ? ` · ${n} tillkallade` : '')
+    for (const b of $('#dbgtools').querySelectorAll('[data-sum], #dbgq')) b.disabled = !j }
   if (prefs.debugFold) return
   const st = world?.debugStats?.(HELD)
   $('#dbgtext').textContent = debugLines(st, st?.sel).join('\n')
@@ -1232,6 +1237,11 @@ $('#dbgshare').addEventListener('click', async () => {
   try { await navigator.share({ files: await dbgFiles(), title: 'Tjusterby trafiklogg' }) } catch { /* cancelled, or not allowed here */ }
 })
 $('#dbgclear').addEventListener('click', () => { world?.debugLogClear?.(); drawDebug() })
+// the debug tools (#dbgtools): vehicles summoned to the junction they act on, queues into it, fast-forward, clear
+for (const b of $('#dbgtools').querySelectorAll('[data-sum]')) b.addEventListener('click', () => { const k = b.dataset.sum; world?.debugSummon?.(k, k === 'bil' ? 20 : 10); drawDebug() })
+$('#dbgq').addEventListener('click', () => { world?.debugQueueAll?.(8); drawDebug() })
+$('#dbgff').addEventListener('click', () => { world?.debugStep?.(30, .1); drawDebug() })
+$('#dbgunsum').addEventListener('click', () => { world?.debugUnsummon?.(); drawDebug() })
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
 const THEMES = ['green', 'light', 'oled']

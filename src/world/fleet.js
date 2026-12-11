@@ -180,6 +180,29 @@ export function streetWays(L, kit, P) {
   return { streets, offRoad }
 }
 
+// Debug mode's summoned vehicles (vehicles.js debugSummon): ways through junction node (a graph node, not a
+// roundabout's) from each of its arms to each other, as the fleets' routes are made (kit.route over streetWays'
+// streets). Each starts reach units out along one arm and ends as far out along another, a little further out for each
+// way from (and to) the same arm, so two summoned at the same end do not stand on each other. Returns the paths.
+export function junctionRoutes(L, kit, node, { reach = 60, P = planner(L.net.graph) } = {}) {
+  if (!node || node.ring) return []
+  const { streets } = streetWays(L, kit, P), R = L.net.graph.roads
+  const arms = []
+  for (const m of node.m) {
+    const r = R[m.id]
+    if (!r) continue
+    for (const dir of m.end == null ? [1, -1] : [m.end === 0 ? 1 : -1]) arms.push({ r, s: m.s, dir })
+  }
+  const at = (A, k) => pointOn(A.r, Math.max(2, Math.min(A.r.len - 2, A.s + A.dir * (reach + 9 * k))))
+  const out = []
+  arms.forEach((A, i) => arms.forEach((B, j) => {
+    if (i === j) return
+    const w = streets(at(A, j), at(B, i))
+    if (w?.pieces.length) out.push(kit.route(w.pieces))
+  }))
+  return out
+}
+
 // L: the land (L.net.graph, L.height); kit: infra.js routeKit(L, out). Returns the routes world/vehicles.js reads
 // (infra.routes): lastbil and lastbilHem (a way out and home for each of the depot's bays), dumpers (a way to each tip),
 // yard, loadAt, dock, jobs, coffee, hax.

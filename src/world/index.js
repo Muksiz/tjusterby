@@ -35,7 +35,7 @@ import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
 import { planner, smallStreets } from './ways.js'
 import { mapLimits } from './speeds.js'
-import { faceStreets, gateTracks, placeDirt, fleetRoutes } from './fleet.js'
+import { faceStreets, gateTracks, placeDirt, fleetRoutes, junctionRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
 import { TIPS, HAULS, TUNNEL } from './land.js'
@@ -370,6 +370,8 @@ export async function createWorld(container, hooks, opts = {}) {
   let paved = false
   const infra = {
     routes: { ...fleetRoutes(L, kit, ways), ...busRoutes(L, kit, ways, L.stops.busA) }, closed,
+    // (debug mode's summoned vehicles: ways through a junction from each arm to each other, fleet.js)
+    junctionRoutes: node => junctionRoutes(L, kit, node, { P: ways }),
     // a cut (cuts: 'plot' or 'flood') on or off: its streets hidden and closed, its cones up
     cutRoad(which, on) {
       const c = cuts[which]
@@ -1201,6 +1203,19 @@ export async function createWorld(container, hooks, opts = {}) {
     followCycle,
     setAutoFollow(on) { autoFollow = !!on },
     stopFollow() { follow = null; if (fly) fly.follow = null },
+    // debug mode's tools (main.js #dbgtools): the junction they act on (debugmode.js selected: { id, name }), n
+    // vehicles of a kind summoned to it (vehicles.js debugSummon; 'bil': background cars queued up each arm), all of
+    // them gone again, and queues of background cars standing on every way into it (debugQueue)
+    debugSelected() { const j = dm.selected(); return j && { id: j.id, name: j.name } },
+    debugSummon(kind, n = 10) { const j = dm.selected(); return j ? vehicles.debugSummon(kind, j.node, n) : 0 },
+    debugUnsummon: () => vehicles.debugUnsummon(),
+    debugSummoned: () => vehicles.summonedCount,
+    debugQueueAll(n = 8) {
+      const j = dm.selected()
+      if (!j) return 0
+      const ids = [...new Set(j.node.m.map(m => m.id))]
+      return ids.reduce((a, id) => a + vehicles.debugQueue(id, ids.find(o => o !== id) ?? id, n).length, 0)
+    },
     // what is followed now (or being flown to, to follow): for scripts and tests
     get followed() { return following() },
     // (for the vehicles' pieces of the port: what can be followed, and an event to go and look at)
