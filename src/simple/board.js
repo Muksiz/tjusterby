@@ -18,16 +18,18 @@ function loadImage(url) {
 // The board's files: { S, meta, N (the road network), hlist (the houses), places, ground0(x, z) (the height grid),
 // wlev (the lakes' and rivers' levels, Int16 hundredths), G (the ground picture's frame), idx (its kinds, paint.js
 // KINDS, a byte a pixel: change them before paintBoard), cv (the canvas it is painted on) }
-export async function loadBoard(id) {
+export async function loadBoard(id, onFile) {
   const S = SIMPLE[id], base = import.meta.env.BASE_URL + 'map/simple-' + id + '/'
   const meta = await (await fetch(base + 'meta.json')).json()
+  let done = 0
+  const track = p => onFile ? p.then(v => { onFile(++done, 6); return v }) : p
   const [N, hlist, places, hbuf, wbuf, image] = await Promise.all([
-    fetch(base + meta.roads).then(r => r.json()),
-    fetch(base + meta.houses).then(r => r.json()),
-    fetch(base + meta.places).then(r => r.json()),
-    fetch(base + meta.height.file).then(r => r.arrayBuffer()).then(b => meta.height.deflated ? inflate(b) : b),
-    fetch(base + meta.water.file).then(r => r.arrayBuffer()).then(b => meta.water.deflated ? inflate(b) : b),
-    loadImage(base + meta.ground.file),
+    track(fetch(base + meta.roads).then(r => r.json())),
+    track(fetch(base + meta.houses).then(r => r.json())),
+    track(fetch(base + meta.places).then(r => r.json())),
+    track(fetch(base + meta.height.file).then(r => r.arrayBuffer()).then(b => meta.height.deflated ? inflate(b) : b)),
+    track(fetch(base + meta.water.file).then(r => r.arrayBuffer()).then(b => meta.water.deflated ? inflate(b) : b)),
+    track(loadImage(base + meta.ground.file)),
   ])
   // (kept in hundredths of a unit: the grid is big)
   const H = meta.height, ground0 = makeGrid(H, unpackHeights(new Int16Array(hbuf), H.w, H.d, false), .01).at

@@ -91,9 +91,9 @@ export async function createWorld(container, hooks, opts = {}) {
   scene.add(moon, moon.target)
 
   // ---------- build the world ----------
-  const step = async () => new Promise(r => setTimeout(r, 0))
+  const step = async () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))
   const progress = opts.onProgress || (() => {})
-  progress('Mäter upp landskapet…')
+  progress('Mäter upp landskapet…', .12)
   await step()
   // what the player has done to the roads (main.js: S.roads, a list of actions by board; roadgraph.js): replayed on each
   // board's road network when it is built
@@ -101,14 +101,15 @@ export async function createWorld(container, hooks, opts = {}) {
   const L = buildLand()
   const plan = planTrees(L)
   const listen = buildListener(L, plan.trees)
-  progress('Målar åkrarna…')
+  progress('Målar åkrarna…', .32)
   await step()
   const terrain = buildTerrain(L, scene, { clusters: plan.clusters }, { low: quality === 'low' })
+  opts.onPreview?.(terrain.groundCanvas, [(TJ[0] - BOARD.x0) / BW, (TJ[1] - BOARD.z0) / BD])
   const emit = buildParticles(scene)
   // dice, play money, spare houses and the compass you can throw (tabletop.js)
   const tabletop = buildTabletop(L, scene, { renderer, emit, top: terrain.top, table: terrain.tableY, low: quality === 'low', reduce })
   tabletop.onHit = (k, kind) => hooks.onCompassHit?.(k, kind)
-  progress('Planterar granskogen…')
+  progress('Planterar granskogen…', .52)
   await step()
   // the forest round Hindhår is its own (buildAirForest): no scattered trees of the ordinary kind inside it
   if (L.map.air) plan.trees = plan.trees.filter(t => !HINDHAR_FOREST.some(P => inPoly(t.x, t.z, P)))
@@ -118,7 +119,7 @@ export async function createWorld(container, hooks, opts = {}) {
   let felling = null
   // some rare nights a man sits on a stool in the forest round Hindhår (watcher.js)
   const hindharMan = airForest ? buildWatcher(L, scene, airForest.trees) : null
-  progress('Bygger Borgå…')
+  progress('Bygger Borgå…', .72)
   await step()
   // (no building where a tree grows)
   const towns = buildTowns(L, scene, emit, [...plan.trees, ...(airForest?.trees ?? [])])
@@ -127,7 +128,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const rail = buildRail(L, scene)
   // its cuttings down to the tunnel are dug into the ground when it is built
   rail.attachTerrain(terrain.terrain)
-  progress('Tankar traktorerna…')
+  progress('Tankar traktorerna…', .88)
   await step()
   const tripHooks = {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
