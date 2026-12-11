@@ -314,14 +314,12 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 [data-theme=light] .loadbg{filter:blur(2px) brightness(1.08) saturate(.88)}
 [data-theme=light] .loader.winter .loadbg{filter:blur(2px) brightness(1.04) saturate(.9)}
 .loader.hasbg .loadbg{opacity:1;transform:scale(1)}
-.loadstatus{position:relative;isolation:isolate;display:grid;grid-template-columns:auto auto;align-items:baseline;gap:12px 8px;
+.loadstatus{position:relative;display:grid;grid-template-columns:auto auto;align-items:baseline;gap:12px 8px;
   color:var(--text);--bearing:#ffc16b;transition:transform .45s ease,opacity .45s ease}
 [data-theme=light] .loadstatus{--bearing:#b04028}
 .loader.out .loadstatus{transform:translateY(-6px) scale(.97);opacity:0}
-/* Feather the theme colour into the preview, including over bright winter fields. */
-.loader:not(.err) .loadstatus::before{content:"";position:absolute;inset:-95px -115px;z-index:-1;
-  background:radial-gradient(ellipse closest-side,var(--map) 12%,color-mix(in srgb,var(--map) 75%,transparent) 46%,transparent 100%)}
-.compass{grid-column:1/-1;justify-self:center;width:92px;height:92px}
+.loader:not(.err) :is(#loadmsg,.loadpct){text-shadow:0 1px 2px var(--map),0 0 4px var(--map)}
+.compass{grid-column:1/-1;justify-self:center;width:112px;height:112px}
 .loadarc{stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p));transition:stroke-dashoffset .2s ease-out}
 .needle{transform:rotate(32deg);animation:compassTurn 3s linear infinite}
 @keyframes compassTurn{to{transform:rotate(392deg)}}
