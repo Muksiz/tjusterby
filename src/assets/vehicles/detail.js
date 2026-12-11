@@ -39,12 +39,23 @@ export const steps = (x, y, z) => [1, -1].map(sd => part(box(.5, .07, .3), STEEL
 // a fuel tank on the right of a chassis, along x from x0 to x1, its middle at height y, z out
 export const fuelTank = (x0, x1, y, z, r = .3) => [part(new THREE.CylinderGeometry(r, r, x1 - x0, 14).rotateZ(Math.PI / 2), TANK, { x: (x0 + x1) / 2, y, z })]
 
+const lods = new Set()
+let isLow = false
+
+// toggle all close-up vehicle detail LODs live (and remember the state for vehicles built later)
+export function setDetailLow(low) {
+  isLow = !!low
+  for (const lod of lods) lod.visible = !isLow
+}
+
 // the detail (geometry: a merged one, one for each model) on parent (the vehicle's group, or a part of it that moves on
 // its own: the tanker's trailer), near the camera only
 export function addDetail(parent, geo) {
   const lod = new THREE.LOD()
   lod.addLevel(mesh(geo, MAT.vcShiny), 0)
   lod.addLevel(new THREE.Object3D(), DETAIL_NEAR)
+  lod.visible = !isLow
+  lods.add(lod)
   parent.add(lod)
   return lod
 }
