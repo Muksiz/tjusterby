@@ -583,8 +583,11 @@ body.gem .bar i{background:var(--aiblue)}
 .roadbox .go:disabled{opacity:.5;cursor:default;filter:none}
 .tool.on{background:var(--acc);color:var(--acc-ink)}
 
-/* without glass (the player asks for less transparency, or the browser has no backdrop-filter): solid surfaces. Last in the
+/* without glass (low graphics quality, less transparency, or no backdrop-filter): solid surfaces. Last in the
    file, so it wins over every surface's own background above */
+html[data-quality=low] .panel,html[data-quality=low] .sheet,html[data-quality=low] .tools,html[data-quality=low] .toolpop,html[data-quality=low] .dbg,html[data-quality=low] .follow,html[data-quality=low] .travel,html[data-quality=low] .hint,html[data-quality=low] .roadbox,html[data-quality=low] .tip3,html[data-quality=low] .showp span,html[data-quality=low] .loadpill,html[data-quality=low] .ov,html[data-quality=low] .sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-quality=low] .panel,html[data-quality=low] .sheet{background:var(--panel)}
+html[data-quality=low] .tools,html[data-quality=low] .toolpop,html[data-quality=low] .dbg,html[data-quality=low] .follow,html[data-quality=low] .travel,html[data-quality=low] .hint,html[data-quality=low] .roadbox,html[data-quality=low] .showp span,html[data-quality=low] .loadpill,html[data-quality=low] .travel:hover,html[data-quality=low] .showp span:hover{background:var(--glass-solid)}
 @media(prefers-reduced-transparency:reduce){
   .panel,.sheet,.tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.loadpill,.ov,.sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
   .panel,.sheet{background:var(--panel)}
