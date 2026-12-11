@@ -1417,7 +1417,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     for (const c of cars) { const pk = c.P?.park; if (pk?.lot === lot && c.parkP !== c.P) m.set(pk.bay, (m.get(pk.bay) ?? 0) + 1) }
     return m
   }
-  let TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [])
+  // (the map's road cars could drive trips, weighing the small streets CAR_SMALL times (traffic.js trips). Off for
+  // now, CAR_TRIPS: issue #190's benchmark found that sending the cars along the main roads overloads the side
+  // junctions on Västra Mannerheimleden, from about 3% of vehicle time held up to over 20%; on again once they can
+  // take it)
+  const CAR_SMALL = 1.5, CAR_TRIPS = false
+  const TRIPS = CAR_TRIPS && L.roadWeight ? { weight: id => L.roadWeight(id) > 1 ? CAR_SMALL : 1, trips: true } : {}
+  let TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [], TRIPS)
   {
     // (a map may ask for fewer: carEvery, a car each so many units of street, none on a street shorter; the simplified
     // map has nine times the streets)
@@ -2222,7 +2228,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // the road network changed (the road tool): the traffic graph again, and each car whose tour runs on a street that
   // changed (gone: its ids) picks a new one from where it is, or fades out if its road is gone
   function retraffic(gone = []) {
-    TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [])
+    TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [], TRIPS)
     const G = new Set(gone)
     for (const c of cars) {
       if (!c.P || c.ragg || c.wait > 0 || !c.P.rid?.some(id => G.has(id) || !L.net.graph.roads[id])) continue

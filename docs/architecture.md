@@ -835,6 +835,19 @@ merged into one). The player's roads are saved by board as `S.roads.main` and `S
   unclassified, residential and the like, or a lot's road with no class) cost `SMALL_COST` (4) times its length, so it
   is taken only where it must be (a yard's own road, the last way in), never as a shortcut (the tankers once ran down
   Drägsby gårds väg).
+  The background cars can weigh the streets too (`L.roadWeight`, `CAR_SMALL` times for a small street, passed to
+  `traffic.js` as `{ weight, trips }` by vehicles.js `TRIPS`) and drive trips rather than wander (issue #190). This is
+  off for now (`CAR_TRIPS`): `scripts/trafficbench.cjs` found that with every car on the main roads the side junctions
+  of Västra Mannerheimleden jam (vehicle time held up from about 3% to over 20%), so it waits until they can take it.
+  With trips on, a road car's tour that starts without a goal is
+  given one (`tripGoal`): off the board (`TRIP_EDGE`), a free bay in a car park at a dead end (`TRIP_PARK`), or one of
+  `TRIP_POOL` real junctions picked once (each a heap Dijkstra over the nodes, `nodeDist`, kept). It drives there by
+  the cheapest way (`goalCost`, the weights included; a trip that set off the wrong way may plan a turn round in a dead
+  end, `TURN_COST`) and, once there (`P.reached`), on by the old random walk to the end of its tour. So the traffic
+  gathers on the main roads, where the lights and roundabouts are, and the small streets see it only at either end of
+  a trip. A tour tells its kind of trip (`P.trip`: 'node', 'edge', 'lot', or null for the motorway's and the old
+  board's cars, which still wander) and its junction (`P.tripTo`); `TR.from` takes a goal junction for tests
+  (`tests/traffictrips.test.js`).
   `fleet.js` `fleetRoutes` builds the routes `world/vehicles.js` reads (`infra.routes`) with the board's own route
   builder, `world/infra.js` `routeKit`: the tankers out of Kullo depot's lot to the Snigel station and back, or off the
   board towards Kotka (the street end nearest the north-east corner); the dump trucks from Box Schakt's yard to the four

@@ -295,7 +295,9 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
   // (the trucks and buses keep to the main roads: ways.js smallStreets)
-  const ways = planner(L.net.graph, { weight: smallStreets(L.roads, N), ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
+  // (and the background cars' trips weigh the streets the same: traffic.js)
+  L.roadWeight = smallStreets(L.roads, N)
+  const ways = planner(L.net.graph, { weight: L.roadWeight, ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))

@@ -123,6 +123,7 @@ bun run dev                        # Vite dev server; open with ?dev for endless
 bun scripts/model-import.js <tinker.obj> <obj.mtl> --name <n> --length <units>   # a Tinkercad model into src/assets/vehicles (its README)
 # … --trailer <trailer.obj> <trailer.mtl>: a truck and its trailer, coupled at their green cylinders
 bun scripts/worldmap.js [main|lovisa]   # build the map into public/map/<board>/ (reads scripts/osm-tiles/: bun scripts/osm-import.js first)
+node scripts/trafficbench.cjs [seeds] [stress] [secs] [port]   # traffic score card on the dev server (needs Playwright)
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
