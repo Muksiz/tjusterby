@@ -33,6 +33,7 @@ import { BAY } from '../world/land.js'
 import { TIPS, HAULS } from '../world/land.js'
 import { clipToBoard } from '../world/geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway } from '../world/land.js'
+import { createKeys, keyStep } from '../world/keys.js'
 import { buildAirForest, buildBoats, buildGulls } from '../world/nature.js'
 import { buildTanker } from '../world/tanker.js'
 import { ROUTE } from '../world/voyage.js'
@@ -118,8 +119,6 @@ export async function createWorld(container, hooks, opts = {}) {
   controls.minPolarAngle = .1
   controls.zoomToCursor = true
   controls.zoomSpeed = 1.2
-  controls.listenToKeyEvents(el)
-  controls.keyPanSpeed = 22
 
   const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5d6b3a, .9)
   scene.add(hemi)
@@ -553,6 +552,13 @@ export async function createWorld(container, hooks, opts = {}) {
     return focusBox.isEmpty() ? o.getWorldPosition(new THREE.Vector3()) : focusBox.getCenter(new THREE.Vector3())
   }
   let down = null, mouse = null, hoverAcc = 0
+  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn;
+  // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
+  const keys = createKeys()
+  const typing = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) }
+  addEventListener('keydown', e => { if (keys.down(e, typing()) && e.code.startsWith('Arrow')) e.preventDefault() })
+  addEventListener('keyup', e => keys.up(e))
+  addEventListener('blur', () => keys.clear())
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
@@ -635,6 +641,11 @@ export async function createWorld(container, hooks, opts = {}) {
         const d = _fp.sub(controls.target).multiplyScalar(Math.min(1, dt * 4))
         controls.target.add(d); camera.position.add(d)
       }
+    }
+    // (the keyboard moves the camera: that lets go of a vehicle or gull followed, or stops a flight, as a drag would)
+    if (!cine && keyStep(keys, camera.position, controls.target, dt)) {
+      fly = null
+      if (follow) { follow = null; hooks.onFollow?.(null) }
     }
     controls.update()
     // the point looked at rides on the ground

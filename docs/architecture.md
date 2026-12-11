@@ -239,6 +239,12 @@ Three layers, with data flowing one way:
    own until it has them; behind, the outer red tail light a side flashes, as on an old American car (`cruiserTail`); glows at `AMBER_AT` and `TAIL_AT`;
    `CRUISER_BEAM`), and has no roof of its own colour
    when `cruiserRoof` is null). Its Tinkercad export is in `scripts/models/yank/`. `tests/model-import.test.js`.
+   The keyboard moves the camera too (`world/keys.js`, both maps): the keys are read by place (`KeyboardEvent.code`), so
+   the WASD places work on any layout (Dvorak, AZERTY); the arrows do the same, Q and E turn round the point looked at,
+   Shift is faster, and the speed scales with the camera's distance. `createKeys` tracks what is held (not while typing in
+   a field, nor with Ctrl, Cmd or Alt), and `keyStep` moves the camera and its target together each frame, inside the
+   board's bounds; moving lets go of a follow and stops a flight. It replaces MapControls' own arrow keys
+   (`listenToKeyEvents`), which only worked with the map focused.
    Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it, and so does a click near a gull
    (on both maps; `buildGulls` in `world/nature.js` gives each gull an empty stand-in, kind 'mås', and `near` finds the one
    drawn within `NEAR_PX` of the pointer, since a gull is only a few pixels wide; it has no radio, and the chip's arrows

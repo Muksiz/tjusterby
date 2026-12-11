@@ -27,6 +27,7 @@ import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { buildWinter, snowifyScene, snowSpot } from './winter.js'
 import { buildFlood, HAMMARS } from './flood.js'
 import { createRoadTool } from './roadtool.js'
+import { createKeys, keyStep } from './keys.js'
 import { setRoadActions } from './roadgraph.js'
 import { viewWindow, easeCover, sameCover } from './view.js'
 
@@ -73,8 +74,6 @@ export async function createWorld(container, hooks, opts = {}) {
   controls.minPolarAngle = .1
   controls.zoomToCursor = true
   controls.zoomSpeed = 1.2
-  controls.listenToKeyEvents(renderer.domElement)
-  controls.keyPanSpeed = 22
 
   // lights
   const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5d6b3a, .9)
@@ -490,6 +489,13 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
   // (developer mode: B shows or hides the collision boxes, but not while typing in a field)
+  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn;
+  // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
+  const keys = createKeys()
+  const typing = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) }
+  addEventListener('keydown', e => { if (keys.down(e, typing()) && e.code.startsWith('Arrow')) e.preventDefault() })
+  addEventListener('keyup', e => keys.up(e))
+  addEventListener('blur', () => keys.clear())
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
@@ -849,6 +855,11 @@ export async function createWorld(container, hooks, opts = {}) {
         controls.target.add(d); camera.position.add(d)
       }
     }
+    // (the keyboard moves the camera: that lets go of a vehicle followed, or stops a flight, as a drag would)
+    if (!cine && keyStep(keys, camera.position, controls.target, dt, { x0: BOARD.x0 - 60, x1: BOARD.x1 + 60, z0: BOARD.z0 - 60, z1: BOARD.z1 + 60 })) {
+      fly = null
+      if (follow) { follow = null; hooks.onFollow?.(null) }
+    }
     controls.target.x = clamp(controls.target.x, BOARD.x0 - 60, BOARD.x1 + 60)
     controls.target.z = clamp(controls.target.z, BOARD.z0 - 60, BOARD.z1 + 60)
     controls.update()
@@ -928,7 +939,7 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     debugAll(k = 'dumper') { return vehicles.all.filter(o => o.userData.kind === k && o.visible).map(o => [Math.round(o.position.x), Math.round(o.position.z)]) },
     fps: 0,
-    debug: import.meta.env.DEV ? { L, infra, terrain: terrain.terrain, THREE } : null,
+    debug: import.meta.env.DEV ? { L, infra, terrain: terrain.terrain, THREE, camera, controls } : null,
     get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures } },
     pop: (pos, text, cls) => overlay.pop(pos, text, cls),
     home: () => flyTo(home(), 1.8, where),
