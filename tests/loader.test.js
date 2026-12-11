@@ -1,6 +1,6 @@
 // Headless tests for the loading screen state and map preview crop (src/loader.js): run with `bun test`.
 import { describe, expect, test } from 'bun:test'
-import { createLoadState, previewCrop } from '../src/loader.js'
+import { createLoadState, previewCrop, snowifyPreview } from '../src/loader.js'
 
 describe('loading screen state', () => {
   test('starts at 0% and updates monotonically, clamped to [0, 1]', () => {
@@ -75,5 +75,22 @@ describe('map preview crop', () => {
     expect(c.sy).toBeGreaterThanOrEqual(0)
     expect(c.sx + c.sw).toBeLessThanOrEqual(2000.001)
     expect(c.sy + c.sh).toBeLessThanOrEqual(1500.001)
+  })
+})
+
+describe('winter map preview tint', () => {
+  test('turns green land snowy while keeping water icy blue and preserving alpha', () => {
+    // pixel 0: meadow green (90, 140, 70); pixel 1: deep sea blue (35, 95, 130)
+    const buf = new Uint8ClampedArray([90, 140, 70, 255, 35, 95, 130, 255])
+    snowifyPreview(buf)
+    // land becomes bright cool snow-white
+    expect(buf[0]).toBeGreaterThan(165)
+    expect(buf[1]).toBeGreaterThan(175)
+    expect(buf[2]).toBeGreaterThan(175)
+    expect(buf[3]).toBe(255)
+    // water becomes lighter icy blue (blue still leads red)
+    expect(buf[4]).toBeGreaterThan(100)
+    expect(buf[6]).toBeGreaterThan(buf[4] + 30)
+    expect(buf[7]).toBe(255)
   })
 })

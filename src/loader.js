@@ -23,6 +23,30 @@ export function previewCrop(srcW, srcH, dstW, dstH, focus = [.5, .5], zoom = 1.4
   return { sx, sy, sw, sh }
 }
 
+// Tint a 2D map preview's RGBA pixel buffer for winter: land uses the same snow-mix tone as
+// src/world/winter.js so fields go snowy white and forests stay cool grey-green; water freezes to sea ice.
+export function snowifyPreview(data) {
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2]
+    const water = b > r + 14 && b >= g - 6
+    if (water) {
+      data[i] = Math.round(r * .38 + 166 * .62)
+      data[i + 1] = Math.round(g * .38 + 196 * .62)
+      data[i + 2] = Math.round(b * .38 + 214 * .62)
+    } else {
+      const l = (.3 * r + .59 * g + .11 * b) / 255
+      const f = .88 + .3 * l
+      const sr = Math.min(255, 194 * f)
+      const sg = Math.min(255, 201 * f)
+      const sb = Math.min(255, 212 * f)
+      data[i] = Math.round(r * .15 + sr * .85)
+      data[i + 1] = Math.round(g * .15 + sg * .85)
+      data[i + 2] = Math.round(b * .15 + sb * .85)
+    }
+  }
+  return data
+}
+
 export function createLoadState() {
   let progress = 0
   let message = 'Bygger Tjusterby…'

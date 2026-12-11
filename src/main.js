@@ -1,5 +1,5 @@
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
-import { TIME_MODES, nextMode, SEASONS, nextSeason } from './world/daytime.js'
+import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
@@ -22,7 +22,7 @@ import { ICONS } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
-import { createLoadState, previewCrop } from './loader.js'
+import { createLoadState, previewCrop, snowifyPreview } from './loader.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -732,6 +732,13 @@ function showPreview(src, focus) {
   if (!ctx) return
   const { sx, sy, sw, sh } = previewCrop(src.width, src.height, w, h, focus)
   ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h)
+  const winter = winterAt(prefs.season, 0)
+  if (winter) {
+    const img = ctx.getImageData(0, 0, w, h)
+    snowifyPreview(img.data)
+    ctx.putImageData(img, 0, 0)
+  }
+  loader.classList.toggle('winter', winter)
   loader.classList.add('hasbg')
 }
 function hideLoader() {
