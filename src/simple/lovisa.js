@@ -42,6 +42,7 @@ import { plant } from '../assets/lovisa/plant.js'
 import { crane } from '../assets/lovisa/harbourCrane.js'
 import { ship } from '../assets/lovisa/ship.js'
 import { dataCentre } from '../assets/lovisa/dataCentre.js'
+import { buildTable } from './table.js'
 import { bags } from '../assets/lovisa/bags.js'
 
 // from (x, z) along (dx, dz) until the water is deeper than `deep` from the shore (sea.js seaSdf)
@@ -70,6 +71,8 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: (x, z) => L.height(x, z), low })
   buildWater(scene, B.wlev, meta.water, terrain.water.material)
   const groundAt = (x, z) => Math.max(0, L.height(x, z))
+  // the board on its table, with Lovisa's plaque (table.js)
+  const board = buildTable(scene, (x, z) => L.height(x, z), 'lovisa')
   // Östbanan, on its embankment and viaducts as on the main map (board.js railOn), and the old line to the harbour
   L.map.RAIL = railOf(S)
   const railLine = clipToBoard(sampleCurve(L.map.RAIL, 1.5), 0)
@@ -277,6 +280,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   const pickables = () => [...vehicles.all, ...goods, st.group, harbour, dump, dcObj, dcBurnt, fortObj, plantObj, ...marks].filter(o => o.visible !== false)
   let shownRail = null, snowAcc = 0
   return {
+    board,
     scene, L, S, SITES, terrain, forest, roads, emit, vehicles, infra, overlay, winter: wint, listen, station: st, loop,
     groundAt, pickables,
     // what can be followed here: its vehicles and the freight train

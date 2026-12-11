@@ -61,6 +61,10 @@ import { windowMats } from '../assets/buildings/house.js'
 import { buildSky } from './sky.js'
 import { homeView, followNext } from './camera.js'
 import { LOVISA_ROADS } from './lovisaland.js'
+import { buildTable } from './table.js'
+import { buildTabletop } from '../world/tabletop.js'
+import { buildWatcher } from '../world/watcher.js'
+import { hindharForest, treesIn } from './watch.js'
 
 // where each project is built, for its beacon (as src/world/index.js api.project has it; read when asked, once the
 // places are laid)
@@ -284,6 +288,21 @@ export async function createWorld(container, hooks, opts = {}) {
     chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b) } },
   })
   for (const o of [sites.bar, sites.barScreen, sites.gupiLow]) if (o) flood.add(o)
+  // ---------- the board on its table (table.js), and what lies on it (world/tabletop.js) ----------
+  // the dice, play money, spare houses and the compass you can throw: it floats on the sea and the lakes (Snäckviken's
+  // ice is not on this map)
+  const stand = buildTable(scene, drawnY, 'main')
+  const tabletop = buildTabletop(Object.assign(Object.create(L), { height: drawnY }), scene, {
+    renderer, emit, top: stand.top, table: stand.tableY, low: quality === 'low', reduce,
+    level: (x, z) => water(x, z) ? waterY(x, z) : null, spot: [0, 0, 0],
+  })
+  tabletop.onHit = (k, kind) => hooks.onCompassHit?.(k, kind)
+  // some rare nights a man sits on a stool in the forest round Hindhår (world/watcher.js): in a gap between this map's
+  // trees there (watch.js), facing the nearest road, out of the fields and villages
+  const hindhar = hindharForest(S)
+  const watchLand = Object.assign(Object.create(L), { height: drawnY, inField: (x, z) => farm(x, z), builtUp: (x, z) => !hg.free(x, z, 12) })
+  const plantHere = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S })
+  const hindharMan = buildWatcher(watchLand, scene, treesIn(hindhar, plantHere), hindhar)
   if (sites.gupiObj) flood.island(sites.gupiObj, 0)
   // ---------- the sea (sea.js): the tanker at Sköldvik, the boats, the gulls and the fishing spot ----------
   // (how far from the shore each point is, as the board's modules ask: L.sdf)
@@ -570,6 +589,12 @@ export async function createWorld(container, hooks, opts = {}) {
     // a gull near the click (they're small, so near is enough), unless a vehicle or the golden bale was hit
     if (!followable.includes(h?.obj) && h?.kind !== 'golden') { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     if (!h) return
+    // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
+    // and on to another line, to clear a jam)
+    if (dev && e.shiftKey && h.obj && where === 'main') {
+      const did = vehicles.sendHome(h.obj)
+      if (did) { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 5, z: p.z }, did === 'station' ? 'Till busstationen' : 'Hem till depån'); return }
+    }
     if (h.kind === 'mås') startFollow(h.obj)
     else if (h.kind === 'golden') {
       const pos = sites.takeGolden(), text = hooks.onGolden?.()
@@ -590,8 +615,30 @@ export async function createWorld(container, hooks, opts = {}) {
     const hit = ray.intersectObjects((here()?.terrain ?? terrain).group?.children ?? [])[0]
     if (hit) { const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)); flyTo({ target: hit.point.toArray(), dist: Math.max(70, sph.radius * .45), phi: sph.phi, theta: sph.theta }, 1.2) }
   })
+  // the compass: grabbed before the map controls see the press (capture phase), dragged and thrown (tabletop.js)
+  let tossing = null
+  const tossRay = e => {
+    const r = el.getBoundingClientRect()
+    ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
+    ray.setFromCamera(ndc, camera)
+    return ray
+  }
+  container.addEventListener('pointerdown', e => {
+    if (e.target !== el || e.button !== 0 || tossing != null || where !== 'main' || roadEd || !tabletop.grab(tossRay(e))) return
+    e.stopPropagation(); e.preventDefault()
+    tossing = e.pointerId; down = null
+    el.style.cursor = 'grabbing'; overlay.tip(null)
+  }, true)
+  addEventListener('pointermove', e => { if (e.pointerId === tossing) tabletop.drag(tossRay(e)) })
+  const letGo = e => { if (e.pointerId !== tossing) return; tossing = null; tabletop.release(); el.style.cursor = '' }
+  addEventListener('pointerup', letGo)
+  addEventListener('pointercancel', letGo)
+  // (developer mode: B shows or hides the collision boxes, but not while typing in a field)
+  let dev = false
+  addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
   function updateHover() {
-    if (!mouse) return
+    if (!mouse || tossing != null) return
+    if (where === 'main' && tabletop.props.visible && tabletop.hit(tossRay({ clientX: mouse.x, clientY: mouse.y }))) { el.style.cursor = 'grab'; overlay.tip(hooks.tip?.('kompass') || null, mouse.x, mouse.y); return }
     let h = pick(mouse.x, mouse.y)
     if (!followable.includes(h?.obj) && h?.kind !== 'golden') { const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     el.style.cursor = h ? 'pointer' : ''
@@ -715,6 +762,9 @@ export async function createWorld(container, hooks, opts = {}) {
     sites.update(clock, frozen ? 0 : dt, night, reduce, winterK)
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
     dm.update(clock, dt, frozen)
+    tabletop.setIce(winterK)
+    tabletop.update(clock)
+    hindharMan.update(clock, night, reduce)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist)
     overlay.update(camera, container.clientWidth, container.clientHeight, dt)
@@ -733,6 +783,13 @@ export async function createWorld(container, hooks, opts = {}) {
   requestAnimationFrame(frame)
 
   const noop = () => {}
+  // the table's colour by theme (the old board's, world/index.js THEMES)
+  const TABLES = { green: 0x173d2f, light: 0xc3ced3, oled: null }
+  let themeTable = TABLES.green
+  function applyTable() {
+    for (const t of [stand, lv?.board]) if (t) { t.table.visible = themeTable != null; if (themeTable != null) t.table.material.color.set(themeTable) }
+    tabletop.props.visible = themeTable != null
+  }
   // ---------- the road tools (world/roadtool.js), on this map's network ----------
   const groundUnder = (cx, cy) => {
     const r = el.getBoundingClientRect()
@@ -790,7 +847,7 @@ export async function createWorld(container, hooks, opts = {}) {
         const { buildLovisa } = await import('./lovisa.js')
         lv = await buildLovisa(container, { quality, reduce, winter: winter.on, progress: say, hooks })
         lv.scene.background = bg; lv.scene.fog = scene.fog; lv.scene.environment = scene.environment
-        lv.emit.setScale(pxScale)
+        lv.emit.setScale(pxScale); applyTable()
         if (lastG) lv.sync(lastG, railDone())
       }
       closeRoads()
@@ -819,7 +876,7 @@ export async function createWorld(container, hooks, opts = {}) {
     fps: 0,
     meta, N, L,
     get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv } : null,
+    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan } : null,
     setView,
     home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
     // a place on the main map (a golden bale): from Lovisa the player is taken home first
@@ -844,7 +901,13 @@ export async function createWorld(container, hooks, opts = {}) {
       out.night = night; out.winter = winterK
       return out
     },
-    setTheme(name) { sky.setTheme(name) },
+    // the colour theme: the sky, and the table round the board (none with OLED: the board stands in a black void)
+    setTheme(name) { sky.setTheme(name); themeTable = TABLES[name] === undefined ? TABLES.green : TABLES[name]; applyTable() },
+    // developer mode on or off (main.js DEV): shift-click sends a vehicle home, B shows the collision boxes
+    setDev(on) { dev = !!on; if (!dev) vehicles.showBoxes(false) },
+    // where the compass is (for checking from the console)
+    compassAt: () => tabletop.object.position.toArray().map(v => +v.toFixed(1)),
+    dropCompass: (x, z) => tabletop.drop(x, z),
     // the panel's cover (main.js): now skips the slide
     setCover(c, now = false) { coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
     // day, night or the cycle (daytime.js TIME_MODES); summer, winter or the cycle (SEASONS)

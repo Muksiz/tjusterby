@@ -851,6 +851,17 @@ board stays the game's map.
 - `tests/simplerail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
 - Debug mode (issue #149) runs on the main map as on the board, through `world/debugmode.js`; in Lovisa it waits, as its
   traffic does. The log's `meta.board` is 'ny-main' (or 'ny-lovisa').
+- The tabletop, the watcher and developer mode (issue #153): `src/simple/table.js` stands the board (main and Lovisa) on
+  its table as the old one is: its sides and frame (`world/frame.js` `buildSides`, moved out of `world/terrain.js`, and
+  `buildFrame`, now sized from the board it is built for) with the plaque at this map's scale (1:12 000), and the table,
+  coloured by the theme and hidden with OLED (`index.js` `applyTable`). `world/tabletop.js` lies on it as on the board:
+  the compass floats on any water the map names (`level(x, z)`: the lakes at their levels here, the sea at 0) and Snäckviken's
+  ice spot is the board's only (`spot`). The man in the Hindhår forest (`world/watcher.js`) sits in a gap among this map's
+  own trees: `src/simple/watch.js` moves the forest's outline over (`hindharForest`) and gathers the trees `forest.js`
+  plants inside it (`treesIn`), and `sighting.js` `watcherSpots` takes the outline. Developer mode's shift-click sends a
+  truck or bus home and B shows the collision boxes (`api.setDev`), as on the board.
+- `tests/simpletable.test.js` covers the plaque's scale, the compass on land, in a lake, at sea and on the winter ice, and
+  the watcher's forest and spots on the main map.
 - `tests/debugmode.test.js` covers debug mode's part of the world: on and off, the K labels, the log, the readout's
   numbers, the log file, and following a junction or a car by a click.
 - `tests/simplelovisa.test.js` covers Lovisa's places (moved, fitted, on land), its lines, the loop beside the heaps and
