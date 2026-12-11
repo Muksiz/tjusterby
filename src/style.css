@@ -287,11 +287,57 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .hint{position:absolute;top:14px;left:calc(var(--inset) + 14px);font-size:13px;color:var(--gtext);background:var(--glass);border-radius:10px;padding:4px 9px;pointer-events:none;max-width:calc(100% - var(--inset) - 90px)}
 .hint{transition:opacity .6s}
 .hint.gone{opacity:0}
-.loader{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--map);color:var(--tooltext);font-weight:600;text-align:center;padding:20px 20px 20px calc(var(--cover) + 20px)}
+.loader{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:20px 20px 20px calc(var(--cover) + 20px);color:var(--text);
+  background:radial-gradient(ellipse 75% 65% at calc(50% + var(--cover) / 2) 48%,rgb(var(--hi) / .06),transparent 72%),
+    linear-gradient(rgb(var(--hi) / .038) 1px,transparent 1px),
+    linear-gradient(90deg,rgb(var(--hi) / .038) 1px,transparent 1px),
+    var(--map);
+  background-size:auto,32px 32px,32px 32px,auto;
+  transition:opacity .55s ease,visibility 0s}
 .loader[hidden]{display:none}
-.spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--acc-soft);border-top-color:var(--acc);animation:spin 1s linear infinite}
-.loader.err .spin{display:none}
-@keyframes spin{to{transform:rotate(360deg)}}
+.loader.out{opacity:0;pointer-events:none}
+.loadcard{width:min(380px,100%);display:grid;gap:16px;padding:22px 22px 20px;border-radius:22px;text-align:left;
+  background:linear-gradient(160deg,rgb(255 255 255 / .06),transparent 48%),var(--glass-solid);
+  border:1px solid var(--edge);
+  box-shadow:inset 0 1px 0 var(--rim),inset 0 -1px 0 rgb(255 255 255 / .04),var(--shade);
+  transition:transform .55s ease,opacity .55s ease}
+.loader.out .loadcard{transform:translateY(-8px) scale(.985);opacity:0}
+.loadhead{display:grid;gap:3px}
+.loadkick{font:600 10.5px/1.2 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--gold)}
+.loadtitle{font:400 24px/1.05 "Alfa Slab One",Georgia,serif;color:var(--strong)}
+.loadsub{font-size:12.5px;font-weight:500;letter-spacing:.04em;color:var(--mut)}
+.loadmap{border-radius:14px;overflow:hidden;border:1px solid var(--edge);background:linear-gradient(180deg,rgb(var(--hi) / .04),rgb(var(--hi) / .015));box-shadow:inset 0 1px 0 var(--ctl-rim)}
+.loadmap svg{display:block;width:100%;height:auto}
+.loadmap .lgrid path{stroke:rgb(var(--hi) / .07);stroke-width:.75}
+.loadmap .lsea{fill:var(--acc);fill-opacity:.13;stroke:var(--acc);stroke-opacity:.35;stroke-width:1.1}
+.loadmap .lriver{stroke:var(--acc);stroke-opacity:.42;stroke-width:2;stroke-linecap:round}
+.loadmap .lcont{stroke:rgb(var(--hi) / .14);stroke-width:.9;stroke-dasharray:3 4}
+.loadmap .lroad{stroke:var(--gold);stroke-width:2.1;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p,0));transition:stroke-dashoffset .38s ease-out}
+.loadmap .lbranch{stroke-width:1.5;opacity:.85}
+.loadmap .lrail{stroke:var(--acc);stroke-width:1.35;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p,0));opacity:.78;transition:stroke-dashoffset .45s ease-out}
+.loadmap .lcomp circle{stroke:rgb(var(--hi) / .24);stroke-width:1}
+.loadmap .lcomp path{stroke:rgb(var(--hi) / .3);stroke-width:1}
+.loadmap .lcomp .lneedle{fill:var(--gold);stroke:none;transform-origin:0 0;animation:lcomp 6s ease-in-out infinite}
+.loadmap .lcomp text{fill:var(--mut);font:700 7.5px/1 ui-monospace,Menlo,Consolas,monospace}
+.loadmap .lpin .ldot{fill:var(--mut);transition:fill .3s ease,transform .3s ease}
+.loadmap .lpin .lring{fill:none;stroke:var(--acc);stroke-width:1.4;opacity:0;transform-origin:0 0;transition:opacity .35s ease}
+.loadmap .lpin text{fill:var(--mut);font:600 9.5px/1 Rubik,system-ui,sans-serif;transition:fill .3s ease}
+.loadmap .lpin.on .ldot{fill:var(--gold)}
+.loadmap .lpin.on .lring{opacity:.55;animation:lpulse 2.2s ease-out infinite}
+.loadmap .lpin.on text{fill:var(--strong)}
+.loadfoot{display:grid;gap:8px}
+.loadbar{height:7px;border-radius:999px;background:rgb(var(--hi) / .12);overflow:hidden;box-shadow:inset 0 1px 2px rgb(0 0 0 / .16)}
+.loadbar i{position:relative;display:block;height:100%;width:calc(var(--p,0) * 100%);min-width:6px;border-radius:inherit;background:linear-gradient(90deg,var(--acc),var(--gold));transition:width .32s ease-out}
+.loadbar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgb(255 255 255 / .45),transparent);transform:translateX(-100%);animation:lsheen 1.6s ease-in-out infinite}
+.loadrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+#loadmsg{font-size:14.5px;font-weight:600;color:var(--strong)}
+.loadpct{font:600 13px/1 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--gold);font-variant-numeric:tabular-nums;flex:none}
+.loadtip{font-size:12.5px;line-height:1.35;color:var(--mut);min-height:1.35em}
+.loader.err .loadmap,.loader.err .loadbar,.loader.err .loadpct,.loader.err .loadtip{display:none}
+.loader.err #loadmsg{color:var(--warnt)}
+@keyframes lsheen{0%{transform:translateX(-100%)}100%{transform:translateX(220%)}}
+@keyframes lpulse{0%{transform:scale(.75);opacity:.65}75%,100%{transform:scale(1.55);opacity:0}}
+@keyframes lcomp{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(10deg)}}
 
 /* win newspaper */
 .ov{position:fixed;inset:0;background:rgba(4,20,14,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px;z-index:5}
@@ -397,6 +443,12 @@ body.gem .bar i{background:var(--aiblue)}
   .dbg{top:12px;left:12px;right:auto;bottom:auto;max-width:calc(100% - 88px);max-height:calc(var(--band) - 24px)}
   /* the follow chip goes below the debug header (an open readout covers it until folded) */
   .mapbox:has(.dbg:not([hidden])) .follow{top:58px}
+  /* keep the loading card in the visible map band above the bottom panel sheet */
+  .loader{align-content:start;padding:16px 14px calc(100vh - var(--band) + 14px)}
+  .loadcard{padding:14px 16px;gap:10px}
+  .loadtitle{font-size:20px}
+  .loadmap{max-height:92px}
+  .loadtip{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 

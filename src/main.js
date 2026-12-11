@@ -22,6 +22,7 @@ import { ICONS } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
+import { createLoadState } from './loader.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -708,8 +709,40 @@ $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
 
+const loadState = createLoadState()
+function renderLoad(snap) {
+  const loader = $('#loader')
+  if (!loader) return
+  loader.style.setProperty('--p', snap.progress.toFixed(4))
+  loader.classList.toggle('err', snap.error)
+  $('#loadmsg').textContent = snap.message
+  const pct = $('#loadpct')
+  if (pct) pct.textContent = `${snap.pct} %`
+  const bar = $('#loadbar')
+  if (bar) bar.setAttribute('aria-valuenow', String(snap.pct))
+  const tip = $('#loadtip')
+  if (tip) tip.textContent = snap.tip
+  for (const [k, on] of Object.entries(snap.pins)) {
+    const el = loader.querySelector(`[data-pin="${k}"]`)
+    if (el) el.classList.toggle('on', on)
+  }
+}
+function hideLoader() {
+  const loader = $('#loader')
+  if (!loader || loader.hidden) return
+  if (reduce) { loader.hidden = true; return }
+  loader.classList.add('out')
+  let done = false
+  const finish = () => { if (done) return; done = true; loader.hidden = true }
+  loader.addEventListener('transitionend', e => { if (e.target === loader) finish() }, { once: true })
+  setTimeout(finish, 700)
+}
+const nextFrame = () => new Promise(r => requestAnimationFrame(r))
+
 async function boot() {
   const loader = $('#loader')
+  renderLoad(loadState.snapshot())
+  const tipTimer = setInterval(() => renderLoad(loadState.nextTip()), 3600)
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = S.roads || {}
   try {
@@ -744,12 +777,13 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (m, p) => renderLoad(loadState.update(m, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
     setMapCover = (c, now) => world.setCover(c, now)
   } catch (err) {
+    clearInterval(tipTimer)
     console.error(err)
     // road changes the map can't be built with: back to the map's own roads, and try again
     if (Object.keys(plans).length) {
@@ -758,14 +792,18 @@ async function boot() {
       location.reload()
       return
     }
-    loader.classList.add('err')
-    $('#loadmsg').textContent = '3D-kartan kunde inte startas (kräver WebGL). Spelet fungerar ändå i panelen.'
+    renderLoad(loadState.fail('3D-kartan kunde inte startas (kräver WebGL). Spelet fungerar ändå i panelen.'))
     return
   }
+  clearInterval(tipTimer)
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
+  renderLoad(loadState.finish())
   booted = true
-  loader.hidden = true
+  // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
+  await nextFrame()
+  await nextFrame()
+  hideLoader()
   try {
     if (sessionStorage.getItem('tjusterby-roads-reset')) {
       sessionStorage.removeItem('tjusterby-roads-reset')
@@ -1063,7 +1101,8 @@ $('#rreset').addEventListener('click', () => {
   if (!roadEd || !S.roads?.[roadEd.board]?.length) return roadStatus('Vägarna är redan som på kartan.')
   if (!confirm('Riva allt du byggt och återställa kartans egna vägar? Kartan laddas om.')) return
   S.roads = { ...S.roads }; delete S.roads[roadEd.board]; save()
-  $('#loadmsg').textContent = 'Återställer vägarna…'
+  renderLoad(loadState.reset('Återställer vägarna…'))
+  $('#loader').classList.remove('out', 'err')
   $('#loader').hidden = false
   location.reload()
 })

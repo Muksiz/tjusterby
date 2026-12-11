@@ -130,17 +130,23 @@ export async function createWorld(container, hooks, opts = {}) {
   scene.add(sun, sun.target)
   const sunDir = new THREE.Vector3(.45, .78, .44).normalize()
 
-  progress('Läser kartan…')
+  const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))
+  progress('Läser kartan…', .06)
+  await paint()
   const base = import.meta.env.BASE_URL + 'map/simple-' + board + '/'
   const meta = await (await fetch(base + 'meta.json')).json()
+  let fetched = 0
+  const track = p => p.then(v => { fetched++; progress('Läser kartan…', .06 + (fetched / 6) * .24); return v })
   const [N, hlist, places, hbuf, wbuf, image] = await Promise.all([
-    fetch(base + meta.roads).then(r => r.json()),
-    fetch(base + meta.houses).then(r => r.json()),
-    fetch(base + meta.places).then(r => r.json()),
-    fetch(base + meta.height.file).then(r => r.arrayBuffer()).then(b => meta.height.deflated ? inflate(b) : b),
-    fetch(base + meta.water.file).then(r => r.arrayBuffer()).then(b => meta.water.deflated ? inflate(b) : b),
-    loadImage(base + meta.ground.file),
+    track(fetch(base + meta.roads).then(r => r.json())),
+    track(fetch(base + meta.houses).then(r => r.json())),
+    track(fetch(base + meta.places).then(r => r.json())),
+    track(fetch(base + meta.height.file).then(r => r.arrayBuffer()).then(b => meta.height.deflated ? inflate(b) : b)),
+    track(fetch(base + meta.water.file).then(r => r.arrayBuffer()).then(b => meta.water.deflated ? inflate(b) : b)),
+    track(loadImage(base + meta.ground.file)),
   ])
+  progress('Målar marken…', .34)
+  await paint()
   // the game's places on this map, before anything is built on them
   useGamePlaces(S, places.game ?? {})
   // (Kungsporten's car park turned with its stores, as the import placed them)
@@ -184,10 +190,12 @@ export async function createWorld(container, hooks, opts = {}) {
       laidLots.push(...layLots(N, { ground: natural }, [sp]))
     }
   }
-  progress('Lägger vägarna…')
+  progress('Lägger vägarna…', .48)
+  await paint()
   const roads = buildRoads(scene, N, { natural, water, wet })
   const L = roads.L
-  progress('Formar landskapet…')
+  progress('Formar landskapet…', .62)
+  await paint()
   // (the ground as drawn: Hammars' flood lowers it where the sea comes, groundY, once it is built below)
   let flood = null
   const drawnY = (x, z) => flood ? flood.groundY(x, z, L.height(x, z)) : L.height(x, z)
@@ -211,7 +219,8 @@ export async function createWorld(container, hooks, opts = {}) {
     const R = railProfile(railLine, { ground: L.height, roadAt, water })
     L.railY = R.railY; L.railD = R.railD; railBank = R.bankAt
   }
-  progress('Bygger husen…')
+  progress('Bygger husen…', .74)
+  await paint()
   // (none on the railway's way: as on the board, it is kept clear from the start)
   const houses = hlist.map(([kind, x, z, w, d, h, a, wall, roof, rh]) => ({ kind, x, z, w, d, h, a, wall, roof, rh }))
     .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2))
@@ -250,7 +259,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const overlay = buildOverlay(container, { map: { LABELS: places.labels }, height: groundAt })
 
   // ---------- what the game builds (sites.js, at the places on this map) ----------
-  progress('Bygger platserna…')
+  progress('Bygger platserna…', .86)
+  await paint()
   // (the farm fields: where a golden bale may lie, and later the tractors work)
   const farm = (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h && /^farm/.test(KINDS[idx[j * G.w + i]]) }
   L.fields = fieldsOf(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && hg.free(x, z, 2) })
@@ -415,6 +425,8 @@ export async function createWorld(container, hooks, opts = {}) {
   snowSpot(false)
   winter.set(winterAt(seasonMode, yearT), true)
   // (snow first: its patch has to sit inside gemify's, winter.js)
+  progress('Förbereder utsikten…', .95)
+  await paint()
   snowifyScene(scene); gemifyScene(scene)
   // ---------- what the camera hears (world/listen.js) ----------
   const listen = (() => {
