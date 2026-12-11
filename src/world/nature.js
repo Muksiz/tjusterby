@@ -6,7 +6,7 @@ import { crownGeos, crownMat, LEAVES, trunkGeo, TRUNK_H, TRUNK_R, BARK, wind } f
 import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
 import { sailboat, HULLS } from '../assets/nature/sailboat.js'
 import { motorboat } from '../assets/nature/motorboat.js'
-import { gull } from '../assets/nature/gull.js'
+import { gullFlock, wingPose, GULL_SCALE } from '../assets/nature/gull.js'
 
 export { wind }
 
@@ -242,22 +242,43 @@ export function buildBoats(L, scene, { z0 = 200, n = 11 } = {}) {
 
 // ---------- gulls ----------
 // at(x, z): where the board's (x, z) is on the map shown (land.js oldAt)
+// (all of them one flock of instanced meshes, assets/nature/gull.js gullFlock: five draw calls however many there are)
+// update.proxies: an empty object per gull that flies with it (userData.kind 'mås'), for the camera to follow;
+// update.near(x, y, camera, rect): the proxy of the gull drawn nearest the screen point (x, y), within NEAR_PX, or null
+export const GULLS = 14, NEAR_PX = 24
+const _s = new THREE.Vector3()
 export function buildGulls(scene, at = (x, z) => [x, z]) {
-  const r = rng(5), gulls = []
-  for (let i = 0; i < 14; i++) {
-    const g = gull(), { L, R } = g
-    scene.add(g)
+  const r = rng(5), gulls = [], flock = gullFlock(GULLS), o = new THREE.Object3D()
+  const proxies = Array.from({ length: GULLS }, () => { const p = new THREE.Object3D(); p.userData.kind = 'mås'; flock.group.add(p); return p })
+  scene.add(flock.group)
+  for (let i = 0; i < GULLS; i++) {
     const [cx, cz] = at(r.range(330, 1000), r.range(380, 840))
-    gulls.push({ g, L, R, cx, cz, rad: r.range(30, 90), y: r.range(26, 60), w: r.range(.12, .25) * (r() < .5 ? -1 : 1), ph: r() * 6 })
+    gulls.push({ cx, cz, rad: r.range(30, 90), y: r.range(26, 60), w: r.range(.12, .25) * (r() < .5 ? -1 : 1), ph: r() * 6 })
   }
-  return function update(t) {
-    for (const k of gulls) {
-      const a = k.ph + t * k.w
-      k.g.position.set(k.cx + Math.cos(a) * k.rad, k.y + Math.sin(t * .5 + k.ph) * 3, k.cz + Math.sin(a) * k.rad)
+  function update(t) {
+    gulls.forEach((k, i) => {
+      const a = k.ph + t * k.w, pose = wingPose(t, k.ph)
+      // (each wingbeat lifts the body a little; banked into the circle, a little less while it flaps)
+      o.position.set(k.cx + Math.cos(a) * k.rad, k.y + Math.sin(t * .5 + k.ph) * 3 - pose.arm * .25 * pose.flap, k.cz + Math.sin(a) * k.rad)
       const s = Math.sign(k.w)
-      k.g.rotation.set(s * .3, -Math.atan2(Math.cos(a) * s, -Math.sin(a) * s), 0, 'YXZ')
-      const f = Math.sin(t * 7 + k.ph * 3) * .5
-      k.L.rotation.x = f; k.R.rotation.x = -f
-    }
+      o.rotation.set(s * (.3 - .1 * pose.flap), -Math.atan2(Math.cos(a) * s, -Math.sin(a) * s), 0, 'YXZ')
+      o.scale.setScalar(GULL_SCALE)
+      o.updateMatrix()
+      flock.set(i, o.matrix, pose)
+      proxies[i].position.copy(o.position)
+    })
+    flock.done()
   }
+  function near(x, y, camera, rect) {
+    let best = null, bd = NEAR_PX
+    for (const p of proxies) {
+      _s.copy(p.position).project(camera)
+      if (_s.z > 1 || _s.z < -1) continue
+      const d = Math.hypot(rect.left + (_s.x + 1) / 2 * rect.width - x, rect.top + (1 - _s.y) / 2 * rect.height - y)
+      if (d < bd) { bd = d; best = p }
+    }
+    return best
+  }
+  update(0)
+  return Object.assign(update, { flock, proxies, near })
 }

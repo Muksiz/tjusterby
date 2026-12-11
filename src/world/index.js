@@ -25,6 +25,7 @@ import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { buildWinter, snowifyScene, snowSpot } from './winter.js'
 import { buildFlood, HAMMARS } from './flood.js'
 import { createRoadTool } from './roadtool.js'
+import { createKeys, keyStep, keyTyping } from './keys.js'
 import { setRoadActions } from './roadgraph.js'
 import { viewWindow, easeCover, sameCover } from './view.js'
 
@@ -71,8 +72,6 @@ export async function createWorld(container, hooks, opts = {}) {
   controls.minPolarAngle = .1
   controls.zoomToCursor = true
   controls.zoomSpeed = 1.2
-  controls.listenToKeyEvents(renderer.domElement)
-  controls.keyPanSpeed = 22
 
   // lights
   const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5d6b3a, .9)
@@ -398,9 +397,30 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [towns.kungsObj, 'kungsporten']]) obj.userData.kind = kind
   const el = renderer.domElement
   // (developer mode: B shows or hides the collision boxes, but not while typing in a field)
+  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, Space up, Shift down, R fast;
+  // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
+  const keys = createKeys()
+  // (Space and the arrows would scroll the page, and Space press a button just clicked: the camera has them instead)
+  const typing = e => {
+    if (roadEd && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) return true
+    const a = document.activeElement
+    return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible'))
+  }
+  const own = e => e.code.startsWith('Arrow') || e.code === 'Space'
+  addEventListener('keydown', e => { if (keys.down(e, typing(e)) && own(e)) e.preventDefault() })
+  addEventListener('keyup', e => { if (keys.up(e) && own(e) && !typing(e)) e.preventDefault() })
+  addEventListener('blur', () => { keys.clear(); rightDrag = false })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); rightDrag = false } })
+  // releasing a right-click drag off the canvas (e.g. over the panel) would open the browser menu; suppress it, and if
+  // a menu still opens (Firefox opens it on Shift+right-click regardless), drop held keys so none stick after it closes
+  let rightDrag = false, rightUp = -1e9
+  addEventListener('pointerup', e => { if (e.button === 2 && rightDrag) { rightDrag = false; rightUp = performance.now() } })
+  addEventListener('pointercancel', () => { rightDrag = false })
+  addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
+  addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
-  el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
-  el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
+  el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now() } })
+  el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
     if (roadEd) return // the road editor has the clicks
@@ -409,6 +429,11 @@ export async function createWorld(container, hooks, opts = {}) {
     // (debug mode: a background car near the click, unless one of the player's vehicles was hit: follow it)
     // (or a junction: its K label first, then a car, then near the junction's middle: follow the junction)
     if (!e.shiftKey && !FOLLOW_KINDS.includes(h?.kind) && dm.click(e.clientX, e.clientY, !!h)) return
+    // a gull near the click (they're small, so near is enough), unless a vehicle, a bale or the golden bale was hit
+    if (where === 'main' && !FOLLOW_KINDS.includes(h?.kind) && h?.kind !== 'bale' && h?.kind !== 'golden') {
+      const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect())
+      if (g) { startFollow(g); return }
+    }
     if (!h) return
     // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
     // and on to another line, to clear a jam)
@@ -486,7 +511,12 @@ export async function createWorld(container, hooks, opts = {}) {
       ray.setFromCamera(ndc, camera)
       if (where === 'main' && tabletop.hit(ray)) { hover = 'kompass'; el.style.cursor = 'grab'; overlay.tip(hooks.tip?.('kompass') || null, mouse.x, mouse.y); return }
     }
-    const h = pick(mouse.x, mouse.y)
+    let h = pick(mouse.x, mouse.y)
+    // (a gull near the pointer, as a click would take it)
+    if (where === 'main' && !FOLLOW_KINDS.includes(h?.kind) && h?.kind !== 'bale' && h?.kind !== 'golden') {
+      const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect())
+      if (g) h = { kind: 'mås', obj: g }
+    }
     const key = h ? h.kind + (h.index ?? '') + (h.obj?.id ?? '') : null
     el.style.cursor = h ? 'pointer' : ''
     if (!h) { overlay.tip(null); hover = null; return }
@@ -725,6 +755,11 @@ export async function createWorld(container, hooks, opts = {}) {
         controls.target.add(d); camera.position.add(d)
       }
     }
+    // (the keyboard moves the camera: that lets go of a vehicle followed, or stops a flight, as a drag would)
+    if (!cine && keyStep(keys, camera.position, controls.target, dt, { x0: BOARD.x0 - 60, x1: BOARD.x1 + 60, z0: BOARD.z0 - 60, z1: BOARD.z1 + 60 }, { min: controls.minDistance, max: controls.maxDistance })) {
+      fly = null
+      if (follow) { follow = null; hooks.onFollow?.(null) }
+    }
     controls.target.x = clamp(controls.target.x, BOARD.x0 - 60, BOARD.x1 + 60)
     controls.target.z = clamp(controls.target.z, BOARD.z0 - 60, BOARD.z1 + 60)
     controls.update()
@@ -804,7 +839,7 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     debugAll(k = 'dumper') { return vehicles.all.filter(o => o.userData.kind === k && o.visible).map(o => [Math.round(o.position.x), Math.round(o.position.z)]) },
     fps: 0,
-    debug: import.meta.env.DEV ? { L, infra, terrain: terrain.terrain, THREE } : null,
+    debug: import.meta.env.DEV ? { L, infra, terrain: terrain.terrain, THREE, camera, controls } : null,
     get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures } },
     pop: (pos, text, cls) => overlay.pop(pos, text, cls),
     home: () => flyTo(home(), 1.8, where),

@@ -74,7 +74,7 @@ export const CAR_SIZE = .8, BIG_SIZE = .7
 const LIGHT_BACK = 2.5
 // the player's vehicles' collision boxes: [half length, half width] as the models are drawn (unscaled; all at BIG_SIZE
 // on the map), the cab and body, not the mirrors (vehicles.js movers, pathClear, the cars)
-const BOX = { lastbil: [6.05, 1.75], buss: [6.55, 1.45], dumper: [6.1, 1.75], sopbil: [6, 1.6], trailer: [5.6, 1.7], hax: [5.2, 1.5], ville: [1.93, .9] }
+const BOX = { lastbil: [6.9, 1.75], buss: [6.9, 1.5], dumper: [6.1, 1.75], sopbil: [6, 1.6], trailer: [5.6, 1.7], hax: [5.2, 1.5], ville: [1.93, .9] }
 // a bus at a stop: how long it indicates before it leaves (s), and how far a car must reach past its tail to count as
 // beside it rather than behind (see shuttle)
 const BUS_BLINK = 1.3, BUS_BESIDE = 1.5

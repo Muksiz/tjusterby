@@ -22,7 +22,7 @@ const { fmt } = await import('./source.js')
 
 // the models to edit: a name and how to build one (the builders' arguments where they take any)
 const LIST = [
-  ['Dump truck (IFK)', () => MODELS.dumper()], ['Tanker', () => MODELS.lastbil(0)], ['Tanker (2)', () => MODELS.lastbil(1)],
+  ['Dump truck (IFK)', () => MODELS.dumper()], ['Tanker', () => MODELS.lastbil(0)],
   ['Bus', () => MODELS.buss()], ['Rubbish truck', () => MODELS.sopbil()], ['Tractor', () => MODELS.traktor()],
   ['Low-loader', () => MODELS.lowboy()], ['Excavator', () => MODELS.digger()], ['Ville\'s taxi', () => MODELS.ville()],
   ['Car', () => { const g = new THREE.Group(); g.add(mesh(carGeo)); return g }],

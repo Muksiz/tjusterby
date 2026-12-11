@@ -6,6 +6,7 @@ import { BOARD, rng, makeNoise, clamp, lerp, smooth, sampleCurve, clipToBoard, i
 import { shapeRoads, levelRoads } from './roadnet.js'
 import { fromShaped, replay, streetNet, actionsOf } from './roadgraph.js'
 import { shapesOf } from './roadgeom.js'
+import { REF_YARD } from './refineryplan.js'
 
 // ---------- sites (map units) ----------
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
@@ -26,8 +27,9 @@ export const SITES = {
   busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
   // Borgå station on Östbanan; its building faces the town to the north
   borgaSt: [700, 150],
-  // the big SKÖLDVIK OLJERAFFINADERI sign by the Sköldvik road, across it from the tip
-  refSign: [240, 510],
+  // the big SKÖLDVIK OLJERAFFINADERI sign at the end of the Sköldvik road: east of the turning circle, south of Neste's
+  // staff car park (clear of it: sites.js NESTE_LOT), turned refSignA
+  refSign: [249, 526], refSignA: -.5,
   // the bar at the end of the road into Hammars, facing barFace (where the road ends), and its big screen on the shore,
   // facing the bar (sites.js; both go under with Hammars, see flood.js)
   bar: [551.5, 287.3], barFace: [557.2, 281.4], barScreen: [564, 277],
@@ -370,8 +372,8 @@ export const MAIN = {
     { road: 'r9', ramps: KUNGSPORTEN_RAMPS.east, on: ['ramp5'], taper: 16, along: 6 },
     { road: 'r9', ramps: KUNGSPORTEN_RAMPS.west, on: ['ramp8'], taper: 16, along: 6, clear: 3 },
   ],
-  built: { polys: [BORGA, REF], circles: [[...KREPPELBY, 30]], rects: [[TJ[0] - 50, TJ[1] - 54, TJ[0] + 40, TJ[1] + 36]] },
-  paved: [[BORGA, 'rgba(206,199,180,.92)'], [REF, 'rgba(196,200,193,.95)']], plots: BORGA,
+  built: { polys: [BORGA, REF, REF_YARD], circles: [[...KREPPELBY, 30]], rects: [[TJ[0] - 50, TJ[1] - 54, TJ[0] + 40, TJ[1] + 36]] },
+  paved: [[BORGA, 'rgba(206,199,180,.92)'], [REF, 'rgba(184,186,178,.95)'], [REF_YARD, 'rgba(184,186,178,.95)']], plots: BORGA,
   // Tjusterby's village green and yards
   greens: [[TJ[0] + 4, TJ[1], 46, 30]],
   // the forest west of Tolkis bollplan, between the pitches and Borgå å

@@ -65,7 +65,9 @@ describe('bird assets', () => {
   test('a gull has two wings to flap, mirrored, and shares its wing and material', () => {
     const a = gull(), b = gull()
     expect(a.L.isMesh && a.R.isMesh).toBe(true)
-    expect(a.R.scale.z).toBe(-1)
+    // (the right wing is the left one's mirror image: its own geometry, not a scale of -1, see tests/gull.test.js)
+    expect(a.R.scale.z).toBe(1)
+    expect(a.L.position.z).toBeCloseTo(-a.R.position.z)
     expect(a.L.geometry).toBe(b.L.geometry)
     expect(a.L.material).toBe(b.L.material)
     expect(a.position.length()).toBe(0)

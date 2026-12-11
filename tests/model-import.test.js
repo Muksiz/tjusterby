@@ -3,7 +3,7 @@
 // read and edit part by part; and the raggare's yank and Volvo made that way (yank.js, cruiser.js, volvo.js).
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
-import { parseObj, placeShapes, roleOf, pieces, modelSource, shapesSource, ROLE_COLORS } from '../scripts/model-import.js'
+import { parseObj, placeShapes, placePair, roleOf, pieces, modelSource, shapesSource, ROLE_COLORS } from '../scripts/model-import.js'
 import { partInfo, editPart } from '../src/editor/source.js'
 
 // an OBJ as Tinkercad writes one: z up, in millimetres, each shape an object (o) and group (g) in one colour
@@ -185,6 +185,47 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     expect(disp().length).toBe(2); expect(disp().every(c => !c.visible)).toBe(true)
     g.userData.route('2H'); expect(disp().every(c => c.visible && c.material.map)).toBe(true)
     expect(disp().map(c => Math.sign(c.position.x)).sort()).toEqual([-1, 1])
+  })
+  test('a truck and its trailer: coupled at their green cylinders, one scale, the hinge and the trailer\'s wheels', () => {
+    // the trailer exported somewhere else entirely (+100 along x): its cylinder still brings it to the truck's
+    const sh = (d, list) => list.map(([c, bs]) => [c, bs.map(([x0, x1, y0, y1, z0, z1]) => [x0 + d, x1 + d, y0, y1, z0, z1])])
+    const truck = parseObj(tinkerObj([
+      [0x3b55a3, [[20, 40, -8, 8, 3, 30]]], [0x2b2e31, [[34, 38, -9, 9, 0, 6], [22, 26, -9, 9, 0, 6]]],
+      [0xffffff, [[40, 41, -7, -5, 5, 7], [40, 41, 5, 7, 5, 7]]], [0xff0000, [[19, 20, -7, -5, 4, 5], [19, 20, 5, 7, 4, 5]]],
+      [0x00ff00, [[24, 26, -1, 1, 8, 10]]],
+    ]))
+    const trailer = parseObj(tinkerObj(sh(100, [
+      [0xdde2e4, [[-20, 28, -8, 8, 8, 30]]], [0x2b2e31, [[-15, -11, -9, 9, 0, 6], [-10, -6, -9, 9, 0, 6]]],
+      [0x4c4c4c, [[18, 19, -6, 6, 2, 8]]], [0xff0000, [[-21, -20, -7, -5, 4, 5], [-21, -20, 5, 7, 4, 5]]],
+      [0x00ff00, [[24, 26, -1, 1, 8, 10]]],
+    ])))
+    const R = placePair(truck, trailer, { length: 6.1 })
+    const all = [...R.truck, ...R.trailer], X = p => p.at[0]
+    // one scale for both (61 long coupled: 6.1), the trailer behind, nothing green left
+    expect(Math.max(...all.map(X)) - Math.min(...all.map(X))).toBeLessThan(6.1)
+    expect(all.some(p => p.role === 'hinge')).toBe(false)
+    expect(R.trailer.length).toBe(5); expect(R.truck.length).toBe(6)
+    // (x -21..41 coupled, so scaled by 6.1 / 62 about its middle, 10) the hinge where the cylinders were, x 25, and the
+    // trailer's wheels' middle, -10.5
+    const k = 6.1 / 62
+    expect(R.hinge[0]).toBeCloseTo((25 - 10) * k, 2)
+    expect(R.axle).toBeCloseTo((-10.5 - 10) * k, 2)
+    // both ends' tail lights: the truck's own at its back (under the trailer), the trailer's at its
+    expect(R.truck.filter(p => p.role === 'tail').length).toBe(2); expect(R.trailer.filter(p => p.role === 'tail').length).toBe(2)
+    expect(() => placePair(truck, parseObj(tinkerObj([[0xdde2e4, [[0, 10, -8, 8, 8, 30]]]])), { length: 6 })).toThrow(/green/)
+  })
+  test('the tanker (tanker.js): hinged at the cylinders, side markers always lit, only the low corner lamps blink', async () => {
+    const { lastbil, KINGPIN, TRAILER_AXLE } = await import('../src/assets/vehicles/tanker.js')
+    const { BLINK_ON, MARK_ON } = await import('../src/assets/vehicles/lights.js'), cab = await import('../src/assets/vehicles/tanker-cab.js')
+    expect(KINGPIN).toBe(cab.HINGE[0]); expect(TRAILER_AXLE).toBeLessThan(-4)
+    const g = lastbil(0), tr = g.userData.trailer, lamps = () => [...g.children, ...tr.children]
+    expect(tr.position.x).toBe(KINGPIN)
+    const lit = () => lamps().filter(c => c.material === BLINK_ON).length, marks = () => lamps().filter(c => c.material === MARK_ON).length
+    g.userData.markers(null, .1); expect(lit()).toBe(0); expect(marks()).toBe(4)
+    g.userData.markers(-1, .1); expect(lit()).toBe(2); expect(marks()).toBe(4)
+    g.userData.markers(2, .1); expect(lit()).toBe(4)
+    // the beams from the low corner headlights
+    expect(g.userData.flare[0].position.y).toBeLessThan(1.2)
   })
   test('the Volvo (volvo.js): headlights, running lights and indicators at its ends, lit as they should be', async () => {
     const V = await import('../src/assets/vehicles/volvo.js')
