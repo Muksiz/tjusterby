@@ -303,6 +303,9 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .loader{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:20px;background:var(--map);overflow:hidden;
   transition:opacity .55s ease,visibility 0s}
 .loader.err{padding:20px 20px 20px calc(var(--cover) + 20px)}
+/* a failed map leaves the settings (and restarting) within reach; the buttons that need the map go */
+.loader.err~.tools{z-index:5}
+.loader.err~.tools>:not(#vset,#vpaper){display:none}
 .loader[hidden]{display:none}
 .loader.out{opacity:0;pointer-events:none}
 .loadbg{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;opacity:0;transform:scale(1.03);filter:blur(2px) brightness(.72) saturate(.95);pointer-events:none;
