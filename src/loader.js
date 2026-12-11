@@ -49,7 +49,7 @@ export function snowifyPreview(data) {
 
 export function createLoadState() {
   let progress = 0
-  let message = 'Bygger Tjusterby…'
+  let message = 'Laddar karta'
   let done = false
   let error = false
 
@@ -72,7 +72,7 @@ export function createLoadState() {
       }
       return snapshot()
     },
-    finish(msg = 'Klar') {
+    finish(msg) {
       if (typeof msg === 'string' && msg) message = msg
       progress = 1
       done = true
@@ -83,7 +83,7 @@ export function createLoadState() {
       error = true
       return snapshot()
     },
-    reset(msg = 'Bygger Tjusterby…') {
+    reset(msg = 'Laddar karta') {
       progress = 0
       message = msg
       done = false

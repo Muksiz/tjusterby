@@ -5,7 +5,7 @@ import { createLoadState, previewCrop, snowifyPreview } from '../src/loader.js'
 describe('loading screen state', () => {
   test('starts at 0% and updates monotonically, clamped to [0, 1]', () => {
     const ld = createLoadState()
-    expect(ld.snapshot()).toEqual({ progress: 0, pct: 0, message: 'Bygger Tjusterby…', done: false, error: false })
+    expect(ld.snapshot()).toEqual({ progress: 0, pct: 0, message: 'Laddar karta', done: false, error: false })
 
     const a = ld.update('Läser kartan…', .25)
     expect(a.pct).toBe(25)
