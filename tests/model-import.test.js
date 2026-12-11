@@ -224,6 +224,11 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     g.userData.markers(null, .1); expect(lit()).toBe(0); expect(marks()).toBe(4)
     g.userData.markers(-1, .1); expect(lit()).toBe(2); expect(marks()).toBe(4)
     g.userData.markers(2, .1); expect(lit()).toBe(4)
+    // the cab's paint in the hauliers' colours, one a truck
+    const { TANKER_PAINT } = await import('../src/assets/vehicles/tanker.js')
+    const paintOf = t => t.children.find(c => c.geometry === cab.paint).material.color.getHex()
+    expect(paintOf(lastbil(0))).toBe(TANKER_PAINT[0]); expect(paintOf(lastbil(1))).toBe(TANKER_PAINT[1])
+    expect(paintOf(lastbil(TANKER_PAINT.length))).toBe(TANKER_PAINT[0])
     // the beams from the low corner headlights
     expect(g.userData.flare[0].position.y).toBeLessThan(1.2)
   })
