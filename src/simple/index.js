@@ -17,7 +17,8 @@ import { setRoadActions, actionsOf, replay } from '../world/roadgraph.js'
 import { applyLive, createRoadTool } from '../world/roadtool.js'
 import { createForest, buildHouses } from './nature.js'
 import { plantChunk, houseGrid } from './forest.js'
-import { buildPlaces } from './places.js'
+import { buildPlaces, buildRefinery } from './places.js'
+import { planRefinery, levelRefinery, signAngle } from './refinery.js'
 import { buildOverlay } from '../world/overlay.js'
 import { debugMode } from '../world/debugmode.js'
 import { KIND } from './paint.js'
@@ -151,8 +152,10 @@ export async function createWorld(container, hooks, opts = {}) {
   useGamePlaces(S, places.game ?? {})
   // (Kungsporten's car park turned with its stores, as the import placed them)
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
-  // the airport's plot (airport.js): level, open and clear of streets, houses and water from the start, as on the board
-  const plot = levelPlot(ground0), natural = plot.height
+  // the airport's plot (airport.js): level, open and clear of streets, houses and water from the start, as on the board;
+  // Sköldvik oil refinery (refinery.js): its footprints levelled to a graded industrial pad
+  const refPlan = planRefinery()
+  const plot = levelPlot(ground0), refLevel = levelRefinery(plot.height, refPlan), natural = refLevel.height
   clearPlot(N)
   const wlev = B.wlev
   {
@@ -198,7 +201,7 @@ export async function createWorld(container, hooks, opts = {}) {
   await paint()
   // (none on the railway's way: as on the board, it is kept clear from the start)
   const houses = houseList(hlist)
-    .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2))
+    .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2))
   const houseMesh = buildHouses(scene, houses, L.height)
   buildPlaces(scene, places, L.height)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
@@ -207,14 +210,16 @@ export async function createWorld(container, hooks, opts = {}) {
     lot.position.set(x, L.height(x, z), z); lot.rotation.y = a
     scene.add(lot)
   }
-  // (no tree on a house, a tank or a landmark)
-  const SITE_R = { cathedral: 16, kungsporten: 34, refinery: 40 }
+  // (no tree on a house, the refinery or a landmark)
+  const SITE_R = { cathedral: 16, kungsporten: 34 }
   // (nor on the airport's plot: its own forest, buildAirForest, stands there until it is felled)
   const plotPts = []
   for (let u = -AIR.len / 2 - PLOT.du; u <= AIR.len / 2 + PLOT.du; u += 8) for (let v = PLOT.v0; v <= PLOT.v1; v += 8) { const [x, z] = fromRunway(u, v); plotPts.push({ x, z, w: 12, d: 12 }) }
-  // (the landmarks, the refinery's tanks and the game's places: no road through them either, roadtool.js)
-  const siteList = [...places.tanks.map(t => ({ x: t.x, z: t.z, w: t.r * 1.5, d: t.r * 1.5 })),
-    ...Object.entries(places.sites).filter(([, p]) => p).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
+  const refSignA = signAngle(SITES.refSign, L.roads)
+  // (the landmarks, the refinery and the game's places: no road through them either, roadtool.js)
+  const siteList = [
+    ...refPlan.clearances(SITES.refSign, refSignA),
+    ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
     ...Object.entries(places.game ?? {}).filter(([k, p]) => typeof p[0] === 'number' && places.rooms?.[k] > 0).map(([k, p]) => ({ x: p[0], z: p[1], w: places.rooms[k] * 1.42, d: places.rooms[k] * 1.42 }))]
   const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...houses, ...siteList])
   let hg = freeOf([])
@@ -222,7 +227,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const sg = houseGrid(siteList)
     L.houses = houses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
     L.nearSite = (x, z, pad = 0) => !sg.free(x, z, pad)
-    L.keepOut = (x, z, pad = 0) => onPlot(x, z, pad) || onLots(x, z, pad)
+    L.keepOut = (x, z, pad = 0) => onPlot(x, z, pad) || onLots(x, z, pad) || refPlan.onRefinery(x, z, pad)
   }
   // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
   const ways = planner(L.net.graph)
@@ -254,6 +259,8 @@ export async function createWorld(container, hooks, opts = {}) {
   L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   const emit = buildParticles(scene)
   emit.setQuality(curQuality)
+  // Sköldvik oil refinery (refinery.js + places.js): full reworked plant, animated flare, stacks, workers and entrance sign
+  const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA } })
   // (built on its embankment: under the track the ground is the bank's top, so buildRail lays a deck only on the viaducts,
   // and the shoulder slopes from it down to the real ground, railBankW out)
   L.map.railBankW = 13
@@ -291,6 +298,7 @@ export async function createWorld(container, hooks, opts = {}) {
     onVilleCrash: pos => hooks.onVilleCrash?.(pos),
     onMeet: place => hooks.onMeet?.(place),
   })
+  L.map.nesteStaff = refPlan.staff
   const sites = buildSites(L, scene, rail, emit, vehicles)
   // the forest on the airport's plot (world/nature.js), felled by the first airport step (p_air0)
   // (only its trees on the plot: the outline given is the plot's own, a little inside it)
@@ -770,8 +778,10 @@ export async function createWorld(container, hooks, opts = {}) {
       if (railState.p >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
     gem.update(dt, reduce)
-    // the sea: the tanker on its voyage (still once the refinery is paperclips), the boats and gulls, the anglers
-    tanker?.update(clock, gem.stage != null && gem.stage >= 3, reduce, winterK)
+    // the refinery (animated flare, day/night workers and stacks) and the sea (tanker, boats, gulls, anglers)
+    const refOff = gem.stage != null && gem.stage >= 3
+    refinery.update(clock, night, refOff, reduce)
+    tanker?.update(clock, refOff, reduce, winterK)
     if (!reduce && !frozen) { boats(clock, gem.stage != null ? inGem : null); gulls(clock) }
     fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
     if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }

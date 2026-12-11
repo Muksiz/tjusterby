@@ -728,7 +728,16 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   `nature.js` (trees baked into merged static vertex-colored chunk meshes across 3 LOD tiers: pre-built whole-map 512-unit
   LOD 2 super-chunks plus lazy time-budgeted 128-unit LOD 1/LOD 0 chunks with per-chunk frustum culling, LOD 0 shadows and
   wind sway on High only; the houses),
-  `places.js` (the cathedral, Kungsporten's stores and the Sköldvik refinery from `src/assets/buildings/`). Place names use
+  `places.js` (the cathedral and Kungsporten's stores via `buildPlaces`, and the full reworked Sköldvik oil refinery via
+  `buildRefinery`, ported from `world/towns.js` with `src/assets/buildings/refinery.js` and `assets/people/worker.js`:
+  crude/product tanks in walled bunds, LPG spheres, process unit, pipe racks with expansion loop, stacks, light masts,
+  control room, 16 daytime workers, animated night flare with PointLight glow/smoke/sparks, GEM-1 shutdown, and the
+  `SKÖLDVIK OLJERAFFINADERI` entrance sign; the pier and tanker stay on the Sköldvik coast via `sea.js` `harbour`),
+  `refinery.js` (no three.js, issue #178: `planRefinery` shifts `world/refineryplan.js` intact onto Sköldvik's industrial
+  ground with `L.map.nesteStaff` placing Neste's staff car park beside the control room's door, `levelRefinery` levels a
+  graded pad under the footprints while leaving roads and shore untouched, `signAngle` aligns the entrance sign along
+  Nestevägen with posts behind it, and `clearances` / `onRefinery` keep trees, houses and player-built roads off the
+  plant; tested by `tests/simplerefinery.test.js`). Place names use
   the old board's overlay. `world/geo.js` `setBoard` sets the board's rectangle for the road code before anything is
   built.
 - Graphics quality (`Grafik -> Låg / Hög`, issues #171–#175): `main.js` sets `data-quality="low"` on `<html>` (disabling
