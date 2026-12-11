@@ -4,6 +4,7 @@
 // (roads, rail, water) keeps its colour.
 import * as THREE from 'three'
 import { lerp } from './geo.js'
+import { snowFall } from './speeds.js'
 
 const uSnow = { value: 0 }
 // Snäckviken: a little bay where it is always winter, whatever the season switch says (x, z, radius)
@@ -188,11 +189,14 @@ export function buildWinter(scene, { water, boats, quality, reduce, spot: hasSpo
     // now: skip the fade (when the map loads)
     set(v, now = false) { on = !!v; if (now) k = +on },
     get on() { return on },
+    // how hard it snows now, 0..1 (speeds.js snowFall: showers that come and go; the cars slow down in them)
+    get fall() { return k * snowFall(t) },
     setQuality(q) { if (flakes) flakes.geometry.setDrawRange(0, q === 'high' ? 5000 : 1000) },
     // k eases towards on/off; returns it for the lighting
     // gone: Snäckviken has turned to paperclips (or the board has), and its winter with it
     update(dt, camera, dist, pxScale, night, gone = false) {
       spot(dt, pxScale, night, gone)
+      t += dt
       k = reduce ? +on : Math.max(0, Math.min(1, k + (on ? dt : -dt) / 2.5))
       uSnow.value = k
       wm.color.copy(summer.color).lerp(ice, k)
@@ -213,8 +217,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, spot: hasSpo
           u.uOff.value.set(u.uOff.value.x % 1, u.uOff.value.y % 1, u.uOff.value.z % 1)
           lastCentre.copy(centre)
           flakes.position.copy(centre)
-          t += dt
-          u.uT.value = t; u.uS.value = S; u.uPx.value = pxScale; u.uA.value = k * .85; u.uB.value = lerp(1, .45, night)
+          u.uT.value = t; u.uS.value = S; u.uPx.value = pxScale; u.uA.value = k * .85 * lerp(.12, 1, snowFall(t)); u.uB.value = lerp(1, .45, night)
         }
       }
       return k

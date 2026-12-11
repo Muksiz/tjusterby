@@ -34,6 +34,7 @@ import { buildVehicles } from './vehicles.js'
 import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
 import { planner, smallStreets } from './ways.js'
+import { mapLimits } from './speeds.js'
 import { faceStreets, gateTracks, placeDirt, fleetRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
@@ -298,6 +299,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the trucks and buses keep to the main roads: ways.js smallStreets)
   // (and the background cars' trips weigh the streets the same: traffic.js)
   L.roadWeight = smallStreets(L.roads, N)
+  // each street's speed limit (speeds.js), on the map's streets and on the whole network the fleets may route over
+  L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads)
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
   const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
   faceStreets(ways)
@@ -966,6 +969,8 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!reduce && !frozen) { boats(clock, gem.stage != null ? inGem : null); gulls(clock) }
     fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
     if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
+    // (winter's speed caps on the roads: 100 km/h, 80 while it snows, speeds.js)
+    vehicles.weather(winterK, winter.fall)
     vehicles.update(clock, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
     sites.update(clock, frozen ? 0 : dt, night, reduce, winterK)
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
@@ -1144,6 +1149,8 @@ export async function createWorld(container, hooks, opts = {}) {
     setCover(c, now = false) { coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
     // day, night or the cycle (daytime.js TIME_MODES); summer, winter or the cycle (SEASONS)
     setTime(mode) { if (TIME_MODES.includes(mode)) timeMode = mode },
+    // (winter's speed cap on the roads now, km/h: Infinity, 100, or 80 while it snows; speeds.js)
+    speedCap: () => vehicles.cap,
     setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; const w = winterAt(mode, yearT); winter.set(w); lv?.winter.set(w) },
     setTimeOfDay(v) { tod = v },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back

@@ -20,6 +20,7 @@ import { carGeo, carLamps } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
+import { kmh, VEHICLE_MAX, winterCap } from './speeds.js'
 
 // articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles, o
 // just posed on a path at s (on: { P, s, dir, m }, m: the lane it is in, as poseOnPath's offset is multiplied: -1 out in
@@ -206,6 +207,8 @@ const GOLD = .6180339887
 export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // the gravel road out to Hax (its potholes; paved with p_haxvag): the board's r12, or the map's own (L.map.haxRoad)
   const HAX_ROAD = L.map.haxRoad ?? 'r12'
+  // winter's cap on everyone's speed, km/h and units a second (weather)
+  let capKmh = Infinity, capU = Infinity
   const root = new THREE.Group()
   scene.add(root)
   const all = [] // pickable { obj, kind }
@@ -345,13 +348,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     return false
   }
-  // how fast the player's trucks go at s along P, as a share of their speed (the E18's): a little slower on the other
-  // roads, slow in car parks, across fields, in loops and round roundabouts, and near Kungsporten, Kullo åkeri, Box
+  // how fast the player's trucks go at s along P, as a share of their top speed (80 km/h, speeds.js): the street's
+  // limit, slow in car parks, across fields, in loops and round roundabouts, and near Kungsporten, Kullo åkeri, Box
   // Schakt, Biltema and Snigel (pacedAt: the same, smoothed over a few units either side)
   const SLOW_IDS = new Set(['lot', 'field', 'loopin', 'loopout', 'ring']), SLOW_NEAR = [[SITES.kungsporten, 45], [SITES.depot, 45], [SITES.schakt, 40], [SITES.biltema, 32], [SITES.snigel, 32]]
+  const limitOf = L.speedLimit ?? (id => id === 'e18' || id.startsWith('ramp') ? 120 : 64)
   const paceAt = (P, s) => {
     const id = P.ids?.[P.index(clamp(s, 0, P.len))] ?? ''
-    let f = id === 'e18' || id.startsWith('ramp') ? 1 : SLOW_IDS.has(id) ? .45 : .8
+    let f = SLOW_IDS.has(id) ? .45 : Math.min(1, limitOf(id) / VEHICLE_MAX.lastbil)
     P.at(clamp(s, 0, P.len), _pc)
     for (const [[x, z], r] of SLOW_NEAR) { const d = Math.hypot(_pc[0] - x, _pc[2] - z); if (d < r) f = Math.min(f, lerp(.5, f, smooth(r * .4, r, d))) }
     return f
@@ -676,7 +680,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // (the models' lengths, at the size they are drawn at: all of them BIG_SIZE)
     wb *= BIG_SIZE; half = (BOX[kind]?.[0] ?? half) * BIG_SIZE
     const list = [], paths = [].concat(path).map(P => pace ? bendCost(P, pacedAt) : P), backs = back ? [].concat(back).map(P => pace ? bendCost(P, pacedAt) : P) : null
-    let lastT = null
+    // (its own clock, running slower while winter caps its speed below its top speed: rate)
+    let lastT = null, rawT = null, ownT = 0
     const A = .08
     const ease = u => u < A ? u * u / (2 * A) / (1 - A) : u > 1 - A ? 1 - (1 - u) ** 2 / (2 * A) / (1 - A) : (u - A / 2) / (1 - A)
     // a path's length by the clock (P.cost: slower in places, as the rubbish trucks in their turning loop, or standing at a bus stop on the way), and where along it
@@ -715,6 +720,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         return true
       },
       update(t, still) {
+        if (rawT == null) ownT = t
+        ownT += Math.max(0, t - (rawT ?? t)) * Math.min(1, capKmh / (VEHICLE_MAX[kind] ?? VEHICLE_MAX.bil)); rawT = t; t = ownT
         const dt = Math.max(0, t - (lastT ?? t)); lastT = t
         // where v is at clock tc: { s, dir, leg, P, moving }, and while it is turning round at the far end, turn (seconds
         // into the turn), or unload (true while it unloads)
@@ -1234,7 +1241,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               // (a little quicker to and from the coffee, but never faster than the trucks on the E18; slow near the ends
               // of a trip, a building site or the yard, and in the places paceAt says)
               const hurry = mode === 'break' || P.coffee ? 1.25 : 1
-              const ds = v.dir * speed * hurry * dt * ringK(P, v.s, v.dir) * clamp(ends / 26, .3, 1) * clamp(1 - bend * .45, .4, 1) * easeF(v, follow, dt) * pacedAt(P, v.s)
+              const ds = v.dir * speed * hurry * dt * ringK(P, v.s, v.dir) * clamp(ends / 26, .3, 1) * clamp(1 - bend * .45, .4, 1) * easeF(v, follow, dt) * pacedAt(P, v.s) * Math.min(1, capKmh / VEHICLE_MAX.dumper)
               // home is taken: wait HOLD out until it is free. With a dock: at its turn-off, turn into it if it is free,
               // else wait there
               const docks = dock && v.dir < 0 && !P.rest && !P.yard && kit?.v !== v
@@ -1314,7 +1321,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const _d0 = [0, 0], _d1 = [0, 0], _kv = new THREE.Vector3()
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
   const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
-  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: 24, dwell: 3, park: 14, wb: 7, max: MAP_CAP.lastbil, pace: true }, infra.routes.lastbilHem) : idle('lastbil')
+  const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: kmh(VEHICLE_MAX.lastbil), dwell: 3, park: 14, wb: 7, max: MAP_CAP.lastbil, pace: true }, infra.routes.lastbilHem) : idle('lastbil')
   // Box Schakt's dump trucks. jok: which of them (by purchase order) carry Jokerit's sticker; once Jokerit is bankrupt
   // (bust) they keep it until they are next back at the yard. destroy(i): Pedro sabotages truck i: it leaves the fleet
   // at once (game.js has already taken it off the count, and moved the later ones up), burns where it stands for
@@ -1322,7 +1329,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   let jokBust = false
   const WRECK = 14, wrecks = []
   const dumpers = infra.routes.dumpers ? roam('dumper', infra.routes.dumpers, () => MODELS.dumper(), {
-    speed: 20, dwell: 5, wb: 6, max: MAP_CAP.dumper, coffee: infra.routes.coffee, yard: infra.routes.yard, kit: true, dock: infra.routes.dock,
+    speed: kmh(VEHICLE_MAX.dumper), dwell: 5, wb: 6, max: MAP_CAP.dumper, coffee: infra.routes.coffee, yard: infra.routes.yard, kit: true, dock: infra.routes.dock,
     // back at the yard: Jokerit's sticker comes off once the club is gone
     onHome(v) { if (jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
   }) : idle('dumper')
@@ -1361,8 +1368,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
   }
   // Lovisa's rubbish trucks: in from Borgå to tip at Valkom (infra.routes.sopbil); a while off the board between trips
-  const sopbil = infra.routes.sopbil ? shuttle('sopbil', infra.routes.sopbil, () => MODELS.sopbil(), { speed: 20, dwell: 0, park: 12, wb: 6.6, max: MAP_CAP.sopbil }, infra.routes.sopbilHem) : idle('sopbil')
-  const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: 20, dwell: 3, park: 6, wb: 6.6, max: infra.routes.buss.length }, infra.routes.bussHem) : idle('buss')
+  const sopbil = infra.routes.sopbil ? shuttle('sopbil', infra.routes.sopbil, () => MODELS.sopbil(), { speed: kmh(VEHICLE_MAX.sopbil), dwell: 0, park: 12, wb: 6.6, max: MAP_CAP.sopbil, pace: true }, infra.routes.sopbilHem) : idle('sopbil')
+  const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: kmh(VEHICLE_MAX.buss), dwell: 3, park: 6, wb: 6.6, max: infra.routes.buss.length }, infra.routes.bussHem) : idle('buss')
 
   // ----- tractors working the fields around Tjusterby (or round the map's home) -----
   const [hx0, hz0] = L.map.home
@@ -1420,7 +1427,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // junctions on Västra Mannerheimleden, from about 3% of vehicle time held up to over 20%; on again once they can
   // take it)
   const CAR_SMALL = 1.5, CAR_TRIPS = false
-  const TRIPS = CAR_TRIPS && L.roadWeight ? { weight: id => L.roadWeight(id) > 1 ? CAR_SMALL : 1, trips: true } : {}
+  const TRIPS = { ...(CAR_TRIPS && L.roadWeight ? { weight: id => L.roadWeight(id) > 1 ? CAR_SMALL : 1, trips: true } : {}), limit: L.speedLimit }
   let TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [], TRIPS)
   {
     // (a map may ask for fewer: carEvery, a car each so many units of street, none on a street shorter; the simplified
@@ -1502,7 +1509,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       c.x = p[0]; c.y = p[1]; c.z = p[2]
       if (!crowded(c.x, c.z, 12, c, true)) break
     }
-    c.v = c.P ? c.P.vcap[0] * c.vf : 0
+    c.v = c.P ? Math.min(c.P.vcap[0] * c.vf, capU) : 0
   }
   // the blockade on a tour: how far along it the cars stop (on the E18 near the gate), cached per tour
   let gateGen = 0
@@ -1779,7 +1786,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         // (standing in its bay, or at the pumps, for good reason: those behind wait for it)
         if (c.s > pk.s - 1) { c.root = true; c.why = 'park' }
       }
-      const k = c.P.index(c.s), want = Math.min(c.P.vcap[k] * c.vf, Math.sqrt(2 * DEC * .6 * Math.max(0, free - .8)), Math.max(0, free - .8) / .6)
+      const k = c.P.index(c.s), want = Math.min(c.P.vcap[k] * c.vf, capU, Math.sqrt(2 * DEC * .6 * Math.max(0, free - .8)), Math.max(0, free - .8) / .6)
       c.v = clamp(want, c.v - DEC * dt, c.v + CAR_ACC * dt)
       c.wt = c.v < .5 && c.why ? (c.wt || 0) + dt : 0
       // held up this long by someone (or for a junction), not the blockade: drive on through (nobody waits for ever)
@@ -1796,7 +1803,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (c.wait > 0 && (c.wait -= dt) <= 0) {
         if (c.spare > stress) { c.wait = 0; c.P = null; return hide(c, i) }
         const P = c.meetP ?? (c.job ? toWork(c) : TR.fromEdge(c.kind, r)), p = P?.at(0)
-        if (P && !crowded(p[0], p[2], 14, c)) { c.P = P; c.meetP = null; c.s = 0; c.ni = 0; c.v = P.vcap[0] * c.vf; c.x = p[0]; c.y = p[1]; c.z = p[2] }
+        if (P && !crowded(p[0], p[2], 14, c)) { c.P = P; c.meetP = null; c.s = 0; c.ni = 0; c.v = Math.min(P.vcap[0] * c.vf, capU); c.x = p[0]; c.y = p[1]; c.z = p[2] }
         else c.wait = c.job && !P ? 5 : .5
       }
       if (!c.P) return hide(c, i)
@@ -2417,6 +2424,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     },
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic
+    // winter's speed cap (speeds.js winterCap: k, winter's strength, and fall, how hard it snows)
+    weather(k, fall = 0) { capKmh = winterCap(k, fall); capU = kmh(capKmh) },
+    get cap() { return capKmh },
     update(t, dt, still, blockedAt = null, night = 0) {
       blocked = blockedAt; calm = still; worldT = t
       // (where the player's vehicles were last drawn: for the cars and each other to keep clear of)

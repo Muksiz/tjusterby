@@ -15,8 +15,10 @@
 // its free bays and stands there (park: { s, T }: at s, for T seconds), backs out (rev: [s0, s1], driven tail first,
 // with a stop at each end, cusps) and leaves the way it came.
 import { Path, clamp, lerp } from './geo.js'
+import { kmh, VEHICLE_MAX } from './speeds.js'
 
 const LANE = { e18: 1.5, road: 1.3 }
+// (each street's speed, opts.limit: speeds.js; without it, the E18's and the rest's)
 const SPEED = { e18: 26, road: 15 }
 const BUDGET = 1600
 // trips (traffic's trips): the share of goals off the board and in a car park, and how many junctions are goals
@@ -33,7 +35,7 @@ export const BOX = { e18: 12, road: 8.5 }
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
-export function traffic(net, closed = new Set(), parks = [], taken = () => new Map(), works = [], { weight = () => 1, trips = false } = {}) {
+export function traffic(net, closed = new Set(), parks = [], taken = () => new Map(), works = [], { weight = () => 1, trips = false, limit = null } = {}) {
   const G = net.graph, R = G.roads
   // every road end off the board, the way in
   const entries = Object.values(R).flatMap(r => r.ends.flatMap((e, end) => e === 'edge' ? [{ id: r.id, s: end ? r.len : 0, dir: end ? -1 : 1, kind: r.kind }] : []))
@@ -331,7 +333,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     const n = pts.length, vcap = new Float32Array(n), onE18 = new Uint8Array(n)
     for (let i = 0; i < n; i++) {
       const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2)
-      let v = SPEED[kind[i]] ?? SPEED.road
+      let v = limit ? kmh(Math.min(limit(rid[i]), VEHICLE_MAX.bil)) : SPEED[kind[i]] ?? SPEED.road
       if (b - a >= 2) {
         const d1 = unit(pts[i][0] - pts[a][0], pts[i][1] - pts[a][1]), d2 = unit(pts[b][0] - pts[i][0], pts[b][1] - pts[i][1])
         const th = Math.acos(clamp(d1[0] * d2[0] + d1[1] * d2[1], -1, 1)), arc = path.s[b] - path.s[a]

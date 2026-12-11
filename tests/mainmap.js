@@ -36,6 +36,7 @@ import { placeStop, busRoutes } from '../src/world/buses.js'
 import { planner, smallStreets } from '../src/world/ways.js'
 import { levelPlot, onPlot } from '../src/world/airport.js'
 import { buildVehicles } from '../src/world/vehicles.js'
+import { mapLimits } from '../src/world/speeds.js'
 
 export const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 export const DIR = ROOT + 'public/map/main/'
@@ -92,6 +93,7 @@ export function mainRoutes(M = mainMap()) {
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
   const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : smallStreets(L.roads, N), ok: r => r.kind !== 'e18' })
   faceStreets(ways)
+  L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads)
   // (the tips and haul tracks moved onto the map, on open ground off the streets: no houses here)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => M.water(x + u, z + v))
   placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3, { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) })
