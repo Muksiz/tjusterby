@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { rng, clamp, smooth, lerp, Path } from './geo.js'
 import { MAT } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
-import { traffic } from './traffic.js'
+import { traffic, BOX as JBOX } from './traffic.js'
 import { MAP_CAP, STRESS_MAX } from '../caps.js'
 import { buildLights } from './lights.js'
 import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, SHORT_LINK } from './signal.js'
@@ -575,7 +575,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     if (hold) v.jw = (v.jw || 0) + dt
     const goes = go || (!hold && d < 10) || v.jw > BIG_PATIENT
-    v.jNext = { N: J.N, d, eta: Math.max(0, d) / Math.max(spd, 3), minor, bus, go: goes }
+    // nor into it, bus or not, with no room past it for the whole of it: it would stand in the box, and the junction's
+    // other ways with it (a queue of buses for the bus station back across Industrivägen, K119). It waits with its
+    // front short of the box (JBOX.road from the middle, traffic.js) while that is still ahead of it; in it, it goes on
+    // (d is from its front)
+    const toBox = d - JBOX.road
+    const full = !(v.boss > 0) && toBox > -.5 && toBox < 22 && !roomFrom(P, J.s + dir * JBOX.road, dir, half, v)
+    v.jNext = { N: J.N, d, eta: Math.max(0, d) / Math.max(spd, 3), minor, bus, go: goes && !full }
+    if (full) return clamp((toBox - .3) / 10, 0, 1)
     return hold && !goes ? clamp((d - .3) / 10, 0, 1) : 1
   }
   // off a ramp onto the E18 (P's pieces, ramp to e18 the way it drives): slow down and wait while the E18's traffic is

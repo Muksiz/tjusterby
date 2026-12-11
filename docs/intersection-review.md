@@ -245,6 +245,12 @@ counts as a badly flowing junction above.
 - **Don't stop in a junction you can't leave.** Where two junctions are so close that the second's box starts before
   the first's ends, a car goes into the first only when it can also have its turn in the second, and takes both at
   once.
+- Trucks and buses at a junction without lights: they don't go into its box without room past it for the whole
+  vehicle (`junctionYield`), the same as everyone at lights. A bus there still goes before cars, but not into a
+  queue standing across the junction. That queue is buses for Borgå bus station backing up across K119. With
+  this rule they wait short of the junction, and the score barely moves (held 1.3/1.2/1.2 % → 1.4/1.2/1.3 %;
+  holds for a truck or bus in the junction, `j:big`, about halved). The real limit there is the bus station's
+  capacity.
 - A waiting car that has waited longest gets the next turn (`prio`, after `PATIENCE`); one that has waited for the
   right longer than `CAR_PATIENT` goes. These release deadlocks where everyone yields to someone.
 - Speed limits by road class, and lower for trucks (80) and in snow (`src/world/speeds.js`).
