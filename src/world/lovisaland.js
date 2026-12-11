@@ -38,10 +38,10 @@ export function westEdge(P) {
 // of the nearest. Returns the loop, or null.
 export const OUT = 14
 export function valkomLoop(L, P, at, from, { ok = () => true, room = 0 } = {}) {
-  const R = L.net.graph.roads, { streets } = streetWays(L, kitless, P)
+  const { streets } = streetWays(L, kitless, P)
   const q = P.snap(...at)
   if (!q) return null
-  const r = R[q.id]
+  const r = L.net.street?.(q.id) ?? L.net.graph.roads[q.id]
   let best = null
   for (const ds of [0, 12, -12, 24, -24, 36, -36, 48, -48, 60, -60]) {
     const s = q.s + ds

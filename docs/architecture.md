@@ -358,8 +358,7 @@ one as it was whole, its ghost: what infra.js's routes, land.js's bus stops and 
 and what `yOn`/`project`/`surfaceY` use for a street that is gone altogether), `gaps` (a ghost's points every 2 units with
 no road under them) and `gapAt(x, z)`. The game's vehicles keep driving their routes, and `hideOnGaps` (vehicles.js) hides
 a road vehicle while it is over a gap; the background traffic on a bulldozed stretch fades out (`retraffic`). An action that no longer fits when replayed is skipped (`replay`).
-The map's network has no `keep` and no `N.whole` yet (the old board's import set them), so on the map a kept road can
-change kind and a bulldozed street leaves no ghost (issue #194).
+`keepWhole(N)` marks the map's base segments `keep` and records `N.whole` right before `replay`, so kept roads keep their kind on upgrade and bulldozed streets leave ghosts for the fleet routes and lookups.
 Shapes (`roadgeom.js`): `nodeShape` picks the road through a node (the two segments of one width nearest in line): they
 meet untrimmed in one mitred row, so the road and its lines run on through it (two alone make a bend), and every other
 segment is an arm, trimmed back to that road's edge and joined to it in two rounded corners (`fills`: the arm's mouth,

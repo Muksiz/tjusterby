@@ -107,6 +107,17 @@ const onBoard = ([x, z], m = 0) => x > BOARD.x0 + m && x < BOARD.x1 - m && z > B
 
 // ---------- the network ----------
 export function cloneNet(N) { return JSON.parse(JSON.stringify(N)) }
+// Record the map's own streets before player actions are replayed: every segment keeps its kind on upgrade (seg.keep),
+// and each street is saved whole (N.whole) so bulldozing part or all of it leaves a ghost for the routes and lookups
+// (streetNet: cut, street, gaps).
+export function keepWhole(N) {
+  for (const s of Object.values(N.segs)) s.keep = true
+  N.whole = Object.fromEntries(streets(N).map(s => [s.id, {
+    w: s.w, kind: s.kind, len: lenOf(s.line),
+    line: s.line.map(p => [+p[0].toFixed(3), +p[1].toFixed(3), +(p.y ?? 0).toFixed(3)]),
+  }]))
+  return N
+}
 function addNode(N, x, z, y, props = {}) {
   const id = 'n' + ++N.seq.n
   N.nodes[id] = { id, x, z, y, kind: 'plain', ...props }
@@ -607,7 +618,7 @@ export function streetNet(N, list = streets(N)) {
   const cut = new Set(), ghosts = {}
   for (const [id, wh] of Object.entries(N.whole ?? {})) {
     const r = byId[id]
-    if (r && !byId[id + '.2'] && Math.abs(r.len - wh.len) < 1) continue
+    if (r && (N.whole[id + '.2'] || !byId[id + '.2']) && Math.abs(r.len - wh.len) < 1) continue
     cut.add(id)
     const line = wh.line.map(p => Object.assign([p[0], p[1]], { y: p[2] })), s = [0]
     for (let i = 1; i < line.length; i++) s.push(s[i - 1] + dist(line[i], line[i - 1]))

@@ -22,7 +22,7 @@ import { makeGrid, unpackHeights } from '../src/world/ground.js'
 import { useGamePlaces } from '../src/world/game.js'
 import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
-import { streets, cloneNet, setRoadActions, replay } from '../src/world/roadgraph.js'
+import { streets, cloneNet, setRoadActions, replay, keepWhole, streetNet } from '../src/world/roadgraph.js'
 import { pickLights } from '../src/world/junctions.js'
 import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS } from '../src/world/land.js'
 import { seaSdf, fishSpot } from '../src/world/sea.js'
@@ -65,7 +65,9 @@ export function buildMain({ actions = [] } = {}) {
   const N = cloneNet(base)
   tuckRingArms(N)
   const laid = layAll(N, { rect: S, natural, water, game: places.game })
+  keepWhole(N)
   const env = { ground: natural, water, waterY: () => 0 }
+  const wholeNet = actions.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
   replay(N, actions, env)
   const L = roadLand(N, streets(N), { natural, water })
   // Östbanan's line where the game lays it (index.js; its tunnel left out: the line on the ground all the way), what a
@@ -79,23 +81,24 @@ export function buildMain({ actions = [] } = {}) {
   roadSurface(L)
   // (what world/vehicles.js reads besides: the runway's height, and the fields: none here)
   Object.assign(L, { airH: levelPlot(natural).airH, fields: [] })
-  return { S, meta, places, base, N, L, natural, water, laid }
+  return { S, meta, places, base, N, L, natural, water, laid, wholeNet, wholeWeight }
 }
 
 export const mainMap = () => shared ??= buildMain()
 
 export function mainRoutes(M = mainMap()) {
   if (M === shared && sharedRoutes) return sharedRoutes
-  const { L, N } = M
-  const ways = planner(L.net.graph, { weight: smallStreets(L.roads, N), ok: r => r.kind !== 'e18' })
+  const { L, N, wholeNet, wholeWeight } = M
+  const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
+  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : smallStreets(L.roads, N), ok: r => r.kind !== 'e18' })
   faceStreets(ways)
   // (the tips and haul tracks moved onto the map, on open ground off the streets: no houses here)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => M.water(x + u, z + v))
   placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3, { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) })
   L.stops = {}
-  const st = placeStop(ways, new Map(L.roads.map(r => [r.id, r])))
+  const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r])))
   if (st) L.stops.busA = st
-  const kit = routeKit(L, Object.fromEntries(L.roads.map(r => [r.id, clipToBoard(r.line, .2)])))
+  const kit = routeKit(L, Object.fromEntries(fleetNet.roads.map(r => [r.id, clipToBoard(r.line, .2)])))
   const routes = { ...fleetRoutes(L, kit, ways), ...busRoutes(L, kit, ways, L.stops.busA) }
   if (M === shared) sharedRoutes = routes
   return routes

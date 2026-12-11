@@ -19,7 +19,7 @@ describe('the tanker at Sköldvik', () => {
   const { L } = mainSea()
   const k = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
   const port = harbour(L.sdf, oldAt(368, 548), ROUTE.slice(2).map(p => oldAt(...p)))
-  const plan = { berth: port.berth, route: port.route, turn: 3, k }, B = port.berth
+  const plan = { berth: port.berth, route: port.route, turn: port.turn, k }, B = port.berth
   const V = makeVoyage(undefined, plan)
   // the first two ships' whole visits, and the third one's arrival
   const END = V.visit(2).t0 + 5
@@ -45,15 +45,14 @@ describe('the tanker at Sköldvik', () => {
     expect(aground).toEqual([])
   })
 
-  // (fails on the map until #195 is fixed: then drop .failing)
-  test.failing('it moves smoothly: no jumps in place or heading, at any change of phase', () => {
+  test('it moves smoothly: no jumps in place or heading, at any change of phase', () => {
     let q = V.pose(0)
     const phases = new Set()
     for (let t = .5; t < END; t += .5) {
       const p = V.pose(t)
       phases.add(p.phase)
       if (p.on && q.on) {
-        expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeLessThan(1.5)
+        expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeLessThan(1.5 * k)
         expect(angle(p.a, q.a)).toBeLessThan(.06)
       }
       q = p
@@ -61,15 +60,14 @@ describe('the tanker at Sköldvik', () => {
     expect([...phases].sort()).toEqual(['away', 'back', 'docked', 'in', 'out', 'turn'])
   })
 
-  // (fails on the map until #195 is fixed: then drop .failing)
-  test.failing('it backs off the berth, turns round in the wide water and sails out bow first', () => {
+  test('it backs off the berth, turns round in the wide water and sails out bow first', () => {
     const t0 = V.visit(0).dock, { back, turn, out } = V.times
     const b = V.pose(t0 + back / 2), o = V.pose(t0 + back + turn + out / 2)
     expect(b.phase).toBe('back')
     expect(o.phase).toBe('out')
-    // backing: heading still roughly as at the berth (bow north) while it moves south
+    // backing: heading still roughly as at the berth while it moves astern
     expect(angle(b.a, B.a)).toBeLessThan(.6)
-    expect(b.z).toBeGreaterThan(B.z)
+    expect((b.x - B.x) * -Math.cos(B.a) + (b.z - B.z) * Math.sin(B.a)).toBeGreaterThan(10)
     // out: the bow points south, the way it goes
     expect(Math.sin(o.a)).toBeLessThan(-.5)
     // turned round: about half a turn between backing and sailing out

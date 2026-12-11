@@ -48,11 +48,26 @@ describe('the harbour', () => {
   })
   test('its way out: straight astern, then the board route', () => {
     expect(H.route[0]).toEqual([H.berth.x, H.berth.z])
-    expect(H.route[1][1] - H.route[0][1]).toBeCloseTo(40, 0)
-    expect(H.route.slice(2)).toEqual(route)
+    expect(H.route[1][1] - H.route[0][1]).toBeCloseTo(18, 0)
+    expect(H.route[2][1] - H.route[0][1]).toBeCloseTo(36, 0)
+    expect(H.turn).toBe(2)
+    expect(H.route.slice(3)).toEqual(route)
   })
   test('none with no shore near', () => {
     expect(harbour(() => -500, [200, 60], route)).toBe(null)
+  })
+  test('an east-facing coast with a fjord heading south bridges the bend smoothly with no heading snap at the berth', () => {
+    // land west of x = 100 and east of x = 360: a north-south fjord between them
+    const fjord = seaSdf((x, z) => x > 100 && x < 360 && z > 20, { x0: 0, z0: 0, x1: 450, z1: 700 }, 2)
+    const port = harbour(fjord, [80, 120], [[200, 460], [200, 760]])
+    expect(port).not.toBe(null)
+    expect(port.turn).toBe(2)
+    expect(port.route.length).toBeGreaterThan(5)
+    const V = makeVoyage(57, { berth: port.berth, route: port.route, turn: port.turn })
+    const ang = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+    const leave = V.pose(V.visit(0).dock + .1), dock = V.pose(V.visit(1).t0 - .1)
+    expect(ang(leave.a, port.berth.a)).toBeLessThan(.01)
+    expect(ang(dock.a, port.berth.a)).toBeLessThan(.01)
   })
 })
 

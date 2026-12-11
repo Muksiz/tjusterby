@@ -116,9 +116,9 @@ export function dirOn(r, s) {
 // road or house there), else the other side, else further along the street; room: the clear radius round its end.
 // Returns [a, b] or null.
 // Never within gap of a junction along the street (a roundabout's ring further): a truck turning in, or queueing for the
-// one tipping, would stand in it.
-export const JUNCTION_GAP = 45
-export function spurNear(P, x, z, { to = null, len = 16, w = 5, clear, reach = 160, room = 12, gap = JUNCTION_GAP }) {
+// one tipping (26 short of the end plus three trucks behind it at 17 each), would stand in it.
+export const JUNCTION_GAP = 75
+export function spurNear(P, x, z, { to = null, len = 16, w = 5, clear, reach = 240, room = 12, gap = JUNCTION_GAP }) {
   const near = P.snap(x, z)
   if (!near) return null
   const r = P.roads.find(q => q.id === near.id)
