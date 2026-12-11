@@ -508,7 +508,11 @@ developer mode, saved in `prefs.debug` and ignored outside developer mode. While
   when the network changes), the fleets' routes (every path in `infra.routes`, orange), a diamond over each vehicle held
   up in the colour of why (`vehicles.debugHeld`, `reasonColor`: red lights, giving way, queueing, the blockade, parked), and
   for the vehicle followed its way ahead (a green ribbon) to a ring at its goal. The collision boxes are on too.
-- A click on a vehicle follows it, as always, and a click near a background car follows that (index.js `carNear`, by its
+- `world/debugmode.js` `debugMode` holds the rest of debug mode's part of the world, for the old board and the simplified
+  map alike (each gives it its scene, land, routes, vehicles, overlay, camera and following): the junctions' K labels, the
+  vehicles' ids when zoomed in, the traffic log, and what the world's API passes on (`setDebug`, `debugStats`, `debugLog`,
+  `debugLogClear`, `debugReport`, `debugShot`).
+- A click on a vehicle follows it, as always, and a click near a background car follows that (debugmode.js `carNear`, by its
   place on the screen; `carProxy`, a stand-in moved to it each frame, is what the camera follows).
 - main.js `setDebug` refreshes a readout in the map's bottom-right corner (`#dbg`, folded away with its header, saved in
   `prefs.debugFold`) twice a second from `world.debugStats(HELD)`: the frame rate, the cars, each fleet on the road and how
@@ -523,10 +527,10 @@ car park's `name`, the edge, or the next tour). New debug views go behind the sa
 The traffic log (`src/debuglog.js`, DOM-free and tested) runs while debug mode is on. Every junction of the traffic graph has
 an id and a name (`nameNodes`: K1…Kn in the order of the names, so the same network gives the same ids; the name from the
 roads that meet, 'r0×r2' or 'Rondell r1/r9/r23', and a kind: rondell, ljus, korsning or möte), labelled on the map
-(index.js `nameJunctions`, again when the network changes). The vehicles have ids (vehicles.js `idOf`: TANK-n, BUS-n, DUMP-n,
+(debugmode.js `nameJunctions`, again when the network changes). The vehicles have ids (vehicles.js `idOf`: TANK-n, BUS-n, DUMP-n,
 SOP-n by their place in the fleet, BIL-n / RAGG-n by the car pool's slot), and so do the routes (`P.routeId` in infra.js:
 TANK:snigel-1, BUS:Pellinge, BUS:Pellinge:hem, DUMP:hindhar, …; a car's tour `TOUR-n`, traffic.js `tourId`). Twice a second
-index.js gives `jamLog` the vehicles held up (`vehicles.debugList`: id, why, the junction it is at or coming to, what holds it
+debugmode.js gives `jamLog` the vehicles held up (`vehicles.debugList`: id, why, the junction it is at or coming to, what holds it
 up), and the drive-throughs and stall breaks as they happen (`vehicles.debugEvents`, from `givesUp` and `stallStep`). The log
 keeps each junction's vehicle-seconds held, its peak and its reasons, jam events, and a sample every `SAMPLE_EVERY` s.
 A vehicle queued behind another (`FOLLOW`: car, mover, ahead, path) takes the reason of the one at the head of its queue
@@ -808,6 +812,10 @@ board stays the game's map.
   under `LOVISA_ROADS` ('ny-lovisa') and the road tools work there too.
 - `tests/simpletraffic.test.js` covers which junctions get lights.
 - `tests/simplerail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
+- Debug mode (issue #149) runs on the main map as on the board, through `world/debugmode.js`; in Lovisa it waits, as its
+  traffic does. The log's `meta.board` is 'ny-main' (or 'ny-lovisa').
+- `tests/debugmode.test.js` covers debug mode's part of the world: on and off, the K labels, the log, the readout's
+  numbers, the log file, and following a junction or a car by a click.
 - `tests/simplelovisa.test.js` covers Lovisa's places (moved, fitted, on land), its lines, the loop beside the heaps and
   the rubbish trucks' way there and back.
 - `tests/simpleroads.test.js` covers building, rebuilding and bulldozing on the main map's network, saving and replaying

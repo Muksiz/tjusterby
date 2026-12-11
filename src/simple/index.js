@@ -19,6 +19,7 @@ import { createForest, buildHouses } from './nature.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { buildPlaces } from './places.js'
 import { buildOverlay } from '../world/overlay.js'
+import { debugMode } from '../world/debugmode.js'
 import { KIND } from './paint.js'
 import { levelPlot, clearPlot, onPlot, plotPoly, PLOT } from './airport.js'
 import { ALPHA } from '../map/style.js'
@@ -530,6 +531,17 @@ export async function createWorld(container, hooks, opts = {}) {
     })
     return focusBox.isEmpty() ? o.getWorldPosition(new THREE.Vector3()) : focusBox.getCenter(new THREE.Vector3())
   }
+  // debug mode (world/debugmode.js, as on the old board): the roads as the cars see them, the routes, the held-up marks,
+  // following a background car or a junction, the ids, the traffic log; on the main map (in Lovisa it waits, as its
+  // traffic does)
+  const dm = debugMode({
+    scene, L, infra, vehicles, overlay, camera, controls, el, container,
+    follow: { get: () => follow, start: o => startFollow(o), stop: () => { follow = null; hooks.onFollow?.(null) } },
+    onMain: () => where === 'main',
+    meta: () => ({ board: where === 'lovisa' ? 'ny-lovisa' : 'ny-main', time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
+    fps: () => api.fps,
+    render: () => renderer.render(where === 'lovisa' ? lv.scene : scene, camera),
+  })
   let down = null, mouse = null, hoverAcc = 0
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
   el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
@@ -537,6 +549,8 @@ export async function createWorld(container, hooks, opts = {}) {
   el.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
     const h = pick(e.clientX, e.clientY)
+    // (debug mode: a junction's K label, a background car, or near a junction, unless one of the player's vehicles was hit)
+    if (!e.shiftKey && !(h && followNow().includes(h.obj)) && dm.click(e.clientX, e.clientY, !!h)) return
     if (!h) return
     if (h.kind === 'golden') {
       const pos = sites.takeGolden(), text = hooks.onGolden?.()
@@ -674,6 +688,8 @@ export async function createWorld(container, hooks, opts = {}) {
     if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     vehicles.update(clock, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
     sites.update(clock, frozen ? 0 : dt, night, reduce, winterK)
+    // debug mode: the followed vehicle's state, its way ahead, the marks, the log
+    dm.update(clock, dt, frozen)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist)
     overlay.update(camera, container.clientWidth, container.clientHeight, dt)
@@ -833,6 +849,17 @@ export async function createWorld(container, hooks, opts = {}) {
     jokeritCrash: i => eventAt(vehicles.dumpers.destroy(i)),
     // debug mode's stress test: more background cars (debug.js)
     setStress(k) { vehicles.setStress?.(k) },
+    // debug mode (main.js, src/debug.js): the collision boxes, the roads and routes, the marks and the traffic log
+    setDebug: on => dm.set(on),
+    debugStats: (held = 10) => dm.stats(held),
+    debugLog: (meta, details) => dm.log(meta, details),
+    debugLogClear: () => dm.clear(),
+    debugReport: () => dm.report(),
+    debugShot: (maxW = 1600) => dm.shot(maxW),
+    showBoxes: on => vehicles.showBoxes(on),
+    debugRoutes: () => where === 'lovisa' ? lv.infra.routes : infra.routes,
+    debugRoads: () => where === 'lovisa' ? { L: lv.L, infra: lv.infra } : { L, infra },
+    debugVehicles: () => vehicles,
     setQuality(q) { renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : 1)); resize() },
     screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r = el.getBoundingClientRect(); return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height } },
     label: (...a) => overlay.label(...a),
