@@ -208,6 +208,24 @@ Read with the shape table above:
   should.
 
 
+### After the first fix: close junction pairs
+
+The benchmark above ran with the page stepping on the real clock before the script took over, so a seed did not
+give the same result twice. It now holds the world still from the start (`globalThis.__startPaused`). The same
+command, deterministic, before and after the pair rule (a car takes two junctions this close at once or waits:
+see the rules below):
+
+| seed | held, before → after | held over 30 s, before → after | car speed | fleet speed |
+|---|---|---|---|---|
+| 1 | 1.5 % → 1.3 % | 6 → 2 | 11.85 → 11.86 | 10.82 → 10.83 |
+| 2 | 2.0 % → 1.2 % | 13 → 2 | 11.77 → 11.89 | 10.87 → 11.00 |
+| 3 | 2.5 % → 1.2 % | 18 → 0 | 11.66 → 11.84 | 10.74 → 10.80 |
+
+Before, K58 and K59 (n181, n183) and K66 and K107 (n261, n248) held the most on every seed. Two cars from either
+end, each turning off at the far junction, stood in each other's box for good (`tests/junctionpair.test.js`
+stages it). After, none of the four is in any seed's top ten. What holds now is mostly K100 (n149, lit), K162
+(n260, lit), K154 (n314, lit), K34 (n21) and K119 (n312, trucks and buses at the junction: `j:big`).
+
 ## Rules the traffic follows (EU / Finland)
 
 What the vehicles in `src/world/vehicles.js` and `src/world/fleet.js` do at a junction. These rules decide what
@@ -224,6 +242,9 @@ counts as a badly flowing junction above.
 - At a **roundabout**: give way to traffic on the ring, and go on to the ring only with room past the way out
   (`ringYield`, `exitFull`).
 - **Buses** pulling out of a stop in a built-up area are given way to.
+- **Don't stop in a junction you can't leave.** Where two junctions are so close that the second's box starts before
+  the first's ends, a car goes into the first only when it can also have its turn in the second, and takes both at
+  once.
 - A waiting car that has waited longest gets the next turn (`prio`, after `PATIENCE`); one that has waited for the
   right longer than `CAR_PATIENT` goes. These release deadlocks where everyone yields to someone.
 - Speed limits by road class, and lower for trucks (80) and in snow (`src/world/speeds.js`).

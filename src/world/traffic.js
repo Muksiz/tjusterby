@@ -168,6 +168,9 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
   function walk(st, rand) {
     const legs = [], passes = [] // passes: the nodes on the way, in order, { node, thru: the road if it goes straight on }
     let { id, s, dir, goal } = st, s0 = s, total = 0, next = null, reached = false
+    // (via: the roads it turns on to, in order, where it meets each, straight on till then: a scenario's, tests' and
+    // scripts')
+    const via = st.via ? [...st.via] : []
     for (let n = 0; ; n++) {
       const r = R[id], stop = dir > 0 ? r.stops.find(t => t.s > s + .5) : r.stops.findLast(t => t.s < s - .5)
       const sEnd = stop ? stop.s : dir > 0 ? r.len : 0
@@ -221,7 +224,10 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       let k = rand() * ways.reduce((a, w) => a + w.w, 0), way = ways[0]
       // (a trip at its junction: reached, and on at random; one that can't get there any more: at random from here)
       if (goal?.node === stop.node) { goal = null; reached = true; total = Math.max(total, BUDGET + 1) }
-      if (goal) { let best = Infinity; for (const w of ways) { const c = goalCost(goal, w.id, w.s, w.dir); if (c < best) { best = c; way = w } } if (best === Infinity && goal.trip) goal = null }
+      const vw = via.length && ways.find(w => w.id === via[0] && !w.on)
+      if (vw) { way = vw; via.shift() }
+      else if (via.length && ways.some(w => w.on)) way = ways.find(w => w.on)
+      else if (goal) { let best = Infinity; for (const w of ways) { const c = goalCost(goal, w.id, w.s, w.dir); if (c < best) { best = c; way = w } } if (best === Infinity && goal.trip) goal = null }
       else for (const w of ways) if ((k -= w.w) < 0) { way = w; break }
       passes.push({ node: stop.node, thru: way.on ? id : null })
       if (way.on) { s = stop.s; continue }
@@ -419,7 +425,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     },
     // a new tour on from where a car is, at s along road id heading dir (1: the way the road runs): when roads close
     // (goal: a junction to drive a trip to, for tests; else as any tour)
-    from: (id, s, dir, rand, goal = null) => R[id] && open(id) ? tour({ id, s: clamp(s, 0, R[id].len), dir, ...(goal && { goal: { node: goal, trip: true } }) }, rand) : null,
+    from: (id, s, dir, rand, goal = null, via = null) => R[id] && open(id) ? tour({ id, s: clamp(s, 0, R[id].len), dir, ...(goal && { goal: { node: goal, trip: true } }), ...(via && { via }) }, rand) : null,
   }
 }
 

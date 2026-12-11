@@ -1092,6 +1092,9 @@ export async function createWorld(container, hooks, opts = {}) {
   }
 
   const api = {
+    // (a script that steps the world itself can have it held still from the start, before any frame runs with the
+    // real clock's dt: globalThis.__startPaused, scripts/trafficbench.cjs, so a seeded run gives the same result)
+    paused: !!globalThis.__startPaused,
     openRoads,
     closeRoads,
     get roadEditor() { return roadEd },

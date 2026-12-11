@@ -1650,11 +1650,19 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // (the cars too close to it to stop count as in it)
     const clashes = J.aIn != null ? ringClash(c, J) : (o, K) => !(J.thru && K.thru === J.thru)
     const clash = [...inIt].some(([o, K]) => o !== c && clashes(o, K)) || (committed.get(J.node) ?? []).some(([o, K]) => o !== c && clashes(o, K))
+    // (the next junction on its way so close that its box starts before this one's has room for a car after it, two
+    // junctions 15 apart: to the car they are one junction. It goes into the first only with its turn in the second as
+    // well, and takes both at once. Else one car stands in the first's box waiting for the second while another stands
+    // in the second's waiting for the first, each holding the claim the other needs, for good)
+    const J2 = c.P.nodes[k + 1]
+    const pair = J.aIn == null && J2 && J2.aIn == null && !lt && !lights.at(J2.node) && J2.sIn < J.sOut + CAR_L && !c.mine.includes(J2)
+    const clash2 = pair && J2.node !== J.node && [[...(claims.get(J2.node) ?? [])], committed.get(J2.node) ?? []].some(L => L.some(([o, K]) => o !== c && !(J2.thru && K.thru === J2.thru)))
     // (only with nobody in its lane before it: one in a queue waits behind the car ahead, claiming nothing; at a
     // roundabout's give-way line it may, since it is looked at again until it is over it)
     const clear = free > to - 1 || J.sL != null
-    if (!clash && clear && (!first || first === c || first.P?.nodes[nextOpen(first)]?.node !== J.node)) {
-      take(c, J); c.jw = 0
+    if (!clash && !clash2 && clear && (!first || first === c || first.P?.nodes[nextOpen(first)]?.node !== J.node)) {
+      take(c, J); if (pair) take(c, J2)
+      c.jw = 0
       prio.delete(J.node)
       return 1e9
     }
@@ -2410,6 +2418,23 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         out.push(c)
       }
       return out.map(c => cars.indexOf(c))
+    },
+    // a scenario of a few cars on their own (tests, scripts): every background car off the road (only), and then each
+    // one asked for put on road id at s going dir, on a tour to the graph node goal (its nid, or the node nearest a
+    // point [x, z]: a dead end's has no nid; or null), turning on to the roads via in order. Returns their indices
+    debugScene(list, only = true) {
+      const G = L.net.graph
+      if (only) for (const c of cars) { release(c); c.P = null; c.wait = 1e9 }
+      const free = cars.filter(c => !c.P && !c.stuck && !c.ragg && !c.job && !c.meetP && !c.spare)
+      return list.map(([id, s, dir, goal, via], k) => {
+        const to = goal == null ? null : Array.isArray(goal) ? G.nodes.reduce((a, n) => Math.hypot(n.p[0] - goal[0], n.p[1] - goal[1]) < Math.hypot(a.p[0] - goal[0], a.p[1] - goal[1]) ? n : a) : G.nodes.find(n => n.nid === goal)
+        const c = free[k], P = c && TR.from(id, s, dir, r, to, via)
+        if (!P) return -1
+        release(c); c.P = P; c.s = 0; c.ni = 0; c.v = 0; c.wait = 0; c.ghost = 0; c.held = 0; c.jw = 0; c.parkP = null
+        c.on = true; c.fade = 1
+        const p = P.at(0); c.x = p[0]; c.y = p[1]; c.z = p[2]
+        return cars.indexOf(c)
+      })
     },
     // (and the state of each of them: for the scenario's scripts)
     debugClaims(x, z) { const out = []; for (const [n, m] of claims) if (Math.hypot(n.p[0] - x, n.p[1] - z) < 30) for (const [o, K] of m) out.push({ i: cars.indexOf(o), x: Math.round(o.x), z: Math.round(o.z), v: +o.v.toFixed(1), why: o.why, jwhy: o.jwhy, lit: o.lit, held: +(o.held || 0).toFixed(0), thru: K.thru ?? null, ghost: o.ghost > 0, shown: shown(o) }); for (const [n, a] of committed) if (Math.hypot(n.p[0] - x, n.p[1] - z) < 30) for (const [o] of a) out.push({ com: cars.indexOf(o), x: Math.round(o.x), z: Math.round(o.z), v: +o.v.toFixed(1) }); for (const [n, f] of prio) if (Math.hypot(n.p[0] - x, n.p[1] - z) < 30) out.push({ prio: cars.indexOf(f) }); return out },
