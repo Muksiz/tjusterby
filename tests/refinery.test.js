@@ -8,7 +8,7 @@ import { SITES } from '../src/world/land.js'
 import { REF } from '../src/data.js'
 import { inPoly } from '../src/world/geo.js'
 import { NESTE_STAFF, NESTE_LOT } from '../src/world/sites.js'
-import { REF_YARD, CRUDE, PRODUCT, TANKS, SPHERES, STACKS, RACKS, RACK_W, MASTS, bundOf, rackRuns, loopOf, rackPipes, footprints, CONTROL, PROCESS, workerSpots, tankFloor, workersOut, flareLook, FLARE_BASE } from '../src/world/refineryplan.js'
+import { REF_YARD, CRUDE, PRODUCT, TANKS, SPHERES, STACKS, RACKS, RACK_W, rackRuns, loopOf, rackPipes, footprints, CONTROL, PROCESS, workerSpots, tankFloor, workersOut, flareLook, FLARE_BASE } from '../src/world/refineryplan.js'
 import { workers, worker, WORKER_H, WORKER_SCALE, POSES } from '../src/assets/people/worker.js'
 import { MAT } from '../src/world/kit.js'
 import { SIGN_W, flareFlame, flareStack, FLARE_H, FLAME_LAYERS, controlRoom, tankFarm, bunds as bundModel, sphereSet as spheres, stack as stackModel, PROCESS_PIPES, TRACK_Y, TRACK_Z, TRACK_X, HEATER, rack, processUnits, COLUMNS, pipeRack, floatTank, coneTank, sphereSet, bunds, steelFrame, stack, lightMast } from '../src/assets/buildings/refinery.js'
@@ -185,7 +185,7 @@ describe('refinery models', () => {
 // inside a solid hits it)
 function plantScene() {
   const flat = () => 0, scene = new THREE.Group()
-  const pm = processUnits(); pm.position.set(...[PROCESS[0], 0, PROCESS[1]]); scene.add(pm)
+  const pm = processUnits(); pm.position.set(PROCESS[0], 0, PROCESS[1]); scene.add(pm)
   const tanks = [...CRUDE.map(t => ({ ...t, roof: 'float' })), ...PRODUCT.map(t => ({ ...t, roof: 'cone' }))].map(t => ({ ...t, ...tankFloor(t, flat) }))
   scene.add(tankFarm(tanks), bundModel(tanks), spheres(SPHERES.map(s => ({ ...s, y: 0 }))))
   for (const [x, z, h] of STACKS) { const m = stackModel(h); m.position.set(x, 0, z); scene.add(m) }

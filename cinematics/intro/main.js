@@ -29,7 +29,7 @@ if (new URLSearchParams(location.search).has('render')) {
   addEventListener('error', e => fail(e.error?.stack || e.message))
   addEventListener('unhandledrejection', e => fail(e.reason?.stack || e.reason))
 }
-const status = m => { const s = document.getElementById('status'); if (s) s.textContent = m; if (RENDER && /^Fel/.test(m)) fetch('/__fail', { method: 'POST', body: m }).catch(() => { }); if (RENDER) fetch('/__log', { method: 'POST', body: m }).catch(() => { }) }
+const status = m => { const s = document.getElementById('status'); if (s) s.textContent = m; if (RENDER && m.startsWith('Fel')) fetch('/__fail', { method: 'POST', body: m }).catch(() => { }); if (RENDER) fetch('/__log', { method: 'POST', body: m }).catch(() => { }) }
 
 async function init() {
   await Promise.all(['400 40px "Alfa Slab One"', '400 40px "Rubik"', '600 40px "Rubik"', '500 40px "Rubik"'].map(f => document.fonts.load(f)))

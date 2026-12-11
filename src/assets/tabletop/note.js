@@ -1,6 +1,6 @@
 // A play-money note.
 import { rng } from '../../world/geo.js'
-import { canvas, tex } from './canvas.js'
+import { tex } from './canvas.js'
 
 // ---------- play money ----------
 function note(value, ink, tint) {
@@ -11,7 +11,7 @@ function note(value, ink, tint) {
   g.strokeStyle = ink; g.lineWidth = 1
   for (let k = 0; k < 14; k++) {
     g.globalAlpha = .13; g.beginPath()
-    for (let x = 0; x <= W; x += 4) { const y = H / 2 + Math.sin(x * .03 + k * .45) * (60 + k * 4) * Math.sin(x * .007 + k); x ? g.lineTo(x, y) : g.moveTo(x, y) }
+    for (let x = 0; x <= W; x += 4) { const y = H / 2 + Math.sin(x * .03 + k * .45) * (60 + k * 4) * Math.sin(x * .007 + k); if (x) g.lineTo(x, y); else g.moveTo(x, y) }
     g.stroke()
   }
   g.globalAlpha = 1

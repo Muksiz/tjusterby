@@ -62,7 +62,7 @@ describe('headlight pattern', () => {
 
 describe('headlight tones', () => {
   test('old cars light warm yellow, modern ones white', () => {
-    const [or, og, ob] = rgb(TONE.old.beam), [mr, mg, mb] = rgb(TONE.modern.beam)
+    const [or, , ob] = rgb(TONE.old.beam), [mr, , mb] = rgb(TONE.modern.beam)
     expect(or - ob).toBeGreaterThan(80)
     expect(Math.abs(mr - mb)).toBeLessThan(30)
     expect(mb).toBeGreaterThan(ob)

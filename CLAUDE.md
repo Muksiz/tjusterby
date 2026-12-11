@@ -55,6 +55,8 @@ Really small changes (removing a button, copy tweaks) don't need one.
 Merge `origin/main` again, then check the merged result:
 
 - `bun test` passes.
+- `bun run lint` passes (Oxlint, `.oxlintrc.json`): fix what it finds rather than silencing it, and prefix a
+  deliberately unused name with `_`.
 - `bun run build` succeeds and the build makes no external requests.
 - For changes to the game's numbers or rules: run `bun run sim 4 ostbanan` and `bun run sim 4 googol`, and say in the
   pull request how the playthrough's length changed. Game rules stay in `src/game.js`, with no DOM or three.js, so
@@ -71,6 +73,7 @@ bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
 bun test                           # tests in tests/ and cinematics/intro/tests/
+bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
 bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap
 bun scripts/model-import.js <obj> <mtl> --name <n> --length <units>   # Tinkercad model into src/assets/vehicles (its README)

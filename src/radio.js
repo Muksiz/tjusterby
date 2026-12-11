@@ -129,7 +129,7 @@ const chord = (key, deg) => [0, 2, 4].map(k => scaleNote(key, deg + k))
 // one eighth note of the song
 function play(A, out, song, bar, step, t, e) {
   if (song.cover) return playCover(A, out, song, bar, step, t, e)
-  const S = STYLES[song.style], deg = song.prog[bar % 8], ch = chord(song.key, deg), root = ch[0] - 12
+  const deg = song.prog[bar % 8], ch = chord(song.key, deg), root = ch[0] - 12
   const ph = song.tune[Math.floor((bar % 8) / 2)], m = ph[(bar % 2) * 8 + step]
   if (song.style === 'dans') {
     // oom-pah: bass on the beats (root, then fifth), the chord on the off-beats

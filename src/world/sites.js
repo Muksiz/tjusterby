@@ -187,9 +187,8 @@ export function station(L, rail, site, name, wall) {
 // asphalt laid over the ground in the depot's frame, from (x0, z0) to (x1, z1) in steps of st: each vertex `lift` over
 // the ground as drawn (L.groundY: the terrain mesh, straight between its points, can stand above L.height in a hollow
 // such as the ditch by a road; the higher of the two). It runs up to the roads' edges and never over them: a cell
-// wholly on a road is left out, and a vertex on one is slid off it, down the distance to the road, to EDGE from its
-// edge, so the asphalt's edge follows the road's
-const EDGE = .3
+// wholly on a road is left out, and a vertex on one is slid off it, down the distance to the road, to ED (in drape) from
+// its edge, so the asphalt's edge follows the road's
 // shape(x, z), if given: a shape that isn't a rectangle, by how far outside it a point is (less than 0 inside). Only the
 // cells with a corner inside are laid, their corners outside it slid onto its edge
 // flat: a car park on a flat pad (level.js): its top lies flat, lift over the pad (at's height), right to
@@ -439,10 +438,10 @@ function snigel(L) {
     // the cars fill up in the lanes either side of them)
     ...[[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]].map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x, z })),
     part(box(17, .7, 11), 0xf4f4f0, { y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { y: 5.5, z: 3 }),
-    ...SNIGEL_PUMPS.ISLANDS.flatMap(z => [
+    ...SNIGEL_PUMPS.ISLANDS.flatMap(z =>
       // (each pump: a red body, a dark display on each side, a yellow cap on top of it)
-      ...[-1.7, 1.7].flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
-        part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z + .47 }), part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z - .47 })])]),
+      [-1.7, 1.7].flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
+        part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z + .47 }), part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z - .47 })])),
     // the price sign behind the shop beside its +x end (SIGN; clear of where the tankers turn)
     // (on two legs either side of the boards, along them: local x turned -45°)
     ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: SIGN[0] + d * Math.SQRT1_2, z: SIGN[1] + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
@@ -625,7 +624,7 @@ export function turnLoop(L, lp, seed) {
 
 // ---------- the whole set of sites ----------
 export function buildSites(L, scene, rail, emit, vehicles) {
-  const risers = [], anims = []
+  const risers = []
   const at = (obj, x, z, a = 0, dy = 0) => { obj.position.set(x, L.height(x, z) + dy, z); obj.rotation.y = a; scene.add(obj); return obj }
   const W = { dc: 0, rail: 0, station: false, air: null }
 
@@ -679,7 +678,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   scene.add(nesteStaff(L))
   const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
   // both of Tolkis's pitches in one group, so they hover and pick as one place
-  const footballObj = new THREE.Group(), pitches = SITES.football.map(([x, z], i) => {
+  const footballObj = new THREE.Group(), pitches = SITES.football.map(([x, z]) => {
     const p = pitch(); p.position.set(x, L.height(...SITES.footballMid), z); p.rotation.y = SITES.footballA; footballObj.add(p); return p
   })
   scene.add(footballObj)

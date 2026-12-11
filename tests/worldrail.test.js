@@ -6,10 +6,10 @@ import { railProfile, pointGrid, RAIL_CLEAR, RAIL_GRADE } from '../src/world/rai
 // a straight line west to east, 1.5 apart, 600 long
 const line = Array.from({ length: 401 }, (_, i) => [i * 1.5, 0])
 // bumpy ground (a few units up and down), a big road crossing at x 300 and a small street at x 120, a brook at x 480
-const ground = (x, z) => 2 + Math.sin(x / 7) * 1.5 + Math.sin(x / 31) * 2
+const ground = x => 2 + Math.sin(x / 7) * 1.5 + Math.sin(x / 31) * 2
 const roadAt = x => Math.abs(x - 300) < 5 ? { y: ground(300, 0) + .2, big: true } : Math.abs(x - 120) < 3 ? { y: ground(120, 0) + .1, big: false } : null
 const water = x => Math.abs(x - 480) < 4
-const R = railProfile(line, { ground, roadAt: (x, z) => roadAt(x), water: (x, z) => water(x) })
+const R = railProfile(line, { ground, roadAt: x => roadAt(x), water: x => water(x) })
 const at = x => R.y[Math.round(x / 1.5)]
 
 describe('the line over the ground', () => {
@@ -35,7 +35,7 @@ describe('the line over the ground', () => {
     expect(at(300 - 40)).toBeGreaterThan(ground(260, 0) + 2)
   })
   test('level with a small street on gentle ground', () => {
-    const flat = (x, z) => 2 + Math.sin(x / 90)
+    const flat = x => 2 + Math.sin(x / 90)
     const Q = railProfile(line, { ground: flat, roadAt: x => Math.abs(x - 120) < 3 ? { y: flat(120, 0) + .1, big: false } : null })
     expect(Math.abs(Q.y[80] - (flat(120, 0) + .4))).toBeLessThan(.2)
     expect(Q.deck[80]).toBe(0)

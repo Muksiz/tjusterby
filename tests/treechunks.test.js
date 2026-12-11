@@ -4,7 +4,6 @@
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
 import {
-  SPRUCE, PINE, BIRCH,
   crownGeos, lod1CrownGeos, lod2CrownGeos, trunkGeo, chunkTreeMat, wind,
 } from '../src/assets/nature/tree.js'
 import { CHUNK, SUPER, SUPER_CELLS, superRange, treeChunkLod, packTreeChunk } from '../src/world/treechunks.js'

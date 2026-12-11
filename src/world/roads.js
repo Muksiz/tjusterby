@@ -136,12 +136,12 @@ export function buildRoads(scene, N, { natural, water, wet, low = false }) {
   // the squares sqs baked again from the road layer as it is now
   function rebake(sqs) {
     if (!sqs.size) return
-    for (const m of [...group.children]) if (sqs.has(m.userData.sq)) {
+    for (const m of Array.from(group.children)) if (sqs.has(m.userData.sq)) {
       group.remove(m)
       m.geometry.dispose()
       if (m.isInstancedMesh) m.dispose()
     }
-    for (const m of [...bake(tmp, sqs).children]) { applyQuality(m); group.add(m) }
+    for (const m of Array.from(bake(tmp, sqs).children)) { applyQuality(m); group.add(m) }
   }
   // a street shown or hidden (a road the game cuts off, cuts.js; Biltema's road before Biltema): the layer's meshes
   // of it, and the squares they lie in baked again (bake leaves out what is hidden)

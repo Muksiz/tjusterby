@@ -1,7 +1,7 @@
 // The map's road graph (roads.js) written out as the game's road network (src/world/roadgraph.js), with
 // heights, bridges and the motorway's ramps. No IO. The board's rectangle must be set first (geo.js setBoard).
-import { toNet, edgesAt } from './roads.js'
-import { lenOf, nearestOn, dirAt, crossPieces, angleBetween, dist } from './geom.js'
+import { toNet } from './roads.js'
+import { lenOf, nearestOn, dirAt, crossPieces, dist } from './geom.js'
 import { heightsOf, buildRoad, TYPES, RoadError } from '../../src/world/roadgraph.js'
 
 // where two edges cross without a junction: [{ a, b, sa, sb, at }] (s: arc length along each)
@@ -50,7 +50,7 @@ export function upperOf(c, bridges) {
 // (buildRoad: a merge lane beside the motorway, the ramp curving away to the road it leads to). Returns { N, ramps:
 // how many were built, refused: [reason] }.
 export function writeNet(G, board, env) {
-  const edges = [...G.edges.values()], at = edgesAt(G)
+  const edges = [...G.edges.values()]
   // a node's height: the ground round it, levelled a little
   const nodeY = n => {
     let s = 0, k = 0

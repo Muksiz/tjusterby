@@ -2,7 +2,7 @@
 
 // twice the signed area of a ring (positive when it runs clockwise on a north-up map)
 export { area2, ringArea, centroid, bounds, lineLength, inRings } from '../../src/map/poly.js'
-import { area2, ringArea, centroid, bounds, lineLength, inRings } from '../../src/map/poly.js'
+import { bounds, inRings } from '../../src/map/poly.js'
 
 // Douglas-Peucker: drop the points that lie within `tol` of the line through their neighbours. A closed ring keeps
 // at least a triangle.

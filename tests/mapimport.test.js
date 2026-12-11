@@ -253,7 +253,7 @@ describe('buildTiles', () => {
     expect(at).toHaveLength(4)
     expect(new Set(at.map(([n]) => n)).size).toBe(1)
     // each segment lies in the tile that holds it
-    for (const [k, t] of tiles) for (const r of t.roads) for (const [x, z] of r.pts) {
+    for (const [, t] of tiles) for (const r of t.roads) for (const [x, z] of r.pts) {
       expect(x).toBeGreaterThanOrEqual(t.ix * TILE - 1e-6); expect(x).toBeLessThanOrEqual((t.ix + 1) * TILE + 1e-6)
       expect(z).toBeGreaterThanOrEqual(t.iz * TILE - 1e-6); expect(z).toBeLessThanOrEqual((t.iz + 1) * TILE + 1e-6)
     }
@@ -328,7 +328,7 @@ describe('heights', () => {
 describe('overview picture', () => {
   test('areas fill by the even-odd rule, roads and buildings go on top, alpha is the kind of ground', () => {
     const cv = makeCanvas(100, 100, 10, 0, 0) // 1 km, 10 m to a pixel
-    const at = (x, z) => [...cv.px.slice((Math.floor(z / 10) * 100 + Math.floor(x / 10)) * 4, (Math.floor(z / 10) * 100 + Math.floor(x / 10)) * 4 + 4)]
+    const at = (x, z) => Array.from(cv.px.slice((Math.floor(z / 10) * 100 + Math.floor(x / 10)) * 4, (Math.floor(z / 10) * 100 + Math.floor(x / 10)) * 4 + 4))
     const sq = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
     paintTiles(cv, [{
       roads: [{ cls: 'motorway', pts: [[0, 505], [1000, 505]] }], buildings: [{ pts: sq(800, 100, 830, 130) }],

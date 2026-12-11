@@ -31,7 +31,6 @@ import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildVehicles } from './vehicles.js'
-import { Path } from './geo.js'
 import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
 import { planner, smallStreets } from './ways.js'
@@ -352,7 +351,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // the roads closed to traffic (traffic.js drives round them, vehicles.js fades out the cars on them), and a counter that
   // moves on each change (as world/infra.js has them)
   const closed = Object.assign(new Set(), { gen: 0 })
-  const close = (id, on) => { if (on === closed.has(id)) return; on ? closed.add(id) : closed.delete(id); closed.gen++ }
+  const close = (id, on) => { if (on === closed.has(id)) return; if (on) closed.add(id); else closed.delete(id); closed.gen++ }
   // cones and a barrier across each cut road's way in (places.js buildCones), shown while it is cut
   for (const c of Object.values(cuts)) c.cones = buildCones(scene, c.ends, L.height)
   const cutNow = {}, shownNow = {}
@@ -513,7 +512,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // vehicle drives on
   const folCam = { o: null, last: null }
   controls.addEventListener('start', () => {
-    if (fly?.then && !follow) hooks.onFollow?.(null); fly = null
+    if (fly?.follow && !follow) hooks.onFollow?.(null); fly = null
     // (grabbing the map mid-glide: the view stays where the player took it)
     if (follow && folCam.o === follow && !folCam.last) folCam.last = follow.getWorldPosition(new THREE.Vector3())
   })
@@ -538,7 +537,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (reduce) { setView(view(_fp.x, _fp.z, dist, .9, sph.theta)); startFollow(o); return }
     flyTo(view(_fp.x, _fp.z, dist, .9, sph.theta), 1.6)
     // (the chip changes at once, while the camera is on its way)
-    if (fly) { fly.then = o; hooks.onFollow?.(o.userData.kind, o) }
+    if (fly) { fly.follow = o; hooks.onFollow?.(o.userData.kind, o) }
   }
   // an event: follow o, or (autoFollow off) fly to where it is
   function eventAt(o, dist = 90) {
@@ -548,7 +547,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   function followCycle(dir) {
     const objs = followNow().filter(o => o.visible !== false && o.parent)
-    const cur = follow ?? fly?.then
+    const cur = follow ?? fly?.follow
     const key = o => o.userData.kind === 'dumper' ? (o.userData.jokerit ? 'dumper-jok' : 'dumper-ifk') : o.userData.kind
     const o = followNext(objs.map(o => ({ o, kind: key(o), d: o.getWorldPosition(_fp).distanceToSquared(controls.target) })), cur ? key(cur) : null, dir)
     if (o) followTo(o, clamp(camera.position.distanceTo(controls.target), 60, 170))
@@ -861,16 +860,16 @@ export async function createWorld(container, hooks, opts = {}) {
     if (seasonMode === 'cycle') yearT += dt
     { const w = winterAt(seasonMode, yearT); if (w !== winter.on) { winter.set(w); lv?.winter.set(w) } }
     // a scripted camera (cinematic) overrides flights and following
-    orbitFollow(!!(follow || fly?.then))
+    orbitFollow(!!(follow || fly?.follow))
     if (cine) { fly = follow = null; setView(cine(dt)) }
     if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
-      if (fly.then) fly.then.getWorldPosition(fly.to.target)
+      if (fly.follow) fly.follow.getWorldPosition(fly.to.target)
       const k = easeInOut(fly.t), a = fly.from, b = fly.to
       controls.target.lerpVectors(a.target, b.target, k)
       const dist = Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * k)
       camera.position.setFromSpherical(new THREE.Spherical(dist, a.phi + (b.phi - a.phi) * k, a.theta + (b.theta - a.theta) * k)).add(controls.target)
-      if (fly.t >= 1) { const o = fly.then; fly = null; if (o?.parent && o.visible !== false) startFollow(o) }
+      if (fly.t >= 1) { const o = fly.follow; fly = null; if (o?.parent && o.visible !== false) startFollow(o) }
     } else if (follow) {
       if (!follow.parent || follow.visible === false) { follow = null; hooks.onFollow?.(null) }
       else {
@@ -1147,7 +1146,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // the follow chip's arrows: the next (dir 1) or previous (-1) kind of vehicle
     followCycle,
     setAutoFollow(on) { autoFollow = !!on },
-    stopFollow() { follow = null; if (fly) fly.then = null },
+    stopFollow() { follow = null; if (fly) fly.follow = null },
     // (for the vehicles' pieces of the port: what can be followed, and an event to go and look at)
     followable, eventAt,
     // a gravel run to Hax, and the truck breaking down on the way; Pedro sabotages Jokerit's dump truck i

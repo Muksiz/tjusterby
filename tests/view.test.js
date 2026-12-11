@@ -121,7 +121,7 @@ describe('easing the cover when the panel slides', () => {
 
   test('settles exactly on the target and then stops', () => {
     let c = { left: 0 }, moving = true, frames = 0
-    while (moving && frames < 1000) ({ cover: c, moving } = easeCover(c, { left: 424 }, 1 / 60), frames++)
+    while (moving && frames < 1000) { ({ cover: c, moving } = easeCover(c, { left: 424 }, 1 / 60)); frames++ }
     expect(c.left).toBe(424)
     expect(frames).toBeLessThan(90) // well under a second and a half
     expect(easeCover(c, { left: 424 }, 1 / 60).moving).toBe(false)
