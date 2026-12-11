@@ -1,5 +1,7 @@
 // The systems that drive the vehicles: tractors, trucks, buses, trains, cars, the plane. The models are in src/assets/vehicles/.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { instancedBufferAttribute } from 'three/tsl'
+import { standardMat } from './material.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { MAT } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
@@ -1334,7 +1336,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       else if (!bust && jok.includes(i) && !ud.jokerit) ud.setSponsor(true)
     })
   }
-  const charred = new THREE.MeshStandardMaterial({ color: 0x2a2624, roughness: 1 })
+  const charred = standardMat({ color: 0x2a2624, roughness: 1 })
   dumpers.destroy = i => {
     const v = dumpers.list[i]
     if (!v) return null
@@ -2130,7 +2132,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       o.userData.kind = 'cruise'; o.visible = false
       root.add(o); all.push(o); cr.list.push(o)
     }
-    cr.amber = [0, 1].map(() => new THREE.MeshStandardMaterial({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 0, roughness: .4 }))
+    cr.amber = [0, 1].map(() => standardMat({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 0, roughness: .4 }))
     // the outer tail lights flash red (an old American car's rear indicators), so each beat has its own red
     cr.red = [0, 1].map(() => { const m = MAT.red.clone(); m.emissive.set(0xff0800); return m })
     const inst = (geo, mat, n, shadow) => {
@@ -2155,10 +2157,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // sets a colour that blink in turn
     cr.glow = [[AMBER_AT, amberGlow()], [TAIL_AT, redGlow()]].flatMap(([at, tex]) => [0, 1].map(k => {
       const n = half(k) * at.length
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
-      const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, size: 5.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }))
+      const posAttr = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)
+      const mat = new THREE.PointsNodeMaterial({
+        map: tex, size: 5.5, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0,
+      })
+      mat.positionNode = instancedBufferAttribute(posAttr)
+      mat.userData.noSnow = mat.userData.noGem = true
+      const pts = new THREE.Sprite(mat)
+      pts.count = n
       pts.frustumCulled = false; pts.visible = false; pts.userData.noSnow = true; root.add(pts); cr.meshes.push(pts)
-      return { at, k, pts, pos: geo.attributes.position }
+      return { at, k, pts, pos: posAttr }
     }))
   }
   const _v = new THREE.Vector3()
@@ -2243,6 +2251,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   boxLines.visible = false; boxLines.frustumCulled = false; boxLines.renderOrder = 10; boxLines.raycast = noPick
   root.add(boxLines)
   const _bc = new THREE.Color()
+  let boxesOn = false
   function drawBoxes() {
     let n = 0
     const put = (x, y, z, hx, hz, half, hw, col) => {
@@ -2259,8 +2268,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     for (const m of movers) put(m.x, m.y, m.z, m.hx, m.hz, m.half, m.hw, m.ref?.ghost > 0 ? 0xff3030 : m.ref?.boss > 0 || (m.ref?.jNext && !m.ref.jNext.go && m.ref.jNext.d < 22) ? 0xff40ff : 0xffa020)
     for (const c of cars) if (c.P && c.wait <= 0 && shown(c)) put(c.x, c.y, c.z, c.hx, c.hz, CAR_L / 2, CAR_HW, c.ghost > 0 ? 0xff3030 : 0x30e0ff)
-    boxGeo.setDrawRange(0, n * 8)
-    boxGeo.attributes.position.needsUpdate = true; boxGeo.attributes.color.needsUpdate = true
+    boxLines.visible = boxesOn && n > 0
+    if (n > 0) {
+      boxGeo.setDrawRange(0, n * 8)
+      boxGeo.attributes.position.needsUpdate = true; boxGeo.attributes.color.needsUpdate = true
+    }
   }
   // ---------- debug mode (src/debug.js; world index.js, debugview.js) ----------
   // what one vehicle is doing: one of the player's fleets (by its model) or a background car (by its stand-in in
@@ -2439,11 +2451,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       trucks.update(t, still); buses.update(t, still); sopbil.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(dt, lerp(1, .3, night), still); planeFleet.update(t, still)
       hideOnGaps()
-      if (boxLines.visible) drawBoxes()
+      if (boxesOn) drawBoxes()
     },
     // developer mode (world index.js, the B key): the collision boxes drawn on the road, the player's vehicles orange
     // (one going anyway, boss, or giving way at a junction, magenta), the cars cyan, anything driving through others red
-    showBoxes(on) { boxLines.visible = on ?? !boxLines.visible; return boxLines.visible },
+    showBoxes(on) { boxesOn = on ?? !boxesOn; if (!boxesOn) boxLines.visible = false; else drawBoxes(); return boxesOn },
     // the E18 blockade: { x, z } while it stands, null when the road is open
     setGate(g) {
       if (g && gate && g.x === gate.x && g.z === gate.z) return

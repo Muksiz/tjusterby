@@ -1,5 +1,5 @@
 // Borgå cathedral, and its bell tower apart to the south-west.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, cone, gable, mesh } from '../../world/kit.js'
 
 // the cathedral, and its bell tower apart to the south-west

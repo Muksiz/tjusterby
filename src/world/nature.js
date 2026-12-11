@@ -1,5 +1,6 @@
 // The forest on the airport's plot, the boats and the gulls, and how they move: the models themselves are in src/assets/.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat, inViewZ } from './material.js'
 import { BOARD, rng, smooth, clamp, inPoly } from './geo.js'
 import { cyl, instanced } from './kit.js'
 import { crownGeos, crownMat, LEAVES, trunkGeo, TRUNK_H, TRUNK_R, BARK, wind } from '../assets/nature/tree.js'
@@ -53,7 +54,7 @@ export function buildAirForest(L, scene, plot, polys, others = []) {
     list.forEach((t, i) => im.setColorAt(i, _c.setHex(r.pick(pal[k]))))
     im.castShadow = im.receiveShadow = true; g.add(im); return im
   })
-  const trunks = new THREE.InstancedMesh(trunkGeo(), new THREE.MeshStandardMaterial({ roughness: 1 }), trees.length)
+  const trunks = new THREE.InstancedMesh(trunkGeo(), standardMat({ roughness: 1 }), trees.length)
   trees.forEach((t, i) => trunks.setColorAt(i, _c.setHex(BARK[t.kind])))
   trunks.castShadow = true; g.add(trunks)
   // stumps, and log piles here and there
@@ -64,7 +65,7 @@ export function buildAirForest(L, scene, plot, polys, others = []) {
     for (let k = 0; k < 6; k++) logs.push({ x: x + Math.cos(a + 1.57) * ((k % 3) - 1) * .9, y: y + .45 + Math.floor(k / 3) * .8, z: z + Math.sin(a + 1.57) * ((k % 3) - 1) * .9, rx: Math.PI / 2, rz: -a + Math.PI / 2, sx: .45, sy: 7, sz: .45, color: r.pick([0x8a6a48, 0x9b7650, 0x7a5c3e]) })
   }
   const rest = new THREE.Group()
-  rest.add(instanced(cyl(1, 1, 1, 7), new THREE.MeshStandardMaterial({ roughness: 1 }), stumps), instanced(new THREE.CylinderGeometry(1, 1, 1, 7), new THREE.MeshStandardMaterial({ roughness: 1 }), logs))
+  rest.add(instanced(cyl(1, 1, 1, 7), standardMat({ roughness: 1 }), stumps), instanced(new THREE.CylinderGeometry(1, 1, 1, 7), standardMat({ roughness: 1 }), logs))
   rest.visible = false
   scene.add(g, rest)
   const idx = byKind.map(list => list.map(t => trees.indexOf(t)))
@@ -171,7 +172,7 @@ export function buildGulls(scene, at = (x, z) => [x, z]) {
     let best = null, bd = NEAR_PX
     for (const p of proxies) {
       _s.copy(p.position).project(camera)
-      if (_s.z > 1 || _s.z < -1) continue
+      if (!inViewZ(_s.z, camera)) continue
       const d = Math.hypot(rect.left + (_s.x + 1) / 2 * rect.width - x, rect.top + (1 - _s.y) / 2 * rect.height - y)
       if (d < bd) { bd = d; best = p }
     }

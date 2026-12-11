@@ -1,11 +1,12 @@
 // Benkku's statue.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { part, merge, box, mesh } from '../../world/kit.js'
 
 // the Benkku statue (p_benkku): a gold man on a stone plinth, arms out. fall(): pulled over onto its back (local -z)
 function benkku() {
   const g = new THREE.Group()
-  const gold = new THREE.MeshStandardMaterial({ color: 0xe2b43c, metalness: .85, roughness: .3 })
+  const gold = standardMat({ color: 0xe2b43c, metalness: .85, roughness: .3 })
   g.add(mesh(merge([part(box(6, 1.6, 6), 0x8d8b84, { y: 0 }), part(box(4.6, .4, 4.6), 0xa9a69c, { y: 1.6 })])))
   const man = new THREE.Group()
   const p = (geo, x, y, z, rz = 0) => { const m = new THREE.Mesh(geo, gold); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = true; man.add(m) }

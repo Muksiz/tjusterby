@@ -302,7 +302,7 @@ describe('the flare', () => {
     expect(f.group.visible).toBe(true)
     const shaded = f.group.children.filter(o => o.isMesh)
     expect(shaded.length).toBe(FLAME_LAYERS.length)
-    for (const m of shaded) { expect(m.material.uniforms.uAlpha.value).toBeGreaterThan(0); expect(m.material.uniforms.uTime.value).toBe(2) }
+    for (const m of shaded) { expect(m.material.userData.uniforms.uAlpha.value).toBeGreaterThan(0); expect(m.material.userData.uniforms.uTime.value).toBe(2) }
   })
   test('the stack stands in its derrick, FLARE_H tall, with warning lights', () => {
     const s = flareStack(), b = boxOf(s)

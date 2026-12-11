@@ -1,5 +1,5 @@
 // A harbour crane, in a colour of its own.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, mesh } from '../../world/kit.js'
 
 // a harbour crane: a tower on a portal, a jib out over the water

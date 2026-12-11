@@ -1,6 +1,7 @@
 // Day and night on the map (issue #140): where the sun is at a time of day, and the lights, sky, moon and
 // stars that go with it. sunAt has no three.js, for the tests.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { instancedBufferAttribute, texture, varying, materialOpacity } from 'three/tsl'
 import { clamp, smooth, lerp, rng } from './geo.js'
 
 // tod: 0..1 round the clock (world/daytime.js: .34 midday, .85 midnight); the sun is up for about 70 % of it.
@@ -23,7 +24,7 @@ export const SKY = {
 }
 
 // scene: the map's; lights: { hemi, sun } as index.js made them; bg: the scene's background colour (also the fog's)
-export function buildSky(scene, renderer, { hemi, sun, bg, quality = 'high' }) {
+export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high' }) {
   let isLow = quality === 'low'
   const moon = new THREE.DirectionalLight(0x8fb0ff, 0)
   scene.add(moon, moon.target)
@@ -40,20 +41,24 @@ export function buildSky(scene, renderer, { hemi, sun, bg, quality = 'high' }) {
       const b = .25 + .75 * r() ** 3, w = r.range(-.08, .08)
       col.set([b * (1 + w), b, b * (1 - w)], i * 3)
     }
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
-    geo.setDrawRange(0, isLow ? 400 : 1600)
+    const posAttr = new THREE.InstancedBufferAttribute(pos, 3)
+    const colAttr = new THREE.InstancedBufferAttribute(col, 3)
     const cv = document.createElement('canvas'); cv.width = cv.height = 32
     const g = cv.getContext('2d'), grad = g.createRadialGradient(16, 16, 0, 16, 16, 16)
     grad.addColorStop(0, '#fff'); grad.addColorStop(.35, 'rgba(255,255,255,.7)'); grad.addColorStop(1, 'rgba(255,255,255,0)')
     g.fillStyle = grad; g.fillRect(0, 0, 32, 32)
-    const mat = new THREE.PointsMaterial({
-      size: 3.2 * renderer.getPixelRatio(), sizeAttenuation: false, map: new THREE.CanvasTexture(cv), vertexColors: true,
-      transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false,
+    const starTex = new THREE.CanvasTexture(cv)
+    const mat = new THREE.PointsNodeMaterial({
+      size: 3.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false,
     })
-    mat.userData.noSnow = true
-    const pts = new THREE.Points(geo, mat)
+    const texSample = texture(starTex)
+    mat.positionNode = instancedBufferAttribute(posAttr)
+    mat.colorNode = varying(instancedBufferAttribute(colAttr)).mul(texSample.rgb)
+    mat.opacityNode = texSample.a.mul(materialOpacity)
+    mat.userData.noSnow = mat.userData.noGem = true
+    const pts = new THREE.Sprite(mat)
+    pts.count = isLow ? 400 : 1600
+    pts.userData.posAttr = posAttr
     pts.frustumCulled = false; pts.visible = false
     scene.add(pts)
     return pts
@@ -65,8 +70,7 @@ export function buildSky(scene, renderer, { hemi, sun, bg, quality = 'high' }) {
     setTheme(name) { const [d, n, k] = SKY[name] ?? SKY.green; C_DAY.set(d); C_NIGHT.set(n); C_DUSK.set(k) },
     setQuality(q) {
       isLow = q === 'low'
-      stars.geometry.setDrawRange(0, isLow ? 400 : 1600)
-      stars.material.size = 3.2 * renderer.getPixelRatio()
+      stars.count = isLow ? 400 : 1600
     },
     // tod: the time of day; deep: 0..1 how much darker than an ordinary night (Kreppelby's cruise); winter: 0..1 the
     // snow's fade; at: the point looked at (THREE.Vector3), the camera's position, and night-lit materials

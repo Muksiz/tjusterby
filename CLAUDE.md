@@ -41,6 +41,9 @@ Several people and their agents work here at once.
   work for tells you to.
 - **Language.** Commit messages, code comments and pull request text in English; everything the player sees in
   Swedish.
+- **Lovisa stays unloaded.** Lovisa (`src/world/lovisa.js`, `public/map/lovisa/`) is an afterthought separate from the
+  main game: never preload, eagerly import, or allocate workers/data for it on startup — keep it completely unloaded
+  until the player explicitly travels there.
 
 ## Tests
 

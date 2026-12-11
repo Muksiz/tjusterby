@@ -10,7 +10,8 @@
 //   meta(): the world's state for the log's meta (board, time, tod, season, winter)
 //   fps(): the frame rate
 //   render(): draws the view now (for debugShot)
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { inViewZ } from './material.js'
 import { debugView } from './debugview.js'
 import { nameNodes, nearestNode, jamLog, exportLog } from '../debuglog.js'
 import { REASONS, settleRows } from '../debug.js'
@@ -90,7 +91,7 @@ export function debugMode(ctx) {
     let best = null, bd = 18
     for (const c of vehicles.carsOn()) {
       _cp.set(c.x, c.y + 1, c.z).project(camera)
-      if (_cp.z > 1) continue
+      if (!inViewZ(_cp.z, camera)) continue
       const d = Math.hypot(r.left + (_cp.x + 1) / 2 * r.width - x, r.top + (1 - _cp.y) / 2 * r.height - y)
       if (d < bd) { bd = d; best = c }
     }
@@ -102,7 +103,7 @@ export function debugMode(ctx) {
     let best = null, bd = label ? 16 : 22
     for (const n of named) for (const dy of label ? [18] : [18, 0]) {
       _cp.set(n.x, Math.max(0, L.height(n.x, n.z)) + dy, n.z).project(camera)
-      if (_cp.z > 1) continue
+      if (!inViewZ(_cp.z, camera)) continue
       // (the label stands just above the point: its middle about 8 px higher)
       const d = Math.hypot(r.left + (_cp.x + 1) / 2 * r.width - x, r.top + (1 - _cp.y) / 2 * r.height - (dy ? 8 : 0) - y)
       if (d < bd) { bd = d; best = n }
@@ -177,6 +178,7 @@ export function debugMode(ctx) {
       }
       return {
         fps: ctx.fps(),
+        backend: ctx.backend ?? null,
         cars: vehicles.cars.filter(c => c.on).length,
         fleets: { Tankbilar: fleet(vehicles.trucks), Bussar: fleet(vehicles.buses), Dumprar: fleet(vehicles.dumpers), Sopbilar: fleet(vehicles.sopbil) },
         // what the vehicles held up now are waiting for (reason code -> how many), and the one followed

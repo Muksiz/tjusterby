@@ -1,5 +1,5 @@
 // The raggare's old cars, all drawn in Tinkercad and imported (scripts/model-import.js), drawn as models of their own (raggCar).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { MAT, mesh } from '../../world/kit.js'
 import { addBeams, BLINK_OFF } from './lights.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, cruiserAmber } from './cruiser.js'

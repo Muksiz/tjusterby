@@ -1,5 +1,5 @@
 // A bus stop shelter.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, mesh, signMesh } from '../../world/kit.js'
 
 function busStop() {

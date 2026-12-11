@@ -1,5 +1,5 @@
 // The rubbish truck, with its hatch.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, MAT, mesh } from '../../world/kit.js'
 import { GLASS, CHROME, wheels, lamps, vehicle } from './parts.js'
 import { addBeams, sideMarkers } from './lights.js'

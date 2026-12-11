@@ -1,5 +1,6 @@
 // The football pitch, with its players.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { part, merge, box, mesh } from '../../world/kit.js'
 import { skin, HUMAN_H } from '../people/person.js'
 
@@ -20,7 +21,7 @@ function pitch() {
   }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace
   const g = new THREE.Group()
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: .95 }))
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), standardMat({ map: tex, roughness: .95 }))
   grass.position.y = .12; grass.receiveShadow = true
   g.add(grass)
   // the goals: white posts and crossbar, a see-through net sloping back from the bar to the ground
@@ -35,9 +36,9 @@ function pitch() {
       new THREE.Vector3(x + s * .05, 1.9, z), new THREE.Vector3(x, 0, z), new THREE.Vector3(x + s * .05, 1.9, z), new THREE.Vector3(x + s * 1.3, 0, z)]))
   }
   g.add(mesh(merge(parts)))
-  const netMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false, roughness: 1 })
+  const netMat = standardMat({ color: 0xf2f2f0, transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false, roughness: 1 })
   for (const geo of net) { if (!geo.attributes.normal) geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, netMat)) }
-  const ball = mesh(new THREE.SphereGeometry(.3, 8, 6), new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: .6 }))
+  const ball = mesh(new THREE.SphereGeometry(.3, 8, 6), standardMat({ color: 0xf4f4f2, roughness: .6 }))
   ball.position.y = .4
   const team = new THREE.Group(), players = [], k0 = W / 22
   for (let k = 0; k < 8; k++) {

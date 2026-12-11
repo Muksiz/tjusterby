@@ -9,7 +9,7 @@
 <script>try { const p = JSON.parse(localStorage.getItem('tjusterby-3d-prefs')); if (p.theme === 'light' || p.theme === 'oled') document.documentElement.dataset.theme = p.theme; if (p.quality === 'low') document.documentElement.dataset.quality = 'low' } catch {}</script>
 </head>
 <body>
-<main class="game">
+<main class="game loading">
   <aside class="panel" id="panel">
     <header class="head">
       <h1 id="title">Tjusterby Tycoon</h1>
@@ -186,6 +186,15 @@
       </div>
       <p class="snote" id="qnote"></p>
       <button class="sbtn plain" id="reload" type="button" hidden>Ladda om kartan nu</button>
+    </fieldset>
+    <fieldset>
+      <legend>Grafikmotor</legend>
+      <div class="segs two">
+        <label><input type="radio" name="renderer" value="webgpu"><span>WebGPU</span></label>
+        <label><input type="radio" name="renderer" value="webgl"><span>WebGL 2</span></label>
+      </div>
+      <p class="snote" id="gnote"></p>
+      <button class="sbtn plain" id="greload" type="button" hidden>Ladda om kartan nu</button>
     </fieldset>
     <fieldset>
       <legend>Kamera</legend>

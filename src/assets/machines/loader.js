@@ -1,5 +1,5 @@
 // The wheel loader, with its bucket.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { clamp } from '../../world/geo.js'
 import { part, merge, box, cone, mesh } from '../../world/kit.js'
 

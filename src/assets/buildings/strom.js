@@ -1,5 +1,6 @@
 // Strömsberg.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { part, merge, box, gable, mesh, signMesh } from '../../world/kit.js'
 
 // Strömsbergs kraftverk by Borgå å in Saxby: a red-brick power station, always there; the fish ladder (p_strom)
@@ -14,7 +15,7 @@ function strom() {
   const sign = signMesh('STRÖMSBERG', 7, 1.2, { w: 512, h: 80, bg: '#fbf8ef', fg: '#7a2f2a', font: '800 54px Rubik, sans-serif' })
   sign.position.set(2, 5.2, 4.15)
   g.add(sign)
-  const water = new THREE.MeshStandardMaterial({ color: 0x5aa9d6, roughness: .2 })
+  const water = standardMat({ color: 0x5aa9d6, roughness: .2 })
   water.userData.noSnow = true
   const ladder = new THREE.Group()
   for (let i = 0; i < 6; i++) {

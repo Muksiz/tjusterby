@@ -8,7 +8,7 @@
 // for the preview until the edit is written.
 globalThis.__ASSET_TRACE = true
 
-const THREE = await import('three')
+const THREE = await import('three/webgpu')
 const { OrbitControls } = await import('three/addons/controls/OrbitControls.js')
 const { TransformControls } = await import('three/addons/controls/TransformControls.js')
 const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js')
@@ -44,10 +44,11 @@ const opts = { shadows: kept.shadows ?? true, wire: kept.wire ?? false }
 // ---------- the view: sharp (at least twice the pixels), lit as the game lights its vehicles, with soft shadows ----------
 const $ = s => document.querySelector(s)
 const view = $('#view')
-const renderer = new THREE.WebGLRenderer({ antialias: true })
+const renderer = new THREE.WebGPURenderer({ antialias: true, reversedDepthBuffer: true })
+await renderer.init()
 renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 2), 3))
 renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
 view.prepend(renderer.domElement)
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0x26332c)

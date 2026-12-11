@@ -1,5 +1,5 @@
 // Kungsporten's stores along the back, their signs and the pylon by the E18.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, MAT, mesh, signMesh } from '../../world/kit.js'
 
 // Kungsporten's stores along the back, their fronts at z = KUNGS_FRONT; [x, width, depth, height, wall, fascia, sign, sign colour]

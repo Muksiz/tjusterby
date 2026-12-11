@@ -2,7 +2,8 @@
 // meet). A post at every way in, on the right at the stop line (light.stop), its head towards the traffic, and one cycle
 // for the junction in two phases: the through road (phase 0, both ways), then the other road (phase 1), each green,
 // amber, then red all round for a moment. vehicles.js keeps the cars, the trucks and the buses to them (stop).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from './material.js'
 import { part, merge, box, mesh } from './kit.js'
 import { clamp } from './geo.js'
 import { BOX } from './traffic.js'
@@ -31,7 +32,7 @@ export function buildLights(L, root) {
     return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l }
   }
   const housing = [], heads = []
-  const mats = () => LAMP.map(c => new THREE.MeshStandardMaterial({ color: 0x2a2a2a, emissive: c, emissiveIntensity: 0, roughness: .4 }))
+  const mats = () => LAMP.map(c => standardMat({ color: 0x2a2a2a, emissive: c, emissiveIntensity: 0, roughness: .4 }))
   const lampGeo = new THREE.CylinderGeometry(.2, .2, .12, 12).rotateZ(Math.PI / 2)
   let k = 0
   for (const [thru, other] of L.map.lights ?? []) {

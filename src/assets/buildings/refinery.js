@@ -2,15 +2,20 @@
 // refinery): the big tanks (floating and cone roofs) in their bunds, the LPG spheres, the process unit (columns in a
 // red steel frame, green pipes, the heater), pipe racks with expansion loops, the stacks, light masts, the flare with
 // its flame, the harbour pier and the sign. The plain unit tank and lid are the map's (world/places.js).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import {
+  uniform, Fn, float, vec2, sin, cos, atan, abs, dot, pow, smoothstep, mix,
+  uv, positionLocal, normalView, positionViewDirection, modelScale, varying,
+} from 'three/tsl'
+import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, cone, ball, MAT, mesh, signMesh } from '../../world/kit.js'
 import { FLARE_BASE, RACK_W, LOOP_W, LOOP_D, TIER, DROP_OUT, BUND_PAD, BUND_H, SPHERE_LEG, MAST_H, STACK_DECK, FLOAT_ROOF, CONTROL_PORCH, rackRuns, rackPipes } from '../../world/refineryplan.js'
 
 // a tank (unit cylinder) and its lid, each with its material; the tanks' whites
 export const tankGeo = () => cyl(1, 1, 1, 20)
-export const tankMat = () => new THREE.MeshStandardMaterial({ roughness: .3, metalness: .3 })
+export const tankMat = () => standardMat({ roughness: .3, metalness: .3 })
 export const lidGeo = () => new THREE.CylinderGeometry(.85, 1, 1, 20).translate(0, .5, 0)
-export const lidMat = () => new THREE.MeshStandardMaterial({ roughness: .5 })
+export const lidMat = () => standardMat({ roughness: .5 })
 export const TANK_WHITES = [0xf2f3f1, 0xe9ecec, 0xdfe4e6]
 
 // the plant's colours: the red steel of the frames, the pale green pipes (as at Kilpilahti), the columns' white, the
@@ -167,7 +172,7 @@ export const pipeRack = (len, opts) => rack([[-len / 2, 0], [len / 2, 0]], opts)
 // the tanks, in a model each at their size. A floating-roof tank: an open shell, the roof floating a little below its
 // rim (with its rolling ladder) and a wind girder round the top. A cone-roof tank: closed, a low
 // cone on top. tankFarm(list) merges a list of them ({ x, y, z, r, h, roof: 'float' | 'cone', color }) into one mesh
-const TANK_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .25, side: THREE.DoubleSide })
+const TANK_MAT = standardMat({ vertexColors: true, roughness: .38, metalness: .25, side: THREE.DoubleSide })
 function tankParts({ r = 1, h = 1, roof = 'float', color = 0xeeeeea }) {
   const out = []
   if (roof === 'float') {
@@ -309,41 +314,6 @@ export function flareStack() {
 // each a teardrop drawn by FLAME_SHADER: its tongues lick upward, it wobbles, leans downwind (lean) and fades at its
 // edges and its tip; a glow round it (two soft sprites). All additive, unlit. update({ flame, flick, lean, t }) from
 // refineryplan.js flareLook: flame 0 hides it all
-const FLAME_VERT = `
-  uniform float uTime, uSeed; uniform vec2 uLean;
-  varying float vU, vAng; varying vec3 vN, vV;
-  void main() {
-    float u = uv.y, ang = atan(position.z, position.x);
-    vec3 p = position;
-    // tongues: the radius ripples round the flame, more towards its top, the ripples running round and up
-    float tongue = 1.0 + (.28 * sin(ang * 3.0 + uTime * 5.3 + uSeed) + .14 * sin(ang * 5.0 - uTime * 8.1 + uSeed * 2.3)) * u;
-    p.xz *= tongue;
-    // the wobble, and the lean downwind, both growing up the flame
-    p.x += (sin(uTime * 7.1 + u * 6.0 + uSeed) * .12 + sin(uTime * 12.7 + u * 11.0 + uSeed * 2.0) * .06) * u;
-    p.z += (cos(uTime * 6.3 + u * 5.0 + uSeed * 1.7) * .12 + cos(uTime * 14.1 + u * 9.0 + uSeed) * .05) * u;
-    vec3 sc = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));
-    p.xz += uLean / sc.xz * u * u;
-    vU = u; vAng = ang;
-    vN = normalize(normalMatrix * normal);
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    vV = normalize(-mv.xyz);
-    gl_Position = projectionMatrix * mv;
-  }`
-const FLAME_FRAG = `
-  uniform vec3 uBase, uTop; uniform float uAlpha, uTime, uSeed;
-  varying float vU, vAng; varying vec3 vN, vV;
-  void main() {
-    // brightest where it faces the eye, fading to its edges (a volume, not a shell)
-    float face = pow(abs(dot(vN, vV)), 1.4);
-    // bands of flame running up it, broken round it: the flicker
-    float n = .5 + .5 * sin(vU * 16.0 - uTime * 13.0 + sin(vAng * 3.0 + uSeed) * 2.0 + uSeed);
-    float n2 = .5 + .5 * sin(vU * 9.0 - uTime * 7.0 + cos(vAng * 2.0 - uTime) * 1.5);
-    // the tip torn into tongues: where it ends flickers
-    float top = smoothstep(1.0, .45 + .25 * n2, vU);
-    float a = face * top * smoothstep(0.0, .06, vU) * (.6 + .4 * n) * uAlpha;
-    gl_FragColor = vec4(mix(uBase, uTop, smoothstep(0.0, 1.0, vU)), a);
-    #include <colorspace_fragment>
-  }`
 // a teardrop round the y axis from 0 to 1 high, 1 at its widest
 function teardrop() {
   const pts = []
@@ -369,14 +339,55 @@ export const FLAME_LAYERS = [
 export function flareFlame() {
   const group = new THREE.Group(), geo = teardrop(), layers = []
   for (const L of FLAME_LAYERS) {
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uSeed: { value: L.seed }, uLean: { value: new THREE.Vector2() }, uAlpha: { value: 0 }, uBase: { value: new THREE.Color(L.base) }, uTop: { value: new THREE.Color(L.top) } },
-      vertexShader: FLAME_VERT, fragmentShader: FLAME_FRAG,
+    const uTime = uniform(0), uSeed = uniform(L.seed), uLean = uniform(new THREE.Vector2())
+    const uAlpha = uniform(0), uBase = uniform(new THREE.Color(L.base)), uTop = uniform(new THREE.Color(L.top))
+    const mat = new THREE.MeshBasicNodeMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     })
+    const uCoord = uv().y
+    const vU = varying(uCoord)
+    const vAng = varying(atan(positionLocal.z, positionLocal.x))
+    mat.positionNode = Fn(() => {
+      const u = uCoord
+      const ang = atan(positionLocal.z, positionLocal.x)
+      const p = positionLocal.toVar()
+      // tongues: the radius ripples round the flame, more towards its top, the ripples running round and up
+      const tongue = float(1.0).add(
+        sin(ang.mul(3.0).add(uTime.mul(5.3)).add(uSeed)).mul(0.28)
+          .add(sin(ang.mul(5.0).sub(uTime.mul(8.1)).add(uSeed.mul(2.3))).mul(0.14))
+          .mul(u)
+      )
+      p.xz.mulAssign(tongue)
+      // the wobble, and the lean downwind, both growing up the flame
+      p.x.addAssign(
+        sin(uTime.mul(7.1).add(u.mul(6.0)).add(uSeed)).mul(0.12)
+          .add(sin(uTime.mul(12.7).add(u.mul(11.0)).add(uSeed.mul(2.0))).mul(0.06))
+          .mul(u)
+      )
+      p.z.addAssign(
+        cos(uTime.mul(6.3).add(u.mul(5.0)).add(uSeed.mul(1.7))).mul(0.12)
+          .add(cos(uTime.mul(14.1).add(u.mul(9.0)).add(uSeed)).mul(0.05))
+          .mul(u)
+      )
+      p.xz.addAssign(uLean.div(vec2(modelScale.x, modelScale.z)).mul(u).mul(u))
+      return p
+    })()
+    mat.colorNode = mix(uBase, uTop, smoothstep(0.0, 1.0, vU))
+    mat.opacityNode = Fn(() => {
+      // brightest where it faces the eye, fading to its edges (a volume, not a shell)
+      const face = pow(abs(dot(normalView, positionViewDirection)), 1.4)
+      // bands of flame running up it, broken round it: the flicker
+      const n = float(0.5).add(sin(vU.mul(16.0).sub(uTime.mul(13.0)).add(sin(vAng.mul(3.0).add(uSeed)).mul(2.0)).add(uSeed)).mul(0.5))
+      const n2 = float(0.5).add(sin(vU.mul(9.0).sub(uTime.mul(7.0)).add(cos(vAng.mul(2.0).sub(uTime)).mul(1.5))).mul(0.5))
+      // the tip torn into tongues: where it ends flickers
+      const top = smoothstep(1.0, float(0.45).add(n2.mul(0.25)), vU)
+      return face.mul(top).mul(smoothstep(0.0, 0.06, vU)).mul(float(0.6).add(n.mul(0.4))).mul(uAlpha)
+    })()
+    mat.userData.noSnow = mat.userData.noGem = true
+    mat.userData.uniforms = { uTime, uSeed, uLean, uAlpha, uBase, uTop }
     const m = new THREE.Mesh(geo, mat)
     m.scale.set(L.r, L.h, L.r); m.renderOrder = 4; m.frustumCulled = false
-    group.add(m); layers.push({ m, mat, L })
+    group.add(m); layers.push({ m, mat, uTime, uAlpha, uLean, L })
   }
   const tex = glowTexture(), glows = [[0xff7a22, 34, .55], [0xffd38a, 11, .8]].map(([c, s, a]) => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }))
@@ -389,9 +400,9 @@ export function flareFlame() {
     update({ flame = 0, flick = 1, lean = [0, 0], t = 0 }) {
       group.visible = flame > .001
       if (!group.visible) return
-      for (const { m, mat, L } of layers) {
-        mat.uniforms.uTime.value = t; mat.uniforms.uAlpha.value = L.alpha * flame
-        mat.uniforms.uLean.value.set(lean[0] * L.h / 10, lean[1] * L.h / 10)
+      for (const { m, uTime, uAlpha, uLean, L } of layers) {
+        uTime.value = t; uAlpha.value = L.alpha * flame
+        uLean.value.set(lean[0] * L.h / 10, lean[1] * L.h / 10)
         m.scale.y = L.h * flick * (.6 + .4 * flame)
       }
       for (const g of glows) { g.material.opacity = g.userData.a * flame * flick; g.position.set(lean[0] * .3, 3 * flick, lean[1] * .3) }

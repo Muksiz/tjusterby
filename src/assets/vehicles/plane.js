@@ -1,5 +1,5 @@
 // The plane.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box } from '../../world/kit.js'
 
 // lift a centred x-axis piece more towards -x: 0 at x = +half, `lift` at x = -half

@@ -87,20 +87,16 @@ describe('trimmed tree assets and LOD geometries', () => {
     expect(far.customProgramCacheKey()).toContain('gem1')
     expect(near.customProgramCacheKey()).not.toBe(far.customProgramCacheKey())
 
-    const shNear = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }
-    near.onBeforeCompile(shNear)
-    expect(shNear.uniforms.uTime).toBe(wind)
-    expect(shNear.uniforms.uSway).toBe(near.userData.uSway)
-    expect(shNear.vertexShader).toContain('attribute vec2 aSway')
-    expect(shNear.vertexShader).toContain('vSnowW')
-    expect(shNear.vertexShader).toContain('vGemN')
+    expect(near.fx.sway?.key).toBe('treechunk-sway')
+    expect(typeof near.fx.sway?.pre).toBe('function')
+    expect(near.fx.snow?.key).toBe('snow2')
+    expect(near.fx.gem?.key).toBe('gem1')
+    expect(wind.isUniformNode).toBe(true)
 
-    const shFar = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }
-    far.onBeforeCompile(shFar)
-    expect(shFar.uniforms.uTime).toBeUndefined()
-    expect(shFar.vertexShader).not.toContain('aSway')
-    expect(shFar.vertexShader).toContain('vSnowW')
-    expect(shFar.vertexShader).toContain('vGemN')
+    expect(far.fx.sway?.key).toBe('treechunk')
+    expect(far.fx.sway?.pre).toBeUndefined()
+    expect(far.fx.snow?.key).toBe('snow2')
+    expect(far.fx.gem?.key).toBe('gem1')
   })
 })
 

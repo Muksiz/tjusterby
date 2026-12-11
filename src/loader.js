@@ -47,6 +47,8 @@ export function snowifyPreview(data) {
   return data
 }
 
+export const isMapLoading = snap => !!snap && !snap.done && !snap.error
+
 export function createLoadState() {
   let progress = 0
   let message = 'Laddar karta'

@@ -73,7 +73,7 @@ h1,h2,p{margin:0}
 
 /* ledger panel */
 .panel{position:fixed;z-index:4;top:var(--gap);left:var(--gap);bottom:var(--gap);width:var(--pw);overflow:auto;overscroll-behavior:contain;
-  padding:16px 18px 20px;border-radius:26px;scrollbar-color:var(--scroll) transparent;scrollbar-width:thin;transition:transform .3s ease,visibility 0s}
+  padding:16px 18px 20px;border-radius:26px;scrollbar-color:var(--scroll) transparent;scrollbar-width:thin;transition:transform .3s ease,opacity .35s ease,visibility 0s}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 /* hiding the panel (the arrow by the title): it slides off to the left over the map, which stays as it is; a strip along
    the screen's left edge (.showp) shows a twin of the hide button where it was (but at the left) when hovered, and brings it back on a click.
@@ -300,8 +300,9 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .hint{position:absolute;top:14px;left:calc(var(--inset) + 14px);font-size:13px;color:var(--gtext);background:var(--glass);border-radius:10px;padding:4px 9px;pointer-events:none;max-width:calc(100% - var(--inset) - 90px)}
 .hint{transition:opacity .6s}
 .hint.gone{opacity:0}
-.loader{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:20px 20px 20px calc(var(--cover) + 20px);background:var(--map);overflow:hidden;
+.loader{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:20px;background:var(--map);overflow:hidden;
   transition:opacity .55s ease,visibility 0s}
+.loader.err{padding:20px 20px 20px calc(var(--cover) + 20px)}
 .loader[hidden]{display:none}
 .loader.out{opacity:0;pointer-events:none}
 .loadbg{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;opacity:0;transform:scale(1.03);filter:blur(2px) brightness(.72) saturate(.95);pointer-events:none;
@@ -430,9 +431,11 @@ body.gem .bar i{background:var(--aiblue)}
   .dbg{top:12px;left:12px;right:auto;bottom:auto;max-width:calc(100% - 88px);max-height:calc(var(--band) - 24px)}
   /* the follow chip goes below the debug header (an open readout covers it until folded) */
   .mapbox:has(.dbg:not([hidden])) .follow{top:58px}
-  /* keep the loading pill in the visible map band above the bottom panel sheet */
-  .loader{padding:16px 14px calc(100vh - var(--band) + 14px)}
+  /* when WebGL fails the panel stays open, so keep the error pill in the visible map band above the bottom panel sheet */
+  .loader.err{padding:16px 14px calc(100vh - var(--band) + 14px)}
 }
+/* while the map is loading, never show the side panel or its edge handle (keep layout intact so mapCover() still measures the panel) */
+.game.loading .panel,.game.loading .showp{opacity:0;visibility:hidden;pointer-events:none;transition:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* Borgåbladet */

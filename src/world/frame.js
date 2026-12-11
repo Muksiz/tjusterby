@@ -1,6 +1,7 @@
 // The wooden frame round the board: a varnished walnut plinth and lip with rounded (bevelled) edges, a maple and
 // ebony inlay round the map with a thin maple line near the outer edge, and the brass plaque on the front.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from './material.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BOARD, rng } from './geo.js'
 
@@ -92,7 +93,7 @@ function rect(x0, z0, x1, z1, alongX) {
 export function buildFrame(scene, top, words) {
   const BW = BOARD.x1 - BOARD.x0, BD = BOARD.z1 - BOARD.z0, cx = BOARD.x0 + BW / 2, cz = BOARD.z0 + BD / 2
   // varnished: a little glossier than raw wood
-  const walnut = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: .36, metalness: 0, color: 0xd8b8a0 })
+  const walnut = standardMat({ map: woodTexture(), roughness: .36, metalness: 0, color: 0xd8b8a0 })
   const plinth = new THREE.Mesh(slab(BW + 22, BD + 22, 12, 1.2), walnut)
   plinth.position.set(cx, top - 12 + .01, cz)
   const lip = new THREE.Mesh(slab(BW + 30, BD + 30, 3, 1.4, 5), walnut)
@@ -100,7 +101,7 @@ export function buildFrame(scene, top, words) {
   for (const m of [plinth, lip]) { m.receiveShadow = m.castShadow = true; scene.add(m) }
 
   // the inlay on the plinth's top, just above it (and drawn in front of it, so it never flickers)
-  const inlayMat = map => new THREE.MeshStandardMaterial({ map, roughness: .3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  const inlayMat = map => standardMat({ map, roughness: .3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   const maple = inlayMat(woodTexture({ base: '#d9b47c', dark: '150,100,50', light: '250,222,170', seed: 4 }))
   const ebony = inlayMat(woodTexture({ base: '#2b1b11', dark: '8,4,2', light: '75,48,30', seed: 6 }))
   const M = [], E = []
@@ -121,7 +122,7 @@ export function buildFrame(scene, top, words) {
     scene.add(m)
   }
 
-  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(170, 21), new THREE.MeshStandardMaterial({ map: plaqueTexture(words), metalness: .75, roughness: .32 }))
+  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(170, 21), standardMat({ map: plaqueTexture(words), metalness: .75, roughness: .32 }))
   plaque.position.set(cx, top - 6, BOARD.z1 + 11.2)
   scene.add(plaque)
 }
@@ -159,13 +160,13 @@ export function buildSides(scene, height, bot) {
   sg.setAttribute('position', new THREE.Float32BufferAttribute(soil, 3))
   sg.setAttribute('color', new THREE.Float32BufferAttribute(soilCol, 3))
   sg.computeVertexNormals()
-  const sides = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }))
+  const sides = new THREE.Mesh(sg, standardMat({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }))
   sides.receiveShadow = true
   scene.add(sides)
   const wg = new THREE.BufferGeometry()
   wg.setAttribute('position', new THREE.Float32BufferAttribute(wat, 3))
   wg.computeVertexNormals()
-  const resin = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0x2f8fae, transparent: true, opacity: .55, roughness: .05, side: THREE.DoubleSide, depthWrite: false }))
+  const resin = new THREE.Mesh(wg, standardMat({ color: 0x2f8fae, transparent: true, opacity: .55, roughness: .05, side: THREE.DoubleSide, depthWrite: false }))
   resin.renderOrder = 2
   scene.add(resin)
   return { sides, resin }

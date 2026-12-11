@@ -6,7 +6,8 @@
 // and Pernå's church stand where they really are. sync(G) shows what the player owns here (G.lovisa: the data centre
 // by the power station, the rubbish at Valkom), the crowd on the square as Lovisa's anger climbs, and the fire after
 // Albert's sabotage.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from './material.js'
 import { rng, clamp, smooth, sampleCurve, clipToBoard } from './geo.js'
 import { loadBoard, paintBoard, houseList, roadSurface, railOn } from './board.js'
 import { buildRoads } from './roads.js'
@@ -51,7 +52,7 @@ function seaward(L, [x, z], [dx, dz], deep = -5) {
   return [x, z]
 }
 
-export async function buildLovisa(container, { quality, reduce, winter, progress, hooks }) {
+export async function buildLovisa(container, { quality, reduce, winter, progress, hooks, worker = null }) {
   const scene = new THREE.Scene()
   const low = quality === 'low'
   progress('Mäter upp Lovisa…')
@@ -71,7 +72,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   L.sdf = seaSdf(water, S)
   L.isWater = water
   progress('Målar Lovisa…')
-  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: (x, z) => L.height(x, z), low })
+  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: (x, z) => L.height(x, z), low, worker })
   buildWater(scene, B.wlev, meta.water, terrain.water.material, S)
   // the old board's water here too (water.js dressWater), and its ice in winter
   const waterLook = dressWater(terrain.water.material, S, (x, z) => { const lev = waterY(x, z); return natural(x, z) - lev > 2 ? 0 : lev - L.height(x, z) })
@@ -162,7 +163,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     if (L.sdf(x, z) < 2 || L.roadD(x, z) < 3 || railD(x, z) < 4) continue
     for (let k = 0; k < cr.int(1, 3); k++) boxes.push({ x, y: Math.max(L.height(x, z), .6) + k * 2.6, z, sx: 2.6, sy: 2.6, sz: 6.2, color: cr.pick([0xc8312a, 0x2f6fb3, 0xe4b45c, 0x3d7a4d, 0x9aa3a8, 0xd9573f]) })
   }
-  harbour.add(instanced(box(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .7, metalness: .2 }), boxes))
+  harbour.add(instanced(box(1, 1, 1), standardMat({ roughness: .7, metalness: .2 }), boxes))
   const boat = ship()
   boat.position.set(berth[0] + 4, .9, berth[1])
   boat.rotation.y = Math.PI / 2 + .1
@@ -200,8 +201,9 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     if (water(x, z) || L.sdf(x, z) < 2) continue
     crowd.push({ x, y: L.height(x, z) + 1.2, z, ry: cr2() * 6.283, sx: 1, sy: 2.4, sz: .7, ph: cr2() * 6.283, color: cr2.pick([0x2d4a63, 0x7a2a22, 0x3d5a3a, 0x4a4440, 0xc9a26b, 0x6a6e72, 0xd9573f]) })
   }
-  const people = instanced(box(1, 1, 1).translate(0, -.5, 0), new THREE.MeshStandardMaterial({ roughness: .8 }), crowd, { shadow: false })
+  const people = instanced(box(1, 1, 1).translate(0, -.5, 0), standardMat({ roughness: .8 }), crowd, { shadow: false })
   people.count = 0
+  people.visible = false
   scene.add(people)
   const _o = new THREE.Object3D()
   const torches = emit.add({ x: sx, y: L.height(sx, sz) + 3, z: sz, rate: 14, size: 1.2, grow: 1, life: .7, color: 0xffa03a, rise: 3, drift: 9, alpha: .9, bright: true, on: false })
@@ -274,7 +276,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   // ---------- the sea, the forest, the winter, what is heard ----------
   const boats = buildBoats(L, scene, { z0: fromOld(S, 0, 420)[1], n: 14 })
   const gulls = buildGulls(scene, (x, z) => fromOld(S, x, z))
-  const forest = createForest(scene, { yAt: (x, z) => L.height(x, z), rect: S, low, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }) })
+  const forest = createForest(scene, { yAt: (x, z) => L.height(x, z), rect: S, low, worker, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }) })
   const wint = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce, spot: false })
   wint.set(winter, true)
   snowifyScene(scene)
@@ -315,6 +317,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
       vehicles.sopbil.set(lv.albert ? 0 : lv.sopbil || 0)
       if (vehicles.all.length > had) snowifyScene(scene)
       people.count = Math.min(crowd.length, Math.round(CROWD * clamp((lv.lang - 40) / 35, 0, 1)) || 0)
+      people.visible = people.count > 0
       torches.on = !!lv.riot && !lv.albert
       if (lv.albert) sabotage()
     },

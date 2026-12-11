@@ -1,14 +1,16 @@
 // The world (issue #136): the real place at about 1:6, so the roads, houses, trees and cars on it stand about six times
 // as big as they would at true scale, built by scripts/worldmap.js into public/map/main/ (and Lovisa's board,
 // lovisa.js). createWorld's API is what main.js calls.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { createWorldRenderer } from './material.js'
 import { setBoard, smooth } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
 import { loadBoard, paintBoard, houseList, roadSurface, railOn } from './board.js'
 import { createTerrain } from './terrain.js'
+import { createChunkPool } from './chunkpool.js'
 import { buildWater, dressWater } from './water.js'
 import { waterTime, waterSky } from './watershader.js'
 import { buildRoads } from './roads.js'
@@ -102,13 +104,13 @@ export async function createWorld(container, hooks, opts = {}) {
   const ROAD_BOARD = board
   setRoadActions(opts.roads)
   setDetailLow(curQuality === 'low')
-  const renderer = new THREE.WebGLRenderer({ antialias: curQuality === 'high', powerPreference: 'high-performance' })
+  const forceWebGL = Boolean(opts.forceWebGL) || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('webgl'))
+  const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL })
   renderer.setPixelRatio(Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1))
   renderer.shadowMap.enabled = curQuality === 'high'
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
-  renderer.localClippingEnabled = true
   renderer.domElement.className = 'gl3d'
   renderer.domElement.tabIndex = 0
   renderer.domElement.setAttribute('aria-label', '3D-karta över Tjusterby, Borgå och Sköldvik, förenklad. Dra för att panorera, högerklicka och dra för att vrida, scrolla för att zooma.')
@@ -216,7 +218,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the ground as drawn: Hammars' flood lowers it where the sea comes, groundY, once it is built below)
   let flood = null
   const drawnY = (x, z) => flood ? flood.groundY(x, z, L.height(x, z)) : L.height(x, z)
-  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low' })
+  const chunkPool = createChunkPool()
+  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low', worker: chunkPool })
   buildWater(scene, wlev, meta.water, terrain.water.material, S)
   // the old board's water on the sea and the lakes (water.js dressWater: by depth, foam, ripples, the sky, the ice): how
   // deep the water stands over the ground as drawn (the sea at 0, a lake or river at its own level; Hammars' flood
@@ -414,7 +417,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
-  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
   // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
   // keeps its ground
@@ -743,8 +746,9 @@ export async function createWorld(container, hooks, opts = {}) {
     scene, L, infra, vehicles, overlay, camera, controls, el, container,
     follow: { get: () => follow, start: o => startFollow(o), stop: () => { follow = null; hooks.onFollow?.(null) } },
     onMain: () => where === 'main',
-    meta: () => ({ board: where === 'lovisa' ? LOVISA_ROADS : ROAD_BOARD, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
+    meta: () => ({ board: where === 'lovisa' ? LOVISA_ROADS : ROAD_BOARD, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
     fps: () => api.fps,
+    backend,
     render: () => renderer.render(where === 'lovisa' ? lv.scene : scene, camera),
   })
   let down = null, mouse = null, hoverAcc = 0
@@ -836,7 +840,8 @@ export async function createWorld(container, hooks, opts = {}) {
     free = v.free
     camera.aspect = v.aspect
     camera.setViewOffset(...v.view)
-    pxScale = v.height * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360))
+    // PointsNodeMaterial multiplies sizeNode by screenDPR internally, so pxScale stays in logical CSS pixels
+    pxScale = v.height / (2 * Math.tan(camera.fov * Math.PI / 360))
     emit.setScale(pxScale); lv?.emit.setScale(pxScale)
   }
   function resize() {
@@ -987,8 +992,6 @@ export async function createWorld(container, hooks, opts = {}) {
     frames++
     if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now }
   }
-  requestAnimationFrame(frame)
-
   const noop = () => {}
   // the table's colour by theme
   const TABLES = { green: 0x173d2f, light: 0xc3ced3, oled: null }
@@ -1052,12 +1055,14 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!now) hooks.onTravel?.(to)
       fade.classList.add('on')
       if (!reduce && !now) await new Promise(r => setTimeout(r, 450))
+      let lvCompiled = false
       if (to === 'lovisa' && !lv) {
         const { buildLovisa } = await import('./lovisa.js')
-        lv = await buildLovisa(container, { quality: curQuality, reduce, winter: winter.on, progress: say, hooks })
+        lv = await buildLovisa(container, { quality: curQuality, reduce, winter: winter.on, progress: say, hooks, worker: chunkPool })
         lv.scene.background = bg; lv.scene.fog = scene.fog; lv.scene.environment = scene.environment
         lv.emit.setScale(pxScale); applyTable()
         if (lastG) lv.sync(lastG, railDone())
+        lvCompiled = true
       }
       closeRoads()
       views[where] = { target: controls.target.clone(), pos: camera.position.clone() }
@@ -1073,6 +1078,9 @@ export async function createWorld(container, hooks, opts = {}) {
       const v = views[to]
       if (v) { controls.target.copy(v.target); camera.position.copy(v.pos); controls.update() }
       else setView(view(lv.home[0], lv.home[1], 330, .92, 0))
+      if (lvCompiled) {
+        try { await renderer.compileAsync?.(lv.scene, camera) } catch { /* compiles lazily on first render */ }
+      }
       hooks.onMap?.(to)
       fade.classList.remove('on')
       travelling = null
@@ -1086,7 +1094,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get roadEditor() { return roadEd },
     fps: 0,
     meta, N, L,
-    get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
+    get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
     debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan } : null,
     setView,
     home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
@@ -1196,22 +1204,17 @@ export async function createWorld(container, hooks, opts = {}) {
     debugRoutes: () => where === 'lovisa' ? lv.infra.routes : infra.routes,
     debugRoads: () => where === 'lovisa' ? { L: lv.L, infra: lv.infra } : { L, infra },
     debugVehicles: () => vehicles,
+    backend,
     setQuality(q) {
       const low = q === 'low'
       curQuality = low ? 'low' : 'high'
       renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 2))
       resize()
-      const shadowOn = !low, shadowChanged = renderer.shadowMap.enabled !== shadowOn
+      const shadowOn = !low
       renderer.shadowMap.enabled = shadowOn
       sun.castShadow = shadowOn
-      if (!shadowOn && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null }
-      if (shadowChanged) {
-        const seen = new Set()
-        for (const root of lv ? [scene, lv.scene] : [scene]) root.traverse(o => {
-          if (!o.material) return
-          for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (!seen.has(m)) { seen.add(m); m.needsUpdate = true }
-        })
-      }
+      if (shadowOn) sun.shadow.needsUpdate = true
+      scene.environmentIntensity = shadowOn ? .5 : 0
       terrain.setQuality(low)
       forest.setQuality(low)
       roads.setQuality(low)
@@ -1266,6 +1269,9 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   api.setTheme(opts.theme)
   setView(home())
+  // Pre-compile WebGPU/WebGL 2 pipelines while the loading veil is still up to avoid a first-frame stall
+  try { await renderer.compileAsync?.(scene, camera) } catch { /* compiles lazily on first render */ }
+  requestAnimationFrame(frame)
   if (import.meta.env.DEV) window.__world = api
   return new Proxy(api, { get: (t, k) => k in t ? t[k] : typeof k === 'string' && k !== 'then' ? noop : undefined })
 }

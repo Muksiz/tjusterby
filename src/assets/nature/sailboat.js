@@ -1,6 +1,7 @@
 // A sailboat: its hull in a colour of its own, a white sail; the bow along +x, the waterline at y = 0. Where it sails is
 // world/nature.js (buildBoats).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, cone, mesh } from '../../world/kit.js'
 
 export function sailboat(color) {
@@ -15,7 +16,7 @@ export function sailboat(color) {
   sail.computeVertexNormals()
   const grp = new THREE.Group()
   grp.add(mesh(g))
-  const sm = new THREE.Mesh(sail, new THREE.MeshStandardMaterial({ color: 0xfbfaf4, side: THREE.DoubleSide, roughness: .8 }))
+  const sm = new THREE.Mesh(sail, standardMat({ color: 0xfbfaf4, side: THREE.DoubleSide, roughness: .8 }))
   sm.castShadow = true
   grp.add(sm)
   return grp

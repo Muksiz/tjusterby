@@ -1,5 +1,5 @@
 // The man on a stool in the Hindhår forest, at the origin; where he sits and when is world/watcher.js.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, mesh, MAT } from '../../world/kit.js'
 
 // Seated on a three-legged stool, facing +z, his rig in groups that pivot: the hips (they shift on the stool), the

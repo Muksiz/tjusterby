@@ -1,4 +1,4 @@
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 
 // the clubs' badges, painted here in their colours (not their real logos: keep it so). IFK: a red and blue shield on
 // white; Jokerit: a round black badge with a red rim and a jester's cap, the jokers being the club's name. emblem() draws

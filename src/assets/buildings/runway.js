@@ -1,5 +1,5 @@
 // The runway's texture: markings, numbers and the centre line.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { rng } from '../../world/geo.js'
 
 // ---------- airport ----------
