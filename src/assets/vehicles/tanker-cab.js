@@ -78,3 +78,5 @@ export const blink = merge([
 // where the trailer is hinged (the green cylinders' centre), and where its wheels run (x; the middle of them)
 export const HINGE = [2.84, 1.086, 0]
 export const TRAILER_AXLE = -5.328
+// the truck's own axles (x): front, rear
+export const AXLES = [5.787, 2.191]

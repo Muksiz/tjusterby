@@ -11,7 +11,7 @@ import { moverTakes, carTakes, oncomingMutual } from './signal.js'
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
 import { lamps, vehicle } from '../assets/vehicles/parts.js'
-import { KINGPIN, TRAILER_AXLE } from '../assets/vehicles/tanker.js'
+import { KINGPIN, TRAILER_AXLE, CAB_AXLES } from '../assets/vehicles/tanker.js'
 import { sticker } from '../assets/vehicles/dumpTruck.js'
 import { LOWBOY_DECK, LOWBOY_NOSE } from '../assets/vehicles/lowboy.js'
 import { turnsCached, blinkSide } from './blinker.js'
@@ -23,42 +23,49 @@ import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMB
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 
-// articulate(o, on): swing a semi-trailer (o.userData.trailer) after its tractor, o just posed. On a path (on: { P, s, dir, m },
-// m: the lane it is in, as poseOnPath's offset is multiplied: -1 out in the other lane, overtaking;
-// o posed at s) its axles run on the path TRAILER_AXLE behind the kingpin, so standing still on it the trailer lies along
-// the road. Past a path's ends the axles are dragged by the kingpin (a tractrix). Off a path (on null: the three-point
-// turn at Snigel, whose arcs are too tight for a semi) it stays straight behind the cab. Where o was put down somewhere
-// new (bought, back on the board) the trailer starts straight behind it; it never folds past FOLD
-const FOLD = 1.1, _ta = [0, 0, 0]
+// articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles, o
+// just posed on a path at s (on: { P, s, dir, m }, m: the lane it is in, as poseOnPath's offset is multiplied: -1 out in
+// the other lane, overtaking). Its front axle (CAB_AXLES[0] ahead of its origin) runs in the lane; its rear axle is
+// dragged after it, the wheelbase behind (a tractrix: it heads for the front axle wherever that has gone), and the
+// tractor points from the one to the other; the trailer's axle (TRAILER_AXLE behind the kingpin) is dragged after the
+// kingpin the same way. So on a bend the rear wheels cut inside it and the trailer swings out and lags behind, as a
+// real semi-trailer does (the axles: userData.rig, world x and z). Past a path's ends the front axle is where poseOnPath
+// put it. Where o was put down somewhere new (bought, back on the board, a jump along the path) the axles start in line
+// behind it. Off a path (on null: the three-point turn at Snigel, whose arcs are too tight for a semi) it stays as
+// posed, the trailer straight behind the cab. The trailer never folds past FOLD (46°: further, its tank would
+// swing over the back of the cab; in the tightest turns, out of the bays at Kullo, its axle slides instead)
+const FOLD = .8, _ta = [0, 0, 0]
 export function articulate(o, on = null) {
   const tr = o.userData.trailer
   if (!tr) return
-  const k = o.base ?? 1, KP = KINGPIN * k, yaw = o.rotation.y, fx = Math.cos(yaw), fz = -Math.sin(yaw), L = -TRAILER_AXLE * k
-  const hx = o.position.x + fx * KP, hz = o.position.z + fz * KP
-  let A = tr.userData.axle
-  const sa = on && on.s - on.dir * (L - KP)
-  if (on && sa >= 0 && sa <= on.P.len) {
-    // (out passing, on.m the lane factor: the axles follow the tractor's track, its lane factor where it was at sa)
-    const mh = tr.userData.mh ??= []
-    if (mh.P !== on.P || mh.dir !== on.dir) { mh.length = 0; mh.P = on.P; mh.dir = on.dir }
-    const m = on.m ?? 1
-    if (!mh.length || (on.s - mh[mh.length - 1][0]) * on.dir > .3) mh.push([on.s, m]); else mh[mh.length - 1][1] = m
-    while (mh.length > 2 && (sa - mh[1][0]) * on.dir > 0) mh.shift()
-    let ma = mh[0][1]
-    for (let i = 0; i < mh.length - 1; i++) {
-      const a = mh[i], b = mh[i + 1]
-      if ((sa - a[0]) * on.dir >= 0 && (b[0] - sa) * on.dir >= 0) { ma = lerp(a[1], b[1], (sa - a[0]) / ((b[0] - a[0]) || 1)); break }
-    }
-    on.P.side(sa, on.P.laneAt(sa) * on.dir * ma, _ta)
-    A = tr.userData.axle = [_ta[0], _ta[2]]
-  } else if (!A || Math.abs(Math.hypot(hx - A[0], hz - A[1]) - L) > 2) A = tr.userData.axle = [hx - fx * L, hz - fz * L]
-  const d = Math.hypot(hx - A[0], hz - A[1]) || 1
-  let rel = Math.atan2(-(hz - A[1]) / d, (hx - A[0]) / d) - yaw
+  if (!on) { o.userData.rig = null; tr.rotation.y = 0; return }
+  const k = o.base ?? 1, KP = KINGPIN * k, L = -TRAILER_AXLE * k, FA = CAB_AXLES[0] * k, RA = CAB_AXLES[1] * k, WB = FA - RA
+  let yaw = o.rotation.y, fx = Math.cos(yaw), fz = -Math.sin(yaw)
+  // the front axle: in the lane, FA ahead of s (or where the pose put it, past the path's end)
+  const sf = on.s + on.dir * FA
+  let F
+  if (sf >= 0 && sf <= on.P.len) { on.P.side(sf, on.P.laneAt(sf) * on.dir * (on.m ?? 1), _ta); F = [_ta[0], _ta[2]] }
+  else F = [o.position.x + fx * FA, o.position.z + fz * FA]
+  let rig = o.userData.rig
+  if (!rig || Math.hypot(F[0] - rig.F[0], F[1] - rig.F[1]) > 8 * k) {
+    // (in line behind it, along the pose's heading)
+    const R = [F[0] - fx * WB, F[1] - fz * WB], H = [R[0] - fx * (RA - KP), R[1] - fz * (RA - KP)]
+    rig = o.userData.rig = { F, R, T: [H[0] - fx * L, H[1] - fz * L] }
+  }
+  // the rear axle dragged after the front one, the tractor along them, its rear axle RA ahead of its origin
+  const R = rig.R, dx = F[0] - R[0], dz = F[1] - R[1], d = Math.hypot(dx, dz) || 1
+  R[0] = F[0] - dx / d * WB; R[1] = F[1] - dz / d * WB; rig.F = F
+  yaw = Math.atan2(-dz, dx); fx = Math.cos(yaw); fz = -Math.sin(yaw)
+  o.rotation.y = yaw
+  o.position.x = R[0] - fx * RA; o.position.z = R[1] - fz * RA
+  // the trailer's axle dragged after the kingpin
+  const hx = o.position.x + fx * KP, hz = o.position.z + fz * KP, T = rig.T
+  const tx = hx - T[0], tz = hz - T[1], td = Math.hypot(tx, tz) || 1
+  let rel = Math.atan2(-tz / td, tx / td) - yaw
   rel = Math.atan2(Math.sin(rel), Math.cos(rel))
-  if (!on) rel = 0
   if (Math.abs(rel) > FOLD) rel = Math.sign(rel) * FOLD
   const ty = yaw + rel
-  A[0] = hx - Math.cos(ty) * L; A[1] = hz + Math.sin(ty) * L
+  T[0] = hx - Math.cos(ty) * L; T[1] = hz + Math.sin(ty) * L
   tr.rotation.y = rel
 }
 // the high beams flashed: on and off twice a second while v.flash counts down
