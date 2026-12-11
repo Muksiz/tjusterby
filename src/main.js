@@ -1,5 +1,6 @@
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
-import { TIME_MODES, nextMode, SEASONS, nextSeason } from './world/daytime.js'
+import { mapFor } from './mapchoice.js'
+import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
@@ -22,6 +23,7 @@ import { ICONS } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
+import { createLoadState, previewCrop, snowifyPreview } from './loader.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -708,14 +710,62 @@ $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
 
+const loadState = createLoadState()
+function renderLoad(snap) {
+  const loader = $('#loader')
+  if (!loader) return
+  loader.style.setProperty('--p', snap.progress.toFixed(4))
+  loader.classList.toggle('err', snap.error)
+  const txt = $('#loadtxt')
+  if (txt) txt.textContent = snap.message
+  else $('#loadmsg').textContent = snap.message
+  const pct = $('#loadpct')
+  if (pct) pct.textContent = `${snap.pct} %`
+  const bar = $('#loadbar')
+  if (bar) bar.setAttribute('aria-valuenow', String(snap.pct))
+}
+function showPreview(src, focus) {
+  const loader = $('#loader'), bg = $('#loadbg')
+  if (!loader || !bg || !src?.width || !src?.height) return
+  const r = loader.getBoundingClientRect()
+  const w = Math.max(1, Math.min(1280, Math.round(r.width || innerWidth)))
+  const h = Math.max(1, Math.min(900, Math.round(r.height || innerHeight)))
+  bg.width = w; bg.height = h
+  const ctx = bg.getContext('2d')
+  if (!ctx) return
+  const { sx, sy, sw, sh } = previewCrop(src.width, src.height, w, h, focus)
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h)
+  const winter = winterAt(prefs.season, 0)
+  if (winter) {
+    const img = ctx.getImageData(0, 0, w, h)
+    snowifyPreview(img.data)
+    ctx.putImageData(img, 0, 0)
+  }
+  loader.classList.toggle('winter', winter)
+  loader.classList.add('hasbg')
+}
+function hideLoader() {
+  const loader = $('#loader')
+  if (!loader || loader.hidden) return
+  if (reduce) { loader.hidden = true; return }
+  loader.classList.add('out')
+  let done = false
+  const finish = () => { if (done) return; done = true; loader.hidden = true }
+  loader.addEventListener('transitionend', e => { if (e.target === loader) finish() }, { once: true })
+  setTimeout(finish, 700)
+}
+const nextFrame = () => new Promise(r => requestAnimationFrame(r))
+
 async function boot() {
   const loader = $('#loader')
+  renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = S.roads || {}
   try {
-    // ?map=ny: the simplified real map at about 1:6 in src/simple/ (issue #136); ?map=ny1: the realistic-scale map in
-    // src/world2/ (issue #89); otherwise the board
-    const { createWorld } = MAP_Q === 'ny' ? await import('./simple/index.js') : MAP_Q === 'ny1' ? await import('./world2/index.js') : await import('./world/index.js')
+    // the simplified real map at about 1:6 (src/simple/); ?map=gammal the old board, ?map=ny1 the realistic-scale map
+    // (mapchoice.js; each import named in full, so the build splits them into chunks of their own)
+    const which = mapFor(MAP_Q)
+    const { createWorld } = which === 'board' ? await import('./world/index.js') : which === 'world2' ? await import('./world2/index.js') : await import('./simple/index.js')
     world = await createWorld($('#mapbox'), {
       tripText,
       tip,
@@ -744,7 +794,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)), onPreview: showPreview })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -758,14 +808,17 @@ async function boot() {
       location.reload()
       return
     }
-    loader.classList.add('err')
-    $('#loadmsg').textContent = '3D-kartan kunde inte startas (kräver WebGL). Spelet fungerar ändå i panelen.'
+    renderLoad(loadState.fail('3D-kartan kunde inte startas (kräver WebGL). Spelet fungerar ändå i panelen.'))
     return
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
+  renderLoad(loadState.finish())
   booted = true
-  loader.hidden = true
+  // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
+  await nextFrame()
+  await nextFrame()
+  hideLoader()
   try {
     if (sessionStorage.getItem('tjusterby-roads-reset')) {
       sessionStorage.removeItem('tjusterby-roads-reset')
@@ -994,14 +1047,28 @@ function setTool() {
   $('#vday').classList.toggle('night', prefs.time === 'night')
   $('#vday').classList.toggle('cycle', prefs.time === 'cycle')
   $('#vday').setAttribute('aria-label', { day: 'Byt till natt', night: 'Låt dag och natt växla', cycle: 'Byt till dag' }[prefs.time])
+  for (const b of document.querySelectorAll('.topt[data-time]')) b.setAttribute('aria-pressed', String(b.dataset.time === prefs.time))
   // the leaf/snowflake button: summer, winter or the seasons' cycle
   $('#vwinter').classList.toggle('winter', prefs.season === 'winter')
   $('#vwinter').classList.toggle('cycle', prefs.season === 'cycle')
   $('#vwinter').setAttribute('aria-label', { summer: 'Byt till vinter', winter: 'Låt årstiderna växla', cycle: 'Byt till sommar' }[prefs.season])
+  for (const b of document.querySelectorAll('.topt[data-season]')) b.setAttribute('aria-pressed', String(b.dataset.season === prefs.season))
 }
 $('#travel').addEventListener('click', () => world?.travel('main'))
 $('#vday').addEventListener('click', () => { prefs.time = nextMode(prefs.time); savePrefs(); world?.setTime(prefs.time); setTool() })
 $('#vwinter').addEventListener('click', () => { prefs.season = nextSeason(prefs.season); savePrefs(); world?.setSeason(prefs.season); setTool() })
+for (const b of document.querySelectorAll('.topt[data-time]')) {
+  b.addEventListener('click', e => {
+    prefs.time = b.dataset.time; savePrefs(); world?.setTime(prefs.time); setTool()
+    if (e.detail > 0) b.blur()
+  })
+}
+for (const b of document.querySelectorAll('.topt[data-season]')) {
+  b.addEventListener('click', e => {
+    prefs.season = b.dataset.season; savePrefs(); world?.setSeason(prefs.season); setTool()
+    if (e.detail > 0) b.blur()
+  })
+}
 setTool()
 
 // ---------- ledger: sticky compact bank & collapsible sections ----------
@@ -1063,7 +1130,8 @@ $('#rreset').addEventListener('click', () => {
   if (!roadEd || !S.roads?.[roadEd.board]?.length) return roadStatus('Vägarna är redan som på kartan.')
   if (!confirm('Riva allt du byggt och återställa kartans egna vägar? Kartan laddas om.')) return
   S.roads = { ...S.roads }; delete S.roads[roadEd.board]; save()
-  $('#loadmsg').textContent = 'Återställer vägarna…'
+  renderLoad(loadState.reset('Återställer vägarna…'))
+  $('#loader').classList.remove('out', 'err', 'hasbg')
   $('#loader').hidden = false
   location.reload()
 })

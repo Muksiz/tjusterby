@@ -1,6 +1,7 @@
 // The hockey rink.
 import * as THREE from 'three'
 import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
+import { HUMAN_H } from '../people/person.js'
 
 function rink() {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256
@@ -27,6 +28,7 @@ function rink() {
   const players = []
   for (let k = 0; k < 6; k++) {
     const p = mesh(merge([part(cyl(.45, .5, 1.4, 6), k < 3 ? 0xd63f2e : 0x2f6fb3, { y: .2 }), part(new THREE.SphereGeometry(.38, 8, 6), 0xf4f4f2, { y: 1.9 }), part(box(.12, .1, 1.6), 0x333333, { x: .4, y: .2, z: .5, ry: .4 })]))
+    p.scale.setScalar(HUMAN_H / 2.28)
     p.position.y = .3
     g.add(p); players.push({ p, ph: k * 1.1, r: 3 + k % 3 * 2.2 })
   }

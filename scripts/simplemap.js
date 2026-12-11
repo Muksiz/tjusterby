@@ -29,6 +29,8 @@ import { KINDS } from '../src/simple/paint.js'
 import { pickHouses, roadIndex } from './simplemap/houses.js'
 import { placeLabels, centreOf, refineryTanks } from './simplemap/places.js'
 import { placeGame, gamePlaces } from './simplemap/gamesites.js'
+import { placeLovisa, LOVISA_SPEC } from './simplemap/lovisasites.js'
+import { LABELS as LOVISA_LABELS } from '../src/data-lovisa.js'
 import { encodePNG } from './simplemap/png.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -112,26 +114,29 @@ console.log(`roads: ${Object.keys(N.nodes).length} nodes, ${Object.keys(N.segs).
 
 // ---------- the places ----------
 const inBoard = (x, z) => x > S.x0 + 4 && z > S.z0 + 4 && x < S.x1 - 4 && z < S.z1 - 4
-const RI = roadIndex(N), labels = placeLabels(elements, proj, inBoard)
+const RI = roadIndex(N), labels = placeLabels(elements, proj, inBoard, id === 'lovisa' ? LOVISA_LABELS : undefined)
 // the landmarks: where they stand, and which way they face (towards the nearest road)
 const facing = p => { const n = RI.nearest(p[0], p[1], 200); return n.at ? +Math.atan2(n.at[0] - p[0], n.at[1] - p[1]).toFixed(3) : 0 }
 const site = (name, back = 0) => { const p = centreOf(elements, name, proj); if (!p) { console.log(`no ${name}`); return null } const a = facing(p); return [+(p[0] - Math.sin(a) * back).toFixed(2), +(p[1] - Math.cos(a) * back).toFixed(2), a] }
-const sites = { cathedral: site('Borgå domkyrka'), kungsporten: site('Biltema', 6), refinery: site('Jalostamo') }
+// (Lovisa's landmarks are the game's own places there, below)
+const sites = id === 'main' ? { cathedral: site('Borgå domkyrka'), kungsporten: site('Biltema', 6), refinery: site('Jalostamo') } : {}
 const allBuildings = tiles.flatMap(t => t.buildings)
-const tanks = refineryTanks(allBuildings, { inBoard, ok: (x, z) => !env.water(x, z) && RI.nearest(x, z, 30).e > 7 && (!sites.refinery || Math.hypot(x - sites.refinery[0], z - sites.refinery[1]) > 30) })
+const tanks = id !== 'main' ? [] : refineryTanks(allBuildings, { inBoard, ok: (x, z) => !env.water(x, z) && RI.nearest(x, z, 30).e > 7 && (!sites.refinery || Math.hypot(x - sites.refinery[0], z - sites.refinery[1]) > 30) })
 // the game's own places (gamesites.js), and the houses kept off them
 const dWater = distanceIn(mask.water.map(v => 1 - v), mask.w, mask.h)
 const dryFor = (x, z) => { const k = cellOf(x, z); return k < 0 ? -1 : mask.water[k] ? -1 : dWater[k] }
 const named = name => { const p = centreOf(elements, name, proj); return p && inBoard(...p) ? p : null }
-const game = placeGame({
+const fit = {
   toNew: proj, named, fixed: sites,
   land: (x, z, r) => inBoard(x, z) && dryFor(x, z) > r && x - r > S.x0 && z - r > S.z0 && x + r < S.x1 && z + r < S.z1,
   shoreAt: (x, z, r) => dryFor(x, z) <= r + 3,
   onWater: (x, z) => inWater(x, z),
   road: (x, z) => RI.nearest(x, z, 60).e,
-})
+}
+// (the main map's game places, or Lovisa's: lovisasites.js)
+const game = id === 'lovisa' ? placeLovisa(fit) : placeGame(fit)
 if (game.lost.length) console.log(`game places with no good spot: ${game.lost.join(' ')}`)
-const ROOM = Object.fromEntries(gamePlaces().map(p => [p.key, p.r]))
+const ROOM = id === 'lovisa' ? Object.fromEntries(Object.entries(LOVISA_SPEC).map(([k, s]) => [k, s.r])) : Object.fromEntries(gamePlaces().map(p => [p.key, p.r]))
 const keep = Object.entries(game.places).filter(([k, p]) => ROOM[k] > 0 && typeof p[0] === 'number').map(([k, p]) => [p[0], p[1], ROOM[k]]).concat([[sites.cathedral, 16], [sites.kungsporten, 34], [sites.refinery, 30]].filter(k => k[0]).map(([p, r]) => [p[0], p[1], r]).concat(tanks.map(t => [t.x, t.z, t.r + 2])))
 console.log(`places: ${labels.length} labels, ${tanks.length} tanks, sites ${Object.keys(sites).filter(k => sites[k]).join(' ')} (${took()})`)
 

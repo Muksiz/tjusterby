@@ -1,7 +1,7 @@
 // Terrain mesh, painted ground texture, water, the diorama board (its frame is in frame.js) and the table.
 import * as THREE from 'three'
 import { BOARD, BW, BD, clamp, lerp, smooth, rng } from './geo.js'
-import { buildFrame } from './frame.js'
+import { buildFrame, buildSides } from './frame.js'
 
 const TEX_W = 2400, TEX_H = Math.round(TEX_W * BD / BW)
 const PX = TEX_W / BW // pixels per unit
@@ -261,47 +261,9 @@ export function buildTerrain(L, scene, extras, quality) {
   water.renderOrder = 1
   scene.add(water)
 
-  // board sides: layered soil, and see-through resin where the sea meets the edge
+  // board sides: layered soil, and see-through resin where the sea meets the edge (frame.js)
   const BOT = -24
-  const soil = [], soilCol = [], wat = []
-  // layer boundaries below the surface height h: grass lip, topsoil, then strata
-  const layerY = [h => h, h => h - .9, h => h - 1.1, h => Math.min(h - 3, -5), h => Math.min(h - 4, -10), h => Math.min(h - 5, -16), () => BOT]
-  const layerC = [0x6f9a48, 0x6f9a48, 0x5c4630, 0x4a3726, 0x6b5640, 0x58452f, 0x3b2c1f].map(c => new THREE.Color(c))
-  const edge = []
-  const S = 2.5
-  for (let x = BOARD.x0; x < BOARD.x1; x += S) edge.push([x, BOARD.z1])
-  for (let z = BOARD.z1; z > BOARD.z0; z -= S) edge.push([BOARD.x1, z])
-  for (let x = BOARD.x1; x > BOARD.x0; x -= S) edge.push([x, BOARD.z0])
-  for (let z = BOARD.z0; z <= BOARD.z1; z += S) edge.push([BOARD.x0, z])
-  for (let i = 0; i < edge.length - 1; i++) {
-    const [ax, az] = edge[i], [bx, bz] = edge[i + 1]
-    const ha = L.height(ax, az), hb = L.height(bx, bz)
-    for (let k = 0; k < layerY.length - 1; k++) {
-      const ta = layerY[k](ha), tb = layerY[k](hb), ba = layerY[k + 1](ha), bb = layerY[k + 1](hb)
-      soil.push(ax, ta, az, ax, ba, az, bx, tb, bz, bx, tb, bz, ax, ba, az, bx, bb, bz)
-      const c0 = layerC[k], c1 = layerC[k + 1]
-      const wetA = ha < 0 && k < 2 ? .72 : 1, wetB = hb < 0 && k < 2 ? .72 : 1
-      soilCol.push(c0.r * wetA, c0.g * wetA, c0.b * wetA, c1.r, c1.g, c1.b, c0.r * wetB, c0.g * wetB, c0.b * wetB,
-        c0.r * wetB, c0.g * wetB, c0.b * wetB, c1.r, c1.g, c1.b, c1.r, c1.g, c1.b)
-    }
-    if (ha < 0 || hb < 0) {
-      const wa = Math.min(ha, 0), wb = Math.min(hb, 0)
-      wat.push(ax, 0, az, ax, wa, az, bx, 0, bz, bx, 0, bz, ax, wa, az, bx, wb, bz)
-    }
-  }
-  const sg = new THREE.BufferGeometry()
-  sg.setAttribute('position', new THREE.Float32BufferAttribute(soil, 3))
-  sg.setAttribute('color', new THREE.Float32BufferAttribute(soilCol, 3))
-  sg.computeVertexNormals()
-  const sides = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }))
-  sides.receiveShadow = true
-  scene.add(sides)
-  const wg = new THREE.BufferGeometry()
-  wg.setAttribute('position', new THREE.Float32BufferAttribute(wat, 3))
-  wg.computeVertexNormals()
-  const resin = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0x2f8fae, transparent: true, opacity: .55, roughness: .05, side: THREE.DoubleSide, depthWrite: false }))
-  resin.renderOrder = 2
-  scene.add(resin)
+  buildSides(scene, L.height, BOT)
 
   // the wooden frame, its inlay and the brass plaque (frame.js)
   buildFrame(scene, BOT, L.map.plaque)

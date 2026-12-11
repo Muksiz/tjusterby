@@ -1,7 +1,7 @@
 // The football pitch, with its players.
 import * as THREE from 'three'
 import { part, merge, box, mesh } from '../../world/kit.js'
-import { skin } from '../people/person.js'
+import { skin, HUMAN_H } from '../people/person.js'
 
 // Tolkis bollplan: grass with painted lines, two goals, and a summer game of eight players and a ball (see update).
 const PITCH = [34, 22]
@@ -52,6 +52,7 @@ function pitch() {
       part(new THREE.SphereGeometry(.2, 10, 8), sk, { y: 1.66 }),
       part(new THREE.SphereGeometry(.21, 10, 6, 0, 6.3, 0, 1.3), k % 3 ? 0x4a3322 : 0xd9c48a, { y: 1.69 }),
     ]))
+    p.scale.setScalar(HUMAN_H / 1.9)
     p.position.y = .12
     // the first of each side keeps goal; the others hold a home spot and run at the ball when it is near
     const side = k < 4 ? -1 : 1

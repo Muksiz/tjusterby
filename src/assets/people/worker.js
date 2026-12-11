@@ -1,13 +1,13 @@
 // A refinery worker (Sköldvik, issue #29): blue workwear with yellow hi-vis bands, boots, gloves and a hard hat, in one of
 // a few poses. The model faces +z with its feet at the origin, WORKER_H tall to the hat's top: the size of the game's
-// other people (person.js: the protesters, about 3.6; the anglers), drawn at 1.8 and scaled up by WORKER_SCALE.
+// other people (person.js HUMAN_H: 1.8 m at the cars' board scale), drawn at 1.8 and scaled by WORKER_SCALE.
 // workerParts gives its coloured parts (to merge many into one mesh: workers); worker gives one as a mesh.
 import * as THREE from 'three'
 import { part, merge, cyl, mesh, MAT } from '../../world/kit.js'
-import { skin } from './person.js'
+import { skin, HUMAN_SCALE, HUMAN_H } from './person.js'
 
-export const WORKER_SCALE = 2
-export const WORKER_H = 1.8 * WORKER_SCALE
+export const WORKER_SCALE = HUMAN_SCALE
+export const WORKER_H = HUMAN_H
 const BLUE = 0x1f4f9c, NAVY = 0x1b2f57, HIVIS = 0xf2c61f, BOOT = 0x26221f, GLOVE = 0xd9b44a
 const HATS = [0xf4f4f0, 0xf2c61f, 0xf4f4f0, 0x2f6fd1]
 // stand: arms down; work: both hands forward (at a valve or a gauge); reach: one arm up with a wrench; climb: on a

@@ -361,10 +361,11 @@ export function buildTowns(L, scene, emit, trees = []) {
 }
 
 // ---------- silage bales near Tjusterby: clickable ----------
-export function buildBales(L, scene) {
+// reach: how far from Tjusterby the fields with bales may be (the board's units; the simplified map's are smaller)
+export function buildBales(L, scene, { reach = 170 } = {}) {
   const r = rng(8), spots = []
   const dist = f => Math.hypot(f.x - TJ[0], f.z - TJ[1])
-  const near = L.fields.filter(f => dist(f) < 170).sort((a, b) => dist(a) - dist(b)).slice(0, 7)
+  const near = L.fields.filter(f => dist(f) < reach).sort((a, b) => dist(a) - dist(b)).slice(0, 7)
   for (const f of near) {
     const n = r.int(3, 5), c = Math.cos(f.a), s = Math.sin(f.a)
     for (let k = 0; k < n; k++) {

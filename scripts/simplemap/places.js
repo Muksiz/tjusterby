@@ -15,8 +15,9 @@ const centre = e => {
 
 // The labels: [text, x, z, class, anchor] as overlay.js draws them (src/world/overlay.js: a 'sub' just under a 'big'
 // one is its Finnish name). Each old label whose place OpenStreetMap knows (a place node, or an island or bay by
-// name), at its real spot; the direction signs and those it does not know are left out.
-export function placeLabels(elements, project, inBoard) {
+// name), at its real spot; the direction signs and those it does not know are left out. (labels: another board's,
+// Lovisa's.)
+export function placeLabels(elements, project, inBoard, labels = LABELS) {
   const byName = new Map()
   // (a place node first, then anything else of that name)
   for (const e of elements) {
@@ -26,7 +27,7 @@ export function placeLabels(elements, project, inBoard) {
     if (!had || rank < had.rank) byName.set(n, { e, rank })
   }
   const out = []
-  for (const [text, , , cls, anchor] of LABELS) {
+  for (const [text, , , cls, anchor] of labels) {
     if (cls === 'sub' || cls === 'dir') continue
     const hit = byName.get(text)
     if (!hit) continue
