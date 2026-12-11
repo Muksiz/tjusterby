@@ -99,7 +99,7 @@ const BLINK_OFF = new THREE.MeshStandardMaterial({ color: 0xa8701c, roughness: .
 BLINK_OFF.userData.noSnow = BLINK_ON.userData.noSnow = true
 let _blinkSprite = null
 export const blinkSprite = () => _blinkSprite ??= new THREE.SpriteMaterial({ map: amberGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-export { BLINK_OFF, BLINK_ON }
+export { BLINK_OFF, BLINK_ON, MARK_ON }
 
 // Side marker lamps (a lorry's small amber lamps along each side): lit amber while it drives, and those on one side
 // blinking with that side's indicator. sideMarkers(g, rows) puts them on the model: rows [[parent, [[x, y], ...], z]],
