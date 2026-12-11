@@ -992,8 +992,6 @@ export async function createWorld(container, hooks, opts = {}) {
     frames++
     if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now }
   }
-  requestAnimationFrame(frame)
-
   const noop = () => {}
   // the table's colour by theme
   const TABLES = { green: 0x173d2f, light: 0xc3ced3, oled: null }
@@ -1057,12 +1055,14 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!now) hooks.onTravel?.(to)
       fade.classList.add('on')
       if (!reduce && !now) await new Promise(r => setTimeout(r, 450))
+      let lvCompiled = false
       if (to === 'lovisa' && !lv) {
         const { buildLovisa } = await import('./lovisa.js')
         lv = await buildLovisa(container, { quality: curQuality, reduce, winter: winter.on, progress: say, hooks, worker: chunkPool })
         lv.scene.background = bg; lv.scene.fog = scene.fog; lv.scene.environment = scene.environment
         lv.emit.setScale(pxScale); applyTable()
         if (lastG) lv.sync(lastG, railDone())
+        lvCompiled = true
       }
       closeRoads()
       views[where] = { target: controls.target.clone(), pos: camera.position.clone() }
@@ -1078,6 +1078,9 @@ export async function createWorld(container, hooks, opts = {}) {
       const v = views[to]
       if (v) { controls.target.copy(v.target); camera.position.copy(v.pos); controls.update() }
       else setView(view(lv.home[0], lv.home[1], 330, .92, 0))
+      if (lvCompiled) {
+        try { await renderer.compileAsync?.(lv.scene, camera) } catch { /* compiles lazily on first render */ }
+      }
       hooks.onMap?.(to)
       fade.classList.remove('on')
       travelling = null
@@ -1091,7 +1094,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get roadEditor() { return roadEd },
     fps: 0,
     meta, N, L,
-    get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
+    get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
     debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan } : null,
     setView,
     home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
@@ -1210,7 +1213,8 @@ export async function createWorld(container, hooks, opts = {}) {
       const shadowOn = !low
       renderer.shadowMap.enabled = shadowOn
       sun.castShadow = shadowOn
-      if (!shadowOn && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null }
+      if (shadowOn) sun.shadow.needsUpdate = true
+      scene.environmentIntensity = shadowOn ? .5 : 0
       terrain.setQuality(low)
       forest.setQuality(low)
       roads.setQuality(low)
@@ -1265,6 +1269,9 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   api.setTheme(opts.theme)
   setView(home())
+  // Pre-compile WebGPU/WebGL 2 pipelines while the loading veil is still up to avoid a first-frame stall
+  try { await renderer.compileAsync?.(scene, camera) } catch { /* compiles lazily on first render */ }
+  requestAnimationFrame(frame)
   if (import.meta.env.DEV) window.__world = api
   return new Proxy(api, { get: (t, k) => k in t ? t[k] : typeof k === 'string' && k !== 'then' ? noop : undefined })
 }

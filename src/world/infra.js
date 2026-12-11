@@ -515,10 +515,20 @@ export function buildRail(L, scene) {
   const setProgress = p => {
     progress = p
     const n = Math.floor(p * (S.length - 1))
-    for (const m of parts) m.geometry.setDrawRange(0, n * m.geometry.userData.perSample)
+    for (const m of parts) {
+      const c = n * m.geometry.userData.perSample
+      m.geometry.setDrawRange(0, c)
+      m.visible = c > 0
+    }
     sleepers.count = Math.min(sl.length, n * 2)
+    sleepers.visible = sleepers.count > 0
     mastMesh.count = mastIdx.filter(k => k <= n).length
-    for (const w of wires) w.geometry.setDrawRange(0, w.userData.count(n))
+    mastMesh.visible = mastMesh.count > 0
+    for (const w of wires) {
+      const c = w.userData.count(n)
+      w.geometry.setDrawRange(0, c)
+      w.visible = c > 0
+    }
     group.children.forEach(c => { if (!parts.includes(c) && c !== sleepers && c !== mastMesh && !wires.includes(c)) c.visible = p >= 1 })
     portals.forEach((g, i) => { g.visible = i === 0 ? p > .02 : p >= 1 })
   }

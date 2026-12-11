@@ -2251,6 +2251,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   boxLines.visible = false; boxLines.frustumCulled = false; boxLines.renderOrder = 10; boxLines.raycast = noPick
   root.add(boxLines)
   const _bc = new THREE.Color()
+  let boxesOn = false
   function drawBoxes() {
     let n = 0
     const put = (x, y, z, hx, hz, half, hw, col) => {
@@ -2267,8 +2268,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     for (const m of movers) put(m.x, m.y, m.z, m.hx, m.hz, m.half, m.hw, m.ref?.ghost > 0 ? 0xff3030 : m.ref?.boss > 0 || (m.ref?.jNext && !m.ref.jNext.go && m.ref.jNext.d < 22) ? 0xff40ff : 0xffa020)
     for (const c of cars) if (c.P && c.wait <= 0 && shown(c)) put(c.x, c.y, c.z, c.hx, c.hz, CAR_L / 2, CAR_HW, c.ghost > 0 ? 0xff3030 : 0x30e0ff)
-    boxGeo.setDrawRange(0, n * 8)
-    boxGeo.attributes.position.needsUpdate = true; boxGeo.attributes.color.needsUpdate = true
+    boxLines.visible = boxesOn && n > 0
+    if (n > 0) {
+      boxGeo.setDrawRange(0, n * 8)
+      boxGeo.attributes.position.needsUpdate = true; boxGeo.attributes.color.needsUpdate = true
+    }
   }
   // ---------- debug mode (src/debug.js; world index.js, debugview.js) ----------
   // what one vehicle is doing: one of the player's fleets (by its model) or a background car (by its stand-in in
@@ -2447,11 +2451,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       trucks.update(t, still); buses.update(t, still); sopbil.update(t, still); dumpers.update(t, still, dt); hax.update(t, dt, still); cruise.update(t, still); ville.update(still, dt); updateWrecks(dt); tractorFleet.update(t, still, dt); trainFleet.update(t, still)
       updateCars(dt, lerp(1, .3, night), still); planeFleet.update(t, still)
       hideOnGaps()
-      if (boxLines.visible) drawBoxes()
+      if (boxesOn) drawBoxes()
     },
     // developer mode (world index.js, the B key): the collision boxes drawn on the road, the player's vehicles orange
     // (one going anyway, boss, or giving way at a junction, magenta), the cars cyan, anything driving through others red
-    showBoxes(on) { boxLines.visible = on ?? !boxLines.visible; return boxLines.visible },
+    showBoxes(on) { boxesOn = on ?? !boxesOn; if (!boxesOn) boxLines.visible = false; else drawBoxes(); return boxesOn },
     // the E18 blockade: { x, z } while it stands, null when the road is open
     setGate(g) {
       if (g && gate && g.x === gate.x && g.z === gate.z) return

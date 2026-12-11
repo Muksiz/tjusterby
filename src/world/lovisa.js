@@ -203,6 +203,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   }
   const people = instanced(box(1, 1, 1).translate(0, -.5, 0), standardMat({ roughness: .8 }), crowd, { shadow: false })
   people.count = 0
+  people.visible = false
   scene.add(people)
   const _o = new THREE.Object3D()
   const torches = emit.add({ x: sx, y: L.height(sx, sz) + 3, z: sz, rate: 14, size: 1.2, grow: 1, life: .7, color: 0xffa03a, rise: 3, drift: 9, alpha: .9, bright: true, on: false })
@@ -316,6 +317,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
       vehicles.sopbil.set(lv.albert ? 0 : lv.sopbil || 0)
       if (vehicles.all.length > had) snowifyScene(scene)
       people.count = Math.min(crowd.length, Math.round(CROWD * clamp((lv.lang - 40) / 35, 0, 1)) || 0)
+      people.visible = people.count > 0
       torches.on = !!lv.riot && !lv.albert
       if (lv.albert) sabotage()
     },

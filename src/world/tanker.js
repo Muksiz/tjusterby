@@ -167,7 +167,7 @@ function buildLane(parent) {
   const floeMat = standardMat({ color: 0xe9f1f4, roughness: .8 })
   floeMat.userData.noSnow = true
   const floes = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, .3, 6), floeMat, MAX * FLOES)
-  floes.receiveShadow = true; floes.frustumCulled = false; floes.count = 0
+  floes.receiveShadow = true; floes.frustumCulled = false; floes.count = 0; floes.visible = false
   parent.add(floes)
   const _o = new THREE.Object3D()
 
@@ -191,7 +191,7 @@ function buildLane(parent) {
   return {
     // k: how frozen the water is (winter.js), 0 to 1
     update(V, t, k) {
-      if (k < .01) { rim.m.visible = open.m.visible = false; floes.count = 0; return }
+      if (k < .01) { rim.m.visible = open.m.visible = floes.visible = false; floes.count = 0; return }
       const pieces = iceLane(V, t)
       fill(rim, pieces, .7, k)
       fill(open, pieces, 0, k)
@@ -205,7 +205,8 @@ function buildLane(parent) {
         }
       }
       floes.count = n
-      floes.instanceMatrix.needsUpdate = true
+      floes.visible = n > 0
+      if (n > 0) floes.instanceMatrix.needsUpdate = true
     },
   }
 }

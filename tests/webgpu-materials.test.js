@@ -20,6 +20,8 @@ import { createForest } from '../src/world/scenery.js'
 import { buildParticles } from '../src/world/particles.js'
 import { buildSky } from '../src/world/sky.js'
 import { buildTanker } from '../src/world/tanker.js'
+import { bake as bakeRoads } from '../src/world/roads.js'
+import { debugView } from '../src/world/debugview.js'
 import { crownMat, chunkTreeMat } from '../src/assets/nature/tree.js'
 import { flareFlame } from '../src/assets/buildings/refinery.js'
 import { BOARD, setBoard } from '../src/world/geo.js'
@@ -342,7 +344,7 @@ describe('inViewZ projection depth guard', () => {
 })
 
 describe('tanker ClippingGroup and refinery flareFlame TSL nodes', () => {
-  test('buildTanker clips ship and ice lane with a WebGPU ClippingGroup at BOARD.z1', () => {
+  test('buildTanker clips ship and ice lane with a WebGPU ClippingGroup at BOARD.z1 and hides empty floes', () => {
     const scene = new THREE.Scene()
     const emit = { add: () => ({ on: true, x: 0, y: 0, z: 0 }) }
     const tanker = buildTanker(scene, emit)
@@ -352,6 +354,12 @@ describe('tanker ClippingGroup and refinery flareFlame TSL nodes', () => {
     expect(clipGroup.clippingPlanes.length).toBe(1)
     expect(clipGroup.clippingPlanes[0].constant).toBeCloseTo(BOARD.z1, 5)
     expect(clipGroup.children).toContain(tanker.ship)
+    const floes = clipGroup.children.find(c => c.isInstancedMesh)
+    expect(floes).toBeDefined()
+    expect(floes.count).toBe(0)
+    expect(floes.visible).toBe(false)
+    tanker.update(1, false, false, 0)
+    expect(floes.visible).toBe(false)
   })
 
   test('flareFlame uses MeshBasicNodeMaterial and updates TSL uniforms cleanly', () => {
@@ -397,5 +405,79 @@ describe('WebGPU migration hygiene', () => {
     expect(worldIdx).not.toMatch(/^import\s+.*lovisa\.js/m)
     expect(worldIdx).toMatch(/import\(['"]\.\/lovisa\.js['"]\)/)
     expect(mainJs).not.toMatch(/lovisa\.js/)
+  })
+
+  test('bakeRoads skips empty zero-vertex and zero-index geometries', () => {
+    const g = new THREE.Group()
+    const mat = standardMat({ color: 0x333333 })
+    const empty = new THREE.BufferGeometry()
+    empty.setAttribute('position', new THREE.Float32BufferAttribute([], 3))
+    g.add(new THREE.Mesh(empty, mat))
+    const emptyIdx = new THREE.BufferGeometry()
+    emptyIdx.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1], 3))
+    emptyIdx.setIndex([])
+    g.add(new THREE.Mesh(emptyIdx, mat))
+    const valid = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), mat)
+    g.add(valid)
+
+    const baked = bakeRoads(g)
+    expect(baked.children.length).toBe(1)
+    expect(baked.children[0].geometry.attributes.position.count).toBeGreaterThan(0)
+  })
+
+  test('debugView hides empty geometries so WebGPU never draws missing or 0-vertex positions', () => {
+    const scene = new THREE.Scene()
+    const L = { height: () => 0, net: { graph: { roads: {}, nodes: [] } } }
+    const dv = debugView(scene, L, { routes: {} }, { debugHeld: () => [] })
+    dv.set(true)
+    for (const c of dv.group.children) {
+      if (c.visible) {
+        if (c.isInstancedMesh) expect(c.count).toBeGreaterThan(0)
+        else expect(c.geometry.attributes.position?.count ?? 0).toBeGreaterThan(0)
+      }
+    }
+    dv.update(0.2, null)
+    for (const c of dv.group.children) {
+      if (c.visible) {
+        if (c.isInstancedMesh) expect(c.count).toBeGreaterThan(0)
+        else expect(c.geometry.attributes.position?.count ?? 0).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  test('buildRail hides zero-draw-range meshes at early progress to avoid 0-index WebGPU draws', () => {
+    const prevBoard = { ...BOARD }
+    setBoard({ x0: -200, x1: 200, z0: -200, z1: 200 })
+    try {
+      const scene = new THREE.Scene()
+      const L = {
+        height: () => 12,
+        roadD: () => 99,
+        railY: () => 10,
+        map: { railBankW: 8, RAIL: [[-100, 0], [-50, 0], [0, 0], [50, 0], [100, 0]] },
+      }
+      const rail = buildRail(L, scene)
+      const railGroup = scene.children.find(c => c.isGroup && c.children.length > 5)
+      expect(railGroup).toBeDefined()
+      // Very small progress where floor(p * (S.length - 1)) === 0
+      rail.show(0.0001)
+      railGroup.traverse(o => {
+        if (!o.visible || (!o.isMesh && !o.isLine)) return
+        if (o.isInstancedMesh) expect(o.count).toBeGreaterThan(0)
+        else if (o.geometry?.drawRange) expect(o.geometry.drawRange.count).toBeGreaterThan(0)
+      })
+      rail.show(1)
+      const visibleParts = railGroup.children.filter(c => c.visible)
+      expect(visibleParts.length).toBeGreaterThan(3)
+    } finally {
+      setBoard(prevBoard)
+    }
+  })
+
+  test('world/index.js reports per-frame drawCalls and does not dispose ShadowNode shadow.map manually', () => {
+    const worldIdx = fs.readFileSync(path.join(import.meta.dir, '../src/world/index.js'), 'utf8')
+    expect(worldIdx).toMatch(/calls:\s*renderer\.info\.render\.drawCalls/)
+    expect(worldIdx).not.toMatch(/sun\.shadow\.map\.dispose/)
+    expect(worldIdx).toMatch(/compileAsync/)
   })
 })
