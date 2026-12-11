@@ -64,10 +64,13 @@ export async function createWorld(container, hooks, opts = {}) {
   scene.add(sun, sun.target)
   const SUN_DIR = new THREE.Vector3(.45, .78, .44).normalize()
 
-  progress('Läser kartan…')
+  const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))
+  progress('Läser kartan…', .15)
+  await paint()
   const base = import.meta.env.BASE_URL + 'map/main/'
   const map = await openMap(f => fetch(base + f))
-  progress('Mäter upp landskapet…')
+  progress('Mäter upp landskapet…', .55)
+  await paint()
   const ground = await buildGround(scene, map, { low: quality === 'low', url: f => base + f })
   const layers = [ground.layer, buildRoads(map), buildBuildings(), buildTrees({ low: quality === 'low' })]
   const tiles = createTiles(map, scene, layers)

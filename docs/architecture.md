@@ -66,7 +66,7 @@ Three layers, with data flowing one way:
      anger down or mood up, and an extra edition (flag `jokerit`). On the map that truck burns where it is
      (`world.jokeritCrash` -> `dumpers.destroy`), and the remaining Jokerit trucks turn IFK when back at the yard.
      The stickers are badges drawn on a canvas (`badges.js`, also on the big screen by SEO) in the clubs' colours, not their real logos: keep it so.
-     The paint follows the sticker (`PAINT`): IFK's trucks blue, Jokerit's red with rust. The lorries (`lastbil`) are all tankers, articulated: a tractor and a tank semi-trailer drawn in Tinkercad and imported as a pair (`tanker.js`; `KINGPIN` and `TRAILER_AXLE` from the model's hinge and the trailer's wheels; its side markers always lit, only the low corner lamps blinking) (`userData.trailer`, swung by `articulate`: its wheels run on the path, so it lies straight when it stands, and out passing they follow the tractor's track into the other lane and back, `on.m`). They park at Kullo åkeri, each in a bay of its own
+     The paint follows the sticker (`PAINT`): IFK's trucks blue, Jokerit's red with rust. The lorries (`lastbil`) are all tankers, articulated: a tractor and a tank semi-trailer drawn in Tinkercad and imported as a pair (`tanker.js`; `KINGPIN` and `TRAILER_AXLE` from the model's hinge and the trailer's wheels; its side markers always lit, only the low corner lamps blinking) (`userData.trailer`, steered by `articulate`: the tractor's front axle runs in the lane and its rear axle is dragged after it, the trailer's axle dragged after the kingpin, so on bends the rear wheels and the trailer cut inside and the trailer lags; it folds at most `FOLD`, 46°; `tests/articulate.test.js`). They park at Kullo åkeri, each in a bay of its own
      on the lot east of the depot (`DEPOT_LOT`, `depotAt` and `SITES.depotA` in land.js; drawn in sites.js `depot()`, with its own
      pad): in from the Sköldvik road up the rear aisle and forward into the bay, out by the front aisle (`routes.lastbil` and
      `lastbilHem` are lists, a path per bay; `shuttle` takes lists, and `park` is how long each stands at home).
@@ -545,7 +545,11 @@ developer mode, saved in `prefs.debug` and ignored outside developer mode. While
   when the network changes), the fleets' routes (every path in `infra.routes`, orange), a diamond over each vehicle held
   up in the colour of why (`vehicles.debugHeld`, `reasonColor`: red lights, giving way, queueing, the blockade, parked), and
   for the vehicle followed its way ahead (a green ribbon) to a ring at its goal. The collision boxes are on too.
-- A click on a vehicle follows it, as always, and a click near a background car follows that (index.js `carNear`, by its
+- `world/debugmode.js` `debugMode` holds the rest of debug mode's part of the world, for the old board and the simplified
+  map alike (each gives it its scene, land, routes, vehicles, overlay, camera and following): the junctions' K labels, the
+  vehicles' ids when zoomed in, the traffic log, and what the world's API passes on (`setDebug`, `debugStats`, `debugLog`,
+  `debugLogClear`, `debugReport`, `debugShot`).
+- A click on a vehicle follows it, as always, and a click near a background car follows that (debugmode.js `carNear`, by its
   place on the screen; `carProxy`, a stand-in moved to it each frame, is what the camera follows).
 - main.js `setDebug` refreshes a readout in the map's bottom-right corner (`#dbg`, folded away with its header, saved in
   `prefs.debugFold`) twice a second from `world.debugStats(HELD)`: the frame rate, the cars, each fleet on the road and how
@@ -560,10 +564,10 @@ car park's `name`, the edge, or the next tour). New debug views go behind the sa
 The traffic log (`src/debuglog.js`, DOM-free and tested) runs while debug mode is on. Every junction of the traffic graph has
 an id and a name (`nameNodes`: K1…Kn in the order of the names, so the same network gives the same ids; the name from the
 roads that meet, 'r0×r2' or 'Rondell r1/r9/r23', and a kind: rondell, ljus, korsning or möte), labelled on the map
-(index.js `nameJunctions`, again when the network changes). The vehicles have ids (vehicles.js `idOf`: TANK-n, BUS-n, DUMP-n,
+(debugmode.js `nameJunctions`, again when the network changes). The vehicles have ids (vehicles.js `idOf`: TANK-n, BUS-n, DUMP-n,
 SOP-n by their place in the fleet, BIL-n / RAGG-n by the car pool's slot), and so do the routes (`P.routeId` in infra.js:
 TANK:snigel-1, BUS:Pellinge, BUS:Pellinge:hem, DUMP:hindhar, …; a car's tour `TOUR-n`, traffic.js `tourId`). Twice a second
-index.js gives `jamLog` the vehicles held up (`vehicles.debugList`: id, why, the junction it is at or coming to, what holds it
+debugmode.js gives `jamLog` the vehicles held up (`vehicles.debugList`: id, why, the junction it is at or coming to, what holds it
 up), and the drive-throughs and stall breaks as they happen (`vehicles.debugEvents`, from `givesUp` and `stallStep`). The log
 keeps each junction's vehicle-seconds held, its peak and its reasons, jam events, and a sample every `SAMPLE_EVERY` s.
 A vehicle queued behind another (`FOLLOW`: car, mover, ahead, path) takes the reason of the one at the head of its queue
@@ -674,12 +678,14 @@ A new map at 1 unit = 1 metre is being built beside the board, from real map dat
 - `src/world2/` is the world that draws it, opened with `?map=ny1` (`main.js` picks `world2/index.js` over `world/index.js`; methods it does not have yet answer with a no-op). From far away the board is one coarse mesh with `overview.png` on it; closer in, `tiles.js` loads the 1 km tiles round the point the camera looks at (`showRadius`), one a frame, and each layer adds its part to a tile's group: `terrain.js` (ground mesh from the height grid and shore field, a texture painted from the tile's areas, a water sheet), `roads.js`, `buildings.js` and `trees.js`. The coarse mesh is cut away where a tile is shown.
 - The layers' shapes are plain arrays made in `src/map/`, testable without three.js: `roadshape.js` (`specOf`: a road's width, surface and lines from its class, lanes and flags; `tileNet`: a tile's segments and the neighbours' that meet them as a small network for `world/roadgeom.js`, which takes a per-segment width `w` and an adjacency index `N.at`; `tileRoads`: asphalt, painted lines, embankments and bridge sides), `buildshape.js` (`lookOf`: shed, house, block, hall, shop, tank, church or public from the kind, the size and the land; gabled roofs on near-rectangles, flat roofs by ear clipping) and `treeplace.js` (`tileTrees`: a steady, evenly thinning list of spruce, pine and birch off the roads, buildings and water; `treeShare`: how many a far tile draws). `tests/mapshape.test.js` covers them.
 
-## The simplified map at 1:6 (being built, issue #136)
+## The simplified map at 1:6 (the game's map, issue #136)
 
 A second map from the same real data, made to play on rather than to be exact: the real place, but the game's own roads,
-houses and trees at the game's size on it, about six times bigger than at true scale. Opened with `?map=ny` (`main.js`
-picks `simple/index.js`; methods it does not have yet answer with a no-op). Until it has everything the board has, the
-board stays the game's map.
+houses and trees at the game's size on it, about six times bigger than at true scale. It is the game's map (issue #150):
+`main.js` picks `simple/index.js` by default (`src/mapchoice.js` `mapFor`; methods it does not have answer with a
+no-op). The old board stays reachable with `?map=gammal` (`world/index.js`) and the realistic-scale map with `?map=ny1`
+until they are removed; `?map=ny` still opens this one. The old board's roads (`S.roads.main`) and this map's
+(`S.roads['ny-main']`, `'ny-lovisa'`) are saved apart, so a save's roads built on the old board are not on this map.
 
 - Scale (`src/simple/frame.js`): `K` = 8 m of the real map to a unit, while the models keep the old board's size (about
   1.35 m to a unit), so `RATIO` ≈ 6. Heights are drawn at `VZ` = 2 times the map's own scale (`hUnits`). The boards are
@@ -814,8 +820,60 @@ board stays the game's map.
   the map; `parksOn` gives the map its `parks` and `meets` (`vehicles.js` reads `L.map.meets` where a map has its
   own) as copies of the board's lots on those roads. Kungsporten's lot is drawn by `towns.js` `kungsportenLot`, on
   the board and here; the houses and trees keep off the lots and their roads (`onLots`, `lotPoints`, `nearLots`).
+  `layAll` does all of it as the map is built.
+- The road tools (issue #147): "Bygg vägar" works on this map's network as on the board (`world/roadtool.js`). The
+  player's changes are saved under the map's own key (`S.roads['ny-main']`, apart from the old board's `main`) and
+  replayed (`roadgraph.js` `replay`) on the network as the map has it, after the airport's plot is cleared and the car
+  parks' roads are laid, before the streets are built from it. `roads.js` keeps the road layer (`createRoadLayer`)
+  out of the scene and draws it baked into a few meshes per square of the board; `refresh(change)` redraws what a change
+  touched in the layer and bakes only the squares it lies in again. A change live (`applyRoad`, the tool's `apply`):
+  `applyLive` changes the network, the streets and the traffic; `infra.refresh` redraws the roads and works the ground
+  out again from the streets (`land.js` `groundOf`: `L.height`, `L.roadD`), and the terrain and forest are drawn
+  again over the box it covers (`terrain.refresh`, `forest.refresh`: the trees keep off the new road, and grow back
+  where one was bulldozed). What a road can't run through: houses (`L.houses`), the landmarks and the game's places
+  (`L.nearSite`), the airport's plot and the car parks (`L.keepOut`), and the railway (`L.net.env.rail`).
+- Lovisa (issue #148): `scripts/simplemap.js lovisa` builds its board into `public/map/simple-lovisa/` as it does the
+  main one. Lovisa's old board is a projection of its own (`frame.js` `OLD_LOVISA`; `fromOld` takes the board's own), so
+  `scripts/simplemap/lovisasites.js` `placeLovisa` moves `data-lovisa.js` `SITES` over, to their real spots where
+  OpenStreetMap names them near the old one (the church, the power station, Svartholm, Pernå's church), the rest to the
+  nearest ground with room (`LOVISA_SPEC`: the harbour by the shore, the rubbish heaps clear of every road), into
+  `places.json` `game`; the labels are Lovisa's (`placeLabels`'s `labels`). `src/simple/board.js` reads a board's files
+  and makes its land ready (`loadBoard`, `paintBoard`, `roadSurface`, `railOn`), for the main map and Lovisa alike.
+  `src/simple/lovisa.js` `buildLovisa` builds Lovisa the first time the player goes there, as `world/lovisa.js` does on
+  the board: its own scene, terrain, roads, houses, forest and overlay, the landmarks, Valkom's cranes, ship, containers
+  and heaps, the data centre, the crowd and Albert's fire, Östbanan and Lovisa station, the old freight line to the
+  harbour and its train, the farmers, the boats and gulls. `src/simple/lovisaland.js` (no three.js) has its places
+  (`lovisaSites`), the lines (`railOf`, `freightOf`), the rubbish trucks' turning loop beside the heaps
+  (`valkomLoop`, with `world/land.js` `turningLoop`, now its own function) and their way there from the board's west
+  edge along the streets and back (`sopRoutes`). `index.js` `travel` swaps the scene on show (Borgå station there,
+  Lovisa station back, `api.travel`, Albert's sabotage), moves the lights, the moon and the stars with it, and keeps a
+  view for each board; while in Lovisa only Lovisa is animated, as on the board. The player's roads there are saved
+  under `LOVISA_ROADS` ('ny-lovisa') and the road tools work there too.
 - `tests/simpletraffic.test.js` covers which junctions get lights.
 - `tests/simplerail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
+- Debug mode (issue #149) runs on the main map as on the board, through `world/debugmode.js`; in Lovisa it waits, as its
+  traffic does. The log's `meta.board` is 'ny-main' (or 'ny-lovisa').
+- The tabletop, the watcher and developer mode (issue #153): `src/simple/table.js` stands the board (main and Lovisa) on
+  its table as the old one is: its sides and frame (`world/frame.js` `buildSides`, moved out of `world/terrain.js`, and
+  `buildFrame`, now sized from the board it is built for) with the plaque at this map's scale (1:12 000), and the table,
+  coloured by the theme and hidden with OLED (`index.js` `applyTable`). `world/tabletop.js` lies on it as on the board:
+  the compass floats on any water the map names (`level(x, z)`: the lakes at their levels here, the sea at 0) and Snäckviken's
+  ice spot is the board's only (`spot`). The man in the Hindhår forest (`world/watcher.js`) sits in a gap among this map's
+  own trees: `src/simple/watch.js` moves the forest's outline over (`hindharForest`) and gathers the trees `forest.js`
+  plants inside it (`treesIn`), and `sighting.js` `watcherSpots` takes the outline. Developer mode's shift-click sends a
+  truck or bus home and B shows the collision boxes (`api.setDev`), as on the board.
+- The hay bales on the fields nearest Tjusterby (`world/towns.js` `buildBales`, as far round as on the board: `reach`),
+  Ville's crash and the raggare's meetups (the vehicles' `onVilleCrash`, `onMeet` hooks) and the scripts' debug helpers
+  (`debugBale`, `debugVehicle`, `debugAll`, `debugLoops`) are on this map too (issue #150).
+- `tests/mapchoice.test.js` covers which map the page opens.
+- `tests/simpletable.test.js` covers the plaque's scale, the compass on land, in a lake, at sea and on the winter ice, and
+  the watcher's forest and spots on the main map.
+- `tests/debugmode.test.js` covers debug mode's part of the world: on and off, the K labels, the log, the readout's
+  numbers, the log file, and following a junction or a car by a click.
+- `tests/simplelovisa.test.js` covers Lovisa's places (moved, fitted, on land), its lines, the loop beside the heaps and
+  the rubbish trucks' way there and back.
+- `tests/simpleroads.test.js` covers building, rebuilding and bulldozing on the main map's network, saving and replaying
+  apart from the old board, and a map built with a new road.
 - `tests/simplelots.test.js` covers fitting a place to the streets, and the cars, commuters and raggare finding their
   way into each lot on the main map's network.
 - `tests/simplesea.test.js` covers the distance to the shore, the harbour, the fishing spot and a voyage in another

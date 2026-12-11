@@ -6,6 +6,9 @@ import * as THREE from 'three'
 import { rng } from './geo.js'
 import { part, merge, box, cyl, cone, mesh, MAT } from './kit.js'
 import { fishingPlan, FISH } from './fishspot.js'
+import { HUMAN_H } from '../assets/people/person.js'
+
+export const FISH_PERSON_SCALE = HUMAN_H / 3.95
 
 const COATS = [0x2f4f7a, 0xc8312a, 0x3e5a3a, 0xd6862e, 0x2b2b2b, 0x7b3f8f]
 const SKIN = 0xf0c6a4
@@ -15,24 +18,28 @@ const face = (o, a) => { o.rotation.y = -a; return o }
 // a seated angler facing +x, in coat colour c, a beanie in winter or a cap in summer, sitting at height y (on a box or
 // a thwart), and the rod (a group of its own so it can jig) held out over the water ahead
 function angler(c, winter, y) {
-  const g = new THREE.Group()
-  g.add(mesh(merge([
-    part(box(.9, .45, .8), 0x2b3a55, { x: .35, y }), // thighs
-    part(box(.35, .9, .7), 0x2b3a55, { x: .75, y: Math.max(0, y - .9) }), // shins
-    part(cyl(.5, .55, 1.3, 8), c, { y: y + .2 }),
-    part(new THREE.SphereGeometry(.42, 10, 8), SKIN, { y: y + 1.85 }),
+  const g = new THREE.Group(), s = FISH_PERSON_SCALE
+  const body = new THREE.Group()
+  body.position.y = y
+  body.scale.setScalar(s)
+  body.add(mesh(merge([
+    part(box(.9, .45, .8), 0x2b3a55, { x: .35, y: 0 }), // thighs
+    part(box(.35, .9, .7), 0x2b3a55, { x: .75, y: -.9 }), // shins
+    part(cyl(.5, .55, 1.3, 8), c, { y: .2 }),
+    part(new THREE.SphereGeometry(.42, 10, 8), SKIN, { y: 1.85 }),
     winter
-      ? part(new THREE.SphereGeometry(.45, 10, 6, 0, 6.3, 0, 1.5), 0xc8312a, { y: y + 1.9 })
-      : part(cyl(.46, .46, .22, 10), 0xe9d9a0, { y: y + 2.05 }),
-    winter ? null : part(box(.5, .06, .7), 0xe9d9a0, { x: .4, y: y + 2.05 }),
+      ? part(new THREE.SphereGeometry(.45, 10, 6, 0, 6.3, 0, 1.5), 0xc8312a, { y: 1.9 })
+      : part(cyl(.46, .46, .22, 10), 0xe9d9a0, { y: 2.05 }),
+    winter ? null : part(box(.5, .06, .7), 0xe9d9a0, { x: .4, y: 2.05 }),
   ])))
-  const rod = new THREE.Group(); rod.position.set(.6, y + 1, 0)
-  const len = winter ? 1.1 : 3.6, tilt = winter ? .35 : .7
+  g.add(body)
+  const rod = new THREE.Group(); rod.position.set(.6 * s, y + 1 * s, 0)
+  const len = (winter ? 1.1 : 3.6) * s, tilt = winter ? .35 : .7
   // the line: from the rod's tip down to just under the water (or into the hole)
-  const tipY = Math.sin(tilt) * len, drop = y + 1 + tipY + .2
+  const tipY = Math.sin(tilt) * len, drop = y + 1 * s + tipY + .2
   rod.add(mesh(merge([
-    part(cyl(.035, .06, len, 4), winter ? 0xd8d4c8 : 0x3a3a3a, { rz: -Math.PI / 2 + tilt }),
-    part(cyl(.012, .012, drop, 3), 0xe8e8e8, { x: Math.cos(tilt) * len, y: tipY - drop }),
+    part(cyl(.035 * s, .06 * s, len, 4), winter ? 0xd8d4c8 : 0x3a3a3a, { rz: -Math.PI / 2 + tilt }),
+    part(cyl(.012 * s, .012 * s, drop, 3), 0xe8e8e8, { x: Math.cos(tilt) * len, y: tipY - drop }),
   ]), MAT.vc, { shadow: false }))
   g.add(rod)
   g.userData.rod = rod
@@ -42,21 +49,23 @@ function angler(c, winter, y) {
 // someone standing at an ice auger, facing +x, hands on its crank; the auger (userData.auger, a group of its own so it
 // turns) stands upright in the ice FISH.stand ahead, its blade in the ice
 function driller(c, stand) {
-  const g = new THREE.Group()
-  g.add(mesh(merge([
+  const g = new THREE.Group(), s = FISH_PERSON_SCALE
+  const personMesh = mesh(merge([
     ...[-.25, .25].map(z => part(cyl(.2, .22, 1.5, 6), 0x2b3a55, { z })), // the legs
     part(cyl(.5, .55, 1.6, 8), c, { y: 1.5 }),
     part(new THREE.SphereGeometry(.42, 10, 8), SKIN, { y: 3.5 }),
     part(new THREE.SphereGeometry(.45, 10, 6, 0, 6.3, 0, 1.5), 0xc8312a, { y: 3.55 }),
     ...[-.35, .35].map(z => part(cyl(.13, .13, .85, 5), c, { x: .1, y: 2.8, z, rz: -1.75 })), // the arms, out to the crank
-  ])))
+  ]).scale(s, s, s))
+  personMesh.position.x = stand - .9 * s
+  g.add(personMesh)
   const auger = new THREE.Group(); auger.position.x = stand
   auger.add(mesh(merge([
     part(cyl(.06, .06, 2.4, 5), 0x9aa0a4, { y: .05 }), // the shaft
     part(cyl(.2, .2, .35, 8), 0x7a8086, { y: -.05 }), // the blade at the ice
     part(box(.06, .06, .9), 0x9aa0a4, { y: 2.45, z: .45 }), part(box(.06, .06, .9), 0x9aa0a4, { x: .0, y: 2.1, z: -.45 }), // the crank
     part(cyl(.07, .07, .4, 5), 0x1d1f21, { y: 2.45, z: .9 }), part(cyl(.07, .07, .4, 5), 0x1d1f21, { y: 2.1, z: -.9 }), // its grips
-  ]), MAT.vc, { shadow: true }))
+  ]).scale(s, s, s), MAT.vc, { shadow: true }))
   g.add(auger)
   g.userData.auger = auger
   return g
@@ -119,18 +128,18 @@ export function buildFishing(L, scene) {
     summer.add(g); boats.push({ g, ph: i * 2.1 })
   })
   if (P.shore) {
-    const a = face(angler(COATS[4], false, .7), P.shore.a)
+    const a = face(angler(COATS[4], false, .38), P.shore.a)
     a.position.set(P.shore.x, L.height(P.shore.x, P.shore.z), P.shore.z)
-    a.add(mesh(part(box(.8, .7, .7), 0x2f6fb3, { x: -.1 }))) // a cool box to sit on
+    a.add(mesh(part(box(.45, .38, .4), 0x2f6fb3, { x: -.04 }))) // a cool box to sit on
     summer.add(a); rods.push(a.userData.rod)
   }
 
   // winter: the holes and their fishers on boxes, and the sled
   P.holes.forEach((h, i) => {
     const o = hole(); o.position.set(h.x, 0, h.z); o.rotation.y = h.a; winter.add(o)
-    const a = face(angler(COATS[(i + 1) % COATS.length], true, .55), h.fisher.a)
+    const a = face(angler(COATS[(i + 1) % COATS.length], true, .34), h.fisher.a)
     a.position.set(h.fisher.x, .05, h.fisher.z)
-    a.add(mesh(part(box(.7, .5, .6), i % 2 ? 0x2f6fb3 : 0xe4b45c, { x: -.05 }))) // the box they sit on
+    a.add(mesh(part(box(.4, .34, .36), i % 2 ? 0x2f6fb3 : 0xe4b45c, { x: -.03 }))) // the box they sit on
     winter.add(a); rods.push(a.userData.rod)
   })
   // the driller, and the shavings piled round where the auger goes in

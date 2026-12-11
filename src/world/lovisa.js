@@ -19,6 +19,7 @@ import { headlights } from '../assets/vehicles/lights.js'
 import { station, turnLoop } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildOverlay } from './overlay.js'
+import { HUMAN_H } from '../assets/people/person.js'
 import { buildWinter, snowifyScene } from './winter.js'
 import { box, instanced } from './kit.js'
 
@@ -190,7 +191,7 @@ export async function buildLovisa(container, { quality, reduce, winter, step, pr
   for (let i = 0; i < 400 && crowd.length < CROWD; i++) {
     const a = cr2() * 6.283, d = Math.sqrt(cr2()) * 16, x = sx + Math.cos(a) * d, z = sz + Math.sin(a) * d
     if (L.isWater(x, z) || L.sdf(x, z) < 2) continue
-    crowd.push({ x, y: L.height(x, z) + 1.2, z, ry: cr2() * 6.283, sx: 1, sy: 2.4, sz: .7, ph: cr2() * 6.283, color: cr2.pick([0x2d4a63, 0x7a2a22, 0x3d5a3a, 0x4a4440, 0xc9a26b, 0x6a6e72, 0xd9573f]) })
+    crowd.push({ x, y: L.height(x, z) + HUMAN_H / 2, z, ry: cr2() * 6.283, sx: HUMAN_H * .42, sy: HUMAN_H, sz: HUMAN_H * .3, ph: cr2() * 6.283, color: cr2.pick([0x2d4a63, 0x7a2a22, 0x3d5a3a, 0x4a4440, 0xc9a26b, 0x6a6e72, 0xd9573f]) })
   }
   const people = instanced(box(1, 1, 1).translate(0, -.5, 0), new THREE.MeshStandardMaterial({ roughness: .8 }), crowd, { shadow: false })
   people.count = 0

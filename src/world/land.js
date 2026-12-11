@@ -493,6 +493,34 @@ export function busStopOn(id, road, P0) {
   return { id, Q, t, r, hw, at, frame, bays, near: near_, C: Q }
 }
 
+// A turning loop off a road (land.js M.loops: the rubbish trucks' at Valkom in Lovisa). A truck (a bus, once) arrives
+// along the road (t), turns into a short stub (left across the road, or right), round the loop (its middle on the
+// left: one way), stops at the shelter, and back out of the stub onto the road the way it came. In the loop's frame (u
+// from the road out to its middle, v to the right of that) the lines below are the middle of the way (the buses keep 1.3
+// to its right): inn from the road to the stop, out from the stop back to the road; the road's end of both is before
+// the stub, the way the buses come (c). drive: the lanes driven (for the asphalt). id: the road's street id; line: its
+// line; C: the loop's middle; stopDeg: where round it the stop is; left: the loop on the left of the way in
+export function turningLoop(id, line, C, stopDeg = 0, left = true) {
+  const d2 = p => (p[0] - C[0]) ** 2 + (p[1] - C[1]) ** 2
+  const i = line.reduce((b, p, j) => d2(p) < d2(line[b]) ? j : b, 0), Q = line[i]
+  const a = line[Math.max(0, i - 2)], b = line[Math.min(line.length - 1, i + 2)], tl = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const Lc = Math.sqrt(d2(Q)), e = [(C[0] - Q[0]) / Lc, (C[1] - Q[1]) / Lc]
+  let t = [(b[0] - a[0]) / tl, (b[1] - a[1]) / tl]
+  if ((e[0] * t[1] - e[1] * t[0] < 0) === left) t = [-t[0], -t[1]] // (the loop on the left of t, or the right)
+  const r = [-e[1], e[0]], c = left ? 1 : -1, W = (u, v) => [Q[0] + e[0] * u + r[0] * v, Q[1] + e[1] * u + r[1] * v]
+  const R = 6.2, ring = th => W(Lc + R * Math.cos(th), R * Math.sin(th)), deg = Math.PI / 180
+  // (round the ring from 120 to -120 degrees, split at the stop)
+  const arc = [120, 90, 60, 30, 0, -30, -60, -90, -120], sd = clamp(stopDeg, -90, 90)
+  const inn = sampleCurve([W(0, -6 * c), W(1.6, -2.4 * c), W(4, -.5 * c), W(6, .3), ...arc.filter(a => a > sd + 8).map(a => ring(a * deg)), ring(sd * deg)], 1)
+  const out = sampleCurve([ring(sd * deg), ...arc.filter(a => a < sd - 8).map(a => ring(a * deg)), W(6, -.3), W(4, -.5 * c), W(1.6, -2.4 * c), W(0, -6 * c)], 1)
+  // the lanes: 1.3 to the right of the way
+  const lane = P => P.map((p, j) => { const q = P[Math.min(P.length - 1, j + 1)], o = P[Math.max(0, j - 1)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * 1.3, p[1] + dx / l * 1.3] })
+  // the shelter beyond the stop, facing the loop's middle
+  const th = sd * deg, rad = [e[0] * Math.cos(th) + r[0] * Math.sin(th), e[1] * Math.cos(th) + r[1] * Math.sin(th)]
+  const shelter = [C[0] + rad[0] * (R + 5.4), C[1] + rad[1] * (R + 5.4)]
+  return { id, C, Q, t, e, R, inn, out, drive: [lane(inn), lane(out)], road: W(0, -6 * c), left, shelter, shelterA: Math.atan2(-rad[0], -rad[1]) }
+}
+
 export function buildLand(M = MAIN) {
   const noise = makeNoise(7), noise2 = makeNoise(23)
 
@@ -993,33 +1021,8 @@ export function buildLand(M = MAIN) {
     return Math.abs(u) < f.w / 2 + pad && Math.abs(v) < f.d / 2 + pad
   })
 
-  // turning loops off the road (M.loops: { name: [road, middle, stop, left] }: the rubbish trucks' at Valkom in Lovisa).
-  // A truck (a bus, once) arrives along the road (t),
-  // turns into a short stub (left across the road, or right), round the loop (its middle on the left: one way), stops at
-  // the shelter, and back out of the stub onto the road the way it came. In the loop's frame (u from the road out to its
-  // middle, v to the right of that) the lines below are the middle of the way (the buses keep 1.3 to its right): inn from
-  // the road to the stop, out from the stop back to the road; the road's end of both is before the stub, the way the
-  // buses come (c). drive: the lanes driven (for the asphalt)
-  const loops = Object.fromEntries(Object.entries(M.loops ?? {}).map(([k, [id, C, stopDeg = 0, left = true]]) => {
-    const line = net.street(id).line, d2 = p => (p[0] - C[0]) ** 2 + (p[1] - C[1]) ** 2
-    const i = line.reduce((b, p, j) => d2(p) < d2(line[b]) ? j : b, 0), Q = line[i]
-    const a = line[Math.max(0, i - 2)], b = line[Math.min(line.length - 1, i + 2)], tl = Math.hypot(b[0] - a[0], b[1] - a[1])
-    const Lc = Math.sqrt(d2(Q)), e = [(C[0] - Q[0]) / Lc, (C[1] - Q[1]) / Lc]
-    let t = [(b[0] - a[0]) / tl, (b[1] - a[1]) / tl]
-    if ((e[0] * t[1] - e[1] * t[0] < 0) === left) t = [-t[0], -t[1]] // (the loop on the left of t, or the right)
-    const r = [-e[1], e[0]], c = left ? 1 : -1, W = (u, v) => [Q[0] + e[0] * u + r[0] * v, Q[1] + e[1] * u + r[1] * v]
-    const R = 6.2, ring = th => W(Lc + R * Math.cos(th), R * Math.sin(th)), deg = Math.PI / 180
-    // (round the ring from 120 to -120 degrees, split at the stop)
-    const arc = [120, 90, 60, 30, 0, -30, -60, -90, -120], sd = clamp(stopDeg, -90, 90)
-    const inn = sampleCurve([W(0, -6 * c), W(1.6, -2.4 * c), W(4, -.5 * c), W(6, .3), ...arc.filter(a => a > sd + 8).map(a => ring(a * deg)), ring(sd * deg)], 1)
-    const out = sampleCurve([ring(sd * deg), ...arc.filter(a => a < sd - 8).map(a => ring(a * deg)), W(6, -.3), W(4, -.5 * c), W(1.6, -2.4 * c), W(0, -6 * c)], 1)
-    // the lanes: 1.3 to the right of the way
-    const lane = P => P.map((p, j) => { const q = P[Math.min(P.length - 1, j + 1)], o = P[Math.max(0, j - 1)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * 1.3, p[1] + dx / l * 1.3] })
-    // the shelter beyond the stop, facing the loop's middle
-    const th = sd * deg, rad = [e[0] * Math.cos(th) + r[0] * Math.sin(th), e[1] * Math.cos(th) + r[1] * Math.sin(th)]
-    const shelter = [C[0] + rad[0] * (R + 5.4), C[1] + rad[1] * (R + 5.4)]
-    return [k, { id, C, Q, t, e, R, inn, out, drive: [lane(inn), lane(out)], road: W(0, -6 * c), left, shelter, shelterA: Math.atan2(-rad[0], -rad[1]) }]
-  }))
+  // turning loops off the road (M.loops: { name: [road, middle, stop, left] }: turningLoop)
+  const loops = Object.fromEntries(Object.entries(M.loops ?? {}).map(([k, [id, C, stopDeg = 0, left = true]]) => [k, turningLoop(id, net.street(id).line, C, stopDeg, left)]))
 
   // how far (x, z) is from the nearest haul track (HAULS; the main map's)
   const hauls = M.id === 'main' ? [...Object.values(HAULS).map(h => [h[0], haulEnd(h)]), ...Object.values(TIPS)] : []

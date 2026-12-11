@@ -30,5 +30,8 @@ export const hMetres = u => u * K / VZ
 export const OLD = { LAT0: 60.432, LON0: 25.40, OX: 20, OZ: 70, K: 44, KLAT: 111.2, KLON: 111.32 * Math.cos(60.36 * Math.PI / 180) }
 export const oldToLatLon = (x, z, M = OLD) => [M.LAT0 - (z + M.OZ) / (M.KLAT * M.K), M.LON0 + (x + M.OX) / (M.KLON * M.K)]
 export const latLonToOld = (lat, lon, M = OLD) => [(lon - M.LON0) * M.KLON * M.K - M.OX, (M.LAT0 - lat) * M.KLAT * M.K - M.OZ]
-// an old board point on board S
-export const fromOld = (S, x, z) => project(S, ...oldToLatLon(x, z))
+// Lovisa's old board (src/data-lovisa.js) is the same projection round its own corner
+export const OLD_LOVISA = { ...OLD, LAT0: 60.52, LON0: 25.952, OX: 80, OZ: 80 }
+export const OLD_OF = { main: OLD, lovisa: OLD_LOVISA }
+// an old board point on board S (its own old board's: main's, or Lovisa's)
+export const fromOld = (S, x, z) => project(S, ...oldToLatLon(x, z, OLD_OF[S.id] ?? OLD))
