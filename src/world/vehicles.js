@@ -72,9 +72,10 @@ export function articulate(o, on = null) {
 export const flashOf = v => v.flash > 0 && (v.flash % .5) < .25 ? 1 : 0
 
 // sizes on the board: the road cars (and Ville's) at CAR_SIZE, the trucks, dump trucks, buses, the low-loader, the
-// excavator and the tractors at BIG_SIZE of the models' own. Each model is scaled as a whole (o.base, the scale it has when
-// fully there: the fade in and out multiply it), so its own parts (trailer, tipper, lamps) keep their places on it
-export const CAR_SIZE = .8, BIG_SIZE = .7
+// excavator and the tractors at BIG_SIZE of the models' own (a little smaller beside the cars than true to scale, so the
+// trucks' mirrors stay inside a lane). Each model is scaled as a whole (o.base, the scale it has when fully there: the
+// fade in and out multiply it), so its own parts (trailer, tipper, lamps) keep their places on it
+export const CAR_SIZE = .9, BIG_SIZE = .7
 // a truck or bus waits at a red light this much further back than a car's stop line (lights.js stop, traffic.js BOX), so
 // one turning in from the road across can swing round its front (they cut the corner more than a car). (Not the cars as
 // well: stress-tested, their queues then spill back into the junctions behind on the old Helsinki road)

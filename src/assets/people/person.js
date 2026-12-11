@@ -1,5 +1,5 @@
 // A person, with a protest sign or without, in one of a few skin tones and shirts.
-// Every human in the game is sized to HUMAN_H (1.8 m at the cars' board scale, CAR_SIZE = .8 -> 1.44 board units).
+// Every human in the game is sized to HUMAN_H: 1.8 m at HUMAN_SCALE, .8 of a metre a board unit (1.44 board units; the cars are drawn at CAR_SIZE, .9).
 import * as THREE from 'three'
 import { part, merge, box, cyl, mesh, signTexture, twoSided } from '../../world/kit.js'
 
