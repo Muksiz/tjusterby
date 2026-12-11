@@ -300,7 +300,7 @@ export function buildGem(L, scene, emit, { low = false, k = 1 } = {}) {
     show(on) { mon.visible = on; monT = on ? 1e9 : -1; mon.position.y = monY },
     // how hard the camera should shake (0 when calm or with reduced motion)
     get shake() { return stage == null || stage >= 5 ? 0 : moving ? uGemShake.value : 0 },
-    update(dt, still) {
+    update(dt, still, elapsed = dt) {
       if (stage == null) return
       // grow the front towards the stage's radii
       moving = false
@@ -362,7 +362,7 @@ export function buildGem(L, scene, emit, { low = false, k = 1 } = {}) {
         if (any) flyers.instanceMatrix.needsUpdate = true
       }
       if (monT >= 0 && monT < 1e9) {
-        monT += dt
+        monT += elapsed
         const k = clampNum(monT / mon.userData.dur, 0, 1), e = 1 - (1 - k) ** 3
         mon.position.y = monY - 3.8 * MON.s * (1 - e)
         mon.rotation.y = .5 + (1 - e) * 1.4

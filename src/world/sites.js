@@ -1079,7 +1079,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       const [x, z] = SITES.benkku
       emit.burst(x, L.height(x, z) + 1, z - 6, 30, { color: 0xc9b99a, size: 3, grow: 8, life: 2, rise: 3, speed: 10, alpha: .7 })
     },
-    update(t, dt, night, still, winter = 0) {
+    update(t, dt, night, still, winter = 0, elapsed = dt) {
       statue.update(dt)
       if (schaktObj.visible) { yard.away(vehicles.dumpers?.kitAway?.()); yard.update(dt, vehicles.dumpers?.loading?.(), emit, still) }
       updateRisers(risers, dt)
@@ -1147,7 +1147,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
         if (r.t > 3.6) { scene.remove(r.m); rings.splice(i, 1) }
       }
       if (airBuild) {
-        airBuild.t += dt
+        airBuild.t += elapsed
         const p = Math.min(1, airBuild.t / airBuild.dur), x = lerp(airBuild.from, airBuild.to, smooth(0, 1, p))
         air.setLevel(x); airLevel = x
         for (const c of air.cranes) c.userData.jib.rotation.y = t * .4

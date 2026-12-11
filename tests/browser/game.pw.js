@@ -1,0 +1,128 @@
+import { test, expect } from '@playwright/test'
+
+const saveKey = 'tjusterby-idle'
+const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey)
+async function start(page, state = {}) {
+  await page.addInitScript(({ state, key }) => {
+    localStorage[key] ??= JSON.stringify(state)
+    localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'low' })
+  }, { state, key: saveKey })
+  await page.goto('/')
+}
+const ready = page => expect(page.locator('#loader')).toBeHidden({ timeout: 90000 })
+
+let failures
+test.beforeEach(({ page, baseURL }) => {
+  failures = []
+  page.on('pageerror', e => failures.push(e.message))
+  page.on('request', r => {
+    if (/^https?:/.test(r.url()) && new URL(r.url()).origin !== baseURL) failures.push(r.url())
+  })
+})
+test.afterEach(() => expect(failures).toEqual([]))
+
+test('a map outage preserves both road plans and the panel can fund a tractor', async ({ page }) => {
+  const roads = { main: [{ op: 'bulldoze', at: [530, 270] }], lovisa: [{ op: 'bulldoze', at: [440, 120] }] }
+  await page.route('**/map/main/meta.json', route => route.fulfill({ status: 503, body: 'Unavailable' }))
+  await start(page, { roads })
+  await expect(page.locator('#loader.err')).toBeVisible()
+  expect((await saved(page)).roads).toEqual(roads)
+  for (let i = 0; i < 20; i++) await page.locator('#sellHay').click()
+  await page.locator('[data-b=traktor]').click({ timeout: 5000 })
+  expect((await saved(page)).own.traktor).toBe(1)
+  await page.unroute('**/map/main/meta.json')
+  await page.locator('#retryMap').click()
+  await ready(page)
+  await expect(page.locator('#o-traktor')).toContainText('1 st')
+  expect((await saved(page)).roads).toEqual(roads)
+})
+
+test('Lovisa loads on demand, recovers from a failed trip and supports repeated reduced-motion trips', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const requests = []
+  page.on('request', r => { if (/lovisa/i.test(r.url())) requests.push(r.url()) })
+  await start(page, { route: 'ostbanan', done: { p_lovisa: true, p_ostbanan: true, p_station: true } })
+  await ready(page)
+  expect(requests).toEqual([])
+  await page.route('**/map/lovisa/meta.json', r => r.fulfill({ status: 503 }), { times: 1 })
+  const travel = page.locator('#golovisa')
+  await travel.click()
+  await expect(page.locator('#travelError')).toBeVisible()
+  await expect(page.locator('.mapfade.on')).toHaveCount(0)
+  for (const board of ['lovisa', 'main', 'lovisa', 'main']) {
+    await travel.click()
+    await expect.poll(() => page.evaluate(() => window.__world.where)).toBe(board)
+    await expect(page.locator('.mapfade.on')).toHaveCount(0)
+  }
+})
+
+test('sell a bale on the map, buy and follow a tractor, move the camera and change theme', async ({ page }) => {
+  await start(page, { money: 19, earned: 19 })
+  await ready(page)
+  const bale = await page.evaluate(() => {
+    const world = window.__world
+    const count = world.debug.scene.getObjectByName('bales').count
+    for (let i = 0; i < count; i++) {
+      const p = world.debugBale(i)
+      const { x, y } = world.screen(p.x, p.y, p.z)
+      if (document.elementFromPoint(x, y)?.tagName === 'CANVAS' && world.debug.pick(x, y)?.kind === 'bale') return { x, y }
+    }
+    throw new Error('No visible bale on the starting map')
+  })
+  await page.mouse.click(bale.x, bale.y)
+  await expect(page.locator('#money')).toContainText('20')
+  await page.locator('[data-b=traktor]').click()
+  await expect(page.locator('#follow')).toBeVisible()
+  await page.locator('#fstop').click()
+  const target = () => page.evaluate(() => window.__world.debug.controls.target.toArray())
+  const before = await target()
+  await page.keyboard.down('w')
+  await expect.poll(target).not.toEqual(before)
+  await page.keyboard.up('w')
+  await page.locator('#vset').click()
+  await page.locator('label:has(input[name=theme][value=light])').click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  expect((await saved(page)).own.traktor).toBe(1)
+})
+
+test('restarting cancels a pending prison edition', async ({ page }) => {
+  // Stop the renderer and control the delayed ending without waiting for the animation.
+  await page.route('**/map/main/meta.json', route => route.abort())
+  await page.addInitScript(() => {
+    const schedule = window.setTimeout
+    window.setTimeout = (fn, delay, ...args) => {
+      if (delay === 600 && !window.pendingEnding) {
+        window.pendingEnding = fn
+        return 0
+      }
+      return schedule(fn, delay, ...args)
+    }
+  })
+  await start(page, { money: 100, earned: 100, exposed: 1, susp: 96 })
+  await expect(page.locator('#loader.err')).toBeVisible()
+  await page.locator('#kuvert').click()
+  await expect.poll(async () => (await saved(page)).jailed).toBe(true)
+  await page.locator('#vset').click()
+  await page.locator('#restart').click()
+  await page.locator('#restart').click()
+  await page.evaluate(() => window.pendingEnding())
+  await expect(page.locator('#ov')).toBeHidden()
+  expect((await saved(page)).jailed).toBe(false)
+})
+
+for (const [heading, state] of [
+  ['wh', { won: true, route: 'ostbanan' }],
+  ['lh', { lost: true, gemOn: true, route: 'googol', stage: 6 }],
+  ['ah', { jailed: true, albert: true, route: 'ostbanan' }],
+  ['jh', { jailed: true, exposed: 2 }],
+]) {
+  test(`restore ending #${heading} and start over`, async ({ page }) => {
+    await page.route('**/map/main/meta.json', route => route.abort())
+    await start(page, state)
+    await expect(page.locator('#loader.err')).toBeVisible()
+    await expect(page.locator(`#${heading}`)).toBeVisible()
+    await page.locator('#again').click()
+    await expect(page.locator('#ov')).toBeHidden()
+    expect(await saved(page)).toMatchObject({ route: null, jailed: false, won: false, lost: false })
+  })
+}
