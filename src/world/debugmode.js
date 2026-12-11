@@ -123,6 +123,11 @@ export function debugMode(ctx) {
 
   const api = {
     get on() { return dbg.on },
+    // the background cars on the road, for Space and the arrows (index.js) to follow too: none unless on, on the main map
+    cars: () => dbg.on && ctx.onMain() ? vehicles.carsOn() : [],
+    // the car followed now (its stand-in's), or null
+    get car() { return follow.get() === carProxy ? carProxy.userData.car : null },
+    followCar(c) { carProxy.userData.car = c; moveProxy(); follow.start(carProxy) },
     // a click at (x, y) the map did not give to one of the player's vehicles: a junction's K label first, then a background
     // car, then (nothing else hit: hit is false) near a junction's middle, followed; true if it took the click
     click(x, y, hit) {

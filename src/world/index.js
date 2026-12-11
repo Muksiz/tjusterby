@@ -64,7 +64,7 @@ import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
 import { buildSky } from './sky.js'
-import { homeView, followNext, boughtToFollow } from './camera.js'
+import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, ARROW_DIRS } from './camera.js'
 import { LOVISA_ROADS } from './lovisaland.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
@@ -768,9 +768,43 @@ export async function createWorld(container, hooks, opts = {}) {
     return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible'))
   }
   const own = e => e.code.startsWith('Arrow') || e.code === 'Space'
-  addEventListener('keydown', e => { if (keys.down(e, typing(e)) && own(e)) e.preventDefault() })
-  addEventListener('keyup', e => { if (keys.up(e) && own(e) && !typing(e)) e.preventDefault() })
-  addEventListener('blur', () => { keys.clear(); rightDrag = false })
+  // Space tapped (let go within SPACE_TAP ms): follow the vehicle nearest the middle of the view, or let go of the one
+  // followed; held longer, the camera up as before. While following, the arrows go to the next vehicle that way on the
+  // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
+  // otherwise)
+  const SPACE_TAP = 250
+  let spaceAt = null, spaceHeld = false
+  const mods = e => e.ctrlKey || e.metaKey || e.altKey
+  const following = () => follow ?? fly?.follow ?? null
+  const candidates = () => {
+    const out = followNow().filter(o => o.visible !== false && o.parent).map(o => { o.getWorldPosition(_fp); return { x: _fp.x, z: _fp.z, o, go: () => startFollow(o) } })
+    for (const c of dm.cars()) out.push({ x: c.x, z: c.z, car: c, go: () => dm.followCar(c) })
+    return out
+  }
+  function spaceTap() {
+    if (following()) { fly = null; follow = null; hooks.onFollow?.(null); return }
+    const list = candidates(), i = nearestIndex(list, controls.target.x, controls.target.z)
+    if (i >= 0) list[i].go()
+  }
+  function arrowTo(code) {
+    const f = following()
+    f.getWorldPosition(_fp)
+    const at = { x: _fp.x, z: _fp.z }, theta = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z)
+    const now = dm.car, list = candidates().filter(c => c.o !== f && !(now && c.car === now))
+    const i = followDirIndex(list, at, ARROW_DIRS[code](theta))
+    if (i >= 0) list[i].go()
+  }
+  const spaceHold = now => { if (spaceAt != null && !spaceHeld && now - spaceAt > SPACE_TAP) { spaceHeld = true; keys.down({ code: 'Space', ctrlKey: false, metaKey: false, altKey: false }) } }
+  addEventListener('keydown', e => {
+    if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (spaceAt == null) spaceAt = performance.now(); return }
+    if (e.code.startsWith('Arrow') && !mods(e) && !typing(e) && following()) { e.preventDefault(); if (!e.repeat) arrowTo(e.code); return }
+    if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
+  })
+  addEventListener('keyup', e => {
+    if (e.code === 'Space' && spaceAt != null) { e.preventDefault(); if (spaceHeld) keys.up(e); else spaceTap(); spaceAt = null; spaceHeld = false; return }
+    if (keys.up(e) && own(e) && !typing(e)) e.preventDefault()
+  })
+  addEventListener('blur', () => { keys.clear(); rightDrag = false; spaceAt = null; spaceHeld = false })
   document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); rightDrag = false } })
   // releasing a right-click drag off the canvas (e.g. over the panel) would open the browser menu; suppress it, and if
   // a menu still opens (Firefox opens it on Shift+right-click regardless), drop held keys so none stick after it closes
@@ -899,6 +933,7 @@ export async function createWorld(container, hooks, opts = {}) {
         }
       }
     }
+    spaceHold(performance.now())
     // (the keyboard moves the camera: that lets go of a vehicle or gull followed, or stops a flight, as a drag would)
     if (!cine && keyStep(keys, camera.position, controls.target, dt, null, { min: controls.minDistance, max: controls.maxDistance })) {
       fly = null
@@ -1166,6 +1201,8 @@ export async function createWorld(container, hooks, opts = {}) {
     followCycle,
     setAutoFollow(on) { autoFollow = !!on },
     stopFollow() { follow = null; if (fly) fly.follow = null },
+    // what is followed now (or being flown to, to follow): for scripts and tests
+    get followed() { return following() },
     // (for the vehicles' pieces of the port: what can be followed, and an event to go and look at)
     followable, eventAt,
     // a gravel run to Hax, and the truck breaking down on the way; Pedro sabotages Jokerit's dump truck i

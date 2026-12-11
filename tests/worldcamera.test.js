@@ -1,6 +1,6 @@
 // The map's camera and day (issue #140): home, the follow chip's order, and the sun through the day.
 import { test, expect, describe } from 'bun:test'
-import { homeView, followNext, FOLLOW_ORDER, FOLLOW_KINDS, boughtToFollow } from '../src/world/camera.js'
+import { homeView, followNext, FOLLOW_ORDER, FOLLOW_KINDS, boughtToFollow, nearestIndex, followDirIndex, ARROW_DIRS } from '../src/world/camera.js'
 import { sunAt, SKY } from '../src/world/sky.js'
 import { DAY_T, NIGHT_T } from '../src/world/daytime.js'
 
@@ -86,5 +86,34 @@ describe('following a vehicle just bought (issue #186)', () => {
     expect(boughtToFollow(new Set(), [car('sopbil')], 'main')).toBeNull()
     const t = car('traktor')
     expect(boughtToFollow(new Set(), [car('sopbil'), t], 'main')).toBe(t)
+  })
+})
+
+describe('Space and the arrows: which vehicle to follow', () => {
+  const list = [{ x: 10, z: 0 }, { x: -3, z: 1 }, { x: 0, z: 30 }, { x: 500, z: 0 }]
+  test('Space follows the vehicle nearest the middle of the view, none if all are too far', () => {
+    expect(nearestIndex(list, 0, 0)).toBe(1)
+    expect(nearestIndex(list, 480, 0)).toBe(3)
+    expect(nearestIndex(list, 2000, 2000)).toBe(-1)
+    expect(nearestIndex([], 0, 0)).toBe(-1)
+  })
+  test('an arrow goes to the nearest vehicle that way on the screen, the one followed and those behind skipped', () => {
+    // (the camera south of the point it looks at, theta 0: up the screen is -z, right is +x)
+    const up = ARROW_DIRS.ArrowUp(0), right = ARROW_DIRS.ArrowRight(0), left = ARROW_DIRS.ArrowLeft(0), down = ARROW_DIRS.ArrowDown(0)
+    expect(up[0]).toBeCloseTo(0); expect(up[1]).toBeCloseTo(-1); expect(right[0]).toBeCloseTo(1)
+    const cars = [{ x: 0, z: 0 }, { x: 20, z: 2 }, { x: 12, z: -40 }, { x: -15, z: 0 }, { x: 0, z: -25 }, { x: 0, z: 18 }]
+    const at = cars[0]
+    expect(followDirIndex(cars, at, right)).toBe(1)
+    expect(followDirIndex(cars, at, left)).toBe(3)
+    // (straight up the screen beats one nearer as the crow flies but well off to the side)
+    expect(followDirIndex(cars, at, up)).toBe(4)
+    expect(followDirIndex(cars, at, down)).toBe(5)
+  })
+  test('nothing that way within 60°, or only too far: nowhere to go', () => {
+    const cars = [{ x: 0, z: 0 }, { x: 5, z: -20 }, { x: 900, z: 0 }]
+    expect(followDirIndex(cars, cars[0], [1, 0])).toBe(-1)
+    // (a turned camera turns the arrows with it: theta π/2, the camera east of the point, up the screen is -x)
+    const up = ARROW_DIRS.ArrowUp(Math.PI / 2)
+    expect(followDirIndex([{ x: -30, z: 1 }, { x: 30, z: 0 }], { x: 0, z: 0 }, up)).toBe(0)
   })
 })

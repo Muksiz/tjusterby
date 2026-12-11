@@ -35,3 +35,30 @@ export function boughtToFollow(had, all, where = 'main') {
   const nu = all.filter(o => !had.has(o) && FOLLOW_KINDS.includes(o.userData.kind))
   return nu.find(o => o.userData.jokerit) ?? nu.find(o => !kinds.has(o.userData.kind)) ?? null
 }
+
+// Space with nothing followed: the vehicle nearest (x, z), within max. list: [{ x, z }]. Returns its index, or -1.
+export function nearestIndex(list, x, z, max = 400) {
+  let best = -1, bd = max * max
+  list.forEach((v, i) => { const d = (v.x - x) ** 2 + (v.z - z) ** 2; if (d < bd) { bd = d; best = i } })
+  return best
+}
+
+// The arrows while following: the next vehicle that way on the screen. at: where the one followed is ({ x, z });
+// dir: the way on the ground the arrow points ([dx, dz], a unit vector: up the screen is away from the camera). Only
+// one ahead that way within 60° of it and max away counts; the nearest wins, one off to the side counting as twice as
+// far for how far off it is. list: [{ x, z }] (the one followed may be in it: it is skipped, being at at). Returns
+// its index, or -1.
+export function followDirIndex(list, at, dir, max = 400) {
+  let best = -1, bs = Infinity
+  list.forEach((v, i) => {
+    const dx = v.x - at.x, dz = v.z - at.z, along = dx * dir[0] + dz * dir[1], side = Math.abs(dx * dir[1] - dz * dir[0])
+    if (along < .5 || side > along * Math.sqrt(3) || Math.hypot(dx, dz) > max) return
+    const s = Math.hypot(dx, dz) + 2 * side
+    if (s < bs) { bs = s; best = i }
+  })
+  return best
+}
+
+// The arrow keys' ways on the ground for a camera at angle theta round the point it looks at (as world/keys.js:
+// forward, away from the camera, is (-sin θ, -cos θ), right (cos θ, -sin θ))
+export const ARROW_DIRS = { ArrowUp: t => [-Math.sin(t), -Math.cos(t)], ArrowDown: t => [Math.sin(t), Math.cos(t)], ArrowRight: t => [Math.cos(t), -Math.sin(t)], ArrowLeft: t => [-Math.cos(t), Math.sin(t)] }
