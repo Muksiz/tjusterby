@@ -300,8 +300,6 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .loadpill{position:relative;z-index:1;overflow:hidden;display:inline-flex;align-items:center;gap:12px;max-width:calc(100% - 24px);padding:8px 18px 8px 9px;border-radius:999px;background:var(--glass);color:var(--text);
   transition:transform .45s ease,opacity .45s ease}
 .loader.out .loadpill{transform:translateY(-6px) scale(.97);opacity:0}
-/* subtle glass fill sweeping left-to-right across the capsule as the map loads */
-.loadwash{position:absolute;inset:0;width:calc(var(--p,0) * 100%);background:var(--acc);opacity:.12;pointer-events:none;transition:width .28s ease-out}
 .loadring{position:relative;z-index:1;flex:none;width:30px;height:30px;display:grid;place-items:center}
 .loadring svg{width:30px;height:30px;transform:rotate(-90deg)}
 .loadring .ltrack{stroke:rgb(var(--hi) / .16);stroke-width:2.6}
@@ -317,7 +315,7 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 @keyframes ldot2{0%,49.9%{opacity:0}50%,100%{opacity:1}}
 @keyframes ldot3{0%,74.9%{opacity:0}75%,100%{opacity:1}}
 .loadpct{position:relative;z-index:1;padding-left:12px;border-left:1px solid rgb(var(--hi) / .16);font:600 12.5px/1 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--mut);font-variant-numeric:tabular-nums;flex:none;min-width:44px;text-align:right}
-.loader.err .loadbg,.loader.err .loadwash,.loader.err .loadring,.loader.err .loadpct,.loader.err .ldots{display:none}
+.loader.err .loadbg,.loader.err .loadring,.loader.err .loadpct,.loader.err .ldots{display:none}
 .loader.err .loadpill{border-radius:18px;padding:14px 18px;max-width:min(360px,100%)}
 .loader.err #loadmsg{color:var(--warnt);text-align:center;white-space:normal}
 
