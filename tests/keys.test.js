@@ -26,10 +26,11 @@ describe('the keys', () => {
     d.down(ev('KeyR', 'p')); d.down(ev('KeyF', 'u'))
     expect([...d.held].sort()).toEqual(['down', 'up'])
   })
-  test('Space rises too, and C (Dvorak\'s j) sinks; Ctrl does nothing (Ctrl+W would close the tab)', () => {
+  test('Space rises too; C and Ctrl do nothing', () => {
     const k = createKeys()
-    k.down(ev('Space', ' ')); k.down(ev('KeyC', 'j'))
-    expect([...k.held].sort()).toEqual(['down', 'up'])
+    k.down(ev('Space', ' '))
+    expect([...k.held]).toEqual(['up'])
+    expect(k.down(ev('KeyC', 'c'))).toBe(false)
     expect(k.down(ev('ControlLeft', 'Control', { ctrlKey: true }))).toBe(false)
   })
   test('typing: a field takes every key; a button reached with Tab takes Space, one just clicked does not', () => {
@@ -62,7 +63,7 @@ describe('the keys', () => {
     // (Ctrl pressed before letting go of A: A must not stick)
     k.up(ev('KeyA', 'a', { ctrlKey: true }))
     expect(k.active).toBe(false)
-    expect(forCamera(ev('KeyX'))).toBe(false)
+    expect(forCamera(ev('KeyC'))).toBe(false)
   })
 })
 

@@ -3,9 +3,8 @@
 // The keys are read by where they sit on the keyboard (KeyboardEvent.code, named after a US QWERTY board), not by the
 // letter they type, so the keys in the WASD places move the camera on any layout: Dvorak's "," "a" "o" "e", AZERTY's
 // "z" "q" "s" "d", Swedish QWERTY's own letters. The arrows do the same; Q and E (also by place) turn the camera round
-// the point it looks at; R or Space raise it and F or C lower it (along its line of sight, keeping its angle: as the wheel
-// zooms); Shift goes faster. (Not Ctrl to lower it: Ctrl+W, with W held to go forward, closes the tab, and a page can't
-// stop that.)
+// the point it looks at; R or Space raise it and F lowers it (along its line of sight, keeping its angle: as the wheel
+// zooms); Shift goes faster.
 //
 // createKeys(): which of those keys are held (keys.down(e), keys.up(e), keys.clear(); down and up say whether the key
 // was one of them, to keep the page from scrolling). keyMove(held, { theta, dist, dt, fast }): how far to move the
@@ -16,7 +15,7 @@ export const KEY_ACTIONS = {
   KeyA: 'left', ArrowLeft: 'left',
   KeyD: 'right', ArrowRight: 'right',
   KeyQ: 'turnL', KeyE: 'turnR',
-  KeyR: 'up', Space: 'up', KeyF: 'down', KeyC: 'down',
+  KeyR: 'up', Space: 'up', KeyF: 'down',
 }
 // speed: SPEED camera-distances a second (so it feels the same zoomed in or out), FAST times that with Shift; TURN
 // radians a second; CLIMB: the distance grows by e^CLIMB a second rising (so it feels the same high or low)
