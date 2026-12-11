@@ -1,0 +1,331 @@
+// The simplified map's ground (issue #136): the board in square chunks, each a mesh as fine as its distance from the
+// camera needs (a half-unit between points close by, eight far off — merged into 4x4 super-chunks where every child is
+// coarse), cut and filled to the roads (ground.js), with the import's ground picture on it; and the sea, one sheet at
+// y = 0.
+import * as THREE from 'three'
+import { chunkLod, CHUNK, TERRAIN_SUPER } from './lod.js'
+
+// reusable height-sample scratch buffer so chunk builds do not churn temporary TypedArrays
+let scratchH = new Float32Array(0)
+
+// the mesh of a rectangular terrain region [x0, x0 + w] x [z0, z0 + d] (clamped to rect) with points `q` units apart,
+// and a skirt round its edge that hangs down so no gap shows against a coarser neighbour. Pre-allocates exact-sized
+// TypedArrays directly (Uint16Array when vertex count <= 65535, else Uint32Array).
+export function regionGeometry(x0, z0, w, d, q, yAt, rect, tex) {
+  const nx = Math.round(w / q) + 1, nz = Math.round(d / q) + 1
+  const gridV = nx * nz
+  const totalV = gridV + 2 * (nx + nz)
+  const gridI = (nx - 1) * (nz - 1) * 6
+  const totalI = gridI + (2 * (nx - 1) + 2 * (nz - 1)) * 6
+
+  const pos = new Float32Array(totalV * 3)
+  const uv = new Float32Array(totalV * 2)
+  const nor = new Float32Array(totalV * 3)
+  const idx = totalV <= 65535 ? new Uint16Array(totalI) : new Uint32Array(totalI)
+
+  // (heights one point beyond the edge too, so the normals are the same on both sides of a seam)
+  const mx = nx + 2, mz = nz + 2, mCount = mx * mz
+  if (scratchH.length < mCount) scratchH = new Float32Array(mCount)
+  const H = scratchH
+  const rx0 = rect.x0, rx1 = rect.x1, rz0 = rect.z0, rz1 = rect.z1
+  for (let j = 0; j < mz; j++) {
+    const rawZ = z0 + (j - 1) * q
+    const cz = rawZ < rz0 ? rz0 : rawZ > rz1 ? rz1 : rawZ
+    const rowOff = j * mx
+    for (let i = 0; i < mx; i++) {
+      const rawX = x0 + (i - 1) * q
+      const cx = rawX < rx0 ? rx0 : rawX > rx1 ? rx1 : rawX
+      H[rowOff + i] = yAt(cx, cz)
+    }
+  }
+
+  const invW = 1 / tex.w, invH = 1 / tex.h, q2 = 2 * q, q2sq = q2 * q2
+  let p3 = 0, u2 = 0
+  for (let j = 0; j < nz; j++) {
+    const rawZ = z0 + j * q
+    const z = rawZ < rz0 ? rz0 : rawZ > rz1 ? rz1 : rawZ
+    const v = 1 - (z - tex.z0) * invH
+    const hRow = (j + 1) * mx + 1
+    for (let i = 0; i < nx; i++) {
+      const rawX = x0 + i * q
+      const x = rawX < rx0 ? rx0 : rawX > rx1 ? rx1 : rawX
+      const k = hRow + i
+      pos[p3] = x; pos[p3 + 1] = H[k]; pos[p3 + 2] = z
+      uv[u2++] = (x - tex.x0) * invW; uv[u2++] = v
+      const nxv = H[k - 1] - H[k + 1], nzv = H[k - mx] - H[k + mx]
+      const invL = 1 / Math.sqrt(nxv * nxv + q2sq + nzv * nzv)
+      nor[p3] = nxv * invL; nor[p3 + 1] = q2 * invL; nor[p3 + 2] = nzv * invL
+      p3 += 3
+    }
+  }
+
+  let ii = 0
+  for (let j = 0; j < nz - 1; j++) {
+    const r0 = j * nx, r1 = r0 + nx
+    for (let i = 0; i < nx - 1; i++) {
+      const a = r0 + i, b = r1 + i
+      idx[ii++] = a; idx[ii++] = b; idx[ii++] = a + 1
+      idx[ii++] = a + 1; idx[ii++] = b; idx[ii++] = b + 1
+    }
+  }
+
+  // the skirt: each edge's points again, lower, written straight into the pre-allocated buffers
+  const drop = 1.5 + q
+  let vi = gridV
+  const addEdge = (start, step, count) => {
+    const o = vi
+    for (let m = 0; m < count; m++) {
+      const k = start + m * step, k3 = k * 3, v3 = vi * 3
+      pos[v3] = pos[k3]; pos[v3 + 1] = pos[k3 + 1] - drop; pos[v3 + 2] = pos[k3 + 2]
+      nor[v3] = nor[k3]; nor[v3 + 1] = nor[k3 + 1]; nor[v3 + 2] = nor[k3 + 2]
+      uv[vi * 2] = uv[k * 2]; uv[vi * 2 + 1] = uv[k * 2 + 1]
+      vi++
+    }
+    for (let m = 0; m < count - 1; m++) {
+      const a = start + m * step, b = a + step, c = o + m
+      idx[ii++] = a; idx[ii++] = c; idx[ii++] = b
+      idx[ii++] = b; idx[ii++] = c; idx[ii++] = c + 1
+    }
+  }
+  addEdge(0, 1, nx)
+  addEdge(nz * nx - 1, -1, nx)
+  addEdge((nz - 1) * nx, -nx, nz)
+  addEdge(nx - 1, nx, nz)
+
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
+  g.setIndex(new THREE.BufferAttribute(idx, 1))
+  return g
+}
+
+export function chunkGeometry(ci, cj, q, yAt, rect, tex) {
+  return regionGeometry(ci * CHUNK, cj * CHUNK, CHUNK, CHUNK, q, yAt, rect, tex)
+}
+
+// a little noise in the ground's colour close up, so a pixel of the picture (a unit) does not show as a flat square;
+// fades out smoothly with distance from the camera and is skipped altogether on low quality
+function detailed(mat, tex, uDetail, uCam) {
+  mat.customProgramCacheKey = () => 'terrain-detail'
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    sh.uniforms.mapPx = { value: new THREE.Vector2(1 / tex.w, -1 / tex.h) }
+    sh.uniforms.uDetail = uDetail
+    sh.uniforms.uCam = uCam
+    sh.fragmentShader = 'varying vec3 vW;\nuniform vec2 mapPx;\nuniform float uDetail;\nuniform vec3 uCam;\nfloat hh(vec2 p){ p = mod(p, 289.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }\n' +
+      sh.fragmentShader.replace('#include <map_fragment>', `
+      // (the picture looked up a little off its place, by noise, so the edges between kinds wander instead of stepping;
+      // skipped on low quality and faded out far from the camera)
+      vec2 uvOff = vec2(0.0);
+      float shade = 1.0;
+      if (uDetail > 0.5) {
+        float dFade = 1.0 - smoothstep(220.0, 750.0, distance(vW.xz, uCam.xz));
+        if (dFade > 0.01) {
+          vec2 wob = vec2(vn(vW.xz * .9) - .5, vn(vW.xz * .9 + 17.3) - .5) * 1.1 + vec2(vn(vW.xz * 2.3) - .5, vn(vW.xz * 2.3 + 5.7) - .5) * .25;
+          uvOff = wob * mapPx * dFade;
+          float nz = vn(vW.xz * 1.7) * .5 + vn(vW.xz * .43) * .35 + vn(vW.xz * .09) * .45;
+          shade = mix(1.0, .86 + nz * .2, dFade);
+        }
+      }
+      vec4 sampledDiffuseColor = texture2D(map, vMapUv + uvOff);
+      diffuseColor *= sampledDiffuseColor;
+      diffuseColor.rgb *= shade;`)
+  }
+  return mat
+}
+
+// rect: the board; tex: { image, x0, z0, w, h } the ground picture; yAt(x, z): the ground as drawn
+export function createTerrain(scene, { rect, tex, yAt, low = false }) {
+  let isLow = !!low
+  const t = new THREE.Texture(tex.image)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = isLow ? 1 : 8
+  t.needsUpdate = true
+  const uDetail = { value: isLow ? 0 : 1 }
+  const uCam = { value: new THREE.Vector3() }
+  const mat = detailed(new THREE.MeshStandardMaterial({ map: t, roughness: .96, metalness: 0 }), tex, uDetail, uCam)
+  const group = new THREE.Group()
+  group.name = 'ground'
+  scene.add(group)
+
+  const ci0 = Math.floor(rect.x0 / CHUNK), cj0 = Math.floor(rect.z0 / CHUNK)
+  const ci1 = Math.ceil(rect.x1 / CHUNK) - 1, cj1 = Math.ceil(rect.z1 / CHUNK) - 1
+  const SUPER = Math.round(TERRAIN_SUPER / CHUNK)
+  const si0 = Math.floor(ci0 / SUPER), sj0 = Math.floor(cj0 / SUPER)
+  const si1 = Math.floor(ci1 / SUPER), sj1 = Math.floor(cj1 / SUPER)
+
+  const chunks = new Map() // "ci,cj" -> { mesh, q }
+  const geoms = new Map() // "ci,cj:q" -> geometry (kept for going back)
+  const supers = new Map() // "si,sj" -> { key, si, sj, a0, a1, b0, b1, mesh, split, wantSplit, dirty }
+  let queue = []
+
+  const geometryOf = (ci, cj, q) => {
+    const k = ci + ',' + cj + ':' + q
+    if (!geoms.has(k)) geoms.set(k, chunkGeometry(ci, cj, q, yAt, rect, tex))
+    return geoms.get(k)
+  }
+  const superGeometry = s => regionGeometry(
+    s.a0 * CHUNK, s.b0 * CHUNK,
+    (s.a1 - s.a0 + 1) * CHUNK, (s.b1 - s.b0 + 1) * CHUNK,
+    8, yAt, rect, tex,
+  )
+  function rebuildSuper(s) {
+    const g = superGeometry(s), old = s.mesh.geometry
+    s.mesh.geometry = g
+    old.dispose()
+    s.dirty = false
+  }
+  function childrenReady(s) {
+    for (let cj = s.b0; cj <= s.b1; cj++)
+      for (let ci = s.a0; ci <= s.a1; ci++)
+        if (!chunks.has(ci + ',' + cj)) return false
+    return true
+  }
+  function splitSuper(s) {
+    if (s.split) return
+    group.remove(s.mesh)
+    for (let cj = s.b0; cj <= s.b1; cj++)
+      for (let ci = s.a0; ci <= s.a1; ci++)
+        group.add(chunks.get(ci + ',' + cj).mesh)
+    s.split = true
+  }
+  function unsplitSuper(s) {
+    if (!s.split) return
+    for (let cj = s.b0; cj <= s.b1; cj++)
+      for (let ci = s.a0; ci <= s.a1; ci++) {
+        const c = chunks.get(ci + ',' + cj)
+        if (c) group.remove(c.mesh)
+      }
+    if (s.dirty) rebuildSuper(s)
+    group.add(s.mesh)
+    s.split = false
+  }
+  function showChild(ci, cj, q, s) {
+    const k = ci + ',' + cj, c = chunks.get(k)
+    if (!c || c.q !== q) {
+      const g = geometryOf(ci, cj, q)
+      if (c) {
+        c.mesh.geometry = g
+        c.q = q
+      } else {
+        const m = new THREE.Mesh(g, mat)
+        m.receiveShadow = true
+        m.name = 'chunk ' + k
+        chunks.set(k, { mesh: m, q })
+        if (s.split) group.add(m)
+      }
+    }
+    if (!s.split && s.wantSplit && childrenReady(s)) splitSuper(s)
+  }
+
+  // the first view: coarse 4x4 super-chunks across the board
+  for (let sj = sj0; sj <= sj1; sj++) for (let si = si0; si <= si1; si++) {
+    const a0 = Math.max(ci0, si * SUPER), a1 = Math.min(ci1, si * SUPER + SUPER - 1)
+    const b0 = Math.max(cj0, sj * SUPER), b1 = Math.min(cj1, sj * SUPER + SUPER - 1)
+    const key = si + ',' + sj
+    const s = { key, si, sj, a0, a1, b0, b1, mesh: null, split: false, wantSplit: false, dirty: false }
+    const m = new THREE.Mesh(superGeometry(s), mat)
+    m.receiveShadow = true
+    m.name = 'super ' + key
+    s.mesh = m
+    group.add(m)
+    supers.set(key, s)
+  }
+
+  // the sea
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(rect.x1 - rect.x0, rect.z1 - rect.z0).rotateX(-Math.PI / 2).translate((rect.x0 + rect.x1) / 2, 0, (rect.z0 + rect.z1) / 2),
+    new THREE.MeshStandardMaterial({ color: 0x2c86a0, roughness: .12, metalness: .05, transparent: true, opacity: .8 }))
+  water.name = 'sea'
+  water.receiveShadow = true
+  scene.add(water)
+
+  let last = null
+  return {
+    group, water, chunks, supers, texture: t, material: mat, uDetail, uCam,
+    setQuality(lowArg) {
+      isLow = typeof lowArg === 'string' ? lowArg === 'low' : !!lowArg
+      uDetail.value = isLow ? 0 : 1
+      t.anisotropy = isLow ? 1 : 8
+      t.needsUpdate = true
+      last = null
+    },
+    // the ground in (x0, z0)-(x1, z1) has changed (yAt gives other heights there: Hammars' flood, road tool): its
+    // base chunks and super-chunks made again
+    refresh(x0, z0, x1, z1) {
+      const old = []
+      const a0 = Math.max(ci0, Math.floor(x0 / CHUNK)), a1 = Math.min(ci1, Math.floor(x1 / CHUNK))
+      const b0 = Math.max(cj0, Math.floor(z0 / CHUNK)), b1 = Math.min(cj1, Math.floor(z1 / CHUNK))
+      const touched = new Set()
+      for (let cj = b0; cj <= b1; cj++) for (let ci = a0; ci <= a1; ci++) {
+        const k = ci + ',' + cj, prefix = k + ':'
+        for (const [gk, g] of geoms) if (gk.startsWith(prefix)) { old.push(g); geoms.delete(gk) }
+        const s = supers.get(Math.floor(ci / SUPER) + ',' + Math.floor(cj / SUPER))
+        if (s) touched.add(s)
+        const c = chunks.get(k)
+        if (c) {
+          if (s?.split) c.mesh.geometry = geometryOf(ci, cj, c.q)
+          else chunks.delete(k)
+        }
+      }
+      for (const s of touched) {
+        if (s.split) s.dirty = true
+        else rebuildSuper(s)
+      }
+      for (const g of old) g.dispose()
+      if (queue.length) last = null
+    },
+    // call every frame with the camera's place: super-chunks stay coarse when all children want q = 8, and split
+    // into fine base chunks within a per-frame time budget when closer
+    update(cam) {
+      uCam.value.set(cam.x, cam.y, cam.z)
+      if (!last || Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z) > 12) {
+        last = { x: cam.x, y: cam.y, z: cam.z }
+        queue = []
+        for (const s of supers.values()) {
+          let needSplit = false
+          for (let cj = s.b0; cj <= s.b1 && !needSplit; cj++)
+            for (let ci = s.a0; ci <= s.a1; ci++)
+              if (chunkLod(ci, cj, cam, isLow) < 8) { needSplit = true; break }
+          s.wantSplit = needSplit
+          if (!needSplit) {
+            if (s.split) unsplitSuper(s)
+            continue
+          }
+          const sx0 = s.a0 * CHUNK, sz0 = s.b0 * CHUNK, sx1 = (s.a1 + 1) * CHUNK, sz1 = (s.b1 + 1) * CHUNK
+          const sBoxDist = Math.hypot(Math.max(sx0 - cam.x, 0, cam.x - sx1), Math.max(sz0 - cam.z, 0, cam.z - sz1))
+          const sd = Math.hypot((sx0 + sx1) * .5 - cam.x, (sz0 + sz1) * .5 - cam.z)
+          for (let cj = s.b0; cj <= s.b1; cj++) for (let ci = s.a0; ci <= s.a1; ci++) {
+            const q = chunkLod(ci, cj, cam, isLow), c = chunks.get(ci + ',' + cj)
+            if (!c || c.q !== q) {
+              const d = Math.hypot((ci + .5) * CHUNK - cam.x, (cj + .5) * CHUNK - cam.z)
+              queue.push({ ci, cj, q, s, prio: s.split ? d : sBoxDist, sd, d })
+            }
+          }
+          if (!s.split && childrenReady(s)) splitSuper(s)
+        }
+        queue.sort((a, b) => (a.prio - b.prio) || (a.sd - b.sd) || (a.d - b.d))
+        // (geometries far from use are let go)
+        if (geoms.size > 300) {
+          for (const s of supers.values()) {
+            if (s.split || s.wantSplit) continue
+            for (let cj = s.b0; cj <= s.b1; cj++)
+              for (let ci = s.a0; ci <= s.a1; ci++)
+                chunks.delete(ci + ',' + cj)
+          }
+          for (const [k, g] of geoms) {
+            const [cc, q] = k.split(':')
+            if (chunks.get(cc)?.q !== +q) { g.dispose(); geoms.delete(k) }
+          }
+        }
+      }
+      const t0 = performance.now()
+      for (let n = 0; n < 4 && queue.length; n++) {
+        if (n > 0 && performance.now() - t0 > 2.5) break
+        const { ci, cj, q, s } = queue.shift()
+        showChild(ci, cj, q, s)
+      }
+      return queue.length
+    },
+  }
+}

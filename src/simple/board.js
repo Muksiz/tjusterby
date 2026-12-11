@@ -1,0 +1,95 @@
+// A simplified board's files read and its land made ready, shared by the main map (index.js) and Lovisa (lovisa.js,
+// issue #148): what scripts/simplemap.js wrote into public/map/simple-<board>/, the ground picture coloured, what kind
+// of ground is where, the roads' surfaces and the railway's profile over them.
+import { SIMPLE } from './frame.js'
+import { makeGrid, unpackHeights, wetness, fieldAt } from './ground.js'
+import { paintColours, KIND_ALPHA, KINDS } from './paint.js'
+import { ALPHA } from '../map/style.js'
+import { railProfile, pointGrid } from './rail.js'
+
+async function inflate(buf) {
+  const ds = new DecompressionStream('deflate'), out = new Response(new Blob([buf]).stream().pipeThrough(ds))
+  return await out.arrayBuffer()
+}
+function loadImage(url) {
+  return new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => fail(new Error('could not load ' + url)); im.src = url })
+}
+
+// The board's files: { S, meta, N (the road network), hlist (the houses), places, ground0(x, z) (the height grid),
+// wlev (the lakes' and rivers' levels, Int16 hundredths), G (the ground picture's frame), idx (its kinds, paint.js
+// KINDS, a byte a pixel: change them before paintBoard), cv (the canvas it is painted on) }
+export async function loadBoard(id, onFile) {
+  const S = SIMPLE[id], base = import.meta.env.BASE_URL + 'map/simple-' + id + '/'
+  const meta = await (await fetch(base + 'meta.json')).json()
+  let done = 0
+  const track = p => onFile ? p.then(v => { onFile(++done, 6); return v }) : p
+  const [N, hlist, places, hbuf, wbuf, image] = await Promise.all([
+    track(fetch(base + meta.roads).then(r => r.json())),
+    track(fetch(base + meta.houses).then(r => r.json())),
+    track(fetch(base + meta.places).then(r => r.json())),
+    track(fetch(base + meta.height.file).then(r => r.arrayBuffer()).then(b => meta.height.deflated ? inflate(b) : b)),
+    track(fetch(base + meta.water.file).then(r => r.arrayBuffer()).then(b => meta.water.deflated ? inflate(b) : b)),
+    track(loadImage(base + meta.ground.file)),
+  ])
+  // (kept in hundredths of a unit: the grid is big)
+  const H = meta.height, ground0 = makeGrid(H, unpackHeights(new Int16Array(hbuf), H.w, H.d, false), .01).at
+  // the ground picture: its kinds in its red channel
+  const G = meta.ground, cv = document.createElement('canvas')
+  cv.width = G.w; cv.height = G.h
+  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(image, 0, 0)
+  const raw = cx.getImageData(0, 0, G.w, G.h), idx = new Uint8Array(G.w * G.h)
+  for (let k = 0; k < idx.length; k++) idx[k] = raw.data[k * 4]
+  return { S, meta, N, hlist, places, ground0, wlev: new Int16Array(wbuf), G, idx, cv, cx, raw }
+}
+
+// The ground picture coloured from its kinds (paint.js; depth(x, z): how deep the water is), and what is where:
+// kindAt(x, z) (style.js ALPHA: water, forest, open, hard), water(x, z), wet(x, z) (0 on land to 1 in water, smooth
+// across the shore), farm(x, z) (a field), waterY(x, z) (a lake's or river's level, else 0: the sea's)
+export function paintBoard(B, depth) {
+  const { G, idx, cx, raw, meta, wlev } = B
+  raw.data.set(paintColours(idx, G.w, G.h, G.x0, G.z0, depth))
+  cx.putImageData(raw, 0, 0)
+  const at = (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? j * G.w + i : -1 }
+  const kindAt = (x, z) => { const k = at(x, z); return k < 0 ? 0 : KIND_ALPHA[idx[k]] }
+  const water = (x, z) => kindAt(x, z) === ALPHA.water
+  const wet = fieldAt(wetness(k => KIND_ALPHA[idx[k]] === ALPHA.water, G.w, G.h), G.w, G.h, G.x0, G.z0, 1 / 255)
+  const farm = (x, z) => { const k = at(x, z); return k >= 0 && /^farm/.test(KINDS[idx[k]]) }
+  const waterY = (x, z) => {
+    const Wm = meta.water, i = Math.floor(x - Wm.x0), j = Math.floor(z - Wm.z0), v = i >= 0 && j >= 0 && i < Wm.w && j < Wm.h ? wlev[j * Wm.w + i] : -32768
+    return v === -32768 ? 0 : v / 100
+  }
+  return { kindAt, water, wet, farm, waterY }
+}
+
+// the houses as the import lists them
+export const houseList = hlist => hlist.map(([kind, x, z, w, d, h, a, wall, roof, rh]) => ({ kind, x, z, w, d, h, a, wall, roof, rh }))
+
+// L.roadY(x, z, id): street id's own surface at its point nearest (x, z) (its line carries one at every point: a street
+// is graded and bridged above the ground), else the ground's
+export function roadSurface(L) {
+  const byId = new Map(L.roads.map(r => [r.id, r.line]))
+  L.roadY = (x, z, id) => {
+    const P = id && byId.get(id)
+    if (!P || P[0]?.y == null) return L.height(x, z) + .12
+    let b = P[0], bd = Infinity
+    for (const p of P) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < bd) { bd = d; b = p } }
+    return bd < 36 ? b.y : L.height(x, z) + .12
+  }
+}
+
+// Östbanan's line (railLine, evenly spaced) over this board's ground (rail.js railProfile): up over the big roads (the
+// motorway, its ramps and the tertiary streets and up), level with the rest. Sets L.railY, L.railD; returns railProfile's
+// result (bankAt: the embankment's top)
+export function railOn(L, N, railLine, water) {
+  const big = r => r.kind === 'e18' || r.segs.some(id => ['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'secondary', 'tertiary'].includes(N.segs[id]?.cls))
+  const rp = L.roads.flatMap(r => { const b = big(r); return r.line.map(p => [p[0], p[1], p.y ?? L.height(p[0], p[1]), r.w / 2, b]) }), near = pointGrid(rp, 10)
+  // (a road's surface where the line crosses one: its own height, as the roads are drawn)
+  const roadAt = (x, z) => {
+    let out = null
+    near(x, z, 12, k => { const p = rp[k]; if (Math.hypot(p[0] - x, p[1] - z) < p[3] + 2.5 && (!out || p[4] > out.big || (p[4] === out.big && p[2] > out.y))) out = { y: p[2], big: p[4] } })
+    return out
+  }
+  const R = railProfile(railLine, { ground: L.height, roadAt, water })
+  L.railY = R.railY; L.railD = R.railD
+  return R
+}

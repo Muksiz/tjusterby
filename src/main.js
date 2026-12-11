@@ -1,5 +1,6 @@
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
-import { TIME_MODES, nextMode, SEASONS, nextSeason } from './world/daytime.js'
+import { mapFor } from './mapchoice.js'
+import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
@@ -22,13 +23,14 @@ import { ICONS } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
+import { createLoadState, previewCrop, snowifyPreview } from './loader.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 // developer mode: endless resources (devFill), saved apart from the real game, which it leaves alone. On with ?dev in the
 // URL (the Utvecklarläge switch in Inställningar adds or removes ?dev and reloads into the other save)
 const PREFS = 'tjusterby-3d-prefs'
-const NEW_MAP = new URLSearchParams(location.search).get('map') === 'ny'
+const MAP_Q = new URLSearchParams(location.search).get('map')
 const DEV = new URLSearchParams(location.search).has('dev')
 const SAVE = DEV ? 'tjusterby-idle-v2-dev' : 'tjusterby-idle-v2'
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
@@ -604,7 +606,7 @@ const shift = () => {
 }
 function tip(kind, h) {
   const own = k => `${S.own[k]} st · +${eur(unitRate(S, k) * incomeFactor(S))}/s var`
-  if (S.gemOn && kind !== 'bale' && kind !== 'golden' && kind !== 'kompass') return kind === 'dc' ? `<b>${aiName(S)}</b>${S.own.dc} datacenter · ${num(gemRate(S))} gem/s` : '<b>Gem</b>Det här var något annat förut'
+  if (S.gemOn && kind !== 'bale' && kind !== 'golden' && kind !== 'mås') return kind === 'dc' ? `<b>${aiName(S)}</b>${S.own.dc} datacenter · ${num(gemRate(S))} gem/s` : '<b>Gem</b>Det här var något annat förut'
   switch (kind) {
     case 'bale': return S.gemOn ? `<b>Gem</b>Klicka för +${gem(clickValue(S))}` : `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
@@ -612,6 +614,7 @@ function tip(kind, h) {
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
     case 'ville': return `<b>Ville</b>${S.villeT > VILLE_TRIP / 2 ? 'På väg till Gupittaa med en portfölj i baksätet' : 'På väg hem från Gupittaa'} · ${S.villes} ${S.villes === 1 ? 'resa' : 'resor'} hittills<i>Klicka för att följa</i>`
     case 'cruise': return `<b>Nattcruising i Kreppelby</b>Fenor, krom och dansband på Jackarbyvägen · ${S.cruises} ${S.cruises === 1 ? 'kväll' : 'kvällar'} hittills<i>Klicka för att följa</i>`
+    case 'mås': return '<b>Gråtrut</b>Håller koll på fiskebåtarna<i>Klicka för att följa</i>'
     case 'flyg': return '<b>Tjusterby Air</b>Till Tel Aviv, avgång var tredje minut<i>Klicka för att följa</i>'
     case 'dc': return h?.obj?.userData.brand === 'microslop' ? `<b>Microslop datacenter</b>Googol hyr ut platsen den inte behöver<br>${own('dc')}` : `<b>Googol datacenter</b>${own('dc')}`
     case 'depot': return '<b>Åkeri i Kullo</b>Här bor dina lastbilar'
@@ -645,7 +648,6 @@ function tip(kind, h) {
     case 'bonde': return '<b>Traktor</b>En Lovisabo på sin egen åker. Den är inte din<i>Klicka för att följa</i>'
     case 'lovisaGods': return '<b>Godståg</b>Gamla banan från Lahtis ner till Valkom hamn<i>Klicka för att följa</i>'
     case 'airport': return '<b>Helsingfors-Tjusterby flygplats</b>Du byggde den. Grattis.'
-    case 'kompass': return '<b>Kompass</b>Mässing, Borgå 1923<i>Dra och släpp för att kasta</i>'
     default: return null
   }
 }
@@ -657,7 +659,7 @@ let newsIn = 0, newsRead = null
 let followObj = null, followKind = null, cruiseMusic = 0, onAir = false
 // only a Jokerit dump truck has a bad radio
 const jokRadio = () => followKind === 'dumper' && !!followObj?.userData.jokerit
-const FOLLOW_NAME = { bil: 'bilen', traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', sopbil: 'sopbilen', cruise: 'amerikanaren', ville: 'Villes taxi' }
+const FOLLOW_NAME = { bil: 'bilen', traktor: 'traktorn', bonde: 'traktorn', lastbil: 'lastbilen', dumper: 'dumpern', buss: 'bussen', tag: 'tåget', flyg: 'planet', gods: 'godståget', lovisaGods: 'godståget', sopbil: 'sopbilen', cruise: 'amerikanaren', ville: 'Villes taxi', 'mås': 'måsen' }
 function followChip(kind, obj = null) {
   followObj = obj; followKind = kind
   $('#follow').hidden = !kind && cruiseMusic <= 0
@@ -707,13 +709,62 @@ $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
 
+const loadState = createLoadState()
+function renderLoad(snap) {
+  const loader = $('#loader')
+  if (!loader) return
+  loader.style.setProperty('--p', snap.progress.toFixed(4))
+  loader.classList.toggle('err', snap.error)
+  const txt = $('#loadtxt')
+  if (txt) txt.textContent = snap.message
+  else $('#loadmsg').textContent = snap.message
+  const pct = $('#loadpct')
+  if (pct) pct.textContent = `${snap.pct} %`
+  const bar = $('#loadbar')
+  if (bar) bar.setAttribute('aria-valuenow', String(snap.pct))
+}
+function showPreview(src, focus) {
+  const loader = $('#loader'), bg = $('#loadbg')
+  if (!loader || !bg || !src?.width || !src?.height) return
+  const r = loader.getBoundingClientRect()
+  const w = Math.max(1, Math.min(1280, Math.round(r.width || innerWidth)))
+  const h = Math.max(1, Math.min(900, Math.round(r.height || innerHeight)))
+  bg.width = w; bg.height = h
+  const ctx = bg.getContext('2d')
+  if (!ctx) return
+  const { sx, sy, sw, sh } = previewCrop(src.width, src.height, w, h, focus)
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h)
+  const winter = winterAt(prefs.season, 0)
+  if (winter) {
+    const img = ctx.getImageData(0, 0, w, h)
+    snowifyPreview(img.data)
+    ctx.putImageData(img, 0, 0)
+  }
+  loader.classList.toggle('winter', winter)
+  loader.classList.add('hasbg')
+}
+function hideLoader() {
+  const loader = $('#loader')
+  if (!loader || loader.hidden) return
+  if (reduce) { loader.hidden = true; return }
+  loader.classList.add('out')
+  let done = false
+  const finish = () => { if (done) return; done = true; loader.hidden = true }
+  loader.addEventListener('transitionend', e => { if (e.target === loader) finish() }, { once: true })
+  setTimeout(finish, 700)
+}
+const nextFrame = () => new Promise(r => requestAnimationFrame(r))
+
 async function boot() {
   const loader = $('#loader')
+  renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = S.roads || {}
   try {
-    // ?map=ny: the realistic-scale map being built in src/world2/ (issue #89), in place of the board
-    const { createWorld } = NEW_MAP ? await import('./world2/index.js') : await import('./world/index.js')
+    // the simplified real map at about 1:6 (src/simple/); ?map=gammal the old board, ?map=ny1 the realistic-scale map
+    // (mapchoice.js; each import named in full, so the build splits them into chunks of their own)
+    const which = mapFor(MAP_Q)
+    const { createWorld } = which === 'board' ? await import('./world/index.js') : which === 'world2' ? await import('./world2/index.js') : await import('./simple/index.js')
     world = await createWorld($('#mapbox'), {
       tripText,
       tip,
@@ -730,7 +781,6 @@ async function boot() {
         setTimeout(() => extraEdition(s => s.flags.includes('villekrasch')), 4000)
         afterChange()
       },
-      onCompassHit: (k, kind) => { if (k > .05) sfx(kind === 'splash' ? 'splash' : 'thunk', k) },
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
       // the train to Lovisa and back (click Borgå station, or Lovisa station to come home)
       onTravel: () => sfx('train'),
@@ -742,7 +792,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: m => { $('#loadmsg').textContent = m } })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)), onPreview: showPreview })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -756,14 +806,17 @@ async function boot() {
       location.reload()
       return
     }
-    loader.classList.add('err')
-    $('#loadmsg').textContent = '3D-kartan kunde inte startas (kräver WebGL). Spelet fungerar ändå i panelen.'
+    renderLoad(loadState.fail('3D-kartan kunde inte startas (kräver WebGL). Spelet fungerar ändå i panelen.'))
     return
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
+  renderLoad(loadState.finish())
   booted = true
-  loader.hidden = true
+  // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
+  await nextFrame()
+  await nextFrame()
+  hideLoader()
   try {
     if (sessionStorage.getItem('tjusterby-roads-reset')) {
       sessionStorage.removeItem('tjusterby-roads-reset')
@@ -992,14 +1045,28 @@ function setTool() {
   $('#vday').classList.toggle('night', prefs.time === 'night')
   $('#vday').classList.toggle('cycle', prefs.time === 'cycle')
   $('#vday').setAttribute('aria-label', { day: 'Byt till natt', night: 'Låt dag och natt växla', cycle: 'Byt till dag' }[prefs.time])
+  for (const b of document.querySelectorAll('.topt[data-time]')) b.setAttribute('aria-pressed', String(b.dataset.time === prefs.time))
   // the leaf/snowflake button: summer, winter or the seasons' cycle
   $('#vwinter').classList.toggle('winter', prefs.season === 'winter')
   $('#vwinter').classList.toggle('cycle', prefs.season === 'cycle')
   $('#vwinter').setAttribute('aria-label', { summer: 'Byt till vinter', winter: 'Låt årstiderna växla', cycle: 'Byt till sommar' }[prefs.season])
+  for (const b of document.querySelectorAll('.topt[data-season]')) b.setAttribute('aria-pressed', String(b.dataset.season === prefs.season))
 }
 $('#travel').addEventListener('click', () => world?.travel('main'))
 $('#vday').addEventListener('click', () => { prefs.time = nextMode(prefs.time); savePrefs(); world?.setTime(prefs.time); setTool() })
 $('#vwinter').addEventListener('click', () => { prefs.season = nextSeason(prefs.season); savePrefs(); world?.setSeason(prefs.season); setTool() })
+for (const b of document.querySelectorAll('.topt[data-time]')) {
+  b.addEventListener('click', e => {
+    prefs.time = b.dataset.time; savePrefs(); world?.setTime(prefs.time); setTool()
+    if (e.detail > 0) b.blur()
+  })
+}
+for (const b of document.querySelectorAll('.topt[data-season]')) {
+  b.addEventListener('click', e => {
+    prefs.season = b.dataset.season; savePrefs(); world?.setSeason(prefs.season); setTool()
+    if (e.detail > 0) b.blur()
+  })
+}
 setTool()
 
 // ---------- ledger: sticky compact bank & collapsible sections ----------
@@ -1061,7 +1128,8 @@ $('#rreset').addEventListener('click', () => {
   if (!roadEd || !S.roads?.[roadEd.board]?.length) return roadStatus('Vägarna är redan som på kartan.')
   if (!confirm('Riva allt du byggt och återställa kartans egna vägar? Kartan laddas om.')) return
   S.roads = { ...S.roads }; delete S.roads[roadEd.board]; save()
-  $('#loadmsg').textContent = 'Återställer vägarna…'
+  renderLoad(loadState.reset('Återställer vägarna…'))
+  $('#loader').classList.remove('out', 'err', 'hasbg')
   $('#loader').hidden = false
   location.reload()
 })
@@ -1171,10 +1239,15 @@ function setTheme(t) {
   world?.setTheme(prefs.theme)
 }
 setTheme(prefs.theme)
+function applyQualityAttr(q) {
+  if (q === 'low') document.documentElement.dataset.quality = 'low'
+  else delete document.documentElement.dataset.quality
+}
+applyQualityAttr(prefs.quality)
 const sheet = $('#settings')
 function qualityNote() {
   const changed = Boolean(world && prefs.quality !== quality)
-  $('#qnote').textContent = changed ? 'Upplösning och skuggor är redan ändrade. Terräng, snöfall och stjärnor byts när kartan laddas om.' : ''
+  $('#qnote').textContent = changed ? 'Upplösning, skuggor, träd, terräng, glas och effekter är redan ändrade. Ladda om kartan för att även byta kantutjämning.' : ''
   $('#reload').hidden = !changed
 }
 function showVol(input) { input.nextElementSibling.value = `${input.value} %` }
@@ -1194,7 +1267,7 @@ $('#vset').addEventListener('click', () => {
 sheet.addEventListener('change', e => {
   const { name, value } = e.target
   if (name === 'theme') setTheme(value)
-  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality); qualityNote() }
+  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; applyQualityAttr(prefs.quality); world?.setQuality(prefs.quality); qualityNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
   if (name === 'debug') { prefs.debug = value === 'on'; setDebug() }
   if (name === 'stress') { prefs.debugStress = +value; setDebug() }

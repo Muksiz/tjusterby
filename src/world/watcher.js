@@ -2,15 +2,17 @@
 // round the airport plot, facing the nearest road. The model is src/assets/people/watcher.js.
 import { rng } from './geo.js'
 import { watcher } from '../assets/people/watcher.js'
+import { HUMAN_H } from '../assets/people/person.js'
 import { sighting, watcherSpots } from './sighting.js'
 
-const SCALE = .6
+// seated on a stool (~78% of standing HUMAN_H), matching the rest of the game's people
+export const WATCHER_SCALE = HUMAN_H * .78 / 5.5
 
-// forest: buildAirForest's trees
-export function buildWatcher(L, scene, forest) {
-  const spots = watcherSpots(L, forest, rng(73))
+// forest: buildAirForest's trees; polys: the forest's outline (sighting.js watcherSpots)
+export function buildWatcher(L, scene, forest, polys) {
+  const spots = watcherSpots(L, forest, rng(73), 12, polys)
   const man = watcher()
-  man.scale.setScalar(SCALE); man.visible = false
+  man.scale.setScalar(WATCHER_SCALE); man.visible = false
   scene.add(man)
   const s = sighting({ spots: spots.length })
   return {

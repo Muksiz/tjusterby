@@ -83,10 +83,14 @@ export const MAT = {
   // the two lamps dimmed to parking lights (see beam.js PARK)
   lampPark: new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),
   ledLampPark: new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xeef4ff, emissiveIntensity: 0, roughness: .4 }),
+  // daytime running lights: lit day and night, dimmer than the headlights at night
+  drl: new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffe6b0, emissiveIntensity: 0, roughness: .4 }),
+  // fog lights: yellow glass, lit dimly at night only
+  fog: new THREE.MeshStandardMaterial({ color: 0xe8c840, emissive: 0xffd040, emissiveIntensity: 0, roughness: .4 }),
   red: new THREE.MeshStandardMaterial({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: .4 }),
 }
 // emissive materials that follow the night: [material, day intensity, night intensity]
-export const NIGHT_MATS = [[MAT.glass, 0, .55], [MAT.lamp, .05, 2.2], [MAT.ledLamp, .05, 2.2], [MAT.lampPark, .05, 2.2 * PARK.glass], [MAT.ledLampPark, .05, 2.2 * PARK.glass], [MAT.red, .4, 2.4]]
+export const NIGHT_MATS = [[MAT.glass, 0, .55], [MAT.lamp, .05, 2.2], [MAT.ledLamp, .05, 2.2], [MAT.lampPark, .05, 2.2 * PARK.glass], [MAT.ledLampPark, .05, 2.2 * PARK.glass], [MAT.red, .4, 2.4], [MAT.drl, .6, .8], [MAT.fog, 0, .7]]
 
 export function mesh(geo, mat = MAT.vc, { shadow = true, receive = true } = {}) {
   const m = new THREE.Mesh(geo, mat)

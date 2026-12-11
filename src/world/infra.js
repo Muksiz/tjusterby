@@ -4,7 +4,7 @@ import { AIR } from '../data.js'
 import { BOARD, rng, sampleCurve, clipToBoard, slicePolyline, meet, Path, dLine, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
 import { createRoadLayer, samplesOf, extrude, runsOf, clear, bridges, trimToBoard, bridgeMaterial } from './roadmesh.js'
-import { BAY, SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_A, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, busStAt, HAULS, HAUL_ROOM, haulEnd, TIPS, tipEnd, ROAD_UP } from './land.js'
+import { BAY, SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, BUS_ST, busStAt, HAULS, HAUL_ROOM, haulEnd, TIPS, tipEnd, ROAD_UP } from './land.js'
 
 function ballastTexture() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
@@ -16,61 +16,10 @@ function ballastTexture() {
   return t
 }
 
-export function buildRoads(L, scene) {
-  // the road network itself, drawn segment by segment and node by node (roadmesh.js)
-  const group = new THREE.Group()
-  const layer = createRoadLayer(L, group)
-  // each street's line as far as the board's edge: what the vehicle routes follow
-  const out = {}
-  // (a map street the player has cut: the whole of it, as it was, L.net.street; the vehicles are not drawn on the gaps)
-  const lines = () => { for (const k in out) delete out[k]; for (const r of L.roads) out[r.id] = clipToBoard(r.line, .2); for (const id of L.net.cut ?? []) out[id] = clipToBoard(L.net.street(id).line, .2) }
-  lines()
-  scene.add(group)
-
-  // where a road is cut off (Borgnäsvägen for the airport, the road into Hammars when it floods): traffic cones across
-  // the end of what is left (the stub's end where the cut-off part began), and a barrier
-  const cones = {}
-  for (const [id, gone] of [['r19', 'r20'], ['r21', 'r22']]) {
-    const S = L.net.street(id)?.line, G = L.net.street(gone)?.line
-    if (!S || !G) continue
-    // from the stub's end where the cut-off part began, inwards
-    const dEnd = p => Math.min(...[G[0], G.at(-1)].map(q => Math.hypot(p[0] - q[0], p[1] - q[1])))
-    const P = dEnd(S[0]) <= dEnd(S.at(-1)) ? S : [...S].reverse()
-    const grp = new THREE.Group()
-    const [a, b] = [P[0], P[2] ?? P[1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-d[1], d[0]]
-    const at = (along, across) => [a[0] + d[0] * along + n[0] * across, a[1] + d[1] * along + n[1] * across]
-    const coneGeo = merge([part(cone(.45, 1.1, 10), 0xff6a1a), part(cyl(.47, .47, .18, 10), 0xf4f4f2, { y: .45 }), part(box(1.1, .12, 1.1), 0x222222)])
-    const items = []
-    for (const k of [-2.6, -1.3, 0, 1.3, 2.6]) { const [x, z] = at(3 + Math.abs(k) * .4, k); items.push({ x, y: L.roadY(x, z, id) + .05, z }) }
-    grp.add(instanced(coneGeo, MAT.vc, items))
-    const [bx, bz] = at(1.2, 0), ry = -Math.atan2(n[1], n[0])
-    const barrier = mesh(merge([part(box(.2, 1.1, .2), 0x777777, { x: -2.6 }), part(box(.2, 1.1, .2), 0x777777, { x: 2.6 }),
-      ...[-2.25, -1.35, -.45, .45, 1.35, 2.25].map((x, i) => part(box(.9, .45, .12), i % 2 ? 0xffffff : 0xd63f2e, { x, y: .9 }))]))
-    barrier.position.set(bx, L.roadY(bx, bz, id), bz); barrier.rotation.y = ry
-    grp.add(barrier)
-    grp.visible = false
-    scene.add(grp)
-    cones[id] = grp
-  }
-
-  // road signs
-  const sign = (text, x, z, a, opts, w = 8, h = 4) => {
-    const g = new THREE.Group()
-    const s = signMesh(text, w, h, { w: 256, h: 128, double: true, ...opts })
-    s.position.y = 4.4
-    g.add(s, mesh(merge([part(box(.35, 4.4, .35), 0x777777, { x: -w / 2 + 1 }), part(box(.35, 4.4, .35), 0x777777, { x: w / 2 - 1 })])))
-    g.position.set(x, L.height(x, z), z); g.rotation.y = a
-    scene.add(g)
-  }
-  const shield = { bg: '#127a3e', fg: '#fff', font: '700 64px Rubik, sans-serif', border: '#fff' }
-  const place = { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' }
-  for (const s of L.signs) {
-    if (s.kind === 'e18') sign(s.text, s.x, s.z, s.a, shield, 6, 3.4)
-    else sign(s.text, s.x, s.z, s.a, place)
-  }
-
-  // vehicle routes
-  const routes = {}
+// The route builder (buildRoads, and the simplified map: src/simple/fleet.js): a vehicle route as a Path through pieces of
+// the map's streets (out: each street's line, by id), roundabouts, car parks and tracks off the road, with the lanes the
+// vehicles keep to and the indicators and slow stretches the trips need
+export function routeKit(L, out) {
   const track = (a, b) => {
     const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4))
     return Array.from({ length: n + 1 }, (_, i) => [lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)])
@@ -245,6 +194,189 @@ export function buildRoads(L, scene) {
     }
     return P
   }
+  // round a roundabout's ring (rb) from road a's end to road b's, anticlockwise seen from above (the angle falls), as the
+  // cars go: a piece for route. From a road's end back to the same one: all the way round, to turn back
+  const LANE = 1.3
+  const ringWay = rb => {
+    const [cx, cz] = rb.at, rl = (rb.ro + rb.ri) / 2, ang = p => Math.atan2(p[1] - cz, p[0] - cx), ry = rb.y ?? L.height(cx, cz)
+    return (a, b) => {
+      // (a and b, where the roads meet the ring, are on their middles: in and out in the lane on the right, LANE out
+      // from it, so the way in and the way out of an arm keep apart, and the roads' own lanes run straight on into them)
+      const side = (p, dx, dz) => { const l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * LANE, p[1] + dx / l * LANE] }
+      a = side(a, cx - a[0], cz - a[1]); b = side(b, b[0] - cx, b[1] - cz)
+      const aIn = ang(a), aOut = ang(b)
+      let span = (aIn - aOut) % (Math.PI * 2); if (span < 0) span += Math.PI * 2; if (span < .5) span += Math.PI * 2
+      const n = Math.ceil(span * 3), arc = Array.from({ length: n + 1 }, (_, i) => { const t = aIn - .3 - (span - .6) * i / n; return [cx + Math.cos(t) * rl, cz + Math.sin(t) * rl] })
+      return ['ring', { pts: sampleCurve([a, ...arc, b], 1).map(p => Object.assign(p, { y: ry })) }, null, 0]
+    }
+  }
+  const reversed = Q => {
+    const pts = []; for (let i = Q.n - 1; i >= 0; i--) pts.push([Q.x[i], Q.z[i]])
+    const P = new Path(pts, null), lane = Array.from(Q.lane).reverse()
+    for (let i = 0; i < Q.n; i++) P.y[i] = Q.y[Q.n - 1 - i]
+    P.lane = lane; P.laneAt = laneOf(P, lane); P.ids = [...Q.ids].reverse()
+    return P
+  }
+  return { track, laneOf, route, toRing, loopY, loopIn, loopOut, loopWays, slowIn, busWays, ringWay, reversed, ROAD_LANE }
+}
+
+// The dump trucks' dirt roads (buildRoads, and the simplified map: src/simple/fleet.js): a haul track to each building
+// site in HAULS (shown from when its project is bought: haulRoads), and a tip site at each of TIPS, its spur, turning
+// patch and pile (grey gravel while a väglag's order is driven: tips)
+export function dirtWorks(L, group, HAULS, TIPS) {
+  // their haul tracks off the road ('field' pieces): a dirt road laid on the ground from where it leaves the road to the
+  // site, with two ruts (shown from when its project is bought: haulRoads)
+  const dirtMat = new THREE.MeshStandardMaterial({ color: 0x8b7553, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  const rutMat = new THREE.MeshStandardMaterial({ color: 0x6c5a3f, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
+  // (the ground's highest round (x, z): the terrain's triangles lie over the heights between its vertices, so a thing laid
+  // on the ground at a point's own height dips under it nearby)
+  const gndMax = (x, z, d = .8) => Math.max(...[[0, 0], [d, 0], [-d, 0], [0, d], [0, -d], [d * .7, d * .7], [-d * .7, -d * .7], [d * .7, -d * .7], [-d * .7, d * .7]].map(([u, v]) => Math.max(L.height(x + u, z + v), L.groundY ? L.groundY(x + u, z + v) : -Infinity)))
+  const dirtRoad = (a, b) => {
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2), pts = Array.from({ length: n + 1 }, (_, i) => [lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)]).filter(p => L.roadD(p[0], p[1]) > -1), g = new THREE.Group()
+    if (pts.length < 2) return g
+    // (across it in a few strips, each vertex over the ground's highest near it)
+    const band = (v0, v1, lift, mat) => {
+      const pos = [], idx = [], cols = Math.max(1, Math.ceil((v1 - v0) / 1.3)), W = cols + 1
+      pts.forEach((p, i) => {
+        const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, r = [-(q[1] - o[1]) / l, (q[0] - o[0]) / l]
+        for (let c = 0; c <= cols; c++) {
+          const v = lerp(v0, v1, c / cols), x = p[0] + r[0] * v, z = p[1] + r[1] * v
+          pos.push(x, gndMax(x, z, .6) + lift, z)
+        }
+        if (i) for (let c = 0; c < cols; c++) { const k = W * i + c, j = k - W; idx.push(j, j + 1, k, k, j + 1, k + 1) }
+      })
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals()
+      const m = new THREE.Mesh(geo, mat); m.receiveShadow = true
+      return m
+    }
+    g.add(band(-2.6, 2.6, .07, dirtMat), band(-1.35, -.8, .09, rutMat), band(.8, 1.35, .09, rutMat))
+    // (and at its end the dig: a patch of bare earth where the trucks turn round and are loaded, the excavator beside)
+    {
+      const [ex, ez] = pts.at(-1), R = 11, N = 28, pos = [ex, L.height(ex, ez) + .06, ez], idx = []
+      for (let k = 0; k <= N; k++) {
+        const a = k / N * Math.PI * 2, rr = R * (1 + .12 * Math.sin(a * 3 + 1.3)), x = ex + Math.cos(a) * rr, z = ez + Math.sin(a) * rr
+        pos.push(x, Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity) + .06, z)
+        if (k) idx.push(0, k + 1, k)
+      }
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals()
+      const m = new THREE.Mesh(geo, dirtMat); m.receiveShadow = true; g.add(m)
+    }
+    g.visible = false; group.add(g)
+    return g
+  }
+  // (one dirt road for the projects that share a track: shown once any of them is bought)
+  const haulG = new Map(), hauls = Object.fromEntries(Object.entries(HAULS).map(([id, h]) => {
+    const key = JSON.stringify(h)
+    if (!haulG.has(key)) haulG.set(key, dirtRoad(h[0], haulEnd(h)))
+    return [id, haulG.get(key)]
+  }))
+  // the tip sites (TIPS): a dirt spur to a turning patch, and the pile beyond it, brown earth, or grey gravel while a
+  // väglag's order is being driven (tips)
+  const earthMat = new THREE.MeshStandardMaterial({ color: 0x7a6448, roughness: 1, flatShading: true })
+  const gravelMat = new THREE.MeshStandardMaterial({ color: 0x9a9894, roughness: 1, flatShading: true })
+  const piles = Object.values(TIPS).map(([a, b]) => {
+    const g = dirtRoad(a, tipEnd([a, b])), d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
+    g.visible = true
+    // the turning patch: a round of dirt where the spur ends (threePoint swings about 3 either side)
+    // (in rings, laid over the ground like the spur)
+    const e = tipEnd([a, b]), pc = [e[0] + u[0] * 2, e[1] + u[1] * 2], pg = new THREE.BufferGeometry()
+    {
+      const pos = [], idx = [], RINGS = 5, SEG = 28
+      pos.push(pc[0], gndMax(pc[0], pc[1], .6) + .06, pc[1])
+      for (let k = 1; k <= RINGS; k++) for (let j = 0; j < SEG; j++) {
+        const t = j / SEG * Math.PI * 2, x = pc[0] + Math.cos(t) * 6 * k / RINGS, z = pc[1] + Math.sin(t) * 6 * k / RINGS
+        pos.push(x, gndMax(x, z, .6) + .06, z)
+      }
+      for (let j = 0; j < SEG; j++) idx.push(0, 1 + (j + 1) % SEG, 1 + j)
+      for (let k = 1; k < RINGS; k++) for (let j = 0; j < SEG; j++) {
+        const a0 = 1 + (k - 1) * SEG + j, a1 = 1 + (k - 1) * SEG + (j + 1) % SEG, b0 = a0 + SEG, b1 = a1 + SEG
+        idx.push(a0, a1, b0, a1, b1, b0)
+      }
+      pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); pg.setIndex(idx); pg.computeVertexNormals()
+      // (facing up whichever way round the triangles came out)
+      if (pg.attributes.normal.getY(0) < 0) { const ix = pg.index.array; for (let t = 0; t < ix.length; t += 3) [ix[t + 1], ix[t + 2]] = [ix[t + 2], ix[t + 1]]; pg.computeVertexNormals() }
+    }
+    const patch = new THREE.Mesh(pg, dirtMat); patch.receiveShadow = true; g.add(patch)
+    // the pile: a lumpy flattened mound and two smaller beside it
+    const pile = new THREE.Group()
+    for (const [ox, oz, r, h] of [[0, 0, 3, 1.7], [1.8, -1.6, 1.8, 1], [-1.9, 1.2, 1.6, .8]]) {
+      const geo = new THREE.SphereGeometry(r, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2), pos = geo.attributes.position
+      for (let i = 0; i < pos.count; i++) {
+        const k = 1 + .12 * Math.sin(pos.getX(i) * 2.1 + pos.getZ(i) * 1.7)
+        pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * h / r * k, pos.getZ(i) * k)
+      }
+      geo.computeVertexNormals()
+      const m = new THREE.Mesh(geo, earthMat); m.position.set(ox, 0, oz); m.castShadow = m.receiveShadow = true; pile.add(m)
+    }
+    pile.position.set(b[0], Math.min(...[[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].map(([x, z]) => L.height(b[0] + x, b[1] + z))) - .15, b[1]); pile.rotation.y = Math.atan2(u[0], u[1])
+    g.add(pile)
+    return pile
+  })
+  return {
+    dirtRoad, piles,
+    tips(grey) { for (const p of piles) p.traverse(m => { if (m.isMesh) m.material = grey ? gravelMat : earthMat }) },
+    haulRoads(done) { for (const g of haulG.values()) g.visible = false; for (const [id, g] of Object.entries(hauls)) if (done.includes(id)) g.visible = true },
+  }
+}
+
+export function buildRoads(L, scene) {
+  // the road network itself, drawn segment by segment and node by node (roadmesh.js)
+  const group = new THREE.Group()
+  const layer = createRoadLayer(L, group)
+  // each street's line as far as the board's edge: what the vehicle routes follow
+  const out = {}
+  // (a map street the player has cut: the whole of it, as it was, L.net.street; the vehicles are not drawn on the gaps)
+  const lines = () => { for (const k in out) delete out[k]; for (const r of L.roads) out[r.id] = clipToBoard(r.line, .2); for (const id of L.net.cut ?? []) out[id] = clipToBoard(L.net.street(id).line, .2) }
+  lines()
+  scene.add(group)
+
+  // where a road is cut off (Borgnäsvägen for the airport, the road into Hammars when it floods): traffic cones across
+  // the end of what is left (the stub's end where the cut-off part began), and a barrier
+  const cones = {}
+  for (const [id, gone] of [['r19', 'r20'], ['r21', 'r22']]) {
+    const S = L.net.street(id)?.line, G = L.net.street(gone)?.line
+    if (!S || !G) continue
+    // from the stub's end where the cut-off part began, inwards
+    const dEnd = p => Math.min(...[G[0], G.at(-1)].map(q => Math.hypot(p[0] - q[0], p[1] - q[1])))
+    const P = dEnd(S[0]) <= dEnd(S.at(-1)) ? S : [...S].reverse()
+    const grp = new THREE.Group()
+    const [a, b] = [P[0], P[2] ?? P[1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-d[1], d[0]]
+    const at = (along, across) => [a[0] + d[0] * along + n[0] * across, a[1] + d[1] * along + n[1] * across]
+    const coneGeo = merge([part(cone(.45, 1.1, 10), 0xff6a1a), part(cyl(.47, .47, .18, 10), 0xf4f4f2, { y: .45 }), part(box(1.1, .12, 1.1), 0x222222)])
+    const items = []
+    for (const k of [-2.6, -1.3, 0, 1.3, 2.6]) { const [x, z] = at(3 + Math.abs(k) * .4, k); items.push({ x, y: L.roadY(x, z, id) + .05, z }) }
+    grp.add(instanced(coneGeo, MAT.vc, items))
+    const [bx, bz] = at(1.2, 0), ry = -Math.atan2(n[1], n[0])
+    const barrier = mesh(merge([part(box(.2, 1.1, .2), 0x777777, { x: -2.6 }), part(box(.2, 1.1, .2), 0x777777, { x: 2.6 }),
+      ...[-2.25, -1.35, -.45, .45, 1.35, 2.25].map((x, i) => part(box(.9, .45, .12), i % 2 ? 0xffffff : 0xd63f2e, { x, y: .9 }))]))
+    barrier.position.set(bx, L.roadY(bx, bz, id), bz); barrier.rotation.y = ry
+    grp.add(barrier)
+    grp.visible = false
+    scene.add(grp)
+    cones[id] = grp
+  }
+
+  // road signs
+  const sign = (text, x, z, a, opts, w = 8, h = 4) => {
+    const g = new THREE.Group()
+    const s = signMesh(text, w, h, { w: 256, h: 128, double: true, ...opts })
+    s.position.y = 4.4
+    g.add(s, mesh(merge([part(box(.35, 4.4, .35), 0x777777, { x: -w / 2 + 1 }), part(box(.35, 4.4, .35), 0x777777, { x: w / 2 - 1 })])))
+    g.position.set(x, L.height(x, z), z); g.rotation.y = a
+    scene.add(g)
+  }
+  const shield = { bg: '#127a3e', fg: '#fff', font: '700 64px Rubik, sans-serif', border: '#fff' }
+  const place = { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' }
+  for (const s of L.signs) {
+    if (s.kind === 'e18') sign(s.text, s.x, s.z, s.a, shield, 6, 3.4)
+    else sign(s.text, s.x, s.z, s.a, place)
+  }
+
+  // vehicle routes
+  const routes = {}
+  const { track, laneOf, route, toRing, loopY, loopIn, loopOut, loopWays, slowIn, busWays, ringWay, reversed, ROAD_LANE } = routeKit(L, out)
   const LP = L.loops
   // Lovisa's rubbish trucks (vehicles.sopbil): onto the board from Borgå at the west end of Stora Strandvägen (r0), down
   // Valkomvägen (r2) and round the loop at Valkom to tip beside the heaps (`unload`), and back off the board the same way
@@ -271,22 +403,6 @@ export function buildRoads(L, scene) {
   const bays = Array.from({ length: D.bays }, (_, i) => D.z0 - i * D.w)
   const fromBay = bz => ['lot', lot([[bx, bz], [D.front, bz], [D.front, D.south], [D.out, D.south], [D.out, D.slab[3] + 2]]), null, 0]
   const toBay = bz => ['lot', lot([[D.rear, D.slab[3] + 2], [D.rear, bz], [bx, bz]]), null, 0]
-  // round a roundabout's ring (rb) from road a's end to road b's, anticlockwise seen from above (the angle falls), as the
-  // cars go: a piece for route. From a road's end back to the same one: all the way round, to turn back
-  const LANE = 1.3
-  const ringWay = rb => {
-    const [cx, cz] = rb.at, rl = (rb.ro + rb.ri) / 2, ang = p => Math.atan2(p[1] - cz, p[0] - cx), ry = rb.y ?? L.height(cx, cz)
-    return (a, b) => {
-      // (a and b, where the roads meet the ring, are on their middles: in and out in the lane on the right, LANE out
-      // from it, so the way in and the way out of an arm keep apart, and the roads' own lanes run straight on into them)
-      const side = (p, dx, dz) => { const l = Math.hypot(dx, dz) || 1; return [p[0] - dz / l * LANE, p[1] + dx / l * LANE] }
-      a = side(a, cx - a[0], cz - a[1]); b = side(b, b[0] - cx, b[1] - cz)
-      const aIn = ang(a), aOut = ang(b)
-      let span = (aIn - aOut) % (Math.PI * 2); if (span < 0) span += Math.PI * 2; if (span < .5) span += Math.PI * 2
-      const n = Math.ceil(span * 3), arc = Array.from({ length: n + 1 }, (_, i) => { const t = aIn - .3 - (span - .6) * i / n; return [cx + Math.cos(t) * rl, cz + Math.sin(t) * rl] })
-      return ['ring', { pts: sampleCurve([a, ...arc, b], 1).map(p => Object.assign(p, { y: ry })) }, null, 0]
-    }
-  }
   // Kungsporten's roundabout (the one with Kungsvägen, r1, among its arms). kp.at(id): where road id meets the ring,
   // kp.far(id): its far end; kp.ringB(a, b): round the ring from one road's end to another's; kp.to(id) and kp.from(id):
   // from Kungsvägen round the ring onto road id, and back
@@ -452,7 +568,7 @@ export function buildRoads(L, scene) {
   }
   const gate = (() => { const g = schaktAt(Y.gate, 34); return out.r0.reduce((b, p) => Math.hypot(p[0] - g[0], p[1] - g[1]) < Math.hypot(b[0] - g[0], b[1] - g[1]) ? p : b) })()
   // (in the middle at the loading spot, out to its lane by the dock's turn-off, so one waiting there leaves room to pass)
-  const yardZ = p => { const [ox, oz] = SITES.schakt, c = Math.cos(SCHAKT_A), s = Math.sin(SCHAKT_A); return (p[0] - ox) * s + (p[1] - oz) * c }
+  const yardZ = p => { const [ox, oz] = SITES.schakt, c = Math.cos(SITES.schaktA), s = Math.sin(SITES.schaktA); return (p[0] - ox) * s + (p[1] - oz) * c }
   const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, p => 1.6 * smooth(Y.home[1], Y.home[1] + 6, yardZ(p))]
   const fromYard = to => [yardOut, ['r0', gate, to, 1.3]]
   // (each off the road along a dirt spur to its tip, TIPS in land.js), each truck to one tip only (vehicles.js roam),
@@ -466,13 +582,6 @@ export function buildRoads(L, scene) {
   // turned to run from home to the tip like the way out (vehicles.js drives it backwards)
   const tipWay = k => ['field', TIPS[k][0], tipEnd(TIPS[k]), 0], tipBack = k => ['field', tipEnd(TIPS[k]), TIPS[k][0], 0]
   const yardIn = ['field', { pts: yardPts([[Y.gate, 28], Y.home]) }, null, yardOut[3]]
-  const reversed = Q => {
-    const pts = []; for (let i = Q.n - 1; i >= 0; i--) pts.push([Q.x[i], Q.z[i]])
-    const P = new Path(pts, null), lane = Array.from(Q.lane).reverse()
-    for (let i = 0; i < Q.n; i++) P.y[i] = Q.y[Q.n - 1 - i]
-    P.lane = lane; P.laneAt = laneOf(P, lane); P.ids = [...Q.ids].reverse()
-    return P
-  }
   const r1r10 = meet(out.r1, out.r10)
   routes.dumpers = {
     skoldvik: route([...fromYard(r0r2), ['r2', r0r2, TIPS.skoldvik[0], 1.3], tipWay('skoldvik')]),
@@ -520,96 +629,7 @@ export function buildRoads(L, scene) {
     p_air1: airAt('p_air1'), p_air2: airAt('p_air2'), p_air3: airAt('p_air3'), p_air4: airAt('p_air4'),
     p_kylning: jobWay('p_kylning', [...toR1, ['r1', r1Jn, HAULS.p_kylning[0], 1.3], haulWay('p_kylning')]),
   }
-  // their haul tracks off the road ('field' pieces): a dirt road laid on the ground from where it leaves the road to the
-  // site, with two ruts (shown from when its project is bought: haulRoads)
-  const dirtMat = new THREE.MeshStandardMaterial({ color: 0x8b7553, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-  const rutMat = new THREE.MeshStandardMaterial({ color: 0x6c5a3f, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
-  // (the ground's highest round (x, z): the terrain's triangles lie over the heights between its vertices, so a thing laid
-  // on the ground at a point's own height dips under it nearby)
-  const gndMax = (x, z, d = .8) => Math.max(...[[0, 0], [d, 0], [-d, 0], [0, d], [0, -d], [d * .7, d * .7], [-d * .7, -d * .7], [d * .7, -d * .7], [-d * .7, d * .7]].map(([u, v]) => Math.max(L.height(x + u, z + v), L.groundY ? L.groundY(x + u, z + v) : -Infinity)))
-  const dirtRoad = (a, b) => {
-    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2), pts = Array.from({ length: n + 1 }, (_, i) => [lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)]).filter(p => L.roadD(p[0], p[1]) > -1), g = new THREE.Group()
-    if (pts.length < 2) return g
-    // (across it in a few strips, each vertex over the ground's highest near it)
-    const band = (v0, v1, lift, mat) => {
-      const pos = [], idx = [], cols = Math.max(1, Math.ceil((v1 - v0) / 1.3)), W = cols + 1
-      pts.forEach((p, i) => {
-        const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, r = [-(q[1] - o[1]) / l, (q[0] - o[0]) / l]
-        for (let c = 0; c <= cols; c++) {
-          const v = lerp(v0, v1, c / cols), x = p[0] + r[0] * v, z = p[1] + r[1] * v
-          pos.push(x, gndMax(x, z, .6) + lift, z)
-        }
-        if (i) for (let c = 0; c < cols; c++) { const k = W * i + c, j = k - W; idx.push(j, j + 1, k, k, j + 1, k + 1) }
-      })
-      const geo = new THREE.BufferGeometry()
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals()
-      const m = new THREE.Mesh(geo, mat); m.receiveShadow = true
-      return m
-    }
-    g.add(band(-2.6, 2.6, .07, dirtMat), band(-1.35, -.8, .09, rutMat), band(.8, 1.35, .09, rutMat))
-    // (and at its end the dig: a patch of bare earth where the trucks turn round and are loaded, the excavator beside)
-    {
-      const [ex, ez] = pts.at(-1), R = 11, N = 28, pos = [ex, L.height(ex, ez) + .06, ez], idx = []
-      for (let k = 0; k <= N; k++) {
-        const a = k / N * Math.PI * 2, rr = R * (1 + .12 * Math.sin(a * 3 + 1.3)), x = ex + Math.cos(a) * rr, z = ez + Math.sin(a) * rr
-        pos.push(x, Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity) + .06, z)
-        if (k) idx.push(0, k + 1, k)
-      }
-      const geo = new THREE.BufferGeometry()
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals()
-      const m = new THREE.Mesh(geo, dirtMat); m.receiveShadow = true; g.add(m)
-    }
-    g.visible = false; group.add(g)
-    return g
-  }
-  // (one dirt road for the projects that share a track: shown once any of them is bought)
-  const haulG = new Map(), hauls = Object.fromEntries(Object.entries(HAULS).map(([id, h]) => {
-    const key = JSON.stringify(h)
-    if (!haulG.has(key)) haulG.set(key, dirtRoad(h[0], haulEnd(h)))
-    return [id, haulG.get(key)]
-  }))
-  // the tip sites (TIPS): a dirt spur to a turning patch, and the pile beyond it, brown earth, or grey gravel while a
-  // väglag's order is being driven (tips)
-  const earthMat = new THREE.MeshStandardMaterial({ color: 0x7a6448, roughness: 1, flatShading: true })
-  const gravelMat = new THREE.MeshStandardMaterial({ color: 0x9a9894, roughness: 1, flatShading: true })
-  const piles = Object.values(TIPS).map(([a, b]) => {
-    const g = dirtRoad(a, tipEnd([a, b])), d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
-    g.visible = true
-    // the turning patch: a round of dirt where the spur ends (threePoint swings about 3 either side)
-    // (in rings, laid over the ground like the spur)
-    const e = tipEnd([a, b]), pc = [e[0] + u[0] * 2, e[1] + u[1] * 2], pg = new THREE.BufferGeometry()
-    {
-      const pos = [], idx = [], RINGS = 5, SEG = 28
-      pos.push(pc[0], gndMax(pc[0], pc[1], .6) + .06, pc[1])
-      for (let k = 1; k <= RINGS; k++) for (let j = 0; j < SEG; j++) {
-        const t = j / SEG * Math.PI * 2, x = pc[0] + Math.cos(t) * 6 * k / RINGS, z = pc[1] + Math.sin(t) * 6 * k / RINGS
-        pos.push(x, gndMax(x, z, .6) + .06, z)
-      }
-      for (let j = 0; j < SEG; j++) idx.push(0, 1 + (j + 1) % SEG, 1 + j)
-      for (let k = 1; k < RINGS; k++) for (let j = 0; j < SEG; j++) {
-        const a0 = 1 + (k - 1) * SEG + j, a1 = 1 + (k - 1) * SEG + (j + 1) % SEG, b0 = a0 + SEG, b1 = a1 + SEG
-        idx.push(a0, a1, b0, a1, b1, b0)
-      }
-      pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); pg.setIndex(idx); pg.computeVertexNormals()
-      // (facing up whichever way round the triangles came out)
-      if (pg.attributes.normal.getY(0) < 0) { const ix = pg.index.array; for (let t = 0; t < ix.length; t += 3) [ix[t + 1], ix[t + 2]] = [ix[t + 2], ix[t + 1]]; pg.computeVertexNormals() }
-    }
-    const patch = new THREE.Mesh(pg, dirtMat); patch.receiveShadow = true; g.add(patch)
-    // the pile: a lumpy flattened mound and two smaller beside it
-    const pile = new THREE.Group()
-    for (const [ox, oz, r, h] of [[0, 0, 3, 1.7], [1.8, -1.6, 1.8, 1], [-1.9, 1.2, 1.6, .8]]) {
-      const geo = new THREE.SphereGeometry(r, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2), pos = geo.attributes.position
-      for (let i = 0; i < pos.count; i++) {
-        const k = 1 + .12 * Math.sin(pos.getX(i) * 2.1 + pos.getZ(i) * 1.7)
-        pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * h / r * k, pos.getZ(i) * k)
-      }
-      geo.computeVertexNormals()
-      const m = new THREE.Mesh(geo, earthMat); m.position.set(ox, 0, oz); m.castShadow = m.receiveShadow = true; pile.add(m)
-    }
-    pile.position.set(b[0], Math.min(...[[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].map(([x, z]) => L.height(b[0] + x, b[1] + z))) - .15, b[1]); pile.rotation.y = Math.atan2(u[0], u[1])
-    g.add(pile)
-    return pile
-  })
+  const dirt = dirtWorks(L, group, HAULS, TIPS)
   // the coffee break at Biltema: along Kungsvägen (r1) to the Kungsporten roundabout, round it (as the cars go) and out
   // on the way in to Kungsporten's car park (r14), off that down Biltema's road (r13) into the lane in front of the bays,
   // then nose in to one, facing the store (one path per bay, vehicles.dumpers; the bays are drawn in sites.js)
@@ -693,8 +713,8 @@ export function buildRoads(L, scene) {
       if (cones[stub]) cones[stub].visible = !!on
     },
     // the haul tracks to the building sites of the projects bought (done: their ids)
-    tips(grey) { for (const p of piles) p.traverse(m => { if (m.isMesh) m.material = grey ? gravelMat : earthMat }) },
-    haulRoads(done) { for (const g of haulG.values()) g.visible = false; for (const [id, g] of Object.entries(hauls)) if (done.includes(id)) g.visible = true },
+    tips: grey => dirt.tips(grey),
+    haulRoads: done => dirt.haulRoads(done),
     meshesOf(id) { return layer.meshesOf(id) },
     showRoad(id, on) {
       layer.setVisible(id, on)
@@ -718,9 +738,10 @@ export function buildRail(L, scene) {
     const m = new THREE.Mesh(extrude(S, [[t + o - .13, .2], [t + o - .13, .5], [t + o + .13, .5], [t + o + .13, .2]]), steel)
     parts.push(m)
   }
-  // a grassy shoulder down to the ground where the track runs a little above it (up to where it climbs onto a viaduct)
-  const ground = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o)
-  const shoulder = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-8.5, 0], [8.5, 0], [5.6, -.6]], 8,
+  // a grassy shoulder down to the ground where the track runs a little above it (up to where it climbs onto a viaduct),
+  // BW out from the middle (wider on an embankment: the simplified map's, L.map.railBankW)
+  const ground = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o), BW = L.map.railBankW ?? 8.5
+  const shoulder = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-BW, 0], [BW, 0], [5.6, -.6]], 8,
     (p, o) => Math.abs(o) < 6 ? 0 : p.y - L.height(p.x, p.z) > 1.7 ? -.6 : Math.min(-.6, ground(p, o) - .25 - p.y)), clear(new THREE.MeshStandardMaterial({ color: 0x93ad62, roughness: 1 })))
   shoulder.receiveShadow = true
   // none beside a viaduct's deck, nor down in a cutting or the tunnel: there it is folded away to nothing

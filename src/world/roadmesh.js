@@ -236,19 +236,40 @@ function mats() {
 export const bridgeMaterial = () => mats().bridge
 
 // ---------- bridges ----------
+// cached bounding box [x0, x1, z0, z1] per road line, so nearRoads/nearRamp skip distant streets in O(1)
+const LINE_BOX = new WeakMap()
+function lineBox(line) {
+  let b = LINE_BOX.get(line)
+  if (b) return b
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+  for (const p of line) {
+    if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]
+    if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1]
+  }
+  b = [x0, x1, z0, z1]
+  LINE_BOX.set(line, b)
+  return b
+}
 // the streets other than street `own` (L.roads) near (x, z): [street, distance off its middle, its height there]
 function nearRoads(L, x, z, own, reach) {
   const out = []
   for (const r of L.roads) {
     if (r.id === own) continue
+    const pad = reach + r.w / 2, [x0, x1, z0, z1] = lineBox(r.line)
+    if (x < x0 - pad || x > x1 + pad || z < z0 - pad || z > z1 + pad) continue
     let bd = Infinity, bp = null
-    for (const p of r.line) { if (Math.abs(p[0] - x) > reach + r.w / 2) continue; const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; bp = p } }
-    if (bp && bd < reach + r.w / 2) out.push([r, bd, bp.y])
+    for (const p of r.line) { if (Math.abs(p[0] - x) > pad || Math.abs(p[1] - z) > pad) continue; const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; bp = p } }
+    if (bp && bd < pad) out.push([r, bd, bp.y])
   }
   return out
 }
 // does (x, z) lie beside one of the motorway's ramps?
-const nearRamp = (L, x, z) => L.roads.some(r => r.kind === 'ramp' && r.line.some(p => Math.abs(p[0] - x) < 9 && Math.hypot(p[0] - x, p[1] - z) < 9))
+const nearRamp = (L, x, z) => L.roads.some(r => {
+  if (r.kind !== 'ramp') return false
+  const [x0, x1, z0, z1] = lineBox(r.line)
+  if (x < x0 - 9 || x > x1 + 9 || z < z0 - 9 || z > z1 + 9) return false
+  return r.line.some(p => Math.abs(p[0] - x) < 9 && Math.abs(p[1] - z) < 9 && Math.hypot(p[0] - x, p[1] - z) < 9)
+})
 // would a pier at sample p (as wide as the road) stand on the railway, or on another road that runs underneath?
 function pierInTheWay(L, p, half, own) {
   return [-1, 0, 1].some(k => {
@@ -409,27 +430,32 @@ export function createRoadLayer(L, parent) {
     const rows = S.map(p => p.row), len = S[S.length - 1].s, own = streetOf(sid)
     // the surface
     if (seg.type === 'grus') {
-      // finely sampled, so the humps and potholes show; a crown in the middle and two sunken wheel tracks
+      // sampled for humps and potholes; a crown in the middle and two sunken wheel tracks
       const F = []
       for (let i = 0; i < S.length; i++) {
-        if (i) { const q = S[i - 1], p = S[i], n = Math.ceil(Math.hypot(p.x - q.x, p.z - q.z) / .5); for (let k = 1; k < n; k++) { const t = k / n; F.push({ x: lerp(q.x, p.x, t), z: lerp(q.z, p.z, t), y: lerp(q.y, p.y, t), rx: lerp(q.rx, p.rx, t), rz: lerp(q.rz, p.rz, t), s: lerp(q.s, p.s, t) }) } }
+        if (i) { const q = S[i - 1], p = S[i], n = Math.ceil(Math.hypot(p.x - q.x, p.z - q.z) / 1.5); for (let k = 1; k < n; k++) { const t = k / n; F.push({ x: lerp(q.x, p.x, t), z: lerp(q.z, p.z, t), y: lerp(q.y, p.y, t), rx: lerp(q.rx, p.rx, t), rz: lerp(q.rz, p.rz, t), s: lerp(q.s, p.s, t) }) } }
         F.push(S[i])
       }
-      const prof = [[-h - .4, -.14], [-h, .02], [-1.75, -.06], [-.75, -.06], [-.3, .05], [0, .07], [.3, .05], [.75, -.06], [1.75, -.06], [h, .02], [h + .4, -.14]].map(([o, dy]) => [clamp(o, -h - .4, h + .4), dy])
+      const prof = [[-h - .4, -.14], [-h, .02], [-1.35, -.06], [0, .06], [1.35, -.06], [h, .02], [h + .4, -.14]].map(([o, dy]) => [clamp(o, -h - .4, h + .4), dy])
       const dyOf = new Map(prof.map(([o, dy]) => [o, dy]))
-      const gnd = (x, z) => Math.max(...[[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]].map(([u, v]) => Math.max(L.height(x + u, z + v), L.groundY ? L.groundY(x + u, z + v) : -Infinity)))
+      const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
       const bumpy = new THREE.Mesh(extrude(F, prof, 24, (p, o) => {
         const dy = dyOf.get(o), y = p.y + dy + haxBump(p.s, o) + .06, x = p.x + p.rx * o, z = p.z + p.rz * o
         return Math.max(y, gnd(x, z) + (Math.abs(o) > h ? .04 : .16)) - p.y - dy
       }), M.gravel)
-      bumpy.receiveShadow = bumpy.castShadow = true
+      bumpy.receiveShadow = true; bumpy.castShadow = false
       g.add(bumpy)
       const rs = rng(45 + sid.length * 7 + sid.charCodeAt(sid.length - 1)), stones = []
-      for (const p of F) if (rs() < .22) {
+      for (const p of F) if (rs() < .25) {
         const o = rs.pick([-h - .2, -h + .3, 0, h - .3, h + .2]) + rs.range(-.3, .3), sz = rs.range(.18, .42)
         stones.push({ x: p.x + p.rx * o, y: p.y + haxBump(p.s, o) + .05, z: p.z + p.rz * o, sx: sz, sy: sz * .6, sz: sz * rs.range(.8, 1.3), ry: rs() * 3, color: rs.pick([0x8f8a82, 0x77726b, 0xa7a196, 0x6b655d]) })
       }
-      if (stones.length) g.add(instanced(new THREE.DodecahedronGeometry(.6, 0), M.stone, stones))
+      if (stones.length) {
+        const pebbles = instanced(new THREE.OctahedronGeometry(.55, 0), M.stone, stones, { shadow: false })
+        pebbles.name = 'pebbles'
+        pebbles.userData.detail = 'pebbles'
+        g.add(pebbles)
+      }
     } else {
       const m = new THREE.Mesh(ribbon(S, rows, T.kind === 'e18' ? 40 : 24), seg.type === 'sten' ? M.cobble : M.surface[seg.type] ?? M.surface.vag)
       m.receiveShadow = true
@@ -554,7 +580,11 @@ export function createRoadLayer(L, parent) {
         }
         for (const [k, j] of runsOf(0, S.length, k => !open[k])) if (j - k > 1) g.add(new THREE.Mesh(extrude(S.slice(k, j), [[sg * (h + .45), .7], [sg * (h + .45), 1.05]], 10), M.rail))
       }
-      if (posts.length) g.add(instanced(box(1, 1, 1), M.post, posts, { shadow: false }))
+      if (posts.length) {
+        const pm = instanced(box(1, 1, 1), M.post, posts, { shadow: false })
+        pm.userData.detail = 'posts'
+        g.add(pm)
+      }
     }
     trimToBoard(g)
     return g

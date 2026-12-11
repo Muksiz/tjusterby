@@ -1,0 +1,69 @@
+# Vehicle models from Tinkercad
+
+A vehicle can be drawn in Tinkercad and imported into the game's own code, a `part(…)` per Tinkercad shape, so the asset
+editor (`bun run dev`, then `/editor.html`) can move, size and recolour every part afterwards, its lights included.
+
+## Import
+
+1. In Tinkercad: Export, **OBJ**. Unzip it (`tinker.obj`, `obj.mtl`). (Tinkercad's glTF export loses the colours.)
+2. Keep the export in `scripts/models/<name>/` (so it can be imported again).
+3. `bun scripts/model-import.js scripts/models/<name>/tinker.obj scripts/models/<name>/obj.mtl --name <name> --length <game units> [--tint RRGGBB]`
+
+It writes `src/assets/vehicles/<name>.js` (the parts, by what they are: `paint`, `paint2`, `rest`, `front`, `rear`,
+`blink`) and `<name>.shapes.js` (each shape's triangles). Then the vehicle's own file uses them: `cruiser.js` does for
+the yank. **Importing again overwrites both files, and with them any edits made in the asset editor.**
+
+## Colour rules
+
+| Colour  | Hex       | Becomes                                                                        |
+|---------|-----------|--------------------------------------------------------------------------------|
+| White   | `#FFFFFF` | Headlights (`front`): lit at night, with the beam on the road and the glare     |
+| Near-white | `#FAFAFA` | Daytime running lights (`drl`): lit by day and night, dimmer than the headlights |
+| Yellow  | `#FFDD00` | Fog lights (`fog`): lit dimly, at night only |
+| Near-white | `#FEFEFE` (exactly) | Reverse lights: white glass that never lights (body) |
+| Near-white | `#FBFBFB` (exactly) | A sign board (`sign`): the bus's route number display, not drawn itself, only its number |
+| Red     | `#FF0000` | Tail lights (`rear`): lit at night                                              |
+| Green   | `#00FF00` | A truck's and its trailer's hinge (`--trailer`): a cylinder in each, where they couple; not drawn |
+| Orange  | `#FF8000` | Indicators or flashers (`blink`)                                                |
+| Magenta | `#FF00FF` | Paint (`paint`): drawn white, each car its own colour                           |
+| Cyan    | `#00FFFF` | Second paint (`paint2`): a two-tone roof                                        |
+
+- `--tint RRGGBB` (and `--tint2`) names a colour of your own model as the paint instead of magenta (cyan), for a
+  model drawn in its own colours.
+- A shade within about 12 of each of red, green and blue still counts (the nearest rule colour wins, so `#FAFAFA` is a
+  running light, not a headlight; running lights only within 4), so use other whites and reds for everything else,
+  wheels included: `#F0F0EE` for white paint, `#C8312A` for red. Tinkercad's preset red (`#E91D2D`) is not a tail
+  light: use `#FF0000`.
+- Every other colour is the body (`rest`), kept as it is.
+- Lights are only at the ends: a white or red piece further than a tenth of the length from the front (white) or back
+  (red), such as a hubcap, is counted as body.
+- A truck and its semi-trailer are two files, imported together with `--trailer <trailer.obj> <trailer.mtl>`: each has
+  the same green cylinder where they couple, and the trailer is placed so the two meet (exported where they stand or
+  not). `--length` is the two coupled; it writes `<name>.js` (with `HINGE`, the cylinders' centre, and `TRAILER_AXLE`,
+  the middle of the trailer's wheels, where it runs on the road) and `<name>-trailer.js`. Lamps at the ends count by
+  each one's own ends.
+- Each lamp of the lights becomes a part of its own, even when they are one group in Tinkercad, so each can be placed
+  in the editor. The body and the paint stay one part a Tinkercad shape.
+
+## Size and direction
+
+The model is taken as z up (Tinkercad's), turned so its long side runs along the road (+x) with the white headlights
+at the front, scaled to `--length` (so Tinkercad's units don't matter) and stood on the ground, centred. The lengths
+now: the yank 5.4, the Volvo 4.8, the Corolla 4.25, the Lada 4.1, the Golf 4, the bus 10.4.
+
+## Imported so far
+
+| Name   | Vehicle                                                                 | Command                                                                                   |
+|--------|-------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| `yank` | the raggare's fifties cruiser, at their meetups and on the night cruise | `bun scripts/model-import.js scripts/models/yank/tinker.obj scripts/models/yank/obj.mtl --name yank --length 5.4` |
+| `golf` | the raggare's eighties hatchback (a mk2), at their meetups | `bun scripts/model-import.js scripts/models/golf/tinker.obj scripts/models/golf/obj.mtl --name golf --length 4` |
+| `bus10` | the bus, in its own livery; its orange lamps at the ends are indicators, along the sides side markers (`bus.js`) | `bun scripts/model-import.js scripts/models/bus/tinker.obj scripts/models/bus/obj.mtl --name bus10 --length 11` |
+| `tanker-cab` | the tanker, a tractor (`tanker-cab.js`) and its tank trailer (`tanker-cab-trailer.js`), hinged at the cylinders (`tanker.js`: low orange lamps at the ends are indicators, the rest side markers, always lit; the beams from the outermost low headlights, the others spotlights) | `bun scripts/model-import.js scripts/models/tanker/cab/tinker.obj scripts/models/tanker/cab/obj.mtl --name tanker-cab --length 13.8 --trailer scripts/models/tanker/trailer/tinker.obj scripts/models/tanker/trailer/obj.mtl` |
+| `ville206` | Ville's taxi, a silver hatchback in its own colours (no paint, no indicators) | `bun scripts/model-import.js scripts/models/ville/tinker.obj scripts/models/ville/obj.mtl --name ville206 --length 3.85` |
+| `corolla` | the raggare's KE70 DX saloon, at their meetups | `bun scripts/model-import.js scripts/models/corolla/tinker.obj scripts/models/corolla/obj.mtl --name corolla --length 4.25` |
+| `lada` | the raggare's seventies saloon (a 1200), at their meetups | `bun scripts/model-import.js scripts/models/lada/tinker.obj scripts/models/lada/obj.mtl --name lada --length 4.1` |
+| `volvo` | the raggare's eighties estate (a 745), at their meetups | `bun scripts/model-import.js scripts/models/volvo/tinker.obj scripts/models/volvo/obj.mtl --name volvo --length 4.8` |
+
+The yank's flashers on the night cruise: orange parts at the front become its amber flashers (until it has some,
+`cruiser.js` adds two lamps of its own at the front corners). It needs none at the back: like an old American car, it
+flashes its red tail lights there: the outer one on each side (`cruiserTail.flash`), the inner one stays lit.

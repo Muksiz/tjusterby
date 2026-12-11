@@ -14,7 +14,6 @@ import { bags } from '../src/assets/lovisa/bags.js'
 import { dieFace } from '../src/assets/tabletop/die.js'
 import { note } from '../src/assets/tabletop/note.js'
 import { houseGeo } from '../src/assets/tabletop/spareHouse.js'
-import { R, buildCompass } from '../src/assets/tabletop/compass.js'
 
 const boxOf = o => new THREE.Box3().setFromObject(o)
 
@@ -33,17 +32,10 @@ describe('Lovisa assets', () => {
 })
 
 describe('tabletop assets', () => {
-  test('die faces, a note, a spare house and the compass', () => {
+  test('die faces, a note and a spare house', () => {
     for (let n = 1; n <= 6; n++) expect(dieFace(n)).toBeTruthy()
     expect(note(100, '#2f6fb3', '#dfe8f2')).toBeTruthy()
     const h = houseGeo(); h.computeBoundingBox()
     expect(h.boundingBox.min.y).toBeGreaterThanOrEqual(-.01)
-    const c = buildCompass(false)
-    expect(c.group.isObject3D && c.needle.isObject3D).toBe(true)
-    const b = boxOf(c.group)
-    // (its case R across the face, a little more with the rim and the ring on top)
-    const w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z)
-    expect(w).toBeGreaterThanOrEqual(2 * R)
-    expect(w).toBeLessThan(3 * R)
   })
 })

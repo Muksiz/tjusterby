@@ -1,0 +1,133 @@
+// The simplified map's lakes and rivers drawn (issue #136): one sheet of water over every pixel the import gave a level
+// (water.bin: the water and a pixel round it, Int16 hundredths of a unit, -32768 where there is none), each corner at
+// the mean level of the pixels round it, so a river steps down its valley as the elevation model has it.
+import * as THREE from 'three'
+
+export const NONE = -32768
+
+// the sheet's points and triangles: { pos: [x, y, z, …], idx: [...] } (no three.js in it). Flat water pixels (every
+// non-NONE pixel in their 3×3 neighbourhood at the same level, so all four corners sit at that exact level) are
+// greedily merged into maximal axis-aligned rectangles with zero error; gently sloping river patches whose grid
+// corners stay within TOL centi-units (0.01 world units) of a single triangulated quad are likewise merged into
+// planar quads, while steep steps keep single 1×1 quads with exact averaged corners.
+const TOL = 1, MAX_STEP = 5, MAX_SLOPE_SPAN = 32
+export function waterSheet(levels, w, h, x0, z0) {
+  const corner = new Map(), pos = [], idx = []
+  const cornerH = (i, j) => {
+    let s = 0, n = 0
+    if (j > 0) {
+      const r = (j - 1) * w
+      if (i > 0) { const l = levels[r + i - 1]; if (l !== NONE) { s += l; n++ } }
+      if (i < w) { const l = levels[r + i]; if (l !== NONE) { s += l; n++ } }
+    }
+    if (j < h) {
+      const r = j * w
+      if (i > 0) { const l = levels[r + i - 1]; if (l !== NONE) { s += l; n++ } }
+      if (i < w) { const l = levels[r + i]; if (l !== NONE) { s += l; n++ } }
+    }
+    return s / n
+  }
+  const at = (i, j) => {
+    const key = j * (w + 1) + i
+    let v = corner.get(key)
+    if (v !== undefined) return v
+    v = pos.length / 3
+    pos.push(x0 + i, cornerH(i, j) / 100, z0 + j)
+    corner.set(key, v)
+    return v
+  }
+  const flat = new Uint8Array(w * h)
+  for (let j = 0; j < h; j++) {
+    const j0 = j > 0 ? j - 1 : 0, j1 = j + 1 < h ? j + 1 : h - 1
+    const row = j * w
+    for (let i = 0; i < w; i++) {
+      const k = row + i, v = levels[k]
+      if (v === NONE) continue
+      const i0 = i > 0 ? i - 1 : 0, i1 = i + 1 < w ? i + 1 : w - 1
+      let ok = 1
+      for (let b = j0; b <= j1 && ok; b++) {
+        const brow = b * w
+        for (let a = i0; a <= i1; a++) {
+          const l = levels[brow + a]
+          if (l !== NONE && l !== v) { ok = 0; break }
+        }
+      }
+      flat[k] = ok
+    }
+  }
+  const rectOk = (i0, j0, rw, rh) => {
+    const a = cornerH(i0, j0), b = cornerH(i0 + rw, j0), c = cornerH(i0, j0 + rh), d = cornerH(i0 + rw, j0 + rh)
+    if (Math.abs((a + d) - (b + c)) > TOL * 2 + 1e-6) return false
+    for (let dz = 0; dz <= rh; dz++) {
+      const tz = dz / rh
+      for (let dx = 0; dx <= rw; dx++) {
+        const tx = dx / rw
+        const ey = tx + tz <= 1
+          ? a + (b - a) * tx + (c - a) * tz
+          : d + (c - d) * (1 - tx) + (b - d) * (1 - tz)
+        if (Math.abs(cornerH(i0 + dx, j0 + dz) - ey) > TOL + 1e-6) return false
+      }
+    }
+    return true
+  }
+  const done = new Uint8Array(w * h)
+  for (let j = 0; j < h; j++) {
+    const row = j * w
+    for (let i = 0; i < w; i++) {
+      const k = row + i, v = levels[k]
+      if (v === NONE || done[k]) continue
+      let rw = 1, rh = 1
+      if (flat[k]) {
+        while (i + rw < w) {
+          const k2 = row + i + rw
+          if (!flat[k2] || done[k2] || levels[k2] !== v) break
+          rw++
+        }
+        outerFlat: while (j + rh < h) {
+          const r2 = (j + rh) * w + i
+          for (let dx = 0; dx < rw; dx++) {
+            const k2 = r2 + dx
+            if (!flat[k2] || done[k2] || levels[k2] !== v) break outerFlat
+          }
+          rh++
+        }
+      } else {
+        while (i + rw < w && rw < MAX_SLOPE_SPAN) {
+          const k2 = row + i + rw, v2 = levels[k2]
+          if (v2 === NONE || done[k2] || Math.abs(v2 - levels[k2 - 1]) > MAX_STEP) break
+          if (!rectOk(i, j, rw + 1, 1)) break
+          rw++
+        }
+        outerSlope: while (j + rh < h && rh < MAX_SLOPE_SPAN) {
+          const r2 = (j + rh) * w + i, rPrev = r2 - w
+          for (let dx = 0; dx < rw; dx++) {
+            const k2 = r2 + dx, v2 = levels[k2]
+            if (v2 === NONE || done[k2] || Math.abs(v2 - levels[rPrev + dx]) > MAX_STEP) break outerSlope
+            if (dx > 0 && Math.abs(v2 - levels[k2 - 1]) > MAX_STEP) break outerSlope
+          }
+          if (!rectOk(i, j, rw, rh + 1)) break
+          rh++
+        }
+      }
+      for (let dz = 0; dz < rh; dz++) {
+        const r2 = (j + dz) * w + i
+        for (let dx = 0; dx < rw; dx++) done[r2 + dx] = 1
+      }
+      const a = at(i, j), b = at(i + rw, j), c = at(i, j + rh), d = at(i + rw, j + rh)
+      idx.push(a, c, b, b, c, d)
+    }
+  }
+  return { pos, idx }
+}
+
+export function buildWater(scene, levels, { w, h, x0, z0 }, material) {
+  const { pos, idx } = waterSheet(levels, w, h, x0, z0), g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  const m = new THREE.Mesh(g, material)
+  m.name = 'lakes and rivers'
+  m.receiveShadow = true
+  scene.add(m)
+  return m
+}

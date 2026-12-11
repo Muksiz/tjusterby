@@ -12,6 +12,7 @@ import { BOARD, rng, lerp, clamp } from './geo.js'
 // the berth: the ship's centre (its local origin) and heading. A heading a turns the ship's bow (local +x) to the
 // world direction (cos a, -sin a), as three.js's rotation.y does
 export const BERTH = { x: 377, z: 588, a: Math.PI / 2 + .04 }
+const BOARD_BERTH = BERTH
 // the hull in the ship's own frame: from the stern (x = -AFT) to the stem (x = FORE), BEAM wide
 export const HULL = { AFT: 28, FORE: 36, BEAM: 10 }
 
@@ -30,6 +31,7 @@ export const TURN = 3
 
 // speeds in units a second, accelerations in units a second squared, times in seconds
 export const SPEED = { back: 1.1, sail: 2, backAcc: .015, sailAcc: .02, turn: 75 }
+const SPEEDS = SPEED
 // how long the berth is busy and how long it stays empty, drawn afresh for each tanker
 export const DOCK = [600, 900], AWAY = [300, 540]
 
@@ -81,9 +83,12 @@ export function run(len, v, acc) {
 
 const ease = k => k * k * (3 - 2 * k)
 
-export function makeVoyage(seed = 57) {
-  const line = smoothLine(ROUTE)
-  const len = line.s.at(-1), sTurn = line.s[line.knots[TURN]]
+// plan: the board's harbour unless given another (a map with its own coast: the berth, the way out from it and the
+// waypoint it turns at, and k, how much faster it goes there, a bigger map's way being longer)
+export function makeVoyage(seed = 57, { berth: BERTH = BOARD_BERTH, route = ROUTE, turn = TURN, k = 1 } = {}) {
+  const SPEED = { ...SPEEDS, back: SPEEDS.back * k, sail: SPEEDS.sail * k, backAcc: SPEEDS.backAcc * k, sailAcc: SPEEDS.sailAcc * k }
+  const line = smoothLine(route)
+  const len = line.s.at(-1), sTurn = line.s[line.knots[turn]]
   // a point on the line at distance d from the berth, and the line's direction there
   function along(d) {
     d = clamp(d, 0, len)

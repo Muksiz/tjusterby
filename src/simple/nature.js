@@ -1,0 +1,433 @@
+// The simplified map's trees and houses drawn (issue #136, #171): the game's own models (src/assets/nature/tree.js,
+// src/assets/buildings/house.js). Trees are merged into chunk meshes across 3 LOD tiers with pre-built 512x512
+// whole-map LOD 2 super-chunks so the entire map is forested with zero pan stalls; houses all at once.
+import * as THREE from 'three'
+import { chunkTreeMat } from '../assets/nature/tree.js'
+import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/buildings/house.js'
+import { instanced } from '../world/kit.js'
+import { CHUNK, SUPER, SUPER_CELLS, LOD_THRESH, superRange, treeChunkLod, packTreeChunk } from './treechunks.js'
+
+const TREE_CACHE_MAX = 200
+const GEO_CACHE_CAPS = { high: [160, 260, 260], low: [80, 140, 140] }
+const BUILD_BUDGET_MS = 2.5
+
+const _proj = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _box = new THREE.Box3()
+function makeFrustum(camera) {
+  if (!camera?.projectionMatrix || !camera?.matrixWorldInverse) return null
+  _proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  _frustum.setFromProjectionMatrix(_proj)
+  return _frustum
+}
+
+export function createForest(scene, { yAt, plant, rect = null, low = false }) {
+  let isLow = !!low
+  const group = new THREE.Group()
+  group.name = 'forest'
+  const nearMat = chunkTreeMat({ sway: true })
+  const farMat = chunkTreeMat({ sway: false })
+  nearMat.userData.uSway.value = isLow ? 0 : 1
+  // Hidden anchor so snowifyScene/gemifyScene discover both shared materials at startup before LOD 0 chunks exist
+  const matAnchor = new THREE.Mesh(new THREE.BufferGeometry(), [nearMat, farMat])
+  matAnchor.name = 'forest-materials'
+  matAnchor.visible = false
+  matAnchor.userData.dynamic = true
+  group.add(matAnchor)
+  scene.add(group)
+
+  const bounds = rect ? superRange(rect) : null
+  const inBounds = (ci, cj) => !rect || ((ci + 1) * CHUNK > rect.x0 && ci * CHUNK < rect.x1 && (cj + 1) * CHUNK > rect.z0 && cj * CHUNK < rect.z1)
+
+  // LRU cache of recent base-chunk tree arrays (avoids holding all ~171k tree objects permanently)
+  const treeCache = new Map()
+  function treesOf(ci, cj) {
+    const ck = ci + ',' + cj
+    if (treeCache.has(ck)) {
+      const v = treeCache.get(ck)
+      treeCache.delete(ck); treeCache.set(ck, v)
+      return v
+    }
+    const v = plant(ci, cj)
+    treeCache.set(ck, v)
+    if (treeCache.size > TREE_CACHE_MAX) treeCache.delete(treeCache.keys().next().value)
+    return v
+  }
+
+  // Per-LOD LRU geometry caches for 128x128 base chunks: ck -> { geo, trees }
+  const geoCaches = [new Map(), new Map(), new Map()]
+  // Currently attached base-chunk meshes: ck -> { mesh, lod, ci, cj, sk }
+  const activeChunks = new Map()
+  // 512x512 super-chunks: sk -> { si, sj, superMesh, split, wantSplit, built }
+  const superChunks = new Map()
+
+  function touchGeo(lod, ck) {
+    const cache = geoCaches[lod], e = cache.get(ck)
+    if (!e) return null
+    cache.delete(ck); cache.set(ck, e)
+    return e
+  }
+
+  function evictGeoCache(lod) {
+    const cache = geoCaches[lod], cap = (isLow ? GEO_CACHE_CAPS.low : GEO_CACHE_CAPS.high)[lod]
+    if (cache.size <= cap) return
+    for (const [ck, e] of cache) {
+      if (cache.size <= cap) break
+      const active = activeChunks.get(ck)
+      if (active && active.lod === lod) continue
+      e.geo?.dispose()
+      cache.delete(ck)
+    }
+  }
+
+  function buildChildGeo(ci, cj, lod) {
+    const ck = ci + ',' + cj
+    const existing = touchGeo(lod, ck)
+    if (existing) return existing
+    const trees = treesOf(ci, cj)
+    const opts = lod === 0 && isLow ? { stride: 1.35, scaleBoost: 1.12 } : undefined
+    const geo = packTreeChunk(trees, yAt, lod, opts)
+    const entry = { geo, trees: geo ? geo.userData.trees : 0 }
+    geoCaches[lod].set(ck, entry)
+    evictGeoCache(lod)
+    return entry
+  }
+
+  function buildSuperMesh(si, sj) {
+    const all = []
+    for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
+      const ci = si * SUPER_CELLS + di, cj = sj * SUPER_CELLS + dj
+      if (!inBounds(ci, cj)) continue
+      const ck = ci + ',' + cj
+      const list = treeCache.has(ck) ? treeCache.get(ck) : plant(ci, cj)
+      for (let i = 0; i < list.length; i++) all.push(list[i])
+    }
+    const geo = packTreeChunk(all, yAt, 2)
+    if (!geo) return null
+    const mesh = new THREE.Mesh(geo, farMat)
+    mesh.castShadow = false
+    mesh.receiveShadow = !isLow
+    mesh.frustumCulled = true
+    mesh.userData.trees = geo.userData.trees
+    mesh.userData.lod = 2
+    mesh.userData.super = true
+    mesh.name = 'forest-s ' + si + ',' + sj
+    group.add(mesh)
+    return mesh
+  }
+
+  // Pre-build whole-map 512x512 LOD 2 super-chunks when board rect is provided
+  if (bounds) {
+    for (let sj = bounds.sj0; sj <= bounds.sj1; sj++) for (let si = bounds.si0; si <= bounds.si1; si++) {
+      const sk = si + ',' + sj
+      superChunks.set(sk, { si, sj, superMesh: buildSuperMesh(si, sj), split: false, wantSplit: false, built: true })
+    }
+  }
+
+  function applyChild(ci, cj, sk, lod, entry, target) {
+    const ck = ci + ',' + cj
+    const active = activeChunks.get(ck)
+    if (!entry.geo) {
+      if (active) { group.remove(active.mesh); activeChunks.delete(ck) }
+      return
+    }
+    const d = Math.hypot((ci + .5) * CHUNK - target.x, (cj + .5) * CHUNK - target.z)
+    const cast = !isLow && lod === 0 && d < LOD_THRESH.high.shadowR
+    const recv = !isLow
+    const mat = lod === 0 ? nearMat : farMat
+    if (active) {
+      active.mesh.geometry = entry.geo
+      active.mesh.material = mat
+      active.mesh.castShadow = cast
+      active.mesh.receiveShadow = recv
+      active.mesh.visible = true
+      active.mesh.userData.trees = entry.trees
+      active.mesh.userData.lod = lod
+      active.lod = lod
+    } else {
+      const m = new THREE.Mesh(entry.geo, mat)
+      m.castShadow = cast
+      m.receiveShadow = recv
+      m.frustumCulled = true
+      m.userData.trees = entry.trees
+      m.userData.lod = lod
+      m.name = 'forest ' + ck
+      group.add(m)
+      activeChunks.set(ck, { mesh: m, lod, ci, cj, sk })
+    }
+  }
+
+  function unsplitSuper(sc) {
+    if (sc.split) {
+      for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
+        const ck = (sc.si * SUPER_CELLS + di) + ',' + (sc.sj * SUPER_CELLS + dj)
+        const ch = activeChunks.get(ck)
+        if (ch) { group.remove(ch.mesh); activeChunks.delete(ck) }
+      }
+      sc.split = false
+    }
+    if (sc.superMesh) sc.superMesh.visible = true
+  }
+
+  function trySplitSuper(sc, target, dist) {
+    const ready = []
+    const sk = sc.si + ',' + sc.sj
+    for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
+      const ci = sc.si * SUPER_CELLS + di, cj = sc.sj * SUPER_CELLS + dj
+      if (!inBounds(ci, cj)) continue
+      const want = treeChunkLod(ci, cj, target, dist, isLow)
+      const ck = ci + ',' + cj
+      const entry = geoCaches[want].get(ck)
+      if (!entry) return false
+      ready.push([ci, cj, ck, want, entry])
+    }
+    if (sc.superMesh) sc.superMesh.visible = false
+    for (const [ci, cj, ck, want, entry] of ready) {
+      touchGeo(want, ck)
+      applyChild(ci, cj, sk, want, entry, target)
+    }
+    sc.split = true
+    return true
+  }
+
+  let last = null, dirty = true, queue = []
+
+  function replan(target, dist, camera) {
+    const frustum = makeFrustum(camera)
+    const r1 = (isLow ? LOD_THRESH.low : LOD_THRESH.high).r1
+    const shadowR = LOD_THRESH.high.shadowR
+    const nextQueue = []
+
+    // Without a fixed rect, lazily discover super-chunks in a generous window around target
+    if (!bounds) {
+      const winR = Math.max(1500, dist * 1.6)
+      const si0 = Math.floor((target.x - winR) / SUPER), si1 = Math.floor((target.x + winR) / SUPER)
+      const sj0 = Math.floor((target.z - winR) / SUPER), sj1 = Math.floor((target.z + winR) / SUPER)
+      for (let sj = sj0; sj <= sj1; sj++) for (let si = si0; si <= si1; si++) {
+        const sk = si + ',' + sj
+        if (!superChunks.has(sk)) superChunks.set(sk, { si, sj, superMesh: null, split: false, wantSplit: false, built: false })
+      }
+      for (const [sk, sc] of superChunks) {
+        const far = sc.si < si0 - 1 || sc.si > si1 + 1 || sc.sj < sj0 - 1 || sc.sj > sj1 + 1
+        if (far) {
+          unsplitSuper(sc)
+          if (sc.superMesh) {
+            group.remove(sc.superMesh)
+            sc.superMesh.geometry.dispose()
+            sc.superMesh = null
+          }
+          superChunks.delete(sk)
+        }
+      }
+    }
+
+    for (const [sk, sc] of superChunks) {
+      const sx0 = sc.si * SUPER, sz0 = sc.sj * SUPER
+      const sxC = sx0 + SUPER * .5, szC = sz0 + SUPER * .5
+      const superDist = Math.hypot(sxC - target.x, szC - target.z)
+      // Nearest corner distance to super-chunk AABB for O(1) rejection of far super-chunks
+      const ndx = Math.max(sx0 - target.x, 0, target.x - sx0 - SUPER)
+      const ndz = Math.max(sz0 - target.z, 0, target.z - sz0 - SUPER)
+      const nearD = Math.hypot(ndx, ndz)
+
+      let inView = 0
+      if (frustum) {
+        _box.min.set(sx0, -40, sz0); _box.max.set(sx0 + SUPER, 120, sz0 + SUPER)
+        inView = frustum.intersectsBox(_box) ? 0 : 1
+      }
+
+      if (!sc.built) {
+        nextQueue.push({ type: 'super', si: sc.si, sj: sc.sj, sk, inView, superDist, lod: -1, childDist: superDist })
+      }
+
+      // Check whether any base child of this super-chunk wants LOD 0 or LOD 1
+      let wantSplit = false
+      if (nearD <= r1 + CHUNK) {
+        for (let dj = 0; dj < SUPER_CELLS && !wantSplit; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
+          const ci = sc.si * SUPER_CELLS + di, cj = sc.sj * SUPER_CELLS + dj
+          if (!inBounds(ci, cj)) continue
+          if (treeChunkLod(ci, cj, target, dist, isLow) < 2) { wantSplit = true; break }
+        }
+      }
+      sc.wantSplit = wantSplit
+
+      if (!wantSplit) {
+        unsplitSuper(sc)
+        continue
+      }
+
+      if (!sc.split) {
+        // Only flip once all 16 children are ready in cache; keep superMesh visible until then
+        if (trySplitSuper(sc, target, dist)) continue
+        for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
+          const ci = sc.si * SUPER_CELLS + di, cj = sc.sj * SUPER_CELLS + dj
+          if (!inBounds(ci, cj)) continue
+          const want = treeChunkLod(ci, cj, target, dist, isLow)
+          const ck = ci + ',' + cj
+          if (geoCaches[want].has(ck)) continue
+          const childDist = Math.hypot((ci + .5) * CHUNK - target.x, (cj + .5) * CHUNK - target.z)
+          nextQueue.push({ type: 'child', ci, cj, sk, lod: want, inView, superDist, childDist })
+        }
+      } else {
+        // Already split: update cached children immediately, keep previous LOD visible for missing ones
+        for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
+          const ci = sc.si * SUPER_CELLS + di, cj = sc.sj * SUPER_CELLS + dj
+          if (!inBounds(ci, cj)) continue
+          const want = treeChunkLod(ci, cj, target, dist, isLow)
+          const ck = ci + ',' + cj
+          const active = activeChunks.get(ck)
+          const childDist = Math.hypot((ci + .5) * CHUNK - target.x, (cj + .5) * CHUNK - target.z)
+          if (active && active.lod === want) {
+            touchGeo(want, ck)
+            active.mesh.castShadow = !isLow && want === 0 && childDist < shadowR
+            continue
+          }
+          const entry = touchGeo(want, ck)
+          if (entry) {
+            applyChild(ci, cj, sk, want, entry, target)
+          } else {
+            nextQueue.push({ type: 'child', ci, cj, sk, lod: want, inView, superDist, childDist })
+          }
+        }
+      }
+    }
+
+    nextQueue.sort((a, b) => a.inView - b.inView || a.superDist - b.superDist || a.lod - b.lod || a.childDist - b.childDist)
+    queue = nextQueue
+  }
+
+  return {
+    group,
+    materials: [nearMat, farMat],
+    crowns: [],
+    trunks: null,
+    get count() {
+      let n = 0
+      for (const m of group.children) if (m.visible && m.userData.trees) n += m.userData.trees
+      return n
+    },
+    // the ground in (x0, z0)-(x1, z1) has changed (yAt or plant give other answers there): its chunks rebuilt
+    refresh(x0, z0, x1, z1) {
+      const ci0 = Math.floor(x0 / CHUNK), ci1 = Math.floor(x1 / CHUNK)
+      const cj0 = Math.floor(z0 / CHUNK), cj1 = Math.floor(z1 / CHUNK)
+      for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) {
+        const ck = ci + ',' + cj
+        treeCache.delete(ck)
+        const ch = activeChunks.get(ck)
+        if (ch) { group.remove(ch.mesh); activeChunks.delete(ck) }
+        for (let l = 0; l < 3; l++) {
+          const e = geoCaches[l].get(ck)
+          if (e) { e.geo?.dispose(); geoCaches[l].delete(ck) }
+        }
+      }
+      const si0 = Math.floor(x0 / SUPER), si1 = Math.floor(x1 / SUPER)
+      const sj0 = Math.floor(z0 / SUPER), sj1 = Math.floor(z1 / SUPER)
+      for (let sj = sj0; sj <= sj1; sj++) for (let si = si0; si <= si1; si++) {
+        const sc = superChunks.get(si + ',' + sj)
+        if (!sc) continue
+        unsplitSuper(sc)
+        if (sc.superMesh) {
+          group.remove(sc.superMesh)
+          sc.superMesh.geometry.dispose()
+          sc.superMesh = null
+        }
+        sc.superMesh = buildSuperMesh(si, sj)
+        sc.built = true
+      }
+      queue = []
+      last = null
+      dirty = true
+    },
+    // switch between high and low quality live (updates sway uniform, shadows, LOD 0 density)
+    setQuality(lowNext) {
+      const next = !!lowNext
+      if (next === isLow) return
+      isLow = next
+      nearMat.userData.uSway.value = isLow ? 0 : 1
+      for (const sc of superChunks.values()) {
+        if (sc.superMesh) sc.superMesh.receiveShadow = !isLow
+        if (!sc.split) continue
+        let hasLod0 = false
+        for (let dj = 0; dj < SUPER_CELLS && !hasLod0; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
+          const ch = activeChunks.get((sc.si * SUPER_CELLS + di) + ',' + (sc.sj * SUPER_CELLS + dj))
+          if (ch?.lod === 0) { hasLod0 = true; break }
+        }
+        if (hasLod0) unsplitSuper(sc)
+      }
+      for (const ch of activeChunks.values()) {
+        ch.mesh.receiveShadow = !isLow
+        if (isLow) ch.mesh.castShadow = false
+      }
+      for (const e of geoCaches[0].values()) e.geo?.dispose()
+      geoCaches[0].clear()
+      evictGeoCache(1)
+      evictGeoCache(2)
+      queue = []
+      last = null
+      dirty = true
+    },
+    // target: the point looked at, dist: camera distance from it, camera: optional camera for frustum priority
+    update(target, dist, camera = null) {
+      const cut = (isLow ? LOD_THRESH.low : LOD_THRESH.high).dMax
+      const zoomCrossed = last == null || (dist < cut) !== (last.dist < cut)
+      const moved = last == null || Math.hypot(target.x - last.x, target.z - last.z) >= 24
+      if (dirty || moved || zoomCrossed) {
+        replan(target, dist, camera)
+        last = { x: target.x, z: target.z, dist }
+        dirty = false
+      }
+      if (!queue.length) return 0
+
+      const t0 = performance.now()
+      const pendingSplit = new Set()
+      let built = 0
+      while (queue.length && (built === 0 || performance.now() - t0 < BUILD_BUDGET_MS)) {
+        const job = queue.shift()
+        const sc = superChunks.get(job.sk)
+        if (!sc) continue
+        if (job.type === 'super') {
+          if (!sc.built) {
+            sc.superMesh = buildSuperMesh(job.si, job.sj)
+            if (sc.superMesh && sc.split) sc.superMesh.visible = false
+            sc.built = true
+            built++
+          }
+          continue
+        }
+        if (!sc.wantSplit) continue
+        const want = treeChunkLod(job.ci, job.cj, last, last.dist, isLow)
+        if (want !== job.lod) continue
+        const entry = buildChildGeo(job.ci, job.cj, want)
+        built++
+        if (sc.split) {
+          applyChild(job.ci, job.cj, job.sk, want, entry, last)
+        } else {
+          pendingSplit.add(sc)
+        }
+      }
+      for (const sc of pendingSplit) {
+        if (!sc.split && sc.wantSplit) trySplitSuper(sc, last, last.dist)
+      }
+      return queue.length
+    },
+  }
+}
+
+// The houses ([{ kind, x, z, w, d, h, a, wall, roof, rh }], the import's houses.json): bodies by kind of wall, gable
+// roofs on those with a roof colour, a chimney on some. Flat-roofed blocks have none.
+export function buildHouses(scene, houses, yAt) {
+  const { walls, flatRoof } = houseMats(), unit = bodyGeo(), g = new THREE.Group()
+  g.name = 'houses'
+  for (const h of houses) h.y = yAt(h.x, h.z)
+  for (const [k, mat] of Object.entries(walls)) {
+    const items = houses.filter(h => h.kind === k)
+    if (items.length) g.add(instanced(unit, bodyMats(mat, flatRoof), items.map(h => ({ x: h.x, y: h.y - 1.4, z: h.z, ry: h.a, sx: h.w, sy: h.h + 1.4, sz: h.d, color: h.wall }))))
+  }
+  const roofed = houses.filter(h => h.roof >= 0)
+  g.add(instanced(roofGeo(), roofMat(), roofed.map(h => ({ x: h.x, y: h.y + h.h, z: h.z, ry: h.a, sx: h.w, sy: h.rh > 0 ? h.rh : h.d * .55, sz: h.d, color: h.roof }))))
+  const ch = roofed.filter((h, i) => h.kind !== 'barn' && i % 3 === 0)
+  g.add(instanced(chimneyGeo(), chimneyMat(), ch.map(h => {
+    const c = Math.cos(h.a), s = Math.sin(h.a), u = h.w * .25, v = h.d * .18
+    return { x: h.x + u * c + v * s, y: h.y + h.h + .14, z: h.z - u * s + v * c, ry: h.a, sx: .63, sy: (h.rh > 0 ? h.rh : h.d * .55) * .9 + .42, sz: .63 }
+  })))
+  scene.add(g)
+  return g
+}

@@ -1,20 +1,23 @@
 // Borgå, Tjusterby, the villages, Sköldvik refinery, silage bales: where they stand and what they do. The models are in
 // src/assets/buildings/ (house.js, cathedral.js, manor.js, kungsporten.js, refinery.js) and nature/bale.js.
 import * as THREE from 'three'
-import { BORGA, REF, RIVER_DEFS, LABELS, HAMLETS } from '../data.js'
+import { BORGA, RIVER_DEFS, LABELS, HAMLETS } from '../data.js'
 import { BOARD, rng, inPoly, lerp } from './geo.js'
-import { box, MAT, instanced, lotMesh } from './kit.js'
+import { box, MAT, instanced, lotMesh, place } from './kit.js'
 import { windowMats, houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/buildings/house.js'
 import { cathedral } from '../assets/buildings/cathedral.js'
 import { manor } from '../assets/buildings/manor.js'
 import { kungsportenStores } from '../assets/buildings/kungsporten.js'
-import { tankGeo, tankMat, lidGeo, lidMat, TANK_WHITES, processUnits, pipeRack, flareStack, FLARE_H, flame as flameModel, chimney, CHIMNEY_H, pier as pierModel, refinerySign, signPosts } from '../assets/buildings/refinery.js'
+import { TANK_WHITES, processUnits, HEATER_STACK, rack as rackModel, tankFarm, bunds, sphereSet, stack, lightMast, controlRoom, flareStack, FLARE_H, flareFlame, pier as pierModel, refinerySign, signPosts } from '../assets/buildings/refinery.js'
+import { CRUDE, PRODUCT, SPHERES, PROCESS, FLARE, STACKS, RACKS, MASTS, CONTROL, rackRuns, tankFloor, workerSpots, workersOut, flareLook } from './refineryplan.js'
 import { baleGeo, baleMat } from '../assets/nature/bale.js'
 import { CROWN_R } from '../assets/nature/tree.js'
 import { SITES, TJ, ROAD_UP, KUNGS_LOT } from './land.js'
 import { CAR_SIZE } from './vehicles.js'
 import { carGeo } from '../assets/vehicles/car.js'
 import { buildTanker } from './tanker.js'
+import { workers as workerMesh } from '../assets/people/worker.js'
+import { WIND } from './particles.js'
 
 export { windowMats }
 
@@ -137,15 +140,25 @@ function placeManor(L) {
 
 // Kungsporten: big-box stores (assets/buildings/kungsporten.js) and a car park facing the E18, with a pylon sign for the motorway
 function kungsporten(L) {
-  const [x, z] = SITES.kungsporten, r = rng(31)
+  const [x, z] = SITES.kungsporten
   // the stores along the back (assets/buildings/kungsporten.js), Motonet's tyres standing on the car park
   const g = kungsportenStores({ ground: ROAD_UP })
+  g.add(kungsportenLot())
+  g.position.set(x, L.height(x, z), z)
+  g.rotation.y = SITES.kungsA
+  return g
+}
+// Kungsporten's car park in the site's frame (as KUNGS_LOT lays it out; the simplified map draws it too, with its stores
+// drawn by places.js): its top up: how high its top is over the ground (as a road's surface), depth: how deep its slab
+// goes, under uneven ground
+export function kungsportenLot({ up = ROAD_UP, depth = 1.6 } = {}) {
+  const r = rng(31), g = new THREE.Group()
   // the car park, ploughed in winter, with cars in two rows of bays sized for the road cars (carGeo, 4.2 by 1.9, at
   // full size): a back row by the stores and a front row by the road, an aisle between them where r14 comes in
   const clear = m => { m.userData.noSnow = true; return m }
   // (its top as high over the ground as a road's surface, land.js ROAD_UP: the way in (r14) meets its edge level)
-  const lot = lotMesh(box(41, 1.6, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), { shadow: false })
-  lot.position.set(-3, ROAD_UP - 1.6, 5.65)
+  const lot = lotMesh(box(41, depth, 16.5), clear(new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), { shadow: false })
+  lot.position.set(-3, up - depth, 5.65)
   g.add(lot)
   const { BAY, DEEP, X0 } = KUNGS_LOT
   const stripes = [], cars = []
@@ -153,65 +166,68 @@ function kungsporten(L) {
   // come to park, traffic.js, and the front row's meet bays for the raggare's meetups)
   for (const [ri, [row, n, nose]] of KUNGS_LOT.rows.entries()) for (let k = 0; k <= n; k++) {
     // a painted line between bays, and (once per row) one across their far end, away from the aisle
-    stripes.push({ x: X0 + k * BAY, y: ROAD_UP + .03, z: row, sx: .2, sy: .06, sz: DEEP })
-    if (k === 0) stripes.push({ x: X0 + n * BAY / 2, y: ROAD_UP + .03, z: row - nose * (DEEP / 2 - .1), sx: n * BAY + .2, sy: .06, sz: .2 })
+    stripes.push({ x: X0 + k * BAY, y: up + .03, z: row, sx: .2, sy: .06, sz: DEEP })
+    if (k === 0) stripes.push({ x: X0 + n * BAY / 2, y: up + .03, z: row - nose * (DEEP / 2 - .1), sx: n * BAY + .2, sy: .06, sz: .2 })
     if (k === n || r() < .35 || (ri === 0 && KUNGS_LOT.free.includes(k)) || (ri === 1 && (KUNGS_LOT.meet.includes(k) || KUNGS_LOT.free.includes(100 + k)))) continue
     const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
     // the road cars' model at the road cars' size: most parked nose in, away from the aisle (ry π/2 turns its nose to -z)
     const ry = (r() < .75 ? nose : -nose) * Math.PI / 2 + r.range(-.06, .06)
-    cars.push({ x: X0 + (k + .5) * BAY + r.range(-.15, .15), y: ROAD_UP, z: row + r.range(-.25, .25), ry, s: CAR_SIZE, color })
+    cars.push({ x: X0 + (k + .5) * BAY + r.range(-.15, .15), y: up, z: row + r.range(-.25, .25), ry, s: CAR_SIZE, color })
   }
   g.add(instanced(new THREE.BoxGeometry(1, 1, 1), clear(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), stripes, { shadow: false }))
   g.add(instanced(carGeo, MAT.vcShiny, cars))
-  g.position.set(x, L.height(x, z), z)
-  g.rotation.y = SITES.kungsA
   return g
 }
 
 function refinery(L, scene, emit) {
-  const r = rng(3), tanks = [], tops = []
-  for (let x = 176; x < 350; x += 15) for (let z = 494; z < 608; z += 14) {
-    const xx = x + r.range(-2, 2), zz = z + r.range(-2, 2)
-    if (!(inPoly(xx, zz, REF) && inPoly(xx - 10, zz, REF) && inPoly(xx + 10, zz, REF) && r() > .22 && !(xx > 280 && xx < 322 && zz < 524))) continue
-    if (L.sdf(xx, zz) < 9 || L.roadD(xx, zz) < 8 || Math.hypot(xx - 250, zz - 505) < 12 || Math.hypot(xx - 236, zz - 513) < 15 || Math.hypot(xx - 322, zz - 498) < 10) continue
-    const rad = r.range(4.2, 6.6), h = r.range(4.5, 7.5), y = L.height(xx, zz)
-    tanks.push({ x: xx, y: y - .5, z: zz, sx: rad, sz: rad, sy: h + .5, color: r.pick(TANK_WHITES) })
-    tops.push({ x: xx, y: y + h, z: zz, sx: rad * 1.02, sz: rad * 1.02, sy: .6, color: 0xc7cdd1 })
-  }
-  scene.add(instanced(tankGeo(), tankMat(), tanks))
-  scene.add(instanced(lidGeo(), lidMat(), tops))
-  // process units: distillation columns, cracker, pipe racks (assets/buildings/refinery.js)
-  const y0 = L.height(300, 508)
+  // the plan (refineryplan.js): a few big tanks, each on a level floor (its square's highest ground) in its bund
+  const floorOf = t => tankFloor(t, L.height)
+  const tanks = [...CRUDE.map(t => ({ ...t, roof: 'float', color: 0xe4e6e3 })), ...PRODUCT.map((t, i) => ({ ...t, roof: 'cone', color: TANK_WHITES[i % TANK_WHITES.length] }))]
+    .map(t => ({ ...t, ...floorOf(t) }))
+  scene.add(bunds(tanks), tankFarm(tanks))
+  scene.add(sphereSet(SPHERES.map(s => ({ ...s, y: L.height(s.x, s.z) }))))
+  // the process unit: columns in a red frame, the heater, pipes (assets/buildings/refinery.js)
+  const [px, pz] = PROCESS, y0 = L.height(px, pz)
   const pm = processUnits()
-  pm.position.set(300, y0, 508)
+  pm.position.set(px, y0, pz)
   scene.add(pm)
-  // long pipe racks to the harbour
-  const rack = []
-  for (const [x0, z0, x1, z1] of [[250, 530, 330, 548], [300, 520, 300, 560], [330, 546, 352, 548]]) {
-    const len = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0)
-    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, yy = L.height(mx, mz)
-    const m = pipeRack(len)
-    m.position.set(mx, Math.max(yy, .5), mz); m.rotation.y = -a
+  // the pipe racks joining it all, out to the harbour
+  // (each one mesh in the map's coordinates, at the highest ground along it: its legs reach down to the rest)
+  for (const { path, loop } of RACKS) {
+    let y = .5
+    for (const run of rackRuns(path)) for (let t = 0; t <= 1; t += .1) y = Math.max(y, L.height(run.from[0] + (run.to[0] - run.from[0]) * t, run.from[1] + (run.to[1] - run.from[1]) * t))
+    const m = rackModel(path, { loop, drop: true })
+    m.position.y = y
     scene.add(m)
   }
-  // flare stack and chimney
-  const fx = 250, fz = 505, fy = L.height(fx, fz)
+  for (const [x, z] of MASTS) scene.add(place(lightMast(), L, x, z))
+  // the control building by the gate, and the workers about the plant (some of them up on it)
+  scene.add(place(controlRoom(CONTROL.d, CONTROL.w), L, CONTROL.x, CONTROL.z, CONTROL.a))
+  const crew = workerMesh(workerSpots(L.height))
+  scene.add(crew)
+  // the flare by the gate, and the stacks
+  const [fx, fz] = FLARE, fy = L.height(fx, fz)
   const flare = flareStack()
   flare.position.set(fx, fy, fz)
   scene.add(flare)
-  const { outer: flame, inner: flameIn } = flameModel()
-  flame.position.set(fx, fy + FLARE_H, fz); flameIn.position.copy(flame.position)
-  scene.add(flame, flameIn)
-  const glow = new THREE.PointLight(0xff8a2b, 0, 120, 1.6)
-  glow.position.set(fx, fy + 44, fz)
+  // its flame burns after dark only (refineryplan.js flareLook): by day only smoke rises from its tip; at night a
+  // thinner smoke above the flame, and sparks
+  const fire = flareFlame()
+  fire.group.position.set(fx, fy + FLARE_H - .4, fz)
+  scene.add(fire.group)
+  const glow = new THREE.PointLight(0xff8a2b, 0, 150, 1.5)
+  glow.position.set(fx, fy + FLARE_H + 4, fz)
   scene.add(glow)
-  const cx = 322, cz = 498, cy = L.height(cx, cz)
-  const chim = chimney()
-  chim.position.set(cx, cy, cz)
-  scene.add(chim)
+  const flareSmoke = emit.add({ x: fx, y: fy + FLARE_H + .3, z: fz, rate: 1.6, size: 3, grow: 16, life: 6, color: 0x8a8c8d, rise: 4.5, drift: 1.5, alpha: .7 })
+  const sparks = emit.add({ x: fx, y: fy + FLARE_H + 2, z: fz, rate: 0, size: .5, grow: .1, life: 1.3, color: 0xffb24a, rise: 8, drift: 3, alpha: 1, bright: true })
   const smokes = []
-  smokes.push(emit.add({ x: cx, y: cy + CHIMNEY_H + .5, z: cz, rate: 2.2, size: 8, grow: 26, life: 7, color: 0xe8ebec, rise: 5, drift: 2.5 }))
-  smokes.push(emit.add({ x: 301, y: y0 + 36.5, z: 511, rate: .7, size: 4, grow: 14, life: 4, color: 0xf4f6f6, rise: 4, drift: 2 }))
+  for (const [x, z, h] of STACKS) {
+    const y = L.height(x, z)
+    scene.add(place(stack(h), L, x, z))
+    if (h === STACKS[0][2]) smokes.push(emit.add({ x, y: y + h + .5, z, rate: 2.2, size: 8, grow: 26, life: 7, color: 0xe8ebec, rise: 5, drift: 2.5 }))
+  }
+  const [hx, hz, hh] = HEATER_STACK
+  smokes.push(emit.add({ x: px + hx, y: y0 + hh + .5, z: pz + hz, rate: .7, size: 4, grow: 14, life: 4, color: 0xf4f6f6, rise: 4, drift: 2 }))
   // harbour: the pier
   const pier = pierModel()
   pier.position.set(368, 1, 548)
@@ -219,25 +235,27 @@ function refinery(L, scene, emit) {
   // the tanker at the pier (tanker.js): now and then it sails off the board, and later another one comes in
   const tanker = buildTanker(scene, emit)
   const signN = refinerySign()
-  const [sgx, sgz] = SITES.refSign
-  signN.position.set(sgx, L.height(sgx, sgz) + 4.5, sgz); signN.rotation.y = -.5
+  const [sgx, sgz] = SITES.refSign, sa = SITES.refSignA
+  signN.position.set(sgx, L.height(sgx, sgz) + 4.5, sgz); signN.rotation.y = sa
   const post = signPosts()
   // the posts stand just behind the sign, so they don't poke through its face
-  post.position.set(sgx + Math.sin(-.5) * -.35, L.height(sgx, sgz), sgz + Math.cos(-.5) * -.35); post.rotation.y = -.5
+  post.position.set(sgx + Math.sin(sa) * -.35, L.height(sgx, sgz), sgz + Math.cos(sa) * -.35); post.rotation.y = sa
   scene.add(signN, post)
   return {
     ship: tanker.ship, tanker,
     // off: the refinery has been turned into paperclips, nothing burns, smokes or sails; still: reduced motion
     // ice: how frozen the water is, for the lane the tanker breaks in it
     update(t, night, off = false, still = false, ice = 0) {
-      flame.visible = flameIn.visible = !off
+      crew.visible = workersOut(night, off)
       for (const s of smokes) s.on = !off
       tanker.update(t, off, still, ice)
-      if (off) { glow.intensity = 0; return }
-      const f = .85 + Math.sin(t * 23) * .08 + Math.sin(t * 13.7) * .07
-      flame.scale.set(1 + Math.sin(t * 17) * .08, f, 1 + Math.cos(t * 19) * .08)
-      flameIn.scale.set(1, f * 1.05, 1)
-      glow.intensity = (400 + night * 2600) * f
+      // the flare (still: its flame holds still)
+      const F = flareLook(night, still ? 0 : t, off, WIND)
+      fire.update({ ...F, t: still ? 0 : t })
+      glow.intensity = 3200 * F.glow
+      flareSmoke.on = F.smoke > 0; flareSmoke.rate = F.smoke
+      flareSmoke.y = fy + FLARE_H + .3 + F.flame * 8
+      sparks.on = F.sparks > 0; sparks.rate = F.sparks
     },
   }
 }
@@ -343,10 +361,11 @@ export function buildTowns(L, scene, emit, trees = []) {
 }
 
 // ---------- silage bales near Tjusterby: clickable ----------
-export function buildBales(L, scene) {
+// reach: how far from Tjusterby the fields with bales may be (the board's units; the simplified map's are smaller)
+export function buildBales(L, scene, { reach = 170 } = {}) {
   const r = rng(8), spots = []
   const dist = f => Math.hypot(f.x - TJ[0], f.z - TJ[1])
-  const near = L.fields.filter(f => dist(f) < 170).sort((a, b) => dist(a) - dist(b)).slice(0, 7)
+  const near = L.fields.filter(f => dist(f) < reach).sort((a, b) => dist(a) - dist(b)).slice(0, 7)
   for (const f of near) {
     const n = r.int(3, 5), c = Math.cos(f.a), s = Math.sin(f.a)
     for (let k = 0; k < n; k++) {

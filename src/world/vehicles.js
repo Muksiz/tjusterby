@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { AIR } from '../data.js'
 import { rng, clamp, smooth, lerp } from './geo.js'
 import { part, box, MAT } from './kit.js'
-import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET } from './land.js'
+import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
 import { traffic } from './traffic.js'
 import { MAP_CAP, STRESS_MAX } from '../caps.js'
 import { buildLights } from './lights.js'
@@ -11,70 +11,78 @@ import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, S
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
 import { lamps, vehicle } from '../assets/vehicles/parts.js'
-import { KINGPIN, TRAILER_AXLE } from '../assets/vehicles/tanker.js'
+import { KINGPIN, TRAILER_AXLE, CAB_AXLES } from '../assets/vehicles/tanker.js'
 import { sticker } from '../assets/vehicles/dumpTruck.js'
 import { LOWBOY_DECK, LOWBOY_NOSE } from '../assets/vehicles/lowboy.js'
 import { turnsCached, blinkSide } from './blinker.js'
-import { amberGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight } from '../assets/vehicles/lights.js'
+import { amberGlow, redGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight } from '../assets/vehicles/lights.js'
 import { locoGeo, midGeo } from '../assets/vehicles/train.js'
 import { freightLocoGeo, tankGeo } from '../assets/vehicles/freight.js'
 import { carGeo, carLamps } from '../assets/vehicles/car.js'
-import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, cruiserAmber } from '../assets/vehicles/cruiser.js'
+import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 
-// articulate(o, on): swing a semi-trailer (o.userData.trailer) after its tractor, o just posed. On a path (on: { P, s, dir, m },
-// m: the lane it is in, as poseOnPath's offset is multiplied: -1 out in the other lane, overtaking;
-// o posed at s) its axles run on the path TRAILER_AXLE behind the kingpin, so standing still on it the trailer lies along
-// the road. Past a path's ends the axles are dragged by the kingpin (a tractrix). Off a path (on null: the three-point
-// turn at Snigel, whose arcs are too tight for a semi) it stays straight behind the cab. Where o was put down somewhere
-// new (bought, back on the board) the trailer starts straight behind it; it never folds past FOLD
-const FOLD = 1.1, _ta = [0, 0, 0]
+// articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles, o
+// just posed on a path at s (on: { P, s, dir, m }, m: the lane it is in, as poseOnPath's offset is multiplied: -1 out in
+// the other lane, overtaking). Its front axle (CAB_AXLES[0] ahead of its origin) runs in the lane; its rear axle is
+// dragged after it, the wheelbase behind (a tractrix: it heads for the front axle wherever that has gone), and the
+// tractor points from the one to the other; the trailer's axle (TRAILER_AXLE behind the kingpin) is dragged after the
+// kingpin the same way. So on a bend the rear wheels cut inside it and the trailer swings out and lags behind, as a
+// real semi-trailer does (the axles: userData.rig, world x and z). Past a path's ends the front axle is where poseOnPath
+// put it. Where o was put down somewhere new (bought, back on the board, a jump along the path) the axles start in line
+// behind it. Off a path (on null: the three-point turn at Snigel, whose arcs are too tight for a semi) it stays as
+// posed, the trailer straight behind the cab. The trailer never folds past FOLD (46°: further, its tank would
+// swing over the back of the cab; in the tightest turns, out of the bays at Kullo, its axle slides instead)
+const FOLD = .8, _ta = [0, 0, 0]
 export function articulate(o, on = null) {
   const tr = o.userData.trailer
   if (!tr) return
-  const k = o.base ?? 1, KP = KINGPIN * k, yaw = o.rotation.y, fx = Math.cos(yaw), fz = -Math.sin(yaw), L = -TRAILER_AXLE * k
-  const hx = o.position.x + fx * KP, hz = o.position.z + fz * KP
-  let A = tr.userData.axle
-  const sa = on && on.s - on.dir * (L - KP)
-  if (on && sa >= 0 && sa <= on.P.len) {
-    // (out passing, on.m the lane factor: the axles follow the tractor's track, its lane factor where it was at sa)
-    const mh = tr.userData.mh ??= []
-    if (mh.P !== on.P || mh.dir !== on.dir) { mh.length = 0; mh.P = on.P; mh.dir = on.dir }
-    const m = on.m ?? 1
-    if (!mh.length || (on.s - mh[mh.length - 1][0]) * on.dir > .3) mh.push([on.s, m]); else mh[mh.length - 1][1] = m
-    while (mh.length > 2 && (sa - mh[1][0]) * on.dir > 0) mh.shift()
-    let ma = mh[0][1]
-    for (let i = 0; i < mh.length - 1; i++) {
-      const a = mh[i], b = mh[i + 1]
-      if ((sa - a[0]) * on.dir >= 0 && (b[0] - sa) * on.dir >= 0) { ma = lerp(a[1], b[1], (sa - a[0]) / ((b[0] - a[0]) || 1)); break }
-    }
-    on.P.side(sa, on.P.laneAt(sa) * on.dir * ma, _ta)
-    A = tr.userData.axle = [_ta[0], _ta[2]]
-  } else if (!A || Math.abs(Math.hypot(hx - A[0], hz - A[1]) - L) > 2) A = tr.userData.axle = [hx - fx * L, hz - fz * L]
-  const d = Math.hypot(hx - A[0], hz - A[1]) || 1
-  let rel = Math.atan2(-(hz - A[1]) / d, (hx - A[0]) / d) - yaw
+  if (!on) { o.userData.rig = null; tr.rotation.y = 0; return }
+  const k = o.base ?? 1, KP = KINGPIN * k, L = -TRAILER_AXLE * k, FA = CAB_AXLES[0] * k, RA = CAB_AXLES[1] * k, WB = FA - RA
+  let yaw = o.rotation.y, fx = Math.cos(yaw), fz = -Math.sin(yaw)
+  // the front axle: in the lane, FA ahead of s (or where the pose put it, past the path's end)
+  const sf = on.s + on.dir * FA
+  let F
+  if (sf >= 0 && sf <= on.P.len) { on.P.side(sf, on.P.laneAt(sf) * on.dir * (on.m ?? 1), _ta); F = [_ta[0], _ta[2]] }
+  else F = [o.position.x + fx * FA, o.position.z + fz * FA]
+  let rig = o.userData.rig
+  if (!rig || Math.hypot(F[0] - rig.F[0], F[1] - rig.F[1]) > 8 * k) {
+    // (in line behind it, along the pose's heading)
+    const R = [F[0] - fx * WB, F[1] - fz * WB], H = [R[0] - fx * (RA - KP), R[1] - fz * (RA - KP)]
+    rig = o.userData.rig = { F, R, T: [H[0] - fx * L, H[1] - fz * L] }
+  }
+  // the rear axle dragged after the front one, the tractor along them, its rear axle RA ahead of its origin
+  const R = rig.R, dx = F[0] - R[0], dz = F[1] - R[1], d = Math.hypot(dx, dz) || 1
+  R[0] = F[0] - dx / d * WB; R[1] = F[1] - dz / d * WB; rig.F = F
+  yaw = Math.atan2(-dz, dx); fx = Math.cos(yaw); fz = -Math.sin(yaw)
+  o.rotation.y = yaw
+  o.position.x = R[0] - fx * RA; o.position.z = R[1] - fz * RA
+  // the trailer's axle dragged after the kingpin
+  const hx = o.position.x + fx * KP, hz = o.position.z + fz * KP, T = rig.T
+  const tx = hx - T[0], tz = hz - T[1], td = Math.hypot(tx, tz) || 1
+  let rel = Math.atan2(-tz / td, tx / td) - yaw
   rel = Math.atan2(Math.sin(rel), Math.cos(rel))
-  if (!on) rel = 0
   if (Math.abs(rel) > FOLD) rel = Math.sign(rel) * FOLD
   const ty = yaw + rel
-  A[0] = hx - Math.cos(ty) * L; A[1] = hz + Math.sin(ty) * L
+  T[0] = hx - Math.cos(ty) * L; T[1] = hz + Math.sin(ty) * L
   tr.rotation.y = rel
 }
 // the high beams flashed: on and off twice a second while v.flash counts down
 export const flashOf = v => v.flash > 0 && (v.flash % .5) < .25 ? 1 : 0
 
 // sizes on the board: the road cars (and Ville's) at CAR_SIZE, the trucks, dump trucks, buses, the low-loader, the
-// excavator and the tractors at BIG_SIZE of the models' own. Each model is scaled as a whole (o.base, the scale it has when
-// fully there: the fade in and out multiply it), so its own parts (trailer, tipper, lamps) keep their places on it
-export const CAR_SIZE = .8, BIG_SIZE = .7
+// excavator and the tractors at BIG_SIZE of the models' own (a little smaller beside the cars than true to scale, so the
+// trucks' mirrors stay inside a lane). Each model is scaled as a whole (o.base, the scale it has when fully there: the
+// fade in and out multiply it), so its own parts (trailer, tipper, lamps) keep their places on it
+export const CAR_SIZE = .9, BIG_SIZE = .7
 // a truck or bus waits at a red light this much further back than a car's stop line (lights.js stop, traffic.js BOX), so
 // one turning in from the road across can swing round its front (they cut the corner more than a car). (Not the cars as
 // well: stress-tested, their queues then spill back into the junctions behind on the old Helsinki road)
 const LIGHT_BACK = 2.5
 // the player's vehicles' collision boxes: [half length, half width] as the models are drawn (unscaled; all at BIG_SIZE
 // on the map), the cab and body, not the mirrors (vehicles.js movers, pathClear, the cars)
-const BOX = { lastbil: [6.05, 1.75], buss: [6.55, 1.45], dumper: [6.1, 1.75], sopbil: [6, 1.6], trailer: [5.6, 1.7], hax: [5.2, 1.5], ville: [2.4, 1.1] }
+const BOX = { lastbil: [6.9, 1.75], buss: [6.9, 1.5], dumper: [6.1, 1.75], sopbil: [6, 1.6], trailer: [5.6, 1.7], hax: [5.2, 1.5], ville: [1.93, .9] }
 // a bus at a stop: how long it indicates before it leaves (s), and how far a car must reach past its tail to count as
 // beside it rather than behind (see shuttle)
 const BUS_BLINK = 1.3, BUS_BESIDE = 1.5
@@ -1406,15 +1414,18 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   let TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [])
   {
-    const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + Math.ceil(Math.max(2, o.len / 200) / 2) * 2, 0)
-    const e18 = L.net.graph.roads.e18 ? 14 : 0
+    // (a map may ask for fewer: carEvery, a car each so many units of street, none on a street shorter; the simplified
+    // map has nine times the streets)
+    const every = L.map.carEvery, perRoad = o => every ? Math.round(o.len / every / 2) * 2 : Math.ceil(Math.max(2, o.len / 200) / 2) * 2
+    const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + perRoad(o), 0)
+    const e18 = L.net.graph.roads.e18 || every && Object.values(L.net.graph.roads).some(o => o.kind === 'e18') ? 14 : 0
     for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
   }
   // The raggare (RAGG_KINDS, a car each, main board only): idle until a meetup (meetStep), when each drives in from an
   // edge of the board to Kungsporten by the shortest way (TR.toLot), cruising slowly (vf), parks in a meet bay of its own
   // (KUNGS_MEET) for the meetup, and leaves the nearest way. They are cars like the others (out at night too, k 0), each
   // drawn as a model of its own (c.model, raggCar) in place of its instance
-  const RAGG_KINDS = L.map.id === 'main' ? ['yank', 'hatch', 'saloon', 'coupe', 'hatch'] : []
+  const RAGG_KINDS = L.map.id === 'main' ? ['yank', 'golf', 'volvo', 'lada', 'corolla'] : []
   for (const kind of RAGG_KINDS) cars.push({ kind: 'road', ragg: kind, vf: .62 + r() * .1, k: 0, v: 0, s: 0, P: null, meetP: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
   // The commuters: a car for each staff bay of a car park (lot.staff, kept out of lot.free) and one more, each driving
   // in from home to work by day (TR.toLot, into a staff bay that is free), standing there WORK_T s and driving home
@@ -1645,7 +1656,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const MEET_EVERY = [200, 420], MEET_T = [70, 110]
   let meetT = 60 + r() * 90
   let meetNews = null
-  const MEETS = [['kungsporten', KUNGS_MEET], ['snigel', SNIGEL_MEET]]
+  // (a map with its own lots on its own roads gives them: L.map.meets)
+  const MEETS = L.map.meets ?? [['kungsporten', KUNGS_MEET], ['snigel', SNIGEL_MEET]]
   function meetStep(dt) {
     if (!RAGG_KINDS.length) return
     const rs = cars.filter(c => c.ragg)
@@ -1670,7 +1682,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     for (const c of cars) {
       if (!c.P || c.wait > 0 || c.stuck || c.ghost > 0 || !shown(c)) continue
       const J = c.P.nodes[nextOpen(c)], to = J && (J.sL ?? J.sIn) - c.s
-      if (J && to >= 0 && to < c.v * c.v / (2 * DEC) + 1) { if (!committed.has(J.node)) committed.set(J.node, []); committed.get(J.node).push([c, J]) }
+      // (one standing still can stop: two standing in one lane, each 'committed', would each wait for the other)
+      if (J && c.v > .5 && to >= 0 && to < c.v * c.v / (2 * DEC) + 1) { if (!committed.has(J.node)) committed.set(J.node, []); committed.get(J.node).push([c, J]) }
     }
     // roads closed or opened: a car whose tour runs on to a closed road turns off another way (from a straight stretch,
     // not in a junction; one already on a closed road fades out, below)
@@ -1928,7 +1941,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   function buildPlaneRoute() {
     const g = L.airH + 2.3
     const R = (u, alt, v = 0) => { const [x, z] = fromRunway(u, v); return [x, g + alt, z] }
-    const W = (x, alt, z) => [x, g + alt, z]
+    // (the circuit round the board: its points given on the old board, oldAt puts them on the map shown)
+    const W = (x, alt, z) => { const [a, b] = oldAt(x, z); return [a, g + alt, b] }
     // [point, speed]
     const K = [
       [R(-86, 0), 3], [R(-60, 0), 14], [R(0, 0), 34], [R(40, 0), 42], [R(90, 6), 46], [R(170, 22), 48],
@@ -2104,7 +2118,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // each car is an invisible box (kind 'cruise') that picking and following use, posed on the path, and the instances
   // copy its matrix. The flashers are glow sprites too, so they read from far away. Built on the first cruise.
   const CRUISE_GAP = 10, CRUISE_V = 7
-  const cr = { P: infra.routes.cruise, list: [], t0: 0, dur: 0, meshes: [], glow: null, amber: null }
+  const cr = { P: infra.routes.cruise, list: [], t0: 0, dur: 0, meshes: [], glow: null, amber: null, red: null }
   const cruiseBuild = () => {
     const N = Math.floor(cr.P.lap / CRUISE_GAP)
     const proxyGeo = new THREE.BoxGeometry(5.6, 1.8, 2.2).translate(0, .9, 0), proxyMat = new THREE.MeshBasicMaterial({ visible: false })
@@ -2114,29 +2128,35 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       root.add(o); all.push(o); cr.list.push(o)
     }
     cr.amber = [0, 1].map(() => new THREE.MeshStandardMaterial({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 0, roughness: .4 }))
+    // the outer tail lights flash red (an old American car's rear indicators), so each beat has its own red
+    cr.red = [0, 1].map(() => { const m = MAT.red.clone(); m.emissive.set(0xff0800); return m })
     const inst = (geo, mat, n, shadow) => {
       const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.castShadow = shadow; m.visible = false
       root.add(m); cr.meshes.push(m); return m
     }
-    const body = inst(cruiserBody, MAT.vcShiny, N, true), roof = inst(cruiserRoof, MAT.vcShiny, N, true)
+    // (a roof in its own paint only if the model has one: cruiserRoof)
+    const body = inst(cruiserBody, MAT.vcShiny, N, true), roof = cruiserRoof && inst(cruiserRoof, MAT.vcShiny, N, true)
     const c = new THREE.Color()
     for (let i = 0; i < N; i++) {
       const [b, r] = CRUISER_PAINT[(i * 7) % CRUISER_PAINT.length]
-      body.setColorAt(i, c.set(b)); roof.setColorAt(i, c.set(r))
+      body.setColorAt(i, c.set(b)); roof?.setColorAt(i, c.set(r))
     }
-    cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N), inst(cruiserLamps.rear, MAT.red, N),
-      // the flashers: every other car on the other beat
-      inst(cruiserAmber, cr.amber[0], Math.ceil(N / 2)), inst(cruiserAmber, cr.amber[1], Math.floor(N / 2))]
-    cr.beam = inst(beamPair(2.72, .72), beamMat(TONE.old.beam), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
-    // the glow: four sprites a car, additive, in two sets that blink in turn
-    const tex = amberGlow()
-    cr.glow = [0, 1].map(k => {
-      const n = (k ? Math.floor(N / 2) : Math.ceil(N / 2)) * AMBER_AT.length
+    // the flashers, amber in front and the outer tail lights behind: every other car on the other beat (the inner tail
+    // lights stay lit)
+    const half = k => k ? Math.floor(N / 2) : Math.ceil(N / 2)
+    cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N), inst(cruiserTail.steady, MAT.red, N),
+      inst(cruiserAmber, cr.amber[0], half(0)), inst(cruiserAmber, cr.amber[1], half(1)),
+      inst(cruiserTail.flash, cr.red[0], half(0)), inst(cruiserTail.flash, cr.red[1], half(1))]
+    cr.beam = inst(beamPair(CRUISER_BEAM.front, CRUISER_BEAM.z), beamMat(TONE.old.beam), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
+    // the glow: a sprite at each side's flashers, amber in front (AMBER_AT) and red behind (TAIL_AT), additive, in two
+    // sets a colour that blink in turn
+    cr.glow = [[AMBER_AT, amberGlow()], [TAIL_AT, redGlow()]].flatMap(([at, tex]) => [0, 1].map(k => {
+      const n = half(k) * at.length
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
       const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, size: 5.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }))
       pts.frustumCulled = false; pts.visible = false; pts.userData.noSnow = true; root.add(pts); cr.meshes.push(pts)
-      return pts
-    })
+      return { at, k, pts, pos: geo.attributes.position }
+    }))
   }
   const _v = new THREE.Vector3()
   const cruise = {
@@ -2152,7 +2172,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (!cr.dur) return
       const tt = performance.now() / 1000 - cr.t0
       if (tt >= cr.dur) { cr.dur = 0; for (const o of [...cr.list, ...cr.meshes]) { o.visible = false; o.userData.gapHid = false } return }
-      const N = cr.list.length, [body, roof, rest, lf, lr, a0, a1, beam] = cr.parts, gp = cr.glow.map(g => g.geometry.attributes.position)
+      const N = cr.list.length, [body, roof, rest, lf, lr, a0, a1, r0, r1, beam] = cr.parts
       const gaps = L.net.gaps?.length > 0
       cr.list.forEach((o, i) => {
         // the second lap of the doubled ring: room for the wheelbase on both sides (see routes.cruise)
@@ -2162,20 +2182,21 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         const onGap = gaps && L.net.gapAt(o.position.x, o.position.z)
         o.scale.setScalar(onGap ? 0 : CAR_SIZE)
         o.updateMatrix()
-        for (const m of [body, roof, rest, lf, lr, beam]) m.setMatrixAt(i, o.matrix)
+        for (const m of [body, roof, rest, lf, lr, beam]) m?.setMatrixAt(i, o.matrix)
         const k = i % 2, j = i >> 1
-        ;(k ? a1 : a0).setMatrixAt(j, o.matrix)
-        AMBER_AT.forEach(([x, y, z], q) => {
-          if (onGap) gp[k].setXYZ(j * AMBER_AT.length + q, 0, -999, 0)
-          else { _v.set(x, y, z).applyMatrix4(o.matrix); gp[k].setXYZ(j * AMBER_AT.length + q, _v.x, _v.y, _v.z) }
+        ;(k ? a1 : a0).setMatrixAt(j, o.matrix); (k ? r1 : r0).setMatrixAt(j, o.matrix)
+        for (const g of cr.glow) if (g.k === k) g.at.forEach(([x, y, z], q) => {
+          if (onGap) g.pos.setXYZ(j * g.at.length + q, 0, -999, 0)
+          else { _v.set(x, y, z).applyMatrix4(o.matrix); g.pos.setXYZ(j * g.at.length + q, _v.x, _v.y, _v.z) }
         })
       })
-      for (const m of cr.parts) m.instanceMatrix.needsUpdate = true
+      for (const m of cr.parts) if (m) m.instanceMatrix.needsUpdate = true
       beamNight(beam, nightK)
-      for (const a of gp) a.needsUpdate = true
-      // hazard flashers, about 1.5 a second, the two sets in turn
-      const on = still ? 1 : (Math.sin(tt * 9.4) > 0 ? 1 : 0)
-      ;[on, still ? 1 : 1 - on].forEach((v, k) => { cr.amber[k].emissiveIntensity = v * 4; cr.glow[k].material.opacity = v * .95 })
+      for (const g of cr.glow) g.pos.needsUpdate = true
+      // hazard flashers, about 1.5 a second, the two sets in turn; off, a tail light is just lit as at night (MAT.red)
+      const on = still ? 1 : (Math.sin(tt * 9.4) > 0 ? 1 : 0), beat = [on, still ? 1 : 1 - on]
+      beat.forEach((v, k) => { cr.amber[k].emissiveIntensity = v * 4; cr.red[k].emissiveIntensity = v ? 3.2 : MAT.red.emissiveIntensity })
+      for (const g of cr.glow) g.pts.material.opacity = beat[g.k] * (g.at === TAIL_AT ? .8 : .95)
     },
   }
 
@@ -2337,7 +2358,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // (the traffic lights, for probing their clocks from a script: lights.js)
     debugLights: () => lights,
     lightsAt: node => !!lights.at(node),
-    lightsList: () => lights.list.map(l => ({ x: Math.round(l.x), z: Math.round(l.z), thru: l.thru, s0: lights.state(l, 0), s1: lights.state(l, 1), skip: l.skip, held: +l.sig.held.toFixed(1), want: l.group[0].want ? l.group[0].want.map(v => +v.toFixed(1)) : null })),
+    lightsList: () => lights.list.map(l => ({ x: Math.round(l.x), z: Math.round(l.z), thru: l.thru, side: [...new Set(l.node.m.map(m => m.id))].filter(id => id !== l.thru), s0: lights.state(l, 0), s1: lights.state(l, 1), skip: l.skip, held: +l.sig.held.toFixed(1), want: l.group[0].want ? l.group[0].want.map(v => +v.toFixed(1)) : null })),
     // a lit junction's lights now (debug mode): its through road, and the state of each phase ('g', 'y', 'r'), and how
     // long its all-red has been held for a busy box
     lightState(node) { const l = lights.at(node); return l ? { thru: l.thru, main: lights.state(l, 0), other: lights.state(l, 1), held: l.sig.held, want: l.group[0].want ?? null } : null },
@@ -2375,6 +2396,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       return out.map(c => cars.indexOf(c))
     },
     // (and the state of each of them: for the scenario's scripts)
+    debugClaims(x, z) { const out = []; for (const [n, m] of claims) if (Math.hypot(n.p[0] - x, n.p[1] - z) < 30) for (const [o, K] of m) out.push({ i: cars.indexOf(o), x: Math.round(o.x), z: Math.round(o.z), v: +o.v.toFixed(1), why: o.why, jwhy: o.jwhy, lit: o.lit, held: +(o.held || 0).toFixed(0), thru: K.thru ?? null, ghost: o.ghost > 0, shown: shown(o) }); for (const [n, a] of committed) if (Math.hypot(n.p[0] - x, n.p[1] - z) < 30) for (const [o] of a) out.push({ com: cars.indexOf(o), x: Math.round(o.x), z: Math.round(o.z), v: +o.v.toFixed(1) }); for (const [n, f] of prio) if (Math.hypot(n.p[0] - x, n.p[1] - z) < 30) out.push({ prio: cars.indexOf(f) }); return out },
     debugQueueState: ids => ids.map(i => { const c = cars[i]; return c && { i, s: +c.s.toFixed(1), v: +c.v.toFixed(1), why: c.why ?? null, jwhy: c.jwhy ?? null, lit: !!c.lit, held: +(c.held || 0).toFixed(1), ghost: c.ghost > 0, x: Math.round(c.x), z: Math.round(c.z) } }),
     debugQueueLeft(ids) { return ids.filter(i => { const c = cars[i]; if (!c?.P || c.qNode == null) return false; const J = c.P.nodes.find(J => J.node === c.qNode); if (J && c.s < J.sOut) return true; c.qNode = null; return false }).length },
     // developer mode (world index.js, shift-click): one of the player's trucks back to its depot, a bus to the bus station
