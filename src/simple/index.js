@@ -31,7 +31,7 @@ import { buildVehicles } from '../world/vehicles.js'
 import { Path } from '../world/geo.js'
 import { pickLights } from './traffic.js'
 import { routeKit, dirtWorks, buildRail } from '../world/infra.js'
-import { planner } from './ways.js'
+import { planner, smallStreets } from './ways.js'
 import { faceStreets, gateTracks, placeDirt, fleetRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from '../world/land.js'
@@ -240,7 +240,8 @@ export async function createWorld(container, hooks, opts = {}) {
     L.keepOut = (x, z, pad = 0) => onPlot(x, z, pad) || onLots(x, z, pad) || refPlan.onRefinery(x, z, pad)
   }
   // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
-  const ways = planner(L.net.graph)
+  // (the trucks and buses keep to the main roads: ways.js smallStreets)
+  const ways = planner(L.net.graph, { weight: smallStreets(L.roads, N) })
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))

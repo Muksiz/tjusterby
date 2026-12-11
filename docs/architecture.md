@@ -829,6 +829,10 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
 - The tankers and dump trucks (issue #142): the board writes each route by hand, street by street (`world/infra.js`);
   here `ways.js` `planner` finds the shortest way along the streets through the traffic graph, round the roundabouts
   on it, snapping a point to the nearest street that is joined to the rest (not the motorway, which only its ramps join).
+  The trucks and buses keep to the main roads: its `weight` (`smallStreets`) makes a small street (OpenStreetMap's
+  unclassified, residential and the like, or a lot's road with no class) cost `SMALL_COST` (4) times its length, so it
+  is taken only where it must be (a yard's own road, the last way in), never as a shortcut (the tankers once ran down
+  Drägsby gårds väg).
   `fleet.js` `fleetRoutes` builds the routes `world/vehicles.js` reads (`infra.routes`) with the board's own route
   builder, `world/infra.js` `routeKit`: the tankers out of Kullo depot's lot to the Snigel station and back, or off the
   board towards Kotka (the street end nearest the north-east corner); the dump trucks from Box Schakt's yard to the four
