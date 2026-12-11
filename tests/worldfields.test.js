@@ -77,6 +77,15 @@ describe('Snigel', () => {
   })
 })
 
+describe('Box Schakt', () => {
+  test('the dumpers keep to their own lane from the yard out to the street, so one in passes one out', () => {
+    const R = mainRoutes(mainMap()), all = [...Object.values(R.dumpers), ...(R.coffee ?? [])]
+    expect(all.length).toBeGreaterThan(0)
+    // (past the loading spot, through the gate and along the track to the street: well off the middle each way)
+    for (const P of all) for (let s = 10; s < 60; s += 1) expect(P.laneAt(s)).toBeGreaterThan(1.2)
+  })
+})
+
 describe('the ground', () => {
   const M = mainMap(), L = M.L
   test('lies flush with every roundabout, all round its ring', () => {
@@ -90,8 +99,8 @@ describe('the ground', () => {
   test('eases away from every roundabout, with no step down just past its edge', () => {
     // (the ground may fall away at most 1 in 2 from the ring's outer edge: not straight down under it)
     for (const nd of ringsOf(L.net.N)) for (let k = 0; k < 48; k++) for (const dr of [.5, 1.5, 2.5, 3.5, 5, 7]) {
-      const a = k * Math.PI / 24, r = nd.ring.ro + dr
-      expect(nd.y - .1 - L.height(nd.x + Math.cos(a) * r, nd.z + Math.sin(a) * r) - dr * .5).toBeLessThan(.05)
+      const a = k * Math.PI / 24, r = nd.ring.ro + dr, x = nd.x + Math.cos(a) * r, z = nd.z + Math.sin(a) * r
+      expect(nd.y - .1 - L.height(x, z) - dr * .5).toBeLessThan(.05)
     }
   })
   test('nowhere rises over Snigel\'s lot, out to its edges', () => {

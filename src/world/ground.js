@@ -52,8 +52,10 @@ export function roadBeds(streets, reach = 12, natural = null) {
       const w = Math.max(a.w ?? r.w, b.w ?? r.w), hw = w * .5
       const lim = reach + hw, lim2 = lim >= 0 ? (lim + 1e-9) * (lim + 1e-9) : -1
       const piece = { ax, az, ay, dx, dz, by, l2, w, hw, lim2, disc: !!r.disc }
-      for (let cj = Math.floor((Math.min(az, bz) - reach) / C); cj <= Math.floor((Math.max(az, bz) + reach) / C); cj++)
-        for (let ci = Math.floor((Math.min(ax, bx) - reach) / C); ci <= Math.floor((Math.max(ax, bx) + reach) / C); ci++) {
+      // (in every cell within reach of its edge: a wide piece's, a roundabout's disc, reaches further from its line)
+      const R = reach + hw
+      for (let cj = Math.floor((Math.min(az, bz) - R) / C); cj <= Math.floor((Math.max(az, bz) + R) / C); cj++)
+        for (let ci = Math.floor((Math.min(ax, bx) - R) / C); ci <= Math.floor((Math.max(ax, bx) + R) / C); ci++) {
           const k = key(ci, cj)
           let cell = cells.get(k)
           if (!cell) { cell = []; cells.set(k, cell) }
@@ -129,7 +131,9 @@ export function roadBeds(streets, reach = 12, natural = null) {
             if (dy < down) down = dy
           }
         }
-        const c = top + (edge > CAP ? edge - CAP : 0)
+        // (never over the road's own bed, but under a road raised more than FILL that is the road's height, not FILL's: the
+        // ground may come up to it from something else, a roundabout's disc)
+        const c = by - ROAD_UP + (edge > CAP ? edge - CAP : 0)
         if (c < cap) cap = c
       }
       let res = nat + up + down
@@ -139,8 +143,9 @@ export function roadBeds(streets, reach = 12, natural = null) {
       if (out <= 0) return discY
       const dy = res - discY, ease = (dy < 0 ? -dy : dy) * BANK + 3
       if (out >= ease) return res
-      const k = out / ease
-      return discY + dy * k * k * (3 - 2 * k)
+      const k = out / ease, y = discY + dy * k * k * (3 - 2 * k)
+      // (never over another road's bed: the cap the other roads give)
+      return y < cap ? y : cap
     },
     // zero-allocation hot path identical to: const b = near(x, z); return b ? Math.max(0, b.d - b.w / 2) : 99
     distAt(x, z) {
@@ -195,8 +200,7 @@ export function groundAt(nat, beds) {
     const dy = groundY(nat, bed) - nat
     if (dy > up) up = dy
     if (dy < down) down = dy
-    const top = Math.min(bed.y - ROAD_UP, nat + FILL)
-    cap = Math.min(cap, top + Math.max(0, bed.d - bed.w / 2 - CAP))
+    cap = Math.min(cap, bed.y - ROAD_UP + Math.max(0, bed.d - bed.w / 2 - CAP))
   }
   return Math.min(nat + up + down, cap)
 }

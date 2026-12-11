@@ -271,8 +271,10 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   const laneOut = p => 1.6 * smoothK(Y.home[1], Y.home[1] + 6, yardZ(p))
   const gateL = schaktAt(Y.gate, 28)
   const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, laneOut]
-  // (from the gate to a point, and back from it to the gate)
-  const fromYard = to => { const w = streets(gateL, to); return w && [yardOut, ...offRoad(gateL, w.from), ...w.pieces] }
+  // (from the gate to a point, and back from it to the gate. The track from the gate out to the street has two lanes as
+  // the yard has, so one coming in passes one going out: on the middle of it they met nose to nose)
+  const gateTrack = (a, b) => offRoad(a, b).map(pc => [pc[0], pc[1], pc[2], 1.6])
+  const fromYard = to => { const w = streets(gateL, to); return w && [yardOut, ...gateTrack(gateL, w.from), ...w.pieces] }
   // the tips (TIPS): each truck to one, along the streets and the spur to its end
   const tipWay = k => ['field', TIPS[k][0], tipEnd(TIPS[k]), 0]
   routes.dumpers = {}
@@ -305,7 +307,7 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     const gate = bilAt(-1, 22), sw = streets(gateL, gate)
     if (sw) routes.coffee = Array.from({ length: 10 }, (_, i) => {
       const bx = -12.6 + i * 3.2, onLot = [...track(gate, bilAt(bx, 15)), ...track(bilAt(bx, 15), bilAt(bx, 7)).slice(1)].map(p => Object.assign(p, { y: bilY }))
-      const Q = route([yardOut, ...offRoad(gateL, sw.from), ...sw.pieces, ...offRoad(sw.to, gate), ['lot', { pts: onLot }, null, 0]])
+      const Q = route([yardOut, ...gateTrack(gateL, sw.from), ...sw.pieces, ...offRoad(sw.to, gate), ['lot', { pts: onLot }, null, 0]])
       return Object.assign(Q, { coffee: true, rest: true, backOut: { via: bilAt(Math.max(bx - 2, -11), 17.2), s: Q.len - 12.5 } })
     })
   }
