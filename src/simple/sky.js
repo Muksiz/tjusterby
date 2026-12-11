@@ -25,6 +25,7 @@ export const SKY = {
 
 // scene: the map's; lights: { hemi, sun } as index.js made them; bg: the scene's background colour (also the fog's)
 export function buildSky(scene, renderer, { hemi, sun, bg, quality = 'high' }) {
+  let isLow = quality === 'low'
   const moon = new THREE.DirectionalLight(0x8fb0ff, 0)
   scene.add(moon, moon.target)
   const C_DAY = new THREE.Color(), C_NIGHT = new THREE.Color(), C_DUSK = new THREE.Color(), C_DEEP = new THREE.Color(0x03050a)
@@ -32,7 +33,7 @@ export function buildSky(scene, renderer, { hemi, sun, bg, quality = 'high' }) {
   const sunCol = new THREE.Color(), tmp = new THREE.Color(), tint = new THREE.Color()
   // stars: a dome of points that travels with the camera, so they sit at infinity; they fade in with the night
   const stars = (() => {
-    const n = quality === 'high' ? 1600 : 800, r = rng(77), R = 15000
+    const n = 1600, r = rng(77), R = 15000
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) {
       const y = r.range(-.04, 1), a = r() * Math.PI * 2, h = Math.sqrt(1 - y * y)
@@ -43,6 +44,7 @@ export function buildSky(scene, renderer, { hemi, sun, bg, quality = 'high' }) {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    geo.setDrawRange(0, isLow ? 400 : 1600)
     const cv = document.createElement('canvas'); cv.width = cv.height = 32
     const g = cv.getContext('2d'), grad = g.createRadialGradient(16, 16, 0, 16, 16, 16)
     grad.addColorStop(0, '#fff'); grad.addColorStop(.35, 'rgba(255,255,255,.7)'); grad.addColorStop(1, 'rgba(255,255,255,0)')
@@ -62,6 +64,11 @@ export function buildSky(scene, renderer, { hemi, sun, bg, quality = 'high' }) {
     // the light the particles take (smoke and the like darken at night)
     tint,
     setTheme(name) { const [d, n, k] = SKY[name] ?? SKY.green; C_DAY.set(d); C_NIGHT.set(n); C_DUSK.set(k) },
+    setQuality(q) {
+      isLow = q === 'low'
+      stars.geometry.setDrawRange(0, isLow ? 400 : 1600)
+      stars.material.size = 3.2 * renderer.getPixelRatio()
+    },
     // tod: the time of day; deep: 0..1 how much darker than an ordinary night (Kreppelby's cruise); winter: 0..1 the
     // snow's fade; at: the point looked at (THREE.Vector3), the camera's position, and night-lit materials
     // ([material, by day, at night]). Returns the sun's direction and the night.
@@ -74,8 +81,9 @@ export function buildSky(scene, renderer, { hemi, sun, bg, quality = 'high' }) {
       moon.position.copy(at).add(MOON_AT); moon.target.position.copy(at)
       hemi.color.set(0xcfe6ff).lerp(tmp.set(0x33457a), night)
       hemi.groundColor.set(0x5d6b3a).lerp(tmp.set(0xa9b4bf), winter).lerp(tmp.set(0x0e1622), night)
-      hemi.intensity = lerp(.95, .45, night) * (1 - .8 * dn)
-      scene.environmentIntensity = lerp(.5, .14, night) * (1 - .85 * dn)
+      // (on low quality IBL is disabled, so boost hemisphere slightly to keep shaded faces readable)
+      hemi.intensity = lerp(.95, .45, night) * (1 - .8 * dn) * (isLow ? 1.15 : 1)
+      scene.environmentIntensity = isLow ? 0 : lerp(.5, .14, night) * (1 - .85 * dn)
       bg.copy(C_DAY).lerp(C_NIGHT, night).lerp(C_DUSK, s.dusk * .35).lerp(C_DEEP, dn * .85)
       if (scene.fog) scene.fog.color.copy(bg)
       stars.material.opacity = smooth(.3, 1, night)

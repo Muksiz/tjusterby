@@ -63,6 +63,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   replay(N, actionsOf(LOVISA_ROADS), roadEnv)
   progress('Lägger Lovisas vägar…')
   const roads = buildRoads(scene, N, { natural, water, wet })
+  roads.setQuality(low)
   const L = roads.L
   L.net.env = { ...roadEnv, rail: (x, z) => L.railD?.(x, z) ?? 99 }
   L.sdf = seaSdf(water, S)
@@ -185,6 +186,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   const dcBurnt = place(dataCentre(true), SITES.dc, .4, 'lovisaDc')
   dcObj.visible = dcBurnt.visible = false
   const emit = buildParticles(scene)
+  emit.setQuality(quality)
   // the riot on the square: people gather as Lovisa's anger climbs past 40, all of them by RIOT
   const CROWD = 70, cr2 = rng(83), crowd = []
   const [sx, sz] = SITES.square
@@ -267,7 +269,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   // ---------- the sea, the forest, the winter, what is heard ----------
   const boats = buildBoats(L, scene, { z0: fromOld(S, 0, 420)[1], n: 14 })
   const gulls = buildGulls(scene, (x, z) => fromOld(S, x, z))
-  const forest = createForest(scene, { yAt: (x, z) => L.height(x, z), low, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }) })
+  const forest = createForest(scene, { yAt: (x, z) => L.height(x, z), rect: S, low, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }) })
   const wint = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce, spot: false })
   wint.set(winter, true)
   snowifyScene(scene)
@@ -278,17 +280,26 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   })()
 
   const pickables = () => [...vehicles.all, ...goods, st.group, harbour, dump, dcObj, dcBurnt, fortObj, plantObj, ...marks].filter(o => o.visible !== false)
-  let shownRail = null, snowAcc = 0
+  let shownRail = null
   return {
     board,
     scene, L, S, SITES, terrain, forest, roads, emit, vehicles, infra, overlay, winter: wint, listen, station: st, loop,
     groundAt, pickables,
+    setQuality(q) {
+      const isLow = q === 'low'
+      terrain.setQuality(isLow)
+      forest.setQuality(isLow)
+      roads.setQuality(isLow)
+      wint.setQuality(q)
+      emit.setQuality(q)
+    },
     // what can be followed here: its vehicles and the freight train
     followable: () => [...vehicles.all, ...goods],
     // what the camera starts on: the town from the station's side
     home: [SITES.square[0], SITES.square[1] - 40],
     // the player's trains, as many as on the main map, once Östbanan is built; what the player owns here
     sync(G, railDone) {
+      const had = vehicles.all.length
       if (railDone !== shownRail) { rail.show(railDone ? 1 : 0); st.group.visible = railDone; shownRail = railDone }
       vehicles.trains.set(railDone ? G.tag : 0, 3)
       vehicles.trains.setFreight(G.freight || 0)
@@ -297,13 +308,14 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
       dump.visible = deck.visible = !!lv.sophamn
       dcObj.visible = !!lv.karn && !lv.albert; dcBurnt.visible = !!lv.albert
       vehicles.sopbil.set(lv.albert ? 0 : lv.sopbil || 0)
+      if (vehicles.all.length > had) snowifyScene(scene)
       people.count = Math.min(crowd.length, Math.round(CROWD * clamp((lv.lang - 40) / 35, 0, 1)) || 0)
       torches.on = !!lv.riot && !lv.albert
       if (lv.albert) sabotage()
     },
     // t: the clock (s), dt; night 0..1; still: reduced motion; eye: the camera's position, at: the point it looks at,
     // dist: how far apart. Returns how many terrain chunks are still to come (terrain.update)
-    update(t, dt, night, still, { eye, at, dist }) {
+    update(t, dt, night, still, { eye, at, dist, camera }) {
       vehicles.update(t, dt, still, null, night)
       updateGoods(still ? 200 : t, night)
       for (const c of cranes) c.userData.jib.rotation.y = Math.sin(t * .12 + c.position.z) * .9
@@ -322,9 +334,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
         people.instanceMatrix.needsUpdate = true
       }
       emit.update(dt, still)
-      // (trees planted since: the snow reaches their materials)
-      if ((snowAcc += dt) > 1.5) { snowAcc = 0; snowifyScene(scene) }
-      forest.update(at, dist)
+      forest.update(at, dist, camera)
       return terrain.update(eye)
     },
   }

@@ -44,13 +44,58 @@ const BEAM = { x: HEAD.max.x - .05, z: (HEAD.min.z + HEAD.max.z) / 2, y: (HEAD.m
 const hoseGeo = merge([part(cyl(.1, .1, 2.3, 8), 0x1d1f21, { x: -3, y: 1.4, z: 1.25, rx: 2.164 }), part(box(.4, .4, .4), 0x9aa0a3, { x: -3, y: 1.25, z: 1.3 })])
 hoseGeo.translate(-KINGPIN, 0, 0)
 
+// lightweight box shadow proxies (inset slightly so they never expand the tanker's bounding box) and AABB raycasting
+// so the high-poly Tinkercad meshes neither submit ~39K triangles to the shadow map nor brute-force raycast on hover
+const SHADOW_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+SHADOW_MAT.userData.noSnow = true
+SHADOW_MAT.userData.noGem = true
+function shadowBox(geo) {
+  if (!geo.boundingBox) geo.computeBoundingBox()
+  const { min, max } = geo.boundingBox, inset = .05
+  const bg = new THREE.BoxGeometry(Math.max(.1, max.x - min.x - inset * 2), Math.max(.1, max.y - min.y - inset * 2), Math.max(.1, max.z - min.z - inset * 2))
+  bg.translate((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2)
+  return bg
+}
+const cabShadowGeo = shadowBox(cab.rest), trailerShadowGeo = shadowBox(trailerGeo.rest)
+const makeShadowProxy = bg => {
+  const m = new THREE.Mesh(bg, SHADOW_MAT)
+  m.castShadow = true; m.receiveShadow = false
+  m.raycast = () => {}
+  m.userData.noSnow = true; m.userData.noGem = true
+  return m
+}
+const _inv = new THREE.Matrix4(), _ray = new THREE.Ray(), _pt = new THREE.Vector3()
+function boxRay(geo) {
+  if (!geo.boundingBox) geo.computeBoundingBox()
+  const bb = geo.boundingBox
+  return function raycast(raycaster, intersects) {
+    if (this.material === undefined || this.matrixWorld.determinant() === 0) return
+    _inv.copy(this.matrixWorld).invert()
+    _ray.copy(raycaster.ray).applyMatrix4(_inv)
+    if (!_ray.intersectBox(bb, _pt)) return
+    const pt = _pt.clone().applyMatrix4(this.matrixWorld)
+    const distance = raycaster.ray.origin.distanceTo(pt)
+    if (distance < raycaster.near || distance > raycaster.far) return
+    intersects.push({ distance, point: pt, object: this })
+  }
+}
+
 // (i: which truck; they all look the same, in the hauliers' one livery)
 export const lastbil = () => {
   const g = vehicle(cab.rest, { front: cab.front, rear: cab.rear })
+  const cabMesh = g.children[0], cabFront = g.children[1]
+  cabMesh.castShadow = false
+  g.add(makeShadowProxy(cabShadowGeo))
   addBeams(g, BEAM.x, BEAM.z, BEAM.y)
   const trailer = new THREE.Group(); trailer.position.x = KINGPIN
+  const trailerMesh = mesh(trailerGeo.rest, MAT.vcShiny, { shadow: false })
   const hose = mesh(hoseGeo, MAT.vc)
-  trailer.add(mesh(trailerGeo.rest, MAT.vcShiny), new THREE.Mesh(trailerGeo.rear, MAT.red), hose)
+  trailer.add(trailerMesh, makeShadowProxy(trailerShadowGeo), new THREE.Mesh(trailerGeo.rear, MAT.red), hose)
+  if (!globalThis.__ASSET_TRACE) {
+    cabMesh.raycast = boxRay(cab.rest)
+    cabFront.raycast = boxRay(cab.front)
+    trailerMesh.raycast = boxRay(trailerGeo.rest)
+  }
   hose.visible = false; g.add(trailer)
   g.userData.hose = hose; g.userData.trailer = trailer
   // the marker lamps (always lit) and the indicators (userData.markers(side, t): side -1 left, 1 right, 2 all), on the

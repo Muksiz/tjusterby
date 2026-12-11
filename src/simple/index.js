@@ -17,7 +17,8 @@ import { setRoadActions, actionsOf, replay } from '../world/roadgraph.js'
 import { applyLive, createRoadTool } from '../world/roadtool.js'
 import { createForest, buildHouses } from './nature.js'
 import { plantChunk, houseGrid } from './forest.js'
-import { buildPlaces } from './places.js'
+import { buildPlaces, buildRefinery } from './places.js'
+import { planRefinery, levelRefinery, signAngle } from './refinery.js'
 import { buildOverlay } from '../world/overlay.js'
 import { debugMode } from '../world/debugmode.js'
 import { KIND } from './paint.js'
@@ -66,6 +67,8 @@ import { buildBales } from '../world/towns.js'
 import { buildTabletop } from '../world/tabletop.js'
 import { buildWatcher } from '../world/watcher.js'
 import { hindharForest, treesIn } from './watch.js'
+import { wind } from '../assets/nature/tree.js'
+import { setDetailLow } from '../assets/vehicles/detail.js'
 
 // where each project is built, for its beacon (as src/world/index.js api.project has it; read when asked, once the
 // places are laid)
@@ -87,7 +90,7 @@ const AIR_ANIM = 6
 
 export async function createWorld(container, hooks, opts = {}) {
   const reduce = !!opts.reduceMotion
-  const quality = opts.quality === 'low' ? 'low' : 'high'
+  let curQuality = opts.quality === 'low' ? 'low' : 'high'
   const progress = opts.onProgress || (() => {})
   const board = 'main', S = SIMPLE[board]
   setBoard(S)
@@ -95,9 +98,10 @@ export async function createWorld(container, hooks, opts = {}) {
   // apart from the old board's ('main')
   const ROAD_BOARD = 'ny-' + board
   setRoadActions(opts.roads)
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 2 : 1))
-  renderer.shadowMap.enabled = true
+  setDetailLow(curQuality === 'low')
+  const renderer = new THREE.WebGLRenderer({ antialias: curQuality === 'high', powerPreference: 'high-performance' })
+  renderer.setPixelRatio(Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1))
+  renderer.shadowMap.enabled = curQuality === 'high'
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
@@ -112,9 +116,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const bg = new THREE.Color(0xa9c4d6)
   scene.background = bg
   scene.fog = new THREE.Fog(bg, 1500, 9000)
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture
-  scene.environmentIntensity = .5
+  const pmrem = new THREE.PMREMGenerator(renderer), envScene = new RoomEnvironment()
+  scene.environment = pmrem.fromScene(envScene, .04).texture
+  envScene.dispose(); pmrem.dispose()
+  scene.environmentIntensity = curQuality === 'high' ? .5 : 0
 
   const camera = new THREE.PerspectiveCamera(36, 1, .5, 20000)
   const controls = new MapControls(camera, el)
@@ -130,8 +135,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5d6b3a, .9)
   scene.add(hemi)
   const sun = new THREE.DirectionalLight(0xfff4e0, 3)
-  sun.castShadow = true
-  sun.shadow.mapSize.set(quality === 'high' ? 4096 : 2048, quality === 'high' ? 4096 : 2048)
+  sun.castShadow = curQuality === 'high'
+  sun.shadow.mapSize.set(4096, 4096)
   sun.shadow.bias = -.0004
   sun.shadow.normalBias = .4
   scene.add(sun, sun.target)
@@ -147,8 +152,10 @@ export async function createWorld(container, hooks, opts = {}) {
   useGamePlaces(S, places.game ?? {})
   // (Kungsporten's car park turned with its stores, as the import placed them)
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
-  // the airport's plot (airport.js): level, open and clear of streets, houses and water from the start, as on the board
-  const plot = levelPlot(ground0), natural = plot.height
+  // the airport's plot (airport.js): level, open and clear of streets, houses and water from the start, as on the board;
+  // Sköldvik oil refinery (refinery.js): its footprints levelled to a graded industrial pad
+  const refPlan = planRefinery()
+  const plot = levelPlot(ground0), refLevel = levelRefinery(plot.height, refPlan), natural = refLevel.height
   clearPlot(N)
   const wlev = B.wlev
   {
@@ -174,6 +181,7 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Lägger vägarna…', .48)
   await paint()
   const roads = buildRoads(scene, N, { natural, water, wet })
+  roads.setQuality(curQuality === 'low')
   const L = roads.L
   // (what a road the player builds is planned in, roadtool.js roadEnv: the railway too, once it is laid)
   L.net.env = { ...roadEnv, rail: (x, z) => L.railD?.(x, z) ?? 99 }
@@ -182,7 +190,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the ground as drawn: Hammars' flood lowers it where the sea comes, groundY, once it is built below)
   let flood = null
   const drawnY = (x, z) => flood ? flood.groundY(x, z, L.height(x, z)) : L.height(x, z)
-  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: quality === 'low' })
+  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low' })
   buildWater(scene, wlev, meta.water, terrain.water.material)
   const groundAt = (x, z) => Math.max(0, L.height(x, z))
   // Östbanan (rail.js): the board's line on this map, riding over the ground and up over the roads and the water
@@ -193,7 +201,7 @@ export async function createWorld(container, hooks, opts = {}) {
   await paint()
   // (none on the railway's way: as on the board, it is kept clear from the start)
   const houses = houseList(hlist)
-    .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2))
+    .filter(o => L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2))
   const houseMesh = buildHouses(scene, houses, L.height)
   buildPlaces(scene, places, L.height)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
@@ -202,14 +210,16 @@ export async function createWorld(container, hooks, opts = {}) {
     lot.position.set(x, L.height(x, z), z); lot.rotation.y = a
     scene.add(lot)
   }
-  // (no tree on a house, a tank or a landmark)
-  const SITE_R = { cathedral: 16, kungsporten: 34, refinery: 40 }
+  // (no tree on a house, the refinery or a landmark)
+  const SITE_R = { cathedral: 16, kungsporten: 34 }
   // (nor on the airport's plot: its own forest, buildAirForest, stands there until it is felled)
   const plotPts = []
   for (let u = -AIR.len / 2 - PLOT.du; u <= AIR.len / 2 + PLOT.du; u += 8) for (let v = PLOT.v0; v <= PLOT.v1; v += 8) { const [x, z] = fromRunway(u, v); plotPts.push({ x, z, w: 12, d: 12 }) }
-  // (the landmarks, the refinery's tanks and the game's places: no road through them either, roadtool.js)
-  const siteList = [...places.tanks.map(t => ({ x: t.x, z: t.z, w: t.r * 1.5, d: t.r * 1.5 })),
-    ...Object.entries(places.sites).filter(([, p]) => p).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
+  const refSignA = signAngle(SITES.refSign, L.roads)
+  // (the landmarks, the refinery and the game's places: no road through them either, roadtool.js)
+  const siteList = [
+    ...refPlan.clearances(SITES.refSign, refSignA),
+    ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
     ...Object.entries(places.game ?? {}).filter(([k, p]) => typeof p[0] === 'number' && places.rooms?.[k] > 0).map(([k, p]) => ({ x: p[0], z: p[1], w: places.rooms[k] * 1.42, d: places.rooms[k] * 1.42 }))]
   const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...houses, ...siteList])
   let hg = freeOf([])
@@ -217,7 +227,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const sg = houseGrid(siteList)
     L.houses = houses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
     L.nearSite = (x, z, pad = 0) => !sg.free(x, z, pad)
-    L.keepOut = (x, z, pad = 0) => onPlot(x, z, pad) || onLots(x, z, pad)
+    L.keepOut = (x, z, pad = 0) => onPlot(x, z, pad) || onLots(x, z, pad) || refPlan.onRefinery(x, z, pad)
   }
   // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
   const ways = planner(L.net.graph)
@@ -248,6 +258,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const streetOf = L.net.street
   L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   const emit = buildParticles(scene)
+  emit.setQuality(curQuality)
+  // Sköldvik oil refinery (refinery.js + places.js): full reworked plant, animated flare, stacks, workers and entrance sign
+  const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA } })
   // (built on its embankment: under the track the ground is the bank's top, so buildRail lays a deck only on the viaducts,
   // and the shoulder slopes from it down to the real ground, railBankW out)
   L.map.railBankW = 13
@@ -285,6 +298,7 @@ export async function createWorld(container, hooks, opts = {}) {
     onVilleCrash: pos => hooks.onVilleCrash?.(pos),
     onMeet: place => hooks.onMeet?.(place),
   })
+  L.map.nesteStaff = refPlan.staff
   const sites = buildSites(L, scene, rail, emit, vehicles)
   // the forest on the airport's plot (world/nature.js), felled by the first airport step (p_air0)
   // (only its trees on the plot: the outline given is the plot's own, a little inside it)
@@ -293,8 +307,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const offPlot = { haulD: () => 99, inField: () => false, keepOut: () => true, builtUp: () => false, nearSite: () => false, riverD: () => 99 }
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
-  // (the trees in Hammars go down with it, and are gone once the sea is in)
-  const forest = createForest(scene, { yAt: drawnY, low: quality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
+  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
   // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
   // keeps its ground
@@ -309,14 +323,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // far round as on the board
   const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK })
   // ---------- the board on its table (table.js), and what lies on it (world/tabletop.js) ----------
-  // the dice, play money, spare houses and the compass you can throw: it floats on the sea and the lakes (Snäckviken's
-  // ice is not on this map)
+  // the dice, play money and spare houses beside the board
   const stand = buildTable(scene, drawnY, 'main')
-  const tabletop = buildTabletop(Object.assign(Object.create(L), { height: drawnY }), scene, {
-    renderer, emit, top: stand.top, table: stand.tableY, low: quality === 'low', reduce,
-    level: (x, z) => water(x, z) ? waterY(x, z) : null, spot: [0, 0, 0],
-  })
-  tabletop.onHit = (k, kind) => hooks.onCompassHit?.(k, kind)
+  const tabletop = buildTabletop(Object.assign(Object.create(L), { height: drawnY }), scene, { table: stand.tableY })
   // some rare nights a man sits on a stool in the forest round Hindhår (world/watcher.js): in a gap between this map's
   // trees there (watch.js), facing the nearest road, out of the fields and villages
   const hindhar = hindharForest(S)
@@ -343,7 +352,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const boats = buildBoats(L, scene, { z0: oldAt(0, 200)[1], n: 16 })
   const gulls = buildGulls(scene, oldAt)
   // GEM-1's paperclips (world/gem.js), spreading as far over this map as over the board
-  const gem = buildGem(L, scene, emit, { low: quality === 'low', k: oldK })
+  const gem = buildGem(L, scene, emit, { low: curQuality === 'low', k: oldK })
   let frozen = false, endAnim = null
 
   let VW = 1, VH = 1, pxScale = 1, cover = { ...opts.cover }, coverTo = { ...opts.cover }, free = { x: 0, y: 0, w: 1, h: 1 }
@@ -421,10 +430,10 @@ export async function createWorld(container, hooks, opts = {}) {
   // a night cruise in Kreppelby makes it night until cruiseNight (seconds, performance clock), darker than most (deep)
   let cruiseNight = 0, deep = 0
   let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
-  const sky = buildSky(scene, renderer, { hemi, sun, bg, quality })
+  const sky = buildSky(scene, renderer, { hemi, sun, bg, quality: curQuality })
   const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
   // (Snäckviken's own winter is the old board's)
-  const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce, spot: false })
+  const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, spot: false })
   snowSpot(false)
   winter.set(winterAt(seasonMode, yearT), true)
   // (snow first: its patch has to sit inside gemify's, winter.js)
@@ -502,6 +511,8 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.trucks.set(G.lastbil)
     vehicles.hax.pave(G.haxPaved); infra.haulRoads(G.done || []); infra.tips(!!G.grus)
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
+    // newly spawned fleet vehicles get snow & paperclip shader patches without per-frame scene polling
+    if (vehicles.all.length > had.size) { snowifyScene(scene); gemifyScene(scene) }
     // a vehicle just bought: go and follow it, if it is the first of its kind on the map, or wears Jokerit's sticker
     if (G.animate && autoFollow) {
       const kinds = new Set([...had].map(o => o.userData.kind))
@@ -644,30 +655,11 @@ export async function createWorld(container, hooks, opts = {}) {
     const hit = ray.intersectObjects((here()?.terrain ?? terrain).group?.children ?? [])[0]
     if (hit) { const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)); flyTo({ target: hit.point.toArray(), dist: Math.max(70, sph.radius * .45), phi: sph.phi, theta: sph.theta }, 1.2) }
   })
-  // the compass: grabbed before the map controls see the press (capture phase), dragged and thrown (tabletop.js)
-  let tossing = null
-  const tossRay = e => {
-    const r = el.getBoundingClientRect()
-    ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
-    ray.setFromCamera(ndc, camera)
-    return ray
-  }
-  container.addEventListener('pointerdown', e => {
-    if (e.target !== el || e.button !== 0 || tossing != null || where !== 'main' || roadEd || !tabletop.grab(tossRay(e))) return
-    e.stopPropagation(); e.preventDefault()
-    tossing = e.pointerId; down = null
-    el.style.cursor = 'grabbing'; overlay.tip(null)
-  }, true)
-  addEventListener('pointermove', e => { if (e.pointerId === tossing) tabletop.drag(tossRay(e)) })
-  const letGo = e => { if (e.pointerId !== tossing) return; tossing = null; tabletop.release(); el.style.cursor = '' }
-  addEventListener('pointerup', letGo)
-  addEventListener('pointercancel', letGo)
   // (developer mode: B shows or hides the collision boxes, but not while typing in a field)
   let dev = false
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
   function updateHover() {
-    if (!mouse || tossing != null) return
-    if (where === 'main' && tabletop.props.visible && tabletop.hit(tossRay({ clientX: mouse.x, clientY: mouse.y }))) { el.style.cursor = 'grab'; overlay.tip(hooks.tip?.('kompass') || null, mouse.x, mouse.y); return }
+    if (!mouse) return
     let h = pick(mouse.x, mouse.y)
     if (!followable.includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     el.style.cursor = h ? 'pointer' : ''
@@ -694,8 +686,8 @@ export async function createWorld(container, hooks, opts = {}) {
   resize()
 
   // ---------- every frame ----------
-  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0, snowAcc = 0
-  const off = new THREE.Vector3()
+  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0
+  const off = new THREE.Vector3(), shakeOff = new THREE.Vector3()
   function frame(now) {
     requestAnimationFrame(frame)
     const dt = Math.min(.1, (now - last) / 1000)
@@ -738,18 +730,24 @@ export async function createWorld(container, hooks, opts = {}) {
     camera.near = clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()
     scene.fog.near = dist * 2.5 + 900; scene.fog.far = dist * 7 + 7000
-    const s = clamp(dist * .9, 60, 900), sc = sun.shadow.camera
     const lights = sky.apply(tod, { deep, winter: winterK, at: controls.target, eye: camera.position, lit })
     night = lights.night
     sunDir.set(...lights.dir)
-    if (Math.abs(sc.right - s) > s * .15 || sun.target.position.distanceTo(controls.target) > s * .25) {
-      sc.left = -s; sc.right = s; sc.top = s; sc.bottom = -s; sc.near = 10; sc.far = 3000
-      sc.updateProjectionMatrix()
+    if (sun.castShadow) {
+      const s = clamp(dist * .75, 60, 650), sc = sun.shadow.camera
+      if (Math.abs(sc.right - s) > s * .15 || sun.target.position.distanceTo(controls.target) > s * .25) {
+        sc.left = -s; sc.right = s; sc.top = s; sc.bottom = -s; sc.near = 10; sc.far = 3000
+        sc.updateProjectionMatrix()
+        sun.target.position.copy(controls.target)
+      }
+      sun.position.copy(sun.target.position).addScaledVector(sunDir, 1200)
+    } else {
       sun.target.position.copy(controls.target)
+      sun.position.copy(controls.target).addScaledVector(sunDir, 1200)
     }
-    sun.position.copy(sun.target.position).addScaledVector(sunDir, 1200)
     emit.setLight(sky.tint)
     clock += dt
+    if (!reduce && !frozen && curQuality === 'high') wind.value = clock
     if ((hoverAcc += dt) > .08) { hoverAcc = 0; updateHover() }
     // in Lovisa only its board is animated: the fleets here run on the clock, so they are where they should be on the
     // way back, and the background traffic waits where it was; both boards' seasons ease along, the one on show last
@@ -758,7 +756,7 @@ export async function createWorld(container, hooks, opts = {}) {
       winterK = lv.winter.update(dt, camera, dist, pxScale, night)
       lv.emit.setLight(sky.tint)
       lv.scene.environmentIntensity = scene.environmentIntensity
-      waiting = lv.update(clock, frozen ? 0 : dt, night, reduce, { eye: camera.position, at: controls.target, dist })
+      waiting = lv.update(clock, frozen ? 0 : dt, night, reduce, { eye: camera.position, at: controls.target, dist, camera })
       lv.overlay.update(camera, container.clientWidth, container.clientHeight, dt)
       renderer.render(lv.scene, camera)
       frames++
@@ -767,8 +765,6 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     lv?.winter.update(dt, camera, dist, pxScale, night)
     winterK = winter.update(dt, camera, dist, pxScale, night)
-    // (trees and houses planted since: the snow reaches their materials)
-    if ((snowAcc += dt) > 1.5) { snowAcc = 0; snowifyScene(scene); gemifyScene(scene) }
     emit.update(dt, reduce)
     flood.update(clock, dt, reduce, winterK > .5)
     if (felling != null) { felling = Math.min(1, felling + dt / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
@@ -782,8 +778,10 @@ export async function createWorld(container, hooks, opts = {}) {
       if (railState.p >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
     gem.update(dt, reduce)
-    // the sea: the tanker on its voyage (still once the refinery is paperclips), the boats and gulls, the anglers
-    tanker?.update(clock, gem.stage != null && gem.stage >= 3, reduce, winterK)
+    // the refinery (animated flare, day/night workers and stacks) and the sea (tanker, boats, gulls, anglers)
+    const refOff = gem.stage != null && gem.stage >= 3
+    refinery.update(clock, night, refOff, reduce)
+    tanker?.update(clock, refOff, reduce, winterK)
     if (!reduce && !frozen) { boats(clock, gem.stage != null ? inGem : null); gulls(clock) }
     fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
     if (endAnim) { endAnim.t += dt; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
@@ -792,21 +790,20 @@ export async function createWorld(container, hooks, opts = {}) {
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
     dm.update(clock, dt, frozen)
     bales.update(dt)
-    tabletop.setIce(winterK)
-    tabletop.update(clock)
     hindharMan.update(clock, night, reduce)
     waiting = terrain.update(camera.position)
-    forest.update(controls.target, dist)
+    forest.update(controls.target, dist, camera)
     overlay.update(camera, container.clientWidth, container.clientHeight, dt)
     // (the world shudders while GEM-1's front moves)
-    const quake = reduce ? 0 : gem.shake, shakeOff = new THREE.Vector3()
+    const quake = reduce ? 0 : gem.shake
+    shakeOff.set(0, 0, 0)
     if (quake > .02) {
       const k = quake * camera.position.distanceTo(controls.target) * .0035
       shakeOff.set((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)
       camera.position.add(shakeOff)
     }
     renderer.render(scene, camera)
-    camera.position.sub(shakeOff)
+    if (quake > .02) camera.position.sub(shakeOff)
     frames++
     if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now }
   }
@@ -839,6 +836,8 @@ export async function createWorld(container, hooks, opts = {}) {
     for (const id of change.removed ?? []) if (was[id]) grow(was[id].pts)
     for (const nid of change.nodes ?? []) { const n = L.net.N.nodes[nid]; if (n) grow([[n.x, n.z]]) }
     if (box[0] < box[2]) { const [x0, z0, x1, z1] = box; terrain.refresh(x0, z0, x1, z1); forest.refresh(x0, z0, x1, z1) }
+    snowifyScene(bd.scene)
+    if (bd.scene === scene) gemifyScene(bd.scene)
     return change
   }
   let roadEd = null
@@ -875,7 +874,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!reduce && !now) await new Promise(r => setTimeout(r, 450))
       if (to === 'lovisa' && !lv) {
         const { buildLovisa } = await import('./lovisa.js')
-        lv = await buildLovisa(container, { quality, reduce, winter: winter.on, progress: say, hooks })
+        lv = await buildLovisa(container, { quality: curQuality, reduce, winter: winter.on, progress: say, hooks })
         lv.scene.background = bg; lv.scene.fog = scene.fog; lv.scene.environment = scene.environment
         lv.emit.setScale(pxScale); applyTable()
         if (lastG) lv.sync(lastG, railDone())
@@ -935,9 +934,6 @@ export async function createWorld(container, hooks, opts = {}) {
     setTheme(name) { sky.setTheme(name); themeTable = TABLES[name] === undefined ? TABLES.green : TABLES[name]; applyTable() },
     // developer mode on or off (main.js DEV): shift-click sends a vehicle home, B shows the collision boxes
     setDev(on) { dev = !!on; if (!dev) vehicles.showBoxes(false) },
-    // where the compass is (for checking from the console)
-    compassAt: () => tabletop.object.position.toArray().map(v => +v.toFixed(1)),
-    dropCompass: (x, z) => tabletop.drop(x, z),
     // (for scripts: where a hay bale is, to click it)
     debugBale(i) { const p = bales.spots[i]; return { x: p.x, y: p.y + 1.4, z: p.z } },
     // (for scripts: where a vehicle of a kind is, every one of a kind, and any route that turns back on itself)
@@ -979,6 +975,7 @@ export async function createWorld(container, hooks, opts = {}) {
     cruise(dur) {
       if (!infra.routes.cruise) return
       vehicles.cruise.go(dur)
+      snowifyScene(scene); gemifyScene(scene)
       cruiseNight = performance.now() / 1000 + dur
       sites.beacon(...KREPPELBY, 0xff5fa8)
       if (autoFollow) eventAt(vehicles.cruise.list[0], 70)
@@ -1000,7 +997,31 @@ export async function createWorld(container, hooks, opts = {}) {
     debugRoutes: () => where === 'lovisa' ? lv.infra.routes : infra.routes,
     debugRoads: () => where === 'lovisa' ? { L: lv.L, infra: lv.infra } : { L, infra },
     debugVehicles: () => vehicles,
-    setQuality(q) { renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : 1)); resize() },
+    setQuality(q) {
+      const low = q === 'low'
+      curQuality = low ? 'low' : 'high'
+      renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 2))
+      resize()
+      const shadowOn = !low, shadowChanged = renderer.shadowMap.enabled !== shadowOn
+      renderer.shadowMap.enabled = shadowOn
+      sun.castShadow = shadowOn
+      if (!shadowOn && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null }
+      if (shadowChanged) {
+        const seen = new Set()
+        for (const root of lv ? [scene, lv.scene] : [scene]) root.traverse(o => {
+          if (!o.material) return
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (!seen.has(m)) { seen.add(m); m.needsUpdate = true }
+        })
+      }
+      terrain.setQuality(low)
+      forest.setQuality(low)
+      roads.setQuality(low)
+      winter.setQuality(curQuality)
+      emit.setQuality(curQuality)
+      sky.setQuality(curQuality)
+      setDetailLow(low)
+      lv?.setQuality(curQuality)
+    },
     screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r = el.getBoundingClientRect(); return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height } },
     label: (...a) => overlay.label(...a),
     unlabel: id => overlay.unlabel(id),

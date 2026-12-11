@@ -56,7 +56,7 @@ tjusterby/
 │   │   ├── nature/                 # Träd, stenar, båtar, måsar och höbalar
 │   │   ├── people/                 # Invånare, demonstranter och fiskare
 │   │   ├── lovisa/                 # Landmärken i Lovisa
-│   │   └── tabletop/               # Tärningar, spelpengar, reservhus och kompass
+│   │   └── tabletop/               # Tärningar, spelpengar och reservhus
 │   ├── editor/                     # Modellredigeraren (editor.html, bara på utvecklingsservern)
 │   ├── simple/                     # Kartan: den verkliga trakten i ungefär 1:6 mot modellerna (standard)
 │   │   ├── index.js                # Renderer, ljus, kamera, interaktion och resan till Lovisa

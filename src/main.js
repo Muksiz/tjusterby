@@ -606,7 +606,7 @@ const shift = () => {
 }
 function tip(kind, h) {
   const own = k => `${S.own[k]} st · +${eur(unitRate(S, k) * incomeFactor(S))}/s var`
-  if (S.gemOn && kind !== 'bale' && kind !== 'golden' && kind !== 'kompass' && kind !== 'mås') return kind === 'dc' ? `<b>${aiName(S)}</b>${S.own.dc} datacenter · ${num(gemRate(S))} gem/s` : '<b>Gem</b>Det här var något annat förut'
+  if (S.gemOn && kind !== 'bale' && kind !== 'golden' && kind !== 'mås') return kind === 'dc' ? `<b>${aiName(S)}</b>${S.own.dc} datacenter · ${num(gemRate(S))} gem/s` : '<b>Gem</b>Det här var något annat förut'
   switch (kind) {
     case 'bale': return S.gemOn ? `<b>Gem</b>Klicka för +${gem(clickValue(S))}` : `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
@@ -648,7 +648,6 @@ function tip(kind, h) {
     case 'bonde': return '<b>Traktor</b>En Lovisabo på sin egen åker. Den är inte din<i>Klicka för att följa</i>'
     case 'lovisaGods': return '<b>Godståg</b>Gamla banan från Lahtis ner till Valkom hamn<i>Klicka för att följa</i>'
     case 'airport': return '<b>Helsingfors-Tjusterby flygplats</b>Du byggde den. Grattis.'
-    case 'kompass': return '<b>Kompass</b>Mässing, Borgå 1923<i>Dra och släpp för att kasta</i>'
     default: return null
   }
 }
@@ -782,7 +781,6 @@ async function boot() {
         setTimeout(() => extraEdition(s => s.flags.includes('villekrasch')), 4000)
         afterChange()
       },
-      onCompassHit: (k, kind) => { if (k > .05) sfx(kind === 'splash' ? 'splash' : 'thunk', k) },
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
       // the train to Lovisa and back (click Borgå station, or Lovisa station to come home)
       onTravel: () => sfx('train'),
@@ -1241,10 +1239,15 @@ function setTheme(t) {
   world?.setTheme(prefs.theme)
 }
 setTheme(prefs.theme)
+function applyQualityAttr(q) {
+  if (q === 'low') document.documentElement.dataset.quality = 'low'
+  else delete document.documentElement.dataset.quality
+}
+applyQualityAttr(prefs.quality)
 const sheet = $('#settings')
 function qualityNote() {
   const changed = Boolean(world && prefs.quality !== quality)
-  $('#qnote').textContent = changed ? 'Upplösning och skuggor är redan ändrade. Terräng, snöfall och stjärnor byts när kartan laddas om.' : ''
+  $('#qnote').textContent = changed ? 'Upplösning, skuggor, träd, terräng, glas och effekter är redan ändrade. Ladda om kartan för att även byta kantutjämning.' : ''
   $('#reload').hidden = !changed
 }
 function showVol(input) { input.nextElementSibling.value = `${input.value} %` }
@@ -1264,7 +1267,7 @@ $('#vset').addEventListener('click', () => {
 sheet.addEventListener('change', e => {
   const { name, value } = e.target
   if (name === 'theme') setTheme(value)
-  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality); qualityNote() }
+  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; applyQualityAttr(prefs.quality); world?.setQuality(prefs.quality); qualityNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
   if (name === 'debug') { prefs.debug = value === 'on'; setDebug() }
   if (name === 'stress') { prefs.debugStress = +value; setDebug() }

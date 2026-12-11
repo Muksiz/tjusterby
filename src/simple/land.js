@@ -3,7 +3,7 @@
 // network read into streets. No DOM, no three.js.
 import { streetNet, TYPES } from '../world/roadgraph.js'
 import { shapesOf } from '../world/roadgeom.js'
-import { roadBeds, groundAt } from './ground.js'
+import { roadBeds } from './ground.js'
 
 // N: the network; list: its streets (roadgraph.js streets); natural(x, z): the ground's height before any road; water(x, z);
 // wet(x, z): how wet the ground is there, 0 on land to 1 in water, smooth across the shore (ground.js wetness)
@@ -31,7 +31,7 @@ export function groundOf(list, { natural, wet = () => 0 }) {
   const beds = roadBeds(list, 12, natural), all = roadBeds(list, 12)
   // (in a lake or river the ground is not raised: under a bridge the water runs on, beside a road its bank stays; eased
   // over the shore)
-  const height = (x, z) => { const nat = natural(x, z), h = groundAt(nat, beds.all(x, z)); return h > nat ? h - (h - nat) * Math.min(1, wet(x, z) * 2.5) : h }
-  const roadD = (x, z) => { const b = all.near(x, z); return b ? Math.max(0, b.d - b.w / 2) : 99 }
+  const height = (x, z) => { const nat = natural(x, z), h = beds.heightAt(nat, x, z); return h > nat ? h - (h - nat) * Math.min(1, wet(x, z) * 2.5) : h }
+  const roadD = (x, z) => all.distAt(x, z)
   return { beds, height, roadD }
 }

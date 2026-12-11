@@ -1,6 +1,6 @@
 // The tabletop, the Hindhår watcher and the board's table on the simplified map (issue #153): the board's plaque and
-// scale, the compass floating on any water the map names (a lake above the sea too) and resting on land, the watcher's
-// forest moved over and his spots in gaps of this map's own trees, and the old board's forest kept as it was.
+// scale, the tabletop props resting on the table beside the board, the watcher's forest moved over and his spots in
+// gaps of this map's own trees, and the old board's forest kept as it was.
 import './canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -35,49 +35,26 @@ describe('the board on its table', () => {
   })
 })
 
-describe('the compass on the simplified map\'s water', () => {
+describe('the tabletop props beside the board', () => {
   const keep = { ...BOARD }
   afterAll(() => setBoard(keep))
-  // a board of land at 5, a lake (its surface at 3) round (300, 300) and the sea (ground −6) east of x = 600
-  const lake = (x, z) => Math.hypot(x - 300, z - 300) < 60
-  const L = { height: (x, z) => x > 600 ? -6 : lake(x, z) ? 1 : 5 }
-  const level = (x, z) => x > 600 ? 0 : lake(x, z) ? 3 : null
-  let tt, clock = 100
-  // (s seconds of frames, on one clock that only goes forward)
-  const run = (s = 8) => { for (const end = clock + s; clock < end; clock += 1 / 60) tt.update(clock) }
-  beforeAll(() => {
+  test('places two dice, three stacks of play money and four spare houses on the table, with no compass', () => {
     setBoard({ x0: 0, x1: 1000, z0: 0, z1: 800 })
-    tt = buildTabletop(L, new THREE.Scene(), { top: TOP, table: TABLE_Y, level, spot: [0, 0, 0], reduce: true })
-  })
-  test('it starts on the table beside the board', () => {
-    expect(tt.object.position.y).toBeCloseTo(TABLE_Y, 0)
-    expect(tt.object.position.z).toBeGreaterThan(BOARD.z1)
-  })
-  test('dropped on land it rests on the ground', () => {
-    tt.drop(200, 500); run()
-    const p = tt.object.position
-    expect(p.y).toBeGreaterThan(5 - .5)
-    expect(p.y).toBeLessThan(5 + 2)
-  })
-  test('dropped in a lake it floats at the lake\'s surface, not on its bed', () => {
-    tt.drop(300, 300); run()
-    const p = tt.object.position
-    expect(p.y).toBeGreaterThan(3 - 2.5)
-    expect(p.y).toBeLessThan(3)
-  })
-  test('dropped in the sea it floats at 0 and drifts', () => {
-    tt.drop(800, 400); run(4)
-    const a = tt.object.position.clone()
-    run(4)
-    expect(a.y).toBeGreaterThan(-2.5)
-    expect(a.y).toBeLessThan(0)
-    expect(tt.object.position.distanceTo(a)).toBeGreaterThan(.01)
-  })
-  test('in winter the sea is ice: it lies on it', () => {
-    tt.setIce(1)
-    tt.drop(800, 400); run()
-    expect(tt.object.position.y).toBeGreaterThan(-.5)
-    tt.setIce(0)
+    const scene = new THREE.Scene()
+    const tt = buildTabletop(null, scene, { table: TABLE_Y })
+    expect(Object.keys(tt)).toEqual(['props'])
+    expect(tt.props.isGroup).toBe(true)
+    expect(scene.children).toEqual([tt.props])
+    // 2 dice + 3 play-money instanced stacks + 4 spare houses
+    expect(tt.props.children.length).toBe(9)
+    const stacks = tt.props.children.filter(c => c.isInstancedMesh)
+    const meshes = tt.props.children.filter(c => !c.isInstancedMesh)
+    expect(stacks.length).toBe(3)
+    expect(meshes.length).toBe(6)
+    const box = new THREE.Box3().setFromObject(tt.props)
+    expect(box.isEmpty()).toBe(false)
+    expect(box.min.y).toBeCloseTo(TABLE_Y, 0)
+    expect(box.min.z).toBeGreaterThan(BOARD.z1)
   })
 })
 

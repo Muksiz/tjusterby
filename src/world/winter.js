@@ -14,15 +14,18 @@ export const snowSpot = on => { uSpot.value.z = on ? SNACKVIKEN[2] : 0 }
 
 // declared in the fragment shader; GEM_ON comes from gemify, which runs after snowify, so paperclips stay bare
 const FRAG = `
-{
+if (uSnow > 0.001 || uSpot.z > 0.0) {
   // flat world normal from the screen derivatives; faces the camera, which is always above the board
   vec3 sN = normalize(cross(dFdx(vSnowW), dFdy(vSnowW)));
   float sH = fract(sin(dot(floor(vSnowW.xz * .35), vec2(12.9898, 78.233))) * 43758.5453);
-  vec2 sD = vSnowW.xz - uSpot.xy;
-  float sA = atan(sD.y, sD.x);
-  // a ragged edge, not a circle
-  float sR = length(sD) + sin(sA * 5.0 + 1.3) * 4.5 + sin(sA * 11.0 + 4.0) * 2.0 + (sH - .5) * 3.0;
-  float sSpot = 1.0 - smoothstep(uSpot.z * .72, uSpot.z, sR);
+  float sSpot = 0.0;
+  if (uSpot.z > 0.0) {
+    vec2 sD = vSnowW.xz - uSpot.xy;
+    float sA = atan(sD.y, sD.x);
+    // a ragged edge, not a circle
+    float sR = length(sD) + sin(sA * 5.0 + 1.3) * 4.5 + sin(sA * 11.0 + 4.0) * 2.0 + (sH - .5) * 3.0;
+    sSpot = 1.0 - smoothstep(uSpot.z * .72, uSpot.z, sR);
+  }
   float sK = smoothstep(.35, .78, sN.y) * smoothstep(.1, .6, vSnowW.y) * (.86 + .14 * sH) * max(uSnow, sSpot);
 #ifdef GEM_ON
   sK *= 1.0 - gemK;
@@ -167,8 +170,11 @@ export function buildWinter(scene, { water, boats, quality, reduce, spot: hasSpo
   const ice = new THREE.Color(0x8fb2c4)
   wm.userData.noSnow = true
   const spot = hasSpot ? snackviken(scene, reduce) : () => {}
-  const flakes = reduce ? null : snowfall(quality === 'high' ? 5000 : 2500)
-  if (flakes) scene.add(flakes)
+  const flakes = reduce ? null : snowfall(5000)
+  if (flakes) {
+    flakes.geometry.setDrawRange(0, quality === 'high' ? 5000 : 1000)
+    scene.add(flakes)
+  }
   const centre = new THREE.Vector3(), lastCentre = new THREE.Vector3(), fwd = new THREE.Vector3()
   let on = false, k = 0, t = 0, first = true
 
@@ -176,6 +182,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, spot: hasSpo
     // now: skip the fade (when the map loads)
     set(v, now = false) { on = !!v; if (now) k = +on },
     get on() { return on },
+    setQuality(q) { if (flakes) flakes.geometry.setDrawRange(0, q === 'high' ? 5000 : 1000) },
     // k eases towards on/off; returns it for the lighting
     // gone: Snäckviken has turned to paperclips (or the board has), and its winter with it
     update(dt, camera, dist, pxScale, night, gone = false) {

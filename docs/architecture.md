@@ -220,7 +220,7 @@ Three layers, with data flowing one way:
    `lights.js` hold what they share: wheels, lamps, headlight beams, indicators; `models.js` is `MODELS`, the
    builder of each kind by name), `machines/` (crane, excavator, loader), `people/` (person, envelope, worker), `lovisa/`
    (church, townhall, pernaChurch, fort, plant, harbourCrane, ship, dataCentre, bags) and `tabletop/` (die, note,
-   spareHouse, compass; `canvas.js` the texture helper they share). An asset only builds its model (geometry,
+   spareHouse; `canvas.js` the texture helper they share). An asset only builds its model (geometry,
    materials and the colours it comes in) at the origin and knows nothing of the land, the game or where it stands; the
    world modules import the files they need and place, instance and animate them. `world/vehicles.js` sizes the
    models for the board in a `MODELS` of its own (`BIG_SIZE`, `CAR_SIZE`). The terrain is its own module too:
@@ -713,20 +713,38 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   real building in fifteen, the bigger first, each as one of the game's houses with room round it, off the roads,
   within a short drive of one, its long side along the road), `places.js` (the old board's place names where
   OpenStreetMap has them, the refinery's tanks from the real ones), `gamesites.js` (the game's places, below) and `png.js`.
-- `src/simple/` draws it: `index.js` (the world: camera, lights, the frame loop), `terrain.js` (the ground in 128-unit
-  chunks, each as fine as its distance asks, half a unit close by, `lod.js`; seams share their normals; the picture looked up a little off
-  its place by noise so its pixels do not show), `paint.js` (the kinds' colours, in the old board's palette, and the
-  sea bed by its depth), `ground.js` (`groundY`: the ground cut and filled to a road's bed; `groundAt`: to every road near at once, the most
+- `src/simple/` draws it: `index.js` (the world: camera, lights, the frame loop, live `Grafik -> Låg / Hög` quality
+  switching), `terrain.js` (the ground in 128-unit chunks grouped into coarse 512-unit `q = 8` super-chunks when far,
+  each chunk as fine as its distance asks in `lod.js` with a ~2.5 ms/frame rebuild budget and pre-allocated TypedArrays;
+  seams share their normals; distance-faded noise detail disabled on Low), `paint.js` (the kinds' colours, in the old board's palette, and the
+  sea bed by its depth), `ground.js` (`groundY`: the ground cut and filled to a road's bed; `groundAt` and zero-allocation
+  `roadBeds().heightAt`/`distAt`: to every road near at once, the most
   any raises it less the most any lowers it, never above a road over it, so it runs smooth where roads meet or run side
   by side at different heights; a bridge's deck, more than `FILL` over the natural ground, leaves the ground under it
   be; `wetness`: the water smoothed across its shore, so the ground is never filled into a lake or river), `land.js`
-  (`groundOf`: the ground and how far a road is, as the game reads them), `water.js` (one sheet of water over the lakes and rivers at their
-  levels; the sea is a plane at 0), `land.js` (the land as
-  `world/roadmesh.js` asks for it), `roads.js` (the game's own road layer, its meshes merged by area), `forest.js` and
-  `nature.js` (trees planted chunk by chunk round the point looked at, each kind one instanced mesh; the houses),
-  `places.js` (the cathedral, Kungsporten's stores and the Sköldvik refinery from `src/assets/buildings/`). Place names use
+  (`groundOf`: the ground and how far a road is, as the game reads them), `water.js` (one greedy-merged sheet of water over the lakes and rivers at their
+  levels; the sea is a plane at 0), `roads.js` (the game's own road layer, its static and instanced meshes merged by 512-unit area, with
+  low-quality toggle for loose pebbles and E18 posts), `forest.js`, `treechunks.js` and
+  `nature.js` (trees baked into merged static vertex-colored chunk meshes across 3 LOD tiers: pre-built whole-map 512-unit
+  LOD 2 super-chunks plus lazy time-budgeted 128-unit LOD 1/LOD 0 chunks with per-chunk frustum culling, LOD 0 shadows and
+  wind sway on High only; the houses),
+  `places.js` (the cathedral and Kungsporten's stores via `buildPlaces`, and the full reworked Sköldvik oil refinery via
+  `buildRefinery`, ported from `world/towns.js` with `src/assets/buildings/refinery.js` and `assets/people/worker.js`:
+  crude/product tanks in walled bunds, LPG spheres, process unit, pipe racks with expansion loop, stacks, light masts,
+  control room, 16 daytime workers, animated night flare with PointLight glow/smoke/sparks, GEM-1 shutdown, and the
+  `SKÖLDVIK OLJERAFFINADERI` entrance sign; the pier and tanker stay on the Sköldvik coast via `sea.js` `harbour`),
+  `refinery.js` (no three.js, issue #178: `planRefinery` shifts `world/refineryplan.js` intact onto Sköldvik's industrial
+  ground with `L.map.nesteStaff` placing Neste's staff car park beside the control room's door, `levelRefinery` levels a
+  graded pad under the footprints while leaving roads and shore untouched, `signAngle` aligns the entrance sign along
+  Nestevägen with posts behind it, and `clearances` / `onRefinery` keep trees, houses and player-built roads off the
+  plant; tested by `tests/simplerefinery.test.js`). Place names use
   the old board's overlay. `world/geo.js` `setBoard` sets the board's rectangle for the road code before anything is
   built.
+- Graphics quality (`Grafik -> Låg / Hög`, issues #171–#175): `main.js` sets `data-quality="low"` on `<html>` (disabling
+  `backdrop-filter` glass blur in `style.css` via solid fallbacks) and calls `world.setQuality(q)` live so pixel ratio,
+  shadows (off on Low, 4096 PCF on High), tree chunk LOD/density/shadows/sway, terrain LOD/detail noise/anisotropy,
+  road pebbles/posts, vehicle close-up detail LOD (`detail.js` `setDetailLow`), IBL intensity, snowfall/star draw ranges,
+  and particle spawn rates update immediately without reload (only MSAA antialiasing requires a reload).
 - The game's places (issue #139, part of the port tracked in #138). The old board is a plain projection of the real
   map (`frame.js` `OLD`, `oldToLatLon`, `fromOld`: `scripts/osm-import.py`'s `P` inverted exactly), so every
   place in `world/land.js` `SITES`, `DC_SPOTS`, `TJ` and `data.js` `AIR`, `KREPPELBY` has a real point.
@@ -853,12 +871,11 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
 - `tests/simplerail.test.js` covers the line's height: over the ground, bridges, climbs, level crossings, the embankment.
 - Debug mode (issue #149) runs on the main map as on the board, through `world/debugmode.js`; in Lovisa it waits, as its
   traffic does. The log's `meta.board` is 'ny-main' (or 'ny-lovisa').
-- The tabletop, the watcher and developer mode (issue #153): `src/simple/table.js` stands the board (main and Lovisa) on
+- The tabletop, the watcher and developer mode (issue #153, #172): `src/simple/table.js` stands the board (main and Lovisa) on
   its table as the old one is: its sides and frame (`world/frame.js` `buildSides`, moved out of `world/terrain.js`, and
   `buildFrame`, now sized from the board it is built for) with the plaque at this map's scale (1:12 000), and the table,
-  coloured by the theme and hidden with OLED (`index.js` `applyTable`). `world/tabletop.js` lies on it as on the board:
-  the compass floats on any water the map names (`level(x, z)`: the lakes at their levels here, the sea at 0) and Snäckviken's
-  ice spot is the board's only (`spot`). The man in the Hindhår forest (`world/watcher.js`) sits in a gap among this map's
+  coloured by the theme and hidden with OLED (`index.js` `applyTable`). `world/tabletop.js` places the dice, play money
+  and spare houses on the table beside the board (the interactive compass and its depth probe were removed in #172). The man in the Hindhår forest (`world/watcher.js`) sits in a gap among this map's
   own trees: `src/simple/watch.js` moves the forest's outline over (`hindharForest`) and gathers the trees `forest.js`
   plants inside it (`treesIn`), and `sighting.js` `watcherSpots` takes the outline. Developer mode's shift-click sends a
   truck or bus home and B shows the collision boxes (`api.setDev`), as on the board.
@@ -866,8 +883,10 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   Ville's crash and the raggare's meetups (the vehicles' `onVilleCrash`, `onMeet` hooks) and the scripts' debug helpers
   (`debugBale`, `debugVehicle`, `debugAll`, `debugLoops`) are on this map too (issue #150).
 - `tests/mapchoice.test.js` covers which map the page opens.
-- `tests/simpletable.test.js` covers the plaque's scale, the compass on land, in a lake, at sea and on the winter ice, and
+- `tests/simpletable.test.js` covers the plaque's scale, the tabletop props beside the board, and
   the watcher's forest and spots on the main map.
+- `tests/treechunks.test.js`, `tests/perf-opt.test.js` and `tests/terrain-opt.test.js` cover merged tree-chunks and 3-tier
+  LOD, road baking/gravel/water/shader/particle/tanker optimizations, and terrain super-chunks/LOD/sky quality switching.
 - `tests/debugmode.test.js` covers debug mode's part of the world: on and off, the K labels, the log, the readout's
   numbers, the log file, and following a junction or a car by a click.
 - `tests/simplelovisa.test.js` covers Lovisa's places (moved, fitted, on land), its lines, the loop beside the heaps and

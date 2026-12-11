@@ -28,6 +28,7 @@ import { createRoadTool } from './roadtool.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
 import { setRoadActions } from './roadgraph.js'
 import { viewWindow, easeCover, sameCover } from './view.js'
+import { setDetailLow } from '../assets/vehicles/detail.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 // how long (s) the dump trucks drive to a big project's building site after it is bought, before going back to the towns
@@ -39,10 +40,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const reduce = !!opts.reduceMotion
   // Lovisa (lovisa.js): built the first time the player goes there; where: the board on show, 'main' or 'lovisa'
   let lv = null, where = 'main'
-  const quality = opts.quality === 'low' ? 'low' : 'high'
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  let quality = opts.quality === 'low' ? 'low' : 'high'
+  setDetailLow(quality === 'low')
+  const renderer = new THREE.WebGLRenderer({ antialias: quality === 'high', powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 2 : 1))
-  renderer.shadowMap.enabled = true
+  renderer.shadowMap.enabled = quality === 'high'
   // the Sköldvik tanker is cut off at the board's edge as it sails off it (tanker.js)
   renderer.localClippingEnabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -58,9 +60,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const bg = new THREE.Color(0x15382b)
   scene.background = bg
   scene.fog = new THREE.Fog(bg, 2100, 5000)
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture
-  scene.environmentIntensity = .5
+  const pmrem = new THREE.PMREMGenerator(renderer), envScene = new RoomEnvironment()
+  scene.environment = pmrem.fromScene(envScene, .04).texture
+  envScene.dispose(); pmrem.dispose()
+  scene.environmentIntensity = quality === 'high' ? .5 : 0
 
   const camera = new THREE.PerspectiveCamera(36, 1, 3, 9000)
   const controls = new MapControls(camera, renderer.domElement)
@@ -77,10 +80,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5d6b3a, .9)
   scene.add(hemi)
   const sun = new THREE.DirectionalLight(0xfff4e0, 3)
-  sun.castShadow = true
+  sun.castShadow = quality === 'high'
   const sc = sun.shadow.camera
   sc.left = -780; sc.right = 780; sc.top = 780; sc.bottom = -780; sc.near = 50; sc.far = 2800
-  sun.shadow.mapSize.set(quality === 'high' ? 4096 : 2048, quality === 'high' ? 4096 : 2048)
+  sun.shadow.mapSize.set(4096, 4096)
   sun.shadow.bias = -.0004
   sun.shadow.normalBias = .6
   const C = new THREE.Vector3(BOARD.x0 + BW / 2, 0, BOARD.z0 + BD / 2)
@@ -106,9 +109,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const terrain = buildTerrain(L, scene, { clusters: plan.clusters }, { low: quality === 'low' })
   opts.onPreview?.(terrain.groundCanvas, [(TJ[0] - BOARD.x0) / BW, (TJ[1] - BOARD.z0) / BD])
   const emit = buildParticles(scene)
-  // dice, play money, spare houses and the compass you can throw (tabletop.js)
-  const tabletop = buildTabletop(L, scene, { renderer, emit, top: terrain.top, table: terrain.tableY, low: quality === 'low', reduce })
-  tabletop.onHit = (k, kind) => hooks.onCompassHit?.(k, kind)
+  emit.setQuality(quality)
+  // dice, play money and spare houses beside the board (tabletop.js)
+  const tabletop = buildTabletop(L, scene, { table: terrain.tableY })
   progress('Planterar granskogen…', .52)
   await step()
   // the forest round Hindhår is its own (buildAirForest): no scattered trees of the ordinary kind inside it
@@ -299,7 +302,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // stars: a dome of points that travels with the camera, so they sit at infinity; they fade in with the night
   // and are seen above the horizon behind the table, when the camera tilts up
   const stars = (() => {
-    const n = quality === 'high' ? 1600 : 800, r = rng(77), R = 5000
+    const n = 1600, r = rng(77), R = 5000
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) {
       const y = r.range(-.04, 1), a = r() * Math.PI * 2, h = Math.sqrt(1 - y * y)
@@ -311,6 +314,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    geo.setDrawRange(0, quality === 'high' ? 1600 : 400)
     const cv = document.createElement('canvas'); cv.width = cv.height = 32
     const g = cv.getContext('2d'), grad = g.createRadialGradient(16, 16, 0, 16, 16, 16)
     grad.addColorStop(0, '#fff'); grad.addColorStop(.35, 'rgba(255,255,255,.7)'); grad.addColorStop(1, 'rgba(255,255,255,0)')
@@ -343,8 +347,8 @@ export async function createWorld(container, hooks, opts = {}) {
     moon.intensity = .7 * night * (1 - .85 * dn)
     hemi.color.set(0xcfe6ff).lerp(tmp.set(0x33457a), night)
     hemi.groundColor.set(0x5d6b3a).lerp(tmp.set(0xa9b4bf), winterK).lerp(tmp.set(0x0e1622), night)
-    hemi.intensity = lerp(.95, .45, night) * (1 - .8 * dn)
-    scene.environmentIntensity = lerp(.5, .14, night) * (1 - .85 * dn)
+    hemi.intensity = lerp(.95, .45, night) * (1 - .8 * dn) * (quality === 'low' ? 1.15 : 1)
+    scene.environmentIntensity = quality === 'low' ? 0 : lerp(.5, .14, night) * (1 - .85 * dn)
     if (lv) lv.scene.environmentIntensity = scene.environmentIntensity
     const dusk = (1 - Math.abs(smooth(-.1, .3, sinE) * 2 - 1)) * (1 - night * .6)
     bg.copy(C_DAY).lerp(C_NIGHT, night).lerp(C_DUSK, dusk * .35).lerp(C_DEEP, dn * .85)
@@ -485,33 +489,9 @@ export async function createWorld(container, hooks, opts = {}) {
     const hit = ray.intersectObject((where === 'lovisa' ? lv.terrain : terrain).terrain)[0]
     if (hit) { const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)); flyTo({ target: hit.point.toArray(), dist: Math.max(70, sph.radius * .45), phi: sph.phi, theta: sph.theta }, 1.2, where) }
   })
-  // the compass: grabbed before the map controls see the press (capture phase), dragged and thrown (tabletop.js)
-  let tossing = null
-  const tossRay = e => {
-    const r = el.getBoundingClientRect()
-    ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
-    ray.setFromCamera(ndc, camera)
-    return ray
-  }
-  container.addEventListener('pointerdown', e => {
-    if (e.target !== el || e.button !== 0 || tossing != null || where !== 'main' || !tabletop.grab(tossRay(e))) return
-    e.stopPropagation(); e.preventDefault()
-    tossing = e.pointerId; down = null
-    el.style.cursor = 'grabbing'; overlay.tip(null)
-  }, true)
-  addEventListener('pointermove', e => { if (e.pointerId === tossing) tabletop.drag(tossRay(e)) })
-  const letGo = e => { if (e.pointerId !== tossing) return; tossing = null; tabletop.release(); el.style.cursor = '' }
-  addEventListener('pointerup', letGo)
-  addEventListener('pointercancel', letGo)
   function updateHover() {
-    if (!mouse || tossing != null) return
+    if (!mouse) return
     if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
-    {
-      const r = el.getBoundingClientRect()
-      ndc.set((mouse.x - r.left) / r.width * 2 - 1, -(mouse.y - r.top) / r.height * 2 + 1)
-      ray.setFromCamera(ndc, camera)
-      if (where === 'main' && tabletop.hit(ray)) { hover = 'kompass'; el.style.cursor = 'grab'; overlay.tip(hooks.tip?.('kompass') || null, mouse.x, mouse.y); return }
-    }
     let h = pick(mouse.x, mouse.y)
     // (a gull near the pointer, as a click would take it)
     if (where === 'main' && !FOLLOW_KINDS.includes(h?.kind) && h?.kind !== 'bale' && h?.kind !== 'golden') {
@@ -727,8 +707,6 @@ export async function createWorld(container, hooks, opts = {}) {
       vehicles.update(wt, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
       bales.update(dt)
       terrain.update(t)
-      tabletop.setIce(winterK)
-      tabletop.update(t)
       towns.ref.update(wt, night, gem.stage != null && gem.stage >= 3, reduce, winterK)
       if (!reduce && !frozen) { boats(wt, gem.stage != null ? inGem : null); gulls(wt) }
       fishing.update(wt, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
@@ -885,9 +863,6 @@ export async function createWorld(container, hooks, opts = {}) {
     setStress(k) { vehicles.setStress(k) },
     // summer, winter or the cycle (daytime.js SEASONS)
     setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; const w = winterAt(mode, yearT); winter.set(w); lv?.winter.set(w) },
-    // where the compass is (for checking from the console)
-    compassAt: () => tabletop.object.position.toArray().map(v => +v.toFixed(1)),
-    dropCompass: (x, z) => tabletop.drop(x, z),
     setTheme,
     // the px of the canvas the UI covers on each side ({ left, top, right, bottom }): the camera eases to frame the rest,
     // or jumps there with `now` (the first layout)
@@ -909,11 +884,28 @@ export async function createWorld(container, hooks, opts = {}) {
     debugShot: (maxW = 1600) => dm.shot(maxW),
     showBoxes: on => vehicles.showBoxes(on),
     setQuality(q) {
-      const hi = q === 'high', s = hi ? 4096 : 2048
+      const hi = q === 'high'
+      quality = hi ? 'high' : 'low'
       renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1))
       resize()
+      stars.geometry.setDrawRange(0, hi ? 1600 : 400)
       stars.material.size = 3.2 * renderer.getPixelRatio()
-      if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null }
+      const shadowChanged = renderer.shadowMap.enabled !== hi
+      renderer.shadowMap.enabled = hi
+      sun.castShadow = hi
+      if (!hi && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null }
+      if (shadowChanged) {
+        const seen = new Set()
+        for (const root of lv ? [scene, lv.scene] : [scene]) root.traverse(o => {
+          if (!o.material) return
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (!seen.has(m)) { seen.add(m); m.needsUpdate = true }
+        })
+      }
+      winter.setQuality(quality)
+      lv?.winter?.setQuality?.(quality)
+      emit.setQuality(quality)
+      lv?.emit?.setQuality?.(quality)
+      setDetailLow(!hi)
     },
     // what the camera hears (listen.js), with the eased night and winter so the sound crossfades with the light
     hear(dc) {
