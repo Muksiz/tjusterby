@@ -58,9 +58,14 @@ describe('loading screen state', () => {
   })
 })
 
-describe('side panel hidden while loading', () => {
+describe('loading screen layout', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
+
+  test('the compass starts empty before the stylesheet and progress updates arrive', () => {
+    expect(html).toMatch(/id="loadbar"[^>]*aria-valuenow="0"/)
+    expect(html).toMatch(/<circle class="loadarc"[^>]*pathLength="1"[^>]*stroke-dashoffset="1"/)
+  })
 
   test('initial markup starts in the loading state so the panel never flashes before JS runs', () => {
     expect(html).toMatch(/<main\s+class="[^"]*\bgame\b[^"]*\bloading\b[^"]*">/)
