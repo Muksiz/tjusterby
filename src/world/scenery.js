@@ -6,7 +6,7 @@ import { chunkTreeMat } from '../assets/nature/tree.js'
 import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/buildings/house.js'
 import { instanced } from './kit.js'
 import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
-import { CHUNK, SUPER, SUPER_CELLS, LOD_THRESH, superRange, treeChunkLod, packTreeChunk } from './treechunks.js'
+import { CHUNK, SUPER, SUPER_CELLS, LOD_THRESH, superRange, treeChunkLod, packTreeChunk, prepareTreeInput, treeGeoFromBuffers } from './treechunks.js'
 
 const TREE_CACHE_MAX = 200
 const GEO_CACHE_CAPS = { high: [160, 260, 260], low: [80, 140, 140] }
@@ -20,7 +20,7 @@ function makeFrustum(camera) {
   return _frustum
 }
 
-export function createForest(scene, { yAt, plant, rect = null, low = false }) {
+export function createForest(scene, { yAt, plant, rect = null, low = false, worker = null }) {
   let isLow = !!low
   const group = new THREE.Group()
   group.name = 'forest'
@@ -59,6 +59,15 @@ export function createForest(scene, { yAt, plant, rect = null, low = false }) {
   const activeChunks = new Map()
   // 512x512 super-chunks: sk -> { si, sj, superMesh, split, wantSplit, built }
   const superChunks = new Map()
+  const inflight = new Map() // "lod:ci,cj" or "super:si,sj" -> { jobId, gen }
+  const MAX_INFLIGHT = 4
+  let refreshGen = 0
+
+  function cancelInflight() {
+    refreshGen++
+    for (const e of inflight.values()) worker?.cancel(e.jobId)
+    inflight.clear()
+  }
 
   function touchGeo(lod, ck) {
     const cache = geoCaches[lod], e = cache.get(ck)
@@ -92,16 +101,7 @@ export function createForest(scene, { yAt, plant, rect = null, low = false }) {
     return entry
   }
 
-  function buildSuperMesh(si, sj) {
-    const all = []
-    for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
-      const ci = si * SUPER_CELLS + di, cj = sj * SUPER_CELLS + dj
-      if (!inBounds(ci, cj)) continue
-      const ck = ci + ',' + cj
-      const list = treeCache.has(ck) ? treeCache.get(ck) : plant(ci, cj)
-      for (let i = 0; i < list.length; i++) all.push(list[i])
-    }
-    const geo = packTreeChunk(all, yAt, 2)
+  function attachSuperGeo(si, sj, geo) {
     if (!geo) return null
     const mesh = new THREE.Mesh(geo, farMat)
     mesh.castShadow = false
@@ -113,6 +113,22 @@ export function createForest(scene, { yAt, plant, rect = null, low = false }) {
     mesh.name = 'forest-s ' + si + ',' + sj
     group.add(mesh)
     return mesh
+  }
+
+  function gatherSuperTrees(si, sj) {
+    const all = []
+    for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
+      const ci = si * SUPER_CELLS + di, cj = sj * SUPER_CELLS + dj
+      if (!inBounds(ci, cj)) continue
+      const ck = ci + ',' + cj
+      const list = treeCache.has(ck) ? treeCache.get(ck) : plant(ci, cj)
+      for (let i = 0; i < list.length; i++) all.push(list[i])
+    }
+    return all
+  }
+
+  function buildSuperMesh(si, sj) {
+    return attachSuperGeo(si, sj, packTreeChunk(gatherSuperTrees(si, sj), yAt, 2))
   }
 
   // Pre-build whole-map 512x512 LOD 2 super-chunks when board rect is provided
@@ -307,6 +323,7 @@ export function createForest(scene, { yAt, plant, rect = null, low = false }) {
     },
     // the ground in (x0, z0)-(x1, z1) has changed (yAt or plant give other answers there): its chunks rebuilt
     refresh(x0, z0, x1, z1) {
+      cancelInflight()
       const ci0 = Math.floor(x0 / CHUNK), ci1 = Math.floor(x1 / CHUNK)
       const cj0 = Math.floor(z0 / CHUNK), cj1 = Math.floor(z1 / CHUNK)
       for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) {
@@ -342,6 +359,7 @@ export function createForest(scene, { yAt, plant, rect = null, low = false }) {
       const next = !!lowNext
       if (next === isLow) return
       isLow = next
+      cancelInflight()
       nearMat.userData.uSway.value = isLow ? 0 : 1
       for (const sc of superChunks.values()) {
         if (sc.superMesh) sc.superMesh.receiveShadow = !isLow
@@ -375,17 +393,76 @@ export function createForest(scene, { yAt, plant, rect = null, low = false }) {
         last = { x: target.x, z: target.z, dist }
         dirty = false
       }
-      if (!queue.length) return 0
+      if (!queue.length) return inflight.size
 
       const t0 = performance.now()
       const pendingSplit = new Set()
       let built = 0
+      if (!worker) {
+        while (queue.length && (built === 0 || performance.now() - t0 < BUILD_BUDGET_MS)) {
+          const job = queue.shift()
+          const sc = superChunks.get(job.sk)
+          if (!sc) continue
+          if (job.type === 'super') {
+            if (!sc.built) {
+              sc.superMesh = buildSuperMesh(job.si, job.sj)
+              if (sc.superMesh && sc.split) sc.superMesh.visible = false
+              sc.built = true
+              built++
+            }
+            continue
+          }
+          if (!sc.wantSplit) continue
+          const want = treeChunkLod(job.ci, job.cj, last, last.dist, isLow)
+          if (want !== job.lod) continue
+          const entry = buildChildGeo(job.ci, job.cj, want)
+          built++
+          if (sc.split) {
+            applyChild(job.ci, job.cj, job.sk, want, entry, last)
+          } else {
+            pendingSplit.add(sc)
+          }
+        }
+        for (const sc of pendingSplit) {
+          if (!sc.split && sc.wantSplit) trySplitSuper(sc, last, last.dist)
+        }
+        return queue.length
+      }
+
       while (queue.length && (built === 0 || performance.now() - t0 < BUILD_BUDGET_MS)) {
-        const job = queue.shift()
+        const job = queue[0]
         const sc = superChunks.get(job.sk)
-        if (!sc) continue
+        if (!sc) { queue.shift(); continue }
         if (job.type === 'super') {
-          if (!sc.built) {
+          if (sc.built) { queue.shift(); continue }
+          const ik = 'super:' + job.sk
+          if (inflight.has(ik)) { queue.shift(); continue }
+          if (inflight.size >= MAX_INFLIGHT) break
+          queue.shift()
+          const packed = prepareTreeInput(gatherSuperTrees(job.si, job.sj), yAt)
+          if (!packed) { sc.superMesh = null; sc.built = true; built++; continue }
+          const gen = refreshGen
+          let done = false
+          const jobId = worker.submit(
+            { type: 'trees', packed, lod: 2, opts: {} },
+            [packed.buffer],
+            (buf, err) => {
+              done = true
+              inflight.delete(ik)
+              if (gen !== refreshGen || !superChunks.has(job.sk) || sc.built) return
+              if (err) {
+                sc.superMesh = buildSuperMesh(job.si, job.sj)
+              } else {
+                sc.superMesh = attachSuperGeo(job.si, job.sj, treeGeoFromBuffers(buf))
+              }
+              if (sc.superMesh && sc.split) sc.superMesh.visible = false
+              sc.built = true
+            },
+          )
+          if (jobId) {
+            if (!done) inflight.set(ik, { jobId, gen })
+            built++
+          } else {
             sc.superMesh = buildSuperMesh(job.si, job.sj)
             if (sc.superMesh && sc.split) sc.superMesh.visible = false
             sc.built = true
@@ -393,21 +470,74 @@ export function createForest(scene, { yAt, plant, rect = null, low = false }) {
           }
           continue
         }
-        if (!sc.wantSplit) continue
+        if (!sc.wantSplit) { queue.shift(); continue }
         const want = treeChunkLod(job.ci, job.cj, last, last.dist, isLow)
-        if (want !== job.lod) continue
-        const entry = buildChildGeo(job.ci, job.cj, want)
-        built++
-        if (sc.split) {
-          applyChild(job.ci, job.cj, job.sk, want, entry, last)
+        if (want !== job.lod) { queue.shift(); continue }
+        const ck = job.ci + ',' + job.cj
+        const cached = touchGeo(want, ck)
+        if (cached) {
+          queue.shift()
+          if (sc.split) applyChild(job.ci, job.cj, job.sk, want, cached, last)
+          else pendingSplit.add(sc)
+          continue
+        }
+        const ik = want + ':' + ck
+        if (inflight.has(ik)) { queue.shift(); continue }
+        if (inflight.size >= MAX_INFLIGHT) break
+        queue.shift()
+        const packed = prepareTreeInput(treesOf(job.ci, job.cj), yAt)
+        if (!packed) {
+          const entry = { geo: null, trees: 0 }
+          geoCaches[want].set(ck, entry)
+          evictGeoCache(want)
+          built++
+          if (sc.split) applyChild(job.ci, job.cj, job.sk, want, entry, last)
+          else pendingSplit.add(sc)
+          continue
+        }
+        const opts = want === 0 && isLow ? { stride: 1.35, scaleBoost: 1.12 } : {}
+        const gen = refreshGen
+        let done = false
+        const jobId = worker.submit(
+          { type: 'trees', packed, lod: want, opts },
+          [packed.buffer],
+          (buf, err) => {
+            done = true
+            inflight.delete(ik)
+            if (gen !== refreshGen) return
+            let entry
+            if (err) {
+              entry = buildChildGeo(job.ci, job.cj, want)
+            } else {
+              const geo = treeGeoFromBuffers(buf)
+              entry = { geo, trees: geo ? geo.userData.trees : 0 }
+              if (geoCaches[want].has(ck)) geo?.dispose()
+              else {
+                geoCaches[want].set(ck, entry)
+                evictGeoCache(want)
+              }
+              entry = geoCaches[want].get(ck)
+            }
+            if (sc.wantSplit && last && treeChunkLod(job.ci, job.cj, last, last.dist, isLow) === want) {
+              if (sc.split) applyChild(job.ci, job.cj, job.sk, want, entry, last)
+              else trySplitSuper(sc, last, last.dist)
+            }
+          },
+        )
+        if (jobId) {
+          if (!done) inflight.set(ik, { jobId, gen })
+          built++
         } else {
-          pendingSplit.add(sc)
+          const entry = buildChildGeo(job.ci, job.cj, want)
+          built++
+          if (sc.split) applyChild(job.ci, job.cj, job.sk, want, entry, last)
+          else pendingSplit.add(sc)
         }
       }
       for (const sc of pendingSplit) {
         if (!sc.split && sc.wantSplit) trySplitSuper(sc, last, last.dist)
       }
-      return queue.length
+      return queue.length + inflight.size
     },
   }
 }

@@ -51,7 +51,7 @@ function seaward(L, [x, z], [dx, dz], deep = -5) {
   return [x, z]
 }
 
-export async function buildLovisa(container, { quality, reduce, winter, progress, hooks }) {
+export async function buildLovisa(container, { quality, reduce, winter, progress, hooks, worker = null }) {
   const scene = new THREE.Scene()
   const low = quality === 'low'
   progress('Mäter upp Lovisa…')
@@ -71,7 +71,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   L.sdf = seaSdf(water, S)
   L.isWater = water
   progress('Målar Lovisa…')
-  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: (x, z) => L.height(x, z), low })
+  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: (x, z) => L.height(x, z), low, worker })
   buildWater(scene, B.wlev, meta.water, terrain.water.material, S)
   // the old board's water here too (water.js dressWater), and its ice in winter
   const waterLook = dressWater(terrain.water.material, S, (x, z) => { const lev = waterY(x, z); return natural(x, z) - lev > 2 ? 0 : lev - L.height(x, z) })
@@ -274,7 +274,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   // ---------- the sea, the forest, the winter, what is heard ----------
   const boats = buildBoats(L, scene, { z0: fromOld(S, 0, 420)[1], n: 14 })
   const gulls = buildGulls(scene, (x, z) => fromOld(S, x, z))
-  const forest = createForest(scene, { yAt: (x, z) => L.height(x, z), rect: S, low, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }) })
+  const forest = createForest(scene, { yAt: (x, z) => L.height(x, z), rect: S, low, worker, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }) })
   const wint = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce, spot: false })
   wint.set(winter, true)
   snowifyScene(scene)

@@ -108,10 +108,28 @@ function templates() {
   return _templates
 }
 
-// Pack a list of trees [{ x, z, kind, s, a }] into a single merged BufferGeometry for the given LOD (0, 1 or 2).
-// Returns null if no trees are selected. Sets tight boundingBox/boundingSphere and geo.userData.trees.
-export function packTreeChunk(trees, yAt, lod = 0, { stride = 1, scaleBoost = null } = {}) {
+// Pack trees [{ x, z, kind, s, a }] + sampled ground heights into a transferable Float64Array (stride 6: x, y, z, kind, s, a).
+// Float64 keeps x/z hashes and transforms bit-identical between main thread and Web Worker.
+export function prepareTreeInput(trees, yAt) {
   const n = trees.length
+  if (!n) return null
+  const out = new Float64Array(n * 6)
+  for (let i = 0; i < n; i++) {
+    const t = trees[i], o = i * 6
+    out[o] = t.x
+    out[o + 1] = yAt(t.x, t.z)
+    out[o + 2] = t.z
+    out[o + 3] = t.kind
+    out[o + 4] = t.s
+    out[o + 5] = t.a
+  }
+  return out
+}
+
+// Pure TypedArray builder for a tree chunk from packed input (runs in chunkworker.js or on the main thread).
+// Returns null if no trees are selected, else { pos, nor, col, sway, idx, min, max, trees, lod }.
+export function packTreeBuffers(packed, lod = 0, { stride = 1, scaleBoost = null } = {}) {
+  const n = packed ? packed.length / 6 : 0
   if (!n) return null
   const tier = lod <= 0 ? 0 : lod === 1 ? 1 : 2
   const def = LOD_DEFAULTS[tier]
@@ -127,10 +145,10 @@ export function packTreeChunk(trees, yAt, lod = 0, { stride = 1, scaleBoost = nu
   const selHash = new Uint32Array(n)
   let selCount = 0, vTotal = 0, iTotal = 0
   for (let i = 0; i < n; i++) {
-    const t = trees[i]
-    const h = treeHash(t.x, t.z)
+    const o = i * 6
+    const h = treeHash(packed[o], packed[o + 2])
     if (keep < 1 && (h & 0xffff) / 65536 >= keep) continue
-    const ct = crownTier[t.kind]
+    const ct = crownTier[packed[o + 3]]
     selIdx[selCount] = i
     selHash[selCount] = h
     selCount++
@@ -152,16 +170,17 @@ export function packTreeChunk(trees, yAt, lod = 0, { stride = 1, scaleBoost = nu
 
   // Pass 2: transform crowns (and trunks at LOD 0) directly into pre-allocated TypedArrays
   for (let s = 0; s < selCount; s++) {
-    const t = trees[selIdx[s]], h = selHash[s], kind = t.kind
-    const y = yAt(t.x, t.z)
-    const sx = t.s * boost
-    const syBase = t.s * (.85 + ((h >>> 16) & 0xff) / 255 * .34)
+    const o = selIdx[s] * 6, h = selHash[s]
+    const tx = packed[o], y = packed[o + 1], tz = packed[o + 2]
+    const kind = packed[o + 3], ts = packed[o + 4], ta = packed[o + 5]
+    const sx = ts * boost
+    const syBase = ts * (.85 + ((h >>> 16) & 0xff) / 255 * .34)
     const sy = syBase * vBoost
-    const ca = Math.cos(t.a), sa = Math.sin(t.a)
+    const ca = Math.cos(ta), sa = Math.sin(ta)
     const pal = LEAF_RGB[kind]
     const rgb = pal[(h >>> 24) % pal.length]
     const cr = rgb[0], cg = rgb[1], cb = rgb[2]
-    const ph = t.x * .071 + t.z * .053
+    const ph = tx * .071 + tz * .053
 
     // Crown vertices
     const ct = crownTier[kind], cp = ct.pos, cn = ct.nor, ci = ct.idx
@@ -170,9 +189,9 @@ export function packTreeChunk(trees, yAt, lod = 0, { stride = 1, scaleBoost = nu
       const v3 = v * 3
       const px = cp[v3], py = cp[v3 + 1], pz = cp[v3 + 2]
       const rx = px * sx, rz = pz * sx
-      const wx = t.x + rx * ca + rz * sa
+      const wx = tx + rx * ca + rz * sa
       const wy = y - .2 + py * sy
-      const wz = t.z - rx * sa + rz * ca
+      const wz = tz - rx * sa + rz * ca
 
       const o3 = vOff * 3
       pos[o3] = wx; pos[o3 + 1] = wy; pos[o3 + 2] = wz
@@ -191,7 +210,7 @@ export function packTreeChunk(trees, yAt, lod = 0, { stride = 1, scaleBoost = nu
       col[o3] = cr; col[o3 + 1] = cg; col[o3 + 2] = cb
       if (sway) {
         const o2 = vOff * 2
-        sway[o2] = py > 1.2 ? (py - 1.2) * t.s : 0
+        sway[o2] = py > 1.2 ? (py - 1.2) * ts : 0
         sway[o2 + 1] = ph
       }
       vOff++
@@ -202,13 +221,13 @@ export function packTreeChunk(trees, yAt, lod = 0, { stride = 1, scaleBoost = nu
     if (withTrunks) {
       const tp = trunk.pos, tn = trunk.nor, ti = trunk.idx
       const brgb = BARK_RGB[kind], br = brgb[0], bg = brgb[1], bb = brgb[2]
-      const trx = TRUNK_R[kind] * t.s, try_ = TRUNK_H[kind] * syBase + .3
+      const trx = TRUNK_R[kind] * ts, try_ = TRUNK_H[kind] * syBase + .3
       const tBaseV = vOff
       for (let v = 0; v < trunk.vCount; v++) {
         const v3 = v * 3
-        const wx = t.x + tp[v3] * trx
+        const wx = tx + tp[v3] * trx
         const wy = y - .3 + tp[v3 + 1] * try_
-        const wz = t.z + tp[v3 + 2] * trx
+        const wz = tz + tp[v3 + 2] * trx
         const o3 = vOff * 3
         pos[o3] = wx; pos[o3 + 1] = wy; pos[o3 + 2] = wz
         if (wx < minX) minX = wx; if (wx > maxX) maxX = wx
@@ -223,15 +242,29 @@ export function packTreeChunk(trees, yAt, lod = 0, { stride = 1, scaleBoost = nu
     }
   }
 
+  return { pos, nor, col, sway, idx, min: [minX, minY, minZ], max: [maxX, maxY, maxZ], trees: selCount, lod: tier }
+}
+
+export function treeGeoFromBuffers(buf) {
+  if (!buf) return null
+  const { pos, nor, col, sway, idx, min, max, trees, lod } = buf
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true))
   if (sway) geo.setAttribute('aSway', new THREE.BufferAttribute(sway, 2))
   geo.setIndex(new THREE.BufferAttribute(idx, 1))
-  geo.boundingBox = new THREE.Box3(new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(maxX, maxY, maxZ))
+  geo.boundingBox = new THREE.Box3(new THREE.Vector3(min[0], min[1], min[2]), new THREE.Vector3(max[0], max[1], max[2]))
   geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere())
-  geo.userData.trees = selCount
-  geo.userData.lod = tier
+  geo.userData.trees = trees
+  geo.userData.lod = lod
   return geo
+}
+
+// Pack a list of trees [{ x, z, kind, s, a }] into a single merged BufferGeometry for the given LOD (0, 1 or 2).
+// Returns null if no trees are selected. Sets tight boundingBox/boundingSphere and geo.userData.trees.
+export function packTreeChunk(trees, yAt, lod = 0, opts = {}) {
+  const packed = prepareTreeInput(trees, yAt)
+  if (!packed) return null
+  return treeGeoFromBuffers(packTreeBuffers(packed, lod, opts))
 }

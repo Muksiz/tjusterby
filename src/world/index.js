@@ -9,6 +9,7 @@ import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
 import { loadBoard, paintBoard, houseList, roadSurface, railOn } from './board.js'
 import { createTerrain } from './terrain.js'
+import { createChunkPool } from './chunkpool.js'
 import { buildWater, dressWater } from './water.js'
 import { waterTime, waterSky } from './watershader.js'
 import { buildRoads } from './roads.js'
@@ -216,7 +217,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the ground as drawn: Hammars' flood lowers it where the sea comes, groundY, once it is built below)
   let flood = null
   const drawnY = (x, z) => flood ? flood.groundY(x, z, L.height(x, z)) : L.height(x, z)
-  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low' })
+  const chunkPool = createChunkPool()
+  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low', worker: chunkPool })
   buildWater(scene, wlev, meta.water, terrain.water.material, S)
   // the old board's water on the sea and the lakes (water.js dressWater: by depth, foam, ripples, the sky, the ice): how
   // deep the water stands over the ground as drawn (the sea at 0, a lake or river at its own level; Hammars' flood
@@ -414,7 +416,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
-  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
   // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
   // keeps its ground
@@ -1054,7 +1056,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!reduce && !now) await new Promise(r => setTimeout(r, 450))
       if (to === 'lovisa' && !lv) {
         const { buildLovisa } = await import('./lovisa.js')
-        lv = await buildLovisa(container, { quality: curQuality, reduce, winter: winter.on, progress: say, hooks })
+        lv = await buildLovisa(container, { quality: curQuality, reduce, winter: winter.on, progress: say, hooks, worker: chunkPool })
         lv.scene.background = bg; lv.scene.fog = scene.fog; lv.scene.environment = scene.environment
         lv.emit.setScale(pxScale); applyTable()
         if (lastG) lv.sync(lastG, railDone())
