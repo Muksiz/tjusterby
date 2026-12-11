@@ -1045,14 +1045,28 @@ function setTool() {
   $('#vday').classList.toggle('night', prefs.time === 'night')
   $('#vday').classList.toggle('cycle', prefs.time === 'cycle')
   $('#vday').setAttribute('aria-label', { day: 'Byt till natt', night: 'Låt dag och natt växla', cycle: 'Byt till dag' }[prefs.time])
+  for (const b of document.querySelectorAll('.topt[data-time]')) b.setAttribute('aria-pressed', String(b.dataset.time === prefs.time))
   // the leaf/snowflake button: summer, winter or the seasons' cycle
   $('#vwinter').classList.toggle('winter', prefs.season === 'winter')
   $('#vwinter').classList.toggle('cycle', prefs.season === 'cycle')
   $('#vwinter').setAttribute('aria-label', { summer: 'Byt till vinter', winter: 'Låt årstiderna växla', cycle: 'Byt till sommar' }[prefs.season])
+  for (const b of document.querySelectorAll('.topt[data-season]')) b.setAttribute('aria-pressed', String(b.dataset.season === prefs.season))
 }
 $('#travel').addEventListener('click', () => world?.travel('main'))
 $('#vday').addEventListener('click', () => { prefs.time = nextMode(prefs.time); savePrefs(); world?.setTime(prefs.time); setTool() })
 $('#vwinter').addEventListener('click', () => { prefs.season = nextSeason(prefs.season); savePrefs(); world?.setSeason(prefs.season); setTool() })
+for (const b of document.querySelectorAll('.topt[data-time]')) {
+  b.addEventListener('click', e => {
+    prefs.time = b.dataset.time; savePrefs(); world?.setTime(prefs.time); setTool()
+    if (e.detail > 0) b.blur()
+  })
+}
+for (const b of document.querySelectorAll('.topt[data-season]')) {
+  b.addEventListener('click', e => {
+    prefs.season = b.dataset.season; savePrefs(); world?.setSeason(prefs.season); setTool()
+    if (e.detail > 0) b.blur()
+  })
+}
 setTool()
 
 // ---------- ledger: sticky compact bank & collapsible sections ----------

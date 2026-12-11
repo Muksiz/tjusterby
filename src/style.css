@@ -68,7 +68,7 @@ h1,h2,p{margin:0}
 .panel,.sheet{background:linear-gradient(160deg,rgb(255 255 255 / .06),transparent 45%),var(--frost);border:1px solid var(--edge);
   box-shadow:inset 0 1px 0 var(--rim),inset 0 -1px 0 rgb(255 255 255 / .04),var(--shade);
   -webkit-backdrop-filter:blur(var(--blur)) saturate(var(--sat)) var(--bd);backdrop-filter:blur(var(--blur)) saturate(var(--sat)) var(--bd)}
-.tools,.dbg,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.loadpill{border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);
+.tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.loadpill{border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);
   -webkit-backdrop-filter:blur(var(--blur-o)) saturate(var(--sat)) var(--bd);backdrop-filter:blur(var(--blur-o)) saturate(var(--sat)) var(--bd)}
 
 /* ledger panel */
@@ -228,7 +228,20 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .tool svg{width:21px;height:21px}
 #vset svg{width:18px;height:18px}
 .tool:hover{background:rgb(var(--hi) / .12);color:var(--strong)}
-.tool .cut{stroke:var(--pine)}
+.tool .cut,.topt .cut{stroke:var(--pine)}
+.toolg{position:relative;display:flex;align-items:center}
+/* flyout opening to the left of multi-option toolbar buttons (#168) */
+.toolpop{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%) translateX(6px);display:flex;align-items:center;gap:2px;padding:4px;border-radius:14px;background:var(--glass-solid);
+  opacity:0;pointer-events:none;transition:opacity .15s ease,transform .15s ease}
+/* invisible bridge so moving the pointer from the button into the flyout never drops hover */
+.toolpop::after{content:"";position:absolute;top:-4px;bottom:-4px;left:100%;width:14px}
+.toolg:hover .toolpop,.toolg:focus-within .toolpop{opacity:1;transform:translateY(-50%);pointer-events:auto}
+.topt{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--tooltext);font-size:13px;font-weight:600;white-space:nowrap;transition:background .12s ease,color .12s ease}
+.topt svg{width:17px;height:17px;flex:none}
+.topt:hover{background:rgb(var(--hi) / .12);color:var(--strong)}
+.topt[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+.topt[aria-pressed=true] .cut{stroke:var(--acc)}
+@media(hover:none){.toolg:hover .toolpop{opacity:0;pointer-events:none}}
 #vday .moon,#vday .cyc,#vday.night .sun,#vday.cycle .sun{display:none}
 #vday.night .moon,#vday.cycle .cyc{display:block}
 #vwinter .flake,#vwinter .cyc,#vwinter.winter .leaf,#vwinter.cycle .leaf{display:none}
@@ -573,11 +586,11 @@ body.gem .bar i{background:var(--aiblue)}
 /* without glass (the player asks for less transparency, or the browser has no backdrop-filter): solid surfaces. Last in the
    file, so it wins over every surface's own background above */
 @media(prefers-reduced-transparency:reduce){
-  .panel,.sheet,.tools,.dbg,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.loadpill,.ov,.sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .panel,.sheet,.tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.loadpill,.ov,.sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
   .panel,.sheet{background:var(--panel)}
-  .tools,.dbg,.follow,.travel,.hint,.roadbox,.showp span,.loadpill,.travel:hover,.showp span:hover{background:var(--glass-solid)}
+  .tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.showp span,.loadpill,.travel:hover,.showp span:hover{background:var(--glass-solid)}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .panel,.sheet{background:var(--panel)}
-  .tools,.dbg,.follow,.travel,.hint,.roadbox,.showp span,.loadpill,.travel:hover,.showp span:hover{background:var(--glass-solid)}
+  .tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.showp span,.loadpill,.travel:hover,.showp span:hover{background:var(--glass-solid)}
 }
