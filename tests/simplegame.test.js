@@ -79,6 +79,9 @@ describe('placing the game', () => {
   test('a real place is put where the map names it, and a fixed one where it was built', () => {
     const r = placeGame({ toNew, land: () => true, road, named: n => n === 'Borgå simhall' ? [5, 5] : null, fixed: { cathedral: [77, 88] } })
     expect(r.places.swim).toEqual([5, 5]); expect(r.places.cathedral).toEqual([77, 88])
+    // (Biltema beside Kungsporten's stores, wherever the old board had it)
+    const k = placeGame({ toNew, land: () => true, road, named: () => null, fixed: { kungsporten: [1000, 1000, 0] } })
+    expect(Math.hypot(k.places.biltema[0] - (1000 - 66), k.places.biltema[1] - (1000 + 26))).toBeLessThan(40)
   })
 })
 

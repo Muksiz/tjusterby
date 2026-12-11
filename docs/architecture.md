@@ -888,7 +888,9 @@ until they are removed; `?map=ny` still opens this one. The old board's roads (`
   raggare's `KUNGS_MEET`, `SNIGEL_MEET`) each hang off the dead end of a road of their own (`SPURS`). `fitSite`
   first moves and turns Snigel and Hax Bil & Plåt to the nearest pose where their lot lies on no street, water or
   slope and their road, straight out the way the board's runs, meets a street square on and clear of its junctions
-  (Kungsporten stays with its stores, which the import placed, turned `kungsA` with them). `layLots` lays each road on
+  (Kungsporten stays with its stores, which the import placed, turned `kungsA` with them). Biltema is fitted the same
+  way, with a road of its own (`Biltemas infart`) and no lot for the road cars: the import starts it just west of
+  Kungsporten's stores, north of the E18 (`gamesites.js` `by`), and the dump trucks' coffee runs drive in along it. `layLots` lays each road on
   the network before the streets are built from it, one at a time, so each lot is fitted with the roads before it on
   the map; `parksOn` gives the map its `parks` and `meets` (`vehicles.js` reads `L.map.meets` where a map has its
   own) as copies of the board's lots on those roads. Kungsporten's lot is drawn by `towns.js` `kungsportenLot`, on
