@@ -170,8 +170,11 @@ export function placePair(truck, trailer, opts) {
   const rest = P.filter(p => p.role !== 'hinge'), lo = q => Math.min(...q.v.map(v => v[1] + q.at[1]))
   const ground = rest.filter(p => p.group === 'trailer' && lo(p) < .02 && p.at[0] < hinge[0])
   const gb = box3(ground.flatMap(p => p.v.map(v => v.map((w, k) => w + p.at[k]))))
-  // the truck's axles: the middles of its frontmost and rearmost parts on the ground (its wheels)
-  const wheels = rest.filter(p => p.group === 'truck' && lo(p) < .02).map(p => p.at[0])
+  // the truck's axles: the middles of its frontmost and rearmost wheels (the pieces of its parts that stand on the ground:
+  // one part may hold several wheels)
+  const wheels = rest.filter(p => p.group === 'truck' && lo(p) < .02)
+    .flatMap(p => pieces({ v: p.v.map(v => v.map((w, k) => w + p.at[k])), f: p.f }))
+    .filter(q => Math.min(...q.v.map(v => v[1])) < .02).map(q => mid(box3(q.v))[0])
   return { truck: rest.filter(p => p.group === 'truck'), trailer: rest.filter(p => p.group === 'trailer'), hinge, axle: r3((gb.lo[0] + gb.hi[0]) / 2),
     axles: wheels.length ? [r3(Math.max(...wheels)), r3(Math.min(...wheels))] : null }
 }
