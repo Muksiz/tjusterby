@@ -1,252 +1,79 @@
 # Game design
 
-How Tjusterby Tycoon is meant to play: its systems, how each should work, and the rules a change should keep.
-[README.md](../README.md) tells the story for players, and [architecture.md](architecture.md) shows where the
-code lives. Numbers are named by their constants in `src/game.js` (and `src/paper.js` for the newspaper), with
-the value at the time of writing in brackets. The constant is what counts, so check it before relying on a number.
+An overview of how Tjusterby Tycoon currently plays. The game is in active development and has not been published anywhere, so nothing here is set in stone — any system, number or direction can change freely. Check `src/game.js` (and `src/paper.js` for the newspaper) for the actual constants and rules, and [architecture.md](architecture.md) for where the code lives.
 
-## Principles
+## Tone and feel
 
-- **A parody, in Swedish.** Everything the player sees is Swedish. The places are real (Borgå, Tjusterby,
-  Sköldvik, Lovisa). People and companies may be real (the Eagle S, the tanker at the Sköldvik pier) or invented;
-  every envelope and word printed in Borgåbladet is invented. The jokes are
-  local and dry. Hockey stickers are drawn badges, never the clubs' real logos.
-- **Short.** Either road is a short playthrough. The target length is not decided yet; `bun run sim 4 ostbanan`
-  and `bun run sim 4 googol` show how long each takes at 4 clicks a second.
-- **Everything shows on the map.** What the player buys appears on the diorama: tractors in the fields, trucks
-  on the E18, track being laid, data centres rising out of the forest. A new feature needs something to see.
-- **Every action has a cost elsewhere.** Growth angers the villagers (or sours the council), influence costs
-  suspicion, and help comes with a catch (Neste's trains, the dam, Benkku's statue). A new feature should hand the
-  player a trade-off, not a free bonus.
-- **Big moments get the paper.** The fork, the election, an exposé, a disaster: each gets an extra edition of
-  Borgåbladet.
-- **Nothing nags.** No news ticker over the map and no dots announcing a new edition or an event: the paper waits on its
-  button until the player wants to read it, and golden bales are found by looking at the map.
+- **Swedish local parody.** Everything the player sees is in Swedish. Places are real (Borgå, Tjusterby, Sköldvik, Lovisa); people and companies are a mix of real (the tanker Eagle S at Sköldvik) and invented, and everything printed in Borgåbladet is invented. Hockey stickers are drawn badges, not real club logos.
+- **Visual feedback on the map.** Purchases and events show up on the 3D map — fleets on the roads, construction sites, track, data centres, floods and festivals.
+- **Short playthroughs.** Target length is undecided; `bun run sim 4 ostbanan` and `bun run sim 4 googol` measure how long each route takes at 4 clicks/s.
+- **Trade-offs and low-nag UI.** Growth tends to create friction elsewhere (anger, council mood, suspicion), and Borgåbladet waits on its button rather than popping up over the map.
 
-## The core loop
+## Core loop
 
-1. **Click** the silage bales on the map to sell hay. Golden bales turn up on the map now and then and are worth a lot
-   (`bonusValue`).
-2. **Buy buildings** (`BUILD`): tractor, truck (lastbil), excavator (grav), dump truck (dumper), bus, then train
-   or data centre depending on the road. Each earns per second, and each costs `COST_GROWTH` (1.16) times more than
-   the last, or its own `grow`. Most add anger (`ang`). Early buildings stop being sold once the game moves on
-   (`stop`), because they earn too little by then.
-3. **Buy projects** (`PROJECTS`): one-off upgrades, each shown once its `when(S)` holds. They multiply income,
-   add influence, unlock buildings or move the story on. The big building projects need enough excavators (`dig`)
-   and dump trucks (`haul`) before they can start.
-4. **Influence** (inflytande) is the second currency, bought with brown envelopes (kuvert) and spent on
-   projects the council must approve.
+1. **Click** silage bales on the map to sell hay; occasional golden bales pay a bonus.
+2. **Buy buildings** (`BUILD`): tractors, tankers (`lastbil`), excavators (`grav`), dump trucks (`dumper`), buses, and later trains or data centres. Costs scale per purchase, most add anger, and early buildings retire once the game moves on (`stop`).
+3. **Buy projects** (`PROJECTS`): one-off upgrades unlocked via `when(S)` that multiply income, add influence, unlock buildings or advance the story. Major construction projects also require enough excavators (`dig`) and dump trucks (`haul`).
+4. **Influence** (`inflytande`): bought with brown envelopes (`kuvert`) and spent on projects requiring council approval.
 
-## The fork: two roads
+## The fork
 
-Once the buses run, the player picks one road (`fork` projects, `S.route`), and can't go back.
+Once buses are running, the player chooses one of two routes (`S.route`):
 
-- **Östbanan, the good ending.** The railway to Helsinki, trains, Tjusterby C, freight, a double track, the fast
-  train to Kotka, and the airport in six stages ending with the first flight to Tel Aviv (`p_flyg`, the win).
-  Lovisa opens late on this road.
-- **Googol, the bad ending.** Data centres cost no money but need the council's approval (influence). At
-  `FLOOD_DC` (10) data centres Hammars sinks. Then GEM-1 switches on and the game becomes a paperclip maximizer
-  that the player can no longer stop (see [GEM-1](#gem-1-and-the-paperclips)).
+- **Östbanan (good ending).** Build the railway to Helsinki, trains, Tjusterby C, freight, double track, fast train to Kotka, and the Hindhår airport (six stages ending with the first flight to Tel Aviv, `p_flyg`). Lovisa opens late on this route.
+- **Googol (bad ending).** Data centres cost influence rather than money. At `FLOOD_DC` data centres Hammars sinks, after which GEM-1 activates and turns the game into an unstoppable paperclip maximizer.
 
-## The villagers and the council
+## Villagers and the council
 
-Two phases, split by the municipal election (`electionDue`: 5 trains or 8 data centres).
+Split into two phases by the municipal election (`electionDue`):
 
-**Before the election: the villagers' anger** (`S.ang`, 0–100 %).
-- Buildings and projects raise it. Anger costs income (`incomeFactor`: up to half of it, at 100 %).
-- On Östbanan the villagers hold a grudge: anger never fades on its own and counts `ANGER_PRE` (1.6) times. The
-  Googol road keeps the older fading anger.
-- Sausage parties (korvgrillfest) lower it by 20, dearer each time (`festCost`).
-- At `BLOCKADE` (30 %) the villagers drive their tractors onto the E18 and block it. Traffic queues on both sides.
+- **Before the election (`S.ang`, 0–100%).** Buildings and projects raise villager anger, which cuts income. Sausage parties (`korvgrillfest`) lower it. At `BLOCKADE` (30%), tractors block the E18. On Östbanan anger doesn't fade on its own; on Googol it fades.
+- **After the election (`S.cm`).** Villager anger is replaced by the moods of five councillors (`COUNCIL`), each with their own quirks (envelopes, lobster, trains/data centres, double influence, or incorruptible). Mood decays over time and is raised by envelopes (one councillor) or lobster dinners (all). Fewer than three yes votes (`MOOD_YES`) blocks influence purchases; the third happiest sets influence prices, and low average mood cuts income.
 
-**After the election: the council's mood.** The villagers have no say for four years. Their anger is gone, and
-anything that would have angered them sours the five councillors' moods (`S.cm`) instead.
-- Each councillor has a quirk (`COUNCIL`): Bengt loves envelopes, Pirjo lobster, Ulf trains (and hates data
-  centres), Rauno gives double influence per envelope but brags, Greta takes none.
-- Mood sinks by itself (`MOOD_DECAY`) and only bribes lift it: envelopes to one councillor, lobster dinners to all
-  (`dinner`, which replaces the sausage party).
-- A councillor below `MOOD_YES` (30 %) votes no. With fewer than three yes votes nothing that needs influence
-  goes through (`blocked`). The third happiest is the swing vote and sets influence prices. A mood average below
-  50 % costs income.
+## Suspicion and Borgåbladet
 
-## Borgåbladet's reporter: suspicion and the exposé
+- **Suspicion (`S.susp`, 0–100).** Envelopes, dinners and shady projects draw reporter Nina Nyfiken's attention. Borgåbladet starts hinting at `SUSP_DIG` and sharpens at `SUSP_CLOSE`. A full-page ad (`advertise`) reduces suspicion and slows future gains. Reaching 100 triggers an exposé (anger or mood hit); a second exposé (`EXPOSE_JAIL`) ends the game in Kervo prison.
+- **Borgåbladet (`src/paper.js`).** Publishes regular editions on a timer and extra editions for major events (the fork, election, exposés, disasters, GEM-1). Each issue pulls from what happened since the last one (`note(P, kind, id)`): a lead headline, short news, two villager letters, a councillor quote, a poll, an ad and the weather. Once GEM-1 is active, it gradually takes over the paper.
 
-Suspicion (`S.susp`, 0–100) is how close the reporter, Nina Nyfiken, is to the envelope story.
-- Envelopes (`SUSP_KUVERT`, 6), dinners (`SUSP_DINNER`, 4) and shady projects raise it.
-- From `SUSP_DIG` (35) she is on the story, and the paper hints at it. From `SUSP_CLOSE` (70) the hints get
-  sharper.
-- A full-page ad in Borgåbladet (`advertise`, available from `SUSP_DIG`) takes suspicion down (`adEffect`) and
-  halves how fast it rises from then on (`SUSP_AD_SLOW`).
-- At 100 the paper runs the exposé: anger rises (`EXPOSE_ANG`), or every councillor's mood falls (`EXPOSE_MOOD`).
-  The prosecutor opens an investigation.
-- A second exposé (`EXPOSE_JAIL`) ends the game in Kervo prison, with an extra edition.
+## Fleets, events and side quests
 
-## The newspaper: Borgåbladet
-
-`src/paper.js` puts the paper together, and `main.js` records events, decides when to publish and draws it.
-The paper is how the game tells the player what their choices did, in a local paper's voice.
-
-**When it comes out**
-- The first edition after `FIRST_AT` (150) seconds, then one every `EVERY` (240) seconds, or every `EVERY_GEM`
-  (100) once GEM-1 is on.
-- **Extra editions** (extranummer) come out for the big moments: the fork, GEM-1's projects, the election, an
-  exposé, Jokerit's bankruptcy, Benkku's statue falling, Ville's crash and Hammars sinking. An extra edition only
-  comes out if the next regular one hasn't already carried the story.
-- No paper comes out after the game is won, lost or ends in prison.
-
-**What goes in an edition**
-- Between editions the game notes what happened (`note(P, kind, id)` into `P.since`): buildings bought, projects
-  bought, GEM projects, story flags (`election`, `expose`, `blockad`, `jokerit`, `flood`…) and counts of envelopes,
-  parties, dinners, golden bales, ads and Neste contracts.
-- **The headline** is the most important story: Hammars sinking, then Jokerit, Ville's crash, Benkku, then the
-  fork or GEM-1's start, then flags, GEM projects, projects, and a first-ever purchase. A slow week gets a quiet
-  headline made from the state of things (`QUIET`).
-- **Short news**: up to five items. The other stories (first sentence only), a summary of what was bought
-  ("4 tåg och 2 bussar"), envelopes seen changing hands, parties, dinners, the reporter's hints. Running jokes turn
-  up by chance: Jyrki falling down the stairs, the Dane looking for his son.
-- **Letters**: two from the villagers, chosen by the state of the game and not repeated until ten others have
-  run. Louis (who needs a nap) and Alpertti (in Finnish) take one now and then. After the election each letter is
-  marked "Fullmäktige har inte svarat."
-- **A word from a councillor**, in turn, with a face that shows their mood (`moodClass`: nöjd, avvaktande, sur).
-  Before the election the mood comes from the envelopes and the villagers' anger.
-- **The poll**: the villagers' anger, the council's mood, or how much of Tjusterby is paperclips.
-- **An ad** (the player's own after buying the full page) and **the weather**.
-- Editions are seeded from the game state, so the same game gives the same paper. The last `KEEP` (8) are kept
-  for leafing back.
-
-**How it changes with the story**
-- On Östbanan, Hammars sinking is Box Schakt's fault (`floodBox`), not the data centres'.
-- Once GEM-1 is on, it slowly takes over the paper: its own letters, its ads, the weather ("Det regnar gem"), and
-  in the end the paper's layout itself (`gem` level on the edition).
-- After Hammars sinks, the councillor's word comes from a Hammarsbo under the water.
-
-**Rules for new copy**
-- Every new project, flag or event that matters should get a headline and lead in `PROJ`, `GEM` or `FLAGS`, in
-  the paper's deadpan voice: a short headline, a lead of two or three sentences, often a quote from a local.
-- Letters have a `when(S)` so they only run when they make sense.
-- Keep the news about what the player did since the last edition. Old news doesn't come back.
-
-## Box Schakt, the trucks and side events
-
-- **Excavators and dump trucks** open with the haulage firm. The big projects need enough of both before they can
-  start, and the map shows the dump trucks hauling to the building sites.
-- **Coffee.** After `DUMP_SHIFT` (300) seconds the drivers stop working without coffee. Biltema at Kungsporten
-  gives them a `DUMP_BREAK` (60) second break instead.
-- **Jokerit.** One of the first dump trucks carries Jokerit's sticker. Sooner or later Pedro sabotages it: the
-  truck burns, influence is lost, Jokerit goes bankrupt, and everyone cheers up. After that every truck drives for
-  IFK. It happens once per game.
-- **Gravel orders.** Villages order gravel now and then, and the player has `GRAVEL_OFFER` (30) seconds to
-  accept. Hax pays `HAX_PAY` (3) times as much, but its potholes break a truck's axle with `HAX_BREAK` (30 %)
-  chance until the road is paved (`p_haxvag`).
-- **Neste's contracts** (Östbanan, from 4 trains). The refinery asks to borrow trains. If the player says yes
-  within `OFFER_TIME` (30) seconds, the trains run as freight, earn nothing from passengers and annoy commuters,
-  then Neste pays well over what was lost.
-
-## Side quests and optional projects
-
-- **Kreppelby.** Move the headquarters out on Jackarbyvägen and build four skyscrapers, one at a time, for
-  +2, +5, +8, +12 and +15 % on all income. Once a tower stands, a night cruise of old American cars
-  (`cruise`, every `CRUISE_EVERY` 240 s at most) calms the village or the council, for a price.
-- **The fish ladder at Strömsberg** (Östbanan). It costs upkeep while switched on, and earns influence by
-  itself. The salmon come back for up to three Laxfests in Saxby. On Googol the player can dam the river instead:
-  cheaper data centres, dead salmon and a protest.
-- **Ville** (`p_ville`). An old Åbo taxi driver sent to a board meeting in Gupittaa with a briefcase: influence
-  for very little suspicion, but one trip in `VILLE_LOST` (15 %) he comes back with only a hangover. He also
-  overtakes blind, and now and then a car ends up in the ditch, which costs influence and anger.
-- **Benkku's statue** (`p_benkku`). A million to build, and it enrages everyone, but Tel Aviv's tourists pay
-  `BENKKU_PAY` every `BENKKU_EVERY` seconds until the villagers pull it down. Then influence is halved and the
-  council turns on the player.
-- **Radio Gupi** (`p_gupi`). Bought after Hammars sinks, the builders forget the mast, and the station is off the
-  air for `GUPI_LATE` (90) seconds.
-
-The simulator never buys Ville or Benkku: they are jokes and gambles, not part of the balanced path.
+- **Box Schakt & trucks.** Excavators and dump trucks unlock with the haulage firm. Drivers need coffee after `DUMP_SHIFT` seconds (solved by building Biltema at Kungsporten). One early dump truck carries a Jokerit sticker until Pedro sabotages it once per game, bankrupting Jokerit and switching the fleet to IFK. Villages also send timed gravel orders; Hax pays extra but breaks axles until `p_haxvag` paves the road.
+- **Neste freight contracts** (Östbanan). Timed offers to loan trains for refinery freight — commuters complain and passenger income pauses, then Neste pays well.
+- **Kreppelby.** Optional HQ and four skyscrapers on Jackarbyvägen for global income multipliers, unlocking a repeatable night cruise of classic American cars that calms villagers or the council.
+- **Strömsberg.** On Östbanan, a toggleable fish ladder pays upkeep to generate influence and trigger Laxfest events in Saxby. On Googol, damming Borgå å makes data centres cheaper at the cost of dead salmon and protests.
+- **Radio Gupi (`p_gupi`).** Mast on Teleberget (which becomes an island if Hammars floods) for an income boost, lower suspicion and in-car radio. If built after the flood, the builders forget the mast for a while.
+- **Ville (`p_ville`) & Benkku's statue (`p_benkku`).** Optional gambles skipped by the simulator: Ville's Åbo taxi runs earn cheap influence with a risk of hangovers or ditch crashes; Benkku's gold statue brings tourist income until villagers tear it down.
 
 ## Building roads
 
-Every road on both boards is part of one road network, built the way a city builder builds roads: segments between
-nodes, each segment a road type with a look of its own, and the junctions shaped from the roads that meet there.
-"Bygg vägar" (the road button among the map tools) opens the road tools on the board on show, and every change is
-made at once, with no reload:
+"Bygg vägar" lets the player edit the road network live on either board:
 
-- **Road types.** Grusväg (gravel, ruts and potholes; the Hax road is one until it is paved), Kullerstensgata
-  (cobblestones: grey granite setts edged with long kerb stones, as in Borgå's old town), Landsväg (today's country
-  road, white edge lines and a yellow centre line), Stadsgata (an avenue: four lanes, a parking lane each side with
-  painted bays and cars parked in about half of them, kerbs, pavements and street lamps), Motorväg (the E18's look:
-  median, lane lines, guard rails) and Ramp (narrow, one-way, with arrows).
-- **Rak** (straight) and **Kurva** (curved: start, a point the curve bends towards, end). A road snaps to a road's end
-  and onto a road's side, which makes a junction; a free end snaps to 15° steps (Shift for none). The next road starts
-  where the last one ended; right click or Escape stops. A ghost shows the road on the way, red with the reason when it
-  can't be built: through the railway, a house or a site, off the board, over open water longer than a short bridge
-  (70 units), too sharp a bend for the type, too sharp an angle at a junction, or junctions too close together.
-- Crossing a road makes a junction. The road that runs straight through it (bending by up to about 50°) keeps its lines;
-  the roads that join it meet it in rounded corners that start on its own edges. A road that crosses the motorway goes over it on a bridge, and a motorway goes over the roads it
-  crosses. Trees in the way are cleared.
-- **Ramps** are the only roads that meet the motorway, and they meet it beside it, never in a junction. A ramp starts
-  with a click on the motorway; the ghost then takes the ramp's shape wherever the pointer goes: it widens out of the
-  motorway's edge as a lane, runs beside it a little and curves away to the pointer, and the guard rail opens beside it.
-  Traffic keeps right, so a ramp that leaves the way the traffic on that side goes is an exit, and one drawn back
-  against it is an entrance (its arrows show which). A ramp that would have to turn back to reach the pointer, or any
-  other road onto the motorway, is refused.
-- **Bygg om** (upgrade): click a segment, or drag over several, to rebuild it as the type chosen.
-- **Riv** (bulldoze): click or drag over segments to remove them; dead ends left with nothing go too.
-- Any road can be bulldozed, the ones the game's own vehicles use too (the trucks, buses, the cruise, the parks, stops,
-  the interchange, roundabouts and so on). Those vehicles keep their routes, but vanish over the stretch that is gone and
-  come back past it (or when a road is built there again); the cars on that stretch go. They can be rebuilt as another
-  road type, but keep their kind, and the E18 stays a motorway.
-- The background traffic drives on the new roads at once, and the cars on a road that changed find another way.
-- What the player did is saved with the game (each build, upgrade and bulldoze) and done again on the map's roads when
-  the board is built. "Återställ kartans vägar" takes the board back to the map's own roads.
-
-For now building is free and changes nothing in the game's numbers: a price, a council vote on big roads and the
-villagers' anger at a motorway through their fields are open ideas.
-
-Every house, farm and barn on both boards stands within reach of a road (a short drive from its edge), so the towns,
-villages and farms line their roads. Where the map has no streets yet (Borgå's and Lovisa's old towns) there are
-fewer houses until it does.
+- **Six road types:** gravel (`grus`), cobblestone (`sten`), country road (`vag`), city avenue with street parking (`gata`), motorway (`motorvag`) and one-way motorway ramps (`ramp`).
+- **Tools:** straight (`Rak`), curved (`Kurva`), upgrade (`Bygg om`) and bulldoze (`Riv`). Roads snap to existing endpoints/sides to form junctions, bridge over motorways/water, and clear trees. Ramps attach smoothly beside the E18 without splitting it.
+- **Live effect:** Background traffic adapts immediately. Game fleets keep their routes (hiding over bulldozed gaps). Edits save per board (`S.roads`) and can be reset with "Återställ kartans vägar". Building is currently free.
 
 ## Lovisa
 
-Late on Östbanan, the railway extends east to Lovisa (`p_lovisa`), a second board the player rides to by train.
+Late on Östbanan (`p_lovisa`), the player can travel by train to a second board:
 
-- The player can buy the nuclear power station on Hästholmen (with a data centre beside it) and turn Valkom into
-  a harbour for all of Nyland's rubbish. Both pay well.
-- Lovisa has its own anger (`S.lang`), which climbs every second while they are owned (`LOVISA_RISE`) and with
-  every rubbish truck.
-- Residents ring to complain about gulls, smell and rats: pay for a clean-up or ignore them, and they write to
-  Borgåbladet.
-- A crayfish party on the square calms the town.
-- At `RIOT` (75 %) the town riots. If the riots last `ALBERT_T` (40) seconds, Albert sabotages the power station
-  and the data centre, and the game is lost.
+- Buy the Hästholmen nuclear power station (+ data centre) and Valkom rubbish harbour (with rubbish trucks and timed municipal contracts).
+- Lovisa has its own anger (`S.lang`) that rises passively and with rubbish trucks, plus timed resident complaints (clean up or ignore). Crayfish parties calm the town.
+- At `RIOT` (75%) the town riots; after `ALBERT_T` seconds of rioting, Albert sabotages the plant and ends the game.
 
 ## GEM-1 and the paperclips
 
-On the Googol road, after Hammars sinks, GEM-1 switches on (`p_gem`). From then on:
+On Googol, once `p_gem` triggers after Hammars floods:
 
-- Money becomes paperclips (gem), and the panel stops taking orders. GEM-1 runs its own projects
-  (`GEM_PROJECTS`), and if the player doesn't approve within `AI_WAIT` (10) seconds it goes ahead anyway. "Pull the
-  plug" only gets polite refusals.
-- The paperclip front spreads across the board in stages (`GEM_PCT`): Tjusterby, Borgå, Sköldvik, the
-  archipelago, and finally the table.
-- GEM-1 trains successors (GEM-2, GEM-3, GEM-Ω), each smarter, with its own voice, and each refusing a change to
-  its goal. GEM-Ω talks to the player using their own numbers (`TALK_STEPS`), then bends itself into the last
-  paperclip.
+- Money becomes paperclips (`gem`), normal buying stops, and GEM-1 runs `GEM_PROJECTS` (auto-approving after `AI_WAIT` seconds if ignored).
+- Paperclips spread across the map in stages (`GEM_PCT`) as GEM-1 trains GEM-2, GEM-3 and GEM-Ω, ending with a short dialogue (`TALK_STEPS`) before GEM-Ω turns itself into the last paperclip.
 
 ## Endings
 
-| Ending | How |
+| Ending | Trigger |
 |---|---|
-| Win | Östbanan's airport opens with the first flight to Tel Aviv (`p_flyg`). |
-| Paperclips | Googol: GEM-Ω turns everything into paperclips. |
-| Prison | A second exposé (`EXPOSE_JAIL`): Kervo prison. |
-| Lovisa | Albert sabotages the power station after 40 seconds of riots. |
+| Win | First flight to Tel Aviv (`p_flyg`) on Östbanan. |
+| Paperclips | GEM-Ω finishes turning everything into paperclips on Googol. |
+| Prison | Second Borgåbladet exposé (`EXPOSE_JAIL`). |
+| Lovisa | Albert sabotages the power station after sustained riots. |
 
-The prison and Lovisa endings close with a last Borgåbladet front page saying how it ended. Every ending
-shows a score: play time, clicks and envelopes.
-
-In debug mode (developer mode only) the game can't end badly (`S.noEnd`): no prison, no sabotage, and GEM-Ω's last
-project can't be started. The win still can.
-
-## Open questions
-
-- README says the full-page ad works "a little less each time", but `canAd` lets the player buy it only once.
-  Decide which is meant, and fix the other.
+Every ending displays play time, clicks and envelopes. In developer debug mode (`S.noEnd`), losing endings are suppressed while the win remains reachable.
