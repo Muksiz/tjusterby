@@ -263,9 +263,11 @@ function staffCars(L, spots, [toW, at], seed) {
 // Neste's staff car park at Sköldvik, beside the end of the road by the refinery's gate (NESTE_STAFF: its middle), off
 // the road a little way, a row of cars nosed in away from it
 export const NESTE_STAFF = [236, 513]
+// its surface round NESTE_STAFF: [x0, x1, z0, z1]
+export const NESTE_LOT = [-11, 6, -6.2, 6.2]
 function nesteStaff(L) {
   const [cx, cz] = oldAt(...NESTE_STAFF), fr = [(lx, lz) => [cx + lx, cz + lz], [cx, cz]], g = new THREE.Group()
-  g.add(mesh(merge([drape(L, [-11, 6, -6.2, 6.2], 0x55595b, .5, .14, fr)])))
+  g.add(mesh(merge([drape(L, NESTE_LOT, 0x55595b, .5, .14, fr)])))
   g.add(staffCars(L, [-4.2, -1.4, 1.4, 4.2].map(z => [2.6, z, 0]), fr, 31))
   g.position.set(cx, L.height(cx, cz), cz)
   return g

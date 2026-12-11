@@ -213,11 +213,12 @@ Three layers, with data flowing one way:
    `land.js` (and `geo.js`) compute terrain, distance fields and site positions without three.js;
    the other modules build meshes from them.
    The 3D models live in `src/assets/`, one file per asset, in a folder per family: `nature/` (tree, rock,
-   sailboat, motorboat, gull, bale), `buildings/` (house, cathedral, manor, kungsporten, refinery, dataCentre, tower,
+   sailboat, motorboat, gull (a herring gull whose wings bend at the wrist and glide between bursts of flapping, `wingPose`; all
+   the gulls are one flock, `gullFlock`: five instanced meshes, five draw calls), bale), `buildings/` (house, cathedral, manor, kungsporten, refinery, dataCentre, tower,
    runway, snigelLogo, benkku, gupiMast, strom, rink, pitch, swimHall, busStop), `vehicles/` (tractor, tanker,
    dumpTruck, lowboy, digger, rubbishTruck, bus, train, freight, car, ville, cruiser, raggare, plane; `parts.js` and
    `lights.js` hold what they share: wheels, lamps, headlight beams, indicators; `models.js` is `MODELS`, the
-   builder of each kind by name), `machines/` (crane, excavator, loader), `people/` (person, envelope), `lovisa/`
+   builder of each kind by name), `machines/` (crane, excavator, loader), `people/` (person, envelope, worker), `lovisa/`
    (church, townhall, pernaChurch, fort, plant, harbourCrane, ship, dataCentre, bags) and `tabletop/` (die, note,
    spareHouse, compass; `canvas.js` the texture helper they share). An asset only builds its model (geometry,
    materials and the colours it comes in) at the origin and knows nothing of the land, the game or where it stands; the
@@ -238,7 +239,20 @@ Three layers, with data flowing one way:
    own until it has them; behind, the outer red tail light a side flashes, as on an old American car (`cruiserTail`); glows at `AMBER_AT` and `TAIL_AT`;
    `CRUISER_BEAM`), and has no roof of its own colour
    when `cruiserRoof` is null). Its Tinkercad export is in `scripts/models/yank/`. `tests/model-import.test.js`.
-   Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it; the follow chip's arrows step
+   The keyboard moves the camera too (`world/keys.js`, both maps): the keys are read by place (`KeyboardEvent.code`), so
+   the WASD places work on any layout (Dvorak, AZERTY); the arrows do the same, Q and E turn round the point looked at,
+   Space rises straight up and Shift sinks straight down (camera x and z stay, shifting the target on the ground to keep
+   the view angle, inside `minDistance`–`maxDistance`),
+   R (by place) is faster, and the speed scales with the camera's distance. `createKeys` tracks held physical codes (not
+   while typing in a field, nor with Ctrl, Cmd or Alt; `keyTyping` lets Space press a button reached with Tab via
+   `:focus-visible`, while taking Space from a button only clicked; cleared on `blur`, `visibilitychange`, or an unprevented
+   / Shift `contextmenu` so browser menus cannot leave a key stuck, and `syncShift` drops stale Shift state), and `keyStep`
+   moves the camera and its target together each frame, inside the board's bounds; moving lets go of a follow and stops a
+   flight. It replaces MapControls' own arrow keys (`listenToKeyEvents`), which only worked with the map focused.
+   Following (`startFollow`, `followTo`, in `index.js`): a click on a vehicle follows it, and so does a click near a gull
+   (on both maps; `buildGulls` in `world/nature.js` gives each gull an empty stand-in, kind 'mås', and `near` finds the one
+   drawn within `NEAR_PX` of the pointer, since a gull is only a few pixels wide; it has no radio, and the chip's arrows
+   leave it out); the follow chip's arrows step
    through the types on the board (`followCycle`, order `CYCLE`; IFK's and Jokerit's dump trucks are two types), and its ✕
    (`#fstop`) or Escape lets go. While following, a drag (left button or one finger) orbits round the vehicle instead of
    panning (`orbitFollow` swaps MapControls' LEFT/ONE each frame), so moving the camera never drops the follow. With
@@ -304,6 +318,29 @@ is also reached by road: `Builder.add` turns down one whose footprint's edge is 
 edge (`nearRoad`, on land.js `roadD`), and the towns, villages and farms (main board and Lovisa) try their spots through
 `Builder.roadside`, which pulls a spot out of reach in to the near side of the nearest road (within 60 units; the roads'
 points kept in 20-unit cells), so they still fill out along their roads.
+Sköldvik refinery is laid out in `src/world/refineryplan.js` (no three.js): a few big tanks (`CRUDE`, floating roofs;
+`PRODUCT`, cone roofs), each in a square bund (`bundOf`), a row of LPG spheres (`SPHERES`), the process unit (`PROCESS`,
+its parts within `PROCESS_FOOT`), the stacks (`STACKS`), the flare (`FLARE`, at the north edge), the control building
+by the staff car park (`CONTROL`), the light masts (`MASTS`) and pipe racks
+(`RACKS`: paths of right-angle runs, `rackRuns`; `loop` puts an expansion loop on the longest run, `loopOf`). Each
+rack's pipes are planned there too (`rackPipes`: one path per pipe round the corners and the loop, down into the ground
+at both ends), and the process unit's in the model file (`PROCESS_PIPES`: each from the run along the ground into a
+column or the heater), so no pipe ends in the air. They stand on
+the OSM outline `REF` and `REF_YARD`, the bay of land east of its southern tongue, paved and built up with it (land.js
+`MAIN`). towns.js `refinery` draws the plan with the models in `assets/buildings/refinery.js` (`tankFarm`, `bunds`,
+`sphereSet`: one merged mesh each; `processUnits`, `rack`, `stack`, `lightMast`). The big sign stands at `SITES.refSign`
+(turned `refSignA`), clear of Neste's staff car park (sites.js `NESTE_LOT`). The workers in blue and yellow
+(`WORKERS`; `workerSpots` places them on the ground, the process unit's decks and platforms, a ladder, a floating roof,
+a sphere and a stack, from the same heights the models use) are one merged mesh (`assets/people/worker.js` `workers`),
+shown by day only and not once the refinery is shut (`workersOut`). The tests stand the models up and cast rays at them
+to check that each worker stands on something and inside nothing. The workers are the size of the game's other people
+(person.js, ~3.6 tall: `WORKER_SCALE`). The flare (`flareStack`: the stack in a lattice derrick, red warning lights on
+MAT.red) burns after dark only: `flareLook(night, t, off, wind)` (refineryplan.js, no three.js) gives how much of the
+flame shows (none by day), its flicker, its lean downwind (particles.js `WIND`), its glow and how much smoke and how many
+sparks; `flareFlame` draws it as three nested teardrops with a shader of their own (tongues, wobble, lean, edges fading)
+and two additive glow sprites. Platform railings are closed rings (`railing`): an open cylinder's far side is culled. `tests/refinery.test.js` checks
+that everything stays on that ground, clear of the shore, the road, the gate and each other, and that the racks run
+through nothing, and that their pipes neither clash nor dangle.
 The tanker at the Sköldvik pier (the Eagle S) sails on the world clock: `src/world/voyage.js` (no three.js) holds its
 route down Sköldviksfjärden to past the board's south edge (a Catmull-Rom line through `ROUTE`, the heading taken from a
 chord along it so a long ship turns slowly), and `makeVoyage().pose(t)` gives the phase (`docked`, `back` off the berth,

@@ -33,6 +33,7 @@ import { BAY } from '../world/land.js'
 import { TIPS, HAULS } from '../world/land.js'
 import { clipToBoard } from '../world/geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway } from '../world/land.js'
+import { createKeys, keyStep, keyTyping } from '../world/keys.js'
 import { buildAirForest, buildBoats, buildGulls } from '../world/nature.js'
 import { buildTanker } from '../world/tanker.js'
 import { ROUTE } from '../world/voyage.js'
@@ -118,8 +119,6 @@ export async function createWorld(container, hooks, opts = {}) {
   controls.minPolarAngle = .1
   controls.zoomToCursor = true
   controls.zoomSpeed = 1.2
-  controls.listenToKeyEvents(el)
-  controls.keyPanSpeed = 22
 
   const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5d6b3a, .9)
   scene.add(hemi)
@@ -553,14 +552,34 @@ export async function createWorld(container, hooks, opts = {}) {
     return focusBox.isEmpty() ? o.getWorldPosition(new THREE.Vector3()) : focusBox.getCenter(new THREE.Vector3())
   }
   let down = null, mouse = null, hoverAcc = 0
-  el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() } })
-  el.addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
+  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, Space up, Shift down, R fast;
+  // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
+  const keys = createKeys()
+  // (Space and the arrows would scroll the page, and Space press a button just clicked: the camera has them instead)
+  const typing = e => { const a = document.activeElement; return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible')) }
+  const own = e => e.code.startsWith('Arrow') || e.code === 'Space'
+  addEventListener('keydown', e => { if (keys.down(e, typing(e)) && own(e)) e.preventDefault() })
+  addEventListener('keyup', e => { if (keys.up(e) && own(e) && !typing(e)) e.preventDefault() })
+  addEventListener('blur', () => { keys.clear(); rightDrag = false })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); rightDrag = false } })
+  // releasing a right-click drag off the canvas (e.g. over the panel) would open the browser menu; suppress it, and if
+  // a menu still opens (Firefox opens it on Shift+right-click regardless), drop held keys so none stick after it closes
+  let rightDrag = false, rightUp = -1e9
+  addEventListener('pointerup', e => { if (e.button === 2 && rightDrag) { rightDrag = false; rightUp = performance.now() } })
+  addEventListener('pointercancel', () => { rightDrag = false })
+  addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
+  addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
+  el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now() } })
+  el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
-    const h = pick(e.clientX, e.clientY)
+    let h = pick(e.clientX, e.clientY)
+    // a gull near the click (they're small, so near is enough), unless a vehicle or the golden bale was hit
+    if (!followable.includes(h?.obj) && h?.kind !== 'golden') { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     if (!h) return
-    if (h.kind === 'golden') {
+    if (h.kind === 'mås') startFollow(h.obj)
+    else if (h.kind === 'golden') {
       const pos = sites.takeGolden(), text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
     } else if (followable.includes(h.obj)) startFollow(h.obj)
@@ -576,7 +595,8 @@ export async function createWorld(container, hooks, opts = {}) {
   })
   function updateHover() {
     if (!mouse) return
-    const h = pick(mouse.x, mouse.y)
+    let h = pick(mouse.x, mouse.y)
+    if (!followable.includes(h?.obj) && h?.kind !== 'golden') { const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     el.style.cursor = h ? 'pointer' : ''
     overlay.tip(h ? hooks.tip?.(h.kind, h) || null : null, mouse.x, mouse.y)
   }
@@ -631,6 +651,11 @@ export async function createWorld(container, hooks, opts = {}) {
         const d = _fp.sub(controls.target).multiplyScalar(Math.min(1, dt * 4))
         controls.target.add(d); camera.position.add(d)
       }
+    }
+    // (the keyboard moves the camera: that lets go of a vehicle or gull followed, or stops a flight, as a drag would)
+    if (!cine && keyStep(keys, camera.position, controls.target, dt, null, { min: controls.minDistance, max: controls.maxDistance })) {
+      fly = null
+      if (follow) { follow = null; hooks.onFollow?.(null) }
     }
     controls.update()
     // the point looked at rides on the ground

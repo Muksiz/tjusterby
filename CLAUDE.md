@@ -89,7 +89,7 @@ small (e.g. removing a button or minor UI/copy tweaks).
 - Tests live in `tests/`, named `*.test.js`, and run with `bun test` (Bun's built-in runner, no extra packages).
   `tests/game.test.js` is an example to copy.
 - Test the logic directly: the modules with no DOM or three.js (`src/game.js`, `src/paper.js`,
-  `src/world/roadnet.js`, `roadgraph.js`, `roadgeom.js`, `land.js`, `traffic.js`, `beam.js`, `fishspot.js`,
+  `src/world/roadnet.js`, `roadgraph.js`, `roadgeom.js`, `land.js`, `traffic.js`, `beam.js`, `fishspot.js`, `refineryplan.js`, `keys.js`,
   `view.js`). If what you build can't be tested that way, move its logic into a module that can be, and keep the
   drawing separate.
 - Cover what the change is for, the edge cases, and that the features it touches still work. A bug fix gets a
