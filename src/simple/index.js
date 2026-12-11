@@ -171,6 +171,11 @@ export async function createWorld(container, hooks, opts = {}) {
   for (let j = 0; j < G.h; j++) for (let i = 0; i < G.w; i++) if (onPlot(G.x0 + i + .5, G.z0 + j + .5, PLOT.blend * .5)) idx[j * G.w + i] = KIND.meadow
   raw.data.set(paintColours(idx, G.w, G.h, G.x0, G.z0, (x, z) => Math.max(0, -ground0(x, z))))
   cx.putImageData(raw, 0, 0)
+  // show the painted 2D map behind the loading pill while the 3D layers are built
+  {
+    const tj0 = places.labels.find(l => l[0] === 'Tjusterby') ?? [0, (S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2]
+    opts.onPreview?.(cv, [(tj0[1] - G.x0) / G.w, (tj0[2] - G.z0) / G.h])
+  }
   // what kind of ground (style.js ALPHA: water, forest, open, hard) is at (x, z)
   const kindAt = (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? KIND_ALPHA[idx[j * G.w + i]] : 0 }
   const water = (x, z) => kindAt(x, z) === ALPHA.water

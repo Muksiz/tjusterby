@@ -22,7 +22,7 @@ import { ICONS } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
-import { createLoadState } from './loader.js'
+import { createLoadState, previewCrop } from './loader.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -720,12 +720,19 @@ function renderLoad(snap) {
   if (pct) pct.textContent = `${snap.pct} %`
   const bar = $('#loadbar')
   if (bar) bar.setAttribute('aria-valuenow', String(snap.pct))
-  const tip = $('#loadtip')
-  if (tip) tip.textContent = snap.tip
-  for (const [k, on] of Object.entries(snap.pins)) {
-    const el = loader.querySelector(`[data-pin="${k}"]`)
-    if (el) el.classList.toggle('on', on)
-  }
+}
+function showPreview(src, focus) {
+  const loader = $('#loader'), bg = $('#loadbg')
+  if (!loader || !bg || !src?.width || !src?.height) return
+  const r = loader.getBoundingClientRect()
+  const w = Math.max(1, Math.min(1280, Math.round(r.width || innerWidth)))
+  const h = Math.max(1, Math.min(900, Math.round(r.height || innerHeight)))
+  bg.width = w; bg.height = h
+  const ctx = bg.getContext('2d')
+  if (!ctx) return
+  const { sx, sy, sw, sh } = previewCrop(src.width, src.height, w, h, focus)
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h)
+  loader.classList.add('hasbg')
 }
 function hideLoader() {
   const loader = $('#loader')
@@ -742,7 +749,6 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 async function boot() {
   const loader = $('#loader')
   renderLoad(loadState.snapshot())
-  const tipTimer = setInterval(() => renderLoad(loadState.nextTip()), 3600)
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
   const plans = S.roads || {}
   try {
@@ -777,13 +783,12 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (m, p) => renderLoad(loadState.update(m, p)) })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (m, p) => renderLoad(loadState.update(m, p)), onPreview: showPreview })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
     setMapCover = (c, now) => world.setCover(c, now)
   } catch (err) {
-    clearInterval(tipTimer)
     console.error(err)
     // road changes the map can't be built with: back to the map's own roads, and try again
     if (Object.keys(plans).length) {
@@ -795,7 +800,6 @@ async function boot() {
     renderLoad(loadState.fail('3D-kartan kunde inte startas (kräver WebGL). Spelet fungerar ändå i panelen.'))
     return
   }
-  clearInterval(tipTimer)
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
   renderLoad(loadState.finish())
@@ -1102,7 +1106,7 @@ $('#rreset').addEventListener('click', () => {
   if (!confirm('Riva allt du byggt och återställa kartans egna vägar? Kartan laddas om.')) return
   S.roads = { ...S.roads }; delete S.roads[roadEd.board]; save()
   renderLoad(loadState.reset('Återställer vägarna…'))
-  $('#loader').classList.remove('out', 'err')
+  $('#loader').classList.remove('out', 'err', 'hasbg')
   $('#loader').hidden = false
   location.reload()
 })

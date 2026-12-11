@@ -106,6 +106,7 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Målar åkrarna…', .32)
   await step()
   const terrain = buildTerrain(L, scene, { clusters: plan.clusters }, { low: quality === 'low' })
+  opts.onPreview?.(terrain.groundCanvas, [(TJ[0] - BOARD.x0) / BW, (TJ[1] - BOARD.z0) / BD])
   const emit = buildParticles(scene)
   // dice, play money, spare houses and the compass you can throw (tabletop.js)
   const tabletop = buildTabletop(L, scene, { renderer, emit, top: terrain.top, table: terrain.tableY, low: quality === 'low', reduce })

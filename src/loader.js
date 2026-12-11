@@ -1,27 +1,33 @@
-// Pure state for the loading screen (progress, blueprint milestones and flavour notes).
+// Pure state and preview-crop math for the loading screen (src/main.js).
 // Kept DOM-free so it is tested directly in tests/loader.test.js.
 
-export const LOAD_TIPS = [
-  'Stadsstyrelsen sammanträder om detaljplanen…',
-  'Mäter avståndet mellan Sköldvik och närmaste korvgrill…',
-  'Kontrollerar att ingen byggt mitt i Borgå å…',
-  'Räknar kuverten inför kommunalvalet…',
-  'Jämnar ut grusvägen mot Hax så gott det går…',
-  'Målar upp parkeringsrutorna vid Kungsporten…',
-  'Kollar om färjan från Sköldvik har lagt till…',
-]
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
-const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v
+// Compute a source rectangle { sx, sy, sw, sh } on a painted 2D map canvas (srcW x srcH) that
+// fills a viewport (dstW x dstH) without stretching, centred on focus [fx, fy] (0..1).
+export function previewCrop(srcW, srcH, dstW, dstH, focus = [.5, .5], zoom = 1.45) {
+  if (!(srcW > 0 && srcH > 0 && dstW > 0 && dstH > 0)) return { sx: 0, sy: 0, sw: Math.max(0, srcW), sh: Math.max(0, srcH) }
+  const dstAspect = dstW / dstH
+  const srcAspect = srcW / srcH
+  // largest aspect-matched box that fits inside the source image
+  let maxW = srcW, maxH = srcH
+  if (dstAspect > srcAspect) maxH = srcW / dstAspect
+  else maxW = srcH * dstAspect
+  const k = Math.max(1, zoom)
+  const sw = maxW / k
+  const sh = maxH / k
+  const cx = clamp(focus[0] ?? .5, 0, 1) * srcW
+  const cy = clamp(focus[1] ?? .5, 0, 1) * srcH
+  const sx = clamp(cx - sw / 2, 0, srcW - sw)
+  const sy = clamp(cy - sh / 2, 0, srcH - sh)
+  return { sx, sy, sw, sh }
+}
 
-// Pin thresholds on the loading screen's blueprint map (Tjusterby, Borgå, Sköldvik)
-export const PIN_AT = { tjusterby: .15, borga: .5, skoldvik: .8 }
-
-export function createLoadState(rnd = Math.random) {
+export function createLoadState() {
   let progress = 0
   let message = 'Bygger Tjusterby…'
   let done = false
   let error = false
-  let tipIndex = Math.floor(clamp01(rnd()) * LOAD_TIPS.length) % LOAD_TIPS.length
 
   const snapshot = () => ({
     progress,
@@ -29,12 +35,6 @@ export function createLoadState(rnd = Math.random) {
     message,
     done,
     error,
-    tip: LOAD_TIPS[tipIndex],
-    pins: {
-      tjusterby: progress >= PIN_AT.tjusterby,
-      borga: progress >= PIN_AT.borga,
-      skoldvik: progress >= PIN_AT.skoldvik,
-    },
   })
 
   return {
@@ -42,14 +42,13 @@ export function createLoadState(rnd = Math.random) {
     update(msg, pct) {
       if (typeof msg === 'string' && msg) message = msg
       if (typeof pct === 'number' && Number.isFinite(pct)) {
-        progress = Math.max(progress, clamp01(pct))
+        progress = Math.max(progress, clamp(pct, 0, 1))
       } else {
-        // Callers that only pass a message still advance the bar smoothly
         progress = Math.max(progress, Math.min(.92, progress + .14))
       }
       return snapshot()
     },
-    finish(msg = 'Välkommen till Tjusterby') {
+    finish(msg = 'Klar') {
       if (typeof msg === 'string' && msg) message = msg
       progress = 1
       done = true
@@ -58,10 +57,6 @@ export function createLoadState(rnd = Math.random) {
     fail(msg) {
       if (typeof msg === 'string' && msg) message = msg
       error = true
-      return snapshot()
-    },
-    nextTip() {
-      tipIndex = (tipIndex + 1) % LOAD_TIPS.length
       return snapshot()
     },
     reset(msg = 'Bygger Tjusterby…') {

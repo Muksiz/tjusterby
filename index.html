@@ -86,60 +86,13 @@
   <button class="showp" id="showp" type="button" aria-label="Visa panelen" title="Visa panelen" aria-controls="panel"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
   <section class="mapbox" id="mapbox">
     <div class="loader" id="loader" style="--p:0">
-      <div class="loadcard">
-        <div class="loadhead">
-          <span class="loadkick">Planeringskontoret · 60°23′N 25°36′Ö</span>
-          <h2 class="loadtitle">Tjusterby Tycoon</h2>
-          <p class="loadsub">Borgå · Tjusterby · Sköldvik</p>
+      <canvas class="loadbg" id="loadbg" aria-hidden="true"></canvas>
+      <div class="loadpill">
+        <div class="loadrow">
+          <p id="loadmsg" role="status">Bygger Tjusterby…</p>
+          <span class="loadpct" id="loadpct" aria-hidden="true">0 %</span>
         </div>
-        <div class="loadmap" aria-hidden="true">
-          <svg viewBox="0 0 320 132" fill="none">
-            <g class="lgrid">
-              <path d="M0 33h320M0 66h320M0 99h320M64 0v132M128 0v132M192 0v132M256 0v132"/>
-            </g>
-            <!-- fjord and Borgå å -->
-            <path class="lsea" d="M0 132V106c28-2 52-10 80-7 24 2 44 12 68 8 22-4 38-20 62-18 22 2 34 15 58 11 19-3 36-11 52-9v41Z"/>
-            <path class="lriver" d="M236 0c-6 18 5 32-4 49-8 15-21 25-20 42"/>
-            <!-- topographic contours -->
-            <path class="lcont" d="M18 46c26-14 66-16 96-4 22 9 45 6 66-6"/>
-            <path class="lcont" d="M38 74c28-9 58-5 84 6 18 7 37 4 54-7"/>
-            <!-- roads and rail drawn in with progress -->
-            <path class="lroad lmain" pathLength="1" d="M-4 54c46-12 96-14 148-4 48 9 102 6 180-10"/>
-            <path class="lroad lbranch" pathLength="1" d="M114 48c16 14 26 28 34 46M148 50c28 2 52-4 82-12"/>
-            <path class="lrail" pathLength="1" d="M-4 72c58-6 112-16 168-16 54 0 106-12 160-26"/>
-            <!-- compass rose -->
-            <g class="lcomp" transform="translate(292 22)">
-              <circle r="11"/>
-              <path d="M0-14v5M0 9v5M-14 0h5M9 0h5"/>
-              <path class="lneedle" d="M0-7l2.5 7-2.5 7-2.5-7Z"/>
-              <text x="0" y="-15.5" text-anchor="middle">N</text>
-            </g>
-            <!-- landmarks -->
-            <g class="lpin" data-pin="tjusterby" transform="translate(114 48)">
-              <circle class="lring" r="9"/>
-              <circle class="ldot" r="3.6"/>
-              <text x="0" y="-12" text-anchor="middle">Tjusterby</text>
-            </g>
-            <g class="lpin" data-pin="borga" transform="translate(230 38)">
-              <circle class="lring" r="7.5"/>
-              <circle class="ldot" r="3.2"/>
-              <text x="0" y="-11" text-anchor="middle">Borgå</text>
-            </g>
-            <g class="lpin" data-pin="skoldvik" transform="translate(148 94)">
-              <circle class="lring" r="7.5"/>
-              <circle class="ldot" r="3.2"/>
-              <text x="0" y="16" text-anchor="middle">Sköldvik</text>
-            </g>
-          </svg>
-        </div>
-        <div class="loadfoot">
-          <div class="loadbar" id="loadbar" role="progressbar" aria-label="Laddar kartan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loadfill"></i></div>
-          <div class="loadrow">
-            <p id="loadmsg" role="status">Bygger Tjusterby…</p>
-            <span class="loadpct" id="loadpct" aria-hidden="true">0 %</span>
-          </div>
-          <p class="loadtip" id="loadtip" aria-hidden="true"></p>
-        </div>
+        <div class="loadbar" id="loadbar" role="progressbar" aria-label="Laddar kartan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
       </div>
     </div>
     <div class="tools">
