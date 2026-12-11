@@ -262,8 +262,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // (fx, fz: its way of travel there)
       const i = P.index(s), x = P.x[i], z = P.z[i]
       const j = Math.min(P.n - 1, Math.max(0, i + dir)), tl = Math.hypot(P.x[j] - x, P.z[j] - z) || 1, fx = (P.x[j] - x) / tl, fz = (P.z[j] - z) / tl
-      for (const m of movers) if (m.ref !== self && moverTakes(x, z, fx, fz, m)) { roomBy = m.ref; return false }
-      for (const c of cars) if (c.P && shown(c) && !(c.wait > 0) && !(c.ghost > 0) && c.v < 1.5 && carTakes(x, z, fx, fz, c, 1.8)) { roomBy = c; return false }
+      for (const mi of nearMovers(x, z, moverHalf + moverHw + 1)) { const m = movers[mi]; if (m.ref !== self && moverTakes(x, z, fx, fz, m)) { roomBy = m.ref; return false } }
+      for (const ci of nearCars(x, z, 2)) { const c = cars[ci]; if (c.P && shown(c) && !(c.wait > 0) && !(c.ghost > 0) && c.v < 1.5 && carTakes(x, z, fx, fz, c, 1.8)) { roomBy = c; return false } }
     }
     return true
   }
@@ -305,28 +305,39 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // boxes swing across the middle of the bend. Then only the other's middle line in self's lane holds it (bodyD), not
   // any corner of its box (without this both stood for good)
   const meets = (u, self, fx, fz) => !!self && oncomingMutual(self, u.ref, u.hx * fx + u.hz * fz)
-  const CELL = 43, carCells = new Map(), _near = []
-  const cellKey = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL)
-  // (the cars on the road, c.P and not waiting off it, by grid cell, CELL across: the only ones within 43 of a point (a
-  // car's look ahead, AHEAD, and a little) are in its cell and the eight round it; each cell's in the cars' order. Made
-  // at the start of each frame, for the fleets' looks, and again in updateCars)
-  function gridCars() {
-    for (const L_ of carCells.values()) L_.length = 0
-    for (let j = 0; j < cars.length; j++) {
-      const o = cars[j]
-      if (!o.P || o.wait > 0) continue
-      const k = cellKey(o.x, o.z), L_ = carCells.get(k)
-      if (L_) L_.push(j); else carCells.set(k, [j])
+  // A grid of things on the map by cell, CELL across, for looking only at those near a point instead of at all of them:
+  // add(i, x, z) each one's index in its list, in the list's order; near(x, z, r) the indices of those in the cells
+  // within r of (x, z) either way (every one within r, and some further), in the list's order (so the first of two
+  // equally near still wins, as when going through the whole list). One list for its answers, reused: not to be asked
+  // again while going through it
+  const CELL = 43
+  function grid() {
+    const cells = new Map(), out = []
+    return {
+      clear() { for (const L_ of cells.values()) L_.length = 0 },
+      add(i, x, z) { const k = Math.floor(x / CELL) * 65536 + Math.floor(z / CELL), L_ = cells.get(k); if (L_) L_.push(i); else cells.set(k, [i]) },
+      near(x, z, r) {
+        out.length = 0
+        const i1 = Math.floor((x + r) / CELL), j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL)
+        for (let a = Math.floor((x - r) / CELL); a <= i1; a++) for (let b = j0; b <= j1; b++) { const L_ = cells.get(a * 65536 + b); if (L_) for (const j of L_) out.push(j) }
+        return out.length > 1 ? out.sort((a, b) => a - b) : out
+      },
     }
   }
-  // the indices of the cars in the cells within r of (x, z) (every car within r, and some further), in the cars' order
-  // (so the first of two equally near still wins). One list, reused: not to be asked for again while going through it
-  const nearCars = (x, z, r = CELL) => {
-    _near.length = 0
-    const i1 = Math.floor((x + r) / CELL), j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL)
-    for (let a = Math.floor((x - r) / CELL); a <= i1; a++) for (let b = j0; b <= j1; b++) { const L_ = carCells.get(a * 65536 + b); if (L_) for (const j of L_) _near.push(j) }
-    return _near.length > 1 ? _near.sort((a, b) => a - b) : _near
+  // the cars on the road (c.P, not waiting off it), made at the start of each frame (for the fleets' looks) and again in
+  // updateCars; and the player's vehicles, movers, made with them (moverHalf, moverHw: the longest and widest of them)
+  const carGrid = grid(), moverGrid = grid()
+  let moverHalf = 0, moverHw = 0
+  function gridCars() {
+    carGrid.clear()
+    for (let j = 0; j < cars.length; j++) { const o = cars[j]; if (o.P && !(o.wait > 0)) carGrid.add(j, o.x, o.z) }
   }
+  function gridMovers() {
+    moverGrid.clear(); moverHalf = moverHw = 0
+    for (let j = 0; j < movers.length; j++) { const m = movers[j]; moverGrid.add(j, m.x, m.z); moverHalf = Math.max(moverHalf, m.half); moverHw = Math.max(moverHw, m.hw) }
+  }
+  const nearCars = (x, z, r = CELL) => carGrid.near(x, z, r)
+  const nearMovers = (x, z, r) => moverGrid.near(x, z, r)
   // the room ahead of a mover along its own way (P from s, dir its way, in its lane at m times the lane: overtaking, -1),
   // to anything whose body is on it: round a roundabout or a bend too, where clearAhead's straight look misses things.
   // Returns the gap; pathBy: what is there
@@ -343,7 +354,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // (the way it goes there: something facing it counts only right in its lane, not one beside it, waiting by the lane
       // beside to come into a roundabout, unless it is out passing in this lane)
       const w = P.dir(sk, 2, _pw), wx = w[0] * dir, wz = w[1] * dir
-      for (const u of movers) {
+      for (const ui of nearMovers(x, z, moverHalf + 3)) {
+        const u = movers[ui]
         if (u.ref === self || Math.abs(u.x - x) > u.half + 3 || Math.abs(u.z - z) > u.half + 3 || Math.abs(u.y - y) > 2.5) continue
         if (meets(u, self, wx, wz)) { if (bodyD(x, z, u.x, u.z, u.hx, u.hz, u.half) < hw + .2) { best = g; pathBy = u.ref; break } continue }
         // (its collision box against ours, a nose as wide as we are, hw; one in the lane beside, going our way or the
@@ -389,7 +401,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   function clearAhead(o, half, self, reach = 26) {
     const x = o.position.x, y = o.position.y, z = o.position.z, fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
     let best = Infinity; block = null
-    for (const m of movers) {
+    // (only those near enough to be ahead of it: ahead counts nothing further than reach and both their lengths and the
+    // widest lat)
+    for (const mi of nearMovers(x, z, reach + half + moverHalf + 5)) {
+      const m = movers[mi]
       // (nor one waiting for self: its straight look sees one pointed at it that its way out turns away from, as a tanker
       // leaving Snigel's lot at one waiting to turn in; pathClear still stops it for anything really on its way)
       if (m.ref === self || (self && m.ref?.heldBy === self)) continue
@@ -400,7 +415,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         ahead(x, y, z, fx, fz, half, m.x - m.hx * (m.half - 1), m.y, m.z - m.hz * (m.half - 1), m.hx, m.hz, 1, reach, lat))
       if (g < best) { best = g; block = m.ref }
     }
-    for (const c of cars) {
+    for (const ci of nearCars(x, z, reach + half + CAR_L / 2 + 3)) {
+      const c = cars[ci]
       if (!c.P || c.wait > 0 || c.ghost > 0 || !shown(c)) continue
       const g = ahead(x, y, z, fx, fz, half, c.x, c.y, c.z, c.hx, c.hz, CAR_L / 2, reach)
       if (g < best) { best = g; block = c }
@@ -1815,7 +1831,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       }
       // the player's trucks, buses and taxis (movers), likewise
       let mb = null
-      if (!(c.ghost > 0)) for (const m of movers) {
+      if (!(c.ghost > 0)) for (const mi of nearMovers(c.x, c.z, AHEAD + 8)) {
+        const m = movers[mi]
         // (one coming the other way out in this lane, passing: it stops for that too)
         if (Math.abs(m.x - c.x) > AHEAD + 8 || Math.abs(m.z - c.z) > AHEAD + 8 || (m.hx * c.hx + m.hz * c.hz < -.3 && !(m.ref?.ov > .3))) continue
         // (a bus pulling out of a bay ahead, indicating: a car behind it in the lane beside stops for it too)
@@ -2563,6 +2580,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // (the queues at the lights: the cars on the roads and the trucks and buses, which count double)
       lightLoad.length = 0
       for (const c of cars) if (c.P && shown(c)) lightLoad.push(c)
+      gridMovers()
       for (const m of movers) lightLoad.push({ x: m.x, z: m.z, hx: m.hx, hz: m.hz, w: 2, ref: m.ref })
       lights.update(still ? 0 : dt, boxBusy, lightLoad)
       nightK = night
