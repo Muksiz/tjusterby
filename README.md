@@ -6,7 +6,7 @@
 
 ## Höjdpunkter
 
-- **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data. Dagen går över i natt och tillbaka (sol/måne-knappen växlar mellan dag, natt och dygnet runt), sommar blir vinter (löv/snöflinga-knappen: sommar, vinter eller årstiderna som växlar), och pendlarna kör till jobbet på dagen och hem igen.
+- **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data och höjddata från Lantmäteriverket: den verkliga trakten runt Tjusterby i ungefär skala 1:12 000, där vägar, hus och träd står i spelets storlek. Den gamla, mindre spelplanen finns kvar med `?map=gammal` så länge den behövs. Dagen går över i natt och tillbaka (sol/måne-knappen växlar mellan dag, natt och dygnet runt), sommar blir vinter (löv/snöflinga-knappen: sommar, vinter eller årstiderna som växlar), och pendlarna kör till jobbet på dagen och hem igen.
 - **Kameran:** Dra eller WASD (och piltangenterna) för att flytta, högerdra eller Q/E för att vrida, hjul eller mellanslag/Shift för att höja och sänka (zooma), R för att flytta snabbare. Tangenterna läses efter var de sitter, så WASD fungerar även med Dvorak, AZERTY och andra layouter.
 - **Politik & press:** Ge kuvert, ordna korvgrillfester och bjud fullmäktige på hummermiddag.
 - **Syntetiserad ljudbild:** Ljudeffekter, bilradio och kamerastyrd ambiens.
@@ -58,8 +58,12 @@ tjusterby/
 │   │   ├── lovisa/                 # Landmärken i Lovisa
 │   │   └── tabletop/               # Tärningar, spelpengar, reservhus och kompass
 │   ├── editor/                     # Modellredigeraren (editor.html, bara på utvecklingsservern)
-│   └── world/                      # 3D-dioramat i Three.js
-│       ├── index.js                # Renderer, ljus, kamera, interaktion och kartbyten
+│   ├── simple/                     # Kartan: den verkliga trakten i ungefär 1:6 mot modellerna (standard)
+│   │   ├── index.js                # Renderer, ljus, kamera, interaktion och resan till Lovisa
+│   │   ├── lovisa.js               # Lovisa på den nya kartan
+│   │   └── table.js                # Spelplanens sidor, ram och bord
+│   └── world/                      # 3D-dioramat i Three.js (fordon, platser, vägar; delas av båda kartorna)
+│       ├── index.js                # Den gamla spelplanen (?map=gammal)
 │       ├── lovisa.js               # Lovisa-kartan: stad, hamn, kärnkraftverk och upplopp
 │       ├── terrain.js              # Terrängmesh, marktextur, vatten och bordsskiva
 │       ├── land.js / geo.js        # Höjdfält, avståndsfält, tomtplatser och geometri

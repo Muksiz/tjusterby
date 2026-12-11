@@ -678,12 +678,14 @@ A new map at 1 unit = 1 metre is being built beside the board, from real map dat
 - `src/world2/` is the world that draws it, opened with `?map=ny1` (`main.js` picks `world2/index.js` over `world/index.js`; methods it does not have yet answer with a no-op). From far away the board is one coarse mesh with `overview.png` on it; closer in, `tiles.js` loads the 1 km tiles round the point the camera looks at (`showRadius`), one a frame, and each layer adds its part to a tile's group: `terrain.js` (ground mesh from the height grid and shore field, a texture painted from the tile's areas, a water sheet), `roads.js`, `buildings.js` and `trees.js`. The coarse mesh is cut away where a tile is shown.
 - The layers' shapes are plain arrays made in `src/map/`, testable without three.js: `roadshape.js` (`specOf`: a road's width, surface and lines from its class, lanes and flags; `tileNet`: a tile's segments and the neighbours' that meet them as a small network for `world/roadgeom.js`, which takes a per-segment width `w` and an adjacency index `N.at`; `tileRoads`: asphalt, painted lines, embankments and bridge sides), `buildshape.js` (`lookOf`: shed, house, block, hall, shop, tank, church or public from the kind, the size and the land; gabled roofs on near-rectangles, flat roofs by ear clipping) and `treeplace.js` (`tileTrees`: a steady, evenly thinning list of spruce, pine and birch off the roads, buildings and water; `treeShare`: how many a far tile draws). `tests/mapshape.test.js` covers them.
 
-## The simplified map at 1:6 (being built, issue #136)
+## The simplified map at 1:6 (the game's map, issue #136)
 
 A second map from the same real data, made to play on rather than to be exact: the real place, but the game's own roads,
-houses and trees at the game's size on it, about six times bigger than at true scale. Opened with `?map=ny` (`main.js`
-picks `simple/index.js`; methods it does not have yet answer with a no-op). Until it has everything the board has, the
-board stays the game's map.
+houses and trees at the game's size on it, about six times bigger than at true scale. It is the game's map (issue #150):
+`main.js` picks `simple/index.js` by default (`src/mapchoice.js` `mapFor`; methods it does not have answer with a
+no-op). The old board stays reachable with `?map=gammal` (`world/index.js`) and the realistic-scale map with `?map=ny1`
+until they are removed; `?map=ny` still opens this one. The old board's roads (`S.roads.main`) and this map's
+(`S.roads['ny-main']`, `'ny-lovisa'`) are saved apart, so a save's roads built on the old board are not on this map.
 
 - Scale (`src/simple/frame.js`): `K` = 8 m of the real map to a unit, while the models keep the old board's size (about
   1.35 m to a unit), so `RATIO` ≈ 6. Heights are drawn at `VZ` = 2 times the map's own scale (`hUnits`). The boards are
@@ -860,6 +862,10 @@ board stays the game's map.
   own trees: `src/simple/watch.js` moves the forest's outline over (`hindharForest`) and gathers the trees `forest.js`
   plants inside it (`treesIn`), and `sighting.js` `watcherSpots` takes the outline. Developer mode's shift-click sends a
   truck or bus home and B shows the collision boxes (`api.setDev`), as on the board.
+- The hay bales on the fields nearest Tjusterby (`world/towns.js` `buildBales`, as far round as on the board: `reach`),
+  Ville's crash and the raggare's meetups (the vehicles' `onVilleCrash`, `onMeet` hooks) and the scripts' debug helpers
+  (`debugBale`, `debugVehicle`, `debugAll`, `debugLoops`) are on this map too (issue #150).
+- `tests/mapchoice.test.js` covers which map the page opens.
 - `tests/simpletable.test.js` covers the plaque's scale, the compass on land, in a lake, at sea and on the winter ice, and
   the watcher's forest and spots on the main map.
 - `tests/debugmode.test.js` covers debug mode's part of the world: on and off, the K labels, the log, the readout's

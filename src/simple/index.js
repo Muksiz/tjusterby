@@ -62,6 +62,7 @@ import { buildSky } from './sky.js'
 import { homeView, followNext } from './camera.js'
 import { LOVISA_ROADS } from './lovisaland.js'
 import { buildTable } from './table.js'
+import { buildBales } from '../world/towns.js'
 import { buildTabletop } from '../world/tabletop.js'
 import { buildWatcher } from '../world/watcher.js'
 import { hindharForest, treesIn } from './watch.js'
@@ -267,6 +268,9 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
+    // Ville's blind overtaking (the game's toll and the paper), and the raggare's meetups (the news)
+    onVilleCrash: pos => hooks.onVilleCrash?.(pos),
+    onMeet: place => hooks.onMeet?.(place),
   })
   const sites = buildSites(L, scene, rail, emit, vehicles)
   // the forest on the airport's plot (world/nature.js), felled by the first airport step (p_air0)
@@ -288,6 +292,9 @@ export async function createWorld(container, hooks, opts = {}) {
     chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b) } },
   })
   for (const o of [sites.bar, sites.barScreen, sites.gupiLow]) if (o) flood.add(o)
+  // the hay bales on the fields nearest Tjusterby (world/towns.js), a click each for a little money (main.js hay), as
+  // far round as on the board
+  const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK })
   // ---------- the board on its table (table.js), and what lies on it (world/tabletop.js) ----------
   // the dice, play money, spare houses and the compass you can throw: it floats on the sea and the lakes (Snäckviken's
   // ice is not on this map)
@@ -521,7 +528,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the buildings named by what they are, for the tips: main.js tip)
   for (const t of sites.towers) t.userData.kind = 'krep'
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt']]) if (obj) obj.userData.kind = kind
-  const pickables = () => [sites.golden, ...followable, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...followable, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
   function pick(x, y) {
     const r = el.getBoundingClientRect()
@@ -531,6 +538,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true }
     const hit = ray.intersectObjects(pickHere(), true).find(h => shown(h.object))
     if (!hit) return null
+    if (hit.object === bales.mesh) return { kind: 'bale', index: hit.instanceId, point: hit.point }
     let o = hit.object
     while (o && !o.userData.kind && o !== sites.golden) o = o.parent
     if (!o) return null
@@ -587,7 +595,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // (debug mode: a junction's K label, a background car, or near a junction, unless one of the player's vehicles was hit)
     if (!e.shiftKey && !(h && followNow().includes(h.obj)) && dm.click(e.clientX, e.clientY, !!h)) return
     // a gull near the click (they're small, so near is enough), unless a vehicle or the golden bale was hit
-    if (!followable.includes(h?.obj) && h?.kind !== 'golden') { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
+    if (!followable.includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     if (!h) return
     // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
     // and on to another line, to clear a jam)
@@ -595,7 +603,13 @@ export async function createWorld(container, hooks, opts = {}) {
       const did = vehicles.sendHome(h.obj)
       if (did) { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 5, z: p.z }, did === 'station' ? 'Till busstationen' : 'Hem till depån'); return }
     }
-    if (h.kind === 'mås') startFollow(h.obj)
+    if (h.kind === 'bale') {
+      bales.hit(h.index)
+      const p = bales.spots[h.index]
+      const text = hooks.onBale?.()
+      if (text) overlay.pop({ x: p.x, y: p.y + 2, z: p.z }, text)
+      emit.burst(p.x, p.y + 2.5, p.z, 6, { color: 0xd9c77b, size: 1, grow: 1, life: .8, rise: 4, speed: 5, alpha: .9 })
+    } else if (h.kind === 'mås') startFollow(h.obj)
     else if (h.kind === 'golden') {
       const pos = sites.takeGolden(), text = hooks.onGolden?.()
       if (pos && text) overlay.pop(pos, text, 'big gold')
@@ -640,7 +654,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!mouse || tossing != null) return
     if (where === 'main' && tabletop.props.visible && tabletop.hit(tossRay({ clientX: mouse.x, clientY: mouse.y }))) { el.style.cursor = 'grab'; overlay.tip(hooks.tip?.('kompass') || null, mouse.x, mouse.y); return }
     let h = pick(mouse.x, mouse.y)
-    if (!followable.includes(h?.obj) && h?.kind !== 'golden') { const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
+    if (!followable.includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     el.style.cursor = h ? 'pointer' : ''
     overlay.tip(h ? hooks.tip?.(h.kind, h) || null : null, mouse.x, mouse.y)
   }
@@ -762,6 +776,7 @@ export async function createWorld(container, hooks, opts = {}) {
     sites.update(clock, frozen ? 0 : dt, night, reduce, winterK)
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
     dm.update(clock, dt, frozen)
+    bales.update(dt)
     tabletop.setIce(winterK)
     tabletop.update(clock)
     hindharMan.update(clock, night, reduce)
@@ -908,6 +923,28 @@ export async function createWorld(container, hooks, opts = {}) {
     // where the compass is (for checking from the console)
     compassAt: () => tabletop.object.position.toArray().map(v => +v.toFixed(1)),
     dropCompass: (x, z) => tabletop.drop(x, z),
+    // (for scripts: where a hay bale is, to click it)
+    debugBale(i) { const p = bales.spots[i]; return { x: p.x, y: p.y + 1.4, z: p.z } },
+    // (for scripts: where a vehicle of a kind is, every one of a kind, and any route that turns back on itself)
+    debugVehicle(k) { const o = vehicles.all.find(o => o.userData.kind === k && o.visible); if (!o) return null; const p = new THREE.Vector3(); o.getWorldPosition(p); return { x: p.x, y: p.y + 1.5, z: p.z } },
+    debugLoops() {
+      const out = [], o = [0, 0, 0]
+      const check = (name, P) => {
+        if (!P?.side || !P.laneAt) return
+        let prev = null, pd = null
+        for (let s = 0; s <= P.len; s += .5) {
+          P.side(s, P.laneAt(s), o); const q = [o[0], o[2]]
+          if (prev) { const d = [q[0] - prev[0], q[1] - prev[1]], l = Math.hypot(...d); if (l > 1e-3) { if (pd && d[0] * pd[0] + d[1] * pd[1] < -.2 * l * Math.hypot(...pd)) out.push([name, Math.round(s), q.map(Math.round), P.ids?.[P.index(s)]]); pd = d } }
+          prev = q
+        }
+      }
+      for (const [k, v] of Object.entries(infra.routes)) {
+        const list = Array.isArray(v) ? v : v?.len ? [v] : typeof v === 'object' && v ? Object.values(v) : []
+        list.forEach((P, i) => check(k + i, P))
+      }
+      return out.slice(0, 60)
+    },
+    debugAll(k = 'dumper') { return vehicles.all.filter(o => o.userData.kind === k && o.visible).map(o => [Math.round(o.position.x), Math.round(o.position.z)]) },
     // the panel's cover (main.js): now skips the slide
     setCover(c, now = false) { coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
     // day, night or the cycle (daytime.js TIME_MODES); summer, winter or the cycle (SEASONS)
