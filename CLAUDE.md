@@ -120,6 +120,7 @@ bun install
 bun run dev                        # Vite dev server; open with ?dev for endless resources (devFill)
                                    # /editor.html on it: the asset editor (vehicle models, written back to src)
 bun scripts/model-import.js <tinker.obj> <obj.mtl> --name <n> --length <units>   # a Tinkercad model into src/assets/vehicles (its README)
+# … --trailer <trailer.obj> <trailer.mtl>: a truck and its trailer, coupled at their green cylinders
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases

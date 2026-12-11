@@ -12,14 +12,15 @@
 // yellow #FFDD00 fog lights (lit dimly, at night only), pure red #FF0000 the tail lights, pure orange #FF8000
 // indicators or flashers, magenta #FF00FF (or the --tint colour) the paint, tinted per car, cyan #00FFFF (or --tint2)
 // the second paint; #FEFEFE (exactly) reverse lights, which never light: body; #FBFBFB (exactly) a sign board, such
-// as a bus's route number display (sign); anything else is the body in its own colour. Within 12 of each of red, green and blue still counts (the nearest of them, so #FAFAFA is not a headlight;
+// as a bus's route number display (sign); pure green #00FF00 the hinge of a truck and its trailer (two files, --trailer:
+// a cylinder in each, where they couple; not drawn); anything else is the body in its own colour. Within 12 of each of red, green and blue still counts (the nearest of them, so #FAFAFA is not a headlight;
 // the running lights only within 4). The model is taken as z up (Tinkercad's), turned to run along x with its white headlights at the front,
 // scaled to --length (in the game's units) and stood on the ground (y = 0), centred on x and z.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const ROLE_COLORS = { head: 0xffffff, drl: 0xfafafa, fog: 0xffdd00, tail: 0xff0000, blink: 0xff8000, paint: 0xff00ff, paint2: 0x00ffff }
+export const ROLE_COLORS = { hinge: 0x00ff00, head: 0xffffff, drl: 0xfafafa, fog: 0xffdd00, tail: 0xff0000, blink: 0xff8000, paint: 0xff00ff, paint2: 0x00ffff }
 const TOL = 12
 // reverse lights: white glass that is never lit, so body (exactly this, being one off the headlights' white)
 export const REVERSE = 0xfefefe
@@ -106,15 +107,17 @@ export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z
   const b = all(), k = length ? length / (b.hi[0] - b.lo[0]) : 1, c = mid(b)
   turn(([x, y, z]) => [(x - c[0]) * k, (y - b.lo[1]) * k, (z - c[2]) * k])
   // lamps only at the ends: a white or red piece away from them (a hubcap, a white trim) is the body's
-  { const { lo, hi } = all(), end = (hi[0] - lo[0]) * .1
-    S = S.map(s => { const x = mid(box3(s.v))[0]
+  // (each group's own ends: a truck's and its trailer's)
+  const ends = {}
+  for (const g of new Set(S.map(s => s.group))) ends[g] = box3(S.filter(s => s.group === g).flatMap(s => s.v))
+  { S = S.map(s => { const { lo, hi } = ends[s.group], end = (hi[0] - lo[0]) * .1, x = mid(box3(s.v))[0]
       const off = ['head', 'drl', 'fog'].includes(s.role) ? x < hi[0] - end : s.role === 'tail' ? x > lo[0] + end : false
       return off ? { ...s, role: 'body' } : s }) }
   // (named by what they are, front to back within each, short so the asset editor's list shows them: head1, tail2, body3)
-  const PRE = { paint: 'paint', paint2: 'roof', body: 'body', head: 'head', drl: 'drl', fog: 'fog', sign: 'sign', tail: 'tail', blink: 'blink' }, n = {}
-  return S.map(s => { const m = mid(box3(s.v)); return { from: s.name, color: s.color, role: s.role, at: m.map(r3), v: s.v.map(p => p.map((v, q) => r3(v - m[q]))), f: s.f } })
+  const PRE = { hinge: 'hinge', paint: 'paint', paint2: 'roof', body: 'body', head: 'head', drl: 'drl', fog: 'fog', sign: 'sign', tail: 'tail', blink: 'blink' }, n = {}
+  return S.map(s => { const m = mid(box3(s.v)); return { from: s.name, group: s.group, color: s.color, role: s.role, at: m.map(r3), v: s.v.map(p => p.map((v, q) => r3(v - m[q]))), f: s.f } })
     .sort((a, b) => b.at[0] - a.at[0] || a.at[2] - b.at[2])
-    .map(p => ({ ...p, name: `${PRE[p.role]}${n[p.role] = (n[p.role] ?? 0) + 1}` }))
+    .map(p => { const k = `${p.group}:${p.role}`; return { ...p, name: `${PRE[p.role]}${n[k] = (n[k] ?? 0) + 1}` } })
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
 }
 
@@ -122,7 +125,7 @@ const hex = c => '0x' + c.toString(16).padStart(6, '0')
 const num = v => { const t = String(r3(v)); return t.replace(/^(-?)0\./, '$1.') }
 const LABEL = { head: 'the headlights', drl: 'the daytime running lights (dimmer than the headlights)', fog: 'the fog lights (lit dimly at night)', sign: 'the sign boards (a bus\'s route number display)', tail: 'the tail lights', blink: 'the indicators', paint: 'the paint (white, tinted per car)', paint2: 'the second paint (white, tinted per car)', body: 'the body, in its own colours' }
 // the model's source: a part(…) a shape, in a list per role (paint, paint2, rest, head, drl, fog, sign, tail, blink), merged
-export function modelSource(parts, { name, from = 'Tinkercad' } = {}) {
+export function modelSource(parts, { name, from = 'Tinkercad', extra = '' } = {}) {
   const list = role => parts.filter(p => p.role === role)
   const line = p => `  part(shape(S.${p.name}), ${p.role === 'paint' || p.role === 'paint2' ? '0xffffff' : hex(p.color)}, { x: ${num(p.at[0])}, y: ${num(p.at[1])}, z: ${num(p.at[2])} }), // ${p.from}${p.role === 'paint' || p.role === 'paint2' ? `, ${hex(p.color)} in ${from}` : ''}`
   const block = (role, v) => { const L = list(role); return L.length ? `// ${LABEL[role]}\nexport const ${v} = merge([\n${L.map(line).join('\n')}\n])\n` : `// ${LABEL[role]}: none\nexport const ${v} = null\n` }
@@ -140,7 +143,7 @@ ${block('drl', 'drl')}
 ${block('fog', 'fog')}
 ${block('sign', 'sign')}
 ${block('tail', 'rear')}
-${block('blink', 'blink')}`
+${block('blink', 'blink')}${extra}`
 }
 // the shapes' triangles: { name: { v: [x, y, z, …], f: [a, b, c, …] } }
 export function shapesSource(parts, { name } = {}) {
@@ -152,17 +155,50 @@ ${parts.map(one).join('\n')}
 `
 }
 
+// A truck and its trailer, drawn as two files that couple where their green cylinders (#00FF00) meet: placed as one
+// vehicle (one scale, one direction; length the two coupled), the trailer moved so its cylinder is on the truck's.
+// { truck, trailer } parts (without the cylinders), hinge: the cylinders' centre, axle: x of the middle of the trailer's
+// wheels (where it runs on the road: the middle of its parts that stand on the ground, behind the hinge)
+export function placePair(truck, trailer, opts) {
+  const ctr = S => { const p = S.filter(s => roleOf(s.color) === 'hinge').flatMap(s => s.v); return p.length ? mid(box3(p)) : null }
+  const a = ctr(truck), b = ctr(trailer)
+  if (!a || !b) throw new Error('each file needs its green (#00FF00) cylinder where they couple')
+  const d = a.map((v, k) => v - b[k])
+  const all = [...truck.map(s => ({ ...s, group: 'truck' })), ...trailer.map(s => ({ ...s, group: 'trailer', v: s.v.map(p => p.map((v, k) => v + d[k])) }))]
+  const P = placeShapes(all, opts), hp = P.filter(p => p.role === 'hinge'), hv = hp.flatMap(p => p.v.map(v => v.map((w, k) => w + p.at[k])))
+  const hinge = mid(box3(hv)).map(r3)
+  const rest = P.filter(p => p.role !== 'hinge'), lo = q => Math.min(...q.v.map(v => v[1] + q.at[1]))
+  const ground = rest.filter(p => p.group === 'trailer' && lo(p) < .02 && p.at[0] < hinge[0])
+  const gb = box3(ground.flatMap(p => p.v.map(v => v.map((w, k) => w + p.at[k]))))
+  return { truck: rest.filter(p => p.group === 'truck'), trailer: rest.filter(p => p.group === 'trailer'), hinge, axle: r3((gb.lo[0] + gb.hi[0]) / 2) }
+}
+
 // the command line
 if (import.meta.main) {
   const a = process.argv.slice(2), opt = k => { const i = a.indexOf(`--${k}`); return i >= 0 ? a[i + 1] : null }
   const files = a.filter((t, i) => !t.startsWith('--') && !a[i - 1]?.startsWith('--'))
   const name = opt('name'), length = +opt('length') || null
-  if (!files[0] || !name) { console.error('usage: bun scripts/model-import.js <tinker.obj> [obj.mtl] --name <name> --length <game units> [--tint RRGGBB] [--tint2 RRGGBB]'); process.exit(1) }
+  if (!files[0] || !name) { console.error('usage: bun scripts/model-import.js <tinker.obj> [obj.mtl] --name <name> --length <game units> [--tint RRGGBB] [--tint2 RRGGBB] [--trailer <trailer.obj> [trailer.mtl]]'); process.exit(1) }
   const hexOpt = k => opt(k) ? parseInt(opt(k).replace(/^#|^0x/, ''), 16) : null
-  const parts = placeShapes(parseObj(readFileSync(files[0], 'utf8'), files[1] ? readFileSync(files[1], 'utf8') : ''), { length, tint: hexOpt('tint'), tint2: hexOpt('tint2') })
+  const read = (o, m) => parseObj(readFileSync(o, 'utf8'), m ? readFileSync(m, 'utf8') : '')
   const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'assets', 'vehicles')
-  writeFileSync(join(dir, `${name}.js`), modelSource(parts, { name }))
-  writeFileSync(join(dir, `${name}.shapes.js`), shapesSource(parts, { name }))
+  const out = (parts, name, extra) => {
+    writeFileSync(join(dir, `${name}.js`), modelSource(parts, { name, extra }))
+    writeFileSync(join(dir, `${name}.shapes.js`), shapesSource(parts, { name }))
+    report(parts, name)
+  }
+  const opts = { length, tint: hexOpt('tint'), tint2: hexOpt('tint2') }
+  // --trailer <obj> [mtl]: a truck and its trailer, coupled at their green cylinders: <name>.js and <name>-trailer.js
+  const ti = a.indexOf('--trailer')
+  if (ti >= 0) {
+    const tf = a.slice(ti + 1).filter(t => !t.startsWith('--')).slice(0, 2).filter(t => /\.(obj|mtl)$/i.test(t))
+    const truckFiles = files.filter(f => !tf.includes(f))
+    const R = placePair(read(...truckFiles), read(...tf), opts)
+    out(R.truck, name, `\n// where the trailer is hinged (the green cylinders' centre), and where its wheels run (x; the middle of them)\nexport const HINGE = [${R.hinge.map(num).join(', ')}]\nexport const TRAILER_AXLE = ${num(R.axle)}\n`)
+    out(R.trailer, `${name}-trailer`, `\n// (drawn in the truck's frame: ${name}.js's HINGE is where it turns)\n`)
+  } else out(placeShapes(read(...files), opts), name)
+}
+function report(parts, name) {
   const count = r => parts.filter(p => p.role === r).length
   console.log(`${name}: ${parts.length} shapes (paint ${count('paint')}, second paint ${count('paint2')}, body ${count('body')}, headlights ${count('head')}, running lights ${count('drl')}, fog lights ${count('fog')}, signs ${count('sign')}, tail lights ${count('tail')}, indicators ${count('blink')}) -> src/assets/vehicles/${name}.js, ${name}.shapes.js`)
 }
