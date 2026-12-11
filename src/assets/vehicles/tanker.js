@@ -14,6 +14,8 @@ import * as tr from './tanker-cab-trailer.js'
 // geometry is drawn in the truck's own frame and moved back by KINGPIN, so it pivots about the kingpin; TRAILER_AXLE:
 // where its wheels run on the road, behind the kingpin (the middle of its wheels)
 const KINGPIN = cab.HINGE[0], TRAILER_AXLE = cab.TRAILER_AXLE - KINGPIN
+// the tractor's own axles (x, from its origin): front, rear (articulate steers by them)
+const CAB_AXLES = cab.AXLES
 const inTrailer = g => g && g.clone().translate(-KINGPIN, 0, 0)
 
 // the orange lamps sorted by where they are (so they follow them in the asset editor): low at an end of the cab or the
@@ -109,4 +111,4 @@ export const lastbil = () => {
   return g
 }
 
-export { KINGPIN, TRAILER_AXLE }
+export { KINGPIN, TRAILER_AXLE, CAB_AXLES }
