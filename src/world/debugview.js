@@ -42,7 +42,8 @@ export function debugView(scene, L, infra, vehicles) {
     }
     setSegs(roads, pts)
   }
-  // the fleets' routes: every path in infra.routes, once
+  // the fleets' routes: every path in infra.routes, once, in the lane they are driven in (P.laneAt: a road's piece is
+  // its middle line with the lane beside it, a roundabout's laid out in its lane already, lane 0)
   function buildRoutes() {
     const pts = [], seen = new Set(), q = [0, 0, 0]
     const add = P => {
@@ -50,7 +51,9 @@ export function debugView(scene, L, infra, vehicles) {
       seen.add(P)
       let prev = null
       for (let s = 0; s <= P.len; s += STEP * 2) {
-        P.at(s, q); q[1] += LIFT
+        const ln = P.laneAt ? P.laneAt(s) : 0
+        if (ln) P.side(s, ln, q); else P.at(s, q)
+        q[1] += LIFT
         if (prev) pts.push(...prev, ...q)
         prev = [...q]
       }
