@@ -40,7 +40,7 @@ import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
 import { TIPS, HAULS, TUNNEL } from './land.js'
 import { clipToBoard } from './geo.js'
-import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads } from './land.js'
+import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
 import { buildAirForest, buildBoats, buildGulls } from './nature.js'
 import { buildTanker } from './tanker.js'
@@ -194,6 +194,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // and the lots' roads laid for real on that ground, the places left where they were fitted)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
   natural = levelPads(natural, padsOf(places.game, places.rooms), { water }).height
+  // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround)
+  natural = siteGround(natural)
   const laidLots = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
   N.pads = sitePads(natural)

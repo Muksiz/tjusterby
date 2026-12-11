@@ -40,14 +40,31 @@ describe('Snigel', () => {
     const there = R.lastbil.filter(Q => Q.zone != null), back = R.lastbilHem.filter(Q => Q.zoneEnd != null)
     expect(there.length).toBeGreaterThan(0)
     const Q = there[0], B = back[0]
-    // (from where it leaves the street to the bay, and from the bay back to the street: not the bay itself, where both are)
+    // (from where it leaves the street to the bay, and from the bay back to the street: not the bay itself, where both are,
+    // nor Snigels infart, where each keeps its lane like any car)
     let gap = Infinity
+    const onRoad = p => M.L.roadD(p[0], p[2]) <= 0
     for (let i = Q.len - 75; i < Q.len - 14; i += .5) for (let j = 14; j < 130; j += .5) {
       const p = drive(Q, i), q = drive(B, j)
-      if (Math.abs(loc(p)[0]) > 40 || Math.abs(loc(q)[0]) > 40) continue
+      if (Math.abs(loc(p)[0]) > 40 || Math.abs(loc(q)[0]) > 40 || (onRoad(p) && onRoad(q))) continue
       gap = Math.min(gap, Math.hypot(p[0] - q[0], p[2] - q[2]))
     }
     expect(gap).toBeGreaterThan(2.5)
+  })
+  test('never doubles back on the lot: no fold in the way in or out that reads as reversing', () => {
+    // (the heading over the last 1.5 units against the next 1.5: under 100 degrees, from where it leaves the street)
+    const fold = (P, s0, s1) => {
+      let worst = 0
+      for (let sv = s0 + 1.5; sv < s1 - 1.5; sv += .5) {
+        const a = drive(P, sv - 1.5), b = drive(P, sv), c = drive(P, sv + 1.5)
+        const h0 = Math.atan2(b[2] - a[2], b[0] - a[0]), h1 = Math.atan2(c[2] - b[2], c[0] - b[0])
+        worst = Math.max(worst, Math.abs(Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0))))
+      }
+      return worst
+    }
+    const Q = R.lastbil.find(P => P.zone != null), B = R.lastbilHem.find(P => P.zoneEnd != null)
+    expect(fold(Q, Q.len - 75, Q.len)).toBeLessThan(1.75)
+    expect(fold(B, 0, 130)).toBeLessThan(1.75)
   })
   test('the next one waits inside the mouth on the way in, clear of the way out', () => {
     const Q = R.lastbil.find(P => P.zone != null), B = R.lastbilHem.find(P => P.zoneEnd != null)
@@ -69,6 +86,18 @@ describe('the ground', () => {
       const x = nd.x + Math.cos(k * Math.PI / 12) * r, z = nd.z + Math.sin(k * Math.PI / 12) * r
       expect(Math.abs(L.height(x, z) - nd.y)).toBeLessThan(.3)
     }
+  })
+  test('eases away from every roundabout, with no step down just past its edge', () => {
+    // (the ground may fall away at most 1 in 2 from the ring's outer edge: not straight down under it)
+    for (const nd of ringsOf(L.net.N)) for (let k = 0; k < 48; k++) for (const dr of [.5, 1.5, 2.5, 3.5, 5, 7]) {
+      const a = k * Math.PI / 24, r = nd.ring.ro + dr
+      expect(nd.y - .1 - L.height(nd.x + Math.cos(a) * r, nd.z + Math.sin(a) * r) - dr * .5).toBeLessThan(.05)
+    }
+  })
+  test('nowhere rises over Snigel\'s lot, out to its edges', () => {
+    const [x0, x1, z0, z1] = SNIGEL_TANK.lot, y = L.height(...snigelAt((x0 + x1) / 2, (z0 + z1) / 2))
+    for (let x = x0; x <= x1; x += 1) for (const z of [z0, z0 + .5, z1 - .5, z1]) expect(L.height(...snigelAt(x, z))).toBeLessThan(y + .02)
+    for (let z = z0; z <= z1; z += 1) for (const x of [x0, x0 + .5, x1 - .5, x1]) expect(L.height(...snigelAt(x, z))).toBeLessThan(y + .02)
   })
   test('is level under Snigel\'s lot', () => {
     const [x0, x1, z0, z1] = SNIGEL_TANK.lot, ys = []

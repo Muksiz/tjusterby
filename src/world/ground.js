@@ -46,7 +46,7 @@ export function roadBeds(streets, reach = 12, natural = null) {
     for (let i = 0; i < l.length - 1; i++) {
       const a = l[i], b = l[i + 1]
       // (a bridge's deck, higher over the natural ground than the ground is ever raised, leaves the ground under it be)
-      if (natural && a.y - natural(a[0], a[1]) > FILL && b.y - natural(b[0], b[1]) > FILL) continue
+      if (natural && !r.disc && a.y - natural(a[0], a[1]) > FILL && b.y - natural(b[0], b[1]) > FILL) continue
       const ax = a[0], az = a[1], ay = a.y, bx = b[0], bz = b[1], by = b.y
       const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz
       const w = Math.max(a.w ?? r.w, b.w ?? r.w), hw = w * .5
@@ -96,7 +96,7 @@ export function roadBeds(streets, reach = 12, natural = null) {
     heightAt(nat, x, z) {
       const list = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
       if (!list) return nat
-      let up = 0, down = 0, cap = Infinity, hit = false
+      let up = 0, down = 0, cap = Infinity, hit = false, discY = 0, discE = Infinity
       const natFill = nat + FILL
       for (let i = 0, len = list.length; i < len; i++) {
         const p = list[i]
@@ -111,8 +111,9 @@ export function roadBeds(streets, reach = 12, natural = null) {
         if (edge > reach) continue
         hit = true
         const by = p.ay + (p.by - p.ay) * u
-        // (on a roundabout's disc, and just round it: level with it, whatever the roads tucked under its ring do)
-        if (p.disc && edge <= 1.2) return by - ROAD_UP
+        // (a roundabout's disc or a lot's pad: level with it on it and just round it, whatever the roads tucked under its
+        // ring do; further out eased back to the ground the other roads give, below)
+        if (p.disc) { if (edge < discE) { discE = edge; discY = by - ROAD_UP } continue }
         const top = by - ROAD_UP < natFill ? by - ROAD_UP : natFill
         const delta = top - nat
         const out = edge - 1.2
@@ -131,9 +132,15 @@ export function roadBeds(streets, reach = 12, natural = null) {
         const c = top + (edge > CAP ? edge - CAP : 0)
         if (c < cap) cap = c
       }
-      if (!hit) return nat
-      const res = nat + up + down
-      return res < cap ? res : cap
+      let res = nat + up + down
+      if (res > cap) res = cap
+      if (discE === Infinity) return hit ? res : nat
+      const out = discE - 1.2
+      if (out <= 0) return discY
+      const dy = res - discY, ease = (dy < 0 ? -dy : dy) * BANK + 3
+      if (out >= ease) return res
+      const k = out / ease
+      return discY + dy * k * k * (3 - 2 * k)
     },
     // zero-allocation hot path identical to: const b = near(x, z); return b ? Math.max(0, b.d - b.w / 2) : 99
     distAt(x, z) {

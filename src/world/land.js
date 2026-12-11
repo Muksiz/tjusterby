@@ -113,11 +113,30 @@ export const snigelAt = (lx, lz) => {
   const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
+// The natural ground with Snigel's lot (SNIGEL_TANK.lot) levelled at the highest ground under it, eased back to the
+// ground round it: what its road (Snigels infart, lots.js) is laid on, so road, lot and ground agree. Call once the lots
+// have put Snigel where it stands (SITES.snigel)
+export function siteGround(natural) {
+  const [x0, x1, z0, z1] = SNIGEL_TANK.lot, [sx, sz] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
+  let top = -Infinity
+  for (let x = x0; x <= x1; x += 2) for (let z = z0; z <= z1; z += 2) top = Math.max(top, natural(...snigelAt(x, z)))
+  return (x, z) => {
+    const nat = natural(x, z), dx = x - sx, dz = z - sz, lx = dx * c - dz * s, lz = dx * s + dz * c
+    const e = Math.hypot(Math.max(0, x0 - lx, lx - x1), Math.max(0, z0 - lz, lz - z1))
+    if (e <= 0) return top
+    const w = Math.abs(top - nat) * 2 + 4
+    return e >= w ? nat : lerp(top, nat, smooth(0, w, e))
+  }
+}
 // The ground levelled under a site's flat lot (roadland.js groundOf's pads: beds the ground lies flush with), so the lot
-// neither sinks into a slope nor stands on one: Snigel's (SNIGEL_TANK.lot) at the natural ground's height at its middle.
+// neither sinks into a slope nor stands on one: Snigel's (SNIGEL_TANK.lot) at the highest natural ground under it.
 // Rows of narrow strips, so the level patch is the lot's rectangle (a strip's round ends stick out only its half width)
 export function sitePads(natural) {
-  const [x0, x1, z0, z1] = SNIGEL_TANK.lot, y = natural(...SITES.snigel) + ROAD_UP, W = 3, out = []
+  // (at the highest ground under it, so the ground nowhere rises over it; filled up to it elsewhere)
+  const [x0, x1, z0, z1] = SNIGEL_TANK.lot, W = 3, out = []
+  let top = -Infinity
+  for (let x = x0; x <= x1; x += 2) for (let z = z0; z <= z1; z += 2) top = Math.max(top, natural(...snigelAt(x, z)))
+  const y = top + ROAD_UP
   for (let z = z0 + W / 2; z <= z1 - W / 2 + 1e-6; z += (z1 - z0 - W) / Math.ceil((z1 - z0 - W) / 2)) {
     // (plain objects, not arrays with extras, so they outlast the network's copies: roadgraph.js cloneNet)
     const pt = ([px, pz]) => ({ 0: px, 1: pz, y, w: W }), a = pt(snigelAt(x0 + W / 2, z)), b = pt(snigelAt(x1 - W / 2, z))

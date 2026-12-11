@@ -22,9 +22,10 @@ import { makeGrid, unpackHeights } from '../src/world/ground.js'
 import { useGamePlaces } from '../src/world/game.js'
 import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
+import { levelPads, padsOf } from '../src/world/level.js'
 import { streets, cloneNet, setRoadActions, replay, keepWhole, streetNet } from '../src/world/roadgraph.js'
 import { pickLights } from '../src/world/junctions.js'
-import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS, sitePads } from '../src/world/land.js'
+import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS, sitePads, siteGround } from '../src/world/land.js'
 import { seaSdf, fishSpot } from '../src/world/sea.js'
 import { FISH_SPOT } from '../src/world/fishspot.js'
 import { AIR, KREPPELBY, RAIL } from '../src/data.js'
@@ -55,17 +56,23 @@ export function buildMain({ actions = [] } = {}) {
   useGamePlaces(S, structuredClone(places.game ?? {}))
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
   const H = meta.height
-  const natural = file(H.file, f => {
+  const raw = file(H.file, f => {
     const raw = readFileSync(f), hb = H.deflated ? inflateSync(raw) : raw
     return makeGrid(H, unpackHeights(new Int16Array(hb.buffer, hb.byteOffset, hb.byteLength / 2), H.w, H.d, false), .01).at
   })
-  const water = (x, z) => natural(x, z) <= 0
+  const water = (x, z) => raw(x, z) <= 0
+  let natural = raw
   const base = file(meta.roads, f => JSON.parse(readFileSync(f, 'utf8')))
   // as index.js: the roads into the roundabouts tucked under their rings, the car parks' roads laid, the player's
   // roads replayed
   const N = cloneNet(base)
   tuckRingArms(N)
-  const laid = layAll(N, { rect: S, natural, water, game: places.game })
+  // (as index.js: fitted on a copy first, the ground levelled under the places where they stand, then laid for real)
+  const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
+  natural = levelPads(natural, padsOf(places.game, places.rooms), { water }).height
+  // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround)
+  natural = siteGround(natural)
+  const laid = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
   N.pads = sitePads(natural)
   keepWhole(N)
