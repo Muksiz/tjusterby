@@ -93,7 +93,7 @@ export function pieces(s) {
 export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z' } = {}) {
   // z up to y up: (x, y, z) -> (x, z, -y)
   // (the lights a part a lamp, so each can be placed on its own)
-  let S = shapes.map(s => ({ ...s, role: roleOf(s.color, tint, tint2), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
+  let S = shapes.map(s => ({ ...s, src: s.name, role: roleOf(s.color, tint, tint2), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
     .flatMap(s => ['head', 'drl', 'fog', 'tail', 'blink'].includes(s.role) ? pieces(s) : [s])
   const all = () => box3(S.flatMap(s => s.v))
   const turn = f => { S = S.map(s => ({ ...s, v: s.v.map(f) })) }
@@ -113,9 +113,16 @@ export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z
   { S = S.map(s => { const { lo, hi } = ends[s.group], end = (hi[0] - lo[0]) * .1, x = mid(box3(s.v))[0]
       const off = ['head', 'drl', 'fog'].includes(s.role) ? x < hi[0] - end : s.role === 'tail' ? x > lo[0] + end : false
       return off ? { ...s, role: 'body' } : s }) }
+  // the orange lamps' groups: one with a lamp at an end of the vehicle is its indicators (each side's turn signals, the
+  // side repeaters with them: ind), one without is its side markers
+  const indSrc = new Set(S.filter(s => s.role === 'blink').filter(s => {
+    const { lo, hi } = ends[s.group], end = (hi[0] - lo[0]) * .1, x = mid(box3(s.v))[0]
+    return x > hi[0] - end || x < lo[0] + end
+  }).map(s => s.src))
+  S = S.map(s => s.role === 'blink' ? { ...s, ind: indSrc.has(s.src) } : s)
   // (named by what they are, front to back within each, short so the asset editor's list shows them: head1, tail2, body3)
   const PRE = { hinge: 'hinge', paint: 'paint', paint2: 'roof', body: 'body', head: 'head', drl: 'drl', fog: 'fog', sign: 'sign', tail: 'tail', blink: 'blink' }, n = {}
-  return S.map(s => { const m = mid(box3(s.v)); return { from: s.name, group: s.group, color: s.color, role: s.role, at: m.map(r3), v: s.v.map(p => p.map((v, q) => r3(v - m[q]))), f: s.f } })
+  return S.map(s => { const m = mid(box3(s.v)); return { from: s.name, group: s.group, color: s.color, role: s.role, ...(s.role === 'blink' ? { ind: s.ind } : {}), at: m.map(r3), v: s.v.map(p => p.map((v, q) => r3(v - m[q]))), f: s.f } })
     .sort((a, b) => b.at[0] - a.at[0] || a.at[2] - b.at[2])
     .map(p => { const k = `${p.group}:${p.role}`; return { ...p, name: `${PRE[p.role]}${n[k] = (n[k] ?? 0) + 1}` } })
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
@@ -128,6 +135,7 @@ const LABEL = { head: 'the headlights', drl: 'the daytime running lights (dimmer
 export function modelSource(parts, { name, from = 'Tinkercad', extra = '' } = {}) {
   const list = role => parts.filter(p => p.role === role)
   const line = p => `  part(shape(S.${p.name}), ${p.role === 'paint' || p.role === 'paint2' ? '0xffffff' : hex(p.color)}, { x: ${num(p.at[0])}, y: ${num(p.at[1])}, z: ${num(p.at[2])} }), // ${p.from}${p.role === 'paint' || p.role === 'paint2' ? `, ${hex(p.color)} in ${from}` : ''}`
+  const sub = (pick, v, label) => { const L = parts.filter(pick); return L.length ? `// ${label}\nexport const ${v} = merge([\n${L.map(line).join('\n')}\n])\n` : `// ${label}: none\nexport const ${v} = null\n` }
   const block = (role, v) => { const L = list(role); return L.length ? `// ${LABEL[role]}\nexport const ${v} = merge([\n${L.map(line).join('\n')}\n])\n` : `// ${LABEL[role]}: none\nexport const ${v} = null\n` }
   return `// ${name}: imported from ${from} (scripts/model-import.js), a part a shape, sorted by colour (the script says how).
 // Move, size and recolour the parts in the asset editor (editor.html); importing again overwrites this file.
@@ -143,7 +151,11 @@ ${block('drl', 'drl')}
 ${block('fog', 'fog')}
 ${block('sign', 'sign')}
 ${block('tail', 'rear')}
-${block('blink', 'blink')}${extra}`
+${sub(p => p.role === 'blink' && p.ind, 'indicators', 'the indicators: orange groups with a lamp at an end (each side\'s turn signals, the side repeaters with them)')}
+${sub(p => p.role === 'blink' && !p.ind, 'markers', 'the side markers: orange groups with no lamp at an end')}
+// ${LABEL.blink}: the two together
+export const blink = indicators || markers ? merge([indicators, markers]) : null
+${extra}`
 }
 // the shapes' triangles: { name: { v: [x, y, z, …], f: [a, b, c, …] } }
 export function shapesSource(parts, { name } = {}) {
