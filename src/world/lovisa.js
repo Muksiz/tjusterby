@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import { rng, clamp, smooth, sampleCurve, clipToBoard } from './geo.js'
 import { loadBoard, paintBoard, houseList, roadSurface, railOn } from './board.js'
 import { buildRoads } from './roads.js'
-import { groundOf } from './roadland.js'
+import { groundOf, ringsOf } from './roadland.js'
 import { railProfile } from './rail.js'
 import { createTerrain } from './terrain.js'
 import { buildWater, dressWater } from './water.js'
@@ -234,7 +234,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     // the road tool changed the network (roadtool.js applyLive): as on the main map (index.js infra.refresh)
     refresh(change) {
       roads.refresh(change)
-      const g = groundOf(L.roads, { natural, wet })
+      const g = groundOf(L.roads, { natural, wet, rings: ringsOf(L.net.N), pads: L.net.N?.pads ?? [] })
       L.height = L.groundY = g.height; L.roadD = g.roadD; L.beds = g.beds
     },
   }

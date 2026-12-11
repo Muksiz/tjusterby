@@ -51,7 +51,7 @@ export function roadBeds(streets, reach = 12, natural = null) {
       const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz
       const w = Math.max(a.w ?? r.w, b.w ?? r.w), hw = w * .5
       const lim = reach + hw, lim2 = lim >= 0 ? (lim + 1e-9) * (lim + 1e-9) : -1
-      const piece = { ax, az, ay, dx, dz, by, l2, w, hw, lim2 }
+      const piece = { ax, az, ay, dx, dz, by, l2, w, hw, lim2, disc: !!r.disc }
       for (let cj = Math.floor((Math.min(az, bz) - reach) / C); cj <= Math.floor((Math.max(az, bz) + reach) / C); cj++)
         for (let ci = Math.floor((Math.min(ax, bx) - reach) / C); ci <= Math.floor((Math.max(ax, bx) + reach) / C); ci++) {
           const k = key(ci, cj)
@@ -111,6 +111,8 @@ export function roadBeds(streets, reach = 12, natural = null) {
         if (edge > reach) continue
         hit = true
         const by = p.ay + (p.by - p.ay) * u
+        // (on a roundabout's disc, and just round it: level with it, whatever the roads tucked under its ring do)
+        if (p.disc && edge <= 1.2) return by - ROAD_UP
         const top = by - ROAD_UP < natFill ? by - ROAD_UP : natFill
         const delta = top - nat
         const out = edge - 1.2

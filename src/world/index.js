@@ -12,7 +12,7 @@ import { createTerrain } from './terrain.js'
 import { buildWater, dressWater } from './water.js'
 import { waterTime, waterSky } from './watershader.js'
 import { buildRoads } from './roads.js'
-import { groundOf } from './roadland.js'
+import { groundOf, ringsOf } from './roadland.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
 import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
@@ -40,7 +40,7 @@ import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
 import { TIPS, HAULS, TUNNEL } from './land.js'
 import { clipToBoard } from './geo.js'
-import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway } from './land.js'
+import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
 import { buildAirForest, buildBoats, buildGulls } from './nature.js'
 import { buildTanker } from './tanker.js'
@@ -195,6 +195,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
   natural = levelPads(natural, padsOf(places.game, places.rooms), { water }).height
   const laidLots = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
+  // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
+  N.pads = sitePads(natural)
   keepWhole(N)
   // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
   const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
@@ -399,7 +401,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // streets as they are now (applyRoad draws the terrain and forest round the change again)
     refresh(change) {
       roads.refresh(change)
-      const G = groundOf(L.roads, { natural, wet })
+      const G = groundOf(L.roads, { natural, wet, rings: ringsOf(L.net.N), pads: L.net.N?.pads ?? [] })
       L.height = L.groundY = G.height; L.roadD = G.roadD; L.beds = G.beds
     },
   }

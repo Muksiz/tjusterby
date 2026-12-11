@@ -199,19 +199,39 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     const bays = Array.from({ length: D.bays }, (_, i) => D.z0 - i * D.w)
     const fromBay = bz => ['lot', lot([[bx, bz], [D.front, bz], [D.front, D.south], [D.out, D.south], [D.out, D.slab[3] + 2]]), null, 0]
     const toBay = bz => ['lot', lot([[D.rear, D.slab[3] + 2], [D.rear, bz], [bx, bz]]), null, 0]
-    // the Snigel station: in along the front's far lane to the lids, out round the loop to the west (as on the board),
-    // from and to the street point nearest its front
+    // the Snigel station: in along the front's near lane, down beside the forecourt to the lids, out round the loop to the
+    // west and back along the front's far lane (land.js SNIGEL_TANK), each by its own side of the street's end
     const T = SNIGEL_TANK, [sx, sz] = SITES.snigel, y0 = L.height(sx, sz) + ROAD_UP
     const yard = lps => ['lot', { pts: sampleCurve(lps, 1).map(p => Object.assign(p, { y: Math.max(y0, L.height(p[0], p[1]) + ROAD_UP) })) }, null, 0]
-    const front = snigelAt(14, 10), { c: [cx, cz], r: rr } = T.round
+    const { c: [cx, cz], r: rr } = T.round
     const arc = Array.from({ length: 17 }, (_, i) => [cx + Math.cos(-Math.PI * i / 16) * rr, cz + Math.sin(-Math.PI * i / 16) * rr])
-    const sIn = streets(lotOut, front), sBack = streets(front, lotIn)
-    const inn = q => yard([q, front, ...[[11.6, 8], [9.4, 13.4], [4, T.inZ], [T.wait, T.inZ], [-13.6, 15.4], [-16.4, 11], [T.park[0], 5], T.park].map(p => snigelAt(...p))])
-    const outt = q => yard([...[T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + 2, 12], [cx - rr + 6.5, T.outZ], [4, T.outZ], [9.8, 12.6], [12.6, 6.6]].map(p => snigelAt(...p)), front, q])
+    const sIn = streets(lotOut, snigelAt(...T.leave)), sBack = streets(snigelAt(...T.join), lotIn)
+    // (Snigels infart is short, the roundabout at its east end: in off it at T.leave, out onto it at T.join, by its own lane
+    // (a lane's width each side of the road, the way out's on the side of T.mouthOut), then by its own mouth (T.mouthIn,
+    // T.mouthOut) onto the lot: the ways in and out never cross. endDir: the street's way at q, its nearest segment's)
+    const endDir = q => {
+      let best = null, bd = Infinity
+      for (const r of P.roads) for (let k = 0; k < r.line.length - 1; k++) {
+        const a = r.line[k], b = r.line[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1
+        const u = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / l2)), d = Math.hypot(a[0] + dx * u - q[0], a[1] + dz * u - q[1])
+        if (d < bd) { bd = d; best = [dx / Math.sqrt(l2), dz / Math.sqrt(l2)] }
+      }
+      return best
+    }
+    // (the side of the end towards the mouth out is the way out's lane, the other the way in's)
+    const side = (q, d, out) => {
+      if (!d) return q
+      const a = [q[0] - d[1] * 1.3, q[1] + d[0] * 1.3], b = [q[0] + d[1] * 1.3, q[1] - d[0] * 1.3], m = snigelAt(...T.mouthOut)
+      return (Math.hypot(a[0] - m[0], a[1] - m[1]) < Math.hypot(b[0] - m[0], b[1] - m[1])) === out ? a : b
+    }
+    const inn = q => yard([side(q, endDir(q), false), ...[T.turnIn, T.mouthIn, [9.6, T.inZ - 1], [T.wait, T.inZ], [-9, T.inZ], [-12.8, T.inZ - .8], [-15.6, 8.8], [-16.8, 5], T.park].map(p => snigelAt(...p))])
+    const outt = q => yard([...[T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + .6, 12.5], [cx - rr + 3, 16.4], [cx - rr + 8, T.outZ], [4, T.outZ], [10, T.outZ - .5], T.mouthOut, T.turnOut].map(p => snigelAt(...p)), side(q, endDir(q), true)])
     const nearS = (Q, q) => { let bi = 0, bd = 1e9; for (let i = 0; i < Q.n; i++) { const d = Math.hypot(Q.x[i] - q[0], Q.z[i] - q[1]); if (d < bd) { bd = d; bi = i } } return Q.s[bi] }
     const snigel = sIn && sBack && {
+      // (the zone: one in the forecourt at a time; the next waits at T.wait, just inside the mouth on the near lane, clear of
+      // the way out, and goes in once the one before is back past T.clear on the far lane)
       there: bz => { const Q = route([fromBay(bz), ...offRoad(lotOut, sIn.from), ...sIn.pieces, inn(sIn.to)]); Q.zone = nearS(Q, snigelAt(T.wait, T.inZ)); return Q },
-      back: bz => { const Q = route([outt(sBack.from), ...sBack.pieces, ...offRoad(sBack.to, lotIn), toBay(bz)]); Q.zoneEnd = nearS(Q, snigelAt(T.wait + 4, T.outZ)); Q.unload = 10; return Q },
+      back: bz => { const Q = route([outt(sBack.from), ...sBack.pieces, ...offRoad(sBack.to, lotIn), toBay(bz)]); Q.zoneEnd = nearS(Q, snigelAt(T.clear, T.outZ)); Q.unload = 10; return Q },
     }
     // off the board: the street end at the board's edge nearest its north-east corner
     const edge = (() => {

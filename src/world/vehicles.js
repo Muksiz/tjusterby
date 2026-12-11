@@ -1,6 +1,6 @@
 // The systems that drive the vehicles: tractors, trucks, buses, trains, cars, the plane. The models are in src/assets/vehicles/.
 import * as THREE from 'three'
-import { rng, clamp, smooth, lerp } from './geo.js'
+import { rng, clamp, smooth, lerp, Path } from './geo.js'
 import { MAT } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
 import { traffic } from './traffic.js'
@@ -13,14 +13,15 @@ import { vehicle } from '../assets/vehicles/parts.js'
 import { KINGPIN, TRAILER_AXLE, CAB_AXLES } from '../assets/vehicles/tanker.js'
 import { LOWBOY_DECK, LOWBOY_NOSE } from '../assets/vehicles/lowboy.js'
 import { turnsCached, blinkSide } from './blinker.js'
-import { amberGlow, redGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight } from '../assets/vehicles/lights.js'
+import { amberGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight } from '../assets/vehicles/lights.js'
 import { locoGeo, midGeo } from '../assets/vehicles/train.js'
 import { freightLocoGeo, tankGeo } from '../assets/vehicles/freight.js'
 import { carGeo, carLamps } from '../assets/vehicles/car.js'
-import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
+import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 import { kmh, VEHICLE_MAX, winterCap } from './speeds.js'
+import { fieldRows } from './game.js'
 
 // articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles, o
 // just posed on a path at s (on: { P, s, dir, m }, m: the lane it is in, as poseOnPath's offset is multiplied: -1 out in
@@ -1372,32 +1373,35 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const buses = infra.routes.buss ? shuttle('buss', infra.routes.buss, () => MODELS.buss(), { speed: kmh(VEHICLE_MAX.buss), dwell: 3, park: 6, wb: 6.6, max: infra.routes.buss.length }, infra.routes.bussHem) : idle('buss')
 
   // ----- tractors working the fields around Tjusterby (or round the map's home) -----
+  // each up and down its own field in rows, turning on the headland at each end (game.js fieldRows), at TRACTOR_V
   const [hx0, hz0] = L.map.home
-  const fields = L.fields.filter(f => f.w > 28 && f.d > 20).sort((a, b) => Math.hypot(a.x - hx0, a.z - hz0) - Math.hypot(b.x - hx0, b.z - hz0))
+  const TRACTOR_V = kmh(15)
+  const fields = L.fields.filter(f => f.w > 28 && f.d > 20).map(f => ({ f, P: fieldRows(f) })).filter(q => q.P.length > 8)
+    .sort((a, b) => Math.hypot(a.f.x - hx0, a.f.z - hz0) - Math.hypot(b.f.x - hx0, b.f.z - hz0))
+    .map(q => { const P = new Path([...q.P, q.P[0]], null); return { f: q.f, P } })
   const tractors = []
   let turbo = false
+  const _tp = [0, 0, 0], _td = [0, 0]
   const tractorFleet = {
     set(n) {
       n = Math.min(n, MAP_CAP.traktor * stress, fields.length)
       while (tractors.length < n) {
-        const i = tractors.length, f = fields[i], obj = MODELS.traktor()
+        const i = tractors.length, { f, P } = fields[i], obj = MODELS.traktor()
         Object.assign(obj.userData, { kind: 'traktor', born: worldT })
         root.add(obj); all.push(obj)
-        const a = f.w / 2 - 5, b = f.d / 2 - 4
-        tractors.push({ obj, f, a, b, w: 3.2 / Math.sqrt((a * a + b * b) / 2), ph: i * 1.7, puff: 0 })
+        tractors.push({ obj, f, P, s0: ((i * GOLD) % 1) * P.len, puff: 0 })
       }
       while (tractors.length > n) { const v = tractors.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
     },
     update(t, still, dt) {
       for (const v of tractors) {
         if (v.stuck) continue
-        const th = v.ph + (still ? 0 : t * v.w), c = Math.cos(v.f.a), s = Math.sin(v.f.a)
-        const u = Math.cos(th) * v.a, w = Math.sin(th) * v.b, du = -Math.sin(th) * v.a, dw = Math.cos(th) * v.b
-        const x = v.f.x + u * c - w * s, z = v.f.z + u * s + w * c, dx = du * c - dw * s, dz = du * s + dw * c
-        const l = Math.hypot(dx, dz), fx = dx / l * 1.6, fz = dz / l * 1.6
+        const P = v.P, s = (v.s0 + (still ? 0 : t * TRACTOR_V)) % P.len
+        P.at(s, _tp); const d = P.dir(s, 1.5, _td), x = _tp[0], z = _tp[2]
+        const fx = d[0] * 1.6, fz = d[1] * 1.6
         const yf = L.height(x + fx, z + fz), yr = L.height(x - fx, z - fz)
         v.obj.position.set(x, (yf + yr) / 2, z)
-        v.obj.rotation.set(0, -Math.atan2(dz, dx), Math.atan2(yf - yr, 3.2))
+        v.obj.rotation.set(0, -Math.atan2(d[1], d[0]), Math.atan2(yf - yr, 3.2))
         if (stuckAt(v.obj, v)) continue
         const age = t - v.obj.userData.born
         v.obj.scale.setScalar((age < .6 ? smooth(0, .6, age) : 1) * baseOf(v.obj))
@@ -2144,8 +2148,6 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       root.add(o); all.push(o); cr.list.push(o)
     }
     cr.amber = [0, 1].map(() => new THREE.MeshStandardMaterial({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 0, roughness: .4 }))
-    // the outer tail lights flash red (an old American car's rear indicators), so each beat has its own red
-    cr.red = [0, 1].map(() => { const m = MAT.red.clone(); m.emissive.set(0xff0800); return m })
     const inst = (geo, mat, n, shadow) => {
       const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.castShadow = shadow; m.visible = false
       root.add(m); cr.meshes.push(m); return m
@@ -2157,16 +2159,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const [b, r] = CRUISER_PAINT[(i * 7) % CRUISER_PAINT.length]
       body.setColorAt(i, c.set(b)); roof?.setColorAt(i, c.set(r))
     }
-    // the flashers, amber in front and the outer tail lights behind: every other car on the other beat (the inner tail
-    // lights stay lit)
+    // the flashers, amber, every other car on the other beat; the tail lights, all of them, just lit (only the ambers flash)
     const half = k => k ? Math.floor(N / 2) : Math.ceil(N / 2)
     cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N), inst(cruiserTail.steady, MAT.red, N),
       inst(cruiserAmber, cr.amber[0], half(0)), inst(cruiserAmber, cr.amber[1], half(1)),
-      inst(cruiserTail.flash, cr.red[0], half(0)), inst(cruiserTail.flash, cr.red[1], half(1))]
+      inst(cruiserTail.flash, MAT.red, N)]
     cr.beam = inst(beamPair(CRUISER_BEAM.front, CRUISER_BEAM.z), beamMat(TONE.old.beam), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
-    // the glow: a sprite at each side's flashers, amber in front (AMBER_AT) and red behind (TAIL_AT), additive, in two
-    // sets a colour that blink in turn
-    cr.glow = [[AMBER_AT, amberGlow()], [TAIL_AT, redGlow()]].flatMap(([at, tex]) => [0, 1].map(k => {
+    // the glow: a sprite at each side's amber flashers (AMBER_AT), additive, in two sets that blink in turn
+    cr.glow = [[AMBER_AT, amberGlow()]].flatMap(([at, tex]) => [0, 1].map(k => {
       const n = half(k) * at.length
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
       const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, size: 5.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }))
@@ -2188,7 +2188,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (!cr.dur) return
       const tt = performance.now() / 1000 - cr.t0
       if (tt >= cr.dur) { cr.dur = 0; for (const o of [...cr.list, ...cr.meshes]) { o.visible = false; o.userData.gapHid = false } return }
-      const N = cr.list.length, [body, roof, rest, lf, lr, a0, a1, r0, r1, beam] = cr.parts
+      const N = cr.list.length, [body, roof, rest, lf, lr, a0, a1, rf, beam] = cr.parts
       const gaps = L.net.gaps?.length > 0
       cr.list.forEach((o, i) => {
         // the second lap of the doubled ring: room for the wheelbase on both sides (see routes.cruise)
@@ -2198,9 +2198,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         const onGap = gaps && L.net.gapAt(o.position.x, o.position.z)
         o.scale.setScalar(onGap ? 0 : CAR_SIZE)
         o.updateMatrix()
-        for (const m of [body, roof, rest, lf, lr, beam]) m?.setMatrixAt(i, o.matrix)
+        for (const m of [body, roof, rest, lf, lr, rf, beam]) m?.setMatrixAt(i, o.matrix)
         const k = i % 2, j = i >> 1
-        ;(k ? a1 : a0).setMatrixAt(j, o.matrix); (k ? r1 : r0).setMatrixAt(j, o.matrix)
+        ;(k ? a1 : a0).setMatrixAt(j, o.matrix)
         for (const g of cr.glow) if (g.k === k) g.at.forEach(([x, y, z], q) => {
           if (onGap) g.pos.setXYZ(j * g.at.length + q, 0, -999, 0)
           else { _v.set(x, y, z).applyMatrix4(o.matrix); g.pos.setXYZ(j * g.at.length + q, _v.x, _v.y, _v.z) }
@@ -2209,10 +2209,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const m of cr.parts) if (m) m.instanceMatrix.needsUpdate = true
       beamNight(beam, nightK)
       for (const g of cr.glow) g.pos.needsUpdate = true
-      // hazard flashers, about 1.5 a second, the two sets in turn; off, a tail light is just lit as at night (MAT.red)
+      // hazard flashers, about 1.5 a second, the two sets in turn
       const on = still ? 1 : (Math.sin(tt * 9.4) > 0 ? 1 : 0), beat = [on, still ? 1 : 1 - on]
-      beat.forEach((v, k) => { cr.amber[k].emissiveIntensity = v * 4; cr.red[k].emissiveIntensity = v ? 3.2 : MAT.red.emissiveIntensity })
-      for (const g of cr.glow) g.pts.material.opacity = beat[g.k] * (g.at === TAIL_AT ? .8 : .95)
+      beat.forEach((v, k) => { cr.amber[k].emissiveIntensity = v * 4 })
+      for (const g of cr.glow) g.pts.material.opacity = beat[g.k] * .95
     },
   }
 

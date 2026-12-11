@@ -6,8 +6,8 @@
 // - mainMap(): the same without actions, built once and shared until restoreMap().
 // - mainRoutes(M = mainMap()): the fleets' routes on it, as index.js builds them, the tips and digs moved onto it
 //   (fleet.js placeDirt; cached for mainMap()'s).
-// - mainBoard({ actions }): a fresh map with its fleets' routes and vehicles, the vehicles bought: { L, scene, infra,
-//   vehicles } (what roadtool.js applyLive takes).
+// - mainBoard({ actions, fields }): a fresh map with its fleets' routes and vehicles, the vehicles bought: { L, scene,
+//   infra, vehicles } (what roadtool.js applyLive takes). fields: the farm fields for the tractors (none otherwise).
 // - mainSea(M = mainMap()): the sea's distance field on it (L.sdf) and the fishing spot moved to open water, as
 //   index.js does.
 // - restoreMap(): puts back the shared tables these change (call it in afterAll).
@@ -24,7 +24,7 @@ import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
 import { streets, cloneNet, setRoadActions, replay, keepWhole, streetNet } from '../src/world/roadgraph.js'
 import { pickLights } from '../src/world/junctions.js'
-import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS } from '../src/world/land.js'
+import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS, sitePads } from '../src/world/land.js'
 import { seaSdf, fishSpot } from '../src/world/sea.js'
 import { FISH_SPOT } from '../src/world/fishspot.js'
 import { AIR, KREPPELBY, RAIL } from '../src/data.js'
@@ -66,6 +66,8 @@ export function buildMain({ actions = [] } = {}) {
   const N = cloneNet(base)
   tuckRingArms(N)
   const laid = layAll(N, { rect: S, natural, water, game: places.game })
+  // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
+  N.pads = sitePads(natural)
   keepWhole(N)
   const env = { ground: natural, water, waterY: () => 0 }
   const wholeNet = actions.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
@@ -108,6 +110,8 @@ export function mainRoutes(M = mainMap()) {
 
 export function mainBoard(opts) {
   const M = buildMain(opts), { L } = M, scene = new THREE.Scene()
+  // (fields for the tractors, when a test gives some: the map's own need the ground picture)
+  if (opts?.fields) L.fields = opts.fields
   const infra = { routes: mainRoutes(M), closed: Object.assign(new Set(), { gen: 0 }), cutRoad() {}, refresh() {} }
   // (the particles and the sounds: every call does nothing)
   const emit = new Proxy({}, { get: () => () => ({ set() {} }) })

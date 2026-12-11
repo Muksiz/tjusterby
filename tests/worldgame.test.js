@@ -4,7 +4,7 @@ import { test, expect, describe } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
 import { OLD, oldToLatLon, latLonToOld, fromOld, MAPS, project } from '../src/world/scale.js'
 import { fitSite, placeGame, gamePlaces, REACH } from '../scripts/worldmap/gamesites.js'
-import { useGamePlaces, fieldsOf, gameFootprints, PART_R } from '../src/world/game.js'
+import { useGamePlaces, fieldsOf, fieldRows, gameFootprints, PART_R } from '../src/world/game.js'
 import { SITES, DC_SPOTS, TJ, oldAt, OLD_AT } from '../src/world/land.js'
 import { AIR, KREPPELBY } from '../src/data.js'
 
@@ -108,6 +108,32 @@ describe('the places on the old tables', () => {
     for (const a of f) { expect(farm(a.x)).toBe(true); expect(['hay', 'wheat', 'barley', 'rape', 'stubble', 'oats']).toContain(a.crop) }
     // (seeded: the same fields every time)
     expect(fieldsOf({ x0: -200, z0: 0, x1: 600, z1: 400 }, { farm, ok: () => true, max: 40 })).toEqual(f)
+  })
+  test('a field with a brook across it between its corners is no field (the grid check)', () => {
+    // (a brook 2.5 wide along x = 101: the 9 corner and middle points of a field straddling it can all miss it)
+    const brook = x => Math.abs(x - 101) > 1.25
+    const f = fieldsOf({ x0: 0, z0: 0, x1: 200, z1: 200 }, { farm: () => true, ok: brook, max: 60 })
+    expect(f.length).toBeGreaterThan(5)
+    for (const a of f) {
+      const c = Math.cos(a.a), s = Math.sin(a.a)
+      // (no field reaches across it)
+      const xs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => a.x + p * a.w / 2 * c - q * a.d / 2 * s)
+      expect(Math.min(...xs) > 101 || Math.max(...xs) < 101).toBe(true)
+    }
+  })
+  test('a tractor\'s round: rows up and down the field and back along the headland, a closed loop that stays on it', () => {
+    const f = { x: 50, z: -20, w: 44, d: 28, a: .4 }, P = fieldRows(f)
+    expect(P.length).toBeGreaterThan(50)
+    const c = Math.cos(f.a), s = Math.sin(f.a), loc = ([x, z]) => [(x - f.x) * c + (z - f.z) * s, -(x - f.x) * s + (z - f.z) * c]
+    // on the field, every point
+    for (const p of P) { const [u, v] = loc(p); expect(Math.abs(u)).toBeLessThanOrEqual(f.w / 2 + 1e-6); expect(Math.abs(v)).toBeLessThanOrEqual(f.d / 2 + 1e-6) }
+    // smooth (no jumps), closed (the last point next to the first)
+    for (let i = 1; i <= P.length; i++) { const a = P[i - 1], b = P[i % P.length]; expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeLessThan(1.6) }
+    // rows: long straight runs along the field, at four or more distinct offsets across it
+    const rows = new Set(P.map(loc).filter(([u]) => Math.abs(u) < 5).map(([, v]) => Math.round(v)))
+    expect(rows.size).toBeGreaterThanOrEqual(4)
+    // too small a field: no round
+    expect(fieldRows({ x: 0, z: 0, w: 10, d: 6, a: 0 })).toEqual([])
   })
 })
 
