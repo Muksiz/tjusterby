@@ -1,19 +1,19 @@
 // Kullerstensgata (roadgraph.js TYPES.sten): a cobbled road type, built, rebuilt, saved and driven on like the others.
-import { test, expect, describe } from 'bun:test'
+import { test, expect, describe, afterAll } from 'bun:test'
 import { readFileSync } from 'fs'
-import { MAIN, buildLand } from '../src/world/land.js'
-import { TYPES, TYPE_ORDER, cloneNet, streetNet, applyAction, replay, readActions, setRoadActions, RoadError } from '../src/world/roadgraph.js'
+import { TYPES, TYPE_ORDER, cloneNet, streetNet, applyAction, replay, readActions, RoadError } from '../src/world/roadgraph.js'
 import { roadEnv } from '../src/world/roadtool.js'
 import { traffic } from '../src/world/traffic.js'
+import { mainMap, buildMain, openGround, restoreMap } from './mainmap.js'
 
-setRoadActions({})
-const L = buildLand(MAIN)
+afterAll(restoreMap)
+const M = mainMap(), L = M.L
 const env = roadEnv(L)
 const fresh = () => cloneNet(L.net.N)
 const at = (N, sid) => { const P = N.segs[sid].pts; return P[Math.floor(P.length / 2)].slice(0, 2) }
 const tryAct = (N, act) => { try { return applyAction(N, act, env) } catch (e) { if (e instanceof RoadError) return { error: e.message }; throw e } }
-// open ground (as in roadnet.test.js)
-const A = [[600, 300], [680, 340]]
+// open ground, and the middle of a road across it (a junction there)
+const A = openGround(M), MID = [(A[0][0] + A[1][0]) / 2, (A[0][1] + A[1][1]) / 2]
 
 describe('the cobblestone type', () => {
   test('is a road of its own: paved, between a gravel road and a country road in width, in the type order', () => {
@@ -37,32 +37,30 @@ describe('the cobblestone type', () => {
     expect(net.roads.find(r => r.id === c.street).w).toBe(TYPES.sten.w)
   })
   test('a road can be rebuilt as cobblestones and back, and a cobbled road joins a country road in a junction', () => {
-    const N = fresh(), r6 = Object.values(N.segs).find(s => s.street === 'r6')
+    const N = fresh(), r6 = Object.values(N.segs).find(s => s.type === 'vag' && s.pts.length > 10)
     expect(applyAction(N, { op: 'upgrade', at: at(N, r6.id), type: 'sten' }, env).changed).toEqual([r6.id])
     expect(N.segs[r6.id].type).toBe('sten')
     expect(tryAct(N, { op: 'upgrade', at: at(N, r6.id), type: 'sten' }).error).toBe('Vägen är redan en kullerstensgata.')
     applyAction(N, { op: 'upgrade', at: at(N, r6.id), type: 'vag' }, env)
     expect(N.segs[r6.id].type).toBe('vag')
     const c = applyAction(N, { op: 'build', type: 'sten', a: A[0], b: A[1] }, env)
-    const d = applyAction(N, { op: 'build', type: 'vag', a: [640, 320], b: [660, 280] }, env)
-    const node = Object.values(N.nodes).find(n => Math.hypot(n.x - 640, n.z - 320) < 2)
+    const d = applyAction(N, { op: 'build', type: 'vag', a: MID, b: [MID[0] + 20, MID[1] - 40] }, env)
+    const node = Object.values(N.nodes).find(n => Math.hypot(n.x - MID[0], n.z - MID[1]) < 2)
     expect(node).toBeDefined()
     const types = Object.values(N.segs).filter(s => s.a === node.id || s.b === node.id).map(s => s.type).sort()
     expect(types).toEqual(['sten', 'sten', 'vag'])
     expect(d.segs.length).toBeGreaterThan(0)
     expect(c.street).toBeTruthy()
   })
-  test('is saved and replayed, and a board built with it carves the ground and has traffic on it', () => {
+  test('is saved and replayed, and a map built with it carves the ground and has traffic on it', () => {
     const acts = [{ op: 'build', type: 'sten', a: A[0], b: A[1] }]
     expect(readActions(acts)).toEqual(acts)
     const M2 = fresh(), r = replay(M2, acts, env)
     expect(r.skipped.length).toBe(0)
-    setRoadActions({ main: acts })
-    const L2 = buildLand(MAIN)
-    setRoadActions({})
-    const v = L2.roads.find(q => q.id.startsWith('v'))
+    const L2 = buildMain({ actions: acts }).L
+    const v = L2.roads.find(q => !L.roads.some(r => r.id === q.id))
     expect(v.w).toBe(TYPES.sten.w)
-    expect(L2.roadD(640, 320)).toBeLessThan(1)
+    expect(L2.roadD(...MID)).toBeLessThan(1)
     expect(traffic(L2.net).from(v.id, 10, 1, () => .5)).toBeTruthy()
   })
 })

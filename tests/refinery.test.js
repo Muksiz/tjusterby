@@ -1,9 +1,10 @@
-// Headless tests for Sköldvik refinery's plan (src/world/refineryplan.js, issue #29): everything stands on the
-// refinery's ground, clear of the shore, the road and each other, and the pipe racks run between the parts they join.
+// Headless tests for Sköldvik refinery's plan (src/world/refineryplan.js, issue #29), in its own frame: everything
+// stands on the refinery's ground, clear of each other, and the pipe racks run between the parts they join. Where it
+// lies on the main map (clear of the shore, the roads and the houses) is in worldrefinery.test.js.
 import './canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
-import { buildLand, SITES, MAIN } from '../src/world/land.js'
+import { SITES } from '../src/world/land.js'
 import { REF } from '../src/data.js'
 import { inPoly } from '../src/world/geo.js'
 import { NESTE_STAFF, NESTE_LOT } from '../src/world/sites.js'
@@ -12,7 +13,6 @@ import { workers, worker, WORKER_H, WORKER_SCALE, POSES } from '../src/assets/pe
 import { MAT } from '../src/world/kit.js'
 import { SIGN_W, flareFlame, flareStack, FLARE_H, FLAME_LAYERS, controlRoom, tankFarm, bunds as bundModel, sphereSet as spheres, stack as stackModel, PROCESS_PIPES, TRACK_Y, TRACK_Z, TRACK_X, HEATER, rack, processUnits, COLUMNS, pipeRack, floatTank, coneTank, sphereSet, bunds, steelFrame, stack, lightMast } from '../src/assets/buildings/refinery.js'
 
-const L = buildLand()
 const onGround = (x, z) => inPoly(x, z, REF) || inPoly(x, z, REF_YARD)
 // points round a footprint's edge
 const edge = f => {
@@ -41,11 +41,9 @@ describe('Sköldvik refinery plan', () => {
     expect(SPHERES.length).toBeGreaterThanOrEqual(3)
   })
 
-  test('everything stands on the refinery\'s ground, clear of the shore and the road', () => {
+  test('everything stands on the refinery\'s ground', () => {
     for (const f of F) for (const [x, z] of edge(f)) {
       if (!onGround(x, z)) throw new Error(`${f.kind} at ${x.toFixed(1)},${z.toFixed(1)} is off the refinery's ground`)
-      if (L.sdf(x, z) < 2.5) throw new Error(`${f.kind} at ${x.toFixed(1)},${z.toFixed(1)} is at the shore`)
-      if (L.roadD(x, z) < 4) throw new Error(`${f.kind} at ${x.toFixed(1)},${z.toFixed(1)} is on the road`)
     }
   })
 
@@ -75,7 +73,7 @@ describe('Sköldvik refinery plan', () => {
     expect(fx * (cx - CONTROL.x) + fz * (cz - CONTROL.z)).toBeGreaterThan(0)
   })
 
-  test('the big sign stands on land by the road, off the staff car park and clear of the plant', () => {
+  test('the big sign stands off the staff car park and clear of the plant', () => {
     // the sign's face, end to end (a plane along its local x, turned refSignA)
     const [sx, sz] = SITES.refSign, a = SITES.refSignA, ux = Math.cos(a), uz = -Math.sin(a)
     const [cx, cz] = NESTE_STAFF, [lx0, lx1, lz0, lz1] = NESTE_LOT, lot = { rect: [cx + lx0, cz + lz0, cx + lx1, cz + lz1] }
@@ -83,10 +81,7 @@ describe('Sköldvik refinery plan', () => {
       const x = sx + t * ux, z = sz + t * uz
       expect(away(lot, x, z)).toBeGreaterThan(1)
       for (const f of F) expect(away(f, x, z)).toBeGreaterThan(1)
-      expect(L.sdf(x, z)).toBeGreaterThan(3)
-      expect(L.roadD(x, z)).toBeGreaterThan(3)
     }
-    expect(L.roadD(sx, sz)).toBeLessThan(16)
   })
 
   test('the pipe racks run at right angles on the ground, through nothing, and end at what they join', () => {
@@ -96,7 +91,7 @@ describe('Sköldvik refinery plan', () => {
         expect(r.from[0] === r.to[0] || r.from[1] === r.to[1]).toBe(true)
         for (let s = 0; s <= r.len; s += 1) {
           const t = s / r.len, x = r.from[0] + (r.to[0] - r.from[0]) * t, z = r.from[1] + (r.to[1] - r.from[1]) * t
-          if (!onGround(x, z) || L.sdf(x, z) < 1.5) throw new Error(`a rack at ${x.toFixed(1)},${z.toFixed(1)} is off the ground`)
+          if (!onGround(x, z)) throw new Error(`a rack at ${x.toFixed(1)},${z.toFixed(1)} is off the ground`)
           // (its two ends meet what it joins)
           const end = Math.min(s, r.len - s) < 2.5 && (r.from === rack.path[0] && s < 2.5 || r.to === rack.path.at(-1) && r.len - s < 2.5)
           if (end) continue
@@ -114,12 +109,6 @@ describe('Sköldvik refinery plan', () => {
         expect(near).toBeLessThan(6)
       }
     }
-  })
-
-  test('the yard is paved and built up with the rest of the refinery', () => {
-    expect(MAIN.built.polys).toContain(REF_YARD)
-    expect(MAIN.paved.some(([P]) => P === REF_YARD)).toBe(true)
-    expect(L.builtUp(320, 570)).toBe(true)
   })
 })
 
@@ -248,10 +237,10 @@ describe('the refinery\'s workers', () => {
   })
 
   test('the ground workers stand on the refinery\'s ground', () => {
-    for (const s of workerSpots(L.height).filter(s => s.on === 'ground')) {
+    const ground = (x, z) => .01 * x - .02 * z
+    for (const s of workerSpots(ground).filter(s => s.on === 'ground')) {
       expect(onGround(s.x, s.z)).toBe(true)
-      expect(L.roadD(s.x, s.z)).toBeGreaterThan(1)
-      expect(s.y).toBeCloseTo(L.height(s.x, s.z), 5)
+      expect(s.y).toBeCloseTo(ground(s.x, s.z), 5)
     }
   })
 

@@ -70,9 +70,8 @@ tjusterby/
 │       ├── places.js / props.js    # Domkyrkan, Kungsporten, herrgården, raffinaderiet, skyltar och strandbodar
 │       ├── table.js                # Spelplanens sidor, ram och bord
 │       ├── cuts.js / tunnel.js     # Vägar som spelet stänger, och Östbanans tunnel
-│       ├── land.js / geo.js        # Spelets platser och den gamla planens vägnät (testernas karta), geometri
+│       ├── land.js / geo.js        # Spelets platser, depåer, tippar och busshållplatser; geometri
 │       ├── frame.js / tabletop.js  # Träram med mässingsskylt samt föremål runt brädet
-│       ├── roadnet.js              # Grundvägnät, korsningar, ramper och höjder
 │       ├── roadgraph.js            # Väggraf för nybygge, uppgradering och rivning
 │       ├── roadgeom.js             # Geometri för vägsegment och korsningar
 │       ├── roadmesh.js             # 3D-rendering av vägtyper, rondeller och broar

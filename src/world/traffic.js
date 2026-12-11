@@ -1,6 +1,6 @@
 // Background traffic: where the cars go. No three.js: vehicles.js draws them and keeps them apart.
 //
-// Every car follows a tour of its own through the road graph (roadnet.js: net.graph): along a road, at a junction
+// Every car follows a tour of its own through the road graph (roadgraph.js streetNet: net.graph): along a road, at a junction
 // straight on or round a curve onto another, at a dead end round in a loop and back. A tour either runs off the board at an
 // edge (the car leaves; a new one comes on at an edge) or, after `BUDGET` units, ends part way along a road, where the
 // next one starts (next): so a car only ever comes or goes at the edge of the board.

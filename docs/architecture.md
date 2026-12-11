@@ -109,20 +109,17 @@ Three layers, with data flowing one way:
      `LAX_ANG` or raises council mood by `LAX_MOOD`. Googol instead dams Borgå å (`p_damm`, from 10 data centres): data
      centres cost `DAMM_INFL` times the influence, the salmon die and Saxby protests at the dam (`SITES.damm`).
      Hax, Saxby, Box, Strömsberg and the Hax road (r12) were placed by hand from a map, like Jackarbyvägen.
-   - Kungsporten has one roundabout (`MAIN.roundabouts`, `ringArms` in roadnet.js) for Kungsvägen r1, Mäntsälävägen r6,
-     Västra Mannerheimleden r9, r23 into Snigel and r14 into Kungsporten's car park (a short arm, its own `reaches`
-     entry so its far end stays at the car park). Biltema's road (r13) leaves r14 at a T on its east side (`MAIN.armSide`:
-     `attach` in roadnet.js otherwise picks the gentlest curve, which would cross to the car park's side), and the E18's
-     west ramps leave r9 between the roundabout and the viaduct. The ring is a `ring` node, drawn over its roads' ends in roadmesh.js (the
-     give-way dashes where a road comes in), and while r13 is hidden the gap it leaves in r14's edge line is painted in
+   - Kungsporten has a roundabout where Kungsvägen, Mäntsälävägen, Västra Mannerheimleden and the ways in to Snigel
+     and to Kungsporten's car park meet (on the map as the import has it; lots.js `tuckRingArms` runs the roads in under
+     its ring). The ring is a `ring` node, drawn over its roads' ends in roadmesh.js (the
+     give-way dashes where a road comes in), and while Biltema's road is hidden the gap it leaves in the car park road's edge line is painted in
      (a line across the arm's mouth, the node's `fills`). The cars go in by one road, anticlockwise
      round the ring and out by another (traffic.js).
    - Benkku (`p_benkku`, `useless`: the simulator skips it): a gold statue in Vårberga (`SITES.benkku`) for a million that
      angers everyone, while Tel Aviv is impressed and tourists bring `BENKKU_PAY` every `BENKKU_EVERY` s (`benkkuStep`). After a random `BENKKU_FALL`
      the villagers pull it down (`S.benkkuDown`): influence cut by `BENKKU_INFL`, council mood (or anger) `BENKKU_MOOD`,
      flag `benkku` and an extra edition, `world.benkkuFall`.
-   - Radio Gupi (`p_gupi`, either route): a radio mast on Teleberget (`SITES.tele`, between the two roads into Hammars), Hammars' highest point, a hill of the map's own
-     (`MAIN.hills`) high enough to stand above the sea when Hammars floods (`flood.js`): then it is an island with the mast on it.
+   - Radio Gupi (`p_gupi`, either route): a radio mast on Teleberget (`SITES.tele`, between the two roads into Hammars), Hammars' highest point, high enough to stand above the sea when Hammars floods (`flood.js`): then it is an island with the mast on it.
      All income +4 % and less suspicion; the mast is `gupiMast()` in sites.js (`G.gupi`); the station's hut stands on the flat
      at the hill's foot (`gupiHut`, `SITES.gupiHut`), a cable up to the mast on two poles, and goes under with Hammars (`flood.add`). The car radio becomes Radio
      Gupi 104,2, "your local gupi dealer" (in English, always; not on the sign) (`setStation` in radio.js: its name, jingle and the slogan read before the news), and its news
@@ -275,50 +272,21 @@ Three layers, with data flowing one way:
    `flood.js` does), the ripples and the sky reflection from `waterTime`/`waterSky` (set in `index.js`), and `uIce`
    (winter.js) turns it to ice.
 
-The old board's land. Before the world was the real map at 1:6 (issue #136, #167), the game was a diorama board of its
-own, about 44 units per km, and the game's data is still written in its units: what follows describes it. Its land is
-still built (`land.js` `buildLand(M)`, on `MAIN` or `LOVISA`, `src/data-lovisa.js`), but only for the tests: a small fixed
-map with its own network (`r0`, `r12`, …) for the shared modules (traffic, vehicles, roads, the debug log) to run on.
-Coordinates: map units are world units (about 44 per km). Each board has its own frame; `scripts/osm-import.py lovisa`
-writes `src/mapdata-lovisa.js` (cache `scripts/.osm-cache-lovisa.json`). Map x is world x, map y is world z (north is −z), height
-is world y. `src/mapdata.js` is generated from OpenStreetMap by `scripts/osm-import.py` (Python + shapely;
-cached download in `scripts/.osm-cache.json`, git-ignored): never edit it by hand. `src/data.js` picks the
-roads from it and holds the hand-placed geography (rail, airport, labels); `land.js` holds `SITES`, `TJ`
-and `DC_SPOTS`; `geo.js` holds `BOARD` (must match the script's `BOARD`) and helpers such as the seeded `rng`.
-After moving a site, check it isn't in water or on a road or the rail (`L.sdf`, `L.riverD`, `L.roadD`, `L.railD`).
-Roads: `src/world/roadnet.js` shapes both boards' roads (`shapeRoads`, called by `land.js`; the steps are listed at the top
-of the file) and gives them heights (`levelRoads`). A road end that stops near another road is carried on to meet it, and every
-junction is a T (`L.junctions`): one road runs through (the map's `oneRoad` names roads that are one road in two pieces), every
-other road arrives on a short straight stub at its edge, square or a little skewed, and a crossing road becomes two arms (a
-point marked `.gap` is not drawn across). Every point of a road line has its height `p.y` (and maybe `.edge`, a row of edges
-at heights of their own); `L.roadY(x, z, id)` is a road's height there, `L.net.surfaceY` its surface across it too. `net.mouths`
-are the junctions' rounded corners and `net.breaks` where `infra.js` breaks the painted lines; `height()` in `land.js` cuts and
-fills the ground to the roads' surface. Keep junctions off bridges.
-Beside any road the ground climbs no steeper than 1 in 2 for the first few units (`bankY`, `roadBank` in `land.js`), so a higher
-road's bank never pokes through a lower road. infra.js trims the road meshes to the board (`trimToBoard`, `clipToBoard`): a road
-that leaves the board is carried level a little past the edge (`pastEdge`) and cut there, and the E18's guardrail posts stop at it.
-The ground by the roads (`height()`, `ROAD_UP`, `ROAD_UNDER`, `ROAD_MARGIN`, `ROAD_EASE` in land.js): a road stands `ROAD_UP`
-over the ground it is levelled from; under it and `ROAD_MARGIN` out from each edge the ground lies `ROAD_UNDER` below its
-surface, easing back to the natural ground over `ROAD_EASE`, and infra.js tucks an asphalt lip under every edge into it (a
-concrete skirt where the road stands higher). By a bridge's ramps (`byBridge`) the ground stays as it was. The big stores'
-pads (Biltema, Kungsporten, Snigel, Kullo åkeri, the bar in Hammars) have a `rect` and lie flat over all of it; a road ending
-on one ends at the pad's height plus `ROAD_UP`, as high as the car park's top (Kungsporten's way in meets its edge).
-`MAIN.turnarounds` puts a turning circle at a road's dead end (the Sköldvik road, by the refinery). `MAIN.works` lists
-roads whose dead end is a workplace (the Sköldvik road: Kullo åkeri, the tip, Neste's gate): the road cars never drive down
-them to turn round (traffic.js `toWork`); the workers' cars stand parked there instead (`staffCars` in sites.js: on Kullo
-åkeri's apron, in Box Schakt's yard by the hut, and Neste's staff car park by the gate, `NESTE_STAFF`).
-The lip also runs round the junctions' rounded corners (`net.mouths`) and the roundabouts' rings, but not along an edge
-that is open (a mouth, a merge lane's inner edge: the edge lines' breaks).
-Ramps (`interchange` in roadnet.js; `MAIN.interchange` is a list): Kullo's (`KULLO_RAMPS`) and Kungsporten's
-(`KUNGSPORTEN_RAMPS`: ramp5 and ramp6 off r9 east of the E18, ramp7 and ramp8 off it west of the E18; an interchange can also have its ramps as arms of a roundabout, `ring`). The
-E18's viaduct over r9 is short and low (`MAIN.overShort`) so they meet the E18 near the ground. Ramp ids start with `ramp`;
-traffic leaves them to the lorries (`trafficGraph`).
+The old board's units. Before the world was the real map at 1:6 (issue #136, #167), the game was a diorama board of
+its own, about 44 units per km (the board itself is in git history). The game's hand-placed data is still written in
+its units, and the map moves it with `oldAt` (land.js; `scale.js` `fromOld`): `src/data.js` (the roads the places were
+laid along, the rail line, the airport, the labels and signs, `HINDHAR_FOREST`), `src/data-lovisa.js` (Lovisa's places,
+its rail and labels, in a frame of its own: `OLD_LOVISA`), and `land.js` (`SITES`, `TJ`, `DC_SPOTS`, the car parks, the
+depot, the tips and digs, the bus stops, `TUNNEL`). `src/mapdata.js` and `src/mapdata-lovisa.js` are generated from
+OpenStreetMap by `scripts/osm-import.py` (Python + shapely; cached download in `scripts/.osm-cache.json`, git-ignored):
+never edit them by hand. `geo.js` holds `BOARD` (set to the map on show, `setBoard`) and helpers such as the seeded `rng`.
+The headless tests build the main map as the game does, without a DOM: `tests/mainmap.js` (`mainMap`, `buildMain` with
+road actions, `mainRoutes`, `mainBoard` with the vehicles, `mainSea`, `openGround`, `restoreMap`).
 A site's asphalt that must follow the ground and stay off the roads is `drape` in sites.js (Kullo's lot, forecourt and driveway,
 Box Schakt's gravel): it lies on the ground as drawn (`L.groundY`, the ground's chunks; between its points
 it can stand above `L.height`, in the ditch by a road), and its edge tucks in just under a road's edge, level with it (a
 driveway). A car park on a flat pad (`flat`) lies flat right to its edges and stops short of a road. A concrete skirt runs
-down from the outer edge a little way into the ground (not round a `shape`, nor with `skirt` false). A road that ends on a
-flat pad (`rect`) runs `LOT_IN` on into it and lies level with its top (the pad's height plus `ROAD_UP`, where every car park's top and the vehicles on it are; `LOT_UNDER` 0), sloping to that before (land.js). The car parks built with `lotMesh` (kit.js) hide it:
+down from the outer edge a little way into the ground (not round a `shape`, nor with `skirt` false). The car parks built with `lotMesh` (kit.js) hide the roads under them:
 the roads and their markings are not drawn inside them (`clipUnderLots`, rectangles updated each frame by `updateLotClips`; nor under a roundabout's ring, `clipRing`),
 so their tops need only a road's polygon offset (-2; a bigger one draws a lot over the wheels on it, far off) and their sides none.
 Sköldvik refinery is laid out in `src/world/refineryplan.js` (no three.js): a few big tanks (`CRUDE`, floating roofs;
@@ -329,8 +297,7 @@ by the staff car park (`CONTROL`), the light masts (`MASTS`) and pipe racks
 rack's pipes are planned there too (`rackPipes`: one path per pipe round the corners and the loop, down into the ground
 at both ends), and the process unit's in the model file (`PROCESS_PIPES`: each from the run along the ground into a
 column or the heater), so no pipe ends in the air. They stand on
-the OSM outline `REF` and `REF_YARD`, the bay of land east of its southern tongue, paved and built up with it (land.js
-`MAIN`). places.js `buildRefinery` draws the plan (moved onto the map by `refinery.js` `planRefinery`) with the models in `assets/buildings/refinery.js` (`tankFarm`, `bunds`,
+the OSM outline `REF` and `REF_YARD`, the bay of land east of its southern tongue. places.js `buildRefinery` draws the plan (moved onto the map by `refinery.js` `planRefinery`) with the models in `assets/buildings/refinery.js` (`tankFarm`, `bunds`,
 `sphereSet`: one merged mesh each; `processUnits`, `rack`, `stack`, `lightMast`). The big sign stands at `SITES.refSign`
 (turned `refSignA`), clear of Neste's staff car park (sites.js `NESTE_LOT`). The workers in blue and yellow
 (`WORKERS`; `workerSpots` places them on the ground, the process unit's decks and platforms, a ladder, a floating roof,
@@ -342,8 +309,9 @@ MAT.red) burns after dark only: `flareLook(night, t, off, wind)` (refineryplan.j
 flame shows (none by day), its flicker, its lean downwind (particles.js `WIND`), its glow and how much smoke and how many
 sparks; `flareFlame` draws it as three nested teardrops with a shader of their own (tongues, wobble, lean, edges fading)
 and two additive glow sprites. Platform railings are closed rings (`railing`): an open cylinder's far side is culled. `tests/refinery.test.js` checks
-that everything stays on that ground, clear of the shore, the road, the gate and each other, and that the racks run
-through nothing, and that their pipes neither clash nor dangle.
+the plan in its own frame: everything on that ground, clear of the gate and each other, the racks running through
+nothing, their pipes neither clashing nor dangling; `tests/worldrefinery.test.js` checks it on the map, clear of the
+shore, the roads and the houses.
 The tanker at the Sköldvik pier (the Eagle S) sails on the world clock: `src/world/voyage.js` (no three.js) holds its
 route down Sköldviksfjärden to past the board's south edge (a Catmull-Rom line through `ROUTE`, the heading taken from a
 chord along it so a long ship turns slowly), and `makeVoyage().pose(t)` gives the phase (`docked`, `back` off the berth,
@@ -363,21 +331,8 @@ holes in the ice each with a fisher sitting `FISH.seat` from it facing it, someo
 kicksled clear of them), and `src/world/fishing.js` draws a summer group and a winter group. `update` shows one by
 `winterK` (as the boats are hidden on the ice), bobs the boats, jigs the rods and turns the ice auger (not with reduced
 motion), and hides both once the paperclips reach the spot (`inGem`).
-The E18 goes over r0, r4 and r9 on viaducts (`overCross`); at Kullo the Sköldvik road (r2) crosses over the E18 instead
-(`roadOver`), its approaches on an embankment. The Kullo ramps follow `KULLO_RAMPS` (traced from a sketch; `interchange` in
-roadnet.js: each leaves r2 on a stub at a T, ramp2 forking off ramp1's, and ends in a merge lane beside the E18; ramp3 loops
-round under the bridge), each on an embankment of its own and never on a bridge. A road crossing the E18 anywhere else meets
-it at grade. A roundabout (`M.roundabouts`, `net.roundabouts`) takes its roads' ends: each runs straight in and stops under
-the ring (`.ring`), all at the ring's height (`rb.y`); infra.js draws the ring over them.
-Östbanan and the roads: the railway goes over every road it crosses on a viaduct of its own (`railLift`,
-`L.railOver`: as high over each road as it needs, the E18 on its bridge over the old Helsinki road by Ölstens included,
-level at the stations' pads); the roads and the ground stay where they are (no mounds). `railUnder` could list roads
-that climb over it instead (`lift`); none do. r15–r18 (the 1541, the 1551 to Sondby, Kråkövägen, the Seitlax road) were
-traced from a map; the map's `onLand` makes the ground under r16–r18 land where the simplified coast has water, and
-Svartsån between Hindhår and Tjusterby is moved south, clear of Hindhårsvägen (`awayFrom` in data.js). Borgnäsvägen is r19 (the
-bit at Hindhår) and r20, which the airport's earthworks take away (`infra.cutRoad`: cones close r19). The forest round
-Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the airport plot is felled. A road shown or cut off
-(`infra.showRoad`, `infra.cutRoad`) is closed to traffic (`infra.closed`).
+The forest round Hindhår is `HINDHAR_FOREST` in data.js (`buildAirForest`); only its part on the airport plot is felled.
+A road shown or cut off (`infra.showRoad`, `infra.cutRoad`) is closed to traffic (`infra.closed`).
 The road network (`src/world/roadgraph.js`, `roadgeom.js`, no three.js; `roadmesh.js` draws it; `roadtool.js` the
 tools): every road on a board is a segment between two nodes, `L.net.N = { nodes, segs, marks }`. A node is `plain` (a
 junction, a bend or a dead end), `ring` (a roundabout), `turn` (a turning circle), `edge` (where a road leaves the
@@ -385,26 +340,26 @@ board) or `merge` (a merge lane's end beside the E18); a segment has a `type` (`
 `motorvag`, `ramp`, each with its width, its `kind` as the traffic sees it, its lane and its tightest bend; `gata` also
 `park`, its parking lanes: `parkingBays` gives a segment's bays, and roadmesh.js paints their ends and parks cars in
 about half, none on a bridge or by a joining road's mouth), its points
-`[x, z, y]`, and its `street`: the name of the road it is part of. `buildLand` still shapes and levels the map's roads
-with roadnet.js, then reads them into the network (`fromShaped`: junctions become nodes at the junction's middle, the
-arms reaching on to it; a crossing road's two arms meet there; `MAIN.gravel` names the gravel roads), replays the
-player's actions on it (`replay`, `actionsOf`, set from `createWorld`'s `opts.roads` by `setRoadActions`), and only
-then stamps the roads into the ground, so a road the player built is carved in like the map's own. `streets(N)` chains
+`[x, z, y]`, and its `street`: the name of the road it is part of. The map's import writes the network
+(`public/map/<board>/roads.json`); the world replays the player's actions on it (`replay`, `actionsOf`, set from
+`createWorld`'s `opts.roads` by `setRoadActions`), and only then shapes the ground to the roads (`roadland.js`), so a
+road the player built is carved in like the map's own. `streets(N)` chains
 the segments back into streets (the map's ids, `v1`, `v2`… for new roads): `L.roads` are these, and `streetNet` gives
 `L.net` from them (`yOn`, `project`, `surfaceY`, `turnarounds` and the traffic `graph`, each road with its `lane`), so the
-routes, lights, parks and the rest work as before. `L.net.base` is roadnet.js's own result.
+routes, lights, parks and the rest work on it.
 Actions (`applyAction`; saved in `S.roads` by board as `{ op: 'build', type, a, b, via? }`, `{ op: 'upgrade', at, type }`,
 `{ op: 'bulldoze', at }`, `at` a point on the segment): `buildRoad` plans the line (`planRoad`: straight, or a quadratic
 curve through `via`; the checks and their Swedish reasons), splits the segments it meets into junctions (`splitSeg`), goes
 over the motorway on a bridge (or a motorway over a road), and gives the new road heights from the ground (`heightsOf`:
 smoothed, bridges over water and over what it crosses, eased into the nodes at its ends). `upgrade` refuses
-the kept streets (`keptStreets`: `ROUTE_ROADS`, parks, stops, the interchange, roundabouts, turnarounds, `roadOver`, loops)
-a change of kind; `bulldoze` takes any segment (only a motorway with a ramp still on it waits for the ramp). `fromShaped`
-keeps each map street whole in `N.whole`; `streetNet` gives `cut` (the map streets no longer whole), `street(id)` (a cut
+a segment marked `keep` a change of kind; `bulldoze` takes any segment (only a motorway with a ramp still on it waits for
+the ramp). `N.whole` holds each map street as it was whole; `streetNet` gives `cut` (the map streets no longer whole), `street(id)` (a cut
 one as it was whole, its ghost: what infra.js's routes, land.js's bus stops and loops and sites.js lay themselves out on,
 and what `yOn`/`project`/`surfaceY` use for a street that is gone altogether), `gaps` (a ghost's points every 2 units with
 no road under them) and `gapAt(x, z)`. The game's vehicles keep driving their routes, and `hideOnGaps` (vehicles.js) hides
 a road vehicle while it is over a gap; the background traffic on a bulldozed stretch fades out (`retraffic`). An action that no longer fits when replayed is skipped (`replay`).
+The map's network has no `keep` and no `N.whole` yet (the old board's import set them), so on the map a kept road can
+change kind and a bulldozed street leaves no ghost (issue #194).
 Shapes (`roadgeom.js`): `nodeShape` picks the road through a node (the two segments of one width nearest in line): they
 meet untrimmed in one mitred row, so the road and its lines run on through it (two alone make a bend), and every other
 segment is an arm, trimmed back to that road's edge and joined to it in two rounded corners (`fills`: the arm's mouth,
@@ -890,8 +845,7 @@ merged into one). The player's roads are saved by board as `S.roads.main` and `S
   the board's timings on the longer way). `fishSpot` moves the fishing spot (`fishspot.js` `FISH_SPOT`) to the
   water near where the board has it, about as far out as there. The boats keep to the sea south of where the board has
   them (`buildBoats` `z0`, more of them), and the gulls fly where the board has them (`buildGulls`'s `at`).
-- The ground under the game's places (`level.js`): the new map has no pads of its own (land.js `MAIN.pads` is the
-  board's), so `padsOf` makes one per footprint (game.js `gameFootprints`; a place's parts, `PAD_GROUP`, share one) and
+- The ground under the game's places (`level.js`): the map has no pads of its own, so `padsOf` makes one per footprint (game.js `gameFootprints`; a place's parts, `PAD_GROUP`, share one) and
   `levelPads` levels each flat at a low quantile of the ground over it (cut into a slope rather than built up on a
   shelf), easing back over `padBlend(r)`. Water keeps its own ground and counts for nothing, so a place by the shore is
   levelled on its dry part. It wraps `natural`, so the roads, houses and everything after stand on it.
@@ -965,7 +919,7 @@ merged into one). The player's roads are saved by board as `S.roads.main` and `S
     (`buildFlood`'s `sunk` takes a list). `infra.showRoad` hides Biltema's road until Biltema is built; `infra.pave`
     turns Haxvägen and Hax gård's road from gravel to asphalt, and `L.map.haxRoad` tells `world/vehicles.js` which
     street has the potholes (the board's `r12` by default).
-  - `tunnel.js` (no three.js): Östbanan's tunnel from Tjusterby C to Gammelbacka, `world/land.js` `MAIN.tunnel`'s x
+  - `tunnel.js` (no three.js): Östbanan's tunnel from Tjusterby C to Gammelbacka, `world/land.js` `TUNNEL`'s x
     found on this map's line (`tunnelOn`; a street that would cross a cutting has the mouth moved past it), with the
     land's `tunnel`, `tunnelAt`, `tunnelDrop`, `inTunnel` and the line's height under the ground (`tunnelY`), so
     `world/infra.js` `buildRail` draws the cuttings, walls and headwalls and `attachTerrain` cuts the chunks' ground

@@ -94,10 +94,10 @@ export function layAll(N, { rect, natural = () => 0, water = () => false, game =
   return laid
 }
 
-// how far under a roundabout's ring its arms run (as roadnet.js's RING_IN on the board)
+// how far under a roundabout's ring its arms run
 export const RING_IN = 1.5
-// Every road into a roundabout on N run on in under its ring to RING_IN inside its edge, as the board's are (roadnet.js
-// ringArms): the map's import stops them at the edge, which left a sliver of ground between road and ring. In place.
+// Every road into a roundabout on N run on in under its ring to RING_IN inside its edge: the map's import stops them at
+// the edge, which left a sliver of ground between road and ring. In place.
 export function tuckRingArms(N, under = RING_IN) {
   for (const sg of Object.values(N.segs)) for (const end of [0, 1]) {
     const n = N.nodes[end ? sg.b : sg.a]

@@ -1,6 +1,6 @@
 // The tabletop, the Hindhår watcher and the board's table on the map (issue #153): the board's plaque and
 // scale, the tabletop props resting on the table beside the board, the watcher's forest moved over and his spots in
-// gaps of this map's own trees, and the old board's forest kept as it was.
+// gaps of this map's own trees.
 import './canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -75,11 +75,6 @@ describe('the watcher in the forest round Hindhår', () => {
     expect(asked).toBe((Math.floor(200 / CHUNK) + 1) * (Math.floor(150 / CHUNK) + 1))
     expect(T.length).toBeGreaterThan(0)
     expect(T.every(t => inPoly(t.x, t.z, polys[0]) && t.order === 9)).toBe(true)
-  })
-  test('on the old board the spots are as before (its own outline)', () => {
-    const L = { isWater: () => false, roadD: (x, z) => 20, railD: () => 99, inField: () => false, builtUp: () => false, nearSite: () => false, keepOut: () => false, height: () => 2 }
-    const a = watcherSpots(L, [], rng(1), 3), b = watcherSpots(L, [], rng(1), 3, HINDHAR_FOREST)
-    expect(a).toEqual(b)
   })
   describe('on the main map as the import wrote it', () => {
     let spots, polys, trees, roadD

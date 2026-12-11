@@ -7,7 +7,7 @@
 // ones. The process unit stands in the north block with its stacks to the east, the flare by the gate, the LPG spheres in
 // a row between them and the tank farm, and pipe racks join them all and run out to the harbour pier.
 
-// the bay of land east of REF's southern tongue, paved with it (land.js MAIN: built, paved)
+// the bay of land east of REF's southern tongue, part of the refinery's ground
 export const REF_YARD = [[286, 547.5], [298.5, 540.5], [318.5, 543.5], [340.5, 560], [331, 578], [296, 580], [288, 560]]
 
 // crude oil tanks: wide and low, floating roofs. { x, z, r: radius, h: height }

@@ -1,5 +1,5 @@
 // The ground under the game's places on the map: each place's footprint (game.js gameFootprints: a circle
-// round each part) levelled flat, as the board's pads are (land.js MAIN.pads), so the stores, the stations, the pitches
+// round each part) levelled flat, so the stores, the stations, the pitches
 // and the rest stand on level ground and not half sunk into a slope. No DOM, no three.js.
 import { gameFootprints } from './game.js'
 

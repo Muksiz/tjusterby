@@ -1,0 +1,149 @@
+// The main map as the game builds it (src/world/index.js), headless: the map's network, ground and places from
+// public/map/main/, the game's places used on it, the car parks' roads laid, the player's road actions replayed, and
+// the land the road code asks for (roadland.js), with the parks and the traffic lights as the world gives them. No DOM.
+//
+// - buildMain({ actions }): a fresh one, { S, meta, places, base, N, L, natural, water, laid }.
+// - mainMap(): the same without actions, built once and shared until restoreMap().
+// - mainRoutes(M = mainMap()): the fleets' routes on it, as index.js builds them, the tips and digs moved onto it
+//   (fleet.js placeDirt; cached for mainMap()'s).
+// - mainBoard({ actions }): a fresh map with its fleets' routes and vehicles, the vehicles bought: { L, scene, infra,
+//   vehicles } (what roadtool.js applyLive takes).
+// - mainSea(M = mainMap()): the sea's distance field on it (L.sdf) and the fishing spot moved to open water, as
+//   index.js does.
+// - restoreMap(): puts back the shared tables these change (call it in afterAll).
+//
+// Water is the ground under sea level here: the game reads it from the ground picture, which needs a canvas. There
+// are no fields (the ground picture too), and Östbanan's line is there but not its tunnel.
+import { readFileSync } from 'node:fs'
+import { inflateSync } from 'node:zlib'
+import * as THREE from 'three'
+import { MAPS, fromOld } from '../src/world/scale.js'
+import { makeGrid, unpackHeights } from '../src/world/ground.js'
+import { useGamePlaces } from '../src/world/game.js'
+import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
+import { roadLand } from '../src/world/roadland.js'
+import { streets, cloneNet, setRoadActions, replay } from '../src/world/roadgraph.js'
+import { pickLights } from '../src/world/junctions.js'
+import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS } from '../src/world/land.js'
+import { seaSdf, fishSpot } from '../src/world/sea.js'
+import { FISH_SPOT } from '../src/world/fishspot.js'
+import { AIR, KREPPELBY, RAIL } from '../src/data.js'
+import { setBoard, BOARD, clipToBoard, sampleCurve } from '../src/world/geo.js'
+import { roadSurface, railOn } from '../src/world/board.js'
+import { routeKit } from '../src/world/infra.js'
+import { faceStreets, placeDirt, fleetRoutes } from '../src/world/fleet.js'
+import { placeStop, busRoutes } from '../src/world/buses.js'
+import { planner, smallStreets } from '../src/world/ways.js'
+import { levelPlot, onPlot } from '../src/world/airport.js'
+import { buildVehicles } from '../src/world/vehicles.js'
+
+export const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+export const DIR = ROOT + 'public/map/main/'
+export const S = MAPS.main
+
+let keep = null, shared = null, sharedRoutes = null
+const files = {}
+const file = (name, read) => files[name] ??= read(DIR + name)
+
+export function buildMain({ actions = [] } = {}) {
+  keep ??= { fish: { ...FISH_SPOT }, tips: structuredClone(TIPS), hauls: structuredClone(HAULS), sites: structuredClone(SITES), dc: structuredClone(DC_SPOTS), tj: [...TJ], air: [AIR.x, AIR.y], krep: [...KREPPELBY], f: OLD_AT.f, board: { ...BOARD } }
+  setRoadActions({})
+  setBoard(S)
+  const meta = file('meta.json', f => JSON.parse(readFileSync(f, 'utf8')))
+  const places = file(meta.places, f => JSON.parse(readFileSync(f, 'utf8')))
+  useGamePlaces(S, structuredClone(places.game ?? {}))
+  if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
+  const H = meta.height
+  const natural = file(H.file, f => {
+    const raw = readFileSync(f), hb = H.deflated ? inflateSync(raw) : raw
+    return makeGrid(H, unpackHeights(new Int16Array(hb.buffer, hb.byteOffset, hb.byteLength / 2), H.w, H.d, false), .01).at
+  })
+  const water = (x, z) => natural(x, z) <= 0
+  const base = file(meta.roads, f => JSON.parse(readFileSync(f, 'utf8')))
+  // as index.js: the roads into the roundabouts tucked under their rings, the car parks' roads laid, the player's
+  // roads replayed
+  const N = cloneNet(base)
+  tuckRingArms(N)
+  const laid = layAll(N, { rect: S, natural, water, game: places.game })
+  const env = { ground: natural, water, waterY: () => 0 }
+  replay(N, actions, env)
+  const L = roadLand(N, streets(N), { natural, water })
+  // Östbanan's line where the game lays it (index.js; its tunnel left out: the line on the ground all the way), what a
+  // road can't be built across
+  L.map.RAIL = RAIL.map(([x, z]) => fromOld(S, x, z))
+  L.railLine = clipToBoard(sampleCurve(L.map.RAIL, 1.5), 0)
+  railOn(L, N, L.railLine, water)
+  L.net.env = { ...env, rail: (x, z) => L.railD(x, z) }
+  const { parks, meets } = parksOn(L.roads, laid)
+  Object.assign(L.map, { parks, meets, works: [], lights: pickLights(L.net.graph, N, L.roads), home: TJ, carEvery: 360, haxRoad: 'Haxvägen' })
+  roadSurface(L)
+  // (what world/vehicles.js reads besides: the runway's height, and the fields: none here)
+  Object.assign(L, { airH: levelPlot(natural).airH, fields: [] })
+  return { S, meta, places, base, N, L, natural, water, laid }
+}
+
+export const mainMap = () => shared ??= buildMain()
+
+export function mainRoutes(M = mainMap()) {
+  if (M === shared && sharedRoutes) return sharedRoutes
+  const { L, N } = M
+  const ways = planner(L.net.graph, { weight: smallStreets(L.roads, N), ok: r => r.kind !== 'e18' })
+  faceStreets(ways)
+  // (the tips and haul tracks moved onto the map, on open ground off the streets: no houses here)
+  const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => M.water(x + u, z + v))
+  placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3, { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) })
+  L.stops = {}
+  const st = placeStop(ways, new Map(L.roads.map(r => [r.id, r])))
+  if (st) L.stops.busA = st
+  const kit = routeKit(L, Object.fromEntries(L.roads.map(r => [r.id, clipToBoard(r.line, .2)])))
+  const routes = { ...fleetRoutes(L, kit, ways), ...busRoutes(L, kit, ways, L.stops.busA) }
+  if (M === shared) sharedRoutes = routes
+  return routes
+}
+
+export function mainBoard(opts) {
+  const M = buildMain(opts), { L } = M, scene = new THREE.Scene()
+  const infra = { routes: mainRoutes(M), closed: Object.assign(new Set(), { gen: 0 }), cutRoad() {}, refresh() {} }
+  // (the particles and the sounds: every call does nothing)
+  const emit = new Proxy({}, { get: () => () => ({ set() {} }) })
+  const vehicles = buildVehicles(L, scene, infra, {}, emit, new Proxy({}, { get: () => () => {} }))
+  vehicles.trucks?.set(4); vehicles.buses?.set(2); vehicles.dumpers?.set(3)
+  return { ...M, scene, infra, vehicles }
+}
+
+export function mainSea(M = mainMap()) {
+  const { L, water } = M
+  L.sdf ??= seaSdf(water, S)
+  const p = fishSpot(L.sdf, oldAt(keep.fish.x, keep.fish.z))
+  if (p) { FISH_SPOT.x = p[0]; FISH_SPOT.z = p[1] }
+  return M
+}
+
+export function restoreMap() {
+  if (!keep) return
+  Object.assign(FISH_SPOT, keep.fish)
+  for (const k of Object.keys(TIPS)) TIPS[k] = keep.tips[k]
+  for (const k of Object.keys(HAULS)) HAULS[k] = keep.hauls[k]
+  Object.assign(SITES, keep.sites); keep.dc.forEach((d, i) => { DC_SPOTS[i] = d }); TJ[0] = keep.tj[0]; TJ[1] = keep.tj[1]
+  AIR.x = keep.air[0]; AIR.y = keep.air[1]; KREPPELBY[0] = keep.krep[0]; KREPPELBY[1] = keep.krep[1]; OLD_AT.f = keep.f
+  setBoard(keep.board)
+  setRoadActions({})
+  keep = null; shared = null; sharedRoutes = null
+}
+
+// Open ground on map M for test roads: a box `w` east by `d` south from its corner O, on land, with no street, water
+// or railway within `clear` of it, searched from the map's middle out so it is the same every run. Returns
+// [O, [O.x + w, O.z]]: its north edge, a road along it.
+export function openGround(M = mainMap(), { w = 80, d = 0, clear = 40 } = {}) {
+  const { N, L, natural } = M, segs = Object.values(N.segs)
+  const near = (x, z) => segs.some(s => s.pts.some(p => Math.abs(p[0] - x) < clear && Math.hypot(p[0] - x, p[1] - z) < clear))
+  const ok = (x, z) => natural(x, z) > .5 && L.railD(x, z) > clear && !near(x, z)
+  const pts = []
+  for (let u = 0; u <= w; u += Math.min(20, w / 2 || 1)) for (let v = 0; v <= d; v += Math.min(20, d / 2 || 1)) pts.push([u, v])
+  const cx = (S.x0 + S.x1) / 2, cz = (S.z0 + S.z1) / 2
+  for (let r = 0; r < Math.max(S.x1 - S.x0, S.z1 - S.z0) / 2; r += 23) for (let k = 0; k < Math.max(1, r / 6); k++) {
+    const t = k / Math.max(1, r / 6) * Math.PI * 2, x = cx + Math.cos(t) * r, z = cz + Math.sin(t) * r
+    if (pts.every(([u, v]) => ok(x + u, z + v))) return [[x, z], [x + w, z]]
+  }
+  throw new Error('no open ground')
+}

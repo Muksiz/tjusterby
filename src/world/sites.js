@@ -192,7 +192,7 @@ export function station(L, rail, site, name, wall) {
 const EDGE = .3
 // shape(x, z), if given: a shape that isn't a rectangle, by how far outside it a point is (less than 0 inside). Only the
 // cells with a corner inside are laid, their corners outside it slid onto its edge
-// flat: a car park on a flat pad (land.js MAIN.pads, rect): its top lies flat, lift over the pad (at's height), right to
+// flat: a car park on a flat pad (level.js): its top lies flat, lift over the pad (at's height), right to
 // its edges; else, where it meets a road, it comes up level with the road's surface (a driveway onto it), just under it.
 // skirt: a concrete skirt round its outer edge (false: none, a kerb has its own)
 function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [depotAt, SITES.depot], shape = null, flat = false, skirt = true) {

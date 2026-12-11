@@ -1,4 +1,4 @@
-// Östbanan's tunnel on the map (issue #185): as the board has it (world/land.js MAIN.tunnel), between
+// Östbanan's tunnel on the map (issue #185): as the board has it (world/land.js TUNNEL), between
 // Tjusterby C and Gammelbacka, down a cutting to a mouth, under the ground, and up another cutting. The board gives it
 // as x along its own line (where it starts down, the two mouths, where it is back up); here those points are found on
 // this map's line, and the land's tunnel lookups (L.tunnel, tunnelAt, tunnelDrop, inTunnel, the ones world/infra.js
@@ -6,7 +6,7 @@
 import { clamp, lerp } from './geo.js'
 
 // line: this map's line ([x, z], evenly spaced); oldLine: the board's ([x, z], its own units); toNew(x, z): a point on
-// the board onto this map; spec: { x: [x0, x1, x2, x3], depth } (MAIN.tunnel). Returns null if the line has no such
+// the board onto this map; spec: { x: [x0, x1, x2, x3], depth } (TUNNEL). Returns null if the line has no such
 // stretch, else { tunnel: { s0, s1, s2, s3, i0, i3, depth }, at(x, z), drop(s), inside(s), span(x, z) } as land.js
 // (span: within the stretch, its cuttings and all, where the line keeps to the ground: no viaduct, no embankment).
 // roads: the streets' lines ([[x, z], …] each): one that would cross a cutting has the tunnel run on under it instead,

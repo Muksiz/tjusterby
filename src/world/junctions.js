@@ -1,6 +1,5 @@
-// The map's traffic (issue #141), with no three.js, for the tests: where the traffic lights go. The old board
-// names its few lit junctions by hand (world/land.js MAIN.lights); this map has hundreds of junctions, so it picks the
-// ones where two big streets meet, the biggest first, and keeps them apart.
+// The map's traffic (issue #141), with no three.js, for the tests: where the traffic lights go. The map has hundreds
+// of junctions, so this picks the ones where two big streets meet, the biggest first, and keeps them apart.
 
 // how big a street is, by OpenStreetMap's class (the biggest of its pieces)
 export const RANK = { trunk: 4, primary: 4, secondary: 3, tertiary: 2 }

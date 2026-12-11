@@ -1,8 +1,10 @@
 // Stadsgata's parking lanes (roadgraph.js TYPES.gata.park, parkingBays): where the bays lie along a street.
-import { test, expect, describe } from 'bun:test'
-import { MAIN, buildLand } from '../src/world/land.js'
-import { TYPES, parkingBays, PARK_CLEAR, cloneNet, applyAction, streetNet, setRoadActions, nearestOn, lenOf } from '../src/world/roadgraph.js'
+import { test, expect, describe, afterAll } from 'bun:test'
+import { TYPES, parkingBays, PARK_CLEAR, cloneNet, applyAction, streetNet, nearestOn, lenOf } from '../src/world/roadgraph.js'
 import { roadEnv } from '../src/world/roadtool.js'
+import { mainMap, openGround, restoreMap } from './mainmap.js'
+
+afterAll(restoreMap)
 
 const G = TYPES.gata, P = G.park, OFF = G.w / 2 - P.pave - P.lane / 2
 // a parked car at the road cars' size (vehicles.js CAR_SIZE .8 of carGeo's 4.2 by 1.9)
@@ -46,10 +48,9 @@ describe('parking lanes on a Stadsgata', () => {
     expect(parkingBays([[0, 0, 0], [2 * PARK_CLEAR + P.bay + .1, 0, 0]], 'gata').length).toBe(2)
     for (const t of ['grus', 'vag', 'motorvag', 'ramp']) expect(parkingBays([[0, 0, 0], [200, 0, 0]], t)).toEqual([])
   })
-  test('a Stadsgata built on the board gets bays, its street is as wide as the type, and the traffic lane is unchanged', () => {
-    setRoadActions({})
-    const L = buildLand(MAIN), N = cloneNet(L.net.N)
-    const c = applyAction(N, { op: 'build', type: 'gata', a: [600, 300], b: [680, 340] }, roadEnv(L))
+  test('a Stadsgata built on the map gets bays, its street is as wide as the type, and the traffic lane is unchanged', () => {
+    const M = mainMap(), L = M.L, N = cloneNet(L.net.N), [a, b] = openGround(M)
+    const c = applyAction(N, { op: 'build', type: 'gata', a, b }, roadEnv(L))
     const seg = N.segs[c.segs[0]], net = streetNet(N)
     expect(net.roads.find(r => r.id === c.street).w).toBe(G.w)
     expect(net.graph.roads[c.street].lane).toBe(G.lane)
