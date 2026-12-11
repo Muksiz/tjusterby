@@ -637,15 +637,21 @@ export function streetNet(N, list = streets(N)) {
     gapAt: () => false,
     yOn: (id, x, z) => yOn(any(id), x, z),
     project: (id, x, z) => project(any(id), x, z),
-    surfaceY: (id, x, z) => {
-      const r = any(id), { i, u } = project(r, x, z), l = r.line, j = Math.min(i + 1, l.length - 1)
-      const at = p => {
-        if (!p.edge) return p.y
-        const [a, b] = p.edge, dx = b[0] - a[0], dz = b[1] - a[1]
-        return lerp(a[2], b[2], clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1))
-      }
-      return lerp(at(l[i]), at(l[j]), u)
-    },
+    surfaceY: (id, x, z) => { const r = any(id), q = project(r, x, z); return surfaceOn(r, q.i, q.u, x, z) },
+    // ... where the nearest point of its line is already known: segment i, u along it (traffic.js stretch: its lane
+    // points, each beside a point of the line)
+    surfaceAt: (id, i, u, x, z) => surfaceOn(any(id), i, u, x, z),
+  }
+  // the road's surface at (x, z), its line's nearest point segment i, u along it (a line point with an edge, p.edge
+  // [a, b] with heights: the height along that where (x, z) falls on it)
+  function surfaceOn(r, i, u, x, z) {
+    const l = r.line, j = Math.min(i + 1, l.length - 1)
+    const at = p => {
+      if (!p.edge) return p.y
+      const [a, b] = p.edge, dx = b[0] - a[0], dz = b[1] - a[1]
+      return lerp(a[2], b[2], clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1))
+    }
+    return lerp(at(l[i]), at(l[j]), u)
   }
   net.surfaceNear = (ids, x, z) => {
     let y = 0, w = 0

@@ -305,6 +305,28 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // boxes swing across the middle of the bend. Then only the other's middle line in self's lane holds it (bodyD), not
   // any corner of its box (without this both stood for good)
   const meets = (u, self, fx, fz) => !!self && oncomingMutual(self, u.ref, u.hx * fx + u.hz * fz)
+  const CELL = 43, carCells = new Map(), _near = []
+  const cellKey = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL)
+  // (the cars on the road, c.P and not waiting off it, by grid cell, CELL across: the only ones within 43 of a point (a
+  // car's look ahead, AHEAD, and a little) are in its cell and the eight round it; each cell's in the cars' order. Made
+  // at the start of each frame, for the fleets' looks, and again in updateCars)
+  function gridCars() {
+    for (const L_ of carCells.values()) L_.length = 0
+    for (let j = 0; j < cars.length; j++) {
+      const o = cars[j]
+      if (!o.P || o.wait > 0) continue
+      const k = cellKey(o.x, o.z), L_ = carCells.get(k)
+      if (L_) L_.push(j); else carCells.set(k, [j])
+    }
+  }
+  // the indices of the cars in the cells within r of (x, z) (every car within r, and some further), in the cars' order
+  // (so the first of two equally near still wins). One list, reused: not to be asked for again while going through it
+  const nearCars = (x, z, r = CELL) => {
+    _near.length = 0
+    const i1 = Math.floor((x + r) / CELL), j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL)
+    for (let a = Math.floor((x - r) / CELL); a <= i1; a++) for (let b = j0; b <= j1; b++) { const L_ = carCells.get(a * 65536 + b); if (L_) for (const j of L_) _near.push(j) }
+    return _near.length > 1 ? _near.sort((a, b) => a - b) : _near
+  }
   // the room ahead of a mover along its own way (P from s, dir its way, in its lane at m times the lane: overtaking, -1),
   // to anything whose body is on it: round a roundabout or a bend too, where clearAhead's straight look misses things.
   // Returns the gap; pathBy: what is there
@@ -330,7 +352,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (rectD(x, z, u) < hw + (facing ? -.15 : -.05)) { best = g; pathBy = u.ref; break }
       }
       if (best < Infinity) break
-      for (const c of cars) {
+      for (const j of nearCars(x, z)) {
+        const c = cars[j]
         if (!c.P || c.wait > 0 || c.ghost > 0 || !shown(c) || Math.abs(c.x - x) > 5 || Math.abs(c.z - z) > 5 || Math.abs(c.y - y) > 2.5) continue
         if (rectD(x, z, c, CAR_L / 2, CAR_HW) < hw + (c.hx * wx + c.hz * wz < -.3 ? -.15 : -.05)) { best = g; pathBy = c; break }
       }
@@ -346,7 +369,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       P.side(sk, -P.laneAt(sk) * dir, _pc)
       const x = _pc[0], z = _pc[2]
       for (const u of movers) if (u.ref !== self && Math.abs(u.x - x) < u.half + 3 && Math.abs(u.z - z) < u.half + 3 && bodyD(x, z, u.x, u.z, u.hx, u.hz, u.half) < 2.4) return true
-      for (const c of cars) if (c.P && shown(c) && !(c.ghost > 0) && Math.abs(c.x - x) < 5 && Math.abs(c.z - z) < 5 && bodyD(x, z, c.x, c.z, c.hx, c.hz, CAR_L / 2) < 2.4) return true
+      for (const j of nearCars(x, z)) { const c = cars[j]; if (c.P && shown(c) && !(c.ghost > 0) && Math.abs(c.x - x) < 5 && Math.abs(c.z - z) < 5 && bodyD(x, z, c.x, c.z, c.hx, c.hz, CAR_L / 2) < 2.4) return true }
     }
     return false
   }
@@ -1585,7 +1608,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (s > c.P.len) break
       c.P.at(s, _e); c.P.at(s + 1, _q)
       const x = _e[0], z = _e[2], nl = Math.hypot(_q[0] - x, _q[2] - z) || 1, fx = (_q[0] - x) / nl, fz = (_q[2] - z) / nl
-      for (const o of cars) if (o !== c && o.P && o.wait <= 0 && !(o.ghost > 0) && shown(o) && o.v < EXIT_CRAWL && carTakes(x, z, fx, fz, o, 1.6) && Math.abs(o.y - _e[1]) < 2) return true
+      for (const j of nearCars(x, z, 2)) { const o = cars[j]; if (o !== c && o.P && o.wait <= 0 && !(o.ghost > 0) && shown(o) && o.v < EXIT_CRAWL && carTakes(x, z, fx, fz, o, 1.6) && Math.abs(o.y - _e[1]) < 2) return true }
       for (const m of movers) if (Math.abs(m.x - x) < m.half + 2 && Math.abs(m.z - z) < m.half + 2 && rectD(x, z, m) < CAR_HW && m.hx * fx + m.hz * fz > ONCOMING) return true
     }
     return false
@@ -1627,7 +1650,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (m.hx * c.hx + m.hz * c.hz > .8 && Math.hypot(m.x - nx, m.z - nz) > myD) continue
         if (jn.d < 0 || (!jn.held && (jn.bus || (jn.go && jn.d < 12) || (myMinor && !jn.minor)))) return waitHere('big')
       }
-      if (!lt && !(c.jw > CAR_PATIENT)) for (const o of cars) {
+      // (the others no more than 30 along their way from its box, which is no more than BOX.e18 from its middle: within
+      // that and a car's length of the middle as the crow flies)
+      if (!lt && !(c.jw > CAR_PATIENT)) for (const j of nearCars(nx, nz, 30 + JBOX.e18 + CAR_L)) {
+        const o = cars[j]
         if (o === c || !o.P || o.wait > 0 || o.ghost > 0 || !shown(o)) continue
         const K = o.P.nodes[nextOpen(o)]
         if (K?.node !== J.node) continue
@@ -1645,7 +1671,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         const a = c.ahead, q = k * 3, x = a[q], z = a[q + 2]
         // (its way there, fx fz: one coming the other way is in the other lane and takes no room, signal.js carTakes)
         const nl = Math.hypot(a[q + 3] - x, a[q + 5] - z), fx = nl > 1e-3 ? (a[q + 3] - x) / nl : c.hx, fz = nl > 1e-3 ? (a[q + 5] - z) / nl : c.hz
-        for (const o of cars) if (o !== c && o.P && o.wait <= 0 && !(o.ghost > 0) && shown(o) && o.v < 1.5 && carTakes(x, z, fx, fz, o, 1.6) && Math.abs(o.y - a[q + 1]) < 2) { c.jwhy = 'box'; return to - 1.5 }
+        for (const j of nearCars(x, z, 2)) { const o = cars[j]; if (o !== c && o.P && o.wait <= 0 && !(o.ghost > 0) && shown(o) && o.v < 1.5 && carTakes(x, z, fx, fz, o, 1.6) && Math.abs(o.y - a[q + 1]) < 2) { c.jwhy = 'box'; return to - 1.5 } }
         // (and at traffic lights a truck or a bus there, standing or not: the box must be clear when the light turns)
         if (lt) for (const m of movers) { if (moverTakes(x, z, fx, fz, m) && Math.abs(m.y - a[q + 1]) < 3) { c.jwhy = 'box'; return to - 1.5 } }
         for (const m of movers) if (Math.abs(m.x - x) < m.half + 2 && Math.abs(m.z - z) < m.half + 2 && rectD(x, z, m) < CAR_HW) { c.jwhy = 'box'; return to - 1.5 }
@@ -1741,8 +1767,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     for (const c of cars) {
       if (!c.P || c.wait > 0) continue
       c.ahead ??= new Float32Array(AHEAD * 3 + 3)
-      for (let k = 0; k <= AHEAD; k++) { c.P.at(c.s + k, _q); c.ahead[k * 3] = _q[0]; c.ahead[k * 3 + 1] = _q[1]; c.ahead[k * 3 + 2] = _q[2] }
+      c.P.fill(c.s, AHEAD, c.ahead)
     }
+    gridCars()
     // then how fast each may go: as fast as the road allows, and no faster than lets it stop behind whatever is in its
     // way ahead (another car on the stretch it is about to drive, unless coming the other way)
     for (let i = 0; i < cars.length; i++) {
@@ -1752,7 +1779,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (c.stuck || !c.P || c.wait > 0 || still) continue
       let free = 1e9, by = -1
       if (c.ghost > 0) c.ghost -= dt
-      else for (let j = 0; j < cars.length; j++) {
+      else for (const j of nearCars(c.x, c.z)) {
         const o = cars[j]
         if (j === i || !o.P || !shown(o) || o.wait > 0) continue
         if (Math.abs(o.x - c.x) > AHEAD + 3 || Math.abs(o.z - c.z) > AHEAD + 3 || o.hx * c.hx + o.hz * c.hz < -.3) continue
@@ -1760,7 +1787,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         let along = -1
         for (let k = 1; k <= AHEAD; k++) {
           const a = c.ahead, q = k * 3
-          if (Math.hypot(a[q] - o.x, a[q + 2] - o.z) < 1.6 && Math.abs(a[q + 1] - o.y) < 2) { along = k; break }
+          const dx = a[q] - o.x, dz = a[q + 2] - o.z
+          if (dx * dx + dz * dz < 2.56 && Math.abs(a[q + 1] - o.y) < 2) { along = k; break } // (within 1.6)
         }
         if (along < 0) continue
         // two that would wait for each other (crossing paths): the one numbered first goes
@@ -2493,6 +2521,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     get cap() { return capKmh },
     update(t, dt, still, blockedAt = null, night = 0) {
       blocked = blockedAt; calm = still; worldT = t
+      gridCars()
       // (where the player's vehicles were last drawn: for the cars and each other to keep clear of)
       movers.length = 0
       // (half: its model's half length, at the size it is drawn at, o.base)

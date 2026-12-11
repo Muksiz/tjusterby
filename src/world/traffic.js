@@ -147,19 +147,21 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
   // the points of road id from s0 to s1 (either way), shifted into the lane on the right, on its surface: [x, z, y]
   function stretch(id, s0, s1) {
     const r = R[id], l = r.line, S = r.s, dir = Math.sign(s1 - s0) || 1, lane = r.lane ?? LANE[r.kind] ?? LANE.road
+    // (each point with where it is on the line, segment i and u along it: its lane point's height from there, not by
+    // looking for the nearest point again, surfaceAt)
     const at = s => {
       let i = 0, j = S.length - 1
       while (j - i > 1) { const m = (i + j) >> 1; if (S[m] <= s) i = m; else j = m }
       const u = clamp((s - S[i]) / ((S[j] - S[i]) || 1), 0, 1)
-      return [lerp(l[i][0], l[j][0], u), lerp(l[i][1], l[j][1], u)]
+      return [lerp(l[i][0], l[j][0], u), lerp(l[i][1], l[j][1], u), i, u]
     }
     const mid = []
-    for (let k = 0; k < S.length; k++) if ((S[k] - s0) * dir > .4 && (s1 - S[k]) * dir > .4) mid.push(l[k])
+    for (let k = 0; k < S.length; k++) if ((S[k] - s0) * dir > .4 && (s1 - S[k]) * dir > .4) mid.push([l[k][0], l[k][1], k, 0])
     const P = [at(s0), ...(dir > 0 ? mid : mid.reverse()), at(s1)]
     return P.map((p, k) => {
       const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)], dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz) || 1
       const x = p[0] - dz / d * lane, z = p[1] + dx / d * lane
-      return [x, z, net.surfaceY(id, x, z)]
+      return [x, z, net.surfaceAt ? net.surfaceAt(id, p[2], p[3], x, z) : net.surfaceY(id, x, z)]
     })
   }
 
