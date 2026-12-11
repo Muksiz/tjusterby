@@ -5,7 +5,7 @@ import { levelPads, padsOf, padBlend, PAD_GROUP } from '../src/world/level.js'
 
 describe('levelling the places', () => {
   // (a slope rising 1 in 4 along x)
-  const slope = (x, z) => x / 4
+  const slope = x => x / 4
   test('a place on a slope stands on flat ground, cut in low, easing back to the slope beyond', () => {
     const { height, pads } = levelPads(slope, [{ x: 0, z: 0, r: 20, key: 'a' }])
     const h = pads[0].h

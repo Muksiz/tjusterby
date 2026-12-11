@@ -6,7 +6,7 @@
 // road tool's highlight). Also the drawing helpers the railway shares (samplesOf, extrude, bridges, trimToBoard).
 import * as THREE from 'three'
 import { BOARD, rng, lerp, clamp, dLine } from './geo.js'
-import { part, merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
+import { merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
 import { TYPES, segsAt, lenOf, nearestOn, parkingBays } from './roadgraph.js'
 import { carGeo } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
@@ -273,7 +273,7 @@ const nearRamp = (L, x, z) => L.roads.some(r => {
 function pierInTheWay(L, p, half, own) {
   return [-1, 0, 1].some(k => {
     const x = p.x + p.rx * half * .8 * k, z = p.z + p.rz * half * .8 * k
-    return L.railD(x, z) < 6.5 || (own != null && nearRoads(L, x, z, own, 2.5).some(([r, , y]) => y < p.y - 1.3))
+    return L.railD(x, z) < 6.5 || (own != null && nearRoads(L, x, z, own, 2.5).some(([, , y]) => y < p.y - 1.3))
   })
 }
 // does another street run within `reach` of (x, z) at about height y, so it joins this one there?
@@ -754,7 +754,7 @@ export function createRoadLayer(L, parent) {
       const net = N(), touched = new Set(nodes)
       for (const sid of [...segs, ...changed]) { const s = net.segs[sid]; if (s) { touched.add(s.a); touched.add(s.b) } }
       for (const sid of removed) { putSeg(sid) }
-      for (const nid of [...nodeMeshes.keys()]) if (!net.nodes[nid]) putNode(nid)
+      for (const nid of nodeMeshes.keys()) if (!net.nodes[nid]) putNode(nid)
       for (const nid of touched) if (net.nodes[nid]) L.net.shapes[nid] = nodeShape(net, nid)
       const redo = new Set([...segs, ...changed])
       for (const nid of touched) for (const s of segsAt(net, nid)) redo.add(s.id)

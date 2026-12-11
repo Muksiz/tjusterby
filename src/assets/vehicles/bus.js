@@ -63,7 +63,7 @@ export const buss = () => {
     m.position.copy(d.at); m.visible = false; m.raycast = noPick; Object.assign(m.userData, { noSnow: true, display: true }); g.add(m)
     return { m, d }
   })
-  g.userData.route = text => { for (const { m, d } of shown) { m.visible = !!text; if (text) m.material.map = routeTex(String(text), d.w, d.h), m.material.needsUpdate = true } }
+  g.userData.route = text => { for (const { m, d } of shown) { m.visible = !!text; if (text) { m.material.map = routeTex(String(text), d.w, d.h); m.material.needsUpdate = true } } }
   // the marker lamps high on its front corners (#FAFAFA in Tinkercad: drl), lit dimly day and night
   if (drl) g.add(new THREE.Mesh(drl, MAT.drl))
   markerSides(g, ['L', 'R'].map(sd => MARK[sd] ? [g.add(new THREE.Mesh(MARK[sd])) && g.children.at(-1)] : []))

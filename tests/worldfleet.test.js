@@ -108,7 +108,7 @@ describe('the tips', () => {
     const [, c] = spurNear(P, 200, 1, { to: [200, 50], len: 16, clear: (x, z) => z < 0 })
     expect(c[1]).toBeLessThan(-10)
     // (nothing clear near x 200: further along A)
-    const [a2] = spurNear(P, 200, 1, { len: 16, clear: (x, z) => Math.abs(x - 200) > 30 })
+    const [a2] = spurNear(P, 200, 1, { len: 16, clear: x => Math.abs(x - 200) > 30 })
     expect(Math.abs(a2[0] - 200)).toBeGreaterThan(20)
     // (none at all)
     expect(spurNear(P, 200, 1, { len: 16, clear: () => false })).toBe(null)

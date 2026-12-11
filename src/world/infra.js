@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { rng, sampleCurve, clipToBoard, slicePolyline, Path, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, MAT, mesh, instanced } from './kit.js'
 import { samplesOf, extrude, runsOf, clear, bridges } from './roadmesh.js'
-import { BAY, HAULS, haulEnd, TIPS, tipEnd } from './land.js'
+import { BAY, haulEnd, tipEnd } from './land.js'
 
 function ballastTexture() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128

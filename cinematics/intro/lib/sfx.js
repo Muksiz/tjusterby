@@ -20,7 +20,7 @@ const VOICES = {
   // a fingertip on glass
   tap: { len: .05, make: () => { const f1 = svf(); return (t, n, sr) => f1(n, 3400, .5, sr).bp * env(t, .001, .005) + .3 * Math.sin(2 * Math.PI * 180 * t) * env(t, .001, .01) } },
   // the game's answer to a tap: two bright notes and a sparkle
-  blip: { len: .3, make: () => (t, n) => {
+  blip: { len: .3, make: () => t => {
     const f = t < .07 ? 988 : 1480
     const sq = Math.sign(Math.sin(2 * Math.PI * f * t)) * .35 + Math.sin(2 * Math.PI * f * t) * .65
     return sq * env(t % .07, .003, .04) * (t < .14 ? 1 : 0) + Math.sin(2 * Math.PI * 3951 * t) * env(t - .12, .002, .05) * .3

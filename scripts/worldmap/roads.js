@@ -128,25 +128,7 @@ const edgeLvl = e => e.cls === 'motorway' && !e.link ? 'M' : e.link ? 'L' : 'R'
 function tidy(G) {
   const used = new Set()
   for (const e of G.edges.values()) { used.add(e.a); used.add(e.b) }
-  for (const id of [...G.nodes.keys()]) if (!used.has(id)) G.nodes.delete(id)
-}
-// move node id to p, carrying the ends of its edges along (the first `taper` units of each eased)
-function moveNode(G, id, p, at, taper = 4) {
-  const n = G.nodes.get(id), dx = p[0] - n.x, dz = p[1] - n.z
-  n.x = p[0]; n.z = p[1]
-  if (!dx && !dz) return
-  for (const e of at.get(id) ?? []) for (const end of [0, 1]) {
-    if ((end ? e.b : e.a) !== id) continue
-    const P = end ? e.pts.slice().reverse() : e.pts
-    let s = 0
-    for (let i = 0; i < P.length; i++) {
-      if (i) s += dist(P[i], P[i - 1])
-      const k = i === 0 ? 1 : Math.max(0, 1 - s / taper)
-      if (!k) break
-      P[i] = [P[i][0] + dx * k, P[i][1] + dz * k]
-    }
-    e.pts = end ? P.reverse() : P
-  }
+  for (const id of G.nodes.keys()) if (!used.has(id)) G.nodes.delete(id)
 }
 // replace node `from` by node `to` in every edge (their ends moved to its place)
 function renameNode(G, from, to) {
@@ -301,8 +283,8 @@ export function clusterNodes(G, r = 2.5) {
 }
 // edges from a node back to itself that are short (what is left of a junction's islands) go
 function dropLoops(G, min = 20) {
-  for (const e of [...G.edges.values()]) if (e.a === e.b && lenOf(e.pts) < min) G.edges.delete(e.id)
-  for (const e of [...G.edges.values()]) if (lenOf(e.pts) < 1e-3) G.edges.delete(e.id)
+  for (const e of G.edges.values()) if (e.a === e.b && lenOf(e.pts) < min) G.edges.delete(e.id)
+  for (const e of G.edges.values()) if (lenOf(e.pts) < 1e-3) G.edges.delete(e.id)
 }
 // A node lying within r of a road it is not on (and on its level, off bridges) splits that road there and joins it:
 // the other carriageway's junction, a side road that stops just short.
@@ -311,7 +293,7 @@ export function snapNodes(G, r = 2) {
     const grid = pieceGrid(8)
     for (const e of G.edges.values()) grid.add(e.id, e.pts)
     let changed = 0
-    for (const n of [...G.nodes.values()]) {
+    for (const n of Array.from(G.nodes.values())) {
       if (n.kind === 'ring' || !G.nodes.has(n.id)) continue
       let best = null
       for (const [eid, i] of grid.near(n.x, n.z, r)) {

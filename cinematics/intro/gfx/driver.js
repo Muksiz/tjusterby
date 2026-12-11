@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { fleeceTexture } from './textures.js'
 import { DRIVER, T, hour } from '../lib/timeline.js'
-import { smooth, mix, clamp, noise1 } from '../lib/rand.js'
+import { smooth, clamp, noise1 } from '../lib/rand.js'
 
 export const DRV = -.38
 export const PHONE_AT = new THREE.Vector3(-.15, 1.03, -.2) // where he holds the phone up, in cabin space

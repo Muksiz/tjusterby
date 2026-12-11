@@ -41,7 +41,7 @@ describe('fitting a place to the streets', () => {
   })
   test('nor with its road meeting the street at a junction', () => {
     // (a cross street at x = 0: the road may not meet the main street within 12 of it)
-    const cross = [...street.map(p => [...p.slice(0, 5), Math.min(Math.abs(p[0]), 300 - Math.abs(p[0]))])]
+    const cross = street.map(p => [...p.slice(0, 5), Math.min(Math.abs(p[0]), 300 - Math.abs(p[0]))])
     const f = fitSite({ x0: 0, z0: 30, a0: -Math.PI / 2, ...lot }, cross, { search: 0 })
     expect(f === null || Math.abs(along([f.x, f.z], f.a, ...lot.end)[0]) >= 12).toBe(true)
   })

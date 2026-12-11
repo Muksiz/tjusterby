@@ -185,7 +185,6 @@ export function streetWays(L, kit, P) {
 // yard, loadAt, dock, jobs, coffee, hax.
 export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   const { route, track } = kit
-  const G = L.net.graph
   const { streets, offRoad } = streetWays(L, kit, P)
   const routes = {}
 

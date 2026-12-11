@@ -12,7 +12,7 @@
 import { mkdirSync, existsSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BOARDS, bbox, unproject, tileKey, TILE } from '../src/map/frame.js'
+import { BOARDS, bbox, unproject, TILE } from '../src/map/frame.js'
 import { encodeTile, VERSION } from '../src/map/tilefmt.js'
 import { buildTiles } from './mapimport/build.js'
 import { smoothHeights, bilinear, packHeights } from './mapimport/height.js'

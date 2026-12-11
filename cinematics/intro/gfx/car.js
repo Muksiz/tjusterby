@@ -91,7 +91,7 @@ function loft(xs, sectionAt, colorTri, close = true, skip = null) {
   // caps: fans from the section's centroid
   if (close) for (const [Sx, flip] of [[S[0], true], [S[S.length - 1], false]]) {
     const c = Sx.reduce((a, p) => [a[0] + p[0] / Sx.length, a[1] + p[1] / Sx.length, a[2] + p[2] / Sx.length], [0, 0, 0])
-    for (let j = 0; j < Sx.length; j++) { const p = Sx[j], q = Sx[(j + 1) % Sx.length]; flip ? tri(c, p, q) : tri(c, q, p) }
+    for (let j = 0; j < Sx.length; j++) { const p = Sx[j], q = Sx[(j + 1) % Sx.length]; if (flip) tri(c, p, q); else tri(c, q, p) }
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
@@ -413,7 +413,7 @@ export function buildCar({ env }) {
 
   // the seats: two buckets in pleated vinyl, the bench behind
   const seatGeo = merge([put(RB(.52, .14, .5, .05, 4), { y: .33 }), put(RB(.12, .6, .5, .05, 4), { x: -.3, y: .66, rz: .22 })])
-  seatGeo.attributes.uv && seatGeo.deleteAttribute('uv')
+  if (seatGeo.attributes.uv) seatGeo.deleteAttribute('uv')
   // planar uvs: the pleats run front to back on the cushion and up the back
   const sp = seatGeo.attributes.position, suv = new Float32Array(sp.count * 2)
   for (let i = 0; i < sp.count; i++) { suv[i * 2] = sp.getZ(i) * 2 + .5; suv[i * 2 + 1] = sp.getY(i) + sp.getX(i) }
@@ -477,7 +477,7 @@ export function buildCar({ env }) {
     car.position.set(pose.pos[0], pose.pos[1], pose.pos[2])
     car.rotation.set(0, -pose.yaw, 0, 'YXZ')
     body.rotation.set(pose.roll * .9, 0, pose.pitch, 'YXZ')
-    body.position.y = .0 + Math.abs(pose.pitch) * .0
+    body.position.y = 0
     for (const w of wheels) {
       w.spin.rotation.z = -pose.spin
       w.pivot.rotation.y = w.front ? pose.steer : 0

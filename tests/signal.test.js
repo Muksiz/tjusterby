@@ -25,7 +25,7 @@ describe('traffic light cycle', () => {
     // into phase 0's all-red, then a vehicle still in the box for 6 s
     run(sig, end - .5)
     const busyFor = 6
-    run(sig, busyFor, t => true)
+    run(sig, busyFor, () => true)
     expect(phaseState(sig.tau, 1)).toBe('r')
     expect(phaseState(sig.tau, 0)).toBe('r')
     expect(sig.held).toBeGreaterThan(busyFor - 1)
@@ -171,7 +171,7 @@ describe('lights close together', () => {
 
 // K7 on r0 in Borgå runs on one clock with K8 and K5: its own other road (r7) empty, it kept r0 red all the same
 // while the group's other-road green served the queue on r9 at K8
-import { skipSide, skippedState, RIVAL_R } from '../src/world/signal.js'
+import { skipSide, skippedState } from '../src/world/signal.js'
 describe('a light in a group skips its empty other road', () => {
   test('decided as the through road green ends, held until it is green again', () => {
     expect(skipSide(false, true, false, 0)).toBe(true)

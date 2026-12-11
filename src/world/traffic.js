@@ -67,17 +67,17 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     const st = end ? r.stops[r.stops.length - 1] : r.stops[0]
     return [[st.node, Math.abs((end ? r.len : 0) - st.s)]]
   }))
-  const lotEnd = (r, lot) => r.ends.findIndex(e => e === 'dead') // (a car park's road: its dead end)
+  const lotEnd = r => r.ends.findIndex(e => e === 'dead') // (a car park's road: its dead end)
   const toEdge = distFrom(endSeeds((r, e) => e === 'edge'))
   const toLot = new Map()
-  const lotDist = lot => { if (!toLot.has(lot)) toLot.set(lot, distFrom(endSeeds((r, e, end) => r.id === lot.road && end === lotEnd(r, lot)))); return toLot.get(lot) }
+  const lotDist = lot => { if (!toLot.has(lot)) toLot.set(lot, distFrom(endSeeds((r, e, end) => r.id === lot.road && end === lotEnd(r)))); return toLot.get(lot) }
   // how far it is to the goal going way (id, s, dir) from a node: to the next node, and on from there; or to the end of
   // the road, if that is where the goal is
   function goalCost(goal, id, s, dir) {
     const r = R[id], stop = dir > 0 ? r.stops.find(t => t.s > s + .5) : r.stops.findLast(t => t.s < s - .5)
     if (stop) return Math.abs(stop.s - s) + ((goal.lot ? lotDist(goal.lot) : toEdge).get(stop.node) ?? Infinity)
     const end = dir > 0 ? 1 : 0, e = r.ends[end]
-    return (goal.lot ? id === goal.lot.road && end === lotEnd(r, goal.lot) : e === 'edge') ? Math.abs((end ? r.len : 0) - s) : Infinity
+    return (goal.lot ? id === goal.lot.road && end === lotEnd(r) : e === 'edge') ? Math.abs((end ? r.len : 0) - s) : Infinity
   }
 
   // the points of road id from s0 to s1 (either way), shifted into the lane on the right, on its surface: [x, z, y]

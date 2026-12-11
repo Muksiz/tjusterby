@@ -396,7 +396,7 @@ export function heightsOf(line, env, y0, y1, over = []) {
   for (let i = 1; i < n; i++) s.push(s[i - 1] + dist(line[i], line[i - 1]))
   const L = s[n - 1], g = line.map(p => env.ground ? env.ground(p[0], p[1]) : 0)
   // a bridge over water: its deck well over the water, ramping down at about 1 in 7
-  const lift = new Array(n).fill(-Infinity)
+  const lift = Array.from({ length: n }, () => -Infinity)
   const bump = (sc, top, flat) => { for (let i = 0; i < n; i++) lift[i] = Math.max(lift[i], top - Math.max(0, Math.abs(s[i] - sc) - flat) / 7) }
   // (env.waterY: the water's level, one for the whole board or waterY(x, z) where it differs, as on the map)
   const wy = (x, z) => typeof env.waterY === 'function' ? env.waterY(x, z) : env.waterY ?? .55
@@ -488,7 +488,7 @@ export function buildRoad(N, type, a, b, via = null, env = {}, street = null) {
   const segs = []
   for (let i = 1; i < cuts.length; i++) {
     const s0 = cuts[i - 1].s, s1 = cuts[i].s
-    const pts = line.filter((p, k) => { const sk = nearestOn(line, p).s; return sk > s0 + .4 && sk < s1 - .4 }).map(p => [...p])
+    const pts = line.filter(p => { const sk = nearestOn(line, p).s; return sk > s0 + .4 && sk < s1 - .4 }).map(p => [...p])
     const na = cuts[i - 1].node, nb = cuts[i].node
     pts.unshift(MG && i === 1 ? [...line[0]] : [na.x, na.z, na.y]); pts.push([nb.x, nb.z, nb.y])
     // (a ramp's way: 1 along its points, -1 against them; from the motorway, an exit runs along them)
