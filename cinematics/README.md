@@ -1,0 +1,49 @@
+# Three.js cinematics
+
+All films share the review commands and the Chromium + ffmpeg renderer. Run from the repository root.
+Use `--film <folder>` to select a film. Omitting it selects [intro](intro/README.md).
+
+```sh
+bun run storyboard --film example
+bun run inspect turn --film example --every 0.25
+bun run inspect-model block --film example --time 0.5
+bun run preview-film return --film example
+bun run render-film --film example
+bun cinematics/render.js --film example --still 0,1.5 --w 640 --h 360
+```
+
+Open the storyboard sheets in `cinematics/<folder>/out/storyboard/`. Check the composition, cuts and text.
+Use `inspect` to sample a problem shot and `inspect-model` for six views of a pose. Read `report.json`
+alongside the sheets. It lists sample times, brightness and changes between frames, flags near-black,
+near-white and static images, and includes camera transforms when provided. Check flagged frames visually.
+Compare before and after edits with separate `--out` directories, then preview motion and sound before the
+final render. All default output stays in the film's ignored `out/` directory.
+
+- Both `inspect` and `preview-film` default to the whole film. Inspection uses one-second intervals by
+  default and supports up to 300 samples. Previews default to 640 × 360 at 12 fps.
+- `render-film` defaults to 1920 × 1080 at the film's frame rate. Both video commands take `--fps` and
+  `--song` for films with audio. Use a filename for video `--out`.
+- All five commands take `--width` (16:9, multiples of 32), `--chrome`, `--gl swiftshader` for software
+  rendering, and `--q` for film-specific query parameters.
+
+## Add a film
+
+Copy [example/film.js](example/film.js) and [example/main.js](example/main.js) into a new folder under
+`cinematics/`. Use a folder name starting with a letter or digit and containing letters, digits, hyphens or
+underscores. The commands discover the folder directly. No registry or HTML page is required.
+
+1. Default-export a plain object from `film.js`. It runs in Bun and the browser. Supply `duration` in seconds
+   and `beats` as ordered `[seconds, label]` pairs. Optional fields are `fps` (default 30), `shots` mapping
+   names to `[start, end)` intervals (`all` is automatic), `models` as names, and `modelTime` (default 0).
+   For accurate diagnostics set `letterbox` to the fraction of height covered by each bar and provide
+   `fade(t)` returning visibility from 0 to 1.
+2. Export `init({ width, height, plan })` from `main.js`. It may be async. Return a Three.js `renderer`
+   sized to those pixels and a synchronous `frame(t, sample)` that draws to its canvas at any absolute time.
+   Use pixel ratio 1 and preserve the drawing buffer. Return `cam` for camera diagnostics. During sheet capture
+   the optional `sample` object accepts extra JSON metrics. Live playback belongs in a separate page or behind
+   a guard that skips it when the `render` query parameter is present.
+3. For `plan?.model`, return `{ renderer, target }` with the selected Object3D posed at `plan.frames[0].t`.
+   Shared code reparents it into a neutral scene and frames each view. Optionally return
+   `overlay(ctx, x, y, cam)` to draw diagnostics at each tile origin when `plan.rig` is set.
+4. For sound, return an optional `audio(song)` function yielding the full WAV as an ArrayBuffer or Promise.
+   The argument is the supplied song's bytes or null. The renderer trims the track to the preview interval.

@@ -394,7 +394,7 @@ export function buildDriver({ env }) {
   const qClip = new THREE.Quaternion(), qHeld = new THREE.Quaternion(), m4 = new THREE.Matrix4()
   const faceQ = (from, to, out) => out.setFromRotationMatrix(m4.lookAt(to, from, v(0, 1, 0))) // +z towards to
 
-  d.userData.update = (t, { steerPivot, accelKick }) => {
+  d.userData.update = (t, { steerPivot, accelKick, onArm }) => {
     d.updateMatrixWorld(true)
     const lift = DRIVER.lift(t), look = DRIVER.look(t), smile = DRIVER.smile(t), thumb = DRIVER.thumb(t), state = DRIVER.screen(t)
     const reach = DRIVER.reach(t), cruise = DRIVER.cruise(t)
@@ -437,9 +437,11 @@ export function buildDriver({ env }) {
     const pose = (arm, sd, target, pole) => {
       const sh = d.worldToLocal(shoulder(sd))
       // a target past his reach: the hand stops where the straight arm ends, never apart from it
+      const requested = target
       const off = target.clone().sub(sh), reachMax = UL + LL - .004
       if (off.length() > reachMax) target = sh.clone().addScaledVector(off.normalize(), reachMax)
       const el = ik(sh, target, UL, LL, pole)
+      onArm?.(sd, sh, el, target, requested)
       aim(arm.up, sh, el); aim(arm.lo, el, target)
       arm.hand.position.copy(target)
       // the hand points along the forearm
