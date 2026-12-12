@@ -85,3 +85,6 @@ export const markers = merge([
 
 // the indicators: the two together
 export const blink = indicators || markers ? merge([indicators, markers]) : null
+
+// its axles (x): the front one, and the rearmost on the ground (a lifted axle not counted)
+export const AXLES = [3.742, -2.225]

@@ -25,6 +25,7 @@ the yank. **Importing again overwrites both files, and with them any edits made 
 | Red     | `#FF0000` | Tail lights (`rear`): lit at night                                              |
 | Green   | `#00FF00` | A truck's and its trailer's hinge (`--trailer`), or a dump truck's and its bed's (`--bed`): a cylinder in each, where they couple; not drawn |
 | Blue    | `#0000FF` | A dump truck's tipping cylinder's pivots (`--bed`, `--cylinder`): one on the frame, one under the bed, one at each end of the cylinder; not drawn |
+| Spring green | `#00FF80` | Mount points for a dump truck's winter gear (`--attach`): a cylinder on the truck and one on the plough or the spreader, the same size as each other (each mount its own size); not drawn |
 | Orange  | `#FF8000` | Indicators or flashers (`blink`)                                                |
 | Magenta | `#FF00FF` | Paint (`paint`): drawn white, each car its own colour                           |
 | Cyan    | `#00FFFF` | Second paint (`paint2`): a two-tone roof                                        |
@@ -36,8 +37,12 @@ the yank. **Importing again overwrites both files, and with them any edits made 
   wheels included: `#F0F0EE` for white paint, `#C8312A` for red. Tinkercad's preset red (`#E91D2D`) is not a tail
   light: use `#FF0000`.
 - Every other colour is the body (`rest`), kept as it is.
+- Each model gets its `AXLES` (x): its front axle, and its rearmost on the ground (a lifted axle, clear of the ground,
+  is not counted). The game steers it by them.
 - Lights are only at the ends: a white or red piece further than a tenth of the length from the front (white) or back
-  (red), such as a hubcap, is counted as body.
+  (red), such as a hubcap, is counted as body. Running lights (`#FAFAFA`) may be anywhere in the front quarter: a
+  trailer's front marker lamps sit on its tank, behind the neck over the cab. On a trailer they and its tail lights are
+  its marker lights, lit day and night.
 - A truck and its semi-trailer are two files, imported together with `--trailer <trailer.obj> <trailer.mtl>`: each has
   the same green cylinder where they couple, and the trailer is placed so the two meet (exported where they stand or
   not). `--length` is the two coupled; it writes `<name>.js` (with `HINGE`, the cylinders' centre, and `TRAILER_AXLE`,
@@ -50,7 +55,12 @@ the yank. **Importing again overwrites both files, and with them any edits made 
   (whichever way round fits). The bed and the cylinder have no lights (their whites and reds are body: a badge's white
   is no running light). `--length` is the truck with its bed down; it writes `<name>.js` (with `HINGE`, `FRAME_PIVOT`
   and `BED_PIVOT`), `<name>-bed.js`, and the cylinder as `<name>-barrel.js` (the part on the frame's end) and
-  `<name>-rod.js`.
+  `<name>-rod.js`. Its `AXLES` are its front axle and its rearmost on the ground, the axis it steers about: a lifted
+  axle, clear of the ground, is not counted.
+- Its winter gear, the plough and the salt spreader, are files of their own, imported with it:
+  `--attach plough <obj> <mtl> --attach salter <obj> <mtl>` (any names, as many as there are). Each has a spring green
+  cylinder at its mount and is placed with it on the truck's of the same size. Gear sticking out is not counted in
+  `--length`, and keeps its lights; it writes `<name>-<gear>.js` with `MOUNT`.
 - Each lamp of the lights becomes a part of its own, even when they are one group in Tinkercad, so each can be placed
   in the editor. The body and the paint stay one part a Tinkercad shape.
 
@@ -68,7 +78,7 @@ now: the yank 5.4, the Volvo 4.8, the Corolla 4.25, the Lada 4.1, the Golf 4, th
 | `golf` | the raggare's eighties hatchback (a mk2), at their meetups | `bun scripts/model-import.js scripts/models/golf/tinker.obj scripts/models/golf/obj.mtl --name golf --length 4` |
 | `bus10` | the bus, in its own livery; its orange lamps at the ends are indicators, along the sides side markers (`bus.js`) | `bun scripts/model-import.js scripts/models/bus/tinker.obj scripts/models/bus/obj.mtl --name bus10 --length 11.1` |
 | `tanker-cab` | the tanker, a tractor (`tanker-cab.js`) and its tank trailer (`tanker-cab-trailer.js`), hinged at the cylinders (`tanker.js`: low orange lamps at the ends are indicators, the rest side markers, always lit; the beams from the outermost low headlights, the others spotlights) | `bun scripts/model-import.js scripts/models/tanker/cab/tinker.obj scripts/models/tanker/cab/obj.mtl --name tanker-cab --length 13.8 --trailer scripts/models/tanker/trailer/tinker.obj scripts/models/tanker/trailer/obj.mtl` |
-| `dumper-ifk`, `dumper-jokerit` | Box Schakt's dump trucks, IFK's (its cab paint magenta, in IFK's blue) and Jokerit's (always its dark red), each with its own bed and the club's badge on it, and the tipping cylinder they share (`dumpTruck.js`: the cylinder turns and its rod slides out to follow the bed, `userData.tipTo`; the bed tips as far as the rod stays in the barrel, `TIP_MAX`; Jokerit's own barrel and rod files are deleted, IFK's are used for both) | `bun scripts/model-import.js scripts/models/dumper/ifk/tinker.obj scripts/models/dumper/ifk/obj.mtl --name dumper-ifk --length 9.1 --bed scripts/models/dumper/ifk-bed/tinker.obj scripts/models/dumper/ifk-bed/obj.mtl --cylinder scripts/models/dumper/cylinder/tinker.obj scripts/models/dumper/cylinder/obj.mtl` (and `jokerit` for `ifk`) |
+| `dumper-ifk`, `dumper-jokerit` | Box Schakt's dump trucks, IFK's (its cab paint magenta, in IFK's blue) and Jokerit's (always its dark red), each with its own bed and the club's badge on it, and the tipping cylinder they share (`dumpTruck.js`: the cylinder turns and its rod slides out to follow the bed, `userData.tipTo`; the bed tips as far as the rod stays in the barrel, `TIP_MAX`; Jokerit's own barrel and rod files are deleted, IFK's are used for both) | `bun scripts/model-import.js scripts/models/dumper/ifk/tinker.obj scripts/models/dumper/ifk/obj.mtl --name dumper-ifk --length 9.1 --bed scripts/models/dumper/ifk-bed/tinker.obj scripts/models/dumper/ifk-bed/obj.mtl --cylinder scripts/models/dumper/cylinder/tinker.obj scripts/models/dumper/cylinder/obj.mtl --attach plough scripts/models/dumper/plough/tinker.obj scripts/models/dumper/plough/obj.mtl --attach salter scripts/models/dumper/salter/tinker.obj scripts/models/dumper/salter/obj.mtl` (Jokerit's: `jokerit` for `ifk`, without the gear: its frame is the same, so it wears IFK's plough and spreader) |
 | `ville206` | Ville's taxi, a silver hatchback in its own colours (no paint, no indicators) | `bun scripts/model-import.js scripts/models/ville/tinker.obj scripts/models/ville/obj.mtl --name ville206 --length 3.85` |
 | `corolla` | the raggare's KE70 DX saloon, at their meetups | `bun scripts/model-import.js scripts/models/corolla/tinker.obj scripts/models/corolla/obj.mtl --name corolla --length 4.25` |
 | `lada` | the raggare's seventies saloon (a 1200), at their meetups | `bun scripts/model-import.js scripts/models/lada/tinker.obj scripts/models/lada/obj.mtl --name lada --length 4.1` |
