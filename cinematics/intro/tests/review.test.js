@@ -1,6 +1,11 @@
 import { test, expect } from 'bun:test'
 import { T, FLASH_AT, FPS } from '../lib/timeline.js'
-import { audioInput, assess, reviewPlan, shots } from '../lib/review.js'
+import { loadFilm } from '../../lib/film.js'
+import { audioInput, reviewPlan as plan } from '../../lib/review.js'
+
+const intro = await loadFilm()
+const { shots } = intro
+const reviewPlan = (...args) => plan(intro, ...args)
 
 test('storyboard covers both sides of the cuts and the brief flash', () => {
   const times = reviewPlan('storyboard', undefined, {}).frames.map(f => f.t)
@@ -15,6 +20,7 @@ test('storyboard covers both sides of the cuts and the brief flash', () => {
 })
 
 test('inspection includes the first instant and excludes the next shot', () => {
+  expect(() => reviewPlan('inspect', 'all', { every: .01 })).toThrow()
   for (const [name, [start, end]] of Object.entries(shots)) {
     const { frames } = reviewPlan('inspect', name, { every: '.25' })
     expect(frames[0].t).toBe(start)
@@ -38,25 +44,6 @@ test('adjacent previews partition the film on the selected frame grid', () => {
     }
     expect(next).toBe(reviewPlan('render-film', undefined, { fps }).to)
   }
-})
-
-test('invalid plans fail before starting a renderer', () => {
-  for (const every of [0, -1, '.01', 'bad', Infinity])
-    expect(() => reviewPlan('inspect', 'all', { every })).toThrow()
-  expect(() => reviewPlan('inspect', 'constructor', {})).toThrow()
-  expect(() => reviewPlan('inspect-model', 'driver', { time: T.end })).toThrow()
-  expect(() => reviewPlan('preview-film', 'road', { width: 641 })).toThrow()
-  expect(() => reviewPlan('preview-film', 'road', { fps: 0 })).toThrow()
-})
-
-test('review flags extremes and repeated colour frames, ignoring alpha and intentional black fades', () => {
-  const black = [0, 0, 0, 255], white = [255, 255, 255, 255], red = [255, 0, 0, 0]
-  expect(assess(black, null, 0).flags).toEqual([])
-  expect(assess(black, black, T.end - .1).flags).toEqual([])
-  expect(assess(black, null, 4).flags).toEqual(['dark'])
-  expect(assess(white, black, 4)).toEqual({ brightness: 255, delta: 255, flags: ['bright'] })
-  expect(assess(red, [255, 0, 0, 255], 4).flags).toEqual(['static'])
-  expect(assess(red, black, 4).flags).toEqual([])
 })
 
 test('clip audio seeks to the first actual video frame and trims the audio input only', () => {

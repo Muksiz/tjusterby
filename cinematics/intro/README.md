@@ -40,7 +40,7 @@ bun cinematics/intro/render.js --song ~/song.opus --out ~/Downloads/intro.mp4
 bun cinematics/intro/render.js --still 4,21.8,38 --w 960 --h 540  # PNG stills of single moments, for checking shots
 ```
 
-`render.js` serves the page with Vite, opens it in headless Chromium (Playwright's, or `--chrome path`) with
+The compatibility entry point `render.js` delegates to `../render.js`, which serves the capture page with Vite, opens it in headless Chromium (Playwright's, or `--chrome path`) with
 `?render`, pipes every frame into ffmpeg (H.264, CRF 14) and muxes the soundtrack, which the page renders offline.
 The song is read from where it lies and only served to the page; never commit it. A full 1080p render takes about
 80 s on a GPU. If the page fails, it reports the error and the render stops. Options: `--w --h --fps`, `--from --to`
@@ -66,6 +66,8 @@ The song is read from where it lies and only served to the page; never commit it
 Everything is a pure function of time, so a render is deterministic.
 
 ## Visual review
+
+The [shared cinematic tools](../README.md) default to this film. Use `--film <folder>` for another one.
 
 Run these from the repository root with Chromium and ffmpeg installed. Start with the storyboard, inspect a
 suspect sequence or pose, edit the scene, then repeat the same command and compare. Use separate output

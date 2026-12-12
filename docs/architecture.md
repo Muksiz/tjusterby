@@ -61,17 +61,19 @@ The world is a 1:6-scale map of the real Borgå–Sköldvik and Lovisa areas (`w
 
 Dev-server only (`/editor.html`, excluded from production builds). Sets `globalThis.__ASSET_TRACE` so `kit.js` `part()` records call-site locations, letting `src/editor/main.js` pick parts in 3D and send move/scale/colour edits to the Vite plugin (`/__asset/edit`, `src/editor/source.js`), which rewrites the source file under `src/`.
 
-## Cinematics (`cinematics/intro/`)
+## Cinematics (`cinematics/`)
 
-Standalone Three.js intro film with its own models, headless logic (`lib/`), tests (`cinematics/intro/tests/`) and Chromium + ffmpeg renderer (`render.js`), not yet linked from the game.
-The visual review CLI (`review.js`) uses `lib/review.js` for sampling and pixel checks. The renderer serves
-the plan to the page, where `gfx/review.js` composes labelled sheets from the film canvas or an isolated model.
-The local render bridge writes PNGs and a JSON report. Previews and final films use the same video path.
-See [visual review](../cinematics/intro/README.md#visual-review).
+The [shared review tools](../cinematics/README.md) select a folder with `--film` (default `intro`).
+Each film supplies `film.js` for timing and subjects and `main.js` for its Three.js scene and optional audio.
+`review.js` plans samples through `lib/`. `render.js` serves the shared `render.html` with Vite and runs Chromium
+and ffmpeg. In the browser, `capture.js` loads only the selected scene, then streams video frames or uses
+`sheets.js` to compose review sheets and a JSON report. Outputs stay in each film's `out/`.
+The standalone intro also has a live player, its own assets and arm diagnostics. It remains separate from the
+game. The two-file `example/` film demonstrates the shared interface.
 
 ## Testing
 
-Headless tests live in `tests/*.test.js` (plus `cinematics/intro/tests/`) and run via `bun run test`. `tests/mainmap.js` builds the real map from `public/map/main/` without a DOM, and `tests/canvas-stub.js` stubs canvas textures for asset tests.
+Headless tests live in `tests/*.test.js` (plus `cinematics/tests/` and each film’s tests) and run via `bun run test`. `tests/mainmap.js` builds the real map from `public/map/main/` without a DOM, and `tests/canvas-stub.js` stubs canvas textures for asset tests.
 
 Playwright regression tests live in `tests/browser/*.pw.js`. This naming keeps them out of Bun's test discovery. Humans can run `bun run playwright` against an isolated Vite server on port 5178, or `bun run benchmark` against a production preview on 4188. Install the matching browsers with `bunx playwright install chromium firefox`. The two projects run sequentially. Performance samples have no hardware-specific pass threshold. Chromium may use software rendering.
 

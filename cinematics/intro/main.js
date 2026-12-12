@@ -6,7 +6,7 @@ import '@fontsource/rubik/600.css'
 import '@fontsource/rubik/500.css'
 import * as THREE from 'three'
 import { makeRoad } from './lib/road.js'
-import { T, FPS, carV, rpm, hour, snowfall, clouds, fade, titleAlpha, studioAlpha, studioScale, trailHours, trailStart, throttle, accel } from './lib/timeline.js'
+import { T, carV, rpm, hour, snowfall, clouds, fade, titleAlpha, studioAlpha, studioScale, trailHours, trailStart, throttle, accel } from './lib/timeline.js'
 import { carPose, camera as shotCam } from './lib/shots.js'
 import { smooth, mix, clamp, noise1 } from './lib/rand.js'
 import { buildTerrain } from './gfx/terrain.js'
@@ -18,20 +18,18 @@ import { buildSky, buildStars, skyAt } from './gfx/sky.js'
 import { buildSnow } from './gfx/snow.js'
 import { buildPost, titleTexture } from './gfx/post.js'
 import { glowTexture } from './gfx/textures.js'
+import { inspectPose, recordReach } from './gfx/review.js'
 import { buildGraph, engineBuffer, renderOffline } from './audio.js'
 
 const Q = new URLSearchParams(location.search)
 const RENDER = Q.has('render')
-const W = +(Q.get('w') ?? 1920), H = +(Q.get('h') ?? 1080)
-// in a render, a crash in the page is reported to the renderer, which stops, instead of waiting for frames forever
-if (new URLSearchParams(location.search).has('render')) {
-  const fail = m => fetch('/__fail', { method: 'POST', body: String(m) }).catch(() => { })
-  addEventListener('error', e => fail(e.error?.stack || e.message))
-  addEventListener('unhandledrejection', e => fail(e.reason?.stack || e.reason))
+const status = m => {
+  const s = document.getElementById('status')
+  if (s) s.textContent = m
+  if (RENDER) fetch('/__log', { method: 'POST', body: m }).catch(() => { })
 }
-const status = m => { const s = document.getElementById('status'); if (s) s.textContent = m; if (RENDER && m.startsWith('Fel')) fetch('/__fail', { method: 'POST', body: m }).catch(() => { }); if (RENDER) fetch('/__log', { method: 'POST', body: m }).catch(() => { }) }
 
-async function init(plan) {
+export async function init({ width: W = +(Q.get('w') ?? 1920), height: H = +(Q.get('h') ?? 1080), plan } = {}) {
   await Promise.all(['400 40px "Alfa Slab One"', '400 40px "Rubik"', '600 40px "Rubik"', '500 40px "Rubik"'].map(f => document.fonts.load(f)))
   const renderer = new THREE.WebGLRenderer({ antialias: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance', preserveDrawingBuffer: RENDER })
   renderer.setPixelRatio(1)
@@ -86,10 +84,11 @@ async function init(plan) {
     car.userData.dice.rotation.x = .2 * noise1(t * 1.1, 3)
   }
   if (plan?.model) {
-    const { modelView } = await import('./gfx/review.js')
     const t = plan.frames[0].t
     const pose = { ...carPose(road, t), pos: [0, 0, 0], yaw: 0 }
-    return modelView(renderer, plan, car, driver, onArm => animateCar(t, pose, null, onArm))
+    const view = inspectPose(renderer, plan, car, driver, onArm => animateCar(t, pose, null, onArm))
+    status(`Hand shortfall (cm) left ${plan.leftMissCm} right ${plan.rightMissCm}`)
+    return view
   }
   const snow = buildSnow()
   scene.add(snow.mesh)
@@ -126,7 +125,8 @@ async function init(plan) {
   let lastEnvH = -99
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3()
 
-  function frame(t, onArm) {
+  function frame(t, sample) {
+    const onArm = sample && ((sd, _sh, _el, hand, goal) => recordReach(sample, sd, hand, goal))
     const pose = carPose(road, t)
     const c = shotCam(road, t)
     // the car first: the interior camera hangs from it
@@ -241,7 +241,7 @@ async function init(plan) {
     post.composer.render()
   }
 
-  return { frame, renderer, road, cam }
+  return { frame, renderer, road, cam, audio: song => renderOffline(road, song) }
 }
 
 // ---- live
@@ -274,39 +274,4 @@ async function live() {
   }
 }
 
-// ---- render: the soundtrack, then every frame, posted to render.js
-async function render() {
-  if (Q.has('review')) {
-    const plan = await fetch('/__plan').then(r => r.json())
-    const { sheets } = await import('./gfx/review.js')
-    await sheets(await init(plan), plan)
-    return fetch('/__done', { method: 'POST' })
-  }
-  const app = await init()
-  const fps = +(Q.get('fps') ?? FPS), from = +(Q.get('from') ?? 0), to = +(Q.get('to') ?? Math.round(T.end * fps))
-  if (!Q.has('noaudio')) {
-    status('Ljudet …')
-    const song = await fetch('/__song').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
-    const wav = await renderOffline(app.road, song)
-    await fetch('/__audio', { method: 'POST', body: wav })
-  }
-  const gl = app.renderer.getContext()
-  const px = new Uint8Array(W * H * 4)
-  if (Q.has('stills')) {
-    for (const t of Q.get('stills').split(',').map(Number)) {
-      app.frame(t)
-      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px)
-      await fetch('/__frame?t=' + t, { method: 'POST', body: px })
-    }
-    return fetch('/__done', { method: 'POST' })
-  }
-  for (let i = from; i < to; i++) {
-    app.frame(i / fps)
-    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px)
-    await fetch('/__frame?i=' + i, { method: 'POST', body: px })
-    if (i % 30 === 0) status(`bild ${i} / ${to}`)
-  }
-  await fetch('/__done', { method: 'POST' })
-}
-
-(RENDER ? render() : live()).catch(e => { console.error(e); status('Fel: ' + e.message) })
+if (!RENDER) live().catch(e => { console.error(e); status('Fel: ' + e.message) })
