@@ -67,12 +67,14 @@ export function laneCells() {
     node: nid => nodes.get(nid),
     // what is at world x, z: { cell, lane } on a segment's lane (cell: along, a float), { cell, node: true } on a
     // junction, or null. (A junction first: the segments' ends run into it)
-    at(x, z) {
-      let best = null, bd = Infinity
+    at(x, z) { const f = C.both(x, z); return f.node ?? f.seg },
+    // both what at() picks from: the junction x, z is in (node) and the nearest segment's lane (seg), either null. A
+    // plough clears both: a road runs on into a junction's reach, and past a T junction's on the main road
+    both(x, z) {
+      let node = null, seg = null, bd = Infinity
       for (const h of near(x, z)) {
         if (h.node) {
-          const d = Math.hypot(x - h.node.x, z - h.node.z)
-          if (d <= h.node.r) return { cell: h.node.base, node: true }
+          if (!node && Math.hypot(x - h.node.x, z - h.node.z) <= h.node.r) node = { cell: h.node.base, node: true }
           continue
         }
         const { e, k } = h, a = e.S[k], b = e.S[k + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1
@@ -80,9 +82,9 @@ export function laneCells() {
         const d = Math.hypot(x - px, z - pz)
         if (d > e.half + .5 || d >= bd) continue
         const s = a.s + (b.s - a.s) * u, rx = a.rx + (b.rx - a.rx) * u, rz = a.rz + (b.rz - a.rz) * u
-        bd = d; best = { cell: e.base + .5 + s / CL, lane: (x - px) * rx + (z - pz) * rz > 0 ? 1 : 0 }
+        bd = d; seg = { cell: e.base + .5 + s / CL, lane: (x - px) * rx + (z - pz) * rz > 0 ? 1 : 0 }
       }
-      return best
+      return { node, seg }
     },
   }
   return C
@@ -131,9 +133,9 @@ export function roadSnowField(cells = CELLS) {
       const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / (CL / 2)))
       let hit = false
       for (let k = 0; k <= n; k++) {
-        const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, c = cells.at(x, z)
+        const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, { node, seg: c } = cells.both(x, z)
+        if (node) hit = F.clear(texel(node.cell, 0)) || hit
         if (!c) continue
-        if (c.node) { hit = F.clear(texel(c.cell, 0)) || hit; continue }
         // (cell i's depth stands at s = (i - base) CL along: the two either side of where the blade is)
         const i = Math.floor(c.cell - .5)
         for (const j of [i, i + 1]) if (j >= 0) hit = F.clear(texel(j, c.lane)) || hit

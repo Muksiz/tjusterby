@@ -212,7 +212,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // the gravel road out to Hax (its potholes; paved with p_haxvag): the board's r12, or the map's own (L.map.haxRoad)
   const HAX_ROAD = L.map.haxRoad ?? 'r12'
   // winter's cap on everyone's speed, km/h and units a second (weather)
-  let capKmh = Infinity, capU = Infinity, winterNow = 0, fallNow = 0
+  let capKmh = Infinity, capU = Infinity, winterNow = 0, fallNow = 0, weathered = false
   // the snow on the roads that the ploughs clear (roadsnow.js, from winter.js; null: none)
   let roadSnow = null
   const _pa = [0, 0, 0], _pb = [0, 0, 0]
@@ -1209,6 +1209,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         })
         return true
       },
+      // (the map loaded in winter: the gear on at once, wherever they are, not at their next time home; a load on
+      // board then the season's. A season that turns in play waits for the yard: refit in backHome)
+      regear() {
+        for (const v of list) {
+          refit(v)
+          const ud = v.obj.userData
+          if (ud.load.visible && ud.carries !== 'snow') ud.loadKind?.(withGear ? dumperLoad(winterNow, false) : null)
+        }
+      },
       set(n) {
         n = Math.min(n, max * stress)
         while (list.length < n) {
@@ -1314,7 +1323,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               // (a little quicker to and from the coffee, but never faster than the trucks on the E18; slow near the ends
               // of a trip, a building site or the yard, and in the places paceAt says)
               const hurry = mode === 'break' || P.coffee ? 1.25 : 1
-              const ds = v.dir * speed * hurry * dt * ringK(P, v.s, v.dir) * clamp(ends / 26, .3, 1) * clamp(1 - bend * .45, .4, 1) * easeF(v, follow, dt) * pacedAt(P, v.s) * Math.min(1, (withGear ? dumperCap(winterNow, fallNow, v.gear) : capKmh) / VEHICLE_MAX.dumper)
+              // (the slowest of these, not all of them at once: together they had it crawl into a yard at a tenth of its pace)
+              const slowK = Math.min(clamp(ends / 26, .3, 1), clamp(1 - bend * .45, .4, 1), pacedAt(P, v.s))
+              const ds = v.dir * speed * hurry * dt * ringK(P, v.s, v.dir) * slowK * easeF(v, follow, dt) * Math.min(1, (withGear ? dumperCap(winterNow, fallNow, v.gear) : capKmh) / VEHICLE_MAX.dumper)
               // home is taken: wait HOLD out until it is free. With a dock: at its turn-off, turn into it if it is free,
               // else wait there
               const docks = dock && v.dir < 0 && !P.rest && !P.yard && kit?.v !== v
@@ -2622,7 +2633,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic
     // winter's speed cap (speeds.js winterCap: k, winter's strength, and fall, how hard it snows)
-    weather(k, fall = 0) { capKmh = winterCap(k, fall); capU = kmh(capKmh); winterNow = k; fallNow = fall },
+    weather(k, fall = 0) {
+      capKmh = winterCap(k, fall); capU = kmh(capKmh); winterNow = k; fallNow = fall
+      // (the first weather, as the map loads: the dump trucks were made before it, in summer's kit)
+      if (!weathered) { weathered = true; dumpers?.regear?.() }
+    },
     // the snow on the roads for the ploughs to clear (winter.js roadSnow; null: none)
     setRoadSnow(f) { roadSnow = f ?? null },
     get cap() { return capKmh },

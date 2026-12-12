@@ -116,3 +116,19 @@ describe('the snow showers run all winter', () => {
     expect(seen.size).toBeGreaterThan(5)
   })
 })
+
+describe('the map loaded in winter', () => {
+  let B, D
+  beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers })
+  afterAll(() => { B.vehicles.weather(0, 0); D.set(0); restoreMap() })
+  test('the dump trucks, made before the first weather, are fitted out at once, their loads the season\'s', () => {
+    // (made in summer's kit, as the map builds them before its first frame tells them it is winter)
+    expect(D.list.length).toBeGreaterThan(0)
+    expect(D.list.every(v => !v.gear)).toBe(true)
+    B.vehicles.weather(1, 0)
+    for (const v of D.list) {
+      expect(v.gear).toBe(true); expect(v.obj.userData.geared).toBe(true)
+      if (v.obj.userData.load.visible) expect(['sand', 'snow']).toContain(v.obj.userData.carries)
+    }
+  })
+})

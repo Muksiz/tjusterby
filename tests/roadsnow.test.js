@@ -60,6 +60,21 @@ describe('snow on the roads', () => {
     F.ploughLane(196, 400 + LN, 206, 400 + LN)
     expect(F.depthAt(215, 395)).toBeCloseTo(LEFT, 5)
   })
+  test('a T junction on the main road: the main road through its reach cleared too, not only the junction', () => {
+    // (a main road along x through a junction at x 150, a side road coming in there: the main road's cells inside the
+    // junction's reach are drawn on the main road's meshes, so a plough along it has to clear them as well)
+    const C = laneCells(), S = []
+    for (let x = 0; x <= 300; x += 5) S.push({ x, z: 400, s: x, rx: 0, rz: 1 })
+    C.addSeg('main', S, 3.5)
+    C.addNode('t', 150, 404, 12)
+    const F = roadSnowField(C); F.reset()
+    for (let x = 100; x < 200; x += 1.4) F.ploughLane(x, 400 + LN, x + 1.4, 400 + LN)
+    const base = C.seg('main').base
+    for (let x = 104; x <= 196; x += 2) expect(F.depthOf(texel(base + Math.round(x / CL), 1))).toBeCloseTo(LEFT, 5)
+    // (the other lane left for the way back, the junction cleared)
+    expect(F.depthOf(texel(base + Math.round(150 / CL), 0))).toBeCloseTo(START, 5)
+    expect(F.depthOf(texel(C.node('t').base, 0))).toBeCloseTo(LEFT, 5)
+  })
   test('it snows on a ploughed lane again', () => {
     const C = board(), F = roadSnowField(C); F.reset()
     F.ploughLane(30, 400 + LN, 60, 400 + LN)
