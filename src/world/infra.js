@@ -229,7 +229,7 @@ export function routeKit(L, out) {
 // The dump trucks' dirt roads (buildRoads, and the map: src/world/fleet.js): a haul track to each building
 // site in HAULS (shown from when its project is bought: haulRoads), and a tip site at each of TIPS, its spur, turning
 // patch and pile (grey gravel while a väglag's order is driven: tips)
-export function dirtWorks(L, group, HAULS, TIPS) {
+export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
   // their haul tracks off the road ('field' pieces): a dirt road laid on the ground from where it leaves the road to the
   // site, with two ruts (shown from when its project is bought: haulRoads)
   const dirtMat = standardMat({ color: 0x8b7553, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
@@ -320,8 +320,12 @@ export function dirtWorks(L, group, HAULS, TIPS) {
     g.add(pile)
     return pile
   })
+  // the spurs to the winter round's other stops (stopSpurs: [where it leaves the road, where the truck stands]): the
+  // snow tip on the river bank, the snow piles, the gravel pits, each to a patch of bare earth (sites.js stopSite draws
+  // what stands there)
+  const snowRoads = stopSpurs.map(([a, e]) => { const g = dirtRoad(a, e); g.visible = true; return g })
   return {
-    dirtRoad, piles,
+    dirtRoad, piles, snowRoads,
     tips(grey) { for (const p of piles) p.traverse(m => { if (m.isMesh) m.material = grey ? gravelMat : earthMat }) },
     haulRoads(done) { for (const g of haulG.values()) g.visible = false; for (const [id, g] of Object.entries(hauls)) if (done.includes(id)) g.visible = true },
   }

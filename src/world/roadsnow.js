@@ -14,8 +14,10 @@
 export const CL = 2, W = 512, ROWS = 512
 // how many cells there is room for (each with two lanes): W * ROWS / 2
 export const CAP = W * ROWS / 2
-// how fast the level rises: a little all winter (drift), more in a shower (fall: 1 at its heaviest), per second
-export const DRIFT = 1 / 600, SHOWER = 1 / 45
+// how fast the level rises: a little all winter (drift), more in a shower (fall: 1 at its heaviest), per second. A
+// ploughed lane shows white again after about 15 s of the heaviest shower and is under after about 2 min; between
+// showers it starts to show after about 2 min
+export const DRIFT = 1 / 3000, SHOWER = 1 / 240
 // what a plough leaves behind (a thin layer)
 export const LEFT = .12
 // at the start of winter the roads lie under this much
@@ -24,6 +26,8 @@ export const START = .85
 const RENORM = 6
 // the spatial hash's squares (units)
 const HASH = 16
+// how far from a plough's height a road's surface may be and still be its own (a bridge's deck is further over it)
+export const Y_NEAR = 2.5
 
 // where cell i of lane l lies in the texture (as the shader finds it)
 export const texel = (i, l) => (2 * Math.floor(i / W) + l) * W + i % W
@@ -45,7 +49,7 @@ export function laneCells() {
     addSeg(sid, S, half) {
       const len = S[S.length - 1].s, n = Math.ceil(len / CL) + 2
       if (used + n > CAP) return null
-      const e = { sid, base: used, n, half, S: S.map(p => ({ x: p.x, z: p.z, s: p.s, rx: p.rx, rz: p.rz })) }
+      const e = { sid, base: used, n, half, S: S.map(p => ({ x: p.x, y: p.y, z: p.z, s: p.s, rx: p.rx, rz: p.rz })) }
       used += n; segs.set(sid, e)
       // (each piece in the squares along it)
       for (let k = 0; k < e.S.length - 1; k++) {
@@ -55,10 +59,10 @@ export function laneCells() {
       }
       return e.base
     },
-    // a junction or roundabout at x, z, r across: its cell
-    addNode(nid, x, z, r) {
+    // a junction or roundabout at x, z, r across (y: its surface's height, if known): its cell
+    addNode(nid, x, z, r, y) {
       if (used + 1 > CAP) return null
-      const e = { nid, base: used, x, z, r }, h = { node: e }
+      const e = { nid, base: used, x, z, r, y }, h = { node: e }
       used += 1; nodes.set(nid, e)
       for (let dx = -r; dx <= r + HASH / 2; dx += HASH / 2) for (let dz = -r; dz <= r + HASH / 2; dz += HASH / 2) put(x + Math.min(dx, r), z + Math.min(dz, r), h)
       return e.base
@@ -67,22 +71,27 @@ export function laneCells() {
     node: nid => nodes.get(nid),
     // what is at world x, z: { cell, lane } on a segment's lane (cell: along, a float), { cell, node: true } on a
     // junction, or null. (A junction first: the segments' ends run into it)
-    at(x, z) {
-      let best = null, bd = Infinity
+    at(x, z) { const f = C.both(x, z); return f.node ?? f.seg },
+    // both what at() picks from: the junction x, z is in (node) and the nearest segment's lane (seg), either null. A
+    // plough clears both: a road runs on into a junction's reach, and past a T junction's on the main road.
+    // y: the height there (a plough's), so a road on a bridge over it, or under it, is not taken for its own (within
+    // Y_NEAR of it; with no y, any)
+    both(x, z, y = null) {
+      let node = null, seg = null, bd = Infinity
       for (const h of near(x, z)) {
         if (h.node) {
-          const d = Math.hypot(x - h.node.x, z - h.node.z)
-          if (d <= h.node.r) return { cell: h.node.base, node: true }
+          if (!node && Math.hypot(x - h.node.x, z - h.node.z) <= h.node.r && (y == null || h.node.y == null || Math.abs(h.node.y - y) < Y_NEAR)) node = { cell: h.node.base, node: true }
           continue
         }
         const { e, k } = h, a = e.S[k], b = e.S[k + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1
         const u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2)), px = a.x + dx * u, pz = a.z + dz * u
         const d = Math.hypot(x - px, z - pz)
         if (d > e.half + .5 || d >= bd) continue
+        if (y != null && a.y != null && Math.abs(a.y + (b.y - a.y) * u - y) > Y_NEAR) continue
         const s = a.s + (b.s - a.s) * u, rx = a.rx + (b.rx - a.rx) * u, rz = a.rz + (b.rz - a.rz) * u
-        bd = d; best = { cell: e.base + .5 + s / CL, lane: (x - px) * rx + (z - pz) * rz > 0 ? 1 : 0 }
+        bd = d; seg = { cell: e.base + .5 + s / CL, lane: (x - px) * rx + (z - pz) * rz > 0 ? 1 : 0 }
       }
-      return best
+      return { node, seg }
     },
   }
   return C
@@ -111,8 +120,9 @@ export function roadSnowField(cells = CELLS) {
     },
     depthOf(t) { return Math.min(1, Math.max(0, F.level - base[t])) },
     // the depth at world x, z (0..1; off the roads 0): the cell there, as the shader shows it in the cell's middle
-    depthAt(x, z) {
-      const c = cells.at(x, z)
+    // (y: on the road at that height, where one crosses over another)
+    depthAt(x, z, y = null) {
+      const f = cells.both(x, z, y), c = f.node ?? f.seg
       if (!c) return 0
       return F.depthOf(c.node ? texel(c.cell, 0) : texel(Math.max(0, Math.round(c.cell - .5)), c.lane))
     },
@@ -127,13 +137,14 @@ export function roadSnowField(cells = CELLS) {
     },
     // a plough along its lane from a to b (the lane's middle there, world x and z): every cell of that lane it passed
     // over, and the junctions it went through, down to LEFT (the lane its whole width)
-    ploughLane(ax, az, bx, bz) {
+    // (ay, by: the heights there, so it clears its own road, not one on a bridge over it)
+    ploughLane(ax, az, bx, bz, ay = null, by = ay) {
       const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / (CL / 2)))
       let hit = false
       for (let k = 0; k <= n; k++) {
-        const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, c = cells.at(x, z)
+        const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, { node, seg: c } = cells.both(x, z, ay == null ? null : ay + (by - ay) * k / n)
+        if (node) hit = F.clear(texel(node.cell, 0)) || hit
         if (!c) continue
-        if (c.node) { hit = F.clear(texel(c.cell, 0)) || hit; continue }
         // (cell i's depth stands at s = (i - base) CL along: the two either side of where the blade is)
         const i = Math.floor(c.cell - .5)
         for (const j of [i, i + 1]) if (j >= 0) hit = F.clear(texel(j, c.lane)) || hit

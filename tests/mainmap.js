@@ -109,7 +109,7 @@ export function mainRoutes(M = mainMap()) {
   L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads)
   // (the tips and haul tracks moved onto the map, on open ground off the streets: no houses here)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => M.water(x + u, z + v))
-  placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3, { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) })
+  placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3, { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, M.water)
   L.stops = {}
   const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r])))
   if (st) L.stops.busA = st

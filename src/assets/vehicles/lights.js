@@ -71,7 +71,7 @@ function onRoad(m, H0, H1, D0, D1) {
   const p = positionLocal.add(vec3(0, h, 0))
   // (drawn nearer the camera along its line of sight: the same place on the screen, but in front of the road's crown,
   // its ruts and the ground beside it, which it lies on and would otherwise cut through. The pull grows with the
-  // distance, so a coarse depth buffer (phones) never swallows it; done here in the mesh's frame, where its line to the
+  // distance a little, so a coarse depth buffer never swallows it (not much: it is drawn over what stands in front); done here in the mesh's frame, where its line to the
   // camera is still a straight line, so three's own vertex stage, instancing included, stays as it is)
   const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz
   const dist = max(length(cameraPosition.sub(modelWorldMatrix.mul(vec4(p, 1)).xyz)), float(1))
@@ -81,7 +81,7 @@ function onRoad(m, H0, H1, D0, D1) {
   m.needsUpdate = true
 }
 // how much nearer the camera a beam is drawn than where it lies: BEAM_PULL world units, and BEAM_PULL_K of its distance
-const BEAM_PULL = .5, BEAM_PULL_K = .012
+const BEAM_PULL = .5, BEAM_PULL_K = .002
 const ROWS = ['bH0', 'bH1', 'bD0', 'bD1']
 const beamMat = (color = 0xffffff) => {
   const m = new THREE.MeshBasicMaterial({ map: beamTex(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
