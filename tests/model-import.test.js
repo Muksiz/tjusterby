@@ -3,7 +3,7 @@
 // read and edit part by part; and the raggare's yank and Volvo made that way (yank.js, cruiser.js, volvo.js).
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
-import { parseObj, placeShapes, placePair, roleOf, pieces, modelSource, shapesSource, ROLE_COLORS } from '../scripts/model-import.js'
+import { parseObj, placeShapes, placePair, placeRig, roleOf, pieces, modelSource, shapesSource, ROLE_COLORS } from '../scripts/model-import.js'
 import { partInfo, editPart } from '../src/editor/source.js'
 
 // an OBJ as Tinkercad writes one: z up, in millimetres, each shape an object (o) and group (g) in one colour
@@ -235,6 +235,65 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     expect(paintOf(lastbil(TANKER_PAINT.length))).toBe(TANKER_PAINT[0])
     // the beams from the low corner headlights
     expect(g.userData.flare[0].position.y).toBeLessThan(1.2)
+  })
+  test('a dump truck (--bed, --cylinder): the bed on the hinge, the cylinder between its pivots, no lights on either', () => {
+    const sh = (dx, dy, list) => list.map(([c, bs]) => [c, bs.map(([x0, x1, y0, y1, z0, z1]) => [x0 + dx, x1 + dx, y0 + dy, y1 + dy, z0, z1])])
+    // the truck: front at +x, the hinge at its back (x 0), the frame's pivot ahead of it (x 30)
+    const truck = parseObj(tinkerObj([
+      [0x61676a, [[-2, 50, -10, 10, 1, 8]]], [0xffffff, [[50, 51, -8, -6, 5, 7], [50, 51, 6, 8, 5, 7]]],
+      [0x00ff00, [[-1, 1, -1, 1, 9, 11]]], [0x0000ff, [[29, 31, -1, 1, 5, 7]]],
+    ]))
+    // the bed drawn elsewhere, its hinge and its pivot (x 15 from the hinge, a little higher); its sticker white (#FAFAFA)
+    const bed = parseObj(tinkerObj(sh(200, 50, [
+      [0x0076a9, [[-3, 35, -10, 10, 10, 25]]], [0xfafafa, [[10, 20, -11, -10, 15, 20]]],
+      [0x00ff00, [[-1, 1, -1, 1, 9, 11]]], [0x0000ff, [[14, 16, -1, 1, 9, 11]]],
+    ])))
+    // the cylinder, drawn elsewhere: its markers 15 apart along x and up 4 (as from the frame's pivot to the bed's), the
+    // barrel at the frame's end
+    const cyl = parseObj(tinkerObj(sh(-100, -50, [
+      [0x61676a, [[17, 29, -1, 1, 5, 8]]], [0xbfc7cc, [[15, 22, -.5, .5, 7, 10]]],
+      [0x0000ff, [[29, 31, -1, 1, 5, 7]]], [0x0000ff, [[14, 16, -1, 1, 9, 11]]],
+    ])))
+    const R = placeRig(truck, bed, cyl, { length: 5.3 })
+    const all = [...R.truck, ...R.bed, ...R.barrel, ...R.rod]
+    expect(all.some(p => p.role === 'hinge' || p.role === 'pivot')).toBe(false)
+    // the bed's white sticker stays body; the truck's headlights stay lights
+    expect(R.bed.every(p => p.role === 'body')).toBe(true); expect(R.truck.filter(p => p.role === 'head').length).toBe(2)
+    expect(R.barrel.length).toBe(1); expect(R.rod.length).toBe(1)
+    // (x -3..51, so scaled by 5.3 / 54 about 24) the hinge at x 0, the pivots at 30 and 15, the bed's higher up
+    const k = 5.3 / 54
+    expect(R.hinge[0]).toBeCloseTo(-24 * k, 2); expect(R.frame[0]).toBeCloseTo(6 * k, 2); expect(R.bedPivot[0]).toBeCloseTo(-9 * k, 2)
+    expect(R.bedPivot[1] - R.frame[1]).toBeCloseTo(4 * k, 2)
+    // the barrel on the frame's pivot, the rod toward the bed's
+    expect(R.barrel[0].at[0]).toBeGreaterThan(R.rod[0].at[0])
+    expect(() => placeRig(truck, bed, parseObj(tinkerObj([[0x61676a, [[0, 10, -1, 1, 0, 2]]]])), { length: 5 })).toThrow(/blue/)
+  })
+  test('the dump truck (dumpTruck.js): the cylinder follows the bed, the rod stays in the barrel; IFK painted, Jokerit not', async () => {
+    const { dumper, HINGE, FRAME_PIVOT, BED_PIVOT, TIP_MAX, IFK_BLUE } = await import('../src/assets/vehicles/dumpTruck.js')
+    const T = await import('../src/assets/vehicles/dumper-ifk.js'), J = await import('../src/assets/vehicles/dumper-jokerit.js')
+    // the two trucks' pivots in the same places (they share the cylinder)
+    expect(J.HINGE).toEqual(HINGE); expect(J.FRAME_PIVOT).toEqual(FRAME_PIVOT); expect(J.BED_PIVOT).toEqual(BED_PIVOT)
+    expect(TIP_MAX).toBeGreaterThan(.5); expect(TIP_MAX).toBeLessThanOrEqual(.8)
+    const THREE = await import('three/webgpu')
+    const g = dumper(), ud = g.userData
+    const barrel = g.children.find(c => c.isGroup && c.position.x === FRAME_PIVOT[0]), rod = barrel.children[1]
+    for (const f of [0, .5, 1]) {
+      ud.tipTo(f); g.updateMatrixWorld(true)
+      // the rod's end (the bed's pivot as drawn, in the rod's frame) where the bed's pivot has gone
+      const end = new THREE.Vector3(BED_PIVOT[0] - FRAME_PIVOT[0], BED_PIVOT[1] - FRAME_PIVOT[1], 0).applyMatrix4(rod.matrixWorld)
+      const onBed = new THREE.Vector3(BED_PIVOT[0] - HINGE[0], BED_PIVOT[1] - HINGE[1], 0).applyMatrix4(ud.bed.matrixWorld)
+      expect(end.distanceTo(onBed)).toBeLessThan(1e-6)
+      expect(ud.bed.rotation.z).toBeCloseTo(f * TIP_MAX, 6)
+    }
+    const paint = g.children.find(c => c.geometry === T.paint)
+    expect(paint.material.color.getHex()).toBe(IFK_BLUE); expect(paint.visible).toBe(true)
+    ud.setSponsor(true); expect(ud.jokerit).toBe(true); expect(paint.visible).toBe(false); expect(g.children[0].geometry).toBe(J.rest)
+    ud.setSponsor(false); expect(paint.visible).toBe(true); expect(g.children[0].geometry).toBe(T.rest)
+    // the hazards and the beacon blink; the side markers lit, blinking with the turn signals
+    const { BLINK_ON, MARK_ON } = await import('../src/assets/vehicles/lights.js')
+    const lit = () => g.children.filter(c => c.material === BLINK_ON).length
+    ud.hazard(false, .1); ud.markers(0, .1); expect(lit()).toBe(0); expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
+    ud.hazard(true, .1); expect(lit()).toBe(2); ud.hazard(false, 0, true); expect(lit()).toBe(1)
   })
   test('orange groups: one with a lamp at an end is indicators (side repeaters too), one without is side markers', () => {
     const P = placeShapes(parseObj(tinkerObj([

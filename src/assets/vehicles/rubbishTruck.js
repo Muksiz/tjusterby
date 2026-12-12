@@ -3,9 +3,14 @@ import * as THREE from 'three/webgpu'
 import { part, merge, box, MAT, mesh } from '../../world/kit.js'
 import { GLASS, CHROME, wheels, lamps, vehicle } from './parts.js'
 import { addBeams, sideMarkers } from './lights.js'
-import { addDetail } from './detail.js'
-import { cabDetailGeo } from './dumpTruck.js'
+import { hubs, mirrors, grille, roofLamps, steps, addDetail, detailGeo } from './detail.js'
 
+// the close-up detail (detail.js): the cab's mirrors, grille, roof lamps and steps, and the wheels' hubs (the old dump
+// truck's cab and wheels, which the rubbish truck kept)
+const cabDetailGeo = detailGeo([
+  ...mirrors(4.55, 2.9, 1.3), ...grille(4.73, 1.45, 1.9, 4), ...roofLamps(4.6, 3.5, .9, 4), ...steps(4.4, .45, 1.25),
+  ...hubs([3.4, -2.6, -4], 1.1, .6, .55),
+])
 // ---------- Lovisa's rubbish trucks (sopbil): a white cab, a green compactor body and its rear hatch, which swings up
 // at Valkom while it tips (userData.hose, the open hatch, shown while unloading; userData.shut, the closed one, hidden) ----------
 const SOP_GREEN = 0x3d8b45

@@ -13,14 +13,16 @@
 // indicators or flashers, magenta #FF00FF (or the --tint colour) the paint, tinted per car, cyan #00FFFF (or --tint2)
 // the second paint; #FEFEFE (exactly) reverse lights, which never light: body; #FBFBFB (exactly) a sign board, such
 // as a bus's route number display (sign); pure green #00FF00 the hinge of a truck and its trailer (two files, --trailer:
-// a cylinder in each, where they couple; not drawn); anything else is the body in its own colour. Within 12 of each of red, green and blue still counts (the nearest of them, so #FAFAFA is not a headlight;
+// a cylinder in each, where they couple; not drawn); pure blue #0000FF the pivots of a dump truck's tipping cylinder
+// (--bed, --cylinder: one on the frame, one on the bed, two on the cylinder; not drawn); anything else is the body in its
+// own colour. Within 12 of each of red, green and blue still counts (the nearest of them, so #FAFAFA is not a headlight;
 // the running lights only within 4). The model is taken as z up (Tinkercad's), turned to run along x with its white headlights at the front,
 // scaled to --length (in the game's units) and stood on the ground (y = 0), centred on x and z.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const ROLE_COLORS = { hinge: 0x00ff00, head: 0xffffff, drl: 0xfafafa, fog: 0xffdd00, tail: 0xff0000, blink: 0xff8000, paint: 0xff00ff, paint2: 0x00ffff }
+export const ROLE_COLORS = { hinge: 0x00ff00, pivot: 0x0000ff, head: 0xffffff, drl: 0xfafafa, fog: 0xffdd00, tail: 0xff0000, blink: 0xff8000, paint: 0xff00ff, paint2: 0x00ffff }
 const TOL = 12
 // reverse lights: white glass that is never lit, so body (exactly this, being one off the headlights' white)
 export const REVERSE = 0xfefefe
@@ -92,10 +94,10 @@ export function pieces(s) {
 
 // The shapes turned, sized and placed for the game, each with its role and its centre: [{ name, color, role, at: [x, y,
 // z], v (around at), f }]. opts: length, tint, tint2, up ('z', Tinkercad's, or 'y')
-export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z' } = {}) {
+export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z', unlit = null } = {}) {
   // z up to y up: (x, y, z) -> (x, z, -y)
   // (the lights a part a lamp, so each can be placed on its own)
-  let S = shapes.map(s => ({ ...s, src: s.name, role: roleOf(s.color, tint, tint2), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
+  let S = shapes.map(s => ({ ...s, src: s.name, role: unlitRole(roleOf(s.color, tint, tint2), s.group, unlit), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
     .flatMap(s => ['head', 'drl', 'fog', 'tail', 'blink'].includes(s.role) ? pieces(s) : [s])
   const all = () => box3(S.flatMap(s => s.v))
   const turn = f => { S = S.map(s => ({ ...s, v: s.v.map(f) })) }
@@ -123,7 +125,7 @@ export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z
   }).map(s => s.src))
   S = S.map(s => s.role === 'blink' ? { ...s, ind: indSrc.has(s.src) } : s)
   // (named by what they are, front to back within each, short so the asset editor's list shows them: head1, tail2, body3)
-  const PRE = { hinge: 'hinge', paint: 'paint', paint2: 'roof', body: 'body', head: 'head', drl: 'drl', fog: 'fog', sign: 'sign', tail: 'tail', blink: 'blink' }, n = {}
+  const PRE = { hinge: 'hinge', pivot: 'pivot', paint: 'paint', paint2: 'roof', body: 'body', head: 'head', drl: 'drl', fog: 'fog', sign: 'sign', tail: 'tail', blink: 'blink' }, n = {}
   return S.map(s => { const m = mid(box3(s.v)); return { from: s.name, group: s.group, color: s.color, role: s.role, ...(s.role === 'blink' ? { ind: s.ind } : {}), at: m.map(r3), v: s.v.map(p => p.map((v, q) => r3(v - m[q]))), f: s.f } })
     .sort((a, b) => b.at[0] - a.at[0] || a.at[2] - b.at[2])
     .map(p => { const k = `${p.group}:${p.role}`; return { ...p, name: `${PRE[p.role]}${n[k] = (n[k] ?? 0) + 1}` } })
@@ -169,6 +171,40 @@ ${parts.map(one).join('\n')}
 `
 }
 
+// a light in a group that has none (a dump truck's bed and cylinder: opts.unlit) is body: its white stickers are not
+// running lights
+const LIGHTS = new Set(['head', 'drl', 'fog', 'sign', 'tail', 'blink'])
+const unlitRole = (role, group, unlit) => unlit?.includes(group) && LIGHTS.has(role) ? 'body' : role
+
+// A dump truck, its tipping bed and the hydraulic cylinder that lifts it, drawn as three files: the bed with a green
+// (#00FF00) cylinder at its hinge, as the truck has (where they meet), and blue (#0000FF) markers at the tipping
+// cylinder's pivots: one on the truck's frame, one under the bed, and one at each end of the cylinder. They are placed
+// as one vehicle (one scale and one direction, --length the truck with its bed): the bed moved so its hinge meets the
+// truck's, the cylinder so its ends meet the frame's and the bed's markers (whichever way round fits). The bed and the
+// cylinder have no lights. { truck, bed, barrel, rod } parts (without the markers; barrel: the cylinder's part nearer the
+// frame's pivot, rod: the rest), hinge: the green cylinders' centre, frame and bedPivot: the blue markers' centres
+// (bedPivot with the bed down)
+export function placeRig(truck, bed, cylinder, opts) {
+  const ctr = (S, role) => S.filter(s => roleOf(s.color) === role).map(s => mid(box3(s.v)))
+  const [ht] = ctr(truck, 'hinge'), [hb] = ctr(bed, 'hinge'), [ft] = ctr(truck, 'pivot'), [pb] = ctr(bed, 'pivot'), pc = ctr(cylinder, 'pivot')
+  if (!ht || !hb) throw new Error('the truck and the bed each need their green (#00FF00) hinge cylinder')
+  if (!ft || !pb || pc.length !== 2) throw new Error('blue (#0000FF) pivot markers needed: one on the truck, one on the bed, two on the cylinder')
+  const add = (a, b) => a.map((v, k) => v + b[k]), sub = (a, b) => a.map((v, k) => v - b[k]), dist = (a, b) => Math.hypot(...sub(a, b))
+  const db = sub(ht, hb), bedPivot = add(pb, db)
+  // the cylinder: its end that, put on the frame's marker, brings the other nearer the bed's
+  const [c0, c1] = dist(add(pc[1], sub(ft, pc[0])), bedPivot) <= dist(add(pc[0], sub(ft, pc[1])), bedPivot) ? pc : [pc[1], pc[0]]
+  const dc = sub(ft, c0), miss = dist(add(c1, dc), bedPivot)
+  if (miss > 1) console.warn(`the cylinder's far end misses the bed's pivot by ${miss.toFixed(2)} (Tinkercad units)`)
+  const moved = (S, d, group) => S.map(s => ({ ...s, group, v: s.v.map(p => add(p, d)) }))
+  // the cylinder's parts: the barrel (on the frame's pivot) and the rod (on the bed's)
+  const cyl = moved(cylinder, dc, 'cylinder').map(s => roleOf(s.color) === 'pivot' ? s
+    : { ...s, group: dist(mid(box3(s.v)), ft) <= dist(mid(box3(s.v)), bedPivot) ? 'barrel' : 'rod' })
+  const P = placeShapes([...moved(truck, [0, 0, 0], 'truck'), ...moved(bed, db, 'bed'), ...cyl], { ...opts, unlit: ['bed', 'barrel', 'rod', 'cylinder'] })
+  const at = (role, group) => { const v = P.filter(p => p.role === role && (!group || p.group === group)).flatMap(p => p.v.map(q => add(q, p.at))); return mid(box3(v)).map(r3) }
+  const rest = P.filter(p => p.role !== 'hinge' && p.role !== 'pivot'), of = g => rest.filter(p => p.group === g)
+  return { truck: of('truck'), bed: of('bed'), barrel: of('barrel'), rod: of('rod'), hinge: at('hinge', 'truck'), frame: at('pivot', 'truck'), bedPivot: at('pivot', 'bed') }
+}
+
 // A truck and its trailer, drawn as two files that couple where their green cylinders (#00FF00) meet: placed as one
 // vehicle (one scale, one direction; length the two coupled), the trailer moved so its cylinder is on the truck's.
 // { truck, trailer } parts (without the cylinders), hinge: the cylinders' centre, axle: x of the middle of the trailer's
@@ -198,7 +234,7 @@ if (import.meta.main) {
   const a = process.argv.slice(2), opt = k => { const i = a.indexOf(`--${k}`); return i >= 0 ? a[i + 1] : null }
   const files = a.filter((t, i) => !t.startsWith('--') && !a[i - 1]?.startsWith('--'))
   const name = opt('name'), length = +opt('length') || null
-  if (!files[0] || !name) { console.error('usage: bun scripts/model-import.js <tinker.obj> [obj.mtl] --name <name> --length <game units> [--tint RRGGBB] [--tint2 RRGGBB] [--trailer <trailer.obj> [trailer.mtl]]'); process.exit(1) }
+  if (!files[0] || !name) { console.error('usage: bun scripts/model-import.js <tinker.obj> [obj.mtl] --name <name> --length <game units> [--tint RRGGBB] [--tint2 RRGGBB] [--trailer <trailer.obj> [trailer.mtl]] [--bed <bed.obj> [bed.mtl] --cylinder <cyl.obj> [cyl.mtl]]'); process.exit(1) }
   const hexOpt = k => opt(k) ? parseInt(opt(k).replace(/^#|^0x/, ''), 16) : null
   const read = (o, m) => parseObj(readFileSync(o, 'utf8'), m ? readFileSync(m, 'utf8') : '')
   const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'assets', 'vehicles')
@@ -216,6 +252,18 @@ if (import.meta.main) {
     const R = placePair(read(...truckFiles), read(...tf), opts)
     out(R.truck, name, `\n// where the trailer is hinged (the green cylinders' centre), and where its wheels run (x; the middle of them)\nexport const HINGE = [${R.hinge.map(num).join(', ')}]\nexport const TRAILER_AXLE = ${num(R.axle)}\n// the truck's own axles (x): front, rear\nexport const AXLES = [${(R.axles ?? [0, 0]).map(num).join(', ')}]\n`)
     out(R.trailer, `${name}-trailer`, `\n// (drawn in the truck's frame: ${name}.js's HINGE is where it turns)\n`)
+  } else if (a.includes('--bed')) {
+    // --bed <obj> [mtl] --cylinder <obj> [mtl]: a dump truck, its bed and its tipping cylinder: <name>.js, <name>-bed.js,
+    // <name>-barrel.js and <name>-rod.js
+    const after = k => { const i = a.indexOf(k); return a.slice(i + 1).filter((t, j, A) => /\.(obj|mtl)$/i.test(t) && A.slice(0, j).every(u => /\.(obj|mtl)$/i.test(u))).slice(0, 2) }
+    const bf = after('--bed'), cf = after('--cylinder')
+    const truckFiles = files.filter(f => !bf.includes(f) && !cf.includes(f))
+    const R = placeRig(read(...truckFiles), read(...bf), read(...cf), opts)
+    const P = v => `[${v.map(num).join(', ')}]`
+    out(R.truck, name, `\n// where the bed is hinged (the green cylinders' centre), and the tipping cylinder's pivots (the blue markers): on the frame,\n// and under the bed with the bed down\nexport const HINGE = ${P(R.hinge)}\nexport const FRAME_PIVOT = ${P(R.frame)}\nexport const BED_PIVOT = ${P(R.bedPivot)}\n`)
+    out(R.bed, `${name}-bed`, `\n// (drawn in the truck's frame, down: ${name}.js's HINGE is where it tips)\n`)
+    out(R.barrel, `${name}-barrel`, `\n// the tipping cylinder's barrel (in the truck's frame, the bed down: it turns about ${name}.js's FRAME_PIVOT)\n`)
+    out(R.rod, `${name}-rod`, `\n// the tipping cylinder's rod (in the truck's frame, the bed down: it slides out to stay on ${name}.js's BED_PIVOT)\n`)
   } else out(placeShapes(read(...files), opts), name)
 }
 function report(parts, name) {
