@@ -99,3 +99,6 @@ export const blink = indicators || markers ? merge([indicators, markers]) : null
 export const HINGE = [-3.789, 1.136, 0]
 export const FRAME_PIVOT = [1.73, .693, 0]
 export const BED_PIVOT = [-.617, 1.09, -.003]
+// its axles (x): the front one, and the rearmost on the ground (a lifted axle not counted), the axis its rear wheels turn
+// about
+export const AXLES = [3.409, -2.034]

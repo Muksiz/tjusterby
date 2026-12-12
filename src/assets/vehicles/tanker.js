@@ -28,7 +28,9 @@ const sortAmber = (blink, rest) => {
   return splitTris(blink, (x, y, z) => ((x > max.x - end || x < min.x + end) && y < low ? 'ind' : 'mark') + (z < 0 ? 'L' : 'R'))
 }
 const CAB = sortAmber(cab.blink, cab.rest), TR = sortAmber(tr.blink, tr.rest)
-const trailerGeo = { rest: inTrailer(tr.rest), rear: inTrailer(tr.rear) }
+// (drl: the trailer's white front marker lamps, lit day and night as running lights are; its red ones at the back are its
+// tail lights, lit day and night too)
+const trailerGeo = { rest: inTrailer(tr.rest), rear: inTrailer(tr.rear), drl: inTrailer(tr.drl) }
 for (const k in TR) TR[k] = inTrailer(TR[k])
 // the headlights proper, which cast the beams: the outermost of the low white lamps (below .3 of the cab's height, at
 // its front corners by the indicators); the rest are spotlights, lit but without beams of their own
@@ -67,6 +69,7 @@ export const lastbil = (i = 0) => {
   const trailerMesh = mesh(trailerGeo.rest, MAT.vcShiny, { shadow: false })
   const hose = mesh(hoseGeo, MAT.vc)
   trailer.add(trailerMesh, makeShadowProxy(trailerShadowGeo), new THREE.Mesh(trailerGeo.rear, MAT.red), hose)
+  if (trailerGeo.drl) trailer.add(new THREE.Mesh(trailerGeo.drl, MAT.drl))
   if (!globalThis.__ASSET_TRACE) {
     cabMesh.raycast = boxRay(cab.rest)
     cabFront.raycast = boxRay(cab.front)

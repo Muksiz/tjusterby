@@ -26,7 +26,8 @@ import { planeGeo } from '../assets/vehicles/plane.js'
 import { kmh, VEHICLE_MAX, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
 import { fieldRows } from './game.js'
 
-// articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles, o
+// articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles (or a
+// rigid one with o.userData.axles, the bus, by them: dragAxles), o
 // just posed on a path at s (on: { P, s, dir, m }, m: the lane it is in, as poseOnPath's offset is multiplied: -1 out in
 // the other lane, overtaking). Its front axle (CAB_AXLES[0] ahead of its origin) runs in the lane; its rear axle is
 // dragged after it, the wheelbase behind (a tractrix: it heads for the front axle wherever that has gone), and the
@@ -40,7 +41,17 @@ import { fieldRows } from './game.js'
 const FOLD = .8, _ta = [0, 0, 0]
 export function articulate(o, on = null) {
   const tr = o.userData.trailer
-  if (!tr) return
+  if (!tr) {
+    // (a rigid one with its axles, the bus: the front axle in the lane, its axle's way ahead of s; past the path's ends
+    // ahead of the pose)
+    const ax = o.userData.axles
+    if (!ax) return
+    if (!on) { o.userData.rig = null; return }
+    const FA = ax[0] * (o.base ?? 1), sf = on.s + on.dir * FA
+    if (sf >= 0 && sf <= on.P.len) { on.P.side(sf, on.P.laneAt(sf) * on.dir * (on.m ?? 1), _ta); dragAxles(o, [_ta[0], _ta[2]]) }
+    else dragAxles(o, [o.position.x + Math.cos(o.rotation.y) * FA, o.position.z - Math.sin(o.rotation.y) * FA])
+    return
+  }
   if (!on) { o.userData.rig = null; tr.rotation.y = 0; return }
   const k = o.base ?? 1, KP = KINGPIN * k, L = -TRAILER_AXLE * k, FA = CAB_AXLES[0] * k, RA = CAB_AXLES[1] * k, WB = FA - RA
   let yaw = o.rotation.y, fx = Math.cos(yaw), fz = -Math.sin(yaw)
@@ -70,6 +81,25 @@ export function articulate(o, on = null) {
   const ty = yaw + rel
   T[0] = hx - Math.cos(ty) * L; T[1] = hz + Math.sin(ty) * L
   tr.rotation.y = rel
+}
+// dragAxles(o, F): steer a rigid truck (o.userData.axles: x of its front axle and of the axis its rear wheels turn about,
+// in its own frame) by them: its front axle at F (world x, z), its rear axis dragged after it, the wheelbase behind (a
+// tractrix, as articulate's tractor), and the truck along them; so on a bend its back cuts inside. Where it was put down
+// somewhere new (the front axle jumped, or the rig cleared: o.userData.rig = null after a turn off the path) the rear
+// axis starts in line behind it, along its pose's heading
+export function dragAxles(o, F) {
+  const ax = o.userData.axles
+  if (!ax) return
+  const k = o.base ?? 1, FA = ax[0] * k, RA = ax[1] * k, WB = FA - RA
+  let rig = o.userData.rig
+  if (!rig || Math.hypot(F[0] - rig.F[0], F[1] - rig.F[1]) > 8 * k) {
+    const fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
+    rig = o.userData.rig = { F, R: [F[0] - fx * WB, F[1] - fz * WB] }
+  }
+  const R = rig.R, dx = F[0] - R[0], dz = F[1] - R[1], d = Math.hypot(dx, dz) || 1
+  R[0] = F[0] - dx / d * WB; R[1] = F[1] - dz / d * WB; rig.F = F
+  const yaw = Math.atan2(-dz, dx)
+  o.rotation.y = yaw; o.position.x = R[0] - Math.cos(yaw) * RA; o.position.z = R[1] + Math.sin(yaw) * RA
 }
 // the high beams flashed: on and off twice a second while v.flash counts down
 export const flashOf = v => v.flash > 0 && (v.flash % .5) < .25 ? 1 : 0
@@ -1434,6 +1464,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           }
           // the pose: along a turn, else easing towards its place on the path
           const tn = v.turn
+          // (off the path, along a turn or in the dock: its axles start afresh behind it when it is back on the path)
+          if (tn || v.dockStage === 2) ud.rig = null
           if (tn?.tp) {
             const q = tn.tp.at(tn.t)
             o.position.set(q.x, Math.max(lerp(tn.A.y, tn.B.y, q.f), L.height(q.x, q.z) + .1), q.z)
@@ -1455,6 +1487,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             else {
               o.position.lerp(T.position, k)
               o.rotation.set(0, o.rotation.y + wrap(T.rotation.y - o.rotation.y) * k, lerp(o.rotation.z, T.rotation.z, k))
+            }
+            // steered by its axles: the front one where the pose puts it in its lane, its axle's way ahead of it (past the
+            // path's ends, ahead of the pose); the rear axis dragged after it
+            if (ud.axles) {
+              const sf = v.s + v.dir * ud.axles[0] * baseOf(o), fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
+              let F
+              if (sf >= 0 && sf <= v.P.len) { const Q = target(v.P, sf, v.dir, passLane(v, 0), PULL * smooth(0, 1, v.pull)); F = [Q.position.x, Q.position.z] }
+              else F = [o.position.x + fx * ud.axles[0] * baseOf(o), o.position.z + fz * ud.axles[0] * baseOf(o)]
+              dragAxles(o, F)
             }
           }
           headlights(o, nightK, flashOf(v), 0, !tn && v.dockStage !== 2 ? groundOf(v.P, v.s, v.dir) : null)
