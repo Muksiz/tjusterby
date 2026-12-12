@@ -37,6 +37,8 @@ the yank. **Importing again overwrites both files, and with them any edits made 
   wheels included: `#F0F0EE` for white paint, `#C8312A` for red. Tinkercad's preset red (`#E91D2D`) is not a tail
   light: use `#FF0000`.
 - Every other colour is the body (`rest`), kept as it is.
+- Each model gets its `AXLES` (x): its front axle, and its rearmost on the ground (a lifted axle, clear of the ground,
+  is not counted). The game steers it by them.
 - Lights are only at the ends: a white or red piece further than a tenth of the length from the front (white) or back
   (red), such as a hubcap, is counted as body. Running lights (`#FAFAFA`) may be anywhere in the front quarter: a
   trailer's front marker lamps sit on its tank, behind the neck over the cab. On a trailer they and its tail lights are

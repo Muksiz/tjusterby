@@ -6,6 +6,8 @@ import * as THREE from 'three'
 import { articulate, dragAxles, poseOnPath } from '../src/world/vehicles.js'
 import { lastbil, CAB_AXLES, KINGPIN } from '../src/assets/vehicles/tanker.js'
 import { dumper, AXLES } from '../src/assets/vehicles/dumpTruck.js'
+import { buss } from '../src/assets/vehicles/bus.js'
+import { AXLES as BUS_AXLES } from '../src/assets/vehicles/bus10.js'
 
 // a lane round a circle of radius RC (anticlockwise seen from above: a left bend), then straight on along its tangent
 const RC = 22, ARC = RC * Math.PI * 1.5
@@ -68,5 +70,13 @@ describe('a semi-trailer steered by its axles', () => {
     expect(o.position.x + fx * AXLES[0] * k).toBeCloseTo(F[0], 4); expect(o.position.z + fz * AXLES[0] * k).toBeCloseTo(F[1], 4)
     // (54.3 mm in Tinkercad, at its scale: the rearmost axle on the ground, the lifted one behind it not counted)
     expect(AXLES[0] - AXLES[1]).toBeCloseTo(5.44, 1)
+  })
+  test('the bus (articulate with its axles): the rear axle inside the bend, 59.6 mm behind the front in Tinkercad', () => {
+    const o = buss(); o.base = .7; o.scale.setScalar(.7)
+    for (let s = 0; s <= ARC * .8; s += .3) { poseOnPath(o, path, s, 0, 4.6, 1); articulate(o, { P: path, s, dir: 1, m: 1 }) }
+    const { F, R } = o.userData.rig
+    expect(radius(F)).toBeCloseTo(RC, 1); expect(radius(R)).toBeLessThan(RC - .3)
+    expect(BUS_AXLES[0] - BUS_AXLES[1]).toBeCloseTo(5.96, 1)
+    articulate(o, null); expect(o.userData.rig).toBe(null)
   })
 })

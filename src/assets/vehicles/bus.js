@@ -4,7 +4,7 @@ import { MAT } from '../../world/kit.js'
 import { vehicle } from './parts.js'
 import { addBeams, BLINK_OFF, BLINK_ON, blinkSprite, markerSides, noPick } from './lights.js'
 import { splitTris } from './shape.js'
-import { rest, front, rear, drl, indicators, markers, sign } from './bus10.js'
+import { rest, front, rear, drl, indicators, markers, sign, AXLES } from './bus10.js'
 
 // its orange lamps as the model groups them (bus10.js): the indicators (the turn signals at its corners, and the side
 // repeaters behind the front wheels, blinking with them) and the side markers along its sides; each split into left
@@ -78,5 +78,7 @@ export const buss = () => {
     const on = side !== 0 && (t * 1.6) % 1 < .5
     sides.forEach(({ m, glow }, k) => { const lit = on && side === (k ? 1 : -1); m.material = lit ? BLINK_ON : BLINK_OFF; glow.forEach(q => { q.visible = lit }) })
   }
+  // (steered by its axles, vehicles.js articulate: the front one and the rear, 59.6 mm apart in Tinkercad)
+  g.userData.axles = AXLES
   return g
 }

@@ -62,9 +62,13 @@ const loadGeo = merge([
 
 // ---------- lamps ----------
 // the orange lamps, sorted by where they are: the turn signals at the corners (the front's outer tenth, the back's) flash as
-// hazards; the two on the cab roof are the beacons (left, right); the rest, low along the sides, are side markers
+// hazards; the two on the cab roof are the beacons (left, right); the rest, along the sides and up on the cab's front, are
+// marker lamps
 const LEN = (ifk.rest.computeBoundingBox(), ifk.rest.boundingBox), END = (LEN.max.x - LEN.min.x) * .1
-const amber = blink => splitTris(blink, (x, y, z) => y > 3 ? (z < 0 ? 'beaconL' : 'beaconR') : x > LEN.max.x - END || x < LEN.min.x + END ? 'haz' : z < 0 ? 'markL' : 'markR')
+// (at the ends, only the low ones are turn signals (below .3 of its height): the small oblong lamps higher up on the cab's
+// front are marker lamps, always lit with the side markers)
+const LOW = LEN.min.y + (LEN.max.y - LEN.min.y) * .3
+const amber = blink => splitTris(blink, (x, y, z) => y > 3 ? (z < 0 ? 'beaconL' : 'beaconR') : (x > LEN.max.x - END || x < LEN.min.x + END) && y < LOW ? 'haz' : z < 0 ? 'markL' : 'markR')
 const AMBER = { ifk: amber(ifk.blink), jok: amber(jok.blink) }
 // where the hazards glow: each corner's lamps' middle; and the beacons, over each
 const glowAt = geo => { const p = geo.attributes.position, by = {}

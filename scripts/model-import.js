@@ -289,7 +289,11 @@ if (import.meta.main) {
     out(R.barrel, `${name}-barrel`, `\n// the tipping cylinder's barrel (in the truck's frame, the bed down: it turns about ${name}.js's FRAME_PIVOT)\n`)
     out(R.rod, `${name}-rod`, `\n// the tipping cylinder's rod (in the truck's frame, the bed down: it slides out to stay on ${name}.js's BED_PIVOT)\n`)
     for (const [n, parts] of Object.entries(R.attach)) out(parts, `${name}-${n}`, `\n// winter gear hung on the truck (in its frame): where it mounts (the spring green cylinders' centre)\nexport const MOUNT = ${P(R.mounts[n])}\n`)
-  } else out(placeShapes(read(...files), opts), name)
+  } else {
+    // (a vehicle on its own: its axles, the front one and the rearmost on the ground, for steering by them)
+    const parts = placeShapes(read(...files), opts), ax = groundAxles(parts)
+    out(parts, name, ax ? `\n// its axles (x): the front one, and the rearmost on the ground (a lifted axle not counted)\nexport const AXLES = [${ax.map(num).join(', ')}]\n` : '')
+  }
 }
 function report(parts, name) {
   const count = r => parts.filter(p => p.role === r).length

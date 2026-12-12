@@ -26,7 +26,8 @@ import { planeGeo } from '../assets/vehicles/plane.js'
 import { kmh, VEHICLE_MAX, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
 import { fieldRows } from './game.js'
 
-// articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles, o
+// articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles (or a
+// rigid one with o.userData.axles, the bus, by them: dragAxles), o
 // just posed on a path at s (on: { P, s, dir, m }, m: the lane it is in, as poseOnPath's offset is multiplied: -1 out in
 // the other lane, overtaking). Its front axle (CAB_AXLES[0] ahead of its origin) runs in the lane; its rear axle is
 // dragged after it, the wheelbase behind (a tractrix: it heads for the front axle wherever that has gone), and the
@@ -40,7 +41,17 @@ import { fieldRows } from './game.js'
 const FOLD = .8, _ta = [0, 0, 0]
 export function articulate(o, on = null) {
   const tr = o.userData.trailer
-  if (!tr) return
+  if (!tr) {
+    // (a rigid one with its axles, the bus: the front axle in the lane, its axle's way ahead of s; past the path's ends
+    // ahead of the pose)
+    const ax = o.userData.axles
+    if (!ax) return
+    if (!on) { o.userData.rig = null; return }
+    const FA = ax[0] * (o.base ?? 1), sf = on.s + on.dir * FA
+    if (sf >= 0 && sf <= on.P.len) { on.P.side(sf, on.P.laneAt(sf) * on.dir * (on.m ?? 1), _ta); dragAxles(o, [_ta[0], _ta[2]]) }
+    else dragAxles(o, [o.position.x + Math.cos(o.rotation.y) * FA, o.position.z - Math.sin(o.rotation.y) * FA])
+    return
+  }
   if (!on) { o.userData.rig = null; tr.rotation.y = 0; return }
   const k = o.base ?? 1, KP = KINGPIN * k, L = -TRAILER_AXLE * k, FA = CAB_AXLES[0] * k, RA = CAB_AXLES[1] * k, WB = FA - RA
   let yaw = o.rotation.y, fx = Math.cos(yaw), fz = -Math.sin(yaw)

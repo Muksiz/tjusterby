@@ -309,6 +309,9 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     const { BLINK_ON, MARK_ON } = await import('../src/assets/vehicles/lights.js')
     const lit = () => g.children.filter(c => c.material === BLINK_ON).length
     ud.hazard(false, .1); ud.markers(0, .1); expect(lit()).toBe(0); expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
+    // the oblong lamps up on the cab's front are marker lamps (lit, with the side markers), not hazards
+    const markGeo = g.children.filter(c => c.material === MARK_ON).map(c => (c.geometry.computeBoundingBox(), c.geometry.boundingBox))
+    expect(markGeo.every(b => b.max.x > 4.3 && b.max.y > 1.4)).toBe(true)
     ud.hazard(true, .1); expect(lit()).toBe(3)
     // ploughing: the beacons alone, left then right, and the plough's and the spreader's lamps with the one on the other side,
     // glowing as the roof's do
