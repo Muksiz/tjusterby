@@ -483,7 +483,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // Snäckviken's snow globe, in its bay
   const globe = buildSnowGlobe(scene, globeAt, { quality: curQuality, reduce })
   const boats = buildBoats(L, scene, { z0: oldAt(0, 200)[1], n: 16 })
-  const gulls = buildGulls(scene, oldAt)
+  const gulls = buildGulls(scene, oldAt, L.height)
   // GEM-1's paperclips (world/gem.js), spreading as far over this map as over the board
   const gem = buildGem(L, scene, emit, { low: curQuality === 'low', k: oldK })
   let frozen = false, endAnim = null
@@ -973,7 +973,8 @@ export async function createWorld(container, hooks, opts = {}) {
     const refOff = gem.stage != null && gem.stage >= 3
     refinery.update(clock, night, refOff, reduce)
     tanker?.update(clock, refOff, reduce, winterK)
-    if (!reduce && !frozen) { boats(clock, gem.stage != null ? inGem : null); gulls(clock) }
+    if (!reduce && !frozen) boats(clock, gem.stage != null ? inGem : null)
+    if (!frozen) gulls(clock, night, reduce)
     fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
     if (endAnim) { endAnim.t += elapsed; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     vehicles.update(clock, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)

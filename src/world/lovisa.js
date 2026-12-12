@@ -275,7 +275,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
 
   // ---------- the sea, the forest, the winter, what is heard ----------
   const boats = buildBoats(L, scene, { z0: fromOld(S, 0, 420)[1], n: 14 })
-  const gulls = buildGulls(scene, (x, z) => fromOld(S, x, z))
+  const gulls = buildGulls(scene, (x, z) => fromOld(S, x, z), (x, z) => L.height(x, z))
   const forest = createForest(scene, { yAt: (x, z) => L.height(x, z), rect: S, low, worker, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }) })
   const wint = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce })
   wint.set(winter, true)
@@ -328,7 +328,8 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
       vehicles.update(t, dt, still, null, night)
       updateGoods(still ? 200 : t, night)
       for (const c of cranes) c.userData.jib.rotation.y = Math.sin(t * .12 + c.position.z) * .9
-      if (!still) { boats(t); gulls(t) }
+      if (!still) boats(t)
+      gulls(t, night, still)
       // the crowd on the square sways and jumps, more when it riots
       if (people.count && !still) {
         const jump = torches.on ? .9 : .3
