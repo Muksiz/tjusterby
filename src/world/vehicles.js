@@ -16,11 +16,11 @@ import { vehicle } from '../assets/vehicles/parts.js'
 import { KINGPIN, TRAILER_AXLE, CAB_AXLES } from '../assets/vehicles/tanker.js'
 import { LOWBOY_DECK, LOWBOY_NOSE } from '../assets/vehicles/lowboy.js'
 import { turnsCached, blinkSide } from './blinker.js'
-import { amberGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
+import { amberGlow, flareTex, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
 import { locoGeo, midGeo } from '../assets/vehicles/train.js'
 import { freightLocoGeo, tankGeo } from '../assets/vehicles/freight.js'
 import { carGeo, carLamps } from '../assets/vehicles/car.js'
-import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
+import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 import { kmh, VEHICLE_MAX, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
@@ -2348,11 +2348,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
 
   // ----- Kreppelby's night cruise (go): a long chain of old cars nose to tail round routes.cruise for `dur` seconds,
-  // amber flashers going, taking over Jackarbyvägen; some sit low and hop on their springs. Drawn as instanced meshes;
+  // amber flashers going front and back and headlights flashing with them, taking over Jackarbyvägen; some sit low and hop on their springs. Drawn as instanced meshes;
   // each car is an invisible box (kind 'cruise') that picking and following use, posed on the path, and the instances
   // copy its matrix. The flashers are glow sprites too, so they read from far away. Built on the first cruise.
   const CRUISE_GAP = 10, CRUISE_V = 7
-  const cr = { P: infra.routes.cruise, list: [], t0: 0, dur: 0, meshes: [], glow: null, amber: null, red: null }
+  const cr = { P: infra.routes.cruise, list: [], t0: 0, dur: 0, meshes: [], glow: null, amber: null, head: null }
   const cruiseBuild = () => {
     const N = Math.floor(cr.P.lap / CRUISE_GAP)
     const proxyGeo = new THREE.BoxGeometry(5.6, 1.8, 2.2).translate(0, .9, 0), proxyMat = new THREE.MeshBasicMaterial({ visible: false })
@@ -2362,8 +2362,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       root.add(o); all.push(o); cr.list.push(o)
     }
     cr.amber = [0, 1].map(() => standardMat({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 0, roughness: .4 }))
-    // the outer tail lights flash red (an old American car's rear indicators), so each beat has its own red
-    cr.red = [0, 1].map(() => { const m = MAT.red.clone(); m.emissive.set(0xff0800); return m })
+    // the headlights flash with them: each beat its own lamp (lit for the night between flashes, as MAT.lamp)
+    cr.head = [0, 1].map(() => MAT.lamp.clone())
     const inst = (geo, mat, n, shadow) => {
       const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.castShadow = shadow; m.visible = false
       root.add(m); cr.meshes.push(m); return m
@@ -2375,19 +2375,21 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const [b, r] = CRUISER_PAINT[(i * 7) % CRUISER_PAINT.length]
       body.setColorAt(i, c.set(b)); roof?.setColorAt(i, c.set(r))
     }
-    // the flashers, amber, every other car on the other beat; the tail lights, all of them, just lit (only the ambers flash)
-    const half = k => k ? Math.floor(N / 2) : Math.ceil(N / 2)
-    cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N), inst(cruiserTail.steady, MAT.red, N),
-      inst(cruiserAmber, cr.amber[0], half(0)), inst(cruiserAmber, cr.amber[1], half(1)),
-      inst(cruiserTail.flash, MAT.red, N)]
-    const crBeamMat = beamMat(TONE.old.beam); cr.beam = inst(beamInstanced(beamPair(CRUISER_BEAM.front, CRUISER_BEAM.z), crBeamMat, N), crBeamMat, N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
-    // the glow: a sprite at each side's amber flashers (AMBER_AT), additive, in two sets that blink in turn
-    cr.glow = [[AMBER_AT, amberGlow()]].flatMap(([at, tex]) => [0, 1].map(k => {
+    // every other car on the other beat (k: i % 2): its ambers front and back and its headlights; the inner tail lights
+    // just lit
+    const half = k => k ? Math.floor(N / 2) : Math.ceil(N / 2), beats = f => [0, 1].map(k => f(k, half(k)))
+    cr.parts = { all: [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserTail.steady, MAT.red, N)],
+      beat: [beats((k, n) => inst(cruiserAmber, cr.amber[k], n)), beats((k, n) => inst(cruiserTail.flash, cr.amber[k], n)), beats((k, n) => inst(cruiserLamps.front, cr.head[k], n))] }
+    const crBeamMat = beamMat(TONE.old.beam); cr.beam = inst(beamInstanced(beamPair(CRUISER_BEAM.front, CRUISER_BEAM.z), crBeamMat, N), crBeamMat, N); cr.beam.raycast = noPick; cr.parts.all.push(cr.beam)
+    // the glow: a sprite at each side's flashers, front (AMBER_AT) and back (TAIL_AT), and at the headlights (HEAD_AT,
+    // white), additive, in two sets that blink in turn
+    cr.glow = [[AMBER_AT, amberGlow(), 5.5], [TAIL_AT, amberGlow(), 5.5], [HEAD_AT, flareTex(), 4.5]].flatMap(([at, tex, size]) => [0, 1].map(k => {
       const n = half(k) * at.length
       const posAttr = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)
       const mat = new THREE.PointsNodeMaterial({
-        map: tex, size: 5.5, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0,
+        map: tex, size, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0,
       })
+      if (at === HEAD_AT) mat.color.set(TONE.old.beam)
       mat.positionNode = instancedBufferAttribute(posAttr)
       mat.userData.noSnow = mat.userData.noGem = true
       const pts = new THREE.Sprite(mat)
@@ -2410,7 +2412,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (!cr.dur) return
       const tt = performance.now() / 1000 - cr.t0
       if (tt >= cr.dur) { cr.dur = 0; for (const o of [...cr.list, ...cr.meshes]) { o.visible = false; o.userData.gapHid = false } return }
-      const N = cr.list.length, [body, roof, rest, lf, lr, a0, a1, rf, beam] = cr.parts
+      const N = cr.list.length, { all: whole, beat: perBeat } = cr.parts
       const gaps = L.net.gaps?.length > 0
       cr.list.forEach((o, i) => {
         // the second lap of the doubled ring: room for the wheelbase on both sides (see routes.cruise)
@@ -2420,21 +2422,22 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         const onGap = gaps && L.net.gapAt(o.position.x, o.position.z)
         o.scale.setScalar(onGap ? 0 : CAR_SIZE)
         o.updateMatrix()
-        for (const m of [body, roof, rest, lf, lr, rf, beam]) m?.setMatrixAt(i, o.matrix)
+        for (const m of whole) m?.setMatrixAt(i, o.matrix)
         const k = i % 2, j = i >> 1
-        ;(k ? a1 : a0).setMatrixAt(j, o.matrix)
+        for (const pair of perBeat) pair[k].setMatrixAt(j, o.matrix)
         for (const g of cr.glow) if (g.k === k) g.at.forEach(([x, y, z], q) => {
           if (onGap) g.pos.setXYZ(j * g.at.length + q, 0, -999, 0)
           else { _v.set(x, y, z).applyMatrix4(o.matrix); g.pos.setXYZ(j * g.at.length + q, _v.x, _v.y, _v.z) }
         })
       })
-      for (const m of cr.parts) if (m) m.instanceMatrix.needsUpdate = true
-      beamNight(beam, nightK)
+      for (const m of [...whole, ...perBeat.flat()]) if (m) m.instanceMatrix.needsUpdate = true
+      beamNight(cr.beam, nightK)
       for (const g of cr.glow) g.pos.needsUpdate = true
-      // hazard flashers, about 1.5 a second, the two sets in turn
+      // hazard flashers, about 1.5 a second, the two sets in turn; the headlights flash with them, brighter than lit
+      // (MAT.lamp's night glow between flashes)
       const on = still ? 1 : (Math.sin(tt * 9.4) > 0 ? 1 : 0), beat = [on, still ? 1 : 1 - on]
-      beat.forEach((v, k) => { cr.amber[k].emissiveIntensity = v * 4 })
-      for (const g of cr.glow) g.pts.material.opacity = beat[g.k] * .95
+      beat.forEach((v, k) => { cr.amber[k].emissiveIntensity = v * 4; cr.head[k].emissiveIntensity = v ? 5 : MAT.lamp.emissiveIntensity })
+      for (const g of cr.glow) g.pts.material.opacity = beat[g.k] * (g.at === HEAD_AT ? .8 : .95)
     },
   }
 
