@@ -11,6 +11,7 @@ import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, instancedBufferAttribute } from 'three/tsl'
 import { WorldStandardMaterial, standardMat, inViewZ } from '../src/world/material.js'
 import { snowify, buildWinter, snowUniforms } from '../src/world/winter.js'
+import { buildSnowGlobe } from '../src/world/snowglobe.js'
 import { gemify } from '../src/world/gem.js'
 import { clipUnderLots } from '../src/world/kit.js'
 import { waterShader, waterNormals, waterTime, waterSky } from '../src/world/watershader.js'
@@ -133,9 +134,8 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       expect(stdOut.fs).not.toContain('not supported')
 
       if (isWebGPU) {
-        // Verify WGSL uses negated dpdy and atan2, and evaluates snow after vertexColor and before gem fwidth
+        // Verify WGSL uses negated dpdy, and evaluates snow after vertexColor and before gem fwidth
         expect(stdOut.fs).toContain('- dpdy(')
-        expect(stdOut.fs).toContain('atan2(')
         expect(stdOut.fs.indexOf('DiffuseColor =')).toBeLessThan(stdOut.fs.indexOf('dpdx('))
         expect(stdOut.fs.indexOf('dpdx(')).toBeLessThan(stdOut.fs.indexOf('fwidth('))
       }
@@ -176,13 +176,16 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       buildParticles(scP, 32)
       expect(compileShaders(scP.children[0], isWebGPU).fs.length).toBeGreaterThan(100)
 
-      // 7. Winter snowfall & Snäckviken flakes
+      // 7. Winter snowfall, and Snäckviken's snow globe: every material on it
       const scW = new THREE.Scene()
-      buildWinter(scW, { water: new THREE.Mesh(geo, standardMat()), boats: [], quality: 'high', reduce: false, spot: true })
+      buildWinter(scW, { water: new THREE.Mesh(geo, standardMat()), boats: [], quality: 'high', reduce: false })
       const flakes = scW.children.find(c => c.isSprite)
-      const snackFlakes = scW.children.find(c => c.isGroup).children.find(c => c.isSprite)
       expect(compileShaders(flakes, isWebGPU).fs.length).toBeGreaterThan(100)
-      expect(compileShaders(snackFlakes, isWebGPU).fs.length).toBeGreaterThan(100)
+      const globe = buildSnowGlobe(new THREE.Scene(), [0, 0])
+      const globeMats = new Map()
+      globe.group.traverse(o => { if (o.material) { snowify(o.material); gemify(o.material); globeMats.set(o.material, o) } })
+      expect(globeMats.size).toBeGreaterThan(8)
+      for (const o of globeMats.values()) expect(compileShaders(o, isWebGPU).fs.length).toBeGreaterThan(100)
 
       // 8. Sky stars
       const scS = new THREE.Scene()
@@ -264,10 +267,9 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
           expect(renderGroupUbo.groupNode).toBe(renderGroup)
           expect(renderGroupUbo.groupNode.shared).toBe(true)
 
-          // uSnow, uSpot, and (on swaying nearMat) wind + uSway live in the shared render UBO, never per-object
+          // uSnow, and (on swaying nearMat) wind + uSway live in the shared render UBO, never per-object
           const renderNodes = new Set(renderGroupUbo.uniforms.map(u => u.nodeUniform.node))
           expect(renderNodes.has(snowUniforms.uSnow)).toBe(true)
-          expect(renderNodes.has(snowUniforms.uSpot)).toBe(true)
           if (sway) {
             expect(renderNodes.has(wind)).toBe(true)
             expect(renderNodes.has(mat.userData.uSway)).toBe(true)
@@ -276,7 +278,6 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
           const objectUbo = objectBg?.bindings.find(b => b.isNodeUniformsGroup)
           const objectNodes = new Set((objectUbo?.uniforms ?? []).map(u => u.nodeUniform.node))
           expect(objectNodes.has(snowUniforms.uSnow)).toBe(false)
-          expect(objectNodes.has(snowUniforms.uSpot)).toBe(false)
           expect(objectNodes.has(wind)).toBe(false)
           expect(objectNodes.has(mat.userData.uSway)).toBe(false)
 

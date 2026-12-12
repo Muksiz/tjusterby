@@ -110,7 +110,7 @@ export function buildBoats(L, scene, { z0 = 200, n = 11 } = {}) {
     let ok = true
     for (let a = 0; a < 6.28; a += .3) {
       const x = cx + Math.cos(a) * rx * Math.cos(rot) - Math.sin(a) * rz * Math.sin(rot), z = cz + Math.cos(a) * rx * Math.sin(rot) + Math.sin(a) * rz * Math.cos(rot)
-      if (L.sdf(x, z) > -8 || x < BOARD.x0 + 8 || x > BOARD.x1 - 8 || z > BOARD.z1 - 8) { ok = false; break }
+      if (L.sdf(x, z) > -8 || L.nearSite?.(x, z, 8) || x < BOARD.x0 + 8 || x > BOARD.x1 - 8 || z > BOARD.z1 - 8) { ok = false; break }
     }
     if (!ok) continue
     const sail = boats.length % 3 !== 2

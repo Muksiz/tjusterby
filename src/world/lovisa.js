@@ -277,7 +277,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   const boats = buildBoats(L, scene, { z0: fromOld(S, 0, 420)[1], n: 14 })
   const gulls = buildGulls(scene, (x, z) => fromOld(S, x, z))
   const forest = createForest(scene, { yAt: (x, z) => L.height(x, z), rect: S, low, worker, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }) })
-  const wint = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce, spot: false })
+  const wint = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce })
   wint.set(winter, true)
   snowifyScene(scene)
   const listen = (() => {

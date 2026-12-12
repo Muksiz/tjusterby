@@ -240,20 +240,19 @@ describe('road baking, InstancedMesh merging and quality toggle', () => {
 })
 
 describe('winter shader summer guard and live quality', () => {
-  test('snowify attaches TSL snow hook with uSnow/uSpot uniforms', () => {
+  test('snowify attaches TSL snow hook with the uSnow uniform', () => {
     const mat = standardMat({ color: 0x88aa66 })
     snowify(mat)
     expect(mat.fx.snow?.key).toBe('snow2')
     expect(typeof mat.fx.snow?.apply).toBe('function')
     expect(mat.customProgramCacheKey()).toContain('snow2')
     expect(snowUniforms.uSnow.isUniformNode).toBe(true)
-    expect(snowUniforms.uSpot.isUniformNode).toBe(true)
   })
 
   test('buildWinter allocates 5000 flakes and setQuality updates sprite instance count live', () => {
     const scene = new THREE.Scene()
     const water = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), standardMat({ color: 0x226688, transparent: true, opacity: .8 }))
-    const w = buildWinter(scene, { water, boats: [], quality: 'high', reduce: false, spot: false })
+    const w = buildWinter(scene, { water, boats: [], quality: 'high', reduce: false })
     const flakes = scene.children.find(c => c.isSprite)
     expect(flakes).toBeDefined()
     expect(flakes.material.isPointsNodeMaterial).toBe(true)
@@ -268,7 +267,7 @@ describe('winter shader summer guard and live quality', () => {
 
     // starting on low quality initializes count to 1000 while keeping 5000 capacity
     const scene2 = new THREE.Scene()
-    const w2 = buildWinter(scene2, { water, boats: [], quality: 'low', reduce: false, spot: false })
+    const w2 = buildWinter(scene2, { water, boats: [], quality: 'low', reduce: false })
     const flakes2 = scene2.children.find(c => c.isSprite)
     expect(flakes2.userData.seedAttr.count).toBe(5000)
     expect(flakes2.count).toBe(1000)
