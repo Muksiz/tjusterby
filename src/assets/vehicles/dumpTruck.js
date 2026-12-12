@@ -2,7 +2,7 @@
 // tipping bed, the club's badge on its sides) and the hydraulic cylinder that tips the bed (dumper-ifk-barrel.js,
 // dumper-ifk-rod.js; the two trucks share it: their pivots are in the same places), imported together with
 // scripts/model-import.js --bed --cylinder. IFK's cab is painted (the model's magenta, in IFK's blue), Jokerit's is always
-// its dark red. Hazard lights, the roof beacons, side markers, and winter gear (the plough and the salt spreader,
+// its dark red (IFK's in a colour a truck: DUMPER_PAINT). Hazard lights, the roof beacons, side markers, and winter gear (the plough and the salt spreader,
 // imported with it: --attach).
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
@@ -102,9 +102,12 @@ const BEAM = (() => { const p = ifk.front.attributes.position, v = new THREE.Vec
   for (let i = 0; i < p.count; i++) if (p.getY(i) < 1.5 && p.getZ(i) > 0) low.push(v.fromBufferAttribute(p, i).clone())
   const b = new THREE.Box3().setFromPoints(low.filter(q => q.z > Math.max(...low.map(r => r.z)) - .4))
   return { x: b.max.x - .05, z: (b.min.z + b.max.z) / 2, y: (b.min.y + b.max.y) / 2 } })()
-// IFK's cab paint (the model's magenta), one material
+// IFK's trucks' cab paint (the model's magenta), one colour a truck (i): IFK's blue, then white, gold, green, grey and
+// orange, never Jokerit's red; one material a colour, shared
 const IFK_BLUE = 0x2a66b8
-const paintMat = (() => { const m = MAT.vcShiny.clone(); m.color.set(IFK_BLUE); return m })()
+const DUMPER_PAINT = [IFK_BLUE, 0xf4f4f2, 0xe4b45c, 0x3a8a4a, 0x6a6e72, 0xd9661f]
+const PAINT_MAT = new Map()
+const paintMat = c => { if (!PAINT_MAT.has(c)) { const m = MAT.vcShiny.clone(); m.color.set(c); PAINT_MAT.set(c, m) } return PAINT_MAT.get(c) }
 const SHADOW = { cab: { ifk: shadowBox(ifk.rest), jok: shadowBox(jok.rest) }, bed: { ifk: shadowBox(BED.ifk), jok: shadowBox(BED.jok) } }
 
 // winter gear (Kullo åkeri's, fetched from the depot): a plough blade on the front, angled to throw the snow to the right,
@@ -120,13 +123,13 @@ const LOADS = {
   sand: standardMat({ color: 0x8d8a84, roughness: 1 }),
 }
 for (const m of Object.values(LOADS)) m.userData.noSnow = m.userData.noGem = true
-export const dumper = () => {
+export const dumper = (i = 0) => {
   const K = { ifk, jok }
   const g = vehicle(ifk.rest, { front: ifk.front, rear: ifk.rear })
   const body = g.children[0], front = g.children[1], rear = g.children[2]
   body.castShadow = false
   const cabShadow = makeShadowProxy(SHADOW.cab.ifk); g.add(cabShadow)
-  const paint = mesh(ifk.paint, paintMat, { shadow: false }); g.add(paint)
+  const paint = mesh(ifk.paint, paintMat(DUMPER_PAINT[((i | 0) % DUMPER_PAINT.length + DUMPER_PAINT.length) % DUMPER_PAINT.length]), { shadow: false }); g.add(paint)
   if (!globalThis.__ASSET_TRACE) { body.raycast = boxRay(ifk.rest); paint.raycast = boxRay(ifk.paint) }
   addBeams(g, BEAM.x, BEAM.z, BEAM.y)
   // the amber lamps: the turn signals (left, right, and their glow), the beacons, the marker lamps (always lit)
@@ -202,4 +205,4 @@ export const dumper = () => {
   return g
 }
 
-export { HINGE, FRAME_PIVOT, BED_PIVOT, AXLES, TIP_MAX, IFK_BLUE }
+export { HINGE, FRAME_PIVOT, BED_PIVOT, AXLES, TIP_MAX, IFK_BLUE, DUMPER_PAINT }

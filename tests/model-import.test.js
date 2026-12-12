@@ -305,6 +305,11 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     }
     const paint = g.children.find(c => c.geometry === T.paint)
     expect(paint.material.color.getHex()).toBe(IFK_BLUE); expect(paint.visible).toBe(true)
+    // IFK's trucks one colour each, in turn; never Jokerit's red
+    const { DUMPER_PAINT } = await import('../src/assets/vehicles/dumpTruck.js')
+    const paintOf = t => t.children.find(c => c.geometry === T.paint).material.color.getHex()
+    expect(paintOf(dumper(1))).toBe(DUMPER_PAINT[1]); expect(paintOf(dumper(DUMPER_PAINT.length))).toBe(IFK_BLUE)
+    expect(DUMPER_PAINT.every(c => (c >> 16) - (c & 0xff) < 0x80 || (c >> 8 & 0xff) > 0x50)).toBe(true)
     ud.setSponsor(true); expect(ud.jokerit).toBe(true); expect(paint.visible).toBe(false); expect(g.children[0].geometry).toBe(J.rest)
     ud.setSponsor(false); expect(paint.visible).toBe(true); expect(g.children[0].geometry).toBe(T.rest)
     // the hazards and the beacon blink; the side markers lit, blinking with the turn signals
