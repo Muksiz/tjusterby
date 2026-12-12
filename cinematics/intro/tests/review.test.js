@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test'
 import { T, FLASH_AT, FPS } from '../lib/timeline.js'
-import { assess, reviewPlan, shots } from '../lib/review.js'
+import { audioInput, assess, reviewPlan, shots } from '../lib/review.js'
 
 test('storyboard covers both sides of the cuts and the brief flash', () => {
   const times = reviewPlan('storyboard', undefined, {}).frames.map(f => f.t)
@@ -57,4 +57,10 @@ test('review flags extremes and repeated colour frames, ignoring alpha and inten
   expect(assess(white, black, 4)).toEqual({ brightness: 255, delta: 255, flags: ['bright'] })
   expect(assess(red, [255, 0, 0, 255], 4).flags).toEqual(['static'])
   expect(assess(red, black, 4).flags).toEqual([])
+})
+
+test('clip audio seeks to the first actual video frame and trims the audio input only', () => {
+  const { from, to, fps } = reviewPlan('preview-film', 'interior', { fps: 4 })
+  expect(audioInput('sound.wav', from, to - from, fps))
+    .toEqual(['-ss', '9.5', '-t', '12.5', '-i', 'sound.wav'])
 })

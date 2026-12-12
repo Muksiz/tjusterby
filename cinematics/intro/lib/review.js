@@ -69,3 +69,8 @@ export function assess(pixels, previous, t) {
   if (delta !== null && delta < .5 && fade(t) > .5) flags.push('static')
   return { brightness, delta, flags }
 }
+
+// Limit the audio input alone. FFmpeg's -shortest can discard the last video frames on stream copy.
+export function audioInput(path, from, frames, fps) {
+  return ['-ss', String(from / fps), '-t', String(frames / fps), '-i', path]
+}

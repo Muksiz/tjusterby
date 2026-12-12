@@ -6,6 +6,7 @@
 //
 // The song is read from where it lies and served to the page only: it is never copied into the repository.
 // --still t1,t2,... writes a PNG of each moment (seconds) into out/ instead of a video, for checking shots.
+import { audioInput } from './lib/review.js'
 import { createServer } from 'vite'
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
@@ -122,7 +123,7 @@ if (!still) {
 }
 if (!still && !process.exitCode) {
   const audio = join(work, 'audio.wav')
-  if (existsSync(audio)) await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(work, 'video.mp4'), '-ss', String(Number(opt('from', 0)) / FPS), '-i', audio, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-shortest', '-movflags', '+faststart', OUT])
+  if (existsSync(audio)) await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(work, 'video.mp4'), ...audioInput(audio, Number(opt('from', 0)), frames, FPS), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', OUT])
   else await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(work, 'video.mp4'), '-c', 'copy', OUT])
   console.log(`\n${frames} frames in ${((Date.now() - t0) / 1000).toFixed(0)} s -> ${OUT}`)
 } else if (!process.exitCode) console.log(review ? 'sheets ->' : 'stills ->', OUT)
