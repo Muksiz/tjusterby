@@ -41,13 +41,14 @@ export function packHeights(f, w, d) {
 //   oblique stair-steps and jagged teeth blend toward phiH.
 // - Preserves narrow channels/rivers and narrow spits, and supports inland lakes/rivers via `water` ({ data, x0, z0, w, h }).
 const WATER_NONE = -32768
-export function smoothShoreHeights(data, grid, water = null, { passes = 4 } = {}) {
+export function smoothShoreHeights(data, grid, water = null, { passes = 6 } = {}) {
   const { w, d, x0, z0, step } = grid
   if (w < 3 || d < 3 || passes < 1) return data
   const TILE = 128
   const HALO = passes + 6
-  const R = passes + 5
-  const T = .92
+  const R = passes + 4
+  const RB = 7
+  const T = .95
   const MAX_S = TILE + HALO * 2
   const MAX_N = MAX_S * MAX_S
 
@@ -56,13 +57,21 @@ export function smoothShoreHeights(data, grid, water = null, { passes = 4 } = {}
   const nearA = new Uint8Array(MAX_N)
   const nearB = new Uint8Array(MAX_N)
   const nearIdx = new Int32Array(MAX_N)
+  const bankIdx = new Int32Array(MAX_N)
   const phi0 = new Float32Array(MAX_N)
   const phiL = new Float32Array(MAX_N)
   const phiA = new Float32Array(MAX_N)
   const phiB = new Float32Array(MAX_N)
   const roughA = new Float32Array(MAX_N)
   const roughB = new Float32Array(MAX_N)
+  const dryA = new Float32Array(MAX_N)
+  const dryB = new Float32Array(MAX_N)
+  const dryW = new Float32Array(MAX_N)
+  const wetA = new Float32Array(MAX_N)
+  const wetB = new Float32Array(MAX_N)
+  const wetW = new Float32Array(MAX_N)
   const tmp = new Float32Array(MAX_N)
+  const tmpW = new Float32Array(MAX_N)
   // Original-value halo snapshots so writing tiles in-place never leaks smoothed values into neighbouring tiles' halos
   let prevTopRows = new Int16Array(w * HALO)
   let nextTopRows = new Int16Array(w * HALO)
@@ -93,6 +102,19 @@ export function smoothShoreHeights(data, grid, water = null, { passes = 4 } = {}
     for (let m = 0; m < count; m++) {
       const k = nearIdx[m]
       dst[k] = (tmp[k - sw] + 2 * tmp[k] + tmp[k + sw]) * .25
+    }
+  }
+
+  const blurWeighted = (val, wt, valOut, wtOut, sw, idx, count) => {
+    for (let m = 0; m < count; m++) {
+      const k = idx[m]
+      tmp[k] = (val[k - 1] + 2 * val[k] + val[k + 1]) * .25
+      tmpW[k] = (wt[k - 1] + 2 * wt[k] + wt[k + 1]) * .25
+    }
+    for (let m = 0; m < count; m++) {
+      const k = idx[m]
+      valOut[k] = (tmp[k - sw] + 2 * tmp[k] + tmp[k + sw]) * .25
+      wtOut[k] = (tmpW[k - sw] + 2 * tmpW[k] + tmpW[k + sw]) * .25
     }
   }
 
@@ -151,6 +173,7 @@ export function smoothShoreHeights(data, grid, water = null, { passes = 4 } = {}
           for (let i = 0; i < sw; i++) {
             const v = origAt(i0 + i, gj)
             sub[sr + i] = v
+            lvGrid[sr + i] = 0
             phi0[sr + i] = v >= 0 ? 1 : -1
           }
         }
@@ -198,19 +221,22 @@ export function smoothShoreHeights(data, grid, water = null, { passes = 4 } = {}
         continue
       }
 
-      // Separable box dilation of radius R around crossings so blurs stay restricted to the shore band
+      // Separable box dilation of radius R (and inner bank band RB) around crossings
+      // Store remaining distance (R + 1 down to 1) in nearB/nearA so we extract both bands in one pass
       nearB.fill(0, 0, len)
       for (let j = 1; j < sd - 1; j++) {
         const sr = j * sw
         let run = 0
         for (let i = 1; i < sw - 1; i++) {
           if (nearA[sr + i]) run = R + 1
-          if (run > 0) { nearB[sr + i] = 1; run-- }
+          if (run > nearB[sr + i]) nearB[sr + i] = run
+          if (run > 0) run--
         }
         run = 0
         for (let i = sw - 2; i >= 1; i--) {
           if (nearA[sr + i]) run = R + 1
-          if (run > 0) { nearB[sr + i] = 1; run-- }
+          if (run > nearB[sr + i]) nearB[sr + i] = run
+          if (run > 0) run--
         }
       }
       nearA.fill(0, 0, len)
@@ -218,23 +244,29 @@ export function smoothShoreHeights(data, grid, water = null, { passes = 4 } = {}
         let run = 0
         for (let j = 1; j < sd - 1; j++) {
           const k = j * sw + i
-          if (nearB[k]) run = R + 1
-          if (run > 0) { nearA[k] = 1; run-- }
+          if (nearB[k] > run) run = nearB[k]
+          if (run > nearA[k]) nearA[k] = run
+          if (run > 0) run--
         }
         run = 0
         for (let j = sd - 2; j >= 1; j--) {
           const k = j * sw + i
-          if (nearB[k]) run = R + 1
-          if (run > 0) { nearA[k] = 1; run-- }
+          if (nearB[k] > run) run = nearB[k]
+          if (run > nearA[k]) nearA[k] = run
+          if (run > 0) run--
         }
       }
 
-      let nCount = 0
+      const bThresh = R + 1 - RB
+      let nCount = 0, bCount = 0
       for (let j = 1; j < sd - 1; j++) {
         const sr = j * sw
         for (let i = 1; i < sw - 1; i++) {
-          const k = sr + i
-          if (nearA[k]) nearIdx[nCount++] = k
+          const k = sr + i, v = nearA[k]
+          if (v) {
+            nearIdx[nCount++] = k
+            if (v >= bThresh) bankIdx[bCount++] = k
+          }
         }
       }
 
@@ -252,13 +284,33 @@ export function smoothShoreHeights(data, grid, water = null, { passes = 4 } = {}
       }
       const phiH = cur
 
+      // Normalized weighted smooth of dry and wet bank magnitudes so steep curved banks lose 1-cell jagged height teeth
+      // without shifting the y = 0 shoreline crossing.
+      for (let k = 0; k < len; k++) {
+        const rel = sub[k] - lvGrid[k]
+        if (phi0[k] > 0) { dryA[k] = rel > 0 ? rel : 0; dryW[k] = 1; wetA[k] = 0; wetW[k] = 0 }
+        else { dryA[k] = 0; dryW[k] = 0; wetA[k] = rel < 0 ? -rel : 0; wetW[k] = 1 }
+      }
+      for (let p = 0; p < 3; p++) {
+        if (p === 0) { tmp.set(dryA.subarray(0, len)); tmpW.set(dryW.subarray(0, len)) }
+        else { for (let m = 0; m < bCount; m++) { const k = bankIdx[m]; tmp[k] = dryA[k]; tmpW[k] = dryW[k] } }
+        blurWeighted(dryA, dryW, dryB, roughB, sw, bankIdx, bCount)
+        for (let m = 0; m < bCount; m++) { const k = bankIdx[m]; dryA[k] = dryB[k]; dryW[k] = roughB[k] }
+      }
+      for (let p = 0; p < 3; p++) {
+        if (p === 0) { tmp.set(wetA.subarray(0, len)); tmpW.set(wetW.subarray(0, len)) }
+        else { for (let m = 0; m < bCount; m++) { const k = bankIdx[m]; tmp[k] = wetA[k]; tmpW[k] = wetW[k] } }
+        blurWeighted(wetA, wetW, wetB, roughB, sw, bankIdx, bCount)
+        for (let m = 0; m < bCount; m++) { const k = bankIdx[m]; wetA[k] = wetB[k]; wetW[k] = roughB[k] }
+      }
+
       // Roughness metric along the shoreline: 0 on already-smooth straight edges (0°/45°/90°/135°), high on
       // stair-stepped oblique edges and jagged sawtooth kinks.
       roughA.fill(0, 0, len)
       for (let m = 0; m < nCount; m++) {
         const k = nearIdx[m]
         const pl = phiL[k]
-        if (pl >= .75 || pl <= -.75) continue
+        if (pl >= .82 || pl <= -.82) continue
         const gx1 = (phiL[k + 1] - phiL[k - 1]) * .5, gz1 = (phiL[k + sw] - phiL[k - sw]) * .5
         const gx2 = (phiH[k + 1] - phiH[k - 1]) * .5, gz2 = (phiH[k + sw] - phiH[k - sw]) * .5
         const l1sq = gx1 * gx1 + gz1 * gz1, l2sq = gx2 * gx2 + gz2 * gz2
@@ -267,8 +319,8 @@ export function smoothShoreHeights(data, grid, water = null, { passes = 4 } = {}
           const c = (gx1 * gx2 + gz1 * gz2) / (l1 * l2)
           const ang = c < 1 ? (c > -1 ? 1 - c : 2) : 0
           const shift = Math.abs(pl / l1 - phiH[k] / l2)
-          const sr = shift > .15 ? (shift - .15) * 2.5 : 0
-          const r = ang * 120 > sr ? ang * 120 : sr
+          const sr = shift > .10 ? (shift - .10) * 3.0 : 0
+          const r = ang * 150 > sr ? ang * 150 : sr
           roughA[k] = r < 1 ? r : 1
         }
       }
@@ -289,7 +341,11 @@ export function smoothShoreHeights(data, grid, water = null, { passes = 4 } = {}
           const thinX = phi0[k - 1] !== s0 && phi0[k + 1] !== s0 && (phi0[k - sw] === s0 || phi0[k + sw] === s0)
           const thinZ = phi0[k - sw] !== s0 && phi0[k + sw] !== s0 && (phi0[k - 1] === s0 || phi0[k + 1] === s0)
           const thin = thinX || thinZ
-          const rt = thin ? 0 : roughA[k] * 1.8
+          const smDry = dryW[k] > .01 ? dryA[k] / dryW[k] : 12
+          const smWet = wetW[k] > .01 ? wetA[k] / wetW[k] : 45
+          // Steep riverbanks also widen their transition smoothly so they never form pleated vertical ledges
+          const steepW = smDry > 55 ? Math.min(1, (smDry - 55) / 60) * .75 : 0
+          const rt = thin ? 0 : Math.max(roughA[k] * 2.1, steepW)
           const t = rt < 1 ? rt : 1
           let p = phiL[k] + (phiH[k] - phiL[k]) * t
           if (thin && p * s0 < .15) p = s0 * .15
@@ -305,45 +361,36 @@ export function smoothShoreHeights(data, grid, water = null, { passes = 4 } = {}
                 if (phi0[kk] < 0) { lvSum += lvGrid[kk]; lvCnt++ }
               }
             }
+            if (!lvCnt) {
+              const r0 = Math.max(0, j - 3), r1 = Math.min(sd - 1, j + 3)
+              const c0 = Math.max(0, i - 3), c1 = Math.min(sw - 1, i + 3)
+              for (let jj = r0; jj <= r1; jj++) {
+                const rr = jj * sw
+                for (let ii = c0; ii <= c1; ii++) {
+                  const kk = rr + ii
+                  if (phi0[kk] < 0) { lvSum += lvGrid[kk]; lvCnt++ }
+                }
+              }
+            }
             lv = lvCnt ? Math.round(lvSum / lvCnt) : lvGrid[k]
             // Never dip below an inland water level outside water.bin's coverage where no water mesh exists
             if (lv > 0 && lvGrid[k] === 0 && p < 0) continue
           }
 
           const curRel = sub[k] - lv
-          let target = 12
-          if (p >= 0) {
-            if (s0 > 0 && curRel >= 0) target = curRel
-            else {
-              let s = 0, c = 0
-              for (let dj = -1; dj <= 1; dj++) {
-                const rr = (j + dj) * sw
-                for (let di = -1; di <= 1; di++) {
-                  const kk = rr + i + di
-                  if (phi0[kk] > 0) { const r = sub[kk] - lv; if (r >= 0) { s += r; c++ } }
-                }
-              }
-              target = c ? s / c : 12
-            }
-          } else {
-            if (s0 < 0 && curRel < 0) target = -curRel
-            else {
-              let s = 0, c = 0
-              for (let dj = -1; dj <= 1; dj++) {
-                const rr = (j + dj) * sw
-                for (let di = -1; di <= 1; di++) {
-                  const kk = rr + i + di
-                  if (phi0[kk] < 0) { const r = lv - sub[kk]; if (r > 0) { s += r; c++ } }
-                }
-              }
-              target = c ? s / c : 45
-            }
-          }
           const u = (p < 0 ? -p : p) / T
-          const v = u > .5 ? (u - .5) * 2 : 0
+          const bankMix = (1 - u) * Math.max(steepW > 0 ? .92 : 0, t * .82)
+          const rawDry = s0 > 0 && curRel >= 0 ? curRel : smDry
+          const rawWet = s0 < 0 && curRel < 0 ? -curRel : smWet
+          const dryT = rawDry + (smDry - rawDry) * bankMix
+          const wetT = rawWet + (smWet - rawWet) * bankMix
+          const target = p >= 0 ? dryT : wetT
+
+          // Wide symmetric near-zero ramp (same slope on dry and wet sides) prevents terrain quads from snapping y = 0 to grid lines
+          const sym = Math.min(55, dryT < wetT ? dryT : wetT)
+          const v = u > .6 ? (u - .6) / .4 : 0
           const e = v * v * (3 - 2 * v)
-          const base = target < 24 ? target : 24
-          const mag = u * (base * (1 - e) + target * e)
+          const mag = u * (sym * (1 - e) + target * e)
           const next = clamp(Math.round(lv + (p >= 0 ? mag : -mag)), -32000, 32000)
           if (next !== sub[k]) data[gr + i] = next
         }

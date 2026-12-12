@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu'
 import {
   uniform, renderGroup, Fn, If, float, vec2, vec3, sin, dot, cross, dFdx, dFdy, fract, floor,
-  atan, length, smoothstep, mix, max, clamp, uv, positionWorld, positionView,
+  atan, length, smoothstep, mix, max, clamp, uv, positionWorld, positionView, normalWorldGeometry,
   instancedBufferAttribute, varying, diffuseColor,
 } from 'three/tsl'
 import { standardMat } from './material.js'
@@ -35,8 +35,9 @@ export function snowify(m) {
     apply(_builder, st) {
       If(uSnow.greaterThan(0.001).or(uSpot.z.greaterThan(0.0)), () => {
         const posW = positionWorld
-        // flat world normal from screen derivatives; faces the camera, which is always above the board
-        const sN = cross(dFdx(posW), dFdy(posW)).normalize()
+        // smooth interpolated terrain normals avoid flat-triangle snow pleats on curved riverbanks and slopes;
+        // flat screen-space normals preserve crisp facets on low-poly buildings, roofs, rocks and trees
+        const sN = m.fx.terrain ? normalWorldGeometry : cross(dFdx(posW), dFdy(posW)).normalize()
         const sH = fract(sin(dot(floor(posW.xz.mul(0.35)), vec2(12.9898, 78.233))).mul(43758.5453))
         const sSpot = float(0.0).toVar()
         If(uSpot.z.greaterThan(0.0), () => {

@@ -8,7 +8,7 @@ import { sailboat, HULLS } from '../src/assets/nature/sailboat.js'
 import { motorboat } from '../src/assets/nature/motorboat.js'
 import { gull } from '../src/assets/nature/gull.js'
 import { bodyGeo, bodyMats, roofGeo, chimneyGeo, HOUSE_KINDS } from '../src/assets/buildings/house.js'
-import { cathedral } from '../src/assets/buildings/cathedral.js'
+import { cathedral, BELL_TOWER_POS } from '../src/assets/buildings/cathedral.js'
 import { manor } from '../src/assets/buildings/manor.js'
 import { KUNGS_STORES } from '../src/assets/buildings/kungsporten.js'
 import { processUnits, COLUMNS, pipeRack, flareStack, FLARE_H, flame, chimney, CHIMNEY_H, pier, tankGeo, lidGeo } from '../src/assets/buildings/refinery.js'
@@ -91,8 +91,8 @@ describe('town assets', () => {
   test('the cathedral has its bell tower apart, and the manor stands at the origin', () => {
     const g = cathedral()
     expect(g.children.length).toBe(2)
-    expect(g.children[1].position.toArray()).toEqual([-24, 0, 14])
-    expect(boxOf(g).max.y).toBeGreaterThan(18)
+    expect(g.children[1].position.toArray()).toEqual(BELL_TOWER_POS)
+    expect(boxOf(g).max.y).toBeGreaterThan(32)
     const m = boxOf(manor())
     expect(Math.abs(m.min.x + m.max.x)).toBeLessThan(1)
     expect(KUNGS_STORES.map(s => s[6])).toEqual(['KORVKUNGEN', 'BYGG-BOSSE', 'MOTONET'])
