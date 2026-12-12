@@ -36,7 +36,7 @@ describe('fishing spot', () => {
   })
 
   test('winter: every hole and its fisher are on the ice, the holes apart, each fisher sitting by their hole facing it', () => {
-    expect(P.holes.length).toBe(FISH.holes)
+    expect(P.holes).toHaveLength(3)
     for (const h of P.holes) {
       expect(L.sdf(h.x, h.z)).toBeLessThan(FISH.holeSdf)
       expect(L.sdf(h.fisher.x, h.fisher.z)).toBeLessThan(FISH.holeSdf)
