@@ -6,11 +6,11 @@ import * as THREE from 'three/webgpu'
 import {
   uniform, renderGroup, Fn, If, float, vec2, vec3, sin, dot, cross, dFdx, dFdy, fract, floor,
   length, smoothstep, mix, max, clamp, uv, positionWorld, positionView, normalWorldGeometry,
-  instancedBufferAttribute, varying, diffuseColor, materialColor, texture,
+  instancedBufferAttribute, varying, diffuseColor, materialColor, texture, attribute, mod, step,
 } from 'three/tsl'
-import { lerp, BOARD } from './geo.js'
+import { lerp } from './geo.js'
 import { snowFall } from './speeds.js'
-import { roadSnowField, N as SNOW_N } from './roadsnow.js'
+import { roadSnowField, W as SNOW_W, ROWS as SNOW_ROWS } from './roadsnow.js'
 
 const uSnow = uniform(0).setGroup(renderGroup)
 export const snowUniforms = { uSnow }
@@ -48,25 +48,30 @@ export function snowify(m) {
   }
   m.needsUpdate = true
 }
-// Snow on the paved roads (roadsnow.js): the field's bases in a half-float texture over the board, its level in a
-// uniform; the depth is how far the level stands over a texel's base. The main board's winter (buildWinter's roads)
+// Snow on the paved roads (roadsnow.js), lane by lane: the cells' depths in a byte texture (texel(i, lane): W wide,
+// each lane on a row of its own) taken at one level (uRoadAt), and the level now (uRoadLevel): the shader adds the rise
+// since. Each road mesh's vertices carry their cell (the attribute snowCell, roadmesh.js snowTag): the cell along and
+// where across the road (0..1; 2 on a junction, one cell for all of it). The main board's winter (buildWinter's roads)
 // keeps them; uRoadOn is 0 while another board's on show (Lovisa's roads share the materials and take none)
-const roadTex = new THREE.DataTexture(new Uint16Array(SNOW_N * SNOW_N), SNOW_N, SNOW_N, THREE.RedFormat, THREE.HalfFloatType)
-roadTex.magFilter = roadTex.minFilter = THREE.LinearFilter
+const roadTex = new THREE.DataTexture(new Uint8Array(SNOW_W * SNOW_ROWS), SNOW_W, SNOW_ROWS, THREE.RedFormat, THREE.UnsignedByteType)
+roadTex.magFilter = roadTex.minFilter = THREE.NearestFilter
 roadTex.needsUpdate = true
-const uRoadLevel = uniform(0).setGroup(renderGroup), uRoadOn = uniform(0).setGroup(renderGroup)
-// the board's rectangle: x0, z0 and the width and depth of a cell
-const uRoadRect = uniform(new THREE.Vector4(0, 0, 1, 1)).setGroup(renderGroup)
+const uRoadLevel = uniform(0).setGroup(renderGroup), uRoadAt = uniform(0).setGroup(renderGroup), uRoadOn = uniform(0).setGroup(renderGroup)
+// a cell's depth in a lane (i: the cell, a whole number; l: 0 or 1)
+const cellDepth = (i, l) => texture(roadTex, vec2(mod(i, SNOW_W).add(.5).div(SNOW_W), floor(i.div(SNOW_W)).mul(2).add(l).add(.5).div(SNOW_ROWS))).r
 export function roadSnowify(m) {
   if (!m?.isWorldStandardMaterial || m.fx.roadSnow) return
   m.fx.roadSnow = {
     key: 'roadsnow',
     apply() {
       If(uRoadOn.mul(uSnow).greaterThan(0.001), () => {
-        const posW = positionWorld
-        // (a texel's middle on its cell's: cell i at x0 + i * cx)
-        const tuv = posW.xz.sub(uRoadRect.xy).div(uRoadRect.zw).add(.5).div(SNOW_N)
-        const d = clamp(uRoadLevel.sub(texture(roadTex, tuv).r), 0, 1)
+        const posW = positionWorld, sc = attribute('snowCell', 'vec2')
+        // (on a junction: its one cell; on a road: between the two cells either side, and the two lanes blended over
+        // a narrow band at the middle)
+        const onRoad = float(1).sub(step(1.5, sc.y)), c = sc.x.sub(.5), i = floor(c), f = fract(c).mul(onRoad)
+        const lane = smoothstep(0.46, 0.54, sc.y).mul(onRoad)
+        const dl = mix(cellDepth(i, 0), cellDepth(i.add(1), 0), f), dr = mix(cellDepth(i, 1), cellDepth(i.add(1), 1), f)
+        const d = clamp(mix(dl, dr, lane).add(uRoadLevel.sub(uRoadAt)), 0, 1)
         // (the thin layer a plough leaves shows the asphalt; packed snow a little uneven in tone, in soft waves)
         const n = sin(posW.x.mul(0.9).add(sin(posW.z.mul(0.37)).mul(2))).mul(sin(posW.z.mul(0.8).add(posW.x.mul(0.21)))).mul(0.5).add(0.5)
         const k = smoothstep(0.16, 0.6, d).mul(uSnow).mul(uRoadOn)
@@ -131,20 +136,19 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
   const centre = new THREE.Vector3(), lastCentre = new THREE.Vector3(), fwd = new THREE.Vector3()
   let on = false, k = 0, t = 0, first = true
   // the snow on the roads (roads: this board's; roadsnow.js), and how long since its texture was last sent
-  let field = null, sent = 0
-  const half = roadTex.image.data
+  // (all: since every row was last taken, at the level now; ALL: how often that is, to take in the rise)
+  let field = null, sent = 0, all = 0
+  const ALL = 8
+  const bytes = roadTex.image.data
   const upload = () => {
     const rows = field.take()
-    if (!rows) return
-    const b = field.base, lv = field.level
-    // (clamped to the level less 1: deeper than that shows no different, and the half floats keep their precision)
-    for (let i = rows[0] * SNOW_N; i < (rows[1] + 1) * SNOW_N; i++) half[i] = THREE.DataUtils.toHalfFloat(Math.max(b[i], lv - 1.5))
+    if ((all += sent) > ALL || (rows && rows[0] === 0 && rows[1] === field.h - 1)) { all = 0; field.encode(bytes) }
+    else if (rows) field.encode(bytes, rows[0], rows[1])
+    else return
     roadTex.needsUpdate = true
+    uRoadAt.value = field.encLevel
   }
-  const fieldFor = () => {
-    if (field && field.board.x0 === BOARD.x0 && field.board.x1 === BOARD.x1 && field.board.z0 === BOARD.z0 && field.board.z1 === BOARD.z1) return
-    field = roadSnowField(BOARD); field.reset()
-  }
+  const fieldFor = () => { if (!field) { field = roadSnowField(); field.reset() } }
 
   return {
     // now: skip the fade (when the map loads)
@@ -170,9 +174,8 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
         fieldFor()
         field.grow(dt, this.fall)
         // (renormalising moves every base: all rows then)
-        if ((sent += dt) > .25) { sent = 0; upload() }
+        if ((sent += dt) > .25) { upload(); sent = 0 }
         uRoadLevel.value = field.level
-        uRoadRect.value.set(field.x0, field.z0, field.cx, field.cz)
       }
       wm.color.copy(summer.color).lerp(ice, k)
       if (wm.userData.uIce) wm.userData.uIce.value = k

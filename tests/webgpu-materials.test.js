@@ -153,9 +153,12 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       const mPaved = standardMat({ color: 0x333333 }); mPaved.userData.noSnow = true
       clipUnderLots(mPaved); roadSnowify(mPaved); gemify(mPaved)
       expect(mPaved.customProgramCacheKey()).toContain('roadsnow')
-      const pavedOut = compileShaders(new THREE.Mesh(geo, mPaved), isWebGPU)
+      // (its lane's cell on each vertex: roadmesh.js snowTag)
+      const pavedGeo = geo.clone(); pavedGeo.setAttribute('snowCell', new THREE.BufferAttribute(new Float32Array(pavedGeo.attributes.position.count * 2), 2))
+      const pavedOut = compileShaders(new THREE.Mesh(pavedGeo, mPaved), isWebGPU)
       expect(pavedOut.fs.length).toBeGreaterThan(roadOut.fs.length)
       expect(pavedOut.fs).toMatch(/texture|textureSample/)
+      expect(pavedOut.vs.length).toBeGreaterThan(roadOut.vs.length)
 
       // 3. Water + gem
       const depthTex = new THREE.DataTexture(new Uint8Array(16), 4, 4, THREE.RedFormat, THREE.UnsignedByteType)

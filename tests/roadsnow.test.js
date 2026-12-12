@@ -1,48 +1,97 @@
-// Snow on the roads in winter (roadsnow.js): it lies on them from the start of winter, builds up while it snows,
-// and a plough takes it down to a thin layer where it passes; the rest of the board keeps its snow.
+// Snow on the roads in winter, lane by lane (roadsnow.js): it lies on them from the start of winter and builds up
+// while it snows; a plough clears the lane it drives in, the lane's width, all along the stretch it drove, down to a
+// thin layer; the other lane keeps its snow until a plough comes back along it. Junctions have one cell each.
+// The texture gets the depths as bytes (encode) at one level; the shader adds the rise since.
 import { test, expect, describe } from 'bun:test'
-import { roadSnowField, START, LEFT, CLEAR_R, DRIFT, SHOWER } from '../src/world/roadsnow.js'
+import { laneCells, roadSnowField, texel, START, LEFT, CL, W, DRIFT, SHOWER } from '../src/world/roadsnow.js'
 
-const BOARD = { x0: -80, x1: 1120, z0: -80, z1: 880 }
+// a straight road along x at z 400 from x 0 to 200, 7 wide (its right: +z, as it runs towards +x), and a junction
+// at its east end
+function board() {
+  const C = laneCells(), S = []
+  for (let x = 0; x <= 200; x += 5) S.push({ x, z: 400, s: x, rx: 0, rz: 1 })
+  C.addSeg('a', S, 3.5)
+  C.addNode('j', 210, 400, 8)
+  return C
+}
+const LN = 1.75
+
+describe('lanes', () => {
+  test('a point on the road is in the lane on its side, on its cell along; on the junction, its cell', () => {
+    const C = board()
+    expect(C.at(50, 400 + LN).lane).toBe(1)
+    expect(C.at(50, 400 - LN).lane).toBe(0)
+    expect(C.at(50, 400 + LN).cell).toBeCloseTo(C.seg('a').base + .5 + 50 / CL, 6)
+    expect(C.at(213, 402).node).toBe(true)
+    expect(C.at(50, 420)).toBe(null)
+    // (the cells: one row a lane in the texture)
+    expect(texel(3, 1) - texel(3, 0)).toBe(W)
+  })
+})
 
 describe('snow on the roads', () => {
   test('the roads start the winter under snow, and it builds up faster in a shower', () => {
-    const F = roadSnowField(BOARD); F.reset()
-    expect(F.depthAt(500, 400)).toBeCloseTo(START, 5)
-    const G = roadSnowField(BOARD); G.reset(); G.level = 0; F.level = 0; F.reset(); F.level = 0
+    const C = board(), F = roadSnowField(C), G = roadSnowField(C)
+    F.reset(); G.reset()
+    expect(F.depthAt(50, 400 + LN)).toBeCloseTo(START, 5)
+    F.level = G.level = 0
     F.grow(10, 0); G.grow(10, 1)
-    expect(F.depthAt(500, 400)).toBeCloseTo(10 * DRIFT, 6)
-    expect(G.depthAt(500, 400)).toBeCloseTo(10 * (DRIFT + SHOWER), 6)
+    expect(F.depthAt(50, 400 + LN)).toBeCloseTo(10 * DRIFT, 6)
+    expect(G.depthAt(50, 400 + LN)).toBeCloseTo(10 * (DRIFT + SHOWER), 6)
   })
-  test('a plough clears round where it is, down to a thin layer, and only there', () => {
-    const F = roadSnowField(BOARD); F.reset(); F.take()
-    expect(F.plough(500, 400)).toBe(true)
-    expect(F.depthAt(500, 400)).toBeCloseTo(LEFT, 5)
-    expect(F.depthAt(500 + CLEAR_R * .6, 400)).toBeCloseTo(LEFT, 5)
-    expect(F.depthAt(500 + CLEAR_R + 4, 400)).toBeCloseTo(START, 5)
-    // (the texture's rows to send: those it passed over)
-    const rows = F.take()
-    expect(rows[0]).toBeLessThanOrEqual(Math.round((400 - BOARD.z0) / F.cz))
-    expect(rows[1]).toBeGreaterThanOrEqual(Math.round((400 - BOARD.z0) / F.cz))
-    expect(F.take()).toBe(null)
-    // (ploughed again at once: nothing more to clear)
-    expect(F.plough(500, 400)).toBe(false)
-    // and it snows on the ploughed road again
-    F.grow(60, 1)
-    expect(F.depthAt(500, 400)).toBeGreaterThan(LEFT + .5)
+  test('a plough clears its own lane, the lane wide, all along where it drove, and not the other lane', () => {
+    const C = board(), F = roadSnowField(C); F.reset()
+    // (eastwards in the right lane, from x 30 to 90, in steps as it drives)
+    for (let x = 30; x < 90; x += 1.4) F.ploughLane(x, 400 + LN, x + 1.4, 400 + LN)
+    for (let x = 32; x <= 88; x += 2) {
+      // its lane, from the middle to the edge
+      for (const dz of [.2, LN, 3.3]) expect(F.depthAt(x, 400 + dz)).toBeCloseTo(LEFT, 5)
+      // the other lane untouched
+      for (const dz of [.2, LN, 3.3]) expect(F.depthAt(x, 400 - dz)).toBeCloseTo(START, 5)
+    }
+    // past where it drove: untouched
+    expect(F.depthAt(100, 400 + LN)).toBeCloseTo(START, 5)
+    // back the other way in the other lane: the whole road clear
+    F.ploughLane(90, 400 - LN, 30, 400 - LN)
+    for (let x = 32; x <= 88; x += 2) for (const dz of [-3, -1, 1, 3]) expect(F.depthAt(x, 400 + dz)).toBeCloseTo(LEFT, 5)
+  })
+  test('through a junction: all of it, at once', () => {
+    const C = board(), F = roadSnowField(C); F.reset()
+    F.ploughLane(196, 400 + LN, 206, 400 + LN)
+    expect(F.depthAt(215, 395)).toBeCloseTo(LEFT, 5)
+  })
+  test('it snows on a ploughed lane again', () => {
+    const C = board(), F = roadSnowField(C); F.reset()
+    F.ploughLane(30, 400 + LN, 60, 400 + LN)
+    F.grow(10, 1)
+    expect(F.depthAt(40, 400 + LN)).toBeCloseTo(LEFT + 10 * (DRIFT + SHOWER), 4)
   })
   test('a long winter: the depths hold, at most full, once the level is brought back down', () => {
-    const F = roadSnowField(BOARD); F.reset()
-    for (let i = 0; i < 400; i++) { F.grow(1, 1); if (i === 300) F.plough(100, 100) }
+    const C = board(), F = roadSnowField(C); F.reset()
+    for (let i = 0; i < 400; i++) { F.grow(1, 1); if (i === 300) F.ploughLane(30, 400 + LN, 60, 400 + LN) }
     expect(F.level).toBeLessThan(7)
-    expect(F.depthAt(500, 400)).toBe(1)
-    const d = F.depthAt(100, 100)
-    expect(d).toBeGreaterThan(LEFT)
-    expect(d).toBeCloseTo(Math.min(1, LEFT + 99 * (DRIFT + SHOWER)), 4)
+    expect(F.depthAt(150, 400 + LN)).toBe(1)
+    expect(F.depthAt(40, 400 + LN)).toBeCloseTo(Math.min(1, LEFT + 99 * (DRIFT + SHOWER)), 4)
   })
-  test('off the board: none', () => {
-    const F = roadSnowField(BOARD); F.reset()
-    expect(F.depthAt(-500, 0)).toBe(0)
-    expect(F.plough(-500, 0)).toBe(false)
+  test('the texture: depths as bytes at one level, rows a plough changed sent alone, the rise added in the shader', () => {
+    const C = board(), F = roadSnowField(C); F.reset(); F.take()
+    const out = new Uint8Array(F.w * F.h)
+    F.encode(out)
+    const t = (x, z) => { const c = C.at(x, z); return texel(Math.round(c.cell - .5), c.lane) }
+    expect(out[t(50, 400 + LN)]).toBe(Math.round(START * 255))
+    expect(F.encLevel).toBe(F.level)
+    F.grow(20, 0)
+    F.ploughLane(40, 400 + LN, 60, 400 + LN)
+    const [lo, hi] = F.take()
+    F.encode(out, lo, hi)
+    const rise = F.level - F.encLevel
+    expect(out[t(50, 400 + LN)] / 255 + rise).toBeCloseTo(LEFT, 2)
+    expect(out[t(50, 400 - LN)] / 255 + rise).toBeCloseTo(F.depthAt(50, 400 - LN), 2)
+    expect(F.take()).toBe(null)
+  })
+  test('off the roads: none, and nothing to plough', () => {
+    const C = board(), F = roadSnowField(C); F.reset()
+    expect(F.depthAt(50, 500)).toBe(0)
+    expect(F.ploughLane(50, 500, 60, 500)).toBe(false)
   })
 })

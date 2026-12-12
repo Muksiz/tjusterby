@@ -1,30 +1,104 @@
-// Snow on the roads in winter (winter.js roadSnowify draws it on the paved roads' materials): it builds up while it
-// snows and the ploughs (vehicles.js, the dump trucks with their winter gear) clear it where they pass.
-// The board in N x N cells (about 2.3 units across on the main board): each keeps the level the snow stood at when
-// it was last ploughed (base); the snow on it is how far the level has risen since (depth, 0..1: 1 fully white). So nothing has to be stepped cell by cell
-// as it snows: only `level` rises (grow), and a plough sets the cells it passes to the level (less what it leaves).
-// No DOM or three.js here; winter.js puts `base` in a texture (as half floats) and `level` in a uniform.
-export const N = 512
+// Snow on the roads in winter, lane by lane (winter.js roadSnowify draws it on the paved roads' materials): it builds
+// up while it snows, and a plough (vehicles.js, the dump trucks with their winter gear) clears the lane it drives in,
+// the lane's width, along the stretch it drove; the other lane waits for the way back, or another truck.
+// Each segment of road (roadmesh.js, as it draws it: addSeg) has a row of cells along it, CL units long, one row for
+// each lane (left and right of its middle, as it runs); each junction and roundabout (addNode) one cell of its own.
+// The road meshes carry their cell (the vertex attribute `snowCell`: the cell along, as a float, base + .5 + s / CL,
+// and where across the road, 0..1; on a junction its cell + 1 and 2; between two cells' middles the depth is blended) and the shader looks up the depth in a texture of the cells (W texels wide, each lane
+// on a row of its own: texel(index, lane)).
+// Each cell keeps the level the snow stood at when it was last ploughed (base); the snow on it is how far the level has
+// risen since (depth, 0..1: 1 fully white). So nothing has to be stepped cell by cell as it snows: only `level` rises
+// (grow). winter.js sends the depths as bytes (encode), with the level they were taken at, and the shader adds the
+// rise since: the texture is sent again only when a plough has cleared something, and now and then to take in the rise.
+// No DOM or three.js here.
+export const CL = 2, W = 512, ROWS = 512
+// how many cells there is room for (each with two lanes): W * ROWS / 2
+export const CAP = W * ROWS / 2
 // how fast the level rises: a little all winter (drift), more in a shower (fall: 1 at its heaviest), per second
 export const DRIFT = 1 / 600, SHOWER = 1 / 45
-// what a plough leaves behind (a thin layer), and how wide it clears round where it is (units)
-export const LEFT = .12, CLEAR_R = 3.4
+// what a plough leaves behind (a thin layer)
+export const LEFT = .12
 // at the start of winter the roads lie under this much
 export const START = .85
-// the level is brought back down by RENORM once it passes it, so the half floats keep their precision
+// the level is brought back down by RENORM once it passes it, so the floats keep their precision
 const RENORM = 6
+// the spatial hash's squares (units)
+const HASH = 16
 
-export function roadSnowField(board) {
-  const x0 = board.x0, z0 = board.z0, w = N, h = N
-  // (cell i's middle at x0 + i * cx, the last on the board's far edge)
-  const cx = (board.x1 - board.x0) / (N - 1), cz = (board.z1 - board.z0) / (N - 1)
-  const base = new Float32Array(w * h)
+// where cell i of lane l lies in the texture (as the shader finds it)
+export const texel = (i, l) => (2 * Math.floor(i / W) + l) * W + i % W
+
+// The cells: one set for the board (the road layer registers its segments and junctions as it draws them; a redrawn
+// one gets new cells)
+export function laneCells() {
+  let used = 0
+  const segs = new Map(), nodes = new Map(), hash = new Map()
+  const put = (x, z, e) => { const k = Math.floor(x / HASH) + ',' + Math.floor(z / HASH); let a = hash.get(k); if (!a) hash.set(k, a = []); if (!a.includes(e)) a.push(e) }
+  const near = (x, z) => {
+    const out = [], i = Math.floor(x / HASH), j = Math.floor(z / HASH)
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const a = hash.get((i + di) + ',' + (j + dj)); if (a) out.push(...a) }
+    return out
+  }
+  const C = {
+    get used() { return used },
+    // a segment's samples S ([{ x, z, s, rx, rz }]: rx, rz the way to its right) and half width: its first cell
+    addSeg(sid, S, half) {
+      const len = S[S.length - 1].s, n = Math.ceil(len / CL) + 2
+      if (used + n > CAP) return null
+      const e = { sid, base: used, n, half, S: S.map(p => ({ x: p.x, z: p.z, s: p.s, rx: p.rx, rz: p.rz })) }
+      used += n; segs.set(sid, e)
+      // (each piece in the squares along it)
+      for (let k = 0; k < e.S.length - 1; k++) {
+        const a = e.S[k], b = e.S[k + 1], m = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (HASH / 2)))
+        const h = { e, k }
+        for (let t = 0; t <= m; t++) put(a.x + (b.x - a.x) * t / m, a.z + (b.z - a.z) * t / m, h)
+      }
+      return e.base
+    },
+    // a junction or roundabout at x, z, r across: its cell
+    addNode(nid, x, z, r) {
+      if (used + 1 > CAP) return null
+      const e = { nid, base: used, x, z, r }, h = { node: e }
+      used += 1; nodes.set(nid, e)
+      for (let dx = -r; dx <= r + HASH / 2; dx += HASH / 2) for (let dz = -r; dz <= r + HASH / 2; dz += HASH / 2) put(x + Math.min(dx, r), z + Math.min(dz, r), h)
+      return e.base
+    },
+    seg: sid => segs.get(sid),
+    node: nid => nodes.get(nid),
+    // what is at world x, z: { cell, lane } on a segment's lane (cell: along, a float), { cell, node: true } on a
+    // junction, or null. (A junction first: the segments' ends run into it)
+    at(x, z) {
+      let best = null, bd = Infinity
+      for (const h of near(x, z)) {
+        if (h.node) {
+          const d = Math.hypot(x - h.node.x, z - h.node.z)
+          if (d <= h.node.r) return { cell: h.node.base, node: true }
+          continue
+        }
+        const { e, k } = h, a = e.S[k], b = e.S[k + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1
+        const u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2)), px = a.x + dx * u, pz = a.z + dz * u
+        const d = Math.hypot(x - px, z - pz)
+        if (d > e.half + .5 || d >= bd) continue
+        const s = a.s + (b.s - a.s) * u, rx = a.rx + (b.rx - a.rx) * u, rz = a.rz + (b.rz - a.rz) * u
+        bd = d; best = { cell: e.base + .5 + s / CL, lane: (x - px) * rx + (z - pz) * rz > 0 ? 1 : 0 }
+      }
+      return best
+    },
+  }
+  return C
+}
+
+// the board's cells (roadmesh.js fills them as it draws; the field below reads them)
+export const CELLS = laneCells()
+
+export function roadSnowField(cells = CELLS) {
+  const base = new Float32Array(W * ROWS)
   const F = {
-    w, h, x0, z0, cx, cz, board: { ...board }, base, level: START,
-    // the rows changed since the last take() (for the texture's upload): [lo, hi] or null
+    cells, base, level: START, encLevel: START, w: W, h: ROWS,
+    // the texture's rows changed since the last take(): [lo, hi] or null
     dirty: null,
     // start the winter over: the roads under START everywhere
-    reset() { base.fill(0); F.level = START; F.dirty = [0, h - 1] },
+    reset() { base.fill(0); F.level = START; F.dirty = [0, ROWS - 1] },
     // the snow rising: dt seconds at fall (0..1)
     grow(dt, fall) {
       F.level += dt * (DRIFT + SHOWER * fall)
@@ -32,29 +106,45 @@ export function roadSnowField(board) {
         // (every cell keeps its depth, at most 1: the level and the bases come down together)
         const d = RENORM / 2, lo = F.level - 1
         for (let i = 0; i < base.length; i++) base[i] = Math.max(base[i], lo) - d
-        F.level -= d; F.dirty = [0, h - 1]
+        F.level -= d; F.encLevel -= d; F.dirty = [0, ROWS - 1]
       }
     },
-    // the depth at world x, z (0..1)
+    depthOf(t) { return Math.min(1, Math.max(0, F.level - base[t])) },
+    // the depth at world x, z (0..1; off the roads 0): the cell there, as the shader shows it in the cell's middle
     depthAt(x, z) {
-      const i = Math.round((x - x0) / cx), j = Math.round((z - z0) / cz)
-      if (i < 0 || j < 0 || i >= w || j >= h) return 0
-      return Math.min(1, Math.max(0, F.level - base[j * w + i]))
+      const c = cells.at(x, z)
+      if (!c) return 0
+      return F.depthOf(c.node ? texel(c.cell, 0) : texel(Math.max(0, Math.round(c.cell - .5)), c.lane))
     },
-    // a plough at x, z: everything within r down to LEFT
-    plough(x, z, r = CLEAR_R) {
-      const i0 = Math.max(0, Math.floor((x - r - x0) / cx)), i1 = Math.min(w - 1, Math.ceil((x + r - x0) / cx))
-      const j0 = Math.max(0, Math.floor((z - r - z0) / cz)), j1 = Math.min(h - 1, Math.ceil((z + r - z0) / cz))
+    // clear the texel t down to LEFT
+    clear(t) {
       const to = F.level - LEFT
+      if (base[t] >= to) return false
+      base[t] = to
+      const row = Math.floor(t / W)
+      F.dirty = F.dirty ? [Math.min(F.dirty[0], row), Math.max(F.dirty[1], row)] : [row, row]
+      return true
+    },
+    // a plough along its lane from a to b (the lane's middle there, world x and z): every cell of that lane it passed
+    // over, and the junctions it went through, down to LEFT (the lane its whole width)
+    ploughLane(ax, az, bx, bz) {
+      const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / (CL / 2)))
       let hit = false
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const dx = x0 + i * cx - x, dz = z0 + j * cz - z
-        if (dx * dx + dz * dz > r * r) continue
-        const k = j * w + i
-        if (base[k] < to) { base[k] = to; hit = true }
+      for (let k = 0; k <= n; k++) {
+        const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, c = cells.at(x, z)
+        if (!c) continue
+        if (c.node) { hit = F.clear(texel(c.cell, 0)) || hit; continue }
+        // (cell i's depth stands at s = (i - base) CL along: the two either side of where the blade is)
+        const i = Math.floor(c.cell - .5)
+        for (const j of [i, i + 1]) if (j >= 0) hit = F.clear(texel(j, c.lane)) || hit
       }
-      if (hit) F.dirty = F.dirty ? [Math.min(F.dirty[0], j0), Math.max(F.dirty[1], j1)] : [j0, j1]
       return hit
+    },
+    // the depths of texture rows lo..hi as bytes (0..255) into out, taken at encLevel: every row, at the level now
+    encode(out, lo = 0, hi = ROWS - 1) {
+      if (lo === 0 && hi === ROWS - 1) F.encLevel = F.level
+      const at = F.encLevel
+      for (let i = lo * W; i < (hi + 1) * W; i++) { const d = at - base[i]; out[i] = d <= 0 ? 0 : d >= 1 ? 255 : Math.round(d * 255) }
     },
     // the changed rows, cleared: [lo, hi] or null
     take() { const d = F.dirty; F.dirty = null; return d },

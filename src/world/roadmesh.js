@@ -8,6 +8,7 @@ import * as THREE from 'three/webgpu'
 import { gravelTile } from './gravel.js'
 import { standardMat } from './material.js'
 import { roadSnowify } from './winter.js'
+import { CELLS, CL } from './roadsnow.js'
 import { BOARD, rng, lerp, clamp, dLine } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
 import { TYPES, segsAt, lenOf, nearestOn, parkingBays } from './roadgraph.js'
@@ -410,7 +411,47 @@ export function trimToBoard(group) {
 
 // ---------- the layer ----------
 // L: the land (L.net.N the network, L.net.shapes its nodes' shapes, L.roads its streets); parent: the group to draw in
-export function createRoadLayer(L, parent) {
+// The snow on the roads (roadsnow.js, winter.js roadSnowify): each mesh of a segment or junction drawn with a paved
+// material gets the attribute snowCell on its vertices: on a segment the cell along (base + .5 + s / CL) and where
+// across it (0 its left edge, 1 its right, as it runs), found by the nearest point of its samples; on a junction its
+// one cell (and a half) and 2. Instanced meshes (the lane ticks) take a copy of their material without the snow instead.
+const _v = new THREE.Vector3(), plainMats = new Map()
+const plainOf = m => { let p = plainMats.get(m); if (!p) { p = m.clone(); delete p.fx.roadSnow; plainMats.set(m, p) } return p }
+function snowTag(g) {
+  const sn = g.userData.snow
+  if (!sn) return
+  g.updateMatrixWorld(true)
+  g.traverse(o => {
+    if (!o.isMesh || !o.material?.fx?.roadSnow || o.geometry.attributes.snowCell) return
+    if (o.isInstancedMesh || sn.base == null) { o.material = plainOf(o.material); return }
+    const pos = o.geometry.attributes.position, out = new Float32Array(pos.count * 2)
+    let k = 0
+    for (let i = 0; i < pos.count; i++) {
+      _v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld)
+      // (a junction: its cell and a half, clear of the edge between it and the one before when the shader takes .5 off)
+      if (!sn.S) { out[i * 2] = sn.base + 1; out[i * 2 + 1] = 2; continue }
+      // (the nearest piece of the samples: from the last one found, then everywhere if that is not near)
+      const S = sn.S, near = (a, b) => {
+        let bd = Infinity, bk = a, bu = 0, bo = 0
+        for (let j = Math.max(0, a); j < Math.min(S.length - 1, b); j++) {
+          const p = S[j], q = S[j + 1], dx = q.x - p.x, dz = q.z - p.z, l2 = dx * dx + dz * dz || 1
+          const u = clamp(((_v.x - p.x) * dx + (_v.z - p.z) * dz) / l2, 0, 1), ex = _v.x - p.x - dx * u, ez = _v.z - p.z - dz * u, d = ex * ex + ez * ez
+          if (d < bd) { bd = d; bk = j; bu = u; bo = ex * lerp(p.rx, q.rx, u) + ez * lerp(p.rz, q.rz, u) }
+        }
+        return { d: Math.sqrt(bd), k: bk, u: bu, o: bo }
+      }
+      let r = near(k - 8, k + 9)
+      if (r.d > sn.half + 1.5) r = near(0, S.length)
+      k = r.k
+      out[i * 2] = sn.base + .5 + lerp(S[r.k].s, S[r.k + 1].s, r.u) / CL
+      out[i * 2 + 1] = clamp(.5 + r.o / (2 * sn.half), 0, 1)
+    }
+    o.geometry.setAttribute('snowCell', new THREE.BufferAttribute(out, 2))
+  })
+}
+
+// (cells: where the lanes' cells for the snow go, roadsnow.js: the board's own, or a test's)
+export function createRoadLayer(L, parent, cells = CELLS) {
   const M = mats(), group = new THREE.Group()
   parent.add(group)
   const segMeshes = new Map(), nodeMeshes = new Map(), hidden = new Set(), ringFills = new Map()
@@ -433,6 +474,8 @@ export function createRoadLayer(L, parent) {
     if (N().nodes[seg.a]?.kind === 'edge') { const e = past(S[0], S[1]); if (e) { S = [e, ...S]; let s = 0; S = S.map((p, i) => (i && (s += Math.hypot(p.x - S[i - 1].x, p.z - S[i - 1].z)), { ...p, s })) } }
     if (N().nodes[seg.b]?.kind === 'edge') { const e = past(S[S.length - 1], S[S.length - 2]); if (e) S = [...S, { ...e, s: S[S.length - 1].s + Math.hypot(e.x - S[S.length - 1].x, e.z - S[S.length - 1].z) }] }
     const rows = S.map(p => p.row), len = S[S.length - 1].s, own = streetOf(sid)
+    // (its lanes' cells for the snow on them, roadsnow.js: tagged on its meshes once drawn, snowTag)
+    g.userData.snow = { S, half: h, base: cells.addSeg(sid, S, h) }
     // the surface
     if (seg.type === 'grus') {
       // sampled for humps and potholes; a crown in the middle and two sunken wheel tracks
@@ -600,6 +643,10 @@ export function createRoadLayer(L, parent) {
     const nd = N().nodes[nid], g = new THREE.Group(), sh = L.net.shapes[nid]
     g.userData.node = nid
     if (!nd || !sh) return g
+    // (its one cell for the snow on it, roadsnow.js: as far out as its asphalt reaches)
+    const reach = nd.kind === 'ring' ? nd.ring.ro : nd.kind === 'turn' ? Math.hypot(nd.turn.at[0] - nd.x, nd.turn.at[1] - nd.z) + nd.turn.r
+      : Math.max(4, ...(sh.fills ?? []).flatMap(f => f.pts.map(([x, z]) => Math.hypot(x - nd.x, z - nd.z))))
+    g.userData.snow = { base: cells.addNode(nid, nd.x, nd.z, reach) }
     if (nd.kind === 'ring') drawRing(nd, g)
     else if (nd.kind === 'turn') drawTurn(nd, g)
     else if (sh.fills?.length) {
@@ -739,6 +786,7 @@ export function createRoadLayer(L, parent) {
     if (old) { group.remove(old); dispose(old) }
     if (!N().segs[sid]) { segMeshes.delete(sid); return }
     const g = drawSeg(sid)
+    snowTag(g)
     g.visible = !hidden.has(streetOf(sid))
     group.add(g); segMeshes.set(sid, g)
   }
@@ -747,6 +795,7 @@ export function createRoadLayer(L, parent) {
     if (old) { group.remove(old); dispose(old) }
     if (!N().nodes[nid]) { nodeMeshes.delete(nid); return }
     const g = drawNode(nid)
+    snowTag(g)
     group.add(g); nodeMeshes.set(nid, g)
   }
   for (const nid of Object.keys(N().nodes)) putNode(nid)

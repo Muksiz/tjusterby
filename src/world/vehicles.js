@@ -215,6 +215,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   let capKmh = Infinity, capU = Infinity, winterNow = 0, fallNow = 0
   // the snow on the roads that the ploughs clear (roadsnow.js, from winter.js; null: none)
   let roadSnow = null
+  const _pa = [0, 0, 0], _pb = [0, 0, 0]
   const root = new THREE.Group()
   scene.add(root)
   const all = [] // pickable { obj, kind }
@@ -1382,9 +1383,18 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           // salt and sand behind it, a puff every SPRAY seconds)
           const vs = v.ls === undefined || still ? 0 : Math.abs(v.s - v.ls) / Math.max(dt, 1e-3)
           v.ls = v.s
-          // (ploughing: on the road with the blade down, its beacon flashing, the snow cleared where it passes)
-          const ploughing = !!v.gear && !tn && !v.parked && vs > .5 && v.P.ids?.[v.P.index(v.s)] !== 'field'
-          if (ploughing && roadSnow && !still) roadSnow.plough(o.position.x + Math.cos(o.rotation.y) * DH * .5, o.position.z - Math.sin(o.rotation.y) * DH * .5)
+          // (ploughing: on the road with the blade down, its beacon flashing, the snow cleared where it passes; held up in
+          // traffic it keeps flashing, and goes on from where it stopped)
+          const ploughing = !!v.gear && !tn && !v.parked && !!v.P && v.P.ids?.[v.P.index(v.s)] !== 'field'
+          // (its lane, the lane's width, along the stretch the blade went since last time: the other lane is left for
+          // the way back or another truck)
+          if (ploughing && roadSnow && !still) {
+            const sb = clamp(v.s + v.dir * DH * .5, 0, v.P.len), ln = v.P.laneAt ? v.P.laneAt(sb) : 1.3
+            const s0 = v.plS != null && v.plP === v.P && Math.abs(v.plS - sb) < 30 ? v.plS : sb
+            v.P.side(s0, ln * v.dir, _pa); v.P.side(sb, ln * v.dir, _pb)
+            roadSnow.ploughLane(_pa[0], _pa[2], _pb[0], _pb[2])
+            v.plS = sb; v.plP = v.P
+          } else v.plS = null
           if (v.gear && !calm && !tn && vs > 2 && vs < 60 && v.P.ids?.[v.P.index(v.s)] !== 'field' && (v.spray = (v.spray ?? 0) - dt) <= 0) {
             v.spray = SPRAY
             const c = Math.cos(o.rotation.y), sn = Math.sin(o.rotation.y), y = o.position.y
