@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu'
 import {
   uniform, renderGroup, Fn, If, float, vec2, vec3, sin, dot, cross, dFdx, dFdy, fract, floor,
-  length, smoothstep, mix, max, clamp, uv, positionWorld, positionView,
+  length, smoothstep, mix, max, clamp, uv, positionWorld, positionView, normalWorldGeometry,
   instancedBufferAttribute, varying, diffuseColor, materialColor,
 } from 'three/tsl'
 import { lerp } from './geo.js'
@@ -26,8 +26,9 @@ export function snowify(m) {
       const coverage = masked ? materialColor.a.toVar() : null
       If(uSnow.greaterThan(0.001), () => {
         const posW = positionWorld
-        // flat world normal from screen derivatives; faces the camera, which is always above the board
-        const sN = cross(dFdx(posW), dFdy(posW)).normalize()
+        // smooth interpolated terrain normals avoid flat-triangle snow pleats on curved riverbanks and slopes;
+        // flat screen-space normals preserve crisp facets on low-poly buildings, roofs, rocks and trees
+        const sN = m.fx.terrain ? normalWorldGeometry : cross(dFdx(posW), dFdy(posW)).normalize()
         const sH = fract(sin(dot(floor(posW.xz.mul(0.35)), vec2(12.9898, 78.233))).mul(43758.5453))
         const sK = smoothstep(0.35, 0.78, sN.y)
           .mul(smoothstep(0.1, 0.6, posW.y))

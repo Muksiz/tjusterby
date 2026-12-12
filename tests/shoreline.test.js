@@ -268,4 +268,59 @@ describe('roughness-selective shoreline height smoothing (smoothShoreHeights)', 
     for (let k = 0; k < orig.length; k++) if (orig[k] > 300 && smoothed[k] === orig[k]) unchangedInland++
     expect(unchangedInland).toBeGreaterThan(1000)
   })
+
+  test.skipIf(!existsSync(MAIN_META))('smooths both the Borgå river shoreline and steep curved bank below the cathedral', () => {
+    const meta = JSON.parse(readFileSync(MAIN_META, 'utf8'))
+    const H = meta.height, Wm = meta.water
+    const hbuf = inflateSync(readFileSync(ROOT + '/public/map/main/' + H.file))
+    const wbuf = inflateSync(readFileSync(ROOT + '/public/map/main/' + Wm.file))
+    const raw = unpackHeights(new Int16Array(hbuf.buffer, hbuf.byteOffset, hbuf.byteLength / 2), H.w, H.d, false)
+    const wlev = new Int16Array(wbuf.buffer, wbuf.byteOffset, wbuf.byteLength / 2)
+
+    const i0 = Math.floor((1636 - H.x0) / H.step), j0 = Math.floor((256 - H.z0) / H.step)
+    const cw = Math.ceil(100 / H.step), cd = Math.ceil(80 / H.step)
+    const cropGrid = { x0: H.x0 + i0 * H.step, z0: H.z0 + j0 * H.step, step: H.step, w: cw, d: cd }
+    const orig = new Int16Array(cw * cd)
+    for (let j = 0; j < cd; j++) {
+      orig.set(raw.subarray((j0 + j) * H.w + i0, (j0 + j) * H.w + i0 + cw), j * cw)
+    }
+    const smoothed = new Int16Array(orig)
+    smoothShoreHeights(smoothed, cropGrid, { data: wlev, ...Wm })
+
+    const gRaw = makeGrid(cropGrid, orig, .01).at
+    const gSm = makeGrid(cropGrid, smoothed, .01).at
+    const before = contourStats(1656, 276, 60, 34, 1, gRaw, meta.rect, meta.ground)
+    const after = contourStats(1656, 276, 60, 34, 1, gSm, meta.rect, meta.ground)
+    expect(after.pct30).toBeLessThan(before.pct30 * .35)
+    expect(after.meanDeg).toBeLessThan(before.meanDeg)
+
+    // Steep curved bank below the church (x = 1696..1712, z = 285..304) loses jagged pleated triangle-normal jumps
+    const cliffJump = fn => {
+      const q = .5, w = 32, d = 32, nx = Math.round(w / q) + 1, nz = Math.round(d / q) + 1
+      const heights = sampleRegionHeights(1688, 280, w, d, q, fn, meta.rect)
+      const { pos } = buildRegionBuffers(1688, 280, w, d, q, heights, meta.rect, meta.ground)
+      let hi = 0
+      const triNy = (p, r, s) => {
+        const ux = pos[r * 3] - pos[p * 3], uy = pos[r * 3 + 1] - pos[p * 3 + 1], uz = pos[r * 3 + 2] - pos[p * 3 + 2]
+        const vx = pos[s * 3] - pos[p * 3], vy = pos[s * 3 + 1] - pos[p * 3 + 1], vz = pos[s * 3 + 2] - pos[p * 3 + 2]
+        const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx
+        return Math.abs(y) / (Math.hypot(x, y, z) || 1)
+      }
+      for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+        const a = j * nx + i, b = (j + 1) * nx + i, c = (j + 1) * nx + i + 1, dd = j * nx + i + 1
+        const mx = (pos[a * 3] + pos[c * 3]) / 2, mz = (pos[a * 3 + 2] + pos[c * 3 + 2]) / 2
+        if (mx < 1696 || mx > 1712 || mz < 285 || mz > 304) continue
+        const ys = [pos[a * 3 + 1], pos[b * 3 + 1], pos[c * 3 + 1], pos[dd * 3 + 1]]
+        if (Math.min(...ys) > .8 || Math.max(...ys) < .2) continue
+        const d0 = Math.abs(ys[0] - ys[2]), d1 = Math.abs(ys[3] - ys[1])
+        const diff = d0 < d1
+          ? Math.abs(triNy(a, b, c) - triNy(a, c, dd))
+          : Math.abs(triNy(a, b, dd) - triNy(dd, b, c))
+        if (diff > .15) hi++
+      }
+      return hi
+    }
+    expect(cliffJump(gSm)).toBeLessThan(cliffJump(gRaw) * .35)
+    expect(cliffJump(gSm)).toBeLessThanOrEqual(8)
+  })
 })
