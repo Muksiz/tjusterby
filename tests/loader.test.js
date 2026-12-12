@@ -94,12 +94,12 @@ describe('loading screen layout', () => {
     expect(names).toHaveLength(+count)
     expect(html.indexOf('dataset.compass')).toBeLessThan(html.indexOf('<body>'))
     const colours = block => Object.fromEntries([...block.matchAll(/--(\w+):(#[0-9a-f]{6})/g)].map(m => [m[1], m[2]]))
-    const base = colours(css.match(/\n\.compass\{(--[^}]*)\}/)[1])
+    const base = colours(css.match(/\n\.loadstatus\{(--[^}]*)\}/)[1])
     const light = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
       .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((s, c, i) => s + c * [.2126, .7152, .0722][i], 0)
     const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
     for (const name of names) {
-      const rule = css.match(new RegExp(`\\[data-compass=${name}\\] \\.compass\\{([^}]*)\\}`))
+      const rule = css.match(new RegExp(`\\[data-compass=${name}\\] \\.loadstatus\\{([^}]*)\\}`))
       const c = name === 'silver' ? base : colours(rule[1])
       expect(Object.keys(c)).toEqual(Object.keys(base))
       for (const face of [c.sea, c.night]) {
@@ -107,6 +107,11 @@ describe('loading screen layout', () => {
         expect(contrast(c.mark, face)).toBeGreaterThan(3)
       }
       expect(contrast(c.tick, c.case)).toBeGreaterThan(4.5)
+      // the message and the percentage, on the dark themes' loading screens
+      for (const map of ['#15382b', '#000000']) {
+        expect(contrast(c.tick, map)).toBeGreaterThan(4.5)
+        expect(contrast(c.lit, map)).toBeGreaterThan(4.5)
+      }
     }
   })
 
@@ -114,6 +119,12 @@ describe('loading screen layout', () => {
     const rules = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
     const both = rules.filter(([, , body]) => /(^|[;\s])(translate|scale|rotate):/.test(body) && /(^|[;\s])transform:/.test(body))
     expect(both.map(m => m[1].trim())).toEqual([])
+  })
+
+  test('only the loading message is set in capitals, never an error', () => {
+    const caps = [...css.matchAll(/([^{}]*)\{[^{}]*text-transform:uppercase[^{}]*\}/g)].map(m => m[1]).filter(q => q.includes('.loadline'))
+    expect(caps).toHaveLength(1)
+    expect(caps[0]).toContain('.loader:not(.err) .loadline')
   })
 
   test('three dots follow the message, outside the text scripts replace and screen readers hear', () => {

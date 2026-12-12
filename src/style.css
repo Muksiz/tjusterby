@@ -314,7 +314,7 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 [data-theme=light] .loadbg{filter:blur(2px) brightness(1.08) saturate(.88)}
 [data-theme=light] .loader.winter .loadbg{filter:blur(2px) brightness(1.04) saturate(.9)}
 .loader.hasbg .loadbg{opacity:1;transform:scale(1)}
-.loadstatus{position:relative;display:grid;grid-template-columns:auto auto;align-items:baseline;gap:12px 8px;
+.loadstatus{position:relative;display:grid;justify-items:center;gap:8px;
   color:var(--text);transition:transform .45s ease,opacity .45s ease}
 .loader.out .loadstatus{transform:translateY(-6px) scale(.97);opacity:0}
 .loader:not(.err) :is(.loadline,.loadpct){text-shadow:0 1px 2px var(--map),0 0 4px var(--map)}
@@ -326,15 +326,15 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 /* an old ship's instrument in one of six colourings, drawn at random for each load by the script in index.html's head
    (data-compass on <html>; silver and navy without it). Each sets every colour: --lit/--mid/--deep the metal, --ink its engraving,
    --sea/--night the face, --paper its letters, --mark its degrees, --aged the rose, --red/--ruby and --silver/--pewter the needle's
-   two halves, --case/--hold the case and --tick its degrees */
-.compass{--lit:#dde3e8;--mid:#8493a0;--deep:#2c3742;--ink:#0f161d;--paper:#f2f5f7;--aged:#b4c0ca;--red:#922a2a;--ruby:#cf4a45;--silver:#f4f6f8;--pewter:#a3adb6;--sea:#20406a;--night:#0a1830;--case:#243242;--hold:#0b121b;--tick:#f2f5f7;--mark:#dde3e8;
-  color:var(--tick);font-family:Georgia,"Times New Roman",serif}
-[data-compass=copper] .compass{--lit:#eab898;--mid:#a9643f;--deep:#43241a;--ink:#1a0f0b;--paper:#f6e9dd;--aged:#d39a78;--red:#b5532c;--ruby:#e8824f;--silver:#f6efe4;--pewter:#b3a796;--sea:#1f4a3c;--night:#0a1f19;--case:#18312a;--hold:#08130f;--tick:#f6e9dd;--mark:#eab898}
-[data-compass=wine] .compass{--lit:#e4dfdc;--mid:#958b88;--deep:#3a3031;--ink:#170f11;--paper:#f7f1ee;--aged:#bfb5b1;--red:#b9a58f;--ruby:#efe0cc;--silver:#d5d0cd;--pewter:#8d8583;--sea:#6a1f30;--night:#2a0a13;--case:#331a20;--hold:#12080b;--tick:#f7f1ee;--mark:#e4dfdc}
-[data-compass=black] .compass{--lit:#e8e4da;--mid:#77746d;--deep:#2a2927;--ink:#0c0c0c;--paper:#f3efe6;--aged:#bdb9ae;--red:#9c2320;--ruby:#d9423a;--silver:#f3efe6;--pewter:#a5a198;--sea:#262626;--night:#0b0b0b;--case:#232323;--hold:#0a0a0a;--tick:#f3efe6;--mark:#e8e4da}
-[data-compass=birch] .compass{--lit:#e6ecdf;--mid:#8ea592;--deep:#2d4538;--ink:#0e1b15;--paper:#f4f6ec;--aged:#bccbb9;--red:#b04a35;--ruby:#e5745a;--silver:#f4f1e4;--pewter:#aab0a0;--sea:#1d5440;--night:#0a2419;--case:#1b3d2f;--hold:#0a1b14;--tick:#f4f6ec;--mark:#e6ecdf}
-[data-compass=slate] .compass{--lit:#ffffff;--mid:#aeb9c2;--deep:#56636f;--ink:#26313a;--paper:#22303a;--aged:#5d7486;--red:#a8322c;--ruby:#d8544a;--silver:#3b4b58;--pewter:#273540;--sea:#f7f8f8;--night:#ccd5db;--case:#51606d;--hold:#2b3640;--tick:#f3f6f8;--mark:#56636f}
-.compass{grid-column:1/-1;justify-self:center;position:relative;width:min(270px,64vmin);aspect-ratio:1;container-type:size;perspective:340cqw;
+   two halves, --case/--hold the case and --tick its degrees (and the text below it) */
+.loadstatus{--lit:#dde3e8;--mid:#8493a0;--deep:#2c3742;--ink:#0f161d;--paper:#f2f5f7;--aged:#b4c0ca;--red:#922a2a;--ruby:#cf4a45;--silver:#f4f6f8;--pewter:#a3adb6;--sea:#20406a;--night:#0a1830;--case:#243242;--hold:#0b121b;--tick:#f2f5f7;--mark:#dde3e8;
+  --serif:Georgia,"Times New Roman",serif}
+[data-compass=copper] .loadstatus{--lit:#eab898;--mid:#a9643f;--deep:#43241a;--ink:#1a0f0b;--paper:#f6e9dd;--aged:#d39a78;--red:#b5532c;--ruby:#e8824f;--silver:#f6efe4;--pewter:#b3a796;--sea:#1f4a3c;--night:#0a1f19;--case:#18312a;--hold:#08130f;--tick:#f6e9dd;--mark:#eab898}
+[data-compass=wine] .loadstatus{--lit:#e4dfdc;--mid:#958b88;--deep:#3a3031;--ink:#170f11;--paper:#f7f1ee;--aged:#bfb5b1;--red:#b9a58f;--ruby:#efe0cc;--silver:#d5d0cd;--pewter:#8d8583;--sea:#6a1f30;--night:#2a0a13;--case:#331a20;--hold:#12080b;--tick:#f7f1ee;--mark:#e4dfdc}
+[data-compass=black] .loadstatus{--lit:#e8e4da;--mid:#77746d;--deep:#2a2927;--ink:#0c0c0c;--paper:#f3efe6;--aged:#bdb9ae;--red:#9c2320;--ruby:#d9423a;--silver:#f3efe6;--pewter:#a5a198;--sea:#262626;--night:#0b0b0b;--case:#232323;--hold:#0a0a0a;--tick:#f3efe6;--mark:#e8e4da}
+[data-compass=birch] .loadstatus{--lit:#e6ecdf;--mid:#8ea592;--deep:#2d4538;--ink:#0e1b15;--paper:#f4f6ec;--aged:#bccbb9;--red:#b04a35;--ruby:#e5745a;--silver:#f4f1e4;--pewter:#aab0a0;--sea:#1d5440;--night:#0a2419;--case:#1b3d2f;--hold:#0a1b14;--tick:#f4f6ec;--mark:#e6ecdf}
+[data-compass=slate] .loadstatus{--lit:#ffffff;--mid:#aeb9c2;--deep:#56636f;--ink:#26313a;--paper:#22303a;--aged:#5d7486;--red:#a8322c;--ruby:#d8544a;--silver:#3b4b58;--pewter:#273540;--sea:#f7f8f8;--night:#ccd5db;--case:#51606d;--hold:#2b3640;--tick:#f3f6f8;--mark:#56636f}
+.compass{color:var(--tick);font-family:var(--serif);position:relative;width:min(270px,64vmin);aspect-ratio:1;container-type:size;perspective:340cqw;
   border-radius:50%;background:radial-gradient(circle at 42% 35%,var(--case),var(--hold) 78%);
   box-shadow:inset 0 2px 16px #000a,0 8px 24px #0006}
 .compass :is(.lit,.mid,.deep,.sea,.night){stop-color:var(--c)}
@@ -385,14 +385,23 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 @keyframes dialTurn{from{transform:rotateX(0deg) rotateZ(0deg)}to{transform:rotateX(-360deg) rotateZ(-360deg)}}
 /* it swings round, overshoots north and quivers to rest before the next lap */
 @keyframes needleTurn{0%{transform:rotate(0deg)}48%{transform:rotate(386deg)}63%{transform:rotate(345deg)}76%{transform:rotate(368deg)}87%{transform:rotate(356deg)}100%{transform:rotate(360deg)}}
+/* the text under it, lettered like the dial: the message in capitals, then the percentage between two thin lines. An error
+   keeps the plain type of the rest of the game */
 .loadline{font-size:14px;font-weight:500;text-align:center}
+.loader:not(.err) .loadline{margin-top:14px;padding-left:.14em;font:400 17px/1.3 var(--serif);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;color:var(--tick)}
 /* . then .. then ...: the dots always take up their room, so the line stands still */
 .dots i{font-style:normal;animation:1.5s step-end infinite}
 .dots i:nth-child(2){animation-name:dot2}
 .dots i:nth-child(3){animation-name:dot3}
 @keyframes dot2{0%{opacity:0}33.3%,100%{opacity:1}}
 @keyframes dot3{0%{opacity:0}66.6%,100%{opacity:1}}
-.loadpct{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* (the middle column fits "100 %", so the lines stand still as it counts) */
+.loadpct{display:grid;grid-template-columns:1fr 3.2em 1fr;align-items:center;justify-items:center;width:230px;max-width:100%;
+  font:400 17px/1.3 var(--serif);font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;color:var(--lit)}
+.loadpct::before,.loadpct::after{content:"";width:100%;height:1px;background:linear-gradient(90deg,transparent,currentColor);opacity:.6}
+.loadpct::after{transform:scaleX(-1)}
+[data-theme=light] .loader:not(.err) .loadline{color:var(--text)}
+[data-theme=light] .loadpct{color:var(--mut)}
 .loader.err .loadbg,.loader.err .loadpct,.loader.err .dots,.loader.err .compass{display:none}
 .loader.err .loadstatus{display:block;background:var(--glass);border-radius:18px;padding:14px 18px;max-width:min(360px,100%)}
 .loader.err #loadmsg{color:var(--warnt)}
