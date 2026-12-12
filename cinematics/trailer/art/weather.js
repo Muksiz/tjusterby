@@ -17,7 +17,8 @@ import {
   motes,
 } from './workshop.js'
 import { buildSky, buildStars, palette } from '../../intro/gfx/sky.js'
-import { spruceGeometry, birchGeometry } from '../../intro/gfx/forest.js'
+import { spruceGeometry, conifer, ground } from './trees.js'
+export { birch, pine } from './trees.js'
 import { Water } from 'three/addons/objects/Water.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
@@ -34,12 +35,10 @@ const skySettings = {
   dark: [-12, -0.45, 0.31, 0.02, 0.2],
   room: [8, 0.4, 0.6, 0.018, 0.55],
 }
-const spruces = [1, 4, 8].map((i) => spruceGeometry(1, i))
-const needle = finish(0xffffff, 0.91, 0, { vertexColors: true })
-const field = surfaceMat(0x838348, 'earth', 23, 0.92, 0.16)
+const spruces = [1, 4, 8].map((i) => spruceGeometry(i))
+const field = ground(0x4c5a2b, 0x6f7a3f, 0x8f8552)
 const snow = surfaceMat(0xe4edfc, 'powder', 18, 0.97, 0.061)
 const sand = surfaceMat(0xb79262, 'sand', 23, 0.95, 0.036)
-const timber = birchGeometry(4)
 const normal = (() => {
   const side = 512,
     a = new Uint8Array(side * side * 4)
@@ -63,32 +62,15 @@ const normal = (() => {
 function woods(world, rand, distance, winter) {
   const band = node(world, 0, 0, -distance)
   for (const shape of spruces) {
-    instances(band, shape, needle, 310, (o) => {
+    instances(band, shape, conifer, 420, (o) => {
       const x = rand() * 530 - 265,
         height = 6 + rand() * 12
       o.position.set(x, -1 + 1.5 * sin(x * 0.047), -rand() * 51)
       o.scale.setScalar(height)
       o.rotation.y = rand() * 6.28
-      return winter ? new T.Color(0.94, 0.97, 1) : new T.Color(0.18 + rand() * 0.16, 0.37 + rand() * 0.34, 0.24)
+      return winter ? new T.Color(0.94, 0.97, 1) : new T.Color(0.75 + rand() * 0.5, 0.8 + rand() * 0.45, 0.75 + rand() * 0.3)
     })
   }
-}
-export function birch(p, x, z, h = 8, winter = false) {
-  const crown = node(p, x, 0, z)
-  const bark = put(crown, new T.Mesh(timber, needle))
-  bark.scale.setScalar(h)
-  bark.castShadow = true
-  if (winter) return
-  const rand = rng(141)
-  instances(crown, new T.IcosahedronGeometry(1, 1), finish(0x87964e, 0.99), 720, (o) => {
-    const a = rand() * 6.28,
-      b = rand(),
-      r = (0.087 + 0.163 * rand()) * Math.sqrt(1 - b)
-    o.position.set(h * r * cos(a), h * (0.48 + b * 0.64), h * r * sin(a))
-    o.scale.set(h * 0.042, h * 0.031, h * 0.044).multiplyScalar(0.34 + rand())
-    o.rotation.set(rand() * 6, rand() * 6, rand() * 6)
-    return new T.Color(0.25 + 0.55 * b, 0.35 + 0.6 * b, 0.28)
-  })
 }
 function meadow(p, rand) {
   const blade = new T.PlaneGeometry(1, 1, 1, 4)
@@ -98,7 +80,7 @@ function meadow(p, rand) {
     pos.setXYZ(i, pos.getX(i) * (1 - y * 0.96), y, 0.32 * y * y)
   }
   blade.computeVertexNormals()
-  instances(p, blade, finish(0xecc160, 0.8, 0, { side: T.DoubleSide }), 90000, (o) => {
+  instances(p, blade, finish(0x9a9a55, 0.9, 0, { side: T.DoubleSide }), 90000, (o) => {
     const x = rand() * 38 - 19,
       z = rand() * 29 - 19
     o.position.set(x, -0.018, z)
@@ -129,7 +111,7 @@ export function sceneFor(id) {
     U.uZenith.value.copy(colors.zenith).multiplyScalar(0.76)
     U.uSunward.value.copy(colors.sunward)
     U.uHorizon.value.copy(colors.horizon)
-    U.uGlow.value.copy(colors.glow).multiplyScalar(height > 8 ? 0.57 : 0.42)
+    U.uGlow.value.copy(colors.glow).multiplyScalar(0.16)
     U.uDark.value = night ? 0.9 : 0
     U.uExposure.value = 0.78
     scene.add(sky.mesh)
@@ -143,8 +125,8 @@ export function sceneFor(id) {
       })
     }
     const key = new T.DirectionalLight(
-      night ? 0xa9bbff : height > 6 ? 0xffeed9 : 0xffb875,
-      inside ? 0.36 : night ? 0.63 : look === 'fog' ? 0.78 : 3.37,
+      night ? 0xa9bbff : height > 6 ? 0xffeed9 : 0xffc794,
+      inside ? 0.36 : night ? 0.63 : look === 'fog' ? 0.78 : 2.9,
     )
     key.castShadow = !inside
     key.position.copy(sun).multiplyScalar(118)
@@ -153,7 +135,7 @@ export function sceneFor(id) {
     key.shadow.bias = -0.00014
     key.shadow.normalBias = Math.min(0.034, span * 0.00062)
     scene.add(key, key.target)
-    scene.add(new T.HemisphereLight(0xb4cdf8, night ? 0x37253c : 0xe6a16c, inside ? 0.39 : night ? 0.44 : 1.04))
+    scene.add(new T.HemisphereLight(0xb4cdf8, night ? 0x37253c : 0x8f8064, inside ? 0.39 : night ? 0.44 : 1.04))
     const bounce = put(
       scene,
       new T.DirectionalLight(night ? 0x7d9de2 : 0xffdfb2, inside ? 0.15 : night ? 0.31 : 0.89),

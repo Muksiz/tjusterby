@@ -40,8 +40,8 @@ export function east(env, id) {
     wet(stones)
     for (let i = -6; i <= 6; i++) {
       drum(bank, iron, i * 5, 1.328, -0.591, 0.033, 2.78)
-      oval(bank, lit(0xffbe5c, 4), i * 5, 2.806, -0.59, 0.138, 0.187, 0.138)
-      if (i < 1 && i > -5) light(bank, 0xffac33, 5.317, i * 5, 2.73, -0.663)
+      oval(bank, lit(0xffc67a, 1.4), i * 5, 2.806, -0.59, 0.138, 0.187, 0.138)
+      if (i < 1 && i > -5) light(bank, 0xffb860, 3, i * 5, 2.73, -0.663)
     }
     const boat = skiff(p, 0, 3, red)
     return (cam, u, t) => {

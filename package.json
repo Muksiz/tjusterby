@@ -20,6 +20,7 @@
     "lint": "oxlint --deny-warnings"
   },
   "devDependencies": {
+    "@fontsource/inter": "^5.3.1",
     "@playwright/test": "^1.66.0",
     "geotiff": "^3.0.5",
     "oxlint": "^1.97.0",

@@ -74,11 +74,11 @@ and ffmpeg. In the browser, `capture.js` loads only the selected scene, then str
 `sheets.js` to compose review sheets and a JSON report. Outputs stay in each film's `out/`.
 The standalone intro also has a live player, its own assets and arm diagnostics. It remains separate from the game.
 
-The [summer trailer](../cinematics/trailer/README.md) shares the intro's sky, trees, post-processing,
+The [summer trailer](../cinematics/trailer/README.md) shares the intro's sky, car, driver, post-processing,
 seeded noise and WAV encoder. `trailer/film.js` defines the edit, card text, beat interval and review
 samples. `trailer/main.js` draws both cards separately, builds a sky reflection per set and applies
-depth of field, grading and the tape effect. `trailer/reels/index.js` dispatches each cut by name
-to a scene builder, and `surprises.js` adds background objects. The builder constructs its set once and poses it from absolute time, so the review
+depth of field and grading. `trailer/reels/index.js` dispatches each cut by name
+to a scene builder. The builder constructs its set once and poses it from absolute time, so the review
 tools can seek directly to a pose. The film's own meshes, procedural surfaces, camera moves
 and weather live in `trailer/art/`. `art/players.js` poses the few characters and
 `art/ocean.js` holds the underwater shaders and animals. `trailer/sound.js` decodes the external song at 48 kHz and

@@ -1,25 +1,20 @@
-import { player } from '../art/players.js'
 // The sea, the cloud sea, and the things that cross both.
 import { perch } from '../art/shore.js'
 import { skiff } from '../art/town.js'
 import { train, viaduct } from '../art/transport.js'
 import { railDetails } from '../art/municipality.js'
-import { cabriolet } from '../art/cabriolet.js'
+import { ground } from '../art/trees.js'
+import { volume } from '../art/clouds.js'
 import {
+  mapPlate,
   mood,
   moon,
   moonPath,
   door,
-  cumulus,
-  cloudSea,
   chair,
-  rainbow,
-  confetti,
-  bunting,
   sunflower,
-  flutter,
 } from '../art/dream.js'
-import { glide, breathe, whip, capsize } from '../art/lens.js'
+import { glide, breathe, capsize } from '../art/lens.js'
 import {
   T,
   PI,
@@ -37,7 +32,6 @@ import {
   tube,
   light,
   lit,
-  finish,
   motes,
   shot,
   E,
@@ -46,33 +40,28 @@ import {
   type,
 } from '../art/workshop.js'
 
-// Sunflowers as tall as houses wade along the shore and turn with the beat.
+// Sunflowers along the shore, turning after the light.
 function sunflowers(env) {
   const p = env.set('clear', 'sea', 30, 170)
   mood(env, 'sunny')
   env.noDOF = true
-  const bank = oval(p, 0x7dbb4a, 0, -0.5, -8, 30, 1.1, 5)
+  const bank = oval(p, ground(0x46532a, 0x6b7440, 0x8a7f52), 0, -0.5, -8, 30, 1.1, 5)
   bank.receiveShadow = true
   const grove = range(21, (i) =>
     sunflower(
       p,
       (i - 10) * 1.9 + sin(i * 4),
       -5.5 - 4 * Math.abs(sin(i * 2.1)),
-      3.2 + 2.6 * ((i * 0.618) % 1),
-      0.85 + 0.35 * ((i * 0.37) % 1),
+      2.6 + 1.5 * ((i * 0.618) % 1),
+      0.3 + 0.14 * ((i * 0.37) % 1),
     ),
   )
-  rainbow(p, 8, -4, -200, 84)
-  const sky = range(5, (i) => cumulus(p, -26 + 13 * i, 13 + 3 * sin(i * 3), -60, 3.3, i + 3))
-  const guests = flutter(p, [0, 3, -2], 4, 16, 2.4)
-  return (cam, u, t, beat) => {
+  return (cam, u, t) => {
     grove.forEach(({ root, head }, i) => {
-      root.rotation.z = 0.07 * sin(PI * beat + i * 0.35)
-      head.rotation.z = 0.24 * sin(PI * beat + i * 0.35)
+      root.rotation.z = 0.025 * sin(t * 1.1 + i * 0.6)
+      head.rotation.z = 0.03 * sin(t * 1.3 + i)
       head.rotation.y = 0.35 * sin(u * 4 + 0.4)
     })
-    sky.forEach((b, i) => (b.position.x = -26 + 13 * i + 2 * u))
-    guests(t)
     glide(cam, [[-6, 0.8, 7], [0, 3, -8], 44, 0.05], [[2, 2.6, 5.5], [1.6, 4.3, -8], 47, -0.03], E(u, -0.1, 1.1))
   }
 }
@@ -85,10 +74,9 @@ function skyfish(env) {
   const boat = skiff(p, -0.2, 0, 0x30414d)
   const pole = node(boat, 0.39, 0.5, 0)
   tube(pole, iron, 0.013, [0, 0, 0], [0.8, 0.9, 0], [1.4, 2, 0])
-  const line = tube(p, cream, 0.004, [1.2, 2.5, 0], [1.5, 3.4, -0.4], [1.2, 4.4, -0.8])
   const lantern = node(boat, -1.6, 0.8, 0)
   drum(lantern, iron, 0, -0.2, 0, 0.02, 0.5)
-  oval(lantern, lit(0xffc070, 5), 0, 0.1, 0, 0.07, 0.1, 0.07)
+  oval(lantern, lit(0xffc070, 2), 0, 0.1, 0, 0.07, 0.1, 0.07)
   light(lantern, 0xffa850, 4, 0, 0.1, 0)
   const shoal = range(17, (i) => {
     const holder = node(p)
@@ -96,13 +84,13 @@ function skyfish(env) {
     holder.scale.setScalar(i === 0 ? 6.4 : 1.6 + 1.6 * ((i * 0.618) % 1))
     return { holder, ...f }
   })
-  const m = moon(p, -14, 20, -220, 30, 0xffdcb8, 1)
-  const glints = moonPath(p, -8, -90, 9, 0xffc9a0)
+  env.sky.uniforms.uGlow.value.multiplyScalar(0.12)
+  const m = moon(p, -14, 30, -220, 9, 0xe0d0bd, 0.25, 0x6d6179)
+  const glints = moonPath(p, -8, -90, 9, 0xb58a72, 70)
   return (cam, u, t) => {
     glints(t)
     boat.position.y = 0.05 * sin(t * 1.3)
     boat.rotation.z = 0.03 * sin(t)
-    line.rotation.y = 0.05 * sin(t * 1.2)
     shoal.forEach(({ holder, fish, move }, i) => {
       move(t * 0.28 + i, 0)
       fish.position.set(0, 0, 0)
@@ -116,102 +104,9 @@ function skyfish(env) {
         holder.rotation.set(0, a + PI, 0.08 * sin(t + i))
       }
     })
-    m.root.position.y = 18 + 5 * u
+    m.root.position.y = 34 + 5 * u
     shot(cam, [2.4 - 1.5 * u, 0.5 + 0.35 * u, 8.6 - 1.5 * u], [-0.2, 2.5 + 0.5 * u, -3], 45, 0.03 - 0.05 * u)
     breathe(cam, t, 2)
-  }
-}
-
-// Three friends in a convertible, above the weather. Eleven seconds in four angles.
-function drift(env) {
-  const p = env.set('amber', 'none')
-  mood(env, 'peach', 0.0034)
-  env.noDOF = true
-  env.key.castShadow = true
-  viaduct(p, 8, false)
-  cloudSea(p, 5.2, 330, 560, 8, 0xffe6e2)
-  const towers = range(12, (i) =>
-    cumulus(p, -90 + 17 * i, 9 + 3 * sin(i * 2.3), -44 - 22 * Math.abs(sin(i * 1.9)), 8 + 3 * cos(i), i + 1, 34),
-  )
-  const { car, spin, grip } = cabriolet(p)
-  const gang = [player(car, 0, 'shades'), player(car, 5, 'shades'), player(car, 2)]
-  const m = moon(p, 18, 44, -260, 50, 0xffcfa6, 1)
-  const bunch = node(car, -1.1, 0.95, 0)
-  bunting(bunch, [0.3, 0.1, -0.78], [0.3, 0.1, 0.78], 9, 0.12, 0.16)
-  rainbow(p, -30, -6, -230, 105)
-  const whales = range(3, (i) => {
-    // three whales, leaping in and out of the cloud
-    const w = node(p)
-    const hide = finish(0x4f9fe0, 0.5)
-    oval(w, hide, 0, 0, 0, 9, 2.6, 2.9)
-    oval(w, hide, -8.5, 0.7, 0, 4, 0.8, 0.9)
-    for (const s of [-1, 1]) oval(w, hide, -12.2, 1.2, s * 1.6, 1.3, 0.22, 1.8).rotation.y = s * 0.5
-    oval(w, hide, 1.5, 2.6, 0, 0.9, 0.7, 0.2)
-    w.userData.i = i
-    return w
-  })
-  const petals = motes(p, 0xffd5dc, 0.13, 700, (i, t) => [
-    ((i * 13.7 + t * -7) % 110) + 45,
-    8 + ((i * 0.618 + t * 0.12) % 1) * 7,
-    9 * sin(i * 5.1),
-  ])
-  return (cam, u, t, b) => {
-    const x = (car.position.x = (u - 0.5) * 95)
-    car.position.y = 8 + 0.006 * cos(t * 19) + 0.012 * sin(t * 4)
-    spin(x)
-    petals(t)
-    gang[0].pose(t, {
-      at: [-0.073, 0.559, 0.376],
-      turn: 1.57,
-      sit: true,
-      wind: 1,
-      smile: 0.84,
-      yaw: -0.58 * sin(PI * E(u, 0.35, 0.64)),
-      hands: [1, -1].map((side) => {
-        const target = grip(side)
-        return [0.376 - target.z, target.y - 0.559, target.x + 0.073]
-      }),
-    })
-    gang[1].pose(t, {
-      at: [-0.096, 0.57, -0.39],
-      turn: 1.39,
-      sit: true,
-      wind: 1,
-      pitch: -0.117,
-      smile: 1,
-      open: 0.47,
-      yaw: -0.68 * E(u, 0.25, 0.53),
-    })
-    gang[2].pose(t, {
-      at: [-1.093, 0.59, 0.312],
-      turn: 1.54,
-      sit: true,
-      wind: 1,
-      smile: 1,
-      open: 0.6 + 0.29 * sin(b * PI),
-      yaw: -0.984 + 0.25 * sin(t * 4),
-      hands: [
-        [-0.718, 0.229 + 0.06 * sin(b * PI), 0.154],
-        [0.13, 0.14, 0.317],
-      ],
-      wrists: [[PI, 0, 0]],
-    })
-    towers.forEach((c, i) => (c.position.y = 9 + 3 * sin(i * 2.3) + 0.4 * sin(t * 0.5 + i)))
-    whales.forEach((w, i) => {
-      const a = t * 0.42 + i * 2.2
-      w.position.set(x - 4 + 24 * (i - 1) + 5 * u, 3 + 5.4 * sin(a), -24 - 9 * i)
-      w.rotation.z = 0.4 * cos(a)
-    })
-    m.root.position.set(18 + x * 0.3, 36 + 18 * u, -260)
-    if (u < 0.25) shot(cam, [x + 8 - 14 * u, 8.73, 3.54], [x, 8.9, 0], 36)
-    else if (u < 0.5) shot(cam, [x + 2.5 - 2 * (u - 0.25), 9.35, 1.6], [x - 0.5, 9, 0], 46, 0.03)
-    else if (u < 0.75) shot(cam, [x + 5 - 5 * (u - 0.5), 10.1, 8.5], [x - 1 + 4 * (u - 0.5), 11.6, -12], 46)
-    else {
-      const k = E(u, 0.72, 1)
-      shot(cam, [x - 4 - 16 * k, 11 + 15 * k, 9 + 25 * k], [x + 2, 10 + 5 * k, -12], 45, 0.12 * k)
-    }
-    if (u > 0.4 && u < 0.5) whip(cam, (u - 0.4) * 10, 1.08, { leave: 0.5 })
-    if (u >= 0.5 && u < 0.6) whip(cam, (u - 0.5) * 10, 1.08, { enter: -0.5 })
   }
 }
 
@@ -219,7 +114,6 @@ function drift(env) {
 function tide(env) {
   const p = env.set('clear', 'sea', 36, 190)
   mood(env, 'sunny')
-  rainbow(p, -60, -4, -200, 74)
   env.noDOF = true
   const express = train(p)
   railDetails(express)
@@ -234,10 +128,8 @@ function tide(env) {
   chair(deck, -1, 0.45, -0.2).rotation.y = PI
   const lamp = node(deck, -3.6, 0.45, -0.7)
   drum(lamp, iron, 0, 1.4, 0, 0.04, 2.8)
-  oval(lamp, lit(0xffd49a, 5), 0, 2.9, 0, 0.15)
-  light(lamp, 0xffc27a, 9, 0, 2.8, 0.3)
-  for (let i = 0; i < 2; i++) bunting(deck, [-5 + 4 * i, 2.7, -1.1], [-1 + 4 * i, 2.7, -1.1], 12, 0.3, 0.26)
-  const paper = confetti(deck, [0, 2, 0], [14, 5, 5], 260)
+  oval(lamp, lit(0xffe0b4, 1.4), 0, 2.9, 0, 0.15)
+  light(lamp, 0xffc27a, 3, 0, 2.8, 0.3)
   const poles = range(16, (i) => {
     const q = node(p, -60 + i * 9, 0, -4)
     drum(q, oak, 0, 2.6, 0, 0.09, 5.4)
@@ -249,11 +141,11 @@ function tide(env) {
     const s = i % 2 ? 1 : -1
     return [express.position.x + 6 - ((i * 1.37) % 60) - a * 3, 0.05 + 0.5 * a * (1 - a), s * (1.6 + 1.8 * a)]
   })
-  const m = moon(p, -30, 26, -240, 22, 0xfff4ea, 0.9)
+  env.sky.uniforms.uGlow.value.multiplyScalar(0.12)
+  const m = moon(p, -30, 34, -240, 8, 0xd6dadb, 0.55, 0xb0c2cc)
   return (cam, u, t) => {
     express.position.set(-44 + 48 * (1 - (1 - u) ** 2), -0.16, 0)
     wake(t)
-    paper(t, E(u, 0.5, 0.6))
     poles.forEach((q, i) => (q.rotation.x = 0.02 * sin(i)))
     m.root.position.y = 24 + 5 * u
     if (u < 0.56) shot(cam, [12 - 3 * u, 0.55, 6.6], [-6 + 7 * u, 1.7, 0], 40, 0.02)
@@ -265,7 +157,7 @@ function tide(env) {
 // The evening train over the clouds, all its windows lit.
 function skytrain(env) {
   const p = env.set('amber', 'none')
-  mood(env, 'party', 0.0032)
+  mood(env, 'late', 0.0032)
   env.noDOF = true
   const deck = node(p, 0, 8, 0)
   viaduct(p, 8, true)
@@ -279,7 +171,7 @@ function skytrain(env) {
       for (const s of [-1, 1]) {
         slab(
           express,
-          lit((i + j * 3) % 7 ? 0xffc878 : 0xff8f9c, 1.9),
+          lit((i + j * 3) % 7 ? 0xffc98c : 0xe9b98c, 0.95),
           -13 * j + i * 1.317,
           2.44,
           s * 1.462,
@@ -290,12 +182,12 @@ function skytrain(env) {
         // the tops of empty seats
         slab(express, 0x7a3b36, -13 * j + i * 1.317 - 0.2, 2.06, s * 1.472, 0.34, 0.5, 0.012)
       }
-  cloudSea(p, 4.3, 340, 620, 21, 0xffd6e4)
-  const m = moon(p, 0, 42, -250, 62, 0xffe3c4, 1.04)
-  const beams = light(express, 0xffe8b8, 50, 9, 2, 0)
+  volume(env, 'bank', [0, 0.5, -40], [330, 13, 210], { density: 1.1, detail: 0.75, seed: 3, steps: 90, sun: 0xe0b394, shade: 0x6a6b86, mist: 0.006 })
+  env.sky.uniforms.uGlow.value.multiplyScalar(0.12)
+  const m = moon(p, 16, 52, -250, 15, 0xe3d6c4, 0.22, 0x7b7388)
+  const beams = light(express, 0xffe8b8, 20, 9, 2, 0)
   beams.distance = 40
-  const bank = range(8, (i) => cumulus(p, -70 + 20 * i, 10 + 2 * sin(i * 3), -32 - 5 * (i % 3), 6.6, i + 30, 30))
-  const sparks = motes(deck, 0xffc070, 0.09, 260, (i, t) => {
+  const sparks = motes(deck, 0xffc070, 0.05, 60, (i, t) => {
     const a = (t * 1.7 + i * 0.077) % 1
     return [express.position.x - 58 - 5 * a, 5.5 * (0.2 + a) * Math.abs(sin(i)), 1.6 * sin(i * 3)]
   })
@@ -304,7 +196,6 @@ function skytrain(env) {
     express.position.y = 0.158
     sparks(t)
     m.root.position.set(-14 + 26 * u, 36 + 10 * u, -250)
-    bank.forEach((c, i) => (c.position.x = -70 + 20 * i - 3 * u))
     if (u < 0.36) shot(cam, [12 - 14 * u, 3.2 + 3 * u, 40 - 8 * u], [x * 0.5, 14, -12], 44)
     else if (u < 0.66) {
       // Alongside one window, matching its speed.
@@ -320,9 +211,7 @@ function skytrain(env) {
 // Fireworks over the pier. The door opens, and all the fish in the film come swimming out of it.
 function midnight(env) {
   const p = env.set('blue', 'sea', 26, 177)
-  mood(env, 'party', 0.0036)
-  const paper = confetti(p, [0, 4, -4], [16, 9, 16], 420, 1.6)
-  for (let i = 0; i < 4; i++) bunting(p, [-1.2, 2.5, 2 - 4.6 * i], [1.2, 2.5, 2 - 4.6 * i], 8, 0.2, 0.22)
+  mood(env, 'late', 0.0036)
   for (let i = 0; i < 4; i++) for (const s of [-1, 1]) drum(p, oak, s * 1.2, 1.6, 2 - 4.6 * i, 0.035, 2)
   env.noDOF = true
   const dock = node(p)
@@ -330,21 +219,23 @@ function midnight(env) {
   for (let j = 0; j < 8; j++)
     for (const s of [-1, 1]) {
       drum(p, oak, s * 1.2, 0.493, 3 - j * 2.6, 0.11, 1.861)
-      oval(p, lit(0xffc27a, 4), s * 1.2, 1.5, 3 - j * 2.6, 0.05)
+      oval(p, lit(0xffc27a, 1.6), s * 1.2, 1.5, 3 - j * 2.6, 0.05)
     }
-  const exit = door(p, 0, 0.57, -14.6, { paint: 0, beyond: 0xfff1cf, gain: 5, lamp: 40 })
-  const m = moon(p, 0, 30, -250, 44, 0xffe9cf, 1)
+  const exit = door(p, 0, 0.57, -14.6, { paint: 0, beyond: 0xf3dfba, gain: 1, lamp: 10 })
+  env.sky.uniforms.uGlow.value.multiplyScalar(0.12)
+  const m = moon(p, 0, 44, -250, 12, 0xe3d8c8, 0.2, 0x7b7388)
+  const map = mapPlate(p)
   const glints = moonPath(p, -18, -130, 16, 0xffe2bf)
   const bursts = range(9, (j) => {
-    const c = [0xff9959, 0x52d5ef, 0xffc64a, 0xd66cb9][j % 4]
+    const c = [0xffc48a, 0xe9dcc4, 0xffb45c, 0xd9907a][j % 4]
     const burst = node(p, 23 * sin(j * 7), 17 + 7 * cos(j * 4), -58 - 2 * j)
-    const particles = motes(burst, new T.Color(c).multiplyScalar(4), 0.36, 1100, (i, a) => {
+    const particles = motes(burst, new T.Color(c).multiplyScalar(1.6), 0.2, 1100, (i, a) => {
       const angle = i * 2.4,
         r = 8.4 * Math.sqrt(a) * (1 - 0.024 * (i % 13))
       return [cos(angle) * r, sin(angle) * r - 3.1 * a * a, 5 * a * sin(i * 7)]
     })
     return (u) => {
-      const age = (u - j * 0.076) * 3.2
+      const age = (u - j * 0.052) * 3.2
       burst.visible = age > 0 && age < 1
       if (burst.visible) {
         particles(age)
@@ -355,7 +246,7 @@ function midnight(env) {
   light(p, 0xff9832, 5, 1, 1.81, 1)
   const boats = range(5, (i) => {
     const b = skiff(p, -10 + 5 * i, -24 - 5 * sin(i * 3), [cream, red, 0x30414d][i % 3])
-    const lamp = oval(b, lit(0xffb45c, 5), 0, 1.1, 0, 0.09)
+    const lamp = oval(b, lit(0xffb45c, 2), 0, 1.1, 0, 0.09)
     return { b, lamp }
   })
   const party = range(30, (i) => {
@@ -371,10 +262,9 @@ function midnight(env) {
       b.position.y = 0.05 * sin(t + i)
       b.rotation.set(0.05 * sin(t * 0.9 + i), i * 1.3, 0)
     })
-    exit.open(E(u, 0.22, 0.4))
-    paper(t)
+    exit.open(E(u, 0.08, 0.24))
     party.forEach(({ holder, fish, move }, i) => {
-      const k = Math.max(0, u - 0.3 - 0.014 * i)
+      const k = Math.max(0, u - 0.14 - 0.011 * i)
       const open = Math.min(1, k * 4.5)
       move(t * 0.3 + i, 0)
       fish.position.set(0, 0, 0)
@@ -386,15 +276,17 @@ function midnight(env) {
       )
       holder.rotation.set(0, -PI / 2 + 0.25 * sin(t * 1.4 + i), 0.12 * sin(t + i))
     })
-    m.root.position.y = 22 + 16 * u
-    // The walk ends where the shoal comes out to meet the camera.
+    m.root.position.y = 46 + 8 * u
+    // Down the jetty towards the door, then up over the water until the bay turns into the map.
     const far = [[0.5, 2.1, 5.8], [0, 3, -14.6], 48, 0.02]
-    const near = [[0, 1.75, -8.8], [0, 1.9, -14.6], 40, 0]
-    if (u < 0.5) glide(cam, far, [[0.1, 1.5, 0.8], [0, 2.5, -14.6], 44, 0], E(u, 0, 0.6))
-    else glide(cam, [[0.1, 1.5, 0.8], [0, 2.5, -14.6], 44, 0], near, E(u, 0.4, 1.05))
-    breathe(cam, t, 1.4)
+    const mid = [[0.1, 1.6, 0.6], [0, 2.6, -14.6], 44, 0]
+    const high = [[0, 23, 10], [0, 2, -42], 46, 0]
+    if (u < 0.36) glide(cam, far, mid, E(u, 0, 0.42))
+    else glide(cam, [[0.1, 1.62, 0.75], [0, 2.6, -14.6], 44.1, 0], high, E(u, 0.34, 0.68))
+    breathe(cam, t, 1.2 * (1 - E(u, 0.4, 0.6)))
+    map(cam, E(u, 0.47, 0.61), 0.02 + 0.07 * u)
   }
 }
 
-const waters = { sunflowers, skyfish, drift, tide, skytrain, midnight }
+const waters = { sunflowers, skyfish, tide, skytrain, midnight }
 export const water = (env, id) => waters[id]?.(env)
