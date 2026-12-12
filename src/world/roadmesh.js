@@ -5,6 +5,7 @@
 // The layer can rebuild what an edit touched (update), show and hide a street's meshes, and light up segments (the
 // road tool's highlight). Also the drawing helpers the railway shares (samplesOf, extrude, bridges, trimToBoard).
 import * as THREE from 'three/webgpu'
+import { gravelTile } from './gravel.js'
 import { standardMat } from './material.js'
 import { BOARD, rng, lerp, clamp, dLine } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
@@ -127,7 +128,7 @@ export function runsOf(a, b, ok) {
   for (let k = a; k < b; k++) { if (!ok(k)) continue; let j = k; while (j < b && ok(j)) j++; out.push([k, j]); k = j }
   return out
 }
-// ploughed: roads and rail take no snow in winter (see winter.js)
+// ploughed: paved roads and rail take no snow in winter (see winter.js)
 export const clear = m => { m.userData.noSnow = true; return m }
 
 // ---------- textures ----------
@@ -153,22 +154,23 @@ function roadTexture(kind, plain = false) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
 }
-// a gravel road: packed gravel, loose stones, two worn wheel tracks and muddy potholes
-function gravelTexture() {
-  const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
-  const g = cv.getContext('2d'), r = rng(44)
-  g.fillStyle = '#9c8a6a'; g.fillRect(0, 0, W, H)
-  for (let i = 0; i < 2600; i++) { g.fillStyle = r.pick(['#8a7a5c', '#a99878', '#b3a487', '#7c6d52', '#c2b597']); g.fillRect(r() * W, r() * H, r.range(1, 3.5), r.range(1, 3.5)) }
-  for (const u of [.3, .7]) { g.fillStyle = 'rgba(92,78,56,.35)'; g.fillRect(u * W - 9, 0, 18, H) }
-  for (let i = 0; i < 9; i++) {
-    const x = r.range(.15, .85) * W, y = r() * H, rx = r.range(6, 14), ry = r.range(8, 20)
-    g.fillStyle = 'rgba(205,190,160,.5)'; g.beginPath(); g.ellipse(x, y, rx + 3, ry + 3, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = 'rgba(70,58,42,.85)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = 'rgba(120,130,135,.45)'; g.beginPath(); g.ellipse(x - rx * .2, y - ry * .2, rx * .5, ry * .45, 0, 0, Math.PI * 2); g.fill()
+export function gravelMaterial() {
+  const { width, height, color, normal } = gravelTile()
+  const texture = data => {
+    const t = new THREE.DataTexture(data, width, height)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.generateMipmaps = true
+    t.minFilter = THREE.LinearMipmapLinearFilter
+    t.magFilter = THREE.LinearFilter
+    t.anisotropy = 8
+    t.needsUpdate = true
+    return t
   }
-  const t = new THREE.CanvasTexture(cv)
-  t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
-  return t
+  const map = texture(color)
+  map.colorSpace = THREE.SRGBColorSpace
+  const m = standardMat({ map, normalMap: texture(normal), color: 0xf2f2f2, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  m.userData.snowMask = true
+  return m
 }
 // a cobbled street (kullersten): rows of grey granite setts, each a little different, in dark joints, and a band of
 // long kerb stones down each edge (plain: none, for a junction). Each row is offset half a sett from the one before
@@ -212,7 +214,7 @@ function mats() {
     surface: { vag: asphalt('road'), ramp: asphalt('road'), gata: asphalt('gata'), motorvag: asphalt('e18') },
     cobble: clear(standardMat({ map: cobbleTexture(), roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     cobbleNode: clear(standardMat({ map: cobbleTexture(true), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
-    gravel: clear(standardMat({ map: gravelTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    gravel: gravelMaterial(),
     // a junction's own asphalt, the road through it's (plain: no lines), under the roads that meet there
     node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, clear(standardMat({ map: roadTexture(k, true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))])),
     ringTop: clear(standardMat({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),

@@ -6,7 +6,7 @@
 // where the data centres stood.
 import * as THREE from 'three/webgpu'
 import {
-  uniform, uniformArray, Fn, If, Loop, select, float, vec2, vec3, vec4,
+  uniform, uniformArray, renderGroup, Fn, If, Loop, select, float, vec2, vec3, vec4,
   sin, cos, dot, fract, floor, abs, length, min, clamp, smoothstep, mix, fwidth,
   positionLocal, positionWorld, normalWorldGeometry, modelWorldMatrix, modelWorldMatrixInverse,
   diffuseColor, diffuseContribution, roughness, metalness,
@@ -36,10 +36,10 @@ let K = 1
 export const stageView = st => { const v = STAGE_VIEW[st]; return v && [...oldAt(v[0], v[1]), v[2] * K] }
 
 const gemBlobs = [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, -1))
-const uGem = uniformArray(gemBlobs, 'vec3')
-const uGemOn = uniform(0)
+const uGem = uniformArray(gemBlobs, 'vec3').setGroup(renderGroup)
+const uGemOn = uniform(0).setGroup(renderGroup)
 // uGemT: time, for the shaking; uGemShake: how hard the front shakes (1 while it spreads, calmer when it rests)
-const uGemT = uniform(0), uGemShake = uniform(0)
+const uGemT = uniform(0).setGroup(renderGroup), uGemShake = uniform(0).setGroup(renderGroup)
 const wob = (x, z) => (Math.sin(x * .031) + Math.sin(z * .027 + 1.3) + Math.sin((x + z) * .019 + 2.1)) * 7
 // signed distance to the front, negative inside; the same sum as in the shader
 function front(x, z) {

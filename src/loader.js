@@ -1,6 +1,9 @@
 // Pure state and preview-crop math for the loading screen (src/main.js).
 // Kept DOM-free so it is tested directly in tests/loader.test.js.
 
+import { MAPS } from './world/scale.js'
+import { paintColours } from './world/paint.js'
+
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 // Compute a source rectangle { sx, sy, sw, sh } on a painted 2D map canvas (srcW x srcH) that
@@ -21,6 +24,24 @@ export function previewCrop(srcW, srcH, dstW, dstH, focus = [.5, .5], zoom = 1.4
   const sx = clamp(cx - sw / 2, 0, srcW - sw)
   const sy = clamp(cy - sh / 2, 0, srcH - sh)
   return { sx, sy, sw, sh }
+}
+
+// The map behind the compass, painted on its own before the world is loaded: the ground's picture of kinds
+// (public/map/main/ground.png, src/world/paint.js) is all it needs. PREVIEW_AT: Tjusterby, which it is centred on.
+export const PREVIEW_AT = [936.7, 505.7]
+// the canvas for a w x h screen and the part of the picture (srcW x srcH, a pixel a unit) that goes on it
+export function previewFrame(srcW, srcH, w, h) {
+  const S = MAPS.main, k = Math.min(1, 1280 / w, 900 / h)
+  const dw = Math.max(1, Math.round(w * k)), dh = Math.max(1, Math.round(h * k))
+  return { w: dw, h: dh, ...previewCrop(srcW, srcH, dw, dh, [(PREVIEW_AT[0] - S.x0) / srcW, (PREVIEW_AT[1] - S.z0) / srcH]) }
+}
+// data: the RGBA of that part drawn on the canvas unsmoothed, its kinds in the red channel; coloured in place
+// (the sea's bed as if 4 units deep everywhere: its depth is in the big height grid, which is not here yet)
+export function paintPreview(data, f, winter = false) {
+  const S = MAPS.main, idx = new Uint8Array(f.w * f.h)
+  for (let k = 0; k < idx.length; k++) idx[k] = data[k * 4]
+  data.set(paintColours(idx, f.w, f.h, S.x0 + f.sx, S.z0 + f.sy, () => 4, f.sw / f.w))
+  if (winter) snowifyPreview(data)
 }
 
 // Tint a 2D map preview's RGBA pixel buffer for winter: land uses the same snow-mix tone as

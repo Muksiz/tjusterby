@@ -56,10 +56,11 @@ export const kindOfArea = (area, seed = 0) => area === 'farm' ? KIND['farm' + se
 
 // The colours (RGBA, opaque) of the picture of kinds `idx` (w by h, its corner at (x0, z0) units), softened a little
 // so its pixels do not show as squares. depthAt(x, z): the sea's depth there, in units.
-export function paintColours(idx, w, h, x0, z0, depthAt) {
+// step: units a pixel (more than 1 for a smaller picture: the loading screen's)
+export function paintColours(idx, w, h, x0, z0, depthAt, step = 1) {
   const px = new Uint8Array(w * h * 4), fns = KINDS.map(k => COLOUR[k])
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
-    const x = x0 + i + .5, z = z0 + j + .5, f = fns[idx[k]] ?? meadow, c = f(x, z, idx[k] === KIND.sea ? depthAt(x, z) : 0)
+    const x = x0 + (i + .5) * step, z = z0 + (j + .5) * step, f = fns[idx[k]] ?? meadow, c = f(x, z, idx[k] === KIND.sea ? depthAt(x, z) : 0)
     px[k * 4] = c[0]; px[k * 4 + 1] = c[1]; px[k * 4 + 2] = c[2]; px[k * 4 + 3] = 255
   }
   // (a [1 2 1] blur across, then down, twice)

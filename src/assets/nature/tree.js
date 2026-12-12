@@ -2,7 +2,7 @@
 // them. Only the model: where the trees stand and how they are drawn is world/nature.js (instanced) and
 // world/scenery.js (merged chunk meshes with three LOD tiers).
 import * as THREE from 'three/webgpu'
-import { uniform, If, attribute, max, sin, cos, positionLocal, positionGeometry } from 'three/tsl'
+import { uniform, renderGroup, If, attribute, max, sin, cos, positionLocal, positionGeometry } from 'three/tsl'
 import { standardMat } from '../../world/material.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -39,7 +39,7 @@ export const BARK = [0x5b4330, 0x8a5a3a, 0xe8e6de]
 
 // the wind's clock (advanced by the world each frame), and a crown material that sways with it: instanced crowns
 // lean a little, more the higher up, each tree in its own phase
-export const wind = uniform(0)
+export const wind = uniform(0).setGroup(renderGroup)
 export function swaying(mat) {
   mat.fx.sway = {
     key: 'tree-inst-sway',
@@ -60,7 +60,7 @@ export const crownMat = () => swaying(standardMat({ roughness: .9, flatShading: 
 // (stored at mat.userData.uSway so quality switches can toggle sway live).
 export function chunkTreeMat({ sway = true } = {}) {
   const mat = standardMat({ vertexColors: true, roughness: .92, flatShading: true })
-  const uSway = uniform(sway ? 1 : 0)
+  const uSway = uniform(sway ? 1 : 0).setGroup(renderGroup)
   mat.userData.uSway = uSway
   if (!sway) {
     mat.fx.sway = { key: 'treechunk' }

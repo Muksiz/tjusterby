@@ -4,7 +4,7 @@
 // y = 0.
 import * as THREE from 'three/webgpu'
 import {
-  uniform, Fn, If, float, vec2, vec4, sin, dot, mod, floor, fract,
+  uniform, renderGroup, Fn, If, float, vec2, vec4, sin, dot, mod, floor, fract,
   mix, smoothstep, distance, uv, texture, positionWorld,
 } from 'three/tsl'
 import { standardMat } from './material.js'
@@ -68,13 +68,23 @@ export function buildRegionBuffers(x0, z0, w, d, q, H, rect, tex) {
     }
   }
 
+  // Split each quad along its flatter diagonal so shorelines and slopes align with elevation contours in every
+  // direction instead of producing sawtooth steps perpendicular to a fixed diagonal.
   let ii = 0
   for (let j = 0; j < nz - 1; j++) {
     const r0 = j * nx, r1 = r0 + nx
+    const h0 = (j + 1) * mx + 1, h1 = h0 + mx
     for (let i = 0; i < nx - 1; i++) {
       const a = r0 + i, b = r1 + i
-      idx[ii++] = a; idx[ii++] = b; idx[ii++] = a + 1
-      idx[ii++] = a + 1; idx[ii++] = b; idx[ii++] = b + 1
+      const d0 = H[h0 + i] - H[h1 + i + 1]
+      const d1 = H[h0 + i + 1] - H[h1 + i]
+      if ((d0 < 0 ? -d0 : d0) < (d1 < 0 ? -d1 : d1)) {
+        idx[ii++] = a; idx[ii++] = b; idx[ii++] = b + 1
+        idx[ii++] = a; idx[ii++] = b + 1; idx[ii++] = a + 1
+      } else {
+        idx[ii++] = a; idx[ii++] = b; idx[ii++] = a + 1
+        idx[ii++] = a + 1; idx[ii++] = b; idx[ii++] = b + 1
+      }
     }
   }
 
@@ -142,7 +152,7 @@ const terrainNoise = Fn(([p]) => {
 })
 
 function detailed(mat, mapTex, tex, uDetail, uCam) {
-  const mapPx = uniform(new THREE.Vector2(1 / tex.w, -1 / tex.h))
+  const mapPx = uniform(new THREE.Vector2(1 / tex.w, -1 / tex.h)).setGroup(renderGroup)
   mat.fx.terrain = { key: 'terrain-detail' }
   mat.colorNode = Fn(() => {
     const uvOff = vec2(0.0).toVar()
@@ -175,8 +185,8 @@ export function createTerrain(scene, { rect, tex, yAt, low = false, worker = nul
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = isLow ? 1 : 8
   t.needsUpdate = true
-  const uDetail = uniform(isLow ? 0 : 1)
-  const uCam = uniform(new THREE.Vector3())
+  const uDetail = uniform(isLow ? 0 : 1).setGroup(renderGroup)
+  const uCam = uniform(new THREE.Vector3()).setGroup(renderGroup)
   const mat = detailed(standardMat({ map: t, roughness: .96, metalness: 0 }), t, tex, uDetail, uCam)
   const group = new THREE.Group()
   group.name = 'ground'

@@ -8,6 +8,11 @@
 //   fragment: cut/lots discard -> diffuse (terrain / water / standard * vertexColor * instanceColor)
 //             -> snow (respecting gemK) -> gem (pattern + alpha) -> variants (roughness/metalness)
 //             -> lighting (+ gem front glow) -> water Fresnel -> fog
+//
+// Important: because fx hooks inject TSL nodes in setup*() rather than setting material.*Node,
+// Three.js NodeMaterialObserver treats static meshes as hasNode === false and only refreshes shared
+// uniform groups on subsequent frames (RenderObjectRefreshType.SHARED). All dynamic uniforms read
+// by fx hooks (snow, gem, sway, lots, water, cut) must therefore use .setGroup(renderGroup).
 import * as THREE from 'three/webgpu'
 
 const FX_ORDER = ['sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'gem']

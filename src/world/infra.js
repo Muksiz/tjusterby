@@ -1,7 +1,7 @@
 // The vehicles' route builder (routeKit) and the dump trucks' dirt roads (dirtWorks), on the map's streets; Östbanan
 // (double track, built progressively), its bridges, catenary and signs (buildRail, buildTrack).
 import * as THREE from 'three/webgpu'
-import { uniform, uniformArray, If, Loop, Discard, vec2, dot, abs, positionWorld } from 'three/tsl'
+import { uniform, uniformArray, renderGroup, If, Loop, Discard, vec2, dot, abs, positionWorld } from 'three/tsl'
 import { standardMat } from './material.js'
 import { rng, sampleCurve, clipToBoard, slicePolyline, Path, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, MAT, mesh, instanced } from './kit.js'
@@ -473,7 +473,7 @@ export function buildRail(L, scene) {
         rects.push(new THREE.Vector4((A.x + B.x) / 2, (A.z + B.z) / 2, (B.x - A.x) / l, (B.z - A.z) / l), new THREE.Vector4(l / 2, CW + .05, 0, 0))
       }
     }
-    const N = rects.length / 2, uCut = uniform(0), uCutR = uniformArray(rects, 'vec4')
+    const N = rects.length / 2, uCut = uniform(0).setGroup(renderGroup), uCutR = uniformArray(rects, 'vec4').setGroup(renderGroup)
     const m = terrain.material
     m.fx.cut = {
       key: 'cut' + N,

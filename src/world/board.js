@@ -3,7 +3,7 @@
 // of ground is where, the roads' surfaces and the railway's profile over them.
 import { heightBytes } from '../map/store.js'
 import { MAPS } from './scale.js'
-import { makeGrid, unpackHeights, wetness, fieldAt } from './ground.js'
+import { makeGrid, unpackHeights, smoothShoreHeights, wetness, fieldAt } from './ground.js'
 import { paintColours, KIND_ALPHA, KINDS } from './paint.js'
 import { ALPHA } from '../map/style.js'
 import { railProfile, pointGrid } from './rail.js'
@@ -38,15 +38,17 @@ export async function loadBoard(id, onFile) {
     track(heightBytes(file, meta.water.file).then(b => meta.water.deflated ? inflate(b) : b)),
     track(loadImage(base + meta.ground.file)),
   ])
-  // (kept in hundredths of a unit: the grid is big)
-  const H = meta.height, ground0 = makeGrid(H, unpackHeights(new Int16Array(hbuf), H.w, H.d, false), .01).at
+  // (kept in hundredths of a unit: the grid is big; rough shorelines smoothed selectively before lookup)
+  const H = meta.height, wlev = new Int16Array(wbuf)
+  const hData = smoothShoreHeights(unpackHeights(new Int16Array(hbuf), H.w, H.d, false), H, { data: wlev, ...meta.water })
+  const ground0 = makeGrid(H, hData, .01).at
   // the ground picture: its kinds in its red channel
   const G = meta.ground, cv = document.createElement('canvas')
   cv.width = G.w; cv.height = G.h
   const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(image, 0, 0)
   const raw = cx.getImageData(0, 0, G.w, G.h), idx = new Uint8Array(G.w * G.h)
   for (let k = 0; k < idx.length; k++) idx[k] = raw.data[k * 4]
-  return { S, meta, N, hlist, places, ground0, wlev: new Int16Array(wbuf), G, idx, cv, cx, raw }
+  return { S, meta, N, hlist, places, ground0, wlev, G, idx, cv, cx, raw }
 }
 
 // The ground picture coloured from its kinds (paint.js; depth(x, z): how deep the water is), and what is where:

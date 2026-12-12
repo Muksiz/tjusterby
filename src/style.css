@@ -68,7 +68,7 @@ h1,h2,p{margin:0}
 .panel,.sheet{background:linear-gradient(160deg,rgb(255 255 255 / .06),transparent 45%),var(--frost);border:1px solid var(--edge);
   box-shadow:inset 0 1px 0 var(--rim),inset 0 -1px 0 rgb(255 255 255 / .04),var(--shade);
   -webkit-backdrop-filter:blur(var(--blur)) saturate(var(--sat)) var(--bd);backdrop-filter:blur(var(--blur)) saturate(var(--sat)) var(--bd)}
-.tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.loader.err .loadstatus{border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);
+.tools,.toolpop,.dbg,.fps,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.loader.err .loadstatus{border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);
   -webkit-backdrop-filter:blur(var(--blur-o)) saturate(var(--sat)) var(--bd);backdrop-filter:blur(var(--blur-o)) saturate(var(--sat)) var(--bd)}
 
 /* ledger panel */
@@ -248,8 +248,10 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 #vwinter.cycle .cyc{display:block}
 #vwinter.winter .flake{display:block}
 /* centred over the part of the map the ledger leaves free */
-/* debug mode's readout (main.js setDebug): bottom right of the map, over it, never in the way of a click */
-.dbg{position:absolute;right:12px;bottom:12px;z-index:4;max-width:min(360px, calc(100% - var(--inset) - 24px));max-height:calc(100% - 140px);display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--glass);color:var(--text)}
+/* the frame rate (main.js), always on: the screen's bottom right corner, over the ledger's sheet on a phone */
+.fps{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;padding:4px 9px;border-radius:9px;background:var(--glass-solid);color:var(--tooltext);font-size:12px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums;pointer-events:none}
+/* debug mode's readout (main.js setDebug): bottom right of the map above the frame rate, over it, never in the way of a click */
+.dbg{position:absolute;right:12px;bottom:46px;z-index:4;max-width:min(360px, calc(100% - var(--inset) - 24px));max-height:calc(100% - 174px);display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--glass);color:var(--text)}
 .dbgh{display:flex;align-items:center;gap:6px;width:100%;padding:7px 12px;border:0;background:none;color:inherit;font-family:inherit;font-weight:700;font-size:12px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
 .dbgh{flex:none}
 .dbg[hidden]{display:none}
@@ -315,24 +317,105 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .loader.err~.tools>:not(#vset,#vpaper){display:none}
 .loader[hidden]{display:none}
 .loader.out{opacity:0;pointer-events:none}
-.loadbg{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;opacity:0;transform:scale(1.03);filter:blur(2px) brightness(.72) saturate(.95);pointer-events:none;
-  transition:opacity .6s ease,transform .9s ease-out}
+.loadbg{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;opacity:0;filter:blur(2px) brightness(.72) saturate(.95);pointer-events:none}
 .loader.winter .loadbg{filter:blur(2px) brightness(.86) saturate(.92)}
 [data-theme=light] .loadbg{filter:blur(2px) brightness(1.08) saturate(.88)}
 [data-theme=light] .loader.winter .loadbg{filter:blur(2px) brightness(1.04) saturate(.9)}
-.loader.hasbg .loadbg{opacity:1;transform:scale(1)}
-.loadstatus{position:relative;display:grid;grid-template-columns:auto auto;align-items:baseline;gap:12px 8px;
-  color:var(--text);--bearing:#ffc16b;transition:transform .45s ease,opacity .45s ease}
-[data-theme=light] .loadstatus{--bearing:#b04028}
+/* (keyframes, not a transition: the map is often ready before the page's first frame, and a transition is skipped then) */
+.loader.hasbg .loadbg{opacity:1;animation:loadbgfade 1.8s ease-in-out .35s backwards,loadbgsettle 2.6s cubic-bezier(.3,.1,.2,1) .35s backwards}
+@keyframes loadbgfade{from{opacity:0}}
+@keyframes loadbgsettle{from{transform:scale(1.06)}}
+.loadstatus{position:relative;display:grid;justify-items:center;gap:8px;
+  color:var(--text);transition:transform .45s ease,opacity .45s ease}
 .loader.out .loadstatus{transform:translateY(-6px) scale(.97);opacity:0}
-.loader:not(.err) :is(#loadmsg,.loadpct){text-shadow:0 1px 2px var(--map),0 0 4px var(--map)}
-.compass{grid-column:1/-1;justify-self:center;width:112px;height:112px}
-.loadarc{stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p));transition:stroke-dashoffset .2s ease-out}
-.needle{transform:rotate(32deg);animation:compassTurn 3s linear infinite}
-@keyframes compassTurn{to{transform:rotate(392deg)}}
-#loadmsg{font-size:14px;font-weight:500;text-align:center}
-.loadpct{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.loader.err .loadbg,.loader.err .loadpct,.loader.err .compass{display:none}
+.loader:not(.err) :is(.loadline,.loadpct){text-shadow:0 1px 2px var(--map),0 0 4px var(--map)}
+/* The loading compass is a gyroscope: two gimbal rings, the dial, its rose and its needle each turn inside the one before,
+   with a wire globe around them and a flat bezel outside. Every moving part is an HTML box or a whole
+   <svg>, animated by transform or opacity only, so the compositor keeps it going while building the map blocks the main thread. (No
+   perspective: with it Firefox takes a tilted ring to be endlessly big and moves the whole compass to the main thread, where it stops
+   and starts with the loading.) Depth
+   within the dial is in translate, which leaves transform to the spin: 'none' is the pose with everything facing north
+   (boot() in main.js settles there). Never put translate or scale in one rule with transform: the build's minifier drops them. The transforms outside the keyframes are the still pose for reduced motion. */
+/* an old ship's instrument in one of six colourings, drawn at random for each load by the script in index.html's head
+   (data-compass on <html>; silver and navy without it). Each sets every colour: --lit/--mid/--deep the metal, --ink its engraving,
+   --sea/--night the face, --paper its letters, --mark its degrees, --aged the rose, --red/--ruby and --silver/--pewter the needle's
+   two halves, --case/--hold the case and --tick its degrees (and the text below it) */
+.loadstatus{--lit:#dde3e8;--mid:#8493a0;--deep:#2c3742;--ink:#0f161d;--paper:#f2f5f7;--aged:#b4c0ca;--red:#922a2a;--ruby:#cf4a45;--silver:#f4f6f8;--pewter:#a3adb6;--sea:#20406a;--night:#0a1830;--case:#243242;--hold:#0b121b;--tick:#f2f5f7;--mark:#dde3e8;
+  --serif:Georgia,"Times New Roman",serif}
+[data-compass=copper] .loadstatus{--lit:#eab898;--mid:#a9643f;--deep:#43241a;--ink:#1a0f0b;--paper:#f6e9dd;--aged:#d39a78;--red:#b5532c;--ruby:#e8824f;--silver:#f6efe4;--pewter:#b3a796;--sea:#1f4a3c;--night:#0a1f19;--case:#18312a;--hold:#08130f;--tick:#f6e9dd;--mark:#eab898}
+[data-compass=wine] .loadstatus{--lit:#e4dfdc;--mid:#958b88;--deep:#3a3031;--ink:#170f11;--paper:#f7f1ee;--aged:#bfb5b1;--red:#b9a58f;--ruby:#efe0cc;--silver:#d5d0cd;--pewter:#8d8583;--sea:#6a1f30;--night:#2a0a13;--case:#331a20;--hold:#12080b;--tick:#f7f1ee;--mark:#e4dfdc}
+[data-compass=black] .loadstatus{--lit:#e8e4da;--mid:#77746d;--deep:#2a2927;--ink:#0c0c0c;--paper:#f3efe6;--aged:#bdb9ae;--red:#9c2320;--ruby:#d9423a;--silver:#f3efe6;--pewter:#a5a198;--sea:#262626;--night:#0b0b0b;--case:#232323;--hold:#0a0a0a;--tick:#f3efe6;--mark:#e8e4da}
+[data-compass=birch] .loadstatus{--lit:#e6ecdf;--mid:#8ea592;--deep:#2d4538;--ink:#0e1b15;--paper:#f4f6ec;--aged:#bccbb9;--red:#b04a35;--ruby:#e5745a;--silver:#f4f1e4;--pewter:#aab0a0;--sea:#1d5440;--night:#0a2419;--case:#1b3d2f;--hold:#0a1b14;--tick:#f4f6ec;--mark:#e6ecdf}
+[data-compass=slate] .loadstatus{--lit:#ffffff;--mid:#aeb9c2;--deep:#56636f;--ink:#26313a;--paper:#22303a;--aged:#5d7486;--red:#a8322c;--ruby:#d8544a;--silver:#3b4b58;--pewter:#273540;--sea:#f7f8f8;--night:#ccd5db;--case:#51606d;--hold:#2b3640;--tick:#f3f6f8;--mark:#56636f}
+.compass{color:var(--tick);font-family:var(--serif);position:relative;width:min(270px,64vmin);aspect-ratio:1;container-type:size;
+  border-radius:50%;background:radial-gradient(circle at 42% 35%,var(--case),var(--hold) 78%);
+  box-shadow:inset 0 2px 16px #000a,0 8px 24px #0006}
+.compass :is(.lit,.mid,.deep,.sea,.night){stop-color:var(--c)}
+.compass .lit{--c:var(--lit)}.compass .mid{--c:var(--mid)}.compass .deep{--c:var(--deep)}.compass .sea{--c:var(--sea)}.compass .night{--c:var(--night)}
+.compass :is(svg,b),.gyro{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+.globe{position:absolute;inset:8%;transform-style:preserve-3d;transform:rotateZ(-24deg) rotateX(-16deg);
+  animation:globeTurn 24s linear infinite}
+.globe i{position:absolute;inset:0;border-radius:50%;border:1px solid var(--mid);opacity:.5}
+.globe i:nth-child(2){transform:rotateY(30deg)}
+.globe i:nth-child(3){transform:rotateY(60deg)}
+.globe i:nth-child(4){transform:rotateY(90deg);border:2px solid var(--mid);opacity:.9}
+.globe i:nth-child(5){transform:rotateY(120deg)}
+.globe i:nth-child(6){transform:rotateY(150deg)}
+.globe .parallel{transform:rotateX(90deg);opacity:.8}
+.globe .parallel:nth-last-child(2){inset:10%;transform:translateY(-37.5%) rotateX(90deg)}
+.globe .parallel:last-child{inset:10%;transform:translateY(37.5%) rotateX(90deg)}
+@keyframes globeTurn{to{transform:rotateZ(-24deg) rotateX(-16deg) rotateY(360deg)}}
+.gyro,.gimbal,.dial{transform-style:preserve-3d}
+.gimbal,.dial{position:absolute}
+/* a ring or the dial is solid: its faces stand apart with darker silver between */
+.compass b{border:.9cqw solid var(--deep)}
+.gimbal>svg:first-child{translate:0 0 1cqw}
+.gimbal>svg:nth-of-type(2){translate:0 0 -1cqw}
+.gimbal.outer{inset:11%;transform:rotateX(52deg);animation:tumbleX 15s linear infinite}
+.gimbal.inner{inset:9%;transform:rotateY(-38deg);animation:tumbleY 11s linear infinite}
+.dial{inset:9.5%;transform:rotateX(-30deg) rotateZ(-20deg);animation:dialTurn 19s linear infinite}
+.gimbal>b:nth-of-type(1){translate:0 0 -.5cqw}
+.gimbal>b:nth-of-type(3){translate:0 0 .5cqw}
+.dial b{border-color:var(--mid)}
+.dial b:nth-child(1){translate:0 0 -1.65cqw}
+.dial b:nth-child(2){translate:0 0 -1.1cqw}
+.dial b:nth-child(3){translate:0 0 -.55cqw}
+.dial b:nth-child(5){translate:0 0 .55cqw}
+.dial b:nth-child(6){translate:0 0 1.1cqw}
+.dial b:nth-child(7){translate:0 0 1.65cqw}
+/* the browser draws a turning layer once, flat, and then tilts that picture: the dial's are drawn at twice the size and scaled
+   down, or the letters blur (will-change stops Chromium from drawing them at the smaller size after all) */
+.dial svg{inset:-50%;width:200%;height:200%;scale:.5;will-change:transform}
+.dial .back{translate:0 0 -2.2cqw}
+.dial svg.back{transform:rotateY(180deg)}
+.dial .face{translate:0 0 2.2cqw}
+.rose{translate:0 0 3.6cqw;animation:spin 16s linear infinite reverse}
+.dial .needle{translate:0 0 6.5cqw}
+.needle{transform:rotate(32deg);animation:spin 5s linear infinite}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes tumbleX{from{transform:rotateX(0deg)}to{transform:rotateX(360deg)}}
+@keyframes tumbleY{from{transform:rotateY(0deg)}to{transform:rotateY(-360deg)}}
+@keyframes dialTurn{from{transform:rotateX(0deg) rotateZ(0deg)}to{transform:rotateX(-360deg) rotateZ(-360deg)}}
+/* the text under it, lettered like the dial: the message in capitals, then the percentage between two thin lines. An error
+   keeps the plain type of the rest of the game */
+.loadline{font-size:14px;font-weight:500;text-align:center}
+.loader:not(.err) .loadline{margin-top:14px;padding-left:.14em;font:400 17px/1.3 var(--serif);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;color:var(--tick)}
+/* none, then . then .. then ...: the dots hang outside the line, so the words stay centred and still */
+.dots{position:absolute}
+.dots i{font-style:normal;animation:dot1 2s step-end infinite}
+.dots i:nth-child(2){animation-name:dot2}
+.dots i:nth-child(3){animation-name:dot3}
+@keyframes dot1{0%{opacity:0}25%,100%{opacity:1}}
+@keyframes dot2{0%{opacity:0}50%,100%{opacity:1}}
+@keyframes dot3{0%{opacity:0}75%,100%{opacity:1}}
+/* (the middle column fits "100 %", so the lines stand still as it counts) */
+.loadpct{display:grid;grid-template-columns:1fr 3.2em 1fr;align-items:center;justify-items:center;width:230px;max-width:100%;
+  font:400 17px/1.3 var(--serif);font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;color:var(--lit)}
+.loadpct::before,.loadpct::after{content:"";width:100%;height:1px;background:linear-gradient(90deg,transparent,currentColor);opacity:.6}
+.loadpct::after{transform:scaleX(-1)}
+[data-theme=light] .loader:not(.err) .loadline{color:var(--text)}
+[data-theme=light] .loadpct{color:var(--mut)}
+.loader.err .loadbg,.loader.err .loadpct,.loader.err .dots,.loader.err .compass{display:none}
 .loader.err .loadstatus{display:block;background:var(--glass);border-radius:18px;padding:14px 18px;max-width:min(360px,100%)}
 .loader.err #loadmsg{color:var(--warnt)}
 
@@ -603,15 +686,15 @@ body.gem .bar i{background:var(--aiblue)}
 
 /* without glass (low graphics quality, less transparency, or no backdrop-filter): solid surfaces. Last in the
    file, so it wins over every surface's own background above */
-html[data-quality=low] .panel,html[data-quality=low] .sheet,html[data-quality=low] .tools,html[data-quality=low] .toolpop,html[data-quality=low] .dbg,html[data-quality=low] .follow,html[data-quality=low] .travel,html[data-quality=low] .hint,html[data-quality=low] .roadbox,html[data-quality=low] .tip3,html[data-quality=low] .showp span,html[data-quality=low] .loader.err .loadstatus,html[data-quality=low] .ov,html[data-quality=low] .sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-quality=low] .panel,html[data-quality=low] .sheet,html[data-quality=low] .tools,html[data-quality=low] .toolpop,html[data-quality=low] .dbg,html[data-quality=low] .fps,html[data-quality=low] .follow,html[data-quality=low] .travel,html[data-quality=low] .hint,html[data-quality=low] .roadbox,html[data-quality=low] .tip3,html[data-quality=low] .showp span,html[data-quality=low] .loader.err .loadstatus,html[data-quality=low] .ov,html[data-quality=low] .sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
 html[data-quality=low] .panel,html[data-quality=low] .sheet{background:var(--panel)}
-html[data-quality=low] .tools,html[data-quality=low] .toolpop,html[data-quality=low] .dbg,html[data-quality=low] .follow,html[data-quality=low] .travel,html[data-quality=low] .hint,html[data-quality=low] .roadbox,html[data-quality=low] .showp span,html[data-quality=low] .loader.err .loadstatus,html[data-quality=low] .travel:hover,html[data-quality=low] .showp span:hover{background:var(--glass-solid)}
+html[data-quality=low] .tools,html[data-quality=low] .toolpop,html[data-quality=low] .dbg,html[data-quality=low] .fps,html[data-quality=low] .follow,html[data-quality=low] .travel,html[data-quality=low] .hint,html[data-quality=low] .roadbox,html[data-quality=low] .showp span,html[data-quality=low] .loader.err .loadstatus,html[data-quality=low] .travel:hover,html[data-quality=low] .showp span:hover{background:var(--glass-solid)}
 @media(prefers-reduced-transparency:reduce){
-  .panel,.sheet,.tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.loader.err .loadstatus,.ov,.sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .panel,.sheet,.tools,.toolpop,.dbg,.fps,.follow,.travel,.hint,.roadbox,.tip3,.showp span,.loader.err .loadstatus,.ov,.sheet::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
   .panel,.sheet{background:var(--panel)}
-  .tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.showp span,.loader.err .loadstatus,.travel:hover,.showp span:hover{background:var(--glass-solid)}
+  .tools,.toolpop,.dbg,.fps,.follow,.travel,.hint,.roadbox,.showp span,.loader.err .loadstatus,.travel:hover,.showp span:hover{background:var(--glass-solid)}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .panel,.sheet{background:var(--panel)}
-  .tools,.toolpop,.dbg,.follow,.travel,.hint,.roadbox,.showp span,.loader.err .loadstatus,.travel:hover,.showp span:hover{background:var(--glass-solid)}
+  .tools,.toolpop,.dbg,.fps,.follow,.travel,.hint,.roadbox,.showp span,.loader.err .loadstatus,.travel:hover,.showp span:hover{background:var(--glass-solid)}
 }

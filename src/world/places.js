@@ -21,7 +21,18 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
   const g = new THREE.Group()
   g.name = 'places'
   const put = (m, [x, z, a]) => { m.position.set(x, yAt(x, z), z); m.rotation.y = a; g.add(m); return m }
-  if (sites?.cathedral) put(cathedral(), sites.cathedral)
+  if (sites?.cathedral) {
+    const [cx, cz, ca] = sites.cathedral
+    const cat = put(cathedral(), sites.cathedral)
+    // Ground the separate bell tower to the hillside height at its world coordinates so its steps sit flush
+    const bt = cat.getObjectByName('bellTower')
+    if (bt) {
+      const c = Math.cos(ca), s = Math.sin(ca)
+      const bx = cx + bt.position.x * c + bt.position.z * s
+      const bz = cz - bt.position.x * s + bt.position.z * c
+      bt.position.y = yAt(bx, bz) - yAt(cx, cz)
+    }
+  }
   // (Kungsporten's stores can be clicked and named: index.js pick)
   g.kungsObj = sites?.kungsporten ? put(kungsportenStores({ ground: ROAD_UP }), sites.kungsporten) : null
   // Tjusterby manor (world/towns.js placeManor), where the police come for the player and the envelopes leave from

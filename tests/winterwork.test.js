@@ -54,3 +54,18 @@ describe('dump trucks through the seasons', () => {
     expect(v.obj.userData.carries).toBe(null)
   })
 })
+
+describe('the snow showers run all winter', () => {
+  test('winter.fall changes over time, with falling snow drawn or not (reduce)', async () => {
+    const THREE = await import('three/webgpu')
+    const { buildWinter } = await import('../src/world/winter.js')
+    const { standardMat } = await import('../src/world/material.js')
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), standardMat())
+    const W = buildWinter(new THREE.Scene(), { water, boats: [], quality: 'low', reduce: true })
+    W.set(true, true)
+    const cam = new THREE.PerspectiveCamera()
+    const seen = new Set()
+    for (let i = 0; i < 120; i++) { W.update(10, cam, 100, 1, 0); seen.add(W.fall.toFixed(2)) }
+    expect(seen.size).toBeGreaterThan(5)
+  })
+})

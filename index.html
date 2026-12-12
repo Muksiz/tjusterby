@@ -7,6 +7,10 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d3226'/%3E%3Crect x='6' y='9' width='20' height='14' rx='2' fill='%23e4b45c'/%3E%3Cpath d='M6 10l10 8 10-8' fill='none' stroke='%23b8862e' stroke-width='2'/%3E%3C/svg%3E">
 <!-- the colour theme and quality mode are set before the page is drawn, so light/OLED or low-quality players never see a flash -->
 <script>try { const p = JSON.parse(localStorage.getItem('tjusterby-3d-prefs')); if (p.theme === 'light' || p.theme === 'oled') document.documentElement.dataset.theme = p.theme; if (p.quality === 'low') document.documentElement.dataset.quality = 'low' } catch {}</script>
+<!-- the picture the map behind the loading compass is painted from (src/loader.js) -->
+<link rel="preload" as="image" href="/map/main/ground.png">
+<!-- the loading compass gets one of its colourings (src/style.css) at random -->
+<script>document.documentElement.dataset.compass = ['silver', 'copper', 'wine', 'black', 'birch', 'slate'][Math.floor(Math.random() * 6)]</script>
 </head>
 <body>
 <main class="game loading">
@@ -106,30 +110,79 @@
 
   <button class="showp" id="showp" type="button" aria-label="Visa panelen" title="Visa panelen" aria-controls="panel"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
   <section class="mapbox" id="mapbox">
-    <div class="loader" id="loader" style="--p:0">
+    <div class="loader" id="loader">
       <canvas class="loadbg" id="loadbg" aria-hidden="true"></canvas>
       <div class="loadstatus" id="loadbar" role="progressbar" aria-label="Laddar karta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <svg class="compass" viewBox="-50 -50 100 100" fill="none" stroke="currentColor" aria-hidden="true">
-          <circle r="46" fill="var(--map)" fill-opacity=".78" stroke-opacity=".4" stroke-width="2"/>
-          <circle class="loadarc" r="46" pathLength="1" stroke-dashoffset="1" transform="rotate(-90)" stroke="var(--bearing)" stroke-width="2.5" stroke-linecap="round"/>
-          <circle r="41" pathLength="60" stroke-dasharray=".2 .8" stroke-dashoffset=".1" stroke-width="3" opacity=".65"/>
-          <circle r="40" pathLength="12" stroke-dasharray=".08 .92" stroke-dashoffset=".04" stroke-width="5"/>
-          <g fill="currentColor" stroke="none" text-anchor="middle" font-size="9" font-weight="600">
-            <text y="-27" fill="var(--bearing)">N</text>
-            <text x="31" y="3">Ö</text>
-            <text y="34">S</text>
-            <text x="-31" y="3">V</text>
-          </g>
-          <path d="M-21 -21 21 21 M-21 21 21 -21 M0 -22V22 M-22 0H22" opacity=".3"/>
-          <g class="needle" stroke="none">
-            <path d="M0 -24 7 0H-7Z" fill="var(--bearing)"/>
-            <path d="M0 24 7 0H-7Z" fill="currentColor"/>
-            <path d="M0 -24 7 0 0 24Z" fill="#132229" opacity=".3"/>
-            <circle r="4" fill="var(--map)" stroke="currentColor"/>
-            <circle r="1.8" fill="var(--bearing)"/>
-          </g>
-        </svg>
-        <p id="loadmsg" role="status">Laddar karta</p>
+        <div class="compass" aria-hidden="true">
+          <svg class="bezel" viewBox="-100 -100 200 200" fill="none" stroke="currentColor">
+            <defs>
+              <linearGradient id="metal" x2="85%" y2="100%">
+                <stop class="lit"/><stop class="mid" offset=".3"/><stop class="lit" offset=".52"/>
+                <stop class="deep" offset=".78"/><stop class="mid" offset="1"/>
+              </linearGradient>
+              <radialGradient id="card" cx="38%" cy="30%" r="80%"><stop class="sea"/><stop class="night" offset="1"/></radialGradient>
+              <!-- one face of a gimbal ring: a silver band, engraved degrees -->
+              <g id="hoop" fill="none">
+                <circle r="93" stroke="url(#metal)" stroke-width="10"/>
+                <circle r="98" stroke="var(--lit)" stroke-width=".8" opacity=".8"/>
+                <circle r="88" stroke="var(--ink)" stroke-width="1"/>
+                <circle r="93" pathLength="72" stroke="var(--ink)" stroke-dasharray=".14 .86" stroke-dashoffset=".07" stroke-width="5"/>
+                <circle r="93" pathLength="8" stroke="var(--lit)" stroke-dasharray=".05 .95" stroke-dashoffset=".025" stroke-width="7"/>
+              </g>
+            </defs>
+            <circle r="96" stroke="var(--deep)" stroke-width="6"/>
+            <circle r="99" stroke="var(--mid)"/><circle r="92.8" stroke="var(--mid)" stroke-width=".8"/>
+            <circle r="89.5" pathLength="120" stroke-dasharray=".14 .86" stroke-dashoffset=".07" stroke-width="3" opacity=".4"/>
+            <circle r="89" pathLength="12" stroke-dasharray=".04 .96" stroke-dashoffset=".02" stroke-width="5" opacity=".8"/>
+          </svg>
+          <div class="globe">
+            <i></i><i></i><i></i><i></i><i></i><i></i>
+            <i class="parallel"></i><i class="parallel"></i><i class="parallel"></i>
+          </div>
+          <div class="gyro">
+            <div class="gimbal outer">
+              <svg viewBox="-100 -100 200 200"><use href="#hoop"/></svg><b></b><b></b><b></b><svg viewBox="-100 -100 200 200"><use href="#hoop"/></svg>
+              <div class="gimbal inner">
+                <svg viewBox="-100 -100 200 200"><use href="#hoop"/></svg><b></b><b></b><b></b><svg viewBox="-100 -100 200 200"><use href="#hoop"/></svg>
+                <div class="dial">
+                  <b></b><b></b><b></b><b></b><b></b><b></b><b></b>
+                  <svg class="back" viewBox="-60 -60 120 120" fill="none" stroke="var(--ink)">
+                    <circle r="57.5" fill="url(#metal)" stroke="var(--deep)" stroke-width="2"/>
+                    <circle r="52.5"/><circle r="50.5" stroke-width=".5"/>
+                    <path id="motto" d="M0 40A40 40 0 1 1 .01 40" stroke="none"/>
+                    <text fill="var(--ink)" stroke="none" font-size="9.5" font-weight="700"><textPath href="#motto" textLength="246">TJUSTERBY · BORGÅ · SKÖLDVIK · </textPath></text>
+                    <circle r="34" stroke-width=".7"/>
+                    <!-- an anchor -->
+                    <g stroke-width="3.2" stroke-linecap="round"><circle cy="-19" r="4.5"/><path d="M0-14V21M-9-8H9M-19 5C-17 16-9 21 0 21S17 16 19 5"/></g>
+                    <path d="M-23 9-19 1-14 8ZM23 9 19 1 14 8Z" fill="var(--ink)" stroke="none"/>
+                  </svg>
+                  <svg class="face" viewBox="-60 -60 120 120" fill="none" stroke="var(--mark)">
+                    <circle r="57.5" fill="url(#card)" stroke="url(#metal)" stroke-width="5"/>
+                    <circle r="54.6" stroke="var(--ink)" stroke-width="1.2"/>
+                    <circle r="51.5" pathLength="72" stroke-dasharray=".1 .9" stroke-dashoffset=".05" stroke-width="2.6" opacity=".75"/>
+                    <circle r="50.8" pathLength="8" stroke-dasharray=".035 .965" stroke-dashoffset=".0175" stroke-width="4"/>
+                    <circle r="33" stroke-width=".6" opacity=".6"/>
+                    <g fill="var(--paper)" stroke="none" text-anchor="middle" font-size="15.5" font-weight="700">
+                      <text y="-36.6">N</text><text x="41.5" y="5.3">Ö</text><text y="47">S</text><text x="-41.5" y="5.3">V</text>
+                    </g>
+                  </svg>
+                  <svg class="rose" viewBox="-60 -60 120 120">
+                    <circle r="18" fill="none" stroke="var(--mid)" stroke-width=".7"/>
+                    <g transform="rotate(45)"><g id="half"><path d="M0-23 4.2-6 0 0Z" fill="var(--deep)"/><path d="M0-23-4.2-6 0 0Z" fill="var(--mid)"/></g><use href="#half" transform="rotate(90)"/><use href="#half" transform="rotate(180)"/><use href="#half" transform="rotate(270)"/></g>
+                    <g id="point"><path d="M0-32 5.4-5.4 0 0Z" fill="var(--deep)"/><path d="M0-32-5.4-5.4 0 0Z" fill="var(--aged)"/></g><use href="#point" transform="rotate(90)"/><use href="#point" transform="rotate(180)"/><use href="#point" transform="rotate(270)"/>
+                  </svg>
+                  <svg class="needle" viewBox="-60 -60 120 120">
+                    <!-- a slim lozenge, each half cut in two facets: red to the north, silver to the south -->
+                    <path d="M0-34.5 4.2 0H0Z" fill="var(--red)"/><path d="M0-34.5-4.2 0H0Z" fill="var(--ruby)"/>
+                    <path d="M0 34.5 4.2 0H0Z" fill="var(--pewter)"/><path d="M0 34.5-4.2 0H0Z" fill="var(--silver)"/>
+                    <circle r="5" fill="url(#metal)" stroke="var(--ink)" stroke-width=".8"/><circle r="1.7" fill="var(--ink)"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="loadline"><span id="loadmsg" role="status">Laddar karta</span><span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></p>
         <span class="loadpct" id="loadpct" aria-hidden="true">0 %</span>
       </div>
     </div>
@@ -183,9 +236,10 @@
       </div>
     </section>
     <button class="travel" id="travel" type="button" hidden>← Tåget tillbaka till Borgå</button>
-    <p class="hint">Dra eller WASD: flytta · Högerdra eller Q/E: vrid · Hjul eller håll Mellanslag/Shift: zooma · R: snabbare · Mellanslag: följ närmaste fordon, pilar: byt · Klicka på balar, fordon och byggen</p>
+    <p class="hint">Dra eller WASD: flytta · Högerdra eller Q/E: vrid · Hjul: zooma · R/mellanslag: upp · C/F: ner · Shift: snabbare · Tryck mellanslag: följ närmaste fordon, pilar: byt · Klicka på balar, fordon och byggen</p>
   </section>
 </main>
+<div class="fps" id="fps" aria-hidden="true" hidden></div>
 <div class="ov" id="ov" hidden></div>
 <dialog class="sheet" id="dbgdlg" aria-labelledby="dbgdh">
   <form method="dialog" id="dbgform">

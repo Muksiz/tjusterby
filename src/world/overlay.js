@@ -20,10 +20,11 @@ export function buildOverlay(root, L) {
     return l
   }
   const LABELS = L.map.LABELS
-  for (const [t, x, y, c, a] of LABELS) {
+  // (a sixth value: how high over the ground a label hangs, if not as its kind does)
+  for (const [t, x, y, c, a, up] of LABELS) {
     if (c === 'sub') continue
     const sub = LABELS.find(l => l[3] === 'sub' && Math.abs(l[1] - x) < 6 && l[2] - y > 0 && l[2] - y < 20)
-    const l = addLabel(t, x, y, c, a, c === 'big' ? 34 : c === 'sea' ? 2 : c === 'dir' ? 8 : 18)
+    const l = addLabel(t, x, y, c, a, up ?? (c === 'big' ? 34 : c === 'sea' ? 2 : c === 'dir' ? 8 : 18))
     if (sub) { const s = document.createElement('span'); s.textContent = sub[0]; l.el.appendChild(s) }
   }
   const extra = {}

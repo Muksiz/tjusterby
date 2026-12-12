@@ -57,6 +57,22 @@ export function groundCamera(camera, target, ground, dt, range = null) {
   }
 }
 
+// Stops MapControls from ever turning the view when the wheel zooms towards the cursor. With screenSpacePanning off (as a
+// map pans, along the ground), three.js keeps the old target after such a zoom when the view is within 20 degrees of the
+// horizon, and turns the camera to face it: with the cursor off to one side the whole view swung round. With it on, the
+// target is put straight ahead of the moved camera instead (groundCamera then slides it to the ground). update() uses it
+// for nothing else, so it is on only there and panning stays as it is. (The wheel's handler calls update() itself, so
+// it is the controls' own update that is changed.)
+export function steadyZoom(controls) {
+  const update = controls.update
+  controls.update = function (dt) {
+    const pan = this.screenSpacePanning
+    this.screenSpacePanning = true
+    try { return update.call(this, dt) } finally { this.screenSpacePanning = pan }
+  }
+  return controls
+}
+
 // The order the follow chip's arrows go through the kinds of vehicle (as the old board has it: IFK's and Jokerit's dump
 // trucks count as two kinds)
 export const FOLLOW_ORDER = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'sopbil', 'flyg', 'cruise', 'ville']

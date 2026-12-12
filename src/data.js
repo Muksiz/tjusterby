@@ -91,7 +91,7 @@ export const LABELS = [
   // parts of Borgå (`part`): labelled like villages, but no village houses are built around them
   ['Kungsporten', 452, 146, 'part', 'middle'],
   ['Vårberga', 714, 142, 'part', 'middle'],
-  // always winter here (see SNACKVIKEN in world/winter.js)
+  // always winter here, under glass (world/snowglobe.js)
   ['Snäckviken', 716, 694, 'part', 'middle'],
   ['Kreppelby', 1000, -24, 'part', 'middle'],
   ['Kråkö', 640, 350, 'isl', 'middle'], ['Svinö', 636, 262, 'isl', 'middle'], ['Emsalö', 480, 560, 'isl', 'middle'],

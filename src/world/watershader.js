@@ -2,7 +2,7 @@
 // and the clock and sky colour the shader reads. water.js puts it on the map's water.
 import * as THREE from 'three/webgpu'
 import {
-  uniform, float, vec2, vec3, vec4, sin, dot, pow, smoothstep, mix, max, saturate,
+  uniform, renderGroup, float, vec2, vec3, vec4, sin, dot, pow, smoothstep, mix, max, saturate,
   uv, texture, normalMap, materialOpacity, materialReference,
   positionWorld, normalView, positionViewDirection, diffuseColor,
 } from 'three/tsl'
@@ -33,8 +33,8 @@ export function waterNormals() {
 // ---------- water ----------
 // The clock that moves the ripples and foam, and the sky colour the water reflects at low angles (index.js sets both
 // every frame)
-export const waterTime = uniform(0)
-export const waterSky = uniform(new THREE.Color(0xcfe6ff))
+export const waterTime = uniform(0).setGroup(renderGroup)
+export const waterSky = uniform(new THREE.Color(0xcfe6ff)).setGroup(renderGroup)
 export const DEPTH_MAX = 12
 
 // The water's shader, on top of WorldStandardMaterial: colour by depth (turquoise shallows, deep blue further out), a
@@ -43,7 +43,7 @@ export const DEPTH_MAX = 12
 // fades all of it into the material's own colour: the ice. depth: the depth map, nx by nz texels, 0…DEPTH_MAX units in one
 // byte (water.js depthGrid); frame: the area it covers, { x0, z0, w, d }
 export function waterShader(mat, depth, nx, nz, frame) {
-  const uIce = uniform(0)
+  const uIce = uniform(0).setGroup(renderGroup)
   mat.userData.uIce = uIce
   const key = `water1|${frame.x0}|${frame.z0}|${frame.w}|${frame.d}|${nx}|${nz}`
   mat.fx.water = {

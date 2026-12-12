@@ -101,7 +101,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   L.loops = loop ? { valkom: loop } : {}
   const offLoop = o => !loop || Math.hypot(o.x - loop.C[0], o.z - loop.C[1]) > 16 + Math.max(o.w, o.d) / 2
   houses.splice(0, houses.length, ...houses.filter(offLoop))
-  buildHouses(scene, houses, L.height)
+  const houseMesh = buildHouses(scene, houses, L.height)
   // (no tree on a house, a landmark, the loop or a railway; no road through a landmark either, roadtool.js)
   const siteList = Object.entries(ROOM).map(([k, r]) => ({ x: SITES[k][0], z: SITES[k][1], w: r * 1.42, d: r * 1.42 }))
   const hg = houseGrid([...houses, ...siteList, ...(loop ? [{ x: loop.C[0], z: loop.C[1], w: 30, d: 30 }] : []),
@@ -275,9 +275,9 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
 
   // ---------- the sea, the forest, the winter, what is heard ----------
   const boats = buildBoats(L, scene, { z0: fromOld(S, 0, 420)[1], n: 14 })
-  const gulls = buildGulls(scene, (x, z) => fromOld(S, x, z))
+  const gulls = buildGulls(scene, (x, z) => fromOld(S, x, z), (x, z) => L.height(x, z))
   const forest = createForest(scene, { yAt: (x, z) => L.height(x, z), rect: S, low, worker, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }) })
-  const wint = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce, spot: false })
+  const wint = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce })
   wint.set(winter, true)
   snowifyScene(scene)
   const listen = (() => {
@@ -328,7 +328,8 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
       vehicles.update(t, dt, still, null, night)
       updateGoods(still ? 200 : t, night)
       for (const c of cranes) c.userData.jib.rotation.y = Math.sin(t * .12 + c.position.z) * .9
-      if (!still) { boats(t); gulls(t) }
+      if (!still) boats(t)
+      gulls(t, night, still)
       // the crowd on the square sways and jumps, more when it riots
       if (people.count && !still) {
         const jump = torches.on ? .9 : .3
@@ -343,6 +344,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
         people.instanceMatrix.needsUpdate = true
       }
       emit.update(dt, still)
+      houseMesh.updateDetails(eye)
       forest.update(at, dist, camera)
       return terrain.update(eye)
     },

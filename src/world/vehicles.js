@@ -1552,7 +1552,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
   cars.forEach((c, i) => { carMesh.setColorAt(i, new THREE.Color((c.spare || c.job ? rc : r).pick(palette))); carBeam.setColorAt(i, beamTone(c)) })
   carMesh.castShadow = true
-  // these move every frame: nothing else (the flood in Hammars) should touch their instances
+  // these move every frame (and compileAsync runs before updateCars, which would otherwise freeze an origin boundingSphere)
+  carMesh.frustumCulled = carLampR.frustumCulled = false
+  // nothing else (the flood in Hammars) should touch their instances
   carMesh.userData.dynamic = carLampR.userData.dynamic = carBeam.userData.dynamic = true
   root.add(carMesh, ...carLampMs, carLampR, carBeam)
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
