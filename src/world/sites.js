@@ -385,15 +385,15 @@ function schakt(L) {
 // Biltema by Kungsporten (p_biltema): a big blue shed with a car park in front (local +z), where the dump trucks park
 // for their coffee break (vehicles.dumpers, infra.routes.coffee). The shed is a group of its own (userData.shed), standing on
 // y = 0, so it can rise out of the ground while it is built (a crane beside it: userData.crane)
-function biltema() {
+export function biltema() {
   const g = new THREE.Group()
-  // the car park, ploughed in winter like Kungsporten's (towns.js: the same asphalt and paint)
-  // (drawn over the end of its road, which runs on into it just under its top: kit.js MAT.lot)
+  // the car park, under the winter's snow like Snigel's and Kungsporten's (towns.js: the same asphalt and paint)
+  // (drawn over the end of its road, which runs on into it just under its top: kit.js MAT.lot; a slab deep enough
+  // that where the ground falls away from it its edge still reaches down into it)
   const lot = standardMat({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-  lot.userData.noSnow = true
   g.add(lotMesh(merge([
     // reaching east past the shed for the last bays
-    part(box(33.2, .2, 32), 0x55595c, { x: 1.6, y: ROAD_UP - .2, z: 4 }),
+    part(box(33.2, 1.6, 32), 0x55595c, { x: 1.6, y: ROAD_UP - 1.6, z: 4 }),
     // ten bays (infra.routes.coffee), and the lane in front of them, which Biltema's road (r13) comes up into from the east
     ...Array.from({ length: 11 }, (_, k) => part(box(.2, .06, 9), 0xe8e6df, { x: -14.2 + k * 3.2, y: ROAD_UP - .03, z: 5.5 })),
   ]), lot, { shadow: false }))
