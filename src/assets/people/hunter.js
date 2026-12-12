@@ -1,6 +1,7 @@
 // A Finnish moose hunter, in the orange vest and cap the law asks for: in metres, 1.8 m tall, facing +z with the feet at
 // y = 0. pose: 'glass' looks through binoculars, 'point' points ahead with a steaming mug in the other hand. Both carry
 // their rifles slung on the back.
+import { features, hand as glove } from './features.js'
 import * as THREE from 'three/webgpu'
 import { part, merge, mesh, cyl, MAT } from '../../world/kit.js'
 import { limb } from '../nature/moose.js'
@@ -40,9 +41,8 @@ export function hunter(i = 0, pose = 'glass', mat = MAT.vcFlat) {
     part(cyl(.085, .16, .09, 9), coat, { y: .6, sz: .9 }),
     // the head, its nose and beard
     part(ball(.125, 2), face, { y: .79, sy: 1.1 }),
-    part(new THREE.ConeGeometry(.028, .07, 5), face, { y: .78, z: .135, rx: 1.35 }),
+    ...features(face, .79, .125),
     part(ball(.105), beard, { y: .715, z: .045, sy: .85, sz: .95 }),
-    ...[-1, 1].map(s => part(ball(.016, 0), 0x1a1614, { x: s * .047, y: .815, z: .113 })),
     // the cap: a knitted one with a turned-up edge and a bobble, or one with a peak and ear flaps
     part(new THREE.SphereGeometry(.142, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), ORANGE, { y: .83, sy: i % 2 ? .95 : 1.15 }),
     ...i % 2
@@ -58,7 +58,7 @@ export function hunter(i = 0, pose = 'glass', mat = MAT.vcFlat) {
   ]
   const arm = (s, elbow, hand) => [
     limb([s * .225, .55, 0], elbow, .078, .066, coat), limb(elbow, hand, .066, .052, coat),
-    part(ball(.085), coat, { x: s * .215, y: .55 }), part(ball(.06), GLOVE, { x: hand[0], y: hand[1], z: hand[2] }),
+    part(ball(.085), coat, { x: s * .215, y: .55 }), ...glove(GLOVE, ...hand, .07, s),
   ]
   if (pose === 'glass') {
     p.push(...arm(-1, [-.35, .48, .2], [-.085, .79, .235]), ...arm(1, [.35, .48, .2], [.085, .79, .235]))

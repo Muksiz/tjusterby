@@ -2,6 +2,7 @@
 // a few poses. The model faces +z with its feet at the origin, WORKER_H tall to the hat's top: the size of the game's
 // other people (person.js HUMAN_H: 1.8 m at the cars' board scale), drawn at 1.8 and scaled by WORKER_SCALE.
 // workerParts gives its coloured parts (to merge many into one mesh: workers); worker gives one as a mesh.
+import { features, hand } from './features.js'
 import * as THREE from 'three/webgpu'
 import { part, merge, cyl, mesh, MAT } from '../../world/kit.js'
 import { skin, HUMAN_SCALE, HUMAN_H } from './person.js'
@@ -41,9 +42,10 @@ export function workerParts(i = 0, pose = 'stand') {
     p.push(limb(.07, .065, .5, BLUE, { x, y, rx, rz: side * rz }))
     const hx = x + side * Math.sin(rz) * .55, hy = y - Math.cos(rx) * .55, hz = Math.sin(rx) * .55
     p.push(part(cyl(.072, .072, .06, 7), HIVIS, { x: x + side * Math.sin(rz) * .3, y: y - Math.cos(rx) * .3 - .03, z: Math.sin(rx) * .3 }))
-    p.push(part(new THREE.SphereGeometry(.07, 6, 5), GLOVE, { x: hx, y: hy, z: hz }))
+    p.push(...hand(GLOVE, hx, hy, hz, .077, side))
     if (pose === 'reach' && k) p.push(part(new THREE.BoxGeometry(.05, .3, .05), 0x8d9294, { x: hx, y: hy + .15, z: hz }))
   })
+  p.push(...features(skin[i % skin.length], 1.56, .14))
   // the head and the hard hat (a dome with a brim)
   p.push(part(new THREE.SphereGeometry(.14, 9, 7), skin[i % skin.length], { y: 1.56 }))
   p.push(part(new THREE.SphereGeometry(.165, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hat, { y: 1.6 }))

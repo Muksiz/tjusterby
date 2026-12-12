@@ -2,6 +2,7 @@
 // rowboats and one on the shore; winter: ice fishers on boxes by their holes, someone drilling a new hole with an ice
 // auger (it turns), and a kicksled. update(t, k, night, still, gone) swaps the two with the ice (k: winter.js's, as the boats are hidden),
 // bobs the boats and jigs the rods (not with still), and hides it all once the paperclips have the bay (gone).
+import { features, hand } from '../assets/people/features.js'
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { rng } from './geo.js'
@@ -28,6 +29,11 @@ function angler(c, winter, y) {
     part(box(.35, .9, .7), 0x2b3a55, { x: .75, y: -.9 }), // shins
     part(cyl(.5, .55, 1.3, 8), c, { y: .2 }),
     part(new THREE.SphereGeometry(.42, 10, 8), SKIN, { y: 1.85 }),
+    ...features(SKIN, 1.85, .42, Math.PI / 2),
+    ...[-1, 1].flatMap(side => [
+      part(cyl(.115, .14, .72, 6), c, { y: 1.21, z: side * .4, rz: -1.88, ry: side * .45 }),
+      ...hand(SKIN, .62, .99, side * .088, .129, side),
+    ]),
     winter
       ? part(new THREE.SphereGeometry(.45, 10, 6, 0, 6.3, 0, 1.5), 0xc8312a, { y: 1.9 })
       : part(cyl(.46, .46, .22, 10), 0xe9d9a0, { y: 2.05 }),
@@ -54,6 +60,8 @@ function driller(c, stand) {
   const personMesh = mesh(merge([
     ...[-.25, .25].map(z => part(cyl(.2, .22, 1.5, 6), 0x2b3a55, { z })), // the legs
     part(cyl(.5, .55, 1.6, 8), c, { y: 1.5 }),
+    ...features(SKIN, 3.5, .42, Math.PI / 2),
+    ...[-1, 1].flatMap(side => hand(0x342f2c, .94, 2.64, .35 * side, .148, side)),
     part(new THREE.SphereGeometry(.42, 10, 8), SKIN, { y: 3.5 }),
     part(new THREE.SphereGeometry(.45, 10, 6, 0, 6.3, 0, 1.5), 0xc8312a, { y: 3.55 }),
     ...[-.35, .35].map(z => part(cyl(.13, .13, .85, 5), c, { x: .1, y: 2.8, z, rz: -1.75 })), // the arms, out to the crank

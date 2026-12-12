@@ -1,4 +1,5 @@
 // The man on a stool in the Hindhår forest, at the origin; where he sits and when is world/watcher.js.
+import { features, hand } from './features.js'
 import * as THREE from 'three/webgpu'
 import { part, merge, mesh, MAT } from '../../world/kit.js'
 
@@ -25,19 +26,18 @@ export function watcher() {
   // the torso pivots at the waist, so he can rock
   const torso = new THREE.Group(); torso.position.y = .45; hips.add(torso)
   torso.add(flat([part(C(.62, .78, 1.7, 8), SHIRT, { y: .85 })]))
-  // the head: wide staring eyes, googly pupils and a gaping mouth
+  // the head: round glasses and a gaping mouth
   const head = new THREE.Group(); head.position.y = 2.05; torso.add(head)
   head.add(flat([
     part(S(.48), SKIN), part(new THREE.SphereGeometry(.5, 10, 6, 0, Math.PI * 2, 0, 1.35), HAIR, { y: .04 }),
-    part(S(.16, 8, 6), 0x3a1f1f, { y: -.22, z: .42, sy: 1.2, sz: .6 }),
-    ...[-1, 1].flatMap(sd => [part(S(.15, 8, 6), 0xfbfaf4, { x: sd * .18, y: .12, z: .4 }), part(S(.06, 6, 5), 0x16221d, { x: sd * .18, y: .12, z: .53 })]),
+    ...features(SKIN, 0, .48, 0, true),
   ]))
-  // the arms: shoulder, upper arm, elbow, forearm and a big mitten of a hand
+  // the arms: shoulder, upper arm, elbow, forearm and a cupped hand
   const arm = x => {
     const shoulder = new THREE.Group(); shoulder.position.set(x, 1.5, 0); torso.add(shoulder)
     shoulder.add(flat([part(B(.4, 1.1, .4), SHIRT, { y: -.55 })]))
     const elbow = new THREE.Group(); elbow.position.y = -1.1; shoulder.add(elbow)
-    elbow.add(flat([part(B(.34, 1, .34), SKIN, { y: -.5 }), part(S(.26, 8, 6), SKIN, { y: -1.05, sx: 1.8, sy: 1.5, sz: 1.8 })]))
+    elbow.add(flat([part(B(.34, 1, .34), SKIN, { y: -.5 }), ...hand(SKIN, 0, -1.05, 0, .31, Math.sign(x))]))
     return { shoulder, elbow }
   }
   const right = arm(-.85), left = arm(.85)

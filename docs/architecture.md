@@ -49,7 +49,7 @@ The world is a 1:6-scale map of the real Borgå–Sköldvik and Lovisa areas (`w
 - **NDC & reversed depth:** `WebGPURenderer` uses `reversedDepthBuffer: true` (`WebGPUCoordinateSystem`, NDC `z ∈ [0, 1]`, behind-camera `z < 0`). Use `inViewZ(z, camera)` after `Vector3.project(camera)` and pass `(camera.coordinateSystem, camera.reversedDepth)` to `Frustum.setFromProjectionMatrix`.
 - **Live graphics quality (`Grafik -> Låg / Hög`):** `main.js` toggles `data-quality="low"` on `<html>` (disabling CSS glass blur) and calls `world.setQuality(q)` to update pixel ratio, shadows, tree/terrain LOD, road detail, vehicle LOD and particles without reload (only MSAA requires reload).
 - **Road edits & ghosts:** Player road actions (`S.roads.main` / `S.roads.lovisa`) replay on top of `roads.json` before terrain shaping. `keepWhole` preserves base street ghosts so game fleets keep their routes (hiding over bulldozed gaps via `hideOnGaps`) while background traffic reroutes.
-- **3D assets (`src/assets/`):** Organised by family (`buildings/`, `vehicles/`, `machines/`, `nature/`, `people/`, `lovisa/`, `tabletop/`). Each asset builds its geometry at the origin with no world/game dependencies; `vehicles/models.js` registers vehicle builders and `vehicles/detail.js` adds close-up `THREE.LOD` meshes. Tinkercad OBJ+MTL exports can be imported with `scripts/model-import.js` (see `src/assets/vehicles/README.md`).
+- **3D assets (`src/assets/`):** Organised by family (`buildings/`, `vehicles/`, `machines/`, `nature/`, `people/`, `lovisa/`, `tabletop/`). `people/features.js` builds the board cast’s round glasses, faces and hands as coloured geometry merged into each model. Each asset builds its geometry at the origin with no world/game dependencies; `vehicles/models.js` registers vehicle builders and `vehicles/detail.js` adds close-up `THREE.LOD` meshes. Tinkercad OBJ+MTL exports can be imported with `scripts/model-import.js` (see `src/assets/vehicles/README.md`).
 
 ## Developer and debug tools
 
@@ -79,11 +79,14 @@ The [summer trailer](../cinematics/trailer/README.md) shares the intro's sky, ca
 seeded noise and WAV encoder. `trailer/film.js` defines the edit, card text, beat interval and review
 samples. `trailer/main.js` draws both cards separately, builds a sky reflection per set and applies
 depth of field and grading. `trailer/reels/index.js` dispatches each cut by name
-to a scene builder. The builder constructs its set once and poses it from absolute time, so the review
+to a scene builder. Short inserts reuse a slice of a named scene or a framed painting from `art/gallery.js`.
+The builder constructs its set once and poses it from absolute time, so the review
 tools can seek directly to a pose. The film's own meshes, procedural surfaces, camera moves
-and weather live in `trailer/art/`. `art/players.js` poses the few characters and
+and weather live in `trailer/art/`. The bridge and sea shots share `art/port.js`. The convoy uses the
+game’s tanker meshes with independently rotating axles in `art/convoy.js`. The film cast shares
+`intro/gfx/hand.js` and the head from `intro/gfx/driver.js`. `art/players.js` poses the characters and
 `art/ocean.js` holds the underwater shaders and animals. `trailer/sound.js` decodes the external song at 48 kHz and
-`trailer/foley.js` generates effects against the same edit, following the recording's level.
+`trailer/foley.js` generates effects against the same edit, following the recording's level. Each cue ends by the cut boundary. The optional recording does not determine the picture length.
 
 The two-file `example/` film demonstrates the shared interface.
 

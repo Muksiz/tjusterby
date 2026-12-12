@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { buildHand } from './hand.js'
 import { fleeceTexture } from './textures.js'
 import { DRIVER, T, hour } from '../lib/timeline.js'
 import { smooth, clamp, noise1 } from '../lib/rand.js'
@@ -206,8 +207,9 @@ function screenPainter() {
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath() }
 function tri(g, x, y, dir) { g.beginPath(); g.moveTo(x - dir * 14, y - 20); g.lineTo(x + dir * 14, y); g.lineTo(x - dir * 14, y + 20); g.fill() }
 
-export function buildDriver({ env }) {
+export function buildDriver({ env, gesture = false }) {
   const d = new THREE.Group()
+  d.name = 'driver'
   const fleece = fleeceTexture(); fleece.repeat.set(2, 2)
   const M = {
     jacket: new THREE.MeshStandardMaterial({ map: fleece, roughness: .92 }), // the hoodie
@@ -247,77 +249,7 @@ export function buildDriver({ env }) {
     const sh = new THREE.Mesh(segment(.05, .042, .42), M.jeans); aim(sh, new THREE.Vector3(.0, .5, DRV + sd * .11), new THREE.Vector3(.25, .14, DRV + sd * .11)); d.add(sh)
   }
 
-  // the head: kept simple. A rounded head, small nose, ears, eyes behind thin round glasses, a mouth that smiles,
-  // fair hair showing under the hat
-  const head = new THREE.Group(), face = new THREE.Group()
-  head.add(face)
-  face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.095, 32, 24), { sy: 1.1, sz: .92 }), M.skin))
-  face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.016, 14, 10), { x: .094, y: -.016, sx: 1.2, sy: .9, sz: .85 }), M.skin)) // the nose
-  for (const sd of [-1, 1]) {
-    face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.02, 14, 10), { x: -.008, y: -.01, z: sd * .088, sx: .75, sy: 1.25, sz: .3 }), M.skinSh)) // ears
-    const eye = new THREE.Group()
-    eye.add(new THREE.Mesh(put(new THREE.SphereGeometry(.013, 16, 12), { sx: .55 }), M.white))
-    eye.add(new THREE.Mesh(put(new THREE.SphereGeometry(.0072, 12, 8), { x: .0055, sx: .5 }), M.iris))
-    eye.position.set(.083, .008, sd * .034)
-    face.add(eye)
-  }
-  // the glasses: two thin round rims, a bridge, the arms back to the ears
-  const glasses = merge([
-    ...[-1, 1].map(sd => put(new THREE.TorusGeometry(.021, .0023, 8, 32), { x: .1, y: .008, z: sd * .035, ry: Math.PI / 2 })),
-    put(new THREE.CylinderGeometry(.0018, .0018, .028, 6), { x: .104, y: .012, rx: Math.PI / 2 }),
-    ...[-1, 1].map(sd => put(new THREE.CylinderGeometry(.0018, .0018, .1, 6), { x: .05, y: .01, z: sd * .07, rz: Math.PI / 2, ry: sd * .32 })),
-  ])
-  face.add(new THREE.Mesh(glasses, M.dark))
-  face.add(new THREE.Mesh(merge([-1, 1].map(sd => put(new THREE.CircleGeometry(.0205, 24), { x: .1, y: .008, z: sd * .035, ry: Math.PI / 2 }))), new THREE.MeshStandardMaterial({ color: 0xbfd8ff, transparent: true, opacity: .12, roughness: .05, metalness: .3, envMap: env, side: THREE.DoubleSide, depthWrite: false })))
-  // fair hair under the hat: at the back and over the ears
-  face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.099, 24, 12, -Math.PI * .45, Math.PI * .9, Math.PI * .3, Math.PI * .26), { sy: 1.08 }), M.hair))
-  for (const sd of [-1, 1]) face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.03, 12, 8), { x: .005, y: .03, z: sd * .082, sx: 1.4, sy: .9, sz: .5 }), M.hair))
-  // the mouth is rebuilt from the smile
-  const mouth = new THREE.Mesh(new THREE.BufferGeometry(), M.lip)
-  face.add(mouth)
-  const curve = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 16, r, 6)
-  let lastSmile = -1
-  function setFace(smile) {
-    if (Math.abs(smile - lastSmile) < .01) return
-    lastSmile = smile
-    const up = .011 * smile, wide = .005 * smile
-    mouth.geometry.dispose()
-    mouth.geometry = curve([[.078, -.042 + up, -.024 - wide], [.088, -.048 + up * .3, -.011], [.091, -.049 - .002 * smile, 0], [.088, -.048 + up * .3, .011], [.078, -.042 + up, .024 + wide]], .003)
-  }
-  setFace(0)
-  // the cap: a red six-panel baseball cap with a button on top and a curved brim, worn forwards
-  const hat = new THREE.Group()
-  hat.add(new THREE.Mesh(put(new THREE.SphereGeometry(.101, 36, 16, 0, Math.PI * 2, 0, Math.PI / 2), { sy: .9 }), M.cap))
-  // the crown's lower band comes down snug round the head, so no forehead shows between the cap and its brim
-  hat.add(new THREE.Mesh(put(new THREE.CylinderGeometry(.101, .099, .03, 36, 1, true), { y: -.015 }), M.cap))
-  // the sweatband's dark edge, round the back and sides only: none of it shows above the brim
-  hat.add(new THREE.Mesh(put(new THREE.CylinderGeometry(.1, .099, .006, 36, 1, true, Math.PI / 2 + 1.05, Math.PI * 2 - 2.1), { y: -.031 }), M.capDark))
-  // the panels' seams and the eyelets
-  const seams = []
-  for (let i = 0; i < 6; i++) {
-    const a = i * Math.PI / 3 + Math.PI / 6
-    const pts = []
-    for (let k = 0; k <= 12; k++) { const ph = k / 12 * Math.PI / 2; pts.push(new THREE.Vector3(Math.cos(a) * Math.cos(ph) * .1025, Math.sin(ph) * .0915, Math.sin(a) * Math.cos(ph) * .1025)) }
-    seams.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, .0012, 4))
-    seams.push(put(new THREE.CircleGeometry(.0028, 8), { x: Math.cos(a) * .076, y: .062, z: Math.sin(a) * .076, ry: -a + Math.PI / 2, rx: -.8 }))
-  }
-  hat.add(new THREE.Mesh(merge(seams), M.capDark))
-  hat.add(new THREE.Mesh(put(new THREE.SphereGeometry(.009, 12, 8), { y: .091, sy: .6 }), M.cap)) // the button
-  // the brim: a half-ellipse, curved down at the sides
-  const brimShape = new THREE.Shape()
-  brimShape.moveTo(0, -.092)
-  brimShape.absellipse(0, 0, .085, .092, -Math.PI / 2, Math.PI / 2, false)
-  brimShape.lineTo(0, -.092)
-  const brimG = new THREE.ExtrudeGeometry(brimShape, { depth: .006, bevelEnabled: true, bevelThickness: .002, bevelSize: .002, bevelSegments: 2, curveSegments: 24 })
-  brimG.rotateX(Math.PI / 2)
-  const bp = brimG.attributes.position
-  for (let i = 0; i < bp.count; i++) { const z = bp.getZ(i), x = bp.getX(i); bp.setY(i, bp.getY(i) - 2.2 * z * z * Math.min(1, x / .05)) } // curved down at the sides, but flush with the band where it joins
-  brimG.computeVertexNormals()
-  const brim = new THREE.Mesh(brimG, M.cap)
-  brim.position.set(.05, -.024, 0); brim.rotation.z = -.08 // its root sunk into the band: no gap at the seam
-  hat.add(brim)
-  hat.position.set(-.004, .05, 0); hat.rotation.z = .1
-  head.add(hat)
+  const { head, setFace } = buildHead(M, env)
   // the neck under the collar
   const neck = new THREE.Mesh(put(new THREE.CylinderGeometry(.038, .042, .1, 16), {}), M.skin)
   d.add(neck)
@@ -325,20 +257,15 @@ export function buildDriver({ env }) {
 
   // arms: upper and lower segments in the jacket's sleeve, a hand at the end
   const UL = .3, LL = .29
-  const mkArm = () => {
+  const mkArm = (side, pose) => {
     const up = new THREE.Mesh(segment(.05, .042, UL), M.jacket), lo = new THREE.Mesh(segment(.042, .036, LL), M.jacket)
-    const hand = new THREE.Group()
-    hand.add(new THREE.Mesh(put(new RoundedBoxGeometry(.07, .025, .058, 3, .01), {}), M.skin))
-    for (let i = 0; i < 4; i++) hand.add(new THREE.Mesh(put(new THREE.CapsuleGeometry(.0072, .034, 4, 8), { x: .042, y: -.005, z: -.021 + i * .014, rz: -Math.PI / 2 - .5 }), M.skin))
-    const thumb = new THREE.Group(); thumb.position.set(.017, .004, .03)
-    thumb.add(new THREE.Mesh(put(new THREE.CapsuleGeometry(.0085, .03, 4, 8), { x: .019, rz: -Math.PI / 2, ry: -.5 }), M.skin))
-    hand.add(thumb)
+    const { hand, thumb } = buildHand(M.skin, side, pose)
     // the cuff of the sleeve
     hand.add(new THREE.Mesh(put(new THREE.CylinderGeometry(.038, .038, .03, 14), { x: -.045, rz: Math.PI / 2 }), M.jacket))
     d.add(up, lo, hand)
     return { up, lo, hand, thumb }
   }
-  const armL = mkArm(), armR = mkArm()
+  const armL = mkArm(1, gesture ? 'gesture' : 'grip'), armR = mkArm(-1)
 
   // the phone
   const phone = new THREE.Group()
@@ -454,7 +381,82 @@ export function buildDriver({ env }) {
     armR.thumb.rotation.z = -.6 * thumb
     armR.thumb.rotation.y = .3 * thumb
   }
-  Object.assign(d.userData, { head, handL: armL.hand })
+  Object.assign(d.userData, { head, phone, handL: armL.hand })
   d.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
   return d
+}
+
+export function buildHead(M, env) {
+  // the head: kept simple. A rounded head, small nose, ears, eyes behind thin round glasses, a mouth that smiles,
+  // fair hair showing under the hat
+  const head = new THREE.Group(), face = new THREE.Group()
+  head.add(face)
+  face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.095, 32, 24), { sy: 1.1, sz: .92 }), M.skin))
+  face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.016, 14, 10), { x: .094, y: -.016, sx: 1.2, sy: .9, sz: .85 }), M.skin)) // the nose
+  for (const sd of [-1, 1]) {
+    face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.02, 14, 10), { x: -.008, y: -.01, z: sd * .088, sx: .75, sy: 1.25, sz: .3 }), M.skinSh)) // ears
+    const eye = new THREE.Group()
+    eye.add(new THREE.Mesh(put(new THREE.SphereGeometry(.013, 16, 12), { sx: .55 }), M.white))
+    eye.add(new THREE.Mesh(put(new THREE.SphereGeometry(.0072, 12, 8), { x: .0055, sx: .5 }), M.iris))
+    eye.position.set(.083, .008, sd * .034)
+    face.add(eye)
+  }
+  // the glasses: two thin round rims, a bridge, the arms back to the ears
+  const glasses = merge([
+    ...[-1, 1].map(sd => put(new THREE.TorusGeometry(.021, .0023, 8, 32), { x: .1, y: .008, z: sd * .035, ry: Math.PI / 2 })),
+    put(new THREE.CylinderGeometry(.0018, .0018, .028, 6), { x: .104, y: .012, rx: Math.PI / 2 }),
+    ...[-1, 1].map(sd => put(new THREE.CylinderGeometry(.0018, .0018, .1, 6), { x: .05, y: .01, z: sd * .07, rz: Math.PI / 2, ry: sd * .32 })),
+  ])
+  face.add(new THREE.Mesh(glasses, M.dark))
+  face.add(new THREE.Mesh(merge([-1, 1].map(sd => put(new THREE.CircleGeometry(.0205, 24), { x: .1, y: .008, z: sd * .035, ry: Math.PI / 2 }))), new THREE.MeshStandardMaterial({ color: 0xbfd8ff, transparent: true, opacity: .12, roughness: .05, metalness: .3, envMap: env, side: THREE.DoubleSide, depthWrite: false })))
+  // fair hair under the hat: at the back and over the ears
+  face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.099, 24, 12, -Math.PI * .45, Math.PI * .9, Math.PI * .3, Math.PI * .26), { sy: 1.08 }), M.hair))
+  for (const sd of [-1, 1]) face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.03, 12, 8), { x: .005, y: .03, z: sd * .082, sx: 1.4, sy: .9, sz: .5 }), M.hair))
+  // the mouth is rebuilt from the smile
+  const mouth = new THREE.Mesh(new THREE.BufferGeometry(), M.lip)
+  face.add(mouth)
+  const curve = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 16, r, 6)
+  let lastSmile = -1
+  function setFace(smile) {
+    if (Math.abs(smile - lastSmile) < .01) return
+    lastSmile = smile
+    const up = .011 * smile, wide = .005 * smile
+    mouth.geometry.dispose()
+    mouth.geometry = curve([[.078, -.042 + up, -.024 - wide], [.088, -.048 + up * .3, -.011], [.091, -.049 - .002 * smile, 0], [.088, -.048 + up * .3, .011], [.078, -.042 + up, .024 + wide]], .003)
+  }
+  setFace(0)
+  // the cap: a red six-panel baseball cap with a button on top and a curved brim, worn forwards
+  const hat = new THREE.Group()
+  hat.add(new THREE.Mesh(put(new THREE.SphereGeometry(.101, 36, 16, 0, Math.PI * 2, 0, Math.PI / 2), { sy: .9 }), M.cap))
+  // the crown's lower band comes down snug round the head, so no forehead shows between the cap and its brim
+  hat.add(new THREE.Mesh(put(new THREE.CylinderGeometry(.101, .099, .03, 36, 1, true), { y: -.015 }), M.cap))
+  // the sweatband's dark edge, round the back and sides only: none of it shows above the brim
+  hat.add(new THREE.Mesh(put(new THREE.CylinderGeometry(.1, .099, .006, 36, 1, true, Math.PI / 2 + 1.05, Math.PI * 2 - 2.1), { y: -.031 }), M.capDark))
+  // the panels' seams and the eyelets
+  const seams = []
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3 + Math.PI / 6
+    const pts = []
+    for (let k = 0; k <= 12; k++) { const ph = k / 12 * Math.PI / 2; pts.push(new THREE.Vector3(Math.cos(a) * Math.cos(ph) * .1025, Math.sin(ph) * .0915, Math.sin(a) * Math.cos(ph) * .1025)) }
+    seams.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, .0012, 4))
+    seams.push(put(new THREE.CircleGeometry(.0028, 8), { x: Math.cos(a) * .076, y: .062, z: Math.sin(a) * .076, ry: -a + Math.PI / 2, rx: -.8 }))
+  }
+  hat.add(new THREE.Mesh(merge(seams), M.capDark))
+  hat.add(new THREE.Mesh(put(new THREE.SphereGeometry(.009, 12, 8), { y: .091, sy: .6 }), M.cap)) // the button
+  // the brim: a half-ellipse, curved down at the sides
+  const brimShape = new THREE.Shape()
+  brimShape.moveTo(0, -.092)
+  brimShape.absellipse(0, 0, .085, .092, -Math.PI / 2, Math.PI / 2, false)
+  brimShape.lineTo(0, -.092)
+  const brimG = new THREE.ExtrudeGeometry(brimShape, { depth: .006, bevelEnabled: true, bevelThickness: .002, bevelSize: .002, bevelSegments: 2, curveSegments: 24 })
+  brimG.rotateX(Math.PI / 2)
+  const bp = brimG.attributes.position
+  for (let i = 0; i < bp.count; i++) { const z = bp.getZ(i), x = bp.getX(i); bp.setY(i, bp.getY(i) - 2.2 * z * z * Math.min(1, x / .05)) } // curved down at the sides, but flush with the band where it joins
+  brimG.computeVertexNormals()
+  const brim = new THREE.Mesh(brimG, M.cap)
+  brim.position.set(.05, -.024, 0); brim.rotation.z = -.08 // its root sunk into the band: no gap at the seam
+  hat.add(brim)
+  hat.position.set(-.004, .05, 0); hat.rotation.z = .1
+  head.add(hat)
+  return { head, hat, setFace }
 }

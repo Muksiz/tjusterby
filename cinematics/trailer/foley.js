@@ -2,7 +2,7 @@ import { rng } from '../intro/lib/rand.js'
 import { cuts, beat } from './film.js'
 
 const tau = 2 * Math.PI
-const cue = Object.fromEntries(cuts.map((c) => [c.id, c.start]))
+const cue = Object.fromEntries(cuts.map((c) => [c.id, c]))
 
 // Envelope follower at 50 Hz. Look ahead one block so a quiet passage can start
 // without bringing a prop sound up over the performance. Retain the original fade.
@@ -35,8 +35,8 @@ export function mixFoley(l, r, rate, scored) {
   const random = rng(71)
   const white = () => 2 * random() - 1
   function sound(id, offset, seconds, gain, pan, generate) {
-    const start = Math.round((cue[id] + offset) * rate)
-    const frames = Math.min(Math.round(seconds * rate), l.length - start)
+    const start = Math.round((cue[id].start + offset) * rate)
+    const frames = Math.min(Math.round(seconds * rate), Math.min(l.length, Math.round(cue[id].end * rate)) - start)
     const a = Math.cos(((pan + 1) * Math.PI) / 4) * gain
     const b = Math.sin(((pan + 1) * Math.PI) / 4) * gain
     for (let j = 0; j < frames; j++) {
@@ -131,7 +131,8 @@ export function mixFoley(l, r, rate, scored) {
     [0.4, 43],
   ])
     engine('blockade', 0.05, 3.95, f, f, pan)
-  for (let i = 0; i < 8; i++) impact('blockade', (0.12 + 0.09 * i) * 4.07, 900 + 60 * (i % 3), 0.04, 0.6 * Math.sin(i * 3))
+  for (let i = 0; i < 8; i++)
+    impact('blockade', (0.12 + 0.09 * i) * 4.07, 900 + 60 * (i % 3), 0.04, 0.6 * Math.sin(i * 3))
   hiss('cutting', 0.3, 1.2, 0.18, 0.22, 323, 2366)
   impact('cutting', 2.95, 71, 0.091, 0.31)
   engine('tailback', 0.01, 2.421, 61, 46, 0.57)
@@ -147,9 +148,6 @@ export function mixFoley(l, r, rate, scored) {
   tone('tumble', 3.1, 1.2, 420, 1180, 0.04, 0.2)
   impact('tumble', 4.6, 1650, 0.07, 0.4)
   tone('spiral', 0.1, 5.1, 1250, 330, 0.035)
-  hiss('garage', 1.157, 1.048, 0.088, -0.347, 2096, 7858)
-  for (let i = 0; i < 21; i++) tone('garage', 2.2 + i * 0.19, 0.097, 2647 + 72 * i, 2941, 0.022, 0.7 * Math.cos(i))
-  impact('garage', 6.509, 1793, 0.065, 0.037)
   // Under water everything is low and round, with bubbles on top.
   for (const id of ['reef', 'city']) {
     hiss(id, 0, id === 'reef' ? 9.7 : 5.7, 0.09, 0, 60, 420)
@@ -159,40 +157,33 @@ export function mixFoley(l, r, rate, scored) {
     }
   }
   splash('reef', 0.02, 0.1)
-  engine('garage', 9.687, 1.158, 28, 92, 0.373)
   for (const u of [0.13, 0.385, 0.64]) impact('seal', u * 4.07, 96, 0.16, 0.1)
   for (const id of ['carpark', 'station', 'rink', 'city']) hiss(id, 0, 5.3, 0.03, 0, 80, 520)
   for (let i = 0; i < 9; i++) impact('station', 0.3 + i * 0.55, 310, 0.03, 0.3)
   engine('googol', 0.02, 9.4, 58, 46, 0.1)
   hiss('googol', 2.6, 4.6, 0.05, -0.5, 120, 1400)
   hiss('racks', 0, 5.42, 0.054, 0.36, 449, 3841)
-  hiss('lastbus', 3.728, 0.922, 0.19, 0.28, 626, 3713)
   impact('kettle', 3.9, 733, 0.103, 0.42)
   hiss('elk', 1.79, 1.032, 0.121, -0.31, 583, 3689)
   for (const f of [523, 659, 784]) tone('tide', 0.389, 1.39, f, f * 0.983, 0.034, 0.137)
   hiss('tide', 0.212, 4.9, 0.1, 0.3, 120, 1900)
   engine('skytrain', 0.3, 7.2, 55, 41, 0.1)
   for (let i = 0; i < 10; i++) impact('skytrain', 3 + i * 0.244, i % 2 ? 78 : 94, 0.06, 0.2)
-  hiss('bales', 0.3, 4.6, 0.07, 0.4, 170, 1500)
   for (const [id, at0, n] of [
     ['lobster', 0.3, 5],
-    ['sunflowers', 0.4, 8],
     ['skyfish', 1, 6],
     ['poolrooms', 1.2, 6],
     ['drift', 5.4, 8],
     ['sauna', 0.8, 6],
-    ['garage', 9.5, 5],
     ['chamber', 0.6, 8],
     ['feast', 0.2, 8],
     ['maquette', 0.8, 6],
-    ['cumulus', 0.6, 8],
     ['racks', 0.4, 8],
     ['pulse', 6.8, 8],
     ['reef', 1.2, 8],
     ['spiral', 0.3, 8],
     ['facade', 0.2, 8],
     ['lampposts', 0.3, 8],
-    ['broadcast', 0.1, 6],
     ['cake', 0.2, 8],
     ['doors', 0.6, 8],
     ['tide', 3.4, 6],
@@ -201,11 +192,7 @@ export function mixFoley(l, r, rate, scored) {
     ['midnight', 3.5, 8],
   ])
     sparkle(id, at0, n)
-  for (const [id, at0] of [
-    ['cake', 0.1],
-    ['garage', 9.4],
-  ])
-    pop(id, at0)
+  for (const [id, at0] of [['cake', 0.1]]) pop(id, at0)
   for (let i = 0; i < 9; i++) {
     const time = 0.05 + i * 0.076 * 11
     impact('midnight', time, 52, 0.11, 0.5 * Math.sin(i * 7))

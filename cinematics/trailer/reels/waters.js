@@ -1,19 +1,12 @@
 // The sea, the cloud sea, and the things that cross both.
+import { player } from '../art/players.js'
 import { perch } from '../art/shore.js'
 import { skiff } from '../art/town.js'
 import { train, viaduct } from '../art/transport.js'
 import { railDetails } from '../art/municipality.js'
 import { ground } from '../art/trees.js'
 import { volume } from '../art/clouds.js'
-import {
-  mapPlate,
-  mood,
-  moon,
-  moonPath,
-  door,
-  chair,
-  sunflower,
-} from '../art/dream.js'
+import { mapPlate, mood, moon, moonPath, door, chair } from '../art/dream.js'
 import { glide, breathe, capsize } from '../art/lens.js'
 import {
   T,
@@ -40,28 +33,14 @@ import {
   type,
 } from '../art/workshop.js'
 
-// Sunflowers along the shore, turning after the light.
-function sunflowers(env) {
+// A breath between the bridge and the shoal.
+function inlet(env) {
   const p = env.set('clear', 'sea', 30, 170)
   mood(env, 'sunny')
   env.noDOF = true
   const bank = oval(p, ground(0x46532a, 0x6b7440, 0x8a7f52), 0, -0.5, -8, 30, 1.1, 5)
   bank.receiveShadow = true
-  const grove = range(21, (i) =>
-    sunflower(
-      p,
-      (i - 10) * 1.9 + sin(i * 4),
-      -5.5 - 4 * Math.abs(sin(i * 2.1)),
-      2.6 + 1.5 * ((i * 0.618) % 1),
-      0.3 + 0.14 * ((i * 0.37) % 1),
-    ),
-  )
-  return (cam, u, t) => {
-    grove.forEach(({ root, head }, i) => {
-      root.rotation.z = 0.025 * sin(t * 1.1 + i * 0.6)
-      head.rotation.z = 0.03 * sin(t * 1.3 + i)
-      head.rotation.y = 0.35 * sin(u * 4 + 0.4)
-    })
+  return (cam, u) => {
     glide(cam, [[-6, 0.8, 7], [0, 3, -8], 44, 0.05], [[2, 2.6, 5.5], [1.6, 4.3, -8], 47, -0.03], E(u, -0.1, 1.1))
   }
 }
@@ -72,7 +51,14 @@ function skyfish(env) {
   mood(env, 'dusk', 0.006)
   env.noDOF = true
   const boat = skiff(p, -0.2, 0, 0x30414d)
-  const pole = node(boat, 0.39, 0.5, 0)
+  const angler = player(boat, 2)
+  const pole = node(boat, 0.37, 0.67, 0.085)
+  drum(pole, oak, 0.016, 0.018, 0, 0.03, 0.38).rotation.z = -0.73
+  drum(pole, steel, 0.025, -0.054, 0, 0.063, 0.071, 'z')
+  tube(pole, lit(0xffefd4, 0.86), 0.006, [1.4, 2, 0], [1.92, 1.33, 0], [2.25, 0.25, 0], [2.35, -0.84, 0])
+  oval(pole, red, 2.34, -0.67, 0, 0.042, 0.095, 0.042)
+  for (let i = 1; i <= 5; i++)
+    oval(pole, steel, (1.4 * i) / 5 + 0.093 * sin((i * PI) / 5), 0.4 * i - 0.049 * sin((i * PI) / 5), 0, 0.021)
   tube(pole, iron, 0.013, [0, 0, 0], [0.8, 0.9, 0], [1.4, 2, 0])
   const lantern = node(boat, -1.6, 0.8, 0)
   drum(lantern, iron, 0, -0.2, 0, 0.02, 0.5)
@@ -89,6 +75,21 @@ function skyfish(env) {
   const glints = moonPath(p, -8, -90, 9, 0xb58a72, 70)
   return (cam, u, t) => {
     glints(t)
+    angler.pose(t, {
+      at: [0, 0.56, 0],
+      turn: PI / 2,
+      sit: true,
+      pitch: -0.5 - 0.16 * sin(t),
+      yaw: 0.35 * sin(t * 0.71),
+      hands: [
+        [-0.1, 0.09, 0.31],
+        [-0.045, 0.24, 0.45],
+      ],
+      wrists: [
+        [0.72, 0, 0],
+        [0.73, 0, 0],
+      ],
+    })
     boat.position.y = 0.05 * sin(t * 1.3)
     boat.rotation.z = 0.03 * sin(t)
     shoal.forEach(({ holder, fish, move }, i) => {
@@ -182,7 +183,15 @@ function skytrain(env) {
         // the tops of empty seats
         slab(express, 0x7a3b36, -13 * j + i * 1.317 - 0.2, 2.06, s * 1.472, 0.34, 0.5, 0.012)
       }
-  volume(env, 'bank', [0, 0.5, -40], [330, 13, 210], { density: 1.1, detail: 0.75, seed: 3, steps: 90, sun: 0xe0b394, shade: 0x6a6b86, mist: 0.006 })
+  volume(env, 'bank', [0, 0.5, -40], [330, 13, 210], {
+    density: 1.1,
+    detail: 0.75,
+    seed: 3,
+    steps: 90,
+    sun: 0xe0b394,
+    shade: 0x6a6b86,
+    mist: 0.006,
+  })
   env.sky.uniforms.uGlow.value.multiplyScalar(0.12)
   const m = moon(p, 16, 52, -250, 15, 0xe3d6c4, 0.22, 0x7b7388)
   const beams = light(express, 0xffe8b8, 20, 9, 2, 0)
@@ -288,5 +297,5 @@ function midnight(env) {
   }
 }
 
-const waters = { sunflowers, skyfish, tide, skytrain, midnight }
+const waters = { inlet, skyfish, tide, skytrain, midnight }
 export const water = (env, id) => waters[id]?.(env)

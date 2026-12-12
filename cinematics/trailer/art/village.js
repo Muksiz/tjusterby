@@ -35,7 +35,7 @@ const board = new T.BoxGeometry(1, 1, 1)
 function pane(p, x, y, z, on = false, w = 1.35, h = 1.25) {
   const q = node(p, x, y, z)
   slab(q, trim, 0, 0, 0, w + 0.2, h + 0.2, 0.06)
-  slab(q, on ? warm : dark, 0, 0, 0.025, w, h, 0.03)
+  slab(q, on ? warm : dark, 0, 0, 0.025, w, h, 0.03).name = 'window'
   slab(q, trim, w * 0.2, 0, 0.045, 0.06, h, 0.03)
   slab(q, trim, 0, -h / 2 - 0.12, 0.06, w + 0.26, 0.04, 0.16)
   return q
