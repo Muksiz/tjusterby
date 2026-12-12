@@ -128,7 +128,7 @@ export function runsOf(a, b, ok) {
   for (let k = a; k < b; k++) { if (!ok(k)) continue; let j = k; while (j < b && ok(j)) j++; out.push([k, j]); k = j }
   return out
 }
-// ploughed: roads and rail take no snow in winter (see winter.js)
+// ploughed: paved roads and rail take no snow in winter (see winter.js)
 export const clear = m => { m.userData.noSnow = true; return m }
 
 // ---------- textures ----------
@@ -154,7 +154,7 @@ function roadTexture(kind, plain = false) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
 }
-function gravelMaps() {
+export function gravelMaterial() {
   const { width, height, color, normal } = gravelTile()
   const texture = data => {
     const t = new THREE.DataTexture(data, width, height)
@@ -168,7 +168,9 @@ function gravelMaps() {
   }
   const map = texture(color)
   map.colorSpace = THREE.SRGBColorSpace
-  return { map, normalMap: texture(normal) }
+  const m = standardMat({ map, normalMap: texture(normal), color: 0xf2f2f2, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  m.userData.snowMask = true
+  return m
 }
 // a cobbled street (kullersten): rows of grey granite setts, each a little different, in dark joints, and a band of
 // long kerb stones down each edge (plain: none, for a junction). Each row is offset half a sett from the one before
@@ -212,7 +214,7 @@ function mats() {
     surface: { vag: asphalt('road'), ramp: asphalt('road'), gata: asphalt('gata'), motorvag: asphalt('e18') },
     cobble: clear(standardMat({ map: cobbleTexture(), roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     cobbleNode: clear(standardMat({ map: cobbleTexture(true), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
-    gravel: clear(standardMat({ ...gravelMaps(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    gravel: gravelMaterial(),
     // a junction's own asphalt, the road through it's (plain: no lines), under the roads that meet there
     node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, clear(standardMat({ map: roadTexture(k, true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))])),
     ringTop: clear(standardMat({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),

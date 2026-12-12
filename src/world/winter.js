@@ -1,12 +1,12 @@
 // Winter: snow on everything that faces up, sea ice, and falling snow.
 // Snow is a TSL patch on WorldStandardMaterial (like gemify in gem.js): it whitens surfaces by how much
 // they face up and fades in with uSnow, so nothing has to be repainted. A material with userData.noSnow
-// (roads, rail, water) keeps its colour.
+// (paved roads, rail, water) keeps its colour.
 import * as THREE from 'three/webgpu'
 import {
   uniform, renderGroup, Fn, If, float, vec2, vec3, sin, dot, cross, dFdx, dFdy, fract, floor,
   atan, length, smoothstep, mix, max, clamp, uv, positionWorld, positionView,
-  instancedBufferAttribute, varying, diffuseColor,
+  instancedBufferAttribute, varying, diffuseColor, materialColor,
 } from 'three/tsl'
 import { standardMat } from './material.js'
 import { lerp } from './geo.js'
@@ -30,9 +30,12 @@ export const snowUniforms = { uSnow, uSpot }
 export function snowify(m) {
   if (!m?.isWorldStandardMaterial || m.userData.snow || m.userData.noSnow || m.userData.gem) return
   m.userData.snow = true
+  const masked = m.userData.snowMask
   m.fx.snow = {
-    key: 'snow2',
+    key: masked ? 'snow2-masked' : 'snow2',
     apply(_builder, st) {
+      // Read the original texel alpha before the branch. Opaque surfaces already have diffuseColor.a = 1.
+      const coverage = masked ? materialColor.a.toVar() : null
       If(uSnow.greaterThan(0.001).or(uSpot.z.greaterThan(0.0)), () => {
         const posW = positionWorld
         // flat world normal from screen derivatives; faces the camera, which is always above the board
@@ -54,6 +57,7 @@ export function snowify(m) {
           .mul(float(0.86).add(sH.mul(0.14)))
           .mul(max(uSnow, sSpot))
           .toVar()
+        if (coverage) sK.mulAssign(coverage)
         if (st.gemK) sK.mulAssign(float(1.0).sub(st.gemK))
         const sL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))
         diffuseColor.rgb.assign(

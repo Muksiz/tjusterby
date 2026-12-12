@@ -20,6 +20,7 @@ import { createForest } from '../src/world/scenery.js'
 import { buildParticles } from '../src/world/particles.js'
 import { buildSky } from '../src/world/sky.js'
 import { buildTanker } from '../src/world/tanker.js'
+import { gravelMaterial } from '../src/world/roadmesh.js'
 import { bake as bakeRoads } from '../src/world/roads.js'
 import { debugView } from '../src/world/debugview.js'
 import { crownMat, chunkTreeMat, wind } from '../src/assets/nature/tree.js'
@@ -296,6 +297,15 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
           expect(renderGroupUbo.update()).toBe(true)
           expect(renderGroupUbo.values[snowEntry.offset]).toBe(0)
         }
+
+        // Gravel shares the season toggle with trees, with snow coverage from its opaque map's alpha.
+        const gravel = gravelMaterial()
+        snowify(gravel)
+        expect(gravel.fx.snow.key).toBe('snow2-masked')
+        const gravelShader = compileShaders(new THREE.Mesh(geo, gravel), isWebGPU)
+        const gravelGroup = gravelShader.builder.getBindings().find(bg => bg.name === 'render')
+        const uniforms = gravelGroup.bindings.find(b => b.isNodeUniformsGroup).uniforms
+        expect(uniforms.some(u => u.nodeUniform.node === snowUniforms.uSnow)).toBe(true)
 
         // Road clipUnderLots (lotU, ringU) and water (waterTime, waterSky, uIce) also use shared renderGroup
         const mRoad = standardMat({ color: 0x333333 })
