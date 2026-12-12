@@ -44,6 +44,7 @@ export const REASONS = {
   ring: ['Lämnar företräde i rondellen', 'yield'],
   junction: ['Lämnar företräde i korsningen', 'yield'],
   merge: ['Väntar på lucka på E18', 'yield'],
+  bend: ['Väntar på mötande i en snäv kurva', 'yield'],
   ahead: ['I kö bakom ett fordon', 'queue'],
   path: ['Något står i vägen', 'queue'],
   box: ['Ingen plats efter korsningen', 'queue'],

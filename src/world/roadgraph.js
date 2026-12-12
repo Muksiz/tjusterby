@@ -20,7 +20,7 @@ import { BOARD, clamp, lerp, smooth, crossings } from './geo.js'
 // from the middle the cars drive; park (a street with parking lanes): its pavement's and parking lane's widths and a
 // bay's length
 export const TYPES = {
-  grus: { name: 'Grusväg', w: 4.4, kind: 'road', lane: 1.1, radius: 10 },
+  grus: { name: 'Grusväg', w: 4.8, kind: 'road', lane: 1.25, radius: 10 },
   sten: { name: 'Kullerstensgata', w: 6, kind: 'road', lane: 1.5, radius: 10 },
   vag: { name: 'Landsväg', w: 5, kind: 'road', lane: 1.3, radius: 10 },
   // (park: a parking lane each side between the pavement and the traffic: parkingBays)

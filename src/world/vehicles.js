@@ -9,7 +9,7 @@ import { traffic, BOX as JBOX } from './traffic.js'
 import { pointOn } from './ways.js'
 import { MAP_CAP, STRESS_MAX } from '../caps.js'
 import { buildLights } from './lights.js'
-import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, SHORT_LINK } from './signal.js'
+import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, SHORT_LINK, bendWait } from './signal.js'
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
 import { vehicle } from '../assets/vehicles/parts.js'
@@ -85,7 +85,7 @@ export const CAR_SIZE = .9, BIG_SIZE = .7
 const LIGHT_BACK = 2.5
 // the player's vehicles' collision boxes: [half length, half width] as the models are drawn (unscaled; all at BIG_SIZE
 // on the map), the cab and body, not the mirrors (vehicles.js movers, pathClear, the cars)
-const BOX = { lastbil: [6.9, 1.75], buss: [7, 1.6], dumper: [6.1, 1.75], sopbil: [6, 1.6], trailer: [5.6, 1.7], hax: [5.2, 1.5], ville: [1.93, .9] }
+export const BOX = { lastbil: [6.9, 1.75], buss: [7, 1.6], dumper: [6.1, 1.75], sopbil: [6, 1.6], trailer: [5.6, 1.7], hax: [5.2, 1.5], ville: [1.93, .9] }
 // a bus at a stop: how long it indicates before it leaves (s), and how far a car must reach past its tail to count as
 // beside it rather than behind (see shuttle)
 const BUS_BLINK = 1.3, BUS_BESIDE = 1.5
@@ -670,6 +670,21 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     return g
   }
+  // A bend too tight for two big vehicles to meet in (signal.js bendWait): one coming up to it waits short of it while
+  // another comes the other way through it, up to BEND_PATIENT s (then it goes, and stallStep still holds). bendBy: what
+  // the last one held at a bend waits for (its heldBy, so a wait that loops back to it is seen)
+  const BEND_PATIENT = 25
+  let bendN = 0, bendBy = null
+  const bendRank = v => v.bendRank ??= ++bendN
+  function bendYield(v, P, s, dir, half, dt) {
+    bendBy = null
+    if (v.boss > 0 || v.ov > .05) return 1
+    const w = bendWait(P, s, dir, half, movers, v, bendRank)
+    if (!w) { v.bw = 0; return 1 }
+    bendBy = w.by
+    v.bw = (v.bw || 0) + dt
+    return v.bw < BEND_PATIENT ? clamp((w.d - .3) / 10, 0, 1) : 1
+  }
   // stuck this long whatever the reason (f: how fast it may go): it goes anyway for BOSS seconds. Not at a traffic
   // light (rs 'light') or waiting for room past one ('box'): those clear by themselves, and a boss would run the red
   const stallStep = (v, f, dt, rs) => {
@@ -843,6 +858,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             // (at a roundabout: giving way to the ring; at a junction and off a ramp, to whoever has right of way)
             if (!(v.ov > .05)) { const g = ringYield(it.P, it.s, it.dir, half, v); if (g < f) { f = g; why = true; rs = 'ring'; by = ringBy } }
             { const gj = junctionYield(v, it.P, it.s, it.dir, half, speed, dt), gm = mergeYield(v, it.P, it.s, it.dir, half, dt), g = Math.min(gj, gm); if (g < f) { f = g; why = true; rs = gm < gj ? 'merge' : 'junction' } }
+            { const g = bendYield(v, it.P, it.s, it.dir, half, dt); if (g < f) { f = g; why = true; rs = 'bend'; by = bendBy } }
             if (!(v.ghost > 0)) {
               const g = clamp((clearAhead(v.obj, half, v) - KEEP) / 10, 0, 1)
               if (g < f) { f = g; why = false; by = block; rs = 'ahead' }
@@ -1371,10 +1387,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               } }
               { const g = ringYield(P, v.s, v.dir, DH, v); if (g < follow) { follow = g; why = true; rs = 'ring'; by = ringBy } }
               { const gj = junctionYield(v, P, v.s, v.dir, DH, speed, dt), gm = mergeYield(v, P, v.s, v.dir, DH, dt), g = Math.min(gj, gm); if (g < follow) { follow = g; why = true; rs = gm < gj ? 'merge' : 'junction' } }
+              { const g = bendYield(v, P, v.s, v.dir, DH, dt); if (g < follow) { follow = g; why = true; rs = 'bend'; by = bendBy } }
               if (!why && !(v.ghost > 0) && !P.rest && !P.coffee) follow = passStep(v, o, P, v.s, v.dir, DH, by, follow, dt)
               stallStep(v, follow, dt, rs)
               if (v.jNext) v.jNext.held = follow < .3
-              v.root = follow < .3 && why; v.heldBy = follow < .3 && (!why || rs === 'box' || rs === 'ring') ? by : null
+              v.root = follow < .3 && why; v.heldBy = follow < .3 && (!why || rs === 'box' || rs === 'ring' || rs === 'bend') ? by : null
               v.why = follow < .3 ? rs : null
               v.legit = v.root || legit(v.heldBy)
               v.slow = follow < .05 && !v.legit ? (v.slow || 0) + dt : 0
