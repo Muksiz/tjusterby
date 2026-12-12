@@ -310,12 +310,14 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     const lit = () => g.children.filter(c => c.material === BLINK_ON).length
     ud.hazard(false, .1); ud.markers(0, .1); expect(lit()).toBe(0); expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
     ud.hazard(true, .1); expect(lit()).toBe(3)
-    // ploughing: the beacons alone, left then right, and the plough's and the spreader's lamps with the one on their side
+    // ploughing: the beacons alone, left then right, and the plough's and the spreader's lamps with the one on the other side,
+    // glowing as the roof's do
     ud.gear(true)
     const gearLit = () => g.children.filter(c => c.visible).flatMap(c => c.children).filter(c => c.material === BLINK_ON)
     const sideOf = m => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox.max.z < 0 ? 'L' : 'R' }
-    ud.hazard(false, 0, true); expect(lit()).toBe(1); expect(gearLit().map(sideOf)).toEqual(['L', 'L'])
-    ud.hazard(false, .4, true); expect(lit()).toBe(1); expect(gearLit().map(sideOf)).toEqual(['R', 'R'])
+    const shining = () => g.children.filter(c => c.visible).flatMap(c => c.children).filter(c => c.isSprite && c.visible).length
+    ud.hazard(false, 0, true); expect(lit()).toBe(1); expect(gearLit().map(sideOf)).toEqual(['R', 'R']); expect(shining()).toBe(2)
+    ud.hazard(false, .4, true); expect(lit()).toBe(1); expect(gearLit().map(sideOf)).toEqual(['L', 'L'])
   })
   test('running lights count in the front quarter (a trailer\'s front markers), headlights only in the front tenth', () => {
     const P = placeShapes(parseObj(tinkerObj([

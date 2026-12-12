@@ -53,7 +53,8 @@ the yank. **Importing again overwrites both files, and with them any edits made 
   (whichever way round fits). The bed and the cylinder have no lights (their whites and reds are body: a badge's white
   is no running light). `--length` is the truck with its bed down; it writes `<name>.js` (with `HINGE`, `FRAME_PIVOT`
   and `BED_PIVOT`), `<name>-bed.js`, and the cylinder as `<name>-barrel.js` (the part on the frame's end) and
-  `<name>-rod.js`.
+  `<name>-rod.js`. Its `AXLES` are its front axle and its rearmost on the ground, the axis it steers about: a lifted
+  axle, clear of the ground, is not counted.
 - Its winter gear, the plough and the salt spreader, are files of their own, imported with it:
   `--attach plough <obj> <mtl> --attach salter <obj> <mtl>` (any names, as many as there are). Each has a spring green
   cylinder at its mount and is placed with it on the truck's of the same size. Gear sticking out is not counted in

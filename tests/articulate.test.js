@@ -3,8 +3,9 @@
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
-import { articulate, poseOnPath } from '../src/world/vehicles.js'
+import { articulate, dragAxles, poseOnPath } from '../src/world/vehicles.js'
 import { lastbil, CAB_AXLES, KINGPIN } from '../src/assets/vehicles/tanker.js'
+import { dumper, AXLES } from '../src/assets/vehicles/dumpTruck.js'
 
 // a lane round a circle of radius RC (anticlockwise seen from above: a left bend), then straight on along its tangent
 const RC = 22, ARC = RC * Math.PI * 1.5
@@ -51,5 +52,21 @@ describe('a semi-trailer steered by its axles', () => {
     drive(o, 0, 20)
     articulate(o, null)
     expect(o.userData.trailer.rotation.y).toBe(0); expect(o.userData.rig).toBe(null)
+  })
+  test('a dump truck (dragAxles): its front axle in the lane, its rear axis inside the bend, the wheelbase apart', () => {
+    const o = dumper(); o.base = .7; o.scale.setScalar(.7)
+    const k = .7, WB = (AXLES[0] - AXLES[1]) * k
+    for (let s = 0; s <= ARC * .8; s += .3) {
+      poseOnPath(o, path, s, 0, 4.2, 1)
+      const F = [0, 0, 0]; path.side(s + AXLES[0] * k, 0, F); dragAxles(o, [F[0], F[2]])
+    }
+    const { F, R } = o.userData.rig
+    expect(radius(F)).toBeCloseTo(RC, 1); expect(radius(R)).toBeLessThan(RC - .3)
+    expect(Math.hypot(F[0] - R[0], F[1] - R[1])).toBeCloseTo(WB, 4)
+    // its origin where its axles put it, facing from the rear one to the front one
+    const fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
+    expect(o.position.x + fx * AXLES[0] * k).toBeCloseTo(F[0], 4); expect(o.position.z + fz * AXLES[0] * k).toBeCloseTo(F[1], 4)
+    // (54.3 mm in Tinkercad, at its scale: the rearmost axle on the ground, the lifted one behind it not counted)
+    expect(AXLES[0] - AXLES[1]).toBeCloseTo(5.44, 1)
   })
 })

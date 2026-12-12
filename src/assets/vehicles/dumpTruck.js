@@ -25,6 +25,9 @@ import * as salt from './dumper-ifk-salter.js'
 // out of it to stay on BED_PIVOT under the bed as that swings up. Geometry is drawn in the truck's frame: the bed and the
 // barrel are moved so they turn about their own origins, and the rod into the barrel's frame
 const { HINGE, FRAME_PIVOT, BED_PIVOT } = ifk
+// how it steers (vehicles.js dragAxles): its front axle and the axis its rear wheels turn about, the rearmost axle on the
+// ground (54.3 mm behind the front one in Tinkercad); the one behind that is always lifted
+const { AXLES } = ifk
 const H = HINGE, F = FRAME_PIVOT, B0 = BED_PIVOT
 const at = ([x, y, z], g) => g.clone().translate(-x, -y, -z)
 const BED = { ifk: at(H, ifkBed), jok: at(H, jokBed) }
@@ -85,7 +88,8 @@ const SHADOW = { cab: { ifk: shadowBox(ifk.rest), jok: shadowBox(jok.rest) }, be
 // winter gear (Kullo åkeri's, fetched from the depot): a plough blade on the front, angled to throw the snow to the right,
 // and a salt spreader on the back, each on its mount (dumper-ifk-plough.js, dumper-ifk-salter.js: the same on Jokerit's,
 // whose frame is the same). Hidden until fitted: userData.gear(plough, salter)
-// (the plough's and the spreader's own amber lamps, left and right: they flash with the beacons on that side)
+// (the plough's and the spreader's own amber lamps, left and right: they flash in turn with the roof beacons, each with
+// the one on the other side, and glow as brightly)
 const gearLamps = M => M.blink ? splitTris(M.blink, (x, y, z) => z < 0 ? 'L' : 'R') : {}
 const GEAR = { plough: { rest: plow.rest, lamps: gearLamps(plow) }, salter: { rest: salt.rest, lamps: gearLamps(salt) } }
 // the loads in winter: snow from a building site's piles (for Svinö) and sanding gravel (for a väglag)
@@ -114,12 +118,13 @@ export const dumper = () => {
   const gear = Object.fromEntries(Object.entries(GEAR).map(([k, G]) => {
     const m = mesh(G.rest, MAT.vc); m.visible = false; g.add(m)
     const side = ['L', 'R'].map(sd => { const q = G.lamps[sd] && new THREE.Mesh(G.lamps[sd], BEACON_OFF); if (q) { q.raycast = noPick; m.add(q) } return q })
-    return [k, { m, side }]
+    const shine = side.map(q => { if (!q) return null; const o = new THREE.Sprite(sprite); o.position.copy(centre(q.geometry)); o.scale.setScalar(2); o.visible = false; o.raycast = noPick; m.add(o); return o })
+    return [k, { m, side, shine }]
   }))
   let was = -1
   // userData.hazard(on, t, beacon): the hazards blinking (while it tips) and the beacons with them; beacon: the beacons
   // alone (while it ploughs), left and right in turn, each twice in quick succession, as a plough's do; the plough's and
-  // the spreader's lamps flash with the beacon on their side
+  // the spreader's lamps with the roof beacon on the other side (their right with its left), as brightly
   g.userData.hazard = (on, t, beaconOn = false) => {
     const lit = on && (t * 1.6) % 1 < .5, f = (t * 1.25) % 1, dbl = u => u < .12 || (u > .2 && u < .32)
     const L = lit || (beaconOn && f < .5 && dbl(f)), R = lit || (beaconOn && f >= .5 && dbl(f - .5))
@@ -128,7 +133,8 @@ export const dumper = () => {
     was = st; haz.material = lit ? BLINK_ON : BLINK_OFF
     ;[L, R].forEach((b, i) => {
       beacons[i].material = b ? BLINK_ON : BEACON_OFF
-      for (const G of Object.values(gear)) if (G.side[i]) G.side[i].material = b ? BLINK_ON : BEACON_OFF
+      // (the gear's lamp on the other side: its right with the roof's left)
+      for (const G of Object.values(gear)) if (G.side[1 - i]) { G.side[1 - i].material = b ? BLINK_ON : BEACON_OFF; G.shine[1 - i].visible = b }
     })
     glow.forEach((q, i) => { q.visible = i < HAZ_GLOW.length ? lit : i === HAZ_GLOW.length ? L : R })
   }
@@ -154,11 +160,11 @@ export const dumper = () => {
     if (!globalThis.__ASSET_TRACE) { body.raycast = boxRay(M.rest); bedMesh.raycast = boxRay(BED[k]) }
     g.userData.jokerit = !!j
   }
-  g.userData.bed = bed; g.userData.load = load
+  g.userData.bed = bed; g.userData.load = load; g.userData.axles = AXLES
   g.userData.gear = (p, sl = p) => { gear.plough.m.visible = !!p; gear.salter.m.visible = !!sl; g.userData.geared = !!p }
   // (what it carries: null, the gravel as drawn; 'snow' or 'sand')
   g.userData.loadKind = k => { load.material = LOADS[k] ?? MAT.vc; g.userData.carries = k ?? null }
   return g
 }
 
-export { HINGE, FRAME_PIVOT, BED_PIVOT, TIP_MAX, IFK_BLUE }
+export { HINGE, FRAME_PIVOT, BED_PIVOT, AXLES, TIP_MAX, IFK_BLUE }

@@ -220,7 +220,7 @@ export function placeRig(truck, bed, cylinder, opts, attach = {}) {
   const at = (role, group) => { const v = P.filter(p => p.role === role && (!group || p.group === group)).flatMap(p => p.v.map(q => add(q, p.at))); return mid(box3(v)).map(r3) }
   const rest = P.filter(p => !MARKS.has(p.role)), of = g => rest.filter(p => p.group === g)
   return { truck: of('truck'), bed: of('bed'), barrel: of('barrel'), rod: of('rod'), hinge: at('hinge', 'truck'), frame: at('pivot', 'truck'), bedPivot: at('pivot', 'bed'),
-    attach: Object.fromEntries(Object.keys(attach).map(n => [n, of(n)])), mounts: Object.fromEntries(Object.keys(attach).map(n => [n, at('mount', n)])) }
+    attach: Object.fromEntries(Object.keys(attach).map(n => [n, of(n)])), mounts: Object.fromEntries(Object.keys(attach).map(n => [n, at('mount', n)])), axles: groundAxles(of('truck')) }
 }
 
 // A truck and its trailer, drawn as two files that couple where their green cylinders (#00FF00) meet: placed as one
@@ -238,13 +238,17 @@ export function placePair(truck, trailer, opts) {
   const rest = P.filter(p => p.role !== 'hinge'), lo = q => Math.min(...q.v.map(v => v[1] + q.at[1]))
   const ground = rest.filter(p => p.group === 'trailer' && lo(p) < .02 && p.at[0] < hinge[0])
   const gb = box3(ground.flatMap(p => p.v.map(v => v.map((w, k) => w + p.at[k]))))
-  // the truck's axles: the middles of its frontmost and rearmost wheels (the pieces of its parts that stand on the ground:
-  // one part may hold several wheels)
-  const wheels = rest.filter(p => p.group === 'truck' && lo(p) < .02)
+  return { truck: rest.filter(p => p.group === 'truck'), trailer: rest.filter(p => p.group === 'trailer'), hinge, axle: r3((gb.lo[0] + gb.hi[0]) / 2),
+    axles: groundAxles(rest.filter(p => p.group === 'truck')) }
+}
+// a truck's axles (x): the middles of its frontmost and rearmost wheels on the ground (the pieces of its parts that stand
+// on it: one part may hold several wheels; a lifted axle's wheels, clear of the ground, are not counted), or null
+function groundAxles(parts) {
+  const lo = q => Math.min(...q.v.map(v => v[1] + q.at[1]))
+  const wheels = parts.filter(p => lo(p) < .02)
     .flatMap(p => pieces({ v: p.v.map(v => v.map((w, k) => w + p.at[k])), f: p.f }))
     .filter(q => Math.min(...q.v.map(v => v[1])) < .02).map(q => mid(box3(q.v))[0])
-  return { truck: rest.filter(p => p.group === 'truck'), trailer: rest.filter(p => p.group === 'trailer'), hinge, axle: r3((gb.lo[0] + gb.hi[0]) / 2),
-    axles: wheels.length ? [r3(Math.max(...wheels)), r3(Math.min(...wheels))] : null }
+  return wheels.length ? [r3(Math.max(...wheels)), r3(Math.min(...wheels))] : null
 }
 
 // the command line
@@ -280,7 +284,7 @@ if (import.meta.main) {
     const truckFiles = files.filter(f => !bf.includes(f) && !cf.includes(f) && !af.some(([n, F]) => n === f || F.includes(f)))
     const R = placeRig(read(...truckFiles), read(...bf), read(...cf), opts, Object.fromEntries(af.map(([n, F]) => [n, read(...F)])))
     const P = v => `[${v.map(num).join(', ')}]`
-    out(R.truck, name, `\n// where the bed is hinged (the green cylinders' centre), and the tipping cylinder's pivots (the blue markers): on the frame,\n// and under the bed with the bed down\nexport const HINGE = ${P(R.hinge)}\nexport const FRAME_PIVOT = ${P(R.frame)}\nexport const BED_PIVOT = ${P(R.bedPivot)}\n`)
+    out(R.truck, name, `\n// where the bed is hinged (the green cylinders' centre), and the tipping cylinder's pivots (the blue markers): on the frame,\n// and under the bed with the bed down\nexport const HINGE = ${P(R.hinge)}\nexport const FRAME_PIVOT = ${P(R.frame)}\nexport const BED_PIVOT = ${P(R.bedPivot)}\n// its axles (x): the front one, and the rearmost on the ground (a lifted axle not counted), the axis its rear wheels turn\n// about\nexport const AXLES = ${P(R.axles ?? [0, 0])}\n`)
     out(R.bed, `${name}-bed`, `\n// (drawn in the truck's frame, down: ${name}.js's HINGE is where it tips)\n`)
     out(R.barrel, `${name}-barrel`, `\n// the tipping cylinder's barrel (in the truck's frame, the bed down: it turns about ${name}.js's FRAME_PIVOT)\n`)
     out(R.rod, `${name}-rod`, `\n// the tipping cylinder's rod (in the truck's frame, the bed down: it slides out to stay on ${name}.js's BED_PIVOT)\n`)
