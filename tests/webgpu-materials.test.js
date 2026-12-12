@@ -265,6 +265,9 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       // (four vec4s per car for the instance matrix, four more for the rows)
       expect(many.vs.match(/nodeAttribute\d+ : vec4|in vec4 nodeAttribute/g)?.length).toBe(8)
       expect(many.fs.length).toBeGreaterThan(100)
+      // (the pull towards the camera is in positionNode: three's own vertex stage, the instance matrix with it, stays)
+      expect(mat.vertexNode).toBeFalsy()
+      expect(g.userData.beam[0].material.vertexNode).toBeFalsy()
     })
 
     test(`places WorldStandardMaterial fx uniforms in shared renderGroup so static trees update live on season toggle (${lang})`, () => {
