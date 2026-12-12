@@ -4,7 +4,7 @@
 // leaves: it backs slowly off the berth down the fjord to the wide water south of it (back), turns round there
 // (turn) and sails bow first down the fjord and off the south edge of the board (out). The berth stays empty for a
 // while (away), and then the next tanker sails in from the edge, bow first all the way, and comes to rest at the
-// berth (in). Few tankers call at Sköldvik, so the ship is seen moving only now and then: about twice in a game.
+// berth (in). Few tankers call at Sköldvik, so the ship is seen moving only now and then: about every ten minutes.
 //
 // Everything runs on the world clock: pose(t) gives where the ship is at time t, so it needs no state of its own.
 import { BOARD, rng, lerp, clamp } from './geo.js'
@@ -33,7 +33,7 @@ export const TURN = 3
 export const SPEED = { back: 1.1, sail: 2, backAcc: .015, sailAcc: .02, turn: 75 }
 const SPEEDS = SPEED
 // how long the berth is busy and how long it stays empty, drawn afresh for each tanker
-export const DOCK = [600, 900], AWAY = [300, 540]
+export const DOCK = [420, 660], AWAY = [300, 540]
 
 // a centripetal Catmull-Rom line through the points, sampled every so often: its points, their distance along it
 function smoothLine(pts, per = 16) {
