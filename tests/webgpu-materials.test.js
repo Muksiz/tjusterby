@@ -22,6 +22,7 @@ import { buildSky } from '../src/world/sky.js'
 import { buildTanker } from '../src/world/tanker.js'
 import { bake as bakeRoads } from '../src/world/roads.js'
 import { debugView } from '../src/world/debugview.js'
+import { buildVehicles } from '../src/world/vehicles.js'
 import { crownMat, chunkTreeMat, wind } from '../src/assets/nature/tree.js'
 import { flareFlame } from '../src/assets/buildings/refinery.js'
 import { BOARD, setBoard } from '../src/world/geo.js'
@@ -558,5 +559,50 @@ describe('WebGPU migration hygiene', () => {
     expect(worldIdx).toMatch(/calls:\s*renderer\.info\.render\.drawCalls/)
     expect(worldIdx).not.toMatch(/sun\.shadow\.map\.dispose/)
     expect(worldIdx).toMatch(/compileAsync/)
+  })
+
+  test('background car body and taillight InstancedMeshes stay unculled after pre-update compileAsync pass (#220)', () => {
+    const scene = new THREE.Scene()
+    // Straight road far from world origin (0, 0, 0) so an origin-frozen boundingSphere fails frustum culling
+    const road = { id: 'r1', kind: 'road', line: [[400, 500], [700, 500]], s: [0, 300], len: 300, stops: [], ends: ['edge', 'edge'] }
+    const L = {
+      height: () => 0,
+      fields: [],
+      map: { home: [550, 500], works: [], lights: [] },
+      net: { graph: { roads: { r1: road }, nodes: [] }, surfaceY: () => 0.1 },
+    }
+    const infra = { routes: {}, closed: Object.assign(new Set(), { gen: 0 }) }
+    const emit = new Proxy({}, { get: () => () => ({ set() {} }) })
+    const hooks = new Proxy({}, { get: () => () => {} })
+    const vehicles = buildVehicles(L, scene, infra, {}, emit, hooks)
+
+    const dynamicInstanced = []
+    scene.traverse(o => { if (o.isInstancedMesh && o.userData.dynamic) dynamicInstanced.push(o) })
+    // carMesh + 4 carLampMs + carLampR + carBeam = 7 dynamic car instanced meshes
+    expect(dynamicInstanced.length).toBeGreaterThanOrEqual(7)
+
+    // Simulate compileAsync projecting the scene before vehicles.update() has placed any cars
+    const cam = new THREE.PerspectiveCamera(45, 16 / 9, 1, 2000)
+    cam.position.set(550, 120, 620)
+    cam.lookAt(550, 0, 500)
+    cam.updateMatrixWorld()
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+      cam.coordinateSystem,
+      cam.reversedDepth,
+    )
+    for (const im of dynamicInstanced) {
+      if (im.frustumCulled) frustum.intersectsObject(im)
+    }
+
+    // Advance vehicles so cars are driving along (400..700, 0, 500) directly inside the camera view
+    vehicles.update(1, 0.5, false, null, 0)
+
+    // Every dynamic car InstancedMesh must not be culled (neither frustum-culled by a stale origin sphere nor opted into culling)
+    for (const im of dynamicInstanced) {
+      const culled = im.frustumCulled && !frustum.intersectsObject(im)
+      expect(culled).toBe(false)
+      expect(im.frustumCulled).toBe(false)
+    }
   })
 })
