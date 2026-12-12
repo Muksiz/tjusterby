@@ -32,6 +32,329 @@ export function packHeights(f, w, d) {
   return out
 }
 
+// Smooth choppy, stair-stepped shorelines in-place on an unpacked centi-unit Int16 height grid without shifting
+// the coast or over-smoothing edges that are already smooth. Operates in 128x128 tiles with a halo so memory stays
+// tiny (~400 KB) and tile boundaries are bit-identical.
+// - Smooths a symmetric ±1 wet/dry field (zero erosion on flat shores, zero expansion on steep cliffs).
+// - Measures local roughness from the normal angle and normalized contour offset between a 1-pass ramp (phiL) and
+//   a wider pass (phiH): straight 0°/45°/90°/135° edges score 0 and keep only the minimal 1-cell ramp, while rough
+//   oblique stair-steps and jagged teeth blend toward phiH.
+// - Preserves narrow channels/rivers and narrow spits, and supports inland lakes/rivers via `water` ({ data, x0, z0, w, h }).
+const WATER_NONE = -32768
+export function smoothShoreHeights(data, grid, water = null, { passes = 4 } = {}) {
+  const { w, d, x0, z0, step } = grid
+  if (w < 3 || d < 3 || passes < 1) return data
+  const TILE = 128
+  const HALO = passes + 6
+  const R = passes + 5
+  const T = .92
+  const MAX_S = TILE + HALO * 2
+  const MAX_N = MAX_S * MAX_S
+
+  const sub = new Int16Array(MAX_N)
+  const lvGrid = new Int16Array(MAX_N)
+  const nearA = new Uint8Array(MAX_N)
+  const nearB = new Uint8Array(MAX_N)
+  const nearIdx = new Int32Array(MAX_N)
+  const phi0 = new Float32Array(MAX_N)
+  const phiL = new Float32Array(MAX_N)
+  const phiA = new Float32Array(MAX_N)
+  const phiB = new Float32Array(MAX_N)
+  const roughA = new Float32Array(MAX_N)
+  const roughB = new Float32Array(MAX_N)
+  const tmp = new Float32Array(MAX_N)
+  // Original-value halo snapshots so writing tiles in-place never leaks smoothed values into neighbouring tiles' halos
+  let prevTopRows = new Int16Array(w * HALO)
+  let nextTopRows = new Int16Array(w * HALO)
+  const prevLeftCols = new Int16Array(TILE * HALO)
+  const nextLeftCols = new Int16Array(TILE * HALO)
+
+  const wData = water?.data ?? null
+  const wx0 = water?.x0 ?? 0, wz0 = water?.z0 ?? 0, ww = water?.w ?? 0, wh = water?.h ?? 0
+
+  const tileHasInland = (i0, j0, i1, j1) => {
+    if (!wData) return false
+    const a0 = Math.max(0, Math.floor(x0 + i0 * step - wx0))
+    const a1 = Math.min(ww - 1, Math.floor(x0 + (i1 - 1) * step - wx0))
+    const b0 = Math.max(0, Math.floor(z0 + j0 * step - wz0))
+    const b1 = Math.min(wh - 1, Math.floor(z0 + (j1 - 1) * step - wz0))
+    for (let wj = b0; wj <= b1; wj++) {
+      const r = wj * ww
+      for (let wi = a0; wi <= a1; wi++) if (wData[r + wi] !== WATER_NONE) return true
+    }
+    return false
+  }
+
+  const blurSparse = (src, dst, sw, count) => {
+    for (let m = 0; m < count; m++) {
+      const k = nearIdx[m]
+      tmp[k] = (src[k - 1] + 2 * src[k] + src[k + 1]) * .25
+    }
+    for (let m = 0; m < count; m++) {
+      const k = nearIdx[m]
+      dst[k] = (tmp[k - sw] + 2 * tmp[k] + tmp[k + sw]) * .25
+    }
+  }
+
+  for (let tj = 0; tj < d; tj += TILE) {
+    const tj1 = Math.min(d, tj + TILE)
+    const j0 = Math.max(0, tj - HALO), j1 = Math.min(d, tj1 + HALO), sd = j1 - j0
+    const topStart = tj - HALO
+    // Snapshot the untouched bottom halo of this tile-row for the next tile-row
+    const nextTopStart = tj1 - HALO
+    if (tj1 < d) {
+      for (let r = 0; r < HALO; r++) {
+        const gj = nextTopStart + r
+        if (gj >= 0 && gj < d) nextTopRows.set(data.subarray(gj * w, (gj + 1) * w), r * w)
+      }
+    }
+
+    for (let ti = 0; ti < w; ti += TILE) {
+      const ti1 = Math.min(w, ti + TILE)
+      const i0 = Math.max(0, ti - HALO), i1 = Math.min(w, ti1 + HALO), sw = i1 - i0
+      const leftStart = ti - HALO
+      const nextLeftStart = ti1 - HALO
+      // Snapshot the untouched right halo of this tile (before writing to data) for the next tile in the row
+      if (ti1 < w) {
+        const rows = tj1 - tj
+        for (let r = 0; r < rows; r++) {
+          const gr = (tj + r) * w + nextLeftStart, lr = r * HALO
+          for (let c = 0; c < HALO; c++) {
+            const gi = nextLeftStart + c
+            nextLeftCols[lr + c] = gi >= 0 && gi < w ? data[gr + c] : 0
+          }
+        }
+      }
+
+      const origAt = (gi, gj) => {
+        if (gj < tj) return prevTopRows[(gj - topStart) * w + gi]
+        if (gj < tj1 && gi < ti) return prevLeftCols[(gj - tj) * HALO + (gi - leftStart)]
+        return data[gj * w + gi]
+      }
+
+      const inland = tileHasInland(i0, j0, i1, j1)
+      let hasDry = false, hasWet = false
+
+      if (!inland) {
+        const firstDry = origAt(i0, j0) >= 0
+        scan: for (let gj = j0; gj < j1; gj++) {
+          for (let gi = i0; gi < i1; gi++) {
+            if ((origAt(gi, gj) >= 0) !== firstDry) { hasDry = hasWet = true; break scan }
+          }
+        }
+        if (!hasDry) {
+          if (ti1 < w) prevLeftCols.set(nextLeftCols)
+          continue
+        }
+        for (let j = 0; j < sd; j++) {
+          const gj = j0 + j, sr = j * sw
+          for (let i = 0; i < sw; i++) {
+            const v = origAt(i0 + i, gj)
+            sub[sr + i] = v
+            phi0[sr + i] = v >= 0 ? 1 : -1
+          }
+        }
+      } else {
+        for (let j = 0; j < sd; j++) {
+          const gj = j0 + j, sr = j * sw
+          const wj = Math.floor(z0 + gj * step - wz0)
+          const wRow = wj >= 0 && wj < wh ? wj * ww : -1
+          for (let i = 0; i < sw; i++) {
+            const gi = i0 + i
+            const v = origAt(gi, gj)
+            let lv = 0
+            if (wRow >= 0) {
+              const wi = Math.floor(x0 + gi * step - wx0)
+              if (wi >= 0 && wi < ww) { const wl = wData[wRow + wi]; if (wl !== WATER_NONE) lv = wl }
+            }
+            sub[sr + i] = v
+            lvGrid[sr + i] = lv
+            const dry = v >= lv
+            phi0[sr + i] = dry ? 1 : -1
+            if (dry) hasDry = true; else hasWet = true
+          }
+        }
+        if (!hasDry || !hasWet) {
+          if (ti1 < w) prevLeftCols.set(nextLeftCols)
+          continue
+        }
+      }
+
+      const len = sw * sd
+      nearA.fill(0, 0, len)
+      let anyCross = false
+      for (let j = 1; j < sd - 1; j++) {
+        const sr = j * sw
+        for (let i = 1; i < sw - 1; i++) {
+          const k = sr + i, s = phi0[k]
+          if (s !== phi0[k + 1] || s !== phi0[k + sw] || s !== phi0[k + sw + 1] || s !== phi0[k + sw - 1]) {
+            nearA[k] = 1
+            anyCross = true
+          }
+        }
+      }
+      if (!anyCross) {
+        if (ti1 < w) prevLeftCols.set(nextLeftCols)
+        continue
+      }
+
+      // Separable box dilation of radius R around crossings so blurs stay restricted to the shore band
+      nearB.fill(0, 0, len)
+      for (let j = 1; j < sd - 1; j++) {
+        const sr = j * sw
+        let run = 0
+        for (let i = 1; i < sw - 1; i++) {
+          if (nearA[sr + i]) run = R + 1
+          if (run > 0) { nearB[sr + i] = 1; run-- }
+        }
+        run = 0
+        for (let i = sw - 2; i >= 1; i--) {
+          if (nearA[sr + i]) run = R + 1
+          if (run > 0) { nearB[sr + i] = 1; run-- }
+        }
+      }
+      nearA.fill(0, 0, len)
+      for (let i = 1; i < sw - 1; i++) {
+        let run = 0
+        for (let j = 1; j < sd - 1; j++) {
+          const k = j * sw + i
+          if (nearB[k]) run = R + 1
+          if (run > 0) { nearA[k] = 1; run-- }
+        }
+        run = 0
+        for (let j = sd - 2; j >= 1; j--) {
+          const k = j * sw + i
+          if (nearB[k]) run = R + 1
+          if (run > 0) { nearA[k] = 1; run-- }
+        }
+      }
+
+      let nCount = 0
+      for (let j = 1; j < sd - 1; j++) {
+        const sr = j * sw
+        for (let i = 1; i < sw - 1; i++) {
+          const k = sr + i
+          if (nearA[k]) nearIdx[nCount++] = k
+        }
+      }
+
+      phiL.set(phi0.subarray(0, len))
+      tmp.set(phi0.subarray(0, len))
+      blurSparse(phi0, phiL, sw, nCount)
+
+      phiA.set(phiL.subarray(0, len))
+      phiB.set(phiL.subarray(0, len))
+      let cur = phiA, nxt = phiB
+      for (let p = 1; p < passes; p++) {
+        for (let m = 0; m < nCount; m++) { const k = nearIdx[m]; tmp[k] = cur[k] }
+        blurSparse(cur, nxt, sw, nCount)
+        const swp = cur; cur = nxt; nxt = swp
+      }
+      const phiH = cur
+
+      // Roughness metric along the shoreline: 0 on already-smooth straight edges (0°/45°/90°/135°), high on
+      // stair-stepped oblique edges and jagged sawtooth kinks.
+      roughA.fill(0, 0, len)
+      for (let m = 0; m < nCount; m++) {
+        const k = nearIdx[m]
+        const pl = phiL[k]
+        if (pl >= .75 || pl <= -.75) continue
+        const gx1 = (phiL[k + 1] - phiL[k - 1]) * .5, gz1 = (phiL[k + sw] - phiL[k - sw]) * .5
+        const gx2 = (phiH[k + 1] - phiH[k - 1]) * .5, gz2 = (phiH[k + sw] - phiH[k - sw]) * .5
+        const l1sq = gx1 * gx1 + gz1 * gz1, l2sq = gx2 * gx2 + gz2 * gz2
+        if (l1sq > .0025 && l2sq > .0025) {
+          const l1 = Math.sqrt(l1sq), l2 = Math.sqrt(l2sq)
+          const c = (gx1 * gx2 + gz1 * gz2) / (l1 * l2)
+          const ang = c < 1 ? (c > -1 ? 1 - c : 2) : 0
+          const shift = Math.abs(pl / l1 - phiH[k] / l2)
+          const sr = shift > .15 ? (shift - .15) * 2.5 : 0
+          const r = ang * 120 > sr ? ang * 120 : sr
+          roughA[k] = r < 1 ? r : 1
+        }
+      }
+      tmp.fill(0, 0, len)
+      roughB.fill(0, 0, len)
+      blurSparse(roughA, roughB, sw, nCount)
+      for (let m = 0; m < nCount; m++) { const k = nearIdx[m]; tmp[k] = roughB[k] }
+      blurSparse(roughB, roughA, sw, nCount)
+
+      const lj0 = tj - j0, lj1 = tj1 - j0, li0 = ti - i0, li1 = ti1 - i0
+      for (let j = lj0; j < lj1; j++) {
+        const sr = j * sw, gr = (j0 + j) * w + i0
+        for (let i = li0; i < li1; i++) {
+          const k = sr + i
+          if (!nearA[k]) continue
+          const s0 = phi0[k]
+          // Keep narrow channels/rivers and narrow spits intact so they never pinch closed
+          const thinX = phi0[k - 1] !== s0 && phi0[k + 1] !== s0 && (phi0[k - sw] === s0 || phi0[k + sw] === s0)
+          const thinZ = phi0[k - sw] !== s0 && phi0[k + sw] !== s0 && (phi0[k - 1] === s0 || phi0[k + 1] === s0)
+          const thin = thinX || thinZ
+          const rt = thin ? 0 : roughA[k] * 1.8
+          const t = rt < 1 ? rt : 1
+          let p = phiL[k] + (phiH[k] - phiL[k]) * t
+          if (thin && p * s0 < .15) p = s0 * .15
+          if (p >= T || p <= -T) continue
+
+          let lv = 0
+          if (inland) {
+            let lvSum = 0, lvCnt = 0
+            for (let dj = -1; dj <= 1; dj++) {
+              const rr = (j + dj) * sw
+              for (let di = -1; di <= 1; di++) {
+                const kk = rr + i + di
+                if (phi0[kk] < 0) { lvSum += lvGrid[kk]; lvCnt++ }
+              }
+            }
+            lv = lvCnt ? Math.round(lvSum / lvCnt) : lvGrid[k]
+            // Never dip below an inland water level outside water.bin's coverage where no water mesh exists
+            if (lv > 0 && lvGrid[k] === 0 && p < 0) continue
+          }
+
+          const curRel = sub[k] - lv
+          let target = 12
+          if (p >= 0) {
+            if (s0 > 0 && curRel >= 0) target = curRel
+            else {
+              let s = 0, c = 0
+              for (let dj = -1; dj <= 1; dj++) {
+                const rr = (j + dj) * sw
+                for (let di = -1; di <= 1; di++) {
+                  const kk = rr + i + di
+                  if (phi0[kk] > 0) { const r = sub[kk] - lv; if (r >= 0) { s += r; c++ } }
+                }
+              }
+              target = c ? s / c : 12
+            }
+          } else {
+            if (s0 < 0 && curRel < 0) target = -curRel
+            else {
+              let s = 0, c = 0
+              for (let dj = -1; dj <= 1; dj++) {
+                const rr = (j + dj) * sw
+                for (let di = -1; di <= 1; di++) {
+                  const kk = rr + i + di
+                  if (phi0[kk] < 0) { const r = lv - sub[kk]; if (r > 0) { s += r; c++ } }
+                }
+              }
+              target = c ? s / c : 45
+            }
+          }
+          const u = (p < 0 ? -p : p) / T
+          const v = u > .5 ? (u - .5) * 2 : 0
+          const e = v * v * (3 - 2 * v)
+          const base = target < 24 ? target : 24
+          const mag = u * (base * (1 - e) + target * e)
+          const next = clamp(Math.round(lv + (p >= 0 ? mag : -mag)), -32000, 32000)
+          if (next !== sub[k]) data[gr + i] = next
+        }
+      }
+      if (ti1 < w) prevLeftCols.set(nextLeftCols)
+    }
+    const swapRows = prevTopRows; prevTopRows = nextTopRows; nextTopRows = swapRows
+  }
+  return data
+}
+
 // The roads' beds. From the streets (roadgraph.js streets: lines of [x, z] with .y and .w), a lookup of the road near a
 // point: near(x, z) -> { d: distance from the road's middle, y: its surface there, w: its width } for the nearest road
 // within `reach`, or null; all(x, z) -> every road piece within `reach` (its nearest point each), for groundAt;
