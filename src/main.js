@@ -1151,6 +1151,14 @@ $('#rreset').addEventListener('click', () => {
   location.reload()
 })
 
+// ---------- frame rate ----------
+// always on, in or out of developer mode (the map counts it once a second: world/index.js api.fps)
+setInterval(() => {
+  if (!world?.fps) return
+  $('#fps').textContent = `${world.fps} fps`
+  $('#fps').hidden = false
+}, 500)
+
 // ---------- debug mode ----------
 // Felsökningsläge (src/debug.js): only in developer mode, saved in prefs.debug. The collision boxes on the map and a
 // readout in the corner (#dbg), refreshed twice a second while it is on
