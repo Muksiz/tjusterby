@@ -1114,7 +1114,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     function reroute(v, Q) {
       const sh = prefix(v.P, Q)
       v.parked = false; v.wait = 0; v.pending = null
-      if (v.tip) { v.tip = false; v.obj.userData.bed.rotation.z = 0 }
+      if (v.tip) { v.tip = false; v.obj.userData.tipTo(0) }
       v.fillKind = null
       if (v.s <= sh + .5) { if (v.dir > 0) v.P = Q; else turn(v, Q, v.s, 1) }
       else { v.pending = Q; if (v.dir > 0 && !v.P.hem) turn(v, v.P, v.s, -1, !!v.P.rest) }
@@ -1256,7 +1256,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (!v || v.stuck) return false
         if (kit?.v === v) endKit()
         const P = all_[v.home] ?? all_[0], Q = P.hem ?? P
-        if (v.tip) v.obj.userData.bed.rotation.z = 0
+        if (v.tip) v.obj.userData.tipTo(0)
         v.obj.userData.load.visible = false
         Object.assign(v, {
           P: Q, dir: -1, s: Math.min(Q.len * .5, (dock ? dock.s : 0) + 16), turn: null, wait: 0, tip: false, tipQ: false, qAt: undefined,
@@ -1324,13 +1324,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               v.wait -= dt
               if (v.tip) {
                 const f = 1 - v.wait / TIP
-                ud.bed.rotation.z = Math.sin(Math.PI * clamp(f, 0, 1)) * .8
+                ud.tipTo(Math.sin(Math.PI * clamp(f, 0, 1)))
                 if (f > .4 && ud.load.visible) {
                   ud.load.visible = false
                   const bx = o.position.x - Math.cos(o.rotation.y) * 6, bz = o.position.z + Math.sin(o.rotation.y) * 6
                   if (!calm) emit.burst(bx, o.position.y + 1, bz, 14, { color: ud.carries === 'snow' ? 0xf4f8fc : 0x9a8a6a, size: 1.6, grow: 3, life: 1.1, rise: 3, speed: 6, alpha: .85 })
                 }
-                if (v.wait <= 0) { v.tip = false; ud.bed.rotation.z = 0; if (v.s === 0 && v.dir > 0 && !v.empty && !v.P.leg) v.wait = LOADING }
+                if (v.wait <= 0) { v.tip = false; ud.tipTo(0); if (v.s === 0 && v.dir > 0 && !v.empty && !v.P.leg) v.wait = LOADING }
               } else if (v.fillKind !== null && v.fillKind !== undefined) {
                 // (at a snow pile or a gravel pit: the loader there fills it, a bucketful at a time: stopLoads)
                 stopLoads.push({ obj: o, f: clamp(1 - v.wait / SITE_LOAD, 0, 1), at: v.P.from, snow: v.fillKind === 'snow' })
