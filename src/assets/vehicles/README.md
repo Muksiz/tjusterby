@@ -37,7 +37,9 @@ the yank. **Importing again overwrites both files, and with them any edits made 
   light: use `#FF0000`.
 - Every other colour is the body (`rest`), kept as it is.
 - Lights are only at the ends: a white or red piece further than a tenth of the length from the front (white) or back
-  (red), such as a hubcap, is counted as body.
+  (red), such as a hubcap, is counted as body. Running lights (`#FAFAFA`) may be anywhere in the front quarter: a
+  trailer's front marker lamps sit on its tank, behind the neck over the cab. On a trailer they and its tail lights are
+  its marker lights, lit day and night.
 - A truck and its semi-trailer are two files, imported together with `--trailer <trailer.obj> <trailer.mtl>`: each has
   the same green cylinder where they couple, and the trailer is placed so the two meet (exported where they stand or
   not). `--length` is the two coupled; it writes `<name>.js` (with `HINGE`, the cylinders' centre, and `TRAILER_AXLE`,

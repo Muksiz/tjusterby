@@ -110,12 +110,14 @@ export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z
   // its length, on the ground, centred
   const b = all(), k = length ? length / (b.hi[0] - b.lo[0]) : 1, c = mid(b)
   turn(([x, y, z]) => [(x - c[0]) * k, (y - b.lo[1]) * k, (z - c[2]) * k])
-  // lamps only at the ends: a white or red piece away from them (a hubcap, a white trim) is the body's
+  // lamps only at the ends: a white or red piece away from them (a hubcap, a white trim) is the body's; running lights in
+  // the front quarter
   // (each group's own ends: a truck's and its trailer's)
   const ends = {}
   for (const g of new Set(S.map(s => s.group))) ends[g] = box3(S.filter(s => s.group === g).flatMap(s => s.v))
   { S = S.map(s => { const { lo, hi } = ends[s.group], end = (hi[0] - lo[0]) * .1, x = mid(box3(s.v))[0]
-      const off = ['head', 'drl', 'fog'].includes(s.role) ? x < hi[0] - end : s.role === 'tail' ? x > lo[0] + end : false
+      // (running lights in the front quarter: a trailer's front marker lamps, on its tank behind the neck over the cab)
+      const off = s.role === 'drl' ? x < hi[0] - end * 2.5 : ['head', 'fog'].includes(s.role) ? x < hi[0] - end : s.role === 'tail' ? x > lo[0] + end : false
       return off ? { ...s, role: 'body' } : s }) }
   // the orange lamps' groups: one with a lamp at an end of the vehicle is its indicators (each side's turn signals, the
   // side repeaters with them: ind), one without is its side markers

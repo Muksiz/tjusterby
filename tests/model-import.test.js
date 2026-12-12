@@ -235,6 +235,10 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     expect(paintOf(lastbil(TANKER_PAINT.length))).toBe(TANKER_PAINT[0])
     // the beams from the low corner headlights
     expect(g.userData.flare[0].position.y).toBeLessThan(1.2)
+    // the trailer's white front marker lamps (running lights, lit day and night) and its red ones at the back (tail lights)
+    const { MAT } = await import('../src/world/kit.js'), trm = await import('../src/assets/vehicles/tanker-cab-trailer.js')
+    expect(tr.children.some(c => c.material === MAT.drl)).toBe(true); expect(tr.children.some(c => c.material === MAT.red)).toBe(true)
+    trm.drl.computeBoundingBox(); expect(trm.drl.boundingBox.min.y).toBeGreaterThan(1)
   })
   test('a dump truck (--bed, --cylinder): the bed on the hinge, the cylinder between its pivots, no lights on either', () => {
     const sh = (dx, dy, list) => list.map(([c, bs]) => [c, bs.map(([x0, x1, y0, y1, z0, z1]) => [x0 + dx, x1 + dx, y0 + dy, y1 + dy, z0, z1])])
@@ -294,6 +298,14 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     const lit = () => g.children.filter(c => c.material === BLINK_ON).length
     ud.hazard(false, .1); ud.markers(0, .1); expect(lit()).toBe(0); expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
     ud.hazard(true, .1); expect(lit()).toBe(2); ud.hazard(false, 0, true); expect(lit()).toBe(1)
+  })
+  test('running lights count in the front quarter (a trailer\'s front markers), headlights only in the front tenth', () => {
+    const P = placeShapes(parseObj(tinkerObj([
+      [0x61676a, [[-50, 50, -10, 10, 1, 30]]],
+      [0xfafafa, [[30, 31, -10, -9, 20, 22], [-10, -9, -10, -9, 20, 22]]],
+      [0xffffff, [[30, 31, 9, 10, 20, 22]]],
+    ])), { length: 10 })
+    expect(P.filter(p => p.role === 'drl').map(p => Math.round(p.at[0]))).toEqual([3]); expect(P.some(p => p.role === 'head')).toBe(false)
   })
   test('orange groups: one with a lamp at an end is indicators (side repeaters too), one without is side markers', () => {
     const P = placeShapes(parseObj(tinkerObj([
