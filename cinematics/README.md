@@ -47,3 +47,18 @@ underscores. The commands discover the folder directly. No registry or HTML page
    `overlay(ctx, x, y, cam)` to draw diagnostics at each tile origin when `plan.rig` is set.
 4. For sound, return an optional `audio(song)` function yielding the full WAV as an ArrayBuffer or Promise.
    The argument is the supplied song's bytes or null. The renderer trims the track to the preview interval.
+
+## Trailer
+
+The [summer trailer](trailer/README.md) runs 288.7335 seconds at 24 fps. It follows the complete
+recording of Don Henley's *The Boys of Summer* from sample zero. Supply the original recording
+including its lead-in. The opening six seconds have two fixed-size English cards on black.
+The review report may flag them as dark or static. Keep the recording and scored exports outside Git.
+
+```sh
+bun run storyboard --film trailer
+bun run inspect --film trailer --every 1 --width 320
+bun run inspect drift --film trailer --every 0.33
+bun run preview-film --film trailer --song ~/Documents/the_boys_of_summer.opus --out /tmp/trailer-preview.mp4
+bun run render-film --film trailer --song ~/Documents/the_boys_of_summer.opus --out ~/Documents/tjusterby-trailer.mp4
+```
