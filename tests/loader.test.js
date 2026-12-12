@@ -67,6 +67,16 @@ describe('loading screen layout', () => {
     expect(html).toMatch(/<circle class="loadarc"[^>]*pathLength="1"[^>]*stroke-dashoffset="1"/)
   })
 
+  test('the loading compass needs no external assets or script to start turning', () => {
+    const compass = html.slice(html.indexOf('<div class="compass"'), html.indexOf('<p id="loadmsg"'))
+    expect(compass).toContain('class="globe"')
+    expect(compass).toContain('class="needle"')
+    expect(compass).not.toMatch(/<(img|script|image|canvas)\b/)
+    for (const part of ['globe', 'dial', 'needle']) {
+      expect(css).toMatch(new RegExp(`\\.${part}\\{[^}]*animation:`))
+    }
+  })
+
   test('initial markup starts in the loading state so the panel never flashes before JS runs', () => {
     expect(html).toMatch(/<main\s+class="[^"]*\bgame\b[^"]*\bloading\b[^"]*">/)
   })

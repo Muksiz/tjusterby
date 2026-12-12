@@ -93,26 +93,48 @@
     <div class="loader" id="loader" style="--p:0">
       <canvas class="loadbg" id="loadbg" aria-hidden="true"></canvas>
       <div class="loadstatus" id="loadbar" role="progressbar" aria-label="Laddar karta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <svg class="compass" viewBox="-50 -50 100 100" fill="none" stroke="currentColor" aria-hidden="true">
-          <circle r="46" fill="var(--map)" fill-opacity=".78" stroke-opacity=".4" stroke-width="2"/>
-          <circle class="loadarc" r="46" pathLength="1" stroke-dashoffset="1" transform="rotate(-90)" stroke="var(--bearing)" stroke-width="2.5" stroke-linecap="round"/>
-          <circle r="41" pathLength="60" stroke-dasharray=".2 .8" stroke-dashoffset=".1" stroke-width="3" opacity=".65"/>
-          <circle r="40" pathLength="12" stroke-dasharray=".08 .92" stroke-dashoffset=".04" stroke-width="5"/>
-          <g fill="currentColor" stroke="none" text-anchor="middle" font-size="9" font-weight="600">
-            <text y="-27" fill="var(--bearing)">N</text>
-            <text x="31" y="3">Ö</text>
-            <text y="34">S</text>
-            <text x="-31" y="3">V</text>
-          </g>
-          <path d="M-21 -21 21 21 M-21 21 21 -21 M0 -22V22 M-22 0H22" opacity=".3"/>
-          <g class="needle" stroke="none">
-            <path d="M0 -24 7 0H-7Z" fill="var(--bearing)"/>
-            <path d="M0 24 7 0H-7Z" fill="currentColor"/>
-            <path d="M0 -24 7 0 0 24Z" fill="#132229" opacity=".3"/>
-            <circle r="4" fill="var(--map)" stroke="currentColor"/>
-            <circle r="1.8" fill="var(--bearing)"/>
-          </g>
-        </svg>
+        <div class="compass" aria-hidden="true">
+          <div class="globe">
+            <i></i><i></i><i></i><i></i><i></i><i></i>
+            <i class="parallel"></i><i class="parallel"></i><i class="parallel"></i>
+          </div>
+          <div class="dial">
+            <svg viewBox="-80 -80 160 160" fill="none" stroke="currentColor">
+              <defs>
+                <linearGradient id="brass" x2="85%" y2="100%">
+                  <stop stop-color="#fff1ba"/><stop offset=".32" stop-color="#bd8036"/>
+                  <stop offset=".55" stop-color="#ffe4a0"/><stop offset="1" stop-color="#98612d"/>
+                </linearGradient>
+              </defs>
+              <circle r="56" fill="var(--map)" fill-opacity=".92" stroke="url(#brass)" stroke-width="3"/>
+              <circle r="51" pathLength="72" stroke-dasharray=".22 .78" stroke-dashoffset=".11" stroke-width="3" opacity=".65"/>
+              <circle r="50" pathLength="12" stroke-dasharray=".08 .92" stroke-dashoffset=".04" stroke-width="6"/>
+              <g fill="currentColor" stroke="none" text-anchor="middle" font-size="12" font-weight="600">
+                <text y="-35" fill="var(--bearing)">N</text>
+                <text x="40" y="4">Ö</text>
+                <text y="44">S</text>
+                <text x="-40" y="4">V</text>
+              </g>
+              <g opacity=".45" stroke-width=".8">
+                <circle r="23" stroke-dasharray="1 3"/>
+                <path d="M0 -31 5 -11 31 -31 11 -5 31 0 11 5 31 31 5 11 0 31 -5 11 -31 31 -11 5 -31 0 -11 -5 -31 -31 -5 -11Z"/>
+                <path d="M-31 -31 31 31 M-31 31 31 -31 M0 -31V31 M-31 0H31"/>
+              </g>
+              <g class="needle" stroke="none">
+                <path d="M0 -33 8 0H-8Z" fill="var(--bearing)"/>
+                <path d="M0 33 8 0H-8Z" fill="currentColor"/>
+                <path d="M0 -33 8 0 0 33Z" fill="var(--map)" opacity=".36"/>
+                <circle r="6" fill="url(#brass)" stroke="var(--map)"/>
+                <circle r="2.6" fill="var(--map)"/>
+                <circle cx="-1" cy="-1" r=".9" fill="white"/>
+              </g>
+            </svg>
+          </div>
+          <svg viewBox="-80 -80 160 160" fill="none" stroke="currentColor">
+            <circle r="77" stroke-opacity=".4" stroke-width="2"/>
+            <circle class="loadarc" r="77" pathLength="1" stroke-dashoffset="1" transform="rotate(-90)" stroke="var(--bearing)" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
         <p id="loadmsg" role="status">Laddar karta</p>
         <span class="loadpct" id="loadpct" aria-hidden="true">0 %</span>
       </div>

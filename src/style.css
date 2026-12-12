@@ -319,10 +319,32 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 [data-theme=light] .loadstatus{--bearing:#b04028}
 .loader.out .loadstatus{transform:translateY(-6px) scale(.97);opacity:0}
 .loader:not(.err) :is(#loadmsg,.loadpct){text-shadow:0 1px 2px var(--map),0 0 4px var(--map)}
-.compass{grid-column:1/-1;justify-self:center;width:112px;height:112px}
+/* Keep the progress arc flat while the wire sphere turns around the dial. */
+.compass{grid-column:1/-1;justify-self:center;position:relative;width:min(160px,54vmin);aspect-ratio:1;
+  border-radius:50%;background:radial-gradient(circle at 35% 25%,rgb(var(--hi) / .16),transparent 65%),var(--map);
+  box-shadow:inset 0 -8px 18px #0003,0 6px 18px #0003}
+.compass svg,.dial{position:absolute;inset:0;width:100%;height:100%}
+.globe{position:absolute;inset:5%;transform-style:preserve-3d;transform:rotateZ(-24deg) rotateX(-16deg);
+  animation:globeTurn 14s linear infinite}
+.globe i{position:absolute;inset:0;border-radius:50%;border:1px solid currentColor;opacity:.38}
+.globe i:nth-child(2){transform:rotateY(30deg)}
+.globe i:nth-child(3){transform:rotateY(60deg)}
+.globe i:nth-child(4){transform:rotateY(90deg);border:2px solid var(--bearing);opacity:.85}
+.globe i:nth-child(5){transform:rotateY(120deg)}
+.globe i:nth-child(6){transform:rotateY(150deg)}
+.globe .parallel{transform:rotateX(90deg);border-color:var(--bearing);opacity:.8}
+.globe .parallel:nth-last-child(2){inset:10%;transform:translateY(-37.5%) rotateX(90deg)}
+.globe .parallel:last-child{inset:10%;transform:translateY(37.5%) rotateX(90deg)}
+@keyframes globeTurn{to{transform:rotateZ(-24deg) rotateX(-16deg) rotateY(360deg)}}
+.dial{animation:dialTurn 10s linear infinite}
+@keyframes dialTurn{
+  from{transform:rotateX(24deg) rotateY(-16deg) rotateZ(0deg)}
+  50%{transform:rotateX(-24deg) rotateY(16deg) rotateZ(-180deg)}
+  to{transform:rotateX(24deg) rotateY(-16deg) rotateZ(-360deg)}
+}
+.needle{transform-box:fill-box;transform-origin:center;animation:compassTurn 2.4s linear infinite}
+@keyframes compassTurn{to{transform:rotate(360deg)}}
 .loadarc{stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p));transition:stroke-dashoffset .2s ease-out}
-.needle{transform:rotate(32deg);animation:compassTurn 3s linear infinite}
-@keyframes compassTurn{to{transform:rotate(392deg)}}
 #loadmsg{font-size:14px;font-weight:500;text-align:center}
 .loadpct{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .loader.err .loadbg,.loader.err .loadpct,.loader.err .compass{display:none}

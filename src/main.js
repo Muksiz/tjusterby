@@ -824,6 +824,13 @@ async function boot() {
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
   renderLoad(loadState.finish())
+  // Return both moving parts to north during the existing fade, from their current angles.
+  if (!reduce) {
+    for (const part of document.querySelectorAll('.compass .dial, .compass .needle')) {
+      part.animate([{ transform: getComputedStyle(part).transform }, { transform: 'none' }],
+        { duration: 280, easing: 'ease-out', fill: 'forwards' })
+    }
+  }
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
   await nextFrame()
