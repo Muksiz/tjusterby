@@ -24,13 +24,15 @@ export const ROLE_COLORS = { hinge: 0x00ff00, head: 0xffffff, drl: 0xfafafa, fog
 const TOL = 12
 // reverse lights: white glass that is never lit, so body (exactly this, being one off the headlights' white)
 export const REVERSE = 0xfefefe
+// other white glass that never lights (the bus's fog lights): exactly this, near the running lights' white
+export const UNLIT_WHITE = 0xf9f9f9
 // a sign board (a bus's route number display): exactly this, being close to the headlights' and running lights' whites
 export const SIGN = 0xfbfbfb
 const gap = (a, b) => Math.max(...[16, 8, 0].map(sh => Math.abs(((a >> sh) & 255) - ((b >> sh) & 255))))
 const near = (a, b) => gap(a, b) <= TOL
 // what a shape in colour c is (tint, tint2: colours of the model that are its paint)
 export function roleOf(c, tint = null, tint2 = null) {
-  if (c === REVERSE) return 'body'
+  if (c === REVERSE || c === UNLIT_WHITE) return 'body'
   if (c === SIGN) return 'sign'
   if (tint != null && near(c, tint)) return 'paint'
   if (tint2 != null && near(c, tint2)) return 'paint2'
