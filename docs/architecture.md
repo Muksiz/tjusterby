@@ -69,8 +69,12 @@ Each film supplies `film.js` for timing and subjects and `main.js` for its Three
 and ffmpeg. In the browser, `capture.js` loads only the selected scene, then streams video frames or uses
 `sheets.js` to compose review sheets and a JSON report. Outputs stay in each film's `out/`.
 The standalone intro also has a live player, its own assets and arm diagnostics. It remains separate from the game.
-The summer trailer uses its own procedural sets and materials in `trailer/stage.js`, sharing the intro’s
-post-processing, title generator and WAV encoder. Its edit lives in `trailer/film.js`.
+The summer trailer shares the intro’s sky, spruce geometry, post-processing and WAV encoder.
+`trailer/film.js` defines the edit, card text and beat interval. `trailer/main.js` draws the two opening
+cards separately, updates sky reflections per set and adds depth of field for close shots.
+`trailer/stage.js` builds lighting, terrain and water, then selects the shot and its camera from
+`landscape.js`, `summer.js` or `interior.js`. Props and the articulated cast live in `props.js` and
+`cast.js`. All poses use absolute time so inspection can seek directly to a reaction.
 The two-file `example/` film demonstrates the shared interface.
 
 ## Testing
