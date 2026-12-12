@@ -5,7 +5,8 @@ import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
-import { derbyCanvas } from './badges.js'
+import { hamari } from '../assets/buildings/hamari.js'
+import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
 import { BAY, DC_SPOTS, SITES, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
@@ -951,41 +952,16 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     rings.push({ m, t: 0 })
   }
 
-  // ---------- the bar in Hammars, at the end of its road, and its big screen on the shore ----------
-  // (they go under with the rest of Hammars: flood.js sinks them, see world/index.js)
-  const bar = new THREE.Group(), barScreen = new THREE.Group()
-  {
-    // a low timber house with a flat roof, a door and two warm windows, and SEO in red neon above the door
-    bar.add(mesh(merge([
-      part(box(10, 4.2, 7.5), 0x5a3a2a, { y: -.6 }), part(box(10.6, .5, 8.1), 0x2b2b2b, { y: 3.6 }),
-      part(box(1.4, 2.4, .2), 0x2b1a10, { z: 3.8 }), part(box(2.4, .3, 1.4), 0x7a5a3a, { z: 4.4, y: -.1 }),
-      part(box(.12, 2.6, .12), 0x444444, { x: -1.6, y: 3.9, z: 3.2 }), part(box(.12, 2.6, .12), 0x444444, { x: 1.6, y: 3.9, z: 3.2 }),
-    ])))
-    // a small car park in front, as wide and as deep as the bar, with three bays each side of the door (its road, r22,
-    // ends in it, under its top: the bar stands .1 up)
-    bar.add(lotMesh(merge([
-      part(box(10, .13, 7.5), 0x55595b, { y: -.1, z: 7.5 }),
-      ...[-4.85, -3.25, -1.65, 1.65, 3.25, 4.85].map(x => part(box(.14, .03, 3), 0xeeeeee, { x, y: .03, z: 5.4 })),
-    ]), MAT.lot))
-    for (const x of [-3, 3]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), MAT.glass); w.position.set(x, 1.8, 3.77); bar.add(w) }
-    const sign = signMesh('SEO', 4.4, 1.6, { w: 256, h: 96, bg: '#1b1214', fg: '#ff3b4e', font: '900 72px Rubik, sans-serif', border: '#ff3b4e', double: true })
-    sign.position.set(0, 5.6, 3.25); bar.add(sign)
-    const [x, z] = SITES.bar, [fx, fz] = SITES.barFace
-    at(bar, x, z, Math.atan2(fx - x, fz - z), .1)
-    // the screen: as wide as a house and as thin as a board, on two legs, facing the bar. Tonight it is the derby, IFK
-    // against Jokerit (badges.js), stretched to fill the screen
-    const tv = document.createElement('canvas'); tv.width = 512; tv.height = 288
-    tv.getContext('2d').drawImage(derbyCanvas(), 0, 0, 512, 288)
-    const tex = new THREE.CanvasTexture(tv); tex.colorSpace = THREE.SRGBColorSpace
-    barScreen.add(mesh(merge([part(box(.5, 5, .5), 0x2b2b2b, { x: -4.4 }), part(box(.5, 5, .5), 0x2b2b2b, { x: 4.4 }), part(box(13, 7.6, .5), 0x111111, { y: 4.4 })])))
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(12.3, 6.9), standardMat({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .55, roughness: .4 }))
-    face.position.set(0, 8.2, .27); barScreen.add(face)
-    const [sx, sz] = SITES.barScreen
-    at(barScreen, sx, sz, Math.atan2(x - sx, z - sz), 0)
-  }
+  // The waterfront, pier and boats sink together in the Hammars flood.
+  const [barX, barZ] = SITES.bar
+  const deckHeight = L.height(barX, barZ) + .35
+  const { bar, boats } = hamari(deckHeight)
+  bar.position.set(barX, deckHeight, barZ)
+  bar.rotation.y = HAMARI_YAW
+  scene.add(bar)
 
   return {
-    bar, barScreen,
+    bar,
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
     risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, gupiObj, gupiLow, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
@@ -1089,6 +1065,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       emit.burst(x, L.height(x, z) + 1, z - 6, 30, { color: 0xc9b99a, size: 3, grow: 8, life: 2, rise: 3, speed: 10, alpha: .7 })
     },
     update(t, dt, night, still, winter = 0, elapsed = dt) {
+      boats.visible = summerBoats(winter)
       statue.update(dt)
       if (schaktObj.visible) { yard.away(vehicles.dumpers?.kitAway?.()); yard.update(dt, vehicles.dumpers?.loading?.(), emit, still) }
       updateRisers(risers, dt)

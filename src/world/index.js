@@ -30,6 +30,7 @@ import { levelPlot, visitPlot, onPlot, plotPoly, PLOT } from './airport.js'
 import { cutOut, cutEnds, sinks } from './cuts.js'
 import { tunnelOn, tunnelY } from './tunnel.js'
 import { ALPHA } from '../map/style.js'
+import { placeHamari } from './hamari.js'
 import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
@@ -165,6 +166,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (places.rooms) places.rooms.cathedral = 25
   }
   // the game's places on this map, before anything is built on them
+  placeHamari(places.game)
   useGamePlaces(S, places.game ?? {})
   // (Kungsporten's car park turned with its stores, as the import placed them)
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
@@ -480,7 +482,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box) }
     snowifyScene(scene); gemifyScene(scene)
   }
-  for (const o of [sites.bar, sites.barScreen, sites.gupiLow]) if (o) flood.add(o)
+  for (const o of [sites.bar, sites.gupiLow]) if (o) flood.add(o)
   // the hay bales on the fields nearest Tjusterby (world/towns.js), a click each for a little money (main.js hay), as
   // far round as on the board
   const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK })

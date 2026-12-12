@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 // the clubs' badges, painted here in their colours (not their real logos: keep it so). IFK: a red and blue shield on
 // white; Jokerit: a round black badge with a red rim and a jester's cap, the jokers being the club's name. emblem() draws
 // just the shield or the ring, centred on (x, y) and s across (in canvas pixels), for the stickers (badgeTexture, the
-// dump trucks') and the sign over SEO's door (sites.js)
+// dump trucks') and the big screen at SEO
 export function emblem(g, k, x, y, s) {
   g.save(); g.translate(x, y)
   if (k === 'ifk') {
@@ -55,22 +55,29 @@ export function badgeTexture(k) {
   return t
 }
 
-// the derby on the big screen by SEO (sites.js, stretched to fill it): the bar's name in red neon, and under it IFK's
-// shield, IFK vs JOKERIT, Jokerit's ring
+// A 16:9 derby broadcast, also legible from the hillside behind the restaurant.
 export function derbyCanvas() {
-  const cv = document.createElement('canvas'); cv.width = 768; cv.height = 288
+  const cv = document.createElement('canvas'); cv.width = 768; cv.height = 432
   const g = cv.getContext('2d')
-  g.fillStyle = '#1b1214'; g.fillRect(0, 0, 768, 288)
-  g.strokeStyle = '#ff3b4e'; g.lineWidth = 8; g.strokeRect(8, 8, 752, 272); g.lineWidth = 3; g.strokeRect(20, 20, 728, 248)
+  const bg = g.createLinearGradient(0, 0, 768, 180)
+  for (const [stop, c] of [[0, '#144796'], [.5, '#081629'], [1, '#921e2f']]) bg.addColorStop(stop, c)
+  g.fillStyle = bg; g.fillRect(0, 0, 768, 432)
+  g.fillStyle = '#081423'; g.fillRect(0, 0, 768, 72); g.fillRect(0, 356, 768, 76)
+  g.fillStyle = '#ffcb44'; g.fillRect(0, 70, 768, 4); g.fillRect(0, 354, 768, 4)
   g.textAlign = 'center'; g.textBaseline = 'middle'
-  g.shadowColor = '#ff3b4e'; g.shadowBlur = 16
-  g.fillStyle = '#ff3b4e'; g.font = '900 84px Rubik, sans-serif'; g.fillText('SEO', 384, 82)
-  g.shadowBlur = 0
-  emblem(g, 'ifk', 92, 188, 124)
-  emblem(g, 'jok', 676, 188, 124)
-  g.font = '900 64px Rubik, sans-serif'
-  g.textAlign = 'right'; g.fillStyle = '#5f95e6'; g.fillText('IFK', 304, 192)
-  g.textAlign = 'center'; g.fillStyle = '#f2c230'; g.font = '800 40px Rubik, sans-serif'; g.fillText('vs', 346, 196)
-  g.textAlign = 'left'; g.fillStyle = '#f4f4f2'; g.font = '900 64px Rubik, sans-serif'; g.fillText('JOKERIT', 386, 192, 206)
+  const label = (text, x, y, size, color = '#ffffff') => {
+    g.font = '900 ' + size + 'px Rubik, sans-serif'
+    g.fillStyle = color; g.fillText(text, x, y)
+  }
+  label('SEO   /   HELSINGFORSDERBY', 306, 36, 34)
+  g.fillStyle = '#d62c42'; g.fillRect(590, 12, 158, 46)
+  label('DIREKT', 669, 36, 28)
+  emblem(g, 'ifk', 155, 188, 184)
+  emblem(g, 'jok', 613, 188, 184)
+  label('IFK', 155, 318, 56)
+  label('JOKERIT', 613, 318, 52)
+  label('2–2', 384, 202, 102)
+  label('PERIOD 3', 384, 285, 29, '#ffcb44')
+  label('HAMMARS   •   ISHOCKEY', 384, 396, 32)
   return cv
 }

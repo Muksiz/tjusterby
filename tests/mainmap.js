@@ -19,6 +19,7 @@ import { inflateSync } from 'node:zlib'
 import * as THREE from 'three'
 import { MAPS, fromOld } from '../src/world/scale.js'
 import { makeGrid, unpackHeights } from '../src/world/ground.js'
+import { placeHamari } from '../src/world/hamari.js'
 import { useGamePlaces } from '../src/world/game.js'
 import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
@@ -52,7 +53,11 @@ export function buildMain({ actions = [] } = {}) {
   setRoadActions({})
   setBoard(S)
   const meta = file('meta.json', f => JSON.parse(readFileSync(f, 'utf8')))
-  const places = file(meta.places, f => JSON.parse(readFileSync(f, 'utf8')))
+  const places = file(meta.places, f => {
+    const p = JSON.parse(readFileSync(f, 'utf8'))
+    placeHamari(p.game)
+    return p
+  })
   useGamePlaces(S, structuredClone(places.game ?? {}))
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
   const H = meta.height
