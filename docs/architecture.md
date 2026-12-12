@@ -92,7 +92,7 @@ The two-file `example/` film demonstrates the shared interface.
 
 ## Testing
 
-Headless tests live in `tests/*.test.js` (plus `cinematics/tests/` and each film’s tests) and run via `bun run test`. `tests/mainmap.js` builds the real map from `public/map/main/` without a DOM, and `tests/canvas-stub.js` stubs canvas textures for asset tests.
+Headless tests live in `tests/*.test.js` and run via `bun run test`. `tests/mainmap.js` builds the real map from `public/map/main/` without a DOM, and `tests/canvas-stub.js` stubs canvas textures for asset tests. The cinematics (`cinematics/`) have no tests.
 
 Playwright regression tests live in `tests/browser/*.pw.js`. This naming keeps them out of Bun's test discovery. Humans can run `bun run playwright` against an isolated Vite server on port 5178, or `bun run benchmark` against a production preview on 4188. Install the matching browsers with `bunx playwright install chromium firefox`. The two projects run sequentially. Performance samples have no hardware-specific pass threshold. Chromium may use software rendering.
 

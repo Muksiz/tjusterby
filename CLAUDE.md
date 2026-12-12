@@ -58,6 +58,7 @@ Several people and their agents work here at once.
 
 Prove your change works with headless tests in `tests/` (`*.test.js`, run by `bun run test`; copy `tests/game.test.js`).
 Really small changes (removing a button, copy tweaks) don't need one.
+The cinematics (`cinematics/`) don't need tests: don't write any for them.
 
 - Test logic directly in the modules with no DOM or three.js (`src/game.js`, `src/paper.js`, most of `src/world/`:
   see `docs/architecture.md`). `tests/mainmap.js` builds the real map from `public/map/main/` as the game does. If
@@ -94,7 +95,7 @@ bun scripts/junctionreview.js [all]  # junction shape review table (docs/interse
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
-bun run test                       # tests in tests/ and cinematics/
+bun run test                       # tests in tests/
 bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
 bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap
