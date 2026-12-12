@@ -81,7 +81,7 @@ export function auto(p, index = 1, kind = 'saloon') {
     slab(car, black, 0, 0.258, s * 0.834, 1.986, 0.105, 0.04)
     slab(car, iron, s * 2.045, 0.324, 0, 0.172, 0.12, 1.652, 0.049)
     slab(car, s === 1 ? steel : iron, s * 2.138, 0.334, 0, 0.017, 0.041, 1.58)
-    slab(car, golf ? iron : lit(0xffebc3, 2.4), 2.073, 0.552, 0.57 * s, 0.084, 0.146, 0.414, 0.038)
+    slab(car, golf ? iron : lit(0xffebc3, 1.3), 2.073, 0.552, 0.57 * s, 0.084, 0.146, 0.414, 0.038)
     slab(car, lit(0xde2409, 1.12), -2.073, 0.534, s * 0.573, 0.081, 0.168, 0.433, 0.026)
   }
   for (let i = 0; i < 8; i++) slab(car, iron, 2.109, 0.46 + i * 0.026, 0, 0.021, 0.019, 0.682)
@@ -161,7 +161,7 @@ export function lorry(p, dump = false) {
   for (let i = 0; i < 9; i++) slab(truck, iron, 4.166, 1.02 + i * 0.083, 0, 0.03, 0.063, 1.83)
   for (const s of [-1, 1]) {
     slab(truck, black, 3.212, 2.39, s * 1.218, 1.626, 0.966, 0.034)
-    slab(truck, lit(cream, 5), 4.143, 0.778, s * 0.903, 0.136, 0.227, 0.495)
+    slab(truck, lit(cream, 1.8), 4.143, 0.778, s * 0.903, 0.136, 0.227, 0.495)
     for (const x of [-3.23, -2.015, 3.162]) wheel(truck, x, 0.558, s * 1.038)
   }
   const bed = node(truck, -4.01, 1.021, 0)
@@ -188,9 +188,9 @@ export function highway(p, len = 540) {
 }
 export function lamps(p, x, y, z, beams = true) {
   for (const s of [-1, 1]) {
-    const h = mist(p, 0xffcf88, x, y, z + s * 0.618, 0.9, 0.71, 0.83)
+    const h = mist(p, 0xffdcae, x, y, z + s * 0.618, 0.5, 0.42, 0.3)
     h.material.blending = T.AdditiveBlending
-    if (beams) light(p, 0xffdc9e, 6, x + 1.3, y, z + s * 0.618)
+    if (beams) light(p, 0xffdc9e, 2.5, x + 1.3, y, z + s * 0.618)
   }
 }
 export function viaduct(p, y, rail) {
@@ -240,7 +240,7 @@ export function refinery(p) {
         [x + 4, 9 + j, -1],
         [x + 5, 4, -1],
       )
-      slab(p, lit(0xff9f40, 5), x + j * 1.427, 6.51, 0.44, 0.143, 0.173, 0.219)
+      slab(p, lit(0xffc07a, 1.5), x + j * 1.427, 6.51, 0.44, 0.143, 0.173, 0.219)
     }
   }
   drum(flare, iron, 0, 12, 0, 0.433, 24)
@@ -258,6 +258,6 @@ export function train(p) {
     }
   }
   slab(set, black, 6.443, 2.674, 0, 0.061, 1.28, 2.524)
-  for (const s of [-1, 1]) drum(set, lit(cream, 6), 6.434, 1.327, s * 0.93, 0.168, 0.084, 'x')
+  for (const s of [-1, 1]) drum(set, lit(cream, 1.8), 6.434, 1.327, s * 0.93, 0.168, 0.084, 'x')
   return set
 }

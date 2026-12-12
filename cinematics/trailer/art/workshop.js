@@ -142,6 +142,7 @@ function patina(type) {
           v += 0.088 * sin(1.44 * y0) + 0.07 * sin(0.18 * y0) + 0.035 * cos(0.43 * y0)
           if (y % 128 < 3) v *= 0.52
         } else if (type === 'linen') v += 0.089 * cos(x * PI * 0.5) * sin(y * PI * 0.5)
+        else if (type === 'stucco' || type === 'paper') v = 0.93 + (v - 0.85) * 0.3 + 0.03 * noise2(13 * s, 13 * t, 14)
         else v += 0.145 * noise2(13 * s, 13 * t, 14) + 0.087 * noise2(42 * s, 42 * t, 2)
         const k = 4 * (x + y * w)
         image.data[k] = image.data[k + 1] = image.data[k + 2] = 255 * v

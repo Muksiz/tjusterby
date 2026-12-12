@@ -1,6 +1,5 @@
 import {
   T,
-  PI,
   tau,
   cos,
   sin,
@@ -19,7 +18,6 @@ import {
   light,
   lit,
   finish,
-  form,
   hoop,
   range,
   surfaceMat,
@@ -79,84 +77,6 @@ export function paddock(p) {
     for (const h of [0.029, 0.775, 0.876]) hoop(bin, iron, 0, h, 0, 0.359, 0.023, 'y')
   }
 }
-export function cowDetail(parent, jaw) {
-  const rand = rng(276)
-  const snout = finish(0x6a453b, 0.68, 0.028)
-  const hair = surface(4, 4, (u, v) => [
-    0.0014 * cos(tau * u) * (1 - 0.9 * v),
-    v * 0.043,
-    -0.004 * v * v + 0.0014 * sin(tau * u),
-  ])
-  instances(parent, hair, 0xbe906c, 411, (o, i) => {
-    const angle = rand() * 0.63 - 0.3
-    o.position.set(0.131 * sin(i), 0.247 + 0.034 * rand(), 0.181 + 0.029 * cos(i * 71))
-    o.rotation.set(0.303 * rand(), angle, 0.41 + rand() * 0.63)
-    o.scale.set(0.67, 1 + rand() * 1.274, 0.75)
-  })
-  for (const s of [-1, 1]) {
-    const cheek = node(jaw, s * 0.13, 0.013, 0.126)
-    instances(cheek, new T.SphereGeometry(0.0031, 6, 6), snout, 42, (o, i) => {
-      const x = 0.056 * cos(i * 2.4) * Math.sqrt(i / 42)
-      const y = 0.046 * sin(i * 2.4) * Math.sqrt(i / 42)
-      const z = 0.161 * Math.sqrt(Math.max(0, 1 - ((x + s * 0.13) / 0.226) ** 2 - ((y + 0.013) / 0.139) ** 2))
-      o.position.set(x, y, z - 0.125)
-    })
-    tube(parent, 0x47312c, 0.008, [s * 0.101, 0.091, 0.231], [s * 0.158, 0.113, 0.227], [s * 0.205, 0.079, 0.208])
-  }
-  const tag = node(parent, 0.324, 0.161, 0.072)
-  tag.rotation.z = 0.242
-  slab(tag, 0xeeb51d, 0, -0.041, 0, 0.074, 0.109, 0.008, 0.004)
-  drum(tag, steel, 0, 0.005, 0.006, 0.013, 0.009, 'z')
-  tube(jaw, 0x542019, 0.006, [-0.149, -0.072, 0.081], [0, -0.093, 0.119], [0.149, -0.072, 0.081])
-  return (t) => (tag.rotation.x = 0.114 * cos(t * 7))
-}
-export function elkDetail(p, body, head) {
-  const coarseness = surfaceMat(0x352a24, 'hide', 1, 0.933, 0.001)
-  const mane = surface(20, 54, (u, v) => {
-    const x = (u - 0.5) * 0.49
-    const r = sin(PI * v) ** 0.576
-    const y = 0.289 * r * (1 - (u - 0.5) ** 2 * 2)
-    return [x * r, 1.827 + 0.224 * v + y + 0.009 * sin(u * 46 + v * 11), -0.821 + v * 1.871]
-  })
-  coarseness.side = T.DoubleSide
-  form(body, mane, coarseness)
-  const beard = node(head, 0, -0.253, 0.077)
-  form(
-    beard,
-    surface(28, 16, (u, v) => {
-      const a = u * tau,
-        r = 0.139 * (1 - v) ** 0.741
-      return [r * cos(a), -0.381 * v + 0.041 * sin(a * 7) * v, r * sin(a)]
-    }),
-    coarseness,
-  )
-  const bone = surfaceMat(0xb49867, 'antler', 2)
-  bone.side = T.DoubleSide
-  for (const s of [-1, 1]) {
-    form(
-      head,
-      surface(46, 27, (u, v) => {
-        const point = 0.265 + 0.541 * u
-        const blade = sin(u * PI) ** 0.416
-        const tip = 0.11 + 0.089 * (0.5 + 0.5 * cos(u * 34))
-        return [
-          s * (point + v * tip * 0.671),
-          0.243 + 0.267 * u + 0.205 * blade * v,
-          0.151 * blade * (v - 0.5) + 0.028 * u,
-        ]
-      }),
-      bone,
-    )
-    const ear = node(head, 0.304 * s, 0.154, 0.052)
-    oval(ear, 0x65443e, 0, 0.013, 0.006, 0.114, 0.046, 0.023).rotation.z = s * 0.48
-    tube(head, coarseness, 0.021, [0.119 * s, 0.021, 0.434], [0.166 * s, 0.043, 0.461], [0.221 * s, 0.052, 0.377])
-    oval(head, black, 0.171 * s, 0.017, 0.453, 0.028, 0.021, 0.014)
-    oval(head, lit(0xe4ccb8, 0.81), 0.166 * s, 0.024, 0.469, 0.006)
-  }
-  dots(p, 2, -8, 311, 21)
-  return (t) => (beard.rotation.x = 0.071 * sin(t * 4))
-}
-
 function workLight(p, x, y, z) {
   const housing = node(p, x, y, z)
   slab(housing, iron, 0, 0, 0, 0.173, 0.133, 0.162, 0.026)

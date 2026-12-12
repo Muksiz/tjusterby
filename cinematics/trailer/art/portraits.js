@@ -52,7 +52,12 @@ const looks = [
   [0xb98970, 0x585352, 1.066, 1.054, -0.004, 0.096, 0.035],
   [0x9e6d54, 0x282320, 1.02, 1.06, -0.002, 0.073, 0.028],
   [0xc58a6d, 0x542a20, 0.97, 0.81, 0.003, 0.072, 0.022],
+  // three in their late teens
+  [0xcf9d80, 0x6b4a2c, 0.93, 0.86, 0.003, 0.062, 0.021],
+  [0xd3a387, 0xa37b4a, 0.92, 0.78, 0.005, 0.064, 0.018],
+  [0xa9775a, 0x1f1a18, 0.94, 0.88, 0.002, 0.06, 0.022],
 ]
+const young = (id) => id > 5
 const bell = (x, w) => Math.exp(-((x / w) ** 2))
 const ramp = (x, a, b) => T.MathUtils.smoothstep(x, a, b)
 function section(y) {
@@ -101,7 +106,7 @@ function skinMesh(id) {
   const g = surface(180, 120, (u, v) => bone(id, tau * (u - 0.5), 0.143 - 0.272 * v))
   const pos = g.attributes.position
   const rgb = new Float32Array(pos.count * 3)
-  const age = id === 3 ? 1 : 0.27
+  const age = id === 3 ? 1 : young(id) ? 0 : 0.27
   for (let j = 0; j < pos.count; j++) {
     const y = pos.getY(j),
       x = Math.abs(pos.getX(j)),
@@ -114,9 +119,9 @@ function skinMesh(id) {
       const beard = (1 - ramp(y, -0.087, -0.048)) * (0.91 - 0.81 * bell(x, 0.034) * bell(y + 0.074, 0.013))
       const wrinkles = age * (bell(y - 0.048, 0.00091) + bell(y - 0.058, 0.00088)) * bell(x, 0.05)
       c.lerp(new T.Color(0x9e513f), 0.28 * cheeks)
-      c.lerp(new T.Color(0x583937), 0.43 * sockets + 0.18 * shadow)
+      c.lerp(new T.Color(0x583937), (young(id) ? 0.22 : 0.43) * sockets + (young(id) ? 0.05 : 0.18) * shadow)
       c.multiplyScalar(1 - 0.17 * wrinkles)
-      if (id !== 5) c.lerp(new T.Color(0x453531), beard * (0.096 + 0.26 * rand()) * (id === 4 ? 1.67 : 1))
+      if (id < 5) c.lerp(new T.Color(0x453531), beard * (0.096 + 0.26 * rand()) * (id === 4 ? 1.67 : 1))
     }
     c.multiplyScalar(0.958 + 0.074 * rand())
     c.toArray(rgb, 3 * j)
@@ -151,7 +156,7 @@ function eyeSocket(parent, id, s) {
   })
   form(eye, panel, sclera)
   const iris = node(eye, 0, 0.0007, 0.0066)
-  const hue = [0x3a4948, 0x433322, 0x304550, 0x3d4744, 0x352b24, 0x573724][id]
+  const hue = [0x3a4948, 0x433322, 0x304550, 0x3d4744, 0x352b24, 0x573724, 0x4a5a5c, 0x4d6470, 0x32241c][id]
   oval(iris, wool(hue), 0, 0, 0, 0.0056, 0.0059, 0.0015)
   oval(iris, ink, 0, 0, 0.0013, 0.0033, 0.0037, 0.001)
   oval(iris, glint, -0.0016, 0.0017, 0.0022, 0.00072)
@@ -259,7 +264,7 @@ function haircut(parent, id, cap) {
     }
     form(crest, mergeGeometries(locks), matte)
   }
-  if (id === 5) {
+  if (id === 5 || id === 7) {
     const lengths = []
     for (let j = 0; j < 57; j++) {
       const a = 1.19 + random() * (tau - 2.38)

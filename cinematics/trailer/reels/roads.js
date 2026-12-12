@@ -1,20 +1,14 @@
 import { mood } from '../art/dream.js'
-import { elkDetail } from '../art/pasture.js'
-import { farm } from '../art/country.js'
 import { harbour, shipDetails } from '../art/municipality.js'
 import {
   T,
-  mist,
   PI,
   sin,
-  cos,
   range,
+  finish,
   node,
   slab,
-  oval,
   drum,
-  rod,
-  tube,
   lit,
   cream,
   red,
@@ -26,8 +20,10 @@ import {
   type,
 } from '../art/workshop.js'
 import { auto, highway, lamps, lorry, refinery } from '../art/transport.js'
-import { cottage } from '../art/town.js'
-import { birch, fire, vapor } from '../art/weather.js'
+import { hamlet } from '../art/hamlet.js'
+import { moose } from '../art/moose.js'
+import { house } from '../art/village.js'
+import { birch, fire } from '../art/weather.js'
 
 export function hall(p, x, z) {
   const mill = node(p, x, 0, z)
@@ -52,55 +48,14 @@ function port(env, p) {
   harbour(shore)
   fire(env, -12.64, 37.92, -52, 4.22)
 }
-function moose(p) {
-  const m = node(p),
-    fur = 0x39271f
-  oval(m, fur, 0, 1.488, 0, 0.469, 0.571, 1.06)
-  for (const s of [-1, 1])
-    for (const a of [-1, 1]) {
-      rod(m, fur, 0.087, [s * 0.293, 0.1, a * 0.679], [s * 0.294, 1.374, a * 0.61])
-      oval(m, black, s * 0.293, 0.082, a * 0.679, 0.104, 0.086, 0.16)
-    }
-  rod(m, fur, 0.31, [0, 1.477, 0.403], [0, 2.071, 1.004])
-  const head = node(m, 0, 2.093, 1.054)
-  oval(head, fur, 0, 0, 0.16, 0.227, 0.287, 0.457)
-  oval(head, 0x684d3c, 0, -0.196, 0.47, 0.228, 0.226, 0.312)
-  for (const s of [-1, 1]) {
-    oval(head, black, 0.089 * s, -0.202, 0.738, 0.05, 0.024, 0.044)
-    oval(head, cream, s * 0.173, 0.01, 0.42, 0.034, 0.027, 0.02)
-    oval(head, black, s * 0.173, 0.012, 0.444, 0.025)
-    oval(head, fur, s * 0.274, 0.157, 0, 0.185, 0.077, 0.071).rotation.z = s * 0.48
-    tube(head, 0xac8662, 0.039, [0.128 * s, 0.217, 0], [0.531 * s, 0.323, 0], [0.846 * s, 0.597, 0])
-    for (let i = 0; i < 6; i++)
-      rod(
-        head,
-        0xcfa77a,
-        0.026,
-        [(0.29 + 0.079 * i) * s, 0.248 + 0.032 * i, 0],
-        [(0.356 + 0.104 * i) * s, 0.49 + 0.061 * i, 0.068],
-      )
-  }
-  return { m, head, blink: elkDetail(p, m, head) }
-}
-
 export function roads(env, id) {
   if (id === 'homestead') {
     const p = env.set('clear', 'field', 47)
     mood(env, 'sunny')
-    farm(env, p)
-    for (let i = -4; i <= 4; i++) {
-      const h = cottage(p, i * 14, -12 - 9 * cos(i * 7), !i)
-      h.rotation.y = 0.43 * sin(i * 8)
-      birch(p, 14 * i - 5, -8 + sin(i) * 6, 8 + i * 0.64)
-    }
-    vapor(env, [1.25, 7.11, -22.19], 4.6, 0xffefd6, 0.154)
-    const m = range(16, (i) => mist(p, 0xfff2d8, 11 * sin(8 * i), 1.25, -2 * i, 33, 3, 0.28))
-    for (let i = -6; i < 7; i++) drum(p, 0xbba16d, 4 * i, 0.694, 4 * sin(i * 31), 0.71, 1.33, 'z')
-    return (cam, u) => {
-      m.forEach((v, i) => {
-        v.position.x = 12 * sin(8 * i) + 5 * u
-      })
-      shot(cam, [-25 + 25 * u, 29 - 21 * E(u), 17 - 14 * u], [1, 1.3, -18], 42, -0.036 * (1 - u))
+    const live = hamlet(env, p)
+    return (cam, u, t) => {
+      live(t)
+      shot(cam, [-25 + 22 * u, 17 - 9 * E(u), 27 - 13 * u], [1 + 2 * u, 1.8, -16], 42, -0.02 * (1 - u))
     }
   }
   if (id === 'eagle') {
@@ -131,9 +86,9 @@ export function roads(env, id) {
     const bank = node(p, -13, 0, -32)
     refinery(bank)
     harbour(bank)
-    const movers = range(8, (i) => {
+    const movers = range(8, () => {
       const { truck } = lorry(p)
-      lamps(truck, 4.33, 0.81, 0, i < 3)
+      lamps(truck, 4.33, 0.81, 0, false)
       return truck
     })
     return (cam, u) => {
@@ -143,7 +98,7 @@ export function roads(env, id) {
   }
   if (id === 'rush') {
     const p = env.set('clear', 'field', 86, 193)
-    mood(env, 'peach')
+    mood(env, 'golden')
     env.scene.fog.density = 0.003
     const road = new T.CatmullRomCurve3(range(18, (i) => new T.Vector3((i - 8) * 23, 0.01, 19 * sin(i * 0.713))))
     const samples = road.getSpacedPoints(325)
@@ -153,17 +108,19 @@ export function roads(env, id) {
       const s = slab(p, 0x282534, (a.x + b.x) / 2, 0, (a.z + b.z) / 2, a.distanceTo(b) + 0.35, 0.094, 7)
       s.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x)
     }
-    const cars = range(60, () => {
-      const c = node(p)
-      slab(c, iron, 0, 0.51, 0, 4.12, 0.89, 1.67)
-      slab(c, 0x233141, 0, 1.07, 0, 2.37, 0.64, 1.518)
+    const cars = range(60, (i) => {
+      const c = node(p),
+        coat = finish([0x233141, 0x5c6466, 0x7d2a24, 0xb9b4a6, 0x2c3a33][(i * 7) % 5], 0.35, 0.3)
+      slab(c, coat, 0, 0.56, 0, 4.2, 0.62, 1.7, 0.14)
+      slab(c, 0x1b252c, 0, 1.07, 0, 2.37, 0.64, 1.518)
       for (const s of [-1, 1]) {
-        slab(c, lit(0xffda99, 23), 2.067, 0.567, s * 0.58, 0.093, 0.372, 0.58)
-        slab(c, lit(0xff2713, 5), -2.067, 0.567, s * 0.58, 0.033, 0.253, 0.313)
+        slab(c, lit(0xffe2b4, 4), 2.067, 0.567, s * 0.58, 0.093, 0.372, 0.58)
+        slab(c, lit(0xff2713, 2), -2.067, 0.567, s * 0.58, 0.033, 0.253, 0.313)
       }
       return c
     })
-    for (let i = -4; i <= 4; i++) cottage(p, 21 * i, -42 + 9 * sin(i), true)
+    for (let i = -4; i <= 4; i++) house(p, 21 * i, -42 + 9 * sin(i), i + 4, i % 2 === 0)
+    for (let i = 0; i < 46; i++) birch(p, -105 + 4.8 * i, -34 + 13 * sin(i * 2.7), 8 + 3 * sin(i * 5))
     return (cam, u) => {
       cars.forEach((m, i) => {
         const s = i % 2 ? 1 : -1,
@@ -183,17 +140,16 @@ export function roads(env, id) {
     for (let i = -6; i < 8; i++) birch(p, i * 5, -6, 9 + sin(i))
     const { car, spin } = auto(p, 0)
     lamps(car, 2.19, 0.56, 0)
-    const { m, head, blink } = moose(p)
-    m.position.z = 1.48
-    m.rotation.y = -0.83
+    const bull = moose(p)
+    bull.root.position.set(0.2, 0.05, 1.48)
+    bull.root.rotation.y = -0.83
     return (cam, u, t) => {
       const d = -18 + 12.32 * (1 - (1 - Math.min(1, u / 0.43)) ** 2)
       car.position.set(d, 0.062, 1.32)
       spin(d)
-      blink(t)
-      head.rotation.y = -0.535 * E(u, 0.22, 0.52) + 0.1 * sin(t * 2)
+      bull.look(t, -0.6 * E(u, 0.22, 0.52))
       if (u < 0.52) shot(cam, [-2 + 6 * u, 1.07, 10], [-2.27, 1.31, 1.53], 35)
-      else shot(cam, [-4.8, 1.52, 2.43], [-0.822, 2.136, 2.094], 29)
+      else shot(cam, [-4.7, 1.72, 3.7], [-0.88, 1.98, 2.46], 31)
     }
   }
 }

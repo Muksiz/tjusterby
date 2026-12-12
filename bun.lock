@@ -10,6 +10,7 @@
         "three": "^0.187.0",
       },
       "devDependencies": {
+        "@fontsource/inter": "^5.3.1",
         "@playwright/test": "^1.66.0",
         "geotiff": "^3.0.5",
         "oxlint": "^1.97.0",
@@ -19,6 +20,8 @@
   },
   "packages": {
     "@fontsource/alfa-slab-one": ["@fontsource/alfa-slab-one@5.3.1", "", {}, "sha512-AlL+zOtjrykuaWlHPSFcyS3ULHhqc4FzoQCCfz/DqJ7gM9VzgGK16jt3jT8aG48nggLgyg+Ve71jXeQjWxdkdg=="],
+
+    "@fontsource/inter": ["@fontsource/inter@5.3.1", "", {}, "sha512-RaUCOltVCcHt10SO6RK5+93r+TfQkvgqZNetztdxEfEwb/+nLNGrDryDKg3giaDv5w5b9jL3WGFh4PIBUHhRHw=="],
 
     "@fontsource/rubik": ["@fontsource/rubik@5.3.1", "", {}, "sha512-QU6umDA1tqXYF9ryLhGa7VzA2BIV6fsALfEICmj4B89N+x4cT9utW07gm1JE0raPl3FqPfbnrXoLUGEKNaiksA=="],
 
