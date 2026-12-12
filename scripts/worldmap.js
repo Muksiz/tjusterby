@@ -25,7 +25,7 @@ import { cachedElements, roadWays } from './worldmap/osm.js'
 import { buildNetwork } from './worldmap/roads.js'
 import { writeNet } from './worldmap/net.js'
 import { straighten, nudgeFromRiver, NUDGES } from './worldmap/nudge.js'
-import { paintGround, finishGround, waterOf, shapeHeights, distanceIn, dropIslets, widenRiver } from './worldmap/land.js'
+import { paintGround, finishGround, waterOf, shapeHeights, distanceIn, dropIslets, widenRiver, fillPad } from './worldmap/land.js'
 import { KINDS } from '../src/world/paint.js'
 import { pickHouses, roadIndex } from './worldmap/houses.js'
 import { placeLabels, centreOf, refineryTanks } from './worldmap/places.js'
@@ -97,10 +97,15 @@ const origWater = new Uint8Array(mask.water)
 let borgaRiver = []
 // Borgå å (Porvoonjoki) is widened 4× on the main board for game readability (issue #250), capped at 21 units
 // half-width so already-wide marina basins don't flood waterfront junctions like Strandgatan×Svinövägen
+// Real Tolkis football field pocket (south of the east-west road, west of Tolkisvägen, north of the bay/ponds)
+const TOLKIS_PITCH = [1180, 1036]
+const TOLKIS_PITCH_A = 1.05 + Math.PI / 2
 if (id === 'main') {
   borgaRiver = tiles.flatMap(t => (t.lines.river || []).filter(l => l.name === 'Borgå å').map(l => l.pts))
   const widened = widenRiver(S, pic, mask, borgaRiver, 4, 21)
   console.log(`river: Borgå å widened 4× (+${widened} units²)`)
+  const filled = fillPad(S, pic, mask, TOLKIS_PITCH[0], TOLKIS_PITCH[1], 18.2, 22, TOLKIS_PITCH_A, 7)
+  console.log(`tolkis: reclaimed ${filled} units² for football pitches`)
 }
 // (the sea's tiny islets are not worth a place on the map)
 const islets = dropIslets(S, pic, mask, MAX_ISLET, tiles.flatMap(t => t.buildings.map(b => b.pts)))
@@ -145,7 +150,7 @@ const dWater = distanceIn(mask.water.map(v => 1 - v), mask.w, mask.h)
 const dryFor = (x, z) => { const k = cellOf(x, z); return k < 0 ? -1 : mask.water[k] ? -1 : dWater[k] }
 const named = name => { const p = centreOf(elements, name, proj); return p && inBoard(...p) ? p : null }
 const fit = {
-  toNew: proj, named, fixed: sites,
+  toNew: proj, named, fixed: id === 'main' ? { ...sites, football: TOLKIS_PITCH } : sites,
   land: (x, z, r) => inBoard(x, z) && dryFor(x, z) > r && x - r > S.x0 && z - r > S.z0 && x + r < S.x1 && z + r < S.z1,
   shoreAt: (x, z, r) => dryFor(x, z) <= r + 3,
   onWater: (x, z) => inWater(x, z),
@@ -155,7 +160,12 @@ const fit = {
 const game = id === 'lovisa' ? placeLovisa(fit) : placeGame(fit)
 if (game.lost.length) console.log(`game places with no good spot: ${game.lost.join(' ')}`)
 const ROOM = id === 'lovisa' ? Object.fromEntries(Object.entries(LOVISA_SPEC).map(([k, s]) => [k, s.r])) : Object.fromEntries(gamePlaces().map(p => [p.key, p.r]))
-const keep = Object.entries(game.places).filter(([k, p]) => ROOM[k] > 0 && typeof p[0] === 'number').map(([k, p]) => [p[0], p[1], ROOM[k]]).concat([[sites.cathedral, 16], [sites.kungsporten, 34], [sites.refinery, 30]].filter(k => k[0]).map(([p, r]) => [p[0], p[1], r]).concat(tanks.map(t => [t.x, t.z, t.r + 2])))
+const keep = Object.entries(game.places).flatMap(([k, p]) => {
+  if (!(ROOM[k] > 0)) return []
+  if (typeof p[0] === 'number') return [[p[0], p[1], ROOM[k]]]
+  if (Array.isArray(p[0])) return p.map(q => [q[0], q[1], ROOM[k] + 2])
+  return []
+}).concat([[sites.cathedral, 16], [sites.kungsporten, 34], [sites.refinery, 30]].filter(k => k[0]).map(([p, r]) => [p[0], p[1], r]).concat(tanks.map(t => [t.x, t.z, t.r + 2])))
 console.log(`places: ${labels.length} labels, ${tanks.length} tanks, sites ${Object.keys(sites).filter(k => sites[k]).join(' ')} (${took()})`)
 
 // ---------- the houses ----------

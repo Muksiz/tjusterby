@@ -12,7 +12,7 @@ import { chunkLod } from '../src/world/lod.js'
 import { footprint, pickHouses, roadIndex } from '../scripts/worldmap/houses.js'
 import { plantChunk, houseGrid, ALPHA_FOREST, ALPHA_OPEN, CROWN } from '../src/world/forest.js'
 import { refineryTanks } from '../scripts/worldmap/places.js'
-import { distanceIn, seaIslets, dropIslets, widenRiver } from '../scripts/worldmap/land.js'
+import { distanceIn, seaIslets, dropIslets, widenRiver, fillPad } from '../scripts/worldmap/land.js'
 import { nudgeFromRiver } from '../scripts/worldmap/nudge.js'
 import { KIND } from '../src/world/paint.js'
 import { TYPES, streets } from '../src/world/roadgraph.js'
@@ -538,5 +538,22 @@ describe('nudging riverbank roads (nudgeFromRiver)', () => {
     }
     // Bridge untouched
     expect(G.edges.get('bridge').pts).toEqual([[5, 20], [16, 20], [20, 20], [24, 20], [35, 20]])
+  })
+})
+
+describe('reclaiming a dry pad (fillPad)', () => {
+  test('turns water inside the rotated rounded rectangle into meadow and leaves distant water wet', () => {
+    const w = 30, h = 30, S = { x0: 0, z0: 0 }
+    const water = new Uint8Array(w * h).fill(1), sea = new Uint8Array(w * h).fill(1)
+    const idx = new Uint8Array(w * h).fill(KIND.sea), town = new Uint8Array(w * h).fill(1)
+    const filled = fillPad(S, { w, h, idx, town }, { w, h, water, sea }, 15, 15, 4, 2, 0, 2)
+    expect(filled).toBeGreaterThan(40)
+    expect(water[15 * w + 15]).toBe(0)
+    expect(sea[15 * w + 15]).toBe(0)
+    expect(idx[15 * w + 15]).toBe(KIND.meadow)
+    expect(town[15 * w + 15]).toBe(0)
+    // Far corners remain sea
+    expect(water[1 * w + 1]).toBe(1)
+    expect(sea[1 * w + 1]).toBe(1)
   })
 })

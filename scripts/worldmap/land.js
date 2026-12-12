@@ -175,6 +175,35 @@ export function widenRiver(S, pic, mask, lines, scale = 2, maxReach = 30) {
   return added
 }
 
+// Reclaim a rounded-corner meadow pad from water around a rotated rectangle centered at (cx, cz) with half-extents
+// (hw, hd), rotation `angle` (radians, matching Three.js rotation.y), and shore buffer `pad` units. Returns the number
+// of water pixels turned into dry meadow.
+export function fillPad(S, pic, mask, cx, cz, hw, hd, angle, pad = 6) {
+  const { w, h, water, sea } = mask
+  const c = Math.cos(angle), s = Math.sin(angle)
+  const reach = Math.hypot(hw, hd) + pad + 2
+  const i0 = Math.max(0, Math.floor(cx - reach - S.x0)), i1 = Math.min(w - 1, Math.ceil(cx + reach - S.x0))
+  const j0 = Math.max(0, Math.floor(cz - reach - S.z0)), j1 = Math.min(h - 1, Math.ceil(cz + reach - S.z0))
+  let filled = 0
+  for (let j = j0; j <= j1; j++) {
+    const pz = S.z0 + j + .5
+    for (let i = i0; i <= i1; i++) {
+      const k = j * w + i
+      if (!water[k]) continue
+      const dx = S.x0 + i + .5 - cx, dz = pz - cz
+      // Inverse of Three.js rotation.y: lx = dx*c - dz*s, lz = dx*s + dz*c
+      const lx = Math.abs(dx * c - dz * s) - hw
+      const lz = Math.abs(dx * s + dz * c) - hd
+      const d = Math.hypot(Math.max(0, lx), Math.max(0, lz))
+      if (d <= pad) {
+        water[k] = 0; sea[k] = 0; pic.idx[k] = KIND.meadow; pic.town[k] = 0
+        filled++
+      }
+    }
+  }
+  return filled
+}
+
 // distance (units, by a two-pass chamfer) from every cell where on[k] is 1 to the nearest cell where it is 0
 export function distanceIn(on, w, h) {
   const D = new Float32Array(w * h), BIG = 1e9, A = 1, B = Math.SQRT2

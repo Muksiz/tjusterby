@@ -27,7 +27,7 @@ const SPEC = {
   // world/lots.js then fits it to its own road in)
   biltema: { r: 26, by: ['kungsporten', -66, 26] },
   benkku: { r: 6 }, busSt: { r: 22 }, tele: { r: 8, road: 'none', with: ['gupiHut'] }, laxfest: { r: 10, shore: true },
-  damm: { r: 0, road: 'none', water: true }, krepSt: { r: 26 }, football: { r: 22, list: true, with: ['footballMid'] },
+  damm: { r: 0, road: 'none', water: true }, krepSt: { r: 26 }, football: { r: 22, list: true, fixed: true, with: ['footballMid'] },
 }
 export const REACH = 14
 // (points that only move with another place)
