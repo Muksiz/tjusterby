@@ -399,6 +399,17 @@ function dirAt(P, s) {
   return unit(b[0] - a[0], b[1] - a[1])
 }
 
+// how high a culvert's road lies over the stream's level
+const CULVERT_LIFT = .6
+// a stream, not a river or a lake: there is land within half of `width` of (x, z)
+function narrowWater(water, x, z, width) {
+  for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2
+    if (!water(x + Math.cos(a) * width / 2, z + Math.sin(a) * width / 2)) return true
+  }
+  return false
+}
+
 // The heights along a new road (line: [x, z] every 1.5 units), from its two ends' heights (y0, y1, or null: the
 // ground's): on the ground, smoothed; over water on a bridge; over the roads it crosses on a bridge (over: [s, y of the
 // road under]); eased to the ends' heights.
@@ -411,7 +422,13 @@ export function heightsOf(line, env, y0, y1, over = []) {
   const bump = (sc, top, flat) => { for (let i = 0; i < n; i++) lift[i] = Math.max(lift[i], top - Math.max(0, Math.abs(s[i] - sc) - flat) / 7) }
   // (env.waterY: the water's level, one for the whole board or waterY(x, z) where it differs, as on the map)
   const wy = (x, z) => typeof env.waterY === 'function' ? env.waterY(x, z) : env.waterY ?? .55
-  for (let i = 0; i < n; i++) if (env.water?.(line[i][0], line[i][1])) bump(s[i], wy(line[i][0], line[i][1]) + 3.6, 2)
+  // (env.culvert: water narrower than that is crossed low, on a culvert, not on a bridge; the map's build sets it,
+  // so that a stream by a junction does not lift the junction)
+  for (let i = 0; i < n; i++) if (env.water?.(line[i][0], line[i][1])) {
+    const [x, z] = line[i]
+    if (env.culvert && narrowWater(env.water, x, z, env.culvert)) bump(s[i], wy(x, z) + CULVERT_LIFT, 1)
+    else bump(s[i], wy(x, z) + 3.6, 2)
+  }
   for (const [sc, y] of over) bump(sc, y + 6.8, 6)
   const raw = g.map((v, i) => Math.max(v, lift[i]))
   // smoothed along the road
