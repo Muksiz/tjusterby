@@ -41,12 +41,17 @@ const along = g => { const p = g.attributes.position; let lo = Infinity, hi = -I
 const OVERLAP = .1, STROKE = along(BARREL)[1] - along(ROD)[0] - OVERLAP
 let TIP_MAX = .8
 while (TIP_MAX > .2 && tipped(TIP_MAX).e > STROKE) TIP_MAX -= .01
-// the load: a low heap of crushed rock in the bed (half as tall as it was), its top clear above the rim (no flicker where they meet); in the bed's frame
+// the load: a layer of crushed rock in the bed and a low heap on it, both inside its walls: the layer's top a little under
+// the side walls' top (RIM: the highest point along the sides' middle; the bed's own top is the guard over the cab) and
+// clear of the walls' inner faces; in the bed's frame
 const BED_BOX = (ifkBed.computeBoundingBox(), ifkBed.boundingBox)
-const LOAD = { x: (BED_BOX.min.x + BED_BOX.max.x) / 2 - H[0], len: BED_BOX.max.x - BED_BOX.min.x - .5, w: BED_BOX.max.z - BED_BOX.min.z - .4, top: BED_BOX.max.y - H[1] }
+const RIM = (() => { const p = ifkBed.attributes.position; let y = -Infinity
+  for (let i = 0; i < p.count; i++) if (Math.abs(p.getZ(i)) > BED_BOX.max.z - .2 && p.getX(i) > BED_BOX.min.x + 1.5 && p.getX(i) < BED_BOX.max.x - 1.5) y = Math.max(y, p.getY(i))
+  return y })()
+const LOAD = { x: (BED_BOX.min.x + BED_BOX.max.x) / 2 - H[0], len: BED_BOX.max.x - BED_BOX.min.x - .9, w: BED_BOX.max.z - BED_BOX.min.z - .35, top: RIM - .07 - H[1] }
 const loadGeo = merge([
-  part(box(LOAD.len, .55, LOAD.w), 0x8f7a5a, { x: LOAD.x, y: LOAD.top - .5 }),
-  part(cone(1.3, .45, 7), 0x9a8566, { x: LOAD.x, y: LOAD.top + .1, sx: LOAD.len / 2.8, sz: LOAD.w / 2.9 }),
+  part(box(LOAD.len, .275, LOAD.w), 0x8f7a5a, { x: LOAD.x, y: LOAD.top - .1375 }),
+  part(cone(1.3, .45, 7), 0x9a8566, { x: LOAD.x, y: LOAD.top + .2, sx: LOAD.len / 2.8, sz: LOAD.w / 2.9 }),
 ])
 
 // ---------- lamps ----------
