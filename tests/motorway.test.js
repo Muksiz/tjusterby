@@ -146,4 +146,25 @@ describe('driving it', () => {
     // (a little more while he swings out to pass)
     expect(top).toBeGreaterThan(120); expect(top).toBeLessThan(175)
   }, 60000)
+  test('Ville drives against red lights', () => {
+    const R = mainRoutes(), Li = V.debugLights(), o = () => V.all.find(q => q.userData.kind === 'ville')
+    expect(Li.onPath(R.ville.out).length).toBeGreaterThan(0)
+    let reds = 0, near = null
+    for (let trip = 0; trip < 5; trip++) {
+      const t0 = clk += 1
+      V.ville.set(60, 60)
+      for (let t = t0; t < t0 + 260; t += .1) {
+        clk = t; if (t > t0 + 60) V.ville.set(null)
+        V.update(t, .1, false, null, 0)
+        const v = o()
+        if (!v.visible) continue
+        const P = v.userData.out ? R.ville.out : R.ville.back
+        const X = Li.onPath(P).find(X => { const q = P.at(X.s); return Math.hypot(v.position.x - q[0], v.position.z - q[2]) < 5 })
+        // (into the junction, at red for the way he comes)
+        if (X && X !== near && Li.state(X.light, X.phase(1)) === 'r') reds++
+        near = X
+      }
+    }
+    expect(reds).toBeGreaterThan(2)
+  }, 60000)
 })

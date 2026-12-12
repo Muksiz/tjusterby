@@ -493,7 +493,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const k of [len / 2, len]) { const b = P.dir(s + dir * k, 3, _pd1); if (a[0] * b[0] + a[1] * b[1] < .94) return false }
     }
     // (nor lights for a good way on: one out passing never comes to a red light in the other lane)
-    for (const X of lights.onPath(P)) { const d = (X.s - s) * dir; if (d > -12 && d < len + 140) return false }
+    // (Ville, bendy, doesn't stop at them anyway: past the queue at a red one too)
+    if (!bendy) for (const X of lights.onPath(P)) { const d = (X.s - s) * dir; if (d > -12 && d < len + 140) return false }
     return true
   }
   // each frame for vehicle v (object o on P at s going dir, half its half length), held back to follow (0..1) by `by`:
