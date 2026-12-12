@@ -106,6 +106,56 @@ export function writeNet(G, board, env) {
       refused.push(err.message)
     }
   }
+  gentleRamps(N, env)
   return { N, ramps, refused }
+}
+
+// A junction a road bridge lifts stays where it is, and the ways in climb to it gently: every road near it is raised
+// to no lower than the junction's height less GRADE a unit of the way along the network. Only ever raised, so no
+// bridge loses its clearance; the motorway is left as it is, and a ramp leaves it level.
+const GRADE = .11, LIFTED = 1.5
+export function gentleRamps(N, env) {
+  const segs = Object.values(N.segs).filter(s => TYPES[s.type].kind !== 'e18'), at = new Map()
+  for (const s of segs) for (const [id, other] of [[s.a, s.b], [s.b, s.a]]) {
+    if (!at.has(id)) at.set(id, [])
+    at.get(id).push({ other, len: lenOf(s.pts) })
+  }
+  const ground = n => env.ground(n.x, n.z)
+  // (the least height of each node: from the lifted junctions outwards, the highest first)
+  const min = new Map()
+  for (const n of Object.values(N.nodes)) if (n.kind !== 'merge' && (at.get(n.id)?.length ?? 0) >= 3 && n.y - ground(n) > LIFTED) min.set(n.id, n.y)
+  const todo = new Set(min.keys())
+  while (todo.size) {
+    const id = [...todo].reduce((a, b) => min.get(b) > min.get(a) ? b : a)
+    todo.delete(id)
+    for (const { other, len } of at.get(id)) {
+      const y = min.get(id) - GRADE * len, nd = N.nodes[other]
+      if (nd.kind === 'merge' || y <= (min.get(other) ?? nd.y)) continue
+      min.set(other, y); todo.add(other)
+    }
+  }
+  for (const s of segs) {
+    const L = lenOf(s.pts), A = min.get(s.a), B = min.get(s.b)
+    if (A == null && B == null) continue
+    let d = 0
+    const along = s.pts.map((p, i) => d += i ? dist(p, s.pts[i - 1]) : 0)
+    const off = [s.a, s.b].findIndex(id => N.nodes[id].kind === 'merge')
+    if (off >= 0) evenClimb(s.pts, along, off, min.get(off ? s.a : s.b))
+    else s.pts.forEach((p, i) => {
+      const y = Math.max(A != null ? A - GRADE * along[i] : -Infinity, B != null ? B - GRADE * (L - along[i]) : -Infinity)
+      if (y > p[2]) p[2] = +y.toFixed(3)
+    })
+  }
+  for (const [id, y] of min) if (y > N.nodes[id].y) N.nodes[id].y = +y.toFixed(3)
+}
+// A ramp's climb from its lane beside the motorway (the points with a p[3]: left as they are) to the junction at its
+// other end, made even: it has too little length to be gentle, so it takes all there is. off: the end of pts at the
+// motorway (0 or 1); y: the junction's height (undefined: not a lifted one, the ramp left as it is)
+function evenClimb(pts, along, off, y) {
+  if (y == null) return
+  const order = pts.map((_, i) => i)
+  if (off) order.reverse()
+  const from = order.findLast(i => pts[i][3]) ?? order[0], to = order.at(-1), len = along[to] - along[from]
+  for (const i of order.slice(order.indexOf(from) + 1)) pts[i][2] = +(pts[from][2] + (y - pts[from][2]) * (along[i] - along[from]) / len).toFixed(3)
 }
 const nearestIdx = (P, s) => { let acc = 0; for (let i = 1; i < P.length; i++) { acc += dist(P[i], P[i - 1]); if (acc >= s) return i } return P.length - 1 }

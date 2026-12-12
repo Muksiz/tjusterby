@@ -4,7 +4,8 @@ The main map's junctions as built from OpenStreetMap, checked for shape and for 
 Names are the debug mode's (K-numbers, `src/debuglog.js` `nameNodes`) with the network's node id (`nNN`, as
 `scripts/trafficbench.cjs` reports them). Coordinates are map units (1 unit ≈ 1.35 m).
 
-Regenerate the table: `bun scripts/junctionreview.js` (add `all` for every junction, flagged or not).
+Regenerate the table: `bun scripts/junctionreview.js` (add `all` for every junction, flagged or not). The tables
+below are from before the fixes (next two sections).
 
 ## Method
 
@@ -25,6 +26,35 @@ road network the game builds (`tests/mainmap.js`):
 
 Flow, `node scripts/trafficbench.cjs 1,2,3 2 240`: three seeds at twice the normal traffic, 240 s of game time each,
 on the dev server. It reports the share of vehicle time spent held, and which junctions held them and why.
+
+## Fixed: junctions humped by streams (issue #236)
+
+Most lifted junctions were not by a road bridge. Any road over water got a deck 3.6 over it, so a stream 2 to 3 units
+wide within a few units of a junction lifted it by about 3. The map build now crosses water narrower than 6 units on a
+culvert. All such junctions are down, the whole "second group" below among them. `tests/junctions.test.js` keeps them
+there.
+
+## Fixed: steep ways into junctions by road bridges (issue #236)
+
+Eight junctions are lifted by a road bridge beside them: K34, K106, K66, K15, and four where the motorway's ramps meet
+Sköldviksvägen and Nestevägen (n370, n374, n372, n378 at this build), which this review missed.
+
+They stay where they are, still 3.6 to 5.1 over the ground, and the roads now climb to them at 11 % (`gentleRamps`,
+`scripts/worldmap/net.js`). Where a road is more than 2.4 over the ground the game draws it on piers, so the longer
+approaches show as low viaducts. The motorway ramps have only about 14 units to climb in after leaving their lane, so
+they stay steep (up to 43 %, down from 81 %); only lorries drive them.
+
+Moving the junctions, as proposed below, was not done: 35 units is about 280 m of the real place (the map is 8 m to a
+unit, not 1.35).
+
+Traffic (a throwaway headless count on `tests/mainmap.js`, seeds 1 to 9, twice the traffic, 240 s, before #237 was
+merged in) is unchanged: 3.7 % held on average
+before and after both fixes, with single seeds between 3.0 and 4.7 %. Its figures are not comparable with those below.
+
+## Fixed: Kullo gårds väg on top of the motorway (K79)
+
+At K79 (Golfvägen × Kullo gårds väg) the road doubled back and ran over Riksväg 7. It is now one curve clear of it
+(`scripts/worldmap/nudge.js`).
 
 ## The systematic fault: junctions lifted by a bridge
 

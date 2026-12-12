@@ -24,6 +24,7 @@ import { waterLevels, levelNear, waterSdf, sampler } from './worldmap/water.js'
 import { cachedElements, roadWays } from './worldmap/osm.js'
 import { buildNetwork } from './worldmap/roads.js'
 import { writeNet } from './worldmap/net.js'
+import { straighten, NUDGES } from './worldmap/nudge.js'
 import { paintGround, finishGround, waterOf, shapeHeights, distanceIn } from './worldmap/land.js'
 import { KINDS } from '../src/world/paint.js'
 import { pickHouses, roadIndex } from './worldmap/houses.js'
@@ -102,12 +103,12 @@ console.log(`ground and water (${took()})`)
 const KEEP = { main: ['Jackarbyvägen', 'Haxvägen', 'Hindhårsvägen', 'Snäckviksvägen', 'Gammelbackavägen', 'Hamnvägen'], lovisa: [] }[id] ?? []
 const elements = cachedElements(join(ROOT, 'scripts', '.osm-cache', id)), proj = (la, lo) => project(S, la, lo)
 const ways = roadWays(elements, proj)
-const G = buildNetwork(ways, S, { keep: KEEP })
+const G = straighten(buildNetwork(ways, S, { keep: KEEP }), NUDGES[id])
 const cellOf = (x, z) => { const i = Math.floor(x - S.x0), j = Math.floor(z - S.z0); return i >= 0 && j >= 0 && i < mask.w && j < mask.h ? j * mask.w + i : -1 }
 // (a road's ground over water is the water's level, not its bed: it crosses on a bridge over the water)
 const inWater = (x, z) => { const k = cellOf(x, z); return k >= 0 && mask.water[k] === 1 }
 const levelAt = (x, z) => { const k = cellOf(x, z), v = k >= 0 ? near[k] : NaN; return Number.isFinite(v) ? v : 0 }
-const env = { ground: (x, z) => inWater(x, z) ? Math.max(ground.at(x, z), levelAt(x, z)) : ground.at(x, z), water: inWater, waterY: levelAt }
+const env = { ground: (x, z) => inWater(x, z) ? Math.max(ground.at(x, z), levelAt(x, z)) : ground.at(x, z), water: inWater, waterY: levelAt, culvert: 6 }
 const { N, ramps, refused } = writeNet(G, id, env)
 console.log(`roads: ${Object.keys(N.nodes).length} nodes, ${Object.keys(N.segs).length} segments, ${ramps} ramps (${refused.length} refused: ${[...new Set(refused)].join('; ')}) (${took()})`)
 
