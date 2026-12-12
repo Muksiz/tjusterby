@@ -29,7 +29,9 @@ export function gravelTile() {
       color[4 * i] = 173 + tone
       color[4 * i + 1] = 149 + tone - 3 * rut
       color[4 * i + 2] = 116 + tone + 6 * rut
-      color[4 * i + 3] = 255
+      // Opaque material: store snow coverage in alpha. Tyres clear the ruts, loose snow gathers at the edges.
+      const snow = .72 + .19 * shoulder - .57 * rut + .13 * soil + .09 * grain + .06 * streak
+      color[4 * i + 3] = 255 * snow
       relief[i] = loose * (.36 * grain + .13 * dust) + .35 * streak - 2 * rut - 2.8 * mud - 2 * shoulder
     }
   }
