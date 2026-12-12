@@ -7,7 +7,7 @@ import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
 import { derbyCanvas } from './badges.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
-import { BAY, DC_SPOTS, SITES, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 import { carGeo } from '../assets/vehicles/car.js'
@@ -413,37 +413,46 @@ function biltema() {
   return g
 }
 
-// the price sign: behind the shop, beside its +x end
+// the price sign: on the grass behind the canopy, at its +x end
 const SIGN = [10.2, -10.2]
 function snigel(L) {
   const g = new THREE.Group()
-  const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK
+  const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK, X = SNIGEL_PUMPS.X, { shop: { c: [sx, sz], size: [sw, sd] }, disc, grass } = SNIGEL_YARD
+  // (a grass island: a light kerb round it, the grass just inside and above it)
+  const KERB = 0xc9c6bd, GRASS = 0x7fae55
+  const island = ([x0, x1, z0, z1]) => [part(box(x1 - x0, .2, z1 - z0), KERB, { x: (x0 + x1) / 2, y: ROAD_UP - .05, z: (z0 + z1) / 2 }),
+    part(box(x1 - x0 - .5, .2, z1 - z0 - .5), GRASS, { x: (x0 + x1) / 2, y: ROAD_UP - .03, z: (z0 + z1) / 2 })]
   // the lot west of the forecourt and the strip along its front, and the forecourt itself (drawn over the end of r23,
-  // which runs on into it just under its top: MAT.lot)
+  // which runs on into it just under its top: MAT.lot): asphalt lanes, grass between them (SNIGEL_YARD)
   g.add(lotMesh(merge([
     drape(L, T.lot, 0x8c8e8d, .5, ROAD_UP, [snigelAt, SITES.snigel], null, true),
+    ...grass.flatMap(island),
+    part(cyl(disc, disc, .2, 40), KERB, { x: sx, y: ROAD_UP - .05, z: sz }), part(cyl(disc - .25, disc - .25, .2, 40), GRASS, { x: sx, y: ROAD_UP - .03, z: sz }),
     // (and on it, so they show over it: the pump islands, the raggare's meet bays, the tanks' lids in their yellow box)
-    ...SNIGEL_PUMPS.ISLANDS.map(z => part(box(6.4, .3, 1.3), 0xb9b6ad, { z })),
+    ...SNIGEL_PUMPS.ISLANDS.map(z => part(box(6.4, .3, 1.3), 0xb9b6ad, { x: X, z })),
     // the raggare's meet bays along the lot's west edge (SNIGEL_MEET): white lines between them
     ...[...SNIGEL_MEET.Z.map(z => z - 1.4), SNIGEL_MEET.Z.at(-1) + 1.4].map(z => part(box(5, .03, .12), 0xf2f2ee, { x: -47, y: ROAD_UP, z })),
     part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] - .75, y: ROAD_UP, z: (T.lids[0][1] + T.lids[1][1]) / 2 }), part(box(.1, .03, 2.9), Y, { x: T.lids[0][0] + .75, y: ROAD_UP, z: (T.lids[0][1] + T.lids[1][1]) / 2 }),
     ...T.lids.map(([x, z]) => part(cyl(.42, .42, .08, 14), 0x3b3d3e, { x, y: ROAD_UP - .05, z })),
   ]), MAT.lot))
+  // the shop's front (+x) face
+  const fx = sx + sw / 2
   g.add(mesh(merge([
     // the tanks' vent pipes at the back
     ...[-.5, .5].flatMap(dz => [part(cyl(.09, .09, 4.4, 8), 0x9aa0a3, { x: T.vents[0], z: T.vents[1] + dz }), part(cyl(.16, .16, .3, 8), 0x5d6468, { x: T.vents[0], y: 4.4, z: T.vents[1] + dz })]),
-    // the shop at the forecourt's back (local -z)
-    part(box(14, 4.2, 6), 0xf4f2ec, { z: -8.5 }), part(box(14.4, .7, 6.4), R, { y: 4.2, z: -8.5 }), part(box(14.1, .15, 6.1), 0x7c7f80, { y: 4.85, z: -8.5 }),
-    part(box(10, 2.6, .12), 0x9fc3dc, { y: .45, z: -5.45 }), part(box(1.6, 2.4, .14), 0x5b6d78, { x: 5, y: .3, z: -5.44 }),
+    // the shop in the middle of the tankers' loop, on its grass, its window and door towards the forecourt (+x)
+    part(box(sw, 4.2, sd), 0xf4f2ec, { x: sx, y: ROAD_UP, z: sz }), part(box(sw + .4, .7, sd + .4), R, { x: sx, y: 4.2 + ROAD_UP, z: sz }),
+    part(box(sw + .1, .15, sd + .1), 0x7c7f80, { x: sx, y: 4.85 + ROAD_UP, z: sz }),
+    part(box(.12, 2.6, 7), 0x9fc3dc, { x: fx + .05, y: .45 + ROAD_UP, z: sz - 1.2 }), part(box(.14, 2.4, 1.6), 0x5b6d78, { x: fx + .06, y: .3 + ROAD_UP, z: sz + 3.9 }),
     // the canopy on four posts, white with a yellow and red edge, over two pump islands along the way in (SNIGEL_PUMPS:
     // the cars fill up in the lanes either side of them)
-    ...[[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]].map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x, z })),
-    part(box(17, .7, 11), 0xf4f4f0, { y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { y: 5.5, z: 3 }),
+    ...[[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]].map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x: x + X, z })),
+    part(box(17, .7, 11), 0xf4f4f0, { x: X, y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { x: X, y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { x: X, y: 5.5, z: 3 }),
     ...SNIGEL_PUMPS.ISLANDS.flatMap(z =>
       // (each pump: a red body, a dark display on each side, a yellow cap on top of it)
-      [-1.7, 1.7].flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
+      [-1.7, 1.7].map(x => x + X).flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
         part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z + .47 }), part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z - .47 })])),
-    // the price sign behind the shop beside its +x end (SIGN; clear of where the tankers turn)
+    // the price sign on the grass behind the canopy (SIGN; clear of where the tankers turn)
     // (on two legs either side of the boards, along them: local x turned -45°)
     ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: SIGN[0] + d * Math.SQRT1_2, z: SIGN[1] + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
     part(box(5.5, .3, .5), 0x7c7f80, { x: SIGN[0], y: 14.6, z: SIGN[1], ry: -Math.PI / 4 }),
@@ -452,13 +461,13 @@ function snigel(L) {
   // the logo on the canopy's front and back, on the shop, and at the top of the price sign
   // (the canopy's on a panel standing just clear of its rim, which reaches 8.65 and -2.65; the shop's beside its window)
   const logoMat = standardMat({ map: logo, roughness: .5 })
-  for (const [x, y, z, ry, s, panel] of [[0, 5.35, 8.8, 0, 2.2, true], [0, 5.35, -2.8, Math.PI, 2.2, true], [-6, 3.1, -5.34, 0, 1.5, false]]) {
+  for (const [x, y, z, ry, s, panel] of [[X, 5.35, 8.8, 0, 2.2, true], [X, 5.35, -2.8, Math.PI, 2.2, true], [fx + .07, 3.1 + ROAD_UP, sz + 3.9, Math.PI / 2, 1.5, false]]) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), logoMat)
     m.position.set(x, y, z); m.rotation.y = ry; g.add(m)
     if (panel) { const b = mesh(merge([part(box(s + .1, s + .1, .1), Y, { y: -(s + .1) / 2, z: -.06 })])); b.position.copy(m.position); b.rotation.y = ry; g.add(b) }
   }
   const word = signMesh('SNIGEL', 6, 1.1, { w: 384, h: 72, bg: '#ffd21f', fg: '#e1251b', font: '900 56px Rubik, sans-serif' })
-  word.position.set(0, 3.62, -5.34); g.add(word)
+  word.position.set(fx + .07, 3.62 + ROAD_UP, sz - 1.2); word.rotation.y = Math.PI / 2; g.add(word)
   const top = new THREE.Mesh(twoSided(4.4, 4.4), standardMat({ map: logo, roughness: .5 }))
   top.position.set(SIGN[0], 12.3, SIGN[1]); top.rotation.y = -Math.PI / 4; g.add(top)
   const prices = signMesh('95 E10   2,19\nDIESEL   1,99\nKORV   3,50', 4.4, 3, { w: 256, h: 176, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
