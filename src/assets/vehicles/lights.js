@@ -1,7 +1,7 @@
 // Vehicle lights: the amber glow, the headlight beams on the road and the glare of the high beams
 // (addBeams, headlights), and the instanced cars' beam pairs (beamPair, beamNight).
 import * as THREE from 'three/webgpu'
-import { uniform, instancedBufferAttribute, positionLocal, uv, vec3, vec4, float, floor, abs, max, dot, step, mix, varying, materialOpacity } from 'three/tsl'
+import { uniform, instancedBufferAttribute, positionLocal, uv, vec3, vec4, float, floor, abs, max, dot, step, mix, varying, materialOpacity, positionView, cameraProjectionMatrix, length } from 'three/tsl'
 import { standardMat } from '../../world/material.js'
 import { lerp } from '../../world/geo.js'
 import { MAT, part, merge, box } from '../../world/kit.js'
@@ -70,8 +70,13 @@ function onRoad(m, H0, H1, D0, D1) {
   const h = dot(mix(H1, H0, lo), w), d = dot(mix(D1, D0, lo), w)
   m.positionNode = positionLocal.add(vec3(0, h, 0))
   m.opacityNode = materialOpacity.mul(varying(float(1).sub(d)))
+  // (drawn BEAM_PULL nearer the camera along its line of sight: the same place on the screen, but in front of the road's
+  // crown, its ruts and the ground beside it, which it lies on and would otherwise cut through)
+  m.vertexNode = cameraProjectionMatrix.mul(vec4(positionView.mul(float(1).sub(float(BEAM_PULL).div(length(positionView)))), 1))
   m.needsUpdate = true
 }
+// how much nearer the camera a beam is drawn than where it lies (world units)
+const BEAM_PULL = .5
 const ROWS = ['bH0', 'bH1', 'bD0', 'bD1']
 const beamMat = (color = 0xffffff) => {
   const m = new THREE.MeshBasicMaterial({ map: beamTex(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })

@@ -604,9 +604,21 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     if (!J) { v.jNext = null; v.jw = 0; return 1 }
     const bus = v.obj?.userData.kind === 'buss', minor = !majorAt(J.N, dir > 0 ? J.idB : J.idA)
     if (v.jNext?.N !== J.N) v.jw = 0
-    const go = bus || v.boss > 0 || (v.jNext?.N === J.N && v.jNext.go) || d < 1
-    let hold = false
+    // (toBox: from its front to the junction's box, JBOX.road from the middle; in the box already, it goes on)
+    const toBox = d - JBOX.road
+    const go = bus || v.boss > 0 || (v.jNext?.N === J.N && v.jNext.go) || toBox < -2
+    // (big: held by another big vehicle in it, which no amount of waiting (BIG_PATIENT) gets it past; only stallStep's
+    // STALL, if the two are stuck on each other)
+    let hold = false, big = false
     if (!go && d < 22) {
+      // (another big vehicle that has said it goes through first, or is in it: one at a time, unless it is ahead going
+      // its own way, which it follows: clearAhead keeps the gap)
+      const fx = Math.cos(v.obj.rotation.y), fz = -Math.sin(v.obj.rotation.y)
+      for (const m of movers) {
+        const u = m.ref, jn = u?.jNext
+        if (!jn || u === v || u.stuck || jn.N !== J.N || !jn.go || m.hx * fx + m.hz * fz > .8) continue
+        hold = big = true; break
+      }
       // (a car in it, or one on the main road coming up to it when we are on a side road)
       const inIt = claims.get(J.N)
       if (inIt?.size) for (const [c] of inIt) if (c.v > .3 || minor) { hold = true; break }
@@ -619,16 +631,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       }
     }
     if (hold) v.jw = (v.jw || 0) + dt
-    const goes = go || (!hold && d < 10) || v.jw > BIG_PATIENT
+    const goes = go || (!hold && d < 10) || (!big && v.jw > BIG_PATIENT)
     // nor into it, bus or not, with no room past it for the whole of it: it would stand in the box, and the junction's
     // other ways with it (a queue of buses for the bus station back across Industrivägen, K119). It waits with its
     // front short of the box (JBOX.road from the middle, traffic.js) while that is still ahead of it; in it, it goes on
     // (d is from its front)
-    const toBox = d - JBOX.road
     const full = !(v.boss > 0) && toBox > -.5 && toBox < 22 && !roomFrom(P, J.s + dir * JBOX.road, dir, half, v)
     v.jNext = { N: J.N, d, eta: Math.max(0, d) / Math.max(spd, 3), minor, bus, go: goes && !full }
     if (full) return clamp((toBox - .3) / 10, 0, 1)
-    return hold && !goes ? clamp((d - .3) / 10, 0, 1) : 1
+    // (waiting: with its front short of the box, not out in the middle of it)
+    return hold && !goes ? clamp((toBox - .3) / 10, 0, 1) : 1
   }
   // off a ramp onto the E18 (P's pieces, ramp to e18 the way it drives): slow down and wait while the E18's traffic is
   // coming up to where it joins (up to BIG_PATIENT; then it goes, and they make room)
