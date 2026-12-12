@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { chunkTreeMat } from '../assets/nature/tree.js'
 import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/buildings/house.js'
+import { buildBlockGroup } from '../assets/buildings/block.js'
 import { instanced } from './kit.js'
 import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
 import { CHUNK, SUPER, SUPER_CELLS, LOD_THRESH, superRange, treeChunkLod, packTreeChunk, prepareTreeInput, treeGeoFromBuffers } from './treechunks.js'
@@ -543,14 +544,17 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
 }
 
 // The houses ([{ kind, x, z, w, d, h, a, wall, roof, rh }], the import's houses.json): bodies by kind of wall, gable
-// roofs on those with a roof colour, a chimney on some. Flat-roofed blocks have none.
+// roofs on those with a roof colour, a chimney on some. Apartment and commercial blocks (kind === 'block') are built
+// with full 3D architectural detail (src/assets/buildings/block.js) and merged into a handful of static meshes.
 export function buildHouses(scene, houses, yAt) {
   const { walls, flatRoof } = houseMats(), unit = bodyGeo(), g = new THREE.Group()
   g.name = 'houses'
   for (const h of houses) h.y = yAt(h.x, h.z)
   for (const [k, mat] of Object.entries(walls)) {
     const items = houses.filter(h => h.kind === k)
-    if (items.length) g.add(instanced(unit, bodyMats(mat, flatRoof), items.map(h => ({ x: h.x, y: h.y - 1.4, z: h.z, ry: h.a, sx: h.w, sy: h.h + 1.4, sz: h.d, color: h.wall }))))
+    if (!items.length) continue
+    if (k === 'block') g.add(buildBlockGroup(items))
+    else g.add(instanced(unit, bodyMats(mat, flatRoof), items.map(h => ({ x: h.x, y: h.y - 1.4, z: h.z, ry: h.a, sx: h.w, sy: h.h + 1.4, sz: h.d, color: h.wall }))))
   }
   const roofed = houses.filter(h => h.roof >= 0)
   g.add(instanced(roofGeo(), roofMat(), roofed.map(h => ({ x: h.x, y: h.y + h.h, z: h.z, ry: h.a, sx: h.w, sy: h.rh > 0 ? h.rh : h.d * .55, sz: h.d, color: h.roof }))))
