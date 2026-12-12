@@ -57,6 +57,25 @@ describe('boat assets', () => {
     expect(m.max.y).toBeLessThan(3)
     expect(m.max.x).toBeGreaterThan(-m.min.x)
   })
+  test('the decks taper towards the bow and the curved sails share one mesh', () => {
+    const yacht = sailboat(HULLS[0]), cruiser = motorboat()
+    expect(cruiser.isMesh).toBe(true)
+    expect(yacht.children).toHaveLength(2)
+    for (const boat of [cruiser, yacht.children[0]]) {
+      const p = boat.geometry.attributes.position
+      let beam = 0, bow = 0
+      for (let i = 0; i < p.count; i++) {
+        const width = Math.abs(p.getZ(i))
+        beam = Math.max(beam, width)
+        if (p.getX(i) > 3.6) bow = Math.max(bow, width)
+      }
+      expect(beam).toBeGreaterThan(1)
+      expect(bow).toBeLessThan(beam * .65)
+    }
+    const cloth = yacht.children[1]
+    expect(cloth.material.side).toBe(THREE.DoubleSide)
+    expect(boxOf(cloth).max.z).toBeGreaterThan(.4)
+  })
   test('the same colour builds the same boat', () => {
     const pos = o => { const a = []; o.traverse(m => m.isMesh && a.push(...m.geometry.attributes.position.array)); return a }
     expect(pos(sailboat(HULLS[1]))).toEqual(pos(sailboat(HULLS[1])))
