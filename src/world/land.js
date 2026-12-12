@@ -197,6 +197,15 @@ const spurOn = (line, w, [, at, to, len]) => {
   return [A, [A[0] + n[0] * len, A[1] + n[1] * len]]
 }
 export const TIPS = Object.fromEntries(Object.entries(TIP_SPEC).map(([k, sp]) => [k, spurOn(ROADS[sp[0]], 5, sp)]))
+// The snow tip (SNOW_TIPS, fleet.js placeDirt): in winter the dump trucks take the snow from Box Schakt's yard to the
+// river at Svinö and tip it off the bank into the water, and a loader there fills them with gravel for the way back.
+// SNOW_TIP_SPEC: a point by Svinövägen and one on the river's side of it, on this map (world units, not the old
+// board's: the old board has no Svinö). The spur runs at a right angle from the road's edge to the bank
+export const SNOW_TIP_SPEC = { svino: [[1849, 541], [1830, 545]] }
+export const SNOW_TIPS = {}
+// where a truck stops at the snow tip: on the bank, SNOW_BACK short of the spur's end (its tail out over the water)
+export const SNOW_BACK = 2
+export const snowEnd = ([a, b]) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [lerp(b[0], a[0], SNOW_BACK / d), lerp(b[1], a[1], SNOW_BACK / d)] }
 export const tipEnd = ([a, b]) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [lerp(b[0], a[0], TIP_PILE / d), lerp(b[1], a[1], TIP_PILE / d)] }
 export const haulEnd = ([a, b]) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [lerp(b[0], a[0], HAUL_SHORT / d), lerp(b[1], a[1], HAUL_SHORT / d)] }
 const AR = -AIR.a * Math.PI / 180

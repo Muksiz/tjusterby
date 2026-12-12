@@ -138,6 +138,31 @@ export function spurNear(P, x, z, { to = null, len = 16, w = 5, clear, reach = 2
   return null
 }
 
+// A spur off the street nearest (x, z) down to the shore (wet(x, z): water) on the side towards `to`: open ground
+// (clear) from the road's verge to where the water starts, which is between min and max out. Its far end is on the
+// bank, a unit short of the water. Returns [a, b] or null.
+export function shoreSpur(P, x, z, { to, clear, wet, w = 5, min = 18, max = 45, reach = 120, gap = JUNCTION_GAP }) {
+  const near = P.snap(x, z)
+  if (!near) return null
+  const r = P.roads.find(q => q.id === near.id)
+  for (let d = 0; d <= reach; d += 2) for (const s of d ? [near.s + d, near.s - d] : [near.s]) {
+    if (s < 12 || s > r.len - 12 || nearJunction(P, r.id, s, gap)) continue
+    const q = pointOn(r, s), t = dirOn(r, s)
+    const side = Math.sign((to[0] - q[0]) * -t[1] + (to[1] - q[1]) * t[0]) || 1
+    const n = [-t[1] * side, t[0] * side], A = [q[0] + n[0] * w / 2, q[1] + n[1] * w / 2]
+    let shore = 0
+    for (let k = 1; k <= max; k++) {
+      const px = A[0] + n[0] * k, pz = A[1] + n[1] * k
+      if (wet(px, pz)) { shore = k; break }
+      // (the verge, a few units out, may be the road's own; the last units before the water are not open ground by
+      // clear's measure, which keeps off the shore)
+      if (k > 4 && !clear(px, pz) && !wet(px + n[0] * 3, pz + n[1] * 3)) break
+    }
+    if (shore >= min) return [A, [A[0] + n[0] * (shore - 1), A[1] + n[1] * (shore - 1)]]
+  }
+  return null
+}
+
 // whether s along street id is within gap of a junction on it (a roundabout's: of its ring)
 export const nearJunction = (P, id, s, gap) => !!P.junctions?.(id).some(j => Math.abs(j.s - s) < gap + j.r)
 

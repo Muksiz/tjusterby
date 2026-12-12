@@ -4,11 +4,11 @@
 // haul tracks to the building sites (world/land.js TIPS, HAULS), worked out afresh for this map.
 import { lerp, sampleCurve, BOARD } from './geo.js'
 import {
-  SITES, DC_SPOTS, oldAt, BUS_ST, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, TIPS, TIP_SPEC, HAULS,
-  tipEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
+  SITES, DC_SPOTS, oldAt, BUS_ST, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, TIPS, TIP_SPEC, SNOW_TIPS, SNOW_TIP_SPEC, HAULS,
+  tipEnd, snowEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
 } from './land.js'
 import { AIR } from '../data.js'
-import { planner, spurNear, pointOn, nearJunction } from './ways.js'
+import { planner, spurNear, shoreSpur, pointOn, nearJunction } from './ways.js'
 
 // Kullo åkeri's depot and Box Schakt's yard turned so their gates (each on its +z side) face the street nearest them,
 // as on the board, where a road runs past each gate. P: the planner (ways.js)
@@ -49,10 +49,16 @@ export function gateTracks(P) {
 // the tracks by the platforms' end, its haul track along the line); here each is a dig of its own beside the line
 // (RAIL_DIGS), its track in from a street that doesn't cross it. Every haul track starts at the nearest street point
 // with open ground all the way to its site (haulTrack): not over a house, the water, the railway or another street.
-export function placeDirt(P, clear, rail = null) {
+export function placeDirt(P, clear, rail = null, wet = null) {
   for (const [k, [, at, to, len]] of Object.entries(TIP_SPEC)) {
     const a = oldAt(...at), sp = spurNear(P, a[0], a[1], { to: oldAt(...to), len, clear })
     if (sp) TIPS[k] = sp
+  }
+  // the snow tip down to the river (wet(x, z): water; none without it)
+  for (const k of Object.keys(SNOW_TIPS)) delete SNOW_TIPS[k]
+  if (wet) for (const [k, [at, to]] of Object.entries(SNOW_TIP_SPEC)) {
+    const sp = shoreSpur(P, at[0], at[1], { to, clear, wet })
+    if (sp) SNOW_TIPS[k] = sp
   }
   const railD = rail?.railD ?? (() => 99)
   // (the ground a haul track crosses: open, and off the railway's embankment)
@@ -315,6 +321,13 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     const w = fromYard(TIPS[k][0])
     if (w) routes.dumpers[k] = route([...w, tipWay(k)])
   }
+  // the snow tip (SNOW_TIPS), in winter: out along its spur to the bank as to a tip (snowTip: the snow goes into the river
+  // there, and a loader fills the truck with gravel for the way home)
+  routes.snowTips = {}
+  for (const [k, sp] of Object.entries(SNOW_TIPS)) {
+    const w = fromYard(sp[0])
+    if (w) routes.snowTips[k] = Object.assign(route([...w, ['field', sp[0], snowEnd(sp), 0]]), { snowTip: k })
+  }
   // the drivers' rest without coffee: each parks in a bay of its own in the yard; the loading spot and the dock as on
   // the board
   routes.yard = Array.from({ length: Y.bays }, (_, i) => {
@@ -350,8 +363,9 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   const goal = (Q, g, back, id) => { if (!Q) return; Q.goal ??= g; if (back) Q.goalBack ??= back; if (id) Q.routeId ??= id }
   ;(routes.lastbil ?? []).forEach((Q, i) => goal(Q, Q.edgeOut ? Q.dest ?? 'Av kartan' : 'Snigel: lossar bränsle', 'Hem till Kullo åkeri', `TANK:${Q.edgeOut ? 'bort' : 'snigel'}-${i + 1}`))
   ;(routes.lastbilHem ?? []).forEach((Q, i) => goal(Q, 'Hem till Kullo åkeri', null, `TANK:hem-${i + 1}`))
-  const TIP_NAMES = { skoldvik: 'Sköldvik', tjusterby: 'Tjusterby', borga: 'Borgå', hindhar: 'Hindhår' }
+  const TIP_NAMES = { skoldvik: 'Sköldvik', tjusterby: 'Tjusterby', borga: 'Borgå', hindhar: 'Hindhår', svino: 'Svinö' }
   for (const [k, Q] of Object.entries(routes.dumpers)) goal(Q, `Tippar i ${TIP_NAMES[k] ?? k}`, 'Hem till Box Schakt, lastar', `DUMP:${k}`)
+  for (const [k, Q] of Object.entries(routes.snowTips)) goal(Q, `Tippar snö i älven vid ${TIP_NAMES[k] ?? k}`, 'Hem till Box Schakt med grus', `DUMP:snö-${k}`)
   routes.coffee?.forEach((Q, i) => goal(Q, 'Fika på Biltema', 'Från fikat', `DUMP:fika-${i + 1}`))
   routes.yard.forEach((Q, i) => goal(Q, 'Vilar på gården', 'Från gården', `DUMP:gård-${i + 1}`))
   return routes
