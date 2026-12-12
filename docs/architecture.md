@@ -64,6 +64,10 @@ Dev-server only (`/editor.html`, excluded from production builds). Sets `globalT
 ## Cinematics (`cinematics/intro/`)
 
 Standalone Three.js intro film with its own models, headless logic (`lib/`), tests (`cinematics/intro/tests/`) and Chromium + ffmpeg renderer (`render.js`), not yet linked from the game.
+The visual review CLI (`review.js`) uses `lib/review.js` for sampling and pixel checks. The renderer serves
+the plan to the page, where `gfx/review.js` composes labelled sheets from the film canvas or an isolated model.
+The local render bridge writes PNGs and a JSON report. Previews and final films use the same video path.
+See [visual review](../cinematics/intro/README.md#visual-review).
 
 ## Testing
 

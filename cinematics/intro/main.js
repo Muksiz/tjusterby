@@ -31,7 +31,7 @@ if (new URLSearchParams(location.search).has('render')) {
 }
 const status = m => { const s = document.getElementById('status'); if (s) s.textContent = m; if (RENDER && m.startsWith('Fel')) fetch('/__fail', { method: 'POST', body: m }).catch(() => { }); if (RENDER) fetch('/__log', { method: 'POST', body: m }).catch(() => { }) }
 
-async function init() {
+async function init(plan) {
   await Promise.all(['400 40px "Alfa Slab One"', '400 40px "Rubik"', '600 40px "Rubik"', '500 40px "Rubik"'].map(f => document.fonts.load(f)))
   const renderer = new THREE.WebGLRenderer({ antialias: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance', preserveDrawingBuffer: RENDER })
   renderer.setPixelRatio(1)
@@ -66,14 +66,31 @@ async function init() {
   }
 
   const glow = glowTexture(128)
-  scene.add(buildTerrain(road, { env }))
-  const village = buildVillage(road, { env, glow })
-  scene.add(village)
-  scene.add(buildForest(road, { env }))
+  let village
+  if (!plan?.model) {
+    scene.add(buildTerrain(road, { env }))
+    village = buildVillage(road, { env, glow })
+    scene.add(village)
+    scene.add(buildForest(road, { env }))
+  }
   const car = buildCar({ env })
   scene.add(car)
   const driver = buildDriver({ env })
   car.userData.cabin.add(driver)
+  function animateCar(t, pose, camPos, onArm) {
+    car.userData.update(pose, { rpm: rpm(t), kmh: carV(t) * 3.6, camPos, hour: hour(t) })
+    car.updateMatrixWorld(true)
+    const kick = clamp(accel(t) / 6) * smooth(T.floor, T.floor + .4, t)
+    driver.userData.update(t, { steerPivot: car.userData.steerPivot, accelKick: kick, onArm })
+    car.userData.dice.rotation.z = .25 * noise1(t * 1.4, 2) - kick * .5
+    car.userData.dice.rotation.x = .2 * noise1(t * 1.1, 3)
+  }
+  if (plan?.model) {
+    const { modelView } = await import('./gfx/review.js')
+    const t = plan.frames[0].t
+    const pose = { ...carPose(road, t), pos: [0, 0, 0], yaw: 0 }
+    return modelView(renderer, plan, car, driver, onArm => animateCar(t, pose, null, onArm))
+  }
   const snow = buildSnow()
   scene.add(snow.mesh)
 
@@ -109,17 +126,11 @@ async function init() {
   let lastEnvH = -99
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3()
 
-  function frame(t) {
+  function frame(t, onArm) {
     const pose = carPose(road, t)
     const c = shotCam(road, t)
     // the car first: the interior camera hangs from it
-    car.userData.update(pose, { rpm: rpm(t), kmh: carV(t) * 3.6, camPos: c.local ? null : c.pos, hour: hour(t) })
-    car.updateMatrixWorld(true)
-    const kick = clamp(accel(t) / 6) * smooth(T.floor, T.floor + .4, t)
-    driver.userData.update(t, { steerPivot: car.userData.steerPivot, accelKick: kick })
-    // the dice swing with the car's motion
-    car.userData.dice.rotation.z = .25 * noise1(t * 1.4, 2) - kick * .5
-    car.userData.dice.rotation.x = .2 * noise1(t * 1.1, 3)
+    animateCar(t, pose, c.local ? null : c.pos, onArm)
 
     if (c.local) {
       const cabin = car.userData.cabin
@@ -230,7 +241,7 @@ async function init() {
     post.composer.render()
   }
 
-  return { frame, renderer, road }
+  return { frame, renderer, road, cam }
 }
 
 // ---- live
@@ -265,6 +276,12 @@ async function live() {
 
 // ---- render: the soundtrack, then every frame, posted to render.js
 async function render() {
+  if (Q.has('review')) {
+    const plan = await fetch('/__plan').then(r => r.json())
+    const { sheets } = await import('./gfx/review.js')
+    await sheets(await init(plan), plan)
+    return fetch('/__done', { method: 'POST' })
+  }
   const app = await init()
   const fps = +(Q.get('fps') ?? FPS), from = +(Q.get('from') ?? 0), to = +(Q.get('to') ?? Math.round(T.end * fps))
   if (!Q.has('noaudio')) {

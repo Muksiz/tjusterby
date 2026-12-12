@@ -64,3 +64,40 @@ The song is read from where it lies and only served to the page; never commit it
 - `audio.js` plays the engine, the effects and the song through the same graph live and offline.
 
 Everything is a pure function of time, so a render is deterministic.
+
+## Visual review
+
+Run these from the repository root with Chromium and ffmpeg installed. Start with the storyboard, inspect a
+suspect sequence or pose, edit the scene, then repeat the same command and compare. Use separate output
+directories for before and after if you want to keep both.
+
+```sh
+bun run storyboard                                   # 18 beats, including both sides of each cut and the flash
+bun run inspect interior --every 0.25 --out /tmp/before
+bun run inspect-model driver --time 14.8 --rig
+bun run inspect-model car --time 23.2 --width 640
+bun run inspect interior --every 0.25 --out /tmp/after
+bun run preview-film interior --width 640 --fps 12    # MP4 with sound, omit the shot for the whole film
+bun run render-film --song ~/song.opus                # full film at 1920 × 1080, 30 fps
+```
+
+- Open the PNGs listed in `report.json` in order. Each sheet shows up to 12 samples, left to right, with
+  absolute film times in seconds. Use `--still` on the original renderer to check a frame at full resolution.
+  Look at framing across cuts, hand contact, text legibility and continuity between samples. Watch a preview
+  for motion and audio sync before the final render.
+- The report gives mean brightness and mean absolute RGB change from the previous sample on a 0–255 scale,
+  excluding the letterbox. Orange labels flag near-black, near-white or nearly identical frames. Fades suppress
+  dark and static warnings. Inspect flagged samples visually. A deliberate hold can trigger a warning, and
+  grain can conceal a freeze.
+- Film samples include the world camera position, quaternion and vertical field of view, plus leftMissCm and
+  rightMissCm for the distance between each hand and its animation target. Model reports give those distances
+  once for the selected pose. They measure reach limits, not mesh collisions.
+- Model sheets show six angles under neutral lights. The driver includes the phone and its dashboard clip.
+  Add `--rig` to see the arm chains in cyan and any shortfall to the requested hand position in red.
+- Shot choices are `road`, `interior`, `departure`, `lapse` and `all` (default). Inspection samples start at
+  the shot boundary, every second by default, up to 300 samples. Video clips use the first frame at or after
+  each boundary, excluding the next shot. Both video commands take an optional `--song`.
+- Sheets go to `out/<storyboard|shot|model>/`, videos to `out/preview-<shot>.mp4` or `out/intro.mp4`.
+  Repeating a command overwrites matching files. `--out` takes a directory for sheets or a filename for video.
+  Widths are multiples of 32 for 16:9 output. Use `--chrome path` or `--gl swiftshader` for software rendering
+  (slow on the full landscape). Use `--q "nobloom&hide=snow"` to isolate effects in film shots.

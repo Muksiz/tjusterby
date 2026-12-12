@@ -15,7 +15,8 @@ import { homedir, tmpdir } from 'node:os'
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d }
 const ROOT = resolve(import.meta.dir, '../..')
 const W = +opt('w', 1920), H = +opt('h', 1080), FPS = +opt('fps', 30)
-const still = opt('still', null)
+const review = opt('review')
+const still = opt('still', null) || review
 const OUT = resolve(opt('out', still ? join(import.meta.dir, 'out') : join(import.meta.dir, 'out', 'intro.mp4')))
 const SONG = opt('song', null)
 mkdirSync(still ? OUT : dirname(OUT), { recursive: true })
@@ -50,6 +51,19 @@ const bridge = {
   configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
       const url = req.url ?? ''
+      if (review && url === '/__plan') return res.end(review)
+      if (review && url === '/__sheet') {
+        const name = 'sheet-' + String(++frames).padStart(2, '0') + '.png'
+        writeFileSync(join(OUT, name), await body(req))
+        return res.end(name)
+      }
+      if (review && url === '/__report') {
+        const report = JSON.parse((await body(req)).toString())
+        if (report.model) console.log('Hand shortfall (cm) left', report.leftMissCm, 'right', report.rightMissCm)
+        writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2))
+        for (const f of report.frames) if (f.flags.length) console.warn(f.sheet, f.t, f.flags.join(', '))
+        return res.end('ok')
+      }
       if (url.startsWith('/__song')) {
         if (!SONG) { res.statusCode = 404; return res.end() }
         res.setHeader('content-type', 'application/octet-stream'); return res.end(readFileSync(SONG))
@@ -76,14 +90,15 @@ const bridge = {
 }
 const run = (cmd, a) => new Promise((ok, no) => spawn(cmd, a, { stdio: 'inherit' }).on('exit', c => c ? no(new Error(cmd + ' failed')) : ok()))
 
-const server = await createServer({ configFile: false, root: ROOT, logLevel: 'warn', server: { port: 0, host: '127.0.0.1' }, plugins: [bridge] })
+const server = await createServer({ configFile: false, root: ROOT, logLevel: 'warn', server: { hmr: false, port: 0, host: '127.0.0.1' }, plugins: [bridge] })
 await server.listen()
 const port = server.httpServer.address().port
 startVideo()
 const q = new URLSearchParams({ render: '', w: W, h: H, fps: FPS })
 if (opt('from')) q.set('from', opt('from'))
 if (opt('to')) q.set('to', opt('to'))
-if (still) { q.set('stills', still); q.set('noaudio', '') }
+if (review) q.set('review', '')
+else if (still) { q.set('stills', still); q.set('noaudio', '') }
 for (const kv of (opt('q', '') || '').split('&').filter(Boolean)) { const [k, v = ''] = kv.split('='); q.set(k, v) }
 const url = `http://127.0.0.1:${port}/cinematics/intro/index.html?${q}`
 const chrome = spawn(findChrome(), [
@@ -92,18 +107,24 @@ const chrome = spawn(findChrome(), [
   ...(opt('gl', 'vulkan') === 'swiftshader' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=' + opt('gl', 'vulkan'), '--enable-features=Vulkan']),
   url,
 ], { stdio: ['ignore', 'ignore', process.env.DEBUG ? 'inherit' : 'ignore'] })
-chrome.on('exit', c => { if (c) { console.error('Chromium quit', c); finish() } })
+const quit = c => { console.error('Chromium quit early', c); process.exitCode = 1; finish() }
+chrome.on('exit', quit)
+chrome.on('error', quit)
 
 await done
+chrome.off('exit', quit)
 chrome.kill()
 await server.close()
 if (!still) {
   ffmpeg.stdin.end()
-  await new Promise(r => ffmpeg.on('exit', r))
+  const code = await new Promise(r => ffmpeg.on('exit', r))
+  if (code !== 0) process.exitCode = 1
+}
+if (!still && !process.exitCode) {
   const audio = join(work, 'audio.wav')
-  if (existsSync(audio)) await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(work, 'video.mp4'), '-i', audio, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-shortest', '-movflags', '+faststart', OUT])
+  if (existsSync(audio)) await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(work, 'video.mp4'), '-ss', String(Number(opt('from', 0)) / FPS), '-i', audio, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-shortest', '-movflags', '+faststart', OUT])
   else await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(work, 'video.mp4'), '-c', 'copy', OUT])
   console.log(`\n${frames} frames in ${((Date.now() - t0) / 1000).toFixed(0)} s -> ${OUT}`)
-} else console.log('stills ->', OUT)
+} else if (!process.exitCode) console.log(review ? 'sheets ->' : 'stills ->', OUT)
 rmSync(work, { recursive: true, force: true })
-process.exit(0)
+process.exit(process.exitCode ?? 0)

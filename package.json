@@ -5,6 +5,11 @@
   "type": "module",
   "description": "A parody tycoon game: build an airport, Östbanan and data centres in Tjusterby.",
   "scripts": {
+    "storyboard": "bun cinematics/intro/review.js storyboard",
+    "inspect": "bun cinematics/intro/review.js inspect",
+    "inspect-model": "bun cinematics/intro/review.js inspect-model",
+    "preview-film": "bun cinematics/intro/review.js preview-film",
+    "render-film": "bun cinematics/intro/review.js render-film",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

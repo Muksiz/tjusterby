@@ -97,5 +97,10 @@ bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
 bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap
 bun scripts/model-import.js <obj> <mtl> --name <n> --length <units>   # Tinkercad model into src/assets/vehicles (its README)
+bun run storyboard                 # labelled intro sheets and report in cinematics/intro/out/storyboard/
+bun run inspect interior --every 0.25   # sample one section of the film
+bun run inspect-model driver --time 14.8 --rig   # six views with arm targets
+bun run preview-film [shot]        # low-resolution video with sound
+bun run render-film --song <file>  # full intro MP4
 bun cinematics/intro/render.js --song <file>   # render the intro cinematic (see its README)
 ```
