@@ -14,7 +14,7 @@ import { createChunkPool } from './chunkpool.js'
 import { buildWater, dressWater } from './water.js'
 import { waterTime, waterSky } from './watershader.js'
 import { buildRoads } from './roads.js'
-import { groundOf } from './roadland.js'
+import { groundOf, ringsOf } from './roadland.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
 import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
@@ -37,12 +37,13 @@ import { buildVehicles } from './vehicles.js'
 import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
 import { planner, smallStreets } from './ways.js'
-import { faceStreets, gateTracks, placeDirt, fleetRoutes } from './fleet.js'
+import { mapLimits } from './speeds.js'
+import { faceStreets, gateTracks, placeDirt, fleetRoutes, junctionRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
 import { TIPS, HAULS, TUNNEL } from './land.js'
 import { clipToBoard } from './geo.js'
-import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway } from './land.js'
+import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
 import { buildAirForest, buildBoats, buildGulls } from './nature.js'
 import { buildTanker } from './tanker.js'
@@ -68,7 +69,7 @@ import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
 import { buildSky } from './sky.js'
-import { homeView, followNext, boughtToFollow, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
+import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
@@ -197,7 +198,11 @@ export async function createWorld(container, hooks, opts = {}) {
   // and the lots' roads laid for real on that ground, the places left where they were fitted)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
   natural = levelPads(natural, padsOf(places.game, places.rooms), { water }).height
+  // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround)
+  natural = siteGround(natural)
   const laidLots = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
+  // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
+  N.pads = sitePads(natural)
   keepWhole(N)
   // the player's roads (roadtool.js) replayed on the network as the map has it, its car parks' roads on it
   const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
@@ -325,8 +330,12 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
   // (the trucks and buses keep to the main roads: ways.js smallStreets)
+  // (and the background cars' trips weigh the streets the same: traffic.js)
+  L.roadWeight = smallStreets(L.roads, N)
+  // each street's speed limit (speeds.js), on the map's streets and on the whole network the fleets may route over
+  L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads)
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
-  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : smallStreets(L.roads, N), ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
+  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
@@ -390,6 +399,8 @@ export async function createWorld(container, hooks, opts = {}) {
   let paved = false
   const infra = {
     routes: { ...fleetRoutes(L, kit, ways), ...busRoutes(L, kit, ways, L.stops.busA) }, closed,
+    // (debug mode's summoned vehicles: ways through a junction from each arm to each other, fleet.js)
+    junctionRoutes: node => junctionRoutes(L, kit, node, { P: ways }),
     // a cut (cuts: 'plot' or 'flood') on or off: its streets hidden and closed, its cones up
     cutRoad(which, on) {
       const c = cuts[which]
@@ -423,7 +434,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // streets as they are now (applyRoad draws the terrain and forest round the change again)
     refresh(change) {
       roads.refresh(change)
-      const G = groundOf(L.roads, { natural, wet })
+      const G = groundOf(L.roads, { natural, wet, rings: ringsOf(L.net.N), pads: L.net.N?.pads ?? [] })
       L.height = L.groundY = G.height; L.roadD = G.roadD; L.beds = G.beds
     },
   }
@@ -601,7 +612,7 @@ export async function createWorld(container, hooks, opts = {}) {
   let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
   const sky = buildSky(scene, renderer, { hemi, sun, bg, quality: curQuality })
   const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
-  const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce })
+  const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, roads: true })
   winter.set(winterAt(seasonMode, yearT), true)
   // (snow first: its patch has to sit inside gemify's, winter.js)
   progress('Förbereder utsikten…', .95)
@@ -786,9 +797,43 @@ export async function createWorld(container, hooks, opts = {}) {
     return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible'))
   }
   const own = e => e.code.startsWith('Arrow') || e.code === 'Space'
-  addEventListener('keydown', e => { if (keys.down(e, typing(e)) && own(e)) e.preventDefault() })
-  addEventListener('keyup', e => { if (keys.up(e) && own(e) && !typing(e)) e.preventDefault() })
-  addEventListener('blur', () => { keys.clear(); rightDrag = false })
+  // Space tapped (let go within SPACE_TAP ms): follow the vehicle nearest the middle of the view, or let go of the one
+  // followed; held longer, the camera up as before. While following, the arrows go to the next vehicle that way on the
+  // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
+  // otherwise)
+  const SPACE_TAP = 250
+  let spaceAt = null, spaceHeld = false
+  const mods = e => e.ctrlKey || e.metaKey || e.altKey
+  const following = () => follow ?? fly?.follow ?? null
+  const candidates = () => {
+    const out = followNow().filter(o => o.visible !== false && o.parent).map(o => { o.getWorldPosition(_fp); return { x: _fp.x, z: _fp.z, o, go: () => startFollow(o) } })
+    for (const c of dm.cars()) out.push({ x: c.x, z: c.z, car: c, go: () => dm.followCar(c) })
+    return out
+  }
+  function spaceTap() {
+    if (following()) { fly = null; follow = null; hooks.onFollow?.(null); return }
+    const list = candidates(), i = nearestIndex(list, controls.target.x, controls.target.z)
+    if (i >= 0) list[i].go()
+  }
+  function arrowTo(code) {
+    const f = following()
+    f.getWorldPosition(_fp)
+    const at = { x: _fp.x, z: _fp.z }, theta = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z)
+    const now = dm.car, list = candidates().filter(c => c.o !== f && !(now && c.car === now))
+    const i = followDirIndex(list, at, ARROW_DIRS[code](theta))
+    if (i >= 0) list[i].go()
+  }
+  const spaceHold = now => { if (spaceAt != null && !spaceHeld && now - spaceAt > SPACE_TAP) { spaceHeld = true; keys.down({ code: 'Space', ctrlKey: false, metaKey: false, altKey: false }) } }
+  addEventListener('keydown', e => {
+    if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (spaceAt == null) spaceAt = performance.now(); return }
+    if (e.code.startsWith('Arrow') && !mods(e) && !typing(e) && following()) { e.preventDefault(); if (!e.repeat) arrowTo(e.code); return }
+    if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
+  })
+  addEventListener('keyup', e => {
+    if (e.code === 'Space' && spaceAt != null) { e.preventDefault(); if (spaceHeld) keys.up(e); else spaceTap(); spaceAt = null; spaceHeld = false; return }
+    if (keys.up(e) && own(e) && !typing(e)) e.preventDefault()
+  })
+  addEventListener('blur', () => { keys.clear(); rightDrag = false; spaceAt = null; spaceHeld = false })
   document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); rightDrag = false } })
   // releasing a right-click drag off the canvas (e.g. over the panel) would open the browser menu; suppress it, and if
   // a menu still opens (Firefox opens it on Shift+right-click regardless), drop held keys so none stick after it closes
@@ -922,6 +967,7 @@ export async function createWorld(container, hooks, opts = {}) {
         }
       }
     }
+    spaceHold(performance.now())
     // (the keyboard moves the camera: that lets go of a vehicle or gull followed, or stops a flight, as a drag would)
     if (!cine && keyStep(keys, camera.position, controls.target, dt, null, { min: controls.minDistance, max: controls.maxDistance })) {
       fly = null
@@ -1004,6 +1050,9 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!frozen) gulls(clock, night, reduce)
     fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
     if (endAnim) { endAnim.t += elapsed; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
+    // (winter's speed caps on the roads: 100 km/h, 80 while it snows, speeds.js)
+    vehicles.weather(winterK, winter.fall)
+    vehicles.setRoadSnow(winter.on ? winter.roadSnow : null)
     vehicles.update(clock, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
     sites.update(clock, frozen ? 0 : dt, night, reduce, winterK, frozen ? 0 : elapsed)
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
@@ -1128,6 +1177,9 @@ export async function createWorld(container, hooks, opts = {}) {
   }
 
   const api = {
+    // (a script that steps the world itself can have it held still from the start, before any frame runs with the
+    // real clock's dt: globalThis.__startPaused, scripts/trafficbench.cjs, so a seeded run gives the same result)
+    paused: !!globalThis.__startPaused,
     openRoads,
     closeRoads,
     get roadEditor() { return roadEd },
@@ -1193,6 +1245,8 @@ export async function createWorld(container, hooks, opts = {}) {
       manualStart = mode === 'cycle' ? null : tod
       timeMode = mode
     },
+    // (winter's speed cap on the roads now, km/h: Infinity, 100, or 80 while it snows; speeds.js)
+    speedCap: () => vehicles.cap,
     setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; const w = winterAt(mode, yearT); winter.set(w); lv?.winter.set(w) },
     setTimeOfDay(v) { manualStart = null; tod = v },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
@@ -1201,6 +1255,21 @@ export async function createWorld(container, hooks, opts = {}) {
     followCycle,
     setAutoFollow(on) { autoFollow = !!on },
     stopFollow() { follow = null; if (fly) fly.follow = null },
+    // debug mode's tools (main.js #dbgtools): the junction they act on (debugmode.js selected: { id, name }), n
+    // vehicles of a kind summoned to it (vehicles.js debugSummon; 'bil': background cars queued up each arm), all of
+    // them gone again, and queues of background cars standing on every way into it (debugQueue)
+    debugSelected() { const j = dm.selected(); return j && { id: j.id, name: j.name } },
+    debugSummon(kind, n = 10) { const j = dm.selected(); return j ? vehicles.debugSummon(kind, j.node, n) : 0 },
+    debugUnsummon: () => vehicles.debugUnsummon(),
+    debugSummoned: () => vehicles.summonedCount,
+    debugQueueAll(n = 8) {
+      const j = dm.selected()
+      if (!j) return 0
+      const ids = [...new Set(j.node.m.map(m => m.id))]
+      return ids.reduce((a, id) => a + vehicles.debugQueue(id, ids.find(o => o !== id) ?? id, n).length, 0)
+    },
+    // what is followed now (or being flown to, to follow): for scripts and tests
+    get followed() { return following() },
     // (for the vehicles' pieces of the port: what can be followed, and an event to go and look at)
     followable, eventAt,
     // a gravel run to Hax, and the truck breaking down on the way; Pedro sabotages Jokerit's dump truck i

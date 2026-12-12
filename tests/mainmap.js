@@ -6,8 +6,8 @@
 // - mainMap(): the same without actions, built once and shared until restoreMap().
 // - mainRoutes(M = mainMap()): the fleets' routes on it, as index.js builds them, the tips and digs moved onto it
 //   (fleet.js placeDirt; cached for mainMap()'s).
-// - mainBoard({ actions }): a fresh map with its fleets' routes and vehicles, the vehicles bought: { L, scene, infra,
-//   vehicles } (what roadtool.js applyLive takes).
+// - mainBoard({ actions, fields }): a fresh map with its fleets' routes and vehicles, the vehicles bought: { L, scene,
+//   infra, vehicles } (what roadtool.js applyLive takes). fields: the farm fields for the tractors (none otherwise).
 // - mainSea(M = mainMap()): the sea's distance field on it (L.sdf) and the fishing spot moved to open water, as
 //   index.js does.
 // - restoreMap(): puts back the shared tables these change (call it in afterAll).
@@ -22,20 +22,22 @@ import { makeGrid, unpackHeights } from '../src/world/ground.js'
 import { useGamePlaces } from '../src/world/game.js'
 import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
+import { levelPads, padsOf } from '../src/world/level.js'
 import { streets, cloneNet, setRoadActions, replay, keepWhole, streetNet } from '../src/world/roadgraph.js'
 import { pickLights } from '../src/world/junctions.js'
-import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS } from '../src/world/land.js'
+import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS, sitePads, siteGround } from '../src/world/land.js'
 import { seaSdf, fishSpot } from '../src/world/sea.js'
 import { FISH_SPOT } from '../src/world/fishspot.js'
 import { AIR, KREPPELBY, RAIL } from '../src/data.js'
 import { setBoard, BOARD, clipToBoard, sampleCurve } from '../src/world/geo.js'
 import { roadSurface, railOn } from '../src/world/board.js'
 import { routeKit } from '../src/world/infra.js'
-import { faceStreets, placeDirt, fleetRoutes } from '../src/world/fleet.js'
+import { faceStreets, placeDirt, fleetRoutes, junctionRoutes } from '../src/world/fleet.js'
 import { placeStop, busRoutes } from '../src/world/buses.js'
 import { planner, smallStreets } from '../src/world/ways.js'
 import { levelPlot, onPlot } from '../src/world/airport.js'
 import { buildVehicles } from '../src/world/vehicles.js'
+import { mapLimits } from '../src/world/speeds.js'
 
 export const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 export const DIR = ROOT + 'public/map/main/'
@@ -54,17 +56,25 @@ export function buildMain({ actions = [] } = {}) {
   useGamePlaces(S, structuredClone(places.game ?? {}))
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
   const H = meta.height
-  const natural = file(H.file, f => {
+  const raw = file(H.file, f => {
     const raw = readFileSync(f), hb = H.deflated ? inflateSync(raw) : raw
     return makeGrid(H, unpackHeights(new Int16Array(hb.buffer, hb.byteOffset, hb.byteLength / 2), H.w, H.d, false), .01).at
   })
-  const water = (x, z) => natural(x, z) <= 0
+  const water = (x, z) => raw(x, z) <= 0
+  let natural = raw
   const base = file(meta.roads, f => JSON.parse(readFileSync(f, 'utf8')))
   // as index.js: the roads into the roundabouts tucked under their rings, the car parks' roads laid, the player's
   // roads replayed
   const N = cloneNet(base)
   tuckRingArms(N)
-  const laid = layAll(N, { rect: S, natural, water, game: places.game })
+  // (as index.js: fitted on a copy first, the ground levelled under the places where they stand, then laid for real)
+  const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
+  natural = levelPads(natural, padsOf(places.game, places.rooms), { water }).height
+  // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround)
+  natural = siteGround(natural)
+  const laid = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
+  // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
+  N.pads = sitePads(natural)
   keepWhole(N)
   const env = { ground: natural, water, waterY: () => 0 }
   const wholeNet = actions.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
@@ -86,12 +96,17 @@ export function buildMain({ actions = [] } = {}) {
 
 export const mainMap = () => shared ??= buildMain()
 
+// (each routes' kit and street planner, for the summoned vehicles' ways: mainBoard's infra.junctionRoutes)
+const kits = new WeakMap()
 export function mainRoutes(M = mainMap()) {
   if (M === shared && sharedRoutes) return sharedRoutes
   const { L, N, wholeNet, wholeWeight } = M
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
-  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : smallStreets(L.roads, N), ok: r => r.kind !== 'e18' })
+  // (the background cars' trips weigh the streets as the game does: index.js)
+  L.roadWeight = smallStreets(L.roads, N)
+  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18' })
   faceStreets(ways)
+  L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads)
   // (the tips and haul tracks moved onto the map, on open ground off the streets: no houses here)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => M.water(x + u, z + v))
   placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3, { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) })
@@ -101,12 +116,16 @@ export function mainRoutes(M = mainMap()) {
   const kit = routeKit(L, Object.fromEntries(fleetNet.roads.map(r => [r.id, clipToBoard(r.line, .2)])))
   const routes = { ...fleetRoutes(L, kit, ways), ...busRoutes(L, kit, ways, L.stops.busA) }
   if (M === shared) sharedRoutes = routes
+  kits.set(routes, { kit, ways })
   return routes
 }
 
 export function mainBoard(opts) {
   const M = buildMain(opts), { L } = M, scene = new THREE.Scene()
-  const infra = { routes: mainRoutes(M), closed: Object.assign(new Set(), { gen: 0 }), cutRoad() {}, refresh() {} }
+  // (fields for the tractors, when a test gives some: the map's own need the ground picture)
+  if (opts?.fields) L.fields = opts.fields
+  const routes = mainRoutes(M), K = kits.get(routes)
+  const infra = { routes, closed: Object.assign(new Set(), { gen: 0 }), cutRoad() {}, refresh() {}, junctionRoutes: node => junctionRoutes(L, K.kit, node, { P: K.ways }) }
   // (the particles and the sounds: every call does nothing)
   const emit = new Proxy({}, { get: () => () => ({ set() {} }) })
   const vehicles = buildVehicles(L, scene, infra, {}, emit, new Proxy({}, { get: () => () => {} }))

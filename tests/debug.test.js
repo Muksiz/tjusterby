@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { PROJECTS } from '../src/game.js'
+import { DC_SPOTS } from '../src/world/land.js'
 import { CROSS_ROWS, debugOn, debugLines, debugFleet, selLines, reasonText, reasonColor, REASONS, REASON_COLORS, MANY, settle, settleRows, isStuck, LONG_WAIT } from '../src/debug.js'
 
 describe('debug mode', () => {
@@ -19,7 +21,18 @@ describe('debug mode', () => {
     expect(D.grav).toBe(1)
     expect(D.depot && D.busStops && D.rail).toBe(true)
     expect(D.dumpMode).toBe('work')
-    expect([D.ang, D.dc]).toEqual([40, 3])
+    expect(D.ang).toBe(40)
+    // every building bought (Biltema, the åkeri's depot, Box Schakt, ...), every data centre and Kreppelby tower, and the
+    // camera not sent round them all
+    for (const k of ['biltema', 'kross', 'strom', 'damm', 'haxPaved', 'station', 'rink', 'swim', 'krepSt', 'hq']) expect(D[k]).toBe(true)
+    expect(D.dc).toBe(DC_SPOTS.length)
+    expect(D.krep).toBe(PROJECTS.filter(p => p.krep).length)
+    expect([D.benkku, D.gupi]).toEqual(['up', 'mast'])
+    expect(D.animate).toBe(false)
+    // (what the game had already stays: Benkku knocked down stays down)
+    expect(debugFleet({ ...G, benkku: 'down' }).benkku).toBe('down')
+    // not the airport, the flood nor the blockade: they close roads
+    expect([D.airCut, D.airLevel, D.flood, D.blockade]).toEqual([undefined, undefined, undefined, undefined])
     // (a copy: the game's own state is untouched)
     expect(G.lastbil).toBe(0)
     expect(G.lovisa.sopbil).toBe(1)

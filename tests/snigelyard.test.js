@@ -1,0 +1,75 @@
+// Snigel's yard (land.js SNIGEL_YARD, sites.js snigel): asphalt lanes with grass between them, the shop in the middle of
+// the tankers' loop, the canopy towards the raggare's bays (SNIGEL_PUMPS.X). Every way across the lot (the cars to the
+// pumps, the raggare to their bays, the tankers in and round their loop, as fleet.js lays them) stays on the asphalt,
+// and a tanker's trailer (steered by its axles, vehicles.js articulate) never cuts over the shop's grass. All in the
+// lot's own frame, no map needed.
+import './canvas-stub.js'
+import { describe, test, expect } from 'bun:test'
+import { articulate } from '../src/world/vehicles.js'
+import { lastbil, KINGPIN } from '../src/assets/vehicles/tanker.js'
+import { Path, sampleCurve } from '../src/world/geo.js'
+import { SNIGEL_TANK as T, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD as Y } from '../src/world/land.js'
+
+const K = .7
+// how far a point is inside an island (> 0) or outside it (< 0): the rectangles and the shop's disc
+const inside = ([x, z]) => Math.max(
+  ...Y.grass.map(([x0, x1, z0, z1]) => Math.min(x - x0, x1 - x, z - z0, z1 - z)),
+  Y.disc - Math.hypot(x - Y.shop.c[0], z - Y.shop.c[1]))
+// (off the lot's west, back or front edge: at its east end the ways go on onto Snigels infart)
+const offAsphalt = ([x, z]) => { const [x0, , z0, z1] = T.lot; return Math.min(x - x0, z - z0, z1 - z) < 0 }
+
+// the tankers' ways in the lot (fleet.js inn and outt, without their ends on the street)
+const { c: [cx, cz], r: rr } = T.round
+const arc = Array.from({ length: 17 }, (_, i) => [cx + Math.cos(-Math.PI * i / 16) * rr, cz + Math.sin(-Math.PI * i / 16) * rr])
+const tankIn = [T.turnIn, T.mouthIn, [9.6, T.inZ - 1], [T.wait, T.inZ], [-9, T.inZ], [-12.8, T.inZ - .8], [-15.6, 8.8], [-16.8, 5], T.park]
+const tankOut = [T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + .6, 12.5], [cx - rr + 3, 16.4], [cx - rr + 8, T.outZ], [4, T.outZ], [10, T.outZ - .5], T.mouthOut, T.turnOut]
+// (in, backing out of the bay, out: each its own curve, as they are driven)
+const lane = plan => {
+  const xz = ps => ps.map(p => [p[0], p[1]]), back = plan.back ? [plan.inn.at(-1), ...plan.back] : null
+  return [plan.inn, back, [(back ?? plan.inn).at(-1), ...plan.out]].filter(Boolean).flatMap(ps => sampleCurve(xz(ps), .5))
+}
+
+// a tanker driven along a polyline: the corners of its trailer's tank (the kingpin to a little past its axle) at each step
+function sweep(pts) {
+  const o = lastbil(0); o.base = K; o.scale.setScalar(K)
+  const P = new Path(sampleCurve(pts, 1).map(p => [p[0], p[1]])); P.laneAt = () => 0
+  const out = []
+  for (let s = 0; s <= P.len; s += .25) {
+    const a = P.at(s), d = P.dir(s)
+    o.position.set(a[0], 0, a[2]); o.rotation.y = Math.atan2(-d[1], d[0])
+    articulate(o, { P, s, dir: 1, m: 1 })
+    const { T: ax } = o.userData.rig, y = o.rotation.y
+    const h = [o.position.x + Math.cos(y) * KINGPIN * K, o.position.z - Math.sin(y) * KINGPIN * K]
+    const ux = h[0] - ax[0], uz = h[1] - ax[1], ul = Math.hypot(ux, uz), fx = ux / ul, fz = uz / ul, w = 1.25 * K
+    const back = [ax[0] - fx * 1.5 * K, ax[1] - fz * 1.5 * K]
+    for (const [px, pz] of [h, back]) for (const sd of [-1, 1]) out.push([px - fz * w * sd, pz + fx * w * sd])
+    out.push(ax)
+  }
+  return out
+}
+
+describe("Snigel's yard", () => {
+  test('the cars, the raggare and the tankers keep to the asphalt, clear of the grass', () => {
+    const ways = [...SNIGEL_PUMPS.free.map(k => lane(SNIGEL_PUMPS.plan(k))), ...SNIGEL_MEET.bays.map(k => lane(SNIGEL_MEET.plan(k))),
+      sampleCurve(tankIn, .5), sampleCurve(tankOut, .5)]
+    for (const w of ways) for (const p of w) {
+      // (a car's half width clear of every island)
+      expect(inside(p)).toBeLessThan(-1)
+      expect(offAsphalt(p)).toBe(false)
+    }
+  })
+  test("a tanker's trailer, cutting inside its loop, stays off the shop's grass and the other islands", () => {
+    const pts = [...sweep(tankIn), ...sweep(tankOut)]
+    const near = Math.min(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz)))
+    expect(near).toBeGreaterThan(Y.disc)
+    // (nor over any other island)
+    for (const p of pts) expect(inside(p)).toBeLessThan(0)
+    // and the shop well inside its disc
+    const [w, d] = Y.shop.size
+    expect(Math.hypot(w / 2 + .2, d / 2 + .2)).toBeLessThan(Y.disc - .3)
+  })
+  test('the canopy stands clear of the tankers: east of where they stand at the lids', () => {
+    // (the roof 17 wide over the islands; a tanker at T.park, 2.6 wide at full size)
+    expect(SNIGEL_PUMPS.X - 8.5).toBeGreaterThan(T.park[0] + 1.3 * K + 1.5)
+  })
+})

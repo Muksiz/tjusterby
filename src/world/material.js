@@ -15,7 +15,7 @@
 // by fx hooks (snow, gem, sway, lots, water, cut) must therefore use .setGroup(renderGroup).
 import * as THREE from 'three/webgpu'
 
-const FX_ORDER = ['sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'gem']
+const FX_ORDER = ['sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'roadSnow', 'gem']
 
 // Per-NodeBuilder scratch map so fragment stages (setupDiffuseColor -> setupVariants ->
 // setupLighting -> setupOutput) can share TSL Var nodes (gemK, gemE, waterD) within a single build
@@ -85,6 +85,7 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
     this.fx.water?.diffuse?.(builder, st)
     this.fx.gem?.init?.(builder, st)
     this.fx.snow?.apply?.(builder, st)
+    this.fx.roadSnow?.apply?.(builder, st)
     this.fx.gem?.apply?.(builder, st)
   }
 

@@ -59,16 +59,21 @@ const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs
 // the panel is hidden with the arrow by its title (#hidep) and brought back from the screen's left edge (#showp). The edge
 // works both ways: with the panel out, hovering it lights the edge (no tab: the arrow by the title is the panel's own button)
 // and a click there hides the panel too. (Then the edge is left out of the tab order: #hidep does the same for the keyboard.)
+// On a phone the panel is a sheet over the bottom of the map: the same arrow folds it down to its title bar (--peek)
+// and opens it again, as does a tap on the bar.
 const setPanel = (shown, focus) => {
   prefs.panel = shown
+  const p = $('#panel'), head = p.querySelector('.head')
+  if (PHONE.matches && !shown) { p.scrollTop = 0; $('.game').style.setProperty('--peek', `${head.offsetTop + head.offsetHeight + 14}px`) }
   $('.game').classList.toggle('nopanel', !shown)
   $('#hidep').setAttribute('aria-expanded', String(shown))
   const edge = $('#showp'), label = shown ? 'Göm panelen' : 'Visa panelen'
+  $('#hidep').setAttribute('aria-label', label); $('#hidep').title = label
   edge.classList.toggle('open', shown)
   edge.setAttribute('aria-label', label); edge.title = label
   edge.setAttribute('aria-expanded', String(shown))
   edge.tabIndex = shown ? -1 : 0
-  if (focus) $(shown ? '#hidep' : '#showp').focus()
+  if (focus) $(shown || PHONE.matches ? '#hidep' : '#showp').focus()
   setMapCover(mapCover())
 }
 // the map fills the window and the panel floats over it: how many px of the map it covers, so the camera frames the rest
@@ -78,13 +83,16 @@ const PHONE = matchMedia('(max-width: 820px)')
 let setMapCover = () => {}
 function mapCover() {
   const p = $('#panel')
-  if (PHONE.matches) return { bottom: Math.max(0, innerHeight - p.offsetTop) }
+  if (PHONE.matches) return { bottom: prefs.panel === false ? parseFloat($('.game').style.getPropertyValue('--peek')) || 64 : Math.max(0, innerHeight - p.offsetTop) }
   if (prefs.panel === false) return {}
   // the panel's right edge, and the same gap again beyond it
   return { left: p.offsetLeft * 2 + p.offsetWidth }
 }
 addEventListener('resize', () => setMapCover(mapCover(), true))
-$('#hidep').addEventListener('click', () => { setPanel(false, true); savePrefs() })
+$('#hidep').addEventListener('click', () => { setPanel(PHONE.matches && prefs.panel === false, true); savePrefs() })
+// (on a phone, a tap on the folded sheet's title bar opens it)
+$('#panel .head').addEventListener('click', e => { if (PHONE.matches && prefs.panel === false && !e.target.closest('#hidep')) { setPanel(true); savePrefs() } })
+PHONE.addEventListener('change', () => setPanel(prefs.panel !== false))
 $('#showp').addEventListener('click', () => { const show = prefs.panel === false; setPanel(show, show); savePrefs() })
 setPanel(prefs.panel !== false)
 // graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
@@ -1177,6 +1185,8 @@ function setDebug() {
   world?.setStress?.(on ? stressOf(prefs) : 1)
   drawWorld()
   box.hidden = !on
+  // (the debug tools in place of the game's build and project buttons: the game is endless then anyway; style.css)
+  document.body.classList.toggle('dbgmode', on)
   // (folded to start with on a phone, where it would cover most of the map)
   foldDebug(prefs.debugFold ?? matchMedia('(max-width:820px)').matches)
   clearInterval(dbgTimer)
@@ -1184,6 +1194,9 @@ function setDebug() {
   drawDebug(); dbgTimer = setInterval(drawDebug, 500)
 }
 function drawDebug() {
+  { const j = world?.debugSelected?.(), n = world?.debugSummoned?.() ?? 0
+    $('#dbgsel').textContent = (j ? `Korsning ${j.id}: ${j.name}` : 'Ingen korsning vald (flytta vyn till en)') + (n ? ` · ${n} tillkallade` : '')
+    for (const b of $('#dbgtools').querySelectorAll('[data-sum], #dbgq')) b.disabled = !j }
   if (prefs.debugFold) return
   const st = world?.debugStats?.(HELD)
   $('#dbgtext').textContent = debugLines(st, st?.sel).join('\n')
@@ -1258,6 +1271,11 @@ $('#dbgshare').addEventListener('click', async () => {
   try { await navigator.share({ files: await dbgFiles(), title: 'Tjusterby trafiklogg' }) } catch { /* cancelled, or not allowed here */ }
 })
 $('#dbgclear').addEventListener('click', () => { world?.debugLogClear?.(); drawDebug() })
+// the debug tools (#dbgtools): vehicles summoned to the junction they act on, queues into it, fast-forward, clear
+for (const b of $('#dbgtools').querySelectorAll('[data-sum]')) b.addEventListener('click', () => { const k = b.dataset.sum; world?.debugSummon?.(k, k === 'bil' ? 20 : 10); drawDebug() })
+$('#dbgq').addEventListener('click', () => { world?.debugQueueAll?.(8); drawDebug() })
+$('#dbgff').addEventListener('click', () => { world?.debugStep?.(30, .1); drawDebug() })
+$('#dbgunsum').addEventListener('click', () => { world?.debugUnsummon?.(); drawDebug() })
 // ---------- settings ----------
 // the colour theme: green (the default), light or oled. index.html sets data-theme before the first paint; this keeps it in step
 const THEMES = ['green', 'light', 'oled']

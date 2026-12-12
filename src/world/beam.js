@@ -48,3 +48,26 @@ export function parkFade(k, parked, dt) {
 }
 // the share of the background traffic that is old cars
 export const OLD_SHARE = .3
+
+// The beam on the road ahead, not a flat quad: the quad runs in BEAM_ROWS rows along it, each raised or lowered to the
+// road where it lies (outH, in the vehicle's own up, added to the quad's), and each dimmed (outD, 0 lit .. 1 dark)
+// where the lamps can't see the road there: past a crest, or behind a rise. e: the vehicle's matrix (three's
+// Matrix4.elements, column major: its scale and pitch in it); x0 and len: where the quad starts and how long it is, along
+// its x; lift: how high above the road it lies; lamp: [x, y], where the lamps are; ground(d): the road's height d ahead
+// of the vehicle (its origin), in the world
+export const BEAM_ROWS = 8
+const DARK_FADE = .5 // (how far below the lamps' line of sight a row is when it is quite dark, world units)
+export function beamGround(e, x0, len, lift, lamp, ground, outH, outD) {
+  const sh = Math.hypot(e[0], e[2]) || 1, up = e[5] || 1
+  const lampY = e[1] * lamp[0] + e[5] * lamp[1] + e[13], lampD = lamp[0] * sh
+  let sight = -Infinity
+  for (let k = 0; k < BEAM_ROWS; k++) {
+    const x = x0 + len * k / (BEAM_ROWS - 1), d = x * sh, Y = ground(d) + lift * up
+    // (the row's height in the vehicle's frame, less the quad's own lift)
+    outH[k] = (Y - e[1] * x - e[13]) / up - lift
+    // (the lamps' line of sight to the road there: below the steepest one so far, the road there is out of sight)
+    const D = Math.max(.05, d - lampD), slope = (Y - lift * up - lampY) / D
+    outD[k] = sight > slope ? Math.min(1, (sight - slope) * D / DARK_FADE) : 0
+    if (slope > sight) sight = slope
+  }
+}
