@@ -38,7 +38,8 @@ function separate(model, shapes, wheelParts) {
     return cab.TRAILER_AXLE + (x > cab.TRAILER_AXLE ? 0.615 : -0.615)
   })
 }
-const parts = [...separate(cab, tractorShapes, [8, 9, 11]), ...separate(tank, trailerShapes, [8, 9, 11, 12])]
+// Wheel parts (rims, tyres, hubs) by their number in the export: a re-import can renumber them.
+const parts = [...separate(cab, tractorShapes, [9, 10, 12]), ...separate(tank, trailerShapes, [8, 10, 11, 12])]
 const paint = filmGeometry(cab.paint)[0].g
 const lights = [cab.front, cab.rear, cab.blink, tank.rear, tank.blink].map((g) => filmGeometry(g)[0].g)
 const body = finish(0xffffff, 0.38, 0.16, { vertexColors: true })
