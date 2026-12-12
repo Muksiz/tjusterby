@@ -178,11 +178,6 @@ export async function createWorld(container, hooks, opts = {}) {
   visitPlot(meta.water, .5, k => { B.wlev[k] = -32768 })
   visitPlot(G, 0, k => { idx[k] = KIND.meadow })
   const { kindAt, water, wet, farm, waterY } = paintBoard(B, (x, z) => Math.max(0, -ground0(x, z)))
-  // show the painted 2D map behind the loading pill while the 3D layers are built
-  {
-    const tj0 = places.labels.find(l => l[0] === 'Tjusterby') ?? [0, (S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2]
-    opts.onPreview?.(cv, [(tj0[1] - G.x0) / G.w, (tj0[2] - G.z0) / G.h])
-  }
 
   // the board's car parks (lots.js): Snigel's and Hax's places fitted to the streets here (each lot clear of them, on
   // land, its road straight out to one), then each lot on a short road of its own, from its way in out to the street

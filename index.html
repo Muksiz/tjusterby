@@ -7,6 +7,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d3226'/%3E%3Crect x='6' y='9' width='20' height='14' rx='2' fill='%23e4b45c'/%3E%3Cpath d='M6 10l10 8 10-8' fill='none' stroke='%23b8862e' stroke-width='2'/%3E%3C/svg%3E">
 <!-- the colour theme and quality mode are set before the page is drawn, so light/OLED or low-quality players never see a flash -->
 <script>try { const p = JSON.parse(localStorage.getItem('tjusterby-3d-prefs')); if (p.theme === 'light' || p.theme === 'oled') document.documentElement.dataset.theme = p.theme; if (p.quality === 'low') document.documentElement.dataset.quality = 'low' } catch {}</script>
+<!-- the picture the map behind the loading compass is painted from (src/loader.js) -->
+<link rel="preload" as="image" href="/map/main/ground.png">
 <!-- the loading compass gets one of its colourings (src/style.css) at random -->
 <script>document.documentElement.dataset.compass = ['silver', 'copper', 'wine', 'black', 'birch', 'slate'][Math.floor(Math.random() * 6)]</script>
 </head>

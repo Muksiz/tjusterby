@@ -310,19 +310,23 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .loader.err~.tools>:not(#vset,#vpaper){display:none}
 .loader[hidden]{display:none}
 .loader.out{opacity:0;pointer-events:none}
-.loadbg{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;opacity:0;transform:scale(1.03);filter:blur(2px) brightness(.72) saturate(.95);pointer-events:none;
-  transition:opacity .6s ease,transform .9s ease-out}
+.loadbg{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;opacity:0;filter:blur(2px) brightness(.72) saturate(.95);pointer-events:none}
 .loader.winter .loadbg{filter:blur(2px) brightness(.86) saturate(.92)}
 [data-theme=light] .loadbg{filter:blur(2px) brightness(1.08) saturate(.88)}
 [data-theme=light] .loader.winter .loadbg{filter:blur(2px) brightness(1.04) saturate(.9)}
-.loader.hasbg .loadbg{opacity:1;transform:scale(1)}
+/* (keyframes, not a transition: the map is often ready before the page's first frame, and a transition is skipped then) */
+.loader.hasbg .loadbg{opacity:1;animation:loadbgfade 1.8s ease-in-out .35s backwards,loadbgsettle 2.6s cubic-bezier(.3,.1,.2,1) .35s backwards}
+@keyframes loadbgfade{from{opacity:0}}
+@keyframes loadbgsettle{from{transform:scale(1.06)}}
 .loadstatus{position:relative;display:grid;justify-items:center;gap:8px;
   color:var(--text);transition:transform .45s ease,opacity .45s ease}
 .loader.out .loadstatus{transform:translateY(-6px) scale(.97);opacity:0}
 .loader:not(.err) :is(.loadline,.loadpct){text-shadow:0 1px 2px var(--map),0 0 4px var(--map)}
 /* The loading compass is a gyroscope: two gimbal rings, the dial, its rose and its needle each turn inside the one before,
    with a wire globe around them and a flat bezel outside. Every moving part is an HTML box or a whole
-   <svg>, animated by transform or opacity only, so the compositor keeps it going while building the map blocks the main thread. Depth
+   <svg>, animated by transform or opacity only, so the compositor keeps it going while building the map blocks the main thread. (No
+   perspective: with it Firefox takes a tilted ring to be endlessly big and moves the whole compass to the main thread, where it stops
+   and starts with the loading.) Depth
    within the dial is in translate, which leaves transform to the spin: 'none' is the pose with everything facing north
    (boot() in main.js settles there). Never put translate or scale in one rule with transform: the build's minifier drops them. The transforms outside the keyframes are the still pose for reduced motion. */
 /* an old ship's instrument in one of six colourings, drawn at random for each load by the script in index.html's head
@@ -336,7 +340,7 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 [data-compass=black] .loadstatus{--lit:#e8e4da;--mid:#77746d;--deep:#2a2927;--ink:#0c0c0c;--paper:#f3efe6;--aged:#bdb9ae;--red:#9c2320;--ruby:#d9423a;--silver:#f3efe6;--pewter:#a5a198;--sea:#262626;--night:#0b0b0b;--case:#232323;--hold:#0a0a0a;--tick:#f3efe6;--mark:#e8e4da}
 [data-compass=birch] .loadstatus{--lit:#e6ecdf;--mid:#8ea592;--deep:#2d4538;--ink:#0e1b15;--paper:#f4f6ec;--aged:#bccbb9;--red:#b04a35;--ruby:#e5745a;--silver:#f4f1e4;--pewter:#aab0a0;--sea:#1d5440;--night:#0a2419;--case:#1b3d2f;--hold:#0a1b14;--tick:#f4f6ec;--mark:#e6ecdf}
 [data-compass=slate] .loadstatus{--lit:#ffffff;--mid:#aeb9c2;--deep:#56636f;--ink:#26313a;--paper:#22303a;--aged:#5d7486;--red:#a8322c;--ruby:#d8544a;--silver:#3b4b58;--pewter:#273540;--sea:#f7f8f8;--night:#ccd5db;--case:#51606d;--hold:#2b3640;--tick:#f3f6f8;--mark:#56636f}
-.compass{color:var(--tick);font-family:var(--serif);position:relative;width:min(270px,64vmin);aspect-ratio:1;container-type:size;perspective:340cqw;
+.compass{color:var(--tick);font-family:var(--serif);position:relative;width:min(270px,64vmin);aspect-ratio:1;container-type:size;
   border-radius:50%;background:radial-gradient(circle at 42% 35%,var(--case),var(--hold) 78%);
   box-shadow:inset 0 2px 16px #000a,0 8px 24px #0006}
 .compass :is(.lit,.mid,.deep,.sea,.night){stop-color:var(--c)}
@@ -380,13 +384,11 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .dial .face{translate:0 0 2.2cqw}
 .rose{translate:0 0 3.6cqw;animation:spin 16s linear infinite reverse}
 .dial .needle{translate:0 0 6.5cqw}
-.needle{transform:rotate(32deg);animation:needleTurn 6s ease-in-out infinite}
+.needle{transform:rotate(32deg);animation:spin 5s linear infinite}
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes tumbleX{from{transform:rotateX(0deg)}to{transform:rotateX(360deg)}}
 @keyframes tumbleY{from{transform:rotateY(0deg)}to{transform:rotateY(-360deg)}}
 @keyframes dialTurn{from{transform:rotateX(0deg) rotateZ(0deg)}to{transform:rotateX(-360deg) rotateZ(-360deg)}}
-/* it swings round, overshoots north and quivers to rest before the next lap */
-@keyframes needleTurn{0%{transform:rotate(0deg)}48%{transform:rotate(386deg)}63%{transform:rotate(345deg)}76%{transform:rotate(368deg)}87%{transform:rotate(356deg)}100%{transform:rotate(360deg)}}
 /* the text under it, lettered like the dial: the message in capitals, then the percentage between two thin lines. An error
    keeps the plain type of the rest of the game */
 .loadline{font-size:14px;font-weight:500;text-align:center}

@@ -1,7 +1,8 @@
 // Headless tests for the loading screen state and map preview crop (src/loader.js): run with `bun test`.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'fs'
-import { createLoadState, isMapLoading, previewCrop, snowifyPreview } from '../src/loader.js'
+import { createLoadState, isMapLoading, previewCrop, previewFrame, paintPreview, PREVIEW_AT, snowifyPreview } from '../src/loader.js'
+import { KIND } from '../src/world/paint.js'
 
 describe('loading screen state', () => {
   test('starts at 0% and updates monotonically, clamped to [0, 1]', () => {
@@ -80,7 +81,7 @@ describe('loading screen layout', () => {
   })
 
   test('the compass only animates what the compositor can move while the map blocks the main thread', () => {
-    for (const name of ['spin', 'tumbleX', 'tumbleY', 'dialTurn', 'needleTurn', 'globeTurn', 'dot1', 'dot2', 'dot3']) {
+    for (const name of ['spin', 'tumbleX', 'tumbleY', 'dialTurn', 'globeTurn', 'dot1', 'dot2', 'dot3']) {
       const frames = css.match(new RegExp(`@keyframes ${name}\\{((?:[^{}]*\\{[^}]*\\})+)\\}`))
       expect(frames).not.toBeNull()
       const props = [...frames[1].matchAll(/([a-z-]+):/g)].map(m => m[1])
@@ -178,6 +179,51 @@ describe('map preview crop', () => {
     expect(c.sy).toBeGreaterThanOrEqual(0)
     expect(c.sx + c.sw).toBeLessThanOrEqual(2000.001)
     expect(c.sy + c.sh).toBeLessThanOrEqual(1500.001)
+  })
+})
+
+describe('the map painted behind the compass before the world is loaded', () => {
+  const read = f => JSON.parse(readFileSync(new URL(`../public/map/main/${f}`, import.meta.url), 'utf8'))
+  const { ground: G } = read('meta.json')
+  test('is centred on Tjusterby, on the picture the map import wrote', () => {
+    const tj = read('places.json').labels.find(l => l[0] === 'Tjusterby')
+    expect(PREVIEW_AT).toEqual([tj[1], tj[2]])
+    expect(G.file).toBe('ground.png')
+    const f = previewFrame(G.w, G.h, 900, 900)
+    expect(G.x0 + f.sx + f.sw / 2).toBeCloseTo(tj[1], 0)
+  })
+  test('the compass has no perspective, which in Firefox would put its animations on the busy main thread', () => {
+    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '')
+    expect(css).not.toMatch(/perspective\s*[:(]/)
+  })
+  test('fades in by keyframes from nothing, which play even when it is ready before the first frame', () => {
+    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
+    expect(css).toMatch(/\.loader\.hasbg \.loadbg\{opacity:1;animation:loadbgfade [^}]*backwards/)
+    expect(css).toContain('@keyframes loadbgfade{from{opacity:0}}')
+  })
+  test('fills any screen without stretching, on a canvas no bigger than it needs', () => {
+    for (const [w, h] of [[2492, 1285], [1280, 720], [390, 844], [5000, 600], [320, 3000]]) {
+      const f = previewFrame(G.w, G.h, w, h)
+      expect(f.w).toBeLessThanOrEqual(1280); expect(f.h).toBeLessThanOrEqual(900)
+      expect(Math.abs(f.w / f.h / (w / h) - 1)).toBeLessThan(.01)
+      expect(f.sw / f.w).toBeCloseTo(f.sh / f.h, 3)
+      expect(f.sx).toBeGreaterThanOrEqual(0); expect(f.sx + f.sw).toBeLessThanOrEqual(G.w + .001)
+      expect(f.sy).toBeGreaterThanOrEqual(0); expect(f.sy + f.sh).toBeLessThanOrEqual(G.h + .001)
+    }
+  })
+  test('in the map\'s own colours: forest green, sea blue, and white in winter', () => {
+    const f = { w: 40, h: 10, sx: 100, sy: 50, sw: 80, sh: 20 }
+    const paint = winter => {
+      const d = new Uint8ClampedArray(f.w * f.h * 4)
+      for (let k = 0; k < f.w * f.h; k++) { d[k * 4] = k % f.w < 20 ? KIND.forest : KIND.sea; d[k * 4 + 3] = 255 }
+      paintPreview(d, f, winter)
+      const at = i => d.slice((5 * f.w + i) * 4, (5 * f.w + i) * 4 + 4)
+      return { forest: at(5), sea: at(34) }
+    }
+    const s = paint(false), w = paint(true)
+    expect(s.forest[1]).toBeGreaterThan(s.forest[2] + 30); expect(s.sea[2]).toBeGreaterThan(s.sea[0] + 40)
+    expect(s.forest[3]).toBe(255)
+    expect(w.forest[0]).toBeGreaterThan(s.forest[0] + 50)
   })
 })
 
