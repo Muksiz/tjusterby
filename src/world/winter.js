@@ -13,6 +13,9 @@ import { snowFall } from './speeds.js'
 import { roadSnowField, W as SNOW_W, ROWS as SNOW_ROWS } from './roadsnow.js'
 
 const uSnow = uniform(0).setGroup(renderGroup)
+// how high over the sea the ground's snow starts and is whole: just above the water, so the low fields and the
+// shores (a lot of the land here is under a unit up) are white too, the sea's edge left bare
+export const SNOW_LINE = [0.02, 0.12]
 export const snowUniforms = { uSnow }
 
 // patch a standard material so it takes snow; runs in WorldStandardMaterial.setupDiffuseColor
@@ -33,7 +36,7 @@ export function snowify(m) {
         const sN = m.fx.terrain ? normalWorldGeometry : cross(dFdx(posW), dFdy(posW)).normalize()
         const sH = fract(sin(dot(floor(posW.xz.mul(0.35)), vec2(12.9898, 78.233))).mul(43758.5453))
         const sK = smoothstep(0.35, 0.78, sN.y)
-          .mul(smoothstep(0.1, 0.6, posW.y))
+          .mul(smoothstep(SNOW_LINE[0], SNOW_LINE[1], posW.y))
           .mul(float(0.86).add(sH.mul(0.14)))
           .mul(uSnow)
           .toVar()
@@ -123,7 +126,10 @@ function snowfall(n) {
 }
 
 // set(on) switches the season; update() fades the snow, freezes the water and hides the boats on the ice
-export function buildWinter(scene, { water, boats, quality, reduce, roads = false }) {
+// renderer: sends the roads' snow texture to the GPU each time it changes (three refreshes a static mesh's shared
+// uniforms every frame, but its textures only when something else about it changes, a turn of the camera say: the
+// levels would run ahead of the texture, and the roads clear or fill as the view moves)
+export function buildWinter(scene, { water, boats, quality, reduce, roads = false, renderer = null }) {
   const wm = water.material
   const summer = { color: wm.color.clone(), opacity: wm.opacity, roughness: wm.roughness, ns: wm.normalScale.x }
   const ice = new THREE.Color(0x8fb2c4)
@@ -146,6 +152,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
     else if (rows) field.encode(bytes, rows[0], rows[1])
     else return
     roadTex.needsUpdate = true
+    renderer?.initTexture?.(roadTex)
     uRoadAt.value = field.encLevel
   }
   const fieldFor = () => { if (!field) { field = roadSnowField(); field.reset() } }

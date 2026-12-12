@@ -23,7 +23,8 @@ export const winterCap = (k, fall = 0) => k < .5 ? Infinity : fall > .5 ? SNOW_C
 
 // Box Schakt's dump trucks in winter (vehicles.js roam): from the yard on they wear the plough and the salt spreader
 // (dumperGear), plough no faster than PLOUGH_KMH, and what they carry (dumperLoad) is snow cleared from a building
-// site's piles (site) or sanding gravel from the yard; null in summer, the gravel as drawn
+// site's piles (site) or sanding gravel from the yard; null in summer, the gravel as drawn. (Where there is a snow tip,
+// vehicles.js roam sends them there in winter instead: snow from the yard, gravel back)
 export const PLOUGH_KMH = 50
 export const dumperGear = k => k >= .5
 export const dumperLoad = (k, site) => !dumperGear(k) ? null : site ? 'snow' : 'sand'

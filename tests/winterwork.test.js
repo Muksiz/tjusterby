@@ -37,7 +37,7 @@ describe('dump trucks through the seasons', () => {
     B.vehicles.weather(1, 0)
     D.set(2)
     for (const v of D.list) { expect(v.gear).toBe(true); expect(v.obj.userData.geared).toBe(true) }
-    // home with winter on: the load it takes at the yard is sand
+    // home with winter on: the load it takes at the yard is sand, for its tip (and on round: snowtip.test.js)
     const v = D.list[0]
     expect(D.sendHome(v.obj)).toBe(true)
     let loaded = null
@@ -64,7 +64,8 @@ describe('ploughing', () => {
     const THREE = await import('three/webgpu'), { createRoadLayer } = await import('../src/world/roadmesh.js')
     C = laneCells()
     createRoadLayer(B.L, new THREE.Group(), C)
-  })
+  // (drawing every road takes a few seconds)
+  }, 30000)
   afterAll(() => { B.vehicles.weather(0, 0); B.vehicles.setRoadSnow(null); D.set(0); restoreMap() })
   test('a plough on the road flashes its beacon and clears its lane all along where it drove, not the other', () => {
     D.set(0)
@@ -83,18 +84,19 @@ describe('ploughing', () => {
       if (!v.P || v.parked || !v.plS || v.P.ids?.[v.P.index(v.s)] === 'field') continue
       const ln = v.P.laneAt ? v.P.laneAt(v.s) : 1.3, a = [0, 0, 0], b = [0, 0, 0]
       v.P.side(v.s, ln * v.dir, a); v.P.side(v.s, -ln * v.dir, b)
-      own.push([a[0], a[2]]); other.push([b[0], b[2]])
+      own.push([a[0], a[2], a[1]]); other.push([b[0], b[2], b[1]])
     }
     expect(beacon).toBeGreaterThan(100)
     expect(own.length).toBeGreaterThan(500)
     // every bit of its lane it drove clear (on a road: C.at finds it), the other lane mostly still under snow
     let onRoad = 0, snowy = 0, otherSnowy = 0
     // (but where it stood when it set out: its blade ahead of it, never over that)
-    own.forEach(([x, z], k) => {
+    // (at its own height: where it went under a bridge, the deck over it is another road, left as it was)
+    own.forEach(([x, z, y], k) => {
       if (k < 5 || !C.at(x, z)) return
       onRoad++
-      if (F.depthAt(x, z) > LEFT + .01) snowy++
-      if (C.at(...other[k]) && !C.at(...other[k]).node && F.depthAt(...other[k]) > .5) otherSnowy++
+      if (F.depthAt(x, z, y) > LEFT + .01) snowy++
+      if (C.at(other[k][0], other[k][1]) && !C.at(other[k][0], other[k][1]).node && F.depthAt(...other[k]) > .5) otherSnowy++
     })
     expect(onRoad).toBeGreaterThan(own.length * .8)
     expect(snowy).toBe(0)
@@ -114,5 +116,21 @@ describe('the snow showers run all winter', () => {
     const seen = new Set()
     for (let i = 0; i < 120; i++) { W.update(10, cam, 100, 1, 0); seen.add(W.fall.toFixed(2)) }
     expect(seen.size).toBeGreaterThan(5)
+  })
+})
+
+describe('the map loaded in winter', () => {
+  let B, D
+  beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers })
+  afterAll(() => { B.vehicles.weather(0, 0); D.set(0); restoreMap() })
+  test('the dump trucks, made before the first weather, are fitted out at once, their loads the season\'s', () => {
+    // (made in summer's kit, as the map builds them before its first frame tells them it is winter)
+    expect(D.list.length).toBeGreaterThan(0)
+    expect(D.list.every(v => !v.gear)).toBe(true)
+    B.vehicles.weather(1, 0)
+    for (const v of D.list) {
+      expect(v.gear).toBe(true); expect(v.obj.userData.geared).toBe(true)
+      if (v.obj.userData.load.visible) expect(['sand', 'snow']).toContain(v.obj.userData.carries)
+    }
   })
 })
