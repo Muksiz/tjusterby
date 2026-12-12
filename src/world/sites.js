@@ -7,7 +7,7 @@ import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
 import { derbyCanvas } from './badges.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
-import { BAY, DC_SPOTS, SITES, SNOW_TIPS, snowEnd, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, SNOW_TIPS, SNOW_BACK, snowEnd, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 import { carGeo } from '../assets/vehicles/car.js'
@@ -354,6 +354,17 @@ function snowTip(L, sp) {
   g.add(mesh(merge([part(cone(4.4, 3.6, 9), 0x8f8a7a, { x: hx, y: hy - .1, z: hz }), part(cone(2.6, 2, 8), 0x9a9894, { x: hx + 2.6 * -u[0], y: hy - .1, z: hz + 2.6 * -u[1] })])))
   const ld = loader(); g.add(ld.g)
   const arm = loaderArm(ld, [hx, hz])
+  // the quay (laituri) the trucks back onto to tip: a concrete deck from the patch out over the water, level with the
+  // ground where the truck stands, deep enough to reach down into the water, with a wheel stop along its outer edge
+  // and a bollard at each corner. In its own frame: x out along the spur from where the truck stands, z across
+  const q = new THREE.Group(), top = L.height(e[0], e[1]) + .04, OUT = SNOW_BACK + 5
+  q.position.set(e[0] - c[0], -g.position.y, e[1] - c[1]); q.rotation.y = Math.atan2(-u[1], u[0])
+  q.add(mesh(merge([
+    part(box(OUT + 3, 2.4, 7), 0x9c9a92, { x: (OUT - 3) / 2, y: top - 2.4 }),
+    part(box(.5, .45, 6.4), 0xd9a52b, { x: OUT - .6, y: top }),
+    ...[-3.1, 3.1].map(z => part(cyl(.22, .22, .7, 8), 0x3a3a3a, { x: OUT - .4, y: top, z })),
+  ])))
+  g.add(q)
   return { group: g, update(dt, load, emit, calm) { if (dt) arm(dt, load, emit, calm) } }
 }
 
