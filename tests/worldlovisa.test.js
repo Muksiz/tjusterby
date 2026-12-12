@@ -12,6 +12,7 @@ import { lovisaSites, railOf, freightOf, westEdge, valkomLoop, sopRoutes, OUT, L
 import { SITES as OLD_SITES } from '../src/data-lovisa.js'
 import { makeGrid, unpackHeights } from '../src/world/ground.js'
 import { roadLand } from '../src/world/roadland.js'
+import { motorwayOf } from '../src/world/motorway.js'
 import { planner } from '../src/world/ways.js'
 import { setBoard, BOARD, sampleCurve, clipToBoard } from '../src/world/geo.js'
 import { streets, setRoadActions, actionsOf } from '../src/world/roadgraph.js'
@@ -103,6 +104,17 @@ describe('the Lovisa board as the import wrote it', () => {
     // (Hästholmen's power station on its island, south-east of the town, and Pernå's church far to the west)
     expect(sites.plant[0]).toBeGreaterThan(sites.church[0] + 500)
     expect(sites.pernaChurch[0]).toBeLessThan(sites.church[0] - 900)
+  })
+  test('the rubbish trucks take the motorway, in and home again', () => {
+    const N = L.net.roads, M = planner(L.net.graph, { motorway: motorwayOf(N) })
+    L.roadY ??= (x, z) => L.height(x, z)
+    const kit = routeKit(L, Object.fromEntries(N.map(r => [r.id, clipToBoard(r.line, .2)])))
+    const { sopbil, sopbilHem } = sopRoutes(L, kit, M, loop, from)
+    for (const Q of [sopbil, sopbilHem]) {
+      let d = 0
+      for (let i = 1; i < Q.n; i++) { const step = Q.s[i] - Q.s[i - 1]; if (/^(e18|ramp)/.test(Q.ids[i])) expect(step).toBeLessThan(6); if (Q.ids[i] === 'e18') d += step }
+      expect(d).toBeGreaterThan(100)
+    }
   })
   test('the rubbish trucks come in from Borgå at the board\'s west edge', () => {
     expect(from).not.toBe(null)

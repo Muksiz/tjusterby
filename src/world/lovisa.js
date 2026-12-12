@@ -44,6 +44,8 @@ import { crane } from '../assets/lovisa/harbourCrane.js'
 import { ship } from '../assets/lovisa/ship.js'
 import { dataCentre } from '../assets/lovisa/dataCentre.js'
 import { buildTable } from './table.js'
+import { motorwayOf } from './motorway.js'
+import { mapLimits, townAt } from './speeds.js'
 import { bags } from '../assets/lovisa/bags.js'
 
 // from (x, z) along (dx, dz) until the water is deeper than `deep` from the shore (sea.js seaSdf)
@@ -96,7 +98,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   })
   // the rubbish trucks' turning loop at Valkom, beside the heaps, off their way in from Borgå, and the houses off it
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
-  const P = planner(fleetNet.graph), from = westEdge(P)
+  const P = planner(fleetNet.graph, { motorway: motorwayOf(fleetNet.roads) }), from = westEdge(P)
   const loop = from && valkomLoop(L, P, SITES.dump, from, { room: 30, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 3 && natural(x, z) > .2 })
   L.loops = loop ? { valkom: loop } : {}
   const offLoop = o => !loop || Math.hypot(o.x - loop.C[0], o.z - loop.C[1]) > 16 + Math.max(o.w, o.d) / 2
@@ -122,6 +124,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     const e18Id = fleetNet.roads.filter(s => s.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.id, streetOf = L.net.street
     L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   }
+  L.speedLimit = mapLimits(L.roads, L.net.N, wholeNet?.roads, townAt(houses))
   L.map.home = SITES.square
   L.map.parks = []; L.map.meets = []; L.map.works = []
   L.map.lights = pickLights(L.net.graph, N, L.roads)
