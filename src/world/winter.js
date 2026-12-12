@@ -4,17 +4,17 @@
 // (roads, rail, water) keeps its colour.
 import * as THREE from 'three/webgpu'
 import {
-  uniform, Fn, If, float, vec2, vec3, sin, dot, cross, dFdx, dFdy, fract, floor,
+  uniform, renderGroup, Fn, If, float, vec2, vec3, sin, dot, cross, dFdx, dFdy, fract, floor,
   atan, length, smoothstep, mix, max, clamp, uv, positionWorld, positionView,
   instancedBufferAttribute, varying, diffuseColor,
 } from 'three/tsl'
 import { standardMat } from './material.js'
 import { lerp } from './geo.js'
 
-const uSnow = uniform(0)
+const uSnow = uniform(0).setGroup(renderGroup)
 // Snäckviken: a little bay where it is always winter, whatever the season switch says (x, z, radius)
 export const SNACKVIKEN = [716, 672, 46]
-const uSpot = uniform(new THREE.Vector3(...SNACKVIKEN))
+const uSpot = uniform(new THREE.Vector3(...SNACKVIKEN)).setGroup(renderGroup)
 // the spot is a uniform shared by every map's materials: it is only there while the main map is on show
 export const snowSpot = on => { uSpot.value.z = on ? SNACKVIKEN[2] : 0 }
 // where the spot is on a map other than the board's (the map's bay): before buildWinter

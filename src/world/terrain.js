@@ -4,7 +4,7 @@
 // y = 0.
 import * as THREE from 'three/webgpu'
 import {
-  uniform, Fn, If, float, vec2, vec4, sin, dot, mod, floor, fract,
+  uniform, renderGroup, Fn, If, float, vec2, vec4, sin, dot, mod, floor, fract,
   mix, smoothstep, distance, uv, texture, positionWorld,
 } from 'three/tsl'
 import { standardMat } from './material.js'
@@ -142,7 +142,7 @@ const terrainNoise = Fn(([p]) => {
 })
 
 function detailed(mat, mapTex, tex, uDetail, uCam) {
-  const mapPx = uniform(new THREE.Vector2(1 / tex.w, -1 / tex.h))
+  const mapPx = uniform(new THREE.Vector2(1 / tex.w, -1 / tex.h)).setGroup(renderGroup)
   mat.fx.terrain = { key: 'terrain-detail' }
   mat.colorNode = Fn(() => {
     const uvOff = vec2(0.0).toVar()
@@ -175,8 +175,8 @@ export function createTerrain(scene, { rect, tex, yAt, low = false, worker = nul
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = isLow ? 1 : 8
   t.needsUpdate = true
-  const uDetail = uniform(isLow ? 0 : 1)
-  const uCam = uniform(new THREE.Vector3())
+  const uDetail = uniform(isLow ? 0 : 1).setGroup(renderGroup)
+  const uCam = uniform(new THREE.Vector3()).setGroup(renderGroup)
   const mat = detailed(standardMat({ map: t, roughness: .96, metalness: 0 }), t, tex, uDetail, uCam)
   const group = new THREE.Group()
   group.name = 'ground'

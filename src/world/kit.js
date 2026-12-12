@@ -1,6 +1,6 @@
 // Small modelling kit: merge coloured primitives into one geometry, shared materials, sign textures.
 import * as THREE from 'three/webgpu'
-import { uniformArray, If, Loop, Discard, vec2, dot, abs, distance, positionWorld } from 'three/tsl'
+import { uniformArray, renderGroup, If, Loop, Discard, vec2, dot, abs, distance, positionWorld } from 'three/tsl'
 import { standardMat } from './material.js'
 import { PARK } from './beam.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -105,10 +105,10 @@ export function mesh(geo, mat = MAT.vc, { shadow = true, receive = true } = {}) 
 // into it are not drawn inside it (clipUnderLots), so it needs no more offset than a road's to show over the ground
 const LOTS = [], MAX_LOTS = 16, MAX_RINGS = 16
 const lotArr = Array.from({ length: MAX_LOTS * 2 }, () => new THREE.Vector4())
-const lotU = uniformArray(lotArr, 'vec4')
+const lotU = uniformArray(lotArr, 'vec4').setGroup(renderGroup)
 // and the roundabouts' rings (infra.js): [centre x, z, outer radius, the ring's height]; a road isn't drawn under one
 const ringArr = Array.from({ length: MAX_RINGS }, () => new THREE.Vector4(0, 0, 0, -1e9))
-const ringU = uniformArray(ringArr, 'vec4')
+const ringU = uniformArray(ringArr, 'vec4').setGroup(renderGroup)
 let rings = 0
 export function clipRing(x, z, r, y) { if (rings < MAX_RINGS) ringArr[rings++].set(x, z, r, y) }
 // how many lots and rings are registered, and how many the shader has room for (debug mode, the tests)
