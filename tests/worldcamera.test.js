@@ -1,6 +1,6 @@
 // The map's camera and day (issue #140): home, the follow chip's order, and the sun through the day.
 import { test, expect, describe, afterAll } from 'bun:test'
-import { homeView, followNext, FOLLOW_ORDER, FOLLOW_KINDS, boughtToFollow, nearestIndex, followDirIndex, ARROW_DIRS, groundCamera, CAM_CLEARANCE } from '../src/world/camera.js'
+import { homeView, followNext, FOLLOW_ORDER, FOLLOW_KINDS, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, CAM_CLEARANCE } from '../src/world/camera.js'
 import { createKeys, keyStep } from '../src/world/keys.js'
 import { mainMap, restoreMap } from './mainmap.js'
 import { sunAt, SKY } from '../src/world/sky.js'
@@ -36,6 +36,69 @@ describe('the follow chip', () => {
     expect(FOLLOW_ORDER.indexOf('lastbil')).toBeLessThan(FOLLOW_ORDER.indexOf('dumper-jok'))
     expect(followNext(list, 'lastbil', 1).kind).toBe('dumper-jok')
     expect(followNext(list, 'lastbil', -1).kind).toBe('traktor')
+  })
+})
+
+describe('the camera on what is followed', () => {
+  const setup = () => ({ st: { last: null }, at: { x: 100, y: 5, z: -40 }, target: { x: 0, y: 0, z: 0 }, camera: { x: 0, y: 60, z: 80 } })
+  // secs of following something moving at v units/s along x
+  const run = (s, secs, v = 0, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) { s.at.x += v * dt; followStep(s.st, s.at, s.camera, s.target, dt) } }
+  const gap = ({ at, target }) => Math.hypot(at.x - target.x, at.y - target.y, at.z - target.z)
+  test('something fast ends up in the middle of the view, not ahead of it', () => {
+    for (const v of [0, 5, 40, 120]) {
+      const s = setup()
+      run(s, 4, v)
+      expect(gap(s)).toBeLessThan(.01)
+    }
+  })
+  test('it glides there without a jerk, and the angle and distance stay', () => {
+    const s = setup(), before = gap(s)
+    run(s, 1 / 60)
+    expect(gap(s)).toBeGreaterThan(before * .9)
+    run(s, 3, 30)
+    expect(s.camera.x - s.target.x).toBeCloseTo(0, 6)
+    expect(s.camera.y - s.target.y).toBeCloseTo(60, 6)
+    expect(s.camera.z - s.target.z).toBeCloseTo(80, 6)
+  })
+  test('turning the view round it keeps it in the middle', () => {
+    const s = setup()
+    run(s, 4, 10)
+    Object.assign(s.camera, { x: s.target.x + 80, z: s.target.z })
+    run(s, 2, 10)
+    expect(gap(s)).toBeLessThan(.01)
+    expect(s.camera.x - s.target.x).toBeCloseTo(80, 6)
+    expect(s.camera.z - s.target.z).toBeCloseTo(0, 6)
+  })
+  test('a jump glides there instead of jumping along', () => {
+    const s = setup()
+    run(s, 4)
+    s.at.x += 500
+    run(s, 1 / 60)
+    expect(gap(s)).toBeGreaterThan(400)
+    run(s, 5)
+    expect(gap(s)).toBeLessThan(.01)
+  })
+})
+
+describe('letting go of what is followed by dragging', () => {
+  const down = (o = {}) => ({ x: 100, y: 100, button: 0, mod: false, ...o })
+  const move = (o = {}) => ({ clientX: 140, clientY: 100, buttons: 1, pointerType: 'mouse', ...o })
+  test('a drag with the left button lets go', () => {
+    expect(dragLetsGo(down(), move())).toBe(true)
+  })
+  test('the right button turns the view instead', () => {
+    expect(dragLetsGo(down({ button: 2 }), move({ buttons: 2 }))).toBe(false)
+  })
+  test('a finger turns the view instead', () => {
+    expect(dragLetsGo(down(), move({ pointerType: 'touch' }))).toBe(false)
+  })
+  test('so does the left button with a modifier held', () => {
+    expect(dragLetsGo(down({ mod: true }), move())).toBe(false)
+  })
+  test('a click that slips a little does not let go, nor the mouse moving with no button down', () => {
+    expect(dragLetsGo(down(), move({ clientX: 100 + CLICK_SLIP }))).toBe(false)
+    expect(dragLetsGo(down(), move({ buttons: 0 }))).toBe(false)
+    expect(dragLetsGo(null, move())).toBe(false)
   })
 })
 

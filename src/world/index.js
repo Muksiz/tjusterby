@@ -71,7 +71,7 @@ import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
 import { buildSky } from './sky.js'
-import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
+import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
@@ -558,20 +558,18 @@ export async function createWorld(container, hooks, opts = {}) {
     while (dTheta < -Math.PI) dTheta += Math.PI * 2
     fly = { t: 0, dur, from: { target: controls.target.clone(), dist: sph.radius, phi: sph.phi, theta: sph.theta }, to: { target: new THREE.Vector3(...v.target), dist: v.dist, phi: v.phi, theta: sph.theta + dTheta } }
   }
-  // grabbing the map stops a flight; a followed vehicle stays followed, and a drag turns the view round it instead
-  // A followed vehicle stays followed whatever the camera does: the camera first glides onto it, then moves with it
-  // rigidly (folCam), so a drag still pans, turns or zooms the view and the offset the player chose is kept as the
-  // vehicle drives on
+  // Grabbing the map stops a flight; one on its way to a vehicle to follow goes on as following it.
+  // The camera is locked onto what is followed (camera.js followStep): the right button or a finger turns the view round
+  // it and the wheel or a pinch zooms straight at it, while a drag with the left button lets go of it (dragLetsGo, below)
   const folCam = { o: null, last: null }
   controls.addEventListener('start', () => {
-    if (fly?.follow && !follow) hooks.onFollow?.(null); fly = null
-    // (grabbing the map mid-glide: the view stays where the player took it)
-    if (follow && folCam.o === follow && !folCam.last) folCam.last = follow.getWorldPosition(new THREE.Vector3())
+    if (fly?.follow) startFollow(fly.follow)
+    fly = null
   })
-  const PAN = { left: controls.mouseButtons.LEFT, one: controls.touches.ONE }
-  function orbitFollow(on) {
-    controls.mouseButtons.LEFT = on ? THREE.MOUSE.ROTATE : PAN.left
-    controls.touches.ONE = on ? THREE.TOUCH.ROTATE : PAN.one
+  const PAN_ONE = controls.touches.ONE
+  function lockControls(on) {
+    controls.touches.ONE = on ? THREE.TOUCH.ROTATE : PAN_ONE
+    controls.zoomToCursor = !on
   }
   // ---------- following ----------
   // what can be followed: the player's vehicles (world/vehicles.js all, each an Object3D with userData.kind); the follow
@@ -580,7 +578,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (in Lovisa its own: its vehicles and the freight train)
   const followNow = () => where === 'lovisa' ? lv.followable() : followable
   let autoFollow = opts.autoFollow !== false
-  function startFollow(o) { follow = o; fly = null; hooks.onFollow?.(o.userData.kind, o) }
+  // (afresh each time: where it was when last followed would jerk the view)
+  function startFollow(o) { follow = o; fly = null; folCam.last = null; hooks.onFollow?.(o.userData.kind, o) }
   const _fp = new THREE.Vector3()
   function followTo(o, dist = 80) {
     if (!o?.parent || cine) return
@@ -812,13 +811,14 @@ export async function createWorld(container, hooks, opts = {}) {
   let spaceAt = null, spaceHeld = false
   const mods = e => e.ctrlKey || e.metaKey || e.altKey
   const following = () => follow ?? fly?.follow ?? null
+  const letGo = () => { fly = null; follow = null; hooks.onFollow?.(null) }
   const candidates = () => {
     const out = followNow().filter(o => o.visible !== false && o.parent).map(o => { o.getWorldPosition(_fp); return { x: _fp.x, z: _fp.z, o, go: () => startFollow(o) } })
     for (const c of dm.cars()) out.push({ x: c.x, z: c.z, car: c, go: () => dm.followCar(c) })
     return out
   }
   function spaceTap() {
-    if (following()) { fly = null; follow = null; hooks.onFollow?.(null); return }
+    if (following()) { letGo(); return }
     const list = candidates(), i = nearestIndex(list, controls.target.x, controls.target.z)
     if (i >= 0) list[i].go()
   }
@@ -849,12 +849,15 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('pointercancel', () => { rightDrag = false })
   addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
   addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
-  el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now() } })
-  el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
+  el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, mod: e.ctrlKey || e.metaKey || e.shiftKey } })
+  el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY)
+    // (not while the road tools drag something, with the controls off)
+    if (controls.enabled && following() && dragLetsGo(down, e)) letGo()
+  })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
     if (roadEd) return // (the road tools have the clicks)
-    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLIP || performance.now() - down.t > 600 || e.button !== 0) return
     let h = pick(e.clientX, e.clientY)
     // (debug mode: a junction's K label, a background car, or near a junction, unless one of the player's vehicles was hit)
     if (!e.shiftKey && !(h && followNow().includes(h.obj)) && dm.click(e.clientX, e.clientY, !!h)) return
@@ -947,7 +950,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (seasonMode === 'cycle') yearT += dt
     { const w = winterAt(seasonMode, yearT); if (w !== winter.on) { winter.set(w); lv?.winter.set(w) } }
     // a scripted camera (cinematic) overrides flights and following
-    orbitFollow(!!(follow || fly?.follow))
+    lockControls(!!(follow || fly?.follow))
     if (cine) { fly = follow = null; setView(cine(dt)) }
     if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
@@ -962,16 +965,7 @@ export async function createWorld(container, hooks, opts = {}) {
       else {
         follow.getWorldPosition(_fp)
         if (folCam.o !== follow) { folCam.o = follow; folCam.last = null }
-        // (gliding on until the view is on the vehicle; then the vehicle's own motion, so the player's pan stays; a jump
-        // (a train re-entering, say) glides again)
-        const moved = folCam.last && _fp.clone().sub(folCam.last)
-        if (moved && moved.lengthSq() > 25 * 25) folCam.last = null
-        if (folCam.last) { controls.target.add(moved); camera.position.add(moved); folCam.last.copy(_fp) }
-        else {
-          const d = _fp.clone().sub(controls.target).multiplyScalar(Math.min(1, dt * 4))
-          controls.target.add(d); camera.position.add(d)
-          if (_fp.distanceToSquared(controls.target) < 1) folCam.last = _fp.clone()
-        }
+        followStep(folCam, _fp, camera.position, controls.target, dt)
       }
     }
     spaceHold(performance.now())

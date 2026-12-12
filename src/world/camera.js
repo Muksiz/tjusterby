@@ -95,6 +95,29 @@ export function followNext(list, kind, dir) {
   return list.filter(v => v.kind === k).sort((a, b) => a.d - b.d)[0].o
 }
 
+// The camera following something at `at`, one frame: it moves as the followed thing does, and what is left between the
+// thing and the middle of the view (`target`) glides to nothing at FOLLOW_GLIDE (1/s). So a fast one is centred as soon
+// as a slow one, with no lag, and the view turns and zooms round it. st.last: where it was last frame (null: just
+// begun). After a jump further than FOLLOW_JUMP (a train re-entering, say) the camera glides there instead of jumping
+// along. `camera` and `target` ({ x, y, z }) are moved alike, in place.
+export const FOLLOW_GLIDE = 4, FOLLOW_JUMP = 25
+export function followStep(st, at, camera, target, dt) {
+  const { last } = st
+  const move = (x, y, z) => { for (const p of [camera, target]) { p.x += x; p.y += y; p.z += z } }
+  if (last && Math.hypot(at.x - last.x, at.y - last.y, at.z - last.z) <= FOLLOW_JUMP) move(at.x - last.x, at.y - last.y, at.z - last.z)
+  st.last = { x: at.x, y: at.y, z: at.z }
+  const k = 1 - Math.exp(-FOLLOW_GLIDE * dt)
+  move((at.x - target.x) * k, (at.y - target.y) * k, (at.z - target.z) * k)
+}
+
+// Whether a pointer pressed at `down` and now at `e` (a pointermove event) lets go of what is followed: a drag with the
+// left mouse button (or a pen), which pans the map. Not a click that slips a little (CLICK_SLIP px), the right button or
+// a finger, which turn the view, nor a left drag begun with Ctrl, Cmd or Shift, which MapControls turns the view with.
+export const CLICK_SLIP = 6
+export function dragLetsGo(down, e) {
+  return !!down && down.button === 0 && !down.mod && e.pointerType !== 'touch' && (e.buttons & 1) === 1 && Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLIP
+}
+
 // The kinds of vehicle the camera follows by itself when one is bought
 export const FOLLOW_KINDS = ['lastbil', 'dumper', 'buss', 'tag', 'traktor', 'flyg', 'gods', 'bonde', 'lovisaGods', 'cruise', 'ville']
 
