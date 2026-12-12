@@ -3,8 +3,9 @@
 // whole-map LOD 2 super-chunks so the entire map is forested with zero pan stalls; houses all at once.
 import * as THREE from 'three/webgpu'
 import { chunkTreeMat } from '../assets/nature/tree.js'
-import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat } from '../assets/buildings/house.js'
+import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat, porchGeo, gableTrimGeo } from '../assets/buildings/house.js'
 import { instanced } from './kit.js'
+import { standardMat } from './material.js'
 import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
 import { CHUNK, SUPER, SUPER_CELLS, LOD_THRESH, superRange, treeChunkLod, packTreeChunk, prepareTreeInput, treeGeoFromBuffers } from './treechunks.js'
 
@@ -545,12 +546,12 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
 // The houses ([{ kind, x, z, w, d, h, a, wall, roof, rh }], the import's houses.json): bodies by kind of wall, gable
 // roofs on those with a roof colour, a chimney on some. Flat-roofed blocks have none.
 export function buildHouses(scene, houses, yAt) {
-  const { walls, flatRoof } = houseMats(), unit = bodyGeo(), g = new THREE.Group()
+  const { walls, flatRoof } = houseMats(), unit = bodyGeo(), home = bodyGeo(true), g = new THREE.Group()
   g.name = 'houses'
   for (const h of houses) h.y = yAt(h.x, h.z)
   for (const [k, mat] of Object.entries(walls)) {
     const items = houses.filter(h => h.kind === k)
-    if (items.length) g.add(instanced(unit, bodyMats(mat, flatRoof), items.map(h => ({ x: h.x, y: h.y - 1.4, z: h.z, ry: h.a, sx: h.w, sy: h.h + 1.4, sz: h.d, color: h.wall }))))
+    if (items.length) g.add(instanced(k === 'house' || k === 'red' ? home : unit, bodyMats(mat, flatRoof), items.map(h => ({ x: h.x, y: h.y - 1.4, z: h.z, ry: h.a, sx: h.w, sy: h.h + 1.4, sz: h.d, color: h.wall }))))
   }
   const roofed = houses.filter(h => h.roof >= 0)
   g.add(instanced(roofGeo(), roofMat(), roofed.map(h => ({ x: h.x, y: h.y + h.h, z: h.z, ry: h.a, sx: h.w, sy: h.rh > 0 ? h.rh : h.d * .55, sz: h.d, color: h.roof }))))
@@ -559,8 +560,54 @@ export function buildHouses(scene, houses, yAt) {
     const c = Math.cos(h.a), s = Math.sin(h.a), u = h.w * .25, v = h.d * .18
     return { x: h.x + u * c + v * s, y: h.y + h.h + .14, z: h.z - u * s + v * c, ry: h.a, sx: .63, sy: (h.rh > 0 ? h.rh : h.d * .55) * .9 + .42, sz: .63 }
   })))
+  // The riverfront stores also use red siding but have a custom roof height and no residential porch.
+  const homes = roofed.filter(h => (h.kind === 'house' || h.kind === 'red') && !(h.rh > 0))
+  g.updateDetails = houseDetails(g, homes)
   scene.add(g)
   return g
+}
+
+// Skip the close-up trim at map scale. Two nearby instance lists share
+// one material and refresh only after the camera has moved a few house lengths.
+function houseDetails(group, homes) {
+  const mat = standardMat({ vertexColors: true, roughness: .85 })
+  function batch(geo) {
+    const mesh = new THREE.InstancedMesh(geo, mat, homes.length)
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    mesh.count = 0
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.frustumCulled = false
+    group.add(mesh)
+    return mesh
+  }
+  const walls = batch(porchGeo()), roofs = batch(gableTrimGeo())
+  const last = new THREE.Vector3(Infinity, Infinity, Infinity), o = new THREE.Object3D()
+  return eye => {
+    if (eye.distanceToSquared(last) < 12 ** 2) return
+    last.copy(eye)
+    let n = 0
+    for (const h of homes) {
+      o.position.set(h.x, h.y + h.h, h.z)
+      if (eye.distanceToSquared(o.position) > 240 ** 2) continue
+      o.rotation.y = h.a
+      o.scale.set(h.w, h.h + 1.4, h.d)
+      o.updateMatrix()
+      walls.setMatrixAt(n, o.matrix)
+      o.scale.y = h.d * .55
+      o.updateMatrix()
+      roofs.setMatrixAt(n, o.matrix)
+      n++
+    }
+    for (const mesh of [walls, roofs]) {
+      mesh.count = n
+      mesh.visible = n > 0
+      if (n) {
+        mesh.instanceMatrix.clearUpdateRanges()
+        mesh.instanceMatrix.addUpdateRange(0, n * 16)
+        mesh.instanceMatrix.needsUpdate = true
+      }
+    }
+  }
 }
 
 // The boulders (props.js planRocks: [{ x, z, s, a, sq, c }]) as the board draws them (world/nature.js): one instanced

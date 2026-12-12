@@ -6,6 +6,7 @@ An overview of how Tjusterby Tycoon currently plays. The game is in active devel
 
 - **Swedish local parody.** Everything the player sees is in Swedish. Places are real (Borgå, Tjusterby, Sköldvik, Lovisa); people and companies are a mix of real (the tanker Eagle S at Sköldvik) and invented, and everything printed in Borgåbladet is invented. Hockey stickers are drawn badges, not real club logos.
 - **Visual feedback on the map.** Purchases and events show up on the 3D map — fleets on the roads, construction sites, track, data centres, floods and festivals.
+- **Automatic daylight.** Each cycle lasts ten minutes. Summer has six minutes of day and four of night. Winter has five minutes each. Automatic seasons switch every two cycles (20 minutes), even when the player holds the sky at day or night.
 - **Short playthroughs.** Target length is undecided; `bun run sim 4 ostbanan` and `bun run sim 4 googol` measure how long each route takes at 4 clicks/s.
 - **Trade-offs and low-nag UI.** Growth tends to create friction elsewhere (anger, council mood, suspicion), and Borgåbladet waits on its button rather than popping up over the map.
 

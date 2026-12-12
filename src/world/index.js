@@ -861,7 +861,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (api.paused) return
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
-    const nextTime = stepTod(tod, timeMode, dt, { cruise: !!cruiseNight, reduce, manual: manualStart != null })
+    const nextTime = stepTod(tod, timeMode, dt, { winter: winter.on, cruise: !!cruiseNight, reduce, manual: manualStart != null })
     tod = nextTime.tod
     if (cruiseNight || reduce || tod === nextTime.to) manualStart = null
     { const to = cruiseNight ? 1 : 0; if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1) }
@@ -983,6 +983,7 @@ export async function createWorld(container, hooks, opts = {}) {
     dm.update(clock, dt, frozen)
     bales.update(dt)
     hindharMan.update(clock, night, reduce)
+    houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist, camera)
     overlay.update(camera, container.clientWidth, container.clientHeight, dt)
