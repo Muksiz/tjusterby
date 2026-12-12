@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { lerp } from '../../world/geo.js'
 import { MAT, part, merge, box } from '../../world/kit.js'
-import { beamAlpha, BEAM_W, TONE, PARK } from '../../world/beam.js'
+import { beamAlpha, BEAM_W, TONE, PARK, BEAM_ROWS, beamGround } from '../../world/beam.js'
 
 // amber glow (additive sprites) for the indicators and the cruise's flashers, so they read from far off
 let _glow = null
@@ -28,7 +28,9 @@ function redGlow() {
 // vehicles light warm yellow, modern ones white (TONE, lampTone). The instanced cars (the background traffic, the
 // cruise) have the quad in one geometry (beamPair), tinted per car, whose opacity follows the night (beamNight)
 let _beamTex = null, _flareTex = null
-const BEAM_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(.5, 0, 0)
+// (in BEAM_ROWS rows along it, eight: two vec4s in the shader, each laid on the road where it lies: beamGround in
+// beam.js, onRoad below)
+const BEAM_GEO = new THREE.PlaneGeometry(1, 1, BEAM_ROWS - 1, 1).rotateX(-Math.PI / 2).translate(.5, 0, 0)
 function beamTex() {
   if (_beamTex) return _beamTex
   // along x from the lamps (left) to the far end; the canvas's rows run from the model's -z (top) to +z (its right)
@@ -54,7 +56,52 @@ const noPick = () => {}
 const BEAM_L = 14
 // the quad's opacity at full night, and the most a flash of the high beams adds (additive on snow: kept well below 1)
 const BEAM_NIGHT = .55, BEAM_HIGH = .2
-const beamMat = (color = 0xffffff) => new THREE.MeshBasicMaterial({ map: beamTex(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
+// Each row's height off the quad and how dark it is (beamGround's outH, outD), four rows to a vec4: per instance for
+// the instanced cars (attributes, beamRows), per material for the rest (uniforms, userData.rows). All 0: the flat quad
+const ROWS_VS = `
+#ifdef USE_INSTANCING
+attribute vec4 bH0; attribute vec4 bH1; attribute vec4 bD0; attribute vec4 bD1;
+#else
+uniform vec4 bH0; uniform vec4 bH1; uniform vec4 bD0; uniform vec4 bD1;
+#endif
+varying float vBeamLit;
+`
+const ROWS_AT = `#include <begin_vertex>
+{
+  int k = int(uv.x * ${(BEAM_ROWS - 1).toFixed(1)} + .5), i = k < 4 ? k : k - 4;
+  vec4 h = k < 4 ? bH0 : bH1, d = k < 4 ? bD0 : bD1;
+  transformed.y += h[i]; vBeamLit = 1.0 - d[i];
+}`
+function onRoad(shader, mat) {
+  if (!mat.isInstanced) for (const n of ['bH0', 'bH1', 'bD0', 'bD1']) shader.uniforms[n] = { value: mat.userData.rows[n] }
+  shader.vertexShader = ROWS_VS + shader.vertexShader.replace('#include <begin_vertex>', ROWS_AT)
+  shader.fragmentShader = 'varying float vBeamLit;\n' + shader.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n\tdiffuseColor.a *= vBeamLit;')
+}
+const beamMat = (color = 0xffffff) => {
+  const m = new THREE.MeshBasicMaterial({ map: beamTex(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
+  m.userData.rows = { bH0: new THREE.Vector4(), bH1: new THREE.Vector4(), bD0: new THREE.Vector4(), bD1: new THREE.Vector4() }
+  m.onBeforeCompile = sh => onRoad(sh, m)
+  return m
+}
+// beam pairs for an InstancedMesh of n (geo: beamPair's, mat: beamMat's), with their rows (one vec4 per four rows per
+// instance: all 0, flat): returns geo
+function beamInstanced(geo, mat, n) {
+  for (const a of ['bH0', 'bH1', 'bD0', 'bD1']) geo.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4))
+  mat.isInstanced = true
+  return geo
+}
+// lay instance i's beam (or a model's, mesh: its userData.beam, no i) on the road: e its (the model's) matrix, x0 and
+// len where the quad starts and how long it is, lift how high, lamp [x, y], ground(d) the road's height d ahead (beam.js
+// beamGround). flat: back to the flat quad
+const _H = new Float32Array(BEAM_ROWS), _D = new Float32Array(BEAM_ROWS)
+function rowsOn(e, x0, len, lift, lamp, ground) { beamGround(e, x0, len, lift, lamp, ground, _H, _D) }
+function beamRows(m, i, e, x0, len, lift, lamp, ground) {
+  const g = m.geometry
+  if (ground) rowsOn(e, x0, len, lift, lamp, ground); else { _H.fill(0); _D.fill(0) }
+  g.attributes.bH0.setXYZW(i, _H[0], _H[1], _H[2], _H[3]); g.attributes.bH1.setXYZW(i, _H[4], _H[5], _H[6], _H[7])
+  g.attributes.bD0.setXYZW(i, _D[0], _D[1], _D[2], _D[3]); g.attributes.bD1.setXYZW(i, _D[4], _D[5], _D[6], _D[7])
+}
+function beamRowsDone(m) { for (const a of ['bH0', 'bH1', 'bD0', 'bD1']) m.geometry.attributes[a].needsUpdate = true }
 function addBeams(g, front, z, y, old = false) {
   const beam = new THREE.Mesh(BEAM_GEO, beamMat()); beam.position.set(front + .2, .15, 0); beam.visible = false; beam.raycast = noPick
   const fm = new THREE.SpriteMaterial({ map: flareTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
@@ -75,24 +122,36 @@ function lampTone(g, old) {
 }
 // move a model's lamps' strips and glare to a front at x (a train swapped to freight: the diesel's front is further back)
 function beamsAt(o, front) { for (const q of [...o.userData.beam, ...o.userData.flare]) q.position.x = front + .2 }
-// park: 0..1, how far it has dimmed to its parking lights (standing in a bay: see beam.js PARK)
-export function headlights(o, night, high = 0, park = 0) {
+// park: 0..1, how far it has dimmed to its parking lights (standing in a bay: see beam.js PARK). ground(d): the road's
+// height d ahead of o (in the world), to lay the beam on (beamGround); without it, or with the beam not o's own child,
+// the flat quad
+export function headlights(o, night, high = 0, park = 0, ground = null) {
   const ud = o.userData
   if (!ud.beam) return
   const on = (night > .05 && park < 1) || high > 0
   if (on) ud.beam[0].material.opacity = night * BEAM_NIGHT * (1 - park) + high * BEAM_HIGH
   if (ud.lamps) for (const l of ud.lamps) l.material = lampMat(ud.old, park > .5)
   for (const b of ud.beam) { b.visible = on; if (on) b.scale.set(lerp(BEAM_L, 24, high), 1, ud.beamW * lerp(1, 1.25, high)) }
+  if (on) {
+    const b = ud.beam[0], R = b.material.userData.rows
+    if (ground && b.parent === o) {
+      o.updateMatrix()
+      rowsOn(o.matrix.elements, b.position.x, b.scale.x, b.position.y, [b.position.x - .2, ud.flare[0].position.y], ground)
+      R.bH0.set(_H[0], _H[1], _H[2], _H[3]); R.bH1.set(_H[4], _H[5], _H[6], _H[7]); R.bD0.set(_D[0], _D[1], _D[2], _D[3]); R.bD1.set(_D[4], _D[5], _D[6], _D[7])
+      R.laid = true
+    } else if (R.laid) { R.bH0.set(0, 0, 0, 0); R.bH1.set(0, 0, 0, 0); R.bD0.set(0, 0, 0, 0); R.bD1.set(0, 0, 0, 0); R.laid = false }
+  }
   const fl = high > 0 || night > .3
   for (const q of ud.flare) { q.visible = fl; q.scale.setScalar(high > 0 ? 3.4 : 1.5) }
   ud.flare[0].material.opacity = high > 0 ? high : night * .4 * lerp(1, PARK.glare, park)
 }
 // the quad of a model with lamps at (front, ±z), in the model's frame, for an InstancedMesh
-const beamPair = (front, z) => BEAM_GEO.clone().scale(BEAM_L, 1, z * BEAM_W).translate(front + .2, .15, 0)
+const BEAM_LIFT = .15
+const beamPair = (front, z) => BEAM_GEO.clone().scale(BEAM_L, 1, z * BEAM_W).translate(front + .2, BEAM_LIFT, 0)
 // an instanced pair's mesh lit for the night (off by day, as headlights does)
 function beamNight(m, night) { m.visible = night > .05; m.material.opacity = night * BEAM_NIGHT }
 
-export { amberGlow, redGlow, noPick, beamMat, addBeams, beamsAt, lampMat, lampTone, beamPair, beamNight }
+export { amberGlow, redGlow, noPick, beamMat, addBeams, beamsAt, lampMat, lampTone, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT }
 
 // the indicators' and hazard lights' materials, off and on, and the glow round them when lit (the bus, the dump truck)
 const BLINK_OFF = new THREE.MeshStandardMaterial({ color: 0xa8701c, roughness: .4 }), BLINK_ON = new THREE.MeshStandardMaterial({ color: 0xffb030, emissive: 0xff9a10, emissiveIntensity: 3, roughness: .4 })

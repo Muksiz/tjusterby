@@ -14,7 +14,7 @@ import { vehicle } from '../assets/vehicles/parts.js'
 import { KINGPIN, TRAILER_AXLE, CAB_AXLES } from '../assets/vehicles/tanker.js'
 import { LOWBOY_DECK, LOWBOY_NOSE } from '../assets/vehicles/lowboy.js'
 import { turnsCached, blinkSide } from './blinker.js'
-import { amberGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight } from '../assets/vehicles/lights.js'
+import { amberGlow, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
 import { locoGeo, midGeo } from '../assets/vehicles/train.js'
 import { freightLocoGeo, tankGeo } from '../assets/vehicles/freight.js'
 import { carGeo, carLamps } from '../assets/vehicles/car.js'
@@ -431,6 +431,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // stop for one out in their lane (the movers in updateCars). Ville (reckless) goes at once, round bends, and looks less far.
   const LATE = 3, PASS_LOOK = 130, _pd0 = [0, 0], _pd1 = [0, 0], _pc = [0, 0, 0]
   let nightK = 0
+  // the road's height d ahead of a vehicle at s along P going dir, for its beam (headlights: laid on the road), at night
+  const _gf = [0, 0, 0]
+  const groundOf = (P, s, dir) => nightK > .05 && P ? (d => P.at(s + dir * d, _gf)[1]) : null
   const isCar = b => !!b && b.kind != null && b.vf != null
   // what is coming the other way within reach, in either lane in front of o: [distance, the car or mover's ref]
   function oncoming(o, reach, self) {
@@ -866,7 +869,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           }
           const m = passLane(v, still ? 0 : dt)
           if (st.turn == null || !v.tp) poseOnPath(v.obj, P, s, P.laneAt(s) * dir * m, wb, dir)
-          headlights(v.obj, nightK, flashOf(v))
+          headlights(v.obj, nightK, flashOf(v), 0, st.turn == null ? groundOf(P, s, dir) : null)
           articulate(v.obj, st.turn != null && v.tp ? null : { P, s, dir, m })
           if (v.obj.userData.hose) v.obj.userData.hose.visible = !!st.unload
           if (v.obj.userData.shut) v.obj.userData.shut.visible = !st.unload
@@ -1353,7 +1356,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               o.rotation.set(0, o.rotation.y + wrap(T.rotation.y - o.rotation.y) * k, lerp(o.rotation.z, T.rotation.z, k))
             }
           }
-          headlights(o, nightK, flashOf(v))
+          headlights(o, nightK, flashOf(v), 0, !tn && v.dockStage !== 2 ? groundOf(v.P, v.s, v.dir) : null)
           // (hazards on while it turns round at the tip loaded, and while it tips; its side markers blink with them, else
           // with its indicators coming up to a turn, and are off parked in the yard)
           const haz = !still && !!(v.tip || v.tipQ || (!!v.turn && ud.load.visible && v.s > 0))
@@ -1452,7 +1455,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (stuckAt(v.obj, v)) continue
         const age = t - v.obj.userData.born
         v.obj.scale.setScalar((age < .6 ? smooth(0, .6, age) : 1) * baseOf(v.obj))
-        headlights(v.obj, nightK, 0)
+        headlights(v.obj, nightK, 0, 0, nightK > .05 ? (gd => L.height(x + d[0] * gd, z + d[1] * gd)) : null)
         if (!still && (v.puff -= dt) < 0) {
           v.puff = turbo ? .25 : .9
           emit.puff(x + fx * .8, v.obj.position.y + 4.2, z + fz * .8, { size: turbo ? 2.4 : 1.4, grow: 5, life: 1.6, color: turbo ? 0x555555 : 0x9a9a9a, rise: 3 })
@@ -1524,7 +1527,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const carLampF = { setMatrixAt: (i, m) => { const c = cars[i], at = (c.pk > .5 ? 2 : 0) + (c.old ? 1 : 0); carLampMs.forEach((l, k) => l.setMatrixAt(i, k === at ? m : ZERO)) } }
   for (const l of carLampMs) { l.frustumCulled = false; l.userData.dynamic = true } // (each holds hidden instances at the origin)
   const carLampR = new THREE.InstancedMesh(carLamps.rear, MAT.red, cars.length)
-  const carBeam = new THREE.InstancedMesh(beamPair(2.12, .65), beamMat(), cars.length); carBeam.raycast = noPick; carBeam.visible = false; carBeam.frustumCulled = false
+  // (the cars' front lamps: as car.js lays them out)
+  const CAR_FRONT = 2.12, CAR_LAMP = [CAR_FRONT, .7]
+  const carBeamMat = beamMat(), carBeam = new THREE.InstancedMesh(beamInstanced(beamPair(CAR_FRONT, .65), carBeamMat, cars.length), carBeamMat, cars.length); carBeam.raycast = noPick; carBeam.visible = false; carBeam.frustumCulled = false
   // a car's beam: its tone, put out as it parks (additive: darker is dimmer)
   const _tone = new THREE.Color(), beamTone = c => _tone.set(c.old ? TONE.old.beam : TONE.modern.beam).multiplyScalar(1 - (c.pk || 0))
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
@@ -1724,7 +1729,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     return to - 1.5
   }
   // share: how many of the cars are out (1 by day, fewer at night)
-  const AHEAD = 40, _q = [0, 0, 0] // (further than a car on the motorway needs to stop)
+  const AHEAD = 40, _q = [0, 0, 0], _g = [0, 0, 0] // (further than a car on the motorway needs to stop)
   let clock = 0
   // the cars that could no longer stop short of the junction ahead of them, which they have not claimed: node -> [car, pass]
   const committed = new Map()
@@ -1908,8 +1913,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const pkd = !!P.park && c.parkP !== P && c.s > P.park.s - 1 && c.v < .4, pk0 = c.pk || 0
       c.pk = still ? +pkd : parkFade(pk0, pkd, dt)
       if (c.pk !== pk0) { carBeam.setColorAt(i, beamTone(c)); carBeam.instanceColor.needsUpdate = true }
-      let d
+      let d, laid = true
       if (P.rev && s > P.rev[0] - 3 && s < P.rev[1] + 3) {
+        laid = false
         // in and out of a parking bay: it stops dead at each end of backing out (P.rev), where the way turns back on
         // itself, so its heading comes from its own stretch of the way (and turned round while it backs)
         const [a, b] = P.rev, back = s >= a && s <= b, lo = s < a ? -1e9 : back ? a : b, hi = s < a ? a : back ? b : 1e9
@@ -1929,13 +1935,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (!hx.paved && ri === HAX_ROAD && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
       if (size > 0) stuckAt(dummy, c)
       // (a raggare: its own model where its instance would be)
-      if (c.model) { const m = c.model; m.visible = size > 0; m.position.copy(dummy.position); m.rotation.copy(dummy.rotation); m.scale.copy(dummy.scale); dummy.scale.setScalar(0); headlights(m, nightK, 0, c.pk) }
+      // (its beam laid on the road ahead along its way, at night: beam.js beamGround)
+      const ground = laid && nightK > .05 && size > 0 ? (gd => P.at(s + gd, _g)[1]) : null
+      if (c.model) { const m = c.model; m.visible = size > 0; m.position.copy(dummy.position); m.rotation.copy(dummy.rotation); m.scale.copy(dummy.scale); dummy.scale.setScalar(0); headlights(m, nightK, 0, c.pk, ground) }
       dummy.updateMatrix()
+      if (nightK > .05) beamRows(carBeam, i, dummy.matrix.elements, CAR_FRONT + .2, BEAM_L, BEAM_LIFT, CAR_LAMP, ground)
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); carBeam.setMatrixAt(i, dummy.matrix)
     })
     for (const l of carLampMs) l.instanceMatrix.needsUpdate = true
     carMesh.instanceMatrix.needsUpdate = carLampR.instanceMatrix.needsUpdate = carBeam.instanceMatrix.needsUpdate = true
     beamNight(carBeam, nightK)
+    if (nightK > .05) beamRowsDone(carBeam)
   }
 
   // ----- trains on Östbanan -----
@@ -2021,7 +2031,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const sc = st.s - dir * (k + .5) * CAR
           o.visible = sc > ps - HID && sc < Lr - ps + HID
           if (o.visible) poseOnPath(o, P, sc, off, CAR * .68, dir)
-          if (k === 0) headlights(o, nightK, 0)
+          if (k === 0) headlights(o, nightK, 0, 0, o.visible ? groundOf(P, sc, dir) : null)
         })
         // a train that runs into the paperclips derails: every car stays where it is, askew
         if (tr.cars.some(o => o.visible && blocked?.(o.position.x, o.position.z))) { tr.stuck = true; tr.cars.forEach(o => { if (o.visible && !stuckAt(o, { stuck: false })) o.rotation.y += (Math.random() - .5) * .6 }); continue }
@@ -2142,7 +2152,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const half = hx.dur / 2, out = tt < half, u = out ? tt / half : (tt - half) / half
       const s = hx.P.len * (out ? smooth(0, 1, u) : 1 - smooth(0, 1, u)), dir = out ? 1 : -1
       poseOnPath(o, hx.P, s, hx.P.laneAt(s) * dir, 6, dir)
-      headlights(o, nightK, 0)
+      headlights(o, nightK, 0, 0, groundOf(hx.P, s, dir))
       // the potholes
       if (!hx.paved && hx.P.ids[hx.P.index(s)] === HAX_ROAD) {
         o.position.y += Math.abs(Math.sin(t * 14)) * .4
@@ -2194,7 +2204,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       vl.s = Math.min(sT, vl.s + VILLE_CATCH * P.len / (VILLE_OUT * vl.total) * dt * follow)
       poseOnPath(o, P, vl.s, P.laneAt(vl.s) * passLane(vl, dt), 3, 1)
       o.scale.setScalar(clamp((out ? P.len - vl.s : vl.s) / 8, 0, 1) * baseOf(o))
-      headlights(o, nightK, flashOf(vl))
+      headlights(o, nightK, flashOf(vl), 0, groundOf(P, vl.s, 1))
     },
   }
   // something coming close at Ville while he is out passing: now and then (VILLE_CRASH, once a leg at most) it is a car,
@@ -2243,7 +2253,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     cr.parts = [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserLamps.front, MAT.lamp, N), inst(cruiserTail.steady, MAT.red, N),
       inst(cruiserAmber, cr.amber[0], half(0)), inst(cruiserAmber, cr.amber[1], half(1)),
       inst(cruiserTail.flash, MAT.red, N)]
-    cr.beam = inst(beamPair(CRUISER_BEAM.front, CRUISER_BEAM.z), beamMat(TONE.old.beam), N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
+    const crBeamMat = beamMat(TONE.old.beam); cr.beam = inst(beamInstanced(beamPair(CRUISER_BEAM.front, CRUISER_BEAM.z), crBeamMat, N), crBeamMat, N); cr.beam.raycast = noPick; cr.parts.push(cr.beam)
     // the glow: a sprite at each side's amber flashers (AMBER_AT), additive, in two sets that blink in turn
     cr.glow = [[AMBER_AT, amberGlow()]].flatMap(([at, tex]) => [0, 1].map(k => {
       const n = half(k) * at.length

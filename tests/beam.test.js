@@ -1,6 +1,6 @@
 // Headless tests for the headlights' pattern and tones in src/world/beam.js: run with `bun test`.
 import { describe, expect, test } from 'bun:test'
-import { beamAlpha, LAMP_V, BEAM_W, TONE, PARK, parkFade } from '../src/world/beam.js'
+import { beamAlpha, LAMP_V, BEAM_W, TONE, PARK, parkFade, beamGround, BEAM_ROWS } from '../src/world/beam.js'
 
 const rgb = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255]
 
@@ -93,5 +93,46 @@ describe('parking lights', () => {
 
   test('parking lights are dimmer than the lamps, but still lit', () => {
     for (const k of ['glass', 'glare']) { expect(PARK[k]).toBeGreaterThan(0); expect(PARK[k]).toBeLessThan(.5) }
+  })
+})
+
+describe('the beam on the road ahead (beamGround)', () => {
+  // a vehicle's matrix (three's Matrix4.elements): at height y0, heading along +x, pitched up by th, scaled by k
+  const pose = (y0 = 0, th = 0, k = 1) => { const c = Math.cos(th) * k, sn = Math.sin(th) * k; return [c, sn, 0, 0, -sn, c, 0, 0, 0, 0, k, 0, 0, y0, 0, 1] }
+  const run = (e, ground, x0 = 2.3, len = 14) => { const H = new Float64Array(BEAM_ROWS), D = new Float64Array(BEAM_ROWS); beamGround(e, x0, len, .15, [2.1, .6], ground, H, D); return { H, D } }
+  const rows = (x0 = 2.3, len = 14) => Array.from({ length: BEAM_ROWS }, (_, k) => x0 + len * k / (BEAM_ROWS - 1))
+
+  test('on a flat road: the flat quad, all of it lit', () => {
+    const { H, D } = run(pose(3), () => 3)
+    for (const h of H) expect(h).toBeCloseTo(0, 6)
+    for (const d of D) expect(d).toBe(0)
+  })
+  test('up a steady climb, the vehicle tilted with it: still flat to it, and lit', () => {
+    const g = .08, th = Math.atan(g)
+    const { H, D } = run(pose(1, th), d => 1 + g * d)
+    // (the road under a row as far along the vehicle's tilted x: within a little of the quad, which lies along it)
+    for (const h of H) expect(Math.abs(h)).toBeLessThan(.01)
+    for (const d of D) expect(d).toBe(0)
+  })
+  test('over a crest: the rows follow the road down, and those past it are out of the lamps\' sight', () => {
+    const top = 6, ground = d => d < top ? 0 : -.3 * (d - top)
+    const { H, D } = run(pose(0), ground), X = rows()
+    X.forEach((x, k) => expect(H[k]).toBeCloseTo(ground(x), 6))
+    // (short of the crest lit; well past it dark)
+    X.forEach((x, k) => { if (x < top) expect(D[k]).toBe(0) })
+    expect(D.at(-1)).toBe(1)
+    // (and darker on the further down)
+    for (let k = 1; k < BEAM_ROWS; k++) if (X[k] > top) expect(D[k]).toBeGreaterThanOrEqual(D[k - 1])
+  })
+  test('into a dip and up the far side: the rows go down into it and up, the far side lit', () => {
+    const ground = d => -Math.max(0, .8 - ((d - 9) / 4) ** 2) // (a dip .8 deep at 9 ahead)
+    const { H, D } = run(pose(0), ground)
+    rows().forEach((x, k) => expect(H[k]).toBeCloseTo(ground(x), 6))
+    expect(D.at(-1)).toBe(0)
+  })
+  test('a vehicle drawn at a scale: the rows as far ahead as the scaled quad reaches, in its own units', () => {
+    const k = 1.4, ground = d => .05 * d * d / 10
+    const { H } = run(pose(0, 0, k), ground)
+    rows().forEach((x, i) => expect(H[i] * k).toBeCloseTo(ground(x * k), 6))
   })
 })
