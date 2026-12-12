@@ -69,12 +69,17 @@ Each film supplies `film.js` for timing and subjects and `main.js` for its Three
 and ffmpeg. In the browser, `capture.js` loads only the selected scene, then streams video frames or uses
 `sheets.js` to compose review sheets and a JSON report. Outputs stay in each film's `out/`.
 The standalone intro also has a live player, its own assets and arm diagnostics. It remains separate from the game.
-The summer trailer shares the intro’s sky, spruce geometry, post-processing and WAV encoder.
-`trailer/film.js` defines the edit, card text and beat interval. `trailer/main.js` draws the two opening
-cards separately, updates sky reflections per set and adds depth of field for close shots.
-`trailer/stage.js` builds lighting, terrain and water, then selects the shot and its camera from
-`landscape.js`, `summer.js` or `interior.js`. Props and the articulated cast live in `props.js` and
-`cast.js`. All poses use absolute time so inspection can seek directly to a reaction.
+
+The [summer trailer](../cinematics/trailer/README.md) shares the intro's sky, trees, post-processing,
+seeded noise and WAV encoder. `trailer/film.js` defines the edit, card text, beat interval and review
+samples. `trailer/main.js` draws both cards separately, builds a sky reflection per set and applies
+depth of field, grading and the tape effect. `trailer/reels/index.js` dispatches each cut by name
+to a scene builder, and `surprises.js` adds background objects. The builder constructs its set once and poses it from absolute time, so the review
+tools can seek directly to a pose. The film's own meshes, procedural surfaces, camera moves
+and weather live in `trailer/art/`. `art/players.js` poses the few characters and
+`art/ocean.js` holds the underwater shaders and animals. `trailer/sound.js` decodes the external song at 48 kHz and
+`trailer/foley.js` generates effects against the same edit, following the recording's level.
+
 The two-file `example/` film demonstrates the shared interface.
 
 ## Testing
