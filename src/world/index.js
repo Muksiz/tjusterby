@@ -67,7 +67,7 @@ import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
 import { buildSky } from './sky.js'
-import { homeView, followNext, boughtToFollow, groundCamera, CAM_CLEARANCE } from './camera.js'
+import { homeView, followNext, boughtToFollow, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
@@ -128,7 +128,7 @@ export async function createWorld(container, hooks, opts = {}) {
   scene.environmentIntensity = curQuality === 'high' ? .5 : 0
 
   const camera = new THREE.PerspectiveCamera(36, 1, .5, 20000)
-  const controls = new MapControls(camera, el)
+  const controls = steadyZoom(new MapControls(camera, el))
   controls.enableDamping = true
   controls.dampingFactor = .09
   controls.minDistance = 8
