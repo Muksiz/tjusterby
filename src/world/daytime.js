@@ -11,12 +11,30 @@ export const nextMode = mode => TIME_MODES[(TIME_MODES.indexOf(mode) + 1) % TIME
 // where the clock is headed in mode (null: on round, the cycle)
 export const targetOf = (mode, cruise = false) => cruise || mode === 'night' ? NIGHT_T : mode === 'day' ? DAY_T : null
 // one step of the clock: { tod, to } (to: where it is easing to, or null while it runs round)
-export function stepTod(tod, mode, dt, { cruise = false, reduce = false } = {}) {
+export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual = false } = {}) {
   const to = targetOf(mode, cruise)
   if (to == null) return { tod: (tod + dt / CYCLE) % 1, to }
   if (tod === to) return { tod, to }
-  const left = (to - tod + 1) % 1, step = reduce ? 1 : dt * EASE
+  // Give the trails about 1.5 seconds on the dark half of each manual switch.
+  const rate = manual && !cruise && tod >= .7 ? .1 : EASE
+  const left = (to - tod + 1) % 1, step = reduce ? 1 : dt * rate
   return { tod: step >= left ? to : (tod + step) % 1, to }
+}
+
+// Only a manual choice starts an exposure. The visible part of the clock runs from dusk through midnight
+// to dawn. Stop the rotation at the normal star positions at midnight, and start there again for dawn.
+export function starLapse(start, tod, mode) {
+  if (start == null || mode === 'cycle' || tod === targetOf(mode) || tod <= .7) return null
+  const dusk = mode === 'night' && tod < NIGHT_T
+  const end = dusk ? NIGHT_T : 1
+  const from = start > tod ? .7 : Math.max(.7, start)
+  if (tod <= from || tod >= end) return null
+  const span = end - from, t = (tod - from) / span
+  // A full night sweeps nine hours of sky, as in the intro. Grow the exposure behind each star,
+  // then let the tail catch up as the motion eases to a stop.
+  const sweep = span / .3 * 9 * Math.PI / 12
+  const progress = t * t * (3 - 2 * t)
+  return { angle: sweep * (progress - (dusk ? 1 : 0)), trail: sweep * Math.min(progress, 2 * (1 - progress), .5) }
 }
 
 // The season, likewise: the leaf/snowflake button goes summer, winter, or the cycle (the default), where summer and winter

@@ -59,7 +59,7 @@ import { RAIL, KREPPELBY, AIR, SIGNS } from '../data.js'
 import { sampleCurve } from './geo.js'
 import { fromOld } from './scale.js'
 import { viewWindow, easeCover, sameCover } from './view.js'
-import { stepTod, TIME_MODES, SEASONS, winterAt, DAY_T, NIGHT_T } from './daytime.js'
+import { stepTod, starLapse, TIME_MODES, SEASONS, winterAt, DAY_T, NIGHT_T } from './daytime.js'
 import { buildWinter, snowifyScene, snowSpot, setSnowSpot } from './winter.js'
 import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
@@ -562,6 +562,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // tod: .34 is midday, .85 midnight (world/daytime.js); timeMode: day, night or the cycle, the player's choice
   let timeMode = TIME_MODES.includes(opts.time) ? opts.time : opts.night ? 'night' : 'cycle'
   let tod = timeMode === 'night' ? NIGHT_T : DAY_T, night = 0, winterK = 0
+  let manualStart = null
   // a night cruise in Kreppelby makes it night until cruiseNight (seconds, performance clock), darker than most (deep)
   let cruiseNight = 0, deep = 0
   let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
@@ -858,7 +859,9 @@ export async function createWorld(container, hooks, opts = {}) {
     if (api.paused) return
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
-    tod = stepTod(tod, timeMode, dt, { cruise: !!cruiseNight, reduce }).tod
+    const nextTime = stepTod(tod, timeMode, dt, { cruise: !!cruiseNight, reduce, manual: manualStart != null })
+    tod = nextTime.tod
+    if (cruiseNight || reduce || tod === nextTime.to) manualStart = null
     { const to = cruiseNight ? 1 : 0; if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1) }
     if (seasonMode === 'cycle') yearT += dt
     { const w = winterAt(seasonMode, yearT); if (w !== winter.on) { winter.set(w); lv?.winter.set(w) } }
@@ -908,7 +911,8 @@ export async function createWorld(container, hooks, opts = {}) {
     camera.near = clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()
     scene.fog.near = dist * 2.5 + 900; scene.fog.far = dist * 7 + 7000
-    const lights = sky.apply(tod, { deep, winter: winterK, at: controls.target, eye: camera.position, lit })
+    const lapse = starLapse(manualStart, tod, timeMode)
+    const lights = sky.apply(tod, { lapse, far: camera.far, deep, winter: winterK, at: controls.target, eye: camera.position, lit })
     // what the water reflects at low angles: the sky, as bright as it is; its ripples and foam on the clock (watershader.js)
     waterSky.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .9)
     if (!reduce && !frozen) { waterTime.value = clock; waterLook.update(clock) }
@@ -1154,9 +1158,13 @@ export async function createWorld(container, hooks, opts = {}) {
     // the panel's cover (main.js): now skips the slide
     setCover(c, now = false) { coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
     // day, night or the cycle (daytime.js TIME_MODES); summer, winter or the cycle (SEASONS)
-    setTime(mode) { if (TIME_MODES.includes(mode)) timeMode = mode },
+    setTime(mode) {
+      if (!TIME_MODES.includes(mode) || mode === timeMode) return
+      manualStart = mode === 'cycle' ? null : tod
+      timeMode = mode
+    },
     setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; const w = winterAt(mode, yearT); winter.set(w); lv?.winter.set(w) },
-    setTimeOfDay(v) { tod = v },
+    setTimeOfDay(v) { manualStart = null; tod = v },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
     // the follow chip's arrows: the next (dir 1) or previous (-1) kind of vehicle

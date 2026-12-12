@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test'
-import { DAY_T, NIGHT_T, CYCLE, TIME_MODES, nextMode, targetOf, stepTod, SEASONS, SEASON_DAYS, nextSeason, winterAt } from '../src/world/daytime.js'
+import { DAY_T, NIGHT_T, CYCLE, TIME_MODES, nextMode, targetOf, stepTod, starLapse, SEASONS, SEASON_DAYS, nextSeason, winterAt } from '../src/world/daytime.js'
 
 describe('time of day', () => {
   test('the button goes day, night, cycle and round again', () => {
@@ -18,6 +18,34 @@ describe('time of day', () => {
     for (let i = 0; i < 400; i++) { const n = stepTod(t, 'day', .05).tod; if (n < t) wrapped = true; t = n }
     expect(t).toBe(DAY_T)
     expect(wrapped).toBe(true)
+  })
+
+  test('manual dusk and dawn sweep forward with trails only while dark', () => {
+    for (const [start, mode] of [[DAY_T, 'night'], [NIGHT_T, 'day']]) {
+      let tod = start, angle = -Infinity, frames = 0
+      for (let i = 0; i < 240; i++) {
+        tod = stepTod(tod, mode, 1 / 60, { manual: true }).tod
+        const lapse = starLapse(start, tod, mode)
+        if (!lapse) continue
+        expect(tod).toBeGreaterThan(.7)
+        expect(lapse.angle).toBeGreaterThan(angle)
+        expect(lapse.trail).toBeGreaterThan(0)
+        angle = lapse.angle
+        frames++
+      }
+      expect(frames).toBeGreaterThan(60)
+      expect(tod).toBe(targetOf(mode))
+      expect(starLapse(start, tod, mode)).toBeNull()
+    }
+  })
+
+  test('automatic cycling cancels trails and cruise or reduced motion bypasses the slowdown', () => {
+    expect(starLapse(DAY_T, .78, 'cycle')).toBeNull()
+    expect(starLapse(null, .78, 'night')).toBeNull()
+    for (const options of [{ cruise: true }, { reduce: true }]) {
+      expect(stepTod(.78, 'night', .05, { ...options, manual: true })).toEqual(stepTod(.78, 'night', .05, options))
+    }
+    expect(stepTod(.78, 'cycle', .05, { manual: true })).toEqual(stepTod(.78, 'cycle', .05))
   })
 
   test('the cycle runs round once in CYCLE seconds', () => {
