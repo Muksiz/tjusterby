@@ -12,7 +12,9 @@ import { chunkLod } from '../src/world/lod.js'
 import { footprint, pickHouses, roadIndex } from '../scripts/worldmap/houses.js'
 import { plantChunk, houseGrid, ALPHA_FOREST, ALPHA_OPEN, CROWN } from '../src/world/forest.js'
 import { refineryTanks } from '../scripts/worldmap/places.js'
-import { distanceIn } from '../scripts/worldmap/land.js'
+import { distanceIn, seaIslets, dropIslets, widenRiver, fillPad } from '../scripts/worldmap/land.js'
+import { nudgeFromRiver } from '../scripts/worldmap/nudge.js'
+import { KIND } from '../src/world/paint.js'
 import { TYPES, streets } from '../src/world/roadgraph.js'
 
 // (roadgraph.js planRoad: the sharpest angle two roads may meet at)
@@ -405,5 +407,153 @@ describe('ground by the roads, under bridges and in the water', () => {
     expect(L.roadD(50, 12)).toBe(0)
     const trees = plantChunk(0, 0, { kindAt: () => ALPHA_FOREST, roadD: L.roadD, water, houses: houseGrid([]), rect: { x0: -999, z0: -999, x1: 999, z1: 999 } })
     for (const t of trees) expect(L.roadD(t.x, t.z)).toBeGreaterThan(CROWN[t.kind] * t.s)
+  })
+})
+
+describe('sea islets', () => {
+  // a 12 x 8 picture of sea with a 1-unit speck, a 2 x 2 islet, a 3 x 3 island, a lake islet, and the edge
+  const make = () => {
+    const w = 12, h = 8, water = new Uint8Array(w * h).fill(1), sea = new Uint8Array(w * h).fill(1)
+    const land = (i0, j0, n) => { for (let j = j0; j < j0 + n; j++) for (let i = i0; i < i0 + n; i++) water[j * w + i] = sea[j * w + i] = 0 }
+    land(2, 2, 1); land(5, 1, 2); land(8, 3, 3)
+    return { mask: { w, h, water, sea }, pic: { w, h, idx: new Uint8Array(w * h).fill(KIND.sea), town: new Uint8Array(w * h) }, land }
+  }
+  const S = { x0: 0, z0: 0 }
+  test('finds the pieces of land the sea alone surrounds', () => {
+    const { mask } = make()
+    expect(seaIslets(mask).map(p => p.area).sort((a, b) => a - b)).toEqual([1, 4, 9])
+  })
+  test('land touching the picture\'s edge or a lake is no islet', () => {
+    const { mask, land } = make()
+    land(0, 6, 2)
+    mask.sea[4 * mask.w + 7] = 0 // a lake touching the big island
+    expect(seaIslets(mask).map(p => p.area).sort((a, b) => a - b)).toEqual([1, 4])
+  })
+  test('drops the small ones into sea and leaves the big ones', () => {
+    const { mask, pic } = make()
+    pic.idx.fill(KIND.meadow)
+    const gone = dropIslets(S, pic, mask, 4)
+    expect(gone.length).toBe(2)
+    expect(mask.water[2 * 12 + 2]).toBe(1)
+    expect(mask.sea[1 * 12 + 5]).toBe(1)
+    expect(pic.idx[1 * 12 + 5]).toBe(KIND.sea)
+    expect(mask.water[3 * 12 + 8]).toBe(0)
+    expect(pic.idx[3 * 12 + 8]).toBe(KIND.meadow)
+  })
+  test('an islet with a building on it stays (buildings in metres)', () => {
+    const { mask, pic } = make()
+    const gone = dropIslets(S, pic, mask, 4, [[[5.5 * K, 1.5 * K], [6 * K, 2 * K]]])
+    expect(gone.length).toBe(1)
+    expect(mask.water[1 * 12 + 5]).toBe(0)
+  })
+})
+
+describe('widening a river (widenRiver)', () => {
+  // a 30 x 12 board with a 4-unit-wide river centered at x = 10 (i = 8..11) and a separate pond at i = 20..22
+  const make = (isSea = true) => {
+    const w = 30, h = 12, water = new Uint8Array(w * h), sea = new Uint8Array(w * h)
+    const idx = new Uint8Array(w * h).fill(KIND.meadow), town = new Uint8Array(w * h).fill(1)
+    for (let j = 0; j < h; j++) for (let i = 8; i <= 11; i++) {
+      const k = j * w + i
+      water[k] = 1
+      if (isSea) { sea[k] = 1; idx[k] = KIND.sea } else idx[k] = KIND.water
+      town[k] = 0
+    }
+    // separate pond on land to the east
+    for (let j = 4; j <= 7; j++) for (let i = 20; i <= 22; i++) {
+      const k = j * w + i
+      water[k] = 1; idx[k] = KIND.water; town[k] = 0
+    }
+    return { mask: { w, h, water, sea }, pic: { w, h, idx, town } }
+  }
+  const S = { x0: 0, z0: 0 }
+  const line = [[[10 * K, 0], [10 * K, 12 * K]]]
+
+  test('doubles the river width symmetrically, inherits sea status, and clears town', () => {
+    const { mask, pic } = make(true)
+    const added = widenRiver(S, pic, mask, line, 2, 16)
+    expect(added).toBe(4 * 12)
+    // river now spans i = 6..13 (8 units wide, doubled from 4)
+    for (let j = 0; j < 12; j++) {
+      expect(mask.water[j * 30 + 5]).toBe(0)
+      for (let i = 6; i <= 13; i++) {
+        expect(mask.water[j * 30 + i]).toBe(1)
+        expect(mask.sea[j * 30 + i]).toBe(1)
+        expect(pic.idx[j * 30 + i]).toBe(KIND.sea)
+        expect(pic.town[j * 30 + i]).toBe(0)
+      }
+      expect(mask.water[j * 30 + 14]).toBe(0)
+    }
+  })
+
+  test('preserves inland river status and leaves separate ponds untouched', () => {
+    const { mask, pic } = make(false)
+    widenRiver(S, pic, mask, line, 2, 16)
+    expect(mask.water[5 * 30 + 6]).toBe(1)
+    expect(mask.sea[5 * 30 + 6]).toBe(0)
+    expect(pic.idx[5 * 30 + 6]).toBe(KIND.water)
+    // pond at i = 20..22 did not grow
+    expect(mask.water[5 * 30 + 19]).toBe(0)
+    expect(mask.water[5 * 30 + 23]).toBe(0)
+  })
+
+  test('scale <= 1 or empty lines make no changes', () => {
+    const { mask, pic } = make(true)
+    expect(widenRiver(S, pic, mask, line, 1)).toBe(0)
+    expect(widenRiver(S, pic, mask, [], 2)).toBe(0)
+    expect(mask.water[5 * 30 + 7]).toBe(0)
+  })
+})
+
+describe('nudging riverbank roads (nudgeFromRiver)', () => {
+  test('pushes parallel riverbank roads onto dry shore while leaving river-crossing bridges alone', () => {
+    const w = 40, h = 40, S = { x0: 0, z0: 0, x1: w, z1: h }
+    const origWater = new Uint8Array(w * h), water = new Uint8Array(w * h)
+    // Original river: x = 18..21; widened river: x = 14..25
+    for (let j = 0; j < h; j++) {
+      for (let i = 18; i <= 21; i++) origWater[j * w + i] = 1
+      for (let i = 14; i <= 25; i++) water[j * w + i] = 1
+    }
+    const mask = { w, h, water, sea: new Uint8Array(water) }
+    const riverLine = [[[20 * K, 0], [20 * K, 40 * K]]]
+    const G = {
+      nodes: new Map([
+        ['a', { id: 'a', x: 10, z: 5, kind: 'plain' }],
+        ['b', { id: 'b', x: 10, z: 35, kind: 'plain' }],
+        ['c', { id: 'c', x: 5, z: 20, kind: 'plain' }],
+        ['d', { id: 'd', x: 35, z: 20, kind: 'plain' }],
+      ]),
+      edges: new Map([
+        // Riverbank road on the west side dipping into the widened water at x = 16
+        ['bank', { id: 'bank', a: 'a', b: 'b', pts: [[10, 5], [16, 15], [16, 25], [10, 35]] }],
+        // Bridge crossing the river from west to east
+        ['bridge', { id: 'bridge', a: 'c', b: 'd', pts: [[5, 20], [16, 20], [20, 20], [24, 20], [35, 20]] }],
+      ]),
+    }
+    const res = nudgeFromRiver(G, S, mask, origWater, riverLine, 2)
+    expect(res.edges).toBe(1)
+    // Riverbank road pushed west of x = 14 (with margin 2 -> <= 12)
+    for (const [x, z] of G.edges.get('bank').pts) {
+      if (z >= 14 && z <= 26) expect(x).toBeLessThan(13)
+    }
+    // Bridge untouched
+    expect(G.edges.get('bridge').pts).toEqual([[5, 20], [16, 20], [20, 20], [24, 20], [35, 20]])
+  })
+})
+
+describe('reclaiming a dry pad (fillPad)', () => {
+  test('turns water inside the rotated rounded rectangle into meadow and leaves distant water wet', () => {
+    const w = 30, h = 30, S = { x0: 0, z0: 0 }
+    const water = new Uint8Array(w * h).fill(1), sea = new Uint8Array(w * h).fill(1)
+    const idx = new Uint8Array(w * h).fill(KIND.sea), town = new Uint8Array(w * h).fill(1)
+    const filled = fillPad(S, { w, h, idx, town }, { w, h, water, sea }, 15, 15, 4, 2, 0, 2)
+    expect(filled).toBeGreaterThan(40)
+    expect(water[15 * w + 15]).toBe(0)
+    expect(sea[15 * w + 15]).toBe(0)
+    expect(idx[15 * w + 15]).toBe(KIND.meadow)
+    expect(town[15 * w + 15]).toBe(0)
+    // Far corners remain sea
+    expect(water[1 * w + 1]).toBe(1)
+    expect(sea[1 * w + 1]).toBe(1)
   })
 })

@@ -509,7 +509,9 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       m.receiveShadow = true
       g.add(m)
     }
-    if (T.kind !== 'ramp') bridges(L, S, h, g, own)
+    // Central Borgå bridges (Mannerheimgatan & Alexandersgatan) use detailed custom 3D structures (porvoobridges.js)
+    const customBridge = seg.street === 'Alexandersgatan' || seg.street === 'Mannerheimgatan' || seg.street === 'Västra Mannerheimleden'
+    if (T.kind !== 'ramp' && !customBridge) bridges(L, S, h, g, own)
     // the painted lines, broken where the map says (beside a merge lane)
     const edge = { [-1]: [[0, len]], 1: [[0, len]] }, dashed = { [-1]: [], 1: [] }
     const sOf = ([x, z]) => { let bs = 0, bd = 1e18; for (let i = 0; i < S.length - 1; i++) { const a = S[i], b = S[i + 1], dx = b.x - a.x, dz = b.z - a.z, ll = dx * dx + dz * dz, u = ll ? clamp(((x - a.x) * dx + (z - a.z) * dz) / ll, 0, 1) : 0, d = (x - a.x - u * dx) ** 2 + (z - a.z - u * dz) ** 2; if (d < bd) { bd = d; bs = lerp(a.s, b.s, u) } } return { s: bs, d: Math.sqrt(bd) } }

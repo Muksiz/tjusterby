@@ -22,6 +22,7 @@ import { plantChunk, houseGrid } from './forest.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, shoreStores, placeSigns, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
+import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
 import { planRefinery, levelRefinery, signAngle } from './refinery.js'
 import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
@@ -30,6 +31,7 @@ import { levelPlot, visitPlot, onPlot, plotPoly, PLOT } from './airport.js'
 import { cutOut, cutEnds, sinks } from './cuts.js'
 import { tunnelOn, tunnelY } from './tunnel.js'
 import { ALPHA } from '../map/style.js'
+import { placeHamari } from './hamari.js'
 import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
@@ -165,6 +167,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (places.rooms) places.rooms.cathedral = 25
   }
   // the game's places on this map, before anything is built on them
+  placeHamari(places.game)
   useGamePlaces(S, places.game ?? {})
   // (Kungsporten's car park turned with its stores, as the import placed them)
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
@@ -268,17 +271,16 @@ export async function createWorld(container, hooks, opts = {}) {
     const cat = origCathedral ?? places.sites?.cathedral
     if (cat) {
       const ok = (x, z, r) => L.roadD(x, z) > 4 && L.railD(x, z) > 8 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
-        !cathedralClearances(places.sites?.cathedral).some(c => Math.hypot(c.x - x, c.z - z) < c.r + r)
+        !cathedralClearances(places.sites?.cathedral).some(c => Math.hypot(c.x - x, c.z - z) < c.r + r + 1.5)
       // (the small houses the map has on the bank there give way to them)
       const { stores, gone } = shoreStores({ water, ok, houses, x0: cat[0] - 10, z0: cat[1] + 10, z1: cat[1] + 80 })
       for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-      houses.push(...stores)
       riverStores = stores
     }
   }
   // Old Porvoo (Gamla Borgå): historic wooden townhouses, converted 18th-century burgher mansions, and
   // Lilla kyrkan surrounding the hilltop cathedral (props.js planOldPorvoo + assets/buildings/oldporvoo.js)
-  let oldPorvooHouses = []
+  const oldPorvooHouses = [...riverStores]
   if (places.sites?.cathedral) {
     const okOld = (x, z, r) => !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
       !onPlot(x, z, 6 + r) && !nearLots(laidLots, x, z, 4 + r) && !onLots(x, z, 2 + r) && !refPlan.onRefinery(x, z, 4 + r)
@@ -292,10 +294,14 @@ export async function createWorld(container, hooks, opts = {}) {
       ok: okOld,
     })
     for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-    oldPorvooHouses = oldHouses
+    oldPorvooHouses.push(...oldHouses)
   }
   const houseMesh = buildHouses(scene, houses, L.height)
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
+  if (places.sites?.cathedral) {
+    const pb = buildPorvooBridges(N, water)
+    if (pb.children.length) scene.add(pb)
+  }
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
   const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD })
@@ -482,7 +488,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box) }
     snowifyScene(scene); gemifyScene(scene)
   }
-  for (const o of [sites.bar, sites.barScreen, sites.gupiLow]) if (o) flood.add(o)
+  for (const o of [sites.bar, sites.gupiLow]) if (o) flood.add(o)
   // the hay bales on the fields nearest Tjusterby (world/towns.js), a click each for a little money (main.js hay), as
   // far round as on the board
   const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK })

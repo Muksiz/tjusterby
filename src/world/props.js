@@ -195,7 +195,7 @@ const ROOFS = [0x4a4645, 0x5a3a32, 0x3f4446]
 // dry ground east of it. water(x, z); ok(x, z, r): room for a building of radius r there (no road, rail, place).
 // houses: the map's ([{ kind, x, z, w, d }]): a small house on the bank where a storehouse goes gives way to it (they
 // are the storehouses there, as the map has them, but drawn as any house); a block of flats keeps its place.
-// Returns { stores: [{ kind: 'red', x, z, w, d, h, a, wall, roof, rh }] as the houses are listed (board.js houseList),
+// Returns { stores: [{ kind: 'red', style: 'storehouse', x, z, w, d, h, a, wall, roof, rh }],
 // gone: the indices of the houses they replace }.
 export function shoreStores({ water, ok, x0, z0, z1, houses = [], reach = 24, step = STORE.d + .4, seed = 5 }) {
   const r = rng(seed), stores = [], gone = new Set(), R = Math.hypot(STORE.w, STORE.d) / 2
@@ -215,7 +215,8 @@ export function shoreStores({ water, ok, x0, z0, z1, houses = [], reach = 24, st
     const hit = under(x, z)
     if (hit.some(([o]) => o.kind === 'block')) continue
     for (const [, i] of hit) gone.add(i)
-    stores.push({ kind: 'red', x, z, w: STORE.w, d: STORE.d, h: STORE.h, a: r.range(-.06, .06), wall: 0xffffff, roof: r.pick(ROOFS), rh: STORE.rh })
+    // Keep the projecting eaves within each store's half of the .4-unit gap.
+    stores.push({ kind: 'red', style: 'storehouse', x, z, w: STORE.w, d: STORE.d, h: STORE.h, a: r.range(-.008, .008), wall: 0xa33326, roof: r.pick(ROOFS), rh: STORE.rh })
   }
   return { stores, gone }
 }

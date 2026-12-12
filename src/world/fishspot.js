@@ -6,7 +6,7 @@
 export const FISH_SPOT = { x: 490, z: 500, r: 16 }
 // how deep in the water (sdf below this: negative is water) a boat and a hole must be, and how far apart they keep
 // seat: how far a fisher sits from their hole; stand: how far the driller stands from the auger
-export const FISH = { boatSdf: -5, holeSdf: -2.5, boatGap: 10, holeGap: 4.5, boats: 2, holes: 6, seat: 1.4, stand: .9 }
+export const FISH = { boatSdf: -5, holeSdf: -2.5, boatGap: 10, holeGap: 4.5, boats: 2, holes: 3, seat: .68, stand: .33 }
 
 // a point within r of the spot that passes ok and keeps gap from every one in taken, or null after enough tries
 function pick(rnd, ok, taken, gap, r = FISH_SPOT.r) {

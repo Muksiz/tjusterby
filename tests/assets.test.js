@@ -9,6 +9,7 @@ import { motorboat } from '../src/assets/nature/motorboat.js'
 import { gull } from '../src/assets/nature/gull.js'
 import { bodyGeo, bodyMats, roofGeo, chimneyGeo, HOUSE_KINDS } from '../src/assets/buildings/house.js'
 import { cathedral, BELL_TOWER_POS } from '../src/assets/buildings/cathedral.js'
+import { MAT } from '../src/world/kit.js'
 import { manor } from '../src/assets/buildings/manor.js'
 import { KUNGS_STORES } from '../src/assets/buildings/kungsporten.js'
 import { processUnits, COLUMNS, pipeRack, flareStack, FLARE_H, flame, chimney, CHIMNEY_H, pier, tankGeo, lidGeo } from '../src/assets/buildings/refinery.js'
@@ -56,6 +57,25 @@ describe('boat assets', () => {
     expect(m.max.y).toBeLessThan(3)
     expect(m.max.x).toBeGreaterThan(-m.min.x)
   })
+  test('the decks taper towards the bow and the curved sails share one mesh', () => {
+    const yacht = sailboat(HULLS[0]), cruiser = motorboat()
+    expect(cruiser.isMesh).toBe(true)
+    expect(yacht.children).toHaveLength(2)
+    for (const boat of [cruiser, yacht.children[0]]) {
+      const p = boat.geometry.attributes.position
+      let beam = 0, bow = 0
+      for (let i = 0; i < p.count; i++) {
+        const width = Math.abs(p.getZ(i))
+        beam = Math.max(beam, width)
+        if (p.getX(i) > 3.6) bow = Math.max(bow, width)
+      }
+      expect(beam).toBeGreaterThan(1)
+      expect(bow).toBeLessThan(beam * .65)
+    }
+    const cloth = yacht.children[1]
+    expect(cloth.material.side).toBe(THREE.DoubleSide)
+    expect(boxOf(cloth).max.z).toBeGreaterThan(.4)
+  })
   test('the same colour builds the same boat', () => {
     const pos = o => { const a = []; o.traverse(m => m.isMesh && a.push(...m.geometry.attributes.position.array)); return a }
     expect(pos(sailboat(HULLS[1]))).toEqual(pos(sailboat(HULLS[1])))
@@ -96,6 +116,20 @@ describe('town assets', () => {
     const m = boxOf(manor())
     expect(Math.abs(m.min.x + m.max.x)).toBeLessThan(1)
     expect(KUNGS_STORES.map(s => s[6])).toEqual(['KORVKUNGEN', 'BYGG-BOSSE', 'MOTONET'])
+  })
+  test('the manor has exposed night-lit panes on every wall and both dormers', () => {
+    const house = manor()
+    const ray = new THREE.Raycaster()
+    function checkPane(x, y, z, dx, dz) {
+      ray.set(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, 0, dz))
+      expect(ray.intersectObject(house)[0]?.object.material).toBe(MAT.glass)
+    }
+    for (const side of [-1, 1]) {
+      checkPane(5.7, 3, 12 * side, 0, -side)
+      checkPane(12 * side, 3, 2.4, -side, 0)
+      checkPane(12 * side, 7.6, .25, -side, 0)
+      checkPane(3.25 * side, 8.1, 12, 0, -1)
+    }
   })
   test('the refinery parts: columns, a pipe rack its length, the flare and the chimney their heights', () => {
     expect(boxOf(processUnits()).max.y).toBeCloseTo(Math.max(...COLUMNS.map(c => c[2])), 1)

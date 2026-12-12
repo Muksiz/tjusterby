@@ -3,6 +3,7 @@
 import { test, expect, describe } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { planRocks, shoreStores, placeSigns, STORE } from '../src/world/props.js'
+import { oldPorvooGeos, buildOldPorvooGroup, oldPorvooMats } from '../src/assets/buildings/oldporvoo.js'
 import { MAPS, fromOld } from '../src/world/scale.js'
 import { streets } from '../src/world/roadgraph.js'
 import { SIGNS } from '../src/data.js'
@@ -93,4 +94,25 @@ describe('the road signs', () => {
     // (each near where the board has it: none sent to another road far off)
     out.forEach((s, i) => { const [x, z] = fromOld(S, SIGNS[i][1], SIGNS[i][2]); expect(Math.hypot(x - s.x, z - s.z)).toBeLessThan(130) })
   })
+})
+
+test('river stores fit the row, face their hoists west and share the historic glass batches', () => {
+  const { stores } = shoreStores({ water: x => x <= 0, ok: () => true, x0: 0, z0: 0, z1: 72 })
+  const group = buildOldPorvooGroup(stores)
+  expect(group.children.map(m => m.material)).toEqual(Object.values(oldPorvooMats()))
+  let hoists = 0
+  for (const store of stores) {
+    const { solid, glassWarm, glassOff } = oldPorvooGeos(store)
+    expect(glassWarm.attributes.position.count).toBeGreaterThan(0)
+    expect(glassOff.attributes.position.count).toBeGreaterThan(0)
+    solid.rotateY(store.a)
+    solid.computeBoundingBox()
+    const { min, max } = solid.boundingBox
+    expect(Math.max(-min.z, max.z)).toBeLessThan(store.d / 2 + .2)
+    expect(max.y).toBeGreaterThan(store.h + store.rh)
+    expect(max.x).toBeLessThan(store.w / 2 + .5)
+    if (min.x < -store.w / 2 - 1) hoists++
+  }
+  expect(hoists).toBeGreaterThan(0)
+  expect(hoists).toBeLessThan(stores.length)
 })

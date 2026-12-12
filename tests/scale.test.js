@@ -6,7 +6,7 @@ import { person, HUMAN_H, HUMAN_SCALE } from '../src/assets/people/person.js'
 import { worker, WORKER_H, WORKER_SCALE } from '../src/assets/people/worker.js'
 import { watcher } from '../src/assets/people/watcher.js'
 import { WATCHER_SCALE } from '../src/world/watcher.js'
-import { FISH_PERSON_SCALE } from '../src/world/fishing.js'
+import { buildFishing, FISH_PERSON_SCALE } from '../src/world/fishing.js'
 import { pitch } from '../src/assets/buildings/pitch.js'
 import { rink } from '../src/assets/buildings/rink.js'
 import { CAR_SIZE, MODELS as BOARD } from '../src/world/vehicles.js'
@@ -108,4 +108,29 @@ describe('car scale', () => {
     expect(sz.x).toBeLessThan(5.0)
     expect(HUMAN_H * .55).toBeLessThan(sz.y * CAR_SIZE)
   })
+})
+
+test('winter fishing gear fits the anglers and the lines stay over the bores during a jig', () => {
+  const scene = new THREE.Scene()
+  const { plan, update } = buildFishing({ sdf: () => -10 }, scene)
+  update(0, 1, false, true)
+  const winter = scene.children.find(o => o.visible)
+  const at = p => winter.children.find(o => o.position.x === p.x && o.position.z === p.z)
+  const sled = at(plan.sled).geometry
+  sled.computeBoundingBox()
+  const size = sled.boundingBox.getSize(new THREE.Vector3()).divideScalar(HUMAN_SCALE)
+  expect(size.x).toBeCloseTo(1.87, 1)
+  expect(size.y).toBeCloseTo(.97, 1)
+  for (const h of plan.holes) {
+    const bore = new THREE.Box3().setFromObject(at(h), true)
+    expect(bore.max.x - bore.min.x).toBeLessThan(.6)
+    const line = at(h.fisher).userData.rod.userData.line
+    for (const t of [0, .35, .7, 1.05, 1.4, 1.75, 2.1]) {
+      update(t, 1, false, false)
+      scene.updateMatrixWorld()
+      const bounds = boxOf(line)
+      expect(bounds.min.y).toBeLessThan(bore.max.y)
+      for (const p of [bounds.min, bounds.max]) expect(Math.hypot(p.x - h.x, p.z - h.z)).toBeLessThan(.095)
+    }
+  }
 })

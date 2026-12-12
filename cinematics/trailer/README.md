@@ -89,5 +89,4 @@ bun run inspect garage --film trailer --every 0.125
 bun run inspect googol --film trailer --every 0.08
 ```
 
-The seeded set builders take absolute time. Run `bun test cinematics/trailer/tests` after changing
-a set or camera to check that seeking back to a pose gives the same transforms.
+The seeded set builders take absolute time, so seeking back to a pose gives the same transforms.
