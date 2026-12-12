@@ -646,7 +646,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     // (its one cell for the snow on it, roadsnow.js: as far out as its asphalt reaches)
     const reach = nd.kind === 'ring' ? nd.ring.ro : nd.kind === 'turn' ? Math.hypot(nd.turn.at[0] - nd.x, nd.turn.at[1] - nd.z) + nd.turn.r
       : Math.max(4, ...(sh.fills ?? []).flatMap(f => f.pts.map(([x, z]) => Math.hypot(x - nd.x, z - nd.z))))
-    g.userData.snow = { base: cells.addNode(nid, nd.x, nd.z, reach) }
+    g.userData.snow = { base: cells.addNode(nid, nd.x, nd.z, reach, nd.y) }
     if (nd.kind === 'ring') drawRing(nd, g)
     else if (nd.kind === 'turn') drawTurn(nd, g)
     else if (sh.fills?.length) {

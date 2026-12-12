@@ -1471,7 +1471,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             const sb = clamp(v.s + v.dir * DH * .5, 0, v.P.len), ln = v.P.laneAt ? v.P.laneAt(sb) : 1.3
             const s0 = v.plS != null && v.plP === v.P && Math.abs(v.plS - sb) < 30 ? v.plS : sb
             v.P.side(s0, ln * v.dir, _pa); v.P.side(sb, ln * v.dir, _pb)
-            roadSnow.ploughLane(_pa[0], _pa[2], _pb[0], _pb[2])
+            roadSnow.ploughLane(_pa[0], _pa[2], _pb[0], _pb[2], _pa[1], _pb[1])
             v.plS = sb; v.plP = v.P
           } else v.plS = null
           if (v.gear && !calm && !tn && vs > 2 && vs < 60 && v.P.ids?.[v.P.index(v.s)] !== 'field' && (v.spray = (v.spray ?? 0) - dt) <= 0) {
