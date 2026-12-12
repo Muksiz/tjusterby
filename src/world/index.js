@@ -268,17 +268,16 @@ export async function createWorld(container, hooks, opts = {}) {
     const cat = origCathedral ?? places.sites?.cathedral
     if (cat) {
       const ok = (x, z, r) => L.roadD(x, z) > 4 && L.railD(x, z) > 8 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
-        !cathedralClearances(places.sites?.cathedral).some(c => Math.hypot(c.x - x, c.z - z) < c.r + r)
+        !cathedralClearances(places.sites?.cathedral).some(c => Math.hypot(c.x - x, c.z - z) < c.r + r + 1.5)
       // (the small houses the map has on the bank there give way to them)
       const { stores, gone } = shoreStores({ water, ok, houses, x0: cat[0] - 10, z0: cat[1] + 10, z1: cat[1] + 80 })
       for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-      houses.push(...stores)
       riverStores = stores
     }
   }
   // Old Porvoo (Gamla Borgå): historic wooden townhouses, converted 18th-century burgher mansions, and
   // Lilla kyrkan surrounding the hilltop cathedral (props.js planOldPorvoo + assets/buildings/oldporvoo.js)
-  let oldPorvooHouses = []
+  const oldPorvooHouses = [...riverStores]
   if (places.sites?.cathedral) {
     const okOld = (x, z, r) => !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
       !onPlot(x, z, 6 + r) && !nearLots(laidLots, x, z, 4 + r) && !onLots(x, z, 2 + r) && !refPlan.onRefinery(x, z, 4 + r)
@@ -292,7 +291,7 @@ export async function createWorld(container, hooks, opts = {}) {
       ok: okOld,
     })
     for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-    oldPorvooHouses = oldHouses
+    oldPorvooHouses.push(...oldHouses)
   }
   const houseMesh = buildHouses(scene, houses, L.height)
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))

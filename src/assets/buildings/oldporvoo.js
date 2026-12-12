@@ -251,8 +251,68 @@ function addEntrancePorch(solid, world, { x, y, zFace, w, h, d, doorCol, trimCol
   pushHipRoof(solid, w + .12, d + .12, .52, .14, roofCol, x, y + h + .08, zm, world, .4)
 }
 
+// Strandbodar. The loading gable faces west (-X), with only a narrow gap between adjacent eaves.
+function emitStorehouse(out, { w, d, h, rh, wall, roof }, r, world) {
+  const { solid } = out
+  const W = w / 2, D = d / 2, base = .65
+  const red = shade(wall, r.range(.78, 1.18)), trim = 0xeadcc1, iron = 0x272523
+  const timber = r.pick([0x523328, 0x643c2b, 0x40332b])
+  pushBox(solid, w + .1, SKIRT + base, d + .1, 0x605953, 0, -SKIRT, 0, world)
+  pushBox(solid, w, h - base, d, red, 0, base, 0, world)
+  addSteepGableRoof(solid, world, { w, d, h, rise: rh, over: .09, wallCol: red, roofCol: roof, trimCol: trim })
+  const pitch = Math.atan2(rh, D)
+  for (const side of [-1, 1]) {
+    // Raised seams run down each roof plane.
+    for (let i = -3; i <= 3; i++) {
+      pushBoxRx(solid, .045, .07, D / Math.cos(pitch), shade(roof, .65),
+        i * .88, h + rh / 2 + .18 / Math.cos(pitch), side * D / 2, side * pitch, world)
+    }
+    const x = side * W, ry = side * Math.PI / 2
+    // Narrow boards follow the rake of the gable. Leave a dark reveal between boards.
+    for (let i = -12; i <= 12; i++) {
+      const z = i * d / 25, height = h - base + rh * (1 - (Math.abs(z) + d / 50) / D)
+      pushQuad(solid, d / 25 - .02, height, shade(red, r.range(1.05, 1.38)),
+        x + side * .016, base + height / 2, z, ry, world)
+    }
+    for (const end of [-1, 1]) {
+      pushBox(solid, .18, h - base, .18, trim, x - side * .035, base, end * (D - .05), world)
+      addNordicWindow(out, world, { x, y: 3.05, z: end * 2.77, ry, w: 1.13, h: 1.55,
+        trimCol: trim, sillCol: trim, lit: end === side || r() < .35 })
+      addNordicWindow(out, world, { x: end * 1.55, y: 3, z: side * D, ry: side > 0 ? 0 : Math.PI,
+        w: 1.05, h: 1.42, trimCol: trim, sillCol: trim, lit: r() < .5, crown: false })
+    }
+    pushBox(solid, .12, .17, d, shade(red, .63), x + side * .05, h - .18, 0, world)
+    // Paired plank doors with iron strap hinges and a projecting threshold.
+    function doors(y, width, height) {
+      pushBox(solid, .12, height + .16, width + .32, trim, x + side * .05, y, 0, world)
+      pushBox(solid, .15, height, width, iron, x + side * .07, y, 0, world)
+      for (const leaf of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          pushQuad(solid, width / 8 - .02, height, shade(timber, r.range(.85, 1.25)),
+            x + side * .16, y + height / 2, leaf * (i + .5) * width / 8, ry, world)
+        }
+        for (const f of [.2, .8]) pushBox(solid, .06, .09, width * .33, iron, x + side * .18, y + height * f, leaf * width * .36, world)
+      }
+      pushBox(solid, .46, .16, width + .55, timber, x + side * .19, y - .16, 0, world)
+    }
+    doors(base, 2.54, 3.35)
+    if (side < 0 && r() < .7) {
+      doors(h + .12, 1.86, 1.91)
+      const beamY = h + 2.58
+      pushBox(solid, 1.56, .22, .22, timber, x - .72, beamY, 0, world)
+      pushBox(solid, .24, .32, .14, iron, x - 1.33, beamY - .18, 0, world)
+      pushBox(solid, .045, .85, .045, 0xab8453, x - 1.33, beamY - 1, 0, world)
+    } else {
+      addNordicWindow(out, world, { x, y: h + 1.23, z: 0, ry, w: 1.28, h: 1.36,
+        trimCol: trim, sillCol: trim, lit: false })
+    }
+  }
+  if (r() < .45) addBrickChimney(solid, world, 1.46, h + rh * .52, h + rh + .44, r.pick([-1, 1]))
+}
+
 function emitOldHouse(out, b, seed, world) {
   const r = rng(seed)
+  if (b.style === 'storehouse') return emitStorehouse(out, b, r, world)
   const solid = out.solid
   const w = b.w, d = b.d, h = b.h
   const style = b.style || (w > 10.5 || h > 5.2 ? 'mansion' : 'townhouse')
