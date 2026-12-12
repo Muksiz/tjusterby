@@ -60,6 +60,45 @@ export function waterOf(S, pic, tiles, dem, seaTop = 1.6) {
   return { w, h, water, sea }
 }
 
+// The land pieces (8-connected, off the picture's edge) that the sea alone surrounds: { cells, area } each. A piece
+// touching any water that is not sea (a lake or river) is not one of these.
+export function seaIslets(mask) {
+  const { w, h, water, sea } = mask, seen = new Uint8Array(w * h), out = []
+  for (let s = 0; s < w * h; s++) {
+    if (water[s] || seen[s]) continue
+    const cells = [s], stack = [s]
+    let islet = true
+    seen[s] = 1
+    while (stack.length) {
+      const k = stack.pop(), i = k % w, j = (k - i) / w
+      if (i === 0 || j === 0 || i === w - 1 || j === h - 1) islet = false
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const ii = i + a, jj = j + b
+        if ((!a && !b) || ii < 0 || jj < 0 || ii >= w || jj >= h) continue
+        const kk = jj * w + ii
+        if (water[kk]) { if (!sea[kk]) islet = false; continue }
+        if (!seen[kk]) { seen[kk] = 1; cells.push(kk); stack.push(kk) }
+      }
+    }
+    if (islet) out.push({ cells, area: cells.length })
+  }
+  return out
+}
+
+// Turn the sea's tiny islets (at most `maxArea` units square) into sea: the sea's own mask and picture kind. An islet
+// with a building on it stays (`buildings`: their footprints as lists of [x, z] points in metres, as the import's tiles have them). Returns the
+// islets removed.
+export function dropIslets(S, pic, mask, maxArea, buildings = []) {
+  const built = new Set()
+  for (const pts of buildings) for (const [x, z] of pts) {
+    const i = Math.floor(x / K - S.x0), j = Math.floor(z / K - S.z0)
+    if (i >= 0 && j >= 0 && i < mask.w && j < mask.h) built.add(j * mask.w + i)
+  }
+  const gone = seaIslets(mask).filter(p => p.area <= maxArea && !p.cells.some(k => built.has(k)))
+  for (const { cells } of gone) for (const k of cells) { mask.water[k] = 1; mask.sea[k] = 1; pic.idx[k] = KIND.sea; pic.town[k] = 0 }
+  return gone
+}
+
 // distance (units, by a two-pass chamfer) from every cell where on[k] is 1 to the nearest cell where it is 0
 export function distanceIn(on, w, h) {
   const D = new Float32Array(w * h), BIG = 1e9, A = 1, B = Math.SQRT2

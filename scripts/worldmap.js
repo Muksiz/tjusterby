@@ -25,7 +25,7 @@ import { cachedElements, roadWays } from './worldmap/osm.js'
 import { buildNetwork } from './worldmap/roads.js'
 import { writeNet } from './worldmap/net.js'
 import { straighten, NUDGES } from './worldmap/nudge.js'
-import { paintGround, finishGround, waterOf, shapeHeights, distanceIn } from './worldmap/land.js'
+import { paintGround, finishGround, waterOf, shapeHeights, distanceIn, dropIslets } from './worldmap/land.js'
 import { KINDS } from '../src/world/paint.js'
 import { pickHouses, roadIndex } from './worldmap/houses.js'
 import { placeLabels, centreOf, refineryTanks } from './worldmap/places.js'
@@ -47,6 +47,8 @@ const t0 = performance.now(), took = () => ((performance.now() - t0) / 1000).toF
 // The 2 m model, sampled every STEP units (5 m: a 2 m sample is a quarter of a car at this scale, so finer would not
 // show), each sample the weighted mean of the 3 x 3 pixels round it.
 const STEP = .625
+// the biggest sea islet (units squared) that is dropped
+const MAX_ISLET = 300
 async function dem() {
   const { fromFile } = await import('geotiff')
   const toTM = (x, z) => toTM35(...unproject(S, x, z))
@@ -91,6 +93,9 @@ const grid = await dem()
 const demAt = makeGrid(grid, grid.data).at
 const pic = paintGround(S, tiles)
 const mask = waterOf(S, pic, tiles, demAt)
+// (the sea's tiny islets are not worth a place on the map)
+const islets = dropIslets(S, pic, mask, MAX_ISLET, tiles.flatMap(t => t.buildings.map(b => b.pts)))
+console.log(`islets: ${islets.length} of at most ${MAX_ISLET} units² turned to sea`)
 // the lakes and rivers at their own levels; the sea at 0
 const levels = waterLevels(S, mask, (x, z) => hUnits(Math.max(0, demAt(x, z))))
 const near = levelNear(mask, levels), nearAt = sampler(S, near, mask.w, mask.h)

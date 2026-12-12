@@ -12,7 +12,8 @@ import { chunkLod } from '../src/world/lod.js'
 import { footprint, pickHouses, roadIndex } from '../scripts/worldmap/houses.js'
 import { plantChunk, houseGrid, ALPHA_FOREST, ALPHA_OPEN, CROWN } from '../src/world/forest.js'
 import { refineryTanks } from '../scripts/worldmap/places.js'
-import { distanceIn } from '../scripts/worldmap/land.js'
+import { distanceIn, seaIslets, dropIslets } from '../scripts/worldmap/land.js'
+import { KIND } from '../src/world/paint.js'
 import { TYPES, streets } from '../src/world/roadgraph.js'
 
 // (roadgraph.js planRoad: the sharpest angle two roads may meet at)
@@ -405,5 +406,43 @@ describe('ground by the roads, under bridges and in the water', () => {
     expect(L.roadD(50, 12)).toBe(0)
     const trees = plantChunk(0, 0, { kindAt: () => ALPHA_FOREST, roadD: L.roadD, water, houses: houseGrid([]), rect: { x0: -999, z0: -999, x1: 999, z1: 999 } })
     for (const t of trees) expect(L.roadD(t.x, t.z)).toBeGreaterThan(CROWN[t.kind] * t.s)
+  })
+})
+
+describe('sea islets', () => {
+  // a 12 x 8 picture of sea with a 1-unit speck, a 2 x 2 islet, a 3 x 3 island, a lake islet, and the edge
+  const make = () => {
+    const w = 12, h = 8, water = new Uint8Array(w * h).fill(1), sea = new Uint8Array(w * h).fill(1)
+    const land = (i0, j0, n) => { for (let j = j0; j < j0 + n; j++) for (let i = i0; i < i0 + n; i++) water[j * w + i] = sea[j * w + i] = 0 }
+    land(2, 2, 1); land(5, 1, 2); land(8, 3, 3)
+    return { mask: { w, h, water, sea }, pic: { w, h, idx: new Uint8Array(w * h).fill(KIND.sea), town: new Uint8Array(w * h) }, land }
+  }
+  const S = { x0: 0, z0: 0 }
+  test('finds the pieces of land the sea alone surrounds', () => {
+    const { mask } = make()
+    expect(seaIslets(mask).map(p => p.area).sort((a, b) => a - b)).toEqual([1, 4, 9])
+  })
+  test('land touching the picture\'s edge or a lake is no islet', () => {
+    const { mask, land } = make()
+    land(0, 6, 2)
+    mask.sea[4 * mask.w + 7] = 0 // a lake touching the big island
+    expect(seaIslets(mask).map(p => p.area).sort((a, b) => a - b)).toEqual([1, 4])
+  })
+  test('drops the small ones into sea and leaves the big ones', () => {
+    const { mask, pic } = make()
+    pic.idx.fill(KIND.meadow)
+    const gone = dropIslets(S, pic, mask, 4)
+    expect(gone.length).toBe(2)
+    expect(mask.water[2 * 12 + 2]).toBe(1)
+    expect(mask.sea[1 * 12 + 5]).toBe(1)
+    expect(pic.idx[1 * 12 + 5]).toBe(KIND.sea)
+    expect(mask.water[3 * 12 + 8]).toBe(0)
+    expect(pic.idx[3 * 12 + 8]).toBe(KIND.meadow)
+  })
+  test('an islet with a building on it stays (buildings in metres)', () => {
+    const { mask, pic } = make()
+    const gone = dropIslets(S, pic, mask, 4, [[[5.5 * K, 1.5 * K], [6 * K, 2 * K]]])
+    expect(gone.length).toBe(1)
+    expect(mask.water[1 * 12 + 5]).toBe(0)
   })
 })
