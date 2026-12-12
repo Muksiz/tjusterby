@@ -80,7 +80,7 @@ describe('loading screen layout', () => {
   })
 
   test('the compass only animates what the compositor can move while the map blocks the main thread', () => {
-    for (const name of ['spin', 'tumbleX', 'tumbleY', 'dialTurn', 'needleTurn', 'globeTurn', 'dot2', 'dot3']) {
+    for (const name of ['spin', 'tumbleX', 'tumbleY', 'dialTurn', 'needleTurn', 'globeTurn', 'dot1', 'dot2', 'dot3']) {
       const frames = css.match(new RegExp(`@keyframes ${name}\\{((?:[^{}]*\\{[^}]*\\})+)\\}`))
       expect(frames).not.toBeNull()
       const props = [...frames[1].matchAll(/([a-z-]+):/g)].map(m => m[1])
@@ -129,6 +129,8 @@ describe('loading screen layout', () => {
 
   test('three dots follow the message, outside the text scripts replace and screen readers hear', () => {
     expect(html).toMatch(/<span id="loadmsg" role="status">Laddar karta<\/span><span class="dots" aria-hidden="true">(<i>\.<\/i>){3}<\/span>/)
+    // each dot starts hidden and comes a quarter of the turn after the one before
+    for (const n of [1, 2, 3]) expect(css).toContain(`@keyframes dot${n}{0%{opacity:0}${n * 25}%,100%{opacity:1}}`)
     expect(css).toMatch(/\.loader\.err \.dots[^{]*\{display:none\}/)
   })
 

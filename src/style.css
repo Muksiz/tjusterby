@@ -389,12 +389,14 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
    keeps the plain type of the rest of the game */
 .loadline{font-size:14px;font-weight:500;text-align:center}
 .loader:not(.err) .loadline{margin-top:14px;padding-left:.14em;font:400 17px/1.3 var(--serif);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;color:var(--tick)}
-/* . then .. then ...: the dots always take up their room, so the line stands still */
-.dots i{font-style:normal;animation:1.5s step-end infinite}
+/* none, then . then .. then ...: the dots hang outside the line, so the words stay centred and still */
+.dots{position:absolute}
+.dots i{font-style:normal;animation:dot1 2s step-end infinite}
 .dots i:nth-child(2){animation-name:dot2}
 .dots i:nth-child(3){animation-name:dot3}
-@keyframes dot2{0%{opacity:0}33.3%,100%{opacity:1}}
-@keyframes dot3{0%{opacity:0}66.6%,100%{opacity:1}}
+@keyframes dot1{0%{opacity:0}25%,100%{opacity:1}}
+@keyframes dot2{0%{opacity:0}50%,100%{opacity:1}}
+@keyframes dot3{0%{opacity:0}75%,100%{opacity:1}}
 /* (the middle column fits "100 %", so the lines stand still as it counts) */
 .loadpct{display:grid;grid-template-columns:1fr 3.2em 1fr;align-items:center;justify-items:center;width:230px;max-width:100%;
   font:400 17px/1.3 var(--serif);font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;color:var(--lit)}
