@@ -46,7 +46,8 @@ const dumperLamps = lamps(4.75, -4.65, .85, 1.1)
 // stickers: the clubs' badges (badges.js)
 const STICKERS = {}
 const sticker = k => STICKERS[k] ??= standardMat({ roughness: .6, map: badgeTexture(k) })
-// the dump truck's hazard lights (userData.hazard(on, t): blinking while it tips): an amber lamp at each corner of the
+// the dump truck's hazard lights (userData.hazard(on, t, beacon): blinking while it tips; beacon: the roof beacon
+// alone, while it ploughs): an amber lamp at each corner of the
 // cab and the chassis, with a glow, and the beacon on the cab roof (across it) flashing with them
 const HAZ_AT = [[4.8, 1.75, 1.2], [4.8, 1.75, -1.2], [-4.82, .95, .75], [-4.82, .95, -.75]]
 const hazGeo = merge(HAZ_AT.map(([x, y, z]) => part(box(.14, .3, .36), 0xffffff, { x, y, z })))
@@ -58,11 +59,15 @@ function addHazards(g) {
   const m = new THREE.Mesh(hazGeo, BLINK_OFF), beacon = new THREE.Mesh(beaconGeo, BEACON_OFF)
   const glow = [...HAZ_AT, [3.2, 3.9, 0]].map(([x, y, z]) => { const q = new THREE.Sprite(_blinkSprite); q.position.set(x * 1.02, y, z * 1.05); q.scale.setScalar(2.4); q.visible = false; q.raycast = noPick; return q })
   g.add(m, beacon, ...glow)
-  let was = false
-  g.userData.hazard = (on, t) => {
-    const lit = on && (t * 1.6) % 1 < .5
-    if (lit === was) return
-    was = lit; m.material = lit ? BLINK_ON : BLINK_OFF; beacon.material = lit ? BLINK_ON : BEACON_OFF; glow.forEach(q => { q.visible = lit })
+  let was = -1
+  // (beacon: ploughing, the beacon alone flashes amber, twice in quick succession every 0.8 s, as a plough's does)
+  g.userData.hazard = (on, t, beaconOn = false) => {
+    const lit = on && (t * 1.6) % 1 < .5, f = (t * 1.25) % 1
+    const bl = lit || (beaconOn && (f < .12 || (f > .24 && f < .36)))
+    const st = +lit * 2 + +bl
+    if (st === was) return
+    was = st; m.material = lit ? BLINK_ON : BLINK_OFF; beacon.material = bl ? BLINK_ON : BEACON_OFF
+    glow.forEach((q, i) => { q.visible = i === glow.length - 1 ? bl : lit })
   }
 }
 // the close-up detail (detail.js): the cab's mirrors, grille, roof lamps and steps, and the wheels' hubs (the rubbish truck

@@ -6,6 +6,8 @@ import './canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { mainBoard, restoreMap } from './mainmap.js'
 import { dumperGear, dumperLoad, dumperCap, PLOUGH_KMH, WINTER_CAP, SNOW_CAP } from '../src/world/speeds.js'
+import { roadSnowField, LEFT, START } from '../src/world/roadsnow.js'
+import { BOARD } from '../src/world/geo.js'
 
 describe('winter rules', () => {
   test('gear and loads only in winter', () => {
@@ -53,6 +55,36 @@ describe('dump trucks through the seasons', () => {
     expect(v.obj.userData.load.visible).toBe(true)
     expect(v.obj.userData.carries).toBe(null)
   })
+})
+
+describe('ploughing', () => {
+  let B, D
+  beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers })
+  afterAll(() => { B.vehicles.weather(0, 0); B.vehicles.setRoadSnow(null); D.set(0); restoreMap() })
+  test('a plough on the road flashes its beacon and clears the snow where it has been', () => {
+    D.set(0)
+    B.vehicles.weather(1, 0)
+    const F = roadSnowField(BOARD); F.reset()
+    B.vehicles.setRoadSnow(F)
+    D.set(2)
+    // (the beacon alone, not the hazards: recorded as it is lit)
+    const beacon = new Map(), hazard = new Map(), cleared = new Map()
+    for (const v of D.list) {
+      const ud = v.obj.userData, h = ud.hazard
+      ud.hazard = (on, t, b) => { if (b) beacon.set(v, (beacon.get(v) ?? 0) + 1); if (on) hazard.set(v, 1); return h(on, t, b) }
+    }
+    for (let i = 0; i < 900; i++) {
+      B.vehicles.update(i * .1, .1, false, null, 0)
+      // (where each one is now, a step later: behind its blade)
+      if (i % 50 === 49) for (const v of D.list) if (!v.parked && v.P?.ids?.[v.P.index(v.s)] !== 'field') cleared.set(v, [v.obj.position.x, v.obj.position.z])
+    }
+    expect(beacon.size).toBeGreaterThan(0)
+    const seen = [...cleared.values()]
+    expect(seen.length).toBeGreaterThan(0)
+    for (const [x, z] of seen) expect(F.depthAt(x, z)).toBeLessThan(LEFT + .05)
+    // and the snow still lies where no plough has been (the far corner of the board)
+    expect(F.depthAt(BOARD.x0 + 5, BOARD.z0 + 5)).toBeCloseTo(START, 5)
+  }, 30000)
 })
 
 describe('the snow showers run all winter', () => {

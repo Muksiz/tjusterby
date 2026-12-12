@@ -10,7 +10,7 @@ import path from 'node:path'
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, instancedBufferAttribute } from 'three/tsl'
 import { WorldStandardMaterial, standardMat, inViewZ } from '../src/world/material.js'
-import { snowify, buildWinter, snowUniforms } from '../src/world/winter.js'
+import { snowify, roadSnowify, buildWinter, snowUniforms } from '../src/world/winter.js'
 import { buildSnowGlobe } from '../src/world/snowglobe.js'
 import { gemify } from '../src/world/gem.js'
 import { clipUnderLots } from '../src/world/kit.js'
@@ -149,6 +149,13 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       clipUnderLots(mRoad); gemify(mRoad)
       const roadOut = compileShaders(new THREE.Mesh(geo, mRoad), isWebGPU)
       expect(roadOut.fs).toContain('discard')
+      // (and the snow on the road that the ploughs clear: sampled from the board's snow texture)
+      const mPaved = standardMat({ color: 0x333333 }); mPaved.userData.noSnow = true
+      clipUnderLots(mPaved); roadSnowify(mPaved); gemify(mPaved)
+      expect(mPaved.customProgramCacheKey()).toContain('roadsnow')
+      const pavedOut = compileShaders(new THREE.Mesh(geo, mPaved), isWebGPU)
+      expect(pavedOut.fs.length).toBeGreaterThan(roadOut.fs.length)
+      expect(pavedOut.fs).toMatch(/texture|textureSample/)
 
       // 3. Water + gem
       const depthTex = new THREE.DataTexture(new Uint8Array(16), 4, 4, THREE.RedFormat, THREE.UnsignedByteType)

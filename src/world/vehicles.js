@@ -213,6 +213,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const HAX_ROAD = L.map.haxRoad ?? 'r12'
   // winter's cap on everyone's speed, km/h and units a second (weather)
   let capKmh = Infinity, capU = Infinity, winterNow = 0, fallNow = 0
+  // the snow on the roads that the ploughs clear (roadsnow.js, from winter.js; null: none)
+  let roadSnow = null
   const root = new THREE.Group()
   scene.add(root)
   const all = [] // pickable { obj, kind }
@@ -1380,6 +1382,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           // salt and sand behind it, a puff every SPRAY seconds)
           const vs = v.ls === undefined || still ? 0 : Math.abs(v.s - v.ls) / Math.max(dt, 1e-3)
           v.ls = v.s
+          // (ploughing: on the road with the blade down, its beacon flashing, the snow cleared where it passes)
+          const ploughing = !!v.gear && !tn && !v.parked && vs > .5 && v.P.ids?.[v.P.index(v.s)] !== 'field'
+          if (ploughing && roadSnow && !still) roadSnow.plough(o.position.x + Math.cos(o.rotation.y) * DH * .5, o.position.z - Math.sin(o.rotation.y) * DH * .5)
           if (v.gear && !calm && !tn && vs > 2 && vs < 60 && v.P.ids?.[v.P.index(v.s)] !== 'field' && (v.spray = (v.spray ?? 0) - dt) <= 0) {
             v.spray = SPRAY
             const c = Math.cos(o.rotation.y), sn = Math.sin(o.rotation.y), y = o.position.y
@@ -1389,7 +1394,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           // (hazards on while it turns round at the tip loaded, and while it tips; its side markers blink with them, else
           // with its indicators coming up to a turn, and are off parked in the yard)
           const haz = !still && !!(v.tip || v.tipQ || (!!v.turn && ud.load.visible && v.s > 0))
-          ud.hazard?.(haz, t)
+          ud.hazard?.(haz, t, ploughing)
           v.blinkSide = haz ? 2 : v.parked ? null : tn || v.dockStage || !v.P ? 0 : blinkSide(turnsCached(v.P), v.s, v.dir)
           ud.markers?.(v.blinkSide, t)
           stuckAt(o, v)
@@ -2608,6 +2613,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // night: 0 by day, 1 at night; it thins out the background traffic
     // winter's speed cap (speeds.js winterCap: k, winter's strength, and fall, how hard it snows)
     weather(k, fall = 0) { capKmh = winterCap(k, fall); capU = kmh(capKmh); winterNow = k; fallNow = fall },
+    // the snow on the roads for the ploughs to clear (winter.js roadSnow; null: none)
+    setRoadSnow(f) { roadSnow = f ?? null },
     get cap() { return capKmh },
     update(t, dt, still, blockedAt = null, night = 0) {
       blocked = blockedAt; calm = still; worldT = t

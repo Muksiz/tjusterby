@@ -6,10 +6,11 @@ import * as THREE from 'three/webgpu'
 import {
   uniform, renderGroup, Fn, If, float, vec2, vec3, sin, dot, cross, dFdx, dFdy, fract, floor,
   length, smoothstep, mix, max, clamp, uv, positionWorld, positionView, normalWorldGeometry,
-  instancedBufferAttribute, varying, diffuseColor, materialColor,
+  instancedBufferAttribute, varying, diffuseColor, materialColor, texture,
 } from 'three/tsl'
-import { lerp } from './geo.js'
+import { lerp, BOARD } from './geo.js'
 import { snowFall } from './speeds.js'
+import { roadSnowField, N as SNOW_N } from './roadsnow.js'
 
 const uSnow = uniform(0).setGroup(renderGroup)
 export const snowUniforms = { uSnow }
@@ -47,6 +48,35 @@ export function snowify(m) {
   }
   m.needsUpdate = true
 }
+// Snow on the paved roads (roadsnow.js): the field's bases in a half-float texture over the board, its level in a
+// uniform; the depth is how far the level stands over a texel's base. The main board's winter (buildWinter's roads)
+// keeps them; uRoadOn is 0 while another board's on show (Lovisa's roads share the materials and take none)
+const roadTex = new THREE.DataTexture(new Uint16Array(SNOW_N * SNOW_N), SNOW_N, SNOW_N, THREE.RedFormat, THREE.HalfFloatType)
+roadTex.magFilter = roadTex.minFilter = THREE.LinearFilter
+roadTex.needsUpdate = true
+const uRoadLevel = uniform(0).setGroup(renderGroup), uRoadOn = uniform(0).setGroup(renderGroup)
+// the board's rectangle: x0, z0 and the width and depth of a cell
+const uRoadRect = uniform(new THREE.Vector4(0, 0, 1, 1)).setGroup(renderGroup)
+export function roadSnowify(m) {
+  if (!m?.isWorldStandardMaterial || m.fx.roadSnow) return
+  m.fx.roadSnow = {
+    key: 'roadsnow',
+    apply() {
+      If(uRoadOn.mul(uSnow).greaterThan(0.001), () => {
+        const posW = positionWorld
+        // (a texel's middle on its cell's: cell i at x0 + i * cx)
+        const tuv = posW.xz.sub(uRoadRect.xy).div(uRoadRect.zw).add(.5).div(SNOW_N)
+        const d = clamp(uRoadLevel.sub(texture(roadTex, tuv).r), 0, 1)
+        // (the thin layer a plough leaves shows the asphalt; packed snow a little uneven in tone, in soft waves)
+        const n = sin(posW.x.mul(0.9).add(sin(posW.z.mul(0.37)).mul(2))).mul(sin(posW.z.mul(0.8).add(posW.x.mul(0.21)))).mul(0.5).add(0.5)
+        const k = smoothstep(0.16, 0.6, d).mul(uSnow).mul(uRoadOn)
+        diffuseColor.rgb.assign(mix(diffuseColor.rgb, vec3(0.8, 0.83, 0.87).mul(float(0.95).add(n.mul(0.05))), k.mul(0.96)))
+      })
+    },
+  }
+  m.needsUpdate = true
+}
+
 export function snowifyScene(scene) {
   scene.traverse(o => {
     if (!o.material) return
@@ -88,7 +118,7 @@ function snowfall(n) {
 }
 
 // set(on) switches the season; update() fades the snow, freezes the water and hides the boats on the ice
-export function buildWinter(scene, { water, boats, quality, reduce }) {
+export function buildWinter(scene, { water, boats, quality, reduce, roads = false }) {
   const wm = water.material
   const summer = { color: wm.color.clone(), opacity: wm.opacity, roughness: wm.roughness, ns: wm.normalScale.x }
   const ice = new THREE.Color(0x8fb2c4)
@@ -100,10 +130,31 @@ export function buildWinter(scene, { water, boats, quality, reduce }) {
   }
   const centre = new THREE.Vector3(), lastCentre = new THREE.Vector3(), fwd = new THREE.Vector3()
   let on = false, k = 0, t = 0, first = true
+  // the snow on the roads (roads: this board's; roadsnow.js), and how long since its texture was last sent
+  let field = null, sent = 0
+  const half = roadTex.image.data
+  const upload = () => {
+    const rows = field.take()
+    if (!rows) return
+    const b = field.base, lv = field.level
+    // (clamped to the level less 1: deeper than that shows no different, and the half floats keep their precision)
+    for (let i = rows[0] * SNOW_N; i < (rows[1] + 1) * SNOW_N; i++) half[i] = THREE.DataUtils.toHalfFloat(Math.max(b[i], lv - 1.5))
+    roadTex.needsUpdate = true
+  }
+  const fieldFor = () => {
+    if (field && field.board.x0 === BOARD.x0 && field.board.x1 === BOARD.x1 && field.board.z0 === BOARD.z0 && field.board.z1 === BOARD.z1) return
+    field = roadSnowField(BOARD); field.reset()
+  }
 
   return {
     // now: skip the fade (when the map loads)
-    set(v, now = false) { on = !!v; if (now) k = +on },
+    set(v, now = false) {
+      // (a new winter: the roads under fresh snow)
+      if (roads && v && !on) { fieldFor(); field.reset() }
+      on = !!v; if (now) k = +on
+    },
+    // the snow on the roads (roadsnow.js; null on a board without): the ploughs clear it
+    get roadSnow() { if (roads) fieldFor(); return field },
     get on() { return on },
     // how hard it snows now, 0..1 (speeds.js snowFall: showers that come and go; the cars slow down in them)
     get fall() { return k * snowFall(t) },
@@ -114,6 +165,15 @@ export function buildWinter(scene, { water, boats, quality, reduce }) {
       t += dt
       k = reduce ? +on : Math.max(0, Math.min(1, k + (on ? dt : -dt) / 2.5))
       uSnow.value = k
+      uRoadOn.value = roads ? 1 : 0
+      if (roads && k > 0) {
+        fieldFor()
+        field.grow(dt, this.fall)
+        // (renormalising moves every base: all rows then)
+        if ((sent += dt) > .25) { sent = 0; upload() }
+        uRoadLevel.value = field.level
+        uRoadRect.value.set(field.x0, field.z0, field.cx, field.cz)
+      }
       wm.color.copy(summer.color).lerp(ice, k)
       if (wm.userData.uIce) wm.userData.uIce.value = k
       wm.opacity = lerp(summer.opacity, .9, k)

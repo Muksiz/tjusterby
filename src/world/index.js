@@ -612,7 +612,7 @@ export async function createWorld(container, hooks, opts = {}) {
   let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
   const sky = buildSky(scene, renderer, { hemi, sun, bg, quality: curQuality })
   const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
-  const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce })
+  const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, roads: true })
   winter.set(winterAt(seasonMode, yearT), true)
   // (snow first: its patch has to sit inside gemify's, winter.js)
   progress('Förbereder utsikten…', .95)
@@ -1052,6 +1052,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (endAnim) { endAnim.t += elapsed; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     // (winter's speed caps on the roads: 100 km/h, 80 while it snows, speeds.js)
     vehicles.weather(winterK, winter.fall)
+    vehicles.setRoadSnow(winter.on ? winter.roadSnow : null)
     vehicles.update(clock, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
     sites.update(clock, frozen ? 0 : dt, night, reduce, winterK, frozen ? 0 : elapsed)
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log

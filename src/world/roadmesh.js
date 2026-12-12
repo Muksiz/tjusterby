@@ -7,6 +7,7 @@
 import * as THREE from 'three/webgpu'
 import { gravelTile } from './gravel.js'
 import { standardMat } from './material.js'
+import { roadSnowify } from './winter.js'
 import { BOARD, rng, lerp, clamp, dLine } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
 import { TYPES, segsAt, lenOf, nearestOn, parkingBays } from './roadgraph.js'
@@ -128,8 +129,10 @@ export function runsOf(a, b, ok) {
   for (let k = a; k < b; k++) { if (!ok(k)) continue; let j = k; while (j < b && ok(j)) j++; out.push([k, j]); k = j }
   return out
 }
-// ploughed: paved roads and rail take no snow in winter (see winter.js)
+// ploughed: paved roads and rail take no snow on what faces up in winter (see winter.js); the roads' own (paved) have
+// the snow that lies on them until a plough clears it instead (roadSnowify, roadsnow.js)
 export const clear = m => { m.userData.noSnow = true; return m }
+const paved = m => { roadSnowify(clear(m)); return m }
 
 // ---------- textures ----------
 // asphalt; the motorway's has its median and lane lines (plain: none)
@@ -207,21 +210,21 @@ export function haxBump(s, o) {
 let MATS = null
 function mats() {
   if (MATS) return MATS
-  const asphalt = kind => clear(standardMat({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
+  const asphalt = kind => paved(standardMat({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
   const lip = color => { const m = standardMat({ color, roughness: .95, side: THREE.DoubleSide }); m.userData.noSnow = true; return m }
-  const paint = color => clear(standardMat({ color, roughness: .75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
+  const paint = color => paved(standardMat({ color, roughness: .75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
   MATS = {
     surface: { vag: asphalt('road'), ramp: asphalt('road'), gata: asphalt('gata'), motorvag: asphalt('e18') },
-    cobble: clear(standardMat({ map: cobbleTexture(), roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
-    cobbleNode: clear(standardMat({ map: cobbleTexture(true), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
+    cobble: paved(standardMat({ map: cobbleTexture(), roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    cobbleNode: paved(standardMat({ map: cobbleTexture(true), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
     gravel: gravelMaterial(),
     // a junction's own asphalt, the road through it's (plain: no lines), under the roads that meet there
-    node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, clear(standardMat({ map: roadTexture(k, true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))])),
-    ringTop: clear(standardMat({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, paved(standardMat({ map: roadTexture(k, true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))])),
+    ringTop: paved(standardMat({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     lip: lip(0x585a5c), lipE18: lip(0x4d5054), lipGravel: lip(0x8a7a5c), lipCobble: lip(0x6e6a64),
     white: paint(0xefefe6), yellow: paint(0xe9c444),
-    ringPaint: clear(standardMat({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })),
-    turnPaint: clear(standardMat({ color: 0xefefe6, roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })),
+    ringPaint: paved(standardMat({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })),
+    turnPaint: paved(standardMat({ color: 0xefefe6, roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })),
     bridge: standardMat({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide }),
     rail: standardMat({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide }),
     post: standardMat({ color: 0x9aa0a3, metalness: .5, roughness: .4 }),
