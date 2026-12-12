@@ -2,10 +2,11 @@
 // tipping bed, the club's badge on its sides) and the hydraulic cylinder that tips the bed (dumper-ifk-barrel.js,
 // dumper-ifk-rod.js; the two trucks share it: their pivots are in the same places), imported together with
 // scripts/model-import.js --bed --cylinder. IFK's cab is painted (the model's magenta, in IFK's blue), Jokerit's is always
-// its dark red. Hazard lights, the roof beacon, side markers, and winter gear.
+// its dark red. Hazard lights, the roof beacons, side markers, and winter gear (the plough and the salt spreader,
+// imported with it: --attach).
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
-import { part, merge, box, cone, cyl, MAT, mesh } from '../../world/kit.js'
+import { part, merge, box, cone, MAT, mesh } from '../../world/kit.js'
 import { vehicle } from './parts.js'
 import { noPick, addBeams, BLINK_OFF, BLINK_ON, blinkSprite, markerSides } from './lights.js'
 import { splitTris } from './shape.js'
@@ -16,6 +17,8 @@ import { rest as ifkBed } from './dumper-ifk-bed.js'
 import { rest as jokBed } from './dumper-jokerit-bed.js'
 import { rest as barrelGeo } from './dumper-ifk-barrel.js'
 import { rest as rodGeo } from './dumper-ifk-rod.js'
+import * as plow from './dumper-ifk-plough.js'
+import * as salt from './dumper-ifk-salter.js'
 
 // ---------- the bed and its cylinder ----------
 // the bed tips about HINGE (its back edge); the cylinder's barrel turns about FRAME_PIVOT on the frame, and its rod slides
@@ -56,15 +59,16 @@ const loadGeo = merge([
 
 // ---------- lamps ----------
 // the orange lamps, sorted by where they are: the turn signals at the corners (the front's outer tenth, the back's) flash as
-// hazards; the two on the cab roof are the beacon; the rest, low along the sides, are side markers
+// hazards; the two on the cab roof are the beacons (left, right); the rest, low along the sides, are side markers
 const LEN = (ifk.rest.computeBoundingBox(), ifk.rest.boundingBox), END = (LEN.max.x - LEN.min.x) * .1
-const amber = blink => splitTris(blink, (x, y, z) => y > 3 ? 'beacon' : x > LEN.max.x - END || x < LEN.min.x + END ? 'haz' : z < 0 ? 'markL' : 'markR')
+const amber = blink => splitTris(blink, (x, y, z) => y > 3 ? (z < 0 ? 'beaconL' : 'beaconR') : x > LEN.max.x - END || x < LEN.min.x + END ? 'haz' : z < 0 ? 'markL' : 'markR')
 const AMBER = { ifk: amber(ifk.blink), jok: amber(jok.blink) }
-// where the hazards glow: each corner's lamps' middle, and over the beacon
+// where the hazards glow: each corner's lamps' middle; and the beacons, over each
 const glowAt = geo => { const p = geo.attributes.position, by = {}
   for (let i = 0; i < p.count; i++) { const k = (p.getX(i) > 0 ? 'f' : 'r') + (p.getZ(i) > 0 ? 'R' : 'L'); (by[k] ??= new THREE.Box3()).expandByPoint(new THREE.Vector3().fromBufferAttribute(p, i)) }
   return Object.values(by).map(b => b.getCenter(new THREE.Vector3())) }
-const HAZ_GLOW = glowAt(AMBER.ifk.haz), BEACON_GLOW = (AMBER.ifk.beacon.computeBoundingBox(), AMBER.ifk.beacon.boundingBox.getCenter(new THREE.Vector3()))
+const centre = geo => (geo.computeBoundingBox(), geo.boundingBox.getCenter(new THREE.Vector3()))
+const HAZ_GLOW = glowAt(AMBER.ifk.haz), BEACON_GLOW = ['beaconL', 'beaconR'].map(k => centre(AMBER.ifk[k]).add(new THREE.Vector3(0, .3, 0)))
 const BEACON_OFF = standardMat({ color: 0xff8a1a, roughness: .4 })
 BEACON_OFF.userData.noSnow = true
 // the headlights proper, which cast the beams: the outermost of the low white lamps (the rest, up on the cab and its roof,
@@ -79,19 +83,11 @@ const paintMat = (() => { const m = MAT.vcShiny.clone(); m.color.set(IFK_BLUE); 
 const SHADOW = { cab: { ifk: shadowBox(ifk.rest), jok: shadowBox(jok.rest) }, bed: { ifk: shadowBox(BED.ifk), jok: shadowBox(BED.jok) } }
 
 // winter gear (Kullo åkeri's, fetched from the depot): a plough blade on the front, angled to throw the snow to the right,
-// on its frame with marker poles at its tips; and a salt spreader on the back (a hopper over a spinning disc). Hidden
-// until fitted: userData.gear(plough, salter)
-const PLOUGH = 0xf0a81c
-const ploughGeo = merge([
-  part(box(.3, 1.15, 3.7), PLOUGH, { x: 5.95, y: .8, ry: -.38 }),
-  part(box(.12, .25, 3.7), 0x2a2a2a, { x: 6, y: .2, ry: -.38 }), // the cutting edge
-  part(box(1.1, .3, .3), 0x333333, { x: 5.05, y: .85 }), part(box(.25, .6, 1.4), 0x333333, { x: 4.65, y: .85 }),
-  ...[[6.65, 1.7], [5.25, -1.7]].flatMap(([x, z]) => [part(box(.08, 1.3, .08), 0xd8281c, { x, y: 2, z }), part(box(.09, .3, .09), 0xffffff, { x, y: 2.3, z })]),
-])
-const salterGeo = merge([
-  part(box(.9, 1.1, 2.1), 0x5d6670, { x: -5.05, y: 1.75 }), part(box(.6, .5, 1.2), 0x4b535c, { x: -5.05, y: 1 }),
-  part(cyl(.55, .55, .08, 16), 0x2c2c2c, { x: -5.2, y: .55 }), part(box(.2, .2, 2.4), 0xf0a81c, { x: -5.5, y: 2.35 }),
-])
+// and a salt spreader on the back, each on its mount (dumper-ifk-plough.js, dumper-ifk-salter.js: the same on Jokerit's,
+// whose frame is the same). Hidden until fitted: userData.gear(plough, salter)
+// (the plough's and the spreader's own amber lamps, left and right: they flash with the beacons on that side)
+const gearLamps = M => M.blink ? splitTris(M.blink, (x, y, z) => z < 0 ? 'L' : 'R') : {}
+const GEAR = { plough: { rest: plow.rest, lamps: gearLamps(plow) }, salter: { rest: salt.rest, lamps: gearLamps(salt) } }
 // the loads in winter: snow from a building site's piles (for Svinö) and sanding gravel (for a väglag)
 const LOADS = {
   snow: standardMat({ color: 0xf2f6fb, roughness: .9 }),
@@ -109,21 +105,32 @@ export const dumper = () => {
   addBeams(g, BEAM.x, BEAM.z, BEAM.y)
   // the amber lamps: hazards (and their glow), the beacon, the side markers (userData.markers)
   const lamp = (geo, m) => { const q = new THREE.Mesh(geo, m); q.raycast = noPick; g.add(q); return q }
-  const haz = lamp(AMBER.ifk.haz, BLINK_OFF), beacon = lamp(AMBER.ifk.beacon, BEACON_OFF)
+  const haz = lamp(AMBER.ifk.haz, BLINK_OFF), beacons = ['beaconL', 'beaconR'].map(k => lamp(AMBER.ifk[k], BEACON_OFF))
   const marks = ['markL', 'markR'].map(k => lamp(AMBER.ifk[k], BLINK_OFF))
   markerSides(g, marks.map(m => [m]))
   const sprite = blinkSprite()
-  const glow = [...HAZ_GLOW, BEACON_GLOW.clone().setY(BEACON_GLOW.y + .3)].map(p => { const q = new THREE.Sprite(sprite); q.position.copy(p); q.scale.setScalar(2); q.visible = false; q.raycast = noPick; g.add(q); return q })
+  const glow = [...HAZ_GLOW, ...BEACON_GLOW].map(p => { const q = new THREE.Sprite(sprite); q.position.copy(p); q.scale.setScalar(2); q.visible = false; q.raycast = noPick; g.add(q); return q })
+  // the winter gear, each with its own lamps (left, right)
+  const gear = Object.fromEntries(Object.entries(GEAR).map(([k, G]) => {
+    const m = mesh(G.rest, MAT.vc); m.visible = false; g.add(m)
+    const side = ['L', 'R'].map(sd => { const q = G.lamps[sd] && new THREE.Mesh(G.lamps[sd], BEACON_OFF); if (q) { q.raycast = noPick; m.add(q) } return q })
+    return [k, { m, side }]
+  }))
   let was = -1
-  // userData.hazard(on, t, beacon): the hazards blinking (while it tips) and the beacon with them; beacon: the beacon alone,
-  // twice in quick succession every 0.8 s, as a plough's does (while it ploughs)
+  // userData.hazard(on, t, beacon): the hazards blinking (while it tips) and the beacons with them; beacon: the beacons
+  // alone (while it ploughs), left and right in turn, each twice in quick succession, as a plough's do; the plough's and
+  // the spreader's lamps flash with the beacon on their side
   g.userData.hazard = (on, t, beaconOn = false) => {
-    const lit = on && (t * 1.6) % 1 < .5, f = (t * 1.25) % 1
-    const bl = lit || (beaconOn && (f < .12 || (f > .24 && f < .36)))
-    const st = +lit * 2 + +bl
+    const lit = on && (t * 1.6) % 1 < .5, f = (t * 1.25) % 1, dbl = u => u < .12 || (u > .2 && u < .32)
+    const L = lit || (beaconOn && f < .5 && dbl(f)), R = lit || (beaconOn && f >= .5 && dbl(f - .5))
+    const st = +lit * 4 + +L * 2 + +R
     if (st === was) return
-    was = st; haz.material = lit ? BLINK_ON : BLINK_OFF; beacon.material = bl ? BLINK_ON : BEACON_OFF
-    glow.forEach((q, i) => { q.visible = i === glow.length - 1 ? bl : lit })
+    was = st; haz.material = lit ? BLINK_ON : BLINK_OFF
+    ;[L, R].forEach((b, i) => {
+      beacons[i].material = b ? BLINK_ON : BEACON_OFF
+      for (const G of Object.values(gear)) if (G.side[i]) G.side[i].material = b ? BLINK_ON : BEACON_OFF
+    })
+    glow.forEach((q, i) => { q.visible = i < HAZ_GLOW.length ? lit : i === HAZ_GLOW.length ? L : R })
   }
   // the bed (userData.bed, hinged at HINGE) with its load (userData.load), and the cylinder that tips it
   const bed = new THREE.Group(); bed.position.set(...H); g.add(bed)
@@ -143,14 +150,12 @@ export const dumper = () => {
     const k = j ? 'jok' : 'ifk', M = K[k]
     body.geometry = M.rest; front.geometry = M.front; rear.geometry = M.rear; paint.visible = !j
     cabShadow.geometry = SHADOW.cab[k]; bedShadow.geometry = SHADOW.bed[k]; bedMesh.geometry = BED[k]
-    haz.geometry = AMBER[k].haz; beacon.geometry = AMBER[k].beacon; marks.forEach((m, i) => { m.geometry = AMBER[k][i ? 'markR' : 'markL'] })
+    haz.geometry = AMBER[k].haz; beacons.forEach((m, i) => { m.geometry = AMBER[k][i ? 'beaconR' : 'beaconL'] }); marks.forEach((m, i) => { m.geometry = AMBER[k][i ? 'markR' : 'markL'] })
     if (!globalThis.__ASSET_TRACE) { body.raycast = boxRay(M.rest); bedMesh.raycast = boxRay(BED[k]) }
     g.userData.jokerit = !!j
   }
   g.userData.bed = bed; g.userData.load = load
-  const plough = mesh(ploughGeo, MAT.vc), salter = mesh(salterGeo, MAT.vc)
-  plough.visible = salter.visible = false; g.add(plough, salter)
-  g.userData.gear = (p, sl = p) => { plough.visible = !!p; salter.visible = !!sl; g.userData.geared = !!p }
+  g.userData.gear = (p, sl = p) => { gear.plough.m.visible = !!p; gear.salter.m.visible = !!sl; g.userData.geared = !!p }
   // (what it carries: null, the gravel as drawn; 'snow' or 'sand')
   g.userData.loadKind = k => { load.material = LOADS[k] ?? MAT.vc; g.userData.carries = k ?? null }
   return g

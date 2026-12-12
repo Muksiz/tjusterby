@@ -271,6 +271,18 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     // the barrel on the frame's pivot, the rod toward the bed's
     expect(R.barrel[0].at[0]).toBeGreaterThan(R.rod[0].at[0])
     expect(() => placeRig(truck, bed, parseObj(tinkerObj([[0x61676a, [[0, 10, -1, 1, 0, 2]]]])), { length: 5 })).toThrow(/blue/)
+    // winter gear (--attach), each on the truck's mount of its own size, drawn elsewhere: not counted in the length, its lamps kept
+    const truck2 = parseObj(tinkerObj([
+      [0x61676a, [[-2, 50, -10, 10, 1, 8]]], [0xffffff, [[50, 51, -8, -6, 5, 7], [50, 51, 6, 8, 5, 7]]],
+      [0x00ff00, [[-1, 1, -1, 1, 9, 11]]], [0x0000ff, [[29, 31, -1, 1, 5, 7]]],
+      [0x00ff80, [[50, 52, -6, 6, 2, 6]]], [0x00ff80, [[-3, -1, -2, 2, 3, 5]]],
+    ]))
+    const plough = parseObj(tinkerObj(sh(300, 0, [[0x525252, [[2, 20, -15, 15, 0, 10]]], [0xff8000, [[15, 16, 14, 15, 9, 10]]], [0x00ff80, [[0, 2, -6, 6, 2, 6]]]])))
+    const salter = parseObj(tinkerObj(sh(-300, 0, [[0xa7adb1, [[-10, -2, -8, 8, 3, 12]]], [0x00ff80, [[-2, 0, -2, 2, 3, 5]]]])))
+    const G = placeRig(truck2, bed, cyl, { length: 5.3 }, { plough, salter })
+    expect(G.attach.plough.some(p => p.role === 'blink')).toBe(true); expect(G.attach.plough.some(p => p.role === 'mount')).toBe(false)
+    expect(G.mounts.plough[0]).toBeCloseTo(27 * k, 2); expect(G.mounts.salter[0]).toBeCloseTo(-26 * k, 2)
+    expect(Math.max(...G.attach.plough.map(p => p.at[0]))).toBeGreaterThan(Math.max(...G.truck.map(p => p.at[0])))
   })
   test('the dump truck (dumpTruck.js): the cylinder follows the bed, the rod stays in the barrel; IFK painted, Jokerit not', async () => {
     const { dumper, HINGE, FRAME_PIVOT, BED_PIVOT, TIP_MAX, IFK_BLUE } = await import('../src/assets/vehicles/dumpTruck.js')
@@ -297,7 +309,13 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     const { BLINK_ON, MARK_ON } = await import('../src/assets/vehicles/lights.js')
     const lit = () => g.children.filter(c => c.material === BLINK_ON).length
     ud.hazard(false, .1); ud.markers(0, .1); expect(lit()).toBe(0); expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
-    ud.hazard(true, .1); expect(lit()).toBe(2); ud.hazard(false, 0, true); expect(lit()).toBe(1)
+    ud.hazard(true, .1); expect(lit()).toBe(3)
+    // ploughing: the beacons alone, left then right, and the plough's and the spreader's lamps with the one on their side
+    ud.gear(true)
+    const gearLit = () => g.children.filter(c => c.visible).flatMap(c => c.children).filter(c => c.material === BLINK_ON)
+    const sideOf = m => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox.max.z < 0 ? 'L' : 'R' }
+    ud.hazard(false, 0, true); expect(lit()).toBe(1); expect(gearLit().map(sideOf)).toEqual(['L', 'L'])
+    ud.hazard(false, .4, true); expect(lit()).toBe(1); expect(gearLit().map(sideOf)).toEqual(['R', 'R'])
   })
   test('running lights count in the front quarter (a trailer\'s front markers), headlights only in the front tenth', () => {
     const P = placeShapes(parseObj(tinkerObj([
