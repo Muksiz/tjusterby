@@ -264,6 +264,22 @@ export function rampMerge(N, sn, far) {
   return { line, lane: lane.length, exit, mseg: seg.id, marks, y: Q[2] }
 }
 
+// does a ramp's line, from point `from` (its merge lane's end) to arc length `upTo`, come so near another road (not
+// the motorway) that their asphalt would touch?
+function rampTooClose(N, line, from, upTo) {
+  const xs = line.map(p => p[0]), zs = line.map(p => p[1]), pad = TYPES.ramp.w / 2 + 7
+  const box = [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad]
+  const near = Object.values(N.segs).filter(seg => TYPES[seg.type]?.kind !== 'e18' && seg.pts.some(q => q[0] > box[0] && q[0] < box[2] && q[1] > box[1] && q[1] < box[3]))
+  let s = 0
+  for (let i = 1; i < line.length; i++) {
+    s += dist(line[i], line[i - 1])
+    if (i < from) continue
+    if (s > upTo) break
+    for (const seg of near) if (nearestOn(seg.pts, line[i]).d < (TYPES.ramp.w + TYPES[seg.type].w) / 2 + .3) return true
+  }
+  return false
+}
+
 // the line a road takes from a to b: straight, or curved through via (a quadratic Bézier), every 1.5 units
 export function pathLine(a, b, via = null) {
   if (!via) return resample([[a[0], a[1], 0], [b[0], b[1], 0]])
@@ -338,6 +354,9 @@ export function planRoad(N, type, a, b, via, env = {}) {
     if (out.merge && i < out.merge.lane && i > 4) { const o = segNear(N, p, T.w * .9); if (o && o.seg.id !== out.merge.mseg) return err('En annan väg är i vägen.') }
   }
   if (wet > MAX_WATER) return err('För långt över vatten för en bro.')
+  // a ramp's curve away from the motorway clear of the other roads beside it (it can't cross them, and one running
+  // along it would lie on its asphalt), up to the last few units before its far end, where it meets its road
+  if (out.merge && rampTooClose(N, line, out.merge.lane, L - T.w - 8)) return err('En annan väg är i vägen.')
   // the network it meets: where it crosses a segment (not one it starts or ends on), and the angles at its ends
   const endSeg = new Set([a.seg, b.seg].filter(Boolean)), endNodes = new Set([a.node, b.node].filter(Boolean))
   const sOn = q => nearestOn(line, q).s

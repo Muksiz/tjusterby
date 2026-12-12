@@ -1,8 +1,8 @@
 // The map's road graph (roads.js) written out as the game's road network (src/world/roadgraph.js), with
 // heights, bridges and the motorway's ramps. No IO. The board's rectangle must be set first (geo.js setBoard).
 import { toNet } from './roads.js'
-import { lenOf, nearestOn, dirAt, crossPieces, dist } from './geom.js'
-import { heightsOf, buildRoad, TYPES, RoadError } from '../../src/world/roadgraph.js'
+import { lenOf, nearestOn, dirAt, crossPieces, dist, pointAt, unit } from './geom.js'
+import { heightsOf, buildRoad, planRoad, TYPES, RoadError } from '../../src/world/roadgraph.js'
 
 // where two edges cross without a junction: [{ a, b, sa, sb, at }] (s: arc length along each)
 export function crossings(edges) {
@@ -79,35 +79,96 @@ export function writeNet(G, board, env) {
   for (const e of edges) H.set(e.id, heights(e, over.get(e.id) ?? []))
   const N = toNet(G, board, { nodeY: n => ny.get(n.id), heights: e => H.get(e.id) })
   // the ramps
+  const { ramps, refused } = placeRamps(N, [...(G.links ?? []), ...(EXTRA_LINKS[board] ?? [])], env)
+  gentleRamps(N, env)
+  return { N, ramps, refused }
+}
+
+// Ramps the map's data has no link for, as links: [{ pts: [a point on the motorway, the road it leads to] }] by board
+export const EXTRA_LINKS = {
+  main: [
+    // Kungsporten onto the E18 towards Helsingfors: from Västra Mannerheimleden (where the off-ramp from the east comes
+    // in), down past Kungsporten, between its car park and the motorway
+    { pts: [[1385.08, 440.77], [1408, 367]] },
+  ],
+}
+
+// Where a ramp meets the street network: never right beside the motorway (a crossing road is still on its bridge's
+// embankment there, and the ramp would join it at the bridge's end), at least TERM units out from its middle line, on
+// the ramp's own side of it, within REACH of where the map's link ends.
+const TERM = 20, REACH = 45
+// the ends a ramp from the motorway towards `end` can have: [{ snap, d: the score, lower first }], an existing
+// junction (a ramp's terminal two ramps share) preferred to a new one on a road
+export function rampEnds(N, end) {
+  const e18 = Object.values(N.segs).filter(s => TYPES[s.type].kind === 'e18')
+  const far = p => e18.every(s => nearestOn(s.pts, p).d >= TERM)
+  const across = p => e18.some(s => s.pts.some((q, i) => i && crossPieces(end, p, s.pts[i - 1], q)))
+  const ok = p => dist(p, end) <= REACH && far(p) && !across(p)
+  const roads = s => TYPES[s.type].kind === 'road', out = []
+  for (const n of Object.values(N.nodes)) {
+    if (n.kind === 'edge' || n.kind === 'merge' || n.kind === 'turn') continue
+    const p = [n.x, n.z], at = Object.values(N.segs).filter(s => s.a === n.id || s.b === n.id)
+    if (at.some(roads) && ok(p)) out.push({ snap: { node: n.id, at: p }, d: dist(p, end) - 6 })
+  }
+  for (const s of Object.values(N.segs)) {
+    if (!roads(s)) continue
+    const L = lenOf(s.pts)
+    for (let t = MIN_END; t <= L - MIN_END; t += 3) {
+      const q = pointAt(s.pts, t), p = [q[0], q[1]]
+      if (ok(p)) out.push({ snap: { seg: s.id, at: p }, d: dist(p, end) })
+    }
+  }
+  return out.sort((a, b) => a.d - b.d)
+}
+const MIN_END = 9, TRIES = 30, SLIDES = [0, 12, 24, 36]
+// The motorway's ramps, from the map's links (each { pts }: from the motorway to the road it leads to), built onto N
+// with the game's own builder. Each ramp's far end is the best of rampEnds that the builder takes (planRoad: not too
+// sharp, clear of the other roads), joining its road square on rather than glancing along it. { ramps, refused }
+export function placeRamps(N, links, env) {
   let ramps = 0
   const refused = []
-  const segOfType = (p, r, ok) => {
-    let best = null
-    for (const s of Object.values(N.segs)) {
-      if (!ok(s)) continue
-      const o = nearestOn(s.pts, p)
-      if (o.d < r && (!best || o.d < best.d)) best = { seg: s.id, at: o.q, d: o.d, s: o.s, L: lenOf(s.pts) }
-    }
-    return best
-  }
-  for (const L of G.links ?? []) {
-    const P = L.pts, m = segOfType(P[0], 7, s => TYPES[s.type].kind === 'e18')
+  for (const L of links) {
+    const P = L.pts, m = segOfType(N, P[0], 7, s => TYPES[s.type].kind === 'e18')
     if (!m) { refused.push('no motorway at its end'); continue }
-    const end = P[P.length - 1]
-    let far = null
-    const nd = Object.values(N.nodes).filter(n => n.kind !== 'edge' && n.kind !== 'merge').map(n => ({ n, d: Math.hypot(n.x - end[0], n.z - end[1]) })).sort((a, b) => a.d - b.d)[0]
-    if (nd && nd.d < 4) far = { node: nd.n.id, at: [nd.n.x, nd.n.z] }
-    else { const s = segOfType(end, 4, s => TYPES[s.type].kind === 'road'); far = s && s.s > 9 && s.s < s.L - 9 ? { seg: s.seg, at: s.at } : { at: end } }
+    const end = P[P.length - 1], M = N.segs[m.seg].pts, dM = dirAt(M, m.s)
+    // (where it leaves the motorway: where the link does, or further back from its far end if the ramp needs room)
+    const back = Math.sign((end[0] - m.at[0]) * dM[0] + (end[1] - m.at[1]) * dM[1]) || 1
+    let best = null, why = 'no road near its end'
+    for (const slide of SLIDES) {
+      const s0 = m.s - back * slide
+      if (s0 < 2 || s0 > m.L - 2) continue
+      const q = pointAt(M, s0), start = { seg: m.seg, at: [q[0], q[1]] }
+      for (const c of rampEnds(N, end).slice(0, TRIES)) {
+        const plan = planRoad(N, 'ramp', start, c.snap, null, env)
+        if (plan.error) { why = plan.error; continue }
+        // (how square it meets its road: 0 along it, 1 across)
+        const k = plan.line.length - 1, u = unit(plan.line[k][0] - plan.line[k - 3][0], plan.line[k][1] - plan.line[k - 3][1])
+        const rd = c.snap.node ? null : dirAt(N.segs[c.snap.seg].pts, nearestOn(N.segs[c.snap.seg].pts, c.snap.at).s)
+        const square = rd ? Math.abs(u[0] * rd[1] - u[1] * rd[0]) : 1, score = c.d + (1 - square) * 25 + slide * .5
+        if (!best || score < best.score) best = { start, snap: c.snap, score }
+      }
+      if (best) break
+    }
+    if (!best) { refused.push(why); continue }
     try {
-      buildRoad(N, 'ramp', { seg: m.seg, at: m.at }, far, null, env, null)
+      buildRoad(N, 'ramp', best.start, best.snap, null, env, null)
       ramps++
     } catch (err) {
       if (!(err instanceof RoadError)) throw err
       refused.push(err.message)
     }
   }
-  gentleRamps(N, env)
-  return { N, ramps, refused }
+  return { ramps, refused }
+}
+// the segment of N nearest p within r that ok takes: { seg, at, d, s, L }
+function segOfType(N, p, r, ok) {
+  let best = null
+  for (const s of Object.values(N.segs)) {
+    if (!ok(s)) continue
+    const o = nearestOn(s.pts, p)
+    if (o.d < r && (!best || o.d < best.d)) best = { seg: s.id, at: o.q, d: o.d, s: o.s, L: lenOf(s.pts) }
+  }
+  return best
 }
 
 // A junction a road bridge lifts stays where it is, and the ways in climb to it gently: every road near it is raised
