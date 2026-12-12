@@ -7,7 +7,7 @@
 ## Höjdpunkter
 
 - **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data och höjddata från Lantmäteriverket: den verkliga trakten runt Tjusterby i ungefär skala 1:12 000, där vägar, hus och träd står i spelets storlek. Dagen går över i natt och tillbaka (sol/måne-knappen växlar mellan dag, natt och dygnet runt), sommar blir vinter (löv/snöflinga-knappen: sommar, vinter eller årstiderna som växlar), och pendlarna kör till jobbet på dagen och hem igen.
-- **Kameran:** Dra eller WASD (och piltangenterna) för att flytta, högerdra eller Q/E för att vrida, hjul eller mellanslag/Shift för att höja och sänka (zooma), R för att flytta snabbare. Tangenterna läses efter var de sitter, så WASD fungerar även med Dvorak, AZERTY och andra layouter.
+- **Kameran:** Dra eller WASD (och piltangenterna) för att flytta, högerdra eller Q/E för att vrida, mushjulet för att zooma, R eller mellanslag för att höja kameran och C eller F för att sänka den. Håll ner Shift för att flyga snabbare. Tangenterna läses efter var de sitter, så WASD fungerar även med Dvorak, AZERTY och andra layouter.
 - **Politik & press:** Ge kuvert, ordna korvgrillfester och bjud fullmäktige på hummermiddag.
 - **Syntetiserad ljudbild:** Ljudeffekter, bilradio och kamerastyrd ambiens.
 
@@ -87,7 +87,7 @@ tjusterby/
 │       ├── sites.js                # Byggarbetsplatser, flygplats, stationer och fester
 │       ├── towns.js                # Kungsportens parkering och höbalarna
 │       ├── nature.js               # Skogen på flygfältet, båtar och måsar
-│       ├── keys.js                 # Kameran från tangentbordet (WASD, pilar, Q/E, mellanslag/Shift, R)
+│       ├── keys.js                 # Kameran från tangentbordet (WASD, pilar, Q/E, R/mellanslag, C/F, Shift)
 │       ├── refineryplan.js         # Sköldviks raffinaderi: cisterner, kulor, processenhet, rörbryggor, kontrollrum och arbetare
 │       ├── tanker.js / voyage.js   # Tankfartyget vid Sköldvik och dess tidtabell
 │       ├── fishing.js              # Sommar- och vinterfiske öster om Sköldvik

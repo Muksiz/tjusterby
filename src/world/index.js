@@ -747,13 +747,11 @@ export async function createWorld(container, hooks, opts = {}) {
     render: () => renderer.render(where === 'lovisa' ? lv.scene : scene, camera),
   })
   let down = null, mouse = null, hoverAcc = 0
-  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, Space up, Shift down, R fast;
+  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, Space/R up, C/F down, Shift fast;
   // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
   const keys = createKeys()
   // (Space and the arrows would scroll the page, and Space press a button just clicked: the camera has them instead)
-  // (while the road tools are open, Shift is theirs: it turns off the angle snap, and must not lower the camera)
   const typing = e => {
-    if (roadEd && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) return true
     const a = document.activeElement
     return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible'))
   }
