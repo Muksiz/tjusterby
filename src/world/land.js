@@ -203,6 +203,17 @@ export const TIPS = Object.fromEntries(Object.entries(TIP_SPEC).map(([k, sp]) =>
 // board's: the old board has no Svinö). The spur runs at a right angle from the road's edge to the bank
 export const SNOW_TIP_SPEC = { svino: [[1849, 541], [1830, 545]] }
 export const SNOW_TIPS = {}
+// The winter round (vehicles.js roam's chain): gravel from the yard or a gravel pit to a truck's väglag tip, then snow
+// from a snow pile (where the towns' ploughed snow is heaped) to the snow tip, then gravel again from the nearer of
+// the yard and the pits. WINTER_SPEC: near which points (world units, this map) each is put, off the street nearest
+// with open ground (fleet.js placeDirt, as the tips); SNOW_PILES and GRAVEL_PITS: their spurs [a, b], as TIPS
+export const WINTER_SPEC = {
+  piles: { kungsporten: [1291, 378], tjusterby: [954, 640] },
+  pits: { e18: [1172, 642], borga: [1681, 207] },
+}
+export const SNOW_PILES = {}, GRAVEL_PITS = {}
+export const PILE_NAMES = { kungsporten: 'Snöupplag vid Kungsporten', tjusterby: 'Snöupplag i Tjusterby' }
+export const PIT_NAMES = { e18: 'Grustag vid E18', borga: 'Grustag i Borgå' }
 // where a truck stops at the snow tip: on the bank, SNOW_BACK short of the spur's end (its tail out over the water)
 export const SNOW_BACK = 2
 export const snowEnd = ([a, b]) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [lerp(b[0], a[0], SNOW_BACK / d), lerp(b[1], a[1], SNOW_BACK / d)] }

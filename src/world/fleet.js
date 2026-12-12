@@ -4,7 +4,7 @@
 // haul tracks to the building sites (world/land.js TIPS, HAULS), worked out afresh for this map.
 import { lerp, sampleCurve, BOARD } from './geo.js'
 import {
-  SITES, DC_SPOTS, oldAt, BUS_ST, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, TIPS, TIP_SPEC, SNOW_TIPS, SNOW_TIP_SPEC, HAULS,
+  SITES, DC_SPOTS, oldAt, BUS_ST, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, TIPS, TIP_SPEC, SNOW_TIPS, SNOW_TIP_SPEC, WINTER_SPEC, SNOW_PILES, GRAVEL_PITS, PILE_NAMES, PIT_NAMES, HAULS,
   tipEnd, snowEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
 } from './land.js'
 import { AIR } from '../data.js'
@@ -59,6 +59,17 @@ export function placeDirt(P, clear, rail = null, wet = null) {
   if (wet) for (const [k, [at, to]] of Object.entries(SNOW_TIP_SPEC)) {
     const sp = shoreSpur(P, at[0], at[1], { to, clear, wet })
     if (sp) SNOW_TIPS[k] = sp
+  }
+  // the snow piles and gravel pits (WINTER_SPEC): spurs to a patch with room beside it for a heap and its loader
+  for (const [T, spec] of [[SNOW_PILES, WINTER_SPEC.piles], [GRAVEL_PITS, WINTER_SPEC.pits]]) {
+    for (const k of Object.keys(T)) delete T[k]
+    // (clear of the tips' and of each other's patches; a smaller one where there's no room for the bigger)
+    const taken = () => [...Object.values(TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].map(t => t[1])
+    const apart = (x, z) => clear(x, z) && taken().every(t => Math.hypot(t[0] - x, t[1] - z) > 40)
+    for (const [k, at] of Object.entries(spec)) {
+      const sp = spurNear(P, at[0], at[1], { len: 20, clear: apart, room: 16 }) ?? spurNear(P, at[0], at[1], { len: 16, clear: apart, room: 12 })
+      if (sp) T[k] = sp
+    }
   }
   const railD = rail?.railD ?? (() => 99)
   // (the ground a haul track crosses: open, and off the railway's embankment)
@@ -328,6 +339,24 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     const w = fromYard(sp[0])
     if (w) routes.snowTips[k] = Object.assign(route([...w, ['field', sp[0], snowEnd(sp), 0]]), { snowTip: k })
   }
+  for (const [k, Q] of Object.entries(routes.dumpers)) Q.tipKey = k
+  // the winter round's legs (vehicles.js roam's chain): from one stop's patch back out along its spur, by the streets
+  // to the next and in along its spur to its patch. The stops (routes.stops): 'tip:<k>' (TIPS), 'pile:<k>'
+  // (SNOW_PILES), 'snow:<k>' (SNOW_TIPS) and 'pit:<k>' (GRAVEL_PITS); the legs: tip to pile, pile to snow tip, snow tip
+  // to pit, pit to tip, each way there is (routes.legs['<from>><to>'])
+  const stops = routes.stops = {}
+  for (const [k, sp] of Object.entries(TIPS)) stops['tip:' + k] = { sp, end: tipEnd(sp) }
+  for (const [k, sp] of Object.entries(SNOW_PILES)) stops['pile:' + k] = { sp, end: tipEnd(sp) }
+  for (const [k, sp] of Object.entries(SNOW_TIPS)) stops['snow:' + k] = { sp, end: snowEnd(sp) }
+  for (const [k, sp] of Object.entries(GRAVEL_PITS)) stops['pit:' + k] = { sp, end: tipEnd(sp) }
+  routes.legs = {}
+  const ids = pre => Object.keys(stops).filter(id => id.startsWith(pre))
+  for (const [fa, fb] of [['tip:', 'pile:'], ['pile:', 'snow:'], ['snow:', 'pit:'], ['pit:', 'tip:']]) {
+    for (const A of ids(fa)) for (const B of ids(fb)) {
+      const a = stops[A], b = stops[B], w = streets(a.sp[0], b.sp[0])
+      if (w) routes.legs[A + '>' + B] = Object.assign(route([['field', a.end, a.sp[0], 0], ...w.pieces, ['field', b.sp[0], b.end, 0]]), { leg: true, from: A, to: B })
+    }
+  }
   // the drivers' rest without coffee: each parks in a bay of its own in the yard; the loading spot and the dock as on
   // the board
   routes.yard = Array.from({ length: Y.bays }, (_, i) => {
@@ -365,6 +394,8 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   ;(routes.lastbilHem ?? []).forEach((Q, i) => goal(Q, 'Hem till Kullo åkeri', null, `TANK:hem-${i + 1}`))
   const TIP_NAMES = { skoldvik: 'Sköldvik', tjusterby: 'Tjusterby', borga: 'Borgå', hindhar: 'Hindhår', svino: 'Svinö' }
   for (const [k, Q] of Object.entries(routes.dumpers)) goal(Q, `Tippar i ${TIP_NAMES[k] ?? k}`, 'Hem till Box Schakt, lastar', `DUMP:${k}`)
+  const stopName = id => { const [t, k] = id.split(':'); return t === 'tip' ? `tippen i ${TIP_NAMES[k] ?? k}` : t === 'pile' ? PILE_NAMES[k] ?? k : t === 'pit' ? PIT_NAMES[k] ?? k : `snötippen vid ${TIP_NAMES[k] ?? k}` }
+  for (const [id, Q] of Object.entries(routes.legs)) goal(Q, `Till ${stopName(Q.to)}`, null, `DUMP:${id}`)
   for (const [k, Q] of Object.entries(routes.snowTips)) goal(Q, `Tippar snö i älven vid ${TIP_NAMES[k] ?? k}`, 'Hem till Box Schakt med grus', `DUMP:snö-${k}`)
   routes.coffee?.forEach((Q, i) => goal(Q, 'Fika på Biltema', 'Från fikat', `DUMP:fika-${i + 1}`))
   routes.yard.forEach((Q, i) => goal(Q, 'Vilar på gården', 'Från gården', `DUMP:gård-${i + 1}`))

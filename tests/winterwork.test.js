@@ -1,5 +1,5 @@
 // Box Schakt's dump trucks in winter (speeds.js dumperGear/dumperLoad/dumperCap, vehicles.js roam): plough and salt
-// spreader fitted at the yard, snow from the building sites and the yard (to the snow tip), ploughing at 50 at most.
+// spreader fitted at the yard, snow from the building sites and sanding gravel from the yard, ploughing at 50 at most.
 // The fleet runs on the main map (tests/mainmap.js); sendHome puts a truck just short of the yard so a refit takes
 // seconds of sim time, not a whole trip.
 import './canvas-stub.js'
@@ -37,13 +37,12 @@ describe('dump trucks through the seasons', () => {
     B.vehicles.weather(1, 0)
     D.set(2)
     for (const v of D.list) { expect(v.gear).toBe(true); expect(v.obj.userData.geared).toBe(true) }
-    // home with winter on: the load it takes at the yard is the yard's snow, for the snow tip (snowtip.test.js)
+    // home with winter on: the load it takes at the yard is sand, for its tip (and on round: snowtip.test.js)
     const v = D.list[0]
     expect(D.sendHome(v.obj)).toBe(true)
     let loaded = null
     for (let i = 0; i < 600 && !loaded; i++) { step(1); if (v.obj.userData.load.visible) loaded = v.obj.userData.carries }
-    expect(loaded).toBe('snow')
-    expect(v.P.snowTip).toBe('svino')
+    expect(loaded).toBe('sand')
     // summer: the gear stays on until it is next home, then comes off, and the load is the gravel as drawn
     B.vehicles.weather(0, 0)
     step(1)

@@ -1,10 +1,10 @@
-// The snow tip at Svinö (land.js SNOW_TIPS, fleet.js placeDirt/fleetRoutes, vehicles.js roam): in winter Box Schakt's
-// loader fills the dump trucks with the yard's snow, they tip it into the river at Svinö, the loader there fills them
-// with gravel and they tip that at the yard. Trucks are put near the ends of their trips (no whole trips in real time).
+// The dump trucks' winter round (land.js SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, fleet.js placeDirt/fleetRoutes legs,
+// vehicles.js roam nextStop): gravel to their tips, snow from a pile to the river at Svinö, gravel from a pit (or the
+// yard) back to their tips. Trucks are put near the ends of their legs (no whole trips in real time).
 import './canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { mainMap, mainRoutes, mainBoard, restoreMap } from './mainmap.js'
-import { SNOW_TIPS, snowEnd } from '../src/world/land.js'
+import { SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIPS, snowEnd } from '../src/world/land.js'
 
 describe('where the snow tip is', () => {
   afterAll(() => restoreMap())
@@ -30,39 +30,62 @@ describe('where the snow tip is', () => {
   })
 })
 
-describe('the winter haul', () => {
+describe('the winter round', () => {
   let B, D
   const step = (n, dt = .1) => { for (let i = 0; i < n; i++) B.vehicles.update(0, dt, false, null, 0) }
   const until = (f, n = 3000) => { for (let i = 0; i < n; i++) { if (f()) return true; step(1) } return f() }
   beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers; D.set(0) })
   afterAll(() => { B.vehicles.weather(0, 0); D.set(0); restoreMap() })
 
-  test('snow from the yard to the river, gravel from there back to the yard; in summer the usual tips', () => {
+  test('stops beside the way: the snow piles and gravel pits on open ground, legs between them', () => {
+    const R = mainRoutes(mainMap())
+    expect(Object.keys(SNOW_PILES).sort()).toEqual(['kungsporten', 'tjusterby'])
+    expect(Object.keys(GRAVEL_PITS).sort()).toEqual(['borga', 'e18'])
+    for (const id of ['pile:kungsporten', 'pile:tjusterby']) expect(R.legs[`${id}>snow:svino`]).toBeDefined()
+    for (const id of ['pit:e18', 'pit:borga']) { expect(R.legs[`snow:svino>${id}`]).toBeDefined(); expect(R.legs[`${id}>tip:tjusterby`]).toBeDefined() }
+    for (const k of Object.keys(TIPS)) expect(Object.keys(R.legs).some(id => id.startsWith(`tip:${k}>pile:`))).toBe(true)
+  })
+
+  test('gravel to its tip, snow from a pile to the river at Svinö, gravel from a pit back to its tip; home in summer', () => {
     B.vehicles.weather(1, 0)
     D.set(1)
     const v = D.list[0], ud = v.obj.userData
-    // home: loaded with snow, for Svinö
+    const kind = () => (ud.load.visible ? ud.carries ?? 'gravel' : null)
+    // home: loaded with sand for its own tip
     expect(D.sendHome(v.obj)).toBe(true)
     expect(until(() => ud.load.visible && v.dir > 0)).toBe(true)
-    expect(ud.carries).toBe('snow')
-    expect(v.P.snowTip).toBe('svino')
-    // (put near the end of the trip) it tips the snow, and is filled with gravel by the loader there
+    expect(ud.carries).toBe('sand')
+    const tip = v.P.tipKey
+    expect(tip).toBeDefined()
+    // (each leg, put near its end) at its tip it tips, and turns onto the leg to a snow pile
     v.s = v.P.len - 25
-    let tipped = false, filling = false
-    expect(until(() => { tipped ||= v.tip && ud.carries === 'snow'; filling ||= !!D.gravelLoading(); return v.dir < 0 && ud.load.visible && ud.carries === null && !v.gravel })).toBe(true)
-    expect(tipped).toBe(true); expect(filling).toBe(true)
-    expect(ud.carries).toBe(null)
-    expect(v.wait).toBeLessThanOrEqual(0)
-    // (put near the yard on the way back) it tips the gravel at home and takes the next load of snow
-    v.s = Math.min(v.s, 40)
-    let tipHome = false
-    expect(until(() => { tipHome ||= v.tip && v.s === 0 && ud.carries === null; return tipHome && ud.load.visible && ud.carries === 'snow' })).toBe(true)
-    // summer: back to its own tip, with gravel as drawn
+    let tipped = false
+    expect(until(() => { tipped ||= v.tip; return v.P.leg && v.P.from === `tip:${tip}` && !v.tip && !v.turn && v.wait <= 0 })).toBe(true)
+    expect(tipped).toBe(true); expect(kind()).toBe(null)
+    expect(v.P.to.startsWith('pile:')).toBe(true)
+    // at the pile the loader there fills it with snow, and it sets off for Svinö
+    v.s = v.P.len - 25
+    let seen = false
+    expect(until(() => { seen ||= D.stopLoads().some(q => q.obj === v.obj); return v.P.leg && v.P.from.startsWith('pile:') && v.fillKind == null && !v.turn && v.wait <= 0 })).toBe(true)
+    expect(seen).toBe(true); expect(kind()).toBe('snow')
+    expect(v.P.to).toBe('snow:svino')
+    // at Svinö it tips the snow into the river, then off for gravel: to the nearer of a pit and the yard
+    v.s = v.P.len - 25
+    tipped = false
+    expect(until(() => { tipped ||= v.tip && ud.carries === 'snow'; return tipped && !v.tip && !v.turn && v.wait <= 0 })).toBe(true)
+    expect(kind()).toBe(null)
+    expect(v.P.leg ? v.P.from : 'yard').toBe('snow:svino')
+    expect(v.P.to.startsWith('pit:')).toBe(true)
+    // at the pit it is filled with gravel and heads for its own tip
+    v.s = v.P.len - 25
+    expect(until(() => v.P.leg && v.P.from.startsWith('pit:') && v.fillKind == null && !v.turn && v.wait <= 0)).toBe(true)
+    expect(kind()).toBe('sand')
+    expect(v.P.to).toBe(`tip:${tip}`)
+    // summer: from its tip home along its own path
     B.vehicles.weather(0, 0)
-    expect(D.sendHome(v.obj)).toBe(true)
-    expect(until(() => !v.gear && ud.load.visible && v.dir > 0)).toBe(true)
-    expect(v.P.snowTip).toBeUndefined()
-    expect(ud.carries).toBe(null)
+    v.s = v.P.len - 25
+    expect(until(() => !v.P.leg && v.dir < 0)).toBe(true)
+    expect(v.P.tipKey).toBe(tip)
   }, 30000)
 })
 

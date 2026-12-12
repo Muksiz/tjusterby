@@ -6,7 +6,7 @@ import { standardMat } from './material.js'
 import { rng, sampleCurve, clipToBoard, slicePolyline, Path, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, MAT, mesh, instanced } from './kit.js'
 import { samplesOf, extrude, runsOf, clear, bridges } from './roadmesh.js'
-import { BAY, haulEnd, tipEnd, snowEnd } from './land.js'
+import { BAY, haulEnd, tipEnd } from './land.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
 
 function ballastTexture() {
@@ -229,7 +229,7 @@ export function routeKit(L, out) {
 // The dump trucks' dirt roads (buildRoads, and the map: src/world/fleet.js): a haul track to each building
 // site in HAULS (shown from when its project is bought: haulRoads), and a tip site at each of TIPS, its spur, turning
 // patch and pile (grey gravel while a väglag's order is driven: tips)
-export function dirtWorks(L, group, HAULS, TIPS, SNOW_TIPS = {}) {
+export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
   // their haul tracks off the road ('field' pieces): a dirt road laid on the ground from where it leaves the road to the
   // site, with two ruts (shown from when its project is bought: haulRoads)
   const dirtMat = standardMat({ color: 0x8b7553, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
@@ -320,9 +320,10 @@ export function dirtWorks(L, group, HAULS, TIPS, SNOW_TIPS = {}) {
     g.add(pile)
     return pile
   })
-  // the snow tip's spur (SNOW_TIPS): to a patch of bare earth on the river bank, with no pile (the snow goes into the
-  // water; sites.js puts the gravel heap and its loader beside it)
-  const snowRoads = Object.values(SNOW_TIPS).map(sp => { const g = dirtRoad(sp[0], snowEnd(sp)); g.visible = true; return g })
+  // the spurs to the winter round's other stops (stopSpurs: [where it leaves the road, where the truck stands]): the
+  // snow tip on the river bank, the snow piles, the gravel pits, each to a patch of bare earth (sites.js stopSite draws
+  // what stands there)
+  const snowRoads = stopSpurs.map(([a, e]) => { const g = dirtRoad(a, e); g.visible = true; return g })
   return {
     dirtRoad, piles, snowRoads,
     tips(grey) { for (const p of piles) p.traverse(m => { if (m.isMesh) m.material = grey ? gravelMat : earthMat }) },
