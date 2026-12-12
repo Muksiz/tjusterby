@@ -1,5 +1,6 @@
 // Hamarin SEO. Terrace level is y=0, quay at z=12. Batch the fixed parts and the seasonal fleet separately.
 import * as THREE from 'three/webgpu'
+import { parkedGS } from '../vehicles/gs.js'
 import { box, cyl, gable, part, merge, mesh, signMesh, MAT } from '../../world/kit.js'
 import { BERTHS, PIER_X, SCREEN_X } from '../../world/hamari.js'
 import { derbyCanvas } from '../../world/badges.js'
@@ -40,9 +41,12 @@ function restaurant(parts, windows) {
   b(0x737880, -4, 7.35, 0, 1.08, .14, 1)
 }
 
+export const forecourtBike = () => parkedGS().rotateY(-.1).translate(10.85, -.21, 4.6)
+
 // Road-side parking and the blue and white marine fuel dispenser beside the terrace.
 function forecourt(parts) {
   const b = block(parts)
+  parts.push(forecourtBike())
   b(0x65696b, 11.25, -.82, 1, 6.5, .61, 10)
   for (let z = -3.8; z <= 5.9; z += 2.4) b(trim, 10.6, -.21, z, 4.5, .025, .09)
   for (let i = 0; i < 3; i++) b(wood, 8.8 + .5 * i, -.38, 6.9, .55, .38 - .105 * i, 1.8)
