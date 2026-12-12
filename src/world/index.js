@@ -979,6 +979,7 @@ export async function createWorld(container, hooks, opts = {}) {
     dm.update(clock, dt, frozen)
     bales.update(dt)
     hindharMan.update(clock, night, reduce)
+    houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist, camera)
     overlay.update(camera, container.clientWidth, container.clientHeight, dt)

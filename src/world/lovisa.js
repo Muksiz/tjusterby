@@ -101,7 +101,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   L.loops = loop ? { valkom: loop } : {}
   const offLoop = o => !loop || Math.hypot(o.x - loop.C[0], o.z - loop.C[1]) > 16 + Math.max(o.w, o.d) / 2
   houses.splice(0, houses.length, ...houses.filter(offLoop))
-  buildHouses(scene, houses, L.height)
+  const houseMesh = buildHouses(scene, houses, L.height)
   // (no tree on a house, a landmark, the loop or a railway; no road through a landmark either, roadtool.js)
   const siteList = Object.entries(ROOM).map(([k, r]) => ({ x: SITES[k][0], z: SITES[k][1], w: r * 1.42, d: r * 1.42 }))
   const hg = houseGrid([...houses, ...siteList, ...(loop ? [{ x: loop.C[0], z: loop.C[1], w: 30, d: 30 }] : []),
@@ -343,6 +343,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
         people.instanceMatrix.needsUpdate = true
       }
       emit.update(dt, still)
+      houseMesh.updateDetails(eye)
       forest.update(at, dist, camera)
       return terrain.update(eye)
     },
