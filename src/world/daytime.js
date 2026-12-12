@@ -3,7 +3,8 @@
 // or the cycle (CYCLE seconds a day, the default in normal play). Switching to day or night eases forward through dusk or
 // dawn (EASE of the clock a second); a night cruise in Kreppelby (cruise) holds it at night whatever the mode.
 export const DAY_T = .34, NIGHT_T = .85
-export const CYCLE = 480
+export const CYCLE = 10 * 60
+const DUSK = .7
 export const EASE = .28
 export const TIME_MODES = ['day', 'night', 'cycle']
 // the mode the button goes to next
@@ -11,9 +12,16 @@ export const nextMode = mode => TIME_MODES[(TIME_MODES.indexOf(mode) + 1) % TIME
 // where the clock is headed in mode (null: on round, the cycle)
 export const targetOf = (mode, cruise = false) => cruise || mode === 'night' ? NIGHT_T : mode === 'day' ? DAY_T : null
 // one step of the clock: { tod, to } (to: where it is easing to, or null while it runs round)
-export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual = false } = {}) {
+export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual = false, winter = false } = {}) {
   const to = targetOf(mode, cruise)
-  if (to == null) return { tod: (tod + dt / CYCLE) % 1, to }
+  if (to == null) {
+    // Keep the sky phase continuous when seasons change. Step in seconds so a frame crossing
+    // dusk or dawn spends its remaining time at the new rate.
+    const day = winter ? 5 * 60 : 6 * 60, night = CYCLE - day
+    const elapsed = tod < DUSK ? tod / DUSK * day : day + (tod - DUSK) / (1 - DUSK) * night
+    const t = (elapsed + dt) % CYCLE
+    return { tod: t < day ? t / day * DUSK : DUSK + (t - day) / night * (1 - DUSK), to }
+  }
   if (tod === to) return { tod, to }
   // Give the trails about 1.5 seconds on the dark half of each manual switch.
   const rate = manual && !cruise && tod >= .7 ? .1 : EASE

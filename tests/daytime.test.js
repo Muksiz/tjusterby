@@ -48,14 +48,25 @@ describe('time of day', () => {
     expect(stepTod(.78, 'cycle', .05, { manual: true })).toEqual(stepTod(.78, 'cycle', .05))
   })
 
-  test('the cycle runs round once in CYCLE seconds', () => {
-    let tod = DAY_T, night = 0
-    const dt = .5
-    for (let k = 0; k < CYCLE / dt; k++) { tod = stepTod(tod, 'cycle', dt).tod; if (tod > .7) night++ }
-    expect(tod).toBeCloseTo(DAY_T, 5)
-    // (the sun is down for about 30 % of it)
-    expect(night * dt / CYCLE).toBeGreaterThan(.25)
-    expect(night * dt / CYCLE).toBeLessThan(.35)
+  for (const [season, day, night] of [['summer', 360, 240], ['winter', 300, 300]]) {
+    test(`automatic ${season} lasts ${day} seconds by day and ${night} by night`, () => {
+      const advance = (tod, dt) => stepTod(tod, 'cycle', dt, { winter: winterAt(season) }).tod
+      expect(advance(0, day)).toBeCloseTo(.7)
+      expect(advance(.7, night)).toBeCloseTo(0)
+      expect(advance(0, day + night / 2)).toBeCloseTo(NIGHT_T)
+      expect(advance(NIGHT_T, night / 2 + day / 2)).toBeCloseTo(.35)
+      let tod = DAY_T
+      for (let i = 0; i < 6000; i++) tod = advance(tod, .1)
+      expect(tod).toBeCloseTo(DAY_T, 7)
+    })
+  }
+
+  test('changing season keeps the current sky phase and only changes automatic speed', () => {
+    const summer = stepTod(0, 'cycle', 180).tod
+    expect(stepTod(summer, 'cycle', 150, { winter: true }).tod).toBeCloseTo(.7)
+    for (const mode of ['night', 'day']) {
+      expect(stepTod(.78, mode, .05, { winter: true, manual: true })).toEqual(stepTod(.78, mode, .05, { manual: true }))
+    }
   })
 
   test('a night cruise holds it at night whatever the mode', () => {

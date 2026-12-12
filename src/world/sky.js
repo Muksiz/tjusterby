@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu'
 import { instancedBufferAttribute, texture, varying, materialOpacity, uniform, renderGroup, vec3, positionGeometry, smoothstep } from 'three/tsl'
 import { clamp, smooth, lerp, rng } from './geo.js'
 
-// tod: 0..1 round the clock (world/daytime.js: .34 midday, .85 midnight); the sun is up for about 70 % of it.
+// tod: 0..1 round the clock (world/daytime.js: .34 midday, .85 midnight); dusk is at .7 in both seasons.
 // Returns the direction to the sun (a unit vector, never quite under the horizon, so the shadows stay sane), how high
 // it is (sinE), how much it lights (up), how much night it is and how much dusk (both 0..1).
 export function sunAt(tod) {
