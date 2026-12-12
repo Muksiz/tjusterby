@@ -6,7 +6,7 @@ import { chunkLod, CHUNK, TERRAIN_SUPER } from '../src/world/lod.js'
 import { createTerrain, chunkGeometry, regionGeometry } from '../src/world/terrain.js'
 import { MAPS } from '../src/world/scale.js'
 import { buildSky } from '../src/world/sky.js'
-import { DAY_T, NIGHT_T } from '../src/world/daytime.js'
+import { DAY_T, NIGHT_T, starLapse } from '../src/world/daytime.js'
 
 const P = (x, z, y, w = 5) => Object.assign([x, z], { y, w })
 
@@ -340,10 +340,23 @@ describe('sky live quality support', () => {
       const highHemi = hemi.intensity
       expect(highEnv).toBeGreaterThan(.4)
 
+      const trails = sky.stars.children[0]
+      const dusk = { at, eye, far: 9500, lapse: starLapse(DAY_T, .78, 'night') }
+      sky.apply(.78, dusk)
+      expect(trails.visible).toBe(true)
+      expect(trails.geometry.instanceCount).toBe(1600)
+      expect(trails.material.opacity).toBeGreaterThan(0)
+      expect(sky.stars.scale.x * 15000).toBeLessThan(dusk.far)
+      sky.apply(.78, { at, eye })
+      expect(trails.visible).toBe(false)
+      expect(sky.stars.visible).toBe(true)
+
       // Switch to Low quality live
       pr = 1
       sky.setQuality('low')
       expect(sky.stars.count).toBe(400)
+      sky.apply(.78, dusk)
+      expect(trails.geometry.instanceCount).toBe(400)
       expect(sky.stars.material.size).toBeCloseTo(3.2, 5)
 
       sky.apply(DAY_T, { at, eye })

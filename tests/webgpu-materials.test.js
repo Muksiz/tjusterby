@@ -188,6 +188,7 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       const scS = new THREE.Scene()
       const sky = buildSky(scS, { getPixelRatio: () => 2 }, { hemi: new THREE.HemisphereLight(), sun: new THREE.DirectionalLight(), bg: new THREE.Color(), quality: 'high' })
       expect(compileShaders(sky.stars, isWebGPU).fs.length).toBeGreaterThan(100)
+      expect(compileShaders(sky.stars.children[0], isWebGPU).vs.length).toBeGreaterThan(200)
 
       // 9. Refinery flareFlame (MeshBasicNodeMaterial)
       const fl = flareFlame()
