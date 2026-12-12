@@ -315,39 +315,85 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 [data-theme=light] .loader.winter .loadbg{filter:blur(2px) brightness(1.04) saturate(.9)}
 .loader.hasbg .loadbg{opacity:1;transform:scale(1)}
 .loadstatus{position:relative;display:grid;grid-template-columns:auto auto;align-items:baseline;gap:12px 8px;
-  color:var(--text);--bearing:#ffc16b;transition:transform .45s ease,opacity .45s ease}
-[data-theme=light] .loadstatus{--bearing:#b04028}
+  color:var(--text);transition:transform .45s ease,opacity .45s ease}
 .loader.out .loadstatus{transform:translateY(-6px) scale(.97);opacity:0}
-.loader:not(.err) :is(#loadmsg,.loadpct){text-shadow:0 1px 2px var(--map),0 0 4px var(--map)}
-/* Keep the progress arc flat while the wire sphere turns around the dial. */
-.compass{grid-column:1/-1;justify-self:center;position:relative;width:min(160px,54vmin);aspect-ratio:1;
-  border-radius:50%;background:radial-gradient(circle at 35% 25%,rgb(var(--hi) / .16),transparent 65%),var(--map);
-  box-shadow:inset 0 -8px 18px #0003,0 6px 18px #0003}
-.compass svg,.dial{position:absolute;inset:0;width:100%;height:100%}
-.globe{position:absolute;inset:5%;transform-style:preserve-3d;transform:rotateZ(-24deg) rotateX(-16deg);
-  animation:globeTurn 14s linear infinite}
-.globe i{position:absolute;inset:0;border-radius:50%;border:1px solid currentColor;opacity:.38}
+.loader:not(.err) :is(.loadline,.loadpct){text-shadow:0 1px 2px var(--map),0 0 4px var(--map)}
+/* The loading compass is a gyroscope: two gimbal rings, the dial, its rose and its needle each turn inside the one before,
+   with a wire globe around them and a flat bezel outside. Every moving part is an HTML box or a whole
+   <svg>, animated by transform or opacity only, so the compositor keeps it going while building the map blocks the main thread. Depth
+   within the dial is in translate, which leaves transform to the spin: 'none' is the pose with everything facing north
+   (boot() in main.js settles there). Never put translate or scale in one rule with transform: the build's minifier drops them. The transforms outside the keyframes are the still pose for reduced motion. */
+/* an old ship's instrument in one of six colourings, drawn at random for each load by the script in index.html's head
+   (data-compass on <html>; silver and navy without it). Each sets every colour: --lit/--mid/--deep the metal, --ink its engraving,
+   --sea/--night the face, --paper its letters, --mark its degrees, --aged the rose, --red/--ruby and --silver/--pewter the needle's
+   two halves, --case/--hold the case and --tick its degrees */
+.compass{--lit:#dde3e8;--mid:#8493a0;--deep:#2c3742;--ink:#0f161d;--paper:#f2f5f7;--aged:#b4c0ca;--red:#922a2a;--ruby:#cf4a45;--silver:#f4f6f8;--pewter:#a3adb6;--sea:#20406a;--night:#0a1830;--case:#243242;--hold:#0b121b;--tick:#f2f5f7;--mark:#dde3e8;
+  color:var(--tick);font-family:Georgia,"Times New Roman",serif}
+[data-compass=copper] .compass{--lit:#eab898;--mid:#a9643f;--deep:#43241a;--ink:#1a0f0b;--paper:#f6e9dd;--aged:#d39a78;--red:#b5532c;--ruby:#e8824f;--silver:#f6efe4;--pewter:#b3a796;--sea:#1f4a3c;--night:#0a1f19;--case:#18312a;--hold:#08130f;--tick:#f6e9dd;--mark:#eab898}
+[data-compass=wine] .compass{--lit:#e4dfdc;--mid:#958b88;--deep:#3a3031;--ink:#170f11;--paper:#f7f1ee;--aged:#bfb5b1;--red:#b9a58f;--ruby:#efe0cc;--silver:#d5d0cd;--pewter:#8d8583;--sea:#6a1f30;--night:#2a0a13;--case:#331a20;--hold:#12080b;--tick:#f7f1ee;--mark:#e4dfdc}
+[data-compass=black] .compass{--lit:#e8e4da;--mid:#77746d;--deep:#2a2927;--ink:#0c0c0c;--paper:#f3efe6;--aged:#bdb9ae;--red:#9c2320;--ruby:#d9423a;--silver:#f3efe6;--pewter:#a5a198;--sea:#262626;--night:#0b0b0b;--case:#232323;--hold:#0a0a0a;--tick:#f3efe6;--mark:#e8e4da}
+[data-compass=birch] .compass{--lit:#e6ecdf;--mid:#8ea592;--deep:#2d4538;--ink:#0e1b15;--paper:#f4f6ec;--aged:#bccbb9;--red:#b04a35;--ruby:#e5745a;--silver:#f4f1e4;--pewter:#aab0a0;--sea:#1d5440;--night:#0a2419;--case:#1b3d2f;--hold:#0a1b14;--tick:#f4f6ec;--mark:#e6ecdf}
+[data-compass=slate] .compass{--lit:#ffffff;--mid:#aeb9c2;--deep:#56636f;--ink:#26313a;--paper:#22303a;--aged:#5d7486;--red:#a8322c;--ruby:#d8544a;--silver:#3b4b58;--pewter:#273540;--sea:#f7f8f8;--night:#ccd5db;--case:#51606d;--hold:#2b3640;--tick:#f3f6f8;--mark:#56636f}
+.compass{grid-column:1/-1;justify-self:center;position:relative;width:min(270px,64vmin);aspect-ratio:1;container-type:size;perspective:340cqw;
+  border-radius:50%;background:radial-gradient(circle at 42% 35%,var(--case),var(--hold) 78%);
+  box-shadow:inset 0 2px 16px #000a,0 8px 24px #0006}
+.compass :is(.lit,.mid,.deep,.sea,.night){stop-color:var(--c)}
+.compass .lit{--c:var(--lit)}.compass .mid{--c:var(--mid)}.compass .deep{--c:var(--deep)}.compass .sea{--c:var(--sea)}.compass .night{--c:var(--night)}
+.compass :is(svg,b),.gyro{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+.globe{position:absolute;inset:8%;transform-style:preserve-3d;transform:rotateZ(-24deg) rotateX(-16deg);
+  animation:globeTurn 24s linear infinite}
+.globe i{position:absolute;inset:0;border-radius:50%;border:1px solid var(--mid);opacity:.5}
 .globe i:nth-child(2){transform:rotateY(30deg)}
 .globe i:nth-child(3){transform:rotateY(60deg)}
-.globe i:nth-child(4){transform:rotateY(90deg);border:2px solid var(--bearing);opacity:.85}
+.globe i:nth-child(4){transform:rotateY(90deg);border:2px solid var(--mid);opacity:.9}
 .globe i:nth-child(5){transform:rotateY(120deg)}
 .globe i:nth-child(6){transform:rotateY(150deg)}
-.globe .parallel{transform:rotateX(90deg);border-color:var(--bearing);opacity:.8}
+.globe .parallel{transform:rotateX(90deg);opacity:.8}
 .globe .parallel:nth-last-child(2){inset:10%;transform:translateY(-37.5%) rotateX(90deg)}
 .globe .parallel:last-child{inset:10%;transform:translateY(37.5%) rotateX(90deg)}
 @keyframes globeTurn{to{transform:rotateZ(-24deg) rotateX(-16deg) rotateY(360deg)}}
-.dial{animation:dialTurn 10s linear infinite}
-@keyframes dialTurn{
-  from{transform:rotateX(24deg) rotateY(-16deg) rotateZ(0deg)}
-  50%{transform:rotateX(-24deg) rotateY(16deg) rotateZ(-180deg)}
-  to{transform:rotateX(24deg) rotateY(-16deg) rotateZ(-360deg)}
-}
-.needle{transform-box:fill-box;transform-origin:center;animation:compassTurn 2.4s linear infinite}
-@keyframes compassTurn{to{transform:rotate(360deg)}}
-.loadarc{stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p));transition:stroke-dashoffset .2s ease-out}
-#loadmsg{font-size:14px;font-weight:500;text-align:center}
+.gyro,.gimbal,.dial{transform-style:preserve-3d}
+.gimbal,.dial{position:absolute}
+/* a ring or the dial is solid: its faces stand apart with darker silver between */
+.compass b{border:.9cqw solid var(--deep)}
+.gimbal>svg:first-child{translate:0 0 1cqw}
+.gimbal>svg:nth-of-type(2){translate:0 0 -1cqw}
+.gimbal.outer{inset:11%;transform:rotateX(52deg);animation:tumbleX 15s linear infinite}
+.gimbal.inner{inset:9%;transform:rotateY(-38deg);animation:tumbleY 11s linear infinite}
+.dial{inset:9.5%;transform:rotateX(-30deg) rotateZ(-20deg);animation:dialTurn 19s linear infinite}
+.gimbal>b:nth-of-type(1){translate:0 0 -.5cqw}
+.gimbal>b:nth-of-type(3){translate:0 0 .5cqw}
+.dial b{border-color:var(--mid)}
+.dial b:nth-child(1){translate:0 0 -1.65cqw}
+.dial b:nth-child(2){translate:0 0 -1.1cqw}
+.dial b:nth-child(3){translate:0 0 -.55cqw}
+.dial b:nth-child(5){translate:0 0 .55cqw}
+.dial b:nth-child(6){translate:0 0 1.1cqw}
+.dial b:nth-child(7){translate:0 0 1.65cqw}
+/* the browser draws a turning layer once, flat, and then tilts that picture: the dial's are drawn at twice the size and scaled
+   down, or the letters blur (will-change stops Chromium from drawing them at the smaller size after all) */
+.dial svg{inset:-50%;width:200%;height:200%;scale:.5;will-change:transform}
+.dial .back{translate:0 0 -2.2cqw}
+.dial svg.back{transform:rotateY(180deg)}
+.dial .face{translate:0 0 2.2cqw}
+.rose{translate:0 0 3.6cqw;animation:spin 16s linear infinite reverse}
+.dial .needle{translate:0 0 6.5cqw}
+.needle{transform:rotate(32deg);animation:needleTurn 6s ease-in-out infinite}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes tumbleX{from{transform:rotateX(0deg)}to{transform:rotateX(360deg)}}
+@keyframes tumbleY{from{transform:rotateY(0deg)}to{transform:rotateY(-360deg)}}
+@keyframes dialTurn{from{transform:rotateX(0deg) rotateZ(0deg)}to{transform:rotateX(-360deg) rotateZ(-360deg)}}
+/* it swings round, overshoots north and quivers to rest before the next lap */
+@keyframes needleTurn{0%{transform:rotate(0deg)}48%{transform:rotate(386deg)}63%{transform:rotate(345deg)}76%{transform:rotate(368deg)}87%{transform:rotate(356deg)}100%{transform:rotate(360deg)}}
+.loadline{font-size:14px;font-weight:500;text-align:center}
+/* . then .. then ...: the dots always take up their room, so the line stands still */
+.dots i{font-style:normal;animation:1.5s step-end infinite}
+.dots i:nth-child(2){animation-name:dot2}
+.dots i:nth-child(3){animation-name:dot3}
+@keyframes dot2{0%{opacity:0}33.3%,100%{opacity:1}}
+@keyframes dot3{0%{opacity:0}66.6%,100%{opacity:1}}
 .loadpct{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.loader.err .loadbg,.loader.err .loadpct,.loader.err .compass{display:none}
+.loader.err .loadbg,.loader.err .loadpct,.loader.err .dots,.loader.err .compass{display:none}
 .loader.err .loadstatus{display:block;background:var(--glass);border-radius:18px;padding:14px 18px;max-width:min(360px,100%)}
 .loader.err #loadmsg{color:var(--warnt)}
 

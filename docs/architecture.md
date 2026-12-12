@@ -18,7 +18,7 @@ Data flows one way:
    - **Saves:** stored in `localStorage` (`tjusterby-idle`, or `tjusterby-idle-dev` with `?dev`; prefs in `tjusterby-3d-prefs`). Because the game is unpublished, saves and keys can break freely — never write migrations. `restore()` (in `game.js`) overlays saved data one level deep on `fresh()`.
    - **Layout:** `#mapbox` fills the viewport while the frosted-glass panel floats on the left (bottom sheet on mobile). `mapCover()` passes the covered width to `world.setCover`, and `world/view.js` shifts the camera frustum (`setViewOffset`) so the visible area stays centred. `tests/glass.test.js` checks theme contrast.
    - **Audio:** `src/sound.js` synthesises effects and location-aware ambience (driven by `world/listen.js`; beds always glide with `setTargetAtTime`, never start/stop abruptly). `src/radio.js` plays Radio Gupi (or worn cassette tape before `p_gupi`) while following a vehicle, using only public-domain covers and procedural synth bands.
-   - **Other UI helpers:** `src/icons.js` (SVG icons), `src/loader.js` (loading preview), `src/style.css` (themes, glass, responsive layout).
+   - **Other UI helpers:** `src/icons.js` (SVG icons), `src/loader.js` (loading preview; the gyroscope compass over it is markup in `index.html` and CSS, in one of six colourings picked at random by a script in the head, animated only by transform and opacity so it keeps turning while the map is built), `src/style.css` (themes, glass, responsive layout).
 
 3. **`src/world/` and `src/assets/` — 3D world.**
    - `world/index.js` runs the Three.js scene, camera, lighting, picking, following, and board travel (`main` and `lovisa`), returning the API consumed by `main.js`.

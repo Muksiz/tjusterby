@@ -732,7 +732,6 @@ function renderLoad(snap) {
   else if (snap.error) setLoading(false)
   const loader = $('#loader')
   if (!loader) return
-  loader.style.setProperty('--p', snap.progress.toFixed(4))
   loader.classList.toggle('err', snap.error)
   $('#loadmsg').textContent = snap.message
   const pct = $('#loadpct')
@@ -824,11 +823,11 @@ async function boot() {
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
   renderLoad(loadState.finish())
-  // Return both moving parts to north during the existing fade, from their current angles.
+  // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
   if (!reduce) {
-    for (const part of document.querySelectorAll('.compass .dial, .compass .needle')) {
+    for (const part of document.querySelectorAll('.gimbal, .dial, .rose, .needle')) {
       part.animate([{ transform: getComputedStyle(part).transform }, { transform: 'none' }],
-        { duration: 280, easing: 'ease-out', fill: 'forwards' })
+        { duration: 420, easing: 'ease-out', fill: 'forwards' })
     }
   }
   booted = true
@@ -1145,7 +1144,7 @@ $('#rreset').addEventListener('click', () => {
   if (!roadEd || !S.roads?.[roadEd.board]?.length) return roadStatus('Vägarna är redan som på kartan.')
   if (!confirm('Riva allt du byggt och återställa kartans egna vägar? Kartan laddas om.')) return
   S.roads = { ...S.roads }; delete S.roads[roadEd.board]; save()
-  renderLoad(loadState.reset('Återställer vägarna…'))
+  renderLoad(loadState.reset('Återställer vägarna'))
   $('#loader').classList.remove('out', 'err', 'hasbg')
   $('#loader').hidden = false
   location.reload()

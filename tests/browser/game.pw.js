@@ -33,6 +33,8 @@ test('the spinning needle stays pinned to the centre of the dial', async ({ page
     const offsets = await page.locator('.compass').evaluate(compass => {
       const needle = compass.querySelector('.needle')
       const pin = needle.querySelector('circle')
+      // hold the rings and the dial flat, so only the needle turns
+      for (const part of compass.querySelectorAll('.gimbal, .dial')) part.style.animation = part.style.transform = 'none'
       const [spin] = needle.getAnimations()
       spin.pause()
       const face = compass.getBoundingClientRect()

@@ -44,8 +44,8 @@ describe('loading screen state', () => {
     expect(err.error).toBe(true)
     expect(err.message).toBe('Kunde inte starta')
 
-    const fresh = ld.reset('Återställer vägarna…')
-    expect(fresh).toEqual({ progress: 0, pct: 0, message: 'Återställer vägarna…', done: false, error: false })
+    const fresh = ld.reset('Återställer vägarna')
+    expect(fresh).toEqual({ progress: 0, pct: 0, message: 'Återställer vägarna', done: false, error: false })
   })
 
   test('isMapLoading is true while loading or after reset, false on finish or WebGL error', () => {
@@ -62,19 +62,63 @@ describe('loading screen layout', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
 
-  test('the compass starts empty before the stylesheet and progress updates arrive', () => {
+  test('progress starts at 0 before any script runs, and only the text shows it', () => {
     expect(html).toMatch(/id="loadbar"[^>]*aria-valuenow="0"/)
-    expect(html).toMatch(/<circle class="loadarc"[^>]*pathLength="1"[^>]*stroke-dashoffset="1"/)
+    expect(html).toContain('id="loadpct" aria-hidden="true">0 %</span>')
+    expect(html + css).not.toContain('loadarc')
   })
 
   test('the loading compass needs no external assets or script to start turning', () => {
-    const compass = html.slice(html.indexOf('<div class="compass"'), html.indexOf('<p id="loadmsg"'))
+    const compass = html.slice(html.indexOf('<div class="compass"'), html.indexOf('<p class="loadline"'))
     expect(compass).toContain('class="globe"')
     expect(compass).toContain('class="needle"')
     expect(compass).not.toMatch(/<(img|script|image|canvas)\b/)
-    for (const part of ['globe', 'dial', 'needle']) {
-      expect(css).toMatch(new RegExp(`\\.${part}\\{[^}]*animation:`))
+    for (const part of ['globe', 'gimbal.outer', 'gimbal.inner', 'dial', 'rose', 'needle']) {
+      expect(compass).toContain(`class="${part.replace('.', ' ')}"`)
+      expect(css).toMatch(new RegExp(`(^|\\n)\\.${part.replace('.', '\\.')}\\{[^}]*animation:`))
     }
+  })
+
+  test('the compass only animates what the compositor can move while the map blocks the main thread', () => {
+    for (const name of ['spin', 'tumbleX', 'tumbleY', 'dialTurn', 'needleTurn', 'globeTurn', 'dot2', 'dot3']) {
+      const frames = css.match(new RegExp(`@keyframes ${name}\\{((?:[^{}]*\\{[^}]*\\})+)\\}`))
+      expect(frames).not.toBeNull()
+      const props = [...frames[1].matchAll(/([a-z-]+):/g)].map(m => m[1])
+      expect(props.filter(p => p !== 'transform' && p !== 'opacity')).toEqual([])
+    }
+  })
+
+  test('every colouring the page can draw is complete and its letters and degrees show on the face', () => {
+    const [, list, count] = html.match(/dataset\.compass = \[([^\]]+)\]\[Math\.floor\(Math\.random\(\) \* (\d+)\)\]/)
+    const names = [...list.matchAll(/'(\w+)'/g)].map(m => m[1])
+    expect(names).toHaveLength(+count)
+    expect(html.indexOf('dataset.compass')).toBeLessThan(html.indexOf('<body>'))
+    const colours = block => Object.fromEntries([...block.matchAll(/--(\w+):(#[0-9a-f]{6})/g)].map(m => [m[1], m[2]]))
+    const base = colours(css.match(/\n\.compass\{(--[^}]*)\}/)[1])
+    const light = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((s, c, i) => s + c * [.2126, .7152, .0722][i], 0)
+    const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
+    for (const name of names) {
+      const rule = css.match(new RegExp(`\\[data-compass=${name}\\] \\.compass\\{([^}]*)\\}`))
+      const c = name === 'silver' ? base : colours(rule[1])
+      expect(Object.keys(c)).toEqual(Object.keys(base))
+      for (const face of [c.sea, c.night]) {
+        expect(contrast(c.paper, face)).toBeGreaterThan(4.5)
+        expect(contrast(c.mark, face)).toBeGreaterThan(3)
+      }
+      expect(contrast(c.tick, c.case)).toBeGreaterThan(4.5)
+    }
+  })
+
+  test('no rule sets transform together with translate, scale or rotate, which the minifier then drops', () => {
+    const rules = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+    const both = rules.filter(([, , body]) => /(^|[;\s])(translate|scale|rotate):/.test(body) && /(^|[;\s])transform:/.test(body))
+    expect(both.map(m => m[1].trim())).toEqual([])
+  })
+
+  test('three dots follow the message, outside the text scripts replace and screen readers hear', () => {
+    expect(html).toMatch(/<span id="loadmsg" role="status">Laddar karta<\/span><span class="dots" aria-hidden="true">(<i>\.<\/i>){3}<\/span>/)
+    expect(css).toMatch(/\.loader\.err \.dots[^{]*\{display:none\}/)
   })
 
   test('initial markup starts in the loading state so the panel never flashes before JS runs', () => {
