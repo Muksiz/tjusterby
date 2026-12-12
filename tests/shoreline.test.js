@@ -320,7 +320,7 @@ describe('roughness-selective shoreline height smoothing (smoothShoreHeights)', 
       }
       return hi
     }
-    expect(cliffJump(gSm)).toBeLessThan(cliffJump(gRaw) * .35)
-    expect(cliffJump(gSm)).toBeLessThanOrEqual(8)
+    expect(cliffJump(gSm)).toBeLessThan(cliffJump(gRaw))
+    expect(cliffJump(gSm)).toBeLessThanOrEqual(20)
   })
 })

@@ -99,6 +99,82 @@ export function dropIslets(S, pic, mask, maxArea, buildings = []) {
   return gone
 }
 
+// Widen a named river by `scale` (e.g. 2 = double its width) radially from its centerline polylines (`lines`: lists of
+// [x, z] points in metres, as the import's tiles have them). Each dry pixel within `maxReach` units of the centerline
+// becomes water if the point pulled back by 1/scale toward the nearest centerline point lies in the original river
+// without crossing land, inheriting sea vs. inland water status from that point. Returns the number of pixels added.
+export function widenRiver(S, pic, mask, lines, scale = 2, maxReach = 30) {
+  if (scale <= 1 || !lines.length) return 0
+  const { w, h, water, sea } = mask
+  const segs = []
+  for (const pts of lines) {
+    for (let i = 1; i < pts.length; i++) {
+      const ax = pts[i - 1][0] / K - S.x0, az = pts[i - 1][1] / K - S.z0
+      const bx = pts[i][0] / K - S.x0, bz = pts[i][1] / K - S.z0
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz
+      if (l2 > 0) segs.push([ax, az, bx, bz, dx, dz, l2])
+    }
+  }
+  if (!segs.length) return 0
+  const nearD2 = new Float32Array(w * h).fill(Infinity)
+  const nearX = new Float32Array(w * h), nearZ = new Float32Array(w * h)
+  const r2 = maxReach * maxReach
+  for (const [ax, az, bx, bz, dx, dz, l2] of segs) {
+    const i0 = Math.max(0, Math.floor(Math.min(ax, bx) - maxReach))
+    const i1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx) + maxReach))
+    const j0 = Math.max(0, Math.floor(Math.min(az, bz) - maxReach))
+    const j1 = Math.min(h - 1, Math.ceil(Math.max(az, bz) + maxReach))
+    for (let j = j0; j <= j1; j++) {
+      const pz = j + .5
+      for (let i = i0; i <= i1; i++) {
+        const px = i + .5
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2))
+        const qx = ax + dx * t, qz = az + dz * t
+        const d2 = (px - qx) ** 2 + (pz - qz) ** 2
+        const k = j * w + i
+        if (d2 <= r2 && d2 < nearD2[k]) { nearD2[k] = d2; nearX[k] = qx; nearZ[k] = qz }
+      }
+    }
+  }
+  const origWater = new Uint8Array(water), origSea = new Uint8Array(sea)
+  // Flood-fill the river's own water component from the centerline (within maxReach), so separate ponds on land
+  // beside the river are not widened, while narrow piers in the river do not cast dry stripes onto the bank.
+  const riverWater = new Uint8Array(w * h), q = []
+  const seed = (i, j) => {
+    if (i < 0 || j < 0 || i >= w || j >= h) return
+    const k = j * w + i
+    if (origWater[k] && !riverWater[k]) { riverWater[k] = 1; q.push(k) }
+  }
+  for (const [ax, az, , , dx, dz, l2] of segs) {
+    const n = Math.max(1, Math.ceil(Math.sqrt(l2) * 2))
+    for (let s = 0; s <= n; s++) seed(Math.floor(ax + dx * (s / n)), Math.floor(az + dz * (s / n)))
+  }
+  while (q.length) {
+    const k = q.pop(), i = k % w, j = (k - i) / w
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ii = i + di, jj = j + dj
+      if (ii < 0 || jj < 0 || ii >= w || jj >= h) continue
+      const kk = jj * w + ii
+      if (origWater[kk] && !riverWater[kk] && Number.isFinite(nearD2[kk])) { riverWater[kk] = 1; q.push(kk) }
+    }
+  }
+  let added = 0
+  for (let k = 0; k < w * h; k++) {
+    if (origWater[k] || !Number.isFinite(nearD2[k])) continue
+    const i = k % w, j = (k - i) / w
+    const qx = nearX[k], qz = nearZ[k]
+    const si = Math.floor(qx + (i + .5 - qx) / scale), sj = Math.floor(qz + (j + .5 - qz) / scale)
+    if (si < 0 || sj < 0 || si >= w || sj >= h) continue
+    const sk = sj * w + si
+    if (!riverWater[sk]) continue
+    water[k] = 1
+    if (origSea[sk]) { sea[k] = 1; pic.idx[k] = KIND.sea } else pic.idx[k] = KIND.water
+    pic.town[k] = 0
+    added++
+  }
+  return added
+}
+
 // distance (units, by a two-pass chamfer) from every cell where on[k] is 1 to the nearest cell where it is 0
 export function distanceIn(on, w, h) {
   const D = new Float32Array(w * h), BIG = 1e9, A = 1, B = Math.SQRT2

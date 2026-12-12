@@ -22,6 +22,7 @@ import { plantChunk, houseGrid } from './forest.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, shoreStores, placeSigns, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
+import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
 import { planRefinery, levelRefinery, signAngle } from './refinery.js'
 import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
@@ -297,6 +298,10 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   const houseMesh = buildHouses(scene, houses, L.height)
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
+  if (places.sites?.cathedral) {
+    const pb = buildPorvooBridges(N, water)
+    if (pb.children.length) scene.add(pb)
+  }
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
   const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD })

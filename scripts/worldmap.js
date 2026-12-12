@@ -24,8 +24,8 @@ import { waterLevels, levelNear, waterSdf, sampler } from './worldmap/water.js'
 import { cachedElements, roadWays } from './worldmap/osm.js'
 import { buildNetwork } from './worldmap/roads.js'
 import { writeNet } from './worldmap/net.js'
-import { straighten, NUDGES } from './worldmap/nudge.js'
-import { paintGround, finishGround, waterOf, shapeHeights, distanceIn, dropIslets } from './worldmap/land.js'
+import { straighten, nudgeFromRiver, NUDGES } from './worldmap/nudge.js'
+import { paintGround, finishGround, waterOf, shapeHeights, distanceIn, dropIslets, widenRiver } from './worldmap/land.js'
 import { KINDS } from '../src/world/paint.js'
 import { pickHouses, roadIndex } from './worldmap/houses.js'
 import { placeLabels, centreOf, refineryTanks } from './worldmap/places.js'
@@ -93,6 +93,15 @@ const grid = await dem()
 const demAt = makeGrid(grid, grid.data).at
 const pic = paintGround(S, tiles)
 const mask = waterOf(S, pic, tiles, demAt)
+const origWater = new Uint8Array(mask.water)
+let borgaRiver = []
+// Borgå å (Porvoonjoki) is widened 4× on the main board for game readability (issue #250), capped at 21 units
+// half-width so already-wide marina basins don't flood waterfront junctions like Strandgatan×Svinövägen
+if (id === 'main') {
+  borgaRiver = tiles.flatMap(t => (t.lines.river || []).filter(l => l.name === 'Borgå å').map(l => l.pts))
+  const widened = widenRiver(S, pic, mask, borgaRiver, 4, 21)
+  console.log(`river: Borgå å widened 4× (+${widened} units²)`)
+}
 // (the sea's tiny islets are not worth a place on the map)
 const islets = dropIslets(S, pic, mask, MAX_ISLET, tiles.flatMap(t => t.buildings.map(b => b.pts)))
 console.log(`islets: ${islets.length} of at most ${MAX_ISLET} units² turned to sea`)
@@ -109,6 +118,10 @@ const KEEP = { main: ['Jackarbyvägen', 'Haxvägen', 'Hindhårsvägen', 'Snäckv
 const elements = cachedElements(join(ROOT, 'scripts', '.osm-cache', id)), proj = (la, lo) => project(S, la, lo)
 const ways = roadWays(elements, proj)
 const G = straighten(buildNetwork(ways, S, { keep: KEEP }), NUDGES[id])
+if (borgaRiver.length) {
+  const nudged = nudgeFromRiver(G, S, mask, origWater, borgaRiver, 2.5)
+  console.log(`river roads: nudged ${nudged.nodes} nodes, ${nudged.edges} edges onto the shore`)
+}
 const cellOf = (x, z) => { const i = Math.floor(x - S.x0), j = Math.floor(z - S.z0); return i >= 0 && j >= 0 && i < mask.w && j < mask.h ? j * mask.w + i : -1 }
 // (a road's ground over water is the water's level, not its bed: it crosses on a bridge over the water)
 const inWater = (x, z) => { const k = cellOf(x, z); return k >= 0 && mask.water[k] === 1 }
