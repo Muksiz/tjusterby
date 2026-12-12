@@ -2,7 +2,7 @@
 // bridge that would lift the junction with it.
 import { describe, expect, test, afterAll } from 'bun:test'
 import { heightsOf } from '../src/world/roadgraph.js'
-import { dist, lenOf } from '../scripts/worldmap/geom.js'
+import { dist, lenOf, nearestOn } from '../scripts/worldmap/geom.js'
 import { mainMap, restoreMap } from './mainmap.js'
 
 afterAll(restoreMap)
@@ -60,6 +60,15 @@ describe('the main map', () => {
     expect(lifted.length).toBe(BY_BRIDGE.length)
     const steep = lifted.flatMap(j => waysAt(N, j.id).filter(w => w.s.type !== 'ramp' && gradeOf(w.pts) > .145).map(w => `${j.streets}: ${w.s.street} ${Math.round(gradeOf(w.pts) * 100)} %`))
     expect(steep).toEqual([])
+  })
+
+  test('Kullo gårds väg leaves Golfvägen clear of the motorway beside it (nudge.js)', () => {
+    const motorway = Object.values(N.segs).filter(s => s.type === 'motorvag')
+    const near = Object.values(N.segs).filter(s => ['Golfvägen', 'Kullo gårds väg'].includes(s.street))
+      .flatMap(s => s.pts).filter(p => Math.hypot(p[0] - 630, p[1] - 1136) < 40)
+    expect(near.length).toBeGreaterThan(20)
+    // (half the motorway's width and half the road's: 8 units)
+    for (const p of near) expect(Math.min(...motorway.map(s => nearestOn(s.pts, p).d))).toBeGreaterThan(8)
   })
 
   test('no junction stands high over the ground, but those by a road bridge', () => {
