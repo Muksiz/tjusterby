@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three'
 import { GULL, gull, gullFlock, wingPose, poseWings, SHOULDER, ARM, HAND, GULL_SCALE } from '../src/assets/nature/gull.js'
-import { buildGulls, GULLS, NEAR_PX } from '../src/world/nature.js'
+import { buildGulls, GULLS, NEAR_PX, SETTLE } from '../src/world/nature.js'
 
 const colors = geo => { const c = geo.attributes.color, out = new Set(); for (let i = 0; i < c.count; i++) out.add(new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).getHex()); return out }
 const box = geo => { geo.computeBoundingBox(); return geo.boundingBox }
@@ -120,6 +120,52 @@ describe('the flock', () => {
     f.set(2, m, { arm: .3, hand: 0 }); f.done()
     const out = new THREE.Matrix4(); f.meshes.body.getMatrixAt(2, out)
     expect(out.equals(m)).toBe(true)
+  })
+})
+
+describe('at night the gulls sleep', () => {
+  const m = new THREE.Matrix4(), v = new THREE.Vector3()
+  const size = (u, i) => { u.flock.meshes.body.getMatrixAt(i, m); return v.setFromMatrixScale(m).x }
+  const awake = u => u.proxies.filter(p => p.visible).length
+  const shown = u => u.flock.meshes.body.visible
+  // the flock from clock t on for secs seconds, at 30 frames a second
+  const run = (u, t, secs, night, each) => { for (let k = 0; k <= secs * 30; k++) { u(t + k / 30, night); each?.() } return t + secs }
+  test('at dusk they glide down one after another without a jump, and none is left in the air', () => {
+    const u = buildGulls(new THREE.Scene(), undefined, () => 5)
+    let t = run(u, 0, 1, 0), mid = 0, last = u.proxies.map(p => p.position.clone())
+    expect(awake(u)).toBe(GULLS)
+    t = run(u, t, SETTLE + .1, 1, () => {
+      const n = awake(u); if (n > 0 && n < GULLS) mid++
+      u.proxies.forEach((p, i) => { expect(p.position.distanceTo(last[i])).toBeLessThan(1.5); expect(p.position.y).toBeGreaterThan(5); last[i].copy(p.position) })
+    })
+    expect(mid).toBeGreaterThan(30)
+    expect(awake(u)).toBe(0); expect(shown(u)).toBe(false)
+    // each went out of sight at the ground, not in the air
+    for (const p of u.proxies) expect(p.position.y).toBeLessThan(6)
+    // and at dawn they are all up again, full size
+    run(u, t, SETTLE + .1, 0)
+    expect(awake(u)).toBe(GULLS); expect(shown(u)).toBe(true)
+    for (let i = 0; i < GULLS; i++) { expect(size(u, i)).toBeGreaterThan(1); expect(u.proxies[i].position.y).toBeGreaterThan(15) }
+  })
+  test('a game loaded at night starts with them asleep', () => {
+    const u = buildGulls(new THREE.Scene()); u(100, 1)
+    expect(awake(u)).toBe(0); expect(shown(u)).toBe(false)
+  })
+  test('with reduced motion they are gone at night and back by day at once, standing still', () => {
+    const u = buildGulls(new THREE.Scene()); u(10, 0, true)
+    const p = u.proxies[0].position.clone()
+    u(20, 0, true); expect(u.proxies[0].position.distanceTo(p)).toBe(0)
+    u(21, 1, true); expect(awake(u)).toBe(0)
+    u(22, 0, true); expect(awake(u)).toBe(GULLS); expect(size(u, 3)).toBeGreaterThan(1)
+  })
+  test('a sleeping gull can\'t be clicked', () => {
+    const u = buildGulls(new THREE.Scene()); u(21.7)
+    const p = u.proxies[4].position, camera = new THREE.PerspectiveCamera(36, 4 / 3, .5, 20000), rect = { left: 0, top: 0, width: 800, height: 600 }
+    camera.position.set(p.x + 60, p.y + 24, p.z + 18); camera.lookAt(p); camera.updateMatrixWorld()
+    expect(u.near(400, 300, camera, rect)).toBe(u.proxies[4])
+    run(u, 21.7, SETTLE + .1, 1)
+    camera.lookAt(p); camera.updateMatrixWorld()
+    expect(u.near(400, 300, camera, rect)).toBe(null)
   })
 })
 

@@ -3,8 +3,8 @@
 // The keys are read by where they sit on the keyboard (KeyboardEvent.code, named after a US QWERTY board), not by the
 // letter they type, so the keys in the WASD places move the camera on any layout: Dvorak's "," "a" "o" "e", AZERTY's
 // "z" "q" "s" "d", Swedish QWERTY's own letters. The arrows do the same; Q and E (also by place) turn the camera round
-// the point it looks at; Space raises it straight up and Shift lowers it straight down (camera x and z stay, shifting
-// the point looked at on the ground to keep the view angle); R (by place) goes faster.
+// the point it looks at; Space or R raises it and C or F lowers it (camera x and z stay, shifting
+// the point looked at on the ground to keep the view angle); hold Shift to go faster.
 //
 // createKeys(): which of those keys are held (keys.down(e), keys.up(e), keys.clear(); down and up say whether the key
 // was one of them, to keep the page from scrolling). keyMove(held, { theta, dist, dt, fast }): how far to move the
@@ -15,10 +15,10 @@ export const KEY_ACTIONS = {
   KeyA: 'left', ArrowLeft: 'left',
   KeyD: 'right', ArrowRight: 'right',
   KeyQ: 'turnL', KeyE: 'turnR',
-  Space: 'up', ShiftLeft: 'down', ShiftRight: 'down',
-  KeyR: 'fast',
+  Space: 'up', KeyR: 'up', KeyC: 'down', KeyF: 'down',
+  ShiftLeft: 'fast', ShiftRight: 'fast',
 }
-// speed: SPEED camera-distances a second (so it feels the same zoomed in or out), FAST times that with R; TURN
+// speed: SPEED camera-distances a second (so it feels the same zoomed in or out), FAST times that with Shift; TURN
 // radians a second; CLIMB: the distance grows by e^CLIMB a second rising (so it feels the same high or low)
 export const SPEED = .9, FAST = 2.5, TURN = 1.4, CLIMB = 1.1
 
@@ -44,7 +44,7 @@ export function createKeys() {
   }
   return {
     held,
-    get fast() { return codes.has('KeyR') },
+    get fast() { return codes.has('ShiftLeft') || codes.has('ShiftRight') },
     down(e, typing = false) {
       if (e.shiftKey === false) { codes.delete('ShiftLeft'); codes.delete('ShiftRight'); sync() }
       if (!forCamera(e, typing)) return false

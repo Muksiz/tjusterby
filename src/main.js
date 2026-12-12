@@ -22,7 +22,7 @@ import { ICONS } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
 import { sfx, ambient, setVolume, bedLevels } from './sound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
-import { createLoadState, isMapLoading, previewCrop, snowifyPreview } from './loader.js'
+import { createLoadState, isMapLoading, previewFrame, paintPreview } from './loader.js'
 
 const $ = s => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -646,6 +646,7 @@ function tip(kind, h) {
     case 'football': return '<b>Tolkis bollplaner</b>På sommaren spelar byn fotboll här. På vintern ligger snön orörd'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
     case 'snigel': return '<b>Snigel</b>Bensinstationen vid E18. Kaffe, korv och diesel dygnet runt'
+    case 'globe': return '<b>Snäckviken</b>Här är det alltid vinter. Nu är den åtminstone inglasad'
     case 'kungsporten': return '<b>Kungsporten</b>Kuninkaanportti, köpcentret vid E18. Korven till dina korvfester kommer härifrån'
     case 'gods': return S.contract ? `<b>Nestes godståg</b>${S.contract.n} av dina tåg kör ${CARGO_TO[S.contract.cargo]} · leverans om ${Math.ceil(S.contract.left)} s<i>Klicka för att följa</i>` : '<b>Godståg</b>På väg hem till depån'
     case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby. Glasfasad, höbal i receptionen'
@@ -732,7 +733,6 @@ function renderLoad(snap) {
   else if (snap.error) setLoading(false)
   const loader = $('#loader')
   if (!loader) return
-  loader.style.setProperty('--p', snap.progress.toFixed(4))
   loader.classList.toggle('err', snap.error)
   $('#loadmsg').textContent = snap.message
   const pct = $('#loadpct')
@@ -740,25 +740,25 @@ function renderLoad(snap) {
   const bar = $('#loadbar')
   if (bar) bar.setAttribute('aria-valuenow', String(snap.pct))
 }
-function showPreview(src, focus) {
-  const loader = $('#loader'), bg = $('#loadbg')
-  if (!loader || !bg || !src?.width || !src?.height) return
+// The map fades in behind the compass as soon as its ground picture is here (src/loader.js), long before the world is.
+// (index.html preloads the picture, and the world reads the same file later.) Without it the loading screen stays plain
+async function showPreview() {
+  const loader = $('#loader'), bg = $('#loadbg'), src = new Image()
+  src.src = import.meta.env.BASE_URL + 'map/main/ground.png'
+  await src.decode()
   const r = loader.getBoundingClientRect()
-  const w = Math.max(1, Math.min(1280, Math.round(r.width || innerWidth)))
-  const h = Math.max(1, Math.min(900, Math.round(r.height || innerHeight)))
-  bg.width = w; bg.height = h
-  const ctx = bg.getContext('2d')
-  if (!ctx) return
-  const { sx, sy, sw, sh } = previewCrop(src.width, src.height, w, h, focus)
-  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h)
-  const winter = winterAt(prefs.season, 0)
-  if (winter) {
-    const img = ctx.getImageData(0, 0, w, h)
-    snowifyPreview(img.data)
-    ctx.putImageData(img, 0, 0)
-  }
+  const f = previewFrame(src.naturalWidth, src.naturalHeight, r.width || innerWidth, r.height || innerHeight)
+  bg.width = f.w; bg.height = f.h
+  const ctx = bg.getContext('2d', { willReadFrequently: true })
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(src, f.sx, f.sy, f.sw, f.sh, 0, 0, f.w, f.h)
+  const img = ctx.getImageData(0, 0, f.w, f.h), winter = winterAt(prefs.season, 0)
+  paintPreview(img.data, f, winter)
+  ctx.putImageData(img, 0, 0)
   loader.classList.toggle('winter', winter)
   loader.classList.add('hasbg')
+  // (two frames, so the fade is under way before the world's work holds up the page: it runs on without it)
+  await nextFrame(); await nextFrame()
 }
 function hideLoader() {
   setLoading(false)
@@ -779,7 +779,11 @@ async function boot() {
   const plans = S.roads || {}
   try {
     // the world: the real map at about 1:6 (src/world/index.js), in a chunk of its own
-    const { createWorld } = await import('./world/index.js')
+    const worldCode = import('./world/index.js')
+    worldCode.catch(() => {}) // (reported below, where it is awaited)
+    // (the background first, but never waiting long for it)
+    await Promise.race([showPreview().catch(err => console.warn('loading background:', err)), new Promise(r => setTimeout(r, 1000))])
+    const { createWorld } = await worldCode
     world = await createWorld($('#mapbox'), {
       tripText,
       tip,
@@ -808,7 +812,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)), onPreview: showPreview })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -824,6 +828,13 @@ async function boot() {
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
   renderLoad(loadState.finish())
+  // The whole gyroscope swings flat and points north during the fade, each part from its current angle.
+  if (!reduce) {
+    for (const part of document.querySelectorAll('.gimbal, .dial, .rose, .needle')) {
+      part.animate([{ transform: getComputedStyle(part).transform }, { transform: 'none' }],
+        { duration: 420, easing: 'ease-out', fill: 'forwards' })
+    }
+  }
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
   await nextFrame()
@@ -1138,11 +1149,19 @@ $('#rreset').addEventListener('click', () => {
   if (!roadEd || !S.roads?.[roadEd.board]?.length) return roadStatus('Vägarna är redan som på kartan.')
   if (!confirm('Riva allt du byggt och återställa kartans egna vägar? Kartan laddas om.')) return
   S.roads = { ...S.roads }; delete S.roads[roadEd.board]; save()
-  renderLoad(loadState.reset('Återställer vägarna…'))
+  renderLoad(loadState.reset('Återställer vägarna'))
   $('#loader').classList.remove('out', 'err', 'hasbg')
   $('#loader').hidden = false
   location.reload()
 })
+
+// ---------- frame rate ----------
+// always on, in or out of developer mode (the map counts it once a second: world/index.js api.fps)
+setInterval(() => {
+  if (!world?.fps) return
+  $('#fps').textContent = `${world.fps} fps`
+  $('#fps').hidden = false
+}, 500)
 
 // ---------- debug mode ----------
 // Felsökningsläge (src/debug.js): only in developer mode, saved in prefs.debug. The collision boxes on the map and a

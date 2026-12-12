@@ -110,7 +110,7 @@ export function buildBoats(L, scene, { z0 = 200, n = 11 } = {}) {
     let ok = true
     for (let a = 0; a < 6.28; a += .3) {
       const x = cx + Math.cos(a) * rx * Math.cos(rot) - Math.sin(a) * rz * Math.sin(rot), z = cz + Math.cos(a) * rx * Math.sin(rot) + Math.sin(a) * rz * Math.cos(rot)
-      if (L.sdf(x, z) > -8 || x < BOARD.x0 + 8 || x > BOARD.x1 - 8 || z > BOARD.z1 - 8) { ok = false; break }
+      if (L.sdf(x, z) > -8 || L.nearSite?.(x, z, 8) || x < BOARD.x0 + 8 || x > BOARD.x1 - 8 || z > BOARD.z1 - 8) { ok = false; break }
     }
     if (!ok) continue
     const sail = boats.length % 3 !== 2
@@ -142,11 +142,16 @@ export function buildBoats(L, scene, { z0 = 200, n = 11 } = {}) {
 // ---------- gulls ----------
 // at(x, z): where the board's (x, z) is on the map shown (land.js oldAt)
 // (all of them one flock of instanced meshes, assets/nature/gull.js gullFlock: five draw calls however many there are)
-// update.proxies: an empty object per gull that flies with it (userData.kind 'mås'), for the camera to follow;
+// update(t, night, still): t the clock (s), night 0..1. The gulls sleep at night: at dusk they glide down one after another,
+// still circling, to the ground or the water (ground(x, z), the land's height there), where they are gone from sight, and
+// at dawn they rise again. It takes SETTLE s; still (reduced motion) hides and shows them at once and moves nothing
+// update.proxies: an empty object per gull that flies with it (userData.kind 'mås'), for the camera to follow (not visible while
+// it sleeps, which ends the following);
 // update.near(x, y, camera, rect): the proxy of the gull drawn nearest the screen point (x, y), within NEAR_PX, or null
-export const GULLS = 14, NEAR_PX = 24
-const _s = new THREE.Vector3()
-export function buildGulls(scene, at = (x, z) => [x, z]) {
+// (never one asleep)
+export const GULLS = 14, NEAR_PX = 24, SETTLE = 14
+const _s = new THREE.Vector3(), REST = { arm: 0, hand: 0 }
+export function buildGulls(scene, at = (x, z) => [x, z], ground = () => 0) {
   const r = rng(5), gulls = [], flock = gullFlock(GULLS), o = new THREE.Object3D()
   const proxies = Array.from({ length: GULLS }, () => { const p = new THREE.Object3D(); p.userData.kind = 'mås'; flock.group.add(p); return p })
   scene.add(flock.group)
@@ -154,14 +159,28 @@ export function buildGulls(scene, at = (x, z) => [x, z]) {
     const [cx, cz] = at(r.range(330, 1000), r.range(380, 840))
     gulls.push({ cx, cz, rad: r.range(30, 90), y: r.range(26, 60), w: r.range(.12, .25) * (r() < .5 ? -1 : 1), ph: r() * 6 })
   }
-  function update(t) {
+  // asleep: how far the flock has settled, 0 all flying .. 1 all asleep; each gull goes down in its own half of that
+  let asleep = 0, last = null
+  function update(t, night = 0, still = false) {
+    const to = night > .5 ? 1 : 0
+    if (still) t = 0
+    // (the first time, and after a long time away, they are where they should be)
+    if (still || last == null) asleep = to
+    else asleep = clamp(asleep + Math.sign(to - asleep) * Math.max(0, t - last) / SETTLE, 0, 1)
+    last = t
+    for (const m of Object.values(flock.meshes)) m.visible = asleep < 1
     gulls.forEach((k, i) => {
+      const s01 = clamp(asleep * 2 - i / (GULLS - 1), 0, 1), down = s01 * s01 * (3 - 2 * s01)
+      proxies[i].visible = s01 < 1
+      if (s01 === 1) { o.scale.setScalar(0); o.updateMatrix(); flock.set(i, o.matrix, REST); return }
       const a = k.ph + t * k.w, pose = wingPose(t, k.ph)
       // (each wingbeat lifts the body a little; banked into the circle, a little less while it flaps)
       o.position.set(k.cx + Math.cos(a) * k.rad, k.y + Math.sin(t * .5 + k.ph) * 3 - pose.arm * .25 * pose.flap, k.cz + Math.sin(a) * k.rad)
+      if (down) o.position.y += (Math.max(0, ground(o.position.x, o.position.z)) + .5 - o.position.y) * down
       const s = Math.sign(k.w)
       o.rotation.set(s * (.3 - .1 * pose.flap), -Math.atan2(Math.cos(a) * s, -Math.sin(a) * s), 0, 'YXZ')
-      o.scale.setScalar(GULL_SCALE)
+      // (the last of the way down it goes out of sight)
+      o.scale.setScalar(GULL_SCALE * Math.min(1, (1 - down) / .06))
       o.updateMatrix()
       flock.set(i, o.matrix, pose)
       proxies[i].position.copy(o.position)
@@ -171,6 +190,7 @@ export function buildGulls(scene, at = (x, z) => [x, z]) {
   function near(x, y, camera, rect) {
     let best = null, bd = NEAR_PX
     for (const p of proxies) {
+      if (!p.visible) continue
       _s.copy(p.position).project(camera)
       if (!inViewZ(_s.z, camera)) continue
       const d = Math.hypot(rect.left + (_s.x + 1) / 2 * rect.width - x, rect.top + (1 - _s.y) / 2 * rect.height - y)
@@ -179,5 +199,6 @@ export function buildGulls(scene, at = (x, z) => [x, z]) {
     return best
   }
   update(0)
+  last = null
   return Object.assign(update, { flock, proxies, near })
 }

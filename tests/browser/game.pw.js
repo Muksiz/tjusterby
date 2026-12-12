@@ -21,6 +21,36 @@ test.beforeEach(({ page, baseURL }) => {
 })
 test.afterEach(() => expect(failures).toEqual([]))
 
+test('the spinning needle stays pinned to the centre of the dial', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const gate = Promise.withResolvers()
+  await page.route('**/map/main/meta.json', async route => {
+    await gate.promise
+    await route.continue()
+  })
+  try {
+    await start(page)
+    const offsets = await page.locator('.compass').evaluate(compass => {
+      const needle = compass.querySelector('.needle')
+      const pin = needle.querySelector('circle')
+      // hold the rings and the dial flat, so only the needle turns
+      for (const part of compass.querySelectorAll('.gimbal, .dial')) part.style.animation = part.style.transform = 'none'
+      const [spin] = needle.getAnimations()
+      spin.pause()
+      const face = compass.getBoundingClientRect()
+      return [0, .25, .5, .75].map(turn => {
+        spin.currentTime = turn * spin.effect.getTiming().duration
+        const rect = pin.getBoundingClientRect()
+        return Math.hypot(rect.x + rect.width / 2 - face.x - face.width / 2,
+          rect.y + rect.height / 2 - face.y - face.height / 2)
+      })
+    })
+    expect(Math.max(...offsets)).toBeLessThan(1)
+  } finally {
+    gate.resolve()
+  }
+})
+
 test('a map outage preserves both road plans and the panel can fund a tractor', async ({ page }) => {
   const roads = { main: [{ op: 'bulldoze', at: [530, 270] }], lovisa: [{ op: 'bulldoze', at: [440, 120] }] }
   await page.route('**/map/main/meta.json', route => route.fulfill({ status: 503, body: 'Unavailable' }))

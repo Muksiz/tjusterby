@@ -8,21 +8,24 @@ import { describe, test, expect } from 'bun:test'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as THREE from 'three/webgpu'
-import { uniform, instancedBufferAttribute } from 'three/tsl'
+import { uniform, renderGroup, instancedBufferAttribute } from 'three/tsl'
 import { WorldStandardMaterial, standardMat, inViewZ } from '../src/world/material.js'
-import { snowify, buildWinter } from '../src/world/winter.js'
+import { snowify, buildWinter, snowUniforms } from '../src/world/winter.js'
+import { buildSnowGlobe } from '../src/world/snowglobe.js'
 import { gemify } from '../src/world/gem.js'
 import { clipUnderLots } from '../src/world/kit.js'
-import { waterShader, waterNormals } from '../src/world/watershader.js'
+import { waterShader, waterNormals, waterTime, waterSky } from '../src/world/watershader.js'
 import { createTerrain } from '../src/world/terrain.js'
 import { buildRail } from '../src/world/infra.js'
 import { createForest } from '../src/world/scenery.js'
 import { buildParticles } from '../src/world/particles.js'
 import { buildSky } from '../src/world/sky.js'
 import { buildTanker } from '../src/world/tanker.js'
+import { gravelMaterial } from '../src/world/roadmesh.js'
 import { bake as bakeRoads } from '../src/world/roads.js'
 import { debugView } from '../src/world/debugview.js'
-import { crownMat, chunkTreeMat } from '../src/assets/nature/tree.js'
+import { buildVehicles } from '../src/world/vehicles.js'
+import { crownMat, chunkTreeMat, wind } from '../src/assets/nature/tree.js'
 import { flareFlame } from '../src/assets/buildings/refinery.js'
 import { BOARD, setBoard } from '../src/world/geo.js'
 import { amberGlow } from '../src/assets/vehicles/lights.js'
@@ -77,7 +80,7 @@ function compileShaders(object, isWebGPU) {
   builder.scene = scene
   builder.lightsNode = renderer.lighting.getNode(scene, camera)
   builder.build()
-  return { vs: builder.vertexShader || '', fs: builder.fragmentShader || '' }
+  return { vs: builder.vertexShader || '', fs: builder.fragmentShader || '', builder }
 }
 
 describe('WorldStandardMaterial', () => {
@@ -131,9 +134,8 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       expect(stdOut.fs).not.toContain('not supported')
 
       if (isWebGPU) {
-        // Verify WGSL uses negated dpdy and atan2, and evaluates snow after vertexColor and before gem fwidth
+        // Verify WGSL uses negated dpdy, and evaluates snow after vertexColor and before gem fwidth
         expect(stdOut.fs).toContain('- dpdy(')
-        expect(stdOut.fs).toContain('atan2(')
         expect(stdOut.fs.indexOf('DiffuseColor =')).toBeLessThan(stdOut.fs.indexOf('dpdx('))
         expect(stdOut.fs.indexOf('dpdx(')).toBeLessThan(stdOut.fs.indexOf('fwidth('))
       }
@@ -174,18 +176,22 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       buildParticles(scP, 32)
       expect(compileShaders(scP.children[0], isWebGPU).fs.length).toBeGreaterThan(100)
 
-      // 7. Winter snowfall & Snäckviken flakes
+      // 7. Winter snowfall, and Snäckviken's snow globe: every material on it
       const scW = new THREE.Scene()
-      buildWinter(scW, { water: new THREE.Mesh(geo, standardMat()), boats: [], quality: 'high', reduce: false, spot: true })
+      buildWinter(scW, { water: new THREE.Mesh(geo, standardMat()), boats: [], quality: 'high', reduce: false })
       const flakes = scW.children.find(c => c.isSprite)
-      const snackFlakes = scW.children.find(c => c.isGroup).children.find(c => c.isSprite)
       expect(compileShaders(flakes, isWebGPU).fs.length).toBeGreaterThan(100)
-      expect(compileShaders(snackFlakes, isWebGPU).fs.length).toBeGreaterThan(100)
+      const globe = buildSnowGlobe(new THREE.Scene(), [0, 0])
+      const globeMats = new Map()
+      globe.group.traverse(o => { if (o.material) { snowify(o.material); gemify(o.material); globeMats.set(o.material, o) } })
+      expect(globeMats.size).toBeGreaterThan(8)
+      for (const o of globeMats.values()) expect(compileShaders(o, isWebGPU).fs.length).toBeGreaterThan(100)
 
       // 8. Sky stars
       const scS = new THREE.Scene()
       const sky = buildSky(scS, { getPixelRatio: () => 2 }, { hemi: new THREE.HemisphereLight(), sun: new THREE.DirectionalLight(), bg: new THREE.Color(), quality: 'high' })
       expect(compileShaders(sky.stars, isWebGPU).fs.length).toBeGreaterThan(100)
+      expect(compileShaders(sky.stars.children[0], isWebGPU).vs.length).toBeGreaterThan(200)
 
       // 9. Refinery flareFlame (MeshBasicNodeMaterial)
       const fl = flareFlame()
@@ -236,6 +242,92 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       const glowOut = compileShaders(glowSprite, isWebGPU)
       expect(glowOut.vs.length).toBeGreaterThan(200)
       expect(glowOut.fs.length).toBeGreaterThan(100)
+    })
+
+    test(`places WorldStandardMaterial fx uniforms in shared renderGroup so static trees update live on season toggle (${lang})`, () => {
+      const prevSnow = snowUniforms.uSnow.value
+      try {
+        // Static tree chunks (both near swaying and far non-swaying) have observer.hasNode === false,
+        // so Three.js only refreshes shared uniform groups on subsequent frames (RenderObjectRefreshType.SHARED).
+        for (const sway of [true, false]) {
+          const mat = chunkTreeMat({ sway })
+          snowify(mat)
+          gemify(mat)
+          const { builder } = compileShaders(new THREE.Mesh(geo, mat), isWebGPU)
+          expect(builder.observer.hasNode).toBe(false)
+          expect(builder.updateNodes).toContain(renderGroup)
+
+          const bgs = builder.getBindings()
+          const renderBg = bgs.find(bg => bg.name === 'render')
+          const objectBg = bgs.find(bg => bg.name === 'object')
+          expect(renderBg).toBeDefined()
+
+          const renderGroupUbo = renderBg.bindings.find(b => b.isNodeUniformsGroup)
+          expect(renderGroupUbo).toBeDefined()
+          expect(renderGroupUbo.groupNode).toBe(renderGroup)
+          expect(renderGroupUbo.groupNode.shared).toBe(true)
+
+          // uSnow, and (on swaying nearMat) wind + uSway live in the shared render UBO, never per-object
+          const renderNodes = new Set(renderGroupUbo.uniforms.map(u => u.nodeUniform.node))
+          expect(renderNodes.has(snowUniforms.uSnow)).toBe(true)
+          if (sway) {
+            expect(renderNodes.has(wind)).toBe(true)
+            expect(renderNodes.has(mat.userData.uSway)).toBe(true)
+          }
+
+          const objectUbo = objectBg?.bindings.find(b => b.isNodeUniformsGroup)
+          const objectNodes = new Set((objectUbo?.uniforms ?? []).map(u => u.nodeUniform.node))
+          expect(objectNodes.has(snowUniforms.uSnow)).toBe(false)
+          expect(objectNodes.has(wind)).toBe(false)
+          expect(objectNodes.has(mat.userData.uSway)).toBe(false)
+
+          // GEM-1 uniformArray buffer also sits in the shared render bind group
+          const renderArrayBufs = renderBg.bindings.filter(b => b.isNodeUniformBuffer)
+          expect(renderArrayBufs.length).toBeGreaterThanOrEqual(1)
+          for (const ab of renderArrayBufs) expect(ab.groupNode).toBe(renderGroup)
+
+          // Simulate toggling summer -> winter -> summer and verify the shared UBO reflects every change
+          const snowEntry = renderGroupUbo.uniforms.find(u => u.nodeUniform.node === snowUniforms.uSnow)
+          snowUniforms.uSnow.value = 0
+          renderGroupUbo.update()
+          expect(renderGroupUbo.values[snowEntry.offset]).toBe(0)
+
+          snowUniforms.uSnow.value = 1
+          expect(renderGroupUbo.update()).toBe(true)
+          expect(renderGroupUbo.values[snowEntry.offset]).toBe(1)
+
+          snowUniforms.uSnow.value = 0
+          expect(renderGroupUbo.update()).toBe(true)
+          expect(renderGroupUbo.values[snowEntry.offset]).toBe(0)
+        }
+
+        // Gravel shares the season toggle with trees, with snow coverage from its opaque map's alpha.
+        const gravel = gravelMaterial()
+        snowify(gravel)
+        expect(gravel.fx.snow.key).toBe('snow2-masked')
+        const gravelShader = compileShaders(new THREE.Mesh(geo, gravel), isWebGPU)
+        const gravelGroup = gravelShader.builder.getBindings().find(bg => bg.name === 'render')
+        const uniforms = gravelGroup.bindings.find(b => b.isNodeUniformsGroup).uniforms
+        expect(uniforms.some(u => u.nodeUniform.node === snowUniforms.uSnow)).toBe(true)
+
+        // Road clipUnderLots (lotU, ringU) and water (waterTime, waterSky, uIce) also use shared renderGroup
+        const mRoad = standardMat({ color: 0x333333 })
+        clipUnderLots(mRoad)
+        const roadRenderBg = compileShaders(new THREE.Mesh(geo, mRoad), isWebGPU).builder.getBindings().find(bg => bg.name === 'render')
+        expect(roadRenderBg.bindings.filter(b => b.isNodeUniformBuffer && b.groupNode === renderGroup).length).toBeGreaterThanOrEqual(2)
+
+        const depthTex = new THREE.DataTexture(new Uint8Array(16), 4, 4, THREE.RedFormat, THREE.UnsignedByteType)
+        const mWater = standardMat({ color: 0x2c86a0, normalMap: waterNormals(), transparent: true, opacity: .87 })
+        waterShader(mWater, depthTex, 4, 4, { x0: 0, z0: 0, w: 100, d: 100 })
+        const waterRenderUbo = compileShaders(new THREE.Mesh(geo, mWater), isWebGPU).builder
+          .getBindings().find(bg => bg.name === 'render')?.bindings.find(b => b.isNodeUniformsGroup)
+        const waterNodes = new Set(waterRenderUbo.uniforms.map(u => u.nodeUniform.node))
+        expect(waterNodes.has(waterTime)).toBe(true)
+        expect(waterNodes.has(waterSky)).toBe(true)
+        expect(waterNodes.has(mWater.userData.uIce)).toBe(true)
+      } finally {
+        snowUniforms.uSnow.value = prevSnow
+      }
     })
   }
 })
@@ -479,5 +571,50 @@ describe('WebGPU migration hygiene', () => {
     expect(worldIdx).toMatch(/calls:\s*renderer\.info\.render\.drawCalls/)
     expect(worldIdx).not.toMatch(/sun\.shadow\.map\.dispose/)
     expect(worldIdx).toMatch(/compileAsync/)
+  })
+
+  test('background car body and taillight InstancedMeshes stay unculled after pre-update compileAsync pass (#220)', () => {
+    const scene = new THREE.Scene()
+    // Straight road far from world origin (0, 0, 0) so an origin-frozen boundingSphere fails frustum culling
+    const road = { id: 'r1', kind: 'road', line: [[400, 500], [700, 500]], s: [0, 300], len: 300, stops: [], ends: ['edge', 'edge'] }
+    const L = {
+      height: () => 0,
+      fields: [],
+      map: { home: [550, 500], works: [], lights: [] },
+      net: { graph: { roads: { r1: road }, nodes: [] }, surfaceY: () => 0.1 },
+    }
+    const infra = { routes: {}, closed: Object.assign(new Set(), { gen: 0 }) }
+    const emit = new Proxy({}, { get: () => () => ({ set() {} }) })
+    const hooks = new Proxy({}, { get: () => () => {} })
+    const vehicles = buildVehicles(L, scene, infra, {}, emit, hooks)
+
+    const dynamicInstanced = []
+    scene.traverse(o => { if (o.isInstancedMesh && o.userData.dynamic) dynamicInstanced.push(o) })
+    // carMesh + 4 carLampMs + carLampR + carBeam = 7 dynamic car instanced meshes
+    expect(dynamicInstanced.length).toBeGreaterThanOrEqual(7)
+
+    // Simulate compileAsync projecting the scene before vehicles.update() has placed any cars
+    const cam = new THREE.PerspectiveCamera(45, 16 / 9, 1, 2000)
+    cam.position.set(550, 120, 620)
+    cam.lookAt(550, 0, 500)
+    cam.updateMatrixWorld()
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+      cam.coordinateSystem,
+      cam.reversedDepth,
+    )
+    for (const im of dynamicInstanced) {
+      if (im.frustumCulled) frustum.intersectsObject(im)
+    }
+
+    // Advance vehicles so cars are driving along (400..700, 0, 500) directly inside the camera view
+    vehicles.update(1, 0.5, false, null, 0)
+
+    // Every dynamic car InstancedMesh must not be culled (neither frustum-culled by a stale origin sphere nor opted into culling)
+    for (const im of dynamicInstanced) {
+      const culled = im.frustumCulled && !frustum.intersectsObject(im)
+      expect(culled).toBe(false)
+      expect(im.frustumCulled).toBe(false)
+    }
   })
 })
