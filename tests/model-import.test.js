@@ -46,7 +46,7 @@ describe('model import', () => {
     expect(roleOf(0xff00ff)).toBe('paint'); expect(roleOf(0x00ffff)).toBe('paint2')
     expect(roleOf(0x61676a, 0x61676a)).toBe('paint'); expect(roleOf(0xe91d2d)).toBe('body'); expect(roleOf(0xf4f4f2, null, 0xf4f4f2)).toBe('paint2')
     // the running lights' near-white is not a headlight: the nearest rule colour wins
-    expect(roleOf(0xfafafa)).toBe('drl'); expect(roleOf(0xfefefe)).toBe('body'); expect(roleOf(0xfbfbfb)).toBe('sign'); expect(roleOf(0xffdd00)).toBe('fog'); expect(roleOf(0xffffff)).toBe('head'); expect(roleOf(0xfdfdfd)).toBe('head'); expect(roleOf(0xf6f6f6)).toBe('drl'); expect(roleOf(0xf4f4f4)).toBe('head')
+    expect(roleOf(0xfafafa)).toBe('drl'); expect(roleOf(0xfefefe)).toBe('body'); expect(roleOf(0xf9f9f9)).toBe('body'); expect(roleOf(0xfbfbfb)).toBe('sign'); expect(roleOf(0xffdd00)).toBe('fog'); expect(roleOf(0xffffff)).toBe('head'); expect(roleOf(0xfdfdfd)).toBe('head'); expect(roleOf(0xf6f6f6)).toBe('drl'); expect(roleOf(0xf4f4f4)).toBe('head')
   })
   test('lights only at the ends: a white piece mid-car (a hubcap) is body', () => {
     const P = placeShapes(parseObj(tinkerObj([
