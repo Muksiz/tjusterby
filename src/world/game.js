@@ -34,9 +34,42 @@ export function fieldsOf(rect, { farm, ok, max = 600, seed = 11 }) {
     const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [0, 0], [0, -d / 2], [0, d / 2], [-w / 2, 0], [w / 2, 0]].map(([u, v]) => [x + u * c - v * s, z + u * s + v * c])
     // (mostly on the farmland, and never on anything else)
     if (!corners.every(p => ok(...p)) || corners.filter(p => farm(...p)).length < 6) continue
+    // (and nothing else anywhere on it: a narrow brook or a lane slips between the corners, so a grid 2 units apart)
+    let clear = true
+    for (let u = -w / 2; u <= w / 2 + 1e-6 && clear; u += 2) for (let v = -d / 2; v <= d / 2 + 1e-6 && clear; v += 2) clear = ok(x + u * c - v * s, z + u * s + v * c)
+    if (!clear) continue
     fields.push({ x, z, w, d, a, crop: r.pick(['hay', 'hay', 'wheat', 'barley', 'rape', 'stubble', 'oats']), rows: r() < .7 })
   }
   return fields
+}
+
+// A tractor's round on a field (f: fieldsOf's), as a closed loop of points [x, z]: up and down the field in rows along
+// its length (u), a U-turn on the headland at each end, an even number of rows so the last ends on the side the first
+// began, and back along the headland at that end to the first row. edge: how far in from the field's edge the headland
+// runs; gap: the most between two rows (they are spread evenly, the U-turns their half width round). Empty if the field
+// is too small for two rows.
+export function fieldRows(f, { edge = 3, gap = 6, step = 1 } = {}) {
+  const a = f.w / 2 - edge, b = f.d / 2 - edge
+  let n = Math.max(2, Math.floor(2 * b / gap) + 1); if (n % 2) n++
+  const g = 2 * b / (n - 1), r = g / 2
+  if (a - r < 4 || r < 1.5) return []
+  const loc = []
+  const line = (u0, u1, v) => { const k = Math.max(1, Math.ceil(Math.abs(u1 - u0) / step)); for (let i = 0; i <= k; i++) loc.push([u0 + (u1 - u0) * i / k, v]) }
+  const arc = (uc, vc, side) => { const k = Math.ceil(Math.PI * r / step); for (let i = 1; i < k; i++) { const t = Math.PI * i / k; loc.push([uc + side * Math.sin(t) * r, vc - Math.cos(t) * r]) } }
+  for (let k = 0; k < n; k++) {
+    const v = -b + k * g, east = k % 2 === 0, u0 = east ? -a + r : a - r, u1 = -u0
+    line(u0, u1, v)
+    if (k < n - 1) arc(u1, v + r, east ? 1 : -1)
+  }
+  // (the last row ends on the start's side: a quarter turn onto the headland, back along it and a quarter turn into the
+  // first row, Q round, never off the field)
+  const Q = Math.max(1.5, Math.min(3, r + edge - 1)), cu = -a + r, kq = Math.ceil(Math.PI * Q / 2 / step)
+  for (let i = 1; i <= kq; i++) { const t = Math.PI / 2 * i / kq; loc.push([cu - Math.sin(t) * Q, b - Q + Math.cos(t) * Q]) }
+  const kl = Math.ceil((2 * b - 2 * Q) / step)
+  for (let i = 1; i < kl; i++) loc.push([cu - Q, b - Q - (2 * b - 2 * Q) * i / kl])
+  for (let i = 0; i < kq; i++) { const t = Math.PI / 2 * i / kq; loc.push([cu - Math.cos(t) * Q, -b + Q - Math.sin(t) * Q]) }
+  const c = Math.cos(f.a), s = Math.sin(f.a)
+  return loc.map(([u, v]) => [f.x + u * c - v * s, f.z + u * s + v * c])
 }
 
 // The ground every game place takes on this map, for the houses and the trees to keep off: [{ x, z, r }]. A place the

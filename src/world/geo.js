@@ -116,6 +116,19 @@ export class Path {
     out[0] = lerp(this.x[i], this.x[j], t); out[1] = lerp(this.y[i], this.y[j], t); out[2] = lerp(this.z[i], this.z[j], t)
     return out
   }
+  // the points at s0, s0 + 1, ... s0 + count (each as at gives it, clamped) into out, x y z after each other: walking the
+  // index on instead of looking each one up
+  fill(s0, count, out) {
+    const n1 = this.n - 1, S = this.s
+    let i = this.index(clamp(s0, 0, this.len))
+    for (let k = 0; k <= count; k++) {
+      const s = clamp(s0 + k, 0, this.len)
+      while (i < n1 - 1 && S[i + 1] <= s) i++
+      const j = Math.min(i + 1, n1), d = S[j] - S[i], t = d > 0 ? (s - S[i]) / d : 0, q = k * 3
+      out[q] = lerp(this.x[i], this.x[j], t); out[q + 1] = lerp(this.y[i], this.y[j], t); out[q + 2] = lerp(this.z[i], this.z[j], t)
+    }
+    return out
+  }
   // unit direction (dx, dz) averaged over a window around s
   dir(s, w = 3, out = [0, 0]) {
     const a = this.at(s - w, _a), b = this.at(s + w, _b)

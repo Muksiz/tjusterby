@@ -3,8 +3,9 @@
 // off the dead end of a short road of its own (data.js r14, r23, r12); here each gets that road again, from its lot's
 // way in out to the nearest real street, so the board's lots (land.js KUNGS_LOT, …) work on this map unchanged, only
 // on the new road. No DOM, no three.js.
-import { KUNGS_LOT, KUNGS_MEET, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_TANK, HAX_GARAGE, SITES, along } from './land.js'
+import { KUNGS_LOT, KUNGS_MEET, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_TANK, HAX_GARAGE, SITES, ROAD_UP, along } from './land.js'
 import { buildRoad, nearestOn, TYPES, dist, unit, segsAt } from './roadgraph.js'
+import { clamp, lerp, smooth } from './geo.js'
 
 // each lot's road: its name (Swedish: the street's name in the hover tips), the lots on it, its dead end and a point
 // further out along it in the lot's frame (as the board's road runs: r14, r23, r12), and its type (roadgraph TYPES).
@@ -13,7 +14,8 @@ import { buildRoad, nearestOn, TYPES, dist, unit, segsAt } from './roadgraph.js'
 // the roundabout nearest it (fitRing), out of the ring's widest gap between the arms there, as Snigel's on K194
 export const SPURS = [
   { name: 'Kungsportens parkering', lots: [KUNGS_LOT, KUNGS_MEET], at: (x, z) => KUNGS_LOT.at(x, z), end: [17.04, 8], out: [27.67, 3.08], type: 'vag' },
-  { name: 'Snigels infart', lots: [SNIGEL_PUMPS, SNIGEL_MEET], at: (x, z) => SNIGEL_PUMPS.at(x, z), end: [9.29, 2.24], out: [15.14, .78], type: 'vag', ring: true, site: 'snigel', face: 'snigelFace', rect: [SNIGEL_TANK.lot[0], SNIGEL_TANK.lot[1], SNIGEL_TANK.lot[2], SNIGEL_TANK.lot[3]] },
+  // (Snigel's road at least 15 long past the ring's edge: room for the cars and tankers to turn in and out, len)
+  { name: 'Snigels infart', lots: [SNIGEL_PUMPS, SNIGEL_MEET], at: (x, z) => SNIGEL_PUMPS.at(x, z), end: [9.29, 2.24], out: [15.14, .78], type: 'vag', ring: true, len: [24, 48], site: 'snigel', face: 'snigelFace', rect: [SNIGEL_TANK.lot[0], SNIGEL_TANK.lot[1], SNIGEL_TANK.lot[2], SNIGEL_TANK.lot[3]] },
   // (Biltema: no lot for the road cars, only its own road in, the dump trucks' coffee stop. Its car park, sites.js
   // biltema, runs over the end of the road, from -15 to 18 across and -12 to 20 deep, the shed at the back)
   { name: 'Biltemas infart', lots: [], at: (x, z) => along(SITES.biltema, SITES.biltemaA, x, z), end: [-1, 18], out: [-1, 30], type: 'vag', site: 'biltema', face: 'biltemaA', rect: [-15, 18.2, -12, 20] },
@@ -79,7 +81,7 @@ export function layAll(N, { rect, natural = () => 0, water = () => false, game =
     }
     // (on a roundabout: fitted round its ring, its road laid out of the ring; else as below, when none near fits)
     const rb = sp.ring && sp.site && ringNear(N, SITES[sp.site])
-    const fr = rb && fitRing({ rect: sp.rect, end: sp.end, out: sp.out }, rb, pointsOf(N), { ok: on, ground: natural })
+    const fr = rb && fitRing({ rect: sp.rect, end: sp.end, out: sp.out }, rb, pointsOf(N), { ok: on, ground: natural, ...(sp.len && { len: sp.len }) })
     if (fr) {
       SITES[sp.site] = [fr.x, fr.z]; SITES[sp.face] = fr.a; if (game?.[sp.site]) game[sp.site] = [fr.x, fr.z]
       const l = layRingArm(N, sp, rb, { ground: natural })
@@ -171,6 +173,14 @@ export function layRingArm(N, sp, rb, env = {}) {
         const cut = [[rb.at[0] + (q[0] - rb.at[0]) / d * r, rb.at[1] + (q[1] - rb.at[1]) / d * r, y], ...P.slice(k)]
         sg.pts = sg.a === rb.id ? cut : cut.reverse()
       }
+    }
+    // (one straight grade from the ring's height at its edge to its lot's top at its end (sitePads' height), the ground filled up under
+    // it: road heights ease to their ends from the ring's middle, most of the way under the ring, and dip between)
+    const ry = N.nodes[rb.id]?.y, ey = env.ground ? env.ground(E[0], E[1]) + ROAD_UP : null, r0 = rb.ro - RING_IN
+    const span = Math.max(1, Math.hypot(E[0] - rb.at[0], E[1] - rb.at[1]) - r0)
+    if (ry != null && ey != null) for (const id of res.segs) for (const p of N.segs[id]?.pts ?? []) {
+      const t = clamp((Math.hypot(p[0] - rb.at[0], p[1] - rb.at[1]) - r0) / span, 0, 1)
+      p[2] = lerp(ry, ey, smooth(0, 1, t) * .3 + t * .7)
     }
     return { name: sp.name, lots: sp.lots, end: E, ring: rb.id, line: res.segs.flatMap(id => N.segs[id].pts.map(p => [p[0], p[1]])) }
   } catch { return null }

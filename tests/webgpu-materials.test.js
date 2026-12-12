@@ -10,7 +10,7 @@ import path from 'node:path'
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, instancedBufferAttribute } from 'three/tsl'
 import { WorldStandardMaterial, standardMat, inViewZ } from '../src/world/material.js'
-import { snowify, buildWinter, snowUniforms } from '../src/world/winter.js'
+import { snowify, roadSnowify, buildWinter, snowUniforms } from '../src/world/winter.js'
 import { buildSnowGlobe } from '../src/world/snowglobe.js'
 import { gemify } from '../src/world/gem.js'
 import { clipUnderLots } from '../src/world/kit.js'
@@ -28,7 +28,7 @@ import { buildVehicles } from '../src/world/vehicles.js'
 import { crownMat, chunkTreeMat, wind } from '../src/assets/nature/tree.js'
 import { flareFlame } from '../src/assets/buildings/refinery.js'
 import { BOARD, setBoard } from '../src/world/geo.js'
-import { amberGlow } from '../src/assets/vehicles/lights.js'
+import { amberGlow, beamMat, addBeams, beamPair, beamInstanced } from '../src/assets/vehicles/lights.js'
 import { MODELS } from '../src/assets/vehicles/models.js'
 import { raggCar } from '../src/assets/vehicles/raggare.js'
 import { cathedral } from '../src/assets/buildings/cathedral.js'
@@ -149,6 +149,16 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       clipUnderLots(mRoad); gemify(mRoad)
       const roadOut = compileShaders(new THREE.Mesh(geo, mRoad), isWebGPU)
       expect(roadOut.fs).toContain('discard')
+      // (and the snow on the road that the ploughs clear: sampled from the board's snow texture)
+      const mPaved = standardMat({ color: 0x333333 }); mPaved.userData.noSnow = true
+      clipUnderLots(mPaved); roadSnowify(mPaved); gemify(mPaved)
+      expect(mPaved.customProgramCacheKey()).toContain('roadsnow')
+      // (its lane's cell on each vertex: roadmesh.js snowTag)
+      const pavedGeo = geo.clone(); pavedGeo.setAttribute('snowCell', new THREE.BufferAttribute(new Float32Array(pavedGeo.attributes.position.count * 2), 2))
+      const pavedOut = compileShaders(new THREE.Mesh(pavedGeo, mPaved), isWebGPU)
+      expect(pavedOut.fs.length).toBeGreaterThan(roadOut.fs.length)
+      expect(pavedOut.fs).toMatch(/texture|textureSample/)
+      expect(pavedOut.vs.length).toBeGreaterThan(roadOut.vs.length)
 
       // 3. Water + gem
       const depthTex = new THREE.DataTexture(new Uint8Array(16), 4, 4, THREE.RedFormat, THREE.UnsignedByteType)
@@ -242,6 +252,22 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       const glowOut = compileShaders(glowSprite, isWebGPU)
       expect(glowOut.vs.length).toBeGreaterThan(200)
       expect(glowOut.fs.length).toBeGreaterThan(100)
+    })
+
+    test(`headlight beams laid on the road: rows per model (uniforms) and per car (instanced attributes) compile to ${lang}`, () => {
+      // (a model's beam: the rows' heights and darkness are uniforms; an instanced pair: attributes per car)
+      const g = new THREE.Group(); addBeams(g, 2, .6, .7)
+      const one = compileShaders(g.userData.beam[0], isWebGPU)
+      expect(one.vs.length).toBeGreaterThan(200)
+      const mat = beamMat(), cars = new THREE.InstancedMesh(beamInstanced(beamPair(2, .6), mat, 4), mat, 4)
+      const many = compileShaders(cars, isWebGPU)
+      expect(many.vs.length).toBeGreaterThan(200)
+      // (four vec4s per car for the instance matrix, four more for the rows)
+      expect(many.vs.match(/nodeAttribute\d+ : vec4|in vec4 nodeAttribute/g)?.length).toBe(8)
+      expect(many.fs.length).toBeGreaterThan(100)
+      // (the pull towards the camera is in positionNode: three's own vertex stage, the instance matrix with it, stays)
+      expect(mat.vertexNode).toBeFalsy()
+      expect(g.userData.beam[0].material.vertexNode).toBeFalsy()
     })
 
     test(`places WorldStandardMaterial fx uniforms in shared renderGroup so static trees update live on season toggle (${lang})`, () => {

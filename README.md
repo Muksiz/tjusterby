@@ -7,7 +7,7 @@
 ## Höjdpunkter
 
 - **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data och höjddata från Lantmäteriverket: den verkliga trakten runt Tjusterby i ungefär skala 1:12 000, där vägar, hus och träd står i spelets storlek. Dagen går över i natt och tillbaka (sol/måne-knappen växlar mellan dag, natt och dygnet runt), sommar blir vinter (löv/snöflinga-knappen: sommar, vinter eller årstiderna som växlar), och pendlarna kör till jobbet på dagen och hem igen.
-- **Kameran:** Dra eller WASD (och piltangenterna) för att flytta, högerdra eller Q/E för att vrida, mushjulet för att zooma, R eller mellanslag för att höja kameran och C eller F för att sänka den. Håll ner Shift för att flyga snabbare. Tangenterna läses efter var de sitter, så WASD fungerar även med Dvorak, AZERTY och andra layouter.
+- **Kameran:** Dra eller WASD (och piltangenterna) för att flytta, högerdra eller Q/E för att vrida, mushjulet för att zooma, R eller mellanslag för att höja kameran och C eller F för att sänka den. Håll ner Shift för att flyga snabbare. Tryck kort på mellanslag för att följa fordonet närmast mitten (eller sluta följa); medan du följer ett byter piltangenterna till nästa fordon åt det hållet. Tangenterna läses efter var de sitter, så WASD fungerar även med Dvorak, AZERTY och andra layouter.
 - **Politik & press:** Ge kuvert, ordna korvgrillfester och bjud fullmäktige på hummermiddag.
 - **Syntetiserad ljudbild:** Ljudeffekter, bilradio och kamerastyrd ambiens.
 

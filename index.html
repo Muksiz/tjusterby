@@ -38,6 +38,22 @@
       <p class="warn" id="warn" hidden></p>
     </section>
 
+    <section class="sec dbgonly" id="toolsec" aria-label="Felsökningsverktyg">
+      <h2>Felsökningsverktyg</h2>
+      <div class="dbgtools" id="dbgtools">
+        <p class="dbgsel" id="dbgsel" role="status">Ingen korsning vald</p>
+        <div class="dbgtgrid">
+          <button type="button" data-sum="lastbil">+10 tankbilar</button>
+          <button type="button" data-sum="buss">+10 bussar</button>
+          <button type="button" data-sum="dumper">+10 dumprar</button>
+          <button type="button" data-sum="bil">+20 bilar</button>
+          <button type="button" id="dbgq">Köer in i korsningen</button>
+          <button type="button" id="dbgff">Spola fram 30 s</button>
+          <button type="button" id="dbgunsum">Ta bort tillkallade</button>
+        </div>
+        <p class="snote">Verktygen gäller korsningen du följer (klicka på ett K-märke), annars den närmast mitten av vyn.</p>
+      </div>
+    </section>
     <section class="sec" id="polsec" hidden>
       <h2><button class="sech" type="button" aria-expanded="true"><span id="polh">Politik</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
       <div class="two" id="pol">
@@ -220,7 +236,7 @@
       </div>
     </section>
     <button class="travel" id="travel" type="button" hidden>← Tåget tillbaka till Borgå</button>
-    <p class="hint">Dra eller WASD: flytta · Högerdra eller Q/E: vrid · Hjul: zooma · R/mellanslag: upp · C/F: ner · Shift: snabbare · Klicka på balar, fordon och byggen</p>
+    <p class="hint">Dra eller WASD: flytta · Högerdra eller Q/E: vrid · Hjul: zooma · R/mellanslag: upp · C/F: ner · Shift: snabbare · Tryck mellanslag: följ närmaste fordon, pilar: byt · Klicka på balar, fordon och byggen</p>
   </section>
 </main>
 <div class="fps" id="fps" aria-hidden="true" hidden></div>

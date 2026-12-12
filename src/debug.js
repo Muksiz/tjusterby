@@ -4,6 +4,11 @@
 // what it is doing, in a readout in the corner (debugLines) that can be folded away.
 // No DOM or three.js here, so it can be tested; main.js draws the readout and world/index.js, debugview.js the map's part.
 import { STRESS_MAX } from './caps.js'
+import { PROJECTS } from './game.js'
+import { DC_SPOTS } from './world/land.js'
+
+// the most Kreppelby towers and data centres there are (game.js, world/land.js DC_SPOTS)
+const KREP_MAX = PROJECTS.filter(p => p.krep).length, DC_MAX = DC_SPOTS.length
 
 // debug mode is on when the player switched it on (prefs.debug) and the game runs in developer mode
 export const debugOn = (dev, prefs) => Boolean(dev && prefs?.debug)
@@ -14,12 +19,19 @@ export const debugOn = (dev, prefs) => Boolean(dev && prefs?.debug)
 export const MANY = 99
 // the stress test's factor (prefs.debugStress): 1 (normal play's caps, caps.js MAP_CAP) to STRESS_MAX
 export const stressOf = prefs => Math.min(STRESS_MAX, Math.max(1, Math.round(+prefs?.debugStress || 1)))
+// (and every building the board has a place for, bought: the depot, Box Schakt, Biltema, the crusher, the power line,
+// the dam, the rink, the baths, the station, Kreppelby's towers and HQ, every data centre... Not the airport, the
+// flood or the blockade: they close roads and the debug mode is for watching the traffic on them. animate: false,
+// so switching it on does not fly the camera round each of them)
 export function debugFleet(G) {
   return {
     ...G,
     traktor: MANY, lastbil: MANY, dumper: MANY, buss: MANY, tag: MANY, grav: Math.max(G.grav || 0, 1),
     depot: true, busStops: true, rail: true, freight: 2, dumpMode: 'work',
-    lovisa: { ...G.lovisa, sopbil: MANY },
+    biltema: true, kross: true, strom: true, damm: true, haxPaved: true, station: true, rink: true, swim: true,
+    krepSt: true, hq: true, krep: Math.max(G.krep || 0, KREP_MAX), dc: Math.max(G.dc || 0, DC_MAX),
+    benkku: G.benkku ?? 'up', gupi: G.gupi ?? 'mast', animate: false,
+    lovisa: { ...G.lovisa, sopbil: MANY, karn: true, sophamn: true },
   }
 }
 

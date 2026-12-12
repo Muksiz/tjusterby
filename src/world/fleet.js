@@ -180,6 +180,29 @@ export function streetWays(L, kit, P) {
   return { streets, offRoad }
 }
 
+// Debug mode's summoned vehicles (vehicles.js debugSummon): ways through junction node (a graph node, not a
+// roundabout's) from each of its arms to each other, as the fleets' routes are made (kit.route over streetWays'
+// streets). Each starts reach units out along one arm and ends as far out along another, a little further out for each
+// way from (and to) the same arm, so two summoned at the same end do not stand on each other. Returns the paths.
+export function junctionRoutes(L, kit, node, { reach = 60, P = planner(L.net.graph) } = {}) {
+  if (!node || node.ring) return []
+  const { streets } = streetWays(L, kit, P), R = L.net.graph.roads
+  const arms = []
+  for (const m of node.m) {
+    const r = R[m.id]
+    if (!r) continue
+    for (const dir of m.end == null ? [1, -1] : [m.end === 0 ? 1 : -1]) arms.push({ r, s: m.s, dir })
+  }
+  const at = (A, k) => pointOn(A.r, Math.max(2, Math.min(A.r.len - 2, A.s + A.dir * (reach + 9 * k))))
+  const out = []
+  arms.forEach((A, i) => arms.forEach((B, j) => {
+    if (i === j) return
+    const w = streets(at(A, j), at(B, i))
+    if (w?.pieces.length) out.push(kit.route(w.pieces))
+  }))
+  return out
+}
+
 // L: the land (L.net.graph, L.height); kit: infra.js routeKit(L, out). Returns the routes world/vehicles.js reads
 // (infra.routes): lastbil and lastbilHem (a way out and home for each of the depot's bays), dumpers (a way to each tip),
 // yard, loadAt, dock, jobs, coffee, hax.
@@ -199,36 +222,66 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     const bays = Array.from({ length: D.bays }, (_, i) => D.z0 - i * D.w)
     const fromBay = bz => ['lot', lot([[bx, bz], [D.front, bz], [D.front, D.south], [D.out, D.south], [D.out, D.slab[3] + 2]]), null, 0]
     const toBay = bz => ['lot', lot([[D.rear, D.slab[3] + 2], [D.rear, bz], [bx, bz]]), null, 0]
-    // the Snigel station: in along the front's far lane to the lids, out round the loop to the west (as on the board),
-    // from and to the street point nearest its front
+    // the Snigel station: in along the front's near lane, down beside the forecourt to the lids, out round the loop to the
+    // west and back along the front's far lane (land.js SNIGEL_TANK), each by its own side of the street's end
     const T = SNIGEL_TANK, [sx, sz] = SITES.snigel, y0 = L.height(sx, sz) + ROAD_UP
     const yard = lps => ['lot', { pts: sampleCurve(lps, 1).map(p => Object.assign(p, { y: Math.max(y0, L.height(p[0], p[1]) + ROAD_UP) })) }, null, 0]
-    const front = snigelAt(14, 10), { c: [cx, cz], r: rr } = T.round
+    const { c: [cx, cz], r: rr } = T.round
     const arc = Array.from({ length: 17 }, (_, i) => [cx + Math.cos(-Math.PI * i / 16) * rr, cz + Math.sin(-Math.PI * i / 16) * rr])
-    const sIn = streets(lotOut, front), sBack = streets(front, lotIn)
-    const inn = q => yard([q, front, ...[[11.6, 8], [9.4, 13.4], [4, T.inZ], [T.wait, T.inZ], [-13.6, 15.4], [-16.4, 11], [T.park[0], 5], T.park].map(p => snigelAt(...p))])
-    const outt = q => yard([...[T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + 2, 12], [cx - rr + 6.5, T.outZ], [4, T.outZ], [9.8, 12.6], [12.6, 6.6]].map(p => snigelAt(...p)), front, q])
+    const sIn = streets(lotOut, snigelAt(...T.leave)), sBack = streets(snigelAt(...T.join), lotIn)
+    // (Snigels infart is short, the roundabout at its east end: in off it at T.leave, out onto it at T.join, by its own lane
+    // (a lane's width each side of the road, the way out's on the side of T.mouthOut), then by its own mouth (T.mouthIn,
+    // T.mouthOut) onto the lot: the ways in and out never cross. endDir: the street's way at q, its nearest segment's)
+    const endDir = q => {
+      let best = null, bd = Infinity
+      for (const r of P.roads) for (let k = 0; k < r.line.length - 1; k++) {
+        const a = r.line[k], b = r.line[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1
+        const u = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / l2)), d = Math.hypot(a[0] + dx * u - q[0], a[1] + dz * u - q[1])
+        if (d < bd) { bd = d; best = [dx / Math.sqrt(l2), dz / Math.sqrt(l2)] }
+      }
+      return best
+    }
+    // (the side of the end towards the mouth out is the way out's lane, the other the way in's)
+    const side = (q, d, out) => {
+      if (!d) return q
+      const a = [q[0] - d[1] * 1.3, q[1] + d[0] * 1.3], b = [q[0] + d[1] * 1.3, q[1] - d[0] * 1.3], m = snigelAt(...T.mouthOut)
+      return (Math.hypot(a[0] - m[0], a[1] - m[1]) < Math.hypot(b[0] - m[0], b[1] - m[1])) === out ? a : b
+    }
+    const inn = q => yard([side(q, endDir(q), false), ...[T.turnIn, T.mouthIn, [9.6, T.inZ - 1], [T.wait, T.inZ], [-9, T.inZ], [-12.8, T.inZ - .8], [-15.6, 8.8], [-16.8, 5], T.park].map(p => snigelAt(...p))])
+    const outt = q => yard([...[T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + .6, 12.5], [cx - rr + 3, 16.4], [cx - rr + 8, T.outZ], [4, T.outZ], [10, T.outZ - .5], T.mouthOut, T.turnOut].map(p => snigelAt(...p)), side(q, endDir(q), true)])
     const nearS = (Q, q) => { let bi = 0, bd = 1e9; for (let i = 0; i < Q.n; i++) { const d = Math.hypot(Q.x[i] - q[0], Q.z[i] - q[1]); if (d < bd) { bd = d; bi = i } } return Q.s[bi] }
     const snigel = sIn && sBack && {
+      // (the zone: one in the forecourt at a time; the next waits at T.wait, just inside the mouth on the near lane, clear of
+      // the way out, and goes in once the one before is back past T.clear on the far lane)
       there: bz => { const Q = route([fromBay(bz), ...offRoad(lotOut, sIn.from), ...sIn.pieces, inn(sIn.to)]); Q.zone = nearS(Q, snigelAt(T.wait, T.inZ)); return Q },
-      back: bz => { const Q = route([outt(sBack.from), ...sBack.pieces, ...offRoad(sBack.to, lotIn), toBay(bz)]); Q.zoneEnd = nearS(Q, snigelAt(T.wait + 4, T.outZ)); Q.unload = 10; return Q },
+      back: bz => { const Q = route([outt(sBack.from), ...sBack.pieces, ...offRoad(sBack.to, lotIn), toBay(bz)]); Q.zoneEnd = nearS(Q, snigelAt(T.clear, T.outZ)); Q.unload = 10; return Q },
     }
-    // off the board: the street end at the board's edge nearest its north-east corner
-    const edge = (() => {
-      let best = null
-      for (const r of P.roads) for (const end of [0, 1]) {
-        if (r.ends?.[end] !== 'edge') continue
-        const p = end ? r.line.at(-1) : r.line[0], d = Math.hypot(p[0] - BOARD.x1, p[1] - BOARD.z0)
-        if (!best || d < best.d) best = { p, d }
-      }
-      return best?.p
-    })()
-    const eOut = edge && streets(lotOut, edge), eIn = edge && streets(edge, lotIn)
-    const far = bz => Object.assign(route([fromBay(bz), ...offRoad(lotOut, eOut.from), ...eOut.pieces]), { edgeOut: true })
-    const farHem = bz => Object.assign(route([...eIn.pieces, ...offRoad(eIn.to, lotIn), toBay(bz)]), { edgeIn: true })
-    if (eOut && eIn) {
-      routes.lastbil = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.there(bz) : far(bz))
-      routes.lastbilHem = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.back(bz) : farHem(bz))
+    // off the board: each tanker that is not for Snigel has a destination of its own (exits): first the street ends at
+    // the board's edge beside where the E18 leaves it (east towards Kotka, west towards Borgå: the haul goes on along
+    // the motorway from there), then the other main roads' ends (L.roadWeight 1: not the small streets), the nearest
+    // the depot first. Ends within EXIT_GAP of one another count as one
+    const weight = L.roadWeight ?? (() => 1), G = L.net.graph.roads, EXIT_GAP = 80
+    const ends = []
+    for (const r of P.roads) for (const end of [0, 1]) if (r.ends?.[end] === 'edge' && weight(r.id) <= 1) ends.push({ p: end ? r.line.at(-1) : r.line[0], id: r.id })
+    const e18 = Object.values(G).filter(r => r.kind === 'e18').flatMap(r => r.ends.flatMap((e, end) => e === 'edge' ? [end ? r.line.at(-1) : r.line[0]] : []))
+    const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+    const exits = []
+    const add = (e, label) => { if (e && !exits.some(x => d2(x.p, e.p) < EXIT_GAP)) exits.push({ ...e, label }) }
+    for (const q of [...e18].sort((a, b) => b[0] - a[0])) {
+      const near = [...ends].sort((a, b) => d2(a.p, q) - d2(b.p, q))[0]
+      add(near, q[0] > BOARD.x1 * .5 ? 'Mot Kotka via E18' : 'Mot Borgå via E18')
+    }
+    const depot = SITES.depot
+    for (const e of [...ends].sort((a, b) => d2(a.p, depot) - d2(b.p, depot))) add(e, `Av kartan via ${e.id.replace(/\.\d+$/, '')}`)
+    // (the ways out to each and back from it: the exits with none dropped)
+    const ways = exits.map(e => ({ ...e, out: streets(lotOut, e.p), inn: streets(e.p, lotIn) })).filter(e => e.out && e.inn)
+    const far = (bz, e) => Object.assign(route([fromBay(bz), ...offRoad(lotOut, e.out.from), ...e.out.pieces]), { edgeOut: true, dest: e.label })
+    const farHem = (bz, e) => Object.assign(route([...e.inn.pieces, ...offRoad(e.inn.to, lotIn), toBay(bz)]), { edgeIn: true, dest: e.label })
+    if (ways.length) {
+      // (every other bay to Snigel, as before; the rest round the exits in turn)
+      const exitOf = i => ways[(snigel ? i >> 1 : i) % ways.length]
+      routes.lastbil = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.there(bz) : far(bz, exitOf(i)))
+      routes.lastbilHem = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.back(bz) : farHem(bz, exitOf(i)))
     } else if (snigel) {
       routes.lastbil = bays.map(bz => snigel.there(bz)); routes.lastbilHem = bays.map(bz => snigel.back(bz))
     }
@@ -251,8 +304,10 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   const laneOut = p => 1.6 * smoothK(Y.home[1], Y.home[1] + 6, yardZ(p))
   const gateL = schaktAt(Y.gate, 28)
   const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, laneOut]
-  // (from the gate to a point, and back from it to the gate)
-  const fromYard = to => { const w = streets(gateL, to); return w && [yardOut, ...offRoad(gateL, w.from), ...w.pieces] }
+  // (from the gate to a point, and back from it to the gate. The track from the gate out to the street has two lanes as
+  // the yard has, so one coming in passes one going out: on the middle of it they met nose to nose)
+  const gateTrack = (a, b) => offRoad(a, b).map(pc => [pc[0], pc[1], pc[2], 1.6])
+  const fromYard = to => { const w = streets(gateL, to); return w && [yardOut, ...gateTrack(gateL, w.from), ...w.pieces] }
   // the tips (TIPS): each truck to one, along the streets and the spur to its end
   const tipWay = k => ['field', TIPS[k][0], tipEnd(TIPS[k]), 0]
   routes.dumpers = {}
@@ -285,7 +340,7 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     const gate = bilAt(-1, 22), sw = streets(gateL, gate)
     if (sw) routes.coffee = Array.from({ length: 10 }, (_, i) => {
       const bx = -12.6 + i * 3.2, onLot = [...track(gate, bilAt(bx, 15)), ...track(bilAt(bx, 15), bilAt(bx, 7)).slice(1)].map(p => Object.assign(p, { y: bilY }))
-      const Q = route([yardOut, ...offRoad(gateL, sw.from), ...sw.pieces, ...offRoad(sw.to, gate), ['lot', { pts: onLot }, null, 0]])
+      const Q = route([yardOut, ...gateTrack(gateL, sw.from), ...sw.pieces, ...offRoad(sw.to, gate), ['lot', { pts: onLot }, null, 0]])
       return Object.assign(Q, { coffee: true, rest: true, backOut: { via: bilAt(Math.max(bx - 2, -11), 17.2), s: Q.len - 12.5 } })
     })
   }
@@ -293,7 +348,7 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   { const w = fromYard(SITES.haxGarage); if (w) routes.hax = route(w) }
   // (debug mode: what each route is for, as infra.js names them)
   const goal = (Q, g, back, id) => { if (!Q) return; Q.goal ??= g; if (back) Q.goalBack ??= back; if (id) Q.routeId ??= id }
-  ;(routes.lastbil ?? []).forEach((Q, i) => goal(Q, Q.edgeOut ? 'Mot Kotka, av kartan' : 'Snigel: lossar bränsle', 'Hem till Kullo åkeri', `TANK:${Q.edgeOut ? 'kotka' : 'snigel'}-${i + 1}`))
+  ;(routes.lastbil ?? []).forEach((Q, i) => goal(Q, Q.edgeOut ? Q.dest ?? 'Av kartan' : 'Snigel: lossar bränsle', 'Hem till Kullo åkeri', `TANK:${Q.edgeOut ? 'bort' : 'snigel'}-${i + 1}`))
   ;(routes.lastbilHem ?? []).forEach((Q, i) => goal(Q, 'Hem till Kullo åkeri', null, `TANK:hem-${i + 1}`))
   const TIP_NAMES = { skoldvik: 'Sköldvik', tjusterby: 'Tjusterby', borga: 'Borgå', hindhar: 'Hindhår' }
   for (const [k, Q] of Object.entries(routes.dumpers)) goal(Q, `Tippar i ${TIP_NAMES[k] ?? k}`, 'Hem till Box Schakt, lastar', `DUMP:${k}`)

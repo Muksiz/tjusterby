@@ -416,14 +416,16 @@ export function roadBeds(streets, reach = 12, natural = null) {
     for (let i = 0; i < l.length - 1; i++) {
       const a = l[i], b = l[i + 1]
       // (a bridge's deck, higher over the natural ground than the ground is ever raised, leaves the ground under it be)
-      if (natural && a.y - natural(a[0], a[1]) > FILL && b.y - natural(b[0], b[1]) > FILL) continue
+      if (natural && !r.disc && a.y - natural(a[0], a[1]) > FILL && b.y - natural(b[0], b[1]) > FILL) continue
       const ax = a[0], az = a[1], ay = a.y, bx = b[0], bz = b[1], by = b.y
       const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz
       const w = Math.max(a.w ?? r.w, b.w ?? r.w), hw = w * .5
       const lim = reach + hw, lim2 = lim >= 0 ? (lim + 1e-9) * (lim + 1e-9) : -1
-      const piece = { ax, az, ay, dx, dz, by, l2, w, hw, lim2 }
-      for (let cj = Math.floor((Math.min(az, bz) - reach) / C); cj <= Math.floor((Math.max(az, bz) + reach) / C); cj++)
-        for (let ci = Math.floor((Math.min(ax, bx) - reach) / C); ci <= Math.floor((Math.max(ax, bx) + reach) / C); ci++) {
+      const piece = { ax, az, ay, dx, dz, by, l2, w, hw, lim2, disc: !!r.disc }
+      // (in every cell within reach of its edge: a wide piece's, a roundabout's disc, reaches further from its line)
+      const R = reach + hw
+      for (let cj = Math.floor((Math.min(az, bz) - R) / C); cj <= Math.floor((Math.max(az, bz) + R) / C); cj++)
+        for (let ci = Math.floor((Math.min(ax, bx) - R) / C); ci <= Math.floor((Math.max(ax, bx) + R) / C); ci++) {
           const k = key(ci, cj)
           let cell = cells.get(k)
           if (!cell) { cell = []; cells.set(k, cell) }
@@ -466,7 +468,7 @@ export function roadBeds(streets, reach = 12, natural = null) {
     heightAt(nat, x, z) {
       const list = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
       if (!list) return nat
-      let up = 0, down = 0, cap = Infinity, hit = false
+      let up = 0, down = 0, cap = Infinity, hit = false, discY = 0, discE = Infinity
       const natFill = nat + FILL
       for (let i = 0, len = list.length; i < len; i++) {
         const p = list[i]
@@ -481,6 +483,9 @@ export function roadBeds(streets, reach = 12, natural = null) {
         if (edge > reach) continue
         hit = true
         const by = p.ay + (p.by - p.ay) * u
+        // (a roundabout's disc or a lot's pad: level with it on it and just round it, whatever the roads tucked under its
+        // ring do; further out eased back to the ground the other roads give, below)
+        if (p.disc) { if (edge < discE) { discE = edge; discY = by - ROAD_UP } continue }
         const top = by - ROAD_UP < natFill ? by - ROAD_UP : natFill
         const delta = top - nat
         const out = edge - 1.2
@@ -496,12 +501,21 @@ export function roadBeds(streets, reach = 12, natural = null) {
             if (dy < down) down = dy
           }
         }
-        const c = top + (edge > CAP ? edge - CAP : 0)
+        // (never over the road's own bed, but under a road raised more than FILL that is the road's height, not FILL's: the
+        // ground may come up to it from something else, a roundabout's disc)
+        const c = by - ROAD_UP + (edge > CAP ? edge - CAP : 0)
         if (c < cap) cap = c
       }
-      if (!hit) return nat
-      const res = nat + up + down
-      return res < cap ? res : cap
+      let res = nat + up + down
+      if (res > cap) res = cap
+      if (discE === Infinity) return hit ? res : nat
+      const out = discE - 1.2
+      if (out <= 0) return discY
+      const dy = res - discY, ease = (dy < 0 ? -dy : dy) * BANK + 3
+      if (out >= ease) return res
+      const k = out / ease, y = discY + dy * k * k * (3 - 2 * k)
+      // (never over another road's bed: the cap the other roads give)
+      return y < cap ? y : cap
     },
     // zero-allocation hot path identical to: const b = near(x, z); return b ? Math.max(0, b.d - b.w / 2) : 99
     distAt(x, z) {
@@ -556,8 +570,7 @@ export function groundAt(nat, beds) {
     const dy = groundY(nat, bed) - nat
     if (dy > up) up = dy
     if (dy < down) down = dy
-    const top = Math.min(bed.y - ROAD_UP, nat + FILL)
-    cap = Math.min(cap, top + Math.max(0, bed.d - bed.w / 2 - CAP))
+    cap = Math.min(cap, bed.y - ROAD_UP + Math.max(0, bed.d - bed.w / 2 - CAP))
   }
   return Math.min(nat + up + down, cap)
 }

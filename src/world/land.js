@@ -75,13 +75,16 @@ export const depotAt = (lx, lz) => {
 // shop at the back (-z), the canopy in the middle, r23 coming in at the front (+z). The tankers that deliver there
 // (infra.js routes.lastbil) come in off r23 along the front (lane `inZ`) and down beside the forecourt to park at `park`,
 // facing -z, beside the tank lids (`lids`); after unloading they drive on forward round a wide loop on the lot to the west
-// (`round`: its middle and radius, away from the lids; the trailer follows the tractor round it), back along the front
-// (lane `outZ`) and out the way they came. One at a time: the next drives in and waits on the front's far lane at x `wait`,
-// well to the left of the canopy, the ones after it queued behind it along the front (off the roundabout and the cars' way in) until the one before has unloaded and come back past it. lot: the one lot round the forecourt, west of it and along its front
+// (`round`: its middle and radius, away from the lids; the trailer follows the tractor round it), back along the far
+// side of the front (lane `outZ`, well apart from `inZ`, the near lane they came in by) and out. Off Snigels infart at
+// `leave` by `turnIn` and `mouthIn`, back by `mouthOut` and `turnOut` onto it at `join`, so the ways in and out never
+// cross. One at a time: the next drives in and waits just inside the mouth on the near lane at x `wait`, clear of the way
+// out, the ones after it queued behind it, until the one before has unloaded and come back past `clear`. lot: the one lot round the forecourt, west of it and along its front
 // (short of the off-ramp from Borgå, ramp7, along its -z side) [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET) park along the
 // lot's west edge
 export const SNIGEL_TANK = {
-  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 17.5, outZ: 13.5, wait: -10,
+  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 12.4, outZ: 18.2, wait: 4, clear: -6,
+  mouthIn: [8.6, 6.5], mouthOut: [14.5, 13], turnIn: [8.2, 2.6], turnOut: [14.2, 6], leave: [12.9, 1.3], join: [13, 1.3],
   lot: [-50, 14, -11.5, 20],
 }
 // The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side ([road, a point by
@@ -109,6 +112,37 @@ export const BAY = { W: 3.6, L: 9, T: 9, LANE: 4.4, AT: 2 }
 export const snigelAt = (lx, lz) => {
   const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
+}
+// The natural ground with Snigel's lot (SNIGEL_TANK.lot) levelled at the highest ground under it, eased back to the
+// ground round it: what its road (Snigels infart, lots.js) is laid on, so road, lot and ground agree. Call once the lots
+// have put Snigel where it stands (SITES.snigel)
+export function siteGround(natural) {
+  const [x0, x1, z0, z1] = SNIGEL_TANK.lot, [sx, sz] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
+  let top = -Infinity
+  for (let x = x0; x <= x1; x += 2) for (let z = z0; z <= z1; z += 2) top = Math.max(top, natural(...snigelAt(x, z)))
+  return (x, z) => {
+    const nat = natural(x, z), dx = x - sx, dz = z - sz, lx = dx * c - dz * s, lz = dx * s + dz * c
+    const e = Math.hypot(Math.max(0, x0 - lx, lx - x1), Math.max(0, z0 - lz, lz - z1))
+    if (e <= 0) return top
+    const w = Math.abs(top - nat) * 2 + 4
+    return e >= w ? nat : lerp(top, nat, smooth(0, w, e))
+  }
+}
+// The ground levelled under a site's flat lot (roadland.js groundOf's pads: beds the ground lies flush with), so the lot
+// neither sinks into a slope nor stands on one: Snigel's (SNIGEL_TANK.lot) at the highest natural ground under it.
+// Rows of narrow strips, so the level patch is the lot's rectangle (a strip's round ends stick out only its half width)
+export function sitePads(natural) {
+  // (at the highest ground under it, so the ground nowhere rises over it; filled up to it elsewhere)
+  const [x0, x1, z0, z1] = SNIGEL_TANK.lot, W = 3, out = []
+  let top = -Infinity
+  for (let x = x0; x <= x1; x += 2) for (let z = z0; z <= z1; z += 2) top = Math.max(top, natural(...snigelAt(x, z)))
+  const y = top + ROAD_UP
+  for (let z = z0 + W / 2; z <= z1 - W / 2 + 1e-6; z += (z1 - z0 - W) / Math.ceil((z1 - z0 - W) / 2)) {
+    // (plain objects, not arrays with extras, so they outlast the network's copies: roadgraph.js cloneNet)
+    const pt = ([px, pz]) => ({ 0: px, 1: pz, y, w: W }), a = pt(snigelAt(x0 + W / 2, z)), b = pt(snigelAt(x1 - W / 2, z))
+    out.push({ line: [a, b], w: W, disc: true })
+  }
+  return out
 }
 // Box Schakt's yard (sites.js schakt(), turned SITES.schaktA; schaktAt gives the world point), in its own frame: r0 runs along
 // z = 34. slab: the gravel [x0, x1, z0, z1]. The dump trucks' home is the loading spot (home), where the loader (at
@@ -225,26 +259,33 @@ export const SNIGEL_MEET = {
   plan: k => {
     const bz = SNIGEL_MEET.Z[k]
     return {
-      inn: [[7.6, 7.35, -1, 0], [-7.6, 7.35, -1, 0], [-12, 10.5, -1, 0], [-38, 10.5, -1, 0], [-43, bz + 4.6, 0, -1], [-47.2, bz, -1, 0]],
+      inn: [[7.6 + SNIGEL_PUMPS.X, 7.35, -1, 0], [-7.6 + SNIGEL_PUMPS.X, 7.35, -1, 0], [-14, 10.5, -1, 0], [-38, 10.5, -1, 0], [-43, bz + 4.6, 0, -1], [-47.2, bz, -1, 0]],
       back: [[-43, bz - 3.2, 0, 1]],
       out: [[-43, 10, 0, 1], [-38.5, SNIGEL_TANK.outZ, 1, 0], [4, SNIGEL_TANK.outZ, 1, 0]],
     }
   },
 }
+// Snigel's yard (sites.js snigel(), its frame): asphalt lanes with grass between them. shop: its middle and size [x, z],
+// in the middle of the tankers' loop (SNIGEL_TANK.round: the trailer cuts in to about 7.5 from it), facing the forecourt
+// (+x) on a grass disc (disc: its radius); grass: the other islands [x0, x1, z0, z1], clear of every way across the lot
+// (behind the canopy, where the shop stood; the lot's front west corner beside the raggare's way out; a strip between
+// the tankers' ways in and out along the front)
+export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, disc: 6.9, grass: [[-13.8, 13, -11.5, -4.5], [-50, -45, 9, 20], [-25, 5, 14.4, 16.2]] }
 // Snigel's pumps (sites.js snigel(), its frame): two islands along x (at z ISLANDS), a pump at each end of each side, and
-// three lanes past them (LANES); r23 comes in from +x level with them. A car leaves r23 short of its end, drives in on the
-// shop side to its lane (one of the two nearest the shop: `free`), stops at the pumps (x 0.6), drives on, round in front
+// three lanes past them (LANES), the canopy's middle at x X (west of the lot's middle, towards the raggare's bays);
+// r23 comes in from +x level with them. A car leaves r23 short of its end, drives in on the
+// back side (local -z) to its lane (one of the two at the back: `free`), stops at the pumps (x 0.6 + X), drives on, round in front
 // of the canopy and back out onto r23. The front of the forecourt, left of the canopy, is the tankers' (SNIGEL_TANK)
 export const SNIGEL_PUMPS = {
   // (its name, for debug mode)
   name: 'Snigels pumpar',
-  ISLANDS: [.9, 5.1], LANES: [-1.35, 3, 7.35], road: 'r23', free: [0, 1], trim: 6, T: [8, 18],
+  ISLANDS: [.9, 5.1], LANES: [-1.35, 3, 7.35], X: -4, road: 'r23', free: [0, 1], trim: 6, T: [8, 18],
   at: (lx, lz) => snigelAt(lx, lz),
   plan: k => {
-    // (in on the shop side, straight on from r23's lane in, to the two lanes nearest the shop: the front, to the left of
+    // (in on the back side, straight on from r23's lane in, to the two lanes at the back: the front, to the left of
     // the canopy, is the tankers')
-    const z = SNIGEL_PUMPS.LANES[k]
-    return { inn: [[12, -1.35, -1, 0], [7.6, z, -1, 0], [.6, z, -1, 0]], back: null, out: [[-7.6, z, -1, 0], [-6, 9.4, 1, 0], [8.6, 9.4, 1, 0]] }
+    const z = SNIGEL_PUMPS.LANES[k], X = SNIGEL_PUMPS.X
+    return { inn: [[12, -1.35, -1, 0], [7.6 + X, z, -1, 0], [.6 + X, z, -1, 0]], back: null, out: [[-7.6 + X, z, -1, 0], [-6 + X, 9.4, 1, 0], [8.6, 9.4, 1, 0]] }
   },
 }
 // Hax Bil & Plåt (SITES.haxGarage, sites.js haxGarage()): the workshop along the back (z -9 to -3), three doors in it at

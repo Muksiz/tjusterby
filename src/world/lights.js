@@ -120,10 +120,17 @@ export function buildLights(L, root) {
       }
       return (P.lightsOn = out)
     },
-    // on by dt; busy(light): is anyone in its junction box (the all-red waits for it to clear: signal.js); vs: the
+    // on by dt; busy(light): is anyone in its junction box (the all-red waits for it to clear: signal.js); vs0: the
     // vehicles on the map ({ x, z, hx, hz, w }), for the queues on each phase's ways in (a group's summed: one clock)
-    update(dt, busy, vs) {
+    update(dt, busy, vs0) {
+      // (each group's vehicles: only those near enough one of its lights to be on a way in, the rest left out before
+      // counting; in the same order. near(l, v): within its ways in, WAY_BACK and a piece back from its box and a lane
+      // to the side, and a little)
+      const near = (l, v) => { const r = l.stop + WAY_BACK + WAY_STEP + 8; return Math.abs(v.x - l.x) < r && Math.abs(v.z - l.z) < r }
+      const nearOf = new Map()
+      if (vs0) for (const light of list) if (light.group[0] === light) nearOf.set(light, vs0.filter(v => light.group.some(l => near(l, v))))
       for (const light of list) if (light.group[0] === light) {
+        const vs = vs0 && nearOf.get(light)
         // (a phase's queue: summed over the group's lights; not a light that skips the phase: its queue there waits for
         // the next cycle, and holding the others' green for it would only keep it, and the through road at the rest,
         // waiting longer)
@@ -142,7 +149,7 @@ export function buildLights(L, root) {
       }
       // (each light of a group: its own other road empty as the through road's green ends, it skips that phase)
       // (side: the queue on a light's own other road; the rival's, a light of the group closer than RIVAL_R: signal.js)
-      const side = l => Math.max(l.own[1], vs ? l.ways[1].reduce((k, w) => k + approachLoad(w, vs), 0) : 1)
+      const side = l => Math.max(l.own[1], vs0 ? l.ways[1].reduce((k, w) => k + approachLoad(w, nearOf.get(l.group[0])), 0) : 1)
       for (const light of list) {
         const g0 = phaseState(light.sig.tau, 0) === 'g'
         if (light.group.length > 1 && light.g0 && !g0) {
