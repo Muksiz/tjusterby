@@ -13,6 +13,9 @@ import { snowFall } from './speeds.js'
 import { roadSnowField, W as SNOW_W, ROWS as SNOW_ROWS } from './roadsnow.js'
 
 const uSnow = uniform(0).setGroup(renderGroup)
+// how high over the sea the ground's snow starts and is whole: just above the water, so the low fields and the
+// shores (a lot of the land here is under a unit up) are white too, the sea's edge left bare
+export const SNOW_LINE = [0.02, 0.12]
 export const snowUniforms = { uSnow }
 
 // patch a standard material so it takes snow; runs in WorldStandardMaterial.setupDiffuseColor
@@ -33,7 +36,7 @@ export function snowify(m) {
         const sN = m.fx.terrain ? normalWorldGeometry : cross(dFdx(posW), dFdy(posW)).normalize()
         const sH = fract(sin(dot(floor(posW.xz.mul(0.35)), vec2(12.9898, 78.233))).mul(43758.5453))
         const sK = smoothstep(0.35, 0.78, sN.y)
-          .mul(smoothstep(0.1, 0.6, posW.y))
+          .mul(smoothstep(SNOW_LINE[0], SNOW_LINE[1], posW.y))
           .mul(float(0.86).add(sH.mul(0.14)))
           .mul(uSnow)
           .toVar()

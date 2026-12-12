@@ -65,3 +65,13 @@ describe('the winter haul', () => {
     expect(ud.carries).toBe(null)
   }, 30000)
 })
+
+describe('snow on the low ground', () => {
+  afterAll(() => restoreMap())
+  test('the snow tip patch and the fields by the river at Svinö are under the snow in winter (winter.js SNOW_LINE)', async () => {
+    const { SNOW_LINE } = await import('../src/world/winter.js')
+    const M = mainMap(); mainRoutes(M)
+    const [a, b] = SNOW_TIPS.svino
+    for (const [x, z] of [a, snowEnd([a, b]), [1880, 545], [1765, 470]]) if (!M.water(x, z)) expect(M.L.height(x, z)).toBeGreaterThan(SNOW_LINE[1])
+  })
+})
