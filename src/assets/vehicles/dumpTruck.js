@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cone, MAT, mesh } from '../../world/kit.js'
 import { vehicle } from './parts.js'
-import { noPick, addBeams, BLINK_OFF, BLINK_ON, blinkSprite, markerSides } from './lights.js'
+import { noPick, addBeams, BLINK_OFF, BLINK_ON, MARK_ON, blinkSprite } from './lights.js'
 import { splitTris } from './shape.js'
 import { shadowBox, makeShadowProxy, boxRay } from './proxy.js'
 import * as ifk from './dumper-ifk.js'
@@ -47,35 +47,53 @@ const along = g => { const p = g.attributes.position; let lo = Infinity, hi = -I
 const OVERLAP = .1, STROKE = along(BARREL)[1] - along(ROD)[0] - OVERLAP
 let TIP_MAX = .8
 while (TIP_MAX > .2 && tipped(TIP_MAX).e > STROKE) TIP_MAX -= .01
-// the load: a layer of crushed rock in the bed and a low heap on it, both inside its walls: the layer's top a little under
+// the load: a layer of crushed rock filling the bed and a low heap on it, both inside its walls: the layer's top a little under
 // the side walls' top (RIM: the highest point along the sides' middle; the bed's own top is the guard over the cab) and
-// clear of the walls' inner faces; in the bed's frame
+// up to the walls' inner faces; in the bed's frame
 const BED_BOX = (ifkBed.computeBoundingBox(), ifkBed.boundingBox)
 const RIM = (() => { const p = ifkBed.attributes.position; let y = -Infinity
   for (let i = 0; i < p.count; i++) if (Math.abs(p.getZ(i)) > BED_BOX.max.z - .2 && p.getX(i) > BED_BOX.min.x + 1.5 && p.getX(i) < BED_BOX.max.x - 1.5) y = Math.max(y, p.getY(i))
   return y })()
-const LOAD = { x: (BED_BOX.min.x + BED_BOX.max.x) / 2 - H[0], len: BED_BOX.max.x - BED_BOX.min.x - .9, w: BED_BOX.max.z - BED_BOX.min.z - .35, top: RIM - .07 - H[1] }
+// (the walls' inner faces where the layer is, half way down it: the bed cut across at that height (each triangle crossing
+// it a segment), and where the cuts cross its middle lines, the nearest to the middle each way)
+const inside = (geo, y) => {
+  const p = geo.attributes.position, cx = (BED_BOX.min.x + BED_BOX.max.x) / 2, o = { back: -Infinity, front: Infinity, side: Infinity }
+  const cross = (a, b, k, at) => { const u = (at - a[k]) / (b[k] - a[k]); return u >= 0 && u <= 1 ? [a[0] + (b[0] - a[0]) * u, a[2] + (b[2] - a[2]) * u] : null }
+  for (let t = 0; t < p.count; t += 3) {
+    const v = [0, 1, 2].map(i => [p.getX(t + i), p.getY(t + i), p.getZ(t + i)])
+    const cut = [[0, 1], [1, 2], [2, 0]].map(([i, j]) => (v[i][1] - y) * (v[j][1] - y) < 0 ? cross(v[i], v[j], 1, y) : null).filter(Boolean)
+    if (cut.length !== 2) continue
+    const [a, b] = cut.map(([x, z]) => [x, 0, z])
+    const atZ = (a[2] - 0) * (b[2] - 0) <= 0 && a[2] !== b[2] ? cross(a, b, 2, 0) : null
+    if (atZ) { if (atZ[0] < cx) o.back = Math.max(o.back, atZ[0]); else o.front = Math.min(o.front, atZ[0]) }
+    const atX = (a[0] - cx) * (b[0] - cx) <= 0 && a[0] !== b[0] ? cross(a, b, 0, cx) : null
+    if (atX) o.side = Math.min(o.side, Math.abs(atX[1]))
+  }
+  return o
+}
+const IN = inside(ifkBed, RIM - .07 - .14)
+const LOAD = { x: (IN.back + IN.front) / 2 - H[0], len: IN.front - IN.back - .04, w: IN.side * 2 - .04, top: RIM - .07 - H[1] }
 const loadGeo = merge([
   part(box(LOAD.len, .275, LOAD.w), 0x8f7a5a, { x: LOAD.x, y: LOAD.top - .1375 }),
   part(cone(1.3, .45, 7), 0x9a8566, { x: LOAD.x, y: LOAD.top + .2, sx: LOAD.len / 2.8, sz: LOAD.w / 2.9 }),
 ])
 
 // ---------- lamps ----------
-// the orange lamps, sorted by where they are: the turn signals at the corners (the front's outer tenth, the back's) flash as
-// hazards; the two on the cab roof are the beacons (left, right); the rest, along the sides and up on the cab's front, are
-// marker lamps
+// the orange lamps, sorted by where they are, left (-z) and right: the turn signals at the corners (the front's outer tenth,
+// the back's), which flash for a turn and as hazards; the two on the cab roof are the beacons; the rest, along the sides
+// and up on the cab's front, are marker lamps, always lit (they never blink)
 const LEN = (ifk.rest.computeBoundingBox(), ifk.rest.boundingBox), END = (LEN.max.x - LEN.min.x) * .1
 // (at the ends, only the low ones are turn signals (below .3 of its height): the small oblong lamps higher up on the cab's
 // front are marker lamps, always lit with the side markers)
 const LOW = LEN.min.y + (LEN.max.y - LEN.min.y) * .3
-const amber = blink => splitTris(blink, (x, y, z) => y > 3 ? (z < 0 ? 'beaconL' : 'beaconR') : (x > LEN.max.x - END || x < LEN.min.x + END) && y < LOW ? 'haz' : z < 0 ? 'markL' : 'markR')
+const amber = blink => splitTris(blink, (x, y, z) => (y > 3 ? 'beacon' : (x > LEN.max.x - END || x < LEN.min.x + END) && y < LOW ? 'ind' : 'mark') + (z < 0 ? 'L' : 'R'))
 const AMBER = { ifk: amber(ifk.blink), jok: amber(jok.blink) }
-// where the hazards glow: each corner's lamps' middle; and the beacons, over each
-const glowAt = geo => { const p = geo.attributes.position, by = {}
-  for (let i = 0; i < p.count; i++) { const k = (p.getX(i) > 0 ? 'f' : 'r') + (p.getZ(i) > 0 ? 'R' : 'L'); (by[k] ??= new THREE.Box3()).expandByPoint(new THREE.Vector3().fromBufferAttribute(p, i)) }
-  return Object.values(by).map(b => b.getCenter(new THREE.Vector3())) }
+// where the turn signals glow: each corner's lamps' middle (side: -1 left, 1 right); and the beacons, over each
+const glowAt = (geo, sd) => { const p = geo.attributes.position, by = {}
+  for (let i = 0; i < p.count; i++) { const k = p.getX(i) > 0 ? 'f' : 'r'; (by[k] ??= new THREE.Box3()).expandByPoint(new THREE.Vector3().fromBufferAttribute(p, i)) }
+  return Object.values(by).map(b => ({ p: b.getCenter(new THREE.Vector3()), sd })) }
 const centre = geo => (geo.computeBoundingBox(), geo.boundingBox.getCenter(new THREE.Vector3()))
-const HAZ_GLOW = glowAt(AMBER.ifk.haz), BEACON_GLOW = ['beaconL', 'beaconR'].map(k => centre(AMBER.ifk[k]).add(new THREE.Vector3(0, .3, 0)))
+const IND_GLOW = [...glowAt(AMBER.ifk.indL, -1), ...glowAt(AMBER.ifk.indR, 1)], BEACON_GLOW = ['beaconL', 'beaconR'].map(k => centre(AMBER.ifk[k]).add(new THREE.Vector3(0, .3, 0)))
 const BEACON_OFF = standardMat({ color: 0xff8a1a, roughness: .4 })
 BEACON_OFF.userData.noSnow = true
 // the headlights proper, which cast the beams: the outermost of the low white lamps (the rest, up on the cab and its roof,
@@ -111,13 +129,25 @@ export const dumper = () => {
   const paint = mesh(ifk.paint, paintMat, { shadow: false }); g.add(paint)
   if (!globalThis.__ASSET_TRACE) { body.raycast = boxRay(ifk.rest); paint.raycast = boxRay(ifk.paint) }
   addBeams(g, BEAM.x, BEAM.z, BEAM.y)
-  // the amber lamps: hazards (and their glow), the beacon, the side markers (userData.markers)
+  // the amber lamps: the turn signals (left, right, and their glow), the beacons, the marker lamps (always lit)
   const lamp = (geo, m) => { const q = new THREE.Mesh(geo, m); q.raycast = noPick; g.add(q); return q }
-  const haz = lamp(AMBER.ifk.haz, BLINK_OFF), beacons = ['beaconL', 'beaconR'].map(k => lamp(AMBER.ifk[k], BEACON_OFF))
-  const marks = ['markL', 'markR'].map(k => lamp(AMBER.ifk[k], BLINK_OFF))
-  markerSides(g, marks.map(m => [m]))
+  const ind = ['indL', 'indR'].map(k => lamp(AMBER.ifk[k], BLINK_OFF)), beacons = ['beaconL', 'beaconR'].map(k => lamp(AMBER.ifk[k], BEACON_OFF))
+  const marks = ['markL', 'markR'].map(k => lamp(AMBER.ifk[k], MARK_ON))
   const sprite = blinkSprite()
-  const glow = [...HAZ_GLOW, ...BEACON_GLOW].map(p => { const q = new THREE.Sprite(sprite); q.position.copy(p); q.scale.setScalar(2); q.visible = false; q.raycast = noPick; g.add(q); return q })
+  const spr = p => { const q = new THREE.Sprite(sprite); q.position.copy(p); q.scale.setScalar(2); q.visible = false; q.raycast = noPick; g.add(q); return q }
+  const indGlow = IND_GLOW.map(({ p, sd }) => ({ q: spr(p), sd })), glow = BEACON_GLOW.map(spr)
+  // the turn signals: flashing on the side it turns to (userData.markers(side, t): side -1 left, 1 right, 2 both, 0 or null
+  // none), and all of them with the hazards on (userData.hazard)
+  let hazOn = false, turnSide = null
+  const signals = t => {
+    const ph = (t * 1.6) % 1 < .5
+    for (const [i, sd] of [-1, 1].entries()) {
+      const on = ph && (hazOn || turnSide === sd || turnSide === 2)
+      ind[i].material = on ? BLINK_ON : BLINK_OFF
+      for (const G of indGlow) if (G.sd === sd) G.q.visible = on
+    }
+  }
+  g.userData.markers = (side, t) => { turnSide = side; signals(t) }
   // the winter gear, each with its own lamps (left, right)
   const gear = Object.fromEntries(Object.entries(GEAR).map(([k, G]) => {
     const m = mesh(G.rest, MAT.vc); m.visible = false; g.add(m)
@@ -130,17 +160,18 @@ export const dumper = () => {
   // alone (while it ploughs), left and right in turn, each twice in quick succession, as a plough's do; the plough's and
   // the spreader's lamps with the roof beacon on the other side (their right with its left), as brightly
   g.userData.hazard = (on, t, beaconOn = false) => {
+    hazOn = !!on; signals(t)
     const lit = on && (t * 1.6) % 1 < .5, f = (t * 1.25) % 1, dbl = u => u < .12 || (u > .2 && u < .32)
     const L = lit || (beaconOn && f < .5 && dbl(f)), R = lit || (beaconOn && f >= .5 && dbl(f - .5))
-    const st = +lit * 4 + +L * 2 + +R
+    const st = +L * 2 + +R
     if (st === was) return
-    was = st; haz.material = lit ? BLINK_ON : BLINK_OFF
+    was = st
     ;[L, R].forEach((b, i) => {
       beacons[i].material = b ? BLINK_ON : BEACON_OFF
       // (the gear's lamp on the other side: its right with the roof's left)
       for (const G of Object.values(gear)) if (G.side[1 - i]) { G.side[1 - i].material = b ? BLINK_ON : BEACON_OFF; G.shine[1 - i].visible = b }
     })
-    glow.forEach((q, i) => { q.visible = i < HAZ_GLOW.length ? lit : i === HAZ_GLOW.length ? L : R })
+    glow.forEach((q, i) => { q.visible = i ? R : L })
   }
   // the bed (userData.bed, hinged at HINGE) with its load (userData.load), and the cylinder that tips it
   const bed = new THREE.Group(); bed.position.set(...H); g.add(bed)
@@ -160,7 +191,7 @@ export const dumper = () => {
     const k = j ? 'jok' : 'ifk', M = K[k]
     body.geometry = M.rest; front.geometry = M.front; rear.geometry = M.rear; paint.visible = !j
     cabShadow.geometry = SHADOW.cab[k]; bedShadow.geometry = SHADOW.bed[k]; bedMesh.geometry = BED[k]
-    haz.geometry = AMBER[k].haz; beacons.forEach((m, i) => { m.geometry = AMBER[k][i ? 'beaconR' : 'beaconL'] }); marks.forEach((m, i) => { m.geometry = AMBER[k][i ? 'markR' : 'markL'] })
+    ind.forEach((m, i) => { m.geometry = AMBER[k][i ? 'indR' : 'indL'] }); beacons.forEach((m, i) => { m.geometry = AMBER[k][i ? 'beaconR' : 'beaconL'] }); marks.forEach((m, i) => { m.geometry = AMBER[k][i ? 'markR' : 'markL'] })
     if (!globalThis.__ASSET_TRACE) { body.raycast = boxRay(M.rest); bedMesh.raycast = boxRay(BED[k]) }
     g.userData.jokerit = !!j
   }

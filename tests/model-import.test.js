@@ -3,7 +3,7 @@
 // read and edit part by part; and the raggare's yank and Volvo made that way (yank.js, cruiser.js, volvo.js).
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
-import { parseObj, placeShapes, placePair, placeRig, roleOf, pieces, modelSource, shapesSource, ROLE_COLORS } from '../scripts/model-import.js'
+import { parseObj, placeShapes, placePair, placeRig, PIN, roleOf, pieces, modelSource, shapesSource, ROLE_COLORS } from '../scripts/model-import.js'
 import { partInfo, editPart } from '../src/editor/source.js'
 
 // an OBJ as Tinkercad writes one: z up, in millimetres, each shape an object (o) and group (g) in one colour
@@ -260,7 +260,9 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     ])))
     const R = placeRig(truck, bed, cyl, { length: 5.3 })
     const all = [...R.truck, ...R.bed, ...R.barrel, ...R.rod]
+    // the markers not drawn as such: the hinge and the frame's and the bed's pivots drawn as grey pins, with the truck and the bed
     expect(all.some(p => p.role === 'hinge' || p.role === 'pivot')).toBe(false)
+    expect(R.truck.filter(p => p.color === PIN).length).toBe(2); expect(R.bed.filter(p => p.color === PIN).length).toBe(1)
     // the bed's white sticker stays body; the truck's headlights stay lights
     expect(R.bed.every(p => p.role === 'body')).toBe(true); expect(R.truck.filter(p => p.role === 'head').length).toBe(2)
     expect(R.barrel.length).toBe(1); expect(R.rod.length).toBe(1)
@@ -312,7 +314,11 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     // the oblong lamps up on the cab's front are marker lamps (lit, with the side markers), not hazards
     const markGeo = g.children.filter(c => c.material === MARK_ON).map(c => (c.geometry.computeBoundingBox(), c.geometry.boundingBox))
     expect(markGeo.every(b => b.max.x > 4.3 && b.max.y > 1.4)).toBe(true)
-    ud.hazard(true, .1); expect(lit()).toBe(3)
+    // a turn: the turn signals on its side flash, the marker lamps stay lit; the hazards: both sides' and the beacons
+    ud.markers(-1, .1); expect(lit()).toBe(1); expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
+    ud.markers(-1, .4); expect(lit()).toBe(0); expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
+    ud.markers(0, .1)
+    ud.hazard(true, .1); expect(lit()).toBe(4); expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
     // ploughing: the beacons alone, left then right, and the plough's and the spreader's lamps with the one on the other side,
     // glowing as the roof's do
     ud.gear(true)

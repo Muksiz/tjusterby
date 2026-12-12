@@ -1521,8 +1521,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             emit.burst(o.position.x + c * DH + sn * 2, y + .6, o.position.z - sn * DH + c * 2, 3, { color: 0xf4f8fc, size: 1.2, grow: 2, life: .8, rise: 2, speed: 5, alpha: .8 })
             emit.burst(o.position.x - c * DH, y + .8, o.position.z + sn * DH, 2, { color: 0xd8d4cc, size: .6, life: .5, rise: .5, speed: 4, alpha: .7 })
           }
-          // (hazards on while it turns round at the tip loaded, and while it tips; its side markers blink with them, else
-          // with its indicators coming up to a turn, and are off parked in the yard)
+          // (hazards on while it turns round at the tip loaded, and while it tips; else its indicators coming up to a turn,
+          // none parked in the yard; the marker lamps stay lit)
           const haz = !still && !!(v.tip || v.tipQ || (!!v.turn && ud.load.visible && v.s > 0))
           ud.hazard?.(haz, t, ploughing)
           v.blinkSide = haz ? 2 : v.parked ? null : tn || v.dockStage || !v.P ? 0 : blinkSide(turnsCached(v.P), v.s, v.dir)

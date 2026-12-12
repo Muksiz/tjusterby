@@ -181,6 +181,8 @@ ${parts.map(one).join('\n')}
 const LIGHTS = new Set(['head', 'drl', 'fog', 'sign', 'tail', 'blink'])
 // the markers: where parts meet, not drawn
 const MARKS = new Set(['hinge', 'pivot', 'mount'])
+// a dump truck's hinge and pivot pins, drawn (placeRig)
+export const PIN = 0x8c9196
 const unlitRole = (role, group, unlit) => unlit?.includes(group) && LIGHTS.has(role) ? 'body' : role
 
 // A dump truck, its tipping bed and the hydraulic cylinder that lifts it, drawn as three files: the bed with a green
@@ -190,7 +192,7 @@ const unlitRole = (role, group, unlit) => unlit?.includes(group) && LIGHTS.has(r
 // truck's, the cylinder so its ends meet the frame's and the bed's markers (whichever way round fits). The bed and the
 // cylinder have no lights. { truck, bed, barrel, rod } parts (without the markers; barrel: the cylinder's part nearer the
 // frame's pivot, rod: the rest), hinge: the green cylinders' centre, frame and bedPivot: the blue markers' centres
-// (bedPivot with the bed down). attach: { name: shapes } gear hung on the truck (its winter plough and spreader), each
+// (bedPivot with the bed down). The hinge and the pivots are drawn as grey pins (PIN). attach: { name: shapes } gear hung on the truck (its winter plough and spreader), each
 // with a spring green (#00FF80) cylinder at its mount, on the truck's own of the same size (each mount its own size); its
 // lights kept, not counted in the length: { attach: { name: parts }, mounts: { name: the mount's centre } }
 export function placeRig(truck, bed, cylinder, opts, attach = {}) {
@@ -206,8 +208,7 @@ export function placeRig(truck, bed, cylinder, opts, attach = {}) {
   if (miss > 1) console.warn(`the cylinder's far end misses the bed's pivot by ${miss.toFixed(2)} (Tinkercad units)`)
   const moved = (S, d, group) => S.map(s => ({ ...s, group, v: s.v.map(p => add(p, d)) }))
   // the cylinder's parts: the barrel (on the frame's pivot) and the rod (on the bed's)
-  const cyl = moved(cylinder, dc, 'cylinder').map(s => roleOf(s.color) === 'pivot' ? s
-    : { ...s, group: dist(mid(box3(s.v)), ft) <= dist(mid(box3(s.v)), bedPivot) ? 'barrel' : 'rod' })
+  const cyl = moved(cylinder, dc, 'cylinder').map(s => ({ ...s, group: dist(mid(box3(s.v)), ft) <= dist(mid(box3(s.v)), bedPivot) ? 'barrel' : 'rod' }))
   // the gear: each on the truck's mount the size of its own (the nearest that size, if two are)
   const boxes = S => S.filter(s => roleOf(s.color) === 'mount').map(s => box3(s.v)), dims = b => sub(b.hi, b.lo)
   const tm = boxes(truck), gear = Object.entries(attach).flatMap(([n, S]) => {
@@ -218,7 +219,10 @@ export function placeRig(truck, bed, cylinder, opts, attach = {}) {
   })
   const P = placeShapes([...moved(truck, [0, 0, 0], 'truck'), ...moved(bed, db, 'bed'), ...cyl, ...gear], { ...opts, unlit: ['bed', 'barrel', 'rod', 'cylinder'], loose: Object.keys(attach) })
   const at = (role, group) => { const v = P.filter(p => p.role === role && (!group || p.group === group)).flatMap(p => p.v.map(q => add(q, p.at))); return mid(box3(v)).map(r3) }
-  const rest = P.filter(p => !MARKS.has(p.role)), of = g => rest.filter(p => p.group === g)
+  // (the hinge's and the pivots' cylinders drawn, as the pins they are, in grey: the frame's and the bed's, each with its
+  // part, and the hinge once, on the truck; the cylinder's own markers sit on those, so are not drawn, nor the mount points)
+  const pin = p => (p.role === 'hinge' && p.group === 'truck') || (p.role === 'pivot' && (p.group === 'truck' || p.group === 'bed'))
+  const rest = P.filter(p => !MARKS.has(p.role) || pin(p)).map(p => pin(p) ? { ...p, role: 'body', color: PIN } : p), of = g => rest.filter(p => p.group === g)
   return { truck: of('truck'), bed: of('bed'), barrel: of('barrel'), rod: of('rod'), hinge: at('hinge', 'truck'), frame: at('pivot', 'truck'), bedPivot: at('pivot', 'bed'),
     attach: Object.fromEntries(Object.keys(attach).map(n => [n, of(n)])), mounts: Object.fromEntries(Object.keys(attach).map(n => [n, at('mount', n)])), axles: groundAxles(of('truck')) }
 }

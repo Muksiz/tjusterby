@@ -23,8 +23,8 @@ the yank. **Importing again overwrites both files, and with them any edits made 
 | Near-white | `#FEFEFE` (exactly) | Reverse lights: white glass that never lights (body) |
 | Near-white | `#FBFBFB` (exactly) | A sign board (`sign`): the bus's route number display, not drawn itself, only its number |
 | Red     | `#FF0000` | Tail lights (`rear`): lit at night                                              |
-| Green   | `#00FF00` | A truck's and its trailer's hinge (`--trailer`), or a dump truck's and its bed's (`--bed`): a cylinder in each, where they couple; not drawn |
-| Blue    | `#0000FF` | A dump truck's tipping cylinder's pivots (`--bed`, `--cylinder`): one on the frame, one under the bed, one at each end of the cylinder; not drawn |
+| Green   | `#00FF00` | A truck's and its trailer's hinge (`--trailer`), or a dump truck's and its bed's (`--bed`): a cylinder in each, where they couple. Not drawn, except a dump truck's, drawn once as a grey pin |
+| Blue    | `#0000FF` | A dump truck's tipping cylinder's pivots (`--bed`, `--cylinder`): one on the frame, one under the bed, one at each end of the cylinder. The frame's and the bed's are drawn as grey pins, the cylinder's are not |
 | Spring green | `#00FF80` | Mount points for a dump truck's winter gear (`--attach`): a cylinder on the truck and one on the plough or the spreader, the same size as each other (each mount its own size); not drawn |
 | Orange  | `#FF8000` | Indicators or flashers (`blink`)                                                |
 | Magenta | `#FF00FF` | Paint (`paint`): drawn white, each car its own colour                           |
