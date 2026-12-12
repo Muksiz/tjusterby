@@ -3,7 +3,7 @@
 // house, barn and tree on it, or touching the new water, goes down with it. Afterwards it is just sea, with a
 // rowboat from the Hammars boat hire. Roads and the railway keep their ground (they become causeways), all but the
 // road down to the bar, which goes under with it.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { smooth, clamp, lerp } from './geo.js'
 import { part, merge, box, MAT, mesh } from './kit.js'
 

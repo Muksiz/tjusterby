@@ -1,0 +1,483 @@
+// Headless WebGPU + TSL verification tests:
+// - WorldStandardMaterial identity, clone/copy safety with UniformNodes, and cache key composition
+// - Real WGSL (WebGPU) and GLSL (WebGL 2 fallback) compilation of every TSL shader pipeline in src/
+// - Projection depth guard inViewZ() across WebGL, WebGPU, and WebGPU reversedDepthBuffer
+// - Tanker ClippingGroup setup, refinery flareFlame TSL nodes, and zero legacy WebGL/GLSL leaks in src/
+import './canvas-stub.js'
+import { describe, test, expect } from 'bun:test'
+import fs from 'node:fs'
+import path from 'node:path'
+import * as THREE from 'three/webgpu'
+import { uniform, instancedBufferAttribute } from 'three/tsl'
+import { WorldStandardMaterial, standardMat, inViewZ } from '../src/world/material.js'
+import { snowify, buildWinter } from '../src/world/winter.js'
+import { gemify } from '../src/world/gem.js'
+import { clipUnderLots } from '../src/world/kit.js'
+import { waterShader, waterNormals } from '../src/world/watershader.js'
+import { createTerrain } from '../src/world/terrain.js'
+import { buildRail } from '../src/world/infra.js'
+import { createForest } from '../src/world/scenery.js'
+import { buildParticles } from '../src/world/particles.js'
+import { buildSky } from '../src/world/sky.js'
+import { buildTanker } from '../src/world/tanker.js'
+import { bake as bakeRoads } from '../src/world/roads.js'
+import { debugView } from '../src/world/debugview.js'
+import { crownMat, chunkTreeMat } from '../src/assets/nature/tree.js'
+import { flareFlame } from '../src/assets/buildings/refinery.js'
+import { BOARD, setBoard } from '../src/world/geo.js'
+import { amberGlow } from '../src/assets/vehicles/lights.js'
+import { MODELS } from '../src/assets/vehicles/models.js'
+import { raggCar } from '../src/assets/vehicles/raggare.js'
+import { cathedral } from '../src/assets/buildings/cathedral.js'
+import { dataCentre } from '../src/assets/buildings/dataCentre.js'
+import { pitch } from '../src/assets/buildings/pitch.js'
+import { rink } from '../src/assets/buildings/rink.js'
+import { towerModel } from '../src/assets/buildings/tower.js'
+import { fort } from '../src/assets/lovisa/fort.js'
+import { plant } from '../src/assets/lovisa/plant.js'
+import { crane } from '../src/assets/machines/crane.js'
+import { sailboat, HULLS } from '../src/assets/nature/sailboat.js'
+import { person } from '../src/assets/people/person.js'
+import { envelope } from '../src/assets/people/envelope.js'
+import { dieFace } from '../src/assets/tabletop/die.js'
+import { rng } from '../src/world/geo.js'
+
+function stubRenderer(isWebGPU) {
+  const cv = document.createElement('canvas')
+  cv.width = 800; cv.height = 600; cv.style = {}
+  const r = new THREE.WebGPURenderer({ canvas: cv, forceWebGL: !isWebGPU })
+  r.backend = {
+    isWebGPUBackend: isWebGPU,
+    isWebGLBackend: !isWebGPU,
+    coordinateSystem: isWebGPU ? THREE.WebGPUCoordinateSystem : THREE.WebGLCoordinateSystem,
+    compatibilityMode: false,
+    parameters: { reversedDepthBuffer: true },
+    getMaxAnisotropy: () => 8,
+    hasFeature: () => false,
+    get: () => ({}),
+    utils: {
+      getCurrentColorSpace: () => THREE.SRGBColorSpace,
+      getTextureSampleData: () => ({ primarySamples: 1, sampleType: 'float' }),
+    },
+  }
+  r._initialized = true
+  r._bindings = undefined
+  return r
+}
+
+function compileShaders(object, isWebGPU) {
+  const renderer = stubRenderer(isWebGPU)
+  const scene = new THREE.Scene()
+  scene.add(new THREE.DirectionalLight(0xffffff, 1))
+  scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x5d6b3a, 1))
+  const camera = new THREE.PerspectiveCamera(45, 1, 1, 1000)
+  const Builder = isWebGPU ? THREE.WGSLNodeBuilder : THREE.GLSLNodeBuilder
+  const builder = new Builder(object, renderer)
+  builder.camera = camera
+  builder.scene = scene
+  builder.lightsNode = renderer.lighting.getNode(scene, camera)
+  builder.build()
+  return { vs: builder.vertexShader || '', fs: builder.fragmentShader || '' }
+}
+
+describe('WorldStandardMaterial', () => {
+  test('is both a MeshStandardMaterial and a NodeMaterial, and clones cleanly with TSL UniformNodes', () => {
+    const m = standardMat({ color: 0x336699, roughness: .7, metalness: .1 })
+    expect(m).toBeInstanceOf(WorldStandardMaterial)
+    expect(m.isMeshStandardMaterial).toBe(true)
+    expect(m.isNodeMaterial).toBe(true)
+    expect(m.isWorldStandardMaterial).toBe(true)
+
+    const u = uniform(1)
+    m.userData.uCustom = u
+    snowify(m)
+    gemify(m)
+
+    const cloned = m.clone()
+    expect(cloned).toBeInstanceOf(WorldStandardMaterial)
+    expect(cloned.fx.snow?.key).toBe('snow2')
+    expect(cloned.fx.gem?.key).toBe('gem1')
+    expect(cloned.userData.uCustom).toBe(u)
+    expect(cloned.customProgramCacheKey()).toBe(m.customProgramCacheKey())
+  })
+
+  test('customProgramCacheKey differentiates every shader feature combination', () => {
+    const base = standardMat({ color: 0xffffff })
+    const snowOnly = standardMat({ color: 0xffffff }); snowify(snowOnly)
+    const gemOnly = standardMat({ color: 0xffffff }); gemify(gemOnly)
+    const both = standardMat({ color: 0xffffff }); snowify(both); gemify(both)
+    const lots = standardMat({ color: 0xffffff }); clipUnderLots(lots); gemify(lots)
+
+    const keys = new Set([base, snowOnly, gemOnly, both, lots].map(m => m.customProgramCacheKey()))
+    expect(keys.size).toBe(5)
+  })
+})
+
+describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', () => {
+  const geo = new THREE.BoxGeometry(1, 1, 1)
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3))
+  geo.setAttribute('aSway', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2).fill(1), 2))
+
+  for (const isWebGPU of [true, false]) {
+    const lang = isWebGPU ? 'WGSL' : 'GLSL'
+
+    test(`compiles all world, nature, water, particle, sky and refinery TSL pipelines to ${lang}`, () => {
+      // 1. Standard + snow + gem (mesh & instanced)
+      const mStd = standardMat({ vertexColors: true, roughness: .72 })
+      snowify(mStd); gemify(mStd)
+      const stdOut = compileShaders(new THREE.Mesh(geo, mStd), isWebGPU)
+      expect(stdOut.vs.length).toBeGreaterThan(200)
+      expect(stdOut.fs.length).toBeGreaterThan(200)
+      expect(stdOut.fs).not.toContain('not supported')
+
+      if (isWebGPU) {
+        // Verify WGSL uses negated dpdy and atan2, and evaluates snow after vertexColor and before gem fwidth
+        expect(stdOut.fs).toContain('- dpdy(')
+        expect(stdOut.fs).toContain('atan2(')
+        expect(stdOut.fs.indexOf('DiffuseColor =')).toBeLessThan(stdOut.fs.indexOf('dpdx('))
+        expect(stdOut.fs.indexOf('dpdx(')).toBeLessThan(stdOut.fs.indexOf('fwidth('))
+      }
+
+      const instOut = compileShaders(new THREE.InstancedMesh(geo, mStd, 4), isWebGPU)
+      expect(instOut.vs.length).toBeGreaterThan(200)
+      expect(instOut.fs.length).toBeGreaterThan(200)
+
+      // 2. Road + clipUnderLots + gem
+      const mRoad = standardMat({ color: 0x333333 })
+      clipUnderLots(mRoad); gemify(mRoad)
+      const roadOut = compileShaders(new THREE.Mesh(geo, mRoad), isWebGPU)
+      expect(roadOut.fs).toContain('discard')
+
+      // 3. Water + gem
+      const depthTex = new THREE.DataTexture(new Uint8Array(16), 4, 4, THREE.RedFormat, THREE.UnsignedByteType)
+      const mWater = standardMat({ color: 0x2c86a0, normalMap: waterNormals(), transparent: true, opacity: .87 })
+      waterShader(mWater, depthTex, 4, 4, { x0: 0, z0: 0, w: 100, d: 100 })
+      gemify(mWater)
+      const waterOut = compileShaders(new THREE.Mesh(geo, mWater), isWebGPU)
+      expect(waterOut.fs.length).toBeGreaterThan(500)
+
+      // 4. Instanced & chunk trees + snow + gem
+      const mTreeInst = crownMat(); snowify(mTreeInst); gemify(mTreeInst)
+      expect(compileShaders(new THREE.InstancedMesh(geo, mTreeInst, 4), isWebGPU).vs.length).toBeGreaterThan(200)
+      const mTreeChunk = chunkTreeMat({ sway: true }); snowify(mTreeChunk); gemify(mTreeChunk)
+      expect(compileShaders(new THREE.Mesh(geo, mTreeChunk), isWebGPU).vs.length).toBeGreaterThan(200)
+
+      // 5. Terrain detail + snow + gem
+      const scT = new THREE.Scene()
+      const cv = document.createElement('canvas'); cv.width = cv.height = 16
+      const ter = createTerrain(scT, { rect: { x0: 0, x1: 64, z0: 0, z1: 64 }, tex: { image: cv, x0: 0, z0: 0, w: 64, h: 64 }, yAt: () => 0 })
+      snowify(ter.material); gemify(ter.material)
+      expect(compileShaders(new THREE.Mesh(geo, ter.material), isWebGPU).fs.length).toBeGreaterThan(500)
+
+      // 6. Particles (instanced Sprite + PointsNodeMaterial)
+      const scP = new THREE.Scene()
+      buildParticles(scP, 32)
+      expect(compileShaders(scP.children[0], isWebGPU).fs.length).toBeGreaterThan(100)
+
+      // 7. Winter snowfall & Snäckviken flakes
+      const scW = new THREE.Scene()
+      buildWinter(scW, { water: new THREE.Mesh(geo, standardMat()), boats: [], quality: 'high', reduce: false, spot: true })
+      const flakes = scW.children.find(c => c.isSprite)
+      const snackFlakes = scW.children.find(c => c.isGroup).children.find(c => c.isSprite)
+      expect(compileShaders(flakes, isWebGPU).fs.length).toBeGreaterThan(100)
+      expect(compileShaders(snackFlakes, isWebGPU).fs.length).toBeGreaterThan(100)
+
+      // 8. Sky stars
+      const scS = new THREE.Scene()
+      const sky = buildSky(scS, { getPixelRatio: () => 2 }, { hemi: new THREE.HemisphereLight(), sun: new THREE.DirectionalLight(), bg: new THREE.Color(), quality: 'high' })
+      expect(compileShaders(sky.stars, isWebGPU).fs.length).toBeGreaterThan(100)
+
+      // 9. Refinery flareFlame (MeshBasicNodeMaterial)
+      const fl = flareFlame()
+      expect(compileShaders(fl.group.children[0], isWebGPU).fs.length).toBeGreaterThan(100)
+
+      // 10. 4-way terrain + infra.js tunnel cut + snow + gem
+      const prevBoard = { ...BOARD }
+      setBoard({ x0: -200, x1: 200, z0: -200, z1: 200 })
+      try {
+        const scCut = new THREE.Scene()
+        const cvCut = document.createElement('canvas'); cvCut.width = cvCut.height = 16
+        const terCut = createTerrain(scCut, { rect: { x0: -200, x1: 200, z0: -200, z1: 200 }, tex: { image: cvCut, x0: -200, z0: -200, w: 400, h: 400 }, yAt: () => 12 })
+        const L = {
+          height: () => 12,
+          roadD: () => 99,
+          tunnel: true,
+          tunnelAt: (x, z) => ({ s: x + 200, d: Math.abs(z) }),
+          tunnelDrop: s => (s > 80 && s < 320 ? 10 : 0),
+          inTunnel: s => s > 150 && s < 250,
+          railY: (x) => (x + 200 > 80 && x + 200 < 320 ? 2 : 12),
+          map: { RAIL: [[-200, 0], [-100, 0], [0, 0], [100, 0], [200, 0]] },
+        }
+        const rail = buildRail(L, scCut)
+        rail.attachTerrain({ material: terCut.material, parent: scCut })
+        snowify(terCut.material)
+        gemify(terCut.material)
+        expect(terCut.material.fx.cut?.key).toMatch(/^cut\d+$/)
+        const key4 = terCut.material.customProgramCacheKey()
+        expect(key4).toContain('terrain-detail')
+        expect(key4).toContain('cut')
+        expect(key4).toContain('snow2')
+        expect(key4).toContain('gem1')
+        const cutOut = compileShaders(new THREE.Mesh(geo, terCut.material), isWebGPU)
+        expect(cutOut.fs).toContain('discard')
+        expect(cutOut.fs).not.toContain('not supported')
+      } finally {
+        setBoard(prevBoard)
+      }
+
+      // 11. Night-cruise cr.glow additive PointsNodeMaterial sprite (sizeAttenuation: true + DynamicDrawUsage)
+      const glowPos = new THREE.InstancedBufferAttribute(new Float32Array(12 * 3), 3).setUsage(THREE.DynamicDrawUsage)
+      const glowMat = new THREE.PointsNodeMaterial({
+        map: amberGlow(), size: 5.5, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 1,
+      })
+      glowMat.positionNode = instancedBufferAttribute(glowPos)
+      const glowSprite = new THREE.Sprite(glowMat)
+      glowSprite.count = 12
+      const glowOut = compileShaders(glowSprite, isWebGPU)
+      expect(glowOut.vs.length).toBeGreaterThan(200)
+      expect(glowOut.fs.length).toBeGreaterThan(100)
+    })
+  }
+})
+
+describe('reversed-depth frustum culling (scenery.js)', () => {
+  test('Frustum and createForest prioritize in-front chunks over behind-camera chunks under WebGPU reversedDepthBuffer', () => {
+    const cam = new THREE.PerspectiveCamera(45, 1, 1, 2000)
+    cam.coordinateSystem = THREE.WebGPUCoordinateSystem
+    cam._reversedDepth = true
+    cam.position.set(0, 80, 0)
+    cam.lookAt(0, 5, -300)
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld(true)
+
+    const proj = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+    const fr = new THREE.Frustum().setFromProjectionMatrix(proj, cam.coordinateSystem, cam.reversedDepth)
+    const boxFront = new THREE.Box3(new THREE.Vector3(-64, 0, -400), new THREE.Vector3(64, 30, -200))
+    const boxBehind = new THREE.Box3(new THREE.Vector3(-64, 0, 200), new THREE.Vector3(64, 30, 400))
+    const boxBeyondFar = new THREE.Box3(new THREE.Vector3(-64, -200, -2600), new THREE.Vector3(64, 200, -2400))
+    expect(fr.intersectsBox(boxFront)).toBe(true)
+    expect(fr.intersectsBox(boxBehind)).toBe(false)
+    expect(fr.intersectsBox(boxBeyondFar)).toBe(false)
+
+    // Without coordinateSystem / reversedDepth, WebGL default frustum miscomputes near/far planes on reversed depth
+    const wrongFr = new THREE.Frustum().setFromProjectionMatrix(proj)
+    expect(wrongFr.intersectsBox(boxBeyondFar)).toBe(true)
+
+    // createForest with two super-chunks: -1,-1 (z in [-512, 0], in front) and -1,0 (z in [0, 512], behind camera)
+    const scene = new THREE.Scene()
+    const built = []
+    const forest = createForest(scene, {
+      yAt: () => 5,
+      rect: { x0: -512, x1: 0, z0: -512, z1: 512 },
+      plant: (ci, cj) => {
+        built.push(`${ci},${cj}`)
+        return [{ x: (ci + .5) * 128, z: (cj + .5) * 128, kind: 0, s: 1, ry: 0 }]
+      },
+    })
+    // Target at origin (equidistant from both super-chunks); in-front super-chunk (-1,-1, cj < 0) must be built first
+    forest.update(new THREE.Vector3(-256, 5, 0), 200, cam)
+    expect(built.length).toBeGreaterThan(0)
+    const firstCj = +built[0].split(',')[1]
+    expect(firstCj).toBeLessThan(0)
+  })
+})
+
+describe('full-scene WorldStandardMaterial audit across asset families', () => {
+  test('every MeshStandardMaterial built by src/assets/ families is a WorldStandardMaterial', () => {
+    const samples = [
+      MODELS.traktor(), MODELS.lastbil(0), MODELS.dumper(), MODELS.buss(), MODELS.sopbil(),
+      MODELS.lowboy(), MODELS.digger(), MODELS.ville(), MODELS.tagCar(true, true), MODELS.freight(true),
+      raggCar('yank', rng(3)), raggCar('volvo', rng(3)),
+      cathedral(), dataCentre(0), pitch(), rink(), towerModel(),
+      fort(), plant(), crane(), sailboat(HULLS[0]), person(0, true), envelope(),
+    ]
+    expect(dieFace(1).isWorldStandardMaterial).toBe(true)
+    let checked = 0
+    for (const obj of samples) {
+      obj.traverse(o => {
+        if (!o.material) return
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (m.isMeshStandardMaterial) {
+            expect(m.isWorldStandardMaterial, `${obj.name || 'asset'} material must use standardMat()`).toBe(true)
+            checked++
+          }
+        }
+      })
+    }
+    expect(checked).toBeGreaterThan(20)
+  })
+})
+
+describe('inViewZ projection depth guard', () => {
+  test('handles WebGL [-1, 1], WebGPU [0, 1], and WebGPU reversed depth (behind camera z < 0)', () => {
+    const cam = new THREE.PerspectiveCamera(45, 1, 1, 1000)
+    cam.position.set(0, 10, 50)
+    cam.lookAt(0, 0, 0)
+    cam.updateMatrixWorld()
+
+    const inFront = new THREE.Vector3(0, 0, 0)
+    const behind = new THREE.Vector3(0, 10, 100)
+
+    // Classic WebGL
+    cam.coordinateSystem = THREE.WebGLCoordinateSystem
+    cam._reversedDepth = false
+    cam.updateProjectionMatrix()
+    expect(inViewZ(inFront.clone().project(cam).z, cam)).toBe(true)
+    expect(inViewZ(behind.clone().project(cam).z, cam)).toBe(false)
+
+    // WebGPU standard depth
+    cam.coordinateSystem = THREE.WebGPUCoordinateSystem
+    cam._reversedDepth = false
+    cam.updateProjectionMatrix()
+    expect(inViewZ(inFront.clone().project(cam).z, cam)).toBe(true)
+    expect(inViewZ(behind.clone().project(cam).z, cam)).toBe(false)
+
+    // WebGPU reversed depth (behind camera projects to negative z!)
+    cam.coordinateSystem = THREE.WebGPUCoordinateSystem
+    cam._reversedDepth = true
+    cam.updateProjectionMatrix()
+    const behindZ = behind.clone().project(cam).z
+    expect(behindZ).toBeLessThan(0)
+    expect(inViewZ(inFront.clone().project(cam).z, cam)).toBe(true)
+    expect(inViewZ(behindZ, cam)).toBe(false)
+  })
+})
+
+describe('tanker ClippingGroup and refinery flareFlame TSL nodes', () => {
+  test('buildTanker clips ship and ice lane with a WebGPU ClippingGroup at BOARD.z1 and hides empty floes', () => {
+    const scene = new THREE.Scene()
+    const emit = { add: () => ({ on: true, x: 0, y: 0, z: 0 }) }
+    const tanker = buildTanker(scene, emit)
+    const clipGroup = scene.children.find(c => c.isClippingGroup)
+    expect(clipGroup).toBeDefined()
+    expect(clipGroup.clipShadows).toBe(true)
+    expect(clipGroup.clippingPlanes.length).toBe(1)
+    expect(clipGroup.clippingPlanes[0].constant).toBeCloseTo(BOARD.z1, 5)
+    expect(clipGroup.children).toContain(tanker.ship)
+    const floes = clipGroup.children.find(c => c.isInstancedMesh)
+    expect(floes).toBeDefined()
+    expect(floes.count).toBe(0)
+    expect(floes.visible).toBe(false)
+    tanker.update(1, false, false, 0)
+    expect(floes.visible).toBe(false)
+  })
+
+  test('flareFlame uses MeshBasicNodeMaterial and updates TSL uniforms cleanly', () => {
+    const fl = flareFlame()
+    const meshes = fl.group.children.filter(c => c.isMesh)
+    expect(meshes.length).toBe(3)
+    for (const m of meshes) expect(m.material.isMeshBasicNodeMaterial).toBe(true)
+
+    fl.update({ flame: 0.8, flick: 1.1, lean: [2, -1], t: 4.5 })
+    expect(fl.group.visible).toBe(true)
+    const u = meshes[0].material.userData.uniforms
+    expect(u.uTime.value).toBeCloseTo(4.5, 5)
+    expect(u.uAlpha.value).toBeGreaterThan(0)
+    expect(u.uLean.value.x).toBeCloseTo(2, 5)
+  })
+})
+
+describe('WebGPU migration hygiene', () => {
+  function walkJs(dir) {
+    let out = []
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name)
+      if (e.isDirectory()) out = out.concat(walkJs(p))
+      else if (e.name.endsWith('.js')) out.push(p)
+    }
+    return out
+  }
+
+  test('src/ contains zero legacy WebGLRenderer, ShaderMaterial, onBeforeCompile, or bare three imports', () => {
+    const srcRoot = path.join(import.meta.dir, '../src')
+    for (const f of walkJs(srcRoot)) {
+      const text = fs.readFileSync(f, 'utf8')
+      expect(text, f).not.toMatch(/\bWebGLRenderer\b/)
+      expect(text, f).not.toMatch(/\bShaderMaterial\b/)
+      expect(text, f).not.toMatch(/\.onBeforeCompile\b/)
+      expect(text, f).not.toMatch(/from\s+['"]three['"]/)
+    }
+  })
+
+  test('Lovisa remains strictly lazy-loaded (never statically imported by index.js or main.js)', () => {
+    const worldIdx = fs.readFileSync(path.join(import.meta.dir, '../src/world/index.js'), 'utf8')
+    const mainJs = fs.readFileSync(path.join(import.meta.dir, '../src/main.js'), 'utf8')
+    expect(worldIdx).not.toMatch(/^import\s+.*lovisa\.js/m)
+    expect(worldIdx).toMatch(/import\(['"]\.\/lovisa\.js['"]\)/)
+    expect(mainJs).not.toMatch(/lovisa\.js/)
+  })
+
+  test('bakeRoads skips empty zero-vertex and zero-index geometries', () => {
+    const g = new THREE.Group()
+    const mat = standardMat({ color: 0x333333 })
+    const empty = new THREE.BufferGeometry()
+    empty.setAttribute('position', new THREE.Float32BufferAttribute([], 3))
+    g.add(new THREE.Mesh(empty, mat))
+    const emptyIdx = new THREE.BufferGeometry()
+    emptyIdx.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1], 3))
+    emptyIdx.setIndex([])
+    g.add(new THREE.Mesh(emptyIdx, mat))
+    const valid = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), mat)
+    g.add(valid)
+
+    const baked = bakeRoads(g)
+    expect(baked.children.length).toBe(1)
+    expect(baked.children[0].geometry.attributes.position.count).toBeGreaterThan(0)
+  })
+
+  test('debugView hides empty geometries so WebGPU never draws missing or 0-vertex positions', () => {
+    const scene = new THREE.Scene()
+    const L = { height: () => 0, net: { graph: { roads: {}, nodes: [] } } }
+    const dv = debugView(scene, L, { routes: {} }, { debugHeld: () => [] })
+    dv.set(true)
+    for (const c of dv.group.children) {
+      if (c.visible) {
+        if (c.isInstancedMesh) expect(c.count).toBeGreaterThan(0)
+        else expect(c.geometry.attributes.position?.count ?? 0).toBeGreaterThan(0)
+      }
+    }
+    dv.update(0.2, null)
+    for (const c of dv.group.children) {
+      if (c.visible) {
+        if (c.isInstancedMesh) expect(c.count).toBeGreaterThan(0)
+        else expect(c.geometry.attributes.position?.count ?? 0).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  test('buildRail hides zero-draw-range meshes at early progress to avoid 0-index WebGPU draws', () => {
+    const prevBoard = { ...BOARD }
+    setBoard({ x0: -200, x1: 200, z0: -200, z1: 200 })
+    try {
+      const scene = new THREE.Scene()
+      const L = {
+        height: () => 12,
+        roadD: () => 99,
+        railY: () => 10,
+        map: { railBankW: 8, RAIL: [[-100, 0], [-50, 0], [0, 0], [50, 0], [100, 0]] },
+      }
+      const rail = buildRail(L, scene)
+      const railGroup = scene.children.find(c => c.isGroup && c.children.length > 5)
+      expect(railGroup).toBeDefined()
+      // Very small progress where floor(p * (S.length - 1)) === 0
+      rail.show(0.0001)
+      railGroup.traverse(o => {
+        if (!o.visible || (!o.isMesh && !o.isLine)) return
+        if (o.isInstancedMesh) expect(o.count).toBeGreaterThan(0)
+        else if (o.geometry?.drawRange) expect(o.geometry.drawRange.count).toBeGreaterThan(0)
+      })
+      rail.show(1)
+      const visibleParts = railGroup.children.filter(c => c.visible)
+      expect(visibleParts.length).toBeGreaterThan(3)
+    } finally {
+      setBoard(prevBoard)
+    }
+  })
+
+  test('world/index.js reports per-frame drawCalls and does not dispose ShadowNode shadow.map manually', () => {
+    const worldIdx = fs.readFileSync(path.join(import.meta.dir, '../src/world/index.js'), 'utf8')
+    expect(worldIdx).toMatch(/calls:\s*renderer\.info\.render\.drawCalls/)
+    expect(worldIdx).not.toMatch(/sun\.shadow\.map\.dispose/)
+    expect(worldIdx).toMatch(/compileAsync/)
+  })
+})

@@ -23,28 +23,40 @@ Several people and their agents work here at once.
 - **Issues first.** Read the open issues on `Muksiz/tjusterby` (`gh issue list`, `gh issue list --label "in progress"`)
   and check that your task doesn't overlap someone else's. Every bigger piece of work needs an issue: find one or create it
   (what, why, when it's done). Split big jobs into linked issues.
-- **Pull `main` first**, every time you start something: `git fetch origin`, then merge `origin/main` into your personal
+- **Pull `main` first**, every time you start something: `git fetch origin`, then merge `origin/main` into your
   branch.
 - **Keep the issue's state label current**, one label at a time (`gh issue edit N --remove-label backlog --add-label
   "in progress"`):
   - `backlog`: no one has started.
   - `in progress`: assigned to whoever runs the agent. If it's someone else's already, ask before starting.
+    Agents of the same person share a GitHub user, so also comment with your branch name when you claim an issue, and
+    leave issues claimed from another branch alone.
   - `blocked`: with a comment saying what it waits on.
   - `in review`: a pull request is open and linked.
   - done: closed by the merged pull request (`Closes #N`).
   - Stopping partway: comment on what's done and what's left, and set it back to `backlog` or `blocked`. Not needed:
     close as not planned, with a comment saying why.
 - **Branches and pull requests.** Never commit to `main`. Don't create a branch for each feature: each person has one
-  personal branch (e.g. `jani-dev`) that their agents commit to and open pull requests from. Ask which it is if you
-  don't know. If the person you work for has an open pull request (`gh pr list --author @me`), push to its branch;
-  otherwise open one from their branch. Add `Closes #N` for every issue it finishes. Don't merge unless the person you
-  work for tells you to.
+  personal branch (e.g. `jani-dev`), or one per agent if they run several at once (e.g. `jani-codex`). Commit only to the
+  branch your directory has checked out; if that's `main`, ask which to use. If that branch has an open pull request
+  (`gh pr list --head <branch>`), push to it; otherwise open one from the branch (unless your work is collected in
+  another branch, see below). Add `Closes #N` for every issue it finishes. Don't merge unless the person you work for
+  tells you to.
+- **Several agents on one computer.** Each agent works in its own git worktree, on its own branch. Stay in your
+  directory: don't switch its branch, and don't touch the other worktrees or their branches. Don't use `git stash`,
+  which all worktrees share. Playwright's ports are fixed, so run it in one worktree at a time.
+- **Collecting several agents' work.** If the person you work for collects their agents' work in one branch, commit to
+  your own branch and don't open a pull request: the collecting branch gets one for everything. List the issues you
+  finished so it can close them. Jani collects `jani-codex` and `jani-antigravity` in `jani-dev`.
 - **Language.** Commit messages, code comments and pull request text in English; everything the player sees in
   Swedish.
+- **Lovisa stays unloaded.** Lovisa (`src/world/lovisa.js`, `public/map/lovisa/`) is an afterthought separate from the
+  main game: never preload, eagerly import, or allocate workers/data for it on startup — keep it completely unloaded
+  until the player explicitly travels there.
 
 ## Tests
 
-Prove your change works with headless tests in `tests/` (`*.test.js`, run by `bun test`; copy `tests/game.test.js`).
+Prove your change works with headless tests in `tests/` (`*.test.js`, run by `bun run test`; copy `tests/game.test.js`).
 Really small changes (removing a button, copy tweaks) don't need one.
 
 - Test logic directly in the modules with no DOM or three.js (`src/game.js`, `src/paper.js`, most of `src/world/`:
@@ -53,11 +65,16 @@ Really small changes (removing a button, copy tweaks) don't need one.
 - Cover the purpose, the edge cases and the features the change touches. A bug fix gets a test that fails without it.
 - Keep tests fast and deterministic: pass a seeded `rnd` where the code takes one, and don't depend on timing.
 
+Playwright is slow. Agents should maintain browser tests in `tests/browser/*.pw.js` and leave execution
+to a human. Agents may remind the user that Playwright is set up and suggest `bun run playwright` for
+regressions or `bun run benchmark` for performance measurements. Both are optional. Agents still run
+`bun run test` and the checks below.
+
 ## Before you open a pull request
 
 Merge `origin/main` again, then check the merged result:
 
-- `bun test` passes.
+- `bun run test` passes.
 - `bun run lint` passes (Oxlint, `.oxlintrc.json`): fix what it finds rather than silencing it, and prefix a
   deliberately unused name with `_`.
 - `bun run build` succeeds and the build makes no external requests.
@@ -77,7 +94,7 @@ bun scripts/junctionreview.js [all]  # junction shape review table (docs/interse
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
-bun test                           # tests in tests/ and cinematics/intro/tests/
+bun run test                       # tests in tests/ and cinematics/intro/tests/
 bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
 bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap

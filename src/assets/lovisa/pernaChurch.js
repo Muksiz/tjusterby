@@ -1,5 +1,5 @@
 // Pernå church.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, cone, gable, mesh } from '../../world/kit.js'
 
 // Pernå kyrka: grey stone, a steep roof with a stepped west gable, and a red wooden bell tower beside it

@@ -1,6 +1,8 @@
 // Vehicle lights: the amber glow, the headlight beams on the road and the glare of the high beams
 // (addBeams, headlights), and the instanced cars' beam pairs (beamPair, beamNight).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { uniform, instancedBufferAttribute, positionLocal, uv, vec3, vec4, float, floor, abs, max, dot, step, mix, varying, materialOpacity } from 'three/tsl'
+import { standardMat } from '../../world/material.js'
 import { lerp } from '../../world/geo.js'
 import { MAT, part, merge, box } from '../../world/kit.js'
 import { beamAlpha, BEAM_W, TONE, PARK, BEAM_ROWS, beamGround } from '../../world/beam.js'
@@ -57,37 +59,31 @@ const BEAM_L = 14
 // the quad's opacity at full night, and the most a flash of the high beams adds (additive on snow: kept well below 1)
 const BEAM_NIGHT = .55, BEAM_HIGH = .2
 // Each row's height off the quad and how dark it is (beamGround's outH, outD), four rows to a vec4: per instance for
-// the instanced cars (attributes, beamRows), per material for the rest (uniforms, userData.rows). All 0: the flat quad
-const ROWS_VS = `
-#ifdef USE_INSTANCING
-attribute vec4 bH0; attribute vec4 bH1; attribute vec4 bD0; attribute vec4 bD1;
-#else
-uniform vec4 bH0; uniform vec4 bH1; uniform vec4 bD0; uniform vec4 bD1;
-#endif
-varying float vBeamLit;
-`
-const ROWS_AT = `#include <begin_vertex>
-{
-  int k = int(uv.x * ${(BEAM_ROWS - 1).toFixed(1)} + .5), i = k < 4 ? k : k - 4;
-  vec4 h = k < 4 ? bH0 : bH1, d = k < 4 ? bD0 : bD1;
-  transformed.y += h[i]; vBeamLit = 1.0 - d[i];
-}`
-function onRoad(shader, mat) {
-  if (!mat.isInstanced) for (const n of ['bH0', 'bH1', 'bD0', 'bD1']) shader.uniforms[n] = { value: mat.userData.rows[n] }
-  shader.vertexShader = ROWS_VS + shader.vertexShader.replace('#include <begin_vertex>', ROWS_AT)
-  shader.fragmentShader = 'varying float vBeamLit;\n' + shader.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n\tdiffuseColor.a *= vBeamLit;')
+// the instanced cars (attributes, beamRows), per material for the rest (uniforms, userData.rows). All 0: the flat quad.
+// A vertex's row is k = uv.x * (BEAM_ROWS - 1); its own of the four (i) is picked by a dot with a one-hot vec4, so no
+// dynamic indexing. (Instanced: three applies the instance matrix before positionNode, so the lift there is in the
+// mesh's frame, straight up: beamRows stores it scaled by the instance's y axis, as the model's frame would have it)
+function onRoad(m, H0, H1, D0, D1) {
+  const kf = floor(uv().x.mul(BEAM_ROWS - 1).add(.5)), lo = step(kf, 3.5)
+  const i = kf.sub(float(4).mul(float(1).sub(lo)))
+  const w = max(vec4(0), vec4(1).sub(abs(vec4(0, 1, 2, 3).sub(i))))
+  const h = dot(mix(H1, H0, lo), w), d = dot(mix(D1, D0, lo), w)
+  m.positionNode = positionLocal.add(vec3(0, h, 0))
+  m.opacityNode = materialOpacity.mul(varying(float(1).sub(d)))
+  m.needsUpdate = true
 }
+const ROWS = ['bH0', 'bH1', 'bD0', 'bD1']
 const beamMat = (color = 0xffffff) => {
   const m = new THREE.MeshBasicMaterial({ map: beamTex(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
-  m.userData.rows = { bH0: new THREE.Vector4(), bH1: new THREE.Vector4(), bD0: new THREE.Vector4(), bD1: new THREE.Vector4() }
-  m.onBeforeCompile = sh => onRoad(sh, m)
+  m.userData.rows = Object.fromEntries(ROWS.map(n => [n, new THREE.Vector4()]))
+  onRoad(m, ...ROWS.map(n => uniform(m.userData.rows[n])))
   return m
 }
 // beam pairs for an InstancedMesh of n (geo: beamPair's, mat: beamMat's), with their rows (one vec4 per four rows per
 // instance: all 0, flat): returns geo
 function beamInstanced(geo, mat, n) {
-  for (const a of ['bH0', 'bH1', 'bD0', 'bD1']) geo.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4))
-  mat.isInstanced = true
+  const at = ROWS.map(a => { const q = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); geo.setAttribute(a, q); return q })
+  onRoad(mat, ...at.map(q => instancedBufferAttribute(q)))
   return geo
 }
 // lay instance i's beam (or a model's, mesh: its userData.beam, no i) on the road: e its (the model's) matrix, x0 and
@@ -97,7 +93,7 @@ const _H = new Float32Array(BEAM_ROWS), _D = new Float32Array(BEAM_ROWS)
 function rowsOn(e, x0, len, lift, lamp, ground) { beamGround(e, x0, len, lift, lamp, ground, _H, _D) }
 function beamRows(m, i, e, x0, len, lift, lamp, ground) {
   const g = m.geometry
-  if (ground) rowsOn(e, x0, len, lift, lamp, ground); else { _H.fill(0); _D.fill(0) }
+  if (ground) { rowsOn(e, x0, len, lift, lamp, ground); for (let k = 0; k < BEAM_ROWS; k++) _H[k] *= e[5] } else { _H.fill(0); _D.fill(0) }
   g.attributes.bH0.setXYZW(i, _H[0], _H[1], _H[2], _H[3]); g.attributes.bH1.setXYZW(i, _H[4], _H[5], _H[6], _H[7])
   g.attributes.bD0.setXYZW(i, _D[0], _D[1], _D[2], _D[3]); g.attributes.bD1.setXYZW(i, _D[4], _D[5], _D[6], _D[7])
 }
@@ -154,7 +150,7 @@ function beamNight(m, night) { m.visible = night > .05; m.material.opacity = nig
 export { amberGlow, redGlow, noPick, beamMat, addBeams, beamsAt, lampMat, lampTone, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT }
 
 // the indicators' and hazard lights' materials, off and on, and the glow round them when lit (the bus, the dump truck)
-const BLINK_OFF = new THREE.MeshStandardMaterial({ color: 0xa8701c, roughness: .4 }), BLINK_ON = new THREE.MeshStandardMaterial({ color: 0xffb030, emissive: 0xff9a10, emissiveIntensity: 3, roughness: .4 })
+const BLINK_OFF = standardMat({ color: 0xa8701c, roughness: .4 }), BLINK_ON = standardMat({ color: 0xffb030, emissive: 0xff9a10, emissiveIntensity: 3, roughness: .4 })
 BLINK_OFF.userData.noSnow = BLINK_ON.userData.noSnow = true
 let _blinkSprite = null
 export const blinkSprite = () => _blinkSprite ??= new THREE.SpriteMaterial({ map: amberGlow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
@@ -164,7 +160,7 @@ export { BLINK_OFF, BLINK_ON, MARK_ON }
 // blinking with that side's indicator. sideMarkers(g, rows) puts them on the model: rows [[parent, [[x, y], ...], z]],
 // a row on each side (±z) of the parent (the cab, or a trailer that swings on its own). g.userData.markers(side, t)
 // sets them each frame: side -1 left, 1 right, 2 both (hazards), 0 none blinking, null all off (parked)
-const MARK_ON = new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff7a10, emissiveIntensity: 1.4, roughness: .4 })
+const MARK_ON = standardMat({ color: 0xffa040, emissive: 0xff7a10, emissiveIntensity: 1.4, roughness: .4 })
 MARK_ON.userData.noSnow = true
 const markGeo = at => merge(at.map(([x, y]) => part(box(.2, .1, .05), 0xffffff, { x, y })))
 export function sideMarkers(g, rows) {

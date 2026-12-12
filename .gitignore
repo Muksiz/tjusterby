@@ -7,3 +7,6 @@ scripts/.osm-cache/
 scripts/.dem-cache/
 dist-preview
 .claude/
+
+test-results/
+playwright-report/

@@ -2,31 +2,23 @@
 // camera needs (a half-unit between points close by, eight far off — merged into 4x4 super-chunks where every child is
 // coarse), cut and filled to the roads (ground.js), with the import's ground picture on it; and the sea, one sheet at
 // y = 0.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import {
+  uniform, Fn, If, float, vec2, vec4, sin, dot, mod, floor, fract,
+  mix, smoothstep, distance, uv, texture, positionWorld,
+} from 'three/tsl'
+import { standardMat } from './material.js'
 import { chunkLod, CHUNK, TERRAIN_SUPER } from './lod.js'
 
 // reusable height-sample scratch buffer so chunk builds do not churn temporary TypedArrays
 let scratchH = new Float32Array(0)
 
-// the mesh of a rectangular terrain region [x0, x0 + w] x [z0, z0 + d] (clamped to rect) with points `q` units apart,
-// and a skirt round its edge that hangs down so no gap shows against a coarser neighbour. Pre-allocates exact-sized
-// TypedArrays directly (Uint16Array when vertex count <= 65535, else Uint32Array).
-export function regionGeometry(x0, z0, w, d, q, yAt, rect, tex) {
+// sample (nx + 2) x (nz + 2) heights for a rectangular terrain region (one point beyond each edge so seam normals match).
+// Writes into `out` when large enough, otherwise allocates a new exact-sized Float32Array (ready to transfer to a worker).
+export function sampleRegionHeights(x0, z0, w, d, q, yAt, rect, out = null) {
   const nx = Math.round(w / q) + 1, nz = Math.round(d / q) + 1
-  const gridV = nx * nz
-  const totalV = gridV + 2 * (nx + nz)
-  const gridI = (nx - 1) * (nz - 1) * 6
-  const totalI = gridI + (2 * (nx - 1) + 2 * (nz - 1)) * 6
-
-  const pos = new Float32Array(totalV * 3)
-  const uv = new Float32Array(totalV * 2)
-  const nor = new Float32Array(totalV * 3)
-  const idx = totalV <= 65535 ? new Uint16Array(totalI) : new Uint32Array(totalI)
-
-  // (heights one point beyond the edge too, so the normals are the same on both sides of a seam)
   const mx = nx + 2, mz = nz + 2, mCount = mx * mz
-  if (scratchH.length < mCount) scratchH = new Float32Array(mCount)
-  const H = scratchH
+  const H = out && out.length >= mCount ? out : new Float32Array(mCount)
   const rx0 = rect.x0, rx1 = rect.x1, rz0 = rect.z0, rz1 = rect.z1
   for (let j = 0; j < mz; j++) {
     const rawZ = z0 + (j - 1) * q
@@ -38,7 +30,24 @@ export function regionGeometry(x0, z0, w, d, q, yAt, rect, tex) {
       H[rowOff + i] = yAt(cx, cz)
     }
   }
+  return H
+}
 
+// pure TypedArray builder for a terrain region from pre-sampled heights H (no DOM, no three.js — runs in chunkworker.js too)
+export function buildRegionBuffers(x0, z0, w, d, q, H, rect, tex) {
+  const nx = Math.round(w / q) + 1, nz = Math.round(d / q) + 1
+  const mx = nx + 2
+  const gridV = nx * nz
+  const totalV = gridV + 2 * (nx + nz)
+  const gridI = (nx - 1) * (nz - 1) * 6
+  const totalI = gridI + (2 * (nx - 1) + 2 * (nz - 1)) * 6
+
+  const pos = new Float32Array(totalV * 3)
+  const uv = new Float32Array(totalV * 2)
+  const nor = new Float32Array(totalV * 3)
+  const idx = totalV <= 65535 ? new Uint16Array(totalI) : new Uint32Array(totalI)
+
+  const rx0 = rect.x0, rx1 = rect.x1, rz0 = rect.z0, rz1 = rect.z1
   const invW = 1 / tex.w, invH = 1 / tex.h, q2 = 2 * q, q2sq = q2 * q2
   let p3 = 0, u2 = 0
   for (let j = 0; j < nz; j++) {
@@ -92,6 +101,10 @@ export function regionGeometry(x0, z0, w, d, q, yAt, rect, tex) {
   addEdge((nz - 1) * nx, -nx, nz)
   addEdge(nx - 1, nx, nz)
 
+  return { pos, uv, nor, idx }
+}
+
+export function regionGeoFromBuffers({ pos, uv, nor, idx }) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
@@ -100,51 +113,71 @@ export function regionGeometry(x0, z0, w, d, q, yAt, rect, tex) {
   return g
 }
 
+// the mesh of a rectangular terrain region [x0, x0 + w] x [z0, z0 + d] (clamped to rect) with points `q` units apart,
+// and a skirt round its edge that hangs down so no gap shows against a coarser neighbour. Pre-allocates exact-sized
+// TypedArrays directly (Uint16Array when vertex count <= 65535, else Uint32Array).
+export function regionGeometry(x0, z0, w, d, q, yAt, rect, tex) {
+  const nx = Math.round(w / q) + 1, nz = Math.round(d / q) + 1
+  const mCount = (nx + 2) * (nz + 2)
+  if (scratchH.length < mCount) scratchH = new Float32Array(mCount)
+  const H = sampleRegionHeights(x0, z0, w, d, q, yAt, rect, scratchH)
+  return regionGeoFromBuffers(buildRegionBuffers(x0, z0, w, d, q, H, rect, tex))
+}
+
 export function chunkGeometry(ci, cj, q, yAt, rect, tex) {
   return regionGeometry(ci * CHUNK, cj * CHUNK, CHUNK, CHUNK, q, yAt, rect, tex)
 }
 
 // a little noise in the ground's colour close up, so a pixel of the picture (a unit) does not show as a flat square;
 // fades out smoothly with distance from the camera and is skipped altogether on low quality
-function detailed(mat, tex, uDetail, uCam) {
-  mat.customProgramCacheKey = () => 'terrain-detail'
-  mat.onBeforeCompile = sh => {
-    sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-    sh.uniforms.mapPx = { value: new THREE.Vector2(1 / tex.w, -1 / tex.h) }
-    sh.uniforms.uDetail = uDetail
-    sh.uniforms.uCam = uCam
-    sh.fragmentShader = 'varying vec3 vW;\nuniform vec2 mapPx;\nuniform float uDetail;\nuniform vec3 uCam;\nfloat hh(vec2 p){ p = mod(p, 289.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }\n' +
-      sh.fragmentShader.replace('#include <map_fragment>', `
-      // (the picture looked up a little off its place, by noise, so the edges between kinds wander instead of stepping;
-      // skipped on low quality and faded out far from the camera)
-      vec2 uvOff = vec2(0.0);
-      float shade = 1.0;
-      if (uDetail > 0.5) {
-        float dFade = 1.0 - smoothstep(220.0, 750.0, distance(vW.xz, uCam.xz));
-        if (dFade > 0.01) {
-          vec2 wob = vec2(vn(vW.xz * .9) - .5, vn(vW.xz * .9 + 17.3) - .5) * 1.1 + vec2(vn(vW.xz * 2.3) - .5, vn(vW.xz * 2.3 + 5.7) - .5) * .25;
-          uvOff = wob * mapPx * dFade;
-          float nz = vn(vW.xz * 1.7) * .5 + vn(vW.xz * .43) * .35 + vn(vW.xz * .09) * .45;
-          shade = mix(1.0, .86 + nz * .2, dFade);
-        }
-      }
-      vec4 sampledDiffuseColor = texture2D(map, vMapUv + uvOff);
-      diffuseColor *= sampledDiffuseColor;
-      diffuseColor.rgb *= shade;`)
-  }
+const terrainHash = Fn(([p]) => fract(sin(dot(mod(p, 289.0), vec2(127.1, 311.7))).mul(43758.5453)))
+const terrainNoise = Fn(([p]) => {
+  const i = floor(p), f = fract(p)
+  const u = f.mul(f).mul(float(3.0).sub(f.mul(2.0)))
+  return mix(
+    mix(terrainHash(i), terrainHash(i.add(vec2(1.0, 0.0))), u.x),
+    mix(terrainHash(i.add(vec2(0.0, 1.0))), terrainHash(i.add(vec2(1.0, 1.0))), u.x),
+    u.y
+  )
+})
+
+function detailed(mat, mapTex, tex, uDetail, uCam) {
+  const mapPx = uniform(new THREE.Vector2(1 / tex.w, -1 / tex.h))
+  mat.fx.terrain = { key: 'terrain-detail' }
+  mat.colorNode = Fn(() => {
+    const uvOff = vec2(0.0).toVar()
+    const shade = float(1.0).toVar()
+    If(uDetail.greaterThan(0.5), () => {
+      const dFade = float(1.0).sub(smoothstep(220.0, 750.0, distance(positionWorld.xz, uCam.xz)))
+      If(dFade.greaterThan(0.01), () => {
+        const p = positionWorld.xz
+        const wob = vec2(terrainNoise(p.mul(0.9)).sub(0.5), terrainNoise(p.mul(0.9).add(17.3)).sub(0.5)).mul(1.1)
+          .add(vec2(terrainNoise(p.mul(2.3)).sub(0.5), terrainNoise(p.mul(2.3).add(5.7)).sub(0.5)).mul(0.25))
+        uvOff.assign(wob.mul(mapPx).mul(dFade))
+        const nz = terrainNoise(p.mul(1.7)).mul(0.5)
+          .add(terrainNoise(p.mul(0.43)).mul(0.35))
+          .add(terrainNoise(p.mul(0.09)).mul(0.45))
+        shade.assign(mix(1.0, float(0.86).add(nz.mul(0.2)), dFade))
+      })
+    })
+    const sampled = texture(mapTex, uv().add(uvOff))
+    return vec4(sampled.rgb.mul(shade), sampled.a)
+  })()
   return mat
 }
 
 // rect: the board; tex: { image, x0, z0, w, h } the ground picture; yAt(x, z): the ground as drawn
-export function createTerrain(scene, { rect, tex, yAt, low = false }) {
+export function createTerrain(scene, { rect, tex, yAt, low = false, worker = null }) {
   let isLow = !!low
+  const rectBox = { x0: rect.x0, x1: rect.x1, z0: rect.z0, z1: rect.z1 }
+  const texBox = { x0: tex.x0, z0: tex.z0, w: tex.w, h: tex.h }
   const t = new THREE.Texture(tex.image)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = isLow ? 1 : 8
   t.needsUpdate = true
-  const uDetail = { value: isLow ? 0 : 1 }
-  const uCam = { value: new THREE.Vector3() }
-  const mat = detailed(new THREE.MeshStandardMaterial({ map: t, roughness: .96, metalness: 0 }), tex, uDetail, uCam)
+  const uDetail = uniform(isLow ? 0 : 1)
+  const uCam = uniform(new THREE.Vector3())
+  const mat = detailed(standardMat({ map: t, roughness: .96, metalness: 0 }), t, tex, uDetail, uCam)
   const group = new THREE.Group()
   group.name = 'ground'
   scene.add(group)
@@ -158,7 +191,16 @@ export function createTerrain(scene, { rect, tex, yAt, low = false }) {
   const chunks = new Map() // "ci,cj" -> { mesh, q }
   const geoms = new Map() // "ci,cj:q" -> geometry (kept for going back)
   const supers = new Map() // "si,sj" -> { key, si, sj, a0, a1, b0, b1, mesh, split, wantSplit, dirty }
+  const inflight = new Map() // "ci,cj:q" -> { jobId, gen }
+  const MAX_INFLIGHT = 4
+  let refreshGen = 0
   let queue = []
+
+  const cancelInflight = () => {
+    refreshGen++
+    for (const e of inflight.values()) worker?.cancel(e.jobId)
+    inflight.clear()
+  }
 
   const geometryOf = (ci, cj, q) => {
     const k = ci + ',' + cj + ':' + q
@@ -235,7 +277,7 @@ export function createTerrain(scene, { rect, tex, yAt, low = false }) {
 
   // the sea
   const water = new THREE.Mesh(new THREE.PlaneGeometry(rect.x1 - rect.x0, rect.z1 - rect.z0).rotateX(-Math.PI / 2).translate((rect.x0 + rect.x1) / 2, 0, (rect.z0 + rect.z1) / 2),
-    new THREE.MeshStandardMaterial({ color: 0x2c86a0, roughness: .12, metalness: .05, transparent: true, opacity: .8 }))
+    standardMat({ color: 0x2c86a0, roughness: .12, metalness: .05, transparent: true, opacity: .8 }))
   water.name = 'sea'
   water.receiveShadow = true
   scene.add(water)
@@ -248,11 +290,13 @@ export function createTerrain(scene, { rect, tex, yAt, low = false }) {
       uDetail.value = isLow ? 0 : 1
       t.anisotropy = isLow ? 1 : 8
       t.needsUpdate = true
+      cancelInflight()
       last = null
     },
     // the ground in (x0, z0)-(x1, z1) has changed (yAt gives other heights there: Hammars' flood, road tool): its
     // base chunks and super-chunks made again
     refresh(x0, z0, x1, z1) {
+      cancelInflight()
       const old = []
       const a0 = Math.max(ci0, Math.floor(x0 / CHUNK)), a1 = Math.min(ci1, Math.floor(x1 / CHUNK))
       const b0 = Math.max(cj0, Math.floor(z0 / CHUNK)), b1 = Math.min(cj1, Math.floor(z1 / CHUNK))
@@ -273,7 +317,7 @@ export function createTerrain(scene, { rect, tex, yAt, low = false }) {
         else rebuildSuper(s)
       }
       for (const g of old) g.dispose()
-      if (queue.length) last = null
+      if (queue.length || worker) last = null
     },
     // call every frame with the camera's place: super-chunks stay coarse when all children want q = 8, and split
     // into fine base chunks within a per-frame time budget when closer
@@ -320,12 +364,60 @@ export function createTerrain(scene, { rect, tex, yAt, low = false }) {
         }
       }
       const t0 = performance.now()
-      for (let n = 0; n < 4 && queue.length; n++) {
-        if (n > 0 && performance.now() - t0 > 2.5) break
-        const { ci, cj, q, s } = queue.shift()
-        showChild(ci, cj, q, s)
+      if (!worker) {
+        for (let n = 0; n < 4 && queue.length; n++) {
+          if (n > 0 && performance.now() - t0 > 2.5) break
+          const { ci, cj, q, s } = queue.shift()
+          showChild(ci, cj, q, s)
+        }
+        return queue.length
       }
-      return queue.length
+      let sent = 0
+      while (queue.length) {
+        if (sent > 0 && performance.now() - t0 > 2.5) break
+        const job = queue[0]
+        const { ci, cj, q, s } = job
+        const gk = ci + ',' + cj + ':' + q
+        if (geoms.has(gk)) {
+          queue.shift()
+          showChild(ci, cj, q, s)
+          continue
+        }
+        if (inflight.has(gk)) {
+          queue.shift()
+          continue
+        }
+        if (inflight.size >= MAX_INFLIGHT) break
+        queue.shift()
+        const heights = sampleRegionHeights(ci * CHUNK, cj * CHUNK, CHUNK, CHUNK, q, yAt, rectBox)
+        const gen = refreshGen
+        let done = false
+        const jobId = worker.submit(
+          { type: 'terrain', x0: ci * CHUNK, z0: cj * CHUNK, w: CHUNK, d: CHUNK, q, rect: rectBox, tex: texBox, heights },
+          [heights.buffer],
+          (buf, err) => {
+            done = true
+            inflight.delete(gk)
+            if (gen !== refreshGen) return
+            if (err || !buf) {
+              if (s.wantSplit && (!last || chunkLod(ci, cj, last, isLow) === q)) showChild(ci, cj, q, s)
+              return
+            }
+            const g = regionGeoFromBuffers(buf)
+            if (geoms.has(gk)) g.dispose()
+            else geoms.set(gk, g)
+            if (s.wantSplit && (!last || chunkLod(ci, cj, last, isLow) === q)) showChild(ci, cj, q, s)
+          },
+        )
+        if (jobId) {
+          if (!done) inflight.set(gk, { jobId, gen })
+          sent++
+        } else {
+          showChild(ci, cj, q, s)
+          sent++
+        }
+      }
+      return queue.length + inflight.size
     },
   }
 }

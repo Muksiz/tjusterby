@@ -1,5 +1,5 @@
 // The swimming hall.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, MAT, mesh, signMesh } from '../../world/kit.js'
 
 function swimHall() {

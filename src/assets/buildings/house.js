@@ -1,7 +1,8 @@
 // House models, drawn instanced: a unit body (a box with its base at y = 0, scaled to the house's footprint and
 // height), a unit gable roof, a chimney, and each kind's walls (house, red cottage, apartment block, barn) painted with
 // its windows, which light up at night. Where the houses stand is world/towns.js (Builder).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { box, gable } from '../../world/kit.js'
 
 // ---------- wall textures (window patterns) ----------
@@ -54,7 +55,7 @@ function wallTextures(kind) {
 export const windowMats = []
 export function wallMat(kind) {
   const [map, em] = wallTextures(kind)
-  const m = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0, roughness: .85 })
+  const m = standardMat({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0, roughness: .85 })
   windowMats.push(m)
   return m
 }
@@ -63,7 +64,7 @@ export const HOUSE_KINDS = ['house', 'red', 'block', 'barn']
 // the materials of one board's houses: each kind's walls, and the flat roof on top of the body (under the gable)
 export function houseMats() {
   const walls = Object.fromEntries(HOUSE_KINDS.map(k => [k, wallMat(k)]))
-  return { walls, flatRoof: new THREE.MeshStandardMaterial({ color: 0x5f6366, roughness: .9 }) }
+  return { walls, flatRoof: standardMat({ color: 0x5f6366, roughness: .9 }) }
 }
 // the body: a unit box on y = 0 (its six faces: sides, top, bottom, sides; the walls on the sides, the flat roof on
 // top and bottom: bodyMats)
@@ -71,7 +72,7 @@ export const bodyGeo = () => new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0)
 export const bodyMats = (wall, flatRoof) => [wall, wall, flatRoof, flatRoof, wall, wall]
 // the gable roof (unit, its ridge along x, a little overhang) and its material (coloured per house)
 export const roofGeo = () => gable(1, 1, 1, .07)
-export const roofMat = () => new THREE.MeshStandardMaterial({ roughness: .75, flatShading: true })
+export const roofMat = () => standardMat({ roughness: .75, flatShading: true })
 // a chimney (unit box)
 export const chimneyGeo = () => box(1, 1, 1)
-export const chimneyMat = () => new THREE.MeshStandardMaterial({ color: 0x8a5a48, roughness: .9 })
+export const chimneyMat = () => standardMat({ color: 0x8a5a48, roughness: .9 })

@@ -8,7 +8,7 @@
 // ghost of the road shows on the way, red with the reason when it can't be built.
 //
 // applyLive(B, act) does the change on a board (B: { L, infra, vehicles, terrain, scene }) and redraws what it touched.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { TYPES, planRoad, snapAt, applyAction, streetNet, segNear, RoadError, lenOf, dist, motorwayAt } from './roadgraph.js'
 import { nodeShape } from './roadgeom.js'
 

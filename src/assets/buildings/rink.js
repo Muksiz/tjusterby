@@ -1,5 +1,6 @@
 // The hockey rink.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
 import { HUMAN_H } from '../people/person.js'
 
@@ -14,7 +15,7 @@ function rink() {
   c.fillStyle = 'rgba(0,0,0,.6)'; c.font = '700 28px Rubik, sans-serif'; c.textAlign = 'center'; c.fillText('TJUSTERBY HÖ', 256, 138)
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace
   const g = new THREE.Group()
-  const ice = new THREE.Mesh(new THREE.PlaneGeometry(28, 14).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: .15, metalness: .1 }))
+  const ice = new THREE.Mesh(new THREE.PlaneGeometry(28, 14).rotateX(-Math.PI / 2), standardMat({ map: tex, roughness: .15, metalness: .1 }))
   ice.position.y = .3; ice.receiveShadow = true
   g.add(ice)
   const boards = []

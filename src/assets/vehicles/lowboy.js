@@ -1,5 +1,5 @@
 // The low-loader trailer that carries the excavator.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, MAT } from '../../world/kit.js'
 import { wheels, lamps, vehicle } from './parts.js'
 import { sideMarkers } from './lights.js'

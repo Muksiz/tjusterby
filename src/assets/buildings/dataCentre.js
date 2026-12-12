@@ -1,9 +1,10 @@
 // A data centre: Googol's (its logo in raised coloured letters) or Microslop's (four squares and the name).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
 
 // ---------- data centre ----------
-const ledMat2 = new THREE.MeshStandardMaterial({ color: 0x0f2030, emissive: 0x59b8ff, emissiveIntensity: 1.5 })
+const ledMat2 = standardMat({ color: 0x0f2030, emissive: 0x59b8ff, emissiveIntensity: 1.5 })
 // GOOGOL on the side of every data centre: letters that stand a little out from the wall, each in its own colour
 // (blue, red, yellow, blue, green, red). Drawn from arcs and bars, 2 units high (y −1…1), extruded `depth` along +z.
 const dcLogoGeo = (() => {
@@ -75,7 +76,7 @@ function dataCentre(brand = 'googol') {
     const sq = mesh(msSquares, MAT.vcShiny)
     sq.scale.setScalar(1.1)
     sq.position.set(-12, 4.4, 13.02)
-    const name = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 2.4), new THREE.MeshStandardMaterial({ map: msName(), transparent: true, roughness: .6 }))
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 2.4), standardMat({ map: msName(), transparent: true, roughness: .6 }))
     name.position.set(-5.4, 4.35, 13.04)
     g.add(sq, name)
   } else {

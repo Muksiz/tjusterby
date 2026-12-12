@@ -1,0 +1,136 @@
+// Composable WebGPU / TSL standard material and renderer helpers for Tjusterby Tycoon.
+//
+// WorldStandardMaterial subclasses THREE.MeshStandardNodeMaterial (isMeshStandardMaterial === true,
+// isNodeMaterial === true) so every material in src/world/ and src/assets/ keeps its object identity
+// (NIGHT_MATS, windowMats, water.material, MAT.*) while composing all world shader layers in a
+// guaranteed order:
+//   vertex:   sway.pre -> instancedMesh -> sway.post -> gem.vertex
+//   fragment: cut/lots discard -> diffuse (terrain / water / standard * vertexColor * instanceColor)
+//             -> snow (respecting gemK) -> gem (pattern + alpha) -> variants (roughness/metalness)
+//             -> lighting (+ gem front glow) -> water Fresnel -> fog
+import * as THREE from 'three/webgpu'
+
+const FX_ORDER = ['sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'gem']
+
+// Per-NodeBuilder scratch map so fragment stages (setupDiffuseColor -> setupVariants ->
+// setupLighting -> setupOutput) can share TSL Var nodes (gemK, gemE, waterD) within a single build
+// without leaking state across materials or rebuilds.
+const buildStates = new WeakMap()
+function stateOf(builder) {
+  let s = buildStates.get(builder)
+  if (!s) { s = {}; buildStates.set(builder, s) }
+  return s
+}
+
+export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
+  static get type() { return 'WorldStandardMaterial' }
+
+  constructor(parameters) {
+    super(parameters)
+    this.isWorldStandardMaterial = true
+    this.fx = {}
+  }
+
+  copy(source) {
+    // Guard against Material.copy's JSON.parse(JSON.stringify(userData)) choking on TSL UniformNodes
+    const saved = source.userData
+    const plain = {}
+    if (saved) {
+      for (const [k, v] of Object.entries(saved)) {
+        if (!v || !v.isNode) plain[k] = v
+      }
+      source.userData = plain
+    }
+    try {
+      super.copy(source)
+    } finally {
+      if (saved) source.userData = saved
+    }
+    if (saved) {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v && v.isNode) this.userData[k] = v
+      }
+    }
+    this.fx = source.fx ? { ...source.fx } : {}
+    return this
+  }
+
+  customProgramCacheKey() {
+    let key = super.customProgramCacheKey()
+    for (const name of FX_ORDER) {
+      const f = this.fx[name]
+      if (f) key += '|' + (f.key || name)
+    }
+    return key
+  }
+
+  setupPosition(builder) {
+    this.fx.sway?.pre?.(builder)
+    const pos = super.setupPosition(builder)
+    this.fx.sway?.post?.(builder)
+    this.fx.gem?.vertex?.(builder)
+    return pos
+  }
+
+  setupDiffuseColor(builder) {
+    const st = stateOf(builder)
+    this.fx.cut?.discard?.(builder)
+    this.fx.lots?.discard?.(builder)
+    super.setupDiffuseColor(builder)
+    this.fx.water?.diffuse?.(builder, st)
+    this.fx.gem?.init?.(builder, st)
+    this.fx.snow?.apply?.(builder, st)
+    this.fx.gem?.apply?.(builder, st)
+  }
+
+  setupVariants(builder) {
+    super.setupVariants(builder)
+    this.fx.gem?.variants?.(builder, stateOf(builder))
+  }
+
+  setupNormal(builder) {
+    if (this.fx.water?.normal) return this.fx.water.normal(builder)
+    return super.setupNormal(builder)
+  }
+
+  setupLighting(builder) {
+    let out = super.setupLighting(builder)
+    if (this.fx.gem?.emissive) {
+      const glow = this.fx.gem.emissive(builder, stateOf(builder))
+      if (glow) out = out.add(glow)
+    }
+    return out
+  }
+
+  setupOutput(builder, outputNode) {
+    if (this.fx.water?.fresnel) {
+      outputNode = this.fx.water.fresnel(builder, outputNode, stateOf(builder))
+    }
+    return super.setupOutput(builder, outputNode)
+  }
+}
+
+export const standardMat = params => new WorldStandardMaterial(params)
+
+// Projection depth visibility check after Vector3.project(camera):
+// - Classic WebGL: NDC z in [-1, 1] (behind camera -> z > 1)
+// - WebGPU normal: NDC z in [0, 1] (behind camera -> z > 1)
+// - WebGPU reversed depth: NDC z in [0, 1] (near = 1, far = 0; behind camera -> z < 0)
+export function inViewZ(z, camera) {
+  return camera.coordinateSystem === THREE.WebGPUCoordinateSystem || camera.reversedDepth
+    ? z >= 0 && z <= 1
+    : z >= -1 && z <= 1
+}
+
+// Create and initialise a Three.js WebGPURenderer (automatically falls back to WebGL 2 if WebGPU is unavailable).
+export async function createWorldRenderer({ antialias = true, forceWebGL = false, reversedDepthBuffer = true } = {}) {
+  const renderer = new THREE.WebGPURenderer({
+    antialias,
+    powerPreference: 'high-performance',
+    reversedDepthBuffer,
+    forceWebGL,
+  })
+  await renderer.init()
+  const backend = renderer.backend?.isWebGPUBackend ? 'webgpu' : 'webgl2'
+  return { renderer, backend }
+}

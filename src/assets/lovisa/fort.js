@@ -1,5 +1,5 @@
 // Svartholm fortress.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, gable, MAT, mesh } from '../../world/kit.js'
 
 // Svartholm: a low star of granite walls on its island, grass inside, a few buildings

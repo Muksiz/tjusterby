@@ -1,6 +1,8 @@
 // The map's camera and day (issue #140): home, the follow chip's order, and the sun through the day.
-import { test, expect, describe } from 'bun:test'
-import { homeView, followNext, FOLLOW_ORDER, FOLLOW_KINDS, boughtToFollow, nearestIndex, followDirIndex, ARROW_DIRS } from '../src/world/camera.js'
+import { test, expect, describe, afterAll } from 'bun:test'
+import { homeView, followNext, FOLLOW_ORDER, FOLLOW_KINDS, boughtToFollow, nearestIndex, followDirIndex, ARROW_DIRS, groundCamera, CAM_CLEARANCE } from '../src/world/camera.js'
+import { createKeys, keyStep } from '../src/world/keys.js'
+import { mainMap, restoreMap } from './mainmap.js'
 import { sunAt, SKY } from '../src/world/sky.js'
 import { DAY_T, NIGHT_T } from '../src/world/daytime.js'
 
@@ -115,5 +117,150 @@ describe('Space and the arrows: which vehicle to follow', () => {
     // (a turned camera turns the arrows with it: theta π/2, the camera east of the point, up the screen is -x)
     const up = ARROW_DIRS.ArrowUp(Math.PI / 2)
     expect(followDirIndex([{ x: -30, z: 1 }, { x: 30, z: 0 }], { x: 0, z: 0 }, up)).toBe(0)
+  })
+})
+
+describe('groundCamera (issue #214)', () => {
+  afterAll(restoreMap)
+  const ev = (code, mods = {}) => ({ code, key: code, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...mods })
+  const range = { min: 8, max: 6500 }
+  const dirOf = (cam, tgt) => {
+    const dx = tgt.x - cam.x, dy = tgt.y - cam.y, dz = tgt.z - cam.z, l = Math.hypot(dx, dy, dz)
+    return [dx / l, dy / l, dz / l]
+  }
+
+  test('flying forward over bumpy terrain and cliffs keeps camera height and view angle completely smooth', () => {
+    const bumpy = (x, z) => 5 + 4 * Math.sin(z * .09) + (Math.floor(z / 30) % 2 === 0 ? 3 : 0)
+    const keys = createKeys()
+    keys.down(ev('KeyW'))
+    const target = { x: 0, y: bumpy(0, 0), z: 0 }
+    const camera = { x: 0, y: 40, z: 120 }
+    const startY = camera.y
+    const startDir = dirOf(camera, target)
+    for (let i = 0; i < 180; i++) {
+      keyStep(keys, camera, target, 1 / 60, null, range)
+      groundCamera(camera, target, bumpy, 1 / 60, range)
+      expect(camera.y).toBeCloseTo(startY, 9)
+      const d = dirOf(camera, target)
+      expect(d[0]).toBeCloseTo(startDir[0], 9)
+      expect(d[1]).toBeCloseTo(startDir[1], 9)
+      expect(d[2]).toBeCloseTo(startDir[2], 9)
+    }
+  })
+
+  test('flying forward on the real map stays level with zero vertical bumps', () => {
+    const { L, places } = mainMap()
+    const groundAt = (x, z) => Math.max(0, L.height(x, z))
+    const tj = places.labels.find(l => l[0] === 'Tjusterby')
+    const keys = createKeys()
+    keys.down(ev('KeyW'))
+    const dist = 240, phi = 1.25, theta = -1.2
+    const target = { x: tj[1], y: groundAt(tj[1], tj[2]), z: tj[2] }
+    const camera = {
+      x: target.x + dist * Math.sin(phi) * Math.sin(theta),
+      y: target.y + dist * Math.cos(phi),
+      z: target.z + dist * Math.sin(phi) * Math.cos(theta),
+    }
+    const startY = camera.y
+    for (let i = 0; i < 180; i++) {
+      keyStep(keys, camera, target, 1 / 60, null, range)
+      groundCamera(camera, target, groundAt, 1 / 60, range)
+      expect(camera.y).toBeCloseTo(startY, 9)
+      const d = Math.hypot(camera.x - target.x, camera.y - target.y, camera.z - target.z)
+      expect(d).toBeGreaterThanOrEqual(range.min - 1e-6)
+      expect(d).toBeLessThanOrEqual(range.max + 1e-6)
+    }
+  })
+
+  test('target glides along the view ray onto the sea so Shift can descend all the way to the water', () => {
+    const sea = (_x, z) => z > 0 ? 15 : 0
+    const target = { x: 0, y: 15, z: 50 }
+    const camera = { x: 0, y: 45, z: 150 }
+    const keys = createKeys()
+    keys.down(ev('KeyW'))
+    for (let i = 0; i < 120; i++) {
+      keyStep(keys, camera, target, 1 / 60, null, range)
+      groundCamera(camera, target, sea, 1 / 60, range)
+    }
+    expect(camera.y).toBeCloseTo(45, 9)
+    expect(target.y).toBeCloseTo(0, 1)
+    keys.up(ev('KeyW'))
+    keys.down(ev('ShiftLeft', { shiftKey: true }))
+    for (let i = 0; i < 180; i++) {
+      keyStep(keys, camera, target, 1 / 60, null, range)
+      groundCamera(camera, target, sea, 1 / 60, range)
+    }
+    const dist = Math.hypot(camera.x - target.x, camera.y - target.y, camera.z - target.z)
+    expect(dist).toBeCloseTo(range.min, 1)
+    expect(camera.y).toBeGreaterThanOrEqual(CAM_CLEARANCE)
+  })
+
+  test('flying very low into a tall hill lifts the camera smoothly to stay clear while preserving pitch', () => {
+    const hill = (_x, z) => z < 0 ? 16 : z < 40 ? 16 * (1 - z / 40) : 0
+    const keys = createKeys()
+    keys.down(ev('KeyW'))
+    const target = { x: 0, y: 0, z: 30 }
+    const camera = { x: 0, y: 6, z: 70 }
+    const startDir = dirOf(camera, target)
+    for (let i = 0; i < 600; i++) {
+      keyStep(keys, camera, target, 1 / 60, null, range)
+      groundCamera(camera, target, hill, 1 / 60, range)
+      expect(camera.y).toBeGreaterThanOrEqual(hill(camera.x, camera.z) + CAM_CLEARANCE - 1e-9)
+      const d = dirOf(camera, target)
+      expect(d[1]).toBeCloseTo(startDir[1], 6)
+    }
+    expect(camera.z).toBeLessThan(0)
+    expect(camera.y).toBeGreaterThanOrEqual(16 + CAM_CLEARANCE - 1e-6)
+  })
+
+  test('orbiting around a grounded point on a steep slope keeps target and camera height fixed', () => {
+    const slope = (x, _z) => Math.max(0, 10 + x * .4)
+    const keys = createKeys()
+    keys.down(ev('KeyE'))
+    const target = { x: 0, y: slope(0, 0), z: 0 }
+    const camera = { x: 0, y: slope(0, 0) + 30, z: 60 }
+    const startY = camera.y
+    for (let i = 0; i < 120; i++) {
+      keyStep(keys, camera, target, 1 / 60, null, range)
+      groundCamera(camera, target, slope, 1 / 60, range)
+      expect(target.x).toBeCloseTo(0, 6)
+      expect(target.z).toBeCloseTo(0, 6)
+      expect(camera.y).toBeCloseTo(startY, 6)
+    }
+  })
+
+  test('Space climbs monotonically straight up over bumpy hills and steep cliffs do not oscillate at low fps', () => {
+    const bumpy = (_x, z) => 5 + 4 * Math.sin(z * .1)
+    const keys = createKeys()
+    keys.down(ev('Space'))
+    const target = { x: 0, y: bumpy(0, 0), z: 0 }
+    const camera = { x: 0, y: bumpy(0, 0) + 30, z: 100 }
+    let prevY = camera.y
+    for (let i = 0; i < 90; i++) {
+      keyStep(keys, camera, target, 1 / 60, null, range)
+      groundCamera(camera, target, bumpy, 1 / 60, range)
+      expect(camera.y).toBeGreaterThan(prevY)
+      expect(camera.x).toBeCloseTo(0, 9)
+      expect(camera.z).toBeCloseTo(100, 9)
+      prevY = camera.y
+    }
+    // steep continuous slope at low fps (dt = 0.1): converges smoothly to the ground without oscillating
+    const steep = (_x, z) => Math.max(0, Math.min(20, (40 - z) * 1.5))
+    const c2 = { x: 0, y: 25, z: 120 }, t2 = { x: 0, y: 0, z: 0 }
+    let prevErr = Math.abs(t2.y - steep(t2.x, t2.z))
+    for (let i = 0; i < 15; i++) {
+      groundCamera(c2, t2, steep, .1, range)
+      const err = Math.abs(t2.y - steep(t2.x, t2.z))
+      expect(err).toBeLessThanOrEqual(prevErr + .1)
+      prevErr = err
+    }
+    expect(prevErr).toBeLessThan(.2)
+    expect(c2.y).toBe(25)
+    // vertical cliff face at z = 20: target settles onto the cliff face without moving the camera
+    const cliff = (_x, z) => z < 20 ? 14 : 0
+    const c3 = { x: 0, y: 25, z: 120 }, t3 = { x: 0, y: 0, z: 0 }
+    for (let i = 0; i < 15; i++) groundCamera(c3, t3, cliff, .1, range)
+    expect(Math.abs(t3.z - 20)).toBeLessThan(.2)
+    expect(c3.y).toBe(25)
   })
 })

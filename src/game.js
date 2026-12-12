@@ -612,7 +612,7 @@ export function tick(S, dt) {
 // the reporter has the whole story: Borgåbladet runs it. Returns true when it happens (main.js prints it).
 // The second time the prosecutor reads it too: S.jailed, and the game is over (not with S.noEnd: see devFill).
 export function exposeDue(S) {
-  if (S.gemOn || S.jailed || S.susp < 100) return false
+  if (S.won || S.gemOn || S.jailed || S.susp < 100) return false
   S.susp = 0; S.exposed++
   if (S.exposed >= EXPOSE_JAIL && !S.noEnd) { S.jailed = true; return true }
   if (councilOn(S)) addMood(S, -EXPOSE_MOOD); else S.ang = Math.min(100, S.ang + EXPOSE_ANG)
@@ -655,10 +655,10 @@ export function buy(S, id) {
 export const digShort = (S, p) => Math.max(0, (p.dig || 0) - S.own.grav)
 // dump trucks a project still lacks
 export const haulShort = (S, p) => Math.max(0, (p.haul || 0) - S.own.dumper)
-export const canProject = (S, p) => !S.gemOn && !S.jailed && !S.done[p.id] && S.money >= p.m && !digShort(S, p) && !haulShort(S, p) && (!p.i || !blocked(S) && S.infl >= projInfl(S, p))
+export const canProject = (S, p) => !S.gemOn && !S.jailed && !S.done[p.id] && p.when(S) && S.money >= p.m && !digShort(S, p) && !haulShort(S, p) && (!p.i || !blocked(S) && S.infl >= projInfl(S, p))
 export function project(S, id) {
   const p = PROJECTS.find(p => p.id === id)
-  if (!canProject(S, p)) return false
+  if (!p || !canProject(S, p)) return false
   S.money -= p.m; S.infl -= projInfl(S, p); S.done[id] = true
   if (p.fork) S.route = p.fork
   if (id === 'p_biltema') S.dumpT = Math.min(S.dumpT, DUMP_SHIFT) // tired drivers go for their coffee first
@@ -667,7 +667,15 @@ export function project(S, id) {
   if (p.fx?.infl) S.infl += p.fx.infl
   if (p.fx?.mood) addMood(S, p.fx.mood)
   if (p.fx?.susp) addSusp(S, p.fx.susp)
-  if (p.win) S.won = true
+  if (p.win) {
+    S.won = true
+    S.wonAt = S.t
+    // No new contracts after the last flight. Release the fleet for model viewing.
+    S.offer = S.contract = null
+    S.gravel.offer = S.gravel.job = null
+    S.sop.offer = S.sop.job = null
+    S.klag.offer = null
+  }
   if (p.gem) startGem(S)
   return true
 }

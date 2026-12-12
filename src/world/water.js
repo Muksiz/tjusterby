@@ -1,7 +1,7 @@
 // The map's lakes and rivers drawn (issue #136): one sheet of water over every pixel the import gave a level
 // (water.bin: the water and a pixel round it, Int16 hundredths of a unit, -32768 where there is none), each corner at
 // the mean level of the pixels round it, so a river steps down its valley as the elevation model has it.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { waterShader, waterNormals, DEPTH_MAX } from './watershader.js'
 
 export const NONE = -32768

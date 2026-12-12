@@ -1,6 +1,7 @@
 // The map as a board on a table: its sides, the wooden frame with its
 // brass plaque (world/frame.js) and the table round it, for the tabletop's things to lie on (world/tabletop.js).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from './material.js'
 import { BOARD } from './geo.js'
 import { buildFrame, buildSides } from './frame.js'
 import { K } from './scale.js'
@@ -20,7 +21,7 @@ export function buildTable(scene, height, id = 'main') {
   buildSides(scene, height, TOP)
   buildFrame(scene, TOP, PLAQUE[id] ?? PLAQUE.main)
   const w = BOARD.x1 - BOARD.x0, d = BOARD.z1 - BOARD.z0
-  const table = new THREE.Mesh(new THREE.CircleGeometry(Math.hypot(w, d) * 2.5, 96), new THREE.MeshStandardMaterial({ color: 0x173d2f, roughness: 1 }))
+  const table = new THREE.Mesh(new THREE.CircleGeometry(Math.hypot(w, d) * 2.5, 96), standardMat({ color: 0x173d2f, roughness: 1 }))
   table.rotation.x = -Math.PI / 2
   table.position.set(BOARD.x0 + w / 2, TABLE_Y, BOARD.z0 + d / 2)
   table.receiveShadow = true

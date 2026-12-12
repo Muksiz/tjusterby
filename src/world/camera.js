@@ -1,5 +1,61 @@
-// The map's camera rules (issue #140), with no three.js, for the tests: where home is, and which vehicle the
-// follow chip's arrows go to next.
+// The map's camera rules (issue #140), with no three.js, for the tests: where home is, which vehicle the follow
+// chip's arrows go to next, and how the camera stays clear of the ground while keeping its look-at target grounded.
+
+// Minimum height of the camera above the ground directly underneath it, and the rate (1/s) at which the look-at target
+// glides along the camera's view ray onto the ground.
+export const CAM_CLEARANCE = 2
+export const GROUND_RATE = 10
+
+// Keeps the camera safely above the ground beneath it, and slides `target` smoothly along the camera's view ray so it
+// rests on the ground without moving `camera` vertically or changing the view angle. Both `camera` and `target` are
+// `{ x, y, z }` mutated in place; `ground(x, z)` returns ground elevation; `range` ({ min, max }, optional) keeps the
+// camera-target distance within OrbitControls/MapControls limits.
+export function groundCamera(camera, target, ground, dt, range = null) {
+  const floor = ground(camera.x, camera.z) + CAM_CLEARANCE
+  if (camera.y < floor) {
+    const lift = floor - camera.y
+    camera.y += lift
+    target.y += lift
+  }
+  const ox = camera.x - target.x, oy = camera.y - target.y, oz = camera.z - target.z
+  const dist = Math.hypot(ox, oy, oz)
+  if (dist < 1e-6 || oy <= 1e-4) return
+  const minS = range?.min ? range.min / dist : 1e-4
+  const maxS = range?.max ? range.max / dist : Infinity
+  const f = s => (camera.y - s * oy) - ground(camera.x - s * ox, camera.z - s * oz)
+  const f1 = f(1)
+  let sStar = 1
+  if (Math.abs(f1) > .01) {
+    let lo = null, hi = null
+    if (f1 < 0) {
+      if (minS >= 1 || f(minS) <= 0) sStar = minS
+      else { lo = minS; hi = 1 }
+    } else if (maxS <= 1) {
+      sStar = maxS
+    } else {
+      let step = Math.max(f1 / oy, .25)
+      hi = Math.min(maxS, 1 + step)
+      while (hi < maxS && step < 1e6 && f(hi) > 0) { step *= 2; hi = Math.min(maxS, 1 + step) }
+      if (f(hi) >= 0) sStar = hi
+      else lo = 1
+    }
+    if (lo != null) {
+      for (let i = 0; i < 12; i++) {
+        const mid = (lo + hi) * .5
+        if (f(mid) > 0) lo = mid
+        else hi = mid
+      }
+      sStar = (lo + hi) * .5
+    }
+  }
+  const k = dt > 0 ? 1 - Math.exp(-GROUND_RATE * dt) : 1
+  const s = Math.min(maxS, Math.max(minS, 1 + (sStar - 1) * k))
+  if (Math.abs(s - 1) > 1e-6) {
+    target.x = camera.x - ox * s
+    target.y = camera.y - oy * s
+    target.z = camera.z - oz * s
+  }
+}
 
 // The order the follow chip's arrows go through the kinds of vehicle (as the old board has it: IFK's and Jokerit's dump
 // trucks count as two kinds)

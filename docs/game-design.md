@@ -77,3 +77,7 @@ On Googol, once `p_gem` triggers after Hammars floods:
 | Lovisa | Albert sabotages the power station after sustained riots. |
 
 Every ending displays play time, clicks and envelopes. In developer debug mode (`S.noEnd`), losing endings are suppressed while the win remains reachable.
+
+After the first flight, players can continue viewing and interacting with the model. The win is final. Outstanding freight, gravel and rubbish jobs end without a further payout, freeing the vehicles. Suspicion can no longer trigger prison. Albert's ending only moves the camera to Lovisa if the player already visited it this session.
+
+If the map cannot start, the panel offers **Sälj hö** for the same reward as clicking a bale. Retrying the map saves progress and reloads the game.

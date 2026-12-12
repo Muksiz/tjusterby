@@ -2,7 +2,7 @@
 // (L.net.graph, pale blue, nodes as ticks), the player's fleets' routes (infra.routes, orange), a diamond over every
 // vehicle held up in the colour of why (vehicles.debugHeld, reasonColor), and for the vehicle followed its way ahead (a
 // green ribbon: WebGL draws lines one pixel wide) to its goal (a ring). Drawn over everything, never picked.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { reasonColor, settleRows } from '../debug.js'
 import { noPick } from '../assets/vehicles/lights.js'
 
@@ -13,17 +13,19 @@ export function debugView(scene, L, infra, vehicles) {
   group.visible = false
   scene.add(group)
   const lineMat = (color, opacity) => new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false })
-  const segs = (mat, order) => { const o = new THREE.LineSegments(new THREE.BufferGeometry(), mat); o.frustumCulled = false; o.renderOrder = order; o.raycast = noPick; group.add(o); return o }
+  const segs = (mat, order) => { const o = new THREE.LineSegments(new THREE.BufferGeometry(), mat); o.visible = false; o.frustumCulled = false; o.renderOrder = order; o.raycast = noPick; group.add(o); return o }
   const roads = segs(lineMat(0x7fe3ff, .9), 11), routes = segs(lineMat(0xffa020, .85), 11)
   const goalRing = segs(lineMat(0x40ff70, 1), 12)
   const way = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x40ff70, transparent: true, opacity: .8, depthTest: false, side: THREE.DoubleSide }))
-  way.frustumCulled = false; way.renderOrder = 12; way.raycast = noPick; group.add(way)
+  way.visible = false; way.frustumCulled = false; way.renderOrder = 12; way.raycast = noPick; group.add(way)
   const MARKS = 400, marks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.4), new THREE.MeshBasicMaterial({ depthTest: false }), MARKS)
-  marks.count = 0; marks.frustumCulled = false; marks.renderOrder = 13; marks.raycast = noPick; group.add(marks)
+  marks.count = 0; marks.visible = false; marks.frustumCulled = false; marks.renderOrder = 13; marks.raycast = noPick; group.add(marks)
   const setSegs = (o, pts, cols) => {
+    if (!pts.length) { o.visible = false; return }
     o.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
     if (cols) o.geometry.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3))
     o.geometry.computeBoundingSphere()
+    o.visible = true
   }
 
   // the roads: each street's line, and a cross at each node (built again when the network changes)
@@ -108,8 +110,11 @@ export function debugView(scene, L, infra, vehicles) {
       marks.setColorAt(n++, col.setHex(reasonColor(code)))
     }
     marks.count = n
-    marks.instanceMatrix.needsUpdate = true
-    if (marks.instanceColor) marks.instanceColor.needsUpdate = true
+    marks.visible = n > 0
+    if (n > 0) {
+      marks.instanceMatrix.needsUpdate = true
+      if (marks.instanceColor) marks.instanceColor.needsUpdate = true
+    }
   }
 
   let t = 0

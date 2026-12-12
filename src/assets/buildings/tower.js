@@ -1,10 +1,11 @@
 // Kreppelby's office towers (three kinds), with glass that lights at night, and their slabs.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, cone, MAT, mesh, NIGHT_MATS } from '../../world/kit.js'
 
 // ---------- Kreppelby's skyscrapers (the side quest) ----------
 // glass that lights up at night (registered with the day cycle through NIGHT_MATS)
-const towerGlass = new THREE.MeshStandardMaterial({ color: 0x7fa6c2, metalness: .45, roughness: .18, emissive: 0xffd58a, emissiveIntensity: 0 })
+const towerGlass = standardMat({ color: 0x7fa6c2, metalness: .45, roughness: .18, emissive: 0xffd58a, emissiveIntensity: 0 })
 NIGHT_MATS.push([towerGlass, 0, .55])
 // a block of glass with white floor bands every 3.2 units, standing on y = 0 at (x, z)
 function slab(w, d, h, { x = 0, y = 0, z = 0, band = 0xf2f2ee } = {}) {

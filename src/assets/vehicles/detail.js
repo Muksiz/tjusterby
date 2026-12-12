@@ -2,7 +2,7 @@
 // fuel tank, the tanker's bands and ladder. Each model's detail is one merged geometry (shared by every vehicle of that
 // model), shown only near the camera: addDetail puts it in a THREE.LOD, which the renderer switches by distance as it
 // draws, so far off (most of the map, most of the time) it costs nothing, and nothing per frame in vehicles.js.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { part, merge, box, MAT, mesh } from '../../world/kit.js'
 import { BLACK, CHROME } from './parts.js'
 

@@ -23,7 +23,12 @@ Eller:
 bun install          # Dependencies
 bun run dev          # Development server (asset editor: /editor.html)
 bun run build        # Vite build
-bun test             # Run all tests
+bun run test         # Snabba tester utan webbläsare
+
+# Valfria manuella tester i Chromium och Firefox
+bunx playwright install chromium firefox  # Första gången och efter uppgraderingar
+bun run playwright    # Spel och regressioner
+bun run benchmark     # Produktionsbygge, laddningstid och bildfrekvens
 ```
 
 > [!TIP]
@@ -108,7 +113,7 @@ tjusterby/
 ├── docs/
 │   ├── game-design.md              # Speldesign, system och balansregler
 │   └── architecture.md             # Teknisk arkitektur och kodstruktur
-└── tests/                          # Headless-tester som körs med bun test
+└── tests/                          # Headless-tester som körs med bun run test
 ```
 
 ---

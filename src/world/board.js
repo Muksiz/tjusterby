@@ -21,16 +21,21 @@ function loadImage(url) {
 // KINDS, a byte a pixel: change them before paintBoard), cv (the canvas it is painted on) }
 export async function loadBoard(id, onFile) {
   const S = MAPS[id], base = import.meta.env.BASE_URL + 'map/' + id + '/'
-  const meta = await (await fetch(base + 'meta.json')).json()
+  async function file(name) {
+    const response = await fetch(base + name)
+    if (!response.ok) throw new Error(`Map file ${id}/${name} returned HTTP ${response.status}`)
+    return response
+  }
+  const meta = await (await file('meta.json')).json()
   let done = 0
   const track = p => onFile ? p.then(v => { onFile(++done, 6); return v }) : p
   const [N, hlist, places, hbuf, wbuf, image] = await Promise.all([
-    track(fetch(base + meta.roads).then(r => r.json())),
-    track(fetch(base + meta.houses).then(r => r.json())),
-    track(fetch(base + meta.places).then(r => r.json())),
+    track(file(meta.roads).then(r => r.json())),
+    track(file(meta.houses).then(r => r.json())),
+    track(file(meta.places).then(r => r.json())),
     // (heightBytes: a .bin as it is, or as base64 in a .json where a host serves no .bin files, the preview)
-    track(heightBytes(f => fetch(base + f), meta.height.file).then(b => meta.height.deflated ? inflate(b) : b)),
-    track(heightBytes(f => fetch(base + f), meta.water.file).then(b => meta.water.deflated ? inflate(b) : b)),
+    track(heightBytes(file, meta.height.file).then(b => meta.height.deflated ? inflate(b) : b)),
+    track(heightBytes(file, meta.water.file).then(b => meta.water.deflated ? inflate(b) : b)),
     track(loadImage(base + meta.ground.file)),
   ])
   // (kept in hundredths of a unit: the grid is big)

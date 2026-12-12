@@ -1,6 +1,7 @@
 // Box Schakt's dump truck: a tipper with a hockey club's sticker, IFK's blue or Jokerit's rusting red, hazard
 // lights and a beacon.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { part, merge, box, cone, cyl, MAT, mesh } from '../../world/kit.js'
 import { badgeTexture } from '../../world/badges.js'
 import { BLACK, GLASS, CHROME, wheels, lamps, vehicle } from './parts.js'
@@ -44,13 +45,13 @@ const loadGeo = merge([part(box(5.6, .55, 2.3), 0x8f7a5a, { x: 3, y: 2.55 }), pa
 const dumperLamps = lamps(4.75, -4.65, .85, 1.1)
 // stickers: the clubs' badges (badges.js)
 const STICKERS = {}
-const sticker = k => STICKERS[k] ??= new THREE.MeshStandardMaterial({ roughness: .6, map: badgeTexture(k) })
+const sticker = k => STICKERS[k] ??= standardMat({ roughness: .6, map: badgeTexture(k) })
 // the dump truck's hazard lights (userData.hazard(on, t): blinking while it tips): an amber lamp at each corner of the
 // cab and the chassis, with a glow, and the beacon on the cab roof (across it) flashing with them
 const HAZ_AT = [[4.8, 1.75, 1.2], [4.8, 1.75, -1.2], [-4.82, .95, .75], [-4.82, .95, -.75]]
 const hazGeo = merge(HAZ_AT.map(([x, y, z]) => part(box(.14, .3, .36), 0xffffff, { x, y, z })))
 const beaconGeo = merge([part(box(.5, .3, 1), 0xffffff, { x: 3.2, y: 3.5 })])
-const BEACON_OFF = new THREE.MeshStandardMaterial({ color: 0xff8a1a, roughness: .4 })
+const BEACON_OFF = standardMat({ color: 0xff8a1a, roughness: .4 })
 BEACON_OFF.userData.noSnow = true
 function addHazards(g) {
   const _blinkSprite = blinkSprite()
@@ -86,8 +87,8 @@ const salterGeo = merge([
 ])
 // the loads in winter: snow from a building site's piles (for Svinö) and sanding gravel (for a väglag)
 const LOADS = {
-  snow: new THREE.MeshStandardMaterial({ color: 0xf2f6fb, roughness: .9 }),
-  sand: new THREE.MeshStandardMaterial({ color: 0x8d8a84, roughness: 1 }),
+  snow: standardMat({ color: 0xf2f6fb, roughness: .9 }),
+  sand: standardMat({ color: 0x8d8a84, roughness: 1 }),
 }
 for (const m of Object.values(LOADS)) m.userData.noSnow = m.userData.noGem = true
 export const dumper = () => {

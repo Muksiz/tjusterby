@@ -1,5 +1,6 @@
 // HTML on top of the canvas: place names, money pops, the hover tooltip.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { inViewZ } from './material.js'
 
 const _v = new THREE.Vector3()
 
@@ -94,7 +95,7 @@ export function buildOverlay(root, L) {
         _v.copy(l.pos).project(camera)
         const d = camPos.distanceTo(l.pos)
         const far = l.cls === 'v' || l.cls === 'part' ? 760 : l.cls === 'isl' ? 620 : l.cls === 'sea' ? 1500 : 4000
-        const show = _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 && d < far
+        const show = inViewZ(_v.z, camera) && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 && d < far
         if (show !== l.shown) { l.el.style.display = show ? '' : 'none'; l.shown = show }
         if (!show) continue
         const x = (_v.x * .5 + .5) * w, y = (-_v.y * .5 + .5) * h
@@ -104,7 +105,7 @@ export function buildOverlay(root, L) {
       tagList.forEach((it, i) => {
         const el = tagEls[i].el
         _v.set(it.x, it.y, it.z).project(camera)
-        if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) { el.style.display = 'none'; return }
+        if (!inViewZ(_v.z, camera) || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) { el.style.display = 'none'; return }
         el.style.display = ''
         el.style.transform = `translate(${((_v.x * .5 + .5) * w).toFixed(1)}px, ${((-_v.y * .5 + .5) * h).toFixed(1)}px)`
       })
@@ -113,7 +114,7 @@ export function buildOverlay(root, L) {
         p.t += dt
         if (p.t > p.life) { p.el.remove(); pops.splice(i, 1); continue }
         _v.copy(p.pos).project(camera)
-        if (_v.z > 1) { p.el.style.display = 'none'; continue }
+        if (!inViewZ(_v.z, camera)) { p.el.style.display = 'none'; continue }
         p.el.style.display = ''
         const k = p.t / p.life
         const x = (_v.x * .5 + .5) * w, y = (-_v.y * .5 + .5) * h - k * 46

@@ -1,6 +1,11 @@
-// The water's look: its shader (colour by depth, foam, ripples, the sky, the ice), the ripples' normal map, and the
-// clock and sky colour the shader reads. water.js puts it on the map's water.
-import * as THREE from 'three'
+// The water's look: its TSL shader (colour by depth, foam, ripples, the sky, the ice), the ripples' normal map,
+// and the clock and sky colour the shader reads. water.js puts it on the map's water.
+import * as THREE from 'three/webgpu'
+import {
+  uniform, float, vec2, vec3, vec4, sin, dot, pow, smoothstep, mix, max, saturate,
+  uv, texture, normalMap, materialOpacity, materialReference,
+  positionWorld, normalView, positionViewDirection, diffuseColor,
+} from 'three/tsl'
 import { rng } from './geo.js'
 
 export function waterNormals() {
@@ -28,54 +33,58 @@ export function waterNormals() {
 // ---------- water ----------
 // The clock that moves the ripples and foam, and the sky colour the water reflects at low angles (index.js sets both
 // every frame)
-export const waterTime = { value: 0 }
-export const waterSky = { value: new THREE.Color(0xcfe6ff) }
+export const waterTime = uniform(0)
+export const waterSky = uniform(new THREE.Color(0xcfe6ff))
 export const DEPTH_MAX = 12
-// The water's shader, on top of MeshStandardMaterial: colour by depth (turquoise shallows, deep blue further out), a
+
+// The water's shader, on top of WorldStandardMaterial: colour by depth (turquoise shallows, deep blue further out), a
 // soft edge where the depth runs out, wide enough that the terrain's triangles don't show along the shore, a band of foam along
 // it, two ripple layers sliding across each other, and the sky reflected at low angles (Fresnel). uIce (winter.js)
 // fades all of it into the material's own colour: the ice. depth: the depth map, nx by nz texels, 0…DEPTH_MAX units in one
 // byte (water.js depthGrid); frame: the area it covers, { x0, z0, w, d }
 export function waterShader(mat, depth, nx, nz, frame) {
-  const uIce = { value: 0 }
+  const uIce = uniform(0)
   mat.userData.uIce = uIce
-  mat.customProgramCacheKey = () => `water1|${frame.x0}|${frame.z0}|${frame.w}|${frame.d}|${nx}|${nz}`
-  mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uDepth: { value: depth }, uWT: waterTime, uSky: waterSky, uIce })
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWaterW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWaterW = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>
-varying vec3 vWaterW;
-uniform sampler2D uDepth;
-uniform float uWT, uIce;
-uniform vec3 uSky;
-float waterD, waterFoam;`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-{
-  vec2 g = vec2((vWaterW.x - (${frame.x0.toFixed(2)})) / ${frame.w.toFixed(2)} * ${nx - 1}.0, (vWaterW.z - (${frame.z0.toFixed(2)})) / ${frame.d.toFixed(2)} * ${nz - 1}.0);
-  waterD = texture2D(uDepth, (g + .5) / vec2(${nx}.0, ${nz}.0)).r * ${DEPTH_MAX.toFixed(1)};
-  vec3 col = mix(vec3(.20, .60, .62), vec3(.12, .44, .57), smoothstep(.1, 1.6, waterD));
-  col = mix(col, vec3(.07, .27, .40), smoothstep(2.5, 9.0, waterD));
-  col = pow(col, vec3(2.2)); // written as sRGB, the shader works in linear
-  // foam: a broken band along the shore that breathes in and out
-  float n = texture2D(normalMap, vWaterW.xz * .021 + uWT * vec2(.004, .003)).r;
-  float band = smoothstep(1.0, .35, waterD) * smoothstep(.12, .35, waterD);
-  waterFoam = band * smoothstep(.5, .75, n + .2 * sin(uWT * 1.4 - waterD * 9.0)) * (1.0 - uIce);
-  col = mix(col, vec3(.95, .97, .96), waterFoam * .7);
-  diffuseColor.rgb = mix(col, diffuseColor.rgb, uIce);
-  float a = opacity * mix(.9, 1.0, smoothstep(.3, 3.0, waterD)) * smoothstep(.1, .9, waterD);
-  diffuseColor.a = mix(max(a, waterFoam * .7), opacity * smoothstep(.0, .15, waterD), uIce);
-}`)
-      .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
-        `vec3 mapN = normalize(texture2D( normalMap, vNormalMapUv + uWT * vec2(.011, .006) ).xyz * 2.0 - 1.0
-      + texture2D( normalMap, vNormalMapUv * 1.63 + uWT * vec2(-.008, .012) ).xyz * 2.0 - 1.0);`)
-      .replace('#include <opaque_fragment>', `{
-  float fr = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 5.0) * (1.0 - uIce) * smoothstep(.1, .9, waterD);
-  outgoingLight = mix(outgoingLight, uSky, fr * .35);
-  diffuseColor.a = mix(diffuseColor.a, 1.0, fr * .4);
-}
-#include <opaque_fragment>`)
+  const key = `water1|${frame.x0}|${frame.z0}|${frame.w}|${frame.d}|${nx}|${nz}`
+  mat.fx.water = {
+    key,
+    diffuse(_builder, st) {
+      const gx = positionWorld.x.sub(frame.x0).div(frame.w).mul(nx - 1)
+      const gz = positionWorld.z.sub(frame.z0).div(frame.d).mul(nz - 1)
+      const dUv = vec2(gx.add(0.5).div(nx), gz.add(0.5).div(nz))
+      const waterD = texture(depth, dUv).r.mul(DEPTH_MAX).toVar()
+      st.waterD = waterD
+
+      let col = mix(vec3(0.20, 0.60, 0.62), vec3(0.12, 0.44, 0.57), smoothstep(0.1, 1.6, waterD))
+      col = mix(col, vec3(0.07, 0.27, 0.40), smoothstep(2.5, 9.0, waterD))
+      col = pow(col, vec3(2.2)) // written as sRGB, the shader works in linear
+
+      // foam: a broken band along the shore that breathes in and out
+      const n = texture(mat.normalMap, positionWorld.xz.mul(0.021).add(waterTime.mul(vec2(0.004, 0.003)))).r
+      const band = smoothstep(1.0, 0.35, waterD).mul(smoothstep(0.12, 0.35, waterD))
+      const waterFoam = band.mul(smoothstep(0.5, 0.75, n.add(sin(waterTime.mul(1.4).sub(waterD.mul(9.0))).mul(0.2)))).mul(float(1.0).sub(uIce))
+      col = mix(col, vec3(0.95, 0.97, 0.96), waterFoam.mul(0.7))
+
+      diffuseColor.rgb.assign(mix(col, diffuseColor.rgb, uIce))
+      const a = materialOpacity.mul(mix(0.9, 1.0, smoothstep(0.3, 3.0, waterD))).mul(smoothstep(0.1, 0.9, waterD))
+      diffuseColor.a.assign(mix(max(a, waterFoam.mul(0.7)), materialOpacity.mul(smoothstep(0.0, 0.15, waterD)), uIce))
+    },
+    normal() {
+      const wn = mat.normalMap
+      const baseUv = uv().mul(vec2(wn.repeat.x, wn.repeat.y)).add(waterTime.mul(vec2(0.006, 0.0035)))
+      const n1 = texture(wn, baseUv.add(waterTime.mul(vec2(0.011, 0.006)))).xyz.mul(2.0).sub(1.0)
+      const n2 = texture(wn, baseUv.mul(1.63).add(waterTime.mul(vec2(-0.008, 0.012)))).xyz.mul(2.0).sub(1.0)
+      const mapN = n1.add(n2).normalize()
+      return normalMap(mapN.mul(0.5).add(0.5), materialReference('normalScale', 'vec2'))
+    },
+    fresnel(_builder, outputNode, st) {
+      const fr = pow(float(1.0).sub(saturate(dot(normalView, positionViewDirection))), 5.0)
+        .mul(float(1.0).sub(uIce))
+        .mul(smoothstep(0.1, 0.9, st.waterD))
+      return vec4(
+        mix(outputNode.rgb, waterSky, fr.mul(0.35)),
+        mix(outputNode.a, float(1.0), fr.mul(0.4))
+      )
+    },
   }
 }

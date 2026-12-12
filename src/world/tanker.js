@@ -1,7 +1,8 @@
 // The tanker at Sköldvik's refinery pier: its model, in a livery of its own for each ship that calls, and the driver
 // that moves it on its voyage (voyage.js: when it lies at the berth, leaves, and the next one sails in) on the world
 // clock. The ship faces +x in its own frame, its waterline at y = 0.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from './material.js'
 import { BOARD } from './geo.js'
 import { part, merge, box, cyl, ball, NIGHT_MATS, mesh, signTexture } from './kit.js'
 import { HULL, LANE, LANE_SIDE, makeVoyage, hullPoint, iceLane, laneFloes, laneOutline } from './voyage.js'
@@ -146,7 +147,7 @@ function lightGeometry() {
 // the lane the ship breaks in the ice (voyage.js iceLane): each piece a flat, ragged outline of the ship's footprint
 // (laneOutline), grey slush of broken ice a shade darker than the sea ice, a thin ridge of crushed ice pushed up round
 // it, and floes packed in it. Rebuilt a few times a second
-function buildLane(scene, clip) {
+function buildLane(parent) {
   const MAX = Math.ceil(LANE.life / LANE.step) + 2, FLOES = 12
   // each piece's outline as a fan of triangles round its middle
   const layer = (color, roughness, y, rough, salt) => {
@@ -155,19 +156,19 @@ function buildLane(scene, clip) {
     const nor = new Float32Array(pos.length)
     for (let i = 1; i < nor.length; i += 3) nor[i] = 1
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
-    const mat = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, side: THREE.DoubleSide, ...clip })
+    const mat = standardMat({ color, roughness, metalness: 0, side: THREE.DoubleSide })
     mat.userData.noSnow = true
     const m = new THREE.Mesh(geo, mat)
     m.receiveShadow = true; m.frustumCulled = false; m.visible = false
-    scene.add(m)
+    parent.add(m)
     return { m, pos, y, rough, salt }
   }
   const rim = layer(0xb2c8d3, .9, .05, .3, 1), open = layer(0x7d9aa8, .75, .1, .14, 0)
-  const floeMat = new THREE.MeshStandardMaterial({ color: 0xe9f1f4, roughness: .8, ...clip })
+  const floeMat = standardMat({ color: 0xe9f1f4, roughness: .8 })
   floeMat.userData.noSnow = true
   const floes = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, .3, 6), floeMat, MAX * FLOES)
-  floes.receiveShadow = true; floes.frustumCulled = false; floes.count = 0
-  scene.add(floes)
+  floes.receiveShadow = true; floes.frustumCulled = false; floes.count = 0; floes.visible = false
+  parent.add(floes)
   const _o = new THREE.Object3D()
 
   const fill = (L, pieces, widen, k) => {
@@ -190,7 +191,7 @@ function buildLane(scene, clip) {
   return {
     // k: how frozen the water is (winter.js), 0 to 1
     update(V, t, k) {
-      if (k < .01) { rim.m.visible = open.m.visible = false; floes.count = 0; return }
+      if (k < .01) { rim.m.visible = open.m.visible = floes.visible = false; floes.count = 0; return }
       const pieces = iceLane(V, t)
       fill(rim, pieces, .7, k)
       fill(open, pieces, 0, k)
@@ -204,21 +205,26 @@ function buildLane(scene, clip) {
         }
       }
       floes.count = n
-      floes.instanceMatrix.needsUpdate = true
+      floes.visible = n > 0
+      if (n > 0) floes.instanceMatrix.needsUpdate = true
     },
   }
 }
 
 // plan: another map's harbour, for voyage.js makeVoyage (the board's if none)
 export function buildTanker(scene, emit, plan) {
-  // the ship is cut off at the board's south edge, so it sails off the model and not over its frame
-  const edge = [new THREE.Plane(new THREE.Vector3(0, 0, -1), BOARD.z1)]
-  const clip = { clippingPlanes: edge, clipShadows: true }
-  const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .25, side: THREE.DoubleSide, ...clip })
-  const glass = new THREE.MeshStandardMaterial({ color: 0x9fd3ea, roughness: .08, metalness: .6, emissive: 0xffd99a, emissiveIntensity: 0, ...clip })
-  const lamp = new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4, ...clip })
-  const red = new THREE.MeshStandardMaterial({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: .4, ...clip })
-  const green = new THREE.MeshStandardMaterial({ color: 0x115522, emissive: 0x2aff5a, emissiveIntensity: 0, roughness: .4, ...clip })
+  // the ship and its winter ice lane are cut off at the board's south edge via WebGPU ClippingGroup,
+  // so it sails off the model and not over its frame
+  const clipGroup = new THREE.ClippingGroup()
+  clipGroup.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 0, -1), BOARD.z1)]
+  clipGroup.clipShadows = true
+  scene.add(clipGroup)
+
+  const steel = standardMat({ vertexColors: true, roughness: .32, metalness: .25, side: THREE.DoubleSide })
+  const glass = standardMat({ color: 0x9fd3ea, roughness: .08, metalness: .6, emissive: 0xffd99a, emissiveIntensity: 0 })
+  const lamp = standardMat({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 })
+  const red = standardMat({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: .4 })
+  const green = standardMat({ color: 0x115522, emissive: 0x2aff5a, emissiveIntensity: 0, roughness: .4 })
   NIGHT_MATS.push([glass, 0, .55], [lamp, .05, 2.2], [red, .4, 2.4], [green, .4, 2.4])
 
   const ship = new THREE.Group()
@@ -226,9 +232,9 @@ export function buildTanker(scene, emit, plan) {
   const lights = lightGeometry()
   ship.add(mesh(windowGeometry(), glass, { shadow: false }), mesh(lights.white, lamp, { shadow: false }), mesh(lights.red, red, { shadow: false }), mesh(lights.green, green, { shadow: false }))
   // the name, in white on the topsides: plates just off the hull, facing out to either side and astern
-  const name = new THREE.MeshStandardMaterial({
+  const name = standardMat({
     map: signTexture(NAME, { w: 512, h: 96, bg: 'rgba(0,0,0,0)', fg: '#f4f2ea', font: '700 66px Rubik, sans-serif' }),
-    transparent: true, depthWrite: false, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, ...clip,
+    transparent: true, depthWrite: false, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2,
   })
   const names = merge([
     new THREE.PlaneGeometry(9, 1.7).translate(15, 1.45, HULL.BEAM / 2 + .04),
@@ -236,10 +242,10 @@ export function buildTanker(scene, emit, plan) {
     new THREE.PlaneGeometry(6, 1.13).rotateY(-Math.PI / 2).translate(-HULL.AFT - .04, 1.5, 0),
   ])
   ship.add(mesh(names, name, { shadow: false, receive: false }))
-  scene.add(ship)
+  clipGroup.add(ship)
 
   const voyage = makeVoyage(undefined, plan)
-  const lane = buildLane(scene, clip)
+  const lane = buildLane(clipGroup)
   let laneAcc = -1
   const smoke = emit.add({ x: 0, y: FUNNEL_TOP[1], z: 0, rate: .5, size: 3.5, grow: 10, life: 5, color: 0x9ea4a7, rise: 3, drift: 3 })
   let shown = -1

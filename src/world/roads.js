@@ -2,7 +2,7 @@
 // game's own (src/world/roadgraph.js), drawn by the game's own road layer (roadmesh.js) on a land made for this map.
 // Drawn, each segment and node's meshes are merged by material into a few meshes per area of the board, as the board
 // has far more roads than the old one.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { streets } from './roadgraph.js'
 import { createRoadLayer } from './roadmesh.js'
@@ -45,6 +45,7 @@ export function bake(group, only = null) {
     // (a hidden group: none of it)
     for (let p = o.parent; p && p !== group; p = p.parent) if (!p.visible) return
     if (o.isInstancedMesh && !o.count) return
+    if (!o.isInstancedMesh && (!o.geometry?.attributes?.position?.count || (o.geometry.index && !o.geometry.index.count))) return
     const sq = squareOf(o)
     if (only && !only.has(sq)) return
     if (o.isInstancedMesh) {
@@ -68,7 +69,7 @@ export function bake(group, only = null) {
   for (const { mat, cast, sq, list } of parts.values()) {
     const g = mergeGeometries(list)
     for (const q of list) q.dispose()
-    if (!g) continue
+    if (!g || !g.attributes.position?.count) { g?.dispose(); continue }
     const m = new THREE.Mesh(g, mat)
     m.receiveShadow = true; m.castShadow = cast; m.userData.sq = sq
     out.add(m)

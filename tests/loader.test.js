@@ -1,6 +1,7 @@
 // Headless tests for the loading screen state and map preview crop (src/loader.js): run with `bun test`.
 import { describe, expect, test } from 'bun:test'
-import { createLoadState, previewCrop, snowifyPreview } from '../src/loader.js'
+import { readFileSync } from 'fs'
+import { createLoadState, isMapLoading, previewCrop, snowifyPreview } from '../src/loader.js'
 
 describe('loading screen state', () => {
   test('starts at 0% and updates monotonically, clamped to [0, 1]', () => {
@@ -45,6 +46,41 @@ describe('loading screen state', () => {
 
     const fresh = ld.reset('Återställer vägarna…')
     expect(fresh).toEqual({ progress: 0, pct: 0, message: 'Återställer vägarna…', done: false, error: false })
+  })
+
+  test('isMapLoading is true while loading or after reset, false on finish or WebGL error', () => {
+    const ld = createLoadState()
+    expect(isMapLoading(ld.snapshot())).toBe(true)
+    expect(isMapLoading(ld.update('Läser kartan…', .48))).toBe(true)
+    expect(isMapLoading(ld.finish())).toBe(false)
+    expect(isMapLoading(ld.reset())).toBe(true)
+    expect(isMapLoading(ld.fail('3D-kartan kunde inte startas'))).toBe(false)
+  })
+})
+
+describe('loading screen layout', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
+
+  test('the compass starts empty before the stylesheet and progress updates arrive', () => {
+    expect(html).toMatch(/id="loadbar"[^>]*aria-valuenow="0"/)
+    expect(html).toMatch(/<circle class="loadarc"[^>]*pathLength="1"[^>]*stroke-dashoffset="1"/)
+  })
+
+  test('initial markup starts in the loading state so the panel never flashes before JS runs', () => {
+    expect(html).toMatch(/<main\s+class="[^"]*\bgame\b[^"]*\bloading\b[^"]*">/)
+  })
+
+  test('stylesheet hides .panel and .showp under .game.loading after the mobile media query without display:none', () => {
+    const mobileIdx = css.indexOf('@media(max-width:820px)')
+    const loadingRule = css.match(/\.game\.loading\s+\.panel\s*,\s*\.game\.loading\s+\.showp\s*\{([^}]+)\}/)
+    expect(loadingRule).not.toBeNull()
+    expect(loadingRule.index).toBeGreaterThan(mobileIdx)
+    const body = loadingRule[1]
+    expect(body).toContain('visibility:hidden')
+    expect(body).toContain('opacity:0')
+    expect(body).toContain('pointer-events:none')
+    expect(body).not.toContain('display:none')
   })
 })
 

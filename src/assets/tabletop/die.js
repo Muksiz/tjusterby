@@ -1,5 +1,5 @@
 // A die's faces.
-import * as THREE from 'three'
+import { standardMat } from '../../world/material.js'
 import { canvas, tex } from './canvas.js'
 
 // ---------- dice ----------
@@ -15,7 +15,7 @@ function dieFace(n) {
     pg.addColorStop(0, n === 1 ? '#7a120e' : '#000'); pg.addColorStop(1, n === 1 ? '#c22a22' : '#3a3530')
     g.fillStyle = pg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
   }
-  return new THREE.MeshStandardMaterial({ map: tex(cv), roughness: .28 })
+  return standardMat({ map: tex(cv), roughness: .28 })
 }
 
 export { dieFace }

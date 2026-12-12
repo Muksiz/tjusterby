@@ -1,6 +1,7 @@
 // A person, with a protest sign or without, in one of a few skin tones and shirts.
 // Every human in the game is sized to HUMAN_H: 1.8 m at HUMAN_SCALE, .8 of a metre a board unit (1.44 board units; the cars are drawn at CAR_SIZE, .9).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, mesh, signTexture, twoSided } from '../../world/kit.js'
 
 export const HUMAN_SCALE = .8
@@ -26,7 +27,7 @@ function person(i, sign = true) {
       g.add(mesh(merge([part(cyl(.07, .07, 4, 4), 0x6b4a2a, { x: .7, y: .8 }), part(box(.8, .08, .08), 0x777777, { x: .7, y: 4.8 }), ...[-.3, 0, .3].map(x => part(box(.06, .8, .06), 0x777777, { x: .7 + x, y: 4.8 }))]).scale(s, s, s)))
     } else {
       const stick = mesh(part(cyl(.07, .07, 3.4, 4), 0x6b4a2a, { x: .7, y: 1.2 }).scale(s, s, s))
-      const plate = new THREE.Mesh(twoSided(2.4 * s, 1.8 * s), new THREE.MeshStandardMaterial({ map: signTex[i % signTex.length] }))
+      const plate = new THREE.Mesh(twoSided(2.4 * s, 1.8 * s), standardMat({ map: signTex[i % signTex.length] }))
       plate.position.set(.7 * s, 4.8 * s, .05 * s)
       plate.castShadow = true
       g.add(stick, plate)

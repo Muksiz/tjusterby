@@ -1,5 +1,6 @@
 // An envelope.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from '../../world/material.js'
 
 // ---------- envelope ----------
 function envelope() {
@@ -10,9 +11,9 @@ function envelope() {
   c.fillStyle = '#b8862e'; c.fillRect(54, 44, 20, 14)
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace
   const m = new THREE.Mesh(new THREE.BoxGeometry(6, .3, 4.2), [
-    new THREE.MeshStandardMaterial({ color: 0xc89a4c }), new THREE.MeshStandardMaterial({ color: 0xc89a4c }),
-    new THREE.MeshStandardMaterial({ map: t }), new THREE.MeshStandardMaterial({ color: 0xc89a4c }),
-    new THREE.MeshStandardMaterial({ color: 0xc89a4c }), new THREE.MeshStandardMaterial({ color: 0xc89a4c }),
+    standardMat({ color: 0xc89a4c }), standardMat({ color: 0xc89a4c }),
+    standardMat({ map: t }), standardMat({ color: 0xc89a4c }),
+    standardMat({ color: 0xc89a4c }), standardMat({ color: 0xc89a4c }),
   ])
   m.castShadow = true
   return m

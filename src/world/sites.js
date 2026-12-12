@@ -1,7 +1,8 @@
 
 // Things that appear as the game goes on: data centres, the airport, Tjusterby C, the depot,
 // the hockey rink, the swimming hall, bus stops, protesters, sausage parties, envelopes, golden bales.
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from './material.js'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
 import { derbyCanvas } from './badges.js'
@@ -56,13 +57,13 @@ function airport(L) {
     m.position.set(x, y, z); m.receiveShadow = true
     return m
   }
-  const concrete = new THREE.MeshStandardMaterial({ color: 0xb9bab4, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1 })
-  const asphalt = new THREE.MeshStandardMaterial({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1 })
-  const dirt = flat(len + 40, 112, new THREE.MeshStandardMaterial({ color: 0x9c7b52, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .05)
-  const runwayMat = new THREE.MeshStandardMaterial({ map: runwayTexture(), roughness: .85, polygonOffset: true, polygonOffsetFactor: -2 })
+  const concrete = standardMat({ color: 0xb9bab4, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1 })
+  const asphalt = standardMat({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1 })
+  const dirt = flat(len + 40, 112, standardMat({ color: 0x9c7b52, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .05)
+  const runwayMat = standardMat({ map: runwayTexture(), roughness: .85, polygonOffset: true, polygonOffsetFactor: -2 })
   const runway = flat(len, 22, runwayMat, 0, 0, .16)
   const done = new THREE.Group()
-  const lawn = flat(len + 24, 104, new THREE.MeshStandardMaterial({ color: 0x9ec46e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .06)
+  const lawn = flat(len + 24, 104, standardMat({ color: 0x9ec46e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .06)
   const apron = new THREE.Group()
   apron.add(flat(150, 8, asphalt, -15, -24, .14), flat(8, 24, asphalt, -88, -12, .14), flat(8, 24, asphalt, 50, -12, .14))
   apron.add(flat(110, 18, concrete, 0, -40, .15))
@@ -81,7 +82,7 @@ function airport(L) {
   const glass = new THREE.Mesh(new THREE.BoxGeometry(88, 4.6, .3).translate(0, 2.3, 0), MAT.glass)
   glass.position.set(0, 2.4, 7.1)
   term.add(glass)
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(56, 3.2), new THREE.MeshStandardMaterial({ map: signTexture('HELSINGFORS–TJUSTERBY FLYGPLATS', { w: 1024, h: 64, bg: '#2f6fb3', fg: '#fff', font: '700 40px Rubik, sans-serif' }) }))
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(56, 3.2), standardMat({ map: signTexture('HELSINGFORS–TJUSTERBY FLYGPLATS', { w: 1024, h: 64, bg: '#2f6fb3', fg: '#fff', font: '700 40px Rubik, sans-serif' }) }))
   sign.position.set(0, 8.1, 7.42)
   term.add(sign)
   term.position.set(2, 0, -58)
@@ -171,7 +172,7 @@ export function station(L, rail, site, name, wall) {
     part(box(2, 3, .2), 0x6a5040, { x: 0, y: 0, z: 17.6 }),
   ]
   g.add(mesh(merge(parts)))
-  const clock = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), new THREE.MeshStandardMaterial({ map: signTexture('🕓', { w: 64, h: 64, bg: '#fff', font: '48px sans-serif' }) }))
+  const clock = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), standardMat({ map: signTexture('🕓', { w: 64, h: 64, bg: '#fff', font: '48px sans-serif' }) }))
   clock.position.set(0, 9.6, 11.95)
   const s1 = signMesh(name, 10, 1.6, { w: 512, h: 80, bg: '#1d5fa8', fg: '#fff', font: '700 52px Rubik, sans-serif', double: true })
   s1.position.set(0, 7, 9.35)
@@ -388,7 +389,7 @@ function biltema() {
   const g = new THREE.Group()
   // the car park, ploughed in winter like Kungsporten's (towns.js: the same asphalt and paint)
   // (drawn over the end of its road, which runs on into it just under its top: kit.js MAT.lot)
-  const lot = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  const lot = standardMat({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   lot.userData.noSnow = true
   g.add(lotMesh(merge([
     // reaching east past the shed for the last bays
@@ -450,7 +451,7 @@ function snigel(L) {
   const logo = snigelLogo()
   // the logo on the canopy's front and back, on the shop, and at the top of the price sign
   // (the canopy's on a panel standing just clear of its rim, which reaches 8.65 and -2.65; the shop's beside its window)
-  const logoMat = new THREE.MeshStandardMaterial({ map: logo, roughness: .5 })
+  const logoMat = standardMat({ map: logo, roughness: .5 })
   for (const [x, y, z, ry, s, panel] of [[0, 5.35, 8.8, 0, 2.2, true], [0, 5.35, -2.8, Math.PI, 2.2, true], [-6, 3.1, -5.34, 0, 1.5, false]]) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), logoMat)
     m.position.set(x, y, z); m.rotation.y = ry; g.add(m)
@@ -458,7 +459,7 @@ function snigel(L) {
   }
   const word = signMesh('SNIGEL', 6, 1.1, { w: 384, h: 72, bg: '#ffd21f', fg: '#e1251b', font: '900 56px Rubik, sans-serif' })
   word.position.set(0, 3.62, -5.34); g.add(word)
-  const top = new THREE.Mesh(twoSided(4.4, 4.4), new THREE.MeshStandardMaterial({ map: logo, roughness: .5 }))
+  const top = new THREE.Mesh(twoSided(4.4, 4.4), standardMat({ map: logo, roughness: .5 }))
   top.position.set(SIGN[0], 12.3, SIGN[1]); top.rotation.y = -Math.PI / 4; g.add(top)
   const prices = signMesh('95 E10   2,19\nDIESEL   1,99\nKORV   3,50', 4.4, 3, { w: 256, h: 176, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
   prices.position.set(SIGN[0], 8.4, SIGN[1]); prices.rotation.y = -Math.PI / 4; g.add(prices)
@@ -738,7 +739,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   // where each tractor parks: [along, across, twist]. Three herringbone across the road, then the verges
   // (all between the old Helsinki road, r0, a dozen units to the north, and the fields south: none on r0)
   const SLOTS = [[-1.6, -3.7, .65], [1.4, 0, -.65], [-1.6, 3.7, .65], [1.2, 8.2, -.3], [-9, -9.5, .9], [9, 9.5, -.8], [-17, -10.5, .4], [15, -10, -.5]]
-  const beaconMat = new THREE.MeshStandardMaterial({ color: 0xff9a1a, emissive: 0xff8a00, emissiveIntensity: 0 })
+  const beaconMat = standardMat({ color: 0xff9a1a, emissive: 0xff8a00, emissiveIntensity: 0 })
   beaconMat.userData.noSnow = true
   const blockers = SLOTS.map(([a, c, tw], i) => {
     const t = MODELS.traktor()
@@ -800,7 +801,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
 
   // the police come for you: two cars with blue lights at the manor (the prison ending)
   const police = new THREE.Group()
-  const blueMat = new THREE.MeshStandardMaterial({ color: 0x2a6bff, emissive: 0x2a6bff, emissiveIntensity: 0 })
+  const blueMat = standardMat({ color: 0x2a6bff, emissive: 0x2a6bff, emissiveIntensity: 0 })
   blueMat.userData.noSnow = true
   for (const [dx, dz, a] of [[-12, 10, .6], [-4, 16, -.3]]) {
     const car = new THREE.Group()
@@ -915,7 +916,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const flagTex = { korv: signTexture('KORV', { w: 128, h: 80, bg: '#e4b45c', fg: '#6a2a10', font: '800 40px Rubik, sans-serif' }), lax: signTexture('LAX', { w: 128, h: 80, bg: '#f2a48c', fg: '#1f4a6e', font: '800 40px Rubik, sans-serif' }) }
   // (one flag each, shown in turn: swapping one flag's texture could leave KORV up at the Laxfest)
   const flags = Object.fromEntries(Object.entries(flagTex).map(([k, t]) => {
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide }))
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), standardMat({ map: t, side: THREE.DoubleSide }))
     f.position.set(-2.4, 7, -3); f.visible = k === 'korv'; party.add(f); return [k, f]
   }))
   const guests = []
@@ -929,7 +930,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   // envelopes in flight and golden bales
   const flights = []
   let golden = null
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: .9, roughness: .25, emissive: 0x7a5200, emissiveIntensity: .6 })
+  const goldMat = standardMat({ color: 0xffc83a, metalness: .9, roughness: .25, emissive: 0x7a5200, emissiveIntensity: .6 })
 
   // pulse rings that point at something new
   const rings = []
@@ -968,7 +969,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     tv.getContext('2d').drawImage(derbyCanvas(), 0, 0, 512, 288)
     const tex = new THREE.CanvasTexture(tv); tex.colorSpace = THREE.SRGBColorSpace
     barScreen.add(mesh(merge([part(box(.5, 5, .5), 0x2b2b2b, { x: -4.4 }), part(box(.5, 5, .5), 0x2b2b2b, { x: 4.4 }), part(box(13, 7.6, .5), 0x111111, { y: 4.4 })])))
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(12.3, 6.9), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .55, roughness: .4 }))
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(12.3, 6.9), standardMat({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .55, roughness: .4 }))
     face.position.set(0, 8.2, .27); barScreen.add(face)
     const [sx, sz] = SITES.barScreen
     at(barScreen, sx, sz, Math.atan2(x - sx, z - sz), 0)
@@ -1078,7 +1079,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       const [x, z] = SITES.benkku
       emit.burst(x, L.height(x, z) + 1, z - 6, 30, { color: 0xc9b99a, size: 3, grow: 8, life: 2, rise: 3, speed: 10, alpha: .7 })
     },
-    update(t, dt, night, still, winter = 0) {
+    update(t, dt, night, still, winter = 0, elapsed = dt) {
       statue.update(dt)
       if (schaktObj.visible) { yard.away(vehicles.dumpers?.kitAway?.()); yard.update(dt, vehicles.dumpers?.loading?.(), emit, still) }
       updateRisers(risers, dt)
@@ -1146,7 +1147,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
         if (r.t > 3.6) { scene.remove(r.m); rings.splice(i, 1) }
       }
       if (airBuild) {
-        airBuild.t += dt
+        airBuild.t += elapsed
         const p = Math.min(1, airBuild.t / airBuild.dur), x = lerp(airBuild.from, airBuild.to, smooth(0, 1, p))
         air.setLevel(x); airLevel = x
         for (const c of air.cranes) c.userData.jib.rotation.y = t * .4

@@ -1,6 +1,6 @@
 // A shape imported from a modelling tool (scripts/model-import.js): its corners (v: x, y, z, …) and triangles (f), as
 // a geometry for part(…), flat-shaded. A new geometry every call (part(…) places the one it is given).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 
 export function shape({ v, f }) {
   const pos = new Float32Array(f.length * 3)

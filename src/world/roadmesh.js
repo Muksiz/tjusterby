@@ -4,7 +4,8 @@
 // a one-way ramp with arrows. A junction's asphalt, a roundabout's ring and a turning circle belong to their nodes.
 // The layer can rebuild what an edit touched (update), show and hide a street's meshes, and light up segments (the
 // road tool's highlight). Also the drawing helpers the railway shares (samplesOf, extrude, bridges, trimToBoard).
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { standardMat } from './material.js'
 import { BOARD, rng, lerp, clamp, dLine } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
 import { TYPES, segsAt, lenOf, nearestOn, parkingBays } from './roadgraph.js'
@@ -204,29 +205,29 @@ export function haxBump(s, o) {
 let MATS = null
 function mats() {
   if (MATS) return MATS
-  const asphalt = kind => clear(new THREE.MeshStandardMaterial({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
-  const lip = color => { const m = new THREE.MeshStandardMaterial({ color, roughness: .95, side: THREE.DoubleSide }); m.userData.noSnow = true; return m }
-  const paint = color => clear(new THREE.MeshStandardMaterial({ color, roughness: .75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
+  const asphalt = kind => clear(standardMat({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
+  const lip = color => { const m = standardMat({ color, roughness: .95, side: THREE.DoubleSide }); m.userData.noSnow = true; return m }
+  const paint = color => clear(standardMat({ color, roughness: .75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
   MATS = {
     surface: { vag: asphalt('road'), ramp: asphalt('road'), gata: asphalt('gata'), motorvag: asphalt('e18') },
-    cobble: clear(new THREE.MeshStandardMaterial({ map: cobbleTexture(), roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
-    cobbleNode: clear(new THREE.MeshStandardMaterial({ map: cobbleTexture(true), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
-    gravel: clear(new THREE.MeshStandardMaterial({ map: gravelTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    cobble: clear(standardMat({ map: cobbleTexture(), roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    cobbleNode: clear(standardMat({ map: cobbleTexture(true), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
+    gravel: clear(standardMat({ map: gravelTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     // a junction's own asphalt, the road through it's (plain: no lines), under the roads that meet there
-    node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, clear(new THREE.MeshStandardMaterial({ map: roadTexture(k, true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))])),
-    ringTop: clear(new THREE.MeshStandardMaterial({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, clear(standardMat({ map: roadTexture(k, true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))])),
+    ringTop: clear(standardMat({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     lip: lip(0x585a5c), lipE18: lip(0x4d5054), lipGravel: lip(0x8a7a5c), lipCobble: lip(0x6e6a64),
     white: paint(0xefefe6), yellow: paint(0xe9c444),
-    ringPaint: clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })),
-    turnPaint: clear(new THREE.MeshStandardMaterial({ color: 0xefefe6, roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })),
-    bridge: new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide }),
-    rail: new THREE.MeshStandardMaterial({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide }),
-    post: new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: .5, roughness: .4 }),
-    kerb: clear(new THREE.MeshStandardMaterial({ color: 0xb4b1a8, roughness: .9 })),
-    stone: new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }),
-    arrow: new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .8, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }),
-    island: new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: .9 }),
-    grass: new THREE.MeshStandardMaterial({ color: 0x7fae55, roughness: 1 }),
+    ringPaint: clear(standardMat({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })),
+    turnPaint: clear(standardMat({ color: 0xefefe6, roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })),
+    bridge: standardMat({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide }),
+    rail: standardMat({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide }),
+    post: standardMat({ color: 0x9aa0a3, metalness: .5, roughness: .4 }),
+    kerb: clear(standardMat({ color: 0xb4b1a8, roughness: .9 })),
+    stone: standardMat({ roughness: 1, flatShading: true }),
+    arrow: standardMat({ color: 0xf2f2ee, roughness: .8, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }),
+    island: standardMat({ color: 0xc9c6bd, roughness: .9 }),
+    grass: standardMat({ color: 0x7fae55, roughness: 1 }),
   }
   // (a roundabout's own: the roads under it are clipped away inside it, kit.js clipRing)
   MATS.ringTop.userData.noLotClip = true

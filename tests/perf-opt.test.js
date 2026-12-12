@@ -15,7 +15,8 @@ import { roadLand } from '../src/world/roadland.js'
 import { streets } from '../src/world/roadgraph.js'
 import { BOARD, setBoard } from '../src/world/geo.js'
 import { instanced, box } from '../src/world/kit.js'
-import { snowify, buildWinter } from '../src/world/winter.js'
+import { snowify, buildWinter, snowUniforms } from '../src/world/winter.js'
+import { standardMat } from '../src/world/material.js'
 import { buildParticles } from '../src/world/particles.js'
 import { lastbil } from '../src/assets/vehicles/tanker.js'
 import { addDetail, setDetailLow, detailGeo } from '../src/assets/vehicles/detail.js'
@@ -239,43 +240,40 @@ describe('road baking, InstancedMesh merging and quality toggle', () => {
 })
 
 describe('winter shader summer guard and live quality', () => {
-  test('snowify fragment shader wraps snow work in uSnow > 0.001 || uSpot.z > 0.0 guard', () => {
-    const mat = new THREE.MeshStandardMaterial({ color: 0x88aa66 })
+  test('snowify attaches TSL snow hook with uSnow/uSpot uniforms', () => {
+    const mat = standardMat({ color: 0x88aa66 })
     snowify(mat)
-    const sh = {
-      uniforms: {},
-      vertexShader: '#include <common>\nvoid main() {\n#include <project_vertex>\n}',
-      fragmentShader: '#include <common>\nvoid main() {\n#include <color_fragment>\n}',
-    }
-    mat.onBeforeCompile(sh)
-    expect(sh.fragmentShader).toContain('if (uSnow > 0.001 || uSpot.z > 0.0)')
-    expect(sh.uniforms.uSnow).toBeDefined()
-    expect(sh.uniforms.uSpot).toBeDefined()
+    expect(mat.fx.snow?.key).toBe('snow2')
+    expect(typeof mat.fx.snow?.apply).toBe('function')
+    expect(mat.customProgramCacheKey()).toContain('snow2')
+    expect(snowUniforms.uSnow.isUniformNode).toBe(true)
+    expect(snowUniforms.uSpot.isUniformNode).toBe(true)
   })
 
-  test('buildWinter allocates 5000 flakes and setQuality updates drawRange live', () => {
+  test('buildWinter allocates 5000 flakes and setQuality updates sprite instance count live', () => {
     const scene = new THREE.Scene()
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshStandardMaterial({ color: 0x226688, transparent: true, opacity: .8 }))
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), standardMat({ color: 0x226688, transparent: true, opacity: .8 }))
     const w = buildWinter(scene, { water, boats: [], quality: 'high', reduce: false, spot: false })
-    const flakes = scene.children.find(c => c.isPoints)
+    const flakes = scene.children.find(c => c.isSprite)
     expect(flakes).toBeDefined()
-    expect(flakes.geometry.attributes.position.count).toBe(5000)
-    expect(flakes.geometry.drawRange.count).toBe(5000)
+    expect(flakes.material.isPointsNodeMaterial).toBe(true)
+    expect(flakes.userData.seedAttr.count).toBe(5000)
+    expect(flakes.count).toBe(5000)
 
     w.setQuality('low')
-    expect(flakes.geometry.drawRange.count).toBe(1000)
+    expect(flakes.count).toBe(1000)
 
     w.setQuality('high')
-    expect(flakes.geometry.drawRange.count).toBe(5000)
+    expect(flakes.count).toBe(5000)
 
-    // starting on low quality initializes drawRange to 1000 while keeping 5000 capacity
+    // starting on low quality initializes count to 1000 while keeping 5000 capacity
     const scene2 = new THREE.Scene()
     const w2 = buildWinter(scene2, { water, boats: [], quality: 'low', reduce: false, spot: false })
-    const flakes2 = scene2.children.find(c => c.isPoints)
-    expect(flakes2.geometry.attributes.position.count).toBe(5000)
-    expect(flakes2.geometry.drawRange.count).toBe(1000)
+    const flakes2 = scene2.children.find(c => c.isSprite)
+    expect(flakes2.userData.seedAttr.count).toBe(5000)
+    expect(flakes2.count).toBe(1000)
     w2.setQuality('high')
-    expect(flakes2.geometry.drawRange.count).toBe(5000)
+    expect(flakes2.count).toBe(5000)
   })
 })
 
@@ -283,8 +281,8 @@ describe('particles idle upload skip and quality rate scaling', () => {
   test('skips BufferAttribute needsUpdate on idle frames and updates when active or clearing', () => {
     const scene = new THREE.Scene()
     const p = buildParticles(scene, 64)
-    const pts = scene.children.find(c => c.isPoints)
-    const attrs = pts.geometry.attributes
+    const pts = scene.children.find(c => c.isSprite)
+    const attrs = pts.userData.attributes
     const vers = () => [attrs.position.version, attrs.size.version, attrs.alpha.version, attrs.color.version]
 
     // idle frames do not upload anything
@@ -318,7 +316,7 @@ describe('particles idle upload skip and quality rate scaling', () => {
       p.setQuality(quality)
       p.add({ x: 0, y: 0, z: 0, rate: 20, life: 5 })
       p.update(1, false)
-      const alpha = scene.children.find(c => c.isPoints).geometry.attributes.alpha.array
+      const alpha = scene.children.find(c => c.isSprite).userData.attributes.alpha.array
       let alive = 0
       for (let i = 0; i < alpha.length; i++) if (alpha[i] > 0) alive++
       return alive
