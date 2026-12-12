@@ -107,9 +107,9 @@ export const dumper = () => {
   g.userData.bed = bed; g.userData.load = load
   const plough = mesh(ploughGeo, MAT.vc), salter = mesh(salterGeo, MAT.vc)
   plough.visible = salter.visible = false; g.add(plough, salter)
-  g.userData.gear = (p, sl = p) => { plough.visible = !!p; salter.visible = !!sl }
+  g.userData.gear = (p, sl = p) => { plough.visible = !!p; salter.visible = !!sl; g.userData.geared = !!p }
   // (what it carries: null, the gravel as drawn; 'snow' or 'sand')
-  g.userData.loadKind = k => { load.material = LOADS[k] ?? MAT.vc }
+  g.userData.loadKind = k => { load.material = LOADS[k] ?? MAT.vc; g.userData.carries = k ?? null }
   return g
 }
 

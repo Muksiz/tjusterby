@@ -21,7 +21,7 @@ import { carGeo, carLamps } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
-import { kmh, VEHICLE_MAX, winterCap } from './speeds.js'
+import { kmh, VEHICLE_MAX, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
 import { fieldRows } from './game.js'
 
 // articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles, o
@@ -210,7 +210,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // the gravel road out to Hax (its potholes; paved with p_haxvag): the board's r12, or the map's own (L.map.haxRoad)
   const HAX_ROAD = L.map.haxRoad ?? 'r12'
   // winter's cap on everyone's speed, km/h and units a second (weather)
-  let capKmh = Infinity, capU = Infinity
+  let capKmh = Infinity, capU = Infinity, winterNow = 0, fallNow = 0
   const root = new THREE.Group()
   scene.add(root)
   const all = [] // pickable { obj, kind }
@@ -918,8 +918,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // onHome(v): called each time one is home. loading(): the one being loaded, { obj, f } (f: 0 to 1 through LOADING)
   // (DH: a dump truck's half length as drawn; GAP: how far apart two of them stop, centre to centre, KEEP bumper to
   // bumper from anything else)
-  const DH = BOX.dumper[0] * BIG_SIZE, PULL = 2.5, PULL_T = 2, TURN = 2.4, TIP = 3, LOADING = 3, GAP = 2 * DH + 4.4, HOLD = 19, TIPQ = 26, SITE_LOAD = 7
-  function roam(kind, paths, make, { speed, dwell, wb, max, onHome, coffee = [], yard = [], kit: withKit = false, dock = null }) {
+  const DH = BOX.dumper[0] * BIG_SIZE, SPRAY = .25, PULL = 2.5, PULL_T = 2, TURN = 2.4, TIP = 3, LOADING = 3, GAP = 2 * DH + 4.4, HOLD = 19, TIPQ = 26, SITE_LOAD = 7
+  function roam(kind, paths, make, { speed, dwell, wb, max, onHome, coffee = [], yard = [], kit: withKit = false, dock = null, gear: withGear = false }) {
     wb *= BIG_SIZE
     const list = [], all_ = Object.values(paths)
     // the dock (Box Schakt's): coming home, a truck turns off to the right dock.s from home into the dock (dockStage 1),
@@ -1054,6 +1054,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (v.s <= sh + .5) { if (v.dir > 0) v.P = Q; else turn(v, Q, v.s, 1) }
       else { v.pending = Q; if (v.dir > 0 && !v.P.hem) turn(v, v.P, v.s, -1, !!v.P.rest) }
     }
+    // winter gear (dumperGear): fitted or taken off at home (v.gear), and the loads it takes (dumperLoad)
+    const refit = v => { const w = withGear && dumperGear(winterNow); if (v.gear !== w) { v.gear = w; v.obj.userData.gear?.(w) } }
+    const fill = (v, site) => { const ud = v.obj.userData; ud.loadKind?.(withGear ? dumperLoad(winterNow, site) : null); ud.load.visible = true }
     // home: where to next (the kit: home with it, or off with it to the site, or to fetch it)
     function homeNext(v) {
       let Q = v.pending || pick(v); v.pending = null
@@ -1068,6 +1071,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // it is off to a building site next (v.empty: out empty, the excavator there loads it)
     function backHome(v) {
       onHome?.(v)
+      refit(v)
       const Q = homeNext(v)
       v.empty = !!Q.job; v.tip = v.obj.userData.load.visible
       v.wait = v.tip ? TIP : v.empty ? 1 : LOADING
@@ -1195,6 +1199,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           Object.assign(obj.userData, { kind, born: worldT })
           root.add(obj); all.push(obj)
           list.push({ obj, P: Q, home, s: Math.random() * Q.len, dir, wait: 0, fresh: true })
+          refit(list.at(-1))
         }
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
       },
@@ -1248,11 +1253,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               } else if (v.site) {
                 // (at a building site: the excavator fills it, a bucketful at a time)
                 if (v.wait < SITE_LOAD * .5 && !ud.load.visible) {
-                  ud.load.visible = true
+                  fill(v, true)
                   if (!calm) emit.burst(o.position.x - Math.cos(o.rotation.y) * 2, o.position.y + 3, o.position.z + Math.sin(o.rotation.y) * 2, 10, { color: 0x8a7556, size: 1.4, grow: 2.5, life: 1, rise: 2, speed: 4, alpha: .8 })
                 }
                 if (v.wait <= 0) v.site = false
-              } else if (v.s === 0 && v.dir > 0 && !v.empty && v.wait < LOADING * .55) ud.load.visible = true
+              } else if (v.s === 0 && v.dir > 0 && !v.empty && v.wait < LOADING * .55 && !ud.load.visible) fill(v, false)
             } else if (!v.parked) {
               const P = v.P, ends = Math.min(v.s, P.len - v.s)
               // slower on bends: how much the road turns over the next 12 units
@@ -1292,7 +1297,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               // (a little quicker to and from the coffee, but never faster than the trucks on the E18; slow near the ends
               // of a trip, a building site or the yard, and in the places paceAt says)
               const hurry = mode === 'break' || P.coffee ? 1.25 : 1
-              const ds = v.dir * speed * hurry * dt * ringK(P, v.s, v.dir) * clamp(ends / 26, .3, 1) * clamp(1 - bend * .45, .4, 1) * easeF(v, follow, dt) * pacedAt(P, v.s) * Math.min(1, capKmh / VEHICLE_MAX.dumper)
+              const ds = v.dir * speed * hurry * dt * ringK(P, v.s, v.dir) * clamp(ends / 26, .3, 1) * clamp(1 - bend * .45, .4, 1) * easeF(v, follow, dt) * pacedAt(P, v.s) * Math.min(1, (withGear ? dumperCap(winterNow, fallNow, v.gear) : capKmh) / VEHICLE_MAX.dumper)
               // home is taken: wait HOLD out until it is free. With a dock: at its turn-off, turn into it if it is free,
               // else wait there
               const docks = dock && v.dir < 0 && !P.rest && !P.yard && kit?.v !== v
@@ -1357,6 +1362,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             }
           }
           headlights(o, nightK, flashOf(v), 0, !tn && v.dockStage !== 2 ? groundOf(v.P, v.s, v.dir) : null)
+          // (winter gear on the road, going at a pace: the plough throws snow off to the right and the spreader scatters
+          // salt and sand behind it, a puff every SPRAY seconds)
+          const vs = v.ls === undefined || still ? 0 : Math.abs(v.s - v.ls) / Math.max(dt, 1e-3)
+          v.ls = v.s
+          if (v.gear && !calm && !tn && vs > 2 && vs < 60 && v.P.ids?.[v.P.index(v.s)] !== 'field' && (v.spray = (v.spray ?? 0) - dt) <= 0) {
+            v.spray = SPRAY
+            const c = Math.cos(o.rotation.y), sn = Math.sin(o.rotation.y), y = o.position.y
+            emit.burst(o.position.x + c * DH + sn * 2, y + .6, o.position.z - sn * DH + c * 2, 3, { color: 0xf4f8fc, size: 1.2, grow: 2, life: .8, rise: 2, speed: 5, alpha: .8 })
+            emit.burst(o.position.x - c * DH, y + .8, o.position.z + sn * DH, 2, { color: 0xd8d4cc, size: .6, life: .5, rise: .5, speed: 4, alpha: .7 })
+          }
           // (hazards on while it turns round at the tip loaded, and while it tips; its side markers blink with them, else
           // with its indicators coming up to a turn, and are off parked in the yard)
           const haz = !still && !!(v.tip || v.tipQ || (!!v.turn && ud.load.visible && v.s > 0))
@@ -1380,7 +1395,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   let jokBust = false
   const WRECK = 14, wrecks = []
   const dumpers = infra.routes.dumpers ? roam('dumper', infra.routes.dumpers, () => MODELS.dumper(), {
-    speed: kmh(VEHICLE_MAX.dumper), dwell: 5, wb: 6, max: MAP_CAP.dumper, coffee: infra.routes.coffee, yard: infra.routes.yard, kit: true, dock: infra.routes.dock,
+    speed: kmh(VEHICLE_MAX.dumper), dwell: 5, wb: 6, max: MAP_CAP.dumper, coffee: infra.routes.coffee, yard: infra.routes.yard, kit: true, dock: infra.routes.dock, gear: true,
     // back at the yard: Jokerit's sticker comes off once the club is gone
     onHome(v) { if (jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
   }) : idle('dumper')
@@ -2564,7 +2579,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic
     // winter's speed cap (speeds.js winterCap: k, winter's strength, and fall, how hard it snows)
-    weather(k, fall = 0) { capKmh = winterCap(k, fall); capU = kmh(capKmh) },
+    weather(k, fall = 0) { capKmh = winterCap(k, fall); capU = kmh(capKmh); winterNow = k; fallNow = fall },
     get cap() { return capKmh },
     update(t, dt, still, blockedAt = null, night = 0) {
       blocked = blockedAt; calm = still; worldT = t

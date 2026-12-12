@@ -21,6 +21,14 @@ export const VEHICLE_MAX = { bil: 120, lastbil: 80, dumper: 80, sopbil: 80, tank
 export const WINTER_CAP = 100, SNOW_CAP = 80
 export const winterCap = (k, fall = 0) => k < .5 ? Infinity : fall > .5 ? SNOW_CAP : WINTER_CAP
 
+// Box Schakt's dump trucks in winter (vehicles.js roam): from the yard on they wear the plough and the salt spreader
+// (dumperGear), plough no faster than PLOUGH_KMH, and what they carry (dumperLoad) is snow cleared from a building
+// site's piles (site) or sanding gravel from the yard; null in summer, the gravel as drawn
+export const PLOUGH_KMH = 50
+export const dumperGear = k => k >= .5
+export const dumperLoad = (k, site) => !dumperGear(k) ? null : site ? 'snow' : 'sand'
+export const dumperCap = (k, fall = 0, gear = dumperGear(k)) => Math.min(winterCap(k, fall), gear ? PLOUGH_KMH : Infinity)
+
 // how hard it snows at time t (seconds) in winter, 0..1: showers that come and go, a few minutes apart (two slow
 // waves out of step, so the gaps vary), snowing about half the time
 const TAU = Math.PI * 2
