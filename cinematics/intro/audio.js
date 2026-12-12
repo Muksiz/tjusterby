@@ -67,7 +67,7 @@ export async function renderOffline(road, songBytes, sr = 48000) {
   return wav(out)
 }
 
-function wav(buf) {
+export function wav(buf) {
   const n = buf.length, ch = 2, data = new DataView(new ArrayBuffer(44 + n * ch * 2))
   const str = (o, s) => { for (let i = 0; i < s.length; i++) data.setUint8(o + i, s.charCodeAt(i)) }
   str(0, 'RIFF'); data.setUint32(4, 36 + n * ch * 2, true); str(8, 'WAVEfmt '); data.setUint32(16, 16, true)

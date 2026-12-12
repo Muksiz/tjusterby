@@ -68,8 +68,10 @@ Each film supplies `film.js` for timing and subjects and `main.js` for its Three
 `review.js` plans samples through `lib/`. `render.js` serves the shared `render.html` with Vite and runs Chromium
 and ffmpeg. In the browser, `capture.js` loads only the selected scene, then streams video frames or uses
 `sheets.js` to compose review sheets and a JSON report. Outputs stay in each film's `out/`.
-The standalone intro also has a live player, its own assets and arm diagnostics. It remains separate from the
-game. The two-file `example/` film demonstrates the shared interface.
+The standalone intro also has a live player, its own assets and arm diagnostics. It remains separate from the game.
+The summer trailer uses its own procedural sets and materials in `trailer/stage.js`, sharing the intro’s
+post-processing, title generator and WAV encoder. Its edit lives in `trailer/film.js`.
+The two-file `example/` film demonstrates the shared interface.
 
 ## Testing
 
