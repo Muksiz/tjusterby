@@ -14,8 +14,10 @@
 export const CL = 2, W = 512, ROWS = 512
 // how many cells there is room for (each with two lanes): W * ROWS / 2
 export const CAP = W * ROWS / 2
-// how fast the level rises: a little all winter (drift), more in a shower (fall: 1 at its heaviest), per second
-export const DRIFT = 1 / 600, SHOWER = 1 / 45
+// how fast the level rises: a little all winter (drift), more in a shower (fall: 1 at its heaviest), per second. A
+// ploughed lane shows white again after about 15 s of the heaviest shower and is under after about 2 min; between
+// showers it starts to show after about 2 min
+export const DRIFT = 1 / 3000, SHOWER = 1 / 240
 // what a plough leaves behind (a thin layer)
 export const LEFT = .12
 // at the start of winter the roads lie under this much

@@ -64,7 +64,8 @@ describe('ploughing', () => {
     const THREE = await import('three/webgpu'), { createRoadLayer } = await import('../src/world/roadmesh.js')
     C = laneCells()
     createRoadLayer(B.L, new THREE.Group(), C)
-  })
+  // (drawing every road takes a few seconds)
+  }, 30000)
   afterAll(() => { B.vehicles.weather(0, 0); B.vehicles.setRoadSnow(null); D.set(0); restoreMap() })
   test('a plough on the road flashes its beacon and clears its lane all along where it drove, not the other', () => {
     D.set(0)
