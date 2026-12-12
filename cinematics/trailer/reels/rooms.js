@@ -38,6 +38,7 @@ import {
   lit,
   finish,
   shot,
+  type,
   E,
   range,
   instances,
@@ -275,7 +276,11 @@ function chamber(env) {
       guest.root.rotation.set(0.62 * (1 - E(f, 0, 0.2)), Math.atan2(-way.z, way.x), 0.35 * sin(t * 9), 'XYZ')
     }
     guest.pose(t, air, walking)
-    cam.userData.focus = mix(cam.position.distanceTo(look), Math.max(0.3, cam.position.z - guest.root.position.z), E(s, leaving + 0.7, leaving + 1.3))
+    cam.userData.focus = mix(
+      cam.position.distanceTo(look),
+      Math.max(0.3, cam.position.z - guest.root.position.z),
+      E(s, leaving + 0.7, leaving + 1.3),
+    )
   }
 }
 
@@ -305,26 +310,61 @@ function maquette(env) {
 
 function clip(env) {
   const { p } = boardroom(env)
-  const c = node(p)
-  tube(
-    c,
-    steel,
-    0.00069,
-    [0.003, 0, -0.012],
-    [0.003, 0, 0.011],
-    [0, 0, 0.015],
-    [-0.004, 0, 0.011],
-    [-0.004, 0, -0.014],
-    [0, 0, -0.019],
-    [0.006, 0, -0.015],
-    [0.006, 0, 0.012],
-    [0, 0, 0.018],
-    [-0.007, 0, 0.013],
-    [-0.007, 0, -0.008],
-  )
-  c.position.y = 0.0012
-  c.rotation.y = -0.44
-  return (cam, u) => shot(cam, [0.021 - 0.021 * u, 0.137 - 0.121 * u, 0.052 * (1 - u)], [0, 0, 0], 25, 0.44 * u)
+  // Macro photography. Work at 10:1 to keep the very last push clear of the near plane.
+  const desk = node(p)
+  desk.scale.setScalar(10)
+  const paper = surfaceMat(0xf2eee3, 'linen', 8, 0.93, 0.00006)
+  for (let i = 0; i < 5; i++) {
+    const sheet = node(desk, 0.062, 0.00013 * i, -0.063)
+    sheet.rotation.y = 0.011 * i
+    slab(sheet, paper, 0, 0, 0, 0.142, 0.000127, 0.182)
+  }
+  const ink = finish(0x466386, 0.92)
+  for (let j = 0; j < 14; j++) slab(desk, ink, 0.028, 0.000596, -0.074 + j * 0.007, 0.072, 0.00001, 0.00013)
+  for (let j = 0; j < 7; j++) slab(desk, ink, -0.007 + j * 0.011, 0.000598, -0.029, 0.00011, 0.00001, 0.091)
+  type(desk, 'BORGÅ', 0.021, 0.006, 0.02, 0.00062, 0.022, '#983c37', '#e8e1d3').rotation.x = -PI / 2
+  instances(desk, new T.CylinderGeometry(0.000013, 0.000008, 0.00047, 3), 0xb9ac91, 950, (o, i) => {
+    o.position.set(0.007 + 0.015 * cos(i * 2.568), 0.00061, 0.024 * sin(i * 8.199))
+    o.rotation.set(PI / 2, i * 125.39, 0)
+  })
+  const clip = node(desk, 0, 0.00124, 0)
+  clip.rotation.y = -0.24
+  // Tangent semicircles joined by long straight legs. Keep a constant section at the bends.
+  const path = []
+  function bend(x, y, z, r, sign) {
+    for (let i = 0; i <= 36; i++) {
+      const a = (i * PI) / 36
+      path.push(V(x + sign * r * cos(a), y, z + sign * r * sin(a)))
+    }
+  }
+  path.push(V(0.003, 0, -0.009))
+  bend(-0.0005, 0, 0.011, 0.0035, 1)
+  bend(0.001, 0, -0.013, 0.005, -1)
+  bend(-0.0005, 0, 0.012, 0.0065, 1)
+  path.push(V(-0.007, 0, -0.008))
+  const line = new T.CatmullRomCurve3(path)
+  const wire = new T.TubeGeometry(line, 512, 0.00069, 32)
+  // Cold-drawn wire with fine longitudinal flutes and a flattened gripping face.
+  const pos = wire.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const j = i % 33
+    const centre = line.getPointAt(Math.floor(i / 33) / 512)
+    const v = V().fromBufferAttribute(pos, i).sub(centre)
+    v.multiplyScalar(1 + 0.033 * cos(j * PI * 0.75))
+    v.y *= 0.91
+    pos.setXYZ(i, ...v.add(centre).toArray())
+  }
+  wire.computeVertexNormals()
+  form(clip, wire, finish(0xb7c4c9, 0.26, 0.84))
+  for (const v of [path[0], path.at(-1)]) {
+    drum(clip, iron, v.x, v.y, v.z, 0.000641, 0.00009, 'z')
+    hoop(clip, steel, v.x, v.y, v.z, 0.000604, 0.000057)
+  }
+  light(p, 0xb6e5ff, 0.23, -0.14, 0.15, -0.09)
+  light(p, 0xffac69, 0.12, 0.17, 0.087, 0.09)
+  env.aperture = 0.0013
+  return (cam, u) =>
+    shot(cam, [0.22 - 0.33 * u, 0.69 - 0.48 * u, 0.36 - 0.08 * u], [0, 0.013, 0.11 * E(u)], 32, 0.42 * u)
 }
 
 function kettle(env) {
@@ -355,7 +395,7 @@ function kettle(env) {
 
 function poolrooms(env) {
   const p = env.set('room', 'inside')
-  mood(env, 'bath', 0.034)
+  mood(env, 'bath', 0.019)
   env.noDOF = true
   const wall = 0x9fd8c8
   for (const s of [-1, 1]) {
@@ -379,9 +419,22 @@ function poolrooms(env) {
   tiles(p, wall, 0, 4.15, -22, 9, 70, 'y')
   tiles(p, 0x8fd6cf, 0, -1.1, -22, 9, 70, 'y')
   still(p, 0, 0, -22, 9, 70)
-  // steps that go down into the water and steps that come out of the wall
-  for (let i = 0; i < 8; i++) slab(p, finish(0xe6f4ec, 0.2), -3.6, 1.3 - i * 0.2, -7 - i * 0.34, 1.6, 0.2, 0.36)
-  const exit = door(p, 0, 0.02, -27, { paint: 0, beyond: 0xffe9b8, gain: 1, lamp: 4 })
+  // A real opening, with a second run of arches visible through it.
+  for (const s of [-1, 1]) {
+    tiles(p, wall, s * 2.85, 1.58, -14, 3.3, 5.2)
+    slab(p, cream, s * 1.19, 1.45, -13.95, 0.11, 2.9, 0.21)
+  }
+  tiles(p, wall, 0, 3.55, -14, 2.4, 1.3)
+  slab(p, cream, 0, 2.9, -13.95, 2.5, 0.12, 0.21)
+  const leaf = node(p, 1.16, 0, -13.94)
+  leaf.rotation.y = 1.47
+  slab(leaf, 0xe7ede4, -1.15, 1.45, 0, 2.3, 2.83, 0.07)
+  drum(leaf, iron, -2.14, 1.16, 0, 0.055, 0.25, 'z')
+  p.traverse((o) => {
+    if (o.material?.isMeshStandardMaterial) o.material.roughness = 0.69
+  })
+  env.bloom = 0.012
+  light(p, 0xc3ebff, 14, 0, 3, -20)
   const ripples = range(5, () => {
     const r = hoop(
       p,
@@ -415,11 +468,10 @@ function poolrooms(env) {
       c.material.opacity = 0.16 + 0.16 * sin(t * 1.7 + i * 2.1)
       c.rotation.x = 0.3 * sin(t * 0.9 + i)
     })
-    exit.open(E(u, 0.35, 0.95))
     glide(
       cam,
       [[0.8, 0.42, 3.4], [0, 1.1, -14], 48, 0.03],
-      [[-0.2, 1.25, -0.8], [0, 1.2, -20], 34, -0.02],
+      [[-0.2, 1.25, -12.4], [0, 1.2, -20], 34, -0.02],
       E(u, -0.15, 1.1),
     )
     breathe(cam, t, 1.6)
@@ -477,7 +529,16 @@ function steamroom(env) {
   }
   slab(p, oak, 0, 0.58, -0.8, 1.95, 1.16, 0.16)
   slab(p, oak, 0, 2.75, -0.8, 1.95, 0.95, 0.16)
-  slab(p, finish(0xbfd0d4, 0.06, 0, { transparent: true, opacity: 0.1, depthWrite: false }), 0, 1.72, -0.78, 1.9, 1.06, 0.01)
+  slab(
+    p,
+    finish(0xbfd0d4, 0.06, 0, { transparent: true, opacity: 0.1, depthWrite: false }),
+    0,
+    1.72,
+    -0.78,
+    1.9,
+    1.06,
+    0.01,
+  )
   return (cam, u, t) => {
     vertigo(cam, [0, 1.45, -0.2], [0.1 - 0.3 * u, 0.05, 1], 3.3, 2.3, 1.9, E(u), 0.01 * sin(t * 0.5))
   }

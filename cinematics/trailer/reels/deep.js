@@ -3,7 +3,6 @@ import { perch } from '../art/shore.js'
 import { city, bolts } from '../art/city.js'
 import { gloss } from '../art/dream.js'
 import { house } from '../art/village.js'
-import { player } from '../art/players.js'
 import { glide, breathe } from '../art/lens.js'
 import { bubbles, jelly, kelp, rays, reef, seal, ceiling, seabed, waterColumn, whale } from '../art/ocean.js'
 import {
@@ -12,7 +11,6 @@ import {
   cos,
   E,
   T,
-  cream,
   finish,
   form,
   light,
@@ -23,7 +21,6 @@ import {
   rod,
   slab,
   type,
-  red,
   iron,
 } from '../art/workshop.js'
 
@@ -144,12 +141,10 @@ function sunken(env) {
   key.position.set(6, 16, 8)
   p.add(key)
   for (let i = 0; i < 7; i++) {
-    const h = house(p, -21 + 9.5 * i, -9 - 6 * (i % 3), i, i % 2 === 0)
+    const h = house(p, -21 + 9.5 * i, -9 - 6 * (i % 3), i, false)
     h.rotation.y = 0.3 * sin(i * 3)
     h.rotation.z = 0.03 * sin(i * 5)
   }
-  light(p, 0xffd08a, 9, -3, 2, -4)
-  light(p, 0xffd08a, 9, 6, 2, -5)
   const sign = node(p, 2.6, 0, 1.3)
   rod(sign, iron, 0.04, [-0.8, 0, 0], [-0.8, 1.6, 0])
   rod(sign, iron, 0.04, [0.8, 0, 0], [0.8, 1.6, 0])
@@ -168,13 +163,6 @@ function sunken(env) {
   )
   const giant = whale(p)
   const fizz = bubbles(p, 620, [0, 8, -5], [34, 17, 26])
-  const swimmer = player(p, 4, 'swim')
-  // Bathing ring, worn round the waist for safety.
-  const ring = node(p)
-  for (let k = 0; k < 8; k++) {
-    const part = form(ring, new T.TorusGeometry(0.3, 0.1, 16, 12, PI / 4), finish(k % 2 ? cream : red, 0.35))
-    part.rotation.set(PI / 2, 0, (k * PI) / 4)
-  }
   return (cam, u, t) => {
     shoal(t)
     fizz(t)
@@ -192,29 +180,6 @@ function sunken(env) {
     giant.swim(t)
     giant.root.position.set(-22 + 34 * u, 10.5 + 0.6 * sin(t * 0.6), -17)
     giant.root.rotation.y = PI
-    // Breaststroke: glide on the legs, pull on the arms.
-    const s = 0.5 + 0.5 * sin(t * 3.2)
-    const x = -4.6 + 7 * u,
-      y = 2.3 + 1.4 * u + 0.12 * s
-    swimmer.pose(t, {
-      at: [x, y, 3.9],
-      turn: PI / 2,
-      smile: 1,
-      open: 0.3,
-      pitch: -0.9,
-      hands: [
-        [-0.12 - 0.5 * s, 0.86 - 0.42 * s, 0.1],
-        [0.12 + 0.5 * s, 0.86 - 0.42 * s, 0.1],
-      ],
-      feet: [
-        [-0.1 - 0.26 * (1 - s), -0.86 + 0.2 * (1 - s), -0.06],
-        [0.1 + 0.26 * (1 - s), -0.86 + 0.2 * (1 - s), -0.06],
-      ],
-    })
-    swimmer.root.rotation.order = 'YXZ'
-    swimmer.root.rotation.x = 1.32
-    ring.position.set(x + 0.04, y, 3.9)
-    ring.rotation.set(0, 0, PI / 2 - 0.25)
     const rise = E(u, 0.72, 1)
     glide(
       cam,

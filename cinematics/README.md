@@ -50,12 +50,12 @@ underscores. The commands discover the folder directly. No registry or HTML page
 
 ## Trailer
 
-The [summer trailer](trailer/README.md) runs 288.7335 seconds at 24 fps. It follows the complete
-recording of Don Henley's *The Boys of Summer* from sample zero. Supply the original recording
-including its lead-in. The opening six seconds have two fixed-size English cards on black.
-The review report may flag them as dark or static. Keep the recording and scored exports outside Git.
+The [summer trailer](trailer/README.md) runs 300.75 seconds at 24 fps. Its picture edit is independent
+of the music. Use `--q noaudio` to export a silent cut. With `--song` the local track plays from the beginning
+at its original speed and a shorter track leaves silence at the end. Keep the song and scored exports outside Git.
 
 ```sh
+bun run render-film --film trailer --q noaudio
 bun run storyboard --film trailer
 bun run inspect --film trailer --every 1 --width 320
 bun run inspect drift --film trailer --every 0.33

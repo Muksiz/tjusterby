@@ -1,36 +1,14 @@
+import { buildHand } from '../../intro/gfx/hand.js'
 import { waist, torso, shoes, watch, cuff } from './tailor.js'
 import { portrait } from './portraits.js'
-import { T, V, PI, cos, sin, range, node, slab, oval, form, drum, fit, surfaceMat, brass, cream } from './workshop.js'
+import { T, V, PI, cos, sin, range, node, oval, form, drum, fit, surfaceMat, cream } from './workshop.js'
 
 const cloth = [0x304c62, 0xa94e2e, 0xbca069, 0x243146, 0x34615c, 0x694654, 0xd6d2c6, 0x7d9299, 0x77352d].map((c) =>
   surfaceMat(c, 'linen', 2, 0.92, 0.0016),
 )
 
 const jeans = surfaceMat(0x29354a, 'linen', 3, 0.97, 0.002)
-const skin = new T.MeshLambertMaterial({ color: 0xc38f70 })
-export function palm(p, ring = false, gesture = false) {
-  const hand = node(p)
-  slab(hand, skin, 0, 0.033, 0, 0.079, 0.084, 0.032, 0.015)
-  for (let i = 0; i < 4; i++) {
-    const finger = node(hand, (i - 1.5) * 0.019, 0.068, 0)
-    const length = [0.064, 0.078, 0.084, 0.073][i]
-    finger.rotation.z = (1.5 - i) * 0.063
-    const curl = gesture && i !== 2
-    finger.rotation.x = curl ? 1.12 : 0.065
-    const joint = node(finger, 0, length * 0.53, 0)
-    joint.rotation.x = curl ? 1.75 : 0.16
-    oval(finger, skin, 0, length * 0.25, 0, 0.01, length * 0.35, 0.011)
-    oval(joint, skin, 0, length * 0.22, 0, 0.009, length * 0.3, 0.0095)
-    oval(joint, 0xe7b197, 0, length * 0.355, -0.007, 0.0058, 0.007, 0.0025)
-    if (ring && i === 1) {
-      drum(finger, brass, 0, 0.019, 0, 0.0127, 0.014)
-      slab(finger, brass, 0, 0.02, -0.011, 0.019, 0.019, 0.005, 0.002)
-      oval(finger, 0x26524e, 0, 0.02, -0.014, 0.006, 0.007, 0.002)
-    }
-  }
-  oval(hand, skin, 0.044, 0.043, 0.005, 0.016, 0.044, 0.016).rotation.z = -0.49
-  return hand
-}
+const skin = new T.MeshLambertMaterial({ color: 0xd99a7c })
 const profiles = new Map()
 function segment(p, m, r, w) {
   const key = [r, w].join()
@@ -48,7 +26,7 @@ function segment(p, m, r, w) {
   return form(p, profiles.get(key), m)
 }
 // Two-bone reach in hip space. Keeping the elbow pole off-axis avoids flips at full reach.
-function chain(root, start, length, material, r, leg, short) {
+function chain(root, start, length, material, r, leg, short, grip = false) {
   const a = V(...start),
     end = node(root),
     [l1, l2] = length
@@ -59,7 +37,12 @@ function chain(root, start, length, material, r, leg, short) {
   if (leg) {
     if (short) oval(end, skin, 0, -0.045, 0.049, 0.054, 0.047, 0.131)
     else shoes(end)
-  } else palm(end)
+  } else {
+    const { hand } = buildHand(skin, Math.sign(a.x), grip ? 'grip' : 'relaxed')
+    hand.rotation.set(-PI / 2, 0, PI / 2, 'ZXY')
+    hand.position.y = 0.033
+    end.add(hand)
+  }
   const hem = leg || material === skin ? null : cuff(root, material, !short)
   return {
     end,
@@ -93,16 +76,26 @@ function chain(root, start, length, material, r, leg, short) {
 export function player(p, id = 0, style = 'summer') {
   const root = node(p),
     shirt = ['skin', 'swim', 'briefs'].includes(style) ? skin : cloth[id]
+  root.name = 'actor'
   const shorts = ['skin', 'swim', 'briefs'].includes(style)
   const pants = shorts ? (style === 'swim' ? 0x185993 : cream) : jeans
   const body = node(root)
   const upper = torso(body, shirt, id, shorts, style === 'master', style === 'suit')
   oval(body, pants, 0, -0.014, 0, 0.182, 0.123, 0.123)
   waist(root, shorts)
-  drum(body, skin, 0, 0.537, 0, 0.058, 0.164)
-  const { head, play } = portrait(body, id, style)
+  drum(body, skin, 0, 0.537, 0, 0.043, 0.164)
+  const { head, play } = portrait(body, id)
   const arms = [-1, 1].map((s) =>
-    chain(body, [s * 0.191, 0.423, 0], [0.312, 0.283], upper, 0.063, false, style !== 'suit' && style !== 'master'),
+    chain(
+      body,
+      [s * 0.191, 0.423, 0],
+      [0.312, 0.283],
+      upper,
+      0.063,
+      false,
+      style !== 'suit' && style !== 'master',
+      id === 2 || id === 4,
+    ),
   )
   if (id === 0 || id === 1) watch(arms[0].end)
   const legs = [-1, 1].map((s) => chain(root, [s * 0.094, -0.04, 0], [0.421, 0.436], pants, 0.092, true, shorts))

@@ -118,6 +118,7 @@ export function auto(p, index = 1, kind = 'saloon') {
   }
   return {
     car,
+    wheels,
     spin: (d) =>
       wheels.forEach((w) => {
         w.rotation.z = -d / 0.326
@@ -216,36 +217,7 @@ export function viaduct(p, y, rail) {
     }
   }
 }
-export function refinery(p) {
-  const flare = node(p, -8, 0, 0)
-  for (let i = -6; i <= 6; i++) {
-    const x = i * 6,
-      h = 14 + 6 * cos(9 * i)
-    drum(p, steel, x, h / 2, -5, 0.81, h)
-    for (let j = 1; j < h; j += 1.98) {
-      drum(p, j % 4 > 2 ? red : cream, x, j, -5, 0.824, 1.75)
-      drum(p, iron, x, j - 0.74, -5, 1.293, 0.112)
-      hoop(p, steel, x, j - 0.099, -5, 1.25, 0.04, 'y')
-    }
-    drum(p, 0xb2b1ab, x, 2.98, 3, 2.81, 6)
-    oval(p, steel, x, 5.922, 3, 2.83, 0.467, 2.83)
-    for (let j = 0; j < 4; j++) {
-      tube(
-        p,
-        steel,
-        0.131,
-        [x + j * 0.437, 1, -1],
-        [x + j * 0.437, 8 + j, -1],
-        [x + 2, 9 + j, -1],
-        [x + 4, 9 + j, -1],
-        [x + 5, 4, -1],
-      )
-      slab(p, lit(0xffc07a, 1.5), x + j * 1.427, 6.51, 0.44, 0.143, 0.173, 0.219)
-    }
-  }
-  drum(flare, iron, 0, 12, 0, 0.433, 24)
-  for (const s of [-1, 1]) rod(flare, steel, 0.037, [0, 20, 0], [s * 7, 0, 1])
-}
+export {refinery} from './port.js'
 export function train(p) {
   const set = node(p)
   for (let j = 0; j < 5; j++) {

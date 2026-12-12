@@ -13,7 +13,7 @@ const YARD = -44
 const aimAt = V(0, 9, YARD + 12)
 
 // The game's data centre (src/assets/buildings/dataCentre.js) at full size, with its details.
-function dataCentre(p) {
+export function dataCentre(p) {
   const g = node(p, 0, 0, YARD)
   const wall = finish(0xc3c9cc, 0.55, 0.15),
     dark = finish(0x525c62, 0.6, 0.2),
@@ -64,7 +64,13 @@ function dataCentre(p) {
     [O, 0x3a8a4c],
     [L, 0xc2412f],
   ]) {
-    const geo = new T.ExtrudeGeometry(l.shapes, { depth: 0.2, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 40 })
+    const geo = new T.ExtrudeGeometry(l.shapes, {
+      depth: 0.2,
+      bevelSize: 0.02,
+      bevelThickness: 0.02,
+      bevelSegments: 2,
+      curveSegments: 40,
+    })
     form(sign, geo, finish(c, 0.35, 0, { emissive: c, emissiveIntensity: 0.22 }), x + l.at, 0, 0)
     x += l.w + 0.3
   }
@@ -79,10 +85,32 @@ function dataCentre(p) {
         drum(unit, black, k, 3.3, 0, 1.35, 0.3)
         const f = node(unit, k, 3.5, 0)
         for (let b = 0; b < 4; b++) slab(f, steel, 0, 0, 0, 2.5, 0.04, 0.3).rotation.y = (b * PI) / 4
+        drum(f, iron, 0, 0.07, 0, 0.31, 0.17)
+        for (let j = 0; j < 7; j++) {
+          form(unit, new T.TorusGeometry(0.23 + j * 0.184, 0.017, 6, 48).rotateX(PI / 2), iron, k, 3.68, 0)
+        }
+        for (let j = 0; j < 4; j++) slab(unit, iron, k, 3.69, 0, 2.7, 0.04, 0.034).rotation.y = (j * PI) / 4
         fans.push(f)
       }
     }
   for (const z of [-11, 0.4]) rod(g, steel, 0.28, [-34, 16.4, z], [34, 16.4, z])
+  // Condenser loops and roof-edge railings, also seen from above in the night shot.
+  for (const z of [-12.7, 12.7]) {
+    for (const y of [16.2, 16.75]) rod(g, steel, 0.044, [-36, y, z], [36, y, z])
+    for (let i = -17; i <= 17; i++) drum(g, steel, i * 2, 16.23, z, 0.047, 1.09)
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = i * 8.4 - 29.4
+    for (const s of [-1, 1])
+      for (const dx of [-1, 1]) {
+        const pipe = node(g, x + dx * 2.35, 16.2, s * 9.4)
+        drum(pipe, steel, 0, 0, 0, 0.21, 1.97, 'z')
+        for (const z of [-0.7, 0.53]) drum(pipe, iron, 0, 0, z, 0.274, 0.087, 'z')
+        drum(pipe, iron, 0, 0.325, 0, 0.057, 0.52)
+        form(pipe, new T.TorusGeometry(0.31, 0.038, 8, 24).rotateX(PI / 2), 0x973b23, 0, 0.617, 0)
+        for (let j = 0; j < 3; j++) slab(pipe, 0x973b23, 0, 0.617, 0, 0.62, 0.034, 0.034).rotation.y = (j * PI) / 3
+      }
+  }
   // generators, transformers and the power line
   for (let i = 0; i < 4; i++) {
     const n = node(g, -47, 0, 8 - i * 7)
@@ -98,7 +126,8 @@ function dataCentre(p) {
   ]) {
     slab(g, 0x5d686d, tx, 2.2, tz, 5, 4, 4)
     for (let i = 0; i < 7; i++) slab(g, 0x4c575c, tx - 2.1 + i * 0.7, 2.2, tz + 2.4, 0.14, 3.2, 0.9)
-    for (const k of [-1.4, 0, 1.4]) for (let j = 0; j < 5; j++) drum(g, 0x7a4a38, tx + k, 4.4 + j * 0.28, tz, 0.26 - 0.1 * (j % 2), 0.16)
+    for (const k of [-1.4, 0, 1.4])
+      for (let j = 0; j < 5; j++) drum(g, 0x7a4a38, tx + k, 4.4 + j * 0.28, tz, 0.26 - 0.1 * (j % 2), 0.16)
   }
   // the fence
   slab(g, 0x8d8a84, 0, 0.12, 22, 130, 0.24, 0.4)
@@ -158,34 +187,10 @@ function driveBy(env) {
     o.geometry.setAttribute('position', new T.Float32BufferAttribute(kept, 3))
     o.geometry.computeVertexNormals()
   })
-  const driver = buildDriver({ env: null })
+  const driver = buildDriver({ env: null, gesture: true })
   driver.position.set(0.1, 0.03, -0.1)
   cabin.add(driver)
   const { head, handL } = driver.userData
-  // The same hand, closed, with one finger left up. +x runs along the finger, +y is the back of the hand.
-  const skin = handL.children[0].material
-  handL.children.forEach((c, i) => (c.visible = i === handL.children.length - 1))
-  const cuff = handL.children.at(-1)
-  cuff.position.x -= 0.022
-  const fist = node(handL)
-  const digit = (r, path) => {
-    const line = new T.CatmullRomCurve3(path.map((q) => V(...q)))
-    form(fist, new T.TubeGeometry(line, 24, r, 14), skin)
-    for (const q of [path[0], path.at(-1)]) form(fist, new T.SphereGeometry(r, 14, 10), skin, ...q)
-  }
-  const palm = form(fist, new T.SphereGeometry(1, 28, 20), skin)
-  palm.scale.set(0.046, 0.018, 0.04)
-  form(fist, new T.CapsuleGeometry(0.023, 0.04, 6, 14).rotateZ(PI / 2), skin, -0.045, 0, 0)
-  for (const [i, z] of [-0.03, -0.0105, 0.0105, 0.029].entries()) {
-    if (i === 2) digit(0.0098, [[0.034, 0.005, z], [0.066, 0.007, z], [0.098, 0.006, z], [0.126, 0.003, z]])
-    else digit(0.0098, [[0.03, 0.006, z], [0.052, 0.003, z], [0.056, -0.016, z], [0.036, -0.027, z], [0.014, -0.023, z]])
-  }
-  digit(0.0108, [[-0.012, -0.008, 0.038], [0.016, -0.024, 0.043], [0.036, -0.036, 0.022], [0.034, -0.038, -0.002]])
-  const nail = form(fist, new T.SphereGeometry(1, 12, 8), finish(0xe3b5a0, 0.35), 0.127, 0.0105, 0.0105)
-  nail.scale.set(0.0075, 0.0022, 0.0062)
-  fist.traverse((o) => {
-    o.castShadow = o.receiveShadow = true
-  })
   light(body, 0xfff0dc, 0.25, 0.3, 1.15, 0.2)
 
   const target = V(),
@@ -216,7 +221,10 @@ function driveBy(env) {
     // Before the phone comes out in the intro his right hand is on the wheel; stay there.
     const still = 3 + 2 * sin(t * 0.35)
     // Where the data centre is, seen from the car: ahead, abeam, then behind.
-    target.copy(aimAt).sub(V(x - 0.4, 1.35, z - 1)).normalize()
+    target
+      .copy(aimAt)
+      .sub(V(x - 0.4, 1.35, z - 1))
+      .normalize()
     reachOut.set(-0.4 + 0.06 * target.x, 1.13 + 0.006 * sin(t * 6.3), -0.885)
     driver.userData.update(still, { steerPivot, accelKick: 0, reachOut })
     up.set(0.42 * target.x, 1, 0.5 * target.z).normalize()
@@ -226,8 +234,7 @@ function driveBy(env) {
     const yaw = Math.atan2(-target.z, target.x)
     head.rotation.y = Math.min(1.25, yaw * 0.85) + 0.03 * sin(t * 1.1)
     head.rotation.z = 0.06
-    const rel = (a, b, fov, roll = 0) =>
-      shot(cam, [x + a[0], a[1], z + a[2]], [x + b[0], b[1], z + b[2]], fov, roll)
+    const rel = (a, b, fov, roll = 0) => shot(cam, [x + a[0], a[1], z + a[2]], [x + b[0], b[1], z + b[2]], fov, roll)
     if (u < 0.27) {
       const k = u / 0.27
       rel([-4.4 + 0.9 * k, 1.62, -1.7 - 0.15 * k], [3.8, 1.8, -3 - 0.5 * k], 46)

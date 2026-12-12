@@ -3,9 +3,9 @@
 import { mood, tiles, gloss } from '../art/dream.js'
 import { throne } from '../art/table.js'
 import { tractor, lorry, highway, refinery, auto } from '../art/transport.js'
-import { harbour, shipDetails } from '../art/municipality.js'
+import { eagle, terminal } from '../art/port.js'
+import { harbour } from '../art/municipality.js'
 import { cabriolet } from '../art/cabriolet.js'
-import { player } from '../art/players.js'
 import { granite } from '../art/village.js'
 import { ground, conifer, spruceGeometry } from '../art/trees.js'
 import { birch, pine, vapor } from '../art/weather.js'
@@ -59,7 +59,8 @@ function letters(env) {
   wood.bumpMap.repeat.set(1, 5)
   wood.opacity = 0.8
   gloss(p, 0, 0, -3.4, 1.5, 8.6, wood, 0x777777)
-  for (const s of [-1, 1]) rod(p, surfaceMat(0x3d2417, 'oak', 1, 0.3), 0.02, [s * 0.75, -0.016, 0.9], [s * 0.75, -0.016, -7.7])
+  for (const s of [-1, 1])
+    rod(p, surfaceMat(0x3d2417, 'oak', 1, 0.3), 0.02, [s * 0.75, -0.016, 0.9], [s * 0.75, -0.016, -7.7])
   slab(p, 0x24282b, 0, 1, -9.4, 9, 4, 0.2)
   slab(p, 0x1d2022, -3, 1, -4, 0.2, 4, 12)
   // one tall window at the far end
@@ -134,11 +135,11 @@ function blockade(env) {
     g.strokeRect(16, 16, w - 32, h - 32)
     g.font = '600 92px Inter'
     g.textBaseline = 'middle'
-    g.fillText('Tjusterby', 70, 140)
+    g.fillText('Porvoo', 70, 140)
     g.fillText('Borgå', 70, 285)
     g.strokeRect(760, 92, 190, 96)
     g.font = '600 74px Inter'
-    g.fillText('E 18', 780, 143)
+    g.fillText('E18', 780, 143)
   })
   const sign = form(gantry, new T.PlaneGeometry(6.2, 2.54), finish(0xffffff, 0.5, 0, { map: board }), 0.16, 6.1, 0.4)
   sign.rotation.y = PI / 2
@@ -146,7 +147,11 @@ function blockade(env) {
   const crew = range(8, (i) => {
     const row = i < 4 ? 0 : 1
     const { machine, drive } = tractor(p, [2, 1, 4, 0, 5, 3, 1, 2][i])
-    machine.position.set(-3.4 - 6.6 * row - 0.8 * sin(i * 3), 0.06, 3 - (i % 4) * 2.75 - (i % 4 > 2 ? 3.2 : 0) + 0.25 * sin(i * 7))
+    machine.position.set(
+      -3.4 - 6.6 * row - 0.8 * sin(i * 3),
+      0.06,
+      3 - (i % 4) * 2.75 - (i % 4 > 2 ? 3.2 : 0) + 0.25 * sin(i * 7),
+    )
     machine.rotation.y = 0.16 * sin(i * 5)
     const glow = [-1, 1].map((s) => {
       const m = mist(machine, 0xffe3b8, 1.95, 1.437, s * 0.414, 0.5, 0.5, 0)
@@ -192,7 +197,7 @@ function cutting(env) {
     const face = E(x, 4.2, 10),
       side = E(Math.abs(z + 0.6 * sin(x * 0.2)), 8.5, 17)
     const top = 6.2 + 0.5 * sin(x * 0.07) + 0.3 * sin(z * 0.11)
-    const pit = -1.5 * Math.exp(-((x - 4.2) ** 2 / 3.4 + z * z / 7))
+    const pit = -1.5 * Math.exp(-((x - 4.2) ** 2 / 3.4 + (z * z) / 7))
     const rough = 0.13 * sin(x * 3.1 + z) * sin(z * 2.7 - x) + 0.06 * sin(x * 9 + z * 7)
     return Math.max(face, side) * top + pit + rough * (0.3 + face + side)
   }
@@ -335,17 +340,17 @@ function cutting(env) {
     // Beside the boom, level with the bucket: first down into the pit, then out over the line.
     const back = mix(3.1, 4.3, lift),
       side = mix(1.3, 2, lift)
-    const eye = [tip.x - dx * back - dz * side, Math.max(0.7, tip.y + mix(1.3, 0.75, lift)), tip.z - dz * back + dx * side]
-    aim.set(
-      tip.x + dx * mix(0.4, 9, lift),
-      tip.y + mix(-1.1, -0.9, lift) - 0.9 * pour,
-      tip.z + dz * mix(0.4, 9, lift),
-    )
+    const eye = [
+      tip.x - dx * back - dz * side,
+      Math.max(0.7, tip.y + mix(1.3, 0.75, lift)),
+      tip.z - dz * back + dx * side,
+    ]
+    aim.set(tip.x + dx * mix(0.4, 9, lift), tip.y + mix(-1.1, -0.9, lift) - 0.9 * pour, tip.z + dz * mix(0.4, 9, lift))
     shot(cam, eye, aim.toArray(), 60, 0.04 * sin(u * PI))
   }
 }
 
-// Three friends in a convertible cross the bridge. Sköldvik lies on the other side of the water.
+// The driver in a convertible crosses the bridge. Sköldvik lies on the other side of the water.
 function drift(env) {
   const p = env.set('amber', 'sea', 14, 175)
   mood(env, 'golden', 0.0034)
@@ -388,17 +393,17 @@ function drift(env) {
   plant.scale.setScalar(1.15)
   refinery(plant)
   harbour(plant)
+  terminal(plant)
   const more = node(bank, 36, 1, -22)
   more.scale.setScalar(0.8)
   refinery(more)
-  const flame = range(2, (i) => oval(plant, lit(i ? 0xffe3b0 : 0xff9f4a, 1.6), -8, 24.8, 0, 0.5 - 0.22 * i, 1.1 - 0.4 * i, 0.5 - 0.22 * i))
+  const flame = range(2, (i) =>
+    oval(plant, lit(i ? 0xffe3b0 : 0xff9f4a, 1.6), -8, 24.8, 0, 0.5 - 0.22 * i, 1.1 - 0.4 * i, 0.5 - 0.22 * i),
+  )
   const smoke = range(26, () => mist(p, 0x8f8a86, 0, 0, 0, 1, 1, 0.1))
   const ship = node(p, 34, 0, -78)
   ship.scale.setScalar(0.62)
-  shipDetails(ship)
-  slab(ship, black, 0, 0.477, 0, 65, 6, 9, 2.77)
-  slab(ship, 0x6f2018, 0, 0, 0, 64.99, 2.61, 9.04, 1.24)
-  slab(ship, cream, -23, 6, 0, 7, 7.5, 6)
+  eagle(ship)
   for (const [x, z, w, s] of [
     [-62, -38, 9, 1],
     [58, -46, 7, 4],
@@ -407,10 +412,8 @@ function drift(env) {
     granite(p, x, z, w, 1.5, s)
     for (let i = 0; i < 5; i++) pine(p, x + (i - 2) * w * 0.28, z + sin(i * 3), 6 + 2 * ((i * 0.618) % 1))
   }
-  const { car, spin, grip } = cabriolet(p)
-  const gang = [player(car, 6, 'shades'), player(car, 7), player(car, 8)]
-  gang.forEach((g) => g.root.scale.setScalar(0.95))
-  return (cam, u, t, b) => {
+  const { car, spin, drive } = cabriolet(p)
+  return (cam, u, t) => {
     const x = (car.position.x = (u - 0.5) * 110)
     car.position.y = deck - 0.4 + 0.004 * cos(t * 19) + 0.008 * sin(t * 4)
     car.position.z = 1.9
@@ -423,47 +426,12 @@ function drift(env) {
       m.material.opacity = 0.11 * (1 - a) * Math.min(1, a * 8)
     })
     ship.position.x = 40 - 6 * u
-    gang[0].pose(t, {
-      at: [-0.073, 0.559, 0.376],
-      turn: 1.57,
-      sit: true,
-      wind: 1,
-      smile: 0.5,
-      yaw: -0.4 * sin(PI * E(u, 0.35, 0.64)),
-      hands: [1, -1].map((side) => {
-        const target = grip(side)
-        return [0.376 - target.z, target.y - 0.559, target.x + 0.073]
-      }),
-    })
-    gang[1].pose(t, {
-      at: [-0.096, 0.57, -0.39],
-      turn: 1.45,
-      sit: true,
-      wind: 1,
-      smile: 0.6,
-      open: 0.16,
-      yaw: 0.5 * E(u, 0.25, 0.5),
-    })
-    gang[2].pose(t, {
-      at: [-1.093, 0.59, 0.312],
-      turn: 1.54,
-      sit: true,
-      wind: 1,
-      smile: 0.5,
-      yaw: 0.55 + 0.1 * sin(t),
-      hands: [
-        [-0.6, 0.3 + 0.02 * sin(b * PI), 0.154],
-        [0.13, 0.14, 0.317],
-      ],
-      wrists: [[PI, 0, 0]],
-    })
-    const z = 1.9
-    if (u < 0.25) shot(cam, [x + 9.5 - 12 * u, 8.5, 7.4], [x + 0.5, 8.75, z], 33)
-    else if (u < 0.5) shot(cam, [x + 2.9 - 1.6 * (u - 0.25), 9.02, z + 1.75], [x - 0.5, 8.68, z - 0.15], 42)
-    else if (u < 0.75) shot(cam, [x + 3 - 5 * (u - 0.5), 9.6, 13.5], [x - 3 + 4 * (u - 0.5), 12.2, -30], 44)
+    drive(t, -0.43 * sin(PI * E(u, 0.13, 0.58)))
+    // Linger by the window, then crane out to the whole bay.
+    if (u < 0.52) shot(cam, [x + 3.1 - 4 * u, 9.12, 4.35 + u], [x, 8.74, 2.1], 34)
     else {
-      const k = E(u, 0.72, 1)
-      shot(cam, [x - 12 - 10 * k, 12 + 12 * k, 20 + 20 * k], [x + 6, 9 + 3 * k, -24], 42)
+      const k = E(u, 0.5, 1.08)
+      shot(cam, [x + 2 - 19 * k, 9.5 + 13 * k, 11 + 25 * k], [x - 3, 10 + 4 * k, -8 - 24 * k], 42)
     }
   }
 }
@@ -740,24 +708,29 @@ function rink(env) {
     const goal = node(p, 0, 0, s * 26)
     for (const x of [-0.91, 0.91]) drum(goal, red, x, 0.61, 0, 0.03, 1.22)
     rod(goal, red, 0.03, [-0.91, 1.22, 0], [0.91, 1.22, 0])
-    tube(goal, red, 0.02, [-0.91, 0.03, 0], [-1, 0.03, s * 0.9], [0, 0.03, s * 1.1], [1, 0.03, s * 0.9], [0.91, 0.03, 0])
+    tube(
+      goal,
+      red,
+      0.02,
+      [-0.91, 0.03, 0],
+      [-1, 0.03, s * 0.9],
+      [0, 0.03, s * 1.1],
+      [1, 0.03, s * 0.9],
+      [0.91, 0.03, 0],
+    )
     const net = finish(0xe3e6e6, 0.9)
     for (let i = 0; i < 15; i++) {
       const x = -0.91 + i * 0.13
       rod(goal, net, 0.004, [x, 1.22, 0], [x, 0.9, s * 0.5])
       rod(goal, net, 0.004, [x, 0.9, s * 0.5], [x, 0.03, s * 1.02])
     }
-    for (let i = 0; i < 9; i++) rod(goal, net, 0.004, [-0.95, 0.1 + i * 0.1, s * (1 - i * 0.055)], [0.95, 0.1 + i * 0.1, s * (1 - i * 0.055)])
+    for (let i = 0; i < 9; i++)
+      rod(goal, net, 0.004, [-0.95, 0.1 + i * 0.1, s * (1 - i * 0.055)], [0.95, 0.1 + i * 0.1, s * (1 - i * 0.055)])
   }
   const puck = drum(p, 0x17181a, 0.35, 0.016, 6.2, 0.038, 0.026)
   return (cam, u, t) => {
     puck.position.z = 6.2
-    glide(
-      cam,
-      [[1.6, 0.34, 9.6], [0, 1.6, -8], 46, 0],
-      [[0.2, 1.15, 5.8], [0, 2.9, -12], 48, 0],
-      E(u, -0.1, 1.1),
-    )
+    glide(cam, [[1.6, 0.34, 9.6], [0, 1.6, -8], 46, 0], [[0.2, 1.15, 5.8], [0, 2.9, -12], 48, 0], E(u, -0.1, 1.1))
     breathe(cam, t, 0.4)
   }
 }
@@ -807,7 +780,14 @@ function carpark(env) {
       g.letterSpacing = '22px'
       g.fillText(name, W / 2, H / 2 + 8)
     })
-    form(s, new T.PlaneGeometry(w * 0.7, 1.5), new T.MeshBasicMaterial({ map: face, color: 0xe0e0e0 }), 0, h - 1.2, 0.235)
+    form(
+      s,
+      new T.PlaneGeometry(w * 0.7, 1.5),
+      new T.MeshBasicMaterial({ map: face, color: 0xe0e0e0 }),
+      0,
+      h - 1.2,
+      0.235,
+    )
     slab(s, lit(0xf3e3c0, 0.62), 0, 1.6, 0.02, w * 0.6, 2.9, 0.06)
     for (let i = 0; i <= 8; i++) slab(s, iron, (i / 8 - 0.5) * w * 0.6, 1.6, 0.08, 0.07, 2.95, 0.08)
     slab(s, iron, 0, 2.45, 0.08, w * 0.6, 0.06, 0.08)
@@ -843,12 +823,7 @@ function carpark(env) {
     rod(c, red, 0.018, [-0.28, 0.99, 0.5], [0.28, 0.99, 0.5])
   }
   return (cam, u, t) => {
-    glide(
-      cam,
-      [[-11, 2.1, 19], [0, 3.1, -14], 43, 0],
-      [[-6.5, 4.2, 17.5], [2, 2.9, -14], 43, 0],
-      E(u, -0.25, 1.25),
-    )
+    glide(cam, [[-11, 2.1, 19], [0, 3.1, -14], 43, 0], [[-6.5, 4.2, 17.5], [2, 2.9, -14], 43, 0], E(u, -0.25, 1.25))
     breathe(cam, t, 0.5)
   }
 }

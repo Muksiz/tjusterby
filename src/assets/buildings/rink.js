@@ -1,4 +1,5 @@
 // The hockey rink.
+import { features, hand } from '../people/features.js'
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
@@ -28,7 +29,21 @@ function rink() {
   // a few players
   const players = []
   for (let k = 0; k < 6; k++) {
-    const p = mesh(merge([part(cyl(.45, .5, 1.4, 6), k < 3 ? 0xd63f2e : 0x2f6fb3, { y: .2 }), part(new THREE.SphereGeometry(.38, 8, 6), 0xf4f4f2, { y: 1.9 }), part(box(.12, .1, 1.6), 0x333333, { x: .4, y: .2, z: .5, ry: .4 })]))
+    const shirt = k < 3 ? 0xd63f2e : 0x2f6fb3
+    const p = mesh(merge([
+      part(cyl(.38, .4, .94, 8), shirt, { y: .64 }),
+      ...[-1, 1].flatMap(side => [
+        part(cyl(.14, .13, .57, 7), 0x283040, { y: .12, z: .19 * side }),
+        part(box(.46, .14, .23), 0x222228, { x: .07, z: .19 * side }),
+        part(cyl(.09, .12, .59, 7), shirt, { x: .27, y: .94, z: .39 * side, rz: .46 }),
+        ...hand(0x273342, .28, .92, .39 * side, .12, side),
+      ]),
+      part(new THREE.SphereGeometry(.31, 10, 8), 0xe0b08a, { y: 1.9 }),
+      ...features(0xe0b08a, 1.9, .31, Math.PI / 2),
+      part(new THREE.SphereGeometry(.35, 10, 6, 0, 6.3, 0, 1.48), 0xf4f4f2, { y: 1.93 }),
+      part(box(.08, .96, .08), 0x333333, { x: .54, y: .44, z: .4, rz: .52 }),
+      part(box(.57, .11, .084), 0x333333, { x: 1, y: .01, z: .4 }),
+    ]))
     p.scale.setScalar(HUMAN_H / 2.28)
     p.position.y = .3
     g.add(p); players.push({ p, ph: k * 1.1, r: 3 + k % 3 * 2.2 })

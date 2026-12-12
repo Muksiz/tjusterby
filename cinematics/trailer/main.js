@@ -1,3 +1,4 @@
+import { loadGallery } from './art/gallery.js'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/rubik/600.css'
@@ -77,6 +78,7 @@ function release(scene) {
 }
 export async function init({ width, height }) {
   await Promise.all([
+    loadGallery(),
     loadMoon(),
     loadMap(),
     loadPainting(),
@@ -137,7 +139,7 @@ export async function init({ width, height }) {
     }
     if (current?.id !== cut.id) load(cut)
     const u = (t - cut.start) / (cut.end - cut.start)
-    current.animate(cam, u, t, (t - 53.89) / beat)
+    current.animate(cam, u, t, (t - 34) / beat)
     for (const run of current.tick) run(t, cam, u)
     retro.uFade.value = fade(t)
     retro.uTime.value = t

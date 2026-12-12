@@ -1,7 +1,6 @@
 // A hand-built touring car. Sill, wheel openings and brightwork all use the same body stations.
 import {
   T,
-  V,
   PI,
   cos,
   sin,
@@ -30,6 +29,7 @@ import {
   mist,
   bitmap,
 } from './workshop.js'
+import { buildDriver } from '../../intro/gfx/driver.js'
 import { wheel } from './transport.js'
 const paint = new T.MeshPhysicalMaterial({
   color: 0xad2016,
@@ -269,6 +269,13 @@ export function cabriolet(p) {
   brightwork(body)
   seats(body)
   const steering = dash(body)
+  const driver = buildDriver({ env: null })
+  driver.position.set(0.39, 0.15, 0.768)
+  driver.userData.phone.visible = false
+  body.add(driver)
+  const steerPivot = node(steering)
+  steerPivot.rotation.y = PI / 2
+  steerPivot.scale.setScalar(0.87)
   const running = []
   for (const s of [-1, 1]) {
     for (const sign of [-1, 1]) {
@@ -303,10 +310,11 @@ export function cabriolet(p) {
       steering.rotation.x = 0.064 * sin(d * 0.22)
       reflector.intensity = 0.088 + 0.029 * sin(0.23 * d)
     },
-    grip(side) {
-      const target = V(0, 0.026, 0.162 * side)
-      steering.updateMatrix()
-      return target.applyMatrix4(steering.matrix)
+    drive(t, yaw, pitch = 0) {
+      body.updateMatrixWorld(true)
+      driver.userData.update(3 + sin(t), { steerPivot, accelKick: 0 })
+      driver.userData.head.rotation.y = yaw
+      driver.userData.head.rotation.z += pitch
     },
   }
 }

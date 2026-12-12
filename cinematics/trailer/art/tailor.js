@@ -101,20 +101,20 @@ function shirtFront(body, m, id) {
     const wing = node(body)
     wing.scale.x = s
     cut(wing, contrast, [
-      [0.013, 0.456, 0.124],
+      [0.013, 0.456, 0.135],
       [0.071, 0.512, 0.045],
       [0.104, 0.458, 0.101],
-      [0.069, 0.397, 0.136],
+      [0.069, 0.397, 0.148],
     ])
     tube(wing, lining, 0.0015, [0.012, 0.456, 0.126], [0.068, 0.398, 0.137], [0.101, 0.456, 0.103])
   }
-  tube(body, contrast, 0.008, [0, 0.428, 0.133], [0, 0.277, 0.128], [0, 0.064, 0.119])
+  tube(body, contrast, 0.008, [0, 0.428, 0.14], [0, 0.277, 0.137], [0, 0.064, 0.119])
   for (let i = 0; i < 5; i++) {
     const y = 0.403 - 0.076 * i
-    const z = 0.14 - 0.004 * i
+    const z = 0.146 - 0.004 * i
     oval(body, cream, 0, y, z, 0.005, 0.005, 0.0028)
   }
-  const pocket = node(body, 0.099, 0.311, 0.11)
+  const pocket = node(body, 0.099, 0.311, 0.123)
   pocket.rotation.y = 0.445
   cut(pocket, contrast, [
     [-0.044, 0.05, 0.009],

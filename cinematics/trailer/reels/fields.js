@@ -1,11 +1,8 @@
 // Open ground, where things have been let out to play.
 import { refinery } from '../art/transport.js'
-import { cow } from '../art/cow.js'
-import { volume } from '../art/clouds.js'
 import { birch } from '../art/weather.js'
-import { mood, moon, door, chair, television, ring } from '../art/dream.js'
-import { vertigo, glide, breathe, orbit, crane } from '../art/lens.js'
-import { hall } from './roads.js'
+import { mood, door, chair, ring } from '../art/dream.js'
+import { vertigo, breathe, orbit } from '../art/lens.js'
 import {
   T,
   PI,
@@ -16,14 +13,12 @@ import {
   black,
   red,
   iron,
-  oak,
   node,
   slab,
   oval,
   drum,
   rod,
   tube,
-  hoop,
   light,
   lit,
   finish,
@@ -66,59 +61,6 @@ function doors(env) {
     far.forEach((d, i) => (d.position.y = -2.3 * (1 - E(u, 0.1 + 0.012 * i, 0.4 + 0.012 * i))))
     // One take down the row; the lens tightens so the last door never gets smaller.
     vertigo(cam, [0, 1.35, -26], [0.02 * sin(t), 0.012, 1], 33, 17, 6.2, E(u, -0.1, 1.1), 0.02 * sin(t * 0.6))
-  }
-}
-
-// A datacenter that has come loose and rests on weather.
-function afloat(env) {
-  const p = env.set('clear', 'field', 60)
-  mood(env, 'sunny', 0.0034)
-  const site = node(p, 0, 16, -58)
-  const mill = hall(site, 0, 0)
-  mill.scale.setScalar(0.72)
-  const bed = volume(env, 'heap', [0, 12, -52], [96, 21, 46], { density: 1.5, detail: 2.6, seed: 4, steps: 72 })
-  const cords = range(9, (i) => {
-    const x = (i - 4) * 6.2
-    return tube(
-      p,
-      black,
-      0.07,
-      [x, 15, -52],
-      [x * 0.8, 7, -44],
-      [x * 0.5 + 1, 2, -36],
-      [x * 0.3, 0.2, -32],
-      [x * 0.24, 0.05, -20],
-    )
-  })
-  const herd = range(7, (i) => {
-    const c = cow(p, i + 2)
-    c.root.position.set(-8 + i * 2.9, 0, -12 - 3 * sin(i * 4))
-    c.root.rotation.y = 1.3 + 0.7 * sin(i * 3) + (i % 2 ? PI : 0)
-    return c
-  })
-  // Rows of status lights down the long wall, so the building looks awake.
-  const status = range(4, (k) =>
-    instances(
-      mill,
-      new T.BoxGeometry(0.5, 0.2, 0.1),
-      lit([0x9fd4e6, 0xd9c9a0, 0x9fd4e6, 0xbfd0dc][k], 1.3),
-      90,
-      (o, i) => {
-        const j = i * 4 + k
-        o.position.set((j % 60) * 1.2 - 35.4, 2.2 + Math.floor(j / 60) * 2.2, 16.12)
-      },
-    ),
-  )
-  const beacon = range(5, (i) => oval(site, lit(0xff4116, 2), (i - 2) * 12, 12, 11.6, 0.24))
-  return (cam, u, t, beat) => {
-    site.position.y = 15 + 3 * E(u)
-    bed.position.y = 11 + 3 * E(u)
-    status.forEach((s, k) => (s.visible = sin(t * 1.4 + k * 1.9) > -0.8))
-    cords.forEach((c, i) => (c.rotation.z = 0.006 * sin(t + i)))
-    herd.forEach((c, i) => c.live(t + i, 0, 0.3 * sin(i * 2)))
-    beacon.forEach((b) => (b.visible = ((beat % 2) + 2) % 2 < 1))
-    crane(cam, 1.1 + 2 * u, 1.5, [0, 0, -2], 1, 50)
-    glide(cam, [[-9, 1.2, 3], [-2, 5, -30], 48, 0.06], [[5, 2.6, 6], [0, 15, -50], 50, -0.04], E(u, 0, 1))
   }
 }
 
@@ -170,40 +112,6 @@ function cake(env) {
   }
 }
 
-// Bales roll uphill and off the edge of the field.
-function bales(env) {
-  const p = env.set('amber', 'grass', 24)
-  mood(env, 'golden')
-  const straw = surfaceMat(0xe4b76a, 'straw', 3)
-  const make = (x, z, r) => {
-    const hub = node(p, x, r, z)
-    hub.scale.setScalar(r)
-    const body = drum(hub, straw, 0, 0, 0, 1, 1.5, 'z')
-    for (let j = 0; j < 22; j++) hoop(hub, 0xb07733, 0, 0, 0.752, (j + 1) * 0.044, 0.008)
-    for (let i = 0; i < 70; i++) {
-      const a = i * 11.13,
-        q = 0.97 * (i / 70) ** 0.5
-      rod(hub, 0xf4ca6b, 0.007, [q * sin(a), q * cos(a), 0.76], [q * sin(a + 0.15), q * cos(a + 0.15), 0.762])
-    }
-    return { hub, body, r, x, z }
-  }
-  const herd = range(11, (i) => make(0, 1 - 3 * i, 0.86 + 0.16 * sin(i * 4)))
-  env.sky.uniforms.uGlow.value.multiplyScalar(0.12)
-  const m = moon(p, 10, 34, -210, 9, 0xdcc3a2, 0.3, 0xb9a68c)
-  const scare = node(p, -5.4, 0, -3)
-  const ramp = (x) => (x > 0 ? 0.1 * x * x : 0)
-  rod(scare, oak, 0.05, [0, 0, 0], [0, 2.1, 0])
-  return (cam, u) => {
-    herd.forEach(({ hub, r, z }, i) => {
-      const x = -9 - 1.5 * i + 17 * u + 1.4 * sin(i * 2) + 4 * E(u, 0.3, 1)
-      hub.position.set(x, r + ramp(x + 2) * 0.9, z)
-      hub.rotation.z = -x / r
-    })
-    m.root.position.y = 20 + 8 * u
-    shot(cam, [-3.4 + 2.2 * u, 0.5 + 0.8 * u, 9.2], [-0.6 + 2 * u, 1.9 + 2.3 * u, -4], 45, -0.1 + 0.07 * u)
-  }
-}
-
 // The dance floor on the longest evening of the year. The chairs waltz.
 function ballroom(env) {
   const p = env.set('morning', 'field', 16)
@@ -237,9 +145,7 @@ function ballroom(env) {
   const strings = range(5, (i) => {
     const wire = range(17, (j) => [j * 0.847 - 6.731, 4.1 - 0.862 * sin((j * PI) / 16), 2.2 * (i - 2)])
     tube(p, iron, 0.011, ...wire)
-    return wire.map((q) =>
-      oval(p, lit(0xffc27a, 2), q[0], q[1] - 0.06, q[2], 0.055),
-    )
+    return wire.map((q) => oval(p, lit(0xffc27a, 2), q[0], q[1] - 0.06, q[2], 0.055))
   })
   const couples = range(6, (i) => {
     const pair = node(p)
@@ -264,11 +170,7 @@ function ballroom(env) {
     couples.forEach(({ pair, a, b }, i) => {
       const around = (i * tau) / 6 + waltz * 0.42
       const r = 2.9 + 0.3 * sin(waltz + i)
-      pair.position.set(
-        r * 1.25 * sin(around),
-        0.09 + 0.05 * Math.abs(sin(waltz * 3 + i)),
-        r * cos(around) - 0.4,
-      )
+      pair.position.set(r * 1.25 * sin(around), 0.09 + 0.05 * Math.abs(sin(waltz * 3 + i)), r * cos(around) - 0.4)
       pair.rotation.y = waltz * 2 + i
       a.rotation.x = 0.05 * sin(waltz * 3)
       b.rotation.x = -0.05 * sin(waltz * 3 + 1)
@@ -298,20 +200,5 @@ function ballroom(env) {
   }
 }
 
-// Every television in Tjusterby is showing the same test card.
-function broadcast(env) {
-  const p = env.set('clear', 'grass', 16)
-  mood(env, 'sunny')
-  const sets = range(15, (i) => {
-    const tv = television(p, 3.4 * sin(i * 2.4) + (i % 2 ? 1 : -1), 0.15, -1 - i * 1.3, 0.9 + 0.4 * ((i * 0.37) % 1))
-    tv.root.rotation.y = -0.2 * sin(i * 2.4)
-    return tv
-  })
-  return (cam, u, t) => {
-    sets.forEach((s, i) => s.play(t + i * 0.34))
-    shot(cam, [0.7 - 1.2 * u, 1.35, 5.2 - 1.2 * u], [0, 0.75, -2], 40, 0.02)
-  }
-}
-
-const fields = { doors, cumulus: afloat, cake, bales, ballroom, broadcast }
+const fields = { doors, cake, ballroom }
 export const field = (env, id) => fields[id]?.(env)

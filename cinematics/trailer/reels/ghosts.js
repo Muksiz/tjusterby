@@ -1,5 +1,4 @@
 import { mood } from '../art/dream.js'
-import { countryBus } from '../art/transit.js'
 import { rackFurniture } from '../art/municipality.js'
 import {
   T,
@@ -7,7 +6,6 @@ import {
   tau,
   sin,
   cos,
-  cream,
   black,
   iron,
   steel,
@@ -15,13 +13,13 @@ import {
   node,
   slab,
   drum,
+  tube,
   rod,
   lit,
   shot,
   E,
   instances,
   finish,
-  type,
 } from '../art/workshop.js'
 
 function servers(e, odd) {
@@ -69,6 +67,34 @@ function servers(e, odd) {
     slab(p, lit(0xfff4e4, 1), 0, 3.161, 10 - 5.8 * i, 1.142, 0.063, 0.12)
     if (!odd) slab(p, lit(0xfff4d8), 0, 5.342, 8.52 - i * 2.7, 28, 0.044, 0.094)
   }
+  // Per-server drive sleds, vent slots, handles and a service tag.
+  const repeat = (m, w, h, d, x, y, z, copies = 1, step = 0) => {
+    instances(rows, new T.BoxGeometry(w, h, d).translate(x, y, z), m, n * 16 * copies, (o, i) => {
+      rack(o, Math.floor(i / copies))
+      o.position.z += step * (i % copies)
+    }).castShadow = false
+  }
+  repeat(black, 0.022, 0.079, 0.084, -0.596, 0, -0.469, 8, 0.096)
+  repeat(steel, 0.026, 0.015, 0.065, -0.609, -0.023, -0.469, 8, 0.096)
+  repeat(iron, 0.041, 0.105, 0.023, -0.61, 0, -0.568, 2, 1.137)
+  repeat(0xe4ddca, 0.012, 0.029, 0.094, -0.604, 0.026, 0.177)
+  // Patch leads drop in bundles between adjacent units. Keep the cable runs in rack space.
+  for (const s of [-1, 1])
+    for (let i = 0; i < (odd ? 26 : 6); i++) {
+      const z = 11 - 1.34 * i
+      for (let k = 0; k < 6; k++) {
+        const y = 0.141 + 0.306 * k
+        tube(
+          rows,
+          [0xc8902b, 0x2358a2, 0x174139][(i + k) % 3],
+          0.009,
+          [s * 0.96, y, z + 0.23],
+          [s * 0.842, y - 0.044, z + 0.37],
+          [s * 0.796, y + 0.049, z + 0.47],
+          [s * 0.96, y + 0.153, z + 0.39],
+        )
+      }
+    }
   const chair = node(p, 0, 0, -42)
   chair.visible = odd
   drum(chair, steel, 0, 0.3, 0, 0.042, 0.546)
@@ -93,9 +119,7 @@ function servers(e, odd) {
     leds.forEach((v, i) =>
       v.color
         .set([0xd98a30, 0x4fa6d8, 0x4fa6d8, 0x58b890][i])
-        .multiplyScalar(
-          0.5 + (odd ? 0.35 * E(u, 0.08, 0.79) * thump : 0) + 0.25 * cos(t * 5 + i * 13),
-        ),
+        .multiplyScalar(0.5 + (odd ? 0.35 * E(u, 0.08, 0.79) * thump : 0) + 0.25 * cos(t * 5 + i * 13)),
     )
     if (odd) {
       const z = 8 - 46.14 * u
@@ -107,26 +131,4 @@ function servers(e, odd) {
 }
 export function ghosts(env, id) {
   if (id === 'racks' || id === 'pulse') return servers(env, id === 'pulse')
-  if (id === 'lastbus') {
-    const p = env.set('clear', 'grass')
-    mood(env, 'sunny')
-    slab(p, iron, 0, 0.12, -2.52, 71, 0.34, 4.01)
-    drum(p, steel, -1.936, 1.41, 0.2, 0.04, 2.42)
-    type(p, '848  TJUSTERBY', 2.24, 0.492, -1.936, 2.55, 0.269, 'white', '#17365e')
-    slab(p, cream, -1.93, 1.571, 0.255, 0.681, 0.916, 0.048)
-    for (let i = 0; i < 11; i++) slab(p, 0xb5b6b5, -1.93, 1.254 + i * 0.064, 0.281, 0.523, 0.002, 0.003)
-    const bus = node(p)
-    const open = countryBus(bus)
-    return (cam, u) => {
-      bus.position.set(-15 + 12.14 * (1 - (1 - Math.min(1, u / 0.568)) ** 2), 0.29, -2.259)
-      open(E(u, 0.55, 0.748))
-      const push = E(u, 0.68, 1)
-      shot(
-        cam,
-        [-1.1 + 1.5 * u + 0.371 * push, 1.683 + 0.339 * push, 5.791 - 1.69 * u - 3.328 * push],
-        [-0.81 + 1.371 * E(u, 0.42, 0.89), 1.97 + 0.331 * push, -0.61 - 0.748 * push],
-        39 + 7 * push,
-      )
-    }
-  }
 }
