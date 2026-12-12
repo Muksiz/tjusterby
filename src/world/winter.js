@@ -123,7 +123,10 @@ function snowfall(n) {
 }
 
 // set(on) switches the season; update() fades the snow, freezes the water and hides the boats on the ice
-export function buildWinter(scene, { water, boats, quality, reduce, roads = false }) {
+// renderer: sends the roads' snow texture to the GPU each time it changes (three refreshes a static mesh's shared
+// uniforms every frame, but its textures only when something else about it changes, a turn of the camera say: the
+// levels would run ahead of the texture, and the roads clear or fill as the view moves)
+export function buildWinter(scene, { water, boats, quality, reduce, roads = false, renderer = null }) {
   const wm = water.material
   const summer = { color: wm.color.clone(), opacity: wm.opacity, roughness: wm.roughness, ns: wm.normalScale.x }
   const ice = new THREE.Color(0x8fb2c4)
@@ -146,6 +149,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
     else if (rows) field.encode(bytes, rows[0], rows[1])
     else return
     roadTex.needsUpdate = true
+    renderer?.initTexture?.(roadTex)
     uRoadAt.value = field.encLevel
   }
   const fieldFor = () => { if (!field) { field = roadSnowField(); field.reset() } }
