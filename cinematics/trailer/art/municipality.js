@@ -95,7 +95,7 @@ export function harbour(p) {
         rod(rack, safety, 0.034, [-1.56, k + 1.72, s * 1.23], [1.56, k + 1.72, s * 1.23])
         for (let b = -2; b <= 2; b++) drum(rack, safety, b * 0.669, k + 1.36, s * 1.23, 0.019, 0.78)
       }
-      slab(rack, lit(0xff9a22, 5), 0.822, k + 1.25, 1.42, 0.27, 0.15, 0.13)
+      slab(rack, lit(0xffb866, 1.5), 0.822, k + 1.25, 1.42, 0.27, 0.15, 0.13)
     }
     drum(rack, steel, 0, h * 0.51, 0, 0.964, h)
     oval(rack, steel, 0, h, 0, 0.941, 0.788, 0.941)
@@ -120,7 +120,7 @@ export function shipDetails(ship) {
     drum(bridge, red, x, 1.219, -1.207, 0.656, 0.363)
   }
   for (let i = 0; i < 3; i++) rod(bridge, steel, 0.062, [-1.767, 0.871 + i, 0], [1.767, 0.871 + i, 0])
-  oval(bridge, lit(0xff4120, 5), 0, 3.175, 0, 0.091)
+  oval(bridge, lit(0xff4120, 2), 0, 3.175, 0, 0.091)
   rod(ship, steel, 0.127, [23, 3, 0], [23, 7.9, 0])
   rod(ship, iron, 0.043, [22.927, 7.741, 0], [28, 3.167, 0.137])
   rod(ship, iron, 0.048, [23, 7.5, 0], [16, 3.919, 0])
@@ -136,7 +136,7 @@ export function shipDetails(ship) {
 }
 
 export function rackFurniture(p, odd) {
-  const neon = lit(0xbde7fa, 1.47)
+  const neon = lit(0xd5e2e6, 1)
   const tray = finish(0x435463, 0.36, 0.58)
   const wires = [0x963321, 0x166bc8, 0x172b33, 0xbf8426]
   const n = odd ? 22 : 8
@@ -162,7 +162,7 @@ export function rackFurniture(p, odd) {
     slab(p, neon, x, 3.122, 12.027, 1.76, 0.064, 0.12)
   }
   if (!odd) {
-    for (let i = -2; i <= 2; i++) light(p, 0x71b9ff, 5, i * 6, 2.89, 12)
+    for (let i = -2; i <= 2; i++) light(p, 0x9fc0d8, 3, i * 6, 2.89, 12)
     for (let i = 0; i < 10; i++) {
       const x = i * 3.11 - 13.995
       slab(p, iron, x, 1.3, 11.715, 1.094, 2.583, 0.069)
@@ -171,41 +171,6 @@ export function rackFurniture(p, odd) {
     }
   }
 }
-export function schoolDesk(p, x, z) {
-  const desk = node(p, x, 0, z)
-  const ply = surfaceMat(0xc79462, 'oak', 1, 0.46, 0.0017)
-  slab(desk, ply, 0, 0.761, 0, 1.273, 0.041, 0.626, 0.015)
-  for (const s of [-1, 1]) {
-    const frame = node(desk, 0.486 * s, 0, 0)
-    tube(frame, iron, 0.022, [0, 0.761, -0.211], [0, 0.05, -0.211], [0, 0.023, 0.211], [0, 0.76, 0.211])
-    oval(frame, black, 0, 0.017, 0.219, 0.031, 0.018, 0.036)
-  }
-  slab(desk, iron, 0, 0.597, -0.199, 1.017, 0.201, 0.039)
-  const chair = node(desk, 0, 0, -0.579)
-  slab(chair, ply, 0, 0.437, 0, 0.512, 0.033, 0.464, 0.014)
-  slab(chair, ply, 0, 0.769, -0.241, 0.504, 0.213, 0.047, 0.017).rotation.x = -0.14
-  for (const s of [-1, 1]) {
-    rod(chair, iron, 0.018, [s * 0.193, 0, -0.21], [s * 0.193, 0.83, -0.239])
-    rod(chair, iron, 0.018, [s * 0.211, 0, 0.216], [s * 0.192, 0.427, 0.167])
-  }
-  return desk
-}
-
-export function notebook(p, x, y, z) {
-  const book = node(p, x, y, z)
-  book.rotation.y = 0.173
-  slab(book, 0x643a32, 0, 0, 0, 0.407, 0.012, 0.301, 0.004)
-  for (const side of [-1, 1]) {
-    const page = node(book)
-    page.rotation.z = side * 0.032
-    slab(page, cream, side * 0.1, 0.008, 0, 0.198, 0.006, 0.292)
-    for (let i = 0; i < 18; i++) slab(page, 0x748591, side * 0.107, 0.0111, 0.127 - 0.015 * i, 0.158, 0.0001, 0.0006)
-  }
-  for (let i = 0; i < 14; i++) hoop(book, iron, 0, 0.009, i * 0.02 - 0.127, 0.007, 0.0012)
-  rod(book, 0xe89c34, 0.005, [-0.111, 0.021, 0.087], [0.061, 0.021, 0.043])
-  rod(book, black, 0.003, [0.061, 0.021, 0.043], [0.069, 0.021, 0.041])
-}
-
 export function railDetails(set) {
   const tint = finish(0x526369, 0.16, 0.41)
   for (let j = 0; j < 5; j++) {

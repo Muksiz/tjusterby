@@ -2,7 +2,7 @@ import { waist, torso, shoes, watch, cuff } from './tailor.js'
 import { portrait } from './portraits.js'
 import { T, V, PI, cos, sin, range, node, slab, oval, form, drum, fit, surfaceMat, brass, cream } from './workshop.js'
 
-const cloth = [0x304c62, 0xa94e2e, 0xbca069, 0x243146, 0x34615c, 0x694654].map((c) =>
+const cloth = [0x304c62, 0xa94e2e, 0xbca069, 0x243146, 0x34615c, 0x694654, 0xd6d2c6, 0x7d9299, 0x77352d].map((c) =>
   surfaceMat(c, 'linen', 2, 0.92, 0.0016),
 )
 

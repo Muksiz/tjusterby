@@ -1,6 +1,8 @@
-// Under the surface: a glass tunnel full of visitors, and Hammars at the bottom of the bay.
+// Under the surface: an empty passage through a drowned city, and Hammars at the bottom of the bay.
 import { perch } from '../art/shore.js'
-import { cottage } from '../art/town.js'
+import { city, bolts } from '../art/city.js'
+import { gloss } from '../art/dream.js'
+import { house } from '../art/village.js'
 import { player } from '../art/players.js'
 import { glide, breathe } from '../art/lens.js'
 import { bubbles, jelly, kelp, rays, reef, seal, ceiling, seabed, waterColumn, whale } from '../art/ocean.js'
@@ -16,6 +18,7 @@ import {
   light,
   lit,
   node,
+  oval,
   range,
   rod,
   slab,
@@ -45,103 +48,89 @@ function school(p, n, size, place) {
     })
 }
 
-// A walk through the aquarium. Everyone in the tank is at least as curious as the visitors.
-function aquarium(env) {
+// A passage through a drowned city. The signs are still on; everybody has left.
+function drowned(env) {
   const p = env.set('room', 'inside')
-  waterColumn(env, 0.022)
+  waterColumn(env, 0.0165, 0.2)
+  env.ambient = 0.12
   env.noDOF = true
-  env.tick.push(seabed(p, -2.6), ceiling(p, 13), rays(p, 10, 13))
+  const glow = city(p)
   const R = 2.7
-  slab(p, finish(0x8fc4c8, 0.25), 0, -0.09, -18, 4.7, 0.18, 60)
-  slab(p, finish(0x2f9fb8, 0.4), 0, 0.012, -18, 2, 0.02, 60)
+  const brass = finish(0x6f5a34, 0.38, 0.8),
+    dark = finish(0x1b2322, 0.6, 0.3)
+  const floor = finish(0x18201f, 0.2, 0.1)
+  floor.opacity = 0.72
+  gloss(p, 0, 0, -18, 4.6, 60, floor, 0x8a9490)
+  // an inlay of brass fans down the middle
+  for (let i = 0; i < 20; i++)
+    for (let k = 0; k < 3; k++) {
+      const fan = form(p, new T.TorusGeometry(0.42 + k * 0.3, 0.012, 6, 32, PI), brass, 0, 0.004, 9 - i * 2.4)
+      fan.rotation.x = -PI / 2
+    }
   for (const s of [-1, 1]) {
-    slab(p, lit(0xffd98a, 1.1), s * 1.04, 0.03, -18, 0.05, 0.03, 60)
-    slab(p, 0xa9cfd0, s * 2.45, 0.2, -18, 0.24, 0.5, 60, 0.05)
-    rod(p, finish(0xffc53d, 0.3, 0.3), 0.035, [s * 2.2, 1, 12], [s * 2.2, 1, -48])
-    for (let i = 0; i < 15; i++) rod(p, cream, 0.02, [s * 2.2, 0, 10 - 4 * i], [s * 2.2, 1, 10 - 4 * i])
+    slab(p, brass, s * 1.5, 0.006, -18, 0.04, 0.006, 60)
+    slab(p, dark, s * 2.45, 0.2, -18, 0.3, 0.55, 60, 0.05)
+    slab(p, brass, s * 2.29, 0.48, -18, 0.03, 0.04, 60)
   }
-  const glass = finish(0xbff4ff, 0.03, 0, { transparent: true, opacity: 0.09, side: T.DoubleSide, depthWrite: false })
+  const glass = finish(0x9fd0cc, 0.03, 0, { transparent: true, opacity: 0.07, side: T.DoubleSide, depthWrite: false })
   const tube = form(p, new T.CylinderGeometry(R, R, 60, 64, 1, true, -PI / 2, PI), glass, 0, 0.4, -18)
   tube.rotation.x = -PI / 2
   tube.castShadow = tube.receiveShadow = false
-  for (let i = 0; i < 11; i++) {
-    const rib = form(p, new T.TorusGeometry(R, 0.055, 12, 72, PI), finish(0xf7fffb, 0.3), 0, 0.4, 8 - 5 * i)
-    rib.castShadow = false
+  for (let i = 0; i < 13; i++) {
+    const z = 8 - 4 * i
+    form(p, new T.TorusGeometry(R, 0.1, 10, 72, PI), dark, 0, 0.4, z)
+    form(p, new T.TorusGeometry(R - 0.09, 0.028, 8, 72, PI), brass, 0, 0.4, z)
+    bolts(p, R - 0.1, z + 0.1)
   }
-  light(p, 0xd8fbff, 5, 0, 2.6, 2)
-  light(p, 0xfff0d0, 5, 0, 2.6, -6)
-  light(p, 0xd8fbff, 5, 0, 2.6, -14)
-  const key = new T.DirectionalLight(0xd9fbff, 1)
-  key.position.set(3, 12, 5)
-  p.add(key)
-  for (const s of [-1, 1]) reef(p, s * 8, -2.6, -10, 6, 17, 34, s + 3)
-  const weeds = range(26, (i) =>
-    kelp(p, (i % 2 ? 1 : -1) * (4.2 + 5 * ((i * 0.618) % 1)), -2.6, 4 - 1.7 * i, 4 + 3 * ((i * 0.37) % 1), i),
-  )
-  const over = school(p, 26, 1.9, (i, t) => {
-    const a = t * 0.2 + i * 0.5
-    return [5.6 * sin(a) + 1.2 * sin(i), 4.7 + 1.6 * sin(i * 1.7) + 0.2 * sin(t + i), -8 + 9 * cos(a) + cos(i * 3)]
+  for (let i = 1; i < 6; i++) {
+    const a = (i * PI) / 6
+    rod(p, dark, 0.03, [R * cos(a), 0.4 + R * sin(a), 12], [R * cos(a), 0.4 + R * sin(a), -48])
+  }
+  // Sconces shaped like shells. Most still work.
+  const sconces = range(12, (i) => {
+    const s = i % 2 ? 1 : -1,
+      g = node(p, s * 2.28, 1.15, 4 - 4 * Math.floor(i / 2))
+    for (const y of [-0.13, -0.09, 0.13]) slab(g, brass, 0, y, 0, 0.12, 0.018, 0.2)
+    const bulb = oval(g, lit(0xffb765, 1.2), -s * 0.03, 0, 0, 0.035, 0.1, 0.06)
+    const lamp = i < 8 ? light(g, 0xff9d4a, 1.6, -s * 0.25, 0.1, 0) : null
+    return { bulb, lamp, dead: i === 3 || i === 6 }
   })
-  const beside = school(p, 18, 2.3, (i, t) => [
-    (i % 2 ? 1 : -1) * (3.7 + 2.4 * ((i * 0.618) % 1)),
-    0.5 + 2.4 * ((i * 0.37) % 1) + 0.16 * sin(t * 1.4 + i),
-    6 - ((i * 2.3 + (t - 160) * 1.3) % 30),
-  ])
-  const pups = [seal(p, 0x8aa0b4), seal(p, 0xb7a58f)]
-  const jellies = range(9, (i) => jelly(p, [0xff9ac8, 0xffd27a, 0xb9a2ff][i % 3], 0.5 + 0.3 * ((i * 0.618) % 1)))
+  const bench = node(p, 1.75, 0, -5.6)
+  slab(bench, finish(0x3c1f18, 0.5), 0, 0.42, 0, 0.5, 0.09, 1.7, 0.03)
+  for (const z of [-0.7, 0.7]) slab(bench, brass, 0, 0.2, z, 0.42, 0.4, 0.05)
+  const moonlight = new T.DirectionalLight(0x6fb7b4, 0.35)
+  moonlight.position.set(3, 12, 5)
+  p.add(moonlight)
+  const over = school(p, 22, 1.5, (i, t) => {
+    const a = t * 0.12 + i * 0.3
+    return [9 * sin(a) + 1.2 * sin(i), 5.4 + 2 * sin(i * 1.7), -14 + 10 * cos(a) + cos(i * 3)]
+  })
   const giant = whale(p)
-  const fizz = bubbles(p, 420, [0, 4, -12], [15, 14, 34])
-  const guests = [player(p, 1), player(p, 5), player(p, 0)]
+  const fizz = bubbles(p, 260, [0, 4, -12], [15, 14, 34])
+  // one leak
+  const drops = range(9, () => oval(p, finish(0xcfe6e2, 0.05, 0.2), 0, 0, 0, 0.007, 0.024, 0.007))
   return (cam, u, t) => {
+    glow(t)
     over(t)
-    beside(t)
     fizz(t)
-    weeds.forEach((w) => w(t))
-    jellies.forEach((j, i) => {
-      j.pulse(t + i)
-      j.root.position.set(
-        4.6 * sin(i * 2.4) + (i % 2 ? 3 : -3),
-        3.4 + 2 * sin(i * 1.3) + 0.4 * sin(t * 0.7 + i),
-        -3 - 2.4 * i,
-      )
+    sconces.forEach(({ bulb, lamp, dead }, i) => {
+      const on = dead ? +(sin(t * 13 + i) + sin(t * 7.7) > 1.2) * 0.6 : 0.95 + 0.05 * sin(t * 19 + i)
+      bulb.material.color.set(0xffb765).multiplyScalar(0.1 + 1.1 * on)
+      if (lamp) lamp.intensity = 1.6 * on
     })
-    // One seal loops the loop over the visitors; the other presses its nose to the glass.
-    const a = t * 1.25
-    pups[0].swim(t)
-    pups[0].root.position.set(3.7 * cos(a), 3.7 + 0.7 * sin(a * 2), -5 + 2.4 * sin(a))
-    pups[0].root.rotation.set(0.4 * sin(a), -a - PI / 2, 0.3 * cos(a * 2), 'YXZ')
-    pups[1].swim(t)
-    pups[1].root.position.set(-3.35, 1.65 + 0.09 * sin(t * 2), -4.2)
-    pups[1].root.rotation.set(0, 0.15 * sin(t), 0.12)
-    giant.swim(t)
-    giant.root.position.set(13 - 19 * u, 9.1, -20)
-    const wave = sin(t * 9)
-    guests[0].pose(t, {
-      at: [-1.25, 0.94, -4.1],
-      turn: -PI / 2 + 0.2,
-      pitch: -0.1,
-      smile: 1,
-      open: 0.4,
-      hands: [undefined, [0.36 + 0.1 * wave, 0.72, 0.16]],
-      wrists: [undefined, [0, 0, 0.4 * wave]],
+    drops.forEach((d, i) => {
+      const a = (t * 1.6 + i / 9) % 1
+      d.position.set(-0.6 + 0.02 * sin(i * 5), 3 - 3 * a * a, -2.6)
     })
-    guests[1].pose(t, {
-      at: [0.9, 0.94, -6.4],
-      turn: 0.5,
-      pitch: -0.5,
-      smile: 1,
-      open: 0.6,
-      gaze: 0.2,
-      hands: [[-0.12, 0.8, 0.3], undefined],
-    })
-    guests[2].pose(t, { at: [1.35, 0.94, -5.7], turn: -0.4, pitch: -0.42, smile: 0.9, yaw: 0.2 })
+    giant.swim(t * 0.6)
+    giant.root.position.set(17 - 17 * u, 10.5, -27)
     glide(
       cam,
-      [[0.5, 1.2, 5.6], [-0.2, 2, -5], 56, 0.03],
-      [[-0.1, 1.5, -0.6], [-0.5, 2.5, -8], 62, -0.04],
-      E(u, -0.1, 1.1),
+      [[0.25, 1.25, 5.8], [-0.4, 2.35, -6], 60, 0.02],
+      [[-0.1, 1.5, -0.2], [0.15, 3.1, -9], 60, -0.02],
+      E(u, -0.15, 1.15),
     )
-    breathe(cam, t, 1.2)
+    breathe(cam, t, 0.9)
   }
 }
 
@@ -150,12 +139,12 @@ function sunken(env) {
   const p = env.set('room', 'inside')
   waterColumn(env, 0.017)
   env.noDOF = true
-  env.tick.push(seabed(p, 0), ceiling(p, 17), rays(p, 16, 17))
+  env.tick.push(seabed(p, 0), ceiling(p, 17), rays(p, 5, 17))
   const key = new T.DirectionalLight(0xd9faff, 1.25)
   key.position.set(6, 16, 8)
   p.add(key)
   for (let i = 0; i < 7; i++) {
-    const h = cottage(p, -16 + 5.6 * i + (i % 2), -9 - 5 * (i % 3), true)
+    const h = house(p, -21 + 9.5 * i, -9 - 6 * (i % 3), i, i % 2 === 0)
     h.rotation.y = 0.3 * sin(i * 3)
     h.rotation.z = 0.03 * sin(i * 5)
   }
@@ -174,8 +163,8 @@ function sunken(env) {
     return [r * 1.3 * sin(a) + 1, 4.6 + 1.5 * sin(i * 1.3) + 0.6 * sin(a * 2), -4 + r * cos(a)]
   })
   const pups = range(3, (i) => seal(p, [0x8aa0b4, 0xb7a58f, 0x71899c][i]))
-  const jellies = range(14, (i) =>
-    jelly(p, [0xff9ac8, 0xffd27a, 0xb9a2ff, 0x9cf0d0][i % 4], 0.6 + 0.5 * ((i * 0.618) % 1)),
+  const jellies = range(6, (i) =>
+    jelly(p, [0xc9b9b4, 0xb9b4a0, 0xa9b4c4, 0xa9c4bd][i % 4], 0.6 + 0.5 * ((i * 0.618) % 1)),
   )
   const giant = whale(p)
   const fizz = bubbles(p, 620, [0, 8, -5], [34, 17, 26])
@@ -237,5 +226,5 @@ function sunken(env) {
   }
 }
 
-const places = { aquarium, reef: sunken }
+const places = { city: drowned, reef: sunken }
 export const deep = (env, id) => places[id]?.(env)

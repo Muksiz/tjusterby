@@ -394,7 +394,7 @@ export function buildDriver({ env }) {
   const qClip = new THREE.Quaternion(), qHeld = new THREE.Quaternion(), m4 = new THREE.Matrix4()
   const faceQ = (from, to, out) => out.setFromRotationMatrix(m4.lookAt(to, from, v(0, 1, 0))) // +z towards to
 
-  d.userData.update = (t, { steerPivot, accelKick, onArm }) => {
+  d.userData.update = (t, { steerPivot, accelKick, onArm, reachOut }) => {
     d.updateMatrixWorld(true)
     const lift = DRIVER.lift(t), look = DRIVER.look(t), smile = DRIVER.smile(t), thumb = DRIVER.thumb(t), state = DRIVER.screen(t)
     const reach = DRIVER.reach(t), cruise = DRIVER.cruise(t)
@@ -448,11 +448,13 @@ export function buildDriver({ env }) {
       tmp.copy(target).sub(el).normalize()
       arm.hand.quaternion.setFromUnitVectors(v(1, 0, 0), tmp)
     }
-    pose(armL, -1, handL, v(-.2, -1, -.6).normalize())
+    // another film can send his left hand somewhere else (the trailer: out of the window)
+    pose(armL, -1, reachOut ?? handL, v(-.2, -1, -.6).normalize())
     pose(armR, 1, handR, v(-.2, -1, .6).normalize())
     armR.thumb.rotation.z = -.6 * thumb
     armR.thumb.rotation.y = .3 * thumb
   }
+  Object.assign(d.userData, { head, handL: armL.hand })
   d.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
   return d
 }

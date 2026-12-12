@@ -162,13 +162,13 @@ function brightwork(p) {
     const z = 0.659 * s
     const headlamp = node(p, 2.248, 0.574, z)
     hoop(headlamp, steel, 0.019, 0, 0, 0.123, 0.016, 'x')
-    oval(headlamp, lit(0xffdfaa, 3.2), 0.013, 0, 0, 0.039, 0.123, 0.123)
+    oval(headlamp, lit(0xffe9c8, 1.4), 0.013, 0, 0, 0.039, 0.123, 0.123)
     for (let i = -6; i <= 6; i++) {
       const h = Math.sqrt(0.0119 - (i * 0.016) ** 2)
       rod(headlamp, lampLens, 0.004, [0.052, -h, i * 0.016], [0.052, h, i * 0.016])
     }
     oval(headlamp, lampLens, 0.045, 0, 0, 0.016, 0.128, 0.128)
-    const glow = mist(headlamp, 0xffd995, 0.085, 0, 0, 0.632, 0.592, 0.32)
+    const glow = mist(headlamp, 0xffd995, 0.085, 0, 0, 0.3, 0.28, 0.14)
     glow.material.blending = T.AdditiveBlending
     slab(headlamp, lit(0xff8e22, 1.5), 0.016, -0.161, 0, 0.054, 0.041, 0.119, 0.019)
     for (let j = 0; j < 3; j++) {

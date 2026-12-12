@@ -110,15 +110,31 @@ export function mixFoley(l, r, rate, scored) {
     tone(id, offset, 0.07, 300, 1150, gain, pan)
     hiss(id, offset + 0.02, 0.3, gain * 0.8, pan, 1500, 8000)
   }
-  hiss('letters', 0.1, 0.9, 0.15, 0.2, 511, 5438)
+  // A fly. The pitch follows how fast it comes closer.
+  function buzz(id, offset, length, gain, from, to, pan) {
+    let phase = 0
+    sound(id, offset, length, gain, pan, (t, u) => {
+      phase += (tau * (from + (to - from) * u + 9 * Math.sin(t * 17) + 5 * Math.sin(t * 41))) / rate
+      const wing = Math.sin(phase) + 0.6 * Math.sin(2 * phase) + 0.42 * Math.sin(3 * phase) + 0.2 * Math.sin(5 * phase)
+      return Math.min(1, t * 30, (1 - u) * 9) * (0.3 + 0.7 * u) * wing
+    })
+  }
+  buzz('chamber', 4.9, 1.88, 0.075, 178, 214, 0.3)
+  buzz('seal', 0.597 * 4.07, 1.07, 0.06, 226, 170, 0.2)
+  hiss('letters', 0.02, 1.25, 0.12, 0.1, 900, 4200)
+  impact('letters', 1.3, 210, 0.04)
   hiss('embers', 0, 2.658, 0.128, -0.11, 4719, 9841)
   tone('embers', 2.338, 0.652, 117, 32, 0.214)
-  engine('orbit', 0.05, 3.95, 44, 61, -0.4)
-  engine('orbit', 0.4, 3.5, 52, 47, 0.5)
-  hiss('earthworks', 1.381, 0.744, 0.18, 0.22, 323, 2366)
-  impact('earthworks', 2.17, 71, 0.091, 0.31)
+  // Tractors idle; each switch clicks.
+  for (const [pan, f] of [
+    [-0.5, 38],
+    [0.4, 43],
+  ])
+    engine('blockade', 0.05, 3.95, f, f, pan)
+  for (let i = 0; i < 8; i++) impact('blockade', (0.12 + 0.09 * i) * 4.07, 900 + 60 * (i % 3), 0.04, 0.6 * Math.sin(i * 3))
+  hiss('cutting', 0.3, 1.2, 0.18, 0.22, 323, 2366)
+  impact('cutting', 2.95, 71, 0.091, 0.31)
   engine('tailback', 0.01, 2.421, 61, 46, 0.57)
-  hiss('lesson', 1.8, 2.8, 0.06, 0.2, 900, 6100)
   splash('skyfish', 0.4, 0.3)
   hiss('skyfish', 1.2, 4.8, 0.06, -0.2, 90, 700)
   for (const t of [0.4, 1.3, 1.9, 3.1, 3.7])
@@ -126,7 +142,6 @@ export function mixFoley(l, r, rate, scored) {
   hiss('drift', 0.077, 3.519, 0.081, 0.43, 99, 1486)
   hiss('convoy', 1.773, 2.23, 0.109, 0.318, 148, 2296)
   hiss('sauna', 0.193, 1.941, 0.058, -0.525, 4521, 8841)
-  impact('fridge', 0.43, 91, 0.072, 0.178)
   for (let i = 0; i < 11; i++) impact('tumble', 1.1 + i * 0.24, 96 + 34 * Math.sin(i * 3), 0.1, 0.5 - i * 0.08)
   for (let i = 0; i < 9; i++) impact('tumble', 5.1 + i * 0.3, 120 + 40 * Math.sin(i * 2), 0.11, -0.3 + i * 0.05)
   tone('tumble', 3.1, 1.2, 420, 1180, 0.04, 0.2)
@@ -136,7 +151,7 @@ export function mixFoley(l, r, rate, scored) {
   for (let i = 0; i < 21; i++) tone('garage', 2.2 + i * 0.19, 0.097, 2647 + 72 * i, 2941, 0.022, 0.7 * Math.cos(i))
   impact('garage', 6.509, 1793, 0.065, 0.037)
   // Under water everything is low and round, with bubbles on top.
-  for (const id of ['reef', 'aquarium']) {
+  for (const id of ['reef', 'city']) {
     hiss(id, 0, id === 'reef' ? 9.7 : 5.7, 0.09, 0, 60, 420)
     for (let i = 0; i < (id === 'reef' ? 26 : 14); i++) {
       const f = 420 + 260 * Math.sin(i * 2.7)
@@ -145,29 +160,27 @@ export function mixFoley(l, r, rate, scored) {
   }
   splash('reef', 0.02, 0.1)
   engine('garage', 9.687, 1.158, 28, 92, 0.373)
-  for (const u of [0.135, 0.385, 0.64, 0.895]) impact('seal', u * 4.07, 96, 0.16, 0.1)
+  for (const u of [0.13, 0.385, 0.64]) impact('seal', u * 4.07, 96, 0.16, 0.1)
+  for (const id of ['carpark', 'station', 'rink', 'city']) hiss(id, 0, 5.3, 0.03, 0, 80, 520)
+  for (let i = 0; i < 9; i++) impact('station', 0.3 + i * 0.55, 310, 0.03, 0.3)
+  engine('googol', 0.02, 9.4, 58, 46, 0.1)
+  hiss('googol', 2.6, 4.6, 0.05, -0.5, 120, 1400)
   hiss('racks', 0, 5.42, 0.054, 0.36, 449, 3841)
   hiss('lastbus', 3.728, 0.922, 0.19, 0.28, 626, 3713)
-  hiss('tape', 0, 9.49, 0.018, -0.19, 2271, 11431)
   impact('kettle', 3.9, 733, 0.103, 0.42)
   hiss('elk', 1.79, 1.032, 0.121, -0.31, 583, 3689)
-  for (let i = 0; i < 8; i++) impact('clocks', i * beat, 1566 - (i % 2) * 190, 0.066, 0.4 * Math.sin(i * 2))
   for (const f of [523, 659, 784]) tone('tide', 0.389, 1.39, f, f * 0.983, 0.034, 0.137)
   hiss('tide', 0.212, 4.9, 0.1, 0.3, 120, 1900)
-  for (let i = 0; i < 6; i++) impact('semaphore', 1 + i * 0.3, 240 + 26 * i, 0.07, 0.6 * Math.sin(i * 3))
   engine('skytrain', 0.3, 7.2, 55, 41, 0.1)
   for (let i = 0; i < 10; i++) impact('skytrain', 3 + i * 0.244, i % 2 ? 78 : 94, 0.06, 0.2)
   hiss('bales', 0.3, 4.6, 0.07, 0.4, 170, 1500)
   for (const [id, at0, n] of [
-    ['letters', 0.95, 4],
     ['lobster', 0.3, 5],
-    ['lesson', 1.6, 8],
     ['sunflowers', 0.4, 8],
     ['skyfish', 1, 6],
     ['poolrooms', 1.2, 6],
     ['drift', 5.4, 8],
     ['sauna', 0.8, 6],
-    ['fridge', 0.5, 8],
     ['garage', 9.5, 5],
     ['chamber', 0.6, 8],
     ['feast', 0.2, 8],
@@ -176,30 +189,21 @@ export function mixFoley(l, r, rate, scored) {
     ['racks', 0.4, 8],
     ['pulse', 6.8, 8],
     ['reef', 1.2, 8],
-    ['aquarium', 0.4, 8],
     ['spiral', 0.3, 8],
     ['facade', 0.2, 8],
     ['lampposts', 0.3, 8],
     ['broadcast', 0.1, 6],
-    ['tape', 0.3, 8],
     ['cake', 0.2, 8],
     ['doors', 0.6, 8],
-    ['clocks', 3.9, 8],
     ['tide', 3.4, 6],
-    ['semaphore', 0.4, 8],
     ['skytrain', 5.2, 8],
     ['ballroom', 0.2, 8],
     ['midnight', 3.5, 8],
   ])
     sparkle(id, at0, n)
   for (const [id, at0] of [
-    ['chamber', 0.1],
-    ['feast', 1.9],
     ['cake', 0.1],
     ['garage', 9.4],
-    ['clocks', 3.9],
-    ['tide', 3.4],
-    ['pulse', 6.8],
   ])
     pop(id, at0)
   for (let i = 0; i < 9; i++) {

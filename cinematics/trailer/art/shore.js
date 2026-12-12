@@ -177,7 +177,7 @@ export function sauna(p) {
   const stove = node(p, -1.363, 0, 1.054)
   const charcoal = surfaceMat(0x333333, 'stone', 2, 0.94, 0.003)
   drum(stove, iron, 0, 0.366, 0, 0.338, 0.733)
-  drum(stove, lit(0xe94e1f, 0.783), 0, 0.579, 0, 0.345, 0.141)
+  drum(stove, lit(0xc9461c, 0.5), 0, 0.579, 0, 0.345, 0.141)
   for (let i = 0; i < 27; i++) {
     const a = (tau * i) / 27
     drum(stove, steel, 0.361 * sin(a), 0.429, 0.361 * cos(a), 0.018, 0.731)
@@ -202,9 +202,6 @@ export function sauna(p) {
   drum(bucket, 0x4d7180, 0, 0.239, 0, 0.201, 0.011)
   oval(bucket, steel, 0, 0.227, 0, 0.083, 0.061, 0.084)
   rod(bucket, oak, 0.02, [0, 0.228, 0], [0.318, 0.61, 0.087])
-  for (let j = 0; j < 18; j++) {
-    slab(p, oak, 0, 0.218 * j, -0.866, 4.063, 0.208, 0.089)
-  }
   for (let j = -1; j < 2; j++) {
     for (let i = 0; i < 6; i++) slab(p, oak, j * 1.387, 0.744, 0.142 * i - 0.337, 1.368, 0.031, 0.127)
   }

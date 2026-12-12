@@ -1,6 +1,5 @@
 // Things laid out on the long table. Nobody sits at it.
 import {
-  T,
   node,
   slab,
   oval,
@@ -8,13 +7,11 @@ import {
   rod,
   tube,
   turn,
-  form,
   light,
   lit,
   finish,
   surfaceMat,
   cream,
-  red,
   black,
   brass,
   glass,
@@ -25,38 +22,6 @@ import {
   cos,
   tau,
 } from './workshop.js'
-
-// An envelope with a working flap. Light comes out when it opens.
-export function letter(p, glowColor = 0xffd08a) {
-  const root = node(p)
-  const paper = surfaceMat(0xe8d6b4, 'paper', 1, 0.9, 0.0008)
-  const inner = surfaceMat(0xc79a6a, 'paper', 1, 0.9, 0.0008)
-  inner.side = T.DoubleSide
-  slab(root, paper, 0, 0.002, 0, 0.306, 0.004, 0.186, 0.0015)
-  for (const s of [-1, 1]) rod(root, 0xa98a62, 0.0007, [s * 0.15, 0.0046, 0.09], [0, 0.0046, 0.004])
-  const glow = slab(root, lit(glowColor, 0), 0, 0.0046, -0.086, 0.27, 0.001, 0.007)
-  const flap = node(root, 0, 0.005, -0.092)
-  const cut = new T.Shape()
-  cut.moveTo(-0.151, 0)
-  cut.lineTo(0.151, 0)
-  cut.lineTo(0.012, 0.112)
-  cut.quadraticCurveTo(0, 0.12, -0.012, 0.112)
-  cut.lineTo(-0.151, 0)
-  const sheet = form(flap, new T.ShapeGeometry(cut, 12), inner)
-  sheet.rotation.x = Math.PI / 2
-  const wax = drum(flap, red, 0, 0.003, 0.106, 0.021, 0.005)
-  oval(flap, 0x7c1612, 0, 0.006, 0.106, 0.012, 0.002, 0.012)
-  const lamp = light(root, glowColor, 0, 0, 0.06, -0.07)
-  return {
-    root,
-    wax,
-    open(k) {
-      flap.rotation.x = -2.5 * k
-      glow.material.color.set(glowColor).multiplyScalar(1.6 * k)
-      lamp.intensity = 0.1 * k
-    },
-  }
-}
 
 export function supper(p) {
   const dish = node(p)
@@ -69,7 +34,7 @@ export function supper(p) {
     [0.122, 0.013],
     [0, 0.01],
   ])
-  const shell = surfaceMat(0xe64219, 'shell', 1, 0.29, 0.001)
+  const shell = surfaceMat(0xa33018, 'shell', 2, 0.34, 0.001)
   for (let i = 0; i < 10; i++)
     oval(dish, shell, 0, 0.038, -0.135 + i * 0.021, 0.017 + i * 0.003, 0.018 + 0.002 * i, 0.022)
   const claws = [-1, 1].map((s) => {
@@ -89,7 +54,7 @@ export function supper(p) {
         [0.1 * s, 0.026, -0.09 + j * 0.021],
       )
     tube(dish, shell, 0.0017, [s * 0.019, 0.054, 0.084], [s * 0.036, 0.089, 0.129], [s * 0.1, 0.059, 0.188])
-    oval(dish, 0xffdb37, s * 0.118, 0.05, -0.042, 0.029, 0.03, 0.021)
+    oval(dish, 0xd9bb3e, s * 0.118, 0.05, -0.042, 0.029, 0.03, 0.021)
     return { claw, s }
   })
   return {
@@ -130,16 +95,16 @@ export function candle(p, x, z, real = true) {
   drum(c, cream, 0, 0.109, 0, 0.022, 0.17)
   rod(c, black, 0.0016, [0, 0.19, 0], [0.002, 0.206, 0])
   const flame = node(c, 0, 0.2, 0)
-  oval(flame, lit(0xffbb56, 6), 0, 0.017, 0, 0.008, 0.023, 0.009)
-  oval(flame, lit(0xfff2c8, 8), 0, 0.011, 0, 0.004, 0.011, 0.004)
-  const glow = real ? light(flame, 0xffa251, 0.48, 0, 0.03, 0) : null
+  oval(flame, lit(0xffbb56, 1.7), 0, 0.017, 0, 0.008, 0.023, 0.009)
+  oval(flame, lit(0xfff2c8, 1.8), 0, 0.011, 0, 0.004, 0.011, 0.004)
+  const glow = real ? light(flame, 0xffa251, 0.14, 0, 0.03, 0) : null
   return {
     root: c,
     burn(t, k = 1) {
       flame.visible = k > 0.01
       flame.scale.set(k, k * (1 + 0.13 * sin(t * 9 + x * 31)), k)
       flame.rotation.z = 0.08 * sin(t * 4 + x * 7)
-      if (glow) glow.intensity = 0.48 * k * (1 + 0.1 * sin(t * 13 + z * 17))
+      if (glow) glow.intensity = 0.14 * k * (1 + 0.1 * sin(t * 13 + z * 17))
     },
   }
 }
@@ -148,7 +113,7 @@ export function candle(p, x, z, real = true) {
 export function throne(p, x, z, facing = 0) {
   const c = node(p, x, 0, z)
   c.rotation.y = facing
-  const hide = surfaceMat(0xd8434a, 'leather', 2, 0.42, 0.002)
+  const hide = surfaceMat(0x6a2422, 'leather', 2, 0.5, 0.002)
   slab(c, hide, 0, -0.2, 0, 0.56, 0.13, 0.52, 0.05)
   const back = node(c, 0, -0.16, -0.25)
   back.rotation.x = -0.08
@@ -184,7 +149,7 @@ export function stamp(p) {
   ])
   return s
 }
-// What the stamp leaves: a smile.
+// What the stamp leaves: the town's seal, two rings and a pine.
 export function seal(p, color = 0xe8443a) {
   const mark = node(p)
   const ink = finish(color, 0.6, 0, { transparent: true, opacity: 0.9 })
@@ -199,7 +164,9 @@ export function seal(p, color = 0xe8443a) {
       }),
     )
   arc(0.041, 0, tau, 0.0022)
-  arc(0.025, 0.35, Math.PI - 0.35, 0.0024)
-  for (const s of [-1, 1]) oval(mark, ink, s * 0.014, 0, -0.011, 0.0042, 0.001, 0.0062)
+  arc(0.034, 0, tau, 0.0009)
+  for (let i = 0; i < 4; i++)
+    for (const s of [-1, 1]) rod(mark, ink, 0.0013, [0, 0, -0.024 + i * 0.01], [s * (0.007 + 0.004 * i), 0, -0.014 + i * 0.01])
+  rod(mark, ink, 0.0014, [0, 0, -0.026], [0, 0, 0.026])
   return mark
 }

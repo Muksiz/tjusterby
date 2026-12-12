@@ -1,39 +1,28 @@
-import '@fontsource/rubik/500.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
 import '@fontsource/rubik/600.css'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js'
 import { buildPost } from '../intro/gfx/post.js'
 import { T, bitmap } from './art/workshop.js'
-import { credits, at, fade, yearAt, beat } from './film.js'
+import { credits, at, fade, beat } from './film.js'
+import { loadMap, loadMoon } from './art/dream.js'
+import { loadPainting } from './art/painting.js'
 import { sequence } from './reels/index.js'
 import { audio } from './sound.js'
 
 const grade = {
   uniforms: {
     tDiffuse: { value: null },
-    tape: { value: 0 },
-    clock: { value: null },
-    seconds: { value: 0 },
-    dream: { value: 1 },
   },
   vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader: `
- uniform sampler2D tDiffuse,clock;
- uniform float tape,seconds,dream;
+ uniform sampler2D tDiffuse;
  varying vec2 v;
  const vec3 W=vec3(.21,.72,.07);
  void main(){
- vec2 uv=v;
- vec2 c=v-.5;
+ vec2 uv=v,c=v-.5;
  float edge=dot(c,c);
- // The frame swims, only towards its edges, as if seen through still water.
- uv+=dream*edge*.006*vec2(sin(v.y*7.+seconds*.9),cos(v.x*6.+seconds*.7));
- if(tape>.5){
-   uv.x=(uv.x-.5)/.75+.5;
-   if(uv.x<0.||uv.x>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
-   float drift=fract(uv.y-seconds*.21);
-   uv.x+=.0012*sin(floor(uv.y*310.)*13.+seconds*35.)+.014*exp(-abs(drift-.65)*182.);
- }
  vec3 rgb=texture2D(tDiffuse,uv).rgb;
  // Halation and a soft periphery from one spiral of taps.
  vec3 haze=vec3(0.),around=vec3(0.);
@@ -42,38 +31,36 @@ const grade = {
    vec2 o=vec2(cos(a),sin(a)*1.78)*r;
    around+=texture2D(tDiffuse,uv+o*.0085).rgb;
    vec3 s=texture2D(tDiffuse,uv+o*.03).rgb;
-   haze+=s*smoothstep(.48,1.,dot(s,W));
+   haze+=s*smoothstep(.8,1.,dot(s,W));
  }
  around/=24.;haze/=24.;
- rgb=mix(rgb,around,dream*(.06+.4*smoothstep(.16,.42,edge)));
- rgb=1.-(1.-rgb)*(1.-haze*vec3(1.,.9,.74)*.26*dream);
+ rgb=mix(rgb,around,.2*smoothstep(.2,.42,edge));
+ rgb=1.-(1.-rgb)*(1.-haze*vec3(1.,.9,.74)*.05);
  float luma=dot(rgb,W);
- rgb=mix(vec3(luma),rgb,1.16);
- rgb=(rgb-.42)*1.05+.42;
- // A postcard: a little warmth all over, and brightness back in the corners.
- rgb+=dream*vec3(.03,.018,.004);
- rgb*=1.+dream*edge*.5;
- if(tape>.5){
-   rgb.r=texture2D(tDiffuse,uv+vec2(.004,0.)).r;
-   rgb=rgb*.83+.08+.053*sin(uv.y*1550.)+.1*step(.977,fract(uv.y-seconds*.21));
-   vec4 stamp=texture2D(clock,v);
-   rgb=mix(rgb,stamp.rgb,stamp.a);
- }
+ rgb=mix(vec3(luma),rgb,.95);
+ rgb=(rgb-.42)*1.06+.42;
+ // Cool shadows, slightly warm highlights.
+ rgb+=mix(vec3(-.004,.002,.008),vec3(.012,.006,-.006),smoothstep(.1,.8,luma));
  gl_FragColor=vec4(rgb,1.);
  }`,
 }
-function lettering(text) {
-  return bitmap(4096, 2304, (g, w, h) => {
+// Drawn at the size of the picture, one texel to a pixel, so nothing resamples the letters.
+function lettering(text, width, height) {
+  const map = bitmap(width, height, (g, w, h) => {
     g.fillStyle = '#000'
     g.fillRect(0, 0, w, h)
     g.textBaseline = 'middle'
     g.textAlign = 'center'
-    g.font = '500 223px Rubik'
-    g.letterSpacing = '12px'
+    g.font = '500 ' + h * 0.037 + 'px Inter'
+    const track = h * 0.0165
+    g.letterSpacing = track + 'px'
     g.fontKerning = 'normal'
-    g.fillStyle = '#fff9ed'
-    g.fillText(text.toUpperCase(), w / 2, h / 2)
+    g.fillStyle = '#f1efea'
+    g.fillText(text.toUpperCase(), w / 2 + track / 2, h / 2)
   })
+  map.magFilter = map.minFilter = T.NearestFilter
+  map.generateMipmaps = false
+  return map
 }
 function release(scene) {
   const resources = new Set()
@@ -89,17 +76,23 @@ function release(scene) {
   for (const r of resources) r.dispose()
 }
 export async function init({ width, height }) {
-  await Promise.all(['500', '600'].map((w) => document.fonts.load(w + ' 96px Rubik')))
+  await Promise.all([
+    loadMoon(),
+    loadMap(),
+    loadPainting(),
+    document.fonts.load('600 96px Rubik'),
+    ...['500', '600'].map((w) => document.fonts.load(w + ' 96px Inter')),
+  ])
   const renderer = new T.WebGLRenderer({ preserveDrawingBuffer: true, powerPreference: 'high-performance' })
   renderer.setSize(width, height, false)
   renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.08
+  renderer.toneMappingExposure = 1
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   const cam = new T.PerspectiveCamera(33, width / height, 0.013, 460)
   const screen = new T.Scene(),
     flat = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3)
-  const deck = credits.map(lettering)
+  const deck = credits.map((text) => lettering(text, width, height))
   const card = new T.MeshBasicMaterial({ map: deck[0], toneMapped: false })
   const plane = new T.Mesh(new T.PlaneGeometry(2, 2), card)
   plane.position.z = -1
@@ -115,11 +108,11 @@ export async function init({ width, height }) {
   retro.uBar.value = 0.116
   retro.uGrain.value = 0.023
   const pmrem = new T.PMREMGenerator(renderer)
-  let current, reflection, lastStamp
+  let current, reflection
   function load(cut) {
     if (current) release(current.scene)
     current = sequence(cut)
-    post.bloom.strength = current.bloom ?? 0.285
+    post.bloom.strength = Math.min(0.09, current.bloom ?? 0.09)
     const { scene, sky } = current
     post.composer.passes[0].scene = lens.scene = scene
     const env = new T.Scene()
@@ -132,7 +125,7 @@ export async function init({ width, height }) {
     bounce.geometry.dispose()
     bounce.material.dispose()
     scene.environment = reflection.texture
-    scene.environmentIntensity = 0.39
+    scene.environmentIntensity = current.ambient ?? 0.39
   }
   function frame(t, sample) {
     const cut = at(t)
@@ -146,31 +139,13 @@ export async function init({ width, height }) {
     const u = (t - cut.start) / (cut.end - cut.start)
     current.animate(cam, u, t, (t - 53.89) / beat)
     for (const run of current.tick) run(t, cam, u)
-    const vhs = cut.id === 'tape'
-    film.uniforms.tape.value = +vhs
-    film.uniforms.seconds.value = t
-    if (vhs) {
-      const stamp = 'MIDSOMMAR  ' + yearAt(u) + '    22:16:' + String(40 + Math.floor(t - cut.start))
-      if (stamp !== lastStamp) {
-        film.uniforms.clock.value?.dispose()
-        film.uniforms.clock.value = bitmap(1280, 720, (g) => {
-          g.font = '600 25px monospace'
-          g.fillStyle = 'white'
-          g.shadowColor = 'black'
-          g.shadowBlur = 5
-          g.fillText(stamp, 193, 652)
-        })
-        lastStamp = stamp
-      }
-    }
-    film.uniforms.dream.value = vhs ? 0.35 : 1
-    retro.uBar.value = vhs ? 0 : 0.116
     retro.uFade.value = fade(t)
     retro.uTime.value = t
     const d = cam.userData.focus
-    lens.enabled = d < 6 && !current.noDOF
+    lens.enabled = Boolean(d < 6 || current.blur) && !current.noDOF
     lens.uniforms.focus.value = d
-    lens.uniforms.maxblur.value = Math.min(0.015, (6 - d) * 0.007)
+    lens.uniforms.aperture.value = current.aperture ?? 0.006
+    lens.uniforms.maxblur.value = current.blur ?? Math.min(0.012, (6 - d) * 0.006)
     if (sample) {
       sample.focus = d
       sample.triangles = 0

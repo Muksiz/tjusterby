@@ -2,7 +2,6 @@ import {
   T,
   PI,
   tau,
-  rng,
   cos,
   sin,
   cream,
@@ -26,8 +25,9 @@ import {
   range,
 } from './workshop.js'
 
+import { ground } from './trees.js'
 // Details seen looking down through the morning fog.
-function lane(parent, points, width) {
+export function lane(parent, points, width) {
   const center = new T.CatmullRomCurve3(points.map(([x, z]) => new T.Vector3(x, 0.007, z)))
   const section = (u, v) => {
     const at = center.getPointAt(u),
@@ -35,18 +35,11 @@ function lane(parent, points, width) {
     const k = width * (v - 0.5)
     return [at.x - k * tangent.z, 0.005 + 0.036 * sin(PI * v), at.z + k * tangent.x]
   }
-  const gravel = surfaceMat(0x9b8166, 'sand', 8, 0.98)
+  const gravel = ground(0x77695a, 0x93846f, 0x6a6a45, 2.2)
   gravel.side = T.DoubleSide
   form(parent, surface(130, 20, section), gravel)
-  for (const s of [-1, 1]) {
-    const mark = surface(130, 6, (u, v) => {
-      const [x, y, z] = section(u, 0.5 + s * 0.221 + (v - 0.5) * 0.064)
-      return [x, y + 0.002, z]
-    })
-    form(parent, mark, finish(0xb99f79, 0.93, 0, { side: T.DoubleSide }))
-  }
 }
-function palings(p, x, z, length, angle) {
+export function palings(p, x, z, length, angle) {
   const fence = node(p, x, 0, z)
   fence.rotation.y = angle
   for (let j = 0; j <= length; j++) {
@@ -59,7 +52,7 @@ function palings(p, x, z, length, angle) {
     }
   }
 }
-function wash(parent, x, z) {
+export function wash(parent, x, z) {
   const p = node(parent, x, 0, z)
   const textiles = [0x92a6ae, 0xdebea4, cream, 0xe9ddd1, 0x526271, 0xac5c3c]
   for (const s of [-1, 1]) {
@@ -85,7 +78,7 @@ function wash(parent, x, z) {
   })
   return (t) => linen.forEach((cloth, i) => (cloth.rotation.x = 0.248 + 0.128 * cos(3 * t - i * 0.29)))
 }
-function birchStack(p) {
+export function birchStack(p) {
   const split = surfaceMat(0xbaa37a, 'oak', 1, 0.84)
   const ends = finish(0xf0cd91)
   for (let row = 0; row < 8; row++) {
@@ -99,67 +92,6 @@ function birchStack(p) {
     }
   }
 }
-export function farm(env, parent) {
-  lane(
-    parent,
-    [
-      [-68, 0],
-      [-46, -1],
-      [-28, -5],
-      [-16, -3],
-      [0, -9],
-      [17, -3],
-      [42, 1],
-      [58, -6],
-    ],
-    3.907,
-  )
-  lane(
-    parent,
-    [
-      [-21, 38],
-      [-12, 19],
-      [-5, 4],
-      [0, -8],
-      [0, -17],
-    ],
-    3.52,
-  )
-  palings(parent, 3.8, -13.21, 6, -0.224)
-  palings(parent, -13.4, -10.65, 7, 0.319)
-  palings(parent, 11.1, -11.93, 9, PI / 2)
-  palings(parent, 6.42, -0.01, 13, -0.123)
-  palings(parent, -32.12, -0.07, 18, 0.041)
-  birchStack(node(parent, -2.116, 0, -17.671))
-  env.tick.push(wash(parent, 6.776, -15.492))
-  const rand = rng(411)
-  const pasture = surfaceMat(0xa98240, 'straw', 6, 0.98)
-  instances(parent, new T.BoxGeometry(0.37, 0.27, 44), pasture, 124, (o, i) => {
-    o.position.set(6 + 0.608 * i, -0.044, 27 + 0.31 * cos(i))
-    return new T.Color(0.75 + 0.25 * rand(), 0.73 + 0.27 * rand(), 0.6 + 0.32 * rand())
-  })
-  // The sag belongs to the line between the two insulators.
-  const poles = range(7, (i) => [i * 16 - 48, 6.41, 3.4 + sin(i)])
-  poles.forEach(([x, y, z], i) => {
-    drum(parent, oak, x, y * 0.5, z, 0.127, y)
-    slab(parent, oak, x, y, z, 0.17, 0.146, 1.997)
-    for (const side of [-1, 1]) {
-      drum(parent, cream, x, y + 0.091, z + side * 0.811, 0.076, 0.146)
-      if (i === 0) continue
-      const prev = poles[i - 1]
-      tube(
-        parent,
-        black,
-        0.018,
-        ...range(10, (j) => {
-          const a = j / 9
-          return [prev[0] + 16 * a, y + 0.172 - 1.691 * a * (1 - a), prev[2] * (1 - a) + z * a + side * 0.811]
-        }),
-      )
-    }
-  })
-}
-
 export function eaves(h, warehouse) {
   const white = warehouse ? 0x733125 : 0xdbd1b3
   const battens = surfaceMat(0x83271d, 'oak', 2)

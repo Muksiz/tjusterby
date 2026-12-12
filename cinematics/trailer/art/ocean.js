@@ -34,18 +34,19 @@ const web = `
  }`
 
 // Fog, background and colour for everything below the surface.
-export function waterColumn(env, density = 0.02) {
+export function waterColumn(env, density = 0.02, day = 1) {
   env.sky.mesh.visible = false
   env.bloom = 0.07
-  env.scene.fog.color.set(0x1787a8)
+  env.scene.fog.color.set(0x1d5f70).multiplyScalar(day)
   env.scene.fog.density = density
   const dome = new T.SphereGeometry(190, 32, 24)
   const n = dome.attributes.position.count
   const rgb = new Float32Array(n * 3)
   for (let i = 0; i < n; i++) {
     const h = dome.attributes.position.getY(i) / 190
-    new T.Color(0x0e6f96)
-      .lerp(new T.Color(h > 0 ? 0x5fd0dc : 0x084a70), Math.min(1, Math.abs(h) * 1.5))
+    new T.Color(0x1a5566)
+      .lerp(new T.Color(h > 0 ? 0x6fa9a8 : 0x0d3442), Math.min(1, Math.abs(h) * 1.5))
+      .multiplyScalar(day)
       .toArray(rgb, i * 3)
   }
   dome.setAttribute('color', new T.BufferAttribute(rgb, 3))
@@ -56,7 +57,7 @@ export function waterColumn(env, density = 0.02) {
   )
   mesh.castShadow = mesh.receiveShadow = false
   mesh.renderOrder = -1
-  env.world.add(new T.HemisphereLight(0xc9fbff, 0x2a7f90, 0.55))
+  env.world.add(new T.HemisphereLight(0xc9fbff, 0x2a7f90, 0.55 * day))
   env.tick.push((_t, cam) => mesh.position.copy(cam.position))
 }
 
@@ -107,7 +108,7 @@ export function ceiling(p, y) {
    vec2 q=at.xz+.5*vec2(sin(at.z*.7+clock),cos(at.x*.6+clock*.8));
    float w=web(q*.07,clock*.5)+.5*web(q.yx*.16,clock*.7);
    float sun=exp(-dot(at.xz-vec2(4.,-12.),at.xz-vec2(4.,-12.))*.011);
-   vec3 c=mix(vec3(.06,.42,.56),vec3(.6,.95,.92),clamp(w*.8+sun*.75,0.,1.))+vec3(1.,.94,.7)*sun*sun*.7;
+   vec3 c=mix(vec3(.06,.42,.56),vec3(.6,.95,.92),clamp(w*.8+sun*.75,0.,1.))+vec3(1.,.94,.7)*sun*sun*.2;
    gl_FragColor=vec4(c,.92*exp(-far*.02));
  }`,
   })
@@ -133,7 +134,7 @@ export function rays(p, n, height) {
       fragmentShader: `uniform float clock,seed;varying vec2 q;void main(){
  float side=pow(max(0.,sin(q.x*3.1416)),2.)*(.7+.3*sin(q.x*23.+seed+clock*.6));
  float glow=side*pow(max(0.,q.y),1.4)*(.6+.4*sin(clock*.7+seed*3.));
- gl_FragColor=vec4(vec3(.62,.95,.86)*glow*.16,1.);}`,
+ gl_FragColor=vec4(vec3(.62,.95,.86)*glow*.07,1.);}`,
     })
     const b = form(p, new T.PlaneGeometry(1.4 + (i % 4) * 0.8, height * 1.1), m)
     b.position.set(4 + 13 * sin(i * 2.4), height * 0.5, -10 + 9 * cos(i * 1.7))
@@ -149,7 +150,7 @@ export function rays(p, n, height) {
 
 export function kelp(p, x, y, z, h, seed = 0) {
   const strand = node(p, x, y, z)
-  const shades = [0x4fae5a, 0x8cc04a, 0x2f9a78]
+  const shades = [0x4d6338, 0x6a6a30, 0x38533c]
   const ribbon = surface(3, 26, (u, v) => [
     (u - 0.5) * 0.3 * sin(PI * Math.min(1, v * 0.94 + 0.06)) ** 0.5 * (1 + 0.2 * sin(v * 31)),
     v * h,
@@ -170,7 +171,7 @@ export function kelp(p, x, y, z, h, seed = 0) {
 // Coral heads, fans and starfish over an area.
 export function reef(p, x, y, z, w, d, n, seed) {
   const rand = rng(seed * 91 + 7)
-  const paint = [0xff6f7f, 0xffa63d, 0xffd34d, 0xc084f5, 0xff8fc0, 0x4fd0b0]
+  const paint = [0x6d5a48, 0x7a6a3c, 0x4c5a3a, 0x8a7a64, 0x5d4a44, 0x6f7a6a]
   const at = () => [x + (rand() - 0.5) * 2 * w, y, z + (rand() - 0.5) * 2 * d]
   const twigs = []
   for (let i = 0; i < n; i++) {
@@ -218,7 +219,7 @@ export function jelly(p, color, size) {
       side: T.DoubleSide,
       depthWrite: false,
       emissive: color,
-      emissiveIntensity: 0.35,
+      emissiveIntensity: 0.12,
     })
   const bell = node(root)
   const cap = form(bell, new T.SphereGeometry(0.6, 40, 20, 0, tau, 0, 1.75), flesh(0.5))
@@ -295,17 +296,16 @@ export function seal(p, coat = 0x8aa0b4) {
   }
 }
 
-// A cheerful whale, facing −x.
+// A whale, facing −x.
 export function whale(p) {
   const root = node(p)
-  const hide = finish(0x4f9fe0, 0.5),
-    belly = finish(0xf2f7f0, 0.6)
+  const hide = finish(0x3f525e, 0.6),
+    belly = finish(0x9aa5a6, 0.7)
   oval(root, hide, 0, 0, 0, 5.2, 1.8, 2)
   oval(root, belly, -0.7, -0.5, 0, 4.3, 1.42, 1.72)
   for (const s of [-1, 1]) {
-    oval(root, black, -3.6, 0.1, s * 1.42, 0.16, 0.19, 0.1)
-    oval(root, lit(cream), -3.67, 0.17, s * 1.5, 0.05)
-    tube(root, 0x2c6ba5, 0.05, [-4.7, -0.35, s * 0.85], [-4, -0.5, s * 1.35], [-3.3, -0.15, s * 1.6])
+    oval(root, black, -3.6, 0.1, s * 1.42, 0.09, 0.08, 0.06)
+    tube(root, 0x2b3942, 0.03, [-4.7, -0.35, s * 0.85], [-4, -0.5, s * 1.35], [-3.3, -0.15, s * 1.6])
   }
   const fins = [-1, 1].map((s) => {
     const f = node(root, -1.4, -0.8, s * 1.6)
