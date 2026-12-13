@@ -24,7 +24,7 @@ import { waterLevels, levelNear, waterSdf, sampler } from './worldmap/water.js'
 import { cachedElements, roadWays } from './worldmap/osm.js'
 import { buildNetwork } from './worldmap/roads.js'
 import { writeNet } from './worldmap/net.js'
-import { connectSkoldvik, joinDragsbyRamp, separateHornhattula, straighten, nudgeFromRiver, NUDGES } from './worldmap/nudge.js'
+import { connectSkoldvik, joinDragsbyRamp, separateHornhattula, straightenSvinoBridge, straighten, nudgeFromRiver, NUDGES } from './worldmap/nudge.js'
 import { paintGround, finishGround, waterOf, shapeHeights, distanceIn, dropIslets, widenRiver, fillPad } from './worldmap/land.js'
 import { KINDS } from '../src/world/paint.js'
 import { pickHouses, roadIndex } from './worldmap/houses.js'
@@ -137,6 +137,7 @@ if (id === 'main') {
   connectSkoldvik(N)
   joinDragsbyRamp(N)
   separateHornhattula(N)
+  straightenSvinoBridge(N)
 }
 console.log(`roads: ${Object.keys(N.nodes).length} nodes, ${Object.keys(N.segs).length} segments, ${ramps} ramps (${refused.length} refused: ${[...new Set(refused)].join('; ')}) (${took()})`)
 

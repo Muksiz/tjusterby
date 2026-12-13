@@ -316,3 +316,20 @@ export function separateHornhattula(N) {
     }
   }
 }
+
+// Widening Borgå å pushed the northern approach past the southern one.
+// Cross the inlet once, easing the deck back down to both banks.
+export function straightenSvinoBridge(N) {
+  const seg = Object.values(N.segs).find(s => s.street === 'Svinövägen' && s.bridge && dist(s.pts.at(-1), [1867, 604]) < 2)
+  if (!seg) throw new Error('Svinövägen bridge has changed')
+  const pts = seg.pts
+  const a = pts.findIndex(p => p[1] > 551), b = pts.findIndex(p => p[1] > 600)
+  const start = pts[a], end = pts[b]
+  const line = resample(chaikin([start, [1869, 562], [1870, 570], [1864, 583], [1870.5, 597], end]), 1.5)
+  const deck = line.map(([x, z], i) => {
+    const t = i / (line.length - 1)
+    const rise = Math.min(1, t * 2.2, (1 - t) * 2.45)
+    return [x, z, start[2] + (end[2] - start[2]) * t + 3.25 * rise]
+  })
+  pts.splice(a, b - a + 1, ...deck)
+}
