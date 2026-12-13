@@ -352,6 +352,22 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     expect(on[0].max.z).toBeLessThan(0); expect(on[0].max.x).toBeGreaterThan(4); expect(on[0].min.x).toBeLessThan(-4)
     expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
   })
+  test('the orange lamps sorted (tanker.js sortAmber): side repeaters and rear indicators flash, side markers stay lit', async () => {
+    const { sortAmber } = await import('../src/assets/vehicles/tanker.js')
+    const ptsOf = g => { if (!g) return []; const p = g.attributes.position, out = []; for (let i = 0; i < p.count; i++) out.push([p.getX(i), p.getY(i)]); return out }
+    const xsOf = g => ptsOf(g).map(([x]) => x)
+    const sorted = async f => { const M = await import(`../src/assets/vehicles/${f}.js`); return sortAmber(M.blink, M.rest, M.rear) }
+    // the Skaanja: its side repeater just behind the front corner (x 6.3-6.5) whole among the indicators
+    const cab = await sorted('tanker-cab')
+    expect(ptsOf(cab.markL).some(([x, y]) => x > 6.2 && x < 6.6 && y < 1)).toBe(false); expect(xsOf(cab.indL).some(x => x > 6.3 && x < 6.55)).toBe(true)
+    // the Näste trailer: its last side marker, by the rear wheels (x -5.97), a marker; the rear indicators by the tail lights
+    const tr = await sorted('tanker-cab-trailer')
+    expect(xsOf(tr.markL).some(x => x < -5.8)).toBe(true); expect(xsOf(tr.indL).every(x => x < -6.5)).toBe(true)
+    // the low-loader's and the rubbish truck's rear indicators (beside their tail lights, in from the end, or higher up)
+    const lv = await sorted('lavett-trailer'), sb = await sorted('sopbil')
+    expect(xsOf(lv.indL).length).toBeGreaterThan(0); expect(xsOf(lv.markL).some(x => x < -6.2)).toBe(false)
+    expect(xsOf(sb.indL).some(x => x < -4.3)).toBe(true); expect(xsOf(sb.markL).some(x => x < -4.3)).toBe(false)
+  })
   test('orange groups: one with a lamp at an end is indicators (side repeaters too), one without is side markers', () => {
     const P = placeShapes(parseObj(tinkerObj([
       [0x61676a, [[-50, 50, -10, 10, 1, 30]]],

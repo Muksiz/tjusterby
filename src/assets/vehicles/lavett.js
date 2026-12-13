@@ -13,7 +13,7 @@ import { rest as rampGeo, RAMP_PIVOT } from './lavett-trailer-ramp.js'
 const K = L.HINGE[0]
 const at = g => g && g.clone().translate(-K, 0, 0)
 const T = { rest: at(L.rest), rear: at(L.rear), drl: at(L.drl), axle: L.TRAILER_AXLE - K }
-T.amber = Object.fromEntries(Object.entries(sortAmber(L.blink, L.rest)).map(([k, g]) => [k, at(g)]))
+T.amber = Object.fromEntries(Object.entries(sortAmber(L.blink, L.rest, L.rear)).map(([k, g]) => [k, at(g)]))
 T.shadow = shadowBox(T.rest)
 // the ramps: about their pin, across the trailer; turned up to 110° back, onto the ground
 export const RAMP_DOWN = 110 * Math.PI / 180

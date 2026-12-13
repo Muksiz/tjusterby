@@ -10,7 +10,7 @@ import { sortAmber, shadowBox, lampsOf } from './tanker.js'
 import { makeShadowProxy, boxRay } from './proxy.js'
 import * as M from './sopbil.js'
 
-const AMBER = sortAmber(M.blink, M.rest)
+const AMBER = sortAmber(M.blink, M.rest, M.rear)
 M.rest.computeBoundingBox()
 const BB = M.rest.boundingBox, SHADOW = shadowBox(M.rest)
 // the beams from its headlights (the right one; the left mirrors it)

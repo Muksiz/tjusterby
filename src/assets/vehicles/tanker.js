@@ -19,16 +19,21 @@ const KINGPIN = cab.HINGE[0], TRAILER_AXLE = cab.TRAILER_AXLE - KINGPIN
 const CAB_AXLES = cab.AXLES
 const inTrailer = g => g && g.clone().translate(-KINGPIN, 0, 0)
 
-// the orange lamps sorted by where they are (so they follow them in the asset editor): low at an end of the cab or the
-// trailer (the outer tenth of its length; below .3 of its height at the front, half at the back) the indicators, the rest
-// (along the sides, higher on the cab's front) marker lamps, always lit; left (-z) or right (+z)
-const sortAmber = (blink, rest) => {
-  rest.computeBoundingBox()
-  // (at the back, lower than half its height: a rubbish truck's indicators sit higher there, beside its tail lights)
+// the orange lamps sorted by where they are (so they follow them in the asset editor), left (-z) or right (+z): the
+// indicators at the front low at its end (the outer tenth of its length and a little, below .3 of its height), at the back beside its
+// tail lights (within REAR of the rearmost of them, below half its height: a rubbish truck's sit higher there, a
+// low-loader's further in from its end); the rest (along the sides, higher on the cab's front) marker lamps, always lit
+const REAR = .6
+const sortAmber = (blink, rest, tail = null) => {
+  rest.computeBoundingBox(); tail?.computeBoundingBox()
   const { min, max } = rest.boundingBox, end = (max.x - min.x) * .1, h = max.y - min.y, low = min.y + h * .3, rearLow = min.y + h * .5
-  return splitTris(blink, (x, y, z) => ((x > max.x - end && y < low) || (x < min.x + end && y < rearLow) ? 'ind' : 'mark') + (z < 0 ? 'L' : 'R'))
+  const back = tail ? tail.boundingBox.min.x + REAR : min.x + end
+  // (front: the outer tenth and a bit, so a side repeater just behind the corner is whole in it: each triangle is sorted
+  // on its own)
+  const front = max.x - end * 1.3
+  return splitTris(blink, (x, y, z) => ((x > front && y < low) || (x < back && y < rearLow) ? 'ind' : 'mark') + (z < 0 ? 'L' : 'R'))
 }
-const CAB = sortAmber(cab.blink, cab.rest), TR = sortAmber(tr.blink, tr.rest)
+const CAB = sortAmber(cab.blink, cab.rest, cab.rear), TR = sortAmber(tr.blink, tr.rest, tr.rear)
 // (drl: the trailer's white front marker lamps, lit day and night as running lights are; its red ones at the back are its
 // tail lights, lit day and night too)
 const trailerGeo = { rest: inTrailer(tr.rest), rear: inTrailer(tr.rear), drl: inTrailer(tr.drl) }
