@@ -79,7 +79,7 @@ import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
 import { createWeather } from './weather.js'
 import { precipitation } from './precipitation.js'
-import { autumn, wet as wetGround } from './seasons.js'
+import { autumn, spring, wet as wetGround } from './seasons.js'
 import { buildSky } from './sky.js'
 import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
 import { buildTable } from './table.js'
@@ -665,6 +665,7 @@ export async function createWorld(container, hooks, opts = {}) {
   scene.add(air)
   const surface = (x, z) => Math.max(waterY(x, z), drawnY(x, z))
   let season = seasonAt(seasonMode)
+  spring.value = +(season === 'spring')
   autumn.value = +(season === 'autumn')
   const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, roads: true, renderer })
@@ -1002,7 +1003,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (api.paused) return
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
-    const nextTime = stepTod(tod, timeMode, dt, { winter: winter.on, autumn: season === 'autumn', cruise: !!cruiseNight, reduce, manual: manualStart != null })
+    const nextTime = stepTod(tod, timeMode, dt, { winter: winter.on, autumn: season === 'autumn', spring: season === 'spring', cruise: !!cruiseNight, reduce, manual: manualStart != null })
     tod = nextTime.tod
     if (cruiseNight || reduce || tod === nextTime.to) manualStart = null
     { const to = cruiseNight ? 1 : 0; if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1) }
@@ -1010,7 +1011,9 @@ export async function createWorld(container, hooks, opts = {}) {
     changeSeason()
     const fall = +(season === 'autumn')
     if (fall !== autumn.value) autumn.value = reduce ? fall : clamp(autumn.value + (fall ? dt : -dt) / 2.5, 0, 1)
-    weather.update(dt, tod, season === 'summer', reduce, frozen)
+    const green = +(season === 'spring')
+    if (green !== spring.value) spring.value = reduce ? green : clamp(spring.value + (green ? dt : -dt) / 2.5, 0, 1)
+    weather.update(dt, tod, season, reduce, frozen)
     wetGround.value = weather.wet
     // a scripted camera (cinematic) overrides flights and following
     lockControls(!!(follow || fly?.follow))
@@ -1049,7 +1052,7 @@ export async function createWorld(container, hooks, opts = {}) {
     camera.near = clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()
     const lapse = starLapse(manualStart, tod, timeMode)
-    const lights = sky.apply(tod, { lapse, far: camera.far, deep, winter: winterK, autumn: autumn.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })
+    const lights = sky.apply(tod, { lapse, far: camera.far, deep, winter: winterK, autumn: autumn.value, spring: spring.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })
     // When even the top edge of the offset view points down, skip the dome.
     const proj = camera.projectionMatrix.elements
     if (off.y > Math.hypot(off.x, off.z) * ((1 + proj[9]) / proj[5] + .04)) sky.dome.visible = false

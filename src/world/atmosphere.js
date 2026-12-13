@@ -73,19 +73,26 @@ export function atmosphere(map, bg) {
     const low = 1 - smooth(.06, .48, s.sinE)
     const day = (1 - night) * (1 - deep)
     tint(upper, 0x0d56a6, 0x3e68ae, 0x361d64, dawn, low, day)
-    upper.value.lerp(tmp.set(0x6888b3), winter * .42 * day).lerp(tmp.set(0x020519), night)
+    upper.value.lerp(tmp.set(0x6888b3), winter * .42 * day).lerp(tmp.set(0x070e29), night)
     tint(sunward, 0x96c6ef, 0xffb372, 0xff531e, dawn, low, day)
     tint(top, 0xfffef9, 0xffd5c6, 0xff8440, dawn, low, day)
     tint(base, 0x738aab, 0x846e94, 0x4c2456, dawn, low, day)
     tint(glow, 0xffedb5, 0xffbe78, 0xff711d, dawn, low, day)
     top.value.multiplyScalar(1.27)
-    sunward.value.multiplyScalar(1.3)
+    // Let the last warm light retreat to the horizon as the upper sky darkens.
+    // Both halves of the night meet at the same colour, independent of azimuth.
+    const blue = smooth(.18, .92, night)
+    sunward.value.multiplyScalar(1.3).lerp(tmp.set(dawn ? 0x7b9dce : 0xb15681), blue).lerp(bg, night * night)
+    top.value.lerp(tmp.set(dawn ? 0x839ac9 : 0x995686), blue)
+    base.value.lerp(tmp.set(0x182950), blue)
+    top.value.multiplyScalar(1 - night)
+    base.value.multiplyScalar(1 - night)
     // Compress elevation into the map camera's field of view, preserving solar azimuth.
     const altitude = (.145 - winter * .045 - autumn * .023) * s.sinE
     sun.value.set(s.dir[0], 0, s.dir[2]).normalize().setY(altitude).normalize()
     glow.value.multiplyScalar(smooth(-.065, .035, s.sinE))
     drift.value = (clock * .00068) % 2
-    cumulus.value = weather.mode === 'clear' ? 0 : .98
+    cumulus.value = weather.mode === 'clear' ? 0 : weather.mode === 'partly' ? .98 : .98 * (1 - night)
     if (weather.mode === 'partly') {
       top.value.add(tmp.set(0x40567c).multiplyScalar(night))
       base.value.add(tmp.set(0x1d2b46).multiplyScalar(night))

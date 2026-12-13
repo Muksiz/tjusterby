@@ -241,7 +241,7 @@ test('time, season and weather flyouts fit on a phone and restore independent ch
   await page.setViewportSize({ width: 360, height: 740 })
   await start(page)
   await ready(page)
-  const choices = [['vday', 'time', 'evening'], ['vwinter', 'season', 'autumn'], ['vweather', 'weather', 'rain']]
+  const choices = [['vday', 'time', 'evening'], ['vwinter', 'season', 'spring'], ['vweather', 'weather', 'rain']]
   for (const [id, key, mode] of choices) {
     await page.locator('#' + id).hover()
     const option = page.locator('[data-' + key + '="' + mode + '"]')

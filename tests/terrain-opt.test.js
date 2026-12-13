@@ -340,6 +340,19 @@ describe('sky live quality support', () => {
       const highHemi = hemi.intensity
       expect(highEnv).toBeGreaterThan(.4)
 
+      // Sweep a full day including midnight and the clock wrap. A hard cut in
+      // any of the lights, horizon or solar halo is visible at this cadence.
+      let previous, jump = 0, continuous = true
+      for (let i = 0; i <= 6000; i++) {
+        sky.apply((i % 6000) / 6000, { at, eye })
+        const sample = [...bg.toArray(), ...sky.glow.toArray(), sun.intensity, hemi.intensity, sky.stars.material.opacity]
+        if (previous) sample.forEach((v, j) => { jump = Math.max(jump, Math.abs(v - previous[j])) })
+        previous = sample
+        continuous &&= sky.dome.visible
+      }
+      expect(continuous).toBe(true)
+      expect(jump).toBeLessThan(.04)
+
       const trails = sky.stars.children[0]
       const dusk = { at, eye, far: 9500, lapse: starLapse(DAY_T, .78, 'night') }
       sky.apply(.78, dusk)

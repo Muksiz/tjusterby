@@ -9,7 +9,7 @@ const flashAt = age => age < 0 || age > 1 ? 0 : Math.exp(-age * 7) * smooth(0, .
 
 export function createWeather(random = Math.random) {
   const state = { mode: 'auto', cloud: 0, rain: 0, wet: 0, flash: 0, thunder: 0, mist: 0, morning: 0, snow: null, update, setMode }
-  let t = -100 - random() * 145, duration = 0, strike = Infinity, dawn = false, foggy = false
+  let previousSeason, flurry = false, t = 0, duration = 0, strike = Infinity, dawn = false, foggy = false
   // Manual weather pauses the forecast. Null lets the season control snowfall.
   let boltAge = -1, interval = 0
   function setMode(mode) {
@@ -35,7 +35,7 @@ export function createWeather(random = Math.random) {
       if (boltAge >= interval) boltAge -= interval + 1
     }
   }
-  function update(dt, tod, summer, reduce = false, frozen = false) {
+  function update(dt, tod, season, reduce = false, frozen = false) {
     if (frozen) {
       state.rain = state.wet = state.cloud = state.flash = state.mist = 0
       state.snow = 0
@@ -43,31 +43,43 @@ export function createWeather(random = Math.random) {
     }
     state.snow = state.mode === 'auto' ? null : +(state.mode === 'snow')
     if (state.mode !== 'auto') return manual(dt, reduce)
+    const spring = season === 'spring', autumn = season === 'autumn'
+    if (season !== previousSeason) {
+      previousSeason = season
+      t = autumn ? -25 - random() * 45 : -100 - random() * 145
+      dawn = flurry = false
+      strike = Infinity
+    }
     const early = tod < .18
     if (early && !dawn) {
-      foggy = random() < .46
+      foggy = random() < (spring ? .82 : season === 'summer' ? .46 : 0)
       state.morning++
     }
     dawn = early
-    if (!summer) {
-      if (t >= -18) t = -100 - random() * 145
+    if (season === 'winter') {
       state.rain = state.wet = state.cloud = state.flash = state.mist = 0
       return
     }
     const last = t
     t += dt
     if (last < 0 && t >= 0) {
-      duration = 45 + 40 * random()
-      strike = random() < .25 ? duration * (.28 + .43 * random()) : Infinity
+      flurry = autumn && random() < .08
+      duration = flurry ? 18 + 17 * random() : autumn ? 65 + 45 * random() : spring ? 30 + 28 * random() : 45 + 40 * random()
+      strike = season === 'summer' && random() < .25 ? duration * (.28 + .43 * random()) : Infinity
     }
     const age = t - strike
     if (last < strike && age >= 0) state.thunder++
     state.flash = reduce ? 0 : flashAt(age)
     state.cloud = smooth(-18, 3, t) * (1 - smooth(duration - 3, duration + 22, t))
-    state.rain = smooth(0, 7, t) * (1 - smooth(duration - 9, duration, t))
-    state.wet = smooth(0, 14, t) * (1 - smooth(duration, duration + 48, t))
+    const intensity = smooth(0, 7, t) * (1 - smooth(duration - 9, duration, t))
+    state.rain = flurry ? 0 : intensity
+    if (flurry) state.snow = intensity * .32
+    state.wet = flurry ? 0 : smooth(0, 14, t) * (1 - smooth(duration, duration + 48, t))
     state.mist = foggy && early ? smooth(0, .026, tod) * (1 - smooth(.065, .18, tod)) * (1 - state.cloud) : 0
-    if (t > duration + 48) t = -90 - random() * 160
+    if (t > duration + 48) {
+      flurry = false
+      t = autumn ? -25 - random() * 45 : -90 - random() * 160
+    }
   }
   return state
 }

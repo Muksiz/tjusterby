@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu'
 import { instancedBufferAttribute, texture, varying, materialOpacity, uniform, renderGroup, vec3, positionGeometry, smoothstep } from 'three/tsl'
 import { clamp, smooth, lerp, rng } from './geo.js'
 
-// tod: 0..1 round the clock (world/daytime.js: .34 midday, .85 midnight); dusk is at .7 in both seasons.
+// tod: 0..1 round the clock (world/daytime.js: .34 midday, .85 midnight); dusk is at .7 in every season.
 // Returns the direction to the sun (a unit vector, never quite under the horizon, so the shadows stay sane), how high
 // it is (sinE), how much it lights (up), how much night it is and how much dusk (both 0..1).
 export function sunAt(tod) {
@@ -13,14 +13,14 @@ export function sunAt(tod) {
   const sinE = day ? Math.sin(sa) * .82 + .1 : Math.sin(sa) * .5 + .1
   const e = Math.asin(clamp(sinE, -1, 1)), ce = Math.cos(Math.max(e, .1))
   const x = Math.cos(sa) * ce, y = Math.max(Math.sin(e), .12), z = Math.abs(Math.sin(sa)) * ce * .9 + .25, l = Math.hypot(x, y, z)
-  const night = 1 - smooth(-.1, .08, sinE)
+  const night = 1 - smooth(-.245, .095, sinE)
   return { dir: [x / l, y / l, z / l], sinE, up: smooth(-.04, .16, sinE), night, dusk: (1 - Math.abs(smooth(-.1, .3, sinE) * 2 - 1)) * (1 - night * .6) }
 }
 
 // The sky's colours by theme (main.js setTheme): by day, at night and at dusk
 export const SKY = {
-  green: [0x9dcbee, 0x07140f, 0xe77868],
-  light: [0xc1def3, 0x0b1519, 0xf19374],
+  green: [0x9dcbee, 0x1d3356, 0xe77868],
+  light: [0xc1def3, 0x233d61, 0xf19374],
   oled: [0x000000, 0x000000, 0x000000],
 }
 
@@ -114,27 +114,29 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
     // tod: the time of day; deep: 0..1 how much darker than an ordinary night (Kreppelby's cruise); winter: 0..1 the
     // snow's fade; at: the point looked at (THREE.Vector3), the camera's position, and night-lit materials
     // ([material, by day, at night]). Returns the sun's direction and the night.
-    apply(tod, { lapse = null, far = Infinity, deep = 0, winter = 0, autumn = 0, weather = fair, clock = 0, at, eye, lit = [] }) {
+    apply(tod, { lapse = null, far = Infinity, deep = 0, winter = 0, autumn = 0, spring = 0, weather = fair, clock = 0, at, eye, lit = [] }) {
       const s = sunAt(tod), night = s.night, dn = deep * night
       const dawn = s.dir[0] > 0, low = 1 - smooth(.08, .46, s.sinE), cloud = weather.cloud
       const twilight = low * (1 - night)
-      sunCol.set(0xfff3e2).lerp(tmp.set(0xffd796), autumn * .68).lerp(tmp.set(dawn ? 0xffc48a : 0xff8648), low)
+      sunCol.set(0xfff3e2).lerp(tmp.set(0xfffcf8), spring).lerp(tmp.set(0xffd796), autumn * .68).lerp(tmp.set(dawn ? 0xffc48a : 0xff8648), low)
       sun.color.copy(sunCol)
       sun.intensity = 3.1 * s.up * (1 - cloud * .91) * (1 - twilight * .48)
       moon.intensity = .7 * night * (1 - .85 * dn)
       moon.position.copy(at).add(MOON_AT); moon.target.position.copy(at)
       hemi.color.set(0xcfe6ff).lerp(tmp.set(dawn ? 0xcacffe : 0xc297d7), low).lerp(tmp.set(0xb4c5dc), cloud).lerp(tmp.set(0x33457a), night)
-      hemi.groundColor.set(0x5d6b3a).lerp(tmp.set(0x98603b), autumn).lerp(tmp.set(0xa9b4bf), winter).lerp(tmp.set(0x0e1622), night)
+      hemi.groundColor.set(0x5d6b3a).lerp(tmp.set(0x668555), spring).lerp(tmp.set(0x98603b), autumn).lerp(tmp.set(0xa9b4bf), winter).lerp(tmp.set(0x0e1622), night)
       // (on low quality IBL is disabled, so boost hemisphere slightly to keep shaded faces readable)
       hemi.intensity = lerp(.95, .45, night) * (1 - .8 * dn) * (isLow ? 1.15 : 1) * (1 - twilight * .32)
       scene.environmentIntensity = isLow ? 0 : lerp(.5, .14, night) * (1 - .85 * dn) * (1 - twilight * .66) * (1 - cloud * .52)
       bg.copy(C_DAY)
       if (!oled) {
         bg.lerp(dawn ? tmp.set(0xf5b3b0) : C_DUSK, low * .9)
+        // A band of blue hour between the warm horizon and the first stars.
+        bg.lerp(tmp.set(dawn ? 0x608ac5 : 0x654e9f), smooth(0, .8, night))
         bg.lerp(tmp.set(0x8095ad), cloud)
       }
       bg.lerp(C_NIGHT, night).lerp(C_DEEP, dn * .85)
-      dome.mesh.visible = !!eye && (night < .999 || cloud > .001 || weather.mode === 'partly')
+      dome.mesh.visible = !!eye
       if (eye) dome.apply(s, at, eye, far, weather, winter, autumn, clock, dn)
       if (scene.fog) scene.fog.color.copy(bg)
       stars.material.opacity = smooth(.3, 1, night) * (1 - cloud)

@@ -12,12 +12,12 @@ export const nextMode = mode => TIME_MODES[(TIME_MODES.indexOf(mode) + 1) % TIME
 export const targetOf = (mode, cruise = false) => cruise || mode === 'night' ? NIGHT_T : mode === 'morning' ? MORNING_T :
   mode === 'day' ? DAY_T : mode === 'evening' ? EVENING_T : null
 // one step of the clock: { tod, to } (to: where it is easing to, or null while it runs round)
-export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual = false, winter = false, autumn = false } = {}) {
+export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual = false, winter = false, autumn = false, spring = false } = {}) {
   const to = targetOf(mode, cruise)
   if (to == null) {
     // Keep the sky phase continuous when seasons change. Step in seconds so a frame crossing
     // dusk or dawn spends its remaining time at the new rate.
-    const day = winter ? 300 : autumn ? 330 : 360, night = CYCLE - day
+    const day = winter ? 300 : autumn ? 330 : spring ? 345 : 360, night = CYCLE - day
     const elapsed = tod < DUSK ? tod / DUSK * day : day + (tod - DUSK) / (1 - DUSK) * night
     const t = (elapsed + dt) % CYCLE
     return { tod: t < day ? t / day * DUSK : DUSK + (t - day) / night * (1 - DUSK), to }
@@ -46,7 +46,7 @@ export function starLapse(start, tod, mode) {
 }
 
 // Automatic seasons run independently of the day/night button.
-const YEAR = ['summer', 'autumn', 'winter']
+const YEAR = ['summer', 'autumn', 'winter', 'spring']
 export const SEASONS = [...YEAR, 'cycle']
 export const SEASON_DAYS = 2
 export const nextSeason = mode => SEASONS[(SEASONS.indexOf(mode) + 1) % SEASONS.length]

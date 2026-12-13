@@ -172,7 +172,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
     setQuality(q) { if (flakes) flakes.count = q === 'high' ? 5000 : 1000 },
     // k eases towards on/off; returns it for the lighting
     update(dt, camera, dist, pxScale, night, override = null) {
-      // Manual flurries are visible in any season. Only winter has ice, snow on roads and winter speeds.
+      // Light autumn and manual flurries are visible in any season. Only winter has ice, snow on roads and winter speeds.
       t += dt
       fall = override ?? snowFall(t)
       k = reduce ? +on : Math.max(0, Math.min(1, k + (on ? dt : -dt) / 2.5))
@@ -192,7 +192,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
       wm.normalScale.setScalar(lerp(summer.ns, .03, k))
       for (const o of boats) o.visible = k < .5
       if (flakes) {
-        const amount = override ?? (k * lerp(.12, 1, fall))
+        const amount = override ?? (k * Math.sqrt(fall))
         flakes.visible = amount > .001
         if (flakes.visible) {
           const u = flakes.material.userData.uniforms, S = Math.max(80, Math.min(1600, dist * 1.1))

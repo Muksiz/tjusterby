@@ -9,16 +9,16 @@ import { rainField, mistField } from '../src/world/precipitation.js'
 describe('summer weather', () => {
   test('a front arrives before the drops and the surface dries after they stop', () => {
     const w = createWeather(() => 0)
-    w.update(95, .34, true)
+    w.update(95, .34, 'summer')
     expect(w.cloud).toBeGreaterThan(.5)
     expect(w.rain).toBe(0)
-    w.update(19, .34, true)
+    w.update(19, .34, 'summer')
     expect(w.rain).toBe(1)
     expect(w.wet).toBe(1)
-    w.update(32, .34, true)
+    w.update(32, .34, 'summer')
     expect(w.rain).toBe(0)
     expect(w.wet).toBeGreaterThan(.9)
-    w.update(48, .34, true)
+    w.update(48, .34, 'summer')
     expect(w.wet).toBe(0)
     expect(w.cloud).toBe(0)
   })
@@ -29,7 +29,7 @@ describe('summer weather', () => {
       let showers = 0, raining = false, dryThunder = false
       for (let i = 0; i < 36000 / dt; i++) {
         const last = w.thunder
-        w.update(dt, .34, true)
+        w.update(dt, .34, 'summer')
         if (w.rain > 0 && !raining) showers++
         raining = w.rain > 0
         if (last !== w.thunder && !raining) dryThunder = true
@@ -45,13 +45,13 @@ describe('summer weather', () => {
   test('reduced motion silences the flash, leaving the rumble. Leaving summer clears the shower', () => {
     for (const reduce of [false, true]) {
       const w = createWeather(() => 0)
-      w.update(100, .34, true, reduce)
-      w.update(12.65, .34, true, reduce)
+      w.update(100, .34, 'summer', reduce)
+      w.update(12.65, .34, 'summer', reduce)
       expect(w.thunder).toBe(1)
       expect(w.flash > 0).toBe(!reduce)
-      w.update(.1, .34, false, reduce)
+      w.update(.1, .34, 'winter', reduce)
       expect(w.flash + w.rain + w.cloud + w.wet).toBe(0)
-      w.update(.1, .34, true, reduce)
+      w.update(.1, .34, 'summer', reduce)
       expect(w.rain).toBe(0)
     }
   })
@@ -59,18 +59,18 @@ describe('summer weather', () => {
   test('one fog decision per morning, burning off before midday, never in autumn or winter', () => {
     const w = createWeather(() => .15)
     for (const t of [.01, .05, .09]) {
-      w.update(.1, t, true)
+      w.update(.1, t, 'summer')
       expect(w.morning).toBe(1)
       expect(w.mist).toBeGreaterThan(0)
     }
     for (const t of [.18, .4, .69, .93]) {
-      w.update(.1, t, true)
+      w.update(.1, t, 'summer')
       expect(w.mist).toBe(0)
     }
-    w.update(.1, .05, false)
+    w.update(.1, .05, 'winter')
     expect(w.mist).toBe(0)
     const clear = createWeather(() => .88)
-    clear.update(.1, .05, true)
+    clear.update(.1, .05, 'summer')
     expect(clear.mist).toBe(0)
   })
 })
@@ -123,9 +123,9 @@ describe('weather controls', () => {
 
   test('manual weather works in any season, including at night, without mixing precipitation', () => {
     const w = createWeather(() => .5)
-    for (const summer of [true, false]) for (const mode of WEATHER_MODES) {
+    for (const season of ['summer', 'autumn', 'winter', 'spring']) for (const mode of WEATHER_MODES) {
       w.setMode(mode)
-      w.update(.1, .85, summer)
+      w.update(.1, .85, season)
       const rain = mode === 'rain' || mode === 'storm'
       expect(w.rain).toBe(+rain)
       expect(w.wet).toBe(+rain)
@@ -138,30 +138,30 @@ describe('weather controls', () => {
   test('a pinned storm repeats with pauses and stops when cleared', () => {
     const w = createWeather(() => .5)
     w.setMode('storm')
-    w.update(1.05, .34, false)
+    w.update(1.05, .34, 'winter')
     expect(w.flash).toBeGreaterThan(0)
     expect(w.thunder).toBe(1)
-    for (let i = 0; i < 240; i++) w.update(.1, .34, false, true)
+    for (let i = 0; i < 240; i++) w.update(.1, .34, 'winter', true)
     expect(w.thunder).toBe(2)
     expect(w.flash).toBe(0)
     w.setMode('clear')
-    w.update(30, .34, true)
+    w.update(30, .34, 'summer')
     expect(w.thunder).toBe(2)
     expect(w.flash + w.rain + w.cloud).toBe(0)
   })
 
   test('auto resumes the paused shower and the frozen board stops manual weather', () => {
     const w = createWeather(() => 0)
-    w.update(110, .34, true)
+    w.update(110, .34, 'summer')
     expect(w.rain).toBe(1)
     w.setMode('clear')
-    w.update(500, .34, true)
+    w.update(500, .34, 'summer')
     expect(w.rain).toBe(0)
     w.setMode('auto')
-    w.update(.1, .34, true)
+    w.update(.1, .34, 'summer')
     expect(w.rain).toBe(1)
     w.setMode('snow')
-    w.update(.1, .34, false, false, true)
+    w.update(.1, .34, 'winter', false, true)
     expect(w.snow).toBe(0)
   })
 
@@ -181,4 +181,46 @@ describe('weather controls', () => {
     step(null)
     expect(scene.children[0].visible).toBe(true)
   })
+})
+
+test('spring has the most mist, autumn has the most rain and only light occasional snow', () => {
+  function sample(season) {
+    const w = createWeather(rng(931))
+    let rain = 0, snow = 0, mist = 0, peak = 0, mixed = false
+    for (let t = 0; t < 120000; t++) {
+      w.update(1, (t % 600) / 600, season)
+      if (w.rain > 0) rain++
+      if (w.mist > 0) mist++
+      if (w.snow > 0) {
+        snow++
+        peak = Math.max(peak, w.snow)
+        if (w.wet || w.rain) mixed = true
+      }
+    }
+    expect(mixed).toBe(false)
+    return { rain, snow, mist, peak }
+  }
+  const spring = sample('spring'), summer = sample('summer'), autumn = sample('autumn'), winter = sample('winter')
+  expect(spring.mist).toBeGreaterThan(summer.mist)
+  expect(summer.mist).toBeGreaterThan(0)
+  expect(autumn.mist + winter.mist + winter.rain).toBe(0)
+  expect(autumn.rain).toBeGreaterThan(1.5 * Math.max(spring.rain, summer.rain))
+  expect(spring.snow + summer.snow).toBe(0)
+  expect(autumn.snow).toBeGreaterThan(0)
+  expect(autumn.snow).toBeLessThan(120000 * .03)
+  expect(autumn.peak).toBeLessThan(.4)
+})
+
+test('automatic winter has frequent heavy snow and fully clear breaks', () => {
+  const scene = new Scene(), camera = new PerspectiveCamera()
+  const winter = buildWinter(scene, { water: new Mesh(undefined, standardMat()), boats: [], quality: 'low' })
+  winter.set(true, true)
+  let heavy = 0, clear = 0
+  for (let i = 0; i < 1200; i++) {
+    winter.update(1, camera, 100, 1, 0)
+    if (!scene.children[0].visible) clear++
+    else if (winter.fall > .8) heavy++
+  }
+  expect(heavy).toBeGreaterThan(400)
+  expect(clear).toBeGreaterThan(120)
 })

@@ -51,7 +51,7 @@ prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
 // fixed time or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
 if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
 delete prefs.night
-// summer, autumn, winter or the seasons' cycle, likewise
+// summer, autumn, winter, spring or the seasons' cycle, likewise
 if (!SEASONS.includes(prefs.season)) prefs.season = prefs.winter ? 'winter' : 'cycle'
 delete prefs.winter
 if (!WEATHER_MODES.includes(prefs.weather)) prefs.weather = 'auto'
@@ -769,7 +769,7 @@ async function showPreview() {
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(src, f.sx, f.sy, f.sw, f.sh, 0, 0, f.w, f.h)
   const img = ctx.getImageData(0, 0, f.w, f.h), winter = winterAt(prefs.season, 0)
-  paintPreview(img.data, f, winter, prefs.season === 'autumn')
+  paintPreview(img.data, f, winter, prefs.season === 'autumn', prefs.season === 'spring')
   ctx.putImageData(img, 0, 0)
   loader.classList.toggle('winter', winter)
   loader.classList.add('hasbg')
