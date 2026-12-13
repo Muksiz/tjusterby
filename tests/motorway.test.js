@@ -97,6 +97,15 @@ describe('on the main map', () => {
       expect(r.on).toBe((seg.dir === 1) !== tipFirst)
     }
   })
+  test('the tankers never turn round on the road: Nestevägen has its ramp off from the east', () => {
+    // (a way that doubles back: its heading 6 before and after a point nearly opposite; not in a lot, at a bay)
+    const back = P => { for (let s = 10; s < P.len - 10; s += 2) { const a = P.dir(s - 6, 3), b = P.dir(s + 6, 3), id = P.ids[P.index(s)]; if (a[0] * b[0] + a[1] * b[1] < -.7 && id !== 'lot') return [Math.round(s), id] } return null }
+    for (const P of R.lastbilHem) expect(back(P)).toBe(null)
+    // (home from Snigel off at Nestevägen, not on past it to Sköldviksvägen and back)
+    const hem = R.lastbilHem[0], xs = []
+    for (let i = 0; i < hem.n; i++) if (hem.ids[i] === 'e18') xs.push(hem.x[i])
+    expect(Math.min(...xs)).toBeGreaterThan(450)
+  })
   test('tankers, buses, dump trucks and Ville take it; the coffee trips and Hax do not', () => {
     for (const list of [R.lastbil, R.lastbilHem, R.buss, R.bussHem, Object.values(R.dumpers), [R.ville.out], [R.ville.back]]) expect(list.some(P => e18(P) > 100)).toBe(true)
     for (const P of [...R.coffee, R.hax]) expect(e18(P)).toBe(0)

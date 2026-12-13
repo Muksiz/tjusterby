@@ -1267,14 +1267,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       }
       v.P = P2; v.s = s2; v.dir = dir2
     }
-    // send v along Q: straight on if it is on the part Q shares with its path, else back to where Q branches off
+    // send v along Q: straight on if it is on the part Q shares with its path, else back to where Q branches off. Never
+    // round in the middle of the road: one on its way out drives on to the end of its way and turns there as it would
+    // anyway (P.rest: out of its bay, reversing), and one on its way home on the part they share goes home first
+    // (v.viaHome) and out along Q from there
     function reroute(v, Q) {
       const sh = prefix(v.P, Q)
-      v.parked = false; v.wait = 0; v.pending = null
+      v.parked = false; v.wait = 0; v.pending = null; v.viaHome = false
       if (v.tip) { v.tip = false; v.obj.userData.tipTo(0) }
       v.fillKind = null
-      if (v.s <= sh + .5) { if (v.dir > 0) v.P = Q; else turn(v, Q, v.s, 1) }
-      else { v.pending = Q; if (v.dir > 0 && !v.P.hem) turn(v, v.P, v.s, -1, !!v.P.rest) }
+      if (v.s <= sh + .5 && v.dir > 0) v.P = Q
+      else { v.pending = Q; v.viaHome = v.dir < 0 && v.s <= sh + .5; if (v.dir > 0 && v.P.rest) turn(v, v.P, v.s, -1, true) }
     }
     // winter gear (dumperGear): fitted or taken off at home (v.gear), and the loads it takes (dumperLoad; or kind, at a
     // stop of the winter round)
@@ -1286,7 +1289,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     // home: where to next (the kit: home with it, or off with it to the site, or to fetch it)
     function homeNext(v) {
-      let Q = v.pending || pick(v); v.pending = null
+      let Q = v.pending || pick(v); v.pending = null; v.viaHome = false
       if (kit?.v === v && kit.phase === 'home') endKit()
       else if (kit && !kit.v && mode === 'work' && !Q.rest) {
         if (kit.phase === 'wait' && Q === kit.P) Object.assign(kit, { v, phase: 'out', t: 0, born: worldT })
@@ -1609,14 +1612,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                 if (v.tipQ) { v.root = v.legit = true; v.slow = 0 }
               }
               // (from a bay at home back to work: on home first, to load up)
-              if (v.pending && v.dir < 0 && !(P.yard && !v.pending.rest) && v.s <= prefix(P, v.pending)) { v.P = v.pending; v.pending = null; v.dir = 1 }
+              if (v.pending && v.dir < 0 && !v.viaHome && !(P.yard && !v.pending.rest) && v.s <= prefix(P, v.pending)) { v.P = v.pending; v.pending = null; v.dir = 1 }
               else if (v.dir > 0 && v.s >= P.len) {
                 v.s = P.len
                 if (P.rest) v.parked = true
                 else {
                   hooks.onTrip(kind, o.position)
                   // (a stop of the winter round: round onto the next leg, and tip or be loaded there)
+                  // (on round; off the round (not 'work'), each stop's next leads home. Somewhere else to go that is
+                  // not a bay (back to work, from on its way to one): the round is that work)
                   const nx = !P.job && nextStop(v, P)
+                  if (nx && v.pending && !v.pending.rest) { v.pending = null; v.viaHome = false }
                   if (nx) {
                     turn(v, nx.P, nx.s, nx.dir)
                     v.tip = nx.act === 'tip' && ud.load.visible

@@ -20,8 +20,8 @@ const dirAt = (r, s) => { let i = r.s.findIndex(v => v > s); if (i < 1) i = 1; c
 describe('the E18 ramps in the traffic graph', () => {
   test('every ramp is one way and meets the E18 where its traffic on that side goes the ramp\'s way', () => {
     const ramps = Object.values(R).filter(r => r.kind === 'ramp')
-    expect(ramps.length).toBe(17)
-    expect(sides.length).toBe(17)
+    expect(ramps.length).toBe(18)
+    expect(sides.length).toBe(18)
     for (const r of ramps) {
       expect([1, -1]).toContain(r.oneway)
       const n = sideOf(r.id), m = n.m.find(q => q.id === r.id), e = n.m.find(q => q.id === n.side.id)
