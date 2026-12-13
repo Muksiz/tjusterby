@@ -95,7 +95,7 @@ export function pieces(s) {
 
 // The shapes turned, sized and placed for the game, each with its role and its centre: [{ name, color, role, at: [x, y,
 // z], v (around at), f }]. opts: length, tint, tint2, up ('z', Tinkercad's, or 'y')
-export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z', unlit = null, loose = null } = {}) {
+export function placeShapes(shapes, { length, scale = null, tint = null, tint2 = null, up = 'z', unlit = null, loose = null } = {}) {
   // z up to y up: (x, y, z) -> (x, z, -y)
   // (the lights a part a lamp, so each can be placed on its own)
   let S = shapes.map(s => ({ ...s, src: s.name, role: unlitRole(roleOf(s.color, tint, tint2), s.group, unlit), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
@@ -110,7 +110,8 @@ export function placeShapes(shapes, { length, tint = null, tint2 = null, up = 'z
   const h = at('head'), t = at('tail')
   if (h && t ? h[0] < t[0] : h ? h[0] < mid(all())[0] : false) turn(([x, y, z]) => [-x, y, -z])
   // its length, on the ground, centred
-  const b = all(), k = length ? length / (b.hi[0] - b.lo[0]) : 1, c = mid(b)
+  // (scale: game units a Tinkercad unit, in place of length: a model sized to match another, a trailer to its truck's)
+  const b = all(), k = scale ?? (length ? length / (b.hi[0] - b.lo[0]) : 1), c = mid(b)
   turn(([x, y, z]) => [(x - c[0]) * k, (y - b.lo[1]) * k, (z - c[2]) * k])
   // lamps only at the ends: a white or red piece away from them (a hubcap, a white trim) is the body's; running lights in
   // the front quarter
@@ -231,19 +232,29 @@ export function placeRig(truck, bed, cylinder, opts, attach = {}) {
 // vehicle (one scale, one direction; length the two coupled), the trailer moved so its cylinder is on the truck's.
 // { truck, trailer } parts (without the cylinders), hinge: the cylinders' centre, axle: x of the middle of the trailer's
 // wheels (where it runs on the road: the middle of its parts that stand on the ground, behind the hinge)
-export function placePair(truck, trailer, opts) {
+// ramp: the trailer's loading ramps, a file of their own with a blue (#0000FF) cylinder where they pivot, as the trailer
+// has: placed so the two meet, the trailer's drawn as a grey pin (PIN), the ramps' not: { ramp: parts, rampPivot }
+export function placePair(truck, trailer, opts, ramp = null) {
   const ctr = S => { const p = S.filter(s => roleOf(s.color) === 'hinge').flatMap(s => s.v); return p.length ? mid(box3(p)) : null }
   const a = ctr(truck), b = ctr(trailer)
   if (!a || !b) throw new Error('each file needs its green (#00FF00) cylinder where they couple')
   const d = a.map((v, k) => v - b[k])
   const all = [...truck.map(s => ({ ...s, group: 'truck' })), ...trailer.map(s => ({ ...s, group: 'trailer', v: s.v.map(p => p.map((v, k) => v + d[k])) }))]
-  const P = placeShapes(all, opts), hp = P.filter(p => p.role === 'hinge'), hv = hp.flatMap(p => p.v.map(v => v.map((w, k) => w + p.at[k])))
+  if (ramp) {
+    const piv = S => { const p = S.filter(s => roleOf(s.color) === 'pivot').flatMap(s => s.v); return p.length ? mid(box3(p)) : null }
+    const tp = piv(trailer), rp = piv(ramp)
+    if (!tp || !rp) throw new Error('the trailer and its ramps each need a blue (#0000FF) cylinder where the ramps pivot')
+    const dr = tp.map((v, k) => v - rp[k] + d[k])
+    all.push(...ramp.map(s => ({ ...s, group: 'ramp', v: s.v.map(p => p.map((v, k) => v + dr[k])) })))
+  }
+  const P = placeShapes(all, { ...opts, unlit: ['ramp'] }), hp = P.filter(p => p.role === 'hinge' && p.group === 'truck'), hv = hp.flatMap(p => p.v.map(v => v.map((w, k) => w + p.at[k])))
   const hinge = mid(box3(hv)).map(r3)
-  const rest = P.filter(p => p.role !== 'hinge'), lo = q => Math.min(...q.v.map(v => v[1] + q.at[1]))
+  const pv = P.filter(p => p.role === 'pivot' && p.group === 'trailer').flatMap(p => p.v.map(v => v.map((w, k) => w + p.at[k])))
+  const rest = P.filter(p => p.role !== 'hinge' && !(p.role === 'pivot' && p.group === 'ramp')).map(p => p.role === 'pivot' ? { ...p, role: 'body', color: PIN } : p), lo = q => Math.min(...q.v.map(v => v[1] + q.at[1]))
   const ground = rest.filter(p => p.group === 'trailer' && lo(p) < .02 && p.at[0] < hinge[0])
   const gb = box3(ground.flatMap(p => p.v.map(v => v.map((w, k) => w + p.at[k]))))
   return { truck: rest.filter(p => p.group === 'truck'), trailer: rest.filter(p => p.group === 'trailer'), hinge, axle: r3((gb.lo[0] + gb.hi[0]) / 2),
-    axles: groundAxles(rest.filter(p => p.group === 'truck')) }
+    axles: groundAxles(rest.filter(p => p.group === 'truck')), ramp: rest.filter(p => p.group === 'ramp'), rampPivot: pv.length ? mid(box3(pv)).map(r3) : null }
 }
 // a truck's axles (x): the middles of its frontmost and rearmost wheels on the ground (the pieces of its parts that stand
 // on it: one part may hold several wheels; a lifted axle's wheels, clear of the ground, are not counted), or null
@@ -260,7 +271,7 @@ if (import.meta.main) {
   const a = process.argv.slice(2), opt = k => { const i = a.indexOf(`--${k}`); return i >= 0 ? a[i + 1] : null }
   const files = a.filter((t, i) => !t.startsWith('--') && !a[i - 1]?.startsWith('--'))
   const name = opt('name'), length = +opt('length') || null
-  if (!files[0] || !name) { console.error('usage: bun scripts/model-import.js <tinker.obj> [obj.mtl] --name <name> --length <game units> [--tint RRGGBB] [--tint2 RRGGBB] [--trailer <trailer.obj> [trailer.mtl]] [--bed <bed.obj> [bed.mtl] --cylinder <cyl.obj> [cyl.mtl] [--attach <name> <gear.obj> [gear.mtl]]...]'); process.exit(1) }
+  if (!files[0] || !name) { console.error('usage: bun scripts/model-import.js <tinker.obj> [obj.mtl] --name <name> --length <game units> [--tint RRGGBB] [--tint2 RRGGBB] [--scale <units a Tinkercad mm>] [--trailer <trailer.obj> [trailer.mtl] [--ramp <ramp.obj> [ramp.mtl]] [--only-trailer]] [--bed <bed.obj> [bed.mtl] --cylinder <cyl.obj> [cyl.mtl] [--attach <name> <gear.obj> [gear.mtl]]...]'); process.exit(1) }
   const hexOpt = k => opt(k) ? parseInt(opt(k).replace(/^#|^0x/, ''), 16) : null
   const read = (o, m) => parseObj(readFileSync(o, 'utf8'), m ? readFileSync(m, 'utf8') : '')
   const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'assets', 'vehicles')
@@ -269,15 +280,25 @@ if (import.meta.main) {
     writeFileSync(join(dir, `${name}.shapes.js`), shapesSource(parts, { name }))
     report(parts, name)
   }
-  const opts = { length, tint: hexOpt('tint'), tint2: hexOpt('tint2') }
+  const opts = { length, scale: +opt('scale') || null, tint: hexOpt('tint'), tint2: hexOpt('tint2') }
   // --trailer <obj> [mtl]: a truck and its trailer, coupled at their green cylinders: <name>.js and <name>-trailer.js
   const ti = a.indexOf('--trailer')
   if (ti >= 0) {
-    const tf = a.slice(ti + 1).filter(t => !t.startsWith('--')).slice(0, 2).filter(t => /\.(obj|mtl)$/i.test(t))
-    const truckFiles = files.filter(f => !tf.includes(f))
-    const R = placePair(read(...truckFiles), read(...tf), opts)
-    out(R.truck, name, `\n// where the trailer is hinged (the green cylinders' centre), and where its wheels run (x; the middle of them)\nexport const HINGE = [${R.hinge.map(num).join(', ')}]\nexport const TRAILER_AXLE = ${num(R.axle)}\n// the truck's own axles (x): front, rear\nexport const AXLES = [${(R.axles ?? [0, 0]).map(num).join(', ')}]\n`)
-    out(R.trailer, `${name}-trailer`, `\n// (drawn in the truck's frame: ${name}.js's HINGE is where it turns)\n`)
+    // (--ramp <obj> [mtl]: the trailer's loading ramps, <name>-trailer-ramp.js (or <name>-ramp.js); --only-trailer: the
+    // truck is another's, already imported (sized with it by --scale): only the trailer written, as <name>.js, with
+    // where it is hinged and its axle)
+    const filesAfter = k => { const i = a.indexOf(k); return i < 0 ? [] : a.slice(i + 1).filter((t, j, A) => /\.(obj|mtl)$/i.test(t) && A.slice(0, j).every(u => /\.(obj|mtl)$/i.test(u))).slice(0, 2) }
+    const tf = filesAfter('--trailer'), rf = filesAfter('--ramp')
+    const truckFiles = files.filter(f => !tf.includes(f) && !rf.includes(f))
+    const R = placePair(read(...truckFiles), read(...tf), opts, rf.length ? read(...rf) : null)
+    const tn = a.includes('--only-trailer') ? name : `${name}-trailer`
+    if (rf.length) out(R.ramp, `${tn}-ramp`, `\n// (drawn in the truck's frame, standing up: it turns about RAMP_PIVOT, across the trailer)\nexport const RAMP_PIVOT = [${R.rampPivot.map(num).join(', ')}]\n`)
+    if (a.includes('--only-trailer')) {
+      out(R.trailer, tn, `\n// (drawn in its truck's frame:) where it is hinged (the green cylinders' centre) and where its wheels run (x)\nexport const HINGE = [${R.hinge.map(num).join(', ')}]\nexport const TRAILER_AXLE = ${num(R.axle)}\n`)
+    } else {
+      out(R.truck, name, `\n// where the trailer is hinged (the green cylinders' centre), and where its wheels run (x; the middle of them)\nexport const HINGE = [${R.hinge.map(num).join(', ')}]\nexport const TRAILER_AXLE = ${num(R.axle)}\n// the truck's own axles (x): front, rear\nexport const AXLES = [${(R.axles ?? [0, 0]).map(num).join(', ')}]\n`)
+      out(R.trailer, `${name}-trailer`, `\n// (drawn in the truck's frame: ${name}.js's HINGE is where it turns)\n`)
+    }
   } else if (a.includes('--bed')) {
     // --bed <obj> [mtl] --cylinder <obj> [mtl]: a dump truck, its bed and its tipping cylinder: <name>.js, <name>-bed.js,
     // <name>-barrel.js and <name>-rod.js

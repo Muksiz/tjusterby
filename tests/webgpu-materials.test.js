@@ -404,7 +404,7 @@ describe('full-scene WorldStandardMaterial audit across asset families', () => {
   test('every MeshStandardMaterial built by src/assets/ families is a WorldStandardMaterial', () => {
     const samples = [
       MODELS.traktor(), MODELS.lastbil(0), MODELS.dumper(), MODELS.buss(), MODELS.sopbil(),
-      MODELS.lowboy(), MODELS.digger(), MODELS.ville(), MODELS.tagCar(true, true), MODELS.freight(true),
+      MODELS.dragbil(), MODELS.lavett(), MODELS.digger(), MODELS.ville(), MODELS.tagCar(true, true), MODELS.freight(true),
       raggCar('yank', rng(3)), raggCar('volvo', rng(3)),
       cathedral(), dataCentre(0), pitch(), rink(), towerModel(),
       fort(), plant(), crane(), sailboat(HULLS[0]), person(0, true), envelope(),

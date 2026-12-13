@@ -24,7 +24,7 @@ const { fmt } = await import('./source.js')
 const LIST = [
   ['Dump truck (IFK)', () => MODELS.dumper()], ['Tanker', () => MODELS.lastbil(0)],
   ['Bus', () => MODELS.buss()], ['Rubbish truck', () => MODELS.sopbil()], ['Tractor', () => MODELS.traktor()],
-  ['Low-loader', () => MODELS.lowboy()], ['Excavator', () => MODELS.digger()], ['Ville\'s taxi', () => MODELS.ville()],
+  ['Tractor unit', () => MODELS.dragbil()], ['Low-loader', () => MODELS.lavett()], ['Excavator', () => MODELS.digger()], ['Ville\'s taxi', () => MODELS.ville()],
   ['Car', () => { const g = new THREE.Group(); g.add(mesh(carGeo)); return g }],
   ['Train: locomotive', () => MODELS.tagCar(true, true)], ['Train: carriage', () => MODELS.tagCar(false)],
   ['Freight: locomotive', () => MODELS.freight(true)], ['Freight: tank wagon', () => MODELS.freight(false)],

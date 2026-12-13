@@ -54,7 +54,8 @@ const cabShadowGeo = shadowBox(cab.rest), trailerShadowGeo = shadowBox(trailerGe
 const TANKER_PAINT = [0x3b55a3, 0xf4f4f2, 0x3a8a4a, 0x6a6e72, 0xe4b45c]
 const PAINT_MAT = new Map()
 const paintMat = c => { if (!PAINT_MAT.has(c)) { const m = MAT.vcShiny.clone(); m.color.set(c); PAINT_MAT.set(c, m) } return PAINT_MAT.get(c) }
-export const lastbil = (i = 0) => {
+// the tractor unit (dragbil): the cab, painted (i), with its lamps; userData.markers(side, t) its indicators
+function cabUnit(i) {
   const g = vehicle(cab.rest, { front: cab.front, rear: cab.rear })
   const cabMesh = g.children[0], cabFront = g.children[1]
   cabMesh.castShadow = false
@@ -65,29 +66,58 @@ export const lastbil = (i = 0) => {
     if (!globalThis.__ASSET_TRACE) pm.raycast = boxRay(cab.paint)
     g.add(pm)
   }
-  const trailer = new THREE.Group(); trailer.position.x = KINGPIN
-  const trailerMesh = mesh(trailerGeo.rest, MAT.vcShiny, { shadow: false })
-  const hose = mesh(hoseGeo, MAT.vc)
-  trailer.add(trailerMesh, makeShadowProxy(trailerShadowGeo), new THREE.Mesh(trailerGeo.rear, MAT.red), hose)
-  if (trailerGeo.drl) trailer.add(new THREE.Mesh(trailerGeo.drl, MAT.drl))
-  if (!globalThis.__ASSET_TRACE) {
-    cabMesh.raycast = boxRay(cab.rest)
-    cabFront.raycast = boxRay(cab.front)
-    trailerMesh.raycast = boxRay(trailerGeo.rest)
-  }
-  hose.visible = false; g.add(trailer)
-  g.userData.hose = hose; g.userData.trailer = trailer
-  // the marker lamps (always lit) and the indicators (userData.markers(side, t): side -1 left, 1 right, 2 all), on the
-  // cab and on the trailer
-  const lamp = (parent, geo) => { const m = new THREE.Mesh(geo, BLINK_OFF); parent.add(m); return m }
-  const marks = ['L', 'R'].map(sd => [CAB['mark' + sd] && lamp(g, CAB['mark' + sd]), TR['mark' + sd] && lamp(trailer, TR['mark' + sd])].filter(Boolean))
-  const ind = ['L', 'R'].flatMap((sd, k) => [[g, CAB], [trailer, TR]].filter(([, A]) => A['ind' + sd]).map(([p, A]) => ({ m: lamp(p, A['ind' + sd]), sd: k ? 1 : -1 })))
-  for (const m of marks.flat()) m.material = MARK_ON
-  g.userData.markers = (side, t) => {
+  if (!globalThis.__ASSET_TRACE) { cabMesh.raycast = boxRay(cab.rest); cabFront.raycast = boxRay(cab.front) }
+  g.userData.markers = lampsOf(g, CAB)
+  // (its axles: articulate steers it by them, alone or with a trailer)
+  g.userData.axles = CAB_AXLES
+  return g
+}
+// a unit's orange lamps (A: sortAmber's, left and right): the marker lamps always lit, the indicators flashing on the side
+// it turns to (side -1 left, 1 right, 2 all): the function that sets them
+function lampsOf(parent, A) {
+  const lamp = geo => { const m = new THREE.Mesh(geo, BLINK_OFF); parent.add(m); return m }
+  for (const sd of ['L', 'R']) if (A['mark' + sd]) lamp(A['mark' + sd]).material = MARK_ON
+  const ind = ['L', 'R'].filter(sd => A['ind' + sd]).map(sd => ({ m: lamp(A['ind' + sd]), sd: sd === 'L' ? -1 : 1 }))
+  return (side, t) => {
     const on = (t * 1.6) % 1 < .5
     for (const { m, sd } of ind) m.material = side != null && (side === sd || side === 2) && on ? BLINK_ON : BLINK_OFF
   }
+}
+// a semi-trailer (T: its geometry, drawn about the kingpin), its origin at the kingpin; userData.markers its indicators,
+// userData.axle where its wheels run (x, behind the kingpin: articulate drags it by them)
+function trailerUnit(T) {
+  const trailer = new THREE.Group()
+  const body = mesh(T.rest, MAT.vcShiny, { shadow: false })
+  trailer.add(body, makeShadowProxy(T.shadow), new THREE.Mesh(T.rear, MAT.red))
+  if (T.drl) trailer.add(new THREE.Mesh(T.drl, MAT.drl))
+  if (!globalThis.__ASSET_TRACE) body.raycast = boxRay(T.rest)
+  trailer.userData.markers = lampsOf(trailer, T.amber); trailer.userData.axle = T.axle
+  return trailer
+}
+const TANK = { ...trailerGeo, amber: TR, shadow: trailerShadowGeo, axle: TRAILER_AXLE }
+export const lastbil = (i = 0) => {
+  const g = cabUnit(i), trailer = trailerUnit(TANK), cabMarkers = g.userData.markers
+  trailer.position.x = KINGPIN
+  const hose = mesh(hoseGeo, MAT.vc)
+  trailer.add(hose)
+  hose.visible = false; g.add(trailer)
+  g.userData.hose = hose; g.userData.trailer = trailer
+  // (the cab's indicators and the trailer's together)
+  g.userData.markers = (side, t) => { cabMarkers(side, t); trailer.userData.markers(side, t) }
   return g
 }
+// the tractor unit alone (Box Schakt's, which pulls the low-loader, lavett.js: hitched with hitch(g, trailer))
+export const dragbil = (i = 0) => cabUnit(i)
+// a semi-trailer hitched to a tractor (dragbil) at its kingpin, or unhitched (null: the trailer stays where it is in the
+// world, put in parent), so articulate swings it (userData.trailer); its indicators with the cab's
+export function hitch(g, trailer, parent = null) {
+  const cabMarkers = g.userData.cabMarkers ??= g.userData.markers, old = g.userData.trailer
+  if (old && !trailer) { parent?.attach(old); g.userData.trailer = null; g.userData.rig = null; g.userData.markers = cabMarkers; return }
+  if (!trailer) return
+  trailer.position.set(KINGPIN, 0, 0); trailer.rotation.set(0, 0, 0); trailer.scale.setScalar(1); g.add(trailer)
+  g.userData.trailer = trailer; g.userData.rig = null
+  g.userData.markers = (side, t) => { cabMarkers(side, t); trailer.userData.markers?.(side, t) }
+}
+export { trailerUnit, sortAmber, shadowBox }
 
 export { KINGPIN, TRAILER_AXLE, CAB_AXLES, TANKER_PAINT }
