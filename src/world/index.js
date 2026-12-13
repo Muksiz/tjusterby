@@ -20,7 +20,7 @@ import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
-import { planRocks, shoreStores, placeSigns, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
+import { planRocks, shoreStores, placeSigns, MARKET, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
 import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
 import { planRefinery, levelRefinery, signAngle } from './refinery.js'
@@ -321,6 +321,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const refSignA = signAngle(SITES.refSign, L.roads)
   // (the landmarks, the refinery and the game's places: no road through them either, roadtool.js)
   const siteList = [
+    { x: MARKET.site[0], z: MARKET.site[1], w: MARKET.w, d: MARKET.d },
     ...refPlan.clearances(SITES.refSign, refSignA),
     ...cathedralClearances(places.sites?.cathedral).map(c => ({ x: c.x, z: c.z, w: c.r * 1.42, d: c.r * 1.42 })),
     ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
@@ -746,10 +747,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   // (the buildings named by what they are, for the tips: main.js tip)
   for (const t of sites.towers) t.userData.kind = 'krep'
-  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
+  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.marketObj, 'market'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
   // (the airport once it is open: its finished buildings, sites.js airport.done, named 'airport' in pick)
   const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
-  const pickables = () => [bales.mesh, sites.golden, ...followable, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...followable, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
   function pick(x, y) {
     const r = el.getBoundingClientRect()
@@ -884,7 +885,7 @@ export async function createWorld(container, hooks, opts = {}) {
       else { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 8, z: p.z }, 'Östbanan går inte till Lovisa än') }
     } else if (h.kind === 'lovisaSt') travel('main')
     else if (followNow().includes(h.obj)) startFollow(h.obj)
-    else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, 150, .85, 0), 2.4) }
+    else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, h.kind === 'market' ? 30 : 150, .85, 0), 2.4) }
   })
   // a double click on the ground flies in to it
   el.addEventListener('dblclick', e => {

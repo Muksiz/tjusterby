@@ -273,3 +273,15 @@ export function placeSigns(signs, roads, { at, roadD, railD, reach = 120, houses
   }
   return out
 }
+
+// Borgå torg, between Biskopsgatan and Fredsgatan, from Lundagatan to Stadshusgatan
+// (main tile 14,2). Centre the paving in the gap left by the two enlarged streets.
+export const MARKET = { site: [1763.4, 344.6, .435], w: 6.6, d: 16 }
+
+export function marketFloor(height) {
+  let top = -Infinity
+  for (let i = -4; i <= 4; i++) for (let j = -8; j <= 8; j++) {
+    top = Math.max(top, height(...localToWorld(MARKET.site, i * MARKET.w / 8, j * MARKET.d / 16)))
+  }
+  return top + .09
+}
