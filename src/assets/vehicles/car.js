@@ -12,3 +12,11 @@ export const carGeo = merge([
 const carLamps = lamps(2.12, -2.12, .65, .7)
 
 export { carLamps }
+
+// its indicators on the right (model +z): front and rear corners and a repeater on the wing. Drawn mirrored (z scaled -1)
+// for the left side, instanced (vehicles.js)
+export const carBlinkGeo = merge([
+  part(box(.1, .14, .24), 0xffffff, { x: 2.08, y: .55, z: .78 }),
+  part(box(.1, .14, .24), 0xffffff, { x: -2.08, y: .6, z: .78 }),
+  part(box(.24, .06, .03), 0xffffff, { x: 1.35, y: .62, z: .96 }),
+])

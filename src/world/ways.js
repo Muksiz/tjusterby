@@ -26,16 +26,18 @@ export function pointOn(r, s) {
 // G: the traffic graph (world/roadgraph.js net.graph: nodes, each with its streets m [{ id, s }], and roads by id, each
 // with its line, s, len). ok(road): the streets the trucks may take (not the motorway: it is joined to the rest only by
 // its ramps, which the graph leaves out: motorway, motorway.js motorwayOf, if they may take it too). weight(id): how much a unit along that street costs (1: as long as it is; more
-// keeps the way off it where another does, smallStreets). Returns { snap, way }.
-export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motorway = null } = {}) {
-  const roads = Object.values(G.roads).filter(ok)
+// keeps the way off it where another does, smallStreets; its time, byLimit). rates: what a unit along the motorway and
+// its ramps cost ({ rate, ramp }: motorway.js motorwayHops; byLimit's rates). Returns { snap, way }.
+export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motorway = null, rates = undefined } = {}) {
+  // (the ramps, which the traffic graph has for the cars, are the motorway's: motorway.js plans over them)
+  const roads = Object.values(G.roads).filter(r => r.kind !== 'ramp' && ok(r))
   const usable = new Set(roads.map(r => r.id))
   // each junction's streets, and each street's junctions in order along it
   const at = new Map(roads.map(r => [r.id, []]))
   G.nodes.forEach((n, k) => { for (const m of n.m) if (usable.has(m.id)) at.get(m.id).push({ s: m.s, k }) })
   // the ways along the motorway (motorway.js motorwayHops), each from the place its ramp on leaves a street (or the map's
   // edge) to the place its ramp off meets one: those places are junctions of the search's own, numbered on from the graph's
-  const feet = [], hops = motorway ? motorwayHops(motorway) : [], hopsAt = new Map()
+  const feet = [], hops = motorway ? motorwayHops(motorway, rates) : [], hopsAt = new Map()
   const nodeOf = k => G.nodes[k] ?? feet[k - G.nodes.length]
   for (const r of motorway?.ramps ?? []) if (usable.has(r.foot.id)) {
     r.k = G.nodes.length + feet.length
@@ -201,4 +203,26 @@ export function smallStreets(roads, N) {
     w.set(r.id, small ? SMALL_COST : 1)
   }
   return id => w.get(id) ?? 1
+}
+
+// For the trucks and buses (planner's weight and rates): the time a unit of each street takes at the street's speed limit
+// (speeds.js; town stretches slower, so averaged along it every SAMPLE units) and the vehicle's top speed vmax, against a
+// country road's (REF_KMH, so one is 1), times base (smallStreets: the small streets cost more whatever their limit). A
+// longer way on faster roads wins where it is quicker. roads: the streets ({ id, line }), limit: (id, x, z) => km/h.
+// Returns { weight, rates: { rate, ramp } } (the motorway's and its ramps', for motorway.js motorwayHops)
+export const REF_KMH = 80, SAMPLE = 20
+export function byLimit(roads, limit, vmax, base = () => 1) {
+  const t = v => REF_KMH / Math.max(5, Math.min(v, vmax)), w = new Map()
+  for (const r of roads) {
+    const L = r.line
+    let sum = 0, len = 0
+    // (each piece of the line in steps of up to SAMPLE, each at its limit in its middle)
+    for (let i = 1; i < L.length; i++) {
+      const a = L[i - 1], b = L[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(d / SAMPLE))
+      for (let k = 0; k < n; k++) { const u = (k + .5) / n; sum += d / n * t(limit(r.id, a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)) }
+      len += d
+    }
+    w.set(r.id, len ? sum / len : t(limit(r.id)))
+  }
+  return { weight: id => (w.get(id) ?? t(limit(id))) * base(id), rates: { rate: t(limit('e18')), ramp: t(limit('ramp')) } }
 }

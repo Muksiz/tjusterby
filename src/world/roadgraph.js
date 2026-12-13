@@ -20,12 +20,14 @@ import { BOARD, clamp, lerp, smooth, crossings } from './geo.js'
 // from the middle the cars drive; park (a street with parking lanes): its pavement's and parking lane's widths and a
 // bay's length
 export const TYPES = {
-  grus: { name: 'Grusväg', w: 4.4, kind: 'road', lane: 1.1, radius: 10 },
+  grus: { name: 'Grusväg', w: 4.8, kind: 'road', lane: 1.25, radius: 10 },
   sten: { name: 'Kullerstensgata', w: 6, kind: 'road', lane: 1.5, radius: 10 },
   vag: { name: 'Landsväg', w: 5, kind: 'road', lane: 1.3, radius: 10 },
   // (park: a parking lane each side between the pavement and the traffic: parkingBays)
   gata: { name: 'Stadsgata', w: 13, kind: 'road', lane: 2.1, radius: 12, park: { pave: 1.1, lane: 2.2, bay: 5.6 } },
-  motorvag: { name: 'Motorväg', w: 11, kind: 'e18', lane: 1.5, radius: 40 },
+  // (two lanes each way: everyone keeps to the right one, lane, where the ramps' tips are; fast: the left one, for
+  // overtaking, vehicles.js)
+  motorvag: { name: 'Motorväg', w: 11, kind: 'e18', lane: 4, fast: 1.5, radius: 40 },
   ramp: { name: 'Ramp', w: 4.6, kind: 'ramp', lane: 0, radius: 12 },
 }
 export const TYPE_ORDER = ['grus', 'sten', 'vag', 'gata', 'motorvag', 'ramp']
@@ -264,6 +266,22 @@ export function rampMerge(N, sn, far) {
   return { line, lane: lane.length, exit, mseg: seg.id, marks, y: Q[2] }
 }
 
+// does a ramp's line, from point `from` (its merge lane's end) to arc length `upTo`, come so near another road (not
+// the motorway) that their asphalt would touch?
+function rampTooClose(N, line, from, upTo) {
+  const xs = line.map(p => p[0]), zs = line.map(p => p[1]), pad = TYPES.ramp.w / 2 + 7
+  const box = [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad]
+  const near = Object.values(N.segs).filter(seg => TYPES[seg.type]?.kind !== 'e18' && seg.pts.some(q => q[0] > box[0] && q[0] < box[2] && q[1] > box[1] && q[1] < box[3]))
+  let s = 0
+  for (let i = 1; i < line.length; i++) {
+    s += dist(line[i], line[i - 1])
+    if (i < from) continue
+    if (s > upTo) break
+    for (const seg of near) if (nearestOn(seg.pts, line[i]).d < (TYPES.ramp.w + TYPES[seg.type].w) / 2 + .3) return true
+  }
+  return false
+}
+
 // the line a road takes from a to b: straight, or curved through via (a quadratic Bézier), every 1.5 units
 export function pathLine(a, b, via = null) {
   if (!via) return resample([[a[0], a[1], 0], [b[0], b[1], 0]])
@@ -338,6 +356,9 @@ export function planRoad(N, type, a, b, via, env = {}) {
     if (out.merge && i < out.merge.lane && i > 4) { const o = segNear(N, p, T.w * .9); if (o && o.seg.id !== out.merge.mseg) return err('En annan väg är i vägen.') }
   }
   if (wet > MAX_WATER) return err('För långt över vatten för en bro.')
+  // a ramp's curve away from the motorway clear of the other roads beside it (it can't cross them, and one running
+  // along it would lie on its asphalt), up to the last few units before its far end, where it meets its road
+  if (out.merge && rampTooClose(N, line, out.merge.lane, L - T.w - 8)) return err('En annan väg är i vägen.')
   // the network it meets: where it crosses a segment (not one it starts or ends on), and the angles at its ends
   const endSeg = new Set([a.seg, b.seg].filter(Boolean)), endNodes = new Set([a.node, b.node].filter(Boolean))
   const sOn = q => nearestOn(line, q).s
@@ -684,8 +705,11 @@ export function streetNet(N, list = streets(N)) {
     const nd = N.nodes[end ? r.b : r.a]
     if (nd?.kind === 'turn') net.turnarounds.push({ id: r.id, end: [nd.x, nd.z], at: nd.turn.at, r: nd.turn.r, dir: nd.turn.dir, y: nd.y })
   }
-  // the traffic graph: at each network node, the streets there; a node a street only runs through is none
-  const car = roads.filter(r => r.kind !== 'ramp')
+  // the traffic graph: at each network node, the streets there; a node a street only runs through is none. The ramps are
+  // in it, one way each (oneway: the way along its line traffic may drive it, 1 or -1), each meeting the motorway at its
+  // merge end: a node of the merge node's own, where the ramp ends and the motorway runs through (side: the motorway's
+  // road there and the way its traffic on that side drives, right-hand traffic; wayOk keeps to these)
+  const car = roads
   const members = new Map()
   for (const r of car) {
     // the street's nodes along it: its two ends, and every node between its segments
@@ -704,12 +728,35 @@ export function streetNet(N, list = streets(N)) {
       members.get(nid).push({ id: r.id, s: end === 0 ? 0 : end === 1 ? r.len : r.s[i], end })
     }
   }
+  // (each ramp's merge end on the motorway beside it: the nearest motorway street, at the point of it beside the tip)
+  const sides = new Map(), oneway = {}
+  const e18s = car.filter(r => r.kind === 'e18')
+  for (const r of car) {
+    if (r.kind !== 'ramp' || r.segs.length !== 1) continue
+    const seg = N.segs[r.segs[0]], mEnd = N.nodes[r.a]?.kind === 'merge' ? 0 : N.nodes[r.b]?.kind === 'merge' ? 1 : null
+    if (mEnd == null || !seg.dir) continue
+    // (seg.dir 1: driven away from its merge node, an exit; -1 towards it. Its points run from seg.a, the street's line
+    // along them unless reversed)
+    const nidM = mEnd ? r.b : r.a, alongPts = (seg.a === nidM ? 1 : -1) * (seg.dir > 0 ? 1 : -1)
+    oneway[r.id] = alongPts * (r.rev[0] ? -1 : 1)
+    const tip = mEnd ? r.line[r.line.length - 1] : r.line[0]
+    let best = null
+    for (const e of e18s) { const q = project(e, tip[0], tip[1]); if (!best || q.d < best.q.d) best = { e, q } }
+    if (!best || best.q.d > 12) continue
+    const { e, q } = best, l = e.line, j = Math.min(q.i + 1, l.length - 1)
+    const s = e.s[q.i] + (e.s[j] - e.s[q.i]) * q.u, tx = l[j][0] - l[q.i][0], tz = l[j][1] - l[q.i][1]
+    // (right-hand traffic: the side right of the motorway's line drives along it, dir 1)
+    const right = (tip[0] - l[q.i][0]) * -tz + (tip[1] - l[q.i][1]) * tx > 0
+    if (!members.has(nidM)) continue
+    members.get(nidM).push({ id: e.id, s, end: s < .5 ? 0 : s > e.len - .5 ? 1 : null })
+    sides.set(nidM, { id: e.id, dir: right ? 1 : -1 })
+  }
   const nodes = []
   for (const [nid, ms] of members) {
     const nd = N.nodes[nid]
     if (nd.kind === 'ring') { nodes.push({ p: [nd.x, nd.z], m: ms, ring: { at: [nd.x, nd.z], ro: nd.ring.ro, ri: nd.ring.ri, y: nd.y, arms: ms.map(m => m.id) }, nid }); continue }
     if (ms.length < 2) continue
-    nodes.push({ p: [nd.x, nd.z], m: ms, nid })
+    nodes.push({ p: [nd.x, nd.z], m: ms, nid, ...(sides.has(nid) && { side: sides.get(nid) }) })
   }
   const ends = {}
   for (const r of car) ends[r.id] = [0, 1].map(end => {
@@ -741,9 +788,23 @@ export function streetNet(N, list = streets(N)) {
   for (const r of car) {
     const stops = []
     for (const node of nodes) for (const m of node.m) if (m.id === r.id) stops.push({ s: m.s, node })
-    net.graph.roads[r.id] = { id: r.id, kind: r.kind, lane: Math.max(...r.segs.map(id => TYPES[N.segs[id].type].lane)), line: r.line, s: r.s, len: r.len, stops: stops.sort((a, b) => a.s - b.s), ends: ends[r.id] }
+    net.graph.roads[r.id] = { id: r.id, kind: r.kind, lane: Math.max(...r.segs.map(id => TYPES[N.segs[id].type].lane)), line: r.line, s: r.s, len: r.len, stops: stops.sort((a, b) => a.s - b.s), ends: ends[r.id], ...(oneway[r.id] && { oneway: oneway[r.id] }) }
   }
   return net
+}
+
+// May a vehicle at graph node node, come along road from ({ id, dir }: dir 1 the way its line runs; null where it
+// starts there), go on along road to ({ id, dir })? Not the wrong way down a one-way road (a ramp: R[id].oneway), and
+// where a ramp meets the motorway (node.side) off it and on to it only on its own side, with that side's traffic
+export function wayOk(R, node, from, to) {
+  const o = R[to.id]?.oneway
+  if (o && to.dir !== o) return false
+  const sd = node?.side
+  if (sd && from) {
+    if (to.id === sd.id && from.id !== sd.id) return to.dir === sd.dir
+    if (from.id === sd.id && to.id !== sd.id) return from.dir === sd.dir
+  }
+  return true
 }
 
 // the nearest point of a street's line to (x, z): { i (the segment's first point), u (along it), d }, by a grid

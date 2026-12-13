@@ -50,7 +50,7 @@ test('gravel blends at both paved ends and keeps its crown in the middle', () =>
   for (const i of [0, position.count - 1]) {
     expect(gravelShare.getX(i)).toBe(0)
     expect(position.getY(i)).toBeCloseTo(1.98)
-    expect(Math.abs(position.getZ(i))).toBeCloseTo(2.2)
+    expect(Math.abs(position.getZ(i))).toBeCloseTo(TYPES.grus.w / 2)
   }
   expect(gravelShare.array.some(v => v > 0 && v < 1)).toBe(true)
   expect(gravelShare.array.some(v => v === 1)).toBe(true)
@@ -65,15 +65,18 @@ test('Sköldvik roads reach Hamnvägen from both sides of the former gaps', () =
 })
 
 test('the Drägsby ramp reaches the junction and keeps its motorway lane', () => {
-  const ramp = segsAt(N, 'n133').find(s => s.type === 'ramp')
+  // (the ramp leaving the E18 by Drägsby, wherever reramp.js ended it: its merge node by the motorway there)
+  const ramp = Object.values(N.segs).find(s => s.type === 'ramp' && Math.hypot(s.pts[0][0] - 1150.3, s.pts[0][1] - 608.2) < 10)
   expect(ramp?.pts[0][3]).toBeDefined()
-  expect(ramp.pts.at(-1)).toEqual([N.nodes.n133.x, N.nodes.n133.z, N.nodes.n133.y])
-  const shape = L.net.shapes.n133
+  const end = N.nodes[ramp.b]
+  expect(ramp.pts.at(-1)).toEqual([end.x, end.z, end.y])
+  expect(segsAt(N, end.id).filter(s => s !== ramp && TYPES[s.type].kind === 'road').length).toBeGreaterThanOrEqual(2)
+  const shape = L.net.shapes[end.id]
   expect(shape.trims[ramp.id]).toBeGreaterThan(2)
   // The inside bend used to cut through the hill at the ramp mouth.
   for (const [a, b, c] of nodeTriangles(shape)) {
     const [x, z, y] = a.map((v, i) => (v + b[i] + c[i]) / 3)
-    if (z < N.nodes.n133.z) expect(y - .02).toBeGreaterThan(L.height(x, z))
+    if (z < end.z) expect(y - .02).toBeGreaterThan(L.height(x, z))
   }
 })
 

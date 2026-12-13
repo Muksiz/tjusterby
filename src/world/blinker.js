@@ -13,8 +13,13 @@ const headingAt = (P, i) => {
 }
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 
+// Onto the motorway and off it (P.ids, or a car's tour's P.tag, 'e18' along it; it meets the rest only by its ramps): left
+// from MERGE_LEAD before the ramp joins it to just past, right from EXIT_LEAD before it leaves it, each only the way it
+// is driven that way ([a, b, side, dir]).
+export const MERGE_LEAD = 40, EXIT_LEAD = 70
 export function turnsOf(P, { win = WIN, min = MIN } = {}) {
-  const n = P.n, ring = i => P.ids?.[i] === 'ring', hd = Array.from({ length: n }, (_, i) => headingAt(P, i))
+  const ids = P.ids ?? P.tag
+  const n = P.n, ring = i => ids?.[i] === 'ring', hd = Array.from({ length: n }, (_, i) => headingAt(P, i))
   // the index win/2 behind and ahead of each point
   const back = new Int32Array(n), fwd = new Int32Array(n)
   for (let i = 0, j = 0; i < n; i++) { while (P.s[i] - P.s[j] > win / 2) j++; back[i] = j }
@@ -37,6 +42,10 @@ export function turnsOf(P, { win = WIN, min = MIN } = {}) {
   for (let i = 1; i < n; i++) {
     if (ring(i - 1) && !ring(i)) out.push([P.s[i] - 8, P.s[i] + 1, 1, 1])
     if (!ring(i - 1) && ring(i)) out.push([P.s[i - 1] - 1, P.s[i - 1] + 8, 1, -1])
+    const e0 = ids?.[i - 1] === 'e18', e1 = ids?.[i] === 'e18'
+    // (on at i going along the path, off there going back along it; and the other way round)
+    if (!e0 && e1) out.push([P.s[i] - MERGE_LEAD, P.s[i] + 4, -1, 1], [P.s[i] - 4, P.s[i] + EXIT_LEAD, 1, -1])
+    if (e0 && !e1) out.push([P.s[i] - EXIT_LEAD, P.s[i] + 4, 1, 1], [P.s[i] - 4, P.s[i] + MERGE_LEAD, -1, -1])
   }
   return out
 }

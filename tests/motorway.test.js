@@ -4,9 +4,9 @@
 import './canvas-stub.js'
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
 import { motorwayOf, motorwayHops, hopPieces, LANE } from '../src/world/motorway.js'
-import { planner } from '../src/world/ways.js'
+import { planner, byLimit } from '../src/world/ways.js'
 import { turned } from '../src/world/fleet.js'
-import { VEHICLE_MAX } from '../src/world/speeds.js'
+import { VEHICLE_MAX, HEAVY } from '../src/world/speeds.js'
 import { mainMap, mainRoutes, mainBoard, restoreMap } from './mainmap.js'
 
 afterAll(restoreMap)
@@ -62,6 +62,23 @@ describe('the ways', () => {
     const [w, e] = [0, 1000].map(x => P.ends.find(q => Math.abs(q.p[0] - x) < 1))
     expect(P.way(at(10), e).at(-1).hop.b.p[0]).toBe(1000)
     expect(P.way(at(10), w)).toBe(null)
+  })
+  test('by time (byLimit): the motorway where it is quicker, even if longer; the street where that is', () => {
+    const len = legs => legs.reduce((d, l) => d + (l.hop ? l.hop.len : Math.abs(l.s1 - l.s0)), 0)
+    const timed = (v, town = false) => {
+      const lim = (id, x) => id === 'e18' ? 120 : id === 'ramp' || String(id).startsWith('ramp') ? 80 : town && x > 200 && x < 700 ? 30 : v
+      const T = byLimit(Object.values(graph.roads), lim, HEAVY)
+      return planner(graph, { motorway: motorwayOf(roads), weight: T.weight, rates: T.rates }).way(at(60), at(840))
+    }
+    // (the street 780 long; over the motorway, with its ramps, longer)
+    const slow = timed(30), fast = timed(80), town = timed(80, true)
+    expect(slow.some(l => l.hop)).toBe(true)
+    expect(len(slow)).toBeGreaterThan(780 + 50)
+    expect(fast.some(l => l.hop)).toBe(false)
+    // (a town stretch along the street, 40 km/h there: slow enough that the motorway wins)
+    expect(town.some(l => l.hop)).toBe(true)
+    // (the motorway's rate: its time against a country road's, at the trucks' top speed)
+    expect(byLimit([], lim => lim === 'e18' ? 120 : 80, HEAVY).rates.rate).toBeCloseTo(80 / HEAVY, 6)
   })
   test('the junctions the tips keep clear of are the streets\' own', () => {
     expect(P.junctions('S')).toEqual([])
@@ -127,6 +144,21 @@ describe('driving it', () => {
       for (const v of V.trucks.list) { const p = v.obj.position, q = last.get(v); last.set(v, [p.x, p.z]); if (q) seen.push(Math.hypot(p.x - q[0], p.z - q[1]) / .1 * 3.6 * 1.35) }
     }
     expect(seen.filter(v => v > VEHICLE_MAX.lastbil * .95).length).toBeGreaterThan(seen.length * .02)
+  }, 60000)
+  test('the cars see how fast a tanker goes (to follow it, not stop behind it)', () => {
+    const last = new Map(), pairs = []
+    for (let t = 240; t < 270; t += .1) {
+      clk = t; V.update(t, .1, false, null, 0)
+      for (const m of V.debugMovers()) {
+        if (!V.trucks.list.includes(m.ref)) continue
+        const q = last.get(m.ref)
+        if (q) pairs.push([Math.hypot(m.x - q[0], m.z - q[1]) / .1, m.v])
+        last.set(m.ref, [m.x, m.z])
+      }
+    }
+    const moving = pairs.filter(([d]) => d > 5)
+    expect(moving.length).toBeGreaterThan(20)
+    for (const [d, v] of moving) expect(Math.abs(d - v)).toBeLessThan(.01)
   }, 60000)
   test('Ville drives out and home again, about 140 at most, without a jump', () => {
     const t0 = clk, o = () => V.all.find(q => q.userData.kind === 'ville'), legs = []

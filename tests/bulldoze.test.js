@@ -36,7 +36,10 @@ const allUsed = N => Object.values(N.segs).filter(s => used.has(s.street)).sort(
 
 describe('bulldozing the roads the vehicles need', () => {
   test('a segment of a road the fleets drive can be bulldozed; the street is then cut, and kept whole for the routes', () => {
-    const id = long[0], N = fresh(), segs = segsOf(N, id), seg = segs[Math.floor(segs.length / 2)], whole = streetNet(N).street(id)
+    const id = long[0], N = fresh(), segs = segsOf(N, id), whole = streetNet(N).street(id)
+    // (the segment nearest the street's middle that no other road passes over: under a bridge the deck hides the gap)
+    const clear = s => { const m = segMid(N, s.id); return Object.values(N.segs).every(o => o.street === id || nearestOn(o.pts, m).d > 10) }
+    const seg = segs.map((s, i) => ({ s, k: Math.abs(i - segs.length / 2) })).sort((a, b) => a.k - b.k).map(o => o.s).find(clear)
     const mid = segMid(N, seg.id)
     const c = applyAction(N, { op: 'bulldoze', at: mid }, env)
     expect(c.removed).toEqual([seg.id])
