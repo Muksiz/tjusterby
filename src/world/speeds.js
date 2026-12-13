@@ -22,15 +22,18 @@ export const DEFAULT_LIMIT = 50
 // worked out once for each TOWN_CELL square, when it is first asked for
 export const TOWN_R = 50, TOWN_HOUSES = 6, TOWN_CELL = 10
 export function townAt(houses) {
-  const cells = new Map()
+  const cells = new Map(), key = (i, j) => i * 65536 + j
+  // (the houses by squares TOWN_R across, so a cell counts only those in the squares round it)
+  const near = new Map()
+  for (const h of houses) { const k = key(Math.floor(h.x / TOWN_R), Math.floor(h.z / TOWN_R)); if (!near.has(k)) near.set(k, []); near.get(k).push(h) }
   return (x, z) => {
-    const i = Math.floor(x / TOWN_CELL), j = Math.floor(z / TOWN_CELL), key = i + ',' + j
-    let v = cells.get(key)
+    const i = Math.floor(x / TOWN_CELL), j = Math.floor(z / TOWN_CELL), k = key(i, j)
+    let v = cells.get(k)
     if (v == null) {
-      const cx = (i + .5) * TOWN_CELL, cz = (j + .5) * TOWN_CELL
+      const cx = (i + .5) * TOWN_CELL, cz = (j + .5) * TOWN_CELL, a = Math.floor(cx / TOWN_R), b = Math.floor(cz / TOWN_R)
       let n = 0
-      for (const h of houses) if ((h.x - cx) ** 2 + (h.z - cz) ** 2 < TOWN_R * TOWN_R) n++
-      cells.set(key, v = n >= TOWN_HOUSES)
+      for (let p = a - 1; p <= a + 1; p++) for (let q = b - 1; q <= b + 1; q++) for (const h of near.get(key(p, q)) ?? []) if ((h.x - cx) ** 2 + (h.z - cz) ** 2 < TOWN_R * TOWN_R) n++
+      cells.set(k, v = n >= TOWN_HOUSES)
     }
     return v
   }

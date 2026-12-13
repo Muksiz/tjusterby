@@ -44,6 +44,7 @@ export const REASONS = {
   ring: ['Lämnar företräde i rondellen', 'yield'],
   junction: ['Lämnar företräde i korsningen', 'yield'],
   merge: ['Väntar på lucka på E18', 'yield'],
+  bend: ['Väntar på mötande i en snäv kurva', 'yield'],
   ahead: ['I kö bakom ett fordon', 'queue'],
   path: ['Något står i vägen', 'queue'],
   box: ['Ingen plats efter korsningen', 'queue'],
@@ -63,6 +64,7 @@ export const REASONS = {
   'j:ring': ['Lämnar företräde i rondellen', 'yield'],
   'j:exit': ['Ingen plats efter rondellen', 'queue'],
   'j:turn': ['Väntar på sin tur i korsningen', 'yield'],
+  'j:merge': ['Väntar på lucka på E18', 'yield'],
   loop: ['Låst: kön går runt i en ring', 'stuck'],
 }
 export const REASON_COLORS = { light: 0xff3b30, yield: 0xffcc00, queue: 0x3a8dff, block: 0xb04dff, park: 0x8e8e93, stuck: 0xff2bd6 }

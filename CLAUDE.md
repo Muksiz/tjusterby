@@ -113,6 +113,7 @@ bun run test                       # tests in tests/
 bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
 bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap
+bun scripts/reramp.js [main]               # rebuild only the motorway's ramps in public/map/<board>/roads.json
 bun scripts/model-import.js <obj> <mtl> --name <n> --length <units>   # Tinkercad model into src/assets/vehicles (its README)
 # Shared film commands accept --film <folder> (default intro). See cinematics/README.md for new films.
 bun run storyboard --film example  # sheets and report in cinematics/example/out/storyboard/

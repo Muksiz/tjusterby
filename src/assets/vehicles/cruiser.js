@@ -12,10 +12,10 @@ const CRUISER_PAINT = [[0xc8312a, 0xf4f4f2], [0x6cc0cc, 0xf4f4f2], [0xe8a8c4, 0x
   [0x3a7a5a, 0xf4f4f2], [0xf4f4f2, 0x2f6fb3], [0x7a2f5a, 0xf4f4f2], [0x2f4f8a, 0x9fd3ea], [0xe07a2a, 0xf4f4f2]]
 const cruiserLamps = { front, rear }
 // The flashers. In front, amber: the model's own (orange in Tinkercad: blink), else two lamps of our own at the
-// front corners. Behind, an old American car flashes its red tail lights, so there are no amber lamps there: the
-// outer lamp on each side flashes (cruiserTail.flash), the inner one stays lit (cruiserTail.steady). The glow sprites
-// go to the middle of each side's flashers (AMBER_AT in front, TAIL_AT behind). Both are worked out from the parts,
-// so they follow them when they are moved in the asset editor.
+// front corners. Behind, the outer lamp on each side flashes amber with them (cruiserTail.flash), the inner one stays
+// lit red (cruiserTail.steady); and the headlights flash on the same beat. The glow sprites go to the middle of each
+// side's lamps (AMBER_AT in front, TAIL_AT behind, HEAD_AT the headlights). All are worked out from the parts, so they
+// follow them when they are moved in the asset editor.
 const AMBER = blink ? [blink] : [
   part(box(.1, .12, .2), W, { x: 2.6, y: .7, z: .8 }),
   part(box(.1, .12, .2), W, { x: 2.6, y: .7, z: -.8 }),
@@ -45,8 +45,8 @@ const splitOut = g => {
   return { steady: pick(false), flash: pick(true) }
 }
 const cruiserTail = splitOut(rear)
-const AMBER_AT = sides(cruiserAmber), TAIL_AT = sides(cruiserTail.flash)
+const AMBER_AT = sides(cruiserAmber), TAIL_AT = sides(cruiserTail.flash), HEAD_AT = sides(front)
 // where the headlights' beam starts and how far out the lamps are (the instanced cars' beam pair)
 const CRUISER_BEAM = (() => { front.computeBoundingBox(); const b = front.boundingBox; return { front: b.max.x, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) * .75 } })()
 
-export { W, cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, cruiserAmber, cruiserTail, CRUISER_BEAM }
+export { W, cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM }

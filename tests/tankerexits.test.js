@@ -4,6 +4,7 @@
 import './canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { mainBoard, restoreMap } from './mainmap.js'
+import { LANE } from '../src/world/motorway.js'
 
 describe('tanker exits', () => {
   let B, out, hem
@@ -36,7 +37,8 @@ describe('tanker exits', () => {
       if (!Q.edgeOut) return
       const H = hem[i]
       expect(H.edgeIn).toBe(true); expect(H.dest).toBe(Q.dest)
-      expect(d(startOf(H), endOf(Q))).toBeLessThan(6)
+      // (across the road from it: on the E18 each way's right lane is LANE out from the middle)
+      expect(d(startOf(H), endOf(Q))).toBeLessThan(2 * LANE + 1)
       expect(d(endOf(H), startOf(Q))).toBeLessThan(6)
     })
   })

@@ -212,10 +212,11 @@ export const SNOW_TIPS = {}
 // The winter round (vehicles.js roam's chain): gravel from the yard or a gravel pit to a truck's väglag tip, then snow
 // from a snow pile (where the towns' ploughed snow is heaped) to the snow tip, then gravel again from the nearer of
 // the yard and the pits. WINTER_SPEC: near which points (world units, this map) each is put, off the street nearest
-// with open ground (fleet.js placeDirt, as the tips); SNOW_PILES and GRAVEL_PITS: their spurs [a, b], as TIPS
+// with open ground (fleet.js placeDirt, as the tips; the E18 pit on Småindustrivägen, clear of the junctions with the
+// ramps); SNOW_PILES and GRAVEL_PITS: their spurs [a, b], as TIPS
 export const WINTER_SPEC = {
   piles: { kungsporten: [1291, 378], tjusterby: [954, 640] },
-  pits: { e18: [1172, 642], borga: [1681, 207] },
+  pits: { e18: [1272, 692], borga: [1681, 207] },
 }
 export const SNOW_PILES = {}, GRAVEL_PITS = {}
 export const PILE_NAMES = { kungsporten: 'Snöupplag vid Kungsporten', tjusterby: 'Snöupplag i Tjusterby' }

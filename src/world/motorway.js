@@ -2,11 +2,13 @@
 // streets as drawn (roadgraph.js streets; the traffic graph leaves the ramps out). ways.js planner plans over it and
 // fleet.js streetWays makes the pieces of a route from it. No three.js.
 import { lerp, smooth } from './geo.js'
+import { TYPES } from './roadgraph.js'
 
-// the lane's middle out from the motorway's (roadgraph.js TYPES.motorvag), how far a vehicle takes to ease between it and
-// a ramp's tip, the least it drives between two ramps, and what a unit of motorway costs the planner against a main
-// road's (they go faster there), with what a ramp on and off cost on top (HOP: not worth it for a short way)
-export const LANE = 1.5, EASE = 26, LEAST = 60, COST = .6, HOP = 40
+// the lane's middle out from the motorway's (roadgraph.js TYPES.motorvag: the right one of its two, which the trucks and
+// buses keep to), how far a vehicle takes to ease between it and a ramp's tip, the least it drives between two ramps, and
+// what a unit of motorway costs the planner against a main road's (they go faster there), with what a ramp on and off
+// cost on top (HOP: not worth it for a short way)
+export const LANE = TYPES.motorvag.lane, EASE = 26, LEAST = 60, COST = .6, HOP = 40
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const measure = line => { const s = [0]; for (let i = 1; i < line.length; i++) s.push(s[i - 1] + dist(line[i], line[i - 1])); return s }
@@ -71,15 +73,16 @@ export function motorwayOf(roads, edge = () => true) {
 }
 
 // the ways along the motorway: from each ramp on (or the map's edge) to each ramp off (or edge) ahead of it on its side:
-// [{ a, b (a ramp, or an end), M, dir, len, cost }]
-export function motorwayHops({ ramps, ends }) {
+// [{ a, b (a ramp, or an end), M, dir, len, cost }]. rate: what a unit along the motorway costs (COST, or its time against
+// a main road's: ways.js byLimit), ramp: a unit of ramp's
+export function motorwayHops({ ramps, ends }, { rate = COST, ramp: rampRate = 1 } = {}) {
   const out = [], starts = [...ramps.filter(r => r.on).map(r => ({ r, M: r.M, s: r.m, dir: r.dir })), ...ends.map(e => ({ r: e, M: e.M, s: e.s, dir: -e.dir }))]
   const stops = [...ramps.filter(r => !r.on).map(r => ({ r, M: r.M, s: r.m, dir: r.dir })), ...ends.map(e => ({ r: e, M: e.M, s: e.s, dir: e.dir }))]
   for (const a of starts) for (const b of stops) {
     const d = (b.s - a.s) * a.dir
     if (a.M !== b.M || a.dir !== b.dir || d < LEAST || (!a.r.foot && !b.r.foot)) continue
     const ramp = (a.r.foot ? a.r.len : 0) + (b.r.foot ? b.r.len : 0)
-    out.push({ a: a.r, b: b.r, M: a.M, dir: a.dir, s0: a.s, s1: b.s, len: d + ramp, cost: d * COST + ramp + HOP })
+    out.push({ a: a.r, b: b.r, M: a.M, dir: a.dir, s0: a.s, s1: b.s, len: d + ramp, cost: d * rate + ramp * rampRate + HOP })
   }
   return out
 }

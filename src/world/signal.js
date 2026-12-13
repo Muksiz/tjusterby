@@ -201,3 +201,53 @@ export function greenStep(G, ways, vs, other) {
 }
 // is v told to stop at a green (it came up too late: greenStep)?
 export const toldStop = (G, ph, v) => !!G && G.ph === ph && G.fate.get(v)?.go === false
+
+// A bend too tight for two big vehicles to meet in: a long body cuts across the middle of the road there, by its sag
+// (how far the middle of a chord BEND_H either side of it falls from the way: BEND_SAG or more), into the other lane.
+// bendsOf(P): the stretches of path P ([s0, s1], cached as P.bends) where a body over it sags so much, each widened by
+// BEND_H either side (a body overlaps it before its middle gets there), two close together as one
+export const BEND_H = 4.9, BEND_SAG = .35, BEND_LOOK = 26
+const _b0 = [0, 0, 0], _b1 = [0, 0, 0], _b2 = [0, 0, 0], _bt = [0, 0]
+export function bendsOf(P) {
+  if (P.bends) return P.bends
+  P.bends = []
+  let s0 = null
+  for (let s = BEND_H; s <= P.len - BEND_H; s += 1) {
+    P.at(s - BEND_H, _b0); P.at(s, _b1); P.at(s + BEND_H, _b2)
+    const cx = _b2[0] - _b0[0], cz = _b2[2] - _b0[2], cl = Math.hypot(cx, cz) || 1
+    const tight = Math.abs((_b1[0] - _b0[0]) * cz - (_b1[2] - _b0[2]) * cx) / cl > BEND_SAG
+    if (tight && s0 == null) s0 = s
+    if (!tight && s0 != null) { P.bends.push([Math.max(0, s0 - BEND_H), Math.min(P.len, s - 1 + BEND_H)]); s0 = null }
+  }
+  if (s0 != null) P.bends.push([Math.max(0, s0 - BEND_H), P.len])
+  for (let i = P.bends.length - 1; i > 0; i--) if (P.bends[i][0] - P.bends[i - 1][1] < 6) { P.bends[i - 1][1] = P.bends[i][1]; P.bends.splice(i, 1) }
+  return P.bends
+}
+// Does a big vehicle (self) at s along P, heading dir (half: its half length), wait for a bend ahead? Within BEND_LOOK of
+// its front, while another big one (movers: { x, z, hx, hz, half, hw, ref }) comes the other way along P's road and is
+// in the bend, or is nearer to it on the far side than this one is on its own. Not one on this side of it (beside or
+// behind it), nor one held up by this one (its heldBy, back down the line), nor one that itself waits for a bend and
+// ranks after this one (rank: a number for each, so two waiting never hold each other). A path that starts in the
+// bend: from its start. Returns { d: how far its front is from the bend, by: the one it waits for } or null
+export function bendWait(P, s, dir, half, movers, self, rank) {
+  for (const [b0, b1] of bendsOf(P)) {
+    const near = dir > 0 ? b0 : b1, far = dir > 0 ? b1 : b0, start = dir > 0 ? near < 1 && s < 1 : near > P.len - 1 && s > P.len - 1
+    const d = start ? 0 : (near - s) * dir - half
+    if (d < -.5 || d > BEND_LOOK) continue
+    const i0 = P.index(Math.max(0, Math.min(near, far + dir * BEND_LOOK))), i1 = P.index(Math.min(P.len, Math.max(near, far + dir * BEND_LOOK)))
+    for (const m of movers) {
+      if (m.ref === self || m.hw < 1 || m.ref?.stuck) continue
+      let bi = -1, bd = 3.2
+      for (let i = i0; i <= i1; i++) { const e = Math.hypot(P.x[i] - m.x, P.z[i] - m.z); if (e < bd) { bd = e; bi = i } }
+      if (bi < 0) continue
+      const sm = P.s[bi], t = P.dir(sm, 3, _bt)
+      if ((m.hx * t[0] + m.hz * t[1]) * dir > -.3) continue
+      if ((sm - near) * dir < -m.half) continue
+      if (m.ref?.why === 'bend' && rank(m.ref) > rank(self)) continue
+      { let u = m.ref?.heldBy, k = 0; while (u && u !== self && k++ < 6) u = u.heldBy; if (u === self) continue }
+      const past = (sm - far) * dir
+      if (past <= 0 || past - m.half < d) return { d, by: m.ref ?? null }
+    }
+  }
+  return null
+}

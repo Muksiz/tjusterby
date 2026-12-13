@@ -49,16 +49,18 @@ describe('trips', () => {
     // still gets there, and leaves the street out where the trip gets there with that street closed. (Nearly always:
     // with the only way on from a junction closed, a car turns round on the road there, which a trip never plans)
     const T = (w, closed = new Set()) => traffic(L.net, closed, L.map.parks, () => new Map(), [], { trips: true, weight: w })
-    const P = tours({ trips: true }, 200).find(p => p.trip === 'node' && p.reached && new Set(p.rid).size >= 6)
-    const [id, s, dir] = [P.rid[0], P.startS, P.startDir], goal = P.tripTo
-    const again = T(() => 1).from(id, s, dir, rng(1), goal)
-    expect(again.reached).toBe(true)
-    const mid = [...new Set(again.rid)].filter(x => R[x] && x !== id && !goal.m.some(m => m.id === x))
+    // (over the first few such trips: one alone may have only a handful of streets, one of them such a turn)
     let can = 0, round = 0
-    for (const x of mid) {
-      const Q = T(y => y === x ? 1e4 : 1).from(id, s, dir, rng(1), goal)
-      expect(Q.reached).toBe(true)
-      if (T(() => 1, new Set([x])).from(id, s, dir, rng(1), goal)?.reached) { can++; if (!Q.rid.includes(x)) round++ }
+    for (const P of tours({ trips: true }, 200).filter(p => p.trip === 'node' && p.reached && new Set(p.rid).size >= 6).slice(0, 4)) {
+      const [id, s, dir] = [P.rid[0], P.startS, P.startDir], goal = P.tripTo
+      const again = T(() => 1).from(id, s, dir, rng(1), goal)
+      expect(again.reached).toBe(true)
+      const mid = [...new Set(again.rid)].filter(x => R[x] && x !== id && !goal.m.some(m => m.id === x))
+      for (const x of mid) {
+        const Q = T(y => y === x ? 1e4 : 1).from(id, s, dir, rng(1), goal)
+        expect(Q.reached).toBe(true)
+        if (T(() => 1, new Set([x])).from(id, s, dir, rng(1), goal)?.reached) { can++; if (!Q.rid.includes(x)) round++ }
+      }
     }
     expect(can).toBeGreaterThan(2)
     expect(round / can).toBeGreaterThan(.75)

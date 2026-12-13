@@ -158,7 +158,7 @@ const beamPair = (front, z) => BEAM_GEO.clone().scale(BEAM_L, 1, z * BEAM_W).tra
 // an instanced pair's mesh lit for the night (off by day, as headlights does)
 function beamNight(m, night) { m.visible = night > .05; m.material.opacity = night * BEAM_NIGHT }
 
-export { amberGlow, redGlow, noPick, beamMat, addBeams, beamsAt, lampMat, lampTone, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT }
+export { amberGlow, redGlow, flareTex, noPick, beamMat, addBeams, beamsAt, lampMat, lampTone, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT }
 
 // the indicators' and hazard lights' materials, off and on, and the glow round them when lit (the bus, the dump truck)
 const BLINK_OFF = standardMat({ color: 0xa8701c, roughness: .4 }), BLINK_ON = standardMat({ color: 0xffb030, emissive: 0xff9a10, emissiveIntensity: 3, roughness: .4 })

@@ -149,7 +149,7 @@ const RI = roadIndex(N), labels = placeLabels(elements, proj, inBoard, id === 'l
 const facing = p => { const n = RI.nearest(p[0], p[1], 200); return n.at ? +Math.atan2(n.at[0] - p[0], n.at[1] - p[1]).toFixed(3) : 0 }
 const site = (name, back = 0) => { const p = centreOf(elements, name, proj); if (!p) { console.log(`no ${name}`); return null } const a = facing(p); return [+(p[0] - Math.sin(a) * back).toFixed(2), +(p[1] - Math.cos(a) * back).toFixed(2), a] }
 // (Lovisa's landmarks are the game's own places there, below)
-const sites = id === 'main' ? { cathedral: site('Borgå domkyrka'), kungsporten: site('Biltema', 6), refinery: site('Jalostamo') } : {}
+const sites = id === 'main' ? { cathedral: site('Borgå domkyrka'), kungsporten: site('Biltema', 41), refinery: site('Jalostamo') } : {}
 const allBuildings = tiles.flatMap(t => t.buildings)
 const tanks = id !== 'main' ? [] : refineryTanks(allBuildings, { inBoard, ok: (x, z) => !env.water(x, z) && RI.nearest(x, z, 30).e > 7 && (!sites.refinery || Math.hypot(x - sites.refinery[0], z - sites.refinery[1]) > 30) })
 // the game's own places (gamesites.js), and the houses kept off them
