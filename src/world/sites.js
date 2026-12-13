@@ -24,6 +24,7 @@ import { rink } from '../assets/buildings/rink.js'
 import { PITCH, pitch } from '../assets/buildings/pitch.js'
 import { swimHall } from '../assets/buildings/swimHall.js'
 import { busStop } from '../assets/buildings/busStop.js'
+import { busTerminal, busCanopy, busBikeShelter } from '../assets/buildings/busStation.js'
 import { crane } from '../assets/machines/crane.js'
 import { excavator } from '../assets/machines/excavator.js'
 import { loader } from '../assets/machines/loader.js'
@@ -727,11 +728,13 @@ export function busBays(L, st) {
   return g
 }
 
-// Borgå busstation (BUS_ST in land.js): asphalt on the gentle slope beside Lovisavägen, up to its edge, a kerbed
-// platform with a shelter on it, lamp posts and a sign by the road. Drawn turned SITES.busStA at SITES.busSt
+// Borgå busstation (BUS_ST in land.js): asphalt beside Lovisavägen, terminal building with glazed waiting hall and
+// Matkahuolto parcel dock, kerbed island platform with architectural canopy, zebra crossing, painted bus lane and
+// parking bays, bike shelter, glowing street lamps and entrance pylon. Drawn turned SITES.busStA at SITES.busSt
 function busStation(L) {
-  const B = BUS_ST, y0 = L.height(...SITES.busSt), parts = []
+  const B = BUS_ST, y0 = L.height(...SITES.busSt), parts = [], lampParts = []
   const gy = (lx, lz) => { const p = busStAt(lx, lz); return Math.max(L.height(...p), L.groundY ? L.groundY(...p) : -Infinity) - y0 }
+  const LINE = 0xeeeeee, YELLOW = 0xf2d04a, STEEL = 0x4b5258
   parts.push(drape(L, B.slab, 0x55595b, .5, .2, [busStAt, SITES.busSt]))
   // the platform: its top a sheet on the ground, raised, with a kerb round it
   const [px0, px1, pz0, pz1] = B.platform
@@ -745,20 +748,90 @@ function busStation(L) {
     }
   }
   kerb(px0, pz0, px1, pz0); kerb(px1, pz0, px1, pz1); kerb(px1, pz1, px0, pz1); kerb(px0, pz1, px0, pz0)
-  // a painted line where the bus stops, and lamp posts
-  parts.push(part(box(.3, .05, 3), 0xf2d04a, { x: B.stop[0] + 5.6, y: gy(B.stop[0] + 5.6, 0) + .26, z: 0 }))
-  for (const [x, z] of [[px0 + 1, pz1 - .6], [px1 - 1, pz1 - .6], [B.slab[0] + 4, B.slab[2] + .8], [B.slab[1] - 1, B.slab[2] + .8]]) {
-    const y = gy(x, z)
-    parts.push(part(box(.3, 7, .3), 0x777777, { x, y, z }), part(box(.5, .3, 1.4), 0x777777, { x, y: y + 7, z: z + (z > 0 ? -.5 : .5) }))
+  // tactile yellow safety strip along the platform boarding edge (-z side) and low guardrail along its back (+z side)
+  for (let x = px0 + .6; x <= px1 - .6; x += 2) {
+    parts.push(part(box(1.9, .04, .22), YELLOW, { x, y: gy(x, pz0 + .22) + .46, z: pz0 + .22 }))
   }
-  // the sign's posts, by the way in
-  for (const x of [-6.2, 1.2]) parts.push(part(box(.25, 4.2, .25), 0x777777, { x, y: gy(x, 10.2), z: 10.2 }))
+  for (let x = px0 + .5; x <= px1 - .5; x += 2.2) {
+    const y = gy(x, pz1 - .14) + .46
+    parts.push(part(cyl(.04, .04, .95, 6), STEEL, { x, y, z: pz1 - .14 }))
+  }
+  parts.push(
+    part(box(px1 - px0 - 1, .06, .06), STEEL, { x: (px0 + px1) / 2, y: gy((px0 + px1) / 2, pz1 - .14) + 1.38, z: pz1 - .14 }),
+    part(box(px1 - px0 - 1, .05, .05), STEEL, { x: (px0 + px1) / 2, y: gy((px0 + px1) / 2, pz1 - .14) + .92, z: pz1 - .14 }),
+  )
+  // painted asphalt markings: stop line, yellow boarding edge dashes, zebra crossing, directional arrows, parking bays
+  const mark = (w, d, col, x, z, ry = 0) => part(box(w, .05, d), col, { x, y: gy(x, z) + .22, z, ry })
+  const arrow = (x, z, a) => {
+    const tx = x + Math.cos(a) * 1.15, tz = z - Math.sin(a) * 1.15
+    return [mark(2.3, .32, LINE, x, z, a), ...[a + 2.4, a - 2.4].map(b => mark(1.15, .32, LINE, tx + Math.cos(b) * .5, tz - Math.sin(b) * .5, b))]
+  }
+  parts.push(mark(.32, 3.1, YELLOW, B.stop[0] + 5.6, 0))
+  for (let x = -5; x <= 9.5; x += 1.8) parts.push(mark(1.0, .18, YELLOW, x, 1.55))
+  // zebra crossing between the terminal entrance (z = -3.2) and the boarding platform (z = 1.9)
+  for (const x of [-1.8, -1.0, -.2, .6, 1.4]) parts.push(mark(.46, 3.6, LINE, x, -.65))
+  // one-way arrows along entry, bus lane and exit loop
+  parts.push(...arrow(-13.2, 5.8, -1.0), ...arrow(-6.5, 0, 0), ...arrow(13.2, .35, -.25), ...arrow(18.8, 6.8, -Math.PI / 2))
+  // staff / drop-off parking bays on the west side + parking sign post
+  for (const x of [...B.parking.x.map(v => v - 1.3), B.parking.x.at(-1) + 1.3]) parts.push(mark(.14, 4.4, LINE, x, B.parking.z))
+  parts.push(mark(B.parking.x.length * 2.6 + .14, .14, LINE, B.parking.x[1], B.parking.z - 2.2))
+  const psx = B.parking.x[0] - 1.5, psz = B.parking.z - 2.4
+  parts.push(part(cyl(.06, .07, 2.6, 8), STEEL, { x: psx, y: gy(psx, psz), z: psz }))
+  // tapered street lamps with angled arms and glowing luminaire heads (MAT.lamp)
+  for (const [x, z] of [[px0 + .6, pz1 - .5], [px1 - .6, pz1 - .5], [-21.5, -8.6], [15.5, -8.6]]) {
+    const y = gy(x, z), dir = z > 0 ? -1 : 1
+    parts.push(
+      part(cyl(.1, .18, 6.8, 8), 0x5c646a, { x, y, z }),
+      part(box(.24, .18, 1.3), 0x5c646a, { x, y: y + 6.72, z: z + dir * .5 }),
+    )
+    lampParts.push(part(box(.34, .12, .62), 0xfff4cf, { x, y: y + 6.62, z: z + dir * .88 }))
+  }
+  // entrance pylon frame by Lovisavägen
+  const py = Math.max(gy(-6.2, 10.2), gy(1.2, 10.2))
+  for (const x of [-6.2, 1.2]) parts.push(part(box(.32, 4.9, .32), STEEL, { x, y: gy(x, 10.2), z: 10.2 }))
+  parts.push(part(box(7.8, .22, .4), 0x1d5fa8, { x: -2.5, y: py + 4.85, z: 10.2 }))
+  lampParts.push(part(box(7.2, .12, .26), 0xfff4cf, { x: -2.5, y: py + 4.74, z: 10.2 }))
+
   const g = new THREE.Group(), m = mesh(merge(parts)); m.receiveShadow = true; g.add(m)
-  // the shelter on the platform, open towards the buses (-z)
-  const sh = busStop(), sx = (px0 + px1) / 2 - 1, sz = (pz0 + pz1) / 2 + .2
-  sh.position.set(sx, gy(sx, sz) + .46, sz); sh.rotation.y = Math.PI; g.add(sh)
-  const sign = signMesh('BORGÅ BUSSTATION', 8, 1.3, { w: 512, h: 84, bg: '#1d5fa8', fg: '#fff', font: '800 50px Rubik, sans-serif', double: true })
-  sign.position.set(-2.5, Math.max(gy(-6.2, 10.2), gy(1.2, 10.2)) + 4.2, 10.2); g.add(sign)
+  g.add(mesh(merge(lampParts), MAT.lamp, { shadow: false }))
+
+  // terminal building on the flat south side of the bus lane
+  const term = busTerminal(), tx = 0, tz = -6.7
+  term.position.set(tx, gy(tx, tz) + .18, tz)
+  g.add(term)
+
+  // covered bicycle rack beside the terminal's west side
+  const bikes = busBikeShelter(), bx = -12.0, bz = -6.4
+  bikes.position.set(bx, gy(bx, bz) + .18, bz)
+  g.add(bikes)
+
+  // parked staff / drop-off cars in two of the three west parking bays
+  g.add(staffCars(L, [
+    [B.parking.x[0], B.parking.z, Math.PI / 2],
+    [B.parking.x[2], B.parking.z, Math.PI / 2],
+  ], [busStAt, SITES.busSt], 53))
+
+  // full-length architectural canopy on the island platform
+  const canopy = busCanopy(), sx = (px0 + px1) / 2, sz = (pz0 + pz1) / 2 + .1
+  canopy.position.set(sx, gy(sx, sz) + .46, sz)
+  g.add(canopy)
+
+  // waiting passengers on the platform and by the terminal entrance
+  for (const [px, pz, ry, seed] of [[4.2, 3.0, Math.PI, 41], [-2.0, 2.9, Math.PI - .3, 42], [1.6, -3.7, .2, 43]]) {
+    const p = person(seed, false)
+    p.position.set(px, gy(px, pz) + (pz > 0 ? .46 : .42), pz)
+    p.rotation.y = ry
+    g.add(p)
+  }
+
+  // parking sign and upgraded double-sided entrance pylon signage
+  const pSign = signMesh('P', .72, .72, { w: 64, h: 64, bg: '#1d5fa8', fg: '#ffffff', font: '800 44px Rubik, sans-serif', double: true })
+  pSign.position.set(psx, gy(psx, psz) + 2.45, psz); g.add(pSign)
+
+  const sign = signMesh('BORGÅ BUSSTATION', 7.8, 1.2, { w: 512, h: 80, bg: '#1d5fa8', fg: '#ffffff', font: '800 48px Rubik, sans-serif', double: true })
+  sign.position.set(-2.5, py + 4.1, 10.2); g.add(sign)
+  const sub = signMesh('🚌 LINJEBIL  •  MATKAHUOLTO', 7.2, .65, { w: 512, h: 48, bg: '#2b343c', fg: '#ffd859', font: '700 28px Rubik, sans-serif', double: true })
+  sub.position.set(-2.5, py + 3.05, 10.2); g.add(sub)
   return g
 }
 
