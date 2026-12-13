@@ -4,7 +4,7 @@ import './canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { readFileSync } from 'node:fs'
-import { planGarages, GARAGE } from '../src/world/garages.js'
+import { planGarages, GARAGE, TOWN_R } from '../src/world/garages.js'
 import { garageGeos } from '../src/assets/buildings/homes.js'
 import { HOME_STYLES } from '../src/assets/buildings/homeStyles.js'
 import { buildHouses } from '../src/world/scenery.js'
@@ -25,6 +25,29 @@ describe('planning', () => {
       const h = list.find(h => Math.abs(h.x - g.x) < 10)
       expect(Math.abs(g.x - h.x)).toBeCloseTo((h.w + GARAGE.w) / 2 - .12)
       expect([g.wall, g.roof]).toEqual([h.wall, h.roof])
+    }
+  })
+  test('out of town more houses have one, the small ones and red cottages too', () => {
+    const town = [-TOWN_R * 3, 0]
+    for (const style of ['allmoge', 'stuga', 'bungalow']) {
+      const got = planGarages(many(style), { ...flat, town }).length
+      expect(got).toBeGreaterThan(15)
+      expect(got).toBeLessThan(25)
+    }
+    const red = Array.from({ length: 30 }, (_, i) => ({ kind: 'red', x: i * 30.01, z: 0, w: 5, d: 4, h: 2.5, a: 0, wall: 0xffffff, roof: -1 }))
+    const garages = planGarages(red, { ...flat, town })
+    expect(garages.length).toBeGreaterThan(15)
+    for (const g of garages) { expect(g.wall).not.toBe(0xffffff); expect(g.roof).toBeGreaterThanOrEqual(0) }
+    // (in town they stay as they were)
+    expect(planGarages(red, { ...flat, town: [0, 0] }).filter(g => g.x < TOWN_R)).toEqual([])
+    expect(planGarages(many('stuga').slice(0, 10), { ...flat, town: [0, 0] })).toEqual([])
+    for (const style of ['lamell', 'radhus', 'parhus', 'aframe', 'lhouse']) expect(planGarages(many(style), { ...flat, town })).toEqual([])
+  })
+  test('a jugend or nordic house has it away from its tower or deck', () => {
+    for (const style of ['jugend', 'nordic']) {
+      const list = many(style), garages = planGarages(list, { ...flat, town: [-TOWN_R * 3, 0] })
+      expect(garages.length).toBeGreaterThan(0)
+      for (const g of garages) expect(g.x).toBeLessThan(list.find(h => Math.abs(h.x - g.x) < 10).x)
     }
   })
   test('none for apartment buildings, shared homes or small houses', () => {
@@ -61,5 +84,20 @@ describe('drawing', () => {
     expect(wall.count).toBe(garages.length)
     wall.getColorAt(0, c)
     expect(c.getHex()).toBe(0xff0000)
+  })
+})
+
+describe('sloping ground', () => {
+  const town = [-TOWN_R * 3, 0]
+  // ground rising towards the back of the house
+  const slope = k => ({ ...flat, height: (x, z) => 2 - z * k })
+  test('out of town a garage takes a gentle slope, standing at its driveway', () => {
+    const list = many('allmoge'), garages = planGarages(list, { ...slope(.12), town })
+    expect(garages.length).toBeGreaterThan(15)
+    for (const g of garages) expect(g.y).toBeCloseTo(2 - GARAGE.d / 2 * .12)
+    expect(planGarages(list, slope(.12))).toEqual([])
+  })
+  test('but not a steep one', () => {
+    expect(planGarages(many('allmoge'), { ...slope(.6), town })).toEqual([])
   })
 })

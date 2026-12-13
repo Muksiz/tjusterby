@@ -326,7 +326,7 @@ export async function createWorld(container, hooks, opts = {}) {
     ...gameFootprints(places.game, places.rooms, []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 })),
     ...globeKeepOut(...globeAt).map(([x, z, r]) => ({ x, z, w: r * 1.42, d: r * 1.42 }))]
   const reserved = houseGrid([...oldPorvooHouses, ...plotPts, ...lotPoints(), ...siteList])
-  const garages = planGarages(houses, { height: L.height, roadD: L.roadD, railD: L.railD, water, free: reserved.free })
+  const garages = planGarages(houses, { height: L.height, roadD: L.roadD, railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
   const houseMesh = buildHouses(scene, houses, L.height, garages)
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
   const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
