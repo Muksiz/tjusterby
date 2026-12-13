@@ -632,8 +632,8 @@ function snigel(L) {
   word.position.set(fx + .07, 3.62 + ROAD_UP, sz - 1.2); word.rotation.y = Math.PI / 2; g.add(word)
   const top = new THREE.Mesh(twoSided(4.4, 4.4), standardMat({ map: logo, roughness: .5 }))
   top.position.set(SIGN[0], 12.3, SIGN[1]); top.rotation.y = -Math.PI / 4; g.add(top)
-  const prices = signMesh('95 E10   2,19\nDIESEL   1,99\nKORV   3,50', 4.4, 3, { w: 256, h: 176, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
-  prices.position.set(SIGN[0], 8.4, SIGN[1]); prices.rotation.y = -Math.PI / 4; g.add(prices)
+  const prices = signMesh('95 E10   2,19\nV-POWER   2,39\nDIESEL   1,99\nKORV   3,50', 4.4, 3.8, { w: 256, h: 224, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
+  prices.position.set(SIGN[0], 8, SIGN[1]); prices.rotation.y = -Math.PI / 4; g.add(prices)
   return g
 }
 
@@ -846,7 +846,7 @@ function busStation(L) {
 
   const sign = signMesh('BORGÅ BUSSTATION', 7.8, 1.2, { w: 512, h: 80, bg: '#1d5fa8', fg: '#ffffff', font: '800 48px Rubik, sans-serif', double: true })
   sign.position.set(-2.5, py + 4.1, 10.2); g.add(sign)
-  const sub = signMesh('🚌 LINJEBIL  •  MATKAHUOLTO', 7.2, .65, { w: 512, h: 48, bg: '#2b343c', fg: '#ffd859', font: '700 28px Rubik, sans-serif', double: true })
+  const sub = signMesh('MATKAHUOLTO', 7.2, .65, { w: 512, h: 48, bg: '#2b343c', fg: '#ffd859', font: '700 28px Rubik, sans-serif', double: true })
   sub.position.set(-2.5, py + 3.05, 10.2); g.add(sub)
   return g
 }
