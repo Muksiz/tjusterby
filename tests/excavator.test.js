@@ -1,0 +1,77 @@
+import './canvas-stub.js'
+import { describe, test, expect } from 'bun:test'
+import * as THREE from 'three/webgpu'
+import { excavator, excavatorStatic, excavatorLoader, armIK, BOOM, STICK, BUCKET } from '../src/assets/vehicles/excavator.js'
+import { JOINTS } from '../src/assets/vehicles/excavator-joints.js'
+
+const deg = Math.PI / 180
+// a joint (as drawn) carried by a part (a group turning about its pivot), in the world
+const on = (part, key) => { const [x, y] = JOINTS[key], [px, py] = part.userData.pivot; return part.localToWorld(new THREE.Vector3(x - px, y - py, 0)) }
+const POSES = [[BOOM[0], 0, 0], [0, 0, 0], [BOOM[1], STICK[1], BUCKET[1]], [.3, .8, 1.2], [BOOM[0], STICK[1], 0], [BOOM[1], 0, BUCKET[1]]]
+
+describe('the excavator (excavator.js)', () => {
+  test('the import found every joint of the arm and the house', () => {
+    for (const k of ['cab|under', 'boom|cab', 'boom|stick', 'bucket|stick', 'boomCyl|cab', 'boom|boomCyl', 'boom|stickCyl', 'stick|stickCyl', 'bucketCyl|stick', 'bucketCyl|link', 'link|stick', 'bucket|link'])
+      expect(JOINTS[k]).toHaveLength(3)
+  })
+  test('the ranges are as drawn: the boom 100° (30 down), the stick 115°, the bucket 150°', () => {
+    expect((BOOM[1] - BOOM[0]) / deg).toBeCloseTo(100); expect(BOOM[0] / deg).toBeCloseTo(-30)
+    expect(STICK[1] / deg).toBeCloseTo(115); expect(BUCKET[1] / deg).toBeCloseTo(150)
+  })
+  test('pose clamps to the ranges', () => {
+    const ud = excavator().userData
+    ud.pose(2, -1, 9)
+    expect(ud.at.boom).toBeCloseTo(BOOM[1]); expect(ud.at.stick).toBe(0); expect(ud.at.bucket).toBeCloseTo(BUCKET[1])
+    expect(ud.boom.rotation.z).toBeCloseTo(BOOM[1])
+  })
+  test('the linkage and the cylinders stay on their pins through the whole range', () => {
+    const g = excavator(), ud = g.userData, P = ud.parts
+    for (const [a, b, c] of POSES) {
+      ud.pose(a, b, c); g.updateMatrixWorld(true)
+      const near = (p, q) => expect(p.distanceTo(q)).toBeLessThan(1e-3)
+      // (each cylinder's rod end on the part it pushes; the bucket's links meet each other and the bucket)
+      near(on(P.boomRd, 'boom|boomCyl'), on(ud.boom, 'boom|boomCyl'))
+      near(on(P.stickRd, 'stick|stickCyl'), on(ud.stick, 'stick|stickCyl'))
+      near(on(P.bucketRd, 'bucketCyl|link'), on(P.rocker, 'bucketCyl|link'))
+      near(on(P.bone, 'bucketCyl|link'), on(P.rocker, 'bucketCyl|link'))
+      near(on(P.bone, 'bucket|link'), on(ud.bucket, 'bucket|link'))
+      // (and the rod points the way its barrel does)
+      for (const [bar, rd] of [[P.boomBar, P.boomRd], [P.stickBar, P.stickRd], [P.bucketBar, P.bucketRd]]) expect(rd.rotation.z).toBeCloseTo(bar.rotation.z)
+    }
+  })
+  test('the cylinders never pull out of their barrels nor push through them', () => {
+    // (the length between each cylinder's pins stays inside what its barrel and rod allow, as drawn: 1.35 to 2.74)
+    const g = excavator(), ud = g.userData, P = ud.parts
+    for (const [a, b, c] of POSES) {
+      ud.pose(a, b, c); g.updateMatrixWorld(true)
+      for (const [bar, rd] of [[P.boomBar, P.boomRd], [P.stickBar, P.stickRd], [P.bucketBar, P.bucketRd]]) {
+        const L = bar.getWorldPosition(new THREE.Vector3()).distanceTo(rd.getWorldPosition(new THREE.Vector3()))
+        expect(L).toBeGreaterThan(1.35); expect(L).toBeLessThan(2.75)
+      }
+    }
+  })
+  test('armIK puts the bucket pin where asked, and gives the transport pose for where it is drawn', () => {
+    const g = excavator(), ud = g.userData, [fx, fy] = JOINTS['boom|cab'], [px, py] = JOINTS['bucket|stick']
+    for (const [dx, dy] of [[5, 0], [6, 1.5], [4, -1], [7, 2]]) {
+      const { boom, stick } = armIK(dx, dy)
+      ud.pose(boom, stick, 0); g.updateMatrixWorld(true)
+      const p = ud.bucket.getWorldPosition(new THREE.Vector3()), f = ud.boom.getWorldPosition(new THREE.Vector3())
+      expect(Math.hypot(p.x - f.x - dx, p.y - f.y - dy)).toBeLessThan(.05)
+    }
+    const r = armIK(px - fx, py - fy)
+    expect(Math.abs(r.boom)).toBeLessThan(1e-3); expect(Math.abs(r.stick)).toBeLessThan(1e-3)
+  })
+  test('its origin is the middle of its tracks, on the ground', () => {
+    const b = new THREE.Box3().setFromObject(excavatorStatic())
+    expect(b.min.y).toBeGreaterThan(-.05)
+  })
+  test('the baked one is three meshes; the working one reaches out and tips its bucket', () => {
+    expect(excavatorStatic(.2, .8, 1).children.length).toBeLessThanOrEqual(3)
+    const ld = excavatorLoader(1), lip = new THREE.Vector3(), ud = ld.upper.parent.parent.userData
+    ld.reach(0, 6, 1, .3); ld.g.updateMatrixWorld(true); ld.lip(lip)
+    expect(lip.x).toBeGreaterThan(5)
+    const carry = ud.at.bucket
+    ld.reach(0, 6, 1, -1.6)
+    expect(ud.at.bucket).toBeGreaterThan(carry)
+  })
+})

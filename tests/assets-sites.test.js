@@ -16,8 +16,7 @@ import { swimHall } from '../src/assets/buildings/swimHall.js'
 import { busStop } from '../src/assets/buildings/busStop.js'
 import { busTerminal, busCanopy, busBikeShelter } from '../src/assets/buildings/busStation.js'
 import { crane } from '../src/assets/machines/crane.js'
-import { excavator } from '../src/assets/machines/excavator.js'
-import { loader } from '../src/assets/machines/loader.js'
+import { excavatorStatic, excavatorLoader } from '../src/assets/vehicles/excavator.js'
 import { person, skin } from '../src/assets/people/person.js'
 import { envelope } from '../src/assets/people/envelope.js'
 import { NIGHT_MATS } from '../src/world/kit.js'
@@ -46,7 +45,7 @@ describe('building assets', () => {
 
 describe('machine and people assets', () => {
   test('crane, excavator and loader stand on the ground', () => {
-    for (const f of [crane, excavator, loader]) grounded(f())
+    for (const f of [crane, excavatorStatic, excavatorLoader]) grounded(f())
   })
   test('a person with and without a sign, in the skin tones the pitch shares, and an envelope', () => {
     const a = grounded(person(0, true)), b = grounded(person(0, false))

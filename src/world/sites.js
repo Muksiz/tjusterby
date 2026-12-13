@@ -26,8 +26,8 @@ import { swimHall } from '../assets/buildings/swimHall.js'
 import { busStop } from '../assets/buildings/busStop.js'
 import { busTerminal, busCanopy, busBikeShelter } from '../assets/buildings/busStation.js'
 import { crane } from '../assets/machines/crane.js'
-import { excavator } from '../assets/machines/excavator.js'
-import { loader } from '../assets/machines/loader.js'
+import { excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
+import { headlights } from '../assets/vehicles/lights.js'
 import { person } from '../assets/people/person.js'
 import { envelope } from '../assets/people/envelope.js'
 
@@ -125,7 +125,8 @@ function airport(L) {
   for (const [x, z] of [[30, -44], [-40, -66]]) {
     const c = crane(); c.position.set(x, 0, z); build.add(c); cranes.push(c)
   }
-  for (const [x, z, a] of [[-60, 8, .6], [10, 14, 2.2], [70, -30, -1]]) { const e = excavator(); e.position.set(x, 0, z); e.rotation.y = a; build.add(e) }
+  // (each posed once, digging, reaching or with its bucket up, and baked: excavator.js excavatorStatic)
+  for (const [x, z, a, p] of [[-60, 8, .6, [-.3, 1.4, .6, .4]], [10, 14, 2.2, [.5, 1.1, 1.6, -.8]], [70, -30, -1, [.1, 1.9, 1.2, 0]]]) { const e = excavatorStatic(...p); e.position.set(x, 0, z); e.rotation.y = a; e.scale.setScalar(BIG_SIZE); build.add(e) }
   g.add(build, runway, done)
   return {
     group: g, runway, done, build, term, cranes, sock,
@@ -324,9 +325,9 @@ function depot(L) {
   return g
 }
 
-// A loader's arm at work (assets/machines/loader.js, ld): between its heap (toHeap: from the loader, in its parent's
+// A loader's arm at work (an excavator: excavator.js excavatorLoader, ld): between its heap (toHeap: from the loader, in its parent's
 // frame) and the bed of the truck it fills. load: { obj, f, snow }, f running 0 to 1 through one bucketful (swing over to .3,
-// tip .3 to .55, swing back to .85, dig), or null (waiting by the heap). Returns update(dt, load, emit, calm)
+// tip .3 to .55, swing back to .85, dig), or null (waiting by the heap). Returns update(dt, load, emit, calm, night) (night: its work lamps lit)
 function loaderArm(ld, toHeap) {
   // the loader's two poses: at the heap (its near side, a little up it) and over a truck's bed; f runs through one
   // bucketful while a truck is loaded (vehicles.js LOADING): swing over (to .3), tip (.3 to .55), swing back (to .85), dig
@@ -335,7 +336,7 @@ function loaderArm(ld, toHeap) {
   const cur = { yaw: heapPose.yaw, d: heapPose.d, h: heapPose.h + 1.5, curl: .3 }
   const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _box = new THREE.Box3()
   let tipped = false
-  return (dt, load, emit, calm) => {
+  return (dt, load, emit, calm, night = 0) => {
     let want = { ...heapPose, h: heapPose.h + 1.6, curl: .3 }, lump = true
     if (load) {
       // the bed, in the loader's frame
@@ -355,6 +356,7 @@ function loaderArm(ld, toHeap) {
     cur.d = lerp(cur.d, want.d, k); cur.h = lerp(cur.h, want.h, k); cur.curl = lerp(cur.curl, want.curl, k)
     ld.reach(cur.yaw, cur.d, cur.h, cur.curl)
     ld.lump.visible = lump
+    headlights(ld.upper, night)
   }
 }
 
@@ -384,7 +386,7 @@ function stopSite(L, id, sp, e) {
           part(box(3.6, 1.6, 3.6), 0xf2b630, { x: hx - u[0] * 6, y: hy + 4.4, z: hz - u[1] * 6 }),
         ]
     g.add(mesh(merge(parts)))
-    const ld = loader(); g.add(ld.g)
+    const ld = excavatorLoader(LOADER_SIZE); g.add(ld.g)
     arm = loaderArm(ld, [hx, hz])
     if (kind === 'pile') g.userData.winterOnly = true
   }
@@ -403,9 +405,9 @@ function stopSite(L, id, sp, e) {
   }
   return {
     group: g,
-    update(dt, loads, emit, calm, winter) {
+    update(dt, loads, emit, calm, winter, night) {
       if (g.userData.winterOnly) g.visible = winter > .5
-      if (arm && dt && g.visible) arm(dt, loads?.find(q => q.at === id) ?? null, emit, calm)
+      if (arm && dt && g.visible) arm(dt, loads?.find(q => q.at === id) ?? null, emit, calm, night)
     },
   }
 }
@@ -415,6 +417,9 @@ function stopSite(L, id, sp, e) {
 // loading spot (SCHAKT_YARD): it fills each dump truck that comes home (update, from vehicles.dumpers.loading()), and
 // the trucks park in the bays on the east side when the drivers have had enough
 const SCHAKT_MAX = 6
+// the excavators that fill the trucks (at Box and the winter round's stops): bigger than the one the low-loader carries
+// (BIG_SIZE), to reach over a truck's bed from beside it
+const LOADER_SIZE = 1
 function schakt(L) {
   const g = new THREE.Group(), Y = SCHAKT_YARD, [x0, x1, z0, z1] = Y.slab, GRAV = 0xb59a6a, FENCE = 0xd9573f
   const fr = [schaktAt, SITES.schakt], y0 = L.height(...SITES.schakt), gy = (x, z) => L.height(...schaktAt(x, z)) - y0
@@ -437,9 +442,9 @@ function schakt(L) {
   const sign = signMesh('BOX SCHAKT', 10, 1.7, { w: 512, h: 80, bg: '#f2b630', fg: '#2b2b2b', font: '800 54px Rubik, sans-serif', double: true })
   sign.position.set(-11, 4.6, 18.8)
   g.add(sign)
-  const ld = loader(); ld.g.position.set(Y.loader[0], gy(...Y.loader) + .1, Y.loader[1]); g.add(ld.g)
-  const machines = [ld.g, ...[[11.5, 6, 2.15], [6.5, -3.5, .15], [-12, 12.5, .3], [-6, -5, -2.2], [-15, -3, 1.4]].map(([x, z, a]) => {
-    const e = excavator(); e.position.set(x, gy(x, z) + .2, z); e.rotation.y = a; e.scale.setScalar(.8 * BIG_SIZE); g.add(e); return e
+  const ld = excavatorLoader(LOADER_SIZE); ld.g.position.set(Y.loader[0], gy(...Y.loader) + .1, Y.loader[1]); g.add(ld.g)
+  const machines = [ld.g, ...[[11.5, 6, 2.15, [0, 0, 0, 0]], [6.5, -3.5, .15, [.4, .9, 1.4, .6]], [-12, 12.5, .3, [0, 0, 0, 0]], [-6, -5, -2.2, [-.2, 1.5, .8, -.3]], [-15, -3, 1.4, [.2, .5, .3, 0]]].map(([x, z, a, p]) => {
+    const e = excavatorStatic(...p); e.position.set(x, gy(x, z) + .2, z); e.rotation.y = a; e.scale.setScalar(BIG_SIZE); g.add(e); return e
   })]
   machines.forEach(m => { m.visible = false })
   let shown = 0, away = false
@@ -455,7 +460,7 @@ function schakt(L) {
     // n machines (the loader first), and with away one of the others is out at a building site (vehicles.dumpers' kit)
     set(n, kross) { shown = n; machines.forEach((m, i) => { m.visible = i < n && !(away && i === n - 1 && n > 1) }); crusher.visible = !!kross },
     away(on) { if (!!on !== away) { away = !!on; this.set(shown, crusher.visible) } },
-    update(dt, load, emit, calm) { if (ld.g.visible && dt) arm(dt, load, emit, calm) },
+    update(dt, load, emit, calm, night) { if (ld.g.visible && dt) arm(dt, load, emit, calm, night) },
   }
 }
 
@@ -1305,8 +1310,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     update(t, dt, night, still, winter = 0, elapsed = dt) {
       boats.visible = summerBoats(winter)
       statue.update(dt)
-      if (schaktObj.visible) { yard.away(vehicles.dumpers?.kitAway?.()); yard.update(dt, vehicles.dumpers?.loading?.(), emit, still) }
-      for (const q of roundStops) q.update(dt, vehicles.dumpers?.stopLoads?.(), emit, still, winter)
+      if (schaktObj.visible) { yard.away(vehicles.dumpers?.kitAway?.()); yard.update(dt, vehicles.dumpers?.loading?.(), emit, still, night) }
+      for (const q of roundStops) q.update(dt, vehicles.dumpers?.stopLoads?.(), emit, still, winter, night)
       updateRisers(risers, dt)
       updateBlock(t, dt, still)
       updateKrep(t, dt, still)

@@ -1437,7 +1437,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       dig.scale.setScalar(baseOf(dig))
       // (towed: on its tractor, swung by it)
       if ((K.phase === 'out' || K.phase === 'home') && v.rig && v.rig.userData.trailer !== trailer) hitch(v.rig, trailer)
-      const ud = dig.userData, work = () => { ud.upper.rotation.y = Math.sin(t * .7) * .9; ud.boom.rotation.z = .2 + Math.sin(t * 1.7) * .3 }
+      const ud = dig.userData, work = () => { ud.upper.rotation.y = Math.sin(t * .7) * .9; ud.pose(.15 + Math.sin(t * 1.7) * .3, .9 + Math.sin(t * 1.3) * .45, 1 + Math.sin(t * 1.7 + 1) * .6) }
+      // (its work lamps at night)
+      headlights(ud.upper, nightK)
       // (its marker lamps lit, and its indicators with its tractor's while towed)
       if (v?.rig?.userData.trailer !== trailer) trailer.userData.markers?.(null, t)
       // the ramps: down while the excavator drives off or on, else up
