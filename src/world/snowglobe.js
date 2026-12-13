@@ -74,6 +74,10 @@ function glass(u) {
   return [half(THREE.BackSide, 3), half(THREE.FrontSide, 6)]
 }
 
+// (sprites of a size in pixels: three's raycast would take each as a square that grows with the camera's distance,
+// and find the globe under a pointer anywhere on the map)
+const noPick = () => {}
+
 function flakes(u, n) {
   const seedAttr = new THREE.InstancedBufferAttribute(flakeSeeds(n), 3), seed = instancedBufferAttribute(seedAttr)
   const mat = new THREE.PointsNodeMaterial({ transparent: true, depthWrite: false, fog: false, sizeAttenuation: false })
@@ -90,7 +94,7 @@ function flakes(u, n) {
   mat.colorNode = vec3(.97, .985, 1).mul(mix(float(1), float(.6), u.night))
   mat.opacityNode = float(.92).mul(float(1).sub(smoothstep(.28, .5, length(uv().sub(.5)))))
   const o = new THREE.Sprite(mat)
-  o.count = n; o.frustumCulled = false; o.renderOrder = 5
+  o.count = n; o.frustumCulled = false; o.renderOrder = 5; o.raycast = noPick
   return o
 }
 
@@ -118,7 +122,7 @@ function fireGlow(u) {
   mat.opacityNode = out.mul(float(1).sub(smoothstep(.2, .5, length(uv().sub(.5)))))
   const sparks = new THREE.Sprite(mat)
   sparks.name = 'sparks'
-  sparks.count = SPARKS; sparks.frustumCulled = false; sparks.renderOrder = 4
+  sparks.count = SPARKS; sparks.frustumCulled = false; sparks.renderOrder = 4; sparks.raycast = noPick
   const g = new THREE.Group()
   g.add(glow, sparks)
   return { group: g, sparks }

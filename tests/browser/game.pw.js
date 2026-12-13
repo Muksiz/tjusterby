@@ -121,8 +121,22 @@ test('sell a bale on the map, buy and follow a tractor, move the camera and chan
   await expect.poll(target).not.toEqual(before)
   await page.keyboard.up('w')
   await page.locator('#vset').click()
-  await page.locator('label:has(input[name=theme][value=light])').click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.evaluate(() => {
+    const world = window.__world
+    world.setWeather('clear')
+    world.setTime('day')
+    world.setTimeOfDay(.34)
+  })
+  const scenery = () => page.evaluate(() => {
+    const { scene, tabletop } = window.__world.debug
+    const table = scene.children.find(o => o.geometry?.type === 'CircleGeometry' && o.receiveShadow)
+    return [scene.background.getHex(), scene.fog.color.getHex(), table.material.color.getHex(), table.visible, tabletop.props.visible]
+  })
+  for (const theme of ['light', 'oled', 'green']) {
+    await page.locator('label:has(input[name=theme][value=' + theme + '])').click()
+    expect(await page.locator('html').getAttribute('data-theme')).toBe(theme === 'green' ? null : theme)
+    await expect.poll(scenery).toEqual([0x9dcbee, 0x9dcbee, 0x173d2f, true, true])
+  }
   expect((await saved(page)).own.traktor).toBe(1)
 })
 
@@ -235,4 +249,27 @@ test.describe('graphics settings', () => {
     await ready(page)
     expect((await look(page)).backend).toBe('webgpu')
   })
+})
+
+test('time, season and weather flyouts fit on a phone and restore independent choices', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await start(page)
+  await ready(page)
+  const choices = [['vday', 'time', 'evening'], ['vwinter', 'season', 'spring'], ['vweather', 'weather', 'rain']]
+  for (const [id, key, mode] of choices) {
+    await page.locator('#' + id).hover()
+    const option = page.locator('[data-' + key + '="' + mode + '"]')
+    await option.click()
+    await expect(option).toHaveAttribute('aria-pressed', 'true')
+    expect(await option.evaluate(b => [...b.parentElement.children].every(c => c.scrollWidth <= c.clientWidth))).toBe(true)
+  }
+  await page.reload()
+  await ready(page)
+  for (const [, key, mode] of choices) {
+    await expect(page.locator('[data-' + key + '="' + mode + '"]')).toHaveAttribute('aria-pressed', 'true')
+  }
+  await expect.poll(() => page.evaluate(() => window.__world.debug.weather.rain)).toBe(1)
+  await page.locator('#vweather').hover()
+  await page.locator('[data-weather="auto"]').click()
+  await expect.poll(() => page.evaluate(() => window.__world.debug.weather.rain)).toBe(0)
 })

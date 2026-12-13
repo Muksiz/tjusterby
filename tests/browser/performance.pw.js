@@ -11,6 +11,8 @@ const VIEWS = [
   { name: 'town', lat: 60.3935, lon: 25.664, dist: 220, phi: .95, theta: .4 },
   // far and low over the whole board, the most terrain and forest chunks out to the horizon
   { name: 'wide', lat: 60.36, lon: 25.62, dist: 2600, phi: 1.3, theta: .8 },
+  // close over the widest farmland north of Tjusterby: standing grain all round (BENCH_QUERY='&noplants' without)
+  { name: 'fields', lat: 60.4125, lon: 25.4828, dist: 90, phi: 1.05, theta: .4 },
 ]
 
 // (Chromium is measured on both backends: WebGPU where it has one, and WebGL 2 with ?webgl, as Firefox and Safari

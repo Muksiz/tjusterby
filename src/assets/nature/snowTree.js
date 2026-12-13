@@ -14,7 +14,7 @@ function skirt(r, h, pts, r0) {
     const x = P.getX(i), z = P.getZ(i), k = Math.round((Math.atan2(x, z) / (Math.PI * 2) + 1) * pts * 2) % (pts * 2)
     // (the same for every vertex on this point, so the hem stays closed)
     const w = k % 2 ? .74 : 1 + (Math.sin(k * 12.9 + r0 * 7) * .5) * .16
-    P.setXYZ(i, x * w, P.getY(i) + (k % 2 ? h * .16 : 0), z * w)
+    P.setXYZ(i, x * w, P.getY(i) + h * (k % 2 ? .18 : .065 * Math.sin(k * 2.7 + r0)), z * w)
   }
   g.computeVertexNormals()
   return g.translate(0, h / 2, 0)
@@ -38,7 +38,12 @@ export function pine(h, r, rnd) {
     limb([0, 0, 0], [lean * .4, h * .45, 0], h * .024, h * .019, 0x6b4a37), limb([lean * .4, h * .45, 0], [lean, h * .92, 0], h * .019, h * .01, 0xb5673a)]
   for (let i = 0; i < 6; i++) {
     const t = i / 5, a = i * 2.4 + rnd(), d = r * (1 - t) * .85, y = h * (.62 + t * .32), x = lean + Math.cos(a) * d, z = Math.sin(a) * d, s = r * rnd.range(.55, .72) * (1.15 - t * .4)
-    if (d > .2) p.push(limb([lean * .8, y - h * .06, 0], [x, y, z], h * .008, h * .005, 0xa55f38, 5))
+    if (d > .2) {
+      p.push(limb([lean * .8, y - h * .06, 0], [x, y, z], h * .008, h * .005, 0xa55f38, 5))
+      // Small tufts peeking out beneath the snow at the ends of the branches.
+      p.push(part(new THREE.IcosahedronGeometry(s * .45, 0), NEEDLE[2],
+        { x: x + Math.cos(a) * s * .72, y: y - s * .1, z: z + Math.sin(a) * s * .72, sy: .56 }))
+    }
     p.push(part(new THREE.IcosahedronGeometry(s, 1), NEEDLE[i % 3], { x, y, z, sy: .46 }), part(new THREE.IcosahedronGeometry(s * .92, 1), SNOW, { x, y: y + s * .17, z, sy: .4 }))
   }
   return p
@@ -51,6 +56,8 @@ export function birch(h, r, rnd) {
   for (let i = 0; i < 13; i++) {
     const t = i / 12, a = i * 2.4 + rnd() * .5, y = h * (.34 + t * .52), l = r * (1.15 - t * .65), tip = [Math.cos(a) * l, y + l * .95, Math.sin(a) * l]
     p.push(limb([0, y, 0], tip, h * .007, h * .003, 0xc9c2b8, 4))
+    const drop = [tip[0] * 1.16, tip[1] - l * .42, tip[2] * 1.16]
+    p.push(limb(tip, drop, h * .003, h * .001, SNOW2, 3))
     for (const s of [-1, 1]) { const m = tip.map((v, k) => [0, y, 0][k] + (v - [0, y, 0][k]) * .55); p.push(limb(m, [m[0] + Math.cos(a + s) * l * .42, m[1] + l * .4, m[2] + Math.sin(a + s) * l * .42], h * .0045, h * .002, SNOW2, 4)) }
   }
   return p

@@ -1,10 +1,11 @@
 // Day and night on the map (issue #140): where the sun is at a time of day, and the lights, sky, moon and
 // stars that go with it. sunAt has no three.js, for the tests.
+import { atmosphere } from './atmosphere.js'
 import * as THREE from 'three/webgpu'
 import { instancedBufferAttribute, texture, varying, materialOpacity, uniform, renderGroup, vec3, positionGeometry, smoothstep } from 'three/tsl'
 import { clamp, smooth, lerp, rng } from './geo.js'
 
-// tod: 0..1 round the clock (world/daytime.js: .34 midday, .85 midnight); dusk is at .7 in both seasons.
+// tod: 0..1 round the clock (world/daytime.js: .34 midday, .85 midnight); dusk is at .7 in every season.
 // Returns the direction to the sun (a unit vector, never quite under the horizon, so the shadows stay sane), how high
 // it is (sinE), how much it lights (up), how much night it is and how much dusk (both 0..1).
 export function sunAt(tod) {
@@ -12,15 +13,8 @@ export function sunAt(tod) {
   const sinE = day ? Math.sin(sa) * .82 + .1 : Math.sin(sa) * .5 + .1
   const e = Math.asin(clamp(sinE, -1, 1)), ce = Math.cos(Math.max(e, .1))
   const x = Math.cos(sa) * ce, y = Math.max(Math.sin(e), .12), z = Math.abs(Math.sin(sa)) * ce * .9 + .25, l = Math.hypot(x, y, z)
-  const night = 1 - smooth(-.1, .08, sinE)
+  const night = 1 - smooth(-.245, .095, sinE)
   return { dir: [x / l, y / l, z / l], sinE, up: smooth(-.04, .16, sinE), night, dusk: (1 - Math.abs(smooth(-.1, .3, sinE) * 2 - 1)) * (1 - night * .6) }
-}
-
-// The sky's colours by theme (main.js setTheme): by day, at night and at dusk
-export const SKY = {
-  green: [0xa9c4d6, 0x07140f, 0x6d5a52],
-  light: [0xd8dbcf, 0x0b1519, 0x8a8f96],
-  oled: [0x000000, 0x000000, 0x000000],
 }
 
 // The intro's celestial pole in map coordinates (north is -Z). Rotate westward around it.
@@ -54,11 +48,16 @@ function starTrails(pos, col, angle, exposure) {
 }
 
 // scene: the map's; lights: { hemi, sun } as index.js made them; bg: the scene's background colour (also the fog's)
-export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high' }) {
+const fair = { rain: 0, cloud: 0, flash: 0 }
+export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', clouds = new THREE.Texture() }) {
+  clouds.wrapS = THREE.RepeatWrapping
+  const dome = atmosphere(clouds, bg)
+  scene.add(dome.mesh)
   let isLow = quality === 'low'
   const moon = new THREE.DirectionalLight(0x8fb0ff, 0)
   scene.add(moon, moon.target)
-  const C_DAY = new THREE.Color(), C_NIGHT = new THREE.Color(), C_DUSK = new THREE.Color(), C_DEEP = new THREE.Color(0x03050a)
+  const C_DAY = new THREE.Color(0x9dcbee), C_NIGHT = new THREE.Color(0x1d3356)
+  const C_DUSK = new THREE.Color(0xe77868), C_DEEP = new THREE.Color(0x03050a)
   const MOON_AT = new THREE.Vector3(-400, 700, 300)
   const sunCol = new THREE.Color(), tmp = new THREE.Color(), tint = new THREE.Color()
   // stars: a dome of points that travels with the camera, so they sit at infinity; they fade in with the night
@@ -97,11 +96,10 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high' }) 
     pts.add(trails)
     return { stars: pts, trails }
   })()
-  const sky = {
-    moon, stars,
+  return {
+    moon, stars, dome: dome.mesh, disc: dome.sun, glow: dome.glow,
     // the light the particles take (smoke and the like darken at night)
     tint,
-    setTheme(name) { const [d, n, k] = SKY[name] ?? SKY.green; C_DAY.set(d); C_NIGHT.set(n); C_DUSK.set(k) },
     setQuality(q) {
       isLow = q === 'low'
       stars.count = isLow ? 400 : 1600
@@ -109,21 +107,30 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high' }) 
     // tod: the time of day; deep: 0..1 how much darker than an ordinary night (Kreppelby's cruise); winter: 0..1 the
     // snow's fade; at: the point looked at (THREE.Vector3), the camera's position, and night-lit materials
     // ([material, by day, at night]). Returns the sun's direction and the night.
-    apply(tod, { lapse = null, far = Infinity, deep = 0, winter = 0, at, eye, lit = [] }) {
+    apply(tod, { lapse = null, far = Infinity, deep = 0, winter = 0, autumn = 0, spring = 0, weather = fair, clock = 0, at, eye, lit = [] }) {
       const s = sunAt(tod), night = s.night, dn = deep * night
-      sunCol.set(0xffa860).lerp(tmp.set(0xfff3e2), smooth(.08, .5, s.sinE))
+      const dawn = s.dir[0] > 0, low = 1 - smooth(.08, .46, s.sinE), cloud = weather.cloud
+      const twilight = low * (1 - night)
+      sunCol.set(0xfff3e2).lerp(tmp.set(0xfffcf8), spring).lerp(tmp.set(0xffd796), autumn * .68).lerp(tmp.set(dawn ? 0xffc48a : 0xff8648), low)
       sun.color.copy(sunCol)
-      sun.intensity = 3.1 * s.up
+      sun.intensity = 3.1 * s.up * (1 - cloud * .91) * (1 - twilight * .48)
       moon.intensity = .7 * night * (1 - .85 * dn)
       moon.position.copy(at).add(MOON_AT); moon.target.position.copy(at)
-      hemi.color.set(0xcfe6ff).lerp(tmp.set(0x33457a), night)
-      hemi.groundColor.set(0x5d6b3a).lerp(tmp.set(0xa9b4bf), winter).lerp(tmp.set(0x0e1622), night)
+      hemi.color.set(0xcfe6ff).lerp(tmp.set(dawn ? 0xcacffe : 0xc297d7), low).lerp(tmp.set(0xb4c5dc), cloud).lerp(tmp.set(0x33457a), night)
+      hemi.groundColor.set(0x5d6b3a).lerp(tmp.set(0x668555), spring).lerp(tmp.set(0x98603b), autumn).lerp(tmp.set(0xa9b4bf), winter).lerp(tmp.set(0x0e1622), night)
       // (on low quality IBL is disabled, so boost hemisphere slightly to keep shaded faces readable)
-      hemi.intensity = lerp(.95, .45, night) * (1 - .8 * dn) * (isLow ? 1.15 : 1)
-      scene.environmentIntensity = isLow ? 0 : lerp(.5, .14, night) * (1 - .85 * dn)
-      bg.copy(C_DAY).lerp(C_NIGHT, night).lerp(C_DUSK, s.dusk * .35).lerp(C_DEEP, dn * .85)
+      hemi.intensity = lerp(.95, .45, night) * (1 - .8 * dn) * (isLow ? 1.15 : 1) * (1 - twilight * .32)
+      scene.environmentIntensity = isLow ? 0 : lerp(.5, .14, night) * (1 - .85 * dn) * (1 - twilight * .66) * (1 - cloud * .52)
+      bg.copy(C_DAY)
+      bg.lerp(dawn ? tmp.set(0xf5b3b0) : C_DUSK, low * .9)
+      // A band of blue hour between the warm horizon and the first stars.
+      bg.lerp(tmp.set(dawn ? 0x608ac5 : 0x654e9f), smooth(0, .8, night))
+      bg.lerp(tmp.set(0x8095ad), cloud)
+      bg.lerp(C_NIGHT, night).lerp(C_DEEP, dn * .85)
+      dome.mesh.visible = !!eye
+      if (eye) dome.apply(s, at, eye, far, weather, winter, autumn, clock, dn)
       if (scene.fog) scene.fog.color.copy(bg)
-      stars.material.opacity = smooth(.3, 1, night)
+      stars.material.opacity = smooth(.3, 1, night) * (1 - cloud)
       stars.visible = stars.material.opacity > .01
       angle.value = lapse?.angle ?? 0
       exposure.value = lapse?.trail ?? 0
@@ -137,9 +144,7 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high' }) 
       if (eye) stars.position.copy(eye)
       for (const [m, d, n] of lit) m.emissiveIntensity = lerp(d, n, night)
       tint.setRGB(1, 1, 1).lerp(tmp.setRGB(.32, .38, .55), night).lerp(tmp.setRGB(.16, .19, .3), dn)
-      return { dir: s.dir, night }
+      return { dir: s.dir, night, twilight }
     },
   }
-  sky.setTheme('green')
-  return sky
 }

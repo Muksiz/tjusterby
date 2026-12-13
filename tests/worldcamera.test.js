@@ -3,7 +3,7 @@ import { test, expect, describe, afterAll } from 'bun:test'
 import { homeView, followNext, FOLLOW_ORDER, FOLLOW_KINDS, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, CAM_CLEARANCE } from '../src/world/camera.js'
 import { createKeys, keyStep } from '../src/world/keys.js'
 import { mainMap, restoreMap } from './mainmap.js'
-import { sunAt, SKY } from '../src/world/sky.js'
+import { sunAt } from '../src/world/sky.js'
 import { DAY_T, NIGHT_T } from '../src/world/daytime.js'
 
 describe('home', () => {
@@ -126,9 +126,6 @@ describe('the sun', () => {
     expect(sunAt(peak).dusk).toBeGreaterThan(.8)
     expect(Math.abs(sunAt(peak).sinE)).toBeLessThan(.3)
     expect(sunAt(DAY_T).dusk).toBeLessThan(.05)
-  })
-  test('every theme has a sky by day, at night and at dusk', () => {
-    for (const k of ['green', 'light', 'oled']) expect(SKY[k]).toHaveLength(3)
   })
 })
 

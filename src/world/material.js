@@ -4,7 +4,7 @@
 // isNodeMaterial === true) so every material in src/world/ and src/assets/ keeps its object identity
 // (NIGHT_MATS, windowMats, water.material, MAT.*) while composing all world shader layers in a
 // guaranteed order:
-//   vertex:   sway.pre -> instancedMesh -> sway.post -> gem.vertex
+//   vertex:   sway.pre -> instancedMesh -> sway.post / plants.post -> gem.vertex
 //   fragment: cut/lots discard -> diffuse (terrain / water / standard * vertexColor * instanceColor)
 //             -> snow (respecting gemK) -> gem (pattern + alpha) -> variants (roughness/metalness)
 //             -> lighting (+ gem front glow) -> water Fresnel -> fog
@@ -13,9 +13,10 @@
 // Three.js NodeMaterialObserver treats static meshes as hasNode === false and only refreshes shared
 // uniform groups on subsequent frames (RenderObjectRefreshType.SHARED). All dynamic uniforms read
 // by fx hooks (snow, gem, sway, lots, water, cut) must therefore use .setGroup(renderGroup).
+import { foliage, seasonalGround, wetSurface } from './seasons.js'
 import * as THREE from 'three/webgpu'
 
-const FX_ORDER = ['sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'roadSnow', 'gem']
+const FX_ORDER = ['plants', 'sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'roadSnow', 'gem']
 
 // Per-NodeBuilder scratch map so fragment stages (setupDiffuseColor -> setupVariants ->
 // setupLighting -> setupOutput) can share TSL Var nodes (gemK, gemE, waterD) within a single build
@@ -73,6 +74,7 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
     this.fx.sway?.pre?.(builder)
     const pos = super.setupPosition(builder)
     this.fx.sway?.post?.(builder)
+    this.fx.plants?.post(builder)
     this.fx.gem?.vertex?.(builder)
     return pos
   }
@@ -82,6 +84,10 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
     this.fx.cut?.discard?.(builder)
     this.fx.lots?.discard?.(builder)
     super.setupDiffuseColor(builder)
+    if (this.fx.sway) foliage()
+    if (this.fx.terrain || this.fx.roadSnow || this.userData.snowMask) seasonalGround(!!this.fx.terrain)
+    // (standing grass turns and darkens with the ground it grows on)
+    if (this.fx.plants) seasonalGround(true)
     this.fx.water?.diffuse?.(builder, st)
     this.fx.gem?.init?.(builder, st)
     this.fx.snow?.apply?.(builder, st)
@@ -91,6 +97,7 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
 
   setupVariants(builder) {
     super.setupVariants(builder)
+    if (this.fx.terrain || this.fx.roadSnow || this.userData.snowMask) wetSurface(!!this.fx.terrain)
     this.fx.gem?.variants?.(builder, stateOf(builder))
   }
 

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { roadBeds, groundAt, ROAD_UP } from '../src/world/ground.js'
 import { groundOf } from '../src/world/roadland.js'
 import { chunkLod, CHUNK, TERRAIN_SUPER } from '../src/world/lod.js'
-import { createTerrain, chunkGeometry, regionGeometry } from '../src/world/terrain.js'
+import { createTerrain, chunkGeometry, regionGeometry, groundGrain } from '../src/world/terrain.js'
 import { MAPS } from '../src/world/scale.js'
 import { buildSky } from '../src/world/sky.js'
 import { DAY_T, NIGHT_T, starLapse } from '../src/world/daytime.js'
@@ -183,6 +183,21 @@ describe('pre-allocated TypedArrays in regionGeometry / chunkGeometry', () => {
   })
 })
 
+test('terrain grain repeats across chunks and averages to neutral at a distance', () => {
+  const tile = groundGrain()
+  expect(groundGrain()).toBe(tile)
+  expect(tile.wrapS).toBe(THREE.RepeatWrapping)
+  expect(tile.wrapT).toBe(THREE.RepeatWrapping)
+  expect(tile.generateMipmaps).toBe(true)
+  expect(tile.minFilter).toBe(THREE.LinearMipmapLinearFilter)
+  const { data, width, height } = tile.image
+  expect(data.length).toBe(width * height)
+  const mean = data.reduce((sum, v) => sum + v, 0) / data.length
+  expect(Math.abs(mean - 127.5)).toBeLessThan(1)
+  expect(data.some(v => v < 32)).toBe(true)
+  expect(data.some(v => v > 224)).toBe(true)
+})
+
 describe('createTerrain super-chunks, live LOD, refresh and setQuality', () => {
   const rect = MAPS.main
   const tex = { image: {}, x0: rect.x0, z0: rect.z0, w: rect.x1 - rect.x0, h: rect.z1 - rect.z0 }
@@ -336,9 +351,23 @@ describe('sky live quality support', () => {
       expect(sky.stars.material.size).toBeCloseTo(3.2, 5)
 
       sky.apply(DAY_T, { at, eye })
+      expect(bg.getHex()).toBe(0x9dcbee)
       const highEnv = scene.environmentIntensity
       const highHemi = hemi.intensity
       expect(highEnv).toBeGreaterThan(.4)
+
+      // Sweep a full day including midnight and the clock wrap. A hard cut in
+      // any of the lights, horizon or solar halo is visible at this cadence.
+      let previous, jump = 0, continuous = true
+      for (let i = 0; i <= 6000; i++) {
+        sky.apply((i % 6000) / 6000, { at, eye })
+        const sample = [...bg.toArray(), ...sky.glow.toArray(), sun.intensity, hemi.intensity, sky.stars.material.opacity]
+        if (previous) sample.forEach((v, j) => { jump = Math.max(jump, Math.abs(v - previous[j])) })
+        previous = sample
+        continuous &&= sky.dome.visible
+      }
+      expect(continuous).toBe(true)
+      expect(jump).toBeLessThan(.04)
 
       const trails = sky.stars.children[0]
       const dusk = { at, eye, far: 9500, lapse: starLapse(DAY_T, .78, 'night') }
@@ -369,6 +398,7 @@ describe('sky live quality support', () => {
       expect(sky.stars.count).toBe(1600)
       expect(sky.stars.material.size).toBeCloseTo(3.2, 5)
       sky.apply(NIGHT_T, { at, eye })
+      expect(bg.getHex()).toBe(0x1d3356)
       expect(scene.environmentIntensity).toBeGreaterThan(.1)
     } finally {
       globalThis.document = prevDoc

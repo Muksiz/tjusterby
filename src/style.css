@@ -225,22 +225,24 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .tool .cut,.topt .cut{stroke:var(--pine)}
 .toolg{position:relative;display:flex;align-items:center}
 /* flyout opening to the left of multi-option toolbar buttons (#168) */
-.toolpop{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%) translateX(6px);display:flex;align-items:center;gap:2px;padding:4px;border-radius:14px;background:var(--box);
+.toolpop{position:absolute;width:max-content;right:calc(100% + 10px);top:50%;transform:translateY(-50%) translateX(6px);display:flex;align-items:center;gap:2px;padding:4px;border-radius:14px;background:var(--box);
   opacity:0;pointer-events:none;transition:opacity .15s ease,transform .15s ease}
 /* invisible bridge so moving the pointer from the button into the flyout never drops hover */
 .toolpop::after{content:"";position:absolute;top:-4px;bottom:-4px;left:100%;width:14px}
 .toolg:hover .toolpop,.toolg:focus-within .toolpop{opacity:1;transform:translateY(-50%);pointer-events:auto}
-.topt{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--tooltext);font-size:13px;font-weight:600;white-space:nowrap;transition:background .12s ease,color .12s ease}
+.topt{display:inline-flex;min-width:max-content;align-items:center;gap:6px;height:34px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--tooltext);font-size:13px;font-weight:600;white-space:nowrap;transition:background .12s ease,color .12s ease}
 .topt svg{width:17px;height:17px;flex:none}
 .topt:hover{background:rgb(var(--hi) / .12);color:var(--strong)}
 .topt[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
 .topt[aria-pressed=true] .cut{stroke:var(--acc)}
-@media(hover:none){.toolg:hover .toolpop{opacity:0;pointer-events:none}}
-#vday .moon,#vday .cyc,#vday.night .sun,#vday.cycle .sun{display:none}
-#vday.night .moon,#vday.cycle .cyc{display:block}
-#vwinter .flake,#vwinter .cyc,#vwinter.winter .leaf,#vwinter.cycle .leaf{display:none}
-#vwinter.cycle .cyc{display:block}
-#vwinter.winter .flake{display:block}
+.weatherpop{display:grid;grid-template-columns:1fr 1fr}
+@media(hover:none){.toolg:hover:not(:focus-within) .toolpop{opacity:0;pointer-events:none}}
+@media(max-width:560px){
+  .toolpop{display:grid;grid-template-columns:1fr 1fr}
+  .toolg:first-child .toolpop{top:0;transform:translateX(6px)}
+  .toolg:first-child:is(:hover,:focus-within) .toolpop{transform:none}
+  .topt{padding:0 7px}
+}
 /* centred over the part of the map the ledger leaves free */
 /* the frame rate (main.js), always on: the screen's bottom right corner, over the ledger's sheet on a phone */
 .fps{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;padding:4px 9px;border-radius:9px;background:var(--box);color:var(--tooltext);font-size:12px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums;pointer-events:none}

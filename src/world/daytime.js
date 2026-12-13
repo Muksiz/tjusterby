@@ -1,23 +1,24 @@
 // The time of day (no three.js: world/index.js draws it). tod runs 0..1 round the clock: .34 is midday, .85 midnight,
-// the sun is up until .7. The player picks one of TIME_MODES with the sun/moon button (main.js), in turn: day, night,
-// or the cycle (CYCLE seconds a day, the default in normal play). Switching to day or night eases forward through dusk or
-// dawn (EASE of the clock a second); a night cruise in Kreppelby (cruise) holds it at night whatever the mode.
-export const DAY_T = .34, NIGHT_T = .85
-export const CYCLE = 10 * 60
+// the sun is up until .7. Fixed times ease forward around the clock. A night cruise in Kreppelby
+// holds it at night whatever the mode, then it returns to the player's choice.
+export const MORNING_T = .032, DAY_T = .34, EVENING_T = .687, NIGHT_T = .85
+export const CYCLE = 20 * 60
+const DAYLIGHT_MINUTES = { spring: 12, summer: 15, autumn: 10, winter: 7 }
 const DUSK = .7
 export const EASE = .28
-export const TIME_MODES = ['day', 'night', 'cycle']
+export const TIME_MODES = ['morning', 'day', 'evening', 'night', 'cycle']
 // the mode the button goes to next
 export const nextMode = mode => TIME_MODES[(TIME_MODES.indexOf(mode) + 1) % TIME_MODES.length]
 // where the clock is headed in mode (null: on round, the cycle)
-export const targetOf = (mode, cruise = false) => cruise || mode === 'night' ? NIGHT_T : mode === 'day' ? DAY_T : null
+export const targetOf = (mode, cruise = false) => cruise || mode === 'night' ? NIGHT_T : mode === 'morning' ? MORNING_T :
+  mode === 'day' ? DAY_T : mode === 'evening' ? EVENING_T : null
 // one step of the clock: { tod, to } (to: where it is easing to, or null while it runs round)
-export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual = false, winter = false } = {}) {
+export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual = false, season = 'summer' } = {}) {
   const to = targetOf(mode, cruise)
   if (to == null) {
     // Keep the sky phase continuous when seasons change. Step in seconds so a frame crossing
     // dusk or dawn spends its remaining time at the new rate.
-    const day = winter ? 5 * 60 : 6 * 60, night = CYCLE - day
+    const day = DAYLIGHT_MINUTES[season] * 60, night = CYCLE - day
     const elapsed = tod < DUSK ? tod / DUSK * day : day + (tod - DUSK) / (1 - DUSK) * night
     const t = (elapsed + dt) % CYCLE
     return { tod: t < day ? t / day * DUSK : DUSK + (t - day) / night * (1 - DUSK), to }
@@ -45,11 +46,10 @@ export function starLapse(start, tod, mode) {
   return { angle: sweep * (progress - (dusk ? 1 : 0)), trail: sweep * Math.min(progress, 2 * (1 - progress), .5) }
 }
 
-// The season, likewise: the leaf/snowflake button goes summer, winter, or the cycle (the default), where summer and winter
-// take turns, SEASON_DAYS days (of CYCLE s) each. The cycle's clock (t, seconds) runs in world/index.js whatever the
-// time-of-day mode, and stands still once everything has become paperclips.
-export const SEASONS = ['summer', 'winter', 'cycle']
+// Automatic seasons run independently of the day/night button.
+const YEAR = ['summer', 'autumn', 'winter', 'spring']
+export const SEASONS = [...YEAR, 'cycle']
 export const SEASON_DAYS = 2
 export const nextSeason = mode => SEASONS[(SEASONS.indexOf(mode) + 1) % SEASONS.length]
-// is it winter in mode, t seconds into the cycle (summer first)?
-export const winterAt = (mode, t = 0) => mode === 'winter' || (mode === 'cycle' && Math.floor(t / (SEASON_DAYS * CYCLE)) % 2 === 1)
+export const seasonAt = (mode, t = 0) => mode === 'cycle' ? YEAR[Math.floor(t / (SEASON_DAYS * CYCLE)) % YEAR.length] : mode
+export const winterAt = (mode, t) => seasonAt(mode, t) === 'winter'
