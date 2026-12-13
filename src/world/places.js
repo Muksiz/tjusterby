@@ -4,7 +4,7 @@
 // animated night flare, smoke, sparks and entrance sign). The place names are drawn by the old board's overlay.
 import * as THREE from 'three/webgpu'
 import { marketSquare } from '../assets/buildings/market.js'
-import { MARKET, marketFloor } from './props.js'
+import { MARKET, marketFloor, marketGround } from './props.js'
 import { cathedral } from '../assets/buildings/cathedral.js'
 import { kungsportenStores } from '../assets/buildings/kungsporten.js'
 import { manor } from '../assets/buildings/manor.js'
@@ -35,7 +35,7 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
       bt.position.y = yAt(bx, bz) - yAt(cx, cz)
     }
   }
-  g.marketObj = put(marketSquare(MARKET.w, MARKET.d), MARKET.site)
+  g.marketObj = put(marketSquare(MARKET.w, MARKET.d, marketGround(yAt)), MARKET.site)
   g.marketObj.name = 'Borgå torg'
   g.marketObj.position.y = marketFloor(yAt)
   // (Kungsporten's stores can be clicked and named: index.js pick)
