@@ -115,10 +115,9 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
   with `saturate` alone, and every browser pays for blurring a map that changes every frame. The UI's surfaces are
   solid (`--panel`, `--box` in `style.css`; `tests/perf-opt.test.js` checks). The same goes for `filter: blur()` or
   `mix-blend-mode` on anything over the map: plain alpha is cheap, anything that reads the pixels behind is not.
-- **No MSAA.** It was left out to keep things simple: the pixel ratio (up to 2 on Hög) already smooths the edges, and
-  three switches it only by recreating its targets and pipelines. Its cost was small on a fast GPU (in the full
-  benchmark within noise in both browsers; one quick Firefox test 207 → 187 fps), more on a weak one. If edges need
-  help, a post-process FXAA pass is the cheap way.
+- **MSAA on Hög, chosen at load.** Its cost was small on a fast GPU (within noise in the full benchmark in both
+  browsers; one quick Firefox test 207 → 187 fps), more on a weak one, where Låg turns it off. Three switches it only
+  on a new renderer, so changing the quality offers a reload (`main.js qualityNote`).
 - **Pixel ratio is the biggest GPU knob.** Hög caps it at 2, Låg at 1, and the frame budget lowers it further on a slow
   GPU. New full-screen effects scale with it: keep them few and cheap.
 - **The frame budget (`budget.js`).** When the frame rate stays under 48 fps it steps down: shadow map every second
@@ -168,7 +167,7 @@ caps the frame rate; Chromium composites it cheaply (no measurable cost at 530 f
 
 **Fix.** The glass is gone (`style.css`: solid `--panel` and `--box` surfaces; `tests/perf-opt.test.js` checks there is
 no `backdrop-filter`). MSAA, measured again with the glass gone, cost next to nothing on a fast GPU (within noise in
-the full benchmark in both browsers); it was left out anyway, to keep the settings simple.
+the full benchmark in both browsers); it stays on Hög.
 
 **What to take from it.** The page around the canvas can cost more than the 3D: CSS filters, blend modes and backdrop
 effects over the map, big animated shadows, or layers the compositor has to redraw every frame. When the frame rate

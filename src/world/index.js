@@ -117,7 +117,7 @@ export async function createWorld(container, hooks, opts = {}) {
   setRoadActions(opts.roads)
   setDetailLow(curQuality === 'low')
   const forceWebGL = Boolean(opts.forceWebGL) || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('webgl'))
-  const { renderer, backend } = await createWorldRenderer({ forceWebGL })
+  const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL })
   // the frame budget (budget.js): when the frame rate stays low, the shadow map every second frame, the far cars looking
   // round themselves less often, then fewer pixels; given back when there is room. ?nobudget: none of it
   const budget = createBudget(), budgetOn = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobudget'))

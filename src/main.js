@@ -1293,6 +1293,12 @@ function setTheme(t) {
 }
 setTheme(prefs.theme)
 const sheet = $('#settings')
+// (MSAA follows the quality only at load: the rest changes at once, the anti-aliasing after a reload)
+function qualityNote() {
+  const changed = Boolean(world && prefs.quality !== quality)
+  $('#qnote').textContent = changed ? 'Upplösning, skuggor, träd, terräng och effekter är redan ändrade. Ladda om kartan för att även byta kantutjämning.' : ''
+  $('#reload').hidden = !changed
+}
 function rendererNote() {
   const want = prefs.renderer
   const changed = Boolean(world && want !== bootRenderer)
@@ -1317,14 +1323,14 @@ $('#vset').addEventListener('click', () => {
   sheet.querySelector(`input[name=debug][value="${prefs.debug ? 'on' : 'off'}"]`).checked = true
   sheet.querySelector(`input[name=stress][value="${stressOf(prefs)}"]`).checked = true
   for (const k of ['master', 'sfx', 'amb', 'radio']) { const r = sheet.querySelector(`input[name=${k}]`); r.value = prefs.vol[k]; showVol(r) }
-  rendererNote(); disarm()
+  qualityNote(); rendererNote(); disarm()
   sheet.showModal()
   sheet.querySelector('input[name=theme]:checked').focus()
 })
 sheet.addEventListener('change', e => {
   const { name, value } = e.target
   if (name === 'theme') setTheme(value)
-  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality) }
+  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality); qualityNote() }
   if (name === 'renderer') { prefs.renderer = value === 'webgl' ? 'webgl' : 'webgpu'; rendererNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
   if (name === 'debug') { prefs.debug = value === 'on'; setDebug() }
@@ -1347,6 +1353,7 @@ sheet.addEventListener('input', e => {
 })
 // the effects slider plays the till, so the player hears how loud effects are
 sheet.addEventListener('change', e => { if (e.target.name === 'sfx' || e.target.name === 'master') sfx('buy') })
+$('#reload').addEventListener('click', () => { save(); location.reload() })
 $('#greload').addEventListener('click', () => {
   save(); savePrefs()
   if (urlWebGL && prefs.renderer === 'webgpu') {

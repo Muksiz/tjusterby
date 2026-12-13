@@ -129,10 +129,10 @@ export function inViewZ(z, camera) {
 }
 
 // Create and initialise a Three.js WebGPURenderer (automatically falls back to WebGL 2 if WebGPU is unavailable).
-// No MSAA: the pixel ratio (up to 2 on Hög) smooths the edges (docs/optimisations_tricks.md).
-export async function createWorldRenderer({ forceWebGL = false, reversedDepthBuffer = true } = {}) {
+// MSAA (antialias) on Hög, chosen at load: three can't switch it on a running renderer (main.js offers the reload).
+export async function createWorldRenderer({ antialias = true, forceWebGL = false, reversedDepthBuffer = true } = {}) {
   const renderer = new THREE.WebGPURenderer({
-    antialias: false,
+    antialias,
     powerPreference: 'high-performance',
     reversedDepthBuffer,
     forceWebGL,

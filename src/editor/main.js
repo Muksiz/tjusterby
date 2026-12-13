@@ -45,7 +45,7 @@ const opts = { shadows: kept.shadows ?? true, wire: kept.wire ?? false }
 // ---------- the view: sharp (at least twice the pixels), lit as the game lights its vehicles, with soft shadows ----------
 const $ = s => document.querySelector(s)
 const view = $('#view')
-const renderer = new THREE.WebGPURenderer({ reversedDepthBuffer: true })
+const renderer = new THREE.WebGPURenderer({ antialias: true, reversedDepthBuffer: true })
 await renderer.init()
 renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 2), 3))
 renderer.toneMapping = THREE.ACESFilmicToneMapping

@@ -176,7 +176,7 @@ test.describe('graphics settings', () => {
   const look = page => page.evaluate(async () => {
     await new Promise(r => setTimeout(r, 1500))
     const w = window.__world, r = w.debug.renderer
-    return { ratio: r.getPixelRatio(), shadows: r.shadowMap.enabled, tris: w.info.tris, backend: w.backend }
+    return { ratio: r.getPixelRatio(), shadows: r.shadowMap.enabled, tris: w.info.tris, backend: w.backend, samples: r.samples }
   })
   const pick = (page, name, value) => page.locator(`#settings label:has(input[name=${name}][value=${value}])`).click()
 
@@ -197,6 +197,21 @@ test.describe('graphics settings', () => {
     const again = await look(page)
     expect([again.ratio, again.shadows]).toEqual([2, true])
     expect(again.tris).toBeGreaterThan(low.tris)
+  })
+
+  test('MSAA follows the quality at load: off on Låg, on on Hög after the reload it asks for', async ({ page }) => {
+    await page.addInitScript(() => { localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'low' }) })
+    await page.goto('/?nobudget')
+    await ready(page)
+    expect((await look(page)).samples).toBe(0)
+    await page.locator('#vset').click()
+    await expect(page.locator('#reload')).toBeHidden()
+    await pick(page, 'quality', 'high')
+    await expect(page.locator('#qnote')).toContainText('kantutjämning')
+    await expect(page.locator('#reload')).toBeVisible()
+    await page.locator('#reload').click()
+    await ready(page)
+    expect((await look(page)).samples).toBe(4)
   })
 
   test('the engine setting changes the backend after the reload it asks for', async ({ page }) => {
