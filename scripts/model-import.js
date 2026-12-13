@@ -124,9 +124,9 @@ export function placeShapes(shapes, { length, scale = null, tint = null, tint2 =
       // and up high, in the top fifth, running lights and tail lights anywhere along it: the marker lamps at the front and
       // the back of a body's roof, a rubbish truck's container)
       const high = y > lo[1] + (hi[1] - lo[1]) * .8
-      // (opts.work: a machine's work lamps, running-light white anywhere above .4 of its height, front or back, lit as
-      // headlights; lower down that white is lettering)
-      if (work && s.role === 'drl') return { ...s, role: y > lo[1] + (hi[1] - lo[1]) * .4 ? 'head' : 'body' }
+      // (opts.work: a machine's work lamps, headlight (or running-light) white anywhere above .4 of its height, front or
+      // back, lit as headlights; lower down that white is lettering)
+      if (work && (s.role === 'drl' || s.role === 'head')) return { ...s, role: y > lo[1] + (hi[1] - lo[1]) * .4 ? 'head' : 'body' }
       const off = s.role === 'drl' ? x < hi[0] - end * 2.5 && !high : ['head', 'fog'].includes(s.role) ? x < hi[0] - end : s.role === 'tail' ? x > lo[0] + end && !high : false
       return off ? { ...s, role: 'body' } : s }) }
   // the orange lamps' groups: one with a lamp at an end of the vehicle is its indicators (each side's turn signals, the

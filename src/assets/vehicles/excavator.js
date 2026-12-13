@@ -2,12 +2,13 @@
 // imported together with scripts/model-import.js --part (excavator-*.js; excavator-joints.js says where each part turns).
 // Tracks, an upper house that slews on them, the boom, the stick and the bucket, the bucket's two links, and the three
 // hydraulic cylinders (two side by side on the boom), which follow the arm. Work lamps on the cab (front and back, lit as
-// headlights) and dim red tail lights.
+// headlights, the front pair casting a beam: headlights(userData.upper, night)) and dim red tail lights.
 // userData.pose(boom, stick, bucket): each in radians from the transport pose, clamped to its range (BOOM, STICK,
 // BUCKET): the boom up (+) or down (-), the stick out (+), the bucket out (+, opening). userData.upper: the house,
 // turned (rotation.y) to slew
 import * as THREE from 'three/webgpu'
 import { mesh, MAT } from '../../world/kit.js'
+import { addBeams } from './lights.js'
 import { JOINTS } from './excavator-joints.js'
 import * as under from './excavator-under.js'
 import * as cab from './excavator-cab.js'
@@ -59,15 +60,24 @@ const hinge = (parent, from, at, M) => {
   return g
 }
 
+// the front work lamps: the frontmost of the cab's white lamps, where they shine from (x, height, and z each side of the
+// house's middle)
+const WORK = (() => { const p = cab.front.attributes.position, v = []
+  for (let i = 0; i < p.count; i++) v.push([p.getX(i), p.getY(i), p.getZ(i)])
+  const x = Math.max(...v.map(q => q[0])), F = v.filter(q => q[0] > x - .3)
+  return { x, y: F.reduce((a, q) => a + q[1], 0) / F.length, z: Math.max(...F.map(q => Math.abs(q[2] - SLEW[2]))) } })()
+
 export const excavator = () => {
   const g = new THREE.Group()
   g.add(mesh(under.rest, MAT.vcShiny))
   // the house, slewing about the ring's axis (its middle, x and z)
   const upper = new THREE.Group(); upper.position.set(SLEW[0], 0, SLEW[2]); g.add(upper)
-  const S = [SLEW[0], 0], house = geo => geo.clone().translate(-SLEW[0], 0, -SLEW[2])
+  const house = geo => geo.clone().translate(-SLEW[0], 0, -SLEW[2])
   upper.add(mesh(house(cab.rest), MAT.vcShiny))
   const lamps = new THREE.Mesh(house(cab.front), MAT.ledLamp), tail = new THREE.Mesh(house(cab.rear), MAT.red)
   upper.add(lamps, tail)
+  // the front work lamps (on the cab's roof) light the ground ahead of the house as it slews: headlights(upper, night)
+  addBeams(upper, WORK.x - SLEW[0], WORK.z, WORK.y)
   // (the house's own frame has its origin at the ring, in z too: the arm's parts are moved back by SLEW's z)
   const arm = new THREE.Group(); arm.position.z = -SLEW[2]; upper.add(arm)
   const O = [SLEW[0], 0]
