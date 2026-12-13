@@ -113,6 +113,7 @@ tjusterby/
 │   └── intro/                      # Introfilmen (fristående three.js-film, inte i spelet än)
 ├── scripts/
 │   ├── sim.js                      # Simulator för spelbalans och tempo
+│   ├── simplayer.js                # Den simulerade spelaren (play), för sim.js och tests/balance.test.js
 │   ├── osm-import.js               # Hämtar OpenStreetMap-data och höjder till scripts/osm-tiles/
 │   ├── worldmap.js                 # Bygger världens karta (public/map/) av importen och Lantmäteriets höjdmodell
 │   └── osm-import.py               # Den gamla planens OpenStreetMap-data (src/mapdata.js)
