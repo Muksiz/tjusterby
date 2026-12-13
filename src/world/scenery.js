@@ -4,6 +4,8 @@
 import * as THREE from 'three/webgpu'
 import { chunkTreeMat } from '../assets/nature/tree.js'
 import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat, porchGeo, gableTrimGeo } from '../assets/buildings/house.js'
+import { homeGeos, homeMats } from '../assets/buildings/homes.js'
+import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
 import { buildBlockGroup } from '../assets/buildings/block.js'
 import { instanced } from './kit.js'
 import { standardMat } from './material.js'
@@ -551,13 +553,15 @@ export function buildHouses(scene, houses, yAt) {
   const { walls, flatRoof } = houseMats(), unit = bodyGeo(), home = bodyGeo(true), g = new THREE.Group()
   g.name = 'houses'
   for (const h of houses) h.y = yAt(h.x, h.z)
+  // (a house with a style of its own has its own model, buildHomes; the rest are drawn by kind)
+  const plain = houses.filter(h => !h.style), homeDetails = buildHomes(g, houses.filter(h => h.style))
   for (const [k, mat] of Object.entries(walls)) {
-    const items = houses.filter(h => h.kind === k)
+    const items = plain.filter(h => h.kind === k)
     if (!items.length) continue
     if (k === 'block') g.add(buildBlockGroup(items))
     else g.add(instanced(k === 'house' || k === 'red' ? home : unit, bodyMats(mat, flatRoof), items.map(h => ({ x: h.x, y: h.y - 1.4, z: h.z, ry: h.a, sx: h.w, sy: h.h + 1.4, sz: h.d, color: h.wall }))))
   }
-  const roofed = houses.filter(h => h.roof >= 0)
+  const roofed = plain.filter(h => h.roof >= 0)
   g.add(instanced(roofGeo(), roofMat(), roofed.map(h => ({ x: h.x, y: h.y + h.h, z: h.z, ry: h.a, sx: h.w, sy: h.rh > 0 ? h.rh : h.d * .55, sz: h.d, color: h.roof }))))
   const ch = roofed.filter((h, i) => h.kind !== 'barn' && i % 3 === 0)
   g.add(instanced(chimneyGeo(), chimneyMat(), ch.map(h => {
@@ -565,9 +569,65 @@ export function buildHouses(scene, houses, yAt) {
     return { x: h.x + u * c + v * s, y: h.y + h.h + .14, z: h.z - u * s + v * c, ry: h.a, sx: .63, sy: (h.rh > 0 ? h.rh : h.d * .55) * .9 + .42, sz: .63 }
   })))
   const homes = roofed.filter(h => (h.kind === 'house' || h.kind === 'red') && !(h.rh > 0))
-  g.updateDetails = houseDetails(g, homes)
+  const porches = houseDetails(g, homes)
+  g.updateDetails = eye => { porches(eye); homeDetails(eye) }
   scene.add(g)
   return g
+}
+
+// The styled houses (assets/buildings/homes.js): per style, an instanced mesh per part, the walls and roofs in each
+// house's paint. The close-up trim is a batch of the houses near the camera only, copying their walls' matrices (so it
+// sinks with them in the flood). Returns the trim's refresh, updateDetails(eye).
+function buildHomes(group, houses) {
+  const mats = homeMats(), near = []
+  for (const [name, spec] of Object.entries(HOME_STYLES)) {
+    const items = houses.filter(h => h.style === name)
+    if (!items.length) continue
+    const geos = homeGeos(name)
+    const places = items.map(h => ({ x: h.x, y: h.y, z: h.z, ry: h.a, sx: h.w / spec.w, sy: h.h / spec.h, sz: h.d / spec.d }))
+    let body
+    for (const [p, geo] of Object.entries(geos)) {
+      if (p === 'trim') continue
+      const paint = p === 'wall' ? 'wall' : p === 'roof' ? 'roof' : null
+      const mesh = instanced(geo, mats[p], paint ? places.map((at, i) => ({ ...at, color: items[i][paint] })) : places)
+      mesh.name = `homes-${name}-${p}`
+      if (p === 'lit') mesh.castShadow = false
+      if (p === 'wall') body = mesh
+      group.add(mesh)
+    }
+    const trim = new THREE.InstancedMesh(geos.trim, mats.trim, items.length)
+    trim.name = `homes-${name}-trim`
+    trim.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    trim.count = 0
+    trim.visible = false
+    trim.receiveShadow = true
+    trim.frustumCulled = false
+    trim.userData.dynamic = true
+    group.add(trim)
+    near.push({ items, body, trim, version: -1 })
+  }
+  const last = new THREE.Vector3(Infinity, Infinity, Infinity), p = new THREE.Vector3(), m = new THREE.Matrix4()
+  return eye => {
+    const moved = eye.distanceToSquared(last) >= 12 ** 2
+    if (moved) last.copy(eye)
+    for (const s of near) {
+      if (!moved && s.body.instanceMatrix.version === s.version) continue
+      s.version = s.body.instanceMatrix.version
+      let n = 0
+      s.items.forEach((h, i) => {
+        if (last.distanceToSquared(p.set(h.x, h.y, h.z)) > 240 ** 2) return
+        s.body.getMatrixAt(i, m)
+        s.trim.setMatrixAt(n++, m)
+      })
+      s.trim.count = n
+      s.trim.visible = n > 0
+      if (n) {
+        s.trim.instanceMatrix.clearUpdateRanges()
+        s.trim.instanceMatrix.addUpdateRange(0, n * 16)
+        s.trim.instanceMatrix.needsUpdate = true
+      }
+    }
+  }
 }
 
 // Skip the close-up trim at map scale. Two nearby instance lists share

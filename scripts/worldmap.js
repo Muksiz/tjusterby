@@ -182,7 +182,7 @@ console.log(`houses: ${houses.length} ${JSON.stringify(kinds)} (${took()})`)
 
 // ---------- write ----------
 writeFileSync(join(OUT, 'places.json'), JSON.stringify({ labels, sites, tanks, game: game.places, rooms: ROOM }))
-writeFileSync(join(OUT, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, h.x, h.z, +h.w.toFixed(2), +h.d.toFixed(2), +h.h.toFixed(2), h.a, h.wall, h.roof ?? -1, h.rh ?? -1])))
+writeFileSync(join(OUT, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, h.x, h.z, +h.w.toFixed(2), +h.d.toFixed(2), +h.h.toFixed(2), h.a, h.wall, h.roof ?? -1, h.rh ?? -1, ...(h.style ? [h.style] : [])])))
 writeFileSync(join(OUT, 'roads.json'), JSON.stringify(N))
 const packed = packHeights(heights, grid.w, grid.d), hz = deflateSync(Buffer.from(packed.buffer), { level: 9 })
 writeFileSync(join(OUT, 'height.bin'), hz)
