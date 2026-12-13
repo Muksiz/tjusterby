@@ -11,7 +11,9 @@ const PERSON_SCALE = HUMAN_H / 3.65
 
 // ---------- people ----------
 const SIGN_TEXTS = ['NEJ!', 'VÅR BY!', 'EI!', 'STOPP!', 'HÖ > MOLN', 'RÄDDA\nTJUSTERBY', 'BORT MED\nKUVERTEN', 'TYST!']
-const signTex = SIGN_TEXTS.map(t => signTexture(t, { w: 128, h: 96, bg: '#fbfaf4', fg: '#c8312a', font: '800 30px Rubik, sans-serif', border: '#16221d' }))
+// (painted when the first sign is made: the canoes' and smokers' people need no canvas)
+let signTex = null
+const paintSigns = () => SIGN_TEXTS.map(t => signTexture(t, { w: 128, h: 96, bg: '#fbfaf4', fg: '#c8312a', font: '800 30px Rubik, sans-serif', border: '#16221d' }))
 const skin = [0xf0c6a4, 0xe0b08a, 0xf3d2b8]
 const shirts = [0x3c5a99, 0xd6862e, 0x7b3f8f, 0x2f8a5a, 0xc8312a, 0xe4b45c, 0x2b2b2b]
 function person(i, sign = true) {
@@ -35,7 +37,7 @@ function person(i, sign = true) {
       g.add(mesh(merge([part(cyl(.07, .07, 4, 4), 0x6b4a2a, { x: .7, y: .8 }), part(box(.8, .08, .08), 0x777777, { x: .7, y: 4.8 }), ...[-.3, 0, .3].map(x => part(box(.06, .8, .06), 0x777777, { x: .7 + x, y: 4.8 }))]).scale(s, s, s)))
     } else {
       const stick = mesh(part(cyl(.07, .07, 3.4, 4), 0x6b4a2a, { x: .7, y: 1.2 }).scale(s, s, s))
-      const plate = new THREE.Mesh(twoSided(2.4 * s, 1.8 * s), standardMat({ map: signTex[i % signTex.length] }))
+      const plate = new THREE.Mesh(twoSided(2.4 * s, 1.8 * s), standardMat({ map: (signTex ??= paintSigns())[i % SIGN_TEXTS.length] }))
       plate.position.set(.7 * s, 4.8 * s, .05 * s)
       plate.castShadow = true
       g.add(stick, plate)
