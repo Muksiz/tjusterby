@@ -577,7 +577,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // off, d, whether it is on a side road, whether it goes now), for the cars. And off a ramp onto the E18 a big vehicle
   // slows down and waits for the E18's traffic to pass (mergeYield). Stuck for long (STALL) one goes anyway, for BOSS
   // seconds: through a red light if it must, the others giving way to it
-  const G = L.net.graph, JN = new Set((G?.nodes ?? []).filter(N => !N.ring && N.m.reduce((a, m) => a + (m.end === null ? 2 : 1), 0) >= 3))
+  const G = L.net.graph, JN = new Set((G?.nodes ?? []).filter(N => !N.ring && !N.side && N.m.reduce((a, m) => a + (m.end === null ? 2 : 1), 0) >= 3))
   const majorAt = (N, id) => { const m = N.m.find(q => q.id === id); return !m || m.end === null || !N.m.some(q => q.end === null) }
   const BIG_PATIENT = 6, STALL = 30, BOSS = 8
   // where P passes the junctions: { N, s, idB, idA: the road before it and after it along P }, cached on P
@@ -651,9 +651,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     if (!P.ids || v.boss > 0) return 1
     if (!P.merges) {
       P.merges = []
+      // (the old board's ids, 'e18' and 'ramp…'; the map's by the graph's kinds)
+      const kd = id => G?.roads[id]?.kind ?? (id === 'e18' ? 'e18' : String(id).startsWith('ramp') ? 'ramp' : null)
       for (let i = 1; i < P.n; i++) {
-        if (P.ids[i - 1].startsWith('ramp') && P.ids[i] === 'e18') P.merges.push({ s: P.s[i], dir: 1 })
-        if (P.ids[i - 1] === 'e18' && P.ids[i].startsWith('ramp')) P.merges.push({ s: P.s[i - 1], dir: -1 })
+        if (kd(P.ids[i - 1]) === 'ramp' && kd(P.ids[i]) === 'e18') P.merges.push({ s: P.s[i], dir: 1 })
+        if (kd(P.ids[i - 1]) === 'e18' && kd(P.ids[i]) === 'ramp') P.merges.push({ s: P.s[i - 1], dir: -1 })
       }
     }
     let g = 1
@@ -662,7 +664,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const d = (M.s - s) * dir - half
       if (d < -1 || d > 30) continue
       const q = P.at(M.s), w = P.dir(M.s, 3, _pw), wx = w[0] * dir, wz = w[1] * dir
-      const busy = cars.some(c => c.kind === 'e18' && c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c) && c.v > 2 && c.hx * wx + c.hz * wz > .7 && (() => {
+      const busy = cars.some(c => c.P && c.P.onE18[c.P.index(c.s)] && c.wait <= 0 && !(c.ghost > 0) && shown(c) && c.v > 2 && c.hx * wx + c.hz * wz > .7 && (() => {
         const dx = q[0] - c.x, dz = q[2] - c.z, along = dx * c.hx + dz * c.hz
         return along > -5 && along < 34 && Math.abs(dx * c.hz - dz * c.hx) < 7 && Math.abs(q[1] - c.y) < 3
       })())
@@ -1777,6 +1779,50 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     return false
   }
   const ringBlocked = (c, J) => [...(claims.get(J.node) ?? [])].some(([o, K]) => o !== c && ringClash(c, J)(o, K)) || (committed.get(J.node) ?? []).some(([o, K]) => o !== c && ringClash(c, J)(o, K))
+  // Is the motorway's lane clear for c to merge into by pass J? Nobody in it beside its way in (from a car's length
+  // behind the point where it joins the lane to a car's length and a gap ahead), nor coming up to it sooner than c gets
+  // there and MERGE_GAP s after (cars and the big vehicles alike)
+  const MERGE_PATIENT = 12, MERGE_GAP = 2.5, MERGE_LOOK = 90
+  // (how far along its own path, P from s going dir, a vehicle is from q: from back behind it to reach ahead of it, or
+  // null if its path does not come within a lane's half width of q there. Along the path, not as the crow flies: the
+  // E18 bends, and 90 back a car in the lane is 7 off a straight line from the merge)
+  const _mq = [0, 0, 0]
+  function alongTo(P, s, dir, qx, qy, qz, back, reach) {
+    let best = null, bd = 1.6
+    for (let d = -back; d <= reach; d += 1.5) {
+      const t = s + d * dir
+      if (t < 0 || t > P.len) continue
+      P.at(t, _mq)
+      const e = Math.hypot(_mq[0] - qx, _mq[2] - qz)
+      if (e < bd && Math.abs(_mq[1] - qy) < 3) { bd = e; best = d }
+    }
+    return best
+  }
+  function mergeClear(c, J) {
+    const s = Math.min(c.P.len, J.sOut + 4)
+    c.P.at(s, _e); const w = c.P.dir(s, 3, _pw), wx = w[0], wz = w[1], qx = _e[0], qy = _e[1], qz = _e[2]
+    const tMe = Math.max(0, J.sOut - c.s) / Math.max(c.v, 6)
+    // (one in the lane at the point it joins, or coming up to it, there before this car has got going in it and MERGE_GAP
+    // s after: d from its middle to the point, len its half length. One past it is ahead of this car, going its way)
+    const blocks = (d, v, len) => d != null && d > -(len + CAR_L / 2 + 1) && (d <= len || (d - len) / Math.max(v, 1) < tMe + MERGE_GAP)
+    const reach = v => Math.min(MERGE_LOOK, (tMe + MERGE_GAP) * Math.max(v, 1) + CAR_L * 2)
+    // (not one behind it on its own way, queued on the ramp after it: that one waits for it)
+    const behind = (x, y, z) => alongTo(c.P, c.s, -1, x, y, z, 0, 40) != null
+    for (const j of nearCars(qx, qz, MERGE_LOOK)) {
+      const o = cars[j]
+      if (o === c || !o.P || o.wait > 0 || o.ghost > 0 || !shown(o) || o.hx * wx + o.hz * wz < 0) continue
+      if (blocks(alongTo(o.P, o.s, 1, qx, qy, qz, CAR_L * 2 + 3, reach(o.v)), o.v, CAR_L / 2) && !behind(o.x, o.y, o.z)) return false
+    }
+    for (const m of movers) {
+      const u = m.ref
+      if (Math.hypot(m.x - qx, m.z - qz) > MERGE_LOOK || m.hx * wx + m.hz * wz < 0) continue
+      // (where it is: a shuttle's u.cur, a roaming one's own P, s, dir)
+      const at = u?.cur ?? u, spd = 15
+      const d = at?.P ? alongTo(at.P, at.s, at.dir ?? 1, qx, qy, qz, m.half * 2 + 3, reach(spd)) : null
+      if (blocks(d, spd, m.half) && !behind(m.x, m.y, m.z)) return false
+    }
+    return true
+  }
   function junction(c, free, dt) {
     const N = c.P.nodes
     c.lit = false; c.jwhy = null
@@ -1794,6 +1840,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const inIt = claims.get(J.node) ?? new Map(), first = prio.get(J.node)
     // (already in it: on through, never stop there)
     if (to < 0) { take(c, J); return 1e9 }
+    // off a ramp on to the motorway (J.merge): no junction, the motorway's traffic never stops for it. It goes once the
+    // lane it merges into is clear (mergeClear), or when it can no longer stop short of its end, or after MERGE_PATIENT
+    if (J.merge) {
+      if (to < c.v * c.v / (2 * DEC) + .3 || c.jw > MERGE_PATIENT || mergeClear(c, J)) { take(c, J); c.jw = 0; return 1e9 }
+      c.jwhy = 'merge'; c.jw = (c.jw || 0) + dt
+      return to - 1.5
+    }
     // traffic lights: stop at red (and at amber if it can), by the way it comes in (the road it is on short of it)
     const lt = lights.at(J.node)
     if (lt && lights.stop(lt, lt.phaseOf(c.P.rid[c.P.index(Math.max(0, J.sIn - 2))]), to - c.v * c.v / (2 * DEC) + 7, c)) { c.lit = true; c.jw = 0; return to - 1.5 }

@@ -36,7 +36,7 @@ import { buildParticles } from './particles.js'
 import { buildVehicles } from './vehicles.js'
 import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
-import { planner, smallStreets } from './ways.js'
+import { planner, smallStreets, byTime } from './ways.js'
 import { mapLimits } from './speeds.js'
 import { faceStreets, gateTracks, placeDirt, fleetRoutes, junctionRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
@@ -335,7 +335,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // each street's speed limit (speeds.js), on the map's streets and on the whole network the fleets may route over
   L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads)
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
-  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
+  const ways = planner(fleetNet.graph, { weight: byTime(fleetNet === wholeNet ? wholeWeight : L.roadWeight, L.speedLimit), ok: r => !cutIds.has(r.id) })
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))

@@ -34,7 +34,7 @@ import { roadSurface, railOn } from '../src/world/board.js'
 import { routeKit } from '../src/world/infra.js'
 import { faceStreets, placeDirt, fleetRoutes, junctionRoutes } from '../src/world/fleet.js'
 import { placeStop, busRoutes } from '../src/world/buses.js'
-import { planner, smallStreets } from '../src/world/ways.js'
+import { planner, smallStreets, byTime } from '../src/world/ways.js'
 import { levelPlot, onPlot } from '../src/world/airport.js'
 import { buildVehicles } from '../src/world/vehicles.js'
 import { mapLimits } from '../src/world/speeds.js'
@@ -104,9 +104,9 @@ export function mainRoutes(M = mainMap()) {
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
   // (the background cars' trips weigh the streets as the game does: index.js)
   L.roadWeight = smallStreets(L.roads, N)
-  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18' })
-  faceStreets(ways)
   L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads)
+  const ways = planner(fleetNet.graph, { weight: byTime(fleetNet === wholeNet ? wholeWeight : L.roadWeight, L.speedLimit), ok: () => true })
+  faceStreets(ways)
   // (the tips and haul tracks moved onto the map, on open ground off the streets: no houses here)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => M.water(x + u, z + v))
   placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3, { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, M.water)

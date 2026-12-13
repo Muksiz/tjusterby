@@ -17,11 +17,15 @@
 // with a stop at each end, cusps) and leaves the way it came.
 import { Path, clamp, lerp } from './geo.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
+import { wayOk } from './roadgraph.js'
 
 const LANE = { e18: 1.5, road: 1.3 }
 // (each street's speed, opts.limit: speeds.js; without it, the E18's and the rest's)
 const SPEED = { e18: 26, road: 15 }
 const BUDGET = 1600
+// (how likely a car on its random walk takes a way: on along its road, off it, and off the motorway by a ramp or on
+// to it by one: the E18's traffic mostly goes on along it, and the town's mostly keeps to the town)
+const WAY_W = { on: 3, off: 1, exit: .4, entry: .5 }
 // trips (traffic's trips): the share of goals off the board and in a car park, and how many junctions are goals
 export const TRIP_EDGE = .3, TRIP_PARK = .1, TRIP_POOL = 48
 // (what turning round at a dead end costs a trip, in units of road, on top of the way there and back)
@@ -75,8 +79,9 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       if (!arrivals.has(t.node)) arrivals.set(t.node, [])
       // (heading on along the road (dir 1) a car comes to the stop from the road before it, heading back from the road
       // after it: a stop at the road's very end has the one side only)
-      if (t.s > .5) arrivals.get(t.node).push([r.id, k, 1])
-      if (t.s < r.len - .5) arrivals.get(t.node).push([r.id, k, -1])
+      // (a one-way road only the way it runs)
+      if (t.s > .5 && r.oneway !== -1) arrivals.get(t.node).push([r.id, k, 1])
+      if (t.s < r.len - .5 && r.oneway !== 1) arrivals.get(t.node).push([r.id, k, -1])
     })
   }
   const terminal = (goal, id, end) => goal.lot ? id === goal.lot.road && end === lotEnd(R[id]) : !!goal.edge && R[id].ends[end] === 'edge'
@@ -97,7 +102,8 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     const set = (st, v) => { const k = key(...st); if (v < (A.get(k) ?? Infinity)) { A.set(k, v); push([st, v]) } }
     // a way out of a node, leave [id, k, dir], costs v from there: every arrival there may take it but the one it
     // would turn back along
-    const out = (node, [id, k, dir], v) => { for (const st of arrivals.get(node) ?? []) if (!(st[0] === id && st[1] === k && st[2] === -dir)) set(st, v) }
+    // (and that it may take: roadgraph.js wayOk)
+    const out = (node, [id, k, dir], v) => { for (const st of arrivals.get(node) ?? []) if (!(st[0] === id && st[1] === k && st[2] === -dir) && wayOk(R, node, { id: st[0], dir: st[2] }, { id, dir })) set(st, v) }
     if (goal.node) for (const st of arrivals.get(goal.node) ?? []) set(st, 0)
     for (const r of Object.values(R)) {
       if (!open(r.id) || !r.stops.length) continue
@@ -244,13 +250,16 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       }
       // a node: on along this road, or off along another
       const here = stop.node.m.find(m => m.id === id && Math.abs(m.s - stop.s) < 1)
-      const ways = []
-      if (here?.end === null) ways.push({ id, s: stop.s, dir, w: 3, on: true })
+      const ways = [], sd = stop.node.side
+      const wOf = m => sd ? (id === sd.id ? WAY_W.exit : WAY_W.on) : R[m.id].kind === 'ramp' ? WAY_W.entry : WAY_W.off
+      if (here?.end === null) ways.push({ id, s: stop.s, dir, w: WAY_W.on, on: true })
       for (const m of stop.node.m) {
         if (m === here || !open(m.id)) continue
-        if (m.end !== 1) ways.push({ id: m.id, s: m.s, dir: 1, w: 1 })
-        if (m.end !== 0) ways.push({ id: m.id, s: m.s, dir: -1, w: 1 })
+        if (m.end !== 1) ways.push({ id: m.id, s: m.s, dir: 1, w: wOf(m) })
+        if (m.end !== 0) ways.push({ id: m.id, s: m.s, dir: -1, w: wOf(m) })
       }
+      // (only the ways it may take: one-way ramps, and on to and off the motorway on its own side)
+      for (let i = ways.length - 1; i >= 0; i--) if (!wayOk(R, stop.node, { id, dir }, ways[i])) ways.splice(i, 1)
       if (!ways.length) {
         // nowhere to go but closed roads: round in a loop short of the node, and back
         const sr = stop.s - dir * 8, l = R[id]
@@ -273,7 +282,8 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       else if (via.length && ways.some(w => w.on)) way = ways.find(w => w.on)
       else if (goal) { let best = Infinity; for (const w of ways) { const c = goalCost(goal, w.id, w.s, w.dir); if (c < best) { best = c; way = w } } if (best === Infinity && goal.trip) goal = null }
       else for (const w of ways) if ((k -= w.w) < 0) { way = w; break }
-      passes.push({ node: stop.node, thru: way.on ? id : null })
+      // (where a ramp meets the motorway: merge, off the ramp on to it; on along it or off it, no junction to wait at)
+      passes.push({ node: stop.node, thru: way.on ? id : null, ...(sd && { merge: id !== sd.id }) })
       if (way.on) { s = stop.s; continue }
       legs.push({ id, s0, s1: stop.s, p: stop.node.p, ring: stop.node.ring })
       total += Math.abs(stop.s - s0)
@@ -400,9 +410,11 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     // (or any that go straight on along the same road)
     const nodes = []
     let i = 0
-    for (const { node, thru } of passes) {
-      // (where two roads only meet end to end there is nothing to give way to)
+    for (const { node, thru, merge } of passes) {
+      // (where two roads only meet end to end there is nothing to give way to; nor going on along the motorway past a
+      // ramp, or off it)
       if (!node.ring && node.m.length === 2 && node.m.every(m => m.end !== null)) continue
+      if (node.side && !merge) continue
       const box = node.ring ? node.ring.ro + 3 : node.dead ? 11 : node.m.some(m => R[m.id].kind === 'e18') ? BOX.e18 : BOX.road, near = k => dist([pts[k][0], pts[k][1]], node.p) < box
       while (i < n && !near(i)) i++
       if (i >= n) break
@@ -411,7 +423,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       // round a roundabout: where it comes on to the ring and leaves it, as angles round its middle (falling the way
       // round) and as s along the tour (sA, sB), and its give-way line (sL, at the ring's edge)
       const g = node.ring && rings.shift()
-      nodes.push({ node, thru, sIn: path.s[a], sOut: path.s[i - 1], ...(g && { aIn: g.aIn, aOut: g.aOut, sL: path.s[g.iL], sA: path.s[g.iA], sB: path.s[g.iB] }) })
+      nodes.push({ node, thru, sIn: path.s[a], sOut: path.s[i - 1], ...(merge && { merge: true }), ...(g && { aIn: g.aIn, aOut: g.aOut, sL: path.s[g.iL], sA: path.s[g.iA], sB: path.s[g.iB] }) })
     }
     const park = parked && { s: path.s[parked.iB], T: parked.T, lot: parked.lot, bay: parked.bay }, rev = parked?.iD != null && [path.s[parked.iB], path.s[parked.iD]]
     return Object.assign(path, { vcap, onE18, nodes, rid, rdir: Int8Array.from(rdir), park, rev })
@@ -460,7 +472,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       if (!rs.length) return null
       let k = rand() * rs.reduce((a, r) => a + r.len, 0), r = rs[0]
       for (const o of rs) if ((k -= o.len) < 0) { r = o; break }
-      return tour({ id: r.id, s: 8 + rand() * (r.len - 16), dir: rand() < .5 ? 1 : -1 }, rand)
+      return tour({ id: r.id, s: 8 + rand() * (r.len - 16), dir: r.oneway ?? (rand() < .5 ? 1 : -1) }, rand)
     },
     // (null if the road it was to go on is gone: the road network changed)
     next: (P, rand) => P.next && R[P.next.id] ? tour({ ...P.next, s: clamp(P.next.s, 0, R[P.next.id].len) }, rand) : null,

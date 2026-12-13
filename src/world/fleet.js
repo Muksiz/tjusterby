@@ -175,6 +175,7 @@ export function haulTrack(P, to, ok, { reach = 240, step = 3, pad = 0, gap = 30 
 // street nearest, round the roundabouts on it (a street's piece ends where it meets a ring, not at the ring's middle);
 // { pieces, from, to: the street points }, or null when there is none. offRoad(a, b): a track on the ground between two
 // points off the road, if they are apart.
+const MERGE_RUN = 16
 export function streetWays(L, kit, P) {
   const { ringWay, toRing } = kit, roadOf = id => L.net.street?.(id) ?? L.net.graph.roads[id]
   const ringOf = n => ({ at: n.ring.at, ro: n.ring.ro, ri: n.ring.ri, y: n.ring.y })
@@ -187,8 +188,13 @@ export function streetWays(L, kit, P) {
     legs.forEach((l, i) => {
       if (l.ring) { const rb = ringOf(l.ring); out.push(ringWay(rb)(toRing(rb, l.from).at(-1), toRing(rb, l.to).at(-1))); return }
       const prev = legs[i - 1], next = legs[i + 1]
-      const p0 = prev?.ring ? toRing(ringOf(prev.ring), l.id).at(-1) : pointOn(roadOf(l.id), l.s0)
-      const p1 = next?.ring ? toRing(ringOf(next.ring), l.id).at(-1) : pointOn(roadOf(l.id), l.s1)
+      // (on to the motorway off a ramp, or off it on to one: its piece starts (ends) MERGE_RUN on from where the ramp's tip
+      // is beside it, so the way slants across from the tip into the lane, as a merge lane runs, not straight across)
+      const kind = id => L.net.graph.roads[id]?.kind, e18 = kind(l.id) === 'e18', dir = Math.sign(l.s1 - l.s0) || 1
+      const run = Math.min(MERGE_RUN, Math.abs(l.s1 - l.s0) / 3)
+      const s0 = e18 && kind(prev?.id) === 'ramp' ? l.s0 + dir * run : l.s0, s1 = e18 && kind(next?.id) === 'ramp' ? l.s1 - dir * run : l.s1
+      const p0 = prev?.ring ? toRing(ringOf(prev.ring), l.id).at(-1) : pointOn(roadOf(l.id), s0)
+      const p1 = next?.ring ? toRing(ringOf(next.ring), l.id).at(-1) : pointOn(roadOf(l.id), s1)
       out.push([l.id, p0, p1, 1.3])
     })
     return { pieces: out, from: A.p, to: B.p, len: legs.reduce((t, l) => t + (l.ring ? 0 : Math.abs(l.s1 - l.s0)), 0) }
@@ -203,7 +209,8 @@ export function streetWays(L, kit, P) {
 // way from (and to) the same arm, so two summoned at the same end do not stand on each other. Returns the paths.
 export function junctionRoutes(L, kit, node, { reach = 60, P = planner(L.net.graph) } = {}) {
   if (!node || node.ring) return []
-  const { streets } = streetWays(L, kit, P), R = L.net.graph.roads
+  // (each driven out and back along itself: the streets both ways)
+  const { streets } = streetWays(L, kit, P.twoWay?.() ?? P), R = L.net.graph.roads
   const arms = []
   for (const m of node.m) {
     const r = R[m.id]
@@ -225,7 +232,8 @@ export function junctionRoutes(L, kit, node, { reach = 60, P = planner(L.net.gra
 // yard, loadAt, dock, jobs, coffee, hax.
 export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   const { route, track } = kit
-  const { streets, offRoad } = streetWays(L, kit, P)
+  const { offRoad } = streetWays(L, kit, P)
+  let { streets } = streetWays(L, kit, P)
   const routes = {}
 
   // ----- Kullo åkeri's tankers -----
@@ -305,6 +313,8 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   }
 
   // ----- Box Schakt's dump trucks -----
+  // (they drive each way back along itself: on the streets both ways, not the motorway's one-way ramps)
+  ;({ streets } = streetWays(L, kit, P.twoWay?.() ?? P))
   // every trip starts at the loading spot in the yard (as on the board: on the gravel, 'field' pieces with points of
   // their own, a unit apart), out through the gate and on to the street nearest it
   const Y = SCHAKT_YARD
