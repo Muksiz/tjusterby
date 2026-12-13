@@ -91,12 +91,7 @@ export function railProfile(line, { ground, roadAt = () => null, water = () => f
   // where it runs on a viaduct (over a big road or the water, and up to it while it is well above the ground: deck), the
   // rest on an embankment
   const deck = new Uint8Array(n)
-  for (let i = 0; i < n; i++) deck[i] = need[i] > g[i] + 1 && need[i] >= ys[i] - .01 ? 1 : 0
-  // (each viaduct carried on while the line stays high, RAIL_BANK over the ground)
-  for (let pass = 0; pass < 2; pass++) for (let i = pass ? n - 2 : 1; pass ? i >= 0 : i < n; i += pass ? -1 : 1) {
-    const j = pass ? i + 1 : i - 1
-    if (deck[j] && ys[i] - g[i] > RAIL_BANK) deck[i] = 1
-  }
+  for (let i = 0; i < n; i++) deck[i] = need[i] > g[i] + 1 || ys[i] - g[i] > RAIL_BANK ? 1 : 0
   return {
     y: ys, s, deck,
     railY(x, z) { const k = nearest(x, z, 60); return k < 0 ? ground(x, z) : ys[k] },

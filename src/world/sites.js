@@ -172,6 +172,22 @@ export function station(L, rail, site, name, wall) {
     ...[-5, -1.8, 1.8, 5].map(x => part(box(1.4, 2.2, .2), 0x3b4a55, { x, y: 1.6, z: 9.4 })),
     part(box(2, 3, .2), 0x6a5040, { x: 0, y: 0, z: 17.6 }),
   ]
+  // The straight platforms overhang the sloping rail bank. Carry each end,
+  // both stair towers and the station house down to the local terrain.
+  const c = Math.cos(g.rotation.y), sn = Math.sin(g.rotation.y)
+  const base = (x, z, w, d) => {
+    let bottom = 0
+    for (const u of [x - w / 2, x, x + w / 2]) for (const v of [z - d / 2, z, z + d / 2]) {
+      const wx = p.x + c * u + sn * v, wz = p.z - sn * u + c * v
+      bottom = Math.min(bottom, L.height(wx, wz) - g.position.y - .6)
+    }
+    if (bottom < 0) parts.push(part(box(w, -bottom + .04, d), 0x99958c, { x, y: bottom, z }))
+  }
+  for (const side of [-1, 1]) {
+    for (let x = -26; x <= 26; x += 4) base(x, side * 5.7, 4, 2.8)
+    base(22, side * 9.8, 2.95, 2.95)
+  }
+  base(0, 13.5, 16.4, 8.1)
   g.add(mesh(merge(parts)))
   const clock = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), standardMat({ map: signTexture('🕓', { w: 64, h: 64, bg: '#fff', font: '48px sans-serif' }) }))
   clock.position.set(0, 9.6, 11.95)
