@@ -31,7 +31,7 @@ export function routeKit(L, out) {
   // points within FILLET of the corner either side (no more than half of either piece) give way to a curve through it,
   // a quadratic Bézier with the corner as its control point. Only between roads, ramps and haul tracks (ROUND): the E18's lanes are
   // laid out already, and rings and lots have their own shapes
-  const FILLET = 6, ROUND = new Set([...Object.keys(out).filter(id => id !== 'e18'), 'field'])
+  const FILLET = 6, ROUND = { has: id => id === 'field' || (id in out && id !== 'e18') || id.startsWith('ramp') }
   const fillet = (pts, lane, ids, j) => {
     const C = pts[j - 1], N = pts[j]
     if (Math.hypot(N[0] - C[0], N[1] - C[1]) > 4) return
@@ -125,6 +125,8 @@ export function routeKit(L, out) {
     // step sideways)
     path.laneAt = laneOf(path, sm)
     path.ids = ids
+    // (along the motorway: where the blockade stops it, vehicles.js)
+    path.e18 = ids.includes('e18')
     return path
   }
   // Roundabouts: a road that ends in one, cut where it reaches the ring (`in`: running towards the ring; `out`: away)
@@ -185,7 +187,7 @@ export function routeKit(L, out) {
     const c = new Float32Array(P.n), k = 3.5
     for (let i = 1; i < P.n; i++) {
       const d = P.ids[i] === 'ring' ? 10 : Math.min(...ss.map(s => Math.abs(s - P.s[i])), ...slow.map(s => Math.abs(s - P.s[i])))
-      const lim = !limit || own.has(P.ids[i]) ? 1 : Math.max(1, VEHICLE_MAX.buss / limit(P.ids[i]))
+      const lim = !limit || own.has(P.ids[i]) ? 1 : Math.max(1, VEHICLE_MAX.buss / limit(P.ids[i], P.x[i], P.z[i]))
       c[i] = c[i - 1] + (P.s[i] - P.s[i - 1]) * Math.max(lim, 1 + (k - 1) * (1 - smooth(0, BUS_SLOW, d)))
     }
     const base = x => { let lo = 0, hi = P.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= x) lo = m; else hi = m } return P.s[lo] + (P.s[hi] - P.s[lo]) * clamp((x - c[lo]) / ((c[hi] - c[lo]) || 1), 0, 1) }

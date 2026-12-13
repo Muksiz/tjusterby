@@ -1,7 +1,7 @@
 // Finding the way on the map (issue #142), with no three.js, for the tests. The old board writes its trucks'
 // routes by hand, road by road (world/infra.js); this map has hundreds of streets, so a truck's way from one place to
 // another is the shortest along them, through the traffic graph's junctions and round its roundabouts.
-import { wayOk } from './roadgraph.js'
+import { motorwayHops } from './motorway.js'
 
 // how far along a street (its line and the length at each point, s) its point nearest (x, z) is: { s, p, d }
 export function nearOn(r, x, z) {
@@ -24,15 +24,32 @@ export function pointOn(r, s) {
 }
 
 // G: the traffic graph (world/roadgraph.js net.graph: nodes, each with its streets m [{ id, s }], and roads by id, each
-// with its line, s, len). ok(road): the streets the trucks may take (by default not the motorway; the game's fleets may,
-// by its ramps: world/index.js). weight(id): how much a unit along that street costs (1: as long as it is; more keeps the way off it where
-// another does, smallStreets; byTime: by the time it takes). Returns { snap, way }.
-export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1 } = {}) {
-  const roads = Object.values(G.roads).filter(ok)
+// with its line, s, len). ok(road): the streets the trucks may take (not the motorway: it is joined to the rest only by
+// its ramps, which the graph leaves out: motorway, motorway.js motorwayOf, if they may take it too). weight(id): how much a unit along that street costs (1: as long as it is; more
+// keeps the way off it where another does, smallStreets). Returns { snap, way }.
+export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motorway = null } = {}) {
+  // (the ramps, which the traffic graph has for the cars, are the motorway's: motorway.js plans over them)
+  const roads = Object.values(G.roads).filter(r => r.kind !== 'ramp' && ok(r))
   const usable = new Set(roads.map(r => r.id))
   // each junction's streets, and each street's junctions in order along it
   const at = new Map(roads.map(r => [r.id, []]))
   G.nodes.forEach((n, k) => { for (const m of n.m) if (usable.has(m.id)) at.get(m.id).push({ s: m.s, k }) })
+  // the ways along the motorway (motorway.js motorwayHops), each from the place its ramp on leaves a street (or the map's
+  // edge) to the place its ramp off meets one: those places are junctions of the search's own, numbered on from the graph's
+  const feet = [], hops = motorway ? motorwayHops(motorway) : [], hopsAt = new Map()
+  const nodeOf = k => G.nodes[k] ?? feet[k - G.nodes.length]
+  for (const r of motorway?.ramps ?? []) if (usable.has(r.foot.id)) {
+    r.k = G.nodes.length + feet.length
+    feet.push({ m: [r.foot] })
+    at.get(r.foot.id).push({ s: r.foot.s, k: r.k })
+  } else r.k = null
+  for (const h of hops) {
+    const from = h.a.foot ? h.a.k : h.a
+    if (from == null || (h.b.foot && h.b.k == null)) continue
+    if (!hopsAt.has(from)) hopsAt.set(from, [])
+    hopsAt.get(from).push(h)
+  }
+  const ends = (motorway?.ends ?? []).map(e => ({ id: 'e18', s: e.s, p: e.p, d: 0, end: e }))
   for (const l of at.values()) l.sort((a, b) => a.s - b.s)
   // the streets joined to the most others (a street off on its own, its ends dead or at the motorway, leads nowhere):
   // the points the trucks go to are snapped onto these
@@ -42,7 +59,7 @@ export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1 } = {}
     for (const r of roads) {
       if (comp.has(r.id)) continue
       const st = [r.id]; comp.set(r.id, ++c)
-      while (st.length) for (const j of at.get(st.pop())) for (const m of G.nodes[j.k].m) if (usable.has(m.id) && !comp.has(m.id)) { comp.set(m.id, c); st.push(m.id) }
+      while (st.length) for (const j of at.get(st.pop())) for (const m of nodeOf(j.k).m) if (usable.has(m.id) && !comp.has(m.id)) { comp.set(m.id, c); st.push(m.id) }
     }
   }
   const size = new Map(); for (const c of comp.values()) size.set(c, (size.get(c) ?? 0) + 1)
@@ -50,7 +67,7 @@ export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1 } = {}
   const joined = roads.filter(r => comp.get(r.id) === main)
 
   // the street point nearest (x, z), on a street the trucks may take that leads somewhere: { id, s, p, d }
-  function snap(x, z, accept = r => r.kind !== 'e18' && r.kind !== 'ramp') {
+  function snap(x, z, accept = () => true) {
     let best = null
     for (const r of joined) {
       if (!accept(r)) continue
@@ -61,62 +78,48 @@ export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1 } = {}
   }
 
   // the shortest way from a to b (each { id, s }: a point on a street). Returns the legs in order: { id, s0, s1 } along a
-  // street, { ring: node, from, to } round a roundabout from one street to another; or null when there is none. The
-  // search is over how a vehicle comes to each junction (k|id|dir: junction k, along street id, heading dir along it),
-  // so it keeps to the one-way ramps and joins and leaves the motorway on its own side (roadgraph.js wayOk), and never
-  // turns back along the street it came by
-  function way(a, b) {
-    if (!usable.has(a.id) || !usable.has(b.id)) return null
-    const cost = new Map(), prev = new Map(), open = [], R = G.roads, END = 'end'
-    const push = (key, c, step) => { if (c < (cost.get(key) ?? Infinity)) { cost.set(key, c); prev.set(key, step); open.push([c, key]) } }
-    // (from s along street id heading dir, come from: on to each junction that way, and to b if it lies that way)
-    const along = (id, s, dir, c, from, node) => {
-      if (!wayOk(R, node, from && { id: from.id, dir: from.dir }, { id, dir })) return
-      const w = weight(id)
-      for (const j of at.get(id)) if ((j.s - s) * dir > .01) push(`${j.k}|${id}|${dir}`, c + (j.s - s) * dir * w, { id, s0: s, s1: j.s, from: from?.key ?? null })
-      if (id === b.id && (b.s - s) * dir >= 0) push(END, c + (b.s - s) * dir * w, { id, s0: s, s1: b.s, from: from?.key ?? null })
-    }
-    for (const dir of [1, -1]) along(a.id, a.s, dir, 0, null, null)
+  // street, { ring: node, from, to } round a roundabout from one street to another; or null when there is none
+  // (a, b: or an end of the motorway at the map's edge, one of ends.) A leg along the motorway, with its ramps, is { hop }
+  function way(a, b, e18 = true) {
+    if ((!a.end && !usable.has(a.id)) || (!b.end && !usable.has(b.id))) return null
+    // a search over the junctions (by index; -1 is b itself), each reached at a cost and from a step
+    const cost = new Map(), prev = new Map(), open = []
+    const push = (k, c, step) => { if (c < (cost.get(k) ?? Infinity)) { cost.set(k, c); prev.set(k, step); open.push([c, k]) } }
+    const ride = (k, c, from) => { if (e18) for (const h of hopsAt.get(k) ?? []) if (h.b.foot) push(h.b.k, c + h.cost, { hop: h, from }); else if (h.b === b.end) push(-1, c + h.cost, { hop: h, from }) }
+    if (a.end) ride(a.end, 0, null)
+    else for (const j of at.get(a.id)) push(j.k, Math.abs(j.s - a.s) * weight(a.id), { id: a.id, s0: a.s, s1: j.s, from: null })
+    if (!a.end && a.id === b.id) push(-1, Math.abs(b.s - a.s) * weight(a.id), { id: a.id, s0: a.s, s1: b.s, from: null })
     while (open.length) {
       open.sort((p, q) => q[0] - p[0])
-      const [c, key] = open.pop()
-      if (c > (cost.get(key) ?? Infinity)) continue
-      if (key === END) break
-      const [ks, inId, ds] = key.split('|'), k = +ks, inDir = +ds, n = G.nodes[k]
-      const sIn = prev.get(key).s1
-      // (round a roundabout, the way on costs half its ring)
-      const turn = n.ring ? Math.PI * ((n.ring.ro + n.ring.ri) / 2) * .5 : 0
+      const [c, k] = open.pop()
+      if (c > (cost.get(k) ?? Infinity)) continue
+      if (k === -1) break
+      const n = nodeOf(k)
+      ride(k, c, k)
       for (const m of n.m) {
         if (!usable.has(m.id)) continue
-        for (const dir of [1, -1]) {
-          // (not back the way it came)
-          if (m.id === inId && Math.abs(m.s - sIn) < 1 && dir === -inDir) continue
-          along(m.id, m.s, dir, c + (m.id === inId && Math.abs(m.s - sIn) < 1 ? 0 : turn), { key, id: inId, dir: inDir }, n)
-        }
+        // (round a roundabout, the way on costs half its ring)
+        const turn = n.ring ? Math.PI * ((n.ring.ro + n.ring.ri) / 2) * .5 : 0
+        const w = weight(m.id)
+        for (const j of at.get(m.id)) if (j.k !== k) push(j.k, c + turn + Math.abs(j.s - m.s) * w, { id: m.id, s0: m.s, s1: j.s, from: k })
+        if (m.id === b.id) push(-1, c + turn + Math.abs(b.s - m.s) * w, { id: m.id, s0: m.s, s1: b.s, from: k })
       }
     }
-    if (!prev.has(END)) return null
+    if (!prev.has(-1)) return null
     // back from b: the legs along the streets, and a roundabout's ring between two of them
     const legs = []
-    for (let step = prev.get(END); step; step = step.from == null ? null : prev.get(step.from)) {
-      legs.push({ id: step.id, s0: step.s0, s1: step.s1 })
-      if (step.from != null) { const n = G.nodes[+step.from.split('|')[0]]; if (n.ring) legs.push({ ring: n, from: null, to: step.id }) }
+    for (let step = prev.get(-1); step; step = step.from == null ? null : prev.get(step.from)) {
+      legs.push(step.hop ? { hop: step.hop } : { id: step.id, s0: step.s0, s1: step.s1 })
+      if (step.from != null && nodeOf(step.from).ring) legs.push({ ring: G.nodes[step.from], from: null, to: step.id })
     }
     legs.reverse()
     // (a ring's way in: the street before it)
     for (let i = 0; i < legs.length; i++) if (legs[i].ring) legs[i].from = legs[i - 1]?.id ?? null
-    // (on along the same street through a junction: one leg)
-    const out = []
-    for (const l of legs) { const p = out.at(-1); if (p && !p.ring && !l.ring && p.id === l.id && Math.abs(p.s1 - l.s0) < .01 && Math.sign(p.s1 - p.s0) === Math.sign(l.s1 - l.s0)) p.s1 = l.s1; else out.push({ ...l }) }
-    return out.filter(l => l.ring || Math.abs(l.s1 - l.s0) > .01)
+    return legs.filter(l => l.ring || l.hop || Math.abs(l.s1 - l.s0) > .01)
   }
   // the junctions along a street: how far along it each is, and the roundabout's outer radius there (0 for a plain one)
-  const junctions = id => (at.get(id) ?? []).map(j => ({ s: j.s, r: G.nodes[j.k].ring?.ro ?? 0 }))
-  // (the same over the streets that can be driven both ways, none one-way: for a vehicle that drives its way back along
-  // itself, as the dump trucks do; the motorway, only reached by the ramps, with them)
-  let both = null
-  const twoWay = () => both ??= planner(G, { ok: r => ok(r) && !r.oneway, weight })
-  return { snap, way, roads: joined, junctions, twoWay }
+  const junctions = id => (at.get(id) ?? []).filter(j => j.k < G.nodes.length).map(j => ({ s: j.s, r: G.nodes[j.k].ring?.ro ?? 0 }))
+  return { snap, way, roads: joined, junctions, ends }
 }
 
 // a spur off a street at a right angle from its edge (the old board's tips: world/land.js spurOn): from the street point
@@ -190,12 +193,6 @@ export const nearJunction = (P, id, s, gap) => !!P.junctions?.(id).some(j => Mat
 // one only where it must (its own yard's road, the last way in). roads: the streets ({ id, segs }), N: the network.
 export const SMALL_CLS = ['unclassified', 'residential', 'service', 'track', 'living_street']
 export const SMALL_COST = 4
-// A street's cost per unit by the time it takes to drive (TIME_REF km/h: a unit's cost 1), at its speed limit (limit(id),
-// L.speedLimit) or the vehicle's top speed (top, a truck's), times weight(id) (smallStreets): so the way may be longer
-// where it is faster, the motorway's
-export const TIME_REF = 50
-export const byTime = (weight, limit, top = 80) => id => weight(id) * TIME_REF / Math.min(limit(id) || TIME_REF, top)
-
 export function smallStreets(roads, N) {
   const w = new Map()
   for (const r of roads) {

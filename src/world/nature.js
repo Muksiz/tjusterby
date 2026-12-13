@@ -1,4 +1,8 @@
 // The forest on the airport's plot, the boats and the gulls, and how they move: the models themselves are in src/assets/.
+import { beachGoods } from './beachgoods.js'
+import { beachThings, beachHut } from '../assets/nature/beach.js'
+import { planCanoes, canoeAt } from './canoes.js'
+import { canoe } from '../assets/people/canoe.js'
 import * as THREE from 'three/webgpu'
 import { standardMat, inViewZ } from './material.js'
 import { BOARD, rng, smooth, clamp, inPoly } from './geo.js'
@@ -115,6 +119,7 @@ export function buildBoats(L, scene, { z0 = 200, n = 11 } = {}) {
     if (!ok) continue
     const sail = boats.length % 3 !== 2
     const obj = sail ? sailboat(r.pick(HULLS)) : motorboat()
+    obj.userData.kind = sail ? 'segelbåt' : 'motorbåt'
     scene.add(obj)
     boats.push({ obj, cx, cz, rx, rz, rot, w: r.range(.025, .05) * (r() < .5 ? -1 : 1), ph: r() * 6, sail })
   }
@@ -137,6 +142,50 @@ export function buildBoats(L, scene, { z0 = 200, n = 11 } = {}) {
   }
   update.objects = boats.map(b => b.obj)
   return update
+}
+
+// ---------- canoes (canoes.js plans them) ----------
+// update(t, out, blocked): t the clock (s); out: whether it is a summer day; blocked(x, z): paperclips
+export function buildCanoes(L, scene, { water, waterY, free }) {
+  const canoes = planCanoes(BOARD, { water, waterY, free }).map((plan, i) => {
+    const obj = canoe(i, plan.two)
+    obj.userData.kind = 'kanot'
+    obj.visible = false
+    scene.add(obj)
+    return { plan, obj }
+  })
+  const update = (t, out, blocked = null) => {
+    for (const { plan, obj } of canoes) {
+      obj.visible = out && !blocked?.(plan.cx, plan.cz)
+      if (!obj.visible) continue
+      const [x, z, dx, dz] = canoeAt(plan, plan.ph + t * plan.w), k = Math.sign(plan.w)
+      obj.position.set(x, waterY(x, z) + Math.sin(t * 1.7 + plan.ph) * .02, z)
+      obj.rotation.set(Math.sin(t * 2.2 + plan.ph) * .04, -Math.atan2(dz * k, dx * k), 0, 'YXZ')
+      // (the blades go back and dip, then forward through the air)
+      obj.userData.paddles.forEach((p, i) => {
+        const a = t * 2.2 + plan.ph + i * .3
+        p.rotation.set(0, 0, Math.sin(a) * .5)
+        p.position.y = .6 + Math.max(0, Math.cos(a)) * .14
+      })
+    }
+  }
+  update.objects = canoes.map(c => c.obj)
+  return update
+}
+
+// ---------- the beaches (the map's places.json: beachgoods.js) ----------
+// update(out): whether it is a summer day, when the parasols, towels and bathers are out; the huts stand all year
+export function buildBeaches(L, scene, beaches, water) {
+  const days = beachGoods(beaches, water).map((b, i) => {
+    const [x, z] = b.hut
+    scene.add(beachHut(b.hut, beaches[i].a, L.height(x, z), i))
+    const things = beachThings(b.goods, L.height)
+    things.name = 'beach things'
+    things.visible = false
+    scene.add(things)
+    return things
+  })
+  return out => { for (const m of days) m.visible = out }
 }
 
 // ---------- gulls ----------

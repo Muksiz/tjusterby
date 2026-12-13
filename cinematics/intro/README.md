@@ -48,7 +48,7 @@ The song is read from where it lies and only served to the page; never commit it
 
 ## How it is built
 
-- `lib/` is pure logic, no DOM and no three.js, tested in `tests/` (run by `bun test` with the game's tests):
+- `lib/` is pure logic, no DOM and no three.js:
   - `timeline.js`: when each shot starts (`T`), the car's drive (cruise, kickdown, the shift), the driver's
     gestures, the phone's screens, the hour of the day and the time-lapse's pace, snow, clouds, fades and the two
     title cards.

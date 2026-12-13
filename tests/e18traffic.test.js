@@ -1,17 +1,16 @@
 // The E18's ramps in the traffic graph (roadgraph.js streetNet): each one way (oneway), meeting the motorway at a node
 // of its own (side: the motorway's road there and the way its traffic on that side drives). The background cars
-// (traffic.js) and the trucks (ways.js planner) keep to them (wayOk): never the wrong way down a ramp, on to the
-// motorway and off it only on the ramp's own side. The trucks' ways cost the time they take (byTime, at each street's
-// speed limit), so they take the motorway where it is faster; those that drive their way back along itself (the dump
-// trucks) keep off the ramps.
+// (traffic.js) keep to them (wayOk): never the wrong way down a ramp, on to the motorway and off it only on the ramp's
+// own side. (The trucks and buses plan over the motorway with motorway.js, tests/motorway.test.js; their planner leaves
+// the ramps out.)
 import { test, expect, describe } from 'bun:test'
-import { mainMap, mainRoutes } from './mainmap.js'
+import { mainMap } from './mainmap.js'
 import { traffic } from '../src/world/traffic.js'
-import { planner, byTime, smallStreets } from '../src/world/ways.js'
+import { planner } from '../src/world/ways.js'
 import { wayOk } from '../src/world/roadgraph.js'
 import { mapLimits } from '../src/world/speeds.js'
 
-const M = mainMap(), net = M.L.net, G = net.graph, R = G.roads, small = smallStreets(M.L.roads, M.N), limit = mapLimits(M.L.roads, M.N)
+const M = mainMap(), net = M.L.net, G = net.graph, R = G.roads, limit = mapLimits(M.L.roads, M.N)
 const sides = G.nodes.filter(n => n.side)
 // (the side node a ramp meets the motorway at)
 const sideOf = id => sides.find(n => n.m.some(m => m.id === id))
@@ -78,26 +77,15 @@ describe('the E18 ramps in the traffic graph', () => {
     expect(exits).toBeGreaterThan(10)
     expect(entries).toBeGreaterThan(10)
   })
-  test('a truck takes the E18 where it is faster, if longer, and keeps to the ramps\' rules', () => {
-    const P = planner(G, { weight: byTime(small, limit), ok: () => true })
-    // (from the west of town to the east: Nevasvägen's end to Kungsporten's corner)
-    const a = P.snap(-13, 1676), b = P.snap(1338, 403)
-    const legs = P.way(a, b)
-    expect(legs.some(l => R[l.id]?.kind === 'e18')).toBe(true)
-    legs.forEach((l, i) => {
-      const r = R[l.id], dir = Math.sign(l.s1 - l.s0)
-      if (r?.kind === 'ramp') expect(dir).toBe(r.oneway)
-      const nx = legs[i + 1]
-      if (r?.kind === 'ramp' && R[nx?.id]?.kind === 'e18') expect(Math.sign(nx.s1 - nx.s0)).toBe(sideOf(l.id).side.dir)
-      if (r?.kind === 'e18' && R[nx?.id]?.kind === 'ramp') expect(dir).toBe(sideOf(nx.id).side.dir)
-    })
-    // (by length alone the way through town is shorter)
-    const byLen = planner(G, { weight: small, ok: () => true }).way(a, b), len = w => w.reduce((t, l) => t + (l.ring ? 0 : Math.abs(l.s1 - l.s0)), 0)
-    expect(len(legs)).toBeGreaterThanOrEqual(len(byLen))
-  })
-  test('the tankers go by the E18; the dump trucks, which drive back the way they came, keep off the ramps', () => {
-    const routes = mainRoutes(M), paths = x => !x || typeof x !== 'object' ? [] : x.ids && x.n ? [x] : (Array.isArray(x) ? x : Object.values(x)).flatMap(y => ArrayBuffer.isView(y) ? [] : paths(y))
-    expect(paths(routes.lastbil).some(P => P.ids.some(id => R[id]?.kind === 'e18'))).toBe(true)
-    for (const k of ['dumpers', 'snowTips', 'legs', 'hax', 'jobs', 'coffee']) for (const P of paths(routes[k])) expect(P.ids.some(id => R[id]?.kind === 'ramp')).toBe(false)
+  test('the trucks\' planner leaves the ramps out: no way of its goes up one to a dead end at the motorway', () => {
+    const P = planner(G)
+    expect(P.roads.some(r => r.kind === 'ramp')).toBe(false)
+    // (from beside each ramp's far end, where it meets its street, to a point across the map: no leg on a ramp)
+    for (const n of sides) {
+      const ramp = R[n.m.find(m => R[m.id].kind === 'ramp').id], far = ramp.line[ramp.s[1] > 0 && n.m.find(m => m.id === ramp.id).s < 1 ? ramp.line.length - 1 : 0]
+      const a = P.snap(far[0], far[1]), b = P.snap(1338, 403)
+      const legs = P.way(a, b) ?? []
+      for (const l of legs) if (l.id && R[l.id]) expect(R[l.id].kind).not.toBe('ramp')
+    }
   })
 })

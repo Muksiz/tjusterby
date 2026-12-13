@@ -70,3 +70,12 @@ describe('the lookups', () => {
     expect(hit.sort()).toEqual([0, 1])
   })
 })
+
+test('a higher approach keeps the bridge deck across the whole river and lower road', () => {
+  const profile = railProfile(line, {
+    ground: () => 0, water: x => x >= 150 && x <= 180,
+    roadAt: x => x === 120 || x === 195 ? { y: x === 120 ? 5 : 0, big: true } : null,
+  })
+  for (let x = 150; x <= 180; x += 1.5) expect(profile.bankAt(x, 0)).toBeNull()
+  expect(profile.bankAt(195, 0)).toBeNull()
+})

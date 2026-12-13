@@ -78,6 +78,8 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
   const m4 = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3()
   scene.traverse(o => {
     if (!o.isInstancedMesh || o.userData.dynamic) return
+    // (a hidden one's world matrix is not kept up to date each frame: scenewalk.js)
+    o.updateWorldMatrix(true, false)
     for (let i = 0; i < o.count; i++) {
       o.getMatrixAt(i, m4)
       p.setFromMatrixPosition(m4).applyMatrix4(o.matrixWorld)

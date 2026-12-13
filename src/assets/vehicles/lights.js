@@ -1,7 +1,7 @@
 // Vehicle lights: the amber glow, the headlight beams on the road and the glare of the high beams
 // (addBeams, headlights), and the instanced cars' beam pairs (beamPair, beamNight).
 import * as THREE from 'three/webgpu'
-import { uniform, instancedBufferAttribute, positionLocal, uv, vec3, vec4, float, floor, abs, max, min, dot, step, mix, varying, materialOpacity, cameraPosition, modelWorldMatrix, modelWorldMatrixInverse, length } from 'three/tsl'
+import { materialReference, attribute, positionLocal, uv, vec3, vec4, float, floor, abs, max, min, dot, step, mix, varying, materialOpacity, cameraPosition, modelWorldMatrix, modelWorldMatrixInverse, length } from 'three/tsl'
 import { standardMat } from '../../world/material.js'
 import { lerp } from '../../world/geo.js'
 import { MAT, part, merge, box } from '../../world/kit.js'
@@ -85,15 +85,16 @@ const BEAM_PULL = .5, BEAM_PULL_K = .002
 const ROWS = ['bH0', 'bH1', 'bD0', 'bD1']
 const beamMat = (color = 0xffffff) => {
   const m = new THREE.MeshBasicMaterial({ map: beamTex(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
-  m.userData.rows = Object.fromEntries(ROWS.map(n => [n, new THREE.Vector4()]))
-  onRoad(m, ...ROWS.map(n => uniform(m.userData.rows[n])))
+  m.userData.rows = Object.fromEntries(ROWS.map(n => [n, new THREE.Vector4(0, 0, 0, 0)]))
+  // Three reuses the first beam’s shader graph. Resolve the rows from the material being drawn.
+  onRoad(m, ...ROWS.map(n => materialReference(`userData.rows.${n}`, 'vec4')))
   return m
 }
 // beam pairs for an InstancedMesh of n (geo: beamPair's, mat: beamMat's), with their rows (one vec4 per four rows per
 // instance: all 0, flat): returns geo
 function beamInstanced(geo, mat, n) {
-  const at = ROWS.map(a => { const q = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); geo.setAttribute(a, q); return q })
-  onRoad(mat, ...at.map(q => instancedBufferAttribute(q)))
+  for (const name of ROWS) geo.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4))
+  onRoad(mat, ...ROWS.map(name => attribute(name, 'vec4')))
   return geo
 }
 // lay instance i's beam (or a model's, mesh: its userData.beam, no i) on the road: e its (the model's) matrix, x0 and

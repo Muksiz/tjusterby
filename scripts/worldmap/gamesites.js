@@ -27,7 +27,7 @@ const SPEC = {
   // world/lots.js then fits it to its own road in)
   biltema: { r: 26, by: ['kungsporten', -66, 26] },
   benkku: { r: 6 }, busSt: { r: 22 }, tele: { r: 8, road: 'none', with: ['gupiHut'] }, laxfest: { r: 10, shore: true },
-  damm: { r: 0, road: 'none', water: true }, krepSt: { r: 26 }, football: { r: 22, list: true, with: ['footballMid'] },
+  damm: { r: 0, road: 'none', water: true }, krepSt: { r: 26 }, football: { r: 22, list: true, fixed: true, with: ['footballMid'] },
 }
 export const REACH = 14
 // (points that only move with another place)
@@ -45,7 +45,8 @@ export function gamePlaces() {
     out.push({ key, x, z, ...sp })
   }
   out.push({ key: 'tj', x: TJ[0], z: TJ[1], r: 0, road: 'none' })
-  DC_SPOTS.forEach(([x, z], i) => out.push({ key: 'dc' + i, x, z, r: 22 }))
+  // The outer substation corner reaches hypot(23.5, 11.5) from the centre.
+  DC_SPOTS.forEach(([x, z], i) => out.push({ key: 'dc' + i, x, z, r: 22, roadClearance: 27 }))
   out.push({ key: 'air', x: AIR.x, z: AIR.y, r: 0, road: 'none' })
   out.push({ key: 'kreppelby', x: KREPPELBY[0], z: KREPPELBY[1], r: 40 })
   return out.sort((a, b) => (b.r || 0) - (a.r || 0))
@@ -82,14 +83,14 @@ export function placeGame({ toNew, named = () => null, fixed = {}, land, shoreAt
   const clear = (x, z, r) => taken.every(t => Math.hypot(t[0] - x, t[1] - z) > t[2] + r)
   for (const p of gamePlaces()) {
     const moved = p.by && fixed[p.by[0]] ? [fixed[p.by[0]][0] + p.by[1], fixed[p.by[0]][1] + p.by[2]] : toNew(...oldToLatLon(p.x, p.z))
+    const ok = (x, z, r) => land(x, z, r) && road(x, z) > (p.roadClearance ?? r * .6) && clear(x, z, r) && (!p.shore || shoreAt(x, z, r))
     let at = moved
+    const realAt = p.real ? named(p.real) : null
     if (p.fixed && fixed[p.key]) at = fixed[p.key].slice(0, 2)
-    else if (p.real && named(p.real)) at = named(p.real)
+    else if (realAt && !onWater(realAt[0], realAt[1])) at = realAt
+    else if (realAt && p.r > 0) at = fitSite(...realAt, p.r, { ok, road, mode: p.road ?? 'reach' }) ?? (lost.push(p.key), realAt)
     else if (p.water) at = fitSite(...moved, 0, { ok: (x, z) => onWater(x, z), mode: 'none', far: 80, step: 1 }) ?? (lost.push(p.key), moved)
-    else if (p.r > 0) {
-      const ok = (x, z, r) => land(x, z, r) && road(x, z) > r * .6 && clear(x, z, r) && (!p.shore || shoreAt(x, z, r))
-      at = fitSite(...moved, p.r, { ok, road, mode: p.road ?? 'reach' }) ?? (lost.push(p.key), moved)
-    }
+    else if (p.r > 0) at = fitSite(...moved, p.r, { ok, road, mode: p.road ?? 'reach' }) ?? (lost.push(p.key), moved)
     if (p.r > 0) taken.push([at[0], at[1], p.r])
     const r2 = v => +v.toFixed(2)
     // (a list's spots, and the points that go with a place, kept where they stand from it on the old board: they are

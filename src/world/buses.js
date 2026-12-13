@@ -35,6 +35,8 @@ export function edgeEnds(P) {
   for (const r of P.roads) for (const end of [0, 1]) if (r.ends?.[end] === 'edge') out.push({ id: r.id, p: end ? r.line.at(-1) : r.line[0] })
   return out
 }
+// the motorway's end at the map's edge nearest T, or null
+export const motorwayEnd = (P, T) => [...P.ends ?? []].sort((a, b) => Math.hypot(a.p[0] - T[0], a.p[1] - T[1]) - Math.hypot(b.p[0] - T[0], b.p[1] - T[1]))[0]?.p ?? null
 // For each target (a point, likely off the map), the edge end nearest it, each a different one while there are enough
 export function pickEdges(ends, targets) {
   const used = new Set()
@@ -93,6 +95,11 @@ export function busRoutes(L, kit, P, stop) {
     const lot = lps => ['lot', { pts: loopY({ id: near?.id }, sampleCurve(lps.map(p => busStAt(...p)), 1)) }, null, 0]
     const inRoad = busStAt(...BUS_ST.inn[0]), outRoad = busStAt(...BUS_ST.outt.at(-1))
     const edges = pickEdges(edgeEnds(P), LINES.map(([, at]) => oldAt(...at())))
+    // (the two that leave by the E18: on it, where they can get onto it)
+    LINES.forEach(([, at], i) => {
+      const e = at === e18W || at === e18E ? motorwayEnd(P, oldAt(...at())) : null
+      if (e && streets(outRoad, e) && streets(e, inRoad)) edges[i] = e
+    })
     const ringBlink = Q => Q.ids.forEach((id, i) => { if (id === 'ring' && Q.ids[i + 1] !== 'ring') Q.blink.push([Q.s[i] - 6, Q.s[i] + 2, 1]) })
     routes.buss = []; routes.bussHem = []
     LINES.forEach(([name, , stops], i) => {
@@ -120,8 +127,8 @@ export function busRoutes(L, kit, P, stop) {
   // from the bus stop in Tjusterby along the streets and off the map to the west (where the board's E18 leaves it),
   // and back the same way
   {
-    const from = stop ? stop.at(0) : SITES.busA, [west] = pickEdges(edgeEnds(P), [oldAt(...e18W())])
-    const out = west && streets(from, west), back = west && streets(west, from)
+    const from = stop ? stop.at(0) : SITES.busA, [west] = pickEdges(edgeEnds(P), [oldAt(...e18W())]), e = motorwayEnd(P, oldAt(...e18W()))
+    const to = e && streets(from, e) && streets(e, from) ? e : west, out = to && streets(from, to), back = to && streets(to, from)
     if (out && back) routes.ville = { out: route(out.pieces), back: route(back.pieces) }
   }
 

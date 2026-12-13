@@ -14,6 +14,7 @@ import { rink } from '../src/assets/buildings/rink.js'
 import { PITCH, pitch } from '../src/assets/buildings/pitch.js'
 import { swimHall } from '../src/assets/buildings/swimHall.js'
 import { busStop } from '../src/assets/buildings/busStop.js'
+import { busTerminal, busCanopy, busBikeShelter } from '../src/assets/buildings/busStation.js'
 import { crane } from '../src/assets/machines/crane.js'
 import { excavator } from '../src/assets/machines/excavator.js'
 import { loader } from '../src/assets/machines/loader.js'
@@ -29,7 +30,7 @@ describe('building assets', () => {
     for (const brand of ['googol', 'microslop']) grounded(dataCentre(brand))
     const tall = [0, 1, 2].map(k => grounded(towerModel(k)).max.y)
     expect(Math.max(...tall)).toBeGreaterThan(60)
-    for (const f of [benkku, gupiMast, strom, rink, pitch, swimHall, busStop]) {
+    for (const f of [benkku, gupiMast, strom, rink, pitch, swimHall, busStop, busTerminal, busCanopy, busBikeShelter]) {
       const o = f(), b = grounded(o)
       expect(Math.hypot((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2)).toBeLessThan(60)
     }

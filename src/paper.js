@@ -28,7 +28,7 @@ const PROJ = {
   p_buss: ['Busstillstånd beviljat i bastun', 'Fullmäktige beviljade busstillståndet under ett möte som enligt protokollet hölls ”på övre laven”.'],
   p_kuvert: ['Rekordförsäljning av kuvert', 'Pappershandeln i Borgå har sålt slut på bruna kuvert i storlek C4. ”Någon skickar väldigt mycket post”, säger butiksbiträdet.'],
   p_diesel: ['Dieseln från Sköldvik halverad', 'Dieseln från Sköldvik kostar plötsligt hälften. Raffinaderiet vill inte kommentera, och ingen har frågat.'],
-  p_hockey: ['Hockeylaget får ny sponsor', 'Tjusterby HÖ spelar nästa säsong med en höbal på bröstet. Målvakten klagar: ”Den ser ut som en puck.”'],
+  p_hockey: ['Hockeylaget får ny sponsor', 'Hinthaaran Junnut spelar nästa säsong med en höbal på bröstet. Målvakten klagar: ”Den ser ut som en puck.”'],
   p_kaffe: ['Gratis kaffe på bussen', 'Pensionärerna åker nu buss till Borgå tre gånger om dagen. Ingen av dem har några ärenden där.'],
   p_ensilage: ['Tjusterbyensilage säljs i Sverige', 'Svenska kor sägs vara ”försiktigt positiva”. Svenska bönder tycker att det luktar finskt.'],
   p_strom: ['Laxen får en trappa', 'Fisktrappan vid Strömsbergs kraftverk i Saxby har fått en ny sponsor. ”Det är för laxens skull”, säger sponsorn, som sedan dess hälsar på fullmäktige oftare.'],
@@ -235,7 +235,7 @@ const PRE_QUOTES = {
 const ADS = [
   { when: S => !S.route, h: 'Borgå Kuvert & Papper', t: 'Bruna kuvert i alla storlekar. Inga frågor.' },
   { when: S => !!S.done.p_lastbil, h: 'Kullo Åkeri', t: 'Vi kör när det behövs. Det behövs jämt.' },
-  { when: S => !!S.done.p_hockey, h: 'Tjusterby HÖ', t: 'Säsongskort 40 €. Hö ingår.' },
+  { when: S => !!S.done.p_hockey, h: 'Hinthaaran Junnut', t: 'Säsongskort 40 €. Hö ingår.' },
   { when: S => S.route === 'googol', h: 'Googol söker staketvakter', t: 'Erfarenhet av staket meriterar. Lön enligt överenskommelse med Googol.' },
   { when: S => S.route === 'ostbanan', h: 'Östbanan', t: 'Helsingfors på 23 minuter. Hem på 23 minuter till, om tåget går.' },
   { when: S => S.route === 'ostbanan' && S.own.tag >= 4, h: 'Neste', t: 'Vi kör på allt. Gärna på dina tåg.' },

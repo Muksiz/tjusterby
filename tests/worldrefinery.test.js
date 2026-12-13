@@ -203,12 +203,16 @@ describe('Sköldvik refinery on main', () => {
 })
 
 describe('buildPlaces and buildRefinery', () => {
-  test('buildPlaces builds only cathedral and kungsporten, not the legacy placeholder refinery', () => {
+  test('buildPlaces includes Borgå torg alongside the cathedral and Kungsporten without the placeholder refinery', () => {
     const scene = new THREE.Scene()
     const g = buildPlaces(scene, places, L.height)
     expect(g.name).toBe('places')
-    // Cathedral + Kungsporten = 2 children (no placeholder refinery or plain tank InstancedMeshes)
-    expect(g.children).toHaveLength(2)
+    expect(g.children).toHaveLength(3)
+    expect(g.getObjectByName('Borgå torg')).toBe(g.marketObj)
+    g.updateMatrixWorld()
+    const above = g.marketObj.position.clone().add(new THREE.Vector3(0, 20, 0))
+    const ray = new THREE.Raycaster(above, new THREE.Vector3(0, -1, 0))
+    expect(ray.intersectObject(g.marketObj).length).toBeGreaterThan(0)
   })
 
   test('buildRefinery builds all structures, emitters, and updates day / night / GEM-1 shutdown / reduced motion', () => {

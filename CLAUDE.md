@@ -15,6 +15,17 @@ Read the parts your task touches before you start:
   `src/world/` (map), the game state, and how the map, roads and traffic are drawn. Update it when the code's
   structure changes.
 - [docs/game-design.md](docs/game-design.md): how the game plays. Update it when gameplay changes.
+- [docs/optimisations_tricks.md](docs/optimisations_tricks.md): how to keep the frame rate up (main thread, three.js,
+  GPU, data), and how to measure it. Read it before writing code that runs every frame or adds things to draw.
+
+## Performance
+
+Keep performance in mind in all new code: the game must run smoothly in every browser (Chromium with WebGPU, Firefox
+and Safari on WebGL 2), on weak laptops and phones too. Code that runs every frame, for every vehicle or for every
+object drawn is where frames go: no loops over every car inside per-vehicle work (use the grids), no garbage in the
+frame loop, no layout reads after style writes, few draw calls and shadow casters, and nothing heavy at startup that
+could be lazy. Follow [docs/optimisations_tricks.md](docs/optimisations_tricks.md). For a change that could cost
+frames, you may suggest that the user runs `bun run benchmark` before and after (see Tests: don't run it yourself).
 
 ## Workflow
 
@@ -44,7 +55,8 @@ Several people and their agents work here at once.
   tells you to.
 - **Several agents on one computer.** Each agent works in its own git worktree, on its own branch. Stay in your
   directory: don't switch its branch, and don't touch the other worktrees or their branches. Don't use `git stash`,
-  which all worktrees share. Playwright's ports are fixed, so run it in one worktree at a time.
+  which all worktrees share. Playwright's ports are fixed, so it can only run in one worktree at a time (humans run it:
+  see Tests).
 - **Collecting several agents' work.** If the person you work for collects their agents' work in one branch, commit to
   your own branch and don't open a pull request: the collecting branch gets one for everything. List the issues you
   finished so it can close them. Jani collects `jani-codex` and `jani-antigravity` in `jani-dev`.
@@ -58,6 +70,7 @@ Several people and their agents work here at once.
 
 Prove your change works with headless tests in `tests/` (`*.test.js`, run by `bun run test`; copy `tests/game.test.js`).
 Really small changes (removing a button, copy tweaks) don't need one.
+The cinematics (`cinematics/`) don't need tests: don't write any for them.
 
 - Test logic directly in the modules with no DOM or three.js (`src/game.js`, `src/paper.js`, most of `src/world/`:
   see `docs/architecture.md`). `tests/mainmap.js` builds the real map from `public/map/main/` as the game does. If
@@ -65,10 +78,12 @@ Really small changes (removing a button, copy tweaks) don't need one.
 - Cover the purpose, the edge cases and the features the change touches. A bug fix gets a test that fails without it.
 - Keep tests fast and deterministic: pass a seeded `rnd` where the code takes one, and don't depend on timing.
 
-Playwright is slow. Agents should maintain browser tests in `tests/browser/*.pw.js` and leave execution
-to a human. Agents may remind the user that Playwright is set up and suggest `bun run playwright` for
-regressions or `bun run benchmark` for performance measurements. Both are optional. Agents still run
-`bun run test` and the checks below.
+Playwright is slow. Agents maintain browser tests in `tests/browser/*.pw.js` but never run Playwright or the
+benchmark themselves: leave execution to a human. Agents may suggest `bun run playwright` for regressions or
+`bun run benchmark` for performance measurements if the user wants them, and must warn that they take a long time
+(the benchmark about ten minutes). Both are optional. Agents still run `bun run test` and the checks below. The
+benchmark uses the machine's own GPU (WebGPU in Chromium) with the frame rate uncapped in both browsers, so fps on a fast
+GPU still show what a change gains.
 
 ## Before you open a pull request
 
@@ -94,7 +109,7 @@ bun scripts/junctionreview.js [all]  # junction shape review table (docs/interse
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
-bun run test                       # tests in tests/ and cinematics/
+bun run test                       # tests in tests/
 bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
 bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap

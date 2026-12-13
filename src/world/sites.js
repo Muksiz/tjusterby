@@ -5,7 +5,8 @@ import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
-import { derbyCanvas } from './badges.js'
+import { hamari } from '../assets/buildings/hamari.js'
+import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
 import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
@@ -23,6 +24,7 @@ import { rink } from '../assets/buildings/rink.js'
 import { PITCH, pitch } from '../assets/buildings/pitch.js'
 import { swimHall } from '../assets/buildings/swimHall.js'
 import { busStop } from '../assets/buildings/busStop.js'
+import { busTerminal, busCanopy, busBikeShelter } from '../assets/buildings/busStation.js'
 import { crane } from '../assets/machines/crane.js'
 import { excavator } from '../assets/machines/excavator.js'
 import { loader } from '../assets/machines/loader.js'
@@ -171,6 +173,22 @@ export function station(L, rail, site, name, wall) {
     ...[-5, -1.8, 1.8, 5].map(x => part(box(1.4, 2.2, .2), 0x3b4a55, { x, y: 1.6, z: 9.4 })),
     part(box(2, 3, .2), 0x6a5040, { x: 0, y: 0, z: 17.6 }),
   ]
+  // The straight platforms overhang the sloping rail bank. Carry each end,
+  // both stair towers and the station house down to the local terrain.
+  const c = Math.cos(g.rotation.y), sn = Math.sin(g.rotation.y)
+  const base = (x, z, w, d) => {
+    let bottom = 0
+    for (const u of [x - w / 2, x, x + w / 2]) for (const v of [z - d / 2, z, z + d / 2]) {
+      const wx = p.x + c * u + sn * v, wz = p.z - sn * u + c * v
+      bottom = Math.min(bottom, L.height(wx, wz) - g.position.y - .6)
+    }
+    if (bottom < 0) parts.push(part(box(w, -bottom + .04, d), 0x99958c, { x, y: bottom, z }))
+  }
+  for (const side of [-1, 1]) {
+    for (let x = -26; x <= 26; x += 4) base(x, side * 5.7, 4, 2.8)
+    base(22, side * 9.8, 2.95, 2.95)
+  }
+  base(0, 13.5, 16.4, 8.1)
   g.add(mesh(merge(parts)))
   const clock = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), standardMat({ map: signTexture('🕓', { w: 64, h: 64, bg: '#fff', font: '48px sans-serif' }) }))
   clock.position.set(0, 9.6, 11.95)
@@ -456,15 +474,51 @@ export function biltema() {
     // ten bays (infra.routes.coffee), and the lane in front of them, which Biltema's road (r13) comes up into from the east
     ...Array.from({ length: 11 }, (_, k) => part(box(.2, .06, 9), 0xe8e6df, { x: -14.2 + k * 3.2, y: ROAD_UP - .03, z: 5.5 })),
   ]), lot, { shadow: false }))
+  // the real one (Ratsumestarinkatu, Kuninkaanportti): a low blue box with a yellow logo band, a glazed entrance with a
+  // canopy and a cart bay, a loading dock on the side, plant on the flat roof, and a tall pylon sign by the car park
+  const BL = 0x1f5fae, YL = 0xffd21f, GR = 0x7c7f80
   const shed = new THREE.Group()
   shed.add(mesh(merge([
-    part(box(24, 7, 11), 0x1f5fae, { z: -6 }), part(box(24.4, .4, 11.4), 0x7c7f80, { y: 7, z: -6 }),
-    part(box(6, 3.2, .2), 0x9fc3dc, { y: .2, z: -.45 }),
+    part(box(24, 7, 11), BL, { z: -6 }), part(box(24.4, .4, 11.4), GR, { y: 7, z: -6 }),
+    part(box(24.2, .6, 11.2), 0x174a8a, { y: 7.4, z: -6 }),                      // parapet
+    part(box(24.2, .9, .1), 0x174a8a, { y: 0, z: -.4 }),                         // plinth strip
+    part(box(24.2, .35, .12), YL, { y: 3.9, z: -.42 }),                          // yellow stripe along the front
+    // entrance: glazed bay with a canopy on two posts, and a cart bay beside it
+    part(box(7, .3, 2.2), YL, { x: -4, y: 3.4, z: .6 }),
+    ...[-7.3, -.7].map(x => part(box(.2, 3.4, .2), 0xcfd3d6, { x, z: 1.5 })),
+    part(box(3, 1.4, 1.3), 0x9aa0a3, { x: 7, y: 0, z: .3 }),                     // cart shelter
+    part(box(3.2, .15, 1.5), YL, { x: 7, y: 1.4, z: .3 }),
+    // loading dock at the east side: a ramp with two shutter doors
+    part(box(.3, 1.2, 6), 0x9a9d9e, { x: 12.3, y: 0, z: -6 }),
+    ...[-8, -4.5].map(z => part(box(.15, 2.6, 2.2), 0xb8bcbe, { x: 12.2, y: 1.2, z })),
+    // rooftop plant
+    part(box(3.4, 1.3, 2.4), 0xa7adb0, { x: -6, y: 7.4, z: -8 }), part(box(2.6, 1.1, 2), 0xa7adb0, { x: 3, y: 7.4, z: -9 }),
+    part(cyl(.4, .4, 1.2, 8), 0x6e7376, { x: 8, y: 7.4, z: -7 }), part(cyl(.4, .4, 1.2, 8), 0x6e7376, { x: 9.4, y: 7.4, z: -7 }),
+    // wall lights over the entrance
+    ...[-7.5, 0, 7.5].map(x => part(box(.5, .25, .3), 0xeeeeee, { x, y: 5.6, z: -.3 })),
   ])))
-  const sign = signMesh('BILTEMA', 12, 2.2, { w: 512, h: 96, bg: '#1f5fae', fg: '#ffffff', font: '800 66px Rubik, sans-serif' })
-  sign.position.set(0, 5.2, -.38)
+  const glass = new THREE.Mesh(merge([
+    part(box(6.4, 3, .15), 0xffffff, { x: -4, y: .2, z: -.4 }),                  // entrance wall
+    part(box(.12, 1.6, 4.5), 0xffffff, { x: -12.1, y: 1.4, z: -6 }),             // west window strip
+  ]), MAT.glass)
+  shed.add(glass)
+  shed.add(mesh(merge([                                                          // door frames and mullions
+    ...[-6.9, -5.4, -2.6, -1.1, -4].map(x => part(box(.12, 3, .2), 0xcfd3d6, { x, y: .2, z: -.35 })),
+    part(box(6.5, .12, .2), 0xcfd3d6, { x: -4, y: 3.1, z: -.35 }),
+  ])))
+  const sign = signMesh('BILTEMA', 12, 2.2, { w: 512, h: 96, bg: '#1f5fae', fg: '#ffd21f', font: '800 66px Rubik, sans-serif' })
+  sign.position.set(0, 5.4, -.38)
   shed.add(sign)
+  const sub = signMesh('Allt för bilen, hemmet och fritiden', 8, .8, { w: 512, h: 50, bg: '#ffd21f', fg: '#1f5fae', font: '700 30px Rubik, sans-serif' })
+  sub.position.set(6, 4.3, -.37)
+  shed.add(sub)
   g.add(shed)
+  // pylon sign at the car park's west edge, and a few carts by the cart bay
+  const pylon = mesh(merge([part(box(.7, 9, .7), 0x9a9d9e, { x: -17, z: 12 }), part(box(3.4, 2.6, .5), BL, { x: -17, y: 8.5, z: 12 }), part(box(3.6, .4, .6), YL, { x: -17, y: 8.1, z: 12 })]))
+  g.add(pylon)
+  const ps = signMesh('BILTEMA', 3, .9, { w: 256, h: 76, bg: '#1f5fae', fg: '#ffd21f', font: '800 48px Rubik, sans-serif' })
+  ps.position.set(-17, 9.8, 12.3); g.add(ps)
+  g.add(mesh(merge(Array.from({ length: 4 }, (_, i) => part(box(.7, .8, 1), 0xb8bcbe, { x: 6.2 + i * .75, y: .35, z: 1.4 + i * .1 })))))
   const c = crane()
   c.scale.setScalar(.55); c.position.set(15, 0, -14); c.visible = false
   g.add(c)
@@ -496,13 +550,62 @@ function snigel(L) {
   ]), MAT.lot))
   // the shop's front (+x) face
   const fx = sx + sw / 2
+  // the shop is hollow: walls round a lit sales floor, the front window glass (see in: shelves of goods along the back wall,
+  // a chiller, a gondola in the middle, the counter with the till, the grill and the coffee machine by the door)
+  const x0 = sx - sw / 2, z0 = sz - sd / 2, z1 = sz + sd / 2, WALL = 0xf4f2ec, H = 4.2, U = ROAD_UP
+  const blk = (xa, xb, ya, yb, za, zb, col) => part(box(xb - xa, yb - ya, zb - za), col, { x: (xa + xb) / 2, y: ya + U, z: (za + zb) / 2 })
+  const shopShell = [
+    blk(x0, fx, -.05, .05, z0, z1, 0xb9b3a4), // floor
+    blk(x0, x0 + .2, 0, H, z0, z1, WALL), blk(x0 + .2, fx - .2, 0, H, z0, z0 + .2, WALL), blk(x0 + .2, fx - .2, 0, H, z1 - .2, z1, WALL), // back and side walls
+    blk(fx - .2, fx, 0, .45, z0, z1, WALL), blk(fx - .2, fx, 3.05, H, z0, z1, WALL), // front: under and over the window
+    blk(fx - .2, fx, .45, 3.05, z0, z0 + .8, WALL), blk(fx - .2, fx, .45, 3.05, sz + 2.3, z1, WALL),
+  ]
+  // the goods: boxes, tins and bottles in a few colours, filling each shelf board at random (a fixed seed)
+  let seed = 7
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const GOODS = [0xe1251b, 0xffd21f, 0x2f7fc8, 0x3aa655, 0xf08a24, 0xf4f1ea, 0x8e4fb0, 0x6b4226, 0xd8479a]
+  const goods = []
+  const shelfRun = (x, za, zb, tiers, depth, boardCol) => { // a run of shelving along z at x, goods on every board
+    for (const y of tiers) {
+      goods.push(blk(x - depth / 2, x + depth / 2, y - .04, y, za, zb, boardCol))
+      for (let z = za + .1; z < zb - .15;) {
+        const w = .14 + rnd() * .18, h = .22 + rnd() * .2, d = Math.min(depth - .08, .2 + rnd() * .15)
+        if (rnd() < .93) goods.push(blk(x - d / 2, x + d / 2, y, y + h, z, Math.min(z + w, zb - .05), GOODS[Math.floor(rnd() * GOODS.length)]))
+        z += w + .03
+      }
+    }
+  }
+  const upright = (x, za, zb, depth, top) => [blk(x - depth / 2, x + depth / 2, 0, top, za - .04, za + .04, 0x7c7f80), blk(x - depth / 2, x + depth / 2, 0, top, zb - .04, zb + .04, 0x7c7f80)]
+  const zl = z0 + .3, zr = sz + 1.9
+  // the back wall: tall shelving with five boards, the gondola in the middle, the chiller along the side wall
+  shelfRun(x0 + .5, zl, zr, [.3, .85, 1.4, 1.95, 2.5], .5, 0x9aa0a3)
+  shelfRun(sx + .3, zl + .5, zr - 1.1, [.3, .75, 1.2], .6, 0x9aa0a3)
+  const chill = [blk(sx - 1.6, sx + 1.4, 0, 2.2, z0 + .2, z0 + .85, 0xdfe6ea), blk(sx - 1.6, sx + 1.4, .6, 2.1, z0 + .85, z0 + .88, 0x9fd3ea)]
+  for (const y of [.8, 1.25, 1.7]) for (let x = sx - 1.5; x < sx + 1.3; x += .22) goods.push(blk(x, x + .15, y, y + .3, z0 + .9, z0 + 1.05, rnd() < .5 ? 0x2f7fc8 : GOODS[Math.floor(rnd() * GOODS.length)]))
+  const gondolaPost = [blk(sx + .3 - .3, sx + .3 + .3, 0, .3, zl + .5, zr - 1.1, 0x5d6468), ...upright(sx + .3, zl + .5, zr - 1.1, .6, 1.3)]
+  // the counter by the door, the till, the grill with sausages and the coffee machine, and a shop assistant's stool
+  const cz = sz + 3.1
+  const counter = [blk(sx - 1.2, sx + 1.2, 0, 1.05, cz, cz + 1.9, 0x3b4550), blk(sx - 1.3, sx + 1.3, 1.05, 1.12, cz - .05, cz + 1.95, 0xd9d4c4),
+    blk(sx + .1, sx + .6, 1.12, 1.35, cz + .2, cz + .7, 0x1d2226), blk(sx + .2, sx + .5, 1.35, 1.55, cz + .25, cz + .65, 0x9fd3ea),
+    blk(sx - .9, sx - .3, 1.12, 1.4, cz + .2, cz + 1.2, 0x7c7f80), blk(sx - 1.0, sx - .2, 1.4, 1.46, cz + .1, cz + 1.3, 0x5d6468),
+    ...[0, 1, 2, 3].map(i => blk(sx - .85, sx - .35, 1.46, 1.56, cz + .2 + i * .22, cz + .3 + i * .22, 0xb3502a)),
+    blk(sx - .1, sx + .3, 1.12, 1.6, cz + 1.3, cz + 1.7, 0x2b2f33)]
+  // the shop stays lit: strip lights under the roof (MAT.lamp, so they glow at night too)
+  const strips = merge([0, 1].map(i => blk(sx - 1.5 + i * 3, sx - 1.2 + i * 3, H - .12, H - .02, z0 + .5, z1 - .5, 0xfff4cf)))
+  const shopInside = [...goods, ...upright(x0 + .5, zl, zr, .5, 2.55), ...chill, ...gondolaPost, ...counter]
+  const shopLights = mesh(strips, MAT.lamp, { shadow: false })
+  g.add(shopLights)
+  // the window and the door's glass: see through
+  const pane = new THREE.Mesh(new THREE.BoxGeometry(.06, 2.6, 6.9).translate(fx - .1, .45 + 1.3 + U, sz - 1.2), standardMat({ color: 0xbfe2f2, roughness: .05, metalness: .2, transparent: true, opacity: .22 }))
+  g.add(pane)
   g.add(mesh(merge([
     // the tanks' vent pipes at the back
     ...[-.5, .5].flatMap(dz => [part(cyl(.09, .09, 4.4, 8), 0x9aa0a3, { x: T.vents[0], z: T.vents[1] + dz }), part(cyl(.16, .16, .3, 8), 0x5d6468, { x: T.vents[0], y: 4.4, z: T.vents[1] + dz })]),
     // the shop in the middle of the tankers' loop, on its grass, its window and door towards the forecourt (+x)
-    part(box(sw, 4.2, sd), 0xf4f2ec, { x: sx, y: ROAD_UP, z: sz }), part(box(sw + .4, .7, sd + .4), R, { x: sx, y: 4.2 + ROAD_UP, z: sz }),
+    ...shopShell, ...shopInside,
+    part(box(sw + .4, .7, sd + .4), R, { x: sx, y: 4.2 + ROAD_UP, z: sz }),
     part(box(sw + .1, .15, sd + .1), 0x7c7f80, { x: sx, y: 4.85 + ROAD_UP, z: sz }),
-    part(box(.12, 2.6, 7), 0x9fc3dc, { x: fx + .05, y: .45 + ROAD_UP, z: sz - 1.2 }), part(box(.14, 2.4, 1.6), 0x5b6d78, { x: fx + .06, y: .3 + ROAD_UP, z: sz + 3.9 }),
+    part(box(.14, 2.4, 1.6), 0x5b6d78, { x: fx + .06, y: .3 + ROAD_UP, z: sz + 3.9 }),
     // the canopy on four posts, white with a yellow and red edge, over two pump islands along the way in (SNIGEL_PUMPS:
     // the cars fill up in the lanes either side of them)
     ...[[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]].map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x: x + X, z })),
@@ -529,8 +632,8 @@ function snigel(L) {
   word.position.set(fx + .07, 3.62 + ROAD_UP, sz - 1.2); word.rotation.y = Math.PI / 2; g.add(word)
   const top = new THREE.Mesh(twoSided(4.4, 4.4), standardMat({ map: logo, roughness: .5 }))
   top.position.set(SIGN[0], 12.3, SIGN[1]); top.rotation.y = -Math.PI / 4; g.add(top)
-  const prices = signMesh('95 E10   2,19\nDIESEL   1,99\nKORV   3,50', 4.4, 3, { w: 256, h: 176, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
-  prices.position.set(SIGN[0], 8.4, SIGN[1]); prices.rotation.y = -Math.PI / 4; g.add(prices)
+  const prices = signMesh('95 E10   2,19\nV-POWER   2,39\nDIESEL   1,99\nKORV   3,50', 4.4, 3.8, { w: 256, h: 224, bg: '#1b1b1b', fg: '#ffd21f', font: '700 30px Rubik, sans-serif', double: true })
+  prices.position.set(SIGN[0], 8, SIGN[1]); prices.rotation.y = -Math.PI / 4; g.add(prices)
   return g
 }
 
@@ -641,11 +744,13 @@ export function busBays(L, st) {
   return g
 }
 
-// Borgå busstation (BUS_ST in land.js): asphalt on the gentle slope beside Lovisavägen, up to its edge, a kerbed
-// platform with a shelter on it, lamp posts and a sign by the road. Drawn turned SITES.busStA at SITES.busSt
+// Borgå busstation (BUS_ST in land.js): asphalt beside Lovisavägen, terminal building with glazed waiting hall and
+// Matkahuolto parcel dock, kerbed island platform with architectural canopy, zebra crossing, painted bus lane and
+// parking bays, bike shelter, glowing street lamps and entrance pylon. Drawn turned SITES.busStA at SITES.busSt
 function busStation(L) {
-  const B = BUS_ST, y0 = L.height(...SITES.busSt), parts = []
+  const B = BUS_ST, y0 = L.height(...SITES.busSt), parts = [], lampParts = []
   const gy = (lx, lz) => { const p = busStAt(lx, lz); return Math.max(L.height(...p), L.groundY ? L.groundY(...p) : -Infinity) - y0 }
+  const LINE = 0xeeeeee, YELLOW = 0xf2d04a, STEEL = 0x4b5258
   parts.push(drape(L, B.slab, 0x55595b, .5, .2, [busStAt, SITES.busSt]))
   // the platform: its top a sheet on the ground, raised, with a kerb round it
   const [px0, px1, pz0, pz1] = B.platform
@@ -659,20 +764,90 @@ function busStation(L) {
     }
   }
   kerb(px0, pz0, px1, pz0); kerb(px1, pz0, px1, pz1); kerb(px1, pz1, px0, pz1); kerb(px0, pz1, px0, pz0)
-  // a painted line where the bus stops, and lamp posts
-  parts.push(part(box(.3, .05, 3), 0xf2d04a, { x: B.stop[0] + 5.6, y: gy(B.stop[0] + 5.6, 0) + .26, z: 0 }))
-  for (const [x, z] of [[px0 + 1, pz1 - .6], [px1 - 1, pz1 - .6], [B.slab[0] + 4, B.slab[2] + .8], [B.slab[1] - 1, B.slab[2] + .8]]) {
-    const y = gy(x, z)
-    parts.push(part(box(.3, 7, .3), 0x777777, { x, y, z }), part(box(.5, .3, 1.4), 0x777777, { x, y: y + 7, z: z + (z > 0 ? -.5 : .5) }))
+  // tactile yellow safety strip along the platform boarding edge (-z side) and low guardrail along its back (+z side)
+  for (let x = px0 + .6; x <= px1 - .6; x += 2) {
+    parts.push(part(box(1.9, .04, .22), YELLOW, { x, y: gy(x, pz0 + .22) + .46, z: pz0 + .22 }))
   }
-  // the sign's posts, by the way in
-  for (const x of [-6.2, 1.2]) parts.push(part(box(.25, 4.2, .25), 0x777777, { x, y: gy(x, 10.2), z: 10.2 }))
+  for (let x = px0 + .5; x <= px1 - .5; x += 2.2) {
+    const y = gy(x, pz1 - .14) + .46
+    parts.push(part(cyl(.04, .04, .95, 6), STEEL, { x, y, z: pz1 - .14 }))
+  }
+  parts.push(
+    part(box(px1 - px0 - 1, .06, .06), STEEL, { x: (px0 + px1) / 2, y: gy((px0 + px1) / 2, pz1 - .14) + 1.38, z: pz1 - .14 }),
+    part(box(px1 - px0 - 1, .05, .05), STEEL, { x: (px0 + px1) / 2, y: gy((px0 + px1) / 2, pz1 - .14) + .92, z: pz1 - .14 }),
+  )
+  // painted asphalt markings: stop line, yellow boarding edge dashes, zebra crossing, directional arrows, parking bays
+  const mark = (w, d, col, x, z, ry = 0) => part(box(w, .05, d), col, { x, y: gy(x, z) + .22, z, ry })
+  const arrow = (x, z, a) => {
+    const tx = x + Math.cos(a) * 1.15, tz = z - Math.sin(a) * 1.15
+    return [mark(2.3, .32, LINE, x, z, a), ...[a + 2.4, a - 2.4].map(b => mark(1.15, .32, LINE, tx + Math.cos(b) * .5, tz - Math.sin(b) * .5, b))]
+  }
+  parts.push(mark(.32, 3.1, YELLOW, B.stop[0] + 5.6, 0))
+  for (let x = -5; x <= 9.5; x += 1.8) parts.push(mark(1.0, .18, YELLOW, x, 1.55))
+  // zebra crossing between the terminal entrance (z = -3.2) and the boarding platform (z = 1.9)
+  for (const x of [-1.8, -1.0, -.2, .6, 1.4]) parts.push(mark(.46, 3.6, LINE, x, -.65))
+  // one-way arrows along entry, bus lane and exit loop
+  parts.push(...arrow(-13.2, 5.8, -1.0), ...arrow(-6.5, 0, 0), ...arrow(13.2, .35, -.25), ...arrow(18.8, 6.8, -Math.PI / 2))
+  // staff / drop-off parking bays on the west side + parking sign post
+  for (const x of [...B.parking.x.map(v => v - 1.3), B.parking.x.at(-1) + 1.3]) parts.push(mark(.14, 4.4, LINE, x, B.parking.z))
+  parts.push(mark(B.parking.x.length * 2.6 + .14, .14, LINE, B.parking.x[1], B.parking.z - 2.2))
+  const psx = B.parking.x[0] - 1.5, psz = B.parking.z - 2.4
+  parts.push(part(cyl(.06, .07, 2.6, 8), STEEL, { x: psx, y: gy(psx, psz), z: psz }))
+  // tapered street lamps with angled arms and glowing luminaire heads (MAT.lamp)
+  for (const [x, z] of [[px0 + .6, pz1 - .5], [px1 - .6, pz1 - .5], [-21.5, -8.6], [15.5, -8.6]]) {
+    const y = gy(x, z), dir = z > 0 ? -1 : 1
+    parts.push(
+      part(cyl(.1, .18, 6.8, 8), 0x5c646a, { x, y, z }),
+      part(box(.24, .18, 1.3), 0x5c646a, { x, y: y + 6.72, z: z + dir * .5 }),
+    )
+    lampParts.push(part(box(.34, .12, .62), 0xfff4cf, { x, y: y + 6.62, z: z + dir * .88 }))
+  }
+  // entrance pylon frame by Lovisavägen
+  const py = Math.max(gy(-6.2, 10.2), gy(1.2, 10.2))
+  for (const x of [-6.2, 1.2]) parts.push(part(box(.32, 4.9, .32), STEEL, { x, y: gy(x, 10.2), z: 10.2 }))
+  parts.push(part(box(7.8, .22, .4), 0x1d5fa8, { x: -2.5, y: py + 4.85, z: 10.2 }))
+  lampParts.push(part(box(7.2, .12, .26), 0xfff4cf, { x: -2.5, y: py + 4.74, z: 10.2 }))
+
   const g = new THREE.Group(), m = mesh(merge(parts)); m.receiveShadow = true; g.add(m)
-  // the shelter on the platform, open towards the buses (-z)
-  const sh = busStop(), sx = (px0 + px1) / 2 - 1, sz = (pz0 + pz1) / 2 + .2
-  sh.position.set(sx, gy(sx, sz) + .46, sz); sh.rotation.y = Math.PI; g.add(sh)
-  const sign = signMesh('BORGÅ BUSSTATION', 8, 1.3, { w: 512, h: 84, bg: '#1d5fa8', fg: '#fff', font: '800 50px Rubik, sans-serif', double: true })
-  sign.position.set(-2.5, Math.max(gy(-6.2, 10.2), gy(1.2, 10.2)) + 4.2, 10.2); g.add(sign)
+  g.add(mesh(merge(lampParts), MAT.lamp, { shadow: false }))
+
+  // terminal building on the flat south side of the bus lane
+  const term = busTerminal(), tx = 0, tz = -6.7
+  term.position.set(tx, gy(tx, tz) + .18, tz)
+  g.add(term)
+
+  // covered bicycle rack beside the terminal's west side
+  const bikes = busBikeShelter(), bx = -12.0, bz = -6.4
+  bikes.position.set(bx, gy(bx, bz) + .18, bz)
+  g.add(bikes)
+
+  // parked staff / drop-off cars in two of the three west parking bays
+  g.add(staffCars(L, [
+    [B.parking.x[0], B.parking.z, Math.PI / 2],
+    [B.parking.x[2], B.parking.z, Math.PI / 2],
+  ], [busStAt, SITES.busSt], 53))
+
+  // full-length architectural canopy on the island platform
+  const canopy = busCanopy(), sx = (px0 + px1) / 2, sz = (pz0 + pz1) / 2 + .1
+  canopy.position.set(sx, gy(sx, sz) + .46, sz)
+  g.add(canopy)
+
+  // waiting passengers on the platform and by the terminal entrance
+  for (const [px, pz, ry, seed] of [[4.2, 3.0, Math.PI, 41], [-2.0, 2.9, Math.PI - .3, 42], [1.6, -3.7, .2, 43]]) {
+    const p = person(seed, false)
+    p.position.set(px, gy(px, pz) + (pz > 0 ? .46 : .42), pz)
+    p.rotation.y = ry
+    g.add(p)
+  }
+
+  // parking sign and upgraded double-sided entrance pylon signage
+  const pSign = signMesh('P', .72, .72, { w: 64, h: 64, bg: '#1d5fa8', fg: '#ffffff', font: '800 44px Rubik, sans-serif', double: true })
+  pSign.position.set(psx, gy(psx, psz) + 2.45, psz); g.add(pSign)
+
+  const sign = signMesh('BORGÅ BUSSTATION', 7.8, 1.2, { w: 512, h: 80, bg: '#1d5fa8', fg: '#ffffff', font: '800 48px Rubik, sans-serif', double: true })
+  sign.position.set(-2.5, py + 4.1, 10.2); g.add(sign)
+  const sub = signMesh('MATKAHUOLTO', 7.2, .65, { w: 512, h: 48, bg: '#2b343c', fg: '#ffd859', font: '700 28px Rubik, sans-serif', double: true })
+  sub.position.set(-2.5, py + 3.05, 10.2); g.add(sub)
   return g
 }
 
@@ -1012,41 +1187,16 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     rings.push({ m, t: 0 })
   }
 
-  // ---------- the bar in Hammars, at the end of its road, and its big screen on the shore ----------
-  // (they go under with the rest of Hammars: flood.js sinks them, see world/index.js)
-  const bar = new THREE.Group(), barScreen = new THREE.Group()
-  {
-    // a low timber house with a flat roof, a door and two warm windows, and SEO in red neon above the door
-    bar.add(mesh(merge([
-      part(box(10, 4.2, 7.5), 0x5a3a2a, { y: -.6 }), part(box(10.6, .5, 8.1), 0x2b2b2b, { y: 3.6 }),
-      part(box(1.4, 2.4, .2), 0x2b1a10, { z: 3.8 }), part(box(2.4, .3, 1.4), 0x7a5a3a, { z: 4.4, y: -.1 }),
-      part(box(.12, 2.6, .12), 0x444444, { x: -1.6, y: 3.9, z: 3.2 }), part(box(.12, 2.6, .12), 0x444444, { x: 1.6, y: 3.9, z: 3.2 }),
-    ])))
-    // a small car park in front, as wide and as deep as the bar, with three bays each side of the door (its road, r22,
-    // ends in it, under its top: the bar stands .1 up)
-    bar.add(lotMesh(merge([
-      part(box(10, .13, 7.5), 0x55595b, { y: -.1, z: 7.5 }),
-      ...[-4.85, -3.25, -1.65, 1.65, 3.25, 4.85].map(x => part(box(.14, .03, 3), 0xeeeeee, { x, y: .03, z: 5.4 })),
-    ]), MAT.lot))
-    for (const x of [-3, 3]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), MAT.glass); w.position.set(x, 1.8, 3.77); bar.add(w) }
-    const sign = signMesh('SEO', 4.4, 1.6, { w: 256, h: 96, bg: '#1b1214', fg: '#ff3b4e', font: '900 72px Rubik, sans-serif', border: '#ff3b4e', double: true })
-    sign.position.set(0, 5.6, 3.25); bar.add(sign)
-    const [x, z] = SITES.bar, [fx, fz] = SITES.barFace
-    at(bar, x, z, Math.atan2(fx - x, fz - z), .1)
-    // the screen: as wide as a house and as thin as a board, on two legs, facing the bar. Tonight it is the derby, IFK
-    // against Jokerit (badges.js), stretched to fill the screen
-    const tv = document.createElement('canvas'); tv.width = 512; tv.height = 288
-    tv.getContext('2d').drawImage(derbyCanvas(), 0, 0, 512, 288)
-    const tex = new THREE.CanvasTexture(tv); tex.colorSpace = THREE.SRGBColorSpace
-    barScreen.add(mesh(merge([part(box(.5, 5, .5), 0x2b2b2b, { x: -4.4 }), part(box(.5, 5, .5), 0x2b2b2b, { x: 4.4 }), part(box(13, 7.6, .5), 0x111111, { y: 4.4 })])))
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(12.3, 6.9), standardMat({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .55, roughness: .4 }))
-    face.position.set(0, 8.2, .27); barScreen.add(face)
-    const [sx, sz] = SITES.barScreen
-    at(barScreen, sx, sz, Math.atan2(x - sx, z - sz), 0)
-  }
+  // The waterfront, pier and boats sink together in the Hammars flood.
+  const [barX, barZ] = SITES.bar
+  const deckHeight = L.height(barX, barZ) + .35
+  const { bar, boats } = hamari(deckHeight)
+  bar.position.set(barX, deckHeight, barZ)
+  bar.rotation.y = HAMARI_YAW
+  scene.add(bar)
 
   return {
-    bar, barScreen,
+    bar,
     towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
     risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, gupiObj, gupiLow, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
@@ -1150,6 +1300,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       emit.burst(x, L.height(x, z) + 1, z - 6, 30, { color: 0xc9b99a, size: 3, grow: 8, life: 2, rise: 3, speed: 10, alpha: .7 })
     },
     update(t, dt, night, still, winter = 0, elapsed = dt) {
+      boats.visible = summerBoats(winter)
       statue.update(dt)
       if (schaktObj.visible) { yard.away(vehicles.dumpers?.kitAway?.()); yard.update(dt, vehicles.dumpers?.loading?.(), emit, still) }
       for (const q of roundStops) q.update(dt, vehicles.dumpers?.stopLoads?.(), emit, still, winter)

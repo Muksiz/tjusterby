@@ -5,6 +5,8 @@ import * as THREE from 'three/webgpu'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createWorldRenderer } from './material.js'
+import { createBudget } from './budget.js'
+import { walkMatrices, markCasters, CASTER_LAYER } from './scenewalk.js'
 import { setBoard, smooth } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
@@ -18,10 +20,12 @@ import { groundOf, ringsOf } from './roadland.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
 import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
+import { planGarages } from './garages.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
-import { planRocks, shoreStores, placeSigns, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
+import { planRocks, shoreStores, placeSigns, onMarket, marketCells, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
+import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
 import { planRefinery, levelRefinery, signAngle } from './refinery.js'
 import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
@@ -30,14 +34,19 @@ import { levelPlot, visitPlot, onPlot, plotPoly, PLOT } from './airport.js'
 import { cutOut, cutEnds, sinks } from './cuts.js'
 import { tunnelOn, tunnelY } from './tunnel.js'
 import { ALPHA } from '../map/style.js'
+import { placeHamari } from './hamari.js'
 import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
+import { buildChimneySmoke } from './chimneys.js'
+import { buildBalconySmokers } from './balconies.js'
+import { smoker } from '../assets/people/smoker.js'
 import { buildVehicles } from './vehicles.js'
 import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
-import { planner, smallStreets, byTime } from './ways.js'
-import { mapLimits } from './speeds.js'
+import { planner, smallStreets } from './ways.js'
+import { motorwayOf } from './motorway.js'
+import { mapLimits, townAt } from './speeds.js'
 import { faceStreets, gateTracks, placeDirt, fleetRoutes, junctionRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
@@ -45,7 +54,7 @@ import { TIPS, HAULS, TUNNEL, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, snowEnd, tipEn
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
-import { buildAirForest, buildBoats, buildGulls } from './nature.js'
+import { buildAirForest, buildBoats, buildCanoes, buildBeaches, buildGulls } from './nature.js'
 import { buildTanker } from './tanker.js'
 import { ROUTE } from './voyage.js'
 import { buildFishing } from './fishing.js'
@@ -69,7 +78,7 @@ import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
 import { buildSky } from './sky.js'
-import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
+import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
@@ -109,7 +118,11 @@ export async function createWorld(container, hooks, opts = {}) {
   setDetailLow(curQuality === 'low')
   const forceWebGL = Boolean(opts.forceWebGL) || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('webgl'))
   const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1))
+  // the frame budget (budget.js): when the frame rate stays low, the shadow map every second frame, the far cars looking
+  // round themselves less often, then fewer pixels; given back when there is room. ?nobudget: none of it
+  const budget = createBudget(), budgetOn = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobudget'))
+  const pixelRatio = () => Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1) * budget.settings.res
+  renderer.setPixelRatio(pixelRatio())
   renderer.shadowMap.enabled = curQuality === 'high'
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -121,6 +134,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const el = renderer.domElement
 
   const scene = new THREE.Scene()
+  // (its world matrices worked out once a frame, before it is drawn, passing by what is hidden and the static scenery:
+  // scenewalk.js. The renderer's own walk would run for the frame and again for the shadow map)
+  // (the scene itself never moves: with its matrix kept by hand, a frame does not mark everything under it as moved)
+  scene.matrixWorldAutoUpdate = false; scene.matrixAutoUpdate = false
   const bg = new THREE.Color(0xa9c4d6)
   scene.background = bg
   scene.fog = new THREE.Fog(bg, 1500, 9000)
@@ -144,9 +161,15 @@ export async function createWorld(container, hooks, opts = {}) {
   scene.add(hemi)
   const sun = new THREE.DirectionalLight(0xfff4e0, 3)
   sun.castShadow = curQuality === 'high'
+  // (drawn when the frame asks for it: every frame, or every second one on a tight budget, and whenever the shadow's
+  // frame moves: the frame loop sets needsUpdate)
+  sun.shadow.autoUpdate = false
   sun.shadow.mapSize.set(4096, 4096)
   sun.shadow.bias = -.0004
   sun.shadow.normalBias = .4
+  // (on the main map the shadow camera sees only the casters' layer, which the matrix walk keeps: scenewalk.js. Lovisa's
+  // scene is walked by three, its casters unmarked, so there it sees everything, as three's own shadow camera does)
+  const shadowLayers = () => { if (where === 'lovisa') sun.shadow.camera.layers.enableAll(); else sun.shadow.camera.layers.set(CASTER_LAYER) }
   scene.add(sun, sun.target)
   const sunDir = new THREE.Vector3(.45, .78, .44).normalize()
 
@@ -165,6 +188,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (places.rooms) places.rooms.cathedral = 25
   }
   // the game's places on this map, before anything is built on them
+  placeHamari(places.game)
   useGamePlaces(S, places.game ?? {})
   // (Kungsporten's car park turned with its stores, as the import placed them)
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
@@ -260,7 +284,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // game.js gameFootprints: Tolkis's pitches, Radio Gupi's hut and the rest stand where the map has houses)
   const foot = gameFootprints(places.game, places.rooms)
   const houses = houseList(hlist)
-    .filter(o => !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + Math.max(o.w, o.d) / 2) && L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2))
+    .filter(o => !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + Math.max(o.w, o.d) / 2) && L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onMarket(o.x, o.z, Math.max(o.w, o.d) / 2))
   // Borgå's red storehouses (strandbodar) on the river's east bank below Old Porvoo, as the board has them
   // (props.js shoreStores), where nothing else stands
   let riverStores = []
@@ -268,20 +292,19 @@ export async function createWorld(container, hooks, opts = {}) {
     const cat = origCathedral ?? places.sites?.cathedral
     if (cat) {
       const ok = (x, z, r) => L.roadD(x, z) > 4 && L.railD(x, z) > 8 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
-        !cathedralClearances(places.sites?.cathedral).some(c => Math.hypot(c.x - x, c.z - z) < c.r + r)
+        !cathedralClearances(places.sites?.cathedral).some(c => Math.hypot(c.x - x, c.z - z) < c.r + r + 1.5)
       // (the small houses the map has on the bank there give way to them)
       const { stores, gone } = shoreStores({ water, ok, houses, x0: cat[0] - 10, z0: cat[1] + 10, z1: cat[1] + 80 })
       for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-      houses.push(...stores)
       riverStores = stores
     }
   }
   // Old Porvoo (Gamla Borgå): historic wooden townhouses, converted 18th-century burgher mansions, and
   // Lilla kyrkan surrounding the hilltop cathedral (props.js planOldPorvoo + assets/buildings/oldporvoo.js)
-  let oldPorvooHouses = []
+  const oldPorvooHouses = [...riverStores]
   if (places.sites?.cathedral) {
     const okOld = (x, z, r) => !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
-      !onPlot(x, z, 6 + r) && !nearLots(laidLots, x, z, 4 + r) && !onLots(x, z, 2 + r) && !refPlan.onRefinery(x, z, 4 + r)
+      !onPlot(x, z, 6 + r) && !nearLots(laidLots, x, z, 4 + r) && !onLots(x, z, 2 + r) && !refPlan.onRefinery(x, z, 4 + r) && !onMarket(x, z, r)
     const { oldHouses, gone } = planOldPorvoo({
       site: places.sites.cathedral,
       houses,
@@ -292,14 +315,14 @@ export async function createWorld(container, hooks, opts = {}) {
       ok: okOld,
     })
     for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-    oldPorvooHouses = oldHouses
+    oldPorvooHouses.push(...oldHouses)
   }
-  const houseMesh = buildHouses(scene, houses, L.height)
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
+  if (places.sites?.cathedral) {
+    const pb = buildPorvooBridges(N, water)
+    if (pb.children.length) scene.add(pb)
+  }
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
-  // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
-  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD })
-  buildSigns(scene, signs, L.height)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
   if (places.sites?.kungsporten) {
     const [x, z, a] = places.sites.kungsporten, lot = kungsportenLot({ up: ROAD_UP, depth: 4 })
@@ -314,28 +337,35 @@ export async function createWorld(container, hooks, opts = {}) {
   const refSignA = signAngle(SITES.refSign, L.roads)
   // (the landmarks, the refinery and the game's places: no road through them either, roadtool.js)
   const siteList = [
+    ...marketCells(),
     ...refPlan.clearances(SITES.refSign, refSignA),
     ...cathedralClearances(places.sites?.cathedral).map(c => ({ x: c.x, z: c.z, w: c.r * 1.42, d: c.r * 1.42 })),
     ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
     ...gameFootprints(places.game, places.rooms, []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 })),
     ...globeKeepOut(...globeAt).map(([x, z, r]) => ({ x, z, w: r * 1.42, d: r * 1.42 }))]
-  const allHouses = [...houses, ...oldPorvooHouses]
+  const reserved = houseGrid([...oldPorvooHouses, ...plotPts, ...lotPoints(), ...siteList])
+  const garages = planGarages(houses, { height: L.height, roadD: L.roadD, railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
+  const houseMesh = buildHouses(scene, houses, L.height, garages)
+  // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
+  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
+  buildSigns(scene, signs, L.height)
+  const allHouses = [...houses, ...oldPorvooHouses, ...garages]
   const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...allHouses, ...siteList])
   let hg = freeOf([])
   {
     const sg = houseGrid(siteList)
     L.houses = allHouses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
     L.nearSite = (x, z, pad = 0) => !sg.free(x, z, pad)
-    L.keepOut = (x, z, pad = 0) => onPlot(x, z, pad) || onLots(x, z, pad) || refPlan.onRefinery(x, z, pad)
+    L.keepOut = (x, z, pad = 0) => onPlot(x, z, pad) || onLots(x, z, pad) || refPlan.onRefinery(x, z, pad) || onMarket(x, z, pad)
   }
   // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
   // (the trucks and buses keep to the main roads: ways.js smallStreets)
   // (and the background cars' trips weigh the streets the same: traffic.js)
   L.roadWeight = smallStreets(L.roads, N)
-  // each street's speed limit (speeds.js), on the map's streets and on the whole network the fleets may route over
-  L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads)
+  // each street's speed limit (speeds.js), lower in town, on the map's streets and on the whole network the fleets may route over
+  L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads, townAt(allHouses))
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
-  const ways = planner(fleetNet.graph, { weight: byTime(fleetNet === wholeNet ? wholeWeight : L.roadWeight, L.speedLimit), ok: r => !cutIds.has(r.id) })
+  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads) })
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
@@ -365,6 +395,12 @@ export async function createWorld(container, hooks, opts = {}) {
   L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   const emit = buildParticles(scene)
   emit.setQuality(curQuality)
+  const chimneySmoke = buildChimneySmoke(emit, houseMesh.smokers)
+  const balconySmokers = buildBalconySmokers(emit, houseMesh.balconies, i => {
+    const figure = smoker(i)
+    scene.add(figure)
+    return figure
+  })
   // Sköldvik oil refinery (refinery.js + places.js): full reworked plant, animated flare, stacks, workers and entrance sign
   const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA } })
   // (built on its embankment: under the track the ground is the bank's top, so buildRail lays a deck only on the viaducts,
@@ -482,7 +518,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box) }
     snowifyScene(scene); gemifyScene(scene)
   }
-  for (const o of [sites.bar, sites.barScreen, sites.gupiLow]) if (o) flood.add(o)
+  for (const o of [sites.bar, sites.gupiLow]) if (o) flood.add(o)
   // the hay bales on the fields nearest Tjusterby (world/towns.js), a click each for a little money (main.js hay), as
   // far round as on the board
   const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK })
@@ -512,9 +548,12 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
   // (the sea takes it)
+  // (the bathing beaches; none in Hammars, which the sea takes)
+  const beaches = (places.beaches ?? []).filter(b => Math.hypot(b.x - hamC[0], b.z - hamC[1]) > 58 * oldK + 30)
+  const beachDays = buildBeaches(L, scene, beaches, water)
   buildRocks(scene, planRocks(S, {
     sdf: L.sdf, roadD: L.roadD, railD: L.railD, field: farm,
-    free: (x, z) => hg.free(x, z, 3) && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10,
+    free: (x, z) => hg.free(x, z, 3) && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 && beaches.every(b => Math.hypot(b.x - x, b.z - z) > b.half + 4),
   }), L.height)
   // the fishing spot: in the bay east of the berth, a little out from the shore
   { const p = fishSpot(L.sdf, oldAt(FISH_SPOT.x, FISH_SPOT.z)); if (p) { FISH_SPOT.x = p[0]; FISH_SPOT.z = p[1] } }
@@ -522,6 +561,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // Snäckviken's snow globe, in its bay
   const globe = buildSnowGlobe(scene, globeAt, { quality: curQuality, reduce })
   const boats = buildBoats(L, scene, { z0: oldAt(0, 200)[1], n: 16 })
+  // canoes on the smaller lakes and rivers, off the roads and the railway, and out of Hammars (the sea takes it)
+  const canoes = buildCanoes(L, scene, { water, waterY, free: (x, z) => L.roadD(x, z) > 3 && L.railD(x, z) > 3 && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 })
   const gulls = buildGulls(scene, oldAt, L.height)
   // GEM-1's paperclips (world/gem.js), spreading as far over this map as over the board
   const gem = buildGem(L, scene, emit, { low: curQuality === 'low', k: oldK })
@@ -552,29 +593,30 @@ export async function createWorld(container, hooks, opts = {}) {
     while (dTheta < -Math.PI) dTheta += Math.PI * 2
     fly = { t: 0, dur, from: { target: controls.target.clone(), dist: sph.radius, phi: sph.phi, theta: sph.theta }, to: { target: new THREE.Vector3(...v.target), dist: v.dist, phi: v.phi, theta: sph.theta + dTheta } }
   }
-  // grabbing the map stops a flight; a followed vehicle stays followed, and a drag turns the view round it instead
-  // A followed vehicle stays followed whatever the camera does: the camera first glides onto it, then moves with it
-  // rigidly (folCam), so a drag still pans, turns or zooms the view and the offset the player chose is kept as the
-  // vehicle drives on
+  // Grabbing the map stops a flight; one on its way to a vehicle to follow goes on as following it.
+  // The camera is locked onto what is followed (camera.js followStep): the right button or a finger turns the view round
+  // it and the wheel or a pinch zooms straight at it, while a drag with the left button lets go of it (dragLetsGo, below)
   const folCam = { o: null, last: null }
   controls.addEventListener('start', () => {
-    if (fly?.follow && !follow) hooks.onFollow?.(null); fly = null
-    // (grabbing the map mid-glide: the view stays where the player took it)
-    if (follow && folCam.o === follow && !folCam.last) folCam.last = follow.getWorldPosition(new THREE.Vector3())
+    if (fly?.follow) startFollow(fly.follow)
+    fly = null
   })
-  const PAN = { left: controls.mouseButtons.LEFT, one: controls.touches.ONE }
-  function orbitFollow(on) {
-    controls.mouseButtons.LEFT = on ? THREE.MOUSE.ROTATE : PAN.left
-    controls.touches.ONE = on ? THREE.TOUCH.ROTATE : PAN.one
+  const PAN_ONE = controls.touches.ONE
+  function lockControls(on) {
+    controls.touches.ONE = on ? THREE.TOUCH.ROTATE : PAN_ONE
+    controls.zoomToCursor = !on
   }
   // ---------- following ----------
   // what can be followed: the player's vehicles (world/vehicles.js all, each an Object3D with userData.kind); the follow
   // chip's arrows go through their kinds in camera.js FOLLOW_ORDER
   const followable = vehicles.all
   // (in Lovisa its own: its vehicles and the freight train)
-  const followNow = () => where === 'lovisa' ? lv.followable() : followable
+  // (and the boats on the water: the tanker, sailing and motor boats, canoes and the anglers' rowboats)
+  const vessels = [tanker?.ship, ...boats.objects, ...canoes.objects, ...fishing.boats].filter(Boolean)
+  const followNow = () => where === 'lovisa' ? lv.followable() : [...followable, ...vessels]
   let autoFollow = opts.autoFollow !== false
-  function startFollow(o) { follow = o; fly = null; hooks.onFollow?.(o.userData.kind, o) }
+  // (afresh each time: where it was when last followed would jerk the view)
+  function startFollow(o) { follow = o; fly = null; folCam.last = null; hooks.onFollow?.(o.userData.kind, o) }
   const _fp = new THREE.Vector3()
   function followTo(o, dist = 80) {
     if (!o?.parent || cine) return
@@ -740,13 +782,18 @@ export async function createWorld(container, hooks, opts = {}) {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   // (the buildings named by what they are, for the tips: main.js tip)
   for (const t of sites.towers) t.userData.kind = 'krep'
-  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
+  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.marketObj, 'market'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
   // (the airport once it is open: its finished buildings, sites.js airport.done, named 'airport' in pick)
   const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
-  const pickables = () => [bales.mesh, sites.golden, ...followable, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
+  // (the canvas's place on the page, kept from the last resize and pointer entering it: the hover picks several times a
+  // second, and reading it fresh after the labels were moved would lay the page out again each time)
+  let elRect = null
+  el.addEventListener('pointerenter', () => { elRect = el.getBoundingClientRect() })
+  const rectOf = () => elRect ??= el.getBoundingClientRect()
   function pick(x, y) {
-    const r = el.getBoundingClientRect()
+    const r = rectOf()
     ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
     ray.setFromCamera(ndc, camera)
     // (the raycaster also hits hidden meshes, an unbuilt stage: the nearest one that is shown)
@@ -786,10 +833,10 @@ export async function createWorld(container, hooks, opts = {}) {
     meta: () => ({ board: where, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
     fps: () => api.fps,
     backend,
-    render: () => renderer.render(where === 'lovisa' ? lv.scene : scene, camera),
+    render: () => { if (where !== 'lovisa') walkMatrices(scene); renderer.render(where === 'lovisa' ? lv.scene : scene, camera) },
   })
   let down = null, mouse = null, hoverAcc = 0
-  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, Space/R up, C/F down, Shift fast;
+  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, R up, F down, Shift fast;
   // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
   const keys = createKeys()
   // (Space and the arrows would scroll the page, and Space press a button just clicked: the camera has them instead)
@@ -797,22 +844,20 @@ export async function createWorld(container, hooks, opts = {}) {
     const a = document.activeElement
     return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible'))
   }
-  const own = e => e.code.startsWith('Arrow') || e.code === 'Space'
-  // Space tapped (let go within SPACE_TAP ms): follow the vehicle nearest the middle of the view, or let go of the one
-  // followed; held longer, the camera up as before. While following, the arrows go to the next vehicle that way on the
+  const own = e => e.code.startsWith('Arrow')
+  // Space: follow the vehicle nearest the middle of the view, or let go of the one followed. While following, the arrows go to the next vehicle that way on the
   // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
   // otherwise)
-  const SPACE_TAP = 250
-  let spaceAt = null, spaceHeld = false
   const mods = e => e.ctrlKey || e.metaKey || e.altKey
   const following = () => follow ?? fly?.follow ?? null
+  const letGo = () => { fly = null; follow = null; hooks.onFollow?.(null) }
   const candidates = () => {
     const out = followNow().filter(o => o.visible !== false && o.parent).map(o => { o.getWorldPosition(_fp); return { x: _fp.x, z: _fp.z, o, go: () => startFollow(o) } })
     for (const c of dm.cars()) out.push({ x: c.x, z: c.z, car: c, go: () => dm.followCar(c) })
     return out
   }
   function spaceTap() {
-    if (following()) { fly = null; follow = null; hooks.onFollow?.(null); return }
+    if (following()) { letGo(); return }
     const list = candidates(), i = nearestIndex(list, controls.target.x, controls.target.z)
     if (i >= 0) list[i].go()
   }
@@ -824,17 +869,16 @@ export async function createWorld(container, hooks, opts = {}) {
     const i = followDirIndex(list, at, ARROW_DIRS[code](theta))
     if (i >= 0) list[i].go()
   }
-  const spaceHold = now => { if (spaceAt != null && !spaceHeld && now - spaceAt > SPACE_TAP) { spaceHeld = true; keys.down({ code: 'Space', ctrlKey: false, metaKey: false, altKey: false }) } }
   addEventListener('keydown', e => {
-    if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (spaceAt == null) spaceAt = performance.now(); return }
+    if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) spaceTap(); return }
     if (e.code.startsWith('Arrow') && !mods(e) && !typing(e) && following()) { e.preventDefault(); if (!e.repeat) arrowTo(e.code); return }
     if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
   })
   addEventListener('keyup', e => {
-    if (e.code === 'Space' && spaceAt != null) { e.preventDefault(); if (spaceHeld) keys.up(e); else spaceTap(); spaceAt = null; spaceHeld = false; return }
+    if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return } // (some browsers press a focused button on keyup)
     if (keys.up(e) && own(e) && !typing(e)) e.preventDefault()
   })
-  addEventListener('blur', () => { keys.clear(); rightDrag = false; spaceAt = null; spaceHeld = false })
+  addEventListener('blur', () => { keys.clear(); rightDrag = false })
   document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); rightDrag = false } })
   // releasing a right-click drag off the canvas (e.g. over the panel) would open the browser menu; suppress it, and if
   // a menu still opens (Firefox opens it on Shift+right-click regardless), drop held keys so none stick after it closes
@@ -843,12 +887,15 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('pointercancel', () => { rightDrag = false })
   addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
   addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
-  el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now() } })
-  el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
+  el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, mod: e.ctrlKey || e.metaKey || e.shiftKey } })
+  el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY)
+    // (not while the road tools drag something, with the controls off)
+    if (controls.enabled && following() && dragLetsGo(down, e)) letGo()
+  })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
     if (roadEd) return // (the road tools have the clicks)
-    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLIP || performance.now() - down.t > 600 || e.button !== 0) return
     let h = pick(e.clientX, e.clientY)
     // (debug mode: a junction's K label, a background car, or near a junction, unless one of the player's vehicles was hit)
     if (!e.shiftKey && !(h && followNow().includes(h.obj)) && dm.click(e.clientX, e.clientY, !!h)) return
@@ -878,7 +925,7 @@ export async function createWorld(container, hooks, opts = {}) {
       else { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 8, z: p.z }, 'Östbanan går inte till Lovisa än') }
     } else if (h.kind === 'lovisaSt') travel('main')
     else if (followNow().includes(h.obj)) startFollow(h.obj)
-    else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, 150, .85, 0), 2.4) }
+    else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, h.kind === 'market' ? 30 : 150, .85, 0), 2.4) }
   })
   // a double click on the ground flies in to it
   el.addEventListener('dblclick', e => {
@@ -896,8 +943,8 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!mouse) return
     if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
     let h = pick(mouse.x, mouse.y)
-    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
-    el.style.cursor = h ? 'pointer' : ''
+    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, rectOf()); if (g) h = { kind: 'mås', obj: g } }
+    if (el.style.cursor !== (h ? 'pointer' : '')) el.style.cursor = h ? 'pointer' : ''
     overlay.tip(h ? hooks.tip?.(h.kind, h) || null : null, mouse.x, mouse.y)
   }
 
@@ -916,16 +963,18 @@ export async function createWorld(container, hooks, opts = {}) {
   function resize() {
     VW = Math.max(1, container.clientWidth); VH = Math.max(1, container.clientHeight)
     renderer.setSize(VW, VH, false)
+    elRect = null
     frameView()
   }
   new ResizeObserver(resize).observe(container)
   resize()
 
   // ---------- every frame ----------
-  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0
+  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0, cpuAt = 0, cpuSum = 0, checkStill = null, stillAt = 0
   const off = new THREE.Vector3(), shakeOff = new THREE.Vector3()
   function frame(now) {
     requestAnimationFrame(frame)
+    cpuAt = performance.now()
     // Construction follows game time even at low frame rates. Keep physics steps small.
     const elapsed = Math.max(0, Math.min(1, (now - last) / 1000))
     const dt = Math.min(.1, elapsed)
@@ -941,7 +990,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (seasonMode === 'cycle') yearT += dt
     { const w = winterAt(seasonMode, yearT); if (w !== winter.on) { winter.set(w); lv?.winter.set(w) } }
     // a scripted camera (cinematic) overrides flights and following
-    orbitFollow(!!(follow || fly?.follow))
+    lockControls(!!(follow || fly?.follow))
     if (cine) { fly = follow = null; setView(cine(dt)) }
     if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
@@ -956,19 +1005,9 @@ export async function createWorld(container, hooks, opts = {}) {
       else {
         follow.getWorldPosition(_fp)
         if (folCam.o !== follow) { folCam.o = follow; folCam.last = null }
-        // (gliding on until the view is on the vehicle; then the vehicle's own motion, so the player's pan stays; a jump
-        // (a train re-entering, say) glides again)
-        const moved = folCam.last && _fp.clone().sub(folCam.last)
-        if (moved && moved.lengthSq() > 25 * 25) folCam.last = null
-        if (folCam.last) { controls.target.add(moved); camera.position.add(moved); folCam.last.copy(_fp) }
-        else {
-          const d = _fp.clone().sub(controls.target).multiplyScalar(Math.min(1, dt * 4))
-          controls.target.add(d); camera.position.add(d)
-          if (_fp.distanceToSquared(controls.target) < 1) folCam.last = _fp.clone()
-        }
+        followStep(folCam, _fp, camera.position, controls.target, dt)
       }
     }
-    spaceHold(performance.now())
     // (the keyboard moves the camera: that lets go of a vehicle or gull followed, or stops a flight, as a drag would)
     if (!cine && keyStep(keys, camera.position, controls.target, dt, null, { min: controls.minDistance, max: controls.maxDistance })) {
       fly = null
@@ -1000,7 +1039,9 @@ export async function createWorld(container, hooks, opts = {}) {
         sc.left = -s; sc.right = s; sc.top = s; sc.bottom = -s; sc.near = 10; sc.far = 3000
         sc.updateProjectionMatrix()
         sun.target.position.copy(controls.target)
+        sun.shadow.needsUpdate = true
       }
+      if (!budgetOn || budget.shadowNow()) sun.shadow.needsUpdate = true
       sun.position.copy(sun.target.position).addScaledVector(sunDir, 1200)
     } else {
       sun.target.position.copy(controls.target)
@@ -1020,7 +1061,7 @@ export async function createWorld(container, hooks, opts = {}) {
       lv.emit.setLight(sky.tint)
       lv.scene.environmentIntensity = scene.environmentIntensity
       waiting = lv.update(clock, frozen ? 0 : dt, night, reduce, { eye: camera.position, at: controls.target, dist, camera })
-      lv.overlay.update(camera, container.clientWidth, container.clientHeight, dt)
+      lv.overlay.update(camera, VW, VH, dt)
       renderer.render(lv.scene, camera)
       frames++
       if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now }
@@ -1030,6 +1071,8 @@ export async function createWorld(container, hooks, opts = {}) {
     winterK = winter.update(dt, camera, dist, pxScale, night)
     // (its glass and its snow go when GEM-1's paperclips take it)
     globe.update(frozen ? 0 : dt, { pxScale, night, gone: gem.stage != null && inGem(...globeAt) })
+    chimneySmoke(dt, camera.position, winter.on)
+    balconySmokers(dt, camera.position, night)
     emit.update(dt, reduce)
     flood.update(clock, dt, reduce, winterK > .5)
     if (felling != null) { felling = Math.min(1, felling + elapsed / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
@@ -1049,11 +1092,16 @@ export async function createWorld(container, hooks, opts = {}) {
     tanker?.update(clock, refOff, reduce, winterK)
     if (!reduce && !frozen) boats(clock, gem.stage != null ? inGem : null)
     if (!frozen) gulls(clock, night, reduce)
+    beachDays(!winter.on && winterK < .2 && night < .4 && !(gem.stage >= 3))
+    canoes(reduce || frozen ? 0 : clock, !winter.on && winterK < .2 && night < .4, gem.stage != null ? inGem : null)
     fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
     if (endAnim) { endAnim.t += elapsed; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     // (winter's speed caps on the roads: 100 km/h, 80 while it snows, speeds.js)
     vehicles.weather(winterK, winter.fall)
     vehicles.setRoadSnow(winter.on ? winter.roadSnow : null)
+    // (the background cars round where the camera looks look round themselves every frame, those further off 30 times a
+    // second: vehicles.js setFocus)
+    vehicles.setFocus(controls.target.x, controls.target.z, 80 + dist * .15, budget.settings.think)
     vehicles.update(clock, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
     sites.update(clock, frozen ? 0 : dt, night, reduce, winterK, frozen ? 0 : elapsed)
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
@@ -1063,7 +1111,7 @@ export async function createWorld(container, hooks, opts = {}) {
     houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist, camera)
-    overlay.update(camera, container.clientWidth, container.clientHeight, dt)
+    overlay.update(camera, VW, VH, dt)
     // (the world shudders while GEM-1's front moves)
     const quake = reduce ? 0 : gem.shake
     shakeOff.set(0, 0, 0)
@@ -1072,11 +1120,25 @@ export async function createWorld(container, hooks, opts = {}) {
       shakeOff.set((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)
       camera.position.add(shakeOff)
     }
+    if (checkStill && now - stillAt > 2000) { stillAt = now; checkStill() }
     // (api.noRender: the dev tools' fast-forward, the world updating without being drawn)
-    if (!api.noRender) renderer.render(scene, camera)
+    if (!api.noRender) { walkMatrices(scene); renderer.render(scene, camera) }
     if (quake > .02) camera.position.sub(shakeOff)
     frames++
-    if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now }
+    // (cpuMs: the main thread's time a frame, updating and handing the frame to the GPU, averaged over the second)
+    const cpuNow = performance.now() - cpuAt
+    cpuSum += cpuNow
+    if (budgetOn && budget.frame(elapsed * 1000, cpuNow)) applyBudget()
+    if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); api.cpuMs = +(cpuSum / frames).toFixed(2); frames = 0; fpsAt = now; cpuSum = 0 }
+  }
+  // (the frame budget's step changed: the resolution and the shadow map's size; how often the shadow map is drawn and the
+  // cars' looks follow it each frame)
+  let budgetRes = 1
+  function applyBudget() {
+    const b = budget.settings
+    if (b.res !== budgetRes) { budgetRes = b.res; renderer.setPixelRatio(pixelRatio()); resize() }
+    // (three's shadow node sizes its map from mapSize each time it draws it)
+    if (sun.shadow.mapSize.x !== b.shadowSize) { sun.shadow.mapSize.set(b.shadowSize, b.shadowSize); sun.shadow.needsUpdate = true }
   }
   const noop = () => {}
   // the table's colour by theme
@@ -1158,6 +1220,7 @@ export async function createWorld(container, hooks, opts = {}) {
       where = to
       const sc = to === 'lovisa' ? lv.scene : scene
       sc.add(hemi, sun, sun.target, sky.moon, sky.moon.target, sky.stars)
+      shadowLayers()
       overlay.show(to === 'main'); lv?.overlay.show(to === 'lovisa')
       overlay.tip(null)
       const v = views[to]
@@ -1185,9 +1248,12 @@ export async function createWorld(container, hooks, opts = {}) {
     closeRoads,
     get roadEditor() { return roadEd },
     fps: 0,
+    cpuMs: 0,
+    // the frame budget's step (budget.js STEPS: 0, all of it) and its frame rate
+    get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
     get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan } : null,
+    debug: import.meta.env.DEV ? { renderer, scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan } : null,
     setView,
     home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
     // a place on the main map (a golden bale): from Lovisa the player is taken home first
@@ -1321,7 +1387,7 @@ export async function createWorld(container, hooks, opts = {}) {
     setQuality(q) {
       const low = q === 'low'
       curQuality = low ? 'low' : 'high'
-      renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 2))
+      renderer.setPixelRatio(pixelRatio())
       resize()
       const shadowOn = !low
       renderer.shadowMap.enabled = shadowOn
@@ -1336,6 +1402,7 @@ export async function createWorld(container, hooks, opts = {}) {
       emit.setQuality(curQuality)
       sky.setQuality(curQuality)
       setDetailLow(low)
+      markCasters(scene)
       lv?.setQuality(curQuality)
     },
     screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r = el.getBoundingClientRect(); return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height } },
@@ -1383,9 +1450,26 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   api.setTheme(opts.theme)
   setView(home())
+  // The groups whose every object stands where its geometry is (no position, turn or scale of its own: the terrain, road,
+  // forest and house chunks, the sea), about 1100 objects: the walk over the scene each frame (scenewalk.js) passes them
+  // by, their matrices all the identity they start as. Every 2 s each is looked at again, and one where
+  // something has been moved since is walked as before (checkStill).
+  const STILL = new Set(['roads', 'ground', 'forest', 'houses', 'sea', 'lakes and rivers', 'oldPorvoo', 'porvooBridges', 'bales', 'beach things', 'rocks'])
+  const stills = scene.children.filter(o => STILL.has(o.name))
+  const identity = m => { const e = m.elements; for (let i = 0; i < 16; i++) if (e[i] !== (i % 5 === 0 ? 1 : 0)) return false; return true }
+  const unmoved = o => (o.matrixAutoUpdate || identity(o.matrix)) && o.position.x === 0 && o.position.y === 0 && o.position.z === 0 && o.quaternion.x === 0 && o.quaternion.y === 0 && o.quaternion.z === 0 && o.scale.x === 1 && o.scale.y === 1 && o.scale.z === 1 && !o.matrixWorldNeedsUpdate
+  const allUnmoved = g => { let ok = true; g.traverse(o => { if (ok && !unmoved(o)) ok = false }); return ok }
+  for (const g of stills) if (allUnmoved(g)) g.matrixWorldAutoUpdate = false
+  checkStill = () => { for (const g of stills) if (!g.matrixWorldAutoUpdate && !allUnmoved(g)) { g.matrixWorldAutoUpdate = true; if (import.meta.env.DEV) console.warn(`world: something in '${g.name}' moved; its matrices are updated every frame again`) } }
+  // (and the casters' layer over all of it, the frozen and hidden parts the walk passes by too)
+  const checkStill0 = checkStill
+  checkStill = () => { checkStill0(); markCasters(scene) }
   // Pre-compile WebGPU/WebGL 2 pipelines while the loading veil is still up to avoid a first-frame stall
+  markCasters(scene); shadowLayers()
+  walkMatrices(scene)
   try { await renderer.compileAsync?.(scene, camera) } catch { /* compiles lazily on first render */ }
   requestAnimationFrame(frame)
-  if (import.meta.env.DEV) window.__world = api
+  // (?bench: the production build's benchmark, tests/browser/performance.pw.js, reads fps, cpuMs and info)
+  if (import.meta.env.DEV || new URLSearchParams(location.search).has('bench')) window.__world = api
   return new Proxy(api, { get: (t, k) => k in t ? t[k] : typeof k === 'string' && k !== 'then' ? noop : undefined })
 }

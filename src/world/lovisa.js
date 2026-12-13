@@ -26,10 +26,12 @@ import { fromOld } from './scale.js'
 import { ALPHA } from '../map/style.js'
 import { actionsOf, replay, keepWhole, streetNet } from './roadgraph.js'
 import { routeKit, buildRail, buildTrack } from './infra.js'
-import { buildVehicles, MODELS, poseOnPath } from './vehicles.js'
+import { buildVehicles, MODELS, poseOnPath, addModel } from './vehicles.js'
+import { sopbil } from '../assets/vehicles/rubbishTruck.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { station, turnLoop } from './sites.js'
 import { buildParticles } from './particles.js'
+import { buildChimneySmoke } from './chimneys.js'
 import { buildOverlay } from './overlay.js'
 import { buildWinter, snowifyScene } from './winter.js'
 import { buildListener } from './listen.js'
@@ -44,6 +46,8 @@ import { crane } from '../assets/lovisa/harbourCrane.js'
 import { ship } from '../assets/lovisa/ship.js'
 import { dataCentre } from '../assets/lovisa/dataCentre.js'
 import { buildTable } from './table.js'
+import { motorwayOf } from './motorway.js'
+import { mapLimits, townAt } from './speeds.js'
 import { bags } from '../assets/lovisa/bags.js'
 
 // from (x, z) along (dx, dz) until the water is deeper than `deep` from the shore (sea.js seaSdf)
@@ -96,7 +100,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   })
   // the rubbish trucks' turning loop at Valkom, beside the heaps, off their way in from Borgå, and the houses off it
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
-  const P = planner(fleetNet.graph), from = westEdge(P)
+  const P = planner(fleetNet.graph, { motorway: motorwayOf(fleetNet.roads) }), from = westEdge(P)
   const loop = from && valkomLoop(L, P, SITES.dump, from, { room: 30, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 3 && natural(x, z) > .2 })
   L.loops = loop ? { valkom: loop } : {}
   const offLoop = o => !loop || Math.hypot(o.x - loop.C[0], o.z - loop.C[1]) > 16 + Math.max(o.w, o.d) / 2
@@ -122,6 +126,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     const e18Id = fleetNet.roads.filter(s => s.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.id, streetOf = L.net.street
     L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   }
+  L.speedLimit = mapLimits(L.roads, L.net.N, wholeNet?.roads, townAt(houses))
   L.map.home = SITES.square
   L.map.parks = []; L.map.meets = []; L.map.works = []
   L.map.lights = pickLights(L.net.graph, N, L.roads)
@@ -193,6 +198,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   dcObj.visible = dcBurnt.visible = false
   const emit = buildParticles(scene)
   emit.setQuality(quality)
+  const chimneySmoke = buildChimneySmoke(emit, houseMesh.smokers)
   // the riot on the square: people gather as Lovisa's anger climbs past 40, all of them by RIOT
   const CROWD = 70, cr2 = rng(83), crowd = []
   const [sx, sz] = SITES.square
@@ -240,6 +246,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
       L.height = L.groundY = g.height; L.roadD = g.roadD; L.beds = g.beds
     },
   }
+  addModel('sopbil', sopbil)
   const vehicles = buildVehicles(L, scene, infra, rail, emit, {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
   })
@@ -343,6 +350,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
         }
         people.instanceMatrix.needsUpdate = true
       }
+      chimneySmoke(dt, eye, wint.on)
       emit.update(dt, still)
       houseMesh.updateDetails(eye)
       forest.update(at, dist, camera)

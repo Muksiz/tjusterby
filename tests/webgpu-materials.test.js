@@ -30,6 +30,7 @@ import { flareFlame } from '../src/assets/buildings/refinery.js'
 import { BOARD, setBoard } from '../src/world/geo.js'
 import { amberGlow, beamMat, addBeams, beamPair, beamInstanced } from '../src/assets/vehicles/lights.js'
 import { MODELS } from '../src/assets/vehicles/models.js'
+import { sopbil } from '../src/assets/vehicles/rubbishTruck.js'
 import { raggCar } from '../src/assets/vehicles/raggare.js'
 import { cathedral } from '../src/assets/buildings/cathedral.js'
 import { dataCentre } from '../src/assets/buildings/dataCentre.js'
@@ -263,7 +264,11 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       const many = compileShaders(cars, isWebGPU)
       expect(many.vs.length).toBeGreaterThan(200)
       // (four vec4s per car for the instance matrix, four more for the rows)
-      expect(many.vs.match(/nodeAttribute\d+ : vec4|in vec4 nodeAttribute/g)?.length).toBe(8)
+      expect(many.vs.match(/nodeAttribute\d+ : vec4|in vec4 nodeAttribute/g)?.length).toBe(4)
+      for (const name of ['bH0', 'bH1', 'bD0', 'bD1']) {
+        expect(many.vs).toContain(isWebGPU ? `${name} : vec4` : `in vec4 ${name}`)
+        expect(cars.geometry.getAttribute(name).isInstancedBufferAttribute).toBe(true)
+      }
       expect(many.fs.length).toBeGreaterThan(100)
       // (the pull towards the camera is in positionNode: three's own vertex stage, the instance matrix with it, stays)
       expect(mat.vertexNode).toBeFalsy()
@@ -403,8 +408,8 @@ describe('reversed-depth frustum culling (scenery.js)', () => {
 describe('full-scene WorldStandardMaterial audit across asset families', () => {
   test('every MeshStandardMaterial built by src/assets/ families is a WorldStandardMaterial', () => {
     const samples = [
-      MODELS.traktor(), MODELS.lastbil(0), MODELS.dumper(), MODELS.buss(), MODELS.sopbil(),
-      MODELS.lowboy(), MODELS.digger(), MODELS.ville(), MODELS.tagCar(true, true), MODELS.freight(true),
+      MODELS.traktor(), MODELS.lastbil(0), MODELS.dumper(), MODELS.buss(), sopbil(),
+      MODELS.dragbil(), MODELS.lavett(), MODELS.digger(), MODELS.ville(), MODELS.tagCar(true, true), MODELS.freight(true),
       raggCar('yank', rng(3)), raggCar('volvo', rng(3)),
       cathedral(), dataCentre(0), pitch(), rink(), towerModel(),
       fort(), plant(), crane(), sailboat(HULLS[0]), person(0, true), envelope(),

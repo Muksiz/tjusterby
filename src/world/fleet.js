@@ -2,12 +2,13 @@
 // found along the streets (ways.js) instead of the old board's hand-written ones (world/infra.js), and built with its
 // route builder (routeKit), so world/vehicles.js drives them as it does there. Also where the dump trucks tip and the
 // haul tracks to the building sites (world/land.js TIPS, HAULS), worked out afresh for this map.
-import { lerp, sampleCurve, BOARD } from './geo.js'
+import { lerp, sampleCurve, BOARD, Path } from './geo.js'
 import {
   SITES, DC_SPOTS, oldAt, BUS_ST, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelAt, TIPS, TIP_SPEC, SNOW_TIPS, SNOW_TIP_SPEC, WINTER_SPEC, SNOW_PILES, GRAVEL_PITS, PILE_NAMES, PIT_NAMES, HAULS,
   tipEnd, snowEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
 } from './land.js'
 import { AIR } from '../data.js'
+import { hopPieces } from './motorway.js'
 import { planner, spurNear, shoreSpur, pointOn, nearJunction } from './ways.js'
 
 // Kullo åkeri's depot and Box Schakt's yard turned so their gates (each on its +z side) face the street nearest them,
@@ -175,32 +176,39 @@ export function haulTrack(P, to, ok, { reach = 240, step = 3, pad = 0, gap = 30 
 // street nearest, round the roundabouts on it (a street's piece ends where it meets a ring, not at the ring's middle);
 // { pieces, from, to: the street points }, or null when there is none. offRoad(a, b): a track on the ground between two
 // points off the road, if they are apart.
-const MERGE_RUN = 16
 export function streetWays(L, kit, P) {
   const { ringWay, toRing } = kit, roadOf = id => L.net.street?.(id) ?? L.net.graph.roads[id]
   const ringOf = n => ({ at: n.ring.at, ro: n.ring.ro, ri: n.ring.ri, y: n.ring.y })
-  function streets(a, b) {
-    const A = P.snap(...a), B = P.snap(...b)
+  function streets(a, b, e18 = true) {
+    // (the motorway's end at the map's edge, or the street nearest)
+    const end = p => P.ends?.find(e => Math.hypot(e.p[0] - p[0], e.p[1] - p[1]) < .5) ?? P.snap(...p), A = end(a), B = end(b)
     if (!A || !B) return null
-    const legs = P.way(A, B)
+    const legs = P.way(A, B, e18)
     if (!legs) return null
     const out = []
     legs.forEach((l, i) => {
+      if (l.hop) { out.push(...hopPieces(l.hop)); return }
       if (l.ring) { const rb = ringOf(l.ring); out.push(ringWay(rb)(toRing(rb, l.from).at(-1), toRing(rb, l.to).at(-1))); return }
       const prev = legs[i - 1], next = legs[i + 1]
-      // (on to the motorway off a ramp, or off it on to one: its piece starts (ends) MERGE_RUN on from where the ramp's tip
-      // is beside it, so the way slants across from the tip into the lane, as a merge lane runs, not straight across)
-      const kind = id => L.net.graph.roads[id]?.kind, e18 = kind(l.id) === 'e18', dir = Math.sign(l.s1 - l.s0) || 1
-      const run = Math.min(MERGE_RUN, Math.abs(l.s1 - l.s0) / 3)
-      const s0 = e18 && kind(prev?.id) === 'ramp' ? l.s0 + dir * run : l.s0, s1 = e18 && kind(next?.id) === 'ramp' ? l.s1 - dir * run : l.s1
-      const p0 = prev?.ring ? toRing(ringOf(prev.ring), l.id).at(-1) : pointOn(roadOf(l.id), s0)
-      const p1 = next?.ring ? toRing(ringOf(next.ring), l.id).at(-1) : pointOn(roadOf(l.id), s1)
+      const p0 = prev?.ring ? toRing(ringOf(prev.ring), l.id).at(-1) : pointOn(roadOf(l.id), l.s0)
+      const p1 = next?.ring ? toRing(ringOf(next.ring), l.id).at(-1) : pointOn(roadOf(l.id), l.s1)
       out.push([l.id, p0, p1, 1.3])
     })
-    return { pieces: out, from: A.p, to: B.p, len: legs.reduce((t, l) => t + (l.ring ? 0 : Math.abs(l.s1 - l.s0)), 0) }
+    return { pieces: out, from: A.p, to: B.p, len: legs.reduce((t, l) => t + (l.ring ? 0 : l.hop ? l.hop.len : Math.abs(l.s1 - l.s0)), 0), e18: legs.some(l => l.hop) }
   }
+  // (the same without the motorway: for the trips driven out and back along one path, which its one-way ramps can't be)
+  const plain = (a, b) => streets(a, b, false)
   const offRoad = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 1.5 ? [['field', a, b, 0]] : []
-  return { streets, offRoad }
+  return { streets, plain, offRoad }
+}
+
+// a path turned end for end (infra.js route's: its lane stays on the side it was on, driven against its s as poseOnPath
+// does with dir -1)
+export function turned(P) {
+  const n = P.n, Q = new Path(Array.from({ length: n }, (_, i) => [P.x[n - 1 - i], P.z[n - 1 - i]]), null)
+  for (let i = 0; i < n; i++) Q.y[i] = P.y[n - 1 - i]
+  Q.ids = [...P.ids].reverse(); Q.lane = [...P.lane].reverse(); Q.laneAt = s => P.laneAt(P.len - s); Q.e18 = P.e18
+  return Q
 }
 
 // Debug mode's summoned vehicles (vehicles.js debugSummon): ways through junction node (a graph node, not a
@@ -209,8 +217,7 @@ export function streetWays(L, kit, P) {
 // way from (and to) the same arm, so two summoned at the same end do not stand on each other. Returns the paths.
 export function junctionRoutes(L, kit, node, { reach = 60, P = planner(L.net.graph) } = {}) {
   if (!node || node.ring) return []
-  // (each driven out and back along itself: the streets both ways)
-  const { streets } = streetWays(L, kit, P.twoWay?.() ?? P), R = L.net.graph.roads
+  const { streets } = streetWays(L, kit, P), R = L.net.graph.roads
   const arms = []
   for (const m of node.m) {
     const r = R[m.id]
@@ -232,8 +239,7 @@ export function junctionRoutes(L, kit, node, { reach = 60, P = planner(L.net.gra
 // yard, loadAt, dock, jobs, coffee, hax.
 export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   const { route, track } = kit
-  const { offRoad } = streetWays(L, kit, P)
-  let { streets } = streetWays(L, kit, P)
+  const { streets, plain, offRoad } = streetWays(L, kit, P)
   const routes = {}
 
   // ----- Kullo åkeri's tankers -----
@@ -282,8 +288,8 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
       back: bz => { const Q = route([outt(sBack.from), ...sBack.pieces, ...offRoad(sBack.to, lotIn), toBay(bz)]); Q.zoneEnd = nearS(Q, snigelAt(T.clear, T.outZ)); Q.unload = 10; return Q },
     }
     // off the board: each tanker that is not for Snigel has a destination of its own (exits): first the street ends at
-    // the board's edge beside where the E18 leaves it (east towards Kotka, west towards Borgå: the haul goes on along
-    // the motorway from there), then the other main roads' ends (L.roadWeight 1: not the small streets), the nearest
+    // the E18's own ends at the board's edge (east towards Kotka, west towards Borgå; with no way onto it, the street end
+    // nearest), then the other main roads' ends (L.roadWeight 1: not the small streets), the nearest
     // the depot first. Ends within EXIT_GAP of one another count as one
     const weight = L.roadWeight ?? (() => 1), G = L.net.graph.roads, EXIT_GAP = 80
     const ends = []
@@ -293,7 +299,8 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     const exits = []
     const add = (e, label) => { if (e && !exits.some(x => d2(x.p, e.p) < EXIT_GAP)) exits.push({ ...e, label }) }
     for (const q of [...e18].sort((a, b) => b[0] - a[0])) {
-      const near = [...ends].sort((a, b) => d2(a.p, q) - d2(b.p, q))[0]
+      // (out on the motorway itself where they can, else by the street that leaves the map nearest it)
+      const onIt = streets(lotOut, q) && streets(q, lotIn), near = onIt ? { p: q, id: 'e18' } : [...ends].sort((a, b) => d2(a.p, q) - d2(b.p, q))[0]
       add(near, q[0] > BOARD.x1 * .5 ? 'Mot Kotka via E18' : 'Mot Borgå via E18')
     }
     const depot = SITES.depot
@@ -313,8 +320,6 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   }
 
   // ----- Box Schakt's dump trucks -----
-  // (they drive each way back along itself: on the streets both ways, not the motorway's one-way ramps)
-  ;({ streets } = streetWays(L, kit, P.twoWay?.() ?? P))
   // every trip starts at the loading spot in the yard (as on the board: on the gravel, 'field' pieces with points of
   // their own, a unit apart), out through the gate and on to the street nearest it
   const Y = SCHAKT_YARD
@@ -330,24 +335,37 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   const smoothK = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
   const laneOut = p => 1.6 * smoothK(Y.home[1], Y.home[1] + 6, yardZ(p))
   const gateL = schaktAt(Y.gate, 28)
-  const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, laneOut]
+  const yardOut = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]) }, null, laneOut], yardIn = ['field', { pts: yardPts([Y.home, [Y.gate, 28]]).reverse() }, null, laneOut]
   // (from the gate to a point, and back from it to the gate. The track from the gate out to the street has two lanes as
   // the yard has, so one coming in passes one going out: on the middle of it they met nose to nose)
   const gateTrack = (a, b) => offRoad(a, b).map(pc => [pc[0], pc[1], pc[2], 1.6])
-  const fromYard = to => { const w = streets(gateL, to); return w && [yardOut, ...gateTrack(gateL, w.from), ...w.pieces] }
+  const fromYard = to => { const w = plain(gateL, to); return w && [yardOut, ...gateTrack(gateL, w.from), ...w.pieces] }
+  // A trip to a place off the streets and home again: tail, its pieces from the street point `to` to the place, and back,
+  // those pieces the other way. Where a way there or home takes the motorway, with its one-way ramps, the way home is a
+  // path of its own: P.hem, laid out as it is driven and turned round to run from home (vehicles.js roam)
+  const trip = (to, tail, back) => {
+    const w = streets(gateL, to), h = streets(to, gateL)
+    if (!w || !h || (!w.e18 && !h.e18)) { const q = fromYard(to); return q && route([...q, tail]) }
+    const P = route([yardOut, ...gateTrack(gateL, w.from), ...w.pieces, tail])
+    P.hem = homeWay([back, ...h.pieces, ...gateTrack(h.to, gateL), yardIn])
+    return P
+  }
+  const homeWay = pieces => Object.assign(turned(route(pieces)), { isHem: true })
   // the tips (TIPS): each truck to one, along the streets and the spur to its end
   const tipWay = k => ['field', TIPS[k][0], tipEnd(TIPS[k]), 0]
   routes.dumpers = {}
   for (const k of Object.keys(TIPS)) {
-    const w = fromYard(TIPS[k][0])
-    if (w) routes.dumpers[k] = route([...w, tipWay(k)])
+    const Q = trip(TIPS[k][0], tipWay(k), ['field', tipEnd(TIPS[k]), TIPS[k][0], 0])
+    if (Q) routes.dumpers[k] = Q
   }
   // the snow tip (SNOW_TIPS), in winter: out along its spur to the bank as to a tip (snowTip: the snow goes into the river
   // there, and a loader fills the truck with gravel for the way home)
   routes.snowTips = {}
   for (const [k, sp] of Object.entries(SNOW_TIPS)) {
-    const w = fromYard(sp[0])
-    if (w) routes.snowTips[k] = Object.assign(route([...w, ['field', sp[0], snowEnd(sp), 0]]), { snowTip: k })
+    // (only ever driven home: the trucks come to it from a snow pile)
+    const h = streets(sp[0], gateL), w = h?.e18 ? null : fromYard(sp[0])
+    const Q = h?.e18 ? homeWay([['field', snowEnd(sp), sp[0], 0], ...h.pieces, ...gateTrack(h.to, gateL), yardIn]) : w && route([...w, ['field', sp[0], snowEnd(sp), 0]])
+    if (Q) routes.snowTips[k] = Object.assign(Q, { snowTip: k })
   }
   for (const [k, Q] of Object.entries(routes.dumpers)) Q.tipKey = k
   // the winter round's legs (vehicles.js roam's chain): from one stop's patch back out along its spur, by the streets
@@ -379,17 +397,17 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   // the building sites (HAULS): along the streets to where its haul track leaves the road, and along it
   routes.jobs = {}
   for (const [id, h] of Object.entries(HAULS)) {
-    const w = fromYard(h[0])
-    if (!w) continue
+    const Q = trip(h[0], ['field', h[0], haulEnd(h), 0], ['field', haulEnd(h), h[0], 0])
+    if (!Q) continue
     const room = HAUL_ROOM[id] ?? (Math.hypot(haulEnd(h)[0] - h[0][0], haulEnd(h)[1] - h[0][1]) >= 45 ? 2 : 1)
-    routes.jobs[id] = Object.assign(route([...w, ['field', h[0], haulEnd(h), 0]]), { job: true, room })
+    routes.jobs[id] = Object.assign(Q, { job: true, room })
   }
   // coffee at Biltema: to the street nearest the car park, in along the lane in front of the bays and nose in to one
   // (as on the board: backOut, where it reverses out to)
   {
     const [ox, oz] = SITES.biltema, a = SITES.biltemaA, c = Math.cos(a), s = Math.sin(a)
     const bilAt = (lx, lz) => [ox + lx * c + lz * s, oz - lx * s + lz * c], bilY = L.height(ox, oz) + ROAD_UP
-    const gate = bilAt(-1, 22), sw = streets(gateL, gate)
+    const gate = bilAt(-1, 22), sw = plain(gateL, gate)
     if (sw) routes.coffee = Array.from({ length: 10 }, (_, i) => {
       const bx = -12.6 + i * 3.2, onLot = [...track(gate, bilAt(bx, 15)), ...track(bilAt(bx, 15), bilAt(bx, 7)).slice(1)].map(p => Object.assign(p, { y: bilY }))
       const Q = route([yardOut, ...gateTrack(gateL, sw.from), ...sw.pieces, ...offRoad(sw.to, gate), ['lot', { pts: onLot }, null, 0]])

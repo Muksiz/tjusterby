@@ -13,8 +13,8 @@ import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, S
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
 import { vehicle } from '../assets/vehicles/parts.js'
-import { KINGPIN, TRAILER_AXLE, CAB_AXLES } from '../assets/vehicles/tanker.js'
-import { LOWBOY_DECK, LOWBOY_NOSE } from '../assets/vehicles/lowboy.js'
+import { KINGPIN, TRAILER_AXLE, CAB_AXLES, hitch } from '../assets/vehicles/tanker.js'
+import { DECK_X, DECK_Y, RAMP_FOOT } from '../assets/vehicles/lavett.js'
 import { turnsCached, blinkSide } from './blinker.js'
 import { amberGlow, flareTex, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
 import { locoGeo, midGeo } from '../assets/vehicles/train.js'
@@ -23,10 +23,11 @@ import { carGeo, carLamps } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
-import { kmh, VEHICLE_MAX, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
+import { kmh, VEHICLE_MAX, villeSpeed, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
 import { fieldRows } from './game.js'
 
-// articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles, o
+// articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles (or a
+// rigid one with o.userData.axles, the bus, by them: dragAxles), o
 // just posed on a path at s (on: { P, s, dir, m }, m: the lane it is in, as poseOnPath's offset is multiplied: -1 out in
 // the other lane, overtaking). Its front axle (CAB_AXLES[0] ahead of its origin) runs in the lane; its rear axle is
 // dragged after it, the wheelbase behind (a tractrix: it heads for the front axle wherever that has gone), and the
@@ -40,9 +41,19 @@ import { fieldRows } from './game.js'
 const FOLD = .8, _ta = [0, 0, 0]
 export function articulate(o, on = null) {
   const tr = o.userData.trailer
-  if (!tr) return
+  if (!tr) {
+    // (a rigid one with its axles, the bus: the front axle in the lane, its axle's way ahead of s; past the path's ends
+    // ahead of the pose)
+    const ax = o.userData.axles
+    if (!ax) return
+    if (!on) { o.userData.rig = null; return }
+    const FA = ax[0] * (o.base ?? 1), sf = on.s + on.dir * FA
+    if (sf >= 0 && sf <= on.P.len) { on.P.side(sf, on.P.laneAt(sf) * on.dir * (on.m ?? 1), _ta); dragAxles(o, [_ta[0], _ta[2]]) }
+    else dragAxles(o, [o.position.x + Math.cos(o.rotation.y) * FA, o.position.z - Math.sin(o.rotation.y) * FA])
+    return
+  }
   if (!on) { o.userData.rig = null; tr.rotation.y = 0; return }
-  const k = o.base ?? 1, KP = KINGPIN * k, L = -TRAILER_AXLE * k, FA = CAB_AXLES[0] * k, RA = CAB_AXLES[1] * k, WB = FA - RA
+  const k = o.base ?? 1, KP = KINGPIN * k, L = -(tr.userData.axle ?? TRAILER_AXLE) * k, FA = CAB_AXLES[0] * k, RA = CAB_AXLES[1] * k, WB = FA - RA
   let yaw = o.rotation.y, fx = Math.cos(yaw), fz = -Math.sin(yaw)
   // the front axle: in the lane, FA ahead of s (or where the pose put it, past the path's end)
   const sf = on.s + on.dir * FA
@@ -71,6 +82,25 @@ export function articulate(o, on = null) {
   T[0] = hx - Math.cos(ty) * L; T[1] = hz + Math.sin(ty) * L
   tr.rotation.y = rel
 }
+// dragAxles(o, F): steer a rigid truck (o.userData.axles: x of its front axle and of the axis its rear wheels turn about,
+// in its own frame) by them: its front axle at F (world x, z), its rear axis dragged after it, the wheelbase behind (a
+// tractrix, as articulate's tractor), and the truck along them; so on a bend its back cuts inside. Where it was put down
+// somewhere new (the front axle jumped, or the rig cleared: o.userData.rig = null after a turn off the path) the rear
+// axis starts in line behind it, along its pose's heading
+export function dragAxles(o, F) {
+  const ax = o.userData.axles
+  if (!ax) return
+  const k = o.base ?? 1, FA = ax[0] * k, RA = ax[1] * k, WB = FA - RA
+  let rig = o.userData.rig
+  if (!rig || Math.hypot(F[0] - rig.F[0], F[1] - rig.F[1]) > 8 * k) {
+    const fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
+    rig = o.userData.rig = { F, R: [F[0] - fx * WB, F[1] - fz * WB] }
+  }
+  const R = rig.R, dx = F[0] - R[0], dz = F[1] - R[1], d = Math.hypot(dx, dz) || 1
+  R[0] = F[0] - dx / d * WB; R[1] = F[1] - dz / d * WB; rig.F = F
+  const yaw = Math.atan2(-dz, dx)
+  o.rotation.y = yaw; o.position.x = R[0] - Math.cos(yaw) * RA; o.position.z = R[1] + Math.sin(yaw) * RA
+}
 // the high beams flashed: on and off twice a second while v.flash counts down
 export const flashOf = v => v.flash > 0 && (v.flash % .5) < .25 ? 1 : 0
 
@@ -92,7 +122,9 @@ const BUS_BLINK = 1.3, BUS_BESIDE = 1.5
 const sized = (o, k) => { o.base = k; o.scale.setScalar(k); return o }
 // the models as sized on the board (the assets' own, BASE_MODELS, stay at their own size)
 export const MODELS = { ...BASE_MODELS }
-for (const k of ['traktor', 'lastbil', 'dumper', 'lowboy', 'digger', 'sopbil', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
+for (const k of ['traktor', 'lastbil', 'dumper', 'dragbil', 'lavett', 'digger', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
+// (the rubbish truck: added by lovisa.js, sized here, when Lovisa is built: the main game never loads it)
+export const addModel = (k, f) => { MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
 { const f = MODELS.ville; MODELS.ville = (...a) => sized(f(...a), CAR_SIZE) }
 const baseOf = o => o.base ?? 1
 
@@ -107,7 +139,7 @@ function legPos(D, V, A, t) {
   return .5 * A * ta * ta + vm * (t - ta)
 }
 
-const _p = [0, 0, 0], _q = [0, 0, 0]
+const _p = [0, 0, 0], _q = [0, 0, 0], _cd = [0, 0]
 // put obj between two points on a path at s±wb/2, offset sideways
 export function poseOnPath(obj, path, s, off, wb, dir) {
   path.side(s - dir * wb / 2, off, _p); path.side(s + dir * wb / 2, off, _q)
@@ -243,7 +275,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // Fredsgatan's junction a few units off)
     const grouped = light.group.length > 1
     for (const m of movers) if (!(grouped && m.ref?.why)) for (const k of [-.9, 0, .9]) if (inBox(light, m.x + m.hx * m.half * k, m.z + m.hz * m.half * k)) return true
-    for (const c of cars) if (c.P && shown(c) && !(c.wait > 0) && !(c.ghost > 0) && !(grouped && c.held > 1 && (c.why === 'car' || c.why === 'mover')) && !(c.why === 'light' && c.v < .5) && (inBox(light, c.x, c.z) || inBox(light, c.x - c.hx * CAR_L / 2, c.z - c.hz * CAR_L / 2))) return true
+    // (only the cars near it: the grid made at the start of the frame, gridCars, of every car on the road; one in the box
+    // has its middle or its back within the box's radius, so within that and half a car)
+    for (const j of nearCars(light.x, light.z, light.stop + CAR_L)) { const c = cars[j]; if (c.P && shown(c) && !(c.wait > 0) && !(c.ghost > 0) && !(grouped && c.held > 1 && (c.why === 'car' || c.why === 'mover')) && !(c.why === 'light' && c.v < .5) && (inBox(light, c.x, c.z) || inBox(light, c.x - c.hx * CAR_L / 2, c.z - c.hz * CAR_L / 2))) return true }
     return false
   }
   // (a truck or bus half long, going dir past the light X on its path's lights Xs: how far back of the car's stop line
@@ -292,7 +326,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   function laneBusy(o, self, back, front) {
     const x = o.position.x, y = o.position.y, z = o.position.z, fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
     for (const m of movers) if (m.ref !== self && besideIn(x, y, z, fx, fz, m.x, m.y, m.z, m.hx, m.hz, back + m.half, front + m.half)) return true
-    for (const c of cars) if (c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c) && besideIn(x, y, z, fx, fz, c.x, c.y, c.z, c.hx, c.hz, back + CAR_L / 2, front + CAR_L / 2)) return true
+    // (the cars from the grid, gridCars: those beside it are within its reach back or ahead and 5.4 to the side)
+    for (const j of nearCars(x, z, Math.max(back, front) + CAR_L / 2 + 6)) { const c = cars[j]; if (c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c) && besideIn(x, y, z, fx, fz, c.x, c.y, c.z, c.hx, c.hz, back + CAR_L / 2, front + CAR_L / 2)) return true }
     return false
   }
   // how far (x, z) is from m's body: a line from its back to its front (half: its half length), a little in from each end
@@ -347,10 +382,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // to anything whose body is on it: round a roundabout or a bend too, where clearAhead's straight look misses things.
   // Returns the gap; pathBy: what is there
   let pathBy = null
-  const _pw = [0, 0]
+  const _pw = [0, 0], _pcm = [], _pcc = []
   function pathClear(P, s, dir, half, self, reach = 24, m = 1) {
     let best = Infinity; pathBy = null
     const hw = self?.hw ?? 1.2
+    // (what could be near any point it looks at, found once: every point lies within half + reach of where it is, and
+    // a lane or two to the side; then each point takes those of them near it, in the same order as a look of its own)
+    P.at(clamp(s, 0, P.len), _pc)
+    const cx = _pc[0], cz = _pc[2], far = half + reach + 12
+    _pcm.length = 0; _pcc.length = 0
+    for (const ui of nearMovers(cx, cz, far + (moverHalf + 3) * 1.5)) _pcm.push(ui)
+    for (const j of nearCars(cx, cz, far + 8)) _pcc.push(j)
     for (let k = half + 1; k <= half + reach; k += 1.5) {
       const sk = s + dir * k
       if (sk < 0 || sk > P.len) break
@@ -359,7 +401,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // (the way it goes there: something facing it counts only right in its lane, not one beside it, waiting by the lane
       // beside to come into a roundabout, unless it is out passing in this lane)
       const w = P.dir(sk, 2, _pw), wx = w[0] * dir, wz = w[1] * dir
-      for (const ui of nearMovers(x, z, moverHalf + 3)) {
+      for (const ui of _pcm) {
         const u = movers[ui]
         if (u.ref === self || Math.abs(u.x - x) > u.half + 3 || Math.abs(u.z - z) > u.half + 3 || Math.abs(u.y - y) > 2.5) continue
         if (meets(u, self, wx, wz)) { if (bodyD(x, z, u.x, u.z, u.hx, u.hz, u.half) < hw + .2) { best = g; pathBy = u.ref; break } continue }
@@ -369,7 +411,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (rectD(x, z, u) < hw + (facing ? -.15 : -.05)) { best = g; pathBy = u.ref; break }
       }
       if (best < Infinity) break
-      for (const j of nearCars(x, z)) {
+      for (const j of _pcc) {
         const c = cars[j]
         if (!c.P || c.wait > 0 || c.ghost > 0 || !shown(c) || Math.abs(c.x - x) > 5 || Math.abs(c.z - z) > 5 || Math.abs(c.y - y) > 2.5) continue
         if (rectD(x, z, c, CAR_L / 2, CAR_HW) < hw + (c.hx * wx + c.hz * wz < -.3 ? -.15 : -.05)) { best = g; pathBy = c; break }
@@ -390,16 +432,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     return false
   }
-  // how fast the player's trucks go at s along P, as a share of their top speed (80 km/h, speeds.js): the street's
+  // how fast the player's trucks go at s along P, as a share of their top speed (92 km/h, speeds.js): the street's
   // limit, slow in car parks, across fields, in loops and round roundabouts, and near Kungsporten, Kullo åkeri, Box
   // Schakt, Biltema and Snigel (pacedAt: the same, smoothed over a few units either side)
+  const SLOW = 36 / VEHICLE_MAX.lastbil, NEAR = 40 / VEHICLE_MAX.lastbil // (36 and 40 km/h)
   const SLOW_IDS = new Set(['lot', 'field', 'loopin', 'loopout', 'ring']), SLOW_NEAR = [[SITES.kungsporten, 45], [SITES.depot, 45], [SITES.schakt, 40], [SITES.biltema, 32], [SITES.snigel, 32]]
-  const limitOf = L.speedLimit ?? (id => id === 'e18' || id.startsWith('ramp') ? 120 : 64)
+  const limitOf = L.speedLimit ?? (id => id === 'e18' || id.startsWith('ramp') ? 120 : 80)
   const paceAt = (P, s) => {
     const id = P.ids?.[P.index(clamp(s, 0, P.len))] ?? ''
-    let f = SLOW_IDS.has(id) ? .45 : Math.min(1, limitOf(id) / VEHICLE_MAX.lastbil)
     P.at(clamp(s, 0, P.len), _pc)
-    for (const [[x, z], r] of SLOW_NEAR) { const d = Math.hypot(_pc[0] - x, _pc[2] - z); if (d < r) f = Math.min(f, lerp(.5, f, smooth(r * .4, r, d))) }
+    let f = SLOW_IDS.has(id) ? SLOW : Math.min(1, limitOf(id, _pc[0], _pc[2]) / VEHICLE_MAX.lastbil)
+    for (const [[x, z], r] of SLOW_NEAR) { const d = Math.hypot(_pc[0] - x, _pc[2] - z); if (d < r) f = Math.min(f, lerp(NEAR, f, smooth(r * .4, r, d))) }
     return f
   }
   const pacedAt = (P, s) => (paceAt(P, s - 6) + paceAt(P, s) + paceAt(P, s + 6)) / 3
@@ -449,7 +492,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (along > 0 && along < reach && along < best && Math.abs(dx * fz - dz * fx) < 5.5 && Math.abs(py - y) < 3 && hx * fx + hz * fz < -.5) { best = along; by = ref }
     }
     for (const m of movers) if (m.ref !== self) test(m.x, m.y, m.z, m.hx, m.hz, m.ref)
-    for (const c of cars) if (c.P && shown(c) && !(c.ghost > 0)) test(c.x, c.y, c.z, c.hx, c.hz, c)
+    // (the cars on the road near enough, from the grid, in list order: within reach ahead and 5.5 to the side)
+    for (const j of nearCars(x, z, reach + 6)) { const c = cars[j]; if (c.P && shown(c) && !(c.ghost > 0)) test(c.x, c.y, c.z, c.hx, c.hz, c) }
     return [best, by]
   }
   // is P, from s on for len (dir its way), an ordinary road of its own, about straight (bendy: any bend) and without lights?
@@ -462,7 +506,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const k of [len / 2, len]) { const b = P.dir(s + dir * k, 3, _pd1); if (a[0] * b[0] + a[1] * b[1] < .94) return false }
     }
     // (nor lights for a good way on: one out passing never comes to a red light in the other lane)
-    for (const X of lights.onPath(P)) { const d = (X.s - s) * dir; if (d > -12 && d < len + 140) return false }
+    // (Ville, bendy, doesn't stop at them anyway: past the queue at a red one too)
+    if (!bendy) for (const X of lights.onPath(P)) { const d = (X.s - s) * dir; if (d > -12 && d < len + 140) return false }
     return true
   }
   // each frame for vehicle v (object o on P at s going dir, half its half length), held back to follow (0..1) by `by`:
@@ -500,7 +545,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const x = o.position.x, y = o.position.y, z = o.position.z, fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
     let best = Infinity
     for (const m of movers) if (m.ref !== self) best = Math.min(best, ahead(x, y, z, fx, fz, half, m.x, m.y, m.z, m.hx, m.hz, m.half, 20, 1.6))
-    for (const c of cars) if (c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c)) best = Math.min(best, ahead(x, y, z, fx, fz, half, c.x, c.y, c.z, c.hx, c.hz, CAR_L / 2, 20, 1.6))
+    // (ahead counts nothing further than 20, its half and a car's: those from the grid)
+    for (const j of nearCars(x, z, 20 + half + CAR_L / 2 + 3)) { const c = cars[j]; if (c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c)) best = Math.min(best, ahead(x, y, z, fx, fz, half, c.x, c.y, c.z, c.hx, c.hz, CAR_L / 2, 20, 1.6)) }
     return best
   }
   // ease v.ov towards out (1) or in (0) over about a second and a half; the lane offset to pose it at is lane * passLane(v)
@@ -549,7 +595,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const dx = E[0] - x, dz = E[1] - z, dE = Math.hypot(dx, dz)
       return dE < 4.5 || (moving && dE < 18 && dx * hx + dz * hz > .3 * dE)
     }
-    for (const c of cars) if (c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c) && on(c.x, c.z) && near(c.x, c.z, c.hx, c.hz, c.v > .5)) return true
+    // (near counts none further than 18 from E: the cars from the grid)
+    for (const j of nearCars(E[0], E[1], 19)) { const c = cars[j]; if (c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c) && on(c.x, c.z) && near(c.x, c.z, c.hx, c.hz, c.v > .5)) return true }
     for (const u of movers) if (u.ref !== self && on(u.x, u.z) && near(u.x, u.z, u.hx, u.hz, true)) return true
     return false
   }
@@ -590,7 +637,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const flush = () => { if (bi < 0) return; const sJ = P.s[bi]; P.jp.push({ N, s: sJ, idB: P.ids[P.index(Math.max(0, sJ - 8))], idA: P.ids[P.index(Math.min(P.len, sJ + 8))] }); bi = -1; bd = 4.5 }
       for (let i = 0; i < P.n; i++) {
         const d = Math.hypot(P.x[i] - N.p[0], P.z[i] - N.p[1])
-        if (d < bd) { bd = d; bi = i } else if (bi >= 0 && d > 10) flush()
+        // (not from the motorway: it goes over or under them)
+        if (d < bd && P.ids[i] !== 'e18') { bd = d; bi = i } else if (bi >= 0 && d > 10) flush()
       }
       flush()
     }
@@ -625,7 +673,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // (a car in it, or one on the main road coming up to it when we are on a side road)
       const inIt = claims.get(J.N)
       if (inIt?.size) for (const [c] of inIt) if (c.v > .3 || minor) { hold = true; break }
-      if (!hold && minor) for (const c of cars) {
+      // (the cars no more than 30 along their way from its box: within that, the widest box and a car of its middle)
+      if (!hold && minor) for (const j of nearCars(J.N.p[0], J.N.p[1], 30 + JBOX.e18 + CAR_L)) {
+        const c = cars[j]
         if (!c.P || c.wait > 0 || c.ghost > 0 || !shown(c)) continue
         const K = c.P.nodes[nextOpen(c)]
         if (K?.node !== J.N) continue
@@ -646,34 +696,38 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     return hold && !goes ? clamp((toBox - .3) / 10, 0, 1) : 1
   }
   // off a ramp onto the E18 (P's pieces, ramp to e18 the way it drives): slow down and wait while the E18's traffic is
-  // coming up to where it joins (up to BIG_PATIENT; then it goes, and they make room)
+  // coming up to where it joins (up to BIG_PATIENT; then it goes, and they make room). It waits MERGE_STAND short of the
+  // ramp's tip, clear of the lane: at the tip the cars in the lane stood behind it
   const MERGE_STAND = 5
   function mergeYield(v, P, s, dir, half, dt) {
     if (!P.ids || v.boss > 0) return 1
     if (!P.merges) {
       P.merges = []
-      // (the old board's ids, 'e18' and 'ramp…'; the map's by the graph's kinds)
-      const kd = id => G?.roads[id]?.kind ?? (id === 'e18' ? 'e18' : String(id).startsWith('ramp') ? 'ramp' : null)
       for (let i = 1; i < P.n; i++) {
-        // (at the ramp's last point, its tip: the E18's piece starts further on, where the way in has slanted into the lane)
-        if (kd(P.ids[i - 1]) === 'ramp' && kd(P.ids[i]) === 'e18') P.merges.push({ s: P.s[i - 1], dir: 1 })
-        if (kd(P.ids[i - 1]) === 'e18' && kd(P.ids[i]) === 'ramp') P.merges.push({ s: P.s[i], dir: -1 })
+        if (P.ids[i - 1].startsWith('ramp') && P.ids[i] === 'e18') P.merges.push({ s: P.s[i], dir: 1 })
+        if (P.ids[i - 1] === 'e18' && P.ids[i].startsWith('ramp')) P.merges.push({ s: P.s[i - 1], dir: -1 })
+        // (off a ramp onto a street: to whatever is on it)
+        const ramp = k => P.ids[k].startsWith('ramp'), road = k => P.ids[k] !== 'e18' && !ramp(k)
+        if (ramp(i - 1) && road(i)) P.merges.push({ s: P.s[i], dir: 1, road: true })
+        if (road(i - 1) && ramp(i)) P.merges.push({ s: P.s[i - 1], dir: -1, road: true })
       }
     }
     let g = 1
     for (const M of P.merges) {
       if (M.dir !== dir) continue
-      // (from its front to MERGE_STAND short of the ramp's tip: there it is clear of the E18's lane, which waiting at the tip
-      // it was not, and the cars in it stood behind it)
-      const d = (M.s - s) * dir - half - MERGE_STAND
+      const d = (M.s - s) * dir - half - (M.road ? 0 : MERGE_STAND)
       if (d < -1 || d > 30) continue
       const q = P.at(M.s), w = P.dir(M.s, 3, _pw), wx = w[0] * dir, wz = w[1] * dir
-      const busy = cars.some(c => c.P && c.P.onE18[c.P.index(c.s)] && c.wait <= 0 && !(c.ghost > 0) && shown(c) && c.hx * wx + c.hz * wz > .7 && (() => {
-        const dx = q[0] - c.x, dz = q[2] - c.z, along = dx * c.hx + dz * c.hz
-        // (as far back as it comes in 3 s: a truck gets going slowly, and one closer than that would brake hard behind it)
-        // (and one just past it, in the way: it would creep out into the lane behind that one and stand there)
-        return along > -15 && along < 20 + c.v * 3 && Math.abs(dx * c.hz - dz * c.hx) < 7 && Math.abs(q[1] - c.y) < 3
-      })())
+      const fx = Math.cos(v.obj.rotation.y), fz = -Math.sin(v.obj.rotation.y)
+      // (the cars from the grid: within 18 of the merge; or on the motorway (any car there, those off its ramps too) 7
+      // beside it, from 15 past it (one just past it, in the way: it would creep out into the lane behind that one and
+      // stand there) to as far back as it comes in 3 s (a truck gets going slowly: one closer would brake hard behind it)
+      const nb = nearCars(q[0], q[2], M.road ? 19 : 125)
+      const busy = M.road ? nb.some(j => { const c = cars[j]; return c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c) && c.v > .5 && c.hx * fx + c.hz * fz < .7 && Math.hypot(c.x - q[0], c.z - q[2]) < 18 && Math.abs(c.y - q[1]) < 3 && (q[0] - c.x) * c.hx + (q[2] - c.z) * c.hz > -1 })
+        : nb.some(j => { const c = cars[j]; return c.P && c.P.onE18[c.P.index(c.s)] && c.wait <= 0 && !(c.ghost > 0) && shown(c) && c.hx * wx + c.hz * wz > .7 && (() => {
+          const dx = q[0] - c.x, dz = q[2] - c.z, along = dx * c.hx + dz * c.hz
+          return along > -15 && along < 20 + c.v * 3 && Math.abs(dx * c.hz - dz * c.hx) < 7 && Math.abs(q[1] - c.y) < 3
+        })() })
       if (busy) { v.mw = (v.mw || 0) + dt; if (v.mw < BIG_PATIENT) g = Math.min(g, clamp((d - .3) / 12, 0, 1)) } else v.mw = 0
     }
     return g
@@ -697,7 +751,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // light (rs 'light') or waiting for room past one ('box'): those clear by themselves, and a boss would run the red
   const stallStep = (v, f, dt, rs) => {
     if (v.boss > 0) { v.boss -= dt; return }
-    if (rs === 'light' || rs === 'box') return
+    if (rs === 'light' || rs === 'box' || rs === 'blockade') return
     v.stall = f < .05 ? (v.stall || 0) + dt : 0
     if (v.stall > STALL) { v.boss = BOSS; v.stall = 0; dbgEv('boss', v) }
   }
@@ -778,6 +832,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // a path's length by the clock (P.cost: slower in places, as the rubbish trucks in their turning loop, or standing at a bus stop on the way), and where along it
     // a vehicle is u of the way through by the clock
     const vlen = Q => Q.cost?.len ?? Q.len, sOf = (Q, u) => Q.cost ? Q.cost.inv(u * Q.cost.len) : u * Q.len
+    // how long a leg takes: pulling away and slowing down (ease) take their time too, so between them it goes at speed, no faster
+    const legT = Q => vlen(Q) / speed / (1 - A)
     return {
       kind, list,
       set(n) {
@@ -786,7 +842,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const i = list.length, obj = make(i), P = bendCost(paths[i % paths.length]), B = backs && bendCost(backs[i % backs.length])
           // (the far end: dwell, or unloading and turning round)
           const tp = B?.unload ? turnRound(P, B, wb) : null, d1 = B?.unload ? B.unload + (tp?.T ?? 0) : dwell
-          const T = vlen(P) / speed + park, T1 = B ? vlen(B) / speed + d1 : vlen(P) / speed + dwell
+          const T = legT(P) + park, T1 = B ? legT(B) + d1 : legT(P) + dwell
           Object.assign(obj.userData, { kind, born: worldT })
           root.add(obj); all.push(obj)
           list.push({ obj, P, B, T, T1, d1, tp, off: ((i * GOLD) % 1) * (T + T1), leg: -1, line: i % paths.length })
@@ -802,7 +858,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           v.line = (v.line + 1) % paths.length
           const P = bendCost(paths[v.line]), B = backs && bendCost(backs[v.line % backs.length])
           v.tp = B?.unload ? turnRound(P, B, wb) : null; v.d1 = B?.unload ? B.unload + (v.tp?.T ?? 0) : dwell
-          Object.assign(v, { P, B, T: vlen(P) / speed + park, T1: B ? vlen(B) / speed + v.d1 : vlen(P) / speed + dwell })
+          Object.assign(v, { P, B, T: legT(P) + park, T1: B ? legT(B) + v.d1 : legT(P) + dwell })
         }
         const w = (v.T + v.T1) || 1
         v.tc ??= lastT ?? 0
@@ -857,7 +913,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             const fx = Math.cos(v.obj.rotation.y), fz = -Math.sin(v.obj.rotation.y)
             for (const [gs, gx, gz] of it.P.giveWay ?? []) {
               const d = gs - it.s
-              if (d > -1 && d < 18 && cars.some(c => c.P && shown(c) && !(c.ghost > 0) && c.v > .5 && c.hx * fx + c.hz * fz < .7 && Math.hypot(c.x - gx, c.z - gz) < 16 && (gx - c.x) * c.hx + (gz - c.z) * c.hz > -1)) { const g = clamp((d - .3) / 12, 0, 1); if (g < f) { f = g; why = true; rs = 'giveway' } }
+              if (d > -1 && d < 18 && nearCars(gx, gz, 17).some(j => { const c = cars[j]; return c.P && shown(c) && !(c.ghost > 0) && c.v > .5 && c.hx * fx + c.hz * fz < .7 && Math.hypot(c.x - gx, c.z - gz) < 16 && (gx - c.x) * c.hx + (gz - c.z) * c.hz > -1 })) { const g = clamp((d - .3) / 12, 0, 1); if (g < f) { f = g; why = true; rs = 'giveway' } }
             }
             if (it.P.zone != null) {
               const d = it.P.zone - it.s
@@ -1039,7 +1095,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (t === 'tip') {
         if (roundOn()) { const b = bestLeg(at, 'pile:', pile => legList.find(Q => Q.from === pile && Q.to.startsWith('snow:'))); if (b) return { P: b.P, s: 0, dir: 1, act: 'tip' } }
         // (summer or home time: from a leg, home along its own tip's path)
-        return P.leg ? { P: all_[v.home ?? 0], s: all_[v.home ?? 0].len, dir: -1, act: 'tip' } : null
+        const H = all_[v.home ?? 0], Q = H.hem ?? H
+        return P.leg ? { P: Q, s: Q.len, dir: -1, act: 'tip' } : null
       }
       if (t === 'pile') { const Q = legList.find(Q => Q.from === at && Q.to.startsWith('snow:')); if (Q) return { P: Q, s: 0, dir: 1, act: 'snow' } }
       if (t === 'snow') {
@@ -1138,7 +1195,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     function reroute(v, Q) {
       const sh = prefix(v.P, Q)
       v.parked = false; v.wait = 0; v.pending = null
-      if (v.tip) { v.tip = false; v.obj.userData.bed.rotation.z = 0 }
+      if (v.tip) { v.tip = false; v.obj.userData.tipTo(0) }
       v.fillKind = null
       if (v.s <= sh + .5) { if (v.dir > 0) v.P = Q; else turn(v, Q, v.s, 1) }
       else { v.pending = Q; if (v.dir > 0 && !v.P.hem) turn(v, v.P, v.s, -1, !!v.P.rest) }
@@ -1159,6 +1216,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (kit.phase === 'wait' && Q === kit.P) Object.assign(kit, { v, phase: 'out', t: 0, born: worldT })
         else if (kit.phase === 'call') { Q = kit.P; Object.assign(kit, { v, phase: 'fetch', t: 0 }) }
       }
+      // (as the tractor while it works for the kit, out and home again; else the dump truck)
+      useRig(v, kit?.v === v)
       return Q
     }
     // home (reversed in under the loader): tip what it brought from a building site onto the heap, then load up, unless
@@ -1173,66 +1232,100 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     const bay = (v, R) => R.find(Q => !list.some(u => u !== v && (u.P === Q || u.pending === Q))) || R[0]
     // ----- the kit (withKit: Box Schakt's): an excavator on a low-loader for a building site -----
-    // When a job starts (job), the first truck to set out for the site tows the low-loader with an excavator on it
-    // ('out'). At the end of the way it drops the trailer beside it, swung round to face home ('drop'), and the excavator
-    // drives off down the ramps to work beside the site ('unload', 'work'). When the job is over ('call') the next truck to
-    // set out goes there ('fetch'); while it turns round and tips, the excavator drives back up onto the trailer ('load'),
-    // and on its way home the truck stops in front of the trailer, hitches it ('hitch') and tows it home ('home'), where
-    // the excavator is back in the yard (kitAway: one machine fewer there in the meantime)
-    const HITCH = (4.7 + LOWBOY_NOSE - 1) * BIG_SIZE, KIT_WB = 7 * BIG_SIZE, PARK_OUT = 4.4, HITCH_T = 2.5, UNLOAD_T = 6, LOAD_T = 7
+    // When a job starts (job), the first truck to set out for the site goes as Box Schakt's Skaanja tractor unit (its own
+    // model, v.rig, in place of the dump truck's until it is home again), towing the low-loader (lavett.js) with an
+    // excavator on it ('out'). At the end of the way it drops the trailer beside it, swung round to face home ('drop'),
+    // the ramps go down and the excavator drives off them to work beside the site ('unload', 'work'), and the ramps come
+    // up. When the job is over ('call') the next truck to set out goes there, as the tractor ('fetch'); while it turns
+    // round, the ramps go down and the excavator drives back up onto the trailer ('load'), and on its way home the
+    // tractor stops in front of the trailer, hitches it ('hitch') and tows it home ('home'), where the excavator is back
+    // in the yard (kitAway: one machine fewer there in the meantime)
+    const HITCH = KINGPIN * BIG_SIZE, KIT_WB = 7 * BIG_SIZE, PARK_OUT = 4.4, HITCH_T = 2.5, RAMP_T = 1.2, UNLOAD_T = 6 + RAMP_T, LOAD_T = 7
     let kit = null, trailer = null, dig = null
     const kitPose = o => ({ x: o.position.x, y: o.position.y, z: o.position.z, yaw: o.rotation.y, rz: o.rotation.z })
     const setPose = (o, q) => { o.position.set(q.x, q.y, q.z); o.rotation.set(0, q.yaw, q.rz || 0) }
     const onPath = (P, s, off, dir) => { poseOnPath(dummy, P, clamp(s, 0, P.len), off, KIT_WB, dir); return kitPose(dummy) }
-    // the trailer behind the truck towing it, going out (dir 1) or home (-1)
-    const towed = (v, P) => v.dir > 0 ? onPath(P, v.s - HITCH, P.laneAt(Math.max(0, v.s - HITCH)), 1) : onPath(P, v.s + HITCH, -P.laneAt(Math.min(P.len, v.s + HITCH)), -1)
     const groundY = (x, z) => L.height(x, z) + .1
-    const onDeck = () => { trailer.updateMatrixWorld(); const p = trailer.localToWorld(_kv.set(-.9, LOWBOY_DECK, 0)); return { x: p.x, y: p.y, z: p.z, yaw: trailer.rotation.y, rz: trailer.rotation.z } }
+    // a point of the trailer, in its own frame, in the world, and its heading there (hitched or not)
+    const onTrailer = (x, y) => {
+      trailer.updateMatrixWorld(true)
+      const p = trailer.localToWorld(_kv.set(x, y, 0)), q = trailer.localToWorld(_kw.set(x + 1, y, 0))
+      return { x: p.x, y: p.y, z: p.z, yaw: Math.atan2(-(q.z - p.z), q.x - p.x), rz: Math.atan2(q.y - p.y, Math.hypot(q.x - p.x, q.z - p.z)) }
+    }
+    const onDeck = () => onTrailer(DECK_X, DECK_Y)
     const yawTo = (a, b) => Math.atan2(-(b.z - a.z), b.x - a.x)
+    // the tractor a truck goes as while it works for the kit (v.rig), in its place on the road (rigStep), or back to the
+    // dump truck (null)
+    const rigs = new Map()
+    const useRig = (v, on) => {
+      if (on && !v.rig) { v.rig = MODELS.dragbil(list.indexOf(v)); v.rig.userData.kind = kind; root.add(v.rig); rigs.set(v.rig, v) }
+      else if (!on && v.rig) { if (v.rig.userData.trailer) hitch(v.rig, null, root); root.remove(v.rig); rigs.delete(v.rig); v.rig = null; v.obj.visible = true }
+    }
+    function rigStep(v, nightK, t) {
+      const o = v.obj, g = v.rig
+      o.visible = false
+      g.position.copy(o.position); g.rotation.copy(o.rotation)
+      articulate(g, v.turn || !v.P ? null : { P: v.P, s: v.s, dir: v.dir, m: v.ovOn ? -1 : 1 })
+      headlights(g, nightK, flashOf(v), 0, !v.turn ? groundOf(v.P, v.s, v.dir) : null)
+      g.userData.markers?.(v.blinkSide, t)
+    }
     function startKit(P) {
       if (!withKit) return
       if (kit && kit.P === P && kit.phase !== 'wait') { kit.over = false; if (kit.phase === 'call') kit.phase = 'work'; return } // (the next stage at the same site)
-      if (!trailer) { trailer = MODELS.lowboy(); dig = MODELS.digger(); root.add(trailer, dig) }
+      if (!trailer) { trailer = MODELS.lavett(); dig = MODELS.digger(); root.add(trailer, dig) }
       trailer.visible = dig.visible = false
-      // the trailer beside the way, on the side with room (no road, rail or water there), and the excavator further out
+      // the trailer beside the way (its kingpin; the deck and the ramps behind it, towards the way's end), on the side with
+      // room (no road, rail or water there), and the excavator further out
       const sPark = Math.max(HITCH + 2, P.len - 15), clear = q => L.railD(q.x, q.z) > 6 && L.roadD(q.x, q.z) > 1.2 && !L.isWater(q.x, q.z)
       const spots = side => ({ side, park: onPath(P, sPark, side * (P.laneAt(sPark) + PARK_OUT), -1), work: onPath(P, P.len - 3, side * (P.laneAt(P.len - 3) + PARK_OUT + 5), 1) })
       const at = [spots(1), spots(-1)].find(q => clear(q.park) && clear(q.work)) ?? spots(1)
-      kit = { P, phase: 'wait', t: 0, sPark, sHitch: sPark - HITCH, ...at }
+      kit = { P, phase: 'wait', t: 0, sPark, sHitch: sPark - HITCH, ramp: 0, ...at }
     }
-    const endKit = () => { if (trailer) trailer.visible = dig.visible = false; kit = null }
+    const endKit = () => {
+      if (kit?.v?.rig?.userData.trailer) hitch(kit.v.rig, null, root)
+      if (trailer) trailer.visible = dig.visible = false
+      kit = null
+    }
     function kitStep(dt, t) {
+      // (trucks gone while they went as the tractor: their tractor with them)
+      for (const [g, u] of rigs) if (!list.includes(u)) { if (g.userData.trailer) hitch(g, null, root); root.remove(g); rigs.delete(g) }
       if (!kit || kit.phase === 'wait') return
       const K = kit, v = K.v
       // (its truck gone, or sent elsewhere while towing: the kit is back at the yard)
-      if (v && (!list.includes(v) || v.stuck || ((K.phase === 'out' || K.phase === 'home') && v.P !== K.P && !v.turn))) { endKit(); return }
+      if (v && (!list.includes(v) || v.stuck || ((K.phase === 'out' || K.phase === 'home') && v.P !== K.P && !v.turn))) { if (v.rig) useRig(v, false); endKit(); return }
       K.t += dt
-      // (out of the yard behind its truck: shown once there is room for it on the way)
-      if (K.phase === 'out' && v.s < HITCH) { trailer.visible = dig.visible = false; K.born = t; return }
       trailer.visible = dig.visible = true
-      trailer.scale.setScalar((K.phase === 'out' ? smooth(0, .6, t - K.born) : 1) * baseOf(trailer)); dig.scale.copy(trailer.scale)
+      dig.scale.setScalar(baseOf(dig))
+      // (towed: on its tractor, swung by it)
+      if ((K.phase === 'out' || K.phase === 'home') && v.rig && v.rig.userData.trailer !== trailer) hitch(v.rig, trailer)
       const ud = dig.userData, work = () => { ud.upper.rotation.y = Math.sin(t * .7) * .9; ud.boom.rotation.z = .2 + Math.sin(t * 1.7) * .3 }
-      if (K.phase === 'out' || K.phase === 'home') setPose(trailer, towed(v, K.P))
-      // (its side marker lamps: with its truck's while towed, else off)
-      trailer.userData.markers?.(K.phase === 'out' || K.phase === 'home' ? v.blinkSide ?? 0 : null, t)
+      // (its marker lamps lit, and its indicators with its tractor's while towed)
+      if (v?.rig?.userData.trailer !== trailer) trailer.userData.markers?.(null, t)
+      // the ramps: down while the excavator drives off or on, else up
+      K.ramp = clamp(K.ramp + ((K.phase === 'unload' && K.t < UNLOAD_T - .4) || K.phase === 'load' ? 1 : -1) * dt / RAMP_T, 0, 1)
+      trailer.userData.ramp?.(smooth(0, 1, K.ramp))
       if (K.phase === 'drop') {
         // swung round beside the way while the truck turns, nose towards its side and round
         const f = smooth(0, 1, K.t / K.T), A = K.from, B = K.park, c = Math.cos(Math.PI * f), sn = Math.sin(Math.PI * f)
         const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, x = mx + (A.x - mx) * c + Math.cos(A.yaw) * sn * 4, z = mz + (A.z - mz) * c - Math.sin(A.yaw) * sn * 4
         let d = wrap(B.yaw - A.yaw); if (Math.abs(d) > 2.6) d = -K.side * Math.abs(d)
         setPose(trailer, { x, y: Math.max(lerp(A.y, B.y, f), groundY(x, z)), z, yaw: A.yaw + d * f, rz: 0 })
-        if (K.t >= K.T) { setPose(trailer, B); K.phase = 'unload'; K.t = 0; K.v = null; K.deck = onDeck(); trailer.updateMatrixWorld(); const r = trailer.localToWorld(_kv.set(-8.2, 0, 0)); K.ramp = { x: r.x, y: groundY(r.x, r.z), z: r.z } }
+        if (K.t >= K.T) {
+          setPose(trailer, B); K.phase = 'unload'; K.t = 0; K.v = null; K.deck = onDeck()
+          const r = onTrailer(RAMP_FOOT, 0); K.ramp_ = { x: r.x, y: groundY(r.x, r.z), z: r.z }
+        }
       }
       if (K.phase === 'out' || K.phase === 'drop' || K.phase === 'home' || K.phase === 'hitch' || K.phase === 'loaded') { setPose(dig, onDeck()); ud.upper.rotation.y = 0; ud.boom.rotation.z = .5 }
       else if (K.phase === 'unload' || K.phase === 'load') {
-        // off the back of the trailer and to work beside the site, or back up onto it
-        const D = K.deck, R = K.ramp, W = K.work, u = K.t, yRW = yawTo(R, W), yWR = yawTo(W, R)
+        // off the back of the trailer down the ramps (once they are down) and to work beside the site, or back up onto it
+        const D = K.deck, R = K.ramp_, W = K.work, u = K.t - (K.phase === 'unload' ? RAMP_T : 0), yRW = yawTo(R, W), yWR = yawTo(W, R), U = UNLOAD_T - RAMP_T
         let q
         if (K.phase === 'unload') {
-          if (u < 2.2) { const f = smooth(0, 1, u / 2.2); q = { x: lerp(D.x, R.x, f), y: lerp(D.y, R.y, f), z: lerp(D.z, R.z, f), yaw: D.yaw } }
+          if (u < 0) q = D
+          else if (u < 2.2) { const f = smooth(0, 1, u / 2.2); q = { x: lerp(D.x, R.x, f), y: lerp(D.y, R.y, f), z: lerp(D.z, R.z, f), yaw: D.yaw } }
           else if (u < 3.2) q = { ...R, yaw: D.yaw + wrap(yRW - D.yaw) * smooth(2.2, 3.2, u) }
-          else { const f = smooth(3.2, UNLOAD_T, u), x = lerp(R.x, W.x, f), z = lerp(R.z, W.z, f); q = { x, y: groundY(x, z), z, yaw: yRW + wrap(W.yaw - yRW) * smooth(UNLOAD_T - .6, UNLOAD_T, u) } }
-          if (u >= UNLOAD_T) { K.phase = 'work'; K.t = 0 }
+          else { const f = smooth(3.2, U, u), x = lerp(R.x, W.x, f), z = lerp(R.z, W.z, f); q = { x, y: groundY(x, z), z, yaw: yRW + wrap(W.yaw - yRW) * smooth(U - .6, U, u) } }
+          if (u >= U) { K.phase = 'work'; K.t = 0 }
         } else {
           if (u < 1) q = { ...W, y: groundY(W.x, W.z), yaw: W.yaw + wrap(yWR - W.yaw) * smooth(0, 1, u) }
           else if (u < 3.8) { const f = smooth(1, 3.8, u), x = lerp(W.x, R.x, f), z = lerp(W.z, R.z, f); q = { x, y: groundY(x, z), z, yaw: yWR } }
@@ -1245,16 +1338,19 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         work()
         if (K.phase === 'work' && K.over) K.phase = 'call'
       }
-      // the truck come to fetch it: it stops in front of the trailer on its way home (until the excavator is on), then
+      // the tractor come to fetch it: it stops in front of the trailer on its way home (until the excavator is on), then
       // the trailer is hitched behind it
       if ((K.phase === 'load' || K.phase === 'loaded') && v && v.dir < 0 && !v.turn && v.s <= K.sHitch + .3) {
         v.s = K.sHitch; v.wait = Math.max(v.wait, .2)
-        if (K.phase === 'loaded') { K.phase = 'hitch'; K.t = 0; v.wait = HITCH_T + .2 }
+        if (K.phase === 'loaded') { K.phase = 'hitch'; K.t = 0; K.from = kitPose(trailer); v.wait = HITCH_T + .2 }
       }
       if (K.phase === 'hitch') {
-        const A = K.park, B = towed(v, K.P), f = smooth(0, 1, K.t / HITCH_T)
+        // (backed onto: the trailer's kingpin to the tractor's fifth wheel, straight behind it)
+        const A = K.from, g = v.rig ?? v.obj
+        g.updateMatrixWorld(true)
+        const p = g.localToWorld(_kv.set(KINGPIN, 0, 0)), B = { x: p.x, y: p.y, z: p.z, yaw: g.rotation.y, rz: g.rotation.z }, f = smooth(0, 1, K.t / HITCH_T)
         setPose(trailer, { x: lerp(A.x, B.x, f), y: lerp(A.y, B.y, f), z: lerp(A.z, B.z, f), yaw: A.yaw + wrap(B.yaw - A.yaw) * f, rz: B.rz * f })
-        if (K.t >= HITCH_T) { K.phase = 'home'; K.t = 0 }
+        if (K.t >= HITCH_T) { K.phase = 'home'; K.t = 0; if (v.rig) hitch(v.rig, trailer) }
       }
     }
     return {
@@ -1266,6 +1362,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       job(P, secs) { jobP = P; jobT = secs; startKit(P) },
       // the excavator is away at a building site (Box Schakt's yard shows one machine fewer); the trailer, while out
       kitAway: () => !!kit && kit.phase !== 'wait',
+      // (the kit as it is, for the tests: its phase, the truck working for it, the ramps 0 up to 1 down)
+      kitState: () => kit && { phase: kit.phase, v: kit.v, ramp: kit.ramp, trailer, dig },
       trailer: () => kit && kit.phase !== 'wait' && trailer?.visible ? trailer : null,
       // back to work: one at a time out of the car park, the bay nearest the road first
       mode(m) {
@@ -1279,8 +1377,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         const v = list.find(u => u.obj === obj)
         if (!v || v.stuck) return false
         if (kit?.v === v) endKit()
+        useRig(v, false)
         const P = all_[v.home] ?? all_[0], Q = P.hem ?? P
-        if (v.tip) v.obj.userData.bed.rotation.z = 0
+        if (v.tip) v.obj.userData.tipTo(0)
         v.obj.userData.load.visible = false
         Object.assign(v, {
           P: Q, dir: -1, s: Math.min(Q.len * .5, (dock ? dock.s : 0) + 16), turn: null, wait: 0, tip: false, tipQ: false, qAt: undefined,
@@ -1300,7 +1399,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       set(n) {
         n = Math.min(n, max * stress)
         while (list.length < n) {
-          const obj = make(), home = homeOf(), P = jobP || all_[home], dir = Math.random() < .5 ? 1 : -1, Q = dir < 0 && P.hem ? P.hem : P
+          const obj = make(list.length), home = homeOf(), P = jobP || all_[home], dir = Math.random() < .5 ? 1 : -1, Q = dir < 0 && P.hem ? P.hem : P
           Object.assign(obj.userData, { kind, born: worldT })
           root.add(obj); all.push(obj)
           list.push({ obj, P: Q, home, s: Math.random() * Q.len, dir, wait: 0, fresh: true })
@@ -1348,13 +1447,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               v.wait -= dt
               if (v.tip) {
                 const f = 1 - v.wait / TIP
-                ud.bed.rotation.z = Math.sin(Math.PI * clamp(f, 0, 1)) * .8
+                ud.tipTo(Math.sin(Math.PI * clamp(f, 0, 1)))
                 if (f > .4 && ud.load.visible) {
                   ud.load.visible = false
                   const bx = o.position.x - Math.cos(o.rotation.y) * 6, bz = o.position.z + Math.sin(o.rotation.y) * 6
                   if (!calm) emit.burst(bx, o.position.y + 1, bz, 14, { color: ud.carries === 'snow' ? 0xf4f8fc : 0x9a8a6a, size: 1.6, grow: 3, life: 1.1, rise: 3, speed: 6, alpha: .85 })
                 }
-                if (v.wait <= 0) { v.tip = false; ud.bed.rotation.z = 0; if (v.s === 0 && v.dir > 0 && !v.empty && !v.P.leg) v.wait = LOADING }
+                if (v.wait <= 0) { v.tip = false; ud.tipTo(0); if (v.s === 0 && v.dir > 0 && !v.empty && !v.P.leg) v.wait = LOADING }
               } else if (v.fillKind !== null && v.fillKind !== undefined) {
                 // (at a snow pile or a gravel pit: the loader there fills it, a bucketful at a time: stopLoads)
                 stopLoads.push({ obj: o, f: clamp(1 - v.wait / SITE_LOAD, 0, 1), at: v.P.from, snow: v.fillKind === 'snow' })
@@ -1393,6 +1492,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                 if (d > -1 && d < 40 && lights.stop(X.light, X.phase(v.dir), d, v)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'light' } }
                 else if (d > -1 && d < 30 && (!roomPast(P, X, v.dir, DH, v) || !linkFree(Xs, X, v.dir, DH))) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'box'; by = roomBy } }
               } }
+              // (the blockade on the E18: stopped short of the tractors, or behind the queue there)
+              { const gs = sOnPath(P), d = gs == null ? -1 : (gs - v.s) * v.dir - DH; if (d > -1 && d < 34) { const g = clamp((d - 10) / 20, 0, 1); if (g < follow) { follow = g; why = true; rs = 'blockade' } } }
               { const g = ringYield(P, v.s, v.dir, DH, v); if (g < follow) { follow = g; why = true; rs = 'ring'; by = ringBy } }
               { const gj = junctionYield(v, P, v.s, v.dir, DH, speed, dt), gm = mergeYield(v, P, v.s, v.dir, DH, dt), g = Math.min(gj, gm); if (g < follow) { follow = g; why = true; rs = gm < gj ? 'merge' : 'junction' } }
               { const g = bendYield(v, P, v.s, v.dir, DH, dt); if (g < follow) { follow = g; why = true; rs = 'bend'; by = bendBy } }
@@ -1410,7 +1511,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               const hurry = mode === 'break' || P.coffee ? 1.25 : 1
               // (the slowest of these, not all of them at once: together they had it crawl into a yard at a tenth of its pace)
               const slowK = Math.min(clamp(ends / 26, .3, 1), clamp(1 - bend * .45, .4, 1), pacedAt(P, v.s))
-              const ds = v.dir * speed * hurry * dt * ringK(P, v.s, v.dir) * slowK * easeF(v, follow, dt) * Math.min(1, (withGear ? dumperCap(winterNow, fallNow, v.gear) : capKmh) / VEHICLE_MAX.dumper)
+              const ds = v.dir * speed * dt * ringK(P, v.s, v.dir) * Math.min(1, hurry * slowK) * easeF(v, follow, dt) * Math.min(1, (withGear ? dumperCap(winterNow, fallNow, v.gear) : capKmh) / VEHICLE_MAX.dumper)
               // home is taken: wait HOLD out until it is free. With a dock: at its turn-off, turn into it if it is free,
               // else wait there
               const docks = dock && v.dir < 0 && !P.rest && !P.yard && kit?.v !== v
@@ -1449,7 +1550,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                   // (at a building site, out empty: the excavator there loads it, once it is off its trailer)
                   if (P.job && !v.tip && !(kit?.v === v && kit.phase === 'fetch')) { v.site = true; v.wait = SITE_LOAD + (kit?.v === v && kit.phase === 'out' ? UNLOAD_T : 0) }
                   // (towing the kit: it drops the trailer as it turns; come to fetch it: the excavator drives on)
-                  if (kit?.v === v && kit.phase === 'out') Object.assign(kit, { phase: 'drop', t: 0, T: v.turn?.T ?? TURN, from: kitPose(trailer) })
+                  if (kit?.v === v && kit.phase === 'out') { if (v.rig) hitch(v.rig, null, root); Object.assign(kit, { phase: 'drop', t: 0, T: v.turn?.T ?? TURN, from: kitPose(trailer) }) }
                   else if (kit?.v === v && kit.phase === 'fetch') Object.assign(kit, { phase: 'load', t: 0 })
                 }
               } else if (v.dir < 0 && v.s <= 0) {
@@ -1459,6 +1560,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           }
           // the pose: along a turn, else easing towards its place on the path
           const tn = v.turn
+          // (off the path, along a turn or in the dock: its axles start afresh behind it when it is back on the path)
+          if (tn || v.dockStage === 2) ud.rig = null
           if (tn?.tp) {
             const q = tn.tp.at(tn.t)
             o.position.set(q.x, Math.max(lerp(tn.A.y, tn.B.y, q.f), L.height(q.x, q.z) + .1), q.z)
@@ -1480,6 +1583,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             else {
               o.position.lerp(T.position, k)
               o.rotation.set(0, o.rotation.y + wrap(T.rotation.y - o.rotation.y) * k, lerp(o.rotation.z, T.rotation.z, k))
+            }
+            // steered by its axles: the front one where the pose puts it in its lane, its axle's way ahead of it (past the
+            // path's ends, ahead of the pose); the rear axis dragged after it
+            if (ud.axles) {
+              const sf = v.s + v.dir * ud.axles[0] * baseOf(o), fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
+              let F
+              if (sf >= 0 && sf <= v.P.len) { const Q = target(v.P, sf, v.dir, passLane(v, 0), PULL * smooth(0, 1, v.pull)); F = [Q.position.x, Q.position.z] }
+              else F = [o.position.x + fx * ud.axles[0] * baseOf(o), o.position.z + fz * ud.axles[0] * baseOf(o)]
+              dragAxles(o, F)
             }
           }
           headlights(o, nightK, flashOf(v), 0, !tn && v.dockStage !== 2 ? groundOf(v.P, v.s, v.dir) : null)
@@ -1505,19 +1617,20 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
             emit.burst(o.position.x + c * DH + sn * 2, y + .6, o.position.z - sn * DH + c * 2, 3, { color: 0xf4f8fc, size: 1.2, grow: 2, life: .8, rise: 2, speed: 5, alpha: .8 })
             emit.burst(o.position.x - c * DH, y + .8, o.position.z + sn * DH, 2, { color: 0xd8d4cc, size: .6, life: .5, rise: .5, speed: 4, alpha: .7 })
           }
-          // (hazards on while it turns round at the tip loaded, and while it tips; its side markers blink with them, else
-          // with its indicators coming up to a turn, and are off parked in the yard)
+          // (hazards on while it turns round at the tip loaded, and while it tips; else its indicators coming up to a turn,
+          // none parked in the yard; the marker lamps stay lit)
           const haz = !still && !!(v.tip || v.tipQ || (!!v.turn && ud.load.visible && v.s > 0))
           ud.hazard?.(haz, t, ploughing)
           v.blinkSide = haz ? 2 : v.parked ? null : tn || v.dockStage || !v.P ? 0 : blinkSide(turnsCached(v.P), v.s, v.dir)
           ud.markers?.(v.blinkSide, t)
+          if (v.rig) rigStep(v, nightK, t)
           stuckAt(o, v)
         })
         if (!still) kitStep(dt, t)
       },
     }
   }
-  const _d0 = [0, 0], _d1 = [0, 0], _kv = new THREE.Vector3()
+  const _d0 = [0, 0], _d1 = [0, 0], _kv = new THREE.Vector3(), _kw = new THREE.Vector3()
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
   const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
   const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: kmh(VEHICLE_MAX.lastbil), dwell: 3, park: 14, wb: 7, max: MAP_CAP.lastbil, pace: true }, infra.routes.lastbilHem) : idle('lastbil')
@@ -1527,7 +1640,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // WRECK seconds and is gone.
   let jokBust = false
   const WRECK = 14, wrecks = []
-  const dumpers = infra.routes.dumpers ? roam('dumper', infra.routes.dumpers, () => MODELS.dumper(), {
+  const dumpers = infra.routes.dumpers ? roam('dumper', infra.routes.dumpers, i => MODELS.dumper(i), {
     speed: kmh(VEHICLE_MAX.dumper), dwell: 5, wb: 6, max: MAP_CAP.dumper, coffee: infra.routes.coffee, yard: infra.routes.yard, kit: true, dock: infra.routes.dock, gear: true, snow: infra.routes.snowTips, legs: infra.routes.legs,
     // back at the yard: Jokerit's sticker comes off once the club is gone
     onHome(v) { if (jokBust && v.obj.userData.jokerit) v.obj.userData.setSponsor(false) },
@@ -1637,14 +1750,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     const every = L.map.carEvery, perRoad = o => every ? Math.round(o.len / every / 2) * 2 : Math.ceil(Math.max(2, o.len / 200) / 2) * 2
     const road = Object.values(L.net.graph.roads).filter(o => o.kind !== 'e18').reduce((a, o) => a + perRoad(o), 0)
     const e18 = L.net.graph.roads.e18 || every && Object.values(L.net.graph.roads).some(o => o.kind === 'e18') ? 14 : 0
-    for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
+    for (let i = 0; i < e18 + road; i++) cars.push({ kind: i < e18 ? 'e18' : 'road', vf: .9 + r() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1, lampAt: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
   }
   // The raggare (RAGG_KINDS, a car each, main board only): idle until a meetup (meetStep), when each drives in from an
   // edge of the board to Kungsporten by the shortest way (TR.toLot), cruising slowly (vf), parks in a meet bay of its own
   // (KUNGS_MEET) for the meetup, and leaves the nearest way. They are cars like the others (out at night too, k 0), each
   // drawn as a model of its own (c.model, raggCar) in place of its instance
   const RAGG_KINDS = L.map.id === 'main' ? ['yank', 'golf', 'volvo', 'lada', 'corolla'] : []
-  for (const kind of RAGG_KINDS) cars.push({ kind: 'road', ragg: kind, vf: .62 + r() * .1, k: 0, v: 0, s: 0, P: null, meetP: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
+  for (const kind of RAGG_KINDS) cars.push({ kind: 'road', ragg: kind, vf: .62 + r() * .1, k: 0, v: 0, s: 0, P: null, meetP: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1, lampAt: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
   // The commuters: a car for each staff bay of a car park (lot.staff, kept out of lot.free) and one more, each driving
   // in from home to work by day (TR.toLot, into a staff bay that is free), standing there WORK_T s and driving home
   // again, where it stays HOME_T s. Home is for now the nearest edge of the board (toLot's way out); once the map has
@@ -1653,13 +1766,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const WORK_T = [240, 480], HOME_T = [40, 120]
   const rc = rng(103)
   for (const lot of L.map.parks ?? []) for (let k = 0; k <= (lot.staff?.length ?? -1); k++) {
-    cars.push({ kind: 'road', job: lot, vf: .9 + rc() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 2 + cars.length % 7 * 6 + rc() * 4, ghost: 0, ni: 0, mine: [], by: -1 })
+    cars.push({ kind: 'road', job: lot, vf: .9 + rc() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 2 + cars.length % 7 * 6 + rc() * 4, ghost: 0, ni: 0, mine: [], by: -1, lampAt: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
   }
   // debug mode's stress test: STRESS_MAX - 1 more of each road car, each on the road only while stress is at least its
   // spare (2, 3, …); off the board otherwise
   {
     const base = cars.filter(c => !c.ragg && !c.job)
-    for (let sp = 2; sp <= STRESS_MAX; sp++) for (const c of base) cars.push({ kind: c.kind, spare: sp, vf: .9 + rc() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1 })
+    for (let sp = 2; sp <= STRESS_MAX; sp++) for (const c of base) cars.push({ kind: c.kind, spare: sp, vf: .9 + rc() * .2, k: 0, v: 0, s: 0, P: null, fade: 0, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, wait: 0, ghost: 0, ni: 0, mine: [], by: -1, lampAt: -1, hid: false, td: 0, slot: -1, think: true, tP: null, freeS: 1e9, ahead: null, abox: null })
   }
   // at night only the cars with k below the night's share drive (see updateCars)
   const rk = rng(101)
@@ -1672,7 +1785,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // and each dimmed to parking lights (a car standing in its bay, c.pk past half: see beam.js PARK)
   const carLampMs = [false, true].flatMap(park => [false, true].map(old => new THREE.InstancedMesh(carLamps.front, lampMat(old, park), cars.length)))
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
-  const carLampF = { setMatrixAt: (i, m) => { const c = cars[i], at = (c.pk > .5 ? 2 : 0) + (c.old ? 1 : 0); carLampMs.forEach((l, k) => l.setMatrixAt(i, k === at ? m : ZERO)) } }
+  // (each car's matrix in the one it shows (c.lampAt), the others' kept at zero: written again only when it changes)
+  const carLampF = { setMatrixAt: (i, m) => {
+    const c = cars[i], at = (c.pk > .5 ? 2 : 0) + (c.old ? 1 : 0)
+    if (c.lampAt !== at) { if (c.lampAt >= 0) carLampMs[c.lampAt].setMatrixAt(i, ZERO); c.lampAt = at }
+    carLampMs[at].setMatrixAt(i, m)
+  } }
+  for (const l of carLampMs) for (let i = 0; i < cars.length; i++) l.setMatrixAt(i, ZERO)
   for (const l of carLampMs) { l.frustumCulled = false; l.userData.dynamic = true } // (each holds hidden instances at the origin)
   const carLampR = new THREE.InstancedMesh(carLamps.rear, MAT.red, cars.length)
   // (the cars' front lamps: as car.js lays them out)
@@ -1683,6 +1802,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
   cars.forEach((c, i) => { carMesh.setColorAt(i, new THREE.Color((c.spare || c.job ? rc : r).pick(palette))); carBeam.setColorAt(i, beamTone(c)) })
   carMesh.castShadow = true
+  // (the rear lamps and the beams stand where the car does: one matrix buffer for the three, written once, and on WebGL
+  // 2 uploaded once)
+  carLampR.instanceMatrix = carBeam.instanceMatrix = carMesh.instanceMatrix
   // these move every frame (and compileAsync runs before updateCars, which would otherwise freeze an origin boundingSphere)
   carMesh.frustumCulled = carLampR.frustumCulled = false
   // nothing else (the flood in Hammars) should touch their instances
@@ -1944,6 +2066,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   // share: how many of the cars are out (1 by day, fewer at night)
   const AHEAD = 40, _q = [0, 0, 0], _g = [0, 0, 0] // (further than a car on the motorway needs to stop)
+  // (how often a car away from the camera's focus looks round itself: updateCars; the focus, setFocus: where the camera
+  // looks and how far round it every car looks every frame, squared; 0, none)
+  const THINK_HZ = 30
+  let THINK = 1 / THINK_HZ, focusX = 0, focusZ = 0, focusR2 = 0
   let clock = 0
   // the cars that could no longer stop short of the junction ahead of them, which they have not claimed: node -> [car, pass]
   const committed = new Map()
@@ -2017,10 +2143,29 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       c.cgen = closed.gen
     }
     // the way ahead of each car, a point every unit
-    for (const c of cars) {
+    // (and the box round those points, c.abox: x0 z0 x1 z1, so a car or mover nowhere near it is passed over before
+    // looking along the points)
+    // Thinking: a car away from where the camera looks (focus, setFocus) looks round itself, at the cars, trucks and
+    // junctions ahead, THINK_HZ times a second, each at its own moment (c.slot; c.td, the time since it last looked); between
+    // its looks it drives on as it chose, never faster than lets it stop short of where its way was last seen to end
+    // (c.freeS), as if what is there stood still. Near the focus, with none set (tests, scripts) or with a frame as
+    // long as a look's interval, every car looks every frame, as before.
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i]
       if (!c.P || c.wait > 0) continue
+      // (its looks in slots of THINK on the clock, each car's slots set off by a share of one of its own, so they look
+      // spread over the frames: also when many came on the road at once, or a car looked out of turn on a new tour)
+      const slot = Math.floor(clock / THINK + i * .618 % 1), dx = c.x - focusX, dz = c.z - focusZ
+      c.td = (c.td ?? 0) + dt
+      c.think = !focusR2 || slot !== c.slot || c.tP !== c.P || dx * dx + dz * dz < focusR2
+      if (!c.think) continue
+      c.slot = slot
       c.ahead ??= new Float32Array(AHEAD * 3 + 3)
-      c.P.fill(c.s, AHEAD, c.ahead)
+      c.abox ??= new Float32Array(4)
+      const a = c.P.fill(c.s, AHEAD, c.ahead)
+      let x0 = a[3], z0 = a[5], x1 = x0, z1 = z0
+      for (let q = 6; q <= AHEAD * 3; q += 3) { const x = a[q], z = a[q + 2]; if (x < x0) x0 = x; else if (x > x1) x1 = x; if (z < z0) z0 = z; else if (z > z1) z1 = z }
+      c.abox[0] = x0; c.abox[1] = z0; c.abox[2] = x1; c.abox[3] = z1
     }
     gridCars()
     // then how fast each may go: as fast as the road allows, and no faster than lets it stop behind whatever is in its
@@ -2030,12 +2175,24 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // (a wreck, after Ville: it stands where it was hit for a while, then is towed away)
       if (c.wreck > 0 && !still && (c.wreck -= dt) <= 0) { c.stuck = false; c.root = false; c.v = 0; release(c); c.wait = 1 + r(); c.fade = 0 }
       if (c.stuck || !c.P || c.wait > 0 || still) continue
+      if (!c.think) {
+        // (between its looks: the speed it chose, capped by the room left to where its way was seen to end)
+        const room = c.freeS - c.s, k = c.P.index(c.s)
+        c.v = clamp(Math.min(c.P.vcap[k] * c.vf, capU, Math.sqrt(2 * DEC * .6 * Math.max(0, room - .8)), Math.max(0, room - .8) / .6), c.v - DEC * dt, c.v + CAR_ACC * dt)
+        continue
+      }
+      // (tdt: the time since it last looked, for its clocks; dt itself for its speed, which changes every frame)
+      const tdt = focusR2 ? c.td : dt
+      c.td = 0; c.tP = c.P
       let free = 1e9, by = -1
-      if (c.ghost > 0) c.ghost -= dt
+      if (c.ghost > 0) c.ghost -= tdt
       else for (const j of nearCars(c.x, c.z)) {
         const o = cars[j]
         if (j === i || !o.P || !shown(o) || o.wait > 0) continue
         if (Math.abs(o.x - c.x) > AHEAD + 3 || Math.abs(o.z - c.z) > AHEAD + 3 || o.hx * c.hx + o.hz * c.hz < -.3) continue
+        // (not within 1.6 of any point ahead: outside the box round them, with room to spare for rounding)
+        const ab = c.abox
+        if (o.x < ab[0] - 1.7 || o.x > ab[2] + 1.7 || o.z < ab[1] - 1.7 || o.z > ab[3] + 1.7) continue
         // (on the same level: not on a bridge over the way, or under it)
         let along = -1
         for (let k = 1; k <= AHEAD; k++) {
@@ -2059,6 +2216,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         // (its collision box against the car's: a car as wide as it is, CAR_HW, just clear of it in the lane beside; a bus
         // pulling out of a bay takes the lane beside it too)
         const yieldTo = m.ref?.yieldOut && (m.x - c.x) * m.hx + (m.z - c.z) * m.hz > m.half + CAR_L / 2 - .5, reach = yieldTo ? 3.6 : CAR_HW + .05
+        // (the points looked at below are those within m.half + reach + m.hw of it: none, outside the box round them)
+        const mr = m.half + reach + m.hw + .1, mb_ = c.abox
+        if (m.x < mb_[0] - mr || m.x > mb_[2] + mr || m.z < mb_[1] - mr || m.z > mb_[3] + mr) continue
         // (anywhere along its body, not just its middle: a long truck across the way, round a roundabout, at a tip)
         let along = -1
         for (let k = 1; k <= AHEAD; k++) {
@@ -2074,7 +2234,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       c.gated = legit(c.heldBy)
       let atGate = false
       if (gs != null && c.s < gs - STOP + 1.5 && gs - STOP - c.s < free) { free = gs - STOP - c.s; by = -1; c.gated = atGate = true; c.heldBy = null }
-      const jf = junction(c, free, dt)
+      const jf = junction(c, free, tdt)
       if (jf < free) { free = jf; by = cars.length; c.heldBy = null } // (waiting for the junction)
       c.root = atGate || c.lit
       c.by = by
@@ -2084,7 +2244,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const pk = c.P.park
       if (pk && c.parkP !== c.P) {
         if (c.s < pk.s - 1) c.pt = 0
-        else if (c.v < .4) { c.pt = (c.pt || 0) + dt; if (c.pt > pk.T) { c.parkP = c.P; c.pt = 0 } }
+        else if (c.v < .4) { c.pt = (c.pt || 0) + tdt; if (c.pt > pk.T) { c.parkP = c.P; c.pt = 0 } }
         free = Math.min(free, pk.s - c.s + .8)
         // (standing in its bay, or at the pumps, for good reason: those behind wait for it)
         if (c.s > pk.s - 1) { c.root = true; c.why = 'park' }
@@ -2102,13 +2262,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const vGap = moving && free > 1.5 ? Math.max(room / .6, Math.min(lead.v, c.v)) : room / .6
       const k = c.P.index(c.s), want = Math.min(c.P.vcap[k] * c.vf, capU, vFollow, vStop, vGap)
       c.v = clamp(want, c.v - DEC * dt, c.v + CAR_ACC * dt)
-      c.wt = c.v < .5 && c.why ? (c.wt || 0) + dt : 0
+      c.freeS = c.s + free
+      c.wt = c.v < .5 && c.why ? (c.wt || 0) + tdt : 0
       // held up this long by someone (or for a junction), not the blockade: drive on through (nobody waits for ever)
-      c.held = c.v < .3 && by !== -1 && !c.gated && !c.lit ? (c.held || 0) + dt : 0
+      c.held = c.v < .3 && by !== -1 && !c.gated && !c.lit ? (c.held || 0) + tdt : 0
       if (pk && c.parkP !== c.P && c.s > pk.s - 1) c.held = 0
       if (givesUp(c, c.held)) { c.ghost = 2; c.held = 0; dbgEv('ghost', c) }
     }
-    const hide = (c, i) => { dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); carBeam.setMatrixAt(i, dummy.matrix); if (c.model) c.model.visible = false }
+    // (one already hidden is not written again: c.hid)
+    let gP = null, gS = 0
+    const groundAhead = gd => gP.at(gS + gd, _g)[1]
+    const hide = (c, i) => { if (c.hid) { if (c.model) c.model.visible = false; return } c.hid = true; dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); if (c.model) c.model.visible = false }
     cars.forEach((c, i) => {
       if (c.stuck) return
       if (!c.P && !c.meetP && !(c.wait > 0)) return hide(c, i)
@@ -2145,10 +2309,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         // in and out of a parking bay: it stops dead at each end of backing out (P.rev), where the way turns back on
         // itself, so its heading comes from its own stretch of the way (and turned round while it backs)
         const [a, b] = P.rev, back = s >= a && s <= b, lo = s < a ? -1e9 : back ? a : b, hi = s < a ? a : back ? b : 1e9
-        d = P.dir(clamp(s, lo + 1.3, hi - 1.3), 1.2)
+        d = P.dir(clamp(s, lo + 1.3, hi - 1.3), 1.2, _cd)
         if (back) { d[0] = -d[0]; d[1] = -d[1] }
         P.at(s, _q); dummy.position.set(_q[0], _q[1], _q[2]); dummy.rotation.set(0, Math.atan2(-d[1], d[0]), 0)
-      } else { poseOnPath(dummy, P, s, 0, 2.6, 1); d = P.dir(s, 1.5) }
+      } else { poseOnPath(dummy, P, s, 0, 2.6, 1); d = P.dir(s, 1.5, _cd) }
       c.x = dummy.position.x; c.y = dummy.position.y; c.z = dummy.position.z
       c.hx = d[0]; c.hz = d[1]
       // a road closed under it (cut off: infra.cutRoad): the car fades out where it is, and a new one comes on at an edge
@@ -2162,14 +2326,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (size > 0) stuckAt(dummy, c)
       // (a raggare: its own model where its instance would be)
       // (its beam laid on the road ahead along its way, at night: beam.js beamGround)
-      const ground = laid && nightK > .05 && size > 0 ? (gd => P.at(s + gd, _g)[1]) : null
+      // (one function for every car, gP and gS set for this one: used at once, not kept)
+      gP = P; gS = s
+      const ground = laid && nightK > .05 && size > 0 ? groundAhead : null
       if (c.model) { const m = c.model; m.visible = size > 0; m.position.copy(dummy.position); m.rotation.copy(dummy.rotation); m.scale.copy(dummy.scale); dummy.scale.setScalar(0); headlights(m, nightK, 0, c.pk, ground) }
       dummy.updateMatrix()
       if (nightK > .05) beamRows(carBeam, i, dummy.matrix.elements, CAR_FRONT + .2, BEAM_L, BEAM_LIFT, CAR_LAMP, ground)
-      carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); carLampR.setMatrixAt(i, dummy.matrix); carBeam.setMatrixAt(i, dummy.matrix)
+      carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); c.hid = false
     })
     for (const l of carLampMs) l.instanceMatrix.needsUpdate = true
-    carMesh.instanceMatrix.needsUpdate = carLampR.instanceMatrix.needsUpdate = carBeam.instanceMatrix.needsUpdate = true
+    carMesh.instanceMatrix.needsUpdate = true
     beamNight(carBeam, nightK)
     if (nightK > .05) beamRowsDone(carBeam)
   }
@@ -2388,10 +2554,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
 
   // ----- Ville's taxi to Gupittaa (set(left, total): seconds left of his trip, null when he is home): out along
-  // routes.ville.out in the first VILLE_OUT of the trip and off the board on the E18 to the west, back in along
-  // routes.ville.back in the last; in between he is in Gupittaa. Timed by its own clock, kept in step with the game's
-  const VILLE_OUT = .3, VILLE_CATCH = 1.6
-  const vl = { R: infra.routes.ville, obj: null, end: 0, total: 1 }
+  // routes.ville.out and off the board on the E18 to the west, and back in along routes.ville.back once half the trip
+  // has gone. The game's trip is over by its own clock: on the map he takes the time the way takes him (a trip that
+  // begins before he is home waits for him), as fast as villeSpeed lets him
+  const vl = { R: infra.routes.ville, obj: null, end: 0, total: 1, go: false, back: false, v: 0 }
   const ville = {
     set(left, total) {
       if (!vl.R) return
@@ -2402,35 +2568,41 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         Object.assign(vl.obj.userData, { kind: 'ville', born: -10 })
         root.add(vl.obj); all.push(vl.obj)
       }
-      if (!vl.end || Math.abs(vl.end - now - left) > 1) { vl.end = now + left; vl.total = total }
+      if (!vl.end || Math.abs(vl.end - now - left) > 1) {
+        // (a game loaded while he is on his way home: only the way back)
+        if (left > total / 2) vl.go = true; else if (!vl.leg) vl.back = true
+        vl.end = now + left; vl.total = total
+      }
     },
-    // driven, not posed: he keeps to the clock where the road is clear (sT) and is held up behind what is in his way, and
-    // catches up after (at up to VILLE_CATCH times his usual speed); reckless, he flashes and overtakes at once (passStep),
-    // and from the end of his leg's time drives on until he is off the board, or home
+    // reckless: held up behind what is in his way, he flashes and overtakes at once (passStep)
     update(still, dt) {
       const o = vl.obj
       if (!o) return
-      const f = vl.end ? 1 - (vl.end - performance.now() / 1000) / vl.total : -1
-      if (f >= 0 && f < VILLE_OUT && vl.leg !== 'out') Object.assign(vl, { leg: 'out', s: 0, crashed: false })
-      else if (f > 1 - VILLE_OUT && f < 1 && vl.leg !== 'back') Object.assign(vl, { leg: 'back', s: 0, crashed: false })
-      const out = vl.leg === 'out', P = out ? vl.R.out : vl.R.back
-      if (vl.leg && vl.s >= P.len - .01 && (out ? f >= VILLE_OUT || f < 0 : f >= 1 || f < 0)) vl.leg = null
+      const left = vl.end ? vl.end - performance.now() / 1000 : 0
+      if (still) { vl.leg = null; vl.go = vl.back = false }
+      else if (!vl.leg && vl.back) { if (left <= vl.total / 2) Object.assign(vl, { leg: 'back', back: false, s: 0, v: kmh(VEHICLE_MAX.ville) * .6, crashed: false }) }
+      else if (!vl.leg && vl.go) Object.assign(vl, { leg: 'out', go: false, back: true, s: 0, v: 0, crashed: false })
       o.visible = !!vl.leg
-      if (!o.visible || still) return
-      const u = clamp(out ? f / VILLE_OUT : (f - 1 + VILLE_OUT) / VILLE_OUT, 0, 1)
-      // easing away from home and into it, steady at the edge of the board, where he shrinks out of sight
-      const ease = x => (x < .2 ? x * x / .4 : x - .1) / .9 // from rest to steady speed over the first fifth
-      const sT = f < 0 || (out ? f >= VILLE_OUT : f >= 1) ? P.len : P.len * (out ? ease(u) : 1 - ease(1 - u))
+      if (!vl.leg) return
+      const out = vl.leg === 'out', P = out ? vl.R.out : vl.R.back
+      o.userData.out = out
       let follow = 1, by = null
       if (vl.ghost > 0) vl.ghost -= dt
       else { follow = clamp((clearAhead(o, 2.4, vl, 18) - 1.5) / 7, 0, 1); by = block }
       follow = passStep(vl, o, P, vl.s, 1, 2.4, by, follow, dt, true, true)
       vl.slow = follow < .05 ? (vl.slow || 0) + dt : 0
       if (vl.slow > PATIENT) { vl.ghost = 3; vl.slow = 0 }
-      vl.s = Math.min(sT, vl.s + VILLE_CATCH * P.len / (VILLE_OUT * vl.total) * dt * follow)
+      // (his own speed: the street's, the bend's, and slowing down for home)
+      const a = P.dir(vl.s, 3, _pd0), b = P.dir(Math.min(P.len, vl.s + 9), 3, _pd1), bend = Math.acos(clamp(a[0] * b[0] + a[1] * b[1], -1, 1))
+      P.at(vl.s, _pc)
+      let want = kmh(villeSpeed(limitOf(P.ids[P.index(vl.s)], _pc[0], _pc[2]))) * clamp(1 - bend * .6, .25, 1)
+      if (!out) want = Math.min(want, Math.max(2, Math.sqrt(2 * 8 * (P.len - vl.s))))
+      vl.v = want > vl.v ? Math.min(want, vl.v + 9 * dt) : Math.max(want, vl.v - 25 * dt)
+      vl.s = Math.min(P.len, vl.s + vl.v * dt * follow)
       poseOnPath(o, P, vl.s, P.laneAt(vl.s) * passLane(vl, dt), 3, 1)
       o.scale.setScalar(clamp((out ? P.len - vl.s : vl.s) / 8, 0, 1) * baseOf(o))
       headlights(o, nightK, flashOf(vl), 0, groundOf(P, vl.s, 1))
+      if (vl.s >= P.len) vl.leg = null
     },
   }
   // something coming close at Ville while he is out passing: now and then (VILLE_CRASH, once a leg at most) it is a car,
@@ -2559,6 +2731,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // the road network changed (the road tool): the traffic graph again, and each car whose tour runs on a street that
   // changed (gone: its ids) picks a new one from where it is, or fades out if its road is gone
   function retraffic(gone = []) {
+    L.speedLimit?.refresh?.()
     TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [], TRIPS)
     const G = new Set(gone)
     for (const c of cars) {
@@ -2583,20 +2756,25 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   root.add(boxLines)
   const _bc = new THREE.Color()
   let boxesOn = false
-  function drawBoxes() {
-    let n = 0
-    const put = (x, y, z, hx, hz, half, hw, col) => {
-      if (n >= BOX_MAX) return
-      _bc.setHex(col)
-      const ux = hx * half, uz = hz * half, wx = -hz * hw, wz = hx * hw
-      const c = [[x + ux + wx, z + uz + wz], [x + ux - wx, z + uz - wz], [x - ux - wx, z - uz - wz], [x - ux + wx, z - uz + wz]]
-      for (let e = 0; e < 4; e++) {
-        const a = c[e], b = c[(e + 1) % 4], i = (n * 8 + e * 2) * 3
-        boxPos.set([a[0], y + .25, a[1], b[0], y + .25, b[1]], i)
-        boxCol.set([_bc.r, _bc.g, _bc.b, _bc.r, _bc.g, _bc.b], i)
-      }
-      n++
+  // (written straight into the buffers, no arrays made: it runs every frame in debug mode, for every car)
+  const _bx = new Float32Array(8)
+  let n = 0
+  function put(x, y, z, hx, hz, half, hw, col) {
+    if (n >= BOX_MAX) return
+    _bc.setHex(col)
+    const ux = hx * half, uz = hz * half, wx = -hz * hw, wz = hx * hw, yy = y + .25
+    _bx[0] = x + ux + wx; _bx[1] = z + uz + wz; _bx[2] = x + ux - wx; _bx[3] = z + uz - wz
+    _bx[4] = x - ux - wx; _bx[5] = z - uz - wz; _bx[6] = x - ux + wx; _bx[7] = z - uz + wz
+    for (let e = 0; e < 4; e++) {
+      const a = e * 2, b = ((e + 1) % 4) * 2, i = (n * 8 + e * 2) * 3
+      boxPos[i] = _bx[a]; boxPos[i + 1] = yy; boxPos[i + 2] = _bx[a + 1]
+      boxPos[i + 3] = _bx[b]; boxPos[i + 4] = yy; boxPos[i + 5] = _bx[b + 1]
+      boxCol[i] = boxCol[i + 3] = _bc.r; boxCol[i + 1] = boxCol[i + 4] = _bc.g; boxCol[i + 2] = boxCol[i + 5] = _bc.b
     }
+    n++
+  }
+  function drawBoxes() {
+    n = 0
     for (const m of movers) put(m.x, m.y, m.z, m.hx, m.hz, m.half, m.hw, m.ref?.ghost > 0 ? 0xff3030 : m.ref?.boss > 0 || (m.ref?.jNext && !m.ref.jNext.go && m.ref.jNext.d < 22) ? 0xff40ff : 0xffa020)
     for (const c of cars) if (c.P && c.wait <= 0 && shown(c)) put(c.x, c.y, c.z, c.hx, c.hz, CAR_L / 2, CAR_HW, c.ghost > 0 ? 0xff3030 : 0x30e0ff)
     boxLines.visible = boxesOn && n > 0
@@ -2847,6 +3025,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       hideOnGaps()
       if (boxesOn) drawBoxes()
     },
+    // where the camera looks (x, z) and how far round it (r) the background cars look round themselves every frame;
+    // further off they look hz times a second (THINK_HZ; fewer on a tight frame budget, budget.js). r 0: every car
+    // every frame
+    setFocus(x, z, r, hz = THINK_HZ) { focusX = x; focusZ = z; focusR2 = r > 0 ? r * r : 0; THINK = 1 / hz },
     // developer mode (world index.js, the B key): the collision boxes drawn on the road, the player's vehicles orange
     // (one going anyway, boss, or giving way at a junction, magenta), the cars cyan, anything driving through others red
     showBoxes(on) { boxesOn = on ?? !boxesOn; if (!boxesOn) boxLines.visible = false; else drawBoxes(); return boxesOn },

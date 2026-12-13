@@ -401,11 +401,12 @@ describe('tanker shadow proxies, fast AABB raycasting, and vehicle detail LOD to
   })
 })
 
-describe('low graphics quality UI glass disable', () => {
-  test('style.css disables backdrop-filter and applies solid surfaces under html[data-quality=low]', () => {
-    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
-    expect(css).toMatch(/html\[data-quality=low\]\s+\.panel[^}]*backdrop-filter:\s*none/)
-    expect(css).toMatch(/html\[data-quality=low\]\s+\.panel[^}]*background:\s*var\(--panel\)/)
-    expect(css).toMatch(/html\[data-quality=low\]\s+\.tools[^}]*background:\s*var\(--glass-solid\)/)
+describe('no glass over the map', () => {
+  // a backdrop-filter over the map's canvas held Firefox under 30 fps on Hög on any GPU (about 190 without)
+  test('style.css has no backdrop-filter, and the ledger and the boxes over the map are solid', () => {
+    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '')
+    expect(css).not.toMatch(/backdrop-filter/)
+    expect(css).toMatch(/\.panel,\.sheet\{background:var\(--panel\)/)
+    expect(css).toMatch(/\.tools\{[^}]*background:var\(--box\)/)
   })
 })

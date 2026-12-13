@@ -19,6 +19,7 @@ import { inflateSync } from 'node:zlib'
 import * as THREE from 'three'
 import { MAPS, fromOld } from '../src/world/scale.js'
 import { makeGrid, unpackHeights } from '../src/world/ground.js'
+import { placeHamari } from '../src/world/hamari.js'
 import { useGamePlaces } from '../src/world/game.js'
 import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
@@ -30,14 +31,15 @@ import { seaSdf, fishSpot } from '../src/world/sea.js'
 import { FISH_SPOT } from '../src/world/fishspot.js'
 import { AIR, KREPPELBY, RAIL } from '../src/data.js'
 import { setBoard, BOARD, clipToBoard, sampleCurve } from '../src/world/geo.js'
-import { roadSurface, railOn } from '../src/world/board.js'
+import { roadSurface, railOn, houseList } from '../src/world/board.js'
 import { routeKit } from '../src/world/infra.js'
 import { faceStreets, placeDirt, fleetRoutes, junctionRoutes } from '../src/world/fleet.js'
 import { placeStop, busRoutes } from '../src/world/buses.js'
-import { planner, smallStreets, byTime } from '../src/world/ways.js'
+import { planner, smallStreets } from '../src/world/ways.js'
 import { levelPlot, onPlot } from '../src/world/airport.js'
 import { buildVehicles } from '../src/world/vehicles.js'
-import { mapLimits } from '../src/world/speeds.js'
+import { motorwayOf } from '../src/world/motorway.js'
+import { mapLimits, townAt } from '../src/world/speeds.js'
 
 export const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 export const DIR = ROOT + 'public/map/main/'
@@ -52,7 +54,11 @@ export function buildMain({ actions = [] } = {}) {
   setRoadActions({})
   setBoard(S)
   const meta = file('meta.json', f => JSON.parse(readFileSync(f, 'utf8')))
-  const places = file(meta.places, f => JSON.parse(readFileSync(f, 'utf8')))
+  const places = file(meta.places, f => {
+    const p = JSON.parse(readFileSync(f, 'utf8'))
+    placeHamari(p.game)
+    return p
+  })
   useGamePlaces(S, structuredClone(places.game ?? {}))
   if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
   const H = meta.height
@@ -104,9 +110,10 @@ export function mainRoutes(M = mainMap()) {
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
   // (the background cars' trips weigh the streets as the game does: index.js)
   L.roadWeight = smallStreets(L.roads, N)
-  L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads)
-  const ways = planner(fleetNet.graph, { weight: byTime(fleetNet === wholeNet ? wholeWeight : L.roadWeight, L.speedLimit), ok: () => true })
+  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18', motorway: motorwayOf(fleetNet.roads) })
   faceStreets(ways)
+  const houses = houseList(file(M.meta.houses, f => JSON.parse(readFileSync(f, 'utf8'))))
+  L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads, townAt(houses))
   // (the tips and haul tracks moved onto the map, on open ground off the streets: no houses here)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => M.water(x + u, z + v))
   placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3, { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, M.water)

@@ -1,6 +1,6 @@
 // A car off an entrance ramp on to the E18 (vehicles.js junction, J.merge; mergeClear): it waits short of the lane's end
 // for a car in the lane coming up to where it joins, and goes when the lane is clear, without the E18's traffic braking
-// for it. Built over the main map (tests/mainmap.js): one car on ramp v36, one on Riksväg 7 D behind where the ramp
+// for it. Built over the main map (tests/mainmap.js): one car on the entrance ramp at Kullo, one on Riksväg 7 D behind where the ramp
 // joins, both at speed. The E18 bends there: a car 90 back in the lane is 7 off a straight line from the merge, and was
 // missed (the check follows its path now). A truck queued on the ramp behind the car is not E18 traffic either.
 import './canvas-stub.js'
@@ -12,13 +12,20 @@ describe('E18 merge', () => {
   beforeAll(() => {
     let seed = 7; rnd = Math.random; Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
     B = mainBoard()
+    // (no trucks, buses or dump trucks: they take the E18 too, and a car braking behind one is not what this is about)
+    for (const F of [B.vehicles.trucks, B.vehicles.buses, B.vehicles.dumpers]) F?.set(0)
   }, 60000)
   afterAll(() => { Math.random = rnd; restoreMap() })
   // the two put on the road (no E18 car with D 0) and stepped 20 s at 10 a second
   function run(D) {
     const V = B.vehicles, G = B.L.net.graph
-    const n = G.nodes.find(n => n.side && n.m.some(m => m.id === 'v36')), e = n.m.find(m => m.id === n.side.id), sd = n.side.dir
-    const scene = [['v36', 40, -1, null, [n.side.id]]]
+    // (the entrance ramp at Kullo: its tip beside the E18 at (429, 1230), its far end at Nestevägen)
+    const n = G.nodes.filter(n => n.side).sort((a, b) => Math.hypot(a.p[0] - 429, a.p[1] - 1230) - Math.hypot(b.p[0] - 429, b.p[1] - 1230))[0]
+    const e = n.m.find(m => m.id === n.side.id), sd = n.side.dir, ramp = n.m.find(m => G.roads[m.id].kind === 'ramp')
+    // (40 back up it from its tip, heading for the tip)
+    const rr = G.roads[ramp.id], at = ramp.s < rr.len / 2 ? 40 : rr.len - 40, dirR = ramp.s < rr.len / 2 ? -1 : 1
+    expect(rr.oneway).toBe(dirR)
+    const scene = [[ramp.id, at, dirR, null, [n.side.id]]]
     if (D) scene.push([n.side.id, e.s - sd * D, sd, null, null])
     const ids = V.debugScene(scene)
     expect(ids.every(i => i >= 0)).toBe(true)

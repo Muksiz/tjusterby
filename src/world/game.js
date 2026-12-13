@@ -77,7 +77,7 @@ export function fieldRows(f, { edge = 3, gap = 6, step = 1 } = {}) {
 // and screen, Radio Gupi's hut) and each spot of a list (Tolkis's two pitches) take their own, PART_R. The landmarks
 // already on the map (the cathedral, Kungsporten) and the points with no room (the airport's middle, Tjusterby's) are
 // left out. game, rooms: places.json's
-export const PART_R = { barFace: 5, barScreen: 8, gupiHut: 7, football: 24 }
+export const PART_R = { barFace: 6, barScreen: 8, gupiHut: 7, football: 24 }
 export function gameFootprints(game = {}, rooms = {}, skip = ['cathedral', 'kungsporten']) {
   const out = []
   for (const [k, p] of Object.entries(game)) {

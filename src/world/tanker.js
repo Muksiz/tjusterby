@@ -228,6 +228,7 @@ export function buildTanker(scene, emit, plan) {
   NIGHT_MATS.push([glass, 0, .55], [lamp, .05, 2.2], [red, .4, 2.4], [green, .4, 2.4])
 
   const ship = new THREE.Group()
+  ship.userData.kind = 'tanker'
   const hulls = LIVERIES.map(C => { const m = mesh(hullGeometry(C), steel); ship.add(m); return m })
   const lights = lightGeometry()
   ship.add(mesh(windowGeometry(), glass, { shadow: false }), mesh(lights.white, lamp, { shadow: false }), mesh(lights.red, red, { shadow: false }), mesh(lights.green, green, { shadow: false }))

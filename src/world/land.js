@@ -18,7 +18,7 @@ export const SITES = {
   // Box Schakt: the excavators' yard and gravel pit in Box, by the E18 towards Helsingfors
   schakt: [-44, 470],
   // Strömsbergs kraftverk in Saxby, on the east bank of Borgå å: the fish ladder (p_strom)
-  strom: [512, -16], rink: [262, 182], party: [268, 214], swim: [684, 128],
+  strom: [512, -16], rink: [172, 100], party: [268, 214], swim: [684, 128],
   busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
   // Borgå station on Östbanan; its building faces the town to the north
   borgaSt: [700, 150],
@@ -96,7 +96,13 @@ export const BUS_STOP = { busA: ['r1', [336, 205]] }
 // into the lot (`inn`), stop at the platform (`stop`, facing +x, the platform on their right), then drive on past it and
 // round to the right, out by the lot's far end (`outt`) and right onto r4. slab: the asphalt [x0, x1, z0, z1]; platform: [x0, x1, z0, z1]
 export const BUS_ST = {
-  road: 14, slab: [-28, 22, -8, 11.5], platform: [-6, 10, 1.9, 4.6],
+  road: 14, slab: [-28, 22, -10.2, 11.5], platform: [-6, 10, 1.9, 4.6],
+  // kept clear of every bus turning in or out (tests/busstation.test.js):
+  // terminal plinth [x0, x1, z0, z1], bicycle shelter, staff/drop-off parking bays, entrance pylon
+  terminal: [-10.5, 11.5, -9.8, -3.2],
+  bikeRack: [-13.2, -10.8, -8.0, -4.8],
+  parking: { x: [-20.4, -17.8, -15.2], z: -6.0 },
+  pylon: [-6.4, 1.4, 9.8, 10.6],
   inn: [[-21, 14], [-18, 12.4], [-15, 8.5], [-12, 4], [-9, 1], [-5, 0], [5, 0]],
   // out: on from the stop past the platform's end and round to the right, out by the lot's far end onto Lovisavägen
   stop: [5, 0],
