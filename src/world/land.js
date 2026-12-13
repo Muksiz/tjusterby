@@ -18,7 +18,7 @@ export const SITES = {
   // Box Schakt: the excavators' yard and gravel pit in Box, by the E18 towards Helsingfors
   schakt: [-44, 470],
   // Strömsbergs kraftverk in Saxby, on the east bank of Borgå å: the fish ladder (p_strom)
-  strom: [512, -16], rink: [262, 182], party: [268, 214], swim: [684, 128],
+  strom: [512, -16], rink: [172, 100], party: [268, 214], swim: [684, 128],
   busA: [322, 182], busB: [614, 110], townhall: [600, 66], cathedral: [626, 80], manor: [288, 158],
   // Borgå station on Östbanan; its building faces the town to the north
   borgaSt: [700, 150],
