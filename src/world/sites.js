@@ -328,28 +328,28 @@ function depot(L) {
 // A loader's arm at work (an excavator: excavator.js excavatorLoader, ld): between its heap (toHeap: from the loader, in its parent's
 // frame) and the bed of the truck it fills. load: { obj, f, snow }, f running 0 to 1 through one bucketful (swing over to .3,
 // tip .3 to .55, swing back to .85, dig), or null (waiting by the heap). Returns update(dt, load, emit, calm, night) (night: its work lamps lit)
-function loaderArm(ld, toHeap) {
+export function loaderArm(ld, toHeap) {
   // the loader's two poses: at the heap (its near side, a little up it) and over a truck's bed; f runs through one
   // bucketful while a truck is loaded (vehicles.js LOADING): swing over (to .3), tip (.3 to .55), swing back (to .85), dig
   const heapD = Math.hypot(...toHeap)
   // (its reach as the old loader's, made for one at size 1: scaled with it)
-  const k = ld.scale
-  const heapPose = { yaw: Math.atan2(-toHeap[1], toHeap[0]), d: heapD - 3.4 * k - ld.pivot.x, h: -.9 * k }
-  const cur = { yaw: heapPose.yaw, d: heapPose.d, h: heapPose.h + 1.5 * k, curl: .3 }
+  const scl = ld.scale
+  const heapPose = { yaw: Math.atan2(-toHeap[1], toHeap[0]), d: heapD - 3.4 * scl - ld.pivot.x, h: -.9 * scl }
+  const cur = { yaw: heapPose.yaw, d: heapPose.d, h: heapPose.h + 1.5 * scl, curl: .3 }
   const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _box = new THREE.Box3()
   let tipped = false
   return (dt, load, emit, calm, night = 0) => {
-    let want = { ...heapPose, h: heapPose.h + 1.6 * k, curl: .3 }, lump = true
+    let want = { ...heapPose, h: heapPose.h + 1.6 * scl, curl: .3 }, lump = true
     if (load) {
       // the bed, in the loader's frame
       _box.setFromObject(load.obj.userData.load).getCenter(_v); ld.g.updateWorldMatrix(true, false); ld.g.worldToLocal(_v)
-      const dx = _v.x, dz = _v.z, over = { yaw: Math.atan2(-dz, dx), d: Math.hypot(dx, dz) - ld.pivot.x + .4 * k, h: _v.y - ld.pivot.y + 2.4 * k }
+      const dx = _v.x, dz = _v.z, over = { yaw: Math.atan2(-dz, dx), d: Math.hypot(dx, dz) - ld.pivot.x + .4 * scl, h: _v.y - ld.pivot.y + 2.4 * scl }
       const f = load.f, sm = (a, b) => smooth(a, b, f)
       const mix = (A, B, k) => ({ yaw: A.yaw + Math.atan2(Math.sin(B.yaw - A.yaw), Math.cos(B.yaw - A.yaw)) * k, d: lerp(A.d, B.d, k), h: lerp(A.h, B.h, k) })
       if (f < .3) want = { ...mix(want, over, sm(.02, .3)), curl: .3 }
       else if (f < .55) { want = { ...over, curl: .3 - 1.9 * Math.sin(Math.PI * sm(.3, .55)) }; lump = f < .4 }
       else if (f < .85) { want = { ...mix(over, heapPose, sm(.55, .85)), curl: .2 }; lump = false }
-      else { want = { ...heapPose, h: heapPose.h + Math.sin(Math.PI * sm(.85, 1)) * -.4 * k, curl: .2 + sm(.88, 1) * .3 }; lump = f > .95 }
+      else { want = { ...heapPose, h: heapPose.h + Math.sin(Math.PI * sm(.85, 1)) * -.4 * scl, curl: .2 + sm(.88, 1) * .3 }; lump = f > .95 }
       if (f >= .38 && f < .55 && !tipped) { tipped = true; if (!calm) { ld.lip(_w); emit.burst(_w.x, _w.y - 1, _w.z, 12, { color: load.snow ? 0xf4f8fc : 0x9a8a6a, size: 1.4, grow: 3, life: 1, rise: 2, speed: 4, alpha: .8 }) } }
       if (f > .6) tipped = false
     }

@@ -75,3 +75,15 @@ describe('the excavator (excavator.js)', () => {
     expect(ud.at.bucket).toBeGreaterThan(carry)
   })
 })
+
+describe('the loader at work (sites.js loaderArm)', () => {
+  test('runs frame after frame, waiting at its heap and filling a truck, by day and at night', async () => {
+    const { loaderArm } = await import('../src/world/sites.js')
+    const ld = excavatorLoader(.7), root = new THREE.Group(); root.add(ld.g)
+    const truck = new THREE.Group(), load = new THREE.Mesh(new THREE.BoxGeometry(3, .5, 1.6)); load.position.set(0, 1.8, 0); truck.add(load); truck.userData.load = load
+    truck.position.set(5.5, 0, 1); root.add(truck); root.updateMatrixWorld(true)
+    const arm = loaderArm(ld, [6.5, .5]), emit = { burst() {} }
+    for (let i = 0; i <= 60; i++) arm(.1, i < 10 ? null : { obj: truck, f: (i - 10) / 50 }, emit, true, i % 2)
+    expect(Number.isFinite(ld.upper.rotation.y)).toBe(true)
+  })
+})
