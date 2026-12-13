@@ -17,6 +17,7 @@ export const rest = merge([
   part(shape(S.body3), 0xfafafa, { x: .389, y: 2.018, z: -.05 }), // obj_3
   part(shape(S.body4), 0xffdd1a, { x: .389, y: 2.144, z: -.05 }), // obj_4
   part(shape(S.body5), 0xa7adb1, { x: -1.213, y: 1.955, z: 0 }), // obj_0
+  part(shape(S.pivot1), 0x8c9196, { x: -.617, y: 1.09, z: -.003 }), // obj_6
 ])
 
 // the headlights: none

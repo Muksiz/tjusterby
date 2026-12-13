@@ -3,14 +3,17 @@
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
-import { MODELS } from '../src/assets/vehicles/models.js'
+import { MODELS as ASSETS } from '../src/assets/vehicles/models.js'
+import { sopbil } from '../src/assets/vehicles/rubbishTruck.js'
+// (with the rubbish truck, which only Lovisa loads)
+const MODELS = { ...ASSETS, sopbil }
 import { carGeo } from '../src/assets/vehicles/car.js'
 import { planeGeo } from '../src/assets/vehicles/plane.js'
 import { headlights } from '../src/assets/vehicles/lights.js'
 import { KINGPIN } from '../src/assets/vehicles/tanker.js'
 import { MODELS as BOARD, CAR_SIZE, BIG_SIZE } from '../src/world/vehicles.js'
 
-const KINDS = [['traktor'], ['lastbil', 0], ['lastbil', 3], ['dumper'], ['lowboy'], ['digger'], ['sopbil'], ['buss'], ['tagCar', true, true], ['tagCar', false, false], ['freight', true], ['freight', false], ['ville']]
+const KINDS = [['traktor'], ['lastbil', 0], ['lastbil', 3], ['dumper'], ['dragbil'], ['lavett'], ['digger'], ['sopbil'], ['buss'], ['tagCar', true, true], ['tagCar', false, false], ['freight', true], ['freight', false], ['ville']]
 const boxOf = o => new THREE.Box3().setFromObject(o)
 
 describe('vehicle assets', () => {

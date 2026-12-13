@@ -3,7 +3,7 @@
 // read and edit part by part; and the raggare's yank and Volvo made that way (yank.js, cruiser.js, volvo.js).
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
-import { parseObj, placeShapes, placePair, placeRig, roleOf, pieces, modelSource, shapesSource, ROLE_COLORS } from '../scripts/model-import.js'
+import { parseObj, placeShapes, placePair, placeRig, PIN, roleOf, pieces, modelSource, shapesSource, ROLE_COLORS } from '../scripts/model-import.js'
 import { partInfo, editPart } from '../src/editor/source.js'
 
 // an OBJ as Tinkercad writes one: z up, in millimetres, each shape an object (o) and group (g) in one colour
@@ -260,7 +260,9 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     ])))
     const R = placeRig(truck, bed, cyl, { length: 5.3 })
     const all = [...R.truck, ...R.bed, ...R.barrel, ...R.rod]
+    // the markers not drawn as such: the hinge and the frame's and the bed's pivots drawn as grey pins, with the truck and the bed
     expect(all.some(p => p.role === 'hinge' || p.role === 'pivot')).toBe(false)
+    expect(R.truck.filter(p => p.color === PIN).length).toBe(2); expect(R.bed.filter(p => p.color === PIN).length).toBe(1)
     // the bed's white sticker stays body; the truck's headlights stay lights
     expect(R.bed.every(p => p.role === 'body')).toBe(true); expect(R.truck.filter(p => p.role === 'head').length).toBe(2)
     expect(R.barrel.length).toBe(1); expect(R.rod.length).toBe(1)
@@ -303,6 +305,11 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     }
     const paint = g.children.find(c => c.geometry === T.paint)
     expect(paint.material.color.getHex()).toBe(IFK_BLUE); expect(paint.visible).toBe(true)
+    // IFK's trucks one colour each, in turn; never Jokerit's red
+    const { DUMPER_PAINT } = await import('../src/assets/vehicles/dumpTruck.js')
+    const paintOf = t => t.children.find(c => c.geometry === T.paint).material.color.getHex()
+    expect(paintOf(dumper(1))).toBe(DUMPER_PAINT[1]); expect(paintOf(dumper(DUMPER_PAINT.length))).toBe(IFK_BLUE)
+    expect(DUMPER_PAINT.every(c => (c >> 16) - (c & 0xff) < 0x80 || (c >> 8 & 0xff) > 0x50)).toBe(true)
     ud.setSponsor(true); expect(ud.jokerit).toBe(true); expect(paint.visible).toBe(false); expect(g.children[0].geometry).toBe(J.rest)
     ud.setSponsor(false); expect(paint.visible).toBe(true); expect(g.children[0].geometry).toBe(T.rest)
     // the hazards and the beacon blink; the side markers lit, blinking with the turn signals
@@ -312,7 +319,11 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     // the oblong lamps up on the cab's front are marker lamps (lit, with the side markers), not hazards
     const markGeo = g.children.filter(c => c.material === MARK_ON).map(c => (c.geometry.computeBoundingBox(), c.geometry.boundingBox))
     expect(markGeo.every(b => b.max.x > 4.3 && b.max.y > 1.4)).toBe(true)
-    ud.hazard(true, .1); expect(lit()).toBe(3)
+    // a turn: the turn signals on its side flash, the marker lamps stay lit; the hazards: both sides' and the beacons
+    ud.markers(-1, .1); expect(lit()).toBe(1); expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
+    ud.markers(-1, .4); expect(lit()).toBe(0); expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
+    ud.markers(0, .1)
+    ud.hazard(true, .1); expect(lit()).toBe(4); expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
     // ploughing: the beacons alone, left then right, and the plough's and the spreader's lamps with the one on the other side,
     // glowing as the roof's do
     ud.gear(true)
@@ -329,6 +340,33 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
       [0xffffff, [[30, 31, 9, 10, 20, 22]]],
     ])), { length: 10 })
     expect(P.filter(p => p.role === 'drl').map(p => Math.round(p.at[0]))).toEqual([3]); expect(P.some(p => p.role === 'head')).toBe(false)
+  })
+  test('the rubbish truck (rubbishTruck.js): its indicators flash, front and back (the back ones higher, by its tail lights)', async () => {
+    const { sopbil } = await import('../src/assets/vehicles/rubbishTruck.js')
+    const { BLINK_ON, MARK_ON } = await import('../src/assets/vehicles/lights.js')
+    const g = sopbil()
+    g.userData.markers(-1, .1)
+    const on = g.children.filter(c => c.material === BLINK_ON).map(c => (c.geometry.computeBoundingBox(), c.geometry.boundingBox))
+    expect(on.length).toBe(1)
+    // (the left ones: at the front and at the back, all on the left)
+    expect(on[0].max.z).toBeLessThan(0); expect(on[0].max.x).toBeGreaterThan(4); expect(on[0].min.x).toBeLessThan(-4)
+    expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
+  })
+  test('the orange lamps sorted (tanker.js sortAmber): side repeaters and rear indicators flash, side markers stay lit', async () => {
+    const { sortAmber } = await import('../src/assets/vehicles/tanker.js')
+    const ptsOf = g => { if (!g) return []; const p = g.attributes.position, out = []; for (let i = 0; i < p.count; i++) out.push([p.getX(i), p.getY(i)]); return out }
+    const xsOf = g => ptsOf(g).map(([x]) => x)
+    const sorted = async f => { const M = await import(`../src/assets/vehicles/${f}.js`); return sortAmber(M.blink, M.rest, M.rear) }
+    // the Skaanja: its side repeater just behind the front corner (x 6.3-6.5) whole among the indicators
+    const cab = await sorted('tanker-cab')
+    expect(ptsOf(cab.markL).some(([x, y]) => x > 6.2 && x < 6.6 && y < 1)).toBe(false); expect(xsOf(cab.indL).some(x => x > 6.3 && x < 6.55)).toBe(true)
+    // the Näste trailer: its last side marker, by the rear wheels (x -5.97), a marker; the rear indicators by the tail lights
+    const tr = await sorted('tanker-cab-trailer')
+    expect(xsOf(tr.markL).some(x => x < -5.8)).toBe(true); expect(xsOf(tr.indL).every(x => x < -6.5)).toBe(true)
+    // the low-loader's and the rubbish truck's rear indicators (beside their tail lights, in from the end, or higher up)
+    const lv = await sorted('lavett-trailer'), sb = await sorted('sopbil')
+    expect(xsOf(lv.indL).length).toBeGreaterThan(0); expect(xsOf(lv.markL).some(x => x < -6.2)).toBe(false)
+    expect(xsOf(sb.indL).some(x => x < -4.3)).toBe(true); expect(xsOf(sb.markL).some(x => x < -4.3)).toBe(false)
   })
   test('orange groups: one with a lamp at an end is indicators (side repeaters too), one without is side markers', () => {
     const P = placeShapes(parseObj(tinkerObj([

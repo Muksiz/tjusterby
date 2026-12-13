@@ -30,6 +30,7 @@ import { flareFlame } from '../src/assets/buildings/refinery.js'
 import { BOARD, setBoard } from '../src/world/geo.js'
 import { amberGlow, beamMat, addBeams, beamPair, beamInstanced } from '../src/assets/vehicles/lights.js'
 import { MODELS } from '../src/assets/vehicles/models.js'
+import { sopbil } from '../src/assets/vehicles/rubbishTruck.js'
 import { raggCar } from '../src/assets/vehicles/raggare.js'
 import { cathedral } from '../src/assets/buildings/cathedral.js'
 import { dataCentre } from '../src/assets/buildings/dataCentre.js'
@@ -403,8 +404,8 @@ describe('reversed-depth frustum culling (scenery.js)', () => {
 describe('full-scene WorldStandardMaterial audit across asset families', () => {
   test('every MeshStandardMaterial built by src/assets/ families is a WorldStandardMaterial', () => {
     const samples = [
-      MODELS.traktor(), MODELS.lastbil(0), MODELS.dumper(), MODELS.buss(), MODELS.sopbil(),
-      MODELS.lowboy(), MODELS.digger(), MODELS.ville(), MODELS.tagCar(true, true), MODELS.freight(true),
+      MODELS.traktor(), MODELS.lastbil(0), MODELS.dumper(), MODELS.buss(), sopbil(),
+      MODELS.dragbil(), MODELS.lavett(), MODELS.digger(), MODELS.ville(), MODELS.tagCar(true, true), MODELS.freight(true),
       raggCar('yank', rng(3)), raggCar('volvo', rng(3)),
       cathedral(), dataCentre(0), pitch(), rink(), towerModel(),
       fort(), plant(), crane(), sailboat(HULLS[0]), person(0, true), envelope(),

@@ -35,6 +35,8 @@ export const rest = merge([
   part(shape(S.body21), 0xbfc7cc, { x: -4.126, y: .687, z: -.942 }), // obj_12
   part(shape(S.body22), 0xfefefe, { x: -4.126, y: .687, z: 0 }), // obj_8
   part(shape(S.body23), 0xbfc7cc, { x: -4.126, y: .687, z: .942 }), // obj_11
+  part(shape(S.hinge1), 0x8c9196, { x: -3.789, y: 1.136, z: 0 }), // obj_2
+  part(shape(S.pivot1), 0x8c9196, { x: 1.73, y: .693, z: 0 }), // obj_18
 ])
 
 // the headlights

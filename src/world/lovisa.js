@@ -26,7 +26,8 @@ import { fromOld } from './scale.js'
 import { ALPHA } from '../map/style.js'
 import { actionsOf, replay, keepWhole, streetNet } from './roadgraph.js'
 import { routeKit, buildRail, buildTrack } from './infra.js'
-import { buildVehicles, MODELS, poseOnPath } from './vehicles.js'
+import { buildVehicles, MODELS, poseOnPath, addModel } from './vehicles.js'
+import { sopbil } from '../assets/vehicles/rubbishTruck.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { station, turnLoop } from './sites.js'
 import { buildParticles } from './particles.js'
@@ -240,6 +241,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
       L.height = L.groundY = g.height; L.roadD = g.roadD; L.beds = g.beds
     },
   }
+  addModel('sopbil', sopbil)
   const vehicles = buildVehicles(L, scene, infra, rail, emit, {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
   })
