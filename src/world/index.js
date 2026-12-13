@@ -35,6 +35,7 @@ import { placeHamari } from './hamari.js'
 import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
+import { buildChimneySmoke } from './chimneys.js'
 import { buildVehicles } from './vehicles.js'
 import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
@@ -373,6 +374,7 @@ export async function createWorld(container, hooks, opts = {}) {
   L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   const emit = buildParticles(scene)
   emit.setQuality(curQuality)
+  const chimneySmoke = buildChimneySmoke(emit, houseMesh.smokers)
   // Sköldvik oil refinery (refinery.js + places.js): full reworked plant, animated flare, stacks, workers and entrance sign
   const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA } })
   // (built on its embankment: under the track the ground is the bank's top, so buildRail lays a deck only on the viaducts,
@@ -1027,6 +1029,7 @@ export async function createWorld(container, hooks, opts = {}) {
     winterK = winter.update(dt, camera, dist, pxScale, night)
     // (its glass and its snow go when GEM-1's paperclips take it)
     globe.update(frozen ? 0 : dt, { pxScale, night, gone: gem.stage != null && inGem(...globeAt) })
+    chimneySmoke(dt, camera.position, winter.on)
     emit.update(dt, reduce)
     flood.update(clock, dt, reduce, winterK > .5)
     if (felling != null) { felling = Math.min(1, felling + elapsed / 7); airForest.setCut(felling); if (felling >= 1) felling = null }

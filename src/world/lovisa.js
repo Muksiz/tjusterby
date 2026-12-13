@@ -30,6 +30,7 @@ import { buildVehicles, MODELS, poseOnPath } from './vehicles.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { station, turnLoop } from './sites.js'
 import { buildParticles } from './particles.js'
+import { buildChimneySmoke } from './chimneys.js'
 import { buildOverlay } from './overlay.js'
 import { buildWinter, snowifyScene } from './winter.js'
 import { buildListener } from './listen.js'
@@ -196,6 +197,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   dcObj.visible = dcBurnt.visible = false
   const emit = buildParticles(scene)
   emit.setQuality(quality)
+  const chimneySmoke = buildChimneySmoke(emit, houseMesh.smokers)
   // the riot on the square: people gather as Lovisa's anger climbs past 40, all of them by RIOT
   const CROWD = 70, cr2 = rng(83), crowd = []
   const [sx, sz] = SITES.square
@@ -346,6 +348,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
         }
         people.instanceMatrix.needsUpdate = true
       }
+      chimneySmoke(dt, eye, wint.on)
       emit.update(dt, still)
       houseMesh.updateDetails(eye)
       forest.update(at, dist, camera)

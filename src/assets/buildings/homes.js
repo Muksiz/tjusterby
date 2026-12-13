@@ -31,7 +31,9 @@ function poly(pts) {
 
 // what a style is built with: boxes, faces, windows and roofs, each into its part
 function kit() {
-  const out = Object.fromEntries(HOME_PARTS.map(k => [k, []]))
+  const out = Object.fromEntries(HOME_PARTS.map(k => [k, []])), stacks = []
+  // where smoke can come out: a chimney's or pipe's top
+  const flue = (x, y, z) => stacks.push([x, y, z])
   const add = (to, geo, color, at) => out[to].push(part(geo, color, at))
   // a box w × h × d standing at (x, y, z)
   const block = (to, color, w, h, d, x = 0, y = 0, z = 0, ry = 0) => add(to, box(w, h, d), color, { x, y, z, ry })
@@ -45,19 +47,30 @@ function kit() {
     const c = Math.cos(f.ry), s = Math.sin(f.ry)
     add(to, new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), color, { x: f.x + u * c + lift * s, y, z: f.z - u * s + lift * c, ry: f.ry })
   }
+  // a solid bar on that wall, standing `depth` out from it
+  const bar = (color, f, u, y, w, h, depth) => {
+    const c = Math.cos(f.ry), s = Math.sin(f.ry), lift = depth / 2
+    block('trim', color, w, h, depth, f.x + u * c + lift * s, y, f.z - u * s + lift * c, f.ry)
+  }
+  // the posts and lintel round an opening
+  const casing = (color, f, u, y, w, h) => {
+    for (const k of [-1, 1]) bar(color, f, u + k * (w / 2 + .045), y, .09, h, .13)
+    bar(color, f, u, y + h, w + .26, .11, .16)
+  }
   const win = (f, u, y, w, h, { lit = false, frame = TRIM, cross = true } = {}) => {
-    panel('trim', frame, f, u, y - .09, w + .18, h + .18, .02)
     panel(lit ? 'lit' : 'fixed', lit ? PAINT : GLASS, f, u, y, w, h, .045)
+    casing(frame, f, u, y, w, h)
+    bar(frame, f, u, y - .09, w + .3, .09, .2)
     if (!cross) return
-    panel('trim', frame, f, u, y, .06, h, .065)
-    panel('trim', frame, f, u, y + h * .58, w, .06, .065)
+    bar(frame, f, u, y, .06, h, .085)
+    bar(frame, f, u, y + h * .58, w, .06, .085)
   }
   // a row of n windows spread over `span`; `lit` says which light up, `skip` leaves a gap (a door)
   const row = (f, n, span, y, w, h, { lit = i => i % 2 === 0, skip = -1, ...o } = {}) => {
     for (let i = 0; i < n; i++) if (i !== skip) win(f, -span / 2 + (i + .5) * span / n, y, w, h, { ...o, lit: lit(i) })
   }
   const door = (f, u, { w = .9, h = 1.7, color = DOOR, y = .1 } = {}) => {
-    panel('trim', TRIM, f, u, y, w + .22, h + .11, .03)
+    casing(TRIM, f, u, y, w, h)
     panel('fixed', color, f, u, y, w, h, .055)
     panel('lit', PAINT, f, u, y + h * .68, w * .5, h * .2, .07)
   }
@@ -88,13 +101,13 @@ function kit() {
       }
       for (const [w, h] of [...(i === 0 ? [[z0, a]] : []), ...(i === profile.length - 2 ? [[z1, b]] : [])]) {
         const face = [at(-L, h, w), at(L, h, w), at(L, h + thick, w), at(-L, h + thick, w)]
-        add('roof', poly(w === z0 ? face.reverse() : face), SHADE)
+        add('roof', poly(w === z0 ? face : face.reverse()), SHADE)
       }
     }
     if (!ends) return
     for (const k of [-1, 1]) {
       const face = profile.map(([w, v]) => at(k * len / 2, v, w))
-      add('wall', poly(k > 0 ? face : face.reverse()), PAINT)
+      add('wall', poly(k > 0 ? face.reverse() : face), PAINT)
     }
   }
   const gableRoof = (len, depth, y, rise, o = {}) => roof([[depth / 2, 0], [0, rise], [-depth / 2, 0]], len, { y, ...o })
@@ -115,6 +128,7 @@ function kit() {
   const chimney = (x, y, z, h = 1.2) => {
     block('fixed', STACK, .6, h, .6, x, y, z)
     block('fixed', CAP, .76, .14, .76, x, y + h, z)
+    flue(x, y + h + .14, z)
   }
   const corners = (w, d, top, x = 0, z = 0) => {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) block('trim', TRIM, .2, top - .3, .2, x + sx * w / 2, .3, z + sz * d / 2)
@@ -142,7 +156,7 @@ function kit() {
     put(METAL, w, .06, .1, d - .04, y + .86)
     for (const k of [-1, 1]) put(CONCRETE, .08, .9, d, d / 2, y + .14, k * (w / 2 - .04))
   }
-  return { out, add, block, walls, panel, win, row, door, faces, roof, gableRoof, brokenRoof, hipRoof, flatRoof, chimney, corners, boards, courses, porch, balcony }
+  return { out, stacks, flue, add, block, walls, panel, win, row, door, faces, roof, gableRoof, brokenRoof, hipRoof, flatRoof, chimney, corners, boards, courses, porch, balcony }
 }
 
 // every style's builder, at its nominal size (w, d, h)
@@ -312,6 +326,7 @@ const BUILD = {
     k.block('fixed', CONCRETE, 1.7, .18, 1, .1, 0, d / 2 + .5)
     k.block('fixed', STACK, 1.3, h + 1.7, .7, 1.8, 0, -.6)
     k.block('fixed', CAP, 1.45, .14, .85, 1.8, h + 1.7, -.6)
+    k.flue(1.8, h + 1.84, -.6)
   },
   lhouse(k, { w, d, h }) {
     // the living wing along the back and the bedroom wing coming forward, a garage door in its end
@@ -352,6 +367,7 @@ const BUILD = {
     k.balcony(f.front, 1.4, 2.6, 2.6, { d: .8, panel: 0x5c6a72 })
     k.block('fixed', METAL, 1.6, .1, .8, -2.1, 2, d / 2 + .4)
     k.block('fixed', METAL, .5, .5, .5, -1.6, h + .34, -1)
+    k.flue(-1.6, h + .84, -1)
   },
   pulpet(k, { w, d, h }) {
     k.walls(w, d, h)
@@ -376,6 +392,7 @@ const BUILD = {
     k.block('fixed', DECK, 3.6, .22, 1.4, 1.4, 0, d / 2 + .7)
     k.block('fixed', METAL, 2, .12, .9, -1.7, 2.3, d / 2 + .45)
     k.add('fixed', cyl(.16, .16, 1.8, 8), METAL, { x: -1.2, y: h, z: -1 })
+    k.flue(-1.2, h + 1.8, -1)
   },
   nordic(k, { w, d, h }) {
     k.walls(w, d, h)
@@ -396,6 +413,7 @@ const BUILD = {
     k.boards(f.back, w, .35, h - .4, .34)
     k.block('fixed', DECK, 1.6, .25, d + .4, w / 2 + .8, 0, 0)
     k.add('fixed', cyl(.15, .15, 1.4, 8), METAL, { x: -1, y: h + 1.6, z: -.5 })
+    k.flue(-1, h + 3, -.5)
   },
   parhus(k, { w, d, h }) {
     k.walls(w, d, h)
@@ -543,6 +561,13 @@ export function homeGeos(name) {
   const k = kit()
   BUILD[name](k, HOME_STYLES[name])
   return Object.fromEntries(HOME_PARTS.filter(p => k.out[p].length).map(p => [p, merge(k.out[p])]))
+}
+
+// where one style's smoke comes out, at its nominal size: [[x, y, z], …] (none on some styles)
+export function homeFlues(name) {
+  const k = kit()
+  BUILD[name](k, HOME_STYLES[name])
+  return k.stacks
 }
 
 // the materials every style shares (made once; the lit windows registered for the night)
