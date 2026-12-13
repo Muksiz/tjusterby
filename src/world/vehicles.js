@@ -647,6 +647,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   // off a ramp onto the E18 (P's pieces, ramp to e18 the way it drives): slow down and wait while the E18's traffic is
   // coming up to where it joins (up to BIG_PATIENT; then it goes, and they make room)
+  const MERGE_STAND = 5
   function mergeYield(v, P, s, dir, half, dt) {
     if (!P.ids || v.boss > 0) return 1
     if (!P.merges) {
@@ -654,19 +655,24 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // (the old board's ids, 'e18' and 'ramp…'; the map's by the graph's kinds)
       const kd = id => G?.roads[id]?.kind ?? (id === 'e18' ? 'e18' : String(id).startsWith('ramp') ? 'ramp' : null)
       for (let i = 1; i < P.n; i++) {
-        if (kd(P.ids[i - 1]) === 'ramp' && kd(P.ids[i]) === 'e18') P.merges.push({ s: P.s[i], dir: 1 })
-        if (kd(P.ids[i - 1]) === 'e18' && kd(P.ids[i]) === 'ramp') P.merges.push({ s: P.s[i - 1], dir: -1 })
+        // (at the ramp's last point, its tip: the E18's piece starts further on, where the way in has slanted into the lane)
+        if (kd(P.ids[i - 1]) === 'ramp' && kd(P.ids[i]) === 'e18') P.merges.push({ s: P.s[i - 1], dir: 1 })
+        if (kd(P.ids[i - 1]) === 'e18' && kd(P.ids[i]) === 'ramp') P.merges.push({ s: P.s[i], dir: -1 })
       }
     }
     let g = 1
     for (const M of P.merges) {
       if (M.dir !== dir) continue
-      const d = (M.s - s) * dir - half
+      // (from its front to MERGE_STAND short of the ramp's tip: there it is clear of the E18's lane, which waiting at the tip
+      // it was not, and the cars in it stood behind it)
+      const d = (M.s - s) * dir - half - MERGE_STAND
       if (d < -1 || d > 30) continue
       const q = P.at(M.s), w = P.dir(M.s, 3, _pw), wx = w[0] * dir, wz = w[1] * dir
-      const busy = cars.some(c => c.P && c.P.onE18[c.P.index(c.s)] && c.wait <= 0 && !(c.ghost > 0) && shown(c) && c.v > 2 && c.hx * wx + c.hz * wz > .7 && (() => {
+      const busy = cars.some(c => c.P && c.P.onE18[c.P.index(c.s)] && c.wait <= 0 && !(c.ghost > 0) && shown(c) && c.hx * wx + c.hz * wz > .7 && (() => {
         const dx = q[0] - c.x, dz = q[2] - c.z, along = dx * c.hx + dz * c.hz
-        return along > -5 && along < 34 && Math.abs(dx * c.hz - dz * c.hx) < 7 && Math.abs(q[1] - c.y) < 3
+        // (as far back as it comes in 3 s: a truck gets going slowly, and one closer than that would brake hard behind it)
+        // (and one just past it, in the way: it would creep out into the lane behind that one and stand there)
+        return along > -15 && along < 20 + c.v * 3 && Math.abs(dx * c.hz - dz * c.hx) < 7 && Math.abs(q[1] - c.y) < 3
       })())
       if (busy) { v.mw = (v.mw || 0) + dt; if (v.mw < BIG_PATIENT) g = Math.min(g, clamp((d - .3) / 12, 0, 1)) } else v.mw = 0
     }
@@ -1684,7 +1690,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   root.add(carMesh, ...carLampMs, carLampR, carBeam)
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
-  const CAR_L = 4.6 * CAR_SIZE, CAR_HW = .95 * CAR_SIZE, CAR_ACC = 6, DEC = 14
+  const CAR_L = 4.6 * CAR_SIZE, CAR_HW = .95 * CAR_SIZE, CAR_ACC = 6, DEC = 14, FOLLOW_B = 4
   // a car on show, or coming: one that is going (at night) counts until it is half gone
   const shown = c => c.on || c.fade > .5
   // is anyone (shown or coming, or just anyone at all) within d of (x, z)?
@@ -1782,7 +1788,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // Is the motorway's lane clear for c to merge into by pass J? Nobody in it beside its way in (from a car's length
   // behind the point where it joins the lane to a car's length and a gap ahead), nor coming up to it sooner than c gets
   // there and MERGE_GAP s after (cars and the big vehicles alike)
-  const MERGE_PATIENT = 12, MERGE_GAP = 2.5, MERGE_LOOK = 90
+  const MERGE_PATIENT = 12, MERGE_GAP = 2.5, MERGE_HURRY = .8, MERGE_LOOK = 90, MERGE_JOIN = 20
   // (how far along its own path, P from s going dir, a vehicle is from q: from back behind it to reach ahead of it, or
   // null if its path does not come within a lane's half width of q there. Along the path, not as the crow flies: the
   // E18 bends, and 90 back a car in the lane is 7 off a straight line from the merge)
@@ -1798,28 +1804,40 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     return best
   }
-  function mergeClear(c, J) {
-    const s = Math.min(c.P.len, J.sOut + 4)
-    c.P.at(s, _e); const w = c.P.dir(s, 3, _pw), wx = w[0], wz = w[1], qx = _e[0], qy = _e[1], qz = _e[2]
-    const tMe = Math.max(0, J.sOut - c.s) / Math.max(c.v, 6)
-    // (one in the lane at the point it joins, or coming up to it, there before this car has got going in it and MERGE_GAP
-    // s after: d from its middle to the point, len its half length. One past it is ahead of this car, going its way)
-    const blocks = (d, v, len) => d != null && d > -(len + CAR_L / 2 + 1) && (d <= len || (d - len) / Math.max(v, 1) < tMe + MERGE_GAP)
-    const reach = v => Math.min(MERGE_LOOK, (tMe + MERGE_GAP) * Math.max(v, 1) + CAR_L * 2)
+  // (the points along its way where it comes into the lane, from just short of the end of the ramp's node to MERGE_JOIN
+  // past it: off some ramps a tour is not in the lane until well past it)
+  const _mp = []
+  function mergeClear(c, J, gap = MERGE_GAP) {
+    const mid = Math.min(c.P.len, J.sOut + 4), w = c.P.dir(mid, 3, _pw), wx = w[0], wz = w[1]
+    _mp.length = 0
+    for (let ds = -4; ds <= MERGE_JOIN; ds += 6) {
+      const s = Math.min(c.P.len, J.sOut + ds)
+      c.P.at(s, _e); _mp.push({ x: _e[0], y: _e[1], z: _e[2], t: Math.max(0, s - c.s) / Math.max(c.v, 6) })
+    }
+    const q0 = _mp[0]
+    // (one in the lane at a point it joins at, or coming up to it, there before this car has got going in it and
+    // MERGE_GAP s after: d from its middle to the point, len its half length. One past it is ahead of this car, going its
+    // way)
+    const blocks = (P, s, dir, v, len) => {
+      for (const q of _mp) {
+        const d = alongTo(P, s, dir, q.x, q.y, q.z, len + CAR_L / 2 + 1, Math.min(MERGE_LOOK, (q.t + gap) * Math.max(v, 1) + CAR_L * 2))
+        if (d != null && (d <= len || (d - len) / Math.max(v, 1) < q.t + gap)) return true
+      }
+      return false
+    }
     // (not one behind it on its own way, queued on the ramp after it: that one waits for it)
     const behind = (x, y, z) => alongTo(c.P, c.s, -1, x, y, z, 0, 40) != null
-    for (const j of nearCars(qx, qz, MERGE_LOOK)) {
+    for (const j of nearCars(q0.x, q0.z, MERGE_LOOK)) {
       const o = cars[j]
       if (o === c || !o.P || o.wait > 0 || o.ghost > 0 || !shown(o) || o.hx * wx + o.hz * wz < 0) continue
-      if (blocks(alongTo(o.P, o.s, 1, qx, qy, qz, CAR_L * 2 + 3, reach(o.v)), o.v, CAR_L / 2) && !behind(o.x, o.y, o.z)) return false
+      if (blocks(o.P, o.s, 1, o.v, CAR_L / 2) && !behind(o.x, o.y, o.z)) return false
     }
     for (const m of movers) {
       const u = m.ref
-      if (Math.hypot(m.x - qx, m.z - qz) > MERGE_LOOK || m.hx * wx + m.hz * wz < 0) continue
+      if (Math.hypot(m.x - q0.x, m.z - q0.z) > MERGE_LOOK || m.hx * wx + m.hz * wz < 0) continue
       // (where it is: a shuttle's u.cur, a roaming one's own P, s, dir)
-      const at = u?.cur ?? u, spd = 15
-      const d = at?.P ? alongTo(at.P, at.s, at.dir ?? 1, qx, qy, qz, m.half * 2 + 3, reach(spd)) : null
-      if (blocks(d, spd, m.half) && !behind(m.x, m.y, m.z)) return false
+      const at = u?.cur ?? u
+      if (at?.P && blocks(at.P, at.s, at.dir ?? 1, 15, m.half) && !behind(m.x, m.y, m.z)) return false
     }
     return true
   }
@@ -1843,7 +1861,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // off a ramp on to the motorway (J.merge): no junction, the motorway's traffic never stops for it. It goes once the
     // lane it merges into is clear (mergeClear), or when it can no longer stop short of its end, or after MERGE_PATIENT
     if (J.merge) {
-      if (to < c.v * c.v / (2 * DEC) + .3 || c.jw > MERGE_PATIENT || mergeClear(c, J)) { take(c, J); c.jw = 0; return 1e9 }
+      // (out of patience it still wants MERGE_HURRY s: the lane's cars never stop for it, so a gap comes)
+      if (to < c.v * c.v / (2 * DEC) + .3 || mergeClear(c, J, c.jw > MERGE_PATIENT ? MERGE_HURRY : MERGE_GAP)) { take(c, J); c.jw = 0; return 1e9 }
       c.jwhy = 'merge'; c.jw = (c.jw || 0) + dt
       return to - 1.5
     }
@@ -2029,6 +2048,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (o.by === i && j > i) continue
         if (along - CAR_L < free) { free = along - CAR_L; by = j }
       }
+      const carFree = free
       // the player's trucks, buses and taxis (movers), likewise
       let mb = null
       if (!(c.ghost > 0)) for (const mi of nearMovers(c.x, c.z, AHEAD + 8)) {
@@ -2069,7 +2089,18 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         // (standing in its bay, or at the pumps, for good reason: those behind wait for it)
         if (c.s > pk.s - 1) { c.root = true; c.why = 'park' }
       }
-      const k = c.P.index(c.s), want = Math.min(c.P.vcap[k] * c.vf, capU, Math.sqrt(2 * DEC * .6 * Math.max(0, free - .8)), Math.max(0, free - .8) / .6)
+      // (a car ahead that is moving, and nearer than anything else it stops for: down to its speed gently, FOLLOW_B, from far enough back to end up its time gap behind
+      // it, rather than closing up at speed and braking hard at the last: on the E18 a car a little faster than the one
+      // ahead, or one that has just merged in front of it)
+      // (and with one moving ahead, its stopping distance counts, as does the gap opening up behind one going faster than
+      // this car: close behind one that has just pulled in at speed it eases off, not stops)
+      const lead = by >= 0 && by < cars.length && free >= carFree ? cars[by] : null, moving = lead && lead.v > 2
+      // (no harder than twice FOLLOW_B for it, either, as one comes into its sight: the stopping distance and the time gap
+      // below are what keep it clear)
+      const vFollow = moving ? Math.max(c.v - 2 * FOLLOW_B * dt, Math.sqrt(lead.v * lead.v + 2 * FOLLOW_B * Math.max(0, free - .8 - .6 * lead.v))) : Infinity
+      const room = Math.max(0, free - .8), vStop = Math.sqrt(2 * DEC * .6 * room + (moving ? lead.v * lead.v : 0))
+      const vGap = moving && free > 1.5 ? Math.max(room / .6, Math.min(lead.v, c.v)) : room / .6
+      const k = c.P.index(c.s), want = Math.min(c.P.vcap[k] * c.vf, capU, vFollow, vStop, vGap)
       c.v = clamp(want, c.v - DEC * dt, c.v + CAR_ACC * dt)
       c.wt = c.v < .5 && c.why ? (c.wt || 0) + dt : 0
       // held up this long by someone (or for a junction), not the blockade: drive on through (nobody waits for ever)

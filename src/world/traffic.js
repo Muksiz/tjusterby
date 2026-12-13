@@ -38,7 +38,9 @@ export const QUEUE_COST = 30, QUEUE_CAP = 450, QUEUE_TAU = 30, QUEUE_MOVE = 40, 
 const TRIP_TRIES = 6
 // how far from a junction's middle a car leaves one road and joins the next (the curve between)
 const TURN = { e18: 8, road: 5.5 }
-const A_LAT = 7, BRAKE = 9
+// (on the motorway and its ramps a car slows for what is ahead gently and early, BRAKE_E18: off the E18 at its speed
+// into the ramp's bend it would otherwise stamp on the brakes in the motorway's lane, and those behind it too)
+const A_LAT = 7, BRAKE = 9, BRAKE_E18 = 4
 // a junction, for who may be in it at once: this far from its middle
 export const BOX = { e18: 12, road: 8.5 }
 
@@ -394,7 +396,8 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     for (let i = 0; i < n; i++) {
       const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2)
       let v = limit ? kmh(Math.min(limit(rid[i]), VEHICLE_MAX.bil)) : SPEED[kind[i]] ?? SPEED.road
-      if (b - a >= 2) {
+      // (a bend needs a way in and a way out: not at the tour's first point or its last)
+      if (b - a >= 2 && a < i && i < b) {
         const d1 = unit(pts[i][0] - pts[a][0], pts[i][1] - pts[a][1]), d2 = unit(pts[b][0] - pts[i][0], pts[b][1] - pts[i][1])
         const th = Math.acos(clamp(d1[0] * d2[0] + d1[1] * d2[1], -1, 1)), arc = path.s[b] - path.s[a]
         if (th > 1e-3) v = Math.min(v, Math.sqrt(A_LAT * arc / th))
@@ -405,7 +408,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     }
     // (stopped dead at the bay and where it has backed out, before going forward again)
     if (parked) for (const k of [parked.iB, parked.iD]) if (k != null) vcap[k] = .3
-    for (let i = n - 2; i >= 0; i--) vcap[i] = Math.min(vcap[i], Math.sqrt(vcap[i + 1] ** 2 + 2 * BRAKE * (path.s[i + 1] - path.s[i])))
+    for (let i = n - 2; i >= 0; i--) vcap[i] = Math.min(vcap[i], Math.sqrt(vcap[i + 1] ** 2 + 2 * (kind[i] === 'e18' || kind[i] === 'ramp' ? BRAKE_E18 : BRAKE) * (path.s[i + 1] - path.s[i])))
     // where it is in each junction it passes (within BOX of the middle), in order: vehicles.js lets one in at a time
     // (or any that go straight on along the same road)
     const nodes = []

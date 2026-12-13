@@ -46,6 +46,22 @@ describe('the E18 ramps in the traffic graph', () => {
       expect(wayOk(R, n, { id: ramp, dir: o }, { id: e, dir: -n.side.dir })).toBe(false)
     }
   })
+  test('a tour keeps its speed to its last point: no bend made up at either end, where it has no way on', () => {
+    // (each point's bend from the points either side of it: at a tour's first and last the one side was nothing, a right
+    // angle, and every car slowed nearly to a stop where one tour ends and the next starts, 120 km/h on the E18 too)
+    const TR = traffic(net, new Set(), [], () => new Map(), [], { limit })
+    let k = 5; const rand = () => ((k = k * 16807 % 2147483647) / 2147483647)
+    let n = 0
+    for (let i = 0; i < 40; i++) {
+      const P = TR.from('Riksväg 7', 200 + i * 60, i % 2 ? 1 : -1, rand, null, null)
+      if (!P || P.edgeOut) continue
+      const last = P.vcap.length - 1
+      // (on a straight E18 end, as fast as the road ahead of it allows)
+      if (P.onE18[last] && P.onE18[last - 3]) { n++; expect(P.vcap[last]).toBeGreaterThan(.8 * P.vcap[last - 3]) }
+      expect(P.vcap[0]).toBeGreaterThan(5)
+    }
+    expect(n).toBeGreaterThan(0)
+  })
   test('the cars take the ramps, both off the E18 and on to it, never the wrong way or on to the other carriageway', () => {
     let k = 1; const rand = () => ((k = k * 16807 % 2147483647) / 2147483647)
     const TR = traffic(net, new Set(), [], () => new Map(), [], { limit: limit })
