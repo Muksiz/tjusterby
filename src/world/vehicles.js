@@ -7,6 +7,7 @@ import { MAT } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
 import { traffic, BOX as JBOX } from './traffic.js'
 import { pointOn } from './ways.js'
+import { TYPES } from './roadgraph.js'
 import { MAP_CAP, STRESS_MAX } from '../caps.js'
 import { buildLights } from './lights.js'
 import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, SHORT_LINK, bendWait } from './signal.js'
@@ -19,7 +20,7 @@ import { turnsCached, blinkSide } from './blinker.js'
 import { amberGlow, flareTex, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
 import { locoGeo, midGeo } from '../assets/vehicles/train.js'
 import { freightLocoGeo, tankGeo } from '../assets/vehicles/freight.js'
-import { carGeo, carLamps } from '../assets/vehicles/car.js'
+import { carGeo, carLamps, carBlinkGeo } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
@@ -564,6 +565,80 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const PATIENT = 10, STUCK_LONG = 45
   const inCycle = x => { let b = x.heldBy; for (let i = 0; b && i < 16; i++) { if (b === x) return true; b = b.heldBy } return false }
   const givesUp = (x, t) => t > STUCK_LONG || (t > PATIENT && inCycle(x))
+  // ----- the E18's two lanes each way -----
+  // Everyone keeps to the right lane (roadgraph.js TYPES.motorvag.lane), where the ramps join it; the trucks and buses
+  // stay there. A car held up behind something slower (well under its own speed, with it close ahead) for PASS_WAIT
+  // seconds, with the E18 going on far enough yet to get past it at the speeds they go (passRoom; at least PASS_REACH,
+  // at most PASS_SCAN: one hardly faster stays behind) and the left lane clear behind and ahead, indicates left
+  // (PASS_BLINK seconds), moves out over PASS_MOVE seconds (c.ov 0..1; c.lx, its offset from its own way: PASS_OFF out)
+  // and passes; back in, indicating right, once the right lane is clear beside it and ahead (or, short of where it leaves
+  // the E18, as soon as there is room). Its look ahead (c.ahead) runs in the lane it is in, so it follows what is there.
+  const PASS_OFF = TYPES.motorvag.fast - TYPES.motorvag.lane, PASS_WAIT = .6, PASS_REACH = 160, PASS_SCAN = 600, PASS_BLINK = .8, PASS_MOVE = 2.2
+  // (a mover ahead: as fast as a truck goes, at most)
+  const MOVER_V = kmh(VEHICLE_MAX.lastbil)
+  // the way a car going v needs to get from free behind one going lv to well ahead of it, and back in (Infinity: never)
+  const passRoom = (free, v, lv) => v - lv < .5 ? Infinity : (free + 2 * CAR_L + 14) * v / (v - lv) + v * PASS_MOVE
+  // is anything going c's way in the lane off from its own way (0 its own, PASS_OFF the left), from back behind it to front
+  // ahead (one behind closing faster than it from further back)?
+  function laneBusy(c, off, back, front) {
+    const rx = -c.hz, rz = c.hx, lat0 = off - (c.lx || 0), r = Math.max(back, front) + 12
+    for (const j of nearCars(c.x, c.z, r)) {
+      const o = cars[j]
+      if (o === c || !o.P || !shown(o) || o.wait > 0 || o.ghost > 0 || o.hx * c.hx + o.hz * c.hz < .5) continue
+      const dx = o.x - c.x, dz = o.z - c.z, along = dx * c.hx + dz * c.hz
+      // (on the same level: not on a bridge over it or under it, allowing for the E18's climb over the way between them)
+      if (Math.abs(dx * rx + dz * rz - lat0) > 1.7 || Math.abs(o.y - c.y) > 2.5 + Math.abs(along) * .12) continue
+      if (along > -(back + Math.max(0, o.v - c.v) * 3) && along < front) return true
+    }
+    for (const mi of nearMovers(c.x, c.z, r + 10)) {
+      const m = movers[mi]
+      if (m.hx * c.hx + m.hz * c.hz < .5) continue
+      const dx = m.x - c.x, dz = m.z - c.z, along = dx * c.hx + dz * c.hz
+      if (Math.abs(dx * rx + dz * rz - lat0) > m.hw + 1 || Math.abs(m.y - c.y) > 3 + Math.abs(along) * .12) continue
+      if (along > -(back + m.half) && along < front + m.half) return true
+    }
+    return false
+  }
+  // how far on along its way c stays on the E18 (from s, up to max)
+  function e18Left(c, max = PASS_REACH) {
+    const P = c.P
+    let d = 0
+    while (d < max) { const s = c.s + d + 10; if (s > P.len || !P.onE18[P.index(s)]) break; d += 10 }
+    return d
+  }
+  // each look (updateCars): out to pass, or back in. k: its point on its way, want: the speed it would go, held: the
+  // speed it would go without what is ahead of it, free: the room to that
+  function laneStep(c, k, by, free, held, dt) {
+    if (!c.P.onE18[k]) { if (c.lane) { c.lane = 0; c.bl = 1; c.blT = 0 } c.slowT = 0; return }
+    if (!c.lane) {
+      if (c.ov > 0) return
+      const lv = by >= 0 ? cars[by].v : c.mbV ?? MOVER_V
+      const slow = (by >= 0 && by < cars.length || by === -2) && free < 30 && held - c.v > 1.5 && lv < held - 1
+      c.slowT = slow ? (c.slowT || 0) + dt : 0
+      if (c.slowT > PASS_WAIT) {
+        const need = Math.max(PASS_REACH, passRoom(free, held, lv))
+        if (need <= PASS_SCAN && e18Left(c, need) >= need && !laneBusy(c, PASS_OFF, CAR_L + 12, 26)) { c.lane = 1; c.bl = -1; c.blT = 0; c.slowT = 0 }
+      }
+      return
+    }
+    const left = e18Left(c)
+    // (moving out, and the left lane fills behind it: back in)
+    if (c.ov < 1) { if (c.ov < .5 && laneBusy(c, PASS_OFF, CAR_L + 6, 8)) { c.lane = 0; c.bl = 1; c.blT = PASS_BLINK } return }
+    const near = left < 60
+    // (back in ahead of what it passed with a time gap's room, or, short of its way off, ahead of it at all)
+    if (near ? left < 20 || !laneBusy(c, 0, CAR_L / 2 + 2, CAR_L + 4) : !laneBusy(c, 0, CAR_L + 6, Math.max(30, CAR_L + 4 + c.v * .8))) { c.lane = 0; c.bl = 1; c.blT = 0 }
+  }
+  // each frame: its indicator's clock, and out or in towards its lane (after PASS_BLINK of indicating), and its offset
+  function laneEase(c, dt) {
+    if (!c.lane && !c.ov) { if (c.bl && (c.blT = (c.blT || 0) + dt) > 1.5) c.bl = 0; c.lx = 0; return }
+    c.blT = (c.blT || 0) + dt
+    if (c.blT > PASS_BLINK || !c.lane) c.ov = clamp((c.ov || 0) + (c.lane ? 1 : -1) * dt / PASS_MOVE, 0, 1)
+    c.lx = PASS_OFF * smooth(0, 1, c.ov)
+  }
+  // a car's lane state, cleared (on a new way from an edge, or gone)
+  const _ld = [0, 0]
+  const laneReset = c => { c.lane = 0; c.ov = 0; c.lx = 0; c.bl = 0; c.slowT = 0 }
+
   // ----- roundabouts: give way to the traffic on the ring -----
   // The fleets' paths round a roundabout are their 'ring' pieces (infra.js ringWay). Before each (on its way in, either way
   // along the path) a vehicle stops at the give-way line, the ring's outer edge, while anything on the ring is coming up to
@@ -697,8 +772,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   // off a ramp onto the E18 (P's pieces, ramp to e18 the way it drives): slow down and wait while the E18's traffic is
   // coming up to where it joins (up to BIG_PATIENT; then it goes, and they make room). It waits MERGE_STAND short of the
-  // ramp's tip, clear of the lane: at the tip the cars in the lane stood behind it
-  const MERGE_STAND = 5
+  // ramp's tip, clear of the right lane: the ramp's merge lane runs beside the carriageway and narrows into that lane over
+  // the last 14 or so, and at the tip the cars in the lane stood behind it
+  const MERGE_STAND = 12
   function mergeYield(v, P, s, dir, half, dt) {
     if (!P.ids || v.boss > 0) return 1
     if (!P.merges) {
@@ -1809,7 +1885,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   carMesh.frustumCulled = carLampR.frustumCulled = false
   // nothing else (the flood in Hammars) should touch their instances
   carMesh.userData.dynamic = carLampR.userData.dynamic = carBeam.userData.dynamic = true
-  root.add(carMesh, ...carLampMs, carLampR, carBeam)
+  // their indicators (carBlinkGeo, the right's; mirrored for the left), hidden at zero but while lit
+  const BLINK_HZ = 1.5, carBlink = new THREE.InstancedMesh(carBlinkGeo, standardMat({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 3, roughness: .4, side: THREE.DoubleSide }), cars.length)
+  for (let i = 0; i < cars.length; i++) carBlink.setMatrixAt(i, ZERO)
+  carBlink.frustumCulled = false; carBlink.userData.dynamic = true; carBlink.raycast = noPick
+  root.add(carMesh, ...carLampMs, carLampR, carBeam, carBlink)
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   const CAR_L = 4.6 * CAR_SIZE, CAR_HW = .95 * CAR_SIZE, CAR_ACC = 6, DEC = 14, FOLLOW_B = 4
@@ -2163,6 +2243,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       c.ahead ??= new Float32Array(AHEAD * 3 + 3)
       c.abox ??= new Float32Array(4)
       const a = c.P.fill(c.s, AHEAD, c.ahead)
+      // (out in the left lane, or on its way there: the points in the lane it is in)
+      if (c.lx) for (let k = 0; k <= AHEAD; k++) { const d = c.P.dir(c.s + k, 3, _ld), q = k * 3; a[q] += -d[1] * c.lx; a[q + 2] += d[0] * c.lx }
       let x0 = a[3], z0 = a[5], x1 = x0, z1 = z0
       for (let q = 6; q <= AHEAD * 3; q += 3) { const x = a[q], z = a[q + 2]; if (x < x0) x0 = x; else if (x > x1) x1 = x; if (z < z0) z0 = z; else if (z > z1) z1 = z }
       c.abox[0] = x0; c.abox[1] = z0; c.abox[2] = x1; c.abox[3] = z1
@@ -2207,7 +2289,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       }
       const carFree = free
       // the player's trucks, buses and taxis (movers), likewise
-      let mb = null
+      let mb = null, mbV = 0
       if (!(c.ghost > 0)) for (const mi of nearMovers(c.x, c.z, AHEAD + 8)) {
         const m = movers[mi]
         // (one coming the other way out in this lane, passing: it stops for that too)
@@ -2226,7 +2308,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           if (Math.abs(a[q] - m.x) > m.half + reach + m.hw || Math.abs(a[q + 2] - m.z) > m.half + reach + m.hw || Math.abs(a[q + 1] - m.y) >= 2.5) continue
           if (rectD(a[q], a[q + 2], m) < reach) { along = k; break }
         }
-        if (along >= 0 && along - CAR_L / 2 - 1 < free) { free = along - CAR_L / 2 - 1; by = -2; mb = m.ref }
+        if (along >= 0 && along - CAR_L / 2 - 1 < free) { free = along - CAR_L / 2 - 1; by = -2; mb = m.ref; mbV = m.hx * c.hx + m.hz * c.hz > .7 ? m.v : 0; c.mbV = mbV }
       }
       const gs = gate && gateOn(c.P)
       // held up by the blockade, or by a car that is (so nobody in the queue gives up and drives through: see held)
@@ -2254,14 +2336,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // ahead, or one that has just merged in front of it)
       // (and with one moving ahead, its stopping distance counts, as does the gap opening up behind one going faster than
       // this car: close behind one that has just pulled in at speed it eases off, not stops)
-      const lead = by >= 0 && by < cars.length && free >= carFree ? cars[by] : null, moving = lead && lead.v > 2
+      // (a truck or bus ahead going its way, likewise, at the speed it was seen going)
+      const leadV = by >= 0 && by < cars.length && free >= carFree ? cars[by].v : by === -2 ? mbV : 0, moving = leadV > 2
       // (no harder than twice FOLLOW_B for it, either, as one comes into its sight: the stopping distance and the time gap
       // below are what keep it clear)
-      const vFollow = moving ? Math.max(c.v - 2 * FOLLOW_B * dt, Math.sqrt(lead.v * lead.v + 2 * FOLLOW_B * Math.max(0, free - .8 - .6 * lead.v))) : Infinity
-      const room = Math.max(0, free - .8), vStop = Math.sqrt(2 * DEC * .6 * room + (moving ? lead.v * lead.v : 0))
-      const vGap = moving && free > 1.5 ? Math.max(room / .6, Math.min(lead.v, c.v)) : room / .6
+      const vFollow = moving ? Math.max(c.v - 2 * FOLLOW_B * dt, Math.sqrt(leadV * leadV + 2 * FOLLOW_B * Math.max(0, free - .8 - .6 * leadV))) : Infinity
+      const room = Math.max(0, free - .8), vStop = Math.sqrt(2 * DEC * .6 * room + (moving ? leadV * leadV : 0))
+      const vGap = moving && free > 1.5 ? Math.max(room / .6, Math.min(leadV, c.v)) : room / .6
       const k = c.P.index(c.s), want = Math.min(c.P.vcap[k] * c.vf, capU, vFollow, vStop, vGap)
       c.v = clamp(want, c.v - DEC * dt, c.v + CAR_ACC * dt)
+      laneStep(c, k, by, free, Math.min(c.P.vcap[k] * c.vf, capU), tdt)
       c.freeS = c.s + free
       c.wt = c.v < .5 && c.why ? (c.wt || 0) + tdt : 0
       // held up this long by someone (or for a junction), not the blockade: drive on through (nobody waits for ever)
@@ -2272,7 +2356,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // (one already hidden is not written again: c.hid)
     let gP = null, gS = 0
     const groundAhead = gd => gP.at(gS + gd, _g)[1]
-    const hide = (c, i) => { if (c.hid) { if (c.model) c.model.visible = false; return } c.hid = true; dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); if (c.model) c.model.visible = false }
+    const hide = (c, i) => { if (c.blOn) { carBlink.setMatrixAt(i, ZERO); c.blOn = false } if (c.hid) { if (c.model) c.model.visible = false; return } c.hid = true; dummy.scale.setScalar(0); dummy.updateMatrix(); carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); if (c.model) c.model.visible = false }
     cars.forEach((c, i) => {
       if (c.stuck) return
       if (!c.P && !c.meetP && !(c.wait > 0)) return hide(c, i)
@@ -2281,7 +2365,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (c.wait > 0 && (c.wait -= dt) <= 0) {
         if (c.spare > stress) { c.wait = 0; c.P = null; return hide(c, i) }
         const P = c.meetP ?? (c.job ? toWork(c) : TR.fromEdge(c.kind, r)), p = P?.at(0)
-        if (P && !crowded(p[0], p[2], 14, c)) { c.P = P; c.meetP = null; c.s = 0; c.ni = 0; c.v = Math.min(P.vcap[0] * c.vf, capU); c.x = p[0]; c.y = p[1]; c.z = p[2] }
+        if (P && !crowded(p[0], p[2], 14, c)) { c.P = P; c.meetP = null; c.s = 0; c.ni = 0; c.v = Math.min(P.vcap[0] * c.vf, capU); c.x = p[0]; c.y = p[1]; c.z = p[2]; laneReset(c) }
         else c.wait = c.job && !P ? 5 : .5
       }
       if (!c.P) return hide(c, i)
@@ -2312,7 +2396,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         d = P.dir(clamp(s, lo + 1.3, hi - 1.3), 1.2, _cd)
         if (back) { d[0] = -d[0]; d[1] = -d[1] }
         P.at(s, _q); dummy.position.set(_q[0], _q[1], _q[2]); dummy.rotation.set(0, Math.atan2(-d[1], d[0]), 0)
-      } else { poseOnPath(dummy, P, s, 0, 2.6, 1); d = P.dir(s, 1.5, _cd) }
+      } else { if (!still) laneEase(c, dt); poseOnPath(dummy, P, s, c.lx || 0, 2.6, 1); d = P.dir(s, 1.5, _cd) }
       c.x = dummy.position.x; c.y = dummy.position.y; c.z = dummy.position.z
       c.hx = d[0]; c.hz = d[1]
       // a road closed under it (cut off: infra.cutRoad): the car fades out where it is, and a new one comes on at an edge
@@ -2333,7 +2417,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       dummy.updateMatrix()
       if (nightK > .05) beamRows(carBeam, i, dummy.matrix.elements, CAR_FRONT + .2, BEAM_L, BEAM_LIFT, CAR_LAMP, ground)
       carMesh.setMatrixAt(i, dummy.matrix); carLampF.setMatrixAt(i, dummy.matrix); c.hid = false
+      // its indicators: a lane change's, else a turn's or a ramp's ahead (blinker.js), lit half of each beat
+      const side = size > 0 && laid ? c.bl || blinkSide(turnsCached(P), s, 1) : 0
+      if (side && (clock * BLINK_HZ + i * .13) % 1 < .5) {
+        if (side < 0) { dummy.scale.z = -dummy.scale.z; dummy.updateMatrix() }
+        carBlink.setMatrixAt(i, dummy.matrix); c.blOn = true
+      } else if (c.blOn) { carBlink.setMatrixAt(i, ZERO); c.blOn = false }
     })
+    carBlink.instanceMatrix.needsUpdate = true
     for (const l of carLampMs) l.instanceMatrix.needsUpdate = true
     carMesh.instanceMatrix.needsUpdate = true
     beamNight(carBeam, nightK)
@@ -2886,6 +2977,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     debugInfo, debugHeld, debugList, debugEvents, carsOn, idOf,
     // (the traffic lights, for probing their clocks from a script: lights.js)
     debugLights: () => lights,
+    // (the player's vehicles as the cars see them, with the speed each was seen going: tests)
+    debugMovers: () => movers,
     lightsAt: node => !!lights.at(node),
     lightsList: () => lights.list.map(l => ({ x: Math.round(l.x), z: Math.round(l.z), thru: l.thru, main: [...l.main], side: [...new Set(l.node.m.map(m => m.id))].filter(id => !l.main.has(id)), s0: lights.state(l, 0), s1: lights.state(l, 1), skip: l.skip, held: +l.sig.held.toFixed(1), want: l.group[0].want ? l.group[0].want.map(v => +v.toFixed(1)) : null })),
     // a lit junction's lights now (debug mode): its through road, and the state of each phase ('g', 'y', 'r'), and how
@@ -2917,7 +3010,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         const s = s0 - dir * out.length * gap
         const P = (dir > 0 ? s >= 12 && s <= R.len : s >= 0 && s <= R.len - 12) ? TR.from(id, s, dir, r) : null
         if (!P) break
-        release(c); c.P = P; c.s = 0; c.ni = 0; c.v = 0; c.wait = 0; c.ghost = 0; c.held = 0; c.jw = 0; c.parkP = null
+        release(c); c.P = P; c.s = 0; c.ni = 0; c.v = 0; c.wait = 0; c.ghost = 0; c.held = 0; c.jw = 0; c.parkP = null; laneReset(c)
         c.on = true; c.fade = 1; c.qNode = node
         const p = P.at(0); c.x = p[0]; c.y = p[1]; c.z = p[2]
         out.push(c)
@@ -2963,7 +3056,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         const to = goal == null ? null : Array.isArray(goal) ? G.nodes.reduce((a, n) => Math.hypot(n.p[0] - goal[0], n.p[1] - goal[1]) < Math.hypot(a.p[0] - goal[0], a.p[1] - goal[1]) ? n : a) : G.nodes.find(n => n.nid === goal)
         const c = free[k], P = c && TR.from(id, s, dir, r, to, via)
         if (!P) return -1
-        release(c); c.P = P; c.s = 0; c.ni = 0; c.v = 0; c.wait = 0; c.ghost = 0; c.held = 0; c.jw = 0; c.parkP = null
+        release(c); c.P = P; c.s = 0; c.ni = 0; c.v = 0; c.wait = 0; c.ghost = 0; c.held = 0; c.jw = 0; c.parkP = null; laneReset(c)
         c.on = true; c.fade = 1
         const p = P.at(0); c.x = p[0]; c.y = p[1]; c.z = p[2]
         return cars.indexOf(c)
@@ -3001,9 +3094,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       // world, for its own look ahead)
       const mover = (o, [half, hw], ref) => {
         if (!(o?.visible && o.scale.x > .5 * baseOf(o))) return
-        const k = baseOf(o)
+        const k = baseOf(o), u = o.userData, p = o.position
         if (ref) ref.hw = hw * k
-        movers.push({ x: o.position.x, y: o.position.y, z: o.position.z, hx: Math.cos(o.rotation.y), hz: -Math.sin(o.rotation.y), half: half * k, hw: hw * k, ref })
+        // (its speed since last frame, for the cars following it: none for a jump, as one is put somewhere new)
+        let mv = 0
+        if (dt > 0 && u.mx != null) { mv = Math.hypot(p.x - u.mx, p.z - u.mz) / dt; if (mv > 2 * MOVER_V) mv = 0 } else if (u.mx != null) mv = u.mv || 0
+        u.mx = p.x; u.mz = p.z; u.mv = mv
+        movers.push({ x: p.x, y: p.y, z: p.z, hx: Math.cos(o.rotation.y), hz: -Math.sin(o.rotation.y), half: half * k, hw: hw * k, v: mv, ref })
       }
       for (const v of trucks.list) mover(v.obj, BOX.lastbil, v)
       for (const v of buses.list) mover(v.obj, BOX.buss, v)

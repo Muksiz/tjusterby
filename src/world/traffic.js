@@ -298,7 +298,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
   function build(legs, passes) {
     const runs = legs.map(g => stretch(g.id, g.s0, g.s1)), kinds = legs.map(g => R[g.id].kind)
     let parked = null
-    const pts = [], kind = [], rid = [], rdir = [], rings = [] // rings: each roundabout pass's way round (see nodes below)
+    const pts = [], kind = [], rid = [], rdir = [], rings = [], ringAt = [] // ringAt: the points round each ring, [from, to); rings: each roundabout pass's way round (see nodes below)
     // the curve from a (heading ta) to b (heading tb), its points between them
     const joint = (a, ta, b, tb, h) => {
       const c1 = [a[0] + ta[0] * h, a[1] + ta[1] * h], c2 = [b[0] - tb[0] * h, b[1] - tb[1] * h], out = []
@@ -336,6 +336,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
         const ta = unit(a[0] - a0[0], a[1] - a0[1]), tb = unit(b1[0] - b[0], b1[1] - b[1])
         const j1 = joint(a, ta, arc[0], tan(t0), 2.2), seq = [...j1, ...arc, ...joint(arc[n], tan(t1), b, tb, 2.2)]
         rings.push({ aIn, aOut: t1 - d, iL: pts.length - 1, iA: pts.length + j1.length, iB: pts.length + j1.length + n })
+        ringAt.push([pts.length, pts.length + seq.length])
         for (const q of seq) { pts.push(q); kind.push('turn'); rid.push(g.id); rdir.push(gd) }
       } else if (pts.length && prev.turn) {
         // round the turning circle anticlockwise (seen from above: the angle falls), about its middle, from the end of
@@ -429,7 +430,10 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       nodes.push({ node, thru, sIn: path.s[a], sOut: path.s[i - 1], ...(merge && { merge: true }), ...(g && { aIn: g.aIn, aOut: g.aOut, sL: path.s[g.iL], sA: path.s[g.iA], sB: path.s[g.iB] }) })
     }
     const park = parked && { s: path.s[parked.iB], T: parked.T, lot: parked.lot, bay: parked.bay }, rev = parked?.iD != null && [path.s[parked.iB], path.s[parked.iD]]
-    return Object.assign(path, { vcap, onE18, nodes, rid, rdir: Int8Array.from(rdir), park, rev })
+    // (what each point is on for its indicators, blinker.js turnsOf: the E18, a roundabout's ring, or else)
+    const tag = kind.map(k => k === 'e18' ? 'e18' : '')
+    for (const [a, b] of ringAt) for (let k = a; k < b; k++) tag[k] = 'ring'
+    return Object.assign(path, { vcap, onE18, nodes, rid, rdir: Int8Array.from(rdir), park, rev, tag })
   }
 
   // (tourId: a number for each tour, for debug mode's log)

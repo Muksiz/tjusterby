@@ -32,34 +32,42 @@ describe('E18 merge', () => {
     const [a, b] = ids.map(i => V.cars[i]), J = a.P.nodes[0], P0 = a.P
     expect(J.merge).toBe(true)
     a.v = 12; if (b) b.v = 22
-    let waited = 0, gap = Infinity, minV = Infinity, on = -1, brake = 0
+    let waited = 0, gap = Infinity, apart = Infinity, minV = Infinity, on = -1, brake = 0
     for (let i = 0; i < 200; i++) {
       const v0 = b?.v
       V.update(i * .1, .1, false, null, 0)
       if (a.jwhy === 'merge') waited++
       if (on < 0 && (a.P !== P0 || a.s > J.sOut + 20)) on = i
-      if (b && (on < 0 || i < on + 30)) { gap = Math.min(gap, Math.hypot(a.x - b.x, a.z - b.z)); minV = Math.min(minV, b.v); if (i > 2) brake = Math.max(brake, (v0 - b.v) / .1) }
+      if (b && (on < 0 || i < on + 30)) { gap = Math.min(gap, sameLane(a, b)); apart = Math.min(apart, Math.hypot(a.x - b.x, a.z - b.z)); minV = Math.min(minV, b.v); if (i > 2) brake = Math.max(brake, (v0 - b.v) / .1) }
     }
-    return { waited, on, gap, minV, brake }
+    return { waited, on, gap, apart, minV, brake }
+  }
+  // how far apart two cars are along the way in one lane (Infinity when a lane or more apart side by side: the E18 car
+  // may pass one that got on ahead of it in the left lane, vehicles.js laneStep)
+  const sameLane = (a, b) => {
+    const dx = b.x - a.x, dz = b.z - a.z
+    return Math.abs(dx * a.hz - dz * a.hx) < 1.5 ? Math.hypot(dx, dz) : Infinity
   }
   test('on the E18 a faster car comes up behind a slower one easing off, never braking hard', () => {
     // (it slows to the one ahead's speed from far enough back, FOLLOW_B; it used to close up at speed and brake hard at
-    // the last, as did each behind it)
+    // the last, as did each behind it. Then it may pass it in the left lane: e18lanes.test.js)
     const V = B.vehicles, G = B.L.net.graph, r = G.roads['Riksväg 7']
     for (const gap of [40, 60, 80]) {
       const ids = V.debugScene([['Riksväg 7', 1200, 1, null, null], ['Riksväg 7', 1200 - gap, 1, null, null]])
       const [a, b] = ids.map(i => V.cars[i])
       expect(r.kind).toBe('e18')
       a.vf = .9; b.vf = 1.1; a.v = 20; b.v = 25
-      let worst = 0, near = Infinity
+      let worst = 0, near = Infinity, apart = Infinity
       for (let i = 0; i < 150; i++) {
         const v0 = b.v
         V.update(i * .1, .1, false, null, 0)
         if (i > 2) worst = Math.max(worst, (v0 - b.v) / .1)
-        near = Math.min(near, Math.hypot(a.x - b.x, a.z - b.z))
+        near = Math.min(near, sameLane(a, b)); apart = Math.min(apart, Math.hypot(a.x - b.x, a.z - b.z))
       }
       expect(worst).toBeLessThan(8.5)
       expect(near).toBeGreaterThan(6)
+      // (and passing it, if it does, a lane apart)
+      expect(apart).toBeGreaterThan(2.2)
     }
   }, 30000)
   test('an empty E18: straight on to it', () => {
@@ -76,6 +84,7 @@ describe('E18 merge', () => {
     for (const r of all) {
       expect(r.on).toBeGreaterThan(0); expect(r.on).toBeLessThan(120)
       expect(r.gap).toBeGreaterThan(3.5)
+      expect(r.apart).toBeGreaterThan(2.2)
       // (at most easing off behind one that has got on ahead of it, never braking hard)
       expect(r.brake).toBeLessThan(8.5)
       expect(r.minV).toBeGreaterThan(14)

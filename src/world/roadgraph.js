@@ -25,7 +25,9 @@ export const TYPES = {
   vag: { name: 'Landsväg', w: 5, kind: 'road', lane: 1.3, radius: 10 },
   // (park: a parking lane each side between the pavement and the traffic: parkingBays)
   gata: { name: 'Stadsgata', w: 13, kind: 'road', lane: 2.1, radius: 12, park: { pave: 1.1, lane: 2.2, bay: 5.6 } },
-  motorvag: { name: 'Motorväg', w: 11, kind: 'e18', lane: 1.5, radius: 40 },
+  // (two lanes each way: everyone keeps to the right one, lane, where the ramps' tips are; fast: the left one, for
+  // overtaking, vehicles.js)
+  motorvag: { name: 'Motorväg', w: 11, kind: 'e18', lane: 4, fast: 1.5, radius: 40 },
   ramp: { name: 'Ramp', w: 4.6, kind: 'ramp', lane: 0, radius: 12 },
 }
 export const TYPE_ORDER = ['grus', 'sten', 'vag', 'gata', 'motorvag', 'ramp']

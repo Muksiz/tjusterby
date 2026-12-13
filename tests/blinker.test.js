@@ -56,3 +56,23 @@ test('a roundabout: no left indicator round the ring, the right one on the way o
   expect(blinkSide(T, P.s[29] + 3, -1)).toBe(1)
   expect(blinkSide(T, exit - 3, -1)).toBe(0)
 })
+
+// a straight way, 300 long: a ramp (100), the E18 (100) and a ramp off it again (100)
+const viaE18 = key => {
+  const pts = Array.from({ length: 301 }, (_, x) => [x, 0]), tags = pts.map((_, x) => x >= 100 && x < 200 ? 'e18' : '')
+  return Object.assign(path(pts), { [key]: tags })
+}
+test('onto the E18 left, off it right (both the fleets\' P.ids and a car\'s P.tag), each the way it is driven', () => {
+  for (const key of ['ids', 'tag']) {
+    const T = turnsOf(viaE18(key))
+    // (along: on at 100, left from MERGE_LEAD before; off at 200, right from EXIT_LEAD before)
+    expect(blinkSide(T, 70, 1)).toBe(-1)
+    expect(blinkSide(T, 50, 1)).toBe(0)
+    expect(blinkSide(T, 140, 1)).toBe(1)
+    expect(blinkSide(T, 120, 1)).toBe(0)
+    // (back along it: on at 200, off at 100)
+    expect(blinkSide(T, 230, -1)).toBe(-1)
+    expect(blinkSide(T, 160, -1)).toBe(1)
+    expect(blinkSide(T, 260, -1)).toBe(0)
+  }
+})

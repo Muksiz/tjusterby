@@ -44,9 +44,9 @@ import { smoker } from '../assets/people/smoker.js'
 import { buildVehicles } from './vehicles.js'
 import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
-import { planner, smallStreets } from './ways.js'
+import { planner, smallStreets, byLimit } from './ways.js'
 import { motorwayOf } from './motorway.js'
-import { mapLimits, townAt } from './speeds.js'
+import { mapLimits, townAt, HEAVY } from './speeds.js'
 import { faceStreets, gateTracks, placeDirt, fleetRoutes, junctionRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
@@ -365,7 +365,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // each street's speed limit (speeds.js), lower in town, on the map's streets and on the whole network the fleets may route over
   L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads, townAt(allHouses))
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
-  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads) })
+  // (by time: each street's limit at the trucks' top speed, so a longer way on faster roads wins where it is quicker: byLimit)
+  const fleetTime = byLimit(fleetNet.roads, L.speedLimit, HEAVY, fleetNet === wholeNet ? wholeWeight : L.roadWeight)
+  const ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads) })
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
