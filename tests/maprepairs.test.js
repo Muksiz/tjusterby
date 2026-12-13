@@ -118,3 +118,20 @@ test('both stations support both platform ends and the building down to the hill
     }
   }
 })
+
+test('Svinövägen crosses the inlet without doubling back or folding the parapets', () => {
+  const seg = N.segs.s370
+  expect(seg.street).toBe('Svinövägen')
+  const span = seg.pts.filter(([, z]) => z >= 558 && z <= 596)
+  expect(span.length).toBeGreaterThan(20)
+  for (let i = 1; i < span.length; i++) {
+    const [x, z, y] = span[i], [px, pz, py] = span[i - 1]
+    expect(z - pz).toBeGreaterThan(1)
+    expect(Math.abs(y - py)).toBeLessThan(.25)
+    if (z > 576 && z < 582) expect(y - L.height(x, z)).toBeGreaterThan(1.4)
+    if (i > 1) {
+      const [ax, az] = span[i - 2]
+      expect(Math.abs(Math.atan2(x - px, z - pz) - Math.atan2(px - ax, pz - az))).toBeLessThan(.25)
+    }
+  }
+})

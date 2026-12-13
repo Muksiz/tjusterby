@@ -3,6 +3,7 @@
 import { test, expect, describe } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
 import { OLD, oldToLatLon, latLonToOld, fromOld, MAPS, project } from '../src/world/scale.js'
+import { roadIndex } from '../scripts/worldmap/houses.js'
 import { fitSite, placeGame, gamePlaces, REACH } from '../scripts/worldmap/gamesites.js'
 import { useGamePlaces, fieldsOf, fieldRows, gameFootprints, PART_R } from '../src/world/game.js'
 import { SITES, DC_SPOTS, TJ, oldAt, OLD_AT } from '../src/world/land.js'
@@ -140,6 +141,12 @@ describe('the places on the old tables', () => {
 const PLACES = 'public/map/main/places.json'
 describe.if(existsSync(PLACES))('the main board\'s places', () => {
   const P = JSON.parse(readFileSync(PLACES, 'utf8')), S = MAPS.main
+  test('data centre generators and substations clear the road edge', () => {
+    const roads = roadIndex(JSON.parse(readFileSync('public/map/main/roads.json', 'utf8')))
+    DC_SPOTS.forEach((_, i) => {
+      expect(roads.nearest(...P.game['dc' + i], 60).e).toBeGreaterThan(Math.hypot(23.5, 11.5))
+    })
+  })
   test('every game place is written, on the board', () => {
     for (const p of gamePlaces()) {
       const v = P.game[p.key]
