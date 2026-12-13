@@ -1178,13 +1178,6 @@ export async function createWorld(container, hooks, opts = {}) {
     if (sun.shadow.mapSize.x !== b.shadowSize) { sun.shadow.mapSize.set(b.shadowSize, b.shadowSize); sun.shadow.needsUpdate = true }
   }
   const noop = () => {}
-  // the table's colour by theme
-  const TABLES = { green: 0x173d2f, light: 0xc3ced3, oled: null }
-  let themeTable = TABLES.green
-  function applyTable() {
-    for (const t of [stand, lv?.board]) if (t) { t.table.visible = themeTable != null; if (themeTable != null) t.table.material.color.set(themeTable) }
-    tabletop.props.visible = themeTable != null
-  }
   // ---------- the road tools (world/roadtool.js), on this map's network ----------
   const groundUnder = (cx, cy) => {
     const r = el.getBoundingClientRect()
@@ -1246,7 +1239,7 @@ export async function createWorld(container, hooks, opts = {}) {
         const { buildLovisa } = await import('./lovisa.js')
         lv = await buildLovisa(container, { quality: curQuality, reduce, winter: winter.on, progress: say, hooks, worker: chunkPool })
         lv.scene.background = bg; lv.scene.fog = scene.fog; lv.scene.environment = scene.environment
-        lv.emit.setScale(pxScale); applyTable()
+        lv.emit.setScale(pxScale)
         if (lastG) lv.sync(lastG, railDone())
         lvCompiled = true
       }
@@ -1316,8 +1309,6 @@ export async function createWorld(container, hooks, opts = {}) {
       out.rain = weather.rain; out.thunder = weather.thunder; out.autumn = autumn.value
       return out
     },
-    // the colour theme: the sky, and the table round the board (none with OLED: the board stands in a black void)
-    setTheme(name) { sky.setTheme(name); themeTable = TABLES[name] === undefined ? TABLES.green : TABLES[name]; applyTable() },
     // developer mode on or off (main.js DEV): shift-click sends a vehicle home, B shows the collision boxes
     setDev(on) { dev = !!on; if (!dev) vehicles.showBoxes(false) },
     // (for scripts: where a hay bale is, to click it)
@@ -1486,7 +1477,6 @@ export async function createWorld(container, hooks, opts = {}) {
       return new Promise(res => setTimeout(res, reduce ? 300 : 6500))
     },
   }
-  api.setTheme(opts.theme)
   setView(home())
   // The groups whose every object stands where its geometry is (no position, turn or scale of its own: the terrain, road,
   // forest and house chunks, the sea), about 1100 objects: the walk over the scene each frame (scenewalk.js) passes them

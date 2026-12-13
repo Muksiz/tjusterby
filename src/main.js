@@ -828,7 +828,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -1299,7 +1299,6 @@ function setTheme(t) {
   prefs.theme = THEMES.includes(t) ? t : 'green'
   if (prefs.theme === 'green') delete document.documentElement.dataset.theme
   else document.documentElement.dataset.theme = prefs.theme
-  world?.setTheme(prefs.theme)
 }
 setTheme(prefs.theme)
 const sheet = $('#settings')

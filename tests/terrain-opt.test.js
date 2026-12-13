@@ -336,6 +336,7 @@ describe('sky live quality support', () => {
       expect(sky.stars.material.size).toBeCloseTo(3.2, 5)
 
       sky.apply(DAY_T, { at, eye })
+      expect(bg.getHex()).toBe(0x9dcbee)
       const highEnv = scene.environmentIntensity
       const highHemi = hemi.intensity
       expect(highEnv).toBeGreaterThan(.4)
@@ -382,6 +383,7 @@ describe('sky live quality support', () => {
       expect(sky.stars.count).toBe(1600)
       expect(sky.stars.material.size).toBeCloseTo(3.2, 5)
       sky.apply(NIGHT_T, { at, eye })
+      expect(bg.getHex()).toBe(0x1d3356)
       expect(scene.environmentIntensity).toBeGreaterThan(.1)
     } finally {
       globalThis.document = prevDoc

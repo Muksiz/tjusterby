@@ -121,8 +121,22 @@ test('sell a bale on the map, buy and follow a tractor, move the camera and chan
   await expect.poll(target).not.toEqual(before)
   await page.keyboard.up('w')
   await page.locator('#vset').click()
-  await page.locator('label:has(input[name=theme][value=light])').click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.evaluate(() => {
+    const world = window.__world
+    world.setWeather('clear')
+    world.setTime('day')
+    world.setTimeOfDay(.34)
+  })
+  const scenery = () => page.evaluate(() => {
+    const { scene, tabletop } = window.__world.debug
+    const table = scene.children.find(o => o.geometry?.type === 'CircleGeometry' && o.receiveShadow)
+    return [scene.background.getHex(), scene.fog.color.getHex(), table.material.color.getHex(), table.visible, tabletop.props.visible]
+  })
+  for (const theme of ['light', 'oled', 'green']) {
+    await page.locator('label:has(input[name=theme][value=' + theme + '])').click()
+    expect(await page.locator('html').getAttribute('data-theme')).toBe(theme === 'green' ? null : theme)
+    await expect.poll(scenery).toEqual([0x9dcbee, 0x9dcbee, 0x173d2f, true, true])
+  }
   expect((await saved(page)).own.traktor).toBe(1)
 })
 
