@@ -5,11 +5,12 @@
 // The layer can rebuild what an edit touched (update), show and hide a street's meshes, and light up segments (the
 // road tool's highlight). Also the drawing helpers the railway shares (samplesOf, extrude, bridges, trimToBoard).
 import * as THREE from 'three/webgpu'
+import { attribute, materialColor, mix, positionWorld, smoothstep, texture, vec2 } from 'three/tsl'
 import { gravelTile } from './gravel.js'
 import { standardMat } from './material.js'
 import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
-import { BOARD, rng, lerp, clamp, dLine } from './geo.js'
+import { BOARD, rng, lerp, clamp, dLine, smooth } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
 import { TYPES, segsAt, lenOf, nearestOn, parkingBays } from './roadgraph.js'
 import { carGeo } from '../assets/vehicles/car.js'
@@ -238,6 +239,13 @@ function mats() {
   // (a roundabout's own: the roads under it are clipped away inside it, kit.js clipRing)
   MATS.ringTop.userData.noLotClip = true
   MATS.ringPaint.userData.noLotClip = true
+  // Use the same world-space asphalt as the junction. The gravel texel
+  // breaks up the fade so the boundary follows the stones and wheel tracks.
+  const approach = MATS.gravel.clone()
+  const t = attribute('gravelShare', 'float')
+  const share = smoothstep(.08, .92, t.add(materialColor.r.sub(.35).mul(.22)))
+  approach.colorNode = mix(texture(MATS.node.road.map, positionWorld.xz.div(vec2(5, 24))), materialColor, share)
+  MATS.approach = approach
   return MATS
 }
 
@@ -280,7 +288,9 @@ const nearRamp = (L, x, z) => L.roads.some(r => {
 function pierInTheWay(L, p, half, own) {
   return [-1, 0, 1].some(k => {
     const x = p.x + p.rx * half * .8 * k, z = p.z + p.rz * half * .8 * k
-    return L.railD(x, z) < 6.5 || (own != null && nearRoads(L, x, z, own, 2.5).some(([, , y]) => y < p.y - 1.3))
+    // A rail pier sits on its own track axis. Check the road below it instead.
+    if (own == null) return L.roadD(x, z) < 2
+    return L.railD(x, z) < 6.5 || nearRoads(L, x, z, own, 2.5).some(([, , y]) => y < p.y - 1.3)
   })
 }
 // does another street run within `reach` of (x, z) at about height y, so it joins this one there?
@@ -487,14 +497,36 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       const prof = [[-h - .4, -.14], [-h, .02], [-1.35, -.06], [0, .06], [1.35, -.06], [h, .02], [h + .4, -.14]].map(([o, dy]) => [clamp(o, -h - .4, h + .4), dy])
       const dyOf = new Map(prof.map(([o, dy]) => [o, dy]))
       const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
+      const pavedEnd = nid => segsAt(N(), nid).some(other => other.type !== 'grus' && other.type !== 'sten')
+      const start = pavedEnd(seg.a), end = pavedEnd(seg.b)
+      const fade = Math.min(7, len / (start && end ? 2 : 1))
+      const mixAt = s => smooth(0, fade, Math.min(start ? s : len, end ? len - s : len))
       const bumpy = new THREE.Mesh(extrude(F, prof, 24, (p, o) => {
         const dy = dyOf.get(o), y = p.y + dy + haxBump(p.s, o) + .06, x = p.x + p.rx * o, z = p.z + p.rz * o
         return Math.max(y, gnd(x, z) + (Math.abs(o) > h ? .04 : .16)) - p.y - dy
-      }), M.gravel)
+      }), start || end ? M.approach : M.gravel)
+      if (start || end) {
+        const geo = bumpy.geometry, pos = geo.attributes.position, share = new Float32Array(pos.count)
+        F.forEach((p, i) => {
+          const t = mixAt(p.s)
+          // Flatten the crown and taper the shoulders into the exact junction row.
+          for (let j = 0; j < prof.length; j++) {
+            const k = i * prof.length + j, u = clamp(.5 + prof[j][0] / (2 * h), 0, 1)
+            share[k] = t
+            if (t === 1) continue
+            const row = p.row
+            const x = row ? lerp(row[0][0], row[1][0], u) : p.x + p.rx * h * (2 * u - 1)
+            const z = row ? lerp(row[0][2], row[1][2], u) : p.z + p.rz * h * (2 * u - 1)
+            pos.setXYZ(k, lerp(x, pos.getX(k), t), lerp(p.y - .02, pos.getY(k), t), lerp(z, pos.getZ(k), t))
+          }
+        })
+        geo.setAttribute('gravelShare', new THREE.BufferAttribute(share, 1))
+        geo.computeVertexNormals()
+      }
       bumpy.receiveShadow = true; bumpy.castShadow = false
       g.add(bumpy)
       const rs = rng(45 + sid.length * 7 + sid.charCodeAt(sid.length - 1)), stones = []
-      for (const p of F) if (rs() < .25) {
+      for (const p of F) if (rs() < .25 && mixAt(p.s) > .65) {
         const o = rs.pick([-h - .2, -h + .3, 0, h - .3, h + .2]) + rs.range(-.3, .3), sz = rs.range(.18, .42)
         stones.push({ x: p.x + p.rx * o, y: p.y + haxBump(p.s, o) + .05, z: p.z + p.rz * o, sx: sz, sy: sz * .6, sz: sz * rs.range(.8, 1.3), ry: rs() * 3, color: rs.pick([0x8f8a82, 0x77726b, 0xa7a196, 0x6b655d]) })
       }
@@ -690,7 +722,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
         }
         const o = lp.length / 3
         c.pts.forEach(([x, z, y], k) => {
-          lp.push(x, y - .03, z, x, Math.min(y - .45, L.height(x, z) - .1), z)
+          lp.push(x, y - .03, z, x, Math.max(y - 1.3, Math.min(y - .45, L.height(x, z) - .1)), z)
           if (k) { const a = o + (k - 1) * 2; li.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
         })
       }

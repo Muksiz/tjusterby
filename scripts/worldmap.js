@@ -24,7 +24,7 @@ import { waterLevels, levelNear, waterSdf, sampler } from './worldmap/water.js'
 import { cachedElements, roadWays } from './worldmap/osm.js'
 import { buildNetwork } from './worldmap/roads.js'
 import { writeNet } from './worldmap/net.js'
-import { straighten, nudgeFromRiver, NUDGES } from './worldmap/nudge.js'
+import { connectSkoldvik, joinDragsbyRamp, separateHornhattula, straighten, nudgeFromRiver, NUDGES } from './worldmap/nudge.js'
 import { paintGround, finishGround, waterOf, shapeHeights, distanceIn, dropIslets, widenRiver, fillPad } from './worldmap/land.js'
 import { KINDS } from '../src/world/paint.js'
 import { pickHouses, roadIndex } from './worldmap/houses.js'
@@ -133,6 +133,11 @@ const inWater = (x, z) => { const k = cellOf(x, z); return k >= 0 && mask.water[
 const levelAt = (x, z) => { const k = cellOf(x, z), v = k >= 0 ? near[k] : NaN; return Number.isFinite(v) ? v : 0 }
 const env = { ground: (x, z) => inWater(x, z) ? Math.max(ground.at(x, z), levelAt(x, z)) : ground.at(x, z), water: inWater, waterY: levelAt, culvert: 6 }
 const { N, ramps, refused } = writeNet(G, id, env)
+if (id === 'main') {
+  connectSkoldvik(N)
+  joinDragsbyRamp(N)
+  separateHornhattula(N)
+}
 console.log(`roads: ${Object.keys(N.nodes).length} nodes, ${Object.keys(N.segs).length} segments, ${ramps} ramps (${refused.length} refused: ${[...new Set(refused)].join('; ')}) (${took()})`)
 
 // ---------- the places ----------

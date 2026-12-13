@@ -305,7 +305,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
-  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD })
+  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses })
   buildSigns(scene, signs, L.height)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
   if (places.sites?.kungsporten) {
