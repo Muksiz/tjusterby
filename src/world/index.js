@@ -37,6 +37,8 @@ import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildChimneySmoke } from './chimneys.js'
+import { buildBalconySmokers } from './balconies.js'
+import { smoker } from '../assets/people/smoker.js'
 import { buildVehicles } from './vehicles.js'
 import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
@@ -50,7 +52,7 @@ import { TIPS, HAULS, TUNNEL, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, snowEnd, tipEn
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
-import { buildAirForest, buildBoats, buildGulls } from './nature.js'
+import { buildAirForest, buildBoats, buildCanoes, buildBeaches, buildGulls } from './nature.js'
 import { buildTanker } from './tanker.js'
 import { ROUTE } from './voyage.js'
 import { buildFishing } from './fishing.js'
@@ -378,6 +380,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const emit = buildParticles(scene)
   emit.setQuality(curQuality)
   const chimneySmoke = buildChimneySmoke(emit, houseMesh.smokers)
+  const balconySmokers = buildBalconySmokers(emit, houseMesh.balconies, i => {
+    const figure = smoker(i)
+    scene.add(figure)
+    return figure
+  })
   // Sköldvik oil refinery (refinery.js + places.js): full reworked plant, animated flare, stacks, workers and entrance sign
   const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA } })
   // (built on its embankment: under the track the ground is the bank's top, so buildRail lays a deck only on the viaducts,
@@ -525,9 +532,12 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
   // (the sea takes it)
+  // (the bathing beaches; none in Hammars, which the sea takes)
+  const beaches = (places.beaches ?? []).filter(b => Math.hypot(b.x - hamC[0], b.z - hamC[1]) > 58 * oldK + 30)
+  const beachDays = buildBeaches(L, scene, beaches, water)
   buildRocks(scene, planRocks(S, {
     sdf: L.sdf, roadD: L.roadD, railD: L.railD, field: farm,
-    free: (x, z) => hg.free(x, z, 3) && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10,
+    free: (x, z) => hg.free(x, z, 3) && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 && beaches.every(b => Math.hypot(b.x - x, b.z - z) > b.half + 4),
   }), L.height)
   // the fishing spot: in the bay east of the berth, a little out from the shore
   { const p = fishSpot(L.sdf, oldAt(FISH_SPOT.x, FISH_SPOT.z)); if (p) { FISH_SPOT.x = p[0]; FISH_SPOT.z = p[1] } }
@@ -535,6 +545,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // Snäckviken's snow globe, in its bay
   const globe = buildSnowGlobe(scene, globeAt, { quality: curQuality, reduce })
   const boats = buildBoats(L, scene, { z0: oldAt(0, 200)[1], n: 16 })
+  // canoes on the smaller lakes and rivers, off the roads and the railway, and out of Hammars (the sea takes it)
+  const canoes = buildCanoes(L, scene, { water, waterY, free: (x, z) => L.roadD(x, z) > 3 && L.railD(x, z) > 3 && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 })
   const gulls = buildGulls(scene, oldAt, L.height)
   // GEM-1's paperclips (world/gem.js), spreading as far over this map as over the board
   const gem = buildGem(L, scene, emit, { low: curQuality === 'low', k: oldK })
@@ -583,7 +595,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // chip's arrows go through their kinds in camera.js FOLLOW_ORDER
   const followable = vehicles.all
   // (in Lovisa its own: its vehicles and the freight train)
-  const followNow = () => where === 'lovisa' ? lv.followable() : followable
+  // (and the boats on the water: the tanker, sailing and motor boats, canoes and the anglers' rowboats)
+  const vessels = [tanker?.ship, ...boats.objects, ...canoes.objects, ...fishing.boats].filter(Boolean)
+  const followNow = () => where === 'lovisa' ? lv.followable() : [...followable, ...vessels]
   let autoFollow = opts.autoFollow !== false
   // (afresh each time: where it was when last followed would jerk the view)
   function startFollow(o) { follow = o; fly = null; folCam.last = null; hooks.onFollow?.(o.userData.kind, o) }
@@ -755,7 +769,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.marketObj, 'market'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
   // (the airport once it is open: its finished buildings, sites.js airport.done, named 'airport' in pick)
   const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
-  const pickables = () => [bales.mesh, sites.golden, ...followable, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
   function pick(x, y) {
     const r = el.getBoundingClientRect()
@@ -1033,6 +1047,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // (its glass and its snow go when GEM-1's paperclips take it)
     globe.update(frozen ? 0 : dt, { pxScale, night, gone: gem.stage != null && inGem(...globeAt) })
     chimneySmoke(dt, camera.position, winter.on)
+    balconySmokers(dt, camera.position, night)
     emit.update(dt, reduce)
     flood.update(clock, dt, reduce, winterK > .5)
     if (felling != null) { felling = Math.min(1, felling + elapsed / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
@@ -1052,6 +1067,8 @@ export async function createWorld(container, hooks, opts = {}) {
     tanker?.update(clock, refOff, reduce, winterK)
     if (!reduce && !frozen) boats(clock, gem.stage != null ? inGem : null)
     if (!frozen) gulls(clock, night, reduce)
+    beachDays(!winter.on && winterK < .2 && night < .4 && !(gem.stage >= 3))
+    canoes(reduce || frozen ? 0 : clock, !winter.on && winterK < .2 && night < .4, gem.stage != null ? inGem : null)
     fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
     if (endAnim) { endAnim.t += elapsed; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     // (winter's speed caps on the roads: 100 km/h, 80 while it snows, speeds.js)

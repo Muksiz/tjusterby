@@ -75,7 +75,7 @@ export function steadyZoom(controls) {
 
 // The order the follow chip's arrows go through the kinds of vehicle (as the old board has it: IFK's and Jokerit's dump
 // trucks count as two kinds)
-export const FOLLOW_ORDER = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'sopbil', 'flyg', 'cruise', 'ville']
+export const FOLLOW_ORDER = ['traktor', 'bonde', 'lastbil', 'dumper-ifk', 'dumper-jok', 'buss', 'tag', 'gods', 'lovisaGods', 'sopbil', 'flyg', 'cruise', 'ville', 'tanker', 'segelbåt', 'motorbåt', 'kanot', 'roddbåt']
 
 // Home: Tjusterby at (x, z), from far enough to see the village and the E18 by it; a narrow free part of the window
 // (a phone, or the panel over most of it) comes closer and looks more from above. free: world/view.js freeRect's.

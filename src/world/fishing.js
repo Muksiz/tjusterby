@@ -2,11 +2,12 @@
 // rowboats and one on the shore; winter: ice fishers on boxes by their holes, someone drilling a new hole with an ice
 // auger (it turns), and a kicksled. update(t, k, night, still, gone) swaps the two with the ice (k: winter.js's, as the boats are hidden),
 // bobs the boats and jigs the rods (not with still), and hides it all once the paperclips have the bay (gone).
+import { rowboat } from '../assets/nature/rowboat.js'
 import { features, hand } from '../assets/people/features.js'
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { rng } from './geo.js'
-import { part, merge, box, cyl, cone, ball, mesh, MAT } from './kit.js'
+import { part, merge, box, cyl, ball, mesh, MAT } from './kit.js'
 import { fishingPlan, FISH } from './fishspot.js'
 import { HUMAN_H, HUMAN_SCALE } from '../assets/people/person.js'
 
@@ -110,17 +111,6 @@ function driller(c, stand) {
   return g
 }
 
-// a wooden rowboat, bow +x, its thwarts at y .55
-function rowboat() {
-  return mesh(merge([
-    part(box(5.2, .55, 2), 0x8a5a32, { y: -.25 }),
-    part(cone(1, 1.3, 4), 0x8a5a32, { x: 2.6, rz: -Math.PI / 2, y: .02, sz: .95, sy: .55 }),
-    part(box(5, .12, 2.06), 0x5e3c20, { y: .3 }), // the gunwale
-    part(box(4.6, .1, 1.7), 0xb98a5a, { y: .15 }), // the bottom boards
-    ...[-1.4, .6].map(x => part(box(.4, .1, 1.8), 0xb98a5a, { x, y: .45 })), // the thwarts
-  ]))
-}
-
 // A small bore with a wet inner lip and loose ice chips. The unfinished bore still has a plug of ice.
 function hole(drilling = false) {
   const parts = [
@@ -172,7 +162,8 @@ export function buildFishing(L, scene) {
   P.boats.forEach((b, i) => {
     const g = face(new THREE.Group(), b.a)
     g.position.set(b.x, 0, b.z)
-    g.add(rowboat())
+    g.add(rowboat(i))
+    g.userData.kind = 'roddbåt'
     for (let k = 0; k < b.anglers; k++) {
       const a = angler(COATS[(i * 2 + k) % COATS.length], false, .55)
       a.position.set(k ? .6 : -1.4, 0, 0); a.rotation.y = k ? -Math.PI / 2 : Math.PI / 2 // (out over each side)
@@ -215,9 +206,13 @@ export function buildFishing(L, scene) {
 
   return {
     plan: P,
+    // (the rowboats, for the camera to follow)
+    boats: boats.map(b => b.g),
     update(t, k, night, still, gone = false) {
       summer.visible = !gone && k < .5
       winter.visible = !gone && k >= .5
+      // (each too, so a followed one is let go when they are put away)
+      for (const b of boats) b.g.visible = summer.visible
       if (still) return
       if (auger) auger.rotation.y = t * 5 // (a turn a little more than a second)
       if (summer.visible) for (const b of boats) { b.g.position.y = Math.sin(t * 1.2 + b.ph) * .1; b.g.rotation.x = Math.sin(t * .9 + b.ph) * .04 }

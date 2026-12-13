@@ -44,4 +44,4 @@ function person(i, sign = true) {
   return g
 }
 
-export { skin, person }
+export { skin, shirts, person }

@@ -34,7 +34,7 @@ function poly(pts) {
 
 // what a style is built with: boxes, faces, windows and roofs, each into its part
 function kit() {
-  const out = Object.fromEntries(ALL_PARTS.map(k => [k, []])), stacks = [], doors = [], decks = [], flights = []
+  const out = Object.fromEntries(ALL_PARTS.map(k => [k, []])), stacks = [], doors = [], decks = [], flights = [], balconies = []
   // where smoke can come out: a chimney's or pipe's top
   const flue = (x, y, z) => stacks.push([x, y, z])
   const add = (to, geo, color, at) => out[to].push(part(geo, color, at))
@@ -175,6 +175,9 @@ function kit() {
   const balcony = (f, u, y, w, { d = .7, panel: color = METAL } = {}) => {
     const c = Math.cos(f.ry), s = Math.sin(f.ry)
     const put = (col, bw, bh, bd, lift, v, du = 0) => block('fixed', col, bw, bh, bd, f.x + (u + du) * c + lift * s, v, f.z - (u + du) * s + lift * c, f.ry)
+    // (where someone would stand out on it: on the slab, by the rail)
+    const out = d - .28, side = w * .18
+    balconies.push({ x: f.x + (u + side) * c + out * s, y: y + .14, z: f.z - (u + side) * s + out * c, ry: f.ry })
     put(CONCRETE, w, .14, d, d / 2, y)
     put(color, w, .6, .07, d - .04, y + .14)
     put(METAL, w, .06, .1, d - .04, y + .86)
@@ -210,7 +213,7 @@ function kit() {
       flights.push({ x: door.x, z0: front, z1: z, top })
     }
   }
-  return { out, stacks, flights, stairs, flue, casing, add, block, walls, panel, win, row, door, faces, roof, gableRoof, brokenRoof, hipRoof, flatRoof, chimney, corners, boards, courses, porch, balcony, ramp }
+  return { out, stacks, balconies, flights, stairs, flue, casing, add, block, walls, panel, win, row, door, faces, roof, gableRoof, brokenRoof, hipRoof, flatRoof, chimney, corners, boards, courses, porch, balcony, ramp }
 }
 
 // every style's builder, at its nominal size (w, d, h)
@@ -682,6 +685,9 @@ export const homeSteps = name => styled(name).flights
 function partsOf(k) {
   return Object.fromEntries(ALL_PARTS.filter(p => k.out[p].length).map(p => [p, merge(k.out[p])]))
 }
+
+// where one can stand on a style's balconies, at its nominal size: [{ x, y, z, ry }] (none on most styles)
+export const homeBalconies = name => styled(name).balconies
 
 // where one style's smoke comes out, at its nominal size: [[x, y, z], …] (none on some styles)
 export function homeFlues(name) {

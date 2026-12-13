@@ -4,10 +4,11 @@
 import * as THREE from 'three/webgpu'
 import { chunkTreeMat } from '../assets/nature/tree.js'
 import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat, porchGeo, gableTrimGeo } from '../assets/buildings/house.js'
-import { garageGeos, homeGeos, homeMats, homeFlues } from '../assets/buildings/homes.js'
+import { garageGeos, homeGeos, homeMats, homeFlues, homeBalconies } from '../assets/buildings/homes.js'
 import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
 import { buildBlockGroup } from '../assets/buildings/block.js'
 import { instanced } from './kit.js'
+import { hasSmoker, balconyOf } from './balconies.js'
 import { hasFire } from './chimneys.js'
 import { standardMat } from './material.js'
 import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
@@ -555,11 +556,19 @@ export function buildHouses(scene, houses, yAt, garages = []) {
   g.name = 'houses'
   for (const h of houses) h.y = yAt(h.x, h.z)
   // (a house with a style of its own has its own model, buildHomes; the rest are drawn by kind)
-  const plain = houses.filter(h => !h.style), homeDetails = buildHomes(g, houses.filter(h => h.style), garages, g.smokers = [])
+  const plain = houses.filter(h => !h.style), homeDetails = buildHomes(g, houses.filter(h => h.style), garages, g.smokers = [], g.balconies = [])
   for (const [k, mat] of Object.entries(walls)) {
     const items = plain.filter(h => h.kind === k)
     if (!items.length) continue
-    if (k === 'block') g.add(buildBlockGroup(items))
+    if (k === 'block') {
+      const blocks = buildBlockGroup(items)
+      g.add(blocks)
+      const all = Map.groupBy(blocks.userData.balconies, b => b.of)
+      for (const [h, list] of all) if (hasSmoker(h)) {
+        const b = list[balconyOf(h, list.length)]
+        g.balconies.push({ at: () => [b.x, b.y, b.z, b.ry] })
+      }
+    }
     else g.add(instanced(k === 'house' || k === 'red' ? home : unit, bodyMats(mat, flatRoof), items.map(h => ({ x: h.x, y: h.y - 1.4, z: h.z, ry: h.a, sx: h.w, sy: h.h + 1.4, sz: h.d, color: h.wall }))))
   }
   const roofed = plain.filter(h => h.roof >= 0)
@@ -581,8 +590,8 @@ export function buildHouses(scene, houses, yAt, garages = []) {
 // The styled houses (assets/buildings/homes.js): per style, an instanced mesh per part, the walls and roofs in each
 // house's paint. The close-up trim is a batch of the houses near the camera only, copying their walls' matrices (so it
 // sinks with them in the flood). Also draws the garages beside some of them (world/garages.js). Fills `smokers` with
-// the chimneys that smoke in winter. Returns the trim's refresh, updateDetails(eye).
-function buildHomes(group, houses, garages, smokers) {
+// the chimneys that smoke in winter, and `balconies` with where someone smokes at night. Returns the trim's refresh, updateDetails(eye).
+function buildHomes(group, houses, garages, smokers, balconies) {
   const mats = homeMats(), near = []
   // (the shut ones and the open ones, with their cars, are two models)
   for (const open of [false, true]) {
@@ -610,6 +619,8 @@ function buildHomes(group, houses, garages, smokers) {
       if (p === 'wall') body = mesh
       group.add(mesh)
     }
+    const spots = homeBalconies(name)
+    if (spots.length) items.forEach((h, i) => { if (hasSmoker(h)) balconies.push(balcony(body, i, spots[balconyOf(h, spots.length)])) })
     const flues = homeFlues(name)
     if (flues.length) items.forEach((h, i) => { if (hasFire(h)) smokers.push(smoker(body, i, flues[0])) })
     const trim = new THREE.InstancedMesh(geos.trim, mats.trim, items.length)
@@ -654,6 +665,18 @@ function smoker(mesh, i, local) {
   const top = () => { mesh.getMatrixAt(i, m); return p.set(...local).applyMatrix4(m) }
   const dry = top().y
   return { at: () => top().y > dry - .5 ? p.toArray() : null }
+}
+
+// someone's place on a balcony of instance i of the mesh, where the instance stands now: none once it has sunk
+function balcony(mesh, i, spot) {
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), ahead = new THREE.Vector3()
+  const stand = () => {
+    mesh.getMatrixAt(i, m)
+    ahead.set(Math.sin(spot.ry), 0, Math.cos(spot.ry)).transformDirection(m)
+    return p.set(spot.x, spot.y, spot.z).applyMatrix4(m)
+  }
+  const dry = stand().y
+  return { at: () => stand().y > dry - .5 ? [p.x, p.y, p.z, Math.atan2(ahead.x, ahead.z)] : null }
 }
 
 // Skip the close-up trim at map scale. Two nearby instance lists share
