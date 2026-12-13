@@ -133,6 +133,10 @@ function addSeg(N, type, a, b, pts, props = {}) {
 // (a network with an index, `N.at`: node id -> its segments, is read from that)
 export const segsAt = (N, nid) => N.at ? N.at.get(nid) ?? [] : Object.values(N.segs).filter(s => s.a === nid || s.b === nid)
 export const degree = (N, nid) => segsAt(N, nid).length
+// does segment sid end at the board's edge at its end a (0) or b (1)? a node marked 'edge' that no other segment goes on
+// from: where one does (the E18 by Kreppelby, a short piece on past it to the frame) the road goes on there, and drawing
+// both on past it (roadmesh.js drawSeg) laid two decks over each other at an angle
+export const openEdge = (N, sid, end) => { const nid = end ? N.segs[sid].b : N.segs[sid].a; return N.nodes[nid]?.kind === 'edge' && degree(N, nid) === 1 }
 // the way out of node nid along segment s: its points from that node on
 export const fromNode = (s, nid) => s.a === nid ? s.pts : [...s.pts].reverse()
 // a node at (x, z), if there is one within r

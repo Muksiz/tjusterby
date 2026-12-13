@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { PROJECTS } from '../src/game.js'
 import { DC_SPOTS } from '../src/world/land.js'
-import { CROSS_ROWS, debugOn, debugLines, debugFleet, selLines, reasonText, reasonColor, REASONS, REASON_COLORS, MANY, settle, settleRows, isStuck, LONG_WAIT } from '../src/debug.js'
+import { kmh } from '../src/world/speeds.js'
+import { CROSS_ROWS, debugOn, debugLines, debugFleet, selLines, tagText, kmhOf, reasonText, reasonColor, REASONS, REASON_COLORS, MANY, settle, settleRows, isStuck, LONG_WAIT } from '../src/debug.js'
 
 describe('debug mode', () => {
   test('is on only in developer mode with the switch on', () => {
@@ -72,7 +73,7 @@ describe('debug mode', () => {
     expect(selLines({ name: 'Buss', state: 'moving', why: 'j:right', wt: 4.4, goal: 'Linje Pellinge, av kartan', roads: ['r0', 'r3'] }))
       .toEqual(['Buss', '  Högerregeln (4 s)', '  Mål: Linje Pellinge, av kartan', '  Väg: r0 → r3'])
     expect(selLines({ name: 'Bil', state: 'moving', why: null, wt: 0, speed: 10, goal: 'Av kartan via r6', roads: [] }))
-      .toEqual(['Bil', '  Kör', '  36 km/h', '  Mål: Av kartan via r6'])
+      .toEqual(['Bil', '  Kör', '  49 km/h', '  Mål: Av kartan via r6'])
     expect(selLines({ name: 'Dumper', state: 'tip', why: null, goal: null, boss: true, ghost: false })).toEqual(['Dumper', '  Tippar, tar sig fram'])
     expect(selLines({ name: 'Tankbil', state: 'moving', why: 'light', wt: .4, ghost: true })[1]).toBe('  Rött ljus, kör igenom')
   })
@@ -200,5 +201,18 @@ describe('fleet caps and the stress test', () => {
     expect(selLines({ cross: true, id: 'K1', name: 'Rondell r1/r6', kind: 'rondell', held: [] })).toEqual(['K1 · Rondell r1/r6 (rondell)', '  Ingen väntar här'])
     const many = Array.from({ length: CROSS_ROWS + 3 }, (_, i) => ({ id: 'BIL-' + i, why: 'light', for: 1 }))
     expect(selLines({ cross: true, id: 'K2', name: 'r0×r1', held: many }).at(-1)).toBe('  … och 3 till')
+  })
+})
+
+describe('speeds in debug mode', () => {
+  test('km/h from the map\'s units a second (1.35 m a unit)', () => {
+    expect(kmhOf(kmh(80))).toBe(80)
+    expect(kmhOf(10)).toBe(49)
+    expect(kmhOf(undefined)).toBe(0)
+  })
+  test('a vehicle\'s tag: its id and its speed while it moves', () => {
+    expect(tagText({ id: 'BIL-4', speed: kmh(110) })).toBe('BIL-4 · 110')
+    expect(tagText({ id: 'TANK-2', speed: 0 })).toBe('TANK-2')
+    expect(tagText({ id: 'BUS-1' })).toBe('BUS-1')
   })
 })

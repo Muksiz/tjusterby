@@ -5,7 +5,9 @@ import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
 import { Path, sampleCurve } from '../src/world/geo.js'
-import { BUS_ST } from '../src/world/land.js'
+import { BUS_ST, SITES, busStAt } from '../src/world/land.js'
+import { dLine } from '../src/world/geo.js'
+import { mainMap, mainRoutes } from './mainmap.js'
 import { MAT } from '../src/world/kit.js'
 import { busTerminal, busCanopy, busBikeShelter } from '../src/assets/buildings/busStation.js'
 
@@ -77,5 +79,44 @@ describe('Borgå busstation', () => {
     expect(bb.max.x - 12.0).toBeLessThanOrEqual(BUS_ST.bikeRack[1] + .1)
     expect(bb.min.z - 6.4).toBeGreaterThanOrEqual(BUS_ST.bikeRack[2] - .1)
     expect(bb.max.z - 6.4).toBeLessThanOrEqual(BUS_ST.bikeRack[3] + .1)
+  })
+})
+
+// The way in off Industrivägen, on the main map: the road runs 14 out along the lot only from x = -7 on, then bends
+// away, so the buses leave it where it bends, on asphalt all the way (the road, the apron, the slab), without a hook
+describe('into Borgå busstation from the road', () => {
+  const M = mainMap(), R = mainRoutes(M)
+  const road = Object.values(M.L.net.graph.roads).find(r => r.id === 'Industrivägen').line
+  const local = (x, z) => { const dx = x - SITES.busSt[0], dz = z - SITES.busSt[1], c = Math.cos(SITES.busStA), s = Math.sin(SITES.busStA); return [dx * c - dz * s, dx * s + dz * c] }
+  const innW = BUS_ST.inn.slice(BUS_ST.APRON).map(p => busStAt(...p))
+  test('its first point is in the lane on the road (1.3 out from its middle)', () => {
+    expect(Math.abs(dLine(...busStAt(...BUS_ST.inn[0]), road) - 1.3)).toBeLessThan(.3)
+  })
+  test('every bus home comes in on asphalt and never doubles back', () => {
+    expect(R.bussHem.length).toBeGreaterThan(0)
+    for (const P of R.bussHem) {
+      const i0 = P.ids.indexOf('lot'), s0 = P.s[Math.max(0, i0 - 8)], s1 = P.s[i0] + 40
+      for (let s = s0; s < s1; s += 1) {
+        const p = P.at(s), [lx, lz] = local(p[0], p[2])
+        const onSlab = inRect([lx, lz], BUS_ST.slab) > -.3, onRoad = dLine(p[0], p[2], road) < 2.6, onApron = dLine(p[0], p[2], innW) < BUS_ST.apron
+        expect(onSlab || onRoad || onApron).toBe(true)
+        const a = P.dir(s - 3, 3), b = P.dir(s + 3, 3)
+        expect(a[0] * b[0] + a[1] * b[1]).toBeGreaterThan(.5)
+      }
+    }
+  })
+  // (the station's points start in the lane: not blended towards the road's middle across the join, infra.js route's laid)
+  test('in its own lane on the road right up to the turn in, and back into it straight out', () => {
+    const lane = M.L.net.graph.roads.Industrivägen?.lane ?? 1.3
+    let n = 0
+    for (const P of R.bussHem) {
+      const i0 = P.ids.indexOf('lot')
+      for (let s = P.s[i0] - 14; s <= P.s[i0 - 1]; s += .5) { expect(Math.abs(P.laneAt(s))).toBeGreaterThan(lane - .05); n++ }
+    }
+    for (const P of R.buss) {
+      const i1 = P.ids.lastIndexOf('lot') + 1
+      for (let s = P.s[i1]; s < P.s[i1] + 14; s += .5) { expect(Math.abs(P.laneAt(s))).toBeGreaterThan(lane - .05); n++ }
+    }
+    expect(n).toBeGreaterThan(100)
   })
 })

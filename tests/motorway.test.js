@@ -168,6 +168,11 @@ describe('driving it', () => {
     const moving = pairs.filter(([d]) => d > 5)
     expect(moving.length).toBeGreaterThan(20)
     for (const [d, v] of moving) expect(Math.abs(d - v)).toBeLessThan(.01)
+    // (and debug mode's tags and readout show it: debugList's speed, the same)
+    const tankers = V.debugList(true).filter(i => i.kind === 'lastbil')
+    expect(tankers.length).toBeGreaterThan(0)
+    for (const i of tankers) expect(i.speed).toBe(V.trucks.list.find(v => i.x === v.obj.position.x && i.z === v.obj.position.z).obj.userData.mv)
+    expect(tankers.some(i => i.speed > 5)).toBe(true)
   }, 60000)
   test('Ville drives out and home again, about 140 at most, without a jump', () => {
     const t0 = clk, o = () => V.all.find(q => q.userData.kind === 'ville'), legs = []

@@ -6,6 +6,7 @@
 import { STRESS_MAX } from './caps.js'
 import { PROJECTS } from './game.js'
 import { DC_SPOTS } from './world/land.js'
+import { KMH } from './world/speeds.js'
 
 // the most Kreppelby towers and data centres there are (game.js, world/land.js DC_SPOTS)
 const KREP_MAX = PROJECTS.filter(p => p.krep).length, DC_MAX = DC_SPOTS.length
@@ -149,6 +150,10 @@ function crossLines(sel) {
   if (held.length > CROSS_ROWS) lines.push(`  … och ${held.length - CROSS_ROWS} till`)
   return lines
 }
+// a speed in the map's units a second as whole km/h (speeds.js KMH)
+export const kmhOf = v => Math.round((v || 0) / KMH)
+// a vehicle's tag on the map, zoomed in (debugmode.js drawTags): its id, and its speed while it has one
+export const tagText = i => i.speed > .5 ? `${i.id} · ${kmhOf(i.speed)}` : i.id
 export function selLines(sel) {
   if (!sel) return ['Klicka på ett fordon eller en korsning (K-märket) för att följa den']
   if (sel.cross) return crossLines(sel)
@@ -158,7 +163,7 @@ export function selLines(sel) {
   if (sel.boss) doing += ', tar sig fram'
   if (sel.ghost) doing += ', kör igenom'
   if (doing) lines.push(`  ${doing}`)
-  if (sel.speed != null) lines.push(`  ${Math.round(sel.speed * 3.6)} km/h`)
+  if (sel.speed != null) lines.push(`  ${kmhOf(sel.speed)} km/h`)
   if (sel.goal) lines.push(`  Mål: ${sel.goal}`)
   if (sel.route) lines.push(`  Rutt: ${sel.route}`)
   if (sel.junction) lines.push(`  Korsning: ${sel.junction}`)

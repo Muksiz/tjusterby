@@ -12,7 +12,7 @@ import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
 import { BOARD, rng, lerp, clamp, dLine, smooth } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
-import { TYPES, segsAt, lenOf, nearestOn, parkingBays } from './roadgraph.js'
+import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge } from './roadgraph.js'
 import { carGeo } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
 import { nodeShape, segShape } from './roadgeom.js'
@@ -475,14 +475,15 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     const shape = segShape(N(), sid, L.net.shapes)
     let S = shape.S
     if (S.length < 2) return g
-    // an end at the board's edge runs straight on past it, level; trimToBoard cuts it flush with the edge
+    // an end at the board's edge (openEdge: the road's last piece there) runs straight on past it, level; trimToBoard cuts
+    // it flush with the edge
     const past = (p, q) => {
       if (Math.min(p.x - BOARD.x0, BOARD.x1 - p.x, p.z - BOARD.z0, BOARD.z1 - p.z) > 3) return null
       const d = Math.hypot(p.x - q.x, p.z - q.z) || 1, k = (T.w + 4) / d, x = p.x + (p.x - q.x) * k, z = p.z + (p.z - q.z) * k
       return { ...p, x, z, row: [[x - p.rx * h, p.y, z - p.rz * h], [x + p.rx * h, p.y, z + p.rz * h]] }
     }
-    if (N().nodes[seg.a]?.kind === 'edge') { const e = past(S[0], S[1]); if (e) { S = [e, ...S]; let s = 0; S = S.map((p, i) => (i && (s += Math.hypot(p.x - S[i - 1].x, p.z - S[i - 1].z)), { ...p, s })) } }
-    if (N().nodes[seg.b]?.kind === 'edge') { const e = past(S[S.length - 1], S[S.length - 2]); if (e) S = [...S, { ...e, s: S[S.length - 1].s + Math.hypot(e.x - S[S.length - 1].x, e.z - S[S.length - 1].z) }] }
+    if (openEdge(N(), sid, 0)) { const e = past(S[0], S[1]); if (e) { S = [e, ...S]; let s = 0; S = S.map((p, i) => (i && (s += Math.hypot(p.x - S[i - 1].x, p.z - S[i - 1].z)), { ...p, s })) } }
+    if (openEdge(N(), sid, 1)) { const e = past(S[S.length - 1], S[S.length - 2]); if (e) S = [...S, { ...e, s: S[S.length - 1].s + Math.hypot(e.x - S[S.length - 1].x, e.z - S[S.length - 1].z) }] }
     const rows = S.map(p => p.row), len = S[S.length - 1].s, own = streetOf(sid)
     // (its lanes' cells for the snow on them, roadsnow.js: tagged on its meshes once drawn, snowTag)
     g.userData.snow = { S, half: h, base: cells.addSeg(sid, S, h) }

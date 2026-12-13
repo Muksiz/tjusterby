@@ -103,7 +103,11 @@ export const BUS_ST = {
   bikeRack: [-13.2, -10.8, -8.0, -4.8],
   parking: { x: [-20.4, -17.8, -15.2], z: -6.0 },
   pylon: [-6.4, 1.4, 9.8, 10.6],
-  inn: [[-21, 14], [-18, 12.4], [-15, 8.5], [-12, 4], [-9, 1], [-5, 0], [5, 0]],
+  // in: off Industrivägen where it bends away from the lot (it runs 14 out along the lot from x = -7 on, then off
+  // diagonally), from its own lane across the far one and down over the apron into the lot. apron: the asphalt from the road to the slab
+  // along the way in, this far either side of it, from where it leaves the road (inn[APRON] on)
+  inn: [[-21.9, 28.2], [-19.2, 25], [-16.8, 21], [-14.6, 16.4], [-12.7, 12], [-11, 7.6], [-9.2, 3.8], [-7.2, 1.2], [-4.5, .1], [5, 0]],
+  apron: 4.5, APRON: 3,
   // out: on from the stop past the platform's end and round to the right, out by the lot's far end onto Lovisavägen
   stop: [5, 0],
   outt: [[5, 0], [9, 0], [12.5, .1], [15.6, 1], [17.9, 3], [19, 5.6], [19, 8.2], [17.9, 10.6], [15.6, 12.2], [12.5, 12.8], [9, 12.9]],

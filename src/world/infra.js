@@ -72,7 +72,7 @@ export function routeKit(L, out) {
   // road lane (ROAD_LANE) drives its own road's, so the fleets share one line with the cars wherever they go
   const ROAD_LANE = 1.3, laneOn = (id, ln) => ln === ROAD_LANE ? L.net?.graph?.roads?.[id]?.lane ?? ln : ln
   const route = (pieces) => {
-    const pts = [], lane = [], ids = []
+    const pts = [], lane = [], ids = [], laidPts = new Set()
     // ln: the lane offset (or a function of the point: the buses into a stop's bay and out); from / to: a lane to ease in
     // from at the piece's start, or out to at its end
     for (const [id, a, b, ln0, from, to] of pieces) {
@@ -106,14 +106,16 @@ export function routeKit(L, out) {
       })
       // (a turn from one road onto another: rounded, so the truck swings round a curve, not about a corner)
       const j0 = pts.length
-      P.forEach((p, i) => { pts.push(p); lane.push(id === 'e18' ? 0 : lanes[i]); ids.push(id) })
+      P.forEach((p, i) => { pts.push(p); lane.push(id === 'e18' ? 0 : lanes[i]); ids.push(id); if (a?.laid) laidPts.add(p) })
       if (j0 > 1 && ROUND.has(ids[j0 - 1]) && ROUND.has(id)) fillet(pts, lane, ids, j0)
     }
-    // smooth lane changes at the joins, but not into or out of the E18 or a roundabout (LAID): their lanes are laid out in
+    // smooth lane changes at the joins, but not into or out of the E18 or a roundabout (LAID), or a piece of explicit
+    // points marked laid (a.laid: they start in the road's lane, the bus station's way in): their lanes are laid out in
     // the points already (lane 0), so blending them with a road's would swing a truck across the carriageway
+    const laid = i => LAID.has(ids[i]) || laidPts.has(pts[i])
     const sm = lane.map((_, i) => {
       let s = 0, n = 0
-      for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined && (ids[i + k] === ids[i] || (!LAID.has(ids[i]) && !LAID.has(ids[i + k])))) { s += v; n++ } }
+      for (let k = -6; k <= 6; k++) { const v = lane[i + k]; if (v !== undefined && (ids[i + k] === ids[i] || (!laid(i) && !laid(i + k)))) { s += v; n++ } }
       return s / n
     })
     // each piece at its own road's height (the trucks climb the ramp onto the E18 viaduct at Kullo)

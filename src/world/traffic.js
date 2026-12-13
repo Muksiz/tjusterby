@@ -433,7 +433,13 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     // (what each point is on for its indicators, blinker.js turnsOf: the E18, a roundabout's ring, or else)
     const tag = kind.map(k => k === 'e18' ? 'e18' : '')
     for (const [a, b] of ringAt) for (let k = a; k < b; k++) tag[k] = 'ring'
-    return Object.assign(path, { vcap, onE18, nodes, rid, rdir: Int8Array.from(rdir), park, rev, tag })
+    // (where it may pull out to pass, vehicles.js laneStep: along an ordinary road both ways, not round a turn, a ring,
+    // in a car park or on the motorway and its ramps: how far over the other lane is, twice its own lane's offset)
+    const pass = new Float32Array(n)
+    for (let k = 0; k < n; k++) { const r = R[rid[k]]; if (kind[k] === 'road' && tag[k] !== 'ring' && r && !r.oneway) pass[k] = 2 * (r.lane ?? LANE.road) }
+    // (nor in a junction)
+    for (const N of nodes) for (let k = path.index(N.sIn); k < n && path.s[k] <= N.sOut + .01; k++) pass[k] = 0
+    return Object.assign(path, { vcap, onE18, nodes, rid, rdir: Int8Array.from(rdir), park, rev, tag, pass })
   }
 
   // (tourId: a number for each tour, for debug mode's log)
