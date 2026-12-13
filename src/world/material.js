@@ -13,6 +13,7 @@
 // Three.js NodeMaterialObserver treats static meshes as hasNode === false and only refreshes shared
 // uniform groups on subsequent frames (RenderObjectRefreshType.SHARED). All dynamic uniforms read
 // by fx hooks (snow, gem, sway, lots, water, cut) must therefore use .setGroup(renderGroup).
+import { foliage, seasonalGround, wetSurface } from './seasons.js'
 import * as THREE from 'three/webgpu'
 
 const FX_ORDER = ['sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'roadSnow', 'gem']
@@ -82,6 +83,8 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
     this.fx.cut?.discard?.(builder)
     this.fx.lots?.discard?.(builder)
     super.setupDiffuseColor(builder)
+    if (this.fx.sway) foliage()
+    if (this.fx.terrain || this.fx.roadSnow || this.userData.snowMask) seasonalGround(!!this.fx.terrain)
     this.fx.water?.diffuse?.(builder, st)
     this.fx.gem?.init?.(builder, st)
     this.fx.snow?.apply?.(builder, st)
@@ -91,6 +94,7 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
 
   setupVariants(builder) {
     super.setupVariants(builder)
+    if (this.fx.terrain || this.fx.roadSnow || this.userData.snowMask) wetSurface(!!this.fx.terrain)
     this.fx.gem?.variants?.(builder, stateOf(builder))
   }
 

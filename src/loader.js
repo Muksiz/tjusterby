@@ -37,11 +37,19 @@ export function previewFrame(srcW, srcH, w, h) {
 }
 // data: the RGBA of that part drawn on the canvas unsmoothed, its kinds in the red channel; coloured in place
 // (the sea's bed as if 4 units deep everywhere: its depth is in the big height grid, which is not here yet)
-export function paintPreview(data, f, winter = false) {
+export function paintPreview(data, f, winter = false, autumn = false) {
   const S = MAPS.main, idx = new Uint8Array(f.w * f.h)
   for (let k = 0; k < idx.length; k++) idx[k] = data[k * 4]
   data.set(paintColours(idx, f.w, f.h, S.x0 + f.sx, S.z0 + f.sy, () => 4, f.sw / f.w))
   if (winter) snowifyPreview(data)
+  if (autumn) for (let i = 0; i < data.length; i += 4) {
+    const g = data[i + 1]
+    if (g > data[i] && g > data[i + 2] + 30) {
+      data[i] = g * 1.03
+      data[i + 1] = g * .85
+      data[i + 2] *= .83
+    }
+  }
 }
 
 // Tint a 2D map preview's RGBA pixel buffer for winter: land uses the same snow-mix tone as

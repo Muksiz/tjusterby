@@ -20,6 +20,7 @@ import { buildRail } from '../src/world/infra.js'
 import { createForest } from '../src/world/scenery.js'
 import { buildParticles } from '../src/world/particles.js'
 import { buildSky } from '../src/world/sky.js'
+import { rainField, mistField } from '../src/world/precipitation.js'
 import { buildTanker } from '../src/world/tanker.js'
 import { gravelMaterial } from '../src/world/roadmesh.js'
 import { bake as bakeRoads } from '../src/world/roads.js'
@@ -203,6 +204,8 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       const sky = buildSky(scS, { getPixelRatio: () => 2 }, { hemi: new THREE.HemisphereLight(), sun: new THREE.DirectionalLight(), bg: new THREE.Color(), quality: 'high' })
       expect(compileShaders(sky.stars, isWebGPU).fs.length).toBeGreaterThan(100)
       expect(compileShaders(sky.stars.children[0], isWebGPU).vs.length).toBeGreaterThan(200)
+      const rain = rainField(), mist = mistField({ x0: 0, z0: 0, x1: 800, z1: 800 }, () => 2, 1)
+      for (const o of [sky.dome, rain.drops, rain.rings, mist.mesh]) expect(compileShaders(o, isWebGPU).fs.length).toBeGreaterThan(100)
 
       // 9. Refinery flareFlame (MeshBasicNodeMaterial)
       const fl = flareFlame()

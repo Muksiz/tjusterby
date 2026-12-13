@@ -50,7 +50,7 @@ prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
 // day, night or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
 if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
 delete prefs.night
-// summer, winter or the seasons' cycle, likewise
+// summer, autumn, winter or the seasons' cycle, likewise
 if (!SEASONS.includes(prefs.season)) prefs.season = prefs.winter ? 'winter' : 'cycle'
 delete prefs.winter
 delete prefs.dev
@@ -767,7 +767,7 @@ async function showPreview() {
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(src, f.sx, f.sy, f.sw, f.sh, 0, 0, f.w, f.h)
   const img = ctx.getImageData(0, 0, f.w, f.h), winter = winterAt(prefs.season, 0)
-  paintPreview(img.data, f, winter)
+  paintPreview(img.data, f, winter, prefs.season === 'autumn')
   ctx.putImageData(img, 0, 0)
   loader.classList.toggle('winter', winter)
   loader.classList.add('hasbg')
@@ -1081,10 +1081,11 @@ function setTool() {
   $('#vday').classList.toggle('cycle', prefs.time === 'cycle')
   $('#vday').setAttribute('aria-label', { day: 'Byt till natt', night: 'Låt dag och natt växla', cycle: 'Byt till dag' }[prefs.time])
   for (const b of document.querySelectorAll('.topt[data-time]')) b.setAttribute('aria-pressed', String(b.dataset.time === prefs.time))
-  // the leaf/snowflake button: summer, winter or the seasons' cycle
+  // the leaf/snowflake button: summer, autumn, winter or the seasons' cycle
+  $('#vwinter').classList.toggle('autumn', prefs.season === 'autumn')
   $('#vwinter').classList.toggle('winter', prefs.season === 'winter')
   $('#vwinter').classList.toggle('cycle', prefs.season === 'cycle')
-  $('#vwinter').setAttribute('aria-label', { summer: 'Byt till vinter', winter: 'Låt årstiderna växla', cycle: 'Byt till sommar' }[prefs.season])
+  $('#vwinter').setAttribute('aria-label', { summer: 'Byt till höst', autumn: 'Byt till vinter', winter: 'Låt årstiderna växla', cycle: 'Byt till sommar' }[prefs.season])
   for (const b of document.querySelectorAll('.topt[data-season]')) b.setAttribute('aria-pressed', String(b.dataset.season === prefs.season))
 }
 $('#travel').addEventListener('click', () => world?.travel('main'))

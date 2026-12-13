@@ -271,6 +271,7 @@ function car(out) {
 // state: { night, winter (both 0 to 1, eased), gemK (how much of Tjusterby is paperclips, 0 to 1), gem (GEM-1 is on),
 // trains, scape (what the camera hears, from world.hear: near, sea, forest, field, road, dc and their pans; null without the map) }
 const NOTHING = { near: 0, sea: 0, forest: 0, field: 0, road: 0, dc: 0, pan: {} }
+let lastThunder = 0
 let gullIn = 3, birdIn = 1, owlIn = 6, carIn = 2, trainIn = 15
 export function ambient(st, dt) {
   if (!ctx || vol.master <= 0 || document.hidden) return
@@ -279,13 +280,29 @@ export function ambient(st, dt) {
   const S = st.scape || NOTHING, P = S.pan, night = st.night, day = 1 - night, winter = st.winter, summer = 1 - winter
   // nature goes quiet as the paperclips take over
   const nat = 1 - (st.gemK || 0), far = 1 - S.near
+  // Distant thunder arrives after the light. Use the ambience bus, including
+  // its mute and radio ducking. Only build the rain bed for the first shower.
+  const rain = S.rain || 0
+  if (rain && !B.rain) B.rain = bed(g => {
+    loop(noiseBuf).connect(filter('bandpass', 2400, .45)).connect(g)
+    loop(brownBuf).connect(filter('lowpass', 550)).connect(g)
+  })
+  if (B.rain) set(B.rain, .09 * rain * nat)
+  if (S.thunder != null && S.thunder !== lastThunder) {
+    lastThunder = S.thunder
+    if (rain && nat) {
+      const t = now() + rand(1.6, 3.4), out = panner(rand(-.55, .55), ambBus)
+      for (let i = 0; i < 4; i++) noise({ t: t + i * .43, type: 'lowpass', f: 320 - i * 57,
+        to: 62, q: 1.3, a: .07 + i * .12, d: 3 + i * .5, vol: .65 * nat / (1 + i * .4), out })
+    }
+  }
   // the sea freezes in winter
   set(B.sea, .12 * S.sea * summer * nat, P.sea)
   set(B.gulls, Math.min(1, S.sea * 1.6) * day * summer * nat, P.sea)
   set(B.leaves, .05 * S.forest * (.8 * summer + .35 * winter) * nat, P.forest)
   set(B.birds, Math.min(1, S.forest * 1.4) * day * (summer + .5 * winter) * nat, P.forest)
   set(B.owls, Math.min(1, S.forest * 1.4) * night * nat, P.forest)
-  set(B.crickets, .012 * S.field * night * summer * nat, P.field)
+  set(B.crickets, .012 * S.field * night * summer * (1 - (S.autumn || 0)) * (1 - rain) * nat, P.field)
   set(B.road, .06 * S.road * (1 - .6 * night), P.road)
   set(B.dc, .09 * S.dc, P.dc)
   B_dcFilter.frequency.setTargetAtTime(st.gem ? 900 : 260, now(), 2)

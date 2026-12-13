@@ -238,9 +238,10 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 @media(hover:none){.toolg:hover .toolpop{opacity:0;pointer-events:none}}
 #vday .moon,#vday .cyc,#vday.night .sun,#vday.cycle .sun{display:none}
 #vday.night .moon,#vday.cycle .cyc{display:block}
-#vwinter .flake,#vwinter .cyc,#vwinter.winter .leaf,#vwinter.cycle .leaf{display:none}
-#vwinter.cycle .cyc{display:block}
+#vwinter .autumn,#vwinter.autumn .leaf,#vwinter .flake,#vwinter .cyc,#vwinter.winter .leaf,#vwinter.cycle .leaf{display:none}
+#vwinter.autumn .autumn,#vwinter.cycle .cyc{display:block}
 #vwinter.winter .flake{display:block}
+@media(max-width:480px){.toolpop:has([data-season]){display:grid;grid-template-columns:1fr 1fr}}
 /* centred over the part of the map the ledger leaves free */
 /* the frame rate (main.js), always on: the screen's bottom right corner, over the ledger's sheet on a phone */
 .fps{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;padding:4px 9px;border-radius:9px;background:var(--box);color:var(--tooltext);font-size:12px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums;pointer-events:none}

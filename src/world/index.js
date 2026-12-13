@@ -14,7 +14,7 @@ import { loadBoard, paintBoard, houseList, roadSurface, railOn } from './board.j
 import { createTerrain } from './terrain.js'
 import { createChunkPool } from './chunkpool.js'
 import { buildWater, dressWater } from './water.js'
-import { waterTime, waterSky } from './watershader.js'
+import { waterTime, waterSky, waterSun, waterGlow } from './watershader.js'
 import { buildRoads } from './roads.js'
 import { groundOf, ringsOf } from './roadland.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
@@ -70,13 +70,16 @@ import { RAIL, KREPPELBY, AIR, SIGNS } from '../data.js'
 import { sampleCurve } from './geo.js'
 import { fromOld } from './scale.js'
 import { viewWindow, easeCover, sameCover } from './view.js'
-import { stepTod, starLapse, TIME_MODES, SEASONS, winterAt, DAY_T, NIGHT_T } from './daytime.js'
+import { stepTod, starLapse, TIME_MODES, SEASONS, seasonAt, DAY_T, NIGHT_T } from './daytime.js'
 import { buildWinter, snowifyScene } from './winter.js'
 import { buildSnowGlobe } from './snowglobe.js'
 import { GLOBE_AT, GLOBE_TOP, globeKeepOut } from './globeplan.js'
 import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
+import { createWeather } from './weather.js'
+import { precipitation } from './precipitation.js'
+import { autumn, wet as wetGround } from './seasons.js'
 import { buildSky } from './sky.js'
 import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
 import { buildTable } from './table.js'
@@ -152,7 +155,7 @@ export async function createWorld(container, hooks, opts = {}) {
   controls.dampingFactor = .09
   controls.minDistance = 8
   controls.maxDistance = 6500
-  controls.maxPolarAngle = 1.42
+  controls.maxPolarAngle = 1.51
   controls.minPolarAngle = .1
   controls.zoomToCursor = true
   controls.zoomSpeed = 1.2
@@ -653,10 +656,23 @@ export async function createWorld(container, hooks, opts = {}) {
   // a night cruise in Kreppelby makes it night until cruiseNight (seconds, performance clock), darker than most (deep)
   let cruiseNight = 0, deep = 0
   let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
-  const sky = buildSky(scene, renderer, { hemi, sun, bg, quality: curQuality })
+  const clouds = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'clouds.webp')
+  const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, quality: curQuality })
+  const weather = createWeather(), air = new THREE.Group(), drawWeather = precipitation(air)
+  scene.add(air)
+  const surface = (x, z) => Math.max(waterY(x, z), drawnY(x, z))
+  let season = seasonAt(seasonMode)
+  autumn.value = +(season === 'autumn')
   const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, roads: true, renderer })
-  winter.set(winterAt(seasonMode, yearT), true)
+  winter.set(season === 'winter', true)
+  function changeSeason() {
+    const next = seasonAt(seasonMode, yearT)
+    if (season === next) return
+    season = next
+    winter.set(next === 'winter')
+    lv?.winter.set(next === 'winter')
+  }
   // (snow first: its patch has to sit inside gemify's, winter.js)
   progress('Förbereder utsikten…', .95)
   await paint()
@@ -983,12 +999,16 @@ export async function createWorld(container, hooks, opts = {}) {
     if (api.paused) return
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
-    const nextTime = stepTod(tod, timeMode, dt, { winter: winter.on, cruise: !!cruiseNight, reduce, manual: manualStart != null })
+    const nextTime = stepTod(tod, timeMode, dt, { winter: winter.on, autumn: season === 'autumn', cruise: !!cruiseNight, reduce, manual: manualStart != null })
     tod = nextTime.tod
     if (cruiseNight || reduce || tod === nextTime.to) manualStart = null
     { const to = cruiseNight ? 1 : 0; if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1) }
     if (seasonMode === 'cycle') yearT += dt
-    { const w = winterAt(seasonMode, yearT); if (w !== winter.on) { winter.set(w); lv?.winter.set(w) } }
+    changeSeason()
+    const fall = +(season === 'autumn')
+    if (fall !== autumn.value) autumn.value = reduce ? fall : clamp(autumn.value + (fall ? dt : -dt) / 2.5, 0, 1)
+    weather.update(dt, tod, season === 'summer' && !frozen, reduce)
+    wetGround.value = weather.wet
     // a scripted camera (cinematic) overrides flights and following
     lockControls(!!(follow || fly?.follow))
     if (cine) { fly = follow = null; setView(cine(dt)) }
@@ -1025,13 +1045,23 @@ export async function createWorld(container, hooks, opts = {}) {
     const dist = off.subVectors(camera.position, controls.target).length()
     camera.near = clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()
-    scene.fog.near = dist * 2.5 + 900; scene.fog.far = dist * 7 + 7000
     const lapse = starLapse(manualStart, tod, timeMode)
-    const lights = sky.apply(tod, { lapse, far: camera.far, deep, winter: winterK, at: controls.target, eye: camera.position, lit })
+    const lights = sky.apply(tod, { lapse, far: camera.far, deep, winter: winterK, autumn: autumn.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })
+    // When even the top edge of the offset view points down, skip the dome.
+    const proj = camera.projectionMatrix.elements
+    if (off.y > Math.hypot(off.x, off.z) * ((1 + proj[9]) / proj[5] + .04)) sky.dome.visible = false
+    // Aerial perspective at low sun, with the foreground kept clear even in the overhead view.
+    const haze = Math.max(lights.twilight * .82, weather.cloud, weather.mist)
+    scene.fog.near = dist * .81 + 330 * (1 - haze)
+    scene.fog.far = dist * 1.42 + 4300 - 3440 * haze
     // what the water reflects at low angles: the sky, as bright as it is; its ripples and foam on the clock (watershader.js)
+    waterSun.value.copy(sky.disc)
+    waterGlow.value.copy(sky.glow).multiplyScalar(5 * (1 - weather.cloud))
     waterSky.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .9)
     if (!reduce && !frozen) { waterTime.value = clock; waterLook.update(clock) }
     night = lights.night
+    drawWeather(weather, dt, reduce ? 0 : clock, camera.position, controls.target, dist,
+      here()?.S ?? S, here()?.surface ?? surface, night, curQuality === 'low', reduce)
     sunDir.set(...lights.dir)
     if (sun.castShadow) {
       const s = clamp(dist * .75, 60, 650), sc = sun.shadow.camera
@@ -1092,8 +1122,9 @@ export async function createWorld(container, hooks, opts = {}) {
     tanker?.update(clock, refOff, reduce, winterK)
     if (!reduce && !frozen) boats(clock, gem.stage != null ? inGem : null)
     if (!frozen) gulls(clock, night, reduce)
-    beachDays(!winter.on && winterK < .2 && night < .4 && !(gem.stage >= 3))
-    canoes(reduce || frozen ? 0 : clock, !winter.on && winterK < .2 && night < .4, gem.stage != null ? inGem : null)
+    const beachWeather = season === 'summer' && winterK < .2 && night < .4 && weather.rain < .25
+    beachDays(beachWeather && !(gem.stage >= 3))
+    canoes(reduce || frozen ? 0 : clock, beachWeather, gem.stage != null ? inGem : null)
     fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
     if (endAnim) { endAnim.t += elapsed; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     // (winter's speed caps on the roads: 100 km/h, 80 while it snows, speeds.js)
@@ -1219,7 +1250,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (follow) { follow = null; hooks.onFollow?.(null) }
       where = to
       const sc = to === 'lovisa' ? lv.scene : scene
-      sc.add(hemi, sun, sun.target, sky.moon, sky.moon.target, sky.stars)
+      sc.add(hemi, sun, sun.target, sky.moon, sky.moon.target, sky.stars, sky.dome, air)
       shadowLayers()
       overlay.show(to === 'main'); lv?.overlay.show(to === 'lovisa')
       overlay.tip(null)
@@ -1253,7 +1284,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
     get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { renderer, scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan } : null,
+    debug: import.meta.env.DEV ? { weather, renderer, scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan } : null,
     setView,
     home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
     // a place on the main map (a golden bale): from Lovisa the player is taken home first
@@ -1276,6 +1307,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const r = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), l = Math.hypot(r.x, r.z) || 1, p = camera.position
       const out = (where === 'lovisa' ? lv.listen : listen)(controls.target.x, controls.target.z, p.distanceTo(controls.target), r.x / l, r.z / l, [p.x, p.y, p.z], where === 'lovisa' ? 0 : dc)
       out.night = night; out.winter = winterK
+      out.rain = weather.rain; out.thunder = weather.thunder; out.autumn = autumn.value
       return out
     },
     // the colour theme: the sky, and the table round the board (none with OLED: the board stands in a black void)
@@ -1306,7 +1338,7 @@ export async function createWorld(container, hooks, opts = {}) {
     debugAll(k = 'dumper') { return vehicles.all.filter(o => o.userData.kind === k && o.visible).map(o => [Math.round(o.position.x), Math.round(o.position.z)]) },
     // the panel's cover (main.js): now skips the slide
     setCover(c, now = false) { coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
-    // day, night or the cycle (daytime.js TIME_MODES); summer, winter or the cycle (SEASONS)
+    // day, night or the cycle (daytime.js TIME_MODES); summer, autumn, winter or the cycle (SEASONS)
     setTime(mode) {
       if (!TIME_MODES.includes(mode) || mode === timeMode) return
       manualStart = mode === 'cycle' ? null : tod
@@ -1314,7 +1346,7 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     // (winter's speed cap on the roads now, km/h: Infinity, 100, or 80 while it snows; speeds.js)
     speedCap: () => vehicles.cap,
-    setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; const w = winterAt(mode, yearT); winter.set(w); lv?.winter.set(w) },
+    setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; changeSeason() },
     setTimeOfDay(v) { manualStart = null; tod = v },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
