@@ -167,3 +167,57 @@ for (const [heading, state] of [
     expect(await saved(page)).toMatchObject({ route: null, jailed: false, won: false, lost: false })
   })
 }
+
+// The graphics settings must each change what is drawn, not only the button: Låg/Hög the resolution, the shadows and the
+// detail at once, the engine the backend the map runs on after the reload it asks for. (At a device pixel ratio of 2, so
+// Hög's resolution differs from Låg's; ?nobudget so the frame budget doesn't lower it on a slow machine.)
+test.describe('graphics settings', () => {
+  test.use({ deviceScaleFactor: 2 })
+  const look = page => page.evaluate(async () => {
+    await new Promise(r => setTimeout(r, 1500))
+    const w = window.__world, r = w.debug.renderer
+    return { ratio: r.getPixelRatio(), shadows: r.shadowMap.enabled, tris: w.info.tris, backend: w.backend }
+  })
+  const pick = (page, name, value) => page.locator(`#settings label:has(input[name=${name}][value=${value}])`).click()
+
+  test('Låg and Hög change the resolution, the shadows and the detail drawn', async ({ page }) => {
+    await page.addInitScript(() => { localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'high' }) })
+    await page.goto('/?nobudget')
+    await ready(page)
+    const high = await look(page)
+    await page.locator('#vset').click()
+    await pick(page, 'quality', 'low')
+    const low = await look(page)
+    expect(high.ratio).toBe(2)
+    expect(low.ratio).toBe(1)
+    expect([high.shadows, low.shadows]).toEqual([true, false])
+    expect(low.tris).toBeLessThan(high.tris * .8)
+    // and back
+    await pick(page, 'quality', 'high')
+    const again = await look(page)
+    expect([again.ratio, again.shadows]).toEqual([2, true])
+    expect(again.tris).toBeGreaterThan(low.tris)
+  })
+
+  test('the engine setting changes the backend after the reload it asks for', async ({ page }) => {
+    await page.addInitScript(() => { localStorage['tjusterby-3d-prefs'] ??= JSON.stringify({ quality: 'low', renderer: 'webgpu' }) })
+    await page.goto('/?nobudget')
+    await ready(page)
+    // (WebGPU where the browser has an adapter for it; without one the map falls back to WebGL 2 and says so)
+    const gpu = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter?.().catch(() => null)))
+    expect((await look(page)).backend).toBe(gpu ? 'webgpu' : 'webgl2')
+    await page.locator('#vset').click()
+    await pick(page, 'renderer', 'webgl')
+    await expect(page.locator('#greload')).toBeVisible()
+    await page.locator('#greload').click()
+    await ready(page)
+    expect((await look(page)).backend).toBe('webgl2')
+    expect(await page.evaluate(() => window.__world.debug.renderer.backend.isWebGLBackend === true)).toBe(true)
+    if (!gpu) return
+    await page.locator('#vset').click()
+    await pick(page, 'renderer', 'webgpu')
+    await page.locator('#greload').click()
+    await ready(page)
+    expect((await look(page)).backend).toBe('webgpu')
+  })
+})

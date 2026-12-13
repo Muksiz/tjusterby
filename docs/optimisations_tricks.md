@@ -1,0 +1,176 @@
+# Optimisation tricks
+
+What to think about when writing code for this game, so it keeps a smooth frame rate in every browser. The game is
+JavaScript on the main thread plus three.js (`WebGPURenderer`, with WebGL 2 in Firefox and Safari), and both halves
+matter: on a fast GPU most frames are limited by the main thread, and the traffic is its biggest user.
+
+## Measure first
+
+- `bun run benchmark` builds the game and runs `tests/browser/performance.pw.js` in Chromium (WebGPU and WebGL 2, on the
+  machine's own GPU) and Firefox, with the frame rate uncapped, at 1600×900. It prints fps, the 95th-percentile frame
+  time, `cpuMs` (the main thread's time a frame), draw calls and triangles for three views on Hög and Låg, plus a 3×
+  debug-traffic run. It takes about ten minutes. Agents don't run it (CLAUDE.md): suggest it to the user, with that
+  warning, before and after a change that could cost frames.
+- In the game, `window.__world` (dev server, or `?bench` on a build) has `fps`, `cpuMs`, `info` (draw calls,
+  triangles) and `budget` (the frame budget's step, below). `?nobudget` turns the frame budget off for a fair
+  comparison. `BENCH_QUERY='&nobudget' bun run benchmark` runs the whole benchmark with such a switch; each row it
+  prints says what it ran with (`query`).
+- For where the main thread's time goes, the user can profile the dev server in the browser's DevTools (Performance
+  panel). Look at self time per line, not only per function: the hot lines this game has had were path lookups, grid
+  queries and loops over every car.
+- `cpuMs` against the frame time says what limits it: if `1000 / fps` is about `cpuMs`, the main thread is the limit
+  and fewer pixels won't help; if `cpuMs` is well below it, the GPU is, or the browser itself (the page's CSS, its
+  compositor: see the case below).
+- **Change one thing at a time, and from the state the player is in.** Toggle a single setting in a running page and
+  measure before and after; then confirm it on a fresh load. A comparison of two runs that differ in more than one
+  thing (a different start, a different quality, the UI's look) can blame the wrong cause, as it did once here.
+
+## The main thread (simulation)
+
+- **Never loop over every car inside a per-vehicle or per-point loop.** Ask the grid: `nearCars(x, z, r)` and
+  `nearMovers(x, z, r)` in `vehicles.js` (43-unit cells, rebuilt each frame by `gridCars`/`gridMovers`, results in list
+  order). Pick `r` from the test's own distance bound (reach + both half lengths + lateral limit) so the answer is the
+  same as the full loop. `nearCars` returns a shared array: don't call it again while iterating its result; copy it
+  first if you must (as `pathClear` does).
+- **Query once per call, not once per step.** A look ahead that samples 16 points should fetch the candidates once for
+  the whole sweep (`pathClear`), then filter per point.
+- **Cheapest test first.** Bounding box or squared distance before the per-point loop (`c.abox` round a car's look
+  ahead), `dx * dx + dz * dz < r * r` before `Math.hypot`, a flag check before a function call.
+- **Don't recompute what changes slowly.** Background cars away from the camera look round themselves 30 times a second
+  (`setFocus`, `THINK_HZ`) while movement still runs every frame. New logic that is expensive and only steers a car can
+  run on that schedule too: inside the `c.think` branch of `updateCars`, using `tdt` (the time since the last look) for
+  its clocks.
+- **Path lookups:** `Path.index` keeps a hint and checks it and its neighbours before searching. Walking along a path
+  is cheapest with `fill` (a point every unit) or `indexFrom`; `side(s, 0)` skips the direction. Prefer these to many
+  separate `at`/`dir` calls at nearby `s`.
+- **No garbage in the frame loop.** Avoid object and array literals, closures, `.map/.filter/.some` with new
+  callbacks, spread, `[...set]` and template strings in code that runs every frame for every vehicle. Reuse module-level
+  scratch arrays (`_pc`, `_q`, `_a`), typed arrays (`c.ahead`) and objects. GC pauses show as stutter (p95), not as a
+  lower average.
+- **Pass an `out`.** `Path.at`, `dir` and `side` make a new array when no `out` is given: fine at build time, not in a
+  per-vehicle loop. A callback handed down per vehicle (the beam's `ground`) is one function made once, reading the
+  current vehicle from variables set just before the call, not a new closure per vehicle.
+- **Write only what changed.** A hidden instance stays hidden without being written again (`c.hid`); a car's front lamps
+  are in one of four meshes, and the others are only zeroed when it moves between them (`c.lampAt`). Meshes that stand
+  where another does share its `instanceMatrix` (the cars' rear lamps and beams use the body's), so it is written and
+  uploaded once.
+- **Keep objects one shape.** Give every car or vehicle object all its fields when it is made (`cars.push({...})`) rather
+  than adding them later, never `delete` a field, and keep arrays dense and of one type. Hot functions then stay
+  monomorphic and fast in V8 and SpiderMonkey alike.
+- **Cache per-frame constants.** Read `controls.target`, `camera.position`, the view size and the like once per frame
+  into locals; compute `Math.cos(rotation.y)` once per vehicle per frame.
+- **Rare work off the frame.** Things that change on game events (a road built, a season) belong in event handlers,
+  not checked every frame. Heavy one-off builds go to the chunk worker pool (`chunkpool.js`) or are time-budgeted like
+  the terrain and tree LOD (`BUILD_BUDGET_MS`).
+- **Prove a refactor changes nothing.** For a change that must keep the traffic's behaviour, hash what it decides (the
+  lights' phases, the cars' positions) over a minute of seeded traffic before and after (`mainBoard()`, `Math.random`
+  and `performance.now` stubbed before the build). Mind that three draws a UUID from `Math.random` for every object it
+  makes: a change that makes fewer objects shifts the seeded sequence, so give UUIDs a stream of their own (by the call
+  stack's `generateUUID`) before blaming the change.
+- **Keep it deterministic for tests.** Tests and `debugStep` step at 0.1 s and 1/30 s, where every car looks every
+  step, and with no focus set (`setFocus` r 0) everything runs every frame, so performance shortcuts don't change test
+  results. A new shortcut that does change them needs a test of its own, as `tests/thinkrate.test.js`.
+
+## The main thread (three.js and the DOM)
+
+- **Draw calls cost CPU in three (≈3–5 µs each, and again in the shadow pass).** Use `InstancedMesh` for many copies
+  of one model (`kit.js instanced`), merge static meshes that share a material, and keep the number of separate meshes
+  small. On Hög a frame has about 400–500 draw calls; check `__world.info.calls` after adding something. A small
+  model placed many times, each a group of a few meshes, adds up: the traffic lights were 39 posts of 4 meshes, 156
+  draw calls and 10 % of the wide view's frame; as instanced meshes they are 5 (`lights.js postMeshes`). A part that
+  switches look (a lamp lit or dark) is an instance moved between two instanced meshes, not a material per copy.
+- **Shadow casters are drawn twice.** `castShadow` only on things big enough to see a shadow of; small props, lamps,
+  glass and particles don't cast. Every caster is in the shadow pass, which runs every frame (every second frame on a
+  tight budget). The rest are passed by there at a bit test: casters are also on `CASTER_LAYER`, the only layer the sun's
+  shadow camera sees (`scenewalk.js`; worth 5–7 % of the frame). `castShadow` is all you set: the layer follows it.
+- **The matrix walk is ours (`scenewalk.js`).** The main scene's world matrices are worked out once a frame by
+  `walkMatrices`, not by three (whose walk runs on every render, so twice a frame with the shadow pass, and goes into
+  every hidden object and every group, `matrixWorldAutoUpdate` or not). It passes by hidden objects and everything under
+  them, and the frozen static groups. So: hide what isn't shown (`visible = false`) rather than scaling it to zero or
+  leaving it far away; and if you render the main scene yourself, call `walkMatrices(scene)` first. A hidden object's
+  `matrixWorld` is last frame's: use `getWorldPosition` or `updateWorldMatrix(true, false)` before reading it.
+- **Static objects: no matrix work.** Groups whose objects all stand where their geometry is (`roads`, `ground`,
+  `forest`, `houses`, the sea...) are frozen (`STILL` in `index.js`) and the walk skips them. Don't give their children
+  a position, rotation or scale; build the geometry in place instead. If something there must move, it is caught within
+  2 s and the group is walked as before (until then it stands where it was), but that costs every frame again. For other
+  static objects that are placed once, set `matrixAutoUpdate = false` after `updateMatrix()`: with it on, three marks
+  the object moved every frame, and everything under it is worked out again.
+- **Instanced matrices: write once per frame, upload once.** `setMatrixAt` per instance, then a single
+  `instanceMatrix.needsUpdate = true`. Only flag the buffers that changed; hide instances by a zero-scale matrix rather
+  than rebuilding the mesh.
+- **Frustum culling is per mesh.** One `InstancedMesh` over the whole map is never culled, so its every instance is
+  drawn in both passes. That is fine for cheap models; for heavy ones, split by area (as `roads.js` does in 512-unit
+  squares), but mind the extra draw calls.
+- **Don't force layout.** Never read `clientWidth`, `offsetTop` or `getBoundingClientRect()` after writing styles in
+  the same frame: use the sizes kept by `resize()` (`VW`, `VH`) and the cached canvas rect (`rectOf()`). Write a style
+  only when its value changes (`overlay.js` keeps the last `transform` and `opacity` of each label). Animate with
+  `transform` and `opacity` only.
+- **UI at its own pace.** The panel updates at 10 Hz (`main.js`), not every frame, through helpers that skip unchanged
+  text. Keep it that way: never touch the DOM for every vehicle every frame.
+
+## The GPU
+
+- **No `backdrop-filter`, no glass.** Firefox redraws any backdrop filter over the WebGL canvas on a slow path every
+  frame: the frosted-glass panels held Hög under 30 fps on any GPU (about 190 without), whatever the blur radius, even
+  with `saturate` alone, and every browser pays for blurring a map that changes every frame. The UI's surfaces are
+  solid (`--panel`, `--box` in `style.css`; `tests/perf-opt.test.js` checks). The same goes for `filter: blur()` or
+  `mix-blend-mode` on anything over the map: plain alpha is cheap, anything that reads the pixels behind is not.
+- **No MSAA.** It was left out to keep things simple: the pixel ratio (up to 2 on Hög) already smooths the edges, and
+  three switches it only by recreating its targets and pipelines. Its cost was small on a fast GPU (in the full
+  benchmark within noise in both browsers; one quick Firefox test 207 → 187 fps), more on a weak one. If edges need
+  help, a post-process FXAA pass is the cheap way.
+- **Pixel ratio is the biggest GPU knob.** Hög caps it at 2, Låg at 1, and the frame budget lowers it further on a slow
+  GPU. New full-screen effects scale with it: keep them few and cheap.
+- **The frame budget (`budget.js`).** When the frame rate stays under 48 fps it steps down: shadow map every second
+  frame, far cars looking 15 times a second, shadow map 2048², then 85/70/55 % resolution (those GPU steps only when
+  the GPU is the limit). A step that brings nothing is undone. If you add something expensive that can be reduced, add
+  it as a step there rather than as another setting.
+- **Shaders:** branch less, sample fewer textures, and do per-object work in the vertex stage. Dynamic uniforms used in
+  `fx` hooks call `.setGroup(renderGroup)` so they upload once per pass (`material.js`). Keep the material count down:
+  each distinct material is a pipeline and a state change.
+- **Triangles:** most of the frame's 2–4 million are terrain, forest and houses, already in LOD chunks. New models: a
+  few hundred triangles for anything that appears hundreds of times; detail close up only (`vehicles/detail.js` LOD,
+  the houses' near trim).
+- **Transparency:** transparent meshes are sorted and drawn back to front, and overdraw is expensive on phones. Prefer
+  opaque or alpha-tested (`alphaTest`) materials.
+- **Textures:** power-of-two sizes, mipmaps on, the smallest that looks right; use canvas textures once, not
+  redrawn every frame.
+
+## Data and loading
+
+- Map data is already built offline: road lines are simplified with Ramer–Douglas–Peucker and rounded
+  (`scripts/worldmap/roads.js`, `scripts/mapimport/geom.js simplify`), and `height.bin` is delta-encoded row to row
+  before deflate (`ground.js packHeights`). Do the same for new map data: simplify lines to the tolerance the game
+  shows, delta-encode smooth grids, deflate, and decode with `DecompressionStream`.
+- Lovisa stays unloaded until the player travels there (CLAUDE.md). The same goes for any big optional feature:
+  `import()` it when it is first needed.
+- Big one-off computations at startup go to a worker or are spread over frames behind the loading veil; never block a
+  frame for more than a few milliseconds after the map is shown.
+
+## Case: Firefox at 30 fps on Hög (the glass, not MSAA)
+
+**Symptom.** Firefox held Hög at 28–31 fps on any GPU (reported from Windows too, and reproduced on Linux with a fast
+Radeon), while Låg ran at 250 and Chromium at 500 on the same machine. The frame rate didn't move with the view, the
+traffic, the shadows, the environment light or the resolution: a ceiling, not a load. `cpuMs` was 5–10 ms, far under
+the 33 ms frame, so neither the game's code nor the GPU's drawing was the limit.
+
+**First, wrong, diagnosis: MSAA.** Hög was the only setting with MSAA (set at load). Pages loaded on Låg and switched to
+Hög ran at 160–180 fps, and with MSAA forced on they fell back to about 30, so MSAA looked guilty and was removed. But
+those pages were loaded on Låg, and switching quality in the experiment only changed the 3D (`world.setQuality`), not
+the page's CSS, which still had Låg's look. Without MSAA, a page loaded on Hög still ran at 28.
+
+**The cause: `backdrop-filter`.** The UI was frosted glass: the ledger, the settings and the boxes over the map
+blurred the map behind them (`backdrop-filter: blur() saturate()`). Låg turned the glass off by a class on `<html>`.
+With only that switched, in a page loaded on Hög, Firefox went from 28 to 190 fps, and back to 31 with the glass on
+again. Any backdrop filter did it, whatever the blur radius, and `saturate()` alone too; hiding just the big ledger
+took it to 158. Firefox redraws a backdrop filter over a WebGL canvas that changes every frame on a slow path that
+caps the frame rate; Chromium composites it cheaply (no measurable cost at 530 fps).
+
+**Fix.** The glass is gone (`style.css`: solid `--panel` and `--box` surfaces; `tests/perf-opt.test.js` checks there is
+no `backdrop-filter`). MSAA, measured again with the glass gone, cost next to nothing on a fast GPU (within noise in
+the full benchmark in both browsers); it was left out anyway, to keep the settings simple.
+
+**What to take from it.** The page around the canvas can cost more than the 3D: CSS filters, blend modes and backdrop
+effects over the map, big animated shadows, or layers the compositor has to redraw every frame. When the frame rate
+sits at a round ceiling (30, 60) that nothing in the scene moves, look at the page's CSS before the renderer; and test
+a suspect by switching it alone in the state the player is in.

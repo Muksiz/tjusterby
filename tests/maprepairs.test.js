@@ -27,7 +27,10 @@ test('Box has one non-overlapping surface and five lights at deck height', () =>
   }
   const group = new THREE.Group()
   buildLights(L, group)
-  const posts = group.children.map(g => g.position).filter(p => Math.hypot(p.x - n.x, p.z - n.z) < 15)
+  // (the posts: the instances of the housings' mesh, the one that casts a shadow: lights.js postMeshes)
+  const housing = group.children.find(m => m.isInstancedMesh && m.castShadow), m4 = new THREE.Matrix4()
+  const posts = Array.from({ length: housing.count }, (_, i) => new THREE.Vector3().setFromMatrixPosition(housing.getMatrixAt(i, m4)))
+    .filter(p => Math.hypot(p.x - n.x, p.z - n.z) < 15)
   expect(posts.length).toBe(5)
   for (const p of posts) {
     expect(p.y).toBeGreaterThan(n.y - 1.6)

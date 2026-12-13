@@ -172,8 +172,12 @@ export function markGreen(ph, ways, vs) {
 }
 // on a frame of the green: who has left the junction (off its way in and out of the box), who comes up and whether it
 // goes, and how many still go (the phase's want). other: the traffic waiting on the other road
+// (at: who is where this frame, refilled each call: not kept past it)
+const _at = new Map()
 export function greenStep(G, ways, vs, other) {
-  const at = new Map(vs.map(v => [who(v), v]))
+  const at = _at
+  at.clear()
+  for (const v of vs) at.set(who(v), v)
   let left = 0
   for (const [id, f] of G.fate) {
     if (!f.go) continue

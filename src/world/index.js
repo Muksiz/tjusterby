@@ -5,6 +5,8 @@ import * as THREE from 'three/webgpu'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createWorldRenderer } from './material.js'
+import { createBudget } from './budget.js'
+import { walkMatrices, markCasters, CASTER_LAYER } from './scenewalk.js'
 import { setBoard, smooth } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
@@ -115,8 +117,12 @@ export async function createWorld(container, hooks, opts = {}) {
   setRoadActions(opts.roads)
   setDetailLow(curQuality === 'low')
   const forceWebGL = Boolean(opts.forceWebGL) || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('webgl'))
-  const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1))
+  const { renderer, backend } = await createWorldRenderer({ forceWebGL })
+  // the frame budget (budget.js): when the frame rate stays low, the shadow map every second frame, the far cars looking
+  // round themselves less often, then fewer pixels; given back when there is room. ?nobudget: none of it
+  const budget = createBudget(), budgetOn = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobudget'))
+  const pixelRatio = () => Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1) * budget.settings.res
+  renderer.setPixelRatio(pixelRatio())
   renderer.shadowMap.enabled = curQuality === 'high'
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -128,6 +134,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const el = renderer.domElement
 
   const scene = new THREE.Scene()
+  // (its world matrices worked out once a frame, before it is drawn, passing by what is hidden and the static scenery:
+  // scenewalk.js. The renderer's own walk would run for the frame and again for the shadow map)
+  // (the scene itself never moves: with its matrix kept by hand, a frame does not mark everything under it as moved)
+  scene.matrixWorldAutoUpdate = false; scene.matrixAutoUpdate = false
   const bg = new THREE.Color(0xa9c4d6)
   scene.background = bg
   scene.fog = new THREE.Fog(bg, 1500, 9000)
@@ -151,9 +161,15 @@ export async function createWorld(container, hooks, opts = {}) {
   scene.add(hemi)
   const sun = new THREE.DirectionalLight(0xfff4e0, 3)
   sun.castShadow = curQuality === 'high'
+  // (drawn when the frame asks for it: every frame, or every second one on a tight budget, and whenever the shadow's
+  // frame moves: the frame loop sets needsUpdate)
+  sun.shadow.autoUpdate = false
   sun.shadow.mapSize.set(4096, 4096)
   sun.shadow.bias = -.0004
   sun.shadow.normalBias = .4
+  // (on the main map the shadow camera sees only the casters' layer, which the matrix walk keeps: scenewalk.js. Lovisa's
+  // scene is walked by three, its casters unmarked, so there it sees everything, as three's own shadow camera does)
+  const shadowLayers = () => { if (where === 'lovisa') sun.shadow.camera.layers.enableAll(); else sun.shadow.camera.layers.set(CASTER_LAYER) }
   scene.add(sun, sun.target)
   const sunDir = new THREE.Vector3(.45, .78, .44).normalize()
 
@@ -771,8 +787,13 @@ export async function createWorld(container, hooks, opts = {}) {
   const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
   const pickables = () => [bales.mesh, sites.golden, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
+  // (the canvas's place on the page, kept from the last resize and pointer entering it: the hover picks several times a
+  // second, and reading it fresh after the labels were moved would lay the page out again each time)
+  let elRect = null
+  el.addEventListener('pointerenter', () => { elRect = el.getBoundingClientRect() })
+  const rectOf = () => elRect ??= el.getBoundingClientRect()
   function pick(x, y) {
-    const r = el.getBoundingClientRect()
+    const r = rectOf()
     ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1)
     ray.setFromCamera(ndc, camera)
     // (the raycaster also hits hidden meshes, an unbuilt stage: the nearest one that is shown)
@@ -812,7 +833,7 @@ export async function createWorld(container, hooks, opts = {}) {
     meta: () => ({ board: where, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
     fps: () => api.fps,
     backend,
-    render: () => renderer.render(where === 'lovisa' ? lv.scene : scene, camera),
+    render: () => { if (where !== 'lovisa') walkMatrices(scene); renderer.render(where === 'lovisa' ? lv.scene : scene, camera) },
   })
   let down = null, mouse = null, hoverAcc = 0
   // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, R up, F down, Shift fast;
@@ -922,8 +943,8 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!mouse) return
     if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
     let h = pick(mouse.x, mouse.y)
-    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
-    el.style.cursor = h ? 'pointer' : ''
+    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, rectOf()); if (g) h = { kind: 'mås', obj: g } }
+    if (el.style.cursor !== (h ? 'pointer' : '')) el.style.cursor = h ? 'pointer' : ''
     overlay.tip(h ? hooks.tip?.(h.kind, h) || null : null, mouse.x, mouse.y)
   }
 
@@ -942,16 +963,18 @@ export async function createWorld(container, hooks, opts = {}) {
   function resize() {
     VW = Math.max(1, container.clientWidth); VH = Math.max(1, container.clientHeight)
     renderer.setSize(VW, VH, false)
+    elRect = null
     frameView()
   }
   new ResizeObserver(resize).observe(container)
   resize()
 
   // ---------- every frame ----------
-  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0
+  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0, cpuAt = 0, cpuSum = 0, checkStill = null, stillAt = 0
   const off = new THREE.Vector3(), shakeOff = new THREE.Vector3()
   function frame(now) {
     requestAnimationFrame(frame)
+    cpuAt = performance.now()
     // Construction follows game time even at low frame rates. Keep physics steps small.
     const elapsed = Math.max(0, Math.min(1, (now - last) / 1000))
     const dt = Math.min(.1, elapsed)
@@ -1016,7 +1039,9 @@ export async function createWorld(container, hooks, opts = {}) {
         sc.left = -s; sc.right = s; sc.top = s; sc.bottom = -s; sc.near = 10; sc.far = 3000
         sc.updateProjectionMatrix()
         sun.target.position.copy(controls.target)
+        sun.shadow.needsUpdate = true
       }
+      if (!budgetOn || budget.shadowNow()) sun.shadow.needsUpdate = true
       sun.position.copy(sun.target.position).addScaledVector(sunDir, 1200)
     } else {
       sun.target.position.copy(controls.target)
@@ -1036,7 +1061,7 @@ export async function createWorld(container, hooks, opts = {}) {
       lv.emit.setLight(sky.tint)
       lv.scene.environmentIntensity = scene.environmentIntensity
       waiting = lv.update(clock, frozen ? 0 : dt, night, reduce, { eye: camera.position, at: controls.target, dist, camera })
-      lv.overlay.update(camera, container.clientWidth, container.clientHeight, dt)
+      lv.overlay.update(camera, VW, VH, dt)
       renderer.render(lv.scene, camera)
       frames++
       if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now }
@@ -1074,6 +1099,9 @@ export async function createWorld(container, hooks, opts = {}) {
     // (winter's speed caps on the roads: 100 km/h, 80 while it snows, speeds.js)
     vehicles.weather(winterK, winter.fall)
     vehicles.setRoadSnow(winter.on ? winter.roadSnow : null)
+    // (the background cars round where the camera looks look round themselves every frame, those further off 30 times a
+    // second: vehicles.js setFocus)
+    vehicles.setFocus(controls.target.x, controls.target.z, 80 + dist * .15, budget.settings.think)
     vehicles.update(clock, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
     sites.update(clock, frozen ? 0 : dt, night, reduce, winterK, frozen ? 0 : elapsed)
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
@@ -1083,7 +1111,7 @@ export async function createWorld(container, hooks, opts = {}) {
     houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist, camera)
-    overlay.update(camera, container.clientWidth, container.clientHeight, dt)
+    overlay.update(camera, VW, VH, dt)
     // (the world shudders while GEM-1's front moves)
     const quake = reduce ? 0 : gem.shake
     shakeOff.set(0, 0, 0)
@@ -1092,11 +1120,25 @@ export async function createWorld(container, hooks, opts = {}) {
       shakeOff.set((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)
       camera.position.add(shakeOff)
     }
+    if (checkStill && now - stillAt > 2000) { stillAt = now; checkStill() }
     // (api.noRender: the dev tools' fast-forward, the world updating without being drawn)
-    if (!api.noRender) renderer.render(scene, camera)
+    if (!api.noRender) { walkMatrices(scene); renderer.render(scene, camera) }
     if (quake > .02) camera.position.sub(shakeOff)
     frames++
-    if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now }
+    // (cpuMs: the main thread's time a frame, updating and handing the frame to the GPU, averaged over the second)
+    const cpuNow = performance.now() - cpuAt
+    cpuSum += cpuNow
+    if (budgetOn && budget.frame(elapsed * 1000, cpuNow)) applyBudget()
+    if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); api.cpuMs = +(cpuSum / frames).toFixed(2); frames = 0; fpsAt = now; cpuSum = 0 }
+  }
+  // (the frame budget's step changed: the resolution and the shadow map's size; how often the shadow map is drawn and the
+  // cars' looks follow it each frame)
+  let budgetRes = 1
+  function applyBudget() {
+    const b = budget.settings
+    if (b.res !== budgetRes) { budgetRes = b.res; renderer.setPixelRatio(pixelRatio()); resize() }
+    // (three's shadow node sizes its map from mapSize each time it draws it)
+    if (sun.shadow.mapSize.x !== b.shadowSize) { sun.shadow.mapSize.set(b.shadowSize, b.shadowSize); sun.shadow.needsUpdate = true }
   }
   const noop = () => {}
   // the table's colour by theme
@@ -1178,6 +1220,7 @@ export async function createWorld(container, hooks, opts = {}) {
       where = to
       const sc = to === 'lovisa' ? lv.scene : scene
       sc.add(hemi, sun, sun.target, sky.moon, sky.moon.target, sky.stars)
+      shadowLayers()
       overlay.show(to === 'main'); lv?.overlay.show(to === 'lovisa')
       overlay.tip(null)
       const v = views[to]
@@ -1205,9 +1248,12 @@ export async function createWorld(container, hooks, opts = {}) {
     closeRoads,
     get roadEditor() { return roadEd },
     fps: 0,
+    cpuMs: 0,
+    // the frame budget's step (budget.js STEPS: 0, all of it) and its frame rate
+    get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
     get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan } : null,
+    debug: import.meta.env.DEV ? { renderer, scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan } : null,
     setView,
     home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
     // a place on the main map (a golden bale): from Lovisa the player is taken home first
@@ -1341,7 +1387,7 @@ export async function createWorld(container, hooks, opts = {}) {
     setQuality(q) {
       const low = q === 'low'
       curQuality = low ? 'low' : 'high'
-      renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 2))
+      renderer.setPixelRatio(pixelRatio())
       resize()
       const shadowOn = !low
       renderer.shadowMap.enabled = shadowOn
@@ -1356,6 +1402,7 @@ export async function createWorld(container, hooks, opts = {}) {
       emit.setQuality(curQuality)
       sky.setQuality(curQuality)
       setDetailLow(low)
+      markCasters(scene)
       lv?.setQuality(curQuality)
     },
     screen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera), r = el.getBoundingClientRect(); return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height } },
@@ -1403,9 +1450,26 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   api.setTheme(opts.theme)
   setView(home())
+  // The groups whose every object stands where its geometry is (no position, turn or scale of its own: the terrain, road,
+  // forest and house chunks, the sea), about 1100 objects: the walk over the scene each frame (scenewalk.js) passes them
+  // by, their matrices all the identity they start as. Every 2 s each is looked at again, and one where
+  // something has been moved since is walked as before (checkStill).
+  const STILL = new Set(['roads', 'ground', 'forest', 'houses', 'sea', 'lakes and rivers', 'oldPorvoo', 'porvooBridges', 'bales', 'beach things', 'rocks'])
+  const stills = scene.children.filter(o => STILL.has(o.name))
+  const identity = m => { const e = m.elements; for (let i = 0; i < 16; i++) if (e[i] !== (i % 5 === 0 ? 1 : 0)) return false; return true }
+  const unmoved = o => (o.matrixAutoUpdate || identity(o.matrix)) && o.position.x === 0 && o.position.y === 0 && o.position.z === 0 && o.quaternion.x === 0 && o.quaternion.y === 0 && o.quaternion.z === 0 && o.scale.x === 1 && o.scale.y === 1 && o.scale.z === 1 && !o.matrixWorldNeedsUpdate
+  const allUnmoved = g => { let ok = true; g.traverse(o => { if (ok && !unmoved(o)) ok = false }); return ok }
+  for (const g of stills) if (allUnmoved(g)) g.matrixWorldAutoUpdate = false
+  checkStill = () => { for (const g of stills) if (!g.matrixWorldAutoUpdate && !allUnmoved(g)) { g.matrixWorldAutoUpdate = true; if (import.meta.env.DEV) console.warn(`world: something in '${g.name}' moved; its matrices are updated every frame again`) } }
+  // (and the casters' layer over all of it, the frozen and hidden parts the walk passes by too)
+  const checkStill0 = checkStill
+  checkStill = () => { checkStill0(); markCasters(scene) }
   // Pre-compile WebGPU/WebGL 2 pipelines while the loading veil is still up to avoid a first-frame stall
+  markCasters(scene); shadowLayers()
+  walkMatrices(scene)
   try { await renderer.compileAsync?.(scene, camera) } catch { /* compiles lazily on first render */ }
   requestAnimationFrame(frame)
-  if (import.meta.env.DEV) window.__world = api
+  // (?bench: the production build's benchmark, tests/browser/performance.pw.js, reads fps, cpuMs and info)
+  if (import.meta.env.DEV || new URLSearchParams(location.search).has('bench')) window.__world = api
   return new Proxy(api, { get: (t, k) => k in t ? t[k] : typeof k === 'string' && k !== 'then' ? noop : undefined })
 }
