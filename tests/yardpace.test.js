@@ -7,9 +7,13 @@ import { mainBoard, restoreMap } from './mainmap.js'
 import { VEHICLE_MAX } from '../src/world/speeds.js'
 
 describe('into the yard', () => {
-  let B, D
-  beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers })
-  afterAll(() => { D.set(0); restoreMap() })
+  let B, D, rnd
+  // (seeded: where on their ways the dump trucks start is random, and a few slow starts tipped the average either way)
+  beforeAll(() => {
+    let seed = 3; rnd = Math.random; Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    B = mainBoard(); D = B.vehicles.dumpers
+  })
+  afterAll(() => { Math.random = rnd; D.set(0); restoreMap() })
   test('the last stretch of a trip, on the move: over a quarter of their pace on average', () => {
     D.set(6)
     const last = new Map(), seen = []
