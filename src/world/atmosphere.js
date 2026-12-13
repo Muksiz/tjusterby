@@ -1,11 +1,15 @@
 // The visible sky is a narrow band above the tabletop. Only that band is drawn,
-// after opaque geometry. Cloud radiance and coverage are baked by scripts/clouds.js.
+// after opaque geometry. Cloud radiance and coverage are baked by scripts/clouds.js, the moon's face by scripts/moon.js.
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, positionGeometry, texture, uv, vec2, vec3, mix, smoothstep, max, pow, float, dot, exp, varying } from 'three/tsl'
 import { smooth, rng } from './geo.js'
+import { aurora, meteors, openSky } from './nightfx.js'
 
 const U = value => uniform(value).setGroup(renderGroup)
 const colour = () => U(new THREE.Color())
+
+// The drawn moon's angular radius (radians): larger than the real one, like the sun's disc, to show its face.
+export const MOON_RADIUS = .026
 
 // A distant branch-to-branch discharge in the cloud deck, in dome coordinates.
 // All tips stay above the horizon. No point light, ground strike or shadow pass.
@@ -32,7 +36,7 @@ function lightning() {
   return line
 }
 
-export function atmosphere(map, bg) {
+export function atmosphere(map, moonMap, bg) {
   const horizon = U(bg), upper = colour(), sunward = colour(), glow = colour(), top = colour(), base = colour()
   const cumulus = U(1), sun = U(new THREE.Vector3()), storm = U(0), light = U(0), drift = U(0), flash = U(0), pulse = U(new THREE.Vector3())
   const dir = varying(positionGeometry).normalize()
@@ -41,18 +45,28 @@ export function atmosphere(map, bg) {
   const near = float(1).sub(facing)
   const air = mix(horizon, sunward, pow(facing, 7))
   const gradient = mix(air, upper, float(1).sub(exp(h.mul(-13))))
+  // The moon: its face laid on a disc round its direction, upright, with a soft halo. red turns it the copper of an
+  // eclipse, darker towards one limb.
+  const moon = U(new THREE.Vector3(0, 0, 1)), right = U(new THREE.Vector3(1, 0, 0)), above = U(new THREE.Vector3(0, 1, 0))
+  const lit = U(0), red = U(0), halo2 = colour()
+  const moonNear = float(1).sub(dot(dir, moon))
+  const disk = vec2(dot(dir, right), dot(dir, above)).div(MOON_RADIUS)
+  const cover = float(1).sub(smoothstep(.93, 1.04, moonNear.mul(2 / MOON_RADIUS ** 2))).mul(lit)
+  const copper = mix(vec3(.2, .018, .006), vec3(1.05, .24, .07), smoothstep(-1.1, 1.1, disk.x.mul(.55).add(disk.y.mul(.83))))
+  const face = texture(moonMap, disk.mul(.5).add(.5)).rgb.mul(mix(vec3(1.5, 1.45, 1.34), copper.mul(2.1), red))
+  const moonHalo = exp(moonNear.mul(-1400)).mul(.2).add(exp(moonNear.mul(-90)).mul(.05)).mul(lit)
   const halo = exp(near.mul(-38)).mul(.24).add(exp(near.mul(-380)).mul(.38)).add(exp(near.mul(-2450)).mul(1.6))
   const disc = float(1).sub(smoothstep(.000095, .000125, near))
-  const clear = gradient.add(glow.mul(halo.add(disc.mul(8))))
+  const clear = mix(gradient.add(glow.mul(halo.add(disc.mul(8)))).add(halo2.mul(moonHalo)), face, cover)
   // Two wind speeds, with the smaller, further clouds moving more slowly.
   const y = h.mul(3.43)
   const clouds = texture(map, vec2(uv().x.add(drift.mul(.5)), y))
   const deck = texture(map, vec2(uv().x.add(drift).add(.18), h.mul(2.92))).b
   const depth = smoothstep(.015, .08, h)
   const shade = mix(base, top, pow(clouds.g, 1.65))
-  const lining = glow.mul(halo).mul(clouds.g.mul(.72).add(.23))
+  const lining = glow.mul(halo).add(halo2.mul(moonHalo)).mul(clouds.g.mul(.72).add(.23))
   const fair = mix(clear, shade.add(lining), clouds.r.mul(depth).mul(cumulus))
-  const veil = mix(vec3(.027, .041, .073), vec3(.38, .45, .54), deck.mul(deck)).mul(light)
+  const veil = mix(vec3(.027, .041, .073), vec3(.38, .45, .54), deck.mul(deck)).mul(light).mul(mix(vec3(1), vec3(2.6, .4, .3), red))
   const flare = exp(dot(dir, pulse).sub(1).mul(36)).mul(flash).mul(deck.add(.18))
   const rain = mix(horizon, veil, smoothstep(0, .084, h)).add(vec3(.63, .76, 1).mul(flare))
   const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, fog: false, depthWrite: false })
@@ -63,12 +77,25 @@ export function atmosphere(map, bg) {
   mesh.renderOrder = 100
   const bolt = lightning()
   mesh.add(bolt)
+  const shown = openSky({ map, drift, cumulus, storm, moon, lit, radius: MOON_RADIUS })
+  const lights = aurora(shown), shower = meteors(shown)
+  mesh.add(lights.mesh, shower.mesh)
   const tmp = new THREE.Color()
   let lastStrike = -1
   function tint(u, clear, am, pm, dawn, low, day) {
     u.value.set(clear).lerp(tmp.set(dawn ? am : pm), low).multiplyScalar(day)
   }
-  function apply(s, at, eye, far, weather, winter, autumn, clock, deep) {
+  const UP = new THREE.Vector3(0, 1, 0)
+  // at: the direction to the moon ([x, y, z]); up: 0..1 how far it has come out; blood: 0..1
+  function setMoon(at, up, blood) {
+    moon.value.set(...at)
+    right.value.crossVectors(moon.value, UP).normalize()
+    above.value.crossVectors(right.value, moon.value)
+    lit.value = up
+    red.value = blood
+    halo2.value.set(0x9bb4e0).lerp(tmp.set(0xff3418), blood)
+  }
+  function apply(s, at, eye, far, weather, winter, autumn, clock, deep, blood = 0) {
     const dawn = s.dir[0] > 0, night = s.night
     const low = 1 - smooth(.06, .48, s.sinE)
     const day = (1 - night) * (1 - deep)
@@ -87,6 +114,8 @@ export function atmosphere(map, bg) {
     base.value.lerp(tmp.set(0x182950), blue)
     top.value.multiplyScalar(1 - night)
     base.value.multiplyScalar(1 - night)
+    upper.value.lerp(tmp.set(0x1e0305), blood)
+    sunward.value.lerp(bg, blood)
     // Compress elevation into the map camera's field of view, preserving solar azimuth.
     const altitude = (.145 - winter * .045 - autumn * .023) * s.sinE
     sun.value.set(s.dir[0], 0, s.dir[2]).normalize().setY(altitude).normalize()
@@ -96,6 +125,8 @@ export function atmosphere(map, bg) {
     if (weather.mode === 'partly') {
       top.value.add(tmp.set(0x40567c).multiplyScalar(night))
       base.value.add(tmp.set(0x1d2b46).multiplyScalar(night))
+      top.value.lerp(tmp.set(0x8a241c), blood)
+      base.value.lerp(tmp.set(0x32080a), blood)
     }
     storm.value = weather.cloud
     light.value = .043 + .957 * day
@@ -113,5 +144,5 @@ export function atmosphere(map, bg) {
     mesh.position.copy(eye)
     mesh.scale.setScalar(Math.min(18000, far * .92))
   }
-  return { mesh, apply, sun: sun.value, glow: glow.value }
+  return { mesh, apply, setMoon, aurora: lights, meteors: shower, sun: sun.value, glow: glow.value }
 }

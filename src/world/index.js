@@ -83,6 +83,7 @@ import { createWeather } from './weather.js'
 import { precipitation } from './precipitation.js'
 import { autumn, spring, wet as wetGround } from './seasons.js'
 import { buildSky } from './sky.js'
+import { createNightEvents } from './nightevents.js'
 import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
@@ -668,7 +669,14 @@ export async function createWorld(container, hooks, opts = {}) {
   let cruiseNight = 0, deep = 0
   let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
   const clouds = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'clouds.webp')
-  const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, quality: curQuality })
+  const moonMap = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'moon.webp')
+  moonMap.colorSpace = THREE.SRGBColorSpace
+  const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, moonMap, quality: curQuality })
+  // (?bloodmoon, ?aurora and ?meteors hold a rare night on, to look at it)
+  const asked = new URLSearchParams(location.search)
+  const nightEvents = createNightEvents(Math.random, [['bloodmoon', 'blood'], ['aurora', 'aurora'], ['meteors', 'meteors']].filter(a => asked.has(a[0])).map(a => a[1]))
+  let rare = nightEvents(0, 0)
+  const auroraWater = new THREE.Color(0x1fae7c)
   const weather = createWeather(), air = new THREE.Group(), drawWeather = precipitation(air)
   weather.setMode(opts.weather)
   scene.add(air)
@@ -1016,6 +1024,7 @@ export async function createWorld(container, hooks, opts = {}) {
     tod = nextTime.tod
     if (cruiseNight || reduce || tod === nextTime.to) manualStart = null
     { const to = cruiseNight ? 1 : 0; if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1) }
+    rare = nightEvents(dt, night)
     if (seasonMode === 'cycle') yearT += dt
     changeSeason()
     const fall = +(season === 'autumn')
@@ -1061,7 +1070,7 @@ export async function createWorld(container, hooks, opts = {}) {
     camera.near = clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()
     const lapse = starLapse(manualStart, tod, timeMode)
-    const lights = sky.apply(tod, { lapse, far: camera.far, deep, winter: winterK, autumn: autumn.value, spring: spring.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })
+    const lights = sky.apply(tod, { lapse, far: camera.far, deep, blood: rare.blood, aurora: rare.aurora, meteors: rare.meteors, winter: winterK, autumn: autumn.value, spring: spring.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })
     // When even the top edge of the offset view points down, skip the dome.
     const proj = camera.projectionMatrix.elements
     if (off.y > Math.hypot(off.x, off.z) * ((1 + proj[9]) / proj[5] + .04)) sky.dome.visible = false
@@ -1070,9 +1079,11 @@ export async function createWorld(container, hooks, opts = {}) {
     scene.fog.near = dist * .81 + 330 * (1 - haze)
     scene.fog.far = dist * 1.42 + 4300 - 3440 * haze
     // what the water reflects at low angles: the sky, as bright as it is; its ripples and foam on the clock (watershader.js)
-    waterSun.value.copy(sky.disc)
-    waterGlow.value.copy(sky.glow).multiplyScalar(5 * (1 - weather.cloud))
+    waterSun.value.copy(lights.disc)
+    waterGlow.value.copy(lights.glow).multiplyScalar(5 * (1 - weather.cloud))
     waterSky.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .9)
+    // (the northern lights shine in it too)
+    waterSky.value.lerp(auroraWater, rare.aurora * night * (1 - weather.cloud) * .65)
     if (!reduce && !frozen) { waterTime.value = clock; waterLook.update(clock) }
     night = lights.night
     drawWeather(weather, dt, reduce ? 0 : clock, camera.position, controls.target, dist,
