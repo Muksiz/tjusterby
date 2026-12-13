@@ -274,14 +274,37 @@ export function placeSigns(signs, roads, { at, roadD, railD, reach = 120, houses
   return out
 }
 
-// Borgå torg, between Biskopsgatan and Fredsgatan, from Lundagatan to Stadshusgatan
-// (main tile 14,2). Centre the paving in the gap left by the two enlarged streets.
-export const MARKET = { site: [1763.4, 344.6, .435], w: 6.6, d: 16 }
+// Borgå torg, filling the city block bounded by Fredsgatan, Mannerheimgatan,
+// Sibeliusbulevarden and Alexandersgatan.
+export const MARKET = { site: [1806.7, 324.4, .441], w: 74, d: 44 }
+
+// Whether world point (x, z) lies inside the Borgå torg lot (expanded by pad)
+export function onMarket(x, z, pad = 0) {
+  const [cx, cz, a] = MARKET.site
+  const c = Math.cos(a), s = Math.sin(a)
+  const dx = x - cx, dz = z - cz
+  const lx = dx * c - dz * s, lz = dx * s + dz * c
+  return Math.abs(lx) <= MARKET.w / 2 + pad && Math.abs(lz) <= MARKET.d / 2 + pad
+}
+
+// Tiled keep-out cells covering the Borgå torg lot for houseGrid (trees, rocks, site proximity)
+export function marketCells(step = 8) {
+  const out = [], hw = MARKET.w / 2, hd = MARKET.d / 2
+  for (let u = -hw + step / 2; u <= hw - step / 2 + .01; u += step) {
+    for (let v = -hd + step / 2; v <= hd - step / 2 + .01; v += step) {
+      const [x, z] = localToWorld(MARKET.site, u, v)
+      out.push({ x, z, w: step * 1.15, d: step * 1.15 })
+    }
+  }
+  return out
+}
 
 export function marketFloor(height) {
-  let top = -Infinity
-  for (let i = -4; i <= 4; i++) for (let j = -8; j <= 8; j++) {
-    top = Math.max(top, height(...localToWorld(MARKET.site, i * MARKET.w / 8, j * MARKET.d / 16)))
-  }
-  return top + .09
+  return height(MARKET.site[0], MARKET.site[1])
+}
+
+// Local terrain elevation relative to marketFloor(height) for terrain-draped market geometry
+export function marketGround(height) {
+  const base = marketFloor(height)
+  return (lx, lz) => height(...localToWorld(MARKET.site, lx, lz)) - base
 }
