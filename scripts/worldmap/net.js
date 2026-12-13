@@ -90,6 +90,9 @@ export const EXTRA_LINKS = {
     // Kungsporten onto the E18 towards Helsingfors: from Västra Mannerheimleden (where the off-ramp from the east comes
     // in), down past Kungsporten, between its car park and the motorway
     { pts: [[1385.08, 440.77], [1408, 367]] },
+    // Nestevägen off the E18 from the east (towards Borgå): the interchange's fourth ramp, which the map's data has no
+    // link for. Without it the tankers home from Snigel drove on to Sköldviksvägen and turned round there
+    { pts: [[575.1, 1159.4], [500, 1176]] },
   ],
 }
 
