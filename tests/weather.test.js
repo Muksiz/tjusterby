@@ -1,7 +1,9 @@
 import { describe, test, expect } from 'bun:test'
-import { Vector3 } from 'three/webgpu'
+import { Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import { rng } from '../src/world/geo.js'
-import { createWeather, mistBanks } from '../src/world/weather.js'
+import { WEATHER_MODES, nextWeather, createWeather, mistBanks } from '../src/world/weather.js'
+import { buildWinter } from '../src/world/winter.js'
+import { standardMat } from '../src/world/material.js'
 import { rainField, mistField } from '../src/world/precipitation.js'
 
 describe('summer weather', () => {
@@ -105,4 +107,78 @@ test('drops share impact points with rings, follow the surface and replant only 
   expect(samples).toBeLessThan(instanceCount / 20)
   step(true)
   expect(field.drops.geometry.instanceCount).toBeLessThan(instanceCount)
+})
+
+describe('weather controls', () => {
+  test('all choices are reachable from auto and invalid preferences leave the last choice alone', () => {
+    const w = createWeather(() => .5)
+    expect(w.mode).toBe('auto')
+    for (const mode of WEATHER_MODES) {
+      w.setMode(nextWeather(w.mode))
+      w.setMode('invalid')
+      expect(w.mode).toBe(mode)
+    }
+    expect(w.mode).toBe('auto')
+  })
+
+  test('manual weather works in any season, including at night, without mixing precipitation', () => {
+    const w = createWeather(() => .5)
+    for (const summer of [true, false]) for (const mode of WEATHER_MODES) {
+      w.setMode(mode)
+      w.update(.1, .85, summer)
+      const rain = mode === 'rain' || mode === 'storm'
+      expect(w.rain).toBe(+rain)
+      expect(w.wet).toBe(+rain)
+      expect(w.cloud > 0).toBe(rain || mode === 'overcast' || mode === 'snow')
+      expect(w.mist).toBe(+(mode === 'mist'))
+      expect(w.snow).toBe(mode === 'auto' ? null : +(mode === 'snow'))
+    }
+  })
+
+  test('a pinned storm repeats with pauses and stops when cleared', () => {
+    const w = createWeather(() => .5)
+    w.setMode('storm')
+    w.update(1.05, .34, false)
+    expect(w.flash).toBeGreaterThan(0)
+    expect(w.thunder).toBe(1)
+    for (let i = 0; i < 240; i++) w.update(.1, .34, false, true)
+    expect(w.thunder).toBe(2)
+    expect(w.flash).toBe(0)
+    w.setMode('clear')
+    w.update(30, .34, true)
+    expect(w.thunder).toBe(2)
+    expect(w.flash + w.rain + w.cloud).toBe(0)
+  })
+
+  test('auto resumes the paused shower and the frozen board stops manual weather', () => {
+    const w = createWeather(() => 0)
+    w.update(110, .34, true)
+    expect(w.rain).toBe(1)
+    w.setMode('clear')
+    w.update(500, .34, true)
+    expect(w.rain).toBe(0)
+    w.setMode('auto')
+    w.update(.1, .34, true)
+    expect(w.rain).toBe(1)
+    w.setMode('snow')
+    w.update(.1, .34, false, false, true)
+    expect(w.snow).toBe(0)
+  })
+
+  test('summer snow is visual only, winter snowfall controls the winter shower cap', () => {
+    const scene = new Scene(), camera = new PerspectiveCamera()
+    const winter = buildWinter(scene, { water: new Mesh(undefined, standardMat()), boats: [], quality: 'low' })
+    const step = snow => winter.update(.1, camera, 100, 1, 0, snow)
+    expect(step(1)).toBe(0)
+    expect(scene.children[0].visible).toBe(true)
+    expect(winter.fall).toBe(0)
+    winter.set(true, true)
+    expect(step(0)).toBe(1)
+    expect(scene.children[0].visible).toBe(false)
+    expect(winter.fall).toBe(0)
+    step(1)
+    expect(winter.fall).toBe(1)
+    step(null)
+    expect(scene.children[0].visible).toBe(true)
+  })
 })

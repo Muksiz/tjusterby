@@ -6,7 +6,8 @@
 
 ## Höjdpunkter
 
-- **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data och höjddata från Lantmäteriverket: den verkliga trakten runt Tjusterby i ungefär skala 1:12 000, där vägar, hus och träd står i spelets storlek. Dagen går över i natt och tillbaka (sol/måne-knappen växlar mellan dag, natt och dygnet runt), sommar blir höst och sedan vinter (årstidsknappen växlar mellan sommar, höst, vinter och automatiska årstider), och pendlarna kör till jobbet på dagen och hem igen.
+- **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data och höjddata från Lantmäteriverket: den verkliga trakten runt Tjusterby i ungefär skala 1:12 000, där vägar, hus och träd står i spelets storlek. Pendlarna kör till jobbet på dagen och hem igen på kvällen.
+- **Tid, årstid och väder:** De tre översta kartknapparna växlar mellan morgon, dag, kväll och natt, mellan sommar, höst och vinter och mellan olika väder. Håll pekaren över en knapp eller tryck på den för att välja direkt. Välj Dygn, Årstider och Auto för att låta allt växla av sig självt.
 - **Kameran:** Dra eller WASD (och piltangenterna) för att flytta, högerdra eller Q/E för att vrida, mushjulet för att zooma, R för att höja kameran och F för att sänka den. Håll ner Shift för att flyga snabbare. Tryck på mellanslag för att följa fordonet närmast mitten (eller sluta följa); medan du följer ett byter piltangenterna till nästa fordon åt det hållet. Det du följer hålls mitt i bilden: högerdra (eller dra med fingret på mobilen) vrider kameran runt det, och vänsterdra släpper det. Tangenterna läses efter var de sitter, så WASD fungerar även med Dvorak, AZERTY och andra layouter.
 - **Politik & press:** Ge kuvert, ordna korvgrillfester och bjud fullmäktige på hummermiddag.
 - **Syntetiserad ljudbild:** Ljudeffekter, bilradio och kamerastyrd ambiens.

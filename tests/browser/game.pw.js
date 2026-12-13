@@ -236,3 +236,26 @@ test.describe('graphics settings', () => {
     expect((await look(page)).backend).toBe('webgpu')
   })
 })
+
+test('time, season and weather flyouts fit on a phone and restore independent choices', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await start(page)
+  await ready(page)
+  const choices = [['vday', 'time', 'evening'], ['vwinter', 'season', 'autumn'], ['vweather', 'weather', 'rain']]
+  for (const [id, key, mode] of choices) {
+    await page.locator('#' + id).hover()
+    const option = page.locator('[data-' + key + '="' + mode + '"]')
+    await option.click()
+    await expect(option).toHaveAttribute('aria-pressed', 'true')
+    expect(await option.evaluate(b => [...b.parentElement.children].every(c => c.scrollWidth <= c.clientWidth))).toBe(true)
+  }
+  await page.reload()
+  await ready(page)
+  for (const [, key, mode] of choices) {
+    await expect(page.locator('[data-' + key + '="' + mode + '"]')).toHaveAttribute('aria-pressed', 'true')
+  }
+  await expect.poll(() => page.evaluate(() => window.__world.debug.weather.rain)).toBe(1)
+  await page.locator('#vweather').hover()
+  await page.locator('[data-weather="auto"]').click()
+  await expect.poll(() => page.evaluate(() => window.__world.debug.weather.rain)).toBe(0)
+})

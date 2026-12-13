@@ -34,7 +34,7 @@ function lightning() {
 
 export function atmosphere(map, bg) {
   const horizon = U(bg), upper = colour(), sunward = colour(), glow = colour(), top = colour(), base = colour()
-  const sun = U(new THREE.Vector3()), storm = U(0), light = U(0), drift = U(0), flash = U(0), pulse = U(new THREE.Vector3())
+  const cumulus = U(1), sun = U(new THREE.Vector3()), storm = U(0), light = U(0), drift = U(0), flash = U(0), pulse = U(new THREE.Vector3())
   const dir = varying(positionGeometry).normalize()
   const h = max(0, dir.y)
   const facing = max(0, dot(dir, sun))
@@ -51,7 +51,7 @@ export function atmosphere(map, bg) {
   const depth = smoothstep(.015, .08, h)
   const shade = mix(base, top, pow(clouds.g, 1.65))
   const lining = glow.mul(halo).mul(clouds.g.mul(.72).add(.23))
-  const fair = mix(clear, shade.add(lining), clouds.r.mul(depth).mul(.98))
+  const fair = mix(clear, shade.add(lining), clouds.r.mul(depth).mul(cumulus))
   const veil = mix(vec3(.027, .041, .073), vec3(.38, .45, .54), deck.mul(deck)).mul(light)
   const flare = exp(dot(dir, pulse).sub(1).mul(36)).mul(flash).mul(deck.add(.18))
   const rain = mix(horizon, veil, smoothstep(0, .084, h)).add(vec3(.63, .76, 1).mul(flare))
@@ -85,6 +85,11 @@ export function atmosphere(map, bg) {
     sun.value.set(s.dir[0], 0, s.dir[2]).normalize().setY(altitude).normalize()
     glow.value.multiplyScalar(smooth(-.065, .035, s.sinE))
     drift.value = (clock * .00068) % 2
+    cumulus.value = weather.mode === 'clear' ? 0 : .98
+    if (weather.mode === 'partly') {
+      top.value.add(tmp.set(0x40567c).multiplyScalar(night))
+      base.value.add(tmp.set(0x1d2b46).multiplyScalar(night))
+    }
     storm.value = weather.cloud
     light.value = .043 + .957 * day
     flash.value = weather.flash

@@ -70,7 +70,7 @@ import { RAIL, KREPPELBY, AIR, SIGNS } from '../data.js'
 import { sampleCurve } from './geo.js'
 import { fromOld } from './scale.js'
 import { viewWindow, easeCover, sameCover } from './view.js'
-import { stepTod, starLapse, TIME_MODES, SEASONS, seasonAt, DAY_T, NIGHT_T } from './daytime.js'
+import { stepTod, starLapse, TIME_MODES, SEASONS, seasonAt, DAY_T, targetOf } from './daytime.js'
 import { buildWinter, snowifyScene } from './winter.js'
 import { buildSnowGlobe } from './snowglobe.js'
 import { GLOBE_AT, GLOBE_TOP, globeKeepOut } from './globeplan.js'
@@ -651,9 +651,9 @@ export async function createWorld(container, hooks, opts = {}) {
   setView(home())
 
   // ---------- day, night and the seasons ----------
-  // tod: .34 is midday, .85 midnight (world/daytime.js); timeMode: day, night or the cycle, the player's choice
+  // tod: .34 is midday, .85 midnight (world/daytime.js); timeMode: a fixed time or the cycle
   let timeMode = TIME_MODES.includes(opts.time) ? opts.time : opts.night ? 'night' : 'cycle'
-  let tod = timeMode === 'night' ? NIGHT_T : DAY_T, night = 0, winterK = 0
+  let tod = targetOf(timeMode) ?? DAY_T, night = 0, winterK = 0
   let manualStart = null
   // a night cruise in Kreppelby makes it night until cruiseNight (seconds, performance clock), darker than most (deep)
   let cruiseNight = 0, deep = 0
@@ -661,6 +661,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const clouds = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'clouds.webp')
   const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, quality: curQuality })
   const weather = createWeather(), air = new THREE.Group(), drawWeather = precipitation(air)
+  weather.setMode(opts.weather)
   scene.add(air)
   const surface = (x, z) => Math.max(waterY(x, z), drawnY(x, z))
   let season = seasonAt(seasonMode)
@@ -848,7 +849,7 @@ export async function createWorld(container, hooks, opts = {}) {
     scene, L, infra, vehicles, overlay, camera, controls, el, container,
     follow: { get: () => follow, start: o => startFollow(o), stop: () => { follow = null; hooks.onFollow?.(null) } },
     onMain: () => where === 'main',
-    meta: () => ({ board: where, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, winter: winter.on }),
+    meta: () => ({ board: where, backend, time: timeMode, tod: +tod.toFixed(3), season: seasonMode, weather: weather.mode, winter: winter.on }),
     fps: () => api.fps,
     backend,
     render: () => { if (where !== 'lovisa') walkMatrices(scene); renderer.render(where === 'lovisa' ? lv.scene : scene, camera) },
@@ -1009,7 +1010,7 @@ export async function createWorld(container, hooks, opts = {}) {
     changeSeason()
     const fall = +(season === 'autumn')
     if (fall !== autumn.value) autumn.value = reduce ? fall : clamp(autumn.value + (fall ? dt : -dt) / 2.5, 0, 1)
-    weather.update(dt, tod, season === 'summer' && !frozen, reduce)
+    weather.update(dt, tod, season === 'summer', reduce, frozen)
     wetGround.value = weather.wet
     // a scripted camera (cinematic) overrides flights and following
     lockControls(!!(follow || fly?.follow))
@@ -1088,8 +1089,8 @@ export async function createWorld(container, hooks, opts = {}) {
     // in Lovisa only its board is animated: the fleets here run on the clock, so they are where they should be on the
     // way back, and the background traffic waits where it was; both boards' seasons ease along, the one on show last
     if (where === 'lovisa') {
-      winter.update(dt, camera, dist, pxScale, night)
-      winterK = lv.winter.update(dt, camera, dist, pxScale, night)
+      winter.update(dt, camera, dist, pxScale, night, weather.snow)
+      winterK = lv.winter.update(dt, camera, dist, pxScale, night, weather.snow)
       lv.emit.setLight(sky.tint)
       lv.scene.environmentIntensity = scene.environmentIntensity
       waiting = lv.update(clock, frozen ? 0 : dt, night, reduce, { eye: camera.position, at: controls.target, dist, camera })
@@ -1099,8 +1100,8 @@ export async function createWorld(container, hooks, opts = {}) {
       if (now - fpsAt > 1000) { api.fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now }
       return
     }
-    lv?.winter.update(dt, camera, dist, pxScale, night)
-    winterK = winter.update(dt, camera, dist, pxScale, night)
+    lv?.winter.update(dt, camera, dist, pxScale, night, weather.snow)
+    winterK = winter.update(dt, camera, dist, pxScale, night, weather.snow)
     // (its glass and its snow go when GEM-1's paperclips take it)
     globe.update(frozen ? 0 : dt, { pxScale, night, gone: gem.stage != null && inGem(...globeAt) })
     chimneySmoke(dt, camera.position, winter.on)
@@ -1340,7 +1341,7 @@ export async function createWorld(container, hooks, opts = {}) {
     debugAll(k = 'dumper') { return vehicles.all.filter(o => o.userData.kind === k && o.visible).map(o => [Math.round(o.position.x), Math.round(o.position.z)]) },
     // the panel's cover (main.js): now skips the slide
     setCover(c, now = false) { coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
-    // day, night or the cycle (daytime.js TIME_MODES); summer, autumn, winter or the cycle (SEASONS)
+    setWeather(mode) { weather.setMode(mode) },
     setTime(mode) {
       if (!TIME_MODES.includes(mode) || mode === timeMode) return
       manualStart = mode === 'cycle' ? null : tod

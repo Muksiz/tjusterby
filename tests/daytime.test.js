@@ -1,13 +1,28 @@
 import { describe, test, expect } from 'bun:test'
-import { DAY_T, NIGHT_T, CYCLE, TIME_MODES, nextMode, targetOf, stepTod, starLapse, SEASONS, SEASON_DAYS, nextSeason, seasonAt, winterAt } from '../src/world/daytime.js'
+import { MORNING_T, DAY_T, EVENING_T, NIGHT_T, CYCLE, TIME_MODES, nextMode, targetOf, stepTod, starLapse, SEASONS, SEASON_DAYS, nextSeason, seasonAt, winterAt } from '../src/world/daytime.js'
 
 describe('time of day', () => {
-  test('the button goes day, night, cycle and round again', () => {
-    expect(nextMode('day')).toBe('night')
+  test('the button goes from morning through night, then back to the cycle', () => {
+    expect(nextMode('morning')).toBe('day')
+    expect(nextMode('day')).toBe('evening')
+    expect(nextMode('evening')).toBe('night')
     expect(nextMode('night')).toBe('cycle')
-    expect(nextMode('cycle')).toBe('day')
+    expect(nextMode('cycle')).toBe('morning')
     expect(TIME_MODES.map(nextMode).sort()).toEqual([...TIME_MODES].sort())
   })
+
+  for (const [mode, time] of [['morning', MORNING_T], ['evening', EVENING_T]]) {
+    test(mode + ' holds after a switch, yields to a cruise and releases to automatic daylight', () => {
+      expect(targetOf(mode)).toBe(time)
+      expect(targetOf(mode, true)).toBe(NIGHT_T)
+      expect(stepTod(DAY_T, mode, .016, { reduce: true }).tod).toBe(time)
+      let t = NIGHT_T
+      for (let i = 0; i < 300; i++) t = stepTod(t, mode, .02, { manual: true }).tod
+      expect(t).toBe(time)
+      expect(stepTod(t, mode, 120).tod).toBe(time)
+      expect(stepTod(t, 'cycle', .1).tod).toBeGreaterThan(t)
+    })
+  }
 
   test('day and night ease forward to their time and stay there', () => {
     let tod = DAY_T

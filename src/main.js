@@ -1,5 +1,6 @@
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
 import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
+import { WEATHER_MODES, nextWeather } from './world/weather.js'
 import '@fontsource/rubik/latin-400.css'
 import '@fontsource/rubik/latin-500.css'
 import '@fontsource/rubik/latin-600.css'
@@ -47,12 +48,13 @@ prefs.vol.radio ??= 70
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
-// day, night or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
+// fixed time or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
 if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
 delete prefs.night
 // summer, autumn, winter or the seasons' cycle, likewise
 if (!SEASONS.includes(prefs.season)) prefs.season = prefs.winter ? 'winter' : 'cycle'
 delete prefs.winter
+if (!WEATHER_MODES.includes(prefs.weather)) prefs.weather = 'auto'
 delete prefs.dev
 delete prefs.sound
 const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)) } catch { /* private mode */ } }
@@ -826,7 +828,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, theme: prefs.theme, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -854,7 +856,6 @@ async function boot() {
   await nextFrame()
   await nextFrame()
   hideLoader()
-  setTool()
   // the controls hint goes away once the player has used the map
   const hint = $('.hint'), hide = () => hint.classList.add('gone'), cvs = $('#mapbox canvas')
   cvs.addEventListener('pointerdown', hide, { once: true })
@@ -1075,35 +1076,43 @@ function restart() {
 function afterChange() { update(); drawWorld(); save() }
 
 // ---------- map tools ----------
-function setTool() {
-  // the sun/moon button: day, night or the cycle (world/daytime.js), and what a click goes to next
-  $('#vday').classList.toggle('night', prefs.time === 'night')
-  $('#vday').classList.toggle('cycle', prefs.time === 'cycle')
-  $('#vday').setAttribute('aria-label', { day: 'Byt till natt', night: 'Låt dag och natt växla', cycle: 'Byt till dag' }[prefs.time])
-  for (const b of document.querySelectorAll('.topt[data-time]')) b.setAttribute('aria-pressed', String(b.dataset.time === prefs.time))
-  // the leaf/snowflake button: summer, autumn, winter or the seasons' cycle
-  $('#vwinter').classList.toggle('autumn', prefs.season === 'autumn')
-  $('#vwinter').classList.toggle('winter', prefs.season === 'winter')
-  $('#vwinter').classList.toggle('cycle', prefs.season === 'cycle')
-  $('#vwinter').setAttribute('aria-label', { summer: 'Byt till höst', autumn: 'Byt till vinter', winter: 'Låt årstiderna växla', cycle: 'Byt till sommar' }[prefs.season])
-  for (const b of document.querySelectorAll('.topt[data-season]')) b.setAttribute('aria-pressed', String(b.dataset.season === prefs.season))
+// The compact buttons cycle on click. Each flyout also offers every choice directly.
+// Take the current icon and both accessible names from the same labelled options.
+function mapTool(id, key, next, apply) {
+  const button = $(id), menu = button.previousElementSibling
+  const options = new Map()
+  for (const option of menu.querySelectorAll('.topt')) {
+    const mode = option.dataset[key]
+    options.set(mode, option)
+    option.addEventListener('click', e => {
+      select(mode)
+      if (e.detail > 0) option.blur()
+    })
+  }
+  function show() {
+    const mode = prefs[key], current = options.get(mode)
+    for (const [value, option] of options) option.setAttribute('aria-pressed', String(mode === value))
+    button.replaceChildren(current.querySelector('svg').cloneNode(true))
+    button.setAttribute('aria-label', menu.getAttribute('aria-label') + ', ' + current.textContent +
+      '. Byt till ' + options.get(next(mode)).textContent.toLowerCase())
+  }
+  function select(mode) {
+    prefs[key] = mode
+    savePrefs()
+    apply(mode)
+    show()
+  }
+  button.addEventListener('click', e => {
+    select(next(prefs[key]))
+    if (e.pointerType === 'touch' || matchMedia('(hover: none)').matches) button.focus({ preventScroll: true })
+    else if (e.detail > 0) button.blur()
+  })
+  show()
 }
+mapTool('#vday', 'time', nextMode, mode => world?.setTime(mode))
+mapTool('#vwinter', 'season', nextSeason, mode => world?.setSeason(mode))
+mapTool('#vweather', 'weather', nextWeather, mode => world?.setWeather(mode))
 $('#travel').addEventListener('click', () => world?.travel('main'))
-$('#vday').addEventListener('click', () => { prefs.time = nextMode(prefs.time); savePrefs(); world?.setTime(prefs.time); setTool() })
-$('#vwinter').addEventListener('click', () => { prefs.season = nextSeason(prefs.season); savePrefs(); world?.setSeason(prefs.season); setTool() })
-for (const b of document.querySelectorAll('.topt[data-time]')) {
-  b.addEventListener('click', e => {
-    prefs.time = b.dataset.time; savePrefs(); world?.setTime(prefs.time); setTool()
-    if (e.detail > 0) b.blur()
-  })
-}
-for (const b of document.querySelectorAll('.topt[data-season]')) {
-  b.addEventListener('click', e => {
-    prefs.season = b.dataset.season; savePrefs(); world?.setSeason(prefs.season); setTool()
-    if (e.detail > 0) b.blur()
-  })
-}
-setTool()
 
 // ---------- ledger: sticky compact bank & collapsible sections ----------
 const panelEl = $('#panel')

@@ -2,10 +2,47 @@
 // per front and per sunrise, never per frame. The same object feeds drawing and sound.
 import { clamp, smooth, rng } from './geo.js'
 
+export const WEATHER_MODES = ['clear', 'partly', 'overcast', 'mist', 'rain', 'storm', 'snow', 'auto']
+export const nextWeather = mode => WEATHER_MODES[(WEATHER_MODES.indexOf(mode) + 1) % WEATHER_MODES.length]
+
+const flashAt = age => age < 0 || age > 1 ? 0 : Math.exp(-age * 7) * smooth(0, .04, age)
+
 export function createWeather(random = Math.random) {
-  const state = { cloud: 0, rain: 0, wet: 0, flash: 0, thunder: 0, mist: 0, morning: 0, update }
+  const state = { mode: 'auto', cloud: 0, rain: 0, wet: 0, flash: 0, thunder: 0, mist: 0, morning: 0, snow: null, update, setMode }
   let t = -100 - random() * 145, duration = 0, strike = Infinity, dawn = false, foggy = false
-  function update(dt, tod, summer, reduce = false) {
+  // Manual weather pauses the forecast. Null lets the season control snowfall.
+  let boltAge = -1, interval = 0
+  function setMode(mode) {
+    if (!WEATHER_MODES.includes(mode) || state.mode === mode) return
+    state.mode = mode
+    state.flash = 0
+    if (mode === 'storm') boltAge = -1
+    if (mode === 'mist') state.morning++
+  }
+  function manual(dt, reduce) {
+    const mode = state.mode, storm = mode === 'storm', rain = storm || mode === 'rain'
+    state.rain = state.wet = +rain
+    state.cloud = rain || mode === 'overcast' ? 1 : mode === 'snow' ? .74 : 0
+    state.mist = +(mode === 'mist')
+    if (storm) {
+      const previous = boltAge
+      boltAge += dt
+      if (previous < 0 && boltAge >= 0) {
+        state.thunder++
+        interval = 14 + random() * 16
+      }
+      state.flash = reduce ? 0 : flashAt(boltAge)
+      if (boltAge >= interval) boltAge -= interval + 1
+    }
+  }
+  function update(dt, tod, summer, reduce = false, frozen = false) {
+    if (frozen) {
+      state.rain = state.wet = state.cloud = state.flash = state.mist = 0
+      state.snow = 0
+      return
+    }
+    state.snow = state.mode === 'auto' ? null : +(state.mode === 'snow')
+    if (state.mode !== 'auto') return manual(dt, reduce)
     const early = tod < .18
     if (early && !dawn) {
       foggy = random() < .46
@@ -25,7 +62,7 @@ export function createWeather(random = Math.random) {
     }
     const age = t - strike
     if (last < strike && age >= 0) state.thunder++
-    state.flash = reduce || age < 0 ? 0 : Math.exp(-age * 7) * smooth(0, .04, age)
+    state.flash = reduce ? 0 : flashAt(age)
     state.cloud = smooth(-18, 3, t) * (1 - smooth(duration - 3, duration + 22, t))
     state.rain = smooth(0, 7, t) * (1 - smooth(duration - 9, duration, t))
     state.wet = smooth(0, 14, t) * (1 - smooth(duration, duration + 48, t))

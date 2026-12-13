@@ -134,7 +134,7 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
         bg.lerp(tmp.set(0x8095ad), cloud)
       }
       bg.lerp(C_NIGHT, night).lerp(C_DEEP, dn * .85)
-      dome.mesh.visible = !!eye && (night < .999 || cloud > .001)
+      dome.mesh.visible = !!eye && (night < .999 || cloud > .001 || weather.mode === 'partly')
       if (eye) dome.apply(s, at, eye, far, weather, winter, autumn, clock, dn)
       if (scene.fog) scene.fog.color.copy(bg)
       stars.material.opacity = smooth(.3, 1, night) * (1 - cloud)

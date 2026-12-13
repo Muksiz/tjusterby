@@ -1,16 +1,16 @@
 // The time of day (no three.js: world/index.js draws it). tod runs 0..1 round the clock: .34 is midday, .85 midnight,
-// the sun is up until .7. The player picks one of TIME_MODES with the sun/moon button (main.js), in turn: day, night,
-// or the cycle (CYCLE seconds a day, the default in normal play). Switching to day or night eases forward through dusk or
-// dawn (EASE of the clock a second); a night cruise in Kreppelby (cruise) holds it at night whatever the mode.
-export const DAY_T = .34, NIGHT_T = .85
+// the sun is up until .7. Fixed times ease forward around the clock. A night cruise in Kreppelby
+// holds it at night whatever the mode, then it returns to the player's choice.
+export const MORNING_T = .032, DAY_T = .34, EVENING_T = .687, NIGHT_T = .85
 export const CYCLE = 10 * 60
 const DUSK = .7
 export const EASE = .28
-export const TIME_MODES = ['day', 'night', 'cycle']
+export const TIME_MODES = ['morning', 'day', 'evening', 'night', 'cycle']
 // the mode the button goes to next
 export const nextMode = mode => TIME_MODES[(TIME_MODES.indexOf(mode) + 1) % TIME_MODES.length]
 // where the clock is headed in mode (null: on round, the cycle)
-export const targetOf = (mode, cruise = false) => cruise || mode === 'night' ? NIGHT_T : mode === 'day' ? DAY_T : null
+export const targetOf = (mode, cruise = false) => cruise || mode === 'night' ? NIGHT_T : mode === 'morning' ? MORNING_T :
+  mode === 'day' ? DAY_T : mode === 'evening' ? EVENING_T : null
 // one step of the clock: { tod, to } (to: where it is easing to, or null while it runs round)
 export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual = false, winter = false, autumn = false } = {}) {
   const to = targetOf(mode, cruise)
