@@ -122,16 +122,22 @@ test('both stations support both platform ends and the building down to the hill
 test('Svinövägen crosses the inlet without doubling back or folding the parapets', () => {
   const seg = N.segs.s370
   expect(seg.street).toBe('Svinövägen')
-  const span = seg.pts.filter(([, z]) => z >= 558 && z <= 596)
-  expect(span.length).toBeGreaterThan(20)
-  for (let i = 1; i < span.length; i++) {
-    const [x, z, y] = span[i], [px, pz, py] = span[i - 1]
-    expect(z - pz).toBeGreaterThan(1)
-    expect(Math.abs(y - py)).toBeLessThan(.25)
-    if (z > 576 && z < 582) expect(y - L.height(x, z)).toBeGreaterThan(1.4)
+  const pts = seg.pts
+  expect(pts.length).toBeGreaterThan(60)
+  let water = 0
+  for (let i = 1; i < pts.length; i++) {
+    const [x, z, y] = pts[i], [px, pz, py] = pts[i - 1]
+    // one curve, southwards all the way
+    expect(z).toBeGreaterThan(pz)
+    expect(Math.abs(y - py)).toBeLessThan(.3)
+    expect(y - L.height(x, z)).toBeGreaterThan(0)
+    if (L.height(x, z) < -1.5) { water++; expect(y - L.height(x, z)).toBeGreaterThan(1.4) }
     if (i > 1) {
-      const [ax, az] = span[i - 2]
-      expect(Math.abs(Math.atan2(x - px, z - pz) - Math.atan2(px - ax, pz - az))).toBeLessThan(.25)
+      const [ax, az] = pts[i - 2]
+      expect(Math.abs(Math.atan2(x - px, z - pz) - Math.atan2(px - ax, pz - az))).toBeLessThan(.15)
     }
+    // clear of Strandgatan once it has left it
+    if (i > 15) for (const [qx, qz] of N.segs.s329.pts) expect(Math.hypot(qx - x, qz - z)).toBeGreaterThan(6)
   }
+  expect(water).toBeGreaterThan(10)
 })

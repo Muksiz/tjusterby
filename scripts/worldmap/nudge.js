@@ -317,19 +317,26 @@ export function separateHornhattula(N) {
   }
 }
 
-// Widening Borgå å pushed the northern approach past the southern one.
-// Cross the inlet once, easing the deck back down to both banks.
+// Widening Borgå å left this bridge looping back and forth, and running along
+// Strandgatan where it leaves it. Draw it as one curve from the junction to the
+// south bank: off Strandgatan at a clear angle, over the inlet once, the deck
+// easing back down to both banks.
 export function straightenSvinoBridge(N) {
   const seg = Object.values(N.segs).find(s => s.street === 'Svinövägen' && s.bridge && dist(s.pts.at(-1), [1867, 604]) < 2)
-  if (!seg) throw new Error('Svinövägen bridge has changed')
-  const pts = seg.pts
-  const a = pts.findIndex(p => p[1] > 551), b = pts.findIndex(p => p[1] > 600)
-  const start = pts[a], end = pts[b]
-  const line = resample(chaikin([start, [1869, 562], [1870, 570], [1864, 583], [1870.5, 597], end]), 1.5)
-  const deck = line.map(([x, z], i) => {
+  const after = seg && Object.values(N.segs).find(s => s !== seg && s.a === seg.b)
+  if (!after) throw new Error('Svinövägen bridge has changed')
+  const start = seg.pts[0], end = seg.pts.at(-1)
+  // (arriving the way the road goes on)
+  const on = after.pts[6], out = unit(on[0] - end[0], on[1] - end[1])
+  const c = [start, [start[0] + 2.7, start[1] + 55], [end[0] - out[0] * 45, end[1] - out[1] * 45], end]
+  const curve = Array.from({ length: 101 }, (_, i) => {
+    const t = i / 100, u = 1 - t
+    return [0, 1].map(k => u * u * u * c[0][k] + 3 * u * u * t * c[1][k] + 3 * u * t * t * c[2][k] + t * t * t * c[3][k])
+  })
+  const line = resample(curve, 1.5)
+  seg.pts = line.map(([x, z], i) => {
     const t = i / (line.length - 1)
     const rise = Math.min(1, t * 2.2, (1 - t) * 2.45)
-    return [x, z, start[2] + (end[2] - start[2]) * t + 3.25 * rise]
+    return [+x.toFixed(3), +z.toFixed(3), +(start[2] + (end[2] - start[2]) * t + 3.25 * rise).toFixed(3)]
   })
-  pts.splice(a, b - a + 1, ...deck)
 }
