@@ -161,6 +161,14 @@ const LIP = (() => { const p = bucketM.rest.attributes.position; let best = null
 // (the bucket's turn as seen from the ground, boom + stick + bucket, from the transport pose: about 150° carries a load
 // upright, about 280° tips it out; curl as the old loader had it: .3 carrying, lower tipping)
 const CARRY = 150 * deg, TIP_PER = 68 * deg
+const LUMP = () => {
+  const bb = (bucketM.rest.computeBoundingBox(), bucketM.rest.boundingBox), up = [-Math.sin(-CARRY), Math.cos(-CARRY)]
+  const c = [(bb.min.x + bb.max.x) / 2 - PIN[0], (bb.min.y + bb.max.y) / 2 - PIN[1]], down = LUMP_SINK
+  const lump = mesh(merge([part(cone(.6, .55, 7), 0x9a8a6a, { x: c[0] - up[0] * down, y: c[1] - up[1] * down, z: (bb.min.z + bb.max.z) / 2, rz: -CARRY })]))
+  lump.castShadow = false
+  return lump
+}
+const LUMP_SINK = .1
 // a working excavator (scale: its size), its origin at the slewing ring: { g, upper, lump, pivot, reach(yaw, d, h, curl):
 // the house turned to yaw and the bucket's pin d out and h up from the boom's foot, the bucket by curl; lip(v): where
 // the bucket's tip is (in the world); lump: the load in the bucket }
@@ -168,10 +176,10 @@ export function excavatorLoader(scale = 1) {
   const g = new THREE.Group(), e = excavator(); e.scale.setScalar(scale)
   e.position.set((UC.x - SLEW[0]) * scale, 0, (UC.z - SLEW[2]) * scale); g.add(e)
   const ud = e.userData, pivot = new THREE.Vector3((FOOT[0] - SLEW[0]) * scale, FOOT[1] * scale, (JOINTS['boom|cab'][2] - SLEW[2]) * scale)
-  // (the load: a heap in the bucket, about its middle)
-  const bb = (bucketM.rest.computeBoundingBox(), bucketM.rest.boundingBox)
-  const lump = mesh(merge([part(cone(.55, .5, 7), 0x9a8a6a, { x: (bb.min.x + bb.max.x) / 2 - PIN[0], y: (bb.min.y + bb.max.y) / 2 - PIN[1] + .15, z: (bb.min.z + bb.max.z) / 2 })]))
-  lump.castShadow = false; ud.bucket.add(lump)
+  // (the load: a heap in the bucket's hollow, standing up as it is carried (the bucket turned CARRY from as drawn), its
+  // base a little below the middle of the bucket so the walls hide it)
+  ud.bucket.add(LUMP())
+  const lump = ud.bucket.children.at(-1)
   return {
     g, lump, pivot, upper: ud.upper, scale,
     reach(yaw, d, h, curl) {
