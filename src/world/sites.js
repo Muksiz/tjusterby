@@ -533,13 +533,62 @@ function snigel(L) {
   ]), MAT.lot))
   // the shop's front (+x) face
   const fx = sx + sw / 2
+  // the shop is hollow: walls round a lit sales floor, the front window glass (see in: shelves of goods along the back wall,
+  // a chiller, a gondola in the middle, the counter with the till, the grill and the coffee machine by the door)
+  const x0 = sx - sw / 2, z0 = sz - sd / 2, z1 = sz + sd / 2, WALL = 0xf4f2ec, H = 4.2, U = ROAD_UP
+  const blk = (xa, xb, ya, yb, za, zb, col) => part(box(xb - xa, yb - ya, zb - za), col, { x: (xa + xb) / 2, y: ya + U, z: (za + zb) / 2 })
+  const shopShell = [
+    blk(x0, fx, -.05, .05, z0, z1, 0xb9b3a4), // floor
+    blk(x0, x0 + .2, 0, H, z0, z1, WALL), blk(x0 + .2, fx - .2, 0, H, z0, z0 + .2, WALL), blk(x0 + .2, fx - .2, 0, H, z1 - .2, z1, WALL), // back and side walls
+    blk(fx - .2, fx, 0, .45, z0, z1, WALL), blk(fx - .2, fx, 3.05, H, z0, z1, WALL), // front: under and over the window
+    blk(fx - .2, fx, .45, 3.05, z0, z0 + .8, WALL), blk(fx - .2, fx, .45, 3.05, sz + 2.3, z1, WALL),
+  ]
+  // the goods: boxes, tins and bottles in a few colours, filling each shelf board at random (a fixed seed)
+  let seed = 7
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const GOODS = [0xe1251b, 0xffd21f, 0x2f7fc8, 0x3aa655, 0xf08a24, 0xf4f1ea, 0x8e4fb0, 0x6b4226, 0xd8479a]
+  const goods = []
+  const shelfRun = (x, za, zb, tiers, depth, boardCol) => { // a run of shelving along z at x, goods on every board
+    for (const y of tiers) {
+      goods.push(blk(x - depth / 2, x + depth / 2, y - .04, y, za, zb, boardCol))
+      for (let z = za + .1; z < zb - .15;) {
+        const w = .14 + rnd() * .18, h = .22 + rnd() * .2, d = Math.min(depth - .08, .2 + rnd() * .15)
+        if (rnd() < .93) goods.push(blk(x - d / 2, x + d / 2, y, y + h, z, Math.min(z + w, zb - .05), GOODS[Math.floor(rnd() * GOODS.length)]))
+        z += w + .03
+      }
+    }
+  }
+  const upright = (x, za, zb, depth, top) => [blk(x - depth / 2, x + depth / 2, 0, top, za - .04, za + .04, 0x7c7f80), blk(x - depth / 2, x + depth / 2, 0, top, zb - .04, zb + .04, 0x7c7f80)]
+  const zl = z0 + .3, zr = sz + 1.9
+  // the back wall: tall shelving with five boards, the gondola in the middle, the chiller along the side wall
+  shelfRun(x0 + .5, zl, zr, [.3, .85, 1.4, 1.95, 2.5], .5, 0x9aa0a3)
+  shelfRun(sx + .3, zl + .5, zr - 1.1, [.3, .75, 1.2], .6, 0x9aa0a3)
+  const chill = [blk(sx - 1.6, sx + 1.4, 0, 2.2, z0 + .2, z0 + .85, 0xdfe6ea), blk(sx - 1.6, sx + 1.4, .6, 2.1, z0 + .85, z0 + .88, 0x9fd3ea)]
+  for (const y of [.8, 1.25, 1.7]) for (let x = sx - 1.5; x < sx + 1.3; x += .22) goods.push(blk(x, x + .15, y, y + .3, z0 + .9, z0 + 1.05, rnd() < .5 ? 0x2f7fc8 : GOODS[Math.floor(rnd() * GOODS.length)]))
+  const gondolaPost = [blk(sx + .3 - .3, sx + .3 + .3, 0, .3, zl + .5, zr - 1.1, 0x5d6468), ...upright(sx + .3, zl + .5, zr - 1.1, .6, 1.3)]
+  // the counter by the door, the till, the grill with sausages and the coffee machine, and a shop assistant's stool
+  const cz = sz + 3.1
+  const counter = [blk(sx - 1.2, sx + 1.2, 0, 1.05, cz, cz + 1.9, 0x3b4550), blk(sx - 1.3, sx + 1.3, 1.05, 1.12, cz - .05, cz + 1.95, 0xd9d4c4),
+    blk(sx + .1, sx + .6, 1.12, 1.35, cz + .2, cz + .7, 0x1d2226), blk(sx + .2, sx + .5, 1.35, 1.55, cz + .25, cz + .65, 0x9fd3ea),
+    blk(sx - .9, sx - .3, 1.12, 1.4, cz + .2, cz + 1.2, 0x7c7f80), blk(sx - 1.0, sx - .2, 1.4, 1.46, cz + .1, cz + 1.3, 0x5d6468),
+    ...[0, 1, 2, 3].map(i => blk(sx - .85, sx - .35, 1.46, 1.56, cz + .2 + i * .22, cz + .3 + i * .22, 0xb3502a)),
+    blk(sx - .1, sx + .3, 1.12, 1.6, cz + 1.3, cz + 1.7, 0x2b2f33)]
+  // the shop stays lit: strip lights under the roof (MAT.lamp, so they glow at night too)
+  const strips = merge([0, 1].map(i => blk(sx - 1.5 + i * 3, sx - 1.2 + i * 3, H - .12, H - .02, z0 + .5, z1 - .5, 0xfff4cf)))
+  const shopInside = [...goods, ...upright(x0 + .5, zl, zr, .5, 2.55), ...chill, ...gondolaPost, ...counter]
+  const shopLights = mesh(strips, MAT.lamp, { shadow: false })
+  g.add(shopLights)
+  // the window and the door's glass: see through
+  const pane = new THREE.Mesh(new THREE.BoxGeometry(.06, 2.6, 6.9).translate(fx - .1, .45 + 1.3 + U, sz - 1.2), standardMat({ color: 0xbfe2f2, roughness: .05, metalness: .2, transparent: true, opacity: .22 }))
+  g.add(pane)
   g.add(mesh(merge([
     // the tanks' vent pipes at the back
     ...[-.5, .5].flatMap(dz => [part(cyl(.09, .09, 4.4, 8), 0x9aa0a3, { x: T.vents[0], z: T.vents[1] + dz }), part(cyl(.16, .16, .3, 8), 0x5d6468, { x: T.vents[0], y: 4.4, z: T.vents[1] + dz })]),
     // the shop in the middle of the tankers' loop, on its grass, its window and door towards the forecourt (+x)
-    part(box(sw, 4.2, sd), 0xf4f2ec, { x: sx, y: ROAD_UP, z: sz }), part(box(sw + .4, .7, sd + .4), R, { x: sx, y: 4.2 + ROAD_UP, z: sz }),
+    ...shopShell, ...shopInside,
+    part(box(sw + .4, .7, sd + .4), R, { x: sx, y: 4.2 + ROAD_UP, z: sz }),
     part(box(sw + .1, .15, sd + .1), 0x7c7f80, { x: sx, y: 4.85 + ROAD_UP, z: sz }),
-    part(box(.12, 2.6, 7), 0x9fc3dc, { x: fx + .05, y: .45 + ROAD_UP, z: sz - 1.2 }), part(box(.14, 2.4, 1.6), 0x5b6d78, { x: fx + .06, y: .3 + ROAD_UP, z: sz + 3.9 }),
+    part(box(.14, 2.4, 1.6), 0x5b6d78, { x: fx + .06, y: .3 + ROAD_UP, z: sz + 3.9 }),
     // the canopy on four posts, white with a yellow and red edge, over two pump islands along the way in (SNIGEL_PUMPS:
     // the cars fill up in the lanes either side of them)
     ...[[-6.5, 0], [6.5, 0], [-6.5, 6], [6.5, 6]].map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x: x + X, z })),
