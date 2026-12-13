@@ -173,7 +173,7 @@ export function excavatorLoader(scale = 1) {
   const lump = mesh(merge([part(cone(.55, .5, 7), 0x9a8a6a, { x: (bb.min.x + bb.max.x) / 2 - PIN[0], y: (bb.min.y + bb.max.y) / 2 - PIN[1] + .15, z: (bb.min.z + bb.max.z) / 2 })]))
   lump.castShadow = false; ud.bucket.add(lump)
   return {
-    g, lump, pivot, upper: ud.upper,
+    g, lump, pivot, upper: ud.upper, scale,
     reach(yaw, d, h, curl) {
       ud.upper.rotation.y = yaw
       const { boom, stick } = armIK(d / scale, h / scale)

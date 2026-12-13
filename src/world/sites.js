@@ -332,22 +332,24 @@ function loaderArm(ld, toHeap) {
   // the loader's two poses: at the heap (its near side, a little up it) and over a truck's bed; f runs through one
   // bucketful while a truck is loaded (vehicles.js LOADING): swing over (to .3), tip (.3 to .55), swing back (to .85), dig
   const heapD = Math.hypot(...toHeap)
-  const heapPose = { yaw: Math.atan2(-toHeap[1], toHeap[0]), d: heapD - 3.4 - ld.pivot.x, h: -.9 }
-  const cur = { yaw: heapPose.yaw, d: heapPose.d, h: heapPose.h + 1.5, curl: .3 }
+  // (its reach as the old loader's, made for one at size 1: scaled with it)
+  const k = ld.scale
+  const heapPose = { yaw: Math.atan2(-toHeap[1], toHeap[0]), d: heapD - 3.4 * k - ld.pivot.x, h: -.9 * k }
+  const cur = { yaw: heapPose.yaw, d: heapPose.d, h: heapPose.h + 1.5 * k, curl: .3 }
   const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _box = new THREE.Box3()
   let tipped = false
   return (dt, load, emit, calm, night = 0) => {
-    let want = { ...heapPose, h: heapPose.h + 1.6, curl: .3 }, lump = true
+    let want = { ...heapPose, h: heapPose.h + 1.6 * k, curl: .3 }, lump = true
     if (load) {
       // the bed, in the loader's frame
       _box.setFromObject(load.obj.userData.load).getCenter(_v); ld.g.updateWorldMatrix(true, false); ld.g.worldToLocal(_v)
-      const dx = _v.x, dz = _v.z, over = { yaw: Math.atan2(-dz, dx), d: Math.hypot(dx, dz) - ld.pivot.x + .4, h: _v.y - ld.pivot.y + 2.4 }
+      const dx = _v.x, dz = _v.z, over = { yaw: Math.atan2(-dz, dx), d: Math.hypot(dx, dz) - ld.pivot.x + .4 * k, h: _v.y - ld.pivot.y + 2.4 * k }
       const f = load.f, sm = (a, b) => smooth(a, b, f)
       const mix = (A, B, k) => ({ yaw: A.yaw + Math.atan2(Math.sin(B.yaw - A.yaw), Math.cos(B.yaw - A.yaw)) * k, d: lerp(A.d, B.d, k), h: lerp(A.h, B.h, k) })
       if (f < .3) want = { ...mix(want, over, sm(.02, .3)), curl: .3 }
       else if (f < .55) { want = { ...over, curl: .3 - 1.9 * Math.sin(Math.PI * sm(.3, .55)) }; lump = f < .4 }
       else if (f < .85) { want = { ...mix(over, heapPose, sm(.55, .85)), curl: .2 }; lump = false }
-      else { want = { ...heapPose, h: heapPose.h + Math.sin(Math.PI * sm(.85, 1)) * -.4, curl: .2 + sm(.88, 1) * .3 }; lump = f > .95 }
+      else { want = { ...heapPose, h: heapPose.h + Math.sin(Math.PI * sm(.85, 1)) * -.4 * k, curl: .2 + sm(.88, 1) * .3 }; lump = f > .95 }
       if (f >= .38 && f < .55 && !tipped) { tipped = true; if (!calm) { ld.lip(_w); emit.burst(_w.x, _w.y - 1, _w.z, 12, { color: load.snow ? 0xf4f8fc : 0x9a8a6a, size: 1.4, grow: 3, life: 1, rise: 2, speed: 4, alpha: .8 }) } }
       if (f > .6) tipped = false
     }
@@ -368,8 +370,8 @@ function loaderArm(ld, toHeap) {
 // update(dt, loads): loads, vehicles.dumpers.stopLoads(), the trucks being loaded at stops ({ obj, f, at })
 function stopSite(L, id, sp, e) {
   const kind = id.split(':')[0], [a, b] = sp, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
-  // (beside where the truck stands, back from the end: the loader 7 out to the side, its heap 6.5 further)
-  const spot = side => { const n = [-u[1] * side, u[0] * side], c = [e[0] + n[0] * 7 - u[0] * 4, e[1] + n[1] * 7 - u[1] * 4]; return { c, n, heap: [c[0] + n[0] * 6.5 - u[0] * 1, c[1] + n[1] * 6.5 - u[1] * 1] } }
+  // (beside where the truck stands, back from the end: the loader 5.5 out to the side, its heap 6.5 further)
+  const spot = side => { const n = [-u[1] * side, u[0] * side], c = [e[0] + n[0] * 5.5 - u[0] * 4, e[1] + n[1] * 5.5 - u[1] * 4]; return { c, n, heap: [c[0] + n[0] * 6.5 - u[0] * 1, c[1] + n[1] * 6.5 - u[1] * 1] } }
   const dry = ([x, z]) => !L.isWater?.(x, z) && L.roadD(x, z) > 4
   const { c, n, heap } = [spot(1), spot(-1)].find(q => dry(q.c) && dry(q.heap)) ?? spot(1)
   const g = new THREE.Group(); g.position.set(c[0], L.height(c[0], c[1]) + .1, c[1])
@@ -417,9 +419,9 @@ function stopSite(L, id, sp, e) {
 // loading spot (SCHAKT_YARD): it fills each dump truck that comes home (update, from vehicles.dumpers.loading()), and
 // the trucks park in the bays on the east side when the drivers have had enough
 const SCHAKT_MAX = 6
-// the excavators that fill the trucks (at Box and the winter round's stops): bigger than the one the low-loader carries
-// (BIG_SIZE), to reach over a truck's bed from beside it
-const LOADER_SIZE = 1
+// the excavators that fill the trucks (at Box and the winter round's stops): at the trucks' size, like the one the
+// low-loader carries
+const LOADER_SIZE = BIG_SIZE
 function schakt(L) {
   const g = new THREE.Group(), Y = SCHAKT_YARD, [x0, x1, z0, z1] = Y.slab, GRAV = 0xb59a6a, FENCE = 0xd9573f
   const fr = [schaktAt, SITES.schakt], y0 = L.height(...SITES.schakt), gy = (x, z) => L.height(...schaktAt(x, z)) - y0
