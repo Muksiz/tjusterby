@@ -367,7 +367,7 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 @keyframes globeTurn{to{transform:rotateZ(-24deg) rotateX(-16deg) rotateY(360deg)}}
 .gyro,.gimbal,.dial{transform-style:preserve-3d}
 .gimbal,.dial{position:absolute}
-/* a ring or the dial is solid: its faces stand apart with darker silver between */
+/* a ring is solid: its faces stand apart with darker silver between */
 .compass b{border:.9cqw solid var(--deep)}
 .gimbal>svg:first-child{translate:0 0 1cqw}
 .gimbal>svg:nth-of-type(2){translate:0 0 -1cqw}
@@ -376,13 +376,10 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .dial{inset:9.5%;transform:rotateX(-30deg) rotateZ(-20deg);animation:dialTurn 19s linear infinite}
 .gimbal>b:nth-of-type(1){translate:0 0 -.5cqw}
 .gimbal>b:nth-of-type(3){translate:0 0 .5cqw}
-.dial b{border-color:var(--mid)}
-.dial b:nth-child(1){translate:0 0 -1.65cqw}
-.dial b:nth-child(2){translate:0 0 -1.1cqw}
-.dial b:nth-child(3){translate:0 0 -.55cqw}
-.dial b:nth-child(5){translate:0 0 .55cqw}
-.dial b:nth-child(6){translate:0 0 1.1cqw}
-.dial b:nth-child(7){translate:0 0 1.65cqw}
+/* the dial's side wall stands on its edge, between its two faces (stacked discs showed gaps seen edge-on): each strip,
+   2π/48 of the diameter wide and a touch more, at the top of a box turned round the dial */
+.rim,.rim i{position:absolute;inset:0;transform-style:preserve-3d}
+.rim i::after{content:"";position:absolute;left:46.65%;width:6.7%;top:-2.2cqw;height:4.4cqw;background:var(--mid);transform:rotateX(90deg)}
 /* the browser draws a turning layer once, flat, and then tilts that picture: the dial's are drawn at twice the size and scaled
    down, or the letters blur (will-change stops Chromium from drawing them at the smaller size after all) */
 .dial svg{inset:-50%;width:200%;height:200%;scale:.5;will-change:transform}
