@@ -235,7 +235,7 @@ describe('groundCamera (issue #214)', () => {
     }
   })
 
-  test('target glides along the view ray onto the sea so C can descend all the way to the water', () => {
+  test('target glides along the view ray onto the sea so F can descend all the way to the water', () => {
     const sea = (_x, z) => z > 0 ? 15 : 0
     const target = { x: 0, y: 15, z: 50 }
     const camera = { x: 0, y: 45, z: 150 }
@@ -248,7 +248,7 @@ describe('groundCamera (issue #214)', () => {
     expect(camera.y).toBeCloseTo(45, 9)
     expect(target.y).toBeCloseTo(0, 1)
     keys.up(ev('KeyW'))
-    keys.down(ev('KeyC'))
+    keys.down(ev('KeyF'))
     for (let i = 0; i < 180; i++) {
       keyStep(keys, camera, target, 1 / 60, null, range)
       groundCamera(camera, target, sea, 1 / 60, range)
@@ -292,10 +292,10 @@ describe('groundCamera (issue #214)', () => {
     }
   })
 
-  test('Space climbs monotonically straight up over bumpy hills and steep cliffs do not oscillate at low fps', () => {
+  test('R climbs monotonically straight up over bumpy hills and steep cliffs do not oscillate at low fps', () => {
     const bumpy = (_x, z) => 5 + 4 * Math.sin(z * .1)
     const keys = createKeys()
-    keys.down(ev('Space'))
+    keys.down(ev('KeyR'))
     const target = { x: 0, y: bumpy(0, 0), z: 0 }
     const camera = { x: 0, y: bumpy(0, 0) + 30, z: 100 }
     let prevY = camera.y

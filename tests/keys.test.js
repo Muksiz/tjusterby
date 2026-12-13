@@ -23,16 +23,10 @@ describe('the keys', () => {
     for (const c of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE']) k.down(ev(c))
     expect([...k.held].sort()).toEqual(['back', 'fwd', 'left', 'right', 'turnL', 'turnR'])
   })
-  test('each pair of height keys stays active until both are released', () => {
-    for (const [first, second, action] of [['KeyR', 'Space', 'up'], ['KeyC', 'KeyF', 'down']]) {
-      const k = createKeys()
-      k.down(ev(first)); k.down(ev(second))
-      expect([...k.held]).toEqual([action])
-      k.up(ev(first))
-      expect([...k.held]).toEqual([action])
-      k.up(ev(second))
-      expect(k.active).toBe(false)
-    }
+  test('Space and C do not move the camera', () => {
+    const k = createKeys()
+    for (const c of ['Space', 'KeyC']) expect(k.down(ev(c))).toBe(false)
+    expect(k.active).toBe(false)
   })
   test('Ctrl alone does nothing', () => {
     const k = createKeys()
@@ -145,8 +139,8 @@ describe('a frame of it on the camera', () => {
     close(target.z, -5); close(camera.z - target.z, 70)
     expect(keyStep(k, camera, target, .1, b)).toBe(false)
   })
-  test('R and Space rise straight up and C and F sink straight down: camera x and z stay, and the view angle stays', () => {
-    for (const [code, sign] of [['Space', 1], ['KeyR', 1], ['KeyC', -1], ['KeyF', -1]]) {
+  test('R rises straight up and F sinks straight down: camera x and z stay, and the view angle stays', () => {
+    for (const [code, sign] of [['KeyR', 1], ['KeyF', -1]]) {
       const k = createKeys(), { camera, target } = cam()
       k.down(ev(code))
       expect(keyStep(k, camera, target, .5)).toBe(true)
@@ -156,12 +150,12 @@ describe('a frame of it on the camera', () => {
       // same view angle: (camera - target) scaled by s
       close((camera.y - target.y) / (camera.z - target.z), 50 / 70)
     }
-    const k = createKeys(); k.down(ev('Space')); k.down(ev('KeyC'))
+    const k = createKeys(); k.down(ev('KeyR')); k.down(ev('KeyF'))
     expect(keyMove(k.held, { theta: 0, dist: 100, dt: .1 }).zoom).toBe(1)
   })
   test('rising and sinking stop at the zoom limits', () => {
     const range = { min: 40, max: 120 }
-    for (const [code, to] of [['Space', 120], ['KeyF', 40]]) {
+    for (const [code, to] of [['KeyR', 120], ['KeyF', 40]]) {
       const k = createKeys(), { camera, target } = cam()
       k.down(ev(code))
       for (let i = 0; i < 60; i++) keyStep(k, camera, target, .1, null, range)

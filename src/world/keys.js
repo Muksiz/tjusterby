@@ -3,7 +3,7 @@
 // The keys are read by where they sit on the keyboard (KeyboardEvent.code, named after a US QWERTY board), not by the
 // letter they type, so the keys in the WASD places move the camera on any layout: Dvorak's "," "a" "o" "e", AZERTY's
 // "z" "q" "s" "d", Swedish QWERTY's own letters. The arrows do the same; Q and E (also by place) turn the camera round
-// the point it looks at; Space or R raises it and C or F lowers it (camera x and z stay, shifting
+// the point it looks at; R raises it and F lowers it (camera x and z stay, shifting
 // the point looked at on the ground to keep the view angle); hold Shift to go faster.
 //
 // createKeys(): which of those keys are held (keys.down(e), keys.up(e), keys.clear(); down and up say whether the key
@@ -15,7 +15,7 @@ export const KEY_ACTIONS = {
   KeyA: 'left', ArrowLeft: 'left',
   KeyD: 'right', ArrowRight: 'right',
   KeyQ: 'turnL', KeyE: 'turnR',
-  Space: 'up', KeyR: 'up', KeyC: 'down', KeyF: 'down',
+  KeyR: 'up', KeyF: 'down',
   ShiftLeft: 'fast', ShiftRight: 'fast',
 }
 // speed: SPEED camera-distances a second (so it feels the same zoomed in or out), FAST times that with Shift; TURN
@@ -29,7 +29,7 @@ export const forCamera = (e, typing = false) => !typing && !e.ctrlKey && !e.meta
 
 // typing for the key event e, given the element with the page's focus (el) and whether it was reached by keyboard
 // (byKey: it matches :focus-visible): a field takes every key; a button, link or the like reached with Tab takes Space
-// (a button only clicked keeps the focus, but Space should move the camera then, not press it again)
+// (a button only clicked keeps the focus, but Space should follow a vehicle then, not press it again)
 export function keyTyping(e, el, byKey = false) {
   if (!el) return false
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable) return true

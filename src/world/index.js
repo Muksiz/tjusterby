@@ -795,7 +795,7 @@ export async function createWorld(container, hooks, opts = {}) {
     render: () => renderer.render(where === 'lovisa' ? lv.scene : scene, camera),
   })
   let down = null, mouse = null, hoverAcc = 0
-  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, Space/R up, C/F down, Shift fast;
+  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, R up, F down, Shift fast;
   // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
   const keys = createKeys()
   // (Space and the arrows would scroll the page, and Space press a button just clicked: the camera has them instead)
@@ -803,13 +803,10 @@ export async function createWorld(container, hooks, opts = {}) {
     const a = document.activeElement
     return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible'))
   }
-  const own = e => e.code.startsWith('Arrow') || e.code === 'Space'
-  // Space tapped (let go within SPACE_TAP ms): follow the vehicle nearest the middle of the view, or let go of the one
-  // followed; held longer, the camera up as before. While following, the arrows go to the next vehicle that way on the
+  const own = e => e.code.startsWith('Arrow')
+  // Space: follow the vehicle nearest the middle of the view, or let go of the one followed. While following, the arrows go to the next vehicle that way on the
   // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
   // otherwise)
-  const SPACE_TAP = 250
-  let spaceAt = null, spaceHeld = false
   const mods = e => e.ctrlKey || e.metaKey || e.altKey
   const following = () => follow ?? fly?.follow ?? null
   const letGo = () => { fly = null; follow = null; hooks.onFollow?.(null) }
@@ -831,17 +828,16 @@ export async function createWorld(container, hooks, opts = {}) {
     const i = followDirIndex(list, at, ARROW_DIRS[code](theta))
     if (i >= 0) list[i].go()
   }
-  const spaceHold = now => { if (spaceAt != null && !spaceHeld && now - spaceAt > SPACE_TAP) { spaceHeld = true; keys.down({ code: 'Space', ctrlKey: false, metaKey: false, altKey: false }) } }
   addEventListener('keydown', e => {
-    if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (spaceAt == null) spaceAt = performance.now(); return }
+    if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) spaceTap(); return }
     if (e.code.startsWith('Arrow') && !mods(e) && !typing(e) && following()) { e.preventDefault(); if (!e.repeat) arrowTo(e.code); return }
     if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
   })
   addEventListener('keyup', e => {
-    if (e.code === 'Space' && spaceAt != null) { e.preventDefault(); if (spaceHeld) keys.up(e); else spaceTap(); spaceAt = null; spaceHeld = false; return }
+    if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return } // (some browsers press a focused button on keyup)
     if (keys.up(e) && own(e) && !typing(e)) e.preventDefault()
   })
-  addEventListener('blur', () => { keys.clear(); rightDrag = false; spaceAt = null; spaceHeld = false })
+  addEventListener('blur', () => { keys.clear(); rightDrag = false })
   document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); rightDrag = false } })
   // releasing a right-click drag off the canvas (e.g. over the panel) would open the browser menu; suppress it, and if
   // a menu still opens (Firefox opens it on Shift+right-click regardless), drop held keys so none stick after it closes
@@ -969,7 +965,6 @@ export async function createWorld(container, hooks, opts = {}) {
         followStep(folCam, _fp, camera.position, controls.target, dt)
       }
     }
-    spaceHold(performance.now())
     // (the keyboard moves the camera: that lets go of a vehicle or gull followed, or stops a flight, as a drag would)
     if (!cine && keyStep(keys, camera.position, controls.target, dt, null, { min: controls.minDistance, max: controls.maxDistance })) {
       fly = null
