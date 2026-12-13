@@ -103,16 +103,40 @@ export class Path {
       if (i) this.s[i] = this.s[i - 1] + Math.hypot(this.x[i] - this.x[i - 1], this.z[i] - this.z[i - 1])
     }
     this.len = this.s[n - 1]
+    // (the last index found: most lookups land on it or a neighbour, so index tries those before searching)
+    this.hint = 0
   }
+  // the last point at or before s (0 before the start; at most the last but one): the hint and its neighbours first,
+  // then a binary search, always the same answer as the search alone
   index(s) {
+    const S = this.s, n2 = this.n - 2
+    let h = this.hint
+    if (h >= 0 && h <= n2) {
+      if (S[h] <= s) {
+        if (h === n2 || S[h + 1] > s) return h
+        if (++h === n2 || S[h + 1] > s) return (this.hint = h)
+      } else if (h > 0 && S[h - 1] <= s) return (this.hint = h - 1)
+    }
     let lo = 0, hi = this.n - 1
-    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.s[m] <= s) lo = m; else hi = m }
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m }
+    this.hint = lo
     return lo
+  }
+  // index from a known index i0 of an arc length at or before s (walking on, as fill does; a search past a few points)
+  indexFrom(i0, s) {
+    const S = this.s, n2 = this.n - 2
+    let i = i0
+    for (let k = 0; k < 8; k++) { if (i >= n2 || S[i + 1] > s) return i; i++ }
+    return this.index(s)
   }
   // writes position into out (array [x,y,z]) for arc length s (clamped)
   at(s, out = [0, 0, 0]) {
     s = clamp(s, 0, this.len)
-    const i = this.index(s), j = Math.min(i + 1, this.n - 1), d = this.s[j] - this.s[i], t = d > 0 ? (s - this.s[i]) / d : 0
+    return this.atIndex(this.index(s), s, out)
+  }
+  // (at, its index i already known: s clamped)
+  atIndex(i, s, out) {
+    const j = Math.min(i + 1, this.n - 1), d = this.s[j] - this.s[i], t = d > 0 ? (s - this.s[i]) / d : 0
     out[0] = lerp(this.x[i], this.x[j], t); out[1] = lerp(this.y[i], this.y[j], t); out[2] = lerp(this.z[i], this.z[j], t)
     return out
   }
@@ -131,7 +155,9 @@ export class Path {
   }
   // unit direction (dx, dz) averaged over a window around s
   dir(s, w = 3, out = [0, 0]) {
-    const a = this.at(s - w, _a), b = this.at(s + w, _b)
+    // (the far end found by walking on from the near one's index: both the same as two lookups)
+    const s0 = clamp(s - w, 0, this.len), s1 = clamp(s + w, 0, this.len), i0 = this.index(s0)
+    const a = this.atIndex(i0, s0, _a), b = this.atIndex(s1 >= s0 ? this.indexFrom(i0, s1) : this.index(s1), s1, _b)
     const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1
     out[0] = dx / l; out[1] = dz / l
     return out
@@ -139,6 +165,8 @@ export class Path {
   // point at s shifted sideways (to the right of travel direction) by off
   side(s, off, out = [0, 0, 0]) {
     this.at(s, out)
+    // (no offset: the point itself, the direction not needed)
+    if (off === 0) return out
     const d = this.dir(s, 3, _d)
     out[0] += -d[1] * off; out[2] += d[0] * off
     return out

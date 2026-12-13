@@ -4,7 +4,7 @@
 // amber, then red all round for a moment. vehicles.js keeps the cars, the trucks and the buses to them (stop).
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
-import { part, merge, box, mesh } from './kit.js'
+import { part, merge, box, MAT } from './kit.js'
 import { clamp } from './geo.js'
 import { BOX } from './traffic.js'
 import { CYCLE, phaseState, newSignal, stepSignal, approachLoad, skipSide, skippedState, RIVAL_R, markGreen, greenStep, toldStop, mainStreets } from './signal.js'
@@ -31,8 +31,9 @@ export function buildLights(L, root) {
     const a = R.line[i], b = R.line[i + 1], u = clamp((s - R.s[i]) / ((R.s[i + 1] - R.s[i]) || 1), 0, 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
     return { i, x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l }
   }
-  const housing = [], heads = []
-  const mats = () => LAMP.map(c => standardMat({ color: 0x2a2a2a, emissive: c, emissiveIntensity: 0, roughness: .4 }))
+  // every post on the map: { x, y, z, yaw, light, ph }, drawn together at the end (postMeshes: litM, darkM)
+  const posts = [], ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
+  let litM = [], darkM = null, lampsDirty = false
   const lampGeo = new THREE.CylinderGeometry(.2, .2, .12, 12).rotateZ(Math.PI / 2)
   let k = 0
   for (const [thru, other] of L.map.lights ?? []) {
@@ -42,7 +43,7 @@ export function buildLights(L, root) {
     // (the streets on the through phase: the through street, and the one straight on from it where it ends here)
     const arms = node.m.flatMap(m => (m.end === null ? [1, -1] : m.end === 0 ? [-1] : [1]).map(dir => { const q = atS(G.roads[m.id], m.s - dir * 12); return { id: m.id, a: Math.atan2(q.z - node.p[1], q.x - node.p[0]) } }))
     const main = mainStreets(arms, thru)
-    const light = { node, x: node.p[0], z: node.p[1], thru, main, phaseOf: id => main.has(id) ? 0 : 1, stop, sig: newSignal((k++ * 7.3) % CYCLE), mats: [mats(), mats()], ways: [[], []], asked: [0, 0], own: [0, 0], skip: false, g0: false }
+    const light = { node, x: node.p[0], z: node.p[1], thru, main, phaseOf: id => main.has(id) ? 0 : 1, stop, sig: newSignal((k++ * 7.3) % CYCLE), posts: [[], []], lit: [null, null], ways: [[], []], asked: [0, 0], own: [0, 0], skip: false, g0: false }
     list.push(light)
     // every way in: along each member road towards the node (both ways along a road that runs through it)
     for (const m of node.m) {
@@ -62,11 +63,8 @@ export function buildLights(L, root) {
         // on the right of the traffic coming in (right of travel: (-tz, tx)), facing it
         const x = p.x - tz * off, z = p.z + tx * off, yaw = Math.atan2(tz, -tx)
         const y = raised ? Math.max(L.height(x, z), L.net.surfaceY(m.id, p.x, p.z) - .2) : L.height(x, z)
-        const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; root.add(g)
-        housing.push({ g, geo: merge([
-          part(box(.25, 4.2, .25), 0x6f7478), part(box(.4, 1.6, .7), 0x1f2224, { y: 3.6 }), part(box(.06, 1.8, .9), 0x111314, { x: -.22, y: 3.5 }),
-        ]) })
         const ph = light.phaseOf(m.id)
+        posts.push({ x, y, z, yaw, light, ph })
         // the way in, back along the road from the stop line, for counting the queue on it
         const way = []
         for (let b = 0; b < WAY_BACK && (dir > 0 ? m.s - stop - b > 0 : m.s + stop + b < R.len); b += WAY_STEP) {
@@ -74,15 +72,10 @@ export function buildLights(L, root) {
           way.push({ x: q.x, z: q.z, tx: q.dx * dir, tz: q.dz * dir, len: WAY_STEP })
         }
         light.ways[ph].push(way)
-        LAMP.forEach((_, i) => {
-          const lamp = new THREE.Mesh(lampGeo, light.mats[ph][i])
-          lamp.position.set(.24, 4.85 - i * .5, 0); g.add(lamp)
-        })
-        heads.push(g)
       }
     }
   }
-  for (const { g, geo } of housing) { const m = mesh(geo); g.add(m) }
+  postMeshes(posts, lampGeo, root)
   // lights close together on the same through road (in Borgå, the three on r0 where r9, r7 and r3 meet it) run as one, on
   // one clock: the through road green at all of them at once, so a queue let go at one isn't stopped at the next, and the
   // all-red waits for every box in the group to clear
@@ -95,6 +88,80 @@ export function buildLights(L, root) {
   // (at a light of a group that skips its other road this cycle, signal.js skipSide: its through road stays green)
   const state = (light, ph) => light.skip ? skippedState(ph) : phaseState(light.sig.tau, ph)
   const byNode = new Map(list.map(l => [l.node, l]))
+  // a vehicle near enough one of light l's ways in to count for its queue: within its ways in, WAY_BACK and a piece back
+  // from its box and a lane to the side, and a little
+  const near = (l, v) => { const r = l.stop + WAY_BACK + WAY_STEP + 8; return Math.abs(v.x - l.x) < r && Math.abs(v.z - l.z) < r }
+  // a group's box round all its lights' squares (near's bounds), on its first light: made once, again if the group changes
+  function groupBox(light) {
+    const grp = light.group
+    if (light.nbox && light.nboxOf === grp && light.nboxN === grp.length) return light.nbox
+    const b = [Infinity, Infinity, -Infinity, -Infinity]
+    for (const l of grp) {
+      const r = l.stop + WAY_BACK + WAY_STEP + 8
+      b[0] = Math.min(b[0], l.x - r); b[1] = Math.min(b[1], l.z - r); b[2] = Math.max(b[2], l.x + r); b[3] = Math.max(b[3], l.z + r)
+    }
+    light.nbox = b; light.nboxOf = grp; light.nboxN = grp.length
+    return b
+  }
+  // the ways in of a group's green phase g ({ way, x, z, stop }, its lights in order; on phase 1 not a light that skips
+  // it), kept per phase and pattern of skips: the same each frame until one changes (the green's controller, ctl, keeps
+  // indices into it, not the list)
+  function greenWays(light, g) {
+    const grp = light.group
+    let key = g
+    if (g) for (let k = 0; k < grp.length; k++) if (grp[k].skip) key += 2 << k
+    if (light.gwaysOf !== grp || light.gwaysN !== grp.length) { light.gways = new Map(); light.gwaysOf = grp; light.gwaysN = grp.length }
+    let ways = light.gways.get(key)
+    if (!ways) {
+      ways = grp.flatMap(l => g && l.skip ? [] : l.ways[g].map(way => ({ way, x: l.x, z: l.z, stop: l.stop })))
+      light.gways.set(key, ways)
+    }
+    return ways
+  }
+
+  // The posts, all the map's in five meshes (one draw each, where 39 posts as a housing and three lamps each were 156):
+  // the housings, one instanced mesh; each colour's lit lamps, one each; and all the dark lamps, one. A lamp is in the lit
+  // or the dark one, its matrix zero in the other (as the cars' lamps: vehicles.js), moved only when its phase changes.
+  // (frustumCulled off: they stand all over the map, their matrices moving between meshes; dynamic: the flood leaves them)
+  function postMeshes(posts, lampGeo, root) {
+    const n = Math.max(1, posts.length), geo = merge([
+      part(box(.25, 4.2, .25), 0x6f7478), part(box(.4, 1.6, .7), 0x1f2224, { y: 3.6 }), part(box(.06, 1.8, .9), 0x111314, { x: -.22, y: 3.5 }),
+    ])
+    const housing = new THREE.InstancedMesh(geo, MAT.vc, n)
+    housing.castShadow = housing.receiveShadow = true
+    litM = LAMP.map(c => new THREE.InstancedMesh(lampGeo, standardMat({ color: 0x2a2a2a, emissive: c, emissiveIntensity: 2.4, roughness: .4 }), n))
+    darkM = new THREE.InstancedMesh(lampGeo, standardMat({ color: 0x2a2a2a, roughness: .4 }), n * 3)
+    const o = new THREE.Object3D(), lampAt = new THREE.Matrix4()
+    posts.forEach((p, k) => {
+      o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.yaw, 0); o.updateMatrix()
+      housing.setMatrixAt(k, o.matrix)
+      p.k = k
+      p.m = [0, 1, 2].map(i => o.matrix.clone().multiply(lampAt.makeTranslation(.24, 4.85 - i * .5, 0)))
+      for (let i = 0; i < 3; i++) { litM[i].setMatrixAt(k, ZERO); darkM.setMatrixAt(k * 3 + i, p.m[i]) }
+      p.light.posts[p.ph].push(p)
+    })
+    for (const m of [housing, ...litM, darkM]) {
+      m.count = m === darkM ? posts.length * 3 : posts.length
+      m.frustumCulled = false; m.userData.dynamic = true
+      m.instanceMatrix.needsUpdate = true
+      root.add(m)
+    }
+  }
+  // post p's lamps: lamp `lit` lit (0 red, 1 amber, 2 green), the others dark (-1: all dark)
+  function showLamp(p, lit) {
+    for (let i = 0; i < 3; i++) {
+      litM[i].setMatrixAt(p.k, i === lit ? p.m[i] : ZERO)
+      darkM.setMatrixAt(p.k * 3 + i, i === lit ? ZERO : p.m[i])
+    }
+    lampsDirty = true
+  }
+  function lampsDone() {
+    if (!lampsDirty) return
+    for (const m of litM) m.instanceMatrix.needsUpdate = true
+    darkM.instanceMatrix.needsUpdate = true
+    lampsDirty = false
+  }
+
   return {
     list,
     // (by the node itself, or one at the same spot: the traffic graph is built again when the roads change)
@@ -134,11 +201,19 @@ export function buildLights(L, root) {
       // (each group's vehicles: only those near enough one of its lights to be on a way in, the rest left out before
       // counting; in the same order. near(l, v): within its ways in, WAY_BACK and a piece back from its box and a lane
       // to the side, and a little)
-      const near = (l, v) => { const r = l.stop + WAY_BACK + WAY_STEP + 8; return Math.abs(v.x - l.x) < r && Math.abs(v.z - l.z) < r }
-      const nearOf = new Map()
-      if (vs0) for (const light of list) if (light.group[0] === light) nearOf.set(light, vs0.filter(v => light.group.some(l => near(l, v))))
+      // (each group's list kept on its first light and refilled in place, a box round all its lights' squares tried
+      // before them: nothing made each frame)
+      if (vs0) for (const light of list) if (light.group[0] === light) {
+        const out = light.nearVs ??= [], b = groupBox(light), grp = light.group
+        out.length = 0
+        for (let i = 0; i < vs0.length; i++) {
+          const v = vs0[i]
+          if (v.x <= b[0] || v.x >= b[2] || v.z <= b[1] || v.z >= b[3]) continue
+          for (let k = 0; k < grp.length; k++) if (near(grp[k], v)) { out.push(v); break }
+        }
+      }
       for (const light of list) if (light.group[0] === light) {
-        const vs = vs0 && nearOf.get(light)
+        const vs = vs0 && light.nearVs
         // (a phase's queue: summed over the group's lights; not a light that skips the phase: its queue there waits for
         // the next cycle, and holding the others' green for it would only keep it, and the through road at the rest,
         // waiting longer)
@@ -147,7 +222,7 @@ export function buildLights(L, root) {
         const g = phaseState(light.sig.tau, 0) === 'g' ? 0 : phaseState(light.sig.tau, 1) === 'g' ? 1 : -1
         if (g < 0) light.ctl = null
         else if (vs) {
-          const ways = light.group.flatMap(l => g && l.skip ? [] : l.ways[g].map(way => ({ way, x: l.x, z: l.z, stop: l.stop })))
+          const ways = greenWays(light, g)
           if (light.ctl?.ph !== g) light.ctl = markGreen(g, ways, vs)
           want[g] = greenStep(light.ctl, ways, vs, want[1 - g])
         }
@@ -157,7 +232,7 @@ export function buildLights(L, root) {
       }
       // (each light of a group: its own other road empty as the through road's green ends, it skips that phase)
       // (side: the queue on a light's own other road; the rival's, a light of the group closer than RIVAL_R: signal.js)
-      const side = l => Math.max(l.own[1], vs0 ? l.ways[1].reduce((k, w) => k + approachLoad(w, nearOf.get(l.group[0])), 0) : 1)
+      const side = l => Math.max(l.own[1], vs0 ? l.ways[1].reduce((k, w) => k + approachLoad(w, l.group[0].nearVs), 0) : 1)
       for (const light of list) {
         const g0 = phaseState(light.sig.tau, 0) === 'g'
         if (light.group.length > 1 && light.g0 && !g0) {
@@ -167,10 +242,15 @@ export function buildLights(L, root) {
         light.g0 = g0
       }
       for (const light of list) light.own[0] = light.own[1] = 0
-      for (const light of list) for (const ph of [0, 1]) {
-        const s = state(light, ph)
-        light.mats[ph].forEach((m, i) => { m.emissiveIntensity = (i === 0 && s === 'r') || (i === 1 && s === 'y') || (i === 2 && s === 'g') ? 2.4 : 0 })
+      // (each phase's lamp lit: red, amber or green; its posts' lamps moved between the lit and the dark meshes when it
+      // changes)
+      for (const light of list) for (let ph = 0; ph < 2; ph++) {
+        const s = state(light, ph), lit = s === 'r' ? 0 : s === 'y' ? 1 : s === 'g' ? 2 : -1
+        if (light.lit[ph] === lit) continue
+        light.lit[ph] = lit
+        for (const p of light.posts[ph]) showLamp(p, lit)
       }
+      lampsDone()
     },
   }
 }

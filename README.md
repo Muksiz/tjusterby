@@ -50,7 +50,7 @@ tjusterby/
 │   ├── paper.js                    # Borgåbladet: nyheter, insändare och extraupplagor
 │   ├── icons.js                    # SVG-ikoner för byggnader och etappmål
 │   ├── sound.js / radio.js         # Syntetiserat ljud, ambiens och bilradio
-│   ├── style.css                   # Layout, frostat glas, färgteman och mobilvy
+│   ├── style.css                   # Layout, färgteman och mobilvy
 │   ├── data.js / mapdata.js        # Geografi och OpenStreetMap-data (Borgå–Sköldvik)
 │   ├── data-lovisa.js              # Handplacerad geografi och etiketter för Lovisa
 │   ├── mapdata-lovisa.js           # Genererad OpenStreetMap-data för Lovisa

@@ -15,7 +15,7 @@ export function buildOverlay(root, L) {
     el.textContent = text
     layer.appendChild(el)
     const y = Math.max(0, L.height(x, z)) + dy
-    const l = { el, pos: new THREE.Vector3(x, y, z), cls, shown: null }
+    const l = { el, pos: new THREE.Vector3(x, y, z), cls, shown: null, tf: null, op: null }
     labels.push(l)
     return l
   }
@@ -59,10 +59,10 @@ export function buildOverlay(root, L) {
     // [{ text, x, y, z, cls }]: the tags on show now (an empty list hides them all)
     tags(list) {
       tagList = list
-      while (tagEls.length < list.length) { const el = document.createElement('div'); el.className = 'lb3 tag3'; layer.appendChild(el); tagEls.push({ el, text: null, cls: null }) }
+      while (tagEls.length < list.length) { const el = document.createElement('div'); el.className = 'lb3 tag3'; layer.appendChild(el); tagEls.push({ el, text: null, cls: null, shown: null, tf: null }) }
       tagEls.forEach((t, i) => {
         const it = list[i]
-        if (!it) { if (t.text !== null) { t.el.style.display = 'none'; t.text = null } return }
+        if (!it) { if (t.text !== null) { t.el.style.display = 'none'; t.text = null; t.shown = false } return }
         if (t.text !== it.text) { t.el.textContent = t.text = it.text }
         if (t.cls !== (it.cls ?? '')) { t.cls = it.cls ?? ''; t.el.className = `lb3 tag3 ${t.cls}` }
       })
@@ -100,15 +100,19 @@ export function buildOverlay(root, L) {
         if (show !== l.shown) { l.el.style.display = show ? '' : 'none'; l.shown = show }
         if (!show) continue
         const x = (_v.x * .5 + .5) * w, y = (-_v.y * .5 + .5) * h
-        l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
-        l.el.style.opacity = Math.min(1, (far - d) / 160).toFixed(2)
+        // (written only when changed: a camera standing still restyles nothing)
+        const tf = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`, op = Math.min(1, (far - d) / 160).toFixed(2)
+        if (tf !== l.tf) { l.el.style.transform = tf; l.tf = tf }
+        if (op !== l.op) { l.el.style.opacity = op; l.op = op }
       }
       tagList.forEach((it, i) => {
-        const el = tagEls[i].el
+        const t = tagEls[i], el = t.el
         _v.set(it.x, it.y, it.z).project(camera)
-        if (!inViewZ(_v.z, camera) || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) { el.style.display = 'none'; return }
-        el.style.display = ''
-        el.style.transform = `translate(${((_v.x * .5 + .5) * w).toFixed(1)}px, ${((-_v.y * .5 + .5) * h).toFixed(1)}px)`
+        const show = inViewZ(_v.z, camera) && Math.abs(_v.x) <= 1.1 && Math.abs(_v.y) <= 1.1
+        if (show !== t.shown) { el.style.display = show ? '' : 'none'; t.shown = show }
+        if (!show) return
+        const tf = `translate(${((_v.x * .5 + .5) * w).toFixed(1)}px, ${((-_v.y * .5 + .5) * h).toFixed(1)}px)`
+        if (tf !== t.tf) { el.style.transform = tf; t.tf = tf }
       })
       for (let i = pops.length - 1; i >= 0; i--) {
         const p = pops[i]

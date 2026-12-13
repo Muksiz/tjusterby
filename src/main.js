@@ -1292,15 +1292,11 @@ function setTheme(t) {
   world?.setTheme(prefs.theme)
 }
 setTheme(prefs.theme)
-function applyQualityAttr(q) {
-  if (q === 'low') document.documentElement.dataset.quality = 'low'
-  else delete document.documentElement.dataset.quality
-}
-applyQualityAttr(prefs.quality)
 const sheet = $('#settings')
+// (MSAA follows the quality only at load: the rest changes at once, the anti-aliasing after a reload)
 function qualityNote() {
   const changed = Boolean(world && prefs.quality !== quality)
-  $('#qnote').textContent = changed ? 'Upplösning, skuggor, träd, terräng, glas och effekter är redan ändrade. Ladda om kartan för att även byta kantutjämning.' : ''
+  $('#qnote').textContent = changed ? 'Upplösning, skuggor, träd, terräng och effekter är redan ändrade. Ladda om kartan för att även byta kantutjämning.' : ''
   $('#reload').hidden = !changed
 }
 function rendererNote() {
@@ -1334,7 +1330,7 @@ $('#vset').addEventListener('click', () => {
 sheet.addEventListener('change', e => {
   const { name, value } = e.target
   if (name === 'theme') setTheme(value)
-  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; applyQualityAttr(prefs.quality); world?.setQuality(prefs.quality); qualityNote() }
+  if (name === 'quality') { prefs.quality = value === 'low' ? 'low' : 'high'; world?.setQuality(prefs.quality); qualityNote() }
   if (name === 'renderer') { prefs.renderer = value === 'webgl' ? 'webgl' : 'webgpu'; rendererNote() }
   if (name === 'autofollow') { prefs.autoFollow = value === 'on'; world?.setAutoFollow(prefs.autoFollow) }
   if (name === 'debug') { prefs.debug = value === 'on'; setDebug() }
