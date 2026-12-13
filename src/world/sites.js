@@ -457,15 +457,51 @@ export function biltema() {
     // ten bays (infra.routes.coffee), and the lane in front of them, which Biltema's road (r13) comes up into from the east
     ...Array.from({ length: 11 }, (_, k) => part(box(.2, .06, 9), 0xe8e6df, { x: -14.2 + k * 3.2, y: ROAD_UP - .03, z: 5.5 })),
   ]), lot, { shadow: false }))
+  // the real one (Ratsumestarinkatu, Kuninkaanportti): a low blue box with a yellow logo band, a glazed entrance with a
+  // canopy and a cart bay, a loading dock on the side, plant on the flat roof, and a tall pylon sign by the car park
+  const BL = 0x1f5fae, YL = 0xffd21f, GR = 0x7c7f80
   const shed = new THREE.Group()
   shed.add(mesh(merge([
-    part(box(24, 7, 11), 0x1f5fae, { z: -6 }), part(box(24.4, .4, 11.4), 0x7c7f80, { y: 7, z: -6 }),
-    part(box(6, 3.2, .2), 0x9fc3dc, { y: .2, z: -.45 }),
+    part(box(24, 7, 11), BL, { z: -6 }), part(box(24.4, .4, 11.4), GR, { y: 7, z: -6 }),
+    part(box(24.2, .6, 11.2), 0x174a8a, { y: 7.4, z: -6 }),                      // parapet
+    part(box(24.2, .9, .1), 0x174a8a, { y: 0, z: -.4 }),                         // plinth strip
+    part(box(24.2, .35, .12), YL, { y: 3.9, z: -.42 }),                          // yellow stripe along the front
+    // entrance: glazed bay with a canopy on two posts, and a cart bay beside it
+    part(box(7, .3, 2.2), YL, { x: -4, y: 3.4, z: .6 }),
+    ...[-7.3, -.7].map(x => part(box(.2, 3.4, .2), 0xcfd3d6, { x, z: 1.5 })),
+    part(box(3, 1.4, 1.3), 0x9aa0a3, { x: 7, y: 0, z: .3 }),                     // cart shelter
+    part(box(3.2, .15, 1.5), YL, { x: 7, y: 1.4, z: .3 }),
+    // loading dock at the east side: a ramp with two shutter doors
+    part(box(.3, 1.2, 6), 0x9a9d9e, { x: 12.3, y: 0, z: -6 }),
+    ...[-8, -4.5].map(z => part(box(.15, 2.6, 2.2), 0xb8bcbe, { x: 12.2, y: 1.2, z })),
+    // rooftop plant
+    part(box(3.4, 1.3, 2.4), 0xa7adb0, { x: -6, y: 7.4, z: -8 }), part(box(2.6, 1.1, 2), 0xa7adb0, { x: 3, y: 7.4, z: -9 }),
+    part(cyl(.4, .4, 1.2, 8), 0x6e7376, { x: 8, y: 7.4, z: -7 }), part(cyl(.4, .4, 1.2, 8), 0x6e7376, { x: 9.4, y: 7.4, z: -7 }),
+    // wall lights over the entrance
+    ...[-7.5, 0, 7.5].map(x => part(box(.5, .25, .3), 0xeeeeee, { x, y: 5.6, z: -.3 })),
   ])))
-  const sign = signMesh('BILTEMA', 12, 2.2, { w: 512, h: 96, bg: '#1f5fae', fg: '#ffffff', font: '800 66px Rubik, sans-serif' })
-  sign.position.set(0, 5.2, -.38)
+  const glass = new THREE.Mesh(merge([
+    part(box(6.4, 3, .15), 0xffffff, { x: -4, y: .2, z: -.4 }),                  // entrance wall
+    part(box(.12, 1.6, 4.5), 0xffffff, { x: -12.1, y: 1.4, z: -6 }),             // west window strip
+  ]), MAT.glass)
+  shed.add(glass)
+  shed.add(mesh(merge([                                                          // door frames and mullions
+    ...[-6.9, -5.4, -2.6, -1.1, -4].map(x => part(box(.12, 3, .2), 0xcfd3d6, { x, y: .2, z: -.35 })),
+    part(box(6.5, .12, .2), 0xcfd3d6, { x: -4, y: 3.1, z: -.35 }),
+  ])))
+  const sign = signMesh('BILTEMA', 12, 2.2, { w: 512, h: 96, bg: '#1f5fae', fg: '#ffd21f', font: '800 66px Rubik, sans-serif' })
+  sign.position.set(0, 5.4, -.38)
   shed.add(sign)
+  const sub = signMesh('Allt för bilen, hemmet och fritiden', 8, .8, { w: 512, h: 50, bg: '#ffd21f', fg: '#1f5fae', font: '700 30px Rubik, sans-serif' })
+  sub.position.set(6, 4.3, -.37)
+  shed.add(sub)
   g.add(shed)
+  // pylon sign at the car park's west edge, and a few carts by the cart bay
+  const pylon = mesh(merge([part(box(.7, 9, .7), 0x9a9d9e, { x: -17, z: 12 }), part(box(3.4, 2.6, .5), BL, { x: -17, y: 8.5, z: 12 }), part(box(3.6, .4, .6), YL, { x: -17, y: 8.1, z: 12 })]))
+  g.add(pylon)
+  const ps = signMesh('BILTEMA', 3, .9, { w: 256, h: 76, bg: '#1f5fae', fg: '#ffd21f', font: '800 48px Rubik, sans-serif' })
+  ps.position.set(-17, 9.8, 12.3); g.add(ps)
+  g.add(mesh(merge(Array.from({ length: 4 }, (_, i) => part(box(.7, .8, 1), 0xb8bcbe, { x: 6.2 + i * .75, y: .35, z: 1.4 + i * .1 })))))
   const c = crane()
   c.scale.setScalar(.55); c.position.set(15, 0, -14); c.visible = false
   g.add(c)
