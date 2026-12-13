@@ -31,7 +31,8 @@ describe('house styles', () => {
     }
   })
   test('the windows that light up are a night material', () => {
-    expect(NIGHT_MATS.some(([m]) => m === homeMats().lit)).toBe(true)
+    const { lit } = homeMats()
+    expect(NIGHT_MATS.some(([m]) => m === lit)).toBe(true)
   })
 })
 

@@ -156,7 +156,7 @@ function kit() {
     put(METAL, w, .06, .1, d - .04, y + .86)
     for (const k of [-1, 1]) put(CONCRETE, .08, .9, d, d / 2, y + .14, k * (w / 2 - .04))
   }
-  return { out, stacks, flue, add, block, walls, panel, win, row, door, faces, roof, gableRoof, brokenRoof, hipRoof, flatRoof, chimney, corners, boards, courses, porch, balcony }
+  return { out, stacks, flue, casing, add, block, walls, panel, win, row, door, faces, roof, gableRoof, brokenRoof, hipRoof, flatRoof, chimney, corners, boards, courses, porch, balcony }
 }
 
 // every style's builder, at its nominal size (w, d, h)
@@ -556,10 +556,31 @@ const BUILD = {
 }
 const TIMBER_PANEL = 0x9a6a40
 
+// A single-car wing, shared across styles. The front sits proud of the plinth.
+export function garageGeos({ w, d, h }) {
+  const k = kit(), front = k.faces(w, d).front
+  k.walls(w, d, h)
+  k.gableRoof(d, w, h, .86, { ry: Math.PI / 2, over: .22 })
+  k.casing(TRIM, front, 0, 0, 2.94, 2.17)
+  k.panel('fixed', METAL, front, 0, 0, 2.92, 2.16, .08)
+  for (let i = 0; i < 5; i++) k.panel('fixed', 0xd9d5cc, front, 0, .04 + i * .42, 2.86, .395, .095)
+  for (const x of [-.92, 0, .92]) {
+    k.panel('fixed', GLASS, front, x, 1.37, .7, .24, .11)
+    k.casing(TRIM, front, x, 1.37, .7, .24)
+  }
+  k.block('fixed', METAL, .34, .065, .08, 0, .64, d / 2 + .12)
+  k.block('fixed', CONCRETE, 3.1, .55, .4, 0, -.52, d / 2 + .2)
+  return partsOf(k)
+}
+
 // one style's geometry by part ({ wall, roof, fixed, lit, trim }), at its nominal size
 export function homeGeos(name) {
   const k = kit()
   BUILD[name](k, HOME_STYLES[name])
+  return partsOf(k)
+}
+
+function partsOf(k) {
   return Object.fromEntries(HOME_PARTS.filter(p => k.out[p].length).map(p => [p, merge(k.out[p])]))
 }
 

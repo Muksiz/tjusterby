@@ -18,6 +18,7 @@ import { groundOf, ringsOf } from './roadland.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
 import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
+import { planGarages } from './garages.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, shoreStores, placeSigns, onMarket, marketCells, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
@@ -298,16 +299,12 @@ export async function createWorld(container, hooks, opts = {}) {
     for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
     oldPorvooHouses.push(...oldHouses)
   }
-  const houseMesh = buildHouses(scene, houses, L.height)
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
   if (places.sites?.cathedral) {
     const pb = buildPorvooBridges(N, water)
     if (pb.children.length) scene.add(pb)
   }
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
-  // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
-  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses })
-  buildSigns(scene, signs, L.height)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
   if (places.sites?.kungsporten) {
     const [x, z, a] = places.sites.kungsporten, lot = kungsportenLot({ up: ROAD_UP, depth: 4 })
@@ -328,7 +325,13 @@ export async function createWorld(container, hooks, opts = {}) {
     ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
     ...gameFootprints(places.game, places.rooms, []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 })),
     ...globeKeepOut(...globeAt).map(([x, z, r]) => ({ x, z, w: r * 1.42, d: r * 1.42 }))]
-  const allHouses = [...houses, ...oldPorvooHouses]
+  const reserved = houseGrid([...oldPorvooHouses, ...plotPts, ...lotPoints(), ...siteList])
+  const garages = planGarages(houses, { height: L.height, roadD: L.roadD, railD: L.railD, water, free: reserved.free })
+  const houseMesh = buildHouses(scene, houses, L.height, garages)
+  // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
+  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
+  buildSigns(scene, signs, L.height)
+  const allHouses = [...houses, ...oldPorvooHouses, ...garages]
   const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...allHouses, ...siteList])
   let hg = freeOf([])
   {

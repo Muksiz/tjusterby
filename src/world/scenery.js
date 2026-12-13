@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { chunkTreeMat } from '../assets/nature/tree.js'
 import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat, porchGeo, gableTrimGeo } from '../assets/buildings/house.js'
-import { homeGeos, homeMats, homeFlues } from '../assets/buildings/homes.js'
+import { garageGeos, homeGeos, homeMats, homeFlues } from '../assets/buildings/homes.js'
 import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
 import { buildBlockGroup } from '../assets/buildings/block.js'
 import { instanced } from './kit.js'
@@ -550,12 +550,12 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
 // The houses ([{ kind, x, z, w, d, h, a, wall, roof, rh }], the import's houses.json): bodies by kind of wall, gable
 // roofs on those with a roof colour, a chimney on some. Apartment and commercial blocks (kind === 'block') are built
 // with full 3D architectural detail (src/assets/buildings/block.js) and merged into a handful of static meshes.
-export function buildHouses(scene, houses, yAt) {
+export function buildHouses(scene, houses, yAt, garages = []) {
   const { walls, flatRoof } = houseMats(), unit = bodyGeo(), home = bodyGeo(true), g = new THREE.Group()
   g.name = 'houses'
   for (const h of houses) h.y = yAt(h.x, h.z)
   // (a house with a style of its own has its own model, buildHomes; the rest are drawn by kind)
-  const plain = houses.filter(h => !h.style), homeDetails = buildHomes(g, houses.filter(h => h.style), g.smokers = [])
+  const plain = houses.filter(h => !h.style), homeDetails = buildHomes(g, houses.filter(h => h.style), garages, g.smokers = [])
   for (const [k, mat] of Object.entries(walls)) {
     const items = plain.filter(h => h.kind === k)
     if (!items.length) continue
@@ -580,10 +580,17 @@ export function buildHouses(scene, houses, yAt) {
 
 // The styled houses (assets/buildings/homes.js): per style, an instanced mesh per part, the walls and roofs in each
 // house's paint. The close-up trim is a batch of the houses near the camera only, copying their walls' matrices (so it
-// sinks with them in the flood). Fills `smokers` with the chimneys that smoke in winter. Returns the trim's refresh,
-// updateDetails(eye).
-function buildHomes(group, houses, smokers) {
+// sinks with them in the flood). Also draws the garages beside some of them (world/garages.js). Fills `smokers` with
+// the chimneys that smoke in winter. Returns the trim's refresh, updateDetails(eye).
+function buildHomes(group, houses, garages, smokers) {
   const mats = homeMats(), near = []
+  if (garages.length) {
+    for (const [p, geo] of Object.entries(garageGeos(garages[0]))) {
+      const mesh = instanced(geo, mats[p], garages.map(g => ({ x: g.x, y: g.y, z: g.z, ry: g.a, color: g[p] })))
+      mesh.name = `garages-${p}`
+      group.add(mesh)
+    }
+  }
   for (const [name, spec] of Object.entries(HOME_STYLES)) {
     const items = houses.filter(h => h.style === name)
     if (!items.length) continue
