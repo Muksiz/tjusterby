@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { roadBeds, groundAt, ROAD_UP } from '../src/world/ground.js'
 import { groundOf } from '../src/world/roadland.js'
 import { chunkLod, CHUNK, TERRAIN_SUPER } from '../src/world/lod.js'
-import { createTerrain, chunkGeometry, regionGeometry } from '../src/world/terrain.js'
+import { createTerrain, chunkGeometry, regionGeometry, groundGrain } from '../src/world/terrain.js'
 import { MAPS } from '../src/world/scale.js'
 import { buildSky } from '../src/world/sky.js'
 import { DAY_T, NIGHT_T, starLapse } from '../src/world/daytime.js'
@@ -181,6 +181,21 @@ describe('pre-allocated TypedArrays in regionGeometry / chunkGeometry', () => {
     }
     g.dispose()
   })
+})
+
+test('terrain grain repeats across chunks and averages to neutral at a distance', () => {
+  const tile = groundGrain()
+  expect(groundGrain()).toBe(tile)
+  expect(tile.wrapS).toBe(THREE.RepeatWrapping)
+  expect(tile.wrapT).toBe(THREE.RepeatWrapping)
+  expect(tile.generateMipmaps).toBe(true)
+  expect(tile.minFilter).toBe(THREE.LinearMipmapLinearFilter)
+  const { data, width, height } = tile.image
+  expect(data.length).toBe(width * height)
+  const mean = data.reduce((sum, v) => sum + v, 0) / data.length
+  expect(Math.abs(mean - 127.5)).toBeLessThan(1)
+  expect(data.some(v => v < 32)).toBe(true)
+  expect(data.some(v => v > 224)).toBe(true)
 })
 
 describe('createTerrain super-chunks, live LOD, refresh and setQuality', () => {

@@ -9,6 +9,7 @@ import {
 } from 'three/tsl'
 import { standardMat } from './material.js'
 import { chunkLod, CHUNK, TERRAIN_SUPER } from './lod.js'
+import { rng } from './geo.js'
 
 // reusable height-sample scratch buffer so chunk builds do not churn temporary TypedArrays
 let scratchH = new Float32Array(0)
@@ -138,8 +139,24 @@ export function chunkGeometry(ci, cj, q, yAt, rect, tex) {
   return regionGeometry(ci * CHUNK, cj * CHUNK, CHUNK, CHUNK, q, yAt, rect, tex)
 }
 
-// a little noise in the ground's colour close up, so a pixel of the picture (a unit) does not show as a flat square;
-// fades out smoothly with distance from the camera and is skipped altogether on low quality
+// One channel shared by both boards. Mipmaps average the flecks back to neutral as they get smaller than a pixel.
+let grainTile
+export function groundGrain() {
+  if (grainTile) return grainTile
+  const size = 256, r = rng(283)
+  const data = new Uint8Array(size * size)
+  for (let i = 0; i < data.length; i++) data[i] = r() * 256
+  const t = new THREE.DataTexture(data, size, size, THREE.RedFormat)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.generateMipmaps = true
+  t.minFilter = THREE.LinearMipmapLinearFilter
+  t.magFilter = THREE.LinearFilter
+  t.needsUpdate = true
+  grainTile = t
+  return t
+}
+
+// Wider patches and irregular edges fade with distance and are skipped on low quality.
 const terrainHash = Fn(([p]) => fract(sin(dot(mod(p, 289.0), vec2(127.1, 311.7))).mul(43758.5453)))
 const terrainNoise = Fn(([p]) => {
   const i = floor(p), f = fract(p)
@@ -152,6 +169,7 @@ const terrainNoise = Fn(([p]) => {
 })
 
 function detailed(mat, mapTex, tex, uDetail, uCam) {
+  const grain = groundGrain()
   const mapPx = uniform(new THREE.Vector2(1 / tex.w, -1 / tex.h)).setGroup(renderGroup)
   mat.fx.terrain = { key: 'terrain-detail' }
   mat.colorNode = Fn(() => {
@@ -164,12 +182,14 @@ function detailed(mat, mapTex, tex, uDetail, uCam) {
         const wob = vec2(terrainNoise(p.mul(0.9)).sub(0.5), terrainNoise(p.mul(0.9).add(17.3)).sub(0.5)).mul(1.1)
           .add(vec2(terrainNoise(p.mul(2.3)).sub(0.5), terrainNoise(p.mul(2.3).add(5.7)).sub(0.5)).mul(0.25))
         uvOff.assign(wob.mul(mapPx).mul(dFade))
-        const nz = terrainNoise(p.mul(1.7)).mul(0.5)
-          .add(terrainNoise(p.mul(0.43)).mul(0.35))
-          .add(terrainNoise(p.mul(0.09)).mul(0.45))
-        shade.assign(mix(1.0, float(0.86).add(nz.mul(0.2)), dFade))
+        const patches = terrainNoise(p.mul(.43)).mul(.07).add(terrainNoise(p.mul(.09)).mul(.09))
+        shade.assign(mix(1, patches.add(.91), dFade))
       })
     })
+    // Two scales in world space keep fine grit and looser clumps fixed across chunk edges and LOD changes.
+    const fine = texture(grain, positionWorld.xz.mul(1 / 16)).r
+    const coarse = texture(grain, positionWorld.zx.mul(1 / 73)).r
+    shade.addAssign(fine.sub(.5).mul(.32).add(coarse.sub(.5).mul(.18)))
     const sampled = texture(mapTex, uv().add(uvOff))
     return vec4(sampled.rgb.mul(shade), sampled.a)
   })()
