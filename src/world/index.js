@@ -22,6 +22,8 @@ import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
 import { planGarages } from './garages.js'
 import { plantChunk, houseGrid } from './forest.js'
+import { createPlants } from './plants.js'
+import { growsAt } from './plantplan.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, shoreStores, placeSigns, onMarket, marketCells, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
@@ -497,13 +499,20 @@ export async function createWorld(container, hooks, opts = {}) {
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
   const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
+  // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
+  const plants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants') ? null : createPlants(scene, {
+    yAt: drawnY, low: curQuality === 'low',
+    grows: (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? growsAt(idx[j * G.w + i]) : -1 },
+    free: (x, z) => L.roadD(x, z) > .8 && L.railD(x, z) > 2.5 && hg.free(x, z, .5) && !L.keepOut(x, z, .5) && !(flood?.on && flood.wet(x, z)),
+  })
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
   // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
   // keeps its ground
   // (oldK: how many of this map's units to one of the old board's: hamC and oldK above)
   flood = buildFlood(L, scene, {
     groundCanvas: cv, groundTex: terrain.texture, texScale: 1, board: { x0: G.x0, z0: G.z0 }, emit, at: hamC, R: 58 * oldK, H: 6, sunk: cuts.flood.streets,
-    chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b); waterLook.refresh(...b) } },
+    chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b); plants?.refresh(...b); waterLook.refresh(...b) } },
   })
   // (its roads go under with it: a copy of each, which the flood sinks, shown in place of the road while the sea is in)
   const sunkRoads = new THREE.Group()
@@ -520,7 +529,7 @@ export async function createWorld(container, hooks, opts = {}) {
     infra.refresh({ changed: ids })
     const box = [Infinity, Infinity, -Infinity, -Infinity]
     for (const id of ids) for (const p of L.net.N.segs[id]?.pts ?? []) { box[0] = Math.min(box[0], p[0] - 16); box[1] = Math.min(box[1], p[1] - 16); box[2] = Math.max(box[2], p[0] + 16); box[3] = Math.max(box[3], p[1] + 16) }
-    if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box) }
+    if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box); plants?.refresh(...box) }
     snowifyScene(scene); gemifyScene(scene)
   }
   for (const o of [sites.bar, sites.gupiLow]) if (o) flood.add(o)
@@ -1148,6 +1157,7 @@ export async function createWorld(container, hooks, opts = {}) {
     houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist, camera)
+    plants?.update(controls.target, dist, winterK > .5)
     overlay.update(camera, VW, VH, dt)
     // (the world shudders while GEM-1's front moves)
     const quake = reduce ? 0 : gem.shake
@@ -1196,7 +1206,7 @@ export async function createWorld(container, hooks, opts = {}) {
     for (const id of [...(change.segs ?? []), ...(change.changed ?? [])]) if (segs[id]) grow(segs[id].pts)
     for (const id of change.removed ?? []) if (was[id]) grow(was[id].pts)
     for (const nid of change.nodes ?? []) { const n = L.net.N.nodes[nid]; if (n) grow([[n.x, n.z]]) }
-    if (box[0] < box[2]) { const [x0, z0, x1, z1] = box; terrain.refresh(x0, z0, x1, z1); forest.refresh(x0, z0, x1, z1) }
+    if (box[0] < box[2]) { const [x0, z0, x1, z1] = box; terrain.refresh(x0, z0, x1, z1); forest.refresh(x0, z0, x1, z1); if (bd.scene === scene) plants?.refresh(x0, z0, x1, z1) }
     snowifyScene(bd.scene)
     if (bd.scene === scene) gemifyScene(bd.scene)
     return change
@@ -1425,6 +1435,7 @@ export async function createWorld(container, hooks, opts = {}) {
       scene.environmentIntensity = shadowOn ? .5 : 0
       terrain.setQuality(low)
       forest.setQuality(low)
+      plants?.setQuality(low)
       roads.setQuality(low)
       winter.setQuality(curQuality)
       globe.setQuality(curQuality)
