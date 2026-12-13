@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, positionGeometry, texture, uv, vec2, vec3, mix, smoothstep, max, pow, float, dot, exp, varying } from 'three/tsl'
 import { smooth, rng } from './geo.js'
+import { aurora, meteors, openSky } from './nightfx.js'
 
 const U = value => uniform(value).setGroup(renderGroup)
 const colour = () => U(new THREE.Color())
@@ -76,6 +77,9 @@ export function atmosphere(map, moonMap, bg) {
   mesh.renderOrder = 100
   const bolt = lightning()
   mesh.add(bolt)
+  const shown = openSky({ map, drift, cumulus, storm, moon, lit, radius: MOON_RADIUS })
+  const lights = aurora(shown), shower = meteors(shown)
+  mesh.add(lights.mesh, shower.mesh)
   const tmp = new THREE.Color()
   let lastStrike = -1
   function tint(u, clear, am, pm, dawn, low, day) {
@@ -140,5 +144,5 @@ export function atmosphere(map, moonMap, bg) {
     mesh.position.copy(eye)
     mesh.scale.setScalar(Math.min(18000, far * .92))
   }
-  return { mesh, apply, setMoon, sun: sun.value, glow: glow.value }
+  return { mesh, apply, setMoon, aurora: lights, meteors: shower, sun: sun.value, glow: glow.value }
 }

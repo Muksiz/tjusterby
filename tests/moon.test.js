@@ -1,8 +1,7 @@
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { moonAt, sunAt, buildSky, MOON_LOW, MOON_RISE } from '../src/world/sky.js'
-import { createBloodMoon, BLOOD_CHANCE, BLOOD_EASE, CYCLE, DAY_T, NIGHT_T } from '../src/world/daytime.js'
-import { rng } from '../src/world/geo.js'
+import { DAY_T, NIGHT_T } from '../src/world/daytime.js'
 import './canvas-stub.js'
 
 describe('the moon\'s path', () => {
@@ -24,55 +23,6 @@ describe('the moon\'s path', () => {
       expect(m[1]).toBeLessThanOrEqual(MOON_LOW + MOON_RISE + 1e-9)
     }
     expect(moonAt(.71)[0] * sunAt(.69).dir[0]).toBeLessThan(0)
-  })
-})
-
-describe('the blood moon', () => {
-  // runs the clock for seconds at one darkness, returning the last redness
-  const run = (moon, seconds, night, dt = .5) => { let a = 0; for (let t = 0; t < seconds; t += dt) a = moon(dt, night); return a }
-
-  test('rolls as a night begins and eases to red', () => {
-    let rolls = 0
-    const moon = createBloodMoon(() => { rolls++; return 0 })
-    expect(run(moon, 60, 0)).toBe(0)
-    expect(rolls).toBe(0)
-    expect(moon(1, 1)).toBeCloseTo(1 / BLOOD_EASE)
-    expect(run(moon, BLOOD_EASE, 1)).toBe(1)
-    expect(rolls).toBe(1)
-  })
-
-  test('switching the time back and forth does not roll again', () => {
-    let rolls = 0
-    const moon = createBloodMoon(() => { rolls++; return .99 })
-    for (let i = 0; i < 20; i++) { run(moon, 5, 1); run(moon, 5, 0) }
-    expect(rolls).toBe(1)
-  })
-
-  test('rolls again the next night, and once a cycle while a night is held', () => {
-    let rolls = 0
-    const moon = createBloodMoon(() => { rolls++; return .99 })
-    for (let i = 0; i < 3; i++) { run(moon, CYCLE * .4, 1); run(moon, CYCLE * .6, 0) }
-    expect(rolls).toBe(3)
-    run(moon, CYCLE * 3 - 1, 1)
-    expect(rolls).toBe(6)
-  })
-
-  test('is rare', () => {
-    const moon = createBloodMoon(rng(5))
-    let red = 0
-    const nights = 1200
-    for (let i = 0; i < nights; i++) {
-      if (run(moon, CYCLE * .4, 1, 4) === 1) red++
-      run(moon, CYCLE * .6, 0, 4)
-    }
-    expect(red / nights).toBeGreaterThan(BLOOD_CHANCE * .7)
-    expect(red / nights).toBeLessThan(BLOOD_CHANCE * 1.3)
-  })
-
-  test('can be forced on', () => {
-    const moon = createBloodMoon(() => .99, true)
-    expect(moon(.1, 0)).toBe(1)
-    expect(run(moon, CYCLE * 2, 1)).toBe(1)
   })
 })
 

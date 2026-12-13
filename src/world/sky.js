@@ -1,6 +1,7 @@
 // Day and night on the map (issue #140): where the sun and the moon are at a time of day, and the lights, sky and
 // stars that go with them. sunAt and moonAt have no three.js, for the tests.
 import { atmosphere, MOON_RADIUS } from './atmosphere.js'
+import { fireballLight } from './nightevents.js'
 import * as THREE from 'three/webgpu'
 import { instancedBufferAttribute, texture, varying, materialOpacity, uniform, renderGroup, float, vec3, positionGeometry, smoothstep } from 'three/tsl'
 import { clamp, smooth, lerp, rng } from './geo.js'
@@ -123,14 +124,17 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
       stars.count = isLow ? 400 : 1600
     },
     // tod: the time of day; deep: 0..1 how much darker than an ordinary night (Kreppelby's cruise); winter: 0..1 the
-    // snow's fade; blood: 0..1 the blood moon; at: the point looked at (THREE.Vector3), the camera's position, and night-lit materials
+    // snow's fade; blood, aurora, meteors: 0..1 the rare nights (nightevents.js); at: the point looked at (THREE.Vector3), the camera's position, and night-lit materials
     // ([material, by day, at night]). Returns the sun's direction and the night, and what the water glints: the direction
     // and the colour of the sun's disc, or by night the moon's.
-    apply(tod, { lapse = null, far = Infinity, deep = 0, blood = 0, winter = 0, autumn = 0, spring = 0, weather = fair, clock = 0, at, eye, lit = [] }) {
+    apply(tod, { lapse = null, far = Infinity, deep = 0, blood = 0, aurora = 0, meteors = 0, winter = 0, autumn = 0, spring = 0, weather = fair, clock = 0, at, eye, lit = [] }) {
       const s = sunAt(tod), night = s.night, dn = deep * night
       const dawn = s.dir[0] > 0, low = 1 - smooth(.08, .46, s.sinE), cloud = weather.cloud
       const twilight = low * (1 - night)
-      const red = blood * smooth(.1, .75, night)
+      const dim = smooth(.1, .75, night), red = blood * dim
+      // The northern lights breathe slowly; the shower's fireball lights the map as it burns.
+      const green = aurora * dim * (1 - cloud), shooting = meteors * smooth(.5, .9, night)
+      const flash = shooting * (1 - cloud) * fireballLight(clock), breath = .92 + .08 * Math.sin(clock * .11)
       sunCol.set(0xfff3e2).lerp(tmp.set(0xfffcf8), spring).lerp(tmp.set(0xffd796), autumn * .68).lerp(tmp.set(dawn ? 0xffc48a : 0xff8648), low)
       sun.color.copy(sunCol)
       sun.intensity = 3.1 * s.up * (1 - cloud * .91) * (1 - twilight * .48)
@@ -138,20 +142,21 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
       const m = moonAt(tod)
       moonDir.set(...m)
       moon.color.copy(MOONLIGHT).lerp(BLOODLIGHT, red)
-      moon.intensity = lerp(.7, 1.5, red) * night * (1 - .85 * dn) * (1 - cloud * .5)
+      moon.intensity = lerp(.7, 1.5, red) * night * (1 - .85 * dn) * (1 - cloud * .5) * (1 - .35 * green)
       moon.position.set(at.x + m[0] * 650, at.y + 650, at.z + m[2] * 650); moon.target.position.copy(at)
       hemi.color.set(0xcfe6ff).lerp(tmp.set(dawn ? 0xcacffe : 0xc297d7), low).lerp(tmp.set(0xb4c5dc), cloud).lerp(tmp.set(0x33457a), night)
       hemi.groundColor.set(0x5d6b3a).lerp(tmp.set(0x668555), spring).lerp(tmp.set(0x98603b), autumn).lerp(tmp.set(0xa9b4bf), winter).lerp(tmp.set(0x0e1622), night)
       hemi.color.lerp(tmp.set(0xe02c30), red); hemi.groundColor.lerp(tmp.set(0x600c10), red)
+      hemi.color.lerp(tmp.set(0x14e8a0), green * .9 * breath).lerp(tmp.set(0xffc890), flash * .5); hemi.groundColor.lerp(tmp.set(0x0c3a34), green * .7)
       // (on low quality IBL is disabled, so boost hemisphere slightly to keep shaded faces readable)
-      hemi.intensity = lerp(.95, .45, night) * (1 + red) * (1 - .8 * dn) * (isLow ? 1.15 : 1) * (1 - twilight * .32)
-      scene.environmentIntensity = isLow ? 0 : lerp(.5, .14, night) * (1 - .85 * dn) * (1 - twilight * .66) * (1 - cloud * .52) * (1 - red * .7)
+      hemi.intensity = lerp(.95, .45, night) * (1 + red + .12 * green * breath + .45 * flash) * (1 - .8 * dn) * (isLow ? 1.15 : 1) * (1 - twilight * .32)
+      scene.environmentIntensity = isLow ? 0 : lerp(.5, .14, night) * (1 - .85 * dn) * (1 - twilight * .66) * (1 - cloud * .52) * (1 - red * .7) * (1 - green * .6)
       bg.copy(C_DAY)
       bg.lerp(dawn ? tmp.set(0xf5b3b0) : C_DUSK, low * .9)
       // A band of blue hour between the warm horizon and the first stars.
       bg.lerp(tmp.set(dawn ? 0x608ac5 : 0x654e9f), smooth(0, .8, night))
       bg.lerp(tmp.set(0x8095ad), cloud)
-      bg.lerp(C_NIGHT, night).lerp(C_DEEP, dn * .85).lerp(tmp.set(0x5c1512), red * .95)
+      bg.lerp(C_NIGHT, night).lerp(C_DEEP, dn * .85).lerp(tmp.set(0x5c1512), red * .95).lerp(tmp.set(0x0c3f44), green * .45)
       dome.mesh.visible = !!eye
       if (eye) dome.apply(s, at, eye, far, weather, winter, autumn, clock, dn, red)
       if (scene.fog) scene.fog.color.copy(bg)
@@ -159,6 +164,8 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
       const moonUp = smooth(.25, .85, night)
       moonShown.value = moonUp * (1 - cloud)
       dome.setMoon(m, moonUp, red)
+      dome.aurora.set(green, clock)
+      dome.meteors.set(shooting, clock)
       stars.material.opacity = smooth(.3, 1, night) * (1 - cloud)
       stars.visible = stars.material.opacity > .01
       angle.value = lapse?.angle ?? 0
@@ -172,7 +179,7 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
       stars.scale.setScalar(Math.min(1, far * .98 / STAR_RADIUS))
       if (eye) stars.position.copy(eye)
       for (const [m, d, n] of lit) m.emissiveIntensity = lerp(d, n, night)
-      tint.setRGB(1, 1, 1).lerp(tmp.setRGB(.32, .38, .55), night).lerp(tmp.setRGB(.16, .19, .3), dn).lerp(tmp.setRGB(.5, .14, .1), red)
+      tint.setRGB(1, 1, 1).lerp(tmp.setRGB(.32, .38, .55), night).lerp(tmp.setRGB(.16, .19, .3), dn).lerp(tmp.setRGB(.5, .14, .1), red).lerp(tmp.setRGB(.24, .55, .48), green * .6)
       // The sun's glint is gone by the time the moon's begins.
       const byMoon = night > .5
       moonGlow.set(0x9db8e8).lerp(tmp.set(0xff3a1c), red).multiplyScalar(2.2 * smooth(.5, .9, night))
