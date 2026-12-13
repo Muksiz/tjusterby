@@ -25,9 +25,9 @@ describe('house styles', () => {
       }
       expect(all.min.y).toBeCloseTo(-SKIRT)
       expect(all.max.y).toBeGreaterThan(s.h)
-      // (eaves, porches and balconies may hang a little over)
+      // (eaves, porches, balconies and front steps may reach a little over)
       expect(all.max.x - all.min.x).toBeLessThan(s.w + 2.2)
-      expect(all.max.z - all.min.z).toBeLessThan(s.d + 3)
+      expect(all.max.z - all.min.z).toBeLessThan(s.d + 4)
     }
   })
   test('the windows that light up are a night material', () => {

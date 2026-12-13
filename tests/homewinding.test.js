@@ -2,7 +2,7 @@
 // open) and joinery with some depth to it.
 import { test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { homeGeos } from '../src/assets/buildings/homes.js'
+import { homeGeos, homeSteps, SKIRT } from '../src/assets/buildings/homes.js'
 import { HOME_STYLES } from '../src/assets/buildings/homeStyles.js'
 
 // where a ray from outside, along `axis` towards the middle, first meets a front face of the geometry
@@ -39,4 +39,17 @@ test('window sills and frames stand out from the wall', () => {
   trim.computeBoundingBox()
   expect(trim.boundingBox.max.z).toBeCloseTo(d / 2 + .2, 4)
   expect(trim.boundingBox.min.z).toBeCloseTo(-d / 2 - .2, 4)
+})
+
+test('every style has steps from its front door down to the foot of the house', () => {
+  for (const name of Object.keys(HOME_STYLES)) {
+    const flights = homeSteps(name), { fixed } = homeGeos(name), mesh = new THREE.Mesh(fixed, new THREE.MeshBasicMaterial())
+    expect(flights.length).toBeGreaterThan(0)
+    for (const { x, z0, z1, top } of flights) {
+      // (the lowest step is at most a step over the ground a house on a slope may stand out from)
+      const hit = new THREE.Raycaster(new THREE.Vector3(x, top, z1 - .1), new THREE.Vector3(0, -1, 0)).intersectObject(mesh)[0]
+      expect(z1).toBeGreaterThan(z0)
+      expect(hit.point.y).toBeLessThan(-SKIRT + .4)
+    }
+  }
 })

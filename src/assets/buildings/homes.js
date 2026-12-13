@@ -13,6 +13,7 @@ import { HOME_STYLES } from './homeStyles.js'
 export const SKIRT = 1.4
 export const HOME_PARTS = ['wall', 'roof', 'fixed', 'lit', 'trim']
 
+const RISE = .26, TREAD = .22
 const PAINT = 0xffffff, SHADE = 0xcfcfcf, TRIM = 0xf6f0de, GLASS = 0x34454f, DOOR = 0x4a3428, PLINTH = 0x6f6b65,
   STACK = 0x8a5a48, CAP = 0x3a3836, DECK = 0x8b7355, METAL = 0x394045, CONCRETE = 0xbdbab2
 
@@ -31,12 +32,16 @@ function poly(pts) {
 
 // what a style is built with: boxes, faces, windows and roofs, each into its part
 function kit() {
-  const out = Object.fromEntries(HOME_PARTS.map(k => [k, []])), stacks = []
+  const out = Object.fromEntries(HOME_PARTS.map(k => [k, []])), stacks = [], doors = [], decks = [], flights = []
   // where smoke can come out: a chimney's or pipe's top
   const flue = (x, y, z) => stacks.push([x, y, z])
   const add = (to, geo, color, at) => out[to].push(part(geo, color, at))
   // a box w × h × d standing at (x, y, z)
-  const block = (to, color, w, h, d, x = 0, y = 0, z = 0, ry = 0) => add(to, box(w, h, d), color, { x, y, z, ry })
+  const block = (to, color, w, h, d, x = 0, y = 0, z = 0, ry = 0) => {
+    add(to, box(w, h, d), color, { x, y, z, ry })
+    // (a low slab to stand on: a deck or a stoop a door may open on to)
+    if (to === 'fixed' && !ry && y >= 0 && y + h <= .4 && d >= .5) decks.push({ x, z0: z - d / 2, z1: z + d / 2, w, top: y + h })
+  }
   // the walls of a wing: a box from under the ground to `top`, and its plinth
   const walls = (w, d, top, x = 0, z = 0, color = PAINT) => {
     block('wall', color, w, top + SKIRT, d, x, -SKIRT, z)
@@ -70,6 +75,8 @@ function kit() {
     for (let i = 0; i < n; i++) if (i !== skip) win(f, -span / 2 + (i + .5) * span / n, y, w, h, { ...o, lit: lit(i) })
   }
   const door = (f, u, { w = .9, h = 1.7, color = DOOR, y = .1 } = {}) => {
+    // (all face the front, +z)
+    doors.push({ x: f.x + u, z: f.z, w })
     casing(TRIM, f, u, y, w, h)
     panel('fixed', color, f, u, y, w, h, .055)
     panel('lit', PAINT, f, u, y + h * .68, w * .5, h * .2, .07)
@@ -156,7 +163,20 @@ function kit() {
     put(METAL, w, .06, .1, d - .04, y + .86)
     for (const k of [-1, 1]) put(CONCRETE, .08, .9, d, d / 2, y + .14, k * (w / 2 - .04))
   }
-  return { out, stacks, flue, casing, add, block, walls, panel, win, row, door, faces, roof, gableRoof, brokenRoof, hipRoof, flatRoof, chimney, corners, boards, courses, porch, balcony }
+  // steps down from every front door to the foot of the skirt, however far the ground falls away: from the edge of
+  // its deck, or from a stoop of its own
+  const stairs = () => {
+    for (const door of doors) {
+      const deck = decks.filter(k => Math.abs(k.x - door.x) <= k.w / 2 && k.z0 <= door.z + .2 && k.z1 > door.z + .2)
+        .sort((a, b) => b.z1 - a.z1)[0]
+      const w = door.w + .4, top = deck?.top ?? .1, color = deck ? DECK : CONCRETE, front = deck?.z1 ?? door.z + .45
+      if (!deck) block('fixed', color, w, top + SKIRT, front - door.z, door.x, -SKIRT, (door.z + front) / 2)
+      let z = front
+      for (let y = top - RISE; y > -SKIRT + .05; y -= RISE, z += TREAD) block('fixed', color, w, y + SKIRT, TREAD, door.x, -SKIRT, z + TREAD / 2)
+      flights.push({ x: door.x, z0: front, z1: z, top })
+    }
+  }
+  return { out, stacks, flights, stairs, flue, casing, add, block, walls, panel, win, row, door, faces, roof, gableRoof, brokenRoof, hipRoof, flatRoof, chimney, corners, boards, courses, porch, balcony }
 }
 
 // every style's builder, at its nominal size (w, d, h)
@@ -268,7 +288,7 @@ const BUILD = {
     k.walls(w, d, h)
     k.gableRoof(w, d, h, 2.7, { over: .4 })
     // a cross gable over the front, off the middle
-    k.block('wall', PAINT, 2.9, h + SKIRT, .7, -1.1, -SKIRT, d / 2 + .1)
+    k.walls(2.9, .7, h, -1.1, d / 2 + .1)
     k.gableRoof(2.6, 2.9, h, 1.9, { x: -1.1, z: d / 2 - .85, ry: Math.PI / 2, over: .2 })
     const f = k.faces(w, d), gf = { x: -1.1, z: d / 2 + .45, ry: 0 }
     k.win(gf, 0, .9, 1.7, 1.45, { lit: true })
@@ -473,7 +493,7 @@ const BUILD = {
       for (const side of [f.right, f.left]) k.row(side, 2, d * .8, y, .9, 1.3, { lit: i => y > 2 && i === 0 })
     }
     // a veranda tower over the entrance: two floors of glazing under its own gable
-    k.block('wall', SHADE, 2.6, h + SKIRT, 1.2, 0, -SKIRT, d / 2 + .5)
+    k.walls(2.6, 1.2, h, 0, d / 2 + .5, SHADE)
     k.gableRoof(1.6, 2.6, h, 1.1, { z: d / 2 + .35, ry: Math.PI / 2, over: .18 })
     const v = { x: 0, z: d / 2 + 1.1, ry: 0 }
     k.door(v, 0, { w: 1.1, h: 1.9 })
@@ -575,10 +595,18 @@ export function garageGeos({ w, d, h }) {
 
 // one style's geometry by part ({ wall, roof, fixed, lit, trim }), at its nominal size
 export function homeGeos(name) {
+  return partsOf(styled(name))
+}
+
+function styled(name) {
   const k = kit()
   BUILD[name](k, HOME_STYLES[name])
-  return partsOf(k)
+  k.stairs()
+  return k
 }
+
+// one style's steps up to its front doors, at its nominal size: [{ x, z0, z1, top }], from the deck at z0 out to z1
+export const homeSteps = name => styled(name).flights
 
 function partsOf(k) {
   return Object.fromEntries(HOME_PARTS.filter(p => k.out[p].length).map(p => [p, merge(k.out[p])]))
