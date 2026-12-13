@@ -298,7 +298,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   return {
     board,
     scene, L, S, SITES, terrain, forest, roads, emit, vehicles, infra, overlay, winter: wint, listen, station: st, loop,
-    groundAt, pickables,
+    groundAt, surface: (x, z) => Math.max(waterY(x, z), L.height(x, z)), pickables,
     setQuality(q) {
       const isLow = q === 'low'
       terrain.setQuality(isLow)

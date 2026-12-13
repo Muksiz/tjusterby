@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu'
 import {
   uniform, renderGroup, float, vec2, vec3, vec4, sin, dot, pow, smoothstep, mix, max, saturate,
   uv, texture, normalMap, materialOpacity, materialReference,
-  positionWorld, normalView, positionViewDirection, diffuseColor,
+  positionWorld, cameraPosition, reflect, normalWorld, normalView, positionViewDirection, diffuseColor,
 } from 'three/tsl'
 import { rng } from './geo.js'
 
@@ -35,6 +35,8 @@ export function waterNormals() {
 // every frame)
 export const waterTime = uniform(0).setGroup(renderGroup)
 export const waterSky = uniform(new THREE.Color(0xcfe6ff)).setGroup(renderGroup)
+export const waterSun = uniform(new THREE.Vector3()).setGroup(renderGroup)
+export const waterGlow = uniform(new THREE.Color(0)).setGroup(renderGroup)
 export const DEPTH_MAX = 12
 
 // The water's shader, on top of WorldStandardMaterial: colour by depth (turquoise shallows, deep blue further out), a
@@ -81,8 +83,12 @@ export function waterShader(mat, depth, nx, nz, frame) {
       const fr = pow(float(1.0).sub(saturate(dot(normalView, positionViewDirection))), 5.0)
         .mul(float(1.0).sub(uIce))
         .mul(smoothstep(0.1, 0.9, st.waterD))
+      // The visible disc sits lower than the light that casts shadows. Reflect
+      // its direction in the rippled normal to break its path into glints.
+      const ray = reflect(positionWorld.sub(cameraPosition).normalize(), normalWorld)
+      const glint = pow(saturate(dot(ray, waterSun)), 540).mul(fr)
       return vec4(
-        mix(outputNode.rgb, waterSky, fr.mul(0.35)),
+        mix(outputNode.rgb, waterSky, fr.mul(0.35)).add(waterGlow.mul(glint)),
         mix(outputNode.a, float(1.0), fr.mul(0.4))
       )
     },

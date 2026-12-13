@@ -22,7 +22,7 @@ function noise2(seed) {
   }
 }
 const N1 = noise2(1), N2 = noise2(2), N3 = noise2(3)
-const meadow = (x, z) => mixc(mixc(PAL.meadowA, PAL.meadowB, N1(x * .012, z * .012)), PAL.meadowC, Math.min(.5, Math.max(0, (N2(x * .05, z * .05) - .45) * 1.4)))
+export const meadow = (x, z) => mixc(mixc(PAL.meadowA, PAL.meadowB, N1(x * .012, z * .012)), PAL.meadowC, Math.min(.5, Math.max(0, (N2(x * .05, z * .05) - .45) * 1.4)))
 const CROPS = PAL.crops.length
 // a little light and dark, in grains and in wider patches
 function grain(c, x, z) {

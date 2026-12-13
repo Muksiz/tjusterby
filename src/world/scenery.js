@@ -15,7 +15,8 @@ import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
 import { CHUNK, SUPER, SUPER_CELLS, LOD_THRESH, superRange, treeChunkLod, packTreeChunk, prepareTreeInput, treeGeoFromBuffers } from './treechunks.js'
 
 const TREE_CACHE_MAX = 200
-const GEO_CACHE_CAPS = { high: [160, 260, 260], low: [80, 140, 140] }
+// Detailed crowns and forked trunks roughly double the bytes per near tree. Keep fewer inactive near chunks.
+const GEO_CACHE_CAPS = { high: [80, 260, 260], low: [40, 140, 140] }
 const BUILD_BUDGET_MS = 2.5
 
 const _proj = new THREE.Matrix4(), _frustum = new THREE.Frustum(), _box = new THREE.Box3()
@@ -285,7 +286,8 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
           if (!inBounds(ci, cj)) continue
           const want = treeChunkLod(ci, cj, target, dist, isLow)
           const ck = ci + ',' + cj
-          if (geoCaches[want].has(ck)) continue
+          // Keep cached siblings recent until all children are ready to replace the distant mesh.
+          if (touchGeo(want, ck)) continue
           const childDist = Math.hypot((ci + .5) * CHUNK - target.x, (cj + .5) * CHUNK - target.z)
           nextQueue.push({ type: 'child', ci, cj, sk, lod: want, inView, superDist, childDist })
         }

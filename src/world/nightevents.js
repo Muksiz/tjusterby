@@ -1,0 +1,41 @@
+// The rare nights (no three.js: world/sky.js draws them): a blood moon, northern lights or a meteor shower. Each is as
+// rare as the others and only one happens a night. It is rolled when a night begins, at most once in half a cycle (so
+// the time button can't be toggled to roll again), and again for each whole cycle a night is held.
+import { CYCLE } from './daytime.js'
+import { smooth } from './geo.js'
+
+export const NIGHT_EVENTS = ['blood', 'aurora', 'meteors']
+// each event's share of the nights
+export const EVENT_CHANCE = 1 / 12
+// seconds for an event to come on or fade away
+export const EVENT_EASE = 4
+
+// forced: the names of the events to hold on (?bloodmoon, ?aurora, ?meteors): then nothing is rolled. update returns how
+// strong each is, 0..1 (the same object every time).
+export function createNightEvents(random = Math.random, forced = []) {
+  const amounts = { blood: 0, aurora: 0, meteors: 0 }
+  for (const k of forced) amounts[k] = 1
+  let tonight = null, since = Infinity, was = false
+  return function update(dt, night) {
+    const dark = night > .02
+    since += dt
+    if (!forced.length && dark && since >= (was ? CYCLE : CYCLE / 2)) {
+      tonight = NIGHT_EVENTS[Math.floor(random() / EVENT_CHANCE)] ?? null
+      since = 0
+    }
+    was = dark
+    for (const k of NIGHT_EVENTS) {
+      const on = forced.length ? forced.includes(k) : tonight === k
+      amounts[k] = on ? Math.min(1, amounts[k] + dt / EVENT_EASE) : Math.max(0, amounts[k] - dt / EVENT_EASE)
+    }
+    return amounts
+  }
+}
+
+// The meteor shower's fireball: one every FIREBALL_EVERY seconds, burning for FIREBALL_TIME of them. Returns how brightly
+// it lights the map at clock (s), 0..1.
+export const FIREBALL_EVERY = 37, FIREBALL_TIME = 3.6
+export function fireballLight(clock) {
+  const k = (clock % FIREBALL_EVERY) / FIREBALL_TIME
+  return k >= 1 ? 0 : smooth(0, .5, k) * (1 - smooth(.65, 1, k))
+}

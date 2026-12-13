@@ -12,28 +12,80 @@ export const SPRUCE = 0, PINE = 1, BIRCH = 2
 // open-ended cone (no bottom cap) standing on y = 0
 const openCone = (r, h, seg) => new THREE.ConeGeometry(r, h, seg, 1, true).translate(0, h / 2, 0)
 
-// each kind's crown, its base at the ground (the trunk below it is drawn apart: trunkGeo)
+// Stagger the whorls so the lower boughs show between the drooping tips above.
+function whorl(r, y, h, tips, turn) {
+  const g = openCone(r, h, tips * 2), p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) > h / 2) continue
+    const k = Math.round(g.attributes.uv.getX(i) * tips * 2) % (tips * 2)
+    const w = k % 2 ? .72 : .96 + .04 * Math.cos(k * 4 + turn)
+    p.setXYZ(i, p.getX(i) * w, k % 2 ? h * .21 : h * .04 * Math.sin(k + turn), p.getZ(i) * w)
+  }
+  g.computeVertexNormals()
+  return g.rotateY(turn).translate(0, y, 0)
+}
+
+// Shade the lower boughs and sunlit tips in the template. The airport multiplies these by instance colour,
+// the forest bakes them into its existing colour bytes. Keep even the darkest birch inside seasons.js's range.
+function shade(g, base, gain) {
+  const p = g.attributes.position, col = new Float32Array(p.count * 3)
+  for (let i = 0; i < p.count; i++) {
+    const light = base + gain * p.getY(i)
+    col.fill(light, 3 * i, 3 * i + 3)
+  }
+  return g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+}
+
+function shadeCrown(g, kind) {
+  if (kind === BIRCH) return shade(g, .96, .03)
+  if (kind === PINE) return shade(g, .46, .087)
+  return shade(g, .65, .068)
+}
+
+const cluster = (x, y, z, r, h, turn, small = false) => {
+  const g = small ? new THREE.OctahedronGeometry(1) : new THREE.IcosahedronGeometry(1)
+  return g.rotateZ(.24).scale(r, h, r).rotateY(turn).translate(x, y, z)
+}
+
+// Pine has a high, flat fan of needles. Birch has a taller central leader and hanging side sprays.
 export const crownGeos = () => [
-  mergeGeometries([openCone(2.7, 4.6, 7).translate(0, 1.1, 0), openCone(2.1, 3.9, 7).translate(0, 3.2, 0), openCone(1.35, 3.2, 7).translate(0, 5.3, 0)]),
-  mergeGeometries([new THREE.IcosahedronGeometry(2.3, 0).scale(1, .62, 1).translate(0, 6.6, 0), new THREE.IcosahedronGeometry(1.6, 0).scale(1, .6, 1).translate(.9, 7.6, .4)]),
-  new THREE.IcosahedronGeometry(2.2, 0).scale(1, 1.3, 1).translate(0, 5, 0),
-]
-// mid-distance crowns (LOD 1: 5–8 tris each, no trunks)
+  mergeGeometries([
+    whorl(2.7, 1, 3.4, 6, 0), whorl(2.34, 2.32, 3.3, 5, .47),
+    whorl(1.95, 3.61, 3.1, 5, 1), whorl(1.5, 4.93, 2.85, 4, .18), whorl(1, 6.18, 2.32, 4, .86),
+  ]),
+  mergeGeometries([
+    cluster(0, 6.42, 0, 1.83, 1.22, .45), cluster(.34, 7.59, -.22, 1.52, .97, 1.2),
+    cluster(-1.22, 6.96, -.4, 1.01, .81, .1, true), cluster(.96, 6.53, 1, .91, .78, 1.5, true),
+    cluster(.73, 6.07, -1.05, 1, .72, .64, true),
+  ]),
+  mergeGeometries([
+    cluster(0, 4.55, 0, 1.86, 2.34, .15), cluster(-.23, 6.35, .18, 1.41, 1.85, .91),
+    cluster(1.16, 5.13, .32, .98, 1.85, .4, true), cluster(-.84, 4.36, .86, .98, 1.78, 1.7, true),
+    cluster(-.5, 4.94, -1.03, 1, 1.87, .1, true),
+  ]),
+].map(shadeCrown)
+
+// Mid-distance crowns: keep a stepped spruce and the two different broad silhouettes without trunks.
 export const lod1CrownGeos = () => [
-  openCone(2.7, 7.5, 5).translate(0, 1.0, 0),
-  new THREE.OctahedronGeometry(2.5, 0).scale(1, .8, 1).translate(0, 6.8, 0),
-  new THREE.OctahedronGeometry(2.3, 0).scale(1, 1.35, 1).translate(0, 5, 0),
-]
+  mergeGeometries([openCone(2.7, 5.3, 4).translate(0, 1, 0), openCone(1.8, 4.4, 4).rotateY(.7).translate(0, 4.1, 0)]),
+  cluster(0, 6.8, 0, 2.5, 2, .5, true),
+  cluster(0, 5, 0, 2.3, 3.1, .2, true),
+].map(shadeCrown)
 // far crowns (LOD 2: 4-sided open pyramids, 4 tris each, no trunks)
 export const lod2CrownGeos = () => [
   openCone(2.9, 8.2, 4).translate(0, .4, 0),
   openCone(2.7, 7.4, 4).translate(0, 1.0, 0),
   openCone(2.5, 7.6, 4).translate(0, .8, 0),
-]
+].map(shadeCrown)
 // the leaf colours a crown of each kind is given one of
 export const LEAVES = [[0x2c5a34, 0x24502d, 0x356a3c, 0x2f6038], [0x3b6b3a, 0x46773f, 0x355f33], [0x7fae4f, 0x8fbb5a, 0x6f9f45, 0x9cc062]]
 // a unit trunk (radius 1 at its foot, height 1, open-ended 5-sided), scaled per tree by TRUNK_R and TRUNK_H; its colour per kind
-export const trunkGeo = () => new THREE.CylinderGeometry(.7, 1, 1, 5, 1, true).translate(0, .5, 0)
+export function trunkGeo() {
+  // Shape the forks at a typical height of 16 trunk radii, then normalise the whole trunk for instancing.
+  const stem = new THREE.CylinderGeometry(.56, 1, 16, 5, 1, true).translate(0, 8, 0)
+  const fork = (y, turn) => openCone(.55, 5.2, 3).rotateZ(-.72).rotateY(turn).translate(0, y, 0)
+  return shade(mergeGeometries([stem, fork(10.3, .7), fork(11.9, 3.2)]).scale(1, 1 / 16, 1), .48, .52)
+}
 export const TRUNK_H = [1.6, 6.2, 3.8], TRUNK_R = [.36, .3, .24]
 export const BARK = [0x5b4330, 0x8a5a3a, 0xe8e6de]
 
@@ -53,7 +105,7 @@ export function swaying(mat) {
   }
   return mat
 }
-export const crownMat = () => swaying(standardMat({ roughness: .9, flatShading: true }))
+export const crownMat = () => swaying(standardMat({ vertexColors: true, roughness: .9, flatShading: true }))
 
 // Material for merged non-instanced tree-chunk meshes (world/treechunks.js): vertex colours, flat shading, and
 // optional wind sway driven by a per-vertex vec2 aSway (x: height weight, 0 on trunks; y: phase) gated by uSway

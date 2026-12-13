@@ -1,13 +1,28 @@
 import { describe, test, expect } from 'bun:test'
-import { DAY_T, NIGHT_T, CYCLE, TIME_MODES, nextMode, targetOf, stepTod, starLapse, SEASONS, SEASON_DAYS, nextSeason, winterAt } from '../src/world/daytime.js'
+import { MORNING_T, DAY_T, EVENING_T, NIGHT_T, CYCLE, TIME_MODES, nextMode, targetOf, stepTod, starLapse, SEASONS, SEASON_DAYS, nextSeason, seasonAt, winterAt } from '../src/world/daytime.js'
 
 describe('time of day', () => {
-  test('the button goes day, night, cycle and round again', () => {
-    expect(nextMode('day')).toBe('night')
+  test('the button goes from morning through night, then back to the cycle', () => {
+    expect(nextMode('morning')).toBe('day')
+    expect(nextMode('day')).toBe('evening')
+    expect(nextMode('evening')).toBe('night')
     expect(nextMode('night')).toBe('cycle')
-    expect(nextMode('cycle')).toBe('day')
+    expect(nextMode('cycle')).toBe('morning')
     expect(TIME_MODES.map(nextMode).sort()).toEqual([...TIME_MODES].sort())
   })
+
+  for (const [mode, time] of [['morning', MORNING_T], ['evening', EVENING_T]]) {
+    test(mode + ' holds after a switch, yields to a cruise and releases to automatic daylight', () => {
+      expect(targetOf(mode)).toBe(time)
+      expect(targetOf(mode, true)).toBe(NIGHT_T)
+      expect(stepTod(DAY_T, mode, .016, { reduce: true }).tod).toBe(time)
+      let t = NIGHT_T
+      for (let i = 0; i < 300; i++) t = stepTod(t, mode, .02, { manual: true }).tod
+      expect(t).toBe(time)
+      expect(stepTod(t, mode, 120).tod).toBe(time)
+      expect(stepTod(t, 'cycle', .1).tod).toBeGreaterThan(t)
+    })
+  }
 
   test('day and night ease forward to their time and stay there', () => {
     let tod = DAY_T
@@ -48,24 +63,24 @@ describe('time of day', () => {
     expect(stepTod(.78, 'cycle', .05, { manual: true })).toEqual(stepTod(.78, 'cycle', .05))
   })
 
-  for (const [season, day, night] of [['summer', 360, 240], ['winter', 300, 300]]) {
+  for (const [season, day, night] of [['summer', 900, 300], ['autumn', 600, 600], ['winter', 420, 780], ['spring', 720, 480]]) {
     test(`automatic ${season} lasts ${day} seconds by day and ${night} by night`, () => {
-      const advance = (tod, dt) => stepTod(tod, 'cycle', dt, { winter: winterAt(season) }).tod
+      const advance = (tod, dt) => stepTod(tod, 'cycle', dt, { season }).tod
       expect(advance(0, day)).toBeCloseTo(.7)
       expect(advance(.7, night)).toBeCloseTo(0)
       expect(advance(0, day + night / 2)).toBeCloseTo(NIGHT_T)
       expect(advance(NIGHT_T, night / 2 + day / 2)).toBeCloseTo(.35)
       let tod = DAY_T
-      for (let i = 0; i < 6000; i++) tod = advance(tod, .1)
+      for (let i = 0; i < CYCLE * 10; i++) tod = advance(tod, .1)
       expect(tod).toBeCloseTo(DAY_T, 7)
     })
   }
 
   test('changing season keeps the current sky phase and only changes automatic speed', () => {
-    const summer = stepTod(0, 'cycle', 180).tod
-    expect(stepTod(summer, 'cycle', 150, { winter: true }).tod).toBeCloseTo(.7)
+    const summer = stepTod(0, 'cycle', 450).tod
+    expect(stepTod(summer, 'cycle', 210, { season: 'winter' }).tod).toBeCloseTo(.7)
     for (const mode of ['night', 'day']) {
-      expect(stepTod(.78, mode, .05, { winter: true, manual: true })).toEqual(stepTod(.78, mode, .05, { manual: true }))
+      expect(stepTod(.78, mode, .05, { season: 'winter', manual: true })).toEqual(stepTod(.78, mode, .05, { manual: true }))
     }
   })
 
@@ -84,20 +99,27 @@ describe('time of day', () => {
 })
 
 describe('seasons', () => {
-  test('the button goes summer, winter, cycle and round again', () => {
-    expect(nextSeason('summer')).toBe('winter')
-    expect(nextSeason('winter')).toBe('cycle')
+  test('the button goes summer, autumn, winter, spring, cycle and round again', () => {
+    expect(nextSeason('summer')).toBe('autumn')
+    expect(nextSeason('autumn')).toBe('winter')
+    expect(nextSeason('winter')).toBe('spring')
+    expect(nextSeason('spring')).toBe('cycle')
     expect(nextSeason('cycle')).toBe('summer')
   })
 
-  test('summer and winter hold; the cycle takes turns, SEASON_DAYS days each, summer first', () => {
+  test('manual seasons hold; the cycle takes turns, SEASON_DAYS days each, summer first', () => {
     const SEASON = SEASON_DAYS * CYCLE
+    expect(SEASON).toBe(40 * 60)
     expect(winterAt('summer', 5 * SEASON)).toBe(false)
     expect(winterAt('winter', 0)).toBe(true)
     expect(winterAt('cycle', 0)).toBe(false)
     expect(winterAt('cycle', SEASON - 1)).toBe(false)
-    expect(winterAt('cycle', SEASON + 1)).toBe(true)
-    expect(winterAt('cycle', 2 * SEASON + 1)).toBe(false)
-    expect(SEASONS).toEqual(['summer', 'winter', 'cycle'])
+    expect(seasonAt('autumn', 3 * SEASON)).toBe('autumn')
+    expect(seasonAt('cycle', SEASON)).toBe('autumn')
+    expect(winterAt('cycle', SEASON + 1)).toBe(false)
+    expect(winterAt('cycle', 2 * SEASON + 1)).toBe(true)
+    expect(seasonAt('cycle', 3 * SEASON)).toBe('spring')
+    expect(seasonAt('cycle', 4 * SEASON)).toBe('summer')
+    expect(SEASONS).toEqual(['summer', 'autumn', 'winter', 'spring', 'cycle'])
   })
 })

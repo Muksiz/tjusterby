@@ -217,3 +217,21 @@ describe('the model', () => {
   })
   test('the label hangs over the glass', () => expect(GLOBE_TOP).toBeCloseTo(32.98))
 })
+
+describe('pointing at it', () => {
+  // as the world picks (index.js pick): a ray from the camera through the pointer, at the globe and all in it
+  const pickAt = (ndcX, ndcY) => {
+    const scene = new THREE.Scene(), globe = buildSnowGlobe(scene, [0, 0])
+    const camera = new THREE.PerspectiveCamera(36, 16 / 9, .5, 20000)
+    camera.position.set(0, 300, 400); camera.lookAt(0, 0, 0); camera.updateMatrixWorld()
+    scene.updateMatrixWorld()
+    const ray = new THREE.Raycaster()
+    ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera)
+    return ray.intersectObjects([globe.group], true)
+  }
+
+  test('the pointer on the globe finds it, anywhere else on the screen it does not', () => {
+    expect(pickAt(0, 0).length).toBeGreaterThan(0)
+    for (const [x, y] of [[.5, 0], [-.6, .4], [.2, -.7], [0, .6]]) expect(pickAt(x, y)).toEqual([])
+  })
+})

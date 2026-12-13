@@ -140,7 +140,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
     scene.add(flakes)
   }
   const centre = new THREE.Vector3(), lastCentre = new THREE.Vector3(), fwd = new THREE.Vector3()
-  let on = false, k = 0, t = 0, first = true
+  let on = false, k = 0, t = 0, first = true, fall = 0
   // the snow on the roads (roads: this board's; roadsnow.js), and how long since its texture was last sent
   // (all: since every row was last taken, at the level now; ALL: how often that is, to take in the rise)
   let field = null, sent = 0, all = 0
@@ -168,12 +168,13 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
     get roadSnow() { if (roads) fieldFor(); return field },
     get on() { return on },
     // how hard it snows now, 0..1 (speeds.js snowFall: showers that come and go; the cars slow down in them)
-    get fall() { return k * snowFall(t) },
+    get fall() { return k * fall },
     setQuality(q) { if (flakes) flakes.count = q === 'high' ? 5000 : 1000 },
     // k eases towards on/off; returns it for the lighting
-    update(dt, camera, dist, pxScale, night) {
-      // (the showers' clock runs all winter, falling snow on show or not: the cars slow in them, speeds.js)
+    update(dt, camera, dist, pxScale, night, override = null) {
+      // Light autumn and manual flurries are visible in any season. Only winter has ice, snow on roads and winter speeds.
       t += dt
+      fall = override ?? snowFall(t)
       k = reduce ? +on : Math.max(0, Math.min(1, k + (on ? dt : -dt) / 2.5))
       uSnow.value = k
       uRoadOn.value = roads ? 1 : 0
@@ -191,7 +192,8 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
       wm.normalScale.setScalar(lerp(summer.ns, .03, k))
       for (const o of boats) o.visible = k < .5
       if (flakes) {
-        flakes.visible = k > .01
+        const amount = override ?? (k * Math.sqrt(fall))
+        flakes.visible = amount > .001
         if (flakes.visible) {
           const u = flakes.material.userData.uniforms, S = Math.max(80, Math.min(1600, dist * 1.1))
           camera.getWorldDirection(fwd)
@@ -202,7 +204,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
           u.uOff.value.set(u.uOff.value.x % 1, u.uOff.value.y % 1, u.uOff.value.z % 1)
           lastCentre.copy(centre)
           flakes.position.copy(centre)
-          u.uT.value = t; u.uS.value = S; u.uPx.value = pxScale; u.uA.value = k * .85 * lerp(.12, 1, snowFall(t)); u.uB.value = lerp(1, .45, night)
+          u.uT.value = t; u.uS.value = S; u.uPx.value = pxScale; u.uA.value = amount * .85; u.uB.value = lerp(1, .45, night)
         }
       }
       return k
