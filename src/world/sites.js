@@ -752,6 +752,9 @@ function busStation(L) {
   const gy = (lx, lz) => { const p = busStAt(lx, lz); return Math.max(L.height(...p), L.groundY ? L.groundY(...p) : -Infinity) - y0 }
   const LINE = 0xeeeeee, YELLOW = 0xf2d04a, STEEL = 0x4b5258
   parts.push(drape(L, B.slab, 0x55595b, .5, .2, [busStAt, SITES.busSt]))
+  // (the apron: from the slab's edge out to the road, along the way in, tucked in under the road's edge)
+  const innW = B.inn.slice(B.APRON).map(p => busStAt(...p))
+  parts.push(drape(L, [-26, -4, B.slab[3], 30], 0x55595b, .5, .2, [busStAt, SITES.busSt], (x, z) => dLine(x, z, innW) - B.apron))
   // the platform: its top a sheet on the ground, raised, with a kerb round it
   const [px0, px1, pz0, pz1] = B.platform
   parts.push(drape(L, B.platform, 0xb9b6ad, .5, .46, [busStAt, SITES.busSt], null, false, false))

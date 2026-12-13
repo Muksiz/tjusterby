@@ -92,7 +92,8 @@ export function busRoutes(L, kit, P, stop) {
   // (its own lot points, as on the board: BUS_ST)
   {
     const near = P.snap(...SITES.busSt)
-    const lot = lps => ['lot', { pts: loopY({ id: near?.id }, sampleCurve(lps.map(p => busStAt(...p)), 1)) }, null, 0]
+    // (laid: it meets the road in its lane, infra.js route)
+    const lot = lps => ['lot', { pts: loopY({ id: near?.id }, sampleCurve(lps.map(p => busStAt(...p)), 1)), laid: true }, null, 0]
     const inRoad = busStAt(...BUS_ST.inn[0]), outRoad = busStAt(...BUS_ST.outt.at(-1))
     const edges = pickEdges(edgeEnds(P), LINES.map(([, at]) => oldAt(...at())))
     // (the two that leave by the E18: on it, where they can get onto it)

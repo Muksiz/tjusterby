@@ -14,7 +14,7 @@ import * as THREE from 'three/webgpu'
 import { inViewZ } from './material.js'
 import { debugView } from './debugview.js'
 import { nameNodes, nearestNode, jamLog, exportLog } from '../debuglog.js'
-import { REASONS, settleRows } from '../debug.js'
+import { REASONS, settleRows, tagText } from '../debug.js'
 
 // debug mode, zoomed in (the camera within TAG_ZOOM of what it looks at): the ids of the vehicles within TAG_NEAR of it
 // (over the diamond a held one wears: debugview.js)
@@ -70,7 +70,7 @@ export function debugMode(ctx) {
     const stuck = new Set(tlog.stuckNow().map(h => h.id)), out = []
     for (const i of vehicles.debugList(true)) {
       if (Math.abs(i.x - tg.x) > TAG_NEAR || Math.abs(i.z - tg.z) > TAG_NEAR || i.state === 'parked') continue
-      out.push({ text: i.id, x: i.x, y: (i.y ?? L.height(i.x, i.z)) + (i.kind === 'bil' ? 9 : 10.5), z: i.z, cls: stuck.has(i.id) ? 'stuck' : i.why ? 'held' : '' })
+      out.push({ text: tagText(i), x: i.x, y: (i.y ?? L.height(i.x, i.z)) + (i.kind === 'bil' ? 9 : 10.5), z: i.z, cls: stuck.has(i.id) ? 'stuck' : i.why ? 'held' : '' })
     }
     overlay.tags(out); tagsOn = true
   }

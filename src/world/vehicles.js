@@ -609,6 +609,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // each look (updateCars): out to pass, or back in. k: its point on its way, want: the speed it would go, held: the
   // speed it would go without what is ahead of it, free: the room to that
   function laneStep(c, k, by, free, held, dt) {
+    if (c.lane === 2 || (!c.P.onE18[k] && !c.lane)) return roadPass(c, k, by, free, held, dt)
     if (!c.P.onE18[k]) { if (c.lane) { c.lane = 0; c.bl = 1; c.blT = 0 } c.slowT = 0; return }
     if (!c.lane) {
       if (c.ov > 0) return
@@ -617,7 +618,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       c.slowT = slow ? (c.slowT || 0) + dt : 0
       if (c.slowT > PASS_WAIT) {
         const need = Math.max(PASS_REACH, passRoom(free, held, lv))
-        if (need <= PASS_SCAN && e18Left(c, need) >= need && !laneBusy(c, PASS_OFF, CAR_L + 12, 26)) { c.lane = 1; c.bl = -1; c.blT = 0; c.slowT = 0 }
+        if (need <= PASS_SCAN && e18Left(c, need) >= need && !laneBusy(c, PASS_OFF, CAR_L + 12, 26)) { c.lane = 1; c.passOff = PASS_OFF; c.bl = -1; c.blT = 0; c.slowT = 0 }
       }
       return
     }
@@ -633,11 +634,70 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     if (!c.lane && !c.ov) { if (c.bl && (c.blT = (c.blT || 0) + dt) > 1.5) c.bl = 0; c.lx = 0; return }
     c.blT = (c.blT || 0) + dt
     if (c.blT > PASS_BLINK || !c.lane) c.ov = clamp((c.ov || 0) + (c.lane ? 1 : -1) * dt / PASS_MOVE, 0, 1)
-    c.lx = PASS_OFF * smooth(0, 1, c.ov)
+    c.lx = (c.passOff ?? PASS_OFF) * smooth(0, 1, c.ov)
   }
   // a car's lane state, cleared (on a new way from an edge, or gone)
   const _ld = [0, 0]
-  const laneReset = c => { c.lane = 0; c.ov = 0; c.lx = 0; c.bl = 0; c.slowT = 0 }
+  const laneReset = c => { c.lane = 0; c.ov = 0; c.lx = 0; c.bl = 0; c.slowT = 0; c.passTry = 0 }
+  // ----- passing on an ordinary road, in the other lane (c.lane 2) -----
+  // A car held up ROAD_WAIT s behind something going well under its own speed (ROAD_SLOWER), on an ordinary road both
+  // ways (its tour's pass: not round a turn, a roundabout, in a car park, on a one-way street or the motorway), pulls out
+  // into the oncoming lane (c.passOff, from pass) if it can see far enough: the road about straight and still one it may
+  // pass on, with no junction on it (never across one), for the room the pass takes (passRoom, at most ROAD_SCAN; at
+  // least ROAD_MIN, a long stretch), and nothing coming the
+  // other way within that and as far again (what is coming closes as fast as it goes). It looks again each ROAD_TRY s.
+  // It goes back in as on the E18; with something coming close, or the stretch it may pass on ending, as soon as its own
+  // lane is clear beside it, and back behind what it was passing if it isn't level with it yet. Cars coming the other way
+  // stop for one out in their lane
+  const ROAD_WAIT = 1.5, ROAD_SLOWER = kmh(12), ROAD_SCAN = 320, ROAD_MIN = 150, ROAD_TRY = .5
+  // can c, at point k of its way, pass on the next len? (the stretch, its junctions, its bends; then what is coming)
+  function roadClear(c, len) {
+    const P = c.P, s0 = c.s
+    for (let d = 0; d <= len; d += 4) { const s = s0 + d; if (s > P.len || !P.pass[P.index(s)]) return false }
+    for (const N of P.nodes) if (N.sOut > s0 - 2 && N.sIn < s0 + len + 12) return false
+    const a = P.dir(s0, 3, _pd0)
+    for (const d of [len / 3, len * 2 / 3, len]) { const b = P.dir(s0 + d, 3, _pd1); if (a[0] * b[0] + a[1] * b[1] < .96) return false }
+    return comingAt(c, 2 * len + 20) === Infinity
+  }
+  // how far ahead of c, along its way, the nearest car or truck coming the other way is (in either lane: within 6 of
+  // its way at about that distance along it, heading against it there)
+  const _cw = [0, 0, 0], _cd = [0, 0]
+  function comingAt(c, reach) {
+    let best = Infinity
+    const P = c.P
+    const test = (x, y, z, hx, hz) => {
+      const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz)
+      if (d > reach + 6 || d > best + 6) return
+      const q = P.at(Math.min(P.len, c.s + d), _cw), w = P.dir(Math.min(P.len, c.s + d), 3, _cd)
+      if (Math.hypot(x - q[0], z - q[2]) < 6 && Math.abs(y - q[1]) < 3 && hx * w[0] + hz * w[1] < -.5 && dx * c.hx + dz * c.hz > 0) best = Math.min(best, d)
+    }
+    for (const j of nearCars(c.x, c.z, reach + 6)) { const o = cars[j]; if (o !== c && o.P && shown(o) && !(o.ghost > 0) && o.wait <= 0) test(o.x, o.y, o.z, o.hx, o.hz) }
+    for (const mi of nearMovers(c.x, c.z, reach + 12)) { const m = movers[mi]; test(m.x, m.y, m.z, m.hx, m.hz) }
+    return best
+  }
+  function roadPass(c, k, by, free, held, dt) {
+    const P = c.P
+    if (!c.lane) {
+      if (c.ov > 0 || !P.pass) return
+      const lv = by >= 0 && by < cars.length ? cars[by].v : by === -2 ? c.mbV ?? 0 : 0
+      const slow = (by >= 0 && by < cars.length || by === -2) && free < 25 && lv > 2 && held - lv > ROAD_SLOWER && held - c.v > 1.5
+      c.slowT = slow ? (c.slowT || 0) + dt : 0
+      if (c.slowT > ROAD_WAIT && P.pass[k] && !((c.passTry -= dt) > 0)) {
+        c.passTry = ROAD_TRY
+        const need = passRoom(free, held, lv)
+        if (need <= ROAD_SCAN && roadClear(c, Math.max(need, ROAD_MIN)) && !laneBusy(c, -P.pass[k], CAR_L + 12, 26)) { c.lane = 2; c.passOff = -P.pass[k]; c.bl = -1; c.blT = 0; c.slowT = 0 }
+      }
+      return
+    }
+    // (out passing: back in once its lane is clear ahead with a time gap's room; sooner, as soon as it is clear beside
+    // it, with something coming, or the stretch ending)
+    let room = 0
+    while (room < 60) { const s = c.s + room + 8; if (s > P.len || !P.pass[P.index(s)]) break; room += 8 }
+    const coming = comingAt(c, Math.max(60, c.v * 4))
+    if (c.ov < 1) { if (c.ov < .7 && (coming < Infinity || room < 60 || laneBusy(c, c.passOff, CAR_L + 6, 8))) { c.lane = 0; c.bl = 1; c.blT = PASS_BLINK } return }
+    const hurry = coming < Infinity || room < 60
+    if (hurry ? !laneBusy(c, 0, CAR_L / 2 + 2, CAR_L + 4) : !laneBusy(c, 0, CAR_L + 6, Math.max(30, CAR_L + 4 + c.v * .8))) { c.lane = 0; c.bl = 1; c.blT = 0 }
+  }
 
   // ----- roundabouts: give way to the traffic on the ring -----
   // The fleets' paths round a roundabout are their 'ring' pieces (infra.js ringWay). Before each (on its way in, either way
@@ -2277,7 +2337,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       else for (const j of nearCars(c.x, c.z)) {
         const o = cars[j]
         if (j === i || !o.P || !shown(o) || o.wait > 0) continue
-        if (Math.abs(o.x - c.x) > AHEAD + 3 || Math.abs(o.z - c.z) > AHEAD + 3 || o.hx * c.hx + o.hz * c.hz < -.3) continue
+        // (one coming the other way only while one of them is out passing, in the other's lane)
+        if (Math.abs(o.x - c.x) > AHEAD + 3 || Math.abs(o.z - c.z) > AHEAD + 3 || (o.hx * c.hx + o.hz * c.hz < -.3 && !(o.lane === 2 && o.ov > .3) && !(c.lane === 2 && c.ov > .3))) continue
         // (not within 1.6 of any point ahead: outside the box round them, with room to spare for rounding)
         const ab = c.abox
         if (o.x < ab[0] - 1.7 || o.x > ab[2] + 1.7 || o.z < ab[1] - 1.7 || o.z > ab[3] + 1.7) continue
@@ -2299,7 +2360,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (!(c.ghost > 0)) for (const mi of nearMovers(c.x, c.z, AHEAD + 8)) {
         const m = movers[mi]
         // (one coming the other way out in this lane, passing: it stops for that too)
-        if (Math.abs(m.x - c.x) > AHEAD + 8 || Math.abs(m.z - c.z) > AHEAD + 8 || (m.hx * c.hx + m.hz * c.hz < -.3 && !(m.ref?.ov > .3))) continue
+        if (Math.abs(m.x - c.x) > AHEAD + 8 || Math.abs(m.z - c.z) > AHEAD + 8 || (m.hx * c.hx + m.hz * c.hz < -.3 && !(m.ref?.ov > .3) && !(c.lane === 2 && c.ov > .3))) continue
         // (a bus pulling out of a bay ahead, indicating: a car behind it in the lane beside stops for it too)
         // (its collision box against the car's: a car as wide as it is, CAR_HW, just clear of it in the lane beside; a bus
         // pulling out of a bay takes the lane beside it too)
@@ -2934,7 +2995,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       : v.parked ? 'parked' : v.turn ? 'turn' : v.tip ? 'tip' : v.site ? 'site' : v.wait > 0 ? 'load' : 'moving'
     return {
       id: idOf(v), kind: F.kind, name: { lastbil: 'Tankbil', buss: 'Buss', dumper: obj.userData.jokerit ? 'Jokerits dumper' : 'Dumper', sopbil: 'Sopbil' }[F.kind] ?? F.kind,
-      state, why: state === 'moving' ? v.why ?? null : null, wt: v.wt || 0,
+      state, why: state === 'moving' ? v.why ?? null : null, wt: v.wt || 0, speed: obj.userData.mv ?? 0,
       goal: (dir > 0 ? P.goal : P.goalBack ?? P.goal) ?? null, roads: roadsAhead(P, s, dir, P.ids),
       // (a path driven back along itself: the same route, ':tillbaka')
       route: P.routeId ? P.routeId + (dir < 0 ? ':tillbaka' : '') : null,
