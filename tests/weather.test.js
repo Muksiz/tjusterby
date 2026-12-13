@@ -1,5 +1,6 @@
 import { describe, test, expect } from 'bun:test'
 import { Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
+import { CYCLE, stepTod } from '../src/world/daytime.js'
 import { rng } from '../src/world/geo.js'
 import { WEATHER_MODES, nextWeather, createWeather, mistBanks } from '../src/world/weather.js'
 import { buildWinter } from '../src/world/winter.js'
@@ -85,7 +86,13 @@ test('mist is local to low ground, repeatable within a morning and moves between
   expect(mistBanks(rect, height, 1)).toEqual(banks)
   expect(mistBanks(rect, height, 2)).not.toEqual(banks)
   const fog = mistField(rect, height, 1)
-  fog.update(1, eye, at, .5, true)
+  // A flat camera-facing sheet collapses along one axis. Each wisp needs a
+  // fixed footprint and vertical extent, even when viewed straight down.
+  const geo = fog.mesh.geometry
+  geo.computeBoundingBox()
+  const size = geo.boundingBox.getSize(new Vector3())
+  expect(Math.min(size.x, size.y, size.z)).toBeGreaterThan(0)
+  fog.update(1, .5, true)
   expect(fog.mesh.geometry.instanceCount).toBeLessThan(banks.length)
 })
 
@@ -187,8 +194,10 @@ test('spring has the most mist, autumn has the most rain and only light occasion
   function sample(season) {
     const w = createWeather(rng(931))
     let rain = 0, snow = 0, mist = 0, peak = 0, mixed = false
-    for (let t = 0; t < 120000; t++) {
-      w.update(1, (t % 600) / 600, season)
+    let tod = 0
+    for (let t = 0; t < 100 * CYCLE; t++) {
+      tod = stepTod(tod, 'cycle', 1, { season }).tod
+      w.update(1, tod, season)
       if (w.rain > 0) rain++
       if (w.mist > 0) mist++
       if (w.snow > 0) {
@@ -207,7 +216,7 @@ test('spring has the most mist, autumn has the most rain and only light occasion
   expect(autumn.rain).toBeGreaterThan(1.5 * Math.max(spring.rain, summer.rain))
   expect(spring.snow + summer.snow).toBe(0)
   expect(autumn.snow).toBeGreaterThan(0)
-  expect(autumn.snow).toBeLessThan(120000 * .03)
+  expect(autumn.snow).toBeLessThan(100 * CYCLE * .03)
   expect(autumn.peak).toBeLessThan(.4)
 })
 

@@ -2,7 +2,8 @@
 // the sun is up until .7. Fixed times ease forward around the clock. A night cruise in Kreppelby
 // holds it at night whatever the mode, then it returns to the player's choice.
 export const MORNING_T = .032, DAY_T = .34, EVENING_T = .687, NIGHT_T = .85
-export const CYCLE = 10 * 60
+export const CYCLE = 20 * 60
+const DAYLIGHT_MINUTES = { spring: 12, summer: 15, autumn: 10, winter: 7 }
 const DUSK = .7
 export const EASE = .28
 export const TIME_MODES = ['morning', 'day', 'evening', 'night', 'cycle']
@@ -12,12 +13,12 @@ export const nextMode = mode => TIME_MODES[(TIME_MODES.indexOf(mode) + 1) % TIME
 export const targetOf = (mode, cruise = false) => cruise || mode === 'night' ? NIGHT_T : mode === 'morning' ? MORNING_T :
   mode === 'day' ? DAY_T : mode === 'evening' ? EVENING_T : null
 // one step of the clock: { tod, to } (to: where it is easing to, or null while it runs round)
-export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual = false, winter = false, autumn = false, spring = false } = {}) {
+export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual = false, season = 'summer' } = {}) {
   const to = targetOf(mode, cruise)
   if (to == null) {
     // Keep the sky phase continuous when seasons change. Step in seconds so a frame crossing
     // dusk or dawn spends its remaining time at the new rate.
-    const day = winter ? 300 : autumn ? 330 : spring ? 345 : 360, night = CYCLE - day
+    const day = DAYLIGHT_MINUTES[season] * 60, night = CYCLE - day
     const elapsed = tod < DUSK ? tod / DUSK * day : day + (tod - DUSK) / (1 - DUSK) * night
     const t = (elapsed + dt) % CYCLE
     return { tod: t < day ? t / day * DUSK : DUSK + (t - day) / night * (1 - DUSK), to }

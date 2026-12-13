@@ -1,24 +1,23 @@
-// Rain and mist use world-space quads so terrain and scenery occlude them.
+// Rain and mist use world-space geometry so terrain and scenery occlude them.
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, attribute, float, vec3, uv, positionGeometry, varying,
-  fract, length, smoothstep, sin, cameraPosition, distance, abs, max } from 'three/tsl'
+  fract, length, smoothstep, sin, cameraPosition, distance, abs, max, dot } from 'three/tsl'
 import { rng, clamp } from './geo.js'
 import { mistBanks } from './weather.js'
 
 const U = v => uniform(v).setGroup(renderGroup)
-function sheets(points, itemSize) {
+function instances(points, shape, side = THREE.DoubleSide) {
   const geo = new THREE.InstancedBufferGeometry()
-  const plane = new THREE.PlaneGeometry()
-  geo.index = plane.index
-  geo.attributes = plane.attributes
+  geo.index = shape.index
+  geo.attributes = shape.attributes
   geo.setAttribute('origin', points)
   geo.instanceCount = points.count
-  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
+  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side })
   mat.forceSinglePass = true
   const mesh = new THREE.Mesh(geo, mat)
   mesh.frustumCulled = false
   mesh.renderOrder = 5
-  return { mesh, mat, p: attribute('origin', itemSize) }
+  return { mesh, mat, p: attribute('origin', 'vec4') }
 }
 
 // Each drop knows where it lands. Reuse its position and clock for the expanding
@@ -27,7 +26,7 @@ function sheets(points, itemSize) {
 export function rainField() {
   const count = 5200, rand = rng(7613)
   const data = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)
-  const drops = sheets(data, 'vec4'), rings = sheets(data, 'vec4')
+  const drops = instances(data, new THREE.PlaneGeometry()), rings = instances(data, new THREE.PlaneGeometry())
   const phase = U(0), span = U(100), right = U(new THREE.Vector3()), strength = U(0), brightness = U(1)
   const p = drops.p, age = fract(phase.sub(p.w)), fall = max(0, float(.9).sub(age))
   const d = distance(p.xyz, cameraPosition)
@@ -87,27 +86,31 @@ export function mistField(rect, ground, morning) {
   const origins = new THREE.InstancedBufferAttribute(new Float32Array(banks.length * 4), 4)
   const heights = new THREE.InstancedBufferAttribute(new Float32Array(banks.length), 1)
   banks.forEach((b, i) => { origins.setXYZW(i, b.x, b.y, b.z, b.width); heights.setX(i, b.height) })
-  const { mesh, mat, p } = sheets(origins, 'vec4')
+  // A low ellipsoid per wisp. Both the footprint and the slow breeze are in map
+  // coordinates, so even a steep tilt leaves the bank over the same ground.
+  const { mesh, mat, p } = instances(origins, new THREE.IcosahedronGeometry(1, 1), THREE.FrontSide)
   mesh.geometry.setAttribute('thickness', heights)
-  const across = U(new THREE.Vector3()), up = U(new THREE.Vector3()), time = U(0), amount = U(0)
-  const a = positionGeometry.x, b = positionGeometry.y, height = attribute('thickness')
-  const x = a.mul(p.w).add(sin(time.mul(.17).add(p.x)).mul(6))
-  mat.positionNode = p.xyz.add(across.mul(x)).add(up.mul(b.mul(height)))
-  const r = length(uv().sub(.5))
-  const edge = float(1).sub(smoothstep(.03, .5, r))
+  const time = U(0), amount = U(0), height = attribute('thickness')
+  const radii = vec3(p.w.mul(.5), height.mul(.5), height.mul(2))
+  const drift = sin(time.mul(.17).add(p.x)).mul(6)
+  const centre = p.xyz.add(vec3(drift, 0, drift.mul(.28)))
+  mat.positionNode = centre.add(positionGeometry.mul(radii))
+
+  // In unit-sphere space the closest approach of the sight line to the
+  // centre gives a soft density profile, without sampling a volume texture.
+  const local = varying(positionGeometry)
+  const ray = local.sub(varying(cameraPosition.sub(centre).div(radii))).normalize()
+  const closest = local.sub(ray.mul(dot(local, ray)))
+  const density = max(0, float(1).sub(dot(closest, closest)))
   const fade = varying(smoothstep(30, 115, distance(p.xyz, cameraPosition)))
   mat.colorNode = vec3(.94, .81, .78)
-  mat.opacityNode = edge.mul(edge).mul(fade).mul(amount)
+  mat.opacityNode = density.pow(4).mul(fade).mul(amount)
   return {
     mesh,
-    update(clock, eye, at, mist, low) {
+    update(clock, mist, low) {
       time.value = clock
       amount.value = mist * (low ? .63 : .42)
       mesh.geometry.instanceCount = low ? Math.ceil(banks.length * .55) : banks.length
-      across.value.set(eye.z - at.z, 0, at.x - eye.x).normalize()
-      // Let the wisps spread along the ground as the player looks down on them.
-      const k = (eye.y - at.y) / Math.max(1, eye.distanceTo(at))
-      up.value.set(across.value.z * k * 4, 1, -across.value.x * k * 4)
     },
   }
 }
@@ -138,7 +141,7 @@ export function precipitation(group) {
     }
     if (fog) {
       fog.mesh.visible = weather.mist > .001
-      if (fog.mesh.visible) fog.update(clock, eye, at, weather.mist, low)
+      if (fog.mesh.visible) fog.update(clock, weather.mist, low)
     }
   }
 }

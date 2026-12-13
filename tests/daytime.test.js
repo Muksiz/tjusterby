@@ -63,24 +63,24 @@ describe('time of day', () => {
     expect(stepTod(.78, 'cycle', .05, { manual: true })).toEqual(stepTod(.78, 'cycle', .05))
   })
 
-  for (const [season, day, night] of [['summer', 360, 240], ['autumn', 330, 270], ['winter', 300, 300], ['spring', 345, 255]]) {
+  for (const [season, day, night] of [['summer', 900, 300], ['autumn', 600, 600], ['winter', 420, 780], ['spring', 720, 480]]) {
     test(`automatic ${season} lasts ${day} seconds by day and ${night} by night`, () => {
-      const advance = (tod, dt) => stepTod(tod, 'cycle', dt, { winter: winterAt(season), autumn: season === 'autumn', spring: season === 'spring' }).tod
+      const advance = (tod, dt) => stepTod(tod, 'cycle', dt, { season }).tod
       expect(advance(0, day)).toBeCloseTo(.7)
       expect(advance(.7, night)).toBeCloseTo(0)
       expect(advance(0, day + night / 2)).toBeCloseTo(NIGHT_T)
       expect(advance(NIGHT_T, night / 2 + day / 2)).toBeCloseTo(.35)
       let tod = DAY_T
-      for (let i = 0; i < 6000; i++) tod = advance(tod, .1)
+      for (let i = 0; i < CYCLE * 10; i++) tod = advance(tod, .1)
       expect(tod).toBeCloseTo(DAY_T, 7)
     })
   }
 
   test('changing season keeps the current sky phase and only changes automatic speed', () => {
-    const summer = stepTod(0, 'cycle', 180).tod
-    expect(stepTod(summer, 'cycle', 150, { winter: true }).tod).toBeCloseTo(.7)
+    const summer = stepTod(0, 'cycle', 450).tod
+    expect(stepTod(summer, 'cycle', 210, { season: 'winter' }).tod).toBeCloseTo(.7)
     for (const mode of ['night', 'day']) {
-      expect(stepTod(.78, mode, .05, { winter: true, manual: true })).toEqual(stepTod(.78, mode, .05, { manual: true }))
+      expect(stepTod(.78, mode, .05, { season: 'winter', manual: true })).toEqual(stepTod(.78, mode, .05, { manual: true }))
     }
   })
 
@@ -109,6 +109,7 @@ describe('seasons', () => {
 
   test('manual seasons hold; the cycle takes turns, SEASON_DAYS days each, summer first', () => {
     const SEASON = SEASON_DAYS * CYCLE
+    expect(SEASON).toBe(40 * 60)
     expect(winterAt('summer', 5 * SEASON)).toBe(false)
     expect(winterAt('winter', 0)).toBe(true)
     expect(winterAt('cycle', 0)).toBe(false)
