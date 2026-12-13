@@ -122,7 +122,8 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
   GPU. New full-screen effects scale with it: keep them few and cheap.
 - **The frame budget (`budget.js`).** When the frame rate stays under 48 fps it steps down: shadow map every second
   frame, far cars looking 15 times a second, shadow map 2048², then 85/70/55 % resolution (those GPU steps only when
-  the GPU is the limit). A step that brings nothing is undone. If you add something expensive that can be reduced, add
+  the GPU is the limit). A step that brings nothing is undone and skipped for a minute. Only a failed first step
+  pauses all reductions, to avoid degrading quality on a capped display. If you add something expensive that can be reduced, add
   it as a step there rather than as another setting.
 - **Shaders:** branch less, sample fewer textures, and do per-object work in the vertex stage. Dynamic uniforms used in
   `fx` hooks call `.setGroup(renderGroup)` so they upload once per pass (`material.js`). Keep the material count down:

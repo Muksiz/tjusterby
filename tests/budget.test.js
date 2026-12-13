@@ -31,6 +31,28 @@ describe('frame budget', () => {
     expect(STEPS[Math.max(...seen)].res).toBeLessThan(1)
   })
 
+  test('a slow GPU can reach smaller shadows even when slowing the cars does nothing', () => {
+    const b = createBudget()
+    feed(b, 33, 4, 2)
+    expect(b.step).toBe(1)
+    expect(feed(b, 30, 4, 8)).toEqual([2, 1, 3])
+    expect(b.settings.shadowSize).toBe(2048)
+    expect(b.settings.think).toBe(30)
+    // The smaller shadow map helps. Recover directly to step 1 when there is room.
+    expect(feed(b, 18, 4, MAX_WAIT + 1)).toEqual([])
+    expect(feed(b, 15, 4, WAIT + 1)).toEqual([1])
+    expect(b.settings).toEqual(STEPS[1])
+  })
+
+  test('a slow GPU can try fewer pixels if the smaller shadow map also fails', () => {
+    const b = createBudget()
+    feed(b, 33, 4, 2)
+    expect(feed(b, 30, 4, 12)).toEqual([2, 1, 3, 1, 4])
+    expect(b.settings.res).toBe(.85)
+    expect(b.settings.shadowSize).toBe(4096)
+    expect(b.settings.think).toBe(30)
+  })
+
   test('a slow main thread: no fewer pixels, they would not help', () => {
     const b = createBudget()
     let ms = 33
@@ -47,6 +69,16 @@ describe('frame budget', () => {
     const drawn = []
     for (let i = 0; i < 6; i++) { b.frame(30, 5); drawn.push(b.shadowNow()) }
     expect(drawn.filter(Boolean).length).toBe(3)
+  })
+
+  test('shadows alternate in Lovisa while main-board timing is paused, on either departure frame', () => {
+    for (const frames of [60, 61]) {
+      const b = createBudget()
+      for (let i = 0; i < frames; i++) { b.shadowNow(); b.frame(30, 5) }
+      expect(b.step).toBe(1)
+      const first = b.shadowNow()
+      expect([b.shadowNow(), b.shadowNow(), b.shadowNow()]).toEqual([!first, first, !first])
+    }
   })
 
   test('back up once the frame rate has room again', () => {
