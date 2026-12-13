@@ -13,6 +13,7 @@ const { OrbitControls } = await import('three/addons/controls/OrbitControls.js')
 const { TransformControls } = await import('three/addons/controls/TransformControls.js')
 const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js')
 const { MODELS } = await import('../assets/vehicles/models.js')
+const { sopbil } = await import('../assets/vehicles/rubbishTruck.js')
 const { carGeo } = await import('../assets/vehicles/car.js')
 const { mesh, MAT } = await import('../world/kit.js')
 const { raggCar } = await import('../assets/vehicles/raggare.js')
@@ -23,7 +24,7 @@ const { fmt } = await import('./source.js')
 // the models to edit: a name and how to build one (the builders' arguments where they take any)
 const LIST = [
   ['Dump truck (IFK)', () => MODELS.dumper()], ['Tanker', () => MODELS.lastbil(0)],
-  ['Bus', () => MODELS.buss()], ['Rubbish truck', () => MODELS.sopbil()], ['Tractor', () => MODELS.traktor()],
+  ['Bus', () => MODELS.buss()], ['Rubbish truck', () => sopbil()], ['Tractor', () => MODELS.traktor()],
   ['Tractor unit', () => MODELS.dragbil()], ['Low-loader', () => MODELS.lavett()], ['Excavator', () => MODELS.digger()], ['Ville\'s taxi', () => MODELS.ville()],
   ['Car', () => { const g = new THREE.Group(); g.add(mesh(carGeo)); return g }],
   ['Train: locomotive', () => MODELS.tagCar(true, true)], ['Train: carriage', () => MODELS.tagCar(false)],

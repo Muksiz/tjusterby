@@ -114,14 +114,17 @@ export function placeShapes(shapes, { length, scale = null, tint = null, tint2 =
   const b = all(), k = scale ?? (length ? length / (b.hi[0] - b.lo[0]) : 1), c = mid(b)
   turn(([x, y, z]) => [(x - c[0]) * k, (y - b.lo[1]) * k, (z - c[2]) * k])
   // lamps only at the ends: a white or red piece away from them (a hubcap, a white trim) is the body's; running lights in
-  // the front quarter
+  // the front quarter; running and tail lights up high anywhere
   // (each group's own ends: a truck's and its trailer's)
   const ends = {}
   // (not counting the markers: a mount point can stick out past the body)
   for (const g of new Set(S.map(s => s.group))) { const v = S.filter(s => s.group === g && !MARKS.has(s.role)).flatMap(s => s.v); ends[g] = box3(v.length ? v : S.filter(s => s.group === g).flatMap(s => s.v)) }
-  { S = S.map(s => { const { lo, hi } = ends[s.group], end = (hi[0] - lo[0]) * .1, x = mid(box3(s.v))[0]
-      // (running lights in the front quarter: a trailer's front marker lamps, on its tank behind the neck over the cab)
-      const off = s.role === 'drl' ? x < hi[0] - end * 2.5 : ['head', 'fog'].includes(s.role) ? x < hi[0] - end : s.role === 'tail' ? x > lo[0] + end : false
+  { S = S.map(s => { const { lo, hi } = ends[s.group], end = (hi[0] - lo[0]) * .1, [x, y] = mid(box3(s.v))
+      // (running lights in the front quarter: a trailer's front marker lamps, on its tank behind the neck over the cab;
+      // and up high, in the top fifth, running lights and tail lights anywhere along it: the marker lamps at the front and
+      // the back of a body's roof, a rubbish truck's container)
+      const high = y > lo[1] + (hi[1] - lo[1]) * .8
+      const off = s.role === 'drl' ? x < hi[0] - end * 2.5 && !high : ['head', 'fog'].includes(s.role) ? x < hi[0] - end : s.role === 'tail' ? x > lo[0] + end && !high : false
       return off ? { ...s, role: 'body' } : s }) }
   // the orange lamps' groups: one with a lamp at an end of the vehicle is its indicators (each side's turn signals, the
   // side repeaters with them: ind), one without is its side markers

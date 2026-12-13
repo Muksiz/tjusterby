@@ -122,7 +122,9 @@ const BUS_BLINK = 1.3, BUS_BESIDE = 1.5
 const sized = (o, k) => { o.base = k; o.scale.setScalar(k); return o }
 // the models as sized on the board (the assets' own, BASE_MODELS, stay at their own size)
 export const MODELS = { ...BASE_MODELS }
-for (const k of ['traktor', 'lastbil', 'dumper', 'dragbil', 'lavett', 'digger', 'sopbil', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
+for (const k of ['traktor', 'lastbil', 'dumper', 'dragbil', 'lavett', 'digger', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
+// (the rubbish truck: added by lovisa.js, sized here, when Lovisa is built: the main game never loads it)
+export const addModel = (k, f) => { MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
 { const f = MODELS.ville; MODELS.ville = (...a) => sized(f(...a), CAR_SIZE) }
 const baseOf = o => o.base ?? 1
 

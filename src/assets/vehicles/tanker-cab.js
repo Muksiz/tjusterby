@@ -23,17 +23,15 @@ export const rest = merge([
   part(shape(S.body7), 0xe1ad34, { x: 4.888, y: 2.254, z: 0 }), // obj_0
   part(shape(S.body8), 0x2b2e31, { x: 4.668, y: .457, z: -1.217 }), // obj_14
   part(shape(S.body9), 0xa7adb1, { x: 4.661, y: .452, z: -1.236 }), // obj_13
-  part(shape(S.body10), 0xff0000, { x: 4.351, y: 3.919, z: -1.227 }), // obj_26_1
-  part(shape(S.body11), 0xff0000, { x: 4.351, y: 3.919, z: 1.227 }), // obj_26_2
-  part(shape(S.body12), 0x2b2e31, { x: 3.936, y: .497, z: 0 }), // obj_8
-  part(shape(S.body13), 0xbfc7cc, { x: 3.936, y: .497, z: 0 }), // obj_9
-  part(shape(S.body14), 0xdde2e4, { x: 3.614, y: .645, z: 0 }), // obj_1
-  part(shape(S.body15), 0x61676a, { x: 2.943, y: .746, z: 0 }), // obj_2
-  part(shape(S.body16), 0xbfc7cc, { x: 2.147, y: .497, z: -.017 }), // obj_22
-  part(shape(S.body17), 0x4c4c4c, { x: 2.147, y: .705, z: 0 }), // obj_16
-  part(shape(S.body18), 0xbfc7cc, { x: 1.352, y: .654, z: -.934 }), // obj_3
-  part(shape(S.body19), 0xfefefe, { x: 1.352, y: .654, z: 0 }), // obj_17
-  part(shape(S.body20), 0xbfc7cc, { x: 1.352, y: .654, z: .934 }), // obj_4
+  part(shape(S.body10), 0x2b2e31, { x: 3.936, y: .497, z: 0 }), // obj_8
+  part(shape(S.body11), 0xbfc7cc, { x: 3.936, y: .497, z: 0 }), // obj_9
+  part(shape(S.body12), 0xdde2e4, { x: 3.614, y: .645, z: 0 }), // obj_1
+  part(shape(S.body13), 0x61676a, { x: 2.943, y: .746, z: 0 }), // obj_2
+  part(shape(S.body14), 0xbfc7cc, { x: 2.147, y: .497, z: -.017 }), // obj_22
+  part(shape(S.body15), 0x4c4c4c, { x: 2.147, y: .705, z: 0 }), // obj_16
+  part(shape(S.body16), 0xbfc7cc, { x: 1.352, y: .654, z: -.934 }), // obj_3
+  part(shape(S.body17), 0xfefefe, { x: 1.352, y: .654, z: 0 }), // obj_17
+  part(shape(S.body18), 0xbfc7cc, { x: 1.352, y: .654, z: .934 }), // obj_4
 ])
 
 // the headlights
@@ -63,10 +61,12 @@ export const sign = null
 
 // the tail lights
 export const rear = merge([
-  part(shape(S.tail1), 0xff0000, { x: 1.352, y: .654, z: -1.133 }), // obj_18_1
-  part(shape(S.tail2), 0xff0000, { x: 1.352, y: .654, z: -.884 }), // obj_18_2
-  part(shape(S.tail3), 0xff0000, { x: 1.352, y: .654, z: .884 }), // obj_18_4
-  part(shape(S.tail4), 0xff0000, { x: 1.352, y: .654, z: 1.133 }), // obj_18_3
+  part(shape(S.tail1), 0xff0000, { x: 4.351, y: 3.919, z: -1.227 }), // obj_26_1
+  part(shape(S.tail2), 0xff0000, { x: 4.351, y: 3.919, z: 1.227 }), // obj_26_2
+  part(shape(S.tail3), 0xff0000, { x: 1.352, y: .654, z: -1.133 }), // obj_18_1
+  part(shape(S.tail4), 0xff0000, { x: 1.352, y: .654, z: -.884 }), // obj_18_2
+  part(shape(S.tail5), 0xff0000, { x: 1.352, y: .654, z: .884 }), // obj_18_4
+  part(shape(S.tail6), 0xff0000, { x: 1.352, y: .654, z: 1.133 }), // obj_18_3
 ])
 
 // the indicators: orange groups with a lamp at an end (each side's turn signals, the side repeaters with them)

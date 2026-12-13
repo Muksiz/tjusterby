@@ -341,6 +341,17 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     ])), { length: 10 })
     expect(P.filter(p => p.role === 'drl').map(p => Math.round(p.at[0]))).toEqual([3]); expect(P.some(p => p.role === 'head')).toBe(false)
   })
+  test('the rubbish truck (rubbishTruck.js): its indicators flash, front and back (the back ones higher, by its tail lights)', async () => {
+    const { sopbil } = await import('../src/assets/vehicles/rubbishTruck.js')
+    const { BLINK_ON, MARK_ON } = await import('../src/assets/vehicles/lights.js')
+    const g = sopbil()
+    g.userData.markers(-1, .1)
+    const on = g.children.filter(c => c.material === BLINK_ON).map(c => (c.geometry.computeBoundingBox(), c.geometry.boundingBox))
+    expect(on.length).toBe(1)
+    // (the left ones: at the front and at the back, all on the left)
+    expect(on[0].max.z).toBeLessThan(0); expect(on[0].max.x).toBeGreaterThan(4); expect(on[0].min.x).toBeLessThan(-4)
+    expect(g.children.filter(c => c.material === MARK_ON).length).toBe(2)
+  })
   test('orange groups: one with a lamp at an end is indicators (side repeaters too), one without is side markers', () => {
     const P = placeShapes(parseObj(tinkerObj([
       [0x61676a, [[-50, 50, -10, 10, 1, 30]]],

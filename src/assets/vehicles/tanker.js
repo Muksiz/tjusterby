@@ -20,12 +20,13 @@ const CAB_AXLES = cab.AXLES
 const inTrailer = g => g && g.clone().translate(-KINGPIN, 0, 0)
 
 // the orange lamps sorted by where they are (so they follow them in the asset editor): low at an end of the cab or the
-// trailer (the outer tenth of its length, below .3 of its height) the indicators, the rest (along the sides, higher on
-// the cab's front) marker lamps, always lit; left (-z) or right (+z)
+// trailer (the outer tenth of its length; below .3 of its height at the front, half at the back) the indicators, the rest
+// (along the sides, higher on the cab's front) marker lamps, always lit; left (-z) or right (+z)
 const sortAmber = (blink, rest) => {
   rest.computeBoundingBox()
-  const { min, max } = rest.boundingBox, end = (max.x - min.x) * .1, low = min.y + (max.y - min.y) * .3
-  return splitTris(blink, (x, y, z) => ((x > max.x - end || x < min.x + end) && y < low ? 'ind' : 'mark') + (z < 0 ? 'L' : 'R'))
+  // (at the back, lower than half its height: a rubbish truck's indicators sit higher there, beside its tail lights)
+  const { min, max } = rest.boundingBox, end = (max.x - min.x) * .1, h = max.y - min.y, low = min.y + h * .3, rearLow = min.y + h * .5
+  return splitTris(blink, (x, y, z) => ((x > max.x - end && y < low) || (x < min.x + end && y < rearLow) ? 'ind' : 'mark') + (z < 0 ? 'L' : 'R'))
 }
 const CAB = sortAmber(cab.blink, cab.rest), TR = sortAmber(tr.blink, tr.rest)
 // (drl: the trailer's white front marker lamps, lit day and night as running lights are; its red ones at the back are its
@@ -118,6 +119,6 @@ export function hitch(g, trailer, parent = null) {
   g.userData.trailer = trailer; g.userData.rig = null
   g.userData.markers = (side, t) => { cabMarkers(side, t); trailer.userData.markers?.(side, t) }
 }
-export { trailerUnit, sortAmber, shadowBox }
+export { trailerUnit, sortAmber, shadowBox, lampsOf }
 
 export { KINGPIN, TRAILER_AXLE, CAB_AXLES, TANKER_PAINT }
