@@ -208,6 +208,11 @@ function addBalcony(out, world, { x, y, zFace, side, bw, depth, floorH, slabCol,
   const ry = side > 0 ? 0 : Math.PI
   const zMid = zFace + side * (depth / 2)
   const zFront = zFace + side * (depth - .06)
+  // (where someone would stand out on it: on the slab, by the rail)
+  if (out.balconies) {
+    const lx = x + bw * .18, lz = zFace + side * (depth - .3), { c, s } = world
+    out.balconies.push({ x: world.x + lx * c + lz * s, y: world.y + y + .18, z: world.z - lx * s + lz * c, ry: Math.atan2(s, c) + ry, of: out.building })
+  }
   // concrete floor slab
   pushBox(solid, bw, .18, depth, slabCol, x, y, zMid, world)
   // front balustrade panel (solid lower section + dark metal top handrail with open gap)
@@ -572,13 +577,16 @@ export function buildBlockGroup(blocks) {
   const g = new THREE.Group()
   g.name = 'blocks'
   if (!blocks.length) return g
-  const out = { solid: createBuf(true), glassOff: createBuf(false), glassWarm: createBuf(false), glassCool: createBuf(false) }
+  const out = { solid: createBuf(true), glassOff: createBuf(false), glassWarm: createBuf(false), glassCool: createBuf(false), balconies: [] }
   const world = { x: 0, y: 0, z: 0, c: 1, s: 0 }
   for (const b of blocks) {
     const a = b.a || 0
     world.x = b.x; world.y = b.y; world.z = b.z; world.c = Math.cos(a); world.s = Math.sin(a)
+    out.building = b
     emitBlock(out, b, blockSeed(b), world)
   }
+  // (where one can stand on them, on the map; `of` says whose balcony)
+  g.userData.balconies = out.balconies
   const mats = blockMats()
   const solidGeo = bufToGeo(out.solid)
   if (solidGeo) {

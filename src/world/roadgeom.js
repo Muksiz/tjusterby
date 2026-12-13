@@ -69,6 +69,17 @@ export function nodeShape(N, nid) {
     const rank = p.h * 10 + (p.seg.base && q.seg.base ? 1 : 0)
     if (!thru || (Math.abs(ang - thru.ang) < .05 ? rank > thru.rank : ang < thru.ang)) thru = { p, q, ang, rank }
   }
+  // At a tight fork like Box, two mouths on one side of the through road would
+  // overlap. Fill the whole junction once, measuring the bearings beyond the bend.
+  if (k >= 5 && list.some((o, i) => Math.cos(o.a - list[(i + 1) % k].a) > .94)) {
+    thru = null
+    for (const o of list) {
+      const [x, z] = pointAt(fromNode(o.seg, nid), 10)
+      o.d = unit(x - nd.x, z - nd.z)
+      o.a = Math.atan2(o.d[1], o.d[0])
+    }
+    list.sort((a, b) => a.a - b.a)
+  }
   if (thru) return throughShape(out, nd, list, thru)
   // each pair of neighbours round the node (i, then j anticlockwise): where i's edge on j's side meets j's edge on i's
   // side; each segment is trimmed back to beyond the farther of its two corners, and a little more for the curve
@@ -108,6 +119,14 @@ export function nodeShape(N, nid) {
     const di = outDir(pr.o.seg, nid, out.trims[pr.o.seg.id]), dq = outDir(pr.q.seg, nid, out.trims[pr.q.seg.id])
     const m = pr.straight ? null : meet([oR[0], oR[1]], di, [qL[0], qL[1]], dq)
     const K = m && m[0] < 0 && m[1] < 0 ? [oR[0] + di[0] * m[0], oR[1] + di[1] * m[0]] : null
+    // A bend can put the control point outside the two rays of this fan,
+    // folding the corner back across its own triangles. Pull it inside.
+    if (K && k >= 5) {
+      const area = (a, b) => cross2([a[0] - C[0], a[1] - C[1]], [b[0] - C[0], b[1] - C[1]])
+      for (let i = 0; i < 8 && (area(oR, K) < 0 || area(K, qL) < 0); i++) {
+        for (const j of [0, 1]) K[j] = lerp(K[j], (oR[j] + qL[j]) / 2, .5)
+      }
+    }
     const curve = []
     for (let s = 1; s < 10; s++) {
       const t = s / 10, u = 1 - t

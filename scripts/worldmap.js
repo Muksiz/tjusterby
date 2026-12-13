@@ -24,10 +24,11 @@ import { waterLevels, levelNear, waterSdf, sampler } from './worldmap/water.js'
 import { cachedElements, roadWays } from './worldmap/osm.js'
 import { buildNetwork } from './worldmap/roads.js'
 import { writeNet } from './worldmap/net.js'
-import { straighten, nudgeFromRiver, NUDGES } from './worldmap/nudge.js'
+import { connectSkoldvik, joinDragsbyRamp, separateHornhattula, straightenSvinoBridge, straighten, nudgeFromRiver, NUDGES } from './worldmap/nudge.js'
 import { paintGround, finishGround, waterOf, shapeHeights, distanceIn, dropIslets, widenRiver, fillPad } from './worldmap/land.js'
 import { KINDS } from '../src/world/paint.js'
 import { pickHouses, roadIndex } from './worldmap/houses.js'
+import { paintBeaches } from './worldmap/beaches.js'
 import { placeLabels, centreOf, refineryTanks } from './worldmap/places.js'
 import { placeGame, gamePlaces } from './worldmap/gamesites.js'
 import { placeLovisa, LOVISA_SPEC } from './worldmap/lovisasites.js'
@@ -133,6 +134,12 @@ const inWater = (x, z) => { const k = cellOf(x, z); return k >= 0 && mask.water[
 const levelAt = (x, z) => { const k = cellOf(x, z), v = k >= 0 ? near[k] : NaN; return Number.isFinite(v) ? v : 0 }
 const env = { ground: (x, z) => inWater(x, z) ? Math.max(ground.at(x, z), levelAt(x, z)) : ground.at(x, z), water: inWater, waterY: levelAt, culvert: 6 }
 const { N, ramps, refused } = writeNet(G, id, env)
+if (id === 'main') {
+  connectSkoldvik(N)
+  joinDragsbyRamp(N)
+  separateHornhattula(N)
+  straightenSvinoBridge(N)
+}
 console.log(`roads: ${Object.keys(N.nodes).length} nodes, ${Object.keys(N.segs).length} segments, ${ramps} ramps (${refused.length} refused: ${[...new Set(refused)].join('; ')}) (${took()})`)
 
 // ---------- the places ----------
@@ -165,7 +172,7 @@ const keep = Object.entries(game.places).flatMap(([k, p]) => {
   if (typeof p[0] === 'number') return [[p[0], p[1], ROOM[k]]]
   if (Array.isArray(p[0])) return p.map(q => [q[0], q[1], ROOM[k] + 2])
   return []
-}).concat([[sites.cathedral, 16], [sites.kungsporten, 34], [sites.refinery, 30]].filter(k => k[0]).map(([p, r]) => [p[0], p[1], r]).concat(tanks.map(t => [t.x, t.z, t.r + 2])))
+}).concat(game.places.refSign ? [[...game.places.refSign.slice(0, 2), 10]] : []).concat([[sites.cathedral, 16], [sites.kungsporten, 34], [sites.refinery, 30]].filter(k => k[0]).map(([p, r]) => [p[0], p[1], r]).concat(tanks.map(t => [t.x, t.z, t.r + 2])))
 console.log(`places: ${labels.length} labels, ${tanks.length} tanks, sites ${Object.keys(sites).filter(k => sites[k]).join(' ')} (${took()})`)
 
 // ---------- the houses ----------
@@ -176,8 +183,17 @@ for (const h of houses) kinds[h.kind] = (kinds[h.kind] || 0) + 1
 console.log(`houses: ${houses.length} ${JSON.stringify(kinds)} (${took()})`)
 
 // ---------- write ----------
-writeFileSync(join(OUT, 'places.json'), JSON.stringify({ labels, sites, tanks, game: game.places, rooms: ROOM }))
-writeFileSync(join(OUT, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, h.x, h.z, +h.w.toFixed(2), +h.d.toFixed(2), +h.h.toFixed(2), h.a, h.wall, h.roof ?? -1, h.rh ?? -1])))
+// ---------- the beaches ----------
+// (on the southern shores, away from Borgå and the refinery, where no house, road or place is in the way)
+const beaches = id !== 'main' ? [] : paintBeaches(S, pic, mask, {
+  avoid: [[sites.cathedral, 520], [sites.refinery, 450]].filter(a => a[0]).map(([p, r]) => ({ x: p[0], z: p[1], r })),
+  clear: (x, z, r) => RI.nearest(x, z, 30).e > r && !houses.some(h => Math.hypot(h.x - x, h.z - z) < r + 3) && !keep.some(k => Math.hypot(k[0] - x, k[1] - z) < k[2] + r),
+  height: ground.at,
+})
+if (beaches.length) console.log(`beaches: ${beaches.map(b => `${b.x},${b.z}`).join(' ')} (${took()})`)
+
+writeFileSync(join(OUT, 'places.json'), JSON.stringify({ labels, sites, tanks, game: game.places, rooms: ROOM, beaches }))
+writeFileSync(join(OUT, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, h.x, h.z, +h.w.toFixed(2), +h.d.toFixed(2), +h.h.toFixed(2), h.a, h.wall, h.roof ?? -1, h.rh ?? -1, ...(h.style ? [h.style] : [])])))
 writeFileSync(join(OUT, 'roads.json'), JSON.stringify(N))
 const packed = packHeights(heights, grid.w, grid.d), hz = deflateSync(Buffer.from(packed.buffer), { level: 9 })
 writeFileSync(join(OUT, 'height.bin'), hz)

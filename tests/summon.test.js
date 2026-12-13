@@ -35,9 +35,10 @@ describe('debug summon at a junction', () => {
     const at = new Map(V.debugList(true).filter(i => i.kind === 'lastbil' && !before.has(i.id)).map(i => [i.id, [i.x, i.z]]))
     // (the first lot out at once, one on each of the 6 ways; the rest follow 4 s behind)
     expect(at.size).toBe(6)
-    // (each one's furthest from where it was: they go out and come back the same way)
+    // (30 s: the junction is in town, where they do 40 and wait for each other. Each one's furthest from where it was:
+    // they go out and come back the same way)
     const far = new Map()
-    for (let i = 1; i < 150; i++) {
+    for (let i = 1; i < 300; i++) {
       V.update(i * .1, .1, false, null, 0)
       for (const v of V.debugList(true)) if (at.has(v.id)) far.set(v.id, Math.max(far.get(v.id) ?? 0, Math.hypot(v.x - at.get(v.id)[0], v.z - at.get(v.id)[1])))
     }

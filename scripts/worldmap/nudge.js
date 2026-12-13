@@ -1,7 +1,7 @@
 // Hand-made corrections to the map's road graph (roads.js), where OpenStreetMap's roads drawn at this scale come out
 // wrong, plus shoreline nudging for riverbank roads after a river is widened. Applied before the network is written out
 // (scripts/worldmap.js). No IO.
-import { dist, lenOf, pointAt, cutAt, unit } from './geom.js'
+import { dist, lenOf, pointAt, cutAt, unit, resample, chaikin } from './geom.js'
 import { K } from '../../src/world/scale.js'
 
 // at: where two roads meet end to end; back: how far along each of them, from there, the line is drawn again
@@ -256,4 +256,87 @@ export function nudgeFromRiver(G, S, mask, origWater, lines, margin = 5) {
   }
 
   return { nodes: movedNodes.size, edges: nudgedEdges }
+}
+
+// Short links lost to road thinning around the industrial estate at Sköldvik. Follow the
+// source tiles across the service section of Nestevägen, Råvägen and the unnamed bend
+// to Pekemavägen. Append after numbering so existing segment IDs survive a rebuild.
+export function connectSkoldvik(N) {
+  const end = (x, z) => {
+    const n = Object.values(N.nodes).find(p => p.kind === 'end' && Math.hypot(p.x - x, p.z - z) < 2)
+    if (!n) throw new Error(`Sköldvik road end moved near ${x}, ${z}`)
+    return n
+  }
+  const junction = end(586, 1597)
+  const link = (a, b, street, via) => {
+    const line = resample(chaikin([[a.x, a.z], ...via, [b.x, b.z]]), 1.5)
+    const pts = line.map(([x, z], i) => {
+      const t = i / (line.length - 1), y = a.y + (b.y - a.y) * t * t * (3 - 2 * t)
+      return [x, z, y].map(v => +v.toFixed(3))
+    })
+    const id = 's' + ++N.seq.s
+    a.kind = b.kind = 'plain'
+    N.segs[id] = { id, type: 'vag', a: a.id, b: b.id, pts, street, base: true, cls: 'unclassified' }
+  }
+  link(end(638, 1522), end(618, 1549), 'Nestevägen', [[632, 1532], [625, 1541]])
+  link(junction, end(635, 1625), 'Råvägen', [[605, 1605], [625, 1616], [632, 1621]])
+  link(junction, end(539, 1583), 'Pekemavägen', [[568, 1595], [548, 1600], [543, 1596], [539, 1587]])
+}
+
+// The Drägsby ramp stops just short of Helsingforsvägen after the map's
+// junctions are simplified. Bend the free end into the existing crossing.
+export function joinDragsbyRamp(N) {
+  const segs = Object.values(N.segs)
+  const ramp = segs.find(s => s.type === 'ramp' && dist(s.pts.at(-1), [1097, 652]) < 2)
+  const node = Object.values(N.nodes).find(n => Math.hypot(n.x - 1098, n.z - 659) < 1)
+  if (!ramp || !node || segs.some(s => s !== ramp && (s.a === ramp.b || s.b === ramp.b))) throw new Error('Drägsby ramp has changed')
+  const keep = ramp.pts.slice(0, -6), start = keep.at(-1)
+  const curve = resample(chaikin([start.slice(0, 2), [1095.5, 652], [node.x, node.z]]), 1.5)
+  // Dip with the hillside under the flared junction before meeting the crown.
+  for (let i = 1; i < curve.length; i++) {
+    const t = i / (curve.length - 1)
+    keep.push([...curve[i], start[2] + (node.y - start[2]) * t - .55 * Math.sin(Math.PI * t ** 2) ** 2])
+  }
+  delete N.nodes[ramp.b]
+  ramp.b = node.id
+  ramp.pts = keep
+}
+
+// Leave a grass verge beside Hornhattulavägen. The houses are on the local
+// road's side, so ease the motorway into the forest between its crossings.
+export function separateHornhattula(N) {
+  for (const seg of Object.values(N.segs)) {
+    if (seg.type !== 'motorvag') continue
+    for (const p of seg.pts) {
+      const r = Math.hypot(p[0] - 1504, p[1] - 237)
+      if (r >= 48) continue
+      const k = .5 + .5 * Math.cos(Math.PI * r / 48)
+      p[0] -= 3.8 * k
+      p[1] -= 2.2 * k
+    }
+  }
+}
+
+// Widening Borgå å left this bridge looping back and forth, and running along
+// Strandgatan where it leaves it. Draw it as one curve from the junction to the
+// south bank: off Strandgatan at a clear angle, over the inlet once, the deck
+// easing back down to both banks.
+export function straightenSvinoBridge(N) {
+  const seg = Object.values(N.segs).find(s => s.street === 'Svinövägen' && s.bridge && dist(s.pts.at(-1), [1867, 604]) < 2)
+  const after = seg && Object.values(N.segs).find(s => s !== seg && s.a === seg.b)
+  if (!after) throw new Error('Svinövägen bridge has changed')
+  const start = seg.pts[0], end = seg.pts.at(-1)
+  // (arriving the way the road goes on)
+  const on = after.pts[6], out = unit(on[0] - end[0], on[1] - end[1])
+  const c = [start, [start[0] + 2.7, start[1] + 55], [end[0] - out[0] * 45, end[1] - out[1] * 45], end]
+  const curve = Array.from({ length: 101 }, (_, i) => {
+    const t = i / 100, u = 1 - t
+    return [0, 1].map(k => u * u * u * c[0][k] + 3 * u * u * t * c[1][k] + 3 * u * t * t * c[2][k] + t * t * t * c[3][k])
+  })
+  const line = resample(curve, 1.5)
+  seg.pts = line.map(([x, z], i) => {
+    const t = i / (line.length - 1)
+    const rise = Math.min(1, t * 2.2, (1 - t) * 2.45)
+    return [+x.toFixed(3), +z.toFixed(3), +(start[2] + (end[2] - start[2]) * t + 3.25 * rise).toFixed(3)]
+  })
 }

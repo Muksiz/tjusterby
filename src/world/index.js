@@ -18,9 +18,10 @@ import { groundOf, ringsOf } from './roadland.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
 import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
+import { planGarages } from './garages.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
-import { planRocks, shoreStores, placeSigns, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
+import { planRocks, shoreStores, placeSigns, onMarket, marketCells, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
 import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
 import { planRefinery, levelRefinery, signAngle } from './refinery.js'
@@ -35,11 +36,15 @@ import { placeHamari } from './hamari.js'
 import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
+import { buildChimneySmoke } from './chimneys.js'
+import { buildBalconySmokers } from './balconies.js'
+import { smoker } from '../assets/people/smoker.js'
 import { buildVehicles } from './vehicles.js'
 import { pickLights } from './junctions.js'
 import { routeKit, dirtWorks, buildRail } from './infra.js'
 import { planner, smallStreets } from './ways.js'
-import { mapLimits } from './speeds.js'
+import { motorwayOf } from './motorway.js'
+import { mapLimits, townAt } from './speeds.js'
 import { faceStreets, gateTracks, placeDirt, fleetRoutes, junctionRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
@@ -47,7 +52,7 @@ import { TIPS, HAULS, TUNNEL, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, snowEnd, tipEn
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
-import { buildAirForest, buildBoats, buildGulls } from './nature.js'
+import { buildAirForest, buildBoats, buildCanoes, buildBeaches, buildGulls } from './nature.js'
 import { buildTanker } from './tanker.js'
 import { ROUTE } from './voyage.js'
 import { buildFishing } from './fishing.js'
@@ -71,7 +76,7 @@ import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
 import { buildSky } from './sky.js'
-import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
+import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
@@ -263,7 +268,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // game.js gameFootprints: Tolkis's pitches, Radio Gupi's hut and the rest stand where the map has houses)
   const foot = gameFootprints(places.game, places.rooms)
   const houses = houseList(hlist)
-    .filter(o => !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + Math.max(o.w, o.d) / 2) && L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2))
+    .filter(o => !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + Math.max(o.w, o.d) / 2) && L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onMarket(o.x, o.z, Math.max(o.w, o.d) / 2))
   // Borgå's red storehouses (strandbodar) on the river's east bank below Old Porvoo, as the board has them
   // (props.js shoreStores), where nothing else stands
   let riverStores = []
@@ -283,7 +288,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const oldPorvooHouses = [...riverStores]
   if (places.sites?.cathedral) {
     const okOld = (x, z, r) => !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
-      !onPlot(x, z, 6 + r) && !nearLots(laidLots, x, z, 4 + r) && !onLots(x, z, 2 + r) && !refPlan.onRefinery(x, z, 4 + r)
+      !onPlot(x, z, 6 + r) && !nearLots(laidLots, x, z, 4 + r) && !onLots(x, z, 2 + r) && !refPlan.onRefinery(x, z, 4 + r) && !onMarket(x, z, r)
     const { oldHouses, gone } = planOldPorvoo({
       site: places.sites.cathedral,
       houses,
@@ -296,16 +301,12 @@ export async function createWorld(container, hooks, opts = {}) {
     for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
     oldPorvooHouses.push(...oldHouses)
   }
-  const houseMesh = buildHouses(scene, houses, L.height)
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
   if (places.sites?.cathedral) {
     const pb = buildPorvooBridges(N, water)
     if (pb.children.length) scene.add(pb)
   }
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
-  // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
-  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD })
-  buildSigns(scene, signs, L.height)
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
   if (places.sites?.kungsporten) {
     const [x, z, a] = places.sites.kungsporten, lot = kungsportenLot({ up: ROAD_UP, depth: 4 })
@@ -320,28 +321,35 @@ export async function createWorld(container, hooks, opts = {}) {
   const refSignA = signAngle(SITES.refSign, L.roads)
   // (the landmarks, the refinery and the game's places: no road through them either, roadtool.js)
   const siteList = [
+    ...marketCells(),
     ...refPlan.clearances(SITES.refSign, refSignA),
     ...cathedralClearances(places.sites?.cathedral).map(c => ({ x: c.x, z: c.z, w: c.r * 1.42, d: c.r * 1.42 })),
     ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
     ...gameFootprints(places.game, places.rooms, []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 })),
     ...globeKeepOut(...globeAt).map(([x, z, r]) => ({ x, z, w: r * 1.42, d: r * 1.42 }))]
-  const allHouses = [...houses, ...oldPorvooHouses]
+  const reserved = houseGrid([...oldPorvooHouses, ...plotPts, ...lotPoints(), ...siteList])
+  const garages = planGarages(houses, { height: L.height, roadD: L.roadD, railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
+  const houseMesh = buildHouses(scene, houses, L.height, garages)
+  // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
+  const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
+  buildSigns(scene, signs, L.height)
+  const allHouses = [...houses, ...oldPorvooHouses, ...garages]
   const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...allHouses, ...siteList])
   let hg = freeOf([])
   {
     const sg = houseGrid(siteList)
     L.houses = allHouses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
     L.nearSite = (x, z, pad = 0) => !sg.free(x, z, pad)
-    L.keepOut = (x, z, pad = 0) => onPlot(x, z, pad) || onLots(x, z, pad) || refPlan.onRefinery(x, z, pad)
+    L.keepOut = (x, z, pad = 0) => onPlot(x, z, pad) || onLots(x, z, pad) || refPlan.onRefinery(x, z, pad) || onMarket(x, z, pad)
   }
   // the dump trucks' tips and haul tracks (fleet.js), on open ground off the streets; then the trees keep off them
   // (the trucks and buses keep to the main roads: ways.js smallStreets)
   // (and the background cars' trips weigh the streets the same: traffic.js)
   L.roadWeight = smallStreets(L.roads, N)
-  // each street's speed limit (speeds.js), on the map's streets and on the whole network the fleets may route over
-  L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads)
+  // each street's speed limit (speeds.js), lower in town, on the map's streets and on the whole network the fleets may route over
+  L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads, townAt(allHouses))
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
-  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18' && !cutIds.has(r.id) })
+  const ways = planner(fleetNet.graph, { weight: fleetNet === wholeNet ? wholeWeight : L.roadWeight, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads) })
   faceStreets(ways)
   // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
   const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
@@ -371,6 +379,12 @@ export async function createWorld(container, hooks, opts = {}) {
   L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   const emit = buildParticles(scene)
   emit.setQuality(curQuality)
+  const chimneySmoke = buildChimneySmoke(emit, houseMesh.smokers)
+  const balconySmokers = buildBalconySmokers(emit, houseMesh.balconies, i => {
+    const figure = smoker(i)
+    scene.add(figure)
+    return figure
+  })
   // Sköldvik oil refinery (refinery.js + places.js): full reworked plant, animated flare, stacks, workers and entrance sign
   const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA } })
   // (built on its embankment: under the track the ground is the bank's top, so buildRail lays a deck only on the viaducts,
@@ -518,9 +532,12 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
   // (the sea takes it)
+  // (the bathing beaches; none in Hammars, which the sea takes)
+  const beaches = (places.beaches ?? []).filter(b => Math.hypot(b.x - hamC[0], b.z - hamC[1]) > 58 * oldK + 30)
+  const beachDays = buildBeaches(L, scene, beaches, water)
   buildRocks(scene, planRocks(S, {
     sdf: L.sdf, roadD: L.roadD, railD: L.railD, field: farm,
-    free: (x, z) => hg.free(x, z, 3) && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10,
+    free: (x, z) => hg.free(x, z, 3) && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 && beaches.every(b => Math.hypot(b.x - x, b.z - z) > b.half + 4),
   }), L.height)
   // the fishing spot: in the bay east of the berth, a little out from the shore
   { const p = fishSpot(L.sdf, oldAt(FISH_SPOT.x, FISH_SPOT.z)); if (p) { FISH_SPOT.x = p[0]; FISH_SPOT.z = p[1] } }
@@ -528,6 +545,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // Snäckviken's snow globe, in its bay
   const globe = buildSnowGlobe(scene, globeAt, { quality: curQuality, reduce })
   const boats = buildBoats(L, scene, { z0: oldAt(0, 200)[1], n: 16 })
+  // canoes on the smaller lakes and rivers, off the roads and the railway, and out of Hammars (the sea takes it)
+  const canoes = buildCanoes(L, scene, { water, waterY, free: (x, z) => L.roadD(x, z) > 3 && L.railD(x, z) > 3 && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 })
   const gulls = buildGulls(scene, oldAt, L.height)
   // GEM-1's paperclips (world/gem.js), spreading as far over this map as over the board
   const gem = buildGem(L, scene, emit, { low: curQuality === 'low', k: oldK })
@@ -558,29 +577,30 @@ export async function createWorld(container, hooks, opts = {}) {
     while (dTheta < -Math.PI) dTheta += Math.PI * 2
     fly = { t: 0, dur, from: { target: controls.target.clone(), dist: sph.radius, phi: sph.phi, theta: sph.theta }, to: { target: new THREE.Vector3(...v.target), dist: v.dist, phi: v.phi, theta: sph.theta + dTheta } }
   }
-  // grabbing the map stops a flight; a followed vehicle stays followed, and a drag turns the view round it instead
-  // A followed vehicle stays followed whatever the camera does: the camera first glides onto it, then moves with it
-  // rigidly (folCam), so a drag still pans, turns or zooms the view and the offset the player chose is kept as the
-  // vehicle drives on
+  // Grabbing the map stops a flight; one on its way to a vehicle to follow goes on as following it.
+  // The camera is locked onto what is followed (camera.js followStep): the right button or a finger turns the view round
+  // it and the wheel or a pinch zooms straight at it, while a drag with the left button lets go of it (dragLetsGo, below)
   const folCam = { o: null, last: null }
   controls.addEventListener('start', () => {
-    if (fly?.follow && !follow) hooks.onFollow?.(null); fly = null
-    // (grabbing the map mid-glide: the view stays where the player took it)
-    if (follow && folCam.o === follow && !folCam.last) folCam.last = follow.getWorldPosition(new THREE.Vector3())
+    if (fly?.follow) startFollow(fly.follow)
+    fly = null
   })
-  const PAN = { left: controls.mouseButtons.LEFT, one: controls.touches.ONE }
-  function orbitFollow(on) {
-    controls.mouseButtons.LEFT = on ? THREE.MOUSE.ROTATE : PAN.left
-    controls.touches.ONE = on ? THREE.TOUCH.ROTATE : PAN.one
+  const PAN_ONE = controls.touches.ONE
+  function lockControls(on) {
+    controls.touches.ONE = on ? THREE.TOUCH.ROTATE : PAN_ONE
+    controls.zoomToCursor = !on
   }
   // ---------- following ----------
   // what can be followed: the player's vehicles (world/vehicles.js all, each an Object3D with userData.kind); the follow
   // chip's arrows go through their kinds in camera.js FOLLOW_ORDER
   const followable = vehicles.all
   // (in Lovisa its own: its vehicles and the freight train)
-  const followNow = () => where === 'lovisa' ? lv.followable() : followable
+  // (and the boats on the water: the tanker, sailing and motor boats, canoes and the anglers' rowboats)
+  const vessels = [tanker?.ship, ...boats.objects, ...canoes.objects, ...fishing.boats].filter(Boolean)
+  const followNow = () => where === 'lovisa' ? lv.followable() : [...followable, ...vessels]
   let autoFollow = opts.autoFollow !== false
-  function startFollow(o) { follow = o; fly = null; hooks.onFollow?.(o.userData.kind, o) }
+  // (afresh each time: where it was when last followed would jerk the view)
+  function startFollow(o) { follow = o; fly = null; folCam.last = null; hooks.onFollow?.(o.userData.kind, o) }
   const _fp = new THREE.Vector3()
   function followTo(o, dist = 80) {
     if (!o?.parent || cine) return
@@ -746,10 +766,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   // (the buildings named by what they are, for the tips: main.js tip)
   for (const t of sites.towers) t.userData.kind = 'krep'
-  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
+  for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.marketObj, 'market'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
   // (the airport once it is open: its finished buildings, sites.js airport.done, named 'airport' in pick)
   const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
-  const pickables = () => [bales.mesh, sites.golden, ...followable, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
+  const pickables = () => [bales.mesh, sites.golden, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, globe.group].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
   function pick(x, y) {
     const r = el.getBoundingClientRect()
@@ -795,7 +815,7 @@ export async function createWorld(container, hooks, opts = {}) {
     render: () => renderer.render(where === 'lovisa' ? lv.scene : scene, camera),
   })
   let down = null, mouse = null, hoverAcc = 0
-  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, Space/R up, C/F down, Shift fast;
+  // the camera from the keyboard (world/keys.js): the keys in the WASD places on any layout, the arrows, Q and E to turn, R up, F down, Shift fast;
   // not while typing in a field. (They replace MapControls' arrow keys, which only worked with the map focused.)
   const keys = createKeys()
   // (Space and the arrows would scroll the page, and Space press a button just clicked: the camera has them instead)
@@ -803,22 +823,20 @@ export async function createWorld(container, hooks, opts = {}) {
     const a = document.activeElement
     return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible'))
   }
-  const own = e => e.code.startsWith('Arrow') || e.code === 'Space'
-  // Space tapped (let go within SPACE_TAP ms): follow the vehicle nearest the middle of the view, or let go of the one
-  // followed; held longer, the camera up as before. While following, the arrows go to the next vehicle that way on the
+  const own = e => e.code.startsWith('Arrow')
+  // Space: follow the vehicle nearest the middle of the view, or let go of the one followed. While following, the arrows go to the next vehicle that way on the
   // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
   // otherwise)
-  const SPACE_TAP = 250
-  let spaceAt = null, spaceHeld = false
   const mods = e => e.ctrlKey || e.metaKey || e.altKey
   const following = () => follow ?? fly?.follow ?? null
+  const letGo = () => { fly = null; follow = null; hooks.onFollow?.(null) }
   const candidates = () => {
     const out = followNow().filter(o => o.visible !== false && o.parent).map(o => { o.getWorldPosition(_fp); return { x: _fp.x, z: _fp.z, o, go: () => startFollow(o) } })
     for (const c of dm.cars()) out.push({ x: c.x, z: c.z, car: c, go: () => dm.followCar(c) })
     return out
   }
   function spaceTap() {
-    if (following()) { fly = null; follow = null; hooks.onFollow?.(null); return }
+    if (following()) { letGo(); return }
     const list = candidates(), i = nearestIndex(list, controls.target.x, controls.target.z)
     if (i >= 0) list[i].go()
   }
@@ -830,17 +848,16 @@ export async function createWorld(container, hooks, opts = {}) {
     const i = followDirIndex(list, at, ARROW_DIRS[code](theta))
     if (i >= 0) list[i].go()
   }
-  const spaceHold = now => { if (spaceAt != null && !spaceHeld && now - spaceAt > SPACE_TAP) { spaceHeld = true; keys.down({ code: 'Space', ctrlKey: false, metaKey: false, altKey: false }) } }
   addEventListener('keydown', e => {
-    if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (spaceAt == null) spaceAt = performance.now(); return }
+    if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) spaceTap(); return }
     if (e.code.startsWith('Arrow') && !mods(e) && !typing(e) && following()) { e.preventDefault(); if (!e.repeat) arrowTo(e.code); return }
     if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
   })
   addEventListener('keyup', e => {
-    if (e.code === 'Space' && spaceAt != null) { e.preventDefault(); if (spaceHeld) keys.up(e); else spaceTap(); spaceAt = null; spaceHeld = false; return }
+    if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return } // (some browsers press a focused button on keyup)
     if (keys.up(e) && own(e) && !typing(e)) e.preventDefault()
   })
-  addEventListener('blur', () => { keys.clear(); rightDrag = false; spaceAt = null; spaceHeld = false })
+  addEventListener('blur', () => { keys.clear(); rightDrag = false })
   document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); rightDrag = false } })
   // releasing a right-click drag off the canvas (e.g. over the panel) would open the browser menu; suppress it, and if
   // a menu still opens (Firefox opens it on Shift+right-click regardless), drop held keys so none stick after it closes
@@ -849,12 +866,15 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('pointercancel', () => { rightDrag = false })
   addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
   addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
-  el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now() } })
-  el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY) })
+  el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, mod: e.ctrlKey || e.metaKey || e.shiftKey } })
+  el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY)
+    // (not while the road tools drag something, with the controls off)
+    if (controls.enabled && following() && dragLetsGo(down, e)) letGo()
+  })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
     if (roadEd) return // (the road tools have the clicks)
-    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600 || e.button !== 0) return
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLIP || performance.now() - down.t > 600 || e.button !== 0) return
     let h = pick(e.clientX, e.clientY)
     // (debug mode: a junction's K label, a background car, or near a junction, unless one of the player's vehicles was hit)
     if (!e.shiftKey && !(h && followNow().includes(h.obj)) && dm.click(e.clientX, e.clientY, !!h)) return
@@ -884,7 +904,7 @@ export async function createWorld(container, hooks, opts = {}) {
       else { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 8, z: p.z }, 'Östbanan går inte till Lovisa än') }
     } else if (h.kind === 'lovisaSt') travel('main')
     else if (followNow().includes(h.obj)) startFollow(h.obj)
-    else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, 150, .85, 0), 2.4) }
+    else { const p = focusOf(h.obj); flyTo(view(p.x, p.z, h.kind === 'market' ? 30 : 150, .85, 0), 2.4) }
   })
   // a double click on the ground flies in to it
   el.addEventListener('dblclick', e => {
@@ -947,7 +967,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (seasonMode === 'cycle') yearT += dt
     { const w = winterAt(seasonMode, yearT); if (w !== winter.on) { winter.set(w); lv?.winter.set(w) } }
     // a scripted camera (cinematic) overrides flights and following
-    orbitFollow(!!(follow || fly?.follow))
+    lockControls(!!(follow || fly?.follow))
     if (cine) { fly = follow = null; setView(cine(dt)) }
     if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
@@ -962,19 +982,9 @@ export async function createWorld(container, hooks, opts = {}) {
       else {
         follow.getWorldPosition(_fp)
         if (folCam.o !== follow) { folCam.o = follow; folCam.last = null }
-        // (gliding on until the view is on the vehicle; then the vehicle's own motion, so the player's pan stays; a jump
-        // (a train re-entering, say) glides again)
-        const moved = folCam.last && _fp.clone().sub(folCam.last)
-        if (moved && moved.lengthSq() > 25 * 25) folCam.last = null
-        if (folCam.last) { controls.target.add(moved); camera.position.add(moved); folCam.last.copy(_fp) }
-        else {
-          const d = _fp.clone().sub(controls.target).multiplyScalar(Math.min(1, dt * 4))
-          controls.target.add(d); camera.position.add(d)
-          if (_fp.distanceToSquared(controls.target) < 1) folCam.last = _fp.clone()
-        }
+        followStep(folCam, _fp, camera.position, controls.target, dt)
       }
     }
-    spaceHold(performance.now())
     // (the keyboard moves the camera: that lets go of a vehicle or gull followed, or stops a flight, as a drag would)
     if (!cine && keyStep(keys, camera.position, controls.target, dt, null, { min: controls.minDistance, max: controls.maxDistance })) {
       fly = null
@@ -1036,6 +1046,8 @@ export async function createWorld(container, hooks, opts = {}) {
     winterK = winter.update(dt, camera, dist, pxScale, night)
     // (its glass and its snow go when GEM-1's paperclips take it)
     globe.update(frozen ? 0 : dt, { pxScale, night, gone: gem.stage != null && inGem(...globeAt) })
+    chimneySmoke(dt, camera.position, winter.on)
+    balconySmokers(dt, camera.position, night)
     emit.update(dt, reduce)
     flood.update(clock, dt, reduce, winterK > .5)
     if (felling != null) { felling = Math.min(1, felling + elapsed / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
@@ -1055,6 +1067,8 @@ export async function createWorld(container, hooks, opts = {}) {
     tanker?.update(clock, refOff, reduce, winterK)
     if (!reduce && !frozen) boats(clock, gem.stage != null ? inGem : null)
     if (!frozen) gulls(clock, night, reduce)
+    beachDays(!winter.on && winterK < .2 && night < .4 && !(gem.stage >= 3))
+    canoes(reduce || frozen ? 0 : clock, !winter.on && winterK < .2 && night < .4, gem.stage != null ? inGem : null)
     fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
     if (endAnim) { endAnim.t += elapsed; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
     // (winter's speed caps on the roads: 100 km/h, 80 while it snows, speeds.js)

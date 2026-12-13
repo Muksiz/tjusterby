@@ -23,7 +23,7 @@ import { carGeo, carLamps } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
-import { kmh, VEHICLE_MAX, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
+import { kmh, VEHICLE_MAX, villeSpeed, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
 import { fieldRows } from './game.js'
 
 // articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles (or a
@@ -422,16 +422,17 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     return false
   }
-  // how fast the player's trucks go at s along P, as a share of their top speed (80 km/h, speeds.js): the street's
+  // how fast the player's trucks go at s along P, as a share of their top speed (92 km/h, speeds.js): the street's
   // limit, slow in car parks, across fields, in loops and round roundabouts, and near Kungsporten, Kullo åkeri, Box
   // Schakt, Biltema and Snigel (pacedAt: the same, smoothed over a few units either side)
+  const SLOW = 36 / VEHICLE_MAX.lastbil, NEAR = 40 / VEHICLE_MAX.lastbil // (36 and 40 km/h)
   const SLOW_IDS = new Set(['lot', 'field', 'loopin', 'loopout', 'ring']), SLOW_NEAR = [[SITES.kungsporten, 45], [SITES.depot, 45], [SITES.schakt, 40], [SITES.biltema, 32], [SITES.snigel, 32]]
-  const limitOf = L.speedLimit ?? (id => id === 'e18' || id.startsWith('ramp') ? 120 : 64)
+  const limitOf = L.speedLimit ?? (id => id === 'e18' || id.startsWith('ramp') ? 120 : 80)
   const paceAt = (P, s) => {
     const id = P.ids?.[P.index(clamp(s, 0, P.len))] ?? ''
-    let f = SLOW_IDS.has(id) ? .45 : Math.min(1, limitOf(id) / VEHICLE_MAX.lastbil)
     P.at(clamp(s, 0, P.len), _pc)
-    for (const [[x, z], r] of SLOW_NEAR) { const d = Math.hypot(_pc[0] - x, _pc[2] - z); if (d < r) f = Math.min(f, lerp(.5, f, smooth(r * .4, r, d))) }
+    let f = SLOW_IDS.has(id) ? SLOW : Math.min(1, limitOf(id, _pc[0], _pc[2]) / VEHICLE_MAX.lastbil)
+    for (const [[x, z], r] of SLOW_NEAR) { const d = Math.hypot(_pc[0] - x, _pc[2] - z); if (d < r) f = Math.min(f, lerp(NEAR, f, smooth(r * .4, r, d))) }
     return f
   }
   const pacedAt = (P, s) => (paceAt(P, s - 6) + paceAt(P, s) + paceAt(P, s + 6)) / 3
@@ -494,7 +495,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const k of [len / 2, len]) { const b = P.dir(s + dir * k, 3, _pd1); if (a[0] * b[0] + a[1] * b[1] < .94) return false }
     }
     // (nor lights for a good way on: one out passing never comes to a red light in the other lane)
-    for (const X of lights.onPath(P)) { const d = (X.s - s) * dir; if (d > -12 && d < len + 140) return false }
+    // (Ville, bendy, doesn't stop at them anyway: past the queue at a red one too)
+    if (!bendy) for (const X of lights.onPath(P)) { const d = (X.s - s) * dir; if (d > -12 && d < len + 140) return false }
     return true
   }
   // each frame for vehicle v (object o on P at s going dir, half its half length), held back to follow (0..1) by `by`:
@@ -622,7 +624,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const flush = () => { if (bi < 0) return; const sJ = P.s[bi]; P.jp.push({ N, s: sJ, idB: P.ids[P.index(Math.max(0, sJ - 8))], idA: P.ids[P.index(Math.min(P.len, sJ + 8))] }); bi = -1; bd = 4.5 }
       for (let i = 0; i < P.n; i++) {
         const d = Math.hypot(P.x[i] - N.p[0], P.z[i] - N.p[1])
-        if (d < bd) { bd = d; bi = i } else if (bi >= 0 && d > 10) flush()
+        // (not from the motorway: it goes over or under them)
+        if (d < bd && P.ids[i] !== 'e18') { bd = d; bi = i } else if (bi >= 0 && d > 10) flush()
       }
       flush()
     }
@@ -686,6 +689,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (let i = 1; i < P.n; i++) {
         if (P.ids[i - 1].startsWith('ramp') && P.ids[i] === 'e18') P.merges.push({ s: P.s[i], dir: 1 })
         if (P.ids[i - 1] === 'e18' && P.ids[i].startsWith('ramp')) P.merges.push({ s: P.s[i - 1], dir: -1 })
+        // (off a ramp onto a street: to whatever is on it)
+        const ramp = k => P.ids[k].startsWith('ramp'), road = k => P.ids[k] !== 'e18' && !ramp(k)
+        if (ramp(i - 1) && road(i)) P.merges.push({ s: P.s[i], dir: 1, road: true })
+        if (road(i - 1) && ramp(i)) P.merges.push({ s: P.s[i - 1], dir: -1, road: true })
       }
     }
     let g = 1
@@ -694,7 +701,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       const d = (M.s - s) * dir - half
       if (d < -1 || d > 30) continue
       const q = P.at(M.s), w = P.dir(M.s, 3, _pw), wx = w[0] * dir, wz = w[1] * dir
-      const busy = cars.some(c => c.kind === 'e18' && c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c) && c.v > 2 && c.hx * wx + c.hz * wz > .7 && (() => {
+      const fx = Math.cos(v.obj.rotation.y), fz = -Math.sin(v.obj.rotation.y)
+      const busy = M.road ? cars.some(c => c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c) && c.v > .5 && c.hx * fx + c.hz * fz < .7 && Math.hypot(c.x - q[0], c.z - q[2]) < 18 && Math.abs(c.y - q[1]) < 3 && (q[0] - c.x) * c.hx + (q[2] - c.z) * c.hz > -1)
+        : cars.some(c => c.kind === 'e18' && c.P && c.wait <= 0 && !(c.ghost > 0) && shown(c) && c.v > 2 && c.hx * wx + c.hz * wz > .7 && (() => {
         const dx = q[0] - c.x, dz = q[2] - c.z, along = dx * c.hx + dz * c.hz
         return along > -5 && along < 34 && Math.abs(dx * c.hz - dz * c.hx) < 7 && Math.abs(q[1] - c.y) < 3
       })())
@@ -706,7 +715,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // light (rs 'light') or waiting for room past one ('box'): those clear by themselves, and a boss would run the red
   const stallStep = (v, f, dt, rs) => {
     if (v.boss > 0) { v.boss -= dt; return }
-    if (rs === 'light' || rs === 'box') return
+    if (rs === 'light' || rs === 'box' || rs === 'blockade') return
     v.stall = f < .05 ? (v.stall || 0) + dt : 0
     if (v.stall > STALL) { v.boss = BOSS; v.stall = 0; dbgEv('boss', v) }
   }
@@ -787,6 +796,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // a path's length by the clock (P.cost: slower in places, as the rubbish trucks in their turning loop, or standing at a bus stop on the way), and where along it
     // a vehicle is u of the way through by the clock
     const vlen = Q => Q.cost?.len ?? Q.len, sOf = (Q, u) => Q.cost ? Q.cost.inv(u * Q.cost.len) : u * Q.len
+    // how long a leg takes: pulling away and slowing down (ease) take their time too, so between them it goes at speed, no faster
+    const legT = Q => vlen(Q) / speed / (1 - A)
     return {
       kind, list,
       set(n) {
@@ -795,7 +806,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const i = list.length, obj = make(i), P = bendCost(paths[i % paths.length]), B = backs && bendCost(backs[i % backs.length])
           // (the far end: dwell, or unloading and turning round)
           const tp = B?.unload ? turnRound(P, B, wb) : null, d1 = B?.unload ? B.unload + (tp?.T ?? 0) : dwell
-          const T = vlen(P) / speed + park, T1 = B ? vlen(B) / speed + d1 : vlen(P) / speed + dwell
+          const T = legT(P) + park, T1 = B ? legT(B) + d1 : legT(P) + dwell
           Object.assign(obj.userData, { kind, born: worldT })
           root.add(obj); all.push(obj)
           list.push({ obj, P, B, T, T1, d1, tp, off: ((i * GOLD) % 1) * (T + T1), leg: -1, line: i % paths.length })
@@ -811,7 +822,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           v.line = (v.line + 1) % paths.length
           const P = bendCost(paths[v.line]), B = backs && bendCost(backs[v.line % backs.length])
           v.tp = B?.unload ? turnRound(P, B, wb) : null; v.d1 = B?.unload ? B.unload + (v.tp?.T ?? 0) : dwell
-          Object.assign(v, { P, B, T: vlen(P) / speed + park, T1: B ? vlen(B) / speed + v.d1 : vlen(P) / speed + dwell })
+          Object.assign(v, { P, B, T: legT(P) + park, T1: B ? legT(B) + v.d1 : legT(P) + dwell })
         }
         const w = (v.T + v.T1) || 1
         v.tc ??= lastT ?? 0
@@ -1047,7 +1058,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (t === 'tip') {
         if (roundOn()) { const b = bestLeg(at, 'pile:', pile => legList.find(Q => Q.from === pile && Q.to.startsWith('snow:'))); if (b) return { P: b.P, s: 0, dir: 1, act: 'tip' } }
         // (summer or home time: from a leg, home along its own tip's path)
-        return P.leg ? { P: all_[v.home ?? 0], s: all_[v.home ?? 0].len, dir: -1, act: 'tip' } : null
+        const H = all_[v.home ?? 0], Q = H.hem ?? H
+        return P.leg ? { P: Q, s: Q.len, dir: -1, act: 'tip' } : null
       }
       if (t === 'pile') { const Q = legList.find(Q => Q.from === at && Q.to.startsWith('snow:')); if (Q) return { P: Q, s: 0, dir: 1, act: 'snow' } }
       if (t === 'snow') {
@@ -1443,6 +1455,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
                 if (d > -1 && d < 40 && lights.stop(X.light, X.phase(v.dir), d, v)) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'light' } }
                 else if (d > -1 && d < 30 && (!roomPast(P, X, v.dir, DH, v) || !linkFree(Xs, X, v.dir, DH))) { const g = clamp((d - .3) / 14, 0, 1); if (g < follow) { follow = g; why = true; rs = 'box'; by = roomBy } }
               } }
+              // (the blockade on the E18: stopped short of the tractors, or behind the queue there)
+              { const gs = sOnPath(P), d = gs == null ? -1 : (gs - v.s) * v.dir - DH; if (d > -1 && d < 34) { const g = clamp((d - 10) / 20, 0, 1); if (g < follow) { follow = g; why = true; rs = 'blockade' } } }
               { const g = ringYield(P, v.s, v.dir, DH, v); if (g < follow) { follow = g; why = true; rs = 'ring'; by = ringBy } }
               { const gj = junctionYield(v, P, v.s, v.dir, DH, speed, dt), gm = mergeYield(v, P, v.s, v.dir, DH, dt), g = Math.min(gj, gm); if (g < follow) { follow = g; why = true; rs = gm < gj ? 'merge' : 'junction' } }
               if (!why && !(v.ghost > 0) && !P.rest && !P.coffee) follow = passStep(v, o, P, v.s, v.dir, DH, by, follow, dt)
@@ -1459,7 +1473,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               const hurry = mode === 'break' || P.coffee ? 1.25 : 1
               // (the slowest of these, not all of them at once: together they had it crawl into a yard at a tenth of its pace)
               const slowK = Math.min(clamp(ends / 26, .3, 1), clamp(1 - bend * .45, .4, 1), pacedAt(P, v.s))
-              const ds = v.dir * speed * hurry * dt * ringK(P, v.s, v.dir) * slowK * easeF(v, follow, dt) * Math.min(1, (withGear ? dumperCap(winterNow, fallNow, v.gear) : capKmh) / VEHICLE_MAX.dumper)
+              const ds = v.dir * speed * dt * ringK(P, v.s, v.dir) * Math.min(1, hurry * slowK) * easeF(v, follow, dt) * Math.min(1, (withGear ? dumperCap(winterNow, fallNow, v.gear) : capKmh) / VEHICLE_MAX.dumper)
               // home is taken: wait HOLD out until it is free. With a dock: at its turn-off, turn into it if it is free,
               // else wait there
               const docks = dock && v.dir < 0 && !P.rest && !P.yard && kit?.v !== v
@@ -2373,10 +2387,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
 
   // ----- Ville's taxi to Gupittaa (set(left, total): seconds left of his trip, null when he is home): out along
-  // routes.ville.out in the first VILLE_OUT of the trip and off the board on the E18 to the west, back in along
-  // routes.ville.back in the last; in between he is in Gupittaa. Timed by its own clock, kept in step with the game's
-  const VILLE_OUT = .3, VILLE_CATCH = 1.6
-  const vl = { R: infra.routes.ville, obj: null, end: 0, total: 1 }
+  // routes.ville.out and off the board on the E18 to the west, and back in along routes.ville.back once half the trip
+  // has gone. The game's trip is over by its own clock: on the map he takes the time the way takes him (a trip that
+  // begins before he is home waits for him), as fast as villeSpeed lets him
+  const vl = { R: infra.routes.ville, obj: null, end: 0, total: 1, go: false, back: false, v: 0 }
   const ville = {
     set(left, total) {
       if (!vl.R) return
@@ -2387,35 +2401,41 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         Object.assign(vl.obj.userData, { kind: 'ville', born: -10 })
         root.add(vl.obj); all.push(vl.obj)
       }
-      if (!vl.end || Math.abs(vl.end - now - left) > 1) { vl.end = now + left; vl.total = total }
+      if (!vl.end || Math.abs(vl.end - now - left) > 1) {
+        // (a game loaded while he is on his way home: only the way back)
+        if (left > total / 2) vl.go = true; else if (!vl.leg) vl.back = true
+        vl.end = now + left; vl.total = total
+      }
     },
-    // driven, not posed: he keeps to the clock where the road is clear (sT) and is held up behind what is in his way, and
-    // catches up after (at up to VILLE_CATCH times his usual speed); reckless, he flashes and overtakes at once (passStep),
-    // and from the end of his leg's time drives on until he is off the board, or home
+    // reckless: held up behind what is in his way, he flashes and overtakes at once (passStep)
     update(still, dt) {
       const o = vl.obj
       if (!o) return
-      const f = vl.end ? 1 - (vl.end - performance.now() / 1000) / vl.total : -1
-      if (f >= 0 && f < VILLE_OUT && vl.leg !== 'out') Object.assign(vl, { leg: 'out', s: 0, crashed: false })
-      else if (f > 1 - VILLE_OUT && f < 1 && vl.leg !== 'back') Object.assign(vl, { leg: 'back', s: 0, crashed: false })
-      const out = vl.leg === 'out', P = out ? vl.R.out : vl.R.back
-      if (vl.leg && vl.s >= P.len - .01 && (out ? f >= VILLE_OUT || f < 0 : f >= 1 || f < 0)) vl.leg = null
+      const left = vl.end ? vl.end - performance.now() / 1000 : 0
+      if (still) { vl.leg = null; vl.go = vl.back = false }
+      else if (!vl.leg && vl.back) { if (left <= vl.total / 2) Object.assign(vl, { leg: 'back', back: false, s: 0, v: kmh(VEHICLE_MAX.ville) * .6, crashed: false }) }
+      else if (!vl.leg && vl.go) Object.assign(vl, { leg: 'out', go: false, back: true, s: 0, v: 0, crashed: false })
       o.visible = !!vl.leg
-      if (!o.visible || still) return
-      const u = clamp(out ? f / VILLE_OUT : (f - 1 + VILLE_OUT) / VILLE_OUT, 0, 1)
-      // easing away from home and into it, steady at the edge of the board, where he shrinks out of sight
-      const ease = x => (x < .2 ? x * x / .4 : x - .1) / .9 // from rest to steady speed over the first fifth
-      const sT = f < 0 || (out ? f >= VILLE_OUT : f >= 1) ? P.len : P.len * (out ? ease(u) : 1 - ease(1 - u))
+      if (!vl.leg) return
+      const out = vl.leg === 'out', P = out ? vl.R.out : vl.R.back
+      o.userData.out = out
       let follow = 1, by = null
       if (vl.ghost > 0) vl.ghost -= dt
       else { follow = clamp((clearAhead(o, 2.4, vl, 18) - 1.5) / 7, 0, 1); by = block }
       follow = passStep(vl, o, P, vl.s, 1, 2.4, by, follow, dt, true, true)
       vl.slow = follow < .05 ? (vl.slow || 0) + dt : 0
       if (vl.slow > PATIENT) { vl.ghost = 3; vl.slow = 0 }
-      vl.s = Math.min(sT, vl.s + VILLE_CATCH * P.len / (VILLE_OUT * vl.total) * dt * follow)
+      // (his own speed: the street's, the bend's, and slowing down for home)
+      const a = P.dir(vl.s, 3, _pd0), b = P.dir(Math.min(P.len, vl.s + 9), 3, _pd1), bend = Math.acos(clamp(a[0] * b[0] + a[1] * b[1], -1, 1))
+      P.at(vl.s, _pc)
+      let want = kmh(villeSpeed(limitOf(P.ids[P.index(vl.s)], _pc[0], _pc[2]))) * clamp(1 - bend * .6, .25, 1)
+      if (!out) want = Math.min(want, Math.max(2, Math.sqrt(2 * 8 * (P.len - vl.s))))
+      vl.v = want > vl.v ? Math.min(want, vl.v + 9 * dt) : Math.max(want, vl.v - 25 * dt)
+      vl.s = Math.min(P.len, vl.s + vl.v * dt * follow)
       poseOnPath(o, P, vl.s, P.laneAt(vl.s) * passLane(vl, dt), 3, 1)
       o.scale.setScalar(clamp((out ? P.len - vl.s : vl.s) / 8, 0, 1) * baseOf(o))
       headlights(o, nightK, flashOf(vl), 0, groundOf(P, vl.s, 1))
+      if (vl.s >= P.len) vl.leg = null
     },
   }
   // something coming close at Ville while he is out passing: now and then (VILLE_CRASH, once a leg at most) it is a car,
@@ -2541,6 +2561,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // the road network changed (the road tool): the traffic graph again, and each car whose tour runs on a street that
   // changed (gone: its ids) picks a new one from where it is, or fades out if its road is gone
   function retraffic(gone = []) {
+    L.speedLimit?.refresh?.()
     TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [], TRIPS)
     const G = new Set(gone)
     for (const c of cars) {

@@ -24,6 +24,13 @@ function noise2(seed) {
 const N1 = noise2(1), N2 = noise2(2), N3 = noise2(3)
 const meadow = (x, z) => mixc(mixc(PAL.meadowA, PAL.meadowB, N1(x * .012, z * .012)), PAL.meadowC, Math.min(.5, Math.max(0, (N2(x * .05, z * .05) - .45) * 1.4)))
 const CROPS = PAL.crops.length
+// a little light and dark, in grains and in wider patches
+function grain(c, x, z) {
+  const k = 1 + (N3(x * .45, z * .45) - .5) * .16 + (N1(x * .09, z * .09) - .5) * .12
+  return [c[0] * k, c[1] * k, c[2] * k]
+}
+// ground of colour c, with lawn where the noise is high; lawn: the noise from which it starts
+const built = (x, z, c, lawn) => mixc(grain(c, x, z), meadow(x, z), .18 + .72 * sm(lawn - .1, lawn + .1, N2(x * .085, z * .085) * .75 + N1(x * .3, z * .3) * .25))
 // each kind's colour at (x, z)
 const COLOUR = {
   meadow, scrub: (x, z) => mixc(meadow(x, z), PAL.forest, .45),
@@ -31,9 +38,13 @@ const COLOUR = {
   wetland: (x, z) => mixc(meadow(x, z), [118, 138, 96], .6),
   rock: (x, z) => mixc([168, 162, 146], meadow(x, z), N1(x * .3, z * .3) * .4),
   sand: () => PAL.sand, shore: () => PAL.sand,
-  res: (x, z) => mixc(meadow(x, z), [196, 190, 160], .35),
-  yard: (x, z) => mixc(meadow(x, z), [200, 190, 156], .5),
-  ind: () => [200, 194, 178], com: () => [206, 198, 182], parking: () => [192, 188, 178], pier: () => [170, 156, 130],
+  // (a bathing beach: warmer, deeper sand than the shore's thin strip, raked into grains)
+  beach: (x, z) => grain([222, 196, 132], x, z),
+  res: (x, z) => mixc(meadow(x, z), [178, 174, 128], .2),
+  yard: (x, z) => built(x, z, [172, 158, 120], .62),
+  // (built-up ground: gravel or paving broken up by tufts and lawns, not one pale sheet)
+  ind: (x, z) => built(x, z, [156, 146, 124], .58), com: (x, z) => built(x, z, [160, 154, 134], .52),
+  parking: (x, z) => grain([150, 148, 140], x, z), pier: () => [170, 156, 130],
   quarry: (x, z) => mixc([196, 180, 146], [170, 156, 126], N1(x * .2, z * .2)),
   cemetery: (x, z) => mixc(meadow(x, z), [120, 160, 96], .5), allot: (x, z) => mixc(meadow(x, z), [176, 190, 110], .5),
   park: (x, z) => mixc(meadow(x, z), [130, 176, 92], .5), golf: () => [150, 196, 104], pitch: () => [126, 182, 92],
@@ -47,7 +58,7 @@ for (let c = 0; c < CROPS; c++) COLOUR['farm' + c] = (x, z) => mixc(PAL.crops[c]
 // The kinds, by index: the OpenStreetMap import's areas (style.js), the farmland one kind for each crop, and three of
 // this map's own (the shore's sand strip, the lakes and rivers, the sea). Each kind's ground (style.js ALPHA).
 const AREAS = AREA_STYLE.map(([k]) => k).filter(k => k !== 'meadow' && k !== 'farm' && !['marina', 'lake', 'tide', 'sea'].includes(k))
-export const KINDS = ['meadow', ...Array.from({ length: CROPS }, (_, c) => 'farm' + c), ...AREAS, 'shore', 'water', 'sea']
+export const KINDS = ['meadow', ...Array.from({ length: CROPS }, (_, c) => 'farm' + c), ...AREAS, 'shore', 'water', 'sea', 'beach']
 export const KIND = Object.fromEntries(KINDS.map((k, i) => [k, i]))
 const STYLE_ALPHA = Object.fromEntries(AREA_STYLE.map(([k, c]) => [k, c[3]]))
 export const KIND_ALPHA = Uint8Array.from(KINDS, k => k === 'water' || k === 'sea' ? ALPHA.water : k.startsWith('farm') || k === 'shore' ? ALPHA.open : STYLE_ALPHA[k] ?? ALPHA.open)

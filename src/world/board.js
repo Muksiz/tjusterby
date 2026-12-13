@@ -71,7 +71,7 @@ export function paintBoard(B, depth) {
 }
 
 // the houses as the import lists them
-export const houseList = hlist => hlist.map(([kind, x, z, w, d, h, a, wall, roof, rh]) => ({ kind, x, z, w, d, h, a, wall, roof, rh }))
+export const houseList = hlist => hlist.map(([kind, x, z, w, d, h, a, wall, roof, rh, style]) => ({ kind, x, z, w, d, h, a, wall, roof, rh, style }))
 
 // L.roadY(x, z, id): street id's own surface at its point nearest (x, z) (its line carries one at every point: a street
 // is graded and bridged above the ground), else the ground's

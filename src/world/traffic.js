@@ -383,7 +383,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     const n = pts.length, vcap = new Float32Array(n), onE18 = new Uint8Array(n)
     for (let i = 0; i < n; i++) {
       const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2)
-      let v = limit ? kmh(Math.min(limit(rid[i]), VEHICLE_MAX.bil)) : SPEED[kind[i]] ?? SPEED.road
+      let v = limit ? kmh(Math.min(limit(rid[i], pts[i][0], pts[i][1]), VEHICLE_MAX.bil)) : SPEED[kind[i]] ?? SPEED.road
       if (b - a >= 2) {
         const d1 = unit(pts[i][0] - pts[a][0], pts[i][1] - pts[a][1]), d2 = unit(pts[b][0] - pts[i][0], pts[b][1] - pts[i][1])
         const th = Math.acos(clamp(d1[0] * d2[0] + d1[1] * d2[1], -1, 1)), arc = path.s[b] - path.s[a]

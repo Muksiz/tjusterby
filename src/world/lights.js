@@ -29,7 +29,7 @@ export function buildLights(L, root) {
     let i = 0
     while (i < R.s.length - 2 && R.s[i + 1] < s) i++
     const a = R.line[i], b = R.line[i + 1], u = clamp((s - R.s[i]) / ((R.s[i + 1] - R.s[i]) || 1), 0, 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-    return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l }
+    return { i, x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l }
   }
   const housing = [], heads = []
   const mats = () => LAMP.map(c => standardMat({ color: 0x2a2a2a, emissive: c, emissiveIntensity: 0, roughness: .4 }))
@@ -49,11 +49,19 @@ export function buildLights(L, root) {
       const R = G.roads[m.id]
       for (const dir of m.end === null ? [1, -1] : m.end === 0 ? [-1] : [1]) {
         // dir 1: coming along rising s, towards the node at m.s
-        const p = atS(R, m.s - dir * (stop - POST_AHEAD))
+        // On raised junctions put the post on the approach slab just outside
+        // the rounded mouth. Queue measurements still use the stop line.
+        const shape = L.net.shapes?.[node.nid]
+        const raised = shape && shape.y - L.height(light.x, light.z) > 1.4
+        const approach = stop - POST_AHEAD
+        const seg = R.line[atS(R, m.s - dir * approach).i].seg
+        const back = raised ? Math.max(approach, (shape.trims[seg] ?? 0) + .6) : approach
+        const p = atS(R, m.s - dir * back)
         if (Math.hypot(p.x - light.x, p.z - light.z) < stop * .6) continue // (a road too short to stand on)
-        const tx = p.dx * dir, tz = p.dz * dir, off = width(m.id) / 2 + 1.1
+        const tx = p.dx * dir, tz = p.dz * dir, off = width(m.id) / 2 + (raised ? .36 : 1.1)
         // on the right of the traffic coming in (right of travel: (-tz, tx)), facing it
-        const x = p.x - tz * off, z = p.z + tx * off, y = L.height(x, z), yaw = Math.atan2(tz, -tx)
+        const x = p.x - tz * off, z = p.z + tx * off, yaw = Math.atan2(tz, -tx)
+        const y = raised ? Math.max(L.height(x, z), L.net.surfaceY(m.id, p.x, p.z) - .2) : L.height(x, z)
         const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; root.add(g)
         housing.push({ g, geo: merge([
           part(box(.25, 4.2, .25), 0x6f7478), part(box(.4, 1.6, .7), 0x1f2224, { y: 3.6 }), part(box(.06, 1.8, .9), 0x111314, { x: -.22, y: 3.5 }),

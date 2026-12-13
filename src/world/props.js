@@ -225,7 +225,7 @@ export function shoreStores({ water, ok, x0, z0, z1, houses = [], reach = 24, st
 // beside the nearest road of its kind to where the board has it (at: the old board's point on this map), turned to face
 // along that road, nudged off the carriageway and the railway. roads: [{ kind, line, w }]; roadD, railD. Returns
 // [{ text, x, z, a, kind }] (a: rotation.y of a sign whose face looks along +z).
-export function placeSigns(signs, roads, { at, roadD, railD, reach = 120 }) {
+export function placeSigns(signs, roads, { at, roadD, railD, reach = 120, houses = [] }) {
   const out = []
   for (const [text, ox, oz, , kind] of signs) {
     const [px, pz] = at(ox, oz)
@@ -237,7 +237,7 @@ export function placeSigns(signs, roads, { at, roadD, railD, reach = 120 }) {
         const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz
         if (!l2) continue
         const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)), qx = ax + dx * t, qz = az + dz * t, d = Math.hypot(px - qx, pz - qz)
-        if (d < reach && (!best || d < best.d)) best = { d, qx, qz, dx, dz, hw: (rd.w ?? 6) / 2 }
+        if (d < reach && (!best || d < best.d)) best = { d, qx, qz, dx, dz, line: P, hw: (rd.w ?? 6) / 2 }
       }
     }
     if (!best) continue
@@ -247,7 +247,64 @@ export function placeSigns(signs, roads, { at, roadD, railD, reach = 120 }) {
     if ((px - best.qx) * nx + (pz - best.qz) * nz < 0) { nx = -nx; nz = -nz }
     let x = best.qx + nx * (best.hw + 4), z = best.qz + nz * (best.hw + 4)
     for (let k = 0; k < 40 && (roadD(x, z) < 2.5 || railD(x, z) < 9); k++) { x += nx; z += nz }
-    out.push({ text, x, z, a: Math.atan2(tx, tz), kind })
+    // Keep the entire panel clear of roofs and porches. If blocked, follow the
+    // same road to the nearest free verge, facing along its local tangent.
+    const half = kind === 'e18' ? 3 : 4
+    const blocked = (x, z) => houses.some(h => Math.hypot(x - h.x, z - h.z) < half + Math.hypot(h.w, h.d) / 2 + 1)
+    let a = Math.atan2(tx, tz)
+    if (blocked(x, z)) {
+      let cost = Infinity
+      for (let i = 1; i < best.line.length; i++) {
+        const [u, v] = best.line[i], [u0, v0] = best.line[i - 1]
+        const d = Math.hypot(u - best.qx, v - best.qz)
+        if (d > 40 || d >= cost) continue
+        const angle = Math.atan2(u - u0, v - v0), c = Math.cos(angle), s = Math.sin(angle)
+        const side = c * nx - s * nz > 0 ? 1 : -1
+        for (const sign of [side, -side]) {
+          const score = d + (sign === side ? 0 : 10), off = sign * (best.hw + half + 1)
+          const bx = u + off * c, bz = v - off * s
+          if (score >= cost || roadD(bx, bz) < half || railD(bx, bz) < 9 || blocked(bx, bz)) continue
+          cost = score; x = bx; z = bz; a = angle
+        }
+      }
+      if (!Number.isFinite(cost)) continue
+    }
+    out.push({ text, x, z, a, kind })
   }
   return out
+}
+
+// Borgå torg, filling the city block bounded by Fredsgatan, Mannerheimgatan,
+// Sibeliusbulevarden and Alexandersgatan.
+export const MARKET = { site: [1806.7, 324.4, .441], w: 74, d: 44 }
+
+// Whether world point (x, z) lies inside the Borgå torg lot (expanded by pad)
+export function onMarket(x, z, pad = 0) {
+  const [cx, cz, a] = MARKET.site
+  const c = Math.cos(a), s = Math.sin(a)
+  const dx = x - cx, dz = z - cz
+  const lx = dx * c - dz * s, lz = dx * s + dz * c
+  return Math.abs(lx) <= MARKET.w / 2 + pad && Math.abs(lz) <= MARKET.d / 2 + pad
+}
+
+// Tiled keep-out cells covering the Borgå torg lot for houseGrid (trees, rocks, site proximity)
+export function marketCells(step = 8) {
+  const out = [], hw = MARKET.w / 2, hd = MARKET.d / 2
+  for (let u = -hw + step / 2; u <= hw - step / 2 + .01; u += step) {
+    for (let v = -hd + step / 2; v <= hd - step / 2 + .01; v += step) {
+      const [x, z] = localToWorld(MARKET.site, u, v)
+      out.push({ x, z, w: step * 1.15, d: step * 1.15 })
+    }
+  }
+  return out
+}
+
+export function marketFloor(height) {
+  return height(MARKET.site[0], MARKET.site[1])
+}
+
+// Local terrain elevation relative to marketFloor(height) for terrain-draped market geometry
+export function marketGround(height) {
+  const base = marketFloor(height)
+  return (lx, lz) => height(...localToWorld(MARKET.site, lx, lz)) - base
 }

@@ -299,4 +299,4 @@ counts as a badly flowing junction above.
   capacity.
 - A waiting car that has waited longest gets the next turn (`prio`, after `PATIENCE`); one that has waited for the
   right longer than `CAR_PATIENT` goes. These release deadlocks where everyone yields to someone.
-- Speed limits by road class, and lower for trucks (80) and in snow (`src/world/speeds.js`).
+- Speed limits by road class and in town, and lower for trucks (92) and in snow (`src/world/speeds.js`).

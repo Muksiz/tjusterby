@@ -67,7 +67,9 @@ export function valkomLoop(L, P, at, from, { ok = () => true, room = 0 } = {}) {
 // kit: infra.js routeKit
 export function sopRoutes(L, kit, P, lp, from) {
   const { streets } = streetWays(L, kit, P), { route, loopIn, loopOut, loopWays } = kit
-  const inn = streets(from, lp.road), out = streets(lp.road, from)
+  // (by the motorway from its own west end where it can be reached from there both ways, else from `from`)
+  const w = [...P.ends ?? []].sort((a, b) => a.p[0] - b.p[0])[0]?.p, at = w && streets(w, lp.road) && streets(lp.road, w) ? w : from
+  const inn = streets(at, lp.road), out = streets(lp.road, at)
   if (!inn || !out) return {}
   const sopbil = Object.assign(loopWays(route([...inn.pieces, loopIn(lp)]), null, lp), { edgeIn: true })
   const sopbilHem = Object.assign(loopWays(route([loopOut(lp), ...out.pieces]), lp, null), { edgeOut: true, unload: 8 })

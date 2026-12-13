@@ -264,7 +264,11 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       const many = compileShaders(cars, isWebGPU)
       expect(many.vs.length).toBeGreaterThan(200)
       // (four vec4s per car for the instance matrix, four more for the rows)
-      expect(many.vs.match(/nodeAttribute\d+ : vec4|in vec4 nodeAttribute/g)?.length).toBe(8)
+      expect(many.vs.match(/nodeAttribute\d+ : vec4|in vec4 nodeAttribute/g)?.length).toBe(4)
+      for (const name of ['bH0', 'bH1', 'bD0', 'bD1']) {
+        expect(many.vs).toContain(isWebGPU ? `${name} : vec4` : `in vec4 ${name}`)
+        expect(cars.geometry.getAttribute(name).isInstancedBufferAttribute).toBe(true)
+      }
       expect(many.fs.length).toBeGreaterThan(100)
       // (the pull towards the camera is in positionNode: three's own vertex stage, the instance matrix with it, stays)
       expect(mat.vertexNode).toBeFalsy()

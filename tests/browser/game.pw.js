@@ -103,7 +103,18 @@ test('sell a bale on the map, buy and follow a tractor, move the camera and chan
   await expect(page.locator('#money')).toContainText('20')
   await page.locator('[data-b=traktor]').click()
   await expect(page.locator('#follow')).toBeVisible()
-  await page.locator('#fstop').click()
+  // the right button turns the view round what is followed, the left one lets go of it
+  const drag = async button => {
+    const { x, y } = await page.evaluate(() => { const r = document.querySelector('#mapbox canvas:not(#loadbg)').getBoundingClientRect(); return { x: r.left + r.width * .6, y: r.top + r.height * .5 } })
+    await page.mouse.move(x, y)
+    await page.mouse.down({ button })
+    await page.mouse.move(x + 60, y, { steps: 5 })
+    await page.mouse.up({ button })
+  }
+  await drag('right')
+  await expect(page.locator('#fstop')).toBeVisible()
+  await drag('left')
+  await expect(page.locator('#fstop')).toBeHidden()
   const target = () => page.evaluate(() => window.__world.debug.controls.target.toArray())
   const before = await target()
   await page.keyboard.down('w')
