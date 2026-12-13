@@ -30,6 +30,25 @@ export function stepTod(tod, mode, dt, { cruise = false, reduce = false, manual 
   return { tod: step >= left ? to : (tod + step) % 1, to }
 }
 
+// The blood moon: a rare night when the moon turns copper and paints the sky and the map red. It is rolled when a night
+// begins, at most once in half a cycle (so the time button can't be toggled to roll again), and again for each whole
+// cycle a night is held. force: always on (?bloodmoon). update returns how red it is, 0..1, easing over BLOOD_EASE s.
+export const BLOOD_CHANCE = 1 / 12, BLOOD_EASE = 4
+export function createBloodMoon(random = Math.random, force = false) {
+  let on = force, amount = +force, since = Infinity, was = false
+  return function update(dt, night) {
+    const dark = night > .02
+    since += dt
+    if (!force && dark && since >= (was ? CYCLE : CYCLE / 2)) {
+      on = random() < BLOOD_CHANCE
+      since = 0
+    }
+    was = dark
+    amount = on ? Math.min(1, amount + dt / BLOOD_EASE) : Math.max(0, amount - dt / BLOOD_EASE)
+    return amount
+  }
+}
+
 // Only a manual choice starts an exposure. The visible part of the clock runs from dusk through midnight
 // to dawn. Stop the rotation at the normal star positions at midnight, and start there again for dawn.
 export function starLapse(start, tod, mode) {
