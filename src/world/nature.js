@@ -58,7 +58,7 @@ export function buildAirForest(L, scene, plot, polys, others = []) {
     list.forEach((t, i) => im.setColorAt(i, _c.setHex(r.pick(pal[k]))))
     im.castShadow = im.receiveShadow = true; g.add(im); return im
   })
-  const trunks = new THREE.InstancedMesh(trunkGeo(), standardMat({ roughness: 1 }), trees.length)
+  const trunks = new THREE.InstancedMesh(trunkGeo(), standardMat({ roughness: 1, vertexColors: true }), trees.length)
   trees.forEach((t, i) => trunks.setColorAt(i, _c.setHex(BARK[t.kind])))
   trunks.castShadow = true; g.add(trunks)
   // stumps, and log piles here and there

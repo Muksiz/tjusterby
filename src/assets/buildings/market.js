@@ -118,7 +118,14 @@ export function marketSquare(w, d, groundY = () => 0) {
     block(x, y - .35, z, 1.35, .82, 1.35, stone)
     block(x, y + .44, z, 1.48, .1, 1.48, granite)
     put(cyl(.11 * scale, .15 * scale, 1.85 * scale, 6), wood, x, y + .45, z)
-    put(ball(1.22 * scale, 1), 0x6ea043, x, y + 2.35 * scale, z, { sy: 1.18 })
+    // Clipped topiary with a dark lower tier and fresh growth along the crown.
+    put(ball(1.2 * scale, 1), 0x50843d, x, y + 2.11 * scale, z, { sy: .76 })
+    put(ball(1.06 * scale, 1), 0x76a749, x, y + 2.84 * scale, z, { sy: .91, ry: .5 })
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * .4 + x
+      put(ball(.43 * scale, 0), i % 2 ? 0x689945 : 0x84b453, x + Math.cos(a) * .79 * scale,
+        y + 2.53 * scale, z + Math.sin(a) * .79 * scale)
+    }
   }
 
   function lamp(x, z) {

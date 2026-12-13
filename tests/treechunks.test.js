@@ -4,9 +4,10 @@
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
 import {
-  crownGeos, lod1CrownGeos, lod2CrownGeos, trunkGeo, chunkTreeMat, wind,
+  crownGeos, lod1CrownGeos, lod2CrownGeos, trunkGeo, chunkTreeMat, crownMat, wind, BIRCH, LEAVES,
 } from '../src/assets/nature/tree.js'
 import { CHUNK, SUPER, SUPER_CELLS, superRange, treeChunkLod, packTreeChunk } from '../src/world/treechunks.js'
+import { CROWN } from '../src/world/forest.js'
 import { createForest } from '../src/world/scenery.js'
 import { snowifyScene } from '../src/world/winter.js'
 import { gemifyScene } from '../src/world/gem.js'
@@ -49,13 +50,56 @@ function assertNoDoubleDraw(group) {
   }
 }
 
-describe('trimmed tree assets and LOD geometries', () => {
-  test('base geometries are trimmed to low triangle counts while keeping silhouettes', () => {
-    const [spruce, pine, birch] = crownGeos()
-    expect(triCount(spruce)).toBe(21)
-    expect(triCount(pine)).toBe(40)
-    expect(triCount(birch)).toBe(20)
-    expect(triCount(trunkGeo())).toBe(10)
+describe('tree assets and LOD geometries', () => {
+  test('layered crowns stay within the road clearance and near geometry budget', () => {
+    const crowns = crownGeos()
+    for (const [kind, g] of crowns.entries()) {
+      const p = g.attributes.position
+      let reach = 0
+      for (let i = 0; i < p.count; i++) reach = Math.max(reach, Math.hypot(p.getX(i), p.getZ(i)))
+      expect(reach).toBeLessThanOrEqual(CROWN[kind] + 1e-5)
+      expect(triCount(g)).toBeGreaterThan(40)
+      expect(triCount(g)).toBeLessThanOrEqual(64)
+    }
+    expect(triCount(trunkGeo())).toBe(16)
+  })
+
+  test('shaded leaves stay on the correct side of the seasonal birch mask at every distance', () => {
+    expect(crownMat().vertexColors).toBe(true)
+    for (const tier of [crownGeos(), lod1CrownGeos(), lod2CrownGeos()]) {
+      for (const [kind, g] of tier.entries()) {
+        const light = g.attributes.color.array
+        const lo = Math.min(...light), hi = Math.max(...light)
+        expect(hi - lo).toBeGreaterThan(.1)
+        for (const hex of LEAVES[kind]) {
+          const c = new THREE.Color(hex)
+          if (kind === BIRCH) {
+            expect(c.r * lo).toBeGreaterThan(.15)
+            expect((c.g - c.r) * lo).toBeGreaterThan(.11)
+          } else expect(c.r * hi).toBeLessThan(.13)
+        }
+      }
+    }
+  })
+
+  test('packing preserves the shading and turns rooted forks with the crown', () => {
+    for (let kind = 0; kind < 3; kind++) {
+      const at = a => packTreeChunk([{ x: 0, z: 0, s: 1, kind, a }], () => 0).attributes
+      const { position: p, color, aSway } = at(0), turned = at(Math.PI / 2).position
+      const greens = new Set()
+      let forks = 0
+      for (let i = 0; i < p.count; i++) {
+        expect(turned.getX(i)).toBeCloseTo(p.getZ(i), 5)
+        expect(turned.getZ(i)).toBeCloseTo(-p.getX(i), 5)
+        if (color.getY(i) > color.getX(i)) greens.add(color.getY(i))
+        else {
+          expect(aSway.getX(i)).toBe(0)
+          if (Math.hypot(p.getX(i), p.getZ(i)) > .5) forks++
+        }
+      }
+      expect(greens.size).toBeGreaterThan(2)
+      expect(forks).toBe(2)
+    }
   })
 
   test('LOD 1 and LOD 2 crown geometries shrink progressively across all three species', () => {
@@ -286,6 +330,23 @@ describe('createForest', () => {
     const beforePan = plantCalls
     forest.update({ x: target.x + 10, z: target.z }, 320, cam)
     expect(plantCalls).toBe(beforePan)
+  })
+
+  test('low quality restores every near chunk when returning after long jumps', () => {
+    // Visit the forest, market and globe, then return across a 512-unit boundary.
+    // Evicting a cached child while its siblings load leaves the whole block at LOD 2.
+    const board = { x0: -227, z0: -227, x1: 3182, z1: 2500 }
+    const plant = (ci, cj) => mockTrees(ci, cj, 32)
+    const forest = createForest(new THREE.Scene(), { yAt, plant, rect: board, low: true })
+    for (const [x, z] of [[2460, 1059], [1806, 324], [2044, 1963], [2570, 967]]) {
+      const target = { x, z }
+      while (forest.update(target, 60) > 0) {}
+      const near = new Set(forest.group.children.filter(m => m.visible && m.userData.lod === 0).map(m => m.name))
+      for (let ci = 0; ci < 25; ci++) for (let cj = 0; cj < 20; cj++) {
+        if (treeChunkLod(ci, cj, target, 60, true) === 0) expect(near.has('forest ' + ci + ',' + cj)).toBe(true)
+      }
+      assertNoDoubleDraw(forest.group)
+    }
   })
 
   test('setQuality toggles sway uniform, shadows and LOD 0 range live', () => {

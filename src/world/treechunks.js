@@ -50,9 +50,9 @@ function treeHash(x, z) {
 
 // Weld duplicate vertices in a template geometry (and drop unused vertices) so merged chunks use minimal vertices
 // and fit cleanly in Uint16 index buffers. Averaged outward normals stay unit-length for flatShading and gem.js.
-function weldTemplate(geo) {
+function weldTemplate(geo, palette) {
   const pos = geo.attributes.position, nor = geo.attributes.normal, idx = geo.index
-  const map = new Map(), pOut = [], nOut = [], iOut = []
+  const map = new Map(), pOut = [], nOut = [], iOut = [], tint = []
   const add = vi => {
     const x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi)
     const k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4)
@@ -61,6 +61,8 @@ function weldTemplate(geo) {
       id = pOut.length / 3
       map.set(k, id)
       pOut.push(x, y, z)
+      const c = geo.attributes.color
+      tint.push(c.getX(vi), c.getY(vi), c.getZ(vi))
       nOut.push(0, 0, 0)
     }
     nOut[id * 3] += nor.getX(vi)
@@ -75,6 +77,8 @@ function weldTemplate(geo) {
     nOut[i] /= l; nOut[i + 1] /= l; nOut[i + 2] /= l
   }
   return {
+    // Bake every swatch once per template so packing a tree only copies bytes.
+    colors: palette.map(rgb => Uint8ClampedArray.from(tint, (k, i) => rgb[i % 3] * k)),
     pos: new Float32Array(pOut),
     nor: new Float32Array(nOut),
     idx: new Uint16Array(iOut),
@@ -96,13 +100,14 @@ const BARK_RGB = BARK.map(toRgb8)
 let _templates = null
 function templates() {
   if (!_templates) {
+    const crown = (geo, kind) => weldTemplate(geo, LEAF_RGB[kind])
     _templates = {
       crowns: [
-        crownGeos().map(weldTemplate),
-        lod1CrownGeos().map(weldTemplate),
-        lod2CrownGeos().map(weldTemplate),
+        crownGeos().map(crown),
+        lod1CrownGeos().map(crown),
+        lod2CrownGeos().map(crown),
       ],
-      trunk: weldTemplate(trunkGeo()),
+      trunk: weldTemplate(trunkGeo(), BARK_RGB),
     }
   }
   return _templates
@@ -173,72 +178,49 @@ export function packTreeBuffers(packed, lod = 0, { stride = 1, scaleBoost = null
     const o = selIdx[s] * 6, h = selHash[s]
     const tx = packed[o], y = packed[o + 1], tz = packed[o + 2]
     const kind = packed[o + 3], ts = packed[o + 4], ta = packed[o + 5]
-    const sx = ts * boost
     const syBase = ts * (.85 + ((h >>> 16) & 0xff) / 255 * .34)
-    const sy = syBase * vBoost
     const ca = Math.cos(ta), sa = Math.sin(ta)
-    const pal = LEAF_RGB[kind]
-    const rgb = pal[(h >>> 24) % pal.length]
-    const cr = rgb[0], cg = rgb[1], cb = rgb[2]
     const ph = tx * .071 + tz * .053
 
-    // Crown vertices
-    const ct = crownTier[kind], cp = ct.pos, cn = ct.nor, ci = ct.idx
-    const baseV = vOff
-    for (let v = 0; v < ct.vCount; v++) {
-      const v3 = v * 3
-      const px = cp[v3], py = cp[v3 + 1], pz = cp[v3 + 2]
-      const rx = px * sx, rz = pz * sx
-      const wx = tx + rx * ca + rz * sa
-      const wy = y - .2 + py * sy
-      const wz = tz - rx * sa + rz * ca
-
-      const o3 = vOff * 3
-      pos[o3] = wx; pos[o3 + 1] = wy; pos[o3 + 2] = wz
-      if (wx < minX) minX = wx; if (wx > maxX) maxX = wx
-      if (wy < minY) minY = wy; if (wy > maxY) maxY = wy
-      if (wz < minZ) minZ = wz; if (wz > maxZ) maxZ = wz
-
-      // Inverse-transpose normal transform for non-uniform scale (sx, sy, sx) + Y rotation
-      const tnx = cn[v3] * sy, tny = cn[v3 + 1] * sx, tnz = cn[v3 + 2] * sy
-      const invL = 1 / (Math.hypot(tnx, tny, tnz) || 1)
-      const unx = tnx * invL, unz = tnz * invL
-      nor[o3] = unx * ca + unz * sa
-      nor[o3 + 1] = tny * invL
-      nor[o3 + 2] = -unx * sa + unz * ca
-
-      col[o3] = cr; col[o3 + 1] = cg; col[o3 + 2] = cb
-      if (sway) {
-        const o2 = vOff * 2
-        sway[o2] = py > 1.2 ? (py - 1.2) * ts : 0
-        sway[o2 + 1] = ph
-      }
-      vOff++
-    }
-    for (let k = 0; k < ct.iCount; k++) idx[iOff++] = baseV + ci[k]
-
-    // Trunk vertices (LOD 0 only; aSway stays 0 so trunks stay rooted)
-    if (withTrunks) {
-      const tp = trunk.pos, tn = trunk.nor, ti = trunk.idx
-      const brgb = BARK_RGB[kind], br = brgb[0], bg = brgb[1], bb = brgb[2]
-      const trx = TRUNK_R[kind] * ts, try_ = TRUNK_H[kind] * syBase + .3
-      const tBaseV = vOff
-      for (let v = 0; v < trunk.vCount; v++) {
+    // Forks turn with the crown. Trunks stay rooted (their sway bytes remain zero).
+    for (let part = 0; part < (withTrunks ? 2 : 1); part++) {
+      const isTrunk = part === 1
+      const ct = isTrunk ? trunk : crownTier[kind], cp = ct.pos, cn = ct.nor, ci = ct.idx
+      const sx = isTrunk ? TRUNK_R[kind] * ts : ts * boost
+      const sy = isTrunk ? TRUNK_H[kind] * syBase + .3 : syBase * vBoost
+      const baseY = y - (isTrunk ? .3 : .2)
+      const baseV = vOff
+      col.set(ct.colors[isTrunk ? kind : (h >>> 24) % ct.colors.length], baseV * 3)
+      for (let v = 0; v < ct.vCount; v++) {
         const v3 = v * 3
-        const wx = tx + tp[v3] * trx
-        const wy = y - .3 + tp[v3 + 1] * try_
-        const wz = tz + tp[v3 + 2] * trx
+        const px = cp[v3], py = cp[v3 + 1], pz = cp[v3 + 2]
+        const rx = px * sx, rz = pz * sx
+        const wx = tx + rx * ca + rz * sa
+        const wy = baseY + py * sy
+        const wz = tz - rx * sa + rz * ca
+
         const o3 = vOff * 3
         pos[o3] = wx; pos[o3 + 1] = wy; pos[o3 + 2] = wz
         if (wx < minX) minX = wx; if (wx > maxX) maxX = wx
         if (wy < minY) minY = wy; if (wy > maxY) maxY = wy
         if (wz < minZ) minZ = wz; if (wz > maxZ) maxZ = wz
-        nor[o3] = tn[v3]; nor[o3 + 1] = tn[v3 + 1]; nor[o3 + 2] = tn[v3 + 2]
-        col[o3] = br; col[o3 + 1] = bg; col[o3 + 2] = bb
-        // sway[vOff*2], sway[vOff*2+1] are already 0 in zero-initialized Float32Array
+
+        // Inverse-transpose normal transform for non-uniform scale (sx, sy, sx) + Y rotation
+        const tnx = cn[v3] * sy, tny = cn[v3 + 1] * sx, tnz = cn[v3 + 2] * sy
+        const invL = 1 / (Math.sqrt(tnx * tnx + tny * tny + tnz * tnz) || 1)
+        const unx = tnx * invL, unz = tnz * invL
+        nor[o3] = unx * ca + unz * sa
+        nor[o3 + 1] = tny * invL
+        nor[o3 + 2] = -unx * sa + unz * ca
+
+        if (sway && !isTrunk) {
+          const o2 = vOff * 2
+          sway[o2] = py > 1.2 ? (py - 1.2) * ts : 0
+          sway[o2 + 1] = ph
+        }
         vOff++
       }
-      for (let k = 0; k < trunk.iCount; k++) idx[iOff++] = tBaseV + ti[k]
+      for (let k = 0; k < ct.iCount; k++) idx[iOff++] = baseV + ci[k]
     }
   }
 
