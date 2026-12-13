@@ -12,10 +12,12 @@ import { HOME_STYLES } from './homeStyles.js'
 
 export const SKIRT = 1.4
 export const HOME_PARTS = ['wall', 'roof', 'fixed', 'lit', 'trim']
+// (and an open garage's car, painted its own colour)
+const ALL_PARTS = [...HOME_PARTS, 'car']
 
 const RISE = .26, TREAD = .22
 const PAINT = 0xffffff, SHADE = 0xcfcfcf, TRIM = 0xf6f0de, GLASS = 0x34454f, DOOR = 0x4a3428, PLINTH = 0x6f6b65,
-  STACK = 0x8a5a48, CAP = 0x3a3836, DECK = 0x8b7355, METAL = 0x394045, CONCRETE = 0xbdbab2
+  STACK = 0x8a5a48, CAP = 0x3a3836, DECK = 0x8b7355, METAL = 0x394045, CONCRETE = 0xbdbab2, DRIVEWAY = 0x8f8d88
 
 function tris(v) {
   const g = new THREE.BufferGeometry()
@@ -32,7 +34,7 @@ function poly(pts) {
 
 // what a style is built with: boxes, faces, windows and roofs, each into its part
 function kit() {
-  const out = Object.fromEntries(HOME_PARTS.map(k => [k, []])), stacks = [], doors = [], decks = [], flights = []
+  const out = Object.fromEntries(ALL_PARTS.map(k => [k, []])), stacks = [], doors = [], decks = [], flights = []
   // where smoke can come out: a chimney's or pipe's top
   const flue = (x, y, z) => stacks.push([x, y, z])
   const add = (to, geo, color, at) => out[to].push(part(geo, color, at))
@@ -40,7 +42,7 @@ function kit() {
   const block = (to, color, w, h, d, x = 0, y = 0, z = 0, ry = 0) => {
     add(to, box(w, h, d), color, { x, y, z, ry })
     // (a low slab to stand on: a deck or a stoop a door may open on to)
-    if (to === 'fixed' && !ry && y >= 0 && y + h <= .4 && d >= .5) decks.push({ x, z0: z - d / 2, z1: z + d / 2, w, top: y + h })
+    if (to === 'fixed' && !ry && y >= 0 && y + h <= .4 && d >= .5) decks.push({ x, z0: z - d / 2, z1: z + d / 2, w, y, top: y + h })
   }
   // the walls of a wing: a box from under the ground to `top`, and its plinth
   const walls = (w, d, top, x = 0, z = 0, color = PAINT) => {
@@ -147,12 +149,27 @@ function kit() {
   const courses = (f, w, y, h, step = .42) => {
     for (let v = y + step; v < y + h; v += step) panel('trim', 0xd5cbb8, f, 0, v, w, .035, .01)
   }
-  // a canopy on two posts over a stoop, in front of the face at u
+  // a driveway from a garage door's sill at z0 down to the foot of the skirt, where the ground falls away from it
+  const ramp = (x, z0, w, len = 2.8) => {
+    const a = x - w / 2, b = x + w / 2, top = .03, foot = -SKIRT, z1 = z0 + len
+    add('fixed', poly([[a, top, z0], [a, foot, z1], [b, foot, z1], [b, top, z0]]), DRIVEWAY)
+    add('fixed', poly([[a, top, z0], [a, foot, z0], [a, foot, z1]]), PLINTH)
+    add('fixed', poly([[b, top, z0], [b, foot, z1], [b, foot, z0]]), PLINTH)
+  }
+  // a canopy on two posts over a stoop, in front of the face at u, with a low rail at each side
   const porch = (f, u, { w = 1.7, d = 1.1, h = 2, pitched = true } = {}) => {
-    const z = f.z + d / 2
+    const z = f.z + d / 2, front = f.z + d - .1
     block('fixed', DECK, w, .3, d, f.x + u, 0, z)
-    for (const k of [-1, 1]) block('trim', TRIM, .11, h - .3, .11, f.x + u + k * (w / 2 - .1), .3, f.z + d - .1)
-    if (pitched) roof([[w / 2, 0], [0, .55], [-w / 2, 0]], d, { x: f.x + u, y: h, z, ry: Math.PI / 2, over: .08, thick: .09 })
+    for (const k of [-1, 1]) {
+      const x = f.x + u + k * (w / 2 - .1)
+      block('trim', TRIM, .11, h - .3, .11, x, .3, front)
+      // (a beam from the post back to the wall, a rail under it)
+      block('trim', TRIM, .09, .11, d - .1, x, h - .11, f.z + (d - .1) / 2)
+      block('trim', TRIM, .08, .07, d - .1, x, .93, f.z + (d - .1) / 2)
+      for (const t of [1 / 3, 2 / 3]) block('trim', TRIM, .05, .63, .05, x, .3, f.z + (d - .1) * t)
+    }
+    block('trim', TRIM, w - .09, .11, .09, f.x + u, h - .11, front)
+    if (pitched) roof([[w / 2, 0], [0, .3], [-w / 2, 0]], d, { x: f.x + u, y: h, z, ry: Math.PI / 2, over: .1, thick: .09 })
     else block('roof', PAINT, w + .2, .12, d + .1, f.x + u, h, z)
   }
   const balcony = (f, u, y, w, { d = .7, panel: color = METAL } = {}) => {
@@ -163,20 +180,37 @@ function kit() {
     put(METAL, w, .06, .1, d - .04, y + .86)
     for (const k of [-1, 1]) put(CONCRETE, .08, .9, d, d / 2, y + .14, k * (w / 2 - .04))
   }
+  // a handrail on a flight's side at x, from the landing's edge (z, top) down its first n steps
+  const handrail = (x, z, top, n) => {
+    const high = .75, run = n * TREAD, drop = n * RISE
+    block('fixed', TRIM, .08, high, .08, x, top, z - .04)
+    block('fixed', TRIM, .08, high, .08, x, top - drop, z + run - .04)
+    const bar = box(.07, .07, Math.hypot(run, drop)).center().rotateX(Math.atan2(drop, run))
+    add('fixed', bar, TRIM, { x, y: top + high - drop / 2 - .03, z: z - .04 + run / 2 })
+  }
   // steps down from every front door to the foot of the skirt, however far the ground falls away: from the edge of
-  // its deck, or from a stoop of its own
+  // its deck, or from a stoop of its own. Decks, stoops and steps all stand on stone, so none of them hangs in the air
   const stairs = () => {
+    for (const k of decks) block('fixed', PLINTH, k.w - .08, k.y + SKIRT, k.z1 - k.z0 - .04, k.x, -SKIRT, (k.z0 + k.z1) / 2)
     for (const door of doors) {
       const deck = decks.filter(k => Math.abs(k.x - door.x) <= k.w / 2 && k.z0 <= door.z + .2 && k.z1 > door.z + .2)
         .sort((a, b) => b.z1 - a.z1)[0]
-      const w = door.w + .4, top = deck?.top ?? .1, color = deck ? DECK : CONCRETE, front = deck?.z1 ?? door.z + .45
-      if (!deck) block('fixed', color, w, top + SKIRT, front - door.z, door.x, -SKIRT, (door.z + front) / 2)
-      let z = front
-      for (let y = top - RISE; y > -SKIRT + .05; y -= RISE, z += TREAD) block('fixed', color, w, y + SKIRT, TREAD, door.x, -SKIRT, z + TREAD / 2)
+      // (no wider than the deck it leads from)
+      const w = deck ? Math.min(door.w + .5, deck.w - 2 * Math.abs(deck.x - door.x)) : door.w + .5
+      const top = deck?.top ?? .1, color = deck ? DECK : CONCRETE, front = deck?.z1 ?? door.z + .55
+      // a stone base with a board or slab on top, its nose a little over the front
+      const step = (y, z0, z1) => {
+        block('fixed', PLINTH, w, y - .07 + SKIRT, z1 - z0, door.x, -SKIRT, (z0 + z1) / 2)
+        block('fixed', color, w + .08, .07, z1 - z0 + .03, door.x, y - .07, (z0 + z1) / 2 + .015)
+      }
+      if (!deck) step(top, door.z, front)
+      let z = front, n = 0
+      for (let y = top - RISE; y > -SKIRT + .08; y -= RISE, z += TREAD, n++) step(y, z, z + TREAD)
+      for (const k of [-1, 1]) handrail(door.x + k * (w / 2 - .02), front, top, Math.min(3, n))
       flights.push({ x: door.x, z0: front, z1: z, top })
     }
   }
-  return { out, stacks, flights, stairs, flue, casing, add, block, walls, panel, win, row, door, faces, roof, gableRoof, brokenRoof, hipRoof, flatRoof, chimney, corners, boards, courses, porch, balcony }
+  return { out, stacks, flights, stairs, flue, casing, add, block, walls, panel, win, row, door, faces, roof, gableRoof, brokenRoof, hipRoof, flatRoof, chimney, corners, boards, courses, porch, balcony, ramp }
 }
 
 // every style's builder, at its nominal size (w, d, h)
@@ -360,6 +394,7 @@ const BUILD = {
     k.door(back.front, -w / 2 + 3.2, { color: 0x2f4a55 })
     k.panel('fixed', 0xd9d5cc, wing.front, 0, .1, ww * .8, 1.9, .04)
     for (let v = .5; v < 1.9; v += .38) k.panel('trim', 0x9a968d, wing.front, 0, v, ww * .8, .04, .06)
+    k.ramp(wx, wing.front.z, ww * .8)
     k.win(wing.left, 0, .9, 1.1, 1.1)
     k.win(wing.right, 0, .9, 1.1, 1.1, { lit: true })
     k.row(back.back, 4, w * .9, .8, 1.3, 1.2, { lit: i => i === 2 })
@@ -576,21 +611,57 @@ const BUILD = {
 }
 const TIMBER_PANEL = 0x9a6a40
 
-// A single-car wing, shared across styles. The front sits proud of the plinth.
-export function garageGeos({ w, d, h }) {
+// A single-car wing, shared across styles. The front sits proud of the plinth. An `open` one has its door rolled up
+// and a car inside, its paint a part of its own (car)
+export function garageGeos({ w, d, h }, open = false) {
   const k = kit(), front = k.faces(w, d).front
-  k.walls(w, d, h)
+  if (open) openGarage(k, w, d, h)
+  else k.walls(w, d, h)
   k.gableRoof(d, w, h, .86, { ry: Math.PI / 2, over: .22 })
   k.casing(TRIM, front, 0, 0, 2.94, 2.17)
-  k.panel('fixed', METAL, front, 0, 0, 2.92, 2.16, .08)
-  for (let i = 0; i < 5; i++) k.panel('fixed', 0xd9d5cc, front, 0, .04 + i * .42, 2.86, .395, .095)
-  for (const x of [-.92, 0, .92]) {
-    k.panel('fixed', GLASS, front, x, 1.37, .7, .24, .11)
-    k.casing(TRIM, front, x, 1.37, .7, .24)
+  if (!open) {
+    k.panel('fixed', METAL, front, 0, 0, 2.92, 2.16, .08)
+    for (let i = 0; i < 5; i++) k.panel('fixed', 0xd9d5cc, front, 0, .04 + i * .42, 2.86, .395, .095)
+    for (const x of [-.92, 0, .92]) {
+      k.panel('fixed', GLASS, front, x, 1.37, .7, .24, .11)
+      k.casing(TRIM, front, x, 1.37, .7, .24)
+    }
+    k.block('fixed', METAL, .34, .065, .08, 0, .64, d / 2 + .12)
   }
-  k.block('fixed', METAL, .34, .065, .08, 0, .64, d / 2 + .12)
-  k.block('fixed', CONCRETE, 3.1, .55, .4, 0, -.52, d / 2 + .2)
+  k.ramp(0, d / 2, 3.1)
   return partsOf(k)
+}
+
+// the walls round an open door, the floor, and the car that stands in there, its back to the street
+function openGarage(k, w, d, h) {
+  const t = .16, gap = 2.94, jamb = (w - gap) / 2
+  const wall = (ww, wd, x, z) => {
+    k.block('wall', PAINT, ww, h + SKIRT, wd, x, -SKIRT, z)
+    k.block('fixed', PLINTH, ww + .1, SKIRT + .34, wd + .1, x, -SKIRT, z)
+  }
+  wall(w, t, 0, -(d - t) / 2)
+  for (const s of [-1, 1]) {
+    wall(t, d - t, s * (w - t) / 2, t / 2)
+    wall(jamb - t, t, s * (gap + jamb - t) / 2, (d - t) / 2)
+  }
+  k.block('wall', PAINT, gap, h - 2.17, t, 0, 2.17, (d - t) / 2)
+  k.block('fixed', PLINTH, w - .1, SKIRT + .03, d - .1, 0, -SKIRT, 0)
+  k.block('wall', SHADE, w - t, .06, d - t, 0, h - .06, 0)
+  // (the door, rolled up under the lintel)
+  k.block('fixed', 0xd9d5cc, gap - .04, .24, .1, 0, 1.93, d / 2 - .12)
+  k.panel('lit', PAINT, { x: 0, z: -d / 2 + t, ry: 0 }, -.9, 1.7, .5, .16, .02)
+
+  const x = 0, z = .5, y = .03
+  k.block('car', PAINT, 1.55, .5, 3.3, x, y + .24, z)
+  k.block('fixed', GLASS, 1.4, .42, 1.75, x, y + .74, z - .1)
+  k.block('car', PAINT, 1.44, .09, 1.45, x, y + 1.16, z - .1)
+  for (const s of [-1, 1]) {
+    for (const along of [-1.05, 1.05]) {
+      k.add('fixed', new THREE.CylinderGeometry(.3, .3, .2, 12).rotateZ(Math.PI / 2), 0x1c1c1e, { x: x + s * .72, y: y + .3, z: z + along })
+    }
+    k.block('fixed', 0xb02a22, .28, .14, .04, x + s * .55, y + .52, z + 1.66)
+  }
+  k.block('fixed', 0xe8e6de, .42, .12, .03, x, y + .4, z + 1.66)
 }
 
 // one style's geometry by part ({ wall, roof, fixed, lit, trim }), at its nominal size
@@ -609,7 +680,7 @@ function styled(name) {
 export const homeSteps = name => styled(name).flights
 
 function partsOf(k) {
-  return Object.fromEntries(HOME_PARTS.filter(p => k.out[p].length).map(p => [p, merge(k.out[p])]))
+  return Object.fromEntries(ALL_PARTS.filter(p => k.out[p].length).map(p => [p, merge(k.out[p])]))
 }
 
 // where one style's smoke comes out, at its nominal size: [[x, y, z], …] (none on some styles)

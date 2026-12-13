@@ -584,10 +584,14 @@ export function buildHouses(scene, houses, yAt, garages = []) {
 // the chimneys that smoke in winter. Returns the trim's refresh, updateDetails(eye).
 function buildHomes(group, houses, garages, smokers) {
   const mats = homeMats(), near = []
-  if (garages.length) {
-    for (const [p, geo] of Object.entries(garageGeos(garages[0]))) {
-      const mesh = instanced(geo, mats[p], garages.map(g => ({ x: g.x, y: g.y, z: g.z, ry: g.a, color: g[p] })))
-      mesh.name = `garages-${p}`
+  // (the shut ones and the open ones, with their cars, are two models)
+  for (const open of [false, true]) {
+    const some = garages.filter(g => !!g.open === open)
+    if (!some.length) continue
+    for (const [p, geo] of Object.entries(garageGeos(some[0], open))) {
+      const mesh = instanced(geo, mats[p === 'car' ? 'wall' : p], some.map(g => ({ x: g.x, y: g.y, z: g.z, ry: g.a, color: g[p] })))
+      mesh.name = `garages-${open ? 'open-' : ''}${p}`
+      if (p === 'lit') mesh.castShadow = false
       group.add(mesh)
     }
   }

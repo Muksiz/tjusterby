@@ -77,11 +77,39 @@ describe('drawing', () => {
     expect(all.max.y).toBeGreaterThan(GARAGE.h)
     expect(all.max.z).toBeGreaterThan(GARAGE.d / 2 + .1)
   })
+  test('some stand open, a car inside that fits through the door', () => {
+    const garages = planGarages(many('allmoge'), flat), open = garages.filter(g => g.open).length
+    expect(open).toBeGreaterThan(0)
+    expect(open).toBeLessThan(garages.length / 2)
+    const { car } = garageGeos(GARAGE, true)
+    car.computeBoundingBox()
+    expect(car.boundingBox.max.x - car.boundingBox.min.x).toBeLessThan(2.94)
+    expect(car.boundingBox.max.z).toBeLessThan(GARAGE.d / 2)
+    expect(garageGeos(GARAGE).car).toBeUndefined()
+    // nothing of the walls or plinth stands across the doorway
+    const geos = garageGeos(GARAGE, true)
+    for (const g of [geos.wall, geos.fixed]) {
+      const hit = new THREE.Raycaster(new THREE.Vector3(-1, .2, 9), new THREE.Vector3(0, 0, -1))
+        .intersectObject(new THREE.Mesh(g, new THREE.MeshBasicMaterial()))[0]
+      expect(hit.point.z).toBeLessThan(-GARAGE.d / 2 + .3)
+    }
+  })
+  test('a driveway leads from the door down to the foot of the skirt', () => {
+    const mesh = new THREE.Mesh(garageGeos(GARAGE).fixed, new THREE.MeshBasicMaterial())
+    const at = z => new THREE.Raycaster(new THREE.Vector3(0, 1, z), new THREE.Vector3(0, -1, 0)).intersectObject(mesh)[0].point.y
+    expect(at(GARAGE.d / 2 + .3)).toBeGreaterThan(-.3)
+    expect(at(GARAGE.d / 2 + 2.7)).toBeLessThan(-1.2)
+  })
   test('one instanced mesh a part, in the house\'s paint', () => {
     const list = many('allmoge'), garages = planGarages(list, flat)
     const g = buildHouses(new THREE.Scene(), list, () => 2, garages)
     const wall = g.getObjectByName('garages-wall'), c = new THREE.Color()
-    expect(wall.count).toBe(garages.length)
+    const open = garages.filter(k => k.open)
+    expect(wall.count).toBe(garages.length - open.length)
+    expect(g.getObjectByName('garages-open-wall').count).toBe(open.length)
+    const car = g.getObjectByName('garages-open-car')
+    car.getColorAt(0, c)
+    expect(c.getHex()).toBe(open[0].car)
     wall.getColorAt(0, c)
     expect(c.getHex()).toBe(0xff0000)
   })
