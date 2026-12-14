@@ -80,7 +80,7 @@ export const depotAt = (lx, lz) => {
 // dead end and a point further out along it (lots.js); its lanes 1.3 either side. In: off its near lane at `leave` (x
 // along it) in one long S down to `inZ`, reached at x `inEnd`; out: from `outFrom` on `outZ` in one long S across the
 // apron east of the lot (`apron` [x0, x1, z0, z1]: levelled with the lot, siteGround; trees and houses keep off it;
-// sites.js lays asphalt along the ways)
+// sites.js lays asphalt along the ways, flared the same either side of the road)
 // onto its far lane at `join`, so the ways in and out never cross and a tanker never turns tighter than about 8 (the
 // curves: snigelTankWays). One at a time: the next drives in and waits just inside the mouth on the near lane at x
 // `wait`, clear of the way out, the ones after it queued behind it, until the one before has unloaded and come back past
@@ -90,7 +90,7 @@ export const depotAt = (lx, lz) => {
 export const SNIGEL_TANK = {
   park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 12.4, outZ: 18.2, wait: -2, clear: -6,
   road: [[9.29, 2.24], [15.14, .78]], leave: 19, inEnd: 0, outFrom: 3, join: 21.5,
-  lot: [-50, 14, -11.5, 20], apron: [14, 22, -1, 12],
+  lot: [-50, 14, -11.5, 20], apron: [14, 22, -11.5, 12],
 }
 // The tankers' ways between Snigels infart and the lot (SNIGEL_TANK), in its frame, a point about every unit: inn from
 // the near lane at `leave` to `inEnd` on `inZ`; out from `outFrom` on `outZ` to the far lane at `join`. Each a cubic
@@ -106,11 +106,15 @@ export function snigelTankWays() {
       return [w[0] * a[0] + w[1] * B[0] + w[2] * C[0] + w[3] * b[0], w[0] * a[1] + w[1] * B[1] + w[2] * C[1] + w[3] * b[1]]
     })
   }
+  const out = cubic([T.outFrom, T.outZ], [1, 0], lane(T.join, 1), u, 12, 10)
   return {
     inn: cubic(lane(T.leave, -1), [-u[0], -u[1]], [T.inEnd, T.inZ], [-1, 0], 9, 11),
-    out: cubic([T.outFrom, T.outZ], [1, 0], lane(T.join, 1), u, 12, 10),
+    out,
     // (where on the road's middle the street's part of each ends and starts)
     leave: lane(T.leave, 0), join: lane(T.join, 0),
+    // (the way out mirrored about the road's middle: the apron's edge on the near side, so its mouth flares the same
+    // either side of the road, sites.js snigel)
+    flare: out.map(([x, z]) => { const d = (x - e[0]) * -u[1] + (z - e[1]) * u[0]; return [x + 2 * d * u[1], z - 2 * d * u[0]] }),
   }
 }
 // The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side ([road, a point by

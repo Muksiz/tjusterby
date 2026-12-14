@@ -6,6 +6,7 @@
 import { KUNGS_LOT, KUNGS_MEET, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_TANK, HAX_GARAGE, SITES, ROAD_UP, along } from './land.js'
 import { buildRoad, nearestOn, TYPES, dist, unit, segsAt } from './roadgraph.js'
 import { clamp, lerp, smooth } from './geo.js'
+import { FLARE_REACH } from './ringflare.js'
 
 // each lot's road: its name (Swedish: the street's name in the hover tips), the lots on it, its dead end and a point
 // further out along it in the lot's frame (as the board's road runs: r14, r23, r12), and its type (roadgraph TYPES).
@@ -15,7 +16,7 @@ import { clamp, lerp, smooth } from './geo.js'
 export const SPURS = [
   { name: 'Kungsportens parkering', lots: [KUNGS_LOT, KUNGS_MEET], at: (x, z) => KUNGS_LOT.at(x, z), end: [17.04, 8], out: [27.67, 3.08], type: 'vag' },
   // (Snigel's road at least 15 long past the ring's edge: room for the cars and tankers to turn in and out, len)
-  { name: 'Snigels infart', lots: [SNIGEL_PUMPS, SNIGEL_MEET], at: (x, z) => SNIGEL_PUMPS.at(x, z), end: SNIGEL_TANK.road[0], out: SNIGEL_TANK.road[1], type: 'vag', ring: true, len: [24, 48], site: 'snigel', face: 'snigelFace', rect: [SNIGEL_TANK.lot[0], SNIGEL_TANK.lot[1], SNIGEL_TANK.lot[2], SNIGEL_TANK.lot[3]], apron: SNIGEL_TANK.apron },
+  { name: 'Snigels infart', lots: [SNIGEL_PUMPS, SNIGEL_MEET], at: (x, z) => SNIGEL_PUMPS.at(x, z), end: SNIGEL_TANK.road[0], out: SNIGEL_TANK.road[1], type: 'vag', ring: true, len: [28, 48], site: 'snigel', face: 'snigelFace', rect: [SNIGEL_TANK.lot[0], SNIGEL_TANK.lot[1], SNIGEL_TANK.lot[2], SNIGEL_TANK.lot[3]], apron: SNIGEL_TANK.apron },
   // (Biltema: no lot for the road cars, only its own road in, the dump trucks' coffee stop. Its car park, sites.js
   // biltema, runs over the end of the road, from -15 to 18 across and -12 to 20 deep, the shed at the back)
   { name: 'Biltemas infart', lots: [], at: (x, z) => along(SITES.biltema, SITES.biltemaA, x, z), end: [-1, 18], out: [-1, 30], type: 'vag', site: 'biltema', face: 'biltemaA', rect: [-15, 18.2, -12, 20] },
@@ -99,15 +100,24 @@ export function layAll(N, { rect, natural = () => 0, water = () => false, game =
 // how far under a roundabout's ring its arms run
 export const RING_IN = 1.5
 // Every road into a roundabout on N run on in under its ring to RING_IN inside its edge: the map's import stops them at
-// the edge, which left a sliver of ground between road and ring. In place.
-export function tuckRingArms(N, under = RING_IN) {
+// the edge, which left a sliver of ground between road and ring. And level with the ring across its flared mouth
+// (ringflare.js, out to FLARE_REACH past the edge), easing back to the road's own grade over the next 'ease'. In place.
+export function tuckRingArms(N, under = RING_IN, ease = 8) {
   for (const sg of Object.values(N.segs)) for (const end of [0, 1]) {
     const n = N.nodes[end ? sg.b : sg.a]
     if (n?.kind !== 'ring') continue
     const P = sg.pts, q = end ? P[P.length - 1] : P[0], d = Math.hypot(q[0] - n.x, q[1] - n.z), r = n.ring.ro - under
-    if (d <= r + .05) continue
-    const p = [n.x + (q[0] - n.x) / d * r, n.z + (q[1] - n.z) / d * r, q[2]]
-    if (end) P.push(p); else P.unshift(p)
+    if (d > r + .05) {
+      const p = [n.x + (q[0] - n.x) / d * r, n.z + (q[1] - n.z) / d * r, q[2]]
+      if (end) P.push(p); else P.unshift(p)
+    }
+    if (n.y == null) continue
+    const flat = n.ring.ro + FLARE_REACH
+    for (let k = 0; k < P.length; k++) {
+      const p = P[end ? P.length - 1 - k : k], dk = Math.hypot(p[0] - n.x, p[1] - n.z)
+      if (dk >= flat + ease || p[2] == null) break
+      p[2] = lerp(n.y, p[2], smooth(flat, flat + ease, dk))
+    }
   }
   return N
 }

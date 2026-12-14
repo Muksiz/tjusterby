@@ -64,7 +64,7 @@ export function routeKit(L, out) {
     }
     pts.splice(a + 1, b - a - 1, ...arc); lane.splice(a + 1, b - a - 1, ...aLane); ids.splice(a + 1, b - a - 1, ...aIds)
   }
-  const LAID = new Set(['e18', 'ring'])
+  const LAID = new Set(['e18', 'ring']), JOIN = 2.5
   const laneOf = (P, lane) => s => {
     const i = P.index(s), j = Math.min(i + 1, P.n - 1), d = P.s[j] - P.s[i]
     return d > 0 ? lerp(lane[i], lane[j], clamp((s - P.s[i]) / d, 0, 1)) : lane[i]
@@ -105,6 +105,28 @@ export function routeKit(L, out) {
         if (p.y != null) q.y = p.y
         return q
       })
+      // (where a road's piece meets one laid out in its lane already, a roundabout's ring or the E18: the road's points
+      // whose place in the lane lies behind the laid piece's end, or within JOIN of it, cut, on whichever side the road
+      // is. Its middle line starts a lane to the side, so else the truck's way doubles back across to the middle and
+      // out again, and it crawls over the ground while its clock runs on: the speed a follower sees drops and leaps)
+      const laidAt = k => LAID.has(ids[k]) || laidPts.has(pts[k]), laidHere = LAID.has(id) || !!a?.laid
+      const lanePt = (Q, k, v) => {
+        const p = Q[k], q = Q[Math.min(Q.length - 1, k + 1)], o = Q[Math.max(0, k - 1)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1
+        return [p[0] - dz / l * v, p[1] + dx / l * v, dx / l, dz / l]
+      }
+      if (pts.length > 1 && P.length > 2 && laidAt(pts.length - 1) && !laidHere && id !== 'e18') {
+        const e = pts.at(-1)
+        let k = 0
+        while (k < P.length - 2) { const [x, z, ux, uz] = lanePt(P, k, lanes[k]); if ((x - e[0]) * ux + (z - e[1]) * uz >= JOIN) break; k++ }
+        if (k) { P = P.slice(k); lanes.splice(0, k) }
+      } else if (pts.length > 2 && P.length > 1 && laidHere && !laidAt(pts.length - 1) && ids.at(-1) !== 'e18') {
+        const e = P[0]
+        while (pts.length > 2 && !laidAt(pts.length - 2)) {
+          const [x, z, ux, uz] = lanePt(pts, pts.length - 1, lane.at(-1))
+          if ((e[0] - x) * ux + (e[1] - z) * uz >= JOIN) break
+          pts.pop(); lane.pop(); ids.pop()
+        }
+      }
       // (a turn from one road onto another: rounded, so the truck swings round a curve, not about a corner)
       const j0 = pts.length
       P.forEach((p, i) => { pts.push(p); lane.push(id === 'e18' ? 0 : lanes[i]); ids.push(id); if (a?.laid) laidPts.add(p); if (a?.keep) keptPts.add(p) })
