@@ -9,9 +9,9 @@ import { HOME_STYLES } from '../../src/assets/buildings/homeStyles.js'
 import { pieceGrid, pieceDist } from './geom.js'
 
 // buildings too small or too odd to stand for a house
-const SKIP = new Set(['shed', 'garage', 'garages', 'carport', 'canopy', 'roof', 'storage_tank', 'greenhouse', 'construction', 'service', 'tower', 'silo', 'hut', 'bunker', 'transformer_tower', 'ruins', 'church', 'chapel', 'cathedral'])
-const BIG = new Set(['industrial', 'commercial', 'retail', 'warehouse', 'school', 'kindergarten', 'fire_station', 'office', 'hospital', 'public', 'supermarket', 'sports_hall'])
-const FARM = new Set(['farm_auxiliary', 'barn', 'stable', 'cowshed'])
+export const SKIP = new Set(['shed', 'garage', 'garages', 'carport', 'canopy', 'roof', 'storage_tank', 'greenhouse', 'construction', 'service', 'tower', 'silo', 'hut', 'bunker', 'transformer_tower', 'ruins', 'church', 'chapel', 'cathedral'])
+export const BIG = new Set(['industrial', 'commercial', 'retail', 'warehouse', 'school', 'kindergarten', 'fire_station', 'office', 'hospital', 'public', 'supermarket', 'sports_hall'])
+export const FARM = new Set(['farm_auxiliary', 'barn', 'stable', 'cowshed'])
 export const MIN_AREA = 60 // m²
 // how far a house may stand from a road's edge, and how close (units)
 export const REACH = 22, CLEAR = 1.6
@@ -33,7 +33,7 @@ export function footprint(pts) {
 
 // The styles (src/assets/buildings/homeStyles.js) a real building may be drawn as, with their shares. 'house', 'red'
 // and 'block' are the older plain models (house.js, block.js), still in the mix
-const MIX = {
+export const MIX = {
   tiny: { stuga: 3, frontman: 3, house: 2, red: 1.5, nordic: .5 },
   tinyRural: { stuga: 4, aframe: 1, red: 2.5, frontman: 2, house: 1 },
   home: { house: 2, red: 1, frontman: 3, funkis: 1.5, pulpet: 1, nordic: 1, bungalow: 2, lhouse: 1.5, gambrel: 1.5, mansard: 1, jugend: 1, empire: 1, stuga: .5 },
@@ -46,14 +46,14 @@ const MIX = {
   lowFlats: { walkup: 3, radhus: 1.5, block: 1, terrass: 1 },
   towers: { punkt: 3, lamell: 1, block: 1 },
 }
-function draw(mix, r) {
+export function draw(mix, r) {
   const all = Object.entries(mix)
   let u = r() * all.reduce((s, [, k]) => s + k, 0)
   for (const [name, k] of all) if ((u -= k) <= 0) return name
   return all.at(-1)[0]
 }
 // a house of one style: its size near the style's own, its paints from the style's
-function styled(style, r) {
+export function styled(style, r) {
   const s = HOME_STYLES[style]
   return { kind: s.kind, style, w: s.w * r.range(.9, 1.1), d: s.d * r.range(.94, 1.06), h: s.h * r.range(.95, 1.06), wall: r.pick(s.walls), roof: r.pick(s.roofs) }
 }
@@ -82,7 +82,7 @@ export function houseFor(b, fp, r) {
   return { kind: 'block', w, d: w * r.range(.55, .75), h: r.range(4.5, 6.5), wall: r.pick([0xd9d2c4, 0xcfd6da, 0xbfc7c9, 0xe0d8c8, 0xa9b4bb]) }
 }
 // the older plain models
-function plainHouse(kind, b, r) {
+export function plainHouse(kind, b, r) {
   const levels = b.levels || 0
   if (kind === 'block') return { kind: 'block', w: r.range(11, 15), d: r.range(7, 8.5), h: Math.min(13, Math.max(7, levels * 2.3 || r.range(7, 10))), wall: r.pick([0xe9e4da, 0xd9d2c4, 0xcfd6da, 0xe6d3b8, 0xbfc7c9]) }
   if (kind === 'red') return { kind: 'red', w: r.range(6.5, 7.8), d: r.range(4.6, 5.2), h: r.range(3, 3.5), wall: 0xffffff, roof: r.pick([0x2f2b2a, 0x3d2622, 0x4a4645]) }

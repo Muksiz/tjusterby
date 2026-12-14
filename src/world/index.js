@@ -22,6 +22,8 @@ import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
 import { planGarages } from './garages.js'
 import { plantChunk, houseGrid } from './forest.js'
+import { laneList, laneIndex } from './lanes.js'
+import { buildLanes } from './lanemesh.js'
 import { createPlants } from './plants.js'
 import { growsAt } from './plantplan.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
@@ -183,6 +185,8 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Läser kartan…', .06)
   await paint()
   const B = await loadBoard(board, (n, tot) => progress('Läser kartan…', .06 + (n / tot) * .24)), { meta, N, hlist, places, ground0, G, idx, cv } = B
+  // the small roads to and between the houses (lanes.js)
+  const lanes = laneList(B.lanes)
   progress('Målar marken…', .34)
   await paint()
   // Move Borgå cathedral up to the open Kirkkokallio hilltop in Old Porvoo before grading pads; keep its
@@ -243,6 +247,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const roads = buildRoads(scene, N, { natural, water, wet })
   roads.setQuality(curQuality === 'low')
   const L = roads.L
+  // (how far (x, z) is from the nearest small road's edge: nothing grows or is built on one)
+  L.laneD = laneIndex(lanes).dist
   // the cut pieces' streets (cuts above), by their names
   for (const c of Object.values(cuts)) c.streets = L.roads.filter(r => c.names.includes(r.name)).map(r => r.id)
   const cutIds = new Set(Object.values(cuts).flatMap(c => c.streets))
@@ -257,6 +263,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const drawnY = (x, z) => flood ? flood.groundY(x, z, L.height(x, z)) : L.height(x, z)
   const chunkPool = createChunkPool()
   const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low', worker: chunkPool })
+  // (not drawn over the roads and roundabouts they run into)
+  const rings = ringsOf(N)
+  const laneMesh = buildLanes(scene, lanes, { height: drawnY, on: (x, z) => L.roadD(x, z) < -.4 || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro) })
   buildWater(scene, B.wlev, meta.water, terrain.water.material, S)
   // the old board's water on the sea and the lakes (water.js dressWater: by depth, foam, ripples, the sky, the ice): how
   // deep the water stands over the ground as drawn (the sea at 0, a lake or river at its own level; Hammars' flood
@@ -297,7 +306,7 @@ export async function createWorld(container, hooks, opts = {}) {
   {
     const cat = origCathedral ?? places.sites?.cathedral
     if (cat) {
-      const ok = (x, z, r) => L.roadD(x, z) > 4 && L.railD(x, z) > 8 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
+      const ok = (x, z, r) => L.roadD(x, z) > 4 && L.laneD(x, z) > r * .7 && L.railD(x, z) > 8 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
         !cathedralClearances(places.sites?.cathedral).some(c => Math.hypot(c.x - x, c.z - z) < c.r + r + 1.5)
       // (the small houses the map has on the bank there give way to them)
       const { stores, gone } = shoreStores({ water, ok, houses, x0: cat[0] - 10, z0: cat[1] + 10, z1: cat[1] + 80 })
@@ -309,7 +318,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // Lilla kyrkan surrounding the hilltop cathedral (props.js planOldPorvoo + assets/buildings/oldporvoo.js)
   const oldPorvooHouses = [...riverStores]
   if (places.sites?.cathedral) {
-    const okOld = (x, z, r) => !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
+    const okOld = (x, z, r) => L.laneD(x, z) > r * .7 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
       !onPlot(x, z, 6 + r) && !nearLots(laidLots, x, z, 4 + r) && !onLots(x, z, 2 + r) && !refPlan.onRefinery(x, z, 4 + r) && !onMarket(x, z, r)
     const { oldHouses, gone } = planOldPorvoo({
       site: places.sites.cathedral,
@@ -350,7 +359,7 @@ export async function createWorld(container, hooks, opts = {}) {
     ...gameFootprints(places.game, places.rooms, []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 })),
     ...globeKeepOut(...globeAt).map(([x, z, r]) => ({ x, z, w: r * 1.42, d: r * 1.42 }))]
   const reserved = houseGrid([...oldPorvooHouses, ...plotPts, ...lotPoints(), ...siteList])
-  const garages = planGarages(houses, { height: L.height, roadD: L.roadD, railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
+  const garages = planGarages(houses, { height: L.height, roadD: (x, z) => Math.min(L.roadD(x, z), L.laneD(x, z)), railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
   const houseMesh = buildHouses(scene, houses, L.height, garages)
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
   const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
@@ -394,7 +403,7 @@ export async function createWorld(container, hooks, opts = {}) {
   progress('Bygger platserna…', .86)
   await paint()
   // (the farm fields: where a golden bale may lie, and later the tractors work)
-  L.fields = fieldsOf(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && hg.free(x, z, 2) })
+  L.fields = fieldsOf(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && L.laneD(x, z) > 1 && hg.free(x, z, 2) })
   L.airH = plot.airH
   // the road's surface (board.js)
   roadSurface(L)
@@ -491,6 +500,8 @@ export async function createWorld(container, hooks, opts = {}) {
   L.map.nesteStaff = refPlan.staff
   vehicles.stops = infra.routes.stops
   const sites = buildSites(L, scene, rail, emit, vehicles)
+  // (trees stand a little nearer a small road than one of the game's)
+  const treeRoadD = (x, z) => Math.min(L.roadD(x, z), L.laneD(x, z) + 1.8)
   // the forest on the airport's plot (world/nature.js), felled by the first airport step (p_air0)
   // (only its trees on the plot: the outline given is the plot's own, a little inside it)
   const airPlot = { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, local: runwayLocal, at: fromRunway }
@@ -499,13 +510,13 @@ export async function createWorld(container, hooks, opts = {}) {
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
-  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
   const plants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants') ? null : createPlants(scene, {
     yAt: drawnY, low: curQuality === 'low',
     grows: (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? growsAt(idx[j * G.w + i]) : -1 },
-    free: (x, z) => L.roadD(x, z) > .8 && L.railD(x, z) > 2.5 && hg.free(x, z, .5) && !L.keepOut(x, z, .5) && !(flood?.on && flood.wet(x, z)),
+    free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && hg.free(x, z, .5) && !L.keepOut(x, z, .5) && !(flood?.on && flood.wet(x, z)),
   })
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
   // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
@@ -513,7 +524,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (oldK: how many of this map's units to one of the old board's: hamC and oldK above)
   flood = buildFlood(L, scene, {
     groundCanvas: cv, groundTex: terrain.texture, texScale: 1, board: { x0: G.x0, z0: G.z0 }, emit, at: hamC, R: 58 * oldK, H: 6, sunk: cuts.flood.streets,
-    chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b); plants?.refresh(...b); waterLook.refresh(...b) } },
+    chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b); plants?.refresh(...b); waterLook.refresh(...b); laneMesh.refresh(...b) } },
   })
   // (its roads go under with it: a copy of each, which the flood sinks, shown in place of the road while the sea is in)
   const sunkRoads = new THREE.Group()
@@ -530,7 +541,7 @@ export async function createWorld(container, hooks, opts = {}) {
     infra.refresh({ changed: ids })
     const box = [Infinity, Infinity, -Infinity, -Infinity]
     for (const id of ids) for (const p of L.net.N.segs[id]?.pts ?? []) { box[0] = Math.min(box[0], p[0] - 16); box[1] = Math.min(box[1], p[1] - 16); box[2] = Math.max(box[2], p[0] + 16); box[3] = Math.max(box[3], p[1] + 16) }
-    if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box); plants?.refresh(...box) }
+    if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box); plants?.refresh(...box); laneMesh.refresh(...box) }
     snowifyScene(scene); gemifyScene(scene)
   }
   for (const o of [sites.bar, sites.gupiLow]) if (o) flood.add(o)
@@ -545,7 +556,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // trees there (watch.js), facing the nearest road, out of the fields and villages
   const hindhar = hindharForest(S)
   const watchLand = Object.assign(Object.create(L), { height: drawnY, inField: (x, z) => farm(x, z), builtUp: (x, z) => !hg.free(x, z, 12) })
-  const plantHere = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S })
+  const plantHere = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S })
   const hindharMan = buildWatcher(watchLand, scene, treesIn(hindhar, plantHere), hindhar)
   if (sites.gupiObj) flood.island(sites.gupiObj, 0)
   // ---------- the sea (sea.js): the tanker at Sköldvik, the boats, the gulls and the fishing spot ----------
@@ -568,7 +579,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const beachDays = buildBeaches(L, scene, beaches, water)
   buildRocks(scene, planRocks(S, {
     sdf: L.sdf, roadD: L.roadD, railD: L.railD, field: farm,
-    free: (x, z) => hg.free(x, z, 3) && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 && beaches.every(b => Math.hypot(b.x - x, b.z - z) > b.half + 4),
+    free: (x, z) => hg.free(x, z, 3) && L.laneD(x, z) > 2 && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 && beaches.every(b => Math.hypot(b.x - x, b.z - z) > b.half + 4),
   }), L.height)
   // the fishing spot: in the bay east of the berth, a little out from the shore
   { const p = fishSpot(L.sdf, oldAt(FISH_SPOT.x, FISH_SPOT.z)); if (p) { FISH_SPOT.x = p[0]; FISH_SPOT.z = p[1] } }
@@ -1220,7 +1231,7 @@ export async function createWorld(container, hooks, opts = {}) {
     for (const id of [...(change.segs ?? []), ...(change.changed ?? [])]) if (segs[id]) grow(segs[id].pts)
     for (const id of change.removed ?? []) if (was[id]) grow(was[id].pts)
     for (const nid of change.nodes ?? []) { const n = L.net.N.nodes[nid]; if (n) grow([[n.x, n.z]]) }
-    if (box[0] < box[2]) { const [x0, z0, x1, z1] = box; terrain.refresh(x0, z0, x1, z1); forest.refresh(x0, z0, x1, z1); if (bd.scene === scene) plants?.refresh(x0, z0, x1, z1) }
+    if (box[0] < box[2]) { const [x0, z0, x1, z1] = box; terrain.refresh(x0, z0, x1, z1); forest.refresh(x0, z0, x1, z1); if (bd.scene === scene) { plants?.refresh(x0, z0, x1, z1); laneMesh.refresh(x0, z0, x1, z1) } }
     snowifyScene(bd.scene)
     if (bd.scene === scene) gemifyScene(bd.scene)
     return change
@@ -1507,7 +1518,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // forest and house chunks, the sea), about 1100 objects: the walk over the scene each frame (scenewalk.js) passes them
   // by, their matrices all the identity they start as. Every 2 s each is looked at again, and one where
   // something has been moved since is walked as before (checkStill).
-  const STILL = new Set(['roads', 'ground', 'forest', 'houses', 'sea', 'lakes and rivers', 'oldPorvoo', 'porvooBridges', 'bales', 'beach things', 'rocks'])
+  const STILL = new Set(['roads', 'ground', 'forest', 'houses', 'lanes', 'sea', 'lakes and rivers', 'oldPorvoo', 'porvooBridges', 'bales', 'beach things', 'rocks'])
   const stills = scene.children.filter(o => STILL.has(o.name))
   const identity = m => { const e = m.elements; for (let i = 0; i < 16; i++) if (e[i] !== (i % 5 === 0 ? 1 : 0)) return false; return true }
   const unmoved = o => (o.matrixAutoUpdate || identity(o.matrix)) && o.position.x === 0 && o.position.y === 0 && o.position.z === 0 && o.quaternion.x === 0 && o.quaternion.y === 0 && o.quaternion.z === 0 && o.scale.x === 1 && o.scale.y === 1 && o.scale.z === 1 && !o.matrixWorldNeedsUpdate

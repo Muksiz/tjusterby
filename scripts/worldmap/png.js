@@ -1,6 +1,6 @@
-// A PNG writer for the map's ground picture (issue #136): RGBA, each row filtered the way that packs it best
+// A PNG writer (and the reader of what it writes) for the map's ground picture (issue #136): RGBA, each row filtered the way that packs it best
 // (PNG filters 0 to 4, picked by the smallest sum of the filtered bytes), so the picture's smooth colours deflate well.
-import { deflateSync } from 'node:zlib'
+import { deflateSync, inflateSync } from 'node:zlib'
 
 const CRC = new Int32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c })
 const crc32 = b => { let c = -1; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0 }
@@ -38,4 +38,25 @@ export function encodePNG(px, w, h) {
   const head = Buffer.alloc(13)
   head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 6
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))])
+}
+
+// an 8-bit RGBA PNG without interlacing -> { px, w, h }
+export function decodePNG(buf) {
+  let o = 8, w = 0, h = 0
+  const data = []
+  while (o < buf.length) {
+    const n = buf.readUInt32BE(o), type = buf.toString('ascii', o + 4, o + 8), d = buf.subarray(o + 8, o + 8 + n)
+    if (type === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); if (d[8] !== 8 || d[9] !== 6 || d[12]) throw new Error('not an 8-bit RGBA PNG') }
+    if (type === 'IDAT') data.push(d)
+    o += 12 + n
+  }
+  const raw = inflateSync(Buffer.concat(data)), stride = w * 4, px = new Uint8Array(stride * h)
+  for (let j = 0; j < h; j++) {
+    const f = raw[j * (stride + 1)], src = j * (stride + 1) + 1, cur = j * stride, up = cur - stride
+    for (let i = 0; i < stride; i++) {
+      const a = i >= 4 ? px[cur + i - 4] : 0, b = j ? px[up + i] : 0, c = j && i >= 4 ? px[up + i - 4] : 0
+      px[cur + i] = raw[src + i] + (f === 0 ? 0 : f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : paeth(a, b, c))
+    }
+  }
+  return { px, w, h }
 }

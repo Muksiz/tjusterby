@@ -221,4 +221,7 @@ const meta = {
   attribution: 'Kartdata © OpenStreetMap-bidragsgivare (ODbL). Höjddata © Lantmäteriverket i Finland (CC BY 4.0).',
 }
 writeFileSync(join(OUT, 'meta.json'), JSON.stringify(meta))
+// (the main map's houses placed again along the town's streets, with the small roads to them: rehouse.js, which reads
+// what was just written)
+if (id === 'main') (await import('./rehouse.js')).rehouse(OUT)
 console.log(`wrote ${OUT}: roads ${(JSON.stringify(N).length / 1e6).toFixed(2)} MB, heights ${(hz.length / 1e6).toFixed(2)} MB, water ${(wz.length / 1e6).toFixed(2)} MB (${took()})`)

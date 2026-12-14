@@ -21,18 +21,15 @@ test('Borgå torg fills the block between Fredsgatan, Mannerheimgatan, Sibeliusb
   expect(marketCells().every(c => onMarket(c.x, c.z))).toBe(true)
 })
 
-test('Borgå torg replaces the houses on its lot and keeps Old Porvoo infill off the square', () => {
+test('No map house stands on Borgå torg, the town goes on round it and Old Porvoo infill keeps off the square', () => {
   const { L } = mainMap()
   const all = houseList(housesRaw)
-  const removed = all.filter(o => onMarket(o.x, o.z, Math.max(o.w, o.d) / 2))
-  const kept = all.filter(o => !onMarket(o.x, o.z, Math.max(o.w, o.d) / 2))
-  expect(removed.length).toBeGreaterThanOrEqual(9)
-  // Houses outside the block (e.g. across Sibeliusbulevarden) stay intact
-  expect(kept.some(o => Math.hypot(o.x - 1856.2, o.z - 311.0) < 2)).toBe(true)
+  expect(all.filter(o => onMarket(o.x, o.z, Math.max(o.w, o.d) / 2))).toEqual([])
+  expect(all.filter(o => Math.hypot(o.x - MARKET.site[0], o.z - MARKET.site[1]) < 90).length).toBeGreaterThan(20)
   // planOldPorvoo places no houses inside the market square when filtered with !onMarket
   const { oldHouses } = planOldPorvoo({
     site: CATHEDRAL_HILL,
-    houses: kept,
+    houses: all,
     roadD: L.roadD,
     railD: L.railD,
     ok: (x, z, r) => !onMarket(x, z, r),

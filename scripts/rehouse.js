@@ -1,0 +1,119 @@
+#!/usr/bin/env bun
+// Place the main map's houses and their small roads again (scripts/worldmap/settle.js): public/map/main/houses.json and
+// lanes.json, from the built board's own files and the committed map tiles, so it needs neither the elevation model nor
+// the OpenStreetMap cache. The map build (scripts/worldmap.js) ends with it. Usage: bun scripts/rehouse.js
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { inflateSync } from 'node:zlib'
+import { join } from 'node:path'
+import { decodeTile } from '../src/map/tilefmt.js'
+import { MAPS, fromOld } from '../src/world/scale.js'
+import { setBoard, clipToBoard, sampleCurve } from '../src/world/geo.js'
+import { makeGrid, unpackHeights, smoothShoreHeights } from '../src/world/ground.js'
+import { TYPES, cloneNet } from '../src/world/roadgraph.js'
+import { layAll, tuckRingArms, onLots, lotPoints, nearLots } from '../src/world/lots.js'
+import { useGamePlaces, gameFootprints } from '../src/world/game.js'
+import { placeHamari } from '../src/world/hamari.js'
+import { planRefinery, levelRefinery } from '../src/world/refinery.js'
+import { onPlot, levelPlot } from '../src/world/airport.js'
+import { CATHEDRAL_HILL, OLD_PORVOO_ZONE, cathedralClearances, onMarket, localToWorld } from '../src/world/props.js'
+import { levelPads, padsOf } from '../src/world/level.js'
+import { siteGround, SITES, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIPS, HAULS } from '../src/world/land.js'
+import { RAIL } from '../src/data.js'
+import { pointGrid } from '../src/world/rail.js'
+import { KINDS } from '../src/world/lanes.js'
+import { KIND_ALPHA } from '../src/world/paint.js'
+import { ALPHA } from '../src/map/style.js'
+import { decodePNG } from './worldmap/png.js'
+import { settle } from './worldmap/settle.js'
+
+const ROOT = join(import.meta.dir, '..')
+
+export function rehouse(dir = join(ROOT, 'public', 'map', 'main')) {
+  const S = MAPS.main
+  setBoard(S)
+  const json = f => JSON.parse(readFileSync(join(dir, f), 'utf8'))
+  const meta = json('meta.json'), places = json(meta.places)
+  const H = meta.height, raw = readFileSync(join(dir, H.file)), hb = H.deflated ? inflateSync(raw) : raw
+  const W = meta.water, wb = inflateSync(readFileSync(join(dir, W.file)))
+  const wlev = new Int16Array(wb.buffer, wb.byteOffset, wb.byteLength / 2)
+  const heights = unpackHeights(new Int16Array(hb.buffer, hb.byteOffset, hb.byteLength / 2), H.w, H.d, false)
+  const ground0 = makeGrid(H, smoothShoreHeights(heights, H, { data: wlev, ...W }), .01).at
+  // (as the game grades it before the roads: the airport's plot and the refinery's ground level, index.js)
+  const ref = planRefinery(), natural = levelRefinery(levelPlot(ground0).height, ref).height
+  const G = meta.ground, pic = decodePNG(readFileSync(join(dir, G.file)))
+  const ground = (x, z) => {
+    const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0)
+    return i >= 0 && j >= 0 && i < pic.w && j < pic.h ? G.kinds[pic.px[(j * pic.w + i) * 4]] : 'sea'
+  }
+  const water = (x, z) => KIND_ALPHA[G.kinds.indexOf(ground(x, z))] === ALPHA.water
+
+  // the places as the game has them (index.js): the cathedral up on its hill, the car parks' roads laid
+  if (places.sites?.cathedral) places.sites.cathedral = [...CATHEDRAL_HILL]
+  if (places.game?.cathedral) places.game.cathedral = [CATHEDRAL_HILL[0], CATHEDRAL_HILL[1]]
+  if (places.rooms) places.rooms.cathedral = 25
+  placeHamari(places.game)
+  const biltema = places.game?.biltema && [...places.game.biltema]
+  useGamePlaces(S, structuredClone(places.game ?? {}))
+  if (places.sites?.kungsporten) SITES.kungsA = places.sites.kungsporten[2]
+  const N = cloneNet(json(meta.roads))
+  tuckRingArms(N)
+  const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
+  const graded = siteGround(levelPads(natural, padsOf(places.game, places.rooms), { water }).height)
+  const laid = layAll(N, { rect: S, natural: graded, water, game: places.game, again: fitted })
+  const roads = Object.values(N.segs).map(s => ({ pts: s.pts.map(p => [p[0], p[1]]), half: TYPES[s.type].w / 2, type: s.type }))
+  const rings = Object.values(N.nodes).filter(n => n.kind === 'ring').map(n => [n.x, n.z])
+
+  // where nothing is built: what the game keeps houses off (index.js), so that no road leads to a house it takes away
+  const foot = gameFootprints(places.game, places.rooms)
+  const chapel = localToWorld(CATHEDRAL_HILL, -18, -32)
+  const circles = [
+    ...foot,
+    ...cathedralClearances(places.sites?.cathedral),
+    ...[['kungsporten', 34], ['refinery', 30]].filter(([k]) => places.sites?.[k]).map(([k, r]) => ({ x: places.sites[k][0], z: places.sites[k][1], r })),
+    ...(places.tanks ?? []).map(t => ({ x: t.x, z: t.z, r: t.r + 2 })),
+    // (round Biltema's site: it and its road are turned to fit the streets, and not the same way on the tests' map,
+    // tests/mainmap.js, which grades the ground less than the game)
+    ...(biltema ? [{ x: biltema[0], z: biltema[1], r: 65 }] : []),
+    // (Old Porvoo's chapel, Lilla kyrkan, goes here: props.js planOldPorvoo)
+    { x: chapel[0], z: chapel[1], r: 10 },
+    // (the refinery's sign is 18 wide)
+    ...(places.game?.refSign ? [{ x: places.game.refSign[0], z: places.game.refSign[1], r: 11 }] : []),
+    ...(places.beaches ?? []).map(b => ({ x: b.x, z: b.z, r: (b.half ?? 8) + 4 })),
+    // (the dirt the game lays out of town: tips, haul tracks, snow piles and gravel pits)
+    ...[...Object.values(TIPS), ...Object.values(HAULS)].flat().map(p => ({ x: p[0], z: p[1], r: 9 })),
+    ...[...Object.values(SNOW_TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].flat().map(p => ({ x: p[0], z: p[1], r: 22 })),
+  ]
+  const lots = lotPoints().map(p => ({ x: p.x, z: p.z, r: Math.hypot(p.w, p.d) / 2 }))
+  const rail = clipToBoard(sampleCurve(RAIL.map(([x, z]) => fromOld(S, x, z)), 1.5), 0), nearRail = pointGrid(rail, 20)
+  const all = [...circles, ...lots], cells = new Map(), C = 64, key = (i, j) => i * 100003 + j
+  for (const c of all) for (let i = Math.floor((c.x - c.r) / C); i <= Math.floor((c.x + c.r) / C); i++) for (let j = Math.floor((c.z - c.r) / C); j <= Math.floor((c.z + c.r) / C); j++) {
+    if (!cells.has(key(i, j))) cells.set(key(i, j), [])
+    cells.get(key(i, j)).push(c)
+  }
+  const onRail = (x, z, d) => { let on = false; nearRail(x, z, d, k => { if (Math.hypot(rail[k][0] - x, rail[k][1] - z) < d) on = true }); return on }
+  const blocked = (x, z, r) => {
+    for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++)
+      for (const c of cells.get(key(i, j)) ?? []) if (Math.hypot(c.x - x, c.z - z) < c.r + r) return true
+    return onPlot(x, z, 6 + r) || nearLots(laid, x, z, 4 + r) || onLots(x, z, 2 + r) || ref.onRefinery(x, z, 4 + r) || onMarket(x, z, r * .85) || onRail(x, z, r > 1.5 ? 9 + r : r)
+  }
+
+  const tiles = join(ROOT, 'scripts', 'osm-tiles', 'main')
+  const T = readdirSync(tiles).filter(f => /^t_.*\.json$/.test(f)).map(f => decodeTile(JSON.parse(readFileSync(join(tiles, f), 'utf8'))))
+  const inBoard = (x, z) => x > S.x0 + 4 && z > S.z0 + 4 && x < S.x1 - 4 && z < S.z1 - 4
+  const { houses, lanes } = settle({ buildings: T.flatMap(t => t.buildings), ways: T.flatMap(t => t.roads), roads, rings, water, ground, blocked, inBoard, old: OLD_PORVOO_ZONE })
+
+  writeFileSync(join(dir, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, h.x, h.z, +h.w.toFixed(2), +h.d.toFixed(2), +h.h.toFixed(2), h.a, h.wall, h.roof ?? -1, h.rh ?? -1, ...(h.style ? [h.style] : [])])))
+  const r2 = v => Math.round(v * 100) / 100
+  writeFileSync(join(dir, 'lanes.json'), JSON.stringify(lanes.map(l => [l.kind, l.pts.flatMap(p => [r2(p[0]), r2(p[1])])])))
+  writeFileSync(join(dir, 'meta.json'), JSON.stringify({ ...meta, houses: 'houses.json', lanes: 'lanes.json' }))
+  const town = houses.filter(h => h.town).length, len = {}
+  for (const l of lanes) { const n = KINDS[l.kind].name; for (let i = 1; i < l.pts.length; i++) len[n] = (len[n] ?? 0) + Math.hypot(l.pts[i][0] - l.pts[i - 1][0], l.pts[i][1] - l.pts[i - 1][1]) }
+  console.log(`houses: ${houses.length} (${town} in town, ${houses.length - town} outside); small roads, units: ${Object.entries(len).map(([k, v]) => `${k} ${Math.round(v)}`).join(', ')}`)
+  return { houses, lanes }
+}
+
+if (import.meta.main) {
+  const t0 = performance.now()
+  rehouse()
+  console.log(`${((performance.now() - t0) / 1000).toFixed(1)} s`)
+}
