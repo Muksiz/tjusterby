@@ -1,0 +1,20 @@
+# Color definition for Tinkercad Obj File 2015
+
+newmtl color_12568524
+Ka 0 0 0 
+Kd 0.7490196078431373 0.7803921568627451 0.8
+d 1
+illum 0.0
+
+newmtl color_65280
+Ka 0 0 0 
+Kd 0 1 0
+d 1
+illum 0.0
+
+newmtl color_16753920
+Ka 0 0 0 
+Kd 1 0.6470588235294118 0
+d 1
+illum 0.0
+

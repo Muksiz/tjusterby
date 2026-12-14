@@ -269,7 +269,7 @@ export function placePair(truck, trailer, opts, ramp = null) {
 }
 // A machine of several parts that turn on pins (an excavator: its tracks, the upper house, boom, stick, bucket, the
 // bucket's links and the hydraulic cylinders), drawn as a file a part, all in one frame (as they stand together, in
-// whatever pose they were drawn), with a blue (#0000FF) cylinder at every joint in each of the two parts it joins.
+// whatever pose they were drawn), with a blue (#0000FF) cylinder (or a green block) at every joint in each of the two parts it joins.
 // groups: [{ name, shapes, kind }]: kind 'part' (the default), 'cyl' a hydraulic cylinder (split into its barrel, the
 // pieces nearer its first joint, and its rod; name.barrel, name.rod) or 'links' (separate links in one file, each piece
 // with the pair of the file's joints whose middle it is nearest: name.a-b, a and b the groups at its two ends). Placed
@@ -282,7 +282,8 @@ export function placeJointed(groups, opts) {
   const P = placeShapes(tagged, opts)
   const abs = p => p.v.map(v => v.map((w, k) => w + p.at[k])), dist = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]))
   // the pins: each blue piece, its group, centre and length (its longest side)
-  const pins = P.filter(p => p.role === 'pivot').flatMap(p => pieces({ v: abs(p), f: p.f }).map(q => { const b = box3(q.v); return { group: p.group, at: mid(b), q, len: Math.max(...b.hi.map((v, k) => v - b.lo[k])) } }))
+  // (a green (#00FF00) block a joint just as well: a tower crane's slewing ring)
+  const pins = P.filter(p => p.role === 'pivot' || p.role === 'hinge').flatMap(p => pieces({ v: abs(p), f: p.f }).map(q => { const b = box3(q.v); return { group: p.group, at: mid(b), q, len: Math.max(...b.hi.map((v, k) => v - b.lo[k])) } }))
   // (pins of two groups in one place: a joint; .02 game units apart at most)
   const order = groups.map(g => g.name), J = []
   for (const pin of pins) { const j = J.find(j => dist(j.at, pin.at) < .02 && !j.pins.some(q => q.group === pin.group)); if (j) j.pins.push(pin); else J.push({ at: pin.at, pins: [pin] }) }
