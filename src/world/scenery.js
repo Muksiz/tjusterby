@@ -558,6 +558,8 @@ export function buildHouses(scene, houses, yAt, garages = []) {
   g.name = 'houses'
   for (const h of houses) h.y = yAt(h.x, h.z)
   // (a house with a style of its own has its own model, buildHomes; the rest are drawn by kind)
+  // (each plain house's body: its instanced mesh and index, which the porches follow when the flood sinks it)
+  const bodyOf = new Map()
   const plain = houses.filter(h => !h.style), homeDetails = buildHomes(g, houses.filter(h => h.style), garages, g.smokers = [], g.balconies = [])
   for (const [k, mat] of Object.entries(walls)) {
     const items = plain.filter(h => h.kind === k)
@@ -571,7 +573,12 @@ export function buildHouses(scene, houses, yAt, garages = []) {
         g.balconies.push({ at: () => [b.x, b.y, b.z, b.ry] })
       }
     }
-    else g.add(instanced(k === 'house' || k === 'red' ? home : unit, bodyMats(mat, flatRoof), items.map(h => ({ x: h.x, y: h.y - 1.4, z: h.z, ry: h.a, sx: h.w, sy: h.h + 1.4, sz: h.d, color: h.wall }))))
+    else {
+      const body = instanced(k === 'house' || k === 'red' ? home : unit, bodyMats(mat, flatRoof), items.map(h => ({ x: h.x, y: h.y - 1.4, z: h.z, ry: h.a, sx: h.w, sy: h.h + 1.4, sz: h.d, color: h.wall })))
+      body.name = `houses-${k}`
+      items.forEach((h, i) => bodyOf.set(h, [body, i]))
+      g.add(body)
+    }
   }
   const roofed = plain.filter(h => h.roof >= 0)
   g.add(instanced(roofGeo(), roofMat(), roofed.map(h => ({ x: h.x, y: h.y + h.h, z: h.z, ry: h.a, sx: h.w, sy: h.rh > 0 ? h.rh : h.d * .55, sz: h.d, color: h.roof }))))
@@ -583,7 +590,7 @@ export function buildHouses(scene, houses, yAt, garages = []) {
   g.add(stacks)
   ch.forEach((h, i) => { if (hasFire(h)) g.smokers.push(smoker(stacks, i, [0, 1, 0])) })
   const homes = roofed.filter(h => (h.kind === 'house' || h.kind === 'red') && !(h.rh > 0))
-  const porches = houseDetails(g, homes)
+  const porches = houseDetails(g, homes, bodyOf)
   g.updateDetails = eye => { porches(eye); homeDetails(eye) }
   scene.add(g)
   return g
@@ -682,8 +689,10 @@ function balcony(mesh, i, spot) {
 }
 
 // Skip the close-up trim at map scale. Two nearby instance lists share
-// one material and refresh only after the camera has moved a few house lengths.
-function houseDetails(group, homes) {
+// one material and refresh only after the camera has moved a few house lengths, or when a house's body moves (bodyOf:
+// house -> [its instanced body, index]: the flood sinks it, and its porch and gable trim go down with it, gone once it
+// is under)
+function houseDetails(group, homes, bodyOf = new Map()) {
   const mat = standardMat({ vertexColors: true, roughness: .85 })
   function batch(geo) {
     const mesh = new THREE.InstancedMesh(geo, mat, homes.length)
@@ -695,14 +704,23 @@ function houseDetails(group, homes) {
     return mesh
   }
   const walls = batch(porchGeo()), roofs = batch(gableTrimGeo())
-  const last = new THREE.Vector3(Infinity, Infinity, Infinity), o = new THREE.Object3D()
+  walls.name = 'house-porches'; roofs.name = 'house-gable-trim'
+  const last = new THREE.Vector3(Infinity, Infinity, Infinity), o = new THREE.Object3D(), bm = new THREE.Matrix4(), bp = new THREE.Vector3()
+  const bodies = [...new Set([...bodyOf.values()].map(([m]) => m))], seen = new Map(bodies.map(m => [m, m.instanceMatrix.version]))
   return eye => {
-    if (eye.distanceToSquared(last) < 12 ** 2) return
-    last.copy(eye)
+    // (a body moved: the flood)
+    let sank = false
+    for (const m of bodies) if (seen.get(m) !== m.instanceMatrix.version) { seen.set(m, m.instanceMatrix.version); sank = true }
+    if (!sank && eye.distanceToSquared(last) < 12 ** 2) return
+    if (eye.distanceToSquared(last) >= 12 ** 2) last.copy(eye)
     let n = 0
     for (const h of homes) {
-      o.position.set(h.x, h.y + h.h, h.z)
-      if (eye.distanceToSquared(o.position) > 240 ** 2) continue
+      // (how far its body has sunk; none drawn once it is gone)
+      let dy = 0
+      const b = bodyOf.get(h)
+      if (b) { b[0].getMatrixAt(b[1], bm); if (bm.elements[0] === 0 && bm.elements[1] === 0 && bm.elements[2] === 0) continue; dy = bp.setFromMatrixPosition(bm).y - (h.y - 1.4) }
+      o.position.set(h.x, h.y + h.h + dy, h.z)
+      if (last.distanceToSquared(o.position) > 240 ** 2) continue
       o.rotation.y = h.a
       o.scale.set(h.w, h.h + 1.4, h.d)
       o.updateMatrix()

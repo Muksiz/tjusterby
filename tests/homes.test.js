@@ -99,4 +99,22 @@ describe('drawing', () => {
     g.updateDetails(eye.set(2000, 20, 0))
     expect(trim.visible).toBe(false)
   })
+  test("a plain house's porch and gable trim go down with its body in the flood, and are gone once it is under", () => {
+    const plain = { kind: 'house', x: 0, z: 0, w: 6.4, d: 4.8, h: 3.3, a: 0, wall: 0xf1d36a, roof: 0x5b3a30, rh: -1 }
+    const g = buildHouses(new THREE.Scene(), [plain], () => 5)
+    const porch = g.getObjectByName('house-porches'), gable = g.getObjectByName('house-gable-trim')
+    const body = g.getObjectByName('houses-house')
+    const eye = new THREE.Vector3(0, 20, 0), m = new THREE.Matrix4(), at = () => { porch.getMatrixAt(0, m); return m.elements[13] }
+    g.updateDetails(eye)
+    expect(porch.count).toBe(1)
+    const y0 = at()
+    // (the flood lowers the body 3, the camera still: the trim follows)
+    body.getMatrixAt(0, m); m.elements[13] -= 3; body.setMatrixAt(0, m); body.instanceMatrix.needsUpdate = true
+    g.updateDetails(eye)
+    expect(at()).toBeCloseTo(y0 - 3)
+    // (and once it is under, the flood shrinks it to nothing: no trim left standing)
+    body.getMatrixAt(0, m); m.scale(new THREE.Vector3(0, 0, 0)); body.setMatrixAt(0, m); body.instanceMatrix.needsUpdate = true
+    g.updateDetails(eye)
+    expect(porch.count).toBe(0); expect(gable.count).toBe(0)
+  })
 })
