@@ -111,6 +111,9 @@ export const BUS_ST = {
   // out: on from the stop past the platform's end and round to the right, out by the lot's far end onto Lovisavägen
   stop: [5, 0],
   outt: [[5, 0], [9, 0], [12.5, .1], [15.6, 1], [17.9, 3], [19, 5.6], [19, 8.2], [17.9, 10.6], [15.6, 12.2], [12.5, 12.8], [9, 12.9]],
+  // outE: the same, for a line that leaves the other way along the street (+x): straight on out by the far end, and left
+  // across the near lane into its own (z = road + 1.3), not round to the right and back in a U-turn
+  outE: [[5, 0], [9, 0], [12.5, .1], [15.6, 1], [17.9, 3], [19, 5.6], [19.6, 8.4], [20.6, 11.2], [22.6, 13.7], [25.6, 15.1], [29, 15.3]],
 }
 export const busStAt = (lx, lz) => {
   const [x, z] = SITES.busSt, c = Math.cos(SITES.busStA), s = Math.sin(SITES.busStA)

@@ -28,10 +28,14 @@ export function pointOn(r, s) {
 // its ramps, which the graph leaves out: motorway, motorway.js motorwayOf, if they may take it too). weight(id): how much a unit along that street costs (1: as long as it is; more
 // keeps the way off it where another does, smallStreets; its time, byLimit). rates: what a unit along the motorway and
 // its ramps cost ({ rate, ramp }: motorway.js motorwayHops; byLimit's rates). Returns { snap, way }.
+// a turn at a plain junction back sharper than this (the cosine between the ways in and out: about 114°) costs
+// TURN_BACK_COST more, as far again round the streets: a truck or bus can't make it (planner's way)
+export const TURN_BACK_COS = -.4, TURN_BACK_COST = 400, TURN_SPAN = 12
 export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motorway = null, rates = undefined } = {}) {
   // (the ramps, which the traffic graph has for the cars, are the motorway's: motorway.js plans over them)
   const roads = Object.values(G.roads).filter(r => r.kind !== 'ramp' && ok(r))
   const usable = new Set(roads.map(r => r.id))
+  const byId = new Map(roads.map(r => [r.id, r]))
   // each junction's streets, and each street's junctions in order along it
   const at = new Map(roads.map(r => [r.id, []]))
   G.nodes.forEach((n, k) => { for (const m of n.m) if (usable.has(m.id)) at.get(m.id).push({ s: m.s, k }) })
@@ -81,37 +85,56 @@ export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motor
   // the shortest way from a to b (each { id, s }: a point on a street). Returns the legs in order: { id, s0, s1 } along a
   // street, { ring: node, from, to } round a roundabout from one street to another; or null when there is none
   // (a, b: or an end of the motorway at the map's edge, one of ends.) A leg along the motorway, with its ramps, is { hop }
+  // the way along street r at s, over TURN_SPAN of it going dir from s (coming in: from there to s)
+  const along = (r, s, dir, into) => {
+    const q = pointOn(r, s), o = pointOn(r, Math.max(0, Math.min(r.len, s + dir * TURN_SPAN))), l = Math.hypot(o[0] - q[0], o[1] - q[1]) || 1
+    return into ? [(q[0] - o[0]) / l, (q[1] - o[1]) / l] : [(o[0] - q[0]) / l, (o[1] - q[1]) / l]
+  }
   function way(a, b, e18 = true) {
     if ((!a.end && !usable.has(a.id)) || (!b.end && !usable.has(b.id))) return null
-    // a search over the junctions (by index; -1 is b itself), each reached at a cost and from a step
+    // a search over the junctions each as reached along a street one way (a state: the junction's index, and the
+    // street and direction it was reached by, so a turn back on itself costs what it should; -1 is b itself), each
+    // reached at a cost and from a step
     const cost = new Map(), prev = new Map(), open = []
-    const push = (k, c, step) => { if (c < (cost.get(k) ?? Infinity)) { cost.set(k, c); prev.set(k, step); open.push([c, k]) } }
+    const key = (k, step) => k === -1 ? '-1' : step.hop ? `${k}|hop` : `${k}|${step.id}|${step.s1 >= step.s0 ? 1 : -1}`
+    const push = (k, c, step) => { const K = key(k, step); if (c < (cost.get(K) ?? Infinity)) { cost.set(K, c); prev.set(K, step); open.push([c, k, K]) } }
     const ride = (k, c, from) => { if (e18) for (const h of hopsAt.get(k) ?? []) if (h.b.foot) push(h.b.k, c + h.cost, { hop: h, from }); else if (h.b === b.end) push(-1, c + h.cost, { hop: h, from }) }
     if (a.end) ride(a.end, 0, null)
     else for (const j of at.get(a.id)) push(j.k, Math.abs(j.s - a.s) * weight(a.id), { id: a.id, s0: a.s, s1: j.s, from: null })
     if (!a.end && a.id === b.id) push(-1, Math.abs(b.s - a.s) * weight(a.id), { id: a.id, s0: a.s, s1: b.s, from: null })
     while (open.length) {
       open.sort((p, q) => q[0] - p[0])
-      const [c, k] = open.pop()
-      if (c > (cost.get(k) ?? Infinity)) continue
+      const [c, k, K] = open.pop()
+      if (c > (cost.get(K) ?? Infinity)) continue
       if (k === -1) break
-      const n = nodeOf(k)
-      ride(k, c, k)
+      const n = nodeOf(k), inn = prev.get(K)
+      ride(k, c, K)
+      // (the way it came in: along its street, which way)
+      // (over TURN_SPAN of it, not where a street bends into the junction at its last few units)
+      const din = !inn.hop && byId.get(inn.id) ? along(byId.get(inn.id), inn.s1, -Math.sign(inn.s1 - inn.s0 || 1), true) : null
       for (const m of n.m) {
         if (!usable.has(m.id)) continue
         // (round a roundabout, the way on costs half its ring)
         const turn = n.ring ? Math.PI * ((n.ring.ro + n.ring.ri) / 2) * .5 : 0
-        const w = weight(m.id)
-        for (const j of at.get(m.id)) if (j.k !== k) push(j.k, c + turn + Math.abs(j.s - m.s) * w, { id: m.id, s0: m.s, s1: j.s, from: k })
-        if (m.id === b.id) push(-1, c + turn + Math.abs(b.s - m.s) * w, { id: m.id, s0: m.s, s1: b.s, from: k })
+        const w = weight(m.id), r = byId.get(m.id)
+        // (a turn back sharper than TURN_BACK on to the way out, at a plain junction: one a truck can't make, taken
+        // only when nothing else is near as short)
+        const back = (s1) => {
+          if (n.ring || !din || !r) return 0
+          const dout = along(r, m.s, Math.sign(s1 - m.s || 1), false)
+          return din[0] * dout[0] + din[1] * dout[1] < TURN_BACK_COS ? TURN_BACK_COST : 0
+        }
+        for (const j of at.get(m.id)) if (j.k !== k) push(j.k, c + turn + back(j.s) + Math.abs(j.s - m.s) * w, { id: m.id, s0: m.s, s1: j.s, from: K })
+        if (m.id === b.id) push(-1, c + turn + back(b.s) + Math.abs(b.s - m.s) * w, { id: m.id, s0: m.s, s1: b.s, from: K })
       }
     }
-    if (!prev.has(-1)) return null
+    if (!prev.has('-1')) return null
     // back from b: the legs along the streets, and a roundabout's ring between two of them
     const legs = []
-    for (let step = prev.get(-1); step; step = step.from == null ? null : prev.get(step.from)) {
+    for (let step = prev.get('-1'); step; step = step.from == null ? null : prev.get(step.from)) {
       legs.push(step.hop ? { hop: step.hop } : { id: step.id, s0: step.s0, s1: step.s1 })
-      if (step.from != null && nodeOf(step.from).ring) legs.push({ ring: G.nodes[step.from], from: null, to: step.id })
+      const k = step.from == null ? null : +step.from.split('|')[0]
+      if (k != null && nodeOf(k).ring) legs.push({ ring: G.nodes[k], from: null, to: step.id })
     }
     legs.reverse()
     // (a ring's way in: the street before it)

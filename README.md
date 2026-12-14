@@ -85,6 +85,7 @@ tjusterby/
 │       ├── traffic.js              # Bakgrundstrafikens rutter genom väggrafen
 │       ├── vehicles.js             # Fordonsrörelser, tidtabeller och skalning
 │       ├── infra.js                # Östbanan, vägskyltar, koner och fordonsrutter
+│       ├── corners.js              # Rundar skarpa hörn i fordonsrutterna
 │       ├── sites.js                # Byggarbetsplatser, flygplats, stationer och fester
 │       ├── towns.js                # Kungsportens parkering och höbalarna
 │       ├── nature.js               # Skogen på flygfältet, båtar och måsar

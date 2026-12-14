@@ -8,6 +8,7 @@ import { part, merge, box, MAT, mesh, instanced } from './kit.js'
 import { samplesOf, extrude, runsOf, clear, bridges } from './roadmesh.js'
 import { BAY, haulEnd, tipEnd } from './land.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
+import { roundCorners } from './corners.js'
 
 function ballastTexture() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
@@ -72,7 +73,7 @@ export function routeKit(L, out) {
   // road lane (ROAD_LANE) drives its own road's, so the fleets share one line with the cars wherever they go
   const ROAD_LANE = 1.3, laneOn = (id, ln) => ln === ROAD_LANE ? L.net?.graph?.roads?.[id]?.lane ?? ln : ln
   const route = (pieces) => {
-    const pts = [], lane = [], ids = [], laidPts = new Set()
+    const pts = [], lane = [], ids = [], laidPts = new Set(), keptPts = new Set()
     // ln: the lane offset (or a function of the point: the buses into a stop's bay and out); from / to: a lane to ease in
     // from at the piece's start, or out to at its end
     for (const [id, a, b, ln0, from, to] of pieces) {
@@ -106,9 +107,13 @@ export function routeKit(L, out) {
       })
       // (a turn from one road onto another: rounded, so the truck swings round a curve, not about a corner)
       const j0 = pts.length
-      P.forEach((p, i) => { pts.push(p); lane.push(id === 'e18' ? 0 : lanes[i]); ids.push(id); if (a?.laid) laidPts.add(p) })
+      P.forEach((p, i) => { pts.push(p); lane.push(id === 'e18' ? 0 : lanes[i]); ids.push(id); if (a?.laid) laidPts.add(p); if (a?.keep) keptPts.add(p) })
       if (j0 > 1 && ROUND.has(ids[j0 - 1]) && ROUND.has(id)) fillet(pts, lane, ids, j0)
     }
+    // (the corners still too sharp to steer round, the roads' own bends, the ways on to and off a roundabout's ring and
+    // a car park's included: corners.js; not on the E18, points laid where they are or kept as drawn (a.keep: Snigel's
+    // forecourt, its ways in and out drawn apart), nor the turning loops)
+    roundCorners(pts, lane, ids, i => ids[i] !== 'e18' && !laidPts.has(pts[i]) && !keptPts.has(pts[i]) && ids[i] !== 'loopin' && ids[i] !== 'loopout', { off: L.roadD })
     // smooth lane changes at the joins, but not into or out of the E18 or a roundabout (LAID), or a piece of explicit
     // points marked laid (a.laid: they start in the road's lane, the bus station's way in): their lanes are laid out in
     // the points already (lane 0), so blending them with a road's would swing a truck across the carriageway

@@ -5,6 +5,7 @@
 import * as THREE from 'three/webgpu'
 import { reasonColor, settleRows } from '../debug.js'
 import { noPick } from '../assets/vehicles/lights.js'
+import { traceLine } from './corners.js'
 
 const LIFT = .6, AHEAD = 900, STEP = 2
 
@@ -47,18 +48,13 @@ export function debugView(scene, L, infra, vehicles) {
   // the fleets' routes: every path in infra.routes, once, in the lane they are driven in (P.laneAt: a road's piece is
   // its middle line with the lane beside it, a roundabout's laid out in its lane already, lane 0)
   function buildRoutes() {
-    const pts = [], seen = new Set(), q = [0, 0, 0]
+    const pts = [], seen = new Set()
     const add = P => {
       if (!P?.len || seen.has(P)) return
       seen.add(P)
-      let prev = null
-      for (let s = 0; s <= P.len; s += STEP * 2) {
-        const ln = P.laneAt ? P.laneAt(s) : 0
-        if (ln) P.side(s, ln, q); else P.at(s, q)
-        q[1] += LIFT
-        if (prev) pts.push(...prev, ...q)
-        prev = [...q]
-      }
+      // (as few points as keep its shape: corners.js traceLine)
+      const line = traceLine(P)
+      for (let i = 1; i < line.length; i++) pts.push(line[i - 1][0], line[i - 1][1] + LIFT, line[i - 1][2], line[i][0], line[i][1] + LIFT, line[i][2])
       if (P.hem) add(P.hem)
     }
     const walk = v => { if (v?.at && v.len != null) add(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk) }

@@ -256,7 +256,7 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     // the Snigel station: in along the front's near lane, down beside the forecourt to the lids, out round the loop to the
     // west and back along the front's far lane (land.js SNIGEL_TANK), each by its own side of the street's end
     const T = SNIGEL_TANK, [sx, sz] = SITES.snigel, y0 = L.height(sx, sz) + ROAD_UP
-    const yard = lps => ['lot', { pts: sampleCurve(lps, 1).map(p => Object.assign(p, { y: Math.max(y0, L.height(p[0], p[1]) + ROAD_UP) })) }, null, 0]
+    const yard = lps => ['lot', { pts: sampleCurve(lps, 1).map(p => Object.assign(p, { y: Math.max(y0, L.height(p[0], p[1]) + ROAD_UP) })), keep: true }, null, 0]
     const { c: [cx, cz], r: rr } = T.round
     const arc = Array.from({ length: 17 }, (_, i) => [cx + Math.cos(-Math.PI * i / 16) * rr, cz + Math.sin(-Math.PI * i / 16) * rr])
     const sIn = streets(lotOut, snigelAt(...T.leave)), sBack = streets(snigelAt(...T.join), lotIn)

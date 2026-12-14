@@ -762,6 +762,9 @@ function busStation(L) {
   // (the apron: from the slab's edge out to the road, along the way in, tucked in under the road's edge)
   const innW = B.inn.slice(B.APRON).map(p => busStAt(...p))
   parts.push(drape(L, [-26, -4, B.slab[3], 30], 0x55595b, .5, .2, [busStAt, SITES.busSt], (x, z) => dLine(x, z, innW) - B.apron))
+  // (and along the way out the other way, BUS_ST.outE, from the slab's far corner over the verge on to the road)
+  const outW = B.outE.slice(6).map(p => busStAt(...p))
+  parts.push(drape(L, [16, 31, B.slab[3] - 1, 17], 0x55595b, .5, .2, [busStAt, SITES.busSt], (x, z) => dLine(x, z, outW) - 3.2))
   // the platform: its top a sheet on the ground, raised, with a kerb round it
   const [px0, px1, pz0, pz1] = B.platform
   parts.push(drape(L, B.platform, 0xb9b6ad, .5, .46, [busStAt, SITES.busSt], null, false, false))
