@@ -756,17 +756,17 @@ export function createRoadLayer(L, parent, cells = CELLS) {
   // road is away, showRoad), a solid line round the island, and the island, kerbed and grassed with a few shrubs
   function drawRing(nd, g) {
     const { ro, ri } = nd.ring, cx = nd.x, cz = nd.z, y0 = nd.y
-    const ring = (r0, r1, dy, mat, seg = 72) => {
+    const ring = (r0, r1, dy, seg = 72) => {
       const geo = new THREE.RingGeometry(r0, r1, seg, 1).rotateX(-Math.PI / 2), pos = geo.attributes.position
       for (let i = 0; i < pos.count; i++) pos.setXYZ(i, cx + pos.getX(i), y0 + dy, cz + pos.getZ(i))
       geo.computeVertexNormals()
-      const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m); return m
+      return geo
     }
-    ring(ri - .2, ro, .02, M.ringTop)
+    // (one mesh for each material: the ring's asphalt, its lip and its paint, the flared mouths' merged into them,
+    // docs/optimisations_tricks.md)
+    const top = [ring(ri - .2, ro, .02)], lip = [new THREE.CylinderGeometry(ro, ro, 1.2, 72, 1, true).translate(cx, y0 - .62, cz).toNonIndexed()]
+    const paint = [ring(ri + .35, ri + .55, .03).toNonIndexed()]
     if (!nd.clipped) { clipRing(cx, cz, ro, y0); nd.clipped = true }
-    const rl = new THREE.Mesh(new THREE.CylinderGeometry(ro, ro, 1.2, 72, 1, true), M.lip)
-    rl.position.set(cx, y0 - .62, cz); rl.receiveShadow = true; g.add(rl)
-    ring(ri + .35, ri + .55, .03, M.ringPaint)
     // the flared mouths (ringflare.js): asphalt round each kerb arc from the road's edge into the ring, the ring's edge
     // line carried on round it, and its lip down into the ground
     const mouths = ringMouths(N(), nd), flat = [], tris = [], line = [], lipP = []
@@ -792,10 +792,14 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       fg.setAttribute('position', new THREE.Float32BufferAttribute(flat.flatMap(([x, z, y]) => [x, y + .02, z]), 3))
       fg.setAttribute('uv', new THREE.Float32BufferAttribute(flat.flatMap(([x, z]) => [x / 5, z / 24]), 2))
       fg.setIndex(tris); fg.computeVertexNormals()
-      const fm = new THREE.Mesh(fg, M.ringTop); fm.receiveShadow = true; g.add(fm)
-      const tg = geo => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(geo.flat(), 3)); q.computeVertexNormals(); return q }
-      g.add(new THREE.Mesh(tg(line), M.ringPaint))
-      const lm = new THREE.Mesh(tg(lipP), M.lip); lm.receiveShadow = true; g.add(lm)
+      top.push(fg)
+      // (uv all 0: the ring's paint and lip have uvs, so their merged geometry needs them on every part)
+      const tg = geo => {
+        const q = new THREE.BufferGeometry()
+        q.setAttribute('position', new THREE.Float32BufferAttribute(geo.flat(), 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.length * 2), 2))
+        q.computeVertexNormals(); return q
+      }
+      paint.push(tg(line)); lip.push(tg(lipP))
     }
     // (round the ring between a road's way in and where its flare meets the ring, no edge line: the mouth is open there)
     const dA = (x, y) => Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y)))
@@ -812,7 +816,9 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       for (let i = 0; i < pos.count; i++) pos.setXYZ(i, cx + pos.getX(i), y0 + .03, cz + pos.getZ(i))
       if (arm && k % 2) (fills[st] ??= []).push(geo); else dash.push(geo)
     }
-    if (dash.length) g.add(new THREE.Mesh(merge(dash.map(q => q.toNonIndexed())), M.ringPaint))
+    for (const [parts, mat] of [[top, M.ringTop], [lip, M.lip], [[...paint, ...dash.map(q => q.toNonIndexed())], M.ringPaint]]) {
+      const m = new THREE.Mesh(merge(parts), mat); m.receiveShadow = true; g.add(m)
+    }
     for (const [st, gs] of Object.entries(fills)) {
       const m = new THREE.Mesh(merge(gs.map(q => q.toNonIndexed())), M.ringPaint)
       m.visible = hidden.has(st)

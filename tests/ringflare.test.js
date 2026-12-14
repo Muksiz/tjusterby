@@ -7,6 +7,8 @@ import { mainMap, restoreMap } from './mainmap.js'
 import { ringsOf } from '../src/world/roadland.js'
 import { segsAt } from '../src/world/roadgraph.js'
 import { ringMouths, FLARE_R, FLARE_REACH } from '../src/world/ringflare.js'
+import { createRoadLayer } from '../src/world/roadmesh.js'
+import * as THREE from 'three'
 
 afterAll(restoreMap)
 
@@ -69,6 +71,22 @@ describe('ring mouths', () => {
   test('the ground lies under the flares, not over them', () => {
     for (const nd of rings) for (const m of ringMouths(N, nd)) for (const s of m.sides) for (const p of s.arc) {
       expect(L.height(p[0], p[1]) - p[2]).toBeLessThan(.15)
+    }
+  })
+
+  test('each roundabout draws its flares in the ring\'s own meshes: one draw call for each material', () => {
+    const layer = createRoadLayer(L, new THREE.Group())
+    for (const nd of rings) {
+      const shown = []
+      layer.nodeGroup(nd.id).traverse(o => { if (o.isMesh && o.visible) shown.push(o) })
+      // (asphalt, lip, paint, kerb, grass and the shrubs; the paint across a hidden road's mouth is a mesh of its own,
+      // hidden until the road is)
+      expect(shown.length).toBe(6)
+      expect(new Set(shown.map(o => o.material)).size).toBe(shown.length)
+      // (the asphalt, roadmesh.js M.ringTop, the one with the road's texture: the ring's 73 × 2 points, and the flares')
+      const top = shown.filter(o => o.material.map && o.material.polygonOffsetFactor === -2)
+      expect(top.length).toBe(1)
+      expect(top[0].geometry.attributes.position.count).toBeGreaterThan(146 + 20 * ringMouths(N, nd).length)
     }
   })
 })
