@@ -1,17 +1,30 @@
-// The tractor.
-import { part, merge, box, cyl, wheel } from '../../world/kit.js'
-import { wheels, lamps, vehicle } from './parts.js'
+// The tractor: drawn in Tinkercad (traktor.js: scripts/model-import.js --work), red, with headlights in its bonnet and work
+// lamps on the front of its cab's roof, both lit as headlights (warm, as an older machine's), tail lights on its rear
+// fenders. Its orange indicators are drawn unlit: tractors don't signal here. The beams from the bonnet's headlights.
+import { merge } from '../../world/kit.js'
+import { vehicle } from './parts.js'
 import { addBeams } from './lights.js'
+import { shadowBox } from './tanker.js'
+import { makeShadowProxy, boxRay } from './proxy.js'
+import * as M from './traktor.js'
 
-const tractorGeo = merge([
-  part(box(3.2, 1.3, 1.5), 0xc8312a, { x: .5, y: 1.2 }),
-  part(box(1.4, .5, 1.6), 0xb02820, { x: 1.7, y: 2.3, sz: 1 }),
-  part(box(1.9, 1.9, 2.1), 0xc8312a, { x: -.9, y: 1.3 }),
-  part(box(1.8, 1.6, 2), 0x9fd3ea, { x: -.9, y: 3.2 }),
-  part(box(2, .2, 2.2), 0xc8312a, { x: -.9, y: 4.8 }),
-  part(cyl(.12, .12, 1.6, 6), 0x333333, { x: 1.3, y: 2.4, z: .5 }),
-  ...wheels([-1.2], 1.25, 1.25, .8), ...wheels([1.6], 1.05, .7, .45),
-  part(wheel(.5, 2.55), 0xe4b45c, { x: -1.2, y: 1.25, sx: 1, sy: 1, sz: 1 }),
-])
-const tractorLamps = lamps(2.2, -2, .5, 1.5)
-export const traktor = () => { const g = vehicle(tractorGeo, tractorLamps, true); addBeams(g, 2.2, .5, 1.5, true); return g }
+const body = merge([M.rest, M.blink].filter(Boolean))
+const SHADOW = shadowBox(M.rest)
+// the beams: from the frontmost of its white lamps (the bonnet's, not the roof's), the right one (the left mirrors it)
+const BEAM = (() => {
+  const p = M.front.attributes.position, v = []
+  for (let i = 0; i < p.count; i++) v.push([p.getX(i), p.getY(i), p.getZ(i)])
+  const x = Math.max(...v.map(q => q[0])), F = v.filter(q => q[0] > x - .3)
+  return { x: x - .05, y: F.reduce((a, q) => a + q[1], 0) / F.length, z: Math.max(...F.map(q => Math.abs(q[2]))) - .1 }
+})()
+
+export const traktor = () => {
+  const g = vehicle(body, { front: M.front, rear: M.rear }, true), b = g.children[0]
+  b.castShadow = false
+  g.add(makeShadowProxy(SHADOW))
+  if (!globalThis.__ASSET_TRACE) b.raycast = boxRay(M.rest)
+  addBeams(g, BEAM.x, BEAM.z, BEAM.y, true)
+  // (its axles: articulate steers it by them)
+  g.userData.axles = M.AXLES
+  return g
+}
