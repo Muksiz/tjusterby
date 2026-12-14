@@ -20,7 +20,7 @@ export const DEFAULT_LIMIT = 50
 
 // where it is town (or a village): at least TOWN_HOUSES houses within TOWN_R. houses: [{ x, z }]. Returns (x, z) => bool,
 // worked out once for each TOWN_CELL square, when it is first asked for
-export const TOWN_R = 50, TOWN_HOUSES = 6, TOWN_CELL = 10
+export const TOWN_R = 50, TOWN_HOUSES = 4, TOWN_CELL = 10
 export function townAt(houses) {
   const cells = new Map(), key = (i, j) => i * 65536 + j
   // (the houses by squares TOWN_R across, so a cell counts only those in the squares round it)

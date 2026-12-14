@@ -1,0 +1,80 @@
+// The small roads drawn (lanes.js): a mesh of ribbons over the ground for each square of the board, all of one
+// material, so a draw call a square. No shadows cast.
+import * as THREE from 'three/webgpu'
+import { positionLocal, cameraPosition } from 'three/tsl'
+import { standardMat } from './material.js'
+import { laneTile } from './lanetex.js'
+import { squaresOf, ribbons, offRoads } from './lanes.js'
+
+// (drawn this share of the way to the camera: the same place on screen, but the ground, coarser far off, doesn't come
+// through it)
+const PULL = .0025
+
+export function laneMaterial() {
+  const { width, height, color } = laneTile()
+  const map = new THREE.DataTexture(color, width, height)
+  map.wrapT = THREE.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.magFilter = THREE.LinearFilter
+  map.anisotropy = 8
+  map.colorSpace = THREE.SRGBColorSpace
+  map.needsUpdate = true
+  const m = standardMat({ map, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+  m.userData.snowMask = true
+  // (the meshes stand at the origin, so their own frame is the world's)
+  m.positionNode = positionLocal.add(cameraPosition.sub(positionLocal).mul(PULL))
+  return m
+}
+
+// lanes: lanes.js laneList; height(x, z): the ground as drawn; on(x, z): a road is there (no lane drawn over it)
+export function buildLanes(scene, lanes, { height, on }) {
+  const group = new THREE.Group()
+  group.name = 'lanes'
+  const mat = laneMaterial(), squares = []
+  for (const [key, list] of squaresOf(lanes)) {
+    const { pos, uv, idx, lift } = ribbons(list, height)
+    const under = Uint8Array.from(lift, (_, v) => on(pos[v * 3], pos[v * 3 + 2]) ? 1 : 0)
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    const normal = new Float32Array(pos.length)
+    for (let i = 1; i < normal.length; i += 3) normal[i] = 1
+    g.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx.length), 1))
+    g.setDrawRange(0, offRoads(idx, under, g.index.array))
+    g.computeBoundingSphere()
+    const m = new THREE.Mesh(g, mat)
+    m.receiveShadow = true
+    m.name = 'lanes ' + key
+    group.add(m)
+    g.computeBoundingBox()
+    squares.push({ g, idx, lift, under })
+  }
+  scene.add(group)
+  return {
+    group,
+    // what lies in the box laid on the ground again, and kept off the roads as they are now (a road built, or Hammars
+    // going under): only the vertices there
+    refresh(x0, z0, x1, z1) {
+      for (const { g, idx, lift, under } of squares) {
+        const B = g.boundingBox
+        if (B.max.x < x0 || B.min.x > x1 || B.max.z < z0 || B.min.z > z1) continue
+        const P = g.attributes.position, pos = P.array
+        let changed = false
+        for (let v = 0; v < lift.length; v++) {
+          const x = pos[v * 3], z = pos[v * 3 + 2]
+          if (x < x0 || x > x1 || z < z0 || z > z1) continue
+          pos[v * 3 + 1] = height(x, z) + lift[v]
+          under[v] = on(x, z) ? 1 : 0
+          changed = true
+        }
+        if (!changed) continue
+        P.needsUpdate = true
+        g.setDrawRange(0, offRoads(idx, under, g.index.array))
+        g.index.needsUpdate = true
+        g.computeBoundingSphere()
+      }
+    },
+  }
+}

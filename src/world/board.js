@@ -16,7 +16,8 @@ function loadImage(url) {
   return new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => fail(new Error('could not load ' + url)); im.src = url })
 }
 
-// The board's files: { S, meta, N (the road network), hlist (the houses), places, ground0(x, z) (the height grid),
+// The board's files: { S, meta, N (the road network), hlist (the houses), lanes (the small roads, lanes.js: the main
+// map's only), places, ground0(x, z) (the height grid),
 // wlev (the lakes' and rivers' levels, Int16 hundredths), G (the ground picture's frame), idx (its kinds, paint.js
 // KINDS, a byte a pixel: change them before paintBoard), cv (the canvas it is painted on) }
 export async function loadBoard(id, onFile) {
@@ -28,8 +29,9 @@ export async function loadBoard(id, onFile) {
   }
   const meta = await (await file('meta.json')).json()
   let done = 0
-  const track = p => onFile ? p.then(v => { onFile(++done, 6); return v }) : p
-  const [N, hlist, places, hbuf, wbuf, image] = await Promise.all([
+  const files = meta.lanes ? 7 : 6
+  const track = p => onFile ? p.then(v => { onFile(++done, files); return v }) : p
+  const [N, hlist, places, hbuf, wbuf, image, lanes] = await Promise.all([
     track(file(meta.roads).then(r => r.json())),
     track(file(meta.houses).then(r => r.json())),
     track(file(meta.places).then(r => r.json())),
@@ -37,6 +39,7 @@ export async function loadBoard(id, onFile) {
     track(heightBytes(file, meta.height.file).then(b => meta.height.deflated ? inflate(b) : b)),
     track(heightBytes(file, meta.water.file).then(b => meta.water.deflated ? inflate(b) : b)),
     track(loadImage(base + meta.ground.file)),
+    meta.lanes ? track(file(meta.lanes).then(r => r.json())) : [],
   ])
   // (kept in hundredths of a unit: the grid is big; rough shorelines smoothed selectively before lookup)
   const H = meta.height, wlev = new Int16Array(wbuf)
@@ -48,7 +51,7 @@ export async function loadBoard(id, onFile) {
   const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(image, 0, 0)
   const raw = cx.getImageData(0, 0, G.w, G.h), idx = new Uint8Array(G.w * G.h)
   for (let k = 0; k < idx.length; k++) idx[k] = raw.data[k * 4]
-  return { S, meta, N, hlist, places, ground0, wlev, G, idx, cv, cx, raw }
+  return { S, meta, N, hlist, lanes, places, ground0, wlev, G, idx, cv, cx, raw }
 }
 
 // The ground picture coloured from its kinds (paint.js; depth(x, z): how deep the water is), and what is where:

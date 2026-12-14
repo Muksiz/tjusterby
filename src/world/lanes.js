@@ -1,0 +1,132 @@
+// The small roads (public/map/main/lanes.json, written by scripts/worldmap/settle.js): the streets between Borgå's
+// houses, the lanes and dirt tracks out to the houses in the country and their driveways. They are only looks: no car
+// drives on them (the traffic's network is roads.json). Here: their kinds, a lookup of how far a point is from the
+// nearest one, and their geometry. No DOM, no three.js: lanemesh.js draws them.
+
+// each kind: its width (units) and which strip of the texture it takes (lanetex.js: 0 asphalt, 1 gravel, 2 cobbles).
+// The file holds a kind by its place in this list
+export const KINDS = [
+  { name: 'gata', w: 3.4, tex: 0 }, // a street in town
+  { name: 'kullersten', w: 3, tex: 2 }, // Old Porvoo's lanes
+  { name: 'asfalt', w: 2.4, tex: 0 }, // a small road in the country
+  { name: 'grus', w: 2.2, tex: 1 }, // a dirt road
+  { name: 'infart', w: 1.5, tex: 1 }, // a dirt driveway
+  { name: 'uppfart', w: 1.5, tex: 0 }, // a paved driveway
+]
+export const KIND = Object.fromEntries(KINDS.map((k, i) => [k.name, i]))
+export const STRIPS = 3
+
+// the file's lanes [[kind, [x, z, x, z, …]]] as [{ kind, w, pts: [[x, z]] }]
+export const laneList = file => (file ?? []).map(([kind, f]) => {
+  const pts = []
+  for (let i = 0; i < f.length; i += 2) pts.push([f[i], f[i + 1]])
+  return { kind, w: KINDS[kind].w, pts }
+})
+
+// a lookup: dist(x, z), how far (x, z) is from the nearest lane's edge (negative on it), or `far` when none is within
+// REACH of it
+const CELL = 8, REACH = 6
+export function laneIndex(lanes, far = 99) {
+  const cells = new Map(), key = (i, j) => i * 100003 + j
+  for (const l of lanes) for (let k = 1; k < l.pts.length; k++) {
+    const [ax, az] = l.pts[k - 1], [bx, bz] = l.pts[k], half = l.w / 2, m = half + REACH
+    const seg = [ax, az, bx - ax, bz - az, half]
+    for (let i = Math.floor((Math.min(ax, bx) - m) / CELL); i <= Math.floor((Math.max(ax, bx) + m) / CELL); i++) for (let j = Math.floor((Math.min(az, bz) - m) / CELL); j <= Math.floor((Math.max(az, bz) + m) / CELL); j++) {
+      const c = cells.get(key(i, j))
+      if (c) c.push(seg); else cells.set(key(i, j), [seg])
+    }
+  }
+  return {
+    dist(x, z) {
+      const c = cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))
+      if (!c) return far
+      let best = far
+      for (let n = 0; n < c.length; n++) {
+        const s = c[n], dx = s[2], dz = s[3], l2 = dx * dx + dz * dz
+        const t = l2 ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)) : 0
+        const d = Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t) - s[4]
+        if (d < best) best = d
+      }
+      return best < REACH ? best : far
+    },
+  }
+}
+
+// ---------- geometry ----------
+export const SQUARE = 512 // the meshes' squares, units
+const STEP = 2.2 // between a ribbon's cross-sections
+const TILE = 12 // the texture's length along a lane
+export const LIFT = .09
+
+// which square each lane's pieces lie in: Map "i,j" -> [{ kind, pts }] (a lane cut where it leaves a square, the two
+// halves sharing the point)
+export function squaresOf(lanes, size = SQUARE) {
+  const out = new Map()
+  const at = (x, z) => Math.floor(x / size) + ',' + Math.floor(z / size)
+  const add = (k, kind, pts) => { if (pts.length < 2) return; if (!out.has(k)) out.set(k, []); out.get(k).push({ kind, pts }) }
+  for (const { kind, pts } of lanes) {
+    let run = [pts[0]], cur = null
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], k = at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+      if (cur != null && k !== cur) { add(cur, kind, run); run = [a] }
+      cur = k
+      run.push(b)
+    }
+    if (cur != null) add(cur, kind, run)
+  }
+  return out
+}
+
+// cross-sections every STEP or less along a line: [{ x, z, tx, tz, s }] (the line's own points kept)
+function sections(pts) {
+  const out = []
+  let s = 0
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1], [bx, bz] = pts[i], l = Math.hypot(bx - ax, bz - az)
+    if (l < 1e-4) continue
+    const tx = (bx - ax) / l, tz = (bz - az) / l, n = Math.ceil(l / STEP)
+    // (at a corner the cross-section halves it)
+    if (out.length) { const p = out[out.length - 1], mx = p.tx + tx, mz = p.tz + tz, m = Math.hypot(mx, mz) || 1; p.tx = mx / m; p.tz = mz / m }
+    else out.push({ x: ax, z: az, tx, tz, s: 0 })
+    for (let k = 1; k <= n; k++) out.push({ x: ax + tx * l * k / n, z: az + tz * l * k / n, tx, tz, s: s + l * k / n })
+    s += l
+  }
+  return out
+}
+
+// The ribbons of one square's lanes over the ground height(x, z): { pos, uv, idx, lift } (idx: every quad, two
+// triangles each; lift: how far over the ground each vertex lies, to lay it again. All normals are up: the ribbons lie
+// on gentle ground and are lit as flat)
+export function ribbons(list, height) {
+  const pos = [], uv = [], idx = [], lifts = []
+  for (const { kind, pts } of list) {
+    const { w, tex } = KINDS[kind], S = sections(pts)
+    if (S.length < 2) continue
+    // (the middle vertex keeps a wide lane from cutting through a crown in the ground; a driveway needs none)
+    const across = w > 2 ? [-.5, 0, .5] : [-.5, .5], n = across.length, base = pos.length / 3
+    // (the wider lane lies a hair over the narrower, so where two cross they don't flicker)
+    const lift = LIFT + w * .006
+    for (const c of S) for (const o of across) {
+      const x = c.x - c.tz * o * w, z = c.z + c.tx * o * w
+      pos.push(x, height(x, z) + lift, z)
+      uv.push((tex + .5 + o * .97) / STRIPS, c.s / TILE)
+      lifts.push(lift)
+    }
+    for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < n - 1; j++) {
+      const a = base + i * n + j, b = a + n
+      idx.push(a, a + 1, b, a + 1, b + 1, b)
+    }
+  }
+  return { pos: new Float32Array(pos), uv: new Float32Array(uv), idx: new Uint32Array(idx), lift: new Float32Array(lifts) }
+}
+
+// The quads of idx (ribbons) not on a road of the game's (under: a flag a vertex, set where one is), written into out:
+// a quad is left out where both its ends are on one. Returns how many indices were written
+export function offRoads(idx, under, out) {
+  let n = 0
+  for (let k = 0; k < idx.length; k += 6) {
+    if (under[idx[k]] && under[idx[k + 2]]) continue
+    for (let m = 0; m < 6; m++) out[n++] = idx[k + m]
+  }
+  return n
+}

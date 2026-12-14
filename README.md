@@ -118,6 +118,7 @@ tjusterby/
 │   ├── simplayer.js                # Den simulerade spelaren (play), för sim.js och tests/balance.test.js
 │   ├── osm-import.js               # Hämtar OpenStreetMap-data och höjder till scripts/osm-tiles/
 │   ├── worldmap.js                 # Bygger världens karta (public/map/) av importen och Lantmäteriets höjdmodell
+│   ├── rehouse.js                  # Placerar om husen och småvägarna på huvudkartan (worldmap/settle.js)
 │   └── osm-import.py               # Den gamla planens OpenStreetMap-data (src/mapdata.js)
 ├── docs/
 │   ├── game-design.md              # Speldesign, system och balansregler
