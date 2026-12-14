@@ -37,8 +37,8 @@ const hasMat = (obj, mat) => {
 }
 
 describe('Borgå busstation', () => {
-  test('buses sweeping inn and outt stay clear of the terminal, platform, bike rack, parking and pylon', () => {
-    const swept = [...busSweep(BUS_ST.inn), ...busSweep(BUS_ST.outt)]
+  test('buses sweeping inn, outt and outE stay clear of the terminal, platform, bike rack, parking and pylon', () => {
+    const swept = [...busSweep(BUS_ST.inn), ...busSweep(BUS_ST.outt), ...busSweep(BUS_ST.outE)]
     const parkingRect = [BUS_ST.parking.x[0] - 1.3, BUS_ST.parking.x.at(-1) + 1.3, BUS_ST.parking.z - 2.2, BUS_ST.parking.z + 2.2]
     const obstacles = [
       ['terminal', BUS_ST.terminal],

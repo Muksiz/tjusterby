@@ -8,7 +8,7 @@ import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
-import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, snigelTankWays, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 import { carGeo } from '../assets/vehicles/car.js'
@@ -537,6 +537,7 @@ export function biltema() {
 const SIGN = [10.2, -10.2]
 function snigel(L) {
   const g = new THREE.Group()
+  const ways = snigelTankWays(), apronIn = ways.inn.map(p => snigelAt(...p)), apronOut = ways.out.map(p => snigelAt(...p))
   const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK, X = SNIGEL_PUMPS.X, { shop: { c: [sx, sz], size: [sw, sd] }, disc, grass } = SNIGEL_YARD
   // (a grass island: a light kerb round it, the grass just inside and above it)
   const KERB = 0xc9c6bd, GRASS = 0x7fae55
@@ -546,6 +547,9 @@ function snigel(L) {
   // which runs on into it just under its top: MAT.lot): asphalt lanes, grass between them (SNIGEL_YARD)
   g.add(lotMesh(merge([
     drape(L, T.lot, 0x8c8e8d, .5, ROAD_UP, [snigelAt, SITES.snigel], null, true),
+    // the apron east of the lot, where the tankers sweep in off Snigels infart and out onto it (SNIGEL_TANK.apron,
+    // land.js snigelTankWays): asphalt a trailer's swept width either side of their ways, on the ground levelled under it
+    drape(L, T.apron, 0x8c8e8d, .5, ROAD_UP, [snigelAt, SITES.snigel], (x, z) => Math.min(dLine(x, z, apronIn), dLine(x, z, apronOut)) - 3.4),
     ...grass.flatMap(island),
     part(cyl(disc, disc, .2, 40), KERB, { x: sx, y: ROAD_UP - .05, z: sz }), part(cyl(disc - .25, disc - .25, .2, 40), GRASS, { x: sx, y: ROAD_UP - .03, z: sz }),
     // (and on it, so they show over it: the pump islands, the raggare's meet bays, the tanks' lids in their yellow box)
@@ -762,6 +766,9 @@ function busStation(L) {
   // (the apron: from the slab's edge out to the road, along the way in, tucked in under the road's edge)
   const innW = B.inn.slice(B.APRON).map(p => busStAt(...p))
   parts.push(drape(L, [-26, -4, B.slab[3], 30], 0x55595b, .5, .2, [busStAt, SITES.busSt], (x, z) => dLine(x, z, innW) - B.apron))
+  // (and along the way out the other way, BUS_ST.outE, from the slab's far corner over the verge on to the road)
+  const outW = B.outE.slice(6).map(p => busStAt(...p))
+  parts.push(drape(L, [16, 31, B.slab[3] - 1, 17], 0x55595b, .5, .2, [busStAt, SITES.busSt], (x, z) => dLine(x, z, outW) - 3.2))
   // the platform: its top a sheet on the ground, raised, with a kerb round it
   const [px0, px1, pz0, pz1] = B.platform
   parts.push(drape(L, B.platform, 0xb9b6ad, .5, .46, [busStAt, SITES.busSt], null, false, false))

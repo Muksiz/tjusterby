@@ -76,16 +76,42 @@ export const depotAt = (lx, lz) => {
 // (infra.js routes.lastbil) come in off r23 along the front (lane `inZ`) and down beside the forecourt to park at `park`,
 // facing -z, beside the tank lids (`lids`); after unloading they drive on forward round a wide loop on the lot to the west
 // (`round`: its middle and radius, away from the lids; the trailer follows the tractor round it), back along the far
-// side of the front (lane `outZ`, well apart from `inZ`, the near lane they came in by) and out. Off Snigels infart at
-// `leave` by `turnIn` and `mouthIn`, back by `mouthOut` and `turnOut` onto it at `join`, so the ways in and out never
-// cross. One at a time: the next drives in and waits just inside the mouth on the near lane at x `wait`, clear of the way
-// out, the ones after it queued behind it, until the one before has unloaded and come back past `clear`. lot: the one lot round the forecourt, west of it and along its front
-// (short of the off-ramp from Borgå, ramp7, along its -z side) [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET) park along the
-// lot's west edge
+// side of the front (lane `outZ`, well apart from `inZ`, the near lane they came in by) and out. `road`: Snigels infart's
+// dead end and a point further out along it (lots.js); its lanes 1.3 either side. In: off its near lane at `leave` (x
+// along it) in one long S down to `inZ`, reached at x `inEnd`; out: from `outFrom` on `outZ` in one long S across the
+// apron east of the lot (`apron` [x0, x1, z0, z1]: levelled with the lot, siteGround; trees and houses keep off it;
+// sites.js lays asphalt along the ways)
+// onto its far lane at `join`, so the ways in and out never cross and a tanker never turns tighter than about 8 (the
+// curves: snigelTankWays). One at a time: the next drives in and waits just inside the mouth on the near lane at x
+// `wait`, clear of the way out, the ones after it queued behind it, until the one before has unloaded and come back past
+// `clear`. lot: the one lot round the forecourt, west of it and along its front (short of the off-ramp from Borgå, ramp7,
+// along its -z side) [x0, x1, z0, z1]; vents: where the tanks' vent pipes stand. The raggare's meetups (SNIGEL_MEET)
+// park along the lot's west edge
 export const SNIGEL_TANK = {
-  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 12.4, outZ: 18.2, wait: 4, clear: -6,
-  mouthIn: [8.6, 6.5], mouthOut: [14.5, 13], turnIn: [8.2, 2.6], turnOut: [14.2, 6], leave: [12.9, 1.3], join: [13, 1.3],
-  lot: [-50, 14, -11.5, 20],
+  park: [-17, 0], lids: [[-13.6, 1], [-13.6, 2.3]], vents: [-14.7, -4], round: { c: [-27.5, .4], r: 10.5 }, inZ: 12.4, outZ: 18.2, wait: -2, clear: -6,
+  road: [[9.29, 2.24], [15.14, .78]], leave: 19, inEnd: 0, outFrom: 3, join: 21.5,
+  lot: [-50, 14, -11.5, 20], apron: [14, 22, -1, 12],
+}
+// The tankers' ways between Snigels infart and the lot (SNIGEL_TANK), in its frame, a point about every unit: inn from
+// the near lane at `leave` to `inEnd` on `inZ`; out from `outFrom` on `outZ` to the far lane at `join`. Each a cubic
+// from the one heading to the other (radius 8 or more all along; tests/snigelyard.test.js)
+export function snigelTankWays() {
+  const T = SNIGEL_TANK, [e, o] = T.road, l = Math.hypot(o[0] - e[0], o[1] - e[1]), u = [(o[0] - e[0]) / l, (o[1] - e[1]) / l]
+  // (a point on the road at x, side lanes over: -1 the near lane in, towards -z; 1 the far one out)
+  const lane = (x, side) => { const t = (x - e[0]) / u[0]; return [e[0] + u[0] * t - u[1] * 1.3 * side, e[1] + u[1] * t + u[0] * 1.3 * side] }
+  const cubic = (a, da, b, db, k0, k1) => {
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])), B = [a[0] + da[0] * k0, a[1] + da[1] * k0], C = [b[0] - db[0] * k1, b[1] - db[1] * k1]
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n, v = 1 - t, w = [v * v * v, 3 * v * v * t, 3 * v * t * t, t * t * t]
+      return [w[0] * a[0] + w[1] * B[0] + w[2] * C[0] + w[3] * b[0], w[0] * a[1] + w[1] * B[1] + w[2] * C[1] + w[3] * b[1]]
+    })
+  }
+  return {
+    inn: cubic(lane(T.leave, -1), [-u[0], -u[1]], [T.inEnd, T.inZ], [-1, 0], 9, 11),
+    out: cubic([T.outFrom, T.outZ], [1, 0], lane(T.join, 1), u, 12, 10),
+    // (where on the road's middle the street's part of each ends and starts)
+    leave: lane(T.leave, 0), join: lane(T.join, 0),
+  }
 }
 // The bus stop in Tjusterby on Kungsvägen: the road a little wider for a stretch on either side ([road, a point by
 // it]), a bay for each way with a shelter behind it. The buses pull into the bay, stand there off the road while the
@@ -111,6 +137,9 @@ export const BUS_ST = {
   // out: on from the stop past the platform's end and round to the right, out by the lot's far end onto Lovisavägen
   stop: [5, 0],
   outt: [[5, 0], [9, 0], [12.5, .1], [15.6, 1], [17.9, 3], [19, 5.6], [19, 8.2], [17.9, 10.6], [15.6, 12.2], [12.5, 12.8], [9, 12.9]],
+  // outE: the same, for a line that leaves the other way along the street (+x): straight on out by the far end, and left
+  // across the near lane into its own (z = road + 1.3), not round to the right and back in a U-turn
+  outE: [[5, 0], [9, 0], [12.5, .1], [15.6, 1], [17.9, 3], [19, 5.6], [19.6, 8.4], [20.6, 11.2], [22.6, 13.7], [25.6, 15.1], [29, 15.3]],
 }
 export const busStAt = (lx, lz) => {
   const [x, z] = SITES.busSt, c = Math.cos(SITES.busStA), s = Math.sin(SITES.busStA)
@@ -123,16 +152,18 @@ export const snigelAt = (lx, lz) => {
   const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
-// The natural ground with Snigel's lot (SNIGEL_TANK.lot) levelled at the highest ground under it, eased back to the
-// ground round it: what its road (Snigels infart, lots.js) is laid on, so road, lot and ground agree. Call once the lots
-// have put Snigel where it stands (SITES.snigel)
+// The natural ground with Snigel's lot (SNIGEL_TANK.lot) and the tankers' apron beside it (apron) levelled at the
+// highest ground under the lot, eased back to the ground round them: what its road (Snigels infart, lots.js) is laid
+// on, so road, lot, apron and ground agree. Call once the lots have put Snigel where it stands (SITES.snigel)
 export function siteGround(natural) {
   const [x0, x1, z0, z1] = SNIGEL_TANK.lot, [sx, sz] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
+  const [a0, a1, b0, b1] = SNIGEL_TANK.apron
   let top = -Infinity
   for (let x = x0; x <= x1; x += 2) for (let z = z0; z <= z1; z += 2) top = Math.max(top, natural(...snigelAt(x, z)))
   return (x, z) => {
     const nat = natural(x, z), dx = x - sx, dz = z - sz, lx = dx * c - dz * s, lz = dx * s + dz * c
-    const e = Math.hypot(Math.max(0, x0 - lx, lx - x1), Math.max(0, z0 - lz, lz - z1))
+    const e = Math.min(Math.hypot(Math.max(0, x0 - lx, lx - x1), Math.max(0, z0 - lz, lz - z1)),
+      Math.hypot(Math.max(0, a0 - lx, lx - a1), Math.max(0, b0 - lz, lz - b1)))
     if (e <= 0) return top
     const w = Math.abs(top - nat) * 2 + 4
     return e >= w ? nat : lerp(top, nat, smooth(0, w, e))
@@ -147,9 +178,10 @@ export function sitePads(natural) {
   let top = -Infinity
   for (let x = x0; x <= x1; x += 2) for (let z = z0; z <= z1; z += 2) top = Math.max(top, natural(...snigelAt(x, z)))
   const y = top + ROAD_UP
-  for (let z = z0 + W / 2; z <= z1 - W / 2 + 1e-6; z += (z1 - z0 - W) / Math.ceil((z1 - z0 - W) / 2)) {
+  // (the lot, and the tankers' apron beside it at the same height)
+  for (const [u0, u1, v0, v1] of [SNIGEL_TANK.lot, SNIGEL_TANK.apron]) for (let z = v0 + W / 2; z <= v1 - W / 2 + 1e-6; z += (v1 - v0 - W) / Math.ceil((v1 - v0 - W) / 2)) {
     // (plain objects, not arrays with extras, so they outlast the network's copies: roadgraph.js cloneNet)
-    const pt = ([px, pz]) => ({ 0: px, 1: pz, y, w: W }), a = pt(snigelAt(x0 + W / 2, z)), b = pt(snigelAt(x1 - W / 2, z))
+    const pt = ([px, pz]) => ({ 0: px, 1: pz, y, w: W }), a = pt(snigelAt(u0 + W / 2, z)), b = pt(snigelAt(u1 - W / 2, z))
     out.push({ line: [a, b], w: W, disc: true })
   }
   return out
@@ -301,7 +333,7 @@ export const SNIGEL_MEET = {
 // (+x) on a grass disc (disc: its radius); grass: the other islands [x0, x1, z0, z1], clear of every way across the lot
 // (behind the canopy, where the shop stood; the lot's front west corner beside the raggare's way out; a strip between
 // the tankers' ways in and out along the front)
-export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, disc: 6.9, grass: [[-13.8, 13, -11.5, -4.5], [-50, -45, 9, 20], [-25, 5, 14.4, 16.2]] }
+export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, disc: 6.9, grass: [[-13.8, 13, -11.5, -4.5], [-50, -45, 9, 20], [-25, 2, 14.4, 16.2]] }
 // Snigel's pumps (sites.js snigel(), its frame): two islands along x (at z ISLANDS), a pump at each end of each side, and
 // three lanes past them (LANES), the canopy's middle at x X (west of the lot's middle, towards the raggare's bays);
 // r23 comes in from +x level with them. A car leaves r23 short of its end, drives in on the

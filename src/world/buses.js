@@ -4,6 +4,7 @@
 // (world/infra.js routeKit) so world/vehicles.js drives them as it does there.
 import { slicePolyline, Path, sampleCurve, smooth } from './geo.js'
 import { SITES, BAY, BUS_ST, BUS_STOP, busStAt, busStopOn, oldAt } from './land.js'
+import { radiusAt, roundCorners } from './corners.js'
 import { ROADS, E18, KREPPELBY } from '../data.js'
 import { pointOn } from './ways.js'
 import { streetWays } from './fleet.js'
@@ -94,7 +95,16 @@ export function busRoutes(L, kit, P, stop) {
     const near = P.snap(...SITES.busSt)
     // (laid: it meets the road in its lane, infra.js route)
     const lot = lps => ['lot', { pts: loopY({ id: near?.id }, sampleCurve(lps.map(p => busStAt(...p)), 1)), laid: true }, null, 0]
-    const inRoad = busStAt(...BUS_ST.inn[0]), outRoad = busStAt(...BUS_ST.outt.at(-1))
+    const inRoad = busStAt(...BUS_ST.inn[0]), outRoad = busStAt(...BUS_ST.outt.at(-1)), outRoadE = busStAt(...BUS_ST.outE.at(-1))
+    // (the way out the other way along the street, laid into its lane as the way in is)
+    const lotE = lot(BUS_ST.outE)
+    // the tightest radius on the first stretch out of the lot (a U-turn back along the street: under one)
+    const tightest = Q => {
+      const end = Q.s[Q.ids.lastIndexOf('lot')], pts = Array.from({ length: Q.n }, (_, i) => [Q.x[i], Q.z[i]])
+      let r = Infinity
+      for (let i = 0; i < Q.n; i++) if (Q.s[i] > end - 10 && Q.s[i] < end + 40) r = Math.min(r, radiusAt(pts, i) - Math.abs(Q.lane[i]))
+      return r
+    }
     const edges = pickEdges(edgeEnds(P), LINES.map(([, at]) => oldAt(...at())))
     // (the two that leave by the E18: on it, where they can get onto it)
     LINES.forEach(([, at], i) => {
@@ -106,17 +116,24 @@ export function busRoutes(L, kit, P, stop) {
     LINES.forEach(([name, , stops], i) => {
       const edge = edges[i]
       if (!edge) return
-      const there = stops ? viaStop(outRoad, edge) : null, back = stops ? viaStop(edge, inRoad) : null
-      const out = there?.pieces ?? cat(streets(outRoad, edge)), home = back?.pieces ?? cat(streets(edge, inRoad))
-      if (!out || !home) return
-      const Q = Object.assign(busWays(route([lot(BUS_ST.outt), ...out]), there ? [there.at] : []), { edgeOut: true, line: name })
+      // (out by whichever of the two ways out of the lot turns on to the street the way the line goes)
+      const outBy = (start, from) => {
+        const there = stops ? viaStop(from, edge) : null, out = there?.pieces ?? cat(streets(from, edge))
+        return out && { Q: busWays(route([start, ...out]), there ? [there.at] : []), from }
+      }
+      const back = stops ? viaStop(edge, inRoad) : null, home = back?.pieces ?? cat(streets(edge, inRoad))
+      const ways = [outBy(lot(BUS_ST.outt), outRoad), outBy(lotE, outRoadE)].filter(Boolean)
+      // (right out of the ordinary way out, left out of the other)
+      if (!ways.length || !home) return
+      const best = ways.reduce((a, b) => tightest(b.Q) > tightest(a.Q) + .5 ? b : a)
+      const Q = Object.assign(best.Q, { edgeOut: true, line: name })
       const B = Object.assign(busWays(route([...home, lot(BUS_ST.inn)]), back ? [back.at] : []), { edgeIn: true, line: name })
       // (indicators off each roundabout, out of the station and into it; giving way on the way out and in; two at a
       // time at the platform, as on the board)
       const lotOut = Q.s[Q.ids.lastIndexOf('lot')], lotIn = B.s[B.ids.indexOf('lot')]
       ringBlink(Q); ringBlink(B)
-      Q.blink.push([lotOut - 16, lotOut + 3, 1]); B.blink.push([lotIn - 30, lotIn + 8, -1])
-      Q.giveWay = [[lotOut - 5, ...outRoad]]; B.giveWay = [[lotIn - 1, ...inRoad]]
+      Q.blink.push([lotOut - 16, lotOut + 3, best.from === outRoad ? 1 : -1]); B.blink.push([lotIn - 30, lotIn + 8, -1])
+      Q.giveWay = [[lotOut - 5, ...best.from]]; B.giveWay = [[lotIn - 1, ...inRoad]]
       B.zone = B.len - 14; B.zoneRoom = 2; Q.zoneEnd = 12
       Q.goal = `Linje ${name}, av kartan`; Q.goalBack = 'Borgå busstation'; Q.routeId = `BUS:${name}`
       B.goal = 'Borgå busstation'; B.routeId = `BUS:${name}:hem`
@@ -148,13 +165,20 @@ export function cruiseOn(L, P, [x, z], reach = 110) {
   const s0 = Math.max(0, q.s - reach), s1 = Math.min(r.len, q.s + reach)
   if (s1 - s0 < 40) return null
   const base = slicePolyline(line, pointOn(r, s0), pointOn(r, s1)), lane = 1.3, ring = []
+  // (the street's sharp bends rounded first, so neither lane folds round them: corners.js)
+  roundCorners(base, base.map(() => lane), base.map(() => q.id), () => true)
   const side = (Q, sgn) => Q.map((p, i) => {
     const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
     return [p[0] - (b[1] - a[1]) / l * lane * sgn, p[1] + (b[0] - a[0]) / l * lane * sgn]
   })
   const turn = Q => {
     const c = Q.at(-1), a = Q.at(-2), l = Math.hypot(c[0] - a[0], c[1] - a[1]), d = [(c[0] - a[0]) / l, (c[1] - a[1]) / l], n = [-d[1], d[0]]
-    return Array.from({ length: 11 }, (_, k) => { const f = Math.PI * (k + .5) / 11; return [c[0] + n[0] * lane * Math.cos(f) + d[0] * 6 * Math.sin(f), c[1] + n[1] * lane * Math.cos(f) + d[1] * 6 * Math.sin(f)] })
+    // (on 6 - lane, then round in a half circle from the one lane to the other: as wide a turn as the lanes leave)
+    const on = 6 - lane, out = []
+    for (let k = 1; k <= 4; k++) { const g = on * k / 5; out.push([c[0] + n[0] * lane + d[0] * g, c[1] + n[1] * lane + d[1] * g]) }
+    for (let k = 0; k <= 10; k++) { const f = Math.PI * k / 10; out.push([c[0] + n[0] * lane * Math.cos(f) + d[0] * (on + lane * Math.sin(f)), c[1] + n[1] * lane * Math.cos(f) + d[1] * (on + lane * Math.sin(f))]) }
+    for (let k = 4; k >= 1; k--) { const g = on * k / 5; out.push([c[0] - n[0] * lane + d[0] * g, c[1] - n[1] * lane + d[1] * g]) }
+    return out
   }
   const back = [...base].reverse()
   ring.push(...side(base, 1), ...turn(base), ...side(back, 1), ...turn(back))
