@@ -341,6 +341,29 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     ])), { length: 10 })
     expect(P.filter(p => p.role === 'drl').map(p => Math.round(p.at[0]))).toEqual([3]); expect(P.some(p => p.role === 'head')).toBe(false)
   })
+  test("a machine's lamps (--work): white up high work lamps front and back, low white headlights only at the front and lettering elsewhere, red tail lights anywhere in the back half", () => {
+    // (a tractor 100 long, its front at -x: linkage behind its fenders, so its tail lights sit 15 in from the back)
+    const P = placeShapes(parseObj(tinkerObj([
+      [0x61676a, [[-50, 50, -10, 10, 1, 30]]],
+      [0xffffff, [[-51, -50, 4, 6, 8, 10]]], // a headlight in the bonnet, low
+      [0xfafafa, [[-20, -19, 4, 6, 28, 30], [20, 21, 4, 6, 28, 30], [0, 2, -11, -10, 3, 6]]], // roof lamps front and back, a low letter
+      [0xff0000, [[34, 35, 4, 6, 12, 14]]], // a tail light on the fender
+    ])), { length: 10, work: true })
+    const xs = role => P.filter(p => p.role === role).map(p => Math.round(p.at[0])).sort((a, b) => a - b)
+    expect(xs('head')).toEqual([-2, 2, 5]); expect(xs('tail')).toEqual([-3]); expect(xs('drl')).toEqual([])
+    // (without it: the roof lamps are running lights at most, the red one paint)
+    const Q = placeShapes(parseObj(tinkerObj([[0x61676a, [[-50, 50, -10, 10, 1, 30]]], [0xff0000, [[34, 35, 4, 6, 12, 14]]]])), { length: 10 })
+    expect(Q.some(p => p.role === 'tail')).toBe(false)
+  })
+  test('the tractor (tractor.js): headlights in its bonnet and work lamps on its roof, tail lights at the back, its axles', async () => {
+    const M = await import('../src/assets/vehicles/traktor.js'), { traktor } = await import('../src/assets/vehicles/tractor.js')
+    const box = g => (g.computeBoundingBox(), g.boundingBox), F = box(M.front), R = box(M.rear), B = box(M.rest)
+    expect(F.max.x).toBeGreaterThan(B.max.x - .2); expect(F.max.y).toBeGreaterThan(B.max.y * .8)
+    expect(R.max.x).toBeLessThan(0)
+    expect(M.AXLES).toHaveLength(2)
+    const g = traktor()
+    expect(g.userData.axles).toBe(M.AXLES); expect(g.userData.beam).toBeTruthy()
+  })
   test('the rubbish truck (rubbishTruck.js): its indicators flash, front and back (the back ones higher, by its tail lights)', async () => {
     const { sopbil } = await import('../src/assets/vehicles/rubbishTruck.js')
     const { BLINK_ON, MARK_ON } = await import('../src/assets/vehicles/lights.js')

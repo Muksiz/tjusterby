@@ -73,8 +73,11 @@ the yank. **Importing again overwrites both files, and with them any edits made 
   `-rod.js`) and `--links` for separate links drawn in one file (one file each, named by the parts at their ends). At
   every joint a blue cylinder sits in both parts; two side by side on one line (a pair of cylinders) count as one joint.
   It writes `<name>-<part>.js` each and `<name>-joints.js` (`JOINTS`, keyed by the two parts' names, sorted, e.g.
-  `'boom|stick'`). `--work`: a machine's work lamps, white (`#FFFFFF`, or `#FAFAFA`) anywhere above .4 of the height,
-  front or back, are lit as headlights; lower down, white is lettering (use `#F9F9F9` for it anyway).
+  `'boom|stick'`).
+- `--work` (any import: a machine's lamps): white (`#FFFFFF`, or `#FAFAFA`) anywhere above .4 of the height, front or
+  back, is a work lamp, lit as a headlight; lower down, `#FAFAFA` is lettering (use `#F9F9F9` for it anyway) and
+  `#FFFFFF` a headlight at the front as ever. Red tail lights count anywhere in the back half (a tractor's sit on its
+  fenders, ahead of its linkage).
 - Each lamp of the lights becomes a part of its own, even when they are one group in Tinkercad, so each can be placed
   in the editor. The body and the paint stay one part a Tinkercad shape.
 
@@ -91,6 +94,7 @@ now: the yank 5.4, the Volvo 4.8, the Corolla 4.25, the Lada 4.1, the Golf 4, th
 | `yank` | the raggare's fifties cruiser, at their meetups and on the night cruise | `bun scripts/model-import.js scripts/models/yank/tinker.obj scripts/models/yank/obj.mtl --name yank --length 5.4` |
 | `golf` | the raggare's eighties hatchback (a mk2), at their meetups | `bun scripts/model-import.js scripts/models/golf/tinker.obj scripts/models/golf/obj.mtl --name golf --length 4` |
 | `bus10` | the bus, in its own livery; its orange lamps at the ends are indicators, along the sides side markers (`bus.js`) | `bun scripts/model-import.js scripts/models/bus/tinker.obj scripts/models/bus/obj.mtl --name bus10 --length 11.1` |
+| `traktor` | the tractor (`tractor.js`: headlights in the bonnet and work lamps on the roof, warm; tail lights on the fenders; its indicators drawn unlit; `AXLES`) | `bun scripts/model-import.js scripts/models/traktor/tinker.obj scripts/models/traktor/obj.mtl --name traktor --scale 0.09940694393520395 --work` |
 | `tanker-cab` | the tanker, a tractor (`tanker-cab.js`) and its tank trailer (`tanker-cab-trailer.js`), hinged at the cylinders (`tanker.js`: low orange lamps at the ends are indicators, the rest side markers, always lit; the beams from the outermost low headlights, the others spotlights) | `bun scripts/model-import.js scripts/models/tanker/cab/tinker.obj scripts/models/tanker/cab/obj.mtl --name tanker-cab --length 13.8 --trailer scripts/models/tanker/trailer/tinker.obj scripts/models/tanker/trailer/obj.mtl` |
 | `sopbil` | Lovisa's rubbish truck (`rubbishTruck.js`: lamps sorted as the Skaanja's; a heap behind it while it unloads; only Lovisa loads it) | `bun scripts/model-import.js scripts/models/sopbil/tinker.obj scripts/models/sopbil/obj.mtl --name sopbil --length 9.6` |
 | `lavett-trailer` | Box Schakt's low-loader for the Skaanja (`lavett.js`: the excavator to a building site; its ramps at the back, up for the road, down 110° to unload; only tail lights and marker lamps, the orange ones at the back flashing with the tractor's) | `bun scripts/model-import.js scripts/models/tanker/cab/tinker.obj scripts/models/tanker/cab/obj.mtl --name lavett-trailer --scale 0.09940694393520395 --trailer scripts/models/lavett/trailer/tinker.obj scripts/models/lavett/trailer/obj.mtl --ramp scripts/models/lavett/ramp/tinker.obj scripts/models/lavett/ramp/obj.mtl --only-trailer` |
