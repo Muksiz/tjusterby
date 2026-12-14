@@ -2,7 +2,7 @@
 // No DOM dependency: pure math + Three.js BufferGeometry packing so tests and benchmarks run headlessly.
 import * as THREE from 'three/webgpu'
 import { CHUNK } from './lod.js'
-import { crownGeos, lod1CrownGeos, lod2CrownGeos, trunkGeo, LEAVES, BARK, TRUNK_H, TRUNK_R } from '../assets/nature/tree.js'
+import { crownGeos, lod1CrownGeos, lod2CrownGeos, trunkGeo, LEAVES, BARK, TRUNK_H, TRUNK_R, FLEX_HEIGHT } from '../assets/nature/tree.js'
 
 export { CHUNK }
 export const SUPER_CELLS = 4
@@ -166,7 +166,7 @@ export function packTreeBuffers(packed, lod = 0, { stride = 1, scaleBoost = null
   const pos = new Float32Array(vTotal * 3)
   const nor = new Float32Array(vTotal * 3)
   const col = new Uint8Array(vTotal * 3)
-  const sway = tier === 0 ? new Float32Array(vTotal * 2) : null
+  const sway = tier === 0 ? new Uint16Array(vTotal * 2) : null
   const idx = vTotal > 65535 ? new Uint32Array(iTotal) : new Uint16Array(iTotal)
 
   let vOff = 0, iOff = 0
@@ -180,7 +180,14 @@ export function packTreeBuffers(packed, lod = 0, { stride = 1, scaleBoost = null
     const kind = packed[o + 3], ts = packed[o + 4], ta = packed[o + 5]
     const syBase = ts * (.85 + ((h >>> 16) & 0xff) / 255 * .34)
     const ca = Math.cos(ta), sa = Math.sin(ta)
-    const ph = tx * .071 + tz * .053
+    // Neighbours share much of the breeze. Vary it with the existing rotation and
+    // leave a quarter sheltered, consistently across chunk rebuilds.
+    let flex = 0, blend = 0
+    if (sway && (h & 3) !== 0) {
+      const phase = tx * .012 + tz * .008
+      blend = 1.6 * Math.abs(phase - Math.round(phase)) + .1 * (1 + ca)
+      flex = ts / FLEX_HEIGHT
+    }
 
     // Forks turn with the crown. Trunks stay rooted (their sway bytes remain zero).
     for (let part = 0; part < (withTrunks ? 2 : 1); part++) {
@@ -213,10 +220,11 @@ export function packTreeBuffers(packed, lod = 0, { stride = 1, scaleBoost = null
         nor[o3 + 1] = tny * invL
         nor[o3 + 2] = -unx * sa + unz * ca
 
-        if (sway && !isTrunk) {
+        if (flex && !isTrunk && py > 1.2) {
           const o2 = vOff * 2
-          sway[o2] = py > 1.2 ? (py - 1.2) * ts : 0
-          sway[o2 + 1] = ph
+          const weight = Math.min(1, (py - 1.2) * flex) * 65535
+          sway[o2] = weight * (1 - blend)
+          sway[o2 + 1] = weight * blend
         }
         vOff++
       }
@@ -234,7 +242,7 @@ export function treeGeoFromBuffers(buf) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true))
-  if (sway) geo.setAttribute('aSway', new THREE.BufferAttribute(sway, 2))
+  if (sway) geo.setAttribute('aSway', new THREE.BufferAttribute(sway, 2, true))
   geo.setIndex(new THREE.BufferAttribute(idx, 1))
   geo.boundingBox = new THREE.Box3(new THREE.Vector3(min[0], min[1], min[2]), new THREE.Vector3(max[0], max[1], max[2]))
   geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere())

@@ -26,7 +26,7 @@ import { gravelMaterial } from '../src/world/roadmesh.js'
 import { bake as bakeRoads } from '../src/world/roads.js'
 import { debugView } from '../src/world/debugview.js'
 import { buildVehicles } from '../src/world/vehicles.js'
-import { crownMat, chunkTreeMat, wind } from '../src/assets/nature/tree.js'
+import { crownMat, chunkTreeMat, breeze } from '../src/assets/nature/tree.js'
 import { flareFlame } from '../src/assets/buildings/refinery.js'
 import { BOARD, setBoard } from '../src/world/geo.js'
 import { amberGlow, beamMat, addBeams, beamPair, beamInstanced } from '../src/assets/vehicles/lights.js'
@@ -121,7 +121,7 @@ describe('WorldStandardMaterial', () => {
 describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', () => {
   const geo = new THREE.BoxGeometry(1, 1, 1)
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3))
-  geo.setAttribute('aSway', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2).fill(1), 2))
+  geo.setAttribute('aSway', new THREE.BufferAttribute(new Uint16Array(geo.attributes.position.count * 2).fill(1), 2, true))
 
   for (const isWebGPU of [true, false]) {
     const lang = isWebGPU ? 'WGSL' : 'GLSL'
@@ -278,6 +278,13 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       expect(g.userData.beam[0].material.vertexNode).toBeFalsy()
     })
 
+    test(`tree sway needs no per-vertex trigonometry (${lang})`, () => {
+      for (const mesh of [new THREE.Mesh(geo, chunkTreeMat()), new THREE.InstancedMesh(geo, crownMat(), 4)]) {
+        const { vs } = compileShaders(mesh, isWebGPU)
+        expect(vs).not.toMatch(/\b(?:sin|cos)\s*\(/)
+      }
+    })
+
     test(`places WorldStandardMaterial fx uniforms in shared renderGroup so static trees update live on season toggle (${lang})`, () => {
       const prevSnow = snowUniforms.uSnow.value
       try {
@@ -301,18 +308,18 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
           expect(renderGroupUbo.groupNode).toBe(renderGroup)
           expect(renderGroupUbo.groupNode.shared).toBe(true)
 
-          // uSnow, and (on swaying nearMat) wind + uSway live in the shared render UBO, never per-object
+          // uSnow, and (on swaying nearMat) breeze + uSway live in the shared render UBO, never per-object
           const renderNodes = new Set(renderGroupUbo.uniforms.map(u => u.nodeUniform.node))
           expect(renderNodes.has(snowUniforms.uSnow)).toBe(true)
+          expect(renderNodes.has(breeze)).toBe(sway)
           if (sway) {
-            expect(renderNodes.has(wind)).toBe(true)
             expect(renderNodes.has(mat.userData.uSway)).toBe(true)
           }
 
           const objectUbo = objectBg?.bindings.find(b => b.isNodeUniformsGroup)
           const objectNodes = new Set((objectUbo?.uniforms ?? []).map(u => u.nodeUniform.node))
           expect(objectNodes.has(snowUniforms.uSnow)).toBe(false)
-          expect(objectNodes.has(wind)).toBe(false)
+          expect(objectNodes.has(breeze)).toBe(false)
           expect(objectNodes.has(mat.userData.uSway)).toBe(false)
 
           // GEM-1 uniformArray buffer also sits in the shared render bind group

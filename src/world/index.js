@@ -90,7 +90,7 @@ import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
 import { buildWatcher } from './watcher.js'
 import { hindharForest, treesIn } from './watch.js'
-import { wind } from '../assets/nature/tree.js'
+import { wind, updateBreeze } from '../assets/nature/tree.js'
 import { setDetailLow } from '../assets/vehicles/detail.js'
 
 // where each project is built, for its beacon (api.project; read when asked, once the
@@ -687,6 +687,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, roads: true, renderer })
   winter.set(season === 'winter', true)
+  winterK = +winter.on
   function changeSeason() {
     const next = seasonAt(seasonMode, yearT)
     if (season === next) return
@@ -1105,7 +1106,9 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     emit.setLight(sky.tint)
     clock += dt
-    if (!reduce && !frozen && curQuality === 'high') wind.value = clock
+    const windy = !reduce && curQuality === 'high'
+    if (windy && !frozen) wind.value = clock
+    updateBreeze(wind.value, autumn.value, winterK, windy)
     // (a car park can move, sink with Hammars or be hidden)
     updateLotClips()
     if ((hoverAcc += dt) > .08) { hoverAcc = 0; updateHover() }
