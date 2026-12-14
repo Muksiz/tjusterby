@@ -13,7 +13,7 @@ import { buildLights } from './lights.js'
 import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, SHORT_LINK, bendWait } from './signal.js'
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
-import { vehicle } from '../assets/vehicles/parts.js'
+import { vehicle, reversing } from '../assets/vehicles/parts.js'
 import { KINGPIN, TRAILER_AXLE, CAB_AXLES, hitch } from '../assets/vehicles/tanker.js'
 import { DECK_X, DECK_Y, RAMP_FOOT } from '../assets/vehicles/lavett.js'
 import { turnsCached, blinkSide } from './blinker.js'
@@ -1126,11 +1126,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           if (v.jNext) v.jNext.held = !it.moving || f < .3
           if (!it.hold) v.tc += (it.tcN - v.tc) * easeF(v, f, still ? 0 : dt)
           const st = sAt(v, v.tc), { s, dir, leg, P } = st
+          // (its reversing lights lit on the legs of a turn it backs along)
+          let backing = false
           if (st.turn != null && v.tp) {
             const q = v.tp.at(st.turn), o = v.obj
             o.position.set(q.x, Math.max(lerp(v.tp.A.y, v.tp.B.y, q.f), L.height(q.x, q.z) + .1), q.z)
             o.rotation.set(0, q.yaw, 0)
+            backing = !!q.back
           }
+          reversing(v.obj, backing)
           const m = passLane(v, still ? 0 : dt)
           if (st.turn == null || !v.tp) poseOnPath(v.obj, P, s, P.laneAt(s) * dir * m, wb, dir)
           headlights(v.obj, nightK, flashOf(v), 0, st.turn == null ? groundOf(P, s, dir) : null)
@@ -1738,8 +1742,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           const tn = v.turn
           // (off the path, along a turn or in the dock: its axles start afresh behind it when it is back on the path)
           if (tn || v.dockStage === 2) ud.rig = null
-          if (tn?.tp) {
-            const q = tn.tp.at(tn.t)
+          // (its reversing lights lit while it backs: a turn's legs backwards, a swing round backwards (bulge < 0))
+          const q = tn?.tp ? tn.tp.at(tn.t) : null
+          reversing(o, q ? !!q.back : !!tn && tn.bulge < 0)
+          if (q) {
             o.position.set(q.x, Math.max(lerp(tn.A.y, tn.B.y, q.f), L.height(q.x, q.z) + .1), q.z)
             o.rotation.set(0, q.yaw, 0)
           } else if (tn) {

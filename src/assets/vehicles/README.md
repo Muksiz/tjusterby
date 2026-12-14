@@ -20,7 +20,7 @@ the yank. **Importing again overwrites both files, and with them any edits made 
 | White   | `#FFFFFF` | Headlights (`front`): lit at night, with the beam on the road and the glare     |
 | Near-white | `#FAFAFA` | Daytime running lights (`drl`): lit by day and night, dimmer than the headlights |
 | Yellow  | `#FFDD00` | Fog lights (`fog`): lit dimly, at night only |
-| Near-white | `#FEFEFE` (exactly) | Reverse lights: white glass that never lights (body) |
+| Near-white | `#FEFEFE` (exactly) | Reverse lights: imported as body; the game draws them apart (`parts.js splitReverse`) and lights them while the vehicle backs up (`reversing`), no beam. With `--work`, high up, a work lamp instead |
 | Near-white | `#FBFBFB` (exactly) | A sign board (`sign`): the bus's route number display, not drawn itself, only its number |
 | Red     | `#FF0000` | Tail lights (`rear`): lit at night                                              |
 | Green   | `#00FF00` | A truck's and its trailer's hinge (`--trailer`), or a dump truck's and its bed's (`--bed`): a cylinder in each, where they couple. Not drawn, except a dump truck's, drawn once as a grey pin |
