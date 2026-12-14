@@ -95,7 +95,7 @@ export function pieces(s) {
 
 // The shapes turned, sized and placed for the game, each with its role and its centre: [{ name, color, role, at: [x, y,
 // z], v (around at), f }]. opts: length, tint, tint2, up ('z', Tinkercad's, or 'y')
-export function placeShapes(shapes, { length, scale = null, tint = null, tint2 = null, up = 'z', unlit = null, loose = null } = {}) {
+export function placeShapes(shapes, { length, scale = null, tint = null, tint2 = null, up = 'z', unlit = null, loose = null, work = false } = {}) {
   // z up to y up: (x, y, z) -> (x, z, -y)
   // (the lights a part a lamp, so each can be placed on its own)
   let S = shapes.map(s => ({ ...s, src: s.name, role: unlitRole(roleOf(s.color, tint, tint2), s.group, unlit), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
@@ -124,6 +124,9 @@ export function placeShapes(shapes, { length, scale = null, tint = null, tint2 =
       // and up high, in the top fifth, running lights and tail lights anywhere along it: the marker lamps at the front and
       // the back of a body's roof, a rubbish truck's container)
       const high = y > lo[1] + (hi[1] - lo[1]) * .8
+      // (opts.work: a machine's work lamps, headlight (or running-light) white anywhere above .4 of its height, front or
+      // back, lit as headlights; lower down that white is lettering)
+      if (work && (s.role === 'drl' || s.role === 'head')) return { ...s, role: y > lo[1] + (hi[1] - lo[1]) * .4 ? 'head' : 'body' }
       const off = s.role === 'drl' ? x < hi[0] - end * 2.5 && !high : ['head', 'fog'].includes(s.role) ? x < hi[0] - end : s.role === 'tail' ? x > lo[0] + end && !high : false
       return off ? { ...s, role: 'body' } : s }) }
   // the orange lamps' groups: one with a lamp at an end of the vehicle is its indicators (each side's turn signals, the
@@ -259,6 +262,64 @@ export function placePair(truck, trailer, opts, ramp = null) {
   return { truck: rest.filter(p => p.group === 'truck'), trailer: rest.filter(p => p.group === 'trailer'), hinge, axle: r3((gb.lo[0] + gb.hi[0]) / 2),
     axles: groundAxles(rest.filter(p => p.group === 'truck')), ramp: rest.filter(p => p.group === 'ramp'), rampPivot: pv.length ? mid(box3(pv)).map(r3) : null }
 }
+// A machine of several parts that turn on pins (an excavator: its tracks, the upper house, boom, stick, bucket, the
+// bucket's links and the hydraulic cylinders), drawn as a file a part, all in one frame (as they stand together, in
+// whatever pose they were drawn), with a blue (#0000FF) cylinder at every joint in each of the two parts it joins.
+// groups: [{ name, shapes, kind }]: kind 'part' (the default), 'cyl' a hydraulic cylinder (split into its barrel, the
+// pieces nearer its first joint, and its rod; name.barrel, name.rod) or 'links' (separate links in one file, each piece
+// with the pair of the file's joints whose middle it is nearest: name.a-b, a and b the groups at its two ends). Placed
+// as one (one scale, one direction). { parts: { name: parts }, joints: { 'a|b': [x, y, z] } }: each joint the middle of
+// its pins (two cylinders side by side on one line: the middle of them), keyed by the two groups' names (sorted; a
+// cylinder's or links' own name, not its pieces'). The pins are drawn grey (PIN), once a joint, in the first of the
+// groups (in the order given)
+export function placeJointed(groups, opts) {
+  const tagged = groups.flatMap(({ name, shapes }) => shapes.map(s => ({ ...s, group: name })))
+  const P = placeShapes(tagged, opts)
+  const abs = p => p.v.map(v => v.map((w, k) => w + p.at[k])), dist = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]))
+  // the pins: each blue piece, its group, centre and length (its longest side)
+  const pins = P.filter(p => p.role === 'pivot').flatMap(p => pieces({ v: abs(p), f: p.f }).map(q => { const b = box3(q.v); return { group: p.group, at: mid(b), q, len: Math.max(...b.hi.map((v, k) => v - b.lo[k])) } }))
+  // (pins of two groups in one place: a joint; .02 game units apart at most)
+  const order = groups.map(g => g.name), J = []
+  for (const pin of pins) { const j = J.find(j => dist(j.at, pin.at) < .02 && !j.pins.some(q => q.group === pin.group)); if (j) j.pins.push(pin); else J.push({ at: pin.at, pins: [pin] }) }
+  const lone = J.filter(j => j.pins.length < 2)
+  if (lone.length) console.warn(`${lone.length} blue pin(s) with nothing on the other side: ${lone.map(j => `${j.pins[0].group} at ${j.at.map(r3)}`).join(', ')}`)
+  const joints = {}, byKey = {}
+  for (const j of J.filter(j => j.pins.length >= 2)) {
+    const key = [...new Set(j.pins.map(p => p.group))].sort().join('|'); (byKey[key] ??= []).push(j.at)
+    j.key = key
+  }
+  for (const [k, L] of Object.entries(byKey)) joints[k] = L.reduce((a, b) => a.map((v, i) => v + b[i] / L.length), [0, 0, 0]).map(r3)
+  // (each joint's longest pin drawn, in the first group of the joint (in the order given), grey)
+  const drawn = J.filter(j => j.pins.length >= 2).map(j => {
+    const first = j.pins.slice().sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group))[0].group
+    const best = j.pins.slice().sort((a, b) => b.len - a.len)[0], m = mid(box3(best.q.v))
+    return { group: first, name: 'pin', from: 'pin', color: PIN, role: 'body', at: m.map(r3), v: best.q.v.map(p => p.map((v, k) => r3(v - m[k]))), f: best.q.f }
+  })
+  const out = {}, rest = [...P.filter(p => !MARKS.has(p.role)), ...drawn]
+    for (const { name, kind = 'part' } of groups) {
+    const mine = rest.filter(p => p.group === name)
+    if (kind === 'part') { out[name] = mine; continue }
+    const split = mine.flatMap(p => p.name === 'pin' ? [{ p, c: p.at }] : pieces({ v: abs(p), f: p.f }).map(q => { const m = mid(box3(q.v)); return { p: { ...p, at: m.map(r3), v: q.v.map(v => v.map((w, k) => r3(w - m[k]))), f: q.f }, c: m } }))
+    if (kind === 'cyl') {
+      // (the barrel: nearer the cylinder's first joint (its foot: the joint with the group given first), the rod the other)
+      // (two cylinders side by side: each piece goes by its nearest joint)
+      const mj = J.filter(j => j.key?.split('|').includes(name)), rank = j => Math.min(...j.key.split('|').map(g => order.indexOf(g)))
+      const foot = mj.slice().sort((a, b) => rank(a) - rank(b))[0].key
+      for (const { p, c } of split) { const near = mj.slice().sort((a, b) => dist(c, a.at) - dist(c, b.at))[0]; (out[`${name}.${near.key === foot ? 'barrel' : 'rod'}`] ??= []).push(p) }
+    } else {
+      const mj = J.filter(j => j.key?.split('|').includes(name)), pairs = mj.flatMap((a, i) => mj.slice(i + 1).map(b => [a, b]))
+      const label = ([a, b]) => [a, b].map(j => j.key.split('|').find(g => g !== name)).sort().join('-')
+      for (const { p, c } of split) {
+        const i = pairs.map(([a, b]) => dist(c, a.at.map((v, k) => (v + b.at[k]) / 2))).reduce((m, d, k, A) => d < A[m] ? k : m, 0);
+        (out[`${name}.${label(pairs[i])}`] ??= []).push(p)
+      }
+    }
+  }
+  // (named again within each part)
+  for (const k of Object.keys(out)) { const n = {}; out[k] = out[k].map(p => ({ ...p, name: `${p.role === 'body' ? 'body' : p.name.replace(/\d+$/, '')}${n[p.role] = (n[p.role] ?? 0) + 1}` })) }
+  return { parts: out, joints }
+}
+
 // a truck's axles (x): the middles of its frontmost and rearmost wheels on the ground (the pieces of its parts that stand
 // on it: one part may hold several wheels; a lifted axle's wheels, clear of the ground, are not counted), or null
 function groundAxles(parts) {
@@ -302,6 +363,15 @@ if (import.meta.main) {
       out(R.truck, name, `\n// where the trailer is hinged (the green cylinders' centre), and where its wheels run (x; the middle of them)\nexport const HINGE = [${R.hinge.map(num).join(', ')}]\nexport const TRAILER_AXLE = ${num(R.axle)}\n// the truck's own axles (x): front, rear\nexport const AXLES = [${(R.axles ?? [0, 0]).map(num).join(', ')}]\n`)
       out(R.trailer, `${name}-trailer`, `\n// (drawn in the truck's frame: ${name}.js's HINGE is where it turns)\n`)
     }
+  } else if (a.includes('--part')) {
+    // --part <name> <obj> [mtl] (and --cyl, --links the same), as many as there are: a jointed machine, a file a part
+    // (placeJointed), <name>-<part>.js each (a cylinder's barrel and rod, the links one each), and <name>-joints.js
+    const fl = i => a.slice(i + 2).filter((u, j, A) => /\.(obj|mtl)$/i.test(u) && A.slice(0, j).every(w => /\.(obj|mtl)$/i.test(w))).slice(0, 2)
+    const G = a.flatMap((t, i) => ({ '--part': 'part', '--cyl': 'cyl', '--links': 'links' })[t] ? [{ name: a[i + 1], kind: ({ '--part': 'part', '--cyl': 'cyl', '--links': 'links' })[t], shapes: read(...fl(i)) }] : [])
+    const R = placeJointed(G, { ...opts, work: a.includes('--work') })
+    for (const [k, parts] of Object.entries(R.parts)) out(parts, `${name}-${k.replace('.', '-')}`, `\n// (drawn in the machine's frame, as it was drawn: ${name}-joints.js says where it turns)\n`)
+    writeFileSync(join(dir, `${name}-joints.js`), `// ${name}'s joints (scripts/model-import.js --part): where its parts turn on their pins, in the machine's frame, as\n// drawn; keyed by the two parts' names\nexport const JOINTS = {\n${Object.entries(R.joints).map(([k, v]) => `  '${k}': [${v.map(num).join(', ')}],`).join('\n')}\n}\n`)
+    console.log(`${name}-joints.js: ${Object.keys(R.joints).join(', ')}`)
   } else if (a.includes('--bed')) {
     // --bed <obj> [mtl] --cylinder <obj> [mtl]: a dump truck, its bed and its tipping cylinder: <name>.js, <name>-bed.js,
     // <name>-barrel.js and <name>-rod.js
