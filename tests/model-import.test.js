@@ -310,8 +310,10 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     const paintOf = t => t.children.find(c => c.geometry === T.paint).material.color.getHex()
     expect(paintOf(dumper(1))).toBe(DUMPER_PAINT[1]); expect(paintOf(dumper(DUMPER_PAINT.length))).toBe(IFK_BLUE)
     expect(DUMPER_PAINT.every(c => (c >> 16) - (c & 0xff) < 0x80 || (c >> 8 & 0xff) > 0x50)).toBe(true)
-    ud.setSponsor(true); expect(ud.jokerit).toBe(true); expect(paint.visible).toBe(false); expect(g.children[0].geometry).toBe(J.rest)
-    ud.setSponsor(false); expect(paint.visible).toBe(true); expect(g.children[0].geometry).toBe(T.rest)
+    // (the body without its reversing lights: parts.js splitReverse)
+    const { splitReverse } = await import('../src/assets/vehicles/parts.js')
+    ud.setSponsor(true); expect(ud.jokerit).toBe(true); expect(paint.visible).toBe(false); expect(g.children[0].geometry).toBe(splitReverse(J.rest).body)
+    ud.setSponsor(false); expect(paint.visible).toBe(true); expect(g.children[0].geometry).toBe(splitReverse(T.rest).body)
     // the hazards and the beacon blink; the side markers lit, blinking with the turn signals
     const { BLINK_ON, MARK_ON } = await import('../src/assets/vehicles/lights.js')
     const lit = () => g.children.filter(c => c.material === BLINK_ON).length

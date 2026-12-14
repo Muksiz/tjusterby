@@ -11,7 +11,7 @@
 // Each shape's colour says what it is: pure white #FFFFFF the headlights, #FAFAFA daytime running lights (lit dimmer),
 // yellow #FFDD00 fog lights (lit dimly, at night only), pure red #FF0000 the tail lights, pure orange #FF8000
 // indicators or flashers, magenta #FF00FF (or the --tint colour) the paint, tinted per car, cyan #00FFFF (or --tint2)
-// the second paint; #FEFEFE (exactly) reverse lights, which never light: body; #FBFBFB (exactly) a sign board, such
+// the second paint; #FEFEFE (exactly) reverse lights: body (the game draws them apart and lights them while it reverses: parts.js); #FBFBFB (exactly) a sign board, such
 // as a bus's route number display (sign); pure green #00FF00 the hinge of a truck and its trailer (two files, --trailer:
 // a cylinder in each, where they couple; not drawn); pure blue #0000FF the pivots of a dump truck's tipping cylinder
 // (--bed, --cylinder: one on the frame, one on the bed, two on the cylinder; not drawn); spring green #00FF80 the mount
