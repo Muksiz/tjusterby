@@ -341,16 +341,17 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     ])), { length: 10 })
     expect(P.filter(p => p.role === 'drl').map(p => Math.round(p.at[0]))).toEqual([3]); expect(P.some(p => p.role === 'head')).toBe(false)
   })
-  test("a machine's lamps (--work): white up high work lamps front and back, low white headlights only at the front and lettering elsewhere, red tail lights anywhere in the back half", () => {
+  test("a machine's lamps (--work): white (reverse-light white too) up high work lamps front and back, low white headlights only at the front and lettering elsewhere, red tail lights anywhere in the back half", () => {
     // (a tractor 100 long, its front at -x: linkage behind its fenders, so its tail lights sit 15 in from the back)
     const P = placeShapes(parseObj(tinkerObj([
       [0x61676a, [[-50, 50, -10, 10, 1, 30]]],
       [0xffffff, [[-51, -50, 4, 6, 8, 10]]], // a headlight in the bonnet, low
       [0xfafafa, [[-20, -19, 4, 6, 28, 30], [20, 21, 4, 6, 28, 30], [0, 2, -11, -10, 3, 6]]], // roof lamps front and back, a low letter
       [0xff0000, [[34, 35, 4, 6, 12, 14]]], // a tail light on the fender
+      [0xfefefe, [[39, 40, 4, 6, 27, 29]]], // a reverse-light white lamp up at the back of the roof: a work lamp facing back
     ])), { length: 10, work: true })
     const xs = role => P.filter(p => p.role === role).map(p => Math.round(p.at[0])).sort((a, b) => a - b)
-    expect(xs('head')).toEqual([-2, 2, 5]); expect(xs('tail')).toEqual([-3]); expect(xs('drl')).toEqual([])
+    expect(xs('head')).toEqual([-4, -2, 2, 5]); expect(xs('tail')).toEqual([-3]); expect(xs('drl')).toEqual([])
     // (without it: the roof lamps are running lights at most, the red one paint)
     const Q = placeShapes(parseObj(tinkerObj([[0x61676a, [[-50, 50, -10, 10, 1, 30]]], [0xff0000, [[34, 35, 4, 6, 12, 14]]]])), { length: 10 })
     expect(Q.some(p => p.role === 'tail')).toBe(false)

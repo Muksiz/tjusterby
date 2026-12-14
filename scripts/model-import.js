@@ -124,10 +124,11 @@ export function placeShapes(shapes, { length, scale = null, tint = null, tint2 =
       // and up high, in the top fifth, running lights and tail lights anywhere along it: the marker lamps at the front and
       // the back of a body's roof, a rubbish truck's container)
       const high = y > lo[1] + (hi[1] - lo[1]) * .8
-      // (opts.work: a machine's work lamps, headlight (or running-light) white anywhere above .4 of its height, front or
+      // (opts.work: a machine's work lamps, headlight (or running-light, or reverse-light) white anywhere above .4 of its height, front or
       // back, lit as headlights; lower down, running-light white is lettering and headlight white headlights as ever)
       const up = y > lo[1] + (hi[1] - lo[1]) * .4
-      if (work && (s.role === 'drl' || s.role === 'head') && up) return { ...s, role: 'head' }
+      // (reverse-light white up there too: a machine's work lamps facing back)
+      if (work && (s.role === 'drl' || s.role === 'head' || (s.role === 'body' && s.color === REVERSE)) && up) return { ...s, role: 'head' }
       if (work && s.role === 'drl') return { ...s, role: 'body' }
       // (and its tail lights anywhere in its back half: a tractor's sit on its fenders, ahead of its linkage)
       if (work && s.role === 'tail') return x < (lo[0] + hi[0]) / 2 ? s : { ...s, role: 'body' }

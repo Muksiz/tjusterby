@@ -38,10 +38,9 @@ export const rest = merge([
   part(shape(S.body24), 0xe92d1d, { x: -.707, y: 2.713, z: 0 }), // obj_21
   part(shape(S.body25), 0xa7adb1, { x: -.964, y: 1.277, z: 0 }), // obj_16
   part(shape(S.body26), 0x2b2e31, { x: -1.158, y: 1.277, z: 0 }), // obj_1
-  part(shape(S.body27), 0xfefefe, { x: -1.695, y: 3.978, z: 0 }), // obj_26
-  part(shape(S.body28), 0x2b2e31, { x: -2.157, y: 2.356, z: -1.492 }), // obj_23
-  part(shape(S.body29), 0x2b2e31, { x: -2.157, y: 2.356, z: 1.434 }), // obj_24
-  part(shape(S.body30), 0x61676a, { x: -2.216, y: 1.174, z: 0 }), // obj_20
+  part(shape(S.body27), 0x2b2e31, { x: -2.157, y: 2.356, z: -1.492 }), // obj_23
+  part(shape(S.body28), 0x2b2e31, { x: -2.157, y: 2.356, z: 1.434 }), // obj_24
+  part(shape(S.body29), 0x61676a, { x: -2.216, y: 1.174, z: 0 }), // obj_20
 ])
 
 // the headlights
@@ -50,6 +49,7 @@ export const front = merge([
   part(shape(S.head2), 0xffffff, { x: 2.928, y: 1.552, z: .448 }), // obj_5_2
   part(shape(S.head3), 0xfafafa, { x: .416, y: 3.978, z: -.552 }), // obj_27_2
   part(shape(S.head4), 0xfafafa, { x: .416, y: 3.978, z: .552 }), // obj_27_1
+  part(shape(S.head5), 0xfefefe, { x: -1.695, y: 3.978, z: 0 }), // obj_26
 ])
 
 // the daytime running lights (dimmer than the headlights): none
