@@ -2,7 +2,7 @@
 // them. Only the model: where the trees stand and how they are drawn is world/nature.js (instanced) and
 // world/scenery.js (merged chunk meshes with three LOD tiers).
 import * as THREE from 'three/webgpu'
-import { uniform, renderGroup, If, attribute, max, sin, cos, positionLocal, positionGeometry } from 'three/tsl'
+import { uniform, renderGroup, If, attribute, max, dot, mix, instanceIndex, positionLocal, positionGeometry } from 'three/tsl'
 import { standardMat } from '../../world/material.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -89,18 +89,33 @@ export function trunkGeo() {
 export const TRUNK_H = [1.6, 6.2, 3.8], TRUNK_R = [.36, .3, .24]
 export const BARK = [0x5b4330, 0x8a5a3a, 0xe8e6de]
 
-// the wind's clock (advanced by the world each frame), and a crown material that sways with it: instanced crowns
-// lean a little, more the higher up, each tree in its own phase
+// Grass keeps its own clock. Tree crowns blend two slow waves shared by both boards.
+// Weights are scaled to 12 units of flexible height so they fit in normalized shorts.
 export const wind = uniform(0).setGroup(renderGroup)
+export const FLEX_HEIGHT = 12
+export const breeze = uniform(new THREE.Vector2()).setGroup(renderGroup)
+export function updateBreeze(t, autumn, winter, enabled) {
+  const b = breeze.value
+  if (!enabled || winter >= 1) return b.set(0, 0)
+  const strength = (.009 + .006 * autumn) * (1 - winter) * FLEX_HEIGHT
+  return b.set(Math.sin(t * .69) * strength, Math.sin(t * .93 + .8) * strength)
+}
+
+function lean(amount) {
+  const d = amount.toVar()
+  positionLocal.x.addAssign(d)
+  positionLocal.z.addAssign(d.mul(.45))
+}
+
 export function swaying(mat) {
   mat.fx.sway = {
     key: 'tree-inst-sway',
     post(builder) {
       if (!builder.object?.isInstancedMesh) return
-      const ph = positionLocal.x.mul(0.071).add(positionLocal.z.mul(0.053))
-      const k = max(positionGeometry.y.sub(1.2), 0.0)
-      positionLocal.x.addAssign(sin(wind.mul(1.3).add(ph)).mul(0.05).mul(k))
-      positionLocal.z.addAssign(cos(wind.mul(1.05).add(ph.mul(1.3))).mul(0.035).mul(k))
+      // Airport trees share a model. Give each instance a stable blend across its whole crown.
+      const blend = instanceIndex.toFloat().mul(.618).fract()
+      const k = max(positionGeometry.y.sub(1.2), 0).mul(1 / FLEX_HEIGHT)
+      lean(mix(breeze.x, breeze.y, blend).mul(k))
     },
   }
   return mat
@@ -108,7 +123,7 @@ export function swaying(mat) {
 export const crownMat = () => swaying(standardMat({ vertexColors: true, roughness: .9, flatShading: true }))
 
 // Material for merged non-instanced tree-chunk meshes (world/treechunks.js): vertex colours, flat shading, and
-// optional wind sway driven by a per-vertex vec2 aSway (x: height weight, 0 on trunks; y: phase) gated by uSway
+// optional wind sway driven by a per-vertex vec2 aSway (wave weights, both zero on trunks) gated by uSway
 // (stored at mat.userData.uSway so quality switches can toggle sway live).
 export function chunkTreeMat({ sway = true } = {}) {
   const mat = standardMat({ vertexColors: true, roughness: .92, flatShading: true })
@@ -122,10 +137,7 @@ export function chunkTreeMat({ sway = true } = {}) {
     key: 'treechunk-sway',
     pre() {
       const aSway = attribute('aSway', 'vec2')
-      If(uSway.greaterThan(0.5).and(aSway.x.greaterThan(0.0)), () => {
-        positionLocal.x.addAssign(sin(wind.mul(1.3).add(aSway.y)).mul(0.05).mul(aSway.x))
-        positionLocal.z.addAssign(cos(wind.mul(1.05).add(aSway.y.mul(1.3))).mul(0.035).mul(aSway.x))
-      })
+      If(uSway.greaterThan(.5), () => lean(dot(aSway, breeze)))
     },
   }
   return mat

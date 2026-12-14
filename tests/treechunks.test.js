@@ -4,7 +4,7 @@
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
 import {
-  crownGeos, lod1CrownGeos, lod2CrownGeos, trunkGeo, chunkTreeMat, crownMat, wind, BIRCH, LEAVES,
+  crownGeos, lod1CrownGeos, lod2CrownGeos, trunkGeo, chunkTreeMat, crownMat, wind, updateBreeze, FLEX_HEIGHT, BIRCH, LEAVES,
 } from '../src/assets/nature/tree.js'
 import { CHUNK, SUPER, SUPER_CELLS, superRange, treeChunkLod, packTreeChunk } from '../src/world/treechunks.js'
 import { CROWN } from '../src/world/forest.js'
@@ -82,6 +82,42 @@ describe('tree assets and LOD geometries', () => {
     }
   })
 
+  test('a slow seasonal breeze fades to rest in winter and when disabled', () => {
+    const summer = updateBreeze(1, 0, 0, true).clone()
+    const autumn = updateBreeze(1, 1, 0, true).clone()
+    expect(autumn.length()).toBeGreaterThan(summer.length())
+    expect(updateBreeze(1, 1, .5, true).length()).toBeCloseTo(autumn.length() / 2)
+    let previous = autumn
+    for (let i = 1; i <= 200; i++) {
+      const b = updateBreeze(1 + i / 10, 1, 0, true)
+      expect(Math.max(Math.abs(b.x), Math.abs(b.y))).toBeLessThanOrEqual(.015 * FLEX_HEIGHT)
+      expect(b.distanceTo(previous)).toBeLessThan(.022)
+      previous = b.clone()
+    }
+    expect(previous.distanceTo(autumn)).toBeGreaterThan(.01)
+    expect(updateBreeze(1, 1, 1, true).length()).toBe(0)
+    expect(updateBreeze(1, 1, 0, false).length()).toBe(0)
+  })
+
+  test('some trees stay sheltered and each moving crown blends the same waves from base to tip', () => {
+    let still = 0
+    const trees = mockTrees(0, 0)
+    for (const tree of trees) {
+      const sw = packTreeChunk([tree], () => 0).attributes.aSway
+      let blend
+      for (let i = 0; i < sw.count; i++) {
+        const weight = sw.getX(i) + sw.getY(i)
+        if (!weight) continue
+        expect(weight).toBeLessThanOrEqual(1)
+        blend ??= sw.getX(i) / weight
+        expect(Math.abs(sw.getX(i) - weight * blend)).toBeLessThan(.001)
+      }
+      if (blend == null) still++
+    }
+    expect(still).toBeGreaterThan(0)
+    expect(still).toBeLessThan(trees.length)
+  })
+
   test('packing preserves the shading and turns rooted forks with the crown', () => {
     for (let kind = 0; kind < 3; kind++) {
       const at = a => packTreeChunk([{ x: 0, z: 0, s: 1, kind, a }], () => 0).attributes
@@ -94,6 +130,7 @@ describe('tree assets and LOD geometries', () => {
         if (color.getY(i) > color.getX(i)) greens.add(color.getY(i))
         else {
           expect(aSway.getX(i)).toBe(0)
+          expect(aSway.getY(i)).toBe(0)
           if (Math.hypot(p.getX(i), p.getZ(i)) > .5) forks++
         }
       }
@@ -223,7 +260,8 @@ describe('packTreeChunk', () => {
     // LOD 0 includes aSway (positive on upper crowns, 0 on trunks); LOD 1/2 omit unused aSway
     const sw = g0.attributes.aSway
     expect(sw).toBeTruthy()
-    expect(sw.array).toBeInstanceOf(Float32Array)
+    expect(sw.array).toBeInstanceOf(Uint16Array)
+    expect(sw.normalized).toBe(true)
     let posSway = 0, zeroSway = 0
     for (let i = 0; i < sw.count; i++) {
       if (sw.getX(i) > 0) posSway++
