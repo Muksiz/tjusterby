@@ -8,6 +8,29 @@ import { smooth, clamp, lerp } from './geo.js'
 import { part, merge, box, MAT, mesh } from './kit.js'
 
 export const HAMMARS = [556, 243]
+// how deep the water must be under the rowboat's loop
+export const BOAT_DEEP = 1.2
+
+// An ellipse { x, z, rx, rz } round (cx, cz), within the sunk village (R), along which every point, and the boat's
+// length (3 units) and beam each way round it, has ground deeper than BOAT_DEEP (y(x, z): the ground's height once the
+// sea is up): the widest that fits, the nearest the middle among those; false if none does
+export function rowingLoop(y, cx, cz, R) {
+  const deep = (x, z) => [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([u, v]) => y(x + u, z + v) < -BOAT_DEEP)
+  const fits = (x, z, rx, rz) => { for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; if (!deep(x + Math.sin(a) * rx, z + Math.cos(a) * rz)) return false } return true }
+  for (const f of [1, .85, .7, .55, .4, .3]) {
+    const rx = 14 * f, rz = 10 * f
+    let best = null
+    // (centres every 4 units out from the middle, the middle itself first)
+    const n = Math.floor(R * .6 / 4)
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      const dx = i * 4, dz = j * 4, d = Math.hypot(dx, dz)
+      if (d + rx > R * .9 || (best && d >= best.d)) continue
+      if (fits(cx + dx, cz + dz, rx, rz)) best = { x: cx + dx, z: cz + dz, rx, rz, d }
+    }
+    if (best) return { x: best.x, z: best.z, rx: best.rx, rz: best.rz }
+  }
+  return false
+}
 // R: reach of the sea; H: how high it rises in the middle (land lower than that goes under); FLOOR: new sea bed
 const FLOOR = -3.4, ISLE = .3
 
@@ -116,6 +139,13 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
   const extras = []
   const setExtras = k => { for (const e of extras) { e.o.position.y = e.y - e.drop * (e.keep ? k : smooth(0, .85, k)); if (!e.keep) e.o.visible = k < 1 } }
 
+  // the boat's loop once the sea is up: an ellipse round the sunk village whose every point, the boat's length and beam
+  // round it too, is over water BOAT_DEEP deep or more (the islands left, the mast's and the causeways, stay out of its
+  // way): the widest such, nearest the middle; false if there is none
+  let loop = null
+  const finalY = (x, z) => { const y0 = L.height(x, z), t = isleAt?.(x, z, y0); return t ?? lerp(y0, Math.min(y0, FLOOR), sinkW(x, z, y0)) }
+  const rowLoop = () => rowingLoop(finalY, cx, cz, R)
+
   let on = false, k = 0
   const apply = () => {
     setGround(k); setItems(k); setExtras(k)
@@ -154,6 +184,8 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
     },
     // o sinks with Hammars
     add(o) { extras.push({ o, y: o.position.y, drop: Math.max(4, o.position.y - FLOOR) + 8 }); setExtras(k) },
+    // the rowboat's loop once the sea is up (rowingLoop), or false where it has none
+    boatLoop: () => (loop ??= rowLoop()),
     get on() { return on },
     // done: the water has finished rising
     get done() { return on && k >= 1 },
@@ -168,11 +200,12 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
           emit.puff(cx + Math.cos(a) * r, .3, cz + Math.sin(a) * r, { color: 0xe8f4f8, size: 1.6, grow: 4, life: 1.2, rise: 2, alpha: .8 })
         }
       }
-      boat.visible = k > .9 && !iceOn
+      boat.visible = k > .9 && !iceOn && (loop ??= rowLoop()) !== false
       if (boat.visible) {
-        const bx = cx - 6 + Math.sin(t * .09) * 14, bz = cz + 4 + Math.cos(t * .07) * 10
+        // (round its loop, bow first: rotation.y turns +x, the bow, to the way it goes)
+        const a = t * .06, bx = loop.x + Math.sin(a) * loop.rx, bz = loop.z + Math.cos(a) * loop.rz
         boat.position.set(bx, -.35 + Math.sin(t * 1.7) * .12, bz)
-        boat.rotation.set(Math.sin(t * 1.3) * .05, t * .09, Math.sin(t * 1.1) * .06)
+        boat.rotation.set(Math.sin(t * 1.3) * .05, Math.atan2(Math.sin(a) * loop.rz, Math.cos(a) * loop.rx), Math.sin(t * 1.1) * .06)
       }
     },
   }

@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { PLOT, plotD, onPlot, levelPlot, clearPlot, plotPoly } from '../src/world/airport.js'
 import { AIR } from '../src/data.js'
 import { fromRunway, OLD_AT, DC_SPOTS } from '../src/world/land.js'
-import { buildFlood } from '../src/world/flood.js'
+import { buildFlood, rowingLoop, BOAT_DEEP } from '../src/world/flood.js'
 import { buildGem, stageView, inGem } from '../src/world/gem.js'
 
 describe('the airport plot', () => {
@@ -86,6 +86,35 @@ describe("Hammars' flood on a ground in chunks", () => {
     expect(f.groundY(480, 500, 2)).toBeLessThan(1)
     expect(f.groundY(520, 520, 2)).toBeLessThan(0)
     expect(mast.position.y).toBeLessThan(1)
+  })
+  test('the rowboat keeps to deep water, clear of the island left round the mast', () => {
+    const { f } = make()
+    const mast = new THREE.Object3D(); mast.position.set(500, 2, 500)
+    f.island(mast, 0)
+    f.set(true, true)
+    const o = f.boatLoop()
+    expect(o).toBeTruthy()
+    for (let i = 0; i < 72; i++) {
+      const a = i / 72 * Math.PI * 2, x = o.x + Math.sin(a) * o.rx, z = o.z + Math.cos(a) * o.rz
+      expect(f.groundY(x, z, 2)).toBeLessThan(-BOAT_DEEP)
+    }
+  })
+})
+
+describe("the rowboat's loop (flood.js rowingLoop)", () => {
+  // (sea 3 deep, with an island: y(x, z) the ground's height)
+  const sea = isles => (x, z) => isles.some(([ix, iz, r]) => Math.hypot(x - ix, z - iz) < r) ? 1 : -3
+  test('round the middle in open water, at its widest', () => {
+    const o = rowingLoop(sea([]), 0, 0, 58)
+    expect(o).toEqual({ x: 0, z: 0, rx: 14, rz: 10 })
+  })
+  test('moved or made smaller round an island in the way, never over land', () => {
+    const y = sea([[0, 10, 6], [12, 0, 5]]), o = rowingLoop(y, 0, 0, 58)
+    expect(o).toBeTruthy()
+    for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2; expect(y(o.x + Math.sin(a) * o.rx, o.z + Math.cos(a) * o.rz)).toBeLessThan(0) }
+  })
+  test('none where it is all land', () => {
+    expect(rowingLoop(() => 2, 0, 0, 58)).toBe(false)
   })
 })
 
