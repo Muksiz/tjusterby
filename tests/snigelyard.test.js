@@ -8,7 +8,8 @@ import { describe, test, expect } from 'bun:test'
 import { articulate } from '../src/world/vehicles.js'
 import { lastbil, KINGPIN } from '../src/assets/vehicles/tanker.js'
 import { Path, sampleCurve } from '../src/world/geo.js'
-import { SNIGEL_TANK as T, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD as Y } from '../src/world/land.js'
+import { radiusAt } from '../src/world/corners.js'
+import { SNIGEL_TANK as T, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD as Y, snigelTankWays } from '../src/world/land.js'
 
 const K = .7
 // how far a point is inside an island (> 0) or outside it (< 0): the rectangles and the shop's disc
@@ -21,8 +22,9 @@ const offAsphalt = ([x, z]) => { const [x0, , z0, z1] = T.lot; return Math.min(x
 // the tankers' ways in the lot (fleet.js inn and outt, without their ends on the street)
 const { c: [cx, cz], r: rr } = T.round
 const arc = Array.from({ length: 17 }, (_, i) => [cx + Math.cos(-Math.PI * i / 16) * rr, cz + Math.sin(-Math.PI * i / 16) * rr])
-const tankIn = [T.turnIn, T.mouthIn, [9.6, T.inZ - 1], [T.wait, T.inZ], [-9, T.inZ], [-12.8, T.inZ - .8], [-15.6, 8.8], [-16.8, 5], T.park]
-const tankOut = [T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + .6, 12.5], [cx - rr + 3, 16.4], [cx - rr + 8, T.outZ], [4, T.outZ], [10, T.outZ - .5], T.mouthOut, T.turnOut]
+const W = snigelTankWays()
+const tankIn = [...W.inn, [-9, T.inZ], [-12.8, T.inZ - .8], [-15.6, 8.8], [-16.8, 5], T.park]
+const tankOut = [T.park, ...arc.slice(1), [cx - rr, 7.5], [cx - rr + .6, 12.5], [cx - rr + 3, 16.4], [cx - rr + 8, T.outZ], ...W.out]
 // (in, backing out of the bay, out: each its own curve, as they are driven)
 const lane = plan => {
   const xz = ps => ps.map(p => [p[0], p[1]]), back = plan.back ? [plan.inn.at(-1), ...plan.back] : null
@@ -67,6 +69,12 @@ describe("Snigel's yard", () => {
     // and the shop well inside its disc
     const [w, d] = Y.shop.size
     expect(Math.hypot(w / 2 + .2, d / 2 + .2)).toBeLessThan(Y.disc - .3)
+  })
+  test('the tankers turn in off Snigels infart and out onto it in long curves, never tighter than 7.5', () => {
+    for (const w of [W.inn, W.out]) for (let i = 1; i < w.length - 1; i++) expect(radiusAt(w, i)).toBeGreaterThan(7.5)
+    // (each from the street's own lane: in off the near one, out onto the far one, 1.3 either side of its middle)
+    expect(Math.hypot(W.inn[0][0] - W.leave[0], W.inn[0][1] - W.leave[1])).toBeCloseTo(1.3, 5)
+    expect(Math.hypot(W.out.at(-1)[0] - W.join[0], W.out.at(-1)[1] - W.join[1])).toBeCloseTo(1.3, 5)
   })
   test('the canopy stands clear of the tankers: east of where they stand at the lids', () => {
     // (the roof 17 wide over the islands; a tanker at T.park, 2.6 wide at full size)

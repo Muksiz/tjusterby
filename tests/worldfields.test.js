@@ -6,6 +6,7 @@ import { describe, expect, test, afterAll } from 'bun:test'
 import { mainMap, mainRoutes, mainBoard, restoreMap } from './mainmap.js'
 import { ringsOf } from '../src/world/roadland.js'
 import { SITES, SNIGEL_TANK, snigelAt } from '../src/world/land.js'
+import { radiusAt } from '../src/world/corners.js'
 
 afterAll(restoreMap)
 
@@ -65,6 +66,16 @@ describe('Snigel', () => {
     const Q = R.lastbil.find(P => P.zone != null), B = R.lastbilHem.find(P => P.zoneEnd != null)
     expect(fold(Q, Q.len - 75, Q.len)).toBeLessThan(1.75)
     expect(fold(B, 0, 130)).toBeLessThan(1.75)
+  })
+  test('turns in off Snigels infart and back out onto it in long, wide curves, not round a corner', () => {
+    // (the lane driven on Snigel's side of the roundabout, from the street to the lids and from the lids back to it:
+    // no bend tighter than 5; the loop round the shop is 10.5)
+    const Q = R.lastbil.find(P => P.zone != null), B = R.lastbilHem.find(P => P.zoneEnd != null)
+    for (const [P, s0, s1] of [[Q, Q.len - 75, Q.len - 3], [B, 3, 130]]) {
+      const pts = []
+      for (let sv = s0; sv <= s1; sv += .5) { const p = drive(P, sv); pts.push([p[0], p[2], P.ids[P.index(sv)]]) }
+      for (let i = 1; i < pts.length - 1; i++) if (pts[i][2] !== 'ring' && loc([pts[i][0], 0, pts[i][1]])[0] < 22) expect(radiusAt(pts, i)).toBeGreaterThan(5)
+    }
   })
   test('the next one waits inside the mouth on the way in, clear of the way out', () => {
     const Q = R.lastbil.find(P => P.zone != null), B = R.lastbilHem.find(P => P.zoneEnd != null)

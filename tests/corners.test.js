@@ -127,9 +127,8 @@ describe('the fleets on the main map', () => {
       const L = driven(P), K = 8, W = 48
       for (let i = W; i < L.length - W; i++) {
         const id = L[i][2]
-        // (on the streets: not a car park, a haul track, a roundabout's ring or a turning loop, nor a site's own
-        // driveway (Snigels infart, Biltemas infart), where they crawl in to its forecourt, drawn as it is)
-        if (!id || ['lot', 'field', 'ring', 'loopin', 'loopout'].includes(id) || id.endsWith(' infart')) continue
+        // (on the streets, a site's own driveway too: not a car park, a haul track, a roundabout's ring or a turning loop)
+        if (!id || ['lot', 'field', 'ring', 'loopin', 'loopout'].includes(id)) continue
         n++
         const R = 2 / (ang(h(L[i - K], L[i]), h(L[i], L[i + K])) || 1e-9)
         if (R >= 2.5) continue

@@ -15,7 +15,7 @@ import { clamp, lerp, smooth } from './geo.js'
 export const SPURS = [
   { name: 'Kungsportens parkering', lots: [KUNGS_LOT, KUNGS_MEET], at: (x, z) => KUNGS_LOT.at(x, z), end: [17.04, 8], out: [27.67, 3.08], type: 'vag' },
   // (Snigel's road at least 15 long past the ring's edge: room for the cars and tankers to turn in and out, len)
-  { name: 'Snigels infart', lots: [SNIGEL_PUMPS, SNIGEL_MEET], at: (x, z) => SNIGEL_PUMPS.at(x, z), end: [9.29, 2.24], out: [15.14, .78], type: 'vag', ring: true, len: [24, 48], site: 'snigel', face: 'snigelFace', rect: [SNIGEL_TANK.lot[0], SNIGEL_TANK.lot[1], SNIGEL_TANK.lot[2], SNIGEL_TANK.lot[3]] },
+  { name: 'Snigels infart', lots: [SNIGEL_PUMPS, SNIGEL_MEET], at: (x, z) => SNIGEL_PUMPS.at(x, z), end: SNIGEL_TANK.road[0], out: SNIGEL_TANK.road[1], type: 'vag', ring: true, len: [24, 48], site: 'snigel', face: 'snigelFace', rect: [SNIGEL_TANK.lot[0], SNIGEL_TANK.lot[1], SNIGEL_TANK.lot[2], SNIGEL_TANK.lot[3]], apron: SNIGEL_TANK.apron },
   // (Biltema: no lot for the road cars, only its own road in, the dump trucks' coffee stop. Its car park, sites.js
   // biltema, runs over the end of the road, from -15 to 18 across and -12 to 20 deep, the shed at the back)
   { name: 'Biltemas infart', lots: [], at: (x, z) => along(SITES.biltema, SITES.biltemaA, x, z), end: [-1, 18], out: [-1, 30], type: 'vag', site: 'biltema', face: 'biltemaA', rect: [-15, 18.2, -12, 20] },
@@ -282,17 +282,18 @@ export const pointsOf = N => Object.values(N.segs).flatMap(s => {
 // is (x, z) within r of one of the lots' roads (laid: layLots's)? (the houses keep off them)
 export const nearLots = (laid, x, z, r) => laid.some(l => nearestOn(l.line, [x, z]).d < r)
 
-// is (x, z) on a fitted site's lot (rect, m units round it, at the site as it stands now: SITES)?
+// is (x, z) on a fitted site's lot (rect, or its apron, m units round it, at the site as it stands now: SITES)?
 export const onLots = (x, z, m = 0, spurs = SPURS) => spurs.some(sp => {
   if (!sp.rect) return false
   // (the point in the site's frame: along's inverse, from its origin and a unit step along x)
   const o = sp.at(0, 0), ux = sp.at(1, 0), dx = ux[0] - o[0], dz = ux[1] - o[1], px = x - o[0], pz = z - o[1]
-  const u = px * dx + pz * dz, v = -px * dz + pz * dx, [x0, x1, z0, z1] = sp.rect
-  return u > x0 - m && u < x1 + m && v > z0 - m && v < z1 + m
+  const u = px * dx + pz * dz, v = -px * dz + pz * dx
+  // (and its apron, if it has one: Snigel's, where the tankers turn in and out, land.js SNIGEL_TANK)
+  return [sp.rect, sp.apron].some(r => r && u > r[0] - m && u < r[1] + m && v > r[2] - m && v < r[3] + m)
 })
 // points over the fitted sites' lots, every 8 units (the trees keep off them)
-export const lotPoints = (spurs = SPURS) => spurs.filter(sp => sp.rect).flatMap(sp => {
-  const out = [], [x0, x1, z0, z1] = sp.rect
+export const lotPoints = (spurs = SPURS) => spurs.filter(sp => sp.rect).flatMap(sp => [sp.rect, sp.apron].filter(Boolean).flatMap(([x0, x1, z0, z1]) => {
+  const out = []
   for (let u = x0; u <= x1 + 4; u += 8) for (let v = z0; v <= z1 + 4; v += 8) { const [x, z] = sp.at(Math.min(u, x1), Math.min(v, z1)); out.push({ x, z, w: 12, d: 12 }) }
   return out
-})
+}))
