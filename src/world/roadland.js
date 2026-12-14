@@ -4,6 +4,7 @@
 import { streetNet, TYPES } from './roadgraph.js'
 import { shapesOf } from './roadgeom.js'
 import { roadBeds } from './ground.js'
+import { FLARE_REACH } from './ringflare.js'
 
 // N: the network; list: its streets (roadgraph.js streets); natural(x, z): the ground's height before any road; water(x, z);
 // wet(x, z): how wet the ground is there, 0 on land to 1 in water, smooth across the shore (ground.js wetness)
@@ -35,7 +36,8 @@ export function groundOf(list, { natural, wet = () => 0, rings = [], pads = [] }
   // A roundabout (rings: network nodes with ring.ro and y) is a disc: a street a point long, as wide as the ring. pads:
   // more such level beds, a site's flat lot (land.js sitePads))
   const discs = rings.map(nd => {
-    const w = nd.ring.ro * 2, a = Object.assign([nd.x, nd.z], { y: nd.y, w }), b = Object.assign([nd.x + .01, nd.z], { y: nd.y, w })
+    // (out past its edge as far as its flared mouths reach, ringflare.js, so they lie on level ground too)
+    const w = (nd.ring.ro + FLARE_REACH) * 2, a = Object.assign([nd.x, nd.z], { y: nd.y, w }), b = Object.assign([nd.x + .01, nd.z], { y: nd.y, w })
     return { line: [a, b], w, disc: true }
   })
   const beds = roadBeds([...list, ...discs, ...pads], 12, natural), all = roadBeds(list, 12)

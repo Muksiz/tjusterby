@@ -26,7 +26,8 @@ describe('the E18\'s lanes', () => {
     }
     return best
   }
-  // a slow car ahead and a faster one gap behind it, stepped 30 s at 10 a second: what the faster one did
+  // a slow car ahead and a faster one gap behind it, stepped 30 s at 10 a second or until it leaves the E18: what the
+  // faster one did
   function run(gap, slow = .6, others = []) {
     const V = B.vehicles
     const ids = V.debugScene([['Riksväg 7', 1200, 1, null, null], ['Riksväg 7', 1200 - gap, 1, null, null], ...others])
@@ -36,8 +37,11 @@ describe('the E18\'s lanes', () => {
     for (let i = 0; i < 300; i++) {
       const v0 = b.v
       V.update(i * .1, .1, false, null, 0)
+      // (its braking while in the E18's lanes: not on a slip road its way takes off it after the pass)
+      const m = fromMiddle(b)
+      if (m > RIGHT + 1.5) break
       if (i > 2) out.worst = Math.max(out.worst, (v0 - b.v) / .1)
-      out.lanes.push(fromMiddle(b));
+      out.lanes.push(m);
       if (b.bl) { out.blinks.add(b.bl); out.firstBlink ||= b.bl }
       // (along each other, in the same lane: side by side less than a lane apart)
       const dx = b.x - a.x, dz = b.z - a.z, along = Math.abs(dx * a.hx + dz * a.hz), lat = Math.abs(dx * a.hz - dz * a.hx)

@@ -16,6 +16,7 @@ import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge } from './roadgr
 import { carGeo } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
 import { nodeShape, segShape } from './roadgeom.js'
+import { ringMouths, FLARE_REACH } from './ringflare.js'
 
 // ---------- shared helpers (the railway draws with them too) ----------
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
@@ -679,7 +680,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     g.userData.node = nid
     if (!nd || !sh) return g
     // (its one cell for the snow on it, roadsnow.js: as far out as its asphalt reaches)
-    const reach = nd.kind === 'ring' ? nd.ring.ro : nd.kind === 'turn' ? Math.hypot(nd.turn.at[0] - nd.x, nd.turn.at[1] - nd.z) + nd.turn.r
+    const reach = nd.kind === 'ring' ? nd.ring.ro + FLARE_REACH : nd.kind === 'turn' ? Math.hypot(nd.turn.at[0] - nd.x, nd.turn.at[1] - nd.z) + nd.turn.r
       : Math.max(4, ...(sh.fills ?? []).flatMap(f => f.pts.map(([x, z]) => Math.hypot(x - nd.x, z - nd.z))))
     g.userData.snow = { base: cells.addNode(nid, nd.x, nd.z, reach, nd.y) }
     if (nd.kind === 'ring') drawRing(nd, g)
@@ -766,6 +767,39 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     const rl = new THREE.Mesh(new THREE.CylinderGeometry(ro, ro, 1.2, 72, 1, true), M.lip)
     rl.position.set(cx, y0 - .62, cz); rl.receiveShadow = true; g.add(rl)
     ring(ri + .35, ri + .55, .03, M.ringPaint)
+    // the flared mouths (ringflare.js): asphalt round each kerb arc from the road's edge into the ring, the ring's edge
+    // line carried on round it, and its lip down into the ground
+    const mouths = ringMouths(N(), nd), flat = [], tris = [], line = [], lipP = []
+    for (const m of mouths) for (const sd of m.sides) {
+      const o = flat.length
+      flat.push(...sd.poly)
+      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(sd.poly.map(([x, z]) => new THREE.Vector2(x, z)), [])) {
+        // (facing up: anticlockwise seen from above, with z down the screen a negative cross product)
+        const [ax, az] = flat[o + a], [bx, bz] = flat[o + b], [qx, qz] = flat[o + c]
+        tris.push(...((bx - ax) * (qz - az) - (bz - az) * (qx - ax) > 0 ? [o + a, o + c, o + b] : [o + a, o + b, o + c]))
+      }
+      // (the edge line: .25 to .45 out from the kerb arc, as the ring's is in from its edge; the lip down from the arc)
+      const off = (p, r) => { const dx = p[0] - sd.f[0], dz = p[1] - sd.f[1], l = Math.hypot(dx, dz); return [sd.f[0] + dx / l * r, sd.f[1] + dz / l * r] }
+      const R = Math.hypot(sd.arc[0][0] - sd.f[0], sd.arc[0][1] - sd.f[1])
+      for (let i = 0; i < sd.arc.length - 1; i++) {
+        const p = sd.arc[i], q = sd.arc[i + 1], [a0, a1, b0, b1] = [off(p, R + .25), off(p, R + .45), off(q, R + .25), off(q, R + .45)]
+        line.push([a0[0], p[2] + .03, a0[1]], [a1[0], p[2] + .03, a1[1]], [b1[0], q[2] + .03, b1[1]], [a0[0], p[2] + .03, a0[1]], [b1[0], q[2] + .03, b1[1]], [b0[0], q[2] + .03, b0[1]])
+        lipP.push([p[0], p[2] + .02, p[1]], [q[0], q[2] + .02, q[1]], [q[0], q[2] - 1.2, q[1]], [p[0], p[2] + .02, p[1]], [q[0], q[2] - 1.2, q[1]], [p[0], p[2] - 1.2, p[1]])
+      }
+    }
+    if (tris.length) {
+      const fg = new THREE.BufferGeometry()
+      fg.setAttribute('position', new THREE.Float32BufferAttribute(flat.flatMap(([x, z, y]) => [x, y + .02, z]), 3))
+      fg.setAttribute('uv', new THREE.Float32BufferAttribute(flat.flatMap(([x, z]) => [x / 5, z / 24]), 2))
+      fg.setIndex(tris); fg.computeVertexNormals()
+      const fm = new THREE.Mesh(fg, M.ringTop); fm.receiveShadow = true; g.add(fm)
+      const tg = geo => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(geo.flat(), 3)); q.computeVertexNormals(); return q }
+      g.add(new THREE.Mesh(tg(line), M.ringPaint))
+      const lm = new THREE.Mesh(tg(lipP), M.lip); lm.receiveShadow = true; g.add(lm)
+    }
+    // (round the ring between a road's way in and where its flare meets the ring, no edge line: the mouth is open there)
+    const dA = (x, y) => Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y)))
+    const inMouth = w => mouths.some(m => m.sides.some(sd => dA(w, m.a) < dA(sd.aRing, m.a) - .01 && dA(w, sd.aRing) < dA(sd.aRing, m.a)))
     const outer = ro - .45, dash = [], fills = {}
     // the segment that comes in at angle a round the ring, if one does
     const arms = segsAt(N(), nd.id)
@@ -773,6 +807,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     for (let k = 0; k < 96; k++) {
       const a0 = k / 96 * Math.PI * 2, a1 = (k + 1) / 96 * Math.PI * 2, am = (a0 + a1) / 2, arm = inArm(-am), st = arm && streetOf(arm.id)
       if (arm && k % 2 && !hideable(st)) continue
+      if (!arm && inMouth(-am)) continue
       const geo = new THREE.RingGeometry(outer - .1, outer + .1, 2, 1, a0, a1 - a0).rotateX(-Math.PI / 2), pos = geo.attributes.position
       for (let i = 0; i < pos.count; i++) pos.setXYZ(i, cx + pos.getX(i), y0 + .03, cz + pos.getZ(i))
       if (arm && k % 2) (fills[st] ??= []).push(geo); else dash.push(geo)
