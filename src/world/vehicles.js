@@ -105,6 +105,20 @@ export function dragAxles(o, F) {
 // the high beams flashed: on and off twice a second while v.flash counts down
 export const flashOf = v => v.flash > 0 && (v.flash % .5) < .25 ? 1 : 0
 
+// A truck or bus whose way through a junction is held by a car standing at its stop line, for a red light or its turn
+// there (the car's stop line lies in the big one's sweep round the corner): that car won't move for it, and once its
+// green comes it waits for the big one in the junction, each for the other for good (Nya Borgåvägen's light at
+// Boxvägen). After SWEEP_PATIENT s of that the big one swings past it (drives through it: ghost, as givesUp). sweep
+// counts in v.sweep and says when; rs is v's reason, by what holds it (a car has no obj)
+export const SWEEP_PATIENT = 6
+const atStopLine = b => !!b && !b.obj && b.v < .5 && (!!b.lit || !!b.why?.startsWith('j:'))
+export function sweep(v, rs, by, dt) {
+  v.sweep = rs === 'path' && atStopLine(by) ? (v.sweep || 0) + dt : 0
+  if (v.sweep <= SWEEP_PATIENT) return false
+  v.sweep = 0
+  return true
+}
+
 // sizes on the board: the road cars (and Ville's) at CAR_SIZE, the trucks, dump trucks, buses, the low-loader, the
 // excavator and the tractors at BIG_SIZE of the models' own (a little smaller beside the cars than true to scale, so the
 // trucks' mirrors stay inside a lane). Each model is scaled as a whole (o.base, the scale it has when fully there: the
@@ -565,6 +579,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const PATIENT = 10, STUCK_LONG = 45
   const inCycle = x => { let b = x.heldBy; for (let i = 0; b && i < 16; i++) { if (b === x) return true; b = b.heldBy } return false }
   const givesUp = (x, t) => t > STUCK_LONG || (t > PATIENT && inCycle(x))
+  const sweepStep = (v, rs, by, dt) => { if (sweep(v, rs, by, dt)) { v.ghost = 3; dbgEv('ghost', v) } }
   // ----- the E18's two lanes each way -----
   // Everyone keeps to the right lane (roadgraph.js TYPES.motorvag.lane), where the ramps join it; the trucks and buses
   // stay there. A car held up behind something slower (well under its own speed, with it close ahead) for PASS_WAIT
@@ -1089,6 +1104,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           // (waiting behind something that isn't held for good reason: after a while, drive on through it)
           v.slow = f < .05 && !v.legit ? (v.slow || 0) + dt : 0
           if (givesUp(v, v.slow)) { v.ghost = 3; v.slow = 0; dbgEv('ghost', v) }
+          if (it.moving && !still) sweepStep(v, rs, by, dt)
           if (v.ghost > 0) v.ghost -= dt
           if (it.moving && !still) stallStep(v, f, dt, rs)
           // (held up itself, at a red light or in a queue: the cars need not give way to it yet)
@@ -1646,6 +1662,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
               v.legit = v.root || legit(v.heldBy)
               v.slow = follow < .05 && !v.legit ? (v.slow || 0) + dt : 0
               if (givesUp(v, v.slow)) { v.ghost = 3; v.slow = 0; dbgEv('ghost', v) }
+              sweepStep(v, rs, by, dt)
               if (v.ghost > 0) v.ghost -= dt
               // (a little quicker to and from the coffee, but never faster than the trucks on the E18; slow near the ends
               // of a trip, a building site or the yard, and in the places paceAt says)

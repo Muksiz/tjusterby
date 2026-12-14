@@ -219,13 +219,29 @@ export function albertStep(S) {
   S.albert = true; S.jailed = true
   return true
 }
+// ---------- luck ----------
+// The random events (the contracts, the gravel and rubbish orders, the complaints, Pedro) draw from a bag per kind
+// (S.luck[key]): LUCK_N evenly spread slices of 0..1, each drawn once, in random order, before the bag is filled
+// again. Each draw is still random, but luck can't pile up: over any LUCK_N draws of a kind they average out, so two
+// playthroughs take about as long (tests/balance.test.js). n: the bag's size (an event with chance p, n = 1/p or a
+// multiple of it: exactly p of every n draws come out under p)
+export const LUCK_N = 4
+export function luck(S, key, n = LUCK_N) {
+  const L = S.luck ??= {}
+  let bag = L[key]
+  if (!bag?.length) bag = L[key] = Array.from({ length: n }, (_, i) => i)
+  const k = bag.splice(Math.floor(Math.random() * bag.length), 1)[0]
+  return (k + Math.random()) / n
+}
+const between = (S, key, [a, b]) => a + luck(S, key) * (b - a)
+
 // Complaints about the rubbish (klagStep): while the Valkom harbour is owned, now and then a resident (invented) of
 // Lovisa complains (S.klag.offer, KLAG_OFFER s to answer): gulls, the smell, rats, rubbish in the bay. A clean-up (cleanUp)
 // costs about KLAG_COST s of income and lowers Lovisa's anger by KLAG_CALM; ignoring it (ignoreKlag) or letting it run
 // out raises it by KLAG_ANG and the complaint ends up in Borgåbladet.
 export const KLAG_OFFER = 30, KLAG_COST = 10, KLAG_CALM = 10, KLAG_ANG = 12
-const KLAG_EVERY = [70, 140]
-const klagWait = () => KLAG_EVERY[0] + Math.random() * (KLAG_EVERY[1] - KLAG_EVERY[0])
+const KLAG_EVERY = [85, 125]
+const klagWait = S => between(S, 'klag', KLAG_EVERY)
 const LOVISABOR = ['Ulla-Britt Forsström', 'Henrik Mattsson', 'Pirjo Nyman', 'Göran Westerholm', 'Anneli Rosqvist', 'Jarl Hägglund', 'Siv Lindqvist']
 export const KLAGOMAL = [
   { id: 'mas', w: 'Måsarna river upp soppåsarna och skränar hela natten i Valkom' },
@@ -254,14 +270,14 @@ export function cleanUp(S) {
   const K = S.klag
   if (!K.offer || !klagOpen(S) || S.money < K.offer.cost) return false
   S.money -= K.offer.cost; S.lang = Math.max(0, S.lang - KLAG_CALM)
-  K.cleaned++; K.offer = null; K.next = klagWait()
+  K.cleaned++; K.offer = null; K.next = klagWait(S)
   return true
 }
 export function ignoreKlag(S) {
   const K = S.klag
   if (!K.offer) return false
   S.lang = Math.min(100, S.lang + KLAG_ANG)
-  K.ignored++; K.last = K.offer; K.offer = null; K.next = klagWait()
+  K.ignored++; K.last = K.offer; K.offer = null; K.next = klagWait(S)
   return true
 }
 // Rubbish contracts (sopStep, like the gravel orders): once there are SOP_MIN rubbish trucks, now and then a town in
@@ -270,24 +286,24 @@ export function ignoreKlag(S) {
 // earned, and more rubbish through town makes Lovisa SOP_ANG angrier when the job is taken (acceptSop).
 export const SOP_OFFER = 30, SOP_TRIP = 45, SOP_ANG = 5, SOP_MIN = 2
 export const SOP_PLACES = ['Kervo stad', 'Träskända stad', 'Sibbo kommun', 'Mäntsälä kommun', 'Lappträsk kommun', 'Askola kommun', 'Mörskom kommun', 'Borgå stad', 'Pukkila kommun']
-const SOP_EVERY = [60, 120]
-const sopWait = () => SOP_EVERY[0] + Math.random() * (SOP_EVERY[1] - SOP_EVERY[0])
+const SOP_EVERY = [75, 105]
+const sopWait = S => between(S, 'sop', SOP_EVERY)
 export const sopOpen = S => lovisaOpen(S) && S.own.sopbil >= SOP_MIN && !S.gemOn && !S.jailed && !S.won
 export const busySop = S => S.sop.job ? S.sop.job.n : 0
 export function sopStep(S, dt) {
   const J = S.sop, out = {}
   if (!sopOpen(S)) { J.offer = null; if (J.job && (S.jailed || S.won || S.gemOn)) J.job = null; return out }
   if (J.job) {
-    if ((J.job.left -= dt) <= 0) { earn(S, J.job.pay); out.paid = J.job.pay; out.from = J.job.from; J.jobs++; J.job = null; J.next = sopWait() }
+    if ((J.job.left -= dt) <= 0) { earn(S, J.job.pay); out.paid = J.job.pay; out.from = J.job.from; J.jobs++; J.job = null; J.next = sopWait(S) }
     return out
   }
   if (J.offer) {
-    if ((J.offer.left -= dt) <= 0) { J.offer = null; J.next = sopWait(); out.expired = true }
+    if ((J.offer.left -= dt) <= 0) { J.offer = null; J.next = sopWait(S); out.expired = true }
     return out
   }
   if ((J.next -= dt) > 0) return out
   // two to six trucks, never more than there are; three times what they would have earned meanwhile
-  const n = Math.min(S.own.sopbil, 2 + Math.floor(Math.random() * 5))
+  const n = Math.min(S.own.sopbil, 2 + Math.floor(luck(S, 'sopN', 5) * 5))
   const pay = Math.ceil(n * unitRate(S, 'sopbil') * allMul(S) * incomeFactor(S) * SOP_TRIP * 3 / 1000) * 1000
   J.offer = { from: SOP_PLACES[Math.floor(Math.random() * SOP_PLACES.length)], n, pay, left: SOP_OFFER }
   out.offered = true
@@ -303,7 +319,7 @@ export function acceptSop(S) {
 }
 export function declineSop(S) {
   if (!S.sop.offer) return false
-  S.sop.offer = null; S.sop.next = sopWait()
+  S.sop.offer = null; S.sop.next = sopWait(S)
   return true
 }
 export const cruiseOpen = S => krepBuilt(S) >= 1 && !S.gemOn && !S.jailed
@@ -367,7 +383,7 @@ const SUSP_DECAY = 0.04 // per second
 // contract: lend it some of your trains for a while. They stop carrying passengers (less income, annoyed commuters),
 // and on delivery Neste pays well over what they would have earned. An offer stands for OFFER_TIME seconds.
 export const OFFER_TIME = 30, CONTRACT_ANG = 3
-const OFFER_EVERY = [60, 120]
+const OFFER_EVERY = [75, 105]
 export const CARGO = ['diesel', 'bensin', 'flygbränsle', 'asfalt', 'propan']
 export const contractsOpen = S => S.route === 'ostbanan' && S.own.tag >= 4 && !S.won && !S.jailed && !S.gemOn
 // trains away on a contract carry no passengers
@@ -521,8 +537,8 @@ export const GRAVEL_PLACES = [
 ]
 // who calls: a road association, or a resident (invented)
 const RESIDENTS = ['Bertil Grönqvist', 'Gunilla Åkerholm', 'Rainer Sjöblom', 'Marita Lindfors', 'Leif Strandvik', 'Solveig Backman', 'Kurt-Erik Nyholm']
-const GRAVEL_EVERY = [100, 200]
-const gravelWait = () => GRAVEL_EVERY[0] + Math.random() * (GRAVEL_EVERY[1] - GRAVEL_EVERY[0])
+const GRAVEL_EVERY = [120, 180]
+const gravelWait = S => between(S, 'gravel', GRAVEL_EVERY)
 export const gravelOpen = S => S.own.dumper > 0 && !S.gemOn && !S.jailed && !S.won
 export const haxRisky = S => !S.done.p_haxvag
 export function gravelStep(S, dt) {
@@ -531,24 +547,24 @@ export function gravelStep(S, dt) {
   if (G.job) {
     const before = G.job.left
     G.job.left -= dt
-    if (G.job.place === 'hax' && haxRisky(S) && before > GRAVEL_TRIP / 2 && G.job.left <= GRAVEL_TRIP / 2 && Math.random() < HAX_BREAK) {
+    if (G.job.place === 'hax' && haxRisky(S) && before > GRAVEL_TRIP / 2 && G.job.left <= GRAVEL_TRIP / 2 && luck(S, 'haxBreak', 10) < HAX_BREAK) {
       // the truck is scrap: the newest one goes (and with it a Jokerit sticker, if it had one)
       S.own.dumper--; S.jokIdx = S.jokIdx.filter(i => i < S.own.dumper)
       G.broke++
       addAnger(S, HAX_ANG, 'dumper')
-      G.job = null; G.next = gravelWait()
+      G.job = null; G.next = gravelWait(S)
       out.broke = true
-    } else if (G.job.left <= 0) { earn(S, G.job.pay); out.paid = G.job.pay; G.jobs++; G.job = null; G.next = gravelWait() }
+    } else if (G.job.left <= 0) { earn(S, G.job.pay); out.paid = G.job.pay; G.jobs++; G.job = null; G.next = gravelWait(S) }
     return out
   }
   if (G.offer) {
-    if ((G.offer.left -= dt) <= 0) { G.offer = null; G.next = gravelWait(); out.expired = true }
+    if ((G.offer.left -= dt) <= 0) { G.offer = null; G.next = gravelWait(S); out.expired = true }
     return out
   }
   if ((G.next -= dt) > 0) return out
-  // a third of the calls come from Hax; the rest from anywhere else
+  // a third of the calls come from Hax (one of every three); the rest from anywhere else
   const others = GRAVEL_PLACES.filter(p => p.id !== 'hax')
-  const P = Math.random() < 1 / 3 ? GRAVEL_PLACES.find(p => p.id === 'hax') : others[Math.floor(Math.random() * others.length)]
+  const P = luck(S, 'hax', 3) < 1 / 3 ? GRAVEL_PLACES.find(p => p.id === 'hax') : others[Math.floor(Math.random() * others.length)]
   const from = Math.random() < .5 ? `${P.n} väglag` : `${RESIDENTS[Math.floor(Math.random() * RESIDENTS.length)]} i ${P.n}`
   // about 12 seconds of income, times the place's rate
   const pay = Math.ceil(Math.max(400, rate(S) * 12) * P.pay / 100) * 100
@@ -565,7 +581,7 @@ export function acceptGravel(S) {
 }
 export function declineGravel(S) {
   if (!S.gravel.offer) return false
-  S.gravel.offer = null; S.gravel.next = gravelWait()
+  S.gravel.offer = null; S.gravel.next = gravelWait(S)
   return true
 }
 
@@ -648,6 +664,7 @@ export function buy(S, id) {
   // purchase order): JOK_STEP chance on the first, then JOK_STEP more on each one bought without it
   if (id === 'dumper' && !S.jokHad && ++S.dumpBuys <= JOK_BY && S.own.dumper <= JOK_SHOWN && Math.random() < JOK_STEP * S.dumpBuys) {
     S.jokIdx.push(S.own.dumper - 1); S.jokHad = true
+    S.jokTrip = JOK_TRIP / JOK_CRASH * (.5 + luck(S, 'jok'))
   }
   return true
 }
@@ -745,8 +762,9 @@ export function dinner(S) {
 // ---------- Jokerit ----------
 // One of the first JOK_BY dump trucks bought comes with Jokerit's sticker: JOK_STEP chance on the first, 2 × JOK_STEP
 // on the second, and so on, so the JOK_BY-th is certain; after it no more (S.jokHad), and only among the JOK_SHOWN the
-// map draws. Every JOK_TRIP seconds each Jokerit truck has a JOK_CRASH chance that Pedro sabotages it:
-// the truck is destroyed (one dump truck fewer) and JOK_INFL influence is lost while the police ask around. It is too
+// map draws. Pedro sabotages it after JOK_TRIP / JOK_CRASH seconds on average (as a JOK_CRASH chance every JOK_TRIP
+// seconds would, but drawn once when the sticker shows up, half to one and a half times that, S.jokTrip, so it can't
+// drag on for ever): the truck is destroyed (one dump truck fewer) and JOK_INFL influence is lost while the police ask around. It is too
 // much for the club: Jokerit goes bankrupt, Borgåbladet prints it and everyone cheers up (villagers' anger before the
 // election, the council's mood after it). From then on there are no Jokerit trucks: the ones left get IFK's sticker
 // when they are next back at the yard, and Pedro has nothing left to sabotage.
@@ -756,9 +774,7 @@ export const JOK_INFL = 5, JOK_JOY_ANG = 35, JOK_JOY_MOOD = 30
 export function jokeritStep(S, dt) {
   if (S.jokBust || !S.jokIdx.length || S.gemOn || S.jailed) return {}
   if ((S.jokTrip -= dt * SPEED / .7) > 0) return {}
-  S.jokTrip = JOK_TRIP
-  const truck = S.jokIdx.find(() => Math.random() < JOK_CRASH)
-  if (truck == null) return {}
+  const truck = S.jokIdx[0]
   const infl = Math.min(Math.floor(S.infl), JOK_INFL)
   S.infl -= infl
   // the truck is gone: the ones bought after it move up one place
@@ -778,20 +794,22 @@ export function contractStep(S, dt) {
   if (!contractsOpen(S)) { S.offer = null; return out }
   if (S.contract) {
     S.contract.left -= dt * SPEED / .7
-    if (S.contract.left <= 0) { out.paid = S.contract.pay; earn(S, S.contract.pay); S.contracts++; S.contract = null; S.offerIn = OFFER_EVERY[0] + Math.random() * (OFFER_EVERY[1] - OFFER_EVERY[0]) }
+    if (S.contract.left <= 0) { out.paid = S.contract.pay; earn(S, S.contract.pay); S.contracts++; S.contract = null; S.offerIn = between(S, 'offer', OFFER_EVERY) }
     return out
   }
   if (S.offer) {
     S.offer.left -= dt
-    if (S.offer.left <= 0) { S.offer = null; out.expired = true; S.offerIn = OFFER_EVERY[0] + Math.random() * (OFFER_EVERY[1] - OFFER_EVERY[0]) }
+    if (S.offer.left <= 0) { S.offer = null; out.expired = true; S.offerIn = between(S, 'offer', OFFER_EVERY) }
     return out
   }
   if ((S.offerIn -= dt) > 0) return out
-  // an offer: about a third of the trains, for a minute or so, paid 1.6 to 2.2 times what they would have earned
-  const n = Math.max(2, Math.min(S.own.tag - 1, Math.round(S.own.tag * (.2 + Math.random() * .2))))
-  const dur = Math.round(50 + Math.random() * 40)
+  // an offer: about a third of the trains, for a minute or so, paid 1.75 to 2.05 times what they would have earned
+  // (ranges kept narrow: the contracts are a big part of the income, and wide swings in them made one playthrough
+  // minutes longer than the next)
+  const n = Math.max(2, Math.min(S.own.tag - 1, Math.round(S.own.tag * (.25 + luck(S, 'offerN') * .1))))
+  const dur = Math.round(60 + luck(S, 'offerDur') * 20)
   const lost = n * unitRate(S, 'tag') * incomeFactor(S) * allMul(S) * dur
-  const pay = Math.ceil(lost * (1.6 + Math.random() * .6) * (S.done.p_godstag ? 1.2 : 1) / 100) * 100
+  const pay = Math.ceil(lost * (1.75 + luck(S, 'offerPay') * .3) * (S.done.p_godstag ? 1.2 : 1) / 100) * 100
   const cargo = CARGO[S.done.p_air1 && !S.done.p_air3 && Math.random() < .5 ? 3 : S.done.p_air3 && Math.random() < .5 ? 2 : Math.floor(Math.random() * 3) === 2 ? 4 : Math.floor(Math.random() * 2)]
   S.offer = { n, dur, pay, cargo, left: OFFER_TIME }
   out.offered = true
@@ -808,6 +826,6 @@ export function acceptOffer(S) {
 }
 export function declineOffer(S) {
   if (!S.offer) return false
-  S.offer = null; S.offerIn = OFFER_EVERY[0] + Math.random() * (OFFER_EVERY[1] - OFFER_EVERY[0])
+  S.offer = null; S.offerIn = between(S, 'offer', OFFER_EVERY)
   return true
 }
