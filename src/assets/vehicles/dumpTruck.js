@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cone, MAT, mesh } from '../../world/kit.js'
-import { vehicle } from './parts.js'
+import { vehicle, splitReverse } from './parts.js'
 import { noPick, addBeams, BLINK_OFF, BLINK_ON, MARK_ON, blinkSprite } from './lights.js'
 import { splitTris } from './shape.js'
 import { shadowBox, makeShadowProxy, boxRay } from './proxy.js'
@@ -192,7 +192,7 @@ export const dumper = (i = 0) => {
   // the club (userData.jokerit): IFK's blue truck and bed, or Jokerit's red ones
   g.userData.setSponsor = j => {
     const k = j ? 'jok' : 'ifk', M = K[k]
-    body.geometry = M.rest; front.geometry = M.front; rear.geometry = M.rear; paint.visible = !j
+    body.geometry = splitReverse(M.rest).body; g.userData.revMesh.geometry = splitReverse(M.rest).rev; front.geometry = M.front; rear.geometry = M.rear; paint.visible = !j
     cabShadow.geometry = SHADOW.cab[k]; bedShadow.geometry = SHADOW.bed[k]; bedMesh.geometry = BED[k]
     ind.forEach((m, i) => { m.geometry = AMBER[k][i ? 'indR' : 'indL'] }); beacons.forEach((m, i) => { m.geometry = AMBER[k][i ? 'beaconR' : 'beaconL'] }); marks.forEach((m, i) => { m.geometry = AMBER[k][i ? 'markR' : 'markL'] })
     if (!globalThis.__ASSET_TRACE) { body.raycast = boxRay(M.rest); bedMesh.raycast = boxRay(BED[k]) }

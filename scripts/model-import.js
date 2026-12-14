@@ -11,7 +11,7 @@
 // Each shape's colour says what it is: pure white #FFFFFF the headlights, #FAFAFA daytime running lights (lit dimmer),
 // yellow #FFDD00 fog lights (lit dimly, at night only), pure red #FF0000 the tail lights, pure orange #FF8000
 // indicators or flashers, magenta #FF00FF (or the --tint colour) the paint, tinted per car, cyan #00FFFF (or --tint2)
-// the second paint; #FEFEFE (exactly) reverse lights, which never light: body; #FBFBFB (exactly) a sign board, such
+// the second paint; #FEFEFE (exactly) reverse lights: body (the game draws them apart and lights them while it reverses: parts.js); #FBFBFB (exactly) a sign board, such
 // as a bus's route number display (sign); pure green #00FF00 the hinge of a truck and its trailer (two files, --trailer:
 // a cylinder in each, where they couple; not drawn); pure blue #0000FF the pivots of a dump truck's tipping cylinder
 // (--bed, --cylinder: one on the frame, one on the bed, two on the cylinder; not drawn); spring green #00FF80 the mount
@@ -124,9 +124,14 @@ export function placeShapes(shapes, { length, scale = null, tint = null, tint2 =
       // and up high, in the top fifth, running lights and tail lights anywhere along it: the marker lamps at the front and
       // the back of a body's roof, a rubbish truck's container)
       const high = y > lo[1] + (hi[1] - lo[1]) * .8
-      // (opts.work: a machine's work lamps, headlight (or running-light) white anywhere above .4 of its height, front or
-      // back, lit as headlights; lower down that white is lettering)
-      if (work && (s.role === 'drl' || s.role === 'head')) return { ...s, role: y > lo[1] + (hi[1] - lo[1]) * .4 ? 'head' : 'body' }
+      // (opts.work: a machine's work lamps, headlight (or running-light, or reverse-light) white anywhere above .4 of its height, front or
+      // back, lit as headlights; lower down, running-light white is lettering and headlight white headlights as ever)
+      const up = y > lo[1] + (hi[1] - lo[1]) * .4
+      // (reverse-light white up there too: a machine's work lamps facing back)
+      if (work && (s.role === 'drl' || s.role === 'head' || (s.role === 'body' && s.color === REVERSE)) && up) return { ...s, role: 'head' }
+      if (work && s.role === 'drl') return { ...s, role: 'body' }
+      // (and its tail lights anywhere in its back half: a tractor's sit on its fenders, ahead of its linkage)
+      if (work && s.role === 'tail') return x < (lo[0] + hi[0]) / 2 ? s : { ...s, role: 'body' }
       const off = s.role === 'drl' ? x < hi[0] - end * 2.5 && !high : ['head', 'fog'].includes(s.role) ? x < hi[0] - end : s.role === 'tail' ? x > lo[0] + end && !high : false
       return off ? { ...s, role: 'body' } : s }) }
   // the orange lamps' groups: one with a lamp at an end of the vehicle is its indicators (each side's turn signals, the
@@ -264,7 +269,7 @@ export function placePair(truck, trailer, opts, ramp = null) {
 }
 // A machine of several parts that turn on pins (an excavator: its tracks, the upper house, boom, stick, bucket, the
 // bucket's links and the hydraulic cylinders), drawn as a file a part, all in one frame (as they stand together, in
-// whatever pose they were drawn), with a blue (#0000FF) cylinder at every joint in each of the two parts it joins.
+// whatever pose they were drawn), with a blue (#0000FF) cylinder (or a green block) at every joint in each of the two parts it joins.
 // groups: [{ name, shapes, kind }]: kind 'part' (the default), 'cyl' a hydraulic cylinder (split into its barrel, the
 // pieces nearer its first joint, and its rod; name.barrel, name.rod) or 'links' (separate links in one file, each piece
 // with the pair of the file's joints whose middle it is nearest: name.a-b, a and b the groups at its two ends). Placed
@@ -277,7 +282,8 @@ export function placeJointed(groups, opts) {
   const P = placeShapes(tagged, opts)
   const abs = p => p.v.map(v => v.map((w, k) => w + p.at[k])), dist = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]))
   // the pins: each blue piece, its group, centre and length (its longest side)
-  const pins = P.filter(p => p.role === 'pivot').flatMap(p => pieces({ v: abs(p), f: p.f }).map(q => { const b = box3(q.v); return { group: p.group, at: mid(b), q, len: Math.max(...b.hi.map((v, k) => v - b.lo[k])) } }))
+  // (a green (#00FF00) block a joint just as well: a tower crane's slewing ring)
+  const pins = P.filter(p => p.role === 'pivot' || p.role === 'hinge').flatMap(p => pieces({ v: abs(p), f: p.f }).map(q => { const b = box3(q.v); return { group: p.group, at: mid(b), q, len: Math.max(...b.hi.map((v, k) => v - b.lo[k])) } }))
   // (pins of two groups in one place: a joint; .02 game units apart at most)
   const order = groups.map(g => g.name), J = []
   for (const pin of pins) { const j = J.find(j => dist(j.at, pin.at) < .02 && !j.pins.some(q => q.group === pin.group)); if (j) j.pins.push(pin); else J.push({ at: pin.at, pins: [pin] }) }
@@ -344,7 +350,7 @@ if (import.meta.main) {
     writeFileSync(join(dir, `${name}.shapes.js`), shapesSource(parts, { name }))
     report(parts, name)
   }
-  const opts = { length, scale: +opt('scale') || null, tint: hexOpt('tint'), tint2: hexOpt('tint2') }
+  const opts = { length, scale: +opt('scale') || null, tint: hexOpt('tint'), tint2: hexOpt('tint2'), work: a.includes('--work') }
   // --trailer <obj> [mtl]: a truck and its trailer, coupled at their green cylinders: <name>.js and <name>-trailer.js
   const ti = a.indexOf('--trailer')
   if (ti >= 0) {
@@ -368,7 +374,7 @@ if (import.meta.main) {
     // (placeJointed), <name>-<part>.js each (a cylinder's barrel and rod, the links one each), and <name>-joints.js
     const fl = i => a.slice(i + 2).filter((u, j, A) => /\.(obj|mtl)$/i.test(u) && A.slice(0, j).every(w => /\.(obj|mtl)$/i.test(w))).slice(0, 2)
     const G = a.flatMap((t, i) => ({ '--part': 'part', '--cyl': 'cyl', '--links': 'links' })[t] ? [{ name: a[i + 1], kind: ({ '--part': 'part', '--cyl': 'cyl', '--links': 'links' })[t], shapes: read(...fl(i)) }] : [])
-    const R = placeJointed(G, { ...opts, work: a.includes('--work') })
+    const R = placeJointed(G, opts)
     for (const [k, parts] of Object.entries(R.parts)) out(parts, `${name}-${k.replace('.', '-')}`, `\n// (drawn in the machine's frame, as it was drawn: ${name}-joints.js says where it turns)\n`)
     writeFileSync(join(dir, `${name}-joints.js`), `// ${name}'s joints (scripts/model-import.js --part): where its parts turn on their pins, in the machine's frame, as\n// drawn; keyed by the two parts' names\nexport const JOINTS = {\n${Object.entries(R.joints).map(([k, v]) => `  '${k}': [${v.map(num).join(', ')}],`).join('\n')}\n}\n`)
     console.log(`${name}-joints.js: ${Object.keys(R.joints).join(', ')}`)

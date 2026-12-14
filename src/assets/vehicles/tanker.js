@@ -3,7 +3,7 @@
 // where their green cylinders meet (HINGE).
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, MAT, mesh } from '../../world/kit.js'
-import { vehicle } from './parts.js'
+import { vehicle, splitReverse, reverseLamp, reversing } from './parts.js'
 import { addBeams, BLINK_OFF, BLINK_ON, MARK_ON } from './lights.js'
 import { splitTris } from './shape.js'
 import { shadowBox, makeShadowProxy, boxRay } from './proxy.js'
@@ -93,8 +93,9 @@ function lampsOf(parent, A) {
 // userData.axle where its wheels run (x, behind the kingpin: articulate drags it by them)
 function trailerUnit(T) {
   const trailer = new THREE.Group()
-  const body = mesh(T.rest, MAT.vcShiny, { shadow: false })
-  trailer.add(body, makeShadowProxy(T.shadow), new THREE.Mesh(T.rear, MAT.red))
+  // (its reversing lights apart, lit with the tractor's: parts.js reversing)
+  const body = mesh(splitReverse(T.rest).body, MAT.vcShiny, { shadow: false })
+  trailer.add(body, makeShadowProxy(T.shadow), new THREE.Mesh(T.rear, MAT.red), reverseLamp(T.rest))
   if (T.drl) trailer.add(new THREE.Mesh(T.drl, MAT.drl))
   if (!globalThis.__ASSET_TRACE) body.raycast = boxRay(T.rest)
   trailer.userData.markers = lampsOf(trailer, T.amber); trailer.userData.axle = T.axle
@@ -118,10 +119,12 @@ export const dragbil = (i = 0) => cabUnit(i)
 // world, put in parent), so articulate swings it (userData.trailer); its indicators with the cab's
 export function hitch(g, trailer, parent = null) {
   const cabMarkers = g.userData.cabMarkers ??= g.userData.markers, old = g.userData.trailer
-  if (old && !trailer) { parent?.attach(old); g.userData.trailer = null; g.userData.rig = null; g.userData.markers = cabMarkers; return }
+  // (a trailer hitched or left: its reversing lights as the tractor's, dark once left)
+  if (old && !trailer) { parent?.attach(old); reversing(old, false, true); g.userData.trailer = null; g.userData.rig = null; g.userData.markers = cabMarkers; return }
   if (!trailer) return
   trailer.position.set(KINGPIN, 0, 0); trailer.rotation.set(0, 0, 0); trailer.scale.setScalar(1); g.add(trailer)
   g.userData.trailer = trailer; g.userData.rig = null
+  reversing(g, !!g.userData.revOn, true)
   g.userData.markers = (side, t) => { cabMarkers(side, t); trailer.userData.markers?.(side, t) }
 }
 export { trailerUnit, sortAmber, shadowBox, lampsOf }
