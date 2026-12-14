@@ -10,7 +10,7 @@ import { walkMatrices, markCasters, CASTER_LAYER } from './scenewalk.js'
 import { setBoard, smooth } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
-import { loadBoard, paintBoard, houseList, roadSurface, railOn } from './board.js'
+import { loadBoard, paintBoard, roadSurface, railOn } from './board.js'
 import { createTerrain } from './terrain.js'
 import { createChunkPool } from './chunkpool.js'
 import { buildWater, dressWater } from './water.js'
@@ -20,26 +20,26 @@ import { groundOf, ringsOf } from './roadland.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
 import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
-import { planGarages } from './garages.js'
+import { planTown, dirtClear } from './townplan.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { laneList, laneIndex } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
 import { createPlants } from './plants.js'
 import { growsAt } from './plantplan.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
-import { planRocks, shoreStores, placeSigns, onMarket, marketCells, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
+import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
 import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
-import { planRefinery, levelRefinery, signAngle } from './refinery.js'
+import { planRefinery, levelRefinery } from './refinery.js'
 import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
 import { KIND } from './paint.js'
-import { levelPlot, visitPlot, onPlot, plotPoly, PLOT } from './airport.js'
+import { levelPlot, visitPlot, onPlot, plotPoly } from './airport.js'
 import { cutOut, cutEnds, sinks } from './cuts.js'
 import { tunnelOn, tunnelY } from './tunnel.js'
 import { ALPHA } from '../map/style.js'
 import { placeHamari } from './hamari.js'
-import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
+import { useGamePlaces, fieldsOf } from './game.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildChimneySmoke } from './chimneys.js'
@@ -66,7 +66,7 @@ import { FISH_SPOT } from './fishspot.js'
 import { pier as pierModel } from '../assets/buildings/refinery.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
-import { layAll, parksOn, nearLots, onLots, lotPoints, tuckRingArms } from './lots.js'
+import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
 import { buildGem, gemifyScene, inGem, stageView } from './gem.js'
@@ -77,7 +77,7 @@ import { viewWindow, easeCover, sameCover } from './view.js'
 import { stepTod, starLapse, TIME_MODES, SEASONS, seasonAt, DAY_T, targetOf } from './daytime.js'
 import { buildWinter, snowifyScene } from './winter.js'
 import { buildSnowGlobe } from './snowglobe.js'
-import { GLOBE_AT, GLOBE_TOP, globeKeepOut } from './globeplan.js'
+import { GLOBE_AT, GLOBE_TOP } from './globeplan.js'
 import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
@@ -295,43 +295,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const underground = (x, z) => L.railD(x, z) === 99
   progress('Bygger husen…', .74)
   await paint()
-  // (none on the railway's way: as on the board, it is kept clear from the start; nor on the ground a game place takes,
-  // game.js gameFootprints: Tolkis's pitches, Radio Gupi's hut and the rest stand where the map has houses)
-  const foot = gameFootprints(places.game, places.rooms)
-  const houses = houseList(hlist)
-    .filter(o => !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + Math.max(o.w, o.d) / 2) && L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onMarket(o.x, o.z, Math.max(o.w, o.d) / 2))
-  // Borgå's red storehouses (strandbodar) on the river's east bank below Old Porvoo, as the board has them
-  // (props.js shoreStores), where nothing else stands
-  let riverStores = []
-  {
-    const cat = origCathedral ?? places.sites?.cathedral
-    if (cat) {
-      const ok = (x, z, r) => L.roadD(x, z) > 4 && L.laneD(x, z) > r * .7 && L.railD(x, z) > 8 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
-        !cathedralClearances(places.sites?.cathedral).some(c => Math.hypot(c.x - x, c.z - z) < c.r + r + 1.5)
-      // (the small houses the map has on the bank there give way to them)
-      const { stores, gone } = shoreStores({ water, ok, houses, x0: cat[0] - 10, z0: cat[1] + 10, z1: cat[1] + 80 })
-      for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-      riverStores = stores
-    }
-  }
-  // Old Porvoo (Gamla Borgå): historic wooden townhouses, converted 18th-century burgher mansions, and
-  // Lilla kyrkan surrounding the hilltop cathedral (props.js planOldPorvoo + assets/buildings/oldporvoo.js)
-  const oldPorvooHouses = [...riverStores]
-  if (places.sites?.cathedral) {
-    const okOld = (x, z, r) => L.laneD(x, z) > r * .7 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
-      !onPlot(x, z, 6 + r) && !nearLots(laidLots, x, z, 4 + r) && !onLots(x, z, 2 + r) && !refPlan.onRefinery(x, z, 4 + r) && !onMarket(x, z, r)
-    const { oldHouses, gone } = planOldPorvoo({
-      site: places.sites.cathedral,
-      houses,
-      stores: riverStores,
-      water,
-      roadD: L.roadD,
-      railD: L.railD,
-      ok: okOld,
-    })
-    for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-    oldPorvooHouses.push(...oldHouses)
-  }
+  // the houses that stay and the game's own, and the places' ground (townplan.js)
+  const { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA } = planTown({ places, origCathedral, hlist, water, L, laidLots, refPlan, globeAt })
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
   if (places.sites?.cathedral) {
     const pb = buildPorvooBridges(N, water)
@@ -344,28 +309,10 @@ export async function createWorld(container, hooks, opts = {}) {
     lot.position.set(x, L.height(x, z), z); lot.rotation.y = a
     scene.add(lot)
   }
-  // (no tree on a house, the refinery or a landmark)
-  const SITE_R = { kungsporten: 34 }
-  // (nor on the airport's plot: its own forest, buildAirForest, stands there until it is felled)
-  const plotPts = []
-  for (let u = -AIR.len / 2 - PLOT.du; u <= AIR.len / 2 + PLOT.du; u += 8) for (let v = PLOT.v0; v <= PLOT.v1; v += 8) { const [x, z] = fromRunway(u, v); plotPts.push({ x, z, w: 12, d: 12 }) }
-  const refSignA = signAngle(SITES.refSign, L.roads)
-  // (the landmarks, the refinery and the game's places: no road through them either, roadtool.js)
-  const siteList = [
-    ...marketCells(),
-    ...refPlan.clearances(SITES.refSign, refSignA),
-    ...cathedralClearances(places.sites?.cathedral).map(c => ({ x: c.x, z: c.z, w: c.r * 1.42, d: c.r * 1.42 })),
-    ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
-    ...gameFootprints(places.game, places.rooms, []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 })),
-    ...globeKeepOut(...globeAt).map(([x, z, r]) => ({ x, z, w: r * 1.42, d: r * 1.42 }))]
-  const reserved = houseGrid([...oldPorvooHouses, ...plotPts, ...lotPoints(), ...siteList])
-  const garages = planGarages(houses, { height: L.height, roadD: (x, z) => Math.min(L.roadD(x, z), L.laneD(x, z)), railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
   const houseMesh = buildHouses(scene, houses, L.height, garages)
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
   const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
   buildSigns(scene, signs, L.height)
-  const allHouses = [...houses, ...oldPorvooHouses, ...garages]
-  const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...allHouses, ...siteList])
   let hg = freeOf([])
   {
     const sg = houseGrid(siteList)
@@ -384,9 +331,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const fleetTime = byLimit(fleetNet.roads, L.speedLimit, HEAVY, fleetNet === wholeNet ? wholeWeight : L.roadWeight)
   const ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads) })
   faceStreets(ways)
-  // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
-  const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
-  placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3 && hg.free(x, z, 4), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
+  placeDirt(ways, dirtClear({ water, roadD: L.roadD, hg }), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
   // the bus stop in Tjusterby (buses.js), its bays and shelters drawn by world/sites.js
   L.stops = {}
   { const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }

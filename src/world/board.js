@@ -54,6 +54,12 @@ export async function loadBoard(id, onFile) {
   return { S, meta, N, hlist, lanes, places, ground0, wlev, G, idx, cv, cx, raw }
 }
 
+// kindAt and water from the ground picture's kinds alone (no canvas: paintBoard's, and the tests')
+export function waterOf(idx, G) {
+  const kindAt = (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? KIND_ALPHA[idx[j * G.w + i]] : 0 }
+  return { kindAt, water: (x, z) => kindAt(x, z) === ALPHA.water }
+}
+
 // The ground picture coloured from its kinds (paint.js; depth(x, z): how deep the water is), and what is where:
 // kindAt(x, z) (style.js ALPHA: water, forest, open, hard), water(x, z), wet(x, z) (0 on land to 1 in water, smooth
 // across the shore), farm(x, z) (a field), waterY(x, z) (a lake's or river's level, else 0: the sea's)
@@ -62,8 +68,7 @@ export function paintBoard(B, depth) {
   raw.data.set(paintColours(idx, G.w, G.h, G.x0, G.z0, depth))
   cx.putImageData(raw, 0, 0)
   const at = (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? j * G.w + i : -1 }
-  const kindAt = (x, z) => { const k = at(x, z); return k < 0 ? 0 : KIND_ALPHA[idx[k]] }
-  const water = (x, z) => kindAt(x, z) === ALPHA.water
+  const { kindAt, water } = waterOf(idx, G)
   const wet = fieldAt(wetness(k => KIND_ALPHA[idx[k]] === ALPHA.water, G.w, G.h), G.w, G.h, G.x0, G.z0, 1 / 255)
   const farm = (x, z) => { const k = at(x, z); return k >= 0 && KINDS[idx[k]]?.startsWith('farm') === true }
   const waterY = (x, z) => {

@@ -4,7 +4,7 @@
 import './canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { mainMap, mainRoutes, mainBoard, restoreMap } from './mainmap.js'
-import { SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIPS, snowEnd } from '../src/world/land.js'
+import { SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIPS, TIP_SPEC, WINTER_SPEC, oldAt, snowEnd } from '../src/world/land.js'
 
 describe('where the snow tip is', () => {
   afterAll(() => restoreMap())
@@ -38,7 +38,18 @@ describe('the winter round', () => {
   afterAll(() => { B.vehicles.weather(0, 0); D.set(0); restoreMap() })
 
   test('stops beside the way: the snow piles and gravel pits on open ground, legs between them', () => {
-    const R = mainRoutes(mainMap())
+    const M = mainMap(), R = mainRoutes(M)
+    // (placed by the game's rules: each spur from the edge of a street near its point; an unplaced tip would be left
+    // where the old board had it, off any street)
+    const near = { ...Object.fromEntries(Object.entries(TIP_SPEC).map(([k, s]) => ['tip ' + k, [TIPS[k], oldAt(...s[1])]])),
+      ...Object.fromEntries(Object.entries(WINTER_SPEC.piles).map(([k, at]) => ['pile ' + k, [SNOW_PILES[k], at]])),
+      ...Object.fromEntries(Object.entries(WINTER_SPEC.pits).map(([k, at]) => ['pit ' + k, [GRAVEL_PITS[k], at]])) }
+    for (const [name, [sp, at]] of Object.entries(near)) {
+      expect(sp, name).toBeDefined()
+      expect(M.L.roadD(...sp[0]), name).toBeLessThan(4)
+      expect(M.L.roadD(...sp[1]), name).toBeGreaterThan(3)
+      expect(Math.hypot(sp[0][0] - at[0], sp[0][1] - at[1]), name).toBeLessThan(300)
+    }
     expect(Object.keys(SNOW_PILES).sort()).toEqual(['kungsporten', 'tjusterby'])
     expect(Object.keys(GRAVEL_PITS).sort()).toEqual(['borga', 'e18'])
     for (const id of ['pile:kungsporten', 'pile:tjusterby']) expect(R.legs[`${id}>snow:svino`]).toBeDefined()
