@@ -203,9 +203,11 @@ export function threePoint(A, B) {
 // along it is at a clock length), for a shuttle's path that has no cost of its own: a unit of the way takes up to 2.5
 // times as long where the road turns, easing in before the bend and out after it, so a long truck doesn't whip round a
 // roundabout at full speed. rate(P, s), if given: the share of its speed it goes at s as well (vehicles' paceAt), which
-// replaces any cost of the path's own but a bus line's
-const _bc0 = [0, 0], _bc1 = [0, 0]
-function bendCost(P, rate = null) {
+// replaces any cost of the path's own but a bus line's. The speed this gives changes no faster than a laden truck pulls
+// away (BC_UP, m/s²) or brakes (BC_DOWN) at top speed top (units a second): never in a step from one unit to the next,
+// as at a new speed limit, which a follower sees as the truck surging and stalling
+const _bc0 = [0, 0], _bc1 = [0, 0], BC_UP = 1, BC_DOWN = 1.6
+function bendCost(P, rate = null, top = kmh(VEHICLE_MAX.lastbil)) {
   if (P.bent || P.cost?.left || (P.cost && !rate)) return P
   P.bent = true
   const n = P.n, k = new Float32Array(n)
@@ -213,15 +215,24 @@ function bendCost(P, rate = null) {
     const a = P.dir(P.s[i] - 5, 3, _bc0), b = P.dir(P.s[i] + 5, 3, _bc1)
     k[i] = 1 / clamp(1 - Math.acos(clamp(a[0] * b[0] + a[1] * b[1], -1, 1)) * .5, .4, 1)
   }
-  const c = new Float32Array(n)
+  // (u[i]: the share of top speed it goes from point i - 1 to i: the slowest bend within 16 units, less so further off,
+  // nothing at 16, and the rate there)
+  const u = new Float32Array(n)
   for (let i = 1, lo = 0, hi = 0; i < n; i++) {
-    // (the slowest within 12 units, less so further off)
-    while (P.s[i] - P.s[lo] > 12) lo++
-    while (hi < n - 1 && P.s[hi + 1] - P.s[i] <= 12) hi++
+    while (P.s[i] - P.s[lo] > 16) lo++
+    while (hi < n - 1 && P.s[hi + 1] - P.s[i] <= 16) hi++
     let m = 1
     for (let j = lo; j <= hi; j++) m = Math.max(m, 1 + (k[j] - 1) * (1 - Math.abs(P.s[j] - P.s[i]) / 16))
-    c[i] = c[i - 1] + (P.s[i] - P.s[i - 1]) * m / (rate ? rate(P, (P.s[i] + P.s[i - 1]) / 2) : 1)
+    u[i] = Math.max(.05, (rate ? rate(P, (P.s[i] + P.s[i - 1]) / 2) : 1) / m)
   }
+  u[0] = u[1] ?? 1
+  // (no faster than it can pull away to, nor than it can brake down from: the squared share changes by at most
+  // 2 a ds / top², a in units a second²)
+  const up = 2 * BC_UP / 1.35 / (top * top), down = 2 * BC_DOWN / 1.35 / (top * top)
+  for (let i = 1; i < n; i++) u[i] = Math.min(u[i], Math.sqrt(u[i - 1] * u[i - 1] + up * (P.s[i] - P.s[i - 1])))
+  for (let i = n - 2; i >= 1; i--) u[i] = Math.min(u[i], Math.sqrt(u[i + 1] * u[i + 1] + down * (P.s[i + 1] - P.s[i])))
+  const c = new Float32Array(n)
+  for (let i = 1; i < n; i++) c[i] = c[i - 1] + (P.s[i] - P.s[i - 1]) / u[i]
   P.cost = {
     len: c[n - 1],
     inv: x => { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= x) lo = m; else hi = m } return P.s[lo] + (P.s[hi] - P.s[lo]) * clamp((x - c[lo]) / ((c[hi] - c[lo]) || 1), 0, 1) },
@@ -910,6 +921,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const KEEP = 2.5
   // blocked(x, z): has this spot turned to paperclips? A vehicle that gets there is stuck for good, knocked askew
   let blocked = null, calm = false
+  // (the last frame's dt: how long the player's vehicles took to move as far as they did then, for their speed, mover)
+  let moverDt = 0
   const stuckAt = (o, v) => {
     if (v.stuck || !blocked?.(o.position.x, o.position.z)) return !!v.stuck
     v.stuck = true
@@ -969,13 +982,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     return tp && Object.assign(tp, { A, B: Bp })
   }
   const dummyT = new THREE.Object3D(); dummyT.rotation.order = 'YZX'
-  // ease(v, f, dt): the clock rate (or speed factor) f a vehicle may run at, eased: it brakes quickly but not in a
-  // single frame, and pulls away gently (v.fs), so it doesn't lurch when something comes into view or goes
-  const easeF = (v, f, dt) => { const p = v.fs ?? f; return v.fs = f < p ? Math.max(f, p - dt * 5) : Math.min(f, p + dt * .8) }
+  // ease(v, f, dt): the clock rate (or speed factor) f a vehicle may run at, eased: it brakes hard but not in a single
+  // frame when what's in its way is close (f under .3), steadily when it is still some way off (a car cutting in ahead,
+  // well clear: else it reads as a jolt to whoever follows it), and pulls away gently (v.fs), so it doesn't lurch when
+  // something comes into view or goes
+  const easeF = (v, f, dt) => { const p = v.fs ?? f; return v.fs = f < p ? Math.max(f, p - dt * (f < .3 ? 5 : 1.5)) : Math.min(f, p + dt * .8) }
   function shuttle(kind, path, make, { speed, dwell, wb, max, park = dwell, half = 5, pace = false }, back = null) {
     // (the models' lengths, at the size they are drawn at: all of them BIG_SIZE)
     wb *= BIG_SIZE; half = (BOX[kind]?.[0] ?? half) * BIG_SIZE
-    const list = [], paths = [].concat(path).map(P => pace ? bendCost(P, pacedAt) : P), backs = back ? [].concat(back).map(P => pace ? bendCost(P, pacedAt) : P) : null
+    const list = [], paths = [].concat(path).map(P => pace ? bendCost(P, pacedAt, speed) : P), backs = back ? [].concat(back).map(P => pace ? bendCost(P, pacedAt, speed) : P) : null
     // (its own clock, running slower while winter caps its speed below its top speed: rate)
     let lastT = null, rawT = null, ownT = 0
     const A = .08
@@ -3182,9 +3197,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (!(o?.visible && o.scale.x > .5 * baseOf(o))) return
         const k = baseOf(o), u = o.userData, p = o.position
         if (ref) ref.hw = hw * k
-        // (its speed since last frame, for the cars following it: none for a jump, as one is put somewhere new)
+        // (its speed since last frame, for the cars following it: none for a jump, as one is put somewhere new. It moved
+        // in the last frame's update, below, so by the last frame's dt, moverDt: over this one's it reads fast and slow
+        // in turn as the frames come unevenly)
         let mv = 0
-        if (dt > 0 && u.mx != null) { mv = Math.hypot(p.x - u.mx, p.z - u.mz) / dt; if (mv > 2 * MOVER_V) mv = 0 } else if (u.mx != null) mv = u.mv || 0
+        if (moverDt > 0 && u.mx != null) { mv = Math.hypot(p.x - u.mx, p.z - u.mz) / moverDt; if (mv > 2 * MOVER_V) mv = 0 } else if (u.mx != null) mv = u.mv || 0
         u.mx = p.x; u.mz = p.z; u.mv = mv
         movers.push({ x: p.x, y: p.y, z: p.z, hx: Math.cos(o.rotation.y), hz: -Math.sin(o.rotation.y), half: half * k, hw: hw * k, v: mv, ref })
       }
@@ -3207,6 +3224,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       updateCars(dt, lerp(1, .3, night), still); planeFleet.update(t, still)
       hideOnGaps()
       if (boxesOn) drawBoxes()
+      moverDt = dt
     },
     // where the camera looks (x, z) and how far round it (r) the background cars look round themselves every frame;
     // further off they look hz times a second (THINK_HZ; fewer on a tight frame budget, budget.js). r 0: every car
