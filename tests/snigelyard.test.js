@@ -76,6 +76,14 @@ describe("Snigel's yard", () => {
     expect(Math.hypot(W.inn[0][0] - W.leave[0], W.inn[0][1] - W.leave[1])).toBeCloseTo(1.3, 5)
     expect(Math.hypot(W.out.at(-1)[0] - W.join[0], W.out.at(-1)[1] - W.join[1])).toBeCloseTo(1.3, 5)
   })
+  test("the apron's mouth flares the same either side of Snigels infart: the way out mirrored about its middle", () => {
+    const [e, o] = T.road, l = Math.hypot(o[0] - e[0], o[1] - e[1]), u = [(o[0] - e[0]) / l, (o[1] - e[1]) / l]
+    const off = ([x, z]) => (x - e[0]) * -u[1] + (z - e[1]) * u[0], along = ([x, z]) => (x - e[0]) * u[0] + (z - e[1]) * u[1]
+    expect(W.flare.length).toBe(W.out.length)
+    W.out.forEach((p, i) => { expect(off(W.flare[i])).toBeCloseTo(-off(p), 6); expect(along(W.flare[i])).toBeCloseTo(along(p), 6) })
+    // (and it stays clear of the price sign and the grass island on that side, past the lot's edge)
+    for (const p of W.flare) if (p[0] > T.lot[1]) expect(inside(p)).toBeLessThan(-1)
+  })
   test('the canopy stands clear of the tankers: east of where they stand at the lids', () => {
     // (the roof 17 wide over the islands; a tanker at T.park, 2.6 wide at full size)
     expect(SNIGEL_PUMPS.X - 8.5).toBeGreaterThan(T.park[0] + 1.3 * K + 1.5)
