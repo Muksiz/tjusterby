@@ -153,8 +153,7 @@ export function createHd(o) {
   function swapOld() {
     const seen = new Set()
     for (const root of o.oldRoots()) root?.traverse(m => {
-      // (the unstyled blocks keep the old model: the high-detail set has none for them yet)
-      if (!m.isMesh || m.userData.noHd || m.name.startsWith('blocks')) return
+      if (!m.isMesh || m.userData.noHd) return
       for (const mat of [].concat(m.material)) if (!seen.has(mat)) { seen.add(mat); takePart(mat, 'old') }
     })
   }

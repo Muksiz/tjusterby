@@ -1,6 +1,7 @@
 // Every house style of the old catalogue (homeStyles.js) has a high-detail model, checked against the old one: the same
 // footprint, the same depth below the ground, the roof where the old roof is, faces looking the right way, budgets.
 import { test, expect, describe } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { buildHouse, hasModel, KEYS } from '../src/assets-hd/building.js'
 import { SKIRT } from '../src/assets-hd/palette.js'
@@ -105,5 +106,26 @@ describe('the barn', () => {
     expect(roof.max[1]).toBeGreaterThan(rec.h + rec.d * .55 - .3); expect(roof.max[1]).toBeLessThan(rec.h + rec.d * .55 + .6)
     expect(verts(b, 'wood').length).toBeGreaterThan(0)
     expect(b.triangles).toBeLessThan(9000)
+  })
+})
+
+// the plain blocks of the real map (no style of their own) all have a model too, whatever their size
+describe('the plain blocks of the real map', () => {
+  const real = JSON.parse(readFileSync(new URL('../public/map/main/houses.json', import.meta.url), 'utf8'))
+  const blocks = real.filter(h => h[0] === 'block' && !h[10]).map(h => ({ kind: 'block', x: 0, y: 0, z: 0, a: 0, w: h[3], d: h[4], h: h[5], wall: h[7], roof: -1, rh: -1 }))
+  test('there are some, and each has a model with the old footprint and height, windows, a door and a roof', () => {
+    expect(blocks.length).toBe(100)
+    for (const rec of blocks) {
+      expect(hasModel(rec)).toBe(true)
+      const b = buildHouse(rec, M), wall = bounds(verts(b, ...WALLS))
+      expect(wall.min[1]).toBeCloseTo(-SKIRT, 1)
+      expect(wall.max[0]).toBeGreaterThan(rec.w / 2 - .35); expect(wall.min[0]).toBeLessThan(-rec.w / 2 + .35)
+      expect(wall.max[2]).toBeGreaterThan(rec.d / 2 - .35); expect(wall.min[2]).toBeLessThan(-rec.d / 2 + .35)
+      const top = bounds(verts(b, 'sheet')).max[1]
+      expect(top).toBeGreaterThan(rec.h - .1); expect(top).toBeLessThan(rec.h + 1.3)
+      expect(verts(b, 'glass').length + verts(b, 'lit').length).toBeGreaterThan(24)
+      expect(b.triangles).toBeLessThan(30000)
+      for (const [, s] of b.by) expect(s.pos.every(Number.isFinite)).toBe(true)
+    }
   })
 })

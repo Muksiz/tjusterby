@@ -23,7 +23,7 @@ export const KEYS = ['wall', 'plaster', 'battens', 'tile', 'sheet', 'stone', 'wo
 
 export const GARAGE = { w: 3.6, d: 5.4, h: 2.45 }
 // which of the old catalogue's records have a high-detail model
-export const hasModel = rec => rec.style ? !!STYLE[rec.style] : rec.kind === 'red' || rec.kind === 'house' || rec.kind === 'garage' || rec.kind === 'barn'
+export const hasModel = rec => rec.style ? !!STYLE[rec.style] : rec.kind === 'red' || rec.kind === 'house' || rec.kind === 'garage' || rec.kind === 'barn' || rec.kind === 'block'
 
 // where a house stands: the matrix of its frame in the world (the old instances: position (x, y, z), turned a about y)
 export function hdHouseMatrix(rec, m = new THREE.Matrix4()) {
@@ -384,6 +384,7 @@ export function buildHouse(rec, M) {
     STYLE[rec.style](k, rec, sx, sy, sz)
   } else if (rec.kind === 'garage' || rec.garage) STYLE.garage(k, rec)
   else if (rec.kind === 'barn') STYLE.barn(k, rec)
+  else if (rec.kind === 'block') STYLE.blokk(k, rec)
   else STYLE.cottage(k, rec, 1, 1, rec.kind === 'red')
   return k.finish()
 }

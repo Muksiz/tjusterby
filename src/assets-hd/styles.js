@@ -386,4 +386,26 @@ export const MORE = {
     bar(k.b, k.M.trim, 0x8fb0bb, f.front, -w / 2 + .15, w / 2 - .15, low + .39, low + 1.09, -.28, -.2)
     k.slab(k.M.metal, METAL, .9, .6, .9, x, h + .8, -.4)
   },
+  // the plain blocks of the map (no style of their own): floors from the height, a window rhythm from the width, a flat roof
+  // with a parapet; low and wide ones are shops and offices with a glazed ground floor, the rest flats with balconies
+  blokk(k, { w, d, h }) {
+    const f = k.walls(w, d, h, { mat: k.M.plaster })
+    k.flat(w, d, h)
+    const shop = h <= 6.5 && !(w <= 16.5 && d <= 10.5), floors = Math.max(1, Math.round((h - .5) / 2.7)), pitch = shop ? 3 : 2.5
+    const white = { frame: 0xeeece6, cross: false }
+    const nF = Math.max(2, Math.round(w * .9 / pitch)), nB = Math.max(2, Math.round(w * .9 / (pitch - .2))), nS = Math.max(1, Math.round(d * .7 / 2.6))
+    for (let n = 0; n < floors; n++) {
+      const y = (shop && n === 0 ? .5 : .8) + n * (h - 1.9) / Math.max(1, floors)
+      const gh = shop && n === 0 ? 1.7 : 1.3, gw = shop && n === 0 ? 1.7 : 1
+      k.row(f.front, nF, w * .9, y, gw, gh, { ...white, skip: n === 0 ? Math.floor(nF / 2) : -1, lit: i => (i * 2 + n) % 5 < 2 })
+      k.row(f.back, nB, w * .9, y, gw, gh, { ...white, lit: i => (i + n * 3) % 4 === 0 })
+      for (const side of [f.right, f.left]) k.row(side, nS, d * .7, y, .9, 1.2, { ...white, lit: i => (i + n) % 3 === 0 })
+      if (!shop && n) for (let i = 0; i < nB; i += 2) k.balcony(f.back, -w * .45 + (i + .5) * (w * .9 / nB), y - .55, Math.min(2.2, pitch - .5), { panel: 0x8d9497 })
+    }
+    // the entrance in the middle of the front, under a canopy
+    bar(k.b, k.M.trim, CONCRETE, f.front, -1.1, 1.1, 2.4, 2.55, 0, 1.1)
+    k.door(f.front, 0, { w: 1.2, h: 2, color: 0x3b4a56 })
+    // stairwell and vents on the roof
+    k.slab(k.M.metal, METAL, 1.2, .9, 1.2, w * .22, h + .34 + .45, -d * .15)
+  },
 }
