@@ -74,6 +74,15 @@ function viewOf(name) {
     const x = red.x + f.x * 10, z = red.z + f.y * 10 - 0
     return { pos: eye(x - f.y * 3, z + f.x * 3), target: new THREE.Vector3(red.x, red.y + 1.7, red.z), fov: 62 }
   }
+  // (dev views by URL: ?view=porch, ?view=roof, ?view=trees2)
+  if (name === 'porch') {
+    const x = red.x + f.x * (red.d / 2 + 2.6), z = red.z + f.y * (red.d / 2 + 2.6)
+    return { pos: new THREE.Vector3(x + f.y * 2.2, red.y + 1.4, z - f.x * 2.2), target: new THREE.Vector3(red.x, red.y + 1, red.z), fov: 55 }
+  }
+  if (name === 'roof') {
+    const x = red.x + f.x * 14, z = red.z + f.y * 14
+    return { pos: new THREE.Vector3(x - f.y * 8, red.y + 6, z + f.x * 8), target: new THREE.Vector3(red.x, red.y + 3.5, red.z), fov: 50 }
+  }
   if (name === 'close') {
     const x = red.x + f.x * (red.d / 2 + 3.6), z = red.z + f.y * (red.d / 2 + 3.6)
     return { pos: new THREE.Vector3(x - f.y * 1.2, red.y + 1.5, z + f.x * 1.2), target: new THREE.Vector3(red.x, red.y + 1.5, red.z + 0), fov: 62 }

@@ -29,10 +29,14 @@ export function hdHouseMatrix(rec, m = new THREE.Matrix4()) {
   return m.makeRotationY(rec.a).setPosition(rec.x, rec.y, rec.z)
 }
 
+const mulRgb = (a, b) => ((((a >> 16) & 255) * ((b >> 16) & 255) / 255) << 16) | ((((a >> 8) & 255) * ((b >> 8) & 255) / 255) << 8) | ((a & 255) * (b & 255) / 255)
+
 // ---------- the builder's tools, for one house ----------
 function tools(rec, M) {
   const b = new Builder(), r = rng(Math.abs(Math.round(rec.x * 31 + rec.z * 17)) + 1)
-  const paint = rec.wall ?? 0xf2f0ea, roofPaint = rec.roof >= 0 ? rec.roof : 0x3b4045
+  // (the old red cottage's red is in its wall picture, its record's paint is a white tint: the HD paint is that red times the tint)
+  const base = rec.kind === 'red' ? 0x9e2b22 : 0xf2f0ea, tintOf = rec.wall ?? (rec.kind === 'red' ? 0xffffff : null)
+  const paint = tintOf == null ? base : rec.kind === 'red' ? mulRgb(base, tintOf) : tintOf, roofPaint = rec.roof >= 0 ? rec.roof : 0x3b4045
   const WALL = lift(paint, 1.12), TRIM = COLOUR.trim, holes = new Map(), walls = []
   const doors = [], decks = []
   const openings = f => holes.get(f) ?? holes.set(f, []).get(f)
@@ -236,7 +240,11 @@ function tools(rec, M) {
         const ux = door.u + s * (w / 2 - .02), z0 = deck?.z1 ?? .4, run = Math.min(3, n) * TREAD, drop = Math.min(3, n) * RISE
         bar(b, M.trim, TRIM, door.f, ux - .04, ux + .04, top, top + .78, z0 - .06, z0 + .02)
         bar(b, M.trim, TRIM, door.f, ux - .04, ux + .04, top - drop, top - drop + .78, z0 + run - .06, z0 + run + .02)
-        b.box(M.trim, TRIM, .07, .07, Math.hypot(run, drop), ...(() => { const p = at(door.f, ux, top + .78 - drop / 2, z0 + run / 2); return p })(), { ry: door.f.ry, rx: -Math.atan2(drop, run) })
+        // the handrail: a thin bar from the top of the upper post to the top of the lower one (between two points, so
+        // it cannot lean the wrong way)
+        const A = new THREE.Vector3(...at(door.f, ux, top + .78, z0 - .02)), B = new THREE.Vector3(...at(door.f, ux, top - drop + .78, z0 + run - .02))
+        const dir = B.clone().sub(A), len = dir.length(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.normalize())
+        b.geometry(M.trim, new THREE.BoxGeometry(.07, .07, len), TRIM, new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(.5), q, new THREE.Vector3(1, 1, 1)))
       }
     }
   }
@@ -326,7 +334,9 @@ const STYLE = {
     if (red) { k.boards(f.front, w, .35, h - .35, .6) }
     k.corners(w, d, h)
     k.porch(f.front, 0, { w: 1.9, d: 1.1, h: 2.2 })
-    k.chimney(w * .25, h + rise * (1 - .18 / .5) - .35, -d * .18, 1.3)
+    // (as the old stack: on the front slope, its top .93 (.9 rise + .42) over the roof's foot)
+    const base = h + rise * .64 - .35
+    k.chimney(w * .25, base, d * .18, h + .14 + .93 * (.9 * rise + .42) - base - .05)
   },
   garage(k, { w, d, h }) {
     const { M } = k

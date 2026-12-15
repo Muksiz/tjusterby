@@ -80,7 +80,7 @@ export function hdMaterials() {
   // trunks: the bark of each kind (spruce, pine, birch)
   const bark = ['spruce', 'pine', 'birch'].map((k, i) => surface(G.bark(256, k, 7 + i), { normal: 3.2, rough: .95 }))
   // leaves and needles: alpha-tested cards (the atlas is painted in vegetation.js), swaying in the game's wind
-  const leaf = swaying(standardMat({ map: foliageTexture(), vertexColors: true, alphaTest: .5, side: THREE.DoubleSide, roughness: .92 }))
+  const leaf = swaying(standardMat({ map: foliageTexture(), vertexColors: true, alphaTest: .5, roughness: .92 }))
   const grass = standardMat({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })
   const flower = standardMat({ vertexColors: true, roughness: .8, side: THREE.DoubleSide })
   made = { wall, battens, tile, sheet, stone, wood, brick, asphalt, trim, metal, paint, glass, lit, interior, bark, leaf, grass, flower }

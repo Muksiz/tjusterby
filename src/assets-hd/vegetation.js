@@ -19,6 +19,21 @@ export const REACH = [{ r: 2.7, top: 8.5 }, { r: 2.2, top: 8.5 }, { r: 2.1, top:
 // a byte of the tree's hash, here a hash of its place so old and new agree
 export const tall = t => t.s * (.85 + (Math.abs(Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1) * .34)
 
+// A card seen from behind would get its normal flipped by a double-sided material, and our normals point out of the crown
+// (not out of the card), so the far side of every crown would turn black. So the cards are single-sided and doubled
+// here: a copy with the winding reversed and the same normals, drawn by a front-face material.
+export function bothSides(geo) {
+  const g = geo.index ? geo.toNonIndexed() : geo, out = new THREE.BufferGeometry()
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const n = a.itemSize, src = a.array, dst = new Float32Array(src.length * 2)
+    dst.set(src)
+    // (each triangle's second and third vertices swap places)
+    for (let t = 0; t < a.count; t += 3) for (const [i, j] of [[0, 0], [1, 2], [2, 1]]) for (let c = 0; c < n; c++) dst[src.length + (t + i) * n + c] = src[(t + j) * n + c]
+    out.setAttribute(name, new THREE.BufferAttribute(dst, n))
+  }
+  return out
+}
+
 // ---------- building blocks ----------
 // a tapered limb from a to b (radius r0 to r1), `seg` sides, bark texture u along it
 function limb(b, mat, color, a, c, r0, r1, seg = 6) {
@@ -121,7 +136,7 @@ export function treeModels() {
     const leaf = geos.get('leaf'), P = leaf.attributes.position, N = leaf.attributes.normal, cy = REACH[i].top * (i === 0 ? .42 : .8)
     const v = new THREE.Vector3()
     for (let q = 0; q < P.count; q++) { v.set(P.getX(q), P.getY(q) - cy, P.getZ(q)).normalize(); v.y = v.y * .6 + .45; v.normalize(); N.setXYZ(q, v.x, v.y, v.z) }
-    out.push({ bark: geos.get('bark'), leaf, tris: b.triangles })
+    out.push({ bark: geos.get('bark'), leaf: bothSides(leaf), tris: b.triangles + leaf.attributes.position.count / 3 })
   }
   return treeCache = out
 }

@@ -12,7 +12,7 @@ import { hdMaterials } from './materials.js'
 import { Builder } from './hdkit.js'
 import { buildHouse, hdHouseMatrix, hasModel, KEYS } from './building.js'
 import { buildRoad } from './road.js'
-import { treeModels, tall, leafTint } from './vegetation.js'
+import { treeModels, tall, leafTint, bothSides } from './vegetation.js'
 import { cover } from './groundcover.js'
 import { clumpGeometry } from '../world/plants.js'
 import { takePart } from './swap.js'
@@ -110,6 +110,9 @@ export function buildOld(data) {
   group.userData.houses = hg
   return group
 }
+// (the old crowns' dark conifer greens are lit flat and read as green; on needle cards, which are textured and lit as a
+// volume, the same paint comes out near black, so the conifers' tint is lifted to the brightness the old crowns show)
+const NEEDLE_LIFT = [3.2, 2.2, 1]
 const hash = t => Math.abs(Math.floor(t.x * 31 + t.z * 17)) % 7
 
 // ---------- the new set ----------
@@ -143,9 +146,10 @@ export function buildNew(data, { density = .55 } = {}) {
     list.forEach((t, i) => {
       o.position.set(t.x, t.y - .2, t.z); o.rotation.set(0, t.a, 0); o.scale.set(t.s, tall(t), t.s); o.updateMatrix()
       leaf.setMatrixAt(i, o.matrix); bark.setMatrixAt(i, o.matrix)
-      leaf.setColorAt(i, tint.setHex(leafTint(k, hash(t)))); bark.setColorAt(i, tint.setHex(0xffffff))
+      leaf.setColorAt(i, tint.setHex(leafTint(k, hash(t))).multiplyScalar(NEEDLE_LIFT[k])); bark.setColorAt(i, tint.setHex(0xffffff))
     })
-    for (const im of [leaf, bark]) { im.castShadow = im.receiveShadow = true }
+    // (the leaf cards cast shadows but do not receive them: cards in a dense crown would shade each other black)
+    leaf.castShadow = bark.castShadow = bark.receiveShadow = true
     treeGroup.add(leaf, bark)
   })
   group.add(treeGroup)
@@ -173,7 +177,7 @@ export function buildNew(data, { density = .55 } = {}) {
     cov.add(im)
   }
   if (covered.shrubs.length) {
-    const im = new THREE.InstancedMesh(shrubGeometry(), leafMat, covered.shrubs.length)
+    const im = new THREE.InstancedMesh(bothSides(shrubGeometry()), leafMat, covered.shrubs.length)
     covered.shrubs.forEach((s, i) => { o.position.set(s.x, data.height(s.x, s.z) - .1, s.z); o.rotation.set(0, s.a, 0); o.scale.setScalar(s.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, tint.setHex(s.color)) })
     im.castShadow = im.receiveShadow = true; cov.add(im)
   }

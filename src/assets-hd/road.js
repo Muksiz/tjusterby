@@ -74,10 +74,12 @@ export function buildRoad(b, road, M, ground, { type = road.type ?? 'vag' } = {}
     const shoulder = type === 'grus' ? .2 : .5
     for (const sg of [-1, 1]) {
       // the asphalt's edge, the shoulder, the verge down to the ground
-      const g = (p, o) => Math.max(ground(p.x + p.rx * o, p.z + p.rz * o) - p.y + .03, -.5)
+      // (the verge follows the ground, a hair above it: in a cutting it climbs the bank, on an embankment it dives, and the
+      // old terrain never hides it)
+      const g = (p, o) => Math.max(ground(p.x + p.rx * o, p.z + p.rz * o) - p.y + .13, -.6)
       strip(M.asphalt, () => ({ o: sg * h, dy: -.012 }), () => ({ o: sg * (h + shoulder), dy: -.05 }), TINT.shoulder, UV * 1.2)
-      strip(M.asphalt, () => ({ o: sg * (h + shoulder), dy: -.05 }), p => ({ o: sg * (h + shoulder + .5), dy: Math.min(-.05, g(p, sg * (h + shoulder + .5)) + .05) }), TINT.verge, UV * 1.4)
-      strip(M.asphalt, p => ({ o: sg * (h + shoulder + .5), dy: Math.min(-.05, g(p, sg * (h + shoulder + .5)) + .05) }), p => ({ o: sg * (h + shoulder + 1.6), dy: g(p, sg * (h + shoulder + 1.6)) }), TINT.verge, UV * 1.4)
+      strip(M.asphalt, () => ({ o: sg * (h + shoulder), dy: -.05 }), p => ({ o: sg * (h + shoulder + .5), dy: g(p, sg * (h + shoulder + .5)) }), TINT.verge, UV * 1.4)
+      strip(M.asphalt, p => ({ o: sg * (h + shoulder + .5), dy: g(p, sg * (h + shoulder + .5)) }), p => ({ o: sg * (h + shoulder + 1.6), dy: g(p, sg * (h + shoulder + 1.6)) }), TINT.verge, UV * 1.4)
     }
     // the carriageway in four strips (edge, wheel track, middle, wheel track, edge) so the vertex colour paints the wear
     const offs = [-h, -h * .62, -h * .3, 0, h * .3, h * .62, h]
