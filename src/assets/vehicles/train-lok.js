@@ -12,21 +12,20 @@ export const paint2 = null
 
 // the body, in its own colours
 export const rest = merge([
-  part(shape(S.body1), 0xbfc7cc, { x: 30.464, y: 2.232, z: 7.289 }), // obj_8
-  part(shape(S.body2), 0xa7adb1, { x: 29.579, y: 2.709, z: 7.289 }), // obj_10
-  part(shape(S.body3), 0xfafafa, { x: 25.215, y: 1.759, z: 7.289 }), // obj_3
-  part(shape(S.body4), 0xfafafa, { x: 23.095, y: 2.35, z: 7.289 }), // obj_2
-  part(shape(S.body5), 0x46b749, { x: 23.079, y: 2.251, z: 7.289 }), // obj_4
-  part(shape(S.body6), 0xa7adb1, { x: 23.064, y: .647, z: 7.289 }), // obj_1
-  part(shape(S.body7), 0x2b2e31, { x: 22.641, y: 2.673, z: 7.289 }), // obj_6
-  part(shape(S.body8), 0x2b2e31, { x: 21.561, y: .754, z: 7.288 }), // obj_0
-  part(shape(S.body9), 0x2b2e31, { x: 13.876, y: 2.017, z: 7.289 }), // obj_13
+  part(shape(S.body1), 0xbfc7cc, { x: 29.474, y: 2.232, z: -4.426 }), // obj_5
+  part(shape(S.body2), 0xa7adb1, { x: 28.589, y: 2.709, z: -4.426 }), // obj_7
+  part(shape(S.body3), 0xfafafa, { x: 24.097, y: 1.759, z: -4.426 }), // obj_12
+  part(shape(S.body4), 0xfafafa, { x: 22.105, y: 2.35, z: -4.426 }), // obj_10
+  part(shape(S.body5), 0x46b749, { x: 22.089, y: 2.251, z: -4.426 }), // obj_11
+  part(shape(S.body6), 0xa7adb1, { x: 22.074, y: .647, z: -4.426 }), // obj_1
+  part(shape(S.body7), 0x2b2e31, { x: 21.651, y: 2.673, z: -4.426 }), // obj_3
+  part(shape(S.body8), 0x2b2e31, { x: 20.57, y: .754, z: -4.427 }), // obj_0
 ])
 
 // the headlights
 export const front = merge([
-  part(shape(S.head1), 0xffffff, { x: 30.465, y: 2.205, z: 6.688 }), // obj_9_1
-  part(shape(S.head2), 0xffffff, { x: 30.465, y: 2.205, z: 7.89 }), // obj_9_2
+  part(shape(S.head1), 0xffffff, { x: 29.475, y: 2.205, z: -5.027 }), // obj_6_2
+  part(shape(S.head2), 0xffffff, { x: 29.475, y: 2.205, z: -3.825 }), // obj_6_1
 ])
 
 // the daytime running lights (dimmer than the headlights): none
@@ -37,7 +36,7 @@ export const fog = null
 
 // the sign boards (a bus's route number display)
 export const sign = merge([
-  part(shape(S.sign1), 0xfbfbfb, { x: 29.118, y: 3.136, z: 7.286 }), // obj_7
+  part(shape(S.sign1), 0xfbfbfb, { x: 28.128, y: 3.136, z: -4.429 }), // obj_4
 ])
 
 // the tail lights: none
