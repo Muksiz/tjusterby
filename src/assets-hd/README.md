@@ -22,6 +22,9 @@ between them). Wait for approval of its look before more is built. Open it at `/
 | `car.js` | The cars: `trafficCar` (the old car's frame, a paint geometry that takes each car's colour and a rest geometry) and `parkedCar` (the one in an open garage) |
 | `vegetation.js` | Trees: spruce, pine and birch in the old crowns' own frame; foliage atlas |
 | `groundcover.js` | Grass tufts, wild flowers, garden shrubs (pure scatter) |
+| `vehicles.js` | The single vehicles with a new model, by their old group's `userData.hdKind` (`buss`, `lastbil`, `dragbil`, `dumper`): each builds, once, a Map(material → geometry) per old part (`root`, `trailer`, `bed`) in that part's own frame; `manager.js twinVehicle` adds them as meshes in the old part's group, so they move, steer, articulate and tip with it |
+| `bus.js` | The city bus: a lofted rounded body, glass band, doors, raked windscreen, wheels with arches; leaves the old lamps and route displays uncovered |
+| `lorry.js`, `dumper.js`, `truck.js` | The tanker's tractor unit and tank trailer, and the dump truck's chassis and tipping bed (built by Codex; `truck.js` is their shared kit: cab, frame, axles, tanks). The old hydraulic ram, lamps, winter gear and load stay the old parts |
 | `swap.js`, `swapmath.js` | The swap between the sets (below) |
 | `area.js`, `area/suburb.json` | One real area, drawn with either set; the snapshot is made by `bun scripts/hd-area.js` |
 | `compare.js` (+ `/compare.html`) | The side-by-side page |
@@ -60,6 +63,8 @@ from 0 to 1, the rise back lowers it. Nothing is done per object per frame.
 - Low quality never loads the set. Lovisa never does either (`enabled` is true only on the main board).
 - Not yet: more levels inside the set (a plain house box, billboard trees).
 
+Vehicles with a new model are checked in `/compare.html?view=vehicles` (old and new in a row on the road). `bun scripts/hd-vehicle-sheet.js` dumps the lorry and dumper models to OBJ files in `out/hd-vehicles/`.
+
 ## Showroom
 
 `bun scripts/hd-showroom.js` makes `area/showroom.json`, one house per catalogue style; open
@@ -67,7 +72,6 @@ from 0 to 1, the rise back lowers it. Nothing is done per object per frame.
 
 ## Not done yet
 
-The traffic lights' posts (their lamps change state every frame), the lorries, buses, tractors and the other special vehicles (only
-the passenger cars have a new model; the rest keep the old one), kerbs and pavements (the real map has no `gata`), and the old
+The traffic lights' posts (their lamps change state every frame), the tractor, low-loader, excavator, trains, rubbish truck and the other special vehicles (the cars, the bus, the tanker and the dump truck have a new model; the rest keep the old one), kerbs and pavements (the real map has no `gata`), and the old
 terrain's grass/verge blend. HD road pieces overlap at junctions; tunnel pieces are not skipped. The old shadows are still the
 old assets' (the new ones cast none of their own for cars and signs).

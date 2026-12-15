@@ -13,6 +13,8 @@ import { carGeo } from '../assets/vehicles/car.js'
 import { trafficCar } from './car.js'
 import { hdMaterials } from './materials.js'
 import { MAT } from '../world/kit.js'
+import { MODELS } from '../assets/vehicles/models.js'
+import { VEHICLES } from './vehicles.js'
 
 const $ = s => document.querySelector(s)
 const Q = new URLSearchParams(location.search)
@@ -53,6 +55,33 @@ scene.add(ground, old, hd)
   oldM.frustumCulled = p.frustumCulled = r.frustumCulled = false; p.castShadow = r.castShadow = oldM.castShadow = true
   old.add(oldM); hd.add(p, r)
 }
+// the single vehicles that have a new model (VEHICLES), the old one in the old set and the new in the new, in a row on the road at
+// the size they are drawn at in the game (?view=vehicles)
+const row = { at: [0, 0, 0], d: [1, 0], n: 0 }
+{
+  const road0 = data.roads.find(r => r.name === 'Tolkisvägen') ?? data.roads[0], M = hdMaterials(), i0 = Math.floor(road0.pts.length * .35)
+  const a = road0.pts[i0], b = road0.pts[Math.min(road0.pts.length - 1, i0 + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
+  let k = 0
+  for (const kind of Object.keys(VEHICLES).filter(q => q !== 'dragbil')) {
+    const o = MODELS[kind](), at = k++ * 16, lane = -1.2
+    o.scale.setScalar(.7); o.rotation.y = -Math.atan2(d[1], d[0])
+    o.position.set(a[0] + d[0] * (at + 8) - d[1] * lane, a[2] + .05, a[1] + d[1] * (at + 8) + d[0] * lane)
+    const n = new THREE.Group(); n.position.copy(o.position); n.rotation.copy(o.rotation); n.scale.copy(o.scale)
+    // (each part of the new model in the place of the old part: the vehicle's own, its trailer, its tipper)
+    const model = VEHICLES[kind](M), paint = o.userData.hdPaint?.material.color.getHex() ?? 0xffffff
+    for (const [name, host] of [['root', o], ['trailer', o.userData.trailer], ['bed', o.userData.bed]]) {
+      if (!model[name] || !host) continue
+      const part = new THREE.Group(); if (host !== o) part.position.copy(host.position)
+      for (const [mat, geo] of model[name]) {
+        const m = new THREE.Mesh(geo, mat === M.carPaint ? M.carPaint.clone() : mat); if (mat === M.carPaint) { m.material.color.set(paint); takePart(m.material, 'hd') }
+        m.castShadow = true; part.add(m)
+      }
+      n.add(part)
+    }
+    old.add(o); hd.add(n)
+    Object.assign(row, { at: [a[0], a[2] + .05, a[1]], d, n: k })
+  }
+}
 // materials of the old set take part in the swap too (dithered away where the high-detail set takes over)
 old.traverse(m => { if (m.isMesh) for (const mat of [].concat(m.material)) takePart(mat, 'old') })
 
@@ -92,6 +121,11 @@ function viewOf(name) {
   if (name.startsWith('house:')) {
     const hh = data.houses[+name.slice(6)] ?? data.houses[0], fv = new THREE.Vector2(Math.sin(hh.a), Math.cos(hh.a)), dist = Math.max(hh.w, hh.d) * .9 + 6
     return { pos: new THREE.Vector3(hh.x + fv.x * dist - fv.y * dist * .35, hh.y + 2.2, hh.z + fv.y * dist + fv.x * dist * .35), target: new THREE.Vector3(hh.x, hh.y + hh.h * .55, hh.z), fov: 45 }
+  }
+  if (name === 'vehicles') {
+    // (from the road's other side and a little ahead of the row's middle, looking across it)
+    const { at: [x, y, z], d, n } = row, mid = 8 + (n - 1) * 8, cx = x + d[0] * mid, cz = z + d[1] * mid
+    return { pos: new THREE.Vector3(cx + d[1] * 14 - d[0] * 12, y + 4.5, cz - d[0] * 14 - d[1] * 12), target: new THREE.Vector3(cx, y + 1.8, cz), fov: 46 }
   }
   if (name === 'cars') {
     const i = Math.floor(road.pts.length * .35), a = road.pts[Math.max(0, i - 4)], t = road.pts[Math.min(road.pts.length - 1, i + 12)], d = new THREE.Vector2(t[0] - a[0], t[1] - a[1]).normalize()

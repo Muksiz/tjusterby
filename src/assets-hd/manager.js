@@ -23,6 +23,8 @@ import { hasModel } from './building.js'
 import { roadPieces } from './road.js'
 import { trafficCar } from './car.js'
 import { carGeo } from '../assets/vehicles/car.js'
+import { MAT } from '../world/kit.js'
+import { VEHICLES } from './vehicles.js'
 import { swapUniforms, takePart } from './swap.js'
 
 export const CELL = 64
@@ -42,6 +44,7 @@ export function createHd(o) {
   let M = null, swapped = false, dial = 0, idle = 0, work = null, scanT = 1e9, carModel = null
   const cars = []                      // [{ old, twins }]: each instanced mesh of the old car, and the new cars drawn with it
   const seenCars = new WeakSet()
+  const vehicleModels = new Map()      // userData.hdKind → Map(material → geometry), built on first sight and shared by every vehicle of the kind
   const treeCache = new Map()          // forest chunk → its trees (a small LRU)
   const camCell = new THREE.Vector2()
 
@@ -163,6 +166,7 @@ export function createHd(o) {
   // places, sharing the old one's matrices and colours (no work per car per frame), the two swapped by the dissolve
   function scanCars() {
     o.scene.traverse(m => {
+      if (m.userData.hdKind && !seenCars.has(m) && VEHICLES[m.userData.hdKind]) { seenCars.add(m); twinVehicle(m); return }
       if (!m.isInstancedMesh || m.geometry !== carGeo || seenCars.has(m) || !m.parent) return
       seenCars.add(m)
       if (!carModel) { carModel = trafficCar(M); takePart(M.carPaint, 'hd'); takePart(M.carRest, 'hd') }
@@ -179,6 +183,39 @@ export function createHd(o) {
       })
       cars.push({ old: m, twins })
     })
+  }
+
+  // a single vehicle (a bus, a lorry: a group with userData.hdKind, VEHICLES): its twin is meshes under the same groups (the
+  // vehicle's, its trailer's, its tipper's), so it moves, tips and fades with them; the old bodies' material becomes its own
+  // copy that dissolves (their lamps, beams and displays stay the old ones, which the new bodies leave uncovered). The paint
+  // follows the old paint mesh's colour: one copy of the paint material a colour.
+  const tints = new Map()
+  const tint = c => { let m = tints.get(c); if (!m) { m = M.carPaint.clone(); m.color.set(c); takePart(m, 'hd'); tints.set(c, m) } return m }
+  const JOKERIT_RED = 0xa8231d
+  function twinVehicle(g) {
+    const kind = g.userData.hdKind
+    let model = vehicleModels.get(kind)
+    if (!model) {
+      model = VEHICLES[kind](M); vehicleModels.set(kind, model)
+      for (const part of Object.values(model)) for (const mat of part.keys()) takePart(mat, 'hd')
+    }
+    const old = g.userData.hdPaint, colour = () => old?.material.color.getHex() ?? 0xffffff
+    const twins = [], painted = []
+    for (const [name, host] of [['root', g], ['trailer', g.userData.trailer], ['bed', g.userData.bed]]) {
+      if (!model[name] || !host) continue
+      for (const body of host.children) if (body.isMesh && body.material === MAT.vcShiny && !body.userData.revLamp) { body.material = body.material.clone(); takePart(body.material, 'old') }
+      for (const [mat, geo] of model[name]) {
+        const t = new THREE.Mesh(geo, mat === M.carPaint ? tint(colour()) : mat)
+        t.castShadow = false; t.receiveShadow = true; t.raycast = () => {}; t.name = 'hd ' + kind; t.userData.noSnow = true
+        if (mat === M.carPaint) painted.push(t)
+        host.add(t); twins.push(t)
+      }
+    }
+    if (old) takePart(old.material, 'old')
+    // (a dump truck that changes club: Jokerit's cab is red, the other clubs' take the truck's own colour)
+    const sponsor = g.userData.setSponsor
+    if (sponsor) g.userData.setSponsor = j => { sponsor(j); for (const t of painted) t.material = tint(j ? JOKERIT_RED : colour()) }
+    cars.push({ old: g, twins })
   }
 
   // the old assets that hand over: the houses' and the forest's materials (each once)
