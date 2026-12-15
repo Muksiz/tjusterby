@@ -1,30 +1,69 @@
-// The passenger train: a locomotive end and a middle car.
-import { part, merge, box } from '../../world/kit.js'
-import { lamps, vehicle } from './parts.js'
+// The passenger train, Tyysterin Rauta's TR Sm3 (after VR's Sm3): drawn in Tinkercad (scripts/model-import.js --part
+// --no-drl: train-*.js), a driving car at each end, the same but for their lamps (the Lok's white headlights lit and its
+// red ones not; the Bak, facing back, the other way round), and between them cars with a pantograph (vagnp) and plain
+// ones (vagn). Each on two bogies (train-bogie.js) at the blue blocks under it, turned to follow the track (bogie);
+// the cars couple at the taller blue blocks at their ends, PITCH apart, middle to middle.
+// tagCar(kind, lead): kind 'lok', 'vagnp', 'vagn' or 'bak' (or as the old: front, lead: the Lok leading, the Bak at the
+// back, a car with a pantograph between). Its origin is between its bogies, on the track's base: its wheels on the
+// rails' tops (RAIL_TOP over it), their flanges (drawn down to z = 0) FLANGE below them; +x towards the Lok's end.
+// userData: bogies (two groups, at ±HALF), body, lamps, setFreight(f): swapped for the old diesel or a tank wagon
+import * as THREE from 'three/webgpu'
+import { merge, mesh, MAT } from '../../world/kit.js'
+import { lamps } from './parts.js'
 import { addBeams } from './lights.js'
+import { freightLocoGeo, tankGeo } from './freight.js'
+import { PINS } from './train-joints.js'
+import { RAIL_TOP } from '../../world/rail.js'
+import * as lok from './train-lok.js'
+import * as vagnp from './train-vagnp.js'
+import * as vagn from './train-vagn.js'
+import * as bak from './train-bak.js'
+import * as bogie from './train-bogie.js'
 
-function trainCarGeo(front) {
-  const parts = [
-    part(box(12.6, 3.3, 3.1), 0xf4f4f2, { y: .75 }),
-    part(box(12.62, 1.1, 3.12), 0x24313a, { y: 2.2 }),
-    part(box(12.62, .5, 3.12), 0xd63f2e, { y: 1.25 }),
-    part(box(12.2, .5, 2.8), 0x9ba2a6, { y: 4.05 }),
-    part(box(2.4, .7, 2.6), 0x333333, { x: 4.4, y: .1 }), part(box(2.4, .7, 2.6), 0x333333, { x: -4.4, y: .1 }),
-  ]
-  if (front) {
-    parts.push(part(box(1.8, 2.6, 3.0), 0xf4f4f2, { x: 7, y: .75, sy: 1 }))
-    parts.push(part(box(1.2, 1.2, 2.6), 0x24313a, { x: 7.1, y: 2.5, rz: -.5 }))
-    parts.push(part(box(1.82, .5, 3.02), 0xd63f2e, { x: 7, y: 1.25 }))
-    parts.push(part(box(.2, 1.4, .2), 0x444444, { x: 1, y: 4.3, rz: .6 }), part(box(.2, 1.4, .2), 0x444444, { x: 1.6, y: 4.3, rz: -.6 }), part(box(.3, .1, 2), 0x444444, { x: 1.3, y: 4.9 }))
-  }
-  return merge(parts)
+// a car's own frame, from its pins (as drawn, all in one frame): the bogies' (the lower blocks) and its couplings'
+const frame = name => {
+  const P = PINS[name], bog = P.filter(p => p[1] < 1.1).map(p => p[0]).sort((a, b) => a - b), cp = P.filter(p => p[1] >= 1.1).map(p => p[0])
+  const x = (bog[0] + bog.at(-1)) / 2
+  return { x, z: P[0][2], half: (bog.at(-1) - bog[0]) / 2, front: cp.filter(c => c > x).map(c => c - x)[0] ?? null, back: cp.filter(c => c < x).map(c => c - x)[0] ?? null }
 }
-const locoGeo = trainCarGeo(true), midGeo = trainCarGeo(false)
-// lead: the train's first car, whose lamps light the line ahead (the last one's face backwards)
-export const tagCar = (front, lead) => {
-  const g = vehicle(front ? locoGeo : midGeo, front ? lamps(7.95, -6.35, 1, 1.1) : null)
-  if (lead) addBeams(g, 7.95, 1, 1.1)
+const MODS = { lok, vagnp, vagn, bak }, F = Object.fromEntries(Object.keys(MODS).map(k => [k, frame(k)]))
+// the bogies' distance from a car's middle; the cars' middles apart, coupled (the same for every pair)
+export const HALF = F.vagnp.half, PITCH = F.vagnp.front - F.vagn.back
+// (the wheels' flanges, 2 mm wider than the wheels, reach 1 mm below the rails' tops: as drawn, z = 0 is their bottom)
+export const FLANGE = 1 * .09940694393520395
+const Y = RAIL_TOP - FLANGE
+const at = (g, f) => g && g.clone().translate(-f.x, Y, -f.z)
+const GEO = Object.fromEntries(Object.entries(MODS).map(([k, M]) => [k, { body: merge([M.rest, M.sign].filter(Boolean)).translate(-F[k].x, Y, -F[k].z), front: at(M.front, F[k]), rear: at(M.rear, F[k]) }]))
+const BOGIE = (() => { const [p] = PINS.bogie; return bogie.rest.clone().translate(-p[0], Y, -p[2]) })()
+// the Lok's headlights: where its beams start (its nose), and their height and spread
+const NOSE = (() => { const b = (GEO.lok.front.computeBoundingBox(), GEO.lok.front.boundingBox); return { x: b.max.x, y: (b.min.y + b.max.y) / 2, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) } })()
+// (the old diesel's lamps, for a Lok swapped for it on Neste's contracts)
+const FREIGHT_LAMPS = lamps(6.35, -6.35, 1, 1.1)
+
+export const tagCar = (kind, lead = false) => {
+  if (typeof kind !== 'string') kind = kind ? (lead ? 'lok' : 'bak') : 'vagnp'
+  const G = GEO[kind], g = new THREE.Group(), body = mesh(G.body, MAT.vcShiny)
+  g.add(body)
+  const lit = []
+  if (G.front) { const m = new THREE.Mesh(G.front, MAT.ledLamp); m.castShadow = false; g.add(m); lit.push(m) }
+  if (G.rear) { const m = new THREE.Mesh(G.rear, MAT.red); m.castShadow = false; g.add(m); lit.push(m) }
+  const bogies = [HALF, -HALF].map(x => { const b = new THREE.Group(); b.position.x = x; b.add(mesh(BOGIE, MAT.vcShiny)); g.add(b); return b })
+  if (lead && kind === 'lok') addBeams(g, NOSE.x, NOSE.z, NOSE.y)
+  // (Neste's freight: the body swapped for the old diesel (the lead) or a tank wagon, which bring their own wheels and lamps)
+  let freightLamp = null
+  const setFreight = f => {
+    body.geometry = f ? (kind === 'lok' ? freightLocoGeo : tankGeo) : G.body
+    bogies.forEach(b => { b.visible = !f }); lit.forEach(m => { m.visible = !f })
+    if (kind === 'lok') {
+      if (f && !freightLamp) { freightLamp = new THREE.Mesh(FREIGHT_LAMPS.front, MAT.lamp); freightLamp.castShadow = false; g.add(freightLamp) }
+      if (freightLamp) freightLamp.visible = f
+    }
+  }
+  Object.assign(g.userData, { bogies, body, lamps: lit, setFreight, carKind: kind, nose: NOSE.x })
+  g.rotation.order = 'YZX'
   return g
 }
 
-export { locoGeo, midGeo }
+// the kinds of a train's n cars (3 at least): the Lok, a car with a pantograph, plain ones and pantograph ones by turns,
+// the Bak
+export const trainKinds = n => ['lok', ...Array.from({ length: Math.max(1, n - 2) }, (_, i) => i % 2 ? 'vagn' : 'vagnp'), 'bak']
