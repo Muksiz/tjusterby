@@ -6,12 +6,11 @@
 // tagCar(kind, lead): kind 'lok', 'vagnp', 'vagn' or 'bak' (or as the old: front, lead: the Lok leading, the Bak at the
 // back, a car with a pantograph between). Its origin is between its bogies, on the track's base: its wheels on the
 // rails' tops (RAIL_TOP over it), their flanges (drawn down to z = 0) FLANGE below them; +x towards the Lok's end.
-// userData: bogies (two groups, at ±HALF), body, lamps, setFreight(f): swapped for the old diesel or a tank wagon
+// userData: bogies (two groups, at ±HALF), body, lamps, setFreight(f): swapped for a tank wagon (Neste's freight: freightCar)
 import * as THREE from 'three/webgpu'
 import { merge, mesh, MAT } from '../../world/kit.js'
-import { lamps } from './parts.js'
 import { addBeams } from './lights.js'
-import { freightLocoGeo, tankGeo } from './freight.js'
+import { tankGeo } from './freight.js'
 import { PINS } from './train-joints.js'
 import { RAIL_TOP } from '../../world/rail.js'
 import * as lok from './train-lok.js'
@@ -41,8 +40,6 @@ const NOSE = (() => {
   const b = (GEO.lok.front.computeBoundingBox(), GEO.lok.front.boundingBox), n = (GEO.lok.body.computeBoundingBox(), GEO.lok.body.boundingBox)
   return { x: Math.max(b.max.x, n.max.x) + .05, y: (b.min.y + b.max.y) / 2, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) }
 })()
-// (the old diesel's lamps, for a Lok swapped for it on Neste's contracts)
-const FREIGHT_LAMPS = lamps(6.35, -6.35, 1, 1.1)
 
 export const tagCar = (kind, lead = false) => {
   if (typeof kind !== 'string') kind = kind ? (lead ? 'lok' : 'bak') : 'vagnp'
@@ -53,15 +50,10 @@ export const tagCar = (kind, lead = false) => {
   if (G.rear) { const m = new THREE.Mesh(G.rear, MAT.red); m.castShadow = false; g.add(m); lit.push(m) }
   const bogies = [HALF, -HALF].map(x => { const b = new THREE.Group(); b.position.x = x; b.add(mesh(BOGIE, MAT.vcShiny)); g.add(b); return b })
   if (lead && kind === 'lok') addBeams(g, NOSE.x, NOSE.z, NOSE.y)
-  // (Neste's freight: the body swapped for the old diesel (the lead) or a tank wagon, which bring their own wheels and lamps)
-  let freightLamp = null
+  // (Neste's freight: the body swapped for a tank wagon, which brings its own wheels: no bogies, no lamps)
   const setFreight = f => {
-    body.geometry = f ? (kind === 'lok' ? freightLocoGeo : tankGeo) : G.body
+    body.geometry = f ? tankGeo : G.body
     bogies.forEach(b => { b.visible = !f }); lit.forEach(m => { m.visible = !f })
-    if (kind === 'lok') {
-      if (f && !freightLamp) { freightLamp = new THREE.Mesh(FREIGHT_LAMPS.front, MAT.lamp); freightLamp.castShadow = false; g.add(freightLamp) }
-      if (freightLamp) freightLamp.visible = f
-    }
   }
   Object.assign(g.userData, { bogies, body, lamps: lit, setFreight, carKind: kind, nose: NOSE.x })
   g.rotation.order = 'YZX'
@@ -71,6 +63,9 @@ export const tagCar = (kind, lead = false) => {
 // the kinds of a train's n cars (3 at least): the Lok, a car with a pantograph, plain ones and pantograph ones by turns
 // (PANTOGRAPHS of those at most, the rest plain), the Bak
 export const PANTOGRAPHS = 2
+// Neste's freight: a passenger train lent to the refinery (game.js contracts) runs as its own Lok and the car with a
+// pantograph behind it (the Lok has none) pulling tank wagons, as many as its other cars, the Bak's place too
+export const freightCar = k => k > 1
 export const trainKinds = n => {
   let p = 0
   return ['lok', ...Array.from({ length: Math.max(1, n - 2) }, (_, i) => i % 2 === 0 && p < PANTOGRAPHS ? (p++, 'vagnp') : 'vagn'), 'bak']

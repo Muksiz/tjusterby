@@ -3,7 +3,8 @@
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { tagCar, trainKinds, trainLength, LENGTHS, PANTOGRAPHS, PITCH, HALF, FLANGE } from '../src/assets/vehicles/train.js'
+import { tagCar, trainKinds, trainLength, freightCar, LENGTHS, PANTOGRAPHS, PITCH, HALF, FLANGE } from '../src/assets/vehicles/train.js'
+import { tankGeo } from '../src/assets/vehicles/freight.js'
 import { PINS } from '../src/assets/vehicles/train-joints.js'
 import { RAIL_TOP, WIRE } from '../src/world/rail.js'
 import { MAT } from '../src/world/kit.js'
@@ -60,14 +61,16 @@ describe('the passenger train', () => {
     expect(bbox(B.userData.lamps[0]).max.x).toBeLessThan(-7)
     expect(tagCar('vagn').userData.lamps).toEqual([])
   })
-  test("on Neste's contracts: the old diesel and tank wagons, their own wheels and lamps; back again after", () => {
-    const g = tagCar('lok', true), body = g.userData.body.geometry
+  test("on Neste's contracts: its own Lok and the car with a pantograph pull tank wagons, the Bak's place too; back again after", () => {
+    // (which of a train's cars turn to tank wagons: all but the first two, however long)
+    expect([0, 1, 2, 3, 6].map(freightCar)).toEqual([false, false, true, true, true])
+    const g = tagCar('bak'), body = g.userData.body.geometry
     g.userData.setFreight(true)
-    expect(g.userData.body.geometry).not.toBe(body)
+    expect(g.userData.body.geometry).toBe(tankGeo)
     expect(g.userData.bogies.every(b => !b.visible)).toBe(true); expect(g.userData.lamps.every(m => !m.visible)).toBe(true)
     g.userData.setFreight(false)
     expect(g.userData.body.geometry).toBe(body)
-    expect(g.userData.bogies.every(b => b.visible)).toBe(true)
+    expect(g.userData.bogies.every(b => b.visible)).toBe(true); expect(g.userData.lamps.every(m => m.visible)).toBe(true)
   })
   test('the old calls still give a train: the Lok leading, the Bak at the back, a car with a pantograph', () => {
     expect(tagCar(true, true).userData.carKind).toBe('lok')
