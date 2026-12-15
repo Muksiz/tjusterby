@@ -269,7 +269,8 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
   // (the ground's highest round (x, z): the terrain's triangles lie over the heights between its vertices, so a thing laid
   // on the ground at a point's own height dips under it nearby)
   const gndMax = (x, z, d = .8) => Math.max(...[[0, 0], [d, 0], [-d, 0], [0, d], [0, -d], [d * .7, d * .7], [-d * .7, -d * .7], [d * .7, -d * .7], [-d * .7, d * .7]].map(([u, v]) => Math.max(L.height(x + u, z + v), L.groundY ? L.groundY(x + u, z + v) : -Infinity)))
-  const dirtRoad = (a, b) => {
+  // (patch: the dig's round of earth at its end, { x, z, R }; else R 11 round the end)
+  const dirtRoad = (a, b, patch = null) => {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2), pts = Array.from({ length: n + 1 }, (_, i) => [lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)]).filter(p => L.roadD(p[0], p[1]) > -1), g = new THREE.Group()
     if (pts.length < 2) return g
     // (across it in a few strips, each vertex over the ground's highest near it)
@@ -291,11 +292,16 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
     g.add(band(-2.6, 2.6, .07, dirtMat), band(-1.35, -.8, .09, rutMat), band(.8, 1.35, .09, rutMat))
     // (and at its end the dig: a patch of bare earth where the trucks turn round and are loaded, the excavator beside)
     {
-      const [ex, ez] = pts.at(-1), R = 11, N = 28, pos = [ex, L.height(ex, ez) + .06, ez], idx = []
-      for (let k = 0; k <= N; k++) {
-        const a = k / N * Math.PI * 2, rr = R * (1 + .12 * Math.sin(a * 3 + 1.3)), x = ex + Math.cos(a) * rr, z = ez + Math.sin(a) * rr
-        pos.push(x, Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity) + .06, z)
-        if (k) idx.push(0, k + 1, k)
+      // (in rings, each vertex over the ground's highest near it, so the ground never shows through between them)
+      const [ex, ez] = patch ? [patch.x, patch.z] : pts.at(-1), R = patch?.R ?? 11, N = 28, RINGS = 6, pos = [ex, gndMax(ex, ez, .6) + .06, ez], idx = []
+      for (let r = 1; r <= RINGS; r++) for (let k = 0; k < N; k++) {
+        const a = k / N * Math.PI * 2, rr = R * (1 + .12 * Math.sin(a * 3 + 1.3)) * r / RINGS, x = ex + Math.cos(a) * rr, z = ez + Math.sin(a) * rr
+        pos.push(x, gndMax(x, z, .6) + .06, z)
+      }
+      for (let k = 0; k < N; k++) idx.push(0, 1 + (k + 1) % N, 1 + k)
+      for (let r = 1; r < RINGS; r++) for (let k = 0; k < N; k++) {
+        const a0 = 1 + (r - 1) * N + k, a1 = 1 + (r - 1) * N + (k + 1) % N, b0 = a0 + N, b1 = a1 + N
+        idx.push(a0, a1, b0, a1, b1, b0)
       }
       const geo = new THREE.BufferGeometry()
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals()
@@ -352,10 +358,10 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
     g.add(pile)
     return pile
   })
-  // the spurs to the winter round's other stops (stopSpurs: [where it leaves the road, where the truck stands]): the
-  // snow tip on the river bank, the snow piles, the gravel pits, each to a patch of bare earth (sites.js stopSite draws
-  // what stands there)
-  const snowRoads = stopSpurs.map(([a, e]) => { const g = dirtRoad(a, e); g.visible = true; return g })
+  // the spurs to the winter round's other stops (stopSpurs: [where it leaves the road, where the truck stands, its patch
+  // (fleet.js pitPatch), if any]): the snow tip on the river bank, the snow piles, the gravel pits, each to a patch of
+  // bare earth (sites.js stopSite draws what stands there)
+  const snowRoads = stopSpurs.map(([a, e, patch]) => { const g = dirtRoad(a, e, patch); g.visible = true; return g })
   return {
     dirtRoad, piles, snowRoads,
     tips(grey) { for (const p of piles) p.traverse(m => { if (m.isMesh) m.material = grey ? gravelMat : earthMat }) },

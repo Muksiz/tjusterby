@@ -54,7 +54,7 @@ import { routeKit, dirtWorks, buildRail } from './infra.js'
 import { planner, smallStreets, byLimit } from './ways.js'
 import { motorwayOf } from './motorway.js'
 import { mapLimits, townAt, HEAVY } from './speeds.js'
-import { faceStreets, gateTracks, placeDirt, dirtLevel, fleetRoutes, junctionRoutes } from './fleet.js'
+import { faceStreets, gateTracks, placeDirt, dirtLevel, pitPatch, fleetRoutes, junctionRoutes } from './fleet.js'
 import { placeStop, busRoutes } from './buses.js'
 import { BAY } from './land.js'
 import { TIPS, HAULS, TUNNEL, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, snowEnd, tipEnd } from './land.js'
@@ -349,7 +349,8 @@ export async function createWorld(container, hooks, opts = {}) {
   placeDirt(ways, dirtClear({ water, roadD: L.roadD, hg }), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
   // (the tips', piles' and pits' patches levelled, so a truck stands level on them: fleet.js dirtLevel; the ground is
   // drawn from L.height chunk by chunk later, so it shows)
-  L.height = L.groundY = dirtLevel(L.height, L.roadD)
+  L.dirtD = (x, z) => Math.min(L.roadD(x, z), L.laneD(x, z))
+  L.height = L.groundY = dirtLevel(L.height, L.dirtD, water)
   // the bus stop in Tjusterby (buses.js), its bays and shelters drawn by world/sites.js
   L.stops = {}
   { const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
@@ -404,7 +405,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (each street's line carries its surface's height at every point, as the roads are drawn: the routes keep to it)
   const out = Object.fromEntries(fleetNet.roads.map(r => [r.id, clipToBoard(r.line, .2)]))
   const dirtG = new THREE.Group(); scene.add(dirtG)
-  const dirt = dirtWorks(L, dirtG, HAULS, TIPS, [...Object.values(SNOW_TIPS).map(sp => [sp[0], snowEnd(sp)]), ...[...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].map(sp => [sp[0], tipEnd(sp)])]), kit = routeKit(L, out)
+  const dirt = dirtWorks(L, dirtG, HAULS, TIPS, [...Object.values(SNOW_TIPS).map(sp => [sp[0], snowEnd(sp)]), ...[...Object.values(SNOW_PILES).map(sp => [sp, false]), ...Object.values(GRAVEL_PITS).map(sp => [sp, true])].map(([sp, pit]) => [sp[0], tipEnd(sp), pitPatch(sp, L.dirtD, water, pit)])]), kit = routeKit(L, out)
   // the roads closed to traffic (traffic.js drives round them, vehicles.js fades out the cars on them), and a counter that
   // moves on each change (as world/infra.js has them)
   const closed = Object.assign(new Set(), { gen: 0 })
@@ -451,7 +452,7 @@ export async function createWorld(container, hooks, opts = {}) {
     refresh(change) {
       roads.refresh(change)
       const G = groundOf(L.roads, { natural, wet, rings: ringsOf(L.net.N), pads: L.net.N?.pads ?? [] })
-      L.height = L.groundY = dirtLevel(G.height, G.roadD); L.roadD = G.roadD; L.beds = G.beds
+      L.height = L.groundY = dirtLevel(G.height, (x, z) => Math.min(G.roadD(x, z), L.laneD(x, z)), L.isWater); L.roadD = G.roadD; L.beds = G.beds
     },
   }
   const vehicles = buildVehicles(L, scene, infra, rail, emit, {

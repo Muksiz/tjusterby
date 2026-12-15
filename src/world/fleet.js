@@ -42,7 +42,8 @@ export function gateTracks(P) {
 }
 
 // A gravel pit's or snow pile's layout at its patch (sites.js stopSite): sp its spur [a, b] from the street, e where the
-// truck stands; roadD(x, z): how far a point is from the nearest road's edge, wet(x, z): water. The loader beside where
+// truck stands; roadD(x, z): how far a point is from the nearest road's or lane's edge (the houses' lanes and
+// driveways too: lanes.js), wet(x, z): water. The loader beside where
 // the truck stands, its heap further out, and (a pit) two more heaps and the screen over one, all on the side away
 // from the street (along the spur, past where the truck stands): on the side where everything is on dry ground clear of
 // the roads, slid further out along the spur until it is (as far as it goes). { u, n, c: the loader, heap, parts: [{ x,
@@ -60,19 +61,29 @@ export function pitLayout([a, b], e, roadD, wet = () => false, pit = true) {
     return { u, n, c, heap, parts, clear, slide }
   }
   let first = null
-  for (const slide of [0, 2, 4, 6, 8]) for (const side of [1, -1]) { const L = lay(side, slide); first ??= L; if (L.clear) return L }
+  for (let slide = 0; slide <= 20; slide += 2) for (const side of [1, -1]) { const L = lay(side, slide); first ??= L; if (L.clear) return L }
   return first
 }
 
+// A pit's or pile's patch (pitLayout's arguments): the round of bare earth that holds where the truck stands and all
+// of its layout's parts, { x, z, R } (dirtLevel levels it, infra.js dirtWorks lays the earth on it)
+export function pitPatch(sp, roadD, wet, pit) {
+  const e = tipEnd(sp), { parts } = pitLayout(sp, e, roadD, wet, pit), pts = [{ x: e[0], z: e[1], r: 3 }, ...parts]
+  const x = pts.reduce((t, q) => t + q.x, 0) / pts.length, z = pts.reduce((t, q) => t + q.z, 0) / pts.length
+  return { x, z, R: Math.max(...pts.map(q => Math.hypot(q.x - x, q.z - z) + q.r + 1.5)) }
+}
+
 // The dirt patches levelled (the tips', the snow piles' and the gravel pits'): height(x, z) the ground as it is, roadD
-// how far from a road's edge. Each patch flat at the mean of the ground under it (R round where the trucks stand, the
+// how far from a road's or a lane's edge (lanes.js: the lanes are drawn on the ground as it was, so it stays under them). Each patch flat at the mean of the ground under it (R round where the trucks stand, the
 // tips' less), eased back to the ground round it over as far as it had to move, and never near a road (the roads keep
 // their beds). A height function like the one given; cheap away from the patches (a box test each)
 export const DIRT_R = { tip: 8, pile: 16, pit: 16 }
-export function dirtLevel(height, roadD) {
+export function dirtLevel(height, roadD, wet = () => false) {
   const spots = [
-    ...Object.values(TIPS).map(sp => { const [a, b] = sp, e = tipEnd(sp); return { x: (e[0] + b[0]) / 2, z: (e[1] + b[1]) / 2, R: DIRT_R.tip, a } }),
-    ...[...Object.values(SNOW_PILES).map(sp => [sp, DIRT_R.pile]), ...Object.values(GRAVEL_PITS).map(sp => [sp, DIRT_R.pit])].map(([sp, R]) => { const e = tipEnd(sp); return { x: e[0], z: e[1], R, a: sp[0] } }),
+    // (a tip's between its spur's end and the pile beyond it, away from the street: its bus stop, in Tjusterby, keeps its ground)
+    ...Object.values(TIPS).map(sp => { const [, b] = sp, e = tipEnd(sp); return { x: (e[0] + b[0]) / 2, z: (e[1] + b[1]) / 2, R: DIRT_R.tip, a: sp[0] } }),
+    // (a pile's or pit's round its layout: pitPatch, at least DIRT_R)
+    ...[...Object.values(SNOW_PILES).map(sp => [sp, DIRT_R.pile, false]), ...Object.values(GRAVEL_PITS).map(sp => [sp, DIRT_R.pit, true])].map(([sp, R, pit]) => { const q = pitPatch(sp, roadD, wet, pit); return { x: q.x, z: q.z, R: Math.max(R, q.R), a: sp[0] } }),
   ].map(s => {
     let sum = 0, n = 0, dev = 0
     for (let dz = -s.R; dz <= s.R; dz += 2) for (let dx = -s.R; dx <= s.R; dx += 2) if (dx * dx + dz * dz <= s.R * s.R) { sum += height(s.x + dx, s.z + dz); n++ }
