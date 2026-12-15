@@ -11,6 +11,8 @@ import { buildRoad, samples, roadPieces } from '../src/assets-hd/road.js'
 import { treeModels, REACH, tall } from '../src/assets-hd/vegetation.js'
 import { cover } from '../src/assets-hd/groundcover.js'
 import { Builder } from '../src/assets-hd/hdkit.js'
+import { trafficCar } from '../src/assets-hd/car.js'
+import { carGeo } from '../src/assets/vehicles/car.js'
 import { buildSignFrame, faceGeometry, signMatrix, signSize, FACE_Y } from '../src/assets-hd/sign.js'
 import { roofKind, SKIRT } from '../src/assets-hd/palette.js'
 import { homeGeos } from '../src/assets/buildings/homes.js'
@@ -398,5 +400,26 @@ describe('the road signs', () => {
     expect(pos.toArray()).toEqual([10, 3, -4])
     const f = new THREE.Vector3(0, 0, 1).applyQuaternion(q)
     expect(f.x).toBeCloseTo(Math.sin(.7), 5); expect(f.z).toBeCloseTo(Math.cos(.7), 5)
+  })
+})
+
+describe('the cars on the roads', () => {
+  const M = { carPaint: { key: 'carPaint' }, carRest: { key: 'carRest' } }
+  test('the same frame and size as the old car: nose to +x, the wheels on the ground, 4.2 long, 2 high; paint apart from the rest', () => {
+    const { paint, rest } = trafficCar(M)
+    for (const g of [paint, rest]) { expect(g.attributes.position.count).toBeGreaterThan(100); expect(g.attributes.position.array.every(Number.isFinite)).toBe(true) }
+    carGeo.computeBoundingBox()
+    const old = carGeo.boundingBox, box = new THREE.Box3().union(paint.boundingBox).union(rest.boundingBox)
+    expect(box.min.y).toBeCloseTo(0, 1); expect(box.max.y).toBeGreaterThan(old.max.y - .35); expect(box.max.y).toBeLessThan(old.max.y + .05)
+    expect(box.max.x).toBeGreaterThan(old.max.x - .1); expect(box.max.x).toBeLessThan(old.max.x + .1)
+    expect(box.min.x).toBeLessThan(old.min.x + .1); expect(box.min.x).toBeGreaterThan(old.min.x - .1)
+    expect(box.max.z).toBeGreaterThan(.9); expect(box.max.z).toBeLessThan(1.1)
+    // (the paint is white, to take the instance's colour)
+    const col = paint.attributes.color
+    let white = 0; for (let i = 0; i < col.count; i++) if (col.getX(i) > .99 && col.getY(i) > .99) white++
+    expect(white).toBe(col.count)
+    // (the wheels' bottoms touch the ground; the paint is above them)
+    expect(rest.boundingBox.min.y).toBeCloseTo(0, 1)
+    expect(paint.boundingBox.min.y).toBeGreaterThan(.1)
   })
 })

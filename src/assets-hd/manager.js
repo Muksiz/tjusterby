@@ -21,6 +21,8 @@ import { hdMaterials } from './materials.js'
 import { buildNew } from './area.js'
 import { hasModel } from './building.js'
 import { roadPieces } from './road.js'
+import { trafficCar } from './car.js'
+import { carGeo } from '../assets/vehicles/car.js'
 import { swapUniforms, takePart } from './swap.js'
 
 export const CELL = 64
@@ -37,7 +39,9 @@ export function createHd(o) {
   o.scene.add(group)
   const cells = new Map()              // key → { i, j, group, gen, done }
   let index = null, roadsSeen = null   // houses and road pieces by cell
-  let M = null, swapped = false, dial = 0, idle = 0, work = null
+  let M = null, swapped = false, dial = 0, idle = 0, work = null, scanT = 1e9, carModel = null
+  const cars = []                      // [{ old, twins }]: each instanced mesh of the old car, and the new cars drawn with it
+  const seenCars = new WeakSet()
   const treeCache = new Map()          // forest chunk → its trees (a small LRU)
   const camCell = new THREE.Vector2()
 
@@ -103,6 +107,8 @@ export function createHd(o) {
     c.gen = null
   }
 
+  const hide = () => { group.visible = false; for (const c of cars) for (const t of c.twins) t.visible = false }
+
   // ---------- each frame ----------
   const _p = new THREE.Vector3()
   function frame(dt) {
@@ -110,7 +116,7 @@ export function createHd(o) {
     const cam = o.camera.position, alt = cam.y - o.ground(cam.x, cam.z)
     if (alt > ACTIVE) {
       // (up on the map: nothing is drawn or done; after a while the cells are freed)
-      if (group.visible || cells.size) { idle += dt; dial = Math.max(0, dial - dt * 2); swapUniforms.blend.value = dial; if (dial === 0) group.visible = false; if (idle > IDLE_FREE_S) clear() }
+      if (group.visible || cells.size) { idle += dt; dial = Math.max(0, dial - dt * 2); swapUniforms.blend.value = dial; if (dial === 0) hide(); if (idle > IDLE_FREE_S) clear() }
       return
     }
     idle = 0
@@ -118,6 +124,9 @@ export function createHd(o) {
     indexAll()  // (before any cell: a changed road network drops the cells made from the old one)
     if (!swapped) { swapOld(); swapped = true }
     group.visible = true
+    scanT += dt
+    if (scanT > 3) { scanT = 0; scanCars() }
+    for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i]; if (!c.old.parent) { cars.splice(i, 1); continue } for (const t of c.twins) t.visible = true }
     camCell.set(cellOf(cam.x), cellOf(cam.z))
     swapUniforms.focus.value.copy(cam); swapUniforms.near.value = NEAR; swapUniforms.far.value = FAR
     // the cells wanted, nearest first, and the ones kept
@@ -150,6 +159,28 @@ export function createHd(o) {
   }
   const rectDist = (x, z, i, j) => { const dx = Math.max(i * CELL - x, 0, x - (i + 1) * CELL), dz = Math.max(j * CELL - z, 0, z - (j + 1) * CELL); return Math.hypot(dx, dz) }
 
+  // the cars: every instanced mesh of the old car (the traffic, the parked ones) gets a twin, the new car drawn at the same
+  // places, sharing the old one's matrices and colours (no work per car per frame), the two swapped by the dissolve
+  function scanCars() {
+    o.scene.traverse(m => {
+      if (!m.isInstancedMesh || m.geometry !== carGeo || seenCars.has(m) || !m.parent) return
+      seenCars.add(m)
+      if (!carModel) { carModel = trafficCar(M); takePart(M.carPaint, 'hd'); takePart(M.carRest, 'hd') }
+      // (its own copy of the old material: the others that use it have no new model and must not dissolve)
+      m.material = m.material.clone(); takePart(m.material, 'old')
+      const twins = [[carModel.paint, M.carPaint, true], [carModel.rest, M.carRest, false]].map(([geo, mat, tint]) => {
+        const t = new THREE.InstancedMesh(geo, mat, m.count)
+        t.instanceMatrix = m.instanceMatrix
+        if (tint) t.instanceColor = m.instanceColor
+        t.position.copy(m.position); t.quaternion.copy(m.quaternion); t.scale.copy(m.scale)
+        t.frustumCulled = m.frustumCulled; t.castShadow = false; t.receiveShadow = true; t.raycast = () => {}
+        t.userData.dynamic = m.userData.dynamic; t.name = 'hd cars'
+        m.parent.add(t); return t
+      })
+      cars.push({ old: m, twins })
+    })
+  }
+
   // the old assets that hand over: the houses' and the forest's materials (each once)
   function swapOld() {
     const seen = new Set()
@@ -160,7 +191,7 @@ export function createHd(o) {
   }
   function clear() {
     for (const c of cells.values()) drop(c)
-    cells.clear(); group.visible = false; dial = 0; swapUniforms.blend.value = 0; idle = 0
+    cells.clear(); hide(); dial = 0; swapUniforms.blend.value = 0; idle = 0
   }
   function dispose() { clear(); o.scene.remove(group) }
   return { frame, dispose, group, cells, get dial() { return dial }, get busy() { return !!work }, clear }

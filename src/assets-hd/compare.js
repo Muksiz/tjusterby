@@ -9,6 +9,10 @@ import { NIGHT_MATS } from '../world/kit.js'
 import { loadArea, buildGround, buildOld, buildNew } from './area.js'
 import { swapUniforms, takePart } from './swap.js'
 import { hdAmount } from './swapmath.js'
+import { carGeo } from '../assets/vehicles/car.js'
+import { trafficCar } from './car.js'
+import { hdMaterials } from './materials.js'
+import { MAT } from '../world/kit.js'
 
 const $ = s => document.querySelector(s)
 const Q = new URLSearchParams(location.search)
@@ -34,6 +38,21 @@ scene.add(hemi, sun, sun.target)
 scene.fog = new THREE.Fog(0xbcd4e6, 90, 330); scene.background = new THREE.Color(0xbcd4e6)
 const ground = buildGround(data), old = buildOld(data), hd = buildNew(data)
 scene.add(ground, old, hd)
+// a row of cars on the road, the old car in the old set and the new car (on the same places) in the new (?view=cars)
+{
+  const road0 = data.roads.find(r => r.name === 'Tolkisvägen') ?? data.roads[0], M = hdMaterials(), cm = trafficCar(M), n = 7
+  const paints = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d]
+  const oldM = new THREE.InstancedMesh(carGeo, MAT.vcShiny, n), p = new THREE.InstancedMesh(cm.paint, M.carPaint, n), r = new THREE.InstancedMesh(cm.rest, M.carRest, n)
+  p.instanceMatrix = r.instanceMatrix = oldM.instanceMatrix
+  const o3 = new THREE.Object3D(), i0 = Math.floor(road0.pts.length * .35)
+  for (let i = 0; i < n; i++) {
+    const a = road0.pts[Math.min(road0.pts.length - 2, i0 + i * 4)], b = road0.pts[Math.min(road0.pts.length - 1, i0 + i * 4 + 1)], lane = i % 2 ? 1.2 : -1.2, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1
+    o3.position.set(a[0] - dz / l * lane, a[2] + .05, a[1] + dx / l * lane); o3.rotation.set(0, -Math.atan2(dz, dx) + (i % 2 ? Math.PI : 0), 0); o3.scale.setScalar(.9); o3.updateMatrix()
+    oldM.setMatrixAt(i, o3.matrix); oldM.setColorAt(i, new THREE.Color(paints[i])); p.setColorAt(i, new THREE.Color(paints[i]))
+  }
+  oldM.frustumCulled = p.frustumCulled = r.frustumCulled = false; p.castShadow = r.castShadow = oldM.castShadow = true
+  old.add(oldM); hd.add(p, r)
+}
 // materials of the old set take part in the swap too (dithered away where the high-detail set takes over)
 old.traverse(m => { if (m.isMesh) for (const mat of [].concat(m.material)) takePart(mat, 'old') })
 
@@ -73,6 +92,10 @@ function viewOf(name) {
   if (name.startsWith('house:')) {
     const hh = data.houses[+name.slice(6)] ?? data.houses[0], fv = new THREE.Vector2(Math.sin(hh.a), Math.cos(hh.a)), dist = Math.max(hh.w, hh.d) * .9 + 6
     return { pos: new THREE.Vector3(hh.x + fv.x * dist - fv.y * dist * .35, hh.y + 2.2, hh.z + fv.y * dist + fv.x * dist * .35), target: new THREE.Vector3(hh.x, hh.y + hh.h * .55, hh.z), fov: 45 }
+  }
+  if (name === 'cars') {
+    const i = Math.floor(road.pts.length * .35), a = road.pts[Math.max(0, i - 4)], t = road.pts[Math.min(road.pts.length - 1, i + 12)], d = new THREE.Vector2(t[0] - a[0], t[1] - a[1]).normalize()
+    return { pos: new THREE.Vector3(a[0] - d.y * 3.2, a[2] + 2.4, a[1] + d.x * 3.2), target: new THREE.Vector3(t[0], t[2] + .6, t[1]), fov: 46 }
   }
   const red = data.houses.find(h => h.kind === 'red') ?? data.houses[0]
   const f = new THREE.Vector2(Math.sin(red.a), Math.cos(red.a))

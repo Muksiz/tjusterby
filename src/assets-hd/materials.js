@@ -85,7 +85,10 @@ export function hdMaterials() {
   const leaf = swaying(standardMat({ map: foliageTexture(), vertexColors: true, alphaTest: .5, roughness: .92 }))
   const grass = standardMat({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })
   const flower = standardMat({ vertexColors: true, roughness: .8, side: THREE.DoubleSide })
-  made = { wall, plaster, battens, tile, sheet, stone, wood, brick, asphalt, trim, metal, paint, glass, lit, interior, bark, leaf, grass, flower }
+  // cars: lacquered paint (tinted by each car's own colour), and everything else on them (glass, tyres, trim) in its own
+  const carPaint = standardMat({ vertexColors: true, roughness: .26, metalness: .35 })
+  const carRest = standardMat({ vertexColors: true, roughness: .5, metalness: .1 })
+  made = { carPaint, carRest, wall, plaster, battens, tile, sheet, stone, wood, brick, asphalt, trim, metal, paint, glass, lit, interior, bark, leaf, grass, flower }
   return made
 }
 export const hdMaterialList = () => made ? Object.values(made).flat() : []

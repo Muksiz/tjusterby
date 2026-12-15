@@ -8,6 +8,7 @@ import * as THREE from 'three/webgpu'
 import { createHd, CELL, ACTIVE, FAR, KEEP } from '../src/assets-hd/manager.js'
 import { swapUniforms } from '../src/assets-hd/swap.js'
 import { standardMat } from '../src/world/material.js'
+import { carGeo } from '../src/assets/vehicles/car.js'
 
 const raw = JSON.parse(readFileSync(new URL('../src/assets-hd/area/suburb.json', import.meta.url), 'utf8'))
 const { x0, z0, n } = raw.grid
@@ -107,5 +108,30 @@ describe('the high-detail set streams in round the camera', () => {
     // (no cell is built twice: a cell's group is attached once)
     const seen = new Set()
     for (const c of hd.cells.values()) { expect(seen.has(c.group)).toBe(false); seen.add(c.group) }
+  })
+
+  test('the cars: each instanced mesh of the old car gets a twin of the new car on its matrices and colours; the old car dissolves with its own material', () => {
+    const { scene, camera, hd } = setup()
+    const shared = standardMat({ vertexColors: true }), road = new THREE.InstancedMesh(carGeo, shared, 6), other = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), shared, 2)
+    for (let i = 0; i < 6; i++) road.setColorAt(i, new THREE.Color(0xc8312a))
+    scene.add(road, other)
+    camera.position.set(centre[0], height(...centre) + 3, centre[1])
+    run(hd, 5)
+    const twins = scene.children.filter(c => c.name === 'hd cars')
+    expect(twins.length).toBe(2)
+    const [paint, rest] = twins
+    expect(paint.instanceMatrix).toBe(road.instanceMatrix); expect(rest.instanceMatrix).toBe(road.instanceMatrix)
+    expect(paint.instanceColor).toBe(road.instanceColor); expect(rest.instanceColor).toBeNull()
+    expect(paint.count).toBe(6)
+    // the old car has a material of its own that dissolves; what else used the shared one does not
+    expect(road.material).not.toBe(shared); expect(road.material.fx.swap).toBeDefined(); expect(shared.fx.swap).toBeUndefined()
+    expect(twins.every(t => t.visible)).toBe(true)
+    // each mesh is twinned once, however often the scene is looked through
+    run(hd, 400, .05)
+    expect(scene.children.filter(c => c.name === 'hd cars').length).toBe(2)
+    // up on the map the twins are put away
+    camera.position.y += ACTIVE + 100
+    run(hd, 100, .05)
+    expect(twins.every(t => !t.visible)).toBe(true)
   })
 })

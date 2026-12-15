@@ -3,6 +3,7 @@
 // wide and 3.3 long as the old one (assets/buildings/homes.js openGarage). Made of a lofted body (a bonnet and boot lower
 // than the roof), glazing, wheels with hubs, lamps and a plate. Everything into a Builder with the set's materials.
 import * as THREE from 'three/webgpu'
+import { Builder } from './hdkit.js'
 
 const centreOf = pts => pts.reduce((c, p) => [c[0] + p[0] / pts.length, c[1] + p[1] / pts.length, c[2] + p[2] / pts.length], [0, 0, 0])
 const lift = (c, m) => { const k = new THREE.Color(c); k.multiplyScalar(m); return k.getHex() }
@@ -30,7 +31,7 @@ export function parkedCar(b, M, colour, { x = 0, y = 0, z = 0 } = {}) {
   frustum(b, M.metal, paint, { y0: y + .62, y1: y + .74, w0: W * .97, w1: W * .92, z0: z - L / 2 + .06, z1: z + L / 2 - .04, zt0: z - L / 2 + .3, zt1: z + L / 2 - .12 })
   // the cabin: glass all round under a roof
   const cz0 = z - .55, cz1 = z + 1.15
-  frustum(b, M.glass, 0xffffff, { y0: y + .74, y1: y + 1.2, w0: W * .9, w1: W * .78, z0: cz0, z1: cz1, zt0: cz0 + .5, zt1: cz1 - .35, top: M.metal, topColor: paint })
+  frustum(b, M.metal, 0x1b2a33, { y0: y + .74, y1: y + 1.2, w0: W * .9, w1: W * .78, z0: cz0, z1: cz1, zt0: cz0 + .5, zt1: cz1 - .35, top: M.metal, topColor: paint })
   // the pillars, the grille, the lamps, the plate
   for (const s of [-1, 1]) {
     b.box(M.metal, dark, .06, .46, .08, x + s * W * .43, y + .74, z + cz1 - z - .1, { rx: 0 })
@@ -48,4 +49,60 @@ export function parkedCar(b, M, colour, { x = 0, y = 0, z = 0 } = {}) {
     b.geometry(M.trim, tyre, 0x1c1c1e, m); b.geometry(M.metal, hub, 0xb9bdbf, m.clone().multiply(new THREE.Matrix4().makeTranslation(s * .02, 0, 0)))
   }
   return b
+}
+
+// ---------- the cars on the roads (the old carGeo's frame: nose towards +x, the wheels on y = 0, 4.2 long, 2 high) ----------
+// Two geometries share one frame: `paint` (white: each car's own colour comes from its instance colour) and `rest` (glass, tyres,
+// trim, lamps' housings: own colours). They stand where the old car does (world/vehicles.js), sharing its instance matrices.
+const GLASS = 0x1b2a33, TYRE = 0x1a1a1c, CHROME = 0xb9bdbf, BLACK = 0x25272a
+
+// a loft through sections [{ x, y0, y1, w }] (bottom, top, full width), along x: sides, top and bottom, end caps; mats for the parts
+function loft(b, sections, { side, top, bottom = side, sideColor = 0xffffff, topColor = 0xffffff, bottomColor = BLACK, topOf = null }) {
+  const P = (s, u, y) => [s.x, y, u * s.w / 2]
+  for (let i = 0; i < sections.length - 1; i++) {
+    const a = sections[i], c = sections[i + 1]
+    const [tm, tc] = topOf ? topOf(i) : [top, topColor]
+    b.quad(tm, P(c, -1, c.y1), P(c, 1, c.y1), P(a, 1, a.y1), P(a, -1, a.y1), tc)
+    b.quad(bottom, P(a, -1, a.y0), P(a, 1, a.y0), P(c, 1, c.y0), P(c, -1, c.y0), bottomColor)
+    b.quad(side, P(a, 1, a.y0), P(c, 1, c.y0), P(c, 1, c.y1), P(a, 1, a.y1), sideColor)
+    b.quad(side, P(c, -1, c.y0), P(a, -1, a.y0), P(a, -1, a.y1), P(c, -1, c.y1), sideColor)
+  }
+  const e0 = sections[0], e1 = sections[sections.length - 1]
+  b.quad(side, P(e0, -1, e0.y0), P(e0, 1, e0.y0), P(e0, 1, e0.y1), P(e0, -1, e0.y1), sideColor)
+  b.quad(side, P(e1, 1, e1.y0), P(e1, -1, e1.y0), P(e1, -1, e1.y1), P(e1, 1, e1.y1), sideColor)
+}
+
+export function trafficCar(M) {
+  const b = new Builder(), paint = b, rest = b, K = { p: M.carPaint, r: M.carRest }
+  // the body: nose, bonnet, doors and boot; widest across the doors
+  loft(b, [
+    { x: 2.1, y0: .32, y1: .58, w: 1.62 }, { x: 1.95, y0: .2, y1: .74, w: 1.84 }, { x: 1.0, y0: .2, y1: .9, w: 1.9 },
+    { x: -1.6, y0: .2, y1: .92, w: 1.9 }, { x: -2.1, y0: .28, y1: .82, w: 1.74 },
+  ], { side: K.p, top: K.p, bottom: K.r })
+  // the cabin: glass round, its roof and pillars in paint; windscreen and rear glass raked
+  const cab = [{ x: .85, y: .9, w: 1.74 }, { x: .05, y: 1.7, w: 1.5 }, { x: -1.15, y: 1.7, w: 1.5 }, { x: -1.7, y: .92, w: 1.74 }]
+  const sections = cab.map(c => ({ x: c.x, y0: c === cab[0] || c === cab[3] ? c.y : .9, y1: c.y, w: c.w }))
+  loft(b, sections, { side: K.r, top: K.p, bottom: K.r, sideColor: GLASS, topOf: i => i === 1 ? [K.p, 0xffffff] : [K.r, GLASS] })
+  // roof: a slab over the glass, its edge a hair out (paint), pillars at the windscreen, between the doors and at the back
+  paint.box(K.p, 0xffffff, 1.5, .06, 1.2, -.55, 1.7, 0)
+  for (const s of [-1, 1]) {
+    const w = s * .74
+    paint.box(K.p, 0xffffff, .09, .78, .09, .75, .92, w * 1.14, { rz: 0 }); paint.box(K.p, 0xffffff, .09, .8, .09, -.55, .9, w * 1.0); paint.box(K.p, 0xffffff, .12, .76, .1, -1.55, .92, w * 1.14)
+    // door seams, handles and mirrors
+    rest.box(K.r, BLACK, .02, .62, .02, .1, .28, s * .955); rest.box(K.r, BLACK, .02, .62, .02, -.95, .28, s * .955)
+    rest.box(K.r, CHROME, .22, .04, .03, .45, .78, s * .965); rest.box(K.r, CHROME, .22, .04, .03, -.55, .78, s * .965)
+    paint.box(K.p, 0xffffff, .18, .13, .13, .8, 1.0, s * 1.02)
+    // wheels: a tyre, a hub and a dark arch over each
+    for (const x of [1.3, -1.3]) {
+      const tyre = new THREE.CylinderGeometry(.42, .42, .3, 16).rotateX(Math.PI / 2), hub = new THREE.CylinderGeometry(.26, .26, .32, 10).rotateX(Math.PI / 2)
+      const m = new THREE.Matrix4().makeTranslation(x, .42, s * .82)
+      rest.geometry(K.r, tyre, TYRE, m); rest.geometry(K.r, hub, CHROME, m)
+      rest.box(K.r, BLACK, .98, .02, .06, x, .84, s * .96, { rz: 0 })
+    }
+  }
+  // the grille, bumpers, a number plate at each end
+  rest.box(K.r, BLACK, .05, .22, 1.2, 2.1, .38, 0); rest.box(K.r, BLACK, .26, .12, 1.8, 2.0, .2, 0); rest.box(K.r, BLACK, .26, .12, 1.74, -2.04, .2, 0)
+  rest.box(K.r, 0xe8e6de, .03, .13, .46, 2.12, .3, 0); rest.box(K.r, 0xe8e6de, .03, .13, .46, -2.12, .46, 0)
+  const g = b.geometries()
+  return { paint: g.get(K.p), rest: g.get(K.r) }
 }

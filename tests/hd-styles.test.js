@@ -143,7 +143,7 @@ describe('the garage', () => {
     // (the car: 1.55 wide, 3.3 long, a roof about 1.2 up, inside the walls, in its paint)
     const car = bounds(verts(open, 'metal').filter(p => p[1] < 1.4 && Math.abs(p[0]) < 1 && p[2] > -2 && p[2] < 2.2))
     expect(car.max[1]).toBeGreaterThan(1.1); expect(car.max[1]).toBeLessThan(1.4)
-    expect(verts(open, 'glass').length).toBeGreaterThan(verts(shut, 'glass').length - 1)
+    expect(verts(open, 'glass').length).toBeLessThan(verts(shut, 'glass').length) // (no door glazing when the door is up)
     expect(open.triangles).toBeGreaterThan(shut.triangles * .5)
     // the paint of the car is the garage's `car`
     const red = [...open.by].filter(([m]) => m.key === 'metal').some(([, s]) => { for (let i = 0; i < s.col.length; i += 3) if (Math.abs(s.col[i] - 0.48) < .08 && s.col[i + 1] < .1) return true; return false })

@@ -368,9 +368,9 @@ const STYLE = {
       for (let i = 0; i < 3; i++) bar(k.b, M.metal, 0xd9d5cc, f.front, -gap / 2 + .03, gap / 2 - .03, gh - .46 + i * .14, gh - .34 + i * .14, -.1 - i * .05, -.04 - i * .05)
       const t = .16, x0 = -w / 2 + t, x1 = w / 2 - t, z0 = -d / 2 + t, z1 = d / 2 - t, shade = 0x6e6a62
       k.b.quad(M.stone, [x0, .02, z1], [x1, .02, z1], [x1, .02, z0], [x0, .02, z0], 0x8d8a82, { scale: .9 })
-      k.b.quad(M.wall, [x0, .02, z0], [x1, .02, z0], [x1, h, z0], [x0, h, z0], shade)
-      k.b.quad(M.wall, [x0, .02, z1], [x0, .02, z0], [x0, h, z0], [x0, h, z1], shade); k.b.quad(M.wall, [x1, .02, z0], [x1, .02, z1], [x1, h, z1], [x1, h, z0], shade)
-      k.b.quad(M.wall, [x0, h - .06, z0], [x1, h - .06, z0], [x1, h - .06, z1], [x0, h - .06, z1], 0x57544e)
+      k.b.quad(M.stone, [x0, .02, z0], [x1, .02, z0], [x1, h, z0], [x0, h, z0], shade)
+      k.b.quad(M.stone, [x0, .02, z1], [x0, .02, z0], [x0, h, z0], [x0, h, z1], shade); k.b.quad(M.stone, [x1, .02, z0], [x1, .02, z1], [x1, h, z1], [x1, h, z0], shade)
+      k.b.quad(M.stone, [x0, h - .06, z0], [x1, h - .06, z0], [x1, h - .06, z1], [x0, h - .06, z1], 0x57544e)
       k.b.box(M.wood, 0x7a5a3a, 1.2, .06, .3, -.9, 1.7, -d / 2 + t + .15)
       parkedCar(k.b, M, rec.car ?? 0x3c4043, { z: .5, y: .03 })
     } else for (let i = 0; i < 5; i++) {
