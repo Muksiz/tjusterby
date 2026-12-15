@@ -8,6 +8,7 @@
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, cone, NIGHT_MATS } from '../../world/kit.js'
+import { sunGlass } from '../../world/glints.js'
 import { HOME_STYLES } from './homeStyles.js'
 
 export const SKIRT = 1.4
@@ -703,6 +704,7 @@ export function homeMats() {
     const painted = () => standardMat({ vertexColors: true, roughness: .8 })
     const lit = standardMat({ color: GLASS, roughness: .25, metalness: .3, emissive: 0xffca72, emissiveIntensity: 0 })
     NIGHT_MATS.push([lit, 0, 1.05])
+    sunGlass(lit)
     _mats = { wall: painted(), roof: standardMat({ vertexColors: true, roughness: .7 }), fixed: painted(), trim: painted(), lit }
   }
   return _mats

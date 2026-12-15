@@ -87,8 +87,12 @@ export function waterShader(mat, depth, nx, nz, frame) {
       // its direction in the rippled normal to break its path into glints.
       const ray = reflect(positionWorld.sub(cameraPosition).normalize(), normalWorld)
       const glint = pow(saturate(dot(ray, waterSun)), 540).mul(fr)
+      // On the ice the ripples are gone: a broad, dull sheen towards the sun or moon.
+      const flat = reflect(positionWorld.sub(cameraPosition).normalize(), vec3(0, 1, 0))
+      const sheen = pow(saturate(dot(flat.xz.normalize(), waterSun.xz.normalize())), 45)
+        .mul(pow(float(1.0).sub(saturate(flat.y.sub(waterSun.y))), 3.0)).mul(uIce).mul(0.22)
       return vec4(
-        mix(outputNode.rgb, waterSky, fr.mul(0.35)).add(waterGlow.mul(glint)),
+        mix(outputNode.rgb, waterSky, fr.mul(0.35)).add(waterGlow.mul(glint.add(sheen))),
         mix(outputNode.a, float(1.0), fr.mul(0.4))
       )
     },

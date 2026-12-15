@@ -10,36 +10,38 @@ import { walkMatrices, markCasters, CASTER_LAYER } from './scenewalk.js'
 import { setBoard, smooth } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
-import { loadBoard, paintBoard, houseList, roadSurface, railOn } from './board.js'
+import { loadBoard, paintBoard, roadSurface, railOn } from './board.js'
 import { createTerrain } from './terrain.js'
 import { createChunkPool } from './chunkpool.js'
 import { buildWater, dressWater } from './water.js'
 import { waterTime, waterSky, waterSun, waterGlow } from './watershader.js'
+import { sunFlare } from './glints.js'
+import { shoreLights, shipLights, waterEdge, buildWaterLights } from './waterlights.js'
 import { buildRoads } from './roads.js'
 import { groundOf, ringsOf } from './roadland.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
 import { applyLive, createRoadTool } from './roadtool.js'
 import { createForest, buildHouses, buildRocks } from './scenery.js'
-import { planGarages } from './garages.js'
+import { planTown, dirtClear } from './townplan.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { laneList, laneIndex } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
 import { createPlants } from './plants.js'
 import { growsAt } from './plantplan.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
-import { planRocks, shoreStores, placeSigns, onMarket, marketCells, CATHEDRAL_HILL, cathedralClearances, planOldPorvoo } from './props.js'
+import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
 import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
-import { planRefinery, levelRefinery, signAngle } from './refinery.js'
+import { planRefinery, levelRefinery } from './refinery.js'
 import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
 import { KIND } from './paint.js'
-import { levelPlot, visitPlot, onPlot, plotPoly, PLOT } from './airport.js'
+import { levelPlot, visitPlot, onPlot, plotPoly } from './airport.js'
 import { cutOut, cutEnds, sinks } from './cuts.js'
 import { tunnelOn, tunnelY } from './tunnel.js'
 import { ALPHA } from '../map/style.js'
-import { placeHamari } from './hamari.js'
-import { useGamePlaces, fieldsOf, gameFootprints } from './game.js'
+import { placeHamari, hamariAt, SCREEN_X, PIER_X } from './hamari.js'
+import { useGamePlaces, fieldsOf } from './game.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
 import { buildChimneySmoke } from './chimneys.js'
@@ -60,13 +62,14 @@ import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGrou
 import { createKeys, keyStep, keyTyping } from './keys.js'
 import { buildAirForest, buildBoats, buildCanoes, buildBeaches, buildGulls } from './nature.js'
 import { buildTanker } from './tanker.js'
+import { HULL } from './voyage.js'
 import { ROUTE } from './voyage.js'
 import { buildFishing } from './fishing.js'
 import { FISH_SPOT } from './fishspot.js'
 import { pier as pierModel } from '../assets/buildings/refinery.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
-import { layAll, parksOn, nearLots, onLots, lotPoints, tuckRingArms } from './lots.js'
+import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
 import { buildGem, gemifyScene, inGem, stageView } from './gem.js'
@@ -77,7 +80,7 @@ import { viewWindow, easeCover, sameCover } from './view.js'
 import { stepTod, starLapse, TIME_MODES, SEASONS, seasonAt, DAY_T, targetOf } from './daytime.js'
 import { buildWinter, snowifyScene } from './winter.js'
 import { buildSnowGlobe } from './snowglobe.js'
-import { GLOBE_AT, GLOBE_TOP, globeKeepOut } from './globeplan.js'
+import { GLOBE_AT, GLOBE_TOP } from './globeplan.js'
 import { buildListener } from './listen.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats } from '../assets/buildings/house.js'
@@ -295,46 +298,14 @@ export async function createWorld(container, hooks, opts = {}) {
   const underground = (x, z) => L.railD(x, z) === 99
   progress('Bygger husen…', .74)
   await paint()
-  // (none on the railway's way: as on the board, it is kept clear from the start; nor on the ground a game place takes,
-  // game.js gameFootprints: Tolkis's pitches, Radio Gupi's hut and the rest stand where the map has houses)
-  const foot = gameFootprints(places.game, places.rooms)
-  const houses = houseList(hlist)
-    .filter(o => !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + Math.max(o.w, o.d) / 2) && L.railD(o.x, o.z) > 8 + Math.max(o.w, o.d) / 2 && !onPlot(o.x, o.z, 6 + Math.max(o.w, o.d) / 2) && !nearLots(laidLots, o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onLots(o.x, o.z, 2 + Math.max(o.w, o.d) / 2) && !refPlan.onRefinery(o.x, o.z, 4 + Math.max(o.w, o.d) / 2) && !onMarket(o.x, o.z, Math.max(o.w, o.d) / 2))
-  // Borgå's red storehouses (strandbodar) on the river's east bank below Old Porvoo, as the board has them
-  // (props.js shoreStores), where nothing else stands
-  let riverStores = []
-  {
-    const cat = origCathedral ?? places.sites?.cathedral
-    if (cat) {
-      const ok = (x, z, r) => L.roadD(x, z) > 4 && L.laneD(x, z) > r * .7 && L.railD(x, z) > 8 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
-        !cathedralClearances(places.sites?.cathedral).some(c => Math.hypot(c.x - x, c.z - z) < c.r + r + 1.5)
-      // (the small houses the map has on the bank there give way to them)
-      const { stores, gone } = shoreStores({ water, ok, houses, x0: cat[0] - 10, z0: cat[1] + 10, z1: cat[1] + 80 })
-      for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-      riverStores = stores
-    }
-  }
-  // Old Porvoo (Gamla Borgå): historic wooden townhouses, converted 18th-century burgher mansions, and
-  // Lilla kyrkan surrounding the hilltop cathedral (props.js planOldPorvoo + assets/buildings/oldporvoo.js)
-  const oldPorvooHouses = [...riverStores]
-  if (places.sites?.cathedral) {
-    const okOld = (x, z, r) => L.laneD(x, z) > r * .7 && !foot.some(f => Math.hypot(f.x - x, f.z - z) < f.r + r) &&
-      !onPlot(x, z, 6 + r) && !nearLots(laidLots, x, z, 4 + r) && !onLots(x, z, 2 + r) && !refPlan.onRefinery(x, z, 4 + r) && !onMarket(x, z, r)
-    const { oldHouses, gone } = planOldPorvoo({
-      site: places.sites.cathedral,
-      houses,
-      stores: riverStores,
-      water,
-      roadD: L.roadD,
-      railD: L.railD,
-      ok: okOld,
-    })
-    for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
-    oldPorvooHouses.push(...oldHouses)
-  }
+  // the houses that stay and the game's own, and the places' ground (townplan.js)
+  const { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA } = planTown({ places, origCathedral, hlist, water, L, laidLots, refPlan, globeAt })
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
+  // (the bridge lamps, for their streaks on the river)
+  const bridgeLamps = []
   if (places.sites?.cathedral) {
     const pb = buildPorvooBridges(N, water)
+    pb.traverse(o => { if (o.userData.lamps) bridgeLamps.push(...o.userData.lamps) })
     if (pb.children.length) scene.add(pb)
   }
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
@@ -344,28 +315,10 @@ export async function createWorld(container, hooks, opts = {}) {
     lot.position.set(x, L.height(x, z), z); lot.rotation.y = a
     scene.add(lot)
   }
-  // (no tree on a house, the refinery or a landmark)
-  const SITE_R = { kungsporten: 34 }
-  // (nor on the airport's plot: its own forest, buildAirForest, stands there until it is felled)
-  const plotPts = []
-  for (let u = -AIR.len / 2 - PLOT.du; u <= AIR.len / 2 + PLOT.du; u += 8) for (let v = PLOT.v0; v <= PLOT.v1; v += 8) { const [x, z] = fromRunway(u, v); plotPts.push({ x, z, w: 12, d: 12 }) }
-  const refSignA = signAngle(SITES.refSign, L.roads)
-  // (the landmarks, the refinery and the game's places: no road through them either, roadtool.js)
-  const siteList = [
-    ...marketCells(),
-    ...refPlan.clearances(SITES.refSign, refSignA),
-    ...cathedralClearances(places.sites?.cathedral).map(c => ({ x: c.x, z: c.z, w: c.r * 1.42, d: c.r * 1.42 })),
-    ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
-    ...gameFootprints(places.game, places.rooms, []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 })),
-    ...globeKeepOut(...globeAt).map(([x, z, r]) => ({ x, z, w: r * 1.42, d: r * 1.42 }))]
-  const reserved = houseGrid([...oldPorvooHouses, ...plotPts, ...lotPoints(), ...siteList])
-  const garages = planGarages(houses, { height: L.height, roadD: (x, z) => Math.min(L.roadD(x, z), L.laneD(x, z)), railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
   const houseMesh = buildHouses(scene, houses, L.height, garages)
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
   const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
   buildSigns(scene, signs, L.height)
-  const allHouses = [...houses, ...oldPorvooHouses, ...garages]
-  const freeOf = extra => houseGrid([...extra, ...plotPts, ...lotPoints(), ...allHouses, ...siteList])
   let hg = freeOf([])
   {
     const sg = houseGrid(siteList)
@@ -384,9 +337,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const fleetTime = byLimit(fleetNet.roads, L.speedLimit, HEAVY, fleetNet === wholeNet ? wholeWeight : L.roadWeight)
   const ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads) })
   faceStreets(ways)
-  // (open ground: no water within a couple of units, the narrowest brook included, no road, no house)
-  const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => water(x + u, z + v))
-  placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3 && hg.free(x, z, 4), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
+  placeDirt(ways, dirtClear({ water, roadD: L.roadD, hg }), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
   // the bus stop in Tjusterby (buses.js), its bays and shelters drawn by world/sites.js
   L.stops = {}
   { const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
@@ -592,6 +543,57 @@ export async function createWorld(container, hooks, opts = {}) {
   const gulls = buildGulls(scene, oldAt, L.height)
   // GEM-1's paperclips (world/gem.js), spreading as far over this map as over the board
   const gem = buildGem(L, scene, emit, { low: curQuality === 'low', k: oldK })
+  // the lights' streaks on the water at night (waterlights.js): the houses by the shore, the bridge lamps, Hammars'
+  // screen, restaurant and pier, the refinery's flare and the tanker's lamps
+  // (each fixed in the world, running (dx, dz) from where it starts)
+  const hamLight = (x, z, color, w, len) => {
+    const [wx, wz] = hamariAt(x, z), [sx, sz] = hamariAt(x, z + 1)
+    return { x: wx, y: 0, z: wz, dx: sx - wx, dz: sz - wz, color, w, len }
+  }
+  // (the flare's, from the shore between it and the harbour)
+  const [flareX, flareZ] = refPlan.flare
+  let flareLight = null
+  if (port) {
+    const l = Math.hypot(port.pier.x - flareX, port.pier.z - flareZ) || 1, dx = (port.pier.x - flareX) / l, dz = (port.pier.z - flareZ) / l
+    const e = waterEdge(water, flareX, flareZ, dx, dz, l + 60)
+    if (e) flareLight = { x: e.x, y: 0, z: e.z, dx, dz, color: 0xff8a2a, w: 4, len: 40 }
+  }
+  const SHIP_LIGHTS = shipLights(HULL)
+  const waterLights = [
+    ...shoreLights([...houses, ...oldPorvooHouses], { water, waterY }),
+    // (a bridge lamp's runs out from the deck on its own side)
+    ...bridgeLamps.filter(([x, , z]) => water(x, z)).map(([x, , z, dx, dz]) => ({ x, y: waterY(x, z), z, dx, dz, color: 0xffcc76, w: 1, len: 10 })),
+    hamLight(SCREEN_X, 11, 0xbfd4ff, 4, 18), hamLight(2, 7, 0xffb45a, 3, 15), hamLight(PIER_X, 24, 0xffd9a0, 1, 9),
+    ...(flareLight ? [flareLight] : []),
+  ]
+  const shipAt = waterLights.length, flareAt = flareLight ? shipAt - 1 : shipAt
+  if (tanker) waterLights.push(...SHIP_LIGHTS.map(({ color }) => ({ x: 0, y: 0, z: 0, dx: 0, dz: 1, color, w: 1.4, len: 15 })))
+  const streaks = buildWaterLights(waterLights, { depth: waterLook.depth, ripples: waterLook.ripples })
+  scene.add(streaks.mesh)
+  let shipX = NaN, shipZ = NaN, flareOut = false, doused = false
+  // (the lights move with the ship, and go out with the flare and under Hammars' flood)
+  function tendStreaks(refOff) {
+    if (tanker) {
+      const s = tanker.ship, on = s.visible
+      const x = on ? s.position.x : Infinity, z = on ? s.position.z : Infinity
+      if (!(Math.abs(x - shipX) < .3 && Math.abs(z - shipZ) < .3) && !(x === shipX && z === shipZ)) {
+        shipX = x; shipZ = z
+        const c = Math.cos(s.rotation.y), sin = -Math.sin(s.rotation.y)
+        for (let i = 0; i < SHIP_LIGHTS.length; i++) {
+          const l = waterLights[shipAt + i]
+          l.x = x + c * SHIP_LIGHTS[i].at; l.z = z + sin * SHIP_LIGHTS[i].at
+          l.dx = -sin; l.dz = c
+          streaks.set(shipAt + i, on ? l : null)
+        }
+      }
+    }
+    if (flareLight && refOff !== flareOut) { flareOut = refOff; streaks.set(flareAt, refOff ? null : flareLight) }
+    const under = !!flood?.done
+    if (under !== doused) {
+      doused = under
+      for (let i = 0; i < flareAt; i++) if (flood.wet(waterLights[i].x, waterLights[i].z)) streaks.set(i, under ? null : waterLights[i])
+    }
+  }
   let frozen = false, endAnim = null
 
   let VW = 1, VH = 1, pxScale = 1, cover = { ...opts.cover }, coverTo = { ...opts.cover }, free = { x: 0, y: 0, w: 1, h: 1 }
@@ -680,9 +682,10 @@ export async function createWorld(container, hooks, opts = {}) {
   let cruiseNight = 0, deep = 0
   let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
   const clouds = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'clouds.webp')
+  const deck = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'clouds-deck.webp')
   const moonMap = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'moon.webp')
   moonMap.colorSpace = THREE.SRGBColorSpace
-  const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, moonMap, quality: curQuality })
+  const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, deck, moonMap, quality: curQuality })
   // (?bloodmoon, ?aurora and ?meteors hold a rare night on, to look at it)
   const asked = new URLSearchParams(location.search)
   const nightEvents = createNightEvents(Math.random, [['bloodmoon', 'blood'], ['aurora', 'aurora'], ['meteors', 'meteors']].filter(a => asked.has(a[0])).map(a => a[1]))
@@ -1092,12 +1095,14 @@ export async function createWorld(container, hooks, opts = {}) {
     scene.fog.far = dist * 1.42 + 4300 - 3440 * haze
     // what the water reflects at low angles: the sky, as bright as it is; its ripples and foam on the clock (watershader.js)
     waterSun.value.copy(lights.disc)
+    sunFlare.value.set(0xff7a24).multiplyScalar(1.5 * lights.twilight * (1 - weather.cloud))
     waterGlow.value.copy(lights.glow).multiplyScalar(5 * (1 - weather.cloud))
     waterSky.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .9)
     // (the northern lights shine in it too)
     waterSky.value.lerp(auroraWater, rare.aurora * night * (1 - weather.cloud) * .65)
     if (!reduce && !frozen) { waterTime.value = clock; waterLook.update(clock) }
     night = lights.night
+    streaks.update(night, winterK, reduce ? 0 : clock)
     drawWeather(weather, dt, reduce ? 0 : clock, camera.position, controls.target, dist,
       here()?.S ?? S, here()?.surface ?? surface, night, curQuality === 'low', reduce)
     sunDir.set(...lights.dir)
@@ -1160,6 +1165,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const refOff = gem.stage != null && gem.stage >= 3
     refinery.update(clock, night, refOff, reduce)
     tanker?.update(clock, refOff, reduce, winterK)
+    tendStreaks(refOff)
     if (!reduce && !frozen) boats(clock, gem.stage != null ? inGem : null)
     if (!frozen) gulls(clock, night, reduce)
     const beachWeather = season === 'summer' && winterK < .2 && night < .4 && weather.rain < .25

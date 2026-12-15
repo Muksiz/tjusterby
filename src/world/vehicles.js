@@ -18,6 +18,8 @@ import { KINGPIN, TRAILER_AXLE, CAB_AXLES, hitch } from '../assets/vehicles/tank
 import { DECK_X, DECK_Y, RAMP_FOOT } from '../assets/vehicles/lavett.js'
 import { turnsCached, blinkSide } from './blinker.js'
 import { amberGlow, flareTex, noPick, beamMat, beamsAt, lampMat, headlights, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
+import { carStreaks, carStreakMat } from './glints.js'
+import { wet } from './seasons.js'
 import { trainKinds, trainLength, PITCH, HALF } from '../assets/vehicles/train.js'
 import { carGeo, carLamps, carBlinkGeo } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
@@ -1994,7 +1996,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const BLINK_HZ = 1.5, carBlink = new THREE.InstancedMesh(carBlinkGeo, standardMat({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 3, roughness: .4, side: THREE.DoubleSide }), cars.length)
   for (let i = 0; i < cars.length; i++) carBlink.setMatrixAt(i, ZERO)
   carBlink.frustumCulled = false; carBlink.userData.dynamic = true; carBlink.raycast = noPick
-  root.add(carMesh, ...carLampMs, carLampR, carBeam, carBlink)
+  // their lights' streaks on a wet road at night (glints.js), standing where the cars do
+  const carWet = new THREE.InstancedMesh(carStreaks(), carStreakMat(), cars.length)
+  carWet.instanceMatrix = carMesh.instanceMatrix; carWet.visible = false; carWet.frustumCulled = false
+  carWet.userData.dynamic = true; carWet.userData.noGem = true; carWet.raycast = noPick
+  root.add(carMesh, ...carLampMs, carLampR, carBeam, carBlink, carWet)
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   const CAR_L = 4.6 * CAR_SIZE, CAR_HW = .95 * CAR_SIZE, CAR_ACC = 6, DEC = 14, FOLLOW_B = 4
@@ -2535,6 +2541,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     carMesh.instanceMatrix.needsUpdate = true
     beamNight(carBeam, nightK)
     if (nightK > .05) beamRowsDone(carBeam)
+    carWet.material.opacity = nightK * wet.value * .7
+    carWet.visible = carWet.material.opacity > .02
   }
 
   // ----- trains on Östbanan -----

@@ -1,20 +1,20 @@
 // A village in Nyland: houses along a gravel road, birches and spruces, granite, postboxes and a lake with a sauna.
 import { lane, palings, wash, birchStack } from './country.js'
 import { house, logSauna, jetty, granite, postboxes } from './village.js'
-import { birch, pine, vapor } from './weather.js'
+import { birch, pine, vapor, ripples } from './weather.js'
 import { skiff } from './town.js'
 import { spruceGeometry, conifer } from './trees.js'
-import { T, node, form, finish, instances, sin, cos, tau, rng, range, drum, oak, black, cream, tube, slab } from './workshop.js'
+import { T, node, finish, instances, sin, cos, tau, rng, range, drum, oak, black, cream, tube, slab } from './workshop.js'
 
-export function lake(p, x, z, w, d) {
+export function lake(env, p, x, z, w, d) {
   const edge = new T.Shape()
   for (let i = 0; i <= 80; i++) {
+    // counter-clockwise in the shape's plane, so the face is up once it is laid flat
     const a = (i * tau) / 80,
-      r = 1 + 0.09 * sin(a * 3 + 1) + 0.05 * sin(a * 7)
+      r = 1 + 0.09 * sin(1 - a * 3) - 0.05 * sin(a * 7)
     edge[i ? 'lineTo' : 'moveTo'](w * r * cos(a), d * r * sin(a))
   }
-  const water = form(p, new T.ShapeGeometry(edge).rotateX(-Math.PI / 2), finish(0x2f4a58, 0.1, 0.45), x, 0.03, z)
-  water.castShadow = false
+  const water = ripples(env, p, new T.ShapeGeometry(edge), x, 0.03, z, { size: 6, distortion: 1.4 })
   instances(p, new T.CylinderGeometry(0.008, 0.016, 1, 4), finish(0x77803f, 0.9), 900, (o, i) => {
     const a = ((i % 3) * 1.1 + 0.9 * sin(i * 12.9)) * 0.9 + 0.4,
       r = 1.0 + 0.05 * sin(i * 7.7)
@@ -63,7 +63,7 @@ export function hamlet(env, p) {
     const h = house(p, x, z, i, k === 2)
     h.rotation.y = a
   })
-  lake(p, 2, -58, 52, 25)
+  lake(env, p, 2, -58, 52, 25)
   logSauna(p, -9, -30).rotation.y = 2.8
   jetty(p, -5, -39, 18).rotation.y = 0.15
   const boat = skiff(p, -8, -38.6, 0x6b7a7c)

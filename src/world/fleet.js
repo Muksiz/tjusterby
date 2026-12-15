@@ -41,6 +41,17 @@ export function gateTracks(P) {
   })
 }
 
+// spurNear searches only the street nearest its point, which the houses may fill: with no room there, the streets round
+// about, from points on wider and wider rings (the first that fits; sizes: spurNear's options, the preferred first)
+const RINGS = [0, 60, 120, 180, 240]
+function spurAround(P, [x, z], ...sizes) {
+  for (const d of RINGS) for (let k = 0; k < (d ? 8 : 1); k++) for (const o of sizes) {
+    const sp = spurNear(P, x + Math.cos(k * Math.PI / 4) * d, z + Math.sin(k * Math.PI / 4) * d, o)
+    if (sp) return sp
+  }
+  return null
+}
+
 // The tips and the haul tracks on this map, laid over land.js TIPS and HAULS (before the forest is planted, so it keeps
 // off them, and before the dirt roads are drawn). P: the planner; clear(x, z): open ground. Each tip near where the old
 // board has it (oldAt), off the street nearest it, on the side towards its old far end if that is clear.
@@ -52,7 +63,7 @@ export function gateTracks(P) {
 // with open ground all the way to its site (haulTrack): not over a house, the water, the railway or another street.
 export function placeDirt(P, clear, rail = null, wet = null) {
   for (const [k, [, at, to, len]] of Object.entries(TIP_SPEC)) {
-    const a = oldAt(...at), sp = spurNear(P, a[0], a[1], { to: oldAt(...to), len, clear })
+    const sp = spurAround(P, oldAt(...at), { to: oldAt(...to), len, clear })
     if (sp) TIPS[k] = sp
   }
   // the snow tip down to the river (wet(x, z): water; none without it)
@@ -68,7 +79,7 @@ export function placeDirt(P, clear, rail = null, wet = null) {
     const taken = () => [...Object.values(TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].map(t => t[1])
     const apart = (x, z) => clear(x, z) && taken().every(t => Math.hypot(t[0] - x, t[1] - z) > 40)
     for (const [k, at] of Object.entries(spec)) {
-      const sp = spurNear(P, at[0], at[1], { len: 20, clear: apart, room: 16 }) ?? spurNear(P, at[0], at[1], { len: 16, clear: apart, room: 12 })
+      const sp = spurAround(P, at, { len: 20, clear: apart, room: 16 }, { len: 16, clear: apart, room: 12 })
       if (sp) T[k] = sp
     }
   }

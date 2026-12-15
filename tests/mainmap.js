@@ -31,13 +31,20 @@ import { seaSdf, fishSpot } from '../src/world/sea.js'
 import { FISH_SPOT } from '../src/world/fishspot.js'
 import { AIR, KREPPELBY, RAIL } from '../src/data.js'
 import { setBoard, BOARD, clipToBoard, sampleCurve } from '../src/world/geo.js'
-import { roadSurface, railOn, houseList } from '../src/world/board.js'
+import { roadSurface, railOn, waterOf } from '../src/world/board.js'
 import { routeKit } from '../src/world/infra.js'
 import { faceStreets, placeDirt, fleetRoutes, junctionRoutes } from '../src/world/fleet.js'
 import { placeStop, busRoutes } from '../src/world/buses.js'
 import { planner, smallStreets, byLimit } from '../src/world/ways.js'
 import { levelPlot, onPlot } from '../src/world/airport.js'
 import { buildVehicles } from '../src/world/vehicles.js'
+import { planTown, dirtClear } from '../src/world/townplan.js'
+import { planRefinery } from '../src/world/refinery.js'
+import { CATHEDRAL_HILL } from '../src/world/props.js'
+import { GLOBE_AT } from '../src/world/globeplan.js'
+import { HAMMARS } from '../src/world/flood.js'
+import { cutOut, sinks } from '../src/world/cuts.js'
+import { laneList, laneIndex } from '../src/world/lanes.js'
 import { motorwayOf } from '../src/world/motorway.js'
 import { mapLimits, townAt, HEAVY } from '../src/world/speeds.js'
 
@@ -72,6 +79,9 @@ export function buildMain({ actions = [] } = {}) {
   // as index.js: the roads into the roundabouts tucked under their rings, the car parks' roads laid, the player's
   // roads replayed
   const N = cloneNet(base)
+  // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
+  const hamC = oldAt(...HAMMARS), oldK = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
+  const cuts = [cutOut(N, s => s.pts.some(p => onPlot(p[0], p[1], 6)), 'flygplatsen'), cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet')]
   tuckRingArms(N)
   // (as index.js: fitted on a copy first, the ground levelled under the places where they stand, then laid for real)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
@@ -84,6 +94,7 @@ export function buildMain({ actions = [] } = {}) {
   keepWhole(N)
   const env = { ground: natural, water, waterY: () => 0 }
   const wholeNet = actions.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
+  // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
   replay(N, actions, env)
   const L = roadLand(N, streets(N), { natural, water })
   // Östbanan's line where the game lays it (index.js; its tunnel left out: the line on the ground all the way), what a
@@ -95,12 +106,47 @@ export function buildMain({ actions = [] } = {}) {
   const { parks, meets } = parksOn(L.roads, laid)
   Object.assign(L.map, { parks, meets, works: [], lights: pickLights(L.net.graph, N, L.roads), home: TJ, carEvery: 360, haxRoad: 'Haxvägen' })
   roadSurface(L)
+  const cutNames = new Set(cuts.flatMap(c => c.names))
+  const cutIds = new Set(L.roads.filter(r => cutNames.has(r.name)).map(r => r.id))
+  L.laneD = laneIndex(laneList(file(meta.lanes, f => JSON.parse(readFileSync(f, 'utf8'))))).dist
   // (what world/vehicles.js reads besides: the runway's height, and the fields: none here)
   Object.assign(L, { airH: levelPlot(natural).airH, fields: [] })
-  return { S, meta, places, base, N, L, natural, water, laid, wholeNet, wholeWeight }
+  return { S, meta, places, base, N, L, natural, water, laid, wholeNet, wholeWeight, cutIds }
 }
 
 export const mainMap = () => shared ??= buildMain()
+
+// water as the game has it (board.js waterOf): from the ground picture, the brooks and rivers too
+function pictureWater(meta) {
+  const G = meta.ground
+  const idx = file(G.file, f => {
+    // (an 8-bit RGBA PNG, not interlaced: the kind is each pixel's red)
+    const png = readFileSync(f), chunks = []
+    for (let p = 8; p < png.length; p += png.readUInt32BE(p) + 12) if (png.toString('latin1', p + 4, p + 8) === 'IDAT') chunks.push(png.subarray(p + 8, p + 8 + png.readUInt32BE(p)))
+    const raw = inflateSync(Buffer.concat(chunks)), row = G.w * 4, out = new Uint8Array(G.w * G.h)
+    let prev = new Uint8Array(row), cur = new Uint8Array(row)
+    for (let j = 0; j < G.h; j++) {
+      const at = j * (row + 1), type = raw[at]
+      for (let i = 0; i < row; i++) {
+        const a = i < 4 ? 0 : cur[i - 4], b = prev[i], c = i < 4 ? 0 : prev[i - 4]
+        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c)
+        cur[i] = raw[at + 1 + i] + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][type]
+      }
+      for (let i = 0; i < G.w; i++) out[j * G.w + i] = cur[i * 4]
+      ;[prev, cur] = [cur, prev]
+    }
+    return out
+  })
+  return waterOf(idx, G).water
+}
+
+// the houses and places as index.js lays them out (townplan.js), Borgå's cathedral moved to its hill
+function mainTown(M) {
+  const p = M.places, cat = p.sites?.cathedral
+  const places = cat ? { ...p, game: { ...p.game, cathedral: CATHEDRAL_HILL.slice(0, 2) }, sites: { ...p.sites, cathedral: [...CATHEDRAL_HILL] }, rooms: { ...p.rooms, cathedral: 25 } } : p
+  const hlist = file(M.meta.houses, f => JSON.parse(readFileSync(f, 'utf8')))
+  return planTown({ places, origCathedral: cat, hlist, water: pictureWater(M.meta), L: M.L, laidLots: M.laid, refPlan: planRefinery(), globeAt: oldAt(...GLOBE_AT) })
+}
 
 // (each routes' kit and street planner, for the summoned vehicles' ways: mainBoard's infra.junctionRoutes)
 const kits = new WeakMap()
@@ -110,15 +156,15 @@ export function mainRoutes(M = mainMap()) {
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
   // (the background cars' trips weigh the streets as the game does: index.js)
   L.roadWeight = smallStreets(L.roads, N)
-  const houses = houseList(file(M.meta.houses, f => JSON.parse(readFileSync(f, 'utf8'))))
+  const town = mainTown(M), houses = town.allHouses
   L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads, townAt(houses))
   // (by time at the trucks' top speed, as index.js: ways.js byLimit)
   const fleetTime = byLimit(fleetNet.roads, L.speedLimit, HEAVY, fleetNet === wholeNet ? wholeWeight : L.roadWeight)
-  const ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18', motorway: motorwayOf(fleetNet.roads) })
+  const ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !M.cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads) })
   faceStreets(ways)
-  // (the tips and haul tracks moved onto the map, on open ground off the streets: no houses here)
-  const dry = (x, z) => ![[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => M.water(x + u, z + v))
-  placeDirt(ways, (x, z) => dry(x, z) && L.roadD(x, z) > 3, { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, M.water)
+  // (the tips and haul tracks moved onto the map, on open ground off the streets and clear of the houses)
+  const water = pictureWater(M.meta)
+  placeDirt(ways, dirtClear({ water, roadD: L.roadD, hg: town.freeOf([]) }), { line: L.railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water)
   L.stops = {}
   const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r])))
   if (st) L.stops.busA = st

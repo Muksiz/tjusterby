@@ -1,4 +1,4 @@
-// Bake the two CC0 Poly Haven Pure Sky radiance maps into one local data texture.
+// Bake the two CC0 Poly Haven Pure Sky radiance maps into two local data textures.
 // Run from the repo root with bun scripts/clouds.js <kloofendal_48d_partly_cloudy_puresky_4k.hdr> <overcast_soil_puresky_4k.hdr>
 // Requires ImageMagick. No HDR decoding or atmospheric separation in the game.
 import { readFileSync } from 'node:fs'
@@ -14,7 +14,9 @@ function load(file) {
   return data
 }
 const clear = load(process.argv[2]), storm = load(process.argv[3])
-const pixels = new Uint8ClampedArray(W * H * 3)
+// The overcast layer has a file of its own, in grey: lossy WebP keeps colour at a lower resolution, so layers packed
+// into the channels of one picture leak into each other (the fair clouds' outlines showed as cracks in the storm).
+const pixels = new Uint8ClampedArray(W * H * 3), deck = new Uint8ClampedArray(W * H)
 for (let y = 0; y < H; y++) {
   // Estimate the blue of the clear air at this elevation from the bluest part of the row.
   const start = (1024 - y) * W * 4
@@ -29,8 +31,10 @@ for (let y = 0; y < H; y++) {
     // Red: opacity after subtracting the blue sky. Green: cloud light with the original solar halo removed.
     pixels[k] = 255 * ((ratio - blue) / haze - .15 - .17 * sun) * 1.65
     pixels[k + 1] = 255 * (.49 + .54 * Math.log2(clear[i + 1] / (.42 + .48 * sun)))
-    // Blue: relief of the storm deck. Remove the increase in brightness towards the zenith.
-    pixels[k + 2] = 255 * (.46 + .74 * Math.log2(storm[i + 1] / (.71 + Math.max(0, y - 155) * .0032)))
+    // The deck: relief of the storm clouds. Remove the increase in brightness towards the zenith.
+    deck[k / 3] = 255 * (.46 + .74 * Math.log2(storm[i + 1] / (.71 + Math.max(0, y - 155) * .0032)))
   }
 }
-execFileSync('magick', ['-size', W + 'x' + H, '-depth', '8', 'rgb:-', '-quality', '94', 'public/clouds.webp'], { input: pixels })
+const bake = (raw, data, quality, file) => execFileSync('magick', ['-size', W + 'x' + H, '-depth', '8', raw, '-quality', quality, file], { input: data })
+bake('rgb:-', pixels, '94', 'public/clouds.webp')
+bake('gray:-', deck, '92', 'public/clouds-deck.webp')

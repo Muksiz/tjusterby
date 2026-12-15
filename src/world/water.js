@@ -173,6 +173,9 @@ export function dressWater(material, rect, depthAt, { step = 2 } = {}) {
   waterShader(material, tex, grid.nx, grid.nz, { x0: rect.x0, z0: rect.z0, w: (grid.nx - 1) * step, d: (grid.nz - 1) * step })
   material.needsUpdate = true
   return {
+    // (the depth map and the ripples, for the lights' streaks: waterlights.js)
+    depth: { tex, nx: grid.nx, nz: grid.nz, frame: { x0: rect.x0, z0: rect.z0, w: (grid.nx - 1) * step, d: (grid.nz - 1) * step } },
+    ripples: wn,
     refresh(x0, z0, x1, z1) { depthGrid(rect, depthAt, { step, data: grid.data, box: [x0, z0, x1, z1] }); tex.needsUpdate = true },
     update(t) { wn.offset.set(t * .006, t * .0035) },
   }

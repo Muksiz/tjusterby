@@ -25,7 +25,9 @@ import {
   surface,
   light,
   mist,
+  type,
 } from './workshop.js'
+import { wear, markers, tufts, blooms } from './kit.js'
 const rubber = finish(0x161516, 0.86),
   rim = finish(0xd0d2cf, 0.26, 0.7)
 const alloys = new T.TorusGeometry(0.24, 0.081, 22, 56)
@@ -116,6 +118,23 @@ export function auto(p, index = 1, kind = 'saloon') {
         [0.368, 0.949 + 0.183 * cos((i * tau) / 3), 0.393 + 0.183 * sin((i * tau) / 3)],
       )
   }
+  // door seams and handles, wipers, plates, mud flaps, exhaust and aerial
+  for (const s of [-1, 1]) {
+    for (const x of [-1.05, -0.12, 0.78]) slab(car, black, x, 0.55, s * 0.858, 0.012, 0.4, 0.008)
+    for (const x of [-0.86, 0.08]) slab(car, steel, x, 0.72, s * 0.868, 0.14, 0.03, 0.028, 0.01)
+    for (const x of [-1.78, 0.92]) slab(car, black, x, 0.19, s * 0.82, 0.03, 0.2, 0.2)
+    if (!open) rod(car, black, 0.011, [1.02, 0.83, s * 0.34], [0.72, 1.13, s * 0.62])
+  }
+  for (const s of [-1, 1]) {
+    const plate = type(car, 'TJU-' + (112 + index * 87), 0.44, 0.11, s * 2.156, 0.4, 0, '#17181a', '#e9ece8')
+    plate.rotation.y = (s * PI) / 2
+  }
+  drum(car, iron, -2.14, 0.22, 0.52, 0.04, 0.24, 'x')
+  rod(car, steel, 0.006, [-1.55, 0.86, 0.66], [-1.72, 1.66, 0.68])
+  if (!open) {
+    hoop(car, iron, 0.42, 0.96, 0.36, 0.17, 0.016, 'x')
+    for (const z of [-0.36, 0.36]) slab(car, iron, -0.1, 0.98, z, 0.14, 0.42, 0.42, 0.05)
+  }
   return {
     car,
     wheels,
@@ -144,6 +163,30 @@ export function tractor(p, index = 2) {
   drum(machine, iron, 0.818, 2.042, 0.351, 0.062, 1.34)
   tube(machine, iron, 0.056, [0.818, 2.562, 0.351], [0.804, 2.784, 0.351], [0.653, 2.835, 0.351])
   slab(machine, black, -1.213, 1.572, 0, 0.152, 0.768, 0.764, 0.074)
+  // front weights, hitch, number plate, hydraulic lines and the muddy work lamps
+  for (let j = -3; j <= 3; j++) slab(machine, iron, 1.99, 0.74, j * 0.13, 0.22, 0.36, 0.11, 0.025)
+  rod(machine, iron, 0.05, [-1.6, 0.62, 0], [-2.05, 0.5, 0])
+  hoop(machine, iron, -2.1, 0.49, 0, 0.09, 0.025, 'y')
+  for (const s of [-1, 1]) {
+    rod(machine, iron, 0.035, [-1.55, 1.05, s * 0.4], [-2, 0.56, s * 0.46])
+    tube(machine, black, 0.018, [-1.5, 1.3, s * 0.18], [-1.95, 1.05, s * 0.24], [-1.9, 0.6, s * 0.3])
+    slab(machine, red, -1.86, 1.55, s * 0.9, 0.05, 0.16, 0.22, 0.02)
+    oval(machine, lit(0xd97a1c, 0.8), -1.86, 1.69, s * 0.9, 0.04, 0.05, 0.05)
+    slab(machine, black, 0.1, 0.72, s * 0.72, 0.6, 0.44, 0.34, 0.08)
+    drum(machine, steel, 0.24, 0.96, s * 0.72, 0.05, 0.05)
+  }
+  for (let i = 0; i < 70; i++)
+    oval(
+      machine,
+      0x4a3c2a,
+      -1.7 + ((i * 0.618) % 1) * 3.4,
+      0.62 + ((i * 0.414) % 1) * 0.5,
+      (i % 2 ? 1 : -1) * 0.575,
+      0.03 + 0.025 * (i % 3),
+      0.022,
+      0.008,
+    )
+  type(machine, 'TJU-' + (20 + index * 13), 0.42, 0.14, 1.852, 0.86, 0, '#17181a', '#e9ece8').rotation.y = PI / 2
   const blink = cabin(machine, m)
   return {
     machine,
@@ -165,6 +208,24 @@ export function lorry(p, dump = false) {
     slab(truck, lit(cream, 1.8), 4.143, 0.778, s * 0.903, 0.136, 0.227, 0.495)
     for (const x of [-3.23, -2.015, 3.162]) wheel(truck, x, 0.558, s * 1.038)
   }
+  // mirrors, stacks, tanks, steps, flaps, roof lamps and rear lights
+  for (const s of [-1, 1]) {
+    rod(truck, iron, 0.03, [3.9, 2.9, s * 1.22], [4.2, 2.8, s * 1.52])
+    slab(truck, black, 4.2, 2.5, s * 1.54, 0.1, 0.62, 0.26, 0.04)
+    drum(truck, steel, 1.82, 2.2, s * 0.92, 0.11, 2.7)
+    for (let i = 0; i < 6; i++) hoop(truck, iron, 1.82, 1.3 + i * 0.12, s * 0.92, 0.135, 0.014, 'y')
+    drum(truck, steel, 0.9, 0.72, s * 0.98, 0.34, 1.3, 'x')
+    for (const x of [0.5, 1.3]) hoop(truck, iron, x, 0.72, s * 0.98, 0.345, 0.018, 'x')
+    for (let i = 0; i < 2; i++) slab(truck, steel, 3.95 - i * 0.05, 0.62 + i * 0.3, s * 1.2, 0.42, 0.05, 0.22)
+    for (const x of [-3.95, -1.3]) slab(truck, black, x, 0.55, s * 1.04, 0.05, 0.62, 0.44)
+    slab(truck, lit(0xc92412), -4.12, 0.72, s * 0.78, 0.04, 0.14, 0.3)
+    slab(truck, lit(0xffa32a), -4.12, 0.72, s * 0.52, 0.04, 0.14, 0.14)
+    slab(truck, black, 3.2, 1.9, s * 1.222, 0.02, 1.9, 0.012)
+    slab(truck, steel, 3.55, 1.75, s * 1.235, 0.2, 0.05, 0.03, 0.01)
+  }
+  slab(truck, iron, 4.12, 0.62, 0, 0.3, 0.34, 2.44, 0.06)
+  for (const z of [-0.66, -0.22, 0.22, 0.66]) oval(truck, lit(0xffb23a, 1.4), 3.95, 3.3, z, 0.06, 0.05, 0.09)
+  type(truck, dump ? 'MASSOR' : 'VATTEN', 1.1, 0.3, 3.05, 1.5, 1.231, '#23262a', '#e8e4d8')
   const bed = node(truck, -4.01, 1.021, 0)
   if (dump) {
     slab(bed, iron, 2.918, 0.048, 0, 5.847, 0.169, 2.352)
@@ -181,6 +242,12 @@ export function lorry(p, dump = false) {
 }
 export function highway(p, len = 540) {
   const road = finish(0x343338, 0.62)
+  wear(p, Math.min(len, 260), 7.6)
+  for (const s of [-1, 1]) {
+    markers(p, -130, 130, s * 4.15)
+    tufts(p, [-70, 70, s * 4.6, s * 5.6], 900, { h: 0.34, seed: 40 + s })
+    blooms(p, [-60, 60, s * 4.6, s * 5.8], 260, { h: 0.34, seed: 50 + s })
+  }
   slab(p, road, 0, 0.006, 0, len, 0.107, 7.8)
   for (let s = -1; s <= 1; s += 2) slab(p, cream, 0, 0.061, s * 3.59, len, 0.005, 0.107)
   instances(p, new T.BoxGeometry(3, 0.004, 0.137), cream, Math.floor(len / 7), (o, i) => {
@@ -223,6 +290,34 @@ export function train(p) {
   for (let j = 0; j < 5; j++) {
     const x = -j * 13
     slab(set, cream, x, 2.156, 0, 12.912, 3.32, 2.868, 0.354)
+    // roof units, ribs, bogie frames, gangway and doors
+    for (const a of [-3.2, 0.2, 3.4]) {
+      slab(set, steel, x + a, 3.9, 0, 2.2, 0.24, 1.7, 0.08)
+      for (let i = 0; i < 9; i++) slab(set, iron, x + a - 0.8 + i * 0.2, 4.04, 0, 0.06, 0.03, 1.4)
+    }
+    for (const z of [-0.9, 0.9]) slab(set, iron, x, 3.84, z, 12.4, 0.05, 0.05)
+    for (const a of [-4.49, 4.49]) {
+      slab(set, iron, x + a, 0.52, 0, 2.1, 0.22, 2.2, 0.05)
+      for (const s of [-1, 1]) {
+        for (const d of [-0.75, 0.75]) drum(set, black, x + a + d, 0.34, s * 1.02, 0.32, 0.14, 'z')
+        rod(set, steel, 0.06, [x + a - 0.3, 0.62, s * 1.3], [x + a + 0.3, 0.62, s * 1.3])
+      }
+    }
+    slab(set, black, x - 6.5, 2.0, 0, 0.14, 2.8, 2.1, 0.04)
+    for (const s of [-1, 1]) {
+      for (const a of [-5.9, 5.9]) {
+        slab(set, iron, x + a, 1.8, s * 1.437, 0.82, 2.2, 0.03, 0.02)
+        slab(set, 0x1d343b, x + a, 2.35, s * 1.458, 0.55, 0.8, 0.02)
+        rod(set, steel, 0.018, [x + a - 0.5, 1.2, s * 1.47], [x + a - 0.5, 2.4, s * 1.47])
+      }
+      slab(set, red, x, 3.45, s * 1.437, 12.65, 0.09, 0.03)
+      slab(set, iron, x, 0.66, s * 1.1, 4.2, 0.4, 0.5, 0.06)
+      for (let i = -4; i <= 4; i++) slab(set, steel, x + i * 1.317, 1.78, s * 1.441, 1.2, 0.05, 0.03)
+      type(set, `${7001 + j}`, 0.9, 0.24, x + 3, 1.6, s * 1.45, '#23262a', '#f5ebd6').rotation.y = s > 0 ? 0 : PI
+    }
+  }
+  for (let j = 0; j < 5; j++) {
+    const x = -j * 13
     for (const s of [-1, 1]) {
       slab(set, red, x, 1.181, s * 1.443, 12.65, 0.462, 0.037)
       for (let i = -4; i <= 4; i++) slab(set, 0x1d343b, x + i * 1.317, 2.44, s * 1.431, 1.125, 1.267, 0.055, 0.023)

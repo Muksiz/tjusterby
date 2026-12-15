@@ -37,7 +37,8 @@ export function east(env, id) {
     }
     const stones = node(bank, 0, 0, -0.143)
     stones.scale.z = 0.421
-    wet(stones)
+    // the quay's edge is at z = 0, in the stones' squashed frame
+    wet(stones, 0, 0.3)
     for (let i = -6; i <= 6; i++) {
       drum(bank, iron, i * 5, 1.328, -0.591, 0.033, 2.78)
       oval(bank, lit(0xffc67a, 1.4), i * 5, 2.806, -0.59, 0.138, 0.187, 0.138)

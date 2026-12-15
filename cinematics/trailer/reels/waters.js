@@ -6,7 +6,7 @@ import { train, viaduct } from '../art/transport.js'
 import { railDetails } from '../art/municipality.js'
 import { ground } from '../art/trees.js'
 import { volume } from '../art/clouds.js'
-import { mapPlate, mood, moon, moonPath, door, chair } from '../art/dream.js'
+import { mood, moon, moonPath, door, chair } from '../art/dream.js'
 import { glide, breathe, capsize } from '../art/lens.js'
 import {
   T,
@@ -114,6 +114,14 @@ function skyfish(env) {
 // The railway arrives at last, across the sea, on a lovely day.
 function tide(env) {
   const p = env.set('clear', 'sea', 36, 190)
+  // the camera is down by the surface here: smaller, calmer ripples
+  env.scene.traverse((o) => {
+    const u = o.material?.uniforms
+    if (u?.distortionScale) {
+      u.distortionScale.value = 1
+      u.size.value = 9
+    }
+  })
   mood(env, 'sunny')
   env.noDOF = true
   const express = train(p)
@@ -233,7 +241,6 @@ function midnight(env) {
   const exit = door(p, 0, 0.57, -14.6, { paint: 0, beyond: 0xf3dfba, gain: 1, lamp: 10 })
   env.sky.uniforms.uGlow.value.multiplyScalar(0.12)
   const m = moon(p, 0, 44, -250, 12, 0xe3d8c8, 0.2, 0x7b7388)
-  const map = mapPlate(p)
   const glints = moonPath(p, -18, -130, 16, 0xffe2bf)
   const bursts = range(9, (j) => {
     const c = [0xffc48a, 0xe9dcc4, 0xffb45c, 0xd9907a][j % 4]
@@ -264,7 +271,10 @@ function midnight(env) {
     holder.scale.setScalar(1.3 + 1.6 * ((i * 0.618) % 1))
     return { holder, ...f }
   })
-  return (cam, u, t) => {
+  return (cam, progress, t) => {
+    const u = 0.1 + 0.45 * progress
+    // The camera is up over the jetty by two thirds of the way, and stays there.
+    const eye = Math.min(0.432, 0.26 + 0.3 * progress)
     glints(t)
     bursts.forEach((f) => f(u))
     boats.forEach(({ b }, i) => {
@@ -285,15 +295,14 @@ function midnight(env) {
       )
       holder.rotation.set(0, -PI / 2 + 0.25 * sin(t * 1.4 + i), 0.12 * sin(t + i))
     })
-    m.root.position.y = 46 + 8 * u
+    m.root.position.y = 38 + 8 * u
     // Down the jetty towards the door, then up over the water until the bay turns into the map.
     const far = [[0.5, 2.1, 5.8], [0, 3, -14.6], 48, 0.02]
     const mid = [[0.1, 1.6, 0.6], [0, 2.6, -14.6], 44, 0]
     const high = [[0, 23, 10], [0, 2, -42], 46, 0]
-    if (u < 0.36) glide(cam, far, mid, E(u, 0, 0.42))
-    else glide(cam, [[0.1, 1.62, 0.75], [0, 2.6, -14.6], 44.1, 0], high, E(u, 0.34, 0.68))
-    breathe(cam, t, 1.2 * (1 - E(u, 0.4, 0.6)))
-    map(cam, E(u, 0.47, 0.61), 0.02 + 0.07 * u)
+    if (eye < 0.36) glide(cam, far, mid, E(eye, 0, 0.42))
+    else glide(cam, [[0.1, 1.62, 0.75], [0, 2.6, -14.6], 44.1, 0], high, E(eye, 0.34, 0.68))
+    breathe(cam, t, 1.2 * (1 - E(eye, 0.4, 0.6)))
   }
 }
 

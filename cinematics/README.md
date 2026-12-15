@@ -50,8 +50,7 @@ underscores. The commands discover the folder directly. No registry or HTML page
 
 ## Trailer
 
-The [summer trailer](trailer/README.md) runs 300.75 seconds at 24 fps. Its picture edit is independent
-of the music. Use `--q noaudio` to export a silent cut. With `--song` the local track plays from the beginning
+The [summer trailer](trailer/README.md) runs 276.8 seconds at 24 fps, cut to Kavinsky's "Zenith". Use `--q noaudio` to export a silent cut. With `--song` the local track plays from the beginning
 at its original speed and a shorter track leaves silence at the end. Keep the song and scored exports outside Git.
 
 ```sh
@@ -59,6 +58,6 @@ bun run render-film --film trailer --q noaudio
 bun run storyboard --film trailer
 bun run inspect --film trailer --every 1 --width 320
 bun run inspect drift --film trailer --every 0.33
-bun run preview-film --film trailer --song ~/Documents/the_boys_of_summer.opus --out /tmp/trailer-preview.mp4
-bun run render-film --film trailer --song ~/Documents/the_boys_of_summer.opus --out ~/Documents/tjusterby-trailer.mp4
+bun run preview-film --film trailer --song ~/Documents/project_songs/zenith.flac --out /tmp/trailer-preview.mp4
+bun run render-film --film trailer --song ~/Documents/project_songs/zenith.flac --out ~/Documents/tjusterby-trailer.mp4
 ```

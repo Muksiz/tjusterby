@@ -1,6 +1,7 @@
 // The whole game as a museum model in 1:50: one flight from the cathedral out to sea. Everything on the plinth is in
 // metres inside a scaled node.
 import { mood } from '../art/dream.js'
+import { ripples } from '../art/weather.js'
 import { house } from '../art/village.js'
 import { cottage, skiff } from '../art/town.js'
 import { auto, lorry, tractor, train, refinery } from '../art/transport.js'
@@ -356,13 +357,13 @@ function model(env) {
     at = top.attributes.position
   for (let i = 0; i < uv.count; i++) uv.setXY(i, at.getX(i) / LONG, 0.5 - at.getZ(i) / DEEP)
   form(g, top, finish(0xffffff, 0.95, 0, { map: paint, side: T.DoubleSide }))
-  const resin = finish(0x3f6570, 0.08, 0.35)
-  const sheet = surface(200, 60, (u, v) => {
-    const x = 90 + u * 670,
-      z = v * DEEP - 95
-    return [x, 0.1 * sin(x * 0.55 + 1.5 * sin(z * 0.2)) + 0.08 * sin(z * 0.7 + x * 0.21), z]
+  // the river and the sea: the plane lies under the land, which stands above it
+  ripples(env, p, new T.PlaneGeometry(670 * K, (DEEP - 0.4) * K), 425 * K, 0.001, -0.2 * K, {
+    color: 0x1d4f60,
+    sun: 0xfff0da,
+    size: 90,
+    distortion: 0.5,
   })
-  form(g, sheet, resin).material.side = T.DoubleSide
   slab(g, 0x8d887d, 380, -7, DEEP / 2 - 0.2, LONG, 9, 0.4)
 
   // --- the old town

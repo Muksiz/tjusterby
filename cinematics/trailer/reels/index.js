@@ -14,6 +14,9 @@ import { deep } from './deep.js'
 import { place } from './places.js'
 import { googol } from './googol.js'
 import { diorama } from './diorama.js'
+import { seasons } from './seasons.js'
+import { rareNight } from './rareNights.js'
+import { dress } from '../dressing/index.js'
 export function sequence(cut) {
   const flashes = {
     flashprice: 'counter',
@@ -29,6 +32,8 @@ export function sequence(cut) {
   env.id = cut.id
   for (const reel of [
     insert,
+    seasons,
+    rareNight,
     afterHours,
     first,
     roads,
@@ -46,6 +51,7 @@ export function sequence(cut) {
   ]) {
     const animate = reel(env, source ?? cut.id)
     if (animate) {
+      dress(env, source ?? cut.id)
       env.animate = source ? (cam, u, t, b) => animate(cam, 0.46 + 0.045 * u, t, b) : animate
       return env
     }
