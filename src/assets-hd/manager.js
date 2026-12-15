@@ -92,7 +92,7 @@ export function createHd(o) {
     yield
     const around = near()
     const data = {
-      box: [x0, z0, x1, z1], houses: mine.map(h => ({ ...h, kind: h.kind ?? 'garage', y: h.y ?? ground(h.x, h.z) })), roads, trees, height: ground, roadD: o.roadD, signs: ix.signs.get(key(c.i, c.j)) ?? [], face: o.face,
+      box: [x0, z0, x1, z1], houses: mine.map(h => ({ ...h, kind: h.kind ?? 'garage', y: h.y ?? ground(h.x, h.z) })), roads, trees, height: ground, roadD: o.roadD, canPlant: o.canPlant, signs: ix.signs.get(key(c.i, c.j)) ?? [], face: o.face,
       inHouse: (x, z, r = 0) => around.some(h => { const cs = Math.cos(h.a), sn = Math.sin(h.a), dx = x - h.x, dz = z - h.z, u = dx * cs - dz * sn, v = dx * sn + dz * cs; return Math.abs(u) < h.w / 2 + r && Math.abs(v) < h.d / 2 + r }),
     }
     const g = buildNew(data, { density: .5, seed: c.i * 7919 + c.j * 104729 })
@@ -192,29 +192,40 @@ export function createHd(o) {
   const tints = new Map()
   const tint = c => { let m = tints.get(c); if (!m) { m = M.carPaint.clone(); m.color.set(c); takePart(m, 'hd'); tints.set(c, m) } return m }
   const JOKERIT_RED = 0xa8231d
-  function twinVehicle(g) {
-    const kind = g.userData.hdKind
-    let model = vehicleModels.get(kind)
+  function modelFor(kind, jokerit) {
+    const key = jokerit ? 'dumper-jokerit' : kind
+    let model = vehicleModels.get(key)
     if (!model) {
-      model = VEHICLES[kind](M); vehicleModels.set(kind, model)
+      model = VEHICLES[kind](M, jokerit); vehicleModels.set(key, model)
       for (const part of Object.values(model)) for (const mat of part.keys()) takePart(mat, 'hd')
     }
-    const old = g.userData.hdPaint, colour = () => old?.material.color.getHex() ?? 0xffffff
-    const twins = [], painted = []
+    return model
+  }
+  function twinVehicle(g) {
+    const kind = g.userData.hdKind, model = modelFor(kind, g.userData.jokerit)
+    const old = g.userData.hdPaint, colour = () => g.userData.jokerit ? JOKERIT_RED : old?.material.color.getHex() ?? 0xffffff
+    const twins = [], parts = []
     for (const [name, host] of [['root', g], ['trailer', g.userData.trailer], ['bed', g.userData.bed]]) {
       if (!model[name] || !host) continue
       for (const body of host.children) if (body.isMesh && body.material === MAT.vcShiny && !body.userData.revLamp) { body.material = body.material.clone(); takePart(body.material, 'old') }
       for (const [mat, geo] of model[name]) {
         const t = new THREE.Mesh(geo, mat === M.carPaint ? tint(colour()) : mat)
         t.castShadow = false; t.receiveShadow = true; t.raycast = () => {}; t.name = 'hd ' + kind; t.userData.noSnow = true
-        if (mat === M.carPaint) painted.push(t)
+        if (g.userData.setSponsor) parts.push({ t, name, mat })
         host.add(t); twins.push(t)
       }
     }
     if (old) takePart(old.material, 'old')
     // (a dump truck that changes club: Jokerit's cab is red, the other clubs' take the truck's own colour)
     const sponsor = g.userData.setSponsor
-    if (sponsor) g.userData.setSponsor = j => { sponsor(j); for (const t of painted) t.material = tint(j ? JOKERIT_RED : colour()) }
+    if (sponsor) g.userData.setSponsor = j => {
+      sponsor(j)
+      const next = modelFor(kind, j)
+      for (const { t, name, mat } of parts) {
+        t.geometry = next[name].get(mat)
+        if (mat === M.carPaint) t.material = tint(colour())
+      }
+    }
     cars.push({ old: g, twins })
   }
 

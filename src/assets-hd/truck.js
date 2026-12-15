@@ -7,7 +7,26 @@ import { COLOUR } from './palette.js'
 export const PAINT = 0xffffff, IRON = 0x464c50, DARK = 0x25292d, STEEL = 0x929b9d, ALLOY = 0xc7c9c4
 const RUBBER = 0x202124, TREAD = 0x313236
 const up = new THREE.Vector3(0, 1, 0)
+const thinTube = new THREE.CylinderGeometry(1, 1, 1, 8)
 const tube = new THREE.CylinderGeometry(1, 1, 1, 16)
+
+// Only copy the visible faces of imported relief artwork onto the new panels.
+export function artwork(kit, source, accept, project) {
+  const { position: p, normal: n, color } = source.attributes
+  const tint = new THREE.Color()
+  const point = j => project(p.getX(j), p.getY(j), p.getZ(j))
+  for (let i = 0; i < p.count; i += 3) {
+    const c = tint.fromBufferAttribute(color, i).getHex()
+    if (accept(c, n.getZ(i) * p.getZ(i))) kit.tri(c, point(i), point(i + 1), point(i + 2))
+  }
+}
+
+export function crest(kit, source, left, bottom, scale, x0, y0, sill) {
+  artwork(kit, source, (c, outward) => c === 0xe1ad34 && outward > .95, (x, y, z) => {
+    const h = bottom + (y - y0) * scale
+    return [left + (x - x0) * scale, h, Math.sign(z) * (1.274 - .055 * Math.max(0, h - sill) / 1.02)]
+  })
+}
 
 export function truckKit(M) {
   const b = new Builder()
@@ -18,7 +37,7 @@ export function truckKit(M) {
     const start = new THREE.Vector3(...a), dir = new THREE.Vector3(...end).sub(start)
     const centre = start.addScaledVector(dir, .5), scale = new THREE.Vector3(r, dir.length(), r)
     const rotation = new THREE.Quaternion().setFromUnitVectors(up, dir.normalize())
-    b.geometry(mat(c), tube, c, new THREE.Matrix4().compose(centre, rotation, scale))
+    b.geometry(mat(c), r < .11 ? thinTube : tube, c, new THREE.Matrix4().compose(centre, rotation, scale))
   }
   // Horizontal sections [height, back, nose, half-width, corner cut]. Wind the perimeter towards +y.
   function shell(c, rows, z = 0) {
@@ -65,7 +84,8 @@ export function truckKit(M) {
     const indexed = m => mergeVertices(parts.get(m), 1e-6)
     return { paint: indexed(M.carPaint), rest: indexed(M.carRest) }
   }
-  return { box, quad, pipe, shell, turn, finish }
+  const tri = (c, a, end, d) => b.tri(mat(c), a, end, d, c)
+  return { tri, box, quad, pipe, shell, turn, finish }
 }
 
 export function axle({ pipe, turn, box, quad }, x, r, y = r, outer = 2.6 * r, steer = false) {
@@ -177,13 +197,14 @@ export function cab(kit, x, tipper) {
       if (s < 0) corners.reverse()
       quad(c, ...corners.map(([u, v]) => side(u, v, gap)))
     }
-    windowPanel(DARK, -.91, .682, -.024, .975, .007)
-    windowPanel(glass, -.862, .63, .018, .922, .014)
-    windowPanel(0x52636c, -.86, .473, .78, .92, .021)
+    const back = -.35
+    windowPanel(DARK, back, .682, -.024, .975, .007)
+    windowPanel(glass, back + .048, .63, .018, .922, .014)
+    windowPanel(0x52636c, back + .05, .473, .78, .92, .021)
     windowPanel(DARK, .289, .32, .015, .923, .027)
-    for (const u of [-.945, .695]) box(IRON, .018, sill - 1.18, .017, x + u, 1.18, s * 1.267)
-    box(DARK, .264, .094, .038, x - .728, 1.59 + lift, s * 1.27)
-    box(ALLOY, .208, .034, .04, x - .728, 1.637 + lift, s * 1.292)
+    for (const u of [back - .035, .695]) box(IRON, .018, sill - 1.18, .017, x + u, 1.18, s * 1.267)
+    box(DARK, .264, .094, .038, x + back + .182, 1.59 + lift, s * 1.27)
+    box(ALLOY, .208, .034, .04, x + back + .182, 1.637 + lift, s * 1.292)
     box(IRON, 1.654, .017, .015, x - .125, 1.18, s * 1.266)
     // Pressed door crease, sill strip and intake louvres beside the grille.
     box(STEEL, 1.568, .021, .016, x - .12, 1.326, s * 1.264)

@@ -1,9 +1,15 @@
 // The plough, salter, load and sliding ram remain separate moving parts in dumpTruck.js.
-import { truckKit, cab, frame, axle, reservoirs, tail, PAINT, DARK, IRON, STEEL, ALLOY } from './truck.js'
+import { artwork, crest, truckKit, cab, frame, axle, reservoirs, tail, PAINT, DARK, IRON, STEEL, ALLOY } from './truck.js'
+
+import * as ifk from '../assets/vehicles/dumper-ifk.js'
+import * as jokerit from '../assets/vehicles/dumper-jokerit.js'
+import { rest as ifkBed } from '../assets/vehicles/dumper-ifk-bed.js'
+import { rest as jokeritBed } from '../assets/vehicles/dumper-jokerit-bed.js'
 
 const HINGE = [-3.789, 1.136, 0]
-export function dumperChassis(M) {
+export function dumperChassis(M, red = false) {
   const kit = truckKit(M), { box, pipe } = kit
+  crest(kit, red ? jokerit.rest : ifk.rest, 2.32, 1.45, red ? .49 : .6, red ? 2.37 : 2.41, 1.41, 1.92)
   frame(kit, -4.067, 4.13, 1.024)
   cab(kit, 3.409, true)
   axle(kit, -.731, .501, .501, 1.303)
@@ -29,8 +35,11 @@ export function dumperChassis(M) {
   return kit.finish()
 }
 
-export function dumperBed(M) {
-  const { box, pipe, shell, finish } = truckKit(M)
+export function dumperBed(M, red = false) {
+  const kit = truckKit(M), { box, pipe, shell, finish } = kit
+  // The club plates sit over the stiffeners on the steel bed.
+  artwork(kit, red ? jokeritBed : ifkBed, (c, outward) => outward > 1.21 && c !== 0xa7adb1,
+    (x, y, z) => [x, y, Math.sign(z) * 1.305])
   // Lay out in chassis coordinates, then move the origin onto the pin exactly as dumpTruck.js does.
   const [hx, hy] = HINGE
   const slope = .026, angle = Math.atan(slope)
@@ -39,7 +48,7 @@ export function dumperBed(M) {
   box(0x877b69, 6.244, .026, 1.934, -1.314, floor(-1.314), 0, { rz: angle })
   for (const s of [-1, 1]) {
     // Folded lower corners, flared side panels and rolled top rails.
-    shell(PAINT, [
+    shell(STEEL, [
       [1.239, -4.43, 1.876, .074, .027, s * .958], [1.395, -4.45, 1.923, .097, .059, s * 1.02],
       [1.66, -4.45, 1.964, .075, .059], [2.364, -4.45, 1.966, .075, .059],
     ], s * 1.126)
@@ -49,7 +58,7 @@ export function dumperBed(M) {
     box(IRON, 6.249, .077, .078, -1.296, 1.549, s * 1.168)
     for (let i = 0; i < 7; i++) {
       const x = -4.255 + .941 * i
-      shell(PAINT, [
+      shell(STEEL, [
         [1.38, x - .118, x + .094, .066, .025], [1.649, x - .077, x + .115, .101, .034],
         [2.327, x + .091, x + .213, .089, .028], [2.386, x + .069, x + .239, .084, .023],
       ], s * 1.184)

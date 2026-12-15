@@ -14,5 +14,5 @@ export const VEHICLES = {
   buss: M => ({ root: hdBus(M) }),
   dragbil: M => ({ root: pair(M, tankerCab(M)) }),
   lastbil: M => ({ root: pair(M, tankerCab(M)), trailer: pair(M, tankerTrailer(M)) }),
-  dumper: M => ({ root: pair(M, dumperChassis(M)), bed: pair(M, dumperBed(M)) }),
+  dumper: (M, jokerit = false) => ({ root: pair(M, dumperChassis(M, jokerit)), bed: pair(M, dumperBed(M, jokerit)) }),
 }

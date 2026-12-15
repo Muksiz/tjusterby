@@ -27,7 +27,7 @@ import { plantChunk, houseGrid } from './forest.js'
 import { laneList, laneIndex } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
 import { createPlants } from './plants.js'
-import { growsAt } from './plantplan.js'
+import { growsAt, plantable } from './plantplan.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
@@ -473,10 +473,11 @@ export async function createWorld(container, hooks, opts = {}) {
   const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
+  const canPlant = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) })
   const plants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants') ? null : createPlants(scene, {
     yAt: drawnY, low: curQuality === 'low',
     grows: (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? growsAt(idx[j * G.w + i]) : -1 },
-    free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && hg.free(x, z, .5) && !L.keepOut(x, z, .5) && !(flood?.on && flood.wet(x, z)),
+    free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && hg.free(x, z, .5) && !L.keepOut(x, z, .5) && canPlant(x, z),
   })
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
   // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
@@ -773,6 +774,8 @@ export async function createWorld(container, hooks, opts = {}) {
     sunkRoads.visible = !!G.flood
     if (!!G.flood !== flood.on) {
       flood.set(G.flood, !G.animate || reduce)
+      hd.clear()
+      plants?.refresh()
       if (G.flood && G.animate && !reduce) flyMain(view(hamC[0], hamC[1] + 6, 520, .8, 0), 2.6)
     }
     // the trucks (fleet.js routes)
@@ -937,7 +940,7 @@ export async function createWorld(container, hooks, opts = {}) {
       return hdRoads
     },
     plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))),
-    roadD: L.roadD,
+    roadD: L.roadD, canPlant,
     signs: () => signs,
     face: signFace,
     oldRoots: () => [houseMesh, scene.getObjectByName('forest'), scene.getObjectByName('signs')],

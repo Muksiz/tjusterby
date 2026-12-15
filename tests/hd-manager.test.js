@@ -22,7 +22,7 @@ const { x0, z0, n } = raw.grid
 const height = (x, z) => raw.ground[Math.min(n - 1, Math.max(0, Math.round(z - z0))) * n + Math.min(n - 1, Math.max(0, Math.round(x - x0)))]
 const centre = [(raw.box[0] + raw.box[2]) / 2, (raw.box[1] + raw.box[3]) / 2]
 
-function setup() {
+function setup(canPlant) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 1000)
   // an old set to hand over: one house mesh in the game's own material
   const oldMat = standardMat({ color: 0xaa8866 }), old = new THREE.Group(), blockMat = standardMat({ color: 0xffffff })
@@ -34,7 +34,7 @@ function setup() {
     houses: () => raw.houses.map(h => ({ ...h })),
     roads: () => roadsOnce ??= raw.roads.map(r => ({ ...r })),
     plant: (ci, cj) => { plantCalls.push([ci, cj]); return raw.trees.filter(t => Math.floor(t.x / 128) === ci && Math.floor(t.z / 128) === cj).map(t => ({ ...t })) },
-    roadD: () => 50,
+    roadD: () => 50, canPlant,
     oldRoots: () => [old],
     enabled: () => true,
   })
@@ -163,7 +163,9 @@ describe('the high-detail set streams in round the camera', () => {
     // the tipper's new paint is its own colour, and red when it plays for Jokerit
     const col = tipper.userData.hdPaint.material.color.getHex()
     expect(mine(tipper).some(m => m.material.color.getHex() === col)).toBe(true)
+    const badge = mine(tipper.userData.bed).map(m => m.geometry)
     tipper.userData.setSponsor(true)
+    expect(mine(tipper.userData.bed).some(m => !badge.includes(m.geometry))).toBe(true)
     expect(mine(tipper).some(m => m.material.color.getHex() === 0xa8231d)).toBe(true)
     // each vehicle is twinned once, and put away up on the map
     const nBus = mine(bus).length, nTanker = mine(tanker).length
@@ -173,4 +175,12 @@ describe('the high-detail set streams in round the camera', () => {
     run(hd, 100, .05)
     expect(mine(tanker).every(t => !t.visible)).toBe(true)
   })
+})
+
+test('streamed cells respect the terrain exclusion for all ground cover', () => {
+  const { camera, hd } = setup(() => false)
+  camera.position.set(centre[0], height(...centre) + 2, centre[1])
+  run(hd, 100)
+  expect(hd.group.children.length).toBeGreaterThan(0)
+  for (const cell of hd.group.children) expect(cell.userData.drawables.cover.children).toHaveLength(0)
 })

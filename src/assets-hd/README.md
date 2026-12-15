@@ -63,7 +63,7 @@ from 0 to 1, the rise back lowers it. Nothing is done per object per frame.
 - Low quality never loads the set. Lovisa never does either (`enabled` is true only on the main board).
 - Not yet: more levels inside the set (a plain house box, billboard trees).
 
-Vehicles with a new model are checked in `/compare.html?view=vehicles` (old and new in a row on the road). `bun scripts/hd-vehicle-sheet.js` dumps the lorry and dumper models to OBJ files in `out/hd-vehicles/`.
+Open `/compare.html?view=vehicles` for the Näste tanker. The subject menu also offers the tractor unit, both dump truck sponsors, the bus, car, signs and individual buildings. Each vehicle pair shares its lamps and moving accessories on an empty floor, leaving the village road clear. The tanker uses the imported enamel and artwork. The dump truck caches each club’s cab and bed geometry on first use. `bun scripts/hd-vehicle-sheet.js` dumps the lorry and dumper models to OBJ files in `out/hd-vehicles/`.
 
 ## Showroom
 

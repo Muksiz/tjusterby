@@ -1,6 +1,7 @@
 // Where the standing grass and grain grow (world/plants.js draws them): tile by tile round the camera, each tile the
 // same every time (its own seeded dice). Grain on the farmland's crop pixels, tufts on the meadows, nothing anywhere
 // else. No DOM, no three.js.
+import { PITCH } from './land.js'
 import { rng } from './geo.js'
 import { KIND, KINDS } from './paint.js'
 
@@ -48,4 +49,22 @@ export function tilesNear(x, z, r) {
     if (d < r) out.push([ti, tj, Math.hypot((ti + .5) * TILE - x, (tj + .5) * TILE - z)])
   }
   return out.sort((a, b) => a[2] - b[2])
+}
+
+// Both plant layers use the same shoreline and playing surface. The two real pitches
+// are rotated models and can cover meadow pixels beyond the imported pitch polygons.
+export function plantable({ G, idx, wet, flooded, sites }) {
+  const c = Math.cos(sites.footballA), s = Math.sin(sites.footballA)
+  const halfW = PITCH[0] / 2 + 1, halfD = PITCH[1] / 2 + 1
+  return (x, z) => {
+    const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0)
+    if (i < 0 || j < 0 || i >= G.w || j >= G.h) return false
+    const kind = idx[j * G.w + i]
+    if (kind === KIND.pitch || kind === KIND.beach || kind === KIND.shore || kind === KIND.sea || kind === KIND.water || wet(x, z) > .1 || flooded(x, z)) return false
+    for (const centre of sites.football) {
+      const dx = x - centre[0], dz = z - centre[1]
+      if (Math.abs(dx * c - dz * s) < halfW && Math.abs(dx * s + dz * c) < halfD) return false
+    }
+    return true
+  }
 }

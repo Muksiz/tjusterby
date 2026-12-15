@@ -77,7 +77,18 @@ export function hdBus(M) {
   const pillars = [4.9, 4.3, 2.9, 1.7, 1.1, -.5, -1.4, -2.5, -3.7, -4.9]
   for (const s of [-1, 1]) {
     panel(b, R, s, -5.05, 5.05, SILL, .78, GREY, .008)
-    panel(b, R, s, -5.05, 5.05, 1.02, 1.22, RED, .008)
+    // The map bus has a rising double stripe behind the driver.
+    const z = s * (W + .008)
+    for (const [x, y, h] of [[3.46, 1.04, .23], [3.04, 1.04, .10]]) {
+      const top = x > 3.1 ? 1.72 : 1.55
+      const stripe = [[x - .68, top, z], [x, y, z], [x, y + h, z], [x - .68, top + h, z]]
+      if (s < 0) stripe.reverse()
+      b.quad(R, ...stripe, RED)
+      panel(b, R, s, -5.05, x - .68, top, top + h, RED, .008)
+    }
+    panel(b, R, s, 3.04, 5.05, 1.04, 1.14, RED, .008)
+    panel(b, R, s, 3.46, 5.05, 1.14, 1.27, RED, .008)
+    for (let i = 0; i < 12; i++) panel(b, R, s, -4.85 + .065 * i, -4.82 + .065 * i, .84, 1.45, GREY)
     panel(b, R, s, -5.05, 5.05, BELT, BELT + .06, GREY, .009)
     // windows: a glass pane between each pair of pillars, but not where a door is (right side only)
     const doors = s > 0 ? [[2.9, 1.7], [-.5, -1.4]] : []

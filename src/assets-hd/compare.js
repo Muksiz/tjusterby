@@ -5,20 +5,21 @@
 import * as THREE from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createWorldRenderer } from '../world/material.js'
-import { NIGHT_MATS } from '../world/kit.js'
+import { MAT, NIGHT_MATS } from '../world/kit.js'
 import { loadArea, buildGround, buildOld, buildNew } from './area.js'
 import { swapUniforms, takePart } from './swap.js'
 import { hdAmount } from './swapmath.js'
-import { carGeo } from '../assets/vehicles/car.js'
+import { carGeo, carLamps } from '../assets/vehicles/car.js'
 import { trafficCar } from './car.js'
 import { hdMaterials } from './materials.js'
-import { MAT } from '../world/kit.js'
+import { buildSigns } from '../world/places.js'
+import { makeSignFace } from './signface.js'
 import { MODELS } from '../assets/vehicles/models.js'
 import { VEHICLES } from './vehicles.js'
 
 const $ = s => document.querySelector(s)
 const Q = new URLSearchParams(location.search)
-const state = { mode: Q.get('mode') ?? 'side', view: Q.get('view') ?? 'map', time: Q.get('time') ?? 'day', wire: Q.has('wire'), split: .5, blend: 1, near: 26, far: 48, playing: false }
+const state = { mode: Q.get('mode') ?? 'side', view: Q.get('view') ?? 'map', time: Q.get('time') ?? 'day', wire: false, split: .5, blend: 1, near: 26, far: 48, playing: false }
 
 let renderer, backend
 try { ({ renderer, backend } = await createWorldRenderer({ antialias: true, forceWebGL: Q.has('webgl') })) } catch (e) { $('#err').style.display = 'grid'; $('#errmsg').textContent = String(e); throw e }
@@ -28,6 +29,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping
 document.body.prepend(renderer.domElement)
 
 const data = await loadArea(`./src/assets-hd/area/${Q.get('area') ?? 'suburb'}.json`)
+const buildings = document.createElement('optgroup')
+buildings.label = 'Buildings'
+data.houses.forEach((h, i) => buildings.append(new Option(`${i + 1} · ${h.style || h.kind}`, 'house:' + i)))
+$('#views').append(buildings)
 const C = new THREE.Vector3((data.box[0] + data.box[2]) / 2, 0, (data.box[1] + data.box[3]) / 2); C.y = data.height(C.x, C.z)
 
 // ---------- scene: one rig, the two sets, shown in turn ----------
@@ -38,52 +43,69 @@ Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, n
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .05
 scene.add(hemi, sun, sun.target)
 scene.fog = new THREE.Fog(0xbcd4e6, 90, 330); scene.background = new THREE.Color(0xbcd4e6)
-const ground = buildGround(data), old = buildOld(data), hd = buildNew(data)
+const ground = buildGround(data), old = new THREE.Group(), hd = new THREE.Group()
+const village = [buildOld(data), buildNew(data)]
+old.add(village[0]); hd.add(village[1])
 scene.add(ground, old, hd)
-// a row of cars on the road, the old car in the old set and the new car (on the same places) in the new (?view=cars)
-{
-  const road0 = data.roads.find(r => r.name === 'Tolkisvägen') ?? data.roads[0], M = hdMaterials(), cm = trafficCar(M), n = 7
-  const paints = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d]
-  const oldM = new THREE.InstancedMesh(carGeo, MAT.vcShiny, n), p = new THREE.InstancedMesh(cm.paint, M.carPaint, n), r = new THREE.InstancedMesh(cm.rest, M.carRest, n)
-  p.instanceMatrix = r.instanceMatrix = oldM.instanceMatrix
-  const o3 = new THREE.Object3D(), i0 = Math.floor(road0.pts.length * .35)
-  for (let i = 0; i < n; i++) {
-    const a = road0.pts[Math.min(road0.pts.length - 2, i0 + i * 4)], b = road0.pts[Math.min(road0.pts.length - 1, i0 + i * 4 + 1)], lane = i % 2 ? 1.2 : -1.2, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1
-    o3.position.set(a[0] - dz / l * lane, a[2] + .05, a[1] + dx / l * lane); o3.rotation.set(0, -Math.atan2(dz, dx) + (i % 2 ? Math.PI : 0), 0); o3.scale.setScalar(.9); o3.updateMatrix()
-    oldM.setMatrixAt(i, o3.matrix); oldM.setColorAt(i, new THREE.Color(paints[i])); p.setColorAt(i, new THREE.Color(paints[i]))
-  }
-  oldM.frustumCulled = p.frustumCulled = r.frustumCulled = false; p.castShadow = r.castShadow = oldM.castShadow = true
-  old.add(oldM); hd.add(p, r)
+
+// Keep the road clear. Each inspection uses a single matching pair at the origin.
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x777e81 }))
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true
+scene.add(floor)
+const exhibits = new Map(), M = hdMaterials()
+function exhibit(name, base, detail, length, height, centre = 0, shared = new THREE.Group()) {
+  old.add(base); hd.add(detail); scene.add(shared)
+  exhibits.set(name, { base, detail, shared, length, height, centre })
 }
-// the single vehicles that have a new model (VEHICLES), the old one in the old set and the new in the new, in a row on the road at
-// the size they are drawn at in the game (?view=vehicles)
-const row = { at: [0, 0, 0], d: [1, 0], n: 0 }
 {
-  const road0 = data.roads.find(r => r.name === 'Tolkisvägen') ?? data.roads[0], M = hdMaterials(), i0 = Math.floor(road0.pts.length * .35)
-  const a = road0.pts[i0], b = road0.pts[Math.min(road0.pts.length - 1, i0 + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
-  let k = 0
-  for (const kind of Object.keys(VEHICLES).filter(q => q !== 'dragbil')) {
-    const o = MODELS[kind](), at = k++ * 16, lane = -1.2
-    o.scale.setScalar(.7); o.rotation.y = -Math.atan2(d[1], d[0])
-    o.position.set(a[0] + d[0] * (at + 8) - d[1] * lane, a[2] + .05, a[1] + d[1] * (at + 8) + d[0] * lane)
-    const n = new THREE.Group(); n.position.copy(o.position); n.rotation.copy(o.rotation); n.scale.copy(o.scale)
-    // (each part of the new model in the place of the old part: the vehicle's own, its trailer, its tipper)
-    const model = VEHICLES[kind](M), paint = o.userData.hdPaint?.material.color.getHex() ?? 0xffffff
-    for (const [name, host] of [['root', o], ['trailer', o.userData.trailer], ['bed', o.userData.bed]]) {
-      if (!model[name] || !host) continue
-      const part = new THREE.Group(); if (host !== o) part.position.copy(host.position)
-      for (const [mat, geo] of model[name]) {
-        const m = new THREE.Mesh(geo, mat === M.carPaint ? M.carPaint.clone() : mat); if (mat === M.carPaint) { m.material.color.set(paint); takePart(m.material, 'hd') }
-        m.castShadow = true; part.add(m)
-      }
-      n.add(part)
+  const car = trafficCar(M), paint = 0xc8312a
+  const body = new THREE.Mesh(carGeo, MAT.vcShiny.clone()), detail = new THREE.Group()
+  const shell = new THREE.Mesh(car.paint, M.carPaint.clone())
+  body.material.color.set(paint); shell.material.color.set(paint)
+  detail.add(shell, new THREE.Mesh(car.rest, M.carRest))
+  const lights = new THREE.Group()
+  lights.add(new THREE.Mesh(carLamps.front, MAT.drl), new THREE.Mesh(carLamps.rear, MAT.red))
+  exhibit('cars', body, detail, 4.5, 1, 0, lights)
+}
+for (const name of [...Object.keys(VEHICLES), 'jokerit']) {
+  const jokerit = name === 'jokerit', kind = jokerit ? 'dumper' : name
+  const shared = MODELS[kind](), base = new THREE.Group(), detail = new THREE.Group()
+  if (jokerit) shared.userData.setSponsor(true)
+  const model = VEHICLES[kind](M, jokerit), paint = shared.userData.hdPaint
+  // Leave the original lamps, displays and hydraulics in the shared group as in game.
+  for (const [part, host] of [['root', shared], ['trailer', shared.userData.trailer], ['bed', shared.userData.bed]]) {
+    if (!model[part] || !host) continue
+    const a = new THREE.Group(), b = new THREE.Group()
+    a.position.copy(host.position); b.position.copy(host.position)
+    for (const m of host.children.slice()) {
+      if (m === paint || (m.isMesh && m.material === MAT.vcShiny && !m.userData.revLamp)) a.add(m)
     }
-    old.add(o); hd.add(n)
-    Object.assign(row, { at: [a[0], a[2] + .05, a[1]], d, n: k })
+    for (const [mat, geo] of model[part]) {
+      const material = mat === M.carPaint ? mat.clone() : mat
+      if (mat === M.carPaint && paint) material.color.set(jokerit ? 0xa8231d : paint.material.color)
+      b.add(new THREE.Mesh(geo, material))
+    }
+    base.add(a); detail.add(b)
   }
+  // Some accessories use village materials. Keep them out of the village dissolve.
+  shared.traverse(m => { if (m.isMesh && m.material.isWorldStandardMaterial) m.material = m.material.clone() })
+  const bounds = new THREE.Box3().setFromObject(base)
+  exhibit(kind === 'lastbil' ? 'vehicles' : name, base, detail, bounds.max.x - bounds.min.x,
+    bounds.max.y * .48, (bounds.min.x + bounds.max.x) / 2, shared)
 }
-// materials of the old set take part in the swap too (dithered away where the high-detail set takes over)
-old.traverse(m => { if (m.isMesh) for (const mat of [].concat(m.material)) takePart(mat, 'old') })
+{
+  const signs = [{ x: -4, z: 0, a: 0, text: 'Tjusterby', kind: 'place' }, { x: 4, z: 0, a: 0, text: 'E18', kind: 'e18' }]
+  const base = new THREE.Group()
+  buildSigns(base, signs, () => 0)
+  const detail = buildNew({ ...data, signs, face: makeSignFace(), height: () => 0, houses: [], trees: [], roads: [], box: [0, 0, 0, 0] })
+  exhibit('signs', base, detail, 17, 3)
+}
+for (const { base, detail } of exhibits.values()) {
+  for (const root of [base, detail]) root.traverse(m => { if (m.isMesh) m.castShadow = true })
+}
+for (const [root, side] of [[old, 'old'], [hd, 'hd']]) root.traverse(m => {
+  if (m.isMesh) for (const mat of [].concat(m.material)) if (!mat.fx?.swap) takePart(mat, side)
+})
 
 const camera = new THREE.PerspectiveCamera(36, 1, .1, 900)
 const controls = new OrbitControls(camera, renderer.domElement)
@@ -99,6 +121,7 @@ const sunOff = new THREE.Vector3()
 function setTime(t) {
   const T = TIMES[t]; state.time = t
   sunOff.set(T.sun[0] * 90, T.sun[1] * 90 + 8, T.sun[2] * 90)
+  if (exhibits.has(state.view)) sunOff.z *= -1
   sun.color.set(T.sunC); sun.intensity = T.sunI; hemi.intensity = T.hemi
   scene.background.set(T.bg); scene.fog.color.set(T.bg)
   for (const [m, day, night] of NIGHT_MATS) m.emissiveIntensity = day + (night - day) * T.night
@@ -119,17 +142,18 @@ function viewOf(name) {
   }
   // (a house of the showroom by number: ?view=house:3, seen from its front a little to the side)
   if (name.startsWith('house:')) {
-    const hh = data.houses[+name.slice(6)] ?? data.houses[0], fv = new THREE.Vector2(Math.sin(hh.a), Math.cos(hh.a)), dist = Math.max(hh.w, hh.d) * .9 + 6
+    const hh = data.houses[+name.slice(6)] ?? data.houses[0], fv = new THREE.Vector2(Math.sin(hh.a), Math.cos(hh.a))
+    const aspect = innerWidth / innerHeight / (state.mode === 'side' ? 2 : 1)
+    const dist = hh.d * .5 + Math.max((hh.w + hh.d * .28) * 1.48 / aspect, hh.h * 1.9, 8)
     return { pos: new THREE.Vector3(hh.x + fv.x * dist - fv.y * dist * .35, hh.y + 2.2, hh.z + fv.y * dist + fv.x * dist * .35), target: new THREE.Vector3(hh.x, hh.y + hh.h * .55, hh.z), fov: 45 }
   }
-  if (name === 'vehicles') {
-    // (from the road's other side and a little ahead of the row's middle, looking across it)
-    const { at: [x, y, z], d, n } = row, mid = 8 + (n - 1) * 8, cx = x + d[0] * mid, cz = z + d[1] * mid
-    return { pos: new THREE.Vector3(cx + d[1] * 14 - d[0] * 12, y + 4.5, cz - d[0] * 14 - d[1] * 12), target: new THREE.Vector3(cx, y + 1.8, cz), fov: 46 }
-  }
-  if (name === 'cars') {
-    const i = Math.floor(road.pts.length * .35), a = road.pts[Math.max(0, i - 4)], t = road.pts[Math.min(road.pts.length - 1, i + 12)], d = new THREE.Vector2(t[0] - a[0], t[1] - a[1]).normalize()
-    return { pos: new THREE.Vector3(a[0] - d.y * 3.2, a[2] + 2.4, a[1] + d.x * 3.2), target: new THREE.Vector3(t[0], t[2] + .6, t[1]), fov: 46 }
+  const item = exhibits.get(name)
+  if (item) {
+    const { centre, height, length } = item
+    const aspect = innerWidth / innerHeight / (state.mode === 'side' ? 2 : 1)
+    const target = new THREE.Vector3(centre, height, 0)
+    const dist = Math.max(length * 1.65 / aspect, height * 4.8, length * .82)
+    return { pos: target.clone().addScaledVector(new THREE.Vector3(.38, .24, -.93), dist), target, fov: 42 }
   }
   const red = data.houses.find(h => h.kind === 'red') ?? data.houses[0]
   const f = new THREE.Vector2(Math.sin(red.a), Math.cos(red.a))
@@ -157,7 +181,15 @@ function viewOf(name) {
 }
 let tween = null
 function goto(name, instant = false) {
+  const inspecting = exhibits.has(name)
+  instant ||= inspecting || exhibits.has(state.view)
+  tween = null
+  floor.visible = inspecting
+  ground.visible = village[0].visible = village[1].visible = !inspecting
+  for (const [key, { base, detail, shared }] of exhibits) base.visible = detail.visible = shared.visible = name === key
   state.view = name
+  $('#views').value = name
+  setTime(state.time)
   const v = viewOf(name)
   if (instant) { camera.position.copy(v.pos); controls.target.copy(v.target); camera.fov = v.fov; camera.updateProjectionMatrix(); return }
   tween = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(), f0: camera.fov, v }
@@ -165,30 +197,30 @@ function goto(name, instant = false) {
 
 // ---------- the page ----------
 function setMode(m) {
+  const refit = state.mode !== m && exhibits.has(state.view)
   state.mode = m
+  if (refit) goto(state.view, true)
   for (const b of document.querySelectorAll('#modes button')) b.classList.toggle('on', b.dataset.mode === m)
   $('#divider').style.display = m === 'split' ? 'block' : 'none'
   $('#trans').style.display = m === 'swap' ? 'flex' : 'none'
-  $('#hint').style.display = m === 'swap' ? 'none' : 'block'
+  $('#hint').style.display = m === 'swap' ? 'none' : ''
   $('#labL').style.display = m === 'swap' ? 'none' : ''
-  $('#labR').textContent = m === 'swap' ? 'OLD → HIGH DETAIL' : 'HIGH DETAIL'
-  $('#labR').append(Object.assign(document.createElement('small'), { id: 'statR' }))
+  $('#labR').style.display = m === 'swap' ? 'none' : ''
   layout()
 }
 function layout() {
   const w = innerWidth, h = innerHeight
   renderer.setSize(w, h)
   $('#divider').style.left = w * state.split + 'px'
-  $('#labL').style.left = '10px'; $('#labR').style.right = '10px'
 }
 for (const b of document.querySelectorAll('#modes button')) b.onclick = () => setMode(b.dataset.mode)
-for (const b of document.querySelectorAll('#views button')) b.onclick = () => { goto(b.dataset.view); mark('#views', 'view') }
+$('#views').onchange = e => goto(e.target.value)
 for (const b of document.querySelectorAll('#times button')) b.onclick = () => { setTime(b.dataset.time); mark('#times', 'time') }
 const mark = (sel, key) => { for (const b of document.querySelectorAll(sel + ' button')) b.classList.toggle('on', b.dataset[key] === state[key]) }
 $('#wire').onclick = () => { state.wire = !state.wire; $('#wire').classList.toggle('on', state.wire); for (const g of [old, hd]) g.traverse(m => { if (m.isMesh) for (const mat of [].concat(m.material)) mat.wireframe = state.wire }) }
 let dragging = false
 $('#divider').onpointerdown = e => { dragging = true; $('#divider').setPointerCapture(e.pointerId) }
-$('#divider').onpointermove = e => { if (dragging) { state.split = Math.min(.97, Math.max(.03, e.clientX / innerWidth)); layout() } }
+$('#divider').onpointermove = e => { if (dragging) { state.split = Math.min(.97, Math.max(.03, e.clientX / innerWidth)); $('#divider').style.left = state.split * 100 + '%' } }
 $('#divider').onpointerup = () => { dragging = false }
 for (const id of ['blend', 'near', 'far']) $('#' + id).oninput = e => { state[id] = +e.target.value; state.playing = false; $('#play').textContent = 'Play' }
 $('#play').onclick = () => { state.playing = !state.playing; $('#play').textContent = state.playing ? 'Pause' : 'Play' }
@@ -202,7 +234,15 @@ function uniformsFor(side) {
   if (side === 'old') { u.blend.value = 0; u.near.value = 1e6; u.far.value = 2e6 } else if (side === 'hd') { u.blend.value = 1; u.near.value = 1e6; u.far.value = 2e6 } else { u.blend.value = state.blend; u.near.value = state.near; u.far.value = state.far }
   u.focus.value.copy(camera.position)
 }
-const statOf = id => { const i = renderer.info.render, calls = i.drawCalls ?? i.calls; $(id).textContent = ` ${calls} draws · ${(i.triangles / 1000).toFixed(0)}k tris`; $(id).dataset.calls = calls; $(id).dataset.tris = i.triangles }
+function renderPane(id) {
+  // Three accumulates every pass in a frame. Count the two panes independently.
+  renderer.info.reset()
+  renderer.render(scene, camera)
+  const info = renderer.info.render, calls = info.drawCalls ?? info.calls, el = $(id)
+  if (+el.dataset.calls === calls && +el.dataset.tris === info.triangles) return
+  el.textContent = ` ${calls} draws · ${(info.triangles / 1000).toFixed(0)}k tris`
+  el.dataset.calls = calls; el.dataset.tris = info.triangles
+}
 function draw() {
   const w = innerWidth, h = innerHeight
   renderer.setScissorTest(true)
@@ -210,18 +250,15 @@ function draw() {
     set(true, true); uniformsFor('both'); camera.aspect = w / h; camera.updateProjectionMatrix()
     renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.render(scene, camera)
     $('#tinfo').textContent = `HD share here: ${(hdAmount(0, state.blend, state.near, state.far) * 100).toFixed(0)}% under the camera · ${(hdAmount(state.far, state.blend, state.near, state.far) * 100).toFixed(0)}% at ${state.far}`
-    statOf('#statR')
   } else if (state.mode === 'side') {
     camera.aspect = w / 2 / h; camera.updateProjectionMatrix()
-    set(true, false); uniformsFor('old'); renderer.setViewport(0, 0, w / 2, h); renderer.setScissor(0, 0, w / 2, h); renderer.render(scene, camera); statOf('#statL')
-    set(false, true); uniformsFor('hd'); renderer.setViewport(w / 2, 0, w / 2, h); renderer.setScissor(w / 2, 0, w / 2, h); renderer.render(scene, camera); statOf('#statR')
-    $('#labL').style.left = '10px'; $('#labR').style.right = '10px'
+    set(true, false); uniformsFor('old'); renderer.setViewport(0, 0, w / 2, h); renderer.setScissor(0, 0, w / 2, h); renderPane('#statL')
+    set(false, true); uniformsFor('hd'); renderer.setViewport(w / 2, 0, w / 2, h); renderer.setScissor(w / 2, 0, w / 2, h); renderPane('#statR')
   } else {
     camera.aspect = w / h; camera.updateProjectionMatrix()
     const x = Math.round(w * state.split)
-    set(true, false); uniformsFor('old'); renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, x, h); renderer.render(scene, camera); statOf('#statL')
-    set(false, true); uniformsFor('hd'); renderer.setViewport(0, 0, w, h); renderer.setScissor(x, 0, w - x, h); renderer.render(scene, camera); statOf('#statR')
-    $('#labL').style.left = '10px'; $('#labR').style.right = '10px'
+    set(true, false); uniformsFor('old'); renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, x, h); renderPane('#statL')
+    set(false, true); uniformsFor('hd'); renderer.setViewport(0, 0, w, h); renderer.setScissor(x, 0, w - x, h); renderPane('#statR')
   }
 }
 let last = performance.now(), t = 0
@@ -247,8 +284,8 @@ async function frame(now) {
   window.__frames = (window.__frames ?? 0) + 1
   requestAnimationFrame(frame)
 }
-setMode(state.mode); setTime(state.time); goto(state.view, true); mark('#views', 'view'); mark('#times', 'time')
-if (state.wire) $('#wire').click()
+setMode(state.mode); goto(state.view, true); mark('#times', 'time')
+if (Q.has('wire')) $('#wire').click()
 if (Q.has('blend')) { state.blend = +Q.get('blend'); $('#blend').value = state.blend }
 if (Q.has('near')) { state.near = +Q.get('near'); $('#near').value = state.near }
 if (Q.has('far')) { state.far = +Q.get('far'); $('#far').value = state.far }

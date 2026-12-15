@@ -1,11 +1,15 @@
 // The articulated tanker. As in tanker.js, only the tractor is in the original combined frame.
-import { truckKit, cab, frame, axle, reservoirs, tail, PAINT, DARK, IRON, STEEL, ALLOY } from './truck.js'
+import { artwork, crest, truckKit, cab, frame, axle, reservoirs, tail, PAINT, DARK, IRON, STEEL, ALLOY } from './truck.js'
+import * as tractor from '../assets/vehicles/tanker-cab.js'
+import * as tank from '../assets/vehicles/tanker-cab-trailer.js'
 
-const PIN = 2.793
+const PIN = tractor.HINGE[0]
+
 export function tankerCab(M) {
   const kit = truckKit(M), { box, pipe } = kit
   frame(kit, 1.4, 6.43)
   cab(kit, 5.725, false)
+  crest(kit, tractor.rest, 4.445, 1.405, .8, 4.34, 1.34, 1.83)
   axle(kit, 2.147, .497, .497, 1.292)
   reservoirs(kit, 3.654, 1.58, 1.25)
   tail(kit, 1.384, .654)
@@ -13,32 +17,23 @@ export function tankerCab(M) {
   box(IRON, 1.13, .078, 1.19, PIN, .947, 0)
   pipe(DARK, .468, [PIN, 1.018, 0], [PIN, 1.081, 0])
   for (const s of [-1, 1]) {
+    // Painted fairing below the fuel tanks, with the original side markers exposed.
+    box(PAINT, 1.89, .54, .073, 3.73, .31, s * 1.198)
+    box(ALLOY, 1.85, .035, .077, 3.73, .83, s * 1.198)
     box(DARK, .448, .065, .306, PIN - .394, 1.012, s * .265, { ry: s * .35 })
     box(STEEL, .642, .038, .24, 3.766, .963, s * .218)
   }
   return kit.finish()
 }
 
-function vessel({ turn, box, pipe, quad }) {
-  // Dished ends and a painted belt following the barrel, raised clear of the enamel.
-  const enamel = 0xe9e8dd, section = (x, y, z) => [x, 2.213 + y * 1.045, z * 1.239]
-  turn([
-    [-9.42, 0, enamel], [-9.402, .36, enamel], [-9.346, .67, enamel], [-9.253, .87, enamel],
-    [-9.12, .973, enamel], [-8.985, 1, enamel], [.502, 1, enamel], [.683, .966, enamel],
-    [.835, .853, enamel], [.932, .657, enamel], [.992, .353, enamel], [1.01, 0],
-  ], section, 32)
-  for (const x of [-8.88, -7.08, -5.28, -3.48, -1.68, .12]) {
-    turn([[x - .059, .997, STEEL], [x - .041, 1.021, ALLOY], [x + .041, 1.021, STEEL], [x + .059, .997]], section, 32)
-    box(PAINT, .177, .26, 1.348, x, 1.128, 0)
-  }
-  for (const s of [-1, 1]) {
-    for (const [low, high, c] of [[-.31, -.244, 0x759999], [-.21, 0, PAINT], [0, .195, PAINT]]) {
-      const p = (x, a) => section(x, Math.sin(a) * 1.008, s * Math.cos(a) * 1.008)
-      const [a, f] = s > 0 ? [-8.97, .442] : [.442, -8.97]
-      const points = [p(a, low), p(f, low), p(f, high), p(a, high)]
-      quad(c, ...points)
-    }
-  }
+function vessel(kit) {
+  const { box, pipe } = kit
+  // Lettering and drops are cut into the enamel. Keep the whole shell together.
+  artwork(kit, tank.rest, c => c === 0xfafafa || c === 0x46b749 || c === 0x009fd7, (x, y, z) => [x - PIN, y, z])
+  for (const x of [-8.88, -7.08, -5.28, -3.48, -1.68, .12]) box(PAINT, .177, .26, 1.348, x, 1.128, 0)
+  // Access ladder at the front of the tank, just behind the sleeper.
+  for (const z of [-.68, -.23]) box(STEEL, .05, 2.08, .045, 1.04, 1.1, z)
+  for (let i = 0; i < 8; i++) box(ALLOY, .045, .045, .45, 1.04, 1.23 + i * .26, -.455)
   // Catwalk with toe boards, posts and handrail. Low enough for the old loading gauge.
   box(STEEL, 9.18, .066, .517, -4.618, 3.142, .546)
   for (const z of [.34, .779]) box(ALLOY, 9.18, .083, .033, -4.618, 3.19, z)
@@ -47,13 +42,6 @@ function vessel({ turn, box, pipe, quad }) {
     const x = -9.183 + i * 1.138
     pipe(STEEL, .022, [x, 3.155, .768], [x, 3.437, .768])
     box(IRON, .08, .206, .42, x, 2.966, .557)
-  }
-  for (const x of [-7.97, -5.97, -3.97, -1.97]) {
-    const cap = (y, u, v) => [x + u, y, -v]
-    turn([[3.201, .307, IRON], [3.328, .307, STEEL], [3.343, .349, PAINT],
-      [3.389, .349, STEEL], [3.389, .295, DARK], [3.373, .286, STEEL], [3.373, 0]], cap)
-    box(IRON, .399, .053, .074, x, 3.371, 0)
-    box(ALLOY, .074, .076, .224, x - .31, 3.332, 0)
   }
 }
 

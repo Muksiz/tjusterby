@@ -1,4 +1,5 @@
 import { test, expect } from 'bun:test'
+import { Color } from 'three'
 import { tankerCab, tankerTrailer } from '../src/assets-hd/lorry.js'
 import * as cab from '../src/assets/vehicles/tanker-cab.js'
 import * as trailer from '../src/assets/vehicles/tanker-cab-trailer.js'
@@ -20,4 +21,16 @@ test('tractor tyres and trailer tandem straddle the original steering axes', () 
 test('original running lamps, indicators and beams stay exposed', () => {
   visibleLamps(tractor, cab)
   visibleLamps(tank, trailer, pin)
+})
+
+test('the gold crest and both Näste colours survive on either side of the HD truck', () => {
+  for (const [part, colour] of [[tractor, 0xe1ad34], [tank, 0x009fd7], [tank, 0x46b749]]) {
+    const { color, position } = part.rest.attributes
+    const sides = new Set()
+    const tint = new Color()
+    for (let i = 0; i < color.count; i++) {
+      if (tint.fromBufferAttribute(color, i).getHex() === colour) sides.add(Math.sign(position.getZ(i)))
+    }
+    expect(sides.has(-1) && sides.has(1)).toBe(true)
+  }
 })

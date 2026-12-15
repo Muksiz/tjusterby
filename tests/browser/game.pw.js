@@ -376,3 +376,19 @@ test('zoom down into first person, walk, drive, walk and go back to the map', as
   await page.keyboard.press('Escape')
   await expect.poll(walking).toBe(null)
 })
+
+test('asset comparison keeps each vehicle alone and the village road clear', async ({ page }) => {
+  await page.goto('/compare.html?view=vehicles')
+  await page.waitForFunction(() => window.__frames > 0)
+  const visible = () => page.evaluate(() => {
+    const kinds = []
+    window.__hd.scene.traverseVisible(o => { if (o.userData.hdKind) kinds.push(o.userData.hdKind) })
+    return { kinds, village: window.__hd.scene.getObjectByName('ground').visible }
+  })
+  expect(await visible()).toEqual({ kinds: ['lastbil'], village: false })
+  await page.getByRole('button', { name: 'Slider' }).click()
+  for (const [view, kinds] of [['cars', []], ['dumper', ['dumper']], ['buss', ['buss']], ['map', []]]) {
+    await page.locator('#views').selectOption(view)
+    expect(await visible()).toEqual({ kinds, village: view === 'map' })
+  }
+})

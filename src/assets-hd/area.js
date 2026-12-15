@@ -44,12 +44,18 @@ export async function loadArea(url) {
 }
 
 // ---------- the ground both sets stand on (the old terrain stays: the high-detail set changes assets, not the land) ----------
+// paint.js returns sRGB byte triples, including for the grass instances in game.
+export function meadowColor(x, z, out) {
+  const [r, g, b] = meadow(x, z)
+  return out.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
+}
+
 export function buildGround(data) {
   const { x0, z0, n } = data.grid, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), c = new THREE.Color(), idx = []
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const k = j * n + i, x = x0 + i, z = z0 + j
     pos.set([x, data.ground[k], z], k * 3)
-    c.set(meadow(x, z)); col.set([c.r, c.g, c.b], k * 3)
+    meadowColor(x, z, c); col.set([c.r, c.g, c.b], k * 3)
     if (i < n - 1 && j < n - 1) idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1)
   }
   const g = new THREE.BufferGeometry()
@@ -171,7 +177,7 @@ export function buildNew(data, { density = .55, seed = 9 } = {}) {
   // ground cover
   const covered = cover(data.box, {
     seed, density, houses: data.houses,
-    free: (x, z, r) => data.roadD(x, z) > r + .5 && !data.inHouse(x, z, r + .3) && !data.trees.some(t => Math.hypot(t.x - x, t.z - z) < .5 + r * .5),
+    free: (x, z, r) => (!data.canPlant || data.canPlant(x, z)) && data.roadD(x, z) > r + .5 && !data.inHouse(x, z, r + .3) && !data.trees.some(t => Math.hypot(t.x - x, t.z - z) < .5 + r * .5),
   })
   const cov = new THREE.Group(); cov.name = 'hd cover'
   const grassMat = M.grass
@@ -182,7 +188,7 @@ export function buildNew(data, { density = .55, seed = 9 } = {}) {
     const im = new THREE.InstancedMesh(geo, grassMat, list.length)
     list.forEach((t, i) => {
       o.position.set(t.x, data.height(t.x, t.z) - .02, t.z); o.rotation.set(0, t.a, 0); o.scale.setScalar(t.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix)
-      const g = new THREE.Color(meadow(t.x, t.z)); g.multiplyScalar(t.shade * 1.25); im.setColorAt(i, g)
+      const g = meadowColor(t.x, t.z, tint); g.multiplyScalar(t.shade * 1.25); im.setColorAt(i, g)
     })
     im.receiveShadow = true; im.userData.shared = true; cov.add(im)
   }
