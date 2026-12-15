@@ -10,6 +10,7 @@ import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
 import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, snigelTankWays, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
+import { pitLayout } from './fleet.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
 import { carGeo } from '../assets/vehicles/car.js'
 
@@ -370,22 +371,22 @@ export function loaderArm(ld, toHeap) {
 // update(dt, loads): loads, vehicles.dumpers.stopLoads(), the trucks being loaded at stops ({ obj, f, at })
 function stopSite(L, id, sp, e) {
   const kind = id.split(':')[0], [a, b] = sp, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
-  // (beside where the truck stands, back from the end: the loader 5.5 out to the side, its heap 6.5 further)
-  const spot = side => { const n = [-u[1] * side, u[0] * side], c = [e[0] + n[0] * 5.5 - u[0] * 4, e[1] + n[1] * 5.5 - u[1] * 4]; return { c, n, heap: [c[0] + n[0] * 6.5 - u[0] * 1, c[1] + n[1] * 6.5 - u[1] * 1] } }
-  const dry = ([x, z]) => !L.isWater?.(x, z) && L.roadD(x, z) > 4
-  const { c, n, heap } = [spot(1), spot(-1)].find(q => dry(q.c) && dry(q.heap)) ?? spot(1)
+  // (the loader beside where the truck stands, its heaps further out, all clear of the roads: fleet.js pitLayout)
+  const lay = pitLayout(sp, e, L.roadD, L.isWater ?? (() => false), kind === 'pit'), { c, heap } = lay
   const g = new THREE.Group(); g.position.set(c[0], L.height(c[0], c[1]) + .1, c[1])
-  const hx = heap[0] - c[0], hz = heap[1] - c[1], hy = L.height(heap[0], heap[1]) - g.position.y
+  const hx = heap[0] - c[0], hz = heap[1] - c[1]
+  // (each heap on the ground under it, in the loader's frame)
+  const rel = q => ({ x: q.x - c[0], y: L.height(q.x, q.z) - g.position.y - .1, z: q.z - c[1] })
   let arm = null
   if (kind === 'pile' || kind === 'pit') {
+    const P = lay.parts.slice(1).map(q => ({ ...q, ...rel(q) }))
     const parts = kind === 'pile'
-      ? [part(cone(5, 3.4, 9), 0xeef2f6, { x: hx, y: hy - .2, z: hz }), part(cone(3, 2, 8), 0xe4e9ee, { x: hx - u[0] * 3.4, y: hy - .2, z: hz - u[1] * 3.4 })]
+      ? [part(cone(5, 3.4, 9), 0xeef2f6, P[0]), part(cone(3, 2, 8), 0xe4e9ee, P[1])]
       : [
-          part(cone(4.6, 3.8, 9), 0x8f8a7a, { x: hx, y: hy - .1, z: hz }), part(cone(3.4, 2.8, 8), 0xa08960, { x: hx - u[0] * 6, y: hy - .1, z: hz - u[1] * 6 }),
-          part(cone(3, 2.4, 8), 0x9a9894, { x: hx + u[0] * 5.5 + n[0] * 2, y: hy - .1, z: hz + u[1] * 5.5 + n[1] * 2 }),
-          // (the screen over the far heap: a hopper on four legs, and its conveyor up to it)
-          ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([p, q]) => part(box(.3, 4.4, .3), 0x5d6468, { x: hx - u[0] * 6 + p * 1.4, y: hy, z: hz - u[1] * 6 + q * 1.4 })),
-          part(box(3.6, 1.6, 3.6), 0xf2b630, { x: hx - u[0] * 6, y: hy + 4.4, z: hz - u[1] * 6 }),
+          part(cone(4.6, 3.8, 9), 0x8f8a7a, P[0]), part(cone(3.4, 2.8, 8), 0xa08960, P[1]), part(cone(3, 2.4, 8), 0x9a9894, P[2]),
+          // (the screen over the second heap: a hopper on four legs)
+          ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([p, q]) => part(box(.3, 4.4, .3), 0x5d6468, { x: P[1].x + p * 1.4, y: P[1].y + .1, z: P[1].z + q * 1.4 })),
+          part(box(3.6, 1.6, 3.6), 0xf2b630, { x: P[1].x, y: P[1].y + 4.5, z: P[1].z }),
         ]
     g.add(mesh(merge(parts)))
     const ld = excavatorLoader(LOADER_SIZE); g.add(ld.g)
@@ -533,8 +534,9 @@ export function biltema() {
   return g
 }
 
-// the price sign: on the grass behind the canopy, at its +x end
-const SIGN = [10.2, -10.2]
+// the price sign: on the lot's green island behind the canopy (land.js SNIGEL_YARD.grass[0]), at its +x end, wholly on it
+// (its legs and boards, turned 45°, reach 1.94 each way)
+export const SIGN = [9.8, -8.4]
 function snigel(L) {
   const g = new THREE.Group()
   const ways = snigelTankWays(), [apronIn, apronOut, apronFlare] = [ways.inn, ways.out, ways.flare].map(w => w.map(p => snigelAt(...p)))
