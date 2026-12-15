@@ -15,10 +15,11 @@
 //
 // createHd(o): o = { scene, camera, ground(x, z), houses() (the records the old houses are drawn from), roads()
 // ([{ type, w, pts: [[x, z, y]] }]), plant(ci, cj, CHUNK) (the forest's trees of a 128-unit chunk), roadD(x, z), oldRoots()
-// (the old groups whose materials take part), snowify(group) (winter's treatment of new materials), enabled() }
+// (the old groups whose materials take part), snowify(group) (winter's treatment of new materials), enabled(), stream (the
+// frame's shared streaming time: world/stream.js; optional) }
 import * as THREE from 'three/webgpu'
 import { hdMaterials } from './materials.js'
-import { buildNew } from './area.js'
+import { buildNewSteps } from './area.js'
 import { hasModel } from './building.js'
 import { roadPieces } from './road.js'
 import { trafficCar } from './car.js'
@@ -26,6 +27,7 @@ import { carGeo } from '../assets/vehicles/car.js'
 import { MAT } from '../world/kit.js'
 import { VEHICLES } from './vehicles.js'
 import { swapUniforms, takePart } from './swap.js'
+import { createCost } from '../world/stream.js'
 
 export const CELL = 64
 // the camera's height above the ground under which the set starts to be prepared, the swap's radii, how far round the
@@ -47,6 +49,8 @@ export function createHd(o) {
   const vehicleModels = new Map()      // userData.hdKind → Map(material → geometry), built on first sight and shared by every vehicle of the kind
   const treeCache = new Map()          // forest chunk → its trees (a small LRU)
   const camCell = new THREE.Vector2()
+  // (what a cell's step is expected to take)
+  const stepCost = createCost(2)
 
   // ---------- what is where ----------
   function indexAll() {
@@ -95,7 +99,7 @@ export function createHd(o) {
       box: [x0, z0, x1, z1], houses: mine.map(h => ({ ...h, kind: h.kind ?? 'garage', y: h.y ?? ground(h.x, h.z) })), roads, trees, height: ground, roadD: o.roadD, canPlant: o.canPlant, signs: ix.signs.get(key(c.i, c.j)) ?? [], face: o.face,
       inHouse: (x, z, r = 0) => around.some(h => { const cs = Math.cos(h.a), sn = Math.sin(h.a), dx = x - h.x, dz = z - h.z, u = dx * cs - dz * sn, v = dx * sn + dz * cs; return Math.abs(u) < h.w / 2 + r && Math.abs(v) < h.d / 2 + r }),
     }
-    const g = buildNew(data, { density: .5, seed: c.i * 7919 + c.j * 104729 })
+    const g = yield* buildNewSteps(data, { density: .5, seed: c.i * 7919 + c.j * 104729 })
     yield
     c.group = g; group.add(g)
     o.snowify?.(g)
@@ -140,19 +144,25 @@ export function createHd(o) {
     }
     want.sort((a, b) => a.d - b.d)
     for (const [k, c] of cells) if (rectDist(cam.x, cam.z, c.i, c.j) > KEEP) { drop(c); cells.delete(k) }
-    // the cells' work, a few milliseconds a frame
+    // the cells' work, a few milliseconds a frame: a step (a house, a road, ...) started only when what it is expected
+    // to take fits in the frame's streaming time (o.stream: world/stream.js), else within BUDGET_MS
     const t0 = performance.now()
-    let ready = true
+    let ready = true, full = false
     for (const w of want) {
       const k = key(w.i, w.j)
       let c = cells.get(k)
       if (!c) cells.set(k, c = { i: w.i, j: w.j, group: null, gen: null, done: false })
       if (c.done) continue
       if (w.d < FAR + 8) ready = false
-      if (performance.now() - t0 > BUDGET_MS) continue
+      if (full) continue
       c.gen ??= build(c)
       work = c
-      while (performance.now() - t0 < BUDGET_MS && !c.done) { if (c.gen.next().done) break }
+      while (!c.done) {
+        if (o.stream ? !o.stream.can('hd', stepCost.ms) : performance.now() - t0 >= BUDGET_MS) { full = true; break }
+        const ts = performance.now(), end = c.gen.next().done, took = performance.now() - ts
+        stepCost.took(took); o.stream?.spend('hd', took)
+        if (end) break
+      }
     }
     work = null
     // the dial: up when everything the swap reaches is there, down at once when not

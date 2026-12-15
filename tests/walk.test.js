@@ -48,6 +48,45 @@ describe('the surface', () => {
   })
 })
 
+describe('the road\'s surface at speed (issue #323)', () => {
+  // a road climbing 10 % along x, its points 1.5 apart (shorter than it is wide, as the motorway's are), 11 wide
+  const climb = () => { const line = []; for (let x = 0; x <= 300; x += 1.5) line.push(Object.assign([x, 0], { y: x * .1 })); return { line, w: 11 } }
+  test('a climbing road is a smooth slope underfoot, not a staircase', () => {
+    const s = createSurface({ ground: () => -5, roads: [climb()] })
+    for (let x = 10; x < 290; x += .37) for (const z of [0, 2, -4.5]) expect(s.at(x, z)).toBeCloseTo(x * .1, 9)
+  })
+  test('at a joint between a bridge\'s segments the deck is underfoot, not the road under it', () => {
+    // (the deck bends at x 50; a point just outside the bend is beside neither of its segments, but beside the road below)
+    const deck = { line: [Object.assign([0, 0], { y: 8 }), Object.assign([50, 0], { y: 8 }), Object.assign([100, 30], { y: 8 })], w: 10 }
+    const below = { line: [Object.assign([52, -40], { y: 0 }), Object.assign([52, 40], { y: 0 })], w: 8 }
+    const s = createSurface({ ground: () => 0, roads: [deck, below] })
+    expect(s.at(51, -3, 9)).toBe(8)
+    expect(s.at(51, -3, 2)).toBe(0)
+  })
+  test('over a change of grade at 200 km/h the car rises smoothly and the camera more smoothly still', () => {
+    // flat, then 12 % up from x 100: a corner in the road's line, as where the motorway goes onto a bridge
+    const line = []
+    for (let x = 0; x <= 400; x += 2) line.push(Object.assign([x, 0], { y: x < 100 ? 0 : (x - 100) * .12 }))
+    const env = envOf({ roads: [{ line, w: 11 }], bounds: null }), car = createCar(10, 0, 0, 0), cam = createChase()
+    car.v = 200 / KMH
+    const ys = [], cs = []
+    for (let i = 0; i < 300; i++) {
+      driveStep(car, { f: 1, s: 0 }, DT, env); chaseStep(cam, car, DT, env)
+      ys.push(car.y); cs.push(cam.base)
+    }
+    // (the change of vertical speed frame to frame, and the change of that: the road's corner asks 41 units/s × 12 % =
+    // 4.9 units/s more of it at once; the car takes it over a few frames, the camera over more)
+    const most = a => Math.max(...a.slice(2).map((v, i) => Math.abs(v - 2 * a[i + 1] + a[i])))
+    const jerk = a => Math.max(...a.slice(3).map((v, i) => Math.abs(v - 3 * a[i + 2] + 3 * a[i + 1] - a[i])))
+    expect(most(ys)).toBeLessThan(4.9 * DT / 4)
+    expect(most(cs)).toBeLessThan(most(ys) * .6)
+    expect(jerk(cs)).toBeLessThan(jerk(ys) * .4)
+    // up the grade both follow it, the car on the road and the camera with no lag left
+    expect(car.y).toBeCloseTo((car.x - 100) * .12, 1)
+    expect(cam.base).toBeCloseTo(car.y, 1)
+  })
+})
+
 describe('walking', () => {
   test('W walks the way the walker faces, A and D to the side, Shift runs', () => {
     const env = envOf(), me = createWalker(0, 0, 0, 0)

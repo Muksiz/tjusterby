@@ -65,11 +65,22 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
 - **Slice what must stay on the main thread, and mind the player at speed.** Driving at 200 km/h needs a new fine
   terrain chunk about every second. Its heights (`yAt`) can only be read on the main thread, about 8 ms for a fine
   chunk: sent whole, that dropped a frame each time (the stutter on the motorway). `terrain.js` samples them a few rows
-  at a time within `SAMPLE_MS` a frame (`sampling`), then sends them to the worker. Work that can't be split must fit in
-  a frame's slack; one item a frame at most, like the ground plants' tiles.
+  at a time (`sampling`), then sends them to the worker. Work that can't be split must fit in a frame's slack.
+- **One streaming allowance a frame, shared (`stream.js`).** What is built round the camera as it moves (the close-up
+  set's cells, the terrain's heights, the forest's chunks, the ground plants' tiles) once had a budget each (3 + 2 + 2.5
+  ms and a tile), and at speed all of them had work at once: their sum dropped frames. They now ask one stream before
+  each piece of work, which they keep small (`assets-hd/area.js buildNewSteps` yields after each house and road: a cell
+  built whole took up to 10 ms, a house still takes 2–5), and start it only if its expected cost (`createCost`, the
+  largest lately) fits what is left: 4 ms a frame in first person, 8 on the map. A new system that builds as the camera
+  moves takes `stream` too.
 - **Moving things the camera follows.** Don't ease the camera's place after a fast-moving object's: the distance it lags
   depends on the frame's length, so every uneven frame jerks the object on screen. Move the camera with it exactly and
-  ease only its angle (`walk.js chaseStep`). And keep the shadow map drawn every frame round it (the frame budget's
+  ease only its angle (`walk.js chaseStep`). Height is the exception: the road's line has corners (a grade that changes
+  at a point), and at 200 km/h a car glued to it is jolted at each. The car rides on critically damped springs that
+  know the road's slope (`settle`, `spring`: exact for any frame length, no lag up a grade), and the camera on a softer
+  one of its own over the car's (`CHASE.rise`, `ride`). Check such a change by driving it headless: the motorway at
+  200 km/h with `driveStep` and `chaseStep` on `tests/mainmap.js`'s map, and the frame-to-frame jerk of the camera's
+  height (the walk tests do it over a corner of grade). And keep the shadow map drawn every frame round it (the frame budget's
   `keepShadows`): drawn every second frame, its shadow jumps off it and back.
 - **Prove a refactor changes nothing.** For a change that must keep the traffic's behaviour, hash what it decides (the
   lights' phases, the cars' positions) over a minute of seeded traffic before and after (`mainBoard()`, `Math.random`

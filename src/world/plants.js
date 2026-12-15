@@ -8,6 +8,7 @@ import { autumn } from './seasons.js'
 import { wind } from '../assets/nature/tree.js'
 import { meadow, PAL } from './paint.js'
 import { plantTile, tilesNear, tileCells, STEPS, TILE } from './plantplan.js'
+import { createCost } from './stream.js'
 
 // r: how far from where the camera looks they grow; near, far: the camera's distance where they are whole and gone
 export const REACH = { high: { r: 100, near: 220, far: 300 }, low: { r: 60, near: 120, far: 170 } }
@@ -42,7 +43,9 @@ export function clumpGeometry({ blades, height, width, spread, lean, ear = 0, se
 }
 
 // grows, free: plantplan.js plantTile's; yAt(x, z): the ground as drawn
-export function createPlants(scene, { grows, free, yAt, low = false }) {
+export function createPlants(scene, { grows, free, yAt, low = false, stream = null }) {
+  // (with stream, a tile is built only when it is expected to fit in the frame's streaming time: world/stream.js)
+  const tileCost = createCost(2)
   let quality = low ? 'low' : 'high'
   const group = new THREE.Group()
   group.name = 'plants'
@@ -142,7 +145,12 @@ export function createPlants(scene, { grows, free, yAt, low = false }) {
         for (const [key, t] of tiles) if (Math.hypot((t.ti + .5) * TILE - at.x, (t.tj + .5) * TILE - at.z) > r + TILE * 1.6) release(key)
         queue = tilesNear(at.x, at.z, r).filter(([ti, tj]) => !tiles.has(ti + ',' + tj))
       }
-      if (queue.length) { const [ti, tj] = queue.shift(); build(ti, tj) }
+      if (queue.length && (!stream || stream.can('plants', tileCost.ms))) {
+        const t0 = performance.now(), [ti, tj] = queue.shift()
+        build(ti, tj)
+        const took = performance.now() - t0
+        tileCost.took(took); stream?.spend('plants', took)
+      }
     },
     // the ground or what stands on it changed in (x0, z0)-(x1, z1): those tiles planted again
     refresh(x0 = -Infinity, z0 = -Infinity, x1 = Infinity, z1 = Infinity) {

@@ -32,8 +32,10 @@ export const CAR = {
 // at (up from the car's middle and ahead of it), how fast it swings round behind the car as it turns (1/s), how fast
 // it eases back out after something pulled it in (its share of the way a second), and how far it keeps clear of the
 // ground and of walls. It moves with the car exactly and only its angle is eased, so the car stays still on screen
-// whatever the speed or the frame rate.
-export const CHASE = { back: 6.2, far: .2, up: 2.4, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3 }
+// whatever the speed or the frame rate. Its height rides on a softer spring of its own (ride, rad/s) over the car's,
+// following how fast the car climbs eased at rise (1/s): steady up a grade, it rounds off the jolts the car takes where
+// the road's line has corners.
+export const CHASE = { back: 6.2, far: .2, up: 2.4, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8 }
 // Deep water: the walker and the car go no deeper than this
 export const DEEP = .5
 
@@ -121,15 +123,16 @@ export function solidGrid(list, C = 16) {
 // whatever its height: a hill is climbed or not by the grade); deck(y, x, z): whether y is a road's deck over the ground
 export function createSurface({ ground, roads = [], C = 8 }) {
   const cells = new Map(), key = (i, j) => i * 131071 + j
+  let stamp = 0
   for (const r of roads) {
-    const l = r.line
+    const l = r.line, road = { stamp: 0, beside: 0, ends: 0 }
     for (let i = 0; i < l.length - 1; i++) {
       const a = l[i], b = l[i + 1]
       if (a.y == null || b.y == null) continue
       const hw = Math.max(a.w ?? r.w, b.w ?? r.w) / 2
       if (!(hw > 0)) continue
       const dx = b[0] - a[0], dz = b[1] - a[1]
-      const p = { ax: a[0], az: a[1], ay: a.y, by: b.y, dx, dz, l2: dx * dx + dz * dz, hw2: hw * hw }
+      const p = { ax: a[0], az: a[1], ay: a.y, by: b.y, dx, dz, l2: dx * dx + dz * dz, hw2: hw * hw, road }
       for (let ci = Math.floor((Math.min(a[0], b[0]) - hw) / C); ci <= Math.floor((Math.max(a[0], b[0]) + hw) / C); ci++)
         for (let cj = Math.floor((Math.min(a[1], b[1]) - hw) / C); cj <= Math.floor((Math.max(a[1], b[1]) + hw) / C); cj++) {
           const k = key(ci, cj)
@@ -141,18 +144,33 @@ export function createSurface({ ground, roads = [], C = 8 }) {
   }
   return {
     ground,
+    // (each road's height there: a segment's where the point is beside it, between its ends; the rounded ends of its
+    // segments only where none of them is beside the point, on the outside of a bend. With the ends always counted, the
+    // segment ahead, its end higher on a climb, won wherever segments are shorter than the road is wide: the motorway's
+    // surface was a staircase, a jolt every 1.5 units under a car at speed)
     at(x, z, top = Infinity) {
       let best = ground(x, z)
       const cell = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
       if (!cell) return best
+      const now = ++stamp
       for (let i = 0; i < cell.length; i++) {
         const p = cell[i], px = x - p.ax, pz = z - p.az
-        let u = p.l2 ? (px * p.dx + pz * p.dz) / p.l2 : 0
-        u = u < 0 ? 0 : u > 1 ? 1 : u
+        const t = p.l2 ? (px * p.dx + pz * p.dz) / p.l2 : 0
+        const u = t < 0 ? 0 : t > 1 ? 1 : t
         const ex = px - p.dx * u, ez = pz - p.dz * u
         if (ex * ex + ez * ez > p.hw2) continue
         const y = p.ay + (p.by - p.ay) * u
-        if (y > best && y <= top) best = y
+        if (y > top) continue
+        const r = p.road
+        if (r.stamp !== now) { r.stamp = now; r.beside = -Infinity; r.ends = -Infinity }
+        if (u === t) { if (y > r.beside) r.beside = y }
+        else if (y > r.ends) r.ends = y
+      }
+      for (let i = 0; i < cell.length; i++) {
+        const r = cell[i].road
+        if (r.stamp !== now) continue
+        const y = r.beside > -Infinity ? r.beside : r.ends
+        if (y > best) best = y
       }
       return best
     },
@@ -236,7 +254,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // heading h: the car's nose points (cos h, -sin h) on the ground, as a three.js model with its nose on +x turned h about
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
-export const createCar = (x, z, y, h = 0) => ({ x, y, z, h, v: 0, steer: 0, pitch: 0, roll: 0, hit: 0, blocked: false })
+export const createCar = (x, z, y, h = 0) => ({ x, y, z, h, v: 0, steer: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false })
 export const carHeading = yaw => yaw + Math.PI / 2
 export const walkerYaw = h => h - Math.PI / 2
 
@@ -329,16 +347,34 @@ function groundOk(car, env, x, z, fx, fz, v, h) {
   return true
 }
 
-// the car's height, pitch and roll from its wheels on the surface (eased, as springs would)
+// The car's springs: how stiff (rad/s; critically damped, so it settles without bouncing) for its height and for its
+// pitch and roll
+export const RIDE = { y: 14, tilt: 12 }
+
+// A critically damped spring at x (speed v) after a target now at to, moving at tv: dt later. Exact for any dt, so it
+// never overshoots or blows up on a long frame. Returns the new place; the new speed in _sp.v
+const _sp = { v: 0 }
+export function spring(x, v, to, tv, w, dt) {
+  // (the error from where the target was at the frame's start, and its rate; e'' = -w² e - 2w e')
+  const e0 = x - (to - tv * dt), ev0 = v - tv, c = ev0 + w * e0, k = Math.exp(-w * dt)
+  _sp.v = tv + (ev0 - w * c * dt) * k
+  return to + (e0 + c * dt) * k
+}
+
+// the car's height, pitch and roll from its wheels on the surface, on springs, as a car's suspension. The height's
+// target moves as fast as the road climbs under the car (its speed times the slope between the axles), so it follows a
+// grade with no lag, and where the grade changes (the road's line has corners: the motorway onto a bridge) it rises
+// smoothly into the new one rather than being kicked at once: at 200 km/h a kick a frame was a jolt on screen
 function settle(car, env, dt) {
   const ax = CAR.wheelbase / 2, fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
   const top = car.y + CAR.step + 1
   const yf = env.surface.at(car.x + fx * ax, car.z + fz * ax, top), yb = env.surface.at(car.x - fx * ax, car.z - fz * ax, top)
   const yr = env.surface.at(car.x + rx * CAR.side, car.z + rz * CAR.side, top), yl = env.surface.at(car.x - rx * CAR.side, car.z - rz * CAR.side, top)
-  const k = dt > 0 ? 1 - Math.exp(-12 * dt) : 1
-  car.y += ((yf + yb) / 2 - car.y) * k
-  car.pitch += (Math.atan2(yf - yb, CAR.wheelbase) - car.pitch) * k
-  car.roll += (Math.atan2(yr - yl, CAR.side * 2) - car.roll) * k
+  const y = (yf + yb) / 2, pitch = Math.atan2(yf - yb, CAR.wheelbase), roll = Math.atan2(yr - yl, CAR.side * 2)
+  if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = roll; car.vy = car.vp = car.vr = 0; return }
+  car.y = spring(car.y, car.vy, y, car.v * (yf - yb) / CAR.wheelbase, RIDE.y, dt); car.vy = _sp.v
+  car.pitch = spring(car.pitch, car.vp, pitch, 0, RIDE.tilt, dt); car.vp = _sp.v
+  car.roll = spring(car.roll, car.vr, roll, 0, RIDE.tilt, dt); car.vr = _sp.v
 }
 
 // Where the walker gets out of the car: by the driver's door (the left), else the right, behind, in front, or the
@@ -358,7 +394,7 @@ export function exitSpot(car, env) {
 // wall or a hill is between) }
 // It moves with the car exactly: easing its place after the car's would leave it a distance behind that depends on
 // the frame's length, and at speed every uneven frame would jerk the car on screen. Only its angle is eased.
-export const createChase = () => ({ x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, orbit: 0, tilt: 0, yaw: 0, pull: 1, fresh: true })
+export const createChase = () => ({ x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, orbit: 0, tilt: 0, yaw: 0, pull: 1, base: 0, vb: 0, rate: 0, fresh: true })
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 // (the line from the car to where the camera would be, for blocked(u): set by chaseStep, no closure a frame)
 const _l = { px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, env: null }
@@ -369,13 +405,17 @@ function blocked(u) {
 export function chaseStep(cam, car, dt, env) {
   const fx = Math.cos(car.h), fz = -Math.sin(car.h)
   const fresh = cam.fresh || !(dt > 0)
-  if (fresh) { cam.yaw = car.h; cam.pull = 1; cam.fresh = false }
-  else cam.yaw += wrap(car.h - cam.yaw) * (1 - Math.exp(-CHASE.turn * dt))
+  if (fresh) { cam.yaw = car.h; cam.pull = 1; cam.base = car.y; cam.vb = cam.rate = car.vy ?? 0; cam.fresh = false }
+  else {
+    cam.yaw += wrap(car.h - cam.yaw) * (1 - Math.exp(-CHASE.turn * dt))
+    cam.rate += ((car.vy ?? 0) - cam.rate) * (1 - Math.exp(-CHASE.rise * dt))
+    cam.base = spring(cam.base, cam.vb, car.y, cam.rate, CHASE.ride, dt); cam.vb = _sp.v
+  }
   // behind the car, turned round it by the orbit, raised by the tilt; a little further back the faster it goes
   const a = cam.yaw + Math.PI + cam.orbit, bx = Math.cos(a), bz = -Math.sin(a)
   const sp = Math.min(1, Math.abs(car.v) / CAR.top), dist = CHASE.back * (1 + CHASE.far * sp * sp)
   const back = dist * Math.cos(cam.tilt), up = CHASE.up + dist * Math.sin(cam.tilt)
-  const px = car.x, py = car.y + CHASE.look, pz = car.z
+  const px = car.x, py = cam.base + CHASE.look, pz = car.z
   _l.px = px; _l.py = py; _l.pz = pz; _l.dx = bx * back; _l.dy = up - CHASE.look; _l.dz = bz * back; _l.env = env
   // in front of a wall or a hill between it and the car: along the line from the car, stop where it would go in (the
   // first blocked step found, then narrowed down, so the camera doesn't jump a step at a time); pulled in at once,
@@ -394,7 +434,7 @@ export function chaseStep(cam, car, dt, env) {
   _l.env = null
   const floor = env.surface.at(cam.x, cam.z, cam.y + 1) + CHASE.clear
   if (cam.y < floor) cam.y = floor
-  cam.tx = car.x + fx * CHASE.ahead; cam.ty = car.y + CHASE.look; cam.tz = car.z + fz * CHASE.ahead
+  cam.tx = car.x + fx * CHASE.ahead; cam.ty = py; cam.tz = car.z + fz * CHASE.ahead
   return cam
 }
 

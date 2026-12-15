@@ -13,6 +13,7 @@ import { ROAD_UP } from './ground.js'
 import { loadBoard, paintBoard, roadSurface, railOn } from './board.js'
 import { createTerrain } from './terrain.js'
 import { createChunkPool } from './chunkpool.js'
+import { createStream, STREAM_MS, MAP_MS } from './stream.js'
 import { buildWater, dressWater } from './water.js'
 import { waterTime, waterSky, waterSun, waterGlow } from './watershader.js'
 import { sunFlare } from './glints.js'
@@ -271,7 +272,9 @@ export async function createWorld(container, hooks, opts = {}) {
   let flood = null
   const drawnY = (x, z) => flood ? flood.groundY(x, z, L.height(x, z)) : L.height(x, z)
   const chunkPool = createChunkPool()
-  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low', worker: chunkPool })
+  // (the frame's time for what is built round the camera as it moves, shared: stream.js)
+  const stream = createStream()
+  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low', worker: chunkPool, stream })
   // (not drawn over the roads and roundabouts they run into)
   const rings = ringsOf(N)
   const laneMesh = buildLanes(scene, lanes, { height: drawnY, on: (x, z) => L.roadD(x, z) < -.4 || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro) })
@@ -470,12 +473,12 @@ export async function createWorld(container, hooks, opts = {}) {
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
-  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
   const canPlant = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) })
   const plants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants') ? null : createPlants(scene, {
-    yAt: drawnY, low: curQuality === 'low',
+    yAt: drawnY, low: curQuality === 'low', stream,
     grows: (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? growsAt(idx[j * G.w + i]) : -1 },
     free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && hg.free(x, z, .5) && !L.keepOut(x, z, .5) && canPlant(x, z),
   })
@@ -930,7 +933,7 @@ export async function createWorld(container, hooks, opts = {}) {
   let hdRoads = null, hdRoadsOf = null
   const signFace = makeSignFace()
   const hd = createHd({
-    scene, camera, ground: drawnY,
+    scene, camera, ground: drawnY, stream,
     houses: () => [...houses, ...garages],
     roads: () => {
       if (hdRoadsOf !== L.roads) {
@@ -1084,6 +1087,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function frame(now) {
     requestAnimationFrame(frame)
     cpuAt = performance.now()
+    stream.begin(fp.active ? STREAM_MS : MAP_MS)
     // Construction follows game time even at low frame rates. Keep physics steps small.
     const elapsed = Math.max(0, Math.min(1, (now - last) / 1000))
     const dt = Math.min(.1, elapsed)

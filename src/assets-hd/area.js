@@ -127,7 +127,14 @@ const GEO = { clump: [], flower: null, shrub: null, face: {} }
 const sharedFace = kind => GEO.face[kind === 'e18' ? 'e18' : 'place'] ??= faceGeometry(kind)
 
 // ---------- the new set ----------
-export function buildNew(data, { density = .55, seed = 9 } = {}) {
+export function buildNew(data, opts) {
+  const steps = buildNewSteps(data, opts)
+  for (;;) { const r = steps.next(); if (r.done) return r.value }
+}
+// buildNew a part at a time: a generator that yields between its parts (the houses, the roads, the signs, the trees,
+// the ground cover's planning and each kind of it) and returns the group, so the game builds a cell over frames
+// (manager.js): built whole, a cell took up to 10 ms of one frame
+export function* buildNewSteps(data, { density = .55, seed = 9 } = {}) {
   const M = hdMaterials(), group = new THREE.Group(); group.name = 'hd'
   const stats = { houses: 0, skipped: 0 }
   // houses: each built in its own frame and moved to its place, all into one builder (a mesh a material)
@@ -136,12 +143,15 @@ export function buildNew(data, { density = .55, seed = 9 } = {}) {
     if (!hasModel(h)) { stats.skipped++; continue }
     buildHouse(h, key).into(all, hdHouseMatrix({ ...h }))
     stats.houses++
+    yield
   }
   const houseGroup = all.group('hd houses'); group.add(houseGroup)
+  yield
   // roads
   const rb = new Builder()
-  for (const r of data.roads) buildRoad(rb, r, M, data.height, { i0: r.i0, i1: r.i1 })
+  for (const r of data.roads) { buildRoad(rb, r, M, data.height, { i0: r.i0, i1: r.i1 }); yield }
   const roadGroup = rb.group('hd road', { shadow: false }); group.add(roadGroup)
+  yield
   // road signs: the metal parts all in one builder, a face (own texture, from data.face) for each
   if (data.signs?.length) {
     const sb = new Builder(), sg = new THREE.Group(); sg.name = 'hd signs'
@@ -152,6 +162,7 @@ export function buildNew(data, { density = .55, seed = 9 } = {}) {
       if (mat) { const f = new THREE.Mesh(sharedFace(sn.kind), mat); f.matrixAutoUpdate = false; f.matrix.copy(m); f.userData.shared = true; f.castShadow = false; sg.add(f) }
     }
     sg.add(sb.group('hd sign frames')); group.add(sg)
+    yield
   }
   // trees: an instanced mesh a kind and part
   const models = treeModels()
@@ -174,11 +185,13 @@ export function buildNew(data, { density = .55, seed = 9 } = {}) {
     treeGroup.add(leaf, bark)
   })
   group.add(treeGroup)
+  yield
   // ground cover
   const covered = cover(data.box, {
     seed, density, houses: data.houses,
     free: (x, z, r) => (!data.canPlant || data.canPlant(x, z)) && data.roadD(x, z) > r + .5 && !data.inHouse(x, z, r + .3) && !data.trees.some(t => Math.hypot(t.x - x, t.z - z) < .5 + r * .5),
   })
+  yield
   const cov = new THREE.Group(); cov.name = 'hd cover'
   const grassMat = M.grass
   for (const kind of [0, 1]) {
@@ -191,6 +204,7 @@ export function buildNew(data, { density = .55, seed = 9 } = {}) {
       const g = meadowColor(t.x, t.z, tint); g.multiplyScalar(t.shade * 1.25); im.setColorAt(i, g)
     })
     im.receiveShadow = true; im.userData.shared = true; cov.add(im)
+    yield
   }
   if (covered.flowers.length) {
     const geo = (GEO.flower ??= flowerGeometry()), im = new THREE.InstancedMesh(geo, M.flower, covered.flowers.length)

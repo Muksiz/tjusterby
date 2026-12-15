@@ -10,6 +10,7 @@ import {
 import { standardMat } from './material.js'
 import { chunkLod, CHUNK, TERRAIN_SUPER } from './lod.js'
 import { rng } from './geo.js'
+import { createCost } from './stream.js'
 
 // reusable height-sample scratch buffer so chunk builds do not churn temporary TypedArrays
 let scratchH = new Float32Array(0)
@@ -199,7 +200,7 @@ function detailed(mat, mapTex, tex, uDetail, uCam) {
 }
 
 // rect: the board; tex: { image, x0, z0, w, h } the ground picture; yAt(x, z): the ground as drawn
-export function createTerrain(scene, { rect, tex, yAt, low = false, worker = null }) {
+export function createTerrain(scene, { rect, tex, yAt, low = false, worker = null, stream = null }) {
   let isLow = !!low
   const rectBox = { x0: rect.x0, x1: rect.x1, z0: rect.z0, z1: rect.z1 }
   const texBox = { x0: tex.x0, z0: tex.z0, w: tex.w, h: tex.h }
@@ -229,6 +230,8 @@ export function createTerrain(scene, { rect, tex, yAt, low = false, worker = nul
   // all, so one is spread over several frames rather than dropping one: at speed on the motorway a new one is needed
   // every second or so)
   const SAMPLE_MS = 2
+  // (with stream, the frame's streaming time shared with the rest: world/stream.js; what 8 rows are expected to take)
+  const rowCost = createCost(.3)
   let refreshGen = 0
   let queue = []
   // (the chunk whose heights are being sampled: { ci, cj, q, s, gk, H, row, rows, gen })
@@ -442,17 +445,19 @@ export function createTerrain(scene, { rect, tex, yAt, low = false, worker = nul
           // (passed by before it was done: no longer wanted at this detail)
           if (!S.s.wantSplit || (last && chunkLod(S.ci, S.cj, last, isLow) !== S.q)) { sampling = null; continue }
           while (S.row < S.rows) {
-            const j1 = Math.min(S.rows, S.row + 8)
+            if (stream ? !stream.can('terrain', rowCost.ms) : performance.now() - t0 > SAMPLE_MS) break
+            const ts = performance.now(), j1 = Math.min(S.rows, S.row + 8)
             sampleRegionHeights(S.ci * CHUNK, S.cj * CHUNK, CHUNK, CHUNK, S.q, yAt, rectBox, S.H, S.row, j1)
             S.row = j1
-            if (performance.now() - t0 > SAMPLE_MS) break
+            const took = performance.now() - ts
+            rowCost.took(took); stream?.spend('terrain', took)
           }
           if (S.row < S.rows) break
           sampling = null
           submit(S)
           continue
         }
-        if (!queue.length || performance.now() - t0 > SAMPLE_MS) break
+        if (!queue.length || (stream ? !stream.can('terrain', rowCost.ms) : performance.now() - t0 > SAMPLE_MS)) break
         const job = queue[0]
         const { ci, cj, q, s } = job
         const gk = ci + ',' + cj + ':' + q
