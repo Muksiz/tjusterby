@@ -32,7 +32,7 @@ export function samplesOf(line, yAt) {
   return out
 }
 // the road's surface between its rows
-function ribbon(S, rows, vRepeat) {
+export function ribbon(S, rows, vRepeat) {
   const pos = new Float32Array(S.length * 6), uv = new Float32Array(S.length * 4), idx = []
   rows.forEach(([l, r], i) => {
     pos.set(l, i * 6); pos.set(r, i * 6 + 3)
@@ -48,10 +48,10 @@ function ribbon(S, rows, vRepeat) {
 }
 // Ranges of arc length [[s0, s1], ...]: what is left of `on` once [a, b] is taken out, and dashes over [a, b]
 const without = (on, a, b) => on.flatMap(([s0, s1]) => s1 <= a || s0 >= b ? [[s0, s1]] : [...(s0 < a ? [[s0, a]] : []), ...(s1 > b ? [[b, s1]] : [])])
-const dashes = (a, b, len, gap) => { const out = []; for (let s = Math.ceil(a / (len + gap)) * (len + gap); s < b; s += len + gap) out.push([s, Math.min(b, s + len)]); return out }
+export const dashes = (a, b, len, gap) => { const out = []; for (let s = Math.ceil(a / (len + gap)) * (len + gap); s < b; s += len + gap) out.push([s, Math.min(b, s + len)]); return out }
 // Painted lines, one mesh per material: quads lying on the road. A line runs along the rows `inset` in from the left
 // edge (side -1), the right edge (1) or on the middle (0), over the ranges given; or through given points.
-function painter(material) {
+export function painter(material) {
   const pos = [], idx = []
   const quadStrip = pts => {
     for (let i = 0; i < pts.length; i++) {
@@ -139,7 +139,7 @@ const paved = m => { roadSnowify(clear(m)); return m }
 
 // ---------- textures ----------
 // asphalt; the motorway's has its median and lane lines (plain: none)
-function roadTexture(kind, plain = false) {
+export function roadTexture(kind, plain = false) {
   const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
   const g = cv.getContext('2d'), r = rng(kind === 'e18' ? 2 : kind === 'gata' ? 4 : 3)
   g.fillStyle = kind === 'e18' ? '#4d5054' : kind === 'gata' ? '#525456' : '#585a5c'; g.fillRect(0, 0, W, H)
