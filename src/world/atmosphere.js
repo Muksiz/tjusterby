@@ -1,5 +1,4 @@
-// The visible sky is a narrow band above the tabletop. Only that band is drawn,
-// after opaque geometry. Cloud radiance and coverage are baked by scripts/clouds.js, the moon's face by scripts/moon.js.
+// Draw the sky dome after opaque geometry. Cloud radiance and coverage are baked by scripts/clouds.js, the moon's face by scripts/moon.js.
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, positionGeometry, texture, uv, vec2, vec3, mix, smoothstep, max, pow, float, dot, exp, varying } from 'three/tsl'
 import { smooth, rng } from './geo.js'
@@ -36,6 +35,21 @@ function lightning() {
   return line
 }
 
+// The panoramas only cover the horizon. Before reaching their last row, blend
+// to a stereographic view of a patch of the same layer. Its scale is uniform
+// in both axes (4096 × 384 texels) and all longitudes meet at one texel overhead.
+function cloudLayer(map, dir, u, wind, scale, explicitLevel = false) {
+  const h = max(0, dir.y)
+  const sky = dir.xz.mul(.38).div(h.add(1))
+  const sample = coords => {
+    const t = texture(map, coords)
+    return explicitLevel ? t.level(0) : t
+  }
+  const band = sample(vec2(u.add(wind), h.mul(scale)))
+  const overhead = sample(vec2(sky.x.mul(384 / 4096).add(.22).add(wind), sky.y.add(.59)))
+  return mix(band, overhead, smoothstep(.14, .29, h))
+}
+
 export function atmosphere(map, deckMap, moonMap, bg) {
   const horizon = U(bg), upper = colour(), sunward = colour(), glow = colour(), top = colour(), base = colour()
   const cumulus = U(1), sun = U(new THREE.Vector3()), storm = U(0), rainy = U(0), light = U(0), drift = U(0), flash = U(0), pulse = U(new THREE.Vector3())
@@ -59,9 +73,9 @@ export function atmosphere(map, deckMap, moonMap, bg) {
   const disc = float(1).sub(smoothstep(.000095, .000125, near))
   const clear = mix(gradient.add(glow.mul(halo.add(disc.mul(8)))).add(halo2.mul(moonHalo)), face, cover)
   // Two wind speeds, with the smaller, further clouds moving more slowly.
-  const y = h.mul(3.43)
-  const clouds = texture(map, vec2(uv().x.add(drift.mul(.5)), y))
-  const deck = texture(deckMap, vec2(uv().x.add(drift).add(.18), h.mul(2.92))).r
+  const fairLayer = (ray, u, explicitLevel) => cloudLayer(map, ray, u, drift.mul(.5), 3.43, explicitLevel)
+  const clouds = fairLayer(dir, uv().x)
+  const deck = cloudLayer(deckMap, dir, uv().x, drift.add(.18), 2.92).r
   const depth = smoothstep(.015, .08, h)
   const shade = mix(base, top, pow(clouds.g, 1.65))
   const lining = glow.mul(halo).add(halo2.mul(moonHalo)).mul(clouds.g.mul(.72).add(.23))
@@ -80,7 +94,7 @@ export function atmosphere(map, deckMap, moonMap, bg) {
   mesh.renderOrder = 100
   const bolt = lightning()
   mesh.add(bolt)
-  const shown = openSky({ map, drift, cumulus, storm, moon, lit, radius: MOON_RADIUS })
+  const shown = openSky({ fairLayer, cumulus, storm, moon, lit, radius: MOON_RADIUS })
   const lights = aurora(shown), shower = meteors(shown)
   mesh.add(lights.mesh, shower.mesh)
   const tmp = new THREE.Color()

@@ -1,7 +1,7 @@
 // Rain and mist use world-space geometry so terrain and scenery occlude them.
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, attribute, float, vec3, uv, positionGeometry, varying,
-  fract, length, smoothstep, sin, cameraPosition, distance, abs, max, dot } from 'three/tsl'
+  fract, smoothstep, sin, cameraPosition, distance, max, dot } from 'three/tsl'
 import { rng, clamp } from './geo.js'
 import { mistBanks } from './weather.js'
 
@@ -20,13 +20,11 @@ function instances(points, shape, side = THREE.DoubleSide) {
   return { mesh, mat, p: attribute('origin', 'vec4') }
 }
 
-// Each drop knows where it lands. Reuse its position and clock for the expanding
-// ring. Replant at the top of the next fall, in phase order so only the few
-// landing this frame need new ground samples.
+// Replant in phase order so only drops starting a new fall need ground samples.
 export function rainField() {
   const count = 5200, rand = rng(7613)
   const data = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)
-  const drops = instances(data, new THREE.PlaneGeometry()), rings = instances(data, new THREE.PlaneGeometry())
+  const drops = instances(data, new THREE.PlaneGeometry())
   const phase = U(0), span = U(100), right = U(new THREE.Vector3()), strength = U(0), brightness = U(1)
   const p = drops.p, age = fract(phase.sub(p.w)), fall = max(0, float(.9).sub(age))
   const d = distance(p.xyz, cameraPosition)
@@ -37,13 +35,6 @@ export function rainField() {
     .add(right.mul(positionGeometry.x.mul(size)))
   drops.mat.colorNode = vec3(.64, .79, .96).mul(brightness)
   drops.mat.opacityNode = varying(alpha.mul(float(1).sub(smoothstep(.88, .91, age)))).mul(uv().y.mul(-.69).add(.79))
-  const ripple = fract(phase.sub(rings.p.w)).sub(.9).mul(10)
-  const radius = max(0, ripple.mul(.37).add(.06))
-  rings.mat.positionNode = rings.p.xyz.add(vec3(positionGeometry.x, 0, positionGeometry.y).mul(radius.mul(2)))
-  rings.mat.colorNode = drops.mat.colorNode
-  const circle = abs(length(uv().sub(.5)).sub(.39))
-  rings.mat.opacityNode = varying(smoothstep(0, .08, ripple).mul(float(1).sub(ripple)).mul(strength))
-    .mul(float(1).sub(smoothstep(.015, .1, circle)))
   const centre = new THREE.Vector3(), previous = new THREE.Vector3()
   let cursor = 0, n = 0, extent = 0
   function plant(i) {
@@ -68,7 +59,7 @@ export function rainField() {
     phase.value = (phase.value + dt * .79) % 1
     const end = Math.floor(phase.value * num)
     if (reset) {
-      n = drops.mesh.geometry.instanceCount = rings.mesh.geometry.instanceCount = num
+      n = drops.mesh.geometry.instanceCount = num
       for (let i = 0; i < n; i++) plant(i)
     } else {
       // Recycle in batches. The first 1.5% of each fall is invisible.
@@ -78,7 +69,7 @@ export function rainField() {
     cursor = end
     data.needsUpdate = true
   }
-  return { drops: drops.mesh, rings: rings.mesh, update }
+  return { drops: drops.mesh, update }
 }
 
 export function mistField(rect, ground, morning) {
@@ -121,11 +112,10 @@ export function precipitation(group) {
     const raining = !reduce && weather.rain > .001
     if (raining && !rain) {
       rain = rainField()
-      group.add(rain.drops, rain.rings)
+      group.add(rain.drops)
     }
     if (rain) {
       rain.drops.visible = raining
-      rain.rings.visible = raining && dist < 450
       if (raining) rain.update(dt, eye, at, dist, ground, weather.rain, night, low)
     }
     if (weather.mist > .001 && (lastMorning !== weather.morning || lastBoard !== rect)) {
