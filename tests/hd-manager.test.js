@@ -2,13 +2,18 @@
 // on the map, cells near it are built a few milliseconds a frame, the swap's dial rises only when they are all there,
 // they are freed when the camera has gone, and the old materials take part in the swap.
 import './canvas-stub.js'
-import { test, expect, describe } from 'bun:test'
+import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
 import { createHd, CELL, ACTIVE, FAR, KEEP } from '../src/assets-hd/manager.js'
 import { swapUniforms } from '../src/assets-hd/swap.js'
 import { standardMat } from '../src/world/material.js'
 import { carGeo } from '../src/assets/vehicles/car.js'
+
+// the swap's uniforms are shared module state: put them back so later test files see the defaults
+const saved = {}
+beforeAll(() => { for (const k of ['near', 'far', 'blend']) saved[k] = swapUniforms[k].value; saved.focus = swapUniforms.focus.value.clone() })
+afterAll(() => { for (const k of ['near', 'far', 'blend']) swapUniforms[k].value = saved[k]; swapUniforms.focus.value.copy(saved.focus) })
 
 const raw = JSON.parse(readFileSync(new URL('../src/assets-hd/area/suburb.json', import.meta.url), 'utf8'))
 const { x0, z0, n } = raw.grid
