@@ -58,6 +58,7 @@ let made = null
 export function hdMaterials() {
   if (made) return made
   const wall = surface(G.siding(256, { seed: 11 }), { normal: 2.2, rough: .86 })
+  const plaster = surface(G.plaster(256), { normal: 1.6, rough: .92 })
   const battens = surface(G.siding(256, { seed: 12, vertical: true, rows: 8 }), { normal: 2.2, rough: .88 })
   const tile = surface(G.roofing(256, 'tile'), { normal: 3, rough: .8 })
   const sheet = surface(G.roofing(256, 'sheet'), { normal: 1.5, rough: .5, metalness: .35 })
@@ -83,7 +84,7 @@ export function hdMaterials() {
   const leaf = swaying(standardMat({ map: foliageTexture(), vertexColors: true, alphaTest: .5, roughness: .92 }))
   const grass = standardMat({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })
   const flower = standardMat({ vertexColors: true, roughness: .8, side: THREE.DoubleSide })
-  made = { wall, battens, tile, sheet, stone, wood, brick, asphalt, trim, metal, paint, glass, lit, interior, bark, leaf, grass, flower }
+  made = { wall, plaster, battens, tile, sheet, stone, wood, brick, asphalt, trim, metal, paint, glass, lit, interior, bark, leaf, grass, flower }
   return made
 }
 export const hdMaterialList = () => made ? Object.values(made).flat() : []

@@ -173,3 +173,38 @@ export function wallWithHoles(b, mat, color, f, v0, v1, holes, { scale = 1 } = {
     }
   }
 }
+
+// A convex polygon on a face, given in the face's (u, v) (u along the wall from its middle, v up), with rectangular holes
+// cut out of it (a gable end with its attic windows): horizontal bands between every height where the outline or a hole
+// changes, each band cut at the holes, drawn as quads (or triangles at an apex). Like wallWithHoles, but not a rectangle.
+export function polyWithHoles(b, mat, color, f, poly, holes, { scale = 1 } = {}) {
+  const widthAt = v => {
+    let lo = Infinity, hi = -Infinity
+    for (let i = 0; i < poly.length; i++) {
+      const [u0, v0] = poly[i], [u1, v1] = poly[(i + 1) % poly.length]
+      if ((v0 <= v + 1e-9 && v <= v1 + 1e-9) || (v1 <= v + 1e-9 && v <= v0 + 1e-9)) {
+        if (Math.abs(v1 - v0) < 1e-9) { lo = Math.min(lo, u0, u1); hi = Math.max(hi, u0, u1) } else { const u = u0 + (u1 - u0) * ((v - v0) / (v1 - v0)); lo = Math.min(lo, u); hi = Math.max(hi, u) }
+      }
+    }
+    return [lo, hi]
+  }
+  const vmin = Math.min(...poly.map(p => p[1])), vmax = Math.max(...poly.map(p => p[1]))
+  const vs = [...new Set([...poly.map(p => p[1]), ...holes.flatMap(h => [h.v0, h.v1])])].filter(v => v >= vmin - 1e-9 && v <= vmax + 1e-9).sort((p, q) => p - q)
+  for (let j = 0; j < vs.length - 1; j++) {
+    const va = vs[j], vb = vs[j + 1], vm = (va + vb) / 2
+    if (vb - va < 1e-6) continue
+    const [Lm, Rm] = widthAt(vm)
+    if (!(Rm > Lm)) continue
+    const hs = holes.filter(h => h.v0 < vm && h.v1 > vm).sort((p, q) => p.u0 - q.u0), parts = []
+    let cur = 'L'
+    for (const h of hs) { if (h.u0 > Lm + 1e-6 && (cur === 'L' || h.u0 > cur + 1e-6)) parts.push([cur, h.u0]); cur = typeof cur === 'number' ? Math.max(cur, h.u1) : h.u1 }
+    parts.push([cur, 'R'])
+    const edge = (x, v) => { const [L, R] = widthAt(v); return x === 'L' ? L : x === 'R' ? R : Math.min(R, Math.max(L, x)) }
+    for (const [lo, hi] of parts) {
+      if (typeof lo === 'number' && typeof hi === 'number' && hi - lo < 1e-6) continue
+      if (typeof lo === 'number' && lo >= Rm - 1e-6) continue
+      const P = [[edge(lo, va), va], [edge(hi, va), va], [edge(hi, vb), vb], [edge(lo, vb), vb]]
+      b.quad(mat, ...P.map(([u, v]) => at(f, u, v, 0)), color, { uv: P.map(([u, v]) => [(u + 50) * scale, v * scale]) })
+    }
+  }
+}

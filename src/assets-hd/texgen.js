@@ -118,6 +118,26 @@ export function asphalt(n = 512, seed = 3) {
 }
 
 // Rough stone (a house's plinth): rounded stones with mortar between them
+// Rendered plaster: a fine sand grain, soft trowel marks and a few hairline cracks, in a pale tone the paint tints
+export function plaster(n = 256, seed = 8) {
+  const t = make(n), a = fbm(n, 4, seed, 4), b = fbm(n, 32, seed + 3, 2), c = fbm(n, 2, seed + 9, 3), r = rng(seed)
+  for (let i = 0; i < n * n; i++) {
+    t.height[i] = clamp01(.35 + a[i] * .35 + b[i] * .3)
+    put(t, i, clamp01(.9 + (a[i] - .5) * .1 + (b[i] - .5) * .08 - (c[i] > .62 ? .04 : 0)))
+    t.rough[i] = .9
+  }
+  // hairline cracks: short wandering dark strokes (wrapped)
+  for (let k = 0; k < 5; k++) {
+    let x = r() * n, y = r() * n, ang = r() * 6.28
+    for (let s = 0; s < 40; s++) {
+      ang += r.range(-.5, .5); x += Math.cos(ang); y += Math.sin(ang)
+      const i = (Math.floor((y + n) % n)) * n + Math.floor((x + n) % n)
+      t.height[i] = Math.max(0, t.height[i] - .3); t.rgb[i * 3] *= .88; t.rgb[i * 3 + 1] *= .88; t.rgb[i * 3 + 2] *= .88
+    }
+  }
+  return t
+}
+
 export function stone(n = 256, seed = 4) {
   const t = make(n), rough = fbm(n, 24, seed, 3), r = rng(seed), K = 14
   const pts = Array.from({ length: K * K }, (_, i) => [(i % K + r.range(.15, .85)) / K * n, (Math.floor(i / K) + r.range(.15, .85)) / K * n, r.range(.7, 1)])

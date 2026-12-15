@@ -21,7 +21,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 document.body.prepend(renderer.domElement)
 
-const data = await loadArea('./src/assets-hd/area/suburb.json')
+const data = await loadArea(`./src/assets-hd/area/${Q.get('area') ?? 'suburb'}.json`)
 const C = new THREE.Vector3((data.box[0] + data.box[2]) / 2, 0, (data.box[1] + data.box[3]) / 2); C.y = data.height(C.x, C.z)
 
 // ---------- scene: one rig, the two sets, shown in turn ----------
@@ -47,9 +47,10 @@ const TIMES = {
   dusk: { sun: [-.9, .16, .4], sunC: 0xffa860, sunI: 1.9, hemi: .55, bg: 0xe8a77e, night: .55 },
   night: { sun: [-.3, .5, -.4], sunC: 0x7f9bd6, sunI: .35, hemi: .22, bg: 0x0d1626, night: 1 },
 }
+const sunOff = new THREE.Vector3()
 function setTime(t) {
   const T = TIMES[t]; state.time = t
-  sun.position.set(C.x + T.sun[0] * 90, C.y + T.sun[1] * 90 + 8, C.z + T.sun[2] * 90); sun.target.position.copy(C)
+  sunOff.set(T.sun[0] * 90, T.sun[1] * 90 + 8, T.sun[2] * 90)
   sun.color.set(T.sunC); sun.intensity = T.sunI; hemi.intensity = T.hemi
   scene.background.set(T.bg); scene.fog.color.set(T.bg)
   for (const [m, day, night] of NIGHT_MATS) m.emissiveIntensity = day + (night - day) * T.night
@@ -67,6 +68,11 @@ function viewOf(name) {
     const d = new THREE.Vector2(q[0] - p[0], q[1] - p[1]).normalize(), side = new THREE.Vector2(-d.y, d.x)
     const x = p[0] - side.x * 1.2, z = p[1] - side.y * 1.2
     return { pos: new THREE.Vector3(x, p[2] + 1.1, z), target: new THREE.Vector3(x + d.x * 16, p[2] + .9, z + d.y * 16), fov: 58 }
+  }
+  // (a house of the showroom by number: ?view=house:3, seen from its front a little to the side)
+  if (name.startsWith('house:')) {
+    const hh = data.houses[+name.slice(6)] ?? data.houses[0], fv = new THREE.Vector2(Math.sin(hh.a), Math.cos(hh.a)), dist = Math.max(hh.w, hh.d) * .9 + 6
+    return { pos: new THREE.Vector3(hh.x + fv.x * dist - fv.y * dist * .35, hh.y + 2.2, hh.z + fv.y * dist + fv.x * dist * .35), target: new THREE.Vector3(hh.x, hh.y + hh.h * .55, hh.z), fov: 45 }
   }
   const red = data.houses.find(h => h.kind === 'red') ?? data.houses[0]
   const f = new THREE.Vector2(Math.sin(red.a), Math.cos(red.a))
@@ -178,6 +184,8 @@ async function frame(now) {
     state.blend = tri; $('#blend').value = tri
   }
   controls.update()
+  // (the sun's shadows follow what the camera looks at: the showroom is wider than one shadow map)
+  sun.target.position.copy(controls.target); sun.position.copy(controls.target).add(sunOff)
   draw()
   window.__frames = (window.__frames ?? 0) + 1
   requestAnimationFrame(frame)

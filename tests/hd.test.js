@@ -181,10 +181,14 @@ describe('the houses match the old ones', () => {
       expect(front.x).toBeCloseTo(Math.sin(rec.a), 5); expect(front.z).toBeCloseTo(Math.cos(rec.a), 5)
     })
   }
-  test('every style the catalogue has with a model is tested above; the others are not yet claimed', () => {
+  test('every styled house of the real map has a model (the unstyled blocks and barns are not yet claimed)', () => {
     const real = JSON.parse(readFileSync(new URL('../public/map/main/houses.json', import.meta.url), 'utf8'))
-    const done = new Set(real.filter(h => hasModel({ kind: h[0], style: h[10] })).map(h => h[10] ?? h[0]))
-    expect([...done].sort()).toEqual(['bungalow', 'frontman', 'gambrel', 'house', 'red'].sort())
+    const styled = real.filter(h => h[10])
+    expect(styled.length).toBeGreaterThan(100)
+    for (const h of styled) expect(hasModel({ kind: h[0], style: h[10] })).toBe(true)
+    // (and the plain houses: the red cottage and the pale house)
+    expect(hasModel({ kind: 'red' })).toBe(true); expect(hasModel({ kind: 'house' })).toBe(true)
+    expect(hasModel({ kind: 'barn' })).toBe(false)
   })
   test('roof material follows the roof paint: dark and grey is sheet metal, red and brown is clay tile', () => {
     expect(roofKind(0x2e3032)).toBe('sheet'); expect(roofKind(0x60676b)).toBe('sheet')

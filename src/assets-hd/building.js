@@ -9,20 +9,21 @@
 // Styles done so far: gambrel, frontman, bungalow, the plain red cottage and the single garage; the rest of the old
 // catalogue (homeStyles.js) follows once the look is approved.
 import * as THREE from 'three/webgpu'
-import { Builder, at, facesOf, rect, bar, wallWithHoles } from './hdkit.js'
+import { Builder, at, facesOf, rect, bar, wallWithHoles, polyWithHoles } from './hdkit.js'
 import { COLOUR, SKIRT, roofKind } from './palette.js'
 import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
 import { rng } from '../world/geo.js'
+import { addShapes, MORE } from './styles.js'
 
 const lift = (c, k) => { const r = Math.min(255, (c >> 16 & 255) * k), g = Math.min(255, (c >> 8 & 255) * k), b = Math.min(255, (c & 255) * k); return r << 16 | g << 8 | b }
 const shade = (c, k) => lift(c, k)
 const RISE = .26, TREAD = .3
 // materials are plain keys here: the caller maps them to its materials (hdMaterials() in the game; strings in tests)
-export const KEYS = ['wall', 'battens', 'tile', 'sheet', 'stone', 'wood', 'brick', 'trim', 'metal', 'glass', 'lit', 'interior']
+export const KEYS = ['wall', 'plaster', 'battens', 'tile', 'sheet', 'stone', 'wood', 'brick', 'trim', 'metal', 'glass', 'lit', 'interior']
 
 export const GARAGE = { w: 3.6, d: 5.4, h: 2.45 }
 // which of the old catalogue's records have a high-detail model
-export const hasModel = rec => rec.style ? ['gambrel', 'frontman', 'bungalow'].includes(rec.style) : rec.kind === 'red' || rec.kind === 'house' || rec.kind === 'garage'
+export const hasModel = rec => rec.style ? !!STYLE[rec.style] : rec.kind === 'red' || rec.kind === 'house' || rec.kind === 'garage'
 
 // where a house stands: the matrix of its frame in the world (the old instances: position (x, y, z), turned a about y)
 export function hdHouseMatrix(rec, m = new THREE.Matrix4()) {
@@ -38,9 +39,12 @@ function tools(rec, M) {
   const base = rec.kind === 'red' ? 0x9e2b22 : 0xf2f0ea, tintOf = rec.wall ?? (rec.kind === 'red' ? 0xffffff : null)
   const paint = tintOf == null ? base : rec.kind === 'red' ? mulRgb(base, tintOf) : tintOf, roofPaint = rec.roof >= 0 ? rec.roof : 0x3b4045
   const WALL = lift(paint, 1.12), TRIM = COLOUR.trim, holes = new Map(), walls = []
-  const doors = [], decks = []
-  const openings = f => holes.get(f) ?? holes.set(f, []).get(f)
-  const k = { b, r, M, WALL, TRIM, holes, paint, roofPaint, doors, decks }
+  const doors = [], decks = [], gables = []
+  // (the holes of a wall are kept by where the wall is, not by the object that names it: a style may ask facesOf() again)
+  const num = (v, n) => (Math.round(v * 10 ** n) / 10 ** n + 0).toFixed(n) // (no minus zero)
+  const keyOf = f => `${num(f.x, 2)}|${num(f.z, 2)}|${num(f.ry, 3)}`
+  const openings = f => { const key = keyOf(f); return holes.get(key) ?? holes.set(key, []).get(key) }
+  const k = { b, r, M, WALL, TRIM, holes, paint, roofPaint, doors, decks, openings }
 
   // the walls of a wing: registered now, drawn (with the holes the windows cut) by finish()
   k.walls = (w, d, top, { x = 0, z = 0, mat = M.wall, color = WALL, scale = 1 } = {}) => {
@@ -183,15 +187,11 @@ function tools(rec, M) {
         toward(M.trim, sgn > 0 ? [A, B, C, D] : [A, B, C, D], shade(paintRoof, .78), P(0, yr + 2, zr + sgn * 2))
       }
     }
-    // the gable ends: the wall between the roof and the eaves' line, the same siding as the walls
+    // the gable ends: the wall between the roof and the eaves' line, the same siding as the walls. Drawn by finish(), with
+    // the holes of any windows set into them
     if (ends) for (const e of [-1, 1]) {
-      const out = [e * c, 0, -e * s], poly = profile.map(([zz, yy]) => ({ p: P(e * len / 2, yy, zz), uv: [zz * .75, y + yy] }))
-      for (let t = 1; t < poly.length - 1; t++) {
-        let tri = [poly[0], poly[t], poly[t + 1]]
-        const nv = new THREE.Vector3(...tri[1].p.map((v, q) => v - tri[0].p[q])).cross(new THREE.Vector3(...tri[2].p.map((v, q) => v - tri[0].p[q])))
-        if (nv.x * out[0] + nv.z * out[2] < 0) tri = [tri[0], tri[2], tri[1]]
-        b.tri(M.wall, tri[0].p, tri[1].p, tri[2].p, WALL, tri.map(q => q.uv))
-      }
+      const depth = Math.max(...profile.map(p => Math.abs(p[0]))) * 2
+      gables.push({ f: { x: x + e * len / 2 * c, z: z - e * len / 2 * s, ry: ry + e * Math.PI / 2, len: depth }, poly: profile.map(([zz, yy]) => [-e * zz, y + yy]) })
     }
     return pts
   }
@@ -249,11 +249,22 @@ function tools(rec, M) {
     }
   }
 
+  // a piece of wall above the eaves (a convex polygon in a face's u, v), drawn with the holes its windows cut
+  k.gablePoly = (f, poly) => gables.push({ f, poly })
+  // a wing that starts above the ground (a dormer, an upper storey): walls from y0 to y1, no plinth under it
+  k.wing = (w, d, y0, y1, { x = 0, z = 0, mat = M.wall, color = WALL, scale = 1 } = {}) => {
+    const f = facesOf(w, d, x, z)
+    for (const face of Object.values(f)) walls.push({ f: face, top: y1, v0: y0, mat, color, scale })
+    return f
+  }
+  addShapes(k, { b, M, TRIM, WALL, paint, roofPaint, toward })
+
   // the walls themselves, with the holes the windows and doors made
   k.finish = () => {
-    for (const { f, top, mat, color, scale } of walls) wallWithHoles(b, mat, color, f, 0, top, openings(f), { scale })
+    for (const { f, top, v0 = 0, mat, color, scale } of walls) wallWithHoles(b, mat, color, f, v0, top, openings(f), { scale })
     // the siding's lower edge reaches the stone: a strip of wall from the stone's top down to the foot
-    for (const { f, mat, color, scale } of walls) wallWithHoles(b, mat, shade(color, .9), f, -SKIRT, 0, [], { scale })
+    for (const { f, mat, color, scale, v0 } of walls) if (v0 === undefined) wallWithHoles(b, mat, shade(color, .9), f, -SKIRT, 0, [], { scale })
+    for (const { f, poly } of gables) polyWithHoles(b, M.wall, WALL, f, poly, openings(f), { scale: .75 })
     k.stairs()
     return b
   }
@@ -346,7 +357,7 @@ const STYLE = {
     k.win(f.back, 0, 1.35, .9, .7, { lit: false })
     // the sectional door: a metal-framed opening with five panels with handle and glazed row
     const open = { u0: -gap / 2, u1: gap / 2, v0: 0, v1: gh }
-    k.holes.set(f.front, [open])
+    k.openings(f.front).push(open)
     for (const s of [-1, 1]) bar(k.b, M.trim, k.TRIM, f.front, s * gap / 2 - (s > 0 ? 0 : .12) + (s > 0 ? 0 : 0), s * gap / 2 + (s > 0 ? .12 : 0), 0, gh + .12, -.02, .1)
     bar(k.b, M.trim, k.TRIM, f.front, -gap / 2 - .12, gap / 2 + .12, gh, gh + .14, -.02, .12)
     for (let i = 0; i < 5; i++) {
@@ -362,13 +373,15 @@ const STYLE = {
   },
 }
 
+Object.assign(STYLE, MORE)
+
 // the HD model of one record, in its own frame: a Builder (hdkit.js); M maps the keys (KEYS) to materials
 export function buildHouse(rec, M) {
   const k = tools(rec, M)
   const spec = rec.style ? HOME_STYLES[rec.style] : null
   if (rec.style) {
-    const sx = rec.w / spec.w, sy = rec.h / spec.h
-    STYLE[rec.style](k, rec, sx, sy)
+    const sx = rec.w / spec.w, sy = rec.h / spec.h, sz = rec.d / spec.d
+    STYLE[rec.style](k, rec, sx, sy, sz)
   } else if (rec.kind === 'garage' || rec.garage) STYLE.garage(k, rec)
   else STYLE.cottage(k, rec, 1, 1, rec.kind === 'red')
   return k.finish()
