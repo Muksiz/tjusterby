@@ -35,8 +35,12 @@ const Y = RAIL_TOP - FLANGE
 const at = (g, f) => g && g.clone().translate(-f.x, Y, -f.z)
 const GEO = Object.fromEntries(Object.entries(MODS).map(([k, M]) => [k, { body: merge([M.rest, M.sign].filter(Boolean)).translate(-F[k].x, Y, -F[k].z), front: at(M.front, F[k]), rear: at(M.rear, F[k]) }]))
 const BOGIE = (() => { const [p] = PINS.bogie; return bogie.rest.clone().translate(-p[0], Y, -p[2]) })()
-// the Lok's headlights: where its beams start (its nose), and their height and spread
-const NOSE = (() => { const b = (GEO.lok.front.computeBoundingBox(), GEO.lok.front.boundingBox); return { x: b.max.x, y: (b.min.y + b.max.y) / 2, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) } })()
+// the Lok's headlights: their height and spread, and where its beams start: the front of its nose, which reaches on past
+// the lamps set into it (from them, the beams would light the bodywork)
+const NOSE = (() => {
+  const b = (GEO.lok.front.computeBoundingBox(), GEO.lok.front.boundingBox), n = (GEO.lok.body.computeBoundingBox(), GEO.lok.body.boundingBox)
+  return { x: Math.max(b.max.x, n.max.x) + .05, y: (b.min.y + b.max.y) / 2, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) }
+})()
 // (the old diesel's lamps, for a Lok swapped for it on Neste's contracts)
 const FREIGHT_LAMPS = lamps(6.35, -6.35, 1, 1.1)
 

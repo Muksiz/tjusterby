@@ -12,16 +12,16 @@ export const paint2 = null
 
 // the body, in its own colours
 export const rest = merge([
-  part(shape(S.body1), 0xfafafa, { x: 10.552, y: 1.759, z: 11.134 }), // obj_6
-  part(shape(S.body2), 0x951a21, { x: 7.217, y: 3.413, z: 11.133 }), // obj_2
-  part(shape(S.body3), 0x2b2e31, { x: 7.204, y: .754, z: 11.133 }), // obj_4
-  part(shape(S.body4), 0xfafafa, { x: 7.186, y: 2.35, z: 11.133 }), // obj_3
-  part(shape(S.body5), 0xa7adb1, { x: 7.186, y: .76, z: 11.133 }), // obj_5
-  part(shape(S.body6), 0x46b749, { x: 7.186, y: 2.251, z: 11.133 }), // obj_7
-  part(shape(S.body7), 0x2b2e31, { x: 7.186, y: 2.472, z: 11.133 }), // obj_11
-  part(shape(S.body8), 0xbfc7cc, { x: 6.846, y: 4.916, z: 11.144 }), // obj_0
-  part(shape(S.body9), 0x61676a, { x: 6.538, y: 4.3, z: 11.144 }), // obj_1
-  part(shape(S.body10), 0x2b2e31, { x: -.061, y: 2.017, z: 11.133 }), // obj_8
+  part(shape(S.body1), 0xfafafa, { x: 10.552, y: 1.759, z: -2.445 }), // obj_7
+  part(shape(S.body2), 0x951a21, { x: 7.217, y: 3.413, z: -2.445 }), // obj_3
+  part(shape(S.body3), 0x2b2e31, { x: 7.204, y: .754, z: -2.445 }), // obj_5
+  part(shape(S.body4), 0xfafafa, { x: 7.186, y: 2.35, z: -2.445 }), // obj_4
+  part(shape(S.body5), 0xa7adb1, { x: 7.186, y: .76, z: -2.445 }), // obj_6
+  part(shape(S.body6), 0x46b749, { x: 7.186, y: 2.251, z: -2.445 }), // obj_8
+  part(shape(S.body7), 0x2b2e31, { x: 7.186, y: 2.472, z: -2.445 }), // obj_11
+  part(shape(S.body8), 0xbfc7cc, { x: 6.846, y: 4.916, z: -2.434 }), // obj_1
+  part(shape(S.body9), 0x61676a, { x: 6.538, y: 4.3, z: -2.434 }), // obj_2
+  part(shape(S.body10), 0x2b2e31, { x: -.497, y: 2.017, z: -2.445 }), // obj_0
 ])
 
 // the headlights: none
