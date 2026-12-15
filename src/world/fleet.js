@@ -2,7 +2,7 @@
 // found along the streets (ways.js) instead of the old board's hand-written ones (world/infra.js), and built with its
 // route builder (routeKit), so world/vehicles.js drives them as it does there. Also where the dump trucks tip and the
 // haul tracks to the building sites (world/land.js TIPS, HAULS), worked out afresh for this map.
-import { lerp, sampleCurve, BOARD, Path } from './geo.js'
+import { lerp, smooth, sampleCurve, BOARD, Path } from './geo.js'
 import {
   SITES, DC_SPOTS, oldAt, BUS_ST, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, snigelTankWays, snigelAt, TIPS, TIP_SPEC, SNOW_TIPS, SNOW_TIP_SPEC, WINTER_SPEC, SNOW_PILES, GRAVEL_PITS, PILE_NAMES, PIT_NAMES, HAULS,
   tipEnd, snowEnd, haulEnd, HAUL_SHORT, HAUL_ROOM, ROAD_UP,
@@ -39,6 +39,62 @@ export function gateTracks(P) {
     const q = P.snap(...g)
     return q ? [g, q.p] : [g, g]
   })
+}
+
+// A gravel pit's or snow pile's layout at its patch (sites.js stopSite): sp its spur [a, b] from the street, e where the
+// truck stands; roadD(x, z): how far a point is from the nearest road's edge, wet(x, z): water. The loader beside where
+// the truck stands, its heap further out, and (a pit) two more heaps and the screen over one, all on the side away
+// from the street (along the spur, past where the truck stands): on the side where everything is on dry ground clear of
+// the roads, slid further out along the spur until it is (as far as it goes). { u, n, c: the loader, heap, parts: [{ x,
+// z, r, kind: 'heap' | 'screen' | 'loader' }], clear }
+export function pitLayout([a, b], e, roadD, wet = () => false, pit = true) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
+  const at = (p, du, dn, n) => [p[0] + u[0] * du + n[0] * dn, p[1] + u[1] * du + n[1] * dn]
+  const lay = (side, slide) => {
+    const n = [-u[1] * side, u[0] * side], c = at(e, slide - 4, 5.5, n), heap = at(c, -1, 6.5, n)
+    const parts = [{ x: c[0], z: c[1], r: 2.6, kind: 'loader' }, { x: heap[0], z: heap[1], r: pit ? 4.6 : 5, kind: 'heap' }]
+    // (the other heaps further along, away from the street: the screen over the second)
+    if (pit) for (const [du, dn, r, kind] of [[6.5, 0, 3.4, 'screen'], [3, 5.5, 3, 'heap']]) { const p = at(heap, du, dn, n); parts.push({ x: p[0], z: p[1], r, kind }) }
+    else { const p = at(heap, 3.4, 0, n); parts.push({ x: p[0], z: p[1], r: 3, kind: 'heap' }) }
+    const clear = parts.every(q => !wet(q.x, q.z) && roadD(q.x, q.z) > q.r + 1.5)
+    return { u, n, c, heap, parts, clear, slide }
+  }
+  let first = null
+  for (const slide of [0, 2, 4, 6, 8]) for (const side of [1, -1]) { const L = lay(side, slide); first ??= L; if (L.clear) return L }
+  return first
+}
+
+// The dirt patches levelled (the tips', the snow piles' and the gravel pits'): height(x, z) the ground as it is, roadD
+// how far from a road's edge. Each patch flat at the mean of the ground under it (R round where the trucks stand, the
+// tips' less), eased back to the ground round it over as far as it had to move, and never near a road (the roads keep
+// their beds). A height function like the one given; cheap away from the patches (a box test each)
+export const DIRT_R = { tip: 8, pile: 16, pit: 16 }
+export function dirtLevel(height, roadD) {
+  const spots = [
+    ...Object.values(TIPS).map(sp => { const [a, b] = sp, e = tipEnd(sp); return { x: (e[0] + b[0]) / 2, z: (e[1] + b[1]) / 2, R: DIRT_R.tip, a } }),
+    ...[...Object.values(SNOW_PILES).map(sp => [sp, DIRT_R.pile]), ...Object.values(GRAVEL_PITS).map(sp => [sp, DIRT_R.pit])].map(([sp, R]) => { const e = tipEnd(sp); return { x: e[0], z: e[1], R, a: sp[0] } }),
+  ].map(s => {
+    let sum = 0, n = 0, dev = 0
+    for (let dz = -s.R; dz <= s.R; dz += 2) for (let dx = -s.R; dx <= s.R; dx += 2) if (dx * dx + dz * dz <= s.R * s.R) { sum += height(s.x + dx, s.z + dz); n++ }
+    const y = sum / n
+    for (let dz = -s.R; dz <= s.R; dz += 2) for (let dx = -s.R; dx <= s.R; dx += 2) if (dx * dx + dz * dz <= s.R * s.R) dev = Math.max(dev, Math.abs(height(s.x + dx, s.z + dz) - y))
+    const W = dev * 2 + 4
+    return { ...s, y, W, out: s.R + W }
+  })
+  if (!spots.length) return height
+  return (x, z) => {
+    const h = height(x, z)
+    for (const s of spots) {
+      const dx = x - s.x, dz = z - s.z
+      if (Math.abs(dx) > s.out || Math.abs(dz) > s.out) continue
+      const d = Math.hypot(dx, dz)
+      if (d >= s.out) continue
+      // (flat inside, eased out; the roads' edges kept as they are)
+      const k = (d <= s.R ? 1 : 1 - smooth(s.R, s.out, d)) * smooth(1, 5, roadD(x, z))
+      return k > 0 ? lerp(h, s.y, k) : h
+    }
+    return h
+  }
 }
 
 // spurNear searches only the street nearest its point, which the houses may fill: with no room there, the streets round

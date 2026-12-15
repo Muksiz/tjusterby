@@ -26,7 +26,7 @@ import { roadLand } from '../src/world/roadland.js'
 import { levelPads, padsOf } from '../src/world/level.js'
 import { streets, cloneNet, setRoadActions, replay, keepWhole, streetNet } from '../src/world/roadgraph.js'
 import { pickLights } from '../src/world/junctions.js'
-import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS, sitePads, siteGround } from '../src/world/land.js'
+import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS, sitePads, siteGround, snigelLevel } from '../src/world/land.js'
 import { seaSdf, fishSpot } from '../src/world/sea.js'
 import { FISH_SPOT } from '../src/world/fishspot.js'
 import { AIR, KREPPELBY, RAIL } from '../src/data.js'
@@ -86,11 +86,13 @@ export function buildMain({ actions = [] } = {}) {
   // (as index.js: fitted on a copy first, the ground levelled under the places where they stand, then laid for real)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
   natural = levelPads(natural, padsOf(places.game, places.rooms), { water }).height
-  // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround)
-  natural = siteGround(natural)
+  // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround, at its
+  // roundabout's height)
+  const snigelY = snigelLevel(fitted, N)
+  natural = siteGround(natural, snigelY)
   const laid = layAll(N, { rect: S, natural, water, game: places.game, again: fitted })
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
-  N.pads = sitePads(natural)
+  N.pads = sitePads(natural, snigelY)
   keepWhole(N)
   const env = { ground: natural, water, waterY: () => 0 }
   const wholeNet = actions.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null

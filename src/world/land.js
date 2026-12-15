@@ -156,14 +156,23 @@ export const snigelAt = (lx, lz) => {
   const [x, z] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
-// The natural ground with Snigel's lot (SNIGEL_TANK.lot) and the tankers' apron beside it (apron) levelled at the
-// highest ground under the lot, eased back to the ground round them: what its road (Snigels infart, lots.js) is laid
-// on, so road, lot, apron and ground agree. Call once the lots have put Snigel where it stands (SITES.snigel)
-export function siteGround(natural) {
-  const [x0, x1, z0, z1] = SNIGEL_TANK.lot, [sx, sz] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
-  const [a0, a1, b0, b1] = SNIGEL_TANK.apron
+// The natural ground with Snigel's lot (SNIGEL_TANK.lot) and the tankers' apron beside it (apron) levelled, eased back to
+// the ground round them: what its road (Snigels infart, lots.js) is laid on, so road, lot, apron and ground agree. At
+// `level` (the roundabout's own ground, so the infart runs level from the ring to the lot: snigelLevel), or else at the
+// highest ground under the lot. Call once the lots have put Snigel where it stands (SITES.snigel)
+const lotTop = natural => {
+  const [x0, x1, z0, z1] = SNIGEL_TANK.lot
   let top = -Infinity
   for (let x = x0; x <= x1; x += 2) for (let z = z0; z <= z1; z += 2) top = Math.max(top, natural(...snigelAt(x, z)))
+  return top
+}
+// the ground the lot is levelled at: its roundabout's (its node's height, the road's surface, less ROAD_UP), so the
+// infart meets the ring level; laid: lots.js layAll's (Snigels infart's ring), N: the network
+export const snigelLevel = (laid, N) => { const l = laid?.find(q => q?.name === 'Snigels infart'), y = l?.ring != null ? N.nodes[l.ring]?.y : null; return y == null ? null : y - ROAD_UP }
+export function siteGround(natural, level = null) {
+  const [x0, x1, z0, z1] = SNIGEL_TANK.lot, [sx, sz] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace)
+  const [a0, a1, b0, b1] = SNIGEL_TANK.apron
+  const top = level ?? lotTop(natural)
   return (x, z) => {
     const nat = natural(x, z), dx = x - sx, dz = z - sz, lx = dx * c - dz * s, lz = dx * s + dz * c
     const e = Math.min(Math.hypot(Math.max(0, x0 - lx, lx - x1), Math.max(0, z0 - lz, lz - z1)),
@@ -176,12 +185,10 @@ export function siteGround(natural) {
 // The ground levelled under a site's flat lot (roadland.js groundOf's pads: beds the ground lies flush with), so the lot
 // neither sinks into a slope nor stands on one: Snigel's (SNIGEL_TANK.lot) at the highest natural ground under it.
 // Rows of narrow strips, so the level patch is the lot's rectangle (a strip's round ends stick out only its half width)
-export function sitePads(natural) {
-  // (at the highest ground under it, so the ground nowhere rises over it; filled up to it elsewhere)
-  const [x0, x1, z0, z1] = SNIGEL_TANK.lot, W = 3, out = []
-  let top = -Infinity
-  for (let x = x0; x <= x1; x += 2) for (let z = z0; z <= z1; z += 2) top = Math.max(top, natural(...snigelAt(x, z)))
-  const y = top + ROAD_UP
+export function sitePads(natural, level = null) {
+  // (at its roundabout's ground (siteGround's level), or the highest ground under it; the ground cut or filled to it)
+  const W = 3, out = []
+  const y = (level ?? lotTop(natural)) + ROAD_UP
   // (the lot, and the tankers' apron beside it at the same height)
   for (const [u0, u1, v0, v1] of [SNIGEL_TANK.lot, SNIGEL_TANK.apron]) for (let z = v0 + W / 2; z <= v1 - W / 2 + 1e-6; z += (v1 - v0 - W) / Math.ceil((v1 - v0 - W) / 2)) {
     // (plain objects, not arrays with extras, so they outlast the network's copies: roadgraph.js cloneNet)
@@ -255,11 +262,12 @@ export const SNOW_TIPS = {}
 // with open ground (fleet.js placeDirt, as the tips; the E18 pit on Småindustrivägen, clear of the junctions with the
 // ramps); SNOW_PILES and GRAVEL_PITS: their spurs [a, b], as TIPS
 export const WINTER_SPEC = {
-  piles: { kungsporten: [1291, 378], tjusterby: [954, 640] },
+  // (Tjusterby's snow pile left out: its patch, by the väglag tip's, read as a second dump there)
+  piles: { kungsporten: [1291, 378] },
   pits: { e18: [1272, 692], borga: [1681, 207] },
 }
 export const SNOW_PILES = {}, GRAVEL_PITS = {}
-export const PILE_NAMES = { kungsporten: 'Snöupplag vid Kungsporten', tjusterby: 'Snöupplag i Tjusterby' }
+export const PILE_NAMES = { kungsporten: 'Snöupplag vid Kungsporten' }
 export const PIT_NAMES = { e18: 'Grustag vid E18', borga: 'Grustag i Borgå' }
 // where a truck stops at the snow tip: on the bank, SNOW_BACK short of the spur's end (its tail out over the water)
 export const SNOW_BACK = 2
