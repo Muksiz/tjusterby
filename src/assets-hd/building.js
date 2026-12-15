@@ -12,6 +12,7 @@ import * as THREE from 'three/webgpu'
 import { parkedCar } from './car.js'
 import { Builder, at, facesOf, rect, bar, wallWithHoles, polyWithHoles } from './hdkit.js'
 import { COLOUR, SKIRT, roofKind } from './palette.js'
+import { blockLayout } from '../assets/buildings/block.js'
 import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
 import { rng } from '../world/geo.js'
 import { addShapes, MORE } from './styles.js'
@@ -142,10 +143,9 @@ function tools(rec, M) {
     { const [dz, dy] = ext(0, 1); pts[0][0] += dz * over; pts[0][1] += dy * over }
     { const [dz, dy] = ext(n - 1, n - 2); pts[n - 1][0] += dz * over; pts[n - 1][1] += dy * over }
     for (let i = 0; i < n - 1; i++) {
-      const [z0, y0] = pts[i], [z1, y1] = pts[i + 1], l = Math.hypot(z1 - z0, y1 - y0), nz = -(y1 - y0) / l, ny = (z1 - z0) / l
-      // (the normal that points up and out; the slab's top is lifted by its thickness along it)
-      const sg = ny >= 0 ? 1 : -1, tz = nz * sg * thick, ty = ny * sg * thick
-      const top = [P(-L, y0 + ty, z0 + tz), P(L, y0 + ty, z0 + tz), P(L, y1 + ty, z1 + tz), P(-L, y1 + ty, z1 + tz)]
+      const [z0, y0] = pts[i], [z1, y1] = pts[i + 1]
+      // A vertical offset keeps adjoining slabs joined at peaks and changes of pitch.
+      const top = [P(-L, y0 + thick, z0), P(L, y0 + thick, z0), P(L, y1 + thick, z1), P(-L, y1 + thick, z1)]
       const under = [P(-L, y0, z0), P(L, y0, z0), P(L, y1, z1), P(-L, y1, z1)]
       const up = new THREE.Vector3(top[1][0] - top[0][0], top[1][1] - top[0][1], top[1][2] - top[0][2]).cross(new THREE.Vector3(top[3][0] - top[0][0], top[3][1] - top[0][1], top[3][2] - top[0][2]))
       const flip = up.y < 0
@@ -154,13 +154,13 @@ function tools(rec, M) {
       b.quad(M.trim, ...U, shade(TRIM, .82))
       // the rake: the slab's two ends, a board along each
       for (const e of [-1, 1]) {
-        const E = [P(e * L, y0, z0), P(e * L, y1, z1), P(e * L, y1 + ty, z1 + tz), P(e * L, y0 + ty, z0 + tz)]
+        const E = [P(e * L, y0, z0), P(e * L, y1, z1), P(e * L, y1 + thick, z1), P(e * L, y0 + thick, z0)]
         toward(M.trim, E, TRIM, P(e * (L + 1), (y0 + y1) / 2, (z0 + z1) / 2))
       }
       // the lower edge: a fascia board at the first and last eave, with a gutter on it
       for (const [at0, edge] of [[i === 0, 0], [i === n - 2, 1]]) if (at0) {
         const zz = edge ? z1 : z0, yy = edge ? y1 : y0
-        const F = [P(-L, yy - .17, zz), P(L, yy - .17, zz), P(L, yy + ty, zz + tz), P(-L, yy + ty, zz + tz)]
+        const F = [P(-L, yy - .17, zz), P(L, yy - .17, zz), P(L, yy + thick, zz), P(-L, yy + thick, zz)]
         toward(M.trim, F, TRIM, P(0, yy, zz + (edge ? -5 : 5)))
         if (gutters) {
           const out = edge ? -1 : 1, gz = zz + out * .06, gy = yy - .2
@@ -184,8 +184,9 @@ function tools(rec, M) {
     for (let i = 1; i < n - 1; i++) if (pts[i][1] >= pts[i - 1][1] && pts[i][1] >= pts[i + 1][1]) {
       const [zr, yr] = pts[i], rw = .2, rh = .13 + thick
       for (const sgn of [-1, 1]) {
-        const A = P(-L, yr + thick, zr + sgn * rw), B = P(L, yr + thick, zr + sgn * rw), C = P(L, yr + rh, zr), D = P(-L, yr + rh, zr)
-        toward(M.trim, sgn > 0 ? [A, B, C, D] : [A, B, C, D], shade(paintRoof, .78), P(0, yr + 2, zr + sgn * 2))
+        const edgeY = yr + thick - rw * Math.abs((pts[i - sgn][1] - yr) / (pts[i - sgn][0] - zr)) - .01
+        const A = P(-L, edgeY, zr + sgn * rw), B = P(L, edgeY, zr + sgn * rw), C = P(L, yr + rh, zr), D = P(-L, yr + rh, zr)
+        toward(M.trim, [A, B, C, D], shade(paintRoof, .78), P(0, yr + 2, zr + sgn * 2))
       }
     }
     // the gable ends: the wall between the roof and the eaves' line, the same siding as the walls. Drawn by finish(), with
@@ -392,14 +393,15 @@ Object.assign(STYLE, MORE)
 
 // the HD model of one record, in its own frame: a Builder (hdkit.js); M maps the keys (KEYS) to materials
 export function buildHouse(rec, M) {
-  const k = tools(rec, M)
+  const layout = !rec.style && rec.kind === 'block' ? blockLayout(rec) : null
+  const k = tools(layout?.rise ? { ...rec, roof: layout.roofCol } : rec, M)
   const spec = rec.style ? HOME_STYLES[rec.style] : null
   if (rec.style) {
     const sx = rec.w / spec.w, sy = rec.h / spec.h, sz = rec.d / spec.d
     STYLE[rec.style](k, rec, sx, sy, sz)
   } else if (rec.kind === 'garage' || rec.garage) STYLE.garage(k, rec)
   else if (rec.kind === 'barn') STYLE.barn(k, rec)
-  else if (rec.kind === 'block') STYLE.blokk(k, rec)
+  else if (rec.kind === 'block') STYLE.blokk(k, rec, layout)
   else STYLE.cottage(k, rec, 1, 1, rec.kind === 'red')
   return k.finish()
 }

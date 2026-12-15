@@ -71,6 +71,20 @@ describe('frame budget', () => {
     expect(drawn.filter(Boolean).length).toBe(3)
   })
 
+  test('while driving (keepShadows) the shadow map is never thinned, and the other steps are still taken', () => {
+    const b = createBudget()
+    b.keepShadows = true
+    const seen = feed(b, 30, 5, HOLD + .5)
+    expect(seen).toEqual([2])
+    expect(b.settings.shadowEvery).toBe(1)
+    expect(b.settings.think).toBe(15)
+    // (a step already taken: drawn anyway when asked)
+    const c = createBudget()
+    feed(c, 30, 5, HOLD + .5)
+    expect(c.step).toBe(1)
+    expect([c.shadowNow(true), c.shadowNow(true), c.shadowNow(true)]).toEqual([true, true, true])
+  })
+
   test('shadows alternate in Lovisa while main-board timing is paused, on either departure frame', () => {
     for (const frames of [60, 61]) {
       const b = createBudget()

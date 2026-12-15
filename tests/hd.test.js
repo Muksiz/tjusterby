@@ -387,6 +387,7 @@ describe('the road signs', () => {
     expect(Math.max(...xs)).toBeGreaterThan(w / 2 - .05); expect(Math.max(...xs)).toBeLessThan(w / 2 + .5)
     const face = faceGeometry(kind), p = face.attributes.position, nz = face.attributes.normal
     expect(p.count).toBe(8); face.computeBoundingBox()
+    expect(v.some(([x, y, z]) => Math.abs(x) < w / 2 - .1 && Math.abs(y - FACE_Y) < h / 2 - .1 && Math.abs(z) >= .06)).toBe(false)
     expect(face.boundingBox.max.x - face.boundingBox.min.x).toBeCloseTo(w, 5)
     expect((face.boundingBox.max.y + face.boundingBox.min.y) / 2).toBeCloseTo(FACE_Y, 5)
     // (the front looks along +z, the back along -z, each just clear of the plate)
@@ -422,4 +423,13 @@ describe('the cars on the roads', () => {
     expect(rest.boundingBox.min.y).toBeCloseTo(0, 1)
     expect(paint.boundingBox.min.y).toBeGreaterThan(.1)
   })
+})
+
+test('traffic bodywork and windows face the street on both sides', () => {
+  const { paint, rest } = trafficCar({ carPaint: {}, carRest: {} })
+  for (const s of [-1, 1]) for (const [g, y] of [[paint, .55], [rest, 1.25]]) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(-.25, y, 3 * s), new THREE.Vector3(0, 0, -s))
+    const [hit] = ray.intersectObject(new THREE.Mesh(g, new THREE.MeshBasicMaterial()))
+    expect(hit?.point.z * s).toBeGreaterThan(.7)
+  }
 })

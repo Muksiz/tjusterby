@@ -13,6 +13,7 @@ import { ROAD_UP } from './ground.js'
 import { loadBoard, paintBoard, roadSurface, railOn } from './board.js'
 import { createTerrain } from './terrain.js'
 import { createChunkPool } from './chunkpool.js'
+import { createStream, STREAM_MS, MAP_MS } from './stream.js'
 import { buildWater, dressWater } from './water.js'
 import { waterTime, waterSky, waterSun, waterGlow } from './watershader.js'
 import { sunFlare } from './glints.js'
@@ -27,7 +28,7 @@ import { plantChunk, houseGrid } from './forest.js'
 import { laneList, laneIndex } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
 import { createPlants } from './plants.js'
-import { growsAt } from './plantplan.js'
+import { growsAt, plantable } from './plantplan.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
@@ -93,7 +94,7 @@ import { precipitation } from './precipitation.js'
 import { autumn, spring, wet as wetGround } from './seasons.js'
 import { buildSky } from './sky.js'
 import { createNightEvents } from './nightevents.js'
-import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
+import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
@@ -271,7 +272,9 @@ export async function createWorld(container, hooks, opts = {}) {
   let flood = null
   const drawnY = (x, z) => flood ? flood.groundY(x, z, L.height(x, z)) : L.height(x, z)
   const chunkPool = createChunkPool()
-  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low', worker: chunkPool })
+  // (the frame's time for what is built round the camera as it moves, shared: stream.js)
+  const stream = createStream()
+  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: drawnY, low: curQuality === 'low', worker: chunkPool, stream })
   // (not drawn over the roads and roundabouts they run into)
   const rings = ringsOf(N)
   const laneMesh = buildLanes(scene, lanes, { height: drawnY, on: (x, z) => L.roadD(x, z) < -.4 || rings.some(n => Math.abs(n.x - x) < 12 && Math.hypot(n.x - x, n.z - z) < n.ring.ro) })
@@ -471,13 +474,14 @@ export async function createWorld(container, hooks, opts = {}) {
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
-  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
+  const canPlant = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) })
   const plants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants') ? null : createPlants(scene, {
-    yAt: drawnY, low: curQuality === 'low',
+    yAt: drawnY, low: curQuality === 'low', stream,
     grows: (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? growsAt(idx[j * G.w + i]) : -1 },
-    free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && hg.free(x, z, .5) && !L.keepOut(x, z, .5) && !(flood?.on && flood.wet(x, z)),
+    free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && hg.free(x, z, .5) && !L.keepOut(x, z, .5) && canPlant(x, z),
   })
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
   // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
@@ -774,6 +778,8 @@ export async function createWorld(container, hooks, opts = {}) {
     sunkRoads.visible = !!G.flood
     if (!!G.flood !== flood.on) {
       flood.set(G.flood, !G.animate || reduce)
+      hd.clear()
+      plants?.refresh()
       if (G.flood && G.animate && !reduce) flyMain(view(hamC[0], hamC[1] + 6, 520, .8, 0), 2.6)
     }
     // the trucks (fleet.js routes)
@@ -928,7 +934,7 @@ export async function createWorld(container, hooks, opts = {}) {
   let hdRoads = null, hdRoadsOf = null
   const signFace = makeSignFace()
   const hd = createHd({
-    scene, camera, ground: drawnY,
+    scene, camera, ground: drawnY, stream,
     houses: () => [...houses, ...garages],
     roads: () => {
       if (hdRoadsOf !== L.roads) {
@@ -938,7 +944,7 @@ export async function createWorld(container, hooks, opts = {}) {
       return hdRoads
     },
     plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))),
-    roadD: L.roadD,
+    roadD: L.roadD, canPlant,
     signs: () => signs,
     face: signFace,
     oldRoots: () => [houseMesh, scene.getObjectByName('forest'), scene.getObjectByName('signs')],
@@ -1082,6 +1088,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function frame(now) {
     requestAnimationFrame(frame)
     cpuAt = performance.now()
+    stream.begin(fp.active ? STREAM_MS : MAP_MS)
     // Construction follows game time even at low frame rates. Keep physics steps small.
     const elapsed = Math.max(0, Math.min(1, (now - last) / 1000))
     const dt = Math.min(.1, elapsed)
@@ -1109,7 +1116,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (fp.active && (cine || roadEd || where !== 'main' || travelling)) fp.leave(true)
     if (cine) { fly = follow = null; setView(cine(dt)) }
     // (first person poses the camera itself: firstperson.js)
-    const firstPerson = fp.frame(dt)
+    const firstPerson = fp.frame(dt), driving = fp.mode === 'drive'
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
       if (fly.follow) fly.follow.getWorldPosition(fly.to.target)
@@ -1171,10 +1178,12 @@ export async function createWorld(container, hooks, opts = {}) {
       if (Math.abs(sc.right - s) > s * .15 || sun.target.position.distanceTo(controls.target) > s * .25) {
         sc.left = -s; sc.right = s; sc.top = s; sc.bottom = -s; sc.near = 10; sc.far = 3000
         sc.updateProjectionMatrix()
-        sun.target.position.copy(controls.target)
+        snapShadow(controls.target, sunDir, 2 * s / sun.shadow.mapSize.x, sun.target.position)
         sun.shadow.needsUpdate = true
       }
-      if (!budgetOn || budget.shadowNow()) sun.shadow.needsUpdate = true
+      // (driving, the shadow map every frame: drawn every second one, the car's own shadow would jump off it and back)
+      budget.keepShadows = driving
+      if (!budgetOn || budget.shadowNow(driving)) sun.shadow.needsUpdate = true
       sun.position.copy(sun.target.position).addScaledVector(sunDir, 1200)
     } else {
       sun.target.position.copy(controls.target)
@@ -1377,6 +1386,8 @@ export async function createWorld(container, hooks, opts = {}) {
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map
     get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' ? m : null },
+    // the car's speed in km/h while driving it, else null (main.js's speedometer)
+    get driveSpeed() { return fp.speed },
     enterWalk: (x, z) => where === 'main' && !travelling && !cine && !roadEd && fp.enter(x, z),
     toggleCar: () => fp.toggleCar(),
     leaveWalk: () => fp.leave(),

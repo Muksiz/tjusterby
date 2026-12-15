@@ -1,4 +1,5 @@
 // The football pitch, with its players.
+import { PITCH } from '../../world/land.js'
 import { features, hand } from '../people/features.js'
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
@@ -6,7 +7,6 @@ import { part, merge, box, mesh } from '../../world/kit.js'
 import { skin, HUMAN_H } from '../people/person.js'
 
 // Tolkis bollplan: grass with painted lines, two goals, and a summer game of eight players and a ball (see update).
-const PITCH = [34, 22]
 function pitch() {
   const [W, D] = PITCH, cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * D / W)
   const c = cv.getContext('2d'), H = cv.height, sx = 512 / W, sz = H / D

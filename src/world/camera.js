@@ -157,3 +157,23 @@ export function followDirIndex(list, at, dir, max = 400) {
 // The arrow keys' ways on the ground for a camera at angle theta round the point it looks at (as world/keys.js:
 // forward, away from the camera, is (-sin θ, -cos θ), right (cos θ, -sin θ))
 export const ARROW_DIRS = { ArrowUp: t => [-Math.sin(t), -Math.cos(t)], ArrowDown: t => [Math.sin(t), Math.cos(t)], ArrowRight: t => [Math.cos(t), -Math.sin(t)], ArrowLeft: t => [-Math.cos(t), Math.sin(t)] }
+
+// The sun's shadow camera centred on `target` ({ x, y, z }), moved onto its own texel grid: a shadow map drawn from a
+// place a fraction of a texel off the last one makes every shadow's edge shimmer as the camera moves (fast, when
+// driving). dir: the unit vector towards the sun (the shadow camera looks back along it, up +y, as three's lookAt
+// turns it); texel: a shadow map texel's size in units. Writes out and returns it.
+export function snapShadow(target, dir, texel, out) {
+  // (the shadow camera's right: up × dir, flat; its up: dir × right)
+  let rx = dir.z, rz = -dir.x
+  const l = Math.hypot(rx, rz)
+  if (!(l > 1e-6) || !(texel > 0)) { out.x = target.x; out.y = target.y; out.z = target.z; return out }
+  rx /= l; rz /= l
+  const ux = dir.y * rz, uy = dir.z * rx - dir.x * rz, uz = -dir.y * rx
+  const a = Math.round((target.x * rx + target.z * rz) / texel) * texel
+  const b = Math.round((target.x * ux + target.y * uy + target.z * uz) / texel) * texel
+  const c = target.x * dir.x + target.y * dir.y + target.z * dir.z
+  out.x = a * rx + b * ux + c * dir.x
+  out.y = b * uy + c * dir.y
+  out.z = a * rz + b * uz + c * dir.z
+  return out
+}

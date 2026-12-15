@@ -199,6 +199,7 @@ export const dumper = (i = 0) => {
     g.userData.jokerit = !!j
   }
   g.userData.bed = bed; g.userData.load = load; g.userData.axles = AXLES
+  g.userData.hdKind = 'dumper'; g.userData.hdPaint = paint   // the high-detail set draws a new body over it up close (assets-hd/manager.js)
   g.userData.gear = (p, sl = p) => { gear.plough.m.visible = !!p; gear.salter.m.visible = !!sl; g.userData.geared = !!p }
   // (what it carries: null, the gravel as drawn; 'snow' or 'sand')
   g.userData.loadKind = k => { load.material = LOADS[k] ?? MAT.vc; g.userData.carries = k ?? null }

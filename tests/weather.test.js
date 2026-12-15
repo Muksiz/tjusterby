@@ -96,7 +96,7 @@ test('mist is local to low ground, repeatable within a morning and moves between
   expect(fog.mesh.geometry.instanceCount).toBeLessThan(banks.length)
 })
 
-test('drops share impact points with rings, follow the surface and replant only on landing', () => {
+test('drops follow the surface and replant only on landing', () => {
   const field = rainField()
   let samples = 0
   const surface = (x, z) => { samples++; return x * .01 - z * .002 }
@@ -104,7 +104,7 @@ test('drops share impact points with rings, follow the surface and replant only 
   step(false)
   const { attributes, instanceCount } = field.drops.geometry
   const pts = attributes.origin
-  expect(field.rings.geometry.attributes.origin).toBe(pts)
+  expect(field).not.toHaveProperty('rings')
   expect(samples).toBe(instanceCount)
   for (let i = 0; i < instanceCount; i += 83) {
     expect(pts.getY(i)).toBeCloseTo(surface(pts.getX(i), pts.getZ(i)) + .075, 4)

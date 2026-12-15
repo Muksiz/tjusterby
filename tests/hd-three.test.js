@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
 import { hdMaterials, hdMaterialList } from '../src/assets-hd/materials.js'
 import { takePart, swapUniforms } from '../src/assets-hd/swap.js'
-import { buildNew, buildOld, buildGround } from '../src/assets-hd/area.js'
+import { buildNew, buildNewSteps, buildOld, buildGround } from '../src/assets-hd/area.js'
 import { standardMat } from '../src/world/material.js'
 import { KEYS } from '../src/assets-hd/building.js'
 
@@ -42,6 +42,14 @@ describe('the swap hook', () => {
 })
 
 describe('the area as meshes', () => {
+  test('built a step at a time (issue #323): a step a house and a road, the same set as built whole', () => {
+    const steps = buildNewSteps(raw)
+    let n = 0, r
+    while (!(r = steps.next()).done) n++
+    expect(n).toBeGreaterThanOrEqual(raw.houses.length + raw.roads.length)
+    const count = g => { let k = 0; g.traverse(o => { if (o.isMesh) k += o.geometry.attributes.position.count * (o.count ?? 1) }); return k }
+    expect(count(r.value)).toBe(count(buildNew(raw)))
+  })
   test('the new set is a few meshes, no more draw calls than the budget, every material in the swap', () => {
     const hd = buildNew(raw), meshes = []
     hd.traverse(o => { if (o.isMesh) meshes.push(o) })
