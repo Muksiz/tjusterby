@@ -36,9 +36,9 @@ function lightning() {
   return line
 }
 
-export function atmosphere(map, moonMap, bg) {
+export function atmosphere(map, deckMap, moonMap, bg) {
   const horizon = U(bg), upper = colour(), sunward = colour(), glow = colour(), top = colour(), base = colour()
-  const cumulus = U(1), sun = U(new THREE.Vector3()), storm = U(0), light = U(0), drift = U(0), flash = U(0), pulse = U(new THREE.Vector3())
+  const cumulus = U(1), sun = U(new THREE.Vector3()), storm = U(0), rainy = U(0), light = U(0), drift = U(0), flash = U(0), pulse = U(new THREE.Vector3())
   const dir = varying(positionGeometry).normalize()
   const h = max(0, dir.y)
   const facing = max(0, dot(dir, sun))
@@ -61,12 +61,15 @@ export function atmosphere(map, moonMap, bg) {
   // Two wind speeds, with the smaller, further clouds moving more slowly.
   const y = h.mul(3.43)
   const clouds = texture(map, vec2(uv().x.add(drift.mul(.5)), y))
-  const deck = texture(map, vec2(uv().x.add(drift).add(.18), h.mul(2.92))).b
+  const deck = texture(deckMap, vec2(uv().x.add(drift).add(.18), h.mul(2.92))).r
   const depth = smoothstep(.015, .08, h)
   const shade = mix(base, top, pow(clouds.g, 1.65))
   const lining = glow.mul(halo).add(halo2.mul(moonHalo)).mul(clouds.g.mul(.72).add(.23))
   const fair = mix(clear, shade.add(lining), clouds.r.mul(depth).mul(cumulus))
-  const veil = mix(vec3(.027, .041, .073), vec3(.38, .45, .54), deck.mul(deck)).mul(light).mul(mix(vec3(1), vec3(2.6, .4, .3), red))
+  // A dry overcast is a soft, even grey; rain darkens it and deepens its relief.
+  const grey = mix(vec3(.17, .21, .27), vec3(.45, .51, .58), deck)
+  const heavy = mix(vec3(.045, .065, .1), vec3(.34, .4, .49), deck.mul(deck))
+  const veil = mix(grey, heavy, rainy).mul(light).mul(mix(vec3(1), vec3(2.6, .4, .3), red))
   const flare = exp(dot(dir, pulse).sub(1).mul(36)).mul(flash).mul(deck.add(.18))
   const rain = mix(horizon, veil, smoothstep(0, .084, h)).add(vec3(.63, .76, 1).mul(flare))
   const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, fog: false, depthWrite: false })
@@ -129,6 +132,7 @@ export function atmosphere(map, moonMap, bg) {
       base.value.lerp(tmp.set(0x32080a), blood)
     }
     storm.value = weather.cloud
+    rainy.value = weather.rain
     light.value = .043 + .957 * day
     flash.value = weather.flash
     bolt.visible = weather.flash > .02

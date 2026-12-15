@@ -5,6 +5,7 @@
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
 import { NIGHT_MATS } from '../../world/kit.js'
+import { sunGlass } from '../../world/glints.js'
 import { rng } from '../../world/geo.js'
 
 const SKIRT = 2.4
@@ -521,6 +522,7 @@ export function oldPorvooMats() {
     const glassOff = standardMat({ color: 0x354654, roughness: .22, metalness: .35 })
     const glassWarm = standardMat({ color: 0x3a4a56, roughness: .22, metalness: .32, emissive: 0xffc86e, emissiveIntensity: 0 })
     NIGHT_MATS.push([glassWarm, 0, 1.1])
+    sunGlass(glassOff); sunGlass(glassWarm)
     _mats = { solid, glassOff, glassWarm }
   }
   return _mats

@@ -133,6 +133,7 @@ function addBridgeLamp(solid, glass, p, side, offset, poleColor, hoodColor, heig
   lens.rotateY(yaw)
   lens.translate(tipX, topY + .18, tipZ)
   glass.push(part(lens, 0xfff0cc))
+  ;(glass.lamps ??= []).push([tipX, topY + .18, tipZ, p.rx * side, p.rz * side])
 }
 
 function finishBridge(name, solid, glass) {
@@ -146,6 +147,8 @@ function finishBridge(name, solid, glass) {
   if (glass.length) {
     const m = mesh(merge(glass), porvooBridgeLampMat(), false)
     m.name = `${name}Lamps`
+    // (where they hang, for their streaks on the river: world/waterlights.js)
+    m.userData.lamps = glass.lamps
     g.add(m)
   }
   return g

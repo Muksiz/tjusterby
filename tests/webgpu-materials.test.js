@@ -17,6 +17,8 @@ import { clipUnderLots } from '../src/world/kit.js'
 import { waterShader, waterNormals, waterTime, waterSky } from '../src/world/watershader.js'
 import { createTerrain } from '../src/world/terrain.js'
 import { buildRail } from '../src/world/infra.js'
+import { sunGlass, carStreaks, carStreakMat } from '../src/world/glints.js'
+import { buildWaterLights } from '../src/world/waterlights.js'
 import { createForest } from '../src/world/scenery.js'
 import { buildParticles } from '../src/world/particles.js'
 import { buildSky } from '../src/world/sky.js'
@@ -169,6 +171,16 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       gemify(mWater)
       const waterOut = compileShaders(new THREE.Mesh(geo, mWater), isWebGPU)
       expect(waterOut.fs.length).toBeGreaterThan(500)
+
+      // (the reflections: on paved roads, window glass, under the cars and the shore lights' streaks)
+      const wetOut = compileShaders(new THREE.Mesh(pavedGeo, mPaved), isWebGPU)
+      expect(wetOut.fs.length).toBeGreaterThan(500)
+      const mGlass = sunGlass(standardMat({ color: 0x3a4b56 }))
+      expect(mGlass.customProgramCacheKey()).toContain('sunGlass')
+      expect(compileShaders(new THREE.InstancedMesh(geo, mGlass, 4), isWebGPU).fs.length).toBeGreaterThan(500)
+      expect(compileShaders(new THREE.InstancedMesh(carStreaks(), carStreakMat(), 4), isWebGPU).fs.length).toBeGreaterThan(100)
+      const lamps = buildWaterLights([{ x: 0, y: 0, z: 0, dx: 1, dz: 0, color: 0xffffff, w: 1, len: 10 }], { depth: { tex: depthTex, nx: 4, nz: 4, frame: { x0: 0, z0: 0, w: 100, d: 100 } }, ripples: waterNormals() })
+      expect(compileShaders(lamps.mesh, isWebGPU).fs.length).toBeGreaterThan(100)
 
       // 4. Instanced & chunk trees + snow + gem
       const mTreeInst = crownMat(); snowify(mTreeInst); gemify(mTreeInst)

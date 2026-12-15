@@ -62,9 +62,9 @@ function starTrails(pos, col, angle, exposure, shown) {
 
 // scene: the map's; lights: { hemi, sun } as index.js made them; bg: the scene's background colour (also the fog's)
 const fair = { rain: 0, cloud: 0, flash: 0 }
-export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', clouds = new THREE.Texture(), moonMap = new THREE.Texture() }) {
-  clouds.wrapS = THREE.RepeatWrapping
-  const dome = atmosphere(clouds, moonMap, bg)
+export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', clouds = new THREE.Texture(), deck = new THREE.Texture(), moonMap = new THREE.Texture() }) {
+  clouds.wrapS = deck.wrapS = THREE.RepeatWrapping
+  const dome = atmosphere(clouds, deck, moonMap, bg)
   scene.add(dome.mesh)
   let isLow = quality === 'low'
   const moon = new THREE.DirectionalLight(0x8fb0ff, 0)

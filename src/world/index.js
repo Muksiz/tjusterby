@@ -15,6 +15,8 @@ import { createTerrain } from './terrain.js'
 import { createChunkPool } from './chunkpool.js'
 import { buildWater, dressWater } from './water.js'
 import { waterTime, waterSky, waterSun, waterGlow } from './watershader.js'
+import { sunFlare } from './glints.js'
+import { shoreLights, shipLights, waterEdge, buildWaterLights } from './waterlights.js'
 import { buildRoads } from './roads.js'
 import { groundOf, ringsOf } from './roadland.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet } from './roadgraph.js'
@@ -38,7 +40,7 @@ import { levelPlot, visitPlot, onPlot, plotPoly } from './airport.js'
 import { cutOut, cutEnds, sinks } from './cuts.js'
 import { tunnelOn, tunnelY } from './tunnel.js'
 import { ALPHA } from '../map/style.js'
-import { placeHamari } from './hamari.js'
+import { placeHamari, hamariAt, SCREEN_X, PIER_X } from './hamari.js'
 import { useGamePlaces, fieldsOf } from './game.js'
 import { buildSites } from './sites.js'
 import { buildParticles } from './particles.js'
@@ -60,6 +62,7 @@ import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGrou
 import { createKeys, keyStep, keyTyping } from './keys.js'
 import { buildAirForest, buildBoats, buildCanoes, buildBeaches, buildGulls } from './nature.js'
 import { buildTanker } from './tanker.js'
+import { HULL } from './voyage.js'
 import { ROUTE } from './voyage.js'
 import { buildFishing } from './fishing.js'
 import { FISH_SPOT } from './fishspot.js'
@@ -298,8 +301,11 @@ export async function createWorld(container, hooks, opts = {}) {
   // the houses that stay and the game's own, and the places' ground (townplan.js)
   const { houses, oldPorvooHouses, garages, allHouses, siteList, freeOf, refSignA } = planTown({ places, origCathedral, hlist, water, L, laidLots, refPlan, globeAt })
   if (oldPorvooHouses.length) scene.add(buildOldPorvooGroup(oldPorvooHouses, L.height))
+  // (the bridge lamps, for their streaks on the river)
+  const bridgeLamps = []
   if (places.sites?.cathedral) {
     const pb = buildPorvooBridges(N, water)
+    pb.traverse(o => { if (o.userData.lamps) bridgeLamps.push(...o.userData.lamps) })
     if (pb.children.length) scene.add(pb)
   }
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
@@ -537,6 +543,57 @@ export async function createWorld(container, hooks, opts = {}) {
   const gulls = buildGulls(scene, oldAt, L.height)
   // GEM-1's paperclips (world/gem.js), spreading as far over this map as over the board
   const gem = buildGem(L, scene, emit, { low: curQuality === 'low', k: oldK })
+  // the lights' streaks on the water at night (waterlights.js): the houses by the shore, the bridge lamps, Hammars'
+  // screen, restaurant and pier, the refinery's flare and the tanker's lamps
+  // (each fixed in the world, running (dx, dz) from where it starts)
+  const hamLight = (x, z, color, w, len) => {
+    const [wx, wz] = hamariAt(x, z), [sx, sz] = hamariAt(x, z + 1)
+    return { x: wx, y: 0, z: wz, dx: sx - wx, dz: sz - wz, color, w, len }
+  }
+  // (the flare's, from the shore between it and the harbour)
+  const [flareX, flareZ] = refPlan.flare
+  let flareLight = null
+  if (port) {
+    const l = Math.hypot(port.pier.x - flareX, port.pier.z - flareZ) || 1, dx = (port.pier.x - flareX) / l, dz = (port.pier.z - flareZ) / l
+    const e = waterEdge(water, flareX, flareZ, dx, dz, l + 60)
+    if (e) flareLight = { x: e.x, y: 0, z: e.z, dx, dz, color: 0xff8a2a, w: 4, len: 40 }
+  }
+  const SHIP_LIGHTS = shipLights(HULL)
+  const waterLights = [
+    ...shoreLights([...houses, ...oldPorvooHouses], { water, waterY }),
+    // (a bridge lamp's runs out from the deck on its own side)
+    ...bridgeLamps.filter(([x, , z]) => water(x, z)).map(([x, , z, dx, dz]) => ({ x, y: waterY(x, z), z, dx, dz, color: 0xffcc76, w: 1, len: 10 })),
+    hamLight(SCREEN_X, 11, 0xbfd4ff, 4, 18), hamLight(2, 7, 0xffb45a, 3, 15), hamLight(PIER_X, 24, 0xffd9a0, 1, 9),
+    ...(flareLight ? [flareLight] : []),
+  ]
+  const shipAt = waterLights.length, flareAt = flareLight ? shipAt - 1 : shipAt
+  if (tanker) waterLights.push(...SHIP_LIGHTS.map(({ color }) => ({ x: 0, y: 0, z: 0, dx: 0, dz: 1, color, w: 1.4, len: 15 })))
+  const streaks = buildWaterLights(waterLights, { depth: waterLook.depth, ripples: waterLook.ripples })
+  scene.add(streaks.mesh)
+  let shipX = NaN, shipZ = NaN, flareOut = false, doused = false
+  // (the lights move with the ship, and go out with the flare and under Hammars' flood)
+  function tendStreaks(refOff) {
+    if (tanker) {
+      const s = tanker.ship, on = s.visible
+      const x = on ? s.position.x : Infinity, z = on ? s.position.z : Infinity
+      if (!(Math.abs(x - shipX) < .3 && Math.abs(z - shipZ) < .3) && !(x === shipX && z === shipZ)) {
+        shipX = x; shipZ = z
+        const c = Math.cos(s.rotation.y), sin = -Math.sin(s.rotation.y)
+        for (let i = 0; i < SHIP_LIGHTS.length; i++) {
+          const l = waterLights[shipAt + i]
+          l.x = x + c * SHIP_LIGHTS[i].at; l.z = z + sin * SHIP_LIGHTS[i].at
+          l.dx = -sin; l.dz = c
+          streaks.set(shipAt + i, on ? l : null)
+        }
+      }
+    }
+    if (flareLight && refOff !== flareOut) { flareOut = refOff; streaks.set(flareAt, refOff ? null : flareLight) }
+    const under = !!flood?.done
+    if (under !== doused) {
+      doused = under
+      for (let i = 0; i < flareAt; i++) if (flood.wet(waterLights[i].x, waterLights[i].z)) streaks.set(i, under ? null : waterLights[i])
+    }
+  }
   let frozen = false, endAnim = null
 
   let VW = 1, VH = 1, pxScale = 1, cover = { ...opts.cover }, coverTo = { ...opts.cover }, free = { x: 0, y: 0, w: 1, h: 1 }
@@ -625,9 +682,10 @@ export async function createWorld(container, hooks, opts = {}) {
   let cruiseNight = 0, deep = 0
   let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
   const clouds = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'clouds.webp')
+  const deck = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'clouds-deck.webp')
   const moonMap = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'moon.webp')
   moonMap.colorSpace = THREE.SRGBColorSpace
-  const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, moonMap, quality: curQuality })
+  const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, deck, moonMap, quality: curQuality })
   // (?bloodmoon, ?aurora and ?meteors hold a rare night on, to look at it)
   const asked = new URLSearchParams(location.search)
   const nightEvents = createNightEvents(Math.random, [['bloodmoon', 'blood'], ['aurora', 'aurora'], ['meteors', 'meteors']].filter(a => asked.has(a[0])).map(a => a[1]))
@@ -1037,12 +1095,14 @@ export async function createWorld(container, hooks, opts = {}) {
     scene.fog.far = dist * 1.42 + 4300 - 3440 * haze
     // what the water reflects at low angles: the sky, as bright as it is; its ripples and foam on the clock (watershader.js)
     waterSun.value.copy(lights.disc)
+    sunFlare.value.set(0xff7a24).multiplyScalar(1.5 * lights.twilight * (1 - weather.cloud))
     waterGlow.value.copy(lights.glow).multiplyScalar(5 * (1 - weather.cloud))
     waterSky.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .9)
     // (the northern lights shine in it too)
     waterSky.value.lerp(auroraWater, rare.aurora * night * (1 - weather.cloud) * .65)
     if (!reduce && !frozen) { waterTime.value = clock; waterLook.update(clock) }
     night = lights.night
+    streaks.update(night, winterK, reduce ? 0 : clock)
     drawWeather(weather, dt, reduce ? 0 : clock, camera.position, controls.target, dist,
       here()?.S ?? S, here()?.surface ?? surface, night, curQuality === 'low', reduce)
     sunDir.set(...lights.dir)
@@ -1105,6 +1165,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const refOff = gem.stage != null && gem.stage >= 3
     refinery.update(clock, night, refOff, reduce)
     tanker?.update(clock, refOff, reduce, winterK)
+    tendStreaks(refOff)
     if (!reduce && !frozen) boats(clock, gem.stage != null ? inGem : null)
     if (!frozen) gulls(clock, night, reduce)
     const beachWeather = season === 'summer' && winterK < .2 && night < .4 && weather.rain < .25

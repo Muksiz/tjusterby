@@ -14,9 +14,10 @@
 // uniform groups on subsequent frames (RenderObjectRefreshType.SHARED). All dynamic uniforms read
 // by fx hooks (snow, gem, sway, lots, water, cut) must therefore use .setGroup(renderGroup).
 import { foliage, seasonalGround, wetSurface } from './seasons.js'
+import { wetRoad } from './glints.js'
 import * as THREE from 'three/webgpu'
 
-const FX_ORDER = ['plants', 'sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'roadSnow', 'gem']
+const FX_ORDER = ['plants', 'sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'roadSnow', 'gem', 'sunGlass']
 
 // Per-NodeBuilder scratch map so fragment stages (setupDiffuseColor -> setupVariants ->
 // setupLighting -> setupOutput) can share TSL Var nodes (gemK, gemE, waterD) within a single build
@@ -119,6 +120,8 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
     if (this.fx.water?.fresnel) {
       outputNode = this.fx.water.fresnel(builder, outputNode, stateOf(builder))
     }
+    if (this.fx.roadSnow) outputNode = wetRoad(outputNode)
+    if (this.fx.sunGlass) outputNode = this.fx.sunGlass.output(builder, outputNode)
     return super.setupOutput(builder, outputNode)
   }
 }

@@ -59,3 +59,14 @@ describe('the night sky', () => {
     expect([bg.getHex(), hemi.color.getHex()]).toEqual(usual)
   })
 })
+
+// (packed into a channel of the fair clouds' picture, lossy WebP leaked their outlines into the overcast as cracks)
+test('the overcast layer has a texture of its own, repeating round the sky', () => {
+  const clouds = new THREE.Texture(), deck = new THREE.Texture()
+  const scene = new THREE.Scene()
+  const sky = buildSky(scene, null, { hemi: new THREE.HemisphereLight(), sun: new THREE.DirectionalLight(), bg: new THREE.Color(), clouds, deck })
+  const sampled = new Set()
+  sky.dome.material.colorNode.traverse(n => { if (n.isTextureNode) sampled.add(n.value) })
+  expect(sampled.has(deck)).toBe(true)
+  expect(deck.wrapS).toBe(THREE.RepeatWrapping)
+})
