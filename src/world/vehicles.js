@@ -17,10 +17,10 @@ import { vehicle, reversing } from '../assets/vehicles/parts.js'
 import { KINGPIN, TRAILER_AXLE, CAB_AXLES, hitch } from '../assets/vehicles/tanker.js'
 import { DECK_X, DECK_Y, RAMP_FOOT } from '../assets/vehicles/lavett.js'
 import { turnsCached, blinkSide } from './blinker.js'
-import { amberGlow, flareTex, noPick, beamMat, beamsAt, lampMat, headlights, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
+import { amberGlow, flareTex, noPick, beamMat, lampMat, headlights, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
 import { carStreaks, carStreakMat } from './glints.js'
 import { wet } from './seasons.js'
-import { trainKinds, trainLength, PITCH, HALF } from '../assets/vehicles/train.js'
+import { trainKinds, trainLength, freightCar, PITCH, HALF } from '../assets/vehicles/train.js'
 import { carGeo, carLamps, carBlinkGeo } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
@@ -2610,9 +2610,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (!!tr.freight === f) return
         tr.freight = f
         tr.cars.forEach((o, k) => {
-          // (the old diesel leading, tank wagons behind it: train.js setFreight; the diesel's beams from its own nose)
-          o.userData.setFreight(f)
-          if (k === 0) beamsAt(o, f ? 6.35 : o.userData.nose)
+          // (its Lok and the car with a pantograph pulling tank wagons: train.js freightCar)
+          if (freightCar(k)) o.userData.setFreight(f)
           o.userData.kind = f ? 'gods' : 'tag'
         })
       })
