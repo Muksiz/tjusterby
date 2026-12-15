@@ -16,12 +16,14 @@ let scratchH = new Float32Array(0)
 
 // sample (nx + 2) x (nz + 2) heights for a rectangular terrain region (one point beyond each edge so seam normals match).
 // Writes into `out` when large enough, otherwise allocates a new exact-sized Float32Array (ready to transfer to a worker).
-export function sampleRegionHeights(x0, z0, w, d, q, yAt, rect, out = null) {
+// Only rows j0 to j1 - 1 (of nz + 2) when given: a big region sampled a few rows a frame (createTerrain's update).
+export const regionRows = (d, q) => Math.round(d / q) + 3
+export function sampleRegionHeights(x0, z0, w, d, q, yAt, rect, out = null, j0 = 0, j1 = Infinity) {
   const nx = Math.round(w / q) + 1, nz = Math.round(d / q) + 1
   const mx = nx + 2, mz = nz + 2, mCount = mx * mz
   const H = out && out.length >= mCount ? out : new Float32Array(mCount)
   const rx0 = rect.x0, rx1 = rect.x1, rz0 = rect.z0, rz1 = rect.z1
-  for (let j = 0; j < mz; j++) {
+  for (let j = Math.max(0, j0), je = Math.min(mz, j1); j < je; j++) {
     const rawZ = z0 + (j - 1) * q
     const cz = rawZ < rz0 ? rz0 : rawZ > rz1 ? rz1 : rawZ
     const rowOff = j * mx
@@ -223,11 +225,18 @@ export function createTerrain(scene, { rect, tex, yAt, low = false, worker = nul
   const supers = new Map() // "si,sj" -> { key, si, sj, a0, a1, b0, b1, mesh, split, wantSplit, dirty }
   const inflight = new Map() // "ci,cj:q" -> { jobId, gen }
   const MAX_INFLIGHT = 4
+  // (the main thread's time a frame for sampling heights to send to the worker, ms; a fine chunk's take about 8 ms in
+  // all, so one is spread over several frames rather than dropping one: at speed on the motorway a new one is needed
+  // every second or so)
+  const SAMPLE_MS = 2
   let refreshGen = 0
   let queue = []
+  // (the chunk whose heights are being sampled: { ci, cj, q, s, gk, H, row, rows, gen })
+  let sampling = null
 
   const cancelInflight = () => {
     refreshGen++
+    sampling = null
     for (const e of inflight.values()) worker?.cancel(e.jobId)
     inflight.clear()
   }
@@ -303,6 +312,30 @@ export function createTerrain(scene, { rect, tex, yAt, low = false, worker = nul
     s.mesh = m
     group.add(m)
     supers.set(key, s)
+  }
+
+  // the sampled heights of a chunk to the worker, its geometry shown when back (if still wanted)
+  function submit({ ci, cj, q, s, gk, H: heights, gen }) {
+    let done = false
+    const jobId = worker.submit(
+      { type: 'terrain', x0: ci * CHUNK, z0: cj * CHUNK, w: CHUNK, d: CHUNK, q, rect: rectBox, tex: texBox, heights },
+      [heights.buffer],
+      (buf, err) => {
+        done = true
+        inflight.delete(gk)
+        if (gen !== refreshGen) return
+        if (err || !buf) {
+          if (s.wantSplit && (!last || chunkLod(ci, cj, last, isLow) === q)) showChild(ci, cj, q, s)
+          return
+        }
+        const g = regionGeoFromBuffers(buf)
+        if (geoms.has(gk)) g.dispose()
+        else geoms.set(gk, g)
+        if (s.wantSplit && (!last || chunkLod(ci, cj, last, isLow) === q)) showChild(ci, cj, q, s)
+      },
+    )
+    if (jobId) { if (!done) inflight.set(gk, { jobId, gen }) }
+    else showChild(ci, cj, q, s)
   }
 
   // the sea
@@ -402,9 +435,24 @@ export function createTerrain(scene, { rect, tex, yAt, low = false, worker = nul
         }
         return queue.length
       }
-      let sent = 0
-      while (queue.length) {
-        if (sent > 0 && performance.now() - t0 > 2.5) break
+      // (the heights sampled here a few rows at a time, within SAMPLE_MS; the geometry built in the worker)
+      while (true) {
+        if (sampling) {
+          const S = sampling
+          // (passed by before it was done: no longer wanted at this detail)
+          if (!S.s.wantSplit || (last && chunkLod(S.ci, S.cj, last, isLow) !== S.q)) { sampling = null; continue }
+          while (S.row < S.rows) {
+            const j1 = Math.min(S.rows, S.row + 8)
+            sampleRegionHeights(S.ci * CHUNK, S.cj * CHUNK, CHUNK, CHUNK, S.q, yAt, rectBox, S.H, S.row, j1)
+            S.row = j1
+            if (performance.now() - t0 > SAMPLE_MS) break
+          }
+          if (S.row < S.rows) break
+          sampling = null
+          submit(S)
+          continue
+        }
+        if (!queue.length || performance.now() - t0 > SAMPLE_MS) break
         const job = queue[0]
         const { ci, cj, q, s } = job
         const gk = ci + ',' + cj + ':' + q
@@ -419,35 +467,10 @@ export function createTerrain(scene, { rect, tex, yAt, low = false, worker = nul
         }
         if (inflight.size >= MAX_INFLIGHT) break
         queue.shift()
-        const heights = sampleRegionHeights(ci * CHUNK, cj * CHUNK, CHUNK, CHUNK, q, yAt, rectBox)
-        const gen = refreshGen
-        let done = false
-        const jobId = worker.submit(
-          { type: 'terrain', x0: ci * CHUNK, z0: cj * CHUNK, w: CHUNK, d: CHUNK, q, rect: rectBox, tex: texBox, heights },
-          [heights.buffer],
-          (buf, err) => {
-            done = true
-            inflight.delete(gk)
-            if (gen !== refreshGen) return
-            if (err || !buf) {
-              if (s.wantSplit && (!last || chunkLod(ci, cj, last, isLow) === q)) showChild(ci, cj, q, s)
-              return
-            }
-            const g = regionGeoFromBuffers(buf)
-            if (geoms.has(gk)) g.dispose()
-            else geoms.set(gk, g)
-            if (s.wantSplit && (!last || chunkLod(ci, cj, last, isLow) === q)) showChild(ci, cj, q, s)
-          },
-        )
-        if (jobId) {
-          if (!done) inflight.set(gk, { jobId, gen })
-          sent++
-        } else {
-          showChild(ci, cj, q, s)
-          sent++
-        }
+        const rows = regionRows(CHUNK, q)
+        sampling = { ci, cj, q, s, gk, H: new Float32Array(rows * rows), row: 0, rows, gen: refreshGen }
       }
-      return queue.length + inflight.size
+      return queue.length + inflight.size + (sampling ? 1 : 0)
     },
   }
 }

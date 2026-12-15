@@ -93,7 +93,7 @@ import { precipitation } from './precipitation.js'
 import { autumn, spring, wet as wetGround } from './seasons.js'
 import { buildSky } from './sky.js'
 import { createNightEvents } from './nightevents.js'
-import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE } from './camera.js'
+import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow } from './camera.js'
 import { buildTable } from './table.js'
 import { buildBales } from './towns.js'
 import { buildTabletop } from './tabletop.js'
@@ -1111,7 +1111,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (fp.active && (cine || roadEd || where !== 'main' || travelling)) fp.leave(true)
     if (cine) { fly = follow = null; setView(cine(dt)) }
     // (first person poses the camera itself: firstperson.js)
-    const firstPerson = fp.frame(dt)
+    const firstPerson = fp.frame(dt), driving = fp.mode === 'drive'
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
       if (fly.follow) fly.follow.getWorldPosition(fly.to.target)
@@ -1173,10 +1173,12 @@ export async function createWorld(container, hooks, opts = {}) {
       if (Math.abs(sc.right - s) > s * .15 || sun.target.position.distanceTo(controls.target) > s * .25) {
         sc.left = -s; sc.right = s; sc.top = s; sc.bottom = -s; sc.near = 10; sc.far = 3000
         sc.updateProjectionMatrix()
-        sun.target.position.copy(controls.target)
+        snapShadow(controls.target, sunDir, 2 * s / sun.shadow.mapSize.x, sun.target.position)
         sun.shadow.needsUpdate = true
       }
-      if (!budgetOn || budget.shadowNow()) sun.shadow.needsUpdate = true
+      // (driving, the shadow map every frame: drawn every second one, the car's own shadow would jump off it and back)
+      budget.keepShadows = driving
+      if (!budgetOn || budget.shadowNow(driving)) sun.shadow.needsUpdate = true
       sun.position.copy(sun.target.position).addScaledVector(sunDir, 1200)
     } else {
       sun.target.position.copy(controls.target)
@@ -1379,6 +1381,8 @@ export async function createWorld(container, hooks, opts = {}) {
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map
     get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' ? m : null },
+    // the car's speed in km/h while driving it, else null (main.js's speedometer)
+    get driveSpeed() { return fp.speed },
     enterWalk: (x, z) => where === 'main' && !travelling && !cine && !roadEd && fp.enter(x, z),
     toggleCar: () => fp.toggleCar(),
     leaveWalk: () => fp.leave(),

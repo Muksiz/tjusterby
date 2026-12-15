@@ -2,7 +2,7 @@
 // (moving, the solids, the ground, the follow camera, the zoom that steps down into it) are walk.js's; this is the
 // three.js side: the camera, the car's model, the mouse, and what blocks the way, gathered when first person starts.
 //
-// createFirstPerson(o) → { active, mode, wheel(e), enter(x, z), toggleCar(), leave(instant), frame(dt), state() }.
+// createFirstPerson(o) → { active, mode, speed (km/h while driving), wheel(e), enter(x, z), toggleCar(), leave(instant), frame(dt), state() }.
 // While it is active, frame(dt) poses the camera (and controls.target a little ahead of it, for the LOD, the shadows and
 // the traffic's focus) and index.js leaves the map's camera alone. Nothing is built until it is first used.
 import * as THREE from 'three/webgpu'
@@ -12,7 +12,7 @@ import { CAR_SIZE } from './vehicles.js'
 import { rng } from './geo.js'
 import {
   WALKER, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, carHeading, walkerYaw,
-  exitSpot, createChase, chaseStep, createGate, zoomWheel, leaveGate, holdGate, wheelPx, rayGround, mapViewFrom,
+  exitSpot, createChase, chaseStep, createGate, zoomWheel, leaveGate, holdGate, wheelPx, rayGround, mapViewFrom, KMH,
 } from './walk.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
@@ -304,6 +304,8 @@ export function createFirstPerson(o) {
   return {
     get active() { return on },
     get mode() { return on ? mode : null },
+    // (the car's speed in km/h while it is driven, else null)
+    get speed() { return on && mode === 'drive' ? car.v * KMH : null },
     wheel,
     enter,
     leave,

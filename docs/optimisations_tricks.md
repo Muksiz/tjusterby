@@ -62,6 +62,15 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
 - **Rare work off the frame.** Things that change on game events (a road built, a season) belong in event handlers,
   not checked every frame. Heavy one-off builds go to the chunk worker pool (`chunkpool.js`) or are time-budgeted like
   the terrain and tree LOD (`BUILD_BUDGET_MS`).
+- **Slice what must stay on the main thread, and mind the player at speed.** Driving at 200 km/h needs a new fine
+  terrain chunk about every second. Its heights (`yAt`) can only be read on the main thread, about 8 ms for a fine
+  chunk: sent whole, that dropped a frame each time (the stutter on the motorway). `terrain.js` samples them a few rows
+  at a time within `SAMPLE_MS` a frame (`sampling`), then sends them to the worker. Work that can't be split must fit in
+  a frame's slack; one item a frame at most, like the ground plants' tiles.
+- **Moving things the camera follows.** Don't ease the camera's place after a fast-moving object's: the distance it lags
+  depends on the frame's length, so every uneven frame jerks the object on screen. Move the camera with it exactly and
+  ease only its angle (`walk.js chaseStep`). And keep the shadow map drawn every frame round it (the frame budget's
+  `keepShadows`): drawn every second frame, its shadow jumps off it and back.
 - **Prove a refactor changes nothing.** For a change that must keep the traffic's behaviour, hash what it decides (the
   lights' phases, the cars' positions) over a minute of seeded traffic before and after (`mainBoard()`, `Math.random`
   and `performance.now` stubbed before the build). Mind that three draws a UUID from `Math.random` for every object it
