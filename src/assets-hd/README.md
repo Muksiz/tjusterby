@@ -14,10 +14,12 @@ between them). Wait for approval of its look before more is built. Open it at `/
 | `texgen.js` | Seeded, tileable surface textures as plain arrays (siding, tile and sheet roofs, asphalt, stone, planks, brick, bark) and the normal map of a height field |
 | `materials.js` | The set's materials (`standardMat`, so snow, fog, night and shadows work), made on first use |
 | `hdkit.js` | `Builder`: triangles collected per material, planar UVs in map units; wall frames and `wallWithHoles` |
-| `building.js` | Houses: `buildHouse(record, materials)` for the plain red cottage, the garage, the barn and (with `styles.js`) every style in the old catalogue |
+| `building.js` | Houses: `buildHouse(record, materials)` for the plain red cottage, the garage (shut, or open with its car), the barn, the plain blocks and (with `styles.js`) every style in the old catalogue |
 | `styles.js` | The 19 catalogue styles (stuga … punkt, terrass) and the extra shapes they use (`hip`, `flat`, `balcony`, `ramp` …) |
 | `manager.js` | `createHd`: cuts the world into 64-unit cells, builds the ones round the camera nearest first (a few ms a frame), raises the swap's dial only when all cells inside the swap radius are built, frees far cells; nothing is built while the camera is up on the map. Hooked into `world/index.js` |
-| `road.js` | Roads: a cross-section swept along the street's own line (crowned asphalt, shoulder, verge, worn paint; kerbs and pavements for a `gata`) |
+| `road.js` | Roads: a cross-section swept along the street's own line (crowned asphalt, shoulder, verge, worn paint; gravel roads and cobbled streets in their own tones; kerbs and pavements for a `gata`, which the real map has none of) |
+| `sign.js`, `signface.js` | Road signs: round posts, a plate with a rolled rim, the face painted on a canvas (the old signs' size and place) |
+| `car.js` | The cars: `trafficCar` (the old car's frame, a paint geometry that takes each car's colour and a rest geometry) and `parkedCar` (the one in an open garage) |
 | `vegetation.js` | Trees: spruce, pine and birch in the old crowns' own frame; foliage atlas |
 | `groundcover.js` | Grass tufts, wild flowers, garden shrubs (pure scatter) |
 | `swap.js`, `swapmath.js` | The swap between the sets (below) |
@@ -53,6 +55,8 @@ from 0 to 1, the rise back lowers it. Nothing is done per object per frame.
   `BUILD` are built nearest first within a 3 ms/frame budget, kept to `KEEP`, freed after 20 s up on the map. The swap
   dial (`blend`) rises only when every cell inside `FAR` is built and drops at once otherwise, so the old set simply stays
   while the new one is coming. Near 24 units everything is new, beyond 60 everything is old, a dissolve in between.
+- Cars: each instanced mesh of the old car (traffic, parked ones) gets a twin of the new car that shares its instance matrices and colours, so nothing is moved per car; the old mesh gets a copy of its material that dissolves (the other users of the shared material keep theirs). The scan for new such meshes runs every 3 s.
+- The old set is the far level of detail: beyond `FAR` it is what is drawn, so the set has no mid levels of its own.
 - Low quality never loads the set. Lovisa never does either (`enabled` is true only on the main board).
 - Not yet: more levels inside the set (a plain house box, billboard trees).
 
@@ -63,6 +67,7 @@ from 0 to 1, the rise back lowers it. Nothing is done per object per frame.
 
 ## Not done yet
 
-The unstyled `block` houses (no HD model, so they keep the old one), the open garage with its car, the road types grus
-and sten, kerbs and pavements on the real `gata` streets, signs and lamps, vehicles, and the old terrain's grass/verge
-blend. HD road pieces overlap at junctions; tunnel pieces are not skipped.
+The traffic lights' posts (their lamps change state every frame), the lorries, buses, tractors and the other special vehicles (only
+the passenger cars have a new model; the rest keep the old one), kerbs and pavements (the real map has no `gata`), and the old
+terrain's grass/verge blend. HD road pieces overlap at junctions; tunnel pieces are not skipped. The old shadows are still the
+old assets' (the new ones cast none of their own for cars and signs).
