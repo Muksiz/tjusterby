@@ -9,6 +9,7 @@ import { samplesOf, extrude, runsOf, clear, bridges } from './roadmesh.js'
 import { BAY, haulEnd, tipEnd } from './land.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
 import { roundCorners } from './corners.js'
+import { WIRE, WIRE_ARM } from './rail.js'
 
 function ballastTexture() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
@@ -581,11 +582,6 @@ export function buildRail(L, scene) {
     frontAt(p) { return S[Math.floor(p * (S.length - 1))] },
   }
 }
-
-// The track's heights over its base (the line's y): the rails' tops, and the contact wire over them at the height the
-// trains' pantographs reach, 51 mm in Tinkercad over the rails at the models' scale (0.0994 units a mm); the masts'
-// arms a little over it
-export const RAIL_TOP = .5, WIRE = RAIL_TOP + 51 * .09940694393520395, WIRE_ARM = WIRE + 1.25
 
 // ---------- an old single track (Lovisa's freight line to Lahti and the harbour): no wires, always there ----------
 export function buildTrack(L, scene, line) {

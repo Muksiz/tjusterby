@@ -95,10 +95,11 @@ export function pieces(s) {
 
 // The shapes turned, sized and placed for the game, each with its role and its centre: [{ name, color, role, at: [x, y,
 // z], v (around at), f }]. opts: length, tint, tint2, up ('z', Tinkercad's, or 'y')
-export function placeShapes(shapes, { length, scale = null, tint = null, tint2 = null, up = 'z', unlit = null, loose = null, work = false } = {}) {
+export function placeShapes(shapes, { length, scale = null, tint = null, tint2 = null, up = 'z', unlit = null, loose = null, work = false, noDrl = false } = {}) {
   // z up to y up: (x, y, z) -> (x, z, -y)
   // (the lights a part a lamp, so each can be placed on its own)
-  let S = shapes.map(s => ({ ...s, src: s.name, role: unlitRole(roleOf(s.color, tint, tint2), s.group, unlit), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
+  // (noDrl: running-light white is the body's own white, a train's: plain, never lit)
+  let S = shapes.map(s => ({ ...s, src: s.name, role: noDrl && roleOf(s.color, tint, tint2) === 'drl' ? 'body' : unlitRole(roleOf(s.color, tint, tint2), s.group, unlit), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
     .flatMap(s => ['head', 'drl', 'fog', 'tail', 'blink'].includes(s.role) ? pieces(s) : [s])
   // (the vehicle's own size: not counting loose groups, gear hung on it that sticks out (opts.loose), nor the mount markers)
   const all = () => box3(S.filter(s => !loose?.includes(s.group) && s.role !== 'mount').flatMap(s => s.v))
@@ -323,7 +324,10 @@ export function placeJointed(groups, opts) {
   }
   // (named again within each part)
   for (const k of Object.keys(out)) { const n = {}; out[k] = out[k].map(p => ({ ...p, name: `${p.role === 'body' ? 'body' : p.name.replace(/\d+$/, '')}${n[p.role] = (n[p.role] ?? 0) + 1}` })) }
-  return { parts: out, joints }
+  // (and every pin of each part, joined or not: where a train's bogies and couplings go)
+  const pinsOf = {}
+  for (const p of pins) (pinsOf[p.group] ??= []).push(p.at.map(r3))
+  return { parts: out, joints, pins: pinsOf }
 }
 
 // a truck's axles (x): the middles of its frontmost and rearmost wheels on the ground (the pieces of its parts that stand
@@ -350,7 +354,7 @@ if (import.meta.main) {
     writeFileSync(join(dir, `${name}.shapes.js`), shapesSource(parts, { name }))
     report(parts, name)
   }
-  const opts = { length, scale: +opt('scale') || null, tint: hexOpt('tint'), tint2: hexOpt('tint2'), work: a.includes('--work') }
+  const opts = { length, scale: +opt('scale') || null, tint: hexOpt('tint'), tint2: hexOpt('tint2'), work: a.includes('--work'), noDrl: a.includes('--no-drl') }
   // --trailer <obj> [mtl]: a truck and its trailer, coupled at their green cylinders: <name>.js and <name>-trailer.js
   const ti = a.indexOf('--trailer')
   if (ti >= 0) {
@@ -376,7 +380,7 @@ if (import.meta.main) {
     const G = a.flatMap((t, i) => ({ '--part': 'part', '--cyl': 'cyl', '--links': 'links' })[t] ? [{ name: a[i + 1], kind: ({ '--part': 'part', '--cyl': 'cyl', '--links': 'links' })[t], shapes: read(...fl(i)) }] : [])
     const R = placeJointed(G, opts)
     for (const [k, parts] of Object.entries(R.parts)) out(parts, `${name}-${k.replace('.', '-')}`, `\n// (drawn in the machine's frame, as it was drawn: ${name}-joints.js says where it turns)\n`)
-    writeFileSync(join(dir, `${name}-joints.js`), `// ${name}'s joints (scripts/model-import.js --part): where its parts turn on their pins, in the machine's frame, as\n// drawn; keyed by the two parts' names\nexport const JOINTS = {\n${Object.entries(R.joints).map(([k, v]) => `  '${k}': [${v.map(num).join(', ')}],`).join('\n')}\n}\n`)
+    writeFileSync(join(dir, `${name}-joints.js`), `// ${name}'s joints (scripts/model-import.js --part): where its parts turn on their pins, in the machine's frame, as\n// drawn; keyed by the two parts' names\nexport const JOINTS = {\n${Object.entries(R.joints).map(([k, v]) => `  '${k}': [${v.map(num).join(', ')}],`).join('\n')}\n}\n// every pin of each part, joined or not (its middle)\nexport const PINS = {\n${Object.entries(R.pins).map(([k, L]) => `  ${k}: [${L.map(v => `[${v.map(num).join(', ')}]`).join(', ')}],`).join('\n')}\n}\n`)
     console.log(`${name}-joints.js: ${Object.keys(R.joints).join(', ')}`)
   } else if (a.includes('--bed')) {
     // --bed <obj> [mtl] --cylinder <obj> [mtl]: a dump truck, its bed and its tipping cylinder: <name>.js, <name>-bed.js,

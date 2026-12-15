@@ -17,9 +17,8 @@ import { vehicle, reversing } from '../assets/vehicles/parts.js'
 import { KINGPIN, TRAILER_AXLE, CAB_AXLES, hitch } from '../assets/vehicles/tanker.js'
 import { DECK_X, DECK_Y, RAMP_FOOT } from '../assets/vehicles/lavett.js'
 import { turnsCached, blinkSide } from './blinker.js'
-import { amberGlow, flareTex, noPick, beamMat, beamsAt, lampMat, lampTone, headlights, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
-import { locoGeo, midGeo } from '../assets/vehicles/train.js'
-import { freightLocoGeo, tankGeo } from '../assets/vehicles/freight.js'
+import { amberGlow, flareTex, noPick, beamMat, beamsAt, lampMat, headlights, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
+import { trainKinds, PITCH, HALF } from '../assets/vehicles/train.js'
 import { carGeo, carLamps, carBlinkGeo } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
@@ -2540,7 +2539,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
 
   // ----- trains on Östbanan -----
   const trains = []
-  const CAR = 13.2, V = 38, ACC = 7, HID = 7
+  // (CAR: the cars' middles apart, coupled: train.js PITCH)
+  const CAR = PITCH, V = 38, ACC = 7, HID = 7
   let stops = [] // arc lengths of the platform centres: Borgå, and Tjusterby C once it exists
   let schedule = null
   function makeSchedule(nCars) {
@@ -2578,15 +2578,26 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     return { s: 0, east: true, leg: 0 }
   }
+  // a car's bogies turned to the track under each (the car itself posed between them: poseOnPath)
+  const _b = [0, 0, 0], _c = [0, 0, 0]
+  function bogiesOn(o, P, sc, off, dir) {
+    const B = o.userData.bogies
+    if (!B) return
+    for (let i = 0; i < 2; i++) {
+      const s = sc + dir * (i ? -HALF : HALF)
+      P.side(s - dir, off, _b); P.side(s + dir, off, _c)
+      B[i].rotation.y = -Math.atan2(_c[2] - _b[2], _c[0] - _b[0]) - o.rotation.y
+    }
+  }
   const trainFleet = {
     set(n, nCars = 3) {
       n = Math.min(n, MAP_CAP.tag)
       if (!schedule || schedule.nCars !== nCars) schedule = makeSchedule(nCars)
       while (trains.length < n) {
         const i = trains.length, cars = []
-        for (let k = 0; k < nCars; k++) {
-          const front = k === 0 || k === nCars - 1, o = MODELS.tagCar(front, k === 0)
-          if (k === nCars - 1) o.children.forEach(c => { c.rotation.y = Math.PI })
+        // (the Lok, cars with a pantograph and plain ones by turns, the Bak, drawn facing back)
+        for (const [k, kind] of trainKinds(nCars).entries()) {
+          const o = MODELS.tagCar(kind, k === 0)
           Object.assign(o.userData, { kind: 'tag', train: i })
           root.add(o); all.push(o); cars.push(o)
         }
@@ -2601,10 +2612,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (!!tr.freight === f) return
         tr.freight = f
         tr.cars.forEach((o, k) => {
-          const front = k === 0 || k === tr.cars.length - 1
-          o.children[0].geometry = f ? (k === 0 ? freightLocoGeo : tankGeo) : front ? locoGeo : midGeo
-          if (k === 0) beamsAt(o, f ? 6.35 : 7.95)
-          if (front) lampTone(o, f) // (the old diesel's lamps are warm)
+          // (the old diesel leading, tank wagons behind it: train.js setFreight; the diesel's beams from its own nose)
+          o.userData.setFreight(f)
+          if (k === 0) beamsAt(o, f ? 6.35 : o.userData.nose)
           o.userData.kind = f ? 'gods' : 'tag'
         })
       })
@@ -2620,7 +2630,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         tr.cars.forEach((o, k) => {
           const sc = st.s - dir * (k + .5) * CAR
           o.visible = sc > ps - HID && sc < Lr - ps + HID
-          if (o.visible) poseOnPath(o, P, sc, off, CAR * .68, dir)
+          if (o.visible) { poseOnPath(o, P, sc, off, 2 * HALF, dir); bogiesOn(o, P, sc, off, dir) }
           if (k === 0) headlights(o, nightK, 0, 0, o.visible ? groundOf(P, sc, dir) : null)
         })
         // a train that runs into the paperclips derails: every car stays where it is, askew

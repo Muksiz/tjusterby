@@ -25,6 +25,10 @@ export function pointGrid(pts, C = 8) {
 export const RAIL_CLEAR = 6.5 // over a road's surface, as a road bridge over the board's E18
 export const RAIL_GRADE = .05 // the steepest it climbs to a viaduct
 export const RAIL_BANK = 7 // the highest an embankment stands over the ground: higher, a viaduct
+// The track's heights over its base (the line's y): the rails' tops, and the contact wire over them at the height the
+// trains' pantographs reach, 51 mm in Tinkercad over the rails at the models' scale (0.0994 units a mm); the masts'
+// arms a little over it
+export const RAIL_TOP = .5, WIRE = RAIL_TOP + 51 * .09940694393520395, WIRE_ARM = WIRE + 1.25
 export function railProfile(line, { ground, roadAt = () => null, water = () => false, smoothR = 30, sea = 0 }) {
   const n = line.length, s = new Float64Array(n), g = new Float64Array(n)
   for (let i = 0; i < n; i++) {
