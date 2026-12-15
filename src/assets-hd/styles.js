@@ -51,10 +51,10 @@ export function addShapes(k, { b, M, TRIM, WALL, roofPaint, toward }) {
   }
   // a balcony on a face: a slab, solid side walls, a panelled front with a handrail (the old balcony's parts)
   k.balcony = (f, u, y, w, { d = .7, panel = 0x8d9497 } = {}) => {
-    bar(b, M.plaster, CONCRETE, f, u - w / 2, u + w / 2, y, y + .14, 0, d)
+    bar(b, M.trim, CONCRETE, f, u - w / 2, u + w / 2, y, y + .14, 0, d)
     bar(b, M.metal, panel, f, u - w / 2 + .04, u + w / 2 - .04, y + .14, y + .74, d - .08, d - .03)
     bar(b, M.metal, METAL, f, u - w / 2, u + w / 2, y + .86, y + .92, d - .1, d)
-    for (const s of [-1, 1]) bar(b, M.plaster, CONCRETE, f, u + s * (w / 2 - .04) - .04, u + s * (w / 2 - .04) + .04, y + .14, y + 1.04, 0, d)
+    for (const s of [-1, 1]) bar(b, M.trim, CONCRETE, f, u + s * (w / 2 - .04) - .04, u + s * (w / 2 - .04) + .04, y + .14, y + 1.04, 0, d)
   }
   // the drive from a garage door's sill down to the foot of the skirt
   k.ramp = (f, u, w, len = 2.8) => {
@@ -128,7 +128,7 @@ export const MORE = {
       k.roof([[.55, 0], [0, .5], [-.55, 0]], .9, { x, z: d / 2 - .5, y: h + 1.45, ry: Math.PI / 2, over: .12, thick: .09, gutters: false })
       k.win(df.front, 0, h + .5, .65, .8, { lit: x < 0, depth: .12 })
     }
-    k.slab(k.M.plaster, CONCRETE, 1.9, .22, .8, 0, 0, d / 2 + .4)
+    k.slab(k.M.trim, CONCRETE, 1.9, .22, .8, 0, 0, d / 2 + .4)
     k.boards(f.front, w, .35, h - .4, .7)
     k.corners(w, d, h)
     k.chimney(-1.6 * sx, h + 1.8, 0, 1.3); k.chimney(1.6 * sx, h + 1.8, 0, 1.3)
@@ -171,7 +171,7 @@ export const MORE = {
     // a frontispiece over the door
     k.roof([[1.3, 0], [0, .9], [-1.3, 0]], 1, { z: d / 2 - .45, y: h, ry: Math.PI / 2, over: .12, gutters: false })
     for (const u of [-w * .45, -w * .12, w * .12, w * .45]) bar(k.b, k.M.trim, k.TRIM, f.front, u - .12, u + .12, .34, h - .11, 0, .05)
-    k.slab(k.M.plaster, CONCRETE, 1.8, .22, .7, 0, 0, d / 2 + .35)
+    k.slab(k.M.trim, CONCRETE, 1.8, .22, .7, 0, 0, d / 2 + .35)
     k.corners(w, d, h)
     k.chimney(-2.2 * sx, h + 1.1, 0, 1.3); k.chimney(2.2 * sx, h + 1.1, 0, 1.3)
   },
@@ -295,7 +295,7 @@ export const MORE = {
     k.door(v.front, 0, { w: 1.1, h: 1.9 })
     k.row(v.front, 3, 2.4, 2.85, .6, 1.8, { lit: () => true })
     k.win(v.right, 0, 2.85, .8, 1.8, { lit: true }); k.win(v.left, 0, 2.85, .8, 1.8)
-    k.slab(k.M.plaster, CONCRETE, 2.2, .2, .7, 0, 0, d / 2 + 1.45)
+    k.slab(k.M.trim, CONCRETE, 2.2, .2, .7, 0, 0, d / 2 + 1.45)
     k.slab(k.M.trim, k.TRIM, w + .14, .14, d + .14, 0, 2.6, 0)
     k.boards(f.front, w, .35, h - .4)
     k.corners(w, d, h)
@@ -313,7 +313,7 @@ export const MORE = {
       if (n) for (const u of [-w * .39, 0, w * .39]) k.balcony(f.back, u, y - .55, 2.1, { panel: 0xd8d4ca })
     }
     for (const u of [-w * .235, w * .235]) {
-      bar(k.b, k.M.plaster, CONCRETE, f.front, u - .75, u + .75, 0, 2.5, 0, .05)
+      bar(k.b, k.M.trim, CONCRETE, f.front, u - .75, u + .75, 0, 2.5, 0, .05)
       k.door(f.front, u, { w: 1.1, h: 1.9, color: 0x3b4a56 })
       for (const n of [1, 2]) k.win(f.front, u, floor(n) - .2, .7, 1.4, { ...white, lit: true })
       bar(k.b, k.M.metal, METAL, f.front, u - .95, u + .95, 2.15, 2.29, 0, 1)
