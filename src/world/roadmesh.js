@@ -210,10 +210,13 @@ export function haxBump(s, o) {
 }
 
 // ---------- materials (shared: one of each, so lot clipping and snow apply once) ----------
+// (drawn over each other where they meet by their polygon offsets, nearer the more negative: the small lanes (-1), the
+// gravel, the cobbles and the dirt (-2) under a junction's asphalt (-3) under the asphalt roads and the rings (-4), the
+// rings' paint (-5) and the lines (-6, -8) over all: asphalt always over gravel and cobbles where they meet)
 let MATS = null
 function mats() {
   if (MATS) return MATS
-  const asphalt = kind => paved(standardMat({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
+  const asphalt = kind => paved(standardMat({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))
   const lip = color => { const m = standardMat({ color, roughness: .95, side: THREE.DoubleSide }); m.userData.noSnow = true; return m }
   const paint = color => paved(standardMat({ color, roughness: .75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
   MATS = {
@@ -222,11 +225,11 @@ function mats() {
     cobbleNode: paved(standardMat({ map: cobbleTexture(true), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
     gravel: gravelMaterial(),
     // a junction's own asphalt, the road through it's (plain: no lines), under the roads that meet there
-    node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, paved(standardMat({ map: roadTexture(k, true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))])),
-    ringTop: paved(standardMat({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, paved(standardMat({ map: roadTexture(k, true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))])),
+    ringTop: paved(standardMat({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })),
     lip: lip(0x585a5c), lipE18: lip(0x4d5054), lipGravel: lip(0x8a7a5c), lipCobble: lip(0x6e6a64),
     white: paint(0xefefe6), yellow: paint(0xe9c444),
-    ringPaint: paved(standardMat({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })),
+    ringPaint: paved(standardMat({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })),
     turnPaint: paved(standardMat({ color: 0xefefe6, roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })),
     bridge: standardMat({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide }),
     rail: standardMat({ color: 0xc7cbcd, metalness: .6, roughness: .35, side: THREE.DoubleSide }),

@@ -50,9 +50,9 @@ describe('the winter round', () => {
       expect(M.L.roadD(...sp[1]), name).toBeGreaterThan(3)
       expect(Math.hypot(sp[0][0] - at[0], sp[0][1] - at[1]), name).toBeLessThan(300)
     }
-    expect(Object.keys(SNOW_PILES).sort()).toEqual(['kungsporten', 'tjusterby'])
+    expect(Object.keys(SNOW_PILES).sort()).toEqual(['kungsporten'])  // (Tjusterby's dropped: it stood beside the tip, #316)
     expect(Object.keys(GRAVEL_PITS).sort()).toEqual(['borga', 'e18'])
-    for (const id of ['pile:kungsporten', 'pile:tjusterby']) expect(R.legs[`${id}>snow:svino`]).toBeDefined()
+    for (const id of ['pile:kungsporten']) expect(R.legs[`${id}>snow:svino`]).toBeDefined()
     for (const id of ['pit:e18', 'pit:borga']) { expect(R.legs[`snow:svino>${id}`]).toBeDefined(); expect(R.legs[`${id}>tip:tjusterby`]).toBeDefined() }
     for (const k of Object.keys(TIPS)) expect(Object.keys(R.legs).some(id => id.startsWith(`tip:${k}>pile:`))).toBe(true)
   })

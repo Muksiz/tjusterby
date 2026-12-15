@@ -83,8 +83,8 @@ describe('ring mouths', () => {
       // hidden until the road is)
       expect(shown.length).toBe(6)
       expect(new Set(shown.map(o => o.material)).size).toBe(shown.length)
-      // (the asphalt, roadmesh.js M.ringTop, the one with the road's texture: the ring's 73 × 2 points, and the flares')
-      const top = shown.filter(o => o.material.map && o.material.polygonOffsetFactor === -2)
+      // (the asphalt, roadmesh.js M.ringTop (over gravel and cobbles: -4), the one with the road's texture: the ring's 73 × 2 points, and the flares')
+      const top = shown.filter(o => o.material.map && o.material.polygonOffsetFactor === -4)
       expect(top.length).toBe(1)
       expect(top[0].geometry.attributes.position.count).toBeGreaterThan(146 + 20 * ringMouths(N, nd).length)
     }

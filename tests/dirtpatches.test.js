@@ -1,0 +1,41 @@
+// The tips', snow piles' and gravel pits' patches (fleet.js placeDirt, pitLayout, dirtLevel; issue #316): their heaps,
+// screen and loader clear of the roads; the patches level where the trucks stand; one patch at Tjusterby
+import './canvas-stub.js'
+import { describe, test, expect, beforeAll } from 'bun:test'
+import { mainMap, mainRoutes } from './mainmap.js'
+import { TIPS, SNOW_PILES, GRAVEL_PITS, tipEnd } from '../src/world/land.js'
+import { pitLayout, dirtLevel, DIRT_R } from '../src/world/fleet.js'
+
+describe('the dirt patches', () => {
+  let M, L
+  beforeAll(() => { M = mainMap(); mainRoutes(M); L = M.L })
+  test("each pit's and pile's heaps, screen and loader on dry ground clear of the roads (Ölstens' and Borgå's on them before)", () => {
+    const all = [...Object.entries(GRAVEL_PITS).map(([k, sp]) => ['pit:' + k, sp, true]), ...Object.entries(SNOW_PILES).map(([k, sp]) => ['pile:' + k, sp, false])]
+    expect(all.length).toBeGreaterThanOrEqual(3)
+    for (const [id, sp, pit] of all) {
+      const lay = pitLayout(sp, tipEnd(sp), L.roadD, L.isWater ?? (() => false), pit)
+      expect(lay.clear, id).toBe(true)
+      for (const q of lay.parts) expect(L.roadD(q.x, q.z), `${id} ${q.kind}`).toBeGreaterThan(q.r + 1.5)
+      if (pit) expect(lay.parts.map(q => q.kind).sort()).toEqual(['heap', 'heap', 'loader', 'screen'])
+    }
+  })
+  test('the patches level where the trucks stand; the ground away from them as it was', () => {
+    const H = dirtLevel(L.height, L.roadD)
+    const spots = [...Object.values(TIPS).map(sp => [tipEnd(sp), 5]), ...[...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].map(sp => [tipEnd(sp), DIRT_R.pit - 4])]
+    for (const [[x, z], r] of spots) {
+      let lo = Infinity, hi = -Infinity, before = 0
+      for (let dz = -r; dz <= r; dz += 1) for (let dx = -r; dx <= r; dx += 1) {
+        if (dx * dx + dz * dz > r * r || L.roadD(x + dx, z + dz) < 5) continue
+        const y = H(x + dx, z + dz); lo = Math.min(lo, y); hi = Math.max(hi, y)
+        before = Math.max(before, Math.abs(L.height(x + dx, z + dz) - L.height(x, z)))
+      }
+      expect(hi - lo).toBeLessThan(.15)
+    }
+    // (far from every patch: untouched)
+    for (const [x, z] of [[100, 100], [900, 300], [1500, 900]]) expect(H(x, z)).toBe(L.height(x, z))
+  })
+  test("Tjusterby: one patch, its väglag tip by the bus stop (its snow pile's left out)", () => {
+    expect(TIPS.tjusterby).toBeTruthy()
+    expect(SNOW_PILES.tjusterby).toBeUndefined()
+  })
+})
