@@ -144,7 +144,7 @@ export function createHd(o) {
     work = null
     // the dial: up when everything the swap reaches is there, down at once when not
     const target = ready ? 1 : 0
-    dial = target > dial ? Math.min(1, dial + dt * 1.4) : Math.max(0, dial - dt * 3)
+    dial = target ? Math.min(1, dial + dt * 1.4) : Math.max(0, dial - dt * 3)
     swapUniforms.blend.value = dial
   }
   const rectDist = (x, z, i, j) => { const dx = Math.max(i * CELL - x, 0, x - (i + 1) * CELL), dz = Math.max(j * CELL - z, 0, z - (j + 1) * CELL); return Math.hypot(dx, dz) }

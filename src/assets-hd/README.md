@@ -14,7 +14,9 @@ between them). Wait for approval of its look before more is built. Open it at `/
 | `texgen.js` | Seeded, tileable surface textures as plain arrays (siding, tile and sheet roofs, asphalt, stone, planks, brick, bark) and the normal map of a height field |
 | `materials.js` | The set's materials (`standardMat`, so snow, fog, night and shadows work), made on first use |
 | `hdkit.js` | `Builder`: triangles collected per material, planar UVs in map units; wall frames and `wallWithHoles` |
-| `building.js` | Houses: `buildHouse(record, materials)` for gambrel, frontman, bungalow, the plain red cottage and the garage |
+| `building.js` | Houses: `buildHouse(record, materials)` for the plain red cottage, the garage, the barn and (with `styles.js`) every style in the old catalogue |
+| `styles.js` | The 19 catalogue styles (stuga … punkt, terrass) and the extra shapes they use (`hip`, `flat`, `balcony`, `ramp` …) |
+| `manager.js` | `createHd`: cuts the world into 64-unit cells, builds the ones round the camera nearest first (a few ms a frame), raises the swap's dial only when all cells inside the swap radius are built, frees far cells; nothing is built while the camera is up on the map. Hooked into `world/index.js` |
 | `road.js` | Roads: a cross-section swept along the street's own line (crowned asphalt, shoulder, verge, worn paint; kerbs and pavements for a `gata`) |
 | `vegetation.js` | Trees: spruce, pine and birch in the old crowns' own frame; foliage atlas |
 | `groundcover.js` | Grass tufts, wild flowers, garden shrubs (pure scatter) |
@@ -47,13 +49,20 @@ from 0 to 1, the rise back lowers it. Nothing is done per object per frame.
 
 ## Levels of detail and loading only what is near
 
-- Inside the set, `swapmath.levelOf` picks a level by distance with a hysteresis (no flicker at a boundary): the full
-  model close by, the old asset beyond `far`. (More levels come with the full set: the plain house box, a billboard tree.)
-- The game builds the set per chunk (`chunksNear`/`chunkKept`: those within reach of the camera, dropped only past reach plus
-  a slack), one `Builder` per chunk, only while first person or driving is on, and never at startup.
+- `manager.js` streams the set: `CELL` 64 map units; the camera wakes it below `ACTIVE` (150) above the ground; cells within
+  `BUILD` are built nearest first within a 3 ms/frame budget, kept to `KEEP`, freed after 20 s up on the map. The swap
+  dial (`blend`) rises only when every cell inside `FAR` is built and drops at once otherwise, so the old set simply stays
+  while the new one is coming. Near 24 units everything is new, beyond 60 everything is old, a dissolve in between.
+- Low quality never loads the set. Lovisa never does either (`enabled` is true only on the main board).
+- Not yet: more levels inside the set (a plain house box, billboard trees).
 
-## Not done yet (after approval)
+## Showroom
 
-The other 17 house styles, the blocks, barns, the other road types (the code for kerbs and pavements is written and tested
-but this area has none), signs and lamps, vehicles, the plain-house LOD, hooking the swap to the dive in `firstperson.js`,
-per-chunk streaming in the game, and the old terrain's grass/verge blend.
+`bun scripts/hd-showroom.js` makes `area/showroom.json`, one house per catalogue style; open
+`/compare.html?area=showroom&view=house:N` (N from 0) to look at each.
+
+## Not done yet
+
+The unstyled `block` houses (no HD model, so they keep the old one), the open garage with its car, the road types grus
+and sten, kerbs and pavements on the real `gata` streets, signs and lamps, vehicles, and the old terrain's grass/verge
+blend. HD road pieces overlap at junctions; tunnel pieces are not skipped.

@@ -57,6 +57,8 @@ describe('the high-detail set streams in round the camera', () => {
     let frames = 1
     while (hd.dial < 1 && frames < 4000) { hd.frame(.016); frames++ }
     expect(hd.dial).toBe(1)
+    // (and it stays up: it once fell a step whenever it had just reached the top)
+    for (let i = 0; i < 30; i++) { hd.frame(.05); expect(hd.dial).toBe(1) }
     // every cell within the swap radius is there when the dial is up
     const cam = camera.position
     for (const c of hd.cells.values()) {
