@@ -82,6 +82,18 @@ describe('the passenger train', () => {
     expect(fr[3] - fr[2]).toBeCloseTo(136.21 * .09940694393520395, 1)
     expect(fr[3] - fr[2]).toBeLessThan(PITCH)
   })
+  test("the Lok's and the Bak's destination displays: lit with a destination, dark without; the cars between have none", () => {
+    for (const k of ['lok', 'bak']) {
+      const g = tagCar(k), d = g.children.find(o => o.userData.display)
+      expect(d.visible).toBe(false)
+      g.userData.route('HELSINGFORS'); expect(d.visible).toBe(true); expect(d.material.map).toBeTruthy()
+      g.userData.route(''); expect(d.visible).toBe(false)
+      // (on the outer face of its nose: the Lok's ahead, the Bak's behind)
+      expect(Math.sign(d.position.x)).toBe(k === 'lok' ? 1 : -1)
+    }
+    const v = tagCar('vagn'); v.userData.route('X')
+    expect(v.children.some(o => o.userData.display)).toBe(false)
+  })
   test('the old calls still give a train: the Lok leading, the Bak at the back, a car with a pantograph', () => {
     expect(tagCar(true, true).userData.carKind).toBe('lok')
     expect(tagCar(true, false).userData.carKind).toBe('bak')

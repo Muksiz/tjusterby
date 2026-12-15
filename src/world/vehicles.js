@@ -2587,7 +2587,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       B[i].rotation.y = -Math.atan2(_c[2] - _b[2], _c[0] - _b[0]) - o.rotation.y
     }
   }
+  // the trains' destinations on their displays: west Helsingfors, east the line's far end (Lovisa, Kotka once the fast
+  // train runs: setEast); a freight train's EJ I TRAFIK (not in service)
+  let eastName = 'LOVISA'
   const trainFleet = {
+    setEast(name) { if (name === eastName) return; eastName = name; for (const tr of trains) tr.dest = null },
     // n trains, each trainLength(i) cars long (or all nCars)
     set(n, nCars = null) {
       n = Math.min(n, MAP_CAP.tag)
@@ -2625,6 +2629,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const tr of trains) {
         const S = sched(tr.cars.length), st = trainState(S, still ? tr.off + 12 : t + tr.off)
         const dir = st.east ? 1 : -1, off = 2.4 * dir
+        // (its displays: changed only when its destination does)
+        const dest = tr.freight ? 'EJ I TRAFIK' : st.east ? eastName : 'HELSINGFORS'
+        if (tr.dest !== dest) { tr.dest = dest; for (const o of tr.cars) o.userData.route?.(dest) }
         tr.cars.forEach((o, k) => {
           const sc = st.s - dir * tr.at[k]
           o.visible = sc > ps - HID && sc < Lr - ps + HID

@@ -12,7 +12,8 @@
 // as another kind (its lamps only as its own)
 import * as THREE from 'three/webgpu'
 import { merge, mesh, MAT } from '../../world/kit.js'
-import { addBeams } from './lights.js'
+import { addBeams, noPick } from './lights.js'
+import { routeTex } from './bus.js'
 import { PINS } from './train-joints.js'
 import { RAIL_TOP } from '../../world/rail.js'
 import * as lok from './train-lok.js'
@@ -41,7 +42,14 @@ export const carOffsets = kinds => kinds.reduce((o, k, i) => (o.push(i ? o[i - 1
 export const FLANGE = 1 * .09940694393520395
 const Y = RAIL_TOP - FLANGE
 const at = (g, f) => g && g.clone().translate(-f.x, Y, -f.z)
-const GEO = Object.fromEntries(Object.entries(MODS).map(([k, M]) => [k, { body: merge([M.rest, M.sign].filter(Boolean)).translate(-F[k].x, Y, -F[k].z), front: at(M.front, F[k]), rear: at(M.rear, F[k]) }]))
+// (the destination display (#FBFBFB in Tinkercad, on the Lok's and the Bak's noses): drawn dark, its text on its outer face)
+const dark = g => { if (!g) return null; const c = g.clone(), a = c.attributes.color; for (let i = 0; i < a.count; i++) a.setXYZ(i, .02, .025, .03); return c }
+const GEO = Object.fromEntries(Object.entries(MODS).map(([k, M]) => [k, { body: merge([M.rest, dark(M.sign)].filter(Boolean)).translate(-F[k].x, Y, -F[k].z), front: at(M.front, F[k]), rear: at(M.rear, F[k]), sign: at(M.sign, F[k]) }]))
+// the display's outer face: its middle, size, and which way it looks (+1 forward: the Lok's; -1 back: the Bak's)
+const DISPLAY = Object.fromEntries(['lok', 'bak'].map(k => {
+  const b = (GEO[k].sign.computeBoundingBox(), GEO[k].sign.boundingBox), out = k === 'lok' ? 1 : -1
+  return [k, { out, w: b.max.z - b.min.z, h: b.max.y - b.min.y, at: new THREE.Vector3(out > 0 ? b.max.x + .005 : b.min.x - .005, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2) }]
+}))
 const BOGIE = (() => { const [p] = PINS.bogie; return bogie.rest.clone().translate(-p[0], Y, -p[2]) })()
 // the Lok's headlights: their height and spread, and where its beams start: the front of its nose, which reaches on past
 // the lamps set into it (from them, the beams would light the bodywork)
@@ -59,9 +67,17 @@ export const tagCar = (kind, lead = false) => {
   if (G.rear) { const m = new THREE.Mesh(G.rear, MAT.red); m.castShadow = false; g.add(m); lit.push(m) }
   const bogies = [HALF, -HALF].map(x => { const b = new THREE.Group(); b.position.x = x; b.add(mesh(BOGIE, MAT.vcShiny)); g.add(b); return b })
   if (lead && kind === 'lok') addBeams(g, NOSE.x, NOSE.z, NOSE.y)
+  // its destination display (the Lok's and the Bak's): route(text), '' or null dark
+  const d = DISPLAY[kind]
+  let shown = null
+  if (d) {
+    shown = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h).rotateY(d.out * Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0xb0b0b0 }))
+    shown.position.copy(d.at); shown.visible = false; shown.raycast = noPick; Object.assign(shown.userData, { noSnow: true, display: true }); g.add(shown)
+  }
+  const route = text => { if (!shown) return; shown.visible = !!text; if (text) { shown.material.map = routeTex(String(text), d.w, d.h); shown.material.needsUpdate = true } }
   // (drawn as another kind, on the same bogies: Neste's freight cars; its own lamps only as itself)
   const setLook = k => { g.userData.look = k; body.geometry = GEO[k].body; lit.forEach(m => { m.visible = k === kind }) }
-  Object.assign(g.userData, { bogies, body, lamps: lit, setLook, carKind: kind, look: kind, nose: NOSE.x })
+  Object.assign(g.userData, { bogies, body, lamps: lit, setLook, route, carKind: kind, look: kind, nose: NOSE.x })
   g.rotation.order = 'YZX'
   return g
 }
