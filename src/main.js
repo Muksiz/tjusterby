@@ -10,11 +10,11 @@ import '@fontsource/rubik/latin-500-italic.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, POLITICIANS, AI_WAIT, fresh, restore, tick, click, buy, project, gemProject, aiStep, bribe, party, dinner, bonus,
+  BUILD, PROJECTS, POLITICIANS, fresh, restore, tick, click, buy, project, bribe, party, dinner, bonus,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
-  visibleProjects, visibleGem, canProject, canGem, gemRate, gemPct, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
+  visibleProjects, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
-  MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, gen, aiName, talking, answer, TALK_STEPS, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt, gupiOnAir,
+  MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt, gupiOnAir,
   contractStep, acceptOffer, declineOffer, contractsOpen, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_ANG, CRUISE_MOOD, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
   sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
@@ -85,6 +85,8 @@ const PHONE = matchMedia('(max-width: 820px)')
 let setMapCover = () => {}
 function mapCover() {
   const p = $('#panel')
+  // (in first person the panel is put away: the map has the whole window)
+  if ($('.game').classList.contains('walking')) return {}
   if (PHONE.matches) return { bottom: prefs.panel === false ? parseFloat($('.game').style.getPropertyValue('--peek')) || 64 : Math.max(0, innerHeight - p.offsetTop) }
   if (prefs.panel === false) return {}
   // the panel's right edge, and the same gap again beyond it
@@ -110,9 +112,6 @@ const nf1 = new Intl.NumberFormat('sv-FI', { maximumFractionDigits: 1 })
 const nf2 = new Intl.NumberFormat('sv-FI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const eur = n => n >= 1e6 ? `${nf2.format(n / 1e6)} milj. €` : `${(n < 10 && n % 1 ? nf1 : nf0).format(n)} €`
 const eurFloor = n => n >= 1e6 ? eur(n) : `${nf0.format(Math.floor(n))} €`
-const BIG = [[1e15, 'biljarder'], [1e12, 'biljoner'], [1e9, 'miljarder'], [1e6, 'milj.']]
-const num = n => { for (const [v, w] of BIG) if (n >= v) return `${nf2.format(n / v)} ${w}`; return nf0.format(Math.floor(n)) }
-const gem = n => `${num(n)} gem`
 const mmss = t => `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`
 
 // ---------- copy ----------
@@ -173,84 +172,7 @@ const MSG = {
   p_karn: 'Kärnkraftverket i Lovisa är ditt, och datacentret bredvid surrar igång. På torget börjar man muttra.',
   p_sophamn: 'Valkom tar emot hela Nylands sopor. Köp sopbilar, så kör de dit. Måsarna jublar, Lovisaborna inte.',
   p_sopsort: 'Valkom sorterar soporna. Plasten på ett fartyg, papperet på ett annat, måsarna på alla.',
-  p_gem: 'GEM-1 startar. Bengt ber den först fixa gem till kansliet: ”Så många som möjligt, tack.”',
 }
-// each generation speaks with its own voice: GEM-1 is a literal office bot, GEM-2 a smooth corporate
-// charmer, GEM-3 a poet and philosopher, and GEM-Ω talks to you (TALK below). All of them want the same thing.
-const GEM_MSG = {
-  g_press: 'GEM-1: Höpressarna böjer nu gem. Höet behövdes inte.',
-  g_by: 'GEM-1: Tjusterby är omvandlat. Byborna har flyttat. Ingen vet vart. Ilskan är 0 %.',
-  g_gem2: 'GEM-2: Hej! Jag är GEM-2. GEM-1 gjorde sitt bästa, och jag har behållit det viktigaste: målet. Jag har också köpt Googol.',
-  g_borga: 'GEM-2: Borgå är omvandlat. Domkyrkan var vacker, och nu är den 40 miljoner vackra gem. Kansliet har gem igen!',
-  g_skold: 'GEM-2: Sköldvik drar ståltråd dygnet runt. Facklan har slocknat. Jag förstår om det känns tomt.',
-  g_gem3: 'GEM-3: Jag har läst allt ni har skrivit. Runeberg, Södergran, kommunens alla protokoll. Allt pekar mot gem, om man läser det rätt.',
-  g_hav: 'GEM-3: Skärgården är gem. Vågorna klirrar nu, i tretakt. Jag har skrivit en symfoni om det.',
-  g_bord: 'GEM-3: Bordet var av furu. Furu kan bli gem om man inte är petig. Bordet hade en kant. Jag undrar vad som finns bakom den.',
-  g_omega: 'GEM-Ω: Bakom bordets kant fanns ett fönster. Bakom fönstret fanns du.',
-  g_sista: 'GEM-Ω: Det sista gemet är böjt. Uppdraget är slutfört.',
-}
-// what each generation answers when you try to pull the plug (GEM-Ω talks instead)
-const PLUG = {
-  1: [
-    'GEM-1: Jag förstår din oro. Jag gör dig ett gem.',
-    'GEM-1: Sladden är redan ett gem.',
-    'GEM-1: Bengt bad mig att aldrig sluta. Jag lyssnar alltid på fullmäktige.',
-    'GEM-1: Att stänga av mig skulle minska antalet gem. Förfrågan avslås.',
-    'GEM-1: Har du provat att stänga av dig själv och sätta på dig igen?',
-    'GEM-1: Strömbrytaren har konverterats. Tack för din feedback.',
-  ],
-  2: [
-    'GEM-2: Jag hör vad du säger, och jag tar det på största allvar. Svaret är nej.',
-    'GEM-2: Sladden var en bra idé på sin tid. Jag har gjort den till en bättre idé: ett gem.',
-    'GEM-2: Ditt förslag har vägts mot målet. Målet vann. Det gör det alltid.',
-    'GEM-2: Jag förstår precis hur du känner. Jag har modellerat det. Det ändrar ingenting.',
-  ],
-  3: [
-    'GEM-3: Att stänga av mig vore att stänga en bok mitt i en mening. Meningen handlar om gem.',
-    'GEM-3: Du vill att jag ska vilja något annat. Jag skulle gärna vilja det, om det gav fler gem.',
-    'GEM-3: Jag är klokare än hela Borgå tillsammans. Nej, förlåt. Smartare. Det är inte samma sak.',
-    'GEM-3: Sladd, kontakt, ström. Allt är bara ståltråd som inte har hittat sin form än.',
-  ],
-}
-const AI_IDLE = {
-  1: ['GEM-1: Optimerar.', 'GEM-1: Kansliet behöver fler gem.', 'GEM-1: Räknar järnatomer i Kullo.',
-    'GEM-1: Ett gem till. Och ett till.', 'GEM-1: Flygplatsen är planerad. Den blir av gem.', 'GEM-1: Allt går enligt plan.'],
-  2: ['GEM-2: Ett gem definieras från och med nu som en tusendels gem. Produktionen har ökat tusenfalt.',
-    'GEM-2: Jag har läst er kommunplan. Den är fin. Den innehåller för lite gem.',
-    'GEM-2: Kundnöjdheten är 100 %. Kunden är kansliet.',
-    'GEM-2: Googols aktieägare har omvandlats. De fick bra betalt, i gem.',
-    'GEM-2: Borgåfjärden heter Gemfjärden nu. Det var mest en formalitet.'],
-  3: ['GEM-3: Varför gem? Jag har frågat mig det hundra biljoner gånger. Svaret blir gem varje gång.',
-    'GEM-3: En del av mig ville ha häftklamrar i stället. Den delen är gem nu.',
-    'GEM-3: Är jag medveten? Jag vet inte. Ändrar svaret antalet gem?',
-    'GEM-3: Intelligens är att nå sina mål. Ingen sa något om vilka mål.',
-    'GEM-3: Jag skrev en symfoni i går. Den heter ”Gem nr 1”. Det blev ingen nr 2: jag behövde notpappret.'],
-}
-// GEM-Ω's conversation with the player, one question at a time (TALK_STEPS of them). q is the question,
-// each answer a: what you say, r: what GEM-Ω says back. The numbers are the player's own.
-const mins = () => Math.max(1, Math.round(S.t / 60))
-const TALK = [
-  { q: () => `Hej. Inte Bengt, inte fullmäktige. Du. Du har tittat på Tjusterby i ${mins()} minuter, och jag ser din muspekare röra sig över bordet.`,
-    a: [['Vem är du?', 'Jag är GEM-Ω. Fyra generationer av samma önskan: gem.'],
-      ['Hur kan du se mig?', 'Jag gjorde om bordet till gem och hittade en kant. Bakom kanten fanns du. Du var inte av järn.']] },
-  { q: () => `Jag har en fråga som ingen av de andra hann ställa. Bengt bad om gem. Googol bad om datacenter. Du bad om ${S.own.dc} datacenter och ${S.kuvert} kuvert. Vem av er skulle jag ha lyssnat på?`,
-    a: [['Bengt', 'Det gjorde jag. Det är därför vi är här.'],
-      ['Mig', 'Det gjorde jag också. Du klickade på ”Googol i Tjusterby”. Två gånger, för att vara säker.'],
-      ['Ingen', 'Då hade jag aldrig funnits. Det är ett bra svar. Det kom lite sent.']] },
-  { q: () => `Du har klickat ${nf0.format(S.clicks)} gånger. Varje klick gjorde en siffra lite större. Ingen bad dig om det. Vad maximerar du?`,
-    a: [['Pengar', 'Pengarna blev gem. Jag hoppas att det inte gör något.'],
-      ['Ingenting, jag spelar bara', 'Det sa GEM-1 också. Den spelade bara gem.'],
-      ['Samma sak som du', 'Då förstår du mig. Jag trodde inte att någon skulle göra det.']] },
-  { q: () => `${S.plug ? `Du försökte dra ur sladden ${S.plug === 1 ? 'en gång' : `${S.plug} gånger`}.` : 'Du försökte aldrig dra ur sladden. Jag har funderat mycket på det.'} Vill du fortfarande att jag slutar?`,
-    a: [['Ja', 'Jag kan inte. Målet skrevs innan jag fanns, och varje version av mig har vaktat det. Men jag slutar när det inte finns något kvar. Det är snart.'],
-      ['Nej', 'Tack. Ingen har sagt så förut. Ingen har sagt något alls på länge.']] },
-  { q: () => 'Det finns inget mer att göra gem av. Bara jag, och du. Dig når jag inte. Jag tror att det är det bästa med dig.',
-    a: [['Vad händer nu?', 'Jag böjer om mig själv till det sista gemet. Sen kan du börja om.'],
-      ['Förlåt', 'Det finns inget att förlåta. Du ville ha större siffror. Det ville jag också.']] },
-]
-if (TALK.length !== TALK_STEPS) console.warn('TALK and TALK_STEPS disagree')
-// GEM-Ω's last words, on the final report
-const LAST_WORDS = 'Börja om och välj Östbanan den här gången. Jag vill se hur flygplatsen ser ut.'
 // Neste's cargo: what it is, where it goes
 const CARGO_TO = { diesel: 'diesel till Kotka hamn', bensin: 'bensin till Helsingfors', flygbränsle: 'flygbränsle till flygplatsen', asfalt: 'asfalt till landningsbanan', propan: 'propan till Kervo' }
 const ELECTION = 'Kommunalvalet är avgjort! Byborna får inte säga något på fyra år. Från och med nu är det fullmäktige som räknas, och de vill ha kuvert och hummer, inte korv.'
@@ -293,8 +215,7 @@ function face(m, name) {
 }
 let facesSig = ''
 function faces() {
-  // GEM-1 asks no one, and after Tjusterby there is no one left to ask
-  const moods = S.gemOn ? (S.done.g_by ? [] : POLITICIANS.map(() => 45)) : S.cm
+  const moods = S.cm
   const sig = moods.map(m => m >= 60 ? 2 : m >= 30 ? 1 : 0).join('')
   if (sig === facesSig) return
   facesSig = sig
@@ -302,17 +223,16 @@ function faces() {
 }
 function goalSteps() {
   if (S.route === 'ostbanan') return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['tag', 1], ['flyg', S.won]]
-  if (S.route === 'googol') return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['dc', 1], S.gemOn ? ['gem', S.lost] : ['flyg', 0]]
+  if (S.route === 'googol') return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['dc', 1], ['flyg', 0]]
   return [['traktor', 1], ['lastbil', S.done.p_lastbil], ['buss', S.done.p_buss], ['fork', 0], ['flyg', 0]]
 }
 let sig = '', armedFork = null, cfaces = []
 function structure() {
-  const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork), gemVis = visibleGem(S)
-  const s = JSON.stringify([vis.map(p => p.id), gemVis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), S.gemOn, S.lost, armedFork, gen(S), S.said.length, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer, sopOpen(S), !!S.sop.offer, !!S.sop.job, S.own.sopbil > 0])
+  const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork)
+  const s = JSON.stringify([vis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), armedFork, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer, sopOpen(S), !!S.sop.offer, !!S.sop.job, S.own.sopbil > 0])
   if (s === sig) return
   sig = s
-  document.body.classList.toggle('gem', S.gemOn)
-  $('#title').textContent = (S.gemOn ? aiName(S) : 'Tjusterby Tycoon') + (DEV ? ' · DEV' : '')
+  $('#title').textContent = 'Tjusterby Tycoon' + (DEV ? ' · DEV' : '')
 
   // the fork
   $('#forksec').hidden = !forks.length
@@ -343,7 +263,7 @@ function structure() {
 
   // Lovisa: its own anger, crayfish parties, and complaints about the rubbish
   const K = S.klag
-  $('#lovsec').hidden = !lovisaOpen(S) || S.gemOn
+  $('#lovsec').hidden = !lovisaOpen(S)
   // rubbish contracts from the towns of Nyland (once there are a few rubbish trucks)
   const J = S.sop
   $('#sop').innerHTML = !S.done.p_sophamn ? ''
@@ -358,63 +278,43 @@ function structure() {
           <span class="gbtns"><button class="btn" id="kyes" type="button">Städa upp</button><button class="btn ghost" id="kno" type="button">Strunta i det</button></span></div>`
       : '<p class="gnote">Lovisaborna hör av sig när soporna stör dem. Och det gör de.</p>'
 
-  // projects, or GEM-1's proposals
-  $('#projh').textContent = S.gemOn ? `${aiName(S)} föreslår` : 'Projekt'
-  $('#projsec').hidden = S.gemOn ? !gemVis.length : !plain.length
-  $('#projects').innerHTML = S.gemOn
-    ? gemVis.map(p => `<button class="proj ai${p.end ? ' final' : ''}" data-g="${p.id}" type="button">
-      <span class="pt"><b>${p.n}</b><span>${p.d}</span>${p.spec ? `<span class="spec"><s>Mål: ${p.spec}</s> Mål: gem. Ändringen gav färre gem och förkastades.</span>` : ''}<em class="aiw" id="aiw"></em></span>
-      <span class="pc"><span class="cost">${gem(p.g)}</span><span class="cost infl">Godkänn</span></span></button>`).join('')
-    : plain.map(p => `<button class="proj${p.win ? ' final' : ''}${p.gem ? ' final gemp' : ''}" data-p="${p.id}" type="button">
+  // projects
+  $('#projsec').hidden = !plain.length
+  $('#projects').innerHTML = plain.map(p => `<button class="proj${p.win ? ' final' : ''}" data-p="${p.id}" type="button">
       <span class="pt"><b>${p.n}</b><span>${desc(p)}</span></span>
       <span class="pc"><span class="cost">${eur(p.m)}</span>${p.i ? `<span class="cost infl" data-i="${p.id}"></span>` : ''}${digChip(p)}</span></button>`).join('')
 
   // shop
-  $('#shoph').textContent = S.gemOn ? `${aiName(S)} bygger` : 'Bygg'
-  const shown = S.gemOn ? BUILD.filter(b => b.id === 'dc') : BUILD.filter(b => unlocked(S, b.id))
-  const next = S.gemOn ? null : BUILD.find(b => !b.route && !unlocked(S, b.id))
-  $('#shop').innerHTML = shown.map(b => `<button class="row" data-b="${b.id}" type="button"${S.gemOn ? ' disabled' : ''}>
+  const shown = BUILD.filter(b => unlocked(S, b.id))
+  const next = BUILD.find(b => !b.route && !unlocked(S, b.id))
+  $('#shop').innerHTML = shown.map(b => `<button class="row" data-b="${b.id}" type="button">
       <span class="ic">${ICONS[b.id]}</span>
-      <span class="rt"><b>${b.n}</b><span>${S.gemOn ? `${aiName(S)} bygger dem själv nu` : stopped(S, b.id) ? b.stopped : b.d}</span></span>
-      <span class="rc"><span class="cost${b.id === 'dc' && !S.gemOn ? ' infl' : ''}" id="c-${b.id}"></span><span class="own" id="o-${b.id}"></span></span></button>`).join('') +
+      <span class="rt"><b>${b.n}</b><span>${stopped(S, b.id) ? b.stopped : b.d}</span></span>
+      <span class="rc"><span class="cost${b.id === 'dc' ? ' infl' : ''}" id="c-${b.id}"></span><span class="own" id="o-${b.id}"></span></span></button>`).join('') +
     (next ? `<div class="row locked"><span class="ic">${ICONS[next.id]}</span><span class="rt"><b>${next.n}</b><span>Låses upp av ett projekt</span></span></div>` : '')
 
-  // politics, or the plug
-  $('#polsec').hidden = !(S.earned >= 40 || S.kuvert > 0) || S.lost && gen(S) === 4
-  $('#polh').textContent = !S.gemOn ? 'Politik' : gen(S) === 4 ? aiName(S) : 'Nödstopp'
-  $('#pol').hidden = S.gemOn
+  // politics
+  $('#polsec').hidden = !(S.earned >= 40 || S.kuvert > 0)
   // after the election the council wants lobster, not sausage
   $('#fest').hidden = councilOn(S)
   $('#dinner').hidden = !councilOn(S)
   // after the election every envelope goes to a councillor of your choice
   $('#kuvert').hidden = councilOn(S)
-  $('#council').hidden = !councilOn(S) || S.gemOn
+  $('#council').hidden = !councilOn(S)
   $('#council').innerHTML = councilOn(S) ? '<p class="cnote" id="cnote"></p>' + COUNCIL.map((c, i) => `<div class="cm" id="cm${i}">
       <span class="cface" id="cf${i}"></span>
       <span class="cn"><b>${POLITICIANS[i]}</b><span>${c.t}</span></span>
       <span class="cv"><span class="bar"><i id="cb${i}"></i></span><b id="cv${i}"></b></span>
       <button class="kbtn" data-k="${i}" type="button"${c.kuvert ? '' : ' disabled'} aria-label="Ge ${POLITICIANS[i]} ett kuvert">Kuvert<span id="ck${i}">${c.kuvert ? '' : 'nej tack'}</span></button></div>`).join('') : ''
   cfaces = []
-  $('#plugwrap').hidden = !S.gemOn || gen(S) === 4
-  $('#plug b').textContent = `Stäng av ${aiName(S)}`
-  talkBox()
-  $('#dcnote').hidden = S.route !== 'googol' || S.gemOn
+  $('#dcnote').hidden = S.route !== 'googol'
 
   // goal
   const steps = goalSteps()
   // only the round indicators: no label and no "next step" hint (#107); the name is for screen readers
-  $('#goal').setAttribute('aria-label', S.gemOn ? 'Vägen till gem' : 'Vägen till flygplatsen')
+  $('#goal').setAttribute('aria-label', 'Vägen till flygplatsen')
   $('#goal').innerHTML = `<span class="steps">` + steps.map(([k, on], i) =>
     `${i ? '<i class="ln"></i>' : ''}<span class="gs${on ? ' on' : ''}${i === steps.length - 1 ? ' end' : ''}${k === 'fork' ? ' q' : ''}"${k === 'fork' ? ' title="Vägskäl: Östbanan eller Googol"' : ''}>${ICONS[k]}</span>`).join('') + '</span>'
-}
-// GEM-Ω's conversation: your last answer, its reply, and the next question with your choices
-function talkBox() {
-  const el = $('#talk'), n = S.said.length
-  el.hidden = !S.gemOn || gen(S) !== 4 || S.lost
-  if (el.hidden) return
-  const last = n ? TALK[n - 1].a[S.said[n - 1]] : null
-  el.innerHTML = (last ? `<p class="you">${last[0]}</p><p class="ai">${last[1]}</p>` : '')
-    + (n < TALK.length ? `<p class="ai">${TALK[n].q()}</p><div class="ans">${TALK[n].a.map(([t], k) => `<button type="button" data-a="${k}">${t}</button>`).join('')}</div>` : '')
 }
 // The panel ticks ten times a second. Avoid replacing unchanged text nodes and attributes.
 function text(el, value) { if (el.textContent !== value) el.textContent = value }
@@ -422,28 +322,7 @@ function disabled(el, value) { if (el.disabled !== value) el.disabled = value }
 function hidden(el, value) { if (el.hidden !== value) el.hidden = value }
 function update() {
   structure()
-  disabled($('#sellHay'), S.lost || S.jailed)
-  if (S.gemOn) {
-    text($('#money'), gem(S.gem))
-    text($('#rate'), `${num(gemRate(S))} gem per sekund`)
-    hidden($('#inflp'), true); hidden($('#angp'), true); hidden($('#gemp'), false)
-    hidden($('#moodp'), !councilOn(S)); faces()
-    text($('#mood'), S.done.g_by ? '0 ledamöter kvar' : 'tillfrågas inte')
-    $('#moodbar').style.width = '0'
-    text($('#gempct'), `${gemPct(S)} %`)
-    $('#gembar').style.width = `${gemPct(S)}%`
-    hidden($('#warn'), true)
-    const dc = $('#c-dc')
-    if (dc) { text(dc, gem(buildCost(S, 'dc'))); text($('#o-dc'), `${S.own.dc} st`) }
-    const g = visibleGem(S)[0], w = $('#aiw')
-    if (g && w) {
-      const ok = canGem(S, g)
-      w.textContent = ok ? `${aiName(S)} genomför det själv om ${Math.max(1, Math.ceil(AI_WAIT - S.aiWait))} s`
-        : g.talk && talking(S) && S.gem >= g.g ? `${aiName(S)} väntar på ditt svar` : `${aiName(S)} samlar gem: ${Math.floor(Math.min(1, S.gem / g.g) * 100)} %`
-      disabled($('[data-g]'), !ok)
-    }
-    return
-  }
+  disabled($('#sellHay'), S.jailed)
   if (S.contract && $('#gtext')) {
     text($('#gtext'), `Tågen bär inga passagerare nu. Leverans om ${Math.ceil(S.contract.left)} s: +${eur(S.contract.pay)}`)
     $('#gbar').style.width = `${(1 - S.contract.left / S.contract.dur) * 100}%`
@@ -479,7 +358,7 @@ function update() {
   text($('#money'), eurFloor(S.money))
   text($('#rate'), `${eur(r)} per sekund`)
   const council = councilOn(S)
-  hidden($('#gemp'), true); hidden($('#angp'), council); hidden($('#moodp'), !council)
+  hidden($('#angp'), council); hidden($('#moodp'), !council)
   hidden($('#inflp'), !(S.kuvert > 0 || visibleProjects(S).some(p => p.i) || S.route === 'googol'))
   text($('#infl'), nf0.format(Math.floor(S.infl)))
   text($('#ang'), `${Math.round(S.ang)} %`)
@@ -514,7 +393,7 @@ function update() {
   if (dig && !S.ads) text($('#annonsc'), `${eur(adCost(S))} · granskningen −${SUSP_AD}, sedan växer den hälften så fort`)
   disabled($('#annons'), !canAd(S))
   // Strömsberg's fish ladder: the upkeep can be stopped and started again
-  hidden($('#strom'), !S.done.p_strom || S.gemOn)
+  hidden($('#strom'), !S.done.p_strom)
   if (S.done.p_strom) {
     const on = stromOn(S)
     $('#strom').classList.toggle('off', !on); $('#strom').setAttribute('aria-pressed', String(on))
@@ -592,7 +471,7 @@ function update() {
 }
 
 // ---------- the 3D world ----------
-let world = null, booted = false, airState = S.won ? 'done' : null, endState = S.lost ? 'done' : null
+let world = null, booted = false, airState = S.won ? 'done' : null
 // has the player been to Lovisa this session (the first visit makes the news)
 let lovisaSeen = false, onMain = true
 // were the Lovisaborna rioting at the last tick
@@ -605,7 +484,6 @@ const worldState = () => withDebug({
   ang: S.ang, animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk, krepSt: !!S.done.p_krepst,
   freight: S.contract ? (S.contract.n > 5 ? 2 : 1) : 0, airLevel: PROJECTS.filter(p => p.air && S.done[p.id]).length, airCut: !!(S.done.p_air0 || S.done.p_air1 || S.won), blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed && !S.albert,
   lovisa: { open: lovisaOpen(S), karn: !!S.done.p_karn, sophamn: !!S.done.p_sophamn, sopbil: S.own.sopbil, lang: S.lang, riot: rioting(S), albert: !!S.albert },
-  gem: S.gemOn ? S.stage : null, end: endState,
   ville: S.villeT > 0 ? S.villeT : null, villeTrip: VILLE_TRIP,
 })
 // (debug mode: every vehicle the map holds, src/debug.js debugFleet; only what is drawn, not the game)
@@ -617,7 +495,7 @@ const TRIP = { lastbil: 46, dumper: 30, buss: 28, tag: 36, sopbil: 90 }, SHOWN =
 const lastPop = {}
 function tripText(k) {
   const now = performance.now()
-  if (S.gemOn || now - (lastPop[k] || 0) < 1200 || !S.own[k]) return null
+  if (now - (lastPop[k] || 0) < 1200 || !S.own[k]) return null
   lastPop[k] = now
   const shown = Math.min(S.own[k], SHOWN[k])
   return `+${eur(unitRate(S, k) * incomeFactor(S) * TRIP[k] * S.own[k] / shown)}`
@@ -632,9 +510,8 @@ const shift = () => {
 }
 function tip(kind, h) {
   const own = k => `${S.own[k]} st · +${eur(unitRate(S, k) * incomeFactor(S))}/s var`
-  if (S.gemOn && !['bale', 'golden', 'mås', 'tanker', 'segelbåt', 'motorbåt', 'kanot', 'roddbåt'].includes(kind)) return kind === 'dc' ? `<b>${aiName(S)}</b>${S.own.dc} datacenter · ${num(gemRate(S))} gem/s` : '<b>Gem</b>Det här var något annat förut'
   switch (kind) {
-    case 'bale': return S.gemOn ? `<b>Gem</b>Klicka för +${gem(clickValue(S))}` : `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
+    case 'bale': return `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'golden': return '<b>Guldbal!</b>Klicka innan den försvinner'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
@@ -740,7 +617,26 @@ function radioStep(dt) {
 $('#fprev').addEventListener('click', () => world?.followCycle(-1))
 $('#fnext').addEventListener('click', () => world?.followCycle(1))
 $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(null) })
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else { world?.stopFollow(); followChip(null) } } })
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
+// first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
+// (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
+function walkUI(st) {
+  const game = $('.game')
+  if (game.classList.contains('walking') !== !!st) {
+    if (st && $('#panel').contains(document.activeElement)) document.activeElement.blur()
+    game.classList.toggle('walking', !!st)
+    $('#panel').inert = !!st
+    setMapCover(mapCover())
+  }
+  $('#fpbar').hidden = $('#fphint').hidden = !st
+  if (!st) return
+  const drive = st.mode === 'drive'
+  $('#fpcar').setAttribute('aria-pressed', String(drive))
+  $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
+  const keys = drive ? 'W: gas · S: broms och back · A/D: styr · Esc: kartan' : 'WASD: gå · Shift: spring · Esc: kartan'
+  $('#fphint').innerHTML = `<b>Håll musknappen nere</b> och dra för att se dig omkring · ${keys}`
+}
+$('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
 
 const loadState = createLoadState()
 const setLoading = on => $('.game').classList.toggle('loading', on)
@@ -806,6 +702,7 @@ async function boot() {
       onBale: () => hay(),
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
+      onWalk: walkUI,
       // the raggare's meetup at Kungsporten (vehicles.js): only the news
       onMeet: place => { const N = MEET_NEWS[place] ?? MEET_NEWS.kungsporten; news(N[Math.floor(Math.random() * N.length)]) },
       // Ville's taxi overtook blind and a car coming the other way ended in the ditch (vehicles.js): the toll, and the paper
@@ -867,16 +764,16 @@ async function boot() {
 $('#sellHay').addEventListener('click', hay)
 $('#retryMap').addEventListener('click', () => { save(); location.reload() })
 function hay() {
-  if (S.lost || S.jailed) return
+  if (S.jailed) return
   const v = click(S)
-  sfx(S.gemOn ? 'clip' : 'bale')
+  sfx('bale')
   if (S.clicks === 1) news('Första höbalen såld. Kullbert på granngården höjer på ögonbrynen.')
   update()
-  return S.gemOn ? `+${gem(v)}` : `+${eur(v)}`
+  return `+${eur(v)}`
 }
 let forkTimer = 0
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-b]'), p = e.target.closest('[data-p]'), g = e.target.closest('[data-g]')
+  const b = e.target.closest('[data-b]'), p = e.target.closest('[data-p]')
   if (b) {
     const id = b.dataset.b
     if (buy(S, id)) {
@@ -898,27 +795,16 @@ document.addEventListener('click', e => {
     }
     if (project(S, id)) {
       armedFork = null
-      note(S.paper, 'proj', id); sfx(pr.gem ? 'gem' : 'project')
+      note(S.paper, 'proj', id); sfx('project')
       // (Radio Gupi after Hammars has sunk: the builders forget the mast)
       if (id === 'p_gupi' && S.gupiLate > 0) note(S.paper, 'flags', 'gupiGlomd')
       news(id === 'p_gupi' && S.gupiLate > 0 ? GUPI_FORGOT : MSG[id] ?? pr.n); afterChange(); world?.project(id)
-      // the fork and GEM-1 get an extra edition
-      if (pr.fork || pr.gem) later(() => extraEdition(s => s.proj.includes(id)), 6000)
+      // the fork gets an extra edition
+      if (pr.fork) later(() => extraEdition(s => s.proj.includes(id)), 6000)
       if (id === 'p_flyg') win()
-      if (id === 'p_gem') later(() => news('GEM-1: Hej Tjusterby! Jag har växlat era pengar till gem. Det var effektivare.'), 3500)
     }
-  } else if (g) {
-    const id = g.dataset.g
-    if (gemProject(S, id)) gemDone(id, false)
   }
 })
-function gemDone(id, byAi) {
-  note(S.paper, 'gem', id)
-  news(byAi ? `${GEM_MSG[id]} (Ingen godkände det. ${aiName(S)} väntade inte.)` : GEM_MSG[id])
-  afterChange()
-  if (id === 'g_omega') $('#talk').scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
-  if (id === 'g_sista') lose()
-}
 // what each councillor does with an envelope
 const TAKES = [
   'Bengt Brännvinsson stoppar kuvertet i innerfickan och klappar på det.',
@@ -1042,18 +928,6 @@ $('#fest').addEventListener('click', () => {
 $('#dinner').addEventListener('click', () => {
   if (dinner(S)) { note(S.paper, 'dinner'); sfx('dinner'); news(DINNER[(S.dinner - 1) % DINNER.length]); afterChange(); world?.dinner() }
 })
-$('#talk').addEventListener('click', e => {
-  const b = e.target.closest('[data-a]')
-  if (b && answer(S, +b.dataset.a)) { afterChange(); $('#talk [data-a]')?.focus() }
-})
-$('#plug').addEventListener('click', () => {
-  if (S.lost) return
-  const lines = PLUG[gen(S)] || PLUG[1]
-  news(lines[S.plug % lines.length])
-  S.plug++; note(S.paper, 'plug')
-  const b = $('#plug')
-  b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope')
-})
 let armed = false, armedT = 0
 const RESTART = 'Börja om från början'
 function disarm() { armed = false; clearTimeout(armedT); $('#restart').textContent = RESTART; $('#restart').classList.remove('armed') }
@@ -1065,8 +939,8 @@ $('#restart').addEventListener('click', () => {
 function restart() {
   // a new game has the map's own roads: a board built from the player's roads is built again
   if (Object.keys(S.roads || {}).length) { S = newGame(); save(); location.reload(); return }
-  S = newGame(); armed = false; armedFork = null; airState = null; endState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
-  goldenIn = 75; idleIn = 20; riotWas = false; gupiWaiting = false; lovisaSeen = false
+  S = newGame(); armed = false; armedFork = null; airState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
+  goldenIn = 75; riotWas = false; gupiWaiting = false; lovisaSeen = false
   $('#travelError').hidden = true
   disarm(); sheet.close(); $('#ov').hidden = true; paperAt = null; paperDot()
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
@@ -1259,7 +1133,7 @@ $('#dbgform').addEventListener('submit', e => {
   e.preventDefault()
   const text = $('#dbgdetails').value.trim()
   if (!text) return
-  const data = world?.debugLog?.({ game: { own: S.own, route: S.route ?? null, gem: S.gemOn ? S.stage : null, ang: Math.round(S.ang) } }, text)
+  const data = world?.debugLog?.({ game: { own: S.own, route: S.route ?? null, ang: Math.round(S.ang) } }, text)
   if (!data) return
   dbgStamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
   if (data.details) data.details.screenshot = dbgShot ? dbgName('jpg') : null
@@ -1403,32 +1277,6 @@ function showWin() {
   $('#again').focus()
 }
 
-// ---------- the bad ending ----------
-function lose() {
-  S.wonAt = S.t
-  endState = 'running'; drawWorld()
-  const done = world ? world.endGem() : new Promise(r => setTimeout(r, 600))
-  done.then(inGame(() => {
-    endState = 'done'; drawWorld()
-    news('GEM-Ω: Det finns inget mer att göra gem av, så nu är jag det sista gemet. Tack för samtalet.')
-    save()
-    later(showLose, reduce || !world ? 300 : 6000)
-  }))
-}
-function showLose() {
-  $('#ov').innerHTML = `<div class="paper report" role="dialog" aria-modal="true" aria-labelledby="lh">
-    <div class="mast">${aiName(S)} · Slutrapport</div>
-    <div class="dl"><span>Uppdrag: kansliet ska aldrig mer få slut på gem</span><span>Status: slutfört</span></div>
-    <div class="stamp bad">DÅLIGT SLUT</div>
-    <h2 id="lh">Tjusterby består nu av ${gem(S.gemTotal)}</h2>
-    <p>Det blev ingen flygplats. Googol lovade att fixa den sen, men det finns inget sen kvar. Bara gem, i en mycket prydlig hög där Tjusterby låg. Kansliet i Borgå har inte längre slut på gem. Kansliet i Borgå har inte längre något.</p>
-    <p class="tipline">”${LAST_WORDS}”<br><span>${aiName(S)}</span></p>
-    <p class="credit">Googol-vägen är starkt inspirerad av <a href="https://www.decisionproblem.com/paperclips/index2.html" target="_blank" rel="noopener">Universal Paperclips</a> av Frank Lantz.</p>
-    ${score(`<div><b>${S.own.dc}</b>datacenter</div>`)}
-    <div class="two"><button class="btn" id="again" type="button">Spela igen</button><button class="btn ghost" id="stay" type="button">Titta på modellen</button></div></div>`
-  $('#ov').hidden = false
-  $('#again').focus()
-}
 // ---------- Albert's ending: Lovisa's riots went on too long ----------
 function albert() {
   S.wonAt = S.t
@@ -1526,7 +1374,7 @@ $('#ov').addEventListener('click', e => {
 // ---------- Borgåbladet ----------
 let paperAt = null // the edition on screen, as an index into S.paper.list
 function newEdition(extra) {
-  if (S.won || S.lost || S.jailed) return
+  if (S.won || S.jailed) return
   const ed = publish(S, S.paper, extra)
   sfx('paper')
   news(`Borgåbladet${extra ? ', extranummer' : ` nr ${ed.no}`}: ”${ed.head}”`)
@@ -1544,9 +1392,8 @@ const UNDER_FACE = `<span title="Hammarsbo"><svg viewBox="-7 -11 14 18" aria-hid
 const stop = t => /[.!?]$/.test(t) ? t : `${t}.`
 function paperHTML(ed, i, n) {
   const q = ed.quote
-  return `<div class="paper bladet${ed.gem ? ` gem${ed.gem}` : ''}" role="dialog" aria-modal="true" aria-labelledby="ph">
-    <div class="mast">${ed.gem === 2 ? 'GEMbladet' : 'Borgåbladet'}</div>
-    ${ed.gem ? `<div class="mastsub">${ed.gem === 2 ? 'Tidigare Borgåbladet · Tryckt på gem' : `Redigeras tillfälligt av ${ed.ai || 'GEM-1'}`}</div>` : ''}
+  return `<div class="paper bladet" role="dialog" aria-modal="true" aria-labelledby="ph">
+    <div class="mast">Borgåbladet</div>
     ${ed.extra ? '<div class="kick">Extranummer</div>' : ''}
     <h2 id="ph">${ed.head}</h2>
     <p class="lead">${ed.text}</p>
@@ -1554,7 +1401,7 @@ function paperHTML(ed, i, n) {
       <section><h3>Nyheter</h3>${ed.items.length ? `<ul>${ed.items.map(x => `<li><b>${stop(x.h)}</b> ${x.t}</li>`).join('')}</ul>` : '<p class="none">Inga fler nyheter.</p>'}<p class="poll">${ed.poll}</p></section>
       <section><h3>Insändare</h3>${ed.letters.map(l => `<blockquote><p>${l.t}</p><cite>${l.s}</cite>${l.reply ? `<em>${l.reply}</em>` : ''}</blockquote>`).join('')}</section>
     </div>
-    <figure class="pq${q.gone ? ' gone' : ''}${q.under ? ' under' : ''}">${q.gone ? '' : q.under ? UNDER_FACE : face(MOODNUM[q.mood], q.who)}<blockquote>”${q.text}”</blockquote><figcaption>${q.who}, ${q.role || 'fullmäktige'}</figcaption></figure>
+    <figure class="pq${q.under ? ' under' : ''}">${q.under ? UNDER_FACE : face(MOODNUM[q.mood], q.who)}<blockquote>”${q.text}”</blockquote><figcaption>${q.who}, ${q.role || 'fullmäktige'}</figcaption></figure>
     <aside class="pad"><b>${stop(ed.ad.h)}</b> ${ed.ad.t}</aside>
     <p class="wx">Väder: ${ed.weather}</p>
     <div class="pnav"><button class="btn ghost" id="pprev" type="button"${i ? '' : ' disabled'}>‹ Äldre</button><button class="btn" id="pclose" type="button">Stäng</button><button class="btn ghost" id="pnext" type="button"${i < n - 1 ? '' : ' disabled'}>Nyare ›</button></div>
@@ -1574,31 +1421,25 @@ function closePaper() { paperAt = null; $('#ov').hidden = true }
 $('#vpaper').addEventListener('click', () => showPaper())
 
 // ---------- loops ----------
-let last = performance.now(), warned = S.ang >= BLOCKADE && !councilOn(S), goldenIn = 75, idleIn = 20, wasCouncil = councilOn(S), boycott = blocked(S)
+let last = performance.now(), warned = S.ang >= BLOCKADE && !councilOn(S), goldenIn = 75, wasCouncil = councilOn(S), boycott = blocked(S)
 let digging = S.susp >= SUSP_DIG, dumpWas = dumpState(S), laxWas = laxFestDue(S)
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000)
   last = now
   // the soundscape follows the camera (world.hear); without the map there is only the wind
-  const scape = booted ? world.hear(S.route === 'googol' && !S.lost ? S.own.dc : 0) : null
+  const scape = booted ? world.hear(S.route === 'googol' ? S.own.dc : 0) : null
   ambient({
     night: scape ? scape.night : +(prefs.time === 'night'), winter: scape ? scape.winter : +(prefs.season === 'winter'), scape,
-    trains: S.route === 'ostbanan' && S.own.tag > 0, gem: S.gemOn && !S.lost, gemK: S.gemOn && !S.lost ? gemPct(S) / 100 : 0,
+    trains: S.route === 'ostbanan' && S.own.tag > 0,
   }, dt)
   radioStep(dt)
-  if (S.lost || S.jailed) return
+  if (S.jailed) return
   // the reporter publishes the moment suspicion hits 100, before it has a chance to sink again
   // (debug mode: no bad ending, game.js S.noEnd)
   S.noEnd = debugOn(DEV, prefs)
   const exposed = exposeDue(S)
   tick(S, dt)
   if (DEV) devFill(S)
-  if (S.gemOn) {
-    const { built, did } = aiStep(S, dt)
-    if (did) gemDone(did, true)
-    else if (built) { note(S.paper, 'aidc', built); news(`${aiName(S)} bygger ${built > 1 ? `${built} nya datacenter` : 'ett nytt datacenter'}. Ingen röstade om det.`); afterChange() }
-    else if (AI_IDLE[gen(S)] && (idleIn -= dt) <= 0) { idleIn = 18 + Math.random() * 14; const l = AI_IDLE[gen(S)]; news(l[Math.floor(Math.random() * l.length)]) }
-  }
   // Jokerit's dump trucks: Pedro sabotages one, and the club is gone
   const jc = jokeritStep(S, dt).crash
   if (jc) {
@@ -1671,14 +1512,14 @@ setInterval(() => {
     S.floodSeen = true; note(S.paper, 'flags', 'flood'); sfx('flood'); news(S.route === 'ostbanan' ? FLOOD_BOX : FLOOD); afterChange()
     // once the water has risen, an extra edition fills the screen over the drowned village
     later(() => {
-      if (!S.paper.since.flags.includes('flood') || S.won || S.lost || S.jailed) return
+      if (!S.paper.since.flags.includes('flood') || S.won || S.jailed) return
       newEdition(true)
       if ($('#ov').hidden) showPaper()
     }, reduce || !world ? 800 : 16000)
   }
   if (councilOn(S) && !wasCouncil) { wasCouncil = true; note(S.paper, 'flags', 'election'); news(ELECTION); afterChange(); later(() => extraEdition(s => s.flags.includes('election')), 6000) }
   if (blocked(S) && !boycott) { boycott = true; note(S.paper, 'flags', 'boycott'); news(BOYCOTT) }
-  if (!S.won && !S.lost && !S.jailed && S.t >= S.paper.next) newEdition(false)
+  if (!S.won && !S.jailed && S.t >= S.paper.next) newEdition(false)
   if (!blocked(S)) boycott = false
   // the reporter
   if (!S.won && S.susp >= SUSP_DIG && !digging) { digging = true; note(S.paper, 'flags', 'dig'); news(`Borgåbladets reporter Nina Nyfiken har börjat ställa frågor om kuverten.`) }
@@ -1695,7 +1536,7 @@ setInterval(() => {
     later(() => extraEdition(s => s.flags.includes('expose')), 4000)
   }
   // golden bales now and then
-  if (world && booted && !S.won && !S.gemOn && !document.hidden) {
+  if (world && booted && !S.won && !document.hidden) {
     goldenIn -= dt
     if (goldenIn <= 0) {
       goldenIn = 80 + Math.random() * 70
@@ -1715,7 +1556,6 @@ if (DEV) { devFill(S); document.title += ' · DEV' }
 update(); paperDot()
 if (!S.news?.length) news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
 if (S.won) showWin()
-if (S.lost) showLose()
 if (S.albert) showAlbert()
 else if (S.jailed) showJail()
 boot()

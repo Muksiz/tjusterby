@@ -49,7 +49,7 @@ function treeHash(x, z) {
 }
 
 // Weld duplicate vertices in a template geometry (and drop unused vertices) so merged chunks use minimal vertices
-// and fit cleanly in Uint16 index buffers. Averaged outward normals stay unit-length for flatShading and gem.js.
+// and fit cleanly in Uint16 index buffers. Averaged outward normals stay unit-length for flatShading.
 function weldTemplate(geo, palette) {
   const pos = geo.attributes.position, nor = geo.attributes.normal, idx = geo.index
   const map = new Map(), pOut = [], nOut = [], iOut = [], tint = []

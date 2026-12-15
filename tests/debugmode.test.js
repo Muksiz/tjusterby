@@ -12,7 +12,7 @@ const W = 1000, H = 800
 
 describe('debug mode over a built world', () => {
   let B, dm, labels, tags, followed, camera
-  const step = (n, t0 = 0) => { for (let i = 0; i < n; i++) { const t = t0 + i * .1; B.vehicles.update(t, .1, false, null, 0); dm.update(t, .1, false) } }
+  const step = (n, t0 = 0) => { for (let i = 0; i < n; i++) { const t = t0 + i * .1; B.vehicles.update(t, .1, false, 0); dm.update(t, .1) } }
   // where a point is on the (W by H) screen
   const screen = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H] }
   beforeAll(() => {
@@ -82,7 +82,7 @@ describe('debug mode over a built world', () => {
     expect(n).toBeDefined()
     expect(dm.click(n.s[0], n.s[1] + 8, false)).toBe(true)
     expect(followed?.userData.kind).toBe('korsning')
-    dm.update(40, .1, false)
+    dm.update(40, .1)
     const st = dm.stats()
     expect(st.sel.cross).toBe(true)
     expect(st.sel.id).toBe(n.l.text)
@@ -98,7 +98,7 @@ describe('debug mode over a built world', () => {
     if (far) {
       expect(followed.userData.kind).toBe('bil')
       expect(followed.position.x).toBeCloseTo(c.x, 3)
-      dm.update(41, .1, false)
+      dm.update(41, .1)
       expect(dm.stats().sel?.cross).not.toBe(true)
     }
     followed = was

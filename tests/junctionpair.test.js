@@ -22,7 +22,7 @@ describe('junctions close together: one junction to a car', () => {
     for (const c of cars) { const ns = c.P.nodes.map(J => J.node); expect(Math.abs(ns.indexOf(A) - ns.indexOf(Bn))).toBe(1) }
     const stood = cars.map(() => 0), most = cars.map(() => 0), past = cars.map(() => false)
     for (let i = 0; i < secs * 10; i++) {
-      V.update(i * .1, .1, false, null, 0)
+      V.update(i * .1, .1, false, 0)
       cars.forEach((c, k) => {
         stood[k] = c.v < .3 ? stood[k] + .1 : 0; most[k] = Math.max(most[k], stood[k])
         const last = Math.max(...[A, Bn].map(n => P0[k].nodes.findIndex(J => J.node === n)))

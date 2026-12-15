@@ -151,7 +151,7 @@ export function debugMode(ctx) {
       return false
     },
     // each frame (t: the clock, s): the followed vehicle's state, its way ahead, the marks, the ids, the log
-    update(t, dt, frozen) {
+    update(t, dt) {
       if (!dbg.on) return
       if (carProxy.userData.car) moveProxy()
       const f = follow.get()
@@ -162,7 +162,7 @@ export function debugMode(ctx) {
       // (zoomed in: every vehicle near what the camera looks at wears its id, red while held, magenta when stuck)
       if ((tagT += dt) >= .1) { tagT = 0; drawTags() }
       // the log, twice a second: who is held up where and why, and who drove through or took the way
-      if (!frozen) this.sample(t, dt)
+      this.sample(t, dt)
     },
     // (the log alone, also from the dev tools' fast-forward, index.js debugStep)
     sample(t, dt) {

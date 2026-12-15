@@ -12,7 +12,6 @@ import { uniform, renderGroup, instancedBufferAttribute } from 'three/tsl'
 import { WorldStandardMaterial, standardMat, inViewZ } from '../src/world/material.js'
 import { snowify, roadSnowify, buildWinter, snowUniforms } from '../src/world/winter.js'
 import { buildSnowGlobe } from '../src/world/snowglobe.js'
-import { gemify } from '../src/world/gem.js'
 import { clipUnderLots } from '../src/world/kit.js'
 import { waterShader, waterNormals, waterTime, waterSky } from '../src/world/watershader.js'
 import { createTerrain } from '../src/world/terrain.js'
@@ -98,12 +97,10 @@ describe('WorldStandardMaterial', () => {
     const u = uniform(1)
     m.userData.uCustom = u
     snowify(m)
-    gemify(m)
 
     const cloned = m.clone()
     expect(cloned).toBeInstanceOf(WorldStandardMaterial)
     expect(cloned.fx.snow?.key).toBe('snow2')
-    expect(cloned.fx.gem?.key).toBe('gem1')
     expect(cloned.userData.uCustom).toBe(u)
     expect(cloned.customProgramCacheKey()).toBe(m.customProgramCacheKey())
   })
@@ -111,12 +108,11 @@ describe('WorldStandardMaterial', () => {
   test('customProgramCacheKey differentiates every shader feature combination', () => {
     const base = standardMat({ color: 0xffffff })
     const snowOnly = standardMat({ color: 0xffffff }); snowify(snowOnly)
-    const gemOnly = standardMat({ color: 0xffffff }); gemify(gemOnly)
-    const both = standardMat({ color: 0xffffff }); snowify(both); gemify(both)
-    const lots = standardMat({ color: 0xffffff }); clipUnderLots(lots); gemify(lots)
+    const lots = standardMat({ color: 0xffffff }); clipUnderLots(lots)
+    const both = standardMat({ color: 0xffffff }); snowify(both); clipUnderLots(both)
 
-    const keys = new Set([base, snowOnly, gemOnly, both, lots].map(m => m.customProgramCacheKey()))
-    expect(keys.size).toBe(5)
+    const keys = new Set([base, snowOnly, lots, both].map(m => m.customProgramCacheKey()))
+    expect(keys.size).toBe(4)
   })
 })
 
@@ -129,33 +125,32 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
     const lang = isWebGPU ? 'WGSL' : 'GLSL'
 
     test(`compiles all world, nature, water, particle, sky and refinery TSL pipelines to ${lang}`, () => {
-      // 1. Standard + snow + gem (mesh & instanced)
+      // 1. Standard + snow (mesh & instanced)
       const mStd = standardMat({ vertexColors: true, roughness: .72 })
-      snowify(mStd); gemify(mStd)
+      snowify(mStd)
       const stdOut = compileShaders(new THREE.Mesh(geo, mStd), isWebGPU)
       expect(stdOut.vs.length).toBeGreaterThan(200)
       expect(stdOut.fs.length).toBeGreaterThan(200)
       expect(stdOut.fs).not.toContain('not supported')
 
       if (isWebGPU) {
-        // Verify WGSL uses negated dpdy, and evaluates snow after vertexColor and before gem fwidth
+        // Verify WGSL uses negated dpdy, and evaluates snow after vertexColor
         expect(stdOut.fs).toContain('- dpdy(')
         expect(stdOut.fs.indexOf('DiffuseColor =')).toBeLessThan(stdOut.fs.indexOf('dpdx('))
-        expect(stdOut.fs.indexOf('dpdx(')).toBeLessThan(stdOut.fs.indexOf('fwidth('))
       }
 
       const instOut = compileShaders(new THREE.InstancedMesh(geo, mStd, 4), isWebGPU)
       expect(instOut.vs.length).toBeGreaterThan(200)
       expect(instOut.fs.length).toBeGreaterThan(200)
 
-      // 2. Road + clipUnderLots + gem
+      // 2. Road + clipUnderLots
       const mRoad = standardMat({ color: 0x333333 })
-      clipUnderLots(mRoad); gemify(mRoad)
+      clipUnderLots(mRoad)
       const roadOut = compileShaders(new THREE.Mesh(geo, mRoad), isWebGPU)
       expect(roadOut.fs).toContain('discard')
       // (and the snow on the road that the ploughs clear: sampled from the board's snow texture)
       const mPaved = standardMat({ color: 0x333333 }); mPaved.userData.noSnow = true
-      clipUnderLots(mPaved); roadSnowify(mPaved); gemify(mPaved)
+      clipUnderLots(mPaved); roadSnowify(mPaved)
       expect(mPaved.customProgramCacheKey()).toContain('roadsnow')
       // (its lane's cell on each vertex: roadmesh.js snowTag)
       const pavedGeo = geo.clone(); pavedGeo.setAttribute('snowCell', new THREE.BufferAttribute(new Float32Array(pavedGeo.attributes.position.count * 2), 2))
@@ -164,11 +159,10 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       expect(pavedOut.fs).toMatch(/texture|textureSample/)
       expect(pavedOut.vs.length).toBeGreaterThan(roadOut.vs.length)
 
-      // 3. Water + gem
+      // 3. Water
       const depthTex = new THREE.DataTexture(new Uint8Array(16), 4, 4, THREE.RedFormat, THREE.UnsignedByteType)
       const mWater = standardMat({ color: 0x2c86a0, normalMap: waterNormals(), transparent: true, opacity: .87 })
       waterShader(mWater, depthTex, 4, 4, { x0: 0, z0: 0, w: 100, d: 100 })
-      gemify(mWater)
       const waterOut = compileShaders(new THREE.Mesh(geo, mWater), isWebGPU)
       expect(waterOut.fs.length).toBeGreaterThan(500)
 
@@ -182,17 +176,17 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       const lamps = buildWaterLights([{ x: 0, y: 0, z: 0, dx: 1, dz: 0, color: 0xffffff, w: 1, len: 10 }], { depth: { tex: depthTex, nx: 4, nz: 4, frame: { x0: 0, z0: 0, w: 100, d: 100 } }, ripples: waterNormals() })
       expect(compileShaders(lamps.mesh, isWebGPU).fs.length).toBeGreaterThan(100)
 
-      // 4. Instanced & chunk trees + snow + gem
-      const mTreeInst = crownMat(); snowify(mTreeInst); gemify(mTreeInst)
+      // 4. Instanced & chunk trees + snow
+      const mTreeInst = crownMat(); snowify(mTreeInst)
       expect(compileShaders(new THREE.InstancedMesh(geo, mTreeInst, 4), isWebGPU).vs.length).toBeGreaterThan(200)
-      const mTreeChunk = chunkTreeMat({ sway: true }); snowify(mTreeChunk); gemify(mTreeChunk)
+      const mTreeChunk = chunkTreeMat({ sway: true }); snowify(mTreeChunk)
       expect(compileShaders(new THREE.Mesh(geo, mTreeChunk), isWebGPU).vs.length).toBeGreaterThan(200)
 
-      // 5. Terrain detail + snow + gem
+      // 5. Terrain detail + snow
       const scT = new THREE.Scene()
       const cv = document.createElement('canvas'); cv.width = cv.height = 16
       const ter = createTerrain(scT, { rect: { x0: 0, x1: 64, z0: 0, z1: 64 }, tex: { image: cv, x0: 0, z0: 0, w: 64, h: 64 }, yAt: () => 0 })
-      snowify(ter.material); gemify(ter.material)
+      snowify(ter.material)
       expect(compileShaders(new THREE.Mesh(geo, ter.material), isWebGPU).fs.length).toBeGreaterThan(500)
 
       // 6. Particles (instanced Sprite + PointsNodeMaterial)
@@ -207,7 +201,7 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       expect(compileShaders(flakes, isWebGPU).fs.length).toBeGreaterThan(100)
       const globe = buildSnowGlobe(new THREE.Scene(), [0, 0])
       const globeMats = new Map()
-      globe.group.traverse(o => { if (o.material) { snowify(o.material); gemify(o.material); globeMats.set(o.material, o) } })
+      globe.group.traverse(o => { if (o.material) { snowify(o.material); globeMats.set(o.material, o) } })
       expect(globeMats.size).toBeGreaterThan(8)
       for (const o of globeMats.values()) expect(compileShaders(o, isWebGPU).fs.length).toBeGreaterThan(100)
 
@@ -223,7 +217,7 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       const fl = flareFlame()
       expect(compileShaders(fl.group.children[0], isWebGPU).fs.length).toBeGreaterThan(100)
 
-      // 10. 4-way terrain + infra.js tunnel cut + snow + gem
+      // 10. 4-way terrain + infra.js tunnel cut + snow
       const prevBoard = { ...BOARD }
       setBoard({ x0: -200, x1: 200, z0: -200, z1: 200 })
       try {
@@ -243,13 +237,11 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
         const rail = buildRail(L, scCut)
         rail.attachTerrain({ material: terCut.material, parent: scCut })
         snowify(terCut.material)
-        gemify(terCut.material)
         expect(terCut.material.fx.cut?.key).toMatch(/^cut\d+$/)
         const key4 = terCut.material.customProgramCacheKey()
         expect(key4).toContain('terrain-detail')
         expect(key4).toContain('cut')
         expect(key4).toContain('snow2')
-        expect(key4).toContain('gem1')
         const cutOut = compileShaders(new THREE.Mesh(geo, terCut.material), isWebGPU)
         expect(cutOut.fs).toContain('discard')
         expect(cutOut.fs).not.toContain('not supported')
@@ -305,7 +297,6 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
         for (const sway of [true, false]) {
           const mat = chunkTreeMat({ sway })
           snowify(mat)
-          gemify(mat)
           const { builder } = compileShaders(new THREE.Mesh(geo, mat), isWebGPU)
           expect(builder.observer.hasNode).toBe(false)
           expect(builder.updateNodes).toContain(renderGroup)
@@ -333,11 +324,6 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
           expect(objectNodes.has(snowUniforms.uSnow)).toBe(false)
           expect(objectNodes.has(breeze)).toBe(false)
           expect(objectNodes.has(mat.userData.uSway)).toBe(false)
-
-          // GEM-1 uniformArray buffer also sits in the shared render bind group
-          const renderArrayBufs = renderBg.bindings.filter(b => b.isNodeUniformBuffer)
-          expect(renderArrayBufs.length).toBeGreaterThanOrEqual(1)
-          for (const ab of renderArrayBufs) expect(ab.groupNode).toBe(renderGroup)
 
           // Simulate toggling summer -> winter -> summer and verify the shared UBO reflects every change
           const snowEntry = renderGroupUbo.uniforms.find(u => u.nodeUniform.node === snowUniforms.uSnow)
@@ -503,7 +489,7 @@ describe('tanker ClippingGroup and refinery flareFlame TSL nodes', () => {
     expect(floes).toBeDefined()
     expect(floes.count).toBe(0)
     expect(floes.visible).toBe(false)
-    tanker.update(1, false, false, 0)
+    tanker.update(1, false, 0)
     expect(floes.visible).toBe(false)
   })
 
@@ -661,7 +647,7 @@ describe('WebGPU migration hygiene', () => {
     }
 
     // Advance vehicles so cars are driving along (400..700, 0, 500) directly inside the camera view
-    vehicles.update(1, 0.5, false, null, 0)
+    vehicles.update(1, 0.5, false, 0)
 
     // Every dynamic car InstancedMesh must not be culled (neither frustum-culled by a stale origin sphere nor opted into culling)
     for (const im of dynamicInstanced) {

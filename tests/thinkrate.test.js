@@ -17,7 +17,7 @@ function run(far) {
   let minGap = Infinity, close = 0, looks = 0
   const q = ids.map(i => V.cars[i])
   for (let i = 0; i < SECS / DT; i++) {
-    V.update(i * DT, DT, false, null, 0)
+    V.update(i * DT, DT, false, 0)
     // (the queue's gaps, nose to tail along the road, while both are still short of the junction)
     for (let k = 1; k < q.length; k++) {
       const a = q[k - 1], b = q[k]

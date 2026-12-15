@@ -7,7 +7,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createWorldRenderer } from './material.js'
 import { createBudget } from './budget.js'
 import { walkMatrices, markCasters, CASTER_LAYER } from './scenewalk.js'
-import { setBoard, smooth } from './geo.js'
+import { setBoard } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
 import { loadBoard, paintBoard, roadSurface, railOn } from './board.js'
@@ -60,6 +60,9 @@ import { TIPS, HAULS, TUNNEL, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, snowEnd, tipEn
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
+import { createFirstPerson, meshFootprints } from './firstperson.js'
+import { DEEP } from './walk.js'
+import { KUNGS_FRONT, KUNGS_STORES } from '../assets/buildings/kungsporten.js'
 import { buildAirForest, buildBoats, buildCanoes, buildBeaches, buildGulls } from './nature.js'
 import { buildTanker } from './tanker.js'
 import { HULL } from './voyage.js'
@@ -72,7 +75,6 @@ import { levelPads, padsOf } from './level.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
-import { buildGem, gemifyScene, inGem, stageView } from './gem.js'
 import { RAIL, KREPPELBY, AIR, SIGNS } from '../data.js'
 import { sampleCurve } from './geo.js'
 import { fromOld } from './scale.js'
@@ -493,7 +495,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const box = [Infinity, Infinity, -Infinity, -Infinity]
     for (const id of ids) for (const p of L.net.N.segs[id]?.pts ?? []) { box[0] = Math.min(box[0], p[0] - 16); box[1] = Math.min(box[1], p[1] - 16); box[2] = Math.max(box[2], p[0] + 16); box[3] = Math.max(box[3], p[1] + 16) }
     if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box); plants?.refresh(...box); laneMesh.refresh(...box) }
-    snowifyScene(scene); gemifyScene(scene)
+    snowifyScene(scene)
   }
   for (const o of [sites.bar, sites.gupiLow]) if (o) flood.add(o)
   // the hay bales on the fields nearest Tjusterby (world/towns.js), a click each for a little money (main.js hay), as
@@ -541,8 +543,6 @@ export async function createWorld(container, hooks, opts = {}) {
   // canoes on the smaller lakes and rivers, off the roads and the railway, and out of Hammars (the sea takes it)
   const canoes = buildCanoes(L, scene, { water, waterY, free: (x, z) => L.roadD(x, z) > 3 && L.railD(x, z) > 3 && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 })
   const gulls = buildGulls(scene, oldAt, L.height)
-  // GEM-1's paperclips (world/gem.js), spreading as far over this map as over the board
-  const gem = buildGem(L, scene, emit, { low: curQuality === 'low', k: oldK })
   // the lights' streaks on the water at night (waterlights.js): the houses by the shore, the bridge lamps, Hammars'
   // screen, restaurant and pier, the refinery's flare and the tanker's lamps
   // (each fixed in the world, running (dx, dz) from where it starts)
@@ -570,9 +570,9 @@ export async function createWorld(container, hooks, opts = {}) {
   if (tanker) waterLights.push(...SHIP_LIGHTS.map(({ color }) => ({ x: 0, y: 0, z: 0, dx: 0, dz: 1, color, w: 1.4, len: 15 })))
   const streaks = buildWaterLights(waterLights, { depth: waterLook.depth, ripples: waterLook.ripples })
   scene.add(streaks.mesh)
-  let shipX = NaN, shipZ = NaN, flareOut = false, doused = false
+  let shipX = NaN, shipZ = NaN, doused = false
   // (the lights move with the ship, and go out with the flare and under Hammars' flood)
-  function tendStreaks(refOff) {
+  function tendStreaks() {
     if (tanker) {
       const s = tanker.ship, on = s.visible
       const x = on ? s.position.x : Infinity, z = on ? s.position.z : Infinity
@@ -587,14 +587,12 @@ export async function createWorld(container, hooks, opts = {}) {
         }
       }
     }
-    if (flareLight && refOff !== flareOut) { flareOut = refOff; streaks.set(flareAt, refOff ? null : flareLight) }
     const under = !!flood?.done
     if (under !== doused) {
       doused = under
       for (let i = 0; i < flareAt; i++) if (flood.wet(waterLights[i].x, waterLights[i].z)) streaks.set(i, under ? null : waterLights[i])
     }
   }
-  let frozen = false, endAnim = null
 
   let VW = 1, VH = 1, pxScale = 1, cover = { ...opts.cover }, coverTo = { ...opts.cover }, free = { x: 0, y: 0, w: 1, h: 1 }
 
@@ -709,10 +707,9 @@ export async function createWorld(container, hooks, opts = {}) {
     winter.set(next === 'winter')
     lv?.winter.set(next === 'winter')
   }
-  // (snow first: its patch has to sit inside gemify's, winter.js)
   progress('Förbereder utsikten…', .95)
   await paint()
-  snowifyScene(scene); gemifyScene(scene)
+  snowifyScene(scene)
   // ---------- what the camera hears (world/listen.js) ----------
   const listen = (() => {
     // (the forest as points, from the ground picture: listen.js counts trees a cell; the trees themselves are planted
@@ -769,19 +766,6 @@ export async function createWorld(container, hooks, opts = {}) {
       flood.set(G.flood, !G.animate || reduce)
       if (G.flood && G.animate && !reduce) flyMain(view(hamC[0], hamC[1] + 6, 520, .8, 0), 2.6)
     }
-    // GEM-1: the paperclip front, frozen traffic once the board is gone, the end
-    const gst = G.gem ?? null
-    if (gst !== gem.stage) {
-      gem.set(gst, !G.animate || reduce)
-      if (gst == null) vehicles.unstick()
-      const v = gst === -1 ? [DC_SPOTS[0][0], DC_SPOTS[0][1] - 10, 330 * oldK] : stageView(gst)
-      if (v && G.animate && !reduce) flyMain(view(v[0], v[1], v[2], gst >= 4 ? .8 : .88, 0), 2.6)
-    }
-    frozen = gst != null && gst >= 5
-    container.classList.toggle('gemworld', frozen)
-    if (G.end === 'done') { gem.show(true); sites.sinkDCs(1) }
-    if (!G.end && state.end) { gem.show(false); endAnim = null }
-    state.end = G.end
     // the trucks (fleet.js routes)
     const had = new Set(vehicles.all)
     vehicles.tractors.set(G.traktor); vehicles.tractors.setTurbo(!!G.turbo)
@@ -792,8 +776,8 @@ export async function createWorld(container, hooks, opts = {}) {
     infra.cutRoad('plot', lev >= 1 || G.air === 'done')
     infra.showRoad('Biltemas infart', !!G.biltema)
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
-    // newly spawned fleet vehicles get snow & paperclip shader patches without per-frame scene polling
-    if (vehicles.all.length > had.size) { snowifyScene(scene); gemifyScene(scene) }
+    // newly spawned fleet vehicles get the snow shader patch without per-frame scene polling
+    if (vehicles.all.length > had.size) { snowifyScene(scene) }
     // a vehicle just bought: go and follow it, if it is the first of its kind on the map, or wears Jokerit's sticker
     // (camera.js boughtToFollow: only on the main board, and only the kinds the camera follows)
     if (G.animate && autoFollow) { const o = boughtToFollow(had, vehicles.all, where); if (o) followTo(o) }
@@ -897,6 +881,38 @@ export async function createWorld(container, hooks, opts = {}) {
     return keyTyping(e, a === document.body ? null : a, !!a?.matches?.(':focus-visible'))
   }
   const own = e => e.code.startsWith('Arrow')
+  // ---------- first person (firstperson.js, walk.js) ----------
+  // Zooming in past the closest the map goes steps down to the ground there: WASD walks, the mouse looks round, F (or
+  // the button main.js shows) gets into a car and out again, Esc (main.js) goes back up. Main map only. What blocks
+  // the way is gathered when it starts: the houses, the refinery's tanks and buildings, and the landmarks' and the
+  // game's built places as their meshes stand
+  // (boxes in a place's own frame, [x, z, a] on the map: { x, z, w, d } each, turned with it as three.js turns it)
+  const turned = (at, list) => at ? list.map(b => { const c = Math.cos(at[2]), s = Math.sin(at[2]); return { x: at[0] + b.x * c + b.z * s, z: at[1] - b.x * s + b.z * c, w: b.w, d: b.d, a: at[2] } }) : []
+  // the cathedral (assets/buildings/cathedral.js: the nave on its plinth, the south porch, the north sacristy; its bell
+  // tower as its meshes stand) and Kungsporten's stores, as their models lay them out
+  const landmarkSolids = () => [
+    ...turned(places.sites?.cathedral, [{ x: 0, z: 0, w: 43.2, d: 21.2 }, { x: -12.3, z: 13, w: 8.4, d: 6.8 }, { x: 11.1, z: -12.8, w: 8, d: 6.4 }]),
+    ...meshFootprints([landmarks.catObj?.getObjectByName('bellTower')], drawnY),
+    ...turned(places.sites?.kungsporten, KUNGS_STORES.map(([x, w, d]) => ({ x, z: KUNGS_FRONT - d / 2, w, d }))),
+  ]
+  const fp = createFirstPerson({
+    scene, camera, controls, el, keys, reduce, hooks,
+    ground: drawnY,
+    water: (x, z) => (water(x, z) && waterY(x, z) - drawnY(x, z) > DEEP) || !!(flood?.on && flood.wet(x, z)),
+    roads: () => L.roads,
+    bounds: { x0: S.x0 + 4, z0: S.z0 + 4, x1: S.x1 - 4, z1: S.z1 - 4 },
+    solids: () => [
+      ...allHouses,
+      ...refPlan.footprints().filter(f => f.kind !== 'staff' && f.kind !== 'rack').map(f => f.rect ? { x: (f.rect[0] + f.rect[2]) / 2, z: (f.rect[1] + f.rect[3]) / 2, w: f.rect[2] - f.rect[0], d: f.rect[3] - f.rect[1], a: 0 } : { x: f.x, z: f.z, r: f.r }),
+      ...landmarkSolids(),
+      ...meshFootprints([landmarks.manorObj, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
+    ],
+    night: () => night,
+    letGo: () => { fly = null; if (follow) { follow = null; hooks.onFollow?.(null) } },
+    rect: rectOf,
+    fov: f => { camera.fov = f; frameView() },
+  })
+  el.addEventListener('wheel', e => { if (where === 'main' && !cine && !roadEd && !travelling && (controls.enabled || fp.active)) fp.wheel(e) }, { passive: true })
   // Space: follow the vehicle nearest the middle of the view, or let go of the one followed. While following, the arrows go to the next vehicle that way on the
   // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
   // otherwise)
@@ -922,6 +938,11 @@ export async function createWorld(container, hooks, opts = {}) {
     if (i >= 0) list[i].go()
   }
   addEventListener('keydown', e => {
+    if (fp.active) {
+      // (first person: F gets into the car or out; the map's Space is off)
+      if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
+      if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return }
+    }
     if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) spaceTap(); return }
     if (e.code.startsWith('Arrow') && !mods(e) && !typing(e) && following()) { e.preventDefault(); if (!e.repeat) arrowTo(e.code); return }
     if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
@@ -946,7 +967,7 @@ export async function createWorld(container, hooks, opts = {}) {
   })
   el.addEventListener('pointerleave', () => { mouse = null; overlay.tip(null); el.style.cursor = '' })
   el.addEventListener('pointerup', e => {
-    if (roadEd) return // (the road tools have the clicks)
+    if (roadEd || fp.active) return // (the road tools have the clicks; in first person a click takes the mouse)
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLIP || performance.now() - down.t > 600 || e.button !== 0) return
     let h = pick(e.clientX, e.clientY)
     // (debug mode: a junction's K label, a background car, or near a junction, unless one of the player's vehicles was hit)
@@ -981,7 +1002,7 @@ export async function createWorld(container, hooks, opts = {}) {
   })
   // a double click on the ground flies in to it
   el.addEventListener('dblclick', e => {
-    if (roadEd) return
+    if (roadEd || fp.active) return
     const r = el.getBoundingClientRect()
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
     ray.setFromCamera(ndc, camera)
@@ -993,6 +1014,7 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
   function updateHover() {
     if (!mouse) return
+    if (fp.active) { if (el.style.cursor) el.style.cursor = ''; overlay.tip(null); return }
     if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
     let h = pick(mouse.x, mouse.y)
     if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'golden' && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, rectOf()); if (g) h = { kind: 'mås', obj: g } }
@@ -1023,7 +1045,7 @@ export async function createWorld(container, hooks, opts = {}) {
 
   // ---------- every frame ----------
   let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0, cpuAt = 0, cpuSum = 0, checkStill = null, stillAt = 0
-  const off = new THREE.Vector3(), shakeOff = new THREE.Vector3()
+  const off = new THREE.Vector3()
   function frame(now) {
     requestAnimationFrame(frame)
     cpuAt = performance.now()
@@ -1046,12 +1068,16 @@ export async function createWorld(container, hooks, opts = {}) {
     if (fall !== autumn.value) autumn.value = reduce ? fall : clamp(autumn.value + (fall ? dt : -dt) / 2.5, 0, 1)
     const green = +(season === 'spring')
     if (green !== spring.value) spring.value = reduce ? green : clamp(spring.value + (green ? dt : -dt) / 2.5, 0, 1)
-    weather.update(dt, tod, season, reduce, frozen)
+    weather.update(dt, tod, season, reduce)
     wetGround.value = weather.wet
     // a scripted camera (cinematic) overrides flights and following
     lockControls(!!(follow || fly?.follow))
+    // (first person ends at once when something else takes the camera: a cinematic, the road tools, the other board)
+    if (fp.active && (cine || roadEd || where !== 'main' || travelling)) fp.leave(true)
     if (cine) { fly = follow = null; setView(cine(dt)) }
-    if (fly) {
+    // (first person poses the camera itself: firstperson.js)
+    const firstPerson = fp.frame(dt)
+    if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
       if (fly.follow) fly.follow.getWorldPosition(fly.to.target)
       const k = easeInOut(fly.t), a = fly.from, b = fly.to
@@ -1068,14 +1094,14 @@ export async function createWorld(container, hooks, opts = {}) {
       }
     }
     // (the keyboard moves the camera: that lets go of a vehicle or gull followed, or stops a flight, as a drag would)
-    if (!cine && keyStep(keys, camera.position, controls.target, dt, null, { min: controls.minDistance, max: controls.maxDistance })) {
+    if (!cine && !firstPerson && keyStep(keys, camera.position, controls.target, dt, null, { min: controls.minDistance, max: controls.maxDistance })) {
       fly = null
       if (follow) { follow = null; hooks.onFollow?.(null) }
     }
-    controls.update()
+    if (!firstPerson) controls.update()
     // Keep the camera clear of the ground and glide controls.target onto the ground along the view ray so flying or
     // panning stays level without bumping camera.position.y over distant terrain; skip during cine/fly/follow.
-    if (!cine && !fly && !follow) {
+    if (firstPerson) { /* walk.js keeps it on the ground */ } else if (!cine && !fly && !follow) {
       groundCamera(camera.position, controls.target, groundHere, dt, { min: controls.minDistance, max: controls.maxDistance })
     } else if (follow) {
       const floor = groundHere(camera.position.x, camera.position.z) + CAM_CLEARANCE
@@ -1100,7 +1126,7 @@ export async function createWorld(container, hooks, opts = {}) {
     waterSky.value.copy(scene.background).lerp(hemi.color, .5).multiplyScalar(hemi.intensity * .9)
     // (the northern lights shine in it too)
     waterSky.value.lerp(auroraWater, rare.aurora * night * (1 - weather.cloud) * .65)
-    if (!reduce && !frozen) { waterTime.value = clock; waterLook.update(clock) }
+    if (!reduce) { waterTime.value = clock; waterLook.update(clock) }
     night = lights.night
     streaks.update(night, winterK, reduce ? 0 : clock)
     drawWeather(weather, dt, reduce ? 0 : clock, camera.position, controls.target, dist,
@@ -1123,7 +1149,7 @@ export async function createWorld(container, hooks, opts = {}) {
     emit.setLight(sky.tint)
     clock += dt
     const windy = !reduce && curQuality === 'high'
-    if (windy && !frozen) wind.value = clock
+    if (windy) wind.value = clock
     updateBreeze(wind.value, autumn.value, winterK, windy)
     // (a car park can move, sink with Hammars or be hidden)
     updateLotClips()
@@ -1135,7 +1161,7 @@ export async function createWorld(container, hooks, opts = {}) {
       winterK = lv.winter.update(dt, camera, dist, pxScale, night, weather.snow)
       lv.emit.setLight(sky.tint)
       lv.scene.environmentIntensity = scene.environmentIntensity
-      waiting = lv.update(clock, frozen ? 0 : dt, night, reduce, { eye: camera.position, at: controls.target, dist, camera })
+      waiting = lv.update(clock, dt, night, reduce, { eye: camera.position, at: controls.target, dist, camera })
       lv.overlay.update(camera, VW, VH, dt)
       renderer.render(lv.scene, camera)
       frames++
@@ -1144,8 +1170,7 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     lv?.winter.update(dt, camera, dist, pxScale, night, weather.snow)
     winterK = winter.update(dt, camera, dist, pxScale, night, weather.snow)
-    // (its glass and its snow go when GEM-1's paperclips take it)
-    globe.update(frozen ? 0 : dt, { pxScale, night, gone: gem.stage != null && inGem(...globeAt) })
+    globe.update(dt, { pxScale, night })
     chimneySmoke(dt, camera.position, winter.on)
     balconySmokers(dt, camera.position, night)
     emit.update(dt, reduce)
@@ -1160,29 +1185,26 @@ export async function createWorld(container, hooks, opts = {}) {
       if (Math.random() < dt * 30) emit.puff(f.x, f.y + 1, f.z, { color: 0xa88a62, size: 4, grow: 10, life: 1.8, rise: 2, drift: 3 })
       if (railState.p >= 1) { railAnim = null; hooks.onRailDone?.() }
     }
-    gem.update(dt, reduce, elapsed)
     // the refinery (animated flare, day/night workers and stacks) and the sea (tanker, boats, gulls, anglers)
-    const refOff = gem.stage != null && gem.stage >= 3
-    refinery.update(clock, night, refOff, reduce)
-    tanker?.update(clock, refOff, reduce, winterK)
-    tendStreaks(refOff)
-    if (!reduce && !frozen) boats(clock, gem.stage != null ? inGem : null)
-    if (!frozen) gulls(clock, night, reduce)
+    refinery.update(clock, night, reduce)
+    tanker?.update(clock, reduce, winterK)
+    tendStreaks()
+    if (!reduce) boats(clock)
+    gulls(clock, night, reduce)
     const beachWeather = season === 'summer' && winterK < .2 && night < .4 && weather.rain < .25
-    beachDays(beachWeather && !(gem.stage >= 3))
-    canoes(reduce || frozen ? 0 : clock, beachWeather, gem.stage != null ? inGem : null)
-    fishing.update(clock, winterK, night, reduce || frozen, gem.stage != null && inGem(FISH_SPOT.x, FISH_SPOT.z))
-    if (endAnim) { endAnim.t += elapsed; sites.sinkDCs(smooth(.5, 3.5, endAnim.t)) }
+    beachDays(beachWeather)
+    canoes(reduce ? 0 : clock, beachWeather)
+    fishing.update(clock, winterK, night, reduce)
     // (winter's speed caps on the roads: 100 km/h, 80 while it snows, speeds.js)
     vehicles.weather(winterK, winter.fall)
     vehicles.setRoadSnow(winter.on ? winter.roadSnow : null)
     // (the background cars round where the camera looks look round themselves every frame, those further off 30 times a
     // second: vehicles.js setFocus)
     vehicles.setFocus(controls.target.x, controls.target.z, 80 + dist * .15, budget.settings.think)
-    vehicles.update(clock, frozen ? 0 : dt, reduce, gem.stage != null ? inGem : null, night)
-    sites.update(clock, frozen ? 0 : dt, night, reduce, winterK, frozen ? 0 : elapsed)
+    vehicles.update(clock, dt, reduce, night)
+    sites.update(clock, dt, night, reduce, winterK, elapsed)
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
-    dm.update(clock, dt, frozen)
+    dm.update(clock, dt)
     bales.update(dt)
     hindharMan.update(clock, night, reduce)
     houseMesh.updateDetails(camera.position)
@@ -1190,18 +1212,9 @@ export async function createWorld(container, hooks, opts = {}) {
     forest.update(controls.target, dist, camera)
     plants?.update(controls.target, dist, winterK > .5)
     overlay.update(camera, VW, VH, dt)
-    // (the world shudders while GEM-1's front moves)
-    const quake = reduce ? 0 : gem.shake
-    shakeOff.set(0, 0, 0)
-    if (quake > .02) {
-      const k = quake * camera.position.distanceTo(controls.target) * .0035
-      shakeOff.set((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)
-      camera.position.add(shakeOff)
-    }
     if (checkStill && now - stillAt > 2000) { stillAt = now; checkStill() }
     // (api.noRender: the dev tools' fast-forward, the world updating without being drawn)
     if (!api.noRender) { walkMatrices(scene); renderer.render(scene, camera) }
-    if (quake > .02) camera.position.sub(shakeOff)
     frames++
     // (cpuMs: the main thread's time a frame, updating and handing the frame to the GPU, averaged over the second)
     const cpuNow = performance.now() - cpuAt
@@ -1239,12 +1252,12 @@ export async function createWorld(container, hooks, opts = {}) {
     for (const nid of change.nodes ?? []) { const n = L.net.N.nodes[nid]; if (n) grow([[n.x, n.z]]) }
     if (box[0] < box[2]) { const [x0, z0, x1, z1] = box; terrain.refresh(x0, z0, x1, z1); forest.refresh(x0, z0, x1, z1); if (bd.scene === scene) { plants?.refresh(x0, z0, x1, z1); laneMesh.refresh(x0, z0, x1, z1) } }
     snowifyScene(bd.scene)
-    if (bd.scene === scene) gemifyScene(bd.scene)
     return change
   }
   let roadEd = null
   function openRoads(on) {
     closeRoads()
+    fp.leave(true)
     follow = null; fly = null; hooks.onFollow?.(null)
     const bd = where === 'lovisa' ? { scene: lv.scene, L: lv.L, infra: lv.infra, vehicles: lv.vehicles, terrain: null } : roadBoard
     const apply = where === 'lovisa' ? applyOn(bd, lv.terrain, lv.forest) : applyRoad
@@ -1268,6 +1281,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function travel(to, now = false) {
     if (to === where) return Promise.resolve()
     if (travelling) return travelling
+    fp.leave(true)
     hooks.onTravelError?.(false)
     travelling = (async () => {
       const say = t => { fade.firstChild.textContent = t }
@@ -1326,6 +1340,14 @@ export async function createWorld(container, hooks, opts = {}) {
     get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
     debug: import.meta.env.DEV ? { weather, renderer, scene, camera, controls, terrain, roads, forest, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan } : null,
     setView,
+    // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
+    // does), into the car or out of it, and back to the map
+    get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' ? m : null },
+    enterWalk: (x, z) => where === 'main' && !travelling && !cine && !roadEd && fp.enter(x, z),
+    toggleCar: () => fp.toggleCar(),
+    leaveWalk: () => fp.leave(),
+    walkState: () => fp.state(),
+    walkLook: (dx, dy) => fp.look(dx, dy),
     home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
     // a place on the main map (a golden bale): from Lovisa the player is taken home first
     flyTo: async (x, z, dist, phi, theta) => { await travel('main'); flyTo(view(x, z, dist, phi, theta)) },
@@ -1414,7 +1436,7 @@ export async function createWorld(container, hooks, opts = {}) {
     cruise(dur) {
       if (!infra.routes.cruise) return
       vehicles.cruise.go(dur)
-      snowifyScene(scene); gemifyScene(scene)
+      snowifyScene(scene)
       cruiseNight = performance.now() / 1000 + dur
       sites.beacon(...KREPPELBY, 0xff5fa8)
       if (autoFollow) eventAt(vehicles.cruise.list[0], 70)
@@ -1436,7 +1458,7 @@ export async function createWorld(container, hooks, opts = {}) {
     debugStep(secs, dt = 1 / 30) {
       for (let u = 0; u < secs; u += dt) {
         clock += dt
-        vehicles.update(clock, dt, reduce, gem.stage != null ? inGem : null, night)
+        vehicles.update(clock, dt, reduce, night)
         dm.sample(clock, dt)
       }
     },
@@ -1508,15 +1530,6 @@ export async function createWorld(container, hooks, opts = {}) {
       overlay.label('air', 'Helsingfors-Tjusterby flygplats', AIR.x, AIR.y - 70, 'big')
       airState.air = 'done'
       if (!reduce) { follow = vehicles.plane.obj; hooks.onFollow?.('flyg') }
-    },
-    // the bad ending: the camera pulls back, the data centres sink and a giant paperclip rises
-    async endGem() {
-      await travel('main', true)
-      follow = null; hooks.onFollow?.(null)
-      flyTo(view(DC_SPOTS[0][0], DC_SPOTS[0][1] + 10, 520 * oldK, .92, 0), 2.4)
-      endAnim = { t: 0 }
-      gem.rise(reduce ? .1 : 5.5)
-      return new Promise(res => setTimeout(res, reduce ? 300 : 6500))
     },
   }
   setView(home())

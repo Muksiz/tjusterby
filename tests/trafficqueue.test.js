@@ -79,7 +79,7 @@ describe('queue costs', () => {
     const B = mainBoard(), V = B.vehicles, l = V.lightsList().find(x => x.side.length && x.main.length)
     const ids = V.debugQueue(l.side[0], l.main[0], 15)
     expect(ids.length).toBeGreaterThan(5)
-    for (let i = 0; i < 100; i++) V.update(i * .1, .1, false, null, 0)
+    for (let i = 0; i < 100; i++) V.update(i * .1, .1, false, 0)
     expect([...V.debugQueues().delays.keys()].some(k => k.startsWith(l.side[0] + '|'))).toBe(true)
   })
 })

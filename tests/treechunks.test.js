@@ -1,5 +1,5 @@
 // Merged tree-chunks and 3-tier LOD for the map (issue #171): geometry budgets, shader composition with
-// snowify/gemify, deterministic packing, hierarchical super-chunk splitting without holes or double-draw, shadows,
+// snowify, deterministic packing, hierarchical super-chunk splitting without holes or double-draw, shadows,
 // live quality switching, and area refresh.
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
@@ -10,7 +10,6 @@ import { CHUNK, SUPER, SUPER_CELLS, superRange, treeChunkLod, packTreeChunk } fr
 import { CROWN } from '../src/world/forest.js'
 import { createForest } from '../src/world/scenery.js'
 import { snowifyScene } from '../src/world/winter.js'
-import { gemifyScene } from '../src/world/gem.js'
 
 const triCount = g => (g.index ? g.index.count : g.attributes.position.count) / 3
 
@@ -151,7 +150,7 @@ describe('tree assets and LOD geometries', () => {
     }
   })
 
-  test('chunkTreeMat supports live sway toggling and composes cleanly with snowify and gemify', () => {
+  test('chunkTreeMat supports live sway toggling and composes cleanly with snowify', () => {
     const near = chunkTreeMat({ sway: true })
     const far = chunkTreeMat({ sway: false })
     expect(near.userData.uSway.value).toBe(1)
@@ -161,23 +160,18 @@ describe('tree assets and LOD geometries', () => {
     const sc = new THREE.Scene()
     sc.add(new THREE.Mesh(new THREE.BufferGeometry(), [near, far]))
     snowifyScene(sc)
-    gemifyScene(sc)
     expect(near.customProgramCacheKey()).toContain('snow2')
-    expect(near.customProgramCacheKey()).toContain('gem1')
     expect(far.customProgramCacheKey()).toContain('snow2')
-    expect(far.customProgramCacheKey()).toContain('gem1')
     expect(near.customProgramCacheKey()).not.toBe(far.customProgramCacheKey())
 
     expect(near.fx.sway?.key).toBe('treechunk-sway')
     expect(typeof near.fx.sway?.pre).toBe('function')
     expect(near.fx.snow?.key).toBe('snow2')
-    expect(near.fx.gem?.key).toBe('gem1')
     expect(wind.isUniformNode).toBe(true)
 
     expect(far.fx.sway?.key).toBe('treechunk')
     expect(far.fx.sway?.pre).toBeUndefined()
     expect(far.fx.snow?.key).toBe('snow2')
-    expect(far.fx.gem?.key).toBe('gem1')
   })
 })
 
@@ -308,19 +302,17 @@ describe('createForest', () => {
   const rect = { x0: 0, z0: 0, x1: SUPER * 3, z1: SUPER * 3 } // 3x3 = 9 super-chunks (1536x1536)
   const yAt = () => 5
 
-  test('pre-builds whole-map LOD 2 super-chunks, patches materials for snow/gem, and upgrades without double-draw', () => {
+  test('pre-builds whole-map LOD 2 super-chunks, patches materials for snow, and upgrades without double-draw', () => {
     const scene = new THREE.Scene()
     let plantCalls = 0
     const plant = (ci, cj) => { plantCalls++; return mockTrees(ci, cj, 32) }
     const forest = createForest(scene, { yAt, plant, rect, low: false })
 
-    // Both materials discovered by snowifyScene/gemifyScene immediately before first update()
+    // Both materials discovered by snowifyScene immediately before first update()
     snowifyScene(scene)
-    gemifyScene(scene)
     expect(forest.materials.length).toBe(2)
     for (const m of forest.materials) {
       expect(m.userData.snow).toBe(true)
-      expect(m.userData.gem).toBe(true)
     }
 
     // 9 pre-built super-chunks visible right away, none casting shadows, all frustum-culled

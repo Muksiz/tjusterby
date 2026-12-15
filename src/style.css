@@ -1,7 +1,7 @@
 /* VOICE   occasion: a quick, cheeky incremental tycoon game
    IDEA    a ledger of glass floating over a living model-railway map of Tjusterby, Borgå and Sköldvik
    PICTURE a 3D model railway diorama on a pine-green table, filling up with tractors, trucks on the E18, buses, then trains and the airport,
-           or Googol's servers and a steel tide of paperclips (the GEM-1 panel turns to steel and monospace)
+           or Googol's servers
    COLOUR  pine-green table, map's own field and sea colours, manila envelope gold for money, alarm red for anger
    TYPE    Alfa Slab One for title and the big money figure, Rubik for everything else
    LAYOUT  laptop: the map fills the window and the ledger floats over its left side as a solid sheet; phone: the map fills
@@ -20,7 +20,7 @@
   --acc:#a9d8b4;--acc-hi:#c0e5c9;--acc-ink:#0f2a1e;--acc-soft:rgb(169 216 180 / .38);--acc-sheen:.28;--acc-tint:transparent;--acc-shadow:rgb(0 20 10 / .3);
   --text:#eef5f0;--strong:#fff;--hi:255 255 255;--panel:linear-gradient(#103a2c,#0c2f23);--scroll:#2f6450;--focus:#fff;
   --gold:#f2d9ae;--goldsoft:#d6b26a;--dis:#dbe9e2;--warnt:#ffd0c8;--not:#ffb4a6;
-  --gtext:#c9ddd3;--tooltext:#dcebe3;--map:#15382b;--card:rgb(255 255 255 / .06);--cardt:#dbe9e2;--aiblue:#9fd8ff;
+  --gtext:#c9ddd3;--tooltext:#dcebe3;--map:#15382b;--card:rgb(255 255 255 / .06);--cardt:#dbe9e2;
   /* the surfaces. --panel is the ledger and the settings, --box the boxes over the map (--box-hi hovered); --rim lights a
      surface's top edge and --edge draws its outline; --ctl-a/--ctl-b/--ctl-rim are the controls inside the ledger */
   --box-hi:rgb(22 64 47 / 0.88);--box:rgb(11 42 31 / .8);
@@ -30,7 +30,7 @@
 html[data-theme=light]{--pine:#e3e9eb;--pine2:#eef2f3;--line:#c9d3d7;--mut:#4a5a64;--red:#d63f2e;--ok:#279356;color-scheme:light;
   --text:#1f2d35;--strong:#142229;--hi:31 45 53;--panel:linear-gradient(#eef2f3,#e3e9eb);--scroll:#b4c2c8;--focus:#1f2d35;
   --gold:#1b6170;--goldsoft:#715214;--dis:#3d4d56;--warnt:#8f2416;--not:#b03a2e;
-  --gtext:#3d4d56;--tooltext:#22313a;--map:#dde5e8;--card:rgb(255 255 255 / .55);--paper:#f6f8f8;--cardt:#3d4d56;--aiblue:#2a6d99;
+  --gtext:#3d4d56;--tooltext:#22313a;--map:#dde5e8;--card:rgb(255 255 255 / .55);--paper:#f6f8f8;--cardt:#3d4d56;
   --box-hi:rgb(246 249 250 / 0.94);--box:rgb(238 242 243 / .88);
   --rim:rgb(255 255 255 / .75);--edge:rgb(31 45 53 / .1);--shade:0 18px 50px rgb(25 45 55 / .16),0 2px 8px rgb(25 45 55 / .08);
   --ctl-a:rgb(255 255 255 / .55);--ctl-b:rgb(255 255 255 / .22);--ctl-rim:rgb(255 255 255 / .8);
@@ -150,8 +150,7 @@ h1,h2,p{margin:0}
 .sec.collapsed .sech .chev{transform:rotate(-90deg)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 /* tinted glass: the theme's accent (the actions, the paper's buttons, the selected segment) or envelope manila (the council's
-   envelope buttons) through a lit sheet, with a bright top edge, a darker lower lip and a soft shadow. Set on body, not :root,
-   so they read body.gem's steel */
+   envelope buttons) through a lit sheet, with a bright top edge, a darker lower lip and a soft shadow. Set on body */
 body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255 255 / 0) 55%),linear-gradient(100deg,var(--acc-tint),transparent 70%),var(--acc);
   --acc-glass-hi:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255 255 / 0) 60%),linear-gradient(100deg,var(--acc-tint),transparent 70%),var(--acc-hi);
   --acc-rim:inset 0 1px 0 rgb(255 255 255 / .5),inset 0 -2px 0 rgb(0 0 0 / .12),0 4px 12px var(--acc-shadow);
@@ -208,7 +207,6 @@ body{--acc-glass:linear-gradient(rgb(255 255 255 / var(--acc-sheen)),rgb(255 255
 .lb3.isl{font:italic 500 13px Rubik,sans-serif}
 .lb3.sea{font:italic 500 17px Rubik,sans-serif;color:#e3f4f8;text-shadow:0 1px 3px rgba(0,40,60,.6)}
 .lb3.dir{font:600 13px Rubik,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
-.gemworld .lb3{text-decoration:line-through;text-decoration-thickness:2px;opacity:.55!important}
 .pop3{position:absolute;left:0;top:0;translate:-50% -100%;font:700 16px Rubik,sans-serif;color:#fff7d6;white-space:nowrap;text-shadow:0 0 3px #16221d,0 1px 2px #16221d,0 0 8px rgba(22,34,29,.6);will-change:transform,opacity}
 .pop3.big{font-size:24px}
 .pop3.gold{color:#ffd35a}
@@ -304,6 +302,19 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 #followt[hidden],#fstop[hidden]{display:none}
 .hint{position:absolute;top:14px;left:calc(var(--inset) + 14px);font-size:13px;color:var(--gtext);background:var(--box);border-radius:10px;padding:4px 9px;pointer-events:none;max-width:calc(100% - var(--inset) - 90px)}
 .hint{transition:opacity .6s}
+/* first person (world/firstperson.js): the car button on the right, the keys along the bottom; the map's hint and
+   follow chip make way */
+.fpbar{position:absolute;right:12px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2}
+.fpbar[hidden],.fphint[hidden]{display:none}
+.fpcar{display:flex;align-items:center;gap:8px;border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--rim),0 6px 18px rgb(0 0 0 / .18);background:var(--box);color:var(--text);border-radius:999px;padding:9px 14px 9px 12px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.fpcar:hover{background:var(--box-hi);color:var(--strong)}
+.fpcar:focus-visible{outline:2px solid var(--gold)}
+.fpcar svg{width:22px;height:22px}
+.fpcar kbd{font:inherit;font-size:12px;color:var(--gtext);border:1px solid var(--edge);border-radius:6px;padding:0 5px}
+.fpcar[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+.fpcar[aria-pressed=true] kbd{color:inherit;border-color:currentColor}
+.fphint{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:calc(var(--cover) + 14px);z-index:2;margin:0;font-size:13px;color:var(--gtext);background:var(--box);border:1px solid var(--edge);border-radius:10px;padding:5px 10px;pointer-events:none;max-width:calc(100% - var(--cover) - 210px)}
+.fphint b{color:var(--strong);font-weight:600}
 .hint.gone{opacity:0}
 .loader{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:20px;background:var(--map);overflow:hidden;
   transition:opacity .55s ease,visibility 0s}
@@ -450,55 +461,7 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .gs.q{border-style:solid;border-color:var(--acc)}
 .gs.q svg{opacity:.9}
 .dcnote{margin-top:8px;font-size:13px;color:var(--mut);background:rgb(var(--hi) / .05);box-shadow:inset 0 1px 0 var(--ctl-rim);border-radius:12px;padding:7px 10px}
-.dcnote[hidden],#plugwrap[hidden],#pol[hidden]{display:none}
-.proj.gemp{border-color:#8a96a2;background:#eef1f4}
-.proj.gemp:disabled{background:rgba(138,150,162,.14);border-color:rgba(138,150,162,.6)}
-
-/* GEM-1 has taken over: the ledger turns to steel */
-/* (and the glass turns to steel: a cold grey tint in every theme) */
-body.gem{--pine:#1b2026;--pine2:#242b33;--line:#3a4550;--mut:#b3bfca;--env:#c9d3dc;--envd:#7d8a96;--gold:var(--env);
-  --acc:#c9d3dc;--acc-hi:#dde4ea;--acc-ink:#1b2026;--acc-soft:rgb(201 211 220 / .35);--acc-sheen:.28;--acc-tint:transparent;--acc-shadow:rgb(0 0 0 / .25);--panel:linear-gradient(#232a32,#181d23);--map:#1b2026;
-  --box-hi:rgb(44 52 61 / 0.92);--box:rgb(20 26 32 / .86);background:var(--pine)}
-[data-theme=light] body.gem{--pine:#e1e4e6;--pine2:#eceef0;--line:#c5ccd2;--mut:#4b5864;--gold:#4b5a66;--panel:linear-gradient(#e7eaec,#dce0e3);--map:#dce0e3;
-  --box-hi:rgb(242 244 246 / 0.94);--box:rgb(234 237 239 / .9)}
-[data-theme=oled] body.gem{--pine:#000;--pine2:#0c0e10;--line:#262d34;--panel:#000;--map:#000;--box:rgb(0 0 0 / .88)}
-body.gem .head h1{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;font-weight:700;letter-spacing:.06em}
-body.gem .rate{color:var(--aiblue)}
-body.gem .money{font-size:clamp(22px,2.3vw,30px);white-space:normal}
-body.gem .bar i{background:var(--aiblue)}
-.proj.ai{border-color:#9fd8ff;background:#f2f7fb}
-.proj.ai:disabled{background:rgba(159,216,255,.08);border-color:rgba(159,216,255,.4);color:var(--dis)}
-.proj.ai .cost.infl{color:#2a6d99}
-.proj.ai:disabled .cost.infl{color:var(--mut)}
-.proj.ai.final{border-color:#ff5a45}
-.aiw{display:block;font-style:normal;font-size:12px;font-weight:600;margin-top:3px;color:#2a6d99;font-family:ui-monospace,Menlo,Consolas,monospace}
-.proj.ai:disabled .aiw{color:var(--aiblue)}
-/* a new generation's card: the change to the goal it turned down */
-.spec{display:block;margin-top:3px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#5a6a72}
-.proj.ai:disabled .spec{color:var(--mut)}
-.spec s{color:#c8312a;margin-right:4px}
-/* GEM-Ω talks to you */
-.talk{display:flex;flex-direction:column;gap:8px;font:14px/1.45 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace}
-.talk[hidden]{display:none}
-.talk p{margin:0;padding:8px 11px;border-radius:10px;animation:appear .4s ease-out}
-.talk .ai{background:rgba(159,216,255,.1);border:1px solid rgba(159,216,255,.35);color:#dff2ff;margin-right:24px}
-.talk .you{align-self:flex-end;background:#f2f7fb;color:#1b2026;margin-left:24px}
-.talk .ans{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
-.talk .ans button{font:inherit;background:#9fd8ff;color:#1b2026;border:0;border-radius:999px;padding:7px 14px;cursor:pointer;box-shadow:0 2px 0 #2a6d99}
-.talk .ans button:hover{background:#c4e8ff}
-.talk .ans button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.plug{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#c8312a;color:#fff;border:0;border-radius:12px;padding:10px 14px;box-shadow:0 3px 0 #7a1712}
-.plug span{font-size:13px;opacity:.85}
-.plug.nope{animation:nope .4s}
-@keyframes nope{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
-.paper.report{background:#eef1f4;font-family:Rubik,sans-serif}
-.paper.report .mast{font:700 clamp(22px,4.6vw,30px)/1.1 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;letter-spacing:.04em}
-.paper.report .score div{background:#dfe4e9}
-.stamp.bad{border-color:#c8312a;color:#c8312a}
-.tipline{font-weight:600;color:#2a6d99}
-.tipline span{display:block;margin-top:2px;font:600 12px ui-monospace,Menlo,Consolas,monospace;color:#5a6a62}
-.credit{font-size:13px;color:#5a6a62}
-.credit a{color:#2a6d99;text-underline-offset:2px}
+.dcnote[hidden]{display:none}
 
 /* phone: the map fills the screen and its top band (--band) stays clear; the ledger is a sheet of glass from the band down
    that scrolls on its own, over the rest of the map, and the boxes over the map keep to the band */
@@ -534,7 +497,6 @@ body.gem .bar i{background:var(--aiblue)}
 .tool[hidden]{display:none}
 .paper.bladet{width:min(660px,100%)}
 .bladet:not(.jail) .mast{margin-bottom:14px}
-.mastsub{text-align:center;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5a6a62;margin:-10px 0 14px}
 .kick{display:inline-block;background:#c8312a;color:#fff;font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:3px;margin-bottom:8px}
 .bladet .lead{font-size:17px;margin-bottom:12px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;border-top:1px solid var(--ink);padding-top:10px;margin-bottom:12px}
@@ -550,14 +512,11 @@ body.gem .bar i{background:var(--aiblue)}
 .pq svg{width:42px;height:42px;display:block}
 .pq blockquote{margin:0;font:italic 500 16px/1.35 Rubik,system-ui,sans-serif}
 .pq figcaption{font-size:13px;color:#5a6a62}
-.pq.gone{grid-template-columns:1fr}
 .pad{border:2px dashed #b9b29c;border-radius:6px;padding:8px 12px;font-size:14px;margin-bottom:8px;text-align:center}
 .paper .wx{font-size:13px;color:#5a6a62;margin-bottom:12px}
 .pnav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .pnav .btn{min-height:44px;font-size:15px}
 .pnav .btn:disabled{opacity:.4;cursor:default}
-.bladet.gem1{background:#f1f3f5}
-.bladet.gem2{background:#e4e8ec;filter:grayscale(1)}
 @media (max-width:600px){.cols{grid-template-columns:1fr}}
 
 /* the Borgåbladet ending: prison */
@@ -588,15 +547,12 @@ body.gem .bar i{background:var(--aiblue)}
 .gods .gnote{font-size:13px;color:var(--mut)}
 
 
-/* the light theme: white things need an edge on a light panel, and GEM's pale blue needs to go darker */
+/* the light theme: white things need an edge on a light panel */
 [data-theme=light] .gs.on{background:var(--paper);border-color:var(--ink)}
 [data-theme=light] .ic{background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}
 /* and nothing is pure white: cards are paper-coloured */
 [data-theme=light] .proj{background:var(--paper)}
 [data-theme=light] .proj:hover:not(:disabled){background:#fbf1dc}
-[data-theme=light] .talk .ai{background:rgba(42,109,153,.07);border-color:rgba(42,109,153,.35);color:#1b2026}
-[data-theme=light] .talk .you{background:#1b2026;color:#f2f7fb}
-[data-theme=light] .proj.ai:disabled{background:rgba(42,109,153,.06);border-color:rgba(42,109,153,.35)}
 
 /* settings */
 .sheet{width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:0;border-radius:24px;color:var(--text)}
@@ -676,3 +632,8 @@ body.gem .bar i{background:var(--aiblue)}
 .roadbox .go:hover{background:var(--ok);filter:brightness(1.1);color:#fff}
 .roadbox .go:disabled{opacity:.5;cursor:default;filter:none}
 .tool.on{background:var(--acc);color:var(--acc-ink)}
+/* first person (world/firstperson.js, main.js walkUI): the panel is put away whatever it was, and its edge, the map's
+   hint and the follow chip go too (last in the file: over the phone's sheet too) */
+.game.walking{--inset:0px;--cover:0px}
+.game.walking .panel{transform:translateX(calc(-100% - 2 * var(--gap)));visibility:hidden;transition:transform .3s ease,visibility 0s .3s}
+.game.walking .showp,.game.walking .hint,.game.walking .follow{display:none}

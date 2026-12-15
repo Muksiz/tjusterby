@@ -26,6 +26,7 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
   if (sites?.cathedral) {
     const [cx, cz, ca] = sites.cathedral
     const cat = put(cathedral(), sites.cathedral)
+    g.catObj = cat
     // Ground the separate bell tower to the hillside height at its world coordinates so its steps sit flush
     const bt = cat.getObjectByName('bellTower')
     if (bt) {
@@ -41,7 +42,7 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
   // (Kungsporten's stores can be clicked and named: index.js pick)
   g.kungsObj = sites?.kungsporten ? put(kungsportenStores({ ground: ROAD_UP }), sites.kungsporten) : null
   // Tjusterby manor (world/towns.js placeManor), where the police come for the player and the envelopes leave from
-  if (manorAt) put(manor(), [manorAt[0], manorAt[1], -.04])
+  g.manorObj = manorAt ? put(manor(), [manorAt[0], manorAt[1], -.04]) : null
   scene.add(g)
   return g
 }
@@ -143,10 +144,9 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
     g.add(signN, post)
   }
   scene.add(g)
-  const update = (t, night, off = false, still = false) => {
-    crew.visible = workersOut(night, off)
-    for (const s of smokes) s.on = !off
-    const F = flareLook(night, still ? 0 : t, off, WIND)
+  const update = (t, night, still = false) => {
+    crew.visible = workersOut(night)
+    const F = flareLook(night, still ? 0 : t, WIND)
     fire.update({ ...F, t: still ? 0 : t })
     glow.intensity = 3200 * F.glow
     if (flareSmoke) {
@@ -155,7 +155,7 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
     }
     if (sparks) { sparks.on = F.sparks > 0; sparks.rate = F.sparks }
   }
-  update(0, 0, false, true)
+  update(0, 0, true)
   return { group: g, crew, fire, glow, smokes, flareSmoke, sparks, update }
 }
 

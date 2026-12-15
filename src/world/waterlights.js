@@ -95,7 +95,6 @@ export function buildWaterLights(lights, { depth, ripples }) {
   mesh.frustumCulled = false
   mesh.visible = false
   mesh.userData.dynamic = true
-  mesh.userData.noGem = true
   mesh.raycast = () => {}
   return {
     mesh, set,

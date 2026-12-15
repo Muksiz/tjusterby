@@ -36,7 +36,7 @@ describe('the E18\'s lanes', () => {
     const out = { lanes: [], blinks: new Set(), firstBlink: 0, passed: false, worst: 0, near: Infinity, back: false }
     for (let i = 0; i < 300; i++) {
       const v0 = b.v
-      V.update(i * .1, .1, false, null, 0)
+      V.update(i * .1, .1, false, 0)
       // (its braking while in the E18's lanes: not on a slip road its way takes off it after the pass)
       const m = fromMiddle(b)
       if (m > RIGHT + 1.5) break
@@ -55,7 +55,7 @@ describe('the E18\'s lanes', () => {
   test('everyone keeps to the right lane', () => {
     const V = B.vehicles
     const [i] = V.debugScene([['Riksväg 7', 1200, 1, null, null]])
-    for (let k = 0; k < 30; k++) V.update(k * .1, .1, false, null, 0)
+    for (let k = 0; k < 30; k++) V.update(k * .1, .1, false, 0)
     expect(fromMiddle(V.cars[i])).toBeCloseTo(RIGHT, 0)
   }, 30000)
   test('a faster car passes a slow one in the left lane, indicating out and back in', () => {
@@ -82,7 +82,7 @@ describe('the E18\'s lanes', () => {
     for (const o of [a, b, c]) { const d = o.P.dir(0, 1.5), p = o.P.side(0, o.lx || 0); Object.assign(o, { hx: d[0], hz: d[1], x: p[0], y: p[1], z: p[2] }) }
     let out = 0, beside = 0
     for (let i = 0; i < 40; i++) {
-      V.update(i * .1, .1, false, null, 0)
+      V.update(i * .1, .1, false, 0)
       const dx = c.x - b.x, dz = c.z - b.z
       if (Math.abs(dx * b.hx + dz * b.hz) < 8) { beside++; if (b.lane) out++ }
     }

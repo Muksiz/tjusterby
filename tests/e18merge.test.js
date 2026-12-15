@@ -35,7 +35,7 @@ describe('E18 merge', () => {
     let waited = 0, gap = Infinity, apart = Infinity, minV = Infinity, on = -1, brake = 0
     for (let i = 0; i < 200; i++) {
       const v0 = b?.v
-      V.update(i * .1, .1, false, null, 0)
+      V.update(i * .1, .1, false, 0)
       if (a.jwhy === 'merge') waited++
       if (on < 0 && (a.P !== P0 || a.s > J.sOut + 20)) on = i
       if (b && (on < 0 || i < on + 30)) { gap = Math.min(gap, sameLane(a, b)); apart = Math.min(apart, Math.hypot(a.x - b.x, a.z - b.z)); minV = Math.min(minV, b.v); if (i > 2) brake = Math.max(brake, (v0 - b.v) / .1) }
@@ -60,7 +60,7 @@ describe('E18 merge', () => {
       let worst = 0, near = Infinity, apart = Infinity
       for (let i = 0; i < 150; i++) {
         const v0 = b.v
-        V.update(i * .1, .1, false, null, 0)
+        V.update(i * .1, .1, false, 0)
         if (i > 2) worst = Math.max(worst, (v0 - b.v) / .1)
         near = Math.min(near, sameLane(a, b)); apart = Math.min(apart, Math.hypot(a.x - b.x, a.z - b.z))
       }

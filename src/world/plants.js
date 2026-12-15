@@ -5,7 +5,6 @@ import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, positionLocal, positionGeometry, float, length, smoothstep, sin } from 'three/tsl'
 import { standardMat } from './material.js'
 import { autumn } from './seasons.js'
-import { gemify } from './gem.js'
 import { wind } from '../assets/nature/tree.js'
 import { meadow, PAL } from './paint.js'
 import { plantTile, tilesNear, tileCells, STEPS, TILE } from './plantplan.js'
@@ -70,7 +69,6 @@ export function createPlants(scene, { grows, free, yAt, low = false }) {
         positionLocal.z.addAssign(sway.mul(.07))
       },
     }
-    gemify(m)
     return m
   }
   const KINDS = {

@@ -149,7 +149,7 @@ describe('driving it', () => {
     V.trucks.set(14)
     const last = new Map(), seen = []
     for (let t = 0; t < 240; t += .1) {
-      clk = t; V.update(t, .1, false, null, 0)
+      clk = t; V.update(t, .1, false, 0)
       for (const v of V.trucks.list) { const p = v.obj.position, q = last.get(v); last.set(v, [p.x, p.z]); if (q) seen.push(Math.hypot(p.x - q[0], p.z - q[1]) / .1 * 3.6 * 1.35) }
     }
     expect(seen.filter(v => v > VEHICLE_MAX.lastbil * .95).length).toBeGreaterThan(seen.length * .02)
@@ -157,7 +157,7 @@ describe('driving it', () => {
   test('the cars see how fast a tanker goes (to follow it, not stop behind it)', () => {
     const last = new Map(), pairs = []
     for (let t = 240; t < 270; t += .1) {
-      clk = t; V.update(t, .1, false, null, 0)
+      clk = t; V.update(t, .1, false, 0)
       for (const m of V.debugMovers()) {
         if (!V.trucks.list.includes(m.ref)) continue
         const q = last.get(m.ref)
@@ -180,7 +180,7 @@ describe('driving it', () => {
     let q = null, top = 0
     for (let t = t0; t < t0 + 400; t += .1) {
       clk = t; if (t > t0 + 60) V.ville.set(null)
-      V.update(t, .1, false, null, 0)
+      V.update(t, .1, false, 0)
       const v = o()
       if (!v.visible) { q = null; continue }
       if (legs.at(-1) !== v.userData.out) { legs.push(v.userData.out); q = null }
@@ -201,7 +201,7 @@ describe('driving it', () => {
       V.ville.set(60, 60)
       for (let t = t0; t < t0 + 260; t += .1) {
         clk = t; if (t > t0 + 60) V.ville.set(null)
-        V.update(t, .1, false, null, 0)
+        V.update(t, .1, false, 0)
         const v = o()
         if (!v.visible) continue
         const P = v.userData.out ? R.ville.out : R.ville.back

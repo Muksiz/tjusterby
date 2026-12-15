@@ -18,7 +18,7 @@ describe('into the yard', () => {
     D.set(6)
     const last = new Map(), seen = []
     for (let t = 0; t < 300; t += .1) {
-      B.vehicles.update(t, .1, false, null, 0)
+      B.vehicles.update(t, .1, false, 0)
       for (const v of D.list) {
         const p = last.get(v)
         if (p && p.P === v.P && !v.tn && !(v.wait > 0)) {

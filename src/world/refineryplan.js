@@ -78,12 +78,11 @@ export const MASTS = [[258, 522], [312, 532], [279.3, 544], [326, 540], [228, 58
 export const MAST_H = 22
 
 // how the flare looks at a moment: it burns only after dark and smokes by day. night: 0 by day to 1 at night; t: the
-// world clock (seconds); off: the refinery shut; wind: [x, z] the smoke's drift. Gives flame (0..1: how much of it
+// world clock (seconds); wind: [x, z] the smoke's drift. Gives flame (0..1: how much of it
 // shows; 0 all day), flick (its height, flickering round 1), lean ([x, z], downwind, swaying), glow (its light's
 // strength), smoke and sparks (per second)
 export const FLAME_DUSK = [.3, .6]
-export function flareLook(night, t, off = false, wind = [1.2, -.4]) {
-  if (off) return { flame: 0, flick: 0, lean: [0, 0], glow: 0, smoke: 0, sparks: 0 }
+export function flareLook(night, t, wind = [1.2, -.4]) {
   const [a, b] = FLAME_DUSK, u = Math.min(1, Math.max(0, (night - a) / (b - a))), flame = u * u * (3 - 2 * u)
   // (several sines of unrelated speeds: a flicker that doesn't repeat to the eye)
   const flick = 1 + Math.sin(t * 9.3) * .07 + Math.sin(t * 15.7 + 1.3) * .05 + Math.sin(t * 23.1 + 2.1) * .03
@@ -124,9 +123,9 @@ export const WORKERS = [
   { on: 'ground', x: 337.8, z: 549.2, a: Math.PI / 2, pose: 'work' },
 ]
 // the workers are out by day only (night: 0 by day to 1 at night, as world/index.js has it: they go home once the sun
-// is down, WORK_NIGHT), and not at all once the refinery is shut (off: turned into paperclips)
+// is down, WORK_NIGHT)
 export const WORK_NIGHT = .5
-export const workersOut = (night, off = false) => !off && night < WORK_NIGHT
+export const workersOut = night => night < WORK_NIGHT
 
 // where each worker stands: { x, y (their feet), z, a, pose, i (which of them: their look), on, ladder? }, heightAt(x, z)
 // the ground

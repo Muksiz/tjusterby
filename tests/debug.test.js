@@ -110,7 +110,7 @@ describe('debug readout, ids and the log', () => {
   })
 })
 
-import { fresh, exposeDue, albertStep, gemProject, visibleGem, canGem, GEM_PROJECTS, EXPOSE_JAIL, ALBERT_T } from '../src/game.js'
+import { fresh, exposeDue, albertStep, EXPOSE_JAIL, ALBERT_T } from '../src/game.js'
 import { jamLog, exportLog, LOG_README } from '../src/debuglog.js'
 
 describe('no bad ending in debug mode (S.noEnd)', () => {
@@ -129,19 +129,6 @@ describe('no bad ending in debug mode (S.noEnd)', () => {
       expect(albertStep(S)).toBe(!noEnd)
       expect(!!S.albert).toBe(!noEnd)
       expect(!!S.jailed).toBe(!noEnd)
-    }
-  })
-  test("GEM-1's last project, the end, is never carried out", () => {
-    const end = GEM_PROJECTS.find(p => p.end)
-    for (const noEnd of [false, true]) {
-      const S = fresh()
-      // (the talk with GEM-Ω over: every question answered)
-      Object.assign(S, { gemOn: true, gem: 1e15, stage: 5, noEnd, said: Array(10).fill('ja') })
-      for (const p of GEM_PROJECTS) if (p !== end) S.done[p.id] = true
-      expect(visibleGem(S)[0]).toBe(end)
-      expect(canGem(S, end)).toBe(true)
-      expect(gemProject(S, end.id)).toBe(!noEnd)
-      expect(!!S.lost).toBe(!noEnd)
     }
   })
 })

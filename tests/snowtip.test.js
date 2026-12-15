@@ -32,7 +32,7 @@ describe('where the snow tip is', () => {
 
 describe('the winter round', () => {
   let B, D
-  const step = (n, dt = .1) => { for (let i = 0; i < n; i++) B.vehicles.update(0, dt, false, null, 0) }
+  const step = (n, dt = .1) => { for (let i = 0; i < n; i++) B.vehicles.update(0, dt, false, 0) }
   const until = (f, n = 3000) => { for (let i = 0; i < n; i++) { if (f()) return true; step(1) } return f() }
   beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers; D.set(0) })
   afterAll(() => { B.vehicles.weather(0, 0); D.set(0); restoreMap() })

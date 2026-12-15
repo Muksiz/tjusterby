@@ -157,7 +157,7 @@ describe('weather controls', () => {
     expect(w.flash + w.rain + w.cloud).toBe(0)
   })
 
-  test('auto resumes the paused shower and the frozen board stops manual weather', () => {
+  test('auto resumes the paused shower', () => {
     const w = createWeather(() => 0)
     w.update(110, .34, 'summer')
     expect(w.rain).toBe(1)
@@ -167,9 +167,6 @@ describe('weather controls', () => {
     w.setMode('auto')
     w.update(.1, .34, 'summer')
     expect(w.rain).toBe(1)
-    w.setMode('snow')
-    w.update(.1, .34, 'winter', false, true)
-    expect(w.snow).toBe(0)
   })
 
   test('summer snow is visual only, winter snowfall controls the winter shower cap', () => {

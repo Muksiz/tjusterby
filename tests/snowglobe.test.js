@@ -182,11 +182,6 @@ describe('the model', () => {
     for (const b of [M, A, B]) { expect(b.min.y).toBeGreaterThan(GLOBE.FLOOR - .1); expect(b.min.y).toBeLessThan(GLOBE.FLOOR + 1) }
     expect(hunters.length).toBe(2)
   })
-  test('the snow and the glass go with the paperclips, and come back', () => {
-    const g = build(), airy = g.group.getObjectByName('glass')
-    g.update(.1, { gone: true }); expect(airy.visible).toBe(false)
-    g.update(.1, {}); expect(airy.visible).toBe(true)
-  })
   test('only the snow and the embers move: nothing else is posed anew, and all of it hangs still with reduced motion', () => {
     for (const reduce of [false, true]) {
       const g = build({ reduce }), pose = () => { const l = []; g.group.updateMatrixWorld(true); g.group.traverse(o => l.push(...o.matrixWorld.elements)); return l }

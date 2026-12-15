@@ -33,7 +33,6 @@
         <span class="pill" id="angp"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 19V8M5 8V2.5M10 8V1.5M15 8V2.5M5 8H15" fill="none" stroke="#ff7a5c" stroke-width="2.2" stroke-linecap="round"/></svg>Ilska<span class="bar"><i id="angbar"></i></span><b id="ang">0 %</b></span>
         <span class="pill moodp" id="moodp" hidden title="Fullmäktiges humör"><span class="faces" id="faces"></span>Fullmäktige<span class="bar"><i id="moodbar"></i></span><b id="mood">60 %</b></span>
         <span class="pill suspp" id="suspp" hidden title="Borgåbladets reporter gräver i kuverten. Når det 100 % publiceras avslöjandet."><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.2" fill="none" stroke="#ffb347" stroke-width="2.2"/><path d="M12 12l5.5 5.5" stroke="#ffb347" stroke-width="2.6" stroke-linecap="round"/></svg>Borgåbladet gräver<span class="bar"><i id="suspbar"></i></span><b id="susp">0 %</b></span>
-        <span class="pill gemp" id="gemp" hidden><svg viewBox="-12 -12 24 24" aria-hidden="true"><path transform="rotate(35) translate(0 -11.3)" d="M1.5 15V16.5A1.5 1.5 0 0 1-1.5 16.5V4A2 2 0 0 1 2.5 4V18.5A2.5 2.5 0 0 1-2.5 18.5V8" fill="none" stroke="#c9d3dc" stroke-width="1.8" stroke-linecap="round"/></svg>Tjusterby är<span class="bar"><i id="gembar"></i></span><b id="gempct">0 %</b> gem</span>
       </div>
       <p class="warn" id="warn" hidden></p>
     </section>
@@ -55,8 +54,8 @@
       </div>
     </section>
     <section class="sec" id="polsec" hidden>
-      <h2><button class="sech" type="button" aria-expanded="true"><span id="polh">Politik</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
-      <div class="two" id="pol">
+      <h2><button class="sech" type="button" aria-expanded="true"><span>Politik</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
+      <div class="two">
         <button class="act" id="kuvert" type="button"><b>Ge ett kuvert</b><span id="kuvertc"></span></button>
         <button class="act" id="fest" type="button"><b>Korvgrillfest</b><span id="festc"></span></button>
         <button class="act" id="dinner" type="button" hidden><b>Hummermiddag med fullmäktige</b><span id="dinnerc"></span></button>
@@ -68,8 +67,6 @@
       </div>
       <div class="council" id="council" hidden></div>
       <p class="dcnote" id="dcnote" hidden></p>
-      <div class="talk" id="talk" hidden aria-live="polite"></div>
-      <div id="plugwrap" hidden><button class="plug" id="plug" type="button"><b>Stäng av GEM-1</b><span>Dra ur sladden</span></button></div>
     </section>
 
     <section class="sec" id="forksec" hidden>
@@ -98,12 +95,12 @@
     </section>
 
     <section class="sec" id="projsec" hidden>
-      <h2><button class="sech" type="button" aria-expanded="true"><span id="projh">Projekt</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
+      <h2><button class="sech" type="button" aria-expanded="true"><span>Projekt</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
       <div id="projects"></div>
     </section>
 
     <section class="sec" id="shopsec">
-      <h2><button class="sech" type="button" aria-expanded="true"><span id="shoph">Bygg</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
+      <h2><button class="sech" type="button" aria-expanded="true"><span>Bygg</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
       <div id="shop"></div>
     </section>
   </aside>
@@ -254,7 +251,11 @@
       </div>
     </section>
     <button class="travel" id="travel" type="button" hidden>← Tåget tillbaka till Borgå</button>
-    <p class="hint">Dra eller WASD: flytta · Högerdra eller Q/E: vrid · Hjul: zooma · R: upp · F: ner · Shift: snabbare · Mellanslag: följ närmaste fordon, pilar: byt · Klicka på balar, fordon och byggen</p>
+    <div class="fpbar" id="fpbar" hidden>
+      <button class="fpcar" id="fpcar" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11m-14 0h14a1.5 1.5 0 0 1 1.5 1.5V16a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-3.5A1.5 1.5 0 0 1 5 11zm2 6v1.5m10-1.5v1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="14" r="1" fill="currentColor"/><circle cx="16.5" cy="14" r="1" fill="currentColor"/></svg><span id="fpcart">Kör bil</span><kbd>F</kbd></button>
+    </div>
+    <p class="fphint" id="fphint" role="status" hidden></p>
+    <p class="hint">Hjulet ända in: gå omkring · Dra eller WASD: flytta · Högerdra eller Q/E: vrid · Hjul: zooma · R: upp · F: ner · Shift: snabbare · Mellanslag: följ närmaste fordon, pilar: byt · Klicka på balar, fordon och byggen</p>
   </section>
 </main>
 <div class="fps" id="fps" aria-hidden="true" hidden></div>

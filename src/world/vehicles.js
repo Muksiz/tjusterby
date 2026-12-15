@@ -920,17 +920,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   }
   // how far the player's vehicles stop short of the one in front, bumper to bumper
   const KEEP = 2.5
-  // blocked(x, z): has this spot turned to paperclips? A vehicle that gets there is stuck for good, knocked askew
-  let blocked = null, calm = false
+  // calm: reduced motion (no bursts of dust)
+  let calm = false
   // (the last frame's dt: how long the player's vehicles took to move as far as they did then, for their speed, mover)
   let moverDt = 0
-  const stuckAt = (o, v) => {
-    if (v.stuck || !blocked?.(o.position.x, o.position.z)) return !!v.stuck
-    v.stuck = true
-    o.rotation.x += (Math.random() - .5) * .9; o.rotation.z += (Math.random() - .5) * .7; o.rotation.y += (Math.random() - .5) * 1.4
-    if (!calm) emit.burst(o.position.x, o.position.y + 2, o.position.z, 10, { color: 0xffe08a, size: 1.2, life: .7, rise: 6, speed: 10, bright: true, alpha: 1 })
-    return true
-  }
 
   // ----- the E18 blockade: traffic queues up behind it -----
   // gate: { x, z } of the blockade while it stands, else null. Every vehicle keeps a clock of its own (tc):
@@ -1168,7 +1161,6 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           // (at the edge of the board, on the way off it or back on: out of sight)
           const edge = (P.edgeOut ? smooth(0, wb + 2, P.len - s) : 1) * (P.edgeIn ? smooth(0, wb + 2, s) : 1)
           v.obj.scale.setScalar((age < .6 ? smooth(0, .6, age) : 1) * edge * baseOf(v.obj))
-          if (stuckAt(v.obj, v)) continue
           // (the money for a trip: where it turns round, or for a line with stops, at each stop and where it turns round)
           if (P.stops) { const k = st.stop != null ? leg * 10 + st.stop : st.unload != null || (leg === (P.edgeOut ? 0 : 1) && st.wait > 0 && st.s === 0) ? 99 : null; if (k != null && v.atStop !== k && v.atStop !== undefined && !still) hooks.onTrip(kind, v.obj.position); v.atStop = k }
           else if (v.leg !== -1 && v.leg !== leg && !still) hooks.onTrip(kind, v.obj.position)
@@ -1807,7 +1799,6 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           v.blinkSide = haz ? 2 : v.parked ? null : tn || v.dockStage || !v.P ? 0 : blinkSide(turnsCached(v.P), v.s, v.dir)
           ud.markers?.(v.blinkSide, t)
           if (v.rig) rigStep(v, nightK, t)
-          stuckAt(o, v)
         })
         if (!still) kitStep(dt, t)
       },
@@ -1896,7 +1887,6 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         const yf = L.height(x + fx, z + fz), yr = L.height(x - fx, z - fz)
         v.obj.position.set(x, (yf + yr) / 2, z)
         v.obj.rotation.set(0, -Math.atan2(d[1], d[0]), Math.atan2(yf - yr, 3.2))
-        if (stuckAt(v.obj, v)) continue
         const age = t - v.obj.userData.born
         v.obj.scale.setScalar((age < .6 ? smooth(0, .6, age) : 1) * baseOf(v.obj))
         headlights(v.obj, nightK, 0, 0, nightK > .05 ? (gd => L.height(x + d[0] * gd, z + d[1] * gd)) : null)
@@ -1999,7 +1989,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // their lights' streaks on a wet road at night (glints.js), standing where the cars do
   const carWet = new THREE.InstancedMesh(carStreaks(), carStreakMat(), cars.length)
   carWet.instanceMatrix = carMesh.instanceMatrix; carWet.visible = false; carWet.frustumCulled = false
-  carWet.userData.dynamic = true; carWet.userData.noGem = true; carWet.raycast = noPick
+  carWet.userData.dynamic = true; carWet.raycast = noPick
   root.add(carMesh, ...carLampMs, carLampR, carBeam, carBlink, carWet)
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
@@ -2519,7 +2509,6 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       dummy.scale.setScalar(size * CAR_SIZE)
       // rattling along the unpaved Hax road
       if (!hx.paved && ri === HAX_ROAD && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
-      if (size > 0) stuckAt(dummy, c)
       // (a raggare: its own model where its instance would be)
       // (its beam laid on the road ahead along its way, at night: beam.js beamGround)
       // (one function for every car, gP and gS set for this one: used at once, not kept)
@@ -2633,7 +2622,6 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       if (!trains.length) return
       const P = rail.path, Lr = P.len, ps = rail.portalS
       for (const tr of trains) {
-        if (tr.stuck) continue
         const S = sched(tr.cars.length), st = trainState(S, still ? tr.off + 12 : t + tr.off)
         const dir = st.east ? 1 : -1, off = 2.4 * dir
         tr.cars.forEach((o, k) => {
@@ -2642,8 +2630,6 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           if (o.visible) { poseOnPath(o, P, sc, off, 2 * HALF, dir); bogiesOn(o, P, sc, off, dir) }
           if (k === 0) headlights(o, nightK, 0, 0, o.visible ? groundOf(P, sc, dir) : null)
         })
-        // a train that runs into the paperclips derails: every car stays where it is, askew
-        if (tr.cars.some(o => o.visible && blocked?.(o.position.x, o.position.z))) { tr.stuck = true; tr.cars.forEach(o => { if (o.visible && !stuckAt(o, { stuck: false })) o.rotation.y += (Math.random() - .5) * .6 }); continue }
         if (tr.leg !== st.leg && tr.leg !== -1 && !still) {
           const l = S.legs[st.leg]
           if (l.wait !== undefined && l.event === 'station') hooks.onTrip('tag', tr.cars[1].position)
@@ -2881,7 +2867,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       })
       if (at === HEAD_AT) mat.color.set(TONE.old.beam)
       mat.positionNode = instancedBufferAttribute(posAttr)
-      mat.userData.noSnow = mat.userData.noGem = true
+      mat.userData.noSnow = true
       const pts = new THREE.Sprite(mat)
       pts.count = n
       pts.frustumCulled = false; pts.visible = false; pts.userData.noSnow = true; root.add(pts); cr.meshes.push(pts)
@@ -3199,7 +3185,6 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const F of [trucks, dumpers, sopbil]) if (F.sendHome?.(obj)) return 'depot'
       return null
     },
-    // blocked(x, z): where vehicles get stuck (the paperclip front), or null
     // night: 0 by day, 1 at night; it thins out the background traffic
     // winter's speed cap (speeds.js winterCap: k, winter's strength, and fall, how hard it snows)
     weather(k, fall = 0) {
@@ -3210,8 +3195,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     // the snow on the roads for the ploughs to clear (winter.js roadSnow; null: none)
     setRoadSnow(f) { roadSnow = f ?? null },
     get cap() { return capKmh },
-    update(t, dt, still, blockedAt = null, night = 0) {
-      blocked = blockedAt; calm = still; worldT = t
+    update(t, dt, still, night = 0) {
+      calm = still; worldT = t
       gridCars()
       // (where the player's vehicles were last drawn: for the cars and each other to keep clear of)
       movers.length = 0
@@ -3262,10 +3247,6 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     setGate(g) {
       if (g && gate && g.x === gate.x && g.z === gate.z) return
       gate = g; gateS.clear(); gateGen++
-    },
-    // a new game: everything drives again
-    unstick() {
-      for (const v of [...trucks.list, ...buses.list, ...sopbil.list, ...dumpers.list, ...tractors, ...cars, ...trains]) v.stuck = false
     },
   }
 }

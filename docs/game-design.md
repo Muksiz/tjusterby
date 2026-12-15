@@ -8,6 +8,7 @@ An overview of how Tjusterby Tycoon currently plays. The game is in active devel
 - **Borgå as it is.** In the middle of town, apartment blocks line the streets; round them stand row houses and single homes, and Old Porvoo keeps its wooden houses. The countryside is sparsely built, and every house there has a small road or dirt drive to it. The small roads are only for looks: nothing drives on them.
 - **Visual feedback on the map.** Purchases and events show up on the 3D map — fleets on the roads, construction sites, track, data centres, floods and festivals.
 - **Map controls.** Use the three top buttons to cycle through time, season and weather separately. Hover or tap to get the choices directly. The map remembers all three settings. Morgon, Dag, Kväll and Natt hold a time until Dygn resumes the clock. Weather choices are Klart, Halvklart, Mulet, Dimma, Regn, Åska, Snö and Auto. Auto resumes seasonal weather.
+- **On foot and by car.** Wheeling in past the map's closest zoom steps down to the ground at the spot zoomed towards (a smooth dive): WASD walks, Shift runs, the mouse looks round (a click on the map takes the pointer; a drag works too). The button at the bottom right (or F) gets into a car (an old Volvo estate) beside you and out again by its driver's door; the car stays parked where it was left. It drives arcade style: W accelerates (less as it nears about 145 km/h), S brakes and then reverses, letting go rolls to a stop, and the steering turns less the faster it goes; the camera follows close behind, swings back after the mouse turned it, and comes in front of a wall or a hill between it and the car. Neither the walker nor the car goes through houses, landmarks or the game's buildings, up slopes too steep, off a bridge's side or into deep water (shallows can be waded). Esc rises back to the map, and the wheel has to rest before zooming in can step down again. The panel is put away meanwhile. Only on the main map, and only with a keyboard: there is no touch control for it. The traffic doesn't see the player's car, and trees, props and vehicles don't block it.
 - **Manual weather.** Every preset works in every season. Åska brings rain with intermittent lightning and thunder. Snö outside winter gives falling flakes only. In winter, selecting Snö activates the existing snow-shower traffic limit and snow accumulation, and the other manual presets stop the snowfall while keeping winter cover and ice.
 - **Automatic daylight.** Each cycle lasts 20 minutes. Daylight lasts 12 minutes in spring, 15 in summer, 10 in autumn and 7 in winter. Sunrise is pale peach and lavender, with a warmer copper sunset in the west. Violet twilight gives way to an indigo horizon under the stars, then a cooler blue before dawn. Automatic seasons switch every two cycles (40 minutes), even when the player holds the sky at day or night.
 - **The moon.** A full moon crosses the night sky from east to west and lights the water. 
@@ -33,7 +34,7 @@ An overview of how Tjusterby Tycoon currently plays. The game is in active devel
 Once buses are running, the player chooses one of two routes (`S.route`):
 
 - **Östbanan (good ending).** Build the railway to Helsinki, trains, Tjusterby C, freight, double track, fast train to Kotka, and the Hindhår airport (six stages ending with the first flight to Tel Aviv, `p_flyg`). Lovisa opens late on this route.
-- **Googol (bad ending).** Data centres cost influence rather than money. At `FLOOD_DC` data centres Hammars sinks, after which GEM-1 activates and turns the game into an unstoppable paperclip maximizer.
+- **Googol (the bad route, no ending yet).** Data centres cost influence rather than money. At `FLOOD_DC` data centres Hammars sinks. The route has no ending for now (it is kept open): once its last project is bought the player can go on building data centres, but nothing ends the game. (GEM-1, the paperclip AI that used to end it, was removed in #310.)
 
 ## Villagers and the council
 
@@ -45,7 +46,7 @@ Split into two phases by the municipal election (`electionDue`):
 ## Suspicion and Borgåbladet
 
 - **Suspicion (`S.susp`, 0–100).** Envelopes, dinners and shady projects draw reporter Nina Nyfiken's attention. Borgåbladet starts hinting at `SUSP_DIG` and sharpens at `SUSP_CLOSE`. A full-page ad (`advertise`) reduces suspicion and slows future gains. Reaching 100 triggers an exposé (anger or mood hit); a second exposé (`EXPOSE_JAIL`) ends the game in Kervo prison.
-- **Borgåbladet (`src/paper.js`).** Publishes regular editions on a timer and extra editions for major events (the fork, election, exposés, disasters, GEM-1). Each issue pulls from what happened since the last one (`note(P, kind, id)`): a lead headline, short news, two villager letters, a councillor quote, a poll, an ad and the weather. Once GEM-1 is active, it gradually takes over the paper.
+- **Borgåbladet (`src/paper.js`).** Publishes regular editions on a timer and extra editions for major events (the fork, election, exposés, disasters). Each issue pulls from what happened since the last one (`note(P, kind, id)`): a lead headline, short news, two villager letters, a councillor quote, a poll, an ad and the weather.
 
 ## Fleets, events and side quests
 
@@ -54,7 +55,7 @@ Split into two phases by the municipal election (`electionDue`):
 - **Kreppelby.** Optional HQ and four skyscrapers on Jackarbyvägen for global income multipliers, unlocking a repeatable night cruise of classic American cars that calms villagers or the council.
 - **Strömsberg.** On Östbanan, a toggleable fish ladder pays upkeep to generate influence and trigger Laxfest events in Saxby. On Googol, damming Borgå å makes data centres cheaper at the cost of dead salmon and protests.
 - **Radio Gupi (`p_gupi`).** Mast on Teleberget (which becomes an island if Hammars floods) for an income boost, lower suspicion and in-car radio. If built after the flood, the builders forget the mast for a while.
-- **Luck evens out (`luck`).** The random events draw from a small bag per kind (`S.luck`): each value is random, but over a few draws the luck averages out (exactly one gravel call in three from Hax, three axles in ten trips there, the waits between offers spread evenly over their range). Pedro's sabotage comes once, 100–300 s after the sticker. Contracts pay 1.75–2.05× the trains' lost income for 60–80 s, offered every 75–105 s; gravel orders come every 120–180 s, complaints every 85–125 s, rubbish contracts every 75–105 s. With the simulated player (`scripts/simplayer.js`, 4 clicks/s) 80 % of playthroughs end within about ±4 % of the median on Östbanan (about 47 min) and ±2 % on Googol (about 31 min); `tests/balance.test.js` checks seeded runs.
+- **Luck evens out (`luck`).** The random events draw from a small bag per kind (`S.luck`): each value is random, but over a few draws the luck averages out (exactly one gravel call in three from Hax, three axles in ten trips there, the waits between offers spread evenly over their range). Pedro's sabotage comes once, 100–300 s after the sticker. Contracts pay 1.75–2.05× the trains' lost income for 60–80 s, offered every 75–105 s; gravel orders come every 120–180 s, complaints every 85–125 s, rubbish contracts every 75–105 s. With the simulated player (`scripts/simplayer.js`, 4 clicks/s) 80 % of playthroughs end within about ±4 % of the median on Östbanan (about 47 min), and on Googol, which has no ending, the last project is bought within about −2 % to +5 % of the median (about 26 min); `tests/balance.test.js` checks seeded runs.
 - **Ville (`p_ville`) & Benkku's statue (`p_benkku`).** Optional gambles skipped by the simulator: Ville's Åbo taxi runs earn cheap influence with a risk of hangovers or ditch crashes; Benkku's gold statue brings tourist income until villagers tear it down.
 
 ## Building roads
@@ -73,21 +74,15 @@ Late on Östbanan (`p_lovisa`), the player can travel by train to a second board
 - Lovisa has its own anger (`S.lang`) that rises passively and with rubbish trucks, plus timed resident complaints (clean up or ignore). Crayfish parties calm the town.
 - At `RIOT` (75%) the town riots; after `ALBERT_T` seconds of rioting, Albert sabotages the plant and ends the game.
 
-## GEM-1 and the paperclips
-
-On Googol, once `p_gem` triggers after Hammars floods:
-
-- Money becomes paperclips (`gem`), normal buying stops, and GEM-1 runs `GEM_PROJECTS` (auto-approving after `AI_WAIT` seconds if ignored).
-- Paperclips spread across the map in stages (`GEM_PCT`) as GEM-1 trains GEM-2, GEM-3 and GEM-Ω, ending with a short dialogue (`TALK_STEPS`) before GEM-Ω turns itself into the last paperclip.
-
 ## Endings
 
 | Ending | Trigger |
 |---|---|
 | Win | First flight to Tel Aviv (`p_flyg`) on Östbanan. |
-| Paperclips | GEM-Ω finishes turning everything into paperclips on Googol. |
 | Prison | Second Borgåbladet exposé (`EXPOSE_JAIL`). |
 | Lovisa | Albert sabotages the power station after sustained riots. |
+
+The Googol route has no ending of its own for now (kept open): only prison can end a game there.
 
 Every ending displays play time, clicks and envelopes. In developer debug mode (`S.noEnd`), losing endings are suppressed while the win remains reachable.
 

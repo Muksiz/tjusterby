@@ -19,7 +19,7 @@ describe('big vehicles at a junction', () => {
     const prev = new Map(), through = new Set()
     let crossing = 0
     for (let i = 0; i < 1200; i++) {
-      V.update(i * .1, .1, false, null, 0)
+      V.update(i * .1, .1, false, 0)
       const all = V.debugList(true).filter(q => q.kind === 'lastbil'), box = []
       for (const q of all) {
         const o = prev.get(q.id); prev.set(q.id, [q.x, q.z])

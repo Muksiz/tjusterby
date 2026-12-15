@@ -23,7 +23,7 @@ describe('passing on an ordinary road', () => {
     a.vf = .4; b.vf = 1.1; a.v = 6; b.v = 10
     const out = { out: 0, blinks: new Set(), passed: false, back: false, near: Infinity, junction: false }
     for (let i = 0; i < steps; i++) {
-      V.update(i * .1, .1, false, null, 0)
+      V.update(i * .1, .1, false, 0)
       if (b.lane === 2) {
         out.out++
         // (no junction within the stretch it is passing on)

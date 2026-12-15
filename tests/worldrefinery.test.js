@@ -215,7 +215,7 @@ describe('buildPlaces and buildRefinery', () => {
     expect(ray.intersectObject(g.marketObj).length).toBeGreaterThan(0)
   })
 
-  test('buildRefinery builds all structures, emitters, and updates day / night / GEM-1 shutdown / reduced motion', () => {
+  test('buildRefinery builds all structures, emitters, and updates day / night / reduced motion', () => {
     const scene = new THREE.Scene()
     const emitters = []
     const emit = { add: cfg => { const e = { on: true, ...cfg }; emitters.push(e); return e } }
@@ -228,7 +228,7 @@ describe('buildPlaces and buildRefinery', () => {
     expect(ref.glow.isPointLight).toBe(true)
 
     // Day: workers out, flare flame hidden, glow 0, flare smokes, no sparks, stacks smoke
-    ref.update(10, 0, false, false)
+    ref.update(10, 0, false)
     expect(ref.crew.visible).toBe(true)
     expect(ref.fire.group.visible).toBe(false)
     expect(ref.glow.intensity).toBe(0)
@@ -237,7 +237,7 @@ describe('buildPlaces and buildRefinery', () => {
     expect(ref.smokes.every(s => s.on)).toBe(true)
 
     // Night: workers home, flare flame lit, glow positive, sparks flying, stacks still smoke
-    ref.update(10, 1, false, false)
+    ref.update(10, 1, false)
     expect(ref.crew.visible).toBe(false)
     expect(ref.fire.group.visible).toBe(true)
     expect(ref.glow.intensity).toBeGreaterThan(0)
@@ -247,19 +247,10 @@ describe('buildPlaces and buildRefinery', () => {
     expect(ref.smokes.every(s => s.on)).toBe(true)
 
     // Reduced motion at night: flame visible but frozen across timestamps
-    ref.update(5, 1, false, true)
+    ref.update(5, 1, true)
     const g1 = ref.glow.intensity
-    ref.update(50, 1, false, true)
+    ref.update(50, 1, true)
     expect(ref.fire.group.visible).toBe(true)
     expect(ref.glow.intensity).toBe(g1)
-
-    // GEM-1 shutdown (stage >= 3): workers home, flame off, glow 0, all smoke & sparks off
-    ref.update(20, 1, true, false)
-    expect(ref.crew.visible).toBe(false)
-    expect(ref.fire.group.visible).toBe(false)
-    expect(ref.glow.intensity).toBe(0)
-    expect(ref.flareSmoke.on).toBe(false)
-    expect(ref.sparks.on).toBe(false)
-    expect(ref.smokes.every(s => !s.on)).toBe(true)
   })
 })

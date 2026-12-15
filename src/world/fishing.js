@@ -1,7 +1,7 @@
 // The fishing spot in the bay east of the Sköldvik berth (where things go: fishspot.js). Summer: anglers in anchored
 // rowboats and one on the shore; winter: ice fishers on boxes by their holes, someone drilling a new hole with an ice
-// auger (it turns), and a kicksled. update(t, k, night, still, gone) swaps the two with the ice (k: winter.js's, as the boats are hidden),
-// bobs the boats and jigs the rods (not with still), and hides it all once the paperclips have the bay (gone).
+// auger (it turns), and a kicksled. update(t, k, night, still) swaps the two with the ice (k: winter.js's, as the boats are hidden),
+// and bobs the boats and jigs the rods (not with still).
 import { rowboat } from '../assets/nature/rowboat.js'
 import { features, hand } from '../assets/people/features.js'
 import * as THREE from 'three/webgpu'
@@ -208,9 +208,9 @@ export function buildFishing(L, scene) {
     plan: P,
     // (the rowboats, for the camera to follow)
     boats: boats.map(b => b.g),
-    update(t, k, night, still, gone = false) {
-      summer.visible = !gone && k < .5
-      winter.visible = !gone && k >= .5
+    update(t, k, night, still) {
+      summer.visible = k < .5
+      winter.visible = k >= .5
       // (each too, so a followed one is let go when they are put away)
       for (const b of boats) b.g.visible = summer.visible
       if (still) return
