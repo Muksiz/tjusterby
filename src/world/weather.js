@@ -35,12 +35,7 @@ export function createWeather(random = Math.random) {
       if (boltAge >= interval) boltAge -= interval + 1
     }
   }
-  function update(dt, tod, season, reduce = false, frozen = false) {
-    if (frozen) {
-      state.rain = state.wet = state.cloud = state.flash = state.mist = 0
-      state.snow = 0
-      return
-    }
+  function update(dt, tod, season, reduce = false) {
     state.snow = state.mode === 'auto' ? null : +(state.mode === 'snow')
     if (state.mode !== 'auto') return manual(dt, reduce)
     const spring = season === 'spring', autumn = season === 'autumn'

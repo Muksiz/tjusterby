@@ -1,5 +1,5 @@
 // Winter: snow on everything that faces up, sea ice, and falling snow.
-// Snow is a TSL patch on WorldStandardMaterial (like gemify in gem.js): it whitens surfaces by how much
+// Snow is a TSL patch on WorldStandardMaterial: it whitens surfaces by how much
 // they face up and fades in with uSnow, so nothing has to be repainted. A material with userData.noSnow
 // (paved roads, rail, water) keeps its colour.
 import * as THREE from 'three/webgpu'
@@ -19,14 +19,14 @@ export const SNOW_LINE = [0.02, 0.12]
 export const snowUniforms = { uSnow }
 
 // patch a standard material so it takes snow; runs in WorldStandardMaterial.setupDiffuseColor
-// after vertexColor/instanceColor and respects gemK so paperclips stay bare
+// after vertexColor/instanceColor
 export function snowify(m) {
-  if (!m?.isWorldStandardMaterial || m.userData.snow || m.userData.noSnow || m.userData.gem) return
+  if (!m?.isWorldStandardMaterial || m.userData.snow || m.userData.noSnow) return
   m.userData.snow = true
   const masked = m.userData.snowMask
   m.fx.snow = {
     key: masked ? 'snow2-masked' : 'snow2',
-    apply(_builder, st) {
+    apply() {
       // Read the original texel alpha before the branch. Opaque surfaces already have diffuseColor.a = 1.
       const coverage = masked ? materialColor.a.toVar() : null
       If(uSnow.greaterThan(0.001), () => {
@@ -41,7 +41,6 @@ export function snowify(m) {
           .mul(uSnow)
           .toVar()
         if (coverage) sK.mulAssign(coverage)
-        if (st.gemK) sK.mulAssign(float(1.0).sub(st.gemK))
         const sL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))
         diffuseColor.rgb.assign(
           mix(diffuseColor.rgb, vec3(0.76, 0.79, 0.83).mul(float(0.88).add(sL.mul(0.3))), sK)
@@ -115,7 +114,7 @@ function snowfall(n) {
   const d = length(uv().sub(0.5))
   mat.colorNode = vec3(0.95, 0.97, 1.0).mul(uB)
   mat.opacityNode = vA.mul(float(1.0).sub(smoothstep(0.25, 0.5, d)))
-  mat.userData.noGem = mat.userData.noSnow = true
+  mat.userData.noSnow = true
   mat.userData.uniforms = { uOff, uS, uT, uPx, uA, uB }
   const pts = new THREE.Sprite(mat)
   pts.count = n

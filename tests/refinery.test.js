@@ -244,12 +244,11 @@ describe('the refinery\'s workers', () => {
     }
   })
 
-  test('they work by day only, and not at all once the refinery is shut', () => {
+  test('they work by day only', () => {
     expect(workersOut(0)).toBe(true)
     expect(workersOut(.3)).toBe(true)
     expect(workersOut(.7)).toBe(false)
     expect(workersOut(1)).toBe(false)
-    expect(workersOut(0, true)).toBe(false)
   })
 
   test('the worker model: WORKER_H tall, feet on the ground, and many of them one mesh', () => {
@@ -268,37 +267,34 @@ describe('the flare', () => {
   const W = [1.2, -.4]
   test('by day it doesn\'t burn at all: only smoke rises from it', () => {
     for (const night of [0, .1, .3]) for (const t of [0, 1.7, 33]) {
-      const F = flareLook(night, t, false, W)
+      const F = flareLook(night, t, W)
       expect(F.flame).toBe(0); expect(F.glow).toBe(0); expect(F.sparks).toBe(0)
       expect(F.smoke).toBeGreaterThan(1)
     }
   })
   test('after dark it burns, glows and throws sparks, with less smoke; it lights up through the dusk', () => {
-    const day = flareLook(0, 5, false, W), F = flareLook(1, 5, false, W)
+    const day = flareLook(0, 5, W), F = flareLook(1, 5, W)
     expect(F.flame).toBe(1); expect(F.glow).toBeGreaterThan(.8); expect(F.sparks).toBeGreaterThan(0)
     expect(F.smoke).toBeLessThan(day.smoke); expect(F.smoke).toBeGreaterThan(0)
     let last = -1
-    for (let n = 0; n <= 1.0001; n += .05) { const f = flareLook(n, 5, false, W).flame; expect(f).toBeGreaterThanOrEqual(last); last = f }
+    for (let n = 0; n <= 1.0001; n += .05) { const f = flareLook(n, 5, W).flame; expect(f).toBeGreaterThanOrEqual(last); last = f }
   })
   test('it flickers within bounds, never the same twice in a row, and leans downwind', () => {
     const fl = []
     for (let t = 0; t < 30; t += .37) {
-      const F = flareLook(1, t, false, W)
+      const F = flareLook(1, t, W)
       expect(F.flick).toBeGreaterThan(.8); expect(F.flick).toBeLessThan(1.2)
       expect(F.lean[0] * W[0] + F.lean[1] * W[1]).toBeGreaterThan(0)
       fl.push(F.flick)
     }
     expect(new Set(fl.map(v => v.toFixed(4))).size).toBe(fl.length)
   })
-  test('shut down, nothing burns, glows or smokes', () => {
-    for (const night of [0, 1]) expect(flareLook(night, 3, true, W)).toEqual({ flame: 0, flick: 0, lean: [0, 0], glow: 0, smoke: 0, sparks: 0 })
-  })
   test('the flame: nested layers, the core the shortest; hidden when it doesn\'t burn, its layers lit when it does', () => {
     for (let k = 1; k < FLAME_LAYERS.length; k++) { expect(FLAME_LAYERS[k].h).toBeLessThan(FLAME_LAYERS[k - 1].h); expect(FLAME_LAYERS[k].r).toBeLessThan(FLAME_LAYERS[k - 1].r) }
     const f = flareFlame()
-    f.update({ ...flareLook(0, 2, false, W), t: 2 })
+    f.update({ ...flareLook(0, 2, W), t: 2 })
     expect(f.group.visible).toBe(false)
-    f.update({ ...flareLook(1, 2, false, W), t: 2 })
+    f.update({ ...flareLook(1, 2, W), t: 2 })
     expect(f.group.visible).toBe(true)
     const shaded = f.group.children.filter(o => o.isMesh)
     expect(shaded.length).toBe(FLAME_LAYERS.length)

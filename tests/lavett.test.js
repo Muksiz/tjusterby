@@ -22,7 +22,7 @@ describe('the low-loader (lavett.js)', () => {
 describe('the excavator to a building site and back', () => {
   let B, D
   // (quarter-second steps: the kit's own timing goes by dt)
-  const step = (n, dt = .25) => { for (let i = 0; i < n; i++) B.vehicles.update(0, dt, false, null, 0) }
+  const step = (n, dt = .25) => { for (let i = 0; i < n; i++) B.vehicles.update(0, dt, false, 0) }
   const until = (f, n = 5000) => { for (let i = 0; i < n; i++) { if (f()) return true; step(1) } return f() }
   beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers; D.set(3) })
   afterAll(() => { D.set(0); restoreMap() })

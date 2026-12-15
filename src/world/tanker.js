@@ -252,10 +252,8 @@ export function buildTanker(scene, emit, plan) {
   let shown = -1
   return {
     ship, voyage,
-    // t: the world clock; off: the refinery is paperclips, so nothing moves and the funnel stops smoking;
-    // still: reduced motion, the ship stays at the berth; ice: how frozen the water is (0 to 1), for the lane it breaks
-    update(t, off = false, still = false, ice = 0) {
-      if (off) { smoke.on = false; return }
+    // t: the world clock; still: reduced motion, the ship stays at the berth; ice: how frozen the water is (0 to 1), for the lane it breaks
+    update(t, still = false, ice = 0) {
       const p = voyage.pose(still ? 0 : t)
       if (Math.abs(t - laneAcc) > .25 || ice < .01) { lane.update(voyage, still ? 0 : t, ice); laneAcc = t }
       const k = p.ship % LIVERIES.length

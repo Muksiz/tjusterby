@@ -37,7 +37,7 @@ test('every post shows exactly one lit lamp, the one its phase shows, through th
   for (const m of [...lit, dark]) expect(m.userData.dynamic).toBe(true)
   const seen = new Set()
   for (let step = 0; step < 900; step++) {
-    V.update(step / 30, 1 / 30, false, null, 0)
+    V.update(step / 30, 1 / 30, false, 0)
     if (step % 15) continue
     for (let k = 0; k < n; k++) {
       const on = [0, 1, 2].filter(i => shown(lit[i], k)), off = [0, 1, 2].filter(i => shown(dark, k * 3 + i))

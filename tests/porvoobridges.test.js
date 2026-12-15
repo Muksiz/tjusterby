@@ -1,6 +1,6 @@
 // Headless tests for the detailed Borgå å bridges (src/assets/buildings/porvoobridges.js):
 // Mannerheimgatan historic 3-arch granite & iron bridge and Alexandersgatan steel tied-arch bridge.
-import { describe, test, expect } from 'bun:test'
+import { describe, test, expect, afterAll } from 'bun:test'
 import { existsSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
 import {
@@ -11,7 +11,10 @@ import {
   buildPorvooBridges,
 } from '../src/assets/buildings/porvoobridges.js'
 import { NIGHT_MATS } from '../src/world/kit.js'
-import { buildMain, ROOT } from './mainmap.js'
+import { buildMain, restoreMap, ROOT } from './mainmap.js'
+
+// (buildMain moves the shared tables, SITES, OLD_AT and the rest, onto the real map: put them back for the files after)
+afterAll(restoreMap)
 
 const boxOf = obj => { obj.updateMatrixWorld(true); return new THREE.Box3().setFromObject(obj) }
 const triCount = obj => {

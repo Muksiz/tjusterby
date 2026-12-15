@@ -36,7 +36,7 @@ function additive() {
   const mat = new THREE.MeshBasicNodeMaterial({
     transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
   })
-  mat.userData.noSnow = mat.userData.noGem = true
+  mat.userData.noSnow = true
   return mat
 }
 function hidden(geo, mat, name) {

@@ -346,7 +346,6 @@ describe('tanker shadow proxies, fast AABB raycasting, and vehicle detail LOD to
         expect(o.castShadow).toBe(true)
         expect(o.receiveShadow).toBe(false)
         expect(o.userData.noSnow).toBe(true)
-        expect(o.userData.noGem).toBe(true)
       }
     })
     expect(proxyCount).toBe(2)

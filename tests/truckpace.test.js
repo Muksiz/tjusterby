@@ -19,7 +19,7 @@ describe('the trucks\' pace', () => {
     for (let i = 0; i < 60 * 160; i++) {
       const dt = i % 2 ? .025 : .011
       t += dt
-      V.update(t, dt, false, null, 0)
+      V.update(t, dt, false, 0)
       T.forEach((v, k) => {
         const c = v.cur, kmh = v.obj.userData.mv / KMH
         // (driving on freely: not held, not passing, not at a path's ends where it pulls away and stops; and after the

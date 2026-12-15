@@ -1306,11 +1306,6 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       return p
     },
     beacon,
-    // the end of the bad ending: the data centres sink into the ground (k: 0 … 1)
-    sinkDCs(k) {
-      for (const d of dcs) { d.scale.y = Math.max(.001, 1 - k); d.visible = k < 1 }
-      for (const e of dcEmit) e.on = k < .2
-    },
     // the villagers pull Benkku over (sync puts it straight on its back; this lets it fall)
     benkkuFall() {
       statue.set(true, true)

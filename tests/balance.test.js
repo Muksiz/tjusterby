@@ -79,11 +79,13 @@ describe('two playthroughs take about as long', () => {
     test(`${route}: every playthrough ends the same way, within a small margin of the others`, () => {
       const times = SEEDS.map(s => {
         seed(s)
-        const { S } = play({ route })
+        const { S, openAt } = play({ route })
         // (no prison: a careful player buys the ad in time, whatever the luck)
         expect(S.jailed).toBe(false)
-        expect(route === 'ostbanan' ? S.won : S.lost).toBe(true)
-        return S.t
+        // (the Googol route has no ending for now: it is over once its last project is bought)
+        if (route === 'ostbanan') expect(S.won).toBe(true)
+        else expect(openAt).toBeGreaterThan(0)
+        return openAt || S.t
       }).sort((a, b) => a - b)
       const median = times[times.length >> 1]
       expect((times.at(-1) - times[0]) / median).toBeLessThan(.12)

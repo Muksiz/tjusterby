@@ -383,7 +383,7 @@ export function flareFlame() {
       const top = smoothstep(1.0, float(0.45).add(n2.mul(0.25)), vU)
       return face.mul(top).mul(smoothstep(0.0, 0.06, vU)).mul(float(0.6).add(n.mul(0.4))).mul(uAlpha)
     })()
-    mat.userData.noSnow = mat.userData.noGem = true
+    mat.userData.noSnow = true
     mat.userData.uniforms = { uTime, uSeed, uLean, uAlpha, uBase, uTop }
     const m = new THREE.Mesh(geo, mat)
     m.scale.set(L.r, L.h, L.r); m.renderOrder = 4; m.frustumCulled = false

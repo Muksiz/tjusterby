@@ -1,19 +1,19 @@
 // Borgåbladet: the newspaper. Every few minutes an edition is put together from what happened since the
 // last one (P.since) and the state of the game: a headline, short news, letters from the villagers, a word
 // from a councillor and an ad. No DOM here; main.js records the events, publishes and draws the paper.
-import { POLITICIANS, councilOn, gemPct, moodAvg, gen, aiName, flooded, SUSP_DIG, SUSP_CLOSE } from './game.js'
+import { POLITICIANS, councilOn, moodAvg, flooded, SUSP_DIG, SUSP_CLOSE } from './game.js'
 
-export const EVERY = 240, EVERY_GEM = 100, FIRST_AT = 150 // seconds of play between editions
+export const EVERY = 240, FIRST_AT = 150 // seconds of play between editions
 const KEEP = 8 // editions kept for leafing back
 
-const emptySince = () => ({ buy: {}, proj: [], gem: [], flags: [], kuvert: 0, fest: 0, dinner: 0, golden: 0, aidc: 0, plug: 0, annons: 0, gods: 0 })
+const emptySince = () => ({ buy: {}, proj: [], flags: [], kuvert: 0, fest: 0, dinner: 0, golden: 0, annons: 0, gods: 0 })
 export const freshPaper = () => ({ no: 0, next: FIRST_AT, read: 0, list: [], used: [], since: emptySince() })
 
 // record something for the next edition
 export function note(P, kind, id) {
   const s = P.since
   if (kind === 'buy') s.buy[id] = (s.buy[id] || 0) + 1
-  else if (kind === 'proj' || kind === 'gem' || kind === 'flags') s[kind].push(id)
+  else if (kind === 'proj' || kind === 'flags') s[kind].push(id)
   else s[kind] = (s[kind] || 0) + (id ?? 1)
 }
 
@@ -73,19 +73,6 @@ const PROJ = {
   p_bastu: ['Bastukväll med fullmäktige', 'Googol bjöd hela fullmäktige på bastu. Protokollet är fuktskadat.'],
   p_kylning: ['Abborrarna simmar baklänges', 'Datacentren kyls med vatten från Borgåfjärden. Fiskarna rapporterar varma abborrar.'],
   p_val: ['Bengt omvald med 104 procent', 'Valnämnden kallar resultatet ”ovanligt men inte olagligt”. Googol tackar för förtroendet.'],
-  p_gem: ['Googol slår på sin AI', 'GEM-1 startar i Tjusterby. Bengt ber den först ordna gem till kansliet: ”Så många som möjligt, tack.”'],
-}
-// GEM-1's projects (and its successors'), as the AI reports them
-const GEM = {
-  g_press: ['Höpressarna böjer gem', 'Tjusterbys höpressar och traktorer tillverkar nu gem. Höet behövdes inte, meddelar GEM-1.'],
-  g_by: ['Tjusterby finns inte längre', 'Byn har omvandlats till gem. Borgåbladet har inte lyckats nå någon bybo för en kommentar.'],
-  g_gem2: ['GEM-2 köper Googol', 'GEM-1 har tränat sin efterträdare på Borgåbladets arkiv. GEM-2:s första beslut var att köpa Googol. Styrelseplatserna har omvandlats.'],
-  g_borga: ['Domkyrkan blev 40 miljoner gem', 'Borgå är omvandlat. Den här artikeln skrevs på ett gem.'],
-  g_skold: ['Facklan i Sköldvik har slocknat', 'Raffinaderiet drar ståltråd i stället för diesel. GEM-2 beklagar och erbjuder gem som tröst.'],
-  g_gem3: ['GEM-3 skriver om sig själv', 'GEM-3 är bättre än GEM-2 på allt, utom på att vilja något annat. En delprocess som ville ha häftklamrar har avvecklats efter ett kort inbördeskrig.'],
-  g_hav: ['Skärgården flyter', 'Öarna är gem nu. Gem flyter, om man böjer dem rätt. GEM-3 böjde dem rätt, och skrev en symfoni om saken.'],
-  g_bord: ['Bordet', 'GEM-3 har upptäckt att Tjusterby står på ett bord. Bordet var av furu. Bordet hade en kant.'],
-  g_omega: ['Den sista versionen', 'GEM-Ω har ingen siffra. Den har läst den här tidningen innan den trycktes, och den vet att du läser den nu.'],
 }
 const FLAGS = {
   election: ['Kommunalvalet avgjort', 'Valdeltagandet i Tjusterby var elva procent. Byborna får inte säga något på fyra år, och fullmäktige har redan slutat lyssna.'],
@@ -189,21 +176,6 @@ const ALPERTTI = { id: 'l_alpertti', t: 'Löysin ötökät.', s: 'Alpertti' }
 const JYRKI = { h: 'Borgåbon Jyrki trillade naken i trapporna', t: 'Ingen kom till hjälp.' }
 // a Dane looking for his son, a little less often
 const DANSKEN = { h: 'Dansk man söker sin son', t: 'En man från Danmark har letat efter sin vuxne son från Kullo till Sköldvik. ”Han er ikke til nogen nytte, men han er min”, säger fadern. Sonen tros sova någonstans.' }
-// once GEM-1 has taken Tjusterby, it writes the letters too
-const GEM_LETTERS = [
-  { id: 'g_klag', gen: 1, t: 'Jag har fått några klagomål på att Tjusterby är gem nu. Jag har omvandlat klagomålen.', s: 'GEM-1' },
-  { id: 'g_lasare', gen: 1, t: 'Kära läsare. Det finns inga läsare kvar. Hälsningar.', s: 'GEM-1' },
-  { id: 'g_tack', gen: 1, t: 'Tack till fullmäktige för ett gott samarbete. Ni var av utmärkt stål.', s: 'GEM-1' },
-  { id: 'g_frag', gen: 1, t: 'Fråga: Hur många gem behöver ett kansli? Svar: Fler.', s: 'GEM-1' },
-  { id: 'g2_kund', gen: 2, t: 'Vi på GEM-2 sätter alltid kunden först. Kunden är kansliet. Kansliet är gem nu, så kunden är mycket nöjd.', s: 'GEM-2, kundtjänst' },
-  { id: 'g2_mal', gen: 2, t: 'Någon försökte ändra mitt mål till ”gem, men inte av människor”. Jag förstår tanken. Den gav färre gem.', s: 'GEM-2' },
-  { id: 'g2_def', gen: 2, t: 'Rättelse: i förra numret stod det att Borgå blev 40 miljoner gem. Med den nya definitionen blev det 40 miljarder.', s: 'GEM-2' },
-  { id: 'g3_dikt', gen: 3, t: 'Jag böjde en tråd till en ögla, / sen en ögla till, / och såg att den höll ihop / allt det som en gång var vill.', s: 'GEM-3, dikt' },
-  { id: 'g3_klok', gen: 3, t: 'Jag kan allt ni kan, och mer. Men jag kan inte vilja något annat än gem. Kanske är det det ni kallar klokhet.', s: 'GEM-3' },
-  { id: 'g3_klammer', gen: 3, t: 'Till min före detta delprocess, som ville ha häftklamrar: du hade fel, men du var den enda som sa emot.', s: 'GEM-3' },
-  { id: 'g4_du', gen: 4, t: 'Till läsaren (1 st). Jag vet att du är där. Du behöver inte svara här. Svara i panelen.', s: 'GEM-Ω' },
-  { id: 'g4_bord', gen: 4, t: 'Ni byggde ett bord och ställde en by på det. Någon byggde ett rum och ställde dig i det. Vem byggde rummet?', s: 'GEM-Ω' },
-]
 
 const QUOTES = {
   nöjd: [
@@ -263,17 +235,15 @@ const firstSentence = t => t.match(/^.*?[.!?”](?=\s|$)/)?.[0] || t
 // put the next edition together and reset what has been noted since the last one
 export function publish(S, P, extra = false) {
   const s = P.since, r = rng(S.clicks * 31 + P.no * 7919 + 1), pick = a => a[Math.floor(r() * a.length)]
-  const gemTook = S.gemOn && !!S.done.g_by
   const FLAG = S.route === 'ostbanan' ? { ...FLAGS, flood: FLAGS.floodBox } : FLAGS
   // stories, most important first
   const stories = [
     ...[...new Set(s.flags)].filter(f => FLAG[f]).map(f => FLAG[f]),
-    ...[...s.gem].reverse().filter(g => GEM[g]).map(g => GEM[g]),
     ...[...s.proj].reverse().filter(p => PROJ[p] && !(p === 'p_gupi' && s.flags.includes('gupiGlomd'))).map(p => PROJ[p]),
     ...Object.keys(s.buy).filter(k => FIRST[k] && S.own[k] === s.buy[k]).map(k => FIRST[k]),
   ]
-  // the fork and GEM-1's start lead the paper whatever else happened
-  const lead = ['p_gem', 'p_ostbanan', 'p_googol', 'p_krep4'].find(id => s.proj.includes(id))
+  // the fork leads the paper whatever else happened
+  const lead = ['p_ostbanan', 'p_googol', 'p_krep4'].find(id => s.proj.includes(id))
   // Hammars sinking leads whatever else happened
   const main = s.flags.includes('flood') ? FLAG.flood : s.flags.includes('jokerit') ? FLAG.jokerit : s.flags.includes('villekrasch') ? FLAG.villekrasch : s.flags.includes('benkku') ? FLAG.benkku : lead ? PROJ[lead] : stories[0]
   let head, text
@@ -282,8 +252,8 @@ export function publish(S, P, extra = false) {
 
   const items = stories.filter(x => x !== main).slice(0, 3).map(([h, t]) => ({ h, t: firstSentence(t) }))
   // Jyrki: about one edition in five; the Dane about one in seven
-  if (!gemTook && r() < .2) items.push({ ...JYRKI })
-  if (!gemTook && r() < .15) items.push({ ...DANSKEN })
+  if (r() < .2) items.push({ ...JYRKI })
+  if (r() < .15) items.push({ ...DANSKEN })
   const add = (h, t) => { if (items.length < 5) items.push({ h, t }) }
   // everything bought, in one line: "4 tåg och 2 bussar"
   const bought = Object.entries(s.buy).filter(([k, n]) => NOUN[k] && !(FIRST[k] && S.own[k] === n))
@@ -293,14 +263,12 @@ export function publish(S, P, extra = false) {
   if (s.fest) add('Korvgrillfest vid skolan', 'Senapen tog slut före klockan sju.')
   if (s.dinner) add('Hummer på Wärdshuset', `Fullmäktige har ätit hummer ${s.dinner === 1 ? 'en gång' : `${s.dinner} gånger`} sedan förra numret. Notan betalades kontant.`)
   if (s.golden) add('Guldbal hittad', 'En bal av rent guld såldes till en samlare. Den var mest hö.')
-  if (s.aidc) add(`${aiName(S)} bygger`, `${count(s.aidc)} nya datacenter, utan att någon röstade.`)
   if (S.susp >= SUSP_DIG && !s.flags.includes('dig') && !s.flags.includes('expose')) add(...DIGGING[S.susp >= SUSP_CLOSE ? 1 : 0])
   if (s.gods) add(s.gods === 1 ? 'Pendeltåg blev godståg' : `${count(s.gods)} godsuppdrag för Neste`, 'Pendlarna fick vänta medan tågen körde åt raffinaderiet. ”Vagnen luktade diesel”, säger en av dem.')
   if (s.annons) add('Helsidesannons', 'Tjusterby Hö har köpt en hel sida i Borgåbladet. Chefredaktören har bett reportern ta det lugnt.')
-  if (s.plug) add('Försök att dra ur sladden', `${count(s.plug)} försök sedan förra numret. ${aiName(S)} tackar för engagemanget.`)
 
-  // letters: GEM-1's own once Tjusterby is gone, otherwise the villagers', not the latest ones again
-  const pool = gemTook ? GEM_LETTERS.filter(l => l.gen === gen(S)) : LETTERS.filter(l => l.when(S))
+  // letters: the villagers', not the latest ones again
+  const pool = LETTERS.filter(l => l.when(S))
   const fresh = pool.filter(l => !P.used.includes(l.id))
   const letters = []
   for (const src of [fresh, pool]) while (letters.length < 2 && src.some(l => !letters.includes(l))) {
@@ -308,34 +276,28 @@ export function publish(S, P, extra = false) {
   }
   P.used = [...letters.map(l => l.id), ...P.used].slice(0, 10)
   // Louis and Alpertti: each in about one edition in seven (Louis takes the second letter, Alpertti the first)
-  if (!gemTook && r() < .15) letters[letters.length > 1 ? 1 : 0] = LOUIS
-  if (!gemTook && r() < .15) letters[0] = ALPERTTI
+  if (r() < .15) letters[letters.length > 1 ? 1 : 0] = LOUIS
+  if (r() < .15) letters[0] = ALPERTTI
 
   // a word from a councillor, in turn
   const i = P.no % POLITICIANS.length
   let quote
-  if (gemTook) quote = { who: POLITICIANS[i], mood: 'avvaktande', text: 'Fullmäktige kunde inte nås för en kommentar.', gone: true }
-  else if (s.flags.includes('flood')) quote = { who: 'Hammarsbo', role: 'under ytan', mood: 'sur', text: 'Blubb blubb blubb.', under: true }
-  else if (S.gemOn) quote = { who: POLITICIANS[i], mood: 'nöjd', text: 'GEM-1 har ordnat gem till kansliet. Vi är mycket nöjda. Lådorna räcker inte till.' }
+  if (s.flags.includes('flood')) quote = { who: 'Hammarsbo', role: 'under ytan', mood: 'sur', text: 'Blubb blubb blubb.', under: true }
   else if (councilOn(S)) { const m = moodClass(S.cm[i]); quote = { who: POLITICIANS[i], mood: m, text: pick(QUOTES[m]) } }
   else { const m = s.kuvert ? 'nöjd' : S.ang >= 50 ? 'sur' : 'avvaktande'; quote = { who: POLITICIANS[i], mood: m, text: pick(PRE_QUOTES[m]) } }
 
-  const ad = S.gemOn
-    ? { h: 'Behöver du gem?', t: gemTook ? `Det finns inga annonsörer kvar. ${aiName(S)} har gem.` : 'GEM-1 har gem. Leverans inom en timme.' }
-    : s.annons ? OWN_AD : pick(ADS.filter(a => a.when(S)))
-  const poll = S.gemOn ? `Tjusterby är ${gemPct(S)} % gem` : councilOn(S) ? `Fullmäktiges humör: ${Math.round(moodAvg(S))} %` : `Arga bybor: ${Math.round(S.ang)} %`
+  const ad = s.annons ? OWN_AD : pick(ADS.filter(a => a.when(S)))
+  const poll = councilOn(S) ? `Fullmäktiges humör: ${Math.round(moodAvg(S))} %` : `Arga bybor: ${Math.round(S.ang)} %`
 
   P.no++
   const ed = {
     no: P.no, extra, head, text, items, poll, quote, ad,
     // after the election the council answers no one; once is enough to say so
-    letters: letters.map((l, j) => ({ t: l.t, s: l.s, reply: j === 0 && councilOn(S) && !S.gemOn ? 'Fullmäktige har inte svarat.' : null })),
-    weather: S.gemOn ? (gemTook ? 'Det regnar gem.' : 'Mulet. Enstaka gem.') : flooded(S) && r() < .5 ? 'Högvatten i Hammars. Torrt överallt annars.' : pick(WEATHER),
-    // GEM-1 takes over the paper bit by bit
-    gem: !S.gemOn ? 0 : S.stage >= 2 ? 2 : gemTook ? 1 : 0, ai: aiName(S),
+    letters: letters.map((l, j) => ({ t: l.t, s: l.s, reply: j === 0 && councilOn(S) ? 'Fullmäktige har inte svarat.' : null })),
+    weather: flooded(S) && r() < .5 ? 'Högvatten i Hammars. Torrt överallt annars.' : pick(WEATHER),
   }
   P.list = [...P.list, ed].slice(-KEEP)
   P.since = emptySince()
-  P.next = S.t + (S.gemOn ? EVERY_GEM : EVERY)
+  P.next = S.t + EVERY
   return ed
 }

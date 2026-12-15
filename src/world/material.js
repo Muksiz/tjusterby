@@ -4,23 +4,22 @@
 // isNodeMaterial === true) so every material in src/world/ and src/assets/ keeps its object identity
 // (NIGHT_MATS, windowMats, water.material, MAT.*) while composing all world shader layers in a
 // guaranteed order:
-//   vertex:   sway.pre -> instancedMesh -> sway.post / plants.post -> gem.vertex
+//   vertex:   sway.pre -> instancedMesh -> sway.post / plants.post
 //   fragment: cut/lots discard -> diffuse (terrain / water / standard * vertexColor * instanceColor)
-//             -> snow (respecting gemK) -> gem (pattern + alpha) -> variants (roughness/metalness)
-//             -> lighting (+ gem front glow) -> water Fresnel -> fog
+//             -> snow -> variants (roughness/metalness) -> lighting -> water Fresnel -> fog
 //
 // Important: because fx hooks inject TSL nodes in setup*() rather than setting material.*Node,
 // Three.js NodeMaterialObserver treats static meshes as hasNode === false and only refreshes shared
 // uniform groups on subsequent frames (RenderObjectRefreshType.SHARED). All dynamic uniforms read
-// by fx hooks (snow, gem, sway, lots, water, cut) must therefore use .setGroup(renderGroup).
+// by fx hooks (snow, sway, lots, water, cut) must therefore use .setGroup(renderGroup).
 import { foliage, seasonalGround, wetSurface } from './seasons.js'
 import { wetRoad } from './glints.js'
 import * as THREE from 'three/webgpu'
 
-const FX_ORDER = ['plants', 'sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'roadSnow', 'gem', 'sunGlass']
+const FX_ORDER = ['plants', 'sway', 'terrain', 'cut', 'lots', 'water', 'snow', 'roadSnow', 'sunGlass']
 
 // Per-NodeBuilder scratch map so fragment stages (setupDiffuseColor -> setupVariants ->
-// setupLighting -> setupOutput) can share TSL Var nodes (gemK, gemE, waterD) within a single build
+// setupLighting -> setupOutput) can share TSL Var nodes (waterD) within a single build
 // without leaking state across materials or rebuilds.
 const buildStates = new WeakMap()
 function stateOf(builder) {
@@ -76,7 +75,6 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
     const pos = super.setupPosition(builder)
     this.fx.sway?.post?.(builder)
     this.fx.plants?.post(builder)
-    this.fx.gem?.vertex?.(builder)
     return pos
   }
 
@@ -90,30 +88,18 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
     // (standing grass turns and darkens with the ground it grows on)
     if (this.fx.plants) seasonalGround(true)
     this.fx.water?.diffuse?.(builder, st)
-    this.fx.gem?.init?.(builder, st)
     this.fx.snow?.apply?.(builder, st)
     this.fx.roadSnow?.apply?.(builder, st)
-    this.fx.gem?.apply?.(builder, st)
   }
 
   setupVariants(builder) {
     super.setupVariants(builder)
     if (this.fx.terrain || this.fx.roadSnow || this.userData.snowMask) wetSurface(!!this.fx.terrain)
-    this.fx.gem?.variants?.(builder, stateOf(builder))
   }
 
   setupNormal(builder) {
     if (this.fx.water?.normal) return this.fx.water.normal(builder)
     return super.setupNormal(builder)
-  }
-
-  setupLighting(builder) {
-    let out = super.setupLighting(builder)
-    if (this.fx.gem?.emissive) {
-      const glow = this.fx.gem.emissive(builder, stateOf(builder))
-      if (glow) out = out.add(glow)
-    }
-    return out
   }
 
   setupOutput(builder, outputNode) {

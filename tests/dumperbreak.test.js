@@ -17,7 +17,7 @@ describe('the dump trucks\' coffee break', () => {
   test('no truck turns round in the road; all reach the bays', () => {
     D.set(0); D.set(4)
     let t = 0
-    const step = () => B.vehicles.update(t += .1, .1, false, null, 0)
+    const step = () => B.vehicles.update(t += .1, .1, false, 0)
     // (out on their ways first, a few of them well along)
     for (let i = 0; i < 300; i++) step()
     const out = D.list.filter(v => !v.turn && !v.P.rest && v.s > 30 && v.s < v.P.len - 30)

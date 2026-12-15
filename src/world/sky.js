@@ -53,7 +53,7 @@ function starTrails(pos, col, angle, exposure, shown) {
   const p = starAt(pos, angle.sub(age.mul(exposure)))
   mat.positionNode = p
   mat.colorNode = varying(col.mul(col).mul(age.mul(-.65).add(1)).mul(smoothstep(-150, 900, p.y)).mul(shown(pos, angle.sub(age.mul(exposure)))))
-  mat.userData.noSnow = mat.userData.noGem = true
+  mat.userData.noSnow = true
   const lines = new THREE.LineSegments(geo, mat)
   lines.frustumCulled = false
   lines.visible = false
@@ -105,7 +105,7 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
     mat.positionNode = starAt(position, angle)
     mat.colorNode = varying(color).mul(texSample.rgb)
     mat.opacityNode = texSample.a.mul(materialOpacity).mul(varying(behindMoon(position, angle)))
-    mat.userData.noSnow = mat.userData.noGem = true
+    mat.userData.noSnow = true
     const pts = new THREE.Sprite(mat)
     pts.count = isLow ? 400 : 1600
     pts.userData.posAttr = posAttr

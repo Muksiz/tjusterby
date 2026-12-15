@@ -34,7 +34,7 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
   const nearMat = chunkTreeMat({ sway: true })
   const farMat = chunkTreeMat({ sway: false })
   nearMat.userData.uSway.value = isLow ? 0 : 1
-  // Hidden anchor so snowifyScene/gemifyScene discover both shared materials at startup before LOD 0 chunks exist
+  // Hidden anchor so snowifyScene discovers both shared materials at startup before LOD 0 chunks exist
   const matAnchor = new THREE.Mesh(new THREE.BufferGeometry(), [nearMat, farMat])
   matAnchor.name = 'forest-materials'
   matAnchor.visible = false

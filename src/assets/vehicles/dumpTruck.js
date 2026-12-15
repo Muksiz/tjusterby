@@ -122,7 +122,7 @@ const LOADS = {
   snow: standardMat({ color: 0xf2f6fb, roughness: .9 }),
   sand: standardMat({ color: 0x8d8a84, roughness: 1 }),
 }
-for (const m of Object.values(LOADS)) m.userData.noSnow = m.userData.noGem = true
+for (const m of Object.values(LOADS)) m.userData.noSnow = true
 export const dumper = (i = 0) => {
   const K = { ifk, jok }
   const g = vehicle(ifk.rest, { front: ifk.front, rear: ifk.rear })

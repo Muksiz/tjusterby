@@ -22,7 +22,7 @@ const ROADS = o => !['tag', 'flyg'].includes(o.userData.kind)
 function drive(B, frames = 400) {
   let hidden = 0
   for (let i = 0; i < frames; i++) {
-    B.vehicles.update(i * .1, .1, false, null, 0)
+    B.vehicles.update(i * .1, .1, false, 0)
     for (const o of B.vehicles.all) {
       if (!ROADS(o)) continue
       if (o.userData.gapHid) hidden++
@@ -134,7 +134,7 @@ describe('the main map with the vehicles\' roads gone', () => {
       let sawHidden = false, movedWhileHidden = false, sawReappear = false, lastX = null, lastZ = null
       for (let i = 0; i <= 105; i++) {
         now = 10000 + i * 100
-        B.vehicles.update(i * .1, .1, false, null, 0)
+        B.vehicles.update(i * .1, .1, false, 0)
         if (hxObj.userData.gapHid) {
           expect(hxObj.visible).toBe(false)
           if (sawHidden && (hxObj.position.x !== lastX || hxObj.position.z !== lastZ)) movedWhileHidden = true
@@ -173,7 +173,7 @@ describe('the main map with the vehicles\' roads gone', () => {
       B.vehicles.cruise.go(60)
       const cruiseInsts = []
       B.scene.traverse(o => { if (o.isInstancedMesh && !seen.has(o)) cruiseInsts.push(o) })
-      B.vehicles.update(0, .1, false, null, 0)
+      B.vehicles.update(0, .1, false, 0)
       const list = B.vehicles.cruise.list
       const onGap = [], offGap = []
       const m = new THREE.Matrix4()
@@ -198,7 +198,7 @@ describe('the main map with the vehicles\' roads gone', () => {
       let reappeared = false
       for (let step = 1; step <= 60 && !reappeared; step++) {
         now = 20000 + step * 500
-        B.vehicles.update(step * .5, .1, false, null, 0)
+        B.vehicles.update(step * .5, .1, false, 0)
         for (const i of onGap) {
           if (!B.L.net.gapAt(list[i].position.x, list[i].position.z)) {
             inst.getMatrixAt(i, m)

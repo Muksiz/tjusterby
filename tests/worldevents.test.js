@@ -1,13 +1,11 @@
 // The projects' landmarks and events on the map (issue #145): the airport's plot (src/world/airport.js),
-// Hammars' flood on a ground drawn in chunks (world/flood.js), and GEM-1's front where the map puts its places
-// (world/gem.js).
-import { test, expect, describe, afterEach } from 'bun:test'
+// and Hammars' flood on a ground drawn in chunks (world/flood.js).
+import { test, expect, describe } from 'bun:test'
 import * as THREE from 'three'
 import { PLOT, plotD, onPlot, levelPlot, clearPlot, plotPoly } from '../src/world/airport.js'
 import { AIR } from '../src/data.js'
-import { fromRunway, OLD_AT, DC_SPOTS } from '../src/world/land.js'
+import { fromRunway } from '../src/world/land.js'
 import { buildFlood, rowingLoop, BOAT_DEEP } from '../src/world/flood.js'
-import { buildGem, stageView, inGem } from '../src/world/gem.js'
 
 describe('the airport plot', () => {
   test('inside and outside it', () => {
@@ -115,28 +113,5 @@ describe("the rowboat's loop (flood.js rowingLoop)", () => {
   })
   test('none where it is all land', () => {
     expect(rowingLoop(() => 2, 0, 0, 58)).toBe(false)
-  })
-})
-
-describe("GEM-1's front on another map", () => {
-  const was = OLD_AT.f, dc = DC_SPOTS[0].slice()
-  afterEach(() => { OLD_AT.f = was; DC_SPOTS[0] = dc })
-  const L = { height: () => 1 }
-  test("the board's views on the board", () => {
-    buildGem(L, new THREE.Scene(), { puff() {}, burst() {} })
-    expect(stageView(4)).toEqual([520, 400, 1450])
-    expect(stageView(9)).toBe(undefined)
-  })
-  test('on a map three times bigger: its views, and the front from where the data centres stand', () => {
-    OLD_AT.f = (x, z) => [x * 3 + 10, z * 3]
-    DC_SPOTS[0] = [2000, 1500, 0]
-    const g = buildGem(L, new THREE.Scene(), { puff() {}, burst() {} }, { k: 3 })
-    expect(stageView(4)).toEqual([1570, 1200, 4350])
-    g.set(0, true)
-    // (stage 0: 95 round the data centres on the board, 285 here; the front wobbles by up to 21)
-    expect(inGem(2000, 1500 + 250)).toBe(true)
-    expect(inGem(2000, 1500 + 320)).toBe(false)
-    g.set(null, true)
-    expect(inGem(2000, 1500)).toBe(false)
   })
 })

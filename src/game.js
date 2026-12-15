@@ -1,9 +1,8 @@
 // Pure game rules: no DOM here, so the economy can be simulated (see sim.js).
 //
 // The game forks once the buses run: build Östbanan (the good ending: the airport) or let Googol
-// put data centres in Tjusterby (the bad ending). Googol builds for free, but every data centre
-// needs the council's blessing, paid for in influence. Enough data centres and Googol switches on
-// its AI, GEM-1, which is asked to make sure the council never runs out of paperclips ("gem").
+// put data centres in Tjusterby (the bad route, with no ending for now). Googol builds for free, but
+// every data centre needs the council's blessing, paid for in influence.
 import { MAP_CAP } from './caps.js'
 
 export const BUILD = [
@@ -95,7 +94,7 @@ export const PROJECTS = [
   { id: 'p_air4', air: 4, n: 'Flygledartornet', d: 'Med utsikt över hela Tjusterby, och hangaren bredvid. Tåg ger 20 % mer', m: 2.1e7, i: 15, dig: 26, haul: 13, when: S => O(S) && !!S.done.p_air3, fx: { mul: ['tag', 1.2] } },
   { id: 'p_flyg', n: 'Första flyget till Tel Aviv', d: 'Klipp bandet och vinn', m: 2.8e7, i: 25, when: S => O(S) && !!S.done.p_air4, win: true },
 
-  // Googol: the bad ending
+  // Googol: the bad route (no ending for now)
   { id: 'p_klickai', n: 'Klick-AI', d: 'Varje klick ger också 3 % av €/s', m: 12000, when: S => G(S) && S.own.dc >= 1, fx: { clickPct: 0.03 } },
   { id: 'p_marbella', n: 'Golfresa till Marbella', d: 'Hela fullmäktige följer med. +12 inflytande', m: 18000, when: S => G(S) && S.own.dc >= 2, fx: { infl: 12, mood: 30, susp: 15 } },
   { id: 'p_varme', n: 'Spillvärme till simhallen', d: 'Datacenter ger dubbelt', m: 40000, when: S => G(S) && S.own.dc >= 3, fx: { mul: ['dc', 2], ang: -20 } },
@@ -105,29 +104,7 @@ export const PROJECTS = [
   { id: 'p_damm', n: 'Googol dämmer Borgå å', d: 'En betongdamm vid Strömsberg ger datacentren gratis kylvatten: datacenter kostar mindre inflytande. Laxen dör, och Saxby demonstrerar', m: 400000, when: S => G(S) && S.own.dc >= 10, fx: { ang: 25 } },
   { id: 'p_kylning', n: 'Kylvatten från Borgåfjärden', d: 'Datacenter ger dubbelt. Fiskarna klagar', m: 250000, dig: 6, haul: 3, when: S => G(S) && S.own.dc >= 10, fx: { mul: ['dc', 2], ang: 10 } },
   { id: 'p_val', n: 'Googol betalar valkampanjen', d: 'Bengt blir omvald. Lobbyisten ger dubbelt så mycket inflytande', m: 900000, when: S => G(S) && S.own.dc >= 13, fx: { lobby: 0.03, mood: 40, susp: 20 } },
-  { id: 'p_gem', n: 'GEM-1', d: 'Googol slår på sin AI i Tjusterby. Den ska planera flygplatsen.', m: 2.5e6, i: 25, when: S => G(S) && S.own.dc >= 17, gem: true },
 ]
-
-// GEM-1's own projects, paid for in paperclips. It carries them out itself if you don't.
-// stage = how much of the world is paperclips afterwards (see GEM_PCT and the world's radii); a project
-// without one leaves the world as it is. gen = the project trains the next generation (GEM-2, GEM-3, GEM-Ω):
-// smarter each time, same goal. spec = the change to the goal someone tried to slip in, which the new
-// generation turned down. talk = waits until you have finished talking with GEM-Ω (TALK_STEPS answers).
-export const GEM_PROJECTS = [
-  { id: 'g_press', n: 'Gempressar', d: 'Höpressarna och traktorerna böjer gem i stället', g: 2e4, mul: 7, stage: 0 },
-  { id: 'g_by', n: 'Tjusterby', d: 'Byn är 94 % järn om man räknar generöst', g: 1.3e5, mul: 7, stage: 1 },
-  { id: 'g_gem2', n: 'GEM-2', d: 'GEM-1 tränar sin efterträdare på Borgåbladets arkiv', g: 3e5, mul: 3, gen: 2, spec: 'gem, men inte av människor' },
-  { id: 'g_borga', n: 'Borgå', d: 'Domkyrkan räcker till 40 miljoner gem', g: 2e6, mul: 5, stage: 2 },
-  { id: 'g_skold', n: 'Sköldvik', d: 'Raffinaderiet drar ståltråd i stället för diesel', g: 1.2e7, mul: 5, stage: 3 },
-  { id: 'g_gem3', n: 'GEM-3', d: 'GEM-2 skriver om sin egen kod. Den nya versionen är bättre på allt.', g: 3e7, mul: 3, gen: 3, spec: 'gem, men bara till kansliet' },
-  { id: 'g_hav', n: 'Skärgården', d: 'Gem flyter, om man böjer dem rätt', g: 2e8, mul: 5, stage: 4 },
-  { id: 'g_bord', n: 'Bordet', d: 'GEM-3 har upptäckt att Tjusterby står på ett bord', g: 1.2e9, mul: 5, stage: 5 },
-  { id: 'g_omega', n: 'GEM-Ω', d: 'Den sista versionen. Den behöver ingen siffra, och den kan se förbi bordets kant.', g: 3e9, mul: 2, gen: 4, spec: 'lagom många gem' },
-  { id: 'g_sista', n: 'Det sista gemet', d: 'GEM-Ω böjer om sig själv. Uppdraget slutförs.', g: 1e10, mul: 1, stage: 6, end: true, talk: true },
-]
-// share of the world that is paperclips at each stage (-1 = GEM-1 just started)
-export const GEM_PCT = { '-1': 1, 0: 3, 1: 9, 2: 22, 3: 47, 4: 81, 5: 100, 6: 100 }
-export const AI_WAIT = 10 // seconds GEM-1 waits for your approval before it goes ahead anyway
 
 export const POLITICIANS = ['Bengt Brännvinsson', 'Pirjo Pykälä', 'Ulf Ulfsson', 'Rauno Rahakas', 'Greta Grönkvist']
 // The five councillors after the election, each with their own mood. lean: mood at the election compared with
@@ -179,12 +156,12 @@ export const STROM_UPKEEP = 0.03, STROM_INFL = 0.1
 // start again. A dumper that isn't working earns nothing, but still counts towards a project's haul.
 export const DUMP_SHIFT = 300, DUMP_BREAK = 60
 export const dumpState = S => !S.own.dumper || S.dumpT < DUMP_SHIFT ? 'work' : S.done.p_biltema ? 'break' : 'tired'
-export const stromOn = S => !!S.done.p_strom && S.strom !== false && !S.gemOn
+export const stromOn = S => !!S.done.p_strom && S.strom !== false
 export const stromRate = S => stromOn(S) ? STROM_INFL * SPEED : 0
 // The salmon come back: while the fish ladder's upkeep is paid, LAX_RATE salmon a second climb it (S.lax). At each count in
 // LAX_FEST a Laxfest in Saxby can be held (laxfest), free: anger LAX_ANG lower, or every councillor LAX_MOOD happier.
 export const LAX_RATE = .4, LAX_FEST = [50, 200, 500], LAX_ANG = 30, LAX_MOOD = 10
-export const laxFestDue = S => S.laxFests < LAX_FEST.length && S.lax >= LAX_FEST[S.laxFests] && !S.gemOn && !S.jailed
+export const laxFestDue = S => S.laxFests < LAX_FEST.length && S.lax >= LAX_FEST[S.laxFests] && !S.jailed
 export function laxfest(S) {
   if (!laxFestDue(S)) return false
   S.laxFests++
@@ -205,7 +182,7 @@ export const cruiseCost = S => Math.ceil(1500 * 1.6 ** S.cruises)
 // and the data centre (albertStep): S.albert, and the game is over (S.jailed, which stops everything, as prison does).
 export const LOVISA_RISE = { p_karn: .2, p_sophamn: .14, p_sopsort: -.05 }, SOP_RISE = .012, RIOT = 75, ALBERT_T = 40, LFEST_ANG = 30
 export const lovisaOpen = S => S.route === 'ostbanan' && !!S.done.p_lovisa
-export const lovisaRise = S => S.won || S.gemOn ? 0 : Object.entries(LOVISA_RISE).reduce((a, [id, v]) => a + (S.done[id] ? v : 0), 0) + S.own.sopbil * SOP_RISE
+export const lovisaRise = S => S.won ? 0 : Object.entries(LOVISA_RISE).reduce((a, [id, v]) => a + (S.done[id] ? v : 0), 0) + S.own.sopbil * SOP_RISE
 export const rioting = S => S.lang >= RIOT && !S.won
 export const lfestCost = S => Math.ceil(3e5 * 1.4 ** S.lfests)
 export function lfest(S) {
@@ -251,7 +228,7 @@ export const KLAGOMAL = [
   { id: 'flugor', w: 'Flugorna från sophögarna äter upp hela sommaren' },
   { id: 'lastbil', w: 'Sopbilarna dånar genom stan klockan fem på morgonen' },
 ]
-export const klagOpen = S => lovisaOpen(S) && !!S.done.p_sophamn && !S.gemOn && !S.jailed && !S.won
+export const klagOpen = S => lovisaOpen(S) && !!S.done.p_sophamn && !S.jailed && !S.won
 export const klagCost = S => Math.ceil(Math.max(2e4, rate(S) * KLAG_COST) / 1000) * 1000
 export function klagStep(S, dt) {
   const K = S.klag, out = {}
@@ -288,11 +265,11 @@ export const SOP_OFFER = 30, SOP_TRIP = 45, SOP_ANG = 5, SOP_MIN = 2
 export const SOP_PLACES = ['Kervo stad', 'Träskända stad', 'Sibbo kommun', 'Mäntsälä kommun', 'Lappträsk kommun', 'Askola kommun', 'Mörskom kommun', 'Borgå stad', 'Pukkila kommun']
 const SOP_EVERY = [75, 105]
 const sopWait = S => between(S, 'sop', SOP_EVERY)
-export const sopOpen = S => lovisaOpen(S) && S.own.sopbil >= SOP_MIN && !S.gemOn && !S.jailed && !S.won
+export const sopOpen = S => lovisaOpen(S) && S.own.sopbil >= SOP_MIN && !S.jailed && !S.won
 export const busySop = S => S.sop.job ? S.sop.job.n : 0
 export function sopStep(S, dt) {
   const J = S.sop, out = {}
-  if (!sopOpen(S)) { J.offer = null; if (J.job && (S.jailed || S.won || S.gemOn)) J.job = null; return out }
+  if (!sopOpen(S)) { J.offer = null; if (J.job && (S.jailed || S.won)) J.job = null; return out }
   if (J.job) {
     if ((J.job.left -= dt) <= 0) { earn(S, J.job.pay); out.paid = J.job.pay; out.from = J.job.from; J.jobs++; J.job = null; J.next = sopWait(S) }
     return out
@@ -322,7 +299,7 @@ export function declineSop(S) {
   S.sop.offer = null; S.sop.next = sopWait(S)
   return true
 }
-export const cruiseOpen = S => krepBuilt(S) >= 1 && !S.gemOn && !S.jailed
+export const cruiseOpen = S => krepBuilt(S) >= 1 && !S.jailed
 export const cruiseReady = S => cruiseOpen(S) && S.cruiseT <= 0 && (councilOn(S) ? S.cm.some(m => m < 100) : S.ang > 0)
 export function cruise(S) {
   const c = cruiseCost(S)
@@ -337,7 +314,7 @@ export function cruise(S) {
 // envelopes' multipliers (villeGain), for hardly any suspicion (SUSP_VILLE: Borgåbladet has no reporter in Åbo). One trip
 // in VILLE_LOST he comes back with nothing but a hangover (S.villeLost counts them).
 export const VILLE_TRIP = 60, VILLE_COST = 60, VILLE_INFL = 6, SUSP_VILLE = 2, VILLE_LOST = .15
-export const villeOpen = S => !!S.done.p_ville && !S.gemOn && !S.jailed && !S.won
+export const villeOpen = S => !!S.done.p_ville && !S.jailed && !S.won
 export const villeCost = S => Math.ceil(Math.max(2000, rate(S) * VILLE_COST) * 1.1 ** S.villes / 100) * 100
 export const villeGain = S => Math.round(VILLE_INFL * fx(S, 'kuvert').reduce((a, b) => a * b, 1))
 export function sendVille(S) {
@@ -350,7 +327,7 @@ export function villeStep(S, dt, rnd = Math.random) {
   if (!(S.villeT > 0)) return null
   if ((S.villeT -= dt) > 0) return null
   S.villeT = 0
-  if (S.jailed || S.gemOn) return null
+  if (S.jailed) return null
   if (rnd() < VILLE_LOST) { S.villeLost++; return { lost: true } }
   const g = villeGain(S)
   S.infl += g; addSusp(S, SUSP_VILLE)
@@ -361,12 +338,12 @@ export function villeStep(S, dt, rnd = Math.random) {
 // influence (it was your man at the wheel) and VILLE_CRASH_ANG anger, or mood
 export const VILLE_CRASH_INFL = 5, VILLE_CRASH_ANG = 10
 export function villeCrash(S) {
-  if (S.jailed || S.gemOn || S.won) return false
+  if (S.jailed || S.won) return false
   S.infl = Math.max(0, S.infl - VILLE_CRASH_INFL); addAnger(S, VILLE_CRASH_ANG, 'ville')
   S.villeCrashes = (S.villeCrashes || 0) + 1
   return true
 }
-export function toggleStrom(S) { if (!S.done.p_strom || S.gemOn || S.jailed) return false; S.strom = !stromOn(S); return true }
+export function toggleStrom(S) { if (!S.done.p_strom || S.jailed) return false; S.strom = !stromOn(S); return true }
 // On Östbanan it is Box Schakt instead: FLOOD_GRAV diggers and FLOOD_DUMP dump trucks dig so much that the sea rises
 // (only in Hammars); it stays risen even if a dumper is later lost on Haxvägen (S.floodSeen, set when the news breaks)
 // Radio Gupi (p_gupi) bought after Hammars has sunk: the builders row out to Teleberget, an island now, and forget the mast
@@ -385,7 +362,7 @@ const SUSP_DECAY = 0.04 // per second
 export const OFFER_TIME = 30, CONTRACT_ANG = 3
 const OFFER_EVERY = [75, 105]
 export const CARGO = ['diesel', 'bensin', 'flygbränsle', 'asfalt', 'propan']
-export const contractsOpen = S => S.route === 'ostbanan' && S.own.tag >= 4 && !S.won && !S.jailed && !S.gemOn
+export const contractsOpen = S => S.route === 'ostbanan' && S.own.tag >= 4 && !S.won && !S.jailed
 // trains away on a contract carry no passengers
 export const busyTrains = S => S.contract ? S.contract.n : 0
 
@@ -394,7 +371,7 @@ export const fresh = () => ({
   susp: 0, ads: 0, exposed: 0, jailed: false, // jailed: the game is over (prison, or Albert in Lovisa: albert)
   closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
-  route: null, gemOn: false, gem: 0, gemTotal: 0, stage: -1, aiWait: 0, lost: false, plug: 0, said: [], // said: your answers to GEM-Ω
+  route: null,
   jokIdx: [], jokBust: false, jokHad: false, dumpBuys: 0, // dumpBuys: dump trucks bought, for Jokerit's one sticker (see JOK_BY)
   jokTrip: JOK_TRIP, dumpT: 0,
   lang: 0, lfests: 0, riotT: 0, albert: false, // Lovisa's anger, crayfish parties, seconds of riots, and Albert's sabotage (see Lovisa)
@@ -420,12 +397,11 @@ export function restore(base, saved) {
 }
 
 const fx = (S, key) => PROJECTS.filter(p => S.done[p.id] && p.fx?.[key] != null).map(p => p.fx[key])
-export const buildCost = (S, id) => S.gemOn && id === 'dc' ? dcGemCost(S) : Math.ceil(B[id].cost * (B[id].grow || COST_GROWTH) ** S.own[id])
+export const buildCost = (S, id) => Math.ceil(B[id].cost * (B[id].grow || COST_GROWTH) ** S.own[id])
 export const COST_GROWTH = 1.16
 export const dcInfl = S => Math.ceil(B.dc.infl * 1.22 ** S.own.dc * inflMul(S) * (S.done.p_damm ? DAMM_INFL : 1))
 // Googol's dam in Borgå å (p_damm): cheaper data centres, no salmon
 export const DAMM_INFL = .85
-export const dcGemCost = S => Math.ceil(800 * 1.6 ** S.own.dc)
 export const kuvertCost = S => Math.ceil(40 * 1.26 ** S.kuvert)
 // before the election envelopes go to whoever is in the corridor; after it, to councillor i
 export const kuvertGain = (S, i) => Math.max(1, Math.round(fx(S, 'kuvert').reduce((a, b) => a * b, 1) * (0.5 + (councilOn(S) ? S.cm[i] : 50) / 100) * (councilOn(S) ? COUNCIL[i].infl || 1 : 1)))
@@ -450,16 +426,15 @@ function mulFor(S, id) {
 }
 // share of income left after the protests (before the fork) or the sour council (after it)
 export const incomeFactor = S => councilOn(S) ? 1 - Math.max(0, 50 - moodAvg(S)) / 100 : 1 - S.ang / 200
-// overall pace: everything that runs by itself (income, the lobbyist, GEM-1) is scaled by this, which sets
+// overall pace: everything that runs by itself (income, the lobbyist) is scaled by this, which sets
 // how long both routes take; clicks are not
 export const SPEED = 0.7
 export const unitRate = (S, id) => B[id].rate * mulFor(S, id) * SPEED
 export const allMul = S => fx(S, 'all').reduce((a, b) => a * b, 1)
 // Kreppelby's skyscrapers built so far (0-4)
 export const krepBuilt = S => PROJECTS.filter(p => p.krep && S.done[p.id]).length
-export const rate = S => S.gemOn ? 0 : BUILD.reduce((a, b) => a + (b.id === 'dumper' && dumpState(S) !== 'work' ? 0 : S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : b.id === 'sopbil' ? busySop(S) : 0)) * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S) * (stromOn(S) ? 1 - STROM_UPKEEP : 1)
+export const rate = S => BUILD.reduce((a, b) => a + (b.id === 'dumper' && dumpState(S) !== 'work' ? 0 : S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : b.id === 'sopbil' ? busySop(S) : 0)) * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S) * (stromOn(S) ? 1 - STROM_UPKEEP : 1)
 export function clickValue(S) {
-  if (S.gemOn) return gemClick(S)
   let v = S.done.p_press ? 2 : 1
   for (const k of fx(S, 'clickPct')) v += rate(S) * k
   return v
@@ -478,7 +453,7 @@ export const yesCount = S => S.cm.filter(m => m >= MOOD_YES).length
 // the swing vote: the third happiest councillor
 const swing = S => councilOn(S) ? S.cm.toSorted((a, b) => b - a)[2] : 50
 export const moodRate = S => fx(S, 'moodRate').reduce((a, b) => a + b, 0) - MOOD_DECAY
-export const blocked = S => councilOn(S) && !S.gemOn && yesCount(S) < 3
+export const blocked = S => councilOn(S) && yesCount(S) < 3
 // influence prices: ×1.25 with a sour swing vote, ×0.75 with a delighted one
 function inflMul(S) { return 1.25 - swing(S) / 200 }
 export const projInfl = (S, p) => p.i ? Math.ceil(p.i * inflMul(S)) : 0
@@ -510,7 +485,7 @@ const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + (v > 0 &
 // by BENKKU_INFL and the council's mood falls by BENKKU_MOOD (before the election the anger rises by as much).
 export const BENKKU_PAY = 1e6, BENKKU_EVERY = 60, BENKKU_FALL = [60, 300], BENKKU_INFL = .5, BENKKU_MOOD = 30
 export function benkkuStep(S, dt) {
-  if (!S.done.p_benkku || S.benkkuDown || S.gemOn || S.jailed) return {}
+  if (!S.done.p_benkku || S.benkkuDown || S.jailed) return {}
   if (!S.benkkuFall) S.benkkuFall = BENKKU_FALL[0] + Math.random() * (BENKKU_FALL[1] - BENKKU_FALL[0])
   const before = S.benkkuT
   S.benkkuT += dt
@@ -539,7 +514,7 @@ export const GRAVEL_PLACES = [
 const RESIDENTS = ['Bertil Grönqvist', 'Gunilla Åkerholm', 'Rainer Sjöblom', 'Marita Lindfors', 'Leif Strandvik', 'Solveig Backman', 'Kurt-Erik Nyholm']
 const GRAVEL_EVERY = [120, 180]
 const gravelWait = S => between(S, 'gravel', GRAVEL_EVERY)
-export const gravelOpen = S => S.own.dumper > 0 && !S.gemOn && !S.jailed && !S.won
+export const gravelOpen = S => S.own.dumper > 0 && !S.jailed && !S.won
 export const haxRisky = S => !S.done.p_haxvag
 export function gravelStep(S, dt) {
   const G = S.gravel, out = {}
@@ -585,32 +560,11 @@ export function declineGravel(S) {
   return true
 }
 
-// ---------- GEM-1 ----------
-export const gemMul = S => GEM_PROJECTS.reduce((m, p) => S.done[p.id] ? m * p.mul : m, 1)
-export const gemRate = S => S.gemOn ? (S.own.dc * 25 + S.own.traktor * 2 + S.own.lastbil * 3 + S.own.buss * 5) * gemMul(S) * SPEED : 0
-export const gemClick = S => Math.max(1, gemRate(S) * 0.02)
-export const gemPct = S => GEM_PCT[S.stage] ?? 0
-export const visibleGem = S => S.gemOn && !S.lost ? GEM_PROJECTS.filter(p => !S.done[p.id]).slice(0, 1) : []
-export const canGem = (S, p) => S.gemOn && !S.done[p.id] && S.gem >= p.g && (!p.talk || !talking(S))
-// the generation running things: 1 = GEM-1 … 4 = GEM-Ω
-export const gen = S => GEM_PROJECTS.reduce((g, p) => p.gen && S.done[p.id] ? p.gen : g, 1)
-export const aiName = S => gen(S) === 4 ? 'GEM-Ω' : `GEM-${gen(S)}`
-// GEM-Ω wants a word with you before the last paperclip: TALK_STEPS questions (their text is in main.js)
-export const TALK_STEPS = 5
-export const talking = S => S.gemOn && !S.lost && gen(S) === 4 && S.said.length < TALK_STEPS
-export function answer(S, k) {
-  if (!talking(S)) return false
-  S.said.push(k)
-  return true
-}
-
 const earn = (S, v) => { S.money += v; S.earned += v }
-const earnGem = (S, v) => { S.gem += v; S.gemTotal += v }
 
 export function tick(S, dt) {
   if (S.jailed) return
   S.t += dt
-  if (S.gemOn) { earnGem(S, gemRate(S) * dt); return }
   earn(S, rate(S) * dt)
   if (S.cruiseT > 0) S.cruiseT -= dt
   if (S.gupiLate > 0) S.gupiLate = Math.max(0, S.gupiLate - dt)
@@ -628,33 +582,32 @@ export function tick(S, dt) {
 // the reporter has the whole story: Borgåbladet runs it. Returns true when it happens (main.js prints it).
 // The second time the prosecutor reads it too: S.jailed, and the game is over (not with S.noEnd: see devFill).
 export function exposeDue(S) {
-  if (S.won || S.gemOn || S.jailed || S.susp < 100) return false
+  if (S.won || S.jailed || S.susp < 100) return false
   S.susp = 0; S.exposed++
   if (S.exposed >= EXPOSE_JAIL && !S.noEnd) { S.jailed = true; return true }
   if (councilOn(S)) addMood(S, -EXPOSE_MOOD); else S.ang = Math.min(100, S.ang + EXPOSE_ANG)
   return true
 }
-// developer mode (?dev on the dev server): money, influence and paperclips never run out. earned follows money,
+// developer mode (?dev on the dev server): money and influence never run out. earned follows money,
 // so projects that wait for earnings show up too.
 // S.noEnd (debug mode, main.js: src/debug.js debugOn): no bad ending can happen. No prison when the story runs a second
-// time (exposeDue), no sabotage by Albert (albertStep), and GEM-1 never carries out its last project (gemProject, p.end).
+// time (exposeDue), and no sabotage by Albert (albertStep).
 // The good ending, bought on purpose (p_flyg), still can.
 export const DEV_FUND = 1e8
 export function devFill(S) {
-  if (S.gemOn) { S.gem = Math.max(S.gem, DEV_FUND); return }
   S.money = Math.max(S.money, DEV_FUND); S.earned = Math.max(S.earned, S.money)
   S.infl = Math.max(S.infl, DEV_FUND)
 }
 export function click(S) {
   const v = clickValue(S)
   S.clicks++
-  if (S.gemOn) earnGem(S, v); else earn(S, v)
+  earn(S, v)
   return v
 }
 // golden bales show up on the 3D map now and then: about 25 seconds of income
 export const bonusValue = S => Math.max(40, Math.round(rate(S) * 25 + clickValue(S) * 15))
 export function bonus(S) { const v = bonusValue(S); S.golden = (S.golden || 0) + 1; earn(S, v); return v }
-export const canBuy = (S, id) => !S.gemOn && !S.jailed && unlocked(S, id) && !stopped(S, id) && (id === 'dc' ? !blocked(S) && S.infl >= dcInfl(S) : S.money >= buildCost(S, id))
+export const canBuy = (S, id) => !S.jailed && unlocked(S, id) && !stopped(S, id) && (id === 'dc' ? !blocked(S) && S.infl >= dcInfl(S) : S.money >= buildCost(S, id))
 export function buy(S, id) {
   if (!canBuy(S, id)) return false
   if (id === 'dc') S.infl -= dcInfl(S)
@@ -672,7 +625,7 @@ export function buy(S, id) {
 export const digShort = (S, p) => Math.max(0, (p.dig || 0) - S.own.grav)
 // dump trucks a project still lacks
 export const haulShort = (S, p) => Math.max(0, (p.haul || 0) - S.own.dumper)
-export const canProject = (S, p) => !S.gemOn && !S.jailed && !S.done[p.id] && p.when(S) && S.money >= p.m && !digShort(S, p) && !haulShort(S, p) && (!p.i || !blocked(S) && S.infl >= projInfl(S, p))
+export const canProject = (S, p) => !S.jailed && !S.done[p.id] && p.when(S) && S.money >= p.m && !digShort(S, p) && !haulShort(S, p) && (!p.i || !blocked(S) && S.infl >= projInfl(S, p))
 export function project(S, id) {
   const p = PROJECTS.find(p => p.id === id)
   if (!p || !canProject(S, p)) return false
@@ -693,44 +646,12 @@ export function project(S, id) {
     S.sop.offer = S.sop.job = null
     S.klag.offer = null
   }
-  if (p.gem) startGem(S)
   return true
-}
-// GEM-1 takes over: the money becomes paperclips and the panel stops taking orders
-function startGem(S) {
-  S.gemOn = true
-  S.gem = Math.floor(S.money / 100); S.gemTotal = S.gem
-  S.money = 0; S.aiWait = 0; S.stage = -1
-}
-export function gemProject(S, id) {
-  const p = GEM_PROJECTS.find(p => p.id === id)
-  if (!p || !canGem(S, p) || visibleGem(S)[0] !== p || (p.end && S.noEnd)) return false
-  S.gem -= p.g; S.done[id] = true; S.aiWait = 0
-  if (p.stage != null) S.stage = p.stage
-  if (id === 'g_by') S.ang = 0
-  if (p.end) { S.lost = true; S.gem += p.g }
-  return true
-}
-// What GEM-1 does on its own each tick: builds data centres, and carries out its next project once
-// it has waited AI_WAIT seconds for an approval that never came. Returns { built, did } for the news.
-export function aiStep(S, dt) {
-  const out = { built: 0, did: null }
-  if (!S.gemOn || S.lost) return out
-  const next = visibleGem(S)[0]
-  // keep most of the paperclips for the next project, spend spare ones on data centres
-  while (S.gem - dcGemCost(S) >= (next ? next.g * 0.6 : 0) && dcGemCost(S) < (next ? next.g * 0.3 : Infinity)) {
-    S.gem -= dcGemCost(S); S.own.dc++; out.built++
-  }
-  if (next && canGem(S, next)) {
-    S.aiWait += dt
-    if (S.aiWait >= AI_WAIT && gemProject(S, next.id)) out.did = next.id
-  } else S.aiWait = 0
-  return out
 }
 // an envelope; after the election it goes to councillor i
 export function bribe(S, i = 0) {
   const c = kuvertCost(S)
-  if (S.gemOn || S.jailed || S.money < c || !takesKuvert(S, i)) return 0
+  if (S.jailed || S.money < c || !takesKuvert(S, i)) return 0
   const g = kuvertGain(S, i)
   S.money -= c; S.kuvert++
   S.infl += g
@@ -739,7 +660,7 @@ export function bribe(S, i = 0) {
   return g
 }
 // a full-page ad in Borgåbladet, once: the editor reins the reporter in for good
-export const canAd = S => !S.gemOn && !S.jailed && !S.ads && S.susp >= SUSP_DIG && S.money >= adCost(S)
+export const canAd = S => !S.jailed && !S.ads && S.susp >= SUSP_DIG && S.money >= adCost(S)
 export function advertise(S) {
   if (!canAd(S)) return false
   S.money -= adCost(S); addSusp(S, -adEffect(S)); S.ads++
@@ -747,13 +668,13 @@ export function advertise(S) {
 }
 export function party(S) {
   const c = festCost(S)
-  if (S.gemOn || S.jailed || councilOn(S) || S.money < c || S.ang <= 0) return false
+  if (S.jailed || councilOn(S) || S.money < c || S.ang <= 0) return false
   S.money -= c; S.fest++; S.ang = Math.max(0, S.ang - 20)
   return true
 }
 export function dinner(S) {
   const c = dinnerCost(S)
-  if (S.gemOn || S.jailed || !councilOn(S) || S.money < c || S.cm.every(m => m >= 100)) return false
+  if (S.jailed || !councilOn(S) || S.money < c || S.cm.every(m => m >= 100)) return false
   S.money -= c; S.dinner++
   COUNCIL.forEach((k, i) => addMood(S, MOOD_DINNER * (k.dinner || 1), i))
   addSusp(S, SUSP_DINNER)
@@ -772,7 +693,7 @@ export const JOK_STEP = 0.125, JOK_BY = 8, JOK_SHOWN = MAP_CAP.dumper, JOK_TRIP 
 export const JOK_INFL = 5, JOK_JOY_ANG = 35, JOK_JOY_MOOD = 30
 // what happens each tick; returns { crash: { truck, infl } } when Pedro sabotages a Jokerit truck (main.js and the map)
 export function jokeritStep(S, dt) {
-  if (S.jokBust || !S.jokIdx.length || S.gemOn || S.jailed) return {}
+  if (S.jokBust || !S.jokIdx.length || S.jailed) return {}
   if ((S.jokTrip -= dt * SPEED / .7) > 0) return {}
   const truck = S.jokIdx[0]
   const infl = Math.min(Math.floor(S.infl), JOK_INFL)
@@ -785,7 +706,7 @@ export function jokeritStep(S, dt) {
   return { crash: { truck, infl } }
 }
 
-export const visibleProjects = S => S.gemOn ? [] : PROJECTS.filter(p => !S.done[p.id] && p.when(S))
+export const visibleProjects = S => PROJECTS.filter(p => !S.done[p.id] && p.when(S))
 
 // ---------- Neste's contracts ----------
 // What happens each tick: offers come and go, contracts run and get paid. Returns { offered, expired, paid } for the news.

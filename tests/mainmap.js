@@ -141,7 +141,7 @@ function pictureWater(meta) {
 }
 
 // the houses and places as index.js lays them out (townplan.js), Borgå's cathedral moved to its hill
-function mainTown(M) {
+export function mainTown(M) {
   const p = M.places, cat = p.sites?.cathedral
   const places = cat ? { ...p, game: { ...p.game, cathedral: CATHEDRAL_HILL.slice(0, 2) }, sites: { ...p.sites, cathedral: [...CATHEDRAL_HILL] }, rooms: { ...p.rooms, cathedral: 25 } } : p
   const hlist = file(M.meta.houses, f => JSON.parse(readFileSync(f, 'utf8')))

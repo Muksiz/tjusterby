@@ -167,7 +167,6 @@ test('restarting cancels a pending prison edition', async ({ page }) => {
 
 for (const [heading, state] of [
   ['wh', { won: true, route: 'ostbanan' }],
-  ['lh', { lost: true, gemOn: true, route: 'googol', stage: 6 }],
   ['ah', { jailed: true, albert: true, route: 'ostbanan' }],
   ['jh', { jailed: true, exposed: 2 }],
 ]) {
@@ -178,15 +177,16 @@ for (const [heading, state] of [
     await expect(page.locator(`#${heading}`)).toBeVisible()
     await page.locator('#again').click()
     await expect(page.locator('#ov')).toBeHidden()
-    expect(await saved(page)).toMatchObject({ route: null, jailed: false, won: false, lost: false })
+    expect(await saved(page)).toMatchObject({ route: null, jailed: false, won: false })
   })
 }
 
 // The graphics settings must each change what is drawn, not only the button: Låg/Hög the resolution, the shadows and the
 // detail at once, the engine the backend the map runs on after the reload it asks for. (At a device pixel ratio of 2, so
-// Hög's resolution differs from Låg's; ?nobudget so the frame budget doesn't lower it on a slow machine.)
+// Hög's resolution differs from Låg's; ?nobudget so the frame budget doesn't lower it on a slow machine. In a small window,
+// as SwiftShader draws every pixel on the CPU.)
 test.describe('graphics settings', () => {
-  test.use({ deviceScaleFactor: 2 })
+  test.use({ deviceScaleFactor: 2, viewport: { width: 640, height: 400 } })
   const look = page => page.evaluate(async () => {
     await new Promise(r => setTimeout(r, 1500))
     const w = window.__world, r = w.debug.renderer
@@ -272,4 +272,107 @@ test('time, season and weather flyouts fit on a phone and restore independent ch
   await page.locator('#vweather').hover()
   await page.locator('[data-weather="auto"]').click()
   await expect.poll(() => page.evaluate(() => window.__world.debug.weather.rain)).toBe(0)
+})
+
+// first person (issue #308): zoom in to the ground, walk, drive, walk, and back to the map without falling straight
+// back in. (Movement is checked loosely: SwiftShader draws a few frames a second, and a frame steps at most 0.1 s)
+test('zoom down into first person, walk, drive, walk and go back to the map', async ({ page }) => {
+  test.setTimeout(300000)
+  await start(page)
+  await ready(page)
+  const st = () => page.evaluate(() => window.__world.walkState())
+  const walking = () => page.evaluate(() => window.__world.walking)
+  const box = await page.locator('#mapbox canvas:not(#loadbg)').boundingBox()
+  const mid = { x: box.x + box.width * .62, y: box.y + box.height * .55 }
+  await page.mouse.move(mid.x, mid.y)
+  // the wheel in until the map is at its closest, and on: first person at the spot zoomed towards
+  const target0 = await page.evaluate(() => window.__world.debug.controls.target.toArray())
+  for (let i = 0; i < 40 && !(await walking()); i++) await page.mouse.wheel(0, -600)
+  expect(await walking()).toBe('walk')
+  await expect(page.locator('#fpbar')).toBeVisible()
+  await expect(page.locator('#fpcar')).toHaveText(/Kör bil/)
+  await expect(page.locator('#fphint')).toBeVisible()
+  // (the panel is put away, and the map has the whole window)
+  await expect(page.locator('#panel')).toBeHidden()
+  await expect(page.locator('#showp')).toBeHidden()
+  await expect.poll(async () => (await st()).blending, { timeout: 20000 }).toBe(false)
+  const eyes = () => page.evaluate(() => { const w = window.__world, c = w.debug.camera.position; return { x: c.x, y: c.y, z: c.z, ground: w.L.height(c.x, c.z) } })
+  const e0 = await eyes()
+  expect(e0.y - e0.ground).toBeGreaterThan(.5)
+  expect(e0.y - e0.ground).toBeLessThan(3)
+  // (down where the map was looking, near enough)
+  expect(Math.hypot(e0.x - target0[0], e0.z - target0[2])).toBeLessThan(150)
+  expect((await st()).solids).toBeGreaterThan(1000)
+  // the mouse looks round (a click takes the pointer lock where the browser gives one, else dragging looks round)
+  const yaw0 = (await st()).me.yaw
+  await page.mouse.move(mid.x, mid.y)
+  await page.mouse.down()
+  await page.mouse.move(mid.x + 120, mid.y, { steps: 6 })
+  await page.mouse.up()
+  // (the lock only while the button is held, so the car's button can be clicked and Esc reaches the page)
+  const locked = () => page.evaluate(() => !!document.pointerLockElement)
+  await expect.poll(locked).toBe(false)
+  expect(await walking()).toBe('walk')
+  expect((await st()).me.yaw).not.toBeCloseTo(yaw0, 2)
+  // W walks
+  const w0 = (await st()).me
+  await page.keyboard.down('w')
+  await expect.poll(async () => { const m = (await st()).me; return Math.hypot(m.x - w0.x, m.z - w0.z) > .5 || m.blocked }, { timeout: 20000 }).toBe(true)
+  await page.keyboard.up('w')
+  // the button: into a car, driven on W and steered on A
+  await page.locator('#fpcar').click()
+  await expect.poll(walking).toBe('drive')
+  await expect(page.locator('#fpcar')).toHaveText(/Gå till fots/)
+  await expect(page.locator('#panel')).toBeHidden()
+  expect((await st()).car.shown).toBe(true)
+  const c0 = (await st()).car
+  await page.keyboard.down('w')
+  await page.keyboard.down('a')
+  await expect.poll(async () => { const c = (await st()).car; return (Math.hypot(c.x - c0.x, c.z - c0.z) > .5 || c.blocked) && Math.abs(c.h - c0.h) > .01 }, { timeout: 20000 }).toBe(true)
+  await page.keyboard.up('a')
+  await page.keyboard.up('w')
+  // S brakes, then reverses
+  await page.keyboard.down('s')
+  await expect.poll(async () => (await st()).car.v, { timeout: 20000 }).toBeLessThan(0)
+  await page.keyboard.up('s')
+  // the follow camera behind the car, above the ground
+  const cam = await page.evaluate(() => { const w = window.__world, c = w.debug.camera.position, s = w.walkState().car; return { d: Math.hypot(c.x - s.x, c.z - s.z), up: c.y - w.L.height(c.x, c.z) } })
+  expect(cam.d).toBeLessThan(12)
+  expect(cam.up).toBeGreaterThan(.3)
+  // F gets out again, by the car, which stays parked
+  await page.keyboard.press('f')
+  await expect.poll(walking).toBe('walk')
+  const out = await st()
+  expect(Math.hypot(out.me.x - out.car.x, out.me.z - out.car.z)).toBeLessThan(5)
+  expect(out.car.shown).toBe(true)
+  // Esc, with the wheel still turning in (as a trackpad's swipe goes on) through the way back up and after it: back on
+  // the map, the controls back, the car put away, the panel back, zoomed all the way in and still not in first person
+  const burst = (dy, esc = false) => page.evaluate(async ({ dy, esc, x, y }) => {
+    const c = document.querySelector('#mapbox canvas:not(#loadbg)')
+    const turn = () => c.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, clientX: x, clientY: y, bubbles: true, cancelable: true }))
+    if (!esc) { for (let i = 0; i < 30; i++) turn(); return }
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }))
+    const step = () => { turn(); return new Promise(r => setTimeout(r, 40)) }
+    while (!window.__world.debug.controls.enabled) await step()
+    for (const end = performance.now() + 1000; performance.now() < end;) await step()
+    for (let i = 0; i < 30; i++) turn()
+  }, { dy, esc, ...mid })
+  await burst(-300, true)
+  expect(await walking()).toBe(null)
+  await expect(page.locator('#fpbar')).toBeHidden()
+  await expect(page.locator('#panel')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.__world.debug.controls.enabled), { timeout: 20000 }).toBe(true)
+  expect((await st()).car.shown).toBe(false)
+  const dist = () => page.evaluate(() => { const { camera, controls } = window.__world.debug; return camera.position.distanceTo(controls.target) })
+  expect(await dist()).toBeLessThan(10)
+  expect(await walking()).toBe(null)
+  // further out, a rest (half a second and a few frames: SwiftShader draws one every half second or so), and a fresh
+  // zoom in does
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 400)
+  expect(await dist()).toBeGreaterThan(14)
+  await page.waitForTimeout(3000)
+  await burst(-300)
+  expect(await walking()).toBe('walk')
+  await page.keyboard.press('Escape')
+  await expect.poll(walking).toBe(null)
 })

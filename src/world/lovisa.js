@@ -332,7 +332,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     // dist: how far apart. Returns how many terrain chunks are still to come (terrain.update)
     update(t, dt, night, still, { eye, at, dist, camera }) {
       if (!still) waterLook.update(t)
-      vehicles.update(t, dt, still, null, night)
+      vehicles.update(t, dt, still, night)
       updateGoods(still ? 200 : t, night)
       for (const c of cranes) c.userData.jib.rotation.y = Math.sin(t * .12 + c.position.z) * .9
       if (!still) boats(t)

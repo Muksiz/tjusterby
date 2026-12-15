@@ -4,7 +4,6 @@ import * as THREE from 'three/webgpu'
 // so the high-poly Tinkercad meshes neither submit ~39K triangles to the shadow map nor brute-force raycast on hover
 const SHADOW_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 SHADOW_MAT.userData.noSnow = true
-SHADOW_MAT.userData.noGem = true
 export function shadowBox(geo) {
   if (!geo.boundingBox) geo.computeBoundingBox()
   const { min, max } = geo.boundingBox, inset = .05
@@ -16,7 +15,7 @@ export const makeShadowProxy = bg => {
   const m = new THREE.Mesh(bg, SHADOW_MAT)
   m.castShadow = true; m.receiveShadow = false
   m.raycast = () => {}
-  m.userData.noSnow = true; m.userData.noGem = true
+  m.userData.noSnow = true
   return m
 }
 const _inv = new THREE.Matrix4(), _ray = new THREE.Ray(), _pt = new THREE.Vector3()

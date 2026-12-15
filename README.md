@@ -9,6 +9,7 @@
 - **Levande 3D-diorama:** Byggt i Three.js utifrån OpenStreetMap-data och höjddata från Lantmäteriverket: den verkliga trakten runt Tjusterby i ungefär skala 1:12 000, där vägar, hus och träd står i spelets storlek. Pendlarna kör till jobbet på dagen och hem igen på kvällen.
 - **Tid, årstid och väder:** De tre översta kartknapparna växlar mellan morgon, dag, kväll och natt, mellan sommar, höst, vinter och vår och mellan olika väder. Håll pekaren över en knapp eller tryck på den för att välja direkt. Välj Dygn, Årstider och Auto för att låta allt växla av sig självt.
 - **Kameran:** Dra eller WASD (och piltangenterna) för att flytta, högerdra eller Q/E för att vrida, mushjulet för att zooma, R för att höja kameran och F för att sänka den. Håll ner Shift för att flyga snabbare. Tryck på mellanslag för att följa fordonet närmast mitten (eller sluta följa); medan du följer ett byter piltangenterna till nästa fordon åt det hållet. Det du följer hålls mitt i bilden: högerdra (eller dra med fingret på mobilen) vrider kameran runt det, och vänsterdra släpper det. Tangenterna läses efter var de sitter, så WASD fungerar även med Dvorak, AZERTY och andra layouter.
+- **Till fots och med bil:** Fortsätt rulla hjulet inåt när kameran redan är så nära den kommer, så kliver du ner på marken där du zoomade: WASD för att gå, Shift för att springa och musen för att se dig omkring (klicka på kartan så tar spelet musen; dra fungerar också). Knappen *Kör bil* nere till höger (eller F) sätter dig i en bil, som du kör med WASD: W gasar, S bromsar och backar, A och D styr. Samma knapp (eller F) tar dig ut igen. Esc tar dig tillbaka upp till kartan. Varken du eller bilen går igenom hus eller upp för branter, och djupt vatten tar stopp; broarna kan du köra över. Panelen göms så länge du är nere på marken.
 - **Politik & press:** Ge kuvert, ordna korvgrillfester och bjud fullmäktige på hummermiddag.
 - **Syntetiserad ljudbild:** Ljudeffekter, bilradio och kamerastyrd ambiens.
 
@@ -37,7 +38,7 @@ bun run benchmark     # Produktionsbygge, laddningstid och bildfrekvens
 > - **Shift + klick** på en lastbil eller buss skickar tillbaka fordonet till depån respektive busstationen.
 > - **B** visar och döljer fordonens kollisionsboxar.
 > - **Felsökningsläge** (under *Inställningar*, syns bara i utvecklarläget) sätter ut alla fordon kartan rymmer och visar vägarna, rutterna och kollisionsboxarna. En färgad romb över ett fordon visar varför det står (rött: rödljus, gult: väjer, blått: kö). Klicka på ett fordon, även en vanlig bil, för att följa det och se dess väg framåt, mål och status. Mätaren i hörnet kan fällas ihop. *Stresstest* (1×, 2×, 3×) sätter ut fler fordon än taket i vanligt spel, och lika många gånger fler bilar.
-> - Felsökningsläget för också en **trafiklogg**: varje korsning har ett id (K1, K2 …) på kartan, fordonen och rutterna har id:n (BUS-3, TANK:snigel-1 …), och mätaren visar var det köat mest. *Spara logg* frågar först vad du såg och visar sedan allt som JSON att kopiera (och klistra in i chatten) eller ladda ner med instruktioner för den som läser filen (en människa eller en annan AI-agent); *Nollställ* börjar om. I felsökningsläget kan spelet inte sluta illa: inget fängelse, inget sabotage av Albert och inget sista gem (men vinsten går fortfarande).
+> - Felsökningsläget för också en **trafiklogg**: varje korsning har ett id (K1, K2 …) på kartan, fordonen och rutterna har id:n (BUS-3, TANK:snigel-1 …), och mätaren visar var det köat mest. *Spara logg* frågar först vad du såg och visar sedan allt som JSON att kopiera (och klistra in i chatten) eller ladda ner med instruktioner för den som läser filen (en människa eller en annan AI-agent); *Nollställ* börjar om. I felsökningsläget kan spelet inte sluta illa: inget fängelse och inget sabotage av Albert (men vinsten går fortfarande).
 
 ---
 
@@ -91,6 +92,7 @@ tjusterby/
 │       ├── towns.js                # Kungsportens parkering och höbalarna
 │       ├── nature.js               # Skogen på flygfältet, båtar och måsar
 │       ├── keys.js                 # Kameran från tangentbordet (WASD, pilar, Q/E, R/F, Shift)
+│       ├── walk.js / firstperson.js  # Förstapersonsläget: gå och köra bil, kollisioner och kameran bakom bilen
 │       ├── refineryplan.js         # Sköldviks raffinaderi: cisterner, kulor, processenhet, rörbryggor, kontrollrum och arbetare
 │       ├── tanker.js / voyage.js   # Tankfartyget vid Sköldvik och dess tidtabell
 │       ├── fishing.js              # Sommar- och vinterfiske öster om Sköldvik
@@ -106,7 +108,7 @@ tjusterby/
 │       ├── precipitation.js        # Regndroppar och dimbankar
 │       ├── seasons.js              # Vårgrönska, höstfärger och våta ytor
 │       ├── winter.js               # Snöshader och havsis
-│       ├── flood.js / gem.js       # Översvämningen i Hammars och gem-slutfasen
+│       ├── flood.js                # Översvämningen i Hammars
 │       ├── listen.js / view.js     # Kamerastyrd ljudmix och vyinramning vid panelen
 │       ├── particles.js            # Rök, damm och partikeleffekter
 │       ├── overlay.js              # HTML-etiketter och popup-siffror över kartan

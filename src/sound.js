@@ -89,8 +89,6 @@ function lowpass(f, out = sfxBus) { const l = ctx.createBiquadFilter(); l.type =
 const FX = {
   // a hay bale thrown on the pile
   bale() { tone(140, { to: 55, d: .14, vol: .5 }); noise({ f: 2400, q: .8, d: .09, vol: .12 }) },
-  // a paperclip bent into shape
-  clip() { const t = now(); tone(2600 + Math.random() * 300, { d: .12, vol: .08, t }); tone(3700, { d: .07, vol: .05, t: t + .01 }) },
   // the till
   buy() { const t = now(); noise({ type: 'highpass', f: 5000, d: .05, vol: .12, t }); tone(1320, { type: 'triangle', d: .18, vol: .16, t: t + .03 }); tone(1760, { type: 'triangle', d: .4, vol: .16, t: t + .1 }) },
   // a project goes through: a small major chord
@@ -123,8 +121,6 @@ const FX = {
     noise({ type: 'lowpass', f: 300, to: 900, a: 2.5, d: 5, vol: .22, t })
     for (let i = 0; i < 14; i++) { const s = t + 1 + Math.random() * 5, f = 300 + Math.random() * 500; tone(f, { t: s, d: .08, vol: .05, to: f * 1.8, glide: .08 }) }
   },
-  // GEM-1 wakes up
-  gem() { const t = now(), l = lowpass(2500);[880, 660, 990, 440, 1320, 220].forEach((f, i) => tone(f, { type: 'square', t: t + i * .09, d: .08, vol: .05, out: l })) },
   // the police arrive
   siren() {
     const t = now(), l = lowpass(2200)
@@ -187,13 +183,12 @@ function buildBeds() {
     }),
     // the E18: a low rumble under the cars that pass (passing cars play into this bus as well)
     road: bed(g => { loop(brownBuf).connect(filter('lowpass', 200)).connect(gain(.35)).connect(g) }),
-    // a data centre: mains hum and cooling fans; GEM-1 opens the filter into a whine
+    // a data centre: mains hum and cooling fans
     dc: bed(g => {
       const l = filter('lowpass', 260), a = ctx.createOscillator(), b = ctx.createOscillator()
       a.type = 'sawtooth'; a.frequency.value = 50; b.type = 'sawtooth'; b.frequency.value = 100.6
       a.connect(l); b.connect(l); a.start(); b.start(); l.connect(g)
       const fan = filter('bandpass', 1400, 1.2); loop(noiseBuf).connect(fan).connect(gain(.35)).connect(g)
-      B_dcFilter = l; B_dcFan = fan
     }),
     // wind over the whole board: a breath from far away, and a cold wind in winter
     wind: bed(g => {
@@ -205,7 +200,6 @@ function buildBeds() {
     gulls: bed(), birds: bed(), owls: bed(), horns: bed(),
   }
 }
-let B_dcFilter = null, B_dcFan = null
 // glide a bed towards a level and a pan; never a jump
 function set(b, v, pan = 0) {
   const t = now()
@@ -268,8 +262,8 @@ function car(out) {
   s.start(t, Math.random() * 6); s.stop(t + d + .05)
 }
 
-// state: { night, winter (both 0 to 1, eased), gemK (how much of Tjusterby is paperclips, 0 to 1), gem (GEM-1 is on),
-// trains, scape (what the camera hears, from world.hear: near, sea, forest, field, road, dc and their pans; null without the map) }
+// state: { night, winter (both 0 to 1, eased), trains,
+// scape (what the camera hears, from world.hear: near, sea, forest, field, road, dc and their pans; null without the map) }
 const NOTHING = { near: 0, sea: 0, forest: 0, field: 0, road: 0, dc: 0, pan: {} }
 let lastThunder = 0
 let gullIn = 3, birdIn = 1, owlIn = 6, carIn = 2, trainIn = 15
@@ -278,8 +272,7 @@ export function ambient(st, dt) {
   if (ctx.state !== 'running') return
   if (!B) buildBeds()
   const S = st.scape || NOTHING, P = S.pan, night = st.night, day = 1 - night, winter = st.winter, summer = 1 - winter
-  // nature goes quiet as the paperclips take over
-  const nat = 1 - (st.gemK || 0), far = 1 - S.near
+  const far = 1 - S.near
   // Distant thunder arrives after the light. Use the ambience bus, including
   // its mute and radio ducking. Only build the rain bed for the first shower.
   const rain = S.rain || 0
@@ -287,26 +280,24 @@ export function ambient(st, dt) {
     loop(noiseBuf).connect(filter('bandpass', 2400, .45)).connect(g)
     loop(brownBuf).connect(filter('lowpass', 550)).connect(g)
   })
-  if (B.rain) set(B.rain, .09 * rain * nat)
+  if (B.rain) set(B.rain, .09 * rain)
   if (S.thunder != null && S.thunder !== lastThunder) {
     lastThunder = S.thunder
-    if (rain && nat) {
+    if (rain) {
       const t = now() + rand(1.6, 3.4), out = panner(rand(-.55, .55), ambBus)
       for (let i = 0; i < 4; i++) noise({ t: t + i * .43, type: 'lowpass', f: 320 - i * 57,
-        to: 62, q: 1.3, a: .07 + i * .12, d: 3 + i * .5, vol: .65 * nat / (1 + i * .4), out })
+        to: 62, q: 1.3, a: .07 + i * .12, d: 3 + i * .5, vol: .65 / (1 + i * .4), out })
     }
   }
   // the sea freezes in winter
-  set(B.sea, .12 * S.sea * summer * nat, P.sea)
-  set(B.gulls, Math.min(1, S.sea * 1.6) * day * summer * nat, P.sea)
-  set(B.leaves, .05 * S.forest * (.8 * summer + .35 * winter) * nat, P.forest)
-  set(B.birds, Math.min(1, S.forest * 1.4) * day * (summer + .5 * winter) * nat, P.forest)
-  set(B.owls, Math.min(1, S.forest * 1.4) * night * nat, P.forest)
-  set(B.crickets, .012 * S.field * night * summer * (1 - (S.autumn || 0)) * (1 - rain) * nat, P.field)
+  set(B.sea, .12 * S.sea * summer, P.sea)
+  set(B.gulls, Math.min(1, S.sea * 1.6) * day * summer, P.sea)
+  set(B.leaves, .05 * S.forest * (.8 * summer + .35 * winter), P.forest)
+  set(B.birds, Math.min(1, S.forest * 1.4) * day * (summer + .5 * winter), P.forest)
+  set(B.owls, Math.min(1, S.forest * 1.4) * night, P.forest)
+  set(B.crickets, .012 * S.field * night * summer * (1 - (S.autumn || 0)) * (1 - rain), P.field)
   set(B.road, .06 * S.road * (1 - .6 * night), P.road)
   set(B.dc, .09 * S.dc, P.dc)
-  B_dcFilter.frequency.setTargetAtTime(st.gem ? 900 : 260, now(), 2)
-  B_dcFan.frequency.setTargetAtTime(st.gem ? 3200 : 1400, now(), 2)
   set(B.wind, .02 * far + winter * (.012 + .03 * far), 0)
   set(B.horns, 1)
   // single calls, more often the louder their bus; none while it is near silent
@@ -315,7 +306,7 @@ export function ambient(st, dt) {
   if (B.birds.v > .03 && (birdIn -= dt) <= 0) { birdIn = every(B.birds.v, .5, 2.6) * (1 + 2 * winter); (Math.random() < winter ? winterBird : bird)(B.birds.g) }
   if (B.owls.v > .03 && (owlIn -= dt) <= 0) { owlIn = every(B.owls.v, 7, 18); owl(B.owls.g) }
   if (B.road.v > .003 && (carIn -= dt) <= 0) { carIn = every(B.road.v * 15, 1.2, 5) * (1 + 2 * night); car(B.road.g) }
-  if (st.trains && !st.gem && (trainIn -= dt) <= 0) { trainIn = 30 + Math.random() * 40; FX.train(B.horns.g) }
+  if (st.trains && (trainIn -= dt) <= 0) { trainIn = 30 + Math.random() * 40; FX.train(B.horns.g) }
 }
 
 // for checking the mix from the console on the dev server (window.__sound): each bed's gain right now

@@ -37,7 +37,7 @@ export function buildParticles(scene, maxCount = 1400) {
     return vAlpha.mul(oneMinusR).mul(oneMinusR)
   })()
   mat.maskNode = r.lessThanEqual(1.0)
-  mat.userData.noSnow = mat.userData.noGem = true
+  mat.userData.noSnow = true
 
   const points = new THREE.Sprite(mat)
   points.count = maxCount

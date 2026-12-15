@@ -1,3 +1,4 @@
+import { cpus } from 'node:os'
 import { defineConfig } from '@playwright/test'
 
 const perf = process.env.PERF === '1'
@@ -11,7 +12,10 @@ const FIREFOX_UNCAPPED = { 'layout.frame_rate': 0, 'docshell.event_starvation_de
 export default defineConfig({
   testDir: './tests/browser',
   testMatch: perf ? '**/performance.pw.js' : '**/game.pw.js',
-  workers: 1,
+  // (the regression tests side by side: each has its own page and storage, and most of their time is SwiftShader drawing
+  // the map on the CPU, so a worker for every four cores, at most four; the benchmark alone, so it measures one game)
+  fullyParallel: !perf,
+  workers: perf ? 1 : Math.max(1, Math.min(4, Math.floor(cpus().length / 4))),
   timeout: 120000,
   expect: { timeout: 20000 },
   // (the benchmark at a common desktop size, as many pixels as a player's window has)

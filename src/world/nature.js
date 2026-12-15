@@ -125,12 +125,8 @@ export function buildBoats(L, scene, { z0 = 200, n = 11 } = {}) {
   }
   // wake sprites are skipped; a gentle bob is enough at this scale
   const p = new THREE.Vector3()
-  // blocked(x, z): paperclips; a boat that sails into them is stuck there, listing
-  const update = (t, blocked = null) => {
+  const update = t => {
     for (const b of boats) {
-      if (!blocked) b.stuck = false
-      if (b.stuck) continue
-      if (blocked?.(b.obj.position.x, b.obj.position.z)) { b.stuck = true; b.obj.rotation.x += .35; b.obj.rotation.z += .2; continue }
       const a = b.ph + t * b.w, c = Math.cos(b.rot), s = Math.sin(b.rot)
       const u = Math.cos(a) * b.rx, v = Math.sin(a) * b.rz
       const du = -Math.sin(a) * b.rx * Math.sign(b.w), dv = Math.cos(a) * b.rz * Math.sign(b.w)
@@ -145,7 +141,7 @@ export function buildBoats(L, scene, { z0 = 200, n = 11 } = {}) {
 }
 
 // ---------- canoes (canoes.js plans them) ----------
-// update(t, out, blocked): t the clock (s); out: whether it is a summer day; blocked(x, z): paperclips
+// update(t, out): t the clock (s); out: whether it is a summer day
 export function buildCanoes(L, scene, { water, waterY, free }) {
   const canoes = planCanoes(BOARD, { water, waterY, free }).map((plan, i) => {
     const obj = canoe(i, plan.two)
@@ -154,9 +150,9 @@ export function buildCanoes(L, scene, { water, waterY, free }) {
     scene.add(obj)
     return { plan, obj }
   })
-  const update = (t, out, blocked = null) => {
+  const update = (t, out) => {
     for (const { plan, obj } of canoes) {
-      obj.visible = out && !blocked?.(plan.cx, plan.cz)
+      obj.visible = out
       if (!obj.visible) continue
       const [x, z, dx, dz] = canoeAt(plan, plan.ph + t * plan.w), k = Math.sign(plan.w)
       obj.position.set(x, waterY(x, z) + Math.sin(t * 1.7 + plan.ph) * .02, z)

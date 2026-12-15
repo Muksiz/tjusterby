@@ -25,7 +25,7 @@ describe('winter rules', () => {
 
 describe('dump trucks through the seasons', () => {
   let B, D
-  const step = (n, dt = .1) => { for (let i = 0; i < n; i++) B.vehicles.update(0, dt, false, null, 0) }
+  const step = (n, dt = .1) => { for (let i = 0; i < n; i++) B.vehicles.update(0, dt, false, 0) }
   beforeAll(() => { B = mainBoard(); D = B.vehicles.dumpers })
   afterAll(() => { B.vehicles.weather(0, 0); D.set(0); restoreMap() })
 
@@ -80,7 +80,7 @@ describe('ploughing', () => {
     // where its lane's middle was, and the other lane's beside it, at each step it was on the road
     const own = [], other = []
     for (let i = 0; i < 1200; i++) {
-      B.vehicles.update(i * .1, .1, false, null, 0)
+      B.vehicles.update(i * .1, .1, false, 0)
       if (!v.P || v.parked || !v.plS || v.P.ids?.[v.P.index(v.s)] === 'field') continue
       const ln = v.P.laneAt ? v.P.laneAt(v.s) : 1.3, a = [0, 0, 0], b = [0, 0, 0]
       v.P.side(v.s, ln * v.dir, a); v.P.side(v.s, -ln * v.dir, b)

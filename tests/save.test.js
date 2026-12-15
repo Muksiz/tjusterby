@@ -8,7 +8,7 @@ const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 // a save written before the rubbish trucks existed: own has no sopbil, sop has no jobs
 const oldSave = () => {
   const S = JSON.parse(JSON.stringify(newGame()))
-  S.money = 1234; S.own.traktor = 3; S.done.p_sophamn = true; S.said = ['ja']
+  S.money = 1234; S.own.traktor = 3; S.done.p_sophamn = true; S.cm = [10, 20, 30, 40, 50]
   delete S.own.sopbil; delete S.sop.jobs
   return S
 }
@@ -30,7 +30,7 @@ describe('restoring a save', () => {
   test('arrays are taken as saved, not merged', () => {
     const save = oldSave(); save.jokIdx = [2]
     const S = restore(newGame(), save)
-    expect(S.said).toEqual(['ja'])
+    expect(S.cm).toEqual([10, 20, 30, 40, 50])
     expect(S.jokIdx).toEqual([2])
   })
   test('a saved null replaces an object, and an object replaces a null', () => {
