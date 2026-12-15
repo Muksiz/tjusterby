@@ -54,6 +54,8 @@ describe('the passenger train', () => {
     expect(L.userData.lamps.map(m => m.material)).toEqual([MAT.ledLamp])
     expect(bbox(L.userData.lamps[0]).min.x).toBeGreaterThan(7)
     expect(L.userData.beam).toBeTruthy(); expect(tagCar('lok').userData.beam).toBeFalsy()
+    // (its beams from the front of its nose, which reaches past the lamps: not through the bodywork)
+    expect(L.userData.nose).toBeGreaterThan(bbox(L.userData.body).max.x)
     expect(B.userData.lamps.map(m => m.material)).toEqual([MAT.red])
     expect(bbox(B.userData.lamps[0]).max.x).toBeLessThan(-7)
     expect(tagCar('vagn').userData.lamps).toEqual([])
