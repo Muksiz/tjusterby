@@ -581,12 +581,15 @@ export function buildHouses(scene, houses, yAt, garages = []) {
     }
   }
   const roofed = plain.filter(h => h.roof >= 0)
-  g.add(instanced(roofGeo(), roofMat(), roofed.map(h => ({ x: h.x, y: h.y + h.h, z: h.z, ry: h.a, sx: h.w, sy: h.rh > 0 ? h.rh : h.d * .55, sz: h.d, color: h.roof }))))
+  const roofMesh = instanced(roofGeo(), roofMat(), roofed.map(h => ({ x: h.x, y: h.y + h.h, z: h.z, ry: h.a, sx: h.w, sy: h.rh > 0 ? h.rh : h.d * .55, sz: h.d, color: h.roof })))
+  roofMesh.name = 'house-roofs'
+  g.add(roofMesh)
   const ch = roofed.filter((h, i) => h.kind !== 'barn' && i % 3 === 0)
   const stacks = instanced(chimneyGeo(), chimneyMat(), ch.map(h => {
     const c = Math.cos(h.a), s = Math.sin(h.a), u = h.w * .25, v = h.d * .18
     return { x: h.x + u * c + v * s, y: h.y + h.h + .14, z: h.z - u * s + v * c, ry: h.a, sx: .63, sy: (h.rh > 0 ? h.rh : h.d * .55) * .9 + .42, sz: .63 }
   }))
+  stacks.name = 'house-stacks'
   g.add(stacks)
   ch.forEach((h, i) => { if (hasFire(h)) g.smokers.push(smoker(stacks, i, [0, 1, 0])) })
   const homes = roofed.filter(h => (h.kind === 'house' || h.kind === 'red') && !(h.rh > 0))
