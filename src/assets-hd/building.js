@@ -6,9 +6,10 @@
 //
 // A house is built in its own frame (the same as the old homes': ground at y = 0, walls reaching down to -SKIRT, the front
 // to +z, the footprint w × d about the origin), into a Builder (hdkit.js), then moved to its place by hdHouseMatrix(rec).
-// Styles done so far: gambrel, frontman, bungalow, the plain red cottage and the single garage; the rest of the old
-// catalogue (homeStyles.js) follows once the look is approved.
+// Every style of the old catalogue (homeStyles.js, the more of them in styles.js) is done, and the plain red and pale
+// cottages, the barn, the plain blocks and the garage (shut, or open with its car inside).
 import * as THREE from 'three/webgpu'
+import { parkedCar } from './car.js'
 import { Builder, at, facesOf, rect, bar, wallWithHoles, polyWithHoles } from './hdkit.js'
 import { COLOUR, SKIRT, roofKind } from './palette.js'
 import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
@@ -349,7 +350,8 @@ const STYLE = {
     const base = h + rise * .64 - .35
     k.chimney(w * .25, base, d * .18, h + .14 + .93 * (.9 * rise + .42) - base - .05)
   },
-  garage(k, { w, d, h }) {
+  garage(k, rec) {
+    const { w, d, h } = rec
     const { M } = k
     k.walls(w, d, h)
     k.roof([[w / 2, 0], [0, .86], [-w / 2, 0]], d, { y: h, ry: Math.PI / 2, over: .22 })
@@ -360,13 +362,26 @@ const STYLE = {
     k.openings(f.front).push(open)
     for (const s of [-1, 1]) bar(k.b, M.trim, k.TRIM, f.front, s * gap / 2 - (s > 0 ? 0 : .12) + (s > 0 ? 0 : 0), s * gap / 2 + (s > 0 ? .12 : 0), 0, gh + .12, -.02, .1)
     bar(k.b, M.trim, k.TRIM, f.front, -gap / 2 - .12, gap / 2 + .12, gh, gh + .14, -.02, .12)
-    for (let i = 0; i < 5; i++) {
+    if (rec.open) {
+      // open: the door rolled up under the lintel, the inside seen through the opening (a floor, a back wall and sides, a
+      // ceiling, a shelf) and the car that stands in there, its back to the street
+      for (let i = 0; i < 3; i++) bar(k.b, M.metal, 0xd9d5cc, f.front, -gap / 2 + .03, gap / 2 - .03, gh - .46 + i * .14, gh - .34 + i * .14, -.1 - i * .05, -.04 - i * .05)
+      const t = .16, x0 = -w / 2 + t, x1 = w / 2 - t, z0 = -d / 2 + t, z1 = d / 2 - t, shade = 0x6e6a62
+      k.b.quad(M.stone, [x0, .02, z1], [x1, .02, z1], [x1, .02, z0], [x0, .02, z0], 0x8d8a82, { scale: .9 })
+      k.b.quad(M.wall, [x0, .02, z0], [x1, .02, z0], [x1, h, z0], [x0, h, z0], shade)
+      k.b.quad(M.wall, [x0, .02, z1], [x0, .02, z0], [x0, h, z0], [x0, h, z1], shade); k.b.quad(M.wall, [x1, .02, z0], [x1, .02, z1], [x1, h, z1], [x1, h, z0], shade)
+      k.b.quad(M.wall, [x0, h - .06, z0], [x1, h - .06, z0], [x1, h - .06, z1], [x0, h - .06, z1], 0x57544e)
+      k.b.box(M.wood, 0x7a5a3a, 1.2, .06, .3, -.9, 1.7, -d / 2 + t + .15)
+      parkedCar(k.b, M, rec.car ?? 0x3c4043, { z: .5, y: .03 })
+    } else for (let i = 0; i < 5; i++) {
       const y0 = .02 + i * gh / 5
       bar(k.b, M.metal, 0xd9d5cc, f.front, -gap / 2 + .03, gap / 2 - .03, y0, y0 + gh / 5 - .03, -.08, -.02)
       bar(k.b, M.metal, 0xc4c0b6, f.front, -gap / 2 + .12, gap / 2 - .12, y0 + .04, y0 + gh / 5 - .08, -.02, .0)
     }
-    for (const x of [-.92, 0, .92]) rect(k.b, M.glass, f.front, x - .33, x + .33, 1.37, 1.61, .0, 0xffffff)
-    bar(k.b, M.metal, 0x777b7d, f.front, -.17, .17, .62, .69, .0, .06)
+    if (!rec.open) {
+      for (const x of [-.92, 0, .92]) rect(k.b, M.glass, f.front, x - .33, x + .33, 1.37, 1.61, .0, 0xffffff)
+      bar(k.b, M.metal, 0x777b7d, f.front, -.17, .17, .62, .69, .0, .06)
+    }
     // the drive down from the door's sill to the foot of the skirt
     k.b.quad(M.stone, ...[[-1.55, .02, d / 2], [-1.55, -SKIRT, d / 2 + 2.6], [1.55, -SKIRT, d / 2 + 2.6], [1.55, .02, d / 2]].reverse().map(p => p), 0xa9a59b, { scale: .9 })
     k.corners(w, d, h)

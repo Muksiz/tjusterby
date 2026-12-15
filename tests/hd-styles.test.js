@@ -129,3 +129,24 @@ describe('the plain blocks of the real map', () => {
     }
   })
 })
+
+describe('the garage', () => {
+  const garage = open => ({ kind: 'garage', open, car: 0xb8322a, x: 0, y: 0, z: 0, a: 0, w: 3.6, d: 5.4, h: 2.45, wall: 0xf4f2ec, roof: 0x3b4045, rh: -1 })
+  test('open or shut it is the same garage; the open one has its car inside, the shut one its door', () => {
+    const shut = buildHouse(garage(false), M), open = buildHouse(garage(true), M)
+    for (const b of [shut, open]) {
+      const w = bounds(verts(b, ...WALLS))
+      expect(w.min[1]).toBeCloseTo(-SKIRT, 1); expect(w.max[0]).toBeGreaterThan(1.6); expect(w.min[0]).toBeLessThan(-1.6)
+      expect(w.max[2]).toBeGreaterThan(2.5); expect(w.min[2]).toBeLessThan(-2.5)
+      for (const [, s] of b.by) expect(s.pos.every(Number.isFinite)).toBe(true)
+    }
+    // (the car: 1.55 wide, 3.3 long, a roof about 1.2 up, inside the walls, in its paint)
+    const car = bounds(verts(open, 'metal').filter(p => p[1] < 1.4 && Math.abs(p[0]) < 1 && p[2] > -2 && p[2] < 2.2))
+    expect(car.max[1]).toBeGreaterThan(1.1); expect(car.max[1]).toBeLessThan(1.4)
+    expect(verts(open, 'glass').length).toBeGreaterThan(verts(shut, 'glass').length - 1)
+    expect(open.triangles).toBeGreaterThan(shut.triangles * .5)
+    // the paint of the car is the garage's `car`
+    const red = [...open.by].filter(([m]) => m.key === 'metal').some(([, s]) => { for (let i = 0; i < s.col.length; i += 3) if (Math.abs(s.col[i] - 0.48) < .08 && s.col[i + 1] < .1) return true; return false })
+    expect(red).toBe(true)
+  })
+})
