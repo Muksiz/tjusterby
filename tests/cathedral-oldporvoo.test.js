@@ -1,7 +1,7 @@
 // Headless tests for the enlarged detailed Borgå Cathedral & bell tower (src/assets/buildings/cathedral.js),
 // Old Porvoo historic buildings (src/assets/buildings/oldporvoo.js), and hilltop placement / Old Porvoo layout
 // (src/world/props.js, src/world/places.js).
-import { describe, test, expect } from 'bun:test'
+import { describe, test, expect, afterAll } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
 import { cathedral, BELL_TOWER_POS, cathedralGlassMat } from '../src/assets/buildings/cathedral.js'
@@ -11,7 +11,10 @@ import { buildPlaces } from '../src/world/places.js'
 import { NIGHT_MATS } from '../src/world/kit.js'
 import { houseList } from '../src/world/board.js'
 import { gameFootprints } from '../src/world/game.js'
-import { buildMain, ROOT } from './mainmap.js'
+import { buildMain, restoreMap, ROOT } from './mainmap.js'
+
+// (buildMain moves the shared tables, SITES, OLD_AT and the rest, onto the real map: put them back for the files after)
+afterAll(restoreMap)
 
 const boxOf = obj => { obj.updateMatrixWorld(true); return new THREE.Box3().setFromObject(obj) }
 
