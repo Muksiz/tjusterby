@@ -12,8 +12,8 @@ export const paint2 = null
 
 // the body, in its own colours
 export const rest = merge([
-  part(shape(S.body1), 0xbfc7cc, { x: 29.433, y: .447, z: -4.716 }), // obj_0
-  part(shape(S.body2), 0x61676a, { x: 29.433, y: .502, z: -4.716 }), // obj_2
+  part(shape(S.body1), 0xbfc7cc, { x: 29.433, y: .447, z: -.871 }), // obj_0
+  part(shape(S.body2), 0x61676a, { x: 29.433, y: .502, z: -.871 }), // obj_2
 ])
 
 // the headlights: none
