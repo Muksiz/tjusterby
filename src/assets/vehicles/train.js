@@ -1,33 +1,42 @@
-// The passenger train, Tyysterin Rauta's TR Sm3 (after VR's Sm3): drawn in Tinkercad (scripts/model-import.js --part
-// --no-drl: train-*.js), a driving car at each end, the same but for their lamps (the Lok's white headlights lit and its
-// red ones not; the Bak, facing back, the other way round), and between them cars with a pantograph (vagnp) and plain
-// ones (vagn). Each on two bogies (train-bogie.js) at the blue blocks under it, turned to follow the track (bogie);
-// the cars couple at the taller blue blocks at their ends, PITCH apart, middle to middle.
+// The passenger train, Tyysterin Rautatiet's TR Sm3 (after VR's Sm3): drawn in Tinkercad (scripts/model-import.js
+// --part --no-drl: train-*.js), a driving car at each end, the same but for their lamps (the Lok's white headlights lit
+// and its grey ones not; the Bak, facing back, the other way round), and between them cars with a pantograph (vagnp) and
+// plain ones (vagn). Each on two bogies (train-bogie.js) at the blue 5 mm cubes under it, turned to follow the track
+// (bogie); the cars couple at the other blue blocks at their ends (carOffsets: PITCH apart, middle to middle, for the
+// Sm3's own). Lent to Neste (freightKind): the Lok pulls a freight car with a pantograph (godsp) and freight wagons
+// (godsvagn), on the same bogies, coupled at their own blocks.
 // tagCar(kind, lead): kind 'lok', 'vagnp', 'vagn' or 'bak' (or as the old: front, lead: the Lok leading, the Bak at the
 // back, a car with a pantograph between). Its origin is between its bogies, on the track's base: its wheels on the
 // rails' tops (RAIL_TOP over it), their flanges (drawn down to z = 0) FLANGE below them; +x towards the Lok's end.
-// userData: bogies (two groups, at ±HALF), body, lamps, setFreight(f): swapped for a tank wagon (Neste's freight: freightCar)
+// userData: bogies (two groups, at ±HALF), body, lamps, carKind, look (the kind it looks like now), setLook(kind): drawn
+// as another kind (its lamps only as its own)
 import * as THREE from 'three/webgpu'
 import { merge, mesh, MAT } from '../../world/kit.js'
 import { addBeams } from './lights.js'
-import { tankGeo } from './freight.js'
 import { PINS } from './train-joints.js'
 import { RAIL_TOP } from '../../world/rail.js'
 import * as lok from './train-lok.js'
 import * as vagnp from './train-vagnp.js'
 import * as vagn from './train-vagn.js'
 import * as bak from './train-bak.js'
+import * as godsp from './train-godsp.js'
+import * as godsvagn from './train-godsvagn.js'
 import * as bogie from './train-bogie.js'
 
-// a car's own frame, from its pins (as drawn, all in one frame): the bogies' (the lower blocks) and its couplings'
+// a car's own frame, from its pins (as drawn, all in one frame): the bogies' (5 mm cubes, their middles 9.73 mm up, as the
+// bogie's own) and its couplings' (the others: the Sm3's taller blocks, the freight cars' small ones)
+const BOGIE_Y = PINS.bogie[0][1], isBogie = p => Math.abs(p[1] - BOGIE_Y) < .03
 const frame = name => {
-  const P = PINS[name], bog = P.filter(p => p[1] < 1.1).map(p => p[0]).sort((a, b) => a - b), cp = P.filter(p => p[1] >= 1.1).map(p => p[0])
+  const P = PINS[name], bog = P.filter(isBogie).map(p => p[0]).sort((a, b) => a - b), cp = P.filter(p => !isBogie(p)).map(p => p[0])
   const x = (bog[0] + bog.at(-1)) / 2
   return { x, z: P[0][2], half: (bog.at(-1) - bog[0]) / 2, front: cp.filter(c => c > x).map(c => c - x)[0] ?? null, back: cp.filter(c => c < x).map(c => c - x)[0] ?? null }
 }
-const MODS = { lok, vagnp, vagn, bak }, F = Object.fromEntries(Object.keys(MODS).map(k => [k, frame(k)]))
+const MODS = { lok, vagnp, vagn, bak, godsp, godsvagn }, F = Object.fromEntries(Object.keys(MODS).map(k => [k, frame(k)]))
 // the bogies' distance from a car's middle; the cars' middles apart, coupled (the same for every pair)
 export const HALF = F.vagnp.half, PITCH = F.vagnp.front - F.vagn.back
+// a train's cars' middles back from its front (the Lok's middle PITCH / 2 back, as the timetable has it), each the next
+// coupled to the one before at their blocks
+export const carOffsets = kinds => kinds.reduce((o, k, i) => (o.push(i ? o[i - 1] - F[kinds[i - 1]].back + F[k].front : PITCH / 2), o), [])
 // (the wheels' flanges, 2 mm wider than the wheels, reach 1 mm below the rails' tops: as drawn, z = 0 is their bottom)
 export const FLANGE = 1 * .09940694393520395
 const Y = RAIL_TOP - FLANGE
@@ -50,12 +59,9 @@ export const tagCar = (kind, lead = false) => {
   if (G.rear) { const m = new THREE.Mesh(G.rear, MAT.red); m.castShadow = false; g.add(m); lit.push(m) }
   const bogies = [HALF, -HALF].map(x => { const b = new THREE.Group(); b.position.x = x; b.add(mesh(BOGIE, MAT.vcShiny)); g.add(b); return b })
   if (lead && kind === 'lok') addBeams(g, NOSE.x, NOSE.z, NOSE.y)
-  // (Neste's freight: the body swapped for a tank wagon, which brings its own wheels: no bogies, no lamps)
-  const setFreight = f => {
-    body.geometry = f ? tankGeo : G.body
-    bogies.forEach(b => { b.visible = !f }); lit.forEach(m => { m.visible = !f })
-  }
-  Object.assign(g.userData, { bogies, body, lamps: lit, setFreight, carKind: kind, nose: NOSE.x })
+  // (drawn as another kind, on the same bogies: Neste's freight cars; its own lamps only as itself)
+  const setLook = k => { g.userData.look = k; body.geometry = GEO[k].body; lit.forEach(m => { m.visible = k === kind }) }
+  Object.assign(g.userData, { bogies, body, lamps: lit, setLook, carKind: kind, look: kind, nose: NOSE.x })
   g.rotation.order = 'YZX'
   return g
 }
@@ -63,9 +69,10 @@ export const tagCar = (kind, lead = false) => {
 // the kinds of a train's n cars (3 at least): the Lok, a car with a pantograph, plain ones and pantograph ones by turns
 // (PANTOGRAPHS of those at most, the rest plain), the Bak
 export const PANTOGRAPHS = 2
-// Neste's freight: a passenger train lent to the refinery (game.js contracts) runs as its own Lok and the car with a
-// pantograph behind it (the Lok has none) pulling tank wagons, as many as its other cars, the Bak's place too
-export const freightCar = k => k > 1
+// Neste's freight: a passenger train lent to the refinery (game.js contracts) runs as its own Lok pulling a freight car
+// with a pantograph (the Lok has none) and freight wagons, as many as its other cars (2 to 5): what car k looks like then
+// (null: the Lok, as itself)
+export const freightKind = k => k === 0 ? null : k === 1 ? 'godsp' : 'godsvagn'
 export const trainKinds = n => {
   let p = 0
   return ['lok', ...Array.from({ length: Math.max(1, n - 2) }, (_, i) => i % 2 === 0 && p < PANTOGRAPHS ? (p++, 'vagnp') : 'vagn'), 'bak']
