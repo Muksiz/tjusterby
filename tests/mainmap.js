@@ -119,7 +119,8 @@ export function buildMain({ actions = [] } = {}) {
 export const mainMap = () => shared ??= buildMain()
 
 // water as the game has it (board.js waterOf): from the ground picture, the brooks and rivers too
-function pictureWater(meta) {
+// (its kinds, a byte a pixel, and its frame: pictureKinds)
+export function pictureKinds(meta) {
   const G = meta.ground
   const idx = file(G.file, f => {
     // (an 8-bit RGBA PNG, not interlaced: the kind is each pixel's red)
@@ -139,6 +140,10 @@ function pictureWater(meta) {
     }
     return out
   })
+  return { idx, G }
+}
+function pictureWater(meta) {
+  const { idx, G } = pictureKinds(meta)
   return waterOf(idx, G).water
 }
 
