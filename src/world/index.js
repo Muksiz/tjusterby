@@ -61,6 +61,7 @@ import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
 import { createFirstPerson, meshFootprints } from './firstperson.js'
+import { createHd } from '../assets-hd/manager.js'
 import { DEEP } from './walk.js'
 import { KUNGS_FRONT, KUNGS_STORES } from '../assets/buildings/kungsporten.js'
 import { buildAirForest, buildBoats, buildCanoes, buildBeaches, buildGulls } from './nature.js'
@@ -912,6 +913,26 @@ export async function createWorld(container, hooks, opts = {}) {
     rect: rectOf,
     fov: f => { camera.fov = f; frameView() },
   })
+  // the high-detail assets (assets-hd/manager.js): streamed in round the camera when it is down near the ground (first
+  // person, driving, the dive from the map), swapped with the old houses and trees by distance; nothing is built or
+  // loaded while the camera is up on the map. Only the roads the high-detail set has a model for
+  let hdRoads = null, hdRoadsOf = null
+  const hd = createHd({
+    scene, camera, ground: drawnY,
+    houses: () => [...houses, ...garages],
+    roads: () => {
+      if (hdRoadsOf !== L.roads) {
+        hdRoadsOf = L.roads
+        hdRoads = L.roads.map(r => ({ id: r.id, type: N.segs[r.segs?.[0]]?.type ?? 'vag', w: r.w, pts: r.line.map(p => [p[0], p[1], p.y ?? L.height(p[0], p[1])]) })).filter(r => ['vag', 'gata', 'ramp', 'motorvag'].includes(r.type) && r.pts.length > 1)
+      }
+      return hdRoads
+    },
+    plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))),
+    roadD: L.roadD,
+    oldRoots: () => [houseMesh, scene.getObjectByName('forest')],
+    snowify: g => snowifyScene(g),
+    enabled: () => curQuality !== 'low' && where === 'main',
+  })
   el.addEventListener('wheel', e => { if (where === 'main' && !cine && !roadEd && !travelling && (controls.enabled || fp.active)) fp.wheel(e) }, { passive: true })
   // Space: follow the vehicle nearest the middle of the view, or let go of the one followed. While following, the arrows go to the next vehicle that way on the
   // screen (camera.js followDirIndex), the player's or, in debug mode, a background car (they would only let go of it
@@ -1107,6 +1128,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const floor = groundHere(camera.position.x, camera.position.z) + CAM_CLEARANCE
       if (camera.position.y < floor) { camera.position.y = floor; camera.lookAt(controls.target) }
     }
+    hd.frame(dt)
     const dist = off.subVectors(camera.position, controls.target).length()
     camera.near = clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()

@@ -115,23 +115,24 @@ export function buildOld(data) {
 const NEEDLE_LIFT = [3.2, 2.2, 1]
 const hash = t => Math.abs(Math.floor(t.x * 31 + t.z * 17)) % 7
 
+// (the geometries the new set shares between its builds: made once)
+const GEO = { clump: [], flower: null, shrub: null }
+
 // ---------- the new set ----------
-export function buildNew(data, { density = .55 } = {}) {
+export function buildNew(data, { density = .55, seed = 9 } = {}) {
   const M = hdMaterials(), group = new THREE.Group(); group.name = 'hd'
   const stats = { houses: 0, skipped: 0 }
   // houses: each built in its own frame and moved to its place, all into one builder (a mesh a material)
-  const all = new Builder()
+  const all = new Builder(), key = Object.fromEntries(KEYS.map(k => [k, M[k]]))
   for (const h of data.houses) {
     if (!hasModel(h)) { stats.skipped++; continue }
-    const key = Object.fromEntries(KEYS.map(k => [k, M[k]]))
-    // (the plain brick, stone and wood use the shared materials of the house set)
     buildHouse(h, key).into(all, hdHouseMatrix({ ...h }))
     stats.houses++
   }
   const houseGroup = all.group('hd houses'); group.add(houseGroup)
   // roads
   const rb = new Builder()
-  for (const r of data.roads) buildRoad(rb, r, M, data.height)
+  for (const r of data.roads) buildRoad(rb, r, M, data.height, { i0: r.i0, i1: r.i1 })
   const roadGroup = rb.group('hd road', { shadow: false }); group.add(roadGroup)
   // trees: an instanced mesh a kind and part
   const models = treeModels()
@@ -150,12 +151,13 @@ export function buildNew(data, { density = .55 } = {}) {
     })
     // (the leaf cards cast shadows but do not receive them: cards in a dense crown would shade each other black)
     leaf.castShadow = bark.castShadow = bark.receiveShadow = true
+    leaf.userData.shared = bark.userData.shared = true
     treeGroup.add(leaf, bark)
   })
   group.add(treeGroup)
   // ground cover
   const covered = cover(data.box, {
-    seed: 9, density, houses: data.houses,
+    seed, density, houses: data.houses,
     free: (x, z, r) => data.roadD(x, z) > r + .5 && !data.inHouse(x, z, r + .3) && !data.trees.some(t => Math.hypot(t.x - x, t.z - z) < .5 + r * .5),
   })
   const cov = new THREE.Group(); cov.name = 'hd cover'
@@ -163,21 +165,23 @@ export function buildNew(data, { density = .55 } = {}) {
   for (const kind of [0, 1]) {
     const list = covered.tufts.filter(t => t.kind === kind)
     if (!list.length) continue
-    const geo = clumpGeometry(kind ? { blades: 9, height: .85, width: .09, spread: .32, lean: .5, seed: 3, ear: .12 } : { blades: 11, height: .5, width: .075, spread: .28, lean: .45, seed: 1 })
+    const geo = (GEO.clump[kind] ??= clumpGeometry(kind ? { blades: 9, height: .85, width: .09, spread: .32, lean: .5, seed: 3, ear: .12 } : { blades: 11, height: .5, width: .075, spread: .28, lean: .45, seed: 1 }))
     const im = new THREE.InstancedMesh(geo, grassMat, list.length)
     list.forEach((t, i) => {
       o.position.set(t.x, data.height(t.x, t.z) - .02, t.z); o.rotation.set(0, t.a, 0); o.scale.setScalar(t.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix)
       const g = new THREE.Color(meadow(t.x, t.z)); g.multiplyScalar(t.shade * 1.25); im.setColorAt(i, g)
     })
-    im.receiveShadow = true; cov.add(im)
+    im.receiveShadow = true; im.userData.shared = true; cov.add(im)
   }
   if (covered.flowers.length) {
-    const geo = flowerGeometry(), im = new THREE.InstancedMesh(geo, M.flower, covered.flowers.length)
+    const geo = (GEO.flower ??= flowerGeometry()), im = new THREE.InstancedMesh(geo, M.flower, covered.flowers.length)
+    im.userData.shared = true
     covered.flowers.forEach((f, i) => { o.position.set(f.x, data.height(f.x, f.z), f.z); o.rotation.set(0, f.a, 0); o.scale.setScalar(f.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, tint.setHex(f.color)) })
     cov.add(im)
   }
   if (covered.shrubs.length) {
-    const im = new THREE.InstancedMesh(bothSides(shrubGeometry()), leafMat, covered.shrubs.length)
+    const im = new THREE.InstancedMesh(GEO.shrub ??= bothSides(shrubGeometry()), leafMat, covered.shrubs.length)
+    im.userData.shared = true
     covered.shrubs.forEach((s, i) => { o.position.set(s.x, data.height(s.x, s.z) - .1, s.z); o.rotation.set(0, s.a, 0); o.scale.setScalar(s.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, tint.setHex(s.color)) })
     im.castShadow = im.receiveShadow = true; cov.add(im)
   }

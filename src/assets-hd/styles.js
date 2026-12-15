@@ -67,6 +67,12 @@ export function addShapes(k, { b, M, TRIM, WALL, roofPaint, toward }) {
     k.casing(f, u, y, w, h, { color: frame })
     if (cross) { bar(b, M.trim, frame, f, u - .025, u + .025, y, y + h, .0, .06); bar(b, M.trim, frame, f, u - w / 2, u + w / 2, y + h * .58 - .025, y + h * .58 + .025, .0, .06) }
   }
+  // a bar from a to b, `t` thick (a brace, a rail)
+  k.beam = (mat, color, a, c, t) => {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...c), dir = B.clone().sub(A), len = dir.length()
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.normalize())
+    b.geometry(mat, new THREE.BoxGeometry(t, t, len), color, new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(.5), q, new THREE.Vector3(1, 1, 1)))
+  }
   k.toward = toward
 }
 
@@ -76,6 +82,25 @@ const broken = (k, len, depth, y, rise, o = {}) => k.roof([[depth / 2, 0], [dept
 const black = { frame: METAL, cross: false }
 
 export const MORE = {
+  // the red barn: board walls, a big double door with white braces on the front, a hayloft hatch, a gable roof of sheet metal
+  barn(k, { w, d, h, rh }) {
+    const rise = rh > 0 ? rh : d * .55
+    k.walls(w, d, h, { mat: k.M.battens })
+    k.roof([[d / 2, 0], [0, rise], [-d / 2, 0]], w, { y: h, over: .07 * d, overEnd: .07 * w })
+    const f = facesOf(w, d), dw = Math.min(3.4, w * .38), dh = Math.min(h * .82, 2.8), white = 0xf3efe6
+    k.door(f.front, 0, { w: dw, h: dh, color: 0x7a241c })
+    // the braces: an X over each leaf, and a white frame round the door
+    for (const s of [-1, 1]) {
+      const u0 = s * dw / 4, hw = dw / 4 - .06
+      for (const e of [-1, 1]) k.beam(k.M.trim, white, at(f.front, u0 - e * hw, .2, .06), at(f.front, u0 + e * hw, dh - .1, .06), .07)
+    }
+    bar(k.b, k.M.trim, white, f.front, -dw / 2 - .16, -dw / 2 - .02, 0, dh + .2, 0, .08); bar(k.b, k.M.trim, white, f.front, dw / 2 + .02, dw / 2 + .16, 0, dh + .2, 0, .08); bar(k.b, k.M.trim, white, f.front, -dw / 2 - .16, dw / 2 + .16, dh + .08, dh + .2, 0, .08)
+    // a hayloft hatch in each gable, a window in the back
+    for (const side of [f.right, f.left]) k.win(side, 0, h + rise * .25, .9, .8, { cross: false, frame: white })
+    k.win(f.back, -w * .25, h * .35, 1, 1, { frame: white }); k.win(f.back, w * .25, h * .35, 1, 1, { frame: white })
+    k.corners(w, d, h)
+    k.boards(f.front, w, .35, h - .35, .45)
+  },
   stuga(k, { w, d, h }, sx) {
     k.walls(w, d, h)
     const f = facesOf(w, d)

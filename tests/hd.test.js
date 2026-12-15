@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import { hdAmount, dither, showsHd, levelOf, chunksNear, chunkKept, smoothstep } from '../src/assets-hd/swapmath.js'
 import * as G from '../src/assets-hd/texgen.js'
 import { buildHouse, hdHouseMatrix, hasModel, KEYS } from '../src/assets-hd/building.js'
-import { buildRoad, samples } from '../src/assets-hd/road.js'
+import { buildRoad, samples, roadPieces } from '../src/assets-hd/road.js'
 import { treeModels, REACH, tall } from '../src/assets-hd/vegetation.js'
 import { cover } from '../src/assets-hd/groundcover.js'
 import { Builder } from '../src/assets-hd/hdkit.js'
@@ -181,14 +181,14 @@ describe('the houses match the old ones', () => {
       expect(front.x).toBeCloseTo(Math.sin(rec.a), 5); expect(front.z).toBeCloseTo(Math.cos(rec.a), 5)
     })
   }
-  test('every styled house of the real map has a model (the unstyled blocks and barns are not yet claimed)', () => {
+  test('every styled house of the real map has a model (the unstyled blocks are not yet claimed)', () => {
     const real = JSON.parse(readFileSync(new URL('../public/map/main/houses.json', import.meta.url), 'utf8'))
     const styled = real.filter(h => h[10])
     expect(styled.length).toBeGreaterThan(100)
     for (const h of styled) expect(hasModel({ kind: h[0], style: h[10] })).toBe(true)
     // (and the plain houses: the red cottage and the pale house)
     expect(hasModel({ kind: 'red' })).toBe(true); expect(hasModel({ kind: 'house' })).toBe(true)
-    expect(hasModel({ kind: 'barn' })).toBe(false)
+    expect(hasModel({ kind: 'barn' })).toBe(true)
   })
   test('roof material follows the roof paint: dark and grey is sheet metal, red and brown is clay tile', () => {
     expect(roofKind(0x2e3032)).toBe('sheet'); expect(roofKind(0x60676b)).toBe('sheet')
@@ -236,6 +236,22 @@ describe('the road matches the old one', () => {
     expect(Math.max(...stone)).toBeGreaterThan(1.1 + .1)
     expect(asphalt.length).toBeGreaterThan(0)
     expect(verts(b, 'paint').length).toBeGreaterThan(0)
+  })
+})
+
+describe('a long road is drawn in pieces that meet exactly', () => {
+  for (const type of ['vag', 'gata']) test(`${type}: the pieces together are the whole road, with no gap and no overlap`, () => {
+    const pts = Array.from({ length: 40 }, (_, i) => [i * 5, Math.sin(i / 4) * 6, 1 + i * .02])
+    const road = { type, w: type === 'gata' ? 13 : 6, pts }, keys = { asphalt: { key: 'asphalt' }, stone: { key: 'stone' }, paint: { key: 'paint' } }
+    const count = b => Object.fromEntries([...b.by].map(([m, s]) => [m.key, s.pos.length / 9]))
+    const whole = new Builder(); buildRoad(whole, road, keys, () => .5)
+    const sum = {}
+    const pieces = roadPieces(road, 32)
+    expect(pieces.length).toBeGreaterThan(3)
+    for (const pc of pieces) { const b = new Builder(); buildRoad(b, road, keys, () => .5, { i0: pc.i0, i1: pc.i1 }); for (const [k, v] of Object.entries(count(b))) sum[k] = (sum[k] ?? 0) + v }
+    expect(sum).toEqual(count(whole))
+    // (the pieces join: each piece's first sample is the last of the one before)
+    for (let i = 1; i < pieces.length; i++) expect(pieces[i].i0).toBe(pieces[i - 1].i1)
   })
 })
 

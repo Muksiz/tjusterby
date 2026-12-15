@@ -95,3 +95,15 @@ describe('every style of the catalogue has a high-detail model', () => {
     expect(checked).toBeGreaterThan(0)
   })
 })
+
+describe('the barn', () => {
+  const rec = { kind: 'barn', x: 0, y: 0, z: 0, a: 0, w: 9, d: 6, h: 2.8, wall: 0xffffff, roof: 0x3b4045, rh: -1, style: null }
+  test('it has a model, red board walls in the barn red, a roof at the old height, a double door', () => {
+    expect(hasModel(rec)).toBe(true)
+    const b = buildHouse(rec, M), walls = bounds(verts(b, 'battens')), roof = bounds(verts(b, 'sheet', 'tile'))
+    expect(walls.max[0]).toBeGreaterThan(rec.w / 2 - .3); expect(walls.min[1]).toBeCloseTo(-SKIRT, 1)
+    expect(roof.max[1]).toBeGreaterThan(rec.h + rec.d * .55 - .3); expect(roof.max[1]).toBeLessThan(rec.h + rec.d * .55 + .6)
+    expect(verts(b, 'wood').length).toBeGreaterThan(0)
+    expect(b.triangles).toBeLessThan(9000)
+  })
+})

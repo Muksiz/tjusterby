@@ -3,8 +3,8 @@
 // pixel's blue-noise-like dither is under the amount `hd`, to the old set where it is over, so exactly one of them is
 // drawn at every pixel, no blending and no sorting, and the share of pixels moves smoothly from 0 to 1 with distance.
 //
-//   hd(d) = blend × (1 − smoothstep(near, far, d)),   d: the fragment's distance from the focus (the camera in first
-//                                                      person), in the ground plane
+//   hd(d) = blend × (1 − smoothstep(near, far, d)),   d: the fragment's distance from the focus (the camera), in 3D: up on
+//                                                      the map nothing is near, and the dive down brings things into range
 //
 // `blend` is the transition's own dial (the dive from the map down to the eyes raises it from 0 to 1; on the way up it goes
 // back), `near`/`far` are the radius inside which everything is high-detail and the one beyond which nothing is.
@@ -24,7 +24,7 @@ const dither = p => fract(float(52.9829189).mul(fract(dot(p, vec2(.06711056, .00
 
 // the amount of the high-detail set at this fragment, 0..1
 const amount = () => {
-  const u = swapUniforms, d = length(positionWorld.xz.sub(u.focus.xz))
+  const u = swapUniforms, d = length(positionWorld.sub(u.focus))
   return u.blend.mul(float(1).sub(smoothstep(u.near, u.far, d)))
 }
 

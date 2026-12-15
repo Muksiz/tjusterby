@@ -23,7 +23,7 @@ export const KEYS = ['wall', 'plaster', 'battens', 'tile', 'sheet', 'stone', 'wo
 
 export const GARAGE = { w: 3.6, d: 5.4, h: 2.45 }
 // which of the old catalogue's records have a high-detail model
-export const hasModel = rec => rec.style ? !!STYLE[rec.style] : rec.kind === 'red' || rec.kind === 'house' || rec.kind === 'garage'
+export const hasModel = rec => rec.style ? !!STYLE[rec.style] : rec.kind === 'red' || rec.kind === 'house' || rec.kind === 'garage' || rec.kind === 'barn'
 
 // where a house stands: the matrix of its frame in the world (the old instances: position (x, y, z), turned a about y)
 export function hdHouseMatrix(rec, m = new THREE.Matrix4()) {
@@ -36,8 +36,8 @@ const mulRgb = (a, b) => ((((a >> 16) & 255) * ((b >> 16) & 255) / 255) << 16) |
 function tools(rec, M) {
   const b = new Builder(), r = rng(Math.abs(Math.round(rec.x * 31 + rec.z * 17)) + 1)
   // (the old red cottage's red is in its wall picture, its record's paint is a white tint: the HD paint is that red times the tint)
-  const base = rec.kind === 'red' ? 0x9e2b22 : 0xf2f0ea, tintOf = rec.wall ?? (rec.kind === 'red' ? 0xffffff : null)
-  const paint = tintOf == null ? base : rec.kind === 'red' ? mulRgb(base, tintOf) : tintOf, roofPaint = rec.roof >= 0 ? rec.roof : 0x3b4045
+  const painted = rec.kind === 'red' || rec.kind === 'barn', base = rec.kind === 'barn' ? 0x8f2a21 : painted ? 0x9e2b22 : 0xf2f0ea, tintOf = rec.wall ?? (painted ? 0xffffff : null)
+  const paint = tintOf == null ? base : painted ? mulRgb(base, tintOf) : tintOf, roofPaint = rec.roof >= 0 ? rec.roof : 0x3b4045
   const WALL = lift(paint, 1.12), TRIM = COLOUR.trim, holes = new Map(), walls = []
   const doors = [], decks = [], gables = []
   // (the holes of a wall are kept by where the wall is, not by the object that names it: a style may ask facesOf() again)
@@ -383,6 +383,7 @@ export function buildHouse(rec, M) {
     const sx = rec.w / spec.w, sy = rec.h / spec.h, sz = rec.d / spec.d
     STYLE[rec.style](k, rec, sx, sy, sz)
   } else if (rec.kind === 'garage' || rec.garage) STYLE.garage(k, rec)
+  else if (rec.kind === 'barn') STYLE.barn(k, rec)
   else STYLE.cottage(k, rec, 1, 1, rec.kind === 'red')
   return k.finish()
 }

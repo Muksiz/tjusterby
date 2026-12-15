@@ -38,16 +38,31 @@ export function samples(pts, step = 1) {
   return S
 }
 
+// the resampled line of a road, kept (a long street is drawn in pieces, each asking for the same samples)
+const cache = new WeakMap()
+export function roadSamples(road) {
+  let S = cache.get(road.pts)
+  if (!S) cache.set(road.pts, S = samples(road.pts))
+  return S
+}
+// a road cut into pieces of `size` samples (about that many units): [{ i0, i1, x, z }], i0..i1 the samples a piece draws
+// (neighbouring pieces share their end sample, so the pieces meet exactly), (x, z) its middle
+export function roadPieces(road, size = 32) {
+  const S = roadSamples(road), out = []
+  for (let i = 0; i < S.length - 1; i += size) { const j = Math.min(S.length - 1, i + size), m = S[(i + j) >> 1]; out.push({ i0: i, i1: j, x: m.x, z: m.z }) }
+  return out
+}
+
 // runs [[from, to]] of dashes along s: on, off lengths
 const dashes = (len, on, off, start = 0) => { const o = []; for (let s = start; s < len; s += on + off) o.push([s, Math.min(len, s + on)]); return o }
 
 // the road drawn into builder b. M maps keys to materials (asphalt, stone, paint, trim); ground(x, z): the ground's height
-export function buildRoad(b, road, M, ground, { type = road.type ?? 'vag' } = {}) {
-  const T = TYPES[type] ?? TYPES.vag, h = (road.w ?? T.w) / 2, S = samples(road.pts), len = S[S.length - 1].s, r = rng(Math.round(road.pts[0][0] * 7 + road.pts[0][1]))
+export function buildRoad(b, road, M, ground, { type = road.type ?? 'vag', i0 = 0, i1 = Infinity } = {}) {
+  const T = TYPES[type] ?? TYPES.vag, h = (road.w ?? T.w) / 2, S = roadSamples(road), len = S[S.length - 1].s, lo = Math.max(0, i0), hi = Math.min(S.length - 1, i1), r = rng(Math.round(road.pts[0][0] * 7 + road.pts[0][1]))
   const at = (p, o, dy) => [p.x + p.rx * o, p.y + dy, p.z + p.rz * o]
   // a strip between two rows (offset, dy), each given as a function of the sample; the surface faces up
   const strip = (mat, a, c, color, scale = UV, vary = null) => {
-    for (let i = 0; i < S.length - 1; i++) {
+    for (let i = lo; i < hi; i++) {
       const p = S[i], q = S[i + 1], A0 = a(p), A1 = a(q), C0 = c(p), C1 = c(q), col = vary ? vary(i) : color
       const ua = A0.o * scale, uc = C0.o * scale, v0 = p.s * scale, v1 = q.s * scale
       // (from the lower offset to the higher: counter-clockwise from above)
@@ -67,7 +82,7 @@ export function buildRoad(b, road, M, ground, { type = road.type ?? 'vag' } = {}
       strip(M.stone, p => ({ o: oe, dy: Math.max(.16, g(p) + .02) }), () => ({ o: op - sg * .08, dy: .16 }), TINT.pave, .8)
       strip(M.stone, () => ({ o: op - sg * .08, dy: .16 }), () => ({ o: op, dy: .16 }), TINT.kerb, .8)
       // the kerb's face, down to the gutter
-      for (let i = 0; i < S.length - 1; i++) { const p = S[i], q = S[i + 1]; b.quad(M.stone, at(p, op, .16), at(p, op, 0), at(q, op, 0), at(q, op, .16), TINT.kerb, { scale: .8 }); b.quad(M.stone, at(q, op, .16), at(q, op, 0), at(p, op, 0), at(p, op, .16), TINT.kerb, { scale: .8 }) }
+      for (let i = lo; i < hi; i++) { const p = S[i], q = S[i + 1]; b.quad(M.stone, at(p, op, .16), at(p, op, 0), at(q, op, 0), at(q, op, .16), TINT.kerb, { scale: .8 }); b.quad(M.stone, at(q, op, .16), at(q, op, 0), at(p, op, 0), at(p, op, .16), TINT.kerb, { scale: .8 }) }
       strip(M.asphalt, row(op, 0), () => ({ o: 0, dy: .05 }), TINT.asphalt, UV, patch)
     }
   } else {
@@ -90,9 +105,9 @@ export function buildRoad(b, road, M, ground, { type = road.type ?? 'vag' } = {}
   // ---- the paint: a thin ribbon a hair above the surface, in worn runs ----
   const line = (o, wid, color, runs, dyOf = o2 => crown(o2) + .012) => {
     for (const [s0, s1] of runs) {
-      const i0 = Math.max(0, S.findIndex(p => p.s >= s0)), i1 = S.findIndex(p => p.s >= s1)
-      const to = i1 < 0 ? S.length - 1 : i1
-      for (let i = i0; i < to; i++) {
+      const j0 = Math.max(0, S.findIndex(p => p.s >= s0)), j1 = S.findIndex(p => p.s >= s1)
+      const to = Math.min(hi, j1 < 0 ? S.length - 1 : j1)
+      for (let i = Math.max(lo, j0); i < to; i++) {
         const p = S[i], q = S[i + 1]
         b.quad(M.paint, at(p, o - wid / 2, dyOf(o - wid / 2)), at(p, o + wid / 2, dyOf(o + wid / 2)), at(q, o + wid / 2, dyOf(o + wid / 2)), at(q, o - wid / 2, dyOf(o - wid / 2)), color)
       }
@@ -103,6 +118,10 @@ export function buildRoad(b, road, M, ground, { type = road.type ?? 'vag' } = {}
   if (type === 'vag' || type === 'ramp') {
     for (const sg of [-1, 1]) line(sg * (h - .3), .16, TINT.white, worn())
     if (type === 'vag') line(0, .16, TINT.yellow, dashes(len, 2.25, 2.25))
+  } else if (type === 'motorvag') {
+    for (const sg of [-1, 1]) line(sg * (h - .35), .2, TINT.white, [[0, len]])
+    for (const sg of [-1, 1]) line(sg * h / 2, .16, TINT.white, dashes(len, 3, 9))
+    line(0, .16, TINT.white, [[0, len]])
   } else if (type === 'gata') {
     const { pave, lane } = T.park, cw = h - pave - lane
     for (const sg of [-1, 1]) {
