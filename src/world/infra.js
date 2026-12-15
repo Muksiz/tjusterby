@@ -9,6 +9,7 @@ import { samplesOf, extrude, runsOf, clear, bridges } from './roadmesh.js'
 import { BAY, haulEnd, tipEnd } from './land.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
 import { roundCorners } from './corners.js'
+import { WIRE, WIRE_ARM } from './rail.js'
 
 function ballastTexture() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
@@ -405,10 +406,12 @@ export function buildRail(L, scene) {
   }
   const sleepers = instanced(box(1, 1, 1), clear(standardMat({ color: 0x5b4a3c, roughness: 1 })), sl, { shadow: false })
   group.add(sleepers)
-  // catenary masts with cantilevers over both tracks
+  // catenary masts with cantilevers over both tracks: the arm WIRE_ARM over the track's base, its hangers down to the
+  // contact wire (WIRE)
+  const A = WIRE_ARM
   const mastGeo = merge([
-    part(box(.4, 9, .4), 0x8d9396, { z: 6.4 }), part(box(.3, .3, 10.6), 0x8d9396, { y: 8.4, z: 1.2 }),
-    part(box(.18, 1, .18), 0x5a5f62, { y: 7.6, z: -2.4 }), part(box(.18, 1, .18), 0x5a5f62, { y: 7.6, z: 2.4 }),
+    part(box(.4, A + .6, .4), 0x8d9396, { z: 6.4 }), part(box(.3, .3, 10.6), 0x8d9396, { y: A, z: 1.2 }),
+    part(box(.18, A - WIRE + .1, .18), 0x5a5f62, { y: WIRE - .05, z: -2.4 }), part(box(.18, A - WIRE + .1, .18), 0x5a5f62, { y: WIRE - .05, z: 2.4 }),
   ])
   const masts = [], mastIdx = []
   for (let k = 6; k < S.length; k += 17) {
@@ -427,7 +430,7 @@ export function buildRail(L, scene) {
     // (down the cuttings to the tunnel's mouths, where they go into the headwall, and none in the tunnel)
     const vis = S.map(p => { const t = L.tunnelAt?.(p.x, p.z); return !(t && t.d < 2 && L.inTunnel(t.s)) }), pts = [], segK = []
     for (let k = 1; k < S.length; k++) if (vis[k - 1] || vis[k]) {
-      for (const p of [S[k - 1], S[k]]) pts.push(new THREE.Vector3(p.x + p.rx * t, p.y + 7.15, p.z + p.rz * t))
+      for (const p of [S[k - 1], S[k]]) pts.push(new THREE.Vector3(p.x + p.rx * t, p.y + WIRE, p.z + p.rz * t))
       segK.push(k)
     }
     const g = new THREE.BufferGeometry().setFromPoints(pts)

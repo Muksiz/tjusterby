@@ -738,7 +738,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (G.animate && !reduce) { railAnim = { t: 0, dur: 7 }; flyMain(view(railMid[0], railMid[1], 900, .78, 0), 2.6) } else { railState.p = 1; rail.show(1) }
     }
     if (!G.rail) { railState.rail = false; railState.p = 0; railAnim = null }
-    vehicles.trains.set(railState.p >= 1 ? G.tag : 0, 3)
+    vehicles.trains.set(railState.p >= 1 ? G.tag : 0)
     vehicles.trains.setFreight(G.freight || 0)
     if (G.station && !railState.station) overlay.label('station', 'Tjusterby C', SITES.station[0], SITES.station[1] + 14)
     if (!G.station) overlay.unlabel('station')

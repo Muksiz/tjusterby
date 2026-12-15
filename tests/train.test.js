@@ -1,0 +1,75 @@
+// The passenger train (src/assets/vehicles/train.js): Tinkercad's TR Sm3, a driving car at each end and cars between,
+// each on two bogies, coupled at their blue blocks
+import './canvas-stub.js'
+import { describe, test, expect } from 'bun:test'
+import * as THREE from 'three/webgpu'
+import { tagCar, trainKinds, trainLength, LENGTHS, PANTOGRAPHS, PITCH, HALF, FLANGE } from '../src/assets/vehicles/train.js'
+import { PINS } from '../src/assets/vehicles/train-joints.js'
+import { RAIL_TOP, WIRE } from '../src/world/rail.js'
+import { MAT } from '../src/world/kit.js'
+
+const bbox = o => { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o) }
+
+describe('the passenger train', () => {
+  test('the Lok, cars with a pantograph and plain ones by turns, the Bak; always one with a pantograph', () => {
+    expect(trainKinds(3)).toEqual(['lok', 'vagnp', 'bak'])
+    expect(trainKinds(6)).toEqual(['lok', 'vagnp', 'vagn', 'vagnp', 'vagn', 'bak'])
+    expect(trainKinds(2)).toEqual(['lok', 'vagnp', 'bak'])
+  })
+  test('two cars with a pantograph at most, however long the train', () => {
+    expect(PANTOGRAPHS).toBe(2)
+    expect(trainKinds(7)).toEqual(['lok', 'vagnp', 'vagn', 'vagnp', 'vagn', 'vagn', 'bak'])
+    for (let n = 3; n <= 12; n++) expect(trainKinds(n).filter(k => k === 'vagnp').length).toBe(Math.min(2, Math.ceil((n - 2) / 2)))
+  })
+  test('every train 4 cars long at least, 7 at most; fewer the longer, 7 not rare; the same train the same length', () => {
+    const c = { 4: 0, 5: 0, 6: 0, 7: 0 }, N = 10000
+    for (let i = 0; i < N; i++) { const n = trainLength(i); expect(n).toBeGreaterThanOrEqual(4); expect(n).toBeLessThanOrEqual(7); c[n]++ }
+    expect(c[4]).toBeGreaterThan(c[5]); expect(c[5]).toBeGreaterThan(c[6]); expect(c[6]).toBeGreaterThan(c[7])
+    expect(c[7] / N).toBeGreaterThan(.12)
+    for (const [n, p] of LENGTHS) expect(Math.abs(c[n] / N - p)).toBeLessThan(.02)
+    expect(trainLength(3)).toBe(trainLength(3))
+    // (not in a pattern from one to the next: the first few not all alike, nor stepping round)
+    const first = Array.from({ length: 8 }, (_, i) => trainLength(i))
+    expect(new Set(first).size).toBeGreaterThan(1); expect(first.slice(0, 4)).not.toEqual(first.slice(4))
+  })
+  test('each car on two bogies, 90 mm apart as drawn, under its blue blocks; coupled at its ends', () => {
+    expect(2 * HALF).toBeCloseTo(90 * .09940694393520395, 2)
+    // (the cars' middles apart, coupled: their couplings meeting, as drawn)
+    const c = k => PINS[k].filter(p => p[1] > 1.1).map(p => p[0])
+    expect(PITCH).toBeCloseTo(Math.max(...c('vagnp')) - Math.max(...c('vagn')), 2)
+    for (const k of ['lok', 'vagnp', 'vagn', 'bak']) {
+      const g = tagCar(k), B = g.userData.bogies
+      expect(B.map(b => b.position.x)).toEqual([HALF, -HALF])
+      // (their wheels on the rails' tops: the flanges, a millimetre bigger round, a millimetre below them)
+      expect(bbox(B[0]).min.y).toBeCloseTo(RAIL_TOP - FLANGE, 3)
+      expect(FLANGE).toBeCloseTo(.0994, 4)
+    }
+  })
+  test("the pantograph reaches the contact wire (51 mm over the rails' tops), and nothing else does", () => {
+    expect(bbox(tagCar('vagnp')).max.y).toBeCloseTo(WIRE, 1)
+    for (const k of ['lok', 'vagn', 'bak']) expect(bbox(tagCar(k)).max.y).toBeLessThan(WIRE - 1)
+  })
+  test("the Lok's white headlights lit at the front, the Bak's red tail lights at the back; the lead's beams", () => {
+    const L = tagCar('lok', true), B = tagCar('bak')
+    expect(L.userData.lamps.map(m => m.material)).toEqual([MAT.ledLamp])
+    expect(bbox(L.userData.lamps[0]).min.x).toBeGreaterThan(7)
+    expect(L.userData.beam).toBeTruthy(); expect(tagCar('lok').userData.beam).toBeFalsy()
+    expect(B.userData.lamps.map(m => m.material)).toEqual([MAT.red])
+    expect(bbox(B.userData.lamps[0]).max.x).toBeLessThan(-7)
+    expect(tagCar('vagn').userData.lamps).toEqual([])
+  })
+  test("on Neste's contracts: the old diesel and tank wagons, their own wheels and lamps; back again after", () => {
+    const g = tagCar('lok', true), body = g.userData.body.geometry
+    g.userData.setFreight(true)
+    expect(g.userData.body.geometry).not.toBe(body)
+    expect(g.userData.bogies.every(b => !b.visible)).toBe(true); expect(g.userData.lamps.every(m => !m.visible)).toBe(true)
+    g.userData.setFreight(false)
+    expect(g.userData.body.geometry).toBe(body)
+    expect(g.userData.bogies.every(b => b.visible)).toBe(true)
+  })
+  test('the old calls still give a train: the Lok leading, the Bak at the back, a car with a pantograph', () => {
+    expect(tagCar(true, true).userData.carKind).toBe('lok')
+    expect(tagCar(true, false).userData.carKind).toBe('bak')
+    expect(tagCar(false).userData.carKind).toBe('vagnp')
+  })
+})
