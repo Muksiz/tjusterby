@@ -38,7 +38,9 @@ const bark = surfaceMat(0xd9d5ca, 'stucco', 2, 0.9, 0.004),
   scar = finish(0x2b2825, 0.95),
   pineBark = surfaceMat(0x8a5638, 'earth', 2, 0.95, 0.01)
 
-export function birch(p, x, z, h = 8) {
+// `crown` sets the season: how many leaves and their colour.
+export function birch(p, x, z, h = 8, crown = {}) {
+  const { count = 620, color = [0.16, 0.25, 0.065], vary = 0.14 } = crown
   const tree = node(p, x, 0, z)
   const seed = Math.abs(Math.round(x * 31 + z * 17)) + 3,
     rand = rng(seed)
@@ -71,8 +73,8 @@ export function birch(p, x, z, h = 8) {
     tube(tree, scar, h * 0.0032 * (1.3 - k), path(0), path(0.5), path(1))
     twigs.push(path)
   }
-  const tone = rand() * 0.14
-  instances(tree, spray, foliage, 620, (o, i) => {
+  const tone = rand() * vary
+  if (count) instances(tree, spray, foliage, count, (o, i) => {
     const s = 0.22 + 0.86 * Math.sqrt(rand()),
       [bx, by, bz] = twigs[i % 17](s)
     o.position.set(
@@ -83,7 +85,7 @@ export function birch(p, x, z, h = 8) {
     o.scale.setScalar(h * (0.03 + 0.026 * rand()))
     o.rotation.set(rand() * 6, rand() * 6, 0)
     const b = 0.55 + 0.5 * rand()
-    return new T.Color((0.16 + tone) * b, 0.25 * b, 0.065 * b)
+    return new T.Color((color[0] + tone) * b, color[1] * b, color[2] * b)
   })
   return tree
 }

@@ -159,6 +159,17 @@ export function door(p, x, y, z, { paint = 0, beyond = 0xffe2b0, gain = 2.4, lam
     oval(leaf, brass, 0.886, 0.97, side * 0.083, 0.031)
   }
   for (const hy of [0.28, 1.06, 1.84]) drum(leaf, brass, 0.004, hy, 0.02, 0.013, 0.12)
+  // letter slot, keyhole, kick plate, number and a ring knocker
+  for (const side of [-1, 1]) {
+    slab(leaf, brass, 0.492, 0.79, side * 0.032, 0.27, 0.075, 0.012, 0.004)
+    slab(leaf, black, 0.492, 0.79, side * 0.04, 0.2, 0.014, 0.004)
+    slab(leaf, brass, 0.886, 0.87, side * 0.032, 0.035, 0.075, 0.012, 0.004)
+    drum(leaf, black, 0.886, 0.875, side * 0.04, 0.007, 0.004, 'z')
+    slab(leaf, brass, 0.492, 0.11, side * 0.029, 0.9, 0.12, 0.006)
+    oval(leaf, brass, 0.492, 1.78, side * 0.05, 0.028)
+    form(leaf, new T.TorusGeometry(0.06, 0.009, 8, 24), brass, 0.492, 1.72, side * 0.052)
+    for (const x of [0.06, 0.924]) for (const y of [0.1, 2.02]) oval(leaf, brass, x, y, side * 0.028, 0.012, 0.012, 0.006)
+  }
   const spill = light(root, beyond, 0, 0, 1.2, 0.9)
   const haze = mist(root, beyond, 0, 1.1, 0.2, 2.6, 3.3, 0)
   haze.material.blending = T.AdditiveBlending

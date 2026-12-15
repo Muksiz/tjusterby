@@ -65,6 +65,24 @@ export function cottage(p, x, z, litRoom = false, shed = false) {
   } else {
     windowFrame(h, 0, 4.89, 3.008, false, 0.667, 0.714)
     for (let j = 0; j < 3; j++) slab(h, oak, 0, 0.084 + j * 0.133, 3.816 - j * 0.315, 1.817, 0.154, 0.324)
+    slab(h, iron, 0.45, 1.33, 3.14, 0.06, 0.2, 0.06)
+    for (const y of [0.7, 2.1]) slab(h, iron, -0.3, y, 3.13, 0.7, 0.05, 0.02)
+  }
+  // downpipes, the door lamp, and nets, floats and barrels along the wall
+  for (const s of [-1, 1]) {
+    drum(h, steel, s * 3.64, 2.1, 2.7, 0.055, 4.2)
+    for (const y of [0.8, 2.2, 3.6]) slab(h, iron, s * 3.62, y, 2.7, 0.14, 0.035, 0.14)
+  }
+  slab(h, iron, 0.95, 2.45, 3.12, 0.05, 0.05, 0.2)
+  oval(h, lit(0xffc070, 1.5), 0.95, 2.36, 3.22, 0.08, 0.11, 0.08)
+  for (let i = 0; i < 5; i++) {
+    const x = 2.55 + 0.2 * (i % 3)
+    oval(h, i % 2 ? red : cream, x, 3.05 - i * 0.2, 3.08, 0.11)
+    rod(h, black, 0.008, [x, 3.3, 3.04], [x, 3.05 - i * 0.2, 3.09])
+  }
+  for (const x of [-3, -2.45]) {
+    drum(h, oak, x, 0.42, 3.4, 0.25, 0.84)
+    for (const y of [0.12, 0.42, 0.72]) drum(h, iron, x, y, 3.4, 0.262, 0.035)
   }
   return h
 }
@@ -113,5 +131,21 @@ export function skiff(p, x, z, color = cream) {
     tube(q, oak, 0.037, ...rail(s, 0.449))
   }
   for (const x of [-1.17, 0, 1.17]) slab(q, oak, x, 0.414, 0, 0.278, 0.047, 1.285)
+  // ribs, rowlocks, a pair of shipped oars, the painter's coil, a bailer and two fenders
+  for (let x = -1.6; x <= 1.6; x += 0.4) {
+    const w = 0.66 * (1 - (x / 2.28) ** 2) ** 0.62
+    tube(q, oak, 0.016, [x, 0.5, -w], [x, 0.2, -w * 0.7], [x, 0.14, 0], [x, 0.2, w * 0.7], [x, 0.5, w])
+  }
+  for (const s of [-1, 1]) {
+    drum(q, iron, -0.25, 0.57, s * 0.78, 0.022, 0.1)
+    rod(q, oak, 0.022, [-1.45, 0.47, s * 0.34], [0.95, 0.5, s * 0.46])
+    slab(q, oak, 1.18, 0.51, s * 0.47, 0.5, 0.025, 0.13, 0.01).rotation.y = -s * 0.08
+    oval(q, cream, s * 0.55, 0.3, 0.76, 0.07, 0.17, 0.07)
+    rod(q, black, 0.006, [s * 0.55, 0.46, 0.76], [s * 0.55, 0.53, 0.72])
+  }
+  for (let i = 0; i < 5; i++)
+    tube(q, 0xb59a6a, 0.012, ...range(9, (k) => [1.7 + (0.2 - i * 0.025) * Math.cos(k * 0.8), 0.43 + i * 0.018, (0.2 - i * 0.025) * Math.sin(k * 0.8)]))
+  drum(q, red, -1.62, 0.32, 0.12, 0.09, 0.16)
+  drum(q, steel, 2.12, 0.62, 0, 0.02, 0.1)
   return q
 }

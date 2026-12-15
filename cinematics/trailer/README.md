@@ -1,39 +1,39 @@
 # Tjusterby Tycoon summer trailer
 
 A quick introduction to Tjusterby, then a long drive through a summer that keeps getting stranger.
-Render with the [shared film commands](../README.md#trailer). The silent picture cut runs 300.75 seconds
-(7,218 frames at 24 fps). Use `--q noaudio` for the silent export. Without that flag the film can play
-Foley alone or with a local song. New inserts have no Foley. Keep the song and any scored video outside Git.
+Render with the [shared film commands](../README.md#trailer). The picture runs 276.8 seconds (6,644 frames
+at 24 fps), cut to Kavinsky's "Zenith". Use `--q noaudio` for a silent export. Without that flag the film
+can play Foley alone or with the song. Under the song, Foley is heard only in the intro and outro. Keep the
+song and any scored video outside Git.
 
 ## Edit
 
-Times are seconds from frame zero. Use the names with `bun run inspect` or `bun run preview-film` and
-`--film trailer`. The two title cards fade independently. The rest of the text belongs to the sets.
+The song is 94 BPM with its first downbeat at 1.06 s. `film.js` places each cut with `bar(n)`. The two title
+cards fade independently. The rest of the text belongs to the sets. Times below are in seconds. Use the
+section names with `bun run inspect` or `bun run preview-film` and `--film trailer`.
 
-| Start | Sections | Action |
-| ---: | --- | --- |
-| 0.00 | presents, title | Gupi Games Presents, then Tjusterby Tycoon |
-| 6.00 | letters, embers, flashprice, lobster | An envelope, the sausage, a queue number and dinner for one |
-| 12.87 | diorama, flashdrum | The model of the game and a town inside a washing machine |
-| 18.30 | blockade, cutting | The farmers on the E18 and the excavator over the railway cutting |
-| 26.43 | bovine, flashfall, tailback | A cow, a glimpse down a stairwell and the queue behind the blockade |
-| 30.84 | homestead, tractor, flashcow, perch, flashlift, winter, flashrack, buoy, tower | Nine short cuts between 3D scenes and the pictures from the stairwell |
-| 34.00 | drift | The intro driver crosses the bridge alone in the convertible |
-| 44.85 | inlet, skyfish, poolrooms, counter | A quiet lake, an angler under a shoal, one flooded bath leading to another and a service window closing |
-| 65.19 | eagle, convoy, rush | Eagle S off Sköldvik, the Näste trucks and the commuters |
-| 81.47 | sauna, carpark, tumble | The lake, Kungsporten after closing and a man falling down the stairs |
-| 100.46 | garage | The engine starts. All four wheels leave without the car |
-| 111.31 | chamber, seal, feast, maquette | The council's still life, the fly and the stamp, a long table and the model town |
-| 127.59 | cooling, racks, clip, pulse | A flight across Googol's roof, server aisles, a paperclip and the push toward an office chair |
-| 151.33 | hold, reef, city | A telephone over the water, Hammars on the sea floor and a flooded city |
-| 169.65 | spiral, facade, lampposts | The man is still falling. Windows and street lamps come on |
-| 184.58 | laundry, snigel | Four towns on a spin cycle. The driver sees the petrol price and reverses out |
-| 200.07 | googol | The driver gives the data centre the finger |
-| 209.57 | kettle, cake, elk | Coffee, a birthday at the refinery and a moose |
-| 225.85 | doors, station, tide, rink, skytrain | Doors in a meadow, Tjusterby C, trains on the sea and above the clouds, with a stop at the rink |
-| 258.40 | lift | An elevator in a snowfield counts down to one |
-| 266.69 | quay, ballroom, skerries | Porvoo's red warehouses, dancing chairs and a sailboat |
-| 289.75 | midnight | The door on the jetty, the shoal and the bay becoming the map |
+| Bar | Start | Song | Sections | Action |
+| ---: | ---: | --- | --- | --- |
+| – | 0.00 | Quiet intro | presents, title | Gupi Games Presents, then Tjusterby Tycoon |
+| 3 | 8.71 | | letters, embers, flashprice, lobster | An envelope, the sausage, a queue number and dinner for one |
+| 6 | 16.38 | | diorama, homestead | The model of the game and the village |
+| 9 | 24.04 | Dip | tractor, flashcow, perch, flashlift, winter, flashrack, buoy, tower | Eight cuts on eighth notes |
+| 10 | 26.58 | Drop | drift | The intro driver crosses the bridge alone in the convertible |
+| 14 | 36.79 | | blockade, cutting, bovine, flashfall | The farmers on the E18, the railway cutting and a cow |
+| 18 | 47.00 | Brighter hats | inlet, skyfish, poolrooms | A lake, an angler under a shoal and flooded baths |
+| 26 | 67.46 | New chords | eagle, convoy, rush, sauna | Eagle S off Sköldvik, the Näste trucks, the commuters and the lake |
+| 34 | 87.88 | Main theme | spring, summer, autumn, snowbound | One view of a village on the bay, a bar for each season |
+| 38 | 98.08 | | carpark, garage | Kungsporten after closing and four runaway wheels |
+| 43 | 110.83 | | chamber, seal, feast, maquette | The council's still life, the fly and the stamp, a table and the model town |
+| 51 | 131.25 | | cooling, racks, clip, pulse | Googol's roof, server aisles, a paperclip and an office chair |
+| 59 | 151.71 | | hold, reef, city | A telephone over the water, Hammars on the sea floor and a flooded city |
+| 67 | 172.13 | | spiral, lampposts | The man is still falling and the street lamps come on |
+| 71 | 182.33 | | cruise | The raggare's old cars under a blood moon |
+| 74 | 190.00 | Breakdown | snigel, googol | The petrol price, then the finger to the data centre |
+| 82 | 210.42 | Full return | elk, station, tide, skytrain | A moose, Tjusterby C and trains on the sea and above the clouds |
+| 91.5 | 234.67 | | lift, quay, skerries | A lift in the snow, Porvoo's warehouses and a sailboat |
+| 98 | 251.29 | Drums stop | midnight | The door at the end of the jetty, full of fish |
+| 102 | 261.50 | Fade | shower | A meteor shower over the parked convertible, then the bay becomes the map |
 
 ## Cast and sets
 
@@ -59,12 +59,18 @@ shape numbers and axle centres there. `reels/afterHours.js` holds the new interi
 - `art/painting.js` is the still life in the council chamber. Its shader uses a depth picture so that the view into it
   shifts with the camera, and adds steam, dust and passing clouds. `spot()` gives a painted place's position on the
   canvas, which keeps the fly (`art/fly.js`) on its banknote.
+- `reels/seasons.js` is the village through the year, `reels/rareNights.js` the blood moon and the meteor shower, and
+  `art/oldcars.js` borrows the raggare's cars from the game.
+- `dressing/` is a second pass over every set, after its reel has built it: props, ground cover, wildlife and small
+  movers, keyed by set id (`indoors.js`, `land.js`, `waters.js`). `art/kit.js` has the outdoor things it places,
+  `art/props.js` the indoor ones. Look at the shot after adding something: nothing may stand in the camera's way.
 - `art/city.js` is the drowned city, `reels/diorama.js` the museum model and `reels/places.js` the other places from
   the game.
 
 ## Pictures
 
-- `art/gallery.js` loads five generated oil studies from `art/paintings/` for the jump cuts and stairwell.
+- `art/gallery.js` loads twenty-three generated oil studies from `art/paintings/` (eighteen of them made with Codex's
+  image tool) for three runs of jump cuts, the pictures on the walls and the stairwell.
   They are `tractor.jpg`, `perch.jpg`, `winter.jpg`, `buoy.jpg` and `tower.jpg`.
 
 - `art/moon.jpg`: NASA's Scientific Visualization Studio, CGI Moon Kit (Lunar Reconnaissance Orbiter), public domain.
@@ -77,7 +83,7 @@ shape numbers and axle centres there. `reels/afterHours.js` holds the new interi
 ## Review
 
 `film.js` specifies both the cut boundaries and the fractions to inspect inside each section.
-The convertible enters at frame 816. The beat animation clock uses that instant as its origin.
+The convertible enters on the drop, frame 638. The beat animation clock uses that instant as its origin.
 
 The storyboard report includes focus distance in metres and the number of triangles in visible
 scene-graph branches, counting instances. The latter includes geometry outside the camera frustum

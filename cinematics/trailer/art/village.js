@@ -7,6 +7,7 @@ import {
   node,
   slab,
   drum,
+  oval,
   rod,
   form,
   finish,
@@ -28,8 +29,43 @@ const trim = finish(0xe3dfd3, 0.75),
   warm = lit(0xffc27e, 0.95),
   brick = surfaceMat(0x7b4a3a, 'stucco', 4, 0.95, 0.01)
 const paints = [0xcdb877, 0xb9bfb0, 0xd6d0bf, 0x8fa08b, 0xa5b1b5, 0xc59f63].map((c) => surfaceMat(c, 'stucco', 1, 0.85, 0.002))
-const sheets = [0x4a3230, 0x3b4042, 0x2d2f30, 0x55302a].map((c) => finish(c, 0.48, 0.45))
+export const sheets = [0x4a3230, 0x3b4042, 0x2d2f30, 0x55302a].map((c) => finish(c, 0.48, 0.45))
 const board = new T.BoxGeometry(1, 1, 1)
+const curtain = finish(0x9a938a, 0.95),
+  curtainLit = lit(0xe8a866, 0.75),
+  pot = finish(0x9a5238, 0.9),
+  leafage = finish(0x3f5a2a, 0.95),
+  bloom = finish(0xa8403a, 0.9),
+  zinc = finish(0x9aa1a4, 0.38, 0.7),
+  marigold = finish(0xd9b23a, 0.9)
+
+// Downpipes at the corners, an aerial, the porch lamp and the rain barrel: what a lived-in house collects.
+function fittings(h, w, d, eave, rise) {
+  for (const a of [-1, 1])
+    for (const b of [-1, 1]) {
+      const x = a * (w / 2 + 0.13),
+        z = b * (d / 2 - 0.12)
+      drum(h, zinc, x, eave / 2 + 0.1, z, 0.055, eave - 0.3)
+      rod(h, zinc, 0.055, [x, eave - 0.06, z], [a * (w / 2 + 0.42), eave - 0.5, z])
+      rod(h, zinc, 0.055, [x, 0.27, z], [x + a * 0.22, 0.12, z])
+      for (const y of [1, 2.4]) slab(h, iron, x, y, z, 0.14, 0.035, 0.14)
+    }
+  const top = eave + rise
+  rod(h, steel, 0.02, [-0.5, top - 0.3, 1.8], [-0.5, top + 1.5, 1.8])
+  for (let i = 0; i < 6; i++) rod(h, steel, 0.01, [-0.75 + i * 0.01, top + 0.6 + i * 0.16, 1.8], [-0.25 - i * 0.01, top + 0.6 + i * 0.16, 1.8])
+  drum(h, finish(0x4a5a3c, 0.6, 0.3), w / 2 + 0.5, 0.45, -d / 2 + 0.5, 0.34, 0.9)
+  for (const y of [0.15, 0.75]) drum(h, iron, w / 2 + 0.5, y, -d / 2 + 0.5, 0.355, 0.04)
+  slab(h, iron, w / 2 + 0.1, 2.5, 1.6, 0.14, 0.04, 0.04)
+  oval(h, lit(0xffcf8a, 0.9), w / 2 + 0.18, 2.42, 1.6, 0.08, 0.1, 0.08)
+  // flower beds along the sunny gable
+  const beds = node(h)
+  beds.name = 'beds'
+  for (let i = 0; i < 46; i++) {
+    const x = -w / 2 + 0.2 + (i / 45) * (w - 0.4)
+    oval(beds, leafage, x, 0.14 + 0.05 * sin(i * 7), d / 2 + 0.3 + 0.1 * cos(i * 3), 0.16, 0.14, 0.14)
+    if (i % 3 === 0) oval(beds, i % 2 ? bloom : marigold, x + 0.04, 0.3, d / 2 + 0.36, 0.055)
+  }
+}
 
 // One wide pane and a narrow vent beside it.
 function pane(p, x, y, z, on = false, w = 1.35, h = 1.25) {
@@ -38,6 +74,19 @@ function pane(p, x, y, z, on = false, w = 1.35, h = 1.25) {
   slab(q, on ? warm : dark, 0, 0, 0.025, w, h, 0.03).name = 'window'
   slab(q, trim, w * 0.2, 0, 0.045, 0.06, h, 0.03)
   slab(q, trim, 0, -h / 2 - 0.12, 0.06, w + 0.26, 0.04, 0.16)
+  slab(q, trim, -w * 0.15, h * 0.18, 0.044, w * 0.7, 0.04, 0.02)
+  slab(q, trim, 0, h / 2 + 0.14, 0.05, w + 0.34, 0.07, 0.1)
+  if (w > 0.8) {
+    // curtains drawn to the sides, and something on the sill
+    const cloth = on ? curtainLit : curtain
+    for (const s of [-1, 1])
+      for (let k = 0; k < 3; k++)
+        slab(q, cloth, s * (w / 2 - 0.05 - k * 0.055), k * 0.07, 0.042 + (k % 2) * 0.004, 0.05, h - 0.04 - k * 0.16, 0.012)
+    slab(q, cloth, 0, h / 2 - 0.09, 0.047, w - 0.04, 0.14, 0.012)
+    drum(q, pot, -w * 0.18, -h / 2 + 0.09, 0.05, 0.08, 0.13)
+    for (let k = 0; k < 5; k++)
+      oval(q, k % 2 ? leafage : bloom, -w * 0.18 + 0.07 * sin(k * 2.5), -h / 2 + 0.2 + 0.04 * cos(k), 0.05, 0.05)
+  }
   return q
 }
 function roof(p, w, d, eave, rise, sheet, over = 0.45) {
@@ -110,6 +159,7 @@ export function house(p, x, z, i = 0, on = false) {
   gables(h, w, d, eave, rise, paint)
   cladding(h, w, d, low, eave, rise, paint)
   roof(h, w, d, eave, rise, sheet)
+  fittings(h, w, d, eave, rise)
   chimney(h, 0.2, eave + rise - 0.6, -0.5)
   for (const f of [-1, 1]) {
     const end = node(h)
@@ -139,6 +189,9 @@ export function house(p, x, z, i = 0, on = false) {
   const lid = slab(porch, sheet, 0.02, 2.9, 0, 2.3, 0.06, 2.6)
   lid.rotation.z = -0.16
   slab(porch, oak, 0.97, 1.62, 0, 0.04, 1.96, 0.86)
+  for (const y of [1.15, 1.8]) slab(porch, trim, 1, y, 0, 0.02, 0.46, 0.6)
+  oval(porch, steel, 1.03, 1.55, 0.32, 0.04)
+  slab(porch, iron, 1.2, 0.46, 0.95, 0.5, 0.03, 0.36)
   for (let k = 0; k < 2; k++) slab(porch, plinth, 1.15 + 0.3 * k, 0.34 - 0.2 * k, 0, 0.34, 0.2, 1.3)
   return h
 }
@@ -167,6 +220,16 @@ export function logSauna(p, x, z) {
   drum(h, iron, 0.9, 4, -0.6, 0.11, 1.1)
   pane(h, 1.2, 1.5, 2, true, 0.8, 0.6)
   slab(h, oak, -1, 1.3, 2, 0.85, 1.9, 0.06)
+  rod(h, iron, 0.02, [-0.7, 1.2, 2.07], [-0.7, 1.45, 2.07])
+  // log ends at the corners, a bench by the door and the winter's wood
+  for (let j = 0; j < 11; j++)
+    for (const a of [-1, 1])
+      for (const b of [-1, 1]) drum(h, oak, a * 2.78, 0.35 + j * 0.2, b * 1.9, 0.092, 0.08, 'x')
+  slab(h, log, 1.3, 0.55, 2.35, 1.6, 0.08, 0.36)
+  for (const s of [-0.6, 0.6]) slab(h, log, 1.3 + s, 0.33, 2.35, 0.1, 0.44, 0.3)
+  drum(h, zinc, 0.1, 0.45, 2.45, 0.2, 0.34)
+  drum(h, oak, 1.5, 0.72, 2.35, 0.13, 0.26)
+  for (let i = 0; i < 48; i++) drum(h, oak, -2.62 - Math.floor(i / 12) * 0.001, 0.3 + Math.floor(i / 12) * 0.17, -1.4 + (i % 12) * 0.24, 0.1, 0.3, 'x')
   return h
 }
 
@@ -179,6 +242,17 @@ export function jetty(p, x, z, n = 22) {
     o.scale.set(1.7, 0.05, 0.175)
   })
   for (let i = 0; i <= n; i += 7) for (const s of [-1, 1]) drum(q, grey, s * 0.7, 0.05, i * 0.2, 0.07, 1)
+  instances(q, board, iron, n * 4, (o, i) => {
+    o.position.set((i % 2 ? 1 : -1) * 0.7, 0.446, Math.floor(i / 4) * 0.2 + (i % 4 < 2 ? -0.05 : 0.05))
+    o.scale.set(0.014, 0.004, 0.014)
+  })
+  const end = (n - 2) * 0.2
+  for (const s of [-1, 1]) {
+    slab(q, iron, s * 0.76, 0.49, end, 0.05, 0.08, 0.05)
+    slab(q, iron, s * 0.76, 0.53, end, 0.05, 0.03, 0.2, 0.01)
+    rod(q, steel, 0.022, [0.45 + s * 0.17, -0.2, end + 0.5], [0.45 + s * 0.17, 0.95, end + 0.36])
+  }
+  for (let k = 0; k < 4; k++) rod(q, steel, 0.016, [0.28, -0.05 + k * 0.17, end + 0.47 - k * 0.02], [0.62, -0.05 + k * 0.17, end + 0.47 - k * 0.02])
   return q
 }
 
@@ -197,6 +271,13 @@ export function granite(p, x, z, w = 4, h = 1, seed = 1) {
   const rock = form(p, g, surfaceMat(0x9a8f88, 'stucco', 3, 0.95, 0.03), x, 0, z)
   rock.scale.set(w, h, w * 0.7)
   rock.rotation.y = seed
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.4 + seed,
+      r = 0.08 + 0.13 * rand()
+    const stone = form(p, g, rock.material, x + w * 1.08 * cos(a), h * r * 0.3, z + w * 0.75 * sin(a))
+    stone.scale.set(w * r, h * r * 1.2, w * r)
+    stone.rotation.y = a
+  }
   return rock
 }
 

@@ -105,11 +105,12 @@ export function first(env, id) {
       c.car.position.set(-7.23 - 5.77 * i, 0, 1.73)
       return c
     })
-    return (cam, u, t) => {
-      const d = ((t - 22.7) * 30) / 3.6
+    return (cam, u) => {
+      const d = ((5.4 + 1.9 * u) * 30) / 3.6
       queue.position.set(d, 0.059, 0)
       for (const c of cars) c.spin(d)
-      shot(cam, [d + 11, 1.88 + 17 * E(u), 6 + 12 * u], [d - 43 * E(u), 1, 0], 44)
+      const rise = 0.71 * u
+      shot(cam, [d + 11, 1.88 + 17 * E(rise), 6 + 12 * rise], [d - 43 * E(rise), 1, 0], 44)
     }
   }
 }

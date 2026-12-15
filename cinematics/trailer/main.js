@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js'
 import { buildPost } from '../intro/gfx/post.js'
 import { T, bitmap } from './art/workshop.js'
-import { credits, at, fade, beat } from './film.js'
+import { credits, cardEnds, at, fade, beat, drop } from './film.js'
 import { loadMap, loadMoon } from './art/dream.js'
 import { loadPainting } from './art/painting.js'
 import { sequence } from './reels/index.js'
@@ -131,15 +131,15 @@ export async function init({ width, height }) {
   }
   function frame(t, sample) {
     const cut = at(t)
-    if (t < 6) {
-      card.map = deck[+(t >= 3)]
+    if (t < cardEnds[1]) {
+      card.map = deck[+(t >= cardEnds[0])]
       card.color.setScalar(fade(t) ** 2.2)
       renderer.render(screen, flat)
       return
     }
     if (current?.id !== cut.id) load(cut)
     const u = (t - cut.start) / (cut.end - cut.start)
-    current.animate(cam, u, t, (t - 34) / beat)
+    current.animate(cam, u, t, (t - drop) / beat)
     for (const run of current.tick) run(t, cam, u)
     retro.uFade.value = fade(t)
     retro.uTime.value = t

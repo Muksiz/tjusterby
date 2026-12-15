@@ -89,6 +89,28 @@ function meadow(p, rand) {
     return new T.Color(0.31 + rand() * 0.63, 0.5 + 0.44 * rand(), 0.33)
   })
 }
+// The one rippled, reflecting water, for every sea, lake and pond. `geometry` lies in the XY plane and is laid flat
+// here. `size` is how fine the ripples are: larger for water seen at a smaller scale.
+export function ripples(env, parent, geometry, x, y, z, more = {}) {
+  const { color = 0x154457, sun = 0xdfecff, size = 4, distortion = 2.2 } = more
+  const water = new Water(geometry, {
+    textureWidth: 1024,
+    textureHeight: 512,
+    waterNormals: normal,
+    distortionScale: distortion,
+    waterColor: color,
+    sunColor: sun,
+    sunDirection: env.sky.uniforms.uSun.value,
+    fog: true,
+  })
+  water.rotation.x = -PI / 2
+  water.material.uniforms.size.value = size
+  put(parent, water, x, y, z)
+  env.tick.push((t) => {
+    water.material.uniforms.time.value = t * 0.38
+  })
+  return water
+}
 export function sceneFor(id) {
   const scene = new T.Scene(),
     sky = buildSky(),
@@ -148,22 +170,7 @@ export function sceneFor(id) {
     if (!inside && land !== 'none') {
       woods(world, rand, shore, win)
       if (land === 'sea') {
-        const sea = new Water(new T.PlaneGeometry(720, 720), {
-          textureWidth: 1024,
-          textureHeight: 512,
-          waterNormals: normal,
-          distortionScale: 2.2,
-          waterColor: 0x154457,
-          sunColor: height < 5 ? 0xff994a : 0xdfecff,
-          sunDirection: sun,
-          fog: true,
-        })
-        sea.rotation.x = -PI / 2
-        sea.material.uniforms.size.value = 4
-        world.add(sea)
-        tick.push((t) => {
-          sea.material.uniforms.time.value = t * 0.38
-        })
+        ripples(env, world, new T.PlaneGeometry(720, 720), 0, 0, 0, { sun: height < 5 ? 0xff994a : 0xdfecff })
       } else {
         slab(world, win ? snow : land === 'beach' ? sand : field, 0, -0.51, 0, 600, 1, 540)
         if (land === 'grass') meadow(world, rand)
@@ -177,20 +184,22 @@ export function sceneFor(id) {
   }
   return env
 }
-export function wet(p, y = 0) {
-  const mirror = new Reflector(new T.PlaneGeometry(122, 128), {
+// `edge` is where the stones stop towards +z, so that neither they nor their mirror lie on the water beyond.
+export function wet(p, y = 0, edge = 64) {
+  const mirror = new Reflector(new T.PlaneGeometry(122, 64 + edge), {
     color: 0x696475,
     textureWidth: 1024,
     textureHeight: 512,
   })
   mirror.rotation.x = -PI / 2
-  put(p, mirror, 0, y, 0)
+  put(p, mirror, 0, y, (edge - 64) / 2)
   const rand = rng(11)
   const m = finish(0x524e4b, 0.19, 0.15, { transparent: true, opacity: 0.66 })
   instances(p, new T.BoxGeometry(), m, 9600, (o, i) => {
     const row = Math.floor(i / 80)
     o.position.set(((i % 80) + 0.5 * (row % 2) - 40) * 0.232, y + 0.001, -0.164 * (row - 40))
     o.scale.set(0.223, 0.009 + rand() * 0.013, 0.155)
+    if (o.position.z > edge) o.scale.setScalar(0)
     o.rotation.y = 0.057 * (rand() - 0.5)
     return new T.Color().setScalar(0.42 + 0.64 * rand())
   })

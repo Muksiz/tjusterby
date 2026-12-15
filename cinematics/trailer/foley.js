@@ -1,5 +1,5 @@
 import { rng } from '../intro/lib/rand.js'
-import { cuts, beat } from './film.js'
+import { cuts, beat, drop } from './film.js'
 
 const tau = 2 * Math.PI
 const cue = Object.fromEntries(cuts.map((c) => [c.id, c]))
@@ -34,7 +34,11 @@ export function mixFoley(l, r, rate, scored) {
   const level = headroom(l, r, rate, scored)
   const random = rng(71)
   const white = () => 2 * random() - 1
+  const span = (id) => cue[id].end - cue[id].start
+  // Where the drums play, the song carries the picture alone.
+  const covered = (start) => scored && start >= drop && start < cue.lift.start
   function sound(id, offset, seconds, gain, pan, generate) {
+    if (covered(cue[id].start)) return
     const start = Math.round((cue[id].start + offset) * rate)
     const frames = Math.min(Math.round(seconds * rate), Math.min(l.length, Math.round(cue[id].end * rate)) - start)
     const a = Math.cos(((pan + 1) * Math.PI) / 4) * gain
@@ -106,10 +110,6 @@ export function mixFoley(l, r, rate, scored) {
   function sparkle(id, offset, n = 5, gain = 0.03, pan = 0) {
     for (let i = 0; i < n; i++) chime(id, offset + (i * beat) / 4, scale[i % 8], gain, pan + 0.3 * Math.sin(i * 2))
   }
-  function pop(id, offset, gain = 0.09, pan = 0) {
-    tone(id, offset, 0.07, 300, 1150, gain, pan)
-    hiss(id, offset + 0.02, 0.3, gain * 0.8, pan, 1500, 8000)
-  }
   // A fly. The pitch follows how fast it comes closer.
   function buzz(id, offset, length, gain, from, to, pan) {
     let phase = 0
@@ -120,7 +120,7 @@ export function mixFoley(l, r, rate, scored) {
     })
   }
   buzz('chamber', 4.9, 1.88, 0.075, 178, 214, 0.3)
-  buzz('seal', 0.597 * 4.07, 1.07, 0.06, 226, 170, 0.2)
+  buzz('seal', 0.597 * span('seal'), 1.07, 0.06, 226, 170, 0.2)
   hiss('letters', 0.02, 1.25, 0.12, 0.1, 900, 4200)
   impact('letters', 1.3, 210, 0.04)
   hiss('embers', 0, 2.658, 0.128, -0.11, 4719, 9841)
@@ -132,10 +132,9 @@ export function mixFoley(l, r, rate, scored) {
   ])
     engine('blockade', 0.05, 3.95, f, f, pan)
   for (let i = 0; i < 8; i++)
-    impact('blockade', (0.12 + 0.09 * i) * 4.07, 900 + 60 * (i % 3), 0.04, 0.6 * Math.sin(i * 3))
+    impact('blockade', (0.12 + 0.09 * i) * span('blockade'), 900 + 60 * (i % 3), 0.04, 0.6 * Math.sin(i * 3))
   hiss('cutting', 0.3, 1.2, 0.18, 0.22, 323, 2366)
   impact('cutting', 2.95, 71, 0.091, 0.31)
-  engine('tailback', 0.01, 2.421, 61, 46, 0.57)
   splash('skyfish', 0.4, 0.3)
   hiss('skyfish', 1.2, 4.8, 0.06, -0.2, 90, 700)
   for (const t of [0.4, 1.3, 1.9, 3.1, 3.7])
@@ -143,10 +142,6 @@ export function mixFoley(l, r, rate, scored) {
   hiss('drift', 0.077, 3.519, 0.081, 0.43, 99, 1486)
   hiss('convoy', 1.773, 2.23, 0.109, 0.318, 148, 2296)
   hiss('sauna', 0.193, 1.941, 0.058, -0.525, 4521, 8841)
-  for (let i = 0; i < 11; i++) impact('tumble', 1.1 + i * 0.24, 96 + 34 * Math.sin(i * 3), 0.1, 0.5 - i * 0.08)
-  for (let i = 0; i < 9; i++) impact('tumble', 5.1 + i * 0.3, 120 + 40 * Math.sin(i * 2), 0.11, -0.3 + i * 0.05)
-  tone('tumble', 3.1, 1.2, 420, 1180, 0.04, 0.2)
-  impact('tumble', 4.6, 1650, 0.07, 0.4)
   tone('spiral', 0.1, 5.1, 1250, 330, 0.035)
   // Under water everything is low and round, with bubbles on top.
   for (const id of ['reef', 'city']) {
@@ -157,13 +152,12 @@ export function mixFoley(l, r, rate, scored) {
     }
   }
   splash('reef', 0.02, 0.1)
-  for (const u of [0.13, 0.385, 0.64]) impact('seal', u * 4.07, 96, 0.16, 0.1)
-  for (const id of ['carpark', 'station', 'rink', 'city']) hiss(id, 0, 5.3, 0.03, 0, 80, 520)
+  for (const u of [0.13, 0.385, 0.64]) impact('seal', u * span('seal'), 96, 0.16, 0.1)
+  for (const id of ['carpark', 'station', 'city']) hiss(id, 0, 5.3, 0.03, 0, 80, 520)
   for (let i = 0; i < 9; i++) impact('station', 0.3 + i * 0.55, 310, 0.03, 0.3)
   engine('googol', 0.02, 9.4, 58, 46, 0.1)
   hiss('googol', 2.6, 4.6, 0.05, -0.5, 120, 1400)
   hiss('racks', 0, 5.42, 0.054, 0.36, 449, 3841)
-  impact('kettle', 3.9, 733, 0.103, 0.42)
   hiss('elk', 1.79, 1.032, 0.121, -0.31, 583, 3689)
   for (const f of [523, 659, 784]) tone('tide', 0.389, 1.39, f, f * 0.983, 0.034, 0.137)
   hiss('tide', 0.212, 4.9, 0.1, 0.3, 120, 1900)
@@ -182,22 +176,12 @@ export function mixFoley(l, r, rate, scored) {
     ['pulse', 6.8, 8],
     ['reef', 1.2, 8],
     ['spiral', 0.3, 8],
-    ['facade', 0.2, 8],
     ['lampposts', 0.3, 8],
-    ['cake', 0.2, 8],
-    ['doors', 0.6, 8],
     ['tide', 3.4, 6],
     ['skytrain', 5.2, 8],
-    ['ballroom', 0.2, 8],
-    ['midnight', 3.5, 8],
   ])
     sparkle(id, at0, n)
-  for (const [id, at0] of [['cake', 0.1]]) pop(id, at0)
-  for (let i = 0; i < 9; i++) {
-    const time = 0.05 + i * 0.076 * 11
-    impact('midnight', time, 52, 0.11, 0.5 * Math.sin(i * 7))
-    hiss('midnight', time, 0.9, 0.07, 0.5 * Math.sin(i * 7), 131, 1900)
-  }
+  hiss('shower', 0.27 * span('shower'), 2.4, 0.09, 0.3, 300, 3200)
   for (let k = 0; k < l.length; k++) {
     const peak = Math.max(Math.abs(l[k]), Math.abs(r[k]))
     if (peak > 0.962) {
