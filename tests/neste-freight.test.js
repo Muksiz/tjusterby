@@ -33,7 +33,7 @@ describe("Neste's freight trains on the map", () => {
     }
     T.setFreight(0)
   })
-  test('the displays: Helsingfors going west, Lovisa going east (Kotka once the fast train runs), dark on freight', () => {
+  test('the displays: Helsingfors going west, Lovisa going east (Kotka once the fast train runs), EJ I TRAFIK on freight', () => {
     const T = B.vehicles.trains, leads = B.vehicles.all.filter(o => o.userData.carKind === 'lok'), seen = leads.map(() => new Set())
     leads.forEach((o, i) => { o.userData.route = text => seen[i].add(text) })
     T.setFreight(0)
@@ -44,7 +44,7 @@ describe("Neste's freight trains on the map", () => {
     for (const S of seen) { expect(S.has('KOTKA')).toBe(true); expect(S.has('LOVISA')).toBe(false) }
     T.setFreight(1); seen.forEach(S => S.clear())
     T.update(1, false)
-    expect(seen.filter(S => S.has('')).length).toBe(1)
+    expect(seen.filter(S => S.has('EJ I TRAFIK')).length).toBe(1)
     T.setFreight(0); T.setEast('LOVISA')
   })
   test('the map shows as many freight trains as the contract lends (it asked for 3 of 5: 3, not 1), one passenger train left at least', async () => {
