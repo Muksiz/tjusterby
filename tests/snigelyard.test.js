@@ -76,6 +76,19 @@ describe("Snigel's yard", () => {
     expect(Math.hypot(W.inn[0][0] - W.leave[0], W.inn[0][1] - W.leave[1])).toBeCloseTo(1.3, 5)
     expect(Math.hypot(W.out.at(-1)[0] - W.join[0], W.out.at(-1)[1] - W.join[1])).toBeCloseTo(1.3, 5)
   })
+  test("between the lot and Snigels infart a tanker takes no more room than on the road: the apron is the road's width (#316)", () => {
+    const [e, o] = T.road, l = Math.hypot(o[0] - e[0], o[1] - e[1]), u = [(o[0] - e[0]) / l, (o[1] - e[1]) / l]
+    const off = ([x, z]) => Math.abs((x - e[0]) * -u[1] + (z - e[1]) * u[0])
+    const lane = (x, side) => { const t = (x - e[0]) / u[0]; return [e[0] + u[0] * t - u[1] * 1.3 * side, e[1] + u[1] * t + u[0] * 1.3 * side] }
+    // (each from or on to the street a way along it, as driven; the street's own: a tanker in its lane on the straight)
+    const road = Math.max(...sweep([lane(60, -1), lane(30, -1)]).map(off))
+    const sin = sweep([lane(T.leave + 25, -1), ...W.inn]).filter(p => p[0] < 40), pts = [...sin, ...sweep([...W.out, lane(T.join + 25, 1)]).filter(p => p[0] < 40)], inN = sin.length
+    // (going in, no wider than on the road past the rounded corners, and within them in them; coming out, the trailer
+    // still swinging in behind the cab as it straightens up in the far lane takes a little more, no more than 1.2)
+    const allow = p => { const a = p[0] - T.lot[1], F = T.fillet; return road + (a < F ? F - Math.sqrt(F * F - (F - a) ** 2) : 0) }
+    for (const p of pts.slice(0, inN)) if (p[0] > T.lot[1]) expect(off(p)).toBeLessThan(allow(p) + .05)
+    for (const p of pts.slice(inN)) if (p[0] > T.lot[1]) expect(off(p)).toBeLessThan(allow(p) + 1.2)
+  })
   test("the apron's mouth flares the same either side of Snigels infart: the way out mirrored about its middle", () => {
     const [e, o] = T.road, l = Math.hypot(o[0] - e[0], o[1] - e[1]), u = [(o[0] - e[0]) / l, (o[1] - e[1]) / l]
     const off = ([x, z]) => (x - e[0]) * -u[1] + (z - e[1]) * u[0], along = ([x, z]) => (x - e[0]) * u[0] + (z - e[1]) * u[1]

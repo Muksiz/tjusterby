@@ -20,7 +20,8 @@ export function laneMaterial() {
   map.anisotropy = 8
   map.colorSpace = THREE.SRGBColorSpace
   map.needsUpdate = true
-  const m = standardMat({ map, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+  // (drawn over the bare earth of the tips and pits, infra.js dirtWorks at -2, and under the roads' asphalt: roadmesh.js)
+  const m = standardMat({ map, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2.5, polygonOffsetUnits: -2.5 })
   m.userData.snowMask = true
   // (the meshes stand at the origin, so their own frame is the world's)
   m.positionNode = positionLocal.add(cameraPosition.sub(positionLocal).mul(PULL))

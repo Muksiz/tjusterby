@@ -5,10 +5,11 @@ import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
+import { TYPES } from './roadgraph.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
-import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, snigelTankWays, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
 import { planeGeo } from '../assets/vehicles/plane.js'
@@ -372,7 +373,7 @@ export function loaderArm(ld, toHeap) {
 function stopSite(L, id, sp, e) {
   const kind = id.split(':')[0], [a, b] = sp, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
   // (the loader beside where the truck stands, its heaps further out, all clear of the roads: fleet.js pitLayout)
-  const lay = pitLayout(sp, e, L.roadD, L.isWater ?? (() => false), kind === 'pit'), { c, heap } = lay
+  const lay = pitLayout(sp, e, L.dirtD ?? L.roadD, L.isWater ?? (() => false), kind === 'pit'), { c, heap } = lay
   const g = new THREE.Group(); g.position.set(c[0], L.height(c[0], c[1]) + .1, c[1])
   const hx = heap[0] - c[0], hz = heap[1] - c[1]
   // (each heap on the ground under it, in the loader's frame)
@@ -534,13 +535,25 @@ export function biltema() {
   return g
 }
 
+// Snigel's apron between its lot and Snigels infart (SNIGEL_TANK): the road's own width (TYPES.vag), rounded into the
+// lot's east edge over `fillet` either side, as a kerb's corner would. How far a world point is outside it (< 0 inside)
+export function snigelApron(x, z) {
+  const T = SNIGEL_TANK, [e, o] = T.road, l = Math.hypot(o[0] - e[0], o[1] - e[1]), u = [(o[0] - e[0]) / l, (o[1] - e[1]) / l]
+  const [sx, sz] = SITES.snigel, c = Math.cos(SITES.snigelFace), s = Math.sin(SITES.snigelFace), dx = x - sx, dz = z - sz
+  // (in the lot's frame: snigelAt the other way round)
+  const lx = c * dx - s * dz, lz = s * dx + c * dz, F = T.fillet
+  const a = lx - T.lot[1], t = Math.abs((lx - e[0]) * -u[1] + (lz - e[1]) * u[0]) - TYPES.vag.w / 2
+  if (t <= 0 || a >= F) return t
+  if (t < F) return F - Math.hypot(F - a, F - t)
+  return Math.hypot(Math.max(a, 0), t - F)
+}
+
 // the price sign: on the lot's green island behind the canopy (land.js SNIGEL_YARD.grass[0]), at its +x end, wholly on it
 // (its legs and boards, turned 45°, reach 1.94 each way)
 export const SIGN = [9.8, -8.4]
 function snigel(L) {
   const g = new THREE.Group()
-  const ways = snigelTankWays(), [apronIn, apronOut, apronFlare] = [ways.inn, ways.out, ways.flare].map(w => w.map(p => snigelAt(...p)))
-  const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK, X = SNIGEL_PUMPS.X, { shop: { c: [sx, sz], size: [sw, sd] }, disc, grass } = SNIGEL_YARD
+    const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK, X = SNIGEL_PUMPS.X, { shop: { c: [sx, sz], size: [sw, sd] }, disc, grass } = SNIGEL_YARD
   // (a grass island: a light kerb round it, the grass just inside and above it)
   const KERB = 0xc9c6bd, GRASS = 0x7fae55
   const island = ([x0, x1, z0, z1]) => [part(box(x1 - x0, .2, z1 - z0), KERB, { x: (x0 + x1) / 2, y: ROAD_UP - .05, z: (z0 + z1) / 2 }),
@@ -549,10 +562,9 @@ function snigel(L) {
   // which runs on into it just under its top: MAT.lot): asphalt lanes, grass between them (SNIGEL_YARD)
   g.add(lotMesh(merge([
     drape(L, T.lot, 0x8c8e8d, .5, ROAD_UP, [snigelAt, SITES.snigel], null, true),
-    // the apron east of the lot, where the tankers sweep in off Snigels infart and out onto it (SNIGEL_TANK.apron,
-    // land.js snigelTankWays): asphalt a trailer's swept width either side of their ways, and the way out's mirrored about
-    // the road (flare), so the mouth opens the same either side of it; on the ground levelled under it
-    drape(L, T.apron, 0x8c8e8d, .5, ROAD_UP, [snigelAt, SITES.snigel], (x, z) => Math.min(dLine(x, z, apronIn), dLine(x, z, apronOut), dLine(x, z, apronFlare)) - 3.4),
+    // the apron east of the lot, between it and Snigels infart (SNIGEL_TANK.apron): the road's own width (TYPES.vag), the
+    // tankers turning off it and onto it inside the lot (land.js snigelTankWays); on the ground levelled under it
+    drape(L, T.apron, 0x8c8e8d, .5, ROAD_UP, [snigelAt, SITES.snigel], snigelApron),
     ...grass.flatMap(island),
     part(cyl(disc, disc, .2, 40), KERB, { x: sx, y: ROAD_UP - .05, z: sz }), part(cyl(disc - .25, disc - .25, .2, 40), GRASS, { x: sx, y: ROAD_UP - .03, z: sz }),
     // (and on it, so they show over it: the pump islands, the raggare's meet bays, the tanks' lids in their yellow box)
