@@ -3,8 +3,7 @@
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { tagCar, trainKinds, trainLength, freightCar, LENGTHS, PANTOGRAPHS, PITCH, HALF, FLANGE } from '../src/assets/vehicles/train.js'
-import { tankGeo } from '../src/assets/vehicles/freight.js'
+import { tagCar, trainKinds, trainLength, freightKind, carOffsets, LENGTHS, PANTOGRAPHS, PITCH, HALF, FLANGE } from '../src/assets/vehicles/train.js'
 import { PINS } from '../src/assets/vehicles/train-joints.js'
 import { RAIL_TOP, WIRE } from '../src/world/rail.js'
 import { MAT } from '../src/world/kit.js'
@@ -61,16 +60,39 @@ describe('the passenger train', () => {
     expect(bbox(B.userData.lamps[0]).max.x).toBeLessThan(-7)
     expect(tagCar('vagn').userData.lamps).toEqual([])
   })
-  test("on Neste's contracts: its own Lok and the car with a pantograph pull tank wagons, the Bak's place too; back again after", () => {
-    // (which of a train's cars turn to tank wagons: all but the first two, however long)
-    expect([0, 1, 2, 3, 6].map(freightCar)).toEqual([false, false, true, true, true])
+  test("on Neste's contracts: its Lok pulls a freight car with a pantograph and freight wagons (2 to 5), on the same bogies; back again after", () => {
+    expect([0, 1, 2, 3, 6].map(freightKind)).toEqual([null, 'godsp', 'godsvagn', 'godsvagn', 'godsvagn'])
+    for (let n = 4; n <= 7; n++) expect(trainKinds(n).slice(2).length).toBeGreaterThanOrEqual(2)
     const g = tagCar('bak'), body = g.userData.body.geometry
-    g.userData.setFreight(true)
-    expect(g.userData.body.geometry).toBe(tankGeo)
-    expect(g.userData.bogies.every(b => !b.visible)).toBe(true); expect(g.userData.lamps.every(m => !m.visible)).toBe(true)
-    g.userData.setFreight(false)
-    expect(g.userData.body.geometry).toBe(body)
-    expect(g.userData.bogies.every(b => b.visible)).toBe(true); expect(g.userData.lamps.every(m => m.visible)).toBe(true)
+    g.userData.setLook('godsvagn')
+    expect(g.userData.look).toBe('godsvagn'); expect(g.userData.body.geometry).not.toBe(body)
+    expect(g.userData.bogies.every(b => b.visible)).toBe(true); expect(g.userData.lamps.every(m => !m.visible)).toBe(true)
+    g.userData.setLook('bak')
+    expect(g.userData.body.geometry).toBe(body); expect(g.userData.lamps.every(m => m.visible)).toBe(true)
+    // (its freight car with a pantograph reaches the wire too)
+    const p = tagCar('vagnp'); p.userData.setLook('godsp')
+    expect(bbox(p.userData.body).max.y).toBeCloseTo(WIRE, 1)
+  })
+  test('the cars coupled at their blocks: the Sm3 PITCH apart, the freight cars at their own', () => {
+    const at = carOffsets(['lok', 'vagnp', 'vagn', 'bak'])
+    expect(at.map(a => +(a / PITCH).toFixed(3))).toEqual([.5, 1.5, 2.5, 3.5])
+    const fr = carOffsets(['lok', 'godsp', 'godsvagn', 'godsvagn'])
+    expect(fr[1] - fr[0]).toBeCloseTo(PITCH, 2)
+    // (the freight wagons shorter between their couplers than the Sm3's cars: 136 mm, not 145)
+    expect(fr[3] - fr[2]).toBeCloseTo(136.21 * .09940694393520395, 1)
+    expect(fr[3] - fr[2]).toBeLessThan(PITCH)
+  })
+  test("the Lok's and the Bak's destination displays: lit with a destination, dark without; the cars between have none", () => {
+    for (const k of ['lok', 'bak']) {
+      const g = tagCar(k), d = g.children.find(o => o.userData.display)
+      expect(d.visible).toBe(false)
+      g.userData.route('HELSINGFORS'); expect(d.visible).toBe(true); expect(d.material.map).toBeTruthy()
+      g.userData.route(''); expect(d.visible).toBe(false)
+      // (on the outer face of its nose: the Lok's ahead, the Bak's behind)
+      expect(Math.sign(d.position.x)).toBe(k === 'lok' ? 1 : -1)
+    }
+    const v = tagCar('vagn'); v.userData.route('X')
+    expect(v.children.some(o => o.userData.display)).toBe(false)
   })
   test('the old calls still give a train: the Lok leading, the Bak at the back, a car with a pantograph', () => {
     expect(tagCar(true, true).userData.carKind).toBe('lok')

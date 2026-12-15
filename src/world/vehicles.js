@@ -20,7 +20,7 @@ import { turnsCached, blinkSide } from './blinker.js'
 import { amberGlow, flareTex, noPick, beamMat, lampMat, headlights, beamPair, beamNight, beamInstanced, beamRows, beamRowsDone, BEAM_L, BEAM_LIFT } from '../assets/vehicles/lights.js'
 import { carStreaks, carStreakMat } from './glints.js'
 import { wet } from './seasons.js'
-import { trainKinds, trainLength, freightCar, PITCH, HALF } from '../assets/vehicles/train.js'
+import { trainKinds, trainLength, freightKind, carOffsets, PITCH, HALF } from '../assets/vehicles/train.js'
 import { carGeo, carLamps, carBlinkGeo } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
@@ -2587,7 +2587,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       B[i].rotation.y = -Math.atan2(_c[2] - _b[2], _c[0] - _b[0]) - o.rotation.y
     }
   }
+  // the trains' destinations on their displays: west Helsingfors, east the line's far end (Lovisa, Kotka once the fast
+  // train runs: setEast); a freight train's EJ I TRAFIK (not in service)
+  let eastName = 'LOVISA'
   const trainFleet = {
+    setEast(name) { if (name === eastName) return; eastName = name; for (const tr of trains) tr.dest = null },
     // n trains, each trainLength(i) cars long (or all nCars)
     set(n, nCars = null) {
       n = Math.min(n, MAP_CAP.tag)
@@ -2599,21 +2603,23 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
           Object.assign(o.userData, { kind: 'tag', train: i })
           root.add(o); all.push(o); cars.push(o)
         }
-        trains.push({ cars, off: ((i * GOLD) % 1) * sched(len).T, leg: -1 })
+        trains.push({ cars, at: carOffsets(cars.map(o => o.userData.look)), off: ((i * GOLD) % 1) * sched(len).T, leg: -1 })
       }
       while (trains.length > n) { const tr = trains.pop(); tr.cars.forEach(o => { root.remove(o); all.splice(all.indexOf(o), 1) }) }
     },
-    // Neste's contracts: the first n trains run as freight (a diesel loco and tank wagons) on the same timetable
+    // Neste's contracts: the first n trains run as freight (their Lok pulling freight cars) on the same timetable
     setFreight(n) {
       trains.forEach((tr, i) => {
         const f = i < n
         if (!!tr.freight === f) return
         tr.freight = f
         tr.cars.forEach((o, k) => {
-          // (its Lok and the car with a pantograph pulling tank wagons: train.js freightCar)
-          if (freightCar(k)) o.userData.setFreight(f)
+          // (its Lok pulling a freight car with a pantograph and freight wagons: train.js freightKind)
+          o.userData.setLook(f ? freightKind(k) ?? o.userData.carKind : o.userData.carKind)
           o.userData.kind = f ? 'gods' : 'tag'
         })
+        // (coupled at the freight cars' own blocks)
+        tr.at = carOffsets(tr.cars.map(o => o.userData.look))
       })
     },
     setStops(s) { if (s.join() === stops.join()) return; stops = s; schedules.clear() },
@@ -2623,8 +2629,11 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const tr of trains) {
         const S = sched(tr.cars.length), st = trainState(S, still ? tr.off + 12 : t + tr.off)
         const dir = st.east ? 1 : -1, off = 2.4 * dir
+        // (its displays: changed only when its destination does)
+        const dest = tr.freight ? 'EJ I TRAFIK' : st.east ? eastName : 'HELSINGFORS'
+        if (tr.dest !== dest) { tr.dest = dest; for (const o of tr.cars) o.userData.route?.(dest) }
         tr.cars.forEach((o, k) => {
-          const sc = st.s - dir * (k + .5) * CAR
+          const sc = st.s - dir * tr.at[k]
           o.visible = sc > ps - HID && sc < Lr - ps + HID
           if (o.visible) { poseOnPath(o, P, sc, off, 2 * HALF, dir); bogiesOn(o, P, sc, off, dir) }
           if (k === 0) headlights(o, nightK, 0, 0, o.visible ? groundOf(P, sc, dir) : null)

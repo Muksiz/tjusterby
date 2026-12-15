@@ -34,7 +34,7 @@ const DISPLAYS = sign ? Object.entries(splitTris(sign, x => x > 0 ? 'front' : 'r
 }) : []
 // a route number drawn in orange on a clear canvas the shape of its display (w by h), cached
 const ROUTE_TEX = new Map()
-function routeTex(text, w, h) {
+export function routeTex(text, w, h) {
   const key = `${text}|${w.toFixed(2)}|${h.toFixed(2)}`
   if (ROUTE_TEX.has(key)) return ROUTE_TEX.get(key)
   const H = 64, W = Math.max(64, Math.round(H * w / h)), cv = document.createElement('canvas'); cv.width = W; cv.height = H
