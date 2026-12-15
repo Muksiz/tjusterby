@@ -183,7 +183,8 @@ export function mainBoard(opts) {
   const infra = { routes, closed: Object.assign(new Set(), { gen: 0 }), cutRoad() {}, refresh() {}, junctionRoutes: node => junctionRoutes(L, K.kit, node, { P: K.ways }) }
   // (the particles and the sounds: every call does nothing)
   const emit = new Proxy({}, { get: () => () => ({ set() {} }) })
-  const vehicles = buildVehicles(L, scene, infra, {}, emit, new Proxy({}, { get: () => () => {} }))
+  // (opts.rail: a railway for the trains, as infra.js buildRail gives the game: { path, portalS }; none by default)
+  const vehicles = buildVehicles(L, scene, infra, opts?.rail ?? {}, emit, new Proxy({}, { get: () => () => {} }))
   vehicles.trucks?.set(4); vehicles.buses?.set(2); vehicles.dumpers?.set(3)
   return { ...M, scene, infra, vehicles }
 }

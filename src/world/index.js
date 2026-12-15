@@ -737,6 +737,8 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!G.rail) { railState.rail = false; railState.p = 0; railAnim = null }
     vehicles.trains.set(railState.p >= 1 ? G.tag : 0)
     vehicles.trains.setFreight(G.freight || 0)
+    // (the trains' displays: east to Lovisa, or to Kotka once the fast train runs)
+    vehicles.trains.setEast?.(G.snabb ? 'KOTKA' : 'LOVISA')
     if (G.station && !railState.station) overlay.label('station', 'Tjusterby C', SITES.station[0], SITES.station[1] + 14)
     if (!G.station) overlay.unlabel('station')
     railState.station = G.station
