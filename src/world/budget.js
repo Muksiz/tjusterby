@@ -13,6 +13,8 @@
 // before the next try doubles (up to MAX_WAIT), so it does not swing back and forth. A step that brings no frame rate
 // back is given back after CHECK seconds and skipped for MAX_WAIT seconds. Only the first step, which saves both CPU
 // and GPU work, pauses all further reductions if it fails (a screen capped at 30 frames a second).
+// While keepShadows is set (driving: index.js), the step that thins the shadow map is passed over, and shadowNow(true)
+// draws it anyway.
 export const LOW = 48, HIGH = 57
 export const HOLD = 1.5, WAIT = 4, MAX_WAIT = 60, RETRY_FAIL = 3, CHECK = 2.5, GAIN = 1.06
 export const STEPS = [
@@ -39,11 +41,14 @@ export function createBudget({ steps = STEPS } = {}) {
   // a short average of the frame's length and of the main thread's time in it (ms)
   let avg = 1000 / 60, cpu = 0
   return {
+    // (set by the caller: the shadow map is wanted every frame, so no step that thins it is taken)
+    keepShadows: false,
     get step() { return step },
     get fps() { return 1000 / avg },
     get settings() { return settings[step] },
     // Called once per shadow-enabled frame on either board. Only the main board feeds frame().
-    shadowNow() { return shadowFrame++ % settings[step].shadowEvery === 0 },
+    // (force: drawn this frame whatever the step says)
+    shadowNow(force = false) { return shadowFrame++ % settings[step].shadowEvery === 0 || force },
     // one frame: its length (ms) and the main thread's time in it (ms). Returns true when the step changed
     frame(ms, cpuMs = 0) {
       if (!(ms > 0) || ms > SKIP_MS) return false
@@ -71,7 +76,8 @@ export function createBudget({ steps = STEPS } = {}) {
         // (the GPU is slow when the main thread is done with the frame well before it ends)
         const gpuBound = cpu < avg * .6
         let next = step + 1
-        while (next < steps.length && ((steps[next].gpu && !gpuBound) || blocked[next] > t)) next++
+        while (next < steps.length && ((steps[next].gpu && !gpuBound) || blocked[next] > t ||
+          (this.keepShadows && steps[next].shadowEvery !== steps[next - 1].shadowEvery))) next++
         low = 0
         if (next >= steps.length) return false
         // (a step given back just now that brought the frame rate down: wait longer before the next try)

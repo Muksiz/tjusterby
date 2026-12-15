@@ -12,6 +12,7 @@ import { hasSmoker, balconyOf } from './balconies.js'
 import { hasFire } from './chimneys.js'
 import { standardMat } from './material.js'
 import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
+import { createCost } from './stream.js'
 import { CHUNK, SUPER, SUPER_CELLS, LOD_THRESH, superRange, treeChunkLod, packTreeChunk, prepareTreeInput, treeGeoFromBuffers } from './treechunks.js'
 
 const TREE_CACHE_MAX = 200
@@ -27,7 +28,9 @@ function makeFrustum(camera) {
   return _frustum
 }
 
-export function createForest(scene, { yAt, plant, rect = null, low = false, worker = null }) {
+export function createForest(scene, { yAt, plant, rect = null, low = false, worker = null, stream = null }) {
+  // (with stream, the frame's streaming time shared with the rest: world/stream.js; what a job is expected to take)
+  const jobCost = createCost(1)
   let isLow = !!low
   const group = new THREE.Group()
   group.name = 'forest'
@@ -397,7 +400,9 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
       const zoomCrossed = last == null || (dist < cut) !== (last.dist < cut)
       const moved = last == null || Math.hypot(target.x - last.x, target.z - last.z) >= 24
       if (dirty || moved || zoomCrossed) {
+        const tp = performance.now()
         replan(target, dist, camera)
+        stream?.spend('forest', performance.now() - tp)
         last = { x: target.x, z: target.z, dist }
         dirty = false
       }
@@ -405,9 +410,17 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
 
       const t0 = performance.now()
       const pendingSplit = new Set()
-      let built = 0
+      let built = 0, mark = t0
+      // (room for another job: within BUILD_BUDGET_MS, at least one a frame; or, sharing the frame's streaming time, the
+      // time since the last look counted to it and the next job expected to fit)
+      const room = () => {
+        if (!stream) return built === 0 || performance.now() - t0 < BUILD_BUDGET_MS
+        const n = performance.now()
+        if (n > mark) { stream.spend('forest', n - mark); jobCost.took(n - mark); mark = n }
+        return stream.can('forest', jobCost.ms)
+      }
       if (!worker) {
-        while (queue.length && (built === 0 || performance.now() - t0 < BUILD_BUDGET_MS)) {
+        while (queue.length && room()) {
           const job = queue.shift()
           const sc = superChunks.get(job.sk)
           if (!sc) continue
@@ -434,10 +447,11 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
         for (const sc of pendingSplit) {
           if (!sc.split && sc.wantSplit) trySplitSuper(sc, last, last.dist)
         }
+        stream?.spend('forest', performance.now() - mark)
         return queue.length
       }
 
-      while (queue.length && (built === 0 || performance.now() - t0 < BUILD_BUDGET_MS)) {
+      while (queue.length && room()) {
         const job = queue[0]
         const sc = superChunks.get(job.sk)
         if (!sc) { queue.shift(); continue }
@@ -545,6 +559,7 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
       for (const sc of pendingSplit) {
         if (!sc.split && sc.wantSplit) trySplitSuper(sc, last, last.dist)
       }
+      stream?.spend('forest', performance.now() - mark)
       return queue.length + inflight.size
     },
   }

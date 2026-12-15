@@ -64,12 +64,13 @@ function loft(b, sections, { side, top, bottom = side, sideColor = 0xffffff, top
     const [tm, tc] = topOf ? topOf(i) : [top, topColor]
     b.quad(tm, P(c, -1, c.y1), P(c, 1, c.y1), P(a, 1, a.y1), P(a, -1, a.y1), tc)
     b.quad(bottom, P(a, -1, a.y0), P(a, 1, a.y0), P(c, 1, c.y0), P(c, -1, c.y0), bottomColor)
-    b.quad(side, P(a, 1, a.y0), P(c, 1, c.y0), P(c, 1, c.y1), P(a, 1, a.y1), sideColor)
-    b.quad(side, P(c, -1, c.y0), P(a, -1, a.y0), P(a, -1, a.y1), P(c, -1, c.y1), sideColor)
+    // Sections run from the nose towards -x. Wind each flank outwards.
+    b.quad(side, P(c, 1, c.y0), P(a, 1, a.y0), P(a, 1, a.y1), P(c, 1, c.y1), sideColor)
+    b.quad(side, P(a, -1, a.y0), P(c, -1, c.y0), P(c, -1, c.y1), P(a, -1, a.y1), sideColor)
   }
-  const e0 = sections[0], e1 = sections[sections.length - 1]
-  b.quad(side, P(e0, -1, e0.y0), P(e0, 1, e0.y0), P(e0, 1, e0.y1), P(e0, -1, e0.y1), sideColor)
-  b.quad(side, P(e1, 1, e1.y0), P(e1, -1, e1.y0), P(e1, -1, e1.y1), P(e1, 1, e1.y1), sideColor)
+  for (const [e, s] of [[sections[0], 1], [sections.at(-1), -1]]) {
+    b.quad(side, P(e, s, e.y0), P(e, -s, e.y0), P(e, -s, e.y1), P(e, s, e.y1), sideColor)
+  }
 }
 
 export function trafficCar(M) {
@@ -84,13 +85,19 @@ export function trafficCar(M) {
   const sections = cab.map(c => ({ x: c.x, y0: c === cab[0] || c === cab[3] ? c.y : .9, y1: c.y, w: c.w }))
   loft(b, sections, { side: K.r, top: K.p, bottom: K.r, sideColor: GLASS, topOf: i => i === 1 ? [K.p, 0xffffff] : [K.r, GLASS] })
   // roof: a slab over the glass, its edge a hair out (paint), pillars at the windscreen, between the doors and at the back
-  paint.box(K.p, 0xffffff, 1.5, .06, 1.2, -.55, 1.7, 0)
+  paint.box(K.p, 0xffffff, 1.32, .06, 1.54, -.55, 1.7, 0)
   for (const s of [-1, 1]) {
-    const w = s * .74
-    paint.box(K.p, 0xffffff, .09, .78, .09, .75, .92, w * 1.14, { rz: 0 }); paint.box(K.p, 0xffffff, .09, .8, .09, -.55, .9, w * 1.0); paint.box(K.p, 0xffffff, .12, .76, .1, -1.55, .92, w * 1.14)
+    // Follow the rakes and the narrowing cabin up to the roof.
+    for (const [lo, hi, width] of [[.85, .05, .09], [-.55, -.55, .08], [-1.7, -1.15, .12]]) {
+      const z = s * (lo === hi ? .75 : .87)
+      const points = [[lo - width / 2, .91, z], [lo + width / 2, .91, z], [hi + width / 2, 1.71, s * .76], [hi - width / 2, 1.71, s * .76]]
+      if (s < 0) points.reverse()
+      paint.quad(K.p, ...points)
+    }
     // door seams, handles and mirrors
     rest.box(K.r, BLACK, .02, .62, .02, .1, .28, s * .955); rest.box(K.r, BLACK, .02, .62, .02, -.95, .28, s * .955)
     rest.box(K.r, CHROME, .22, .04, .03, .45, .78, s * .965); rest.box(K.r, CHROME, .22, .04, .03, -.55, .78, s * .965)
+    rest.box(K.r, BLACK, .066, .07, .24, .8, 1, s * .92)
     paint.box(K.p, 0xffffff, .18, .13, .13, .8, 1.0, s * 1.02)
     // wheels: a tyre, a hub and a dark arch over each
     for (const x of [1.3, -1.3]) {

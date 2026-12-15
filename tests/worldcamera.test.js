@@ -1,6 +1,6 @@
 // The map's camera and day (issue #140): home, the follow chip's order, and the sun through the day.
 import { test, expect, describe, afterAll } from 'bun:test'
-import { homeView, followNext, FOLLOW_ORDER, FOLLOW_KINDS, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, CAM_CLEARANCE } from '../src/world/camera.js'
+import { homeView, followNext, FOLLOW_ORDER, FOLLOW_KINDS, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, CAM_CLEARANCE, snapShadow } from '../src/world/camera.js'
 import { createKeys, keyStep } from '../src/world/keys.js'
 import { mainMap, restoreMap } from './mainmap.js'
 import { sunAt } from '../src/world/sky.js'
@@ -322,5 +322,30 @@ describe('groundCamera (issue #214)', () => {
     for (let i = 0; i < 15; i++) groundCamera(c3, t3, cliff, .1, range)
     expect(Math.abs(t3.z - 20)).toBeLessThan(.2)
     expect(c3.y).toBe(25)
+  })
+})
+
+describe('the sun\'s shadow camera', () => {
+  // (the shadow camera's axes as three's lookAt makes them, looking back along dir with +y up)
+  const axes = d => {
+    const l = Math.hypot(d.z, d.x), r = { x: d.z / l, y: 0, z: -d.x / l }
+    return { r, u: { x: d.y * r.z, y: d.z * r.x - d.x * r.z, z: -d.y * r.x } }
+  }
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z
+  test('it sits on its own texel grid, moved only across the light, by under a texel', () => {
+    const n = Math.hypot(.45, .78, .44), dir = { x: .45 / n, y: .78 / n, z: .44 / n }, texel = 120 / 4096
+    const { r, u } = axes(dir), out = { x: 0, y: 0, z: 0 }
+    for (const t of [{ x: 12.345, y: 3.2, z: -77.7 }, { x: 1503.2, y: 18, z: 990.01 }, { x: -3, y: 0, z: 2 }]) {
+      snapShadow(t, dir, texel, out)
+      const d = { x: out.x - t.x, y: out.y - t.y, z: out.z - t.z }
+      expect(Math.abs(dot(d, dir))).toBeLessThan(1e-9)
+      expect(Math.hypot(d.x, d.y, d.z)).toBeLessThanOrEqual(texel * Math.SQRT1_2 + 1e-9)
+      for (const ax of [r, u]) {
+        const k = dot(out, ax) / texel
+        expect(Math.abs(k - Math.round(k))).toBeLessThan(1e-6)
+      }
+    }
+    // (straight down: no flat right to snap along, left as it is)
+    expect(snapShadow({ x: 1.23, y: 0, z: 4.56 }, { x: 0, y: 1, z: 0 }, texel, out)).toEqual({ x: 1.23, y: 0, z: 4.56 })
   })
 })

@@ -80,5 +80,6 @@ export const buss = () => {
   }
   // (steered by its axles, vehicles.js articulate: the front one and the rear, 59.6 mm apart in Tinkercad)
   g.userData.axles = AXLES
+  g.userData.hdKind = 'buss'   // the high-detail set draws a new body over it up close (assets-hd/manager.js)
   return g
 }

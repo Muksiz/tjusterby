@@ -1062,6 +1062,18 @@ setInterval(() => {
   $('#fps').hidden = false
 }, 500)
 
+// ---------- speedometer ----------
+// while driving in first person, above the frame rate in the same look (world/index.js api.driveSpeed, km/h); the text
+// only written when it changes
+let shownKmh = -1
+setInterval(() => {
+  const v = world?.driveSpeed, el = $('#speed')
+  if (v == null) { if (!el.hidden) { el.hidden = true; shownKmh = -1 } return }
+  const kmh = Math.round(Math.abs(v))
+  if (kmh !== shownKmh) { shownKmh = kmh; el.textContent = `${kmh} km/h` }
+  if (el.hidden) el.hidden = false
+}, 100)
+
 // ---------- debug mode ----------
 // Felsökningsläge (src/debug.js): only in developer mode, saved in prefs.debug. The collision boxes on the map and a
 // readout in the corner (#dbg), refreshed twice a second while it is on

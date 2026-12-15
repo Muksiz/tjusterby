@@ -304,10 +304,9 @@ function addParapetRoof(out, world, { w, d, h, wallCol, metalCol, deckCol, trimC
 }
 
 // Build low-pitched hipped or shallow two-tone gable roof with vents/chimneys
-function addPitchedRoof(out, world, { w, d, h, wallCol, roofCol, trimCol, metalCol, hipped, r }) {
+function addPitchedRoof(out, world, { w, d, h, wallCol, roofCol, trimCol, metalCol, hipped, rise, r }) {
   const { solid } = out
   const over = .46
-  const rise = Math.min(2.2, Math.max(1.35, d * (hipped ? .23 : .25)))
   // fascia / eaves trim under roof
   pushBox(solid, w + .26, .22, d + .26, trimCol, 0, h - .18, 0, world)
   if (hipped) {
@@ -334,32 +333,56 @@ function addPitchedRoof(out, world, { w, d, h, wallCol, roofCol, trimCol, metalC
   }
 }
 
-// Emit one building's geometry into shared buffers `out`, optionally transformed by `world`
+// Both levels of detail draw the same floors, entrance, balconies and roof.
+// Keep the random stream in map order for the fixtures that follow.
+export function blockLayout(b, r = rng(blockSeed(b))) {
+  const apt = isApartment(b), { w, h } = b
+  const frameCol = r() < .62 ? 0xf1efe9 : 0x383f45
+  const balconyCol = r.pick(BALCONY_COLORS)
+  const roofCol = r.pick(ROOF_COLORS)
+  const doorCol = r() < .5 ? 0x4f3c2f : 0x3b4a56
+  const plinthH = apt ? .72 : .56, bodyH = Math.max(2.2, h - plinthH)
+  const floors = apt ? Math.max(2, Math.round(bodyH / 2.25)) : h >= 5.3 ? 2 : 1
+  const nBays = apt ? Math.max(3, Math.min(7, Math.round((w - 1.1) / 2.45))) : Math.max(3, Math.round(w / 4.2))
+  const stairIdx = Math.floor(nBays / 2)
+  const allBands = apt && r() < .5, roofRoll = apt ? r() : 0, balcStyle = apt ? r.int(0, 2) : -1
+  const frontBalc = new Set(), backBalc = new Set()
+  if (apt) for (let i = 0; i < nBays; i++) {
+    const outer = i === 0 || i === nBays - 1
+    const innerPair = nBays >= 5 && (i === 1 || i === nBays - 2)
+    if (balcStyle === 0) {
+      if (outer || (nBays >= 4 && i === stairIdx)) backBalc.add(i)
+      if (outer && i !== stairIdx) frontBalc.add(i)
+    } else if (balcStyle === 1) {
+      if (i % 2 === 0 || innerPair) backBalc.add(i)
+    } else {
+      if (outer && i !== stairIdx) frontBalc.add(i)
+      if (outer || (nBays >= 5 && i === stairIdx)) backBalc.add(i)
+    }
+  }
+  const hipped = roofRoll < .8, rise = roofRoll < .45 ? 0 : Math.min(2.2, Math.max(1.35, b.d * (hipped ? .23 : .25)))
+  return { apt, frameCol, balconyCol, roofCol, doorCol, plinthH, bodyH, floors, nBays, stairIdx, allBands, hipped, rise, frontBalc, backBalc }
+}
+
 function emitBlock(out, b, seed, world) {
   const r = rng(seed)
   const w = b.w, d = b.d, h = b.h
-  const apt = isApartment(b)
+  const { apt, frameCol, balconyCol, roofCol, doorCol, plinthH, bodyH, floors, nBays, stairIdx, allBands, hipped, rise, frontBalc, backBalc } = blockLayout(b, r)
   const wallCol = shade(b.wall ?? 0xd9d2c4, .88)
   const plinthCol = shade(wallCol, .60, 0x565c60, .45)
   const trimCol = shade(wallCol, 1.14, 0xf4f1ea, .42)
   const bandCol = shade(wallCol, .91)
-  const frameCol = r() < .62 ? 0xf1efe9 : 0x383f45
-  const balconyCol = r.pick(BALCONY_COLORS)
-  const roofCol = r.pick(ROOF_COLORS)
   const metalCol = 0x4b5258
   const deckCol = 0x45494e
   const railCol = 0x2f3439
-  const doorCol = r() < .5 ? 0x4f3c2f : 0x3b4a56
 
   const { solid, glassWarm } = out
 
   // 1. Ground-floor foundation plinth (anchors building into sloped terrain, keeps windows above snow)
-  const plinthH = apt ? .72 : .56
   pushBox(solid, w + .16, plinthH + SKIRT, d + .16, plinthCol, 0, -SKIRT, 0, world)
   pushBox(solid, w + .26, .10, d + .26, trimCol, 0, plinthH - .02, 0, world)
 
   // 2. Main wall mass + corner pilasters
-  const bodyH = Math.max(2.2, h - plinthH)
   pushBox(solid, w, bodyH, d, wallCol, 0, plinthH, 0, world)
   const pilW = apt ? .24 : .32
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -368,16 +391,12 @@ function emitBlock(out, b, seed, world) {
 
   if (apt) {
     // ---------- Residential apartment block ----------
-    const floors = Math.max(2, Math.round(bodyH / 2.25))
     const floorH = bodyH / floors
-    const nBays = Math.max(3, Math.min(7, Math.round((w - 1.1) / 2.45)))
     const baySpan = (w - 1.1) / nBays
     const bayX = i => -w / 2 + .55 + (i + .5) * baySpan
-    const stairIdx = Math.floor(nBays / 2)
     const stairX = bayX(stairIdx)
 
     // subtle horizontal floor stringcourses (every floor on ~50% of buildings, else above floor 1)
-    const allBands = r() < .5
     for (let f = 1; f < floors; f++) {
       if (!allBands && f > 1) continue
       pushBox(solid, w + .12, .11, d + .12, bandCol, 0, plinthH + f * floorH - .05, 0, world)
@@ -405,26 +424,9 @@ function emitBlock(out, b, seed, world) {
     }
 
     // decide roof style early so top-floor balcony canopies only appear under flat parapet roofs (pitched roofs have eaves)
-    const roofRoll = r()
-    const parapetRoof = roofRoll < .45
+    const parapetRoof = rise === 0
 
     // balcony columns on upper floors (f >= 1)
-    const balcStyle = r.int(0, 2)
-    const frontBalc = new Set(), backBalc = new Set()
-    for (let i = 0; i < nBays; i++) {
-      const outer = i === 0 || i === nBays - 1
-      const innerPair = nBays >= 5 && (i === 1 || i === nBays - 2)
-      if (balcStyle === 0) {
-        if (outer || (nBays >= 4 && i === stairIdx)) backBalc.add(i)
-        if (outer && i !== stairIdx) frontBalc.add(i)
-      } else if (balcStyle === 1) {
-        if (i % 2 === 0 || innerPair) backBalc.add(i)
-      } else {
-        if (outer && i !== stairIdx) frontBalc.add(i)
-        if (outer || (nBays >= 5 && i === stairIdx)) backBalc.add(i)
-      }
-    }
-
     const winW = Math.min(1.36, baySpan * .58), winH = Math.min(1.16, floorH * .52)
     const balcW = Math.min(2.25, baySpan * .92), balcD = .92
 
@@ -471,14 +473,13 @@ function emitBlock(out, b, seed, world) {
     if (parapetRoof) {
       addParapetRoof(out, world, { w, d, h, wallCol, metalCol, deckCol, trimCol, stairX, isApt: true, r })
     } else {
-      addPitchedRoof(out, world, { w, d, h, wallCol, roofCol, trimCol, metalCol, hipped: roofRoll < .80, r })
+      addPitchedRoof(out, world, { w, d, h, wallCol, roofCol, trimCol, metalCol, hipped, rise, r })
     }
   } else {
     // ---------- Wide low-rise commercial / school / public block ----------
-    const floors = h >= 5.3 ? 2 : 1
     const floorH = bodyH / floors
     const canW = Math.min(4.4, w * .24), canD = 1.25, canY = plinthH + Math.min(2.1, floorH * .82)
-    const nPilX = Math.max(3, Math.round(w / 4.2))
+    const nPilX = nBays
     for (let i = 1; i < nPilX; i++) {
       const px = -w / 2 + (i / nPilX) * w
       if (Math.abs(px) >= canW * .55) pushBox(solid, .28, bodyH, .14, bandCol, px, plinthH, d / 2 + .03, world)

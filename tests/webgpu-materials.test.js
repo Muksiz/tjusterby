@@ -211,7 +211,10 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       expect(compileShaders(sky.stars, isWebGPU).fs.length).toBeGreaterThan(100)
       expect(compileShaders(sky.stars.children[0], isWebGPU).vs.length).toBeGreaterThan(200)
       const rain = rainField(), mist = mistField({ x0: 0, z0: 0, x1: 800, z1: 800 }, () => 2, 1)
-      for (const o of [sky.dome, rain.drops, rain.rings, mist.mesh]) expect(compileShaders(o, isWebGPU).fs.length).toBeGreaterThan(100)
+      // A horizon and overhead sample for each weather layer, plus the moon.
+      const dome = compileShaders(sky.dome, isWebGPU).fs
+      expect(dome.match(/\btexture(?:Sample)?\s*\(/g)?.length).toBeGreaterThanOrEqual(5)
+      for (const o of [rain.drops, mist.mesh]) expect(compileShaders(o, isWebGPU).fs.length).toBeGreaterThan(100)
 
       // 9. Refinery flareFlame (MeshBasicNodeMaterial)
       const fl = flareFlame()

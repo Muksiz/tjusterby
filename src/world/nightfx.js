@@ -172,10 +172,10 @@ export function meteors(shown) {
 }
 
 // What both look through: cloudiness(uv) from the dome, and the moon's disc.
-export function openSky({ map, drift, cumulus, storm, moon, lit, radius }) {
+export function openSky({ fairLayer, cumulus, storm, moon, lit, radius }) {
   return dir => {
     const u = atan(dir.z, dir.x.negate()).div(TURN)
-    const cloud = texture(map, vec2(u.add(drift.mul(.5)), max(0, dir.y).mul(3.43))).level(0).r
+    const cloud = fairLayer(dir, u, true).r
       .mul(smoothstep(.015, .08, dir.y)).mul(cumulus)
     const disc = smoothstep(.93, 1.04, float(1).sub(dot(dir, moon)).mul(2 / radius ** 2)).oneMinus().mul(lit)
     return float(1).sub(cloud).mul(float(1).sub(storm)).mul(float(1).sub(disc))

@@ -214,6 +214,37 @@ describe('createTerrain with Web Worker', () => {
     pool.dispose()
   })
 
+  test('a fine chunk\'s heights are sampled a few rows a frame, not all in one (no dropped frame at speed)', () => {
+    // (each height costs 1 µs of a fake clock: a fine chunk's 67 000 take 67 ms in all)
+    const realNow = performance.now
+    let clock = 0
+    performance.now = () => clock
+    try {
+      const fake = makeFakeWorkerFactory()
+      const pool = createChunkPool({ size: 2, createWorker: fake.createWorker })
+      const terrain = createTerrain(new THREE.Scene(), { rect, tex, yAt: (x, z) => { clock += .001; return (x + z) * .01 }, low: false, worker: pool })
+      const cam = { x: 100, y: 1, z: 100 }
+      let frames = 0, rem = 1, most = 0
+      for (; frames < 2000 && rem; frames++) {
+        const t = clock
+        rem = terrain.update(cam)
+        most = Math.max(most, clock - t)
+        fake.flushAll()
+      }
+      expect(rem).toBe(0)
+      // (a frame's sampling stops within the budget, give or take the rows it does at once)
+      expect(most).toBeLessThan(2 + 8 * 259 * .001 + .1)
+      expect(frames).toBeGreaterThan(30)
+      // the chunks as the synchronous build makes them
+      expect(terrain.supers.get('0,0').split).toBe(true)
+      for (const m of terrain.group.children) {
+        const [ci, cj] = m.name.slice(6).split(',').map(Number)
+        expect(m.geometry.attributes.position.getY(0)).toBeCloseTo((ci * CHUNK + cj * CHUNK) * .01, 4)
+      }
+      pool.dispose()
+    } finally { performance.now = realNow }
+  })
+
   test('falls back to synchronous build if worker fails', () => {
     const fake = makeFakeWorkerFactory()
     const pool = createChunkPool({ size: 1, createWorker: fake.createWorker })

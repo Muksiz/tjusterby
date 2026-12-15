@@ -4,6 +4,7 @@ import { ROADS, AIR } from '../data.js'
 import { clamp, lerp, smooth, sampleCurve } from './geo.js'
 
 // ---------- sites (map units) ----------
+export const PITCH = [34, 22]
 export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375, .1], [120, 585, -.4], [40, 520, .2], [758, 116, -.1], [930, 250, .4], [780, 420, -.3]]
 // TJ: the middle of Tjusterby (bales, tractors, press beacons)
 export const TJ = [296, 204]

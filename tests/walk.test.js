@@ -4,7 +4,7 @@ import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import {
   WALKER, CAR, CHASE, ZOOM, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, carHeading,
   walkerYaw, steerMax, carAccel, exitSpot, createChase, chaseStep, createGate, zoomWheel, leaveGate, holdGate, wheelPx, rayGround,
-  mapViewFrom,
+  mapViewFrom, KMH,
 } from '../src/world/walk.js'
 import { mainMap, mainTown, restoreMap } from './mainmap.js'
 
@@ -45,6 +45,45 @@ describe('the surface', () => {
     expect(s.at(20, 5, 11)).toBe(0)
     expect(s.deck(10, 20, 0)).toBe(true)
     expect(s.deck(0, 20, 0)).toBe(false)
+  })
+})
+
+describe('the road\'s surface at speed (issue #323)', () => {
+  // a road climbing 10 % along x, its points 1.5 apart (shorter than it is wide, as the motorway's are), 11 wide
+  const climb = () => { const line = []; for (let x = 0; x <= 300; x += 1.5) line.push(Object.assign([x, 0], { y: x * .1 })); return { line, w: 11 } }
+  test('a climbing road is a smooth slope underfoot, not a staircase', () => {
+    const s = createSurface({ ground: () => -5, roads: [climb()] })
+    for (let x = 10; x < 290; x += .37) for (const z of [0, 2, -4.5]) expect(s.at(x, z)).toBeCloseTo(x * .1, 9)
+  })
+  test('at a joint between a bridge\'s segments the deck is underfoot, not the road under it', () => {
+    // (the deck bends at x 50; a point just outside the bend is beside neither of its segments, but beside the road below)
+    const deck = { line: [Object.assign([0, 0], { y: 8 }), Object.assign([50, 0], { y: 8 }), Object.assign([100, 30], { y: 8 })], w: 10 }
+    const below = { line: [Object.assign([52, -40], { y: 0 }), Object.assign([52, 40], { y: 0 })], w: 8 }
+    const s = createSurface({ ground: () => 0, roads: [deck, below] })
+    expect(s.at(51, -3, 9)).toBe(8)
+    expect(s.at(51, -3, 2)).toBe(0)
+  })
+  test('over a change of grade at 200 km/h the car rises smoothly and the camera more smoothly still', () => {
+    // flat, then 12 % up from x 100: a corner in the road's line, as where the motorway goes onto a bridge
+    const line = []
+    for (let x = 0; x <= 400; x += 2) line.push(Object.assign([x, 0], { y: x < 100 ? 0 : (x - 100) * .12 }))
+    const env = envOf({ roads: [{ line, w: 11 }], bounds: null }), car = createCar(10, 0, 0, 0), cam = createChase()
+    car.v = 200 / KMH
+    const ys = [], cs = []
+    for (let i = 0; i < 300; i++) {
+      driveStep(car, { f: 1, s: 0 }, DT, env); chaseStep(cam, car, DT, env)
+      ys.push(car.y); cs.push(cam.base)
+    }
+    // (the change of vertical speed frame to frame, and the change of that: the road's corner asks 41 units/s × 12 % =
+    // 4.9 units/s more of it at once; the car takes it over a few frames, the camera over more)
+    const most = a => Math.max(...a.slice(2).map((v, i) => Math.abs(v - 2 * a[i + 1] + a[i])))
+    const jerk = a => Math.max(...a.slice(3).map((v, i) => Math.abs(v - 3 * a[i + 2] + 3 * a[i + 1] - a[i])))
+    expect(most(ys)).toBeLessThan(4.9 * DT / 4)
+    expect(most(cs)).toBeLessThan(most(ys) * .6)
+    expect(jerk(cs)).toBeLessThan(jerk(ys) * .4)
+    // up the grade both follow it, the car on the road and the camera with no lag left
+    expect(car.y).toBeCloseTo((car.x - 100) * .12, 1)
+    expect(cam.base).toBeCloseTo(car.y, 1)
   })
 })
 
@@ -119,14 +158,43 @@ describe('driving', () => {
     run(3000, () => driveStep(car, { f: 1, s: 0 }, DT, env))
     expect(car.v).toBeLessThanOrEqual(CAR.top)
     expect(car.v).toBeGreaterThan(CAR.top * .9)
-    // braking from top speed takes under two seconds, and stops rather than reversing at once
+    // braking from top speed takes under two and a half seconds, and stops rather than reversing at once
     let n = 0
     while (car.v > 0 && n < 600) { driveStep(car, { f: -1, s: 0 }, DT, env); n++ }
-    expect(n * DT).toBeLessThan(2)
+    expect(n * DT).toBeLessThan(2.5)
     expect(car.v).toBe(0)
     run(240, () => driveStep(car, { f: -1, s: 0 }, DT, env))
     expect(car.v).toBeLessThan(0); expect(car.v).toBeGreaterThanOrEqual(-CAR.back)
     expect(carAccel(1, -3)).toBe(CAR.brake)
+  })
+  test('flat out it tops out at exactly 200 km/h, gaining speed much more slowly above 160', () => {
+    const env = envOf({ bounds: null }), car = createCar(0, 0, 0, 0)
+    const at = {}
+    let t = 0, most = 0
+    for (; t < 60; t += DT) {
+      driveStep(car, { f: 1, s: 0 }, DT, env)
+      const kmh = car.v * KMH
+      most = Math.max(most, kmh)
+      for (const k of [100, 160, 199.9]) if (at[k] === undefined && kmh >= k) at[k] = t
+    }
+    expect(most).toBeLessThanOrEqual(200 + 1e-9)
+    expect(car.v * KMH).toBeCloseTo(200, 6)
+    // (0–100 in about four seconds, 0–160 within twelve, the last 40 km/h a long pull)
+    expect(at[100]).toBeGreaterThan(3); expect(at[100]).toBeLessThan(6)
+    expect(at[160]).toBeLessThan(12)
+    expect(at[199.9] - at[160]).toBeGreaterThan(10)
+    expect(at[199.9]).toBeLessThan(35)
+    // km/h a second above 160 under half of what it was from 100 to 160
+    expect(40 / (at[199.9] - at[160])).toBeLessThan(60 / (at[160] - at[100]) / 2)
+    expect(carAccel(1, CAR.top)).toBe(0)
+  })
+  test('at speed the steering asks no more sideways grip than the tyres have', () => {
+    for (const kmh of [80, 120, 160, 200]) {
+      const v = kmh / KMH, r = CAR.wheelbase / Math.tan(steerMax(v))
+      expect(v * v / r).toBeLessThanOrEqual(CAR.grip + 1e-9)
+    }
+    // (slow, the lock is as it was)
+    expect(steerMax(3)).toBeCloseTo(CAR.steer / (1 + 3 / CAR.steerV), 9)
   })
   test('let go, it rolls to a stop', () => {
     const env = envOf(), car = createCar(0, 0, 0, 0)
@@ -211,6 +279,59 @@ describe('the follow camera', () => {
     // (it catches up as the car moves, never left far behind)
     for (let i = 0; i < 120; i++) { car.x += 30 * DT; chaseStep(cam, car, DT, env) }
     expect(car.x - cam.x).toBeLessThanOrEqual(CHASE.back * 1.6 + 1e-6)
+  })
+  test('at speed the car stays put on screen however uneven the frames are', () => {
+    // (the camera eased after the car's place lagged by a distance that depended on the frame's length: a long frame
+    // among short ones jerked the car on screen)
+    const env = envOf({ bounds: null }), dts = [1 / 60, 1 / 30, 1 / 144, 1 / 60, .05, 1 / 60, 1 / 90]
+    const back = {}
+    for (const kmh of [100, 200]) {
+      const car = createCar(0, 0, 0, .3), cam = createChase()
+      car.v = kmh / KMH
+      chaseStep(cam, car, DT, env)
+      const off = () => [cam.x - car.x, cam.y - car.y, cam.z - car.z, cam.tx - car.x, cam.tz - car.z]
+      const first = off()
+      for (let i = 0; i < 200; i++) {
+        const dt = dts[i % dts.length]
+        car.x += Math.cos(car.h) * car.v * dt; car.z -= Math.sin(car.h) * car.v * dt
+        chaseStep(cam, car, dt, env)
+        off().forEach((d, j) => expect(d).toBeCloseTo(first[j], 9))
+      }
+      back[kmh] = Math.hypot(first[0], first[2])
+    }
+    // a little further back at top speed
+    expect(back[200]).toBeGreaterThan(back[100] + .5)
+  })
+  test('it swings round behind the car as it turns, smoothly', () => {
+    const env = envOf(), car = createCar(0, 0, 0, 0), cam = createChase()
+    chaseStep(cam, car, DT, env)
+    car.h = 1
+    chaseStep(cam, car, DT, env)
+    expect(cam.yaw).toBeGreaterThan(0); expect(cam.yaw).toBeLessThan(.2)
+    run(240, () => chaseStep(cam, car, DT, env))
+    expect(cam.yaw).toBeCloseTo(1, 4)
+    // (the short way round, across ±π)
+    car.h = 3.1; cam.yaw = -3.1
+    chaseStep(cam, car, DT, env)
+    expect(cam.yaw).toBeLessThan(-3.1)
+  })
+  test('a hill coming between pulls it in smoothly, not a step at a time, and it eases back out', () => {
+    const car = createCar(0, 0, 0, 0), cam = createChase()
+    let prev = null
+    for (let i = 0; i <= 40; i++) {
+      // (the hill's edge creeping towards the car, from 6 behind it to 4)
+      const edge = -6 + i * .05, hill = envOf({ ground: x => x < edge ? 5 : 0 })
+      chaseStep(cam, car, DT, hill)
+      if (prev !== null) expect(Math.abs(cam.x - prev)).toBeLessThan(.12)
+      prev = cam.x
+    }
+    expect(cam.x).toBeGreaterThan(-4.05)
+    // the hill gone: back out over a while, not at once
+    const open = envOf()
+    chaseStep(cam, car, DT, open)
+    expect(cam.x).toBeGreaterThan(-4.5)
+    run(120, () => chaseStep(cam, car, DT, open))
+    expect(cam.x).toBeCloseTo(-CHASE.back, 5)
   })
   test('a wall or a hill between it and the car pulls it in', () => {
     const env = envOf({ solids: [{ x: -4, z: 0, w: 1, d: 20, a: 0 }] }), car = createCar(0, 0, 0, 0), cam = createChase()

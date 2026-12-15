@@ -14,19 +14,15 @@ export const signSize = kind => SIZE[kind === 'e18' ? 'e18' : 'place']
 
 // the sign's metal parts into a Builder (M: the set's materials, metal), in its own frame
 export function buildSignFrame(b, M, kind) {
-  const [w, h] = signSize(kind), px = w / 2 - 1, top = FACE_Y + h / 2 - .5, depth = .09
+  const [w, h] = signSize(kind), px = w / 2 - 1, top = FACE_Y - h / 2 - .05, depth = .09
   for (const s of [-1, 1]) {
     const x = s * px, g = new THREE.CylinderGeometry(.15, .15, top, 12).translate(x, top / 2, 0)
     b.geometry(M.metal, g, ZINC, new THREE.Matrix4())
     // a cap, and the foot's collar
     b.geometry(M.metal, new THREE.CylinderGeometry(.17, .15, .08, 12).translate(x, top + .04, 0), PLATE, new THREE.Matrix4())
     b.geometry(M.metal, new THREE.CylinderGeometry(.24, .26, .14, 12).translate(x, .07, 0), 0x777b7d, new THREE.Matrix4())
-    // two clamps holding the plate (a flat strap round the post and a bolt head)
-    for (const dy of [-h * .3, h * .3]) {
-      const y = FACE_Y + dy
-      b.box(M.metal, PLATE, .34, .16, .26, x, y - .08, -depth / 2 - .1)
-      b.box(M.metal, 0x6d7274, .09, .09, .05, x, y - .04, -depth / 2 - .25)
-    }
+    // A flat socket supports the lower rim without piercing either printed face.
+    b.box(M.metal, PLATE, .42, .15, .32, x, top - .13, 0)
   }
   // the back plate (a thin box) and a rolled rim round its edge, front and back
   b.box(M.metal, PLATE, w, h, depth, 0, FACE_Y - h / 2, 0)
