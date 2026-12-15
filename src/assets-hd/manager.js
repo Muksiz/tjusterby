@@ -47,11 +47,12 @@ export function createHd(o) {
     if (index && roadsSeen === roads) return index
     for (const c of cells.values()) drop(c)
     cells.clear(); roadsSeen = roads
-    const houses = new Map(), grid = new Map(), add = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(v) }
+    const houses = new Map(), grid = new Map(), signs = new Map(), add = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(v) }
     for (const h of o.houses()) if (hasModel(h)) add(houses, key(cellOf(h.x), cellOf(h.z)), h)
+    for (const sg of o.signs?.() ?? []) add(signs, key(cellOf(sg.x), cellOf(sg.z)), sg)
     // roads: each by the cells its raw points touch (a cheap grid; the smoothed samples are only made for the cells wanted)
     roads.forEach((r, n) => { const seen = new Set(); for (const p of r.pts) { const k = key(cellOf(p[0]), cellOf(p[1])); if (!seen.has(k)) { seen.add(k); add(grid, k, n) } } })
-    return index = { houses, roads: grid, list: roads }
+    return index = { houses, roads: grid, list: roads, signs }
   }
   const treesOf = (ci, cj) => {
     const k = key(ci, cj)
@@ -84,7 +85,7 @@ export function createHd(o) {
     yield
     const around = near()
     const data = {
-      box: [x0, z0, x1, z1], houses: mine.map(h => ({ ...h, kind: h.kind ?? 'garage', y: h.y ?? ground(h.x, h.z) })), roads, trees, height: ground, roadD: o.roadD,
+      box: [x0, z0, x1, z1], houses: mine.map(h => ({ ...h, kind: h.kind ?? 'garage', y: h.y ?? ground(h.x, h.z) })), roads, trees, height: ground, roadD: o.roadD, signs: ix.signs.get(key(c.i, c.j)) ?? [], face: o.face,
       inHouse: (x, z, r = 0) => around.some(h => { const cs = Math.cos(h.a), sn = Math.sin(h.a), dx = x - h.x, dz = z - h.z, u = dx * cs - dz * sn, v = dx * sn + dz * cs; return Math.abs(u) < h.w / 2 + r && Math.abs(v) < h.d / 2 + r }),
     }
     const g = buildNew(data, { density: .5, seed: c.i * 7919 + c.j * 104729 })

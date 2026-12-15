@@ -16,6 +16,7 @@ import { treeModels, tall, leafTint, bothSides } from './vegetation.js'
 import { cover } from './groundcover.js'
 import { clumpGeometry } from '../world/plants.js'
 import { takePart } from './swap.js'
+import { buildSignFrame, faceGeometry, signMatrix } from './sign.js'
 
 export async function loadArea(url) {
   const data = await (await fetch(url)).json()
@@ -116,7 +117,8 @@ const NEEDLE_LIFT = [3.2, 2.2, 1]
 const hash = t => Math.abs(Math.floor(t.x * 31 + t.z * 17)) % 7
 
 // (the geometries the new set shares between its builds: made once)
-const GEO = { clump: [], flower: null, shrub: null }
+const GEO = { clump: [], flower: null, shrub: null, face: {} }
+const sharedFace = kind => GEO.face[kind === 'e18' ? 'e18' : 'place'] ??= faceGeometry(kind)
 
 // ---------- the new set ----------
 export function buildNew(data, { density = .55, seed = 9 } = {}) {
@@ -134,6 +136,17 @@ export function buildNew(data, { density = .55, seed = 9 } = {}) {
   const rb = new Builder()
   for (const r of data.roads) buildRoad(rb, r, M, data.height, { i0: r.i0, i1: r.i1 })
   const roadGroup = rb.group('hd road', { shadow: false }); group.add(roadGroup)
+  // road signs: the metal parts all in one builder, a face (own texture, from data.face) for each
+  if (data.signs?.length) {
+    const sb = new Builder(), sg = new THREE.Group(); sg.name = 'hd signs'
+    for (const sn of data.signs) {
+      const y = data.height(sn.x, sn.z), m = signMatrix(sn, y)
+      buildSignFrame(new Builder(), M, sn.kind).into(sb, m)
+      const mat = data.face?.(sn)
+      if (mat) { const f = new THREE.Mesh(sharedFace(sn.kind), mat); f.matrixAutoUpdate = false; f.matrix.copy(m); f.userData.shared = true; f.castShadow = false; sg.add(f) }
+    }
+    sg.add(sb.group('hd sign frames')); group.add(sg)
+  }
   // trees: an instanced mesh a kind and part
   const models = treeModels()
   const leafMat = M.leaf, barkMat = M.bark

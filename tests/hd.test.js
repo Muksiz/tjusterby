@@ -11,6 +11,7 @@ import { buildRoad, samples, roadPieces } from '../src/assets-hd/road.js'
 import { treeModels, REACH, tall } from '../src/assets-hd/vegetation.js'
 import { cover } from '../src/assets-hd/groundcover.js'
 import { Builder } from '../src/assets-hd/hdkit.js'
+import { buildSignFrame, faceGeometry, signMatrix, signSize, FACE_Y } from '../src/assets-hd/sign.js'
 import { roofKind, SKIRT } from '../src/assets-hd/palette.js'
 import { homeGeos } from '../src/assets/buildings/homes.js'
 import { HOME_STYLES } from '../src/assets/buildings/homeStyles.js'
@@ -349,5 +350,53 @@ describe('faces face the right way', () => {
     const b = new Builder(); b.box({ key: 'x' }, 0xffffff, 2, 3, 4, 1, 0, 2, { ry: .7 })
     const mid = new THREE.Vector3(1, 1.5, 2)
     expect(share(b, ['x'], t => t.n.dot(t.centre.clone().sub(mid)) > 0)).toBe(1)
+  })
+})
+
+describe('the gravel roads and the cobbled streets', () => {
+  const M = { asphalt: { key: 'asphalt' }, stone: { key: 'stone' }, paint: { key: 'paint' } }
+  const pts = Array.from({ length: 12 }, (_, i) => [i * 5, Math.sin(i / 3) * 4, 0])
+  for (const type of ['grus', 'sten']) test(`${type}: drawn at the old width, with no paint, and the pieces cover it`, () => {
+    const road = { type, w: type === 'grus' ? 4.8 : 6, pts }, b = new Builder(); buildRoad(b, road, M, () => -.5, { type })
+    expect(verts(b, 'paint').length).toBe(0)
+    const a = verts(b, 'asphalt'), h = road.w / 2, S = samples(pts)
+    expect(a.length).toBeGreaterThan(100)
+    expect(a.every(v => v.every(Number.isFinite))).toBe(true)
+    // the carriageway reaches both edges
+    const off = v => { let bd = Infinity, bo = 0; for (const p of S) { const d = Math.hypot(v[0] - p.x, v[2] - p.z); if (d < bd) { bd = d; bo = (v[0] - p.x) * p.rx + (v[2] - p.z) * p.rz } } return bo }
+    const os = a.map(off)
+    expect(Math.max(...os)).toBeGreaterThan(h - .1); expect(Math.min(...os)).toBeLessThan(-h + .1)
+    // (and pieces draw the same total as the whole road)
+    const parts = roadPieces(road).reduce((n, p) => { const c = new Builder(); buildRoad(c, road, M, () => -.5, { type, i0: p.i0, i1: p.i1 }); return n + verts(c, 'asphalt').length }, 0)
+    expect(parts).toBe(a.length)
+  })
+})
+
+describe('the road signs', () => {
+  const M = { metal: { key: 'metal' } }
+  for (const kind of ['e18', 'place']) test(`${kind}: the old sign's size and place: posts on the ground, a plate round the face, the face on both sides`, () => {
+    const [w, h] = signSize(kind), b = buildSignFrame(new Builder(), M, kind), v = verts(b, 'metal')
+    expect(v.length).toBeGreaterThan(300)
+    expect(v.every(p => p.every(Number.isFinite))).toBe(true)
+    const xs = v.map(p => p[0]), ys = v.map(p => p[1])
+    // the posts stand on the ground, the plate reaches the panel's top, nothing sticks out sideways past the rim
+    expect(Math.min(...ys)).toBeCloseTo(0, 1)
+    expect(Math.max(...ys)).toBeGreaterThan(FACE_Y + h / 2 - .05); expect(Math.max(...ys)).toBeLessThan(FACE_Y + h / 2 + .3)
+    expect(Math.max(...xs)).toBeGreaterThan(w / 2 - .05); expect(Math.max(...xs)).toBeLessThan(w / 2 + .5)
+    const face = faceGeometry(kind), p = face.attributes.position, nz = face.attributes.normal
+    expect(p.count).toBe(8); face.computeBoundingBox()
+    expect(face.boundingBox.max.x - face.boundingBox.min.x).toBeCloseTo(w, 5)
+    expect((face.boundingBox.max.y + face.boundingBox.min.y) / 2).toBeCloseTo(FACE_Y, 5)
+    // (the front looks along +z, the back along -z, each just clear of the plate)
+    const front = [...Array(8).keys()].filter(i => nz.getZ(i) > 0), back = [...Array(8).keys()].filter(i => nz.getZ(i) < 0)
+    expect(front.length).toBe(4); expect(back.length).toBe(4)
+    expect(front.every(i => p.getZ(i) > .05)).toBe(true); expect(back.every(i => p.getZ(i) < -.05)).toBe(true)
+  })
+  test('placed like the old one: on the ground at its point, turned by its heading', () => {
+    const m = signMatrix({ x: 10, z: -4, a: .7 }, 3), pos = new THREE.Vector3(), q = new THREE.Quaternion()
+    m.decompose(pos, q, new THREE.Vector3())
+    expect(pos.toArray()).toEqual([10, 3, -4])
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(q)
+    expect(f.x).toBeCloseTo(Math.sin(.7), 5); expect(f.z).toBeCloseTo(Math.cos(.7), 5)
   })
 })

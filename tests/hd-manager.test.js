@@ -66,8 +66,8 @@ describe('the high-detail set streams in round the camera', () => {
       if (Math.hypot(dx, dz) < FAR) expect(c.done).toBe(true)
     }
     expect(hd.group.visible).toBe(true)
-    // the old houses and trees take part; the old blocks, which have no new model yet, do not
-    expect(oldMat.fx.swap).toBeDefined(); expect(blockMat.fx.swap).toBeUndefined()
+    // the old houses, blocks and trees take part
+    expect(oldMat.fx.swap).toBeDefined(); expect(blockMat.fx.swap).toBeDefined()
     expect(swapUniforms.blend.value).toBe(1)
   })
 

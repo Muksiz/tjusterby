@@ -98,8 +98,13 @@ export function buildRoad(b, road, M, ground, { type = road.type ?? 'vag', i0 = 
     }
     // the carriageway in four strips (edge, wheel track, middle, wheel track, edge) so the vertex colour paints the wear
     const offs = [-h, -h * .62, -h * .3, 0, h * .3, h * .62, h]
-    const tones = [0xaeb0b4, 0xa6a8ac, 0xb4b6ba, 0xb4b6ba, 0xa6a8ac, 0xaeb0b4]
-    for (let k = 0; k < offs.length - 1; k++) strip(M.asphalt, row(offs[k], crown(offs[k])), row(offs[k + 1], crown(offs[k + 1])), tones[k], UV, i => i % 37 < 3 ? TINT.patch : tones[k])
+    // (a gravel road: pale packed gravel, darker wheel tracks and a rough, grassy middle; a cobbled street: grey-tan setts
+    // in a coarser pattern; the rest: worn asphalt)
+    const tones = type === 'grus' ? [0xb7ab95, 0x9a8f7b, 0xa79f7f, 0xa79f7f, 0x9a8f7b, 0xb7ab95]
+      : type === 'sten' ? [0xb9b4aa, 0xaaa59b, 0xb3aea4, 0xb3aea4, 0xaaa59b, 0xb9b4aa]
+        : [0xaeb0b4, 0xa6a8ac, 0xb4b6ba, 0xb4b6ba, 0xa6a8ac, 0xaeb0b4]
+    const scale = type === 'sten' ? UV * 2.2 : type === 'grus' ? UV * 1.6 : UV, patchTone = type === 'vag' || type === 'ramp' || type === 'motorvag' ? TINT.patch : null
+    for (let k = 0; k < offs.length - 1; k++) strip(M.asphalt, row(offs[k], crown(offs[k])), row(offs[k + 1], crown(offs[k + 1])), tones[k], scale, i => patchTone && i % 37 < 3 ? patchTone : tones[k])
   }
 
   // ---- the paint: a thin ribbon a hair above the surface, in worn runs ----
