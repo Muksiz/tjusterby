@@ -64,6 +64,19 @@ export const tagCar = (kind, lead = false) => {
   return g
 }
 
-// the kinds of a train's n cars (3 at least): the Lok, a car with a pantograph, plain ones and pantograph ones by turns,
-// the Bak
-export const trainKinds = n => ['lok', ...Array.from({ length: Math.max(1, n - 2) }, (_, i) => i % 2 ? 'vagn' : 'vagnp'), 'bak']
+// the kinds of a train's n cars (3 at least): the Lok, a car with a pantograph, plain ones and pantograph ones by turns
+// (PANTOGRAPHS of those at most, the rest plain), the Bak
+export const PANTOGRAPHS = 2
+export const trainKinds = n => {
+  let p = 0
+  return ['lok', ...Array.from({ length: Math.max(1, n - 2) }, (_, i) => i % 2 === 0 && p < PANTOGRAPHS ? (p++, 'vagnp') : 'vagn'), 'bak']
+}
+// how long a train is, by its number (the same each time): 4 cars to 7, LENGTHS the chance of each, fewer the longer
+export const LENGTHS = [[4, .35], [5, .28], [6, .21], [7, .16]]
+export const trainLength = i => {
+  // (an integer hash of its number: no pattern from one train to the next)
+  let h = Math.imul((i + 1) ^ 0x5bd1e995, 0x27d4eb2d); h ^= h >>> 15; h = Math.imul(h, 0x165667b1); h ^= h >>> 13
+  let u = (h >>> 0) / 4294967296
+  for (const [n, p] of LENGTHS) { if (u < p) return n; u -= p }
+  return LENGTHS.at(-1)[0]
+}

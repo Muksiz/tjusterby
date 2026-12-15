@@ -3,7 +3,7 @@
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { tagCar, trainKinds, PITCH, HALF, FLANGE } from '../src/assets/vehicles/train.js'
+import { tagCar, trainKinds, trainLength, LENGTHS, PANTOGRAPHS, PITCH, HALF, FLANGE } from '../src/assets/vehicles/train.js'
 import { PINS } from '../src/assets/vehicles/train-joints.js'
 import { RAIL_TOP, WIRE } from '../src/world/rail.js'
 import { MAT } from '../src/world/kit.js'
@@ -15,6 +15,22 @@ describe('the passenger train', () => {
     expect(trainKinds(3)).toEqual(['lok', 'vagnp', 'bak'])
     expect(trainKinds(6)).toEqual(['lok', 'vagnp', 'vagn', 'vagnp', 'vagn', 'bak'])
     expect(trainKinds(2)).toEqual(['lok', 'vagnp', 'bak'])
+  })
+  test('two cars with a pantograph at most, however long the train', () => {
+    expect(PANTOGRAPHS).toBe(2)
+    expect(trainKinds(7)).toEqual(['lok', 'vagnp', 'vagn', 'vagnp', 'vagn', 'vagn', 'bak'])
+    for (let n = 3; n <= 12; n++) expect(trainKinds(n).filter(k => k === 'vagnp').length).toBe(Math.min(2, Math.ceil((n - 2) / 2)))
+  })
+  test('every train 4 cars long at least, 7 at most; fewer the longer, 7 not rare; the same train the same length', () => {
+    const c = { 4: 0, 5: 0, 6: 0, 7: 0 }, N = 10000
+    for (let i = 0; i < N; i++) { const n = trainLength(i); expect(n).toBeGreaterThanOrEqual(4); expect(n).toBeLessThanOrEqual(7); c[n]++ }
+    expect(c[4]).toBeGreaterThan(c[5]); expect(c[5]).toBeGreaterThan(c[6]); expect(c[6]).toBeGreaterThan(c[7])
+    expect(c[7] / N).toBeGreaterThan(.12)
+    for (const [n, p] of LENGTHS) expect(Math.abs(c[n] / N - p)).toBeLessThan(.02)
+    expect(trainLength(3)).toBe(trainLength(3))
+    // (not in a pattern from one to the next: the first few not all alike, nor stepping round)
+    const first = Array.from({ length: 8 }, (_, i) => trainLength(i))
+    expect(new Set(first).size).toBeGreaterThan(1); expect(first.slice(0, 4)).not.toEqual(first.slice(4))
   })
   test('each car on two bogies, 90 mm apart as drawn, under its blue blocks; coupled at its ends', () => {
     expect(2 * HALF).toBeCloseTo(90 * .09940694393520395, 2)
