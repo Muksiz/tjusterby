@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tjusterby: old and high-detail assets</title>
+  <!-- A developer page on the dev server (bun run dev, then /compare.html), not part of the game or its build: the old
+       assets and the new high-detail set (src/assets-hd/) side by side, on the same spot of the real map. -->
+  <style>
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;font:13px/1.4 system-ui,sans-serif;color:#e8eee9;background:#1b2420;overflow:hidden}
+    canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+    #bar{position:absolute;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 10px;background:linear-gradient(#0d1411dd,#0d141100);z-index:3;pointer-events:none}
+    #bar>*{pointer-events:auto}
+    .grp{display:flex;gap:2px;background:#121a16cc;border-radius:8px;padding:2px}
+    .grp button{padding:5px 10px;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer;font:inherit}
+    .grp button.on{background:#3d7a55}
+    .grp button:hover:not(.on){background:#2c3b33}
+    .lab{position:absolute;top:52px;z-index:2;padding:3px 9px;border-radius:6px;background:#0d1411cc;font-weight:600;letter-spacing:.03em;pointer-events:none}
+    .lab small{font-weight:400;color:#9fb5a8;margin-left:6px}
+    #divider{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #0006;z-index:2;cursor:ew-resize;display:none}
+    #divider::after{content:"⟷";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:#fff;color:#123;display:grid;place-items:center;font-size:18px}
+    #trans{position:absolute;left:10px;bottom:10px;z-index:3;display:none;background:#121a16dd;border-radius:8px;padding:8px 12px;gap:10px;align-items:center}
+    #hint{position:absolute;left:10px;bottom:10px;z-index:2;color:#9fb5a8;text-shadow:0 1px 2px #000;pointer-events:none}
+    #err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:30px;z-index:5;background:#1b2420}
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <div class="grp" id="modes"><button data-mode="side">Side by side</button><button data-mode="split">Slider</button><button data-mode="swap">Swap</button></div>
+    <div class="grp" id="views"><button data-view="map">Map</button><button data-view="drive">Driving</button><button data-view="walk">First person</button><button data-view="close">Close-up</button><button data-view="trees">Trees</button></div>
+    <div class="grp" id="times"><button data-time="day">Day</button><button data-time="dusk">Dusk</button><button data-time="night">Night</button></div>
+    <div class="grp"><button id="wire">Wireframe</button></div>
+  </div>
+  <div class="lab" id="labL" style="left:10px">OLD<small id="statL"></small></div>
+  <div class="lab" id="labR" style="right:10px">HIGH DETAIL<small id="statR"></small></div>
+  <div id="divider"></div>
+  <div id="trans"><button id="play" style="padding:4px 10px">Play</button><label>Blend <input id="blend" type="range" min="0" max="1" step=".01" value="1"></label><label>Near <input id="near" type="range" min="2" max="120" step="1" value="26"></label><label>Far <input id="far" type="range" min="4" max="160" step="1" value="48"></label><span id="tinfo"></span></div>
+  <div id="hint">Drag to orbit · wheel to zoom · right-drag to pan</div>
+  <div id="err"><div><h2>This page needs WebGPU or WebGL 2</h2><p id="errmsg"></p></div></div>
+  <script type="module" src="./src/assets-hd/compare.js"></script>
+</body>
+</html>
