@@ -32,6 +32,19 @@ export function beamAlpha(u, v) {
   return 1 - Math.exp(-1.6 * ((cones + spill) * along * fan + glow))
 }
 
+// Player low beams share one wide foreground pool. The long central
+// lobe fades sooner on the oncoming side and sweeps up the right verge.
+export function dippedAlpha(u, v) {
+  if (u <= 0 || u >= 1 || Math.abs(v) >= 1) return 0
+  const spread = .24 + .74 * Math.sqrt(u)
+  const edge = 1 - smooth(.48, 1, Math.abs(v) / spread)
+  const reach = .69 + .3 * smooth(-.12, .33, v)
+  const cutoff = 1 - smooth(.55 * reach, reach, u + .26 * v * v)
+  const core = Math.exp(-(((v - .07 * u) / (.21 + .25 * u)) ** 2))
+  const pool = .6 * Math.exp(-(((u - .21) / .32) ** 2))
+  return smooth(0, .085, u) * edge * cutoff * (pool + .38 * core)
+}
+
 // the tones: old cars' warm, yellowish halogen lamps, and the cool white of modern ones. lamp: the lamp's glass by day,
 // glow: its emissive light, beam: the light on the road (and the glare)
 export const TONE = {

@@ -25,8 +25,8 @@ export const KMH = 1.35 * 3.6
 // the most sideways acceleration steering asks for at speed, and how fast the wheel follows the keys; grades, steps and
 // drops as the walker's; bounce: how much of its speed a car keeps backwards off a wall it hits head on
 export const CAR = {
-  r: .95, axle: 1.35, wheelbase: 2.7, top: M5.top / KMH, back: 7, rev: 4.5, brake: 18,
-  coast: 1.2, drag: .0025, steer: .6, steerV: 5, grip: 9, steerK: 8, grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8,
+  r: .95, axle: 1.35, wheelbase: 2.7, top: M5.top / KMH, back: 7, rev: 4.5, brake: 10.36 * 3.6 / KMH,
+  coast: 1.2, drag: .0025, steer: .6, steerV: 5, grip: 9, grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8,
 }
 // The follow camera: how far behind and above the car (back a little further at speed: far), the point it looks
 // at (up from the car's middle and ahead of it), how fast it swings round behind the car as it turns (1/s), how fast
@@ -35,8 +35,7 @@ export const CAR = {
 // whatever the speed or the frame rate. Its height rides on a softer spring of its own (ride, rad/s) over the car's,
 // following how fast the car climbs eased at rise (1/s): steady up a grade, it rounds off the jolts the car takes where
 // the road's line has corners.
-export const CHASE = { back: 6.2, far: .2, up: 2.4, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8, jolt: .28 }
-const JOLT = .24
+export const CHASE = { back: 6.2, far: .2, up: 2.4, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8 }
 // the speed (km/h) from which it sits no further back
 const FAR_AT = 200
 // Deep water: the walker and the car go no deeper than this
@@ -124,7 +123,7 @@ export function solidGrid(list, C = 16) {
 // ground(x, z): the ground as drawn; roads: the streets (roadgraph.js: each { line: [[x, z] with .y and maybe .w], w }).
 // at(x, z, top): the highest of the ground and the road surfaces there that is no higher than top (the ground counts
 // whatever its height: a hill is climbed or not by the grade); deck(y, x, z): whether y is a road's deck over the ground
-export function createSurface({ ground, roads = [], C = 8 }) {
+export function createSurface({ ground, roads = [], segments, C = 8 }) {
   const cells = new Map(), key = (i, j) => i * 131071 + j
   let stamp = 0
   for (const r of roads) {
@@ -135,7 +134,7 @@ export function createSurface({ ground, roads = [], C = 8 }) {
       const hw = Math.max(a.w ?? r.w, b.w ?? r.w) / 2
       if (!(hw > 0)) continue
       const dx = b[0] - a[0], dz = b[1] - a[1]
-      const p = { ax: a[0], az: a[1], ay: a.y, by: b.y, dx, dz, l2: dx * dx + dz * dz, hw2: hw * hw, road }
+      const p = { ax: a[0], az: a[1], ay: a.y, by: b.y, dx, dz, l2: dx * dx + dz * dz, hw2: hw * hw, road, gravel: (segments?.[b.seg]?.type ?? r.type) === 'grus' }
       for (let ci = Math.floor((Math.min(a[0], b[0]) - hw) / C); ci <= Math.floor((Math.max(a[0], b[0]) + hw) / C); ci++)
         for (let cj = Math.floor((Math.min(a[1], b[1]) - hw) / C); cj <= Math.floor((Math.max(a[1], b[1]) + hw) / C); cj++) {
           const k = key(ci, cj)
@@ -151,8 +150,10 @@ export function createSurface({ ground, roads = [], C = 8 }) {
     // segments only where none of them is beside the point, on the outside of a bend. With the ends always counted, the
     // segment ahead, its end higher on a climb, won wherever segments are shorter than the road is wide: the motorway's
     // surface was a staircase, a jolt every 1.5 units under a car at speed)
-    at(x, z, top = Infinity) {
-      let best = ground(x, z)
+    at(x, z, top = Infinity, contact = null) {
+      // A bare height field (no road network) is a uniform test track.
+      if (contact) contact.surface = roads.length ? 'ground' : 'asphalt'
+      let best = ground(x, z), roadY = -Infinity
       const cell = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
       if (!cell) return best
       const now = ++stamp
@@ -166,13 +167,18 @@ export function createSurface({ ground, roads = [], C = 8 }) {
         if (y > top) continue
         const r = p.road
         if (r.stamp !== now) { r.stamp = now; r.beside = -Infinity; r.ends = -Infinity }
-        if (u === t) { if (y > r.beside) r.beside = y }
-        else if (y > r.ends) r.ends = y
+        if (u === t) {
+          if (y > r.beside) { r.beside = y; r.gravel = p.gravel }
+        } else if (y > r.ends) { r.ends = y; r.endGravel = p.gravel }
       }
       for (let i = 0; i < cell.length; i++) {
         const r = cell[i].road
         if (r.stamp !== now) continue
         const y = r.beside > -Infinity ? r.beside : r.ends
+        if (contact && y >= best - .08 && y >= roadY) {
+          roadY = y
+          contact.surface = (r.beside > -Infinity ? r.gravel : r.endGravel) ? 'gravel' : 'asphalt'
+        }
         if (y > best) best = y
       }
       return best
@@ -257,7 +263,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // heading h: the car's nose points (cos h, -sin h) on the ground, as a three.js model with its nose on +x turned h about
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
-export const createCar = (x, z, y, h = 0) => ({ x, y, z, h, v: 0, steer: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox() })
+export const createCar = (x, z, y, h = 0) => ({ x, y, z, h, v: 0, slip: 0, skid: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox() })
 export const carHeading = yaw => yaw + Math.PI / 2
 export const walkerYaw = h => h - Math.PI / 2
 
@@ -265,13 +271,29 @@ export const walkerYaw = h => h - Math.PI / 2
 // of radius wheelbase / tan(steer) at v asks for v² / radius sideways)
 export const steerMax = v => Math.min(CAR.steer / (1 + Math.abs(v) / CAR.steerV), Math.atan(CAR.wheelbase * CAR.grip / (v * v)))
 
+// A/D move a virtual rack between -1 and 1. Short taps use the fine
+// centre of the curve. Unwinding and crossing centre take less time than
+// winding on lock, particularly when catching the rear of the car.
+export function steerStep(car, key, v, dt, handbrake = false) {
+  const input = -clamp(key, -1, 1)
+  const speed = Math.min(1, Math.abs(v) / 40)
+  const catchSlide = v > 0 && input * car.slip < 0
+  const reversing = input * car.lock < 0
+  const rate = !input ? 5.8 : reversing ? 10 : catchSlide ? 6.5 : 1 / (.29 + .22 * speed)
+  car.lock += clamp(input - car.lock, -rate * dt, rate * dt)
+  const centre = .62 - .29 * speed
+  const rack = car.lock * (centre + (1 - centre) * Math.abs(car.lock))
+  const assist = !input && !handbrake && v > 3 ? clamp(car.slip * .52, -.24, .24) : 0
+  car.steer = clamp(rack - assist * (1 - Math.abs(rack)), -1, 1) * steerMax(v)
+}
+
 // the acceleration for input { f (1 gas, -1 brake or reverse) } at speed v (units: a unit is 3.6 / KMH metres)
-export function carAccel(f, v) {
+export function carAccel(f, v, pedal = 1) {
   if (f > 0) {
     if (v < 0) return CAR.brake
-    return v < CAR.top ? pull(v * KMH) * 3.6 / KMH : 0
+    return pull(v * KMH, pedal) * 3.6 / KMH
   }
-  if (f < 0) return v > 0 ? -CAR.brake : -CAR.rev * Math.max(0, 1 + v / CAR.back)
+  if (f < 0) return v > 0 ? -CAR.brake : -CAR.rev * pedal * Math.max(0, 1 + v / CAR.back)
   return 0
 }
 
@@ -279,42 +301,74 @@ export function carAccel(f, v) {
 // (at speed in several short steps, so a thin wall is never jumped over between two frames)
 export function driveStep(car, input, dt, env) {
   if (!(dt > 0)) return false
-  const n = Math.max(1, Math.ceil(Math.abs(car.v) * dt / STRIDE))
+  env.surface.at(car.x, car.z, car.y + CAR.step, car)
+  car.wet = clamp(env.wet ?? 0, 0, 1)
+  car.winter = clamp(env.winter ?? 0, 0, 1)
+  const base = car.surface === 'asphalt' ? 1 : car.surface === 'gravel' ? .74 : .61
+  car.grip = base * (1 - .32 * car.wet) * (1 - .55 * car.winter)
+  const n = Math.max(1, Math.ceil(60 * dt), Math.ceil(Math.abs(car.v) * dt / STRIDE))
   let hit = false
-  for (let i = 0; i < n; i++) hit = moveStep(car, input, dt / n, env) || hit
+  for (let i = 0; i < n; i++) {
+    const braking = input.f * car.v < 0
+    hit = moveStep(car, input, dt / n, env) || hit
+    if (braking && !car.v) break // never start reversing within the same braking frame
+  }
   return hit
 }
 // the furthest the car moves in one step
 const STRIDE = .6
-// the pitch's kick (rad/s) at a change up
-const SHIFT_NOD = .45
 function moveStep(car, input, dt, env) {
   // the speed: gas, brakes, reverse, and rolling to a stop
   let v = car.v
-  const box = car.box, shifts = box.shifts
-  boxStep(box, v * KMH, input.f, dt)
-  car.throttle = input.f
-  // (a change up: the nose nods as the pull drops out and comes back)
-  if (box.shifts !== shifts && box.up && input.f > 0) car.vp -= SHIFT_NOD
-  let a = carAccel(input.f, v)
-  if (input.f > 0 && v >= 0 && box.age < M5.shiftTime) a *= .25
+  const hand = input.handbrake
+  boxStep(car.box, v * KMH, input.f, dt, hand)
+  car.throttle = Math.sign(input.f) * car.box.drive
+  const demand = carAccel(input.f, v, car.box.drive * (car.box.launch ? 1.075 : 1))
+  const braking = demand * v < 0
+  // Fit average braking to Car and Driver’s G90 stops from 70 and 100 mph.
+  // Hold the fitted force beyond the measured range.
+  const brake = CAR.brake - .00025 * Math.min(45, Math.abs(v) * KMH / 3.6) ** 2 * 3.6 / KMH
+  const limit = (braking ? brake : CAR.grip) * car.grip
+  const a = hand ? 0 : clamp(demand, -limit, limit)
   // (gas held at the top speed keeps it there)
-  if (a || input.f > 0) v += a * dt
+  if (a || (!hand && input.f > 0)) v += a * dt
   else {
-    const slow = (CAR.coast + CAR.drag * v * v) * dt
+    const slow = (CAR.coast + CAR.drag * v * v + (hand ? 9 * car.grip : 0)) * dt
     v = Math.abs(v) <= slow ? 0 : v - Math.sign(v) * slow
   }
   // (braking stops at zero; holding the key on goes into reverse, or forward, from there)
   if (input.f < 0 && car.v > 0 && v < 0) v = 0
   if (input.f > 0 && car.v < 0 && v > 0) v = 0
   v = clamp(v, -CAR.back, CAR.top)
-  // the wheel follows the keys, less lock the faster it goes
-  const want = -clamp(input.s, -1, 1) * steerMax(v)
-  car.steer += (want - car.steer) * (1 - Math.exp(-CAR.steerK * dt))
-  const h = car.h + v * Math.tan(car.steer) / CAR.wheelbase * dt
-  const fx = Math.cos(h), fz = -Math.sin(h)
-  // where it would be: the middle moved along the new heading, then out of the solids (both circles)
-  let x = car.x + fx * v * dt, z = car.z + fz * v * dt, pushed = 0, px = 0, pz = 0
+  steerStep(car, input.s, v, dt, hand)
+  // Front grip limits the path. Soften the last third of the steering
+  // range into understeer instead of turning excess lock into rear yaw.
+  const speed = Math.abs(v), turn = v * Math.tan(car.steer) / CAR.wheelbase
+  // AWD spreads drive torque, preserving more steering grip under power.
+  const effort = Math.abs(a) / (braking ? CAR.brake : 2 * CAR.grip)
+  const lateral = CAR.grip * car.grip * (hand ? .26 : Math.sqrt(Math.max(.22, 1 - effort * effort)))
+  const maxTurn = lateral / Math.max(1, speed)
+  const load = Math.abs(turn) / maxTurn
+  const excess = Math.max(0, load - .7)
+  const corner = Math.min(load, .7) + .3 * excess / (.3 + excess)
+  const path = car.h - car.slip + Math.sign(turn) * corner * maxTurn * dt
+
+  // Keep the rear planted through ordinary bends. Full power can nudge
+  // it loose at the limit, but locking the rear wheels starts a drift.
+  const rolling = clamp((speed - 2) / 6, 0, 1)
+  const power = clamp((car.throttle - .7) / .3, 0, 1)
+  const rear = hand ? Math.min(.8, load * .32) : .06 * power * clamp(load - 1, 0, 1)
+  const target = Math.sign(turn) * rolling * rear * Math.min(1, 25 / Math.max(1, speed))
+  const response = hand ? 5 + 2 * (1 - car.grip) : 2 + 3 * car.grip
+  const slip = car.slip + (target - car.slip) * (1 - Math.exp(-dt * response))
+  car.slip = slip
+  const h = path + slip
+  car.skid = Math.min(1, Math.abs(slip) * 1.8 + (hand || braking ? rolling * .64 : 0) +
+    Math.max(0, Math.abs(demand) - limit) / CAR.grip + .3 * Math.max(0, Math.abs(turn) * speed / CAR.grip - .7))
+  v *= Math.exp(-dt * Math.abs(slip) * .32)
+  const fx = Math.cos(h), fz = -Math.sin(h), vx = Math.cos(path), vz = -Math.sin(path)
+  const travel = (braking ? (car.v + v) * .5 : v) * dt
+  let x = car.x + vx * travel, z = car.z + vz * travel, pushed = 0, px = 0, pz = 0
   for (let pass = 0; pass < 2; pass++) {
     let moved = false
     for (let sgn = 1; sgn >= -1; sgn -= 2) {
@@ -331,7 +385,7 @@ function moveStep(car, input, dt, env) {
     car.x = x; car.z = z; car.h = h
     if (pushed) {
       // (off a wall: the speed into it lost, some back off it head on; along it, it slides on)
-      const pl = Math.hypot(px, pz), nx = px / pl, nz = pz / pl, into = (fx * nx + fz * nz) * Math.sign(v)
+      const pl = Math.hypot(px, pz) || 1, nx = px / pl, nz = pz / pl, into = (vx * nx + vz * nz) * Math.sign(v)
       if (into < 0) v *= 1 + into * (1 + CAR.bounce)
       car.hit = Math.max(car.hit, -into)
     }
@@ -342,6 +396,7 @@ function moveStep(car, input, dt, env) {
     v = Math.abs(v) > 3 ? -v * CAR.bounce : 0
     if (!solidAt(env, car.x, car.z, fx, fz) && groundOk(car, env, car.x, car.z, fx, fz, 0, 0)) car.h = h
   }
+  if (pushed || car.blocked || !v) car.slip = 0
   car.v = v
   car.hit = Math.max(0, car.hit - dt * 2)
   settle(car, env, dt)
@@ -422,18 +477,17 @@ function blocked(u) {
 }
 export function chaseStep(cam, car, dt, env) {
   const fx = Math.cos(car.h), fz = -Math.sin(car.h)
+  const heading = car.h - .64 * (car.slip ?? 0)
   const fresh = cam.fresh || !(dt > 0)
-  if (fresh) { cam.yaw = car.h; cam.pull = 1; cam.base = car.y; cam.vb = cam.rate = car.vy ?? 0; cam.fresh = false }
+  if (fresh) { cam.yaw = heading; cam.pull = 1; cam.base = car.y; cam.vb = cam.rate = car.vy ?? 0; cam.fresh = false }
   else {
-    cam.yaw += wrap(car.h - cam.yaw) * (1 - Math.exp(-CHASE.turn * dt))
+    cam.yaw += wrap(heading - cam.yaw) * (1 - Math.exp(-CHASE.turn * dt))
     cam.rate += ((car.vy ?? 0) - cam.rate) * (1 - Math.exp(-CHASE.rise * dt))
     cam.base = spring(cam.base, cam.vb, car.y, cam.rate, CHASE.ride, dt); cam.vb = _sp.v
   }
   // behind the car, turned round it by the orbit, raised by the tilt; a little further back the faster it goes
   const a = cam.yaw + Math.PI + cam.orbit, bx = Math.cos(a), bz = -Math.sin(a)
-  // (and at a change of gear the car drops back towards it for a moment, then pulls away again)
-  const box = car.box, jolt = box.shifts && box.age < JOLT && !cam.still ? Math.sin(Math.PI * box.age / JOLT) * CHASE.jolt : 0
-  const sp = Math.min(1, Math.abs(car.v) * KMH / FAR_AT), dist = CHASE.back * (1 + CHASE.far * sp * sp) - jolt
+  const sp = Math.min(1, Math.abs(car.v) * KMH / FAR_AT), dist = CHASE.back * (1 + CHASE.far * sp * sp)
   const back = dist * Math.cos(cam.tilt), up = CHASE.up + dist * Math.sin(cam.tilt)
   const px = car.x, py = cam.base + CHASE.look, pz = car.z
   _l.px = px; _l.py = py; _l.pz = pz; _l.dx = bx * back; _l.dy = up - CHASE.look; _l.dz = bz * back; _l.env = env

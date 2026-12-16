@@ -5,7 +5,7 @@ import { materialReference, attribute, positionLocal, uv, vec3, vec4, float, flo
 import { standardMat } from '../../world/material.js'
 import { lerp } from '../../world/geo.js'
 import { MAT, part, merge, box } from '../../world/kit.js'
-import { beamAlpha, BEAM_W, TONE, PARK, BEAM_ROWS, beamGround } from '../../world/beam.js'
+import { beamAlpha, dippedAlpha, BEAM_W, TONE, PARK, BEAM_ROWS, beamGround } from '../../world/beam.js'
 
 // amber glow (additive sprites) for the indicators and the cruise's flashers, so they read from far off
 let _glow = null
@@ -29,21 +29,26 @@ function redGlow() {
 // (userData.flare) when the high beams are flashed; headlights(o, night, high) sets them every frame (high: 0..1). Old
 // vehicles light warm yellow, modern ones white (TONE, lampTone). The instanced cars (the background traffic, the
 // cruise) have the quad in one geometry (beamPair), tinted per car, whose opacity follows the night (beamNight)
-let _beamTex = null, _flareTex = null
+let _beamTex = null, _dippedTex = null, _flareTex = null
 // (in BEAM_ROWS rows along it, eight: two vec4s in the shader, each laid on the road where it lies: beamGround in
 // beam.js, onRoad below)
 const BEAM_GEO = new THREE.PlaneGeometry(1, 1, BEAM_ROWS - 1, 1).rotateX(-Math.PI / 2).translate(.5, 0, 0)
-function beamTex() {
-  if (_beamTex) return _beamTex
+function beamTex(dipped) {
+  const cached = dipped ? _dippedTex : _beamTex
+  if (cached) return cached
+  const alpha = dipped ? dippedAlpha : beamAlpha
   // along x from the lamps (left) to the far end; the canvas's rows run from the model's -z (top) to +z (its right)
   const W = 128, H = 96, cv = document.createElement('canvas'); cv.width = W; cv.height = H
   const g = cv.getContext('2d'), img = g.createImageData(W, H)
   for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) {
-    const a = beamAlpha((i + .5) / W, ((j + .5) / H) * 2 - 1)
+    const a = alpha((i + .5) / W, ((j + .5) / H) * 2 - 1)
     const k = (j * W + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = a * 255
   }
   g.putImageData(img, 0, 0)
-  return _beamTex = new THREE.CanvasTexture(cv)
+  const texture = new THREE.CanvasTexture(cv)
+  if (dipped) _dippedTex = texture
+  else _beamTex = texture
+  return texture
 }
 function flareTex() {
   if (_flareTex) return _flareTex
@@ -83,8 +88,8 @@ function onRoad(m, H0, H1, D0, D1) {
 // how much nearer the camera a beam is drawn than where it lies: BEAM_PULL world units, and BEAM_PULL_K of its distance
 const BEAM_PULL = .5, BEAM_PULL_K = .002
 const ROWS = ['bH0', 'bH1', 'bD0', 'bD1']
-const beamMat = (color = 0xffffff) => {
-  const m = new THREE.MeshBasicMaterial({ map: beamTex(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
+const beamMat = (color = 0xffffff, dipped = false) => {
+  const m = new THREE.MeshBasicMaterial({ map: beamTex(dipped), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
   m.userData.rows = Object.fromEntries(ROWS.map(n => [n, new THREE.Vector4(0, 0, 0, 0)]))
   // Three reuses the first beam’s shader graph. Resolve the rows from the material being drawn.
   onRoad(m, ...ROWS.map(n => materialReference(`userData.rows.${n}`, 'vec4')))
@@ -111,12 +116,14 @@ function beamRows(m, i, e, x0, len, lift, lamp, ground) {
 function beamRowsDone(m) { for (const a of ['bH0', 'bH1', 'bD0', 'bD1']) m.geometry.attributes[a].needsUpdate = true }
 // (lamp: the lamps' own faces' x, where the glares sit, when they are set back from the front, as a train's are in its
 // nose; the beam starts at the front all the same)
-function addBeams(g, front, z, y, old = false, lamp = null) {
-  const beam = new THREE.Mesh(BEAM_GEO, beamMat()); beam.position.set(front + .2, .15, 0); beam.visible = false; beam.raycast = noPick
+function addBeams(g, front, z, y, old = false, lamp = null, dipped = false) {
+  g.userData.dipped = dipped
+  g.userData.beamLamp = [front, y]
+  const beam = new THREE.Mesh(BEAM_GEO, beamMat(0xffffff, dipped)); beam.position.set(front + .2, .15, 0); beam.visible = false; beam.raycast = noPick
   const fm = new THREE.SpriteMaterial({ map: flareTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
   const flare = [z, -z].map(zz => { const q = new THREE.Sprite(fm); q.position.set(lamp ?? front + .2, y, zz); q.visible = false; q.raycast = noPick; return q })
   g.add(beam, ...flare)
-  g.userData.beam = [beam]; g.userData.beamW = z * BEAM_W; g.userData.flare = flare
+  g.userData.beam = [beam]; g.userData.beamW = dipped ? 15 : z * BEAM_W; g.userData.flare = flare
   lampTone(g, old)
 }
 // light a model's lamps, beam and glare old (warm) or modern (white); userData.lamps: its front lamps' meshes
@@ -138,14 +145,15 @@ export function headlights(o, night, high = 0, park = 0, ground = null) {
   const ud = o.userData
   if (!ud.beam) return
   const on = (night > .05 && park < 1) || high > 0
-  if (on) ud.beam[0].material.opacity = night * BEAM_NIGHT * (1 - park) + high * BEAM_HIGH
+  if (on) ud.beam[0].material.opacity = night * (ud.dipped ? .32 : BEAM_NIGHT) * (1 - park) + high * BEAM_HIGH
   if (ud.lamps) for (const l of ud.lamps) l.material = lampMat(ud.old, park > .5)
-  for (const b of ud.beam) { b.visible = on; if (on) b.scale.set(lerp(BEAM_L, 24, high), 1, ud.beamW * lerp(1, 1.25, high)) }
+  for (const b of ud.beam) { b.visible = on; if (on) b.scale.set(ud.dipped ? 42 : lerp(BEAM_L, 24, high), 1, ud.beamW * lerp(1, 1.25, high)) }
   if (on) {
     const b = ud.beam[0], R = b.material.userData.rows
     if (ground && b.parent === o) {
       o.updateMatrix()
-      rowsOn(o.matrix.elements, b.position.x, b.scale.x, b.position.y, [b.position.x - .2, ud.flare[0].position.y], ground)
+      ud.beamLamp[0] = b.position.x - .2
+      rowsOn(o.matrix.elements, b.position.x, b.scale.x, b.position.y, ud.beamLamp, ground)
       R.bH0.set(_H[0], _H[1], _H[2], _H[3]); R.bH1.set(_H[4], _H[5], _H[6], _H[7]); R.bD0.set(_D[0], _D[1], _D[2], _D[3]); R.bD1.set(_D[4], _D[5], _D[6], _D[7])
       R.laid = true
     } else if (R.laid) { R.bH0.set(0, 0, 0, 0); R.bH1.set(0, 0, 0, 0); R.bD0.set(0, 0, 0, 0); R.bD1.set(0, 0, 0, 0); R.laid = false }

@@ -1,4 +1,4 @@
-// Sound: everything is synthesised with the Web Audio API (no audio files, no external requests).
+// Sound: Web Audio effects and ambience. The M5 also loads local recordings when driven.
 // sfx(name) plays an effect. ambient(state, dt) is called by the game loop with what the camera hears
 // (world/listen.js): beds of sea, leaves, crickets, road and data-centre hum that never start or stop, only
 // glide up and down, and buses that gulls, birdsong, owls and passing cars play into, which glide the same
@@ -6,6 +6,7 @@
 // the settings. Nothing plays until the player has clicked or pressed a key (browsers require that), and
 // nothing at all while master volume is zero.
 let ctx = null, master = null, sfxBus = null, ambBus = null, ambDuck = null, radioBus = null, noiseBuf = null, brownBuf = null
+let engineBus = null
 const vol = { master: 1, sfx: 1, amb: 1, radio: .7 }
 const MASTER = .55
 // sliders are linear, ears are not
@@ -31,6 +32,7 @@ function init() {
   // white noise, and brown noise (white, integrated) for the deep rumbles; long enough not to be heard looping
   const n = ctx.sampleRate * 7
   noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate); brownBuf = ctx.createBuffer(1, n, ctx.sampleRate)
+  engineBus = { ctx, out: sfxBus, noise: noiseBuf }
   const d = noiseBuf.getChannelData(0), b = brownBuf.getChannelData(0)
   let y = 0
   for (let i = 0; i < n; i++) { d[i] = Math.random() * 2 - 1; y = (y + .02 * d[i]) / 1.02; b[i] = y * 3.5 }
@@ -57,7 +59,7 @@ const ready = () => vol.master > 0 && ctx && ctx.state === 'running'
 // overall (for the newsreader's voice, which does not go through Web Audio); and the ambience ducked or not
 export const audio = () => ready() ? { ctx, out: radioBus, noise: noiseBuf } : null
 // for the player's engine (enginesound.js): the effects' bus, while sound can play
-export const engineAudio = () => ready() ? { ctx, out: sfxBus, noise: noiseBuf } : null
+export const engineAudio = () => ready() ? engineBus : null
 export const radioLevel = () => curve(vol.master) * curve(vol.radio)
 export function duckAmb(d) { if (ctx) ambDuck.gain.setTargetAtTime(d ? .45 : 1, now(), .6) }
 
