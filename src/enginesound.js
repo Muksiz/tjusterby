@@ -2,7 +2,7 @@
 // listener independent of the gearbox so the camera can move into the cabin.
 import layout from './m5bank.json'
 import { M5 } from './world/m5drive.js'
-import { CAR } from './world/walk.js'
+import { CAR, KMH } from './world/walk.js'
 
 // The bake script consumes the same durations. Offsets are in seconds
 // because decodeAudioData resamples the WAV to the device rate.
@@ -117,10 +117,15 @@ function build({ ctx, out, noise }, cabin, buffer, boxAtEntry, rnd) {
     intake.frequency.setTargetAtTime((cabin ? 640 : 950) + load * (cabin ? 2300 : 9600) + revs * 900, t, .045)
     const loose = car.surface !== 'asphalt', snow = car.winter
     const rolling = Math.sqrt(speed), slip = car.skid * Math.min(1, speed * 12)
+    // A brief chirp as launch control hooks up over the first 12 km/h.
+    const kmh = car.v * KMH
+    const chirp = box.launch && box.drive > 0 && kmh > 0 && kmh < 12
+      ? .36 * Math.sin(Math.PI * kmh / 12) : 0
+    const squeal = Math.max(slip, chirp)
     road.filter.frequency.setTargetAtTime((cabin ? 165 : 530) * (1 + car.wet - .42 * snow), t, .12)
     road.level.gain.setTargetAtTime(rolling * (.1 + .26 * speed + .1 * car.wet), t, .15)
-    scrub.filter.frequency.setTargetAtTime(740 + 380 * slip + 180 * speed + 35 * Math.sin(37 * t), t, .025)
-    scrub.level.gain.setTargetAtTime(slip * (loose ? .22 : 1) * (1 - .8 * snow) * (cabin ? .78 : 1.65), t, .04)
+    scrub.filter.frequency.setTargetAtTime(740 + 380 * squeal + 180 * speed + 35 * Math.sin(37 * t), t, .025)
+    scrub.level.gain.setTargetAtTime(squeal * (loose ? .22 : 1) * (1 - .8 * snow) * (cabin ? .78 : 1.65), t, .04)
     grit.filter.frequency.setTargetAtTime((car.surface === 'ground' ? 510 : 2100) * (cabin ? .48 : 1) * (1 - .62 * snow), t, .1)
     grit.level.gain.setTargetAtTime((rolling + slip) * (loose ? .24 : .095 * (car.wet + snow)), t, .065)
     turbo.filter.frequency.setTargetAtTime(1500 + 3000 * revs, t, .1)

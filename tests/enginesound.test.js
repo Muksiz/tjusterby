@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { createEngineSound } from '../src/enginesound.js'
-import { createCar } from '../src/world/walk.js'
+import { createCar, KMH } from '../src/world/walk.js'
 import layout from '../src/m5bank.json'
 import { boxStep } from '../src/world/m5drive.js'
 
@@ -131,4 +131,26 @@ test('tyre squeal tracks a skid, softens on snow and stops at rest', async () =>
   car.v = 0
   sound.update(car)
   expect(scrub.value).toBe(0)
+})
+
+test('launch control chirps briefly after release, never while staged or on a normal start', async () => {
+  const { sound, car, sources } = fixture()
+  sound.update(car)
+  await Promise.resolve()
+  sound.update(car)
+  const scrub = sources.find(s => s.to.Q?.value === 16).to.to.gain
+  function step(kmh, handbrake = false) {
+    car.v = kmh / KMH
+    boxStep(car.box, kmh, 1, 1 / 60, handbrake)
+    sound.update(car)
+    return scrub.value
+  }
+  expect(step(6)).toBe(0)
+  for (let i = 0; i < 60; i++) expect(step(0, true)).toBe(0)
+  expect(car.box.launch).toBe(true)
+  const peak = step(6)
+  expect(peak).toBeGreaterThan(0)
+  expect(peak).toBeLessThan(.7)
+  expect(step(10)).toBeLessThan(peak)
+  expect(step(13)).toBe(0)
 })
