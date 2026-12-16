@@ -24,7 +24,7 @@ export const TYPES = {
   sten: { name: 'Kullerstensgata', w: 6, kind: 'road', lane: 1.5, radius: 10 },
   vag: { name: 'Landsväg', w: 5, kind: 'road', lane: 1.3, radius: 10 },
   // (park: a parking lane each side between the pavement and the traffic: parkingBays)
-  gata: { name: 'Stadsgata', w: 13, kind: 'road', lane: 2.1, radius: 12, park: { pave: 1.1, lane: 2.2, bay: 5.6 } },
+  gata: { name: 'Stadsgata', w: 15, kind: 'road', lane: 3.1, radius: 12, park: { pave: 1.1, lane: 2.2, bay: 5.6 } },
   // (two lanes each way: everyone keeps to the right one, lane, where the ramps' tips are; fast: the left one, for
   // overtaking, vehicles.js)
   motorvag: { name: 'Motorväg', w: 11, kind: 'e18', lane: 4, fast: 1.5, radius: 40 },

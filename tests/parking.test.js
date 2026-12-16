@@ -2,13 +2,14 @@
 import { test, expect, describe, afterAll } from 'bun:test'
 import { TYPES, parkingBays, PARK_CLEAR, cloneNet, applyAction, streetNet, nearestOn, lenOf } from '../src/world/roadgraph.js'
 import { roadEnv } from '../src/world/roadtool.js'
+import { CAR_SIZE } from '../src/world/vehicles.js'
 import { mainMap, openGround, restoreMap } from './mainmap.js'
 
 afterAll(restoreMap)
 
 const G = TYPES.gata, P = G.park, OFF = G.w / 2 - P.pave - P.lane / 2
-// a parked car at the road cars' size (vehicles.js CAR_SIZE .8 of carGeo's 4.2 by 1.9)
-const CAR_L = 4.2 * .8, CAR_W = 1.9 * .8
+// a car at the road cars' size (vehicles.js CAR_SIZE of carGeo's 4.2 by 1.9)
+const CAR_L = 4.2 * CAR_SIZE, CAR_W = 1.9 * CAR_SIZE
 
 describe('parking lanes on a Stadsgata', () => {
   test('the street is wide enough: pavement, a parking lane and two traffic lanes each side', () => {
@@ -17,6 +18,12 @@ describe('parking lanes on a Stadsgata', () => {
     expect(P.bay).toBeGreaterThan(CAR_L + 1)
     // a car driving in its lane (lane: its middle) keeps clear of the parked cars
     expect(OFF - CAR_W / 2 - (G.lane + CAR_W / 2)).toBeGreaterThan(.4)
+  })
+  test('a car on its line stays between the painted lines of the outer lane', () => {
+    // (roadmesh.js: the edge line at the parking lane's inner side, the dashed one halfway from it to the middle)
+    const edge = G.w / 2 - P.pave - P.lane, dash = edge / 2
+    expect(G.lane - CAR_W / 2).toBeGreaterThan(dash)
+    expect(G.lane + CAR_W / 2).toBeLessThan(edge)
   })
   test('a straight street: bays down both sides, in the parking lane, a bay apart, clear of the ends', () => {
     const pts = [[0, 0, 1], [100, 0, 1]], B = parkingBays(pts, 'gata')
