@@ -6,10 +6,9 @@
 // While it is active, frame(dt) poses the camera (and controls.target a little ahead of it, for the LOD, the shadows and
 // the traffic's focus) and index.js leaves the map's camera alone. Nothing is built until it is first used.
 import * as THREE from 'three/webgpu'
-import { raggCar } from '../assets/vehicles/raggare.js'
+import { playerCar, poseCoupe } from '../assets/vehicles/coupe.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
-import { rng } from './geo.js'
 import {
   WALKER, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, carHeading, walkerYaw,
   exitSpot, createChase, chaseStep, createGate, zoomWheel, leaveGate, holdGate, wheelPx, rayGround, mapViewFrom, KMH,
@@ -165,7 +164,7 @@ export function createFirstPerson(o) {
   // ---------- the car ----------
   function model() {
     if (carModel) return carModel
-    carModel = raggCar('volvo', rng(308))
+    carModel = playerCar()
     carModel.scale.setScalar(CAR_SIZE)
     carModel.userData.kind = 'mycar'
     carModel.visible = false
@@ -282,6 +281,7 @@ export function createFirstPerson(o) {
     if (car && carModel) {
       carModel.position.set(car.x, car.y, car.z)
       carModel.rotation.set(-car.roll, car.h, car.pitch)
+      poseCoupe(carModel, car.v * dt / CAR_SIZE, car.steer, mode === 'drive' && input.f * car.v < 0)
       headlights(carModel, mode === 'drive' ? o.night() : 0)
     }
     eyes.pos.copy(camera.position); eyes.quat.copy(camera.quaternion)
