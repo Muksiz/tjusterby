@@ -25,6 +25,9 @@ function build({ ctx, out, noise }, cabin, buffer, boxAtEntry) {
     return { source, filter, level }
   }
   const road = air(cabin ? 165 : 530, .6), turbo = air(1800, 2)
+  // Narrow, moving resonances carry tyre squeal. Loose surfaces trade
+  // that pitched sound for a wider gravel crunch or snow scrub.
+  const scrub = air(900, 16), grit = air(2300, .8)
   const motor = ctx.createOscillator(), whine = gain(ctx, master)
   motor.connect(whine)
   motor.start()
@@ -68,7 +71,14 @@ function build({ ctx, out, noise }, cabin, buffer, boxAtEntry) {
     const rpm = box.rpm, revs = rpm / M5.redline
     // Brief torque cut under load. Audio-time smoothing works at any frame rate.
     const load = gas ? Math.min(1, .2 + 8 * box.age) : 0
-    road.level.gain.setTargetAtTime(speed ** 1.6 * (cabin ? .48 : .32), t, .15)
+    const loose = car.surface !== 'asphalt', snow = car.winter
+    const rolling = Math.sqrt(speed), slip = car.skid * Math.min(1, speed * 12)
+    road.filter.frequency.setTargetAtTime((cabin ? 165 : 530) * (1 + car.wet - .42 * snow), t, .12)
+    road.level.gain.setTargetAtTime(rolling * (.1 + .26 * speed + .1 * car.wet), t, .15)
+    scrub.filter.frequency.setTargetAtTime(740 + 380 * slip + 180 * speed + 35 * Math.sin(37 * t), t, .025)
+    scrub.level.gain.setTargetAtTime(slip * (loose ? .22 : 1) * (1 - .8 * snow) * (cabin ? .78 : 1.65), t, .04)
+    grit.filter.frequency.setTargetAtTime((car.surface === 'ground' ? 510 : 2100) * (cabin ? .48 : 1) * (1 - .62 * snow), t, .1)
+    grit.level.gain.setTargetAtTime((rolling + slip) * (loose ? .24 : .095 * (car.wet + snow)), t, .065)
     turbo.filter.frequency.setTargetAtTime(1500 + 3000 * revs, t, .1)
     turbo.level.gain.setTargetAtTime(load * revs ** 2 * (cabin ? .025 : .085), t, .12)
     motor.frequency.setTargetAtTime(190 + speed * 2100, t, .04)
@@ -95,6 +105,8 @@ function build({ ctx, out, noise }, cabin, buffer, boxAtEntry) {
     motor.stop(t + .15)
     turbo.source.stop(t + .15)
     road.source.stop(t + .15)
+    grit.source.stop(t + .15)
+    scrub.source.stop(t + .15)
   }
   return { update, stop, cabin }
 }

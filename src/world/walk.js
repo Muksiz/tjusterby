@@ -123,7 +123,7 @@ export function solidGrid(list, C = 16) {
 // ground(x, z): the ground as drawn; roads: the streets (roadgraph.js: each { line: [[x, z] with .y and maybe .w], w }).
 // at(x, z, top): the highest of the ground and the road surfaces there that is no higher than top (the ground counts
 // whatever its height: a hill is climbed or not by the grade); deck(y, x, z): whether y is a road's deck over the ground
-export function createSurface({ ground, roads = [], C = 8 }) {
+export function createSurface({ ground, roads = [], segments, C = 8 }) {
   const cells = new Map(), key = (i, j) => i * 131071 + j
   let stamp = 0
   for (const r of roads) {
@@ -134,7 +134,7 @@ export function createSurface({ ground, roads = [], C = 8 }) {
       const hw = Math.max(a.w ?? r.w, b.w ?? r.w) / 2
       if (!(hw > 0)) continue
       const dx = b[0] - a[0], dz = b[1] - a[1]
-      const p = { ax: a[0], az: a[1], ay: a.y, by: b.y, dx, dz, l2: dx * dx + dz * dz, hw2: hw * hw, road }
+      const p = { ax: a[0], az: a[1], ay: a.y, by: b.y, dx, dz, l2: dx * dx + dz * dz, hw2: hw * hw, road, gravel: (segments?.[b.seg]?.type ?? r.type) === 'grus' }
       for (let ci = Math.floor((Math.min(a[0], b[0]) - hw) / C); ci <= Math.floor((Math.max(a[0], b[0]) + hw) / C); ci++)
         for (let cj = Math.floor((Math.min(a[1], b[1]) - hw) / C); cj <= Math.floor((Math.max(a[1], b[1]) + hw) / C); cj++) {
           const k = key(ci, cj)
@@ -150,8 +150,10 @@ export function createSurface({ ground, roads = [], C = 8 }) {
     // segments only where none of them is beside the point, on the outside of a bend. With the ends always counted, the
     // segment ahead, its end higher on a climb, won wherever segments are shorter than the road is wide: the motorway's
     // surface was a staircase, a jolt every 1.5 units under a car at speed)
-    at(x, z, top = Infinity) {
-      let best = ground(x, z)
+    at(x, z, top = Infinity, contact = null) {
+      // A bare height field (no road network) is a uniform test track.
+      if (contact) contact.surface = roads.length ? 'ground' : 'asphalt'
+      let best = ground(x, z), roadY = -Infinity
       const cell = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
       if (!cell) return best
       const now = ++stamp
@@ -165,13 +167,18 @@ export function createSurface({ ground, roads = [], C = 8 }) {
         if (y > top) continue
         const r = p.road
         if (r.stamp !== now) { r.stamp = now; r.beside = -Infinity; r.ends = -Infinity }
-        if (u === t) { if (y > r.beside) r.beside = y }
-        else if (y > r.ends) r.ends = y
+        if (u === t) {
+          if (y > r.beside) { r.beside = y; r.gravel = p.gravel }
+        } else if (y > r.ends) { r.ends = y; r.endGravel = p.gravel }
       }
       for (let i = 0; i < cell.length; i++) {
         const r = cell[i].road
         if (r.stamp !== now) continue
         const y = r.beside > -Infinity ? r.beside : r.ends
+        if (contact && y >= best - .08 && y >= roadY) {
+          roadY = y
+          contact.surface = (r.beside > -Infinity ? r.gravel : r.endGravel) ? 'gravel' : 'asphalt'
+        }
         if (y > best) best = y
       }
       return best
@@ -256,7 +263,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // heading h: the car's nose points (cos h, -sin h) on the ground, as a three.js model with its nose on +x turned h about
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
-export const createCar = (x, z, y, h = 0) => ({ x, y, z, h, v: 0, steer: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox() })
+export const createCar = (x, z, y, h = 0) => ({ x, y, z, h, v: 0, slip: 0, skid: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, steer: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox() })
 export const carHeading = yaw => yaw + Math.PI / 2
 export const walkerYaw = h => h - Math.PI / 2
 
@@ -278,6 +285,11 @@ export function carAccel(f, v) {
 // (at speed in several short steps, so a thin wall is never jumped over between two frames)
 export function driveStep(car, input, dt, env) {
   if (!(dt > 0)) return false
+  env.surface.at(car.x, car.z, car.y + CAR.step, car)
+  car.wet = clamp(env.wet ?? 0, 0, 1)
+  car.winter = clamp(env.winter ?? 0, 0, 1)
+  const base = car.surface === 'asphalt' ? 1 : car.surface === 'gravel' ? .74 : .61
+  car.grip = base * (1 - .32 * car.wet) * (1 - .55 * car.winter)
   const n = Math.max(1, Math.ceil(Math.abs(car.v) * dt / STRIDE))
   let hit = false
   for (let i = 0; i < n; i++) hit = moveStep(car, input, dt / n, env) || hit
@@ -290,11 +302,15 @@ function moveStep(car, input, dt, env) {
   let v = car.v
   boxStep(car.box, v * KMH, input.f, dt)
   car.throttle = input.f
-  const a = carAccel(input.f, v)
+  const hand = input.handbrake
+  const demand = carAccel(input.f, v)
+  const braking = demand * v < 0
+  const limit = (braking ? CAR.brake : CAR.grip) * car.grip
+  const a = hand ? 0 : clamp(demand, -limit, limit)
   // (gas held at the top speed keeps it there)
-  if (a || input.f > 0) v += a * dt
+  if (a || (!hand && input.f > 0)) v += a * dt
   else {
-    const slow = (CAR.coast + CAR.drag * v * v) * dt
+    const slow = (CAR.coast + CAR.drag * v * v + (hand ? 9 * car.grip : 0)) * dt
     v = Math.abs(v) <= slow ? 0 : v - Math.sign(v) * slow
   }
   // (braking stops at zero; holding the key on goes into reverse, or forward, from there)
@@ -304,10 +320,25 @@ function moveStep(car, input, dt, env) {
   // the wheel follows the keys, less lock the faster it goes
   const want = -clamp(input.s, -1, 1) * steerMax(v)
   car.steer += (want - car.steer) * (1 - Math.exp(-CAR.steerK * dt))
-  const h = car.h + v * Math.tan(car.steer) / CAR.wheelbase * dt
-  const fx = Math.cos(h), fz = -Math.sin(h)
-  // where it would be: the middle moved along the new heading, then out of the solids (both circles)
-  let x = car.x + fx * v * dt, z = car.z + fz * v * dt, pushed = 0, px = 0, pz = 0
+  // The nose turns ahead of the path when the rear tyres run out of
+  // lateral grip. Countersteering unwinds that angle. Limit the path's
+  // rotation by available grip so a slide carries momentum out of a bend.
+  const speed = Math.abs(v), turn = v * Math.tan(car.steer) / CAR.wheelbase
+  const effort = Math.abs(a) / CAR.brake
+  const lateral = CAR.grip * car.grip * (hand ? .26 : Math.sqrt(Math.max(.22, 1 - effort * effort)))
+  const excess = clamp((Math.abs(turn) * speed - lateral) / CAR.grip, 0, 1)
+  const rolling = clamp((speed - 2) / 6, 0, 1)
+  const target = Math.sign(turn) * rolling * Math.min(.8, excess + (hand ? Math.min(.42, Math.abs(turn)) : 0)) * Math.min(1, 25 / Math.max(1, speed))
+  const slip = car.slip + (target - car.slip) * (1 - Math.exp(-dt * (hand ? 5 : 2 + 3 * car.grip)))
+  const maxTurn = lateral / Math.max(1, speed)
+  const path = car.h - car.slip + clamp(turn, -maxTurn, maxTurn) * dt
+  car.slip = slip
+  const h = path + slip
+  car.skid = Math.min(1, Math.abs(slip) * 1.8 + (hand || braking ? rolling * .64 : 0) +
+    Math.max(0, Math.abs(demand) - limit) / CAR.grip + .3 * Math.max(0, Math.abs(turn) * speed / CAR.grip - .7))
+  v *= Math.exp(-dt * Math.abs(slip) * .32)
+  const fx = Math.cos(h), fz = -Math.sin(h), vx = Math.cos(path), vz = -Math.sin(path)
+  let x = car.x + vx * v * dt, z = car.z + vz * v * dt, pushed = 0, px = 0, pz = 0
   for (let pass = 0; pass < 2; pass++) {
     let moved = false
     for (let sgn = 1; sgn >= -1; sgn -= 2) {
@@ -324,7 +355,7 @@ function moveStep(car, input, dt, env) {
     car.x = x; car.z = z; car.h = h
     if (pushed) {
       // (off a wall: the speed into it lost, some back off it head on; along it, it slides on)
-      const pl = Math.hypot(px, pz), nx = px / pl, nz = pz / pl, into = (fx * nx + fz * nz) * Math.sign(v)
+      const pl = Math.hypot(px, pz) || 1, nx = px / pl, nz = pz / pl, into = (vx * nx + vz * nz) * Math.sign(v)
       if (into < 0) v *= 1 + into * (1 + CAR.bounce)
       car.hit = Math.max(car.hit, -into)
     }
@@ -335,6 +366,7 @@ function moveStep(car, input, dt, env) {
     v = Math.abs(v) > 3 ? -v * CAR.bounce : 0
     if (!solidAt(env, car.x, car.z, fx, fz) && groundOk(car, env, car.x, car.z, fx, fz, 0, 0)) car.h = h
   }
+  if (pushed || car.blocked || !v) car.slip = 0
   car.v = v
   car.hit = Math.max(0, car.hit - dt * 2)
   settle(car, env, dt)
@@ -415,10 +447,11 @@ function blocked(u) {
 }
 export function chaseStep(cam, car, dt, env) {
   const fx = Math.cos(car.h), fz = -Math.sin(car.h)
+  const heading = car.h - .64 * (car.slip ?? 0)
   const fresh = cam.fresh || !(dt > 0)
-  if (fresh) { cam.yaw = car.h; cam.pull = 1; cam.base = car.y; cam.vb = cam.rate = car.vy ?? 0; cam.fresh = false }
+  if (fresh) { cam.yaw = heading; cam.pull = 1; cam.base = car.y; cam.vb = cam.rate = car.vy ?? 0; cam.fresh = false }
   else {
-    cam.yaw += wrap(car.h - cam.yaw) * (1 - Math.exp(-CHASE.turn * dt))
+    cam.yaw += wrap(heading - cam.yaw) * (1 - Math.exp(-CHASE.turn * dt))
     cam.rate += ((car.vy ?? 0) - cam.rate) * (1 - Math.exp(-CHASE.rise * dt))
     cam.base = spring(cam.base, cam.vb, car.y, cam.rate, CHASE.ride, dt); cam.vb = _sp.v
   }

@@ -83,3 +83,56 @@ test('a change of gear does not check the car: it only ever gains speed with the
     last = car.v
   }
 })
+
+describe('traction and drifting', () => {
+  function corner(wet, winter, handbrake = false) {
+    const track = { ...env, wet, winter }, car = createCar(0, 0, 0)
+    car.v = 16
+    let onset = Infinity
+    for (let frame = 1; frame <= 36; frame++) {
+      driveStep(car, { f: 1, s: 1, handbrake }, DT, track)
+      if (Math.abs(car.slip) > .04) onset = Math.min(onset, frame)
+    }
+    return { car, onset }
+  }
+
+  test('the same turn breaks traction first on snow, then in rain, then on dry asphalt', () => {
+    const snow = corner(0, 1), rain = corner(1, 0), dry = corner(0, 0)
+    expect(snow.onset).toBeLessThan(rain.onset)
+    expect(rain.onset).toBeLessThan(dry.onset)
+    expect(snow.car.grip).toBeCloseTo(.45)
+    expect(rain.car.grip).toBeCloseTo(.68)
+    expect(Math.abs(snow.car.slip)).toBeGreaterThan(Math.abs(rain.car.slip))
+    expect(rain.car.skid).toBeGreaterThan(dry.car.skid)
+    expect(snow.car.v).toBeLessThan(rain.car.v)
+  })
+
+  test('a handbrake turn slides outwards and countersteering restores grip', () => {
+    const { car } = corner(0, 0, true)
+    expect(car.slip).toBeLessThan(-.5)
+    expect(Math.abs(Math.atan2(car.z, car.x))).toBeLessThan(Math.abs(car.h) / 2)
+    for (let i = 0; i < 24; i++) driveStep(car, { f: 0, s: -1 }, DT, env)
+    expect(Math.abs(car.slip)).toBeLessThan(.18)
+    for (let i = 0; i < 120; i++) driveStep(car, { f: 0, s: 0, handbrake: true }, DT, env)
+    expect(car.v).toBe(0)
+    expect(car.slip).toBe(0)
+    expect(car.skid).toBe(0)
+  })
+
+  test('the tyres sample gravel, terrain and the correct bridge deck', () => {
+    const road = (y, seg) => ({ w: 6, line: [-20, 20].map(x => Object.assign([x, 0], { y, seg })) })
+    const surface = createSurface({ ground: () => 0, roads: [road(5, 'upper'), road(0, 'lower')],
+      segments: { upper: { type: 'motorvag' }, lower: { type: 'grus' } } })
+    function at(z, y) {
+      const car = createCar(0, z, y)
+      driveStep(car, { f: 1, s: 0 }, DT, { ...env, surface })
+      return car
+    }
+    const below = at(0, 0), above = at(0, 5), outside = at(5, 0)
+    expect(below.surface).toBe('gravel')
+    expect(above.surface).toBe('asphalt')
+    expect(outside.surface).toBe('ground')
+    expect(outside.grip).toBeLessThan(below.grip)
+    expect(below.grip).toBeLessThan(above.grip)
+  })
+})

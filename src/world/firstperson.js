@@ -6,6 +6,7 @@
 // While it is active, frame(dt) poses the camera (and controls.target a little ahead of it, for the LOD, the shadows and
 // the traffic's focus) and index.js leaves the map's camera alone. Nothing is built until it is first used.
 import * as THREE from 'three/webgpu'
+import { createCockpit } from '../assets/vehicles/cockpit.js'
 import { playerCar, poseM5 } from '../assets/vehicles/m5.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
@@ -25,7 +26,7 @@ const AHEAD = 8
 // a parked car further than this from the walker is brought to them
 const NEAR_CAR = 14
 // the lens (vertical, degrees): the map's is narrow, a person's and a driver's wider
-export const FOV = { walk: 62, drive: 58 }
+export const FOV = { walk: 62, drive: 58, cockpit: 72 }
 
 // What blocks the way that is drawn as meshes: each mesh under roots (shown, not instanced) as a box turned with it, if
 // it stands at least 1.2 high, with its foot near the ground (ground(x, z)), and isn't a whole site's slab
@@ -59,6 +60,7 @@ export function createFirstPerson(o) {
   const { camera, controls, el, keys } = o
   let on = false, mode = null // 'walk', 'drive', or 'leave' on the way back up
   let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, lookAt = new THREE.Vector3()
+  let interior = null, inside = false
   const gate = createGate()
   // the camera's move from where it was (a dive, a swap or the rise): from pos and quat over dur s
   const blend = { t: 1, dur: 1, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 36 }
@@ -75,7 +77,7 @@ export function createFirstPerson(o) {
     if (!env || envRoads !== roads || env.roadsN !== roads.length) {
       env = {
         solids: solidGrid(o.solids()),
-        surface: createSurface({ ground: o.ground, roads }),
+        surface: createSurface({ ground: o.ground, roads, segments: o.segments() }),
         water: o.water,
         bounds: o.bounds,
         roadsN: roads.length,
@@ -84,7 +86,7 @@ export function createFirstPerson(o) {
     } else env.solids = solidGrid(o.solids())
     return env
   }
-  const tell = () => o.hooks.onWalk?.(on && mode !== 'leave' ? { mode, locked: locked() } : null)
+  const tell = () => o.hooks.onWalk?.(on && mode !== 'leave' ? { mode, cockpit: inside, locked: locked() } : null)
   const locked = () => document.pointerLockElement === el
 
   function startBlend(dur) {
@@ -137,6 +139,7 @@ export function createFirstPerson(o) {
     const v = mapViewFrom(at.x, at.y, at.z, yaw, 45, .95)
     toMap.target.set(v.tx, v.ty, v.tz); toMap.pos.set(v.x, v.y, v.z)
     if (mode === 'drive') { me.x = car.x; me.z = car.z; me.y = car.y }
+    if (inside) toggleView()
     mode = 'leave'
     if (locked()) { letLock = true; document.exitPointerLock?.() }
     leaveGate(gate, performance.now() / 1000, frames)
@@ -185,19 +188,37 @@ export function createFirstPerson(o) {
         c = createCar(at.x, at.z, E.surface.at(at.x, at.z, me.y + 1), carHeading(me.yaw))
         car = c
       }
-      car.v = 0
+      car.v = car.slip = car.skid = car.steer = 0
       chase = createChase()
       mode = 'drive'
       model().visible = true
     } else {
       const at = exitSpot(car, E)
       if (!at) return
-      car.v = 0
+      car.v = car.slip = car.skid = car.steer = 0
+      if (inside) toggleView()
       me.x = at.x; me.z = at.z; me.y = E.surface.at(at.x, at.z, car.y + 1); me.eyeY = me.y + WALKER.eye
       me.yaw = walkerYaw(car.h); me.pitch = -.05
       mode = 'walk'
     }
     startBlend(SWAP)
+    tell()
+  }
+
+  // Cut directly between views so the camera never travels through the
+  // opaque rear glass. Lights stay on the car while the shell is hidden.
+  function toggleView() {
+    if (mode !== 'drive') return
+    if (!interior) {
+      interior = createCockpit()
+      carModel.add(interior.group)
+    }
+    inside = !inside
+    interior.group.visible = inside
+    carModel.userData.exterior.visible = !inside
+    chase.orbit = chase.tilt = 0
+    chase.fresh = true
+    blend.t = 1
     tell()
   }
 
@@ -209,6 +230,7 @@ export function createFirstPerson(o) {
       me.pitch = clamp(me.pitch - dy * LOOK, -PITCH, PITCH)
     } else {
       chase.orbit -= dx * LOOK
+      if (inside) chase.orbit = clamp(chase.orbit, -1.32, 1.32)
       chase.tilt = clamp(chase.tilt + dy * LOOK, TILT[0], TILT[1])
       mouseAt = performance.now()
     }
@@ -266,6 +288,9 @@ export function createFirstPerson(o) {
       euler.set(me.pitch, me.yaw, 0)
       camera.quaternion.setFromEuler(euler)
     } else {
+      input.handbrake = keys.fast
+      env.wet = o.weather.wet
+      env.winter = Math.max(o.winter(), o.weather.snow ?? 0)
       driveStep(car, input, dt, env)
       // (the camera swings back behind the car a while after the mouse let go of it, once it moves)
       if (performance.now() - mouseAt > 1500 && Math.abs(car.v) > 2) {
@@ -273,15 +298,23 @@ export function createFirstPerson(o) {
         chase.orbit -= Math.atan2(Math.sin(chase.orbit), Math.cos(chase.orbit)) * k
         chase.tilt -= chase.tilt * k
       }
-      chaseStep(chase, car, dt, env)
-      camera.position.set(chase.x, chase.y, chase.z)
-      camera.up.set(0, 1, 0)
-      camera.lookAt(_p.set(chase.tx, chase.ty, chase.tz))
+      if (!inside) {
+        chaseStep(chase, car, dt, env)
+        camera.position.set(chase.x, chase.y, chase.z)
+        camera.up.set(0, 1, 0)
+        camera.lookAt(_p.set(chase.tx, chase.ty, chase.tz))
+      }
     }
     if (car && carModel) {
       carModel.position.set(car.x, car.y, car.z)
       carModel.rotation.set(-car.roll, car.h, car.pitch)
-      poseM5(carModel, car.v * dt / CAR_SIZE, car.steer, mode === 'drive' && input.f * car.v < 0, mode === 'drive' ? car.box : null, o.night())
+      poseM5(carModel, car.v * dt / CAR_SIZE, car.steer, mode === 'drive' && (input.handbrake || input.f * car.v < 0), mode === 'drive' ? car.box : null, o.night())
+      if (inside) {
+        interior.update(car, dt, o.night())
+        camera.position.set(-.26, 1.273, -.36).multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)
+        euler.set(-.22 - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
+        camera.quaternion.copy(carModel.quaternion).multiply(_q.setFromEuler(euler))
+      }
       headlights(carModel, mode === 'drive' ? o.night() : 0)
     }
     eyes.pos.copy(camera.position); eyes.quat.copy(camera.quaternion)
@@ -293,7 +326,7 @@ export function createFirstPerson(o) {
       camera.position.lerpVectors(blend.pos, eyes.pos, k)
       camera.quaternion.slerpQuaternions(blend.quat, _q, k)
       lens(FOV[mode], k)
-    } else lens(FOV[mode], 1)
+    } else lens(inside ? FOV.cockpit : FOV[mode], 1)
     // (what the frame does round where the camera looks: a little ahead of it)
     camera.getWorldDirection(_v)
     lookAt.copy(camera.position).addScaledVector(_v, AHEAD)
@@ -302,6 +335,8 @@ export function createFirstPerson(o) {
   }
 
   return {
+    get cockpit() { return inside },
+    toggleView,
     get active() { return on },
     get mode() { return on ? mode : null },
     // (the car's speed in km/h while it is driven, else null)
@@ -315,9 +350,9 @@ export function createFirstPerson(o) {
     frame,
     // for the tests and the dev tools: where the walker and the car are
     state: () => ({
-      on, mode, locked: locked(), blending: on && blend.t < 1,
+      on, mode, cockpit: inside, locked: locked(), blending: on && blend.t < 1,
       me: me && { x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, blocked: me.blocked },
-      car: car && { x: car.x, y: car.y, z: car.z, h: car.h, v: car.v, blocked: car.blocked, shown: !!carModel?.visible },
+      car: car && { x: car.x, y: car.y, z: car.z, h: car.h, v: car.v, slip: car.slip, surface: car.surface, grip: car.grip, blocked: car.blocked, shown: !!carModel?.visible },
       solids: env?.solids.count ?? 0,
     }),
     // a walker's look (dx, dy in px), as the mouse would

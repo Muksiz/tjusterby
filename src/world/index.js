@@ -913,6 +913,8 @@ export async function createWorld(container, hooks, opts = {}) {
     ground: drawnY,
     water: (x, z) => (water(x, z) && waterY(x, z) - drawnY(x, z) > DEEP) || !!(flood?.on && flood.wet(x, z)),
     roads: () => L.roads,
+    segments: () => L.net.N.segs,
+    weather, winter: () => winterK,
     bounds: { x0: S.x0 + 4, z0: S.z0 + 4, x1: S.x1 - 4, z1: S.z1 - 4 },
     solids: () => [
       ...allHouses,
@@ -953,6 +955,7 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('keydown', e => {
     if (fp.active) {
       // (first person: F gets into the car or out; the map's Space is off)
+      if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
       if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return }
     }
@@ -1091,7 +1094,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (cine) { fly = follow = null; setView(cine(dt)) }
     // (first person poses the camera itself: firstperson.js)
     const firstPerson = fp.frame(dt), driving = fp.mode === 'drive'
-    hooks.onDrive?.(fp.driven)
+    hooks.onDrive?.(fp.driven, fp.cockpit)
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
       if (fly.follow) fly.follow.getWorldPosition(fly.to.target)
@@ -1123,7 +1126,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (camera.position.y < floor) { camera.position.y = floor; camera.lookAt(controls.target) }
     }
     const dist = off.subVectors(camera.position, controls.target).length()
-    camera.near = clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
+    camera.near = fp.cockpit ? .045 : clamp(dist / 200, .3, 30); camera.far = dist * 6 + 9000
     camera.updateProjectionMatrix()
     const lapse = starLapse(manualStart, tod, timeMode)
     const lights = sky.apply(tod, { lapse, far: camera.far, deep, blood: rare.blood, aurora: rare.aurora, meteors: rare.meteors, winter: winterK, autumn: autumn.value, spring: spring.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })
@@ -1366,6 +1369,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get driveGear() { return fp.driven?.box.gear ?? null },
     enterWalk: (x, z) => where === 'main' && !travelling && !cine && !roadEd && fp.enter(x, z),
     toggleCar: () => fp.toggleCar(),
+    toggleView: () => fp.toggleView(),
     leaveWalk: () => fp.leave(),
     walkState: () => fp.state(),
     walkLook: (dx, dy) => fp.look(dx, dy),

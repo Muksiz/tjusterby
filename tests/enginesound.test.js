@@ -91,3 +91,23 @@ test('RPM tracks a real upshift, exhaust fires once per event and lift blends to
   expect(loops[5].to.gain.value).toBeGreaterThan(.4)
   expect(pops()).toHaveLength(2)
 })
+
+test('tyre squeal tracks a skid, softens on snow and stops at rest', async () => {
+  const { sound, car, sources } = fixture()
+  sound.update(car)
+  await Promise.resolve()
+  sound.update(car)
+  const scrub = sources.find(s => s.to.Q?.value === 16).to.to.gain
+  expect(scrub.value).toBe(0)
+  car.v = 16
+  car.skid = .9
+  sound.update(car)
+  const loud = scrub.value
+  expect(loud).toBeGreaterThan(0)
+  car.winter = 1
+  sound.update(car)
+  expect(scrub.value).toBeLessThan(loud)
+  car.v = 0
+  sound.update(car)
+  expect(scrub.value).toBe(0)
+})

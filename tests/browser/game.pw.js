@@ -339,12 +339,20 @@ test('zoom down into first person, walk, drive, walk and go back to the map', as
   const cam = await page.evaluate(() => { const w = window.__world, c = w.debug.camera.position, s = w.walkState().car; return { d: Math.hypot(c.x - s.x, c.z - s.z), up: c.y - w.L.height(c.x, c.z) } })
   expect(cam.d).toBeLessThan(12)
   expect(cam.up).toBeGreaterThan(.3)
+  await page.keyboard.press('c')
+  await expect.poll(async () => (await st()).cockpit).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__world.debug.camera.near)).toBeLessThan(.1)
+  await page.keyboard.press('c')
+  await expect.poll(async () => (await st()).cockpit).toBe(false)
+  await page.keyboard.press('c')
+  await expect.poll(async () => (await st()).cockpit).toBe(true)
   // F gets out again, by the car, which stays parked
   await page.keyboard.press('f')
   await expect.poll(walking).toBe('walk')
   const out = await st()
   expect(Math.hypot(out.me.x - out.car.x, out.me.z - out.car.z)).toBeLessThan(5)
   expect(out.car.shown).toBe(true)
+  expect(out.cockpit).toBe(false)
   // Esc, with the wheel still turning in (as a trackpad's swipe goes on) through the way back up and after it: back on
   // the map, the controls back, the car put away, the panel back, zoomed all the way in and still not in first person
   const burst = (dy, esc = false) => page.evaluate(async ({ dy, esc, x, y }) => {

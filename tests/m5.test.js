@@ -72,3 +72,15 @@ test('a backfire bursts back out of the tips and burns out; its light shows only
   expect(shown()).toBe(0)
   for (const g of glow) expect(g.material.opacity).toBe(0)
 })
+
+test('door shut lines remain visible over both curved flanks of the M5', () => {
+  const { exterior, materials } = playerCar().userData
+  const body = exterior.children.filter(m => m.material === materials.paint || m.material === materials.trim)
+  for (const sign of [-1, 1]) for (const x of [-.81, -.15, .96]) for (const y of [.39, .55, .72, .82]) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, sign * 2), new THREE.Vector3(0, 0, -sign))
+    const [seam, paint] = ray.intersectObjects(body)
+    expect(seam.object.material === materials.trim).toBe(true)
+    expect(paint.object.material === materials.paint).toBe(true)
+    expect(paint.distance - seam.distance).toBeLessThan(.01)
+  }
+})

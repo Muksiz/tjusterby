@@ -2,6 +2,7 @@
 // (5.10 m long). Built once, on first use: the paint and the trim are one mesh each, the body's panels smoothed and its
 // nose and tail rounded in plan (round), and all four wheels share one geometry.
 import * as THREE from 'three/webgpu'
+import { roundel } from './roundel.js'
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { MAT, part, merge, mesh } from '../../world/kit.js'
@@ -9,8 +10,8 @@ import { standardMat } from '../../world/material.js'
 import { addBeams } from './lights.js'
 import { createBackfire } from './backfire.js'
 
-const green = 0x0f8f6c, black = 0x0b0e12, gloss = 0x151a21, carbon = 0x22262e
-const metal = 0xc3ccd6, glass = 0x16262e, tyre = 0x141518, gold = 0xc89a3a
+const green = 0x087663, black = 0x0b0e12, gloss = 0x151a21, carbon = 0x22262e
+const metal = 0xc3ccd6, glass = 0x203443, tyre = 0x141518, gold = 0xc89a3a
 const radius = .36, frontAxle = 1.6, rearAxle = -1.406, END = 2.548
 
 const block = (c, x, y, z, w, h, d, rz = 0, rx = 0, ry = 0) =>
@@ -48,15 +49,15 @@ function shell(parts, s) {
     sections.push([
       [x, bottom, .62], [x, bottom, width - .07], [x, bottom + .025, width - .012],
       [x, low, width + .008], [x, waist, width - .006], [x, Math.max(waist + .02, height - .1), width - .022],
-      [x, height - .04, width - .065], [x, height - .006, width - .14], [x, height + .004, .58],
-      [x, height + .036, .43], [x, height + .02, .27], [x, height + .042, 0],
+      [x, height - .04, width - .065], [x, height - .006, width - .14], [x, height + .008, .58],
+      [x, height + .019, .43], [x, height + .012, .27], [x, height + .017, 0],
     ])
   }
   function arch(a, h) {
     section(a - .5, .16, .965, h)
     for (let i = 0; i <= 24; i++) {
       const t = i * Math.PI / 24, flare = Math.sin(t)
-      section(a - .415 * Math.cos(t), radius + .415 * flare, .97 + .024 * flare, h + .014 * flare)
+      section(a - .397 * Math.cos(t), radius + .397 * flare, .97 + .024 * flare, h + .014 * flare)
     }
     section(a + .5, .16, .965, h)
   }
@@ -65,9 +66,12 @@ function shell(parts, s) {
   section(-2.33, .2, .945, 1.11)
   section(-2.05, .18, .965, 1.105)
   arch(rearAxle, 1.07)
+  section(-.81, .16, .955, 1.04)
   section(-.6, .16, .945, .995)
+  section(-.15, .16, .942, .989)
   section(0, .16, .94, .985)
   section(.6, .16, .942, .985)
+  section(.96, .16, .957, .97)
   arch(frontAxle, .95)
   section(2.2, .17, .965, .91)
   section(2.38, .175, .945, .885)
@@ -76,6 +80,14 @@ function shell(parts, s) {
   for (let i = 1; i < sections.length; i++) {
     const a = sections[i - 1], b = sections[i]
     for (let j = 0; j < a.length - 1; j++) parts.push(panel(j ? green : black, s, a[j], b[j], b[j + 1], a[j + 1]))
+  }
+  // Follow the actual sill, waist and shoulder of each stamped door.
+  for (const x of [-.81, -.15, .96]) {
+    const row = sections.find(r => r[0][0] === x)
+    for (let j = 2; j < 6; j++) {
+      const edge = (i, dx) => [x + dx, row[i][1], row[i][2] + .004]
+      parts.push(panel(gloss, s, edge(j, -.003), edge(j, .003), edge(j + 1, .003), edge(j + 1, -.003)))
+    }
   }
   for (const row of [sections[0], sections.at(-1)]) {
     const outline = [[row[0][0], row[0][1], 0], ...row]
@@ -100,6 +112,8 @@ function cabin(parts, s) {
       panel(pane, s, [x, y + .046, z * .5], [u, v + .046, w * .5], [u, v + .054, 0], [x, y + .054, 0]))
   }
   parts.push(panel(green, s, ...[[-1.9, .96], [1.22, .96], ...line.slice().reverse()].map(([x, y]) => [x, y, side(y)])))
+  // Close the gap under the crowned rear glass at the boot.
+  parts.push(panel(gloss, s, [-1.9, 1.04, 0], [-1.9, 1.04, .786], [-1.9, 1.112, .786], [-1.9, 1.136, .43], [-1.9, 1.144, 0]))
   // three side windows in a gloss black surround, the rear one kinked at its foot
   const window = (c, lift, ...points) => panel(c, s, ...points.map(([x, y]) => [x, y, side(y) + lift]))
   parts.push(
@@ -116,34 +130,28 @@ function cabin(parts, s) {
     ball(gloss, .905, 1.09, s * .985, .12, .05, .092),
     block(metal, .79, 1.07, s * .985, .012, .06, .13),
     // flush door handles and the doors' shut lines
-    block(black, -.02, .892, s * .958, .2, .045, .012), block(green, -.02, .9, s * .967, .17, .018, .012),
-    block(black, -.94, .902, s * .958, .2, .045, .012), block(green, -.94, .91, s * .967, .17, .018, .012),
-    block(black, .97, .665, s * .943, .008, .58, .006),
-    block(black, -.15, .66, s * .943, .008, .62, .006),
-    block(black, -1.0, .72, s * .944, .008, .46, .006, -.18),
-    // the sill: a green blade over a black skirt
-    block(green, .1, .265, s * .95, 2.1, .06, .05, 0, -s * .35),
-    block(carbon, .1, .19, s * .936, 2.14, .09, .055),
-    block(black, .1, .14, s * .9, 2.2, .025, .11),
-    // the vent behind the front wheel
-    panel(black, s, [1.08, .74, .949], [1.02, .74, .949], [.99, .46, .949], [1.1, .5, .949]),
-    block(metal, 1.035, .62, s * .953, .012, .2, .006, -.12),
-    // a wiper on the windscreen
-    block(black, .98, 1.14, s * .22, .012, .012, .5, 0, 0, s * .5))
+    block(black, -.015, .88, s * .924, .17, .05, .025), block(green, -.015, .896, s * .936, .163, .024, .012),
+    block(black, -.67, .892, s * .936, .17, .05, .027), block(green, -.67, .908, s * .95, .163, .024, .012),
+    panel(green, s, [-.99, .18, .985], [1.14, .18, .985], [1.1, .29, .95], [-.82, .34, .955]),
+    block(carbon, .08, .167, s * .942, 2.15, .058, .09),
+    block(black, .1, .14, s * .906, 2.2, .025, .14),
+    // Wipers tucked against the cowl.
+    block(black, 1.145, 1.067, s * .318, .021, .016, .57, 0, s * .037))
 }
 
 function nose(parts, lamps, s) {
   // Wide, eight-cornered kidneys meeting in the middle, in bright surrounds.
-  const outline = [[.022, .762], [.095, .812], [.35, .805], [.44, .728], [.355, .548], [.285, .508], [.085, .505], [.022, .552]]
+  const outline = [[.004, .756], [.058, .813], [.12, .821], [.344, .816], [.408, .791], [.45, .747], [.452, .698], [.396, .606], [.317, .527], [.269, .51], [.06, .51], [.004, .56]]
   const grille = (x, inset) => outline.map(([z, y]) => [x, .66 + (y - .66) * inset, .23 + (z - .23) * inset])
   const face = (c, x, ...points) => panel(c, s, ...points.map(([z, y]) => [x, y, z]))
-  parts.push(panel(metal, s, ...grille(2.52, 1)), panel(black, s, ...grille(2.529, .88)))
-  for (let i = 0; i < 5; i++) parts.push(block(carbon, 2.534, .576 + i * .042, s * .232, .008, .011, .33))
+  parts.push(panel(metal, s, ...grille(2.52, 1)), panel(black, s, ...grille(2.529, .933)))
+  for (let i = 0; i < 3; i++) parts.push(block(carbon, 2.534, .604 + i * .05, s * .222, .008, .014, .31))
   for (let i = 0; i < 2; i++) parts.push(block(gloss, 2.537, .66, s * (.15 + i * .16), .006, .2, .012))
   parts.push(
+    face(gloss, 2.538, [0, .731], [.104, .731], [.104, .561], [0, .561]),
     // headlight housings: a dark lens with two upright running lights, each with its foot
-    face(gloss, 2.522, [.47, .8], [.63, .822], [.84, .826], [.865, .79], [.8, .722], [.55, .712]),
-    face(metal, 2.527, [.5, .724], [.78, .734], [.775, .742], [.505, .732]),
+    face(gloss, 2.522, [.45, .78], [.64, .809], [.862, .843], [.883, .79], [.802, .697], [.533, .679]),
+    face(metal, 2.527, [.54, .69], [.78, .707], [.775, .714], [.54, .696]),
     // the lower intake: a wide mouth in a gloss frame with slats and fins, and the outer breathers
     face(gloss, 2.522, [0, .478], [.6, .478], [.66, .45], [.78, .2], [0, .2]),
     face(black, 2.53, [0, .46], [.575, .46], [.625, .44], [.73, .212], [0, .212]),
@@ -156,10 +164,10 @@ function nose(parts, lamps, s) {
     block(black, 2.42, .148, s * .43, .256, .038, .86))
   for (let i = 0; i < 4; i++) parts.push(block(carbon, 2.536, .26 + i * .05, s * .3, .006, .009, .46))
   for (const z of [.59, .73]) {
-    lamps.push(block(0xffffff, 2.536, .775, s * z, .008, .072, .015, 0, s * .2),
-      block(0xffffff, 2.536, .737, s * (z + .032), .008, .012, .062))
-    parts.push(disc(0x394b60, 2.53, .775, s * (z + .055), .026, .008, Math.PI / 2),
-      disc(metal, 2.536, .775, s * (z + .055), .011, .006, Math.PI / 2))
+    lamps.push(block(0xffffff, 2.536, .75, s * z, .008, .092, .019, 0, s * .22),
+      block(0xffffff, 2.536, .795, s * (z + .021), .008, .012, .032))
+    parts.push(disc(0x394b60, 2.53, .75, s * (z + .055), .026, .008, Math.PI / 2),
+      disc(metal, 2.536, .75, s * (z + .055), .011, .006, Math.PI / 2))
   }
 }
 
@@ -169,17 +177,24 @@ const TIPS = [.47, .64], TIP_Y = .29
 function tail(parts, lights, s) {
   parts.push(
     // slim lamps wrapping the corners, the lip on the boot, the diffuser and the tail pipes
-    panel(gloss, s, [-2.53, 1.0, .87], [-2.53, 1.0, .25], [-2.53, .9, .3], [-2.53, .885, .85]),
-    panel(0x8a1028, s, [-2.524, .9, .855], [-2.33, .93, .952], [-2.33, .985, .952], [-2.524, .995, .86]),
-    block(gloss, -2.45, 1.14, s * .41, .13, .025, .82, -.16),
-    panel(carbon, s, [-2.524, .47, 0], [-2.524, .2, 0], [-2.524, .2, .8], [-2.524, .47, .86]),
+    panel(gloss, s, [-2.532, .98, .86], [-2.532, .981, .36], [-2.532, .944, .255], [-2.532, .861, .334], [-2.532, .857, .855]),
+    panel(gloss, s, [-2.532, .857, .855], [-2.471, .881, .935], [-2.471, .98, .935], [-2.532, .98, .86]),
+    panel(gloss, s, [-2.471, .881, .935], [-2.234, .906, .962], [-2.234, .962, .962], [-2.471, .98, .935]),
+    block(carbon, -2.405, .229, s * .745, .211, .124, .169),
+    block(gloss, -2.451, 1.106, s * .388, .132, .035, .776, -.13),
+    panel(carbon, s, [-2.527, .394, 0], [-2.527, .18, 0], [-2.527, .18, .84], [-2.527, .39, .74], [-2.527, .493, .61], [-2.527, .493, .28], [-2.527, .398, .21]),
     block(black, -2.475, .162, s * .43, .146, .045, .86),
-    block(0x7c0f1c, -2.536, .47, s * .74, .01, .025, .17))
-  for (const z of [.11, .27]) parts.push(block(black, -2.515, .22, s * z, .05, .13, .016))
-  lights.push(
-    block(0xffffff, -2.541, .962, s * .59, .008, .022, .5),
-    block(0xffffff, -2.541, .93, s * .815, .008, .06, .03),
-    block(0xffffff, -2.541, .93, s * .62, .008, .009, .34))
+    block(0x9a1023, -2.536, .521, s * .79, .01, .196, .018, 0, s * .16),
+    block(gloss, -2.531, .605, s * .37, .005, .006, .74),
+    block(gloss, -2.531, .737, s * .446, .005, .308, .006, 0, s * .52))
+  for (const z of [.11, .22]) parts.push(block(black, -2.515, .24, s * z, .05, .17, .016))
+  for (const y of [.888, .95]) {
+    lights.push(panel(0xffffff, s, [-2.541, y, .325], [-2.541, y, .854], [-2.541, y + .021, .854], [-2.541, y + .012, .36]))
+    const end = .93 + (y - .92) * .46
+    lights.push(
+      panel(0xffffff, s, [-2.541, y, .854], [-2.477, y, .942], [-2.477, y + .021, .942], [-2.541, y + .021, .854]),
+      panel(0xffffff, s, [-2.477, y, .942], [-2.264, end, .967], [-2.264, end + .012, .967], [-2.477, y + .021, .942]))
+  }
   // (each tip a short tube with a rounded lip, black down inside: nothing lies on the same plane as anything else)
   for (const z of TIPS) parts.push(
     part(new THREE.CylinderGeometry(.064, .064, .05, 24, 1, true).rotateZ(Math.PI / 2), metal, { x: -2.522, y: TIP_Y, z: s * z }),
@@ -192,19 +207,18 @@ function wheelGeometry() {
   const tube = [[.268, -.13], [.315, -.142], [.348, -.128], [.36, -.09], [.36, .09], [.348, .128], [.315, .142], [.268, .13]]
   const parts = [
     part(new THREE.LatheGeometry(tube.map(p => new THREE.Vector2(...p)), 36).rotateX(Math.PI / 2), tyre),
-    part(new THREE.TorusGeometry(.262, .013, 8, 36), metal, { z: .135 }),
+    part(new THREE.TorusGeometry(.262, .008, 6, 36), metal, { z: .135 }),
     disc(black, 0, 0, -.03, .265, .02),
-    disc(0x6d737c, 0, 0, .035, .2, .02),
+    disc(0x494e58, 0, 0, .035, .2, .02),
     disc(gloss, 0, 0, .12, .068, .045),
-    disc(metal, 0, 0, .146, .034, .008),
-    disc(0x1668c4, 0, 0, .151, .024, .004),
+    roundel(0, 0, .15, .035),
   ]
-  for (let i = 0; i < 7; i++) {
-    const at = g => g.rotateZ(i * Math.PI * 2 / 7)
+  for (let i = 0; i < 5; i++) {
+    const at = g => g.rotateZ(i * Math.PI * 2 / 5)
     parts.push(at(block(gloss, .085, 0, .127, .07, .046, .028)))
     for (const k of [-1, 1]) parts.push(
-      at(block(gloss, .185, k * .033, .127, .158, .022, .024, k * .34)),
-      at(block(metal, .185, k * .033, .1415, .15, .007, .004, k * .34)))
+      at(block(gloss, .18, k * .042, .127, .173, .033, .024, k * .49)),
+      at(block(metal, .18, k * .042, .1415, .17, .009, .004, k * .49)))
   }
   return merge(parts)
 }
@@ -258,7 +272,7 @@ function reflections() {
     // (row 0 is straight down)
     const v = j / (H - 1), sky = v > .5
     let k = sky ? 225 - (v - .5) * 220 : 40 + v * 90
-    k += 190 * Math.exp(-(((v - .54) / .035) ** 2))
+    k += 76 * Math.exp(-(((v - .54) / .035) ** 2))
     if (v > .66 && v < .82 && (i + 8) % 32 < 7) k = 255
     const o = (j * W + i) * 4
     data[o] = Math.min(255, k * .96); data[o + 1] = Math.min(255, k); data[o + 2] = Math.min(255, sky ? k * 1.08 : k * .9); data[o + 3] = 255
@@ -282,25 +296,34 @@ function materials() {
     m.userData.shine = envMapIntensity
     return m
   }
-  return _mats = { paint: mat(.2, .68, 1.25), trim: mat(.24, .4, .8), wheel: mat(.34, .55, .7) }
+  return _mats = { paint: mat(.245, .67, 1.05), trim: mat(.24, .4, .8), wheel: mat(.34, .55, .7) }
+}
+
+// Slanted M stripes and the two small chrome letters, facing outwards.
+function badge(x, y, z, dir) {
+  const parts = [0x4aa8e0, 0x1d3f8f, 0xc9252d].map((c, i) =>
+    block(c, x, y, z + dir * i * .017, .004, .036, .015, 0, dir * .34))
+  const stroke = (u, v, w, h, a = 0) => parts.push(block(metal, x, y + v, z + dir * u, .004, h, w, 0, dir * a))
+  stroke(.052, 0, .007, .035, .18)
+  stroke(.063, .004, .007, .025, -.48)
+  stroke(.077, .004, .007, .026, .6)
+  stroke(.086, 0, .007, .035, .18)
+  for (const v of [-.014, 0, .014]) stroke(.111, v, .027, .006)
+  stroke(.1, .007, .006, .014)
+  stroke(.122, -.007, .006, .014)
+  return parts
 }
 
 export function playerCar() {
-  const car = new THREE.Group(), parts = [], lamps = [], lights = [], wheels = []
+  const car = new THREE.Group(), exterior = new THREE.Group(), parts = [], lamps = [], lights = [], wheels = []
   car.rotation.order = 'YZX'
   parts.push(block(black, 0, .48, 0, 4.7, .56, 1.24),
     // roundels at both ends, and the roof's aerial fin
-    disc(metal, -2.532, 1.04, 0, .056, .008, Math.PI / 2),
-    disc(0x1668c4, -2.54, 1.04, 0, .04, .006, Math.PI / 2),
-    disc(metal, 2.524, .84, 0, .047, .008, Math.PI / 2),
-    disc(0xf2f4f6, 2.532, .84, 0, .036, .004, Math.PI / 2),
-    block(0x1668c4, 2.537, .854, -.014, .004, .026, .026), block(0x1668c4, 2.537, .826, .014, .004, .026, .026),
-    ball(gloss, -1.18, 1.452, 0, .14, .05, .025),
-    // the M5 badge's stripes on the right kidney
-    block(0x4aa8e0, 2.546, .665, .2, .004, .028, .018),
-    block(0x1d3f8f, 2.546, .665, .22, .004, .028, .018),
-    block(0xc9252d, 2.546, .665, .24, .004, .028, .018),
-    block(metal, 2.546, .665, .29, .004, .028, .055),
+    roundel(-2.537, 1.036, 0, .051, -Math.PI / 2),
+    ...badge(-2.537, 1.023, .485, 1),
+    roundel(2.538, .843, 0, .046, Math.PI / 2),
+    ball(gloss, -.944, 1.475, 0, .108, .058, .033),
+    ...badge(2.546, .665, -.17, -1),
     // the charge flap, on the left front wing
     block(black, 1.04, .84, -.955, .15, .13, .006),
     block(green, 1.04, .84, -.959, .132, .112, .006))
@@ -320,7 +343,7 @@ export function playerCar() {
       spin.add(rim)
       pivot.add(spin, grip)
       pivot.userData.spin = spin
-      car.add(pivot)
+      exterior.add(pivot)
       wheels.push(pivot)
     }
   }
@@ -329,10 +352,14 @@ export function playerCar() {
   const painted = c => Math.abs(c.getAttribute('color').getX(0) - GREEN.r) < 1e-3 && Math.abs(c.getAttribute('color').getY(0) - GREEN.g) < 1e-3
   const fire = createBackfire([-1, 1].flatMap(s => TIPS.map(z => [round(-2.545, TIP_Y, z), TIP_Y, s * z])))
   car.add(...fire.glow)
-  car.add(mesh(body(parts.filter(painted)), M.paint), mesh(body(parts.filter(g => !painted(g))), M.trim),
-    new THREE.Mesh(body(lamps), MAT.ledLamp), new THREE.Mesh(body(lights), rear), fire.mesh)
-  Object.assign(car.userData, { rear, wheels, fire, flames: fire.mesh, glow: fire.glow, materials: M })
+  exterior.add(mesh(body(parts.filter(painted)), M.paint), mesh(body(parts.filter(g => !painted(g))), M.trim),
+    new THREE.Mesh(body(lights), rear))
+  const front = new THREE.Mesh(body(lamps), MAT.ledLamp)
+  car.add(front)
+  car.add(exterior, fire.mesh)
+  Object.assign(car.userData, { exterior, rear, wheels, fire, flames: fire.mesh, glow: fire.glow, materials: M, reflective: Object.values(M) })
   addBeams(car, 2.348, .66, .775, false, 2.54)
+  exterior.add(front)
   return car
 }
 const GREEN = new THREE.Color(green)
@@ -340,7 +367,7 @@ const GREEN = new THREE.Color(green)
 // distance: rolled since last time (model units); box: the gearbox while driven (its last backfire: bangAge, bangs);
 // night: 0..1
 export function poseM5(car, distance, steer, braking, box = null, night = 0) {
-  const { rear, wheels, fire, materials } = car.userData
+  const { rear, wheels, fire } = car.userData
   rear.emissiveIntensity = braking ? 4 : MAT.red.emissiveIntensity
   for (const wheel of wheels) {
     if (wheel.position.x > 0) wheel.rotation.y = steer
@@ -348,5 +375,5 @@ export function poseM5(car, distance, steer, braking, box = null, night = 0) {
   }
   fire.burn(box?.bangs ? box.bangAge : 1, box?.bangs ?? 0, night)
   // (less to reflect after dark)
-  for (const m of Object.values(materials)) m.envMapIntensity = m.userData.shine * (1 - .82 * night)
+  for (const m of car.userData.reflective) m.envMapIntensity = m.userData.shine * (1 - .82 * night)
 }

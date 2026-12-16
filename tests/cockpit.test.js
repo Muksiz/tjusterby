@@ -1,0 +1,90 @@
+import './canvas-stub.js'
+import { expect, test } from 'bun:test'
+import * as THREE from 'three/webgpu'
+import { createCockpit } from '../src/assets/vehicles/cockpit.js'
+import { createCar } from '../src/world/walk.js'
+
+test('the driver sees the cluster above the rotating wheel, updated at dashboard cadence', () => {
+  const { group, screen, wheel, update } = createCockpit(), car = createCar(0, 0, 0)
+  group.updateMatrixWorld()
+  const eye = new THREE.Vector3(-.26, 1.273, -.36)
+  const ray = new THREE.Raycaster()
+  for (const z of [-.49, -.36, -.23, .1]) {
+    ray.set(eye, new THREE.Vector3(.505, 1.028, z).sub(eye).normalize())
+    expect(ray.intersectObject(group)[0].object === screen).toBe(true)
+  }
+  ray.set(eye, new THREE.Vector3(1, 0, 0))
+  expect(ray.intersectObject(group)).toHaveLength(0)
+  update(car, .016)
+  const version = screen.material.map.version
+  car.steer = -.2
+  update(car, .016)
+  expect(wheel.rotation.x).toBeGreaterThan(0)
+  expect(screen.material.map.version).toBe(version)
+  car.steer = .2
+  update(car, .1)
+  expect(wheel.rotation.x).toBeLessThan(0)
+  expect(screen.material.map.version).toBe(version + 1)
+})
+
+test('switching view keeps the same driven car and restores its exterior on exit', async () => {
+  const { createFirstPerson, FOV } = await import('../src/world/firstperson.js')
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera()
+  const keys = { held: new Set(), clear() {} }, roads = []
+  const old = document.addEventListener
+  document.addEventListener = () => {}
+  let fp
+  try {
+    fp = createFirstPerson({
+      scene, camera, keys, hooks: {}, reduce: true, controls: { target: new THREE.Vector3(), update() {} },
+      el: { addEventListener() {} }, letGo() {}, ground: () => 0, water: () => false,
+      roads: () => roads, segments: () => ({}), solids: () => [], bounds: null,
+      weather: { wet: 1 }, winter: () => 0, night: () => 0, fov: f => { camera.fov = f },
+    })
+  } finally {
+    document.addEventListener = old
+  }
+  fp.enter(0, 0)
+  fp.toggleCar()
+  fp.frame(.016)
+  const model = scene.children[0], car = fp.driven
+  const children = model.children.length
+  fp.toggleView()
+  fp.frame(.016)
+  expect(fp.cockpit).toBe(true)
+  expect(model.userData.exterior.visible).toBe(false)
+  expect(camera.fov).toBe(FOV.cockpit)
+  expect(camera.getWorldDirection(new THREE.Vector3()).z).toBeLessThan(-.95)
+  expect(car.grip).toBeCloseTo(.68)
+  expect(model.children.length).toBe(children + 1)
+  fp.toggleView()
+  fp.frame(.016)
+  expect(camera.fov).toBe(FOV.drive)
+  expect(fp.driven === car).toBe(true)
+  expect(model.userData.exterior.visible).toBe(true)
+  fp.toggleView()
+  expect(model.children.length).toBe(children + 1)
+  fp.toggleCar()
+  expect(fp.cockpit).toBe(false)
+  expect(model.userData.exterior.visible).toBe(true)
+})
+
+test('the M5 cluster uses English for all driving conditions and surfaces', () => {
+  const create = document.createElement, labels = new Set(), car = createCar(0, 0, 0)
+  document.createElement = () => {
+    const canvas = create('canvas'), ctx = create('canvas').getContext('2d')
+    canvas.getContext = () => new Proxy(ctx, {
+      get: (target, key) => key === 'fillText' ? value => { if (typeof value === 'string') labels.add(value) } : target[key],
+    })
+    return canvas
+  }
+  let cockpit
+  try { cockpit = createCockpit() } finally { document.createElement = create }
+  const { update } = cockpit
+  for (const [surface, wet, winter] of [['asphalt', 0, 0], ['gravel', 1, 0], ['ground', 0, 1]]) {
+    Object.assign(car, { surface, wet, winter })
+    update(car, .1)
+  }
+  expect(labels).toEqual(new Set(['km/h', 'D1', 'M5', 'RPM', 'M  /  DRIVE DATA', 'Dry', 'Wet', 'Snow',
+    'Asphalt', 'Gravel', 'Off-road', 'GRIP', 'SLIP']))
+})
