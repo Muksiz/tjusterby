@@ -1094,7 +1094,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (cine) { fly = follow = null; setView(cine(dt)) }
     // (first person poses the camera itself: firstperson.js)
     const firstPerson = fp.frame(dt), driving = fp.mode === 'drive'
-    hooks.onDrive?.(fp.driven, fp.cockpit)
+    hooks.onDrive?.(fp.audibleCar, fp.cockpit, fp.engineDistance)
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
       if (fly.follow) fly.follow.getWorldPosition(fly.to.target)

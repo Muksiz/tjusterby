@@ -1,6 +1,6 @@
 // Headless tests for the headlights' pattern and tones in src/world/beam.js: run with `bun test`.
 import { describe, expect, test } from 'bun:test'
-import { beamAlpha, LAMP_V, BEAM_W, TONE, PARK, parkFade, beamGround, BEAM_ROWS } from '../src/world/beam.js'
+import { beamAlpha, dippedAlpha, LAMP_V, BEAM_W, TONE, PARK, parkFade, beamGround, BEAM_ROWS } from '../src/world/beam.js'
 
 const rgb = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255]
 
@@ -135,4 +135,11 @@ describe('the beam on the road ahead (beamGround)', () => {
     const { H } = run(pose(0, 0, k), ground)
     rows().forEach((x, i) => expect(H[i] * k).toBeCloseTo(ground(x * k), 6))
   })
+})
+
+test('dipped lights merge across the lane, reach farther right and fade at the edges', () => {
+  expect(dippedAlpha(.2, 0)).toBeGreaterThan(.85)
+  expect(dippedAlpha(.2, -.15)).toBeGreaterThan(.65)
+  expect(dippedAlpha(.7, .25)).toBeGreaterThan(dippedAlpha(.7, -.25))
+  for (const [u, v] of [[0, 0], [1, .2], [.4, -1], [.4, 1]]) expect(dippedAlpha(u, v)).toBe(0)
 })

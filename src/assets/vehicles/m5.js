@@ -360,8 +360,9 @@ export function playerCar() {
   car.add(front)
   car.add(exterior, fire.mesh)
   Object.assign(car.userData, { exterior, rear, wheels, fire, flames: fire.mesh, glow: fire.glow, materials: M, reflective: Object.values(M) })
-  addBeams(car, 2.348, .66, .775, false, 2.54)
-  exterior.add(front)
+  addBeams(car, 2.348, .66, .775, false, 2.54, true)
+  // Lamp glare faces outside. Keep only the road illumination in the cabin.
+  exterior.add(front, ...car.userData.flare)
   return car
 }
 const GREEN = new THREE.Color(green)

@@ -39,7 +39,7 @@ test('switching view keeps the same driven car and restores its exterior on exit
       scene, camera, keys, hooks: {}, reduce: true, controls: { target: new THREE.Vector3(), update() {} },
       el: { addEventListener() {} }, letGo() {}, ground: () => 0, water: () => false,
       roads: () => roads, segments: () => ({}), solids: () => [], bounds: null,
-      weather: { wet: 1 }, winter: () => 0, night: () => 0, fov: f => { camera.fov = f },
+      weather: { wet: 1 }, winter: () => 0, night: () => 1, fov: f => { camera.fov = f },
     })
   } finally {
     document.addEventListener = old
@@ -53,6 +53,10 @@ test('switching view keeps the same driven car and restores its exterior on exit
   fp.frame(.016)
   expect(fp.cockpit).toBe(true)
   expect(model.userData.exterior.visible).toBe(false)
+  expect(model.userData.flare.every(f => f.parent === model.userData.exterior)).toBe(true)
+  const [beam] = model.userData.beam
+  expect(beam.visible && beam.parent === model).toBe(true)
+  expect(beam.material.userData.rows.laid).toBe(true)
   expect(camera.fov).toBe(FOV.cockpit)
   expect(camera.getWorldDirection(new THREE.Vector3()).z).toBeLessThan(-.95)
   expect(car.grip).toBeCloseTo(.68)
@@ -60,13 +64,26 @@ test('switching view keeps the same driven car and restores its exterior on exit
   fp.toggleView()
   fp.frame(.016)
   expect(camera.fov).toBe(FOV.drive)
+  expect(model.userData.flare.some(f => f.visible)).toBe(false)
   expect(fp.driven === car).toBe(true)
   expect(model.userData.exterior.visible).toBe(true)
   fp.toggleView()
   expect(model.children.length).toBe(children + 1)
+  car.box.rpm = 4500
+  car.box.launch = true
   fp.toggleCar()
+  expect(fp.driven).toBeNull()
+  expect(fp.audibleCar === car).toBe(true)
+  expect(fp.engineDistance).toBeGreaterThan(0)
+  expect(car.box.rpm).toBe(750)
+  expect(car.box.launch).toBe(false)
   expect(fp.cockpit).toBe(false)
   expect(model.userData.exterior.visible).toBe(true)
+  fp.toggleCar()
+  expect(fp.driven === car).toBe(true)
+  expect(fp.engineDistance).toBe(0)
+  fp.leave(true)
+  expect(fp.audibleCar).toBeNull()
 })
 
 test('the M5 cluster uses English for all driving conditions and surfaces', () => {

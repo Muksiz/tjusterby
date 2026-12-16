@@ -23,7 +23,7 @@ function gain(ctx, to) {
 }
 
 function build({ ctx, out, noise }, cabin, buffer, boxAtEntry, rnd) {
-  let bangs = boxAtEntry.bangs
+  let bangs = boxAtEntry.bangs, lastDistance = -1
   const master = gain(ctx, out)
   function air(freq, q) {
     const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), level = gain(ctx, master)
@@ -110,17 +110,22 @@ function build({ ctx, out, noise }, cabin, buffer, boxAtEntry, rnd) {
     }
   }
 
-  function update(car) {
+  function update(car, distance) {
     const { box } = car, t = ctx.currentTime
+    if (distance !== lastDistance) {
+      lastDistance = distance
+      const volumeScale = (cabin ? .72 : 1) / (1 + distance * distance / 36)
+      master.gain.setTargetAtTime(volumeScale, t, .055)
+    }
     const speed = Math.min(1, Math.abs(car.v) / CAR.top)
     const rpm = box.rpm, revs = rpm / M5.redline, load = box.load
     intake.frequency.setTargetAtTime((cabin ? 640 : 950) + load * (cabin ? 2300 : 9600) + revs * 900, t, .045)
     const loose = car.surface !== 'asphalt', snow = car.winter
     const rolling = Math.sqrt(speed), slip = car.skid * Math.min(1, speed * 12)
-    // A brief chirp as launch control hooks up over the first 12 km/h.
+    // A brief chirp as launch control hooks up over the first 24 km/h.
     const kmh = car.v * KMH
-    const chirp = box.launch && box.drive > 0 && kmh > 0 && kmh < 12
-      ? .36 * Math.sin(Math.PI * kmh / 12) : 0
+    const chirp = box.launch && box.drive > 0 && kmh > 0 && kmh < 24
+      ? .68 * Math.sin(Math.PI * kmh / 24) : 0
     const squeal = Math.max(slip, chirp)
     road.filter.frequency.setTargetAtTime((cabin ? 165 : 530) * (1 + car.wet - .42 * snow), t, .12)
     road.level.gain.setTargetAtTime(rolling * (.1 + .26 * speed + .1 * car.wet), t, .15)
@@ -137,9 +142,9 @@ function build({ ctx, out, noise }, cabin, buffer, boxAtEntry, rnd) {
     const volume = .32 + .38 * revs + .45 * load
     blend(power, 0, rpm, lift > .995 ? 0 : volume * (1 - lift), t)
     blend(coast, 2, rpm, volume * lift, t)
-    if (box.bangs !== bangs) { bangs = box.bangs; pop(box, t) }
+    if (box.bangs > bangs) pop(box, t)
+    bangs = box.bangs
   }
-  master.gain.setTargetAtTime(cabin ? .72 : 1, ctx.currentTime, .04)
   function stop() {
     const t = ctx.currentTime
     master.gain.setTargetAtTime(0, t, .025)
@@ -160,7 +165,7 @@ async function loadBank(ctx, cabin) {
 }
 
 // Decode only on demand. A late response can populate the cache but cannot
-// start playback after the player has left the car or changed cameras.
+// start playback after the player has left street level or changed cameras.
 export function createEngineSound(audio, load = loadBank, rnd = Math.random) {
   const banks = [null, null]
   let active = null
@@ -173,8 +178,8 @@ export function createEngineSound(audio, load = loadBank, rnd = Math.random) {
     })
   }
   return {
-    update(car, cabin = false) {
-      const bus = car && audio()
+    update(car, cabin = false, distance = 0) {
+      const bus = car && distance < 45 && audio()
       if (!bus) {
         active?.stop()
         active = null
@@ -186,7 +191,7 @@ export function createEngineSound(audio, load = loadBank, rnd = Math.random) {
         active?.stop()
         active = build(bus, cabin, bank.buffer, car.box, rnd)
       }
-      active?.update(car)
+      active?.update(car, distance)
     },
   }
 }

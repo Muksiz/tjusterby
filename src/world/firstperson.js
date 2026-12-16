@@ -60,6 +60,11 @@ export function meshFootprints(roots, ground) {
 export function createFirstPerson(o) {
   const { camera, controls, el, keys } = o
   let on = false, mode = null // 'walk', 'drive', or 'leave' on the way back up
+  // Sample successive beam rows on the current deck, below any overpass.
+  let beamY = 0
+  function beamHeight(d) {
+    return beamY = env.surface.at(car.x + d * Math.cos(car.h), car.z - d * Math.sin(car.h), beamY + 1.5)
+  }
   let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, lookAt = new THREE.Vector3()
   let interior = null, inside = false
   const gate = createGate()
@@ -156,7 +161,7 @@ export function createFirstPerson(o) {
   function finish() {
     on = false; mode = null
     lens(mapFov, 1)
-    if (carModel) carModel.visible = false
+    if (carModel) { parkCar(); carModel.visible = false }
     controls.target.copy(toMap.target)
     camera.position.copy(toMap.pos)
     camera.up.set(0, 1, 0)
@@ -175,6 +180,13 @@ export function createFirstPerson(o) {
     o.scene.add(carModel)
     return carModel
   }
+  // Keep the engine warm and idling, without a stored shift, launch or pop.
+  function parkCar() {
+    const heat = car.box.heat
+    car.box = createBox()
+    car.box.heat = heat
+    car.v = car.slip = car.skid = car.lock = car.steer = car.throttle = 0
+  }
   // in (the car near the walker, or one brought beside them) or out (by the driver's door)
   function toggleCar() {
     if (!on || mode === 'leave') return
@@ -189,18 +201,13 @@ export function createFirstPerson(o) {
         c = createCar(at.x, at.z, E.surface.at(at.x, at.z, me.y + 1), carHeading(me.yaw))
         car = c
       }
-      // Keep warmth, but never resume a stored shift, launch or crackle burst.
-      const heat = car.box.heat
-      car.box = createBox()
-      car.box.heat = heat
-      car.v = car.slip = car.skid = car.lock = car.steer = 0
       chase = createChase()
       mode = 'drive'
       model().visible = true
     } else {
       const at = exitSpot(car, E)
       if (!at) return
-      car.v = car.slip = car.skid = car.lock = car.steer = 0
+      parkCar()
       if (inside) toggleView()
       me.x = at.x; me.z = at.z; me.y = E.surface.at(at.x, at.z, car.y + 1); me.eyeY = me.y + WALKER.eye
       me.yaw = walkerYaw(car.h); me.pitch = -.05
@@ -321,7 +328,8 @@ export function createFirstPerson(o) {
         euler.set(-.22 - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
         camera.quaternion.copy(carModel.quaternion).multiply(_q.setFromEuler(euler))
       }
-      headlights(carModel, mode === 'drive' ? o.night() : 0)
+      beamY = car.y
+      headlights(carModel, mode === 'drive' ? o.night() : 0, 0, 0, beamHeight)
     }
     eyes.pos.copy(camera.position); eyes.quat.copy(camera.quaternion)
     // the move from where the camera was
@@ -333,6 +341,17 @@ export function createFirstPerson(o) {
       camera.quaternion.slerpQuaternions(blend.quat, _q, k)
       lens(FOV[mode], k)
     } else lens(inside ? FOV.cockpit : FOV[mode], 1)
+    // Lamp glare falls away to the sides and cannot shine backwards
+    // over the bonnet when the chase camera follows the car.
+    if (mode === 'drive' && !inside) {
+      const flares = carModel.userData.flare
+      if (flares[0].visible) {
+        const eye = _v.copy(camera.position).sub(carModel.position)
+        const facing = (eye.x * Math.cos(car.h) - eye.z * Math.sin(car.h) - flares[0].position.x * CAR_SIZE) / Math.max(1, eye.length())
+        flares[0].material.opacity *= Math.max(0, facing)
+        if (facing <= 0) flares[0].visible = flares[1].visible = false
+      }
+    }
     // (what the frame does round where the camera looks: a little ahead of it)
     camera.getWorldDirection(_v)
     lookAt.copy(camera.position).addScaledVector(_v, AHEAD)
@@ -347,7 +366,10 @@ export function createFirstPerson(o) {
     get mode() { return on ? mode : null },
     // (the car's speed in km/h while it is driven, else null)
     get speed() { return on && mode === 'drive' ? car.v * KMH : null },
-    // the car while it is driven, else null (the engine's sound reads it: enginesound.js)
+    get audibleCar() { return on && mode !== 'leave' && carModel?.visible ? car : null },
+    get engineDistance() {
+      return mode === 'walk' && carModel?.visible ? Math.hypot(car.x - me.x, car.z - me.z) : 0
+    },
     get driven() { return on && mode === 'drive' ? car : null },
     wheel,
     enter,
