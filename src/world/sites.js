@@ -51,6 +51,9 @@ function updateRisers(list, dt) {
   }
 }
 
+// the excavators at the airport's earthworks, in runway coordinates (x along it, z across: the runway ±11 and its lights
+// at ±11.5, the taxiway and apron north of it, -z): [x, z, turned, pose]
+export const AIR_DIGGERS = [[-60, 21, .6, [-.3, 1.4, .6, .4]], [10, 22, 2.2, [.5, 1.1, 1.6, -.8]], [70, -30, -1, [.1, 1.9, 1.2, 0]]]
 function airport(L) {
   const g = new THREE.Group()
   const len = AIR.len, y0 = L.airH
@@ -61,10 +64,12 @@ function airport(L) {
     m.position.set(x, y, z); m.receiveShadow = true
     return m
   }
-  const concrete = standardMat({ color: 0xb9bab4, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1 })
-  const asphalt = standardMat({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1 })
+  // (the runway, the taxiways and the apron drawn over everything laid on the ground under them: the dump trucks' haul
+  // roads and digs, infra.js dirtWorks at -2 and -3, gone anyway once the terminal stands)
+  const concrete = standardMat({ color: 0xb9bab4, roughness: .9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
+  const asphalt = standardMat({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
   const dirt = flat(len + 40, 112, standardMat({ color: 0x9c7b52, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .05)
-  const runwayMat = standardMat({ map: runwayTexture(), roughness: .85, polygonOffset: true, polygonOffsetFactor: -2 })
+  const runwayMat = standardMat({ map: runwayTexture(), roughness: .85, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })
   const runway = flat(len, 22, runwayMat, 0, 0, .16)
   const done = new THREE.Group()
   const lawn = flat(len + 24, 104, standardMat({ color: 0x9ec46e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .06)
@@ -129,7 +134,8 @@ function airport(L) {
     const c = crane(); c.position.set(x, 0, z); build.add(c); cranes.push(c)
   }
   // (each posed once, digging, reaching or with its bucket up, and baked: excavator.js excavatorStatic)
-  for (const [x, z, a, p] of [[-60, 8, .6, [-.3, 1.4, .6, .4]], [10, 14, 2.2, [.5, 1.1, 1.6, -.8]], [70, -30, -1, [.1, 1.9, 1.2, 0]]]) { const e = excavatorStatic(...p); e.position.set(x, 0, z); e.rotation.y = a; e.scale.setScalar(BIG_SIZE); build.add(e) }
+  // (south of where the runway goes, clear of it and its edge lights, and east of the apron: AIR_DIGGERS)
+  for (const [x, z, a, p] of AIR_DIGGERS) { const e = excavatorStatic(...p); e.position.set(x, 0, z); e.rotation.y = a; e.scale.setScalar(BIG_SIZE); build.add(e) }
   g.add(build, runway, done)
   return {
     group: g, runway, done, build, term, cranes, sock,

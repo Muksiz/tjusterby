@@ -1542,6 +1542,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       stopLoads: () => stopLoads,
       // job(P, secs): every trip goes along P for that long (a building site), then back to random ones
       job(P, secs) { jobP = P; jobT = secs; startKit(P) },
+      // a building site's job over now, if it is still on (the airport's once its terminal goes up): the trucks back to their
+      // trips as at the end of its time
+      endJob(P) { if (jobP && jobP === P) jobT = 0 },
       // the excavator is away at a building site (Box Schakt's yard shows one machine fewer); the trailer, while out
       kitAway: () => !!kit && kit.phase !== 'wait',
       // (the kit as it is, for the tests: its phase, the truck working for it, the ramps 0 up to 1 down)

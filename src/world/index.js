@@ -37,7 +37,7 @@ import { planRefinery, levelRefinery } from './refinery.js'
 import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
 import { KIND } from './paint.js'
-import { levelPlot, visitPlot, onPlot, plotPoly } from './airport.js'
+import { levelPlot, visitPlot, onPlot, plotPoly, flatPlot, FLAT } from './airport.js'
 import { cutOut, cutEnds, sinks } from './cuts.js'
 import { tunnelOn, tunnelY } from './tunnel.js'
 import { ALPHA } from '../map/style.js'
@@ -499,6 +499,18 @@ export async function createWorld(container, hooks, opts = {}) {
   // later is clipped too
   roads.group.traverse(o => { if (o.material?.polygonOffset) clipUnderLots(o.material) })
   updateLotClips()
+  // the airport's plot flat all over once its earthworks start (airport.js flatPlot: the cut streets' beds and the banks
+  // under its dirt gone), the ground as it was again if they are undone; the terrain, forest, plants and lanes round it
+  // drawn again
+  let plotFlat = false, plotWas = null
+  function flattenPlot(on) {
+    if (on === plotFlat) return
+    plotFlat = on
+    if (on) { plotWas = L.height; L.height = L.groundY = flatPlot(plotWas, L.airH, L.roadD) } else if (plotWas) { L.height = L.groundY = plotWas; plotWas = null }
+    const m = FLAT.out + FLAT.blend + 2, P = plotPoly(), xs = P.map(p => p[0]), zs = P.map(p => p[1])
+    const box = [Math.min(...xs) - m, Math.min(...zs) - m, Math.max(...xs) + m, Math.max(...zs) + m]
+    terrain.refresh(...box); forest.refresh(...box); plants?.refresh(...box); laneMesh.refresh(...box)
+  }
   // a change to some segments of the network (Haxvägen paved): drawn again, and the ground and forest round them
   function redrawSegs(ids) {
     infra.refresh({ changed: ids })
@@ -787,6 +799,7 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.hax.pave(G.haxPaved); infra.pave(G.haxPaved); infra.haulRoads(G.done || []); infra.tips(!!G.grus)
     // the streets across the airport's plot cut off once its earthworks start; Biltema's road only once it is built
     infra.cutRoad('plot', lev >= 1 || G.air === 'done')
+    flattenPlot(lev >= 1 || G.air === 'done')
     infra.showRoad('Biltemas infart', !!G.biltema)
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
     // newly spawned fleet vehicles get the snow shader patch without per-frame scene polling
@@ -1540,9 +1553,11 @@ export async function createWorld(container, hooks, opts = {}) {
     get hasGolden() { return !!sites.golden },
     // a beacon over where a project is built (the dump trucks' jobs come with them, issue #142)
     project(id) {
-      // (the dump trucks drive to its building site for a while; once the airport's terminal goes up it needs no more)
+      // (the dump trucks drive to its building site for a while; from the airport's terminal on it needs them no more:
+      // its dirt roads and digs are gone then, infra.js haulRoads)
       const job = infra.routes.jobs[id]
-      if (job) vehicles.dumpers.job(job, id === 'p_air3' || id === 'p_air4' ? 6 : 480)
+      if (job && id !== 'p_air3' && id !== 'p_air4') vehicles.dumpers.job(job, 480)
+      if (id === 'p_air3') for (const k of ['p_air1', 'p_air2']) if (infra.routes.jobs[k]) vehicles.dumpers.endJob(infra.routes.jobs[k])
       const at = PROJECT_AT[id]?.()
       if (at) sites.beacon(at[0], at[1])
     },

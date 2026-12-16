@@ -25,4 +25,15 @@ function crane(color) {
   return g
 }
 
+// How far a crane's boom is turned (its jib's rotation.y; 0 straight out along +x, over the water) at t seconds, the
+// crane on side -1 (the lower z of the pair) or 1 of its neighbour: it swings out over its own side and only SLEW_IN
+// towards the other, so the two booms (REACH from the axis, 16 apart) never cross. phase: a crane's own start
+export const SLEW_OUT = 1.05, SLEW_IN = .15
+export const REACH = (() => { const b = new THREE.Box3().setFromBufferAttribute(TOP.attributes.position); return Math.max(b.max.x, -b.min.x) })()
+export function craneSlew(side, t, phase = 0) {
+  const lo = -SLEW_IN, hi = SLEW_OUT, k = (Math.sin(t * .12 + phase) + 1) / 2
+  // (rotation.y turns the boom towards -z: the crane on the lower-z side swings that way)
+  return -side * (lo + (hi - lo) * k)
+}
+
 export { crane }

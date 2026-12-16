@@ -33,6 +33,21 @@ export function levelPlot(natural) {
   return { height, airH }
 }
 
+// Once the earthworks start (p_air1) the plot is flat all over, whatever stood on it before: the beds of the streets
+// cut across it, the banks and hollows the levelling eased over. height(x, z): the ground as it is; airH: the plot's
+// height; roadD(x, z): how far from a road's edge (a road off the plot keeps its bed). Returns the ground with the plot
+// at airH out to FLAT.out past its edge (under all of the airport's dirt and lawn), easing back to the ground over
+// FLAT.blend beyond
+export const FLAT = { out: 8, blend: 12 }
+export function flatPlot(height, airH, roadD = () => 99) {
+  return (x, z) => {
+    const d = plotD(x, z)
+    if (d >= FLAT.out + FLAT.blend) return height(x, z)
+    const k = (1 - smooth(FLAT.out, FLAT.out + FLAT.blend, d)) * (d <= FLAT.out ? 1 : smooth(1, 5, roadD(x, z)))
+    return lerp(height(x, z), airH, k)
+  }
+}
+
 // N: the road network; takes off it every segment that runs onto the plot (margin out from it), and any node left
 // with none. Returns the ids taken.
 export function clearPlot(N, margin = 6) {
