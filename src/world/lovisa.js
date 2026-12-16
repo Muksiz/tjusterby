@@ -26,7 +26,8 @@ import { fromOld } from './scale.js'
 import { ALPHA } from '../map/style.js'
 import { actionsOf, replay, keepWhole, streetNet } from './roadgraph.js'
 import { routeKit, buildRail, buildTrack } from './infra.js'
-import { buildVehicles, MODELS, poseOnPath, addModel } from './vehicles.js'
+import { buildVehicles, MODELS, poseOnPath, bogiesOn, addModel } from './vehicles.js'
+import { carOffsets } from '../assets/vehicles/train.js'
 import { sopbil } from '../assets/vehicles/rubbishTruck.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { station, turnLoop } from './sites.js'
@@ -255,15 +256,16 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   vehicles.tractors.set(5)
   for (const o of vehicles.all) if (o.userData.kind === 'traktor') o.userData.kind = 'bonde'
   // a freight train on the old line now and then: down from the board's north edge to the harbour, a while at the
-  // quay, and back north
-  const goods = []
-  for (let k = 0; k < 5; k++) {
-    const o = MODELS.freight(k === 0)
+  // quay, and back north; a DV12 diesel pulling freight wagons (train.js), each between its bogies, coupled at their
+  // pins (carOffsets: each car's middle back from the train's front)
+  const GOODS = ['dv12', 'godsvagn', 'godsvagn', 'godsvagn', 'godsvagn'], goodsAt = carOffsets(GOODS)
+  const goods = GOODS.map((kind, k) => {
+    const o = MODELS.tagCar(kind, k === 0)
     o.userData.kind = 'lovisaGods'
     o.visible = false
-    scene.add(o); goods.push(o)
-  }
-  const GP = old.path, CAR = 13.2, GV = 9, GOODS_T = GP.len / GV * 2 + 40 + 60
+    scene.add(o); return o
+  })
+  const GP = old.path, GV = 9, GOODS_T = GP.len / GV * 2 + 40 + 60
   function updateGoods(t, night) {
     // out (front first) for len/GV s, 40 s at the quay, back, then 60 s off the board
     const T1 = GP.len / GV, tau = t % GOODS_T
@@ -273,9 +275,9 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     else if (tau < 2 * T1 + 40) s = (1 - smooth(0, 1, (tau - T1 - 40) / T1)) * GP.len
     else s = -1e9
     goods.forEach((o, k) => {
-      const sc = s - (k + .5) * CAR
+      const sc = s - goodsAt[k]
       o.visible = sc > 6 && sc < GP.len
-      if (o.visible) poseOnPath(o, GP, sc, 0, CAR * .68, 1)
+      if (o.visible) { poseOnPath(o, GP, sc, 0, 2 * o.userData.half, 1); bogiesOn(o, GP, sc, 0, 1) }
       if (k === 0) headlights(o, night, 0)
     })
   }

@@ -28,7 +28,7 @@ const LIST = [
   ['Tractor unit', () => MODELS.dragbil()], ['Low-loader', () => MODELS.lavett()], ['Excavator', () => MODELS.digger()], ['Ville\'s taxi', () => MODELS.ville()],
   ['Car', () => { const g = new THREE.Group(); g.add(mesh(carGeo)); return g }],
   ['Train: Lok', () => MODELS.tagCar('lok', true)], ['Train: car with pantograph', () => MODELS.tagCar('vagnp')], ['Train: plain car', () => MODELS.tagCar('vagn')], ['Train: Bak', () => MODELS.tagCar('bak')],
-  ['Freight: locomotive', () => MODELS.freight(true)], ['Freight: tank wagon', () => MODELS.freight(false)],
+  ['Train: freight car with pantograph', () => MODELS.tagCar('godsp')], ['Train: freight wagon', () => MODELS.tagCar('godsvagn')], ['Train: DV12 diesel', () => MODELS.tagCar('dv12', true)],
   // the raggare's yank (yank.js, from Tinkercad): at their meetups, and on the night cruise with its amber flashers
   ['Raggare: yank', () => raggCar('yank', rng(3))],
   ['Raggare: Volvo', () => raggCar('volvo', rng(3))],

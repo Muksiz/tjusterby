@@ -7,7 +7,6 @@ import { lavett } from './lavett.js'
 import { excavator as digger } from './excavator.js'
 import { buss } from './bus.js'
 import { tagCar } from './train.js'
-import { freight } from './freight.js'
 import { ville } from './ville.js'
 
-export const MODELS = { traktor, lastbil, dumper, dragbil, lavett, digger, buss, tagCar, freight, ville }
+export const MODELS = { traktor, lastbil, dumper, dragbil, lavett, digger, buss, tagCar, ville }

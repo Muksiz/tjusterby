@@ -13,7 +13,7 @@ import { headlights } from '../src/assets/vehicles/lights.js'
 import { KINGPIN } from '../src/assets/vehicles/tanker.js'
 import { MODELS as BOARD, CAR_SIZE, BIG_SIZE } from '../src/world/vehicles.js'
 
-const KINDS = [['traktor'], ['lastbil', 0], ['lastbil', 3], ['dumper'], ['dragbil'], ['lavett'], ['digger'], ['sopbil'], ['buss'], ['tagCar', true, true], ['tagCar', false, false], ['freight', true], ['freight', false], ['ville']]
+const KINDS = [['traktor'], ['lastbil', 0], ['lastbil', 3], ['dumper'], ['dragbil'], ['lavett'], ['digger'], ['sopbil'], ['buss'], ['tagCar', true, true], ['tagCar', false, false], ['tagCar', 'dv12', true], ['tagCar', 'godsvagn'], ['ville']]
 const boxOf = o => new THREE.Box3().setFromObject(o)
 
 describe('vehicle assets', () => {
