@@ -18,6 +18,12 @@ describe('parking lanes on a Stadsgata', () => {
     // a car driving in its lane (lane: its middle) keeps clear of the parked cars
     expect(OFF - CAR_W / 2 - (G.lane + CAR_W / 2)).toBeGreaterThan(.4)
   })
+  test('a car on its line stays between the painted lines of the outer lane', () => {
+    // (roadmesh.js: the edge line at the parking lane's inner side, the dashed one halfway from it to the middle)
+    const edge = G.w / 2 - P.pave - P.lane, dash = edge / 2
+    expect(G.lane - CAR_W / 2).toBeGreaterThan(dash)
+    expect(G.lane + CAR_W / 2).toBeLessThan(edge)
+  })
   test('a straight street: bays down both sides, in the parking lane, a bay apart, clear of the ends', () => {
     const pts = [[0, 0, 1], [100, 0, 1]], B = parkingBays(pts, 'gata')
     const n = Math.floor((100 - 2 * PARK_CLEAR) / P.bay)
