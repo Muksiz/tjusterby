@@ -155,41 +155,26 @@ describe('driving', () => {
     expect(v1).toBeGreaterThan(5); expect(car.x).toBeGreaterThan(2)
     run(60, () => driveStep(car, { f: 1, s: 0 }, DT, env))
     expect(car.v - v1).toBeLessThan(v1)
-    run(3000, () => driveStep(car, { f: 1, s: 0 }, DT, env))
+    run(6000, () => driveStep(car, { f: 1, s: 0 }, DT, env))
     expect(car.v).toBeLessThanOrEqual(CAR.top)
     expect(car.v).toBeGreaterThan(CAR.top * .9)
-    // braking from top speed takes under two and a half seconds, and stops rather than reversing at once
+    // braking from top speed takes under four seconds, and stops rather than reversing at once
     let n = 0
     while (car.v > 0 && n < 600) { driveStep(car, { f: -1, s: 0 }, DT, env); n++ }
-    expect(n * DT).toBeLessThan(2.5)
+    expect(n * DT).toBeLessThan(4)
     expect(car.v).toBe(0)
     run(240, () => driveStep(car, { f: -1, s: 0 }, DT, env))
     expect(car.v).toBeLessThan(0); expect(car.v).toBeGreaterThanOrEqual(-CAR.back)
     expect(carAccel(1, -3)).toBe(CAR.brake)
   })
-  test('flat out it tops out at exactly 200 km/h, gaining speed much more slowly above 160', () => {
-    const env = envOf({ bounds: null }), car = createCar(0, 0, 0, 0)
-    const at = {}
-    let t = 0, most = 0
-    for (; t < 60; t += DT) {
-      driveStep(car, { f: 1, s: 0 }, DT, env)
-      const kmh = car.v * KMH
-      most = Math.max(most, kmh)
-      for (const k of [100, 160, 199.9]) if (at[k] === undefined && kmh >= k) at[k] = t
-    }
-    expect(most).toBeLessThanOrEqual(200 + 1e-9)
-    expect(car.v * KMH).toBeCloseTo(200, 6)
-    // (0–100 in about four seconds, 0–160 within twelve, the last 40 km/h a long pull)
-    expect(at[100]).toBeGreaterThan(3); expect(at[100]).toBeLessThan(6)
-    expect(at[160]).toBeLessThan(12)
-    expect(at[199.9] - at[160]).toBeGreaterThan(10)
-    expect(at[199.9]).toBeLessThan(35)
-    // km/h a second above 160 under half of what it was from 100 to 160
-    expect(40 / (at[199.9] - at[160])).toBeLessThan(60 / (at[160] - at[100]) / 2)
-    expect(carAccel(1, CAR.top)).toBe(0)
+  test('at top speed it still stops at a thin wall, in long frames too', () => {
+    const env = envOf({ bounds: null, solids: [{ x: 40, z: 0, w: .5, d: 20, a: 0 }] }), car = createCar(0, 0, 0, 0)
+    car.v = CAR.top
+    for (let i = 0; i < 40; i++) driveStep(car, { f: 1, s: 0 }, .05, env)
+    expect(car.x).toBeLessThan(40)
   })
   test('at speed the steering asks no more sideways grip than the tyres have', () => {
-    for (const kmh of [80, 120, 160, 200]) {
+    for (const kmh of [80, 120, 200, 305]) {
       const v = kmh / KMH, r = CAR.wheelbase / Math.tan(steerMax(v))
       expect(v * v / r).toBeLessThanOrEqual(CAR.grip + 1e-9)
     }
