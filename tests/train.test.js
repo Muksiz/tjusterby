@@ -3,7 +3,7 @@
 import './canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { tagCar, trainKinds, trainLength, freightKind, carOffsets, LENGTHS, PANTOGRAPHS, PITCH, HALF, FLANGE } from '../src/assets/vehicles/train.js'
+import { tagCar, trainKinds, trainLength, freightKind, carOffsets, LENGTHS, PANTOGRAPHS, PITCH, HALF, FLANGE, halfOf } from '../src/assets/vehicles/train.js'
 import { PINS } from '../src/assets/vehicles/train-joints.js'
 import { RAIL_TOP, WIRE } from '../src/world/rail.js'
 import { MAT } from '../src/world/kit.js'
@@ -39,11 +39,28 @@ describe('the passenger train', () => {
     expect(PITCH).toBeCloseTo(Math.max(...c('vagnp')) - Math.max(...c('vagn')), 2)
     for (const k of ['lok', 'vagnp', 'vagn', 'bak']) {
       const g = tagCar(k), B = g.userData.bogies
-      expect(B.map(b => b.position.x)).toEqual([HALF, -HALF])
+      expect(B[0].position.x).toBeCloseTo(HALF, 2); expect(B[1].position.x).toBeCloseTo(-HALF, 2)
       // (their wheels on the rails' tops: the flanges, a millimetre bigger round, a millimetre below them)
       expect(bbox(B[0]).min.y).toBeCloseTo(RAIL_TOP - FLANGE, 3)
       expect(FLANGE).toBeCloseTo(.0994, 4)
     }
+  })
+  test("Lovisa's goods train: the DV12 on the same bogies, closer together, under its blue cubes; its wagons coupled at its small cylinder", () => {
+    const g = tagCar('dv12', true), B = g.userData.bogies, bog = PINS.dv12.filter(p => Math.abs(p[1] - PINS.bogie[0][1]) < .03).map(p => p[0])
+    expect(bog.length).toBe(2)
+    expect(2 * g.userData.half).toBeCloseTo(Math.abs(bog[1] - bog[0]), 3)
+    expect(2 * halfOf('dv12')).toBeLessThan(2 * HALF)
+    expect(B[0].position.x).toBeCloseTo(g.userData.half, 3)
+    expect(bbox(B[0]).min.y).toBeCloseTo(RAIL_TOP - FLANGE, 3)
+    // (its headlights forward, its beams lit, and its coupling behind it: the wagon's front block meets it)
+    expect(g.userData.lamps.length).toBe(1); expect(g.userData.beam?.length).toBeGreaterThan(0)
+    const [a, b] = carOffsets(['dv12', 'godsvagn'])
+    const mid = k => { const q = PINS[k].filter(p => Math.abs(p[1] - PINS.bogie[0][1]) < .03).map(p => p[0]); return (Math.min(...q) + Math.max(...q)) / 2 }
+    const back = Math.min(...PINS.dv12.filter(p => p[1] > 1).map(p => p[0])) - mid('dv12'), front = Math.max(...PINS.godsvagn.filter(p => p[1] > 1).map(p => p[0])) - mid('godsvagn')
+    expect(back).toBeLessThan(0)
+    expect(b - a).toBeCloseTo(front - back, 3)
+    // (nothing of it up at the contact wire: a diesel)
+    expect(bbox(g).max.y).toBeLessThan(WIRE - .3)
   })
   test("the pantograph reaches the contact wire (51 mm over the rails' tops), and nothing else does", () => {
     expect(bbox(tagCar('vagnp')).max.y).toBeCloseTo(WIRE, 1)

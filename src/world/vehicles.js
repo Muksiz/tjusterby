@@ -157,6 +157,19 @@ function legPos(D, V, A, t) {
 
 const _p = [0, 0, 0], _q = [0, 0, 0], _cd = [0, 0]
 // put obj between two points on a path at s±wb/2, offset sideways
+// a train car's bogies turned to the track under each, at ±its half (tagCar's userData.half; the car itself posed between
+// them: poseOnPath over 2 * half)
+const _b = [0, 0, 0], _c = [0, 0, 0]
+export function bogiesOn(o, P, sc, off, dir) {
+  const B = o.userData.bogies, h = o.userData.half ?? HALF
+  if (!B) return
+  for (let i = 0; i < 2; i++) {
+    const s = sc + dir * (i ? -h : h)
+    P.side(s - dir, off, _b); P.side(s + dir, off, _c)
+    B[i].rotation.y = -Math.atan2(_c[2] - _b[2], _c[0] - _b[0]) - o.rotation.y
+  }
+}
+
 export function poseOnPath(obj, path, s, off, wb, dir) {
   path.side(s - dir * wb / 2, off, _p); path.side(s + dir * wb / 2, off, _q)
   obj.position.set((_p[0] + _q[0]) / 2, (_p[1] + _q[1]) / 2, (_p[2] + _q[2]) / 2)
@@ -2576,17 +2589,6 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     }
     return { s: 0, east: true, leg: 0 }
   }
-  // a car's bogies turned to the track under each (the car itself posed between them: poseOnPath)
-  const _b = [0, 0, 0], _c = [0, 0, 0]
-  function bogiesOn(o, P, sc, off, dir) {
-    const B = o.userData.bogies
-    if (!B) return
-    for (let i = 0; i < 2; i++) {
-      const s = sc + dir * (i ? -HALF : HALF)
-      P.side(s - dir, off, _b); P.side(s + dir, off, _c)
-      B[i].rotation.y = -Math.atan2(_c[2] - _b[2], _c[0] - _b[0]) - o.rotation.y
-    }
-  }
   // the trains' destinations on their displays: west Helsingfors, east the line's far end (Lovisa, Kotka once the fast
   // train runs: setEast); a freight train's EJ I TRAFIK (not in service)
   let eastName = 'LOVISA'
@@ -2635,7 +2637,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         tr.cars.forEach((o, k) => {
           const sc = st.s - dir * tr.at[k]
           o.visible = sc > ps - HID && sc < Lr - ps + HID
-          if (o.visible) { poseOnPath(o, P, sc, off, 2 * HALF, dir); bogiesOn(o, P, sc, off, dir) }
+          if (o.visible) { poseOnPath(o, P, sc, off, 2 * o.userData.half, dir); bogiesOn(o, P, sc, off, dir) }
           if (k === 0) headlights(o, nightK, 0, 0, o.visible ? groundOf(P, sc, dir) : null)
         })
         if (tr.leg !== st.leg && tr.leg !== -1 && !still) {

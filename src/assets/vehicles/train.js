@@ -4,11 +4,13 @@
 // plain ones (vagn). Each on two bogies (train-bogie.js) at the blue 5 mm cubes under it, turned to follow the track
 // (bogie); the cars couple at the other blue blocks at their ends (carOffsets: PITCH apart, middle to middle, for the
 // Sm3's own). Lent to Neste (freightKind): the Lok pulls a freight car with a pantograph (godsp) and freight wagons
-// (godsvagn), on the same bogies, coupled at their own blocks.
-// tagCar(kind, lead): kind 'lok', 'vagnp', 'vagn' or 'bak' (or as the old: front, lead: the Lok leading, the Bak at the
+// (godsvagn), on the same bogies, coupled at their own blocks. Lovisa's goods train (world/lovisa.js): a DV12 diesel
+// (dv12, after VR's Dv12) pulling the same freight wagons, coupled at the small blue cylinder at its back; its bogies the
+// same, closer together (each car's own half: userData.half).
+// tagCar(kind, lead): kind 'lok', 'vagnp', 'vagn', 'bak', 'godsp', 'godsvagn' or 'dv12' (or as the old: front, lead: the Lok leading, the Bak at the
 // back, a car with a pantograph between). Its origin is between its bogies, on the track's base: its wheels on the
 // rails' tops (RAIL_TOP over it), their flanges (drawn down to z = 0) FLANGE below them; +x towards the Lok's end.
-// userData: bogies (two groups, at ±HALF), body, lamps, carKind, look (the kind it looks like now), setLook(kind): drawn
+// userData: bogies (two groups, at ±half), half, body, lamps, carKind, look (the kind it looks like now), setLook(kind): drawn
 // as another kind (its lamps only as its own)
 import * as THREE from 'three/webgpu'
 import { merge, mesh, MAT } from '../../world/kit.js'
@@ -22,6 +24,7 @@ import * as vagn from './train-vagn.js'
 import * as bak from './train-bak.js'
 import * as godsp from './train-godsp.js'
 import * as godsvagn from './train-godsvagn.js'
+import * as dv12 from './train-dv12.js'
 import * as bogie from './train-bogie.js'
 
 // a car's own frame, from its pins (as drawn, all in one frame): the bogies' (5 mm cubes, their middles 9.73 mm up, as the
@@ -32,8 +35,10 @@ const frame = name => {
   const x = (bog[0] + bog.at(-1)) / 2
   return { x, z: P[0][2], half: (bog.at(-1) - bog[0]) / 2, front: cp.filter(c => c > x).map(c => c - x)[0] ?? null, back: cp.filter(c => c < x).map(c => c - x)[0] ?? null }
 }
-const MODS = { lok, vagnp, vagn, bak, godsp, godsvagn }, F = Object.fromEntries(Object.keys(MODS).map(k => [k, frame(k)]))
-// the bogies' distance from a car's middle; the cars' middles apart, coupled (the same for every pair)
+const MODS = { lok, vagnp, vagn, bak, godsp, godsvagn, dv12 }, F = Object.fromEntries(Object.keys(MODS).map(k => [k, frame(k)]))
+// the bogies' distance from a car's middle (the Sm3's and the freight cars'; the Dv12's its own: halfOf), the cars'
+// middles apart, coupled (the same for every pair of the Sm3's)
+export const halfOf = kind => F[kind].half
 export const HALF = F.vagnp.half, PITCH = F.vagnp.front - F.vagn.back
 // a train's cars' middles back from its front (the Lok's middle PITCH / 2 back, as the timetable has it), each the next
 // coupled to the one before at their blocks
@@ -51,12 +56,12 @@ const DISPLAY = Object.fromEntries(['lok', 'bak'].map(k => {
   return [k, { out, w: b.max.z - b.min.z, h: b.max.y - b.min.y, at: new THREE.Vector3(out > 0 ? b.max.x + .005 : b.min.x - .005, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2) }]
 }))
 const BOGIE = (() => { const [p] = PINS.bogie; return bogie.rest.clone().translate(-p[0], Y, -p[2]) })()
-// the Lok's headlights: their height and spread, and where its beams start: the front of its nose, which reaches on past
-// the lamps set into it (from them, the beams would light the bodywork)
-const NOSE = (() => {
-  const b = (GEO.lok.front.computeBoundingBox(), GEO.lok.front.boundingBox), n = (GEO.lok.body.computeBoundingBox(), GEO.lok.body.boundingBox)
-  return { x: Math.max(b.max.x, n.max.x) + .05, y: (b.min.y + b.max.y) / 2, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) }
-})()
+// a leading car's headlights (the Lok's, the Dv12's): their height and spread, and where its beams start: the front of
+// its nose, which reaches on past the lamps set into it (from them, the beams would light the bodywork)
+const NOSE = Object.fromEntries(['lok', 'dv12'].map(k => {
+  const b = (GEO[k].front.computeBoundingBox(), GEO[k].front.boundingBox), n = (GEO[k].body.computeBoundingBox(), GEO[k].body.boundingBox)
+  return [k, { x: Math.max(b.max.x, n.max.x) + .05, y: (b.min.y + b.max.y) / 2, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) }]
+}))
 
 export const tagCar = (kind, lead = false) => {
   if (typeof kind !== 'string') kind = kind ? (lead ? 'lok' : 'bak') : 'vagnp'
@@ -65,8 +70,9 @@ export const tagCar = (kind, lead = false) => {
   const lit = []
   if (G.front) { const m = new THREE.Mesh(G.front, MAT.ledLamp); m.castShadow = false; g.add(m); lit.push(m) }
   if (G.rear) { const m = new THREE.Mesh(G.rear, MAT.red); m.castShadow = false; g.add(m); lit.push(m) }
-  const bogies = [HALF, -HALF].map(x => { const b = new THREE.Group(); b.position.x = x; b.add(mesh(BOGIE, MAT.vcShiny)); g.add(b); return b })
-  if (lead && kind === 'lok') addBeams(g, NOSE.x, NOSE.z, NOSE.y)
+  const half = F[kind].half, bogies = [half, -half].map(x => { const b = new THREE.Group(); b.position.x = x; b.add(mesh(BOGIE, MAT.vcShiny)); g.add(b); return b })
+  const nose = NOSE[kind]
+  if (lead && nose) addBeams(g, nose.x, nose.z, nose.y)
   // its destination display (the Lok's and the Bak's): route(text), '' or null dark
   const d = DISPLAY[kind]
   let shown = null
@@ -77,7 +83,7 @@ export const tagCar = (kind, lead = false) => {
   const route = text => { if (!shown) return; shown.visible = !!text; if (text) { shown.material.map = routeTex(String(text), d.w, d.h); shown.material.needsUpdate = true } }
   // (drawn as another kind, on the same bogies: Neste's freight cars; its own lamps only as itself)
   const setLook = k => { g.userData.look = k; body.geometry = GEO[k].body; lit.forEach(m => { m.visible = k === kind }) }
-  Object.assign(g.userData, { bogies, body, lamps: lit, setLook, route, carKind: kind, look: kind, nose: NOSE.x })
+  Object.assign(g.userData, { bogies, half, body, lamps: lit, setLook, route, carKind: kind, look: kind, nose: (nose ?? NOSE.lok).x })
   g.rotation.order = 'YZX'
   return g
 }
