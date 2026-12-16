@@ -69,7 +69,7 @@ const lampAt = geo => {
 const NOSE = Object.fromEntries(['lok', 'dv12'].map(k => {
   const b = (GEO[k].front.computeBoundingBox(), GEO[k].front.boundingBox), n = (GEO[k].body.computeBoundingBox(), GEO[k].body.boundingBox)
   const at = LOW_ROW[k] ? lampAt(GEO[k].front) : { y: (b.min.y + b.max.y) / 2, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) }
-  return [k, { x: Math.max(b.max.x, n.max.x) + .05, ...at }]
+  return [k, { x: Math.max(b.max.x, n.max.x) + .05, lamp: b.max.x + .02, ...at }]
 }))
 export const noseOf = k => NOSE[k]
 
@@ -82,7 +82,8 @@ export const tagCar = (kind, lead = false) => {
   if (G.rear) { const m = new THREE.Mesh(G.rear, MAT.red); m.castShadow = false; g.add(m); lit.push(m) }
   const half = F[kind].half, bogies = [half, -half].map(x => { const b = new THREE.Group(); b.position.x = x; b.add(mesh(BOGIE, MAT.vcShiny)); g.add(b); return b })
   const nose = NOSE[kind]
-  if (lead && nose) addBeams(g, nose.x, nose.z, nose.y)
+  // (its glares on its lamps' faces, set back in the nose; its beams from the front of it)
+  if (lead && nose) addBeams(g, nose.x, nose.z, nose.y, false, nose.lamp)
   // its destination display (the Lok's and the Bak's): route(text), '' or null dark
   const d = DISPLAY[kind]
   let shown = null

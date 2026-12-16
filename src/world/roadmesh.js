@@ -7,6 +7,8 @@
 import * as THREE from 'three/webgpu'
 import { attribute, materialColor, mix, positionWorld, smoothstep, texture, vec2 } from 'three/tsl'
 import { gravelTile } from './gravel.js'
+import { asphalt as drawAsphalt, normalOf } from './asphalt.js'
+import { roadSurface, SURFACED } from './roadsurface.js'
 import { standardMat } from './material.js'
 import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
@@ -138,27 +140,28 @@ export const clear = m => { m.userData.noSnow = true; return m }
 const paved = m => { roadSnowify(clear(m)); return m }
 
 // ---------- textures ----------
-// asphalt; the motorway's has its median and lane lines (plain: none)
-export function roadTexture(kind, plain = false) {
+// a junction's asphalt, in the roads' own grey (plain: its lines are painted on it, roadmesh.js)
+export function roadTexture(kind) {
   const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
   const g = cv.getContext('2d'), r = rng(kind === 'e18' ? 2 : kind === 'gata' ? 4 : 3)
   g.fillStyle = kind === 'e18' ? '#4d5054' : kind === 'gata' ? '#525456' : '#585a5c'; g.fillRect(0, 0, W, H)
   for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(${r() < .5 ? '255,255,255' : '0,0,0'},${r.range(.03, .09)})`; g.fillRect(r() * W, r() * H, 2, 2) }
-  const line = (u, w, color, dash) => {
-    g.fillStyle = color
-    if (!dash) g.fillRect(u * W - w / 2, 0, w, H)
-    else for (let y = 0; y < H; y += dash * 2) g.fillRect(u * W - w / 2, y, w, dash)
-  }
-  if (kind === 'e18' && !plain) {
-    g.fillStyle = '#6d7a5a'; g.fillRect(W * .47, 0, W * .06, H)
-    line(.25, 2.5, '#f4f4ee', 64); line(.75, 2.5, '#f4f4ee', 64)
-    line(.455, 2.5, '#f4f4ee'); line(.545, 2.5, '#f4f4ee')
-    g.fillStyle = '#c9cdcf'; g.fillRect(W * .495, 0, W * .01, H)
-  }
   const t = new THREE.CanvasTexture(cv)
   // (repeating both ways: a junction's asphalt is laid by its x and z, far past one road's width)
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   return t
+}
+// the worn asphalt of roadsurface.js: its texture and the normal map of its height (the vertex colours tint it)
+function asphaltMaps() {
+  const n = 256, a = drawAsphalt(n), data = (rgb, srgb) => {
+    const rgba = new Uint8Array(n * n * 4)
+    for (let i = 0; i < n * n; i++) { rgba[i * 4] = rgb[i * 3]; rgba[i * 4 + 1] = rgb[i * 3 + 1]; rgba[i * 4 + 2] = rgb[i * 3 + 2]; rgba[i * 4 + 3] = 255 }
+    const t = new THREE.DataTexture(rgba, n, n, THREE.RGBAFormat)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter
+    t.anisotropy = 8; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true
+    return t
+  }
+  return { map: data(a.rgb, true), normalMap: data(normalOf(a.height, n, 2.6), false) }
 }
 export function gravelMaterial() {
   const { width, height, color, normal } = gravelTile()
@@ -219,16 +222,20 @@ function mats() {
   const asphalt = kind => paved(standardMat({ map: roadTexture(kind), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))
   const lip = color => { const m = standardMat({ color, roughness: .95, side: THREE.DoubleSide }); m.userData.noSnow = true; return m }
   const paint = color => paved(standardMat({ color, roughness: .75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }))
+  const maps = asphaltMaps(), worn = (roughness, offset, extra = {}) => standardMat({ ...maps, normalScale: new THREE.Vector2(1, 1), vertexColors: true, roughness, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset, ...extra })
   MATS = {
-    surface: { vag: asphalt('road'), ramp: asphalt('road'), gata: asphalt('gata'), motorvag: asphalt('e18') },
+    // (the roads' carriageway, and the shoulder and verge beside it, roadsurface.js; a street's own is still its picture's)
+    carriage: paved(worn(.9, -4)), verge: worn(.95, -2),
+    surface: { gata: asphalt('gata') },
     cobble: paved(standardMat({ map: cobbleTexture(), roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
     cobbleNode: paved(standardMat({ map: cobbleTexture(true), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
     gravel: gravelMaterial(),
     // a junction's own asphalt, the road through it's (plain: no lines), under the roads that meet there
-    node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, paved(standardMat({ map: roadTexture(k, true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))])),
-    ringTop: paved(standardMat({ map: roadTexture('road', true), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })),
+    node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, paved(standardMat({ map: roadTexture(k), roughness: .88, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))])),
+    ringTop: paved(standardMat({ map: roadTexture('road'), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })),
     lip: lip(0x585a5c), lipE18: lip(0x4d5054), lipGravel: lip(0x8a7a5c), lipCobble: lip(0x6e6a64),
     white: paint(0xefefe6), yellow: paint(0xe9c444),
+    median: paved(standardMat({ color: 0x6d7a5a, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })),
     ringPaint: paved(standardMat({ color: 0xefefe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })),
     turnPaint: paved(standardMat({ color: 0xefefe6, roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 })),
     bridge: standardMat({ color: 0xb9b6ad, roughness: .8, side: THREE.DoubleSide }),
@@ -541,8 +548,16 @@ export function createRoadLayer(L, parent, cells = CELLS) {
         pebbles.userData.detail = 'pebbles'
         g.add(pebbles)
       }
+    } else if (SURFACED.has(seg.type)) {
+      // (the shoulder and verge draw in where the segment meets a junction, which lays its own asphalt there)
+      const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
+      const { road, edge } = roadSurface(S, seg.type, { ground: gnd, taper: [seg.a, seg.b].map(nid => segsAt(N(), nid).length > 2) })
+      const m = new THREE.Mesh(road, M.carriage)
+      m.receiveShadow = true
+      g.add(m)
+      if (edge) { const e = new THREE.Mesh(edge, M.verge); e.receiveShadow = true; g.add(e) }
     } else {
-      const m = new THREE.Mesh(ribbon(S, rows, T.kind === 'e18' ? 40 : 24), seg.type === 'sten' ? M.cobble : M.surface[seg.type] ?? M.surface.vag)
+      const m = new THREE.Mesh(ribbon(S, rows, T.kind === 'e18' ? 40 : 24), seg.type === 'sten' ? M.cobble : M.surface[seg.type] ?? M.surface.gata)
       m.receiveShadow = true
       g.add(m)
     }
@@ -594,12 +609,18 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       g.add(sk)
     }
     // the lines of each type
-    const white = painter(M.white), yellow = painter(M.yellow)
+    const white = painter(M.white), yellow = painter(M.yellow), green = painter(M.median)
     if (seg.type === 'vag' || seg.type === 'ramp') {
       for (const sg of [-1, 1]) white.along(S, rows, sg, .3, .16, [...edge[sg], ...dashed[sg]])
       if (seg.type === 'vag') yellow.along(S, rows, 0, 0, .16, dashes(0, len, 2.25, 2.25))
     } else if (seg.type === 'motorvag') {
       for (const sg of [-1, 1]) white.along(S, rows, sg, .44, .26, [...edge[sg], ...dashed[sg]])
+      // the lanes' dashes, and the median: a strip of grass between two white lines (the old road picture's, drawn)
+      for (const sg of [-1, 1]) {
+        white.along(S, rows, sg, T.w * .25, .2, dashes(0, len, 5, 5))
+        white.along(S, rows, sg, T.w * .455, .2, [[0, len]])
+      }
+      green.along(S, rows, 0, 0, T.w * .06, [[0, len]])
     } else if (seg.type === 'gata') {
       // pavements each side (PAVE wide), a parking lane (PARK wide) inside each, the carriageway's edge lines, two lanes
       // each way and a double yellow middle
@@ -654,7 +675,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
         g.add(m)
       }
     }
-    for (const p of [white, yellow]) { const m = p.mesh(); if (m) g.add(m) }
+    for (const p of [white, yellow, green]) { const m = p.mesh(); if (m) g.add(m) }
     // guard rails along the motorway, open where a road or a ramp joins it
     if (T.kind === 'e18') {
       const posts = []

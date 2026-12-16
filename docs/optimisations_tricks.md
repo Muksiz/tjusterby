@@ -66,11 +66,9 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
   terrain chunk about every second. Its heights (`yAt`) can only be read on the main thread, about 8 ms for a fine
   chunk: sent whole, that dropped a frame each time (the stutter on the motorway). `terrain.js` samples them a few rows
   at a time (`sampling`), then sends them to the worker. Work that can't be split must fit in a frame's slack.
-- **One streaming allowance a frame, shared (`stream.js`).** What is built round the camera as it moves (the close-up
-  set's cells, the terrain's heights, the forest's chunks, the ground plants' tiles) once had a budget each (3 + 2 + 2.5
+- **One streaming allowance a frame, shared (`stream.js`).** What is built round the camera as it moves (the terrain's heights, the forest's chunks, the ground plants' tiles) once had a budget each (3 + 2 + 2.5
   ms and a tile), and at speed all of them had work at once: their sum dropped frames. They now ask one stream before
-  each piece of work, which they keep small (`assets-hd/area.js buildNewSteps` yields after each house and road: a cell
-  built whole took up to 10 ms, a house still takes 2–5), and start it only if its expected cost (`createCost`, the
+  each piece of work, which they keep small, and start it only if its expected cost (`createCost`, the
   largest lately) fits what is left: 4 ms a frame in first person, 8 on the map. A new system that builds as the camera
   moves takes `stream` too.
 - **Moving things the camera follows.** Don't ease the camera's place after a fast-moving object's: the distance it lags

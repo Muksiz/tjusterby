@@ -70,13 +70,12 @@ function cabUnit(i) {
   if (cab.paint) {
     const pm = mesh(cab.paint, paintMat(TANKER_PAINT[((i | 0) % TANKER_PAINT.length + TANKER_PAINT.length) % TANKER_PAINT.length]), { shadow: false })
     if (!globalThis.__ASSET_TRACE) pm.raycast = boxRay(cab.paint)
-    g.add(pm); g.userData.hdPaint = pm
+    g.add(pm)
   }
   if (!globalThis.__ASSET_TRACE) { cabMesh.raycast = boxRay(cab.rest); cabFront.raycast = boxRay(cab.front) }
   g.userData.markers = lampsOf(g, CAB)
   // (its axles: articulate steers it by them, alone or with a trailer)
   g.userData.axles = CAB_AXLES
-  g.userData.hdKind = 'dragbil'   // the high-detail set draws a new body over it up close (assets-hd/manager.js)
   return g
 }
 // a unit's orange lamps (A: sortAmber's, left and right): the marker lamps always lit, the indicators flashing on the side
@@ -109,7 +108,7 @@ export const lastbil = (i = 0) => {
   const hose = mesh(hoseGeo, MAT.vc)
   trailer.add(hose)
   hose.visible = false; g.add(trailer)
-  g.userData.hose = hose; g.userData.trailer = trailer; g.userData.hdKind = 'lastbil'
+  g.userData.hose = hose; g.userData.trailer = trailer
   // (the cab's indicators and the trailer's together)
   g.userData.markers = (side, t) => { cabMarkers(side, t); trailer.userData.markers(side, t) }
   return g
