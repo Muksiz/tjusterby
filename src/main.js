@@ -22,7 +22,8 @@ import {
 import { freightShown } from './caps.js'
 import { ICONS } from './icons.js'
 import { freshPaper, note, publish, moodClass } from './paper.js'
-import { sfx, ambient, setVolume, bedLevels } from './sound.js'
+import { sfx, ambient, setVolume, bedLevels, engineAudio } from './sound.js'
+import { createEngineSound } from './enginesound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from './radio.js'
 import { createLoadState, isMapLoading, previewFrame, paintPreview } from './loader.js'
 
@@ -686,6 +687,8 @@ function hideLoader() {
 }
 const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 
+const engine = createEngineSound(engineAudio)
+
 async function boot() {
   renderLoad(loadState.snapshot())
   // what the player has done to the roads (S.roads, a list of actions by board): replayed on each board as it is built
@@ -704,6 +707,7 @@ async function boot() {
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onWalk: walkUI,
+      onDrive: engine.update,
       // the raggare's meetup at Kungsporten (vehicles.js): only the news
       onMeet: place => { const N = MEET_NEWS[place] ?? MEET_NEWS.kungsporten; news(N[Math.floor(Math.random() * N.length)]) },
       // Ville's taxi overtook blind and a car coming the other way ended in the ditch (vehicles.js): the toll, and the paper
@@ -1065,12 +1069,12 @@ setInterval(() => {
 // ---------- speedometer ----------
 // while driving in first person, above the frame rate in the same look (world/index.js api.driveSpeed, km/h); the text
 // only written when it changes
-let shownKmh = -1
+let shown = ''
 setInterval(() => {
   const v = world?.driveSpeed, el = $('#speed')
-  if (v == null) { if (!el.hidden) { el.hidden = true; shownKmh = -1 } return }
-  const kmh = Math.round(Math.abs(v))
-  if (kmh !== shownKmh) { shownKmh = kmh; el.textContent = `${kmh} km/h` }
+  if (v == null) { if (!el.hidden) { el.hidden = true; shown = '' } return }
+  const kmh = Math.round(Math.abs(v)), g = world.driveGear, text = `${g < 0 ? 'R' : `Växel ${g}`} · ${kmh} km/h`
+  if (text !== shown) { shown = text; el.textContent = text }
   if (el.hidden) el.hidden = false
 }, 100)
 

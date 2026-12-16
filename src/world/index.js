@@ -1091,6 +1091,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (cine) { fly = follow = null; setView(cine(dt)) }
     // (first person poses the camera itself: firstperson.js)
     const firstPerson = fp.frame(dt), driving = fp.mode === 'drive'
+    hooks.onDrive?.(fp.driven)
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
       if (fly.follow) fly.follow.getWorldPosition(fly.to.target)
@@ -1361,6 +1362,8 @@ export async function createWorld(container, hooks, opts = {}) {
     get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' ? m : null },
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },
+    // its gear while driving it (-1 reverse), else null
+    get driveGear() { return fp.driven?.box.gear ?? null },
     enterWalk: (x, z) => where === 'main' && !travelling && !cine && !roadEd && fp.enter(x, z),
     toggleCar: () => fp.toggleCar(),
     leaveWalk: () => fp.leave(),

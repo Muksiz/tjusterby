@@ -6,7 +6,7 @@
 // While it is active, frame(dt) poses the camera (and controls.target a little ahead of it, for the LOD, the shadows and
 // the traffic's focus) and index.js leaves the map's camera alone. Nothing is built until it is first used.
 import * as THREE from 'three/webgpu'
-import { playerCar, poseCoupe } from '../assets/vehicles/coupe.js'
+import { playerCar, poseM5 } from '../assets/vehicles/m5.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
 import {
@@ -180,13 +180,14 @@ export function createFirstPerson(o) {
       if (!c) {
         const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw)
         // (just ahead, else wherever there's room nearby)
-        const at = freeSpot(E, me.x + fx * 2.5, me.z + fz * 2.5, 2.1, 30)
+        const at = freeSpot(E, me.x + fx * 2.8, me.z + fz * 2.8, 2.4, 30)
         if (!at) return
         c = createCar(at.x, at.z, E.surface.at(at.x, at.z, me.y + 1), carHeading(me.yaw))
         car = c
       }
       car.v = 0
       chase = createChase()
+      chase.still = o.reduce
       mode = 'drive'
       model().visible = true
     } else {
@@ -281,7 +282,7 @@ export function createFirstPerson(o) {
     if (car && carModel) {
       carModel.position.set(car.x, car.y, car.z)
       carModel.rotation.set(-car.roll, car.h, car.pitch)
-      poseCoupe(carModel, car.v * dt / CAR_SIZE, car.steer, mode === 'drive' && input.f * car.v < 0)
+      poseM5(carModel, car.v * dt / CAR_SIZE, car.steer, mode === 'drive' && input.f * car.v < 0)
       headlights(carModel, mode === 'drive' ? o.night() : 0)
     }
     eyes.pos.copy(camera.position); eyes.quat.copy(camera.quaternion)
@@ -306,6 +307,8 @@ export function createFirstPerson(o) {
     get mode() { return on ? mode : null },
     // (the car's speed in km/h while it is driven, else null)
     get speed() { return on && mode === 'drive' ? car.v * KMH : null },
+    // the car while it is driven, else null (the engine's sound reads it: enginesound.js)
+    get driven() { return on && mode === 'drive' ? car : null },
     wheel,
     enter,
     leave,

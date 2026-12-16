@@ -56,6 +56,8 @@ const ready = () => vol.master > 0 && ctx && ctx.state === 'running'
 // for the radio (radio.js): the context, its bus and white noise while sound can play, else null; how loud the radio is
 // overall (for the newsreader's voice, which does not go through Web Audio); and the ambience ducked or not
 export const audio = () => ready() ? { ctx, out: radioBus, noise: noiseBuf } : null
+// for the player's engine (enginesound.js): the effects' bus, while sound can play
+export const engineAudio = () => ready() ? { ctx, out: sfxBus, noise: noiseBuf } : null
 export const radioLevel = () => curve(vol.master) * curve(vol.radio)
 export function duckAmb(d) { if (ctx) ambDuck.gain.setTargetAtTime(d ? .45 : 1, now(), .6) }
 

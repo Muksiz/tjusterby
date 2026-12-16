@@ -12,30 +12,33 @@
 // - chaseStep(cam, car, dt, env): the follow camera close behind the car, pulled in front of a wall or a hill between.
 // - zoomWheel(gate, ...): when zooming in on the map has gone far enough to step down into first person; leaveGate
 //   keeps it from happening again at once after Esc.
+import { M5, pull, createBox, boxStep } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
 // grade climbed, the highest step up (a kerb, a deck's edge) and the deepest step down
 export const WALKER = { eye: 1.35, r: .35, speed: 3.2, run: 8, grade: 1.3, step: .5, drop: 2.5 }
 // km/h for a speed in units a second (a unit is about 1.35 m)
 export const KMH = 1.35 * 3.6
-// The car: two circles of radius r, axle in front of and behind its middle; wheelbase; top speed forward and back
-// (200 and about 35 km/h), and fast: the speed (160 km/h) above which it pulls much more slowly, as a real car's engine
-// does near its top; acceleration from a standstill, and pull: what is left of it above fast; reversing, braking,
+// The car (an M5: m5drive.js has its gearbox and its pull): two circles of radius r, axle in front of and behind its
+// middle; wheelbase; top speed forward and back (305 and about 35 km/h); reversing, braking,
 // coasting (rolling and drag); the steering's lock at a standstill and the speed (steerV) at which it is halved, grip:
 // the most sideways acceleration steering asks for at speed, and how fast the wheel follows the keys; grades, steps and
 // drops as the walker's; bounce: how much of its speed a car keeps backwards off a wall it hits head on
 export const CAR = {
-  r: .95, axle: 1.05, wheelbase: 2.4, top: 200 / KMH, fast: 160 / KMH, back: 7, acc: 7, pull: 1, rev: 4.5, brake: 18,
+  r: .95, axle: 1.35, wheelbase: 2.7, top: M5.top / KMH, back: 7, rev: 4.5, brake: 18,
   coast: 1.2, drag: .0025, steer: .6, steerV: 5, grip: 9, steerK: 8, grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8,
 }
-// The follow camera: how far behind and above the car (back a little further at top speed: far), the point it looks
+// The follow camera: how far behind and above the car (back a little further at speed: far), the point it looks
 // at (up from the car's middle and ahead of it), how fast it swings round behind the car as it turns (1/s), how fast
 // it eases back out after something pulled it in (its share of the way a second), and how far it keeps clear of the
 // ground and of walls. It moves with the car exactly and only its angle is eased, so the car stays still on screen
 // whatever the speed or the frame rate. Its height rides on a softer spring of its own (ride, rad/s) over the car's,
 // following how fast the car climbs eased at rise (1/s): steady up a grade, it rounds off the jolts the car takes where
 // the road's line has corners.
-export const CHASE = { back: 6.2, far: .2, up: 2.4, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8 }
+export const CHASE = { back: 6.2, far: .2, up: 2.4, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8, jolt: .28 }
+const JOLT = .24
+// the speed (km/h) from which it sits no further back
+const FAR_AT = 200
 // Deep water: the walker and the car go no deeper than this
 export const DEEP = .5
 
@@ -254,7 +257,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // heading h: the car's nose points (cos h, -sin h) on the ground, as a three.js model with its nose on +x turned h about
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
-export const createCar = (x, z, y, h = 0) => ({ x, y, z, h, v: 0, steer: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false })
+export const createCar = (x, z, y, h = 0) => ({ x, y, z, h, v: 0, steer: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox() })
 export const carHeading = yaw => yaw + Math.PI / 2
 export const walkerYaw = h => h - Math.PI / 2
 
@@ -262,24 +265,39 @@ export const walkerYaw = h => h - Math.PI / 2
 // of radius wheelbase / tan(steer) at v asks for v² / radius sideways)
 export const steerMax = v => Math.min(CAR.steer / (1 + Math.abs(v) / CAR.steerV), Math.atan(CAR.wheelbase * CAR.grip / (v * v)))
 
-// the acceleration for input { f (1 gas, -1 brake or reverse) } at speed v: strong up to fast, then a slow pull that
-// still reaches the top
+// the acceleration for input { f (1 gas, -1 brake or reverse) } at speed v (units: a unit is 3.6 / KMH metres)
 export function carAccel(f, v) {
   if (f > 0) {
     if (v < 0) return CAR.brake
-    if (v < CAR.fast) return CAR.acc * (1 - .8 * v / CAR.fast)
-    return v < CAR.top ? CAR.pull * (1 - .75 * (v - CAR.fast) / (CAR.top - CAR.fast)) : 0
+    return v < CAR.top ? pull(v * KMH) * 3.6 / KMH : 0
   }
   if (f < 0) return v > 0 ? -CAR.brake : -CAR.rev * Math.max(0, 1 + v / CAR.back)
   return 0
 }
 
 // one frame: input { f (W 1, S -1), s (A -1, D 1: the walker's sign, right positive) }. Returns whether it hit something
+// (at speed in several short steps, so a thin wall is never jumped over between two frames)
 export function driveStep(car, input, dt, env) {
   if (!(dt > 0)) return false
+  const n = Math.max(1, Math.ceil(Math.abs(car.v) * dt / STRIDE))
+  let hit = false
+  for (let i = 0; i < n; i++) hit = moveStep(car, input, dt / n, env) || hit
+  return hit
+}
+// the furthest the car moves in one step
+const STRIDE = .6
+// the pitch's kick (rad/s) at a change up
+const SHIFT_NOD = .45
+function moveStep(car, input, dt, env) {
   // the speed: gas, brakes, reverse, and rolling to a stop
   let v = car.v
-  const a = carAccel(input.f, v)
+  const box = car.box, shifts = box.shifts
+  boxStep(box, v * KMH, input.f, dt)
+  car.throttle = input.f
+  // (a change up: the nose nods as the pull drops out and comes back)
+  if (box.shifts !== shifts && box.up && input.f > 0) car.vp -= SHIFT_NOD
+  let a = carAccel(input.f, v)
+  if (input.f > 0 && v >= 0 && box.age < M5.shiftTime) a *= .25
   // (gas held at the top speed keeps it there)
   if (a || input.f > 0) v += a * dt
   else {
@@ -413,7 +431,9 @@ export function chaseStep(cam, car, dt, env) {
   }
   // behind the car, turned round it by the orbit, raised by the tilt; a little further back the faster it goes
   const a = cam.yaw + Math.PI + cam.orbit, bx = Math.cos(a), bz = -Math.sin(a)
-  const sp = Math.min(1, Math.abs(car.v) / CAR.top), dist = CHASE.back * (1 + CHASE.far * sp * sp)
+  // (and at a change of gear the car drops back towards it for a moment, then pulls away again)
+  const box = car.box, jolt = box.shifts && box.age < JOLT && !cam.still ? Math.sin(Math.PI * box.age / JOLT) * CHASE.jolt : 0
+  const sp = Math.min(1, Math.abs(car.v) * KMH / FAR_AT), dist = CHASE.back * (1 + CHASE.far * sp * sp) - jolt
   const back = dist * Math.cos(cam.tilt), up = CHASE.up + dist * Math.sin(cam.tilt)
   const px = car.x, py = cam.base + CHASE.look, pz = car.z
   _l.px = px; _l.py = py; _l.pz = pz; _l.dx = bx * back; _l.dy = up - CHASE.look; _l.dz = bz * back; _l.env = env
