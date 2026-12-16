@@ -54,6 +54,12 @@ describe('the passenger train', () => {
     expect(bbox(B[0]).min.y).toBeCloseTo(RAIL_TOP - FLANGE, 3)
     // (its headlights forward, its beams lit, and its coupling behind it: the wagon's front block meets it)
     expect(g.userData.lamps.length).toBe(1); expect(g.userData.beam?.length).toBeGreaterThan(0)
+    // (its beams and glares on its lower pair of lamps, a glare on the middle of each: the upper pair are its high beams)
+    const lamps = (g.userData.lamps[0].geometry.computeBoundingBox(), g.userData.lamps[0].geometry.boundingBox), F = g.userData.flare
+    expect(F[0].position.y).toBeLessThan((lamps.min.y + lamps.max.y) / 2)
+    expect(F[0].position.y - lamps.min.y).toBeCloseTo(3 / 2 * .0994, 2)
+    expect(lamps.max.z - F[0].position.z).toBeCloseTo(3 / 2 * .0994, 2)
+    expect(F[1].position.z).toBeCloseTo(-F[0].position.z, 5)
     const [a, b] = carOffsets(['dv12', 'godsvagn'])
     const mid = k => { const q = PINS[k].filter(p => Math.abs(p[1] - PINS.bogie[0][1]) < .03).map(p => p[0]); return (Math.min(...q) + Math.max(...q)) / 2 }
     const back = Math.min(...PINS.dv12.filter(p => p[1] > 1).map(p => p[0])) - mid('dv12'), front = Math.max(...PINS.godsvagn.filter(p => p[1] > 1).map(p => p[0])) - mid('godsvagn')

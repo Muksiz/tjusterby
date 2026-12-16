@@ -57,11 +57,21 @@ const DISPLAY = Object.fromEntries(['lok', 'bak'].map(k => {
 }))
 const BOGIE = (() => { const [p] = PINS.bogie; return bogie.rest.clone().translate(-p[0], Y, -p[2]) })()
 // a leading car's headlights (the Lok's, the Dv12's): their height and spread, and where its beams start: the front of
-// its nose, which reaches on past the lamps set into it (from them, the beams would light the bodywork)
+// its nose, which reaches on past the lamps set into it (from them, the beams would light the bodywork). The Dv12's
+// beams and glares are its lower pair's, a glare on the middle of each lamp (LOW_ROW: its upper pair, closer together,
+// are the high beams)
+const LOW_ROW = { dv12: true }
+const lampAt = geo => {
+  const b = (geo.computeBoundingBox(), geo.boundingBox), mid = (b.min.y + b.max.y) / 2, p = geo.attributes.position, v = new THREE.Vector3(), low = new THREE.Box3(), side = new THREE.Box3()
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (v.y < mid) { low.expandByPoint(v); if (v.z > 0) side.expandByPoint(v) } }
+  return { y: (low.min.y + low.max.y) / 2, z: (side.min.z + side.max.z) / 2 }
+}
 const NOSE = Object.fromEntries(['lok', 'dv12'].map(k => {
   const b = (GEO[k].front.computeBoundingBox(), GEO[k].front.boundingBox), n = (GEO[k].body.computeBoundingBox(), GEO[k].body.boundingBox)
-  return [k, { x: Math.max(b.max.x, n.max.x) + .05, y: (b.min.y + b.max.y) / 2, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) }]
+  const at = LOW_ROW[k] ? lampAt(GEO[k].front) : { y: (b.min.y + b.max.y) / 2, z: Math.max(Math.abs(b.min.z), Math.abs(b.max.z)) }
+  return [k, { x: Math.max(b.max.x, n.max.x) + .05, ...at }]
 }))
+export const noseOf = k => NOSE[k]
 
 export const tagCar = (kind, lead = false) => {
   if (typeof kind !== 'string') kind = kind ? (lead ? 'lok' : 'bak') : 'vagnp'
