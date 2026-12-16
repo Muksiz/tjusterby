@@ -72,6 +72,11 @@ Prove your change works with headless tests in `tests/` (`*.test.js`, run by `bu
 Really small changes (removing a button, copy tweaks) don't need one.
 The cinematics (`cinematics/`) don't need tests: don't write any for them.
 
+- Run the full headless suite in parallel by file. Adjust `TEST_WORKERS` (default 4) to the number of workers the available CPU
+  and memory can support. Start with a few workers and reduce the count if tests time out, memory is tight or the machine
+  is shared. Each map-heavy file loads its own data. Keep tests within a file sequential because some share map state.
+  If Bun's parallel workers stall in a sandbox, use
+  `printf '%s\n' tests/*.test.js | xargs -P "${TEST_WORKERS:-4}" -n 1 bun test --timeout 120000`.
 - Test logic directly in the modules with no DOM or three.js (`src/game.js`, `src/paper.js`, most of `src/world/`:
   see `docs/architecture.md`). `tests/mainmap.js` builds the real map from `public/map/main/` as the game does. If
   your logic can't be tested that way, move it into a module that can be, and keep the drawing separate.
@@ -109,7 +114,7 @@ bun scripts/junctionreview.js [all]  # junction shape review table (docs/interse
 bun run build                      # production build into dist/
 bun run preview                    # serve the build
 bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a timeline of purchases
-bun run test                       # tests in tests/
+bun run test --parallel="${TEST_WORKERS:-4}" --timeout 120000  # parallel by file
 bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
 bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap
