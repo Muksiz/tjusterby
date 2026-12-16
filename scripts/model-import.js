@@ -95,7 +95,7 @@ export function pieces(s) {
 
 // The shapes turned, sized and placed for the game, each with its role and its centre: [{ name, color, role, at: [x, y,
 // z], v (around at), f }]. opts: length, tint, tint2, up ('z', Tinkercad's, or 'y')
-export function placeShapes(shapes, { length, scale = null, tint = null, tint2 = null, up = 'z', unlit = null, loose = null, work = false, noDrl = false } = {}) {
+export function placeShapes(shapes, { length, scale = null, tint = null, tint2 = null, up = 'z', unlit = null, loose = null, work = false, workLow = false, noDrl = false } = {}) {
   // z up to y up: (x, y, z) -> (x, z, -y)
   // (the lights a part a lamp, so each can be placed on its own)
   // (noDrl: running-light white is the body's own white, a train's: plain, never lit)
@@ -130,6 +130,9 @@ export function placeShapes(shapes, { length, scale = null, tint = null, tint2 =
       const up = y > lo[1] + (hi[1] - lo[1]) * .4
       // (reverse-light white up there too: a machine's work lamps facing back)
       if (work && (s.role === 'drl' || s.role === 'head' || (s.role === 'body' && s.color === REVERSE)) && up) return { ...s, role: 'head' }
+      // (opts.workLow: running-light white lower down is a work lamp too, not lettering: a rubbish truck's lamps at its
+      // corners, lighting where the bins are lifted)
+      if (work && workLow && s.role === 'drl') return { ...s, role: 'head' }
       if (work && s.role === 'drl') return { ...s, role: 'body' }
       // (and its tail lights anywhere in its back half: a tractor's sit on its fenders, ahead of its linkage)
       if (work && s.role === 'tail') return x < (lo[0] + hi[0]) / 2 ? s : { ...s, role: 'body' }
@@ -354,7 +357,7 @@ if (import.meta.main) {
     writeFileSync(join(dir, `${name}.shapes.js`), shapesSource(parts, { name }))
     report(parts, name)
   }
-  const opts = { length, scale: +opt('scale') || null, tint: hexOpt('tint'), tint2: hexOpt('tint2'), work: a.includes('--work'), noDrl: a.includes('--no-drl') }
+  const opts = { length, scale: +opt('scale') || null, tint: hexOpt('tint'), tint2: hexOpt('tint2'), work: a.includes('--work') || a.includes('--work-low'), workLow: a.includes('--work-low'), noDrl: a.includes('--no-drl') }
   // --trailer <obj> [mtl]: a truck and its trailer, coupled at their green cylinders: <name>.js and <name>-trailer.js
   const ti = a.indexOf('--trailer')
   if (ti >= 0) {

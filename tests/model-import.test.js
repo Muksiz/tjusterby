@@ -358,6 +358,28 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     const Q = placeShapes(parseObj(tinkerObj([[0x61676a, [[-50, 50, -10, 10, 1, 30]]], [0xff0000, [[34, 35, 4, 6, 12, 14]]]])), { length: 10 })
     expect(Q.some(p => p.role === 'tail')).toBe(false)
   })
+  test("--work-low: running-light white low down is a work lamp too, not lettering; reverse-light white low down stays a reverse light", () => {
+    const P = placeShapes(parseObj(tinkerObj([
+      [0x61676a, [[-50, 50, -10, 10, 1, 30]]],
+      [0xffffff, [[50, 51, 4, 6, 8, 10]]], // a headlight, low at the front
+      [0xfafafa, [[-20, -19, 4, 6, 28, 30], [-50, -49, 9, 10, 6, 8], [30, 31, 9, 10, 10, 12]]], // a roof lamp; lamps at the corners
+      [0xfefefe, [[-51, -50, 4, 6, 6, 8]]], // a reverse light, low at the back
+    ])), { length: 10, work: true, workLow: true })
+    const xs = role => P.filter(p => p.role === role).map(p => Math.round(p.at[0])).sort((a, b) => a - b)
+    expect(xs('head')).toEqual([-5, -2, 3, 5]); expect(xs('drl')).toEqual([])
+    expect(P.some(p => p.color === 0xfefefe && p.role === 'head')).toBe(false)
+  })
+  test('the rubbish truck (rubbishTruck.js): work lamps on its roof and corners lit with its headlights; its beams from the headlights, not the corner lamps', async () => {
+    const M = await import('../src/assets/vehicles/sopbil.js'), { sopbil } = await import('../src/assets/vehicles/rubbishTruck.js')
+    const p = M.front.attributes.position, xs = [], zs = []
+    for (let i = 0; i < p.count; i++) { xs.push(p.getX(i)); zs.push(Math.abs(p.getZ(i))) }
+    const B = (M.rest.computeBoundingBox(), M.rest.boundingBox)
+    // (lamps at both ends: the work lamps facing back too)
+    expect(Math.min(...xs)).toBeLessThan(B.min.x + 1); expect(Math.max(...xs)).toBeGreaterThan(B.max.x - .3)
+    const g = sopbil(), beam = g.userData.flare[0].position
+    // (the corner lamps reach further out than the headlights: the glares stay on the headlights)
+    expect(Math.max(...zs)).toBeGreaterThan(Math.abs(beam.z) + .25)
+  })
   test('the tractor (tractor.js): headlights in its bonnet and work lamps on its roof, tail lights at the back, its axles', async () => {
     const M = await import('../src/assets/vehicles/traktor.js'), { traktor } = await import('../src/assets/vehicles/tractor.js')
     const box = g => (g.computeBoundingBox(), g.boundingBox), F = box(M.front), R = box(M.rear), B = box(M.rest)

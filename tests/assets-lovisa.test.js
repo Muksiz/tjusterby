@@ -25,6 +25,20 @@ describe('Lovisa assets', () => {
       expect(b.max.y).toBeGreaterThan(0)
     }
   })
+  test("Valkom's harbour crane (Tinkercad): its top slews on the portal about the ring's axis, its boom out along +x; the paint its own colour", () => {
+    const c = crane(0x2f6fb3), jib = c.userData.jib
+    const b = boxOf(c)
+    expect(b.min.y).toBeCloseTo(0, 1); expect(b.max.y).toBeGreaterThan(20)
+    // (the boom reaches out well past the portal; turned half round, it reaches the other way the same)
+    const reach = boxOf(jib).max.x
+    expect(reach).toBeGreaterThan(15)
+    jib.rotation.y = Math.PI; c.updateMatrixWorld(true)
+    expect(-boxOf(jib).min.x).toBeCloseTo(reach, 1)
+    // (the portal's on the axis)
+    const portal = boxOf(c.children[0])
+    expect(Math.abs(portal.min.x + portal.max.x) / 2).toBeLessThan(.5); expect(Math.abs(portal.min.z + portal.max.z) / 2).toBeLessThan(.5)
+    expect(c.children[1].material.color.getHex()).toBe(0x2f6fb3)
+  })
   test('a heap of rubbish bags: the same seed lays the same heap', () => {
     const pos = o => { const m = []; o.traverse(x => x.isInstancedMesh && m.push(...x.instanceMatrix.array)); return m }
     expect(pos(bags(20, 6, 3))).toEqual(pos(bags(20, 6, 3)))
