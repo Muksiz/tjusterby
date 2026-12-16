@@ -15,7 +15,7 @@ export const rest = merge([
   part(shape(S.body1), 0x61676a, { x: 8.153, y: .951, z: 0 }), // obj_4
   part(shape(S.body2), 0x2b2e31, { x: 8.107, y: .347, z: 0 }), // obj_3
   part(shape(S.body3), 0xa7adb1, { x: 4.738, y: .985, z: 0 }), // obj_1
-  part(shape(S.body4), 0x2b2e31, { x: 1.632, y: .349, z: -1.527 }), // obj_0
+  part(shape(S.body4), 0x2b2e31, { x: 1.633, y: .349, z: -1.527 }), // obj_0
   part(shape(S.body5), 0x2b2e31, { x: 1.456, y: .347, z: 1.527 }), // obj_2
 ])
 
