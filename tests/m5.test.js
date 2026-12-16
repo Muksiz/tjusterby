@@ -50,17 +50,25 @@ test("the M5 is as long as the real car, and no wider or taller than a road car"
   expect(size.z).toBeLessThan(2.18)
 })
 
-test('no snow settles on the car, and the flames show only while it backfires', () => {
-  const car = playerCar(), { flames } = car.userData
-  car.traverse(o => { if (o.isMesh && o.material.isWorldStandardMaterial && o.material !== MAT.ledLamp) expect(o.material.userData.noSnow).toBe(true) })
-  poseM5(car, 0, 0, false, 1)
-  expect(flames.scale.x).toBeGreaterThan(.5)
-  poseM5(car, 0, 0, false, 0)
-  expect(flames.scale.x).toBeLessThan(.001)
-  // (the glow round them only after dark)
-  const lit = () => car.userData.glow.map(g => g.material.opacity)
-  poseM5(car, 0, 0, false, 1, 0)
-  expect(lit()).toEqual([0, 0])
-  poseM5(car, 0, 0, false, 1, 1)
-  expect(lit()).toEqual([1, 1])
+test('no snow settles on the car', () => {
+  playerCar().traverse(o => { if (o.isMesh && o.material.isWorldStandardMaterial && o.material !== MAT.ledLamp) expect(o.material.userData.noSnow).toBe(true) })
+})
+
+test('a backfire bursts back out of the tips and burns out; its light shows only after dark', () => {
+  const car = playerCar(), { flames, glow } = car.userData, { at, look } = flames.geometry.attributes
+  const shown = () => { let n = 0; for (let i = 0; i < look.count; i++) if (look.getX(i) > 0 && look.getW(i) > 0) n++; return n }
+  const back = () => { let x = 0; for (let i = 0; i < at.count; i++) x = Math.min(x, at.getX(i)); return x }
+  const bang = age => ({ bangs: 3, bangAge: age })
+  poseM5(car, 0, 0, false)
+  expect(shown()).toBe(0)
+  poseM5(car, 0, 0, false, bang(.01), 0)
+  const early = back()
+  expect(shown()).toBeGreaterThan(40)
+  expect(glow.map(g => g.material.opacity)).toEqual([0, 0, 0])
+  poseM5(car, 0, 0, false, bang(.1), 1)
+  expect(back()).toBeLessThan(early)
+  for (const g of glow) expect(g.material.opacity).toBeGreaterThan(0)
+  poseM5(car, 0, 0, false, bang(.5), 1)
+  expect(shown()).toBe(0)
+  for (const g of glow) expect(g.material.opacity).toBe(0)
 })

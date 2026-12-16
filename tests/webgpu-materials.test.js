@@ -32,6 +32,7 @@ import { flareFlame } from '../src/assets/buildings/refinery.js'
 import { BOARD, setBoard } from '../src/world/geo.js'
 import { amberGlow, beamMat, addBeams, beamPair, beamInstanced } from '../src/assets/vehicles/lights.js'
 import { MODELS } from '../src/assets/vehicles/models.js'
+import { createBackfire } from '../src/assets/vehicles/backfire.js'
 import { sopbil } from '../src/assets/vehicles/rubbishTruck.js'
 import { raggCar } from '../src/assets/vehicles/raggare.js'
 import { cathedral } from '../src/assets/buildings/cathedral.js'
@@ -215,6 +216,11 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       const dome = compileShaders(sky.dome, isWebGPU).fs
       expect(dome.match(/\btexture(?:Sample)?\s*\(/g)?.length).toBeGreaterThanOrEqual(5)
       for (const o of [rain.drops, mist.mesh]) expect(compileShaders(o, isWebGPU).fs.length).toBeGreaterThan(100)
+
+      // the player's backfire: instanced sprites
+      const fire = compileShaders(createBackfire([[0, 0, 0]]).mesh, isWebGPU)
+      expect(fire.vs.length).toBeGreaterThan(100)
+      expect(fire.fs).toMatch(/texture(?:Sample)?\s*\(/)
 
       // 9. Refinery flareFlame (MeshBasicNodeMaterial)
       const fl = flareFlame()

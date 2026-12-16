@@ -281,9 +281,7 @@ export function createFirstPerson(o) {
     if (car && carModel) {
       carModel.position.set(car.x, car.y, car.z)
       carModel.rotation.set(-car.roll, car.h, car.pitch)
-      // (a backfire's flame burns for a few frames after the bang)
-      const flame = mode === 'drive' && car.box.bangAge < .1 ? 1 - car.box.bangAge * 5 : 0
-      poseM5(carModel, car.v * dt / CAR_SIZE, car.steer, mode === 'drive' && input.f * car.v < 0, flame, o.night())
+      poseM5(carModel, car.v * dt / CAR_SIZE, car.steer, mode === 'drive' && input.f * car.v < 0, mode === 'drive' ? car.box : null, o.night())
       headlights(carModel, mode === 'drive' ? o.night() : 0)
     }
     eyes.pos.copy(camera.position); eyes.quat.copy(camera.quaternion)

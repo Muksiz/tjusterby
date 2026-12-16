@@ -6,7 +6,8 @@ import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { MAT, part, merge, mesh } from '../../world/kit.js'
 import { standardMat } from '../../world/material.js'
-import { addBeams, amberGlow, noPick } from './lights.js'
+import { addBeams } from './lights.js'
+import { createBackfire } from './backfire.js'
 
 const green = 0x0f8f6c, black = 0x0b0e12, gloss = 0x151a21, carbon = 0x22262e
 const metal = 0xc3ccd6, glass = 0x16262e, tyre = 0x141518, gold = 0xc89a3a
@@ -284,39 +285,6 @@ function materials() {
   return _mats = { paint: mat(.2, .68, 1.25), trim: mat(.24, .4, .8), wheel: mat(.34, .55, .7) }
 }
 
-// the flames from the four tips, drawn as one mesh
-function flames() {
-  const parts = []
-  for (const s of [-1, 1]) for (const z of TIPS) {
-    const x = round(-2.545, TIP_Y, z)
-    for (const [c, r, len] of [[0xff5a10, .06, .46], [0xffc94a, .042, .3], [0xbfe0ff, .026, .13]]) {
-      parts.push(part(new THREE.ConeGeometry(r, len, 9, 1, true).rotateZ(Math.PI / 2).translate(-len / 2, 0, 0), c, { x, y: TIP_Y, z: s * z }))
-    }
-  }
-  const geo = merge(parts)
-  // (from the tips: scaling the mesh stretches them backwards from there)
-  const from = round(-2.545, TIP_Y, .555)
-  geo.translate(-from, 0, 0)
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide }))
-  m.position.x = from
-  m.scale.setScalar(1e-4)
-  m.raycast = () => {}
-  return m
-}
-
-// the light a backfire throws after dark: a glow round the tips and a pool of it on the road behind
-function fireGlow() {
-  const map = amberGlow()
-  const look = { map, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial(look))
-  halo.position.set(-2.75, TIP_Y, 0)
-  halo.scale.set(2.8, 1.5, 1)
-  const pool = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial(look))
-  pool.position.set(-3.2, .06, 0)
-  halo.raycast = pool.raycast = noPick
-  return [halo, pool]
-}
-
 export function playerCar() {
   const car = new THREE.Group(), parts = [], lamps = [], lights = [], wheels = []
   car.rotation.order = 'YZX'
@@ -359,30 +327,26 @@ export function playerCar() {
   const rear = MAT.red.clone()
   rear.userData.noSnow = true
   const painted = c => Math.abs(c.getAttribute('color').getX(0) - GREEN.r) < 1e-3 && Math.abs(c.getAttribute('color').getY(0) - GREEN.g) < 1e-3
-  const fire = flames(), glow = fireGlow()
-  car.add(...glow)
+  const fire = createBackfire([-1, 1].flatMap(s => TIPS.map(z => [round(-2.545, TIP_Y, z), TIP_Y, s * z])))
+  car.add(...fire.glow)
   car.add(mesh(body(parts.filter(painted)), M.paint), mesh(body(parts.filter(g => !painted(g))), M.trim),
-    new THREE.Mesh(body(lamps), MAT.ledLamp), new THREE.Mesh(body(lights), rear), fire)
-  Object.assign(car.userData, { rear, wheels, flames: fire, glow, materials: M })
+    new THREE.Mesh(body(lamps), MAT.ledLamp), new THREE.Mesh(body(lights), rear), fire.mesh)
+  Object.assign(car.userData, { rear, wheels, fire, flames: fire.mesh, glow: fire.glow, materials: M })
   addBeams(car, 2.348, .66, .775, false, 2.54)
   return car
 }
 const GREEN = new THREE.Color(green)
 
-// distance: rolled since last time (model units); flame: 0..1, how strong the backfire burns now; night: 0..1
-export function poseM5(car, distance, steer, braking, flame = 0, night = 0) {
-  const { rear, wheels, flames, materials } = car.userData
+// distance: rolled since last time (model units); box: the gearbox while driven (its last backfire: bangAge, bangs);
+// night: 0..1
+export function poseM5(car, distance, steer, braking, box = null, night = 0) {
+  const { rear, wheels, fire, materials } = car.userData
   rear.emissiveIntensity = braking ? 4 : MAT.red.emissiveIntensity
   for (const wheel of wheels) {
     if (wheel.position.x > 0) wheel.rotation.y = steer
     wheel.userData.spin.rotation.z -= distance / radius
   }
-  // (never hidden, only shrunk to nothing: its shader is then ready before the first backfire)
-  // (after dark they reach further, burn solid and light up what is round them)
-  if (flame > 0) flames.scale.set(flame * (.7 + .5 * Math.random()) * (1 + .5 * night), (.8 + .4 * flame) * (1 + .35 * night), 1 + .35 * night)
-  else flames.scale.setScalar(1e-4)
-  flames.material.opacity = .75 + .25 * night
-  for (const g of car.userData.glow) g.material.opacity = flame * night
+  fire.burn(box?.bangs ? box.bangAge : 1, box?.bangs ?? 0, night)
   // (less to reflect after dark)
   for (const m of Object.values(materials)) m.envMapIntensity = m.userData.shine * (1 - .82 * night)
 }
