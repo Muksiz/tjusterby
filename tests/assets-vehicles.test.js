@@ -8,7 +8,7 @@ import { sopbil } from '../src/assets/vehicles/rubbishTruck.js'
 // (with the rubbish truck, which only Lovisa loads)
 const MODELS = { ...ASSETS, sopbil }
 import { carGeo } from '../src/assets/vehicles/car.js'
-import { planeGeo } from '../src/assets/vehicles/plane.js'
+import { airliner, STROBE, BEACON } from '../src/assets/vehicles/airliner.js'
 import { headlights } from '../src/assets/vehicles/lights.js'
 import { KINGPIN } from '../src/assets/vehicles/tanker.js'
 import { MODELS as BOARD, CAR_SIZE, BIG_SIZE } from '../src/world/vehicles.js'
@@ -43,10 +43,34 @@ describe('vehicle assets', () => {
     expect(MODELS.traktor().scale.x).toBe(1)
     expect(BOARD.tagCar).toBe(MODELS.tagCar)
   })
-  test('the road car and the plane are geometries facing +x', () => {
+  test('the road car is a geometry facing +x', () => {
     carGeo.computeBoundingBox()
     expect(carGeo.boundingBox.max.x - carGeo.boundingBox.min.x).toBeGreaterThan(4)
-    const p = planeGeo(); p.computeBoundingBox()
-    expect(p.boundingBox.max.x).toBeGreaterThan(9)
+  })
+  test("the airliner (Tinkercad): on its wheels, nose to +x; red on the left wingtip, green on the right; its gear folds up; strobes and beacons flash", () => {
+    // (its meshes' bounds: the glows round the lamps are sprites, not counted)
+    const meshBox = o => { o.updateMatrixWorld(true); const b = new THREE.Box3(); o.traverse(m => m.isMesh && m.visible && o.visible && b.expandByObject(m)); return b }
+    const g = airliner(), box = meshBox(g)
+    expect(box.min.y).toBeCloseTo(0, 1); expect(box.max.x - box.min.x).toBeCloseTo(23, 0)
+    // (red: the left, port, wingtip, -z with the nose at +x; green the right)
+    const lampAt = c => g.children.filter(m => m.isMesh && m.material.emissive?.getHex() === c).map(m => (m.geometry.computeBoundingBox(), m.geometry.boundingBox.getCenter(new THREE.Vector3())))
+    expect(lampAt(0xff2a1a)[0].z).toBeLessThan(-5); expect(lampAt(0x2aff5a)[0].z).toBeGreaterThan(5)
+    // (gear: stowed, it is gone and the plane's lowest point rises)
+    g.userData.gearDown(0)
+    const up = new THREE.Box3(); g.updateMatrixWorld(true); g.traverseVisible(m => m.isMesh && up.expandByObject(m))
+    expect(up.min.y).toBeGreaterThan(.15)
+    g.userData.gearDown(1)
+    const lit = (size, t, st) => { g.userData.lights(t, st); return g.children.filter(m => m.isSprite && m.visible && m.scale.x === size).length }
+    // (the strobes: lit at the start of a cycle and again a moment later, dark between; engines off, never)
+    expect(lit(4, 0, { running: true })).toBe(2); expect(lit(4, .1, { running: true })).toBe(0)
+    expect(lit(4, .18, { running: true })).toBe(2); expect(lit(4, STROBE * .6, { running: true })).toBe(0)
+    expect(lit(4, 0, { running: false })).toBe(0)
+    // (the beacons: top and bottom flash half a beat apart, one at a time)
+    expect(lit(3, 0, { running: true })).toBe(1); expect(lit(3, BEACON / 2, { running: true })).toBe(1); expect(lit(3, BEACON / 4, { running: true })).toBe(0)
+    // (the landing lights only when low)
+    expect(lit(3.5, .5, { running: true, landing: true })).toBe(1); expect(lit(3.5, .5, { running: true })).toBe(0)
+    // (parked: no glows ever)
+    const p = airliner({ parked: true }); p.userData.lights(0, { running: true, landing: true })
+    expect(p.children.some(m => m.isSprite && m.visible)).toBe(false)
   })
 })

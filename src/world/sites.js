@@ -12,7 +12,7 @@ import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, sig
 import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
-import { planeGeo } from '../assets/vehicles/plane.js'
+import { airliner } from '../assets/vehicles/airliner.js'
 import { carGeo } from '../assets/vehicles/car.js'
 
 import { ledMat2, dataCentre } from '../assets/buildings/dataCentre.js'
@@ -106,9 +106,10 @@ function airport(L) {
   hangar.position.set(-78, 0, -62); hangar.rotation.y = Math.PI / 2
   done.add(hangar)
   // parked planes at the gates
-  const pg = planeGeo(), parked = new THREE.Group()
+  // (standing on their wheels; their navigation lights on, nothing flashing: airliner.js)
+  const parked = new THREE.Group()
   for (const [x, z] of [[-14, -38], [18, -38]]) {
-    const p = mesh(pg, MAT.vcShiny); p.position.set(x, 2.35, z); p.rotation.y = Math.PI / 2; p.scale.setScalar(.85)
+    const p = airliner({ parked: true }); p.position.set(x, 0, z); p.rotation.y = Math.PI / 2; p.scale.setScalar(.85)
     parked.add(p)
   }
   done.add(parked)
