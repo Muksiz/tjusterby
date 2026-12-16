@@ -166,7 +166,7 @@ function display() {
     }
     label(Math.round(Math.abs(car.v) * KMH), 255, 118, 87)
     label('km/h', 255, 144, 20, muted)
-    label(gear < 0 ? 'R' : 'D' + gear, 92, 113, 48)
+    label(car.box.launch ? 'LAUNCH' : gear < 0 ? 'R' : 'D' + gear, 92, 113, car.box.launch ? 29 : 48)
     for (let i = 0; i < 3; i++) {
       c.fillStyle = i === 0 ? cyan : i === 1 ? '#325cd9' : alert
       c.beginPath()

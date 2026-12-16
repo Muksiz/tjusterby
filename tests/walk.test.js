@@ -154,7 +154,7 @@ describe('driving', () => {
     const v1 = car.v
     expect(v1).toBeGreaterThan(5); expect(car.x).toBeGreaterThan(2)
     run(60, () => driveStep(car, { f: 1, s: 0 }, DT, env))
-    expect(car.v - v1).toBeLessThan(v1)
+    expect(car.v - v1).toBeGreaterThan(v1) // the pedal was still building up in the first second
     run(6000, () => driveStep(car, { f: 1, s: 0 }, DT, env))
     expect(car.v).toBeLessThanOrEqual(CAR.top)
     expect(car.v).toBeGreaterThan(CAR.top * .9)

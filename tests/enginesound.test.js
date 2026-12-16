@@ -2,16 +2,28 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { createEngineSound } from '../src/enginesound.js'
 import { createCar } from '../src/world/walk.js'
+import layout from '../src/m5bank.json'
 import { boxStep } from '../src/world/m5drive.js'
 
+const layers = [layout.idle, ...layout.power, ...layout.coast]
+const popStart = layers.reduce((sum, layer) => sum + layer[1], 0)
+
 test('both local M5 banks fit the loop and pop boundaries without silent or clipped sections', () => {
+  expect(layout.power.length).toBeGreaterThanOrEqual(12)
+  expect(layout.coast.length).toBeGreaterThanOrEqual(5)
+  expect(layout.pops).toBeGreaterThanOrEqual(12)
   for (const name of ['exterior', 'cabin']) {
     const wav = readFileSync(new URL('../public/audio/m5-' + name + '.wav', import.meta.url))
     expect(wav.readUInt32LE(24)).toBe(44100)
     const pcm = new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) / 2)
-    expect(pcm.length).toBe(4.75 * 44100)
+    expect(pcm.length).toBe((popStart + layout.pops * layout.popSeconds) * 44100)
     let start = 0
-    for (const end of [1.5, 2, 2.5, 3, 3.5, 4, 4.25, 4.5, 4.75]) {
+    const durations = layers.map(layer => layer[1])
+    expect(Math.min(...durations)).toBeGreaterThanOrEqual(1)
+    const distinct = new Set()
+    for (const duration of [...durations, ...Array(layout.pops).fill(layout.popSeconds)]) {
+      const end = start / 44100 + duration
+      distinct.add(Bun.hash(pcm.subarray(start, end * 44100)))
       let peak = 0
       for (let i = start; i < end * 44100; i++) peak = Math.max(peak, Math.abs(pcm[i]))
       expect(peak).toBeGreaterThan(8000)
@@ -19,6 +31,7 @@ test('both local M5 banks fit the loop and pop boundaries without silent or clip
       expect(Math.abs(pcm[start] - pcm[end * 44100 - 1])).toBeLessThan(1000)
       start = end * 44100
     }
+    expect(distinct.size).toBe(layers.length + layout.pops)
   }
 })
 
@@ -37,7 +50,7 @@ function fixture() {
   const sound = createEngineSound(() => ({ ctx, out: {}, noise: {} }), async (_, cabin) => {
     requests.push(cabin)
     return cabin ? 'cabin' : 'exterior'
-  })
+  }, () => .5)
   return { sources, requests, sound, car: createCar(0, 0, 0, 0) }
 }
 
@@ -52,44 +65,49 @@ test('lazy loading, late decode, camera change, exit and reuse', async () => {
   expect(sources).toHaveLength(0)
   sound.update(car)
   const outside = sources.slice()
-  expect(outside.filter(s => s.buffer === 'exterior')).toHaveLength(6)
+  expect(outside.filter(s => s.buffer === 'exterior')).toHaveLength(2)
   sound.update(car, true)
   expect(outside.every(s => !s.end)).toBe(true)
   await Promise.resolve()
   sound.update(car, true)
   expect(outside.every(s => s.end)).toBe(true)
-  expect(sources.filter(s => s.buffer === 'cabin')).toHaveLength(6)
+  expect(sources.filter(s => s.buffer === 'cabin')).toHaveLength(2)
   sound.update(null)
   expect(sources.every(s => s.end)).toBe(true)
   sound.update(car)
   expect(requests).toEqual([false, true])
 })
 
-test('RPM tracks a real upshift, exhaust fires once per event and lift blends to coast', async () => {
+test('a loaded shift thumps once, coasting replaces power and adjacent pops vary', async () => {
   const { sound, car, sources } = fixture()
   sound.update(car)
   await Promise.resolve()
   sound.update(car)
-  const loops = sources.filter(s => s.buffer === 'exterior')
-  const pops = () => sources.filter(s => s.buffer === 'exterior' && !s.loop)
-  expect(loops[0].to.gain.value).toBeGreaterThan(.2)
-  car.throttle = 1
-  boxStep(car.box, 60, 1, .02)
-  sound.update(car)
-  const high = loops[4].playbackRate.value
-  expect(loops[4].to.gain.value).toBeGreaterThan(.9)
+  const playing = () => sources.filter(s => s.buffer === 'exterior' && s.loop && !s.end)
+  const pops = () => sources.filter(s => s.buffer === 'exterior' && !s.loop && !s.to.type)
+  expect(playing()[0].to.gain.value).toBeGreaterThan(.2)
+  car.box.rnd = () => .1
+  for (let i = 0; i < 80; i++) {
+    boxStep(car.box, 60, 1, .02)
+    sound.update(car)
+    expect(playing().length).toBeLessThanOrEqual(4)
+  }
+  expect(playing().some(s => s.to.gain.value > .8)).toBe(true)
   boxStep(car.box, 63, 1, .02)
   sound.update(car)
   sound.update(car)
-  expect(loops[4].playbackRate.value).toBeLessThan(high)
   expect(pops()).toHaveLength(1)
-  expect(pops()[0].args[1]).toBeGreaterThanOrEqual(4)
-  expect(loops[5].to.gain.value).toBe(0)
-  car.throttle = 0
-  boxStep(car.box, 63, 0, .02)
-  sound.update(car)
-  expect(loops[5].to.gain.value).toBeGreaterThan(.4)
-  expect(pops()).toHaveLength(2)
+  expect(pops()[0].args[1]).toBeGreaterThanOrEqual(popStart)
+  expect(sources.some(s => s.playbackRate.value === .68)).toBe(true)
+  for (let i = 0; i < 50; i++) {
+    boxStep(car.box, 63, 0, .02)
+    sound.update(car)
+  }
+  const coastStart = popStart - layout.coast.reduce((sum, layer) => sum + layer[1], 0)
+  expect(playing().length).toBe(2)
+  expect(playing().every(s => s.loopStart >= coastStart)).toBe(true)
+  expect(pops().length).toBeGreaterThan(2)
+  expect(pops()[0].args[1]).not.toBe(pops()[1].args[1])
 })
 
 test('tyre squeal tracks a skid, softens on snow and stops at rest', async () => {

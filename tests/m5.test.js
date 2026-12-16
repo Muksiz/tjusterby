@@ -84,3 +84,22 @@ test('door shut lines remain visible over both curved flanks of the M5', () => {
     expect(paint.distance - seam.distance).toBeLessThan(.01)
   }
 })
+
+test('daylight and low-energy crackles reduce the reach and brightness of exhaust fire', () => {
+  const car = playerCar()
+  const { at, look } = car.userData.flames.geometry.attributes
+  function sample(intensity, night) {
+    poseM5(car, 0, 0, false, { bangs: 7, bangAge: .045, intensity }, night)
+    let alpha = 0, reach = 0
+    for (let i = 0; i < look.count; i++) {
+      alpha += look.getW(i)
+      if (look.getW(i)) reach = Math.max(reach, -at.getX(i))
+    }
+    return { alpha, reach }
+  }
+  const day = sample(1, 0), night = sample(1, 1), small = sample(.12, 1)
+  expect(day.alpha).toBeGreaterThan(0)
+  expect(day.alpha).toBeLessThan(night.alpha * .2)
+  expect(small.alpha).toBeLessThan(night.alpha / 2)
+  expect(small.reach).toBeLessThan(night.reach)
+})

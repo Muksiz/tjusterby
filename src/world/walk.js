@@ -26,7 +26,7 @@ export const KMH = 1.35 * 3.6
 // drops as the walker's; bounce: how much of its speed a car keeps backwards off a wall it hits head on
 export const CAR = {
   r: .95, axle: 1.35, wheelbase: 2.7, top: M5.top / KMH, back: 7, rev: 4.5, brake: 18,
-  coast: 1.2, drag: .0025, steer: .6, steerV: 5, grip: 9, steerK: 8, grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8,
+  coast: 1.2, drag: .0025, steer: .6, steerV: 5, grip: 9, grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8,
 }
 // The follow camera: how far behind and above the car (back a little further at speed: far), the point it looks
 // at (up from the car's middle and ahead of it), how fast it swings round behind the car as it turns (1/s), how fast
@@ -263,7 +263,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // heading h: the car's nose points (cos h, -sin h) on the ground, as a three.js model with its nose on +x turned h about
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
-export const createCar = (x, z, y, h = 0) => ({ x, y, z, h, v: 0, slip: 0, skid: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, steer: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox() })
+export const createCar = (x, z, y, h = 0) => ({ x, y, z, h, v: 0, slip: 0, skid: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox() })
 export const carHeading = yaw => yaw + Math.PI / 2
 export const walkerYaw = h => h - Math.PI / 2
 
@@ -271,13 +271,29 @@ export const walkerYaw = h => h - Math.PI / 2
 // of radius wheelbase / tan(steer) at v asks for v² / radius sideways)
 export const steerMax = v => Math.min(CAR.steer / (1 + Math.abs(v) / CAR.steerV), Math.atan(CAR.wheelbase * CAR.grip / (v * v)))
 
+// A/D move a virtual rack between -1 and 1. Short taps use the fine
+// centre of the curve. Unwinding and crossing centre take less time than
+// winding on lock, particularly when catching the rear of the car.
+export function steerStep(car, key, v, dt, handbrake = false) {
+  const input = -clamp(key, -1, 1)
+  const speed = Math.min(1, Math.abs(v) / 40)
+  const catchSlide = v > 0 && input * car.slip < 0
+  const reversing = input * car.lock < 0
+  const rate = !input ? 5.8 : reversing ? 10 : catchSlide ? 6.5 : 1 / (.29 + .22 * speed)
+  car.lock += clamp(input - car.lock, -rate * dt, rate * dt)
+  const centre = .62 - .29 * speed
+  const rack = car.lock * (centre + (1 - centre) * Math.abs(car.lock))
+  const assist = !input && !handbrake && v > 3 ? clamp(car.slip * .52, -.24, .24) : 0
+  car.steer = clamp(rack - assist * (1 - Math.abs(rack)), -1, 1) * steerMax(v)
+}
+
 // the acceleration for input { f (1 gas, -1 brake or reverse) } at speed v (units: a unit is 3.6 / KMH metres)
-export function carAccel(f, v) {
+export function carAccel(f, v, pedal = 1) {
   if (f > 0) {
     if (v < 0) return CAR.brake
-    return v < CAR.top ? pull(v * KMH) * 3.6 / KMH : 0
+    return pull(v * KMH, pedal) * 3.6 / KMH
   }
-  if (f < 0) return v > 0 ? -CAR.brake : -CAR.rev * Math.max(0, 1 + v / CAR.back)
+  if (f < 0) return v > 0 ? -CAR.brake : -CAR.rev * pedal * Math.max(0, 1 + v / CAR.back)
   return 0
 }
 
@@ -290,7 +306,7 @@ export function driveStep(car, input, dt, env) {
   car.winter = clamp(env.winter ?? 0, 0, 1)
   const base = car.surface === 'asphalt' ? 1 : car.surface === 'gravel' ? .74 : .61
   car.grip = base * (1 - .32 * car.wet) * (1 - .55 * car.winter)
-  const n = Math.max(1, Math.ceil(Math.abs(car.v) * dt / STRIDE))
+  const n = Math.max(1, Math.ceil(60 * dt), Math.ceil(Math.abs(car.v) * dt / STRIDE))
   let hit = false
   for (let i = 0; i < n; i++) hit = moveStep(car, input, dt / n, env) || hit
   return hit
@@ -300,10 +316,10 @@ const STRIDE = .6
 function moveStep(car, input, dt, env) {
   // the speed: gas, brakes, reverse, and rolling to a stop
   let v = car.v
-  boxStep(car.box, v * KMH, input.f, dt)
-  car.throttle = input.f
   const hand = input.handbrake
-  const demand = carAccel(input.f, v)
+  boxStep(car.box, v * KMH, input.f, dt, hand)
+  car.throttle = Math.sign(input.f) * car.box.drive
+  const demand = carAccel(input.f, v, car.box.drive * (car.box.launch ? 1.075 : 1))
   const braking = demand * v < 0
   const limit = (braking ? CAR.brake : CAR.grip) * car.grip
   const a = hand ? 0 : clamp(demand, -limit, limit)
@@ -317,21 +333,26 @@ function moveStep(car, input, dt, env) {
   if (input.f < 0 && car.v > 0 && v < 0) v = 0
   if (input.f > 0 && car.v < 0 && v > 0) v = 0
   v = clamp(v, -CAR.back, CAR.top)
-  // the wheel follows the keys, less lock the faster it goes
-  const want = -clamp(input.s, -1, 1) * steerMax(v)
-  car.steer += (want - car.steer) * (1 - Math.exp(-CAR.steerK * dt))
-  // The nose turns ahead of the path when the rear tyres run out of
-  // lateral grip. Countersteering unwinds that angle. Limit the path's
-  // rotation by available grip so a slide carries momentum out of a bend.
+  steerStep(car, input.s, v, dt, hand)
+  // Front grip limits the path. Soften the last third of the steering
+  // range into understeer instead of turning excess lock into rear yaw.
   const speed = Math.abs(v), turn = v * Math.tan(car.steer) / CAR.wheelbase
   const effort = Math.abs(a) / CAR.brake
   const lateral = CAR.grip * car.grip * (hand ? .26 : Math.sqrt(Math.max(.22, 1 - effort * effort)))
-  const excess = clamp((Math.abs(turn) * speed - lateral) / CAR.grip, 0, 1)
-  const rolling = clamp((speed - 2) / 6, 0, 1)
-  const target = Math.sign(turn) * rolling * Math.min(.8, excess + (hand ? Math.min(.42, Math.abs(turn)) : 0)) * Math.min(1, 25 / Math.max(1, speed))
-  const slip = car.slip + (target - car.slip) * (1 - Math.exp(-dt * (hand ? 5 : 2 + 3 * car.grip)))
   const maxTurn = lateral / Math.max(1, speed)
-  const path = car.h - car.slip + clamp(turn, -maxTurn, maxTurn) * dt
+  const load = Math.abs(turn) / maxTurn
+  const excess = Math.max(0, load - .7)
+  const corner = Math.min(load, .7) + .3 * excess / (.3 + excess)
+  const path = car.h - car.slip + Math.sign(turn) * corner * maxTurn * dt
+
+  // Keep the rear planted through ordinary bends. Full power can nudge
+  // it loose at the limit, but locking the rear wheels starts a drift.
+  const rolling = clamp((speed - 2) / 6, 0, 1)
+  const power = clamp((car.throttle - .7) / .3, 0, 1)
+  const rear = hand ? Math.min(.8, load * .32) : .06 * power * clamp(load - 1, 0, 1)
+  const target = Math.sign(turn) * rolling * rear * Math.min(1, 25 / Math.max(1, speed))
+  const response = hand ? 5 + 2 * (1 - car.grip) : 2 + 3 * car.grip
+  const slip = car.slip + (target - car.slip) * (1 - Math.exp(-dt * response))
   car.slip = slip
   const h = path + slip
   car.skid = Math.min(1, Math.abs(slip) * 1.8 + (hand || braking ? rolling * .64 : 0) +

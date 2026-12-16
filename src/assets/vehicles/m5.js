@@ -37,8 +37,8 @@ function panel(c, s, ...points) {
 // the nose and the tail drawn back towards the corners, so neither is a flat wall seen from above; the middle stays put
 export function round(x, y, z) {
   const t = Math.min(1, Math.max(0, (Math.abs(x) - 1.75) / (END - 1.75))), side = Math.min(1, Math.abs(z) / .98)
-  const lean = Math.max(0, y - .68) * (x > 0 ? .2 : .16)
-  return x - Math.sign(x) * t * t * (side ** 3 * (x > 0 ? .3 : .2) + lean * side)
+  const lean = Math.max(0, y - .68) * (x > 0 ? .175 : .15)
+  return x - Math.sign(x) * t * t * (side ** 3 * (x > 0 ? .258 : .182) + lean * side)
 }
 
 // Sections along the car from sill to centreline, swept round each wheel arch.
@@ -73,9 +73,9 @@ function shell(parts, s) {
   section(.6, .16, .942, .985)
   section(.96, .16, .957, .97)
   arch(frontAxle, .95)
-  section(2.2, .17, .965, .91)
-  section(2.38, .175, .945, .885)
-  section(2.47, .19, .92, .865)
+  section(2.2, .17, .965, .93)
+  section(2.38, .175, .945, .906)
+  section(2.47, .19, .92, .877)
   section(2.51, .22, .885, .84)
   for (let i = 1; i < sections.length; i++) {
     const a = sections[i - 1], b = sections[i]
@@ -99,36 +99,38 @@ function shell(parts, s) {
 // the side of the glasshouse leans in: its half-width at height y
 const side = y => .915 - (y - .97) * .45
 // the roof's line from the boot to the foot of the windscreen
-const ROOF = new THREE.SplineCurve([[-1.9, 1.09], [-1.6, 1.215], [-1.25, 1.35], [-.85, 1.435], [-.3, 1.47],
-  [.1, 1.45], [.38, 1.385], [.8, 1.18], [1.22, .975]].map(p => new THREE.Vector2(...p)))
+const ROOF = new THREE.SplineCurve([[-1.9, 1.09], [-1.6, 1.215], [-1.25, 1.35], [-.85, 1.452], [-.3, 1.47],
+  [.064, 1.457], [.325, 1.39], [.71, 1.176], [1.08, .954]].map(p => new THREE.Vector2(...p)))
 
 function cabin(parts, s) {
   const line = ROOF.getPoints(32).map(p => [p.x, p.y])
   for (let i = 1; i < line.length; i++) {
     const [x, y] = line[i - 1], [u, v] = line[i], z = side(y), w = side(v), mid = (x + u) / 2
-    const pane = mid < -1.05 || mid > .36 ? glass : black
+    const pane = mid < -1.05 || mid > .31 ? glass : black
     parts.push(panel(green, s, [x, y, z], [u, v, w], [u, v + .022, w - .075], [x, y + .022, z - .075]),
       panel(pane, s, [x, y + .022, z - .075], [u, v + .022, w - .075], [u, v + .046, w * .5], [x, y + .046, z * .5]),
       panel(pane, s, [x, y + .046, z * .5], [u, v + .046, w * .5], [u, v + .054, 0], [x, y + .054, 0]))
   }
-  parts.push(panel(green, s, ...[[-1.9, .96], [1.22, .96], ...line.slice().reverse()].map(([x, y]) => [x, y, side(y)])))
+  parts.push(panel(green, s, ...[[-1.9, .96], [1.08, .94], ...line.slice().reverse()].map(([x, y]) => [x, y, side(y)])))
+  // The cowl joins the curved lower windscreen to the longer bonnet.
+  parts.push(panel(gloss, s, [1.114, .955, 0], [1.08, 1.008, 0], [1.08, 1, .461], [1.08, .976, .847], [1.114, .95, .847]))
   // Close the gap under the crowned rear glass at the boot.
   parts.push(panel(gloss, s, [-1.9, 1.04, 0], [-1.9, 1.04, .786], [-1.9, 1.112, .786], [-1.9, 1.136, .43], [-1.9, 1.144, 0]))
   // three side windows in a gloss black surround, the rear one kinked at its foot
   const window = (c, lift, ...points) => panel(c, s, ...points.map(([x, y]) => [x, y, side(y) + lift]))
   parts.push(
-    window(gloss, .008, [-1.42, 1.05], [-1.2, .992], [1.08, .985], [.82, 1.12], [.4, 1.34], [.1, 1.405], [-.3, 1.425], [-.8, 1.4], [-1.15, 1.32], [-1.36, 1.2]),
-    window(glass, .017, [-.12, 1.018], [.96, 1.012], [.72, 1.142], [.36, 1.322], [.08, 1.382], [-.12, 1.395]),
+    window(gloss, .008, [-1.42, 1.05], [-1.2, .992], [.975, .985], [.735, 1.12], [.343, 1.34], [.1, 1.405], [-.3, 1.425], [-.8, 1.4], [-1.15, 1.32], [-1.36, 1.2]),
+    window(glass, .017, [-.12, 1.018], [.873, 1.012], [.633, 1.142], [.303, 1.322], [.08, 1.382], [-.12, 1.395]),
     window(glass, .017, [-.98, 1.02], [-.2, 1.018], [-.2, 1.397], [-.77, 1.375], [-.98, 1.338]),
     window(glass, .017, [-1.29, 1.075], [-1.17, 1.025], [-1.06, 1.022], [-1.06, 1.312], [-1.22, 1.22]),
     // a bright strip under the glass
-    window(metal, .022, [-1.2, .992], [1.08, .985], [1.07, .997], [-1.21, 1.004]))
+    window(metal, .022, [-1.2, .992], [.975, .985], [.965, .997], [-1.21, 1.004]))
   parts.push(
     // mirrors: a green foot, a black stalk and a rounded black cap with its glass
-    block(black, .94, 1.0, s * .93, .09, .035, .16),
-    ball(green, .9, 1.045, s * .985, .11, .04, .085),
-    ball(gloss, .905, 1.09, s * .985, .12, .05, .092),
-    block(metal, .79, 1.07, s * .985, .012, .06, .13),
+    block(black, .873, 1.0, s * .93, .09, .035, .16),
+    ball(green, .833, 1.045, s * .985, .11, .04, .085),
+    ball(gloss, .838, 1.09, s * .985, .12, .05, .092),
+    block(metal, .723, 1.07, s * .985, .012, .06, .13),
     // flush door handles and the doors' shut lines
     block(black, -.015, .88, s * .924, .17, .05, .025), block(green, -.015, .896, s * .936, .163, .024, .012),
     block(black, -.67, .892, s * .936, .17, .05, .027), block(green, -.67, .908, s * .95, .163, .024, .012),
@@ -136,7 +138,7 @@ function cabin(parts, s) {
     block(carbon, .08, .167, s * .942, 2.15, .058, .09),
     block(black, .1, .14, s * .906, 2.2, .025, .14),
     // Wipers tucked against the cowl.
-    block(black, 1.145, 1.067, s * .318, .021, .016, .57, 0, s * .037))
+    block(black, 1.027, 1.036, s * .318, .021, .016, .57, 0, s * .037))
 }
 
 function nose(parts, lamps, s) {
@@ -373,7 +375,7 @@ export function poseM5(car, distance, steer, braking, box = null, night = 0) {
     if (wheel.position.x > 0) wheel.rotation.y = steer
     wheel.userData.spin.rotation.z -= distance / radius
   }
-  fire.burn(box?.bangs ? box.bangAge : 1, box?.bangs ?? 0, night)
+  fire.burn(box?.bangs ? box.bangAge : 1, box?.bangs ?? 0, night, box?.intensity)
   // (less to reflect after dark)
   for (const m of car.userData.reflective) m.envMapIntensity = m.userData.shine * (1 - .82 * night)
 }

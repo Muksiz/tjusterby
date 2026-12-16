@@ -6,6 +6,7 @@
 // While it is active, frame(dt) poses the camera (and controls.target a little ahead of it, for the LOD, the shadows and
 // the traffic's focus) and index.js leaves the map's camera alone. Nothing is built until it is first used.
 import * as THREE from 'three/webgpu'
+import { createBox } from './m5drive.js'
 import { createCockpit } from '../assets/vehicles/cockpit.js'
 import { playerCar, poseM5 } from '../assets/vehicles/m5.js'
 import { headlights } from '../assets/vehicles/lights.js'
@@ -188,14 +189,18 @@ export function createFirstPerson(o) {
         c = createCar(at.x, at.z, E.surface.at(at.x, at.z, me.y + 1), carHeading(me.yaw))
         car = c
       }
-      car.v = car.slip = car.skid = car.steer = 0
+      // Keep warmth, but never resume a stored shift, launch or crackle burst.
+      const heat = car.box.heat
+      car.box = createBox()
+      car.box.heat = heat
+      car.v = car.slip = car.skid = car.lock = car.steer = 0
       chase = createChase()
       mode = 'drive'
       model().visible = true
     } else {
       const at = exitSpot(car, E)
       if (!at) return
-      car.v = car.slip = car.skid = car.steer = 0
+      car.v = car.slip = car.skid = car.lock = car.steer = 0
       if (inside) toggleView()
       me.x = at.x; me.z = at.z; me.y = E.surface.at(at.x, at.z, car.y + 1); me.eyeY = me.y + WALKER.eye
       me.yaw = walkerYaw(car.h); me.pitch = -.05
@@ -288,6 +293,7 @@ export function createFirstPerson(o) {
       euler.set(me.pitch, me.yaw, 0)
       camera.quaternion.setFromEuler(euler)
     } else {
+      if (!held.has('fwd') && !held.has('back') && held.has('turnR')) input.f = .36
       input.handbrake = keys.fast
       env.wet = o.weather.wet
       env.winter = Math.max(o.winter(), o.weather.snow ?? 0)

@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { M5, RATIOS, createBox, boxStep, rpmAt } from '../src/world/m5drive.js'
-import { CAR, KMH, createCar, createSurface, driveStep, solidGrid } from '../src/world/walk.js'
+import { CAR, KMH, createCar, createSurface, driveStep, steerStep, steerMax, solidGrid } from '../src/world/walk.js'
 
 const env = { solids: solidGrid([]), surface: createSurface({ ground: () => 0 }), water: () => false, bounds: null }
 const DT = 1 / 60
-function flatOut(seconds) {
+function flatOut(seconds, launch = true) {
   const car = createCar(0, 0, 0, 0), at = {}, gears = [1]
+  if (launch) for (let i = 0; i < 60; i++) driveStep(car, { f: 1, s: 0, handbrake: true }, DT, env)
   let most = 0
   for (let t = DT; t < seconds; t += DT) {
     driveStep(car, { f: 1, s: 0 }, DT, env)
@@ -45,6 +46,7 @@ describe("the M5's drivetrain", () => {
     expect(box.gear).toBe(-1)
     boxStep(box, 0, 0, DT)
     expect(box.gear).toBe(1)
+    for (let i = 0; i < 90; i++) boxStep(box, 0, 0, DT)
     expect(box.rpm).toBe(M5.idle)
   })
   test('kicks down when the gas goes down at cruising revs', () => {
@@ -56,32 +58,116 @@ describe("the M5's drivetrain", () => {
   })
 })
 
-test('backfires at every change, and in a burst when the gas is let go at revs, then falls quiet', () => {
-  const car = createCar(0, 0, 0, 0)
-  let changes = 0, gear = 1
-  for (let t = 0; t < 9; t += DT) {
-    driveStep(car, { f: 1, s: 0 }, DT, env)
-    if (car.box.gear !== gear) { changes++; gear = car.box.gear; expect(car.box.bangAge).toBeLessThan(DT) }
+test('normal starts build pedal and RPM gradually, gentle gas pulls less, launch control preloads', () => {
+  const full = createCar(0, 0, 0), light = createCar(0, 0, 0), staged = createCar(0, 0, 0)
+  for (let i = 0; i < 60; i++) {
+    driveStep(full, { f: 1, s: 0 }, DT, env)
+    driveStep(light, { f: .36, s: 0 }, DT, env)
+    driveStep(staged, { f: 1, s: 0, handbrake: true }, DT, env)
+    if (!i) {
+      expect(full.box.rpm).toBeGreaterThan(M5.idle)
+      expect(full.box.rpm).toBeLessThan(850)
+      expect(full.box.load).toBeLessThan(.2)
+      expect(staged.box.launch).toBe(false)
+    }
   }
-  expect(changes).toBeGreaterThan(2)
-  expect(car.box.bangs).toBe(changes)
-  const before = car.box.bangs
-  for (let t = 0; t < .8; t += DT) driveStep(car, { f: 0, s: 0 }, DT, env)
-  expect(car.box.bangs).toBeGreaterThan(before + 3)
-  for (let t = 0; t < 2; t += DT) driveStep(car, { f: 0, s: 0 }, DT, env)
-  const after = car.box.bangs, g = car.box.gear
-  for (let t = 0; t < .5; t += DT) driveStep(car, { f: 0, s: 0 }, DT, env)
-  expect(car.box.bangs - after).toBeLessThanOrEqual(g - car.box.gear)
+  expect(full.box.launch).toBe(false)
+  expect(light.box.load).toBeCloseTo(.36, 2)
+  expect(light.v).toBeLessThan(full.v / 2)
+  expect(staged.box.launch).toBe(true)
+  expect(staged.v).toBe(0)
+  expect(Math.abs(staged.box.rpm - M5.launch)).toBeLessThan(10)
+  expect(flatOut(5).at[100]).toBeLessThan(flatOut(5, false).at[100])
+  driveStep(staged, { f: 0, s: 0 }, DT, env)
+  expect(staged.box.launch).toBe(false)
 })
 
-test('a change of gear does not check the car: it only ever gains speed with the gas down', () => {
-  const car = createCar(0, 0, 0, 0)
-  let last = 0, gain = Infinity
-  for (let t = 0; t < 8; t += DT) {
-    driveStep(car, { f: 1, s: 0 }, DT, env)
-    if (t > 1.5) { expect(car.v - last).toBeGreaterThan(0); expect(car.v - last).toBeLessThanOrEqual(gain + 1e-9); gain = car.v - last }
-    last = car.v
+test('shifts cut torque briefly, with different timings and a thump only under load', () => {
+  function change(gear, pedal) {
+    const b = createBox(() => .5)
+    b.pedal = pedal
+    b.gear = gear
+    b.rpm = 7010
+    const speed = 7010 / rpmAt(1, gear)
+    boxStep(b, speed, pedal, DT)
+    expect(b.gear).toBe(gear + 1)
+    expect(b.rpm).toBe(7010)
+    boxStep(b, speed, pedal, b.duration / 2)
+    return b
   }
+  const low = change(1, 1), high = change(4, 1), gentle = change(1, .36)
+  expect(low.duration).toBeGreaterThan(high.duration)
+  expect(low.torque).toBeLessThan(.25)
+  expect(gentle.torque).toBeGreaterThan(low.torque)
+  expect(low.thump).toBe(true)
+  expect(gentle.bangs).toBe(0)
+  boxStep(low, 63, 1, low.duration)
+  expect(low.torque).toBe(1)
+  expect(low.rpm).toBeLessThan(5000)
+})
+
+test('downshifting blips the engine to match the lower gear without adding wheel torque', () => {
+  const b = createBox()
+  b.gear = 3
+  b.rpm = rpmAt(50, 3)
+  boxStep(b, 50, -1, DT)
+  expect(b.gear).toBe(2)
+  boxStep(b, 50, -1, b.duration / 2)
+  expect(b.blip).toBeGreaterThan(0)
+  expect(b.drive).toBe(0)
+  expect(b.rpm).toBeGreaterThan(rpmAt(50, 3))
+  boxStep(b, 50, -1, b.duration / 2)
+  expect(b.rpm).toBeCloseTo(rpmAt(50, 2))
+  expect(b.bangs).toBe(0)
+})
+
+test('lift-off can stay quiet or produce a fading cluster, depending on heat, load and RPM', () => {
+  function lift(heat, history, kmh, chance) {
+    const b = createBox(() => chance)
+    Object.assign(b, { heat, history, rpm: rpmAt(kmh, 1), gas: true })
+    boxStep(b, kmh, 0, DT)
+    return b
+  }
+  expect(lift(1, 1, 55, .99).overrun).toBe(0)
+  expect(lift(0, 1, 55, .6).overrun).toBe(0)
+  expect(lift(1, .1, 55, .6).overrun).toBe(0)
+  expect(lift(1, 1, 25, .6).overrun).toBe(0)
+  expect(lift(1, 1, 55, .6).overrun).toBeGreaterThan(0)
+  const b = lift(1, 1, 55, .15)
+  while (b.overrun > 0 && !b.bangs) boxStep(b, 55, 0, DT)
+  expect(b.cluster).toBeGreaterThan(0)
+  const strength = b.intensity
+  for (let i = 0; i < 4; i++) boxStep(b, 55, 0, DT)
+  expect(b.bangs).toBe(2)
+  expect(b.intensity).toBeLessThan(strength)
+  boxStep(b, 55, 1, DT)
+  expect(b.overrun).toBe(0)
+})
+
+test('steering gives small motorway corrections, fast centring and faster opposite lock at different rates', () => {
+  function tap(speed, hz) {
+    const c = createCar(0, 0, 0)
+    for (let i = 0; i < hz / 10; i++) steerStep(c, 1, speed, 1 / hz)
+    return c
+  }
+  const fast = tap(40, 60), slow = tap(6, 60)
+  expect(Math.abs(fast.steer / steerMax(40))).toBeLessThan(.1)
+  expect(Math.abs(slow.steer / steerMax(6))).toBeGreaterThan(.2)
+  for (const hz of [30, 120]) expect(tap(40, hz).steer).toBeCloseTo(fast.steer, 8)
+  for (let i = 0; i < 36; i++) steerStep(fast, 1, 40, DT)
+  expect(fast.steer).toBeCloseTo(-steerMax(40))
+  const opposite = { ...fast }
+  for (let i = 0; i < 8; i++) {
+    steerStep(fast, 0, 40, DT)
+    steerStep(opposite, -1, 40, DT)
+  }
+  expect(opposite.steer).toBeGreaterThan(0)
+  expect(fast.steer).toBeLessThan(0)
+  for (let i = 0; i < 4; i++) steerStep(fast, 0, 40, DT)
+  expect(fast.steer).toBe(0)
+  fast.slip = -.55
+  steerStep(fast, 0, 40, DT)
+  expect(fast.steer).toBeGreaterThan(0)
 })
 
 describe('traction and drifting', () => {
@@ -96,10 +182,33 @@ describe('traction and drifting', () => {
     return { car, onset }
   }
 
-  test('the same turn breaks traction first on snow, then in rain, then on dry asphalt', () => {
-    const snow = corner(0, 1), rain = corner(1, 0), dry = corner(0, 0)
+  test('steering alone runs wider on snow without stepping the rear out', () => {
+    for (const s of [-1, 1]) for (const f of [0, .36]) {
+      let previous = Infinity
+      for (const [wet, winter] of [[0, 0], [1, 0], [0, 1]]) {
+        const car = createCar(0, 0, 0), track = { ...env, wet, winter }
+        car.v = 16
+        for (let frame = 0; frame < 60; frame++) {
+          driveStep(car, { f, s }, DT, track)
+          expect(car.slip).toBe(0)
+        }
+        expect(Math.abs(car.h)).toBeLessThan(previous)
+        expect(s * car.h).toBeLessThan(0)
+        previous = Math.abs(car.h)
+      }
+    }
+  })
+
+  test('a handbrake turn breaks loose earlier on snow than rain or dry asphalt', () => {
+    const snow = corner(0, 1, true), rain = corner(1, 0, true), dry = corner(0, 0, true)
     expect(snow.onset).toBeLessThan(rain.onset)
     expect(rain.onset).toBeLessThan(dry.onset)
+    expect(Math.abs(snow.car.slip)).toBeGreaterThan(.6)
+  })
+
+  test('even full power only nudges the rear out on a slippery bend', () => {
+    const snow = corner(0, 1), rain = corner(1, 0), dry = corner(0, 0)
+    expect(snow.onset).toBe(Infinity)
     expect(snow.car.grip).toBeCloseTo(.45)
     expect(rain.car.grip).toBeCloseTo(.68)
     expect(Math.abs(snow.car.slip)).toBeGreaterThan(Math.abs(rain.car.slip))

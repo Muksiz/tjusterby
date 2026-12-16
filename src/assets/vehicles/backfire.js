@@ -6,7 +6,7 @@ import { amberGlow, noPick } from './lights.js'
 
 const PUFFS = 9, SPARKS = 5, EACH = PUFFS + SPARKS
 // how long the flame burns, and the sparks fly on (s)
-export const FLAME = .2, SPARK = .38
+export const FLAME = .155, SPARK = .265
 
 const hash = n => { const s = Math.sin(n * 127.1 + 31.7) * 43758.5453; return s - Math.floor(s) }
 // white hot, yellow, orange, dull red: by heat 0..1
@@ -21,29 +21,35 @@ function colour(heat, out) {
 const _c = [0, 0, 0]
 // particle i (of tips.length * 14), age s after bang number n, written into out: x, y, z, width, height, turn, alpha,
 // r, g, b. tips: [[x, y, z]] the pipes' mouths, the flame going towards -x
-export function fireAt(out, i, age, n, tips) {
+export function fireAt(out, i, age, n, tips, energy = 1) {
   const [x, y, z] = tips[Math.floor(i / EACH)], k = i % EACH, seed = n * 97 + i
   const r1 = hash(seed), r2 = hash(seed + .37), r3 = hash(seed + .71)
   if (k < PUFFS) {
     const p = Math.min(1, age / FLAME), u = k / (PUFFS - 1)
     // (it shoots out fast and slows, swelling and cooling as it goes; no two bangs as long)
-    const reach = (.55 + .5 * hash(n + Math.floor(i / EACH) * .13)) * (1 - (1 - p) ** 3)
+    const reach = (.33 + .36 * hash(n + Math.floor(i / EACH) * .13)) * (1 - (1 - p) ** 3) * energy
+    const curl = Math.sin(n + 11 * u - 8 * p) * u * .04
     out[0] = x - .03 - u * reach
-    out[1] = y + (r1 - .5) * .12 * u + u * u * p * .14
-    out[2] = z + (r2 - .5) * .16 * u
-    const size = (.1 + .2 * Math.sin(Math.PI * (u * .8 + .1))) * (.65 + .8 * p)
+    out[1] = y + energy * ((r1 - .5) * .069 * u + u * u * p * .094 + curl)
+    out[2] = z + (r2 - .5) * .092 * u * energy
+    const size = (.086 + .148 * Math.sin(Math.PI * (u * .9 + .1))) * (.85 + .32 * p) * (1 - .44 * u)
     out[3] = size * (.8 + .5 * r3); out[4] = size * (.8 + .4 * r1)
-    out[5] = r2 * Math.PI * 2
+    out[5] = r2 * Math.PI * 2 + p * (r3 - .5) * 5
     out[6] = age < FLAME ? (1 - p) ** .8 * (1 - .5 * u) : 0
-    colour(1 - .75 * u - .65 * p, _c)
+    colour(1 - .73 * u - .71 * p, _c)
+    // A brief blue base where hot gas meets air, cooling to amber.
+    const core = Math.max(0, 1 - u * 3 - p * 1.6)
+    _c[0] *= 1 - .72 * core
+    _c[1] *= 1 - .4 * core
+    _c[2] += (1 - _c[2]) * core
   } else {
     const t = Math.min(age, SPARK)
-    out[0] = x - t * (2 + 3.5 * r1)
+    out[0] = x - t * (1.7 + 2.2 * r1) * energy
     out[1] = y + t * (r2 - .3) * 1.6 - 3 * t * t
     out[2] = z + t * (r3 - .5) * 1.8
-    out[3] = .05 + .03 * r2; out[4] = .022
+    out[3] = .026 + .019 * r2; out[4] = .012
     out[5] = 0
-    out[6] = age < SPARK ? 1 - age / SPARK : 0
+    out[6] = age < SPARK && energy > .52 ? (1 - age / SPARK) ** 2 : 0
     colour(.85 - age, _c)
   }
   out[7] = _c[0]; out[8] = _c[1]; out[9] = _c[2]
@@ -115,19 +121,22 @@ export function createBackfire(tips) {
   let lit = false
   return {
     mesh, glow,
-    burn(age, n, night) {
+    burn(age, n, night, strength = 1) {
+      const energy = Math.sqrt(strength)
+      age /= .56 + .44 * energy
       const on = age < SPARK
       // (the light flickers out with the flame)
-      const shine = age < FLAME ? (1 - age / FLAME) * (.75 + .25 * hash(n + Math.floor(age * 60))) * night : 0
+      const shine = age < FLAME ? (1 - age / FLAME) * (.75 + .25 * hash(n + Math.floor(age * 60))) * night * strength : 0
       halos[0].material.opacity = halos[1].material.opacity = shine * .8
       pool.material.opacity = shine * .4
       if (!on && !lit) return
       lit = on
-      const grow = 1 + .3 * night
+      const grow = (.76 + .42 * night) * energy
+      const brightness = (.087 + .85 * night) * energy
       for (let i = 0; i < count; i++) {
-        fireAt(out, i, age, n, tips)
+        fireAt(out, i, age, n, tips, energy)
         at.setXYZ(i, out[0], out[1], out[2])
-        look.setXYZW(i, on ? out[3] * grow : 0, on ? out[4] * grow : 0, out[5], out[6])
+        look.setXYZW(i, on ? out[3] * grow : 0, on ? out[4] * grow : 0, out[5], out[6] * brightness)
         tint.setXYZ(i, out[7], out[8], out[9])
       }
       at.needsUpdate = look.needsUpdate = tint.needsUpdate = true
