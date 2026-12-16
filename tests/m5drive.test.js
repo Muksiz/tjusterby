@@ -57,6 +57,34 @@ describe("the M5's drivetrain", () => {
   })
 })
 
+test('backfires at every change, and in a burst when the gas is let go at revs, then falls quiet', () => {
+  const car = createCar(0, 0, 0, 0)
+  let changes = 0, gear = 1
+  for (let t = 0; t < 9; t += DT) {
+    driveStep(car, { f: 1, s: 0 }, DT, env)
+    if (car.box.gear !== gear) { changes++; gear = car.box.gear; expect(car.box.bangAge).toBeLessThan(DT) }
+  }
+  expect(changes).toBeGreaterThan(2)
+  expect(car.box.bangs).toBe(changes)
+  const before = car.box.bangs
+  for (let t = 0; t < .8; t += DT) driveStep(car, { f: 0, s: 0 }, DT, env)
+  expect(car.box.bangs).toBeGreaterThan(before + 3)
+  for (let t = 0; t < 2; t += DT) driveStep(car, { f: 0, s: 0 }, DT, env)
+  const after = car.box.bangs, g = car.box.gear
+  for (let t = 0; t < .5; t += DT) driveStep(car, { f: 0, s: 0 }, DT, env)
+  expect(car.box.bangs - after).toBeLessThanOrEqual(g - car.box.gear)
+})
+
+test('a change of gear does not check the car: it only ever gains speed with the gas down', () => {
+  const car = createCar(0, 0, 0, 0)
+  let last = 0, gain = Infinity
+  for (let t = 0; t < 8; t += DT) {
+    driveStep(car, { f: 1, s: 0 }, DT, env)
+    if (t > 1.5) { expect(car.v - last).toBeGreaterThan(0); expect(car.v - last).toBeLessThanOrEqual(gain + 1e-9); gain = car.v - last }
+    last = car.v
+  }
+})
+
 test("the engine's loop is eight firings a cycle, within full scale", () => {
   let seed = 1
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
@@ -83,9 +111,9 @@ test('the engine sound is built only when first driven, follows the revs through
   const sound = createEngineSound(() => ({ ctx, out: {}, noise: {} })), car = createCar(0, 0, 0, 0)
   sound.update(null)
   expect(made).toHaveLength(0)
-  const master = () => made[0].gain.value
+  const master = () => made[1].gain.value
   for (let i = 0; i < 600; i++) { driveStep(car, { f: 1, s: 0 }, DT, env); sound.update(car) }
-  expect(car.box.shifts).toBeGreaterThan(2)
+  expect(car.box.bangs).toBeGreaterThan(2)
   expect(master()).toBeGreaterThan(0)
   for (const n of made) for (const p of [n.gain, n.frequency, n.playbackRate]) expect(Number.isFinite(p.value)).toBe(true)
   sound.update(null)

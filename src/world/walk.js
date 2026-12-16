@@ -35,8 +35,7 @@ export const CAR = {
 // whatever the speed or the frame rate. Its height rides on a softer spring of its own (ride, rad/s) over the car's,
 // following how fast the car climbs eased at rise (1/s): steady up a grade, it rounds off the jolts the car takes where
 // the road's line has corners.
-export const CHASE = { back: 6.2, far: .2, up: 2.4, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8, jolt: .28 }
-const JOLT = .24
+export const CHASE = { back: 6.2, far: .2, up: 2.4, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8 }
 // the speed (km/h) from which it sits no further back
 const FAR_AT = 200
 // Deep water: the walker and the car go no deeper than this
@@ -286,18 +285,12 @@ export function driveStep(car, input, dt, env) {
 }
 // the furthest the car moves in one step
 const STRIDE = .6
-// the pitch's kick (rad/s) at a change up
-const SHIFT_NOD = .45
 function moveStep(car, input, dt, env) {
   // the speed: gas, brakes, reverse, and rolling to a stop
   let v = car.v
-  const box = car.box, shifts = box.shifts
-  boxStep(box, v * KMH, input.f, dt)
+  boxStep(car.box, v * KMH, input.f, dt)
   car.throttle = input.f
-  // (a change up: the nose nods as the pull drops out and comes back)
-  if (box.shifts !== shifts && box.up && input.f > 0) car.vp -= SHIFT_NOD
-  let a = carAccel(input.f, v)
-  if (input.f > 0 && v >= 0 && box.age < M5.shiftTime) a *= .25
+  const a = carAccel(input.f, v)
   // (gas held at the top speed keeps it there)
   if (a || input.f > 0) v += a * dt
   else {
@@ -431,9 +424,7 @@ export function chaseStep(cam, car, dt, env) {
   }
   // behind the car, turned round it by the orbit, raised by the tilt; a little further back the faster it goes
   const a = cam.yaw + Math.PI + cam.orbit, bx = Math.cos(a), bz = -Math.sin(a)
-  // (and at a change of gear the car drops back towards it for a moment, then pulls away again)
-  const box = car.box, jolt = box.shifts && box.age < JOLT && !cam.still ? Math.sin(Math.PI * box.age / JOLT) * CHASE.jolt : 0
-  const sp = Math.min(1, Math.abs(car.v) * KMH / FAR_AT), dist = CHASE.back * (1 + CHASE.far * sp * sp) - jolt
+  const sp = Math.min(1, Math.abs(car.v) * KMH / FAR_AT), dist = CHASE.back * (1 + CHASE.far * sp * sp)
   const back = dist * Math.cos(cam.tilt), up = CHASE.up + dist * Math.sin(cam.tilt)
   const px = car.x, py = cam.base + CHASE.look, pz = car.z
   _l.px = px; _l.py = py; _l.pz = pz; _l.dx = bx * back; _l.dy = up - CHASE.look; _l.dz = bz * back; _l.env = env
