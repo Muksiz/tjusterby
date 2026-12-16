@@ -158,10 +158,11 @@ describe('driving', () => {
     run(6000, () => driveStep(car, { f: 1, s: 0 }, DT, env))
     expect(car.v).toBeLessThanOrEqual(CAR.top)
     expect(car.v).toBeGreaterThan(CAR.top * .9)
-    // braking from top speed takes under four seconds, and stops rather than reversing at once
+    // braking from top speed takes about eight seconds, and stops rather than reversing at once
     let n = 0
     while (car.v > 0 && n < 600) { driveStep(car, { f: -1, s: 0 }, DT, env); n++ }
-    expect(n * DT).toBeLessThan(4)
+    expect(n * DT).toBeGreaterThan(8)
+    expect(n * DT).toBeLessThan(9)
     expect(car.v).toBe(0)
     run(240, () => driveStep(car, { f: -1, s: 0 }, DT, env))
     expect(car.v).toBeLessThan(0); expect(car.v).toBeGreaterThanOrEqual(-CAR.back)

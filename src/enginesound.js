@@ -80,7 +80,8 @@ function build({ ctx, out, noise }, cabin, buffer, boxAtEntry, rnd) {
     let i = 0
     while (i + 1 < layers.length && rpm >= layers[i + 1].rpm) i++
     const a = layers[i], b = layers[i + 1]
-    const angle = b ? Math.max(0, (rpm - a.rpm) / (b.rpm - a.rpm)) * Math.PI / 2 : 0
+    const start = a === idle ? M5.idle : a.rpm
+    const angle = b ? Math.max(0, (rpm - start) / (b.rpm - start)) * Math.PI / 2 : 0
     // Index parity keeps a shared loop running across the boundary.
     tune(voices[offset + i % 2], volume ? a : null, rpm, volume * Math.cos(angle), t)
     tune(voices[offset + 1 - i % 2], volume && b ? b : null, rpm, volume * Math.sin(angle), t)

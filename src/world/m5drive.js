@@ -7,7 +7,7 @@ export const M5 = {
   downBrake: 2800, launch: 3200, settle: .3, overrun: 1.5,
   // mass with a driver (kg), power at the wheels (W), the most the tyres take from a standstill (m/s²),
   // rolling resistance (N) and air drag (N per (m/s)²)
-  mass: 2510, power: 445e3, grip: 8.4, roll: 250, drag: .44,
+  mass: 2510, power: 449e3, grip: 8.52, roll: 250, drag: .44,
 }
 
 export const rpmAt = (kmh, gear) => Math.abs(kmh) / 3.6 / M5.wheel * RATIOS[Math.max(1, gear) - 1] * M5.final * 60

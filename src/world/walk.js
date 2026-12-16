@@ -25,7 +25,7 @@ export const KMH = 1.35 * 3.6
 // the most sideways acceleration steering asks for at speed, and how fast the wheel follows the keys; grades, steps and
 // drops as the walker's; bounce: how much of its speed a car keeps backwards off a wall it hits head on
 export const CAR = {
-  r: .95, axle: 1.35, wheelbase: 2.7, top: M5.top / KMH, back: 7, rev: 4.5, brake: 18,
+  r: .95, axle: 1.35, wheelbase: 2.7, top: M5.top / KMH, back: 7, rev: 4.5, brake: 10.36 * 3.6 / KMH,
   coast: 1.2, drag: .0025, steer: .6, steerV: 5, grip: 9, grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8,
 }
 // The follow camera: how far behind and above the car (back a little further at speed: far), the point it looks
@@ -308,7 +308,11 @@ export function driveStep(car, input, dt, env) {
   car.grip = base * (1 - .32 * car.wet) * (1 - .55 * car.winter)
   const n = Math.max(1, Math.ceil(60 * dt), Math.ceil(Math.abs(car.v) * dt / STRIDE))
   let hit = false
-  for (let i = 0; i < n; i++) hit = moveStep(car, input, dt / n, env) || hit
+  for (let i = 0; i < n; i++) {
+    const braking = input.f * car.v < 0
+    hit = moveStep(car, input, dt / n, env) || hit
+    if (braking && !car.v) break // never start reversing within the same braking frame
+  }
   return hit
 }
 // the furthest the car moves in one step
@@ -321,7 +325,10 @@ function moveStep(car, input, dt, env) {
   car.throttle = Math.sign(input.f) * car.box.drive
   const demand = carAccel(input.f, v, car.box.drive * (car.box.launch ? 1.075 : 1))
   const braking = demand * v < 0
-  const limit = (braking ? CAR.brake : CAR.grip) * car.grip
+  // Fit average braking to Car and Driver’s G90 stops from 70 and 100 mph.
+  // Hold the fitted force beyond the measured range.
+  const brake = CAR.brake - .00025 * Math.min(45, Math.abs(v) * KMH / 3.6) ** 2 * 3.6 / KMH
+  const limit = (braking ? brake : CAR.grip) * car.grip
   const a = hand ? 0 : clamp(demand, -limit, limit)
   // (gas held at the top speed keeps it there)
   if (a || (!hand && input.f > 0)) v += a * dt
@@ -337,7 +344,8 @@ function moveStep(car, input, dt, env) {
   // Front grip limits the path. Soften the last third of the steering
   // range into understeer instead of turning excess lock into rear yaw.
   const speed = Math.abs(v), turn = v * Math.tan(car.steer) / CAR.wheelbase
-  const effort = Math.abs(a) / CAR.brake
+  // AWD spreads drive torque, preserving more steering grip under power.
+  const effort = Math.abs(a) / (braking ? CAR.brake : 2 * CAR.grip)
   const lateral = CAR.grip * car.grip * (hand ? .26 : Math.sqrt(Math.max(.22, 1 - effort * effort)))
   const maxTurn = lateral / Math.max(1, speed)
   const load = Math.abs(turn) / maxTurn
@@ -359,7 +367,8 @@ function moveStep(car, input, dt, env) {
     Math.max(0, Math.abs(demand) - limit) / CAR.grip + .3 * Math.max(0, Math.abs(turn) * speed / CAR.grip - .7))
   v *= Math.exp(-dt * Math.abs(slip) * .32)
   const fx = Math.cos(h), fz = -Math.sin(h), vx = Math.cos(path), vz = -Math.sin(path)
-  let x = car.x + vx * v * dt, z = car.z + vz * v * dt, pushed = 0, px = 0, pz = 0
+  const travel = (braking ? (car.v + v) * .5 : v) * dt
+  let x = car.x + vx * travel, z = car.z + vz * travel, pushed = 0, px = 0, pz = 0
   for (let pass = 0; pass < 2; pass++) {
     let moved = false
     for (let sgn = 1; sgn >= -1; sgn -= 2) {

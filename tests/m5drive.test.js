@@ -21,12 +21,28 @@ function flatOut(seconds, launch = true) {
 describe("the M5's drivetrain", () => {
   test("pulls as the real car: 0–100 in 3.5 s, 0–200 in 10.9 s, on to 305 km/h and no further", () => {
     const { at, most } = flatOut(60)
-    expect(at[100]).toBeCloseTo(3.5, 0)
-    expect(Math.abs(at[100] - 3.5)).toBeLessThan(.2)
-    expect(Math.abs(at[200] - 10.9)).toBeLessThan(.4)
+    expect(Math.abs(at[100] - 3.5)).toBeLessThan(.025)
+    expect(Math.abs(at[200] - 10.9)).toBeLessThan(.025)
     expect(at[304.9]).toBeLessThan(45)
     expect(most).toBeLessThanOrEqual(305 + 1e-9)
     expect(CAR.top * KMH).toBeCloseTo(305, 9)
+  })
+  test('full braking matches the measured G90 stops and takes longer in winter', () => {
+    function stop(kmh, wet, winter, hz) {
+      const car = createCar(0, 0, 0), track = { ...env, wet, winter }
+      car.v = kmh / KMH
+      for (let i = 0; i < hz * 12 && car.v > 0; i++) driveStep(car, { f: -1, s: 0 }, 1 / hz, track)
+      expect(car.v).toBe(0)
+      return car.x * KMH / 3.6
+    }
+    for (const hz of [30, 60, 120]) {
+      for (const [mph, feet] of [[70, 157], [100, 324]]) {
+        expect(Math.abs(stop(mph * 1.609344, 0, 0, hz) - feet * .3048)).toBeLessThan(.15)
+      }
+      const wet = stop(100, 1, 0, hz)
+      expect(wet).toBeGreaterThan(stop(100, 0, 0, hz))
+      expect(stop(100, 0, 1, hz)).toBeGreaterThan(wet)
+    }
   })
   test('changes up one gear at a time near the red line, without hunting', () => {
     const { gears, car } = flatOut(60)

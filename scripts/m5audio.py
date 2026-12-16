@@ -85,7 +85,7 @@ EXTERIOR = [
     (110.49, 48.5, -12, 6),
 ]
 CABIN = [
-    (36.96, 6.25, 0, 16),
+    (36.34, 6.25, 0, 16),
     (66.42, 12.5, 1, 3), (66.67, 15, 12, 3), (66.91, 18.8, 18, 4),
     (67.14, 22.8, 18, 5), (68.35, 26.4, 10, 6), (68.74, 30.3, 9, 8),
     (80.89, 33.8, 14, 9), (81.22, 38.5, 14, 9), (81.55, 42.5, 13, 9),
@@ -107,6 +107,20 @@ def bake(audio, cabin):
     rng = np.random.default_rng(335)
     clips = [loop(audio, *source, rpm, duration, rng, 2200 if cabin else 15000)
              for source, (rpm, duration) in zip(sources, layers)]
+    if cabin:
+        # Keep the steady firing harmonics, damping off-order beating and
+        # the narrow 275 Hz whine. Filtering the whole loop preserves phase
+        # across the seam. Leave some broadband texture under the engine.
+        idle = clips[0]
+        f = np.fft.rfftfreq(len(idle), 1 / RATE)
+        firing = BANK["idle"][0] / 15
+        harmonics = np.exp(-.5 * ((f / firing - np.rint(f / firing)) * firing / 1.5)**2)
+        response = (.22 + .78 * harmonics) / (1 + (f / 175)**4)
+        idle = np.fft.irfft(np.fft.rfft(idle) * response, len(idle))
+        # Smooth level over several firings without flattening each pulse.
+        energy = np.fft.irfft(np.fft.rfft(idle**2) * np.exp(-.5 * (f / 2)**2), len(idle))
+        idle /= np.sqrt(energy + .1 * energy.mean())
+        clips[0] = idle * (.135 / idle.std())
     clips.extend(pop(audio, t - .012, 580 if cabin else 15000) for t in POPS)
     name = "cabin" if cabin else "exterior"
     pcm = .97 * np.tanh(np.concatenate(clips))
