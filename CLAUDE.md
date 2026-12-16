@@ -118,6 +118,7 @@ bun run test --parallel="${TEST_WORKERS:-4}" --timeout 120000  # parallel by fil
 bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
 bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap
+python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with NumPy and FFmpeg
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture.md)
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)
 bun scripts/reramp.js [main]               # rebuild only the motorway's ramps in public/map/<board>/roads.json

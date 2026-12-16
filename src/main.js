@@ -688,6 +688,7 @@ function hideLoader() {
 const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 
 const engine = createEngineSound(engineAudio)
+const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
 
 async function boot() {
   renderLoad(loadState.snapshot())
@@ -707,7 +708,7 @@ async function boot() {
       onGolden: () => { const v = bonus(S); note(S.paper, 'golden'); sfx('golden'); news(`Guldbal! Du säljer den till en samlare för ${eur(v)}.`); afterChange(); return `+${eur(v)}` },
       onFollow: followChip,
       onWalk: walkUI,
-      onDrive: engine.update,
+      onDrive: car => engine.update(car, cabinAudio),
       // the raggare's meetup at Kungsporten (vehicles.js): only the news
       onMeet: place => { const N = MEET_NEWS[place] ?? MEET_NEWS.kungsporten; news(N[Math.floor(Math.random() * N.length)]) },
       // Ville's taxi overtook blind and a car coming the other way ended in the ditch (vehicles.js): the toll, and the paper

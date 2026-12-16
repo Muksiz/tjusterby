@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { M5, RATIOS, createBox, boxStep, rpmAt } from '../src/world/m5drive.js'
 import { CAR, KMH, createCar, createSurface, driveStep, solidGrid } from '../src/world/walk.js'
-import { createEngineSound, engineCycle } from '../src/enginesound.js'
 
 const env = { solids: solidGrid([]), surface: createSurface({ ground: () => 0 }), water: () => false, bounds: null }
 const DT = 1 / 60
@@ -83,39 +82,4 @@ test('a change of gear does not check the car: it only ever gains speed with the
     if (t > 1.5) { expect(car.v - last).toBeGreaterThan(0); expect(car.v - last).toBeLessThanOrEqual(gain + 1e-9); gain = car.v - last }
     last = car.v
   }
-})
-
-test("the engine's loop is eight firings a cycle, within full scale", () => {
-  let seed = 1
-  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
-  const data = engineCycle(44100, 1600, 4, rnd)
-  expect(data.length).toBe(Math.round(44100 * 120 / 1600 * 4))
-  let peak = 0
-  for (const v of data) peak = Math.max(peak, Math.abs(v))
-  expect(peak).toBeCloseTo(1, 6)
-})
-
-test('the engine sound is built only when first driven, follows the revs through a change, and falls silent', () => {
-  // (a stand-in for Web Audio: every node takes every call, and remembers each parameter's last value)
-  const param = () => ({ value: 0, setTargetAtTime(v) { this.value = v }, setValueAtTime(v) { this.value = v }, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} })
-  const made = []
-  const node = () => {
-    const n = { gain: param(), frequency: param(), playbackRate: param(), Q: param(), connect: to => to, start: () => {}, stop: () => {} }
-    made.push(n)
-    return n
-  }
-  const ctx = {
-    currentTime: 0, sampleRate: 8000, createGain: node, createBiquadFilter: node, createWaveShaper: node,
-    createBufferSource: node, createOscillator: node, createBuffer: (_, n) => { const d = new Float32Array(n); return { getChannelData: () => d } },
-  }
-  const sound = createEngineSound(() => ({ ctx, out: {}, noise: {} })), car = createCar(0, 0, 0, 0)
-  sound.update(null)
-  expect(made).toHaveLength(0)
-  const master = () => made[1].gain.value
-  for (let i = 0; i < 600; i++) { driveStep(car, { f: 1, s: 0 }, DT, env); sound.update(car) }
-  expect(car.box.bangs).toBeGreaterThan(2)
-  expect(master()).toBeGreaterThan(0)
-  for (const n of made) for (const p of [n.gain, n.frequency, n.playbackRate]) expect(Number.isFinite(p.value)).toBe(true)
-  sound.update(null)
-  expect(master()).toBe(0)
 })

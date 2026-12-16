@@ -1,104 +1,138 @@
-// The M5's engine, synthesised (no recordings): a twin-turbo V8 as two loops of exhaust pulses (made at low and high
-// revs, played faster or slower and crossfaded), through a hard clipper and a lowpass that opens with the throttle,
-// with a deep note and a rumble under them, the turbos' rush, the electric motor's whine and the backfires on top.
+// The same throttle and gear events drive the sound and the flames. Keep the
+// listener independent of the gearbox so the camera can move into the cabin.
 import { M5 } from './world/m5drive.js'
+import { CAR } from './world/walk.js'
 
-// cycles of the engine (two turns, eight firings) at rpm, as samples in -1..1 that loop without a seam. The firings are
-// very uneven in strength and a little in time, the same pattern every cycle: a V8's lumpy burble
-export function engineCycle(rate, rpm, cycles = 8, rnd = Math.random) {
-  const cycle = 120 / rpm, out = new Float32Array(Math.round(rate * cycle * cycles))
-  const strength = [1, .42, .88, .55, 1, .38, .74, .6], late = [0, .011, -.007, .014, 0, -.01, .009, -.006]
-  for (let c = 0; c < cycles; c++) for (let k = 0; k < 8; k++) {
-    const at = Math.round((c + k / 8 + late[k]) * cycle * rate), a = strength[k] * (.82 + .36 * rnd())
-    const n = Math.round(rate * Math.min(.08, cycle / 2))
-    for (let i = 0; i < n; i++) {
-      const t = i / rate, fade = 1 - i / n
-      out[(at + i + out.length) % out.length] += a * fade * fade *
-        (1.2 * Math.sin(2 * Math.PI * 58 * t) * Math.exp(-t * 38) + .7 * Math.sin(2 * Math.PI * 128 * t) * Math.exp(-t * 62) +
-          .3 * Math.sin(2 * Math.PI * 310 * t) * Math.exp(-t * 150) + (rnd() - .5) * 1.1 * Math.exp(-t * 240))
-    }
-  }
-  let peak = 0
-  for (const v of out) peak = Math.max(peak, Math.abs(v))
-  for (let i = 0; i < out.length; i++) out[i] /= peak || 1
-  return out
+function gain(ctx, to) {
+  const g = ctx.createGain()
+  g.gain.value = 0
+  g.connect(to)
+  return g
 }
 
-const LOW = 1400, HIGH = 4200
-
-// audio: () => { ctx, out, noise } while sound can play, else null (sound.js). update(car) each frame while driving,
-// update(null) otherwise. Nothing is built until the car is first driven
-export function createEngineSound(audio) {
-  let N = null, bangs = 0, f = 0, on = false
-  function build({ ctx, out, noise }) {
-    const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g }
-    const filter = (type, freq, q, to, db = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = freq; n.Q.value = q; n.gain.value = db; n.connect(to); return n }
-    const loop = (buffer, to) => { const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true; s.connect(to); s.start(); return s }
-    const osc = (type, to) => { const o = ctx.createOscillator(); o.type = type; o.connect(to); o.start(); return o }
-    // (the bass lifted under everything, the pops included)
-    const bass = filter('lowshelf', 140, .7, out, 7), all = gain(0, bass), pops = gain(1, bass)
-    const tone = filter('lowpass', 600, 1.1, all), body = filter('peaking', 75, 1, tone, 9)
-    const shaper = ctx.createWaveShaper(), curve = new Float32Array(513)
-    // (clipped hard, and harder one way than the other: that is the rasp)
-    for (let i = 0; i < curve.length; i++) { const x = i / 256 - 1; curve[i] = Math.tanh((x + .12) * 3.6) - Math.tanh(.43) }
-    shaper.curve = curve; shaper.connect(body)
-    const layer = rpm => {
-      const data = engineCycle(ctx.sampleRate, rpm), b = ctx.createBuffer(1, data.length, ctx.sampleRate)
-      b.getChannelData(0).set(data)
-      const g = gain(0, shaper)
-      return { g, src: loop(b, g), rpm }
-    }
-    const subGain = gain(0, all), sub = osc('sine', subGain)
-    const rumbleGain = gain(0, all), rumble = filter('lowpass', 120, 1, rumbleGain)
-    loop(noise, rumble)
-    const turboGain = gain(0, all), turbo = filter('bandpass', 2500, 3, turboGain)
-    loop(noise, turbo)
-    const whineGain = gain(0, all), whine = osc('triangle', whineGain)
-    return { ctx, noise, all, pops, tone, low: layer(LOW), high: layer(HIGH), sub, subGain, rumbleGain, turbo, turboGain, whine, whineGain }
+function build({ ctx, out, noise }, cabin, buffer, boxAtEntry) {
+  let bangs = boxAtEntry.bangs
+  const master = gain(ctx, out)
+  function air(freq, q) {
+    const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), level = gain(ctx, master)
+    filter.type = 'bandpass'
+    filter.frequency.value = freq
+    filter.Q.value = q
+    source.buffer = noise
+    source.loop = true
+    source.connect(filter).connect(level)
+    source.start()
+    return { source, filter, level }
   }
-  // one backfire: a sharp crack, the pipe's bark and a thump under them, no two alike
-  function pop() {
-    const { ctx, noise, pops } = N, t = ctx.currentTime + .005, hard = .6 + .6 * Math.random()
-    const burst = (type, freq, vol, len) => {
-      const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain()
-      s.buffer = noise; fl.type = type; fl.frequency.value = freq; fl.Q.value = .8
-      g.gain.setValueAtTime(vol * hard, t); g.gain.exponentialRampToValueAtTime(.001, t + len)
-      s.connect(fl).connect(g).connect(pops)
-      s.start(t, Math.random() * 6); s.stop(t + len + .02)
+  const road = air(cabin ? 165 : 530, .6), turbo = air(1800, 2)
+  const motor = ctx.createOscillator(), whine = gain(ctx, master)
+  motor.connect(whine)
+  motor.start()
+
+  // Both banks have the same layout in seconds. The loops are resampled
+  // in crank angle so their pitch follows the gearbox even during a shift.
+  function layer(start, end, rpm) {
+    const source = ctx.createBufferSource(), level = gain(ctx, master)
+    source.buffer = buffer
+    source.loop = true
+    source.playbackRate.value = pitch(boxAtEntry.rpm, rpm)
+    source.loopStart = start
+    source.loopEnd = end
+    source.connect(level)
+    source.start(0, start)
+    return { source, level, rpm }
+  }
+  const layers = [layer(0, 1.5, 720), layer(1.5, 2, 1920), layer(2, 2.5, 3360),
+    layer(2.5, 3, 4800), layer(3, 3.5, 6240)]
+  const coast = layer(3.5, 4, 3600)
+
+  function pitch(rpm, base) { return Math.max(.45, Math.min(2, rpm / base)) }
+  function tune(l, rpm, volume, t) {
+    l.source.playbackRate.setTargetAtTime(pitch(rpm, l.rpm), t, .035)
+    l.level.gain.setTargetAtTime(volume, t, .025)
+  }
+
+  function pop(box, t) {
+    const source = ctx.createBufferSource(), level = gain(ctx, master)
+    source.buffer = buffer
+    source.playbackRate.value = .94 + .12 * Math.random()
+    level.gain.value = box.age < .05 ? .8 : .25 + .25 * box.overrun / M5.overrun
+    source.connect(level)
+    source.start(t, 4 + (box.bangs % 3) * .25, .25)
+  }
+
+  function update(car) {
+    const { box, throttle } = car, t = ctx.currentTime
+    const speed = Math.min(1, Math.abs(car.v) / CAR.top)
+    const gas = box.gear < 0 ? throttle < 0 : throttle > 0
+    const rpm = box.rpm, revs = rpm / M5.redline
+    // Brief torque cut under load. Audio-time smoothing works at any frame rate.
+    const load = gas ? Math.min(1, .2 + 8 * box.age) : 0
+    road.level.gain.setTargetAtTime(speed ** 1.6 * (cabin ? .48 : .32), t, .15)
+    turbo.filter.frequency.setTargetAtTime(1500 + 3000 * revs, t, .1)
+    turbo.level.gain.setTargetAtTime(load * revs ** 2 * (cabin ? .025 : .085), t, .12)
+    motor.frequency.setTargetAtTime(190 + speed * 2100, t, .04)
+    whine.gain.setTargetAtTime(load * Math.max(0, 1 - speed * 3) * (cabin ? .019 : .009), t, .05)
+
+    const lift = gas ? 0 : Math.min(1, Math.max(0, (rpm - 1800) / 1200))
+    const volume = .32 + .38 * revs + .45 * load
+    for (let i = 0; i < layers.length; i++) {
+      const current = layers[i]
+      const neighbour = layers[rpm < current.rpm ? i - 1 : i + 1]
+      const distance = neighbour ? (rpm - current.rpm) / (neighbour.rpm - current.rpm) : 0
+      const share = distance >= 1 ? 0 : Math.cos(distance * Math.PI / 2)
+      tune(current, rpm, volume * share * (1 - .75 * lift), t)
     }
-    burst('bandpass', 1500 + 900 * Math.random(), 1.1, .03)
-    burst('lowpass', 520, 1.5, .13)
-    const o = ctx.createOscillator(), g = ctx.createGain()
-    o.frequency.setValueAtTime(125, t); o.frequency.exponentialRampToValueAtTime(36, t + .16)
-    g.gain.setValueAtTime(.9 * hard, t); g.gain.exponentialRampToValueAtTime(.001, t + .2)
-    o.connect(g).connect(pops)
-    o.start(t); o.stop(t + .22)
+    tune(coast, rpm, volume * lift, t)
+    if (box.bangs !== bangs) { bangs = box.bangs; pop(box, t) }
+  }
+  master.gain.setTargetAtTime(cabin ? .72 : 1, ctx.currentTime, .04)
+  function stop() {
+    const t = ctx.currentTime
+    master.gain.setTargetAtTime(0, t, .025)
+    for (const l of layers) l.source.stop(t + .15)
+    coast.source.stop(t + .15)
+    motor.stop(t + .15)
+    turbo.source.stop(t + .15)
+    road.source.stop(t + .15)
+  }
+  return { update, stop, cabin }
+}
+
+async function loadBank(ctx, cabin) {
+  const response = await fetch(cabin ? './audio/m5-cabin.wav' : './audio/m5-exterior.wav')
+  if (!response.ok) throw new Error('M5 audio: ' + response.status)
+  return ctx.decodeAudioData(await response.arrayBuffer())
+}
+
+// Decode only on demand. A late response can populate the cache but cannot
+// start playback after the player has left the car or changed cameras.
+export function createEngineSound(audio, load = loadBank) {
+  const banks = [null, null]
+  let active = null
+  function request(ctx, cabin) {
+    const bank = { buffer: null, retry: Infinity }
+    banks[+cabin] = bank
+    load(ctx, cabin).then(buffer => { bank.buffer = buffer }).catch(err => {
+      console.warn(err)
+      bank.retry = ctx.currentTime + 10
+    })
   }
   return {
-    update(car) {
-      const A = car && audio()
-      if (!A) {
-        if (on) { N.all.gain.setTargetAtTime(0, N.ctx.currentTime, .08); on = false }
+    update(car, cabin = false) {
+      const bus = car && audio()
+      if (!bus) {
+        active?.stop()
+        active = null
         return
       }
-      N ??= build(A)
-      const t = N.ctx.currentTime, box = car.box, rpm = box.rpm, gas = box.gear < 0 ? car.throttle < 0 : car.throttle > 0
-      if (!on) { on = true; bangs = box.bangs; f = 0 }
-      if (box.bangs !== bangs) { bangs = box.bangs; pop() }
-      f += ((gas ? 1 : 0) - f) * .2
-      const set = (p, v) => p.setTargetAtTime(v, t, .03)
-      const mix = Math.min(1, Math.max(0, (rpm - 1800) / 2600)), revs = rpm / M5.redline
-      for (const [l, share] of [[N.low, Math.cos(mix * Math.PI / 2)], [N.high, Math.sin(mix * Math.PI / 2)]]) {
-        set(l.src.playbackRate, rpm / l.rpm); set(l.g.gain, share)
+      const bank = banks[+cabin]
+      if (!bank || bus.ctx.currentTime >= bank.retry) request(bus.ctx, cabin)
+      if (bank?.buffer && active?.cabin !== cabin) {
+        active?.stop()
+        active = build(bus, cabin, bank.buffer, car.box)
       }
-      set(N.tone.frequency, 380 + rpm * .24 + f * 2000)
-      set(N.all.gain, .24 + .26 * f + .12 * revs)
-      // (half the firing rate: the deep note under the burble)
-      set(N.sub.frequency, Math.max(28, rpm / 30)); set(N.subGain.gain, .2 + .2 * f * (1 - revs * .5))
-      set(N.rumbleGain.gain, .5 + .7 * f)
-      set(N.turbo.frequency, 1800 + 3500 * revs); set(N.turboGain.gain, .09 * f * revs * revs)
-      const speed = Math.abs(car.v) / 63
-      set(N.whine.frequency, 220 + 1800 * speed); set(N.whineGain.gain, .015 * f * Math.max(0, 1 - speed * 3))
+      active?.update(car)
     },
   }
 }
