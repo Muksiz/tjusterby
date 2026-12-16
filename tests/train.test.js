@@ -60,6 +60,9 @@ describe('the passenger train', () => {
     expect(F[0].position.y - lamps.min.y).toBeCloseTo(3 / 2 * .0994, 2)
     expect(lamps.max.z - F[0].position.z).toBeCloseTo(3 / 2 * .0994, 2)
     expect(F[1].position.z).toBeCloseTo(-F[0].position.z, 5)
+    // (the glares on the lamps' faces, about 10.8 mm back from the front of the coupler, not out in front with the beams)
+    expect(F[0].position.x).toBeCloseTo(lamps.max.x, 1)
+    expect(g.userData.beam[0].position.x - F[0].position.x).toBeGreaterThan(10 * .0994)
     const [a, b] = carOffsets(['dv12', 'godsvagn'])
     const mid = k => { const q = PINS[k].filter(p => Math.abs(p[1] - PINS.bogie[0][1]) < .03).map(p => p[0]); return (Math.min(...q) + Math.max(...q)) / 2 }
     const back = Math.min(...PINS.dv12.filter(p => p[1] > 1).map(p => p[0])) - mid('dv12'), front = Math.max(...PINS.godsvagn.filter(p => p[1] > 1).map(p => p[0])) - mid('godsvagn')
@@ -67,6 +70,10 @@ describe('the passenger train', () => {
     expect(b - a).toBeCloseTo(front - back, 3)
     // (nothing of it up at the contact wire: a diesel)
     expect(bbox(g).max.y).toBeLessThan(WIRE - .3)
+  })
+  test("the Lok's glares sit on its headlamps' faces, set back about 10.6 mm in its nose", () => {
+    const g = tagCar('lok', true), l = (g.userData.lamps[0].geometry.computeBoundingBox(), g.userData.lamps[0].geometry.boundingBox)
+    for (const f of g.userData.flare) expect(f.position.x).toBeCloseTo(l.max.x, 1)
   })
   test("the pantograph reaches the contact wire (51 mm over the rails' tops), and nothing else does", () => {
     expect(bbox(tagCar('vagnp')).max.y).toBeCloseTo(WIRE, 1)

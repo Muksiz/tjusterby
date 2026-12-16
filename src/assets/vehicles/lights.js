@@ -109,10 +109,12 @@ function beamRows(m, i, e, x0, len, lift, lamp, ground) {
   g.attributes.bD0.setXYZW(i, _D[0], _D[1], _D[2], _D[3]); g.attributes.bD1.setXYZW(i, _D[4], _D[5], _D[6], _D[7])
 }
 function beamRowsDone(m) { for (const a of ['bH0', 'bH1', 'bD0', 'bD1']) m.geometry.attributes[a].needsUpdate = true }
-function addBeams(g, front, z, y, old = false) {
+// (lamp: the lamps' own faces' x, where the glares sit, when they are set back from the front, as a train's are in its
+// nose; the beam starts at the front all the same)
+function addBeams(g, front, z, y, old = false, lamp = null) {
   const beam = new THREE.Mesh(BEAM_GEO, beamMat()); beam.position.set(front + .2, .15, 0); beam.visible = false; beam.raycast = noPick
   const fm = new THREE.SpriteMaterial({ map: flareTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
-  const flare = [z, -z].map(zz => { const q = new THREE.Sprite(fm); q.position.set(front + .2, y, zz); q.visible = false; q.raycast = noPick; return q })
+  const flare = [z, -z].map(zz => { const q = new THREE.Sprite(fm); q.position.set(lamp ?? front + .2, y, zz); q.visible = false; q.raycast = noPick; return q })
   g.add(beam, ...flare)
   g.userData.beam = [beam]; g.userData.beamW = z * BEAM_W; g.userData.flare = flare
   lampTone(g, old)
