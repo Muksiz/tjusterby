@@ -1,5 +1,6 @@
-// Lovisa's rubbish truck (sopbil): drawn in Tinkercad (sopbil.js: scripts/model-import.js), a green compactor body with
-// the wheelie bin on its sides. Its orange lamps sorted as the Skaanja's (tanker.js sortAmber): the low ones at its ends
+// Lovisa's rubbish truck (sopbil): drawn in Tinkercad (sopbil.js: scripts/model-import.js --work-low), a pale grey
+// compactor body with the wheelie bin on its sides, and work lamps on its roof and its corners, front and back, lit with its
+// headlights. Its orange lamps sorted as the Skaanja's (tanker.js sortAmber): the low ones at its ends
 // the indicators, the rest marker lamps, always lit. While it unloads at Valkom a heap of rubbish lies behind it
 // (userData.hose, shown then). Only Lovisa has rubbish trucks: lovisa.js registers it (MODELS.sopbil) when that board is
 // built, so the main game never loads it.
@@ -13,9 +14,14 @@ import * as M from './sopbil.js'
 const AMBER = sortAmber(M.blink, M.rest, M.rear)
 M.rest.computeBoundingBox()
 const BB = M.rest.boundingBox, SHADOW = shadowBox(M.rest)
-// the beams from its headlights (the right one; the left mirrors it)
-M.front.computeBoundingBox()
-const HB = M.front.boundingBox, BEAM = { x: HB.max.x - .05, z: HB.max.z - .15, y: (HB.min.y + HB.max.y) / 2 }
+// the beams from its headlights, the frontmost of its white lamps (not the work lamps on its roof and at its corners,
+// lit with them: scripts/model-import.js --work-low), the right one (the left mirrors it)
+const BEAM = (() => {
+  const p = M.front.attributes.position, v = []
+  for (let i = 0; i < p.count; i++) v.push([p.getX(i), p.getY(i), p.getZ(i)])
+  const x = Math.max(...v.map(q => q[0])), F = v.filter(q => q[0] > x - .3)
+  return { x: x - .05, y: F.reduce((a, q) => a + q[1], 0) / F.length, z: Math.max(...F.map(q => Math.abs(q[2]))) - .15 }
+})()
 // the heap it leaves behind its back while it unloads
 const heapGeo = merge([part(box(1.4, .5, 1.8), 0x6b6a5e, { x: BB.min.x - .9, y: .25 }), part(box(.8, .35, 1.1), 0x5d5c52, { x: BB.min.x - 1.4, y: .55 })])
 

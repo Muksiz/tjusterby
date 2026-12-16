@@ -31,6 +31,11 @@ export const REVERSE = 0xfefefe
 export const UNLIT_WHITE = 0xf9f9f9
 // a sign board (a bus's route number display): exactly this, being close to the headlights' and running lights' whites
 export const SIGN = 0xfbfbfb
+// an aircraft's lamps (--aircraft), by their exact colours: white the landing lights, red the anti-collision beacons
+// (top and bottom), and the navigation lights, off-red the left (port) wing's, off-green the right (starboard) wing's,
+// off-white the strobes on the wingtips and the white light on the tail. Blue the pins its parts join at (its landing
+// gear), not drawn; anything else (running-light white too) the body
+export const AIRCRAFT = { 0xffffff: 'land', 0xff0000: 'beacon', 0xff0008: 'navRed', 0x00ff08: 'navGreen', 0xfffff8: 'navWhite', 0x0000ff: 'pivot' }
 const gap = (a, b) => Math.max(...[16, 8, 0].map(sh => Math.abs(((a >> sh) & 255) - ((b >> sh) & 255))))
 const near = (a, b) => gap(a, b) <= TOL
 // what a shape in colour c is (tint, tint2: colours of the model that are its paint)
@@ -95,12 +100,14 @@ export function pieces(s) {
 
 // The shapes turned, sized and placed for the game, each with its role and its centre: [{ name, color, role, at: [x, y,
 // z], v (around at), f }]. opts: length, tint, tint2, up ('z', Tinkercad's, or 'y')
-export function placeShapes(shapes, { length, scale = null, tint = null, tint2 = null, up = 'z', unlit = null, loose = null, work = false, noDrl = false } = {}) {
+export function placeShapes(shapes, { length, scale = null, tint = null, tint2 = null, up = 'z', unlit = null, loose = null, work = false, workLow = false, noDrl = false, aircraft = false } = {}) {
   // z up to y up: (x, y, z) -> (x, z, -y)
   // (the lights a part a lamp, so each can be placed on its own)
   // (noDrl: running-light white is the body's own white, a train's: plain, never lit)
-  let S = shapes.map(s => ({ ...s, src: s.name, role: noDrl && roleOf(s.color, tint, tint2) === 'drl' ? 'body' : unlitRole(roleOf(s.color, tint, tint2), s.group, unlit), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
-    .flatMap(s => ['head', 'drl', 'fog', 'tail', 'blink'].includes(s.role) ? pieces(s) : [s])
+  // (aircraft: its lamps by their exact colours, AIRCRAFT)
+  const role = s => aircraft ? AIRCRAFT[s.color] ?? 'body' : noDrl && roleOf(s.color, tint, tint2) === 'drl' ? 'body' : unlitRole(roleOf(s.color, tint, tint2), s.group, unlit)
+  let S = shapes.map(s => ({ ...s, src: s.name, role: role(s), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
+    .flatMap(s => ['head', 'drl', 'fog', 'tail', 'blink', ...AIR_LAMPS].includes(s.role) ? pieces(s) : [s])
   // (the vehicle's own size: not counting loose groups, gear hung on it that sticks out (opts.loose), nor the mount markers)
   const all = () => box3(S.filter(s => !loose?.includes(s.group) && s.role !== 'mount').flatMap(s => s.v))
   const turn = f => { S = S.map(s => ({ ...s, v: s.v.map(f) })) }
@@ -108,7 +115,8 @@ export function placeShapes(shapes, { length, scale = null, tint = null, tint2 =
   { const { lo, hi } = all(); if (hi[2] - lo[2] > hi[0] - lo[0]) turn(([x, y, z]) => [z, y, -x]) }
   // its white headlights at the front (+x), its red tail lights at the back
   const at = role => { const p = S.filter(s => s.role === role).flatMap(s => s.v); return p.length ? mid(box3(p)) : null }
-  const h = at('head'), t = at('tail')
+  // (an aircraft's landing lights: in its wing roots and its nose gear, ahead of its middle)
+  const h = at('head') ?? at('land'), t = at('tail')
   if (h && t ? h[0] < t[0] : h ? h[0] < mid(all())[0] : false) turn(([x, y, z]) => [-x, y, -z])
   // its length, on the ground, centred
   // (scale: game units a Tinkercad unit, in place of length: a model sized to match another, a trailer to its truck's)
@@ -130,6 +138,9 @@ export function placeShapes(shapes, { length, scale = null, tint = null, tint2 =
       const up = y > lo[1] + (hi[1] - lo[1]) * .4
       // (reverse-light white up there too: a machine's work lamps facing back)
       if (work && (s.role === 'drl' || s.role === 'head' || (s.role === 'body' && s.color === REVERSE)) && up) return { ...s, role: 'head' }
+      // (opts.workLow: running-light white lower down is a work lamp too, not lettering: a rubbish truck's lamps at its
+      // corners, lighting where the bins are lifted)
+      if (work && workLow && s.role === 'drl') return { ...s, role: 'head' }
       if (work && s.role === 'drl') return { ...s, role: 'body' }
       // (and its tail lights anywhere in its back half: a tractor's sit on its fenders, ahead of its linkage)
       if (work && s.role === 'tail') return x < (lo[0] + hi[0]) / 2 ? s : { ...s, role: 'body' }
@@ -143,7 +154,7 @@ export function placeShapes(shapes, { length, scale = null, tint = null, tint2 =
   }).map(s => s.src))
   S = S.map(s => s.role === 'blink' ? { ...s, ind: indSrc.has(s.src) } : s)
   // (named by what they are, front to back within each, short so the asset editor's list shows them: head1, tail2, body3)
-  const PRE = { hinge: 'hinge', pivot: 'pivot', mount: 'mount', paint: 'paint', paint2: 'roof', body: 'body', head: 'head', drl: 'drl', fog: 'fog', sign: 'sign', tail: 'tail', blink: 'blink' }, n = {}
+  const PRE = { hinge: 'hinge', pivot: 'pivot', mount: 'mount', paint: 'paint', paint2: 'roof', body: 'body', head: 'head', drl: 'drl', fog: 'fog', sign: 'sign', tail: 'tail', blink: 'blink', land: 'land', beacon: 'beacon', navRed: 'navRed', navGreen: 'navGreen', navWhite: 'navWhite' }, n = {}
   return S.map(s => { const m = mid(box3(s.v)); return { from: s.name, group: s.group, color: s.color, role: s.role, ...(s.role === 'blink' ? { ind: s.ind } : {}), at: m.map(r3), v: s.v.map(p => p.map((v, q) => r3(v - m[q]))), f: s.f } })
     .sort((a, b) => b.at[0] - a.at[0] || a.at[2] - b.at[2])
     .map(p => { const k = `${p.group}:${p.role}`; return { ...p, name: `${PRE[p.role]}${n[k] = (n[k] ?? 0) + 1}` } })
@@ -174,7 +185,12 @@ ${block('fog', 'fog')}
 ${block('sign', 'sign')}
 ${block('tail', 'rear')}
 ${sub(p => p.role === 'blink' && p.ind, 'indicators', 'the indicators: orange groups with a lamp at an end (each side\'s turn signals, the side repeaters with them)')}
-${sub(p => p.role === 'blink' && !p.ind, 'markers', 'the side markers: orange groups with no lamp at an end')}
+${sub(p => p.role === 'blink' && !p.ind, 'markers', 'the side markers: orange groups with no lamp at an end')}${parts.some(p => AIR_LAMPS.includes(p.role)) ? `
+${sub(p => p.role === 'land', 'landing', "an aircraft's landing lights")}
+${sub(p => p.role === 'beacon', 'beacons', "an aircraft's anti-collision beacons (red, top and bottom)")}
+${sub(p => p.role === 'navRed', 'navRed', "an aircraft's left (port) navigation light")}
+${sub(p => p.role === 'navGreen', 'navGreen', "an aircraft's right (starboard) navigation light")}
+${sub(p => p.role === 'navWhite', 'navWhite', "an aircraft's white lights: the strobes on its wingtips, the navigation light on its tail")}` : ''}
 // ${LABEL.blink}: the two together
 export const blink = indicators || markers ? merge([indicators, markers]) : null
 ${extra}`
@@ -194,6 +210,7 @@ ${parts.map(one).join('\n')}
 const LIGHTS = new Set(['head', 'drl', 'fog', 'sign', 'tail', 'blink'])
 // the markers: where parts meet, not drawn
 const MARKS = new Set(['hinge', 'pivot', 'mount'])
+const AIR_LAMPS = ['land', 'beacon', 'navRed', 'navGreen', 'navWhite']
 // a dump truck's hinge and pivot pins, drawn (placeRig)
 export const PIN = 0x8c9196
 const unlitRole = (role, group, unlit) => unlit?.includes(group) && LIGHTS.has(role) ? 'body' : role
@@ -297,7 +314,8 @@ export function placeJointed(groups, opts) {
   }
   for (const [k, L] of Object.entries(byKey)) joints[k] = L.reduce((a, b) => a.map((v, i) => v + b[i] / L.length), [0, 0, 0]).map(r3)
   // (each joint's longest pin drawn, in the first group of the joint (in the order given), grey)
-  const drawn = J.filter(j => j.pins.length >= 2).map(j => {
+  // (opts.hidePins: none drawn, the pins only line the parts up: an aircraft's landing gear)
+  const drawn = opts.hidePins ? [] : J.filter(j => j.pins.length >= 2).map(j => {
     const first = j.pins.slice().sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group))[0].group
     const best = j.pins.slice().sort((a, b) => b.len - a.len)[0], m = mid(box3(best.q.v))
     return { group: first, name: 'pin', from: 'pin', color: PIN, role: 'body', at: m.map(r3), v: best.q.v.map(p => p.map((v, k) => r3(v - m[k]))), f: best.q.f }
@@ -354,7 +372,7 @@ if (import.meta.main) {
     writeFileSync(join(dir, `${name}.shapes.js`), shapesSource(parts, { name }))
     report(parts, name)
   }
-  const opts = { length, scale: +opt('scale') || null, tint: hexOpt('tint'), tint2: hexOpt('tint2'), work: a.includes('--work'), noDrl: a.includes('--no-drl') }
+  const opts = { length, scale: +opt('scale') || null, tint: hexOpt('tint'), tint2: hexOpt('tint2'), work: a.includes('--work') || a.includes('--work-low'), workLow: a.includes('--work-low'), noDrl: a.includes('--no-drl'), aircraft: a.includes('--aircraft'), hidePins: a.includes('--hide-pins') || a.includes('--aircraft') }
   // --trailer <obj> [mtl]: a truck and its trailer, coupled at their green cylinders: <name>.js and <name>-trailer.js
   const ti = a.indexOf('--trailer')
   if (ti >= 0) {

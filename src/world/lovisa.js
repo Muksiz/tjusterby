@@ -157,7 +157,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   scene.add(harbour)
   const quay = seaward(L, SITES.harbour, [1, 0], -.5), berth = seaward(L, quay, [1, 0], -6)
   const cranes = [-10, 6].map((dz, i) => {
-    const c = crane(i ? 0x2f6fb3 : 0xe4b45c), x = quay[0] - 6, z = quay[1] + dz
+    const c = crane(i ? 0x2f6fb3 : 0xe91d2d), x = quay[0] - 6, z = quay[1] + dz
     c.position.set(x, Math.max(L.height(x, z), .6), z)
     harbour.add(c)
     return c

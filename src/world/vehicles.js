@@ -13,7 +13,7 @@ import { buildLights } from './lights.js'
 import { moverTakes, carTakes, oncomingMutual, ONCOMING, nextLight, linkClear, SHORT_LINK, bendWait } from './signal.js'
 import { TONE, OLD_SHARE, parkFade } from './beam.js'
 import { MODELS as BASE_MODELS } from '../assets/vehicles/models.js'
-import { vehicle, reversing } from '../assets/vehicles/parts.js'
+import { reversing } from '../assets/vehicles/parts.js'
 import { KINGPIN, TRAILER_AXLE, CAB_AXLES, hitch } from '../assets/vehicles/tanker.js'
 import { DECK_X, DECK_Y, RAMP_FOOT } from '../assets/vehicles/lavett.js'
 import { turnsCached, blinkSide } from './blinker.js'
@@ -24,7 +24,7 @@ import { trainKinds, trainLength, freightKind, carOffsets, PITCH, HALF } from '.
 import { carGeo, carLamps, carBlinkGeo } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
-import { planeGeo } from '../assets/vehicles/plane.js'
+import { airliner } from '../assets/vehicles/airliner.js'
 import { kmh, VEHICLE_MAX, villeSpeed, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
 import { fieldRows } from './game.js'
 
@@ -2681,13 +2681,12 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const planeFleet = {
     show(on) {
       if (on && !plane) {
-        const obj = vehicle(planeGeo(), null)
+        // (the airliner stands on its wheels: hung 2.3 under the route, which runs that high over the runway)
+        const obj = new THREE.Group(), ship = airliner()
+        ship.position.y = -2.3; obj.add(ship)
         obj.userData = { kind: 'flyg' }
-        const strobe = new THREE.Mesh(new THREE.SphereGeometry(.4, 6, 4), MAT.red)
-        strobe.position.set(-14, 6, 0)
-        obj.add(strobe)
         root.add(obj); all.push(obj)
-        plane = { obj, route: buildPlaneRoute(), yaw: 0, t0: null }
+        plane = { obj, ship, route: buildPlaneRoute(), yaw: 0, t0: null, gear: 1 }
       }
       if (!on && plane) { root.remove(plane.obj); all.splice(all.indexOf(plane.obj), 1); plane = null }
     },
@@ -2709,9 +2708,15 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       while (dyaw > Math.PI) dyaw -= Math.PI * 2
       while (dyaw < -Math.PI) dyaw += Math.PI * 2
       plane.yaw = yaw
-      const air = plane.obj.position.y - (L.airH + 2.3) > 1
+      const h = plane.obj.position.y - (L.airH + 2.3), air = h > 1
       plane.bank = lerp(plane.bank || 0, air ? clamp(-dyaw * 22, -.6, .6) : 0, .08)
       plane.obj.rotation.set(plane.bank, yaw, Math.atan2(dy, Math.hypot(dx, dz)))
+      // its gear: folded away once it has climbed clear, down again low on the approach (about four seconds either way);
+      // its landing lights on while it is low, taking off, landing or taxiing; strobes and beacons always (its engines run)
+      const dt = still ? 0 : Math.min(.1, Math.max(0, t - (plane.tPrev ?? t))); plane.tPrev = t
+      plane.gear = clamp(plane.gear + (h < 12 ? dt : -dt) / 4, 0, 1)
+      plane.ship.userData.gearDown(plane.gear)
+      plane.ship.userData.lights(t, { running: true, landing: h < 25 }, nightK)
     },
     get obj() { return plane?.obj },
   }
