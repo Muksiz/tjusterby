@@ -23,7 +23,7 @@ Eller:
 
 ```sh
 bun install          # Dependencies
-bun run dev          # Development server (asset editor: /editor.html, old and high-detail assets: /compare.html)
+bun run dev          # Development server (asset editor: /editor.html)
 bun run build        # Vite build
 bun run test         # Snabba tester utan webbläsare
 
@@ -65,7 +65,6 @@ tjusterby/
 │   │   ├── lovisa/                 # Landmärken i Lovisa
 │   │   └── tabletop/               # Tärningar, spelpengar och reservhus
 │   ├── editor/                     # Modellredigeraren (editor.html, bara på utvecklingsservern)
-│   ├── assets-hd/                  # Detaljrika modeller för förstaperson och körning (compare.html jämför med de gamla)
 │   ├── map/                        # Kartimportens format och mark (delas av skripten och spelet)
 │   └── world/                      # Världen: den verkliga trakten i ungefär 1:6 mot modellerna, i Three.js
 │       ├── index.js                # Renderer, ljus, kamera, interaktion och resan till Lovisa

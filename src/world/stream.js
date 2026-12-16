@@ -1,7 +1,7 @@
-// The frame's time for streaming (issue #323): what is built round the camera as it moves (the close-up set's cells,
-// the terrain's heights, the forest's chunks, the ground plants' tiles) shares one allowance a frame, rather than each
-// taking its own: driving fast, all of them have work at once, and their budgets added up dropped frames. No DOM, no
-// three.js (tests/stream.test.js).
+// The frame's time for streaming (issue #323): what is built round the camera as it moves (the terrain's heights,
+// the forest's chunks, the ground plants' tiles) shares one allowance a frame, rather than each taking its own:
+// driving fast, all of them have work at once, and their budgets added up dropped frames. No DOM, no three.js
+// (tests/stream.test.js).
 //
 // createStream({ ms }) → { begin(ms), can(id, cost), spend(id, ms), used, ms }
 //   begin(ms)        at the start of each frame (index.js), with this frame's allowance (else as before)
