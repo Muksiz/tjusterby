@@ -16,9 +16,10 @@ export const rest = merge([
   part(shape(S.body2), 0x61676a, { x: 4.549, y: 1.618, z: .972 }), // obj_10
   part(shape(S.body3), 0x2b2e31, { x: 3.955, y: .912, z: 0 }), // obj_1
   part(shape(S.body4), 0x2b2e31, { x: 3.621, y: 3.162, z: -.001 }), // obj_0
-  part(shape(S.body5), 0xa7adb1, { x: 1.891, y: 1.156, z: 0 }), // obj_11
-  part(shape(S.body6), 0xfafafa, { x: .022, y: 3.764, z: 0 }), // obj_12
-  part(shape(S.body7), 0x3b55a3, { x: -1.037, y: 4.432, z: 0 }), // obj_13
+  part(shape(S.body5), 0x2b2e31, { x: 2.579, y: .912, z: 0 }), // obj_14
+  part(shape(S.body6), 0xa7adb1, { x: 1.891, y: 1.195, z: 0 }), // obj_13
+  part(shape(S.body7), 0xfafafa, { x: .022, y: 3.764, z: 0 }), // obj_12
+  part(shape(S.body8), 0x3b55a3, { x: -1.037, y: 4.432, z: 0 }), // obj_11
 ])
 
 // the headlights: none
@@ -50,8 +51,8 @@ export const landing = merge([
 
 // an aircraft's anti-collision beacons (red, top and bottom)
 export const beacons = merge([
-  part(shape(S.beacon1), 0xff0000, { x: 3.422, y: 3.963, z: 0 }), // obj_3_1
-  part(shape(S.beacon2), 0xff0000, { x: .631, y: 1.374, z: 0 }), // obj_3_2
+  part(shape(S.beacon1), 0xff0000, { x: 3.422, y: 3.963, z: 0 }), // obj_3_2
+  part(shape(S.beacon2), 0xff0000, { x: .631, y: 1.374, z: 0 }), // obj_3_1
 ])
 
 // an aircraft's left (port) navigation light
@@ -66,9 +67,9 @@ export const navGreen = merge([
 
 // an aircraft's white lights: the strobes on its wingtips, the navigation light on its tail
 export const navWhite = merge([
-  part(shape(S.navWhite1), 0xfffff8, { x: .465, y: 2.457, z: -10.927 }), // obj_4_1
+  part(shape(S.navWhite1), 0xfffff8, { x: .465, y: 2.457, z: -10.927 }), // obj_4_2
   part(shape(S.navWhite2), 0xfffff8, { x: .465, y: 2.457, z: 10.927 }), // obj_4_3
-  part(shape(S.navWhite3), 0xfffff8, { x: -11.457, y: 3.759, z: 0 }), // obj_4_2
+  part(shape(S.navWhite3), 0xfffff8, { x: -11.457, y: 3.759, z: 0 }), // obj_4_1
 ])
 
 // the indicators: the two together
