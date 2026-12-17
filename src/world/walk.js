@@ -542,7 +542,7 @@ function moveStep(car, input, dt, env) {
   // (gas held at the top speed keeps it there)
   if (a || (!hand && fIn > 0)) v += a * dt
   else {
-    const slow = (CAR.coast * (crashed ? 2.6 : 1) + CAR.drag * v * v + (hand ? 9 * car.grip : 0)) * dt
+    const slow = (CAR.coast * (crashed ? 2.6 : 1) + CAR.drag * v * v + (hand ? 2.8 * car.grip : 0)) * dt
     v = Math.abs(v) <= slow ? 0 : v - Math.sign(v) * slow
   }
   // (braking stops at zero; holding the key on goes into reverse, or forward, from there)

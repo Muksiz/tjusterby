@@ -311,10 +311,20 @@ describe('traction and drifting', () => {
     expect(Math.abs(Math.atan2(car.z, car.x))).toBeLessThan(Math.abs(car.h) / 2)
     for (let i = 0; i < 24; i++) driveStep(car, { f: 0, s: -1 }, DT, env)
     expect(Math.abs(car.slip)).toBeLessThan(.18)
-    for (let i = 0; i < 120; i++) driveStep(car, { f: 0, s: 0, handbrake: true }, DT, env)
+    for (let i = 0; i < 240; i++) driveStep(car, { f: 0, s: 0, handbrake: true }, DT, env)
     expect(car.v).toBe(0)
     expect(car.slip).toBe(0)
     expect(car.skid).toBe(0)
+  })
+
+  test('normal foot brakes stop much faster than the handbrake', () => {
+    const foot = createCar(0, 0, 0), hand = createCar(0, 0, 0)
+    foot.v = hand.v = 100 / KMH
+    for (let i = 0; i < 90; i++) {
+      driveStep(foot, { f: -1, s: 0 }, DT, env)
+      driveStep(hand, { f: 0, s: 0, handbrake: true }, DT, env)
+    }
+    expect(foot.v).toBeLessThan(hand.v * .7)
   })
 
   test('the tyres sample gravel, terrain and the correct bridge deck', () => {
