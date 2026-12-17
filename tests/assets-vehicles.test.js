@@ -57,6 +57,10 @@ describe('vehicle assets', () => {
     // (parked: the two, each car in both, the paint with its colour)
     const g = carParts([{ x: 0, y: 0, z: 0, color: 0xc8312a }, { x: 5, y: 0, z: 0, color: 0x2f6fb3 }])
     expect(g.children.map(m => m.count)).toEqual([2, 2]); expect(g.children[0].instanceColor).toBeTruthy(); expect(g.children[1].instanceColor).toBeFalsy()
+    // (a parked car has its lamps' glass, unlit, where the traffic's lamps go: no holes in its nose and tail)
+    const parked = box(g.children[1].geometry)
+    expect(parked.max.x).toBeGreaterThanOrEqual(box(carLamps.front).max.x - 1e-6); expect(parked.min.x).toBeLessThanOrEqual(box(carLamps.rear).min.x + 1e-6)
+    expect(g.children[1].geometry.attributes.position.count).toBeGreaterThan(carRestGeo.attributes.position.count)
   })
   test("the airliner (Tinkercad): on its wheels, nose to +x; red on the left wingtip, green on the right; its gear folds up; strobes and beacons flash", () => {
     // (its meshes' bounds: the glows round the lamps are sprites, not counted)

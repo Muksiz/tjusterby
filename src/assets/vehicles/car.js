@@ -36,9 +36,13 @@ export const CAR_HEAD = (() => {
   return { x: b.max.x, y: (b.min.y + b.max.y) / 2, z: (r.min.z + r.max.z) / 2 }
 })()
 
+// a parked car's rest with its lamps' glass in it, unlit (the traffic's lamps are meshes of their own, lit at night:
+// vehicles.js): pale headlamps and dark red tail lamps
+const glass = (geo, hex) => { const g = geo.clone(), c = g.attributes.color, col = new THREE.Color(hex); for (let i = 0; i < c.count; i++) c.setXYZ(i, col.r, col.g, col.b); return g }
+export const carParkedGeo = merge([carRestGeo, glass(M.front, 0xd9dcd6), glass(M.rear, 0x8a1c16)])
 // parked cars (items as kit.js instanced takes them: x, y, z, ry, s, color), the paint and the rest together
 export function carParts(items, opts) {
   const g = new THREE.Group()
-  g.add(instanced(carGeo, MAT.vcShiny, items, opts), instanced(carRestGeo, MAT.vcShiny, items.map(({ color, ...it }) => it), opts))
+  g.add(instanced(carGeo, MAT.vcShiny, items, opts), instanced(carParkedGeo, MAT.vcShiny, items.map(({ color, ...it }) => it), opts))
   return g
 }
