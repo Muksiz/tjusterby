@@ -1,10 +1,11 @@
-// First person, from the first blink in the snow to the last step beside the M5.
+// First person, from the keys in the snow to the last step beside the M5.
 import { T, PI, tau, sin, cos, rng, node, form, drum, oval, finish, lit, instances, bitmap, E } from '../art/workshop.js'
 import { buildPickup } from '../art/pickup.js'
 import { whiskeyBottle, snowSpruceGeometry, spruceTips } from '../art/introProps.js'
 import { buildGameM5 } from '../art/m5.js'
 import { buildBlizzard, buildColdBreath, buildSpindrift } from '../art/blizzard.js'
-import { AWAKEN_DUR, alarmPulse, gust, windTravel, walkProgress, BREATH_EVENTS } from '../art/openingTiming.js'
+import { forestTime, forestStart, unlockAt } from '../film.js'
+import { alarmPulse, gust, windTravel, walkProgress, BREATH_EVENTS } from '../art/openingTiming.js'
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 const mix = (a, b, k) => a + (b - a) * k
@@ -269,17 +270,11 @@ function awaken(env) {
   const spindrift = buildSpindrift(p, 51, 35)
   const breath = buildColdBreath(env.scene)
 
-  // One blink at the start. Cut at full exposure beside the car.
-  env.fade = (u) => {
-    const tL = u * AWAKEN_DUR
-    const wake1 = smooth(0.0, 1.85, tL) * 0.56
-    const blinkDip = 1 - 0.55 * sin(PI * smooth(1.85, 2.85, tL))
-    const wake2 = smooth(2.55, 4.25, tL)
-    return clamp(Math.max(wake1 * blinkDip, wake2), 0, 1)
-  }
+  // Begin on the keys. Keep the snow on the continuous film clock.
+  env.fade = (u) => smooth(0, 0.045, u)
 
-  return (cam, u, t) => {
-    const tL = u * AWAKEN_DUR
+  return (cam, _u, t) => {
+    const tL = forestTime(t - forestStart)
     const w = walkProgress(tL)
 
     // 1. First-person body position & handheld stride gait across 62 metres of deep snow.
@@ -343,8 +338,8 @@ function awaken(env) {
 
     pickup(cam, tL, t)
 
-    const alarmGlow = tL >= 20.8 ? alarmPulse(tL - 20.8) : 0
-    m5.setLights({ alarm: alarmGlow })
+    const alarmGlow = tL >= 20.8 && t < unlockAt ? alarmPulse(tL - 20.8) : 0
+    m5.setLights({ alarm: alarmGlow, unlock: smooth(unlockAt, unlockAt + 0.18, t) })
 
     const travel = smooth(20.3, 23.8, tL)
     const span = 4.5 + 9.5 * (1 - keyFocus)
