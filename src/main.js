@@ -625,7 +625,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
 function syncCarSelect(kind) {
-  for (const b of $$('#fpselect .fpopt')) b.setAttribute('aria-pressed', String(b.dataset.car === kind))
+  for (const b of document.querySelectorAll('#fpselect .fpopt')) b.setAttribute('aria-pressed', String(b.dataset.car === kind))
 }
 syncCarSelect(prefs.car)
 function walkUI(st) {
