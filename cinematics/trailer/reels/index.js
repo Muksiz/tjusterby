@@ -16,6 +16,7 @@ import { googol } from './googol.js'
 import { diorama } from './diorama.js'
 import { seasons } from './seasons.js'
 import { rareNight } from './rareNights.js'
+import { opening } from './opening.js'
 import { dress } from '../dressing/index.js'
 export function sequence(cut) {
   const flashes = {
@@ -32,6 +33,7 @@ export function sequence(cut) {
   env.id = cut.id
   for (const reel of [
     insert,
+    opening,
     seasons,
     rareNight,
     afterHours,

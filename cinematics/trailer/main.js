@@ -114,6 +114,8 @@ export async function init({ width, height }) {
   function load(cut) {
     if (current) release(current.scene)
     current = sequence(cut)
+    cam.far = current.far ?? 460
+    cam.updateProjectionMatrix()
     post.bloom.strength = Math.min(0.09, current.bloom ?? 0.09)
     const { scene, sky } = current
     post.composer.passes[0].scene = lens.scene = scene
@@ -141,7 +143,7 @@ export async function init({ width, height }) {
     const u = (t - cut.start) / (cut.end - cut.start)
     current.animate(cam, u, t, (t - drop) / beat)
     for (const run of current.tick) run(t, cam, u)
-    retro.uFade.value = fade(t)
+    retro.uFade.value = fade(t) * (current.fade?.(u) ?? 1)
     retro.uTime.value = t
     const d = cam.userData.focus
     lens.enabled = Boolean(d < 6 || current.blur) && !current.noDOF

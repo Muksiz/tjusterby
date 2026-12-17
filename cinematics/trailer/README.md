@@ -1,39 +1,43 @@
 # Tjusterby Tycoon summer trailer
 
-A quick introduction to Tjusterby, then a long drive through a summer that keeps getting stranger.
-Render with the [shared film commands](../README.md#trailer). The picture runs 276.8 seconds (6,644 frames
-at 24 fps), cut to Kavinsky's "Zenith". Use `--q noaudio` for a silent export. Without that flag the film
-can play Foley alone or with the song. Under the song, Foley is heard only in the intro and outro. Keep the
-song and any scored video outside Git.
+Opens with a pre-rendered, high-detail first-person recreation of the game's dark snowy forest intro sequence
+(waking up beside an empty Whack Daniel's bottle and BMW keys in a howling blizzard, fleeing a distant wolf
+howl, finding the alarming BMW M5, and driving onto the E18 highway as the storm breaks into morning), then
+cuts into a long drive through a summer that keeps getting stranger.
+Render with the [shared film commands](../README.md#trailer). The picture runs 248.7 seconds (5,968 frames
+at 24 fps), cut independently of any song. Use `--q noaudio` for a silent export. Without that flag the film
+renders with Foley and BMW M5 cabin audio alone (or mixed with an optional `--song`, keeping any song and
+scored video outside Git).
 
 ## Edit
 
-The song is 94 BPM with its first downbeat at 1.06 s. `film.js` places each cut with `bar(n)`. The two title
-cards fade independently. The rest of the text belongs to the sets. Times below are in seconds. Use the
-section names with `bun run inspect` or `bun run preview-film` and `--film trailer`.
+`film.js` specifies each cut by its duration in seconds on the 24 fps frame grid. The two title cards fade
+independently. The rest of the text belongs to the sets. Times below are in seconds. Use the section names
+with `bun run inspect` or `bun run preview-film` and `--film trailer`.
 
-| Bar | Start | Song | Sections | Action |
-| ---: | ---: | --- | --- | --- |
-| – | 0.00 | Quiet intro | presents, title | Gupi Games Presents, then Tjusterby Tycoon |
-| 3 | 8.71 | | letters, embers, flashprice, lobster | An envelope, the sausage, a queue number and dinner for one |
-| 6 | 16.38 | | diorama, homestead | The model of the game and the village |
-| 9 | 24.04 | Dip | tractor, flashcow, perch, flashlift, winter, flashrack, buoy, tower | Eight cuts on eighth notes |
-| 10 | 26.58 | Drop | drift | The intro driver crosses the bridge alone in the convertible |
-| 14 | 36.79 | | blockade, cutting, bovine, flashfall | The farmers on the E18, the railway cutting and a cow |
-| 18 | 47.00 | Brighter hats | inlet, skyfish, poolrooms | A lake, an angler under a shoal and flooded baths |
-| 26 | 67.46 | New chords | eagle, convoy, rush, sauna | Eagle S off Sköldvik, the Näste trucks, the commuters and the lake |
-| 34 | 87.88 | Main theme | spring, summer, autumn, snowbound | One view of a village on the bay, a bar for each season |
-| 38 | 98.08 | | carpark, garage | Kungsporten after closing and four runaway wheels |
-| 43 | 110.83 | | chamber, seal, feast, maquette | The council's still life, the fly and the stamp, a table and the model town |
-| 51 | 131.25 | | cooling, racks, clip, pulse | Googol's roof, server aisles, a paperclip and an office chair |
-| 59 | 151.71 | | hold, reef, city | A telephone over the water, Hammars on the sea floor and a flooded city |
-| 67 | 172.13 | | spiral, lampposts | The man is still falling and the street lamps come on |
-| 71 | 182.33 | | cruise | The raggare's old cars under a blood moon |
-| 74 | 190.00 | Breakdown | snigel, googol | The petrol price, then the finger to the data centre |
-| 82 | 210.42 | Full return | elk, station, tide, skytrain | A moose, Tjusterby C and trains on the sea and above the clouds |
-| 91.5 | 234.67 | | lift, quay, skerries | A lift in the snow, Porvoo's warehouses and a sailboat |
-| 98 | 251.29 | Drums stop | midnight | The door at the end of the jetty, full of fish |
-| 102 | 261.50 | Fade | shower | A meteor shower over the parked convertible, then the bay becomes the map |
+| Start | Sections | Action |
+| ---: | --- | --- |
+| 0.00 | presents, title | Gupi Games Presents, then Tjusterby Tycoon |
+| 8.50 | awaken | First-person wake-up in a dark snowy blizzard beside Whack Daniel's & BMW keys, wolf howl, panicked look-around, key pickup, ploughing through snow toward the alarming M5 |
+| 36.00 | nightdrive | First-person inside the BMW M5 cockpit: cold start, snowy forest road, Borgå 70 km E18 ramp, storm clearing into a rose-gold winter morning |
+| 58.00 | letters, embers, lobster | An envelope, the sausage and dinner for one |
+| 65.50 | diorama, homestead | The model of the game and the village |
+| 71.75 | moose … tower | Eleven rapid painting and flash cuts |
+| 75.42 | drift | The intro driver crosses the bridge alone in the convertible |
+| 85.42 | blockade, flashfall | The farmers on the E18 and a flash of the falling man |
+| 89.00 | inlet, skyfish, poolrooms | A lake, an angler under a shoal and flooded baths |
+| 109.00 | eagle, convoy, rush, sauna | Eagle S off Sköldvik, the Näste trucks, the commuters and the lake |
+| 127.25 | smokesauna … redmoon | Six rapid painting cuts |
+| 129.25 | spring, summer, autumn, snowbound | One view of a village on the bay, 2.5 s for each season |
+| 139.25 | carpark, feast | Kungsporten after closing and the council's table |
+| 146.75 | cooling, clip, pulse | Googol's roof, a paperclip and the server aisle |
+| 162.00 | reef, city | Hammars on the sea floor and a flooded city |
+| 177.00 | riverhouses … kitchen | Eight rapid painting cuts |
+| 179.67 | spiral, lampposts | The man is still falling and the street lamps come on |
+| 189.67 | cruise | The raggare's old cars under a blood moon |
+| 197.17 | snigel, googol | The petrol price, then the finger to the data centre |
+| 217.17 | station, lift, skerries | Tjusterby C, a lift in the snow and a sailboat |
+| 233.67 | shower | A meteor shower over the parked convertible, then the bay becomes the map |
 
 ## Cast and sets
 
@@ -41,7 +45,10 @@ The driver in `drift`, `snigel` and `googol` comes from `intro/gfx/driver.js`. T
 also uses the intro car. The angler, two mechanics, falling man and lift passenger use the same head
 builder and `intro/gfx/hand.js`, with clothes and poses in `art/tailor.js` and `art/players.js`.
 
-`art/port.js` builds the refinery, pier and ship for both sea and bridge views. `art/convoy.js` splits
+`art/m5.js` ports the game's BMW M5 (G90) exterior and cockpit (`src/assets/vehicles/m5.js` and `cockpit.js`)
+to WebGL for `awaken` and `nightdrive`, driven by `src/world/m5drive.js` (`art/openingTiming.js`) and scored
+with the game's `src/enginesound.js` cabin sound design in `sound.js`. `art/port.js` builds the refinery, pier
+and ship for both sea and bridge views. `art/convoy.js` splits
 the game's tanker geometry into body and axle batches. If the Tinkercad export changes, check the
 shape numbers and axle centres there. `reels/afterHours.js` holds the new interiors, roof and night shots.
 
@@ -82,16 +89,15 @@ shape numbers and axle centres there. `reels/afterHours.js` holds the new interi
 
 ## Review
 
-`film.js` specifies both the cut boundaries and the fractions to inspect inside each section.
-The convertible enters on the drop, frame 638. The beat animation clock uses that instant as its origin.
+`film.js` specifies both the cut durations and the fractions to inspect inside each section.
+The convertible enters at frame 1,810 (`drift`). The pulse animation clock uses that instant as its origin.
 
 The storyboard report includes focus distance in metres and the number of triangles in visible
 scene-graph branches, counting instances. The latter includes geometry outside the camera frustum
 and omits extra render passes for shadows and reflections. For detailed motion checks, sample one
-section at a time. For example, the following commands show the runaway wheels and the drive past Googol.
+section at a time. For example, the following command shows the drive past Googol.
 
 ```sh
-bun run inspect garage --film trailer --every 0.125
 bun run inspect googol --film trailer --every 0.08
 ```
 
