@@ -188,9 +188,9 @@ export function buildSpindrift(parent, count = 42, area = 38) {
       mat,
       ox: (rand() - 0.5) * area,
       oz: (rand() - 0.5) * area,
-      h: 0.24 + rand() ** 2 * 1.55,
-      sx: 6.7 + rand() * 6.2,
-      sy: 0.5 + rand() ** 2 * 3.7,
+      h: 0.18 + rand() ** 2 * 0.62,
+      sx: 3.4 + rand() * 3.2,
+      sy: 0.35 + rand() ** 2 * 1.05,
       spd: 0.7 + rand() * 0.7,
     }
   })
@@ -204,7 +204,8 @@ export function buildSpindrift(parent, count = 42, area = 38) {
       it.sp.scale.set(it.sx, it.sy, 1)
       const edge = 1 - Math.min(1, Math.hypot(rx, rz) / half)
       it.mat.color.setHex(colorHex)
-      it.mat.opacity = 0.61 * windAmount * edge * Math.min(1, (rx * rx + rz * rz) / 12)
+      // Keep spindrift whisper-soft and low to the snow so billboard planes never slice visibly through solid objects.
+      it.mat.opacity = 0.16 * windAmount * edge * Math.min(1, (rx * rx + rz * rz) / 28)
       it.sp.visible = it.mat.opacity > 0.008
     }
   }

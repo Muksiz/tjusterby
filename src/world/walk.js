@@ -12,7 +12,7 @@
 // - chaseStep(cam, car, dt, env): the follow camera close behind the car, pulled in front of a wall or a hill between.
 // - zoomWheel(gate, ...): when zooming in on the map has gone far enough to step down into first person; leaveGate
 //   keeps it from happening again at once after Esc.
-import { M5, SUPRA, drivetrain, pull, createBox, boxStep } from './m5drive.js'
+import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruiseStep, cruisePedal } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
 // grade climbed, the highest step up (a kerb, a deck's edge) and the deepest step down
@@ -571,7 +571,12 @@ function moveStep(car, input, dt, env) {
   const sIn = crashed ? 0 : input.s
   const hand = !crashed && !!input.handbrake
   const b = car.box, kmh = Math.abs(v) * KMH
-  const pedal = fIn
+  if (crashed || fIn !== 0 || hand || v < -.1) {
+    if (b.cruise > 0 || b.cruiseHold) cancelCruise(b)
+  } else {
+    cruiseStep(b, dt)
+  }
+  const pedal = fIn !== 0 ? fIn : cruisePedal(b, v * KMH, dt)
   b.corner = Math.abs(v * v * Math.tan(car.steer)) / (C.wheelbase * C.grip * car.grip)
   // Actual road speed drives shift decisions even when the tyres are spinning.
   boxStep(b, v * KMH, pedal, dt, hand, wheelSlipKmh(car))
@@ -599,13 +604,14 @@ function moveStep(car, input, dt, env) {
   }
   car.accel = a
   // Smooth G-force feel that ignores brief torque dips during gear shifts so the car and camera never jerk on shifts
-  const steadyDemand = crashed ? 0 : carAccel(pedal, v, b.pedal * (b.launch ? 1.075 : 1) * dmgPull, C)
+  const steadyDrive = b.drive > 0 || !pedal ? b.pedal : 0
+  const steadyDemand = crashed ? 0 : carAccel(pedal, v, steadyDrive * (b.launch ? 1.075 : 1) * dmgPull, C)
   const steadyA = hand ? 0 : clamp(steadyDemand, -limit, limit)
   car.gSmooth += (steadyA - car.gSmooth) * (1 - Math.exp(-dt * 4.5))
   // ABS engages under hard braking near the tyre grip limit above ~14 km/h
   car.abs = !crashed && !hand && braking && Math.abs(v) * KMH > 14 && Math.abs(demand) >= limit * .85
   // (gas held at the top speed keeps it there)
-  if (a || (!hand && fIn > 0)) v += a * dt
+  if (a || (!hand && pedal > 0)) v += a * dt
   else {
     const engineBrake = !crashed && !hand && v > 0 && b.gear > 0 ? .8 * b.rpm / D.redline / Math.sqrt(b.gear) : 0
     const slow = (C.coast * (crashed ? 2.6 : .55) + b.regen + engineBrake + C.drag * v * v + (hand ? 2.8 * car.grip : 0)) * dt

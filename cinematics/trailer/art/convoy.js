@@ -39,7 +39,7 @@ function separate(model, shapes, wheelParts) {
   })
 }
 // Wheel parts (rims, tyres, hubs) by their number in the export: a re-import can renumber them.
-const parts = [...separate(cab, tractorShapes, [9, 10, 12]), ...separate(tank, trailerShapes, [8, 10, 11, 12])]
+const parts = [...separate(cab, tractorShapes, [10, 11, 14]), ...separate(tank, trailerShapes, [7, 8])]
 const paint = filmGeometry(cab.paint)[0].g
 const lights = [cab.front, cab.rear, cab.blink, tank.rear, tank.blink].map((g) => filmGeometry(g)[0].g)
 const body = finish(0xffffff, 0.38, 0.16, { vertexColors: true })

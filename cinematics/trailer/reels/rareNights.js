@@ -30,11 +30,12 @@ function sky(env, zenith, horizon, sunward, fog, haze, cloud) {
 
 function cruise(env) {
   const p = env.set('blue', 'field', 40, 120)
-  sky(env, 0x12060c, 0x5a241e, 0x7a2a1c, 0x2e1416, 0.0065, 0.18)
+  sky(env, 0x0e0510, 0x66261d, 0x8a301e, 0x2b1215, 0.006, 0.34)
+  env.ambient = 0.26
   env.noDOF = true
-  env.key.color.set(0xff8a5c)
-  env.key.intensity = 0.9
-  slab(p, finish(0x26262a, 0.42, 0.15), 0, 0.012, -60, 7.4, 0.02, 220)
+  env.key.color.set(0xff8e5e)
+  env.key.intensity = 1.15
+  slab(p, finish(0x202126, 0.26, 0.2), 0, 0.012, -60, 7.4, 0.02, 220)
   for (let i = 0; i < 60; i++) slab(p, 0xb9b4a4, 0, 0.028, 40 - i * 3.6, 0.12, 0.006, 1.6)
   for (let i = 0; i < 9; i++) {
     const z = 6 - i * 17
@@ -61,9 +62,9 @@ function cruise(env) {
   ].map(([name, color], i) => {
     const car = oldCar(p, name, color, true)
     car.rotation.y = -PI / 2
-    // a low fill from the verge, so the flank reads in the side view
-    if (!i) light(car, 0xc87a60, 7, 0, 1.6, -4)
-    const beam = i < 3 ? light(car, 0xffdfae, 22, 4.4, 0.8, 0) : null
+    // a low warm fill from the verge, so the flank reads in the side view
+    if (!i) light(car, 0xd88868, 10, 0, 1.8, -4.5)
+    const beam = i < 3 ? light(car, 0xffdfae, 16, 4.8, 0.95, 0) : null
     return { car, beam }
   })
   return (cam, u) => {

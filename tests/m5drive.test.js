@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { M5, RATIOS, createBox, driveKey, boxStep, rpmAt } from '../src/world/m5drive.js'
+import { M5, SUPRA, RATIOS, CRUISE_MIN, createBox, driveKey, driveKeyUp, driveKeyClear, boxStep, rpmAt } from '../src/world/m5drive.js'
 import { CAR, KMH, createCar, createSurface, driveStep, steerStep, steerMax, solidGrid } from '../src/world/walk.js'
 
 const env = { solids: solidGrid([]), surface: createSurface({ ground: () => 0 }), water: () => false, bounds: null }
@@ -441,4 +441,203 @@ test('motor fills shift torque and lower gears increase engine braking', () => {
     return c.v
   }
   expect(coast(1)).toBeLessThan(coast(4))
+})
+
+describe('manual paddle shifting and cruise control (issue #363)', () => {
+  function tap(box, code) {
+    expect(driveKey(box, code)).toBe(true)
+    expect(driveKeyUp(box, code)).toBe(true)
+  }
+
+  test('cars start in automatic mode, R toggles manual/automatic ignoring repeat, and switching to manual cancels cruise', () => {
+    for (const kind of ['m5', 'supra']) {
+      const b = createBox(() => .5, kind)
+      expect(b.manual).toBe(false)
+      expect(b.cruise).toBe(0)
+      tap(b, 'KeyE')
+      expect(b.cruise).toBe(CRUISE_MIN)
+      expect(driveKey(b, 'KeyR')).toBe(true)
+      expect(b.manual).toBe(true)
+      expect(b.cruise).toBe(0)
+      expect(driveKey(b, 'KeyR', true)).toBe(true)
+      expect(b.manual).toBe(true)
+      expect(driveKey(b, 'KeyR')).toBe(true)
+      expect(b.manual).toBe(false)
+    }
+  })
+
+  test('in manual mode Q shifts down and E shifts up, with rev limiter, downshift over-rev protection and anti-stall', () => {
+    for (const [kind, spec] of [['m5', M5], ['supra', SUPRA]]) {
+      const car = createCar(0, 0, 0, 0, kind)
+      const b = car.box
+      driveKey(b, 'KeyR')
+      expect(b.manual).toBe(true)
+      // Full throttle in 1st stays in 1st and hits the rev limiter instead of auto-upshifting
+      for (let i = 0; i < 240; i++) driveStep(car, { f: 1, s: 0 }, DT, env)
+      const firstLimitKmh = spec.redline / rpmAt(1, 1, spec)
+      expect(b.gear).toBe(1)
+      expect(car.v * KMH).toBeGreaterThan(firstLimitKmh - 2)
+      expect(car.v * KMH).toBeLessThan(firstLimitKmh + 1)
+
+      // Paddle upshift (E) shifts to 2nd with upshift thump and lets the car accelerate past 1st gear's speed
+      const bangsBefore = b.bangs
+      driveKey(b, 'KeyE')
+      driveStep(car, { f: 1, s: 0 }, DT, env)
+      expect(b.gear).toBe(2)
+      expect(b.bangs).toBeGreaterThan(bangsBefore)
+      expect(b.thump).toBe(true)
+      for (let i = 0; i < 90; i++) driveStep(car, { f: 1, s: 0 }, DT, env)
+      expect(b.gear).toBe(2)
+      expect(car.v * KMH).toBeGreaterThan(firstLimitKmh + 15)
+
+      // Upshift to 3rd and accelerate to ~140 km/h
+      driveKey(b, 'KeyE')
+      for (let i = 0; i < 120; i++) driveStep(car, { f: 1, s: 0 }, DT, env)
+      expect(b.gear).toBe(3)
+      // Downshift into 2nd is blocked if it would over-rev past redline
+      car.v = 135 / KMH
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      driveKey(b, 'KeyQ')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(3)
+
+      // At 80 km/h downshifting 3 -> 2 is safe and blips the engine
+      car.v = 80 / KMH
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      driveKey(b, 'KeyQ')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(2)
+      driveStep(car, { f: 0, s: 0 }, b.duration / 2, env)
+      expect(b.blip).toBeGreaterThan(0)
+
+      // Slowing to near-idle triggers anti-stall downshift back to 1st
+      car.v = 6 / KMH
+      b.age = 1
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(1)
+    }
+  })
+
+  test('in automatic mode single-clicking Q/E jumps cruise control by 10 km/h and clamps to valid speeds', () => {
+    const car = createCar(0, 0, 0, 0, 'supra')
+    const b = car.box
+    // From rest: E engages at 10, then steps by 10; Q steps down by 10 and turns off below 10
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(10)
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(20)
+    tap(b, 'KeyQ')
+    expect(b.cruise).toBe(10)
+    tap(b, 'KeyQ')
+    expect(b.cruise).toBe(0)
+    // Pressing Q when stopped and cruise is off keeps it off
+    tap(b, 'KeyQ')
+    expect(b.cruise).toBe(0)
+
+    // Engaging while moving snaps cleanly to 10 km/h steps
+    car.v = 74 / KMH
+    driveStep(car, { f: 0, s: 0 }, DT, env)
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(80)
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(90)
+    tap(b, 'KeyQ')
+    expect(b.cruise).toBe(80)
+
+    // Off at 74 km/h, tapping Q engages at 70 km/h
+    b.cruise = 0
+    tap(b, 'KeyQ')
+    expect(b.cruise).toBe(70)
+
+    // Clamps to top speed (Supra 285 km/h)
+    b.cruise = 280
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(SUPRA.top)
+
+    // Never engages while reversing
+    b.cruise = 0
+    car.v = -10 / KMH
+    driveStep(car, { f: 0, s: 0 }, DT, env)
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(0)
+  })
+
+  test('holding Q or E adjusts cruise control smoothly by 1 km/h for accuracy and accelerates faster when held longer', () => {
+    const car = createCar(0, 0, 0, 0, 'm5')
+    const b = car.box
+    car.v = 80 / KMH
+    driveStep(car, { f: 0, s: 0 }, DT, env)
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(80)
+
+    // Short hold (~0.45s): fine 1 km/h adjustment (not a 10 km/h jump) and keyup does not add +10
+    driveKey(b, 'KeyE')
+    for (let i = 0; i < 27; i++) driveStep(car, { f: 0, s: 0 }, DT, env)
+    driveKeyUp(b, 'KeyE')
+    const fine = b.cruise
+    expect(fine).toBeGreaterThan(80)
+    expect(fine).toBeLessThan(88)
+    // Keyup after a hold does not add an extra +10 jump
+    expect(b.cruise).toBe(fine)
+
+    // Long hold (~2.0s): ramps up much faster
+    driveKey(b, 'KeyE')
+    for (let i = 0; i < 120; i++) driveStep(car, { f: 0, s: 0 }, DT, env)
+    driveKeyUp(b, 'KeyE')
+    expect(b.cruise - fine).toBeGreaterThan(60)
+    expect(b.cruise).toBeLessThanOrEqual(M5.top)
+
+    // Holding Q lowers smoothly down to CRUISE_MIN without dropping below it
+    b.cruise = 15
+    driveKey(b, 'KeyQ')
+    for (let i = 0; i < 90; i++) driveStep(car, { f: 0, s: 0 }, DT, env)
+    driveKeyUp(b, 'KeyQ')
+    expect(b.cruise).toBe(CRUISE_MIN)
+
+    // driveKeyClear drops an active hold without triggering a tap
+    b.cruise = 60
+    driveKey(b, 'KeyE')
+    driveKeyClear(b)
+    driveKeyUp(b, 'KeyE')
+    expect(b.cruise).toBe(60)
+  })
+
+  test('cruise control holds target speed accurately on both cars and turns off on gas, brake or handbrake', () => {
+    for (const kind of ['m5', 'supra']) {
+      const car = createCar(0, 0, 0, 0, kind)
+      const b = car.box
+      // Engage cruise at 80 km/h from standstill by tapping E eight times
+      for (let k = 0; k < 8; k++) tap(b, 'KeyE')
+      expect(b.cruise).toBe(80)
+      for (let i = 0; i < 60 * 12; i++) driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(car.v * KMH).toBeGreaterThan(78.5)
+      expect(car.v * KMH).toBeLessThan(81.5)
+
+      // Lower cruise target to 50 km/h: coasts smoothly down and settles at 50 km/h
+      for (let k = 0; k < 3; k++) tap(b, 'KeyQ')
+      expect(b.cruise).toBe(50)
+      for (let i = 0; i < 60 * 14; i++) driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(car.v * KMH).toBeGreaterThan(48.5)
+      expect(car.v * KMH).toBeLessThan(51.5)
+
+      // Accelerating turns cruise off
+      driveStep(car, { f: 1, s: 0 }, DT, env)
+      expect(b.cruise).toBe(0)
+
+      // Re-engage, then braking turns cruise off
+      tap(b, 'KeyE')
+      expect(b.cruise).toBeGreaterThan(0)
+      driveStep(car, { f: -1, s: 0 }, DT, env)
+      expect(b.cruise).toBe(0)
+
+      // Re-engage, then handbrake turns cruise off (and cancels any held key)
+      tap(b, 'KeyE')
+      expect(b.cruise).toBeGreaterThan(0)
+      driveKey(b, 'KeyE')
+      driveStep(car, { f: 0, s: 0, handbrake: true }, DT, env)
+      expect(b.cruise).toBe(0)
+      driveKeyUp(b, 'KeyE')
+      expect(b.cruise).toBe(0)
+    }
+  })
 })

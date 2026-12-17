@@ -54,6 +54,15 @@ export function east(env, id) {
   }
   if (id === 'skerries') {
     const p = env.set('amber', 'sea', 26, 170)
+    const U = env.sky.uniforms
+    U.uZenith.value.setHex(0x465b80)
+    U.uHorizon.value.setHex(0xd6a68c)
+    U.uSunward.value.setHex(0xf2bd86)
+    U.uGlow.value.setHex(0xe28d52).multiplyScalar(0.24)
+    env.scene.fog.color.setHex(0xc8a196)
+    env.ambient = 0.46
+    env.key.color.setHex(0xffd29c)
+    env.key.intensity = 2.75
     const sail = node(p)
     skiff(sail, 0, 0)
     drum(sail, oak, 0, 3.152, 0, 0.037, 6.434)
@@ -74,7 +83,7 @@ export function east(env, id) {
       g.computeVertexNormals()
       sail.add(new T.Mesh(g, cloth))
     }
-    const birds = range(11, (i) => harbourGull(p, 1.3 + 0.294 * sin(i)))
+    const birds = range(6, (i) => harbourGull(p, 1.2 + 0.25 * sin(i)))
     return (cam, u, t) => {
       sail.position.x = 13 * u - 7
       sail.rotation.x = 0.129 * sin(t * 2)

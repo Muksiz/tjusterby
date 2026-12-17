@@ -1,4 +1,4 @@
-import { mood } from '../art/dream.js'
+import { mood, gloss } from '../art/dream.js'
 import { rackFurniture } from '../art/municipality.js'
 import {
   T,
@@ -25,11 +25,19 @@ import {
 function servers(e, odd) {
   const p = e.set('room', 'inside')
   mood(e, 'pale')
-  e.bloom = 0.2
-  e.scene.fog.density = odd ? 0.006 : 0.012
+  e.scene.fog.color.setHex(0x8a98a2)
+  e.ambient = 0.28
+  e.bloom = 0.16
+  e.scene.fog.density = odd ? 0.0085 : 0.012
   const count = odd ? 86 : 14
   const lanes = odd ? [-1, 1] : [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]
-  slab(p, finish(0x8d9499, 0.24, 0.1), 0, -0.071, -47, 54, 0.142, 140)
+  if (odd) {
+    const floor = finish(0x525a60, 0.22, 0.14)
+    floor.opacity = 0.72
+    gloss(p, 0, 0, -47, 8, 140, floor, 0x86929a)
+  } else {
+    slab(p, finish(0x8d9499, 0.24, 0.1), 0, -0.071, -47, 54, 0.142, 140)
+  }
   slab(p, 0xb9bcbb, 0, odd ? 3.27 : 6.37, -47, 54, 0.146, 140)
   const rows = node(p)
   rackFurniture(p, odd)
@@ -110,10 +118,10 @@ function servers(e, odd) {
     rod(chair, iron, 0.021, [0.292 * s, 0.53, 0], [0.337 * s, 0.782, 0])
     slab(chair, black, 0.339 * s, 0.785, 0, 0.064, 0.043, 0.384, 0.02)
   }
-  light(p, 0xfff0d8, 7, 0.4, 2.87, -41.71)
-  light(p, 0xffc08a, 2, -0.6, 1.86, -40.91)
+  light(p, 0xfff0d8, 8.5, 0.4, 2.87, -41.71)
+  light(p, 0xffc08a, 2.4, -0.6, 1.86, -40.91)
   for (let i = 0; i < 9; i++)
-    light(p, 0xfff2dc, odd ? 3 : 5, odd ? 0 : (i - 4) * 4, odd ? 2.9 : 4.8, odd ? 7 - 6 * i : 9)
+    light(p, 0xfff2dc, odd ? 2.2 : 5, odd ? 0 : (i - 4) * 4, odd ? 2.9 : 4.8, odd ? 7 - 6 * i : 9)
   return (cam, u, t, beat) => {
     const thump = 0.8 + 0.8 * cos(tau * beat)
     leds.forEach((v, i) =>

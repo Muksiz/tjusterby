@@ -1,6 +1,6 @@
 # Tjusterby Tycoon summer trailer
 
-The film runs 2:30 (3,600 frames at 24 fps). Use the 4:51 recording of *The Boys of Summer*.
+The film runs 2:03 (2,952 frames at 24 fps). Use the 4:51 recording of *The Boys of Summer*.
 The [shared film commands](../README.md#trailer) accept the original FLAC directly.
 
 ```sh
@@ -13,9 +13,10 @@ Keep the recording and scored exports outside Git.
 ## Edit
 
 The opening cuts from the keys to the last few steps beside the M5. The unlock sound
-lands with the lights. At 0:08.50, `sound.js` plays the recording from its first sample
-at the original speed. The music runs continuously for 141.5 seconds, fading over
-the last 2.5 seconds as the second chorus resolves.
+lands with the lights. At 0:08.50, `sound.js` plays three beat-locked passages of the
+recording at the original speed and pitch (skipping 16 beats of the intro riff and
+24 beats of the post-chorus interlude on harmonic boundaries), fading over the last
+2.5 seconds as the second chorus resolves.
 
 In `film.js`, beat zero is the first hi-hat, 360 ms after the audio starts.
 Each quarter note lasts about 0.67645 seconds. Snap each picture cue independently
@@ -25,15 +26,15 @@ to the nearest frame. Times below are elapsed film times in seconds.
 | ---: | --- | --- |
 | 0.00 | presents, awaken | Credit, keys in the snow, alarm and headlights |
 | 8.88 | diorama | A flight across the model on the opening hi-hat |
-| 15.63 | moose … tower | Six paintings over the guitar attacks |
-| 19.67 | drift, blockade, rush, carpark | The bass brings in the convertible, then the tractors and tailback |
-| 41.33 | station, skerries, inlet | Empty station and open water as the singing starts |
-| 57.58 | spring … snowbound | A Volvo crosses four seasons in eight beats |
-| 62.96 | radiogupi, eagle, convoy, skyfish | First chorus opens out to the coast |
-| 84.63 | poolrooms, reef, city, cruise | An underwater interlude and a return to the road |
-| 106.25 | googol, cooling, clip, pulse | The second verse takes us past Googol and into the server aisle |
-| 127.92 | spiral, lampposts, nightrun, aurora | Second chorus, lights on the quay and the M5 under the northern lights |
-| 145.50 | title | Tjusterby Tycoon over the last vocal phrase |
+| 17.67 | moose … tower | Six paintings flashing past in eighth notes |
+| 19.67 | drift, blockade, carpark | The bass brings in the convertible, the tractors and Kungsporten at dusk |
+| 30.50 | station, skerries, inlet | Empty station and open water as the singing starts |
+| 46.75 | spring … snowbound | A Volvo crosses four seasons in eight beats |
+| 52.17 | radiogupi, eagle, convoy, sauna | First chorus opens out to the coast and lakeside sauna |
+| 68.38 | poolrooms, reef, city | Empty swimming hall and drowned Hammars / neon tunnel |
+| 79.21 | cruise, googol, chamber, clip, pulse | Blood-moon cruise, Googol drive-by, living painting, brief paperclip flash and server aisle |
+| 100.88 | spiral, lampposts, nightrun, aurora | Second chorus, stairwell, lights on the quay and the M5 under the northern lights |
+| 118.46 | title | Tjusterby Tycoon over the last vocal phrase |
 
 ## Cast and sets
 
