@@ -1,4 +1,4 @@
-import { MODES } from './world/m5drive.js'
+import { MODES, SUPRA_MODES } from './world/m5drive.js'
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
 import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
 import { WEATHER_MODES, nextWeather } from './world/weather.js'
@@ -45,12 +45,13 @@ function inGame(fn) {
   return (...args) => { if (S === game) return fn(...args) }
 }
 const later = (fn, delay) => setTimeout(inGame(fn), delay)
-const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', renderer: 'webgpu', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
+const prefs = Object.assign({ autoFollow: true, theme: 'green', quality: 'high', renderer: 'webgpu', car: 'm5', vol: { master: 100, sfx: 100, amb: 100, radio: 70 }, folded: {} },
   (() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })() || {})
 prefs.vol.radio ??= 70
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
 prefs.quality = prefs.quality === 'low' ? 'low' : 'high'
 prefs.renderer = prefs.renderer === 'webgl' ? 'webgl' : 'webgpu'
+prefs.car = prefs.car === 'supra' ? 'supra' : 'm5'
 // fixed time or the cycle (world/daytime.js); the cycle unless an older choice of night says otherwise
 if (!TIME_MODES.includes(prefs.time)) prefs.time = prefs.night ? 'night' : 'cycle'
 delete prefs.night
@@ -623,6 +624,10 @@ $('#fstop').addEventListener('click', () => { world?.stopFollow(); followChip(nu
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (paperAt != null) closePaper(); else if (world?.walking) world.leaveWalk(); else { world?.stopFollow(); followChip(null) } } })
 // first person (world/firstperson.js): the car button on the right (F too) and the keys at the bottom; null: back on the map
 // (the panel is put away while walking or driving, whatever prefs.panel says, and back as it was on the map)
+function syncCarSelect(kind) {
+  for (const b of $$('#fpselect .fpopt')) b.setAttribute('aria-pressed', String(b.dataset.car === kind))
+}
+syncCarSelect(prefs.car)
 function walkUI(st) {
   const game = $('.game')
   if (game.classList.contains('walking') !== !!st) {
@@ -632,10 +637,14 @@ function walkUI(st) {
     setMapCover(mapCover())
   }
   const crashed = st?.mode === 'crash'
+  const carKind = st?.carKind ?? prefs.car
   $('#fpbar').hidden = $('#fphint').hidden = !st || crashed
   $('#crashveil').hidden = !crashed
+  if (crashed) $('#crashsub').textContent = carKind === 'supra' ? 'Supran behöver bogseras' : 'M5:an behöver bogseras'
   if (!st || crashed) return
   const drive = st.mode === 'drive'
+  $('#fpselect').hidden = drive
+  syncCarSelect(carKind)
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
   const keys = drive ? 'W: gas · E: mjuk gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · Esc: kartan' : 'WASD: gå · Shift: spring · Esc: kartan'
@@ -644,6 +653,16 @@ function walkUI(st) {
     : `<b>Håll musknappen nere</b> och dra för att se dig omkring · ${keys}${drive ? '<br>' + settings : ''}`
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
+$('#fpselect').addEventListener('click', e => {
+  const btn = e.target.closest('.fpopt')
+  if (!btn) return
+  const kind = btn.dataset.car === 'supra' ? 'supra' : 'm5'
+  if (world && !world.setCarKind(kind)) return
+  prefs.car = kind
+  savePrefs()
+  syncCarSelect(kind)
+  btn.blur()
+})
 
 const loadState = createLoadState()
 const setLoading = on => $('.game').classList.toggle('loading', on)
@@ -737,7 +756,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, carKind: prefs.car, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -1081,10 +1100,17 @@ setInterval(() => {
   const v = world?.driveSpeed, el = $('#speed')
   if (v == null) { if (!el.hidden) { el.hidden = true; shown = '' } return }
   const kmh = Math.round(Math.abs(v)), box = world.driveBox, g = box.gear, dmg = Math.round((world.driveDamage || 0) * 100)
+  const isSupra = box.spec === 'supra'
   const gear = box.launch ? 'Startklar' : g < 0 ? 'R' : (box.manual ? 'M' : 'D') + g
-  const dsc = box.dsc === 2 ? 'DSC av' : box.dsc === 1 ? 'M Dynamic' : 'DSC på'
+  const modeLabel = isSupra ? SUPRA_MODES[box.mode] : (box.mode === 0 ? 'Komfort' : MODES[box.mode])
+  const dsc = isSupra
+    ? (box.dsc === 2 ? 'VSC av' : box.dsc === 1 ? 'TRK' : 'VSC på')
+    : (box.dsc === 2 ? 'DSC av' : box.dsc === 1 ? 'M Dynamic' : 'DSC på')
+  const extra = isSupra
+    ? (box.boost > .05 ? ` · ${(box.boost * 1.4).toFixed(1)} bar` : '')
+    : (box.electric ? ' · El' : '')
   const text = `${gear} · ${kmh} km/h${dmg > 0 ? ` · Skada ${dmg} %` : ''}\n` +
-    `${box.mode === 0 ? 'Komfort' : MODES[box.mode]} · ${dsc}${box.creep && !box.manual ? ' · Kryp' : ''}${box.electric ? ' · El' : ''}`
+    `${modeLabel} · ${dsc}${box.creep && !box.manual ? ' · Kryp' : ''}${extra}`
   if (text !== shown) { shown = text; el.textContent = text }
   el.classList.toggle('dmg-warn', dmg >= 35 && dmg < 70)
   el.classList.toggle('dmg-crit', dmg >= 70)

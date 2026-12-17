@@ -392,8 +392,10 @@ export function damageM5(car, impact, damageState) {
   if (!car?.userData?.damageMeshes || !impact) return
   ensureRest(car)
   const sev = Math.min(1, Math.max(.12, impact.severity ?? .5))
+  const halfLen = car.userData.halfLen ?? 2.55
+  const roofY = car.userData.roofY ?? 1.24
   // Model space (+X forward, +Z right; car is scaled by CAR_SIZE = 0.9)
-  const mx = Math.max(-2.55, Math.min(2.55, (impact.lx ?? 2.0) / .9))
+  const mx = Math.max(-halfLen, Math.min(halfLen, (impact.lx ?? 2.0) / .9))
   const mz = Math.max(-.98, Math.min(.98, (impact.lz ?? 0) / .9))
   const R = .85 + sev * 1.05, R2 = R * R
   const depth = .14 + sev * .44
@@ -403,7 +405,7 @@ export function damageM5(car, impact, damageState) {
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
       // Protect cabin roof/glass slightly unless extreme crash
-      if (y > 1.24 && sev < .75) continue
+      if (y > roofY && sev < .75) continue
       const dx = x - mx, dy = (y - .68) * .8, dz = z - mz
       const d2 = dx * dx + dy * dy + dz * dz
       if (d2 >= R2) continue
@@ -469,11 +471,11 @@ export function resetM5Damage(car) {
 // distance: rolled since last time (model units); box: the gearbox while driven (its last backfire: bangAge, bangs);
 // night: 0..1
 export function poseM5(car, distance, steer, braking, box = null, night = 0) {
-  const { rear, wheels, fire, brokenRear } = car.userData
+  const { rear, wheels, fire, brokenRear, wheelRadius = radius } = car.userData
   rear.emissiveIntensity = brokenRear ? 0 : (braking ? 4 : MAT.red.emissiveIntensity)
   for (const wheel of wheels) {
     if (wheel.position.x > 0) wheel.rotation.y = steer
-    wheel.userData.spin.rotation.z -= distance / radius
+    wheel.userData.spin.rotation.z -= distance / wheelRadius
   }
   fire.burn(box?.bangs ? box.bangAge : 1, box?.bangs ?? 0, night, box?.intensity)
   // (less to reflect after dark)

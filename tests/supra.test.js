@@ -1,0 +1,332 @@
+import './canvas-stub.js'
+import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import * as THREE from 'three/webgpu'
+import { MAT } from '../src/world/kit.js'
+import { headlights } from '../src/assets/vehicles/lights.js'
+import { poseM5, damageM5, resetM5Damage } from '../src/assets/vehicles/m5.js'
+import { supraCar } from '../src/assets/vehicles/supra.js'
+import { createCockpit } from '../src/assets/vehicles/cockpit.js'
+import { SUPRA, SUPRA_RATIOS, createBox, driveKey, rpmAt } from '../src/world/m5drive.js'
+import { SUPRA_CAR, KMH, createCar, createSurface, driveStep, solidGrid } from '../src/world/walk.js'
+import { CAR_SIZE } from '../src/world/vehicles.js'
+import { createEngineSound } from '../src/enginesound.js'
+import supraLayout from '../src/suprabank.json'
+
+const env = { solids: solidGrid([]), surface: createSurface({ ground: () => 0 }), water: () => false, bounds: null }
+const DT = 1 / 60
+
+describe('Toyota GR Supra (A90) 3D model', () => {
+  test('matches real Mk5 GR Supra proportions, wheelbase, baby blue metallic finish and noSnow', () => {
+    const car = supraCar()
+    const { wheels, materials } = car.userData
+    expect(wheels).toHaveLength(4)
+    expect((wheels[0].position.x - wheels[1].position.x) * CAR_SIZE).toBeCloseTo(SUPRA_CAR.wheelbase, 2)
+    expect(materials.paint.roughness).toBeCloseTo(.245, 3)
+    expect(materials.paint.metalness).toBeCloseTo(.67, 2)
+    expect(materials.paint.envMap).toBeTruthy()
+    expect(materials.paint.userData.shine).toBeCloseTo(1.05, 2)
+    car.traverse(o => {
+      if (o.isMesh && o.material.isWorldStandardMaterial && o.material !== MAT.ledLamp) {
+        expect(o.material.userData.noSnow).toBe(true)
+      }
+    })
+    for (const o of [...car.userData.beam, ...car.userData.flare, car.userData.flames, ...car.userData.glow]) o.removeFromParent()
+    const size = new THREE.Box3().setFromObject(car, true).getSize(new THREE.Vector3())
+    expect(size.x).toBeCloseTo(4.38, 1)
+    expect(size.y).toBeGreaterThan(1.26)
+    expect(size.y).toBeLessThan(1.38)
+    expect(size.z).toBeGreaterThan(1.82)
+    expect(size.z).toBeLessThan(2.05)
+  })
+
+  test('rolls, steers front wheels only, lights lamps, fires dual backfire and crumples/resets cleanly', () => {
+    const car = supraCar()
+    const { wheels, rear, flames, glow } = car.userData
+    const running = rear.emissiveIntensity
+    poseM5(car, 1, .2, true, { bangs: 2, bangAge: .04, intensity: 1 }, 1)
+    expect(rear.emissiveIntensity).toBeGreaterThan(running)
+    for (const w of wheels) {
+      expect(w.rotation.y).toBe(w.position.x > 0 ? .2 : 0)
+      expect(w.userData.spin.rotation.z * car.userData.wheelRadius).toBeCloseTo(-1, 4)
+    }
+    const { look } = flames.geometry.attributes
+    let lit = 0
+    for (let i = 0; i < look.count; i++) if (look.getX(i) > 0 && look.getW(i) > 0) lit++
+    expect(lit).toBeGreaterThan(15)
+    for (const g of glow) expect(g.material.opacity).toBeGreaterThan(0)
+    headlights(car, 1)
+    expect(car.userData.beam[0].visible).toBe(true)
+    headlights(car, 0)
+    expect(car.userData.beam[0].visible).toBe(false)
+    damageM5(car, { lx: 1.8, lz: .1, severity: .8 }, { front: .85, rear: 0, left: 0, right: 0, total: .85 })
+    expect(car.userData.damaged).toBe(true)
+    expect(car.userData.brokenFront).toBe(true)
+    resetM5Damage(car)
+    expect(car.userData.damaged).toBe(false)
+    expect(car.userData.brokenFront).toBe(false)
+  })
+
+  test('coupe door shut lines remain visible over both sculpted flanks', () => {
+    const { exterior, materials } = supraCar().userData
+    const body = exterior.children.filter(m => m.material === materials.paint || m.material === materials.trim)
+    for (const sign of [-1, 1]) for (const x of [-.58, .72]) for (const y of [.36, .5, .64, .74]) {
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, y, sign * 2), new THREE.Vector3(0, 0, -sign))
+      const [seam, paint] = ray.intersectObjects(body)
+      expect(seam.object.material === materials.trim).toBe(true)
+      expect(paint.object.material === materials.paint).toBe(true)
+      expect(paint.distance - seam.distance).toBeLessThan(.015)
+    }
+  })
+})
+
+describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
+  function flatOut(seconds, launch = true, mode = 1) {
+    const car = createCar(0, 0, 0, 0, 'supra')
+    car.box.mode = mode
+    if (launch) for (let i = 0; i < 60; i++) driveStep(car, { f: 1, s: 0, handbrake: true }, DT, env)
+    const at = {}, gears = [1]
+    let most = 0
+    for (let t = DT; t < seconds; t += DT) {
+      driveStep(car, { f: 1, s: 0 }, DT, env)
+      const kmh = car.v * KMH
+      most = Math.max(most, kmh)
+      for (const k of [100, 200, 249.9]) if (at[k] === undefined && kmh >= k) at[k] = t
+      if (car.box.gear !== gears.at(-1)) gears.push(car.box.gear)
+    }
+    return { car, at, gears, most }
+  }
+
+  test('matches factory GR Supra 3.0 acceleration (0–100 ~3.97 s launch, 0–200 ~14.2 s, 250 km/h limiter)', () => {
+    const { at, gears, most, car } = flatOut(35, true)
+    expect(at[100]).toBeGreaterThan(3.85)
+    expect(at[100]).toBeLessThan(4.1)
+    expect(at[200]).toBeGreaterThan(13.8)
+    expect(at[200]).toBeLessThan(14.8)
+    expect(at[249.9]).toBeLessThan(30)
+    expect(most).toBeLessThanOrEqual(250 + 1e-9)
+    expect(gears).toEqual([1, 2, 3, 4, 5, 6])
+    expect(car.box.rpm).toBeLessThan(SUPRA.redline)
+    expect(flatOut(6, false, 1).at[100]).toBeGreaterThan(at[100])
+    expect(flatOut(6, false, 0).at[100]).toBeGreaterThan(flatOut(6, false, 1).at[100])
+  })
+
+  test('brakes shorter than the heavy M5 on dry asphalt and scales on wet and snow', () => {
+    function stop(kind, kmh, wet = 0, winter = 0) {
+      const car = createCar(0, 0, 0, 0, kind)
+      car.v = kmh / KMH
+      for (let i = 0; i < 60 * 12 && car.v > 0; i++) driveStep(car, { f: -1, s: 0 }, DT, { ...env, wet, winter })
+      expect(car.v).toBe(0)
+      return car.x * KMH / 3.6
+    }
+    const supraDry = stop('supra', 100), m5Dry = stop('m5', 100)
+    expect(supraDry).toBeLessThan(m5Dry)
+    expect(supraDry).toBeGreaterThan(34)
+    expect(supraDry).toBeLessThan(38)
+    const supraWet = stop('supra', 100, 1, 0), supraSnow = stop('supra', 100, 0, 1)
+    expect(supraWet).toBeGreaterThan(supraDry)
+    expect(supraSnow).toBeGreaterThan(supraWet)
+  })
+
+  test('pure turbocharged ICE: never enters EV mode, builds boost and triggers BOV flutter on lift-off', () => {
+    const car = createCar(0, 0, 0, 0, 'supra')
+    expect(car.box.charge).toBe(0)
+    for (let i = 0; i < 40; i++) driveStep(car, { f: .36, s: 0 }, DT, env)
+    expect(car.box.electric).toBe(false)
+    expect(car.box.motor).toBe(0)
+    for (let i = 0; i < 90; i++) driveStep(car, { f: 1, s: 0 }, DT, env)
+    expect(car.box.boost).toBeGreaterThan(.85)
+    expect(car.box.bov).toBe(0)
+    driveStep(car, { f: 0, s: 0 }, DT, env)
+    expect(car.box.bov).toBeGreaterThan(.3)
+    expect(car.box.regen).toBe(0)
+    expect(car.box.charge).toBe(0)
+  })
+
+  test('V toggles Normal/Sport, T cycles VSC ON/TRK/VSC OFF, and RWD breaks loose more eagerly in TRK/VSC OFF', () => {
+    const b = createBox(() => .5, 'supra')
+    expect(b.mode).toBe(1) // Sport default
+    driveKey(b, 'KeyV')
+    expect(b.mode).toBe(0) // Normal
+    driveKey(b, 'KeyV')
+    expect(b.mode).toBe(1) // Sport
+    driveKey(b, 'KeyT')
+    expect(b.dsc).toBe(1) // TRK
+    driveKey(b, 'KeyT')
+    expect(b.dsc).toBe(2) // VSC OFF
+    driveKey(b, 'KeyT')
+    expect(b.dsc).toBe(0) // VSC ON
+    expect(rpmAt(100, 1, SUPRA)).toBeGreaterThan(rpmAt(100, 2, SUPRA))
+    expect(SUPRA_RATIOS).toHaveLength(8)
+
+    function cornerSlip(kind) {
+      const c = createCar(0, 0, 0, 0, kind)
+      c.box.dsc = 2
+      c.v = 14
+      let maxSlip = 0
+      for (let i = 0; i < 45; i++) {
+        driveStep(c, { f: 1, s: 1 }, DT, env)
+        maxSlip = Math.max(maxSlip, Math.abs(c.slip))
+      }
+      return maxSlip
+    }
+    expect(cornerSlip('supra')).toBeGreaterThan(cornerSlip('m5'))
+  })
+})
+
+describe('Supra cockpit & first-person car selector', () => {
+  test('Supra cockpit has unobstructed sightlines and English GR Supra telemetry', () => {
+    const create = document.createElement, labels = new Set()
+    document.createElement = () => {
+      const canvas = create('canvas'), ctx = create('canvas').getContext('2d')
+      canvas.getContext = () => new Proxy(ctx, {
+        get: (target, key) => key === 'fillText' ? value => { if (typeof value === 'string') labels.add(value) } : target[key],
+      })
+      return canvas
+    }
+    let cockpit
+    try { cockpit = createCockpit('supra') } finally { document.createElement = create }
+    const { group, screen, eye, update } = cockpit
+    group.updateMatrixWorld()
+    const origin = new THREE.Vector3(...eye), ray = new THREE.Raycaster()
+    for (const z of [-.45, -.34, -.22, .1]) {
+      ray.set(origin, new THREE.Vector3(.368, .862, z).sub(origin).normalize())
+      expect(ray.intersectObject(group)[0].object === screen).toBe(true)
+    }
+    ray.set(origin, new THREE.Vector3(1, 0, 0))
+    expect(ray.intersectObject(group)).toHaveLength(0)
+
+    const car = createCar(0, 0, 0, 0, 'supra')
+    car.abs = true
+    car.box.cut = .3
+    for (const [surface, wet, winter] of [['asphalt', 0, 0], ['gravel', 1, 0], ['ground', 0, 1]]) {
+      Object.assign(car, { surface, wet, winter })
+      update(car, .1)
+    }
+    expect(labels.has('SUPRA')).toBe(true)
+    expect(labels.has('SPORT')).toBe(true)
+    expect(labels.has('VSC ON')).toBe(true)
+    expect(labels.has('BOOST')).toBe(true)
+    expect(labels.has('I6 TURBO  0.0 BAR')).toBe(true)
+    expect(labels.has('ABS')).toBe(true)
+    expect(labels.has('VSC')).toBe(true)
+    expect(labels.has('Dry')).toBe(true)
+    expect(labels.has('Wet')).toBe(true)
+    expect(labels.has('Snow')).toBe(true)
+  })
+
+  test('car selector switches between M5 and Supra only while on foot', async () => {
+    const { createFirstPerson } = await import('../src/world/firstperson.js')
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera()
+    const keys = { held: new Set(), clear() {} }, roads = []
+    const old = document.addEventListener
+    document.addEventListener = () => {}
+    let fp
+    try {
+      fp = createFirstPerson({
+        scene, camera, keys, hooks: {}, reduce: true, controls: { target: new THREE.Vector3(), update() {} },
+        el: { addEventListener() {} }, letGo() {}, ground: () => 0, water: () => false,
+        roads: () => roads, segments: () => ({}), solids: () => [], bounds: null,
+        weather: { wet: 0 }, winter: () => 0, night: () => 0, fov: f => { camera.fov = f },
+      })
+    } finally {
+      document.addEventListener = old
+    }
+    fp.enter(0, 0)
+    expect(fp.carKind).toBe('m5')
+    expect(fp.setCarKind('supra')).toBe(true)
+    expect(fp.carKind).toBe('supra')
+    fp.toggleCar()
+    fp.frame(.016)
+    expect(fp.driven.kind).toBe('supra')
+    // Cannot switch while driving
+    expect(fp.setCarKind('m5')).toBe(false)
+    expect(fp.carKind).toBe('supra')
+    // Cockpit view builds Supra interior
+    fp.toggleView()
+    fp.frame(.016)
+    expect(fp.cockpit).toBe(true)
+    // Exit back on foot, then switch to M5: parked Supra disappears and next toggleCar enters M5
+    fp.toggleCar()
+    expect(fp.mode).toBe('walk')
+    expect(fp.audibleCar.kind).toBe('supra')
+    expect(fp.setCarKind('m5')).toBe(true)
+    expect(fp.audibleCar).toBeNull()
+    fp.toggleCar()
+    fp.frame(.016)
+    expect(fp.driven.kind).toBe('m5')
+    fp.leave(true)
+  })
+})
+
+describe('Supra audio banks & engine sound profile', () => {
+  const layers = [supraLayout.idle, ...supraLayout.power, ...supraLayout.coast]
+  const popStart = layers.reduce((sum, layer) => sum + layer[1], 0)
+
+  test('both local Supra WAV banks fit the loop and pop boundaries cleanly', () => {
+    expect(supraLayout.power.length).toBeGreaterThanOrEqual(12)
+    expect(supraLayout.coast.length).toBeGreaterThanOrEqual(5)
+    expect(supraLayout.pops).toBeGreaterThanOrEqual(12)
+    for (const name of ['exterior', 'cabin']) {
+      const wav = readFileSync(new URL('../public/audio/supra-' + name + '.wav', import.meta.url))
+      expect(wav.readUInt32LE(24)).toBe(44100)
+      const pcm = new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) / 2)
+      expect(pcm.length).toBe((popStart + supraLayout.pops * supraLayout.popSeconds) * 44100)
+      let start = 0
+      const distinct = new Set()
+      for (const duration of [...layers.map(l => l[1]), ...Array(supraLayout.pops).fill(supraLayout.popSeconds)]) {
+        const end = start / 44100 + duration
+        distinct.add(Bun.hash(pcm.subarray(start, end * 44100)))
+        let peak = 0
+        for (let i = start; i < end * 44100; i++) peak = Math.max(peak, Math.abs(pcm[i]))
+        expect(peak).toBeGreaterThan(8000)
+        expect(peak).toBeLessThan(32767)
+        expect(Math.abs(pcm[start] - pcm[end * 44100 - 1])).toBeLessThan(1000)
+        start = end * 44100
+      }
+      expect(distinct.size).toBe(layers.length + supraLayout.pops)
+    }
+  })
+
+  test('engine sound switches cleanly between M5 and Supra banks with turbo BOV flutter and no EV whine', async () => {
+    const sources = [], requests = []
+    const param = () => ({ value: 0, setTargetAtTime(v) { this.value = v } })
+    function node() {
+      return {
+        gain: param(), frequency: param(), playbackRate: param(), Q: param(),
+        connect(to) { this.to = to; return to },
+        start(...args) { this.args = args; sources.push(this) },
+        stop(t) { this.end = t },
+      }
+    }
+    const ctx = { currentTime: 1, createGain: node, createBiquadFilter: node, createBufferSource: node, createOscillator: node }
+    const sound = createEngineSound(() => ({ ctx, out: {}, noise: {} }), async (_, cabin, kind) => {
+      requests.push(`${kind}:${cabin ? 'cabin' : 'exterior'}`)
+      return `${kind}:${cabin ? 'cabin' : 'exterior'}`
+    }, () => .5)
+    const m5 = createCar(0, 0, 0, 0, 'm5'), supra = createCar(0, 0, 0, 0, 'supra')
+    sound.update(m5)
+    await Promise.resolve()
+    sound.update(m5)
+    const m5Voices = sources.slice()
+    sound.update(supra)
+    await Promise.resolve()
+    sound.update(supra)
+    expect(m5Voices.every(s => s.end)).toBe(true)
+    expect(requests).toEqual(['m5:exterior', 'supra:exterior'])
+    // BOV flutter voice exists (Q = 5.5) and rises when box.bov > 0
+    const bovNode = sources.find(s => s.to.Q?.value === 5.5)
+    expect(bovNode).toBeTruthy()
+    supra.box.boost = .9
+    supra.box.bov = .8
+    sound.update(supra)
+    expect(bovNode.to.to.gain.value).toBeGreaterThan(0)
+    // Cabin bank loads independently on view switch
+    sound.update(supra, true)
+    await Promise.resolve()
+    sound.update(supra, true)
+    expect(requests).toEqual(['m5:exterior', 'supra:exterior', 'supra:cabin'])
+    sound.update(null)
+    expect(sources.every(s => s.end)).toBe(true)
+  })
+})
