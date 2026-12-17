@@ -248,6 +248,24 @@ describe('traction and drifting', () => {
     expect(launched.v).toBeGreaterThan(burnout.v)
     // Weight transfer squats the rear (nose pitches up) under hard acceleration
     expect(peakPitch).toBeGreaterThan(.015)
+    // Heavy acceleration squirms heading slightly left/right when steering is left untouched
+    expect(Math.abs(burnout.h)).toBeGreaterThan(.01)
+  })
+
+  test('heavy acceleration squirm pulls both left and right and can be corrected by steering', () => {
+    const free = createCar(0, 0, 0), steered = createCar(0, 0, 0)
+    let minH = 0, maxH = 0
+    for (let i = 0; i < 150; i++) {
+      driveStep(free, { f: 1, s: 0 }, DT, env)
+      minH = Math.min(minH, free.h)
+      maxH = Math.max(maxH, free.h)
+      // Simple driver correction opposing the heading drift keeps the car straight
+      const corr = steered.h > .005 ? 1 : steered.h < -.005 ? -1 : 0
+      driveStep(steered, { f: 1, s: corr }, DT, env)
+    }
+    expect(maxH).toBeGreaterThan(.015)
+    expect(minH).toBeLessThan(maxH - .015)
+    expect(Math.abs(steered.h)).toBeLessThan(.03)
   })
 
   test('winter wheelspin builds under full gas, stops when lifting off, and careful throttle accelerates faster', () => {

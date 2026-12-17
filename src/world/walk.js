@@ -362,7 +362,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
 export const createCar = (x, z, y, h = 0) => ({
-  x, y, z, h, v: 0, accel: 0, wheelKmh: 0, abs: false, launched: false, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
+  x, y, z, h, v: 0, accel: 0, wheelKmh: 0, abs: false, launched: false, squirmT: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
   pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(),
   impVx: 0, impVz: 0, yawRate: 0,
   airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
@@ -557,7 +557,20 @@ function moveStep(car, input, dt, env) {
   const load = Math.abs(turn) / maxTurn
   const excess = Math.max(0, load - .78)
   const corner = Math.min(load, .78) + .22 * excess / (.22 + excess)
-  const path = car.h - car.slip + (Math.sign(turn) * corner * maxTurn + car.yawRate) * dt
+  // Power squirm / torque steer under heavy acceleration & wheelspin: nudges heading gently left and right
+  // so the driver must make small steering corrections to keep the car arrow-straight.
+  let squirmYaw = 0
+  if (!crashed && !hand && !braking && v > .5 && fIn > .65) {
+    const accelPull = clamp((a - 2.2) / 5.2, 0, 1)
+    const spinPull = car.spin * (1 + .45 * car.winter + .2 * car.wet)
+    const squirmAmt = Math.min(1.2, accelPull * .55 + spinPull * .85) * (car.launched ? .4 : 1)
+    if (squirmAmt > 0) {
+      car.squirmT += dt * (2.6 + 1.8 * car.spin)
+      const wave = Math.sin(car.squirmT * 2.1) * .68 + Math.sin(car.squirmT * 3.7 + 1.3) * .32
+      squirmYaw = wave * squirmAmt * .24 * clamp(speed / 4, .25, 1)
+    }
+  }
+  const path = car.h - car.slip + (Math.sign(turn) * corner * maxTurn + car.yawRate + squirmYaw) * dt
 
   // Keep the rear planted through ordinary bends. Full power can nudge
   // it loose at the limit, but locking the rear wheels starts a drift.
