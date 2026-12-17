@@ -5,12 +5,14 @@ import { test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { kungsportenLot } from '../src/world/towns.js'
 import { KUNGS_LOT } from '../src/world/land.js'
-import { carGeo } from '../src/assets/vehicles/car.js'
+import { CARS } from '../src/assets/vehicles/car.js'
 
 test('no scenery car in a bay the road cars, the commuters or the meetups use', () => {
   const g = kungsportenLot(), m = new THREE.Matrix4(), p = new THREE.Vector3()
-  let cars; g.traverse(o => { if (o.isInstancedMesh && o.geometry === carGeo) cars = o })
-  expect(cars).toBeDefined()
+  // (both models' parked cars: the Oktania's and the Bassat's paint)
+  const all = []; g.traverse(o => { if (o.isInstancedMesh && Object.values(CARS).some(M => o.geometry === M.paint)) all.push(o) })
+  expect(all.length).toBeGreaterThan(0)
+  for (const cars of all) {
   const { BAY, X0, rows } = KUNGS_LOT
   const used = [...KUNGS_LOT.free, ...KUNGS_LOT.staff, ...KUNGS_LOT.meet.map(k => 100 + k)]
   for (let i = 0; i < cars.count; i++) {
@@ -18,5 +20,6 @@ test('no scenery car in a bay the road cars, the commuters or the meetups use', 
     const ri = rows.findIndex(([z]) => Math.abs(p.z - z) < 1), k = Math.floor((p.x - X0) / BAY)
     expect(ri).toBeGreaterThanOrEqual(0)
     expect(used).not.toContain(ri * 100 + k)
+  }
   }
 })

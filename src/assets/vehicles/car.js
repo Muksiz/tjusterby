@@ -1,17 +1,14 @@
-// The road car: the background traffic's, and the cars parked along the streets, at Kungsporten and at the work places.
-// A late-nineties family liftback (oktania.js, drawn in Tinkercad: scripts/model-import.js), drawn instanced in two
-// meshes that stand together: its paint (carGeo: white, each car tinted its own colour by its instance colour) and the
-// rest in its own colours (carRestGeo: glass, wheels, trim, the indicators' and reverse lights' glass), so the tint
-// never reaches the wheels and the trim. carParts(items) is the pair for a list of parked cars.
+// The road cars: the background traffic's, and the cars parked along the streets, at Kungsporten and at the work places.
+// Two models, drawn in Tinkercad (scripts/model-import.js): a late-nineties family liftback with old halogen lamps
+// (oktania.js: the traffic's old cars, with warm lamps, beam.js TONE.old) and a newer estate with LED lamps (bassat.js:
+// the modern ones, cool white). Each is drawn instanced in meshes that stand together: its paint (white,
+// each car tinted its own colour by its instance colour) and the rest in its own colours (glass, wheels, trim, the
+// indicators' and reverse lights' glass), so the tint never reaches the wheels and the trim. CARS[name] holds a model's
+// parts (carModel(old) the traffic's); carParts(items) draws parked cars, each one of the two.
 import * as THREE from 'three/webgpu'
 import { MAT, instanced, merge } from '../../world/kit.js'
-import * as M from './oktania.js'
-
-export const carGeo = M.paint
-export const carRestGeo = merge([M.rest, M.blink].filter(Boolean))
-const carLamps = { front: M.front, rear: M.rear }
-export { carLamps }
-export const CAR_AXLES = M.AXLES
+import * as oktania from './oktania.js'
+import * as bassat from './bassat.js'
 
 // a geometry's triangles whose middles pass keep(x, y, z), as one of their own
 function trisWhere(geo, keep) {
@@ -25,24 +22,45 @@ function trisWhere(geo, keep) {
   }
   return out
 }
-
-// its indicators on the right (model +z), front and back: drawn mirrored (z scaled -1) for the left, lit while they
-// blink (instanced, vehicles.js)
-export const carBlinkGeo = trisWhere(M.indicators, (x, y, z) => z > 0)
-
-// where its headlights are: their front (x), height (y) and how far out each is (z), for the beams on the road
-export const CAR_HEAD = (() => {
-  const b = new THREE.Box3().setFromBufferAttribute(M.front.attributes.position), r = new THREE.Box3().setFromBufferAttribute(trisWhere(M.front, (x, y, z) => z > 0).attributes.position)
-  return { x: b.max.x, y: (b.min.y + b.max.y) / 2, z: (r.min.z + r.max.z) / 2 }
-})()
-
-// a parked car's rest with its lamps' glass in it, unlit (the traffic's lamps are meshes of their own, lit at night:
-// vehicles.js): pale headlamps and dark red tail lamps
+// a lamp's glass, unlit, in one colour
 const glass = (geo, hex) => { const g = geo.clone(), c = g.attributes.color, col = new THREE.Color(hex); for (let i = 0; i < c.count; i++) c.setXYZ(i, col.r, col.g, col.b); return g }
-export const carParkedGeo = merge([carRestGeo, glass(M.front, 0xd9dcd6), glass(M.rear, 0x8a1c16)])
-// parked cars (items as kit.js instanced takes them: x, y, z, ry, s, color), the paint and the rest together
+
+// a model's parts: paint; rest; lamps { front, rear } (lit, meshes of their own in the traffic); blink: its right
+// indicators (model +z), front and back, drawn mirrored (z scaled -1) for the left, lit while they blink; parked: the
+// rest with its lamps' glass in it, unlit (pale headlamps, dark red tail lamps); head: where its headlights are, their
+// front (x), height (y) and how far out each is (z), for the beams on the road; axles
+function model(M) {
+  const rest = merge([M.rest, M.blink].filter(Boolean))
+  const b = new THREE.Box3().setFromBufferAttribute(M.front.attributes.position), r = new THREE.Box3().setFromBufferAttribute(trisWhere(M.front, (x, y, z) => z > 0).attributes.position)
+  return {
+    paint: M.paint, rest, lamps: { front: M.front, rear: M.rear }, blink: trisWhere(M.indicators, (x, y, z) => z > 0),
+    parked: merge([rest, glass(M.front, 0xd9dcd6), glass(M.rear, 0x8a1c16)]),
+    head: { x: b.max.x, y: (b.min.y + b.max.y) / 2, z: (r.min.z + r.max.z) / 2 }, axles: M.AXLES,
+  }
+}
+export const CARS = { oktania: model(oktania), bassat: model(bassat) }
+// the traffic's: an old car (halogen lamps) the Oktania, a modern one (LED) the Bassat
+export const carModel = old => old ? CARS.oktania : CARS.bassat
+
+// (the Oktania's, by their old names: the editor, the tests)
+export const carGeo = CARS.oktania.paint, carRestGeo = CARS.oktania.rest, carParkedGeo = CARS.oktania.parked
+export const carLamps = CARS.oktania.lamps, carBlinkGeo = CARS.oktania.blink, CAR_HEAD = CARS.oktania.head, CAR_AXLES = CARS.oktania.axles
+
+// the share of the parked cars that are the old model (as in the traffic: beam.js OLD_SHARE), each picked by where it
+// stands, so the same car is always the same
+export const PARKED_OLD = .3
+export const parkedOld = it => {
+  let h = Math.imul(Math.round(it.x * 7.3) | 0, 73856093) ^ Math.imul(Math.round(it.z * 5.1) | 0, 19349663)
+  h = Math.imul(h ^ (h >>> 13), 1274126177)
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296 < PARKED_OLD
+}
+
+// parked cars (items as kit.js instanced takes them: x, y, z, ry, s, color), each the Oktania or the Bassat, its paint
+// and the rest together
 export function carParts(items, opts) {
   const g = new THREE.Group()
-  g.add(instanced(carGeo, MAT.vcShiny, items, opts), instanced(carParkedGeo, MAT.vcShiny, items.map(({ color, ...it }) => it), opts))
+  for (const [M, list] of [[CARS.oktania, items.filter(parkedOld)], [CARS.bassat, items.filter(it => !parkedOld(it))]]) {
+    g.add(instanced(M.paint, MAT.vcShiny, list, opts), instanced(M.parked, MAT.vcShiny, list.map(({ color, ...it }) => it), opts))
+  }
   return g
 }
