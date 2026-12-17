@@ -428,7 +428,7 @@ function drift(env) {
     ship.position.x = 40 - 6 * u
     drive(t, -0.43 * sin(PI * E(u, 0.13, 0.58)))
     // Linger by the window, then crane out to the whole bay.
-    if (u < 0.52) shot(cam, [x + 3.1 - 4 * u, 9.12, 4.35 + u], [x, 8.74, 2.1], 34)
+    if (u < 0.5) shot(cam, [x + 3.1 - 4 * u, 9.12, 4.35 + u], [x, 8.74, 2.1], 34)
     else {
       const k = E(u, 0.5, 1.08)
       shot(cam, [x + 2 - 19 * k, 9.5 + 13 * k, 11 + 25 * k], [x - 3, 10 + 4 * k, -8 - 24 * k], 42)

@@ -133,7 +133,8 @@ function lift(env) {
   const man = player(p, 4)
   light(p, 0xffb089, 0.4, 1.13, 1.1, 0.57)
   return (cam, u, t) => {
-    floor(Math.max(1, 9 - Math.floor(u * 9)))
+    // Eight beats to floor 01, then a bar for the double take.
+    floor(Math.max(1, 9 - Math.floor(u * 12)))
     man.pose(t, {
       at: [1.58, 0.97, 1.01],
       turn: -2.69,
@@ -141,7 +142,7 @@ function lift(env) {
       yaw: -1.64 * E(u, 0.73, 0.92),
       shrug: sin(PI * E(u, 0.8, 1)),
     })
-    shot(cam, [3.2 - 3 * u, 1.22, 10 - 5 * E(u)], [0.38, 1.29, 0.19], 37)
+    shot(cam, [3.2 - 3 * u, 1.22, 10 - 4.1 * E(u)], [0.38, 1.42, 0.19], 37)
   }
 }
 

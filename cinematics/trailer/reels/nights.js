@@ -114,7 +114,8 @@ function lampposts(env) {
   reeds.castShadow = false
   return (cam, u, t) => {
     row.forEach((l, i) => {
-      const on = u > 0.05 + 0.045 * i
+      // Chase along the quay in eighth notes over seven beats.
+      const on = u * 14 >= i + 1
       l.bulb.visible = l.cone.visible = on
       if (l.lamp) l.lamp.visible = on
       const groove = on ? 1 : 0

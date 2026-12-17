@@ -235,17 +235,17 @@ function driveBy(env) {
     head.rotation.y = Math.min(1.25, yaw * 0.85) + 0.03 * sin(t * 1.1)
     head.rotation.z = 0.06
     const rel = (a, b, fov, roll = 0) => shot(cam, [x + a[0], a[1], z + a[2]], [x + b[0], b[1], z + b[2]], fov, roll)
-    if (u < 0.27) {
-      const k = u / 0.27
+    if (u < 0.25) {
+      const k = u / 0.25
       rel([-4.4 + 0.9 * k, 1.62, -1.7 - 0.15 * k], [3.8, 1.8, -3 - 0.5 * k], 46)
-    } else if (u < 0.52) {
-      const k = (u - 0.27) / 0.25
+    } else if (u < 0.5) {
+      const k = (u - 0.25) / 0.25
       rel([0.22 - 0.05 * k, 0.93, 0.44], [-0.36, 1.16, -1], 54)
-    } else if (u < 0.77) {
-      const k = (u - 0.52) / 0.25
+    } else if (u < 0.75) {
+      const k = (u - 0.5) / 0.25
       rel([1.5 - 0.2 * k, 1.44, -0.25 - 0.2 * k], [-0.6, 1.62, -2], 45)
     } else {
-      const k = E(u, 0.77, 1)
+      const k = E(u, 0.75, 1)
       shot(cam, [72, 1.9 + 0.7 * k, 4.6], [mix(34, 50, k), 4.8 - 2.7 * k, -12 + 8 * k], 38)
     }
   }

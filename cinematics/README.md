@@ -50,7 +50,9 @@ underscores. The commands discover the folder directly. No registry or HTML page
 
 ## Trailer
 
-The [summer trailer](trailer/README.md) runs 265.2 seconds at 24 fps, opening with a pre-rendered first-person dark snowy forest & BMW M5 highway dawn sequence, rendered with Foley sound effects and BMW M5 cabin & exterior audio by default (no song required). Use `--q noaudio` to export a silent cut, or pass `--song` to mix a local track (keep songs and scored exports outside Git).
+The [summer trailer](trailer/README.md) runs four minutes at 24 fps. It includes the storm, forest and
+car sounds and a lift bell. Pass a local 3:02 instrumental with `--song` to start it after the door shuts
+at 0:58. Use `--q noaudio` to export a silent cut. Keep the song and scored exports outside Git.
 
 ```sh
 bun run render-film --film trailer

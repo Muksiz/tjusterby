@@ -213,8 +213,9 @@ function radiogupi(env) {
   // Crisp backlit "RADIO GUPI" sign above the hut!
   slab(hut, finish(0x161b22, 0.5), 0, 3.35, 1.65, 4.1, 0.95, 0.14, 0.03)
   const sign = type(hut, 'RADIO GUPI', 3.9, 0.78, 0, 3.35, 1.74, '#f8efe0', '#b82c22')
-  sign.material.emissive = new T.Color(0xc84534)
-  sign.material.emissiveIntensity = 0.55
+  sign.material.emissiveMap = sign.material.map
+  sign.material.emissive.set(0xffffff)
+  sign.material.emissiveIntensity = 1.2
   // Power cable running up wooden poles from the hut to the mast
   rod(island, finish(0x181a1e, 0.8), 0.03, [-3.2, 9.2, 3.8], [-1.2, 10.6, 1.0])
 
@@ -224,18 +225,22 @@ function radiogupi(env) {
     return mist(island, 0x7e90b4, 15 * cos(a), 1.4 + 1.2 * sin(i * 3), 13 * sin(a), 14, 4.5, 0.18)
   })
 
-  return (cam, u, t) => {
-    // Rhythmic aviation obstruction light pulse (~0.75 Hz slow Nordic broadcast tower blink)
-    const blink = 0.12 + 0.88 * Math.pow(0.5 + 0.5 * sin(t * 4.4), 3)
-    beaconMat.emissiveIntensity = blink * 6.0
+  return (cam, u, t, beat) => {
+    // Peak on the kick and snare of the half-time section.
+    const blink = 0.12 + 0.88 * (0.5 + 0.5 * cos(PI * beat)) ** 3
+    beaconMat.color.set(0xff2014).multiplyScalar(blink * 6)
     for (const sm of beaconSprites) sm.opacity = blink * 0.92
     for (let i = 0; i < beaconLights.length; i++) beaconLights[i].intensity = blink * (i === 0 ? 48 : 26)
     fogBanks.forEach((m, i) => {
-      m.position.x += 0.008 * sin(t * 0.4 + i)
+      m.position.x = 15 * cos((i / 14) * tau) - 0.48 * cos(t * 0.4 + i)
     })
 
-    // Slow sweeping boat-to-crane push-in over the dark floodwater, tilting all the way up to the top red spire beacon!
-    const k = E(u, 0, 1)
+    // Let the station ID read for two beats before pulling out to the island.
+    if (u < 0.2) {
+      shot(cam, [-2.4 + 5 * u, 9.1, -9.5], [-2.8, 9.6, -17.1], 29)
+      return
+    }
+    const k = E(u, 0.2, 1)
     shot(
       cam,
       [mix(-15, 9.5, k), mix(3.6, 18.5, k), mix(21, 9, k)],
@@ -804,6 +809,11 @@ function nightrun(env) {
     sweepLights[0].position.x = nearestIdx * 34
     sweepLights[1].position.x = (nearestIdx + 1) * 34
 
+    // Punch in on the first upshift, then pick up the tracking shot again.
+    if (u >= 0.2 && u < 0.3) {
+      shot(cam, [x - 3.8, 0.46, z + 1.36], [x - 2.45, 0.41, z + 0.35], 37)
+      return
+    }
     // Dynamic third-person cinema tracking camera:
     // Sweeps low from an aggressive rear-three-quarter chase beside the quad exhausts -> around the flank ->
     // to a dramatic front-three-quarter rolling shot as overhead amber lamps streak over the green M5!

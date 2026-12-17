@@ -93,7 +93,7 @@ Dev-server only (`/editor.html`, excluded from production builds). Sets `globalT
 
 ## Playable intro (`intro.html`, `src/intro/`)
 
-Standalone playable prologue (`/intro.html`, built as a separate Vite entry point and not wired into `index.html` or `src/main.js`; issue #351). Pure DOM- and three-free logic lives in `src/intro/layout.js` (spline forest road, highway ramp, mostly straight motorway with twin granite cliff zones, wake-up clearing, Whack Daniel's bottle & BMW keys placement, `Borgå 70 km` signs, solid colliders, `walk.js`-compatible surface, and weather/dawn progression) and `src/intro/state.js` (exact trailer title-card timing `Gupi Games Presents` -> `Tjusterby Tycoon`, wake-up camera curve, aim targeting, and sequence state machine). `src/intro/props.js` and `src/intro/terrain.js` build the custom bottle, key fob, Finnish signs, snow-plough stakes, guardrails, faceted cliffs, winter road, and instanced snow-laden forest (`snowTree.js`, `rock.js`); `src/intro/atmosphere.js` renders the WebGPU/TSL sky dome (night snowstorm -> morning rose sky) and blowing headlight-/alarm-lit blizzard snow; `src/intro/audio.js` synthesises blizzard wind, snow footsteps, HRTF 3D spatial car thief alarm, unlock/door/starter effects, and drives `src/enginesound.js` once the M5 starts; `src/intro/main.js` ties them together with `m5.js`, `cockpit.js`, `walk.js`, and `createWorldRenderer` (first-person only, no map view). Covered by `tests/intro.test.js`.
+Standalone playable prologue (`/intro.html`, built as a separate Vite entry point and not wired into `index.html` or `src/main.js`; issue #351). Pure DOM- and three-free logic lives in `src/intro/layout.js` (spline forest road, highway ramp, mostly straight motorway with twin granite cliff zones, wake-up clearing, Whack Daniel's bottle & BMW keys placement, `Borgå 70 km` signs, solid colliders, `walk.js`-compatible surface, and weather/dawn progression) and `src/intro/state.js` (original two-card opening `Gupi Games Presents` -> `Tjusterby Tycoon`, wake-up camera curve, aim targeting, and sequence state machine). `src/intro/props.js` and `src/intro/terrain.js` build the custom bottle, key fob, Finnish signs, snow-plough stakes, guardrails, faceted cliffs, winter road, and instanced snow-laden forest (`snowTree.js`, `rock.js`); `src/intro/atmosphere.js` renders the WebGPU/TSL sky dome (night snowstorm -> morning rose sky) and blowing headlight-/alarm-lit blizzard snow; `src/intro/audio.js` synthesises blizzard wind, snow footsteps, HRTF 3D spatial car thief alarm, unlock/door/starter effects, and drives `src/enginesound.js` once the M5 starts; `src/intro/main.js` ties them together with `m5.js`, `cockpit.js`, `walk.js`, and `createWorldRenderer` (first-person only, no map view). Covered by `tests/intro.test.js`.
 
 ## Cinematics (`cinematics/`)
 
@@ -105,8 +105,8 @@ and ffmpeg. In the browser, `capture.js` loads only the selected scene, then str
 The standalone intro also has a live player, its own assets and arm diagnostics. It remains separate from the game.
 
 The [summer trailer](../cinematics/trailer/README.md) shares the intro's sky, car, driver, post-processing,
-seeded noise and WAV encoder. `trailer/film.js` defines the edit, card text, beat interval and review
-samples. `trailer/main.js` draws both cards separately, builds a sky reflection per set and applies
+seeded noise and WAV encoder. `trailer/film.js` sets the music start at 58 seconds and places the
+remaining cuts on a 96 BPM timeline. `trailer/main.js` draws the opening credit and closing title, builds a sky reflection per set and applies
 depth of field and grading. `trailer/reels/index.js` dispatches each cut by name
 to a scene builder. Short inserts reuse a slice of a named scene or a framed painting from `art/gallery.js`.
 The builder constructs its set once and poses it from absolute time, so the review
@@ -114,8 +114,9 @@ tools can seek directly to a pose. The film's own meshes, procedural surfaces, c
 and weather live in `trailer/art/`. The bridge and sea shots share `art/port.js`. The convoy uses the
 game’s tanker meshes with independently rotating axles in `art/convoy.js`. The film cast shares
 `intro/gfx/hand.js` and the head from `intro/gfx/driver.js`. `art/players.js` poses the characters and
-`art/ocean.js` holds the underwater shaders and animals. `trailer/sound.js` decodes the external song at 48 kHz and
-`trailer/foley.js` generates effects against the same edit, following the recording's level. Each cue ends by the cut boundary. The optional recording does not determine the picture length.
+`art/ocean.js` holds the underwater shaders and animals. `trailer/sound.js` decodes the optional external score at 48 kHz,
+places it after the intro effects from `trailer/foley.js` and adds a lift bell in the musical pause.
+The trailer runs four minutes with or without the recording.
 
 The two-file `example/` film demonstrates the shared interface.
 

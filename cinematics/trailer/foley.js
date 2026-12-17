@@ -23,7 +23,7 @@ const CLIPS = [
   'car-door-slam',
 ]
 
-// Renders the intro-only CC0 soundscape (`title` tail and `awaken`) into a stereo
+// Renders the intro-only CC0 soundscape (`presents` tail and `awaken`) into a stereo
 // AudioBuffer at `rate` Hz. Everything after `awaken.end` is left completely silent for music.
 export async function renderIntroFoley(rate = 48000) {
   if (!cue.awaken) return null
@@ -132,7 +132,7 @@ export async function renderIntroFoley(rate = 48000) {
     return { src, gainNode }
   }
 
-  // 1. Continuous Finnish blizzard wind (`wind-storm` + `wind-whistle`), J-cutting across `title` tail,
+  // 1. Continuous Finnish blizzard wind (`wind-storm` + `wind-whistle`), J-cutting across `presents` tail,
   // raging across `awaken`, instantly muffling behind BMW cabin glass at `doorCloseAbs`, and subsiding at dawn.
   if (bank['wind-storm'] || bank['wind-whistle']) {
     const t0 = Math.max(0, aw0 - 1.8)

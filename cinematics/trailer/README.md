@@ -1,47 +1,49 @@
 # Tjusterby Tycoon summer trailer
 
-Opens with a pre-rendered, high-detail first-person recreation of the game's dark snowy forest intro sequence
-(waking up beside an empty Whack Daniel's bottle and BMW keys in a howling blizzard, fleeing a distant wolf
-howl and finding the alarming BMW M5; the intro ends as he shuts himself in), then
-cuts into a long drive through a summer that keeps getting stranger.
-Render with the [shared film commands](../README.md#trailer). The picture runs 265.2 seconds (6,364 frames
-at 24 fps), cut independently of any song. Use `--q noaudio` for a silent export. Without that flag the film
-renders with CC0 sound effects (`sfx/`, see `sfx/CREDITS.md`) during the intro sequence
-(`presents` through `awaken`), leaving everything after `awaken` silent for music (or mixed with an
-optional `--song`, keeping any song and scored video outside Git).
+The film runs four minutes (5,760 frames at 24 fps). The opening uses only sound effects.
+The first note of *Sista sommaren på E18* (version 3) falls at 0:58, after the BMW door shuts.
+Use the [shared film commands](../README.md#trailer) with a local copy of the 3:02 instrumental.
+
+```sh
+bun run render-film --film trailer --song /path/to/score.flac --out cinematics/trailer/out/sista-sommaren-v3.mp4
+```
+
+Without a song the forest effects and lift bell still play. Use `--q noaudio` to mute both.
+Keep recordings and scored exports outside Git. Carry the recording's sample credits into
+the video credits or description when sharing the film.
 
 ## Edit
 
-`film.js` specifies each cut by its duration in seconds on the 24 fps frame grid. The two title cards fade
-independently. The rest of the text belongs to the sets. Times below are in seconds. Use the section names
-with `bun run inspect` or `bun run preview-film` and `--film trailer`.
+`film.js` starts with two cues in seconds. All subsequent cues count beats from the first piano
+note. One beat at 96 BPM takes 15 frames. Round each absolute cue to the nearest frame so that
+the rapid painting cuts stay in time with both drum fills. The table gives film time in seconds.
 
 | Start | Sections | Action |
 | ---: | --- | --- |
-| 0.00 | presents, title | Gupi Games Presents, then Tjusterby Tycoon |
-| 8.50 | awaken | First-person wake-up in a dark snowy blizzard beside Whack Daniel's & BMW keys, wolf howls, panicked look-around, key pickup, 62 m trek through snow to the alarming M5, ending as the door shuts |
-| 62.50 | letters, embers, lobster | An envelope, the sausage and dinner for one |
-| 70.00 | diorama, homestead | The model of the game and the village |
-| 76.25 | moose … tower | Eleven rapid painting and flash cuts |
-| 79.92 | drift | The intro driver crosses the bridge alone in the convertible |
-| 89.92 | blockade, flashfall | The farmers on the E18 and a flash of the falling man |
-| 93.50 | inlet, skyfish, poolrooms | A lake, an angler under a shoal and flooded baths |
-| 113.50 | eagle, convoy, rush, sauna | Eagle S off Sköldvik, the Näste trucks, the commuters and the lake |
-| 131.75 | smokesauna … redmoon | Six rapid painting cuts |
-| 133.75 | spring, summer, autumn, snowbound | One view of a village on the bay, 2.5 s for each season |
-| 143.75 | carpark, feast | Kungsporten after closing and the council's table |
-| 151.25 | cooling, clip, pulse | Googol's roof, a paperclip and the server aisle |
-| 166.50 | reef, city, radiogupi | Hammars on the sea floor, a flooded city and Radio Gupi on Teleberget |
-| 188.00 | riverhouses … kitchen | Eight rapid painting cuts |
-| 190.67 | spiral, lampposts | The man is still falling and the street lamps come on |
-| 200.67 | cruise | The raggare's old cars under a blood moon |
-| 208.17 | snigel, googol, nightrun | The petrol price, the finger to the data centre and the BMW M5 tearing down the E18 at night in summer |
-| 234.67 | station, fishladder, lift, skerries | Tjusterby C, Strömsberg's salmon ladder, a lift in the snow and a sailboat |
-| 257.67 | aurora | Northern lights over the bay with the M5, where the film ends |
+| 0.00 | presents, awaken | Gupi Games Presents, then the snowstorm, keys, wolf howls and walk to the M5 |
+| 58.00 | diorama | Three bars of rock piano over the miniature town |
+| 65.50 | moose … tower | Six paintings on the snare and toms |
+| 68.00 | drift | The convertible crosses the bridge as the band enters |
+| 75.50 | blockade, flashfall, rush | Tractors on the E18, a glimpse of the falling man and a traffic jam |
+| 83.00 | carpark | Korvkungen, Bygg-Bosse and Motonet at dusk |
+| 88.00 | eagle, convoy | Eagle S off Sköldvik and the Näste trucks |
+| 98.00 | inlet, skyfish, poolrooms | The lake, flying fish and swimming hall |
+| 118.00 | reef, city | The music goes underwater with Hammars, then the sax returns in the city |
+| 133.00 | radiogupi, sauna | Radio Gupi on Teleberget and the sauna window |
+| 143.00 | spring, summer, autumn, snowbound | A Volvo drives through four seasons in two bars |
+| 148.00 | cooling, clip, pulse, feast | Googol's roof, the paperclip, the server aisle and the long table |
+| 165.50 | riverhouses … redmoon | Six more paintings as the fill repeats |
+| 168.00 | googol | Four angles on the drive past Googol, one per bar |
+| 178.00 | spiral, lampposts | The fall down the stairs and lamps lighting up in eighth notes |
+| 186.75 | snigel, cruise | Petrol prices jump and the old cars cruise under the blood moon |
+| 198.00 | nightrun | The BMW on the E18 with a close-up of the first upshift |
+| 204.25 | station, lift | Tjusterby C, then floor 01 on the last hit and a bell in the pause |
+| 218.00 | skerries, aurora | Piano over the sailboat and the M5 under the northern lights |
+| 234.25 | title | Tjusterby Tycoon |
 
 ## Cast and sets
 
-The driver in `drift`, `snigel` and `googol` comes from `intro/gfx/driver.js`. The last shot of him
+The driver in `drift`, `snigel` and `googol` comes from `intro/gfx/driver.js`. The drive past Googol
 also uses the intro car. The angler, two mechanics, falling man and lift passenger use the same head
 builder and `intro/gfx/hand.js`, with clothes and poses in `art/tailor.js` and `art/players.js`.
 
@@ -77,7 +79,7 @@ shape numbers and axle centres there. `reels/afterHours.js` holds the new interi
 ## Pictures
 
 - `art/gallery.js` loads twenty-three generated oil studies from `art/paintings/` (eighteen of them made with Codex's
-  image tool) for three runs of jump cuts, the pictures on the walls and the stairwell.
+  image tool) for two runs of jump cuts, the pictures on the walls and the stairwell.
   They are `tractor.jpg`, `perch.jpg`, `winter.jpg`, `buoy.jpg` and `tower.jpg`.
 
 - `art/moon.jpg`: NASA's Scientific Visualization Studio, CGI Moon Kit (Lunar Reconnaissance Orbiter), public domain.
@@ -89,8 +91,8 @@ shape numbers and axle centres there. `reels/afterHours.js` holds the new interi
 
 ## Review
 
-`film.js` specifies both the cut durations and the fractions to inspect inside each section.
-The convertible enters at frame 2,782 (`drift`). The pulse animation clock uses that instant as its origin.
+`film.js` specifies both the cut positions and the fractions to inspect inside each section.
+The musical clock starts at frame 1,392. The convertible enters at frame 1,632 (`drift`).
 
 The storyboard report includes focus distance in metres and the number of triangles in visible
 scene-graph branches, counting instances. The latter includes geometry outside the camera frustum
