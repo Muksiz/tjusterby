@@ -225,11 +225,43 @@ describe('traction and drifting', () => {
   test('even full power only nudges the rear out on a slippery bend', () => {
     const snow = corner(0, 1), rain = corner(1, 0), dry = corner(0, 0)
     expect(snow.onset).toBe(Infinity)
-    expect(snow.car.grip).toBeCloseTo(.45)
+    expect(snow.car.grip).toBeCloseTo(.62)
     expect(rain.car.grip).toBeCloseTo(.68)
     expect(Math.abs(snow.car.slip)).toBeGreaterThan(Math.abs(rain.car.slip))
     expect(rain.car.skid).toBeGreaterThan(dry.car.skid)
     expect(snow.car.v).toBeLessThan(rain.car.v)
+  })
+
+  test('winter wheelspin builds under full gas, stops when lifting off, and careful throttle accelerates faster', () => {
+    const winterEnv = { ...env, wet: 0, winter: 1 }
+    const mashed = createCar(0, 0, 0), careful = createCar(0, 0, 0)
+    for (let i = 0; i < 120; i++) {
+      driveStep(mashed, { f: 1, s: 0 }, DT, winterEnv)
+      driveStep(careful, { f: .5, s: 0 }, DT, winterEnv)
+    }
+    expect(mashed.spin).toBeGreaterThan(.7)
+    expect(careful.spin).toBe(0)
+    // Careful throttle avoids wheelspin and accelerates better on snow than holding gas floored
+    expect(careful.v).toBeGreaterThan(mashed.v)
+    // Letting go of the gas stops the wheels spinning quickly
+    for (let i = 0; i < 15; i++) driveStep(mashed, { f: 0, s: 0 }, DT, winterEnv)
+    expect(mashed.spin).toBe(0)
+  })
+
+  test('modern ABS keeps steering responsive while braking hard on dry and winter roads', () => {
+    for (const winter of [0, 1]) {
+      const track = { ...env, wet: 0, winter }
+      const braked = createCar(0, 0, 0), coast = createCar(0, 0, 0)
+      braked.v = coast.v = 100 / KMH
+      for (let i = 0; i < 45; i++) {
+        driveStep(braked, { f: -1, s: 1 }, DT, track)
+        driveStep(coast, { f: 0, s: 1 }, DT, track)
+      }
+      // Turning right while braking hard preserves most steering authority without locking up
+      expect(braked.h).toBeLessThan(-.14)
+      expect(Math.abs(braked.h)).toBeGreaterThan(Math.abs(coast.h) * .72)
+      expect(Math.abs(braked.slip)).toBeLessThan(.1)
+    }
   })
 
   test('a handbrake turn slides outwards and countersteering restores grip', () => {

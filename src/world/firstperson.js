@@ -68,7 +68,7 @@ export function createFirstPerson(o) {
     return beamY = env.surface.at(car.x + d * Math.cos(car.h), car.z - d * Math.sin(car.h), beamY + 1.5)
   }
   let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, lookAt = new THREE.Vector3()
-  let interior = null, inside = false, timeScale = 1, shake = 0, smokeAcc = 0, lastHitSfx = -1e9
+  let interior = null, inside = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, lastHitSfx = -1e9
   const parkedBox = { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null }
   const crashInput = { f: 0, s: 0, handbrake: false }
   const gate = createGate()
@@ -205,7 +205,7 @@ export function createFirstPerson(o) {
     const heat = car.box.heat
     car.box = createBox()
     car.box.heat = heat
-    car.v = car.slip = car.skid = car.lock = car.steer = car.throttle = 0
+    car.v = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
   }
   // in (the car near the walker, or one brought beside them) or out (by the driver's door)
   function toggleCar() {
@@ -362,6 +362,33 @@ export function createFirstPerson(o) {
       })
     }
   }
+  function emitSnowSpray(dt) {
+    if (!o.emit || !car || !carModel?.visible || car.crashed) return
+    const intensity = (car.spin || 0) * (car.winter || 0)
+    if (intensity <= .08) return
+    snowAcc += dt * (18 + intensity * 46)
+    const fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
+    const jet = 4.5 + intensity * 8.5
+    while (snowAcc >= 1) {
+      snowAcc--
+      const rear = Math.random() < .7
+      const ax = rear ? -1.26 : 1.44
+      const side = Math.random() < .5 ? -.76 : .76
+      const wx = car.x + fx * ax + rx * side
+      const wz = car.z + fz * ax + rz * side
+      const wy = car.y + .16
+      o.emit.puff(wx, wy, wz, {
+        color: 0xeaf2fa,
+        size: .55 + intensity * .55,
+        grow: 1.9 + intensity * 1.4,
+        life: .45 + intensity * .4,
+        rise: 1.6 + intensity * 2.2,
+        drift: 1.4, spread: .28, alpha: .55 + intensity * .25,
+        vx: -fx * jet + rx * side * 1.2,
+        vz: -fz * jet + rz * side * 1.2,
+      })
+    }
+  }
 
   // ---------- every frame ----------
   const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _rollAxis = new THREE.Vector3(0, 0, 1)
@@ -443,8 +470,9 @@ export function createFirstPerson(o) {
     if (car && carModel) {
       carModel.position.set(car.x, car.y, car.z)
       carModel.rotation.set(-car.roll, car.h, car.pitch)
-      poseM5(carModel, car.v * simDt / CAR_SIZE, car.steer, mode === 'drive' && (input.handbrake || input.f * car.v < 0), mode === 'drive' ? car.box : null, o.night())
+      poseM5(carModel, (car.v + (car.spin || 0) * 14) * simDt / CAR_SIZE, car.steer, mode === 'drive' && (input.handbrake || input.f * car.v < 0), mode === 'drive' ? car.box : null, o.night())
       emitSmoke(simDt)
+      emitSnowSpray(simDt)
       if (inside && mode === 'drive') {
         interior.update(car, dt, o.night())
         camera.position.set(-.26, 1.273, -.36).multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)

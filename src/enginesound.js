@@ -121,7 +121,7 @@ function build({ ctx, out, noise }, cabin, buffer, boxAtEntry, rnd) {
     const rpm = box.rpm, revs = rpm / M5.redline, load = box.load
     intake.frequency.setTargetAtTime((cabin ? 640 : 950) + load * (cabin ? 2300 : 9600) + revs * 900, t, .045)
     const loose = car.surface !== 'asphalt', snow = car.winter
-    const rolling = Math.sqrt(speed), slip = car.skid * Math.min(1, speed * 12)
+    const rolling = Math.sqrt(speed), slip = Math.max(car.skid * Math.min(1, speed * 12), (car.spin || 0) * snow)
     // A brief chirp as launch control hooks up over the first 24 km/h.
     const kmh = car.v * KMH
     const chirp = box.launch && box.drive > 0 && kmh > 0 && kmh < 24

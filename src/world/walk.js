@@ -362,7 +362,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
 export const createCar = (x, z, y, h = 0) => ({
-  x, y, z, h, v: 0, slip: 0, skid: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
+  x, y, z, h, v: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
   pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(),
   impVx: 0, impVz: 0, yawRate: 0,
   airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
@@ -414,7 +414,7 @@ export function driveStep(car, input, dt, env) {
   car.wet = clamp(env.wet ?? 0, 0, 1)
   car.winter = clamp(env.winter ?? 0, 0, 1)
   const base = car.surface === 'asphalt' ? 1 : car.surface === 'gravel' ? .74 : .61
-  car.grip = base * (1 - .32 * car.wet) * (1 - .55 * car.winter)
+  car.grip = base * (1 - .32 * car.wet) * (1 - .38 * car.winter)
   const totalSpeed = Math.hypot(car.v, Math.hypot(car.impVx, car.impVz))
   const n = Math.max(1, Math.ceil(60 * dt), Math.ceil(totalSpeed * dt / STRIDE))
   let hit = false
@@ -503,10 +503,20 @@ function moveStep(car, input, dt, env) {
   const dmgPull = !crashed && car.damage.total > .35 ? 1 - .25 * (car.damage.total - .35) : 1
   const demand = crashed ? 0 : carAccel(fIn, v, car.box.drive * (car.box.launch ? 1.075 : 1) * dmgPull)
   const braking = demand * v < 0
+  // Winter wheelspin: flooring the gas on snow builds spin and cuts forward traction;
+  // lifting off or using gentle throttle lets the tyres hook back up cleanly.
+  if (!crashed && !hand && car.winter > .15 && !braking) {
+    const gearK = clamp(1 - (Math.abs(v) * KMH - 20) / 100, .2, 1)
+    if (fIn > .55) car.spin = Math.min(1, car.spin + dt * 2.1 * car.winter * fIn * gearK)
+    else car.spin = Math.max(0, car.spin - dt * (fIn <= 0 ? 6.5 : 3.2))
+  } else {
+    car.spin = Math.max(0, car.spin - dt * 8)
+  }
+  const spinGrip = !braking && car.spin > 0 ? 1 - .58 * car.spin * car.winter : 1
   // Fit average braking to Car and Driver’s G90 stops from 70 and 100 mph.
   // Hold the fitted force beyond the measured range.
   const brake = CAR.brake - .00025 * Math.min(45, Math.abs(v) * KMH / 3.6) ** 2 * 3.6 / KMH
-  const limit = (braking ? brake : CAR.grip) * car.grip
+  const limit = (braking ? brake : CAR.grip * spinGrip) * car.grip
   const a = hand ? 0 : clamp(demand, -limit, limit)
   // (gas held at the top speed keeps it there)
   if (a || (!hand && fIn > 0)) v += a * dt
@@ -523,8 +533,8 @@ function moveStep(car, input, dt, env) {
   // Front grip limits the path. Soften the last third of the steering
   // range into understeer instead of turning excess lock into rear yaw.
   const speed = Math.abs(v), turn = v * Math.tan(car.steer) / CAR.wheelbase
-  // AWD spreads drive torque, preserving more steering grip under power.
-  const effort = Math.abs(a) / (braking ? CAR.brake : 2 * CAR.grip)
+  // AWD spreads drive torque, preserving steering grip under power; modern ABS prevents lockup so steering stays responsive under braking.
+  const effort = braking ? Math.min(.58, Math.abs(a) / CAR.brake * .58) : Math.abs(a) / (2 * CAR.grip)
   const lateral = CAR.grip * car.grip * (hand ? .26 : Math.sqrt(Math.max(.22, 1 - effort * effort)))
   const maxTurn = lateral / Math.max(1, speed)
   const load = Math.abs(turn) / maxTurn
@@ -542,7 +552,8 @@ function moveStep(car, input, dt, env) {
   const slip = car.slip + (target - car.slip) * (1 - Math.exp(-dt * response))
   car.slip = slip
   const h = path + slip
-  car.skid = Math.min(1, Math.abs(slip) * 1.8 + (hand || braking ? rolling * .64 : 0) +
+  car.skid = Math.min(1, Math.abs(slip) * 1.8 + (hand ? rolling * .64 : braking ? rolling * .18 : 0) +
+    car.spin * car.winter * .75 +
     Math.max(0, Math.abs(demand) - limit) / CAR.grip + .3 * Math.max(0, Math.abs(turn) * speed / CAR.grip - .7))
   v *= Math.exp(-dt * Math.abs(slip) * .32)
   // Decay residual collision knockback and spin
