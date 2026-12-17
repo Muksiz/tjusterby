@@ -205,7 +205,8 @@ export function createFirstPerson(o) {
     const heat = car.box.heat
     car.box = createBox()
     car.box.heat = heat
-    car.v = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
+    car.v = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
+    car.abs = false
   }
   // in (the car near the walker, or one brought beside them) or out (by the driver's door)
   function toggleCar() {
@@ -525,8 +526,8 @@ export function createFirstPerson(o) {
     get active() { return on },
     get mode() { return on ? mode : null },
     get timeScale() { return on && mode === 'crash' ? timeScale : 1 },
-    // (the car's speed in km/h while it is driven, else null)
-    get speed() { return on && mode === 'drive' ? car.v * KMH : null },
+    // (the car's wheel speed in km/h while it is driven, jumping when wheels spin, else null)
+    get speed() { return on && mode === 'drive' ? (car.wheelKmh || Math.abs(car.v) * KMH) : null },
     get audibleCar() { return on && mode !== 'leave' && mode !== 'crash' && carModel?.visible && !car?.crashed ? car : null },
     get visibleCar() { return on && car && carModel?.visible ? car : null },
     get engineDistance() {

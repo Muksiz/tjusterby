@@ -148,7 +148,7 @@ function display() {
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(.864, .162), new THREE.MeshBasicMaterial({ map: texture }))
   screen.rotation.y = -Math.PI / 2
   screen.position.set(.505, 1.028, -.142)
-  const white = '#edf7ff', muted = '#9bb3ca', cyan = '#5adffa', alert = '#ff534d'
+  const white = '#edf7ff', muted = '#9bb3ca', cyan = '#5adffa', alert = '#ff534d', amber = '#ffb020'
   function label(value, x, y, size, color = white) {
     c.font = 'bold ' + size + 'px sans-serif'
     c.fillStyle = color
@@ -156,7 +156,7 @@ function display() {
   }
   const shade = c.createLinearGradient(0, 0, 0, 192)
   shade.addColorStop(0, '#18253a'); shade.addColorStop(1, '#040710')
-  function paint(car) {
+  function paint(car, flashOn = false) {
     c.fillStyle = shade; c.fillRect(0, 0, 1024, 192)
     c.textAlign = 'center'
     const { rpm, gear } = car.box
@@ -164,7 +164,7 @@ function display() {
       c.fillStyle = i >= 42 ? alert : i < rpm / M5.redline * 48 ? cyan : '#354761'
       c.fillRect(41 + 9 * i, 19, 7, 9 + i * .22)
     }
-    label(Math.round(Math.abs(car.v) * KMH), 255, 118, 87)
+    label(Math.round(car.wheelKmh ?? Math.abs(car.v) * KMH), 255, 118, 87)
     label('km/h', 255, 144, 20, muted)
     label(car.box.launch ? 'LAUNCH' : gear < 0 ? 'R' : 'D' + gear, 92, 113, car.box.launch ? 29 : 48)
     for (let i = 0; i < 3; i++) {
@@ -177,6 +177,14 @@ function display() {
     label('M5', 109, 149, 26)
     label(Math.round(rpm / 10) * 10, 413, 108, 38)
     label('RPM', 413, 139, 21, muted)
+    if (car.abs && flashOn) {
+      // Flashing amber ABS telltale inside the instrument cluster
+      c.strokeStyle = amber; c.lineWidth = 3
+      c.beginPath(); c.arc(255, 169, 16, -.65, .65); c.stroke()
+      c.beginPath(); c.arc(255, 169, 16, Math.PI - .65, Math.PI + .65); c.stroke()
+      c.beginPath(); c.arc(255, 169, 11, 0, Math.PI * 2); c.stroke()
+      label('ABS', 255, 174, 13, amber)
+    }
     c.fillStyle = '#354761'; c.fillRect(511, 20, 2, 152)
     c.textAlign = 'left'
     label('M  /  DRIVE DATA', 546, 44, 23, cyan)
@@ -186,7 +194,7 @@ function display() {
     label('SLIP', 800, 115, 19, muted)
     c.fillStyle = '#354761'; c.fillRect(800, 58, 187, 14); c.fillRect(800, 130, 187, 14)
     c.fillStyle = cyan; c.fillRect(800, 58, car.grip * 187, 14)
-    c.fillStyle = alert; c.fillRect(800, 130, Math.min(1, Math.abs(car.slip) / .8) * 187, 14)
+    c.fillStyle = alert; c.fillRect(800, 130, Math.min(1, Math.max(Math.abs(car.slip) / .8, car.spin || 0)) * 187, 14)
     texture.needsUpdate = true
   }
   return { screen, paint }
@@ -201,12 +209,13 @@ export function createCockpit() {
   column.add(wheel)
   const { screen, paint } = display()
   group.add(new THREE.Mesh(trim(), material), column, screen)
-  let clock = 1
+  let clock = 1, flashT = 0
   function update(car, dt, night = 0) {
     material.color.setScalar(1 - .72 * night)
     wheel.rotation.x = -car.steer / Math.max(.055, steerMax(car.v)) * 1.7
     clock += dt
-    if (clock >= .08) { paint(car); clock = 0 }
+    flashT = car.abs ? flashT + dt : 0
+    if (clock >= .08) { paint(car, Math.floor(flashT * 6) % 2 === 0); clock = 0 }
   }
   return { group, update, wheel, screen }
 }

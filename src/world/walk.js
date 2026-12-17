@@ -362,7 +362,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
 export const createCar = (x, z, y, h = 0) => ({
-  x, y, z, h, v: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
+  x, y, z, h, v: 0, wheelKmh: 0, abs: false, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
   pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(),
   impVx: 0, impVz: 0, yawRate: 0,
   airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
@@ -498,7 +498,9 @@ function moveStep(car, input, dt, env) {
   const fIn = crashed ? 0 : input.f
   const sIn = crashed ? 0 : input.s
   const hand = !crashed && !!input.handbrake
-  boxStep(car.box, v * KMH, fIn, dt, hand)
+  const wheelReadKmh = Math.min(M5.top, Math.abs(v) * KMH + car.spin * (52 + 28 * car.winter))
+  const boxKmh = v < 0 ? v * KMH : wheelReadKmh
+  boxStep(car.box, boxKmh, fIn, dt, hand)
   car.throttle = Math.sign(fIn) * car.box.drive
   const dmgPull = !crashed && car.damage.total > .35 ? 1 - .25 * (car.damage.total - .35) : 1
   const demand = crashed ? 0 : carAccel(fIn, v, car.box.drive * (car.box.launch ? 1.075 : 1) * dmgPull)
@@ -518,6 +520,8 @@ function moveStep(car, input, dt, env) {
   const brake = CAR.brake - .00025 * Math.min(45, Math.abs(v) * KMH / 3.6) ** 2 * 3.6 / KMH
   const limit = (braking ? brake : CAR.grip * spinGrip) * car.grip
   const a = hand ? 0 : clamp(demand, -limit, limit)
+  // ABS engages under hard braking near the tyre grip limit above ~14 km/h
+  car.abs = !crashed && !hand && braking && Math.abs(v) * KMH > 14 && Math.abs(demand) >= limit * .85
   // (gas held at the top speed keeps it there)
   if (a || (!hand && fIn > 0)) v += a * dt
   else {
@@ -610,6 +614,7 @@ function moveStep(car, input, dt, env) {
   }
   if (pushed || car.blocked || !v) car.slip = 0
   car.v = v
+  car.wheelKmh = Math.min(M5.top, Math.abs(v) * KMH + car.spin * (52 + 28 * car.winter))
   car.hit = Math.max(0, car.hit - dt * 2)
   settle(car, env, dt)
   return pushed > 0 || car.blocked

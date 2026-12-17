@@ -240,12 +240,15 @@ describe('traction and drifting', () => {
       driveStep(careful, { f: .5, s: 0 }, DT, winterEnv)
     }
     expect(mashed.spin).toBeGreaterThan(.7)
+    expect(mashed.wheelKmh).toBeGreaterThan(mashed.v * KMH + 40)
     expect(careful.spin).toBe(0)
+    expect(careful.wheelKmh).toBeCloseTo(careful.v * KMH, 4)
     // Careful throttle avoids wheelspin and accelerates better on snow than holding gas floored
     expect(careful.v).toBeGreaterThan(mashed.v)
-    // Letting go of the gas stops the wheels spinning quickly
+    // Letting go of the gas stops the wheels spinning quickly and speedometer snaps back to road speed
     for (let i = 0; i < 15; i++) driveStep(mashed, { f: 0, s: 0 }, DT, winterEnv)
     expect(mashed.spin).toBe(0)
+    expect(mashed.wheelKmh).toBeCloseTo(mashed.v * KMH, 4)
   })
 
   test('modern ABS keeps steering responsive while braking hard on dry and winter roads', () => {
@@ -257,7 +260,9 @@ describe('traction and drifting', () => {
         driveStep(braked, { f: -1, s: 1 }, DT, track)
         driveStep(coast, { f: 0, s: 1 }, DT, track)
       }
-      // Turning right while braking hard preserves most steering authority without locking up
+      // Turning right while braking hard preserves most steering authority without locking up, and engages ABS
+      expect(braked.abs).toBe(true)
+      expect(coast.abs).toBe(false)
       expect(braked.h).toBeLessThan(-.14)
       expect(Math.abs(braked.h)).toBeGreaterThan(Math.abs(coast.h) * .72)
       expect(Math.abs(braked.slip)).toBeLessThan(.1)
