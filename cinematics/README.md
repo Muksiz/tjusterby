@@ -50,12 +50,13 @@ underscores. The commands discover the folder directly. No registry or HTML page
 
 ## Trailer
 
-The [summer trailer](trailer/README.md) runs four minutes at 24 fps. It includes the storm, forest and
-car sounds and a lift bell. Pass a local 3:02 instrumental with `--song` to start it after the door shuts
-at 0:58. Use `--q noaudio` to export a silent cut. Keep the song and scored exports outside Git.
+The [summer trailer](trailer/README.md) runs 2:30 at 24 fps. Pass the local 4:51 recording of
+*The Boys of Summer* with `--song`. The music starts at 0:13.50 and plays continuously from
+2:32.54 in the recording through its natural fade. Omit the song for opening effects only.
+Keep the song and scored exports outside Git.
 
 ```sh
-bun run render-film --film trailer
+bun run render-film --film trailer --song ~/Dropbox/Musik/the_boys_of_summer.flac
 bun run render-film --film trailer --q noaudio
 bun run storyboard --film trailer
 bun run inspect --film trailer --every 1 --width 320

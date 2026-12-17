@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { M5, MODES, DSC } from '../../../src/world/m5drive.js'
+import { M5, DSC } from '../../../src/world/m5drive.js'
 import { buildHand } from '../../intro/gfx/hand.js'
 import { radialGlowTex } from './introProps.js'
 
@@ -945,7 +945,7 @@ export function buildGameM5Cockpit(parent) {
     c.fillStyle = '#354761'
     c.fillRect(511, 20, 2, 152)
     c.textAlign = 'left'
-    label(MODES[box.mode].toUpperCase(), 546, 44, 23, cyan)
+    label('SPORT PLUS', 546, 44, 23, cyan)
     label(DSC[box.dsc], 109, 179, 20, box.dsc ? amber : muted)
     if (box.cut > 0.01 && flashOn) label('DSC', 413, 177, 24, amber)
     label((box.electric ? 'EV' : 'V8') + '  ' + Math.round(box.charge * 100) + '%', 546, 175, 20, cyan)

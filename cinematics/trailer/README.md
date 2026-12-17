@@ -1,49 +1,43 @@
 # Tjusterby Tycoon summer trailer
 
-The film runs four minutes (5,760 frames at 24 fps). The opening uses only sound effects.
-The first note of *Sista sommaren på E18* (version 3) falls at 0:58, after the BMW door shuts.
-Use the [shared film commands](../README.md#trailer) with a local copy of the 3:02 instrumental.
+The film runs 2:30 (3,600 frames at 24 fps). Use the 4:51 recording of *The Boys of Summer*.
+The [shared film commands](../README.md#trailer) accept the original FLAC directly.
 
 ```sh
-bun run render-film --film trailer --song /path/to/score.flac --out cinematics/trailer/out/sista-sommaren-v3.mp4
+bun run render-film --film trailer --song ~/Dropbox/Musik/the_boys_of_summer.flac --out cinematics/trailer/out/boys-of-summer.mp4
 ```
 
-Without a song the forest effects and lift bell still play. Use `--q noaudio` to mute both.
-Keep recordings and scored exports outside Git. Carry the recording's sample credits into
-the video credits or description when sharing the film.
+Without a song only the opening effects play. Use `--q noaudio` to mute them.
+Keep the recording and scored exports outside Git.
 
 ## Edit
 
-`film.js` starts with two cues in seconds. All subsequent cues count beats from the first piano
-note. One beat at 96 BPM takes 15 frames. Round each absolute cue to the nearest frame so that
-the rapid painting cuts stay in time with both drum fills. The table gives film time in seconds.
+The opening cuts from the keys to the last few steps beside the M5. The alarm bridges
+the jump and the unlock sound lands with the lights. At 0:13.50, `sound.js` plays
+the recording from 2:32.54 to 4:49.04 at its original speed. A 20 ms ramp avoids a
+click before the first attack. The music then plays continuously through its own fade.
+
+In `film.js`, beat zero is 40 ms after the audio starts. Each quarter note lasts
+0.6767 seconds. Snap each picture cue independently to the nearest frame.
+Times below are elapsed film times in seconds.
 
 | Start | Sections | Action |
 | ---: | --- | --- |
-| 0.00 | presents, awaken | Gupi Games Presents, then the snowstorm, keys, wolf howls and walk to the M5 |
-| 58.00 | diorama | Three bars of rock piano over the miniature town |
-| 65.50 | moose … tower | Six paintings on the snare and toms |
-| 68.00 | drift | The convertible crosses the bridge as the band enters |
-| 75.50 | blockade, flashfall, rush | Tractors on the E18, a glimpse of the falling man and a traffic jam |
-| 83.00 | carpark | Korvkungen, Bygg-Bosse and Motonet at dusk |
-| 88.00 | eagle, convoy | Eagle S off Sköldvik and the Näste trucks |
-| 98.00 | inlet, skyfish, poolrooms | The lake, flying fish and swimming hall |
-| 118.00 | reef, city | The music goes underwater with Hammars, then the sax returns in the city |
-| 133.00 | radiogupi, sauna | Radio Gupi on Teleberget and the sauna window |
-| 143.00 | spring, summer, autumn, snowbound | A Volvo drives through four seasons in two bars |
-| 148.00 | cooling, clip, pulse, feast | Googol's roof, the paperclip, the server aisle and the long table |
-| 165.50 | riverhouses … redmoon | Six more paintings as the fill repeats |
-| 168.00 | googol | Four angles on the drive past Googol, one per bar |
-| 178.00 | spiral, lampposts | The fall down the stairs and lamps lighting up in eighth notes |
-| 186.75 | snigel, cruise | Petrol prices jump and the old cars cruise under the blood moon |
-| 198.00 | nightrun | The BMW on the E18 with a close-up of the first upshift |
-| 204.25 | station, lift | Tjusterby C, then floor 01 on the last hit and a bell in the pause |
-| 218.00 | skerries, aurora | Piano over the sailboat and the M5 under the northern lights |
-| 234.25 | title | Tjusterby Tycoon |
+| 0.00 | presents, awaken | Credit, keys in the snow, alarm and headlights |
+| 13.54 | diorama | A flight across the model as the guitar builds |
+| 21.67 | moose … tower | Six paintings over the drum fill |
+| 24.38 | inlet, skyfish, poolrooms, reef | The guitar rings out over the water, then we go under |
+| 46.04 | cruise, carpark, blockade, rush | Old cars on the road as the vocal returns |
+| 62.25 | spring … snowbound | A Volvo crosses four seasons in eight beats |
+| 67.67 | drift, radiogupi, eagle, convoy | Convertible on the first refrain, radio tower, ship and tankers |
+| 89.33 | googol, cooling, clip, pulse | Repeated refrain takes us past Googol and into the server aisle |
+| 111.00 | spiral, lampposts, nightrun, station | Guitar outro, lights on the quay and the M5 on the E18 |
+| 129.92 | skerries, aurora | Sailboat and northern lights over the fading guitar |
+| 140.75 | title | Tjusterby Tycoon |
 
 ## Cast and sets
 
-The driver in `drift`, `snigel` and `googol` comes from `intro/gfx/driver.js`. The drive past Googol
+The driver in `drift` and `googol` comes from `intro/gfx/driver.js`. The drive past Googol
 also uses the intro car. The angler, two mechanics, falling man and lift passenger use the same head
 builder and `intro/gfx/hand.js`, with clothes and poses in `art/tailor.js` and `art/players.js`.
 
@@ -79,7 +73,7 @@ shape numbers and axle centres there. `reels/afterHours.js` holds the new interi
 ## Pictures
 
 - `art/gallery.js` loads twenty-three generated oil studies from `art/paintings/` (eighteen of them made with Codex's
-  image tool) for two runs of jump cuts, the pictures on the walls and the stairwell.
+  image tool) for the drum fill, the pictures on the walls and the stairwell.
   They are `tractor.jpg`, `perch.jpg`, `winter.jpg`, `buoy.jpg` and `tower.jpg`.
 
 - `art/moon.jpg`: NASA's Scientific Visualization Studio, CGI Moon Kit (Lunar Reconnaissance Orbiter), public domain.
