@@ -91,6 +91,10 @@ The world is a 1:6-scale map of the real Borgå–Sköldvik and Lovisa areas (`w
 
 Dev-server only (`/editor.html`, excluded from production builds). Sets `globalThis.__ASSET_TRACE` so `kit.js` `part()` records call-site locations, letting `src/editor/main.js` pick parts in 3D and send move/scale/colour edits to the Vite plugin (`/__asset/edit`, `src/editor/source.js`), which rewrites the source file under `src/`.
 
+## Playable intro (`intro.html`, `src/intro/`)
+
+Standalone playable prologue (`/intro.html`, built as a separate Vite entry point and not wired into `index.html` or `src/main.js`; issue #351). Pure DOM- and three-free logic lives in `src/intro/layout.js` (spline forest road, highway ramp, mostly straight motorway with twin granite cliff zones, wake-up clearing, Whack Daniel's bottle & BMW keys placement, `Borgå 70 km` signs, solid colliders, `walk.js`-compatible surface, and weather/dawn progression) and `src/intro/state.js` (exact trailer title-card timing `Gupi Games Presents` -> `Tjusterby Tycoon`, wake-up camera curve, aim targeting, and sequence state machine). `src/intro/props.js` and `src/intro/terrain.js` build the custom bottle, key fob, Finnish signs, snow-plough stakes, guardrails, faceted cliffs, winter road, and instanced snow-laden forest (`snowTree.js`, `rock.js`); `src/intro/atmosphere.js` renders the WebGPU/TSL sky dome (night snowstorm -> morning rose sky) and blowing headlight-/alarm-lit blizzard snow; `src/intro/audio.js` synthesises blizzard wind, snow footsteps, HRTF 3D spatial car thief alarm, unlock/door/starter effects, and drives `src/enginesound.js` once the M5 starts; `src/intro/main.js` ties them together with `m5.js`, `cockpit.js`, `walk.js`, and `createWorldRenderer` (first-person only, no map view). Covered by `tests/intro.test.js`.
+
 ## Cinematics (`cinematics/`)
 
 The [shared review tools](../cinematics/README.md) select a folder with `--film` (default `intro`).
