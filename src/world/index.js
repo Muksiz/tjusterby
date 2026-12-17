@@ -924,6 +924,7 @@ export async function createWorld(container, hooks, opts = {}) {
   ]
   const fp = createFirstPerson({
     scene, camera, controls, el, keys, reduce, hooks,
+    carKind: opts.carKind,
     ground: drawnY,
     water: (x, z) => (water(x, z) && waterY(x, z) - drawnY(x, z) > DEEP) || !!(flood?.on && flood.wet(x, z)),
     roads: () => L.roads,
@@ -1387,6 +1388,9 @@ export async function createWorld(container, hooks, opts = {}) {
     get driveSpeed() { return fp.speed },
     // Drivetrain readout for the driving HUD
     get driveBox() { return fp.driven?.box ?? null },
+    // active car model id ('m5' or 'supra')
+    get carKind() { return fp.carKind },
+    setCarKind: kind => fp.setCarKind(kind),
     // cumulative body damage (0..1) while driving
     get driveDamage() { return fp.driven?.damage.total ?? 0 },
     enterWalk: (x, z) => where === 'main' && !travelling && !cine && !roadEd && fp.enter(x, z),

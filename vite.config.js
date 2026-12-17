@@ -38,7 +38,15 @@ function assetEditor() {
 
 export default defineConfig({
   base: './',
-  // three.js lives in its own lazily loaded chunk
-  build: { chunkSizeWarningLimit: 900 },
+  // three.js lives in its own lazily loaded chunk; intro.html builds as a separate standalone entry
+  build: {
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      input: {
+        main: resolve('index.html'),
+        intro: resolve('intro.html'),
+      },
+    },
+  },
   plugins: [assetEditor()],
 })

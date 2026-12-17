@@ -251,23 +251,41 @@ function store(p, x, z, w, h, paint, name) {
 }
 
 function model(env) {
-  const p = env.set('room', 'inside')
-  mood(env, 'pale', 0.012)
-  env.scene.fog.color.set(0x0b0c0d)
-  env.sky.mesh.visible = false
-  env.scene.background = bitmap(16, 256, (c) => {
-    const wall = c.createLinearGradient(0, 0, 0, 256)
-    for (const [at, tone] of [
-      [0, '#191c1f'],
-      [0.42, '#3a3f43'],
-      [0.6, '#24282b'],
-      [1, '#101213'],
-    ])
-      wall.addColorStop(at, tone)
-    c.fillStyle = wall
-    c.fillRect(0, 0, 16, 256)
-  })
-  env.ambient = 0.85
+  // The dawn sky is also the environment reflected by the model's water.
+  const p = env.set('clear', 'inside')
+  mood(env, 'sunny', 0.051)
+  const sky = env.sky.uniforms
+  sky.uSun.value.set(-0.74, 0.14, -1).normalize()
+  sky.uZenith.value.setHex(0x235292)
+  sky.uSunward.value.setHex(0xffc992)
+  sky.uHorizon.value.setHex(0x80b9da)
+  sky.uClouds.value = 0.49
+  sky.uCrisp.value = 0.84
+  sky.uExposure.value = 0.91
+  // Keep the horizon beyond the edge of the miniature throughout the flight.
+  const trees = rng(110)
+  const pine = new T.ConeGeometry(1, 1, 6)
+  const green = finish(0x415e51, 0.96)
+  for (let i = 0; i < 2; i++) {
+    const crest = (x) => 0.13 + i * 0.32 + 0.15 * sin(x * 0.57 + i) + 0.064 * cos(x * 1.74) + 0.035 * sin(7 * x)
+    const z = -8 - i * 8
+    const ridge = surface(720, 5, (u, v) => {
+      const x = u * 72 - 28
+      return [x, crest(x) - 3 * v, z + 4 * v + 0.42 * sin(x * 2.4 + v)]
+    })
+    const hill = form(p, ridge, finish(i ? 0x73949a : 0x537564, 1))
+    hill.castShadow = hill.receiveShadow = false
+    const edge = instances(p, pine, green, 1800, (o) => {
+      const x = 70 * trees() - 28
+      const h = 0.064 + 0.166 * trees()
+      const r = h * (0.18 + 0.22 * trees())
+      o.position.set(x, crest(x) - 0.03 + h * 0.36, z + 0.53 - trees() * 1.14)
+      o.scale.set(r, h, r)
+      return new T.Color().setScalar(0.65 + 0.55 * trees())
+    })
+    edge.castShadow = edge.receiveShadow = false
+  }
+  env.ambient = 0.72
   p.add(new T.HemisphereLight(0xdfe8f0, 0x8a7d66, 0.75))
   env.blur = 0.007
   env.aperture = 0.016
@@ -584,6 +602,7 @@ function model(env) {
     eyes.getPointAt(k, eye)
     const along = eyes.getUtoTmapping(k)
     aims.getPoint(along, aim)
+    aim.y += 0.096 + 0.094 * E(u, 0.85, 1)
     express.position.x = 60 + 190 * u
     flow.position.z = ((5 * t) % 40) - 20
     back.position.z = 20 - ((5 * t) % 40)

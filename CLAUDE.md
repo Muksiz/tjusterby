@@ -61,7 +61,7 @@ Several people and their agents work here at once.
   your own branch and don't open a pull request: the collecting branch gets one for everything. List the issues you
   finished so it can close them. Jani collects `jani-codex` and `jani-antigravity` in `jani-dev`.
 - **Language.** Commit messages, code comments and pull request text in English; player-facing text in Swedish except for
-  the M5 instrument display, which uses English.
+  the in-car instrument displays (M5 and Supra), which use English.
 - **Lovisa stays unloaded.** Lovisa (`src/world/lovisa.js`, `public/map/lovisa/`) is an afterthought separate from the
   main game: never preload, eagerly import, or allocate workers/data for it on startup — keep it completely unloaded
   until the player explicitly travels there.
@@ -119,6 +119,7 @@ bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/
 bun scripts/osm-import.js [main|lovisa]    # refetch scripts/osm-tiles/ from OpenStreetMap
 python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with NumPy and FFmpeg
+python3 scripts/supraaudio.py ~/Downloads/supra.webm     # rebuild GR Supra audio with NumPy and FFmpeg
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture.md)
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)
 bun scripts/reramp.js [main]               # rebuild only the motorway's ramps in public/map/<board>/roads.json

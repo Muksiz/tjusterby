@@ -32,9 +32,7 @@ import { cup, pencil, spectacles, folder } from '../art/props.js'
 import {
   T,
   PI,
-  tau,
   sin,
-  cos,
   rng,
   range,
   node,
@@ -48,7 +46,6 @@ import {
   light,
   lit,
   finish,
-  surfaceMat,
   instances,
   mist,
   type,
@@ -319,59 +316,6 @@ function midnight(p, env) {
   env.tick.push(flock(p, [0, 10, -40], 8, { radius: 12, color: 0x2a2630, size: 0.5 }))
 }
 
-function shower(p, env) {
-  // the gravel beach: stones, driftwood, grass, a blanket and a thermos, and a small fire
-  stones(p, [-6.2, 6.2, -0.8, 14], 1600, { r: 0.05, y: 0.5, color: 0x6a645c })
-  stones(p, [-6.2, 6.2, -1.6, 0.4], 260, { r: 0.14, y: 0.42, color: 0x55514c, seed: 5 })
-  tufts(p, [-6, -2.6, 2, 13], 420, { h: 0.34, y: 0.5, color: 0x5a6438, seed: 153 })
-  tufts(p, [2.8, 6, 3, 13], 380, { h: 0.34, y: 0.5, color: 0x5a6438, seed: 155 })
-  const bare = surfaceMat(0x9a9288, 'oak', 1, 0.95, 0.02)
-  for (const [x, z, a, l] of [
-    [-3.4, 1.2, 0.5, 2.4],
-    [3.6, 4.6, -0.9, 1.8],
-    [-4.4, 7, 1.3, 1.5],
-  ]) {
-    const log = node(p, x, 0.63, z)
-    log.rotation.y = a
-    drum(log, bare, 0, 0, 0, 0.13, l, 'x')
-    rod(log, bare, 0.045, [l * 0.2, 0, 0], [l * 0.38, 0.34, 0.2])
-    rod(log, bare, 0.035, [-l * 0.3, 0, 0], [-l * 0.45, 0.2, -0.24])
-  }
-  slab(p, surfaceMat(0x7a3a34, 'linen', 5, 0.98, 0.006), 2.4, 0.53, 2.8, 1.5, 0.03, 1.1, 0.01).rotation.y = 0.4
-  drum(p, 0x2e5a7a, 2.2, 0.71, 2.6, 0.075, 0.34)
-  drum(p, steel, 2.2, 0.92, 2.6, 0.055, 0.08)
-  cup(p, 2.6, 0.545, 2.9, 1)
-  const fire = node(p, -2.3, 0.52, 3.6)
-  for (let i = 0; i < 9; i++) oval(fire, 0x55514c, 0.34 * cos((i * tau) / 9), 0.04, 0.34 * sin((i * tau) / 9), 0.11, 0.08, 0.1)
-  for (let i = 0; i < 4; i++) drum(fire, 0x3a2a1c, 0, 0.08, 0, 0.045, 0.5, 'x').rotation.y = (i * PI) / 4
-  const glow = mist(fire, 0xff7a22, 0, 0.25, 0, 0.9, 0.8, 0.45)
-  glow.material.blending = T.AdditiveBlending
-  const lamp = light(fire, 0xff7a2a, 3, 0, 0.45, 0)
-  const tongues = range(11, (i) => oval(fire, lit(i % 2 ? 0xff7a1c : 0xffc050, 1.5), 0.11 * sin(i * 2.4), 0.16, 0.11 * cos(i * 2.4), 0.035, 0.12, 0.035))
-  env.tick.push((t) => {
-    tongues.forEach((f, i) => (f.scale.y = 0.09 + 0.07 * sin(t * 10 + i * 2.1)))
-    lamp.intensity = 3 + 0.7 * sin(t * 15) + 0.4 * sin(t * 23)
-  })
-  reeds(p, [-14, -6.8, -5, 3], 620, { h: 1.3 })
-  reeds(p, [7, 15, -8, 1], 560, { h: 1.2, seed: 31 })
-  jetty(p, -8.6, -9, 40)
-  skiff(p, -6.6, -6, 0x6b7a7c).rotation.y = 1.7
-  cabinShore(p, 22, -20, -0.7)
-  const warm = light(p, 0xffa850, 40, 22, 2.2, -16)
-  warm.distance = 22
-  smoke(env, p, 22.8, 4.6, -20.6)
-  scatterSkerries(p, [
-    [-30, -55, 9],
-    [14, -72, 8],
-    [52, -48, 9],
-    [-58, -26, 8],
-  ])
-  buoys(p, [
-    [5, -24],
-    [-13, -38],
-  ])
-}
-
 function skerries(p, env) {
   scatterSkerries(p, [
     [-20, -22, 6],
@@ -604,7 +548,6 @@ export const water = {
   tide,
   lampposts,
   midnight,
-  shower,
   skerries,
   quay,
   eagle: eagleBay,

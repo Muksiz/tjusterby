@@ -1,193 +1,241 @@
-import { rng } from '../intro/lib/rand.js'
-import { cuts, beat, drop } from './film.js'
+import { cuts } from './film.js'
+import { gust, walkProgress } from './art/openingTiming.js'
 
-const tau = 2 * Math.PI
 const cue = Object.fromEntries(cuts.map((c) => [c.id, c]))
+const SFX_BASE = '/cinematics/trailer/sfx/'
 
-// Envelope follower at 50 Hz. Look ahead one block so a quiet passage can start
-// without bringing a prop sound up over the performance. Retain the original fade.
-export function headroom(l, r, rate, scored) {
-  const step = Math.round(rate / 50)
-  const levels = new Float32Array(Math.ceil(l.length / step) + 1)
-  for (let i = 0; i < levels.length - 1; i++) {
-    let energy = 0
-    for (let k = i * step; k < Math.min(l.length, (i + 1) * step); k++) energy += l[k] * l[k] + r[k] * r[k]
-    const level = Math.sqrt(energy / (2 * step))
-    levels[i] = scored ? Math.min(0.93, level * 5.2) : 0.7
-  }
-  const smooth = levels.map((_, i) => {
-    let total = 0
-    for (let j = -5; j <= 5; j++) total += (levels[i + j] ?? 0) * (6 - Math.abs(j))
-    return total / 36
-  })
-  return (k) => {
-    const t = k / step,
-      i = Math.floor(t),
-      f = t - i
-    return (1 - f) * smooth[i] + f * smooth[i + 1]
-  }
-}
+const CLIPS = [
+  'wind-storm',
+  'wind-whistle',
+  'breath-slow',
+  'breath-heavy',
+  'gasp-2',
+  'wolf-1',
+  'wolf-2',
+  'wolf-3',
+  'snow-steps',
+  'snow-shifts',
+  'twigs',
+  'keys-jingle',
+  'car-alarm',
+]
 
-// All cues run from the same clock as the picture. Panning is equal power.
-// Each generator gets its own filter state, measured in seconds from attack.
-export function mixFoley(l, r, rate, scored) {
-  const level = headroom(l, r, rate, scored)
-  const random = rng(71)
-  const white = () => 2 * random() - 1
-  const span = (id) => cue[id].end - cue[id].start
-  // Where the drums play, the song carries the picture alone.
-  const covered = (start) => scored && start >= drop && start < cue.lift.start
-  function sound(id, offset, seconds, gain, pan, generate) {
-    if (covered(cue[id].start)) return
-    const start = Math.round((cue[id].start + offset) * rate)
-    const frames = Math.min(Math.round(seconds * rate), Math.min(l.length, Math.round(cue[id].end * rate)) - start)
-    const a = Math.cos(((pan + 1) * Math.PI) / 4) * gain
-    const b = Math.sin(((pan + 1) * Math.PI) / 4) * gain
-    for (let j = 0; j < frames; j++) {
-      const t = j / rate,
-        u = j / frames
-      const frame = start + j
-      const v = generate(t, u) * level(frame) * Math.min(1, t * 500, (frames - j) / (rate * 0.012))
-      l[frame] += a * v
-      r[frame] += b * v
+// Renders the intro-only CC0 soundscape (`presents` tail and `awaken`) into a stereo
+// AudioBuffer at `rate` Hz. Everything after `awaken.end` is left completely silent for music.
+export async function renderIntroFoley(rate = 48000) {
+  if (!cue.awaken) return null
+  const introEnd = cue.awaken.end
+  const ctx = new OfflineAudioContext(2, Math.ceil(introEnd * rate), rate)
+
+  const decoded = await Promise.all(
+    CLIPS.map(async (name) => {
+      const res = await fetch(`${SFX_BASE}${name}.ogg`)
+      if (!res.ok) return [name, null]
+      return [name, await ctx.decodeAudioData(await res.arrayBuffer())]
+    }),
+  )
+  const bank = Object.fromEntries(decoded)
+
+  const aw0 = cue.awaken.start
+
+  const master = ctx.createGain()
+  master.gain.setValueAtTime(1, 0)
+  master.connect(ctx.destination)
+
+  function makeChain({ gain = 1, pan = 0, lpf = null, hpf = null } = {}) {
+    let head = null
+    let tail = null
+    const push = (node) => {
+      if (!head) head = node
+      else tail.connect(node)
+      tail = node
     }
-  }
-  function tone(id, offset, len, from, to, gain, pan = 0) {
-    sound(id, offset, len, gain, pan, (t, u) => {
-      const phase = tau * t * (from + 0.5 * u * (to - from))
-      return Math.min(1, u * 19, (1 - u) * 7) * Math.sin(phase)
-    })
-  }
-  function impact(id, offset, frequency, gain, pan = 0) {
-    let last = 0
-    sound(id, offset, 0.266, gain, pan, (t) => {
-      const wood = Math.sin(tau * frequency * t * (1 + 0.144 * Math.exp(-32 * t)))
-      const knock = 0.42 * Math.sin(tau * t * frequency * 1.613)
-      last += 0.362 * (white() - last)
-      return Math.exp(-t * 24) * (wood + knock + last)
-    })
-  }
-  function hiss(id, offset, len, gain, pan, low, high) {
-    const lp = 1 - Math.exp((-tau * high) / rate)
-    const hp = 1 - Math.exp((-tau * low) / rate)
-    let mid = 0,
-      bass = 0
-    sound(id, offset, len, gain, pan, (_t, u) => {
-      mid += lp * (white() - mid)
-      bass += hp * (mid - bass)
-      return (mid - bass) * Math.sin(Math.PI * u) ** 0.64
-    })
-  }
-  function splash(id, offset, pan) {
-    impact(id, offset, 76, 0.12, pan)
-    hiss(id, offset, 0.78, 0.26, pan, 120, 1760)
-    hiss(id, offset + 0.09, 0.392, 0.063, pan + 0.22, 2117, 5943)
-    for (let i = 0; i < 8; i++) {
-      const pitch = 572 + random() * 1499
-      tone(id, offset + 0.239 + random() * 0.46, 0.036, pitch, pitch * 1.47, 0.016, pan)
+    if (hpf) {
+      const f = ctx.createBiquadFilter()
+      f.type = 'highpass'
+      f.frequency.setValueAtTime(hpf, 0)
+      push(f)
     }
-  }
-  function engine(id, offset, length, from, to, pan) {
-    let phase = 0,
-      rumble = 0
-    sound(id, offset, length, 0.063, pan, (t, u) => {
-      const f = from + (to - from) * (1 - (1 - u) ** 3)
-      phase += (tau * f * (1 + 0.032 * Math.sin(24 * t) + 0.012 * Math.sin(41 * t))) / rate
-      rumble += 0.041 * (white() - rumble)
-      const exhaust = Math.sin(phase) + 0.489 * Math.sin(2 * phase) + 0.149 * Math.sin(3 * phase)
-      return Math.min(1, u * 12, (1 - u) * 5) * (exhaust + rumble)
-    })
-  }
-  // A music-box note: a sine with a bright partial that dies first.
-  function chime(id, offset, f, gain, pan = 0) {
-    sound(id, offset, 1.9, gain, pan, (t) => {
-      const partial = 0.34 * Math.exp(-9 * t) * Math.sin(tau * f * 3.01 * t)
-      return Math.exp(-2.6 * t) * (Math.sin(tau * f * t) + partial)
-    })
-  }
-  // Music-box runs on the black keys, which sit inside the song's harmony.
-  const scale = [740, 831, 932, 1109, 1245, 1480, 1661, 1865]
-  function sparkle(id, offset, n = 5, gain = 0.03, pan = 0) {
-    for (let i = 0; i < n; i++) chime(id, offset + (i * beat) / 4, scale[i % 8], gain, pan + 0.3 * Math.sin(i * 2))
-  }
-  // A fly. The pitch follows how fast it comes closer.
-  function buzz(id, offset, length, gain, from, to, pan) {
-    let phase = 0
-    sound(id, offset, length, gain, pan, (t, u) => {
-      phase += (tau * (from + (to - from) * u + 9 * Math.sin(t * 17) + 5 * Math.sin(t * 41))) / rate
-      const wing = Math.sin(phase) + 0.6 * Math.sin(2 * phase) + 0.42 * Math.sin(3 * phase) + 0.2 * Math.sin(5 * phase)
-      return Math.min(1, t * 30, (1 - u) * 9) * (0.3 + 0.7 * u) * wing
-    })
-  }
-  buzz('chamber', 4.9, 1.88, 0.075, 178, 214, 0.3)
-  buzz('seal', 0.597 * span('seal'), 1.07, 0.06, 226, 170, 0.2)
-  hiss('letters', 0.02, 1.25, 0.12, 0.1, 900, 4200)
-  impact('letters', 1.3, 210, 0.04)
-  hiss('embers', 0, 2.658, 0.128, -0.11, 4719, 9841)
-  tone('embers', 2.338, 0.652, 117, 32, 0.214)
-  // Tractors idle; each switch clicks.
-  for (const [pan, f] of [
-    [-0.5, 38],
-    [0.4, 43],
-  ])
-    engine('blockade', 0.05, 3.95, f, f, pan)
-  for (let i = 0; i < 8; i++)
-    impact('blockade', (0.12 + 0.09 * i) * span('blockade'), 900 + 60 * (i % 3), 0.04, 0.6 * Math.sin(i * 3))
-  hiss('cutting', 0.3, 1.2, 0.18, 0.22, 323, 2366)
-  impact('cutting', 2.95, 71, 0.091, 0.31)
-  splash('skyfish', 0.4, 0.3)
-  hiss('skyfish', 1.2, 4.8, 0.06, -0.2, 90, 700)
-  for (const t of [0.4, 1.3, 1.9, 3.1, 3.7])
-    tone('poolrooms', t, 0.07, 1400 + 300 * Math.sin(t * 9), 720, 0.04, Math.sin(t * 5) * 0.7)
-  hiss('drift', 0.077, 3.519, 0.081, 0.43, 99, 1486)
-  hiss('convoy', 1.773, 2.23, 0.109, 0.318, 148, 2296)
-  hiss('sauna', 0.193, 1.941, 0.058, -0.525, 4521, 8841)
-  tone('spiral', 0.1, 5.1, 1250, 330, 0.035)
-  // Under water everything is low and round, with bubbles on top.
-  for (const id of ['reef', 'city']) {
-    hiss(id, 0, id === 'reef' ? 9.7 : 5.7, 0.09, 0, 60, 420)
-    for (let i = 0; i < (id === 'reef' ? 26 : 14); i++) {
-      const f = 420 + 260 * Math.sin(i * 2.7)
-      tone(id, 0.2 + i * 0.36 + 0.09 * Math.sin(i * 5), 0.09, f, f * 1.9, 0.035, 0.7 * Math.sin(i * 2))
+    if (lpf) {
+      const f = ctx.createBiquadFilter()
+      f.type = 'lowpass'
+      f.frequency.setValueAtTime(lpf, 0)
+      push(f)
     }
-  }
-  splash('reef', 0.02, 0.1)
-  for (const u of [0.13, 0.385, 0.64]) impact('seal', u * span('seal'), 96, 0.16, 0.1)
-  for (const id of ['carpark', 'station', 'city']) hiss(id, 0, 5.3, 0.03, 0, 80, 520)
-  for (let i = 0; i < 9; i++) impact('station', 0.3 + i * 0.55, 310, 0.03, 0.3)
-  engine('googol', 0.02, 9.4, 58, 46, 0.1)
-  hiss('googol', 2.6, 4.6, 0.05, -0.5, 120, 1400)
-  hiss('racks', 0, 5.42, 0.054, 0.36, 449, 3841)
-  hiss('elk', 1.79, 1.032, 0.121, -0.31, 583, 3689)
-  for (const f of [523, 659, 784]) tone('tide', 0.389, 1.39, f, f * 0.983, 0.034, 0.137)
-  hiss('tide', 0.212, 4.9, 0.1, 0.3, 120, 1900)
-  engine('skytrain', 0.3, 7.2, 55, 41, 0.1)
-  for (let i = 0; i < 10; i++) impact('skytrain', 3 + i * 0.244, i % 2 ? 78 : 94, 0.06, 0.2)
-  for (const [id, at0, n] of [
-    ['lobster', 0.3, 5],
-    ['skyfish', 1, 6],
-    ['poolrooms', 1.2, 6],
-    ['drift', 5.4, 8],
-    ['sauna', 0.8, 6],
-    ['chamber', 0.6, 8],
-    ['feast', 0.2, 8],
-    ['maquette', 0.8, 6],
-    ['racks', 0.4, 8],
-    ['pulse', 6.8, 8],
-    ['reef', 1.2, 8],
-    ['spiral', 0.3, 8],
-    ['lampposts', 0.3, 8],
-    ['tide', 3.4, 6],
-    ['skytrain', 5.2, 8],
-  ])
-    sparkle(id, at0, n)
-  hiss('shower', 0.27 * span('shower'), 2.4, 0.09, 0.3, 300, 3200)
-  for (let k = 0; k < l.length; k++) {
-    const peak = Math.max(Math.abs(l[k]), Math.abs(r[k]))
-    if (peak > 0.962) {
-      const g = 0.962 / peak
-      l[k] *= g
-      r[k] *= g
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(gain, 0)
+    push(g)
+    if (pan !== 0) {
+      const p = ctx.createStereoPanner()
+      p.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), 0)
+      push(p)
     }
+    tail.connect(master)
+    return { input: head, gainNode: g }
   }
+
+  // Schedule a trimmed one-shot CC0 clip with click-free fade-in / fade-out.
+  function oneshot(name, when, { offset = 0, dur = null, gain = 1, pan = 0, rate: pb = 1, lpf = null, hpf = null, fadeIn = 0.02, fadeOut = 0.06 } = {}) {
+    const buf = bank[name]
+    if (!buf) return
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    src.playbackRate.setValueAtTime(pb, 0)
+    const maxPlay = Math.max(0.02, (buf.duration - offset) / pb)
+    const playDur = Math.min(dur ?? maxPlay, maxPlay, Math.max(0.02, introEnd - when))
+    if (when < 0 || playDur <= 0.02) return
+
+    const { input, gainNode } = makeChain({ gain: 0, pan, lpf, hpf })
+    const fi = Math.min(fadeIn, playDur * 0.35)
+    const fo = Math.min(fadeOut, playDur * 0.45)
+    gainNode.gain.setValueAtTime(0.0001, when)
+    gainNode.gain.linearRampToValueAtTime(gain, when + fi)
+    gainNode.gain.setValueAtTime(gain, Math.max(when + fi, when + playDur - fo))
+    gainNode.gain.linearRampToValueAtTime(0.0001, when + playDur)
+
+    src.connect(input)
+    src.start(when, offset, playDur * pb)
+    src.stop(when + playDur + 0.02)
+  }
+
+  // Schedule a looping CC0 bed with optional custom envelope automation.
+  function looped(name, startAbs, endAbs, { offset = 0, gain = 1, pan = 0, rate: pb = 1, lpf = null, hpf = null, fadeIn = 0.08, fadeOut = 0.12 } = {}) {
+    const buf = bank[name]
+    if (!buf) return null
+    const dur = Math.min(endAbs, introEnd) - startAbs
+    if (dur <= 0.02) return null
+
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    src.loop = true
+    src.loopStart = 0.25
+    src.loopEnd = Math.max(0.5, buf.duration - 0.35)
+    src.playbackRate.setValueAtTime(pb, 0)
+
+    const { input, gainNode } = makeChain({ gain: 0, pan, lpf, hpf })
+    if (fadeIn > 0 || fadeOut > 0) {
+      const fi = Math.min(fadeIn, dur * 0.35)
+      const fo = Math.min(fadeOut, dur * 0.4)
+      gainNode.gain.setValueAtTime(0.0001, startAbs)
+      gainNode.gain.linearRampToValueAtTime(gain, startAbs + fi)
+      gainNode.gain.setValueAtTime(gain, Math.max(startAbs + fi, startAbs + dur - fo))
+      gainNode.gain.linearRampToValueAtTime(0.0001, startAbs + dur)
+    }
+
+    src.connect(input)
+    src.start(startAbs, offset)
+    src.stop(startAbs + dur + 0.03)
+    return { src, gainNode }
+  }
+
+  // Bring the wind in under the credit and match the gusts to the blowing snow.
+  if (bank['wind-storm'] || bank['wind-whistle']) {
+    const t0 = Math.max(0, aw0 - 1.8)
+    const t1 = introEnd
+    const stormLP = ctx.createBiquadFilter()
+    stormLP.type = 'lowpass'
+    stormLP.frequency.setValueAtTime(6200, t0)
+    const stormGain = ctx.createGain()
+    stormGain.gain.setValueAtTime(0.0001, t0)
+    stormLP.connect(stormGain).connect(master)
+
+    const addWindLayer = (name, layerGain, pb = 1) => {
+      const buf = bank[name]
+      if (!buf) return
+      const s = ctx.createBufferSource()
+      s.buffer = buf
+      s.loop = true
+      s.loopStart = 0.6
+      s.loopEnd = Math.max(1.2, buf.duration - 0.8)
+      s.playbackRate.setValueAtTime(pb, 0)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(layerGain, 0)
+      s.connect(g).connect(stormLP)
+      s.start(t0, 0.6)
+      s.stop(t1)
+    }
+    addWindLayer('wind-storm', 0.35, 1.0)
+    addWindLayer('wind-whistle', 0.21, 0.94)
+
+    const step = 0.05
+    for (let tAbs = t0; tAbs < t1 - 0.085; tAbs += step) {
+      const wind = gust(tAbs)
+      const intro = Math.min(1, (tAbs - t0) / (aw0 - t0)) ** 2
+      stormLP.frequency.linearRampToValueAtTime(2400 + 3600 * wind, tAbs)
+      stormGain.gain.linearRampToValueAtTime(intro * (0.44 + 0.61 * wind), tAbs)
+    }
+    stormGain.gain.linearRampToValueAtTime(0.0001, t1)
+  }
+
+  // 2. Human breathing, heavy snow-trudging panting, mid-forest startled breath.
+  // Groggy wake-up breathing (0.4 -> 6.6 s)
+  oneshot('breath-slow', aw0 + 0.4, { offset: 0.2, dur: 6.2, gain: 0.21, fadeIn: 0.5, fadeOut: 0.3 })
+  // Panicked breathing while looking around scared & finding the BMW keys (6.6 -> 24.4 s)
+  looped('breath-heavy', aw0 + 6.6, aw0 + 24.4, { offset: 0.0, gain: 0.22, rate: 0.96, fadeIn: 0.25, fadeOut: 0.2 })
+  // Heavy out-of-breath trudging through deep snow (24.6 -> 35.8 s, pauses during 3rd wolf gasp, resumes 36.5 -> the cut)
+  looped('breath-heavy', aw0 + 24.6, aw0 + 35.85, { offset: 4.5, gain: 0.28, rate: 1.04, fadeIn: 0.15, fadeOut: 0.12 })
+  // Second sharp startled male gasp on the closer mid-forest wolf howl (35.95 s)
+  oneshot('gasp-2', aw0 + 35.92, { gain: 0.32, fadeIn: 0.015, fadeOut: 0.08 })
+  looped('breath-heavy', aw0 + 36.55, introEnd, { offset: 11.2, gain: 0.29, rate: 1.08, fadeIn: 0.18, fadeOut: 0.35 })
+
+  // 3. Three distinct wild solitary wolf howls with stereo forest echo passes (`awaken`).
+  function wolfWithEcho(clip, offsetSec, dur, gain, pan, lpf) {
+    oneshot(clip, aw0 + offsetSec, { dur, gain, pan, lpf, fadeIn: 0.14, fadeOut: 0.55 })
+    oneshot(clip, aw0 + offsetSec + 0.42, { dur: dur * 0.9, gain: gain * 0.34, pan: -pan * 0.55, lpf: lpf * 0.58, fadeIn: 0.18, fadeOut: 0.6 })
+  }
+  wolfWithEcho('wolf-1', 6.15, 5.2, 0.88, -0.56, 2500) // primary eerie wolf howl (left-back)
+  wolfWithEcho('wolf-2', 9.2, 4.6, 0.52, 0.62, 1850) // distant answering howl (far right)
+  wolfWithEcho('wolf-3', 35.55, 5.0, 0.96, 0.64, 2900) // closer mid-forest howl (right)
+
+  // 4. Deep snow wake-up shifts, 62 m deep-snow trudging footsteps, and brushing snow-laden spruce twigs.
+  // Wake-up & kneeling shifts in snow
+  oneshot('snow-shifts', aw0 + 1.95, { offset: 0.05, dur: 0.65, gain: 0.34, pan: -0.15 })
+  oneshot('snow-shifts', aw0 + 3.65, { offset: 1.8, dur: 0.72, gain: 0.36, pan: 0.18 })
+  oneshot('snow-shifts', aw0 + 15.05, { offset: 4.7, dur: 0.65, gain: 0.32, pan: -0.12 })
+  oneshot('snow-shifts', aw0 + 19.35, { offset: 6.4, dur: 0.75, gain: 0.34, pan: 0.14 })
+
+  // Deep snow trudge toward the BMW M5 (24.6 -> 49.9 s, pausing cleanly during 3rd wolf freeze at 35.85 -> 37.25 s)
+  looped('snow-steps', aw0 + 24.6, aw0 + 35.88, { offset: 0.15, gain: 0.68, rate: 1.08, fadeIn: 0.08, fadeOut: 0.12 })
+  looped('snow-steps', aw0 + 37.25, introEnd, { offset: 12.4, gain: 0.74, rate: 1.12, fadeIn: 0.08, fadeOut: 0.18 })
+
+  // Brushing past snow-heavy spruce branches along the forest corridor
+  oneshot('twigs', aw0 + 29.8, { offset: 0.0, dur: 1.35, gain: 0.34, pan: -0.46, lpf: 4200 })
+  oneshot('twigs', aw0 + 42.6, { offset: 2.55, dur: 1.45, gain: 0.32, pan: 0.44, lpf: 4200 })
+
+  // 5. Crisp metallic BMW keys & keyring jingle at pickup beside the empty whiskey bottle (17.55 s).
+  oneshot('keys-jingle', aw0 + 17.52, { gain: 1.35, pan: 0.16, fadeIn: 0.02, fadeOut: 0.2 })
+
+  // 6. Spatialized pulsing car anti-theft alarm (20.8 -> the cut): faint & muffled at 62 m, loud & clear up close!
+  if (bank['car-alarm']) {
+    const aStart = aw0 + 20.8
+    const aEnd = introEnd
+    const src = ctx.createBufferSource()
+    src.buffer = bank['car-alarm']
+    src.loop = true
+    src.loopStart = 0.05
+    src.loopEnd = Math.max(1, bank['car-alarm'].duration - 0.05)
+
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(460, aStart)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, aStart)
+    src.connect(lp).connect(g).connect(master)
+
+    const step = 0.05
+    for (let tAbs = aStart; tAbs < aEnd - 0.08; tAbs += step) {
+      const tRel = tAbs - aStart
+      const w = walkProgress(20.8 + tRel)
+      const introFade = Math.min(1, tRel / 2.6)
+      const cut = 420 + w * w * 3200
+      const distGain = Math.max(0.0001, (0.036 + 0.165 * w ** 2.0) * introFade)
+      lp.frequency.setValueAtTime(cut, tAbs)
+      g.gain.setValueAtTime(distGain, tAbs)
+    }
+    g.gain.linearRampToValueAtTime(0.0001, aEnd)
+    src.start(aStart, 0.05)
+    src.stop(aEnd + 0.03)
+  }
+
+  return ctx.startRendering()
 }
