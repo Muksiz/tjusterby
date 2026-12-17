@@ -2,12 +2,12 @@
 
 Opens with a pre-rendered, high-detail first-person recreation of the game's dark snowy forest intro sequence
 (waking up beside an empty Whack Daniel's bottle and BMW keys in a howling blizzard, fleeing a distant wolf
-howl, finding the alarming BMW M5, and driving onto the E18 highway as the storm breaks into morning), then
+howl and finding the alarming BMW M5; the intro ends as he shuts himself in), then
 cuts into a long drive through a summer that keeps getting stranger.
-Render with the [shared film commands](../README.md#trailer). The picture runs 301.2 seconds (7,228 frames
+Render with the [shared film commands](../README.md#trailer). The picture runs 265.2 seconds (6,364 frames
 at 24 fps), cut independently of any song. Use `--q noaudio` for a silent export. Without that flag the film
-renders with CC0 sound effects (`sfx/`, see `sfx/CREDITS.md`) and BMW M5 cabin audio during the intro sequence
-(`presents` through `nightdrive`), leaving everything after `nightdrive` silent for music (or mixed with an
+renders with CC0 sound effects (`sfx/`, see `sfx/CREDITS.md`) during the intro sequence
+(`presents` through `awaken`), leaving everything after `awaken` silent for music (or mixed with an
 optional `--song`, keeping any song and scored video outside Git).
 
 ## Edit
@@ -19,26 +19,25 @@ with `bun run inspect` or `bun run preview-film` and `--film trailer`.
 | Start | Sections | Action |
 | ---: | --- | --- |
 | 0.00 | presents, title | Gupi Games Presents, then Tjusterby Tycoon |
-| 8.50 | awaken | First-person wake-up in a dark snowy blizzard beside Whack Daniel's & BMW keys, wolf howls, panicked look-around, key pickup, 62 m trek through snow toward the alarming M5 |
-| 62.50 | nightdrive | First-person inside the BMW M5 cockpit: cold start, snowy forest road, Borgå 70 km E18 ramp, storm clearing into a rose-gold winter morning |
-| 98.50 | letters, embers, lobster | An envelope, the sausage and dinner for one |
-| 106.00 | diorama, homestead | The model of the game and the village |
-| 112.25 | moose … tower | Eleven rapid painting and flash cuts |
-| 115.92 | drift | The intro driver crosses the bridge alone in the convertible |
-| 125.92 | blockade, flashfall | The farmers on the E18 and a flash of the falling man |
-| 129.50 | inlet, skyfish, poolrooms | A lake, an angler under a shoal and flooded baths |
-| 149.50 | eagle, convoy, rush, sauna | Eagle S off Sköldvik, the Näste trucks, the commuters and the lake |
-| 167.75 | smokesauna … redmoon | Six rapid painting cuts |
-| 169.75 | spring, summer, autumn, snowbound | One view of a village on the bay, 2.5 s for each season |
-| 179.75 | carpark, feast | Kungsporten after closing and the council's table |
-| 187.25 | cooling, clip, pulse | Googol's roof, a paperclip and the server aisle |
-| 202.50 | reef, city, radiogupi | Hammars on the sea floor, a flooded city and Radio Gupi on Teleberget |
-| 224.00 | riverhouses … kitchen | Eight rapid painting cuts |
-| 226.67 | spiral, lampposts | The man is still falling and the street lamps come on |
-| 236.67 | cruise | The raggare's old cars under a blood moon |
-| 244.17 | snigel, googol, nightrun | The petrol price, the finger to the data centre and the BMW M5 tearing down the E18 at night in summer |
-| 270.67 | station, fishladder, lift, skerries | Tjusterby C, Strömsberg's salmon ladder, a lift in the snow and a sailboat |
-| 293.67 | aurora | Northern lights over the bay with the M5, where the film ends |
+| 8.50 | awaken | First-person wake-up in a dark snowy blizzard beside Whack Daniel's & BMW keys, wolf howls, panicked look-around, key pickup, 62 m trek through snow to the alarming M5, ending as the door shuts |
+| 62.50 | letters, embers, lobster | An envelope, the sausage and dinner for one |
+| 70.00 | diorama, homestead | The model of the game and the village |
+| 76.25 | moose … tower | Eleven rapid painting and flash cuts |
+| 79.92 | drift | The intro driver crosses the bridge alone in the convertible |
+| 89.92 | blockade, flashfall | The farmers on the E18 and a flash of the falling man |
+| 93.50 | inlet, skyfish, poolrooms | A lake, an angler under a shoal and flooded baths |
+| 113.50 | eagle, convoy, rush, sauna | Eagle S off Sköldvik, the Näste trucks, the commuters and the lake |
+| 131.75 | smokesauna … redmoon | Six rapid painting cuts |
+| 133.75 | spring, summer, autumn, snowbound | One view of a village on the bay, 2.5 s for each season |
+| 143.75 | carpark, feast | Kungsporten after closing and the council's table |
+| 151.25 | cooling, clip, pulse | Googol's roof, a paperclip and the server aisle |
+| 166.50 | reef, city, radiogupi | Hammars on the sea floor, a flooded city and Radio Gupi on Teleberget |
+| 188.00 | riverhouses … kitchen | Eight rapid painting cuts |
+| 190.67 | spiral, lampposts | The man is still falling and the street lamps come on |
+| 200.67 | cruise | The raggare's old cars under a blood moon |
+| 208.17 | snigel, googol, nightrun | The petrol price, the finger to the data centre and the BMW M5 tearing down the E18 at night in summer |
+| 234.67 | station, fishladder, lift, skerries | Tjusterby C, Strömsberg's salmon ladder, a lift in the snow and a sailboat |
+| 257.67 | aurora | Northern lights over the bay with the M5, where the film ends |
 
 ## Cast and sets
 
@@ -47,9 +46,8 @@ also uses the intro car. The angler, two mechanics, falling man and lift passeng
 builder and `intro/gfx/hand.js`, with clothes and poses in `art/tailor.js` and `art/players.js`.
 
 `art/m5.js` ports the game's BMW M5 (G90) exterior and cockpit (`src/assets/vehicles/m5.js` and `cockpit.js`)
-to WebGL for `awaken`, `nightdrive`, `aurora` and `nightrun`, driven by `src/world/m5drive.js` (`art/openingTiming.js`)
-and scored in `nightdrive` with the game's `src/enginesound.js` cabin sound design in `sound.js` alongside CC0
-intro Foley in `foley.js` (`sfx/`). `art/port.js` builds the refinery, pier
+to WebGL for `awaken`, `aurora` and `nightrun`, the last driven by `src/world/m5drive.js` (`art/openingTiming.js`).
+The intro is scored with CC0 Foley in `foley.js` (`sfx/`); `buildGameM5Cockpit` is unused since `nightdrive` was cut. `art/port.js` builds the refinery, pier
 and ship for both sea and bridge views. `art/convoy.js` splits
 the game's tanker geometry into body and axle batches. If the Tinkercad export changes, check the
 shape numbers and axle centres there. `reels/afterHours.js` holds the new interiors, roof and night shots.

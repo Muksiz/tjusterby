@@ -1,6 +1,6 @@
 # Trailer Intro CC0 Sound Effects
 
-All audio files in this directory are dedicated to the public domain under **CC0 1.0 Universal (No Rights Reserved)** and trimmed/encoded to 48 kHz Ogg Vorbis for the trailer opening sequence (`title` tail, `awaken`, `nightdrive`).
+All audio files in this directory are dedicated to the public domain under **CC0 1.0 Universal (No Rights Reserved)** and trimmed/encoded to 48 kHz Ogg Vorbis for the trailer opening sequence (`title` tail and `awaken`).
 
 | File | Description | Source | License |
 | --- | --- | --- | --- |
@@ -8,7 +8,6 @@ All audio files in this directory are dedicated to the public domain under **CC0
 | `wind-whistle.ogg` | Whistling storm wind | BigSoundBank `#0155` (`https://bigsoundbank.com/whistling-of-the-wind-2-s0155.html`) | CC0 1.0 |
 | `breath-slow.ogg` | Slow male breathing | BigSoundBank `#2195` (`https://bigsoundbank.com/man-breathing-s2195.html`) | CC0 1.0 |
 | `breath-heavy.ogg` | Out-of-breath heavy male panting | BigSoundBank `#1103` (`https://bigsoundbank.com/breathless-man-s1103.html`) | CC0 1.0 |
-| `breath-sigh.ogg` | Deep relieved male mouth sigh | BigSoundBank `#1405` (`https://bigsoundbank.com/sigh-by-the-mouth-s1405.html`) | CC0 1.0 |
 | `gasp-2.ogg` | Startled male gasp | Freesound `#271245` (`https://freesound.org/s/271245/`) | CC0 1.0 |
 | `wolf-1.ogg`, `wolf-2.ogg`, `wolf-3.ogg` | Three distinct solitary wild wolf howls (Cooper Creek) | Freesound `#500646` (`https://freesound.org/s/500646/`) | CC0 1.0 |
 | `snow-steps.ogg` | Deep snow walking footsteps | BigSoundBank `#2890` (`https://bigsoundbank.com/footstep-in-the-snow-2-s2890.html`) | CC0 1.0 |
@@ -19,6 +18,3 @@ All audio files in this directory are dedicated to the public domain under **CC0
 | `car-unlock.ogg` | Key-fob unlock chirp & lock solenoid | Freesound `#68142` (`https://freesound.org/s/68142/`) | CC0 1.0 |
 | `car-door-open.ogg` | Exterior car door handle & opening | BigSoundBank `#1524` (`https://bigsoundbank.com/car-door-3-s1524.html`) | CC0 1.0 |
 | `car-door-slam.ogg` | Heavy interior car door slam | BigSoundBank `#0655` (`https://bigsoundbank.com/car-door-s0655.html`) | CC0 1.0 |
-| `start-button.ogg` | Physical electronic switch click | BigSoundBank `#0025` (`https://bigsoundbank.com/electronic-switch-s0025.html`) | CC0 1.0 |
-| `car-crank.ogg` | Car engine starter motor cranking | BigSoundBank `#0872` (`https://bigsoundbank.com/car-difficult-start-s0872.html`) | CC0 1.0 |
-| `wipers.ogg` | Interior stereo windshield wipers | BigSoundBank `#3111` (`https://bigsoundbank.com/windshield-wipers-slow-2-s3111.html`) | CC0 1.0 |

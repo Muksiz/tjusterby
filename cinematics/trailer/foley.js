@@ -1,5 +1,5 @@
 import { cuts } from './film.js'
-import { walkProgress, driveTelemetry } from './art/openingTiming.js'
+import { walkProgress } from './art/openingTiming.js'
 
 const cue = Object.fromEntries(cuts.map((c) => [c.id, c]))
 const SFX_BASE = '/cinematics/trailer/sfx/'
@@ -9,7 +9,6 @@ const CLIPS = [
   'wind-whistle',
   'breath-slow',
   'breath-heavy',
-  'breath-sigh',
   'gasp-2',
   'wolf-1',
   'wolf-2',
@@ -22,16 +21,13 @@ const CLIPS = [
   'car-unlock',
   'car-door-open',
   'car-door-slam',
-  'start-button',
-  'car-crank',
-  'wipers',
 ]
 
-// Renders the intro-only CC0 soundscape (`title` tail, `awaken`, `nightdrive`) into a stereo
-// AudioBuffer at `rate` Hz. Everything after `nightdrive.end` is left completely silent for music.
+// Renders the intro-only CC0 soundscape (`title` tail and `awaken`) into a stereo
+// AudioBuffer at `rate` Hz. Everything after `awaken.end` is left completely silent for music.
 export async function renderIntroFoley(rate = 48000) {
-  if (!cue.awaken || !cue.nightdrive) return null
-  const introEnd = cue.nightdrive.end
+  if (!cue.awaken) return null
+  const introEnd = cue.awaken.end
   const ctx = new OfflineAudioContext(2, Math.ceil(introEnd * rate), rate)
 
   const decoded = await Promise.all(
@@ -44,7 +40,6 @@ export async function renderIntroFoley(rate = 48000) {
   const bank = Object.fromEntries(decoded)
 
   const aw0 = cue.awaken.start
-  const nd0 = cue.nightdrive.start
   const doorCloseAbs = aw0 + 53.1
 
   const master = ctx.createGain()
@@ -170,14 +165,8 @@ export async function renderIntroFoley(rate = 48000) {
     const step = 0.05
     for (let tAbs = t0; tAbs <= t1; tAbs += step) {
       const awT = tAbs - aw0
-      const ndT = tAbs - nd0
       let stormEnv = 1
       if (awT < 0) stormEnv = Math.max(0, (awT + 1.8) / 1.8) ** 2 * 0.72
-      else if (ndT >= 0) {
-        const tel = driveTelemetry(ndT)
-        const endFade = ndT > 34.4 ? Math.max(0, (36 - ndT) / 1.6) : 1
-        stormEnv = (0.08 + 0.92 * tel.wind) * endFade
-      }
       const inCabin = tAbs >= doorCloseAbs ? Math.min(1, (tAbs - doorCloseAbs) / 0.14) : 0
       const gust = 0.84 + 0.16 * Math.sin(tAbs * 0.62) + 0.09 * Math.sin(tAbs * 1.48 + 1.2)
       const cut = 6200 * (1 - inCabin) + 320 * inCabin
@@ -188,7 +177,7 @@ export async function renderIntroFoley(rate = 48000) {
     stormGain.gain.linearRampToValueAtTime(0.0001, t1)
   }
 
-  // 2. Human breathing, heavy snow-trudging panting, mid-forest startled breath, and relieved cabin sigh.
+  // 2. Human breathing, heavy snow-trudging panting, mid-forest startled breath.
   // Groggy wake-up breathing (0.4 -> 6.6 s)
   oneshot('breath-slow', aw0 + 0.4, { offset: 0.2, dur: 6.2, gain: 0.21, fadeIn: 0.5, fadeOut: 0.3 })
   // Panicked breathing while looking around scared & finding the BMW keys (6.6 -> 24.4 s)
@@ -198,8 +187,6 @@ export async function renderIntroFoley(rate = 48000) {
   // Second sharp startled male gasp on the closer mid-forest wolf howl (35.95 s)
   oneshot('gasp-2', aw0 + 35.92, { gain: 0.32, fadeIn: 0.015, fadeOut: 0.08 })
   looped('breath-heavy', aw0 + 36.55, aw0 + 50.6, { offset: 11.2, gain: 0.29, rate: 1.08, fadeIn: 0.18, fadeOut: 0.35 })
-  // Deep relieved male exhale right after slamming the BMW door shut (nightdrive + 0.28 s)
-  oneshot('breath-sigh', nd0 + 0.28, { gain: 0.28, fadeIn: 0.04, fadeOut: 0.22 })
 
   // 3. Three distinct wild solitary wolf howls with stereo forest echo passes (`awaken`).
   function wolfWithEcho(clip, offsetSec, dur, gain, pan, lpf) {
@@ -264,39 +251,6 @@ export async function renderIntroFoley(rate = 48000) {
   oneshot('car-unlock', aw0 + 50.55, { gain: 0.72, pan: 0.08, fadeIn: 0.015, fadeOut: 0.12 })
   oneshot('car-door-open', aw0 + 51.42, { gain: 0.62, pan: -0.24, fadeIn: 0.015, fadeOut: 0.12 })
   oneshot('car-door-slam', aw0 + 53.02, { gain: 0.78, pan: -0.15, fadeIn: 0.01, fadeOut: 0.12 })
-
-  // 8. Inside the BMW M5 (`nightdrive`): Start button click -> starter crank -> stereo wipers.
-  oneshot('start-button', nd0 + 1.46, { gain: 0.72, pan: 0.16, fadeIn: 0.01, fadeOut: 0.08 })
-  oneshot('car-crank', nd0 + 1.62, { dur: 0.92, gain: 0.68, lpf: 2600, fadeIn: 0.02, fadeOut: 0.12 })
-
-  // Stereo interior windshield wipers synced to visual wiper stroke cadence (2.85 -> 28.6 s), fading as snow clears.
-  if (bank.wipers) {
-    const wStart = nd0 + 2.85
-    const wEnd = nd0 + 28.7
-    const src = ctx.createBufferSource()
-    src.buffer = bank.wipers
-    src.loop = true
-    src.loopStart = 0.15
-    src.loopEnd = Math.max(1, bank.wipers.duration - 0.2)
-    src.playbackRate.setValueAtTime(1.4, 0)
-
-    const g = ctx.createGain()
-    g.gain.setValueAtTime(0.0001, wStart)
-    src.connect(g).connect(master)
-
-    const step = 0.08
-    for (let tAbs = wStart; tAbs <= wEnd; tAbs += step) {
-      const ndT = tAbs - nd0
-      const snowAmt = driveTelemetry(ndT).snow
-      const fadeIn = Math.min(1, (tAbs - wStart) / 0.35)
-      const fadeOut = Math.min(1, (wEnd - tAbs) / 0.8)
-      const wg = Math.max(0.0001, 0.22 * (0.35 + 0.65 * snowAmt) * fadeIn * fadeOut)
-      g.gain.setValueAtTime(wg, tAbs)
-    }
-    g.gain.linearRampToValueAtTime(0.0001, wEnd)
-    src.start(wStart, 0.15)
-    src.stop(wEnd + 0.03)
-  }
 
   return ctx.startRendering()
 }
