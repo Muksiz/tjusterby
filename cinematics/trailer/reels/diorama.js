@@ -187,12 +187,12 @@ function airport(p) {
   slab(term, pane, 0, 4, 8.05, 53, 5.4, 0.2)
   for (let i = 0; i <= 26; i++) slab(term, steel, i * 2.04 - 26.5, 4, 8.25, 0.18, 5.6, 0.25)
   slab(term, 0xe2e2dc, 0, 8.6, 1.5, 60, 0.7, 22)
-  drum(a, 0xc9ccca, 596, 10, -44, 2.2, 20)
-  const cab = drum(a, pane, 596, 21.8, -44, 4.2, 3.4)
+  drum(a, 0xc9ccca, 522, 10, -46, 2.2, 20)
+  const cab = drum(a, pane, 522, 21.8, -46, 4.2, 3.4)
   cab.rotation.y = 0.2
-  drum(a, 0xe2e2dc, 596, 23.8, -44, 4.8, 0.6)
-  drum(a, 0xe2e2dc, 596, 19.8, -44, 3.8, 0.7)
-  rod(a, steel, 0.1, [596, 24, -44], [596, 30, -44])
+  drum(a, 0xe2e2dc, 522, 23.8, -46, 4.8, 0.6)
+  drum(a, 0xe2e2dc, 522, 19.8, -46, 3.8, 0.7)
+  rod(a, steel, 0.1, [522, 24, -46], [522, 30, -46])
 }
 // A twin-engined airliner, nose towards +x.
 function airliner(p) {
@@ -255,13 +255,13 @@ function model(env) {
   const p = env.set('clear', 'inside')
   mood(env, 'sunny', 0.051)
   const sky = env.sky.uniforms
-  sky.uSun.value.set(-0.74, 0.14, -1).normalize()
-  sky.uZenith.value.setHex(0x235292)
-  sky.uSunward.value.setHex(0xffc992)
-  sky.uHorizon.value.setHex(0x80b9da)
-  sky.uClouds.value = 0.49
-  sky.uCrisp.value = 0.84
-  sky.uExposure.value = 0.91
+  sky.uSun.value.set(-0.74, 0.18, -1).normalize()
+  sky.uZenith.value.setHex(0x1e4a8c)
+  sky.uSunward.value.setHex(0xffc98e)
+  sky.uHorizon.value.setHex(0x88bddc)
+  sky.uClouds.value = 0.44
+  sky.uCrisp.value = 0.86
+  sky.uExposure.value = 0.94
   // Keep the horizon beyond the edge of the miniature throughout the flight.
   const trees = rng(110)
   const pine = new T.ConeGeometry(1, 1, 6)
@@ -285,17 +285,18 @@ function model(env) {
     })
     edge.castShadow = edge.receiveShadow = false
   }
-  env.ambient = 0.72
-  p.add(new T.HemisphereLight(0xdfe8f0, 0x8a7d66, 0.75))
-  env.blur = 0.007
-  env.aperture = 0.016
+  env.ambient = 0.56
+  p.add(new T.HemisphereLight(0xdce8f6, 0x7c6e58, 0.68))
+  env.blur = 0.0065
+  env.aperture = 0.014
   env.key.intensity = 0
-  const sun = new T.DirectionalLight(0xfff0da, 2.9)
+  const sun = new T.DirectionalLight(0xffe9c9, 3.25)
   sun.castShadow = true
   sun.shadow.mapSize.set(4096, 4096)
   Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.4, bottom: -2.4, near: 0.1, far: 12 })
-  sun.shadow.bias = -0.0002
-  sun.shadow.normalBias = 0.003
+  sun.shadow.bias = -0.00035
+  sun.shadow.normalBias = 0.0055
+  sun.shadow.radius = 2.2
   p.add(sun, sun.target)
   const walnut = surfaceMat(0x3a2415, 'oak', 1, 0.4, 0.0008)
   slab(p, walnut, 7.6, -0.13, 1.95, 15.5, 0.36, 0.09)

@@ -33,7 +33,21 @@ export function roads(env, id) {
   }
   if (id === 'eagle') {
     const p = env.set('amber', 'sea', 60, 165)
-    mood(env, 'rose', 0.004)
+    mood(env, 'rose', 0.0038)
+    const U = env.sky.uniforms
+    U.uZenith.value.setHex(0x3e5274)
+    U.uHorizon.value.setHex(0xb89698)
+    U.uSunward.value.setHex(0xe2a482)
+    U.uGlow.value.setHex(0xd47c54).multiplyScalar(0.22)
+    env.ambient = 0.44
+    env.key.color.setHex(0xffcca0)
+    env.key.intensity = 2.65
+    env.scene.traverse((o) => {
+      if (o.material?.uniforms?.waterColor) {
+        o.material.uniforms.waterColor.value.setHex(0x102234)
+        o.material.uniforms.sunColor.value.setHex(0xffa458)
+      }
+    })
     port(env, p)
     const ship = node(p, 0, 0, -6)
     eagle(ship)
@@ -52,8 +66,15 @@ export function roads(env, id) {
     }
   }
   if (id === 'convoy') {
-    const p = env.set('clear', 'field', 51)
-    mood(env, 'sunny')
+    const p = env.set('amber', 'field', 51)
+    mood(env, 'golden', 0.0042)
+    const U = env.sky.uniforms
+    U.uZenith.value.setHex(0x3f628c)
+    U.uHorizon.value.setHex(0xcfb796)
+    U.uSunward.value.setHex(0xebb87c)
+    env.ambient = 0.44
+    env.key.color.setHex(0xffd4a4)
+    env.key.intensity = 2.7
     highway(p)
     const bank = node(p, -13, 0, -32)
     refinery(bank)

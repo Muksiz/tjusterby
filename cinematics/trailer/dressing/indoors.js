@@ -27,7 +27,6 @@ import {
   sin,
   cos,
   rng,
-  range,
   node,
   slab,
   oval,
@@ -266,34 +265,12 @@ function counter(p) {
   }
 }
 
-function poolrooms(p, env) {
-  // lane ropes, a ladder, towels, a ring and a sign or two
-  for (const x of [-1.2, 1.2])
-    for (let i = 0; i < 100; i++)
-      oval(p, i % 12 < 2 ? red : i % 2 ? cream : 0x3a6a8a, x, 0.015, 3 - i * 0.16, 0.035, 0.035, 0.07)
-  for (const z of [1.2, -7.8]) {
-    for (const s of [-0.18, 0.18])
-      tube(p, steel, 0.022, [-4.4, -0.4, z + s], [-4.4, 0.55, z + s], [-4.28, 0.85, z + s], [-4.12, 0.6, z + s])
-    for (let k = 0; k < 3; k++) slab(p, steel, -4.38, 0.12 + k * 0.2, z, 0.1, 0.025, 0.36)
-  }
-  for (let i = 0; i < 6; i++) {
-    const s = i % 2 ? 1 : -1,
-      z = 2.2 - i * 3.6
-    drum(p, steel, s * 4.42, 1.5, z, 0.012, 0.7, 'z')
-    slab(p, [0xc9bfa8, 0x7f929a, 0xa8605a][i % 3], s * 4.4, 1.22, z, 0.04, 0.58, 0.5, 0.012)
-  }
-  for (const z of [-1.5, -9.6, -12.6]) type(p, 'DJUP 1,40 M', 0.9, 0.2, 4.4, 2.1, z, '#1d4b80', '#e7ece2').rotation.y = -PI / 2
-  clock(p, -4.4, 2.6, -4.4, 0.34).rotation.y = PI / 2
-  // drain slots and grout lines along the walls
+function poolrooms(p) {
+  // Keep the swimming hall calm and empty: only clean architectural drain curbs along the walls.
   for (const s of [-1, 1]) {
     slab(p, 0xe7ede4, s * 4.42, 0.09, -22, 0.16, 0.09, 70, 0.02)
     slab(p, 0x2f6a70, s * 4.45, 0.62, -22, 0.02, 0.09, 70)
   }
-  const ring = hoop(p, finish(0xd9a23a, 0.4), 0.7, 0.05, -3.4, 0.28, 0.09, 'y')
-  env.tick.push((t) => {
-    ring.position.set(0.7 + 0.12 * sin(t * 0.4), 0.05 + 0.008 * sin(t * 1.7), -3.4 - 0.15 * cos(t * 0.3))
-    ring.rotation.z = t * 0.12
-  })
 }
 
 function sauna(p) {
@@ -420,38 +397,14 @@ function station(p) {
   type(p, 'NÖDTELEFON', 0.62, 0.15, -3.93, 1.9, 0.6, '#f2f2ec', '#1f6a44').rotation.y = PI / 2
   slab(p, 0x1f6a44, -3.9, 1.5, 0.6, 0.12, 0.5, 0.34, 0.03)
   const rand = rng(3)
-  instances(p, new T.CircleGeometry(1, 8).rotateX(-PI / 2), finish(0x3a3833, 0.6), 340, (o) => {
+  instances(p, new T.CircleGeometry(1, 8).rotateX(-PI / 2), finish(0x3a3833, 0.6), 45, (o) => {
     o.position.set(-3.8 + rand() * 6.4, 0.008, 8 - rand() * 40)
-    o.scale.setScalar(0.012 + rand() ** 4 * 0.05)
+    o.scale.setScalar(0.01 + rand() ** 4 * 0.03)
   }).castShadow = false
-  papers(p, [-3.3, 2, -9, 3], 6, { y: 0.008, w: 0.14, h: 0.2 })
 }
 
-function spiral(p, env) {
-  // portraits down the well, lamps between them
-  for (let i = 0; i < 26; i++) {
-    const a = i * 2.05 + 1.2,
-      y = -1.2 - i * 1.5
-    const at = node(p, 2.95 * sin(a), y, 2.95 * cos(a))
-    at.rotation.y = a + PI
-    picture(at, 0, 0, 0, 0.55, 0.42, i)
-    if (i % 3 === 0) sconce(at, 0.62, 0, 0.01)
-  }
-  // things that went over the rail with him
-  const rand = rng(17)
-  const loose = range(46, (i) => {
-    const q = node(p)
-    if (i < 34) slab(q, i % 3 ? 0xe9e3d2 : 0xc9bfa8, 0, 0, 0, 0.14, 0.003, 0.2)
-    else if (i < 40) slab(q, i % 2 ? 0x7a2a28 : 0x23477a, 0, 0, 0, 0.17, 0.045, 0.23, 0.01)
-    else oval(q, 0x8a6036, 0, 0, 0, 0.055, 0.035, 0.14)
-    return { q, a: rand() * tau, r: 0.3 + rand() * 0.66, y: -1 - rand() * 24, w: 0.6 + rand() * 2 }
-  })
-  env.tick.push((t) =>
-    loose.forEach(({ q, a, r, y, w }, i) => {
-      q.position.set(r * sin(a + t * 0.2), y - ((t * w) % 5), r * cos(a + t * 0.2))
-      q.rotation.set(t * w + i, i, t * w * 0.6)
-    }),
-  )
+function spiral() {
+  // Keep the stairwell uncluttered: only the spiral stairs and the falling man.
 }
 
 function lift(p, env) {

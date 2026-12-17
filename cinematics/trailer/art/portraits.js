@@ -2,7 +2,7 @@
 import { buildHead } from '../../intro/gfx/driver.js'
 import { PI, sin, node, finish, oval } from './workshop.js'
 
-export function portrait(body, id) {
+export function portrait(body, id, { glasses = true } = {}) {
   const cap = finish([0xa02c28, 0x243849, 0xdb8b21, 0x395453, 0x386f72][id % 5])
   const {
     head: face,
@@ -12,8 +12,8 @@ export function portrait(body, id) {
     {
       cap,
       capDark: finish(cap.color.clone().multiplyScalar(0.52)),
-      skin: finish(0xd99a7c),
-      skinSh: finish(0xb87a62),
+      skin: finish(0xd99a7c, 0.72),
+      skinSh: finish(0xb87a62, 0.78),
       hair: finish(id % 2 ? 0x764d32 : 0x433732),
       dark: finish(0x191719),
       white: finish(0xf2efe8),
@@ -21,6 +21,7 @@ export function portrait(body, id) {
       lip: finish(0x8a3a34),
     },
     null,
+    { glasses },
   )
   const head = node(body, 0, 0.65, 0)
   head.add(face)

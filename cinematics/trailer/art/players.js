@@ -8,7 +8,7 @@ const cloth = [0x304c62, 0xa94e2e, 0xbca069, 0x243146, 0x34615c, 0x694654, 0xd6d
 )
 
 const jeans = surfaceMat(0x29354a, 'linen', 3, 0.97, 0.002)
-const skin = new T.MeshLambertMaterial({ color: 0xd99a7c })
+const skin = new T.MeshStandardMaterial({ color: 0xd99a7c, roughness: 0.72, metalness: 0 })
 const profiles = new Map()
 function segment(p, m, r, w) {
   const key = [r, w].join()
@@ -73,7 +73,7 @@ function chain(root, start, length, material, r, leg, short, grip = false) {
   }
 }
 
-export function player(p, id = 0, style = 'summer') {
+export function player(p, id = 0, style = 'summer', opts = {}) {
   const root = node(p),
     shirt = ['skin', 'swim', 'briefs'].includes(style) ? skin : cloth[id]
   root.name = 'actor'
@@ -84,7 +84,7 @@ export function player(p, id = 0, style = 'summer') {
   oval(body, pants, 0, -0.014, 0, 0.182, 0.123, 0.123)
   waist(root, shorts)
   drum(body, skin, 0, 0.537, 0, 0.043, 0.164)
-  const { head, play } = portrait(body, id)
+  const { head, play } = portrait(body, id, opts)
   const arms = [-1, 1].map((s) =>
     chain(
       body,

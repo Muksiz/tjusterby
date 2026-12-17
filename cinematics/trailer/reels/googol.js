@@ -148,7 +148,14 @@ export function dataCentre(p) {
 
 function driveBy(env) {
   const p = env.set('clear', 'field', 62, 150)
-  mood(env, 'sunny', 0.0022)
+  mood(env, 'sunny', 0.0024)
+  const U = env.sky.uniforms
+  U.uZenith.value.setHex(0x366298)
+  U.uHorizon.value.setHex(0xc8d2d6)
+  U.uSunward.value.setHex(0xebd8b8)
+  env.ambient = 0.44
+  env.key.color.setHex(0xffe2bc)
+  env.key.intensity = 2.85
   env.noDOF = true
   highway(p)
   const fans = dataCentre(p)

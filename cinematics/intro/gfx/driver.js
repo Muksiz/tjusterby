@@ -386,7 +386,7 @@ export function buildDriver({ env, gesture = false }) {
   return d
 }
 
-export function buildHead(M, env) {
+export function buildHead(M, env, { glasses: wearGlasses = true } = {}) {
   // the head: kept simple. A rounded head, small nose, ears, eyes behind thin round glasses, a mouth that smiles,
   // fair hair showing under the hat
   const head = new THREE.Group(), face = new THREE.Group()
@@ -401,14 +401,16 @@ export function buildHead(M, env) {
     eye.position.set(.083, .008, sd * .034)
     face.add(eye)
   }
-  // the glasses: two thin round rims, a bridge, the arms back to the ears
-  const glasses = merge([
-    ...[-1, 1].map(sd => put(new THREE.TorusGeometry(.021, .0023, 8, 32), { x: .1, y: .008, z: sd * .035, ry: Math.PI / 2 })),
-    put(new THREE.CylinderGeometry(.0018, .0018, .028, 6), { x: .104, y: .012, rx: Math.PI / 2 }),
-    ...[-1, 1].map(sd => put(new THREE.CylinderGeometry(.0018, .0018, .1, 6), { x: .05, y: .01, z: sd * .07, rz: Math.PI / 2, ry: sd * .32 })),
-  ])
-  face.add(new THREE.Mesh(glasses, M.dark))
-  face.add(new THREE.Mesh(merge([-1, 1].map(sd => put(new THREE.CircleGeometry(.0205, 24), { x: .1, y: .008, z: sd * .035, ry: Math.PI / 2 }))), new THREE.MeshStandardMaterial({ color: 0xbfd8ff, transparent: true, opacity: .12, roughness: .05, metalness: .3, envMap: env, side: THREE.DoubleSide, depthWrite: false })))
+  if (wearGlasses) {
+    // the glasses: two thin round rims, a bridge, the arms back to the ears
+    const glasses = merge([
+      ...[-1, 1].map(sd => put(new THREE.TorusGeometry(.021, .0023, 8, 32), { x: .1, y: .008, z: sd * .035, ry: Math.PI / 2 })),
+      put(new THREE.CylinderGeometry(.0018, .0018, .028, 6), { x: .104, y: .012, rx: Math.PI / 2 }),
+      ...[-1, 1].map(sd => put(new THREE.CylinderGeometry(.0018, .0018, .1, 6), { x: .05, y: .01, z: sd * .07, rz: Math.PI / 2, ry: sd * .32 })),
+    ])
+    face.add(new THREE.Mesh(glasses, M.dark))
+    face.add(new THREE.Mesh(merge([-1, 1].map(sd => put(new THREE.CircleGeometry(.0205, 24), { x: .1, y: .008, z: sd * .035, ry: Math.PI / 2 }))), new THREE.MeshStandardMaterial({ color: 0xbfd8ff, transparent: true, opacity: .12, roughness: .05, metalness: .3, envMap: env, side: THREE.DoubleSide, depthWrite: false })))
+  }
   // fair hair under the hat: at the back and over the ears
   face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.099, 24, 12, -Math.PI * .45, Math.PI * .9, Math.PI * .3, Math.PI * .26), { sy: 1.08 }), M.hair))
   for (const sd of [-1, 1]) face.add(new THREE.Mesh(put(new THREE.SphereGeometry(.03, 12, 8), { x: .005, y: .03, z: sd * .082, sx: 1.4, sy: .9, sz: .5 }), M.hair))

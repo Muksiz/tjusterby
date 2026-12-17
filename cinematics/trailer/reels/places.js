@@ -109,9 +109,15 @@ function letters(env) {
 // Morning on the E18. The farmers have parked.
 function blockade(env) {
   const p = env.set('morning', 'field', 30)
-  mood(env, 'pale', 0.017)
+  mood(env, 'pale', 0.0185)
+  env.sky.uniforms.uZenith.value.setHex(0x637e9c)
+  env.sky.uniforms.uHorizon.value.setHex(0xc8cfd2)
+  env.sky.uniforms.uSunward.value.setHex(0xe2d4bc)
   env.noDOF = true
-  env.key.intensity = 1.6
+  env.ambient = 0.44
+  env.key.color.setHex(0xffe5c4)
+  env.key.intensity = 1.75
+  env.key.shadow.radius = 3.2
   highway(p)
   const second = node(p, 0, 0, -11.5)
   highway(second)
@@ -174,9 +180,9 @@ function blockade(env) {
     crew.forEach(({ drive, glow, lens, beam }, i) => {
       drive(0, 0.26)
       const k = E(u, 0.1 + 0.09 * lights[i], 0.14 + 0.09 * lights[i])
-      lens.color.set(0xffedcf).multiplyScalar(0.12 + 1.6 * k)
-      glow.forEach((m) => (m.material.opacity = 0.34 * k))
-      if (beam) beam.intensity = 7 * k
+      lens.color.set(0xffedcf).multiplyScalar(0.12 + 1.35 * k)
+      glow.forEach((m) => (m.material.opacity = 0.24 * k))
+      if (beam) beam.intensity = 4.8 * k
     })
     glide(cam, [[15, 1.05, 1.5], [-5, 2.5, -1], 38, 0], [[11, 1.5, 0.6], [-5, 2.75, -1], 38, 0], u)
     breathe(cam, t, 0.6)
@@ -353,11 +359,19 @@ function cutting(env) {
 // The driver in a convertible crosses the bridge. Sköldvik lies on the other side of the water.
 function drift(env) {
   const p = env.set('amber', 'sea', 14, 175)
-  mood(env, 'golden', 0.0034)
+  mood(env, 'golden', 0.0032)
+  const U = env.sky.uniforms
+  U.uZenith.value.setHex(0x3f5e84)
+  U.uHorizon.value.setHex(0xd4b68c)
+  U.uSunward.value.setHex(0xeab576)
+  U.uGlow.value.setHex(0xd68c48).multiplyScalar(0.22)
+  env.ambient = 0.46
+  env.key.color.setHex(0xffcfa0)
+  env.key.intensity = 2.6
   env.noDOF = true
   const deck = 8
   const concrete = ground(0x77746e, 0x8d8a83, 0x9a968d, 2.4)
-  const asphalt = finish(0x3a3b3d, 0.85)
+  const asphalt = finish(0x34363a, 0.58, 0.08)
   slab(p, concrete, 0, deck - 0.75, 0, 340, 0.5, 10.6)
   slab(p, concrete, 0, deck - 1.7, 0, 340, 1.6, 4.6)
   slab(p, asphalt, 0, deck - 0.46, 0, 340, 0.12, 8.6)
@@ -439,13 +453,14 @@ function drift(env) {
 // Platform 1 at Tjusterby C, under the ground. The escalators run; the train is not due yet.
 function station(env) {
   const p = env.set('room', 'inside')
-  mood(env, 'pale', 0.014)
-  env.scene.fog.color.set(0xc9c6ba)
+  mood(env, 'pale', 0.013)
+  env.scene.fog.color.set(0xbac4c6)
+  env.ambient = 0.34
   env.noDOF = true
   const pale = 0xd5d2c6
-  const stone = finish(0x9c988d, 0.32)
-  stone.opacity = 0.74
-  gloss(p, -0.2, 0, -24, 7.6, 76, stone, 0x909090)
+  const stone = finish(0x98958b, 0.28, 0.06)
+  stone.opacity = 0.68
+  gloss(p, -0.2, 0, -24, 7.6, 76, stone, 0x9ca4a8)
   for (let i = 0; i < 64; i++) slab(p, 0x8d8a80, -0.2, 0.004, 12 - i * 1.2, 7.6, 0.001, 0.008)
   for (let i = -3; i <= 3; i++) slab(p, 0x8d8a80, i * 1.2, 0.004, -24, 0.008, 0.001, 76)
   // the platform edge and the track
@@ -740,15 +755,16 @@ function carpark(env) {
   const p = env.set('blue', 'field', 30, 120)
   mood(env, 'late', 0.006)
   const U = env.sky.uniforms
-  U.uZenith.value.set(0x16233f)
-  U.uHorizon.value.set(0x5b6784)
-  U.uSunward.value.set(0xa98a80)
-  env.scene.fog.color.set(0x44506a)
+  U.uZenith.value.set(0x101c36)
+  U.uHorizon.value.set(0x525e7c)
+  U.uSunward.value.set(0xb68070)
+  env.scene.fog.color.set(0x3c4762)
+  env.ambient = 0.34
   env.noDOF = true
   env.key.intensity = 0
-  const wet = finish(0x33363b, 0.42, 0.05)
-  wet.opacity = 0.84
-  gloss(p, 0, 0.02, -2, 84, 46, wet, 0x8890a0)
+  const wet = finish(0x2c2f35, 0.36, 0.08)
+  wet.opacity = 0.81
+  gloss(p, 0, 0.02, -2, 84, 46, wet, 0x949cb0)
   const line = finish(0xb9bab4, 0.7)
   for (const z of [4.5, -7.5])
     for (let i = -14; i <= 14; i++) {
@@ -788,11 +804,11 @@ function carpark(env) {
       h - 1.2,
       0.235,
     )
-    slab(s, lit(0xf3e3c0, 0.62), 0, 1.6, 0.02, w * 0.6, 2.9, 0.06)
+    slab(s, lit(0xecd6a8, 0.44), 0, 1.6, 0.02, w * 0.6, 2.9, 0.06)
     for (let i = 0; i <= 8; i++) slab(s, iron, (i / 8 - 0.5) * w * 0.6, 1.6, 0.08, 0.07, 2.95, 0.08)
     slab(s, iron, 0, 2.45, 0.08, w * 0.6, 0.06, 0.08)
     slab(s, finish(paint, 0.6), 0, 3.25, 1.2, w * 0.66, 0.2, 2.5)
-    light(s, 0xffe3b4, 16, 0, 2.2, 2.4)
+    light(s, 0xffdba4, 19, 0, 2.2, 2.4)
   }
   const posts = [-24, -8, 8, 24].map((x) => [x, -1.5]).concat([-30, -17, 9.5, 24].map((x) => [x, 10.4]))
   posts.forEach(([x, z], i) => {
