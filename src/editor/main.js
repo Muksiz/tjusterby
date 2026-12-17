@@ -14,7 +14,7 @@ const { TransformControls } = await import('three/addons/controls/TransformContr
 const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js')
 const { MODELS } = await import('../assets/vehicles/models.js')
 const { sopbil } = await import('../assets/vehicles/rubbishTruck.js')
-const { carGeo } = await import('../assets/vehicles/car.js')
+const { carGeo, carRestGeo } = await import('../assets/vehicles/car.js')
 const { mesh, MAT } = await import('../world/kit.js')
 const { raggCar } = await import('../assets/vehicles/raggare.js')
 const { cruiserBody, cruiserRest, cruiserLamps, cruiserAmber } = await import('../assets/vehicles/cruiser.js')
@@ -26,7 +26,7 @@ const LIST = [
   ['Dump truck (IFK)', () => MODELS.dumper()], ['Tanker', () => MODELS.lastbil(0)],
   ['Bus', () => MODELS.buss()], ['Rubbish truck', () => sopbil()], ['Tractor', () => MODELS.traktor()],
   ['Tractor unit', () => MODELS.dragbil()], ['Low-loader', () => MODELS.lavett()], ['Excavator', () => MODELS.digger()], ['Ville\'s taxi', () => MODELS.ville()],
-  ['Car', () => { const g = new THREE.Group(); g.add(mesh(carGeo)); return g }],
+  ['Car', () => { const g = new THREE.Group(); g.add(mesh(carGeo), mesh(carRestGeo)); return g }],
   ['Train: Lok', () => MODELS.tagCar('lok', true)], ['Train: car with pantograph', () => MODELS.tagCar('vagnp')], ['Train: plain car', () => MODELS.tagCar('vagn')], ['Train: Bak', () => MODELS.tagCar('bak')],
   ['Train: freight car with pantograph', () => MODELS.tagCar('godsp')], ['Train: freight wagon', () => MODELS.tagCar('godsvagn')], ['Train: DV12 diesel', () => MODELS.tagCar('dv12', true)],
   // the raggare's yank (yank.js, from Tinkercad): at their meetups, and on the night cruise with its amber flashers

@@ -81,13 +81,13 @@ describe('car scale', () => {
     const lengths = []
     for (const [name, mod] of cars) {
       const sz = geoBox(mod).getSize(new THREE.Vector3())
-      // real-world car dimensions in metres: 3.5–5.6 m long, 1.25–1.55 m tall, 1.65–2.15 m wide
+      // real-world car dimensions in metres: 3.5–5.6 m long, 1.25–1.55 m tall, 1.65–2.3 m wide across the door mirrors
       expect(sz.x).toBeGreaterThan(3.5)
       expect(sz.x).toBeLessThan(5.6)
       expect(sz.y).toBeGreaterThan(1.25)
       expect(sz.y).toBeLessThan(1.55)
       expect(sz.z).toBeGreaterThan(1.65)
-      expect(sz.z).toBeLessThan(2.15)
+      expect(sz.z).toBeLessThan(2.3)
       // on the board (scaled by CAR_SIZE), a human (HUMAN_H) is taller than a car roof but shorter than half its length,
       // so a seated human (~0.55 * HUMAN_H torso+head) fits inside every car cabin
       expect(HUMAN_H).toBeGreaterThan(sz.y * CAR_SIZE)

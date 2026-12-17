@@ -3,11 +3,11 @@
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { rng } from './geo.js'
-import { box, MAT, instanced, lotMesh } from './kit.js'
+import { box, instanced, lotMesh } from './kit.js'
 import { baleGeo, baleMat } from '../assets/nature/bale.js'
 import { TJ, ROAD_UP, KUNGS_LOT } from './land.js'
 import { CAR_SIZE } from './vehicles.js'
-import { carGeo } from '../assets/vehicles/car.js'
+import { carParts } from '../assets/vehicles/car.js'
 
 // Kungsporten's car park in the site's frame (as KUNGS_LOT lays it out; its stores are drawn by places.js): up: how
 // high its top is over the ground (as a road's surface), depth: how deep its slab goes, under uneven ground
@@ -35,7 +35,7 @@ export function kungsportenLot({ up = ROAD_UP, depth = 1.6 } = {}) {
     cars.push({ x: X0 + (k + .5) * BAY + r.range(-.15, .15), y: up, z: row + r.range(-.25, .25), ry, s: CAR_SIZE, color })
   }
   g.add(instanced(new THREE.BoxGeometry(1, 1, 1), standardMat({ color: 0xe8e6df, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), stripes, { shadow: false }))
-  g.add(instanced(carGeo, MAT.vcShiny, cars))
+  g.add(carParts(cars))
   return g
 }
 

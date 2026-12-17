@@ -7,7 +7,7 @@ import { townhall } from '../src/assets/lovisa/townhall.js'
 import { pernaChurch } from '../src/assets/lovisa/pernaChurch.js'
 import { fort } from '../src/assets/lovisa/fort.js'
 import { plant } from '../src/assets/lovisa/plant.js'
-import { crane } from '../src/assets/lovisa/harbourCrane.js'
+import { crane, craneSlew, REACH } from '../src/assets/lovisa/harbourCrane.js'
 import { ship } from '../src/assets/lovisa/ship.js'
 import { dataCentre } from '../src/assets/lovisa/dataCentre.js'
 import { bags } from '../src/assets/lovisa/bags.js'
@@ -38,6 +38,20 @@ describe('Lovisa assets', () => {
     const portal = boxOf(c.children[0])
     expect(Math.abs(portal.min.x + portal.max.x) / 2).toBeLessThan(.5); expect(Math.abs(portal.min.z + portal.max.z) / 2).toBeLessThan(.5)
     expect(c.children[1].material.color.getHex()).toBe(0x2f6fb3)
+  })
+  test("Valkom's two cranes, 16 apart on the quay, never swing their booms across each other's", () => {
+    // (as lovisa.js stands them: the red at z -10, side -1, the blue at z 6, side 1; rotation.y turns +x towards -z)
+    const tip = (z, r) => z - REACH * Math.sin(r), mid = -2
+    let closest = Infinity
+    for (let t = 0; t < 200; t += .25) {
+      const a = tip(-10, craneSlew(-1, t, -10)), b = tip(6, craneSlew(1, t, 6))
+      expect(a).toBeLessThan(mid - 2); expect(b).toBeGreaterThan(mid + 2)
+      closest = Math.min(closest, b - a)
+    }
+    expect(closest).toBeGreaterThan(8)
+    // (and each still swings well out over the water and back)
+    const rs = Array.from({ length: 400 }, (_, i) => craneSlew(-1, i * .5))
+    expect(Math.max(...rs) - Math.min(...rs)).toBeGreaterThan(1)
   })
   test('a heap of rubbish bags: the same seed lays the same heap', () => {
     const pos = o => { const m = []; o.traverse(x => x.isInstancedMesh && m.push(...x.instanceMatrix.array)); return m }

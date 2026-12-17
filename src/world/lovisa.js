@@ -43,7 +43,7 @@ import { townhall } from '../assets/lovisa/townhall.js'
 import { pernaChurch } from '../assets/lovisa/pernaChurch.js'
 import { fort } from '../assets/lovisa/fort.js'
 import { plant } from '../assets/lovisa/plant.js'
-import { crane } from '../assets/lovisa/harbourCrane.js'
+import { crane, craneSlew } from '../assets/lovisa/harbourCrane.js'
 import { ship } from '../assets/lovisa/ship.js'
 import { dataCentre } from '../assets/lovisa/dataCentre.js'
 import { buildTable } from './table.js'
@@ -158,6 +158,8 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   const quay = seaward(L, SITES.harbour, [1, 0], -.5), berth = seaward(L, quay, [1, 0], -6)
   const cranes = [-10, 6].map((dz, i) => {
     const c = crane(i ? 0x2f6fb3 : 0xe91d2d), x = quay[0] - 6, z = quay[1] + dz
+    // (each swings its boom out over the ship and away from the other, never across into its reach: craneSlew)
+    c.userData.side = i ? 1 : -1
     c.position.set(x, Math.max(L.height(x, z), .6), z)
     harbour.add(c)
     return c
@@ -336,7 +338,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
       if (!still) waterLook.update(t)
       vehicles.update(t, dt, still, night)
       updateGoods(still ? 200 : t, night)
-      for (const c of cranes) c.userData.jib.rotation.y = Math.sin(t * .12 + c.position.z) * .9
+      for (const c of cranes) c.userData.jib.rotation.y = craneSlew(c.userData.side, t, c.position.z)
       if (!still) boats(t)
       gulls(t, night, still)
       // the crowd on the square sways and jumps, more when it riots

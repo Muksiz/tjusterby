@@ -6,7 +6,7 @@ import S from './golf.shapes.js'
 
 // the paint (white, tinted per car)
 export const paint = merge([
-  part(shape(S.paint1), 0xffffff, { x: .006, y: .77, z: 0 }), // obj_10, 0xff00ff in Tinkercad
+  part(shape(S.paint1), 0xffffff, { x: .006, y: .77, z: 0 }), // obj_6, 0xff00ff in Tinkercad
 ])
 
 // the second paint (white, tinted per car): none
@@ -14,25 +14,34 @@ export const paint2 = null
 
 // the body, in its own colours
 export const rest = merge([
-  part(shape(S.body1), 0xdde2e4, { x: 1.912, y: .554, z: 0 }), // obj_1
-  part(shape(S.body2), 0x2b2e31, { x: .407, y: 1.081, z: 0 }), // obj_6
-  part(shape(S.body3), 0x2b2e31, { x: .074, y: .417, z: 0 }), // obj_11
-  part(shape(S.body4), 0x2b2e31, { x: 0, y: .318, z: 0 }), // obj_5
-  part(shape(S.body5), 0x61676a, { x: -.009, y: .714, z: 0 }), // obj_3
-  part(shape(S.body6), 0x2b2e31, { x: -.53, y: 1.072, z: -.761 }), // obj_8
-  part(shape(S.body7), 0x2b2e31, { x: -.53, y: 1.072, z: .761 }), // obj_9
-  part(shape(S.body8), 0x2b2e31, { x: -1.725, y: 1.058, z: 0 }), // obj_7
-  part(shape(S.body9), 0xa7adb1, { x: -1.732, y: .217, z: -.47 }), // obj_2
-  part(shape(S.body10), 0xfefefe, { x: -1.857, y: .789, z: -.714 }), // obj_13
-  part(shape(S.body11), 0xfefefe, { x: -1.857, y: .789, z: .714 }), // obj_12
+  part(shape(S.body1), 0xdde2e4, { x: 1.912, y: .554, z: 0 }), // obj_13
+  part(shape(S.body2), 0x2b2e31, { x: 1.202, y: .318, z: -.718 }), // obj_16
+  part(shape(S.body3), 0xa7adb1, { x: 1.202, y: .318, z: -.718 }), // obj_18
+  part(shape(S.body4), 0x2b2e31, { x: 1.202, y: .318, z: .718 }), // obj_15
+  part(shape(S.body5), 0xa7adb1, { x: 1.202, y: .318, z: .718 }), // obj_17
+  part(shape(S.body6), 0x61676a, { x: .496, y: .954, z: 0 }), // obj_0
+  part(shape(S.body7), 0x2b2e31, { x: .407, y: 1.081, z: 0 }), // obj_10
+  part(shape(S.body8), 0x2b2e31, { x: .074, y: .417, z: 0 }), // obj_5
+  part(shape(S.body9), 0x61676a, { x: -.009, y: .714, z: 0 }), // obj_11
+  part(shape(S.body10), 0x2b2e31, { x: -.53, y: 1.072, z: -.761 }), // obj_8
+  part(shape(S.body11), 0x2b2e31, { x: -.53, y: 1.072, z: .761 }), // obj_7
+  part(shape(S.body12), 0x2b2e31, { x: -1.201, y: .318, z: -.718 }), // obj_20
+  part(shape(S.body13), 0xa7adb1, { x: -1.201, y: .318, z: -.718 }), // obj_22
+  part(shape(S.body14), 0x2b2e31, { x: -1.201, y: .318, z: .718 }), // obj_19
+  part(shape(S.body15), 0xa7adb1, { x: -1.201, y: .318, z: .718 }), // obj_21
+  part(shape(S.body16), 0x2b2e31, { x: -1.725, y: 1.058, z: 0 }), // obj_9
+  part(shape(S.body17), 0xa7adb1, { x: -1.732, y: .217, z: -.47 }), // obj_12
+  part(shape(S.body18), 0xe91d2d, { x: -1.856, y: .674, z: 0 }), // obj_23
+  part(shape(S.body19), 0xfefefe, { x: -1.857, y: .789, z: -.714 }), // obj_3
+  part(shape(S.body20), 0xfefefe, { x: -1.857, y: .789, z: .714 }), // obj_4
 ])
 
 // the headlights
 export const front = merge([
-  part(shape(S.head1), 0xffffff, { x: 1.912, y: .553, z: -.661 }), // obj_0_4
-  part(shape(S.head2), 0xffffff, { x: 1.912, y: .575, z: -.444 }), // obj_0_3
-  part(shape(S.head3), 0xffffff, { x: 1.912, y: .575, z: .444 }), // obj_0_2
-  part(shape(S.head4), 0xffffff, { x: 1.912, y: .553, z: .661 }), // obj_0_1
+  part(shape(S.head1), 0xffffff, { x: 1.912, y: .553, z: -.661 }), // obj_14_1
+  part(shape(S.head2), 0xffffff, { x: 1.912, y: .575, z: -.444 }), // obj_14_2
+  part(shape(S.head3), 0xffffff, { x: 1.912, y: .575, z: .444 }), // obj_14_4
+  part(shape(S.head4), 0xffffff, { x: 1.912, y: .553, z: .661 }), // obj_14_3
 ])
 
 // the daytime running lights (dimmer than the headlights): none
@@ -41,16 +50,28 @@ export const drl = null
 // the fog lights (lit dimly at night): none
 export const fog = null
 
+// the sign boards (a bus's route number display): none
+export const sign = null
+
 // the tail lights
 export const rear = merge([
-  part(shape(S.tail1), 0xff0000, { x: -1.857, y: .674, z: -.748 }), // obj_4_2
-  part(shape(S.tail2), 0xff0000, { x: -1.857, y: .674, z: .748 }), // obj_4_1
+  part(shape(S.tail1), 0xff0000, { x: -1.856, y: .674, z: -.757 }), // obj_24_1
+  part(shape(S.tail2), 0xff0000, { x: -1.856, y: .674, z: .757 }), // obj_24_2
 ])
 
-// the indicators
-export const blink = merge([
-  part(shape(S.blink1), 0xff8000, { x: 1.977, y: .394, z: -.758 }), // obj_14_1
-  part(shape(S.blink2), 0xff8000, { x: 1.977, y: .394, z: .758 }), // obj_15_1
-  part(shape(S.blink3), 0xff8000, { x: -1.857, y: .789, z: -.819 }), // obj_14_2
-  part(shape(S.blink4), 0xff8000, { x: -1.857, y: .789, z: .819 }), // obj_15_2
+// the indicators: orange groups with a lamp at an end (each side's turn signals, the side repeaters with them)
+export const indicators = merge([
+  part(shape(S.blink1), 0xff8000, { x: 1.977, y: .394, z: -.758 }), // obj_2_1
+  part(shape(S.blink2), 0xff8000, { x: 1.977, y: .394, z: .758 }), // obj_1_1
+  part(shape(S.blink3), 0xff8000, { x: -1.857, y: .789, z: -.819 }), // obj_2_2
+  part(shape(S.blink4), 0xff8000, { x: -1.857, y: .789, z: .819 }), // obj_1_2
 ])
+
+// the side markers: orange groups with no lamp at an end: none
+export const markers = null
+
+// the indicators: the two together
+export const blink = indicators || markers ? merge([indicators, markers]) : null
+
+// its axles (x): the front one, and the rearmost on the ground (a lifted axle not counted)
+export const AXLES = [1.202, -1.201]

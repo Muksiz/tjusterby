@@ -261,6 +261,11 @@ export function routeKit(L, out) {
 // The dump trucks' dirt roads (buildRoads, and the map: src/world/fleet.js): a haul track to each building
 // site in HAULS (shown from when its project is bought: haulRoads), and a tip site at each of TIPS, its spur, turning
 // patch and pile (grey gravel while a väglag's order is driven: tips)
+// the airport's project once which its earthworks are over: no dirt roads, digs or dump trucks there any more
+export const AIR_DONE = 'p_air3'
+// the haul roads shown (of ids, by project), done: the projects bought: each once its own is, but none of the airport's
+// once AIR_DONE is
+export const haulsShown = (ids, done) => ids.filter(id => done.includes(id) && !(done.includes(AIR_DONE) && id.startsWith('p_air')))
 export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
   // their haul tracks off the road ('field' pieces): a dirt road laid on the ground from where it leaves the road to the
   // site, with two ruts (shown from when its project is bought: haulRoads)
@@ -365,7 +370,12 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
   return {
     dirtRoad, piles, snowRoads,
     tips(grey) { for (const p of piles) p.traverse(m => { if (m.isMesh) m.material = grey ? gravelMat : earthMat }) },
-    haulRoads(done) { for (const g of haulG.values()) g.visible = false; for (const [id, g] of Object.entries(hauls)) if (done.includes(id)) g.visible = true },
+    // (each shown once its project is bought; the airport's all gone once its terminal stands, AIR_DONE: its dirt roads and
+    // its digs, the earthworks over)
+    haulRoads(done) {
+      for (const g of haulG.values()) g.visible = false
+      for (const id of haulsShown(Object.keys(hauls), done)) hauls[id].visible = true
+    },
   }
 }
 
