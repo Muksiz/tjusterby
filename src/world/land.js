@@ -2,6 +2,7 @@
 // the car parks, the depot, the tips and digs, the bus stops and Östbanan's tunnel. No three.js here.
 import { ROADS, AIR } from '../data.js'
 import { clamp, lerp, smooth, sampleCurve } from './geo.js'
+import { TYPES } from './roadgraph.js'
 
 // ---------- sites (map units) ----------
 export const PITCH = [34, 22]
@@ -100,7 +101,8 @@ export const SNIGEL_TANK = {
 export function snigelTankWays() {
   const T = SNIGEL_TANK, [e, o] = T.road, l = Math.hypot(o[0] - e[0], o[1] - e[1]), u = [(o[0] - e[0]) / l, (o[1] - e[1]) / l]
   // (a point on the road at x, side lanes over: -1 the near lane in, towards -z; 1 the far one out)
-  const lane = (x, side) => { const t = (x - e[0]) / u[0]; return [e[0] + u[0] * t - u[1] * 1.3 * side, e[1] + u[1] * t + u[0] * 1.3 * side] }
+  const off = TYPES.vag.lane
+  const lane = (x, side) => { const t = (x - e[0]) / u[0]; return [e[0] + u[0] * t - u[1] * off * side, e[1] + u[1] * t + u[0] * off * side] }
   const cubic = (a, da, b, db, k0, k1) => {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])), B = [a[0] + da[0] * k0, a[1] + da[1] * k0], C = [b[0] - db[0] * k1, b[1] - db[1] * k1]
     return Array.from({ length: n + 1 }, (_, i) => {

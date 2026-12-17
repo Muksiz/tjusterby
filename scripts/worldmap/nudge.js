@@ -302,18 +302,24 @@ export function joinDragsbyRamp(N) {
   ramp.pts = keep
 }
 
-// Leave a grass verge beside Hornhattulavägen. The houses are on the local
-// road's side, so ease the motorway into the forest between its crossings.
+// Leave a grass verge beside Hornhattulavägen (and Nya Borgåvägen near the western edge, and Hjortronstigen beside
+// the Mörskomvägen ramp). The houses are on the local road's side by Hornhattula, so ease the motorway into the forest
+// between its crossings.
 export function separateHornhattula(N) {
+  const ease = (p, cx, cz, R, dx, dz) => {
+    const r = Math.hypot(p[0] - cx, p[1] - cz)
+    if (r >= R) return
+    const k = .5 + .5 * Math.cos(Math.PI * r / R)
+    p[0] += dx * k
+    p[1] += dz * k
+  }
   for (const seg of Object.values(N.segs)) {
-    if (seg.type !== 'motorvag') continue
-    for (const p of seg.pts) {
-      const r = Math.hypot(p[0] - 1504, p[1] - 237)
-      if (r >= 48) continue
-      const k = .5 + .5 * Math.cos(Math.PI * r / 48)
-      p[0] -= 3.8 * k
-      p[1] -= 2.2 * k
+    if (seg.type === 'motorvag') for (const p of seg.pts) {
+      ease(p, 1504, 237, 48, -3.8, -2.2)
+      ease(p, 1495, 268, 70, -4.0, -2.3)
     }
+    if (seg.street === 'Nya Borgåvägen') for (const p of seg.pts) ease(p, -190, 1521, 45, -1.8, -1.8)
+    if (seg.street === 'Hjortronstigen') for (const p of seg.pts) ease(p, 1750, 35, 48, 2.0, 5.5)
   }
 }
 

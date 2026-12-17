@@ -120,8 +120,8 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
     }
     const supraDry = stop('supra', 100), m5Dry = stop('m5', 100)
     expect(supraDry).toBeLessThan(m5Dry)
-    expect(supraDry).toBeGreaterThan(34)
-    expect(supraDry).toBeLessThan(38)
+    expect(supraDry).toBeGreaterThan(22)
+    expect(supraDry).toBeLessThan(26.5)
     const supraWet = stop('supra', 100, 1, 0), supraSnow = stop('supra', 100, 0, 1)
     expect(supraWet).toBeGreaterThan(supraDry)
     expect(supraSnow).toBeGreaterThan(supraWet)

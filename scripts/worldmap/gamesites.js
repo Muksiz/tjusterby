@@ -19,7 +19,7 @@ import { oldToLatLon } from '../../src/world/scale.js'
 const SPEC = {
   station: { r: 26 }, depot: { r: 34 }, schakt: { r: 32 }, strom: { r: 16, shore: true }, rink: { r: 14 }, party: { r: 8 },
   swim: { r: 16, real: 'Borgå simhall' }, busA: { r: 3, road: 'by' }, busB: { r: 3, road: 'by' }, townhall: { r: 10 },
-  cathedral: { r: 16, fixed: true }, manor: { r: 12 }, borgaSt: { r: 24, real: 'Borgå järnvägsstation' }, refSign: { r: 4, road: 'by' },
+  cathedral: { r: 16, fixed: true }, manor: { r: 12 }, borgaSt: { r: 24, real: 'Borgå järnvägsstation' }, refSign: { r: 5, road: 'by' },
   bar: { r: 12, with: ['barFace', 'barScreen'] }, kungsporten: { r: 34, fixed: true },
   snigel: { r: 24, real: 'St1 Porvoo Kuninkaanportti' }, haxGarage: { r: 12 },
   // (not at the real Biltema: Kungsporten's stores stand there on this map, and Biltema is a store of its own beside them,

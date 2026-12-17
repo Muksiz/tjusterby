@@ -17,9 +17,9 @@
 // with a stop at each end, cusps) and leaves the way it came.
 import { Path, clamp, lerp } from './geo.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
-import { wayOk } from './roadgraph.js'
+import { TYPES, wayOk } from './roadgraph.js'
 
-const LANE = { e18: 1.5, road: 1.3 }
+const LANE = { e18: TYPES.motorvag.fast, road: TYPES.vag.lane }
 // (each street's speed, opts.limit: speeds.js; without it, the E18's and the rest's)
 const SPEED = { e18: 26, road: 15 }
 const BUDGET = 1600

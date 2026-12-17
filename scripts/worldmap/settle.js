@@ -24,7 +24,7 @@ export const CENTRE = [1770, 360], CENTRE_R = 125
 // the town: cells of TOWN_CELL units with at least TOWN_DENSE real buildings in them and those round them
 export const TOWN_CELL = 20, TOWN_DENSE = 30
 // between two streets running the same way, in the centre and further out
-const SPACING = [15.5, 18]
+const SPACING = [17.5, 18]
 const HOMES = new Set(['house', 'detached', 'residential', 'apartments', 'terrace', 'semidetached_house', 'yes', 'farm', 'cabin', 'bungalow', 'allotment_house', 'dormitory'])
 
 // Town mixes (homeStyles.js, and the plain 'house', 'red' and 'block')

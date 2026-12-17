@@ -10,6 +10,7 @@ import { lastbil, KINGPIN } from '../src/assets/vehicles/tanker.js'
 import { Path, sampleCurve } from '../src/world/geo.js'
 import { radiusAt } from '../src/world/corners.js'
 import { SNIGEL_TANK as T, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD as Y, snigelTankWays } from '../src/world/land.js'
+import { TYPES } from '../src/world/roadgraph.js'
 
 const K = .7
 // how far a point is inside an island (> 0) or outside it (< 0): the rectangles and the shop's disc
@@ -72,14 +73,14 @@ describe("Snigel's yard", () => {
   })
   test('the tankers turn in off Snigels infart and out onto it in long curves, never tighter than 7.5', () => {
     for (const w of [W.inn, W.out]) for (let i = 1; i < w.length - 1; i++) expect(radiusAt(w, i)).toBeGreaterThan(7.5)
-    // (each from the street's own lane: in off the near one, out onto the far one, 1.3 either side of its middle)
-    expect(Math.hypot(W.inn[0][0] - W.leave[0], W.inn[0][1] - W.leave[1])).toBeCloseTo(1.3, 5)
-    expect(Math.hypot(W.out.at(-1)[0] - W.join[0], W.out.at(-1)[1] - W.join[1])).toBeCloseTo(1.3, 5)
+    // (each from the street's own lane: in off the near one, out onto the far one, TYPES.vag.lane either side of its middle)
+    expect(Math.hypot(W.inn[0][0] - W.leave[0], W.inn[0][1] - W.leave[1])).toBeCloseTo(TYPES.vag.lane, 5)
+    expect(Math.hypot(W.out.at(-1)[0] - W.join[0], W.out.at(-1)[1] - W.join[1])).toBeCloseTo(TYPES.vag.lane, 5)
   })
   test("between the lot and Snigels infart a tanker takes no more room than on the road: the apron is the road's width (#316)", () => {
     const [e, o] = T.road, l = Math.hypot(o[0] - e[0], o[1] - e[1]), u = [(o[0] - e[0]) / l, (o[1] - e[1]) / l]
     const off = ([x, z]) => Math.abs((x - e[0]) * -u[1] + (z - e[1]) * u[0])
-    const lane = (x, side) => { const t = (x - e[0]) / u[0]; return [e[0] + u[0] * t - u[1] * 1.3 * side, e[1] + u[1] * t + u[0] * 1.3 * side] }
+    const lane = (x, side) => { const t = (x - e[0]) / u[0]; return [e[0] + u[0] * t - u[1] * TYPES.vag.lane * side, e[1] + u[1] * t + u[0] * TYPES.vag.lane * side] }
     // (each from or on to the street a way along it, as driven; the street's own: a tanker in its lane on the straight)
     const road = Math.max(...sweep([lane(60, -1), lane(30, -1)]).map(off))
     const sin = sweep([lane(T.leave + 25, -1), ...W.inn]).filter(p => p[0] < 40), pts = [...sin, ...sweep([...W.out, lane(T.join + 25, 1)]).filter(p => p[0] < 40)], inN = sin.length

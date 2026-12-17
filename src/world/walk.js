@@ -26,14 +26,14 @@ export const KMH = 1.35 * 3.6
 // drops as the walker's; bounce: how much of its speed a car keeps backwards off a wall it hits head on
 export const CAR = {
   id: 'm5', awd: true,
-  r: .95, axle: 1.35, wheelbase: 2.7, top: M5.top / KMH, back: 7, rev: 4.5, brake: 10.36 * 3.6 / KMH, brakeFade: .00025,
+  r: .95, axle: 1.35, wheelbase: 2.7, top: M5.top / KMH, back: 7, rev: 4.5, brake: 15.0 * 3.6 / KMH, brakeFade: .00012,
   coast: 1.2, drag: .0025, steer: .62, steerV: 9.0, grip: 16.0, steerQuick: 1.08, rideScale: 1, squatScale: 1,
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8,
 }
 // Toyota GR Supra 3.0 (A90): shorter wheelbase, lighter RWD coupe, sharper brakes and cornering grip.
 export const SUPRA_CAR = {
   id: 'supra', awd: false,
-  r: .88, axle: 1.11, wheelbase: 2.223, top: SUPRA.top / KMH, back: 7, rev: 4.5, brake: 10.72 * 3.6 / KMH, brakeFade: .00018,
+  r: .88, axle: 1.11, wheelbase: 2.223, top: SUPRA.top / KMH, back: 7, rev: 4.5, brake: 15.8 * 3.6 / KMH, brakeFade: .00009,
   coast: 1.05, drag: .0022, steer: .65, steerV: 10.5, grip: 17.5, steerQuick: 1.22, rideScale: 1.16, squatScale: .72,
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .74,
 }

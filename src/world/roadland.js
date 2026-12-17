@@ -40,7 +40,11 @@ export function groundOf(list, { natural, wet = () => 0, rings = [], pads = [] }
     const w = (nd.ring.ro + FLARE_REACH) * 2, a = Object.assign([nd.x, nd.z], { y: nd.y, w }), b = Object.assign([nd.x + .01, nd.z], { y: nd.y, w })
     return { line: [a, b], w, disc: true }
   })
-  const beds = roadBeds([...list, ...discs, ...pads], 12, natural), all = roadBeds(list, 12)
+  const ringRoad = rings.map(nd => {
+    const w = nd.ring.ro * 2, a = Object.assign([nd.x, nd.z], { y: nd.y, w }), b = Object.assign([nd.x + .01, nd.z], { y: nd.y, w })
+    return { line: [a, b], w, disc: true }
+  })
+  const beds = roadBeds([...list, ...discs, ...pads], 12, natural), all = roadBeds([...list, ...ringRoad], 12)
   // (in a lake or river the ground is not raised: under a bridge the water runs on, beside a road its bank stays; eased
   // over the shore)
   const height = (x, z) => { const nat = natural(x, z), h = beds.heightAt(nat, x, z); return h > nat ? h - (h - nat) * Math.min(1, wet(x, z) * 2.5) : h }
