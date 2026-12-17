@@ -362,7 +362,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
 export const createCar = (x, z, y, h = 0) => ({
-  x, y, z, h, v: 0, accel: 0, wheelKmh: 0, abs: false, launched: false, squirmT: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
+  x, y, z, h, v: 0, accel: 0, gSmooth: 0, wheelKmh: 0, abs: false, launched: false, squirmT: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
   pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(),
   impVx: 0, impVz: 0, yawRate: 0,
   airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
@@ -533,6 +533,10 @@ function moveStep(car, input, dt, env) {
   const limit = (braking ? brake : CAR.grip * spinGrip) * car.grip
   const a = hand ? 0 : clamp(demand, -limit, limit)
   car.accel = a
+  // Smooth G-force feel that ignores brief torque dips during gear shifts so the car and camera never jerk on shifts
+  const steadyDemand = crashed ? 0 : carAccel(fIn, v, car.box.pedal * (car.box.launch ? 1.075 : 1) * dmgPull)
+  const steadyA = hand ? 0 : clamp(steadyDemand, -limit, limit)
+  car.gSmooth += (steadyA - car.gSmooth) * (1 - Math.exp(-dt * 4.5))
   // ABS engages under hard braking near the tyre grip limit above ~14 km/h
   car.abs = !crashed && !hand && braking && Math.abs(v) * KMH > 14 && Math.abs(demand) >= limit * .85
   // (gas held at the top speed keeps it there)
@@ -691,8 +695,8 @@ function settle(car, env, dt) {
   const yf = env.surface.at(car.x + fx * ax, car.z + fz * ax, top), yb = env.surface.at(car.x - fx * ax, car.z - fz * ax, top)
   const yr = env.surface.at(car.x + rx * CAR.side, car.z + rz * CAR.side, top), yl = env.surface.at(car.x - rx * CAR.side, car.z - rz * CAR.side, top)
   const y = (yf + yb) / 2
-  // Longitudinal weight transfer: squat nose-up under hard acceleration, dive nose-down under braking
-  const squat = car.crashed ? 0 : clamp((car.accel || 0) * .009, -.052, .048)
+  // Longitudinal weight transfer: smooth rear squat under acceleration, nose dive under braking (no shift jerk)
+  const squat = car.crashed ? 0 : clamp((car.gSmooth || 0) * .0075, -.045, .04)
   const pitch = Math.atan2(yf - yb, CAR.wheelbase) + squat
   const roll = Math.atan2(yr - yl, CAR.side * 2)
   car.bounced = false
@@ -766,10 +770,10 @@ export function chaseStep(cam, car, dt, env) {
     cam.rate += ((car.vy ?? 0) - cam.rate) * (1 - Math.exp(-CHASE.rise * dt))
     cam.base = spring(cam.base, cam.vb, car.y, cam.rate, CHASE.ride, dt); cam.vb = _sp.v
   }
-  // behind the car, turned round it by the orbit, raised by the tilt; a little further back at speed and under hard acceleration (G-force pull)
+  // behind the car, turned round it by the orbit, raised by the tilt; a little further back at speed and under smooth acceleration
   const a = cam.yaw + Math.PI + cam.orbit, bx = Math.cos(a), bz = -Math.sin(a)
   const sp = Math.min(1, Math.abs(car.v) * KMH / FAR_AT)
-  const gPull = car.crashed ? 0 : clamp((car.accel || 0) / CAR.grip, -.35, 1) * .55
+  const gPull = car.crashed ? 0 : clamp((car.gSmooth || 0) / CAR.grip, -.25, 1) * .32
   const dist = CHASE.back * (1 + CHASE.far * sp * sp) + gPull
   const back = dist * Math.cos(cam.tilt), up = CHASE.up + dist * Math.sin(cam.tilt)
   const px = car.x, py = cam.base + CHASE.look, pz = car.z

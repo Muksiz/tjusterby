@@ -205,7 +205,7 @@ export function createFirstPerson(o) {
     const heat = car.box.heat
     car.box = createBox()
     car.box.heat = heat
-    car.v = car.accel = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
+    car.v = car.accel = car.gSmooth = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
     car.abs = car.launched = false
   }
   // in (the car near the walker, or one brought beside them) or out (by the driver's door)
@@ -488,7 +488,7 @@ export function createFirstPerson(o) {
       emitWheelSpray(simDt)
       if (inside && mode === 'drive') {
         interior.update(car, dt, o.night())
-        const gHead = o.reduce ? 0 : Math.max(0, Math.min(1, (car.accel || 0) / 10)) * .035
+        const gHead = o.reduce ? 0 : Math.max(0, Math.min(1, (car.gSmooth || 0) / 10)) * .025
         const vib = o.reduce || !(car.spin > .15) ? 0 : Math.sin(frames * 2.7) * car.spin * .006
         camera.position.set(-.26 - gHead, 1.273 + vib, -.36).multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)
         euler.set(-.22 - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
@@ -506,9 +506,9 @@ export function createFirstPerson(o) {
       shake = Math.max(0, shake - dt * 3.6)
     }
     eyes.pos.copy(camera.position); eyes.quat.copy(camera.quaternion)
-    // Subtle G-force FOV punch under hard acceleration in chase view
+    // Subtle G-force FOV punch under smooth hard acceleration in chase view (no shift jump)
     const driveFov = !o.reduce && mode === 'drive' && !inside && car
-      ? FOV.drive + Math.max(0, Math.min(1, (car.accel || 0) / 10)) * 3.8
+      ? FOV.drive + Math.max(0, Math.min(1, (car.gSmooth || 0) / 10)) * 2.8
       : FOV[mode]
     // the move from where the camera was
     if (blend.t < 1) {
