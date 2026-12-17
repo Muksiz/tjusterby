@@ -224,8 +224,8 @@ export function createFirstPerson(o) {
   }
   // Keep the engine warm and idling, without a stored shift, launch or pop.
   function parkCar() {
-    const { heat, charge, mode, dsc, creep } = car.box
-    car.box = Object.assign(createBox(car.box.rnd, car.kind), { heat, charge, mode, dsc, creep })
+    const { heat, charge, dsc } = car.box
+    car.box = Object.assign(createBox(car.box.rnd, car.kind), { heat, charge, dsc })
     car.v = car.accel = car.gSmooth = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
     car.abs = car.launched = false
     car.chirp = car.split = 0

@@ -81,9 +81,8 @@ describe('Toyota GR Supra (A90) 3D model', () => {
 })
 
 describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
-  function flatOut(seconds, launch = true, mode = 1) {
+  function flatOut(seconds, launch = true) {
     const car = createCar(0, 0, 0, 0, 'supra')
-    car.box.mode = mode
     if (launch) for (let i = 0; i < 60; i++) driveStep(car, { f: 1, s: 0, handbrake: true }, DT, env)
     const at = {}, gears = [1]
     let most = 0
@@ -91,24 +90,24 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
       driveStep(car, { f: 1, s: 0 }, DT, env)
       const kmh = car.v * KMH
       most = Math.max(most, kmh)
-      for (const k of [100, 200, 249.9]) if (at[k] === undefined && kmh >= k) at[k] = t
+      for (const k of [100, 200, 284.9]) if (at[k] === undefined && kmh >= k) at[k] = t
       if (car.box.gear !== gears.at(-1)) gears.push(car.box.gear)
     }
     return { car, at, gears, most }
   }
 
-  test('matches factory GR Supra 3.0 acceleration (0–100 ~3.97 s launch, 0–200 ~14.2 s, 250 km/h limiter)', () => {
-    const { at, gears, most, car } = flatOut(35, true)
+  test('matches GR Supra 3.0 acceleration (0–100 ~3.97 s launch, 0–200 ~14 s, 285 km/h top speed)', () => {
+    const { at, gears, most, car } = flatOut(55, true)
     expect(at[100]).toBeGreaterThan(3.85)
     expect(at[100]).toBeLessThan(4.1)
-    expect(at[200]).toBeGreaterThan(13.8)
-    expect(at[200]).toBeLessThan(14.8)
-    expect(at[249.9]).toBeLessThan(30)
-    expect(most).toBeLessThanOrEqual(250 + 1e-9)
-    expect(gears).toEqual([1, 2, 3, 4, 5, 6])
+    expect(at[200]).toBeGreaterThan(13.6)
+    expect(at[200]).toBeLessThan(14.6)
+    expect(at[284.9]).toBeLessThan(50)
+    expect(most).toBeLessThanOrEqual(285 + 1e-9)
+    expect(SUPRA_CAR.top * KMH).toBeCloseTo(285, 9)
+    expect(gears).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(car.box.rpm).toBeLessThan(SUPRA.redline)
-    expect(flatOut(6, false, 1).at[100]).toBeGreaterThan(at[100])
-    expect(flatOut(6, false, 0).at[100]).toBeGreaterThan(flatOut(6, false, 1).at[100])
+    expect(flatOut(6, false).at[100]).toBeGreaterThan(at[100])
   })
 
   test('brakes shorter than the heavy M5 on dry asphalt and scales on wet and snow', () => {
@@ -128,40 +127,36 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
     expect(supraSnow).toBeGreaterThan(supraWet)
   })
 
-  test('pure turbocharged ICE: never enters EV mode, builds boost and triggers BOV flutter on lift-off', () => {
+  test('pure turbocharged ICE: builds boost with no hybrid battery or regen', () => {
     const car = createCar(0, 0, 0, 0, 'supra')
     expect(car.box.charge).toBe(0)
     for (let i = 0; i < 40; i++) driveStep(car, { f: .36, s: 0 }, DT, env)
-    expect(car.box.electric).toBe(false)
     expect(car.box.motor).toBe(0)
     for (let i = 0; i < 90; i++) driveStep(car, { f: 1, s: 0 }, DT, env)
     expect(car.box.boost).toBeGreaterThan(.85)
-    expect(car.box.bov).toBe(0)
     driveStep(car, { f: 0, s: 0 }, DT, env)
-    expect(car.box.bov).toBeGreaterThan(.3)
     expect(car.box.regen).toBe(0)
     expect(car.box.charge).toBe(0)
   })
 
-  test('V toggles Normal/Sport, T cycles VSC ON/TRK/VSC OFF, and RWD breaks loose more eagerly in TRK/VSC OFF', () => {
+  test('V toggles VSC ON/OFF, removed keys are ignored, and RWD breaks loose more eagerly with VSC OFF', () => {
     const b = createBox(() => .5, 'supra')
-    expect(b.mode).toBe(1) // Sport default
-    driveKey(b, 'KeyV')
-    expect(b.mode).toBe(0) // Normal
-    driveKey(b, 'KeyV')
-    expect(b.mode).toBe(1) // Sport
-    driveKey(b, 'KeyT')
-    expect(b.dsc).toBe(1) // TRK
-    driveKey(b, 'KeyT')
-    expect(b.dsc).toBe(2) // VSC OFF
-    driveKey(b, 'KeyT')
+    expect(b.dsc).toBe(0) // VSC ON default
+    expect(driveKey(b, 'KeyV')).toBe(true)
+    expect(b.dsc).toBe(1) // VSC OFF
+    expect(driveKey(b, 'KeyV', true)).toBe(true)
+    expect(b.dsc).toBe(1)
+    expect(driveKey(b, 'KeyV')).toBe(true)
     expect(b.dsc).toBe(0) // VSC ON
+    for (const code of ['KeyT', 'KeyG', 'KeyM', 'KeyZ', 'KeyX']) {
+      expect(driveKey(b, code)).toBe(false)
+    }
     expect(rpmAt(100, 1, SUPRA)).toBeGreaterThan(rpmAt(100, 2, SUPRA))
     expect(SUPRA_RATIOS).toHaveLength(8)
 
     function cornerSlip(kind) {
       const c = createCar(0, 0, 0, 0, kind)
-      c.box.dsc = 2
+      c.box.dsc = 1
       c.v = 14
       let maxSlip = 0
       for (let i = 0; i < 45; i++) {
@@ -204,7 +199,8 @@ describe('Supra cockpit & first-person car selector', () => {
       update(car, .1)
     }
     expect(labels.has('SUPRA')).toBe(true)
-    expect(labels.has('SPORT')).toBe(true)
+    expect(labels.has('SPORT')).toBe(false)
+    expect(labels.has('NORMAL')).toBe(false)
     expect(labels.has('VSC ON')).toBe(true)
     expect(labels.has('BOOST')).toBe(true)
     expect(labels.has('I6 TURBO  0.0 BAR')).toBe(true)
@@ -288,7 +284,7 @@ describe('Supra audio banks & engine sound profile', () => {
     }
   })
 
-  test('engine sound switches cleanly between M5 and Supra banks with turbo BOV flutter and no EV whine', async () => {
+  test('engine sound switches cleanly between M5 and Supra banks with smooth turbo rush and no squeal or EV whine', async () => {
     const sources = [], requests = []
     const param = () => ({ value: 0, setTargetAtTime(v) { this.value = v } })
     function node() {
@@ -314,13 +310,16 @@ describe('Supra audio banks & engine sound profile', () => {
     sound.update(supra)
     expect(m5Voices.every(s => s.end)).toBe(true)
     expect(requests).toEqual(['m5:exterior', 'supra:exterior'])
-    // BOV flutter voice exists (Q = 5.5) and rises when box.bov > 0
-    const bovNode = sources.find(s => s.to.Q?.value === 5.5)
-    expect(bovNode).toBeTruthy()
+    // Supra uses a soft low-Q turbo bandpass (Q = 1.8) with no high-Q BOV squeal voice
+    const supraSources = sources.slice(m5Voices.length)
+    const turboNode = supraSources.find(s => s.to?.Q?.value === 1.8)
+    expect(turboNode).toBeTruthy()
+    expect(supraSources.some(s => s.to?.Q?.value === 5.5)).toBe(false)
     supra.box.boost = .9
-    supra.box.bov = .8
+    supra.box.rpm = 5500
     sound.update(supra)
-    expect(bovNode.to.to.gain.value).toBeGreaterThan(0)
+    expect(turboNode.to.to.gain.value).toBeGreaterThan(0)
+    expect(turboNode.to.to.gain.value).toBeLessThan(.07)
     // Cabin bank loads independently on view switch
     sound.update(supra, true)
     await Promise.resolve()

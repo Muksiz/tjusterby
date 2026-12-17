@@ -81,7 +81,7 @@ test('switching view keeps the same driven car and restores its exterior on exit
   expect(reflection.visible).toBe(false)
   fp.toggleView()
   car.box.charge = .54
-  car.box.mode = 2
+  car.box.dsc = 1
   car.box.rpm = 4500
   car.box.launch = true
   fp.toggleCar()
@@ -90,7 +90,7 @@ test('switching view keeps the same driven car and restores its exterior on exit
   expect(fp.engineDistance).toBeGreaterThan(0)
   expect(car.box.rpm).toBe(750)
   expect(car.box.charge).toBe(.54)
-  expect(car.box.mode).toBe(2)
+  expect(car.box.dsc).toBe(1)
   expect(car.box.launch).toBe(false)
   expect(fp.cockpit).toBe(false)
   expect(model.userData.exterior.visible).toBe(true)
@@ -117,7 +117,7 @@ test('the M5 cluster uses English for all driving conditions and surfaces', () =
     Object.assign(car, { surface, wet, winter })
     update(car, .1)
   }
-  expect(labels).toEqual(new Set(['km/h', 'D1', 'M5', 'RPM', 'SPORT', 'DSC ON', 'V8  80%', 'POWER', 'Dry', 'Wet', 'Snow',
+  expect(labels).toEqual(new Set(['km/h', 'D1', 'M5', 'RPM', 'DSC ON', 'V8  80%', 'POWER', 'Dry', 'Wet', 'Snow',
     'Asphalt', 'Gravel', 'Off-road', 'GRIP', 'SLIP']))
 })
 

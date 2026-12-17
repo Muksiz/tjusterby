@@ -1,8 +1,8 @@
 """Rebuild the Supra inline-6 turbo banks with Python 3, NumPy and FFmpeg.
 
-python3 scripts/supraaudio.py ~/Downloads/supra.webm
-The timestamps and engine orders are specific to this 660.36 s recording,
-capturing the high-revving inline-6 howl from 800 RPM idle up to 8,000+ RPM.
+python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a
+The timestamps and engine orders are specific to this 224.1 s AutoTopNL GR Supra
+(A90 3.0 B58) recording (YouTube ID IRSOhLklUdc).
 """
 import json
 import subprocess
@@ -31,11 +31,12 @@ def loop(audio, centre, hz, slope, cycles, rpm, seconds, rng, cutoff):
     segment = audio[start:int(times[-1] * RATE) + 2]
     samples = np.interp(times * RATE - start, np.arange(len(segment)), segment)
 
-    # Roll off low mic rumble while keeping the singing inline-6 upper harmonics.
+    # Roll off mic rumble and reduce cabin wind/road hiss just like the M5 bank.
     f = np.fft.rfftfreq(len(samples), 1 / RATE)
     response = np.minimum(1, (f / 42)**3) / (1 + (f / cutoff)**6)
     samples = np.fft.irfft(np.fft.rfft(samples) * response, len(samples))
 
+    # The source accelerates through most bands in less than a second.
     # Overlap grains at whole engine cycles, preserving inline-6 firing order
     # while varying their start and duration. Wrap the overlaps around both ends.
     count = round(seconds * rpm / 120)
@@ -62,42 +63,42 @@ def pop(audio, start, cutoff):
     pos = round(start * RATE)
     samples = audio[pos:pos + round(RATE * BANK["popSeconds"])]
     f = np.fft.rfftfreq(len(samples), 1 / RATE)
-    response = np.minimum(1, (f / 95)**2) / (1 + (f / cutoff)**4)
+    response = np.minimum(1, (f / 85)**2) / (1 + (f / cutoff)**4)
     samples = np.fft.irfft(np.fft.rfft(samples) * response, len(samples))
     t = np.arange(len(samples)) / RATE
-    samples *= np.minimum(1, t / .004) * np.exp(-t / .048)
+    samples *= np.minimum(1, t / .005) * np.exp(-t / .052)
     samples[-500:] *= np.linspace(1, 0, 500)
     return samples / np.max(np.abs(samples))
 
 
 # In bank order: centre (seconds), cycles per second (rpm / 120), slope, usable cycles.
-# Exterior uses bright, screaming exhaust/open-air passages up to 8,000+ RPM;
-# cabin uses distinct interior passages with crisp upper-mid inline-6 presence.
+# Exterior draws from the rear bumper-mic runs and idle (111-126 s);
+# cabin draws from the interior Autobahn acceleration and coastdown runs (33-48, 89-99, 167-196 s).
 EXTERIOR = [
-    (82.30, 8.13, 0, 9),
-    (25.73, 9.69, 2.7, 3), (568.48, 14.56, 1.5, 5), (608.48, 21.12, 5.0, 7),
-    (656.28, 26.97, 0.8, 18), (656.98, 27.45, 0.9, 20), (57.18, 37.13, 3.0, 12),
-    (303.73, 39.33, 3.0, 19), (165.12, 43.35, 2.8, 15), (63.08, 45.91, 6.5, 12),
-    (108.28, 51.89, 21.6, 18), (108.73, 57.62, 17.8, 16), (107.73, 59.23, 12.1, 16),
-    (653.18, 66.44, 5.0, 18),
-    (219.23, 11.34, -2.0, 4), (386.38, 21.28, -1.5, 14), (57.83, 29.96, -4.3, 12),
-    (393.68, 36.76, -5.1, 20), (303.23, 44.45, -20.1, 12), (109.98, 55.92, -5.9, 15),
-    (109.48, 60.88, -20.0, 17),
+    (119.45, 6.73, 0, 5),
+    (120.55, 9.40, 3.6, 4), (121.10, 13.63, 4.2, 4), (121.45, 18.32, 11.3, 6),
+    (121.70, 21.49, 18.2, 6), (112.02, 25.80, 17.4, 7), (112.18, 29.86, 35.8, 6),
+    (112.32, 33.84, 21.4, 8), (112.50, 38.15, 25.5, 8), (124.72, 42.00, 9.1, 14),
+    (125.18, 45.74, 10.7, 14), (122.50, 50.18, 30.7, 9), (122.68, 54.69, 21.7, 10),
+    (123.35, 56.93, -1.1, 26),
+    (118.60, 8.52, -1.2, 5), (117.30, 18.47, -10.5, 6), (116.55, 26.63, -9.2, 8),
+    (115.85, 33.94, -5.8, 10), (114.90, 40.92, -4.6, 16), (125.95, 46.67, -0.8, 14),
+    (123.98, 55.35, -36.7, 7),
 ]
 CABIN = [
-    (325.70, 6.95, 0, 10),
-    (324.83, 11.23, 1.0, 3), (606.98, 15.77, 3.0, 14), (340.62, 19.35, 4.3, 18),
-    (375.23, 26.31, 5.0, 20), (375.73, 29.07, 6.7, 20), (56.73, 35.77, 2.7, 20),
-    (33.48, 37.98, 7.3, 20), (100.88, 42.17, 23.1, 14), (463.62, 48.75, 14.6, 13),
-    (474.78, 52.15, 4.2, 20), (62.38, 55.64, 13.0, 15), (102.12, 59.82, 2.6, 20),
-    (101.58, 60.73, 3.8, 17),
-    (515.93, 11.77, -4.4, 4), (658.78, 20.70, -0.5, 13), (187.78, 28.93, -3.2, 10),
-    (357.88, 37.79, -6.7, 10), (187.03, 41.03, -10.0, 14), (102.53, 59.52, -5.4, 16),
-    (333.73, 50.86, -17.7, 14),
+    (33.60, 5.62, 0, 6),
+    (167.31, 9.42, 22.0, 2), (167.46, 14.80, 18.0, 3), (167.62, 17.92, 10.4, 5),
+    (167.95, 21.49, 17.0, 6), (168.18, 26.52, 32.4, 6), (35.42, 29.93, 42.0, 6),
+    (168.38, 34.71, 40.0, 7), (35.60, 39.15, 45.0, 6), (89.65, 43.22, 1.4, 10),
+    (176.40, 46.37, 2.6, 18), (186.40, 50.19, 0.8, 26), (191.00, 54.11, 0.6, 28),
+    (195.60, 56.78, 0.5, 28),
+    (46.85, 10.40, -1.0, 5), (40.50, 19.30, -2.0, 8), (47.65, 29.00, -3.5, 10),
+    (44.50, 33.92, -1.0, 16), (41.80, 37.05, -1.1, 18), (39.32, 48.97, -9.0, 8),
+    (99.28, 52.22, -45.0, 7),
 ]
-# Transient onsets in the exhaust crackles and shift pops.
-POPS = [39.52, 40.15, 63.48, 125.97, 126.60, 163.16, 227.82, 231.89,
-        254.59, 255.41, 333.30, 430.91, 454.40, 455.79, 457.14, 500.42]
+# Transient onsets in the stationary exterior revs and exhaust crackles.
+POPS = [12.31, 20.60, 21.75, 23.01, 25.84, 128.65, 129.48, 130.94,
+        131.41, 132.27, 133.71, 134.99, 137.41, 138.84, 147.92, 150.07]
 
 
 def bake(audio, cabin):
@@ -105,23 +106,21 @@ def bake(audio, cabin):
     sources = CABIN if cabin else EXTERIOR
     assert len(layers) == len(sources) and len(POPS) == BANK["pops"]
     rng = np.random.default_rng(2090)
-    # Keep cabin cutoff higher (4200 Hz vs M5's 2200 Hz) so the inline-6 scream
-    # and turbo induction remain crisp inside the lighter sports coupe.
-    clips = [loop(audio, *source, rpm, duration, rng, 4200 if cabin else 16000)
+    clips = [loop(audio, *source, rpm, duration, rng, 2400 if cabin else 15000)
              for source, (rpm, duration) in zip(sources, layers)]
     if cabin:
         # Keep the steady inline-6 firing harmonics (rpm / 20 Hz), damping
-        # off-order rumble while preserving crisp sports-coupe cabin texture.
+        # off-order rumble and high-frequency cabin hiss while leaving natural texture.
         idle = clips[0]
         f = np.fft.rfftfreq(len(idle), 1 / RATE)
         firing = BANK["idle"][0] / 20
         harmonics = np.exp(-.5 * ((f / firing - np.rint(f / firing)) * firing / 1.5)**2)
-        response = (.24 + .76 * harmonics) / (1 + (f / 260)**4)
+        response = (.22 + .78 * harmonics) / (1 + (f / 210)**4)
         idle = np.fft.irfft(np.fft.rfft(idle) * response, len(idle))
         energy = np.fft.irfft(np.fft.rfft(idle**2) * np.exp(-.5 * (f / 2)**2), len(idle))
         idle /= np.sqrt(energy + .1 * energy.mean())
-        clips[0] = idle * (.14 / idle.std())
-    clips.extend(pop(audio, t - .012, 950 if cabin else 16000) for t in POPS)
+        clips[0] = idle * (.135 / idle.std())
+    clips.extend(pop(audio, t - .012, 620 if cabin else 15000) for t in POPS)
     name = "cabin" if cabin else "exterior"
     pcm = .97 * np.tanh(np.concatenate(clips))
     with wave.open(str(OUTPUT / f"supra-{name}.wav"), "wb") as wav:

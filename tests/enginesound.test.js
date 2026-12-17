@@ -176,14 +176,14 @@ test('parked idle fades with distance and returns without doubling the engine', 
   expect(idle.end).toBeGreaterThan(0)
 })
 
-test('electric starts silence the V8, kickdown wakes it and DSC softens it', async () => {
+test('V8 stays active in Sport Plus and DSC torque cut softens engine output', async () => {
   const { sound, car, sources } = fixture()
   sound.update(car)
   await Promise.resolve()
   const voices = () => sources.filter(s => s.buffer === 'exterior' && s.loop && !s.end)
   boxStep(car.box, 0, .36, .1)
   sound.update(car)
-  expect(voices()).toHaveLength(0)
+  expect(voices().length).toBeGreaterThan(0)
   boxStep(car.box, 5, 1, .1)
   sound.update(car)
   const before = voices()[0].to.gain.value
