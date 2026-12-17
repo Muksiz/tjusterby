@@ -1,68 +1,58 @@
-// 96 BPM gives exactly 15 frames per beat. Round absolute cues so pairs of
-// eighth notes alternate 8/7 frames without pushing the next downbeat late.
+// Measured quarter-note spacing of the local recording. Keep the audio
+// sample-accurate and snap only the absolute picture cues to 24 fps.
 const fps = 24
-export const beat = 60 / 96
+const beat = 0.6766
+export const musicStart = 54
+export const duration = 180
+export const onBeat = (count) => musicStart + count * beat
+export const beatAt = (t) => (t - musicStart) / beat
+
+// The Boys of Summer, 4:51 recording. Each row gives the destination
+// beat, the source time in seconds and the crossfade length in seconds.
+export const passages = [
+  [0, 0.325, 0],
+  [48, 78.795, 0.09],
+  [73, 141.715, 0.4],
+  [137, 249.985, 0.22],
+]
+
 const opening = [
   [0, 'presents'],
-  [4, 'awaken', 0.07, 0.16, 0.32, 0.45, 0.68, 0.88, 0.96],
+  [4, 'awaken', 0.07, 0.16, 0.32, 0.35, 0.37, 0.46, 0.68, 0.88, 0.99],
 ]
-export const musicStart = 58
-export const duration = musicStart + 182
 
-// [start beat from first piano note, set, ...fractions to sample for review]
+// [beat from the first hi-hat, set, ...fractions to sample for review]
 const score = [
   [0, 'diorama', 0.06, 0.28, 0.5, 0.72, 0.95],
-  // Snare, then descending toms. Land on the driver with the full band.
-  [12, 'moose'],
-  [13, 'coffee'],
-  [13.5, 'tractor'],
-  [14, 'perch'],
-  [14.5, 'buoy'],
+  // Cut on the guitar attacks, then land on the bridge with the bass.
+  [10, 'moose'],
+  [10.75, 'coffee'],
+  [12, 'tractor'],
+  [12.5, 'perch'],
+  [14, 'buoy'],
   [15, 'tower'],
   [16, 'drift', 0.1, 0.38, 0.66, 0.94],
-  [28, 'blockade', 0.1, 0.5, 0.95],
-  [33, 'flashfall'],
-  [34, 'rush'],
-  [40, 'carpark', 0.1, 0.85],
-  [48, 'eagle', 0.2, 0.75],
-  [56, 'convoy', 0.11, 0.42, 0.81],
-  [64, 'inlet', 0.15, 0.85],
-  [72, 'skyfish', 0.12, 0.63, 0.9],
-  [84, 'poolrooms', 0.12, 0.85],
-  // The mix loses its high end at the waterline. Resurface on the sax.
-  [96, 'reef', 0.08, 0.4, 0.7, 0.95],
-  [112, 'city', 0.1, 0.5, 0.9],
-  [120, 'radiogupi', 0.08, 0.26, 0.52, 0.88],
-  [130, 'sauna', 0.2, 0.85],
-  [136, 'spring'],
-  [138, 'summer'],
-  [140, 'autumn'],
-  [142, 'snowbound'],
-  [144, 'cooling', 0.15, 0.85],
-  [152, 'clip'],
-  [156, 'pulse', 0.1, 0.55, 0.95],
-  [168, 'feast'],
-  // The opening fill returns just before the guitar solo.
-  [172, 'riverhouses'],
-  [173, 'oldstreet'],
-  [173.5, 'oldbridge'],
-  [174, 'snowtown'],
-  [174.5, 'lakeisland'],
-  [175, 'redmoon'],
-  [176, 'googol', 0.12, 0.4, 0.65, 0.92],
-  [192, 'spiral', 0.15, 0.85],
-  [199, 'lampposts', 0.15, 0.6, 0.95],
-  [206, 'snigel', 0.15, 0.52, 0.64, 0.85],
-  [216, 'cruise', 0.15, 0.45, 0.65, 0.9],
-  [224, 'nightrun', 0.12, 0.25, 0.48, 0.62, 0.9],
-  [234, 'station', 0.1, 0.84],
-  [244, 'lift', 0.15, 0.66, 0.88],
-  // The last hit is on 252. Hold on the passenger until the piano returns.
-  [256, 'skerries', 0.2, 0.8],
-  [266, 'aurora', 0.14, 0.52, 0.88],
-  [282, 'title'],
+  [26, 'blockade', 0.1, 0.5, 0.95],
+  [32, 'carpark', 0.1, 0.5, 0.85],
+  [40, 'eagle', 0.2, 0.75],
+  [48, 'convoy', 0.11, 0.42, 0.81],
+  [55, 'skyfish', 0.12, 0.63, 0.9],
+  [64, 'poolrooms', 0.12, 0.85],
+  [73, 'reef', 0.08, 0.4, 0.7, 0.95],
+  [88, 'radiogupi', 0.08, 0.26, 0.52, 0.88],
+  [96, 'cooling', 0.15, 0.85],
+  [102, 'clip'],
+  [104, 'pulse', 0.1, 0.55, 0.95],
+  [112, 'googol', 0.12, 0.4, 0.65, 0.92],
+  [124, 'spiral', 0.15, 0.5, 0.85],
+  [130, 'lampposts', 0.15, 0.6, 0.95],
+  [137, 'nightrun', 0.12, 0.25, 0.48, 0.62, 0.9],
+  [147, 'station', 0.1, 0.84],
+  [155, 'lift', 0.15, 0.66, 0.88],
+  [167, 'aurora', 0.14, 0.52, 0.88],
+  [179, 'title'],
 ]
-const list = [...opening, ...score.map(([count, ...shot]) => [musicStart + count * beat, ...shot])]
+const list = [...opening, ...score.map(([count, ...shot]) => [onBeat(count), ...shot])]
 const snap = (seconds) => Math.round(seconds * fps) / fps
 export const cuts = list.map(([start, id, ...samples], i) => ({
   id,

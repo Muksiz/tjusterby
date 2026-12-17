@@ -1,6 +1,6 @@
 // Pure timing and real BMW M5 drivetrain simulation (src/world/m5drive.js) shared between
 // the opening visual scenes (`reels/opening.js`) and the soundtrack (`foley.js`, `sound.js`),
-// paced to match the game's dark snowy forest intro (~54 s) and the `nightrun` pull.
+// paced to match the game's dark snowy forest intro (50 s) and the `nightrun` pull.
 import { createBox, boxStep } from '../../../src/world/m5drive.js'
 import { rng } from '../../intro/lib/rand.js'
 
@@ -11,7 +11,12 @@ const smooth = (a, b, x) => {
   return u * u * (3 - 2 * u)
 }
 
-export const AWAKEN_DUR = 54.0
+export const AWAKEN_DUR = 50
+
+// The antiderivative keeps the particles and the mist moving continuously
+// when a gust arrives, even when rendering individual frames out of order.
+export const gust = (t) => 1 + 0.34 * Math.sin(t * 0.72) + 0.2 * Math.sin(t * 1.9 + 1.1)
+export const windTravel = (t) => t - (0.34 / 0.72) * Math.cos(t * 0.72) - (0.2 / 1.9) * Math.cos(t * 1.9 + 1.1)
 
 // European dual-chirp BMW car anti-theft alarm waveform (1.65 Hz).
 export function alarmPulse(t) {
@@ -19,18 +24,18 @@ export function alarmPulse(t) {
   return cyc < 0.44 ? 1 : 0
 }
 
-// First-person trudging progress (0..1) over 62 m from the wake-up clearing to the parked BMW M5 (24.5 -> 50.2 s),
+// First-person trudging progress (0..1) over 62 m from the wake-up clearing to the parked BMW M5 (24.5 -> 50 s),
 // with a brief tense slowdown around 35.8-38.0 s when a closer wolf howl echoes from the dark trees to the right!
 export function walkProgress(tLocal) {
   if (tLocal < 24.5) return 0
-  if (tLocal >= 50.2) return 1
-  const u = (tLocal - 24.5) / 25.7
+  if (tLocal >= AWAKEN_DUR) return 1
+  const u = (tLocal - 24.5) / (AWAKEN_DUR - 24.5)
   // Integrate subtle pause during the mid-forest howl glance (u ~ 0.43..0.52) so walking feels deeply human!
   const pause = 0.032 * smooth(0.42, 0.52, u) * (1 - smooth(0.56, 0.78, u))
   return clamp(u - pause + 0.005 * Math.sin(u * Math.PI * 34), 0, 1)
 }
 
-// Exhaled cold breath clouds & audio breaths across the 54 s forest sequence: [startSec, durationSec, intensity, kind]
+// Exhaled cold breath clouds & audio breaths in the forest: [startSec, durationSec, intensity, kind]
 export const BREATH_EVENTS = [
   [1.2, 2.2, 0.95, 'groggy'],
   [4.1, 1.5, 0.85, 'shaky'],

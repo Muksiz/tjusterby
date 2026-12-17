@@ -1,5 +1,5 @@
 import { cuts } from './film.js'
-import { walkProgress } from './art/openingTiming.js'
+import { gust, walkProgress } from './art/openingTiming.js'
 
 const cue = Object.fromEntries(cuts.map((c) => [c.id, c]))
 const SFX_BASE = '/cinematics/trailer/sfx/'
@@ -18,9 +18,6 @@ const CLIPS = [
   'twigs',
   'keys-jingle',
   'car-alarm',
-  'car-unlock',
-  'car-door-open',
-  'car-door-slam',
 ]
 
 // Renders the intro-only CC0 soundscape (`presents` tail and `awaken`) into a stereo
@@ -40,7 +37,6 @@ export async function renderIntroFoley(rate = 48000) {
   const bank = Object.fromEntries(decoded)
 
   const aw0 = cue.awaken.start
-  const doorCloseAbs = aw0 + 53.1
 
   const master = ctx.createGain()
   master.gain.setValueAtTime(1, 0)
@@ -132,8 +128,7 @@ export async function renderIntroFoley(rate = 48000) {
     return { src, gainNode }
   }
 
-  // 1. Continuous Finnish blizzard wind (`wind-storm` + `wind-whistle`), J-cutting across `presents` tail,
-  // raging across `awaken`, instantly muffling behind BMW cabin glass at `doorCloseAbs`, and subsiding at dawn.
+  // Bring the wind in under the credit and match the gusts to the blowing snow.
   if (bank['wind-storm'] || bank['wind-whistle']) {
     const t0 = Math.max(0, aw0 - 1.8)
     const t1 = introEnd
@@ -163,16 +158,11 @@ export async function renderIntroFoley(rate = 48000) {
     addWindLayer('wind-whistle', 0.21, 0.94)
 
     const step = 0.05
-    for (let tAbs = t0; tAbs <= t1; tAbs += step) {
-      const awT = tAbs - aw0
-      let stormEnv = 1
-      if (awT < 0) stormEnv = Math.max(0, (awT + 1.8) / 1.8) ** 2 * 0.72
-      const inCabin = tAbs >= doorCloseAbs ? Math.min(1, (tAbs - doorCloseAbs) / 0.14) : 0
-      const gust = 0.84 + 0.16 * Math.sin(tAbs * 0.62) + 0.09 * Math.sin(tAbs * 1.48 + 1.2)
-      const cut = 6200 * (1 - inCabin) + 320 * inCabin
-      const g = Math.max(0.0001, stormEnv * gust * (1 - inCabin * 0.66))
-      stormLP.frequency.setValueAtTime(cut, tAbs)
-      stormGain.gain.setValueAtTime(g, tAbs)
+    for (let tAbs = t0; tAbs < t1 - 0.085; tAbs += step) {
+      const wind = gust(tAbs)
+      const intro = Math.min(1, (tAbs - t0) / (aw0 - t0)) ** 2
+      stormLP.frequency.linearRampToValueAtTime(2400 + 3600 * wind, tAbs)
+      stormGain.gain.linearRampToValueAtTime(intro * (0.44 + 0.61 * wind), tAbs)
     }
     stormGain.gain.linearRampToValueAtTime(0.0001, t1)
   }
@@ -182,11 +172,11 @@ export async function renderIntroFoley(rate = 48000) {
   oneshot('breath-slow', aw0 + 0.4, { offset: 0.2, dur: 6.2, gain: 0.21, fadeIn: 0.5, fadeOut: 0.3 })
   // Panicked breathing while looking around scared & finding the BMW keys (6.6 -> 24.4 s)
   looped('breath-heavy', aw0 + 6.6, aw0 + 24.4, { offset: 0.0, gain: 0.22, rate: 0.96, fadeIn: 0.25, fadeOut: 0.2 })
-  // Heavy out-of-breath trudging through deep snow (24.6 -> 35.8 s, pauses during 3rd wolf gasp, resumes 36.5 -> 50.6 s)
+  // Heavy out-of-breath trudging through deep snow (24.6 -> 35.8 s, pauses during 3rd wolf gasp, resumes 36.5 -> the cut)
   looped('breath-heavy', aw0 + 24.6, aw0 + 35.85, { offset: 4.5, gain: 0.28, rate: 1.04, fadeIn: 0.15, fadeOut: 0.12 })
   // Second sharp startled male gasp on the closer mid-forest wolf howl (35.95 s)
   oneshot('gasp-2', aw0 + 35.92, { gain: 0.32, fadeIn: 0.015, fadeOut: 0.08 })
-  looped('breath-heavy', aw0 + 36.55, aw0 + 50.6, { offset: 11.2, gain: 0.29, rate: 1.08, fadeIn: 0.18, fadeOut: 0.35 })
+  looped('breath-heavy', aw0 + 36.55, introEnd, { offset: 11.2, gain: 0.29, rate: 1.08, fadeIn: 0.18, fadeOut: 0.35 })
 
   // 3. Three distinct wild solitary wolf howls with stereo forest echo passes (`awaken`).
   function wolfWithEcho(clip, offsetSec, dur, gain, pan, lpf) {
@@ -206,7 +196,7 @@ export async function renderIntroFoley(rate = 48000) {
 
   // Deep snow trudge toward the BMW M5 (24.6 -> 49.9 s, pausing cleanly during 3rd wolf freeze at 35.85 -> 37.25 s)
   looped('snow-steps', aw0 + 24.6, aw0 + 35.88, { offset: 0.15, gain: 0.68, rate: 1.08, fadeIn: 0.08, fadeOut: 0.12 })
-  looped('snow-steps', aw0 + 37.25, aw0 + 50.0, { offset: 12.4, gain: 0.74, rate: 1.12, fadeIn: 0.08, fadeOut: 0.18 })
+  looped('snow-steps', aw0 + 37.25, introEnd, { offset: 12.4, gain: 0.74, rate: 1.12, fadeIn: 0.08, fadeOut: 0.18 })
 
   // Brushing past snow-heavy spruce branches along the forest corridor
   oneshot('twigs', aw0 + 29.8, { offset: 0.0, dur: 1.35, gain: 0.34, pan: -0.46, lpf: 4200 })
@@ -215,10 +205,10 @@ export async function renderIntroFoley(rate = 48000) {
   // 5. Crisp metallic BMW keys & keyring jingle at pickup beside the empty whiskey bottle (17.55 s).
   oneshot('keys-jingle', aw0 + 17.52, { gain: 1.35, pan: 0.16, fadeIn: 0.02, fadeOut: 0.2 })
 
-  // 6. Spatialized pulsing car anti-theft alarm (20.8 -> 50.6 s): faint & muffled at 62 m, loud & clear up close!
+  // 6. Spatialized pulsing car anti-theft alarm (20.8 -> the cut): faint & muffled at 62 m, loud & clear up close!
   if (bank['car-alarm']) {
     const aStart = aw0 + 20.8
-    const aEnd = aw0 + 50.6
+    const aEnd = introEnd
     const src = ctx.createBufferSource()
     src.buffer = bank['car-alarm']
     src.loop = true
@@ -233,7 +223,7 @@ export async function renderIntroFoley(rate = 48000) {
     src.connect(lp).connect(g).connect(master)
 
     const step = 0.05
-    for (let tAbs = aStart; tAbs <= aEnd; tAbs += step) {
+    for (let tAbs = aStart; tAbs < aEnd - 0.08; tAbs += step) {
       const tRel = tAbs - aStart
       const w = walkProgress(20.8 + tRel)
       const introFade = Math.min(1, tRel / 2.6)
@@ -246,11 +236,6 @@ export async function renderIntroFoley(rate = 48000) {
     src.start(aStart, 0.05)
     src.stop(aEnd + 0.03)
   }
-
-  // 7. Key-fob unlock chirp (50.6 s) -> exterior door handle pull & open (51.45 s) -> heavy interior door slam (53.05 s).
-  oneshot('car-unlock', aw0 + 50.55, { gain: 0.72, pan: 0.08, fadeIn: 0.015, fadeOut: 0.12 })
-  oneshot('car-door-open', aw0 + 51.42, { gain: 0.62, pan: -0.24, fadeIn: 0.015, fadeOut: 0.12 })
-  oneshot('car-door-slam', aw0 + 53.02, { gain: 0.78, pan: -0.15, fadeIn: 0.01, fadeOut: 0.12 })
 
   return ctx.startRendering()
 }

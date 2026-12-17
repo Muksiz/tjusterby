@@ -1,7 +1,6 @@
 // Movie-grade WebGL blizzard snowfall, low drifting spindrift mist, and subtle first-person cold breath vapor.
 // Pure functions of time `t` so seeking to any frame produces identical deterministic particles.
 import { T, PI, sin, cos, rng, range } from './workshop.js'
-import { radialGlowTex } from './introProps.js'
 
 // Wispy, organic cloud-puff texture for cold breath & spindrift (never looks like a hard glowing orb).
 function wispTex(seed = 31) {
@@ -27,101 +26,91 @@ function wispTex(seed = 31) {
   return t
 }
 
-// 32,000-particle GPU-shader blizzard: fine, realistic wind-whipped snow catching BOTH BMW laser headlights
-// AND pulsing amber car-alarm lights, cleanly excluded from inside the BMW M5 cabin and windshield glass.
-export function buildBlizzard(count = 32000) {
+// Three nested volumes keep fine flakes in the close-up and blowing snow
+// across the full path. The whole storm is one instanced draw.
+export function buildBlizzard() {
+  const count = 48000
   const r = rng(4242)
-  const seed = new Float32Array(count * 4)
-  for (let i = 0; i < count * 4; i++) seed[i] = r()
-
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.BufferAttribute(new Float32Array(count * 3), 3))
-  g.setAttribute('aSeed', new T.BufferAttribute(seed, 4))
+  const seeds = new Float32Array(count * 4)
+  for (let i = 0; i < seeds.length; i++) seeds[i] = r()
+  const g = new T.InstancedBufferGeometry()
+  // Zero-area base keeps the shared depth-of-field pass from seeing the quads.
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(12), 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2))
+  g.setAttribute('aSeed', new T.InstancedBufferAttribute(seeds, 4))
+  g.setIndex([0, 1, 2, 0, 2, 3])
+  g.instanceCount = count
 
   const uniforms = {
     uTime: { value: 0 },
-    uBox: { value: new T.Vector3(46, 20, 46) },
-    uAmount: { value: 1 },
-    uWind: { value: new T.Vector3(-8.5, -2.4, 5.2) },
-    uAmb: { value: new T.Color(0x3a4e72) },
-    uPx: { value: 1080 },
-    uCarInv: { value: new T.Matrix4() },
-    uCarMask: { value: 0 },
-    uHL0: { value: new T.Vector3() },
-    uHL1: { value: new T.Vector3() },
-    uHLDir: { value: new T.Vector3(1, 0, 0) },
-    uHLOn: { value: 0 },
+    uDrift: { value: 0 },
+    uGust: { value: 0 },
     uAlarmPos: { value: new T.Vector3() },
     uAlarmGlow: { value: 0 },
-    uNearFade: { value: 1.2 },
   }
-
   const mat = new T.ShaderMaterial({
     uniforms,
     transparent: true,
     depthWrite: false,
     vertexShader: `
       attribute vec4 aSeed;
-      uniform float uTime, uAmount, uPx, uCarMask, uHLOn, uAlarmGlow, uNearFade;
-      uniform vec3 uBox, uWind, uAmb, uHL0, uHL1, uHLDir, uAlarmPos;
-      uniform mat4 uCarInv;
+      uniform float uTime, uGust, uDrift, uAlarmGlow;
+      uniform vec3 uAlarmPos;
       varying vec3 vCol;
+      varying vec2 vUV;
       varying float vA;
 
-      float beam(vec3 p, vec3 hl) {
-        vec3 v = p - hl;
-        float d = max(1.2, length(v));
-        float c = dot(v / d, uHLDir);
-        return smoothstep(0.80, 0.96, c) * (8.5 / (1.0 + d * d * 0.032)) * step(1.0, d);
-      }
-
       void main() {
-        float gust = 0.72 + aSeed.w * 0.62;
-        vec3 p = aSeed.xyz * uBox + uWind * uTime * gust;
-        p.x += sin(uTime * (2.1 + aSeed.x * 2.8) + aSeed.z * 28.0) * 0.45;
-        p.z += cos(uTime * (1.8 + aSeed.z * 2.6) + aSeed.x * 28.0) * 0.45;
-        p.y += sin(uTime * 1.5 + aSeed.y * 22.0) * 0.22;
-
-        vec3 rel = mod(p - cameraPosition + uBox * 0.5, uBox) - uBox * 0.5;
-        vec3 w = cameraPosition + rel;
-
-        // Exclude snow from inside the BMW M5 cabin & immediate windshield hood zone when driving.
-        vec3 lc = (uCarInv * vec4(w, 1.0)).xyz;
-        float inside = step(abs(lc.x - 0.35), 2.85) * step(abs(lc.y - 0.8), 1.05) * step(abs(lc.z), 1.22) * uCarMask;
-        float show = step(aSeed.w, uAmount) * (1.0 - inside);
-
-        vec4 mv = viewMatrix * vec4(w, 1.0);
-        gl_Position = projectionMatrix * mv;
-
-        float negZ = max(0.25, -mv.z);
-        float size = 0.0085 + aSeed.y * 0.0125;
-        float px = size * projectionMatrix[1][1] * uPx * 0.5 / negZ;
-        gl_PointSize = clamp(px, 1.15, 4.8) * show;
-
-        float distFade = smoothstep(23.0, 9.0, length(rel)) * smoothstep(uNearFade * 0.5, uNearFade * 1.8, negZ);
-        vA = show * distFade * clamp(0.42 + uAmount * 0.26, 0.0, 0.68);
-
-        float hl = (beam(w, uHL0) + beam(w, uHL1)) * uHLOn;
-        vec3 ad = w - uAlarmPos;
-        float alarm = (4.8 / (1.0 + dot(ad, ad) * 0.055)) * uAlarmGlow;
-
-        vCol = uAmb + vec3(0.95, 0.94, 0.90) * min(2.2, hl) + vec3(1.0, 0.50, 0.10) * min(2.0, alarm);
+        float t = uTime;
+        bool nearLens = gl_InstanceID < 1900;
+        bool middle = gl_InstanceID < 13800;
+        float range = nearLens ? 1.65 : middle ? 5.2 : 15.;
+        vec3 box = vec3(2., 1.52, 2.) * range;
+        float fall = 1.4 + 2.4 * aSeed.x;
+        float speed = mix(3.2, 8.8, aSeed.w);
+        vec3 dir = vec3(-.94, 0., .39);
+        vec3 flutter = vec3(t * (2.1 + aSeed.y), t * 3.8, t * 3.1) + aSeed.zxy * 40.;
+        vec3 p = box * aSeed.xyz + dir * (speed * uDrift) + vec3(0., -fall * t, 0.);
+        p += vec3(.44, .21, .53) * sin(flutter);
+        vec3 rel = mod(p - cameraPosition + box * .5, box) - box * .5;
+        vec3 world = cameraPosition + rel;
+        float dist = length(rel);
+        float edge = 1. - smoothstep(range * .66, range, dist);
+        vec3 mv = mat3(viewMatrix) * rel;
+        float z = max(.08, -mv.z);
+        vec3 wind = dir * (speed * uGust) + vec3(0., -fall, 0.)
+                    + vec3(.44 * (2.1 + aSeed.y), .798, 1.643) * cos(flutter);
+        vec3 vel = mat3(viewMatrix) * wind;
+        // Project both ends of a short exposure into the camera plane.
+        vec2 streak = vel.xy + vel.z * mv.xy / z;
+        float blur = 1. - smoothstep(.18, 1.6, z);
+        float size = (.0031 + .0098 * aSeed.y * aSeed.y) * (nearLens ? .54 : 1.);
+        float radius = size * (.96 + 1.33 * blur) + .00055 * z;
+        float halfLen = radius + min(length(streak) * (.0037 + .0045 * aSeed.x), .037 * z);
+        vec2 axis = normalize(streak + vec2(.0001));
+        vUV = uv * 2. - 1.;
+        mv.xy += axis * halfLen * vUV.x + vec2(-axis.y, axis.x) * radius * vUV.y;
+        gl_Position = projectionMatrix * vec4(mv, 1.);
+        float fade = smoothstep(.18, .78, z) * (1. - smoothstep(5., 16., dist));
+        float density = .81 + .19 * sin(1.6 * world.z + world.x + 5. * uDrift);
+        vA = edge * fade * density * (.31 + .39 * aSeed.z) * (1. - .61 * blur);
+        vec3 ad = world - uAlarmPos;
+        float flash = min(1.7, 3.6 * uAlarmGlow / (1. + dot(ad, ad) * .32));
+        vCol = vec3(.43, .57, .78) + vec3(1., .42, .05) * flash;
       }
     `,
     fragmentShader: `
       varying vec3 vCol;
+      varying vec2 vUV;
       varying float vA;
       void main() {
-        vec2 c = gl_PointCoord - 0.5;
-        float d = dot(c, c);
-        float a = smoothstep(0.25, 0.03, d) * vA;
-        if (a < 0.01) discard;
-        gl_FragColor = vec4(vCol, a);
+        float alpha = vA * (1. - smoothstep(.01, 1., dot(vUV, vUV)));
+        if (alpha < .008) discard;
+        gl_FragColor = vec4(vCol, alpha);
       }
     `,
   })
-
-  const mesh = new T.Points(g, mat)
+  const mesh = new T.Mesh(g, mat)
   mesh.frustumCulled = false
   mesh.renderOrder = 8
   return { mesh, uniforms }
@@ -174,7 +163,7 @@ export function buildColdBreath(scene) {
         .addScaledVector(right, driftSide)
         .addScaledVector(up, driftUp)
       sp.scale.set(0.36 + age * 0.56, 0.22 + age * 0.36, 1)
-      mat.opacity = sin(PI * age) * (1 - age * 0.55) * 0.11 * intensity
+      mat.opacity = sin(PI * age) * (1 - age * 0.55) * 0.19 * intensity
     }
   }
 
@@ -183,11 +172,7 @@ export function buildColdBreath(scene) {
 
 // Low swirling ground spindrift mist drifting horizontally across the snowdrifts & road.
 export function buildSpindrift(parent, count = 42, area = 38) {
-  const tex = radialGlowTex([
-    [0, 'rgba(175,198,232,0.16)'],
-    [0.5, 'rgba(125,152,194,0.06)'],
-    [1, 'rgba(85,110,152,0)'],
-  ])
+  const tex = wispTex(419)
   const rand = rng(8821)
   const items = range(count, () => {
     const mat = new T.SpriteMaterial({
@@ -203,9 +188,9 @@ export function buildSpindrift(parent, count = 42, area = 38) {
       mat,
       ox: (rand() - 0.5) * area,
       oz: (rand() - 0.5) * area,
-      h: 0.45 + rand() * 0.85,
-      sx: 4.2 + rand() * 5.2,
-      sy: 1.1 + rand() * 1.5,
+      h: 0.24 + rand() ** 2 * 1.55,
+      sx: 6.7 + rand() * 6.2,
+      sy: 0.5 + rand() ** 2 * 3.7,
       spd: 0.7 + rand() * 0.7,
     }
   })
@@ -214,12 +199,12 @@ export function buildSpindrift(parent, count = 42, area = 38) {
     const half = area * 0.5
     for (const it of items) {
       const rx = ((((it.ox - t * 4.8 * it.spd) - anchorX + half) % area) + area) % area - half
-      const rz = ((((it.oz + t * 2.9 * it.spd) - anchorZ + half) % area) + area) % area - half
+      const rz = ((((it.oz + t * 2.05 * it.spd) - anchorZ + half) % area) + area) % area - half
       it.sp.position.set(anchorX + rx, anchorY + it.h, anchorZ + rz)
       it.sp.scale.set(it.sx, it.sy, 1)
       const edge = 1 - Math.min(1, Math.hypot(rx, rz) / half)
       it.mat.color.setHex(colorHex)
-      it.mat.opacity = 0.18 * windAmount * edge
+      it.mat.opacity = 0.61 * windAmount * edge * Math.min(1, (rx * rx + rz * rz) / 12)
       it.sp.visible = it.mat.opacity > 0.008
     }
   }

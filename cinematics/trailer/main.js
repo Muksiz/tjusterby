@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js'
 import { buildPost } from '../intro/gfx/post.js'
 import { T, bitmap } from './art/workshop.js'
-import { at, fade, beat, musicStart } from './film.js'
+import { at, fade, beatAt } from './film.js'
 import { loadMap, loadMoon } from './art/dream.js'
 import { loadPainting } from './art/painting.js'
 import { sequence } from './reels/index.js'
@@ -54,7 +54,7 @@ function lettering(title, width, height) {
     g.textBaseline = 'middle'
     g.textAlign = 'center'
     if (title) {
-      // Echo the game's slab-serif masthead over the last piano notes.
+      // Echo the game's slab-serif masthead over the last guitar notes.
       g.font = '400 ' + h * 0.134 + 'px "Alfa Slab One"'
       g.fillStyle = '#fff5db'
       g.fillText('Tjusterby', w / 2, h * 0.455)
@@ -156,7 +156,7 @@ export async function init({ width, height }) {
     }
     if (current?.id !== cut.id) load(cut)
     const u = (t - cut.start) / (cut.end - cut.start)
-    current.animate(cam, u, t, (t - musicStart) / beat)
+    current.animate(cam, u, t, beatAt(t))
     for (const run of current.tick) run(t, cam, u)
     retro.uFade.value = fade(t) * (current.fade?.(u) ?? 1)
     retro.uTime.value = t

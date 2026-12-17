@@ -99,11 +99,11 @@ function whackLabelTex() {
     const title = "WHACK DANIEL'S"
     g.save()
     g.fillStyle = '#f6f2e8'
-    g.font = '700 44px Georgia, "Times New Roman", serif'
+    g.font = '700 31px Georgia, "Times New Roman", serif'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     const R = 360,
-      span = 0.78
+      span = 0.6
     for (let i = 0; i < title.length; i++) {
       const a = -span * 0.5 + (i / (title.length - 1)) * span
       g.save()
@@ -167,12 +167,12 @@ function whackLabelTex() {
     g.restore()
   }
 
-  drawFront(W * 0.25, W * 0.42)
+  drawFront(W * 0.25, W * 0.276)
   drawSide(W * 0.5, 'EVERY DROP LOST IN THE SNOW')
-  drawFront(W * 0.75, W * 0.42)
+  drawFront(W * 0.75, W * 0.276)
   drawSide(W * 0.04, 'AGED IN TJUSTERBY')
   drawSide(W * 0.96, 'AGED IN TJUSTERBY')
-  return canvasTex(c)
+  return canvasTex(c, { repeat: true })
 }
 
 function neckFoilTex() {
@@ -204,7 +204,7 @@ function squareBottleGeo(h0, h1, r0, r1, segs = 32) {
         sa = sin(a)
       const sc = 1 / Math.pow(Math.pow(Math.abs(ca), 4) + Math.pow(Math.abs(sa), 4), 0.25)
       pos.push(ca * sc * r, y, sa * sc * r)
-      uv.push(i / segs, v)
+      uv.push(1.375 - i / segs, v)
     }
   }
   ring(h0, r0, 0)
@@ -229,17 +229,17 @@ export function whiskeyBottle(parent) {
   const root = node(parent)
   const S = 1.18
   const glass = new T.MeshPhysicalMaterial({
-    color: 0xdbe8ea,
+    color: 0x739595,
     roughness: 0.08,
     metalness: 0.04,
     clearcoat: 1,
     clearcoatRoughness: 0.06,
     transparent: true,
-    opacity: 0.44,
+    opacity: 0.59,
     depthWrite: false,
   })
   const heavyGlass = new T.MeshPhysicalMaterial({
-    color: 0xc2d6dc,
+    color: 0x617b7d,
     roughness: 0.14,
     metalness: 0.06,
     clearcoat: 1,
@@ -258,15 +258,17 @@ export function whiskeyBottle(parent) {
   const capMat = finish(0x16191e, 0.42, 0.16)
 
   const bottle = node(root, 0, 0.058 * S, 0)
-  bottle.rotation.set(PI / 2, 0, 0.22)
+  bottle.rotation.x = PI / 2
 
   // Heavy clear punt base, square chamfered body, fluted shoulder, neck, and ridged cap.
   form(bottle, squareBottleGeo(0, 0.028 * S, 0.055 * S, 0.056 * S, 32), heavyGlass)
   form(bottle, squareBottleGeo(0.026 * S, 0.212 * S, 0.056 * S, 0.056 * S, 32), glass)
   form(bottle, squareBottleGeo(0.212 * S, 0.272 * S, 0.056 * S, 0.021 * S, 32), glass)
   form(bottle, new T.CylinderGeometry(0.02 * S, 0.023 * S, 0.042 * S, 24).translate(0, 0.29 * S, 0), glass)
-  // Tiny amber puddle of leftover whiskey pooled on the lower wall.
-  slab(bottle, dregsMat, 0, 0.036 * S, 0.024 * S, 0.086 * S, 0.014 * S, 0.044 * S, 0.004 * S)
+  // Seal the thick base of the bottle. A thin amber residue catches the
+  // light inside its lower edge as the viewer sits up.
+  slab(bottle, heavyGlass, 0, 0.012 * S, 0, 0.108 * S, 0.024 * S, 0.108 * S, 0.011 * S)
+  oval(bottle, dregsMat, 0, 0.032 * S, 0.041 * S, 0.043 * S, 0.014 * S, 0.006 * S)
   // Wrap-around matte "Whack Daniel's" label.
   form(bottle, squareBottleGeo(0.046 * S, 0.198 * S, 0.0574 * S, 0.0574 * S, 32), labelMat)
   // Neck foil & ridged screw cap.
@@ -277,10 +279,6 @@ export function whiskeyBottle(parent) {
     slab(bottle, capMat, 0.0178 * S * cos(a), 0.378 * S, 0.0178 * S * sin(a), 0.002 * S, 0.032 * S, 0.002 * S)
   }
 
-  // Smooth organic windblown snow drift tucked softly around the half-buried bottle.
-  const snowMat = finish(0xcad9ec, 0.94, 0.01)
-  oval(root, snowMat, -0.02, 0.004, 0.03, 0.22, 0.022, 0.26)
-  oval(root, snowMat, 0.06, 0.008, -0.07, 0.14, 0.02, 0.16)
   return root
 }
 
@@ -307,6 +305,12 @@ export function carKeys(parent) {
   slab(root, chrome, 0, 0.024 * S, 0.015 * S, 0.024 * S, 0.003 * S, 0.011 * S)
   const badge = form(root, new T.CircleGeometry(0.0115 * S, 24).rotateX(-PI / 2), roundelMat, 0, 0.0252 * S, -0.004 * S)
   badge.castShadow = false
+
+  // The reverse is visible as the driver turns the keys in his hand.
+  slab(root, finish(0x282e37, 0.37), 0, 0.004 * S, 0, 0.044 * S, 0.004 * S, 0.083 * S, 0.002 * S)
+  const back = form(root, new T.CircleGeometry(0.013 * S, 28).rotateX(PI / 2), roundelMat, 0, 0.0016 * S, -0.003 * S)
+  back.castShadow = false
+  hoop(root, brushed, 0, 0.002 * S, -0.003 * S, 0.013 * S, 0.001 * S, 'y')
 
   // Chrome split keyring & brass house key hanging off the ring.
   hoop(root, chrome, 0, 0.011 * S, -0.064 * S, 0.022 * S, 0.0032 * S, 'y')
@@ -335,94 +339,166 @@ export function carKeys(parent) {
   glint.position.set(0.01 * S, 0.035 * S, -0.02 * S)
   glint.scale.setScalar(0.18 * S)
   root.add(glint)
-  return { root, ledMat, glintMat }
+  return { root, ledMat, glintMat, key }
 }
 
-// ---------- 3. Heavily snow-laden Finnish spruce geometry ----------
-// Layered drooping conifer boughs with dark Nordic spruce needles underneath and thick sculpted snow cushions on top.
-export function snowSpruceGeometry(seed) {
-  const rand = rng(seed * 193)
-  const at = [],
-    tint = [],
-    normals = []
+// A spray of spruce needles for the fine tips of each bough. The white
+// corner is the solid sample used by the trunk and the snow geometry.
+export function spruceTips() {
+  const [canvas, g] = makeCanvas(512, 512)
+  const rand = rng(531)
+  function stroke(x, y, x1, y1, width, colour) {
+    g.beginPath()
+    g.moveTo(x, y)
+    g.lineTo(x1, y1)
+    g.lineWidth = width
+    g.strokeStyle = colour
+    g.stroke()
+  }
+  g.lineCap = 'round'
+  stroke(256, 511, 256, 42, 11, '#403b30')
+  for (let i = 0; i < 27; i++) {
+    const f = i / 27
+    const y = 486 - 404 * f
+    const sign = i % 2 ? 1 : -1
+    const dx = (147 + 54 * rand()) * (1 - 0.96 * f) ** 0.6 * sign
+    const dy = -Math.min(55 + rand() * 84, y - 51)
+    stroke(256, y, 256 + dx, y + dy, 7, '#32443a')
+    for (let k = 0; k < 18; k++) {
+      const t = k / 18
+      const x0 = 256 + t * dx
+      const y0 = y + t * dy
+      const a = Math.atan2(dy, dx) + (k % 2 ? 1 : -1) * (0.32 + rand() * 0.93)
+      const len = 17 + rand() * 29
+      const rime = rand()
+      stroke(x0, y0, x0 + len * cos(a), y0 + len * sin(a), 5, '#354b41')
+      for (let j = 0; j < 11; j++) {
+        const d = len * j / 11
+        const x1 = x0 + d * cos(a), y1 = y0 + d * sin(a)
+        const b = a + (rand() - 0.5) * 2.45
+        const size = 8 + rand() * 14
+        const color = rime + rand() > 1.29 ? '#a4b8bc' : rand() < 0.4 ? '#59736a' : '#354e45'
+        stroke(x1, y1, x1 + size * cos(b), y1 + size * sin(b), 2 + rand() * 2.6, color)
+      }
+    }
+    // Break the line of powder in places, leaving the drooping ends free.
+    for (let k = 0; k < 26; k++) {
+      const t = 0.91 * rand()
+      const x = 256 + t * dx, h = y + t * dy - 7 - rand() * 11
+      stroke(x, h, x + sign * (rand() * 13), h - 9 * rand(), 4 + rand() * 21, rand() > 0.6 ? '#bfcfd6' : '#e1ebee')
+    }
+  }
+  g.fillStyle = '#fff'
+  g.fillRect(0, 0, 45, 45)
+  return canvasTex(canvas)
+}
 
-  const quad = (a, b, c, d, n, colA, colB) => {
-    for (const [v, col] of [
-      [a, colA],
-      [b, colA],
-      [c, colB],
-      [a, colA],
-      [c, colB],
-      [d, colB],
-    ]) {
-      at.push(...v)
-      normals.push(...n)
-      tint.push(...col)
+// One tree per mesh. Build curved boughs and their side shoots once, then
+// reuse them along the walk. Distant trees only need the main branches.
+export function snowSpruceGeometry(seed, close) {
+  const rand = rng(seed * 193)
+  const pos = []
+  const uv = []
+  const tint = []
+  const index = []
+  const vertex = (x, y, z, color, light, u = 0.042, v = 0.958) => {
+    uv.push(u, v)
+    pos.push(x, y, z)
+    tint.push(color[0] * light, color[1] * light, color[2] * light)
+    return pos.length / 3 - 1
+  }
+  const bark = [0.115, 0.083, 0.054]
+  const green = [0.034, 0.084, 0.057]
+  const frost = [0.36, 0.47, 0.49]
+  const snow = [0.83, 0.91, 1]
+
+  for (let i = 0; i <= 10; i++) {
+    const a = i * tau / 10
+    const radius = 0.013 + 0.003 * rand()
+    const shade = 0.68 + 0.4 * rand()
+    const n = vertex(radius * cos(a), 0, radius * sin(a), bark, shade)
+    vertex(0.001 * cos(a), 1.01, 0.001 * sin(a), bark, shade)
+    if (i) index.push(n - 2, n - 1, n, n, n - 1, n + 1)
+  }
+
+  // A rounded snow cap sits on a darker fan of needles. The spine bends
+  // under the load, then the twigs turn up again near the tip.
+  function spray(x, y, z, angle, reach, drop, width, cap, big) {
+    const c = cos(angle), s = sin(angle)
+    const light = 0.71 + 0.29 * rand()
+    const sections = big ? 5 : 3
+    const sides = big ? 7 : 5
+    const sag = reach * (0.09 + 0.14 * rand())
+    const arc = (u) => y - drop * u - sag * sin(PI * u)
+    const curl = (rand() - 0.5) * width
+    for (let j = 0; j <= sections; j++) {
+      const u = j / sections
+      const centre = arc(u)
+      const span = width * (0.64 + 0.46 * sin(PI * u)) * (1 - 0.93 * u ** 3) * (0.81 + 0.34 * rand())
+      const shade = light * (0.58 + 0.45 * u)
+      for (let i = 0; i < sides; i++) {
+        const a = tau * i / sides
+        const height = cos(a)
+        const above = height > -0.24
+        const powder = above && cap > 0 && j < sections
+        const side = span * sin(a) + curl * u
+        const h = height * (above ? 0.26 + cap : 0.52) * span
+        const col = powder ? snow : above && cap === 0 ? frost : green
+        const n = vertex(x + c * reach * u - s * side, centre + h, z + s * reach * u + c * side, col, shade)
+        if (!j) continue
+        const next = i === sides - 1 ? n - i : n + 1
+        index.push(n - sides, next - sides, n, n, next - sides, next)
+      }
+    }
+    if (!big) return
+    // Each side shoot has its own pitch, roll and bowed centre line.
+    for (const sign of [-1, 1]) {
+      for (let k = 0; k < 5; k++) {
+        const u = 0.12 + 0.164 * k + rand() * 0.08
+        const len = reach * (0.29 + rand() * 0.24) * (1.21 - 0.6 * u)
+        const x0 = x + c * reach * u, z0 = z + s * reach * u
+        const a = angle + sign * (0.54 + 0.64 * rand())
+        const roll = sign * (0.08 + rand() * 1.16)
+        const span = len * (0.37 + 0.19 * rand())
+        const fall = (0.08 + 0.76 * rand()) * len
+        for (let j = 0; j < 3; j++) {
+          const t = j / 2
+          const h = arc(u) - fall * t - len * 0.13 * sin(PI * t)
+          for (const side of [-1, 1]) {
+            const l = span * side * cos(roll)
+            const n = vertex(x0 + len * t * cos(a) - l * sin(a), h - span * side * sin(roll),
+              z0 + len * t * sin(a) + l * cos(a), snow, light, (side + 1) / 2, t)
+            if (j && side === 1) index.push(n - 3, n - 2, n - 1, n - 1, n - 2, n)
+          }
+        }
+      }
     }
   }
 
-  // Dark furrowed spruce trunk.
-  const trunkR = 0.028
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * tau,
-      b = ((i + 1) / 8) * tau
-    const ca = cos(a),
-      sa = sin(a),
-      cb = cos(b),
-      sb = sin(b)
-    const n = [cos((a + b) * 0.5), 0.1, sin((a + b) * 0.5)]
-    quad(
-      [ca * trunkR * 1.4, 0, sa * trunkR * 1.4],
-      [cb * trunkR * 1.4, 0, sb * trunkR * 1.4],
-      [cb * trunkR * 0.25, 0.94, sb * trunkR * 0.25],
-      [ca * trunkR * 0.25, 0.94, sa * trunkR * 0.25],
-      n,
-      [0.08, 0.06, 0.05],
-      [0.11, 0.08, 0.06],
-    )
-  }
-
-  // 17 dense tiers of snow-heavy drooping boughs from base to spire tip.
-  const tiers = 17
+  const tiers = close ? 20 : 15
+  const skirt = 0.114 + rand() * 0.053
   for (let k = 0; k < tiers; k++) {
     const u = k / (tiers - 1)
-    const y = 0.09 + 0.88 * u
-    const radius = 0.29 * (1 - 0.88 * u ** 0.85) * (0.88 + 0.24 * rand())
-    const count = Math.max(5, Math.round(9 - 4 * u))
+    const y = skirt + (0.991 - skirt) * u
+    const radius = (0.19 - 0.166 * u ** 1.4) * (0.83 + 0.29 * rand())
+    const count = Math.round((close ? 9 : 7) - 3.5 * u)
+    const first = rand() * tau
     for (let j = 0; j < count; j++) {
-      const a = (j / count) * tau + k * 0.85 + (rand() - 0.5) * 0.35
-      const s = sin(a),
-        c = cos(a)
-      const reach = radius * (0.85 + 0.3 * rand())
-      const droop = 0.075 * (1 - 0.55 * u) + 0.025 * rand()
-      const w = reach * 0.34
-      const tip = [reach * s, y - droop, reach * c]
-      const mid = [reach * 0.45 * s, y - droop * 0.35, reach * 0.45 * c]
-      const lBase = [mid[0] - w * c, mid[1] - 0.015, mid[2] + w * s]
-      const rBase = [mid[0] + w * c, mid[1] - 0.015, mid[2] - w * s]
-      const core = [0, y + 0.02, 0]
-
-      // Dark evergreen needle underside & flanks.
-      const gVar = 0.78 + 0.35 * rand()
-      const innerCol = [0.025 * gVar, 0.055 * gVar, 0.04 * gVar]
-      const tipCol = [0.05 * gVar, 0.11 * gVar, 0.07 * gVar]
-      quad(core, lBase, tip, rBase, [s * 0.35, -0.8, c * 0.35], innerCol, tipCol)
-
-      // Thick cold-blue-white snow cushion resting on top of each bough!
-      const snowLift = 0.024 * (1 - 0.45 * u)
-      const sCore = [0, y + 0.026, 0]
-      const sL = [mid[0] - w * 0.86 * c, mid[1] + snowLift * 0.55, mid[2] + w * 0.86 * s]
-      const sR = [mid[0] + w * 0.86 * c, mid[1] + snowLift * 0.55, mid[2] - w * 0.86 * s]
-      const sTip = [tip[0] * 0.94, tip[1] + snowLift * 0.4, tip[2] * 0.94]
-      const sv = 0.82 + 0.18 * rand()
-      quad(sCore, sR, sTip, sL, [s * 0.25, 0.94, c * 0.25], [0.74 * sv, 0.82 * sv, 0.92 * sv], [0.9 * sv, 0.95 * sv, 1.0 * sv])
+      const a = first + tau * (j + rand() * 0.53) / count
+      const reach = radius * (0.7 + 0.49 * rand())
+      const drop = reach * (0.18 + 0.29 * rand() - 0.34 * u ** 4)
+      const width = reach * (close ? 0.112 : 0.24) * (0.77 + 0.52 * rand())
+      const cap = rand() < 0.08 ? 0 : 0.19 + 0.47 * rand()
+      spray(0, y + 0.034 * (rand() - 0.5), 0, a, reach, drop, width, cap, close)
     }
   }
 
   const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(at, 3))
-  g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setAttribute('color', new T.Float32BufferAttribute(tint, 3))
+  g.setIndex(index)
+  g.computeVertexNormals()
   return g
 }
 

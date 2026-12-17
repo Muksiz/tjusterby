@@ -1,6 +1,6 @@
 import { wav } from '../intro/audio.js'
 import { renderIntroFoley } from './foley.js'
-import { beat, cuts, duration, musicStart } from './film.js'
+import { beatAt, cuts, duration, musicStart, onBeat, passages } from './film.js'
 
 const rate = 48000
 
@@ -14,10 +14,35 @@ function mixAt(out, source, start, gain = 1) {
   }
 }
 
-// One quiet lift bell in the break between the last band hit and the piano.
+// Cut from the original stereo master without changing its speed or pitch.
+function score(out, source) {
+  for (const [beat, start, fade] of passages) {
+    const dst = Math.round(onBeat(beat) * rate)
+    const src = Math.round(start * rate)
+    const overlap = Math.round(fade * rate)
+    const length = Math.min(out.length - dst, source.length - src)
+    for (let c = 0; c < out.numberOfChannels; c++) {
+      const track = source.getChannelData(c % source.numberOfChannels)
+      const target = out.getChannelData(c)
+      for (let i = 0; i < length; i++) {
+        const sample = 0.87 * track[src + i]
+        if (i < overlap) {
+          const angle = (Math.PI * 0.5 * i) / (overlap - 1)
+          target[dst + i] = target[dst + i] * Math.cos(angle) + sample * Math.sin(angle)
+        } else target[dst + i] = sample
+      }
+    }
+  }
+  for (let c = 0; c < out.numberOfChannels; c++) {
+    const track = out.getChannelData(c)
+    for (let i = 0; i < 4 * rate; i++) track[track.length - 1 - i] *= i / (4 * rate - 1)
+  }
+}
+
+// Ring just after the display reaches floor 01.
 function arrival(out) {
   const lift = cuts.find((cut) => cut.id === 'lift')
-  const offset = Math.round((lift.start + 9 * beat) * rate)
+  const offset = Math.round(onBeat(beatAt(lift.start) + 9) * rate)
   const left = out.getChannelData(0)
   const right = out.getChannelData(1)
   for (let i = 0; i < 1.65 * rate; i++) {
@@ -33,7 +58,11 @@ function arrival(out) {
 export async function audio(bytes) {
   const ctx = new OfflineAudioContext(2, Math.round(duration * rate), rate)
   const out = ctx.createBuffer(2, ctx.length, rate)
-  if (bytes) mixAt(out, await ctx.decodeAudioData(bytes), musicStart, 0.87)
+  if (bytes) {
+    const song = await ctx.decodeAudioData(bytes)
+    if (new URLSearchParams(location.search).has('summer')) score(out, song)
+    else mixAt(out, song, musicStart, 0.87)
+  }
   mixAt(out, await renderIntroFoley(rate), 0)
   arrival(out)
 
