@@ -205,8 +205,8 @@ export function createFirstPerson(o) {
     const heat = car.box.heat
     car.box = createBox()
     car.box.heat = heat
-    car.v = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
-    car.abs = false
+    car.v = car.accel = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
+    car.abs = car.launched = false
   }
   // in (the car near the walker, or one brought beside them) or out (by the driver's door)
   function toggleCar() {
@@ -363,31 +363,43 @@ export function createFirstPerson(o) {
       })
     }
   }
-  function emitSnowSpray(dt) {
+  function emitWheelSpray(dt) {
     if (!o.emit || !car || !carModel?.visible || car.crashed || inside) return
-    const intensity = (car.spin || 0) * (car.winter || 0)
-    if (intensity <= .08) return
-    snowAcc += dt * (18 + intensity * 46)
+    const spin = car.spin || 0
+    if (spin <= .1) return
+    const snow = (car.winter || 0) > .25
+    const loose = !snow && car.surface !== 'asphalt'
+    snowAcc += dt * (snow ? 18 + spin * 46 : 16 + spin * 42)
     const fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
-    const jet = 4.5 + intensity * 8.5
+    const jet = (snow ? 4.5 + spin * 8.5 : loose ? 4 + spin * 7 : 1.4 + spin * 3.2)
     while (snowAcc >= 1) {
       snowAcc--
-      const rear = Math.random() < .75
+      const rear = Math.random() < (snow ? .75 : .88)
       const ax = rear ? -1.75 : 1.05
       const side = Math.random() < .5 ? -.88 : .88
       const wx = car.x + fx * ax + rx * side
       const wz = car.z + fz * ax + rz * side
       const wy = car.y + .14
-      o.emit.puff(wx, wy, wz, {
-        color: 0xeaf2fa,
-        size: .5 + intensity * .5,
-        grow: 1.8 + intensity * 1.3,
-        life: .45 + intensity * .4,
-        rise: 1.2 + intensity * 1.8,
-        drift: 1.4, spread: .22, alpha: .55 + intensity * .25,
-        vx: -fx * jet + rx * side * 1.1,
-        vz: -fz * jet + rz * side * 1.1,
-      })
+      if (snow) {
+        o.emit.puff(wx, wy, wz, {
+          color: 0xeaf2fa, size: .5 + spin * .5, grow: 1.8 + spin * 1.3,
+          life: .45 + spin * .4, rise: 1.2 + spin * 1.8, drift: 1.4, spread: .22,
+          alpha: .55 + spin * .25, vx: -fx * jet + rx * side * 1.1, vz: -fz * jet + rz * side * 1.1,
+        })
+      } else if (loose) {
+        o.emit.puff(wx, wy, wz, {
+          color: 0xa29074, size: .55 + spin * .55, grow: 2.2 + spin * 1.6,
+          life: .6 + spin * .5, rise: 1.1 + spin * 1.6, drift: 1.3, spread: .26,
+          alpha: .5 + spin * .25, vx: -fx * jet + rx * side * .9, vz: -fz * jet + rz * side * .9,
+        })
+      } else {
+        // Thick white burnout tyre smoke on asphalt
+        o.emit.puff(wx, wy, wz, {
+          color: 0xe2e6ec, size: .7 + spin * .85, grow: 3.2 + spin * 2.8,
+          life: 1.1 + spin * 1.1, rise: 1.0 + spin * 1.6, drift: 1.5, spread: .3,
+          alpha: .42 + spin * .32, vx: -fx * jet + rx * side * .6, vz: -fz * jet + rz * side * .6,
+        })
+      }
     }
   }
 
@@ -473,10 +485,12 @@ export function createFirstPerson(o) {
       carModel.rotation.set(-car.roll, car.h, car.pitch)
       poseM5(carModel, (car.v + (car.spin || 0) * 14) * simDt / CAR_SIZE, car.steer, mode === 'drive' && (input.handbrake || input.f * car.v < 0), mode === 'drive' ? car.box : null, o.night())
       emitSmoke(simDt)
-      emitSnowSpray(simDt)
+      emitWheelSpray(simDt)
       if (inside && mode === 'drive') {
         interior.update(car, dt, o.night())
-        camera.position.set(-.26, 1.273, -.36).multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)
+        const gHead = o.reduce ? 0 : Math.max(0, Math.min(1, (car.accel || 0) / 10)) * .035
+        const vib = o.reduce || !(car.spin > .15) ? 0 : Math.sin(frames * 2.7) * car.spin * .006
+        camera.position.set(-.26 - gHead, 1.273 + vib, -.36).multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)
         euler.set(-.22 - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
         camera.quaternion.copy(carModel.quaternion).multiply(_q.setFromEuler(euler))
       }
@@ -492,6 +506,10 @@ export function createFirstPerson(o) {
       shake = Math.max(0, shake - dt * 3.6)
     }
     eyes.pos.copy(camera.position); eyes.quat.copy(camera.quaternion)
+    // Subtle G-force FOV punch under hard acceleration in chase view
+    const driveFov = !o.reduce && mode === 'drive' && !inside && car
+      ? FOV.drive + Math.max(0, Math.min(1, (car.accel || 0) / 10)) * 3.8
+      : FOV[mode]
     // the move from where the camera was
     if (blend.t < 1) {
       blend.t = blend.dur > 0 ? Math.min(1, blend.t + dt / blend.dur) : 1
@@ -499,8 +517,8 @@ export function createFirstPerson(o) {
       _q.copy(camera.quaternion)
       camera.position.lerpVectors(blend.pos, eyes.pos, k)
       camera.quaternion.slerpQuaternions(blend.quat, _q, k)
-      lens(FOV[mode], k)
-    } else lens(inside ? FOV.cockpit : mode === 'crash' && crashCam ? crashCam.fov : FOV[mode], 1)
+      lens(driveFov, k)
+    } else lens(inside ? FOV.cockpit : mode === 'crash' && crashCam ? crashCam.fov : driveFov, 1)
     // Lamp glare falls away to the sides and cannot shine backwards
     // over the bonnet when the chase camera follows the car.
     if (mode === 'drive' && !inside) {

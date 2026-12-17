@@ -232,6 +232,24 @@ describe('traction and drifting', () => {
     expect(snow.car.v).toBeLessThan(rain.car.v)
   })
 
+  test('holding full gas from rest burns out in dry weather, while launch control hooks up cleanly', () => {
+    const burnout = createCar(0, 0, 0), launched = createCar(0, 0, 0)
+    for (let i = 0; i < 60; i++) driveStep(launched, { f: 1, s: 0, handbrake: true }, DT, env)
+    let peakSpin = 0, peakPitch = 0
+    for (let i = 0; i < 75; i++) {
+      driveStep(burnout, { f: 1, s: 0 }, DT, env)
+      driveStep(launched, { f: 1, s: 0 }, DT, env)
+      peakSpin = Math.max(peakSpin, burnout.spin)
+      peakPitch = Math.max(peakPitch, launched.pitch)
+    }
+    expect(peakSpin).toBeGreaterThan(.5)
+    expect(launched.spin).toBe(0)
+    // Launch control smoothens acceleration and pulls harder off the line than a smoky burnout
+    expect(launched.v).toBeGreaterThan(burnout.v)
+    // Weight transfer squats the rear (nose pitches up) under hard acceleration
+    expect(peakPitch).toBeGreaterThan(.015)
+  })
+
   test('winter wheelspin builds under full gas, stops when lifting off, and careful throttle accelerates faster', () => {
     const winterEnv = { ...env, wet: 0, winter: 1 }
     const mashed = createCar(0, 0, 0), careful = createCar(0, 0, 0)

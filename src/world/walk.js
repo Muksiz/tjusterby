@@ -362,7 +362,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
 export const createCar = (x, z, y, h = 0) => ({
-  x, y, z, h, v: 0, wheelKmh: 0, abs: false, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
+  x, y, z, h, v: 0, accel: 0, wheelKmh: 0, abs: false, launched: false, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
   pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(),
   impVx: 0, impVz: 0, yawRate: 0,
   airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
@@ -505,21 +505,34 @@ function moveStep(car, input, dt, env) {
   const dmgPull = !crashed && car.damage.total > .35 ? 1 - .25 * (car.damage.total - .35) : 1
   const demand = crashed ? 0 : carAccel(fIn, v, car.box.drive * (car.box.launch ? 1.075 : 1) * dmgPull)
   const braking = demand * v < 0
-  // Winter wheelspin: flooring the gas on snow builds spin and cuts forward traction;
-  // lifting off or using gentle throttle lets the tyres hook back up cleanly.
-  if (!crashed && !hand && car.winter > .15 && !braking) {
-    const gearK = clamp(1 - (Math.abs(v) * KMH - 20) / 100, .2, 1)
-    if (fIn > .55) car.spin = Math.min(1, car.spin + dt * 2.1 * car.winter * fIn * gearK)
-    else car.spin = Math.max(0, car.spin - dt * (fIn <= 0 ? 6.5 : 3.2))
+  // Launch control manages traction cleanly from a standstill until up to speed.
+  if (car.box.launch) car.launched = true
+  else if (crashed || fIn <= 0 || braking || Math.abs(v) * KMH > 75) car.launched = false
+  // Burnout / wheelspin: mashing full gas from a standstill or low speed breaks the tyres loose in all weather
+  // unless launch control is active; lifting off or feathering lets the tyres hook back up cleanly.
+  const kmhNow = Math.abs(v) * KMH
+  const spinCapKmh = car.winter > .15 ? 95 : car.wet > .3 ? 68 : 56
+  if (!crashed && !hand && !braking && !car.launched) {
+    const winterSlip = car.winter > .15 && fIn > .55
+    const powerBurnout = fIn > .75 && car.box.drive > .55 && kmhNow < spinCapKmh
+    if (winterSlip || powerBurnout) {
+      const gearK = clamp(1 - (kmhNow - 16) / Math.max(30, spinCapKmh - 10), .18, 1)
+      const rate = (1.65 + .95 * car.winter + .45 * car.wet) * fIn * gearK
+      car.spin = Math.min(1, car.spin + dt * rate)
+    } else {
+      car.spin = Math.max(0, car.spin - dt * (fIn <= 0 ? 6.5 : 3.2))
+    }
   } else {
     car.spin = Math.max(0, car.spin - dt * 8)
   }
-  const spinGrip = !braking && car.spin > 0 ? 1 - .66 * car.spin * car.winter : 1
+  const spinPenalty = .38 + .28 * car.winter + .1 * car.wet
+  const spinGrip = !braking && car.spin > 0 ? 1 - spinPenalty * car.spin : 1
   // Fit average braking to Car and Driver’s G90 stops from 70 and 100 mph.
   // Hold the fitted force beyond the measured range.
   const brake = CAR.brake - .00025 * Math.min(45, Math.abs(v) * KMH / 3.6) ** 2 * 3.6 / KMH
   const limit = (braking ? brake : CAR.grip * spinGrip) * car.grip
   const a = hand ? 0 : clamp(demand, -limit, limit)
+  car.accel = a
   // ABS engages under hard braking near the tyre grip limit above ~14 km/h
   car.abs = !crashed && !hand && braking && Math.abs(v) * KMH > 14 && Math.abs(demand) >= limit * .85
   // (gas held at the top speed keeps it there)
@@ -557,7 +570,7 @@ function moveStep(car, input, dt, env) {
   car.slip = slip
   const h = path + slip
   car.skid = Math.min(1, Math.abs(slip) * 1.8 + (hand ? rolling * .64 : braking ? rolling * .18 : 0) +
-    car.spin * car.winter * .75 +
+    car.spin * .9 +
     Math.max(0, Math.abs(demand) - limit) / CAR.grip + .3 * Math.max(0, Math.abs(turn) * speed / CAR.grip - .7))
   v *= Math.exp(-dt * Math.abs(slip) * .32)
   // Decay residual collision knockback and spin
@@ -664,7 +677,11 @@ function settle(car, env, dt) {
   const top = car.y - car.airY + CAR.step + 1
   const yf = env.surface.at(car.x + fx * ax, car.z + fz * ax, top), yb = env.surface.at(car.x - fx * ax, car.z - fz * ax, top)
   const yr = env.surface.at(car.x + rx * CAR.side, car.z + rz * CAR.side, top), yl = env.surface.at(car.x - rx * CAR.side, car.z - rz * CAR.side, top)
-  const y = (yf + yb) / 2, pitch = Math.atan2(yf - yb, CAR.wheelbase), roll = Math.atan2(yr - yl, CAR.side * 2)
+  const y = (yf + yb) / 2
+  // Longitudinal weight transfer: squat nose-up under hard acceleration, dive nose-down under braking
+  const squat = car.crashed ? 0 : clamp((car.accel || 0) * .009, -.052, .048)
+  const pitch = Math.atan2(yf - yb, CAR.wheelbase) + squat
+  const roll = Math.atan2(yr - yl, CAR.side * 2)
   car.bounced = false
   if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = roll; car.vy = car.vp = car.vr = 0; return }
   const baseY = spring(car.y - car.airY, car.vy, y, car.v * (yf - yb) / CAR.wheelbase, RIDE.y, dt); car.vy = _sp.v
@@ -736,9 +753,11 @@ export function chaseStep(cam, car, dt, env) {
     cam.rate += ((car.vy ?? 0) - cam.rate) * (1 - Math.exp(-CHASE.rise * dt))
     cam.base = spring(cam.base, cam.vb, car.y, cam.rate, CHASE.ride, dt); cam.vb = _sp.v
   }
-  // behind the car, turned round it by the orbit, raised by the tilt; a little further back the faster it goes
+  // behind the car, turned round it by the orbit, raised by the tilt; a little further back at speed and under hard acceleration (G-force pull)
   const a = cam.yaw + Math.PI + cam.orbit, bx = Math.cos(a), bz = -Math.sin(a)
-  const sp = Math.min(1, Math.abs(car.v) * KMH / FAR_AT), dist = CHASE.back * (1 + CHASE.far * sp * sp)
+  const sp = Math.min(1, Math.abs(car.v) * KMH / FAR_AT)
+  const gPull = car.crashed ? 0 : clamp((car.accel || 0) / CAR.grip, -.35, 1) * .55
+  const dist = CHASE.back * (1 + CHASE.far * sp * sp) + gPull
   const back = dist * Math.cos(cam.tilt), up = CHASE.up + dist * Math.sin(cam.tilt)
   const px = car.x, py = cam.base + CHASE.look, pz = car.z
   _l.px = px; _l.py = py; _l.pz = pz; _l.dx = bx * back; _l.dy = up - CHASE.look; _l.dz = bz * back; _l.env = env
