@@ -12,28 +12,28 @@ Keep the recording and scored exports outside Git.
 
 ## Edit
 
-The opening cuts from the keys to the last few steps beside the M5. The alarm bridges
-the jump and the unlock sound lands with the lights. At 0:13.50, `sound.js` plays
-the recording from 2:32.54 to 4:49.04 at its original speed. A 20 ms ramp avoids a
-click before the first attack. The music then plays continuously through its own fade.
+The opening cuts from the keys to the last few steps beside the M5. The unlock sound
+lands with the lights. At 0:08.50, `sound.js` plays the recording from its first sample
+at the original speed. The music runs continuously for 141.5 seconds, fading over
+the last 2.5 seconds as the second chorus resolves.
 
-In `film.js`, beat zero is 40 ms after the audio starts. Each quarter note lasts
-0.6767 seconds. Snap each picture cue independently to the nearest frame.
-Times below are elapsed film times in seconds.
+In `film.js`, beat zero is the first hi-hat, 360 ms after the audio starts.
+Each quarter note lasts about 0.67645 seconds. Snap each picture cue independently
+to the nearest frame. Times below are elapsed film times in seconds.
 
 | Start | Sections | Action |
 | ---: | --- | --- |
 | 0.00 | presents, awaken | Credit, keys in the snow, alarm and headlights |
-| 13.54 | diorama | A flight across the model as the guitar builds |
-| 21.67 | moose … tower | Six paintings over the drum fill |
-| 24.38 | inlet, skyfish, poolrooms, reef | The guitar rings out over the water, then we go under |
-| 46.04 | cruise, carpark, blockade, rush | Old cars on the road as the vocal returns |
-| 62.25 | spring … snowbound | A Volvo crosses four seasons in eight beats |
-| 67.67 | drift, radiogupi, eagle, convoy | Convertible on the first refrain, radio tower, ship and tankers |
-| 89.33 | googol, cooling, clip, pulse | Repeated refrain takes us past Googol and into the server aisle |
-| 111.00 | spiral, lampposts, nightrun, station | Guitar outro, lights on the quay and the M5 on the E18 |
-| 129.92 | skerries, aurora | Sailboat and northern lights over the fading guitar |
-| 140.75 | title | Tjusterby Tycoon |
+| 8.88 | diorama | A flight across the model on the opening hi-hat |
+| 15.63 | moose … tower | Six paintings over the guitar attacks |
+| 19.67 | drift, blockade, rush, carpark | The bass brings in the convertible, then the tractors and tailback |
+| 41.33 | station, skerries, inlet | Empty station and open water as the singing starts |
+| 57.58 | spring … snowbound | A Volvo crosses four seasons in eight beats |
+| 62.96 | radiogupi, eagle, convoy, skyfish | First chorus opens out to the coast |
+| 84.63 | poolrooms, reef, city, cruise | An underwater interlude and a return to the road |
+| 106.25 | googol, cooling, clip, pulse | The second verse takes us past Googol and into the server aisle |
+| 127.92 | spiral, lampposts, nightrun, aurora | Second chorus, lights on the quay and the M5 under the northern lights |
+| 145.50 | title | Tjusterby Tycoon over the last vocal phrase |
 
 ## Cast and sets
 
@@ -73,7 +73,7 @@ shape numbers and axle centres there. `reels/afterHours.js` holds the new interi
 ## Pictures
 
 - `art/gallery.js` loads twenty-three generated oil studies from `art/paintings/` (eighteen of them made with Codex's
-  image tool) for the drum fill, the pictures on the walls and the stairwell.
+  image tool) for the opening guitar, the pictures on the walls and the stairwell.
   They are `tractor.jpg`, `perch.jpg`, `winter.jpg`, `buoy.jpg` and `tower.jpg`.
 
 - `art/moon.jpg`: NASA's Scientific Visualization Studio, CGI Moon Kit (Lunar Reconnaissance Orbiter), public domain.

@@ -106,7 +106,7 @@ The standalone intro also has a live player, its own assets and arm diagnostics.
 
 The [summer trailer](../cinematics/trailer/README.md) shares the intro's sky, car, driver, post-processing,
 seeded noise and WAV encoder. `trailer/film.js` maps the two forest excerpts to the original animation clock
-and snaps picture cues to 24 fps on a 0.6767-second beat grid. `trailer/main.js` draws the opening credit and closing title, builds a sky reflection per set and applies
+and snaps picture cues to 24 fps on a 0.67645-second beat grid. `trailer/main.js` draws the opening credit and closing title, builds a sky reflection per set and applies
 depth of field and grading. `trailer/reels/index.js` dispatches each cut by name
 to a scene builder. Short inserts reuse a slice of a named scene or a framed painting from `art/gallery.js`.
 The builder constructs its set once and poses it from absolute time, so the review
@@ -115,8 +115,8 @@ and weather live in `trailer/art/`. The bridge and sea shots share `art/port.js`
 game’s tanker meshes with independently rotating axles in `art/convoy.js`. The film cast shares
 `intro/gfx/hand.js` and the head from `intro/gfx/driver.js`. `art/players.js` poses the characters and
 `art/ocean.js` holds the underwater shaders and animals. `trailer/sound.js` decodes the optional external score at 48 kHz,
-then plays one continuous excerpt of *The Boys of Summer* from 2:32.54 after the 13.5 seconds of opening effects
-from `trailer/foley.js`. The trailer runs 2:30 with or without the recording.
+then plays *The Boys of Summer* from sample zero after 8.5 seconds of opening effects
+from `trailer/foley.js`. The music fades over the final 2.5 seconds of the second chorus. The trailer runs 2:30 with or without the recording.
 
 The two-file `example/` film demonstrates the shared interface.
 

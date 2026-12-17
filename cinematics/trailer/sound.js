@@ -1,16 +1,16 @@
 import { wav } from '../intro/audio.js'
 import { renderIntroFoley } from './foley.js'
-import { duration, musicStart, songIn } from './film.js'
+import { duration, musicStart } from './film.js'
 
 const rate = 48000
 
-function mixAt(out, source, start, gain = 1, from = 0) {
+function mixAt(out, source, start, gain = 1) {
   const offset = Math.round(start * rate)
-  const length = Math.min(out.length - offset, source.length - from)
+  const length = Math.min(out.length - offset, source.length)
   for (let channel = 0; channel < out.numberOfChannels; channel++) {
     const target = out.getChannelData(channel)
     const track = source.getChannelData(channel % source.numberOfChannels)
-    for (let i = 0; i < length; i++) target[offset + i] += gain * track[from + i]
+    for (let i = 0; i < length; i++) target[offset + i] += gain * track[i]
   }
 }
 
@@ -19,16 +19,15 @@ export async function audio(bytes) {
   const out = ctx.createBuffer(2, ctx.length, rate)
   if (bytes) {
     const song = await ctx.decodeAudioData(bytes)
-    const start = Math.round(songIn * rate)
-    if (song.length < start + out.length - Math.round(musicStart * rate))
-      throw Error('Trailer requires the 4:51 recording of The Boys of Summer')
-    // A short ramp before the first attack prevents a click at the in-point.
-    for (let c = 0; c < song.numberOfChannels; c++) {
-      const track = song.getChannelData(c)
-      const ramp = Math.round(0.02 * rate)
-      for (let i = 0; i < ramp; i++) track[start + i] *= i / ramp
+    if (song.length < out.length - Math.round(musicStart * rate))
+      throw Error('Song ends before the trailer')
+    mixAt(out, song, musicStart, 0.87)
+    // Resolve the second chorus before the instrumental break.
+    const fade = Math.round(2.5 * rate)
+    for (let c = 0; c < out.numberOfChannels; c++) {
+      const track = out.getChannelData(c)
+      for (let i = 0; i < fade; i++) track[out.length - 1 - i] *= Math.sin(i / fade * Math.PI / 2)
     }
-    mixAt(out, song, musicStart, 0.87, start)
   }
   mixAt(out, await renderIntroFoley(rate), 0)
 

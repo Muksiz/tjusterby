@@ -169,12 +169,12 @@ export async function renderIntroFoley(rate = 48000) {
   oneshot('wolf-1', aw0 - 1.1, { dur: 4.5, gain: 0.52, pan: -0.56, lpf: 2200, fadeOut: 0.9 })
   oneshot('snow-shifts', aw0 + 0.55, { offset: 4.7, dur: 0.65, gain: 0.32, pan: -0.12 })
   oneshot('keys-jingle', keys, { gain: 1.35, pan: 0.16, fadeOut: 0.2 })
-  oneshot('snow-shifts', aw0 + 4.85, { offset: 6.4, dur: 0.75, gain: 0.34, pan: 0.14 })
+  oneshot('snow-shifts', approach - 0.45, { offset: 6.4, dur: 0.75, gain: 0.34, pan: 0.14 })
   looped('snow-steps', approach, introEnd, { offset: 12.4, gain: 0.74, rate: 1.12, fadeOut: 0.18 })
 
-  // The same alarm bridges the jump from the clearing to the car.
+  // The alarm starts when the car comes into view.
   if (bank['car-alarm']) {
-    const aStart = aw0 + (20.8 - keysIn)
+    const aStart = approach
     const aEnd = unlockAt - 0.08
     const src = ctx.createBufferSource()
     src.buffer = bank['car-alarm']
