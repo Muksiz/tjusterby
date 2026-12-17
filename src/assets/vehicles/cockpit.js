@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu'
 import { roundel } from './roundel.js'
 import { merge, part } from '../../world/kit.js'
 import { KMH, steerMax } from '../../world/walk.js'
-import { M5 } from '../../world/m5drive.js'
+import { M5, MODES, DSC } from '../../world/m5drive.js'
 
 const leather = 0x191c23, black = 0x080a10, pad = 0x272d36, alloy = 0x8994a1, edge = 0x46525f
 const red = 0xe82e3d, blue = 0x3889ec, ice = 0x6bbdff
@@ -159,14 +159,14 @@ function display() {
   function paint(car, flashOn = false) {
     c.fillStyle = shade; c.fillRect(0, 0, 1024, 192)
     c.textAlign = 'center'
-    const { rpm, gear } = car.box
+    const b = car.box, rpm = b.electric ? 0 : b.rpm, gear = b.gear
     for (let i = 0; i < 48; i++) {
       c.fillStyle = i >= 42 ? alert : i < rpm / M5.redline * 48 ? cyan : '#354761'
       c.fillRect(41 + 9 * i, 19, 7, 9 + i * .22)
     }
-    label(Math.round(car.wheelKmh ?? Math.abs(car.v) * KMH), 255, 118, 87)
+    label(Math.round(Math.abs(car.v) * KMH), 255, 118, 87)
     label('km/h', 255, 144, 20, muted)
-    label(car.box.launch ? 'LAUNCH' : gear < 0 ? 'R' : 'D' + gear, 92, 113, car.box.launch ? 29 : 48)
+    label(car.box.launch ? 'LAUNCH' : gear < 0 ? 'R' : (b.manual ? 'M' : 'D') + gear, 92, 113, car.box.launch ? 29 : 48)
     for (let i = 0; i < 3; i++) {
       c.fillStyle = i === 0 ? cyan : i === 1 ? '#325cd9' : alert
       c.beginPath()
@@ -187,7 +187,16 @@ function display() {
     }
     c.fillStyle = '#354761'; c.fillRect(511, 20, 2, 152)
     c.textAlign = 'left'
-    label('M  /  DRIVE DATA', 546, 44, 23, cyan)
+    label(MODES[b.mode].toUpperCase(), 546, 44, 23, cyan)
+    label(DSC[b.dsc], 109, 179, 20, b.dsc ? amber : muted)
+    if (b.cut > .01 && flashOn) label('DSC', 413, 177, 24, amber)
+    label((b.electric ? 'EV' : 'V8') + '  ' + Math.round(b.charge * 100) + '%' +
+      (b.creep && !b.manual ? '  CREEP' : ''), 546, 175, 20, cyan)
+    const charging = b.regen > 0
+    label(charging ? 'REGEN' : 'POWER', 800, 176, 16, muted)
+    c.fillStyle = '#354761'; c.fillRect(872, 164, 115, 10)
+    c.fillStyle = charging ? '#6fe9ac' : cyan
+    c.fillRect(872, 164, 115 * (charging ? b.regen / 1.6 : b.drive * (1 - b.cut)), 10)
     label(car.winter > .5 ? 'Snow' : car.wet > .3 ? 'Wet' : 'Dry', 546, 91, 29)
     label(car.surface === 'asphalt' ? 'Asphalt' : car.surface === 'gravel' ? 'Gravel' : 'Off-road', 546, 135, 26, muted)
     label('GRIP', 800, 44, 19, muted)
@@ -214,7 +223,7 @@ export function createCockpit() {
     material.color.setScalar(1 - .72 * night)
     wheel.rotation.x = -car.steer / Math.max(.055, steerMax(car.v)) * 1.7
     clock += dt
-    flashT = car.abs ? flashT + dt : 0
+    flashT = car.abs || car.box.cut > .01 ? flashT + dt : 0
     if (clock >= .08) { paint(car, Math.floor(flashT * 6) % 2 === 0); clock = 0 }
   }
   return { group, update, wheel, screen }

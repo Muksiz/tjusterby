@@ -95,7 +95,7 @@ function build({ ctx, out, noise }, cabin, buffer, boxAtEntry, rnd) {
     previous = index
     source.buffer = buffer
     source.playbackRate.value = .89 + .22 * rnd()
-    level.gain.value = box.intensity * .84
+    level.gain.value = box.intensity * (.56 + .28 * box.mode)
     source.connect(level)
     source.start(t, popStart + index * layout.popSeconds, layout.popSeconds)
     if (box.thump) {
@@ -118,7 +118,7 @@ function build({ ctx, out, noise }, cabin, buffer, boxAtEntry, rnd) {
       master.gain.setTargetAtTime(volumeScale, t, .055)
     }
     const speed = Math.min(1, Math.abs(car.v) / CAR.top)
-    const rpm = box.rpm, revs = rpm / M5.redline, load = box.load
+    const rpm = box.rpm, revs = rpm / M5.redline, load = box.load * (1 - box.cut)
     intake.frequency.setTargetAtTime((cabin ? 640 : 950) + load * (cabin ? 2300 : 9600) + revs * 900, t, .045)
     const loose = car.surface !== 'asphalt', snow = car.winter
     const rolling = Math.sqrt(speed), slip = Math.max(car.skid * Math.min(1, speed * 12), car.spin || 0)
@@ -126,20 +126,20 @@ function build({ ctx, out, noise }, cabin, buffer, boxAtEntry, rnd) {
     const kmh = car.v * KMH
     const chirp = box.launch && box.drive > 0 && kmh > 0 && kmh < 24
       ? .68 * Math.sin(Math.PI * kmh / 24) : 0
-    const squeal = Math.max(slip, chirp)
+    const squeal = Math.max(slip, chirp, car.chirp * 4)
     road.filter.frequency.setTargetAtTime((cabin ? 165 : 530) * (1 + car.wet - .42 * snow), t, .12)
     road.level.gain.setTargetAtTime(rolling * (.1 + .26 * speed + .1 * car.wet), t, .15)
     scrub.filter.frequency.setTargetAtTime(740 + 380 * squeal + 180 * speed + 35 * Math.sin(37 * t), t, .025)
     scrub.level.gain.setTargetAtTime(squeal * (loose ? .22 : 1) * (1 - .8 * snow) * (cabin ? .78 : 1.65), t, .04)
     grit.filter.frequency.setTargetAtTime((car.surface === 'ground' ? 510 : 2100) * (cabin ? .48 : 1) * (1 - .62 * snow), t, .1)
-    grit.level.gain.setTargetAtTime((rolling + slip) * (loose ? .24 : .095 * (car.wet + snow)), t, .065)
+    grit.level.gain.setTargetAtTime((rolling + slip) * (loose ? .24 : car.split ? .14 : .095 * (car.wet + snow)), t, .065)
     turbo.filter.frequency.setTargetAtTime(1500 + 3000 * revs, t, .1)
-    turbo.level.gain.setTargetAtTime(load * revs ** 2 * (cabin ? .025 : .085), t, .12)
+    turbo.level.gain.setTargetAtTime((box.electric ? 0 : box.boost) * revs ** 2 * (cabin ? .025 : .085), t, .12)
     motor.frequency.setTargetAtTime(190 + speed * 2100, t, .04)
-    whine.gain.setTargetAtTime(load * Math.max(0, 1 - speed * 3) * (cabin ? .019 : .009), t, .05)
+    whine.gain.setTargetAtTime((box.motor * 3 + box.regen * .35) * Math.max(0, 1 - speed * 3) * (cabin ? .019 : .009), t, .05)
 
     const lift = Math.min(1, Math.max(0, (rpm - 950) / 500)) * Math.max(0, 1 - load * 1.4)
-    const volume = .32 + .38 * revs + .45 * load
+    const volume = box.electric ? 0 : (.32 + .38 * revs + .45 * load) * (.8 + .2 * box.mode) * (1 - .45 * box.cut)
     blend(power, 0, rpm, lift > .995 ? 0 : volume * (1 - lift), t)
     blend(coast, 2, rpm, volume * lift, t)
     if (box.bangs > bangs) pop(box, t)

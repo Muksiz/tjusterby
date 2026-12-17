@@ -362,7 +362,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
 export const createCar = (x, z, y, h = 0) => ({
-  x, y, z, h, v: 0, accel: 0, gSmooth: 0, wheelKmh: 0, abs: false, launched: false, squirmT: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
+  x, y, z, h, v: 0, accel: 0, gSmooth: 0, wheelKmh: 0, abs: false, launched: false, split: 0, bump: 0, crossfall: 0, chirp: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
   pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(),
   impVx: 0, impVz: 0, yawRate: 0,
   airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
@@ -386,11 +386,11 @@ export function steerStep(car, key, v, dt, handbrake = false) {
   const speed = Math.min(1, Math.abs(v) / 40)
   const catchSlide = v > 0 && input * car.slip < 0
   const reversing = input * car.lock < 0
-  const rate = !input ? 6.4 : reversing ? 11 : catchSlide ? 7.5 : 1 / (.25 + .22 * speed)
+  const rate = !input ? 6.4 : reversing ? 11 : catchSlide ? 7.5 : (.84 + .16 * car.box.mode) / (.25 + .22 * speed)
   car.lock += clamp(input - car.lock, -rate * dt, rate * dt)
   const centre = .64 - .33 * speed
   const rack = car.lock * (centre + (1 - centre) * Math.abs(car.lock))
-  const assist = !input && !handbrake && v > 3 ? clamp(car.slip * .52, -.24, .24) : 0
+  const assist = !input && !handbrake && car.box.dsc !== 2 && v > 3 ? clamp(car.slip * .52, -.24, .24) : 0
   car.steer = clamp(rack - assist * (1 - Math.abs(rack)), -1, 1) * steerMax(v)
 }
 
@@ -398,11 +398,14 @@ export function steerStep(car, key, v, dt, handbrake = false) {
 export function carAccel(f, v, pedal = 1) {
   if (f > 0) {
     if (v < 0) return CAR.brake
-    return pull(v * KMH, pedal) * 3.6 / KMH
+    return Math.max(-v, pull(v * KMH, pedal) * 3.6 / KMH)
   }
   if (f < 0) return v > 0 ? -CAR.brake : -CAR.rev * pedal * Math.max(0, 1 + v / CAR.back)
   return 0
 }
+
+const surfaceGrip = surface => surface === 'asphalt' ? 1 : surface === 'gravel' ? .78 : .66
+const leftTyre = { surface: 'asphalt' }, rightTyre = { surface: 'asphalt' }
 
 // one frame: input { f (W 1, S -1), s (A -1, D 1: the walker's sign, right positive) }. Returns whether it hit something
 // (at speed in several short steps, so a thin wall is never jumped over between two frames)
@@ -413,7 +416,16 @@ export function driveStep(car, input, dt, env) {
   env.surface.at(car.x, car.z, car.y + CAR.step, car)
   car.wet = clamp(env.wet ?? 0, 0, 1)
   car.winter = clamp(env.winter ?? 0, 0, 1)
-  const base = car.surface === 'asphalt' ? 1 : car.surface === 'gravel' ? .78 : .66
+  const dx = Math.sin(car.h) * CAR.side, dz = Math.cos(car.h) * CAR.side
+  const top = car.y + CAR.step
+  const left = env.surface.at(car.x - dx, car.z - dz, top, leftTyre)
+  const right = env.surface.at(car.x + dx, car.z + dz, top, rightTyre)
+  const l = surfaceGrip(leftTyre.surface), r = surfaceGrip(rightTyre.surface)
+  const base = (l + r) / 2
+  car.split = r - l
+  // A change in crossfall kicks the rack briefly. A constant bank does not.
+  car.bump = clamp((right - left - car.crossfall) / dt, -2, 2)
+  car.crossfall = right - left
   car.grip = base * (1 - .26 * car.wet) * (1 - .38 * car.winter)
   const totalSpeed = Math.hypot(car.v, Math.hypot(car.impVx, car.impVz))
   const n = Math.max(1, Math.ceil(60 * dt), Math.ceil(totalSpeed * dt / STRIDE))
@@ -491,6 +503,30 @@ function applyImpact(car, env, v, fx, fz, vx, vz, nx, nz, cx, cz, obs) {
   if (obs && env.onVehicleHit) env.onVehicleHit(obs, nx, nz, closingKmh)
   return nextV
 }
+// Acceleration budget in world units/s². Reserve grip for cornering, then
+// split the load between axles. DSC can divert excess rear torque forward.
+function driveLimit(car, demand, kmh, dt) {
+  const b = car.box
+  const available = 6.85 * car.grip * (1 - .11 * car.wet - .38 * car.winter)
+  const lateral = Math.min(.95, b.corner)
+  const budget = available * Math.sqrt(1 - lateral * lateral)
+  const rearLoad = .51 + clamp(car.gSmooth * .023, 0, .16)
+  const rearBias = rearLoad + (.94 - rearLoad) * clamp(1 - kmh / 65, 0, 1) * clamp((b.drive - .36) / .55, 0, 1)
+  const rear = budget * rearLoad, front = budget - rear
+  const unassisted = Math.min(rear / rearBias, front / (1 - rearBias))
+  const freedom = car.launched ? 0 : b.dsc === 2 ? 1 : b.dsc === 1 ? .64 : 0
+  const threshold = budget - freedom * (budget - unassisted)
+  const excess = Math.max(0, demand - threshold)
+  const target = freedom * Math.min(1, excess / (threshold * .44))
+  if (target > .1 && car.spin < .01) car.chirp = .12
+  else car.chirp = Math.max(0, car.chirp - dt)
+  car.spin += clamp(target - car.spin, -dt * 6, dt * 3)
+  b.cut = excess ? (1 - freedom) * excess / demand : 0
+  return budget * (1 - (.32 + .32 * car.winter) * car.spin)
+}
+
+const wheelSlipKmh = car => car.spin * (52 + 28 * car.winter)
+
 function moveStep(car, input, dt, env) {
   // the speed: gas, brakes, reverse, and rolling to a stop
   let v = car.v
@@ -498,43 +534,34 @@ function moveStep(car, input, dt, env) {
   const fIn = crashed ? 0 : input.f
   const sIn = crashed ? 0 : input.s
   const hand = !crashed && !!input.handbrake
-  const wheelReadKmh = Math.min(M5.top, Math.abs(v) * KMH + car.spin * (52 + 28 * car.winter))
-  const boxKmh = v < 0 ? v * KMH : wheelReadKmh
-  boxStep(car.box, boxKmh, fIn, dt, hand)
-  car.throttle = Math.sign(fIn) * car.box.drive
+  const b = car.box, kmh = Math.abs(v) * KMH
+  const creep = !crashed && b.creep && !b.manual && !fIn && !hand && v >= 0 && kmh < 6.1
+  const pedal = creep ? .012 + .14 * (1 - kmh / 6) : fIn
+  b.corner = Math.abs(v * v * Math.tan(car.steer)) / (CAR.wheelbase * CAR.grip * car.grip)
+  // Actual road speed drives shift decisions even when the tyres are spinning.
+  boxStep(b, v * KMH, pedal, dt, hand, wheelSlipKmh(car))
+  if (b.launch) car.launched = true
+  else if (pedal < .9 || kmh >= 65 || hand) car.launched = false
+  car.throttle = Math.sign(pedal) * b.drive
   const dmgPull = !crashed && car.damage.total > .35 ? 1 - .25 * (car.damage.total - .35) : 1
-  const demand = crashed ? 0 : carAccel(fIn, v, car.box.drive * (car.box.launch ? 1.075 : 1) * dmgPull)
-  const braking = demand * v < 0
-  // Launch control manages traction cleanly from a standstill until up to speed.
-  if (car.box.launch) car.launched = true
-  else if (crashed || fIn <= 0 || braking || Math.abs(v) * KMH > 75) car.launched = false
-  // Burnout / wheelspin: mashing full gas from a standstill or low speed breaks the tyres loose in all weather
-  // unless launch control is active; lifting off or feathering lets the tyres hook back up cleanly.
-  const kmhNow = Math.abs(v) * KMH
-  const spinCapKmh = car.winter > .15 ? 95 : car.wet > .3 ? 68 : 56
-  if (!crashed && !hand && !braking && !car.launched) {
-    const winterSlip = car.winter > .15 && fIn > .55
-    const powerBurnout = fIn > .75 && car.box.drive > .55 && kmhNow < spinCapKmh
-    if (winterSlip || powerBurnout) {
-      const gearK = clamp(1 - (kmhNow - 16) / Math.max(30, spinCapKmh - 10), .18, 1)
-      const rate = (1.65 + .95 * car.winter + .45 * car.wet) * fIn * gearK
-      car.spin = Math.min(1, car.spin + dt * rate)
-    } else {
-      car.spin = Math.max(0, car.spin - dt * (fIn <= 0 ? 6.5 : 3.2))
-    }
-  } else {
-    car.spin = Math.max(0, car.spin - dt * 8)
-  }
-  const spinPenalty = .38 + .28 * car.winter + .1 * car.wet
-  const spinGrip = !braking && car.spin > 0 ? 1 - spinPenalty * car.spin : 1
+  const demand = crashed ? 0 : carAccel(pedal, v, b.drive * (b.launch ? 1.075 : 1) * dmgPull)
+  const braking = pedal * v < 0
+  const traction = driveLimit(car, !braking && !hand ? demand : 0, kmh, dt)
   // Fit average braking to Car and Driver’s G90 stops from 70 and 100 mph.
   // Hold the fitted force beyond the measured range.
   const brake = CAR.brake - .00025 * Math.min(45, Math.abs(v) * KMH / 3.6) ** 2 * 3.6 / KMH
-  const limit = (braking ? brake : CAR.grip * spinGrip) * car.grip
+  const limit = braking ? brake * car.grip : traction
   const a = hand ? 0 : clamp(demand, -limit, limit)
+  // Regeneration is included in foot braking. Lift-off blends it with
+  // engine drag, fading at walking pace and when the battery is full.
+  b.regen = !hand && !crashed && v > 0 && pedal <= 0
+    ? Math.min(braking ? 1.6 : .55, v * .2, 18 / v, (1 - b.charge) * 80) : 0
+  const motorPull = braking ? 0 : Math.abs(a) * b.motor / Math.max(.001, b.drive)
+  const watts = M5.mass * Math.abs(v) * (KMH / 3.6) ** 2 * (motorPull - .74 * b.regen)
+  b.charge = clamp(b.charge - watts * dt / (18.6 * 3.6e6), 0, 1)
   car.accel = a
   // Smooth G-force feel that ignores brief torque dips during gear shifts so the car and camera never jerk on shifts
-  const steadyDemand = crashed ? 0 : carAccel(fIn, v, car.box.pedal * (car.box.launch ? 1.075 : 1) * dmgPull)
+  const steadyDemand = crashed ? 0 : carAccel(pedal, v, b.pedal * (b.launch ? 1.075 : 1) * dmgPull)
   const steadyA = hand ? 0 : clamp(steadyDemand, -limit, limit)
   car.gSmooth += (steadyA - car.gSmooth) * (1 - Math.exp(-dt * 4.5))
   // ABS engages under hard braking near the tyre grip limit above ~14 km/h
@@ -542,7 +569,8 @@ function moveStep(car, input, dt, env) {
   // (gas held at the top speed keeps it there)
   if (a || (!hand && fIn > 0)) v += a * dt
   else {
-    const slow = (CAR.coast * (crashed ? 2.6 : 1) + CAR.drag * v * v + (hand ? 2.8 * car.grip : 0)) * dt
+    const engineBrake = !crashed && !hand && !b.electric && v > 0 && b.gear > 0 ? .8 * b.rpm / M5.redline / Math.sqrt(b.gear) : 0
+    const slow = (CAR.coast * (crashed ? 2.6 : .55) + b.regen + engineBrake + CAR.drag * v * v + (hand ? 2.8 * car.grip : 0)) * dt
     v = Math.abs(v) <= slow ? 0 : v - Math.sign(v) * slow
   }
   // (braking stops at zero; holding the key on goes into reverse, or forward, from there)
@@ -561,34 +589,22 @@ function moveStep(car, input, dt, env) {
   const load = Math.abs(turn) / maxTurn
   const excess = Math.max(0, load - .78)
   const corner = Math.min(load, .78) + .22 * excess / (.22 + excess)
-  // Power squirm / torque steer under heavy acceleration & wheelspin: nudges heading gently left and right
-  // so the driver must make small steering corrections to keep the car arrow-straight.
-  let squirmYaw = 0
-  if (!crashed && !hand && !braking && v > .5 && fIn > .65) {
-    const accelPull = clamp((a - 2.2) / 5.2, 0, 1)
-    const spinPull = car.spin * (1 + .45 * car.winter + .2 * car.wet)
-    const squirmAmt = Math.min(1.2, accelPull * .55 + spinPull * .85) * (car.launched ? .4 : 1)
-    if (squirmAmt > 0) {
-      car.squirmT += dt * (2.6 + 1.8 * car.spin)
-      const wave = Math.sin(car.squirmT * 2.1) * .68 + Math.sin(car.squirmT * 3.7 + 1.3) * .32
-      squirmYaw = wave * squirmAmt * .24 * clamp(speed / 4, .25, 1)
-    }
-  }
-  const path = car.h - car.slip + (Math.sign(turn) * corner * maxTurn + car.yawRate + squirmYaw) * dt
-
-  // Keep the rear planted through ordinary bends. Full power can nudge
-  // it loose at the limit, but locking the rear wheels starts a drift.
+  // Only unequal contact or a kerb disturbs a straight run.
+  const yaw = (car.split * a * .055 + car.bump * .05) * Math.min(1, speed / 5)
+  const path = car.h - car.slip + (Math.sign(turn) * corner * maxTurn + car.yawRate + yaw) * dt
   const rolling = clamp((speed - 2) / 6, 0, 1)
-  const power = clamp((car.throttle - .7) / .3, 0, 1)
-  const rear = hand ? Math.min(.8, load * .32) : .06 * power * clamp(load - 1, 0, 1)
+  const power = clamp((car.throttle - .55) / .45, 0, 1)
+  const freedom = b.dsc === 2 ? 1 : b.dsc === 1 ? .45 : .05
+  const rear = hand ? Math.min(b.dsc === 2 ? .8 : b.dsc === 1 ? .5 : .21, load * .32)
+    : freedom * power * Math.min(.85, .45 * Math.max(0, load - .85) + .65 * car.spin * load)
   const target = Math.sign(turn) * rolling * rear * Math.min(1, 25 / Math.max(1, speed))
-  const response = hand ? 5 + 2 * (1 - car.grip) : 2 + 3 * car.grip
+  const response = hand ? 5 + 2 * (1 - car.grip) : 2 + 3 * car.grip + (b.dsc === 0 ? 3 : 0)
   const slip = car.slip + (target - car.slip) * (1 - Math.exp(-dt * response))
   car.slip = slip
   const h = path + slip
   car.skid = Math.min(1, Math.abs(slip) * 1.8 + (hand ? rolling * .64 : braking ? rolling * .18 : 0) +
     car.spin * .9 +
-    Math.max(0, Math.abs(demand) - limit) / CAR.grip + .3 * Math.max(0, Math.abs(turn) * speed / CAR.grip - .7))
+    (braking ? Math.max(0, Math.abs(demand) - limit) / CAR.grip : 0) + .35 * Math.max(0, load - .62))
   v *= Math.exp(-dt * Math.abs(slip) * .32)
   // Decay residual collision knockback and spin
   const impDecay = Math.exp(-dt * (crashed ? 3.2 : 6.5))
@@ -644,7 +660,7 @@ function moveStep(car, input, dt, env) {
   }
   if (pushed || car.blocked || !v) car.slip = 0
   car.v = v
-  car.wheelKmh = Math.min(M5.top, Math.abs(v) * KMH + car.spin * (52 + 28 * car.winter))
+  car.wheelKmh = Math.min(M5.top, Math.abs(v) * KMH + wheelSlipKmh(car))
   car.hit = Math.max(0, car.hit - dt * 2)
   settle(car, env, dt)
   return pushed > 0 || car.blocked
@@ -701,9 +717,10 @@ function settle(car, env, dt) {
   const roll = Math.atan2(yr - yl, CAR.side * 2)
   car.bounced = false
   if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = roll; car.vy = car.vp = car.vr = 0; return }
-  const baseY = spring(car.y - car.airY, car.vy, y, car.v * (yf - yb) / CAR.wheelbase, RIDE.y, dt); car.vy = _sp.v
-  const baseP = spring(car.pitch - car.pitchOff, car.vp, pitch, 0, RIDE.tilt, dt); car.vp = _sp.v
-  const baseR = spring(car.roll - car.rollOff, car.vr, roll, 0, RIDE.tilt, dt); car.vr = _sp.v
+  const stiffness = .82 + .18 * car.box.mode
+  const baseY = spring(car.y - car.airY, car.vy, y, car.v * (yf - yb) / CAR.wheelbase, RIDE.y * stiffness, dt); car.vy = _sp.v
+  const baseP = spring(car.pitch - car.pitchOff, car.vp, pitch, 0, RIDE.tilt * stiffness, dt); car.vp = _sp.v
+  const baseR = spring(car.roll - car.rollOff, car.vr, roll, 0, RIDE.tilt * stiffness, dt); car.vr = _sp.v
   if (car.crashed && (car.airY > 0 || car.airVy > 0 || Math.abs(car.pitchOff) > .003 || Math.abs(car.rollOff) > .003 || Math.abs(car.pitchRate) > .01 || Math.abs(car.rollRate) > .01)) {
     car.airVy -= CRASH.gravity * dt
     car.airY += car.airVy * dt

@@ -152,7 +152,7 @@ describe('driving', () => {
     const env = envOf({ bounds: null }), car = createCar(0, 0, 0, 0)
     run(60, () => driveStep(car, { f: 1, s: 0 }, DT, env))
     const v1 = car.v
-    expect(v1).toBeGreaterThan(5); expect(car.x).toBeGreaterThan(2)
+    expect(v1 * KMH).toBeCloseTo(19, 0); expect(car.x).toBeGreaterThan(1.3)
     run(60, () => driveStep(car, { f: 1, s: 0 }, DT, env))
     expect(car.v - v1).toBeGreaterThan(v1) // the pedal was still building up in the first second
     run(6000, () => driveStep(car, { f: 1, s: 0 }, DT, env))

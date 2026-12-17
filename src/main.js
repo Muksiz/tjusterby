@@ -1,3 +1,4 @@
+import { MODES } from './world/m5drive.js'
 import { debugOn, debugLines, debugFleet, HELD, stressOf } from './debug.js'
 import { TIME_MODES, nextMode, SEASONS, nextSeason, winterAt } from './world/daytime.js'
 import { WEATHER_MODES, nextWeather } from './world/weather.js'
@@ -638,7 +639,9 @@ function walkUI(st) {
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
   const keys = drive ? 'W: gas · E: mjuk gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · Esc: kartan' : 'WASD: gå · Shift: spring · Esc: kartan'
-  $('#fphint').innerHTML = st.cockpit ? 'Shift: handbroms · C: byt vy · Esc: kartan' : `<b>Håll musknappen nere</b> och dra för att se dig omkring · ${keys}`
+  const settings = 'V körläge · T antisladd · G krypkörning · M automat/manuell · Z/X växla ned/upp'
+  $('#fphint').innerHTML = st.cockpit ? `${settings} · C byt vy · Esc kartan`
+    : `<b>Håll musknappen nere</b> och dra för att se dig omkring · ${keys}${drive ? '<br>' + settings : ''}`
 }
 $('#fpcar').addEventListener('click', e => { world?.toggleCar(); e.currentTarget.blur() })
 
@@ -1077,8 +1080,11 @@ let shown = ''
 setInterval(() => {
   const v = world?.driveSpeed, el = $('#speed')
   if (v == null) { if (!el.hidden) { el.hidden = true; shown = '' } return }
-  const kmh = Math.round(Math.abs(v)), g = world.driveGear, dmg = Math.round((world.driveDamage || 0) * 100)
-  const text = `${g < 0 ? 'R' : `Växel ${g}`} · ${kmh} km/h${dmg > 0 ? ` · Skada ${dmg} %` : ''}`
+  const kmh = Math.round(Math.abs(v)), box = world.driveBox, g = box.gear, dmg = Math.round((world.driveDamage || 0) * 100)
+  const gear = box.launch ? 'Startklar' : g < 0 ? 'R' : (box.manual ? 'M' : 'D') + g
+  const dsc = box.dsc === 2 ? 'DSC av' : box.dsc === 1 ? 'M Dynamic' : 'DSC på'
+  const text = `${gear} · ${kmh} km/h${dmg > 0 ? ` · Skada ${dmg} %` : ''}\n` +
+    `${box.mode === 0 ? 'Komfort' : MODES[box.mode]} · ${dsc}${box.creep && !box.manual ? ' · Kryp' : ''}${box.electric ? ' · El' : ''}`
   if (text !== shown) { shown = text; el.textContent = text }
   el.classList.toggle('dmg-warn', dmg >= 35 && dmg < 70)
   el.classList.toggle('dmg-crit', dmg >= 70)

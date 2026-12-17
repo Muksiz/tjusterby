@@ -10,7 +10,7 @@ import { createBox } from './m5drive.js'
 import { createCockpit } from '../assets/vehicles/cockpit.js'
 import { playerCar, poseM5, damageM5, resetM5Damage } from '../assets/vehicles/m5.js'
 import { createDebris } from './debris.js'
-import { headlights } from '../assets/vehicles/lights.js'
+import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
 import {
   WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, carHeading, walkerYaw,
@@ -68,7 +68,7 @@ export function createFirstPerson(o) {
     return beamY = env.surface.at(car.x + d * Math.cos(car.h), car.z - d * Math.sin(car.h), beamY + 1.5)
   }
   let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, lookAt = new THREE.Vector3()
-  let interior = null, inside = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, lastHitSfx = -1e9
+  let reflection = null, interior = null, inside = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, lastHitSfx = -1e9
   const parkedBox = { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null }
   const crashInput = { f: 0, s: 0, handbrake: false }
   const gate = createGate()
@@ -180,6 +180,7 @@ export function createFirstPerson(o) {
       if (car?.crashed) { resetM5Damage(carModel); car = null }
       else if (car) parkCar()
       carModel.visible = false
+      if (reflection) reflection.visible = false
     }
     debris?.clear()
     controls.target.copy(toMap.target)
@@ -202,11 +203,11 @@ export function createFirstPerson(o) {
   }
   // Keep the engine warm and idling, without a stored shift, launch or pop.
   function parkCar() {
-    const heat = car.box.heat
-    car.box = createBox()
-    car.box.heat = heat
+    const { heat, charge, mode, dsc, creep } = car.box
+    car.box = Object.assign(createBox(), { heat, charge, mode, dsc, creep })
     car.v = car.accel = car.gSmooth = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
     car.abs = car.launched = false
+    car.chirp = car.split = 0
   }
   // in (the car near the walker, or one brought beside them) or out (by the driver's door)
   function toggleCar() {
@@ -483,7 +484,20 @@ export function createFirstPerson(o) {
     if (car && carModel) {
       carModel.position.set(car.x, car.y, car.z)
       carModel.rotation.set(-car.roll, car.h, car.pitch)
-      poseM5(carModel, (car.v + (car.spin || 0) * 14) * simDt / CAR_SIZE, car.steer, mode === 'drive' && (input.handbrake || input.f * car.v < 0), mode === 'drive' ? car.box : null, o.night())
+      const braking = mode === 'drive' && (input.handbrake || input.f * car.v < 0)
+      const reflect = braking && !inside && !carModel.userData.brokenRear && car.wet > .1 && car.surface === 'asphalt'
+      if (reflect) {
+        if (!reflection) { reflection = brakeReflection(); o.scene.add(reflection) }
+        const dx = Math.cos(car.h), dz = -Math.sin(car.h)
+        const x = car.x - 3.1 * dx, z = car.z - 3.1 * dz
+        const y = env.surface.at(x, z, car.y + 1)
+        reflection.position.set(x, y + .045, z)
+        reflection.rotation.set(0, car.h, Math.atan2(car.y - y, 3.1), 'YXZ')
+        reflection.material.opacity = car.wet * (.24 + .68 * o.night())
+      }
+      if (reflection) reflection.visible = reflect
+      const wheelSpeed = car.v < 0 ? car.v : car.wheelKmh / KMH
+      poseM5(carModel, wheelSpeed * simDt / CAR_SIZE, car.steer, braking, mode === 'drive' ? car.box : null, o.night())
       emitSmoke(simDt)
       emitWheelSpray(simDt)
       if (inside && mode === 'drive') {
@@ -497,6 +511,9 @@ export function createFirstPerson(o) {
       beamY = car.y
       const lampOn = mode === 'drive' && !carModel.userData.brokenFront ? o.night() : 0
       headlights(carModel, lampOn, 0, 0, beamHeight)
+    }
+    if (!o.reduce && mode === 'drive' && car.box.shiftKick) {
+      camera.translateZ(-car.box.shiftKick * (inside ? .016 : .055))
     }
     // Brief damped impact shake during driving
     if (shake > 0 && mode === 'drive') {
@@ -544,8 +561,8 @@ export function createFirstPerson(o) {
     get active() { return on },
     get mode() { return on ? mode : null },
     get timeScale() { return on && mode === 'crash' ? timeScale : 1 },
-    // (the car's wheel speed in km/h while it is driven, jumping when wheels spin, else null)
-    get speed() { return on && mode === 'drive' ? (car.wheelKmh || Math.abs(car.v) * KMH) : null },
+    // (Road speed stays stable during wheelspin)
+    get speed() { return on && mode === 'drive' ? Math.abs(car.v) * KMH : null },
     get audibleCar() { return on && mode !== 'leave' && mode !== 'crash' && carModel?.visible && !car?.crashed ? car : null },
     get visibleCar() { return on && car && carModel?.visible ? car : null },
     get engineDistance() {

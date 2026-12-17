@@ -61,6 +61,7 @@ import { TIPS, HAULS, TUNNEL, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, snowEnd, tipEn
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround, snigelLevel } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
+import { driveKey } from './m5drive.js'
 import { createFirstPerson, meshFootprints } from './firstperson.js'
 import { DEEP } from './walk.js'
 import { KUNGS_FRONT, KUNGS_STORES } from '../assets/buildings/kungsporten.js'
@@ -971,6 +972,7 @@ export async function createWorld(container, hooks, opts = {}) {
   addEventListener('keydown', e => {
     if (fp.active) {
       // (first person: F gets into the car or out; Space skips crash camera after a beat)
+      if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
       if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
       if (e.code === 'Space' && !typing(e)) { e.preventDefault(); if (!e.repeat && fp.mode === 'crash') fp.skipCrash(); return }
@@ -1383,8 +1385,8 @@ export async function createWorld(container, hooks, opts = {}) {
     get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' || m === 'crash' ? m : null },
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },
-    // its gear while driving it (-1 reverse), else null
-    get driveGear() { return fp.driven?.box.gear ?? null },
+    // Drivetrain readout for the driving HUD
+    get driveBox() { return fp.driven?.box ?? null },
     // cumulative body damage (0..1) while driving
     get driveDamage() { return fp.driven?.damage.total ?? 0 },
     enterWalk: (x, z) => where === 'main' && !travelling && !cine && !roadEd && fp.enter(x, z),

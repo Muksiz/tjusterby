@@ -1,5 +1,6 @@
 // Vehicle lights: the amber glow, the headlight beams on the road and the glare of the high beams
 // (addBeams, headlights), and the instanced cars' beam pairs (beamPair, beamNight).
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as THREE from 'three/webgpu'
 import { materialReference, attribute, positionLocal, uv, vec3, vec4, float, floor, abs, max, min, dot, step, mix, varying, materialOpacity, cameraPosition, modelWorldMatrix, modelWorldMatrixInverse, length } from 'three/tsl'
 import { standardMat } from '../../world/material.js'
@@ -24,6 +25,17 @@ let _redGlow
 function redGlow() {
   return _redGlow ??= glowTex([[0, 'rgba(255,70,50,1)'], [.2, 'rgba(230,10,0,.8)'], [1, 'rgba(200,0,0,0)']])
 }
+// Both wet tarmac reflections share one draw call and the tail lamp texture.
+export function brakeReflection() {
+  const geo = new THREE.PlaneGeometry(3, 1.15).rotateX(-Math.PI / 2)
+  const pair = mergeGeometries([
+    geo.clone().translate(0, 0, -.68), geo.translate(0, 0, .68),
+  ])
+  return new THREE.Mesh(pair, new THREE.MeshBasicMaterial({
+    map: redGlow(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+  }))
+}
+
 // Headlights (addBeams): one quad on the road ahead of the front lamps (userData.beam, an array of it), its texture the
 // pattern of both lamps (beamAlpha: a rounded fan in which two spots run together into one pool), lit at night, and a glare at each lamp
 // (userData.flare) when the high beams are flashed; headlights(o, night, high) sets them every frame (high: 0..1). Old
