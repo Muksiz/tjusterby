@@ -7,8 +7,8 @@ export const credits = ['Gupi Games Presents', 'Tjusterby Tycoon']
 const list = [
   [3.5, 'presents'],
   [5, 'title'],
-  [27.5, 'awaken', 0.09, 0.2, 0.38, 0.56, 0.78, 0.93],
-  [22, 'nightdrive', 0.09, 0.25, 0.44, 0.65, 0.86],
+  [54, 'awaken', 0.07, 0.16, 0.32, 0.45, 0.68, 0.88, 0.96],
+  [36, 'nightdrive', 0.09, 0.28, 0.48, 0.68, 0.88],
   [2.5, 'letters', 0.4, 0.9],
   [1.5, 'embers'],
   [3.5, 'lobster', 0.2, 0.8],
@@ -52,6 +52,7 @@ const list = [
   [7.75, 'pulse', 0.1, 0.55, 0.95],
   [10, 'reef', 0.08, 0.4, 0.7, 0.95],
   [5, 'city', 0.1, 0.5, 0.9],
+  [6.5, 'radiogupi', 0.15, 0.52, 0.88],
   [flash, 'riverhouses'],
   [flash, 'cathedral'],
   [flash, 'oldstreet'],
@@ -65,9 +66,12 @@ const list = [
   [7.5, 'cruise', 0.15, 0.45, 0.65, 0.9],
   [10, 'snigel', 0.15, 0.52, 0.64, 0.85],
   [10, 'googol', 0.12, 0.4, 0.65, 0.92],
+  [6.5, 'nightrun', 0.12, 0.48, 0.62, 0.9],
   [5, 'station', 0.1, 0.84],
+  [6.5, 'fishladder', 0.15, 0.5, 0.88],
   [5, 'lift', 0.15, 0.85],
   [6.5, 'skerries', 0.2, 0.8],
+  [7.5, 'aurora', 0.14, 0.52, 0.88],
   [15, 'shower', 0.1, 0.33, 0.55, 0.72, 0.85],
 ]
 let frames = 0

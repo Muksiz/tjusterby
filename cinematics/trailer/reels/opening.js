@@ -91,29 +91,28 @@ function awaken(env) {
   groundRim.position.set(-0.35, 1.45, -0.35)
   p.add(groundRim)
 
-  // Sculpted high-resolution snowy forest floor terrain (160×160 grid with deep snowdrifts & road embankment).
-  const CAR_X = 6.5,
-    CAR_Z = -34.0
+  // Sculpted high-resolution snowy forest floor terrain (180×180 grid covering the full 62 m trek to the BMW M5!).
+  const CAR_X = 11.5,
+    CAR_Z = -61.0
   const snowHeight = (x, z) => {
     const roadDist = Math.abs(z - (CAR_Z - 0.6))
     const flatRoad = 1 - smooth(2.5, 7.5, roadDist)
-    const clearing = 1 - smooth(1.6, 5.0, Math.hypot(x, z))
+    const clearing = 1 - smooth(1.6, 5.5, Math.hypot(x, z))
     const drift = (0.48 * fbm2(x * 0.09, z * 0.09, 5) + 0.16 * noise2(x * 0.35, z * 0.35, 19)) * (1 - flatRoad * 0.92) * (1 - clearing * 0.65)
     // Subtle snowbank ridge right before stepping onto the snowy forest road!
     const bank = 0.28 * Math.exp(-((roadDist - 4.4) ** 2) / 2.2)
     return drift + bank
   }
 
-  const groundGeo = new T.PlaneGeometry(140, 140, 140, 140)
+  const groundGeo = new T.PlaneGeometry(180, 180, 160, 160)
   groundGeo.rotateX(-PI / 2)
   const gPos = groundGeo.attributes.position
   const gCol = new Float32Array(gPos.count * 3)
   for (let i = 0; i < gPos.count; i++) {
     const x = gPos.getX(i),
-      z = gPos.getZ(i) - 14
+      z = gPos.getZ(i) - 30
     gPos.setZ(i, z)
     gPos.setY(i, snowHeight(x, z))
-    // Subtle blue-shadowed snow drifts vs snow-packed forest road wheel ruts near the BMW.
     const rd = Math.abs(z - (CAR_Z - 0.6))
     const onRoad = 1 - smooth(2.6, 4.2, rd)
     const rut = Math.exp(-((Math.abs(z - (CAR_Z - 0.6)) - 0.9) ** 2) / 0.18) * onRoad
@@ -129,11 +128,10 @@ function awaken(env) {
   terrain.castShadow = false
   terrain.receiveShadow = true
 
-  // Winding path from wake-up clearing (0, 0) through the dense dark forest to the BMW M5 driver door.
+  // Winding 62-metre path from wake-up clearing (0, 0) through the dense dark forest to the BMW M5 driver door.
   const walkPos = (w) => {
-    // Gentle S-curve weaving past snowdrifts & dark spruce trunks straight to the BMW driver side (left of car)!
-    const x = mix(0, CAR_X - 0.85, w) + 2.1 * sin(w * PI * 1.6) * (1 - w * 0.65)
-    const z = mix(0, CAR_Z + 1.55, w)
+    const x = mix(0, CAR_X - 0.85, w) + 2.6 * sin(w * PI * 2.1) * (1 - w * 0.6)
+    const z = mix(0, CAR_Z + 1.65, w)
     return [x, snowHeight(x, z), z]
   }
 
@@ -142,8 +140,8 @@ function awaken(env) {
   const spruceMat = finish(0xffffff, 0.86, 0.02, { vertexColors: true, side: T.DoubleSide })
   const rand = rng(9041)
   const treeSpots = []
-  for (let gx = -46; gx <= 52; gx += 3.3) {
-    for (let gz = -58; gz <= 26; gz += 3.3) {
+  for (let gx = -48; gx <= 62; gx += 3.5) {
+    for (let gz = -86; gz <= 26; gz += 3.5) {
       const x = gx + (rand() - 0.5) * 2.5
       const z = gz + (rand() - 0.5) * 2.5
       // Keep wake-up clearing, winding walk corridor, and forest road clear of overhanging boughs!
@@ -151,8 +149,8 @@ function awaken(env) {
       if (Math.abs(z - (CAR_Z - 0.6)) < 7.2) continue
       if (Math.hypot(x - CAR_X, z - CAR_Z) < 7.8) continue
       let tooCloseToPath = false
-      for (let k = 0; k <= 28; k++) {
-        const [px, , pz] = walkPos(k / 28)
+      for (let k = 0; k <= 44; k++) {
+        const [px, , pz] = walkPos(k / 44)
         if (Math.hypot(x - px, z - pz) < 4.75) {
           tooCloseToPath = true
           break
@@ -181,23 +179,21 @@ function awaken(env) {
   const barkMat = finish(0x2e231c, 0.94)
   const capMat = finish(0xd8e6f6, 0.9)
   const boulderMat = finish(0x3a404c, 0.9)
-  for (let i = 0; i < 18; i++) {
-    const a = rand() * tau,
-      dist = 4.5 + rand() * 24
-    const lx = dist * cos(a) + 2,
-      lz = -12 + dist * sin(a)
-    if (Math.abs(lz - (CAR_Z - 0.6)) < 5.5) continue
+  for (let i = 0; i < 28; i++) {
+    const lx = -22 + rand() * 54,
+      lz = -58 + rand() * 64
+    if (Math.hypot(lx, lz) < 6.5 || Math.abs(lz - (CAR_Z - 0.6)) < 6.5) continue
     const log = node(p, lx, snowHeight(lx, lz) + 0.14, lz)
     log.rotation.y = rand() * PI
-    const len = 2.8 + rand() * 3.2
+    const len = 2.8 + rand() * 3.4
     drum(log, barkMat, 0, 0, 0, 0.22, len, 'x')
     oval(log, capMat, 0, 0.16, 0, len * 0.46, 0.11, 0.2)
   }
-  for (let i = 0; i < 24; i++) {
-    const bx = (rand() - 0.5) * 44,
-      bz = -40 + rand() * 50
-    if (Math.hypot(bx, bz) < 4 || Math.abs(bz - (CAR_Z - 0.6)) < 5.2) continue
-    const r = 0.5 + rand() * 0.9
+  for (let i = 0; i < 36; i++) {
+    const bx = -26 + rand() * 62,
+      bz = -68 + rand() * 80
+    if (Math.hypot(bx, bz) < 5.5 || Math.abs(bz - (CAR_Z - 0.6)) < 5.8) continue
+    const r = 0.5 + rand() * 0.95
     oval(p, boulderMat, bx, snowHeight(bx, bz) + r * 0.22, bz, r, r * 0.62, r * 0.85)
     oval(p, capMat, bx, snowHeight(bx, bz) + r * 0.55, bz, r * 0.82, r * 0.22, r * 0.68)
   }
@@ -262,15 +258,14 @@ function awaken(env) {
   const spindrift = buildSpindrift(p, 46, 40)
   const breath = buildColdBreath(env.scene)
 
-  // Eyelid wake-up & door-slam fade envelope.
+  // Eyelid wake-up & door-slam fade envelope across the 54 s forest sequence.
   env.fade = (u) => {
     const tL = u * AWAKEN_DUR
-    // Bleary blinking eyes opening in the dark blizzard (0 -> 0.58 -> 0.28 -> 1.0)
-    const wake1 = smooth(0.0, 1.15, tL) * 0.58
-    const blinkDip = 1 - 0.55 * sin(PI * smooth(1.15, 1.85, tL))
-    const wake2 = smooth(1.6, 2.75, tL)
+    const wake1 = smooth(0.0, 1.85, tL) * 0.56
+    const blinkDip = 1 - 0.55 * sin(PI * smooth(1.85, 2.85, tL))
+    const wake2 = smooth(2.55, 4.25, tL)
     const open = clamp(Math.max(wake1 * blinkDip, wake2), 0, 1)
-    const doorClose = 1 - smooth(26.85, 27.45, tL)
+    const doorClose = 1 - smooth(53.15, 53.95, tL)
     return open * doorClose
   }
 
@@ -282,55 +277,55 @@ function awaken(env) {
     const tL = u * AWAKEN_DUR
     const w = walkProgress(tL)
 
-    // 1. First-person body position & handheld stride gait.
+    // 1. First-person body position & handheld stride gait across 62 metres of deep snow.
     const [wx, wy, wz] = walkPos(w)
-    // Wake-up rise from lying low on side in the snow -> kneeling/crouching -> standing -> crouch for keys -> stand -> trudge!
-    const wakeRise = smooth(0.3, 3.2, tL)
-    const keyCrouch = sin(PI * smooth(8.9, 12.6, tL)) * 0.72
-    // Trudging through deep snow: rhythmic vertical bob + lateral weight shift!
-    const strideCycle = Math.max(0, tL - 14.8) * 1.38 * tau
-    const walking = smooth(14.8, 15.4, tL) * (1 - smooth(24.5, 25.1, tL))
+    const wakeRise = smooth(0.6, 5.2, tL)
+    const keyCrouch = sin(PI * smooth(14.5, 20.4, tL)) * 0.72
+    const midPause = 1 - 0.65 * smooth(35.8, 36.4, tL) * (1 - smooth(37.6, 38.4, tL))
+    const strideCycle = Math.max(0, tL - 24.5) * 1.38 * tau
+    const walking = smooth(24.5, 25.3, tL) * (1 - smooth(49.5, 50.3, tL)) * midPause
     const strideBob = walking * (0.075 * Math.abs(sin(strideCycle * 0.5)) - 0.035)
     const strideSway = walking * 0.065 * sin(strideCycle * 0.5)
-    const shiver = (1 - smooth(15.0, 22.0, tL)) * 0.008 * sin(t * 21)
+    const shiver = (1 - smooth(25.0, 34.0, tL)) * 0.008 * sin(t * 21)
 
-    // Final step into the driver's door (25.7 -> 27.2 s)
-    const enterK = smooth(25.75, 27.1, tL)
+    // Final step into the driver's door (51.4 -> 53.4 s)
+    const enterK = smooth(51.4, 53.3, tL)
     const eyeH = mix(0.28, 1.62, wakeRise) - keyCrouch - 0.34 * enterK + strideBob
     const camX = mix(wx + strideSway, CAR_X - 0.25, enterK)
     const camZ = mix(wz, CAR_Z - 0.35, enterK)
     const camY = wy + eyeH + shiver
 
-    // 2. First-person head yaw, pitch & roll (horror-trailer scared look-around -> keys -> car alarm -> trudge -> door).
+    // 2. First-person head yaw, pitch & roll (slow groggy wake -> wolf howl panic -> keys -> alarm -> 62 m trudge -> door).
     const baseCarYaw = Math.atan2(-(CAR_X - camX), -(CAR_Z - camZ))
-    let yaw = 0.08 // Wakes facing north (-Z) toward bottle & keys
-    let pitch = mix(-0.34, -0.62, smooth(0.5, 2.8, tL)) // Looks down at Whack Daniel's bottle & keys!
-    let roll = (1 - wakeRise) * 0.42 * cos(smooth(0, 2.8, tL) * PI * 0.55)
+    let yaw = 0.08
+    let pitch = mix(-0.34, -0.64, smooth(0.8, 4.6, tL))
+    let roll = (1 - wakeRise) * 0.42 * cos(smooth(0, 4.8, tL) * PI * 0.55)
 
-    // Panicked look-around right after the distant wolf howl at 4.0 s!
-    const lookL = smooth(4.15, 4.95, tL) - smooth(5.15, 5.75, tL)
-    const lookR = smooth(5.35, 6.05, tL) - smooth(6.35, 6.95, tL)
-    const lookBack = smooth(6.45, 7.25, tL) - smooth(7.75, 8.65, tL)
-    yaw += 1.22 * lookL - 1.32 * lookR - 2.48 * lookBack
-    pitch += 0.62 * smooth(4.1, 4.85, tL) * (1 - smooth(8.2, 9.1, tL)) + 0.09 * sin(tL * 5.2) * (lookL + lookR + lookBack)
+    // Panicked look-around right after the distant wolf howl at 6.2 s!
+    const lookL = smooth(6.4, 7.45, tL) - smooth(7.85, 8.65, tL)
+    const lookR = smooth(8.15, 9.15, tL) - smooth(9.65, 10.45, tL)
+    const lookBack = smooth(9.95, 11.15, tL) - smooth(12.25, 13.75, tL)
+    yaw += 1.24 * lookL - 1.34 * lookR - 2.52 * lookBack
+    pitch += 0.64 * smooth(6.35, 7.25, tL) * (1 - smooth(13.2, 14.5, tL)) + 0.09 * sin(tL * 5.0) * (lookL + lookR + lookBack)
     roll += (0.09 * lookL - 0.1 * lookR - 0.08 * lookBack) + walking * 0.032 * sin(strideCycle * 0.5)
 
-    // Focus down intently on the Whack Daniel's bottle & BMW keys while reaching to pick them up (9.0 -> 12.6 s).
-    const keyFocus = smooth(8.7, 9.5, tL) * (1 - smooth(12.2, 13.0, tL))
+    // Focus down intently on the Whack Daniel's bottle & BMW keys while reaching to pick them up (14.5 -> 20.4 s).
+    const keyFocus = smooth(14.1, 15.2, tL) * (1 - smooth(19.6, 20.6, tL))
     yaw = mix(yaw, -0.06, keyFocus)
     pitch = mix(pitch, -0.82, keyFocus)
 
-    // Head snaps sharply toward the pulsing BMW car alarm in the distance (13.3 -> 15.0 s), then tracks the car!
-    const trackCar = smooth(13.3, 14.9, tL)
-    const trudgePitch = -0.08 + 0.03 * sin(strideCycle) - 0.07 * smooth(22.5, 25.0, tL)
-    yaw = mix(yaw, baseCarYaw + 0.06 * sin(tL * 1.4) * walking, trackCar)
-    pitch = mix(pitch, trudgePitch, trackCar)
+    // Head snaps sharply toward the pulsing BMW car alarm in the distance (21.2 -> 24.0 s), then tracks the car!
+    const trackCar = smooth(21.2, 24.0, tL)
+    const trudgePitch = -0.07 + 0.03 * sin(strideCycle) - 0.07 * smooth(47.0, 50.2, tL)
+    // Mid-forest terrified glance right when the closer 3rd wolf howl hits at 35.6 s!
+    const midGlanceR = smooth(35.85, 36.55, tL) - smooth(37.35, 38.3, tL)
+    yaw = mix(yaw, baseCarYaw - 1.15 * midGlanceR + 0.06 * sin(tL * 1.2) * walking, trackCar)
+    pitch = mix(pitch, trudgePitch + 0.12 * midGlanceR, trackCar)
 
-    // Turn smoothly into the cabin seat as entering the driver's door (25.75 -> 27.4 s).
+    // Turn smoothly into the cabin seat as entering the driver's door (51.4 -> 53.8 s).
     yaw = mix(yaw, -PI / 2 + 0.14, enterK)
     pitch = mix(pitch, -0.08, enterK)
 
-    // Subtle human breathing & handheld tremor.
     const br = breathPhaseAt(tL)
     pitch += 0.012 * sin(t * 2.4) + 0.018 * sin(PI * br.phase) * br.amp
 
@@ -340,24 +335,22 @@ function awaken(env) {
     cam.fov = mix(46, 54, wakeRise) - 5 * keyFocus
     cam.updateProjectionMatrix()
 
-    // Cinematic shallow DOF: bleary waking blur -> razor-crisp close-up on bottle & keys -> sharp dark forest.
-    const wakeBlur = (1 - smooth(0.4, 2.5, tL)) * 0.013
+    const wakeBlur = (1 - smooth(0.6, 4.0, tL)) * 0.013
     env.blur = wakeBlur > 0.001 ? wakeBlur : undefined
     cam.userData.focus = keyFocus > 0.25 ? 0.85 : 18
 
     // 3. Key fob pickup animation & gloved right hand!
-    const picked = tL >= 11.1
+    const picked = tL >= 17.6
     keys.root.visible = !picked
     const fobBlink = 0.35 + 0.65 * (0.5 + 0.5 * sin(t * 5.2))
     keys.ledMat.emissiveIntensity = 1.6 + 2.8 * fobBlink
     keys.glintMat.opacity = 0.25 + 0.45 * fobBlink
 
-    const reachPick = smooth(9.65, 11.1, tL) * (1 - smooth(11.1, 12.55, tL))
-    const reachUnlock = smooth(24.75, 25.35, tL) * (1 - smooth(25.55, 26.2, tL))
+    const reachPick = smooth(15.8, 17.6, tL) * (1 - smooth(17.6, 19.4, tL))
+    const reachUnlock = smooth(50.0, 50.65, tL) * (1 - smooth(50.9, 51.6, tL))
     if (reachPick > 0.01) {
       reachArm.visible = true
       heldKeys.root.visible = picked
-      // Smooth arc from lower-right edge of frame straight down to grasp the keys beside the bottle, then lift back up!
       const p0 = V(camX + 0.36, camY - 0.26, camZ - 0.18)
       const p1 = V(KEYS_X + 0.02, keysY + 0.06, KEYS_Z + 0.06)
       const k = smooth(0, 1, reachPick)
@@ -380,11 +373,11 @@ function awaken(env) {
       reachArm.visible = false
     }
 
-    // 4. Pulsing BMW car thief alarm & amber hazard lights (13.0 -> 25.25 s), then crisp unlock welcome lights!
-    const alarmActive = tL >= 13.0 && tL < 25.25
-    const unlockChirp = tL >= 25.25 && tL < 25.75 ? ((tL - 25.25) % 0.22 < 0.1 ? 1 : 0) : 0
-    const alarmGlow = alarmActive ? alarmPulse(tL - 13.0) : unlockChirp
-    const unlockGlow = smooth(25.25, 25.9, tL)
+    // 4. Pulsing BMW car thief alarm & amber hazard lights (20.8 -> 50.6 s), then crisp unlock welcome lights!
+    const alarmActive = tL >= 20.8 && tL < 50.6
+    const unlockChirp = tL >= 50.6 && tL < 51.1 ? ((tL - 50.6) % 0.22 < 0.1 ? 1 : 0) : 0
+    const alarmGlow = alarmActive ? alarmPulse(tL - 20.8) : unlockChirp
+    const unlockGlow = smooth(50.6, 51.35, tL)
     m5.setLights({ alarm: alarmGlow, unlock: unlockGlow })
 
     // Keep shadow camera centered around the walker so close spruces & bottle cast razor-sharp storm shadows.
@@ -417,39 +410,42 @@ function nightdrive(env) {
   env.ambient = 0.18
   env.noDOF = true // Crisp cockpit gauges AND crisp headlights/horizon simultaneously!
 
-  // Build our real-metre-scale cinematic road spline:
-  // 0..88 m winding snowy forest road -> 88..196 m sweeping Borgå 70 km E18 on-ramp -> 196..620 m divided E18 highway!
+  // Build our real-metre-scale cinematic road spline (~1,120 m total for the 36 s drive to morning):
+  // 0..205 m winding snowy forest road -> 205..395 m sweeping Borgå 70 km E18 on-ramp -> 395..1120 m divided E18 highway!
   const control = [
     [0, 0],
-    [35, -3],
-    [72, 6],
-    [110, 18], // Ramp approach ("Borgå 70 km" E18 ramp sign at s=82)
-    [152, 12], // Sweeping ramp curve
-    [198, 2], // Merge onto E18 divided motorway
-    [280, -2],
-    [380, 3],
-    [490, -2],
-    [620, 0],
-    [760, 2],
+    [55, -5],
+    [115, 8],
+    [175, -2],
+    [225, 16], // Ramp approach ("Borgå 70 km E18" ramp sign at s=198)
+    [290, 26], // Sweeping ramp curve
+    [355, 12], // Ramp merge
+    [415, 2], // Divided E18 motorway ("Borgå 70 km E18" straight sign at s=395)
+    [540, -4],
+    [680, 4],
+    [830, -3],
+    [980, 2],
+    [1140, 0],
   ]
   const curve = new T.CatmullRomCurve3(control.map(([x, z]) => new T.Vector3(x, 0, z)))
   const totalLen = curve.getLength()
-  const samples = 600
+  const samples = 900
   const pts = curve.getSpacedPoints(samples)
 
-  const roadY = (s) => 0.4 * sin(s * 0.04) * (1 - smooth(90, 185, s)) + 3.6 * smooth(88, 195, s) + 1.1 * sin((s - 195) * 0.015) * smooth(190, 250, s)
-  const roadHW = (s) => mix(3.8, 4.7, smooth(88, 195, s))
-  const oncoming = (s) => smooth(165, 205, s)
+  const roadY = (s) => 0.45 * sin(s * 0.032) * (1 - smooth(200, 385, s)) + 4.0 * smooth(205, 395, s) + 1.2 * sin((s - 395) * 0.012) * smooth(390, 470, s)
+  const roadHW = (s) => mix(3.8, 4.7, smooth(205, 395, s))
+  const oncoming = (s) => smooth(355, 405, s)
 
   // Dramatic Finnish granite rock cuts flanking the E18 motorway!
   const cliffZonesR = [
-    [205, 315, 13.5],
-    [375, 505, 15.5],
-    [555, 680, 13.0],
+    [415, 555, 14.0],
+    [625, 785, 16.0],
+    [855, 1020, 14.5],
   ]
   const cliffZonesL = [
-    [235, 345, 14.0],
-    [415, 545, 14.5],
+    [455, 605, 14.5],
+    [685, 845, 15.0],
+    [910, 1060, 13.5],
   ]
   const cliffH = (s, zones) => {
     let h = 0
@@ -484,7 +480,7 @@ function nightdrive(env) {
   }
 
   // High-resolution ribbon terrain (asphalt road, snowbanks, median, oncoming motorway, steep snow-dusted granite cliffs).
-  const S_STEPS = 220
+  const S_STEPS = 320
   const LAT = [-48, -32, -18, -10.5, -6.5, -5.2, -4.6, -2.3, 0, 2.3, 4.6, 5.4, 6.4, 10.6, 15.0, 16.5, 22, 34, 52]
   const tPos = [],
     tCol = [],
@@ -503,7 +499,7 @@ function nightdrive(env) {
     const onc = oncoming(s)
     const cR = cliffH(s, cliffZonesR)
     const cL = cliffH(s, cliffZonesL)
-    const snowOnAsph = 1 - smooth(210, 440, s) * 0.55
+    const snowOnAsph = 1 - smooth(420, 760, s) * 0.55
 
     for (let j = 0; j < LAT.length; j++) {
       const side = LAT[j]
@@ -515,8 +511,8 @@ function nightdrive(env) {
 
       if (onDrive) {
         y += 0.03 * (1 - (side / hw) ** 2)
-        const dash = Math.abs(side) < 0.2 && Math.floor(s / 6) % 2 === 0 && s > 180
-        const edgeLine = Math.abs(Math.abs(side) - (hw - 0.15)) < 0.25 && s > 90
+        const dash = Math.abs(side) < 0.2 && Math.floor(s / 6) % 2 === 0 && s > 380
+        const edgeLine = Math.abs(Math.abs(side) - (hw - 0.15)) < 0.25 && s > 200
         tmp.copy(cAsph).lerp(cSnowRoad, snowOnAsph * (0.45 + 0.25 * Math.abs(side / hw)))
         if (dash || edgeLine) tmp.lerp(cLine, 0.72)
       } else if (onOnc) {
@@ -648,8 +644,8 @@ function nightdrive(env) {
     rg.computeVertexNormals()
     form(p, rg, railMat)
   }
-  addRail(85, totalLen - 20, (s) => -(roadHW(s) + 0.9))
-  addRail(175, totalLen - 20, (s) => roadHW(s) + 0.9)
+  addRail(200, totalLen - 20, (s) => -(roadHW(s) + 0.9))
+  addRail(365, totalLen - 20, (s) => roadHW(s) + 0.9)
 
   // Authentic Finnish motorway & winter speed signs: "Borgå 70 km E18" clearly readable in the headlights!
   const signAt = (s, side, extra) => {
@@ -657,10 +653,10 @@ function nightdrive(env) {
     return { x: pt.x, y: pt.y, z: pt.z, heading: pt.r.heading, ...extra }
   }
   highwaySigns(p, [
-    signAt(44, -4.4, { kind: 'speed', value: 80 }),
-    signAt(78, -4.4, { kind: 'highway', text: 'Borgå', dist: '70 km', route: 'E18', arrow: 'ramp' }),
-    signAt(192, -5.2, { kind: 'highway', text: 'Borgå', dist: '70 km', route: 'E18', arrow: 'up' }),
-    signAt(265, -5.2, { kind: 'speed', value: 100 }),
+    signAt(95, -4.4, { kind: 'speed', value: 80 }),
+    signAt(198, -4.5, { kind: 'highway', text: 'Borgå', dist: '70 km', route: 'E18', arrow: 'ramp' }),
+    signAt(395, -5.2, { kind: 'highway', text: 'Borgå', dist: '70 km', route: 'E18', arrow: 'up' }),
+    signAt(490, -5.2, { kind: 'speed', value: 100 }),
   ])
 
   // Exact game BMW M5 (G90) cockpit moving smoothly along the road!
@@ -680,7 +676,7 @@ function nightdrive(env) {
   // Smooth cabin entry fade-in (from door close) and luminous morning exit fade-out into the summer trailer!
   env.fade = (u) => {
     const tL = u * NIGHTDRIVE_DUR
-    return smooth(0.0, 0.45, tL) * (1 - smooth(20.8, 22.0, tL))
+    return smooth(0.0, 0.55, tL) * (1 - smooth(34.6, 36.0, tL))
   }
 
   const eyeLocal = new T.Vector3()
@@ -696,14 +692,13 @@ function nightdrive(env) {
     const tel = driveTelemetry(tL)
 
     // 1. Place BMW M5 smoothly on the right lane of the forest road -> ramp -> divided E18 motorway.
-    const laneSide = mix(-1.5, -1.9, smooth(85, 200, tel.s))
+    const laneSide = mix(-1.5, -1.9, smooth(200, 400, tel.s))
     const rNow = roadAt(tel.s)
     const rAhead = roadAt(Math.min(totalLen - 2, tel.s + 10))
     const x = rNow.x + rNow.lx * laneSide
     const z = rNow.z + rNow.lz * laneSide
     const y = rNow.y + 0.02
 
-    // Subtle pitch from road slope + steering wheel turn angle from road curvature!
     const slope = Math.atan2(rAhead.y - rNow.y, 10)
     let dH = rAhead.heading - rNow.heading
     if (dH > PI) dH -= tau
@@ -716,13 +711,12 @@ function nightdrive(env) {
     carRig.updateMatrixWorld(true)
 
     // 2. Update BMW M5 cockpit: Start button reach, OLED display, headlights, wipers, steering wheel!
-    const startReach = smooth(0.45, 1.65, tL) * (1 - smooth(1.65, 2.25, tL))
-    // Windshield wipers sweep briskly in the blizzard, slow down as snow thins, and park cleanly in morning!
-    const wiperActive = smooth(1.9, 2.3, tL) * (1 - smooth(16.8, 17.8, tL))
-    const wiperPhase = wiperActive * (0.5 - 0.5 * cos(Math.max(0, tL - 1.9) * 5.2))
+    const startReach = smooth(0.85, 2.35, tL) * (1 - smooth(2.35, 3.15, tL))
+    const wiperActive = smooth(2.85, 3.35, tL) * (1 - smooth(28.2, 29.5, tL))
+    const wiperPhase = wiperActive * (0.5 - 0.5 * cos(Math.max(0, tL - 2.85) * 5.2))
     cockpit.update({
       steer: -steerAngle,
-      on: smooth(1.45, 2.1, tL),
+      on: smooth(2.3, 3.05, tL),
       headlights: tel.headlights * (1 - tel.dawn * 0.55),
       wiperPhase,
       speedKmh: tel.speedKmh,
@@ -733,26 +727,24 @@ function nightdrive(env) {
     })
 
     // 3. First-person driver camera inside the M5 cabin!
-    // Positioned so the M5 steering wheel, gloved driver hands, OLED Curved Display, A-pillars, and road all frame like a movie!
-    const startGlance = sin(PI * smooth(0.35, 2.1, tL))
+    const startGlance = sin(PI * smooth(0.75, 3.0, tL))
     const vib = (tel.engineOn ? 0.0022 : 0) + (tel.speedMs / 35) * 0.005
     eyeLocal.set(-0.4, 1.235 + vib * sin(t * 28), -0.36 + vib * 0.5 * cos(t * 21))
     lookLocal.set(
       14,
-      1.1 - 2.1 * startGlance + 0.52 * smooth(15.5, 21.0, tL),
+      1.1 - 2.1 * startGlance + 0.52 * smooth(24.5, 34.0, tL),
       -0.36 + 2.9 * startGlance - steerAngle * 1.4,
     )
     cam.position.copy(eyeLocal).applyMatrix4(carRig.matrixWorld)
     lookLocal.applyMatrix4(carRig.matrixWorld)
     cam.up.set(0, 1, 0)
     cam.lookAt(lookLocal)
-    cam.fov = 60 + 4 * smooth(8, 18, tL)
+    cam.fov = 60 + 4 * smooth(12, 28, tL)
     cam.updateProjectionMatrix()
 
     // 4. Dynamic sky, fog, and lighting transition: pitch-black blizzard night -> breathtaking rose-gold winter sunrise!
     const pal = palette(tel.sunAltDeg)
     const altRad = (tel.sunAltDeg * PI) / 180
-    // Rising winter morning sun sits dead ahead east (+X) slightly right of the E18 highway!
     const sunDir = V(cos(altRad) * 0.992, sin(altRad), cos(altRad) * 0.125).normalize()
     const U = env.sky.uniforms
     U.uSun.value.copy(sunDir)
@@ -767,7 +759,7 @@ function nightdrive(env) {
     U.uOvercast.value.copy(U.uHorizon.value).lerp(U.uZenith.value, 0.45)
 
     // Fog lifts smoothly from tight blinding blizzard to crisp glowing winter morning!
-    const blizzardFog = mix(0.044, 0.028, smooth(85, 200, tel.s))
+    const blizzardFog = mix(0.044, 0.028, smooth(200, 400, tel.s))
     env.scene.fog.density = mix(blizzardFog, 0.0024, smooth(0.05, 0.95, tel.clear))
     env.scene.fog.color
       .copy(U.uHorizon.value)

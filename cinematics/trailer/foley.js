@@ -137,7 +137,7 @@ export function mixFoley(l, r, rate, scored) {
       const howl1 = svf(),
         howl2 = svf(),
         hissF = svf()
-      const doorCloseAbs = cue.awaken.start + 26.82
+      const doorCloseAbs = cue.awaken.start + 53.1
 
       for (let frame = i0; frame < i1; frame++) {
         const tAbs = frame / rate
@@ -149,7 +149,7 @@ export function mixFoley(l, r, rate, scored) {
         if (awT < 0) stormEnv = Math.max(0, (awT + 1.8) / 1.8) ** 2 * 0.72
         else if (ndT >= 0) {
           const tel = driveTelemetry(ndT)
-          const endFade = ndT > 20.5 ? Math.max(0, (22 - ndT) / 1.5) : 1
+          const endFade = ndT > 34.4 ? Math.max(0, (36 - ndT) / 1.6) : 1
           stormEnv = (0.1 + 0.9 * tel.wind) * endFade
         }
 
@@ -204,20 +204,21 @@ export function mixFoley(l, r, rate, scored) {
       })
     }
 
-    // Sharp startled gasp right as the wolf howls at 4.0 s!
-    breath('awaken', 4.18, 0.34, 0.24, 'gasp')
-    // Synced inhales & exhales for every cold breath burst in `awaken`
+    // Sharp startled gasps right when the wolf howls hit (6.45 s and mid-forest 35.95 s)!
+    breath('awaken', 6.45, 0.36, 0.25, 'gasp')
+    breath('awaken', 35.95, 0.34, 0.23, 'gasp')
+    // Synced inhales & exhales for every cold breath burst across the 54 s forest sequence
     for (const [start, dur, amp, kind] of BREATH_EVENTS) {
-      const inhDur = kind === 'panic' ? 0.26 : kind === 'trudge' ? 0.42 : 0.52
-      if (start - inhDur > 0.15 && Math.abs(start - 4.55) > 0.1) {
+      const inhDur = kind === 'panic' ? 0.28 : kind === 'trudge' ? 0.44 : 0.55
+      if (start - inhDur > 0.2 && Math.abs(start - 6.9) > 0.1 && Math.abs(start - 36.5) > 0.1) {
         breath('awaken', start - inhDur - 0.04, inhDur, 0.13 * amp, 'inhale')
       }
       breath('awaken', start, dur * 0.88, (kind === 'panic' ? 0.21 : 0.18) * amp, kind === 'groggy' ? 'groggy' : 'exhale')
     }
     // Deep relieved exhale right after slamming the BMW door shut!
-    breath('nightdrive', 0.22, 1.35, 0.17, 'exhale')
+    breath('nightdrive', 0.28, 1.5, 0.17, 'exhale')
 
-    // 3. Eerie distant wolf howl echoing through the snowy dark spruce forest (NO monster — real wilderness!).
+    // 3. Eerie distant wolf howls echoing through the snowy dark spruce forest (NO monster — real wilderness!).
     function wolfHowl(id, offset, dur, fStart, fPeak, fEnd, gain, pan) {
       const addPass = (delay, gScale, passPan, lpfHz) => {
         const formF = svf(),
@@ -226,7 +227,6 @@ export function mixFoley(l, r, rate, scored) {
           lp = 0
         const aLP = 1 - Math.exp((-tau * lpfHz) / rate)
         sound(id, offset + delay, dur, gain * gScale, passPan, (t, u) => {
-          // Haunting wolf pitch arc: scoops up quickly, holds mournfully with slow vibrato, falls off slowly.
           const up = Math.min(1, u / 0.24)
           const down = Math.max(0, (u - 0.62) / 0.38)
           const smoothUp = up * up * (3 - 2 * up)
@@ -245,18 +245,17 @@ export function mixFoley(l, r, rate, scored) {
           return lp * env
         })
       }
-      // Direct distant howl + two wide forest-valley echo reflections!
       addPass(0, 1.0, pan, 1650)
       addPass(0.38, 0.36, -pan * 0.6, 1050)
       addPass(0.76, 0.16, pan * 0.3, 720)
     }
-    // Primary eerie distant wolf howl at 4.0 s (left-back) + faint answering howl at 6.3 s (far right)!
-    wolfHowl('awaken', 4.0, 2.35, 275, 515, 295, 0.26, -0.52)
-    wolfHowl('awaken', 6.3, 1.85, 315, 585, 335, 0.12, 0.58)
+    // Primary eerie wolf howl (6.2 s left-back), answering howl (9.2 s far right), and closer mid-forest howl (35.6 s right)!
+    wolfHowl('awaken', 6.2, 2.65, 272, 515, 290, 0.26, -0.52)
+    wolfHowl('awaken', 9.2, 2.15, 315, 585, 335, 0.12, 0.58)
+    wolfHowl('awaken', 35.6, 2.35, 285, 540, 305, 0.29, 0.62)
 
-    // 4. Deep-snow footsteps, snow shift on wake-up, metallic BMW key jingle, and spruce brush.
+    // 4. Deep-snow footsteps, snow shift on wake-up, metallic BMW key jingle, and spruce brushes.
     function snowStep(id, offset, gain, pan) {
-      // Soft sub-thump + crunchy high-band icy snowpack compression
       let ph = 0
       const bp = svf()
       sound(id, offset, 0.24, gain, pan, (t, u) => {
@@ -268,13 +267,12 @@ export function mixFoley(l, r, rate, scored) {
         return thump + crunch
       })
     }
-    // Shifting & rising in snow at wake-up + crouch for keys
-    snowStep('awaken', 1.35, 0.16, -0.15)
-    snowStep('awaken', 2.45, 0.18, 0.18)
-    snowStep('awaken', 9.3, 0.14, -0.1)
-    snowStep('awaken', 12.1, 0.16, 0.14)
+    snowStep('awaken', 2.0, 0.16, -0.15)
+    snowStep('awaken', 3.7, 0.18, 0.18)
+    snowStep('awaken', 15.1, 0.15, -0.1)
+    snowStep('awaken', 19.4, 0.16, 0.14)
 
-    // Crisp metallic BMW car keys & keyring jingle at exact pickup (11.0 s)!
+    // Crisp metallic BMW car keys & keyring jingle at exact pickup (17.55 s)!
     for (const [dt, f, g] of [
       [0.0, 2520, 0.08],
       [0.032, 3280, 0.07],
@@ -284,23 +282,24 @@ export function mixFoley(l, r, rate, scored) {
       [0.19, 4780, 0.045],
       [0.26, 2940, 0.04],
     ]) {
-      sound('awaken', 11.02 + dt, 0.24, g, 0.15, (t) => Math.exp(-t * 16) * Math.sin(tau * f * t))
+      sound('awaken', 17.55 + dt, 0.24, g, 0.15, (t) => Math.exp(-t * 16) * Math.sin(tau * f * t))
     }
 
-    // 14 heavy trudging footsteps ploughing through deep snow toward the BMW M5 (14.8 -> 24.8 s)!
-    for (let i = 0; i < 14; i++) {
-      const stepT = 14.85 + i * 0.725
+    // 34 heavy trudging footsteps ploughing 62 m through deep snow toward the BMW M5 (24.6 -> 49.9 s)!
+    for (let i = 0; i < 35; i++) {
+      const stepT = 24.6 + i * 0.735
+      if (stepT > 35.9 && stepT < 37.3) continue // tense mid-forest pause during 3rd wolf howl!
       snowStep('awaken', stepT, 0.26 + 0.04 * (i % 2), i % 2 ? 0.22 : -0.22)
-      // Snow drag swish between heavy strides
       hiss('awaken', stepT + 0.14, 0.34, 0.065, i % 2 ? 0.18 : -0.18, 1200, 4200)
     }
-    // Brushing past a snow-heavy spruce branch halfway through the forest
-    hiss('awaken', 18.7, 0.55, 0.12, -0.45, 900, 3800)
+    // Brushing past low snow-heavy spruce branches along the dark forest corridor
+    hiss('awaken', 29.8, 0.55, 0.12, -0.45, 900, 3800)
+    hiss('awaken', 42.6, 0.52, 0.11, 0.42, 900, 3800)
 
-    // 5. Spatialized European BMW car anti-theft alarm (13.0 -> 25.25 s) — faint & muffled far away, loud up close!
+    // 5. Spatialized European BMW car anti-theft alarm (20.8 -> 50.6 s) — faint & muffled at 62 m, loud up close!
     {
-      const aStart = 13.0,
-        aEnd = 25.25
+      const aStart = 20.8,
+        aEnd = 50.6
       let p1 = 0,
         p2 = 0,
         p3 = 0,
@@ -308,9 +307,8 @@ export function mixFoley(l, r, rate, scored) {
         gateSmooth = 0
       sound('awaken', aStart, aEnd - aStart, 1, 0, (t) => {
         const w = walkProgress(aStart + t)
-        const introFade = Math.min(1, t / 2.2)
-        // Starts muffled (~520 Hz) at 34 m in the blizzard, opens to crisp ~3400 Hz right beside the BMW!
-        const cut = 520 + w * w * 2900
+        const introFade = Math.min(1, t / 2.6)
+        const cut = 460 + w * w * 3050
         const aLP = 1 - Math.exp((-tau * cut) / rate)
         const cyc = (t * 1.65) % 1
         const pulse = alarmPulse(t)
@@ -327,40 +325,38 @@ export function mixFoley(l, r, rate, scored) {
         const tri = Math.sin(p3)
         const raw = (0.24 * saw + 0.15 * sq + 0.09 * tri) * gateSmooth
         lp += aLP * (raw - lp)
-        const distGain = (0.09 + 0.32 * w ** 1.35) * introFade
+        const distGain = (0.075 + 0.34 * w ** 1.45) * introFade
         return lp * distGain
       })
     }
 
-    // 6. BMW double unlock chirp (25.25 s) + door handle pull (25.85 s) + heavy German door thud (26.82 s)!
-    for (const off of [25.25, 25.38]) {
+    // 6. BMW double unlock chirp (50.6 s) + door handle pull (51.5 s) + heavy German door thud (53.1 s)!
+    for (const off of [50.6, 50.73]) {
       sound('awaken', off, 0.085, 0.22, 0.08, (t, u) => Math.sin(tau * 1920 * t) * Math.min(1, u * 16, (1 - u) * 7))
     }
-    impact('awaken', 25.85, 340, 0.12, -0.25)
-    hiss('awaken', 25.9, 0.35, 0.09, -0.2, 600, 2600)
-    // Deep heavy German saloon door thud at 26.82 s
+    impact('awaken', 51.5, 340, 0.12, -0.25)
+    hiss('awaken', 51.55, 0.38, 0.09, -0.2, 600, 2600)
     {
       let ph = 0
-      sound('awaken', 26.82, 0.28, 0.56, -0.15, (t) => {
+      sound('awaken', 53.1, 0.28, 0.56, -0.15, (t) => {
         const f = 34 + 86 * Math.exp(-t * 18)
         ph += (tau * f) / rate
         return Math.sin(ph) * Math.exp(-t * 15)
       })
-      impact('awaken', 26.82, 195, 0.22, -0.18)
+      impact('awaken', 53.1, 195, 0.22, -0.18)
     }
 
-    // 7. Inside the BMW M5 (`nightdrive`): Start button click -> starter crank -> V8 cold-start flare -> wipers -> road!
-    impact('nightdrive', 0.72, 1450, 0.09, 0.15)
-    // Subtle BMW interior startup chime (soft two-note harmonic)
-    tone('nightdrive', 0.76, 0.35, 880, 880, 0.045, 0)
-    tone('nightdrive', 0.96, 0.45, 1175, 1175, 0.045, 0)
+    // 7. Inside the BMW M5 (`nightdrive`, 36 s): Start button click -> starter crank -> V8 cold-start flare -> wipers!
+    impact('nightdrive', 1.48, 1450, 0.09, 0.15)
+    tone('nightdrive', 1.54, 0.35, 880, 880, 0.045, 0)
+    tone('nightdrive', 1.74, 0.45, 1175, 1175, 0.045, 0)
 
-    // 4 heavy starter motor compression pulses (0.85 -> 1.56 s)
+    // 4 heavy starter motor compression pulses (1.65 -> 2.38 s)
     for (let i = 0; i < 4; i++) {
       let ph = 0,
         lp = 0
       const aLP = 1 - Math.exp((-tau * 420) / rate)
-      sound('nightdrive', 0.85 + i * 0.18, 0.16, 0.24, 0, (t, u) => {
+      sound('nightdrive', 1.65 + i * 0.18, 0.16, 0.24, 0, (t, u) => {
         const f = 92 + i * 9 + 34 * u
         ph += (tau * f) / rate
         const saw = 2 * ((ph / tau) % 1) - 1
@@ -369,15 +365,15 @@ export function mixFoley(l, r, rate, scored) {
       })
     }
 
-    // Twin-turbo V8 cold-start flare bark at 1.55 s!
+    // Twin-turbo V8 cold-start flare bark at 2.45 s!
     {
       const phases = [0, 0, 0, 0]
       const freqs = [54, 81, 108, 162]
       let lp = 0
-      sound('nightdrive', 1.55, 1.05, 0.34, 0, (t, u) => {
-        const cut = 320 + 880 * Math.exp(-t * 3.2)
+      sound('nightdrive', 2.45, 1.15, 0.34, 0, (t, u) => {
+        const cut = 320 + 880 * Math.exp(-t * 3.0)
         const aLP = 1 - Math.exp((-tau * cut) / rate)
-        const pitchMult = 0.88 + 0.62 * Math.exp(-t * 2.8)
+        const pitchMult = 0.88 + 0.62 * Math.exp(-t * 2.6)
         let s = 0
         for (let k = 0; k < freqs.length; k++) {
           phases[k] += (tau * freqs[k] * pitchMult) / rate
@@ -388,8 +384,8 @@ export function mixFoley(l, r, rate, scored) {
       })
     }
 
-    // Rhythmic soft windshield wiper rubber sweeps while snow is falling (1.95 -> 16.8 s)
-    for (let wt = 2.05; wt < 16.6; wt += 1.21) {
+    // Rhythmic soft windshield wiper rubber sweeps while snow is falling (2.9 -> 28.4 s)
+    for (let wt = 2.95; wt < 28.3; wt += 1.21) {
       const snowAmt = driveTelemetry(wt).snow
       hiss('nightdrive', wt, 0.38, 0.055 * (0.4 + 0.6 * snowAmt), -0.1, 220, 1250)
       hiss('nightdrive', wt + 0.58, 0.36, 0.045 * (0.4 + 0.6 * snowAmt), 0.1, 220, 1200)
@@ -428,6 +424,35 @@ export function mixFoley(l, r, rate, scored) {
   for (let i = 0; i < 9; i++) impact('station', 0.3 + i * 0.5, 310, 0.03, 0.3)
   engine('googol', 0.02, 9.4, 58, 46, 0.1)
   hiss('googol', 2.6, 4.6, 0.05, -0.5, 120, 1400)
+  // High-speed summer night highway run (`nightrun`): high-speed airflow rush + periodic overhead lamppost whooshes.
+  if (cue.nightrun) {
+    hiss('nightrun', 0, 6.4, 0.075, 0, 180, 1650)
+    for (let i = 0; i < 10; i++) hiss('nightrun', 0.35 + i * 0.58, 0.24, 0.06, -0.35, 110, 680)
+  }
+  // Radio Gupi on Teleberget: flooded water lap + warm RF transmitter hum + faint FM static & beacon ticks.
+  if (cue.radiogupi) {
+    hiss('radiogupi', 0, 6.4, 0.06, 0, 85, 620)
+    hiss('radiogupi', 0.4, 5.6, 0.028, 0.18, 1900, 5600)
+    tone('radiogupi', 0.1, 6.2, 100, 100, 0.022, -0.1)
+    for (let i = 0; i < 4; i++) impact('radiogupi', 0.65 + i * 1.43, 1280, 0.025, 0.05)
+  }
+  // Strömsberg Fish Ladder: lush rushing weir waterfall wash + leaping silver salmon splashes.
+  if (cue.fishladder) {
+    hiss('fishladder', 0, 6.4, 0.14, -0.15, 120, 920)
+    hiss('fishladder', 0, 6.4, 0.075, 0.2, 1500, 4800)
+    for (const [off, pan] of [
+      [0.65, -0.25],
+      [2.1, 0.1],
+      [3.55, -0.1],
+      [4.95, 0.25],
+    ])
+      splash('fishladder', off, pan)
+  }
+  // Northern lights over Tjusterby bay: quiet frosty lake air + soft distant idling M5 purr.
+  if (cue.aurora) {
+    hiss('aurora', 0, 7.4, 0.045, 0, 110, 760)
+    engine('aurora', 0.1, 7.2, 34, 34, -0.18)
+  }
   for (const [id, at0, n] of [
     ['lobster', 0.3, 5],
     ['skyfish', 1, 6],
@@ -439,6 +464,8 @@ export function mixFoley(l, r, rate, scored) {
     ['reef', 1.2, 8],
     ['spiral', 0.3, 8],
     ['lampposts', 0.3, 8],
+    ['fishladder', 1.1, 6],
+    ['aurora', 1.4, 8],
   ])
     sparkle(id, at0, n)
   hiss('shower', 0.27 * span('shower'), 2.4, 0.09, 0.3, 300, 3200)

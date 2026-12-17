@@ -1,7 +1,6 @@
 // Pure timing and real BMW M5 drivetrain simulation (src/world/m5drive.js) shared between
 // the opening visual scenes (`reels/opening.js`) and the soundtrack (`foley.js`, `sound.js`),
-// so every breath, wolf howl, footstep, alarm flash, key pickup, door thud, starter crank,
-// M5 upshift bang, RPM sweep, and dawn cue stays frame-accurate.
+// paced to match playing through the game's intro sequence (~54 s dark snowy forest + ~36 s drive to dawn).
 import { createBox, boxStep, M5 } from '../../../src/world/m5drive.js'
 import { rng } from '../../intro/lib/rand.js'
 
@@ -12,8 +11,8 @@ const smooth = (a, b, x) => {
   return u * u * (3 - 2 * u)
 }
 
-export const AWAKEN_DUR = 27.5
-export const NIGHTDRIVE_DUR = 22.0
+export const AWAKEN_DUR = 54.0
+export const NIGHTDRIVE_DUR = 36.0
 
 // European dual-chirp BMW car anti-theft alarm waveform (1.65 Hz).
 export function alarmPulse(t) {
@@ -21,33 +20,46 @@ export function alarmPulse(t) {
   return cyc < 0.44 ? 1 : 0
 }
 
-// First-person trudging progress (0..1) from the wake-up clearing to the parked BMW M5.
+// First-person trudging progress (0..1) over 62 m from the wake-up clearing to the parked BMW M5 (24.5 -> 50.2 s),
+// with a brief tense slowdown around 35.8-38.0 s when a closer wolf howl echoes from the dark trees to the right!
 export function walkProgress(tLocal) {
-  if (tLocal < 14.8) return 0
-  if (tLocal >= 25.0) return 1
-  const u = (tLocal - 14.8) / 10.2
-  return clamp(u + 0.008 * Math.sin(u * Math.PI * 14), 0, 1)
+  if (tLocal < 24.5) return 0
+  if (tLocal >= 50.2) return 1
+  const u = (tLocal - 24.5) / 25.7
+  // Integrate subtle pause during the mid-forest howl glance (u ~ 0.43..0.52) so walking feels deeply human!
+  const pause = 0.032 * smooth(0.42, 0.52, u) * (1 - smooth(0.56, 0.78, u))
+  return clamp(u - pause + 0.005 * Math.sin(u * Math.PI * 34), 0, 1)
 }
 
-// Exhaled cold breath clouds & audio breaths: [startSec, durationSec, intensity, kind]
+// Exhaled cold breath clouds & audio breaths across the 54 s forest sequence: [startSec, durationSec, intensity, kind]
 export const BREATH_EVENTS = [
-  [0.8, 1.8, 0.95, 'groggy'],
-  [3.0, 1.2, 0.8, 'shaky'],
-  [4.55, 0.85, 1.0, 'panic'],
-  [5.75, 0.75, 0.95, 'panic'],
-  [7.0, 0.8, 0.9, 'panic'],
-  [8.3, 0.9, 0.85, 'steady'],
-  [11.8, 1.0, 0.85, 'effort'],
-  [13.6, 0.9, 0.85, 'steady'],
-  [15.4, 1.0, 0.95, 'trudge'],
-  [17.1, 0.95, 1.0, 'trudge'],
-  [18.8, 0.95, 1.0, 'trudge'],
-  [20.5, 0.95, 1.0, 'trudge'],
-  [22.2, 0.95, 1.0, 'trudge'],
-  [23.9, 1.0, 0.95, 'trudge'],
+  [1.2, 2.2, 0.95, 'groggy'],
+  [4.1, 1.5, 0.85, 'shaky'],
+  [6.9, 0.9, 1.0, 'panic'],
+  [8.2, 0.85, 0.95, 'panic'],
+  [9.6, 0.85, 0.95, 'panic'],
+  [11.2, 0.9, 0.9, 'panic'],
+  [13.0, 1.0, 0.85, 'steady'],
+  [16.1, 0.95, 0.8, 'steady'],
+  [19.2, 1.0, 0.85, 'effort'],
+  [22.0, 1.0, 0.85, 'steady'],
+  [25.2, 1.0, 0.95, 'trudge'],
+  [27.1, 1.0, 1.0, 'trudge'],
+  [29.0, 1.0, 1.0, 'trudge'],
+  [30.9, 1.0, 1.0, 'trudge'],
+  [32.8, 1.0, 1.0, 'trudge'],
+  [34.7, 0.95, 0.95, 'trudge'],
+  [36.5, 0.85, 1.0, 'panic'], // startled breath during mid-forest wolf howl!
+  [38.2, 0.95, 1.0, 'trudge'],
+  [40.0, 0.95, 1.0, 'trudge'],
+  [41.8, 0.95, 1.0, 'trudge'],
+  [43.6, 0.95, 1.0, 'trudge'],
+  [45.4, 0.95, 1.0, 'trudge'],
+  [47.2, 0.95, 1.0, 'trudge'],
+  [49.0, 1.0, 0.95, 'trudge'],
 ]
 
-// Precompute the exact BMW M5 gearbox trace over `nightdrive` at 50 Hz using `src/world/m5drive.js`
+// Precompute the exact BMW M5 gearbox trace over `nightdrive` (36.0 s) at 50 Hz using `src/world/m5drive.js`
 // so seeking to any frame in the renderer and stepping the offline `enginesound` audio graph match 1:1!
 const SIM_DT = 0.02
 const SIM_STEPS = Math.ceil(NIGHTDRIVE_DUR / SIM_DT) + 1
@@ -61,46 +73,49 @@ function buildDriveTrace() {
 
   for (let i = 0; i < SIM_STEPS; i++) {
     const tLocal = i * SIM_DT
-    const engineOn = tLocal >= 1.55
-    const headlights = smooth(1.75, 2.25, tLocal)
-    const driveT = Math.max(0, tLocal - 2.8)
+    const engineOn = tLocal >= 2.45
+    const headlights = smooth(2.65, 3.2, tLocal)
+    const driveT = Math.max(0, tLocal - 4.2)
 
-    // Smooth cinema velocity: forest road (0->78 km/h) -> Borgå 70 km E18 ramp (78->114 km/h) -> highway cruise (136 km/h)
-    const speedMs = 21.8 * smooth(0, 4.4, driveT) + 9.8 * smooth(4.8, 9.2, driveT) + 6.2 * smooth(9.2, 14.2, driveT)
+    // Real-metre velocity profile across 36 s (~945 m total):
+    // 4.2..15.2 s: snowy forest road (0 -> 78 km/h, ~215 m)
+    // 15.2..22.0 s: Borgå 70 km E18 highway on-ramp (78 -> 114 km/h, ~185 m)
+    // 22.0..36.0 s: divided E18 highway into morning sunrise (114 -> 138 km/h, ~545 m)
+    const speedMs = 21.8 * smooth(0, 5.2, driveT) + 9.8 * smooth(10.4, 16.4, driveT) + 6.8 * smooth(17.2, 24.5, driveT)
     const speedKmh = speedMs * 3.6
 
-    // Authentic throttle demand matching the acceleration phases (strong pull onto the E18 ramp -> smooth morning cruise!)
     let pedal = 0
     if (driveT > 0) {
-      if (driveT < 4.5) pedal = 0.82 * smooth(0, 0.6, driveT)
-      else if (driveT < 10.0) pedal = 0.92 // Spirited pull up the highway ramp!
-      else if (driveT < 14.5) pedal = mix(0.84, 0.34, smooth(10.0, 14.5, driveT))
-      else pedal = 0.24 // Calm morning highway cruise
+      if (driveT < 5.2) pedal = 0.82 * smooth(0, 0.7, driveT)
+      else if (driveT < 10.4) pedal = 0.44 // Steady snowy forest road pace
+      else if (driveT < 17.5) pedal = 0.92 // Spirited V8 pull up the E18 highway on-ramp!
+      else if (driveT < 24.0) pedal = mix(0.84, 0.34, smooth(17.5, 24.0, driveT))
+      else pedal = 0.24 // Calm rose-gold morning highway cruise
     }
 
     if (engineOn) {
-      boxStep(box, speedKmh, pedal, SIM_DT, false, driveT > 0 && driveT < 2.2 ? 4.5 * (1 - driveT / 2.2) : 0)
-      // Cold-start RPM flare right after ignition catch (1.55 -> 2.7 s)
+      boxStep(box, speedKmh, pedal, SIM_DT, false, driveT > 0 && driveT < 2.4 ? 4.5 * (1 - driveT / 2.4) : 0)
       if (driveT < 0.02) {
-        const afterStart = tLocal - 1.55
-        box.rpm = Math.max(box.rpm, M5.idle + 1350 * Math.exp(-afterStart * 2.4))
-        box.load = Math.max(box.load, 0.38 * Math.exp(-afterStart * 2.8))
+        const afterStart = tLocal - 2.45
+        box.rpm = Math.max(box.rpm, M5.idle + 1350 * Math.exp(-afterStart * 2.1))
+        box.load = Math.max(box.load, 0.38 * Math.exp(-afterStart * 2.4))
       }
-      if (tLocal < 2.35) box.gear = 0 // Park before shifting to D1
-    } else if (tLocal >= 0.85) {
-      box.rpm = 380 + 180 * Math.sin((tLocal - 0.85) * 32)
+      if (tLocal < 3.45) box.gear = 0 // Park before shifting into D1
+    } else if (tLocal >= 1.65) {
+      box.rpm = 380 + 180 * Math.sin((tLocal - 1.65) * 32)
       box.gear = 0
     } else {
       box.rpm = 0
       box.gear = 0
     }
 
-    const clear = smooth(11.6, 19.8, tLocal)
-    const storm = 1 - smooth(11.4, 18.4, tLocal)
-    const snow = 1 - smooth(12.0, 19.4, tLocal) * 0.96
-    const wind = mix(1, 0.14, smooth(11.6, 18.8, tLocal))
-    const dawn = smooth(12.4, 20.6, tLocal)
-    const sunAltDeg = mix(-16, 3.0, dawn)
+    // Blizzard gradually clears over 21.8 -> 33.2 s on the highway as the winter sunrise greets the driver!
+    const clear = smooth(21.8, 33.2, tLocal)
+    const storm = 1 - smooth(21.4, 31.4, tLocal)
+    const snow = 1 - smooth(22.2, 32.6, tLocal) * 0.96
+    const wind = mix(1, 0.14, smooth(21.6, 31.8, tLocal))
+    const dawn = smooth(22.8, 34.4, tLocal)
+    const sunAltDeg = mix(-16, 3.2, dawn)
 
     trace.push({
       tLocal,
@@ -147,4 +162,66 @@ export const DRIVE_TRACE = buildDriveTrace()
 export function driveTelemetry(tLocal) {
   const idx = clamp(Math.floor(tLocal / SIM_DT), 0, DRIVE_TRACE.length - 1)
   return DRIVE_TRACE[idx]
+}
+
+// High-speed summer night highway pull (`nightrun`, 6.5 s) using the real BMW M5 Sport Plus drivetrain:
+// pulls hard from 165 -> 244 km/h on a Finnish summer motorway with a loaded upshift bang & exhaust flash!
+export const NIGHTRUN_DUR = 6.5
+
+function buildNightRunTrace() {
+  const box = createBox(rng(909))
+  box.mode = 2 // Sport Plus: maximum V8 exhaust bark & sharp upshifts!
+  box.electric = false
+  box.gear = 4
+  box.rpm = 5100
+  box.heat = 0.85
+  let s = 0
+  const steps = Math.ceil(NIGHTRUN_DUR / SIM_DT) + 1
+  const trace = []
+  for (let i = 0; i < steps; i++) {
+    const tLocal = i * SIM_DT
+    const speedKmh = mix(166, 244, smooth(0, NIGHTRUN_DUR, tLocal))
+    const speedMs = speedKmh / 3.6
+    const pedal = tLocal > 5.8 ? 0.55 : 0.98
+    boxStep(box, speedKmh, pedal, SIM_DT, false, 0)
+    trace.push({
+      tLocal,
+      s,
+      speedMs,
+      speedKmh,
+      engineOn: true,
+      snow: 0,
+      box: {
+        mode: box.mode,
+        dsc: box.dsc,
+        manual: box.manual,
+        electric: box.electric,
+        charge: box.charge,
+        gear: box.gear,
+        rpm: box.rpm,
+        pedal: box.pedal,
+        load: box.load,
+        boost: box.boost,
+        motor: box.motor,
+        regen: box.regen,
+        cut: box.cut,
+        drive: box.drive,
+        launch: box.launch,
+        shiftKick: box.shiftKick,
+        bangs: box.bangs,
+        bangAge: box.bangAge,
+        intensity: box.intensity,
+        thump: box.thump,
+      },
+    })
+    s += speedMs * SIM_DT
+  }
+  return trace
+}
+
+export const NIGHTRUN_TRACE = buildNightRunTrace()
+
+export function nightRunTelemetry(tLocal) {
+  const idx = clamp(Math.floor(tLocal / SIM_DT), 0, NIGHTRUN_TRACE.length - 1)
+  return NIGHTRUN_TRACE[idx]
 }

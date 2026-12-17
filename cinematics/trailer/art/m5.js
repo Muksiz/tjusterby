@@ -547,20 +547,24 @@ export function buildGameM5(parent) {
   })
 
   const wheelGeo = wheelGeometry(),
-    caliperGeo = caliperGeometry()
+    caliperGeo = caliperGeometry(),
+    wheels = []
   for (const s of [-1, 1]) {
     shell(parts, s)
     cabin(parts, s)
     nose(parts, lamps, s)
     tail(parts, lights, s)
     for (const x of [frontAxle, rearAxle]) {
-      const pivot = new THREE.Group()
+      const pivot = new THREE.Group(),
+        spinGroup = new THREE.Group()
       const rim = new THREE.Mesh(wheelGeo, wheelMat)
       const grip = new THREE.Mesh(caliperGeo, wheelMat)
       pivot.position.set(x, radius, s * 0.835)
       if (s < 0) rim.rotation.y = grip.rotation.y = Math.PI
-      pivot.add(rim, grip)
+      spinGroup.add(rim)
+      pivot.add(spinGroup, grip)
       car.add(pivot)
+      wheels.push(spinGroup)
     }
   }
 
@@ -644,6 +648,40 @@ export function buildGameM5(parent) {
   welcomeSpot.target.position.set(20, -0.4, 0)
   car.add(welcomeSpot, welcomeSpot.target)
 
+  // Subtle blue-orange quad exhaust backfire flames & glow (visible on hard upshifts at night!).
+  const flameMat = new THREE.MeshBasicMaterial({
+    color: 0xff9b38,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  const flameCoreMat = new THREE.MeshBasicMaterial({
+    color: 0x7acbff,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  const flameCones = []
+  const flameGeo = new THREE.ConeGeometry(0.052, 0.36, 10).rotateZ(Math.PI / 2)
+  const coreGeo = new THREE.ConeGeometry(0.032, 0.22, 8).rotateZ(Math.PI / 2)
+  for (const s of [-1, 1]) {
+    for (const z of TIPS) {
+      const f = new THREE.Mesh(flameGeo, flameMat)
+      f.position.set(-2.72, TIP_Y, s * z)
+      f.visible = false
+      const fc = new THREE.Mesh(coreGeo, flameCoreMat)
+      fc.position.set(-2.65, TIP_Y, s * z)
+      fc.visible = false
+      car.add(f, fc)
+      flameCones.push(f, fc)
+    }
+  }
+  const backfireLight = new THREE.PointLight(0xff8428, 0, 14, 1.6)
+  backfireLight.position.set(-2.85, 0.34, 0)
+  car.add(backfireLight)
+
   function setLights({ alarm = 0, unlock = 0 }) {
     spriteMat.opacity = alarm * 0.95
     fogHaloMat.opacity = alarm * 0.34
@@ -658,7 +696,23 @@ export function buildGameM5(parent) {
     welcomeSpot.intensity = unlock * 65
   }
 
-  return { car, setLights }
+  function spin(distance) {
+    const a = -distance / radius
+    for (const w of wheels) w.rotation.z = a
+  }
+
+  function setBackfire(amount) {
+    const on = amount > 0.02
+    flameMat.opacity = amount * 0.92
+    flameCoreMat.opacity = amount * 0.98
+    backfireLight.intensity = amount * 26
+    for (const m of flameCones) {
+      m.visible = on
+      m.scale.set(0.65 + 0.75 * amount, 0.8 + 0.35 * amount, 0.8 + 0.35 * amount)
+    }
+  }
+
+  return { car, setLights, spin, setBackfire }
 }
 
 // ---------- Exact game BMW M5 (G90) cockpit (src/assets/vehicles/cockpit.js) + gloved hands & wipers ----------

@@ -4,7 +4,7 @@ Opens with a pre-rendered, high-detail first-person recreation of the game's dar
 (waking up beside an empty Whack Daniel's bottle and BMW keys in a howling blizzard, fleeing a distant wolf
 howl, finding the alarming BMW M5, and driving onto the E18 highway as the storm breaks into morning), then
 cuts into a long drive through a summer that keeps getting stranger.
-Render with the [shared film commands](../README.md#trailer). The picture runs 248.7 seconds (5,968 frames
+Render with the [shared film commands](../README.md#trailer). The picture runs 316.2 seconds (7,588 frames
 at 24 fps), cut independently of any song. Use `--q noaudio` for a silent export. Without that flag the film
 renders with Foley and BMW M5 cabin audio alone (or mixed with an optional `--song`, keeping any song and
 scored video outside Git).
@@ -18,26 +18,26 @@ with `bun run inspect` or `bun run preview-film` and `--film trailer`.
 | Start | Sections | Action |
 | ---: | --- | --- |
 | 0.00 | presents, title | Gupi Games Presents, then Tjusterby Tycoon |
-| 8.50 | awaken | First-person wake-up in a dark snowy blizzard beside Whack Daniel's & BMW keys, wolf howl, panicked look-around, key pickup, ploughing through snow toward the alarming M5 |
-| 36.00 | nightdrive | First-person inside the BMW M5 cockpit: cold start, snowy forest road, Borgå 70 km E18 ramp, storm clearing into a rose-gold winter morning |
-| 58.00 | letters, embers, lobster | An envelope, the sausage and dinner for one |
-| 65.50 | diorama, homestead | The model of the game and the village |
-| 71.75 | moose … tower | Eleven rapid painting and flash cuts |
-| 75.42 | drift | The intro driver crosses the bridge alone in the convertible |
-| 85.42 | blockade, flashfall | The farmers on the E18 and a flash of the falling man |
-| 89.00 | inlet, skyfish, poolrooms | A lake, an angler under a shoal and flooded baths |
-| 109.00 | eagle, convoy, rush, sauna | Eagle S off Sköldvik, the Näste trucks, the commuters and the lake |
-| 127.25 | smokesauna … redmoon | Six rapid painting cuts |
-| 129.25 | spring, summer, autumn, snowbound | One view of a village on the bay, 2.5 s for each season |
-| 139.25 | carpark, feast | Kungsporten after closing and the council's table |
-| 146.75 | cooling, clip, pulse | Googol's roof, a paperclip and the server aisle |
-| 162.00 | reef, city | Hammars on the sea floor and a flooded city |
-| 177.00 | riverhouses … kitchen | Eight rapid painting cuts |
-| 179.67 | spiral, lampposts | The man is still falling and the street lamps come on |
-| 189.67 | cruise | The raggare's old cars under a blood moon |
-| 197.17 | snigel, googol | The petrol price, then the finger to the data centre |
-| 217.17 | station, lift, skerries | Tjusterby C, a lift in the snow and a sailboat |
-| 233.67 | shower | A meteor shower over the parked convertible, then the bay becomes the map |
+| 8.50 | awaken | First-person wake-up in a dark snowy blizzard beside Whack Daniel's & BMW keys, wolf howls, panicked look-around, key pickup, 62 m trek through snow toward the alarming M5 |
+| 62.50 | nightdrive | First-person inside the BMW M5 cockpit: cold start, snowy forest road, Borgå 70 km E18 ramp, storm clearing into a rose-gold winter morning |
+| 98.50 | letters, embers, lobster | An envelope, the sausage and dinner for one |
+| 106.00 | diorama, homestead | The model of the game and the village |
+| 112.25 | moose … tower | Eleven rapid painting and flash cuts |
+| 115.92 | drift | The intro driver crosses the bridge alone in the convertible |
+| 125.92 | blockade, flashfall | The farmers on the E18 and a flash of the falling man |
+| 129.50 | inlet, skyfish, poolrooms | A lake, an angler under a shoal and flooded baths |
+| 149.50 | eagle, convoy, rush, sauna | Eagle S off Sköldvik, the Näste trucks, the commuters and the lake |
+| 167.75 | smokesauna … redmoon | Six rapid painting cuts |
+| 169.75 | spring, summer, autumn, snowbound | One view of a village on the bay, 2.5 s for each season |
+| 179.75 | carpark, feast | Kungsporten after closing and the council's table |
+| 187.25 | cooling, clip, pulse | Googol's roof, a paperclip and the server aisle |
+| 202.50 | reef, city, radiogupi | Hammars on the sea floor, a flooded city and Radio Gupi on Teleberget |
+| 224.00 | riverhouses … kitchen | Eight rapid painting cuts |
+| 226.67 | spiral, lampposts | The man is still falling and the street lamps come on |
+| 236.67 | cruise | The raggare's old cars under a blood moon |
+| 244.17 | snigel, googol, nightrun | The petrol price, the finger to the data centre and the BMW M5 tearing down the E18 at night in summer |
+| 270.67 | station, fishladder, lift, skerries | Tjusterby C, Strömsberg's salmon ladder, a lift in the snow and a sailboat |
+| 293.67 | aurora, shower | Northern lights over the bay with the M5, then a meteor shower into the map |
 
 ## Cast and sets
 
@@ -90,7 +90,7 @@ shape numbers and axle centres there. `reels/afterHours.js` holds the new interi
 ## Review
 
 `film.js` specifies both the cut durations and the fractions to inspect inside each section.
-The convertible enters at frame 1,810 (`drift`). The pulse animation clock uses that instant as its origin.
+The convertible enters at frame 2,782 (`drift`). The pulse animation clock uses that instant as its origin.
 
 The storyboard report includes focus distance in metres and the number of triangles in visible
 scene-graph branches, counting instances. The latter includes geometry outside the camera frustum

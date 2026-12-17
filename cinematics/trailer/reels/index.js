@@ -17,6 +17,7 @@ import { diorama } from './diorama.js'
 import { seasons } from './seasons.js'
 import { rareNight } from './rareNights.js'
 import { opening } from './opening.js'
+import { landmarks } from './landmarks.js'
 import { dress } from '../dressing/index.js'
 export function sequence(cut) {
   const flashes = {
@@ -34,6 +35,7 @@ export function sequence(cut) {
   for (const reel of [
     insert,
     opening,
+    landmarks,
     seasons,
     rareNight,
     afterHours,
