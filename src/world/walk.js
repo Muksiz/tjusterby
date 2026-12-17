@@ -41,7 +41,85 @@ const FAR_AT = 200
 // Deep water: the walker and the car go no deeper than this
 export const DEEP = .5
 
+// Collision damage and GTA/Burnout-style slow-motion crash camera tuning
+export const CRASH = {
+  minKmh: 12,
+  fatalKmh: 65,
+  wallFatalKmh: 55,
+  scaleKmh: 85,
+  hitstop: .065,
+  slowMo: .18,
+  gravity: 16,
+  duration: 3.9,
+  skipAfter: .9,
+  dist: 6.2,
+  pullBack: 2.5,
+  height: 1.35,
+  orbitRate: .44,
+  tilt: .065,
+}
+
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
+
+// ---------- dynamic vehicles (solid cars, trucks, buses, parked player car) ----------
+// Each vehicle box: { x, y, z, hx, hz, half, hw, vx, vz, mass, kind, ref }
+// where (hx, hz) is its unit nose vector (cos yaw, -sin yaw), half its half-length, hw its half-width.
+const _vp = { x: 0, z: 0 }
+const _vbuf = []
+function pushVehicleBox(v, x, z, r) {
+  const dx = x - v.x, dz = z - v.z
+  const lf = dx * v.hx + dz * v.hz
+  const lr = -dx * v.hz + dz * v.hx
+  const qf = clamp(lf, -v.half, v.half), qr = clamp(lr, -v.hw, v.hw)
+  const ef = lf - qf, er = lr - qr, d2 = ef * ef + er * er
+  if (d2 >= r * r) return false
+  let pf, pr
+  if (d2 > 1e-12) {
+    const d = Math.sqrt(d2)
+    pf = ef / d * (r - d); pr = er / d * (r - d)
+  } else {
+    const of = v.half - Math.abs(lf) + r, or = v.hw - Math.abs(lr) + r
+    if (of < or) { pf = lf < 0 ? -of : of; pr = 0 } else { pf = 0; pr = lr < 0 ? -or : or }
+  }
+  _vp.x = pf * v.hx - pr * v.hz
+  _vp.z = pf * v.hz + pr * v.hx
+  return true
+}
+function queryVehicles(env, x, z, y, r, includeParked = true) {
+  _vbuf.length = 0
+  if (env.vehicles) {
+    if (typeof env.vehicles === 'function') env.vehicles(x, z, y, r, _vbuf)
+    else for (let i = 0; i < env.vehicles.length; i++) {
+      const v = env.vehicles[i]
+      if (Math.abs((v.y ?? 0) - y) < 2.6) _vbuf.push(v)
+    }
+  }
+  if (includeParked && env.parkedCar && Math.abs((env.parkedCar.y ?? 0) - y) < 2.6) _vbuf.push(env.parkedCar)
+  return _vbuf
+}
+function pushVehicles(env, x, z, y, r, o, hitOut = null, includeParked = true) {
+  const list = queryVehicles(env, x, z, y, r, includeParked)
+  let n = 0
+  if (hitOut) hitOut.v = null
+  for (let pass = 0; pass < 2; pass++) {
+    let moved = false
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i]
+      if (pushVehicleBox(v, x, z, r)) {
+        x += _vp.x; z += _vp.z; n++; moved = true
+        if (hitOut && !hitOut.v) hitOut.v = v
+      }
+    }
+    if (!moved) break
+  }
+  o.x = x; o.z = z
+  return n
+}
+function hitVehicles(env, x, z, y, r, includeParked = true) {
+  const list = queryVehicles(env, x, z, y, r, includeParked)
+  for (let i = 0; i < list.length; i++) if (pushVehicleBox(list[i], x, z, r)) return true
+  return false
+}
 
 // ---------- the solids ----------
 // The biggest body pushed (the car's circles, the camera's ball): each item is filed in every cell within this of it,
@@ -219,6 +297,16 @@ export function walkStep(me, input, dt, env) {
     const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw)
     const dx = (-sin * input.f + cos * input.s) * v, dz = (-cos * input.f - sin * input.s) * v
     if (!moveBody(me, dx, dz, WALKER.r, WALKER, env)) me.blocked = true
+  } else if (dt > 0 && (env.vehicles || env.parkedCar)) {
+    // Even while standing still, a moving car cannot pass through the walker: nudge aside onto valid ground.
+    if (pushVehicles(env, me.x, me.z, me.y, WALKER.r, _o) > 0) {
+      env.solids.push(_o.x, _o.z, WALKER.r, _o)
+      const x = _o.x, z = _o.z
+      if (inBounds(env.bounds, x, z) && !env.solids.hit(x, z, WALKER.r * .95)) {
+        const y = env.surface.at(x, z, me.y + WALKER.step + 1)
+        if (dry(env, x, z, y) && Math.abs(y - me.y) < WALKER.drop) { me.x = x; me.z = z; me.y = y }
+      }
+    }
   }
   // (the eyes ease over a kerb or a step rather than jump)
   const to = me.y + WALKER.eye
@@ -227,14 +315,18 @@ export function walkStep(me, input, dt, env) {
 }
 
 // moves a round body at (b.x, b.z), standing at b.y, by (dx, dz): straight, else along x or z alone (sliding along a
-// slope or the water's edge); the solids slide it along themselves. Returns whether it moved.
+// slope or the water's edge); the solids and vehicles slide it along themselves. Returns whether it moved.
 function moveBody(b, dx, dz, r, spec, env) {
   for (let k = 0; k < 3; k++) {
     const mx = k === 2 ? 0 : dx, mz = k === 1 ? 0 : dz
     if (k > 0 && (mx === 0 && mz === 0 || dx === 0 || dz === 0)) continue
     env.solids.push(b.x + mx, b.z + mz, r, _o)
+    if (env.vehicles || env.parkedCar) {
+      pushVehicles(env, _o.x, _o.z, b.y, r, _o)
+      env.solids.push(_o.x, _o.z, r, _o)
+    }
     const x = _o.x, z = _o.z
-    if (!inBounds(env.bounds, x, z) || env.solids.hit(x, z, r * .98)) continue
+    if (!inBounds(env.bounds, x, z) || env.solids.hit(x, z, r * .98) || ((env.vehicles || env.parkedCar) && hitVehicles(env, x, z, b.y, r * .95))) continue
     const h = Math.hypot(x - b.x, z - b.z)
     if (h < 1e-9) return false
     const y = stepTo(env, x, z, b.y, h, (x - b.x) / h, (z - b.z) / h, spec, r + .25)
@@ -247,7 +339,13 @@ function moveBody(b, dx, dz, r, spec, env) {
 
 // A free place for a body of radius r near (x, z): there, or the nearest on rings round it out to max; null if none
 export function freeSpot(env, x, z, r, max = 40) {
-  const ok = (x, z) => inBounds(env.bounds, x, z) && !env.solids.hit(x, z, r) && dry(env, x, z, env.surface.at(x, z))
+  const ok = (x, z) => {
+    if (!inBounds(env.bounds, x, z) || env.solids.hit(x, z, r)) return false
+    const y = env.surface.at(x, z)
+    if (!dry(env, x, z, y)) return false
+    if ((env.vehicles || env.parkedCar) && hitVehicles(env, x, z, y, r)) return false
+    return true
+  }
   if (ok(x, z)) return { x, z }
   for (let d = 1; d <= max; d += 1) {
     const n = Math.max(8, Math.round(d * 2 * Math.PI / 1.5))
@@ -263,7 +361,16 @@ export function freeSpot(env, x, z, r, max = 40) {
 // heading h: the car's nose points (cos h, -sin h) on the ground, as a three.js model with its nose on +x turned h about
 // y; so a walker facing yaw gets into a car heading yaw + π/2. v: its speed along that (below 0 backing); steer: the
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
-export const createCar = (x, z, y, h = 0) => ({ x, y, z, h, v: 0, slip: 0, skid: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox() })
+export const createCar = (x, z, y, h = 0) => ({
+  x, y, z, h, v: 0, slip: 0, skid: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
+  pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(),
+  impVx: 0, impVz: 0, yawRate: 0,
+  airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
+  damage: { total: 0, front: 0, rear: 0, left: 0, right: 0 },
+  crashed: false,
+  impact: null,
+  _imp: { speed: 0, severity: 0, x: 0, y: 0, z: 0, nx: 0, nz: 0, lx: 0, lz: 0, zone: 'front', kind: 'wall', fatal: false, ref: null },
+})
 export const carHeading = yaw => yaw + Math.PI / 2
 export const walkerYaw = h => h - Math.PI / 2
 
@@ -300,16 +407,19 @@ export function carAccel(f, v, pedal = 1) {
 // one frame: input { f (W 1, S -1), s (A -1, D 1: the walker's sign, right positive) }. Returns whether it hit something
 // (at speed in several short steps, so a thin wall is never jumped over between two frames)
 export function driveStep(car, input, dt, env) {
+  car.impact = null
+  car._imp.fatal = false
   if (!(dt > 0)) return false
   env.surface.at(car.x, car.z, car.y + CAR.step, car)
   car.wet = clamp(env.wet ?? 0, 0, 1)
   car.winter = clamp(env.winter ?? 0, 0, 1)
   const base = car.surface === 'asphalt' ? 1 : car.surface === 'gravel' ? .74 : .61
   car.grip = base * (1 - .32 * car.wet) * (1 - .55 * car.winter)
-  const n = Math.max(1, Math.ceil(60 * dt), Math.ceil(Math.abs(car.v) * dt / STRIDE))
+  const totalSpeed = Math.hypot(car.v, Math.hypot(car.impVx, car.impVz))
+  const n = Math.max(1, Math.ceil(60 * dt), Math.ceil(totalSpeed * dt / STRIDE))
   let hit = false
   for (let i = 0; i < n; i++) {
-    const braking = input.f * car.v < 0
+    const braking = !car.crashed && input.f * car.v < 0
     hit = moveStep(car, input, dt / n, env) || hit
     if (braking && !car.v) break // never start reversing within the same braking frame
   }
@@ -317,13 +427,81 @@ export function driveStep(car, input, dt, env) {
 }
 // the furthest the car moves in one step
 const STRIDE = .6
+const _vhit = { v: null }
+function applyImpact(car, env, v, fx, fz, vx, vz, nx, nz, cx, cz, obs) {
+  const ovx = obs ? (obs.vx ?? 0) : 0, ovz = obs ? (obs.vz ?? 0) : 0
+  const mass = obs ? (obs.mass ?? 1) : Infinity
+  const massRatio = Number.isFinite(mass) ? mass / (1 + mass) : 1
+  const cvx = vx * v + car.impVx, cvz = vz * v + car.impVz
+  const closing = -((cvx - ovx) * nx + (cvz - ovz) * nz)
+  if (!(closing > 0)) return v
+  const closingKmh = closing * KMH
+  const e = CAR.bounce * (.7 + .5 * Math.min(1, closingKmh / 100))
+  const j = closing * (1 + e) * massRatio
+  const newVx = cvx + nx * j, newVz = cvz + nz * j
+  const nextV = clamp(newVx * fx + newVz * fz, -CAR.top, CAR.top)
+  const lat = newVx * (-fz) + newVz * fx
+  car.impVx = -fz * lat * .85
+  car.impVz = fx * lat * .85
+  // Angular impulse from off-center contact
+  const rx = cx - car.x, rz = cz - car.z
+  const tau = rx * nz - rz * nx
+  car.yawRate = clamp(car.yawRate + tau * j * .14, -5.5, 5.5)
+  // Speed-scaled suspension jolt
+  const sev = Math.min(1, closingKmh / CRASH.fatalKmh)
+  const lnf = nx * fx + nz * fz, lnr = -nx * fz + nz * fx
+  car.vp += lnf * sev * 2.2
+  car.vr += lnr * sev * 2.4
+  car.vy += sev * (car.crashed ? 1.8 : .9)
+  car.hit = Math.max(car.hit, sev)
+  // Contact point in car local frame (+x forward, +z right)
+  const lx = rx * fx + rz * fz, lz = -rx * fz + rz * fx
+  const zone = Math.abs(lx) >= Math.abs(lz) * 1.1 ? (lx >= 0 ? 'front' : 'rear') : (lz >= 0 ? 'right' : 'left')
+  const kind = obs ? (obs.kind ?? 'car') : 'wall'
+  let fatal = false
+  if (closingKmh >= CRASH.minKmh) {
+    const dmg = Math.min(1, ((closingKmh - CRASH.minKmh) / CRASH.scaleKmh) ** 1.35 * (.65 + .55 * massRatio))
+    car.damage[zone] = Math.min(1, car.damage[zone] + dmg)
+    car.damage.total = Math.min(1, car.damage.total + dmg * .85)
+    const fatalThresh = (!obs || mass >= 3) ? CRASH.wallFatalKmh : CRASH.fatalKmh
+    if (!car.crashed && (closingKmh >= fatalThresh || car.damage.total >= 1)) {
+      fatal = true
+      car.crashed = true
+      car.damage[zone] = Math.max(car.damage[zone], Math.min(1, .55 + closingKmh / 160))
+      car.damage.total = 1
+      // Dramatic spin, airborne kick, and pitch/roll tumble on fatal crash (Burnout/GTA style)
+      const spinDir = tau ? Math.sign(tau) : (lz >= 0 ? -1 : 1)
+      car.yawRate = clamp(car.yawRate + spinDir * (1.2 + sev * 1.9), -6.5, 6.5)
+      car.airVy = Math.max(car.airVy, Math.min(7.5, 2.2 + sev * 4.2))
+      car.pitchRate = clamp(car.pitchRate + lnf * (1.4 + sev * 2.4), -4.5, 4.5)
+      const rollSign = Math.abs(lnr) > .25 ? Math.sign(lnr) : (lz >= 0 ? -1 : 1)
+      car.rollRate = clamp(car.rollRate + rollSign * (1.5 + sev * 2.8), -5.0, 5.0)
+      car.vy += 1.4 + sev * 1.6
+    }
+  }
+  if (!car.impact || closingKmh > car.impact.speed || fatal) {
+    const imp = car._imp
+    imp.speed = closingKmh; imp.severity = sev
+    imp.x = cx; imp.y = car.y + .6; imp.z = cz
+    imp.nx = nx; imp.nz = nz; imp.lx = lx; imp.lz = lz
+    imp.zone = zone; imp.kind = kind; imp.fatal = fatal || imp.fatal
+    imp.ref = obs?.ref ?? null
+    car.impact = imp
+  }
+  if (obs && env.onVehicleHit) env.onVehicleHit(obs, nx, nz, closingKmh)
+  return nextV
+}
 function moveStep(car, input, dt, env) {
   // the speed: gas, brakes, reverse, and rolling to a stop
   let v = car.v
-  const hand = input.handbrake
-  boxStep(car.box, v * KMH, input.f, dt, hand)
-  car.throttle = Math.sign(input.f) * car.box.drive
-  const demand = carAccel(input.f, v, car.box.drive * (car.box.launch ? 1.075 : 1))
+  const crashed = car.crashed
+  const fIn = crashed ? 0 : input.f
+  const sIn = crashed ? 0 : input.s
+  const hand = !crashed && !!input.handbrake
+  boxStep(car.box, v * KMH, fIn, dt, hand)
+  car.throttle = Math.sign(fIn) * car.box.drive
+  const dmgPull = !crashed && car.damage.total > .35 ? 1 - .25 * (car.damage.total - .35) : 1
+  const demand = crashed ? 0 : carAccel(fIn, v, car.box.drive * (car.box.launch ? 1.075 : 1) * dmgPull)
   const braking = demand * v < 0
   // Fit average braking to Car and Driver’s G90 stops from 70 and 100 mph.
   // Hold the fitted force beyond the measured range.
@@ -331,16 +509,17 @@ function moveStep(car, input, dt, env) {
   const limit = (braking ? brake : CAR.grip) * car.grip
   const a = hand ? 0 : clamp(demand, -limit, limit)
   // (gas held at the top speed keeps it there)
-  if (a || (!hand && input.f > 0)) v += a * dt
+  if (a || (!hand && fIn > 0)) v += a * dt
   else {
-    const slow = (CAR.coast + CAR.drag * v * v + (hand ? 9 * car.grip : 0)) * dt
+    const slow = (CAR.coast * (crashed ? 2.6 : 1) + CAR.drag * v * v + (hand ? 9 * car.grip : 0)) * dt
     v = Math.abs(v) <= slow ? 0 : v - Math.sign(v) * slow
   }
   // (braking stops at zero; holding the key on goes into reverse, or forward, from there)
-  if (input.f < 0 && car.v > 0 && v < 0) v = 0
-  if (input.f > 0 && car.v < 0 && v > 0) v = 0
+  if (fIn < 0 && car.v > 0 && v < 0) v = 0
+  if (fIn > 0 && car.v < 0 && v > 0) v = 0
   v = clamp(v, -CAR.back, CAR.top)
-  steerStep(car, input.s, v, dt, hand)
+  const dmgPullSteer = !crashed && car.damage.total > .35 ? (car.damage.right - car.damage.left) * .08 : 0
+  steerStep(car, sIn + dmgPullSteer, v, dt, hand)
   // Front grip limits the path. Soften the last third of the steering
   // range into understeer instead of turning excess lock into rear yaw.
   const speed = Math.abs(v), turn = v * Math.tan(car.steer) / CAR.wheelbase
@@ -351,7 +530,7 @@ function moveStep(car, input, dt, env) {
   const load = Math.abs(turn) / maxTurn
   const excess = Math.max(0, load - .7)
   const corner = Math.min(load, .7) + .3 * excess / (.3 + excess)
-  const path = car.h - car.slip + Math.sign(turn) * corner * maxTurn * dt
+  const path = car.h - car.slip + (Math.sign(turn) * corner * maxTurn + car.yawRate) * dt
 
   // Keep the rear planted through ordinary bends. Full power can nudge
   // it loose at the limit, but locking the rear wheels starts a drift.
@@ -366,35 +545,57 @@ function moveStep(car, input, dt, env) {
   car.skid = Math.min(1, Math.abs(slip) * 1.8 + (hand || braking ? rolling * .64 : 0) +
     Math.max(0, Math.abs(demand) - limit) / CAR.grip + .3 * Math.max(0, Math.abs(turn) * speed / CAR.grip - .7))
   v *= Math.exp(-dt * Math.abs(slip) * .32)
+  // Decay residual collision knockback and spin
+  const impDecay = Math.exp(-dt * (crashed ? 3.2 : 6.5))
+  car.impVx *= impDecay; car.impVz *= impDecay
+  if (Math.abs(car.impVx) < .01) car.impVx = 0
+  if (Math.abs(car.impVz) < .01) car.impVz = 0
+  car.yawRate *= Math.exp(-dt * (crashed ? 2.8 : 5.5))
+  if (Math.abs(car.yawRate) < .005) car.yawRate = 0
+
   const fx = Math.cos(h), fz = -Math.sin(h), vx = Math.cos(path), vz = -Math.sin(path)
   const travel = (braking ? (car.v + v) * .5 : v) * dt
-  let x = car.x + vx * travel, z = car.z + vz * travel, pushed = 0, px = 0, pz = 0
+  let x = car.x + vx * travel + car.impVx * dt, z = car.z + vz * travel + car.impVz * dt
+  let pushed = 0, px = 0, pz = 0, hitCx = x, hitCz = z, hitObs = null
   for (let pass = 0; pass < 2; pass++) {
     let moved = false
     for (let sgn = 1; sgn >= -1; sgn -= 2) {
       const cx = x + fx * CAR.axle * sgn, cz = z + fz * CAR.axle * sgn
-      if (env.solids.push(cx, cz, CAR.r, _o)) { x += _o.x - cx; z += _o.z - cz; px += _o.x - cx; pz += _o.z - cz; pushed++; moved = true }
+      if (env.solids.push(cx, cz, CAR.r, _o)) {
+        const dx = _o.x - cx, dz = _o.z - cz
+        x += dx; z += dz; px += dx; pz += dz; hitCx = cx; hitCz = cz; pushed++; moved = true
+      }
+      if (env.vehicles) {
+        const cx2 = x + fx * CAR.axle * sgn, cz2 = z + fz * CAR.axle * sgn
+        if (pushVehicles(env, cx2, cz2, car.y, CAR.r, _o, _vhit, false)) {
+          const dx = _o.x - cx2, dz = _o.z - cz2
+          x += dx; z += dz; px += dx; pz += dz; hitCx = cx2; hitCz = cz2; hitObs = _vhit.v; pushed++; moved = true
+        }
+      }
     }
     if (!moved) break
   }
   car.blocked = false
   const moved = Math.hypot(x - car.x, z - car.z)
-  const ok = inBounds(env.bounds, x, z) && !solidAt(env, x, z, fx, fz) && moved < 5 &&
+  const ok = inBounds(env.bounds, x, z) && !solidAt(env, x, z, fx, fz, car.y) && moved < 5 &&
     groundOk(car, env, x, z, fx, fz, v, moved)
   if (ok) {
     car.x = x; car.z = z; car.h = h
     if (pushed) {
-      // (off a wall: the speed into it lost, some back off it head on; along it, it slides on)
-      const pl = Math.hypot(px, pz) || 1, nx = px / pl, nz = pz / pl, into = (vx * nx + vz * nz) * Math.sign(v)
-      if (into < 0) v *= 1 + into * (1 + CAR.bounce)
-      car.hit = Math.max(car.hit, -into)
+      const pl = Math.hypot(px, pz) || 1
+      v = applyImpact(car, env, v, fx, fz, vx, vz, px / pl, pz / pl, hitCx, hitCz, hitObs)
     }
   } else {
     car.blocked = true
-    // (a slope too steep, deep water, a drop or the board's edge: it stops, turning on the spot only if that's clear)
-    car.hit = Math.max(car.hit, Math.min(1, Math.abs(v) / 10))
-    v = Math.abs(v) > 3 ? -v * CAR.bounce : 0
-    if (!solidAt(env, car.x, car.z, fx, fz) && groundOk(car, env, car.x, car.z, fx, fz, 0, 0)) car.h = h
+    if (pushed) {
+      const pl = Math.hypot(px, pz) || 1
+      v = applyImpact(car, env, v, fx, fz, vx, vz, px / pl, pz / pl, hitCx, hitCz, hitObs)
+    } else {
+      // (a slope too steep, deep water, a drop or the board's edge: it stops, turning on the spot only if that's clear)
+      car.hit = Math.max(car.hit, Math.min(1, Math.abs(v) / 10))
+      v = Math.abs(v) > 3 ? -v * CAR.bounce : 0
+    }
+    if (!solidAt(env, car.x, car.z, fx, fz, car.y) && groundOk(car, env, car.x, car.z, fx, fz, 0, 0)) car.h = h
   }
   if (pushed || car.blocked || !v) car.slip = 0
   car.v = v
@@ -403,8 +604,12 @@ function moveStep(car, input, dt, env) {
   return pushed > 0 || car.blocked
 }
 
-// whether the car with its middle at (x, z), heading (fx, fz), is in a solid
-const solidAt = (env, x, z, fx, fz) => env.solids.hit(x + fx * CAR.axle, z + fz * CAR.axle, CAR.r * .9) || env.solids.hit(x - fx * CAR.axle, z - fz * CAR.axle, CAR.r * .9)
+// whether the car with its middle at (x, z), heading (fx, fz), is in a solid or another vehicle
+const solidAt = (env, x, z, fx, fz, y = 0) =>
+  env.solids.hit(x + fx * CAR.axle, z + fz * CAR.axle, CAR.r * .9) ||
+  env.solids.hit(x - fx * CAR.axle, z - fz * CAR.axle, CAR.r * .9) ||
+  (!!env.vehicles && (hitVehicles(env, x + fx * CAR.axle, z + fz * CAR.axle, y, CAR.r * .88, false) ||
+    hitVehicles(env, x - fx * CAR.axle, z - fz * CAR.axle, y, CAR.r * .88, false)))
 
 // whether its wheels can stand at (x, z), moved h from where they are going at speed v: no step, drop or slope too
 // steep at either axle, no deep water, and not climbing a grade too steep the way it goes
@@ -440,14 +645,42 @@ export function spring(x, v, to, tv, w, dt) {
 // smoothly into the new one rather than being kicked at once: at 200 km/h a kick a frame was a jolt on screen
 function settle(car, env, dt) {
   const ax = CAR.wheelbase / 2, fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
-  const top = car.y + CAR.step + 1
+  const top = car.y - car.airY + CAR.step + 1
   const yf = env.surface.at(car.x + fx * ax, car.z + fz * ax, top), yb = env.surface.at(car.x - fx * ax, car.z - fz * ax, top)
   const yr = env.surface.at(car.x + rx * CAR.side, car.z + rz * CAR.side, top), yl = env.surface.at(car.x - rx * CAR.side, car.z - rz * CAR.side, top)
   const y = (yf + yb) / 2, pitch = Math.atan2(yf - yb, CAR.wheelbase), roll = Math.atan2(yr - yl, CAR.side * 2)
+  car.bounced = false
   if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = roll; car.vy = car.vp = car.vr = 0; return }
-  car.y = spring(car.y, car.vy, y, car.v * (yf - yb) / CAR.wheelbase, RIDE.y, dt); car.vy = _sp.v
-  car.pitch = spring(car.pitch, car.vp, pitch, 0, RIDE.tilt, dt); car.vp = _sp.v
-  car.roll = spring(car.roll, car.vr, roll, 0, RIDE.tilt, dt); car.vr = _sp.v
+  const baseY = spring(car.y - car.airY, car.vy, y, car.v * (yf - yb) / CAR.wheelbase, RIDE.y, dt); car.vy = _sp.v
+  const baseP = spring(car.pitch - car.pitchOff, car.vp, pitch, 0, RIDE.tilt, dt); car.vp = _sp.v
+  const baseR = spring(car.roll - car.rollOff, car.vr, roll, 0, RIDE.tilt, dt); car.vr = _sp.v
+  if (car.crashed && (car.airY > 0 || car.airVy > 0 || Math.abs(car.pitchOff) > .003 || Math.abs(car.rollOff) > .003 || Math.abs(car.pitchRate) > .01 || Math.abs(car.rollRate) > .01)) {
+    car.airVy -= CRASH.gravity * dt
+    car.airY += car.airVy * dt
+    if (car.airY <= 0) {
+      car.airY = 0
+      if (car.airVy < -1.8) {
+        car.bounced = true
+        car.airVy = -car.airVy * .34
+        car.pitchRate *= .45
+        car.rollRate *= .45
+      } else {
+        car.airVy = 0
+        car.pitchRate *= Math.exp(-dt * 8)
+        car.rollRate *= Math.exp(-dt * 8)
+      }
+    }
+    car.pitchOff = clamp(car.pitchOff + car.pitchRate * dt, -.55, .55)
+    car.rollOff = clamp(car.rollOff + car.rollRate * dt, -.75, .75)
+    if (car.airY === 0) {
+      const rest = Math.exp(-dt * 5.5)
+      car.pitchOff *= rest
+      car.rollOff *= rest
+    }
+  }
+  car.y = baseY + car.airY
+  car.pitch = baseP + car.pitchOff
+  car.roll = baseR + car.rollOff
 }
 
 // Where the walker gets out of the car: by the driver's door (the left), else the right, behind, in front, or the
@@ -456,7 +689,9 @@ export function exitSpot(car, env) {
   const fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
   for (const [u, w] of [[0, -1.8], [0, 1.8], [-3.2, 0], [3.2, 0]]) {
     const x = car.x + fx * u + rx * w, z = car.z + fz * u + rz * w
-    if (inBounds(env.bounds, x, z) && !env.solids.hit(x, z, WALKER.r) && dry(env, x, z, env.surface.at(x, z, car.y + 1))) return { x, z }
+    const y = env.surface.at(x, z, car.y + 1)
+    if (inBounds(env.bounds, x, z) && !env.solids.hit(x, z, WALKER.r) && dry(env, x, z, y) &&
+      !(env.vehicles && hitVehicles(env, x, z, y, WALKER.r, false))) return { x, z }
   }
   return freeSpot(env, car.x, car.z, WALKER.r)
 }
@@ -509,6 +744,58 @@ export function chaseStep(cam, car, dt, env) {
   const floor = env.surface.at(cam.x, cam.z, cam.y + 1) + CHASE.clear
   if (cam.y < floor) cam.y = floor
   cam.tx = car.x + fx * CHASE.ahead; cam.ty = py; cam.tz = car.z + fz * CHASE.ahead
+  return cam
+}
+
+// ---------- GTA-style slow-motion crash camera ----------
+// Frames the damaged exterior of the crashed car from a low dramatic 3/4 angle, slowly orbiting and pulling back
+// while time dilates to CRASH.slowMo, keeping clear of buildings and terrain.
+export function createCrashCam(car, impact = null, reduce = false) {
+  const side = (impact?.lz ?? 0) >= 0 ? 1 : -1
+  const frontHit = !impact || impact.zone === 'front' || Math.abs(impact.lx) >= Math.abs(impact.lz)
+  // Start on a dramatic low front-3/4 or rear-3/4 angle showing the crushed zone
+  const baseOffset = frontHit ? (impact?.zone === 'rear' ? Math.PI - side * .65 : side * .62) : side * 1.15
+  const angle = car.h + baseOffset
+  return {
+    t: 0, dur: reduce ? 1.8 : CRASH.duration, angle, dir: -side,
+    x: car.x, y: car.y + CRASH.height, z: car.z,
+    tx: car.x, ty: car.y + .85, tz: car.z,
+    roll: 0, shake: reduce ? 0 : 1, fov: reduce ? 52 : 46,
+    timeScale: reduce ? .5 : .03, done: false,
+    zone: impact?.zone ?? 'front',
+  }
+}
+export function crashCamStep(cam, car, dt, env, reduce = false) {
+  cam.t += Math.max(0, dt)
+  const u = clamp(cam.t / cam.dur, 0, 1)
+  const smoothU = u * u * (3 - 2 * u)
+  // Burnout-style brief hitstop freeze right on impact, then silky slow motion
+  cam.timeScale = reduce ? .5 : (cam.t < CRASH.hitstop ? .03 : CRASH.slowMo + .14 * smoothU * smoothU)
+  cam.fov = reduce ? 52 : 46 + 8 * smoothU
+  if (!reduce && cam.t >= CRASH.hitstop) cam.angle += cam.dir * CRASH.orbitRate * dt
+  const dist = CRASH.dist + CRASH.pullBack * smoothU
+  const height = CRASH.height + 1.35 * smoothU
+  const fx = Math.cos(car.h), fz = -Math.sin(car.h)
+  const focusShift = cam.zone === 'front' ? .7 : cam.zone === 'rear' ? -.7 : 0
+  const px = car.x + fx * focusShift, py = car.y + .85, pz = car.z + fz * focusShift
+  const ox = Math.cos(cam.angle) * dist, oz = -Math.sin(cam.angle) * dist
+  _l.px = px; _l.py = py; _l.pz = pz; _l.dx = ox; _l.dy = height - .85; _l.dz = oz; _l.env = env
+  let t = 1
+  for (let i = 1; i <= 18; i++) {
+    if (!blocked(i / 18)) continue
+    let lo = (i - 1) / 18, hi = i / 18
+    for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (blocked(m)) hi = m; else lo = m }
+    t = Math.max(.35, lo)
+    break
+  }
+  cam.x = px + ox * t; cam.y = py + (height - .85) * t; cam.z = pz + oz * t
+  _l.env = null
+  const floor = env.surface.at(cam.x, cam.z, cam.y + 1) + CHASE.clear
+  if (cam.y < floor) cam.y = floor
+  cam.tx = px; cam.ty = py; cam.tz = pz
+  cam.shake = reduce ? 0 : Math.max(0, 1 - cam.t * 2.8)
+  cam.roll = reduce ? 0 : CRASH.tilt * cam.dir * Math.min(1, cam.t * 1.5)
+  if (cam.t >= cam.dur) cam.done = true
   return cam
 }
 

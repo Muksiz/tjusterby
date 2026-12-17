@@ -936,6 +936,9 @@ export async function createWorld(container, hooks, opts = {}) {
       ...meshFootprints([landmarks.manorObj, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
     ],
     night: () => night,
+    emit,
+    vehicles: (x, z, y, r, out) => vehicles.nearVehicles(x, z, y, r, out),
+    onVehicleHit: (obs, nx, nz, kmh) => vehicles.hitVehicle(obs, nx, nz, kmh),
     letGo: () => { fly = null; if (follow) { follow = null; hooks.onFollow?.(null) } },
     rect: rectOf,
     fov: f => { camera.fov = f; frameView() },
@@ -967,10 +970,10 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   addEventListener('keydown', e => {
     if (fp.active) {
-      // (first person: F gets into the car or out; the map's Space is off)
+      // (first person: F gets into the car or out; Space skips crash camera after a beat)
       if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
-      if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return }
+      if (e.code === 'Space' && !typing(e)) { e.preventDefault(); if (!e.repeat && fp.mode === 'crash') fp.skipCrash(); return }
     }
     if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) spaceTap(); return }
     if (e.code.startsWith('Arrow') && !mods(e) && !typing(e) && following()) { e.preventDefault(); if (!e.repeat) arrowTo(e.code); return }
@@ -1106,7 +1109,9 @@ export async function createWorld(container, hooks, opts = {}) {
     if (fp.active && (cine || roadEd || where !== 'main' || travelling)) fp.leave(true)
     if (cine) { fly = follow = null; setView(cine(dt)) }
     // (first person poses the camera itself: firstperson.js)
-    const firstPerson = fp.frame(dt), driving = fp.mode === 'drive'
+    const firstPerson = fp.frame(dt), driving = fp.mode === 'drive' || fp.mode === 'crash'
+    const simDt = dt * fp.timeScale
+    vehicles.setPlayerCar(fp.visibleCar)
     hooks.onDrive?.(fp.audibleCar, fp.cockpit, fp.engineDistance)
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
@@ -1180,7 +1185,7 @@ export async function createWorld(container, hooks, opts = {}) {
       sun.position.copy(controls.target).addScaledVector(sunDir, 1200)
     }
     emit.setLight(sky.tint)
-    clock += dt
+    clock += simDt
     const windy = !reduce && curQuality === 'high'
     if (windy) wind.value = clock
     updateBreeze(wind.value, autumn.value, winterK, windy)
@@ -1203,11 +1208,11 @@ export async function createWorld(container, hooks, opts = {}) {
     }
     lv?.winter.update(dt, camera, dist, pxScale, night, weather.snow)
     winterK = winter.update(dt, camera, dist, pxScale, night, weather.snow)
-    globe.update(dt, { pxScale, night })
-    chimneySmoke(dt, camera.position, winter.on)
-    balconySmokers(dt, camera.position, night)
-    emit.update(dt, reduce)
-    flood.update(clock, dt, reduce, winterK > .5)
+    globe.update(simDt, { pxScale, night })
+    chimneySmoke(simDt, camera.position, winter.on)
+    balconySmokers(simDt, camera.position, night)
+    emit.update(simDt, reduce)
+    flood.update(clock, simDt, reduce, winterK > .5)
     if (felling != null) { felling = Math.min(1, felling + elapsed / 7); airForest.setCut(felling); if (felling >= 1) felling = null }
     if (railAnim) {
       railAnim.t += elapsed
@@ -1234,8 +1239,8 @@ export async function createWorld(container, hooks, opts = {}) {
     // (the background cars round where the camera looks look round themselves every frame, those further off 30 times a
     // second: vehicles.js setFocus)
     vehicles.setFocus(controls.target.x, controls.target.z, 80 + dist * .15, budget.settings.think)
-    vehicles.update(clock, dt, reduce, night)
-    sites.update(clock, dt, night, reduce, winterK, elapsed)
+    vehicles.update(clock, simDt, reduce, night)
+    sites.update(clock, simDt, night, reduce, winterK, elapsed)
     // debug mode: the followed vehicle's state, its way ahead, the marks, the log
     dm.update(clock, dt)
     bales.update(dt)
@@ -1375,11 +1380,13 @@ export async function createWorld(container, hooks, opts = {}) {
     setView,
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map
-    get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' ? m : null },
+    get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' || m === 'crash' ? m : null },
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },
     // its gear while driving it (-1 reverse), else null
     get driveGear() { return fp.driven?.box.gear ?? null },
+    // cumulative body damage (0..1) while driving
+    get driveDamage() { return fp.driven?.damage.total ?? 0 },
     enterWalk: (x, z) => where === 'main' && !travelling && !cine && !roadEd && fp.enter(x, z),
     toggleCar: () => fp.toggleCar(),
     toggleView: () => fp.toggleView(),

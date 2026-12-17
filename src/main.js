@@ -630,8 +630,10 @@ function walkUI(st) {
     $('#panel').inert = !!st
     setMapCover(mapCover())
   }
-  $('#fpbar').hidden = $('#fphint').hidden = !st
-  if (!st) return
+  const crashed = st?.mode === 'crash'
+  $('#fpbar').hidden = $('#fphint').hidden = !st || crashed
+  $('#crashveil').hidden = !crashed
+  if (!st || crashed) return
   const drive = st.mode === 'drive'
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
@@ -709,6 +711,7 @@ async function boot() {
       onFollow: followChip,
       onWalk: walkUI,
       onDrive: (car, cockpit, distance) => engine.update(car, cockpit || (cabinAudio && !distance), distance),
+      onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
       // the raggare's meetup at Kungsporten (vehicles.js): only the news
       onMeet: place => { const N = MEET_NEWS[place] ?? MEET_NEWS.kungsporten; news(N[Math.floor(Math.random() * N.length)]) },
       // Ville's taxi overtook blind and a car coming the other way ended in the ditch (vehicles.js): the toll, and the paper
@@ -1074,8 +1077,11 @@ let shown = ''
 setInterval(() => {
   const v = world?.driveSpeed, el = $('#speed')
   if (v == null) { if (!el.hidden) { el.hidden = true; shown = '' } return }
-  const kmh = Math.round(Math.abs(v)), g = world.driveGear, text = `${g < 0 ? 'R' : `Växel ${g}`} · ${kmh} km/h`
+  const kmh = Math.round(Math.abs(v)), g = world.driveGear, dmg = Math.round((world.driveDamage || 0) * 100)
+  const text = `${g < 0 ? 'R' : `Växel ${g}`} · ${kmh} km/h${dmg > 0 ? ` · Skada ${dmg} %` : ''}`
   if (text !== shown) { shown = text; el.textContent = text }
+  el.classList.toggle('dmg-warn', dmg >= 35 && dmg < 70)
+  el.classList.toggle('dmg-crit', dmg >= 70)
   if (el.hidden) el.hidden = false
 }, 100)
 
