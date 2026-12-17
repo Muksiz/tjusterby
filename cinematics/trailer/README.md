@@ -6,8 +6,9 @@ howl, finding the alarming BMW M5, and driving onto the E18 highway as the storm
 cuts into a long drive through a summer that keeps getting stranger.
 Render with the [shared film commands](../README.md#trailer). The picture runs 316.2 seconds (7,588 frames
 at 24 fps), cut independently of any song. Use `--q noaudio` for a silent export. Without that flag the film
-renders with Foley and BMW M5 cabin audio alone (or mixed with an optional `--song`, keeping any song and
-scored video outside Git).
+renders with CC0 sound effects (`sfx/`, see `sfx/CREDITS.md`) and BMW M5 cabin audio during the intro sequence
+(`presents` through `nightdrive`), leaving everything after `nightdrive` silent for music (or mixed with an
+optional `--song`, keeping any song and scored video outside Git).
 
 ## Edit
 
@@ -46,8 +47,9 @@ also uses the intro car. The angler, two mechanics, falling man and lift passeng
 builder and `intro/gfx/hand.js`, with clothes and poses in `art/tailor.js` and `art/players.js`.
 
 `art/m5.js` ports the game's BMW M5 (G90) exterior and cockpit (`src/assets/vehicles/m5.js` and `cockpit.js`)
-to WebGL for `awaken` and `nightdrive`, driven by `src/world/m5drive.js` (`art/openingTiming.js`) and scored
-with the game's `src/enginesound.js` cabin sound design in `sound.js`. `art/port.js` builds the refinery, pier
+to WebGL for `awaken`, `nightdrive`, `aurora` and `nightrun`, driven by `src/world/m5drive.js` (`art/openingTiming.js`)
+and scored in `nightdrive` with the game's `src/enginesound.js` cabin sound design in `sound.js` alongside CC0
+intro Foley in `foley.js` (`sfx/`). `art/port.js` builds the refinery, pier
 and ship for both sea and bridge views. `art/convoy.js` splits
 the game's tanker geometry into body and axle batches. If the Tinkercad export changes, check the
 shape numbers and axle centres there. `reels/afterHours.js` holds the new interiors, roof and night shots.

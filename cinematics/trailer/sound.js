@@ -1,7 +1,7 @@
 import { wav } from '../intro/audio.js'
-import { mixFoley } from './foley.js'
+import { renderIntroFoley } from './foley.js'
 import { cuts, duration } from './film.js'
-import { DRIVE_TRACE, NIGHTDRIVE_DUR, NIGHTRUN_TRACE, NIGHTRUN_DUR } from './art/openingTiming.js'
+import { DRIVE_TRACE, NIGHTDRIVE_DUR } from './art/openingTiming.js'
 import { M5 } from '../../src/world/m5drive.js'
 import { CAR } from '../../src/world/walk.js'
 import { rng } from '../intro/lib/rand.js'
@@ -11,8 +11,7 @@ const rate = 48000
 
 // Offline port of the game's BMW M5 sound engine (src/enginesound.js):
 // exact intake filter, cosine/sine equal-power RPM crossfades across power & coast slices,
-// road rumble, tyre scrub, snow grit, turbo whine, hybrid motor whine, and loaded upshift pops + thump!
-// Works for both cabin (`m5-cabin.wav`, cabin=true) and exterior (`m5-exterior.wav`, cabin=false).
+// road rumble, tyre scrub, snow grit, turbo whine, hybrid motor whine, and loaded upshift pops + thump.
 async function renderGameM5(m5Bytes, trace, dur, { cabin = true, startAt = 0, fadeInSec = 0.25, fadeOutSec = 1.4, gainScale = 0.58 } = {}) {
   if (!m5Bytes) return null
 
@@ -142,14 +141,16 @@ async function renderGameM5(m5Bytes, trace, dur, { cabin = true, startAt = 0, fa
     const { box, engineOn, speedKmh, snow } = step
     const fadeIn = engineOn ? Math.min(1, Math.max(0, (t - startAt) / fadeInSec)) : 0
     const fadeOut = t > dur - fadeOutSec ? Math.max(0, (dur - t) / fadeOutSec) : 1
-    master.gain.setTargetAtTime(gainScale * fadeIn * fadeOut, t, 0.03)
+    // Punchy V8 cold-start flare right on ignition (startAt -> startAt + 0.9 s)
+    const flare = engineOn ? Math.exp(-Math.max(0, t - startAt) * 3.2) : 0
+    master.gain.setTargetAtTime(gainScale * (1 + 0.35 * flare) * fadeIn * fadeOut, t, 0.03)
     if (!engineOn) continue
 
     const vUnits = speedKmh / 4.86
     const speed = Math.min(1, Math.abs(vUnits) / CAR.top)
-    const rpm = Math.max(M5.idle, box.rpm)
+    const rpm = Math.max(M5.idle, box.rpm + flare * 950)
     const revs = rpm / M5.redline
-    const load = box.load * (1 - box.cut)
+    const load = Math.min(1, box.load * (1 - box.cut) + flare * 0.45)
     intake.frequency.setTargetAtTime((cabin ? 640 : 950) + load * (cabin ? 2300 : 9600) + revs * 900, t, 0.045)
 
     const rolling = Math.sqrt(speed)
@@ -176,10 +177,9 @@ async function renderGameM5(m5Bytes, trace, dur, { cabin = true, startAt = 0, fa
   return ctx.startRendering()
 }
 
-function mixClip(chL, chR, cutId, rendered) {
-  const c = cuts.find((x) => x.id === cutId)
-  if (!c || !rendered) return
-  const off = Math.round(c.start * rate)
+function mixAt(chL, chR, startSec, rendered) {
+  if (!rendered) return
+  const off = Math.round(startSec * rate)
   const sL = rendered.getChannelData(0),
     sR = rendered.getChannelData(1)
   const n = Math.min(sL.length, chL.length - off)
@@ -202,39 +202,39 @@ export async function audio(bytes) {
   }
   const chL = out.getChannelData(0),
     chR = out.getChannelData(1)
+
+  // Intro-only sound effects (CC0 recordings + game BMW M5 cabin audio).
+  // Everything after `nightdrive` stays completely silent so music can carry the rest of the trailer.
   try {
-    const [cabRes, extRes] = await Promise.all([fetch('/audio/m5-cabin.wav'), fetch('/audio/m5-exterior.wav')])
-    if (cabRes.ok) {
-      mixClip(
+    const [introFoley, cabRes] = await Promise.all([renderIntroFoley(rate), fetch('/audio/m5-cabin.wav')])
+    mixAt(chL, chR, 0, introFoley)
+    const nd = cuts.find((x) => x.id === 'nightdrive')
+    if (nd && cabRes.ok) {
+      mixAt(
         chL,
         chR,
-        'nightdrive',
+        nd.start,
         await renderGameM5(await cabRes.arrayBuffer(), DRIVE_TRACE, NIGHTDRIVE_DUR, {
           cabin: true,
           startAt: 2.45,
-          fadeInSec: 0.25,
+          fadeInSec: 0.2,
           fadeOutSec: 1.4,
           gainScale: 0.58,
         }),
       )
     }
-    if (extRes.ok) {
-      mixClip(
-        chL,
-        chR,
-        'nightrun',
-        await renderGameM5(await extRes.arrayBuffer(), NIGHTRUN_TRACE, NIGHTRUN_DUR, {
-          cabin: false,
-          startAt: 0,
-          fadeInSec: 0.22,
-          fadeOutSec: 0.45,
-          gainScale: 0.48,
-        }),
-      )
-    }
   } catch {
-    // Headless environments without served static audio still get full Foley soundtrack.
+    // Headless environments without served static audio return clean silence.
   }
-  mixFoley(chL, chR, rate, !!bytes)
+
+  // Soft ceiling limiter so overlapping intro peaks never clip.
+  for (let k = 0; k < chL.length; k++) {
+    const peak = Math.max(Math.abs(chL[k]), Math.abs(chR[k]))
+    if (peak > 0.962) {
+      const g = 0.962 / peak
+      chL[k] *= g
+      chR[k] *= g
+    }
+  }
   return wav(out)
 }
