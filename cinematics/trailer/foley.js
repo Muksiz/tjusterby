@@ -10,7 +10,6 @@ const CLIPS = [
   'breath-slow',
   'breath-heavy',
   'breath-sigh',
-  'gasp-1',
   'gasp-2',
   'wolf-1',
   'wolf-2',
@@ -189,20 +188,18 @@ export async function renderIntroFoley(rate = 48000) {
     stormGain.gain.linearRampToValueAtTime(0.0001, t1)
   }
 
-  // 2. Human breathing, startled gasps on wolf howls, heavy snow-trudging panting, and relieved cabin sigh.
-  // Groggy wake-up breathing (0.4 -> 6.2 s)
-  oneshot('breath-slow', aw0 + 0.4, { offset: 0.2, dur: 5.8, gain: 0.34, fadeIn: 0.5, fadeOut: 0.25 })
-  // Sharp startled male gasp right after the 1st wolf howl (6.45 s)
-  oneshot('gasp-1', aw0 + 6.42, { gain: 0.44, fadeIn: 0.015, fadeOut: 0.1 })
-  // Panicked breathing while looking around scared & finding the BMW keys (7.2 -> 24.4 s)
-  looped('breath-heavy', aw0 + 7.2, aw0 + 24.4, { offset: 0.0, gain: 0.36, rate: 0.96, fadeIn: 0.2, fadeOut: 0.2 })
+  // 2. Human breathing, heavy snow-trudging panting, mid-forest startled breath, and relieved cabin sigh.
+  // Groggy wake-up breathing (0.4 -> 6.6 s)
+  oneshot('breath-slow', aw0 + 0.4, { offset: 0.2, dur: 6.2, gain: 0.21, fadeIn: 0.5, fadeOut: 0.3 })
+  // Panicked breathing while looking around scared & finding the BMW keys (6.6 -> 24.4 s)
+  looped('breath-heavy', aw0 + 6.6, aw0 + 24.4, { offset: 0.0, gain: 0.22, rate: 0.96, fadeIn: 0.25, fadeOut: 0.2 })
   // Heavy out-of-breath trudging through deep snow (24.6 -> 35.8 s, pauses during 3rd wolf gasp, resumes 36.5 -> 50.6 s)
-  looped('breath-heavy', aw0 + 24.6, aw0 + 35.85, { offset: 4.5, gain: 0.46, rate: 1.04, fadeIn: 0.15, fadeOut: 0.12 })
+  looped('breath-heavy', aw0 + 24.6, aw0 + 35.85, { offset: 4.5, gain: 0.28, rate: 1.04, fadeIn: 0.15, fadeOut: 0.12 })
   // Second sharp startled male gasp on the closer mid-forest wolf howl (35.95 s)
-  oneshot('gasp-2', aw0 + 35.92, { gain: 0.52, fadeIn: 0.015, fadeOut: 0.08 })
-  looped('breath-heavy', aw0 + 36.55, aw0 + 50.6, { offset: 11.2, gain: 0.48, rate: 1.08, fadeIn: 0.18, fadeOut: 0.35 })
+  oneshot('gasp-2', aw0 + 35.92, { gain: 0.32, fadeIn: 0.015, fadeOut: 0.08 })
+  looped('breath-heavy', aw0 + 36.55, aw0 + 50.6, { offset: 11.2, gain: 0.29, rate: 1.08, fadeIn: 0.18, fadeOut: 0.35 })
   // Deep relieved male exhale right after slamming the BMW door shut (nightdrive + 0.28 s)
-  oneshot('breath-sigh', nd0 + 0.28, { gain: 0.44, fadeIn: 0.04, fadeOut: 0.22 })
+  oneshot('breath-sigh', nd0 + 0.28, { gain: 0.28, fadeIn: 0.04, fadeOut: 0.22 })
 
   // 3. Three distinct wild solitary wolf howls with stereo forest echo passes (`awaken`).
   function wolfWithEcho(clip, offsetSec, dur, gain, pan, lpf) {

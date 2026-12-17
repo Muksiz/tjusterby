@@ -9,8 +9,7 @@ All audio files in this directory are dedicated to the public domain under **CC0
 | `breath-slow.ogg` | Slow male breathing | BigSoundBank `#2195` (`https://bigsoundbank.com/man-breathing-s2195.html`) | CC0 1.0 |
 | `breath-heavy.ogg` | Out-of-breath heavy male panting | BigSoundBank `#1103` (`https://bigsoundbank.com/breathless-man-s1103.html`) | CC0 1.0 |
 | `breath-sigh.ogg` | Deep relieved male mouth sigh | BigSoundBank `#1405` (`https://bigsoundbank.com/sigh-by-the-mouth-s1405.html`) | CC0 1.0 |
-| `gasp-1.ogg` | Startled male gasp #1 | Freesound `#401333` (`https://freesound.org/s/401333/`) | CC0 1.0 |
-| `gasp-2.ogg` | Startled male gasp #2 | Freesound `#271245` (`https://freesound.org/s/271245/`) | CC0 1.0 |
+| `gasp-2.ogg` | Startled male gasp | Freesound `#271245` (`https://freesound.org/s/271245/`) | CC0 1.0 |
 | `wolf-1.ogg`, `wolf-2.ogg`, `wolf-3.ogg` | Three distinct solitary wild wolf howls (Cooper Creek) | Freesound `#500646` (`https://freesound.org/s/500646/`) | CC0 1.0 |
 | `snow-steps.ogg` | Deep snow walking footsteps | BigSoundBank `#2890` (`https://bigsoundbank.com/footstep-in-the-snow-2-s2890.html`) | CC0 1.0 |
 | `snow-shifts.ogg` | Quick snow steps / wake shifts | BigSoundBank `#3363` (`https://bigsoundbank.com/steps-in-the-snow-3-s3363.html`) | CC0 1.0 |
