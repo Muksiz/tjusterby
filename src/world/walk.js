@@ -100,14 +100,19 @@ function queryVehicles(env, x, z, y, r, includeParked = true) {
 function pushVehicles(env, x, z, y, r, o, hitOut = null, includeParked = true) {
   const list = queryVehicles(env, x, z, y, r, includeParked)
   let n = 0
-  if (hitOut) hitOut.v = null
   for (let pass = 0; pass < 2; pass++) {
     let moved = false
     for (let i = 0; i < list.length; i++) {
       const v = list[i]
       if (pushVehicleBox(v, x, z, r)) {
         x += _vp.x; z += _vp.z; n++; moved = true
-        if (hitOut && !hitOut.v) hitOut.v = v
+        // nearVehicles reuses its boxes on the next axle or clearance query.
+        if (hitOut && n === 1) {
+          hitOut.x = v.x; hitOut.y = v.y; hitOut.z = v.z
+          hitOut.hx = v.hx; hitOut.hz = v.hz; hitOut.half = v.half; hitOut.hw = v.hw
+          hitOut.vx = v.vx; hitOut.vz = v.vz; hitOut.mass = v.mass
+          hitOut.kind = v.kind; hitOut.ref = v.ref
+        }
       }
     }
     if (!moved) break
@@ -439,7 +444,7 @@ export function driveStep(car, input, dt, env) {
 }
 // the furthest the car moves in one step
 const STRIDE = .6
-const _vhit = { v: null }
+const _vhit = {}
 function applyImpact(car, env, v, fx, fz, vx, vz, nx, nz, cx, cz, obs) {
   const ovx = obs ? (obs.vx ?? 0) : 0, ovz = obs ? (obs.vz ?? 0) : 0
   const mass = obs ? (obs.mass ?? 1) : Infinity
@@ -630,7 +635,7 @@ function moveStep(car, input, dt, env) {
         const cx2 = x + fx * CAR.axle * sgn, cz2 = z + fz * CAR.axle * sgn
         if (pushVehicles(env, cx2, cz2, car.y, CAR.r, _o, _vhit, false)) {
           const dx = _o.x - cx2, dz = _o.z - cz2
-          x += dx; z += dz; px += dx; pz += dz; hitCx = cx2; hitCz = cz2; hitObs = _vhit.v; pushed++; moved = true
+          x += dx; z += dz; px += dx; pz += dz; hitCx = cx2; hitCz = cz2; hitObs = _vhit; pushed++; moved = true
         }
       }
     }
@@ -854,7 +859,7 @@ export function crashCamStep(cam, car, dt, env, reduce = false) {
     if (!blocked(i / 18)) continue
     let lo = (i - 1) / 18, hi = i / 18
     for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (blocked(m)) hi = m; else lo = m }
-    t = Math.max(.35, lo)
+    t = lo
     break
   }
   cam.x = px + ox * t; cam.y = py + (height - .85) * t; cam.z = pz + oz * t

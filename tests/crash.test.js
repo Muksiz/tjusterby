@@ -277,3 +277,38 @@ describe('4. GTA-style slow-motion crash camera', () => {
     expect(cam.roll).toBe(0)
   })
 })
+
+test('later axle queries cannot replace the struck vehicle in a pooled result', () => {
+  const cars = [makeVeh(4.5, -1.5, { ref: 'front' }), makeVeh(-3, 1, { ref: 'rear', v: 3, mass: 4 })]
+  const pool = [{}, {}]
+  function pooled(x, z, y, r, out) {
+    for (const c of cars) {
+      const reach = r + c.half + 1.5
+      if (Math.abs(c.x - x) <= reach && Math.abs(c.z - z) <= reach) out.push(Object.assign(pool[out.length], c))
+    }
+  }
+  function simulate(vehicles) {
+    const car = createCar(0, 0, 0), hits = []
+    const env = envOf({ vehicles, onVehicleHit: obs => hits.push(obs.ref) })
+    car.v = 8
+    run(2, () => driveStep(car, { f: 0, s: 0 }, DT, env))
+    return { hits, impact: car.impact, damage: car.damage.total }
+  }
+  const expected = simulate(cars)
+  expect(expected.impact.ref).toBe('front')
+  expect(expected.damage).toBeGreaterThan(0)
+  expect(simulate(pooled)).toEqual(expected)
+})
+
+test('the crash camera stays on the clear side of a wall closer than 35% of its orbit', () => {
+  const env = envOf({ solids: [{ x: 10, z: 0, w: 4, d: 20, a: 0 }] })
+  const car = createCar(5.7, 0, 0)
+  for (const reduce of [false, true]) {
+    const cam = createCrashCam(car, { zone: 'front', lx: 1.4, lz: 0 }, reduce)
+    while (!cam.done) {
+      crashCamStep(cam, car, DT, env, reduce)
+      expect(cam.x).toBeLessThan(8)
+      expect(env.solids.hit(cam.x, cam.z, .25)).toBe(false)
+    }
+  }
+})

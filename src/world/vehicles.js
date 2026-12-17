@@ -391,11 +391,20 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // equally near still wins, as when going through the whole list). One list for its answers, reused: not to be asked
   // again while going through it
   const CELL = 43
+  const cellKey = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL)
   function grid() {
     const cells = new Map(), out = []
     return {
       clear() { for (const L_ of cells.values()) L_.length = 0 },
-      add(i, x, z) { const k = Math.floor(x / CELL) * 65536 + Math.floor(z / CELL), L_ = cells.get(k); if (L_) L_.push(i); else cells.set(k, [i]) },
+      add(i, x, z) { const k = cellKey(x, z), L_ = cells.get(k); if (L_) L_.push(i); else cells.set(k, [i]) },
+      move(i, x, z, toX, toZ) {
+        const key = cellKey(x, z)
+        if (key === cellKey(toX, toZ)) return
+        const list = cells.get(key), at = list?.indexOf(i) ?? -1
+        // near() sorts by index, so removal can swap in the last entry.
+        if (at >= 0) { list[at] = list[list.length - 1]; list.pop() }
+        this.add(i, toX, toZ)
+      },
       near(x, z, r) {
         out.length = 0
         const i1 = Math.floor((x + r) / CELL), j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL)
@@ -2517,14 +2526,13 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         if (back) { d[0] = -d[0]; d[1] = -d[1] }
         P.at(s, _q); dummy.position.set(_q[0], _q[1], _q[2]); dummy.rotation.set(0, Math.atan2(-d[1], d[0]), 0)
       } else { if (!still) laneEase(c, dt); poseOnPath(dummy, P, s, c.lx || 0, 2.6, 1); d = P.dir(s, 1.5, _cd) }
-      c.x = dummy.position.x; c.y = dummy.position.y; c.z = dummy.position.z
-      c.hx = d[0]; c.hz = d[1]
       // a road closed under it (cut off: infra.cutRoad): the car fades out where it is, and a new one comes on at an edge
       const ri = P.rid[P.index(s)]
       if (c.wait <= 0 && closed.has(ri)) { c.gone = (c.gone || 0) + dt * 2.5; if (c.gone >= 1) { release(c); c.wait = .5 + r() * 2; c.gone = 0 } }
       else c.gone = 0
       const size = (c.wait > 0 ? 0 : c.fade * (1 - (c.gone || 0))) * (P.edgeIn ? smooth(0, 6, s) : 1) * (P.edgeOut ? smooth(0, 6, P.len - s) : 1)
       dummy.scale.setScalar(size * CAR_SIZE)
+      c.y = dummy.position.y
       // rattling along the unpaved Hax road
       if (!hx.paved && ri === HAX_ROAD && !still) { const w = clock + i * 1.7; dummy.position.y += Math.abs(Math.sin(w * 13)) * .22; dummy.rotation.z += Math.sin(w * 9) * .06; dummy.rotation.x += Math.sin(w * 11) * .04 }
       // jolt and physical knockback when struck by the player's car
@@ -2554,7 +2562,14 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
         dummy.rotation.y += (c.hitYaw || 0)
         dummy.rotation.x += sh * .15
         dummy.rotation.z += sh * .12
+        // Keep the solid box on the drawn car, including the return to its lane.
+        carGrid.move(i, c.x, c.z, dummy.position.x, dummy.position.z)
+        c.y = dummy.position.y
+        c.hx = Math.cos(dummy.rotation.y); c.hz = -Math.sin(dummy.rotation.y)
+      } else {
+        c.hx = d[0]; c.hz = d[1]
       }
+      c.x = dummy.position.x; c.z = dummy.position.z
       // (a raggare: its own model where its instance would be)
       // (its beam laid on the road ahead along its way, at night: beam.js beamGround)
       // (one function for every car, gP and gS set for this one: used at once, not kept)
