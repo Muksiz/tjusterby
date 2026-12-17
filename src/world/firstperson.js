@@ -364,7 +364,7 @@ export function createFirstPerson(o) {
     }
   }
   function emitSnowSpray(dt) {
-    if (!o.emit || !car || !carModel?.visible || car.crashed) return
+    if (!o.emit || !car || !carModel?.visible || car.crashed || inside) return
     const intensity = (car.spin || 0) * (car.winter || 0)
     if (intensity <= .08) return
     snowAcc += dt * (18 + intensity * 46)
@@ -372,21 +372,21 @@ export function createFirstPerson(o) {
     const jet = 4.5 + intensity * 8.5
     while (snowAcc >= 1) {
       snowAcc--
-      const rear = Math.random() < .7
-      const ax = rear ? -1.26 : 1.44
-      const side = Math.random() < .5 ? -.76 : .76
+      const rear = Math.random() < .75
+      const ax = rear ? -1.75 : 1.05
+      const side = Math.random() < .5 ? -.88 : .88
       const wx = car.x + fx * ax + rx * side
       const wz = car.z + fz * ax + rz * side
-      const wy = car.y + .16
+      const wy = car.y + .14
       o.emit.puff(wx, wy, wz, {
         color: 0xeaf2fa,
-        size: .55 + intensity * .55,
-        grow: 1.9 + intensity * 1.4,
+        size: .5 + intensity * .5,
+        grow: 1.8 + intensity * 1.3,
         life: .45 + intensity * .4,
-        rise: 1.6 + intensity * 2.2,
-        drift: 1.4, spread: .28, alpha: .55 + intensity * .25,
-        vx: -fx * jet + rx * side * 1.2,
-        vz: -fz * jet + rz * side * 1.2,
+        rise: 1.2 + intensity * 1.8,
+        drift: 1.4, spread: .22, alpha: .55 + intensity * .25,
+        vx: -fx * jet + rx * side * 1.1,
+        vz: -fz * jet + rz * side * 1.1,
       })
     }
   }
