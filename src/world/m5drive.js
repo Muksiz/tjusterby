@@ -1,5 +1,6 @@
 // Player car drivetrains: the BMW M5 (G90) plug-in hybrid V8 (fixed Sport Plus) and Toyota GR Supra (A90)
-// 3.0L turbo inline-6 (fixed Sport), in real units. Automatic 8-speed gearbox only, with ON/OFF DSC/VSC on V.
+// 3.0L turbo inline-6 (fixed Sport), in real units. 8-speed automatic/manual (R toggles, starts automatic),
+// with Q/E cruise control (−/+) in automatic, Q/E paddle shift down/up in manual, and DSC/VSC on V.
 // No DOM, no three.js.
 // M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.5 s, 0–200 in ~10.9 s, top speed 305 km/h (M Driver's Package).
 // GR Supra 3.0 figures: 0–100 km/h in ~3.9 s (launch), 0–200 in ~14.2 s, top speed 285 km/h.
@@ -46,16 +47,152 @@ export function pull(kmh, pedal = 1, spec = M5) {
 }
 
 const unit = x => Math.min(1, Math.max(0, x))
+export const CRUISE_MIN = 10
+export const CRUISE_STEP = 10
+const CRUISE_HOLD_DELAY = .22
+
+function clearCruiseHold(b) {
+  b.cruiseHold = 0
+  b.cruiseHoldT = 0
+  b.cruiseHeld = false
+  b.cruiseAcc = 0
+}
+
+export function cancelCruise(b) {
+  b.cruise = 0
+  b.cruiseI = 0
+  clearCruiseHold(b)
+}
+
+export function driveKeyClear(b) {
+  clearCruiseHold(b)
+}
+
+function cruiseTap(b, dir) {
+  const S = drivetrain(b.spec)
+  if (b.manual || b.kmh < -.5) return
+  if (b.cruise <= 0) {
+    const cur = Math.max(0, b.kmh)
+    const next = dir > 0
+      ? Math.max(CRUISE_MIN, Math.ceil((cur - .5) / CRUISE_STEP) * CRUISE_STEP)
+      : Math.floor((cur + .5) / CRUISE_STEP) * CRUISE_STEP
+    if (next >= CRUISE_MIN) {
+      b.cruise = Math.min(S.top, next)
+      b.cruiseI = 0
+    }
+  } else {
+    const next = b.cruise + dir * CRUISE_STEP
+    if (next < CRUISE_MIN) {
+      b.cruise = 0
+      b.cruiseI = 0
+    } else {
+      b.cruise = Math.min(S.top, next)
+    }
+  }
+}
+
 export function driveKey(b, code, repeat = false) {
-  if (code !== 'KeyV') return false
-  if (!repeat) b.dsc = b.dsc ? 0 : 1
+  if (code === 'KeyV') {
+    if (!repeat) b.dsc = b.dsc ? 0 : 1
+    return true
+  }
+  if (code === 'KeyR') {
+    if (!repeat) {
+      b.manual = !b.manual
+      b.shiftReq = 0
+      if (b.manual) cancelCruise(b)
+      else clearCruiseHold(b)
+    }
+    return true
+  }
+  if (code === 'KeyQ' || code === 'KeyE') {
+    if (repeat) return true
+    const dir = code === 'KeyE' ? 1 : -1
+    if (b.manual) {
+      b.shiftReq = dir
+    } else {
+      b.cruiseHold = dir
+      b.cruiseHoldT = 0
+      b.cruiseHeld = false
+      b.cruiseAcc = 0
+    }
+    return true
+  }
+  return false
+}
+
+export function driveKeyUp(b, code) {
+  if (code !== 'KeyQ' && code !== 'KeyE') return false
+  const dir = code === 'KeyE' ? 1 : -1
+  if (!b.manual && b.cruiseHold === dir) {
+    const wasHeld = b.cruiseHeld
+    clearCruiseHold(b)
+    if (!wasHeld) cruiseTap(b, dir)
+  }
   return true
+}
+
+export function cruiseStep(b, dt) {
+  if (b.manual || !b.cruiseHold) {
+    if (b.cruiseHold) clearCruiseHold(b)
+    return
+  }
+  const S = drivetrain(b.spec)
+  if (b.kmh < -.5) { clearCruiseHold(b); return }
+  b.cruiseHoldT += dt
+  if (!b.cruiseHeld) {
+    if (b.cruiseHoldT < CRUISE_HOLD_DELAY) return
+    b.cruiseHeld = true
+    b.cruiseAcc = 0
+    if (b.cruise <= 0) {
+      const base = Math.round(Math.max(0, b.kmh))
+      if (b.cruiseHold > 0) b.cruise = Math.min(S.top, Math.max(CRUISE_MIN, base + 1))
+      else if (base >= CRUISE_MIN) b.cruise = Math.min(S.top, Math.max(CRUISE_MIN, base - 1))
+      else { clearCruiseHold(b); return }
+      b.cruiseI = 0
+    } else {
+      b.cruise = Math.max(CRUISE_MIN, Math.min(S.top, b.cruise + b.cruiseHold))
+    }
+    dt = b.cruiseHoldT - CRUISE_HOLD_DELAY
+    if (!(dt > 0)) return
+  }
+  // Smooth continuous ramp: starts at 12 km/h/s for 1 km/h accuracy, then accelerates to 120 km/h/s
+  const held = b.cruiseHoldT - CRUISE_HOLD_DELAY
+  const rate = 12 + Math.min(108, Math.max(0, held - .5) * 65)
+  b.cruiseAcc += rate * dt
+  const steps = Math.floor(b.cruiseAcc)
+  if (steps > 0 && b.cruise > 0) {
+    b.cruiseAcc -= steps
+    b.cruise = Math.max(CRUISE_MIN, Math.min(S.top, b.cruise + b.cruiseHold * steps))
+  }
+}
+
+export function cruisePedal(b, kmh, dt) {
+  if (b.manual || !(b.cruise > 0)) return 0
+  const S = drivetrain(b.spec)
+  const target = Math.min(S.top, b.cruise)
+  const err = target - kmh
+  if (err <= -1.5) {
+    b.cruiseI *= Math.exp(-dt * 2)
+    return 0
+  }
+  const vm = Math.max(1, target / 3.6)
+  const maxTractive = Math.min(S.grip, S.power / (S.mass * vm))
+  const resist = (S.roll + S.drag * vm * vm) / S.mass
+  const eq = resist / Math.max(.01, maxTractive)
+  const ff = eq / (S.hybrid ? .78 : .7)
+  if (Math.abs(err) < 15) b.cruiseI = Math.max(-.25, Math.min(.4, b.cruiseI + err * dt * .06))
+  else b.cruiseI *= Math.exp(-dt * 2)
+  const cap = target >= S.top - 15 || err > 25 ? 1 : .8
+  return Math.max(0, Math.min(cap, ff + err * .045 + b.cruiseI))
 }
 
 export const createBox = (rnd = Math.random, spec = 'm5') => {
   const S = drivetrain(spec)
   return {
-    spec: S.id, dsc: 0, kick: 0, corner: 0,
+    spec: S.id, dsc: 0, manual: false, shiftReq: 0, kmh: 0,
+    cruise: 0, cruiseHold: 0, cruiseHoldT: 0, cruiseHeld: false, cruiseAcc: 0, cruiseI: 0,
+    kick: 0, corner: 0,
     charge: S.hybrid ? .8 : 0, boost: 0, motor: 0, regen: 0, cut: 0, shiftKick: 0,
     gear: 1, age: 1, rpm: S.idle, pedal: 0, load: 0, drive: 0, launch: false,
     duration: 0, fromRpm: S.idle, down: false, shiftLoad: 0, torque: 1, blip: 0,
@@ -117,6 +254,7 @@ function shift(b, S, next) {
 // rest preloads the clutch. A normal start never uses launch RPM.
 export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
   const S = drivetrain(b.spec)
+  b.kmh = kmh
   b.age += dt
   b.bangAge += dt
   const back = kmh < -.5 || (f < 0 && kmh <= .5)
@@ -132,6 +270,18 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
   if (back || b.gear < 0 || kmh < .5) {
     b.gear = back ? -1 : 1
     b.duration = 0
+    b.shiftReq = 0
+  } else if (b.manual) {
+    const g = b.gear, rpm = rpmAt(kmh, g, S)
+    const req = b.shiftReq
+    b.shiftReq = 0
+    if (req > 0) {
+      if (g < S.ratios.length && rpmAt(kmh, g + 1, S) >= S.idle * 1.1) shift(b, S, g + 1)
+    } else if (req < 0) {
+      if (g > 1 && rpmAt(kmh, g - 1, S) <= S.redline * .98) shift(b, S, g - 1)
+    } else if (g > 1 && rpm < S.idle * .92 && b.age >= Math.max(S.settle, b.duration)) {
+      shift(b, S, g - 1)
+    }
   } else if (b.age >= Math.max(S.settle, b.duration)) {
     const g = b.gear, rpm = rpmAt(kmh, g, S)
     const up = S.shiftBase + (S.shiftUp - S.shiftBase) * Math.max(demand, b.pedal)
@@ -156,15 +306,17 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
   b.boost += (boostTarget - b.boost) * (1 - Math.exp(-dt / boostTau))
   const rpm = rpmAt(kmh, b.gear, S)
   const lug = b.gear > 1 ? .7 * unit(1 - rpm / (S.hybrid ? 3000 : 2600)) : 0
+  // Rev limiter cuts forward tractive drive at redline (mainly reached in manual mode).
+  const limiter = b.gear > 0 ? unit((S.redline - rpm) / 80) : 1
   if (S.hybrid) {
     const assist = unit((b.charge - .02) / .03)
-    b.motor = handbrake || !demand ? 0 : b.pedal * .22 * assist
+    b.motor = handbrake || !demand ? 0 : b.pedal * .22 * assist * limiter
     const engine = .78 * b.pedal * (.72 + .28 * b.boost)
-    b.drive = handbrake || !demand ? 0 : engine * b.torque * (1 - lug) + b.motor
+    b.drive = handbrake || !demand ? 0 : engine * b.torque * (1 - lug) * limiter + b.motor
   } else {
     b.motor = 0
     const engine = b.pedal * (.66 + .34 * b.boost)
-    b.drive = handbrake || !demand ? 0 : engine * b.torque * (1 - lug)
+    b.drive = handbrake || !demand ? 0 : engine * b.torque * (1 - lug) * limiter
   }
   b.load = unit(b.pedal * b.torque + b.blip)
   const floor = staging || b.launch ? S.launch : S.idle + b.pedal * (back ? 650 : 1050)

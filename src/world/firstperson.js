@@ -469,7 +469,6 @@ export function createFirstPerson(o) {
       euler.set(me.pitch, me.yaw, 0)
       camera.quaternion.setFromEuler(euler)
     } else if (mode === 'drive') {
-      if (!held.has('fwd') && !held.has('back') && held.has('turnR')) input.f = .36
       input.handbrake = keys.fast
       env.wet = o.weather.wet
       env.winter = Math.max(o.winter(), o.weather.snow ?? 0)

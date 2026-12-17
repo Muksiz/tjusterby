@@ -149,3 +149,53 @@ test('the M5 cluster keeps road speed during wheelspin and flashes ABS under har
   expect(seen).not.toContain('ABS')
   expect(seen).not.toContain('DSC')
 })
+
+test('E no longer slow-accelerates in firstperson and both cockpits show manual gears (M1..M8) and CC speed', async () => {
+  const { createFirstPerson } = await import('../src/world/firstperson.js')
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera()
+  const keys = { held: new Set(), clear() {} }, roads = []
+  const old = document.addEventListener
+  document.addEventListener = () => {}
+  let fp
+  try {
+    fp = createFirstPerson({
+      scene, camera, keys, hooks: {}, reduce: true, controls: { target: new THREE.Vector3(), update() {} },
+      el: { addEventListener() {} }, letGo() {}, ground: () => 0, water: () => false,
+      roads: () => roads, segments: () => ({}), solids: () => [], bounds: null,
+      weather: { wet: 0 }, winter: () => 0, night: () => 0, fov: f => { camera.fov = f },
+    })
+  } finally {
+    document.addEventListener = old
+  }
+  fp.enter(0, 0)
+  fp.toggleCar()
+  // Holding turnR (KeyE) must not slow-accelerate the car
+  keys.held.add('turnR')
+  for (let i = 0; i < 30; i++) fp.frame(.016)
+  expect(fp.driven.v).toBe(0)
+  fp.leave(true)
+
+  for (const kind of ['m5', 'supra']) {
+    const create = document.createElement, seen = [], car = createCar(0, 0, 0, 0, kind)
+    document.createElement = () => {
+      const canvas = create('canvas'), ctx = create('canvas').getContext('2d')
+      canvas.getContext = () => new Proxy(ctx, {
+        get: (target, key) => key === 'fillText' ? value => { seen.push(value) } : target[key],
+      })
+      return canvas
+    }
+    let cockpit
+    try { cockpit = createCockpit(kind) } finally { document.createElement = create }
+    car.box.cruise = 90
+    cockpit.update(car, .1)
+    expect(seen).toContain('D1')
+    expect(seen).toContain('CC 90')
+    seen.length = 0
+    car.box.cruise = 0
+    car.box.manual = true
+    car.box.gear = 4
+    cockpit.update(car, .1)
+    expect(seen).toContain('M4')
+    expect(seen).not.toContain('CC 90')
+  }
+})
