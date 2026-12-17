@@ -9,7 +9,7 @@ import { carGeo } from '../src/assets/vehicles/car.js'
 
 test('no scenery car in a bay the road cars, the commuters or the meetups use', () => {
   const g = kungsportenLot(), m = new THREE.Matrix4(), p = new THREE.Vector3()
-  const cars = g.children.find(o => o.isInstancedMesh && o.geometry === carGeo)
+  let cars; g.traverse(o => { if (o.isInstancedMesh && o.geometry === carGeo) cars = o })
   expect(cars).toBeDefined()
   const { BAY, X0, rows } = KUNGS_LOT
   const used = [...KUNGS_LOT.free, ...KUNGS_LOT.staff, ...KUNGS_LOT.meet.map(k => 100 + k)]

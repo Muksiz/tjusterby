@@ -43,9 +43,20 @@ describe('vehicle assets', () => {
     expect(MODELS.traktor().scale.x).toBe(1)
     expect(BOARD.tagCar).toBe(MODELS.tagCar)
   })
-  test('the road car is a geometry facing +x', () => {
-    carGeo.computeBoundingBox()
-    expect(carGeo.boundingBox.max.x - carGeo.boundingBox.min.x).toBeGreaterThan(4)
+  test('the road car (the Oktania): its paint and the rest apart, so the tint stays off the wheels; lamps at its ends, the right indicators only (mirrored for the left)', async () => {
+    const { carRestGeo, carLamps, carBlinkGeo, CAR_HEAD, carParts } = await import('../src/assets/vehicles/car.js')
+    const box = g => new THREE.Box3().setFromBufferAttribute(g.attributes.position)
+    const all = box(carGeo).union(box(carRestGeo))
+    expect(all.max.x - all.min.x).toBeCloseTo(4.3, 1); expect(all.min.y).toBeCloseTo(0, 2)
+    // (the wheels and the glass are the rest's, in their own colours: none of the paint's is dark)
+    const col = carGeo.attributes.color
+    for (let i = 0; i < col.count; i++) expect(col.getX(i)).toBeGreaterThan(.9)
+    expect(box(carLamps.front).min.x).toBeGreaterThan(all.max.x - .4); expect(box(carLamps.rear).max.x).toBeLessThan(all.min.x + .4)
+    expect(box(carBlinkGeo).min.z).toBeGreaterThan(0)
+    expect(CAR_HEAD.x).toBeCloseTo(box(carLamps.front).max.x, 5); expect(CAR_HEAD.z).toBeGreaterThan(.3)
+    // (parked: the two, each car in both, the paint with its colour)
+    const g = carParts([{ x: 0, y: 0, z: 0, color: 0xc8312a }, { x: 5, y: 0, z: 0, color: 0x2f6fb3 }])
+    expect(g.children.map(m => m.count)).toEqual([2, 2]); expect(g.children[0].instanceColor).toBeTruthy(); expect(g.children[1].instanceColor).toBeFalsy()
   })
   test("the airliner (Tinkercad): on its wheels, nose to +x; red on the left wingtip, green on the right; its gear folds up; strobes and beacons flash", () => {
     // (its meshes' bounds: the glows round the lamps are sprites, not counted)

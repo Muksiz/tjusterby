@@ -13,7 +13,7 @@ import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depo
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
 import { airliner } from '../assets/vehicles/airliner.js'
-import { carGeo } from '../assets/vehicles/car.js'
+import { carParts } from '../assets/vehicles/car.js'
 
 import { ledMat2, dataCentre } from '../assets/buildings/dataCentre.js'
 import { runwayTexture } from '../assets/buildings/runway.js'
@@ -283,7 +283,7 @@ function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [dep
 export const STAFF_COLORS = [0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a, 0xb8a27a]
 function staffCars(L, spots, [toW, at], seed) {
   const r = rng(seed), y0 = L.height(...at)
-  return instanced(carGeo, MAT.vcShiny, spots.map(([lx, lz, ry], i) => {
+  return carParts(spots.map(([lx, lz, ry], i) => {
     const [x, z] = toW(lx, lz)
     return { x: lx, y: Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity) - y0 + .2, z: lz, ry: ry + r.range(-.05, .05), s: CAR_SIZE, color: STAFF_COLORS[(seed * 5 + i * 3) % STAFF_COLORS.length] }
   }))

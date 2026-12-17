@@ -15,7 +15,7 @@ import { CELLS, CL } from './roadsnow.js'
 import { BOARD, rng, lerp, clamp, dLine, smooth } from './geo.js'
 import { merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
 import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge } from './roadgraph.js'
-import { carGeo } from '../assets/vehicles/car.js'
+import { carParts } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
 import { nodeShape, segShape } from './roadgeom.js'
 import { ringMouths, FLARE_REACH } from './ringflare.js'
@@ -660,7 +660,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
         if (rp() < .55) cars.push({ x: b.x + dx * rp.range(-.4, .4), y: b.y, z: b.z + dz * rp.range(-.4, .4), ry: b.a + rp.range(-.03, .03), s: CAR_SIZE, color: rp.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a, 0xb8862b]) })
       }
       if (ticks.length) g.add(instanced(box(1, 1, 1), M.white, ticks, { shadow: false }))
-      if (cars.length) { const pc = instanced(carGeo, MAT.vcShiny, cars); pc.name = 'parked'; g.add(pc) }
+      if (cars.length) { const pc = carParts(cars); pc.name = 'parked'; g.add(pc) }
     }
     if (seg.type === 'ramp') {
       // arrows the way it goes (dir: 1 the way it runs, -1 against)
