@@ -28,8 +28,8 @@ export const rest = merge([
 
 // the headlights
 export const front = merge([
-  part(shape(S.head1), 0xfafafa, { x: 2.229, y: .663, z: -.725 }), // obj_3_2
-  part(shape(S.head2), 0xfafafa, { x: 2.229, y: .663, z: .725 }), // obj_3_1
+  part(shape(S.head1), 0xffffff, { x: 2.229, y: .663, z: -.725 }), // obj_3_2
+  part(shape(S.head2), 0xffffff, { x: 2.229, y: .663, z: .725 }), // obj_3_1
 ])
 
 // the daytime running lights (dimmer than the headlights): none
@@ -50,8 +50,8 @@ export const rear = merge([
 export const indicators = merge([
   part(shape(S.blink1), 0xff8000, { x: 2.229, y: .633, z: -.725 }), // obj_2_1
   part(shape(S.blink2), 0xff8000, { x: 2.229, y: .633, z: .725 }), // obj_2_2
-  part(shape(S.blink3), 0xff8000, { x: -2.293, y: .719, z: -.619 }), // obj_12_1
-  part(shape(S.blink4), 0xff8000, { x: -2.293, y: .719, z: .646 }), // obj_12_2
+  part(shape(S.blink3), 0xff8000, { x: -2.293, y: .719, z: -.619 }), // obj_12_2
+  part(shape(S.blink4), 0xff8000, { x: -2.293, y: .719, z: .646 }), // obj_12_1
 ])
 
 // the side markers: orange groups with no lamp at an end: none

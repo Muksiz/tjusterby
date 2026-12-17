@@ -64,7 +64,7 @@ describe('vehicle assets', () => {
     expect(parked.max.x).toBeGreaterThanOrEqual(box(carLamps.front).max.x - 1e-6); expect(parked.min.x).toBeLessThanOrEqual(box(carLamps.rear).min.x + 1e-6)
     expect(carParkedGeo.attributes.position.count).toBeGreaterThan(carRestGeo.attributes.position.count)
   })
-  test("the road cars: the old ones the Oktania (halogen), the modern ones the Bassat (LED: its white running lights are its headlights); parked, about a third the Oktania, the same car always the same", async () => {
+  test("the road cars: the old ones the Oktania (halogen), the modern ones the Bassat (LED); parked, about a third the Oktania, the same car always the same", async () => {
     const { CARS, carModel, carParts, PARKED_OLD } = await import('../src/assets/vehicles/car.js')
     expect(carModel(true)).toBe(CARS.oktania); expect(carModel(false)).toBe(CARS.bassat)
     const box = g => new THREE.Box3().setFromBufferAttribute(g.attributes.position)

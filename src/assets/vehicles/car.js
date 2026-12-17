@@ -1,7 +1,7 @@
 // The road cars: the background traffic's, and the cars parked along the streets, at Kungsporten and at the work places.
 // Two models, drawn in Tinkercad (scripts/model-import.js): a late-nineties family liftback with old halogen lamps
-// (oktania.js: the traffic's old cars, with warm lamps, beam.js TONE.old) and a newer estate with LED lamps (bassat.js,
-// imported --led: the modern ones, cool white). Each is drawn instanced in meshes that stand together: its paint (white,
+// (oktania.js: the traffic's old cars, with warm lamps, beam.js TONE.old) and a newer estate with LED lamps (bassat.js:
+// the modern ones, cool white). Each is drawn instanced in meshes that stand together: its paint (white,
 // each car tinted its own colour by its instance colour) and the rest in its own colours (glass, wheels, trim, the
 // indicators' and reverse lights' glass), so the tint never reaches the wheels and the trim. CARS[name] holds a model's
 // parts (carModel(old) the traffic's); carParts(items) draws parked cars, each one of the two.
