@@ -100,12 +100,18 @@ export function pieces(s) {
 
 // The shapes turned, sized and placed for the game, each with its role and its centre: [{ name, color, role, at: [x, y,
 // z], v (around at), f }]. opts: length, tint, tint2, up ('z', Tinkercad's, or 'y')
-export function placeShapes(shapes, { length, scale = null, tint = null, tint2 = null, up = 'z', unlit = null, loose = null, work = false, workLow = false, noDrl = false, aircraft = false } = {}) {
+export function placeShapes(shapes, { length, scale = null, tint = null, tint2 = null, up = 'z', unlit = null, loose = null, work = false, workLow = false, noDrl = false, aircraft = false, led = false } = {}) {
   // z up to y up: (x, y, z) -> (x, z, -y)
   // (the lights a part a lamp, so each can be placed on its own)
   // (noDrl: running-light white is the body's own white, a train's: plain, never lit)
   // (aircraft: its lamps by their exact colours, AIRCRAFT)
-  const role = s => aircraft ? AIRCRAFT[s.color] ?? 'body' : noDrl && roleOf(s.color, tint, tint2) === 'drl' ? 'body' : unlitRole(roleOf(s.color, tint, tint2), s.group, unlit)
+  // (led: running-light white is the headlights themselves, LED lamps with no white of their own)
+  const role = s => {
+    if (aircraft) return AIRCRAFT[s.color] ?? 'body'
+    const r = roleOf(s.color, tint, tint2)
+    if (r === 'drl' && led) return 'head'
+    return noDrl && r === 'drl' ? 'body' : unlitRole(r, s.group, unlit)
+  }
   let S = shapes.map(s => ({ ...s, src: s.name, role: role(s), v: s.v.map(([x, y, z]) => up === 'z' ? [x, z, -y] : [x, y, z]) }))
     .flatMap(s => ['head', 'drl', 'fog', 'tail', 'blink', ...AIR_LAMPS].includes(s.role) ? pieces(s) : [s])
   // (the vehicle's own size: not counting loose groups, gear hung on it that sticks out (opts.loose), nor the mount markers)
@@ -372,7 +378,7 @@ if (import.meta.main) {
     writeFileSync(join(dir, `${name}.shapes.js`), shapesSource(parts, { name }))
     report(parts, name)
   }
-  const opts = { length, scale: +opt('scale') || null, tint: hexOpt('tint'), tint2: hexOpt('tint2'), work: a.includes('--work') || a.includes('--work-low'), workLow: a.includes('--work-low'), noDrl: a.includes('--no-drl'), aircraft: a.includes('--aircraft'), hidePins: a.includes('--hide-pins') || a.includes('--aircraft') }
+  const opts = { length, scale: +opt('scale') || null, tint: hexOpt('tint'), tint2: hexOpt('tint2'), work: a.includes('--work') || a.includes('--work-low'), workLow: a.includes('--work-low'), noDrl: a.includes('--no-drl'), aircraft: a.includes('--aircraft'), led: a.includes('--led'), hidePins: a.includes('--hide-pins') || a.includes('--aircraft') }
   // --trailer <obj> [mtl]: a truck and its trailer, coupled at their green cylinders: <name>.js and <name>-trailer.js
   const ti = a.indexOf('--trailer')
   if (ti >= 0) {
