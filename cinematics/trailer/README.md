@@ -4,7 +4,7 @@ Opens with a pre-rendered, high-detail first-person recreation of the game's dar
 (waking up beside an empty Whack Daniel's bottle and BMW keys in a howling blizzard, fleeing a distant wolf
 howl, finding the alarming BMW M5, and driving onto the E18 highway as the storm breaks into morning), then
 cuts into a long drive through a summer that keeps getting stranger.
-Render with the [shared film commands](../README.md#trailer). The picture runs 316.2 seconds (7,588 frames
+Render with the [shared film commands](../README.md#trailer). The picture runs 301.2 seconds (7,228 frames
 at 24 fps), cut independently of any song. Use `--q noaudio` for a silent export. Without that flag the film
 renders with CC0 sound effects (`sfx/`, see `sfx/CREDITS.md`) and BMW M5 cabin audio during the intro sequence
 (`presents` through `nightdrive`), leaving everything after `nightdrive` silent for music (or mixed with an
@@ -38,7 +38,7 @@ with `bun run inspect` or `bun run preview-film` and `--film trailer`.
 | 236.67 | cruise | The raggare's old cars under a blood moon |
 | 244.17 | snigel, googol, nightrun | The petrol price, the finger to the data centre and the BMW M5 tearing down the E18 at night in summer |
 | 270.67 | station, fishladder, lift, skerries | Tjusterby C, Strömsberg's salmon ladder, a lift in the snow and a sailboat |
-| 293.67 | aurora, shower | Northern lights over the bay with the M5, then a meteor shower into the map |
+| 293.67 | aurora | Northern lights over the bay with the M5, where the film ends |
 
 ## Cast and sets
 
@@ -68,7 +68,7 @@ shape numbers and axle centres there. `reels/afterHours.js` holds the new interi
 - `art/painting.js` is the still life in the council chamber. Its shader uses a depth picture so that the view into it
   shifts with the camera, and adds steam, dust and passing clouds. `spot()` gives a painted place's position on the
   canvas, which keeps the fly (`art/fly.js`) on its banknote.
-- `reels/seasons.js` is the village through the year, `reels/rareNights.js` the blood moon and the meteor shower, and
+- `reels/seasons.js` is the village through the year, `reels/rareNights.js` the blood moon, and
   `art/oldcars.js` borrows the raggare's cars from the game.
 - `dressing/` is a second pass over every set, after its reel has built it: props, ground cover, wildlife and small
   movers, keyed by set id (`indoors.js`, `land.js`, `waters.js`). `art/kit.js` has the outdoor things it places,

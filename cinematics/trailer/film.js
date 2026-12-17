@@ -72,7 +72,6 @@ const list = [
   [5, 'lift', 0.15, 0.85],
   [6.5, 'skerries', 0.2, 0.8],
   [7.5, 'aurora', 0.14, 0.52, 0.88],
-  [15, 'shower', 0.1, 0.33, 0.55, 0.72, 0.85],
 ]
 let frames = 0
 export const cuts = list.map(([length, id, ...samples]) => {
