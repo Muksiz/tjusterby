@@ -26,7 +26,7 @@ export const KMH = 1.35 * 3.6
 // drops as the walker's; bounce: how much of its speed a car keeps backwards off a wall it hits head on
 export const CAR = {
   r: .95, axle: 1.35, wheelbase: 2.7, top: M5.top / KMH, back: 7, rev: 4.5, brake: 10.36 * 3.6 / KMH,
-  coast: 1.2, drag: .0025, steer: .6, steerV: 5, grip: 9, grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8,
+  coast: 1.2, drag: .0025, steer: .6, steerV: 6.5, grip: 10.5, grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8,
 }
 // The follow camera: how far behind and above the car (back a little further at speed: far), the point it looks
 // at (up from the car's middle and ahead of it), how fast it swings round behind the car as it turns (1/s), how fast
@@ -386,9 +386,9 @@ export function steerStep(car, key, v, dt, handbrake = false) {
   const speed = Math.min(1, Math.abs(v) / 40)
   const catchSlide = v > 0 && input * car.slip < 0
   const reversing = input * car.lock < 0
-  const rate = !input ? 5.8 : reversing ? 10 : catchSlide ? 6.5 : 1 / (.29 + .22 * speed)
+  const rate = !input ? 6.4 : reversing ? 11 : catchSlide ? 7.5 : 1 / (.25 + .22 * speed)
   car.lock += clamp(input - car.lock, -rate * dt, rate * dt)
-  const centre = .62 - .29 * speed
+  const centre = .64 - .33 * speed
   const rack = car.lock * (centre + (1 - centre) * Math.abs(car.lock))
   const assist = !input && !handbrake && v > 3 ? clamp(car.slip * .52, -.24, .24) : 0
   car.steer = clamp(rack - assist * (1 - Math.abs(rack)), -1, 1) * steerMax(v)
@@ -413,8 +413,8 @@ export function driveStep(car, input, dt, env) {
   env.surface.at(car.x, car.z, car.y + CAR.step, car)
   car.wet = clamp(env.wet ?? 0, 0, 1)
   car.winter = clamp(env.winter ?? 0, 0, 1)
-  const base = car.surface === 'asphalt' ? 1 : car.surface === 'gravel' ? .74 : .61
-  car.grip = base * (1 - .32 * car.wet) * (1 - .38 * car.winter)
+  const base = car.surface === 'asphalt' ? 1 : car.surface === 'gravel' ? .78 : .66
+  car.grip = base * (1 - .26 * car.wet) * (1 - .38 * car.winter)
   const totalSpeed = Math.hypot(car.v, Math.hypot(car.impVx, car.impVz))
   const n = Math.max(1, Math.ceil(60 * dt), Math.ceil(totalSpeed * dt / STRIDE))
   let hit = false
@@ -512,7 +512,7 @@ function moveStep(car, input, dt, env) {
   } else {
     car.spin = Math.max(0, car.spin - dt * 8)
   }
-  const spinGrip = !braking && car.spin > 0 ? 1 - .58 * car.spin * car.winter : 1
+  const spinGrip = !braking && car.spin > 0 ? 1 - .66 * car.spin * car.winter : 1
   // Fit average braking to Car and Driver’s G90 stops from 70 and 100 mph.
   // Hold the fitted force beyond the measured range.
   const brake = CAR.brake - .00025 * Math.min(45, Math.abs(v) * KMH / 3.6) ** 2 * 3.6 / KMH
@@ -538,8 +538,8 @@ function moveStep(car, input, dt, env) {
   const lateral = CAR.grip * car.grip * (hand ? .26 : Math.sqrt(Math.max(.22, 1 - effort * effort)))
   const maxTurn = lateral / Math.max(1, speed)
   const load = Math.abs(turn) / maxTurn
-  const excess = Math.max(0, load - .7)
-  const corner = Math.min(load, .7) + .3 * excess / (.3 + excess)
+  const excess = Math.max(0, load - .78)
+  const corner = Math.min(load, .78) + .22 * excess / (.22 + excess)
   const path = car.h - car.slip + (Math.sign(turn) * corner * maxTurn + car.yawRate) * dt
 
   // Keep the rear planted through ordinary bends. Full power can nudge

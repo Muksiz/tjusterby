@@ -226,7 +226,7 @@ describe('traction and drifting', () => {
     const snow = corner(0, 1), rain = corner(1, 0), dry = corner(0, 0)
     expect(snow.onset).toBe(Infinity)
     expect(snow.car.grip).toBeCloseTo(.62)
-    expect(rain.car.grip).toBeCloseTo(.68)
+    expect(rain.car.grip).toBeCloseTo(.74)
     expect(Math.abs(snow.car.slip)).toBeGreaterThan(Math.abs(rain.car.slip))
     expect(rain.car.skid).toBeGreaterThan(dry.car.skid)
     expect(snow.car.v).toBeLessThan(rain.car.v)
