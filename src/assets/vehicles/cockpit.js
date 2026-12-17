@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu'
 import { roundel } from './roundel.js'
 import { merge, part } from '../../world/kit.js'
 import { KMH, steerMax } from '../../world/walk.js'
-import { M5, SUPRA, MODES, DSC, SUPRA_MODES, SUPRA_DSC } from '../../world/m5drive.js'
+import { M5, SUPRA, DSC, SUPRA_DSC } from '../../world/m5drive.js'
 
 const leather = 0x191c23, black = 0x080a10, pad = 0x272d36, alloy = 0x8994a1, edge = 0x46525f
 const red = 0xe82e3d, blue = 0x3889ec, ice = 0x6bbdff
@@ -159,14 +159,14 @@ function display() {
   function paint(car, flashOn = false) {
     c.fillStyle = shade; c.fillRect(0, 0, 1024, 192)
     c.textAlign = 'center'
-    const b = car.box, rpm = b.electric ? 0 : b.rpm, gear = b.gear
+    const b = car.box, rpm = b.rpm, gear = b.gear
     for (let i = 0; i < 48; i++) {
       c.fillStyle = i >= 42 ? alert : i < rpm / M5.redline * 48 ? cyan : '#354761'
       c.fillRect(41 + 9 * i, 19, 7, 9 + i * .22)
     }
     label(Math.round(Math.abs(car.v) * KMH), 255, 118, 87)
     label('km/h', 255, 144, 20, muted)
-    label(car.box.launch ? 'LAUNCH' : gear < 0 ? 'R' : (b.manual ? 'M' : 'D') + gear, 92, 113, car.box.launch ? 29 : 48)
+    label(car.box.launch ? 'LAUNCH' : gear < 0 ? 'R' : 'D' + gear, 92, 113, car.box.launch ? 29 : 48)
     for (let i = 0; i < 3; i++) {
       c.fillStyle = i === 0 ? cyan : i === 1 ? '#325cd9' : alert
       c.beginPath()
@@ -187,18 +187,16 @@ function display() {
     }
     c.fillStyle = '#354761'; c.fillRect(511, 20, 2, 152)
     c.textAlign = 'left'
-    label(MODES[b.mode].toUpperCase(), 546, 44, 23, cyan)
     label(DSC[b.dsc], 109, 179, 20, b.dsc ? amber : muted)
     if (b.cut > .01 && flashOn) label('DSC', 413, 177, 24, amber)
-    label((b.electric ? 'EV' : 'V8') + '  ' + Math.round(b.charge * 100) + '%' +
-      (b.creep && !b.manual ? '  CREEP' : ''), 546, 175, 20, cyan)
+    label('V8  ' + Math.round(b.charge * 100) + '%', 546, 175, 20, cyan)
     const charging = b.regen > 0
     label(charging ? 'REGEN' : 'POWER', 800, 176, 16, muted)
     c.fillStyle = '#354761'; c.fillRect(872, 164, 115, 10)
     c.fillStyle = charging ? '#6fe9ac' : cyan
     c.fillRect(872, 164, 115 * (charging ? b.regen / 1.6 : b.drive * (1 - b.cut)), 10)
-    label(car.winter > .5 ? 'Snow' : car.wet > .3 ? 'Wet' : 'Dry', 546, 91, 29)
-    label(car.surface === 'asphalt' ? 'Asphalt' : car.surface === 'gravel' ? 'Gravel' : 'Off-road', 546, 135, 26, muted)
+    label(car.winter > .5 ? 'Snow' : car.wet > .3 ? 'Wet' : 'Dry', 546, 68, 29)
+    label(car.surface === 'asphalt' ? 'Asphalt' : car.surface === 'gravel' ? 'Gravel' : 'Off-road', 546, 114, 26, muted)
     label('GRIP', 800, 44, 19, muted)
     label('SLIP', 800, 115, 19, muted)
     c.fillStyle = '#354761'; c.fillRect(800, 58, 187, 14); c.fillRect(800, 130, 187, 14)
@@ -361,7 +359,7 @@ function supraDisplay() {
     }
     label(Math.round(Math.abs(car.v) * KMH), 255, 118, 87)
     label('km/h', 255, 144, 20, muted)
-    label(b.launch ? 'LAUNCH' : gear < 0 ? 'R' : (b.manual ? 'M' : 'D') + gear, 92, 113, b.launch ? 29 : 48)
+    label(b.launch ? 'LAUNCH' : gear < 0 ? 'R' : 'D' + gear, 92, 113, b.launch ? 29 : 48)
     // GR motorsport tag + SUPRA lettering
     c.fillStyle = '#edf2f7'; c.fillRect(48, 129, 28, 22)
     c.fillStyle = accent; c.fillRect(76, 129, 24, 22)
@@ -379,18 +377,17 @@ function supraDisplay() {
     }
     c.fillStyle = '#3a2d36'; c.fillRect(511, 20, 2, 152)
     c.textAlign = 'left'
-    label(SUPRA_MODES[b.mode].toUpperCase(), 546, 44, 23, b.mode ? accent : sky)
     label(SUPRA_DSC[b.dsc], 109, 179, 20, b.dsc ? amber : muted)
     if (b.cut > .01 && flashOn) label('VSC', 413, 177, 24, amber)
     // Pure turbo inline-6 telemetry: boost pressure in bar (instead of hybrid battery)
     const bar = (b.boost * 1.4).toFixed(1)
-    label('I6 TURBO  ' + bar + ' BAR' + (b.creep && !b.manual ? '  CREEP' : ''), 546, 175, 19, sky)
+    label('I6 TURBO  ' + bar + ' BAR', 546, 175, 19, sky)
     label('BOOST', 800, 176, 16, muted)
     c.fillStyle = '#2d3748'; c.fillRect(872, 164, 115, 10)
     c.fillStyle = b.boost > .75 ? accent : sky
     c.fillRect(872, 164, 115 * Math.min(1, b.boost), 10)
-    label(car.winter > .5 ? 'Snow' : car.wet > .3 ? 'Wet' : 'Dry', 546, 91, 29)
-    label(car.surface === 'asphalt' ? 'Asphalt' : car.surface === 'gravel' ? 'Gravel' : 'Off-road', 546, 135, 26, muted)
+    label(car.winter > .5 ? 'Snow' : car.wet > .3 ? 'Wet' : 'Dry', 546, 68, 29)
+    label(car.surface === 'asphalt' ? 'Asphalt' : car.surface === 'gravel' ? 'Gravel' : 'Off-road', 546, 114, 26, muted)
     label('GRIP', 800, 44, 19, muted)
     label('SLIP', 800, 115, 19, muted)
     c.fillStyle = '#2d3748'; c.fillRect(800, 58, 187, 14); c.fillRect(800, 130, 187, 14)

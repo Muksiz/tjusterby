@@ -62,7 +62,7 @@ export function buildLights(L, root) {
         const tx = p.dx * dir, tz = p.dz * dir, off = width(m.id) / 2 + (raised ? .36 : 1.1)
         // on the right of the traffic coming in (right of travel: (-tz, tx)), facing it
         const x = p.x - tz * off, z = p.z + tx * off, yaw = Math.atan2(tz, -tx)
-        const y = raised ? Math.max(L.height(x, z), L.net.surfaceY(m.id, p.x, p.z) - .2) : L.height(x, z)
+        const y = raised ? Math.max(L.height(x, z), L.net.surfaceY(m.id, p.x, p.z) - .1) : L.height(x, z)
         const ph = light.phaseOf(m.id)
         posts.push({ x, y, z, yaw, light, ph })
         // the way in, back along the road from the stop line, for counting the queue on it

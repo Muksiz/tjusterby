@@ -817,8 +817,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     P.jp = []
     if (!P.ids) return P.jp
     for (const N of JN) {
-      let bi = -1, bd = 4.5
-      const flush = () => { if (bi < 0) return; const sJ = P.s[bi]; P.jp.push({ N, s: sJ, idB: P.ids[P.index(Math.max(0, sJ - 8))], idA: P.ids[P.index(Math.min(P.len, sJ + 8))] }); bi = -1; bd = 4.5 }
+      let bi = -1, bd = 6.5
+      const flush = () => { if (bi < 0) return; const sJ = P.s[bi]; P.jp.push({ N, s: sJ, idB: P.ids[P.index(Math.max(0, sJ - 8))], idA: P.ids[P.index(Math.min(P.len, sJ + 8))] }); bi = -1; bd = 6.5 }
       for (let i = 0; i < P.n; i++) {
         const d = Math.hypot(P.x[i] - N.p[0], P.z[i] - N.p[1])
         // (not from the motorway: it goes over or under them)

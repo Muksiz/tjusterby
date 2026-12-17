@@ -143,7 +143,7 @@ function renameNode(G, from, to) {
 // ---------- 3. roundabouts ----------
 // each ring of roundabout edges -> one node (kind 'ring') at its middle, ring { ro, ri }; a ring left with two roads is a
 // plain node they pass through
-export function collapseRoundabouts(G, { ro = 11, ri = 5 } = {}) {
+export function collapseRoundabouts(G, { ro = 12.5, ri = 4.5 } = {}) {
   const parent = new Map(), find = x => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x) } return x }
   const round = [...G.edges.values()].filter(e => e.round)
   for (const e of round) for (const n of [e.a, e.b]) if (!parent.has(n)) parent.set(n, n)

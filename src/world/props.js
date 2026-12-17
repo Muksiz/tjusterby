@@ -93,6 +93,21 @@ export function planOldPorvoo({
     }
   })
 
+  // If wider streets reduced the number of apartment blocks inside Old Porvoo, promote the largest converted
+  // townhouses (with room to spare from roads) into burgher mansions so the historic quarter keeps at least 4.
+  const mansions = oldHouses.filter(h => h.style === 'mansion').length
+  if (mansions < 4) {
+    const cands = oldHouses.filter(h => h.style === 'townhouse' && roadD(h.x, h.z) > 6.5)
+      .sort((a, b) => b.w * b.d - a.w * a.d)
+    for (const m of cands.slice(0, 4 - mansions)) {
+      m.style = 'mansion'
+      m.w = Math.min(13.5, Math.max(9.5, m.w))
+      m.d = Math.min(8.5, Math.max(6.2, m.d))
+      m.h = Math.min(5.8, Math.max(4.9, m.h * 1.25))
+      delete m.rh
+    }
+  }
+
   // Track occupied footprints (remaining map houses + converted Old Porvoo houses + riverfront stores)
   const placed = []
   houses.forEach((h, i) => {
@@ -276,7 +291,7 @@ export function placeSigns(signs, roads, { at, roadD, railD, reach = 120, houses
 
 // Borgå torg, filling the city block bounded by Fredsgatan, Mannerheimgatan,
 // Sibeliusbulevarden and Alexandersgatan.
-export const MARKET = { site: [1806.7, 324.4, .441], w: 74, d: 44 }
+export const MARKET = { site: [1806.7, 324.4, .441], w: 72, d: 42 }
 
 // Whether world point (x, z) lies inside the Borgå torg lot (expanded by pad)
 export function onMarket(x, z, pad = 0) {

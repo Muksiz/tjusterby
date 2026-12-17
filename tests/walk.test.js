@@ -152,17 +152,17 @@ describe('driving', () => {
     const env = envOf({ bounds: null }), car = createCar(0, 0, 0, 0)
     run(60, () => driveStep(car, { f: 1, s: 0 }, DT, env))
     const v1 = car.v
-    expect(v1 * KMH).toBeCloseTo(19, 0); expect(car.x).toBeGreaterThan(1.3)
+    expect(v1 * KMH).toBeCloseTo(23, 0); expect(car.x).toBeGreaterThan(1.3)
     run(60, () => driveStep(car, { f: 1, s: 0 }, DT, env))
     expect(car.v - v1).toBeGreaterThan(v1) // the pedal was still building up in the first second
     run(6000, () => driveStep(car, { f: 1, s: 0 }, DT, env))
     expect(car.v).toBeLessThanOrEqual(CAR.top)
     expect(car.v).toBeGreaterThan(CAR.top * .9)
-    // braking from top speed takes about eight seconds, and stops rather than reversing at once
+    // braking from top speed takes under six seconds, and stops rather than reversing at once
     let n = 0
     while (car.v > 0 && n < 600) { driveStep(car, { f: -1, s: 0 }, DT, env); n++ }
-    expect(n * DT).toBeGreaterThan(8)
-    expect(n * DT).toBeLessThan(9)
+    expect(n * DT).toBeGreaterThan(5)
+    expect(n * DT).toBeLessThan(6.2)
     expect(car.v).toBe(0)
     run(240, () => driveStep(car, { f: -1, s: 0 }, DT, env))
     expect(car.v).toBeLessThan(0); expect(car.v).toBeGreaterThanOrEqual(-CAR.back)

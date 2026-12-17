@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { settle, townArea, overlaps, toWorld, CENTRE } from '../scripts/worldmap/settle.js'
 import { footprint, BIG, SKIP } from '../scripts/worldmap/houses.js'
 import { KIND, KINDS, laneList, laneIndex, squaresOf, ribbons, offRoads, SQUARE } from '../src/world/lanes.js'
+import { TYPES } from '../src/world/roadgraph.js'
 import { laneTile, STRIP } from '../src/world/lanetex.js'
 import { decodeTile } from '../src/map/tilefmt.js'
 import { encodePNG, decodePNG } from '../scripts/worldmap/png.js'
@@ -102,7 +103,7 @@ describe('the built map', () => {
     .filter(b => !SKIP.has(b.kind)).map(b => { const fp = footprint(b.pts); return fp && { ...fp, big: BIG.has(b.kind) } }).filter(Boolean)
   const inTown = townArea(real)
   const net = read('roads.json')
-  const roadIdx = laneIndex(Object.values(net.segs).map(s => ({ pts: s.pts.map(p => [p[0], p[1]]), w: { motorvag: 11, gata: 13, sten: 6 }[s.type] ?? 5 })))
+  const roadIdx = laneIndex(Object.values(net.segs).map(s => ({ pts: s.pts.map(p => [p[0], p[1]]), w: TYPES[s.type]?.w ?? 5 })))
   const onRoad = (x, z) => roadIdx.dist(x, z) < .5 || Object.values(net.nodes).some(n => n.kind === 'ring' && Math.hypot(n.x - x, n.z - z) < 13)
 
   test('meta.json names the lanes', () => expect(read('meta.json').lanes).toBe('lanes.json'))

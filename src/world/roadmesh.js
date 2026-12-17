@@ -289,11 +289,12 @@ function nearRoads(L, x, z, own, reach) {
   return out
 }
 // does (x, z) lie beside one of the motorway's ramps?
+const RAMP_GAP = TYPES.motorvag.w / 2 + TYPES.ramp.w
 const nearRamp = (L, x, z) => L.roads.some(r => {
   if (r.kind !== 'ramp') return false
   const [x0, x1, z0, z1] = lineBox(r.line)
-  if (x < x0 - 9 || x > x1 + 9 || z < z0 - 9 || z > z1 + 9) return false
-  return r.line.some(p => Math.abs(p[0] - x) < 9 && Math.abs(p[1] - z) < 9 && Math.hypot(p[0] - x, p[1] - z) < 9)
+  if (x < x0 - RAMP_GAP || x > x1 + RAMP_GAP || z < z0 - RAMP_GAP || z > z1 + RAMP_GAP) return false
+  return r.line.some(p => Math.abs(p[0] - x) < RAMP_GAP && Math.abs(p[1] - z) < RAMP_GAP && Math.hypot(p[0] - x, p[1] - z) < RAMP_GAP)
 })
 // would a pier at sample p (as wide as the road) stand on the railway, or on another road that runs underneath?
 function pierInTheWay(L, p, half, own) {
@@ -329,7 +330,7 @@ export function bridges(L, S, half, group, own = null) {
       for (const side of [1, -1]) {
         const o = side * (half + .4)
         const at = p => [p.x + p.rx * o, p.z + p.rz * o]
-        const open = run.map(p => own != null && (joins(L, ...at(p), p.y, own, 1) || (own === 'e18' && nearRamp(L, ...at(p))) || (String(own).startsWith('ramp') && dLine(...at(p), L.e18Line) < 9)))
+        const open = run.map(p => own != null && (joins(L, ...at(p), p.y, own, 1) || (own === 'e18' && nearRamp(L, ...at(p))) || (String(own).startsWith('ramp') && dLine(...at(p), L.e18Line) < RAMP_GAP)))
         for (const [k, jj] of runsOf(0, run.length, k => !open[k])) {
           if (jj - k < 2) continue
           const wall = new THREE.Mesh(extrude(run.slice(k, jj), [[o + .2, 1.1], [o + .2, -.15], [o - .2, -.15], [o - .2, 1.1], [o + .2, 1.1]]), M.bridge)

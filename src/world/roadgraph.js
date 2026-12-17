@@ -21,14 +21,14 @@ import { BOARD, clamp, lerp, smooth, crossings } from './geo.js'
 // bay's length
 export const TYPES = {
   grus: { name: 'Grusväg', w: 4.8, kind: 'road', lane: 1.25, radius: 10 },
-  sten: { name: 'Kullerstensgata', w: 6, kind: 'road', lane: 1.5, radius: 10 },
-  vag: { name: 'Landsväg', w: 5, kind: 'road', lane: 1.3, radius: 10 },
+  sten: { name: 'Kullerstensgata', w: 7.6, kind: 'road', lane: 1.95, radius: 10 },
+  vag: { name: 'Landsväg', w: 7, kind: 'road', lane: 1.85, radius: 10 },
   // (park: a parking lane each side between the pavement and the traffic: parkingBays)
-  gata: { name: 'Stadsgata', w: 15, kind: 'road', lane: 3.1, radius: 12, park: { pave: 1.1, lane: 2.2, bay: 5.6 } },
+  gata: { name: 'Stadsgata', w: 18, kind: 'road', lane: 4.1, radius: 12, park: { pave: 1.1, lane: 2.4, bay: 5.6 } },
   // (two lanes each way: everyone keeps to the right one, lane, where the ramps' tips are; fast: the left one, for
   // overtaking, vehicles.js)
-  motorvag: { name: 'Motorväg', w: 11, kind: 'e18', lane: 4, fast: 1.5, radius: 40 },
-  ramp: { name: 'Ramp', w: 4.6, kind: 'ramp', lane: 0, radius: 12 },
+  motorvag: { name: 'Motorväg', w: 14.8, kind: 'e18', lane: 5.3, fast: 2.15, radius: 40 },
+  ramp: { name: 'Ramp', w: 5.8, kind: 'ramp', lane: 0, radius: 12 },
 }
 export const TYPE_ORDER = ['grus', 'sten', 'vag', 'gata', 'motorvag', 'ramp']
 
@@ -228,7 +228,7 @@ export function streets(N) {
 const MAX_WATER = 70, MIN_SEG = 8, MIN_ANGLE = .45, SNAP = .6
 // a ramp's merge lane beside the motorway: how long its taper and the run beside it are, how far out from the
 // motorway's middle its tip lies, and how steeply a ramp may leave the motorway
-const TAPER = 22, ALONG = 10, RAMP_TIP = 4
+const TAPER = 22, ALONG = 10, RAMP_TIP = TYPES.motorvag.lane
 
 // A ramp that starts or ends on the motorway (sn, on a motorway segment) and leads to far: it never meets the motorway
 // in a junction, it runs beside it as a lane (Cities: Skylines' way). From the point it snapped to, the lane widens out
@@ -251,8 +251,8 @@ export function rampMerge(N, sn, far) {
   const lane = []
   for (let t = 0; t <= run + .01; t += 1.5) {
     const s = s0 + along * t, c = pointAt(M, s), d = dirAt(M, s), r = [-d[1] * sg, d[0] * sg], u = Math.min(1, t / TAPER)
-    const o = lerp(RAMP_TIP, off, smooth(0, .7, u)), at = k => [c[0] + r[0] * k, c[1] + r[1] * k, c[2]]
-    const inner = at(mw), outer = at(lerp(mw, mw + w, smooth(0, .6, u)))
+    const o = lerp(RAMP_TIP, off, smooth(0, .88, u)), at = k => [c[0] + r[0] * k, c[1] + r[1] * k, c[2]]
+    const inner = at(mw), outer = at(lerp(mw, mw + w, smooth(0, .8, u)))
     // (left and right of the lane's own way, along * d: the outer edge is on its right when sg and along agree)
     lane.push([...at(o), sg * along > 0 ? [inner, outer] : [outer, inner]])
   }
@@ -273,7 +273,7 @@ export function rampMerge(N, sn, far) {
 // does a ramp's line, from point `from` (its merge lane's end) to arc length `upTo`, come so near another road (not
 // the motorway) that their asphalt would touch?
 function rampTooClose(N, line, from, upTo) {
-  const xs = line.map(p => p[0]), zs = line.map(p => p[1]), pad = TYPES.ramp.w / 2 + 7
+  const xs = line.map(p => p[0]), zs = line.map(p => p[1]), pad = TYPES.ramp.w / 2 + TYPES.gata.w / 2 + 1
   const box = [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad]
   const near = Object.values(N.segs).filter(seg => TYPES[seg.type]?.kind !== 'e18' && seg.pts.some(q => q[0] > box[0] && q[0] < box[2] && q[1] > box[1] && q[1] < box[3]))
   let s = 0

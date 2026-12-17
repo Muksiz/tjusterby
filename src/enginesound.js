@@ -50,20 +50,22 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
     source.start()
     return { source, filter, level }
   }
-  const road = air(cabin ? (isSupra ? 195 : 165) : 530, .6)
-  const turbo = air(isSupra ? 2600 : 1800, isSupra ? 3.2 : 2)
+  const road = air(cabin ? (isSupra ? 185 : 165) : 530, .6)
+  const turbo = air(isSupra ? 1700 : 1800, isSupra ? 1.8 : 2)
   // Narrow, moving resonances carry tyre squeal. Loose surfaces trade
   // that pitched sound for a wider gravel crunch or snow scrub.
   const scrub = air(900, 16), grit = air(2300, .8)
-  // Hybrid electric whine for the M5; turbo blow-off / flutter voice for the Supra.
-  const motor = ctx.createOscillator(), whine = gain(ctx, master)
-  motor.connect(whine)
-  motor.start()
-  const bov = isSupra ? air(2500, 5.5) : null
+  // Hybrid electric motor whine for the M5 only; pure ICE Supra relies on its recorded bank.
+  const motor = isSupra ? null : ctx.createOscillator()
+  const whine = isSupra ? null : gain(ctx, master)
+  if (motor) {
+    motor.connect(whine)
+    motor.start()
+  }
 
   const intake = ctx.createBiquadFilter()
   intake.type = 'lowpass'
-  intake.Q.value = isSupra ? -.1 : -.5
+  intake.Q.value = -.5
   intake.connect(master)
 
   // Only the two neighbours on each side of the load crossfade play.
@@ -111,18 +113,17 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
     if (previous >= 0 && index >= previous) index++
     previous = index
     source.buffer = buffer
-    source.playbackRate.value = (isSupra ? 1.02 : .89) + .22 * rnd()
-    const modeVol = isSupra ? (.38 + .56 * box.mode) : (.56 + .28 * box.mode)
-    level.gain.value = box.intensity * modeVol
+    source.playbackRate.value = (isSupra ? .92 : .89) + .22 * rnd()
+    level.gain.value = box.intensity * (isSupra ? .94 : 1.12)
     source.connect(level)
     source.start(t, popStart + index * layout.popSeconds, layout.popSeconds)
     if (box.thump) {
-      // Short low-frequency pressure pulse under a loaded upshift (sharper crack on the Supra).
+      // Short low-frequency pressure pulse under a loaded upshift.
       const thud = ctx.createBufferSource(), low = ctx.createBiquadFilter()
       thud.buffer = buffer
       low.type = 'lowpass'
-      low.frequency.value = isSupra ? 245 : 165
-      thud.playbackRate.value = isSupra ? .84 : .68
+      low.frequency.value = isSupra ? 195 : 165
+      thud.playbackRate.value = isSupra ? .75 : .68
       thud.connect(low).connect(level)
       thud.start(t, popStart + index * layout.popSeconds, layout.popSeconds)
     }
@@ -137,10 +138,9 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
     }
     const speed = Math.min(1, Math.abs(car.v) / C.top)
     const rpm = box.rpm, revs = rpm / D.redline, load = box.load * (1 - box.cut)
-    // Open the Supra's intake filter much wider so the high-revving inline-6 howl cuts clearly above the bassy M5 V8.
     intake.frequency.setTargetAtTime(
-      (cabin ? (isSupra ? 1250 : 640) : (isSupra ? 1800 : 950)) +
-      load * (cabin ? (isSupra ? 4600 : 2300) : (isSupra ? 13000 : 9600)) + revs * (isSupra ? 2400 : 900),
+      (cabin ? (isSupra ? 700 : 640) : (isSupra ? 1050 : 950)) +
+      load * (cabin ? (isSupra ? 2500 : 2300) : (isSupra ? 10000 : 9600)) + revs * (isSupra ? 1050 : 900),
       t, .04,
     )
     const loose = car.surface !== 'asphalt', snow = car.winter
@@ -150,29 +150,24 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
     const chirp = box.launch && box.drive > 0 && kmh > 0 && kmh < 24
       ? .68 * Math.sin(Math.PI * kmh / 24) : 0
     const squeal = Math.max(slip, chirp, car.chirp * 4)
-    road.filter.frequency.setTargetAtTime((cabin ? (isSupra ? 195 : 165) : 530) * (1 + car.wet - .42 * snow), t, .12)
-    road.level.gain.setTargetAtTime(rolling * ((isSupra ? .115 : .1) + .26 * speed + .1 * car.wet), t, .15)
+    road.filter.frequency.setTargetAtTime((cabin ? (isSupra ? 185 : 165) : 530) * (1 + car.wet - .42 * snow), t, .12)
+    road.level.gain.setTargetAtTime(rolling * ((isSupra ? .11 : .1) + .26 * speed + .1 * car.wet), t, .15)
     scrub.filter.frequency.setTargetAtTime(740 + 380 * squeal + 180 * speed + 35 * Math.sin(37 * t), t, .025)
     scrub.level.gain.setTargetAtTime(squeal * (loose ? .22 : 1) * (1 - .8 * snow) * (cabin ? .78 : 1.65), t, .04)
     grit.filter.frequency.setTargetAtTime((car.surface === 'ground' ? 510 : 2100) * (cabin ? .48 : 1) * (1 - .62 * snow), t, .1)
     grit.level.gain.setTargetAtTime((rolling + slip) * (loose ? .24 : car.split ? .14 : .095 * (car.wet + snow)), t, .065)
     if (isSupra) {
-      turbo.filter.frequency.setTargetAtTime(2400 + 5000 * revs, t, .08)
-      turbo.level.gain.setTargetAtTime(box.boost * (.28 + .72 * revs) * revs * (cabin ? .075 : .17), t, .09)
-      const flutter = (box.bov || 0) * (.55 + .45 * Math.sin(92 * t))
-      bov.filter.frequency.setTargetAtTime(2400 + 1100 * (box.bov || 0), t, .028)
-      bov.level.gain.setTargetAtTime(flutter * (cabin ? .068 : .155), t, .022)
-      whine.gain.setTargetAtTime(0, t, .05)
+      turbo.filter.frequency.setTargetAtTime(1400 + 2600 * revs, t, .1)
+      turbo.level.gain.setTargetAtTime(box.boost * revs ** 2 * (cabin ? .022 : .065), t, .12)
     } else {
       turbo.filter.frequency.setTargetAtTime(1500 + 3000 * revs, t, .1)
-      turbo.level.gain.setTargetAtTime((box.electric ? 0 : box.boost) * revs ** 2 * (cabin ? .025 : .085), t, .12)
+      turbo.level.gain.setTargetAtTime(box.boost * revs ** 2 * (cabin ? .025 : .085), t, .12)
       motor.frequency.setTargetAtTime(190 + speed * 2100, t, .04)
       whine.gain.setTargetAtTime((box.motor * 3 + box.regen * .35) * Math.max(0, 1 - speed * 3) * (cabin ? .019 : .009), t, .05)
     }
 
     const lift = Math.min(1, Math.max(0, (rpm - 950) / 500)) * Math.max(0, 1 - load * 1.4)
-    const modeScale = isSupra ? (.84 + .28 * box.mode) : (.8 + .2 * box.mode)
-    const volume = box.electric ? 0 : (.32 + .38 * revs + .45 * load) * modeScale * (1 - .45 * box.cut)
+    const volume = (.32 + .38 * revs + .45 * load) * (isSupra ? 1.12 : 1.2) * (1 - .45 * box.cut)
     blend(power, 0, rpm, lift > .995 ? 0 : volume * (1 - lift), t)
     blend(coast, 2, rpm, volume * lift, t)
     if (box.bangs > bangs) pop(box, t)
@@ -182,9 +177,8 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
     const t = ctx.currentTime
     master.gain.setTargetAtTime(0, t, .025)
     for (const v of voices) v.source?.stop(t + .15)
-    motor.stop(t + .15)
+    motor?.stop(t + .15)
     turbo.source.stop(t + .15)
-    bov?.source.stop(t + .15)
     road.source.stop(t + .15)
     grit.source.stop(t + .15)
     scrub.source.stop(t + .15)
