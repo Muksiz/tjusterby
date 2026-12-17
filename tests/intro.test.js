@@ -304,6 +304,36 @@ describe('intro 3D assets, WebGPU/GLSL TSL compilation, and standalone isolation
     expect(checked).toBeGreaterThan(15)
   })
 
+  test('intro forest is split into spatially culled chunks that hide distant trees in fog and along the route', () => {
+    const terrain = buildIntroTerrain(layout)
+    const { forestChunks, updateForest } = terrain.userData
+    expect(forestChunks.length).toBeGreaterThanOrEqual(8)
+    let total = 0
+    for (const c of forestChunks) {
+      total += c.count
+      for (const m of c.group.children) {
+        expect(m.isInstancedMesh).toBe(true)
+        expect(m.frustumCulled).toBe(true)
+        expect(m.boundingSphere).toBeTruthy()
+        expect(m.boundingSphere.radius).toBeGreaterThan(0)
+      }
+    }
+    expect(total).toBe(layout.trees.length)
+
+    // In the opening blizzard at wake-up (fogDensity ~0.058), most of the route's trees are culled
+    updateForest(layout.wake.x, layout.wake.z, .058)
+    const blizzardTrees = forestChunks.filter(c => c.group.visible).reduce((s, c) => s + c.count, 0)
+    expect(blizzardTrees).toBeGreaterThan(200)
+    expect(blizzardTrees).toBeLessThan(layout.trees.length * .25)
+
+    // Further down the highway as fog clears (fogDensity ~0.0025), distant opening chunks are hidden
+    const hwy = layout.road.point(MILESTONES.endTriggerS, 0)
+    updateForest(hwy.x, hwy.z, .0025)
+    const hwyVisible = forestChunks.filter(c => c.group.visible)
+    expect(hwyVisible.length).toBeGreaterThan(0)
+    expect(hwyVisible.length).toBeLessThan(forestChunks.length)
+  })
+
   for (const isWebGPU of [true, false]) {
     const lang = isWebGPU ? 'WGSL' : 'GLSL'
     test(`intro sky dome, winter stars, and blizzard snowfall TSL pipelines compile cleanly to ${lang}`, () => {

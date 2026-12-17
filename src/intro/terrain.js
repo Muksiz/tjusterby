@@ -395,45 +395,80 @@ export function buildIntroTerrain(layout) {
     return [onc.inner, onc.outer]
   }, highwayRoadMat))
 
-  // 5. Dense Finnish winter forest (reusing src/assets/nature/snowTree.js, instanced in just a few draw calls!)
+  // 5. Dense Finnish winter forest (reusing src/assets/nature/snowTree.js), split into spatially culled cells
+  // so frustum culling and fog-distance culling skip distant trees on weak laptops and phones.
   const treeMat = standardMat({ vertexColors: true, roughness: .88, metalness: 0 })
   treeMat.userData.noSnow = true
-  const spruceGeos = [11, 23, 37].map(seed => merge(spruce(1, .28, rng(seed), { snow: .9 })))
-  const pineGeos = [41, 53].map(seed => merge(pine(1, .26, rng(seed))))
-  const birchGeos = [61, 73].map(seed => merge(birch(1, .24, rng(seed))))
+  const treeGeos = [
+    ...[11, 23, 37].map(seed => merge(spruce(1, .28, rng(seed), { snow: .9 }))),
+    ...[41, 53].map(seed => merge(pine(1, .26, rng(seed)))),
+    ...[61, 73].map(seed => merge(birch(1, .24, rng(seed)))),
+  ]
 
-  const buckets = {
-    sp0: [], sp1: [], sp2: [],
-    pi0: [], pi1: [],
-    bi0: [], bi1: [],
-  }
+  const TREE_CELL = 220
+  const cellMap = new Map()
   layout.trees.forEach((t, i) => {
+    const cx = Math.floor(t.x / TREE_CELL), cz = Math.floor(t.z / TREE_CELL)
+    const key = cx * 131071 + cz
+    let cell = cellMap.get(key)
+    if (!cell) {
+      cell = {
+        minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity,
+        buckets: [[], [], [], [], [], [], []],
+      }
+      cellMap.set(key, cell)
+    }
+    if (t.x < cell.minX) cell.minX = t.x
+    if (t.x > cell.maxX) cell.maxX = t.x
+    if (t.z < cell.minZ) cell.minZ = t.z
+    if (t.z > cell.maxZ) cell.maxZ = t.z
     const item = { x: t.x, y: t.y - .25, z: t.z, ry: t.rot, sx: t.r / .28, sy: t.h, sz: t.r / .28 }
+    let bi
     if (t.kind === 'pine') {
       item.sx = item.sz = t.r / .26
-      buckets[i % 2 === 0 ? 'pi0' : 'pi1'].push(item)
+      bi = 3 + (i % 2)
     } else if (t.kind === 'birch') {
       item.sx = item.sz = t.r / .24
-      buckets[i % 2 === 0 ? 'bi0' : 'bi1'].push(item)
+      bi = 5 + (i % 2)
     } else {
-      buckets[`sp${i % 3}`].push(item)
+      bi = i % 3
     }
+    cell.buckets[bi].push(item)
   })
 
-  const addTreeBatch = (geo, list) => {
-    if (!list.length) return
-    const im = instanced(geo, treeMat, list, { shadow: false })
-    im.frustumCulled = false
-    im.matrixAutoUpdate = false; im.updateMatrix()
-    group.add(im)
+  const forestChunks = []
+  for (const cell of cellMap.values()) {
+    const chunk = new THREE.Group()
+    chunk.matrixAutoUpdate = false
+    chunk.updateMatrix()
+    let count = 0
+    for (let b = 0; b < treeGeos.length; b++) {
+      const list = cell.buckets[b]
+      if (!list.length) continue
+      const im = instanced(treeGeos[b], treeMat, list, { shadow: false })
+      im.frustumCulled = true
+      im.matrixAutoUpdate = false; im.updateMatrix()
+      chunk.add(im)
+      count += list.length
+    }
+    const cx = (cell.minX + cell.maxX) * .5, cz = (cell.minZ + cell.maxZ) * .5
+    const r = Math.hypot(cell.maxX - cx, cell.maxZ - cz) + 12
+    forestChunks.push({ group: chunk, cx, cz, r, count })
+    group.add(chunk)
   }
-  addTreeBatch(spruceGeos[0], buckets.sp0)
-  addTreeBatch(spruceGeos[1], buckets.sp1)
-  addTreeBatch(spruceGeos[2], buckets.sp2)
-  addTreeBatch(pineGeos[0], buckets.pi0)
-  addTreeBatch(pineGeos[1], buckets.pi1)
-  addTreeBatch(birchGeos[0], buckets.bi0)
-  addTreeBatch(birchGeos[1], buckets.bi1)
+
+  // Distance + fog culling for forest chunks (zero per-frame allocations).
+  // FogExp2 drops below ~0.3% contrast beyond ~2.75 / density, so distant cells stay hidden in fog.
+  function updateForest(eyeX, eyeZ, fogDensity = .003) {
+    const reach = Math.min(950, Math.max(120, 2.75 / Math.max(fogDensity, .001)))
+    for (let i = 0; i < forestChunks.length; i++) {
+      const c = forestChunks[i]
+      const dx = c.cx - eyeX, dz = c.cz - eyeZ, lim = reach + c.r
+      c.group.visible = dx * dx + dz * dz <= lim * lim
+    }
+  }
+  group.userData.forestChunks = forestChunks
+  group.userData.updateForest = updateForest
 
   // 6. Snow-dusted granite boulders (1 instanced draw call, reusing src/assets/nature/rock.js!)
   if (layout.rocks.length) {
@@ -467,7 +502,7 @@ export function buildIntroTerrain(layout) {
     const driftMesh = new THREE.Mesh(driftGeo, standardMat({ color: 0xe6eef8, roughness: .84 }))
     driftMesh.scale.set(2.2, 1.35, 5.2)
     driftMesh.position.set(0, .2, 0)
-    const fallenTree = new THREE.Mesh(spruceGeos[0], treeMat)
+    const fallenTree = new THREE.Mesh(treeGeos[0], treeMat)
     fallenTree.scale.set(2.6, 11.5, 2.6)
     fallenTree.rotation.x = Math.PI / 2 - .08
     fallenTree.rotation.z = .12

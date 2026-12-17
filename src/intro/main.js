@@ -133,7 +133,8 @@ async function start() {
 
   // Build intro world
   const layout = createIntroLayout()
-  scene.add(buildIntroTerrain(layout))
+  const terrain = buildIntroTerrain(layout)
+  scene.add(terrain)
   scene.add(buildForestProps(layout))
   scene.add(buildRoadSigns(layout.signs))
 
@@ -518,9 +519,10 @@ async function start() {
       state.target = null
     }
 
-    // 5. Sky dome, lights, fog, and blowing blizzard snowstorm
+    // 5. Sky dome, lights, fog, spatially culled forest chunks, and blowing blizzard snowstorm
     _carPos.set(car.x, car.y, car.z)
     sky.update({ atmo: state.atmo, t: state.t, camera, hemi, sun, fog: scene.fog })
+    terrain.userData.updateForest(camera.position.x, camera.position.z, scene.fog.density)
     snow.update({
       dt,
       t: state.t,
