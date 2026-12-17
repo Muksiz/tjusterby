@@ -138,6 +138,21 @@ const FX = {
   },
   // a dump truck in the ditch: a thud, scraping metal and gravel
   crash() { const t = now(); tone(70, { to: 35, d: .5, vol: .5, t }); noise({ type: 'lowpass', f: 900, to: 200, d: .9, vol: .35, t }); noise({ f: 2600, q: 2, d: .4, vol: .08, t: t + .05 }) },
+  // player car collision scaled by intensity (0..1)
+  carBump(k = .5) {
+    const t = now(), s = Math.max(.1, Math.min(1, k))
+    tone(110 + 40 * s, { to: 32, d: .18 + .25 * s, vol: .16 + .42 * s, t })
+    noise({ type: 'bandpass', f: 1400 + 800 * s, q: 1.3, to: 320, d: .12 + .26 * s, vol: .12 + .34 * s, t })
+    if (s > .45) noise({ f: 4200, q: 2.5, d: .14, vol: .1 * s, t: t + .03 })
+  },
+  // fatal player car crash: heavy crunch, shattering glass, and GTA-style slow-mo bass drop
+  carCrash() {
+    const t = now(), l = lowpass(420)
+    tone(88, { to: 26, d: .95, vol: .65, t })
+    noise({ type: 'lowpass', f: 2000, to: 180, d: 1.15, vol: .52, t })
+    for (let i = 0; i < 4; i++) noise({ f: 3800 + Math.random() * 2400, q: 3.2, d: .14 + Math.random() * .1, vol: .14, t: t + .03 + i * .06 })
+    tone(132, { type: 'sawtooth', to: 38, a: .08, d: 1.9, vol: .16, t: t + .06, out: l })
+  },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }
 export function sfx(name, ...args) { if (ready() && FX[name]) FX[name](...args) }

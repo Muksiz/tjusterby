@@ -59,7 +59,7 @@ test('switching view keeps the same driven car and restores its exterior on exit
   expect(beam.material.userData.rows.laid).toBe(true)
   expect(camera.fov).toBe(FOV.cockpit)
   expect(camera.getWorldDirection(new THREE.Vector3()).z).toBeLessThan(-.95)
-  expect(car.grip).toBeCloseTo(.68)
+  expect(car.grip).toBeCloseTo(.74)
   expect(model.children.length).toBe(children + 1)
   fp.toggleView()
   fp.frame(.016)
@@ -69,6 +69,19 @@ test('switching view keeps the same driven car and restores its exterior on exit
   expect(model.userData.exterior.visible).toBe(true)
   fp.toggleView()
   expect(model.children.length).toBe(children + 1)
+  fp.toggleView()
+  car.v = 10
+  keys.held.add('back')
+  fp.frame(.016)
+  const reflection = scene.children.at(-1)
+  expect(reflection.material.blending).toBe(THREE.AdditiveBlending)
+  expect(reflection.visible).toBe(true)
+  keys.held.clear()
+  fp.frame(.016)
+  expect(reflection.visible).toBe(false)
+  fp.toggleView()
+  car.box.charge = .54
+  car.box.mode = 2
   car.box.rpm = 4500
   car.box.launch = true
   fp.toggleCar()
@@ -76,6 +89,8 @@ test('switching view keeps the same driven car and restores its exterior on exit
   expect(fp.audibleCar === car).toBe(true)
   expect(fp.engineDistance).toBeGreaterThan(0)
   expect(car.box.rpm).toBe(750)
+  expect(car.box.charge).toBe(.54)
+  expect(car.box.mode).toBe(2)
   expect(car.box.launch).toBe(false)
   expect(fp.cockpit).toBe(false)
   expect(model.userData.exterior.visible).toBe(true)
@@ -102,6 +117,35 @@ test('the M5 cluster uses English for all driving conditions and surfaces', () =
     Object.assign(car, { surface, wet, winter })
     update(car, .1)
   }
-  expect(labels).toEqual(new Set(['km/h', 'D1', 'M5', 'RPM', 'M  /  DRIVE DATA', 'Dry', 'Wet', 'Snow',
+  expect(labels).toEqual(new Set(['km/h', 'D1', 'M5', 'RPM', 'SPORT', 'DSC ON', 'V8  80%', 'POWER', 'Dry', 'Wet', 'Snow',
     'Asphalt', 'Gravel', 'Off-road', 'GRIP', 'SLIP']))
+})
+
+test('the M5 cluster keeps road speed during wheelspin and flashes ABS under hard braking', () => {
+  const create = document.createElement, seen = [], car = createCar(0, 0, 0)
+  document.createElement = () => {
+    const canvas = create('canvas'), ctx = create('canvas').getContext('2d')
+    canvas.getContext = () => new Proxy(ctx, {
+      get: (target, key) => key === 'fillText' ? value => { seen.push(value) } : target[key],
+    })
+    return canvas
+  }
+  let cockpit
+  try { cockpit = createCockpit() } finally { document.createElement = create }
+  const { update } = cockpit
+  // Wheelspin must not inflate the speedometer
+  car.v = 3 // ~15 km/h
+  car.wheelKmh = 78
+  car.box.cut = .3
+  car.abs = true
+  seen.length = 0
+  update(car, .09) // flash on (flashT = 0.09 -> floor(0.54) = 0 -> on)
+  expect(seen).toContain(15)
+  expect(seen).not.toContain(78)
+  expect(seen).toContain('ABS')
+  expect(seen).toContain('DSC')
+  seen.length = 0
+  update(car, .1) // flash off (flashT = 0.19 -> floor(1.14) = 1 -> off)
+  expect(seen).not.toContain('ABS')
+  expect(seen).not.toContain('DSC')
 })

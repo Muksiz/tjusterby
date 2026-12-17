@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { M5, RATIOS, createBox, boxStep, rpmAt } from '../src/world/m5drive.js'
+import { M5, RATIOS, createBox, driveKey, boxStep, rpmAt } from '../src/world/m5drive.js'
 import { CAR, KMH, createCar, createSurface, driveStep, steerStep, steerMax, solidGrid } from '../src/world/walk.js'
 
 const env = { solids: solidGrid([]), surface: createSurface({ ground: () => 0 }), water: () => false, bounds: null }
@@ -189,6 +189,7 @@ test('steering gives small motorway corrections, fast centring and faster opposi
 describe('traction and drifting', () => {
   function corner(wet, winter, handbrake = false) {
     const track = { ...env, wet, winter }, car = createCar(0, 0, 0)
+    if (handbrake) car.box.dsc = 2
     car.v = 16
     let onset = Infinity
     for (let frame = 1; frame <= 36; frame++) {
@@ -225,11 +226,110 @@ describe('traction and drifting', () => {
   test('even full power only nudges the rear out on a slippery bend', () => {
     const snow = corner(0, 1), rain = corner(1, 0), dry = corner(0, 0)
     expect(snow.onset).toBe(Infinity)
-    expect(snow.car.grip).toBeCloseTo(.45)
-    expect(rain.car.grip).toBeCloseTo(.68)
+    expect(snow.car.grip).toBeCloseTo(.62)
+    expect(rain.car.grip).toBeCloseTo(.74)
     expect(Math.abs(snow.car.slip)).toBeGreaterThan(Math.abs(rain.car.slip))
     expect(rain.car.skid).toBeGreaterThan(dry.car.skid)
     expect(snow.car.v).toBeLessThan(rain.car.v)
+  })
+
+  test('ordinary starts stay straight and shift in order on all surfaces', () => {
+    for (const hz of [30, 60, 120]) {
+      for (const [mode, wet, winter, min, max] of [
+        [0, 0, 0, 4.3, 4.7], [1, 0, 0, 3.9, 4.2], [2, 0, 0, 3.7, 3.9],
+        [1, 1, 0, 4.8, 5.5], [1, 0, 1, 7, 10],
+      ]) {
+        const car = createCar(0, 0, 0), track = { ...env, wet, winter }
+        car.box.mode = mode
+        const gears = [1]
+        let n = 0, pitch = 0, cut = 0
+        while (car.v * KMH < 100 && n < 11 * hz) {
+          driveStep(car, { f: 1, s: 0 }, 1 / hz, track)
+          if (car.box.gear !== gears.at(-1)) gears.push(car.box.gear)
+          expect(car.h).toBe(0)
+          expect(car.spin).toBe(0)
+          pitch = Math.max(pitch, car.pitch)
+          cut = Math.max(cut, car.box.cut)
+          n++
+        }
+        expect(n / hz).toBeGreaterThanOrEqual(min)
+        expect(n / hz).toBeLessThan(max)
+        expect(gears).toEqual([1, 2, 3])
+        expect(pitch).toBeGreaterThan(.015)
+        expect(cut > 0).toBe(!!(wet || winter))
+      }
+    }
+  })
+
+  test('DSC modes progressively release the rear, launch still hooks up', () => {
+    function run(dsc, launch = false) {
+      const car = createCar(0, 0, 0)
+      car.box.dsc = dsc
+      let peak = 0
+      for (let i = launch ? -60 : 0; i < 120; i++) {
+        driveStep(car, { f: 1, s: 0, handbrake: i < 0 }, DT, env)
+        peak = Math.max(peak, car.spin)
+      }
+      return peak
+    }
+    expect(run(0)).toBe(0)
+    expect(run(1)).toBeGreaterThan(0)
+    expect(run(2)).toBeGreaterThan(run(1))
+    expect(run(2, true)).toBe(0)
+  })
+
+  test('putting either side on gravel produces opposite steering disturbances', () => {
+    function edge(side) {
+      const car = createCar(0, 0, 0)
+      const surface = { at(_x, z, _top, tyre) {
+        if (tyre) tyre.surface = z * side > .4 ? 'gravel' : 'asphalt'
+        return 0
+      } }
+      for (let i = 0; i < 50; i++) driveStep(car, { f: 1, s: 0 }, DT, { ...env, surface })
+      return car.h
+    }
+    expect(edge(1)).toBeLessThan(0)
+    expect(edge(-1)).toBeCloseTo(-edge(1), 6)
+  })
+
+  test('with DSC off winter wheelspin builds under full gas, stops when lifting off, and careful throttle accelerates faster', () => {
+    const winterEnv = { ...env, wet: 0, winter: 1 }
+    const mashed = createCar(0, 0, 0), careful = createCar(0, 0, 0)
+    mashed.box.dsc = careful.box.dsc = 2
+    for (let i = 0; i < 120; i++) {
+      driveStep(mashed, { f: 1, s: 0 }, DT, winterEnv)
+      driveStep(careful, { f: .36, s: 0 }, DT, winterEnv)
+    }
+    expect(mashed.spin).toBeGreaterThan(.7)
+    expect(mashed.box.gear).toBe(1)
+    expect(mashed.box.rpm).toBeGreaterThan(4500)
+    expect(mashed.wheelKmh).toBeGreaterThan(mashed.v * KMH + 40)
+    expect(careful.spin).toBe(0)
+    expect(careful.wheelKmh).toBeCloseTo(careful.v * KMH, 4)
+    // Careful throttle avoids wheelspin and accelerates better on snow than holding gas floored
+    expect(careful.v).toBeGreaterThan(mashed.v)
+    // Letting go of the gas stops the wheels spinning quickly and wheel speed returns to road speed
+    for (let i = 0; i < 15; i++) driveStep(mashed, { f: 0, s: 0 }, DT, winterEnv)
+    expect(mashed.spin).toBe(0)
+    expect(mashed.wheelKmh).toBeCloseTo(mashed.v * KMH, 4)
+  })
+
+  test('modern ABS keeps steering responsive while braking hard on dry and winter roads', () => {
+    for (const winter of [0, 1]) {
+      const track = { ...env, wet: 0, winter }
+      const braked = createCar(0, 0, 0), coast = createCar(0, 0, 0)
+      braked.v = coast.v = 100 / KMH
+      for (let i = 0; i < 45; i++) {
+        driveStep(braked, { f: -1, s: 1 }, DT, track)
+        driveStep(coast, { f: 0, s: 1 }, DT, track)
+      }
+      // Turning right while braking hard preserves most steering authority without locking up, and engages ABS
+      expect(braked.abs).toBe(true)
+      expect(coast.abs).toBe(false)
+      expect(braked.h).toBeLessThan(-.14)
+      expect(Math.abs(braked.h)).toBeGreaterThan(Math.abs(coast.h) * .72)
+      expect(Math.abs(braked.slip)).toBeLessThan(.1)
+    }
   })
 
   test('a handbrake turn slides outwards and countersteering restores grip', () => {
@@ -238,10 +338,20 @@ describe('traction and drifting', () => {
     expect(Math.abs(Math.atan2(car.z, car.x))).toBeLessThan(Math.abs(car.h) / 2)
     for (let i = 0; i < 24; i++) driveStep(car, { f: 0, s: -1 }, DT, env)
     expect(Math.abs(car.slip)).toBeLessThan(.18)
-    for (let i = 0; i < 120; i++) driveStep(car, { f: 0, s: 0, handbrake: true }, DT, env)
+    for (let i = 0; i < 240; i++) driveStep(car, { f: 0, s: 0, handbrake: true }, DT, env)
     expect(car.v).toBe(0)
     expect(car.slip).toBe(0)
     expect(car.skid).toBe(0)
+  })
+
+  test('normal foot brakes stop much faster than the handbrake', () => {
+    const foot = createCar(0, 0, 0), hand = createCar(0, 0, 0)
+    foot.v = hand.v = 100 / KMH
+    for (let i = 0; i < 90; i++) {
+      driveStep(foot, { f: -1, s: 0 }, DT, env)
+      driveStep(hand, { f: 0, s: 0, handbrake: true }, DT, env)
+    }
+    expect(foot.v).toBeLessThan(hand.v * .7)
   })
 
   test('the tyres sample gravel, terrain and the correct bridge deck', () => {
@@ -260,4 +370,86 @@ describe('traction and drifting', () => {
     expect(outside.grip).toBeLessThan(below.grip)
     expect(below.grip).toBeLessThan(above.grip)
   })
+})
+
+test('drive settings are independent, ignore key repeat, and paddles protect the engine', () => {
+  const b = createBox(() => .5)
+  driveKey(b, 'KeyV')
+  driveKey(b, 'KeyT')
+  driveKey(b, 'KeyT', true)
+  expect(b.mode).toBe(2)
+  expect(b.dsc).toBe(1)
+  driveKey(b, 'KeyX')
+  boxStep(b, 55, 1, DT)
+  expect(b.manual).toBe(true)
+  expect(b.gear).toBe(2)
+  for (let i = 0; i < 60; i++) boxStep(b, 100, 1, DT)
+  expect(b.gear).toBe(2)
+  driveKey(b, 'KeyZ')
+  boxStep(b, 90, 1, DT)
+  expect(b.gear).toBe(2)
+  driveKey(b, 'KeyZ')
+  boxStep(b, 45, 1, DT)
+  expect(b.gear).toBe(1)
+  driveKey(b, 'KeyM')
+  expect(b.manual).toBe(false)
+})
+
+test('automatic waits for kickdown and holds its gear mid-corner', () => {
+  const b = createBox()
+  b.gear = 8
+  for (let i = 0; i < 12; i++) boxStep(b, 100, 1, DT)
+  expect(b.gear).toBe(8)
+  b.corner = .9
+  for (let i = 0; i < 30; i++) boxStep(b, 100, 1, DT)
+  expect(b.gear).toBe(8)
+  b.corner = .1
+  boxStep(b, 100, 1, DT)
+  expect(b.gear).toBe(7)
+  boxStep(b, 75, 0, DT)
+  expect(b.drive).toBe(0)
+})
+
+test('optional creep, electric departure, power request and regeneration', () => {
+  const c = createCar(0, 0, 0), b = c.box
+  const run = (f, n) => {
+    for (let i = 0; i < n; i++) driveStep(c, { f, s: 0 }, DT, env)
+  }
+  run(0, 60)
+  expect(c.v).toBe(0)
+  driveKey(b, 'KeyG')
+  run(0, 360)
+  expect(c.v * KMH).toBeGreaterThan(4)
+  expect(c.v * KMH).toBeLessThanOrEqual(6.1)
+  run(.36, 90)
+  expect(b.electric).toBe(true)
+  expect(b.charge).toBeLessThan(.8)
+  run(1, 60)
+  expect(b.electric).toBe(false)
+  expect(b.boost).toBeGreaterThan(.9)
+  const charge = b.charge
+  run(0, 30)
+  expect(b.charge).toBeGreaterThan(charge)
+  b.charge = 1
+  run(-1, 5)
+  expect(b.regen).toBe(0)
+  expect(b.charge).toBe(1)
+})
+
+test('motor fills shift torque and lower gears increase engine braking', () => {
+  const b = createBox()
+  b.pedal = b.boost = 1
+  boxStep(b, 63, 1, DT)
+  boxStep(b, 63, 1, b.duration / 2)
+  expect(b.drive).toBeGreaterThan(b.torque)
+  expect(b.shiftKick).toBeGreaterThan(.9)
+  const coast = gear => {
+    const c = createCar(0, 0, 0)
+    c.box.gear = gear
+    c.box.manual = true
+    c.v = 50 / KMH
+    for (let i = 0; i < 60; i++) driveStep(c, { f: 0, s: 0 }, DT, env)
+    return c.v
+  }
+  expect(coast(1)).toBeLessThan(coast(4))
 })

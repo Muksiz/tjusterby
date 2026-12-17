@@ -23,7 +23,27 @@ export function pull(kmh, pedal = 1) {
 // then converge over the shift, keeping the road speed continuous.
 const SHIFT = [.164, .148, .134, .124, .116, .11, .106]
 const unit = x => Math.min(1, Math.max(0, x))
+// Separate driver settings. The default is Sport with stability control.
+export const MODES = ['Comfort', 'Sport', 'Sport Plus']
+export const DSC = ['DSC ON', 'M Dynamic', 'DSC OFF']
+export function driveKey(b, code, repeat = false) {
+  switch (code) {
+    case 'KeyV': if (!repeat) b.mode = (b.mode + 1) % MODES.length; break
+    case 'KeyT': if (!repeat) b.dsc = (b.dsc + 1) % DSC.length; break
+    case 'KeyG': if (!repeat) b.creep = !b.creep; break
+    case 'KeyM': if (!repeat) { b.manual = !b.manual; b.paddle = 0 } break
+    case 'KeyZ':
+    case 'KeyX':
+      if (!repeat && b.gear > 0) { b.manual = true; b.paddle = code === 'KeyX' ? 1 : -1 }
+      break
+    default: return false
+  }
+  return true
+}
+
 export const createBox = (rnd = Math.random) => ({
+  mode: 1, dsc: 0, creep: false, manual: false, paddle: 0, kick: 0, corner: 0,
+  charge: .8, electric: false, boost: 0, motor: 0, regen: 0, cut: 0, shiftKick: 0,
   gear: 1, age: 1, rpm: M5.idle, pedal: 0, load: 0, drive: 0, launch: false,
   duration: 0, fromRpm: M5.idle, down: false, shiftLoad: 0, torque: 1, blip: 0,
   heat: .25, history: 0, gas: false, overrun: 0, wait: 0, cluster: 0, fuel: 0,
@@ -40,8 +60,9 @@ function bang(box, intensity, thump) {
 function exhaust(b, gas, kmh, dt) {
   // Retain the previous pull for a moment. A dab of throttle leaves little
   // fuel in the pipes. Heat builds faster under load and cools slowly.
-  b.heat += (.14 + .86 * b.load - b.heat) * (1 - Math.exp(-dt / (b.load > .5 ? 13 : 60)))
-  if (b.gas && !gas && kmh > 15 && b.rpm > 2500) {
+  const load = b.electric ? 0 : b.load * (1 - b.cut)
+  b.heat += (.14 + .86 * load - b.heat) * (1 - Math.exp(-dt / (load > .5 ? 13 : 60)))
+  if (!b.electric && b.gas && !gas && kmh > 15 && b.rpm > 2500) {
     b.fuel = b.history * (.18 + .82 * b.heat) * unit((b.rpm - 2200) / 3600)
     if (b.rnd() < .9 * Math.sqrt(b.fuel)) {
       b.overrun = M5.overrun * (.3 + .7 * b.fuel)
@@ -49,9 +70,9 @@ function exhaust(b, gas, kmh, dt) {
       b.cluster = 0
     }
   }
-  b.history += (b.load - b.history) * (1 - Math.exp(-dt * 3))
+  b.history += (load - b.history) * (1 - Math.exp(-dt * 3))
   b.gas = gas
-  if (gas || b.rpm < 1800 || kmh < 10) b.overrun = 0
+  if (b.electric || gas || b.rpm < 1800 || kmh < 10) b.overrun = 0
   if (b.overrun <= 0) return
   b.overrun = Math.max(0, b.overrun - dt)
   b.wait -= dt
@@ -68,22 +89,32 @@ function shift(b, next) {
   const lower = Math.min(next, b.gear)
   b.down = next < b.gear
   b.shiftLoad = b.pedal
-  b.duration = SHIFT[lower - 1] + (b.down ? .052 : 0) + .09 * (1 - b.pedal)
+  b.duration = SHIFT[lower - 1] * (1.39 - .2 * b.mode) + (b.down ? .052 : 0) + .09 * (1 - b.pedal)
   b.fromRpm = b.rpm
   b.gear = next
   b.age = 0
-  if (!b.down && b.pedal > .72) bang(b, b.pedal * (.77 + .23 * b.rnd()), true)
+  if (!b.electric && !b.down && b.pedal > .72) bang(b, b.pedal * (.77 + .23 * b.rnd()), true)
 }
 
 // f is signed pedal demand. Holding the handbrake and full throttle at
 // rest preloads the clutch. A normal start never uses launch RPM.
-export function boxStep(b, kmh, f, dt, handbrake = false) {
+export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
   b.age += dt
   b.bangAge += dt
   const back = kmh < -.5 || (f < 0 && kmh <= .5)
   const demand = unit(back ? -f : f)
-  b.pedal += (demand - b.pedal) * (1 - Math.exp(-dt / (demand > b.pedal ? .145 : .06)))
   const staging = handbrake && kmh >= 0 && kmh < .5 && demand > .9
+  // Rate-limit the first part of a keyboard start, easing into full power.
+  const slow = !back && !staging && demand > .5 ? unit(1 - kmh / 40) : 0
+  const rise = b.mode === 0 ? .7 : b.mode === 1 ? 1.65 : 3.2
+  const step = (demand - b.pedal) * (1 - Math.exp(-dt / (demand > b.pedal ? .145 : .06)))
+  b.pedal += Math.min(step, dt * (rise + (1 - slow) ** 2 * 6))
+  b.kick = demand > .76 ? b.kick + dt : 0
+  // Hysteresis keeps the V8 running after a hard pull until the next stop.
+  if (staging || b.manual || b.mode === 2 || demand > .42 || kmh > 55 || b.charge < .05) b.electric = false
+  else if (kmh >= 0 && kmh < 2 && demand > 0 && b.charge > .08) b.electric = true
+  const paddle = b.paddle
+  b.paddle = 0
   if (staging && b.rpm > M5.launch - 80) b.launch = true
   if (demand < .9 || back || kmh > 29) b.launch = false
   if (back || b.gear < 0 || kmh < .5) {
@@ -91,21 +122,41 @@ export function boxStep(b, kmh, f, dt, handbrake = false) {
     b.duration = 0
   } else if (b.age >= Math.max(M5.settle, b.duration)) {
     const g = b.gear, rpm = rpmAt(kmh, g)
-    const up = 2250 + (M5.shiftUp - 2250) * Math.max(demand, b.pedal)
-    const down = f < 0 ? M5.downBrake : M5.downIdle
-    if (demand && rpm >= up && g < RATIOS.length) shift(b, g + 1)
-    else if (g > 1 && (rpm < down || (demand && b.pedal > .76)) &&
-      rpmAt(kmh, g - 1) < (demand ? up * .9 : M5.kickdown)) shift(b, g - 1)
+    const base = 1450 + 800 * b.mode
+    const up = base + (M5.shiftUp - base) * Math.max(demand, b.pedal)
+    const down = f < 0 ? M5.downBrake : demand > .76 ? M5.idle : M5.downIdle
+    const lower = rpmAt(kmh, g - 1)
+    if (b.manual && !b.launch) {
+      if (paddle > 0 && g < RATIOS.length && rpmAt(kmh, g + 1) >= M5.idle) shift(b, g + 1)
+      else if (paddle < 0 && g > 1 && lower < M5.redline - 150) shift(b, g - 1)
+    } else if (b.corner < .62 || rpm >= M5.shiftUp || rpm < M5.idle) {
+      if (demand && rpm >= up && g < RATIOS.length) shift(b, g + 1)
+      else if (g > 1 && (rpm < down || b.kick > .32 - .09 * b.mode) &&
+        lower < (demand ? up * .9 : M5.kickdown)) shift(b, g - 1)
+    }
   }
 
   const phase = b.duration ? unit(b.age / b.duration) : 1
   const pulse = phase < 1 ? Math.sin(Math.PI * phase) : 0
   b.torque = 1 - pulse ** 3 * (.17 + .65 * b.shiftLoad)
   b.blip = b.down ? pulse * .52 : 0
-  b.drive = handbrake || !demand ? 0 : b.pedal * b.torque
+  b.shiftKick = !b.down && b.shiftLoad > .72 ? pulse ** 3 * b.shiftLoad : 0
+  // Motor torque is immediate and stays available through clutch changes.
+  // Combined output is already included in the fitted full-power curve.
+  const assist = unit((b.charge - .02) / .03)
+  b.boost += ((b.electric ? 0 : b.pedal) - b.boost) * (1 - Math.exp(-dt / .22))
+  const motorShare = b.electric ? 1 : .22
+  b.motor = handbrake || !demand ? 0 : b.pedal * motorShare * assist
+  const engine = b.electric ? 0 : .78 * b.pedal * (.72 + .28 * b.boost)
+  // Lugging in a tall gear costs wheel torque. Keep the motor available.
+  const rpm = rpmAt(kmh, b.gear)
+  const lug = b.gear > 1 ? .7 * unit(1 - rpm / 3000) : 0
+  b.drive = handbrake || !demand ? 0 : engine * b.torque * (1 - lug) + b.motor
+  if (b.manual && !back && rpm >= M5.redline) b.drive = b.motor = 0
   b.load = unit(b.pedal * b.torque + b.blip)
   const floor = staging || b.launch ? M5.launch : M5.idle + b.pedal * (back ? 650 : 1050)
-  const coupled = Math.max(floor, rpmAt(kmh, b.gear))
+  // A spinning driven axle flares engine revs without ordering a shift.
+  const coupled = Math.max(floor, rpm + rpmAt(wheelSlipKmh * .55, b.gear))
   if (b.duration && b.age - dt < b.duration) {
     const blend = phase * phase * (3 - 2 * phase)
     b.rpm = b.fromRpm + (coupled - b.fromRpm) * blend + b.blip * 480
@@ -115,6 +166,6 @@ export function boxStep(b, kmh, f, dt, handbrake = false) {
   }
   b.rpm = Math.max(M5.idle, Math.min(M5.redline, b.rpm))
   if (b.rpm < M5.idle + .5) b.rpm = M5.idle
-  exhaust(b, !back && demand > 0, kmh, dt)
+  exhaust(b, !b.electric && !back && demand > 0, kmh, dt)
   return b
 }

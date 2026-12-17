@@ -8,12 +8,14 @@
 import * as THREE from 'three/webgpu'
 import { createBox } from './m5drive.js'
 import { createCockpit } from '../assets/vehicles/cockpit.js'
-import { playerCar, poseM5 } from '../assets/vehicles/m5.js'
-import { headlights } from '../assets/vehicles/lights.js'
+import { playerCar, poseM5, damageM5, resetM5Damage } from '../assets/vehicles/m5.js'
+import { createDebris } from './debris.js'
+import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
 import {
-  WALKER, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, carHeading, walkerYaw,
-  exitSpot, createChase, chaseStep, createGate, zoomWheel, leaveGate, holdGate, wheelPx, rayGround, mapViewFrom, KMH,
+  WALKER, CRASH, solidGrid, createSurface, createWalker, walkStep, freeSpot, createCar, driveStep, carHeading, walkerYaw,
+  exitSpot, createChase, chaseStep, createCrashCam, crashCamStep, createGate, zoomWheel, leaveGate, holdGate, wheelPx,
+  rayGround, mapViewFrom, KMH,
 } from './walk.js'
 
 const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
@@ -26,8 +28,8 @@ const DIVE = 1.4, SWAP = .7, RISE = 1.2
 const AHEAD = 8
 // a parked car further than this from the walker is brought to them
 const NEAR_CAR = 14
-// the lens (vertical, degrees): the map's is narrow, a person's and a driver's wider
-export const FOV = { walk: 62, drive: 58, cockpit: 72 }
+// the lens (vertical, degrees): the map's is narrow, a person's and a driver's wider, crash camera slightly tighter
+export const FOV = { walk: 62, drive: 58, cockpit: 72, crash: 52 }
 
 // What blocks the way that is drawn as meshes: each mesh under roots (shown, not instanced) as a box turned with it, if
 // it stands at least 1.2 high, with its foot near the ground (ground(x, z)), and isn't a whole site's slab
@@ -65,8 +67,10 @@ export function createFirstPerson(o) {
   function beamHeight(d) {
     return beamY = env.surface.at(car.x + d * Math.cos(car.h), car.z - d * Math.sin(car.h), beamY + 1.5)
   }
-  let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, lookAt = new THREE.Vector3()
-  let interior = null, inside = false
+  let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, lookAt = new THREE.Vector3()
+  let reflection = null, interior = null, inside = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, lastHitSfx = -1e9
+  const parkedBox = { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null }
+  const crashInput = { f: 0, s: 0, handbrake: false }
   const gate = createGate()
   // the camera's move from where it was (a dive, a swap or the rise): from pos and quat over dur s
   const blend = { t: 1, dur: 1, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 36 }
@@ -86,13 +90,20 @@ export function createFirstPerson(o) {
         surface: createSurface({ ground: o.ground, roads, segments: o.segments() }),
         water: o.water,
         bounds: o.bounds,
+        vehicles: o.vehicles ?? null,
+        onVehicleHit: o.onVehicleHit ?? null,
+        parkedCar: null,
         roadsN: roads.length,
       }
       envRoads = roads
-    } else env.solids = solidGrid(o.solids())
+    } else {
+      env.solids = solidGrid(o.solids())
+      env.vehicles = o.vehicles ?? null
+      env.onVehicleHit = o.onVehicleHit ?? null
+    }
     return env
   }
-  const tell = () => o.hooks.onWalk?.(on && mode !== 'leave' ? { mode, cockpit: inside, locked: locked() } : null)
+  const tell = () => o.hooks.onWalk?.(on && mode !== 'leave' ? { mode, cockpit: inside, locked: locked(), damage: car?.damage.total ?? 0 } : null)
   const locked = () => document.pointerLockElement === el
 
   function startBlend(dur) {
@@ -140,13 +151,16 @@ export function createFirstPerson(o) {
   function leave(instant = false) {
     if (!on) return
     if (mode === 'leave' && !instant) return
-    const at = mode === 'drive' ? car : me
-    const yaw = mode === 'drive' ? walkerYaw(car.h) : me.yaw
+    const at = mode === 'drive' || mode === 'crash' ? car : me
+    const yaw = mode === 'drive' || mode === 'crash' ? walkerYaw(car.h) : me.yaw
     const v = mapViewFrom(at.x, at.y, at.z, yaw, 45, .95)
     toMap.target.set(v.tx, v.ty, v.tz); toMap.pos.set(v.x, v.y, v.z)
-    if (mode === 'drive') { me.x = car.x; me.z = car.z; me.y = car.y }
+    if (mode === 'drive' || mode === 'crash') { me.x = car.x; me.z = car.z; me.y = car.y }
     if (inside) toggleView()
     mode = 'leave'
+    timeScale = 1
+    crashCam = null
+    shake = 0
     if (locked()) { letLock = true; document.exitPointerLock?.() }
     leaveGate(gate, performance.now() / 1000, frames)
     keys.clear()
@@ -160,8 +174,15 @@ export function createFirstPerson(o) {
   const aim = new THREE.PerspectiveCamera()
   function finish() {
     on = false; mode = null
+    timeScale = 1; crashCam = null; shake = 0
     lens(mapFov, 1)
-    if (carModel) { parkCar(); carModel.visible = false }
+    if (carModel) {
+      if (car?.crashed) { resetM5Damage(carModel); car = null }
+      else if (car) parkCar()
+      carModel.visible = false
+      if (reflection) reflection.visible = false
+    }
+    debris?.clear()
     controls.target.copy(toMap.target)
     camera.position.copy(toMap.pos)
     camera.up.set(0, 1, 0)
@@ -182,17 +203,18 @@ export function createFirstPerson(o) {
   }
   // Keep the engine warm and idling, without a stored shift, launch or pop.
   function parkCar() {
-    const heat = car.box.heat
-    car.box = createBox()
-    car.box.heat = heat
-    car.v = car.slip = car.skid = car.lock = car.steer = car.throttle = 0
+    const { heat, charge, mode, dsc, creep } = car.box
+    car.box = Object.assign(createBox(), { heat, charge, mode, dsc, creep })
+    car.v = car.accel = car.gSmooth = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
+    car.abs = car.launched = false
+    car.chirp = car.split = 0
   }
   // in (the car near the walker, or one brought beside them) or out (by the driver's door)
   function toggleCar() {
-    if (!on || mode === 'leave') return
+    if (!on || mode === 'leave' || mode === 'crash') return
     const E = envNow()
     if (mode === 'walk') {
-      let c = car && Math.hypot(car.x - me.x, car.z - me.z) < NEAR_CAR ? car : null
+      let c = car && !car.crashed && Math.hypot(car.x - me.x, car.z - me.z) < NEAR_CAR ? car : null
       if (!c) {
         const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw)
         // (just ahead, else wherever there's room nearby)
@@ -200,6 +222,7 @@ export function createFirstPerson(o) {
         if (!at) return
         c = createCar(at.x, at.z, E.surface.at(at.x, at.z, me.y + 1), carHeading(me.yaw))
         car = c
+        if (carModel) resetM5Damage(carModel)
       }
       chase = createChase()
       mode = 'drive'
@@ -236,7 +259,7 @@ export function createFirstPerson(o) {
 
   // ---------- the mouse ----------
   function look(dx, dy) {
-    if (!on || mode === 'leave') return
+    if (!on || mode === 'leave' || mode === 'crash') return
     if (mode === 'walk') {
       me.yaw -= dx * LOOK
       me.pitch = clamp(me.pitch - dy * LOOK, -PITCH, PITCH)
@@ -249,6 +272,7 @@ export function createFirstPerson(o) {
   }
   el.addEventListener('pointerdown', e => {
     if (!on || mode === 'leave') return
+    if (mode === 'crash') { if (crashCam && crashCam.t >= CRASH.skipAfter) leave(); return }
     drag = { x: e.clientX, y: e.clientY }
     if (e.pointerType === 'mouse' && !locked()) {
       try { const p = el.requestPointerLock?.(); p?.catch?.(() => {}) } catch { /* no pointer lock here: dragging looks round */ }
@@ -273,8 +297,115 @@ export function createFirstPerson(o) {
     setTimeout(() => { if (on && mode !== 'leave' && document.hasFocus() && !document.hidden) leave() }, 80)
   })
 
+  // ---------- collision effects ----------
+  function emitImpact(imp, heavy = false) {
+    if (!o.emit || !imp) return
+    const sev = imp.severity
+    const sparks = heavy ? 22 : Math.round(5 + sev * 14)
+    o.emit.burst(imp.x, imp.y, imp.z, sparks, {
+      color: 0xffc44d, size: .7 + sev * .6, grow: -.3, life: .45 + sev * .4,
+      rise: 3 + sev * 4, speed: 5 + sev * 10, spread: .8, bright: true, alpha: 1,
+    })
+    const dust = heavy ? 16 : Math.round(2 + sev * 8)
+    o.emit.burst(imp.x, imp.y + .2, imp.z, dust, {
+      color: heavy ? 0x2e3034 : 0x565a60, size: 1.1 + sev * 1.1, grow: 3.5 + sev * 3,
+      life: .9 + sev * 1.2, rise: 2 + sev * 2.5, speed: 3 + sev * 6, spread: 1.1, alpha: .65,
+    })
+    if (heavy) {
+      o.emit.burst(imp.x, imp.y + .4, imp.z, 10, {
+        color: 0xdbe9f4, size: .55, grow: -.1, life: .75,
+        rise: 4, speed: 8, spread: 1.0, bright: true, alpha: .85,
+      })
+    }
+    if (!o.reduce && (heavy || imp.speed >= CRASH.minKmh + 8)) {
+      if (!debris) debris = createDebris(o.scene)
+      debris.burst(imp.x, imp.y, imp.z, imp.nx, imp.nz, heavy ? 22 : Math.round(4 + sev * 10), heavy ? 11 : 5 + sev * 5)
+    }
+  }
+  function handleImpact(imp) {
+    if (!imp || imp.speed < 6) return
+    const now = performance.now()
+    if (!o.reduce) shake = Math.max(shake, Math.min(1, imp.severity * (imp.fatal ? 1.2 : .85)))
+    if (imp.speed >= CRASH.minKmh && carModel) damageM5(carModel, imp, car.damage)
+    emitImpact(imp, imp.fatal)
+    if (imp.fatal || now - lastHitSfx > 160) {
+      lastHitSfx = now
+      o.hooks.onImpact?.(imp)
+    }
+    if (imp.fatal && mode === 'drive') {
+      if (inside) toggleView()
+      crashCam = createCrashCam(car, imp, o.reduce)
+      mode = 'crash'
+      timeScale = crashCam.timeScale
+      blend.t = 1
+      if (locked()) { letLock = true; document.exitPointerLock?.() }
+      keys.clear()
+      tell()
+    }
+  }
+  function emitSmoke(dt) {
+    if (!o.emit || !car || !carModel?.visible) return
+    const dmg = car.damage.total
+    if (dmg <= .35 && !car.crashed) return
+    const rate = car.crashed ? 16 : (dmg - .35) * 14
+    smokeAcc += dt * rate
+    while (smokeAcc >= 1) {
+      smokeAcc--
+      const fx = Math.cos(car.h), fz = -Math.sin(car.h)
+      const hx = car.x + fx * 1.55, hy = car.y + .85, hz = car.z + fz * 1.55
+      const dark = car.crashed || dmg > .7
+      o.emit.puff(hx, hy, hz, {
+        color: dark ? 0x383a3e : 0xb8bec6,
+        size: dark ? 1.4 : .9,
+        grow: dark ? 4.8 : 2.8,
+        life: dark ? 2.4 : 1.4,
+        rise: dark ? 2.8 : 2.0,
+        drift: 1.2, spread: .55, alpha: dark ? .62 : .42,
+      })
+    }
+  }
+  function emitWheelSpray(dt) {
+    if (!o.emit || !car || !carModel?.visible || car.crashed || inside) return
+    const spin = car.spin || 0
+    if (spin <= .1) return
+    const snow = (car.winter || 0) > .25
+    const loose = !snow && car.surface !== 'asphalt'
+    snowAcc += dt * (snow ? 18 + spin * 46 : 16 + spin * 42)
+    const fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
+    const jet = (snow ? 4.5 + spin * 8.5 : loose ? 4 + spin * 7 : 1.4 + spin * 3.2)
+    while (snowAcc >= 1) {
+      snowAcc--
+      const rear = Math.random() < (snow ? .75 : .88)
+      const ax = rear ? -1.75 : 1.05
+      const side = Math.random() < .5 ? -.88 : .88
+      const wx = car.x + fx * ax + rx * side
+      const wz = car.z + fz * ax + rz * side
+      const wy = car.y + .14
+      if (snow) {
+        o.emit.puff(wx, wy, wz, {
+          color: 0xeaf2fa, size: .5 + spin * .5, grow: 1.8 + spin * 1.3,
+          life: .45 + spin * .4, rise: 1.2 + spin * 1.8, drift: 1.4, spread: .22,
+          alpha: .55 + spin * .25, vx: -fx * jet + rx * side * 1.1, vz: -fz * jet + rz * side * 1.1,
+        })
+      } else if (loose) {
+        o.emit.puff(wx, wy, wz, {
+          color: 0xa29074, size: .55 + spin * .55, grow: 2.2 + spin * 1.6,
+          life: .6 + spin * .5, rise: 1.1 + spin * 1.6, drift: 1.3, spread: .26,
+          alpha: .5 + spin * .25, vx: -fx * jet + rx * side * .9, vz: -fz * jet + rz * side * .9,
+        })
+      } else {
+        // Thick white burnout tyre smoke on asphalt
+        o.emit.puff(wx, wy, wz, {
+          color: 0xe2e6ec, size: .7 + spin * .85, grow: 3.2 + spin * 2.8,
+          life: 1.1 + spin * 1.1, rise: 1.0 + spin * 1.6, drift: 1.5, spread: .3,
+          alpha: .42 + spin * .32, vx: -fx * jet + rx * side * .6, vz: -fz * jet + rz * side * .6,
+        })
+      }
+    }
+  }
+
   // ---------- every frame ----------
-  const _q = new THREE.Quaternion(), _p = new THREE.Vector3()
+  const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _rollAxis = new THREE.Vector3(0, 0, 1)
   // (the pose worked out this frame, before the blend from where the camera was)
   const eyes = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() }
   function frame(dt) {
@@ -294,44 +425,108 @@ export function createFirstPerson(o) {
     input.f = (held.has('fwd') ? 1 : 0) - (held.has('back') ? 1 : 0)
     input.s = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0)
     input.run = keys.fast
+    // Keep the player's parked M5 solid while walking on foot
+    if (mode === 'walk' && car && carModel?.visible) {
+      parkedBox.x = car.x; parkedBox.y = car.y; parkedBox.z = car.z
+      parkedBox.hx = Math.cos(car.h); parkedBox.hz = -Math.sin(car.h)
+      env.parkedCar = parkedBox
+    } else env.parkedCar = null
+
+    let simDt = dt
     if (mode === 'walk') {
       walkStep(me, input, dt, env)
       camera.position.set(me.x, me.eyeY, me.z)
       euler.set(me.pitch, me.yaw, 0)
       camera.quaternion.setFromEuler(euler)
-    } else {
+    } else if (mode === 'drive') {
       if (!held.has('fwd') && !held.has('back') && held.has('turnR')) input.f = .36
       input.handbrake = keys.fast
       env.wet = o.weather.wet
       env.winter = Math.max(o.winter(), o.weather.snow ?? 0)
       driveStep(car, input, dt, env)
-      // (the camera swings back behind the car a while after the mouse let go of it, once it moves)
-      if (performance.now() - mouseAt > 1500 && Math.abs(car.v) > 2) {
-        const k = 1 - Math.exp(-1.5 * dt)
-        chase.orbit -= Math.atan2(Math.sin(chase.orbit), Math.cos(chase.orbit)) * k
-        chase.tilt -= chase.tilt * k
-      }
-      if (!inside) {
-        chaseStep(chase, car, dt, env)
-        camera.position.set(chase.x, chase.y, chase.z)
-        camera.up.set(0, 1, 0)
-        camera.lookAt(_p.set(chase.tx, chase.ty, chase.tz))
+      if (car.impact) handleImpact(car.impact)
+      if (mode === 'drive') {
+        // (the camera swings back behind the car a while after the mouse let go of it, once it moves)
+        if (performance.now() - mouseAt > 1500 && Math.abs(car.v) > 2) {
+          const k = 1 - Math.exp(-1.5 * dt)
+          chase.orbit -= Math.atan2(Math.sin(chase.orbit), Math.cos(chase.orbit)) * k
+          chase.tilt -= chase.tilt * k
+        }
+        if (!inside) {
+          chaseStep(chase, car, dt, env)
+          camera.position.set(chase.x, chase.y, chase.z)
+          camera.up.set(0, 1, 0)
+          camera.lookAt(_p.set(chase.tx, chase.ty, chase.tz))
+        }
       }
     }
+    if (mode === 'crash') {
+      crashCamStep(crashCam, car, dt, env, o.reduce)
+      timeScale = crashCam.timeScale
+      simDt = dt * timeScale
+      driveStep(car, crashInput, simDt, env)
+      if (car.impact && car.impact.speed >= CRASH.minKmh) handleImpact(car.impact)
+      if (car.bounced) {
+        if (o.emit) o.emit.burst(car.x, car.y + .25, car.z, 14, { color: 0xffc44d, size: .75, grow: -.2, life: .45, rise: 2.5, speed: 7, spread: 1.2, bright: true, alpha: 1 })
+        o.hooks.onImpact?.({ speed: 28, severity: .45, fatal: false })
+      }
+      camera.position.set(crashCam.x, crashCam.y, crashCam.z)
+      camera.up.set(0, 1, 0)
+      camera.lookAt(_p.set(crashCam.tx, crashCam.ty, crashCam.tz))
+      if (crashCam.roll) camera.quaternion.multiply(_q.setFromAxisAngle(_rollAxis, crashCam.roll))
+      if (crashCam.shake > 0) {
+        const s = crashCam.shake * .22
+        camera.position.x += Math.sin(frames * 1.7) * s
+        camera.position.y += Math.cos(frames * 2.3) * s * .7
+      }
+    }
+    if (debris) debris.update(simDt, o.ground)
     if (car && carModel) {
       carModel.position.set(car.x, car.y, car.z)
       carModel.rotation.set(-car.roll, car.h, car.pitch)
-      poseM5(carModel, car.v * dt / CAR_SIZE, car.steer, mode === 'drive' && (input.handbrake || input.f * car.v < 0), mode === 'drive' ? car.box : null, o.night())
-      if (inside) {
+      const braking = mode === 'drive' && (input.handbrake || input.f * car.v < 0)
+      const reflect = braking && !inside && !carModel.userData.brokenRear && car.wet > .1 && car.surface === 'asphalt'
+      if (reflect) {
+        if (!reflection) { reflection = brakeReflection(); o.scene.add(reflection) }
+        const dx = Math.cos(car.h), dz = -Math.sin(car.h)
+        const x = car.x - 3.1 * dx, z = car.z - 3.1 * dz
+        const y = env.surface.at(x, z, car.y + 1)
+        reflection.position.set(x, y + .045, z)
+        reflection.rotation.set(0, car.h, Math.atan2(car.y - y, 3.1), 'YXZ')
+        reflection.material.opacity = car.wet * (.24 + .68 * o.night())
+      }
+      if (reflection) reflection.visible = reflect
+      const wheelSpeed = car.v < 0 ? car.v : car.wheelKmh / KMH
+      poseM5(carModel, wheelSpeed * simDt / CAR_SIZE, car.steer, braking, mode === 'drive' ? car.box : null, o.night())
+      emitSmoke(simDt)
+      emitWheelSpray(simDt)
+      if (inside && mode === 'drive') {
         interior.update(car, dt, o.night())
-        camera.position.set(-.26, 1.273, -.36).multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)
+        const gHead = o.reduce ? 0 : Math.max(0, Math.min(1, (car.gSmooth || 0) / 10)) * .025
+        const vib = o.reduce || !(car.spin > .15) ? 0 : Math.sin(frames * 2.7) * car.spin * .006
+        camera.position.set(-.26 - gHead, 1.273 + vib, -.36).multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)
         euler.set(-.22 - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
         camera.quaternion.copy(carModel.quaternion).multiply(_q.setFromEuler(euler))
       }
       beamY = car.y
-      headlights(carModel, mode === 'drive' ? o.night() : 0, 0, 0, beamHeight)
+      const lampOn = mode === 'drive' && !carModel.userData.brokenFront ? o.night() : 0
+      headlights(carModel, lampOn, 0, 0, beamHeight)
+    }
+    if (!o.reduce && mode === 'drive' && car.box.shiftKick) {
+      camera.translateZ(-car.box.shiftKick * (inside ? .016 : .055))
+    }
+    // Brief damped impact shake during driving
+    if (shake > 0 && mode === 'drive') {
+      const s = shake * (inside ? .09 : .2)
+      camera.position.x += Math.sin(frames * 2.1) * s
+      camera.position.y += Math.cos(frames * 2.9) * s * .7
+      shake = Math.max(0, shake - dt * 3.6)
     }
     eyes.pos.copy(camera.position); eyes.quat.copy(camera.quaternion)
+    // Subtle G-force FOV punch under smooth hard acceleration in chase view (no shift jump)
+    const driveFov = !o.reduce && mode === 'drive' && !inside && car
+      ? FOV.drive + Math.max(0, Math.min(1, (car.gSmooth || 0) / 10)) * 2.8
+      : FOV[mode]
     // the move from where the camera was
     if (blend.t < 1) {
       blend.t = blend.dur > 0 ? Math.min(1, blend.t + dt / blend.dur) : 1
@@ -339,8 +534,8 @@ export function createFirstPerson(o) {
       _q.copy(camera.quaternion)
       camera.position.lerpVectors(blend.pos, eyes.pos, k)
       camera.quaternion.slerpQuaternions(blend.quat, _q, k)
-      lens(FOV[mode], k)
-    } else lens(inside ? FOV.cockpit : FOV[mode], 1)
+      lens(driveFov, k)
+    } else lens(inside ? FOV.cockpit : mode === 'crash' && crashCam ? crashCam.fov : driveFov, 1)
     // Lamp glare falls away to the sides and cannot shine backwards
     // over the bonnet when the chase camera follows the car.
     if (mode === 'drive' && !inside) {
@@ -356,6 +551,7 @@ export function createFirstPerson(o) {
     camera.getWorldDirection(_v)
     lookAt.copy(camera.position).addScaledVector(_v, AHEAD)
     controls.target.copy(lookAt)
+    if (mode === 'crash' && crashCam?.done) leave()
     return true
   }
 
@@ -364,13 +560,16 @@ export function createFirstPerson(o) {
     toggleView,
     get active() { return on },
     get mode() { return on ? mode : null },
-    // (the car's speed in km/h while it is driven, else null)
-    get speed() { return on && mode === 'drive' ? car.v * KMH : null },
-    get audibleCar() { return on && mode !== 'leave' && carModel?.visible ? car : null },
+    get timeScale() { return on && mode === 'crash' ? timeScale : 1 },
+    // (Road speed stays stable during wheelspin)
+    get speed() { return on && mode === 'drive' ? Math.abs(car.v) * KMH : null },
+    get audibleCar() { return on && mode !== 'leave' && mode !== 'crash' && carModel?.visible && !car?.crashed ? car : null },
+    get visibleCar() { return on && car && carModel?.visible ? car : null },
     get engineDistance() {
       return mode === 'walk' && carModel?.visible ? Math.hypot(car.x - me.x, car.z - me.z) : 0
     },
     get driven() { return on && mode === 'drive' ? car : null },
+    skipCrash() { if (on && mode === 'crash' && crashCam && crashCam.t >= CRASH.skipAfter) leave() },
     wheel,
     enter,
     leave,
@@ -378,9 +577,9 @@ export function createFirstPerson(o) {
     frame,
     // for the tests and the dev tools: where the walker and the car are
     state: () => ({
-      on, mode, cockpit: inside, locked: locked(), blending: on && blend.t < 1,
+      on, mode, cockpit: inside, locked: locked(), blending: on && blend.t < 1, timeScale: on && mode === 'crash' ? timeScale : 1,
       me: me && { x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, blocked: me.blocked },
-      car: car && { x: car.x, y: car.y, z: car.z, h: car.h, v: car.v, slip: car.slip, surface: car.surface, grip: car.grip, blocked: car.blocked, shown: !!carModel?.visible },
+      car: car && { x: car.x, y: car.y, z: car.z, h: car.h, v: car.v, slip: car.slip, surface: car.surface, grip: car.grip, blocked: car.blocked, shown: !!carModel?.visible, crashed: car.crashed, damage: car.damage.total },
       solids: env?.solids.count ?? 0,
     }),
     // a walker's look (dx, dy in px), as the mouse would
