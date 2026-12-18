@@ -125,6 +125,23 @@ describe('the main map\'s junctions', () => {
     expect(steep.length).toBeLessThan(32)
   })
 
+  test('their kerb corners keep off the carriageways they join (no hooks across a slip road)', () => {
+    // (a slip road leaving at a slant and curving away met the through road's edge further out than the corner began:
+    // the curve ran back towards the junction across the slip road's lane before it turned out along it, a hook in the
+    // kerb and its line, K247 at n410)
+    const cut = []
+    for (const nd of junctions) {
+      for (const c of nodeShape(N, nd.id).corners ?? []) {
+        let worst = 0
+        for (const p of c.pts.slice(1, -1)) for (const id of [c.from, c.to]) { const sg = N.segs[id]; worst = Math.min(worst, nearestOn(sg.pts, p).d - (sg.w ?? TYPES[sg.type].w) / 2) }
+        if (worst < -1) cut.push(`${nd.id} ${c.from}->${c.to}`)
+      }
+    }
+    // (before: 20, among them n410's; what is left are Y forks at a shallow angle, where the corner is a long thin wedge)
+    expect(cut.filter(c => c.startsWith('n410 '))).toEqual([])
+    expect(cut.length).toBeLessThan(10)
+  })
+
   test('their kerb corners are rounded wide enough for a truck', () => {
     const radii = []
     for (const nd of junctions) {

@@ -20,6 +20,7 @@ import { CAR_SIZE } from './vehicles.js'
 import { nodeShape, segShape } from './roadgeom.js'
 import { ringMouths, FLARE_REACH } from './ringflare.js'
 import { createRoadFloor } from './roadfloor.js'
+import { onLots } from './lots.js'
 
 // ---------- shared helpers (the railway draws with them too) ----------
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
@@ -603,7 +604,12 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       // (the shoulder and verge draw in where the segment meets a junction, which lays its own asphalt there)
       const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
       // (and where its edge opens onto a junction's asphalt beside it, a merge or a slip road's mouth: the gaps above)
-      const { road, edge } = roadSurface(S, seg.type, { ground: gnd, taper: [seg.a, seg.b].map(nid => segsAt(N(), nid).length > 2), open })
+      // (drawn in at an end trimmed back to a junction's asphalt, or at a roundabout: not where it runs on through one,
+      // whose asphalt only opens one side, the gaps; and none where it runs onto a lot, which is laid over its end)
+      const taper = [seg.a, seg.b].map(nid => segsAt(N(), nid).length > 2 && (N().nodes[nid]?.kind !== 'plain' || (L.net.shapes[nid]?.trims?.[sid] ?? 1) > .01))
+      const lotted = runsOf(0, S.length, k => onLots(S[k].x, S[k].z, 1)).map(([k, j]) => [S[k].s - .5, S[Math.max(k, j - 1)].s + .5])
+      const opened = lotted.length ? { [-1]: [...open[-1], ...lotted], 1: [...open[1], ...lotted] } : open
+      const { road, edge } = roadSurface(S, seg.type, { ground: gnd, taper, open: opened })
       const m = new THREE.Mesh(road, M.carriage)
       m.receiveShadow = true
       g.add(m)
@@ -763,14 +769,13 @@ export function createRoadLayer(L, parent, cells = CELLS) {
         const types = [c.from, c.to].map(id => N().segs[id]?.type)
         const inset = types.includes('motorvag') ? .44 : types.includes('gata') ? 1.35 : .3
         if (!types.includes('grus') && !types.includes('sten')) {
-          // in from the edge, onto the asphalt (the side of the curve its fill's middle is on)
+          // in from the edge, onto the asphalt: the side of the curve its fill's middle is on, found where the curve
+          // bends most (its middle) and kept the same all along it (at its ends, running along the road it joins, the
+          // fill's middle can lie either side of its line, and a line turned there hooked back over the kerb)
           const fc = sh.fills.find(f => f.pts.includes(c.pts[1]))?.c ?? [nd.x, nd.z]
-          const P = c.pts.map(([x, z, y], k) => {
-            const a = c.pts[Math.max(0, k - 1)], b = c.pts[Math.min(c.pts.length - 1, k + 1)], t = [b[0] - a[0], b[1] - a[1]], tl = Math.hypot(...t) || 1
-            let n = [-t[1] / tl, t[0] / tl]
-            if ((fc[0] - x) * n[0] + (fc[1] - z) * n[1] < 0) n = [-n[0], -n[1]]
-            return [x + n[0] * inset, z + n[1] * inset, y]
-          })
+          const nAt = k => { const a = c.pts[Math.max(0, k - 1)], b = c.pts[Math.min(c.pts.length - 1, k + 1)], t = [b[0] - a[0], b[1] - a[1]], tl = Math.hypot(...t) || 1; return [-t[1] / tl, t[0] / tl] }
+          const km = c.pts.length >> 1, nm = nAt(km), hand = (fc[0] - c.pts[km][0]) * nm[0] + (fc[1] - c.pts[km][1]) * nm[1] < 0 ? -1 : 1
+          const P = c.pts.map(([x, z, y], k) => { const n = nAt(k); return [x + n[0] * inset * hand, z + n[1] * inset * hand, y] })
           white.through(P, .16)
         }
         const o = lp.length / 3
@@ -829,11 +834,12 @@ export function createRoadLayer(L, parent, cells = CELLS) {
         const [ax, az] = flat[o + a], [bx, bz] = flat[o + b], [qx, qz] = flat[o + c]
         tris.push(...((bx - ax) * (qz - az) - (bz - az) * (qx - ax) > 0 ? [o + a, o + c, o + b] : [o + a, o + b, o + c]))
       }
-      // (the edge line: .25 to .45 out from the kerb arc, as the ring's is in from its edge; the lip down from the arc)
+      // (the edge line: .35 to .55 out from the kerb arc, as the ring's is in from its edge, so the two meet in line where
+      // the arc meets the ring; the lip down from the arc)
       const off = (p, r) => { const dx = p[0] - sd.f[0], dz = p[1] - sd.f[1], l = Math.hypot(dx, dz); return [sd.f[0] + dx / l * r, sd.f[1] + dz / l * r] }
       const R = Math.hypot(sd.arc[0][0] - sd.f[0], sd.arc[0][1] - sd.f[1])
       for (let i = 0; i < sd.arc.length - 1; i++) {
-        const p = sd.arc[i], q = sd.arc[i + 1], [a0, a1, b0, b1] = [off(p, R + .25), off(p, R + .45), off(q, R + .25), off(q, R + .45)]
+        const p = sd.arc[i], q = sd.arc[i + 1], [a0, a1, b0, b1] = [off(p, R + .35), off(p, R + .55), off(q, R + .35), off(q, R + .55)]
         line.push([a0[0], p[2] + .03, a0[1]], [a1[0], p[2] + .03, a1[1]], [b1[0], q[2] + .03, b1[1]], [a0[0], p[2] + .03, a0[1]], [b1[0], q[2] + .03, b1[1]], [b0[0], q[2] + .03, b0[1]])
         lipP.push([p[0], p[2] + .02, p[1]], [q[0], q[2] + .02, q[1]], [q[0], q[2] - 1.2, q[1]], [p[0], p[2] + .02, p[1]], [q[0], q[2] - 1.2, q[1]], [p[0], p[2] - 1.2, p[1]])
       }
@@ -859,13 +865,21 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     // the segment that comes in at angle a round the ring, if one does
     const arms = segsAt(N(), nd.id)
     const inArm = a => arms.find(seg => seg.pts.some(([x, z]) => Math.abs(Math.hypot(x - cx, z - cz) - ro) < 2.5 && Math.abs(Math.atan2(Math.sin(Math.atan2(z - cz, x - cx) - a), Math.cos(Math.atan2(z - cz, x - cx) - a))) < 3.2 / ro))
-    for (let k = 0; k < 96; k++) {
-      const a0 = k / 96 * Math.PI * 2, a1 = (k + 1) / 96 * Math.PI * 2, am = (a0 + a1) / 2, arm = inArm(-am), st = arm && streetOf(arm.id)
-      if (arm && k % 2 && !hideable(st)) continue
-      if (!arm && inMouth(-am)) continue
+    // (a piece of the line from a0 to a1, angles as RingGeometry's: round the other way from the world's x to z)
+    const piece = (a0, a1) => {
       const geo = new THREE.RingGeometry(outer - .1, outer + .1, 2, 1, a0, a1 - a0).rotateX(-Math.PI / 2), pos = geo.attributes.position
       for (let i = 0; i < pos.count; i++) pos.setXYZ(i, cx + pos.getX(i), y0 + .03, cz + pos.getZ(i))
-      if (arm && k % 2) (fills[st] ??= []).push(geo); else dash.push(geo)
+      return geo
+    }
+    // (where each flare meets the ring, in those angles: the line stops there exactly, not at the end of the piece that
+    // holds it, which ran on beside the flare's own line, a jog in the kerb's line)
+    const TAU = Math.PI * 2, cuts = mouths.flatMap(m => m.sides.map(sd => ((-sd.aRing % TAU) + TAU) % TAU))
+    for (let k = 0; k < 96; k++) {
+      const a0 = k / 96 * TAU, a1 = (k + 1) / 96 * TAU, am = (a0 + a1) / 2, arm = inArm(-am), st = arm && streetOf(arm.id)
+      if (arm && k % 2 && !hideable(st)) continue
+      if (arm) { const geo = piece(a0, a1); if (k % 2) (fills[st] ??= []).push(geo); else dash.push(geo); continue }
+      const at = [a0, ...cuts.filter(c => c > a0 + 1e-4 && c < a1 - 1e-4).sort((x, y) => x - y), a1]
+      for (let i = 0; i < at.length - 1; i++) if (!inMouth(-(at[i] + at[i + 1]) / 2)) dash.push(piece(at[i], at[i + 1]))
     }
     for (const [parts, mat] of [[top, M.ringTop], [lip, M.lip], [[...paint, ...dash.map(q => q.toNonIndexed())], M.ringPaint]]) {
       const geo = merge(parts)

@@ -1,10 +1,10 @@
 // Snigel (issue #316): the lot levelled at its roundabout's height, so Snigels infart runs level from the ring to the lot;
-// the price sign wholly on the lot's green island
+// the price sign wholly on the lot's green island; its asphalt reaching right to the rectangle that clips the infart
 import './canvas-stub.js'
 import { describe, test, expect, beforeAll } from 'bun:test'
 import { buildMain } from './mainmap.js'
-import { SNIGEL_YARD, ROAD_UP, snigelLevel } from '../src/world/land.js'
-import { SIGN } from '../src/world/sites.js'
+import { SNIGEL_YARD, SNIGEL_TANK, ROAD_UP, snigelLevel } from '../src/world/land.js'
+import { SIGN, snigel } from '../src/world/sites.js'
 
 describe('Snigel', () => {
   let M
@@ -20,6 +20,21 @@ describe('Snigel', () => {
     const ys = Object.values(M.N.segs).filter(s => s.name === 'Snigels infart' || s.pts?.some(q => l.line.some(r => Math.hypot(r[0] - q[0], r[1] - q[1]) < .01))).flatMap(s => s.pts.map(q => q[2])).filter(y => y != null)
     expect(ys.length).toBeGreaterThan(2)
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(.3)
+  })
+  test('its asphalt reaches the edges of the rectangle the roads under it are clipped to (no strip of ground at the infart)', () => {
+    // (the lot's clip is its top's bounding box, kit.js lotMesh; the apron's rounded corners slid out past its edge once
+    // stretched that box 0.11 past where the asphalt along the infart ended, and the ground showed between them)
+    let top = null
+    snigel(M.L).traverse(o => { if (!top && o.isMesh && o.material?.polygonOffset) top = o })
+    top.geometry.computeBoundingBox()
+    const b = top.geometry.boundingBox, [x0, , z0, z1] = SNIGEL_TANK.lot, [, ax1] = SNIGEL_TANK.apron
+    expect(b.min.x).toBeCloseTo(x0, 3); expect(b.max.x).toBeCloseTo(ax1, 3)
+    expect(b.min.z).toBeCloseTo(z0, 3); expect(b.max.z).toBeCloseTo(z1, 3)
+    // (and along the infart, the apron's asphalt runs right out to that edge)
+    const P = top.geometry.attributes.position
+    let reach = -Infinity
+    for (let k = 0; k < P.count; k++) if (Math.abs(P.getZ(k) - 1) < 2) reach = Math.max(reach, P.getX(k))
+    expect(reach).toBeCloseTo(b.max.x, 3)
   })
   test('the price sign wholly on the green island (its legs and boards turned 45°: 1.94 each way)', () => {
     const [x0, x1, z0, z1] = SNIGEL_YARD.grass[0], r = 1.94

@@ -171,12 +171,17 @@ function throughShape(out, nd, list, { p, q, ang }) {
     // whichever segment's edge it meets ahead of the node (u along the arm, v along that segment)
     const r = right(o.d), hits = [-1, 1].map(sg => {
       const A = [C[0] + r[0] * o.h * sg, C[1] + r[1] * o.h * sg]
+      // (the corner on that side goes round onto the segment that runs away from the arm on that side: for an arm that
+      // leaves at a slant, its edges meet the through road's on the same side of the node, and the wide side's corner
+      // belongs on the other segment, not hooked back onto the near one)
       let best = null
+      const away = e => e.X.d[0] * r[0] * sg + e.X.d[1] * r[1] * sg > 0
       for (const e of edges) {
         const E = [C[0] + e.n[0] * h, C[1] + e.n[1] * h], mm = meet(A, o.d, E, e.X.d)
         if (!mm) continue
         const cand = { sg, e, u: mm[0], v: mm[1] }
-        if (!best || (cand.v >= -.01) > (best.v >= -.01) || ((cand.v >= -.01) === (best.v >= -.01) && cand.u < best.u)) best = cand
+        const rank = c => (away(c.e) ? 2 : 0) + (c.v >= -.01 ? 1 : 0)
+        if (!best || rank(cand) > rank(best) || (rank(cand) === rank(best) && cand.u < best.u)) best = cand
       }
       return best ?? { sg, e: edges[1], u: 0, v: 0 }
     })
@@ -196,13 +201,28 @@ function throughShape(out, nd, list, { p, q, ang }) {
     const corner = x => {
       const { X, n } = x.e, v = Math.max(0, x.v), E = [C[0] + n[0] * h, C[1] + n[1] * h]
       const K = [E[0] + X.d[0] * v, E[1] + X.d[1] * v]
-      const sP = Math.min(v + fi, lenOf(X.seg.pts) - .5), { P, dP } = edgeAt(X, n, sP)
-      x.sP = sP
-      const Q = row[x.sg < 0 ? 0 : 1], pts = [P]
+      const Q = row[x.sg < 0 ? 0 : 1], qd = outDir(o.seg, nd.id, Math.max(0, trim - 1.5)), end = lenOf(X.seg.pts) - .5
+      let sP = Math.min(v + fi, end), { P, dP } = edgeAt(X, n, sP)
       // (the control point where the through road's edge, as it runs at P, meets the arm's edge: on a road that curves
-      // away from the node a straight line from the node would put it off the asphalt, and the corner would spike out)
-      const back = [-dP[0], -dP[1]], qd = outDir(o.seg, nd.id, Math.max(0, trim - 1.5)), mk = meet(P, back, Q, [-qd[0], -qd[1]])
-      if (mk && mk[0] > 0 && mk[1] > 0) { K[0] = P[0] + back[0] * mk[0]; K[1] = P[1] + back[1] * mk[0] }
+      // away from the node a straight line from the node would put it off the asphalt, and the corner would spike out.
+      // Where they meet further out than the arm's first direction said (a slip road leaving at a slant and curving
+      // away), P goes out to fi past that too: else the curve ran back towards the node from P before it turned out
+      // along the arm, a hook in the kerb and its line)
+      let mk = null
+      for (let k = 0; k < 3; k++) {
+        mk = meet(P, [-dP[0], -dP[1]], Q, [-qd[0], -qd[1]])
+        if (!mk || mk[1] <= 0 || mk[0] >= fi - .1 || sP >= end) break
+        sP = Math.min(sP + fi - mk[0], end)
+        ;({ P, dP } = edgeAt(X, n, sP))
+      }
+      x.sP = sP
+      const pts = [P], back = [-dP[0], -dP[1]]
+      if (mk && mk[0] > 0 && mk[1] > 0) {
+        // (and no further back than Q itself lies: where P could not go out far enough, its segment too short, a control
+        // point behind Q would turn the curve back towards the node before it went out to Q)
+        const k = Math.max(0, Math.min(mk[0], (Q[0] - P[0]) * back[0] + (Q[1] - P[1]) * back[1]))
+        K[0] = P[0] + back[0] * k; K[1] = P[1] + back[1] * k
+      }
       for (let s = 1; s < 10; s++) {
         const f = s / 10, g = 1 - f
         pts.push([g * g * P[0] + 2 * g * f * K[0] + f * f * Q[0], g * g * P[1] + 2 * g * f * K[1] + f * f * Q[1], lerp(P[2], Q[2], f)])

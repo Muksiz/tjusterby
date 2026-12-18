@@ -239,6 +239,9 @@ function drape(L, [x0, x1, z0, z1], color, st = .5, lift = .14, [toW, at] = [dep
       const gx = sh(lx + .2, lz) - sh(lx - .2, lz), gz = sh(lx, lz + .2) - sh(lx, lz - .2), g = Math.hypot(gx, gz) || 1
       lx -= d * gx / g; lz -= d * gz / g
     }
+    // (and never out past its rectangle: the lot's clip (kit.js lotMesh) is its top's bounding box, and a corner slid out
+    // past the edge would stop the roads that run into it short of where its asphalt begins, a strip of ground between)
+    lx = Math.min(x1, Math.max(x0, lx)); lz = Math.min(z1, Math.max(z0, lz))
     for (let k = 0, d; k < 4 && (d = rd(lx, lz)) < ED; k++) {
       const gx = rd(lx + .2, lz) - rd(lx - .2, lz), gz = rd(lx, lz + .2) - rd(lx, lz - .2), g = Math.hypot(gx, gz) || 1
       lx += (ED - d) * gx / g; lz += (ED - d) * gz / g
@@ -558,20 +561,22 @@ export function snigelApron(x, z) {
 // the price sign: on the lot's green island behind the canopy (land.js SNIGEL_YARD.grass[0]), at its +x end, wholly on it
 // (its legs and boards, turned 45°, reach 1.94 each way)
 export const SIGN = [9.8, -8.4]
-function snigel(L) {
+export function snigel(L) {
   const g = new THREE.Group()
     const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK, X = SNIGEL_PUMPS.X, { shop: { c: [sx, sz], size: [sw, sd] }, disc, grass } = SNIGEL_YARD
   // (a grass island: a light kerb round it, the grass just inside and above it)
-  const KERB = 0xc9c6bd, GRASS = 0x7fae55
+  // (the lot's asphalt: in the light the roads' textured asphalt shows in, so the forecourt and Snigels infart, which runs
+  // on into it from the roundabout, read as one surface, not a pale slab laid over the road)
+  const KERB = 0xc9c6bd, GRASS = 0x7fae55, TARMAC = 0x5c5d5f
   const island = ([x0, x1, z0, z1]) => [part(box(x1 - x0, .2, z1 - z0), KERB, { x: (x0 + x1) / 2, y: ROAD_UP - .05, z: (z0 + z1) / 2 }),
     part(box(x1 - x0 - .5, .2, z1 - z0 - .5), GRASS, { x: (x0 + x1) / 2, y: ROAD_UP - .03, z: (z0 + z1) / 2 })]
   // the lot west of the forecourt and the strip along its front, and the forecourt itself (drawn over the end of r23,
   // which runs on into it just under its top: MAT.lot): asphalt lanes, grass between them (SNIGEL_YARD)
   g.add(lotMesh(merge([
-    drape(L, T.lot, 0x8c8e8d, .5, ROAD_UP, [snigelAt, SITES.snigel], null, true),
+    drape(L, T.lot, TARMAC, .5, ROAD_UP, [snigelAt, SITES.snigel], null, true),
     // the apron east of the lot, between it and Snigels infart (SNIGEL_TANK.apron): the road's own width (TYPES.vag), the
     // tankers turning off it and onto it inside the lot (land.js snigelTankWays); on the ground levelled under it
-    drape(L, T.apron, 0x8c8e8d, .5, ROAD_UP, [snigelAt, SITES.snigel], snigelApron),
+    drape(L, T.apron, TARMAC, .5, ROAD_UP, [snigelAt, SITES.snigel], snigelApron),
     ...grass.flatMap(island),
     part(cyl(disc, disc, .2, 40), KERB, { x: sx, y: ROAD_UP - .05, z: sz }), part(cyl(disc - .25, disc - .25, .2, 40), GRASS, { x: sx, y: ROAD_UP - .03, z: sz }),
     // (and on it, so they show over it: the pump islands, the raggare's meet bays, the tanks' lids in their yellow box)
