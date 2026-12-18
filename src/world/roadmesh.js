@@ -5,10 +5,10 @@
 // The layer can rebuild what an edit touched (update), show and hide a street's meshes, and light up segments (the
 // road tool's highlight). Also the drawing helpers the railway shares (samplesOf, extrude, bridges, trimToBoard).
 import * as THREE from 'three/webgpu'
-import { attribute, materialColor, mix, positionWorld, smoothstep, texture, vec2 } from 'three/tsl'
+import { attribute, materialColor, mix, positionWorld, smoothstep, texture, vec3 } from 'three/tsl'
 import { gravelTile } from './gravel.js'
 import { asphalt as drawAsphalt, normalOf } from './asphalt.js'
-import { roadSurface, SURFACED } from './roadsurface.js'
+import { roadSurface, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurface.js'
 import { standardMat } from './material.js'
 import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
@@ -233,7 +233,10 @@ function mats() {
     gravel: gravelMaterial(),
     // a junction's own asphalt, the road through it's (plain: no lines), under the roads that meet there
     node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, paved(standardMat({ map: roadTexture(k), roughness: .88, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))])),
-    ringTop: paved(standardMat({ map: roadTexture('road'), roughness: .88, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })),
+    // (a country road's or the motorway's junction, a roundabout's top and a turning circle: the carriageway's own asphalt,
+    // roadsurface.js asphaltLook, under the roads that meet there; a street's junction keeps its picture, node above)
+    junction: paved(worn(.9, -3)),
+    ringTop: paved(worn(.9, -4)),
     lip: lip(0x585a5c), lipE18: lip(0x4d5054), lipGravel: lip(0x8a7a5c), lipCobble: lip(0x6e6a64),
     white: paint(0xefefe6), yellow: paint(0xe9c444),
     median: paved(standardMat({ color: 0x6d7a5a, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })),
@@ -251,15 +254,15 @@ function mats() {
   // (a roundabout's own: the roads under it are clipped away inside it, kit.js clipRing)
   MATS.ringTop.userData.noLotClip = true
   MATS.ringPaint.userData.noLotClip = true
-  // Use the same world-space asphalt as the junction. The gravel texel
+  // Use the same world-space asphalt as the junction (roadsurface.js asphaltLook). The gravel texel
   // breaks up the fade so the boundary follows the stones and wheel tracks.
   const approach = MATS.gravel.clone()
   const t = attribute('gravelShare', 'float')
   const share = smoothstep(.08, .92, t.add(materialColor.r.sub(.35).mul(.22)))
-  approach.colorNode = mix(texture(MATS.node.road.map, positionWorld.xz.div(vec2(5, 24))), materialColor, share)
+  approach.colorNode = mix(texture(MATS.junction.map, positionWorld.xz.mul(UV)).mul(vec3(...asphaltTone())), materialColor, share)
   MATS.approach = approach
   // (the surfaces a road lays, the ground as drawn kept under them: roadfloor.js)
-  for (const m of [MATS.carriage, MATS.verge, MATS.cobble, MATS.cobbleNode, MATS.gravel, MATS.approach, MATS.ringTop, ...Object.values(MATS.surface), ...Object.values(MATS.node)]) m.userData.surface = true
+  for (const m of [MATS.carriage, MATS.verge, MATS.cobble, MATS.cobbleNode, MATS.gravel, MATS.approach, MATS.ringTop, MATS.junction, ...Object.values(MATS.surface), ...Object.values(MATS.node)]) m.userData.surface = true
   return MATS
 }
 
@@ -516,6 +519,34 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     const rows = S.map(p => p.row), len = S[S.length - 1].s, own = streetOf(sid)
     // (its lanes' cells for the snow on them, roadsnow.js: tagged on its meshes once drawn, snowTag)
     g.userData.snow = { S, half: h, base: cells.addSeg(sid, S, h) }
+    // the painted lines, broken where the map says (beside a merge lane)
+    const edge = { [-1]: [[0, len]], 1: [[0, len]] }, dashed = { [-1]: [], 1: [] }
+    const sOf = ([x, z]) => { let bs = 0, bd = 1e18; for (let i = 0; i < S.length - 1; i++) { const a = S[i], b = S[i + 1], dx = b.x - a.x, dz = b.z - a.z, ll = dx * dx + dz * dz, u = ll ? clamp(((x - a.x) * dx + (z - a.z) * dz) / ll, 0, 1) : 0, d = (x - a.x - u * dx) ** 2 + (z - a.z - u * dz) ** 2; if (d < bd) { bd = d; bs = lerp(a.s, b.s, u) } } return { s: bs, d: Math.sqrt(bd) } }
+    for (const b of N().marks ?? []) {
+      if (b.street !== seg.street) continue
+      const A = sOf(b.from), B = sOf(b.to)
+      if (A.d > T.w * 1.5 && B.d > T.w * 1.5) continue
+      const a = Math.min(A.s, B.s), c = Math.max(A.s, B.s)
+      if (c - a < .1) continue
+      const k = S.reduce((bi, p, i) => Math.hypot(p.x - b.ref[0], p.z - b.ref[1]) < Math.hypot(S[bi].x - b.ref[0], S[bi].z - b.ref[1]) ? i : bi, 0)
+      const side = (b.ref[0] - S[k].x) * S[k].rx + (b.ref[1] - S[k].z) * S[k].rz > 0 ? 1 : -1
+      edge[side] = without(edge[side], a, c)
+      if (b.what === 'dash') dashed[side].push(...dashes(a, c, 1.5, 1.5))
+    }
+    // and open where another road joins this one at a junction it runs through (roadgeom.js: the node's gaps)
+    const open = { [-1]: [], 1: [] }
+    for (const nid of [seg.a, seg.b]) for (const gp of L.net.shapes[nid]?.gaps ?? []) {
+      if (gp.seg !== sid) continue
+      const A = sOf(gp.a), B = sOf(gp.b)
+      if (A.d > h + 2 && B.d > h + 2) continue
+      const k = S.reduce((bi, p, i) => Math.hypot(p.x - gp.ref[0], p.z - gp.ref[1]) < Math.hypot(S[bi].x - gp.ref[0], S[bi].z - gp.ref[1]) ? i : bi, 0)
+      const side = (gp.ref[0] - S[k].x) * S[k].rx + (gp.ref[1] - S[k].z) * S[k].rz > 0 ? 1 : -1
+      const a = Math.max(0, Math.min(A.s, B.s) - .2), c = Math.min(len, Math.max(A.s, B.s) + .2)
+      if (c - a < .1) continue
+      edge[side] = without(edge[side], a, c)
+      open[side].push([a, c])
+    }
+    const isOpen = (sg, s) => open[sg].some(([a, c]) => s > a && s < c)
     // the surface
     if (seg.type === 'grus') {
       // sampled for humps and potholes; a crown in the middle and two sunken wheel tracks
@@ -569,7 +600,8 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     } else if (SURFACED.has(seg.type)) {
       // (the shoulder and verge draw in where the segment meets a junction, which lays its own asphalt there)
       const gnd = (x, z) => Math.max(L.height(x, z), L.groundY ? L.groundY(x, z) : -Infinity)
-      const { road, edge } = roadSurface(S, seg.type, { ground: gnd, taper: [seg.a, seg.b].map(nid => segsAt(N(), nid).length > 2) })
+      // (and where its edge opens onto a junction's asphalt beside it, a merge or a slip road's mouth: the gaps above)
+      const { road, edge } = roadSurface(S, seg.type, { ground: gnd, taper: [seg.a, seg.b].map(nid => segsAt(N(), nid).length > 2), open })
       const m = new THREE.Mesh(road, M.carriage)
       m.receiveShadow = true
       g.add(m)
@@ -582,34 +614,6 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     // Central Borgå bridges (Mannerheimgatan & Alexandersgatan) use detailed custom 3D structures (porvoobridges.js)
     const customBridge = seg.street === 'Alexandersgatan' || seg.street === 'Mannerheimgatan' || seg.street === 'Västra Mannerheimleden'
     if (T.kind !== 'ramp' && !customBridge) bridges(L, S, h, g, own)
-    // the painted lines, broken where the map says (beside a merge lane)
-    const edge = { [-1]: [[0, len]], 1: [[0, len]] }, dashed = { [-1]: [], 1: [] }
-    const sOf = ([x, z]) => { let bs = 0, bd = 1e18; for (let i = 0; i < S.length - 1; i++) { const a = S[i], b = S[i + 1], dx = b.x - a.x, dz = b.z - a.z, ll = dx * dx + dz * dz, u = ll ? clamp(((x - a.x) * dx + (z - a.z) * dz) / ll, 0, 1) : 0, d = (x - a.x - u * dx) ** 2 + (z - a.z - u * dz) ** 2; if (d < bd) { bd = d; bs = lerp(a.s, b.s, u) } } return { s: bs, d: Math.sqrt(bd) } }
-    for (const b of N().marks ?? []) {
-      if (b.street !== seg.street) continue
-      const A = sOf(b.from), B = sOf(b.to)
-      if (A.d > T.w * 1.5 && B.d > T.w * 1.5) continue
-      const a = Math.min(A.s, B.s), c = Math.max(A.s, B.s)
-      if (c - a < .1) continue
-      const k = S.reduce((bi, p, i) => Math.hypot(p.x - b.ref[0], p.z - b.ref[1]) < Math.hypot(S[bi].x - b.ref[0], S[bi].z - b.ref[1]) ? i : bi, 0)
-      const side = (b.ref[0] - S[k].x) * S[k].rx + (b.ref[1] - S[k].z) * S[k].rz > 0 ? 1 : -1
-      edge[side] = without(edge[side], a, c)
-      if (b.what === 'dash') dashed[side].push(...dashes(a, c, 1.5, 1.5))
-    }
-    // and open where another road joins this one at a junction it runs through (roadgeom.js: the node's gaps)
-    const open = { [-1]: [], 1: [] }
-    for (const nid of [seg.a, seg.b]) for (const gp of L.net.shapes[nid]?.gaps ?? []) {
-      if (gp.seg !== sid) continue
-      const A = sOf(gp.a), B = sOf(gp.b)
-      if (A.d > h + 2 && B.d > h + 2) continue
-      const k = S.reduce((bi, p, i) => Math.hypot(p.x - gp.ref[0], p.z - gp.ref[1]) < Math.hypot(S[bi].x - gp.ref[0], S[bi].z - gp.ref[1]) ? i : bi, 0)
-      const side = (gp.ref[0] - S[k].x) * S[k].rx + (gp.ref[1] - S[k].z) * S[k].rz > 0 ? 1 : -1
-      const a = Math.max(0, Math.min(A.s, B.s) - .2), c = Math.min(len, Math.max(A.s, B.s) + .2)
-      if (c - a < .1) continue
-      edge[side] = without(edge[side], a, c)
-      open[side].push([a, c])
-    }
-    const isOpen = (sg, s) => open[sg].some(([a, c]) => s > a && s < c)
     // a skirt down each edge, the asphalt's colour, into the ground (only down to a bridge deck's underside on a bridge;
     // none where the edge is open onto other asphalt, a merge lane's inner edge, and it lies on the ground)
     for (const side of [0, 1]) {
@@ -745,8 +749,11 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
       geo.setIndex(idx)
-      geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
-      const m = new THREE.Mesh(geo, gravel ? M.gravel : cobble ? M.cobbleNode : M.node[nk]); m.receiveShadow = true
+      // (a country road's or the motorway's: the carriageway's asphalt, shaded by its own slope; the others flat up)
+      const plain = !gravel && !cobble && nk !== 'gata'
+      if (plain) asphaltLook(geo, nk === 'e18')
+      else geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
+      const m = new THREE.Mesh(geo, gravel ? M.gravel : cobble ? M.cobbleNode : plain ? M.junction : M.node[nk]); m.receiveShadow = true
       g.add(m)
       // the edge lines round its corners, and the asphalt's lip down into the ground round them
       const white = painter(M.white), lp = [], li = []
@@ -859,7 +866,9 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       if (arm && k % 2) (fills[st] ??= []).push(geo); else dash.push(geo)
     }
     for (const [parts, mat] of [[top, M.ringTop], [lip, M.lip], [[...paint, ...dash.map(q => q.toNonIndexed())], M.ringPaint]]) {
-      const m = new THREE.Mesh(merge(parts), mat); m.receiveShadow = true; g.add(m)
+      const geo = merge(parts)
+      if (mat === M.ringTop) asphaltLook(geo)
+      const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m)
     }
     for (const [st, gs] of Object.entries(fills)) {
       const m = new THREE.Mesh(merge(gs.map(q => q.toNonIndexed())), M.ringPaint)
@@ -880,7 +889,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
   // road comes in) and the asphalt's lip down into the ground
   function drawTurn(nd, g) {
     const { r, at: [cx, cz], dir } = nd.turn, y = nd.y
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), M.ringTop)
+    const disc = new THREE.Mesh(asphaltLook(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), false, cx, cz), M.ringTop)
     disc.position.set(cx, y, cz); disc.receiveShadow = true; g.add(disc)
     const lip = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1.2, 48, 1, true), M.lip)
     lip.position.set(cx, y - .62, cz); lip.receiveShadow = true; g.add(lip)

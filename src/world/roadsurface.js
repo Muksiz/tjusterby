@@ -9,7 +9,7 @@ import * as THREE from 'three/webgpu'
 // the road types drawn here (the rest, gravel, cobbles and streets with their kerbs, keep their own look)
 export const SURFACED = new Set(['vag', 'ramp', 'motorvag'])
 
-const UV = .42                    // one texture tile covers 1 / UV units
+export const UV = .42             // one texture tile covers 1 / UV units
 const ACROSS = [0, .19, .35, .5, .65, .81, 1]   // where the columns are across the carriageway
 // the asphalt's tint over the grey texture, in each column (the edges lighter, the wheel tracks darker), the
 // motorway's a little darker; a repaired patch is darker still
@@ -84,9 +84,11 @@ const geometry = out => {
 //   ground(x, z): the ground's height
 //   taper: [a, b]: whether the start and the end meet a junction (the shoulder and verge draw in, so they do not lie
 //     over the junction's own asphalt)
+//   open: { [-1]: [[s0, s1], ...], 1: [...] }: where an edge (left -1, right 1) opens onto a junction's asphalt beside it
+//     (roadmesh.js: the node's gaps): no shoulder or verge there, drawn in over TAPER either side
 //   thinned: leave out the samples the surface does not need (false: a row of vertices on every sample, for tests)
 // → { road, edge }: the carriageway's and the shoulders' and verges' geometry (edge: null where there are none)
-export function roadSurface(S, type, { ground, taper = [true, true], thinned = true, tolerance = TOLERANCE } = {}) {
+export function roadSurface(S, type, { ground, taper = [true, true], open = null, thinned = true, tolerance = TOLERANCE } = {}) {
   const road = { pos: [], col: [], uv: [], idx: [] }, edge = { pos: [], col: [], uv: [], idx: [] }
   const len = S[S.length - 1].s, dark = type === 'motorvag' ? MOTORWAY : 1
   // a patch of repair: three samples in thirty-seven, as the old country roads have
@@ -112,9 +114,18 @@ export function roadSurface(S, type, { ground, taper = [true, true], thinned = t
     const p = S[i], up = p.y - ground(p.x, p.z), t = Math.min(taper[0] ? p.s : Infinity, taper[1] ? len - p.s : Infinity)
     return shares[i] = clamp01(1 - (up - BRIDGE_UP) / .8) * clamp01(t / TAPER)
   }
+  // (and on a side where the edge opens onto a junction's asphalt: none in the opening, drawn in over TAPER either side)
+  const opening = (sg, i) => {
+    let k = 1
+    for (const [a, c] of open?.[sg] ?? []) {
+      const s = S[i].s, d = s < a ? a - s : s > c ? s - c : 0
+      if (d / TAPER < k) k = d / TAPER
+    }
+    return k
+  }
   const out = (sg, d, dy, tint) => ({
     at: i => {
-      const { e, dx, dz } = side(sg, i), k = share(i), x = e[0] + dx * d * k, z = e[2] + dz * d * k
+      const { e, dx, dz } = side(sg, i), k = share(i) * opening(sg, i), x = e[0] + dx * d * k, z = e[2] + dz * d * k
       // (the verge follows the ground, a hair above it: in a cutting it climbs the bank, on an embankment it dives)
       const y = dy === null ? Math.max(ground(x, z) + .13, e[1] - .6) : e[1] + dy
       return [x, k ? y : e[1] - .012, z]
@@ -133,3 +144,21 @@ export function roadSurface(S, type, { ground, taper = [true, true], thinned = t
   }
   return { road: geometry(road), edge: geometry(edge) }
 }
+
+// A junction's, a roundabout's or a turning circle's asphalt (roadmesh.js) the same as the carriageway's: the asphalt
+// picture laid on it in world space at the carriageway's scale, its vertex colour the carriageway's middle (the
+// motorway's a shade darker: e18), and its normals from its own slope. (dx, dz): where its local origin lies.
+export function asphaltLook(geo, e18 = false, dx = 0, dz = 0) {
+  const pos = geo.attributes.position, n = pos.count, uv = new Float32Array(n * 2), col = new Float32Array(n * 3)
+  const [r, g, b] = rgb(TONE[3], e18 ? MOTORWAY : 1)
+  for (let i = 0; i < n; i++) {
+    uv[i * 2] = (pos.getX(i) + dx) * UV; uv[i * 2 + 1] = (pos.getZ(i) + dz) * UV
+    col[i * 3] = r; col[i * 3 + 1] = g; col[i * 3 + 2] = b
+  }
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  geo.computeVertexNormals()
+  return geo
+}
+// the carriageway's middle tone, linear rgb (the gravel's blend into a junction: roadmesh.js approach)
+export const asphaltTone = (e18 = false) => rgb(TONE[3], e18 ? MOTORWAY : 1)

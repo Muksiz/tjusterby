@@ -2,7 +2,8 @@
 // carries the tints in its vertex colours; the shoulder and verge beside it follow the ground, lie down on a bridge and
 // draw in where the segment meets a junction. And the asphalt picture it is drawn over (asphalt.js).
 import { test, expect, describe } from 'bun:test'
-import { roadSurface, SURFACED } from '../src/world/roadsurface.js'
+import * as THREE from 'three/webgpu'
+import { roadSurface, SURFACED, asphaltLook, UV } from '../src/world/roadsurface.js'
 import { asphalt, normalOf } from '../src/world/asphalt.js'
 
 // a straight road along +x from (0, 0) to (len, 0), w wide, samples every 1.5; the right-hand side is +z
@@ -90,6 +91,36 @@ describe('the shoulder and the verge', () => {
     expect(reach(0)).toBeCloseTo(2.5, 5)
     expect(reach(1.5)).toBeLessThan(reach(30))
     expect(reach(30)).toBeCloseTo(4.6, 5); expect(reach(60)).toBeCloseTo(4.6, 5)
+  })
+
+  test('none where an edge opens onto a junction\'s asphalt beside it, drawn in either side, the other edge as it was', () => {
+    // (the right edge open from 24 to 36: a slip road's mouth)
+    const { edge } = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], open: { [-1]: [], 1: [[24, 36]] }, thinned: false })
+    const right = x => Math.max(...at(edge, x).map(p => p[0])), left = x => Math.min(...at(edge, x).map(p => p[0]))
+    for (const x of [24, 30, 36]) expect(right(x)).toBeCloseTo(2.5, 5)
+    expect(right(22.5)).toBeGreaterThan(2.5); expect(right(22.5)).toBeLessThan(4.6)
+    expect(right(15)).toBeCloseTo(4.6, 5); expect(right(45)).toBeCloseTo(4.6, 5)
+    for (const x of [15, 30, 45]) expect(left(x)).toBeCloseTo(-4.6, 5)
+  })
+})
+
+describe('a junction\'s asphalt', () => {
+  test('wears the carriageway\'s picture at its scale, its middle tone, and is shaded by its own slope', () => {
+    // (a fan sloping up 1 in 5 along x, round a middle at (100, 200))
+    const pos = [100, 10, 200], idx = []
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, x = Math.cos(a) * 6, z = Math.sin(a) * 6; pos.push(100 + x, 10 + x / 5, 200 + z) }
+    for (let k = 0; k < 8; k++) idx.push(0, 1 + (k + 1) % 8, 1 + k)
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx)
+    asphaltLook(geo)
+    const plain = roadSurface(road(), 'vag', { ground: () => 10, thinned: false }).road, mid = 5 * 7 + 3   // (the middle column, a sample off the patches of repair)
+    expect(geo.attributes.uv.getX(0)).toBeCloseTo(100 * UV, 4); expect(geo.attributes.uv.getY(0)).toBeCloseTo(200 * UV, 4)
+    for (let c = 0; c < 3; c++) expect(geo.attributes.color.array[c]).toBeCloseTo(plain.attributes.color.array[mid * 3 + c], 5)
+    // (the normal leans back down the slope, as the road's do on a hill)
+    expect(geo.attributes.normal.getY(0)).toBeGreaterThan(.95)
+    expect(geo.attributes.normal.getX(0)).toBeLessThan(-.1)
+    const dark = asphaltLook(geo.clone(), true)
+    expect(dark.attributes.color.array[0]).toBeLessThan(geo.attributes.color.array[0])
   })
 })
 
