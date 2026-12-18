@@ -21,7 +21,7 @@ import { amberGlow, flareTex, noPick, beamMat, lampMat, headlights, beamPair, be
 import { carStreaks, carStreakMat } from './glints.js'
 import { wet } from './seasons.js'
 import { trainKinds, trainLength, freightKind, carOffsets, PITCH, HALF } from '../assets/vehicles/train.js'
-import { carModel } from '../assets/vehicles/car.js'
+import { ROAD_MODELS, roadModel, carModel } from '../assets/vehicles/car.js'
 import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMBER_AT, TAIL_AT, HEAD_AT, cruiserAmber, cruiserTail, CRUISER_BEAM } from '../assets/vehicles/cruiser.js'
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { airliner } from '../assets/vehicles/airliner.js'
@@ -1978,14 +1978,16 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // a share of them are old cars, with warm lamps (TONE); the raggare's are all old
   const ro = rng(102)
   for (const c of cars) c.old = !!c.ragg || (c.spare || c.job ? rc() : ro()) < OLD_SHARE
-  // The two models (car.js carModel): the old cars the Oktania, with warm halogen lamps, the modern ones the Bassat, with
-  // white LEDs. Each model's paint (tinted per car), rest (in its own colours) and tail lamps stand on one matrix buffer of
-  // its own, with the other model's cars kept at zero in it: a car is the one model all its life (c.old). The beams and
-  // the wet streaks stand on one buffer for all (carBeam's)
+  // The models (car.js ROAD_MODELS): the old cars the Oktania, with warm halogen lamps, the modern ones the Bassat or the
+  // Busaru, with white LEDs (c.mi, picked once: roadModel). Each model's paint (tinted per car), rest (in its own colours)
+  // and tail lamps stand on one matrix buffer of its own, with the other models' cars kept at zero in it: a car is the one
+  // model all its life. The beams and the wet streaks stand on one buffer for all (carBeam's)
+  const rm = rng(103)
+  for (const c of cars) c.mi = roadModel(c.old, c.spare || c.job ? rc() : rm())
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
   const BLINK_HZ = 1.5, BLINK_MAT = standardMat({ color: 0xffa020, emissive: 0xff8a00, emissiveIntensity: 3, roughness: .4, side: THREE.DoubleSide })
-  const MODS = [false, true].map(old => {
-    const M = carModel(old), paint = new THREE.InstancedMesh(M.paint, MAT.vcShiny, cars.length)
+  const MODS = ROAD_MODELS.map(({ M }) => {
+    const paint = new THREE.InstancedMesh(M.paint, MAT.vcShiny, cars.length)
     const rest = new THREE.InstancedMesh(M.rest, MAT.vcShiny, cars.length), rear = new THREE.InstancedMesh(M.lamps.rear, MAT.red, cars.length)
     for (let i = 0; i < cars.length; i++) paint.setMatrixAt(i, ZERO)
     rest.instanceMatrix = rear.instanceMatrix = paint.instanceMatrix
@@ -1999,19 +2001,20 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     blink.frustumCulled = false; blink.userData.dynamic = true; blink.raycast = noPick
     return { M, paint, rest, rear, blink, front: M.head.x, lamp: [M.head.x, M.head.y] }
   })
-  const modOf = c => MODS[c.old ? 1 : 0]
-  // the front lamps: the old cars' (warm, the Oktania's) and the modern ones' (white, the Bassat's), each car in one and
-  // hidden in the others, and each dimmed to parking lights (a car standing in its bay, c.pk past half: see beam.js PARK)
-  const carLampMs = [false, true].flatMap(park => [false, true].map(old => new THREE.InstancedMesh(carModel(old).lamps.front, lampMat(old, park), cars.length)))
+  const modOf = c => MODS[c.mi]
+  // the front lamps: each model's, the old one's warm and the modern ones' white, each car in one and hidden in the
+  // others, and each dimmed to parking lights (a car standing in its bay, c.pk past half: see beam.js PARK)
+  const NM = ROAD_MODELS.length
+  const carLampMs = [false, true].flatMap(park => ROAD_MODELS.map(({ M, old }) => new THREE.InstancedMesh(M.lamps.front, lampMat(old, park), cars.length)))
   // (each car's matrix in the one it shows (c.lampAt), the others' kept at zero: written again only when it changes)
   const carLampF = { setMatrixAt: (i, m) => {
-    const c = cars[i], at = (c.pk > .5 ? 2 : 0) + (c.old ? 1 : 0)
+    const c = cars[i], at = (c.pk > .5 ? NM : 0) + c.mi
     if (c.lampAt !== at) { if (c.lampAt >= 0) carLampMs[c.lampAt].setMatrixAt(i, ZERO); c.lampAt = at }
     carLampMs[at].setMatrixAt(i, m)
   } }
   for (const l of carLampMs) for (let i = 0; i < cars.length; i++) l.setMatrixAt(i, ZERO)
   for (const l of carLampMs) { l.frustumCulled = false; l.userData.dynamic = true } // (each holds hidden instances at the origin)
-  // (the beams: as the modern cars' lamps lie, near enough for both)
+  // (the beams: as the Bassat's lamps lie, near enough for all)
   const HEAD = carModel(false).head
   const carBeamMat = beamMat(), carBeam = new THREE.InstancedMesh(beamInstanced(beamPair(HEAD.x, HEAD.z), carBeamMat, cars.length), carBeamMat, cars.length); carBeam.raycast = noPick; carBeam.visible = false; carBeam.frustumCulled = false
   // a car's beam: its tone, put out as it parks (additive: darker is dimmer)

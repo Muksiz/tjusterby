@@ -6,7 +6,7 @@ import S from './bassat.shapes.js'
 
 // the paint (white, tinted per car)
 export const paint = merge([
-  part(shape(S.paint1), 0xffffff, { x: -.005, y: .792, z: 0 }), // obj_0, 0xff00ff in Tinkercad
+  part(shape(S.paint1), 0xffffff, { x: -.005, y: .792, z: 0 }), // obj_14, 0xff00ff in Tinkercad
 ])
 
 // the second paint (white, tinted per car): none
@@ -14,22 +14,22 @@ export const paint2 = null
 
 // the body, in its own colours
 export const rest = merge([
-  part(shape(S.body1), 0xbfc7cc, { x: 2.361, y: .707, z: 0 }), // obj_9
-  part(shape(S.body2), 0xdde2e4, { x: 2.346, y: .407, z: 0 }), // obj_10
-  part(shape(S.body3), 0x2b2e31, { x: 2.145, y: .481, z: 0 }), // obj_6
-  part(shape(S.body4), 0x2b2e31, { x: 1.522, y: .343, z: 0 }), // obj_11
-  part(shape(S.body5), 0xa7adb1, { x: 1.522, y: .343, z: 0 }), // obj_12
-  part(shape(S.body6), 0x2b2e31, { x: -.648, y: 1.129, z: 0 }), // obj_1
-  part(shape(S.body7), 0x2b2e31, { x: -1.389, y: .343, z: 0 }), // obj_13
-  part(shape(S.body8), 0xa7adb1, { x: -1.389, y: .343, z: 0 }), // obj_14
-  part(shape(S.body9), 0x2b2e31, { x: -2.25, y: .812, z: 0 }), // obj_4
-  part(shape(S.body10), 0xbfc7cc, { x: -2.339, y: .813, z: 0 }), // obj_5
+  part(shape(S.body1), 0xbfc7cc, { x: 2.361, y: .707, z: 0 }), // obj_7
+  part(shape(S.body2), 0xdde2e4, { x: 2.346, y: .407, z: 0 }), // obj_8
+  part(shape(S.body3), 0x2b2e31, { x: 2.145, y: .481, z: 0 }), // obj_4
+  part(shape(S.body4), 0x2b2e31, { x: 1.522, y: .343, z: 0 }), // obj_9
+  part(shape(S.body5), 0xa7adb1, { x: 1.522, y: .343, z: 0 }), // obj_10
+  part(shape(S.body6), 0x2b2e31, { x: -.648, y: 1.108, z: 0 }), // obj_13
+  part(shape(S.body7), 0x2b2e31, { x: -1.389, y: .343, z: 0 }), // obj_11
+  part(shape(S.body8), 0xa7adb1, { x: -1.389, y: .343, z: 0 }), // obj_12
+  part(shape(S.body9), 0x2b2e31, { x: -2.25, y: .812, z: 0 }), // obj_2
+  part(shape(S.body10), 0xbfc7cc, { x: -2.339, y: .813, z: 0 }), // obj_3
 ])
 
 // the headlights
 export const front = merge([
-  part(shape(S.head1), 0xffffff, { x: 2.229, y: .708, z: -.773 }), // obj_7_1
-  part(shape(S.head2), 0xffffff, { x: 2.229, y: .708, z: .774 }), // obj_7_2
+  part(shape(S.head1), 0xffffff, { x: 2.229, y: .708, z: -.773 }), // obj_5_1
+  part(shape(S.head2), 0xffffff, { x: 2.229, y: .708, z: .774 }), // obj_5_2
 ])
 
 // the daytime running lights (dimmer than the headlights): none
@@ -43,15 +43,15 @@ export const sign = null
 
 // the tail lights
 export const rear = merge([
-  part(shape(S.tail1), 0xff0000, { x: -2.275, y: .812, z: 0 }), // obj_3
+  part(shape(S.tail1), 0xff0000, { x: -2.275, y: .812, z: 0 }), // obj_1
 ])
 
 // the indicators: orange groups with a lamp at an end (each side's turn signals, the side repeaters with them)
 export const indicators = merge([
-  part(shape(S.blink1), 0xff8000, { x: 2.229, y: .674, z: -.773 }), // obj_8_2
-  part(shape(S.blink2), 0xff8000, { x: 2.229, y: .674, z: .774 }), // obj_8_1
-  part(shape(S.blink3), 0xff8000, { x: -2.293, y: .77, z: -.66 }), // obj_2_1
-  part(shape(S.blink4), 0xff8000, { x: -2.293, y: .77, z: .689 }), // obj_2_2
+  part(shape(S.blink1), 0xff8000, { x: 2.229, y: .674, z: -.773 }), // obj_6_1
+  part(shape(S.blink2), 0xff8000, { x: 2.229, y: .674, z: .774 }), // obj_6_2
+  part(shape(S.blink3), 0xff8000, { x: -2.293, y: .77, z: -.66 }), // obj_0_1
+  part(shape(S.blink4), 0xff8000, { x: -2.293, y: .77, z: .689 }), // obj_0_2
 ])
 
 // the side markers: orange groups with no lamp at an end: none
