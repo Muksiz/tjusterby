@@ -1,10 +1,13 @@
-// Pooled 3D crash debris (painted M5 body shards, black trim/splitter pieces, and headlight glass):
+// Pooled 3D crash debris (painted M5/Supra body shards, black trim/splitter pieces, and headlight glass):
 // one InstancedMesh draw call, built lazily on first impact, hidden when idle, zero GC per frame.
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 
 const MAX = 48
-const COLORS = [0x087663, 0x087663, 0x0b0e12, 0x151a21, 0x22262e, 0xc3ccd6, 0xdbe9f4]
+const PALETTES = {
+  m5: [0x087663, 0x087663, 0x0b0e12, 0x151a21, 0x22262e, 0xc3ccd6, 0xdbe9f4],
+  supra: [0x72c5f4, 0x72c5f4, 0x0b0e12, 0x151a21, 0x22262e, 0xc8d2dc, 0xdbe9f4],
+}
 const GRAVITY = 16
 
 export function createDebris(scene) {
@@ -20,7 +23,7 @@ export function createDebris(scene) {
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
   for (let i = 0; i < MAX; i++) {
     mesh.setMatrixAt(i, ZERO)
-    mesh.setColorAt(i, new THREE.Color(COLORS[i % COLORS.length]))
+    mesh.setColorAt(i, new THREE.Color(PALETTES.m5[i % PALETTES.m5.length]))
   }
   mesh.instanceMatrix.needsUpdate = true
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
@@ -35,7 +38,8 @@ export function createDebris(scene) {
   const col = new THREE.Color()
   let next = 0, alive = 0
 
-  function burst(x, y, z, nx, nz, count, speed = 8) {
+  function burst(x, y, z, nx, nz, count, speed = 8, kind = 'm5') {
+    const colors = PALETTES[kind] ?? PALETTES.m5
     for (let k = 0; k < count; k++) {
       const p = items[next]
       next = (next + 1) % MAX
@@ -58,7 +62,7 @@ export function createDebris(scene) {
       p.sz = .5 + Math.random() * 1.15
       p.age = 0
       p.life = 2.6 + Math.random() * 2.2
-      col.setHex(COLORS[(next + k) % COLORS.length])
+      col.setHex(colors[(next + k) % colors.length])
       mesh.setColorAt((next + MAX - 1) % MAX, col)
     }
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true

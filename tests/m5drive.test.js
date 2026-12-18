@@ -770,3 +770,102 @@ describe('manual paddle shifting and cruise control (issue #363)', () => {
     }
   })
 })
+
+describe('driving feel upgrades: body roll, rev-limiter bounce, trail braking, lift-off turn-in & exhaust pops (issue #366)', () => {
+  test('cornering produces opposite body roll left vs right, with heavier M5 leaning more than stiffer Supra', () => {
+    function cornerRoll(kind, steer) {
+      const car = createCar(0, 0, 0, 0, kind)
+      car.v = 18
+      for (let i = 0; i < 45; i++) driveStep(car, { f: .4, s: steer }, DT, env)
+      return car.roll
+    }
+    const m5Left = cornerRoll('m5', -1), m5Right = cornerRoll('m5', 1)
+    const supraLeft = cornerRoll('supra', -1), supraRight = cornerRoll('supra', 1)
+    // Turning left pushes the roof right (negative roll); turning right pushes left (positive roll)
+    expect(m5Left).toBeLessThan(-.02)
+    expect(m5Right).toBeGreaterThan(.02)
+    expect(m5Left).toBeCloseTo(-m5Right, 4)
+    expect(Math.abs(supraLeft)).toBeGreaterThan(.015)
+    expect(Math.abs(m5Left)).toBeGreaterThan(Math.abs(supraLeft))
+    expect(supraLeft).toBeCloseTo(-supraRight, 4)
+  })
+
+  test('manual rev limiter bounces RPM and load at redline and pops when the exhaust is hot', () => {
+    for (const [kind, spec] of [['m5', M5], ['supra', SUPRA]]) {
+      const car = createCar(0, 0, 0, 0, kind)
+      const b = car.box
+      b.rnd = () => .2
+      b.heat = .85
+      driveKey(b, 'KeyR')
+      // Drive into 1st-gear redline and hold pinned for ~1.5 s
+      for (let i = 0; i < 180; i++) driveStep(car, { f: 1, s: 0 }, DT, env)
+      const bangsBefore = b.bangs
+      let minRpm = Infinity, maxRpm = 0, minLoad = 1, maxLoad = 0
+      for (let i = 0; i < 60; i++) {
+        driveStep(car, { f: 1, s: 0 }, DT, env)
+        minRpm = Math.min(minRpm, b.rpm)
+        maxRpm = Math.max(maxRpm, b.rpm)
+        minLoad = Math.min(minLoad, b.load)
+        maxLoad = Math.max(maxLoad, b.load)
+      }
+      expect(b.gear).toBe(1)
+      expect(maxRpm - minRpm).toBeGreaterThan(80)
+      expect(maxRpm).toBeLessThanOrEqual(spec.redline)
+      expect(maxLoad - minLoad).toBeGreaterThan(.35)
+      expect(b.bangs).toBeGreaterThan(bangsBefore)
+    }
+  })
+
+  test('lift-off after acceleration tucks the nose in tighter, and trail braking / lift-off rotate the rear with stability control off', () => {
+    for (const kind of ['m5', 'supra']) {
+      const coast = createCar(0, 0, 0, 0, kind)
+      const lifted = createCar(0, 0, 0, 0, kind)
+      coast.v = lifted.v = 18
+      // Pre-load recent throttle history on lifted car
+      lifted.box.history = .95
+      for (let i = 0; i < 20; i++) {
+        driveStep(coast, { f: 0, s: 1 }, DT, env)
+        driveStep(lifted, { f: 0, s: 1 }, DT, env)
+      }
+      expect(Math.abs(lifted.h)).toBeGreaterThan(Math.abs(coast.h))
+
+      // With stability control OFF, trail braking into a corner induces controllable rear rotation
+      const safe = createCar(0, 0, 0, 0, kind)
+      const trail = createCar(0, 0, 0, 0, kind)
+      trail.box.dsc = 1
+      safe.v = trail.v = 22
+      for (let i = 0; i < 24; i++) {
+        driveStep(safe, { f: -1, s: 1 }, DT, env)
+        driveStep(trail, { f: -1, s: 1 }, DT, env)
+      }
+      expect(Math.abs(trail.slip)).toBeGreaterThan(Math.abs(safe.slip) + .02)
+    }
+  })
+
+  test('hot aggressive downshifts pop the exhaust and trigger a short burble on both cars while cool downshifts stay quiet', () => {
+    for (const [kind, spec] of [['m5', M5], ['supra', SUPRA]]) {
+      const hot = createBox(() => .25, kind)
+      hot.manual = true
+      hot.gear = 3
+      hot.heat = .85
+      hot.rpm = rpmAt(85, 3, spec)
+      boxStep(hot, 85, 0, DT)
+      driveKey(hot, 'KeyQ')
+      boxStep(hot, 85, 0, DT)
+      expect(hot.gear).toBe(2)
+      expect(hot.bangs).toBeGreaterThan(0)
+      expect(hot.overrun).toBeGreaterThan(0)
+
+      const cold = createBox(() => .25, kind)
+      cold.manual = true
+      cold.gear = 3
+      cold.heat = .2
+      cold.rpm = rpmAt(85, 3, spec)
+      boxStep(cold, 85, 0, DT)
+      driveKey(cold, 'KeyQ')
+      boxStep(cold, 85, 0, DT)
+      expect(cold.gear).toBe(2)
+      expect(cold.bangs).toBe(0)
+    }
+  })
+})

@@ -132,7 +132,7 @@ export function createBackfire(tips) {
       if (!on && !lit) return
       lit = on
       const grow = (.76 + .42 * night) * energy
-      const brightness = (.087 + .85 * night) * energy
+      const brightness = (.16 + .80 * night) * energy
       for (let i = 0; i < count; i++) {
         fireAt(out, i, age, n, tips, energy)
         at.setXYZ(i, out[0], out[1], out[2])
