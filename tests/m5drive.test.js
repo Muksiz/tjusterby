@@ -518,6 +518,135 @@ describe('manual paddle shifting and cruise control (issue #363)', () => {
     }
   })
 
+  test('manual standstill allows M2 start (blocking M3–M8 like ZF 8HP) with gentler dry launch and cleaner snow traction', () => {
+    for (const kind of ['m5', 'supra']) {
+      const car = createCar(0, 0, 0, 0, kind)
+      const b = car.box
+      driveKey(b, 'KeyR')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(1)
+
+      // At 0 km/h, E selects M2, further E taps are blocked (cannot start in M3–M8), Q returns to M1
+      driveKey(b, 'KeyE')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(2)
+      for (let k = 0; k < 6; k++) {
+        driveKey(b, 'KeyE')
+        driveStep(car, { f: 0, s: 0 }, DT, env)
+      }
+      expect(b.gear).toBe(2)
+      driveKey(b, 'KeyQ')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(1)
+
+      // Launch from 0 km/h in M2 holds 2nd under throttle and pulls slower 0–55 than M1 on dry asphalt
+      const run55 = startGear => {
+        const c = createCar(0, 0, 0, 0, kind)
+        driveKey(c.box, 'KeyR')
+        if (startGear === 2) {
+          driveKey(c.box, 'KeyE')
+          driveStep(c, { f: 0, s: 0 }, DT, env)
+          expect(c.box.gear).toBe(2)
+        }
+        let t = 0
+        while (c.v * KMH < 55 && t < 8) {
+          driveStep(c, { f: 1, s: 0 }, DT, env)
+          if (startGear === 2) expect(c.box.gear).toBe(2)
+          t += DT
+        }
+        return t
+      }
+      expect(run55(2)).toBeGreaterThan(run55(1) + .25)
+
+      // On snow with stability control off, M2 start avoids the wheelspin of M1 under moderate gas
+      const snowRun = startGear => {
+        const c = createCar(0, 0, 0, 0, kind)
+        const track = { ...env, winter: 1 }
+        c.box.dsc = 1
+        driveKey(c.box, 'KeyR')
+        if (startGear === 2) {
+          driveKey(c.box, 'KeyE')
+          driveStep(c, { f: 0, s: 0 }, DT, track)
+        }
+        let maxSpin = 0
+        for (let i = 0; i < 90; i++) {
+          driveStep(c, { f: .55, s: 0 }, DT, track)
+          maxSpin = Math.max(maxSpin, c.spin)
+        }
+        return maxSpin
+      }
+      expect(snowRun(2)).toBeLessThan(snowRun(1) * .25)
+
+      // Switching back to automatic at standstill resets M2 to D1
+      driveKey(b, 'KeyE')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(2)
+      driveKey(b, 'KeyR')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.manual).toBe(false)
+      expect(b.gear).toBe(1)
+    }
+  })
+
+  test('gear selection strongly affects acceleration, turbo boost, G-force feel and short-shift pace on both cars', () => {
+    for (const [kind, spec] of [['m5', M5], ['supra', SUPRA]]) {
+      // Rolling 80 -> 130 km/h in fixed gears M3..M8 slows monotonically, with M8 > 3x slower than M3
+      const times = [], peakG = [], peakDrive = []
+      for (let g = 3; g <= 8; g++) {
+        const c = createCar(0, 0, 0, 0, kind)
+        driveKey(c.box, 'KeyR')
+        c.v = 80 / KMH
+        c.box.gear = g
+        c.box.rpm = rpmAt(80, g, spec)
+        let t = 0, maxG = 0, maxD = 0
+        while (c.v * KMH < 130 && t < 25) {
+          driveStep(c, { f: 1, s: 0 }, DT, env)
+          maxG = Math.max(maxG, c.gSmooth)
+          maxD = Math.max(maxD, c.box.drive)
+          t += DT
+        }
+        times.push(t)
+        peakG.push(maxG)
+        peakDrive.push(maxD)
+      }
+      for (let i = 1; i < times.length; i++) {
+        expect(times[i]).toBeGreaterThan(times[i - 1])
+        expect(peakG[i]).toBeLessThan(peakG[i - 1])
+      }
+      expect(times[5]).toBeGreaterThan(times[0] * 3.5)
+      expect(peakDrive[5]).toBeLessThan(peakDrive[0] * .5)
+
+      // Lugging in 8th at 60 km/h builds noticeably less turbo boost than pulling in 2nd
+      const boostAt = gear => {
+        const c = createCar(0, 0, 0, 0, kind)
+        driveKey(c.box, 'KeyR')
+        c.v = 60 / KMH
+        c.box.gear = gear
+        c.box.rpm = rpmAt(60, gear, spec)
+        for (let i = 0; i < 45; i++) {
+          c.v = 60 / KMH
+          driveStep(c, { f: 1, s: 0 }, DT, env)
+        }
+        return c.box.boost
+      }
+      expect(boostAt(8)).toBeLessThan(boostAt(2) * .65)
+
+      // Shifting early at 3,000 RPM is substantially slower 0 -> 180 km/h than shifting near peak power
+      const pace180 = shiftRpm => {
+        const c = createCar(0, 0, 0, 0, kind)
+        driveKey(c.box, 'KeyR')
+        let t = 0
+        while (c.v * KMH < 180 && t < 35) {
+          if (rpmAt(c.v * KMH, c.box.gear, spec) >= shiftRpm && c.box.gear < 8) driveKey(c.box, 'KeyE')
+          driveStep(c, { f: 1, s: 0 }, DT, env)
+          t += DT
+        }
+        return t
+      }
+      expect(pace180(3000)).toBeGreaterThan(pace180(spec.shiftUp) + 5)
+    }
+  })
+
   test('in automatic mode single-clicking Q/E jumps cruise control by 10 km/h and clamps to valid speeds', () => {
     const car = createCar(0, 0, 0, 0, 'supra')
     const b = car.box

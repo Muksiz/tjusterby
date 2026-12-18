@@ -604,7 +604,7 @@ function moveStep(car, input, dt, env) {
   }
   car.accel = a
   // Smooth G-force feel that ignores brief torque dips during gear shifts so the car and camera never jerk on shifts
-  const steadyDrive = b.drive > 0 || !pedal ? b.pedal : 0
+  const steadyDrive = !pedal ? 0 : (b.steadyDrive ?? b.drive)
   const steadyDemand = crashed ? 0 : carAccel(pedal, v, steadyDrive * (b.launch ? 1.075 : 1) * dmgPull, C)
   const steadyA = hand ? 0 : clamp(steadyDemand, -limit, limit)
   car.gSmooth += (steadyA - car.gSmooth) * (1 - Math.exp(-dt * 4.5))

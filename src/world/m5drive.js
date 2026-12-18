@@ -17,6 +17,8 @@ export const M5 = {
   shiftScale: .99, rise: 3.2, shiftBase: 3050, kickWait: .14, exhaustGain: 1,
   top: 305, final: 3.15, wheel: 2.32, idle: 750, redline: 7200, shiftUp: 7000, kickdown: 6300, downIdle: 1600,
   downBrake: 2800, launch: 3200, settle: .3, overrun: 1.5,
+  // Torque/power curve anchors (RPM): off-boost ramp -> flat torque plateau -> peak power -> slight top-end taper
+  spoolEnd: 2400, minTorque: .40, plateauEnd: 4750, powerPeak: 5450, taperStart: 6650, rpmBase: 4950, motorBase: 4900,
   // mass with a driver (kg), power at the wheels (W), the most the tyres take from a standstill (m/s²),
   // rolling resistance (N) and air drag (N per (m/s)²)
   mass: 2510, power: 449e3, grip: 8.52, roll: 250, drag: .44,
@@ -27,6 +29,7 @@ export const SUPRA = {
   shiftScale: 1, rise: 2.55, shiftBase: 2550, kickWait: .17, exhaustGain: 1.15,
   top: 285, final: 3.15, wheel: 2.12, idle: 750, redline: 7000, shiftUp: 6750, kickdown: 6000, downIdle: 1550,
   downBrake: 2800, launch: 3200, settle: .24, overrun: 1.65,
+  spoolEnd: 2300, minTorque: .35, plateauEnd: 4650, powerPeak: 5350, taperStart: 6450, rpmBase: 4900, motorBase: 0,
   mass: 1570, power: 222e3, grip: 8.02, roll: 175, drag: .35,
 }
 
@@ -38,15 +41,56 @@ export const rpmAt = (kmh, gear, spec = M5) => {
   return Math.abs(kmh) / 3.6 / S.wheel * S.ratios[Math.max(1, gear) - 1] * S.final * 60
 }
 
+const unit = x => Math.min(1, Math.max(0, x))
+
+// Normalized ICE torque curve (1.0 across the mid-range plateau, tapering above plateauEnd so
+// power = torque * rpm / rpmBase climbs to 1.0 across [powerPeak, taperStart] and eases gently to redline).
+function iceTorque(rpm, S) {
+  if (rpm <= S.spoolEnd) {
+    const u = unit((rpm - S.idle) / (S.spoolEnd - S.idle))
+    return S.minTorque + (1 - S.minTorque) * u * u * (3 - 2 * u)
+  }
+  if (rpm <= S.plateauEnd) return 1
+  const lowP = S.plateauEnd / S.rpmBase
+  const p = rpm <= S.powerPeak
+    ? lowP + (1 - lowP) * unit((rpm - S.plateauEnd) / (S.powerPeak - S.plateauEnd))
+    : rpm <= S.taperStart ? 1
+    : 1 - .06 * unit((rpm - S.taperStart) / (S.redline - S.taperStart))
+  return p * S.rpmBase / rpm
+}
+
+// Gearbox-integrated electric motor (M5): constant torque from 0 RPM to motorBase, constant power above.
+const motorTorque = (rpm, S) => rpm <= S.motorBase ? 1 : S.motorBase / rpm
+
+// Effective engine speed including torque-converter stall slip at standing starts (1st and 2nd).
+const converterRpm = (rpm, gear, S) => Math.max(rpm, gear === 1 ? 2400 : gear === 2 ? 1700 : S.idle)
+
+// Full-throttle tractive acceleration (m/s²) available in a forward gear at road speed kmh (capped by tyre grip).
+export function gearTractive(kmh, gear, spec = M5) {
+  const S = drivetrain(spec)
+  const v = Math.abs(kmh) / 3.6
+  if (!(gear > 0)) return Math.min(S.grip, S.power / (S.mass * Math.max(v, 1)))
+  const g = Math.min(S.ratios.length, Math.max(1, gear))
+  const ratio = S.ratios[g - 1]
+  const rpm = rpmAt(kmh, g, S)
+  const effRpm = converterRpm(rpm, g, S)
+  const convSlip = g === 2 && rpm < 1700 ? .70 + .30 * (rpm / 1700) : 1
+  const scale = (S.power / S.mass) * (60 * S.final / S.wheel) * ratio * convSlip
+  const iceW = iceTorque(effRpm, S) / S.rpmBase
+  const aWheel = S.hybrid
+    ? scale * (.78 * iceW + .22 * motorTorque(effRpm, S) / S.motorBase)
+    : scale * iceW
+  return Math.min(S.grip, aWheel)
+}
+
 // Tractive effort scales with the pedal. Drag and rolling resistance do not.
-export function pull(kmh, pedal = 1, spec = M5) {
+export function pull(kmh, pedal = 1, spec = M5, gear = 0) {
   const S = drivetrain(spec)
   if (kmh >= S.top && pedal >= .999) return 0
   const v = Math.abs(kmh) / 3.6
-  return pedal * Math.min(S.grip, S.power / (S.mass * Math.max(v, 1))) - (S.roll + S.drag * v * v) / S.mass
+  return pedal * gearTractive(kmh, gear, S) - (S.roll + S.drag * v * v) / S.mass
 }
 
-const unit = x => Math.min(1, Math.max(0, x))
 export const CRUISE_MIN = 10
 export const CRUISE_STEP = 10
 const CRUISE_HOLD_DELAY = .22
@@ -177,7 +221,7 @@ export function cruisePedal(b, kmh, dt) {
     return 0
   }
   const vm = Math.max(1, target / 3.6)
-  const maxTractive = Math.min(S.grip, S.power / (S.mass * vm))
+  const maxTractive = gearTractive(kmh, b.gear > 0 ? b.gear : 0, S)
   const resist = (S.roll + S.drag * vm * vm) / S.mass
   const eq = resist / Math.max(.01, maxTractive)
   const ff = eq / (S.hybrid ? .78 : .7)
@@ -194,7 +238,7 @@ export const createBox = (rnd = Math.random, spec = 'm5') => {
     cruise: 0, cruiseHold: 0, cruiseHoldT: 0, cruiseHeld: false, cruiseAcc: 0, cruiseI: 0,
     kick: 0, corner: 0,
     charge: S.hybrid ? .8 : 0, boost: 0, motor: 0, regen: 0, cut: 0, shiftKick: 0,
-    gear: 1, age: 1, rpm: S.idle, pedal: 0, load: 0, drive: 0, launch: false,
+    gear: 1, age: 1, rpm: S.idle, pedal: 0, load: 0, drive: 0, steadyDrive: 0, launch: false,
     duration: 0, fromRpm: S.idle, down: false, shiftLoad: 0, torque: 1, blip: 0,
     heat: .25, history: 0, gas: false, overrun: 0, wait: 0, cluster: 0, fuel: 0,
     bangs: 0, bangAge: 1, intensity: 0, thump: false, rnd,
@@ -259,7 +303,7 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
   b.bangAge += dt
   const back = kmh < -.5 || (f < 0 && kmh <= .5)
   const demand = unit(back ? -f : f)
-  const staging = handbrake && kmh >= 0 && kmh < .5 && demand > .9
+  const staging = handbrake && kmh >= 0 && kmh < .5 && demand > .9 && b.gear === 1
   // Rate-limit the first part of a keyboard start, easing into full power.
   const slow = !back && !staging && demand > .5 ? unit(1 - kmh / 40) : 0
   const step = (demand - b.pedal) * (1 - Math.exp(-dt / (demand > b.pedal ? .145 : .06)))
@@ -268,18 +312,32 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
   if (staging && b.rpm > S.launch - 80) b.launch = true
   if (demand < .9 || back || kmh > 29) b.launch = false
   if (back || b.gear < 0 || kmh < .5) {
-    b.gear = back ? -1 : 1
-    b.duration = 0
-    b.shiftReq = 0
+    if (back) {
+      b.gear = -1
+      b.duration = 0
+      b.shiftReq = 0
+    } else if (b.manual && b.gear > 0) {
+      // ZF 8HP manual standstill: defaults to M1, permits M2 start (snow/ice), blocks M3–M8.
+      if (b.gear > 2) b.gear = 1
+      const req = b.shiftReq
+      b.shiftReq = 0
+      if (req > 0 && b.gear === 1) { b.gear = 2; b.age = 0; b.duration = 0 }
+      else if (req < 0 && b.gear === 2) { b.gear = 1; b.age = 0; b.duration = 0 }
+      b.duration = 0
+    } else {
+      b.gear = 1
+      b.duration = 0
+      b.shiftReq = 0
+    }
   } else if (b.manual) {
     const g = b.gear, rpm = rpmAt(kmh, g, S)
     const req = b.shiftReq
     b.shiftReq = 0
     if (req > 0) {
-      if (g < S.ratios.length && rpmAt(kmh, g + 1, S) >= S.idle * 1.1) shift(b, S, g + 1)
+      if (g < S.ratios.length && (g === 1 || rpmAt(kmh, g + 1, S) >= S.idle * 1.1)) shift(b, S, g + 1)
     } else if (req < 0) {
       if (g > 1 && rpmAt(kmh, g - 1, S) <= S.redline * .98) shift(b, S, g - 1)
-    } else if (g > 1 && rpm < S.idle * .92 && b.age >= Math.max(S.settle, b.duration)) {
+    } else if (g > 1 && rpm < S.idle * .92 && b.age >= Math.max(S.settle, b.duration) && !(g === 2 && demand > 0)) {
       shift(b, S, g - 1)
     }
   } else if (b.age >= Math.max(S.settle, b.duration)) {
@@ -299,27 +357,41 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
   b.torque = 1 - pulse ** 3 * (.17 + .65 * b.shiftLoad)
   b.blip = b.down ? pulse * (S.hybrid ? .52 : .6) : 0
   b.shiftKick = !b.down && b.shiftLoad > .72 ? pulse ** 3 * b.shiftLoad : 0
-  // Boost builds under throttle; M5 pairs its V8 with immediate electric torque fill,
-  // while the Supra delivers pure turbocharged inline-6 punch.
-  const boostTarget = b.pedal
-  const boostTau = S.hybrid ? .22 : (boostTarget > b.boost ? .25 : .15)
-  b.boost += (boostTarget - b.boost) * (1 - Math.exp(-dt / boostTau))
+  // Boost builds under throttle and scales with exhaust flow (RPM): slow off-boost when lugging,
+  // crisp in the powerband. M5 pairs its V8 with gearbox-integrated electric torque fill.
   const rpm = rpmAt(kmh, b.gear, S)
-  const lug = b.gear > 1 ? .7 * unit(1 - rpm / (S.hybrid ? 3000 : 2600)) : 0
+  const effRpm = b.gear > 0 ? converterRpm(rpm, b.gear, S) : Math.max(rpm, S.idle)
+  const spoolU = b.gear > 0 ? unit((effRpm - 900) / (S.spoolEnd - 900)) : 1
+  const boostCap = .30 + .70 * spoolU
+  const spoolRate = .40 + .60 * spoolU
+  const boostTarget = b.pedal * boostCap
+  const boostTau = boostTarget > b.boost ? (S.hybrid ? .22 : .25) / spoolRate : (S.hybrid ? .22 : .15)
+  b.boost += (boostTarget - b.boost) * (1 - Math.exp(-dt / boostTau))
+  // Gear/RPM torque curve relative to peak envelope (1.0 when the selected gear puts full power down).
+  const v = Math.abs(kmh) / 3.6
+  const ideal = Math.min(S.grip, S.power / (S.mass * Math.max(v, 1)))
+  const gearEff = b.gear > 0 ? gearTractive(kmh, b.gear, S) / Math.max(.01, ideal) : 1
   // Rev limiter cuts forward tractive drive at redline (mainly reached in manual mode).
   const limiter = b.gear > 0 ? unit((S.redline - rpm) / 80) : 1
   if (S.hybrid) {
+    const iceW = .78 * iceTorque(effRpm, S) / S.rpmBase
+    const motW = .22 * motorTorque(effRpm, S) / S.motorBase
+    const totW = Math.max(1e-6, iceW + motW)
+    const iceShare = iceW / totW, motShare = motW / totW
     const assist = unit((b.charge - .02) / .03)
-    b.motor = handbrake || !demand ? 0 : b.pedal * .22 * assist * limiter
-    const engine = .78 * b.pedal * (.72 + .28 * b.boost)
-    b.drive = handbrake || !demand ? 0 : engine * b.torque * (1 - lug) * limiter + b.motor
+    const motor = b.pedal * motShare * assist * gearEff * limiter
+    const engine = b.pedal * iceShare * (.72 + .28 * b.boost) * gearEff * limiter
+    b.motor = handbrake || !demand ? 0 : motor
+    b.drive = handbrake || !demand ? 0 : engine * b.torque + motor
+    b.steadyDrive = handbrake || !demand ? 0 : engine + motor
   } else {
     b.motor = 0
-    const engine = b.pedal * (.66 + .34 * b.boost)
-    b.drive = handbrake || !demand ? 0 : engine * b.torque * (1 - lug) * limiter
+    const engine = b.pedal * (.66 + .34 * b.boost) * gearEff * limiter
+    b.drive = handbrake || !demand ? 0 : engine * b.torque
+    b.steadyDrive = handbrake || !demand ? 0 : engine
   }
   b.load = unit(b.pedal * b.torque + b.blip)
-  const floor = staging || b.launch ? S.launch : S.idle + b.pedal * (back ? 650 : 1050)
+  const floor = staging || b.launch ? S.launch : S.idle + b.pedal * (back ? 650 : b.gear === 2 ? 850 : 1050)
   // A spinning driven axle flares engine revs without ordering a shift.
   const coupled = Math.max(floor, rpm + rpmAt(wheelSlipKmh * .55, b.gear, S))
   if (b.duration && b.age - dt < b.duration) {
