@@ -61,7 +61,7 @@ import { TIPS, HAULS, TUNNEL, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, snowEnd, tipEn
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround, snigelLevel } from './land.js'
 import { createKeys, keyStep, keyTyping } from './keys.js'
-import { driveKey } from './m5drive.js'
+import { driveKey, driveKeyUp, driveKeyClear } from './m5drive.js'
 import { createFirstPerson, meshFootprints } from './firstperson.js'
 import { DEEP } from './walk.js'
 import { KUNGS_FRONT, KUNGS_STORES } from '../assets/buildings/kungsporten.js'
@@ -983,18 +983,19 @@ export async function createWorld(container, hooks, opts = {}) {
     if (keys.down(e, typing(e)) && own(e)) e.preventDefault()
   })
   addEventListener('keyup', e => {
+    if (fp.active && fp.driven && driveKeyUp(fp.driven.box, e.code)) { keys.up(e); e.preventDefault(); return }
     if (e.code === 'Space' && !typing(e)) { e.preventDefault(); return } // (some browsers press a focused button on keyup)
     if (keys.up(e) && own(e) && !typing(e)) e.preventDefault()
   })
-  addEventListener('blur', () => { keys.clear(); rightDrag = false })
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); rightDrag = false } })
+  addEventListener('blur', () => { keys.clear(); if (fp.driven) driveKeyClear(fp.driven.box); rightDrag = false })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); if (fp.driven) driveKeyClear(fp.driven.box); rightDrag = false } })
   // releasing a right-click drag off the canvas (e.g. over the panel) would open the browser menu; suppress it, and if
   // a menu still opens (Firefox opens it on Shift+right-click regardless), drop held keys so none stick after it closes
   let rightDrag = false, rightUp = -1e9
   addEventListener('pointerup', e => { if (e.button === 2 && rightDrag) { rightDrag = false; rightUp = performance.now() } })
   addEventListener('pointercancel', () => { rightDrag = false })
   addEventListener('contextmenu', e => { if (rightDrag || performance.now() - rightUp < 100) e.preventDefault() }, true)
-  addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) keys.clear() })
+  addEventListener('contextmenu', e => { if (!e.defaultPrevented || e.shiftKey) { keys.clear(); if (fp.driven) driveKeyClear(fp.driven.box) } })
   el.addEventListener('pointerdown', e => { keys.syncShift(e); if (e.button === 2) rightDrag = true; down = { x: e.clientX, y: e.clientY, t: performance.now(), button: e.button, mod: e.ctrlKey || e.metaKey || e.shiftKey } })
   el.addEventListener('pointermove', e => { keys.syncShift(e); mouse = { x: e.clientX, y: e.clientY }; overlay.moveTip(e.clientX, e.clientY)
     // (not while the road tools drag something, with the controls off)

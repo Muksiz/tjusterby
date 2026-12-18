@@ -50,8 +50,8 @@ underscores. The commands discover the folder directly. No registry or HTML page
 
 ## Trailer
 
-The [summer trailer](trailer/README.md) runs 2:30 at 24 fps. Pass the local 4:51 recording of
-*The Boys of Summer* with `--song`. The music starts at 0:08.50 and plays from the beginning
+The [summer trailer](trailer/README.md) runs 2:03 at 24 fps. Pass the local 4:51 recording of
+*The Boys of Summer* with `--song`. The music starts at 0:08.50 and plays three beat-locked passages
 through the second chorus with a short fade at the end. Omit the song for opening effects only.
 Keep the song and scored exports outside Git.
 

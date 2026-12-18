@@ -135,7 +135,34 @@ function year(env, name) {
   const season = years[name],
     winter = name === 'snowbound'
   const p = env.set(season.look, 'none', 34)
-  mood(env, season.sky, winter ? 0.011 : name === 'spring' ? 0.008 : 0.0045)
+  mood(env, season.sky, winter ? 0.01 : name === 'spring' ? 0.007 : 0.0045)
+  const U = env.sky.uniforms
+  if (name === 'spring') {
+    U.uZenith.value.setHex(0x5c80a6)
+    U.uHorizon.value.setHex(0xc8d2d6)
+    env.key.intensity = 2.55
+    env.ambient = 0.44
+  } else if (name === 'summer') {
+    U.uZenith.value.setHex(0x3a6a9e)
+    U.uHorizon.value.setHex(0xbcced8)
+    env.key.intensity = 2.85
+    env.ambient = 0.45
+  } else if (name === 'autumn') {
+    U.uZenith.value.setHex(0x3f597d)
+    U.uHorizon.value.setHex(0xd4aa7e)
+    U.uSunward.value.setHex(0xebb578)
+    env.key.color.setHex(0xffc88a)
+    env.key.intensity = 2.65
+    env.ambient = 0.42
+  } else if (winter) {
+    U.uZenith.value.setHex(0x4b6482)
+    U.uHorizon.value.setHex(0xbcc6d2)
+    U.uSun.value.set(-0.25, 0.36, -1).normalize()
+    U.uGlow.value.setHex(0xd6c8b4).multiplyScalar(0.1)
+    env.key.color.setHex(0xdfe8f6)
+    env.key.intensity = 2.05
+    env.ambient = 0.46
+  }
   env.noDOF = true
   // a plain white, as the powder texture shows its seam on a field this wide
   const earth = winter ? finish(0xe2eaf7, 0.97) : ground(...season.land)

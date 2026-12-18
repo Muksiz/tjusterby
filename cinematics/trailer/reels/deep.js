@@ -4,7 +4,7 @@ import { city, bolts } from '../art/city.js'
 import { gloss } from '../art/dream.js'
 import { house } from '../art/village.js'
 import { glide, breathe } from '../art/lens.js'
-import { bubbles, jelly, kelp, rays, reef, seal, ceiling, seabed, waterColumn, whale } from '../art/ocean.js'
+import { bubbles, jelly, kelp, rays, reef, ceiling, seabed, waterColumn, whale } from '../art/ocean.js'
 import {
   PI,
   sin,
@@ -48,16 +48,16 @@ function school(p, n, size, place) {
 // A passage through a drowned city. The signs are still on; everybody has left.
 function drowned(env) {
   const p = env.set('room', 'inside')
-  waterColumn(env, 0.0165, 0.2)
-  env.ambient = 0.12
+  waterColumn(env, 0.0155, 0.24)
+  env.ambient = 0.22
   env.noDOF = true
   const glow = city(p)
   const R = 2.7
-  const brass = finish(0x6f5a34, 0.38, 0.8),
-    dark = finish(0x1b2322, 0.6, 0.3)
-  const floor = finish(0x18201f, 0.2, 0.1)
-  floor.opacity = 0.72
-  gloss(p, 0, 0, -18, 4.6, 60, floor, 0x8a9490)
+  const brass = finish(0x7c643a, 0.32, 0.84),
+    dark = finish(0x1b2322, 0.55, 0.32)
+  const floor = finish(0x141d1c, 0.16, 0.12)
+  floor.opacity = 0.58
+  gloss(p, 0, 0, -18, 4.6, 60, floor, 0x9cb4b0)
   // an inlay of brass fans down the middle
   for (let i = 0; i < 20; i++)
     for (let k = 0; k < 3; k++) {
@@ -88,22 +88,22 @@ function drowned(env) {
     const s = i % 2 ? 1 : -1,
       g = node(p, s * 2.28, 1.15, 4 - 4 * Math.floor(i / 2))
     for (const y of [-0.13, -0.09, 0.13]) slab(g, brass, 0, y, 0, 0.12, 0.018, 0.2)
-    const bulb = oval(g, lit(0xffb765, 1.2), -s * 0.03, 0, 0, 0.035, 0.1, 0.06)
-    const lamp = i < 8 ? light(g, 0xff9d4a, 1.6, -s * 0.25, 0.1, 0) : null
+    const bulb = oval(g, lit(0xffbc68, 1.35), -s * 0.03, 0, 0, 0.035, 0.1, 0.06)
+    const lamp = i < 8 ? light(g, 0xff9f4c, 2.3, -s * 0.25, 0.1, 0) : null
     return { bulb, lamp, dead: i === 3 || i === 6 }
   })
   const bench = node(p, 1.75, 0, -5.6)
   slab(bench, finish(0x3c1f18, 0.5), 0, 0.42, 0, 0.5, 0.09, 1.7, 0.03)
   for (const z of [-0.7, 0.7]) slab(bench, brass, 0, 0.2, z, 0.42, 0.4, 0.05)
-  const moonlight = new T.DirectionalLight(0x6fb7b4, 0.35)
+  const moonlight = new T.DirectionalLight(0x66c4c0, 0.62)
   moonlight.position.set(3, 12, 5)
   p.add(moonlight)
-  const over = school(p, 22, 1.5, (i, t) => {
-    const a = t * 0.12 + i * 0.3
-    return [9 * sin(a) + 1.2 * sin(i), 5.4 + 2 * sin(i * 1.7), -14 + 10 * cos(a) + cos(i * 3)]
+  const over = school(p, 10, 1.25, (i, t) => {
+    const a = t * 0.12 + i * 0.62
+    return [9 * sin(a) + 1.2 * sin(i), 5.8 + 2 * sin(i * 1.7), -15 + 10 * cos(a) + cos(i * 3)]
   })
   const giant = whale(p)
-  const fizz = bubbles(p, 260, [0, 4, -12], [15, 14, 34])
+  const fizz = bubbles(p, 180, [0, 4, -12], [15, 14, 34])
   // one leak
   const drops = range(9, () => oval(p, finish(0xcfe6e2, 0.05, 0.2), 0, 0, 0, 0.007, 0.024, 0.007))
   return (cam, u, t) => {
@@ -112,8 +112,8 @@ function drowned(env) {
     fizz(t)
     sconces.forEach(({ bulb, lamp, dead }, i) => {
       const on = dead ? +(sin(t * 13 + i) + sin(t * 7.7) > 1.2) * 0.6 : 0.95 + 0.05 * sin(t * 19 + i)
-      bulb.material.color.set(0xffb765).multiplyScalar(0.1 + 1.1 * on)
-      if (lamp) lamp.intensity = 1.6 * on
+      bulb.material.color.set(0xffbc68).multiplyScalar(0.1 + 1.25 * on)
+      if (lamp) lamp.intensity = 2.3 * on
     })
     drops.forEach((d, i) => {
       const a = (t * 1.6 + i / 9) % 1
@@ -134,14 +134,15 @@ function drowned(env) {
 // Swimming home. Hammars has sunk to the sea floor, with the lights still on.
 function sunken(env) {
   const p = env.set('room', 'inside')
-  waterColumn(env, 0.017)
+  waterColumn(env, 0.02)
+  env.ambient = 0.32
   env.noDOF = true
-  env.tick.push(seabed(p, 0), ceiling(p, 17), rays(p, 5, 17))
-  const key = new T.DirectionalLight(0xd9faff, 1.25)
+  env.tick.push(seabed(p, 0), ceiling(p, 17), rays(p, 6, 17))
+  const key = new T.DirectionalLight(0xbef4ff, 1.45)
   key.position.set(6, 16, 8)
   p.add(key)
   for (let i = 0; i < 7; i++) {
-    const h = house(p, -21 + 9.5 * i, -9 - 6 * (i % 3), i, false)
+    const h = house(p, -21 + 9.5 * i, -9 - 6 * (i % 3), i, i % 2 === 0)
     h.rotation.y = 0.3 * sin(i * 3)
     h.rotation.z = 0.03 * sin(i * 5)
   }
@@ -150,35 +151,32 @@ function sunken(env) {
   rod(sign, iron, 0.04, [0.8, 0, 0], [0.8, 1.6, 0])
   type(sign, 'HAMMARS', 2.1, 0.52, 0, 1.5, 0.05, '#fff', '#2469a8')
   sign.rotation.set(0, -0.25, 0.05)
-  reef(p, 0, 0, -2, 15, 8, 60, 9)
-  const weeds = range(44, (i) => kelp(p, -21 + i, 0, -3 - ((i * 5.3) % 17), 3 + 5 * ((i * 0.618) % 1), i))
-  const shoal = school(p, 44, 2, (i, t) => {
-    const a = t * 0.3 + i * 0.19
-    const r = 6 + 1.8 * sin(i * 2.1)
-    return [r * 1.3 * sin(a) + 1, 4.6 + 1.5 * sin(i * 1.3) + 0.6 * sin(a * 2), -4 + r * cos(a)]
+  reef(p, 0, 0, -2, 15, 8, 30, 9)
+  const weeds = range(14, (i) => {
+    const side = i % 2 ? 1 : -1
+    const x = side * (6.2 + (i >> 1) * 2.1)
+    return kelp(p, x, 0, -4 - ((i * 3.7) % 13), 3 + 4 * ((i * 0.618) % 1), i)
   })
-  const pups = range(3, (i) => seal(p, [0x8aa0b4, 0xb7a58f, 0x71899c][i]))
-  const jellies = range(6, (i) =>
-    jelly(p, [0xc9b9b4, 0xb9b4a0, 0xa9b4c4, 0xa9c4bd][i % 4], 0.6 + 0.5 * ((i * 0.618) % 1)),
+  const shoal = school(p, 12, 1.15, (i, t) => {
+    const a = t * 0.24 + i * 0.52
+    const r = 7.5 + 2.2 * sin(i * 2.1)
+    return [r * 1.2 * sin(a) + 1, 6.2 + 1.6 * sin(i * 1.3) + 0.5 * sin(a * 2), -6.5 + r * cos(a)]
+  })
+  const jellies = range(3, (i) =>
+    jelly(p, [0xc9b9b4, 0xa9b4c4, 0xa9c4bd][i % 3], 0.65 + 0.35 * ((i * 0.618) % 1)),
   )
   const giant = whale(p)
-  const fizz = bubbles(p, 620, [0, 8, -5], [34, 17, 26])
+  const fizz = bubbles(p, 320, [0, 8, -5], [34, 17, 26])
   return (cam, u, t) => {
     shoal(t)
     fizz(t)
     weeds.forEach((w) => w(t))
     jellies.forEach((j, i) => {
       j.pulse(t + i * 0.7)
-      j.root.position.set(13 * sin(i * 2.4), 6 + 3 * sin(i * 1.7) + 0.6 * sin(t * 0.6 + i), -7 + 6 * cos(i * 1.9))
-    })
-    pups.forEach((s, i) => {
-      const a = t * 0.9 + i * 2.1
-      s.swim(t + i)
-      s.root.position.set(1 + 5.4 * cos(a), 3.1 + i + 0.8 * sin(a * 2), -1.5 + 3 * sin(a))
-      s.root.rotation.set(0.5 * sin(a), -a - PI / 2, 0.3 * cos(a * 2), 'YXZ')
+      j.root.position.set(11 * sin(i * 2.4 + 0.8), 6.5 + 2.4 * sin(i * 1.7) + 0.5 * sin(t * 0.6 + i), -8 + 5 * cos(i * 1.9))
     })
     giant.swim(t)
-    giant.root.position.set(-22 + 34 * u, 10.5 + 0.6 * sin(t * 0.6), -17)
+    giant.root.position.set(-22 + 34 * u, 10.8 + 0.5 * sin(t * 0.6), -17)
     giant.root.rotation.y = PI
     const rise = E(u, 0.72, 1)
     glide(

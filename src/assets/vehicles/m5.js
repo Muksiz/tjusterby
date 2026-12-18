@@ -176,7 +176,7 @@ function nose(parts, lamps, s) {
 // where the four exhaust tips are (z, each side), and their height
 const TIPS = [.47, .64], TIP_Y = .29
 
-function tail(parts, lights, s) {
+function tail(parts, lights, revLights, s) {
   parts.push(
     // slim lamps wrapping the corners, the lip on the boot, the diffuser and the tail pipes
     panel(gloss, s, [-2.532, .98, .86], [-2.532, .981, .36], [-2.532, .944, .255], [-2.532, .861, .334], [-2.532, .857, .855]),
@@ -197,6 +197,8 @@ function tail(parts, lights, s) {
       panel(0xffffff, s, [-2.541, y, .854], [-2.477, y, .942], [-2.477, y + .021, .942], [-2.541, y + .021, .854]),
       panel(0xffffff, s, [-2.477, y, .942], [-2.264, end, .967], [-2.264, end + .012, .967], [-2.477, y + .021, .942]))
   }
+  // Slim white LED reverse strips nested between the dual red light bars.
+  revLights.push(panel(0xffffff, s, [-2.541, .916, .35], [-2.541, .916, .54], [-2.541, .935, .54], [-2.541, .935, .35]))
   // (each tip a short tube with a rounded lip, black down inside: nothing lies on the same plane as anything else)
   for (const z of TIPS) parts.push(
     part(new THREE.CylinderGeometry(.064, .064, .05, 24, 1, true).rotateZ(Math.PI / 2), metal, { x: -2.522, y: TIP_Y, z: s * z }),
@@ -317,7 +319,7 @@ function badge(x, y, z, dir) {
 }
 
 export function playerCar() {
-  const car = new THREE.Group(), exterior = new THREE.Group(), parts = [], lamps = [], lights = [], wheels = []
+  const car = new THREE.Group(), exterior = new THREE.Group(), parts = [], lamps = [], lights = [], revLights = [], wheels = []
   car.rotation.order = 'YZX'
   parts.push(block(black, 0, .48, 0, 4.7, .56, 1.24),
     // roundels at both ends, and the roof's aerial fin
@@ -336,7 +338,7 @@ export function playerCar() {
     shell(parts, s)
     cabin(parts, s)
     nose(parts, lamps, s)
-    tail(parts, lights, s)
+    tail(parts, lights, revLights, s)
     for (const x of [frontAxle, rearAxle]) {
       const pivot = new THREE.Group(), spin = new THREE.Group()
       const rim = mesh(wheel, M.wheel, { shadow: false }), grip = mesh(caliper, M.wheel, { shadow: false })
@@ -351,19 +353,22 @@ export function playerCar() {
   }
   const rear = MAT.red.clone()
   rear.userData.noSnow = true
+  const reverse = standardMat({ color: 0xdce6f0, emissive: 0xffffff, emissiveIntensity: 0, roughness: .22 })
+  reverse.userData.noSnow = true
   const painted = c => Math.abs(c.getAttribute('color').getX(0) - GREEN.r) < 1e-3 && Math.abs(c.getAttribute('color').getY(0) - GREEN.g) < 1e-3
   const fire = createBackfire([-1, 1].flatMap(s => TIPS.map(z => [round(-2.545, TIP_Y, z), TIP_Y, s * z])))
   car.add(...fire.glow)
   const paintMesh = mesh(body(parts.filter(painted)), M.paint)
   const trimMesh = mesh(body(parts.filter(g => !painted(g))), M.trim)
   const rearMesh = new THREE.Mesh(body(lights), rear)
+  const revMesh = new THREE.Mesh(body(revLights), reverse)
   const front = new THREE.Mesh(body(lamps), MAT.ledLamp)
-  exterior.add(paintMesh, trimMesh, rearMesh)
+  exterior.add(paintMesh, trimMesh, rearMesh, revMesh)
   car.add(front)
   car.add(exterior, fire.mesh)
   Object.assign(car.userData, {
-    exterior, rear, wheels, fire, flames: fire.mesh, glow: fire.glow, materials: M, reflective: Object.values(M),
-    damageMeshes: [paintMesh, trimMesh, rearMesh, front], damaged: false, brokenFront: false, brokenRear: false,
+    exterior, rear, reverse, wheels, fire, flames: fire.mesh, glow: fire.glow, materials: M, reflective: Object.values(M),
+    damageMeshes: [paintMesh, trimMesh, rearMesh, revMesh, front], damaged: false, brokenFront: false, brokenRear: false,
   })
   addBeams(car, 2.348, .66, .775, false, 2.54, true)
   // Lamp glare faces outside. Keep only the road illumination in the cabin.
@@ -468,14 +473,16 @@ export function resetM5Damage(car) {
   car.userData.brokenRear = false
 }
 
-// distance: rolled since last time (model units); box: the gearbox while driven (its last backfire: bangAge, bangs);
-// night: 0..1
-export function poseM5(car, distance, steer, braking, box = null, night = 0) {
-  const { rear, wheels, fire, brokenRear, wheelRadius = radius } = car.userData
+// distance: front wheel roll (model units); rearDistance: rear wheel roll (differs during RWD/AWD wheelspin);
+// box: the gearbox while driven (its last backfire and gear); night: 0..1
+export function poseM5(car, distance, steer, braking, box = null, night = 0, rearDistance = distance) {
+  const { rear, reverse, wheels, fire, brokenRear, wheelRadius = radius } = car.userData
   rear.emissiveIntensity = brokenRear ? 0 : (braking ? 4 : MAT.red.emissiveIntensity)
+  if (reverse) reverse.emissiveIntensity = brokenRear ? 0 : (box?.gear < 0 ? 4.5 : 0)
   for (const wheel of wheels) {
-    if (wheel.position.x > 0) wheel.rotation.y = steer
-    wheel.userData.spin.rotation.z -= distance / wheelRadius
+    const isFront = wheel.position.x > 0
+    if (isFront) wheel.rotation.y = steer
+    wheel.userData.spin.rotation.z -= (isFront ? distance : rearDistance) / wheelRadius
   }
   fire.burn(box?.bangs ? box.bangAge : 1, box?.bangs ?? 0, night, box?.intensity)
   // (less to reflect after dark)

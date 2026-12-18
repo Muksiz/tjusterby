@@ -464,31 +464,6 @@ function body(parts) {
   return geo
 }
 
-function reflections() {
-  const W = 128,
-    H = 64,
-    data = new Uint8Array(W * H * 4)
-  for (let j = 0; j < H; j++)
-    for (let i = 0; i < W; i++) {
-      const v = j / (H - 1),
-        sky = v > 0.5
-      let k = sky ? 225 - (v - 0.5) * 220 : 40 + v * 90
-      k += 76 * Math.exp(-(((v - 0.54) / 0.035) ** 2))
-      if (v > 0.66 && v < 0.82 && (i + 8) % 32 < 7) k = 255
-      const o = (j * W + i) * 4
-      data[o] = Math.min(255, k * 0.96)
-      data[o + 1] = Math.min(255, k)
-      data[o + 2] = Math.min(255, sky ? k * 1.08 : k * 0.9)
-      data[o + 3] = 255
-    }
-  const map = new THREE.DataTexture(data, W, H)
-  map.mapping = THREE.EquirectangularReflectionMapping
-  map.colorSpace = THREE.SRGBColorSpace
-  map.magFilter = map.minFilter = THREE.LinearFilter
-  map.needsUpdate = true
-  return map
-}
-
 export function buildGameM5(parent) {
   const car = new THREE.Group()
   parent.add(car)
@@ -509,29 +484,26 @@ export function buildGameM5(parent) {
   plate(parts, -2.536, 0.72, -1)
   plate(parts, 2.538, 0.415, 1)
 
-  const envMap = reflections()
+  // Let Three.js use the scene's PMREM sky environment map while keeping British Racing Green legible at night.
   const paintMat = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
-    roughness: 0.22,
-    metalness: 0.66,
+    roughness: 0.24,
+    metalness: 0.48,
     clearcoat: 1,
     clearcoatRoughness: 0.07,
-    envMap,
-    envMapIntensity: 0.52,
+    envMapIntensity: 1.25,
   })
   const trimMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.24,
-    metalness: 0.4,
-    envMap,
-    envMapIntensity: 0.42,
+    metalness: 0.36,
+    envMapIntensity: 0.9,
   })
   const wheelMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.34,
-    metalness: 0.55,
-    envMap,
-    envMapIntensity: 0.42,
+    metalness: 0.52,
+    envMapIntensity: 0.95,
   })
   const rearMat = new THREE.MeshStandardMaterial({
     color: 0xcc1812,
@@ -640,10 +612,10 @@ export function buildGameM5(parent) {
   for (const s of [-1, 1]) {
     const sp = new THREE.Sprite(hlSpriteMat)
     sp.position.set(2.58, 0.75, s * 0.72)
-    sp.scale.set(0.9, 0.65, 1)
+    sp.scale.set(0.42, 0.26, 1)
     car.add(sp)
   }
-  const welcomeSpot = new THREE.SpotLight(0xeef6ff, 0, 48, 0.65, 0.6, 1.3)
+  const welcomeSpot = new THREE.SpotLight(0xdceeff, 0, 48, 0.62, 0.72, 1.35)
   welcomeSpot.position.set(2.55, 0.76, 0)
   welcomeSpot.target.position.set(20, -0.4, 0)
   car.add(welcomeSpot, welcomeSpot.target)
@@ -690,10 +662,10 @@ export function buildGameM5(parent) {
     for (const sp of hazardSprites) sp.visible = alarm > 0.01
     fogHalo.visible = alarm > 0.01
 
-    frontMat.emissiveIntensity = unlock * 4.5
-    rearMat.emissiveIntensity = 0.28 + unlock * 2.8
-    hlSpriteMat.opacity = unlock * 0.62
-    welcomeSpot.intensity = unlock * 65
+    frontMat.emissiveIntensity = unlock * 4.2
+    rearMat.emissiveIntensity = 0.28 + unlock * 2.6
+    hlSpriteMat.opacity = unlock * 0.28
+    welcomeSpot.intensity = unlock * 44
   }
 
   function spin(distance) {

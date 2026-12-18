@@ -36,7 +36,14 @@ import {
 // A breath between the bridge and the shoal.
 function inlet(env) {
   const p = env.set('clear', 'sea', 30, 170)
-  mood(env, 'sunny')
+  mood(env, 'sunny', 0.0048)
+  const U = env.sky.uniforms
+  U.uZenith.value.setHex(0x4c749e)
+  U.uHorizon.value.setHex(0xc8d2d2)
+  U.uSunward.value.setHex(0xe4dcc4)
+  env.ambient = 0.44
+  env.key.color.setHex(0xffe9c8)
+  env.key.intensity = 2.65
   env.noDOF = true
   const bank = oval(p, ground(0x46532a, 0x6b7440, 0x8a7f52), 0, -0.5, -8, 30, 1.1, 5)
   bank.receiveShadow = true

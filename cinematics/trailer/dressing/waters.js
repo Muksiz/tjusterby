@@ -49,7 +49,6 @@ import {
   instances,
   mist,
   type,
-  brass,
   cream,
   black,
   red,
@@ -478,44 +477,21 @@ function reef(p) {
   rod(anchor, iron, 0.04, [-0.28, 0.92, 0], [0.28, 0.92, 0])
   tube(anchor, iron, 0.05, [-0.45, 0.34, 0], [-0.26, 0.05, 0], [0, -0.02, 0], [0.26, 0.05, 0], [0.45, 0.34, 0])
   hoop(anchor, iron, 0, 1.2, 0, 0.1, 0.025)
-  stones(p, [-13, 13, -9, 7], 900, { r: 0.07, color: 0xb9b09a })
-  tufts(p, [-12, 12, -6, 6], 900, { h: 0.45, color: 0x3a6a4a, seed: 171 })
-  papers(p, [-5, 5, -3, 4], 18, { y: 0.02 })
+  stones(p, [-13, 13, -9, 7], 360, { r: 0.06, color: 0xb9b09a })
+  tufts(p, [-12, 12, -6, 6], 340, { h: 0.36, color: 0x3a6a4a, seed: 171 })
 }
 
 function city(p) {
-  // the arcade's last evening: luggage, stalls and chairs along the glass
-  const rand = rng(181)
-  for (let i = 0; i < 9; i++) {
-    const s = i % 2 ? 1 : -1,
-      z = 2.6 - i * 3.1
+  // Keep the drowned glass walkway clean and monumental so neon reflections carry the floor.
+  for (const [s, z] of [
+    [1, -8.5],
+    [-1, -18.5],
+  ]) {
     const q = node(p, s * 1.95, 0, z)
-    const pick = i % 4
-    if (pick === 0) {
-      slab(q, 0x6a3a26, 0, 0.17, 0, 0.22, 0.34, 0.55, 0.05).rotation.y = rand() * 0.5
-      slab(q, 0x3a4a5a, 0.05, 0.43, 0.04, 0.2, 0.18, 0.42, 0.04).rotation.y = -0.3
-    } else if (pick === 1) {
-      drum(q, brass, 0, 0.36, 0, 0.025, 0.72)
-      drum(q, 0x3c1f18, 0, 0.73, 0, 0.27, 0.035)
-      cup(q, 0.02, 0.75, 0, rand() * 6)
-      for (const a of [-0.45, 0.45]) {
-        slab(q, 0x3c1f18, 0, 0.44, a, 0.3, 0.04, 0.3)
-        for (const x of [-0.12, 0.12]) for (const b of [-0.12, 0.12]) rod(q, brass, 0.014, [x, 0, a + b], [x, 0.44, a + b])
-        slab(q, 0x3c1f18, 0, 0.7, a + Math.sign(a) * 0.14, 0.3, 0.42, 0.03)
-      }
-    } else if (pick === 2) {
-      crate(q, 0, 0, 0, 0.42, rand())
-      for (let k = 0; k < 5; k++) drum(q, 0x23381f, -0.12 + k * 0.06, 0.5, 0.05 * sin(k * 3), 0.025, 0.2)
-    } else {
-      drum(q, iron, 0, 0.7, 0, 0.03, 1.4)
-      slab(q, 0x10181a, 0, 1.55, 0, 0.08, 0.5, 0.7, 0.02)
-      type(q, 'UTGÅNG →', 0.62, 0.15, -s * 0.045, 1.66, 0, '#e9c46a', '#10181a').rotation.y = (-s * PI) / 2
-    }
+    drum(q, iron, 0, 0.7, 0, 0.03, 1.4)
+    slab(q, 0x10181a, 0, 1.55, 0, 0.08, 0.5, 0.7, 0.02)
+    type(q, 'UTGÅNG →', 0.62, 0.15, -s * 0.045, 1.66, 0, '#e9c46a', '#10181a').rotation.y = (-s * PI) / 2
   }
-  papers(p, [-1.9, 1.9, -20, 5], 60, { y: 0.012, w: 0.16, h: 0.22, color: 0x9aa8a4 })
-  stones(p, [-2.2, 2.2, -22, 6], 220, { r: 0.022, color: 0x4a5a54 })
-  tufts(p, [1.9, 2.25, -26, 4], 220, { h: 0.5, color: 0x2a5a44, seed: 183 })
-  tufts(p, [-2.25, -1.9, -26, 4], 220, { h: 0.5, color: 0x2a5a44, seed: 185 })
 }
 
 function skytrain(p, env) {

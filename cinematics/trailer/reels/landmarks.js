@@ -46,16 +46,17 @@ function radiogupi(env) {
 
   // Moody twilight blue-violet sky over flooded Hammars.
   const U = env.sky.uniforms
-  U.uZenith.value.setHex(0x0b152c)
-  U.uHorizon.value.setHex(0x3a4262)
-  U.uSunward.value.setHex(0x6e4b58)
-  U.uOvercast.value.setHex(0x28324a)
-  U.uGlow.value.setHex(0x7c4850).multiplyScalar(0.18)
-  U.uClouds.value = 0.62
-  env.scene.fog.color.setHex(0x1f283e)
-  env.scene.fog.density = 0.0085
-  env.key.color.setHex(0x9fb4df)
-  env.key.intensity = 1.05
+  U.uZenith.value.setHex(0x0c1834)
+  U.uHorizon.value.setHex(0x444c72)
+  U.uSunward.value.setHex(0x885260)
+  U.uOvercast.value.setHex(0x2c3856)
+  U.uGlow.value.setHex(0x945058).multiplyScalar(0.22)
+  U.uClouds.value = 0.58
+  env.scene.fog.color.setHex(0x222c46)
+  env.scene.fog.density = 0.0075
+  env.ambient = 0.32
+  env.key.color.setHex(0xa8bdf0)
+  env.key.intensity = 1.25
 
   // Flooded bay surrounding Teleberget.
   ripples(env, p, new T.PlaneGeometry(680, 680), 0, 0, 0, {
@@ -451,33 +452,33 @@ function aurora(env) {
   env.far = 900
   env.noDOF = true
   env.bloom = 0.09
-  env.ambient = 0.2
+  env.ambient = 0.44
 
   // Deep crystal-clear starry Arctic night sky tinted subtly emerald near the northern horizon.
   const U = env.sky.uniforms
-  U.uZenith.value.setHex(0x02060f)
-  U.uHorizon.value.setHex(0x0a1c22)
-  U.uSunward.value.setHex(0x0f2d2a)
-  U.uOvercast.value.setHex(0x07121c)
+  U.uZenith.value.setHex(0x030812)
+  U.uHorizon.value.setHex(0x0e242c)
+  U.uSunward.value.setHex(0x163c36)
+  U.uOvercast.value.setHex(0x0a1824)
   U.uGlow.value.setScalar(0)
   U.uClouds.value = 0.06
   U.uDark.value = 1
-  U.uExposure.value = 0.92
-  env.scene.fog.color.setHex(0x07141b)
-  env.scene.fog.density = 0.0028
+  U.uExposure.value = 0.96
+  env.scene.fog.color.setHex(0x091922)
+  env.scene.fog.density = 0.0026
 
   // Cold emerald-tinted moonlight & directional aurora rim light across the bay and BMW M5!
-  env.key.color.setHex(0x74e8a4)
-  env.key.intensity = 0.85
+  env.key.color.setHex(0x78eea8)
+  env.key.intensity = 1.25
   env.key.position.set(-12, 34, -80)
   for (const ch of env.scene.children) {
     if (ch.isHemisphereLight) {
-      ch.color.setHex(0x30825c)
-      ch.groundColor.setHex(0x0a141c)
-      ch.intensity = 0.52
+      ch.color.setHex(0x3ca070)
+      ch.groundColor.setHex(0x10202a)
+      ch.intensity = 0.85
     } else if (ch.isDirectionalLight && ch !== env.key) {
-      ch.color.setHex(0x523678)
-      ch.intensity = 0.25
+      ch.color.setHex(0x644690)
+      ch.intensity = 0.48
     }
   }
 
@@ -616,15 +617,17 @@ function aurora(env) {
   m5.car.position.set(-0.6, 0.72, 4.6)
   m5.car.rotation.y = 1.92
   m5.setLights({ alarm: 0, unlock: 0.78 })
-  const tailGlow = light(m5.car, 0xff2818, 8, -3.0, 0.85, 0)
-  tailGlow.distance = 12
-  const auroraFill = light(p, 0x58f29e, 4.8, -0.6, 5.2, 1.5)
-  auroraFill.distance = 22
+  const tailGlow = light(m5.car, 0xff2818, 5.5, -3.1, 0.78, 0)
+  tailGlow.distance = 10
+  const auroraFill = light(p, 0x62f4a4, 11, -2.2, 4.4, 7.6)
+  auroraFill.distance = 26
+  const flankRim = light(p, 0x76b8c4, 5.5, -5.2, 2.2, 6.2)
+  flankRim.distance = 18
 
   return (cam, u, t) => {
     auroraUniforms.uTime.value = t
     auroraDome.position.copy(cam.position)
-    auroraFill.intensity = 4.2 + 1.4 * sin(t * 1.7)
+    auroraFill.intensity = 10.5 + 2.2 * sin(t * 1.7)
 
     // Slow, reverent crane orbit starting with the full sculpted BMW M5 & rising into the rippling aurora sky!
     const k = E(u, 0, 1)
@@ -643,32 +646,32 @@ function nightrun(env) {
   env.far = 900
   env.noDOF = true
   env.bloom = 0.09
-  env.ambient = 0.24
+  env.ambient = 0.52
 
   // Authentic Finnish summer night sky: deep indigo overhead with a pale cobalt-violet northern horizon glow!
   const U = env.sky.uniforms
-  U.uZenith.value.setHex(0x04091a)
-  U.uHorizon.value.setHex(0x162442)
-  U.uSunward.value.setHex(0x28365c)
-  U.uOvercast.value.setHex(0x0c1528)
+  U.uZenith.value.setHex(0x060d24)
+  U.uHorizon.value.setHex(0x1f325a)
+  U.uSunward.value.setHex(0x364a78)
+  U.uOvercast.value.setHex(0x12203a)
   U.uGlow.value.setScalar(0)
-  U.uClouds.value = 0.24
-  U.uDark.value = 0.85
-  U.uExposure.value = 0.88
-  env.scene.fog.color.setHex(0x0c1426)
-  env.scene.fog.density = 0.0042
+  U.uClouds.value = 0.26
+  U.uDark.value = 0.78
+  U.uExposure.value = 0.94
+  env.scene.fog.color.setHex(0x101c34)
+  env.scene.fog.density = 0.0038
 
-  env.key.color.setHex(0x88a8df)
-  env.key.intensity = 0.62
-  env.key.position.set(120, 48, -90)
+  env.key.color.setHex(0x9abbf0)
+  env.key.intensity = 1.15
+  env.key.position.set(120, 48, 85)
   for (const ch of env.scene.children) {
     if (ch.isHemisphereLight) {
-      ch.color.setHex(0x2a406e)
-      ch.groundColor.setHex(0x10141c)
-      ch.intensity = 0.48
+      ch.color.setHex(0x3e5c96)
+      ch.groundColor.setHex(0x18202c)
+      ch.intensity = 0.88
     } else if (ch.isDirectionalLight && ch !== env.key) {
-      ch.intensity = 0.18
-      ch.color.setHex(0x526898)
+      ch.intensity = 0.45
+      ch.color.setHex(0x6e8ac0)
     }
   }
 
@@ -760,36 +763,22 @@ function nightrun(env) {
   const m5 = buildGameM5(m5Rig)
   m5.setLights({ alarm: 0, unlock: 1.0 })
 
-  // Twin bright laser headlights + whisper-soft summer air beam glow & crimson tail reflection light attached to the M5!
-  const beamMat = new T.MeshBasicMaterial({
-    color: 0xe6f2ff,
-    transparent: true,
-    opacity: 0.014,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-    side: T.DoubleSide,
-  })
+  // Twin bright laser headlights + subtle road bounce & restrained crimson tail reflection attached to the M5.
   for (const sz of [-0.72, 0.72]) {
-    const sp = new T.SpotLight(0xf4f8ff, 210, 160, 0.56, 0.52, 1.15)
+    const sp = new T.SpotLight(0xf4f8ff, 195, 165, 0.56, 0.58, 1.15)
     sp.position.set(2.45, 0.75, sz)
     sp.target.position.set(42, -0.5, sz * 1.4)
     m5Rig.add(sp, sp.target)
-
-    const coneGeo = new T.ConeGeometry(4.4, 30, 20, 1, true)
-    coneGeo.translate(0, -15, 0)
-    coneGeo.rotateZ(PI / 2)
-    const cone = new T.Mesh(coneGeo, beamMat)
-    cone.position.set(2.55, 0.74, sz)
-    cone.rotation.z = -0.025
-    m5Rig.add(cone)
   }
-  const tailGlow = light(m5Rig, 0xff2016, 16, -2.9, 0.72, 0)
-  tailGlow.distance = 14
+  const tailGlow = light(m5Rig, 0xff2216, 9, -2.95, 0.72, 0)
+  tailGlow.distance = 11
+  const flankFill = light(m5Rig, 0x8cb4e4, 7.5, 0.4, 2.2, 4.4)
+  flankFill.distance = 14
 
   // Two pooled overhead sodium streetlights that leapfrog smoothly to the nearest lamps above the M5,
   // creating unmistakable rhythmic sweeps of warm orange light over the clearcoat green bonnet & roof!
-  const sweepLights = [light(p, 0xffb252, 95, 0, 9.1, -3.5), light(p, 0xffb252, 95, 34, 9.1, -3.5)]
-  for (const sl of sweepLights) sl.distance = 44
+  const sweepLights = [light(p, 0xffb252, 135, 0, 9.1, -3.5), light(p, 0xffb252, 135, 34, 9.1, -3.5)]
+  for (const sl of sweepLights) sl.distance = 48
 
   return (cam, u, t) => {
     const tL = u * NIGHTRUN_DUR

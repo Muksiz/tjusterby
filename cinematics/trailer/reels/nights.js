@@ -79,7 +79,19 @@ function facade(env) {
 // Street lamps paddling in the bay. They light up one by one.
 function lampposts(env) {
   const p = env.set('amber', 'sea', 22, 190)
-  mood(env, 'rose')
+  mood(env, 'rose', 0.0052)
+  const U = env.sky.uniforms
+  U.uZenith.value.setHex(0x364468)
+  U.uHorizon.value.setHex(0xb48a94)
+  U.uSunward.value.setHex(0xdc9a7e)
+  env.ambient = 0.38
+  env.scene.traverse((o) => {
+    const u = o.material?.uniforms
+    if (u?.distortionScale) {
+      u.distortionScale.value = 1.35
+      u.size.value = 5.2
+    }
+  })
   env.noDOF = true
   const make = (x, z, real) => {
     const post = node(p, x, 0, z)
@@ -97,10 +109,10 @@ function lampposts(env) {
       0,
       0,
     )
-    const bulb = oval(head, lit(0xffd39a, 2), 0, -0.1, 0, 0.12, 0.14, 0.12)
-    const cone = mist(head, 0xffc27a, 0, -0.5, 0, 1.3, 1.5, 0.12)
+    const bulb = oval(head, lit(0xffd69e, 2.2), 0, -0.1, 0, 0.12, 0.14, 0.12)
+    const cone = mist(head, 0xffc472, 0, -0.5, 0, 1.4, 1.6, 0.15)
     cone.material.blending = T.AdditiveBlending
-    const lamp = real ? light(head, 0xffbd70, 8, 0, -0.5, 0.1) : null
+    const lamp = real ? light(head, 0xffbd70, 11, 0, -0.5, 0.1) : null
     return { post, neck, head, bulb, cone, lamp }
   }
   const row = range(13, (i) => make(1.8 + 0.5 * sin(i * 0.7), 2 - i * 5.4, i < 6))

@@ -12,7 +12,7 @@
 // - chaseStep(cam, car, dt, env): the follow camera close behind the car, pulled in front of a wall or a hill between.
 // - zoomWheel(gate, ...): when zooming in on the map has gone far enough to step down into first person; leaveGate
 //   keeps it from happening again at once after Esc.
-import { M5, SUPRA, drivetrain, pull, createBox, boxStep } from './m5drive.js'
+import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruiseStep, cruisePedal } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
 // grade climbed, the highest step up (a kerb, a deck's edge) and the deepest step down
@@ -27,14 +27,14 @@ export const KMH = 1.35 * 3.6
 export const CAR = {
   id: 'm5', awd: true,
   r: .95, axle: 1.35, wheelbase: 2.7, top: M5.top / KMH, back: 7, rev: 4.5, brake: 15.0 * 3.6 / KMH, brakeFade: .00012,
-  coast: 1.2, drag: .0025, steer: .62, steerV: 9.0, grip: 16.0, steerQuick: 1.08, rideScale: 1, squatScale: 1,
+  coast: 1.2, drag: .0025, steer: .62, steerV: 9.0, grip: 16.0, steerQuick: 1.08, rideScale: 1, squatScale: 1, rollScale: 1,
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8,
 }
 // Toyota GR Supra 3.0 (A90): shorter wheelbase, lighter RWD coupe, sharper brakes and cornering grip.
 export const SUPRA_CAR = {
   id: 'supra', awd: false,
   r: .88, axle: 1.11, wheelbase: 2.223, top: SUPRA.top / KMH, back: 7, rev: 4.5, brake: 15.8 * 3.6 / KMH, brakeFade: .00009,
-  coast: 1.05, drag: .0022, steer: .65, steerV: 10.5, grip: 17.5, steerQuick: 1.22, rideScale: 1.16, squatScale: .72,
+  coast: 1.05, drag: .0022, steer: .65, steerV: 10.5, grip: 17.5, steerQuick: 1.22, rideScale: 1.16, squatScale: .72, rollScale: .68,
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .74,
 }
 export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR }
@@ -379,7 +379,7 @@ export function freeSpot(env, x, z, r, max = 40) {
 // front wheels' angle (above 0 to the left); pitch and roll as drawn (nose up, right side up)
 export const createCar = (x, z, y, h = 0, kind = 'm5') => ({
   kind,
-  x, y, z, h, v: 0, accel: 0, gSmooth: 0, wheelKmh: 0, abs: false, launched: false, split: 0, bump: 0, crossfall: 0, chirp: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
+  x, y, z, h, v: 0, accel: 0, gSmooth: 0, latG: 0, wheelKmh: 0, abs: false, launched: false, split: 0, bump: 0, crossfall: 0, chirp: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
   pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(Math.random, kind),
   impVx: 0, impVz: 0, yawRate: 0,
   airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
@@ -571,7 +571,12 @@ function moveStep(car, input, dt, env) {
   const sIn = crashed ? 0 : input.s
   const hand = !crashed && !!input.handbrake
   const b = car.box, kmh = Math.abs(v) * KMH
-  const pedal = fIn
+  if (crashed || fIn !== 0 || hand || v < -.1) {
+    if (b.cruise > 0 || b.cruiseHold) cancelCruise(b)
+  } else {
+    cruiseStep(b, dt)
+  }
+  const pedal = fIn !== 0 ? fIn : cruisePedal(b, v * KMH, dt)
   b.corner = Math.abs(v * v * Math.tan(car.steer)) / (C.wheelbase * C.grip * car.grip)
   // Actual road speed drives shift decisions even when the tyres are spinning.
   boxStep(b, v * KMH, pedal, dt, hand, wheelSlipKmh(car))
@@ -599,13 +604,14 @@ function moveStep(car, input, dt, env) {
   }
   car.accel = a
   // Smooth G-force feel that ignores brief torque dips during gear shifts so the car and camera never jerk on shifts
-  const steadyDemand = crashed ? 0 : carAccel(pedal, v, b.pedal * (b.launch ? 1.075 : 1) * dmgPull, C)
+  const steadyDrive = !pedal ? 0 : (b.steadyDrive ?? b.drive)
+  const steadyDemand = crashed ? 0 : carAccel(pedal, v, steadyDrive * (b.launch ? 1.075 : 1) * dmgPull, C)
   const steadyA = hand ? 0 : clamp(steadyDemand, -limit, limit)
   car.gSmooth += (steadyA - car.gSmooth) * (1 - Math.exp(-dt * 4.5))
   // ABS engages under hard braking near the tyre grip limit above ~14 km/h
   car.abs = !crashed && !hand && braking && Math.abs(v) * KMH > 14 && Math.abs(demand) >= limit * .85
   // (gas held at the top speed keeps it there)
-  if (a || (!hand && fIn > 0)) v += a * dt
+  if (a || (!hand && pedal > 0)) v += a * dt
   else {
     const engineBrake = !crashed && !hand && v > 0 && b.gear > 0 ? .8 * b.rpm / D.redline / Math.sqrt(b.gear) : 0
     const slow = (C.coast * (crashed ? 2.6 : .55) + b.regen + engineBrake + C.drag * v * v + (hand ? 2.8 * car.grip : 0)) * dt
@@ -620,13 +626,20 @@ function moveStep(car, input, dt, env) {
   // Front grip limits the path. Soften the last third of the steering
   // range into understeer instead of turning excess lock into rear yaw.
   const speed = Math.abs(v), turn = v * Math.tan(car.steer) / C.wheelbase
+  // Trail braking transfers load forward onto the front axle for sharper turn-in bite;
+  // lifting off the throttle after accelerating mid-corner gently tucks the nose in too.
+  const brakeDive = braking && speed > 3 ? clamp(-car.gSmooth / C.brake, 0, 1) : 0
+  const liftOff = !braking && !hand && pedal <= .05 && b.history > .35 && speed > 5 ? clamp((b.history - .35) / .65, 0, 1) : 0
+  const frontBite = 1 + brakeDive * (C.awd ? .09 : .12) + liftOff * (C.awd ? .06 : .1)
   // AWD spreads drive torque, preserving steering grip under power; RWD keeps front tyres free of drive torque for crisp turn-in.
   const effort = braking ? Math.min(.48, Math.abs(a) / C.brake * .48) : Math.abs(a) / ((C.awd ? 2.4 : 3.0) * C.grip)
-  const lateral = C.grip * car.grip * (hand ? .26 : Math.sqrt(Math.max(.22, 1 - effort * effort)))
+  const lateral = C.grip * car.grip * (hand ? .26 : Math.sqrt(Math.max(.22, 1 - effort * effort)) * frontBite)
   const maxTurn = lateral / Math.max(1, speed)
   const load = Math.abs(turn) / maxTurn
   const excess = Math.max(0, load - .88)
   const corner = Math.min(load, .88) + .12 * excess / (.12 + excess)
+  const latTarget = crashed ? 0 : Math.sign(turn) * corner * maxTurn * speed
+  car.latG += (latTarget - car.latG) * (1 - Math.exp(-dt * 8))
   // Only unequal contact or a kerb disturbs a straight run.
   const yaw = (car.split * a * .055 + car.bump * .05) * Math.min(1, speed / 5)
   const path = car.h - car.slip + (Math.sign(turn) * corner * maxTurn + car.yawRate + yaw) * dt
@@ -634,8 +647,13 @@ function moveStep(car, input, dt, env) {
   const power = clamp((car.throttle - (C.awd ? .55 : .42)) / (C.awd ? .45 : .58), 0, 1)
   const freedom = b.dsc ? 1 : .05
   const rwdKick = C.awd ? 1 : 1.38
+  // Unloading the rear under trail braking or sudden lift-off rotates the car cleanly when stability control is off.
+  const trailRear = b.dsc ? brakeDive * Math.max(0, load - .52) * (C.awd ? .24 : .38) : 0
+  const liftRear = b.dsc ? liftOff * Math.max(0, load - .48) * (C.awd ? .2 : .36) : 0
   const rear = hand ? Math.min(b.dsc ? (C.awd ? .8 : .9) : .21, load * (C.awd ? .32 : .38))
-    : freedom * power * Math.min(C.awd ? .85 : .98, (.45 * Math.max(0, load - (C.awd ? .85 : .74)) + .65 * car.spin * load) * rwdKick)
+    : Math.min(C.awd ? .85 : .98,
+      freedom * power * (.45 * Math.max(0, load - (C.awd ? .85 : .74)) + .65 * car.spin * load) * rwdKick +
+      trailRear + liftRear)
   const target = Math.sign(turn) * rolling * rear * Math.min(1, 25 / Math.max(1, speed))
   const response = hand ? 5 + 2 * (1 - car.grip) : (C.awd ? 2 : 2.4) + 3 * car.grip + (!b.dsc ? 3 : 0)
   const slip = car.slip + (target - car.slip) * (1 - Math.exp(-dt * response))
@@ -750,10 +768,11 @@ function settle(car, env, dt, C = CAR) {
   const yf = env.surface.at(car.x + fx * ax, car.z + fz * ax, top), yb = env.surface.at(car.x - fx * ax, car.z - fz * ax, top)
   const yr = env.surface.at(car.x + rx * C.side, car.z + rz * C.side, top), yl = env.surface.at(car.x - rx * C.side, car.z - rz * C.side, top)
   const y = (yf + yb) / 2
-  // Longitudinal weight transfer: smooth rear squat under acceleration, nose dive under braking (no shift jerk)
+  // Longitudinal weight transfer (squat/dive) and lateral cornering body roll (heavier M5 leans more than stiffer Supra)
   const squat = car.crashed ? 0 : clamp((car.gSmooth || 0) * .0075 * C.squatScale, -.045, .04)
+  const bodyRoll = car.crashed ? 0 : clamp(-(car.latG || 0) * .0038 * (C.rollScale ?? 1), -.068, .068)
   const pitch = Math.atan2(yf - yb, C.wheelbase) + squat
-  const roll = Math.atan2(yr - yl, C.side * 2)
+  const roll = Math.atan2(yr - yl, C.side * 2) + bodyRoll
   car.bounced = false
   if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = roll; car.vy = car.vp = car.vr = 0; return }
   const stiffness = 1.08 * C.rideScale

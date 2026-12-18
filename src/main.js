@@ -646,8 +646,8 @@ function walkUI(st) {
   syncCarSelect(carKind)
   $('#fpcar').setAttribute('aria-pressed', String(drive))
   $('#fpcart').textContent = drive ? 'Gå till fots' : 'Kör bil'
-  const keys = drive ? 'W: gas · E: mjuk gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · Esc: kartan' : 'WASD: gå · Shift: spring · Esc: kartan'
-  const settings = 'V: antisladd'
+  const keys = drive ? 'W: gas · S: broms och back · A/D: styr · Shift: handbroms · Shift+W: startkontroll · C: byt vy · Esc: kartan' : 'WASD: gå · Shift: spring · Esc: kartan'
+  const settings = 'R: automat/manuell · Q/E: farthållare −/+ el. växla · V: antisladd'
   $('#fphint').innerHTML = st.cockpit ? `${settings} · C: byt vy · Esc: kartan`
     : `<b>Håll musknappen nere</b> och dra för att se dig omkring · ${keys}${drive ? '<br>' + settings : ''}`
 }
@@ -1100,10 +1100,12 @@ setInterval(() => {
   if (v == null) { if (!el.hidden) { el.hidden = true; shown = '' } return }
   const kmh = Math.round(Math.abs(v)), box = world.driveBox, g = box.gear, dmg = Math.round((world.driveDamage || 0) * 100)
   const isSupra = box.spec === 'supra'
-  const gear = box.launch ? 'Startklar' : g < 0 ? 'R' : 'D' + g
+  const gear = box.launch ? 'Startklar' : g < 0 ? 'R' : (box.manual ? 'M' : 'D') + g
+  const mode = box.manual ? 'Manuell' : box.cruise > 0 ? `Farthållare ${box.cruise}` : 'Automat'
   const dsc = isSupra ? (box.dsc ? 'VSC av' : 'VSC på') : (box.dsc ? 'DSC av' : 'DSC på')
+  const rpmText = box.manual ? ` · ${Math.round(box.rpm / 100) * 100} varv/min` : ''
   const extra = isSupra && box.boost > .05 ? ` · ${(box.boost * 1.4).toFixed(1)} bar` : ''
-  const text = `${gear} · ${kmh} km/h${dmg > 0 ? ` · Skada ${dmg} %` : ''}\n${dsc}${extra}`
+  const text = `${gear} · ${kmh} km/h${rpmText}${dmg > 0 ? ` · Skada ${dmg} %` : ''}\n${mode} · ${dsc}${extra}`
   if (text !== shown) { shown = text; el.textContent = text }
   el.classList.toggle('dmg-warn', dmg >= 35 && dmg < 70)
   el.classList.toggle('dmg-crit', dmg >= 70)

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { M5, RATIOS, createBox, driveKey, boxStep, rpmAt } from '../src/world/m5drive.js'
+import { M5, SUPRA, RATIOS, CRUISE_MIN, createBox, driveKey, driveKeyUp, driveKeyClear, boxStep, rpmAt } from '../src/world/m5drive.js'
 import { CAR, KMH, createCar, createSurface, driveStep, steerStep, steerMax, solidGrid } from '../src/world/walk.js'
 
 const env = { solids: solidGrid([]), surface: createSurface({ ground: () => 0 }), water: () => false, bounds: null }
@@ -441,4 +441,431 @@ test('motor fills shift torque and lower gears increase engine braking', () => {
     return c.v
   }
   expect(coast(1)).toBeLessThan(coast(4))
+})
+
+describe('manual paddle shifting and cruise control (issue #363)', () => {
+  function tap(box, code) {
+    expect(driveKey(box, code)).toBe(true)
+    expect(driveKeyUp(box, code)).toBe(true)
+  }
+
+  test('cars start in automatic mode, R toggles manual/automatic ignoring repeat, and switching to manual cancels cruise', () => {
+    for (const kind of ['m5', 'supra']) {
+      const b = createBox(() => .5, kind)
+      expect(b.manual).toBe(false)
+      expect(b.cruise).toBe(0)
+      tap(b, 'KeyE')
+      expect(b.cruise).toBe(CRUISE_MIN)
+      expect(driveKey(b, 'KeyR')).toBe(true)
+      expect(b.manual).toBe(true)
+      expect(b.cruise).toBe(0)
+      expect(driveKey(b, 'KeyR', true)).toBe(true)
+      expect(b.manual).toBe(true)
+      expect(driveKey(b, 'KeyR')).toBe(true)
+      expect(b.manual).toBe(false)
+    }
+  })
+
+  test('in manual mode Q shifts down and E shifts up, with rev limiter, downshift over-rev protection and anti-stall', () => {
+    for (const [kind, spec] of [['m5', M5], ['supra', SUPRA]]) {
+      const car = createCar(0, 0, 0, 0, kind)
+      const b = car.box
+      driveKey(b, 'KeyR')
+      expect(b.manual).toBe(true)
+      // Full throttle in 1st stays in 1st and hits the rev limiter instead of auto-upshifting
+      for (let i = 0; i < 240; i++) driveStep(car, { f: 1, s: 0 }, DT, env)
+      const firstLimitKmh = spec.redline / rpmAt(1, 1, spec)
+      expect(b.gear).toBe(1)
+      expect(car.v * KMH).toBeGreaterThan(firstLimitKmh - 2)
+      expect(car.v * KMH).toBeLessThan(firstLimitKmh + 1)
+
+      // Paddle upshift (E) shifts to 2nd with upshift thump and lets the car accelerate past 1st gear's speed
+      const bangsBefore = b.bangs
+      driveKey(b, 'KeyE')
+      driveStep(car, { f: 1, s: 0 }, DT, env)
+      expect(b.gear).toBe(2)
+      expect(b.bangs).toBeGreaterThan(bangsBefore)
+      expect(b.thump).toBe(true)
+      for (let i = 0; i < 90; i++) driveStep(car, { f: 1, s: 0 }, DT, env)
+      expect(b.gear).toBe(2)
+      expect(car.v * KMH).toBeGreaterThan(firstLimitKmh + 15)
+
+      // Upshift to 3rd and accelerate to ~140 km/h
+      driveKey(b, 'KeyE')
+      for (let i = 0; i < 120; i++) driveStep(car, { f: 1, s: 0 }, DT, env)
+      expect(b.gear).toBe(3)
+      // Downshift into 2nd is blocked if it would over-rev past redline
+      car.v = 135 / KMH
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      driveKey(b, 'KeyQ')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(3)
+
+      // At 80 km/h downshifting 3 -> 2 is safe and blips the engine
+      car.v = 80 / KMH
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      driveKey(b, 'KeyQ')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(2)
+      driveStep(car, { f: 0, s: 0 }, b.duration / 2, env)
+      expect(b.blip).toBeGreaterThan(0)
+
+      // Slowing to near-idle triggers anti-stall downshift back to 1st
+      car.v = 6 / KMH
+      b.age = 1
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(1)
+    }
+  })
+
+  test('manual standstill allows M2 start (blocking M3–M8 like ZF 8HP) with gentler dry launch and cleaner snow traction', () => {
+    for (const kind of ['m5', 'supra']) {
+      const car = createCar(0, 0, 0, 0, kind)
+      const b = car.box
+      driveKey(b, 'KeyR')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(1)
+
+      // At 0 km/h, E selects M2, further E taps are blocked (cannot start in M3–M8), Q returns to M1
+      driveKey(b, 'KeyE')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(2)
+      for (let k = 0; k < 6; k++) {
+        driveKey(b, 'KeyE')
+        driveStep(car, { f: 0, s: 0 }, DT, env)
+      }
+      expect(b.gear).toBe(2)
+      driveKey(b, 'KeyQ')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(1)
+
+      // Launch from 0 km/h in M2 holds 2nd under throttle and pulls slower 0–55 than M1 on dry asphalt
+      const run55 = startGear => {
+        const c = createCar(0, 0, 0, 0, kind)
+        driveKey(c.box, 'KeyR')
+        if (startGear === 2) {
+          driveKey(c.box, 'KeyE')
+          driveStep(c, { f: 0, s: 0 }, DT, env)
+          expect(c.box.gear).toBe(2)
+        }
+        let t = 0
+        while (c.v * KMH < 55 && t < 8) {
+          driveStep(c, { f: 1, s: 0 }, DT, env)
+          if (startGear === 2) expect(c.box.gear).toBe(2)
+          t += DT
+        }
+        return t
+      }
+      expect(run55(2)).toBeGreaterThan(run55(1) + .25)
+
+      // On snow with stability control off, M2 start avoids the wheelspin of M1 under moderate gas
+      const snowRun = startGear => {
+        const c = createCar(0, 0, 0, 0, kind)
+        const track = { ...env, winter: 1 }
+        c.box.dsc = 1
+        driveKey(c.box, 'KeyR')
+        if (startGear === 2) {
+          driveKey(c.box, 'KeyE')
+          driveStep(c, { f: 0, s: 0 }, DT, track)
+        }
+        let maxSpin = 0
+        for (let i = 0; i < 90; i++) {
+          driveStep(c, { f: .55, s: 0 }, DT, track)
+          maxSpin = Math.max(maxSpin, c.spin)
+        }
+        return maxSpin
+      }
+      expect(snowRun(2)).toBeLessThan(snowRun(1) * .25)
+
+      // Switching back to automatic at standstill resets M2 to D1
+      driveKey(b, 'KeyE')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.gear).toBe(2)
+      driveKey(b, 'KeyR')
+      driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(b.manual).toBe(false)
+      expect(b.gear).toBe(1)
+    }
+  })
+
+  test('gear selection strongly affects acceleration, turbo boost, G-force feel and short-shift pace on both cars', () => {
+    for (const [kind, spec] of [['m5', M5], ['supra', SUPRA]]) {
+      // Rolling 80 -> 130 km/h in fixed gears M3..M8 slows monotonically, with M8 > 3x slower than M3
+      const times = [], peakG = [], peakDrive = []
+      for (let g = 3; g <= 8; g++) {
+        const c = createCar(0, 0, 0, 0, kind)
+        driveKey(c.box, 'KeyR')
+        c.v = 80 / KMH
+        c.box.gear = g
+        c.box.rpm = rpmAt(80, g, spec)
+        let t = 0, maxG = 0, maxD = 0
+        while (c.v * KMH < 130 && t < 25) {
+          driveStep(c, { f: 1, s: 0 }, DT, env)
+          maxG = Math.max(maxG, c.gSmooth)
+          maxD = Math.max(maxD, c.box.drive)
+          t += DT
+        }
+        times.push(t)
+        peakG.push(maxG)
+        peakDrive.push(maxD)
+      }
+      for (let i = 1; i < times.length; i++) {
+        expect(times[i]).toBeGreaterThan(times[i - 1])
+        expect(peakG[i]).toBeLessThan(peakG[i - 1])
+      }
+      expect(times[5]).toBeGreaterThan(times[0] * 3.5)
+      expect(peakDrive[5]).toBeLessThan(peakDrive[0] * .5)
+
+      // Lugging in 8th at 60 km/h builds noticeably less turbo boost than pulling in 2nd
+      const boostAt = gear => {
+        const c = createCar(0, 0, 0, 0, kind)
+        driveKey(c.box, 'KeyR')
+        c.v = 60 / KMH
+        c.box.gear = gear
+        c.box.rpm = rpmAt(60, gear, spec)
+        for (let i = 0; i < 45; i++) {
+          c.v = 60 / KMH
+          driveStep(c, { f: 1, s: 0 }, DT, env)
+        }
+        return c.box.boost
+      }
+      expect(boostAt(8)).toBeLessThan(boostAt(2) * .65)
+
+      // Shifting early at 3,000 RPM is substantially slower 0 -> 180 km/h than shifting near peak power
+      const pace180 = shiftRpm => {
+        const c = createCar(0, 0, 0, 0, kind)
+        driveKey(c.box, 'KeyR')
+        let t = 0
+        while (c.v * KMH < 180 && t < 35) {
+          if (rpmAt(c.v * KMH, c.box.gear, spec) >= shiftRpm && c.box.gear < 8) driveKey(c.box, 'KeyE')
+          driveStep(c, { f: 1, s: 0 }, DT, env)
+          t += DT
+        }
+        return t
+      }
+      expect(pace180(3000)).toBeGreaterThan(pace180(spec.shiftUp) + 5)
+    }
+  })
+
+  test('in automatic mode single-clicking Q/E jumps cruise control by 10 km/h and clamps to valid speeds', () => {
+    const car = createCar(0, 0, 0, 0, 'supra')
+    const b = car.box
+    // From rest: E engages at 10, then steps by 10; Q steps down by 10 and turns off below 10
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(10)
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(20)
+    tap(b, 'KeyQ')
+    expect(b.cruise).toBe(10)
+    tap(b, 'KeyQ')
+    expect(b.cruise).toBe(0)
+    // Pressing Q when stopped and cruise is off keeps it off
+    tap(b, 'KeyQ')
+    expect(b.cruise).toBe(0)
+
+    // Engaging while moving snaps cleanly to 10 km/h steps
+    car.v = 74 / KMH
+    driveStep(car, { f: 0, s: 0 }, DT, env)
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(80)
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(90)
+    tap(b, 'KeyQ')
+    expect(b.cruise).toBe(80)
+
+    // Off at 74 km/h, tapping Q engages at 70 km/h
+    b.cruise = 0
+    tap(b, 'KeyQ')
+    expect(b.cruise).toBe(70)
+
+    // Clamps to top speed (Supra 285 km/h)
+    b.cruise = 280
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(SUPRA.top)
+
+    // Never engages while reversing
+    b.cruise = 0
+    car.v = -10 / KMH
+    driveStep(car, { f: 0, s: 0 }, DT, env)
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(0)
+  })
+
+  test('holding Q or E adjusts cruise control smoothly by 1 km/h for accuracy and accelerates faster when held longer', () => {
+    const car = createCar(0, 0, 0, 0, 'm5')
+    const b = car.box
+    car.v = 80 / KMH
+    driveStep(car, { f: 0, s: 0 }, DT, env)
+    tap(b, 'KeyE')
+    expect(b.cruise).toBe(80)
+
+    // Short hold (~0.45s): fine 1 km/h adjustment (not a 10 km/h jump) and keyup does not add +10
+    driveKey(b, 'KeyE')
+    for (let i = 0; i < 27; i++) driveStep(car, { f: 0, s: 0 }, DT, env)
+    driveKeyUp(b, 'KeyE')
+    const fine = b.cruise
+    expect(fine).toBeGreaterThan(80)
+    expect(fine).toBeLessThan(88)
+    // Keyup after a hold does not add an extra +10 jump
+    expect(b.cruise).toBe(fine)
+
+    // Long hold (~2.0s): ramps up much faster
+    driveKey(b, 'KeyE')
+    for (let i = 0; i < 120; i++) driveStep(car, { f: 0, s: 0 }, DT, env)
+    driveKeyUp(b, 'KeyE')
+    expect(b.cruise - fine).toBeGreaterThan(60)
+    expect(b.cruise).toBeLessThanOrEqual(M5.top)
+
+    // Holding Q lowers smoothly down to CRUISE_MIN without dropping below it
+    b.cruise = 15
+    driveKey(b, 'KeyQ')
+    for (let i = 0; i < 90; i++) driveStep(car, { f: 0, s: 0 }, DT, env)
+    driveKeyUp(b, 'KeyQ')
+    expect(b.cruise).toBe(CRUISE_MIN)
+
+    // driveKeyClear drops an active hold without triggering a tap
+    b.cruise = 60
+    driveKey(b, 'KeyE')
+    driveKeyClear(b)
+    driveKeyUp(b, 'KeyE')
+    expect(b.cruise).toBe(60)
+  })
+
+  test('cruise control holds target speed accurately on both cars and turns off on gas, brake or handbrake', () => {
+    for (const kind of ['m5', 'supra']) {
+      const car = createCar(0, 0, 0, 0, kind)
+      const b = car.box
+      // Engage cruise at 80 km/h from standstill by tapping E eight times
+      for (let k = 0; k < 8; k++) tap(b, 'KeyE')
+      expect(b.cruise).toBe(80)
+      for (let i = 0; i < 60 * 12; i++) driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(car.v * KMH).toBeGreaterThan(78.5)
+      expect(car.v * KMH).toBeLessThan(81.5)
+
+      // Lower cruise target to 50 km/h: coasts smoothly down and settles at 50 km/h
+      for (let k = 0; k < 3; k++) tap(b, 'KeyQ')
+      expect(b.cruise).toBe(50)
+      for (let i = 0; i < 60 * 14; i++) driveStep(car, { f: 0, s: 0 }, DT, env)
+      expect(car.v * KMH).toBeGreaterThan(48.5)
+      expect(car.v * KMH).toBeLessThan(51.5)
+
+      // Accelerating turns cruise off
+      driveStep(car, { f: 1, s: 0 }, DT, env)
+      expect(b.cruise).toBe(0)
+
+      // Re-engage, then braking turns cruise off
+      tap(b, 'KeyE')
+      expect(b.cruise).toBeGreaterThan(0)
+      driveStep(car, { f: -1, s: 0 }, DT, env)
+      expect(b.cruise).toBe(0)
+
+      // Re-engage, then handbrake turns cruise off (and cancels any held key)
+      tap(b, 'KeyE')
+      expect(b.cruise).toBeGreaterThan(0)
+      driveKey(b, 'KeyE')
+      driveStep(car, { f: 0, s: 0, handbrake: true }, DT, env)
+      expect(b.cruise).toBe(0)
+      driveKeyUp(b, 'KeyE')
+      expect(b.cruise).toBe(0)
+    }
+  })
+})
+
+describe('driving feel upgrades: body roll, rev-limiter bounce, trail braking, lift-off turn-in & exhaust pops (issue #366)', () => {
+  test('cornering produces opposite body roll left vs right, with heavier M5 leaning more than stiffer Supra', () => {
+    function cornerRoll(kind, steer) {
+      const car = createCar(0, 0, 0, 0, kind)
+      car.v = 18
+      for (let i = 0; i < 45; i++) driveStep(car, { f: .4, s: steer }, DT, env)
+      return car.roll
+    }
+    const m5Left = cornerRoll('m5', -1), m5Right = cornerRoll('m5', 1)
+    const supraLeft = cornerRoll('supra', -1), supraRight = cornerRoll('supra', 1)
+    // Turning left pushes the roof right (negative roll); turning right pushes left (positive roll)
+    expect(m5Left).toBeLessThan(-.02)
+    expect(m5Right).toBeGreaterThan(.02)
+    expect(m5Left).toBeCloseTo(-m5Right, 4)
+    expect(Math.abs(supraLeft)).toBeGreaterThan(.015)
+    expect(Math.abs(m5Left)).toBeGreaterThan(Math.abs(supraLeft))
+    expect(supraLeft).toBeCloseTo(-supraRight, 4)
+  })
+
+  test('manual rev limiter bounces RPM and load at redline and pops when the exhaust is hot', () => {
+    for (const [kind, spec] of [['m5', M5], ['supra', SUPRA]]) {
+      const car = createCar(0, 0, 0, 0, kind)
+      const b = car.box
+      b.rnd = () => .2
+      b.heat = .85
+      driveKey(b, 'KeyR')
+      // Drive into 1st-gear redline and hold pinned for ~1.5 s
+      for (let i = 0; i < 180; i++) driveStep(car, { f: 1, s: 0 }, DT, env)
+      const bangsBefore = b.bangs
+      let minRpm = Infinity, maxRpm = 0, minLoad = 1, maxLoad = 0
+      for (let i = 0; i < 60; i++) {
+        driveStep(car, { f: 1, s: 0 }, DT, env)
+        minRpm = Math.min(minRpm, b.rpm)
+        maxRpm = Math.max(maxRpm, b.rpm)
+        minLoad = Math.min(minLoad, b.load)
+        maxLoad = Math.max(maxLoad, b.load)
+      }
+      expect(b.gear).toBe(1)
+      expect(maxRpm - minRpm).toBeGreaterThan(80)
+      expect(maxRpm).toBeLessThanOrEqual(spec.redline)
+      expect(maxLoad - minLoad).toBeGreaterThan(.35)
+      expect(b.bangs).toBeGreaterThan(bangsBefore)
+    }
+  })
+
+  test('lift-off after acceleration tucks the nose in tighter, and trail braking / lift-off rotate the rear with stability control off', () => {
+    for (const kind of ['m5', 'supra']) {
+      const coast = createCar(0, 0, 0, 0, kind)
+      const lifted = createCar(0, 0, 0, 0, kind)
+      coast.v = lifted.v = 18
+      // Pre-load recent throttle history on lifted car
+      lifted.box.history = .95
+      for (let i = 0; i < 20; i++) {
+        driveStep(coast, { f: 0, s: 1 }, DT, env)
+        driveStep(lifted, { f: 0, s: 1 }, DT, env)
+      }
+      expect(Math.abs(lifted.h)).toBeGreaterThan(Math.abs(coast.h))
+
+      // With stability control OFF, trail braking into a corner induces controllable rear rotation
+      const safe = createCar(0, 0, 0, 0, kind)
+      const trail = createCar(0, 0, 0, 0, kind)
+      trail.box.dsc = 1
+      safe.v = trail.v = 22
+      for (let i = 0; i < 24; i++) {
+        driveStep(safe, { f: -1, s: 1 }, DT, env)
+        driveStep(trail, { f: -1, s: 1 }, DT, env)
+      }
+      expect(Math.abs(trail.slip)).toBeGreaterThan(Math.abs(safe.slip) + .02)
+    }
+  })
+
+  test('hot aggressive downshifts pop the exhaust and trigger a short burble on both cars while cool downshifts stay quiet', () => {
+    for (const [kind, spec] of [['m5', M5], ['supra', SUPRA]]) {
+      const hot = createBox(() => .25, kind)
+      hot.manual = true
+      hot.gear = 3
+      hot.heat = .85
+      hot.rpm = rpmAt(85, 3, spec)
+      boxStep(hot, 85, 0, DT)
+      driveKey(hot, 'KeyQ')
+      boxStep(hot, 85, 0, DT)
+      expect(hot.gear).toBe(2)
+      expect(hot.bangs).toBeGreaterThan(0)
+      expect(hot.overrun).toBeGreaterThan(0)
+
+      const cold = createBox(() => .25, kind)
+      cold.manual = true
+      cold.gear = 3
+      cold.heat = .2
+      cold.rpm = rpmAt(85, 3, spec)
+      boxStep(cold, 85, 0, DT)
+      driveKey(cold, 'KeyQ')
+      boxStep(cold, 85, 0, DT)
+      expect(cold.gear).toBe(2)
+      expect(cold.bangs).toBe(0)
+    }
+  })
 })

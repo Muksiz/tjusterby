@@ -166,7 +166,7 @@ function display() {
     }
     label(Math.round(Math.abs(car.v) * KMH), 255, 118, 87)
     label('km/h', 255, 144, 20, muted)
-    label(car.box.launch ? 'LAUNCH' : gear < 0 ? 'R' : 'D' + gear, 92, 113, car.box.launch ? 29 : 48)
+    label(b.launch ? 'LAUNCH' : gear < 0 ? 'R' : (b.manual ? 'M' : 'D') + gear, 92, 113, b.launch ? 29 : 48)
     for (let i = 0; i < 3; i++) {
       c.fillStyle = i === 0 ? cyan : i === 1 ? '#325cd9' : alert
       c.beginPath()
@@ -184,6 +184,8 @@ function display() {
       c.beginPath(); c.arc(255, 169, 16, Math.PI - .65, Math.PI + .65); c.stroke()
       c.beginPath(); c.arc(255, 169, 11, 0, Math.PI * 2); c.stroke()
       label('ABS', 255, 174, 13, amber)
+    } else if (b.cruise > 0) {
+      label('CC ' + b.cruise, 255, 178, 22, '#6fe9ac')
     }
     c.fillStyle = '#354761'; c.fillRect(511, 20, 2, 152)
     c.textAlign = 'left'
@@ -359,7 +361,7 @@ function supraDisplay() {
     }
     label(Math.round(Math.abs(car.v) * KMH), 255, 118, 87)
     label('km/h', 255, 144, 20, muted)
-    label(b.launch ? 'LAUNCH' : gear < 0 ? 'R' : 'D' + gear, 92, 113, b.launch ? 29 : 48)
+    label(b.launch ? 'LAUNCH' : gear < 0 ? 'R' : (b.manual ? 'M' : 'D') + gear, 92, 113, b.launch ? 29 : 48)
     // GR motorsport tag + SUPRA lettering
     c.fillStyle = '#edf2f7'; c.fillRect(48, 129, 28, 22)
     c.fillStyle = accent; c.fillRect(76, 129, 24, 22)
@@ -374,6 +376,8 @@ function supraDisplay() {
       c.beginPath(); c.arc(255, 169, 16, Math.PI - .65, Math.PI + .65); c.stroke()
       c.beginPath(); c.arc(255, 169, 11, 0, Math.PI * 2); c.stroke()
       label('ABS', 255, 174, 13, amber)
+    } else if (b.cruise > 0) {
+      label('CC ' + b.cruise, 255, 178, 22, '#6fe9ac')
     }
     c.fillStyle = '#3a2d36'; c.fillRect(511, 20, 2, 152)
     c.textAlign = 'left'

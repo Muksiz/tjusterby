@@ -11,6 +11,7 @@ import { createCockpit } from '../assets/vehicles/cockpit.js'
 import { playerCar, poseM5, damageM5, resetM5Damage } from '../assets/vehicles/m5.js'
 import { supraCar } from '../assets/vehicles/supra.js'
 import { createDebris } from './debris.js'
+import { createSkidMarks } from './skidmarks.js'
 import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
 import {
@@ -70,8 +71,8 @@ export function createFirstPerson(o) {
   }
   let carKind = o.carKind === 'supra' ? 'supra' : 'm5'
   const models = { m5: null, supra: null }, interiors = { m5: null, supra: null }
-  let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, lookAt = new THREE.Vector3()
-  let reflection = null, interior = null, inside = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, lastHitSfx = -1e9
+  let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, skids = null, lookAt = new THREE.Vector3()
+  let reflection = null, interior = null, inside = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, wetAcc = 0, lastHitSfx = -1e9
   const parkedBox = { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null }
   const crashInput = { f: 0, s: 0, handbrake: false }
   const gate = createGate()
@@ -186,6 +187,7 @@ export function createFirstPerson(o) {
       if (reflection) reflection.visible = false
     }
     debris?.clear()
+    skids?.clear()
     controls.target.copy(toMap.target)
     camera.position.copy(toMap.pos)
     camera.up.set(0, 1, 0)
@@ -226,9 +228,10 @@ export function createFirstPerson(o) {
   function parkCar() {
     const { heat, charge, dsc } = car.box
     car.box = Object.assign(createBox(car.box.rnd, car.kind), { heat, charge, dsc })
-    car.v = car.accel = car.gSmooth = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
+    car.v = car.accel = car.gSmooth = car.latG = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
     car.abs = car.launched = false
     car.chirp = car.split = 0
+    skids?.breakTrails()
   }
   // in (the car near the walker, or one brought beside them) or out (by the driver's door)
   function toggleCar() {
@@ -344,7 +347,7 @@ export function createFirstPerson(o) {
     }
     if (!o.reduce && (heavy || imp.speed >= CRASH.minKmh + 8)) {
       if (!debris) debris = createDebris(o.scene)
-      debris.burst(imp.x, imp.y, imp.z, imp.nx, imp.nz, heavy ? 22 : Math.round(4 + sev * 10), heavy ? 11 : 5 + sev * 5)
+      debris.burst(imp.x, imp.y, imp.z, imp.nx, imp.nz, heavy ? 22 : Math.round(4 + sev * 10), heavy ? 11 : 5 + sev * 5, car?.kind ?? carKind)
     }
   }
   function handleImpact(imp) {
@@ -392,41 +395,67 @@ export function createFirstPerson(o) {
   }
   function emitWheelSpray(dt) {
     if (!o.emit || !car || !carModel?.visible || car.crashed || inside) return
+    const kmh = Math.abs(car.v) * KMH
     const spin = car.spin || 0
-    if (spin <= .1) return
+    const slide = Math.min(1, Math.max(0, (Math.abs(car.slip || 0) - .1) / .45)) * Math.min(1, kmh / 18)
+    const intensity = Math.max(spin, slide)
     const snow = (car.winter || 0) > .25
     const loose = !snow && car.surface !== 'asphalt'
-    snowAcc += dt * (snow ? 18 + spin * 46 : 16 + spin * 42)
     const fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
-    const jet = (snow ? 4.5 + spin * 8.5 : loose ? 4 + spin * 7 : 1.4 + spin * 3.2)
     const isSupra = car.kind === 'supra'
-    while (snowAcc >= 1) {
-      snowAcc--
-      // RWD Supra only spins its rear tyres; AWD M5 spins mostly rear with front contribution
-      const rear = isSupra ? true : Math.random() < (snow ? .75 : .88)
-      const ax = rear ? (isSupra ? -1.45 : -1.75) : 1.05
-      const side = (Math.random() < .5 ? -1 : 1) * (isSupra ? .82 : .88)
-      const wx = car.x + fx * ax + rx * side
-      const wz = car.z + fz * ax + rz * side
-      const wy = car.y + .14
-      if (snow) {
-        o.emit.puff(wx, wy, wz, {
-          color: 0xeaf2fa, size: .5 + spin * .5, grow: 1.8 + spin * 1.3,
-          life: .45 + spin * .4, rise: 1.2 + spin * 1.8, drift: 1.4, spread: .22,
-          alpha: .55 + spin * .25, vx: -fx * jet + rx * side * 1.1, vz: -fz * jet + rz * side * 1.1,
-        })
-      } else if (loose) {
-        o.emit.puff(wx, wy, wz, {
-          color: 0xa29074, size: .55 + spin * .55, grow: 2.2 + spin * 1.6,
-          life: .6 + spin * .5, rise: 1.1 + spin * 1.6, drift: 1.3, spread: .26,
-          alpha: .5 + spin * .25, vx: -fx * jet + rx * side * .9, vz: -fz * jet + rz * side * .9,
-        })
-      } else {
-        // Thick white burnout tyre smoke on asphalt
-        o.emit.puff(wx, wy, wz, {
-          color: 0xe2e6ec, size: .7 + spin * .85, grow: 3.2 + spin * 2.8,
-          life: 1.1 + spin * 1.1, rise: 1.0 + spin * 1.6, drift: 1.5, spread: .3,
-          alpha: .42 + spin * .32, vx: -fx * jet + rx * side * .6, vz: -fz * jet + rz * side * .6,
+    if (intensity > .1) {
+      snowAcc += dt * (snow ? 18 + intensity * 46 : 16 + intensity * 42)
+      const jet = snow ? 4.5 + intensity * 8.5 : loose ? 4 + intensity * 7 : 1.4 + intensity * 3.2
+      const slipDir = Math.sign(car.slip || 0)
+      while (snowAcc >= 1) {
+        snowAcc--
+        // RWD Supra spins its rear tyres; lateral slides also kick plumes off the rear (and slightly outer front).
+        const rear = slide > spin ? Math.random() < .86 : (isSupra ? true : Math.random() < (snow ? .75 : .88))
+        const ax = rear ? (isSupra ? -1.45 : -1.75) : 1.05
+        const side = (Math.random() < .5 ? -1 : 1) * (isSupra ? .82 : .88)
+        const wx = car.x + fx * ax + rx * side
+        const wz = car.z + fz * ax + rz * side
+        const wy = car.y + .14
+        const latPush = slide > .15 ? -slipDir * (1.5 + slide * 3.2) : side * (snow ? 1.1 : loose ? .9 : .6)
+        if (snow) {
+          o.emit.puff(wx, wy, wz, {
+            color: 0xeaf2fa, size: .5 + intensity * .5, grow: 1.8 + intensity * 1.3,
+            life: .45 + intensity * .4, rise: 1.2 + intensity * 1.8, drift: 1.4, spread: .22,
+            alpha: .55 + intensity * .25, vx: -fx * jet + rx * latPush, vz: -fz * jet + rz * latPush,
+          })
+        } else if (loose) {
+          o.emit.puff(wx, wy, wz, {
+            color: 0xa29074, size: .55 + intensity * .55, grow: 2.2 + intensity * 1.6,
+            life: .6 + intensity * .5, rise: 1.1 + intensity * 1.6, drift: 1.3, spread: .26,
+            alpha: .5 + intensity * .25, vx: -fx * jet + rx * latPush, vz: -fz * jet + rz * latPush,
+          })
+        } else {
+          // Thick white burnout / drift tyre smoke on asphalt
+          o.emit.puff(wx, wy, wz, {
+            color: 0xe2e6ec, size: .7 + intensity * .85, grow: 3.2 + intensity * 2.8,
+            life: 1.1 + intensity * 1.1, rise: 1.0 + intensity * 1.6, drift: 1.5, spread: .3,
+            alpha: .42 + intensity * .32, vx: -fx * jet + rx * latPush, vz: -fz * jet + rz * latPush,
+          })
+        }
+      }
+    }
+    // High-speed wet-road rooster-tail water spray behind all four tyres in rain
+    const wet = !snow && !loose && (car.wet || 0) > .15 && kmh > 35
+      ? car.wet * Math.min(1, (kmh - 35) / 140) : 0
+    if (wet > .05) {
+      wetAcc += dt * (10 + wet * 32)
+      const jet = 2.8 + wet * 7.2
+      while (wetAcc >= 1) {
+        wetAcc--
+        const rear = Math.random() < .68
+        const ax = rear ? (isSupra ? -1.45 : -1.75) : (isSupra ? 1.15 : 1.35)
+        const side = (Math.random() < .5 ? -1 : 1) * (isSupra ? .82 : .88)
+        const wx = car.x + fx * ax + rx * side
+        const wz = car.z + fz * ax + rz * side
+        o.emit.puff(wx, car.y + .18, wz, {
+          color: 0xcbd9e6, size: .45 + wet * .55, grow: 1.8 + wet * 1.6,
+          life: .38 + wet * .32, rise: 1.1 + wet * 1.8, drift: 1.6, spread: .24,
+          alpha: .18 + wet * .22, vx: -fx * jet + rx * side * .9, vz: -fz * jet + rz * side * .9,
         })
       }
     }
@@ -469,7 +498,6 @@ export function createFirstPerson(o) {
       euler.set(me.pitch, me.yaw, 0)
       camera.quaternion.setFromEuler(euler)
     } else if (mode === 'drive') {
-      if (!held.has('fwd') && !held.has('back') && held.has('turnR')) input.f = .36
       input.handbrake = keys.fast
       env.wet = o.weather.wet
       env.winter = Math.max(o.winter(), o.weather.snow ?? 0)
@@ -511,6 +539,7 @@ export function createFirstPerson(o) {
       }
     }
     if (debris) debris.update(simDt, o.ground)
+    if (skids) skids.update(simDt)
     if (car && carModel) {
       carModel.position.set(car.x, car.y, car.z)
       carModel.rotation.set(-car.roll, car.h, car.pitch)
@@ -526,8 +555,14 @@ export function createFirstPerson(o) {
         reflection.material.opacity = car.wet * (.24 + .68 * o.night())
       }
       if (reflection) reflection.visible = reflect
-      const wheelSpeed = car.v < 0 ? car.v : car.wheelKmh / KMH
-      poseM5(carModel, wheelSpeed * simDt / CAR_SIZE, car.steer, braking, mode === 'drive' ? car.box : null, o.night())
+      const roadDist = car.v * simDt / CAR_SIZE
+      const spinDist = (car.v < 0 ? car.v : car.wheelKmh / KMH) * simDt / CAR_SIZE
+      const frontDist = car.kind === 'supra' ? roadDist : roadDist + (spinDist - roadDist) * .28
+      poseM5(carModel, frontDist, car.steer, braking, mode === 'drive' ? car.box : null, o.night(), spinDist)
+      if (!o.reduce && mode === 'drive' && !car.crashed) {
+        if (!skids && ((car.spin || 0) > .12 || Math.abs(car.slip || 0) > .12 || (braking && car.abs))) skids = createSkidMarks(o.scene)
+        skids?.record(car, env.surface, braking)
+      }
       emitSmoke(simDt)
       emitWheelSpray(simDt)
       if (inside && mode === 'drive') {

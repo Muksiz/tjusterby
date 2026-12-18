@@ -203,7 +203,6 @@ function bovine(p, env) {
 function blockade(p, env) {
   // placards, cones, a burning oil drum, bales across the slip and the fields beyond
   const placards = [
-    ['INGEN BANA HÄR', -0.9, 4.9],
     ['RÖR INTE ÅKERN', -2.4, -4.0],
     ['VI ODLAR, NI ÅKER', 1.2, 4.75],
   ]
@@ -214,16 +213,23 @@ function blockade(p, env) {
     slab(q, 0xd9d2bc, 0, 1.3, -0.01, 1.75, 0.55, 0.035)
     type(q, words, 1.7, 0.43, 0, 1.3, 0.012, '#8a1c14', '#d9d2bc')
   }
-  for (let i = 0; i < 7; i++) cone(p, 3.4 + 0.25 * sin(i * 3), 3.4 - i * 1.15, 0.06)
+  for (const [cx, cz] of [
+    [3.5, 3.2],
+    [3.1, 1.6],
+    [3.6, -0.2],
+    [3.2, -1.9],
+    [3.7, -3.5],
+  ])
+    cone(p, cx, cz, 0.06)
   const drumAt = node(p, -0.4, 0.06, -3.2)
   barrel(drumAt, 0, 0, 0, 0x4a3028, 0.32, 0.85)
-  const glow = mist(drumAt, 0xff7a22, 0, 1.05, 0, 0.8, 0.9, 0.5)
+  const glow = mist(drumAt, 0xff7a22, 0, 1.05, 0, 0.9, 1.0, 0.56)
   glow.material.blending = T.AdditiveBlending
-  const lamp = light(drumAt, 0xff6a14, 2, 0, 1.2, 0)
-  const tongues = range(9, (i) => oval(drumAt, lit(i % 2 ? 0xff8a22 : 0xffc45a, 1.4), 0.15 * sin(i * 2.4), 0.95, 0.15 * cos(i * 2.4), 0.05, 0.17, 0.05))
+  const lamp = light(drumAt, 0xff6a14, 5.2, 0, 1.2, 0)
+  const tongues = range(9, (i) => oval(drumAt, lit(i % 2 ? 0xff8a22 : 0xffc45a, 1.55), 0.15 * sin(i * 2.4), 0.95, 0.15 * cos(i * 2.4), 0.05, 0.17, 0.05))
   env.tick.push((t) => {
     tongues.forEach((f, i) => (f.scale.y = 0.14 + 0.08 * sin(t * 11 + i * 2)))
-    lamp.intensity = 2 + 0.5 * sin(t * 17)
+    lamp.intensity = 5.2 + 1.2 * sin(t * 17)
   })
   crate(p, 0.4, 0.06, -2.7, 0.45, 0.4)
   drum(p, red, 0.4, 0.66, -2.7, 0.07, 0.3)
@@ -563,12 +569,12 @@ function homestead(p, env) {
 function diorama(p, env) {
   const k = 0.02
   for (const [x, y, z, n] of [
-    [30, 34, -10, 9],
-    [200, 30, 0, 7],
-    [520, 34, 4, 8],
-    [690, 36, 10, 12],
+    [30, 44, -18, 7],
+    [200, 34, -4, 6],
+    [520, 38, 4, 7],
+    [690, 38, 10, 10],
   ])
-    env.tick.push(flock(p, [x * k, y * k, z * k], n, { radius: 16 * k, size: 2.2 * k, speed: 0.5 }))
+    env.tick.push(flock(p, [x * k, y * k, z * k], n, { radius: 16 * k, size: 2.0 * k, speed: 0.5 }))
 }
 
 // The roof of Googol's data centre: gratings, ducts, dishes, masts and hatches between the fans.

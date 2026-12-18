@@ -57,28 +57,28 @@ function awaken(env) {
   U.uDark.value = 1
   U.uExposure.value = 0.82
 
-  // The moon is diffused by the blowing snow. A small shadow frustum
-  // covers the clearing while the camera is close to the ground.
-  env.scene.fog = new T.FogExp2(0x415879, 0.057)
-  env.ambient = 0.28
-  env.key.color.setHex(0xc0d6ff)
-  env.key.intensity = 0.93
+  // The moon is diffused by the blowing snow. Soft overcast shadows avoid
+  // hard tree-edge cuts across the car while preserving snow relief.
+  env.scene.fog = new T.FogExp2(0x3a5070, 0.054)
+  env.ambient = 0.34
+  env.key.color.setHex(0xbcd4ff)
+  env.key.intensity = 0.78
   const shadow = env.key.shadow
   shadow.mapSize.set(4096, 4096)
-  shadow.bias = -0.000034
-  shadow.normalBias = 0.003
-  shadow.radius = 2.2
-  shadow.intensity = 0.72
+  shadow.bias = -0.00004
+  shadow.normalBias = 0.004
+  shadow.radius = 5.5
+  shadow.intensity = 0.42
   shadow.camera.near = 10
-  shadow.camera.far = 65
+  shadow.camera.far = 75
   for (const ch of env.scene.children) {
     if (ch.isHemisphereLight) {
-      ch.color.setHex(0x8eabd6)
-      ch.groundColor.setHex(0x465e87)
-      ch.intensity = 0.96
+      ch.color.setHex(0x88a8d8)
+      ch.groundColor.setHex(0x3d547c)
+      ch.intensity = 0.92
     } else if (ch.isDirectionalLight && ch !== env.key) {
-      ch.intensity = 0.42
-      ch.color.setHex(0x86a8d7)
+      ch.intensity = 0.46
+      ch.color.setHex(0x82a6dc)
     }
   }
 
@@ -346,7 +346,8 @@ function awaken(env) {
     const sx = camX
     const sz = camZ - 0.8 - 5.2 * travel
     env.key.target.position.set(sx, wy, sz)
-    env.key.position.set(sx - 18, wy + 28, sz + 18)
+    // Shift light along the open forest road during the car approach so spruce cones don't slice across the M5.
+    env.key.position.set(sx + mix(-18, 16, travel), wy + mix(28, 25, travel), sz + mix(18, 12, travel))
     if (shadow.camera.right !== span) {
       shadow.camera.left = shadow.camera.bottom = -span
       shadow.camera.right = shadow.camera.top = span
