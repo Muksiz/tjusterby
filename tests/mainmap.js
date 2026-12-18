@@ -23,6 +23,7 @@ import { placeHamari } from '../src/world/hamari.js'
 import { useGamePlaces } from '../src/world/game.js'
 import { layAll, parksOn, tuckRingArms } from '../src/world/lots.js'
 import { roadLand } from '../src/world/roadland.js'
+import { levelJunctions } from '../src/world/junctiongrade.js'
 import { levelPads, padsOf } from '../src/world/level.js'
 import { streets, cloneNet, setRoadActions, replay, keepWhole, streetNet } from '../src/world/roadgraph.js'
 import { pickLights } from '../src/world/junctions.js'
@@ -98,6 +99,8 @@ export function buildMain({ actions = [] } = {}) {
   const wholeNet = actions.length ? streetNet(N) : null, wholeWeight = wholeNet ? smallStreets(wholeNet.roads, N) : null
   // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
   replay(N, actions, env)
+  // (as roads.js buildRoads: every junction levelled before the streets are read)
+  levelJunctions(N)
   const L = roadLand(N, streets(N), { natural, water })
   // Östbanan's line where the game lays it (index.js; its tunnel left out: the line on the ground all the way), what a
   // road can't be built across

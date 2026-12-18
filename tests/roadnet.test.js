@@ -22,13 +22,15 @@ const tryAct = (N, act) => { try { return applyAction(N, act, env) } catch (e) {
 const [O] = openGround(M, { w: 170, d: 150 }), o = (x, z) => [O[0] + x, O[1] + z]
 // two places with open ground between them
 const A = [o(20, 15), o(100, 55)], B = [o(20, 40), o(80, 60)]
+// the middle of a line by length (not by its points, which run closer together near a junction)
+const midOf = line => pointAt(line, lenOf(line) / 2)
 const motorway = s => TYPES[s.type].kind === 'e18'
 // a country road of the map with open ground off its middle: a road can be built from there 40 east and 25 south
 const ROAD = (() => {
   const segs = Object.values(L.net.N.segs)
   for (const r of streetNet(L.net.N).roads) {
     if (!segs.some(s => s.street === r.id && s.type === 'vag')) continue
-    const m = r.line[Math.floor(r.line.length / 2)], e = [m[0] + 40, m[1] + 25]
+    const m = midOf(r.line), e = [m[0] + 40, m[1] + 25]
     const clear = [.5, .75, 1].every(t => { const q = [m[0] + 40 * t, m[1] + 25 * t]; return M.natural(...q) > .5 && L.railD(...q) > 15 && segs.every(s => s.street === r.id || nearestOn(s.pts, q).d > 15) })
     if (clear && nearestOn(r.line, e).d > 30) return r.id
   }
@@ -76,7 +78,7 @@ describe('building', () => {
     expect(Math.abs(net.graph.roads[c.street].len - Math.hypot(80, 40))).toBeLessThan(1)
   })
   test('a road from a point on a road splits it into a junction, and the road stays one street', () => {
-    const N = fresh(), r6 = streetNet(N).roads.find(r => r.id === ROAD), m = r6.line[Math.floor(r6.line.length / 2)]
+    const N = fresh(), r6 = streetNet(N).roads.find(r => r.id === ROAD), m = midOf(r6.line)
     const len0 = streetNet(N).graph.roads[ROAD].len
     const c = applyAction(N, { op: 'build', type: 'vag', a: [m[0], m[1]], b: [m[0] + 40, m[1] + 25] }, env)
     expect(c.removed.length).toBe(1)
@@ -255,7 +257,7 @@ describe('upgrading and bulldozing', () => {
     expect(streetNet(N).graph.roads[c.street]).toBeUndefined()
   })
   test('bulldozing a road off a junction leaves the road it met whole', () => {
-    const N = fresh(), r6 = streetNet(N).roads.find(r => r.id === ROAD), m = r6.line[Math.floor(r6.line.length / 2)]
+    const N = fresh(), r6 = streetNet(N).roads.find(r => r.id === ROAD), m = midOf(r6.line)
     const c = applyAction(N, { op: 'build', type: 'vag', a: [m[0], m[1]], b: [m[0] + 40, m[1] + 25] }, env)
     applyAction(N, { op: 'bulldoze', at: at(N, c.segs[0]) }, env)
     const net = streetNet(N)

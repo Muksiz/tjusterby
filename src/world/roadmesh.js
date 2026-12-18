@@ -534,7 +534,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       if (b.what === 'dash') dashed[side].push(...dashes(a, c, 1.5, 1.5))
     }
     // and open where another road joins this one at a junction it runs through (roadgeom.js: the node's gaps)
-    const open = { [-1]: [], 1: [] }
+    const open = { [-1]: [], 1: [] }, mouth = { [-1]: [], 1: [] }
     for (const nid of [seg.a, seg.b]) for (const gp of L.net.shapes[nid]?.gaps ?? []) {
       if (gp.seg !== sid) continue
       const A = sOf(gp.a), B = sOf(gp.b)
@@ -545,6 +545,8 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       if (c - a < .1) continue
       edge[side] = without(edge[side], a, c)
       open[side].push([a, c])
+      // (its edge line carried across the mouth broken, as a main road's is past a side road)
+      mouth[side].push(...dashes(a + .5, c - .5, 1, 1))
     }
     const isOpen = (sg, s) => open[sg].some(([a, c]) => s > a && s < c)
     // the surface
@@ -633,10 +635,10 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     // the lines of each type
     const white = painter(M.white), yellow = painter(M.yellow), green = painter(M.median)
     if (seg.type === 'vag' || seg.type === 'ramp') {
-      for (const sg of [-1, 1]) white.along(S, rows, sg, .3, .16, [...edge[sg], ...dashed[sg]])
+      for (const sg of [-1, 1]) white.along(S, rows, sg, .3, .16, [...edge[sg], ...dashed[sg], ...mouth[sg]])
       if (seg.type === 'vag') yellow.along(S, rows, 0, 0, .16, dashes(0, len, 2.25, 2.25))
     } else if (seg.type === 'motorvag') {
-      for (const sg of [-1, 1]) white.along(S, rows, sg, .44, .26, [...edge[sg], ...dashed[sg]])
+      for (const sg of [-1, 1]) white.along(S, rows, sg, .44, .26, [...edge[sg], ...dashed[sg], ...mouth[sg]])
       // the lanes' dashes, and the median: a strip of grass between two white lines (the old road picture's, drawn)
       for (const sg of [-1, 1]) {
         white.along(S, rows, sg, T.w * .25, .2, dashes(0, len, 5, 5))
@@ -648,7 +650,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
       // each way and a double yellow middle
       const { pave: PAVE, lane: PARK } = T.park, cw = h - PAVE - PARK
       for (const sg of [-1, 1]) {
-        white.along(S, rows, sg, PAVE + PARK, .16, edge[sg])
+        white.along(S, rows, sg, PAVE + PARK, .16, [...edge[sg], ...mouth[sg]])
         white.along(S, rows, sg, PAVE + PARK + cw / 2, .14, dashes(0, len, 3, 3))
         yellow.along(S, rows, sg, h - .16, .12, [[0, len]])
       }

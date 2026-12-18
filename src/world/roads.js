@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { streets } from './roadgraph.js'
 import { createRoadLayer } from './roadmesh.js'
 import { roadLand } from './roadland.js'
+import { levelJunctions } from './junctiongrade.js'
 
 const AREA = 512 // the merged meshes' squares, units
 
@@ -112,6 +113,8 @@ export function bake(group, only = null) {
 // setQuality(low), setVisible(street, on), copyOf(street) }: refresh redraws what a change to the network touched (roadgraph.js's change: the road layer's own
 // update) and bakes the squares it lies in again; setQuality(low) hides pebbles and guardrail posts on low quality
 export function buildRoads(scene, N, { natural, water, wet, low = false }) {
+  // (every junction and roundabout levelled first, junctiongrade.js: the streets are read with its heights)
+  levelJunctions(N)
   const list = streets(N)
   const L = roadLand(N, list, { natural, water, wet })
   // (the road layer itself is kept, out of the scene, for the road tool to change)

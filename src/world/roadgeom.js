@@ -22,7 +22,13 @@
 import { clamp, lerp } from './geo.js'
 import { TYPES, segsAt, fromNode, lenOf, pointAt, dist, unit } from './roadgraph.js'
 
-const FILLET = 2.6, MAX_TRIM = 22, STEP = 1.5
+export const MAX_TRIM = 22
+const STEP = 1.5
+// how far a kerb corner reaches round between two roads, by the road types that meet there (the larger of the two): a
+// truck's turn (corners.js TURN_R round its lane line) keeps on the asphalt round a country road's or a ramp's, a
+// street's in town is tighter
+export const CURB = { vag: 7, ramp: 7, motorvag: 8, grus: 5, sten: 4, gata: 5 }
+const curbOf = (...segs) => Math.max(...segs.map(s => CURB[s.type] ?? CURB.vag))
 // (a segment may carry a width of its own, `w`)
 const half = seg => (seg.w ?? TYPES[seg.type]?.w ?? 5) / 2
 const right = d => [-d[1], d[0]] // to the right of travel (as infra.js's rx, rz)
@@ -100,7 +106,7 @@ export function nodeShape(N, nid) {
     return { o, q, ti, tq, straight, span }
   })
   for (const pr of pairs) {
-    const fi = pr.straight ? 0 : FILLET * (1 + .15 * Math.max(pr.o.h, pr.q.h) / 2.5)
+    const fi = pr.straight ? 0 : curbOf(pr.o.seg, pr.q.seg)
     out.trims[pr.o.seg.id] = Math.max(out.trims[pr.o.seg.id], pr.ti + fi)
     out.trims[pr.q.seg.id] = Math.max(out.trims[pr.q.seg.id], pr.tq + fi)
   }
@@ -174,7 +180,7 @@ function throughShape(out, nd, list, { p, q, ang }) {
       }
       return best ?? { sg, e: edges[1], u: 0, v: 0 }
     })
-    const fi = FILLET * (1 + .15 * Math.max(o.h, h) / 2.5)
+    const fi = curbOf(o.seg, p.seg, q.seg)
     const trim = Math.min(Math.max(0, ...hits.map(x => x.u)) + fi, MAX_TRIM, Math.max(.5, lenOf(o.seg.pts) / 2 - .5))
     out.trims[o.seg.id] = trim
     const row = out.rows[o.seg.id] = rowAt(o.seg, nd.id, trim)
