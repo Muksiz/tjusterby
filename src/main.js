@@ -1103,8 +1103,9 @@ setInterval(() => {
   const gear = box.launch ? 'Startklar' : g < 0 ? 'R' : (box.manual ? 'M' : 'D') + g
   const mode = box.manual ? 'Manuell' : box.cruise > 0 ? `Farthållare ${box.cruise}` : 'Automat'
   const dsc = isSupra ? (box.dsc ? 'VSC av' : 'VSC på') : (box.dsc ? 'DSC av' : 'DSC på')
+  const rpmText = box.manual ? ` · ${Math.round(box.rpm / 100) * 100} varv/min` : ''
   const extra = isSupra && box.boost > .05 ? ` · ${(box.boost * 1.4).toFixed(1)} bar` : ''
-  const text = `${gear} · ${kmh} km/h${dmg > 0 ? ` · Skada ${dmg} %` : ''}\n${mode} · ${dsc}${extra}`
+  const text = `${gear} · ${kmh} km/h${rpmText}${dmg > 0 ? ` · Skada ${dmg} %` : ''}\n${mode} · ${dsc}${extra}`
   if (text !== shown) { shown = text; el.textContent = text }
   el.classList.toggle('dmg-warn', dmg >= 35 && dmg < 70)
   el.classList.toggle('dmg-crit', dmg >= 70)

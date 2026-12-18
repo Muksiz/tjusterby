@@ -4,7 +4,10 @@ import * as THREE from 'three/webgpu'
 import { expect, test } from 'bun:test'
 import { MAT } from '../src/world/kit.js'
 import { playerCar, poseM5 } from '../src/assets/vehicles/m5.js'
-import { CAR } from '../src/world/walk.js'
+import { supraCar } from '../src/assets/vehicles/supra.js'
+import { createDebris } from '../src/world/debris.js'
+import { createSkidMarks, SKID_LIFE } from '../src/world/skidmarks.js'
+import { CAR, createCar, createSurface } from '../src/world/walk.js'
 import { CAR_SIZE } from '../src/world/vehicles.js'
 
 test('the M5 rolls in both directions and steers only its front axle', () => {
@@ -102,4 +105,64 @@ test('daylight and low-energy crackles reduce the reach and brightness of exhaus
   expect(day.alpha).toBeLessThan(night.alpha * .2)
   expect(small.alpha).toBeLessThan(night.alpha / 2)
   expect(small.reach).toBeLessThan(night.reach)
+})
+
+test('front and rear wheels spin independently, reverse lights glow only in reverse, and crash debris matches car paint', () => {
+  for (const [make, kind, paintHex] of [[playerCar, 'm5', 0x087663], [supraCar, 'supra', 0x72c5f4]]) {
+    const car = make()
+    const { wheels, reverse } = car.userData
+    expect(reverse).toBeTruthy()
+    expect(reverse.emissiveIntensity).toBe(0)
+    // RWD/AWD burnout: rear wheels spin while front wheels stay stationary
+    poseM5(car, 0, 0, false, { gear: 1, bangs: 0, bangAge: 1 }, 0, 2)
+    for (const w of wheels) {
+      if (w.position.x > 0) expect(w.userData.spin.rotation.z).toBeCloseTo(0, 6)
+      else expect(Math.abs(w.userData.spin.rotation.z)).toBeGreaterThan(4)
+    }
+    expect(reverse.emissiveIntensity).toBe(0)
+    // Reverse lights turn on when gear < 0 and off when rear is broken
+    poseM5(car, 0, 0, false, { gear: -1, bangs: 0, bangAge: 1 }, 0, 0)
+    expect(reverse.emissiveIntensity).toBeGreaterThan(2)
+    car.userData.brokenRear = true
+    poseM5(car, 0, 0, false, { gear: -1, bangs: 0, bangAge: 1 }, 0, 0)
+    expect(reverse.emissiveIntensity).toBe(0)
+
+    // Crash debris uses the active car's paint palette (green for M5, baby blue for Supra)
+    const scene = new THREE.Scene()
+    const debris = createDebris(scene)
+    debris.burst(0, 0, 0, 1, 0, 14, 8, kind)
+    const col = new THREE.Color(), want = new THREE.Color(paintHex)
+    let matched = 0
+    for (let i = 0; i < 48; i++) {
+      debris.update(0, () => 0)
+      scene.children[0].getColorAt(i, col)
+      if (Math.abs(col.r - want.r) < .01 && Math.abs(col.g - want.g) < .01 && Math.abs(col.b - want.b) < .01) matched++
+    }
+    expect(matched).toBeGreaterThan(0)
+  }
+})
+
+test('tyre skid marks appear during drifts/burnouts and fade completely away over time', () => {
+  const scene = new THREE.Scene()
+  const skids = createSkidMarks(scene)
+  const surface = createSurface({ ground: () => 0 })
+  expect(skids.mesh.visible).toBe(false)
+  expect(skids.count).toBe(0)
+
+  const car = createCar(0, 0, 0, 0, 'supra')
+  car.v = 10
+  car.slip = .42
+  for (let i = 0; i < 12; i++) {
+    car.x = i * .45
+    skids.record(car, surface, false)
+  }
+  expect(skids.mesh.visible).toBe(true)
+  expect(skids.count).toBeGreaterThan(10)
+
+  // Marks fade out smoothly and disappear completely after SKID_LIFE seconds (never permanent)
+  skids.update(SKID_LIFE - 2)
+  expect(skids.count).toBeGreaterThan(0)
+  skids.update(3)
+  expect(skids.count).toBe(0)
+  expect(skids.mesh.visible).toBe(false)
 })

@@ -379,10 +379,9 @@ export function supraCar() {
     // Supra script chrome accent below rear emblem + GR badge on lower right
     block(metal, -2.185, .805, 0, .005, .016, .22),
     ...grBadge(-2.184, .635, .44),
-    // Central F1-style rear rain light & reverse LED cluster inside diffuser
+    // Central F1-style rear rain light housing inside diffuser (white reverse LED bar is its own mesh)
     block(black, -2.182, .275, 0, .016, .135, .135),
     block(0x9a1023, -2.189, .295, 0, .008, .065, .078),
-    block(metal, -2.189, .235, 0, .008, .026, .062),
   )
   plate(parts, -2.185, .615, -1)
   plate(parts, 2.178, .335, 1)
@@ -406,19 +405,22 @@ export function supraCar() {
   }
   const rear = MAT.red.clone()
   rear.userData.noSnow = true
+  const reverse = standardMat({ color: 0xdce6f0, emissive: 0xffffff, emissiveIntensity: 0, roughness: .22 })
+  reverse.userData.noSnow = true
   const painted = c => Math.abs(c.getAttribute('color').getX(0) - BLUE.r) < 1e-3 && Math.abs(c.getAttribute('color').getY(0) - BLUE.g) < 1e-3 && Math.abs(c.getAttribute('color').getZ(0) - BLUE.b) < 1e-3
   const fire = createBackfire([-1, 1].flatMap(s => TIPS.map(z => [roundSupra(-2.195, TIP_Y, z), TIP_Y, s * z])))
   car.add(...fire.glow)
   const paintMesh = mesh(body(parts.filter(painted)), M.paint)
   const trimMesh = mesh(body(parts.filter(g => !painted(g))), M.trim)
   const rearMesh = new THREE.Mesh(body(lights), rear)
+  const revMesh = new THREE.Mesh(body([block(0xffffff, -2.19, .235, 0, .008, .028, .07)]), reverse)
   const front = new THREE.Mesh(body(lamps), MAT.ledLamp)
-  exterior.add(paintMesh, trimMesh, rearMesh)
+  exterior.add(paintMesh, trimMesh, rearMesh, revMesh)
   car.add(front)
   car.add(exterior, fire.mesh)
   Object.assign(car.userData, {
-    exterior, rear, wheels, fire, flames: fire.mesh, glow: fire.glow, materials: M, reflective: Object.values(M),
-    damageMeshes: [paintMesh, trimMesh, rearMesh, front], damaged: false, brokenFront: false, brokenRear: false,
+    exterior, rear, reverse, wheels, fire, flames: fire.mesh, glow: fire.glow, materials: M, reflective: Object.values(M),
+    damageMeshes: [paintMesh, trimMesh, rearMesh, revMesh, front], damaged: false, brokenFront: false, brokenRear: false,
     wheelRadius: radius, halfLen: END, roofY: 1.08,
   })
   addBeams(car, 2.02, .56, .68, false, 2.18, true)
