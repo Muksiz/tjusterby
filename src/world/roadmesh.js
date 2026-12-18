@@ -19,6 +19,7 @@ import { carParts } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
 import { nodeShape, segShape } from './roadgeom.js'
 import { ringMouths, FLARE_REACH } from './ringflare.js'
+import { createRoadFloor } from './roadfloor.js'
 
 // ---------- shared helpers (the railway draws with them too) ----------
 // samples along a 2D line with heights and right vectors (a road's points carry their own height, p.y)
@@ -257,6 +258,8 @@ function mats() {
   const share = smoothstep(.08, .92, t.add(materialColor.r.sub(.35).mul(.22)))
   approach.colorNode = mix(texture(MATS.node.road.map, positionWorld.xz.div(vec2(5, 24))), materialColor, share)
   MATS.approach = approach
+  // (the surfaces a road lays, the ground as drawn kept under them: roadfloor.js)
+  for (const m of [MATS.carriage, MATS.verge, MATS.cobble, MATS.cobbleNode, MATS.gravel, MATS.approach, MATS.ringTop, ...Object.values(MATS.surface), ...Object.values(MATS.node)]) m.userData.surface = true
   return MATS
 }
 
@@ -394,7 +397,7 @@ export function bridges(L, S, half, group, own = null) {
 
 // Cut what a group holds flush with the board's edge: each triangle that crosses it is clipped against the edge (every
 // attribute carried along), and those wholly outside go. Only meshes drawn in the world's own frame.
-const _zero = new THREE.Vector3()
+const _zero = new THREE.Vector3(), IDENTITY = new THREE.Matrix4()
 export function trimToBoard(group) {
   const { x0, x1, z0, z1 } = BOARD
   const planes = [[0, 1, -x0], [0, -1, x1], [2, 1, -z0], [2, -1, z1]]
@@ -478,6 +481,20 @@ export function createRoadLayer(L, parent, cells = CELLS) {
   parent.add(group)
   const segMeshes = new Map(), nodeMeshes = new Map(), hidden = new Set(), ringFills = new Map()
   const N = () => L.net.N
+  // (the ground as drawn kept under every road surface drawn here, roadfloor.js: what each segment and node lays, by the
+  // materials of its surfaces, while it is shown)
+  const floor = createRoadFloor()
+  const partsOf = g => {
+    const out = []
+    g.updateMatrixWorld(true)
+    g.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || !o.material.userData.surface) return
+      const geo = o.geometry, e = o.matrixWorld
+      out.push({ pos: geo.attributes.position.array, idx: geo.index?.array ?? null, e: e.equals(IDENTITY) ? null : e.elements.slice() })
+    })
+    return out
+  }
+  const lay = (id, g, shown) => { if (shown) floor.set(id, partsOf(g)); else floor.remove(id) }
   const streetOf = sid => L.roads.find(r => r.segs?.includes(sid))?.id ?? N().segs[sid]?.street
 
   // ----- a segment -----
@@ -885,25 +902,29 @@ export function createRoadLayer(L, parent, cells = CELLS) {
   function putSeg(sid) {
     const old = segMeshes.get(sid)
     if (old) { group.remove(old); dispose(old) }
-    if (!N().segs[sid]) { segMeshes.delete(sid); return }
+    if (!N().segs[sid]) { segMeshes.delete(sid); floor.remove('s' + sid); return }
     const g = drawSeg(sid)
     snowTag(g)
     g.visible = !hidden.has(streetOf(sid))
     group.add(g); segMeshes.set(sid, g)
+    lay('s' + sid, g, g.visible)
   }
   function putNode(nid) {
     const old = nodeMeshes.get(nid)
     if (old) { group.remove(old); dispose(old) }
-    if (!N().nodes[nid]) { nodeMeshes.delete(nid); return }
+    if (!N().nodes[nid]) { nodeMeshes.delete(nid); floor.remove('n' + nid); return }
     const g = drawNode(nid)
     snowTag(g)
     group.add(g); nodeMeshes.set(nid, g)
+    lay('n' + nid, g, true)
   }
   for (const nid of Object.keys(N().nodes)) putNode(nid)
   for (const sid of Object.keys(N().segs)) putSeg(sid)
 
   return {
     group,
+    // the ground as drawn kept under the roads (roadfloor.js): floor.at(x, z, r), the terrain's sampling
+    floor,
     // rebuild what a change touched (roadgraph.js: segs added or changed, nodes touched, segs removed): the nodes' shapes,
     // every segment at those nodes, and the nodes themselves
     update({ segs = [], nodes = [], removed = [], changed = [] }) {
@@ -921,7 +942,7 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     meshesOf(street) { return [...segMeshes.entries()].filter(([sid]) => streetOf(sid) === street).map(([, g]) => g) },
     setVisible(street, on) {
       if (on) hidden.delete(street); else hidden.add(street)
-      for (const g of this.meshesOf(street)) g.visible = !!on
+      for (const g of this.meshesOf(street)) { g.visible = !!on; lay('s' + g.userData.seg, g, !!on) }
       for (const m of ringFills.get(street) ?? []) m.visible = !on
     },
     segGroup: sid => segMeshes.get(sid),

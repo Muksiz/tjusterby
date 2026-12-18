@@ -18,6 +18,7 @@ let scratchH = new Float32Array(0)
 // sample (nx + 2) x (nz + 2) heights for a rectangular terrain region (one point beyond each edge so seam normals match).
 // Writes into `out` when large enough, otherwise allocates a new exact-sized Float32Array (ready to transfer to a worker).
 // Only rows j0 to j1 - 1 (of nz + 2) when given: a big region sampled a few rows a frame (createTerrain's update).
+// yAt(x, z, q) is told the points' spacing: the ground as drawn kept under the roads that far round (roadfloor.js).
 export const regionRows = (d, q) => Math.round(d / q) + 3
 export function sampleRegionHeights(x0, z0, w, d, q, yAt, rect, out = null, j0 = 0, j1 = Infinity) {
   const nx = Math.round(w / q) + 1, nz = Math.round(d / q) + 1
@@ -31,7 +32,7 @@ export function sampleRegionHeights(x0, z0, w, d, q, yAt, rect, out = null, j0 =
     for (let i = 0; i < mx; i++) {
       const rawX = x0 + (i - 1) * q
       const cx = rawX < rx0 ? rx0 : rawX > rx1 ? rx1 : rawX
-      H[rowOff + i] = yAt(cx, cz)
+      H[rowOff + i] = yAt(cx, cz, q)
     }
   }
   return H
@@ -199,7 +200,7 @@ function detailed(mat, mapTex, tex, uDetail, uCam) {
   return mat
 }
 
-// rect: the board; tex: { image, x0, z0, w, h } the ground picture; yAt(x, z): the ground as drawn
+// rect: the board; tex: { image, x0, z0, w, h } the ground picture; yAt(x, z, q): the ground as drawn, with points q apart
 export function createTerrain(scene, { rect, tex, yAt, low = false, worker = null, stream = null }) {
   let isLow = !!low
   const rectBox = { x0: rect.x0, x1: rect.x1, z0: rect.z0, z1: rect.z1 }
