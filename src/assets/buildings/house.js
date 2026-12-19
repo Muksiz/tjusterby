@@ -77,6 +77,8 @@ export function wallMat(kind) {
   windowMats.push(m)
   return m
 }
+// the materials of houses that are gone (a Set)
+export function forgetWindows(gone) { for (let i = windowMats.length - 1; i >= 0; i--) if (gone.has(windowMats[i])) windowMats.splice(i, 1) }
 
 export const HOUSE_KINDS = ['house', 'red', 'block', 'barn']
 // the materials of one board's houses: each kind's walls, and the flat roof on top of the body (under the gable)

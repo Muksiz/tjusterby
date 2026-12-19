@@ -1,9 +1,10 @@
 // The map's trees and houses drawn (issue #136, #171): the game's own models (src/assets/nature/tree.js,
 // src/assets/buildings/house.js). Trees are merged into chunk meshes across 3 LOD tiers with pre-built 512x512
 // whole-map LOD 2 super-chunks so the entire map is forested with zero pan stalls; houses all at once.
+import { dropMesh } from './unload.js'
 import * as THREE from 'three/webgpu'
 import { chunkTreeMat } from '../assets/nature/tree.js'
-import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat, porchGeo, gableTrimGeo } from '../assets/buildings/house.js'
+import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat, porchGeo, gableTrimGeo, forgetWindows } from '../assets/buildings/house.js'
 import { garageGeos, homeModel, homeMats } from '../assets/buildings/homes.js'
 import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
 import { buildBlockGroup } from '../assets/buildings/block.js'
@@ -12,6 +13,7 @@ import { hasSmoker, balconyOf } from './balconies.js'
 import { hasFire } from './chimneys.js'
 import { standardMat } from './material.js'
 import { rockGeo, rockMat, ROCK } from '../assets/nature/rock.js'
+import { finish } from './slices.js'
 import { createCost } from './stream.js'
 import { CHUNK, SUPER, SUPER_CELLS, LOD_THRESH, superRange, treeChunkLod, packTreeChunk, prepareTreeInput, treeGeoFromBuffers } from './treechunks.js'
 
@@ -28,7 +30,10 @@ function makeFrustum(camera) {
   return _frustum
 }
 
-export function createForest(scene, { yAt, plant, rect = null, low = false, worker = null, stream = null }) {
+// (reach: without a rect, how far round the camera it grows)
+export function createForest(scene, opts) { return finish(forestSteps(scene, opts)) }
+// (the same a square at a time: slices.js)
+export function* forestSteps(scene, { yAt, plant, rect = null, low = false, worker = null, stream = null, reach = 1500 }) {
   // (with stream, the frame's streaming time shared with the rest: world/stream.js; what a job is expected to take)
   const jobCost = createCost(1)
   let isLow = !!low
@@ -146,6 +151,7 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
     for (let sj = bounds.sj0; sj <= bounds.sj1; sj++) for (let si = bounds.si0; si <= bounds.si1; si++) {
       const sk = si + ',' + sj
       superChunks.set(sk, { si, sj, superMesh: buildSuperMesh(si, sj), split: false, wantSplit: false, built: true })
+      yield
     }
   }
 
@@ -153,7 +159,7 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
     const ck = ci + ',' + cj
     const active = activeChunks.get(ck)
     if (!entry.geo) {
-      if (active) { group.remove(active.mesh); activeChunks.delete(ck) }
+      if (active) { dropMesh(active.mesh); activeChunks.delete(ck) }
       return
     }
     const d = Math.hypot((ci + .5) * CHUNK - target.x, (cj + .5) * CHUNK - target.z)
@@ -187,7 +193,7 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
       for (let dj = 0; dj < SUPER_CELLS; dj++) for (let di = 0; di < SUPER_CELLS; di++) {
         const ck = (sc.si * SUPER_CELLS + di) + ',' + (sc.sj * SUPER_CELLS + dj)
         const ch = activeChunks.get(ck)
-        if (ch) { group.remove(ch.mesh); activeChunks.delete(ck) }
+        if (ch) { dropMesh(ch.mesh); activeChunks.delete(ck) }
       }
       sc.split = false
     }
@@ -225,7 +231,7 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
 
     // Without a fixed rect, lazily discover super-chunks in a generous window around target
     if (!bounds) {
-      const winR = Math.max(1500, dist * 1.6)
+      const winR = Math.max(reach, dist * 1.6)
       const si0 = Math.floor((target.x - winR) / SUPER), si1 = Math.floor((target.x + winR) / SUPER)
       const sj0 = Math.floor((target.z - winR) / SUPER), sj1 = Math.floor((target.z + winR) / SUPER)
       for (let sj = sj0; sj <= sj1; sj++) for (let si = si0; si <= si1; si++) {
@@ -237,7 +243,7 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
         if (far) {
           unsplitSuper(sc)
           if (sc.superMesh) {
-            group.remove(sc.superMesh)
+            dropMesh(sc.superMesh)
             sc.superMesh.geometry.dispose()
             sc.superMesh = null
           }
@@ -341,7 +347,7 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
         const ck = ci + ',' + cj
         treeCache.delete(ck)
         const ch = activeChunks.get(ck)
-        if (ch) { group.remove(ch.mesh); activeChunks.delete(ck) }
+        if (ch) { dropMesh(ch.mesh); activeChunks.delete(ck) }
         for (let l = 0; l < 3; l++) {
           const e = geoCaches[l].get(ck)
           if (e) { e.geo?.dispose(); geoCaches[l].delete(ck) }
@@ -354,13 +360,28 @@ export function createForest(scene, { yAt, plant, rect = null, low = false, work
         if (!sc) continue
         unsplitSuper(sc)
         if (sc.superMesh) {
-          group.remove(sc.superMesh)
+          dropMesh(sc.superMesh)
           sc.superMesh.geometry.dispose()
           sc.superMesh = null
         }
         sc.superMesh = buildSuperMesh(si, sj)
         sc.built = true
       }
+      queue = []
+      last = null
+      dirty = true
+    },
+    // all of it let go; the next update plants it again
+    clear() {
+      cancelInflight()
+      for (const sc of superChunks.values()) {
+        unsplitSuper(sc)
+        if (sc.superMesh) { dropMesh(sc.superMesh); sc.superMesh.geometry.dispose(); sc.superMesh = null }
+        sc.built = false
+      }
+      if (!bounds) superChunks.clear()
+      for (const cache of geoCaches) { for (const e of cache.values()) e.geo?.dispose(); cache.clear() }
+      treeCache.clear()
       queue = []
       last = null
       dirty = true
@@ -578,8 +599,9 @@ export function buildHouses(scene, houses, yAt, garages = []) {
   const plain = houses.filter(h => !h.style), homeDetails = buildHomes(g, houses.filter(h => h.style), garages, g.smokers = [], g.balconies = [])
   for (const [k, mat] of Object.entries(walls)) {
     const items = plain.filter(h => h.kind === k)
-    if (!items.length) continue
+    if (!items.length) { forgetWindows(new Set([mat].flat())); continue }
     if (k === 'block') {
+      forgetWindows(new Set([mat].flat())) // (they have materials of their own)
       const blocks = buildBlockGroup(items)
       g.add(blocks)
       const all = Map.groupBy(blocks.userData.balconies, b => b.of)

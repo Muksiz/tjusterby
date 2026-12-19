@@ -147,8 +147,8 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
   `fx` hooks call `.setGroup(renderGroup)` so they upload once per pass (`material.js`). Keep the material count down:
   each distinct material is a pipeline and a state change.
 - **Triangles:** most of the frame's 2–4 million are terrain, forest and houses, already in LOD chunks. New models: a
-  few hundred triangles for anything that appears hundreds of times; detail close up only (`vehicles/detail.js` LOD,
-  the houses' near trim).
+  few hundred triangles for anything that appears hundreds of times; detail close up only (as the
+  houses' near trim).
 - **Transparency:** transparent meshes are sorted and drawn back to front, and overdraw is expensive on phones. Prefer
   opaque or alpha-tested (`alphaTest`) materials.
 - **Textures:** power-of-two sizes, mipmaps on, the smallest that looks right; use canvas textures once, not
@@ -160,7 +160,8 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
   (`scripts/worldmap/roads.js`, `scripts/mapimport/geom.js simplify`), and `height.bin` is delta-encoded row to row
   before deflate (`ground.js packHeights`). Do the same for new map data: simplify lines to the tolerance the game
   shows, delta-encode smooth grids, deflate, and decode with `DecompressionStream`.
-- Lovisa stays unloaded until the player travels there (CLAUDE.md). The same goes for any big optional feature:
+- Work that must happen while the player drives is written as a generator and spread over frames (`slices.js`); measure its longest single step, not its total.
+- Lovisa stays unloaded until the player travels there, by train or along the E18 (CLAUDE.md). The same goes for any big optional feature:
   `import()` it when it is first needed.
 - Big one-off computations at startup go to a worker or are spread over frames behind the loading veil; never block a
   frame for more than a few milliseconds after the map is shown.

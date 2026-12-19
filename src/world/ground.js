@@ -2,6 +2,7 @@
 // in units, the sea bed already shaped under the water), and the ground as drawn: cut and filled to the roads that run
 // over it. No DOM, no three.js.
 import { lerp, clamp } from './geo.js'
+import { finish } from './slices.js'
 
 // the grid: { x0, z0, step, w, d } and its samples (row by row from the north-west), in units times `scale` (an
 // Int16Array of hundredths with scale .01 keeps a big grid small)
@@ -409,9 +410,13 @@ export function smoothShoreHeights(data, grid, water = null, { passes = 6 } = {}
 // edge within `reach` (0 on the road, 99 beyond `reach`) without allocating. Points are kept in cells of C units.
 // natural(x, z), when given: the ground before any road, so the pieces of a bridge's deck (more than FILL over it) are
 // left out.
-export function roadBeds(streets, reach = 12, natural = null) {
+export function roadBeds(...of) { return finish(roadBedSteps(...of)) }
+// (the same some streets at a time: slices.js)
+export function* roadBedSteps(streets, reach = 12, natural = null) {
   const C = 8, cells = new Map(), key = (i, j) => i * 65536 + j
+  let n = 0
   for (const r of streets) {
+    if (++n % 20 === 0) yield
     const l = r.line
     for (let i = 0; i < l.length - 1; i++) {
       const a = l[i], b = l[i + 1]

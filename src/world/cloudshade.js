@@ -56,12 +56,15 @@ export function createCloudShade(sun) {
   const drift = uniform(new THREE.Vector2()).setGroup(renderGroup), strength = uniform(0).setGroup(renderGroup)
   const cloud = smoothstep(1 - COVER - EDGE, 1 - COVER + EDGE, texture(map, positionWorld.xz.div(TILE).sub(drift)).r)
   sun.colorNode = light.mul(float(1).sub(cloud.mul(strength).mul(DARK)))
+  const origin = [0, 0]
   return {
     light, drift, strength,
+    // where this board's (0, 0) lies in the main map's coordinates, so the clouds stand still as the boards change (tripdrive.js)
+    origin,
     update(clock, weather, sinE) {
       light.value.copy(sun.color).multiplyScalar(sun.intensity)
       strength.value = shadeStrength(weather, sinE)
-      drift.value.set(clock * WIND[0] / TILE % 1, clock * WIND[1] / TILE % 1)
+      drift.value.set((clock * WIND[0] - origin[0]) / TILE % 1, (clock * WIND[1] - origin[1]) / TILE % 1)
     },
   }
 }

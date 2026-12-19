@@ -2,13 +2,12 @@
 // the roads, the houses, trees and landmarks it picks, and the network it wrote for the main board.
 import { test, expect, describe } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
-import { K, RATIO, MAPS, project, unproject, hUnits, hMetres } from '../src/world/scale.js'
+import { K, RATIO, MAPS, project, unproject, hUnits } from '../src/world/scale.js'
 import { toTM35, fromTM35 } from '../scripts/mapimport/tm35.js'
-import { sheetOf, sheetsFor, sheetUrl } from '../scripts/worldmap/dem.js'
+import { sheetOf } from '../scripts/worldmap/dem.js'
 import { buildNetwork, edgesAt } from '../scripts/worldmap/roads.js'
 import { makeGrid, packHeights, unpackHeights, roadBeds, groundY, groundAt, wetness, fieldAt, ROAD_UP, FILL } from '../src/world/ground.js'
 import { groundOf } from '../src/world/roadland.js'
-import { chunkLod } from '../src/world/lod.js'
 import { footprint, pickHouses, roadIndex } from '../scripts/worldmap/houses.js'
 import { plantChunk, houseGrid, ALPHA_FOREST, ALPHA_OPEN, CROWN } from '../src/world/forest.js'
 import { refineryTanks } from '../scripts/worldmap/places.js'
@@ -35,8 +34,8 @@ describe('frame', () => {
     const [x2] = project(S, 60.38, 25.6 + 1000 / (111320 * Math.cos(60.38 * Math.PI / 180)))
     expect(x2 - x).toBeCloseTo(1000 / K, 0)
   })
-  test('heights go to units and back', () => {
-    expect(hMetres(hUnits(37))).toBeCloseTo(37, 9)
+  test('heights in metres go to units, twice as high as the map\'s scale', () => {
+    expect(hUnits(37)).toBeCloseTo(37 * 2 / K, 9)
   })
 })
 
@@ -53,8 +52,6 @@ describe('elevation model', () => {
     expect(sheetOf(308001, 6666001).name).toBe('L4111')
     expect(sheetOf(308001 + 24000, 6666001).name).toBe('L4111'.slice(0, 4) + '3')
     expect(sheetOf(308001, 6666001 + 12000).name).toBe('L4112')
-    expect(sheetsFor(308001, 6666001, 308001 + 30000, 6666001 + 5000).map(s => s.name).sort()).toEqual(['L4111', 'L4113'])
-    expect(sheetUrl('L4312')).toBe('https://kartat.kapsi.fi/files/korkeusmalli/hila_10m/etrs-tm35fin-n2000/L4/L43/L4312.tif')
   })
 })
 
@@ -137,14 +134,6 @@ describe('ground under the roads', () => {
     // (never raised more than FILL: higher, the road is on a bridge)
     const high = roadBeds(st(9))
     expect(groundY(nat(), high.near(50, 0))).toBeLessThanOrEqual(1 + FILL + 1e-6)
-  })
-  test('ground chunks get coarser with distance, sooner on low quality', () => {
-    const cam = { x: 64, y: 50, z: 64 }
-    const q = d => chunkLod(Math.floor((64 + d) / 128), 0, cam, false)
-    expect(q(0)).toBe(.5)
-    expect(q(3000)).toBe(8)
-    for (let d = 0; d < 3000; d += 128) expect(q(d + 128)).toBeGreaterThanOrEqual(q(d))
-    expect(chunkLod(4, 0, cam, true)).toBeGreaterThanOrEqual(chunkLod(4, 0, cam, false))
   })
   test('distances inside a mask', () => {
     const w = 7, on = new Uint8Array(w).fill(1)

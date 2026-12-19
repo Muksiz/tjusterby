@@ -48,18 +48,6 @@ export function flatPlot(height, airH, roadD = () => 99) {
   }
 }
 
-// N: the road network; takes off it every segment that runs onto the plot (margin out from it), and any node left
-// with none. Returns the ids taken.
-export function clearPlot(N, margin = 6) {
-  const gone = []
-  for (const [id, s] of Object.entries(N.segs)) if (s.pts.some(p => onPlot(p[0], p[1], margin))) { delete N.segs[id]; gone.push(id) }
-  if (gone.length && N.nodes) {
-    const used = new Set(Object.values(N.segs).flatMap(s => [s.a, s.b]))
-    for (const nid of Object.keys(N.nodes)) if (!used.has(nid) && !used.has(+nid)) delete N.nodes[nid]
-  }
-  return gone
-}
-
 // the outline of plot ({ u0, u1, v0, v1 } in runway coordinates; the whole plot if none), for world/nature.js
 // buildAirForest: the trees it plants on the plot (and fells for p_air0)
 export const plotPoly = (p = { u0: -AIR.len / 2 - PLOT.du, u1: AIR.len / 2 + PLOT.du, v0: PLOT.v0, v1: PLOT.v1 }) =>

@@ -72,7 +72,11 @@ describe('ploughing', () => {
     B.vehicles.weather(1, 0)
     const F = roadSnowField(C); F.reset()
     B.vehicles.setRoadSnow(F)
-    D.set(1)
+    // (always from the same place, with plenty of two-way road ahead: on the E18 the path is the lane itself, so there is
+    // no other lane to look at)
+    const random = Math.random
+    Math.random = () => .95
+    try { D.set(1) } finally { Math.random = random }
     const v = D.list[0], ud = v.obj.userData, h = ud.hazard
     // (the beacon alone, not the hazards: counted as it is asked for)
     let beacon = 0

@@ -3,7 +3,8 @@
 // of ground is where, the roads' surfaces and the railway's profile over them.
 import { heightBytes } from '../map/store.js'
 import { MAPS } from './scale.js'
-import { makeGrid, unpackHeights, smoothShoreHeights, wetness, fieldAt } from './ground.js'
+import { makeGrid, fieldAt } from './ground.js'
+import { boardData, boardHeights, boardWetness } from './boarddata.js'
 import { paintColours, KIND_ALPHA, KINDS } from './paint.js'
 import { ALPHA } from '../map/style.js'
 import { railProfile, pointGrid } from './rail.js'
@@ -20,7 +21,20 @@ function loadImage(url) {
 // map's only), places, ground0(x, z) (the height grid),
 // wlev (the lakes' and rivers' levels, Int16 hundredths), G (the ground picture's frame), idx (its kinds, paint.js
 // KINDS, a byte a pixel: change them before paintBoard), cv (the canvas it is painted on) }
-export async function loadBoard(id, onFile) {
+// breathe (slices.js): the board is loaded while the game runs: the array work in a worker of its own, the rest a band of
+// the picture at a time. Its ground must not be changed before paintBoard, as its colours come with it
+const BAND = 64
+function inWorker(job) {
+  if (typeof Worker === 'undefined') return Promise.resolve(boardData(job))
+  return new Promise(ok => {
+    const w = new Worker(new URL('./boardworker.js', import.meta.url), { type: 'module' })
+    w.onmessage = e => { w.terminate(); ok(e.data) }
+    // (no worker after all: here, with the frames it costs)
+    w.onerror = w.onmessageerror = () => { w.terminate(); ok(boardData(job)) }
+    w.postMessage(job)
+  })
+}
+export async function loadBoard(id, onFile, { breathe = null } = {}) {
   const S = MAPS[id], base = import.meta.env.BASE_URL + 'map/' + id + '/'
   async function file(name) {
     const response = await fetch(base + name)
@@ -42,14 +56,23 @@ export async function loadBoard(id, onFile) {
     meta.lanes ? track(file(meta.lanes).then(r => r.json())) : [],
   ])
   // (kept in hundredths of a unit: the grid is big; rough shorelines smoothed selectively before lookup)
-  const H = meta.height, wlev = new Int16Array(wbuf)
-  const hData = smoothShoreHeights(unpackHeights(new Int16Array(hbuf), H.w, H.d, false), H, { data: wlev, ...meta.water })
-  const ground0 = makeGrid(H, hData, .01).at
+  const H = meta.height, wlev = new Int16Array(wbuf), height = new Int16Array(hbuf)
   // the ground picture: its kinds in its red channel
   const G = meta.ground, cv = document.createElement('canvas')
   cv.width = G.w; cv.height = G.h
   const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(image, 0, 0)
-  const raw = cx.getImageData(0, 0, G.w, G.h), idx = new Uint8Array(G.w * G.h)
+  const idx = new Uint8Array(G.w * G.h)
+  if (breathe) {
+    for (let j = 0; j < G.h; j += BAND) {
+      const n = Math.min(BAND, G.h - j), px = cx.getImageData(0, j, G.w, n).data
+      for (let k = 0, o = j * G.w; k < n * G.w; k++) idx[o + k] = px[k * 4]
+      await breathe()
+    }
+    const data = await inWorker({ meta, height, wlev, idx })
+    return { S, meta, N, hlist, lanes, places, ground0: makeGrid(H, data.heights, .01).at, wlev, G, idx, cv, cx, data }
+  }
+  const ground0 = makeGrid(H, boardHeights(meta, height, wlev), .01).at
+  const raw = cx.getImageData(0, 0, G.w, G.h)
   for (let k = 0; k < idx.length; k++) idx[k] = raw.data[k * 4]
   return { S, meta, N, hlist, lanes, places, ground0, wlev, G, idx, cv, cx, raw }
 }
@@ -64,12 +87,26 @@ export function waterOf(idx, G) {
 // kindAt(x, z) (style.js ALPHA: water, forest, open, hard), water(x, z), wet(x, z) (0 on land to 1 in water, smooth
 // across the shore), farm(x, z) (a field), waterY(x, z) (a lake's or river's level, else 0: the sea's)
 export function paintBoard(B, depth) {
-  const { G, idx, cx, raw, meta, wlev } = B
+  const { G, idx, cx, raw } = B
   raw.data.set(paintColours(idx, G.w, G.h, G.x0, G.z0, depth))
   cx.putImageData(raw, 0, 0)
+  return boardGround(B, boardWetness(idx, G))
+}
+// (the same for a board loaded with breathe: its colours laid on the canvas a band at a time)
+export async function paintLoaded(B, breathe) {
+  const { G, cx, data } = B
+  for (let j = 0; j < G.h; j += BAND) {
+    const n = Math.min(BAND, G.h - j), px = cx.createImageData(G.w, n)
+    px.data.set(data.colours.subarray(j * G.w * 4, (j + n) * G.w * 4))
+    cx.putImageData(px, 0, j)
+    await breathe()
+  }
+  return boardGround(B, data.wet)
+}
+function boardGround({ G, idx, meta, wlev }, wetPx) {
   const at = (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? j * G.w + i : -1 }
   const { kindAt, water } = waterOf(idx, G)
-  const wet = fieldAt(wetness(k => KIND_ALPHA[idx[k]] === ALPHA.water, G.w, G.h), G.w, G.h, G.x0, G.z0, 1 / 255)
+  const wet = fieldAt(wetPx, G.w, G.h, G.x0, G.z0, 1 / 255)
   const farm = (x, z) => { const k = at(x, z); return k >= 0 && KINDS[idx[k]]?.startsWith('farm') === true }
   const waterY = (x, z) => {
     const Wm = meta.water, i = Math.floor(x - Wm.x0), j = Math.floor(z - Wm.z0), v = i >= 0 && j >= 0 && i < Wm.w && j < Wm.h ? wlev[j * Wm.w + i] : -32768

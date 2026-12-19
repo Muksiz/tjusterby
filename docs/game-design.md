@@ -75,11 +75,13 @@ Split into two phases by the municipal election (`electionDue`):
 
 ## Lovisa
 
-Late on Östbanan (`p_lovisa`), the player can travel by train to a second board:
+The second board. It can always be reached by car along the E18 (below). Late on Östbanan (`p_lovisa`) the train goes there too, a fast way there and back, and Lovisa's business opens:
 
 - Buy the Hästholmen nuclear power station (+ data centre) and Valkom rubbish harbour (with rubbish trucks and timed municipal contracts).
 - Lovisa has its own anger (`S.lang`) that rises passively and with rubbish trucks, plus timed resident complaints (clean up or ignore). Crayfish parties calm the town.
 - At `RIOT` (75%) the town riots; after `ALBERT_T` seconds of rioting, Albert sabotages the plant and ends the game.
+
+**The road there.** In first person the player can also drive: the E18 leaves the main map by its north edge and runs 20,000 units (27 km by the models' scale, about 13.5 minutes at 120 km/h) through forest, fields and rock cuttings, over slight hills, into Lovisa from the west, with other traffic to overtake and signs counting down the kilometres. Lovisa loads on the way, with no loading screen unless it is still not ready just before the town. The road is open from the start. Until the train runs there is no button home from Lovisa's map: one drives back. One can walk and drive in Lovisa as on the main map. Esc on the road between goes to the nearer loaded board's end of the E18.
 
 ## Endings
 

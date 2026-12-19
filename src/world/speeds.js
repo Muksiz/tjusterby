@@ -93,9 +93,6 @@ export function speedLimits(roads, N, town = null) {
   return Object.assign(limit, { refresh })
 }
 
-// the speed (km/h) a vehicle of kind goes on a street with limit lim, under cap (winterCap)
-export const speedFor = (kind, lim, cap = Infinity) => Math.min(lim, VEHICLE_MAX[kind] ?? VEHICLE_MAX.bil, cap)
-
 // the map's limits (L.speedLimit): on its streets (roads) and, where a road is cut and the fleets route over the whole
 // network (roadgraph.js streetNet), on that one's (whole) too. town: townAt
 export function mapLimits(roads, N, whole = null, town = null) {

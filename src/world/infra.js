@@ -1,5 +1,6 @@
 // The vehicles' route builder (routeKit) and the dump trucks' dirt roads (dirtWorks), on the map's streets; Östbanan
 // (double track, built progressively), its bridges, catenary and signs (buildRail, buildTrack).
+import { finish } from './slices.js'
 import * as THREE from 'three/webgpu'
 import { uniform, uniformArray, renderGroup, If, Loop, Discard, vec2, dot, abs, positionWorld } from 'three/tsl'
 import { standardMat } from './material.js'
@@ -380,12 +381,15 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
 }
 
 // ---------- Östbanan ----------
-export function buildRail(L, scene) {
+export function buildRail(L, scene) { return finish(railSteps(L, scene)) }
+// (the same a part at a time: slices.js)
+export function* railSteps(L, scene) {
   const line = clipToBoard(sampleCurve(L.map.RAIL, 1.5), 0)
   const S = samplesOf(line, L.railY)
   const group = new THREE.Group()
   group.visible = false
   const parts = []
+  yield
   const ballast = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-4.3, 0], [4.3, 0], [5.6, -.6]], 8), clear(standardMat({ map: ballastTexture(), roughness: 1 })))
   ballast.receiveShadow = true
   parts.push(ballast)
@@ -393,6 +397,7 @@ export function buildRail(L, scene) {
   for (const t of [-2.4, 2.4]) for (const o of [-.8, .8]) {
     const m = new THREE.Mesh(extrude(S, [[t + o - .13, .2], [t + o - .13, .5], [t + o + .13, .5], [t + o + .13, .2]]), steel)
     parts.push(m)
+    yield
   }
   // a grassy shoulder down to the ground where the track runs a little above it (up to where it climbs onto a viaduct),
   // BW out from the middle (wider on an embankment: the map's, L.map.railBankW)
@@ -413,7 +418,9 @@ export function buildRail(L, scene) {
   }
   parts.push(shoulder)
   parts.forEach(p => group.add(p))
+  yield
   bridges(L, S, 5.2, group)
+  yield
   // sleepers
   const sl = []
   for (let k = 0; k < S.length; k++) for (const t of [-2.4, 2.4]) {
@@ -425,6 +432,7 @@ export function buildRail(L, scene) {
   // catenary masts with cantilevers over both tracks: the arm WIRE_ARM over the track's base, its hangers down to the
   // contact wire (WIRE)
   const A = WIRE_ARM
+  yield
   const mastGeo = merge([
     part(box(.4, A + .6, .4), 0x8d9396, { z: 6.4 }), part(box(.3, .3, 10.6), 0x8d9396, { y: A, z: 1.2 }),
     part(box(.18, A - WIRE + .1, .18), 0x5a5f62, { y: WIRE - .05, z: -2.4 }), part(box(.18, A - WIRE + .1, .18), 0x5a5f62, { y: WIRE - .05, z: 2.4 }),
@@ -443,6 +451,7 @@ export function buildRail(L, scene) {
   group.add(mastMesh)
   const wires = []
   for (const t of [-2.4, 2.4]) {
+    yield
     // (down the cuttings to the tunnel's mouths, where they go into the headwall, and none in the tunnel)
     const vis = S.map(p => { const t = L.tunnelAt?.(p.x, p.z); return !(t && t.d < 2 && L.inTunnel(t.s)) }), pts = [], segK = []
     for (let k = 1; k < S.length; k++) if (vis[k - 1] || vis[k]) {

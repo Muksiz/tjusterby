@@ -50,12 +50,14 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
 // The road signs (props.js placeSigns: [{ text, x, z, a, kind }]) as the board draws them (world/infra.js): a panel on
 // two posts, the E18's a green shield, the places' blue
 const SHIELD = { bg: '#127a3e', fg: '#fff', font: '700 64px Rubik, sans-serif', border: '#fff' }
+// (a distance along the motorway: green, as its shields)
+const FAR = { ...SHIELD, font: '700 42px Rubik, sans-serif' }
 const PLACE = { bg: '#1d5fa8', fg: '#fff', font: '700 42px Rubik, sans-serif', border: '#fff' }
 export function buildSigns(scene, signs, yAt) {
   const all = new THREE.Group()
   all.name = 'signs'
   for (const s of signs) {
-    const [w, h, look] = s.kind === 'e18' ? [6, 3.4, SHIELD] : [8, 4, PLACE]
+    const [w, h, look] = s.kind === 'e18' ? [6, 3.4, SHIELD] : s.kind === 'far' ? [8, 4, FAR] : [8, 4, PLACE]
     const g = new THREE.Group(), face = signMesh(s.text, w, h, { w: 256, h: 128, double: true, ...look })
     face.position.y = 4.4
     g.add(face, mesh(merge([part(box(.35, 4.4, .35), 0x777777, { x: -w / 2 + 1 }), part(box(.35, 4.4, .35), 0x777777, { x: w / 2 - 1 })])))

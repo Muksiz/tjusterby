@@ -1,21 +1,8 @@
-// The OpenStreetMap import's ground (scripts/osm-import.js, scripts/mapimport/): heights from its height grid, cut down
+// The OpenStreetMap import's ground (scripts/osm-import.js, scripts/mapimport/): the shore, and heights cut down
 // to the sea bed where the map has water at sea level. No DOM, no three.js.
 import { TILE } from './frame.js'
 import { SEA_KINDS } from './style.js'
 import { scanRings, shoreField } from './raster.js'
-
-// the height grid (meta.height and the Int16 samples of height.bin): at(x, z) in metres, straight between samples
-export function makeHeights(h, data) {
-  const { x0, z0, step, w, d, unit } = h
-  return {
-    ...h,
-    at(x, z) {
-      const fx = Math.max(0, Math.min(w - 1.0001, (x - x0) / step)), fz = Math.max(0, Math.min(d - 1.0001, (z - z0) / step))
-      const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * w + i
-      return ((data[k] * (1 - u) + data[k + 1] * u) * (1 - v) + (data[k + w] * (1 - u) + data[k + w + 1] * u) * v) * unit
-    },
-  }
-}
 
 export const CELL = 4 // metres to a cell of the shore field
 export const REACH = 60 // how far from the shore (metres) the ground still cares about it
