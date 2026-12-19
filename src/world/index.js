@@ -28,6 +28,7 @@ import { plantChunk, houseGrid } from './forest.js'
 import { laneList, laneIndex } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
 import { createPlants } from './plants.js'
+import { createYards } from './yardmesh.js'
 import { growsAt, plantable } from './plantplan.js'
 import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
@@ -92,6 +93,7 @@ import { createWeather } from './weather.js'
 import { precipitation } from './precipitation.js'
 import { autumn, spring, wet as wetGround } from './seasons.js'
 import { buildSky } from './sky.js'
+import { createCloudShade } from './cloudshade.js'
 import { createNightEvents } from './nightevents.js'
 import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow } from './camera.js'
 import { buildTable } from './table.js'
@@ -186,6 +188,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // scene is walked by three, its casters unmarked, so there it sees everything, as three's own shadow camera does)
   const shadowLayers = () => { if (where === 'lovisa') sun.shadow.camera.layers.enableAll(); else sun.shadow.camera.layers.set(CASTER_LAYER) }
   scene.add(sun, sun.target)
+  const cloudShade = createCloudShade(sun)
   const sunDir = new THREE.Vector3(.45, .78, .44).normalize()
 
   const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))
@@ -327,7 +330,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
   const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
   buildSigns(scene, signs, L.height)
-  let hg = freeOf([])
+  let hg = freeOf([]), notHouses = null
   {
     const sg = houseGrid(siteList)
     L.houses = allHouses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
@@ -355,10 +358,13 @@ export async function createWorld(container, hooks, opts = {}) {
   { const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
   {
     const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
-    hg = freeOf([...Object.values(TIPS).flatMap(t => along(t, 9)), ...[...Object.values(SNOW_TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].flatMap(t => along(t, 30)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
+    const extra = [...Object.values(TIPS).flatMap(t => along(t, 9)), ...[...Object.values(SNOW_TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].flatMap(t => along(t, 30)), ...Object.values(HAULS).flatMap(h => along(h, 9)), ...gateTracks(ways).flatMap(t => along(t, 8)),
       ...railLine.filter((p, i) => i % 3 === 0 && !underground(p[0], p[1])).map(p => ({ x: p[0], z: p[1], w: 16, d: 16 })),
       ...signs.map(s => ({ x: s.x, z: s.z, w: 12, d: 12 })),
-      ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])])
+      ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])]
+    hg = freeOf(extra)
+    // (the same without the houses, for what stands close up to them: the yards)
+    notHouses = houseGrid(extra)
   }
   const overlay = buildOverlay(container, { map: { LABELS: places.labels }, height: groundAt })
 
@@ -482,13 +488,18 @@ export async function createWorld(container, hooks, opts = {}) {
     grows: (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? growsAt(idx[j * G.w + i]) : -1 },
     free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && hg.free(x, z, .5) && !L.keepOut(x, z, .5) && canPlant(x, z),
   })
+  // the hedges, fences, apple trees and sheds round the houses near the camera (world/yardmesh.js). ?noyards: none
+  const yards = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noyards') ? null : createYards(scene, {
+    houses, all: allHouses, yAt: drawnY, low: curQuality === 'low', stream,
+    free: (x, z) => L.roadD(x, z) > .6 && L.laneD(x, z) > .35 && L.railD(x, z) > 3 && notHouses.free(x, z, .5) && !L.keepOut(x, z, 1) && !L.nearSite(x, z, .5) && canPlant(x, z),
+  })
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
   // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
   // keeps its ground
   // (oldK: how many of this map's units to one of the old board's: hamC and oldK above)
   flood = buildFlood(L, scene, {
     groundCanvas: cv, groundTex: terrain.texture, texScale: 1, board: { x0: G.x0, z0: G.z0 }, emit, at: hamC, R: 58 * oldK, H: 6, sunk: cuts.flood.streets,
-    chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b); plants?.refresh(...b); waterLook.refresh(...b); laneMesh.refresh(...b) } },
+    chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b); plants?.refresh(...b); yards?.refresh(...b); waterLook.refresh(...b); laneMesh.refresh(...b) } },
   })
   // (its roads go under with it: a copy of each, which the flood sinks, shown in place of the road while the sea is in)
   const sunkRoads = new THREE.Group()
@@ -510,14 +521,14 @@ export async function createWorld(container, hooks, opts = {}) {
     if (on) { plotWas = L.height; L.height = L.groundY = flatPlot(plotWas, L.airH, L.roadD) } else if (plotWas) { L.height = L.groundY = plotWas; plotWas = null }
     const m = FLAT.out + FLAT.blend + 2, P = plotPoly(), xs = P.map(p => p[0]), zs = P.map(p => p[1])
     const box = [Math.min(...xs) - m, Math.min(...zs) - m, Math.max(...xs) + m, Math.max(...zs) + m]
-    terrain.refresh(...box); forest.refresh(...box); plants?.refresh(...box); laneMesh.refresh(...box)
+    terrain.refresh(...box); forest.refresh(...box); plants?.refresh(...box); yards?.refresh(...box); laneMesh.refresh(...box)
   }
   // a change to some segments of the network (Haxvägen paved): drawn again, and the ground and forest round them
   function redrawSegs(ids) {
     infra.refresh({ changed: ids })
     const box = [Infinity, Infinity, -Infinity, -Infinity]
     for (const id of ids) for (const p of L.net.N.segs[id]?.pts ?? []) { box[0] = Math.min(box[0], p[0] - 16); box[1] = Math.min(box[1], p[1] - 16); box[2] = Math.max(box[2], p[0] + 16); box[3] = Math.max(box[3], p[1] + 16) }
-    if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box); plants?.refresh(...box); laneMesh.refresh(...box) }
+    if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box); plants?.refresh(...box); yards?.refresh(...box); laneMesh.refresh(...box) }
     snowifyScene(scene)
   }
   for (const o of [sites.bar, sites.gupiLow]) if (o) flood.add(o)
@@ -790,6 +801,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!!G.flood !== flood.on) {
       flood.set(G.flood, !G.animate || reduce)
       plants?.refresh()
+      yards?.refresh()
       if (G.flood && G.animate && !reduce) flyMain(view(hamC[0], hamC[1] + 6, 520, .8, 0), 2.6)
     }
     // the trucks (fleet.js routes)
@@ -929,7 +941,7 @@ export async function createWorld(container, hooks, opts = {}) {
     water: (x, z) => (water(x, z) && waterY(x, z) - drawnY(x, z) > DEEP) || !!(flood?.on && flood.wet(x, z)),
     roads: () => L.roads,
     segments: () => L.net.N.segs,
-    weather, winter: () => winterK,
+    weather, winter: () => winterK, snowFall: () => winter.fall, roadSnow: () => winter.on ? winter.roadSnow : null,
     bounds: { x0: S.x0 + 4, z0: S.z0 + 4, x1: S.x1 - 4, z1: S.z1 - 4 },
     solids: () => [
       ...allHouses,
@@ -1172,6 +1184,7 @@ export async function createWorld(container, hooks, opts = {}) {
     drawWeather(weather, dt, reduce ? 0 : clock, camera.position, controls.target, dist,
       here()?.S ?? S, here()?.surface ?? surface, night, curQuality === 'low', reduce)
     sunDir.set(...lights.dir)
+    cloudShade.update(reduce ? 0 : clock, weather, sunDir.y)
     if (sun.castShadow) {
       const s = clamp(dist * .75, 60, 650), sc = sun.shadow.camera
       if (Math.abs(sc.right - s) > s * .15 || sun.target.position.distanceTo(controls.target) > s * .25) {
@@ -1253,6 +1266,7 @@ export async function createWorld(container, hooks, opts = {}) {
     waiting = terrain.update(camera.position)
     forest.update(controls.target, dist, camera)
     plants?.update(controls.target, dist, winterK > .5)
+    yards?.update(camera.position)
     overlay.update(camera, VW, VH, dt)
     if (checkStill && now - stillAt > 2000) { stillAt = now; checkStill() }
     // (api.noRender: the dev tools' fast-forward, the world updating without being drawn)
@@ -1292,7 +1306,7 @@ export async function createWorld(container, hooks, opts = {}) {
     for (const id of [...(change.segs ?? []), ...(change.changed ?? [])]) if (segs[id]) grow(segs[id].pts)
     for (const id of change.removed ?? []) if (was[id]) grow(was[id].pts)
     for (const nid of change.nodes ?? []) { const n = L.net.N.nodes[nid]; if (n) grow([[n.x, n.z]]) }
-    if (box[0] < box[2]) { const [x0, z0, x1, z1] = box; terrain.refresh(x0, z0, x1, z1); forest.refresh(x0, z0, x1, z1); if (bd.scene === scene) { plants?.refresh(x0, z0, x1, z1); laneMesh.refresh(x0, z0, x1, z1) } }
+    if (box[0] < box[2]) { const [x0, z0, x1, z1] = box; terrain.refresh(x0, z0, x1, z1); forest.refresh(x0, z0, x1, z1); if (bd.scene === scene) { plants?.refresh(x0, z0, x1, z1); yards?.refresh(x0, z0, x1, z1); laneMesh.refresh(x0, z0, x1, z1) } }
     snowifyScene(bd.scene)
     return change
   }
@@ -1541,6 +1555,7 @@ export async function createWorld(container, hooks, opts = {}) {
       terrain.setQuality(low)
       forest.setQuality(low)
       plants?.setQuality(low)
+      yards?.setQuality(low)
       roads.setQuality(low)
       winter.setQuality(curQuality)
       globe.setQuality(curQuality)

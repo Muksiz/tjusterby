@@ -53,10 +53,12 @@ export function draw(mix, r) {
   return all.at(-1)[0]
 }
 // a house of one style: its size near the style's own, its paints from the style's
-export function styled(style, r) {
+// (vary: how much the footprint's sides differ from the style's)
+export function styled(style, r, vary = .1) {
   const s = HOME_STYLES[style]
-  return { kind: s.kind, style, w: s.w * r.range(.9, 1.1), d: s.d * r.range(.94, 1.06), h: s.h * r.range(.95, 1.06), wall: r.pick(s.walls), roof: r.pick(s.roofs) }
+  return { kind: s.kind, style, w: s.w * r.range(1 - vary, 1 + vary), d: s.d * r.range(1 - vary * .6, 1 + vary * .6), h: s.h * r.range(.95, 1.06), wall: r.pick(s.walls), roof: r.pick(s.roofs) }
 }
+
 // which mix a building draws from: what it is, its floors, its area (m²) and whether there is a town round it
 function mixOf(b, A) {
   const levels = b.levels || 0

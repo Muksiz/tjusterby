@@ -414,8 +414,8 @@ body:not(.dbgmode) .dbgonly,body.dbgmode #shopsec,body.dbgmode #projsec{display:
 .dial .back{translate:0 0 -2.2cqw}
 .dial svg.back{transform:rotateY(180deg)}
 .dial .face{translate:0 0 2.2cqw}
-.rose{translate:0 0 3.6cqw;animation:spin 16s linear infinite reverse}
-.dial .needle{translate:0 0 6.5cqw}
+.rose{translate:0 0 2.7cqw;animation:spin 16s linear infinite reverse}
+.dial .needle{translate:0 0 3.3cqw}
 .needle{transform:rotate(32deg);animation:spin 5s linear infinite}
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes tumbleX{from{transform:rotateX(0deg)}to{transform:rotateX(360deg)}}

@@ -29,7 +29,7 @@ describe('planning', () => {
   })
   test('out of town more houses have one, the small ones and red cottages too', () => {
     const town = [-TOWN_R * 3, 0]
-    for (const style of ['allmoge', 'stuga', 'bungalow']) {
+    for (const style of ['allmoge', 'stuga', 'bungalow', 'parstuga', 'veranda', 'egnahem', 'sax']) {
       const got = planGarages(many(style), { ...flat, town }).length
       expect(got).toBeGreaterThan(15)
       expect(got).toBeLessThan(25)
@@ -41,13 +41,13 @@ describe('planning', () => {
     // (in town they stay as they were)
     expect(planGarages(red, { ...flat, town: [0, 0] }).filter(g => g.x < TOWN_R)).toEqual([])
     expect(planGarages(many('stuga').slice(0, 10), { ...flat, town: [0, 0] })).toEqual([])
-    for (const style of ['lamell', 'radhus', 'parhus', 'aframe', 'lhouse']) expect(planGarages(many(style), { ...flat, town })).toEqual([])
+    for (const style of ['lamell', 'radhus', 'parhus', 'aframe', 'lhouse', 'tradgard', 'kedja', 'skargard', 'atrium']) expect(planGarages(many(style), { ...flat, town })).toEqual([])
   })
-  test('a jugend or nordic house has it away from its tower or deck', () => {
-    for (const style of ['jugend', 'nordic']) {
+  test('a garage leaves room for towers, decks and ladders', () => {
+    for (const [style, side] of [['jugend', -1], ['nordic', -1], ['allmoge', -1], ['egnahem', 1]]) {
       const list = many(style), garages = planGarages(list, { ...flat, town: [-TOWN_R * 3, 0] })
       expect(garages.length).toBeGreaterThan(0)
-      for (const g of garages) expect(g.x).toBeLessThan(list.find(h => Math.abs(h.x - g.x) < 10).x)
+      for (const g of garages) expect(Math.sign(g.x - list.find(h => Math.abs(h.x - g.x) < 10).x)).toBe(side)
     }
   })
   test('none for apartment buildings, shared homes or small houses', () => {
