@@ -53,36 +53,10 @@ export function draw(mix, r) {
   return all.at(-1)[0]
 }
 // a house of one style: its size near the style's own, its paints from the style's
-export function styled(style, r) {
+// (vary: how much the footprint's sides differ from the style's)
+export function styled(style, r, vary = .1) {
   const s = HOME_STYLES[style]
-  return { kind: s.kind, style, w: s.w * r.range(.9, 1.1), d: s.d * r.range(.94, 1.06), h: s.h * r.range(.95, 1.06), wall: r.pick(s.walls), roof: r.pick(s.roofs) }
-}
-
-// Alternative designs for the same plots. Keep the town and country mixes, street frontage, drives and placement
-// random sequence intact. A plot has its own draw, so it can also be dressed again on an already laid-out board.
-const DESIGNS = {
-  stuga: { stuga: 3, torp: 2 },
-  gambrel: { gambrel: 3, veranda: 2 },
-  allmoge: { allmoge: 5, herrgard: 1, parstuga: 2 },
-  jugend: { jugend: 3, spetsvilla: 2 },
-  frontman: { frontman: 5, egnahem: 3, strandhus: 2 },
-  lhouse: { lhouse: 3, atrium: 2 },
-  bungalow: { bungalow: 3, sax: 2 },
-  parhus: { parhus: 2, tradgard: 1 },
-  radhus: { radhus: 3, kedja: 2 },
-  walkup: { walkup: 3, arava: 2 },
-  nordic: { nordic: 3, skargard: 2 },
-  funkis: { funkis: 2, rundhus: 1, solhus: 2 },
-  lamell: { lamell: 1, trahus: 1 },
-}
-export function designFor(plot) {
-  const mix = DESIGNS[plot.style]
-  if (!mix) return plot
-  const r = rng((Math.imul(Math.round(plot.x * 100), 73856093) ^ Math.imul(Math.round(plot.z * 100), 19349663)) >>> 0)
-  const name = draw(mix, r)
-  if (name === plot.style) return plot
-  const { style, h, wall, roof } = styled(name, r)
-  return { ...plot, style, h, wall, roof }
+  return { kind: s.kind, style, w: s.w * r.range(1 - vary, 1 + vary), d: s.d * r.range(1 - vary * .6, 1 + vary * .6), h: s.h * r.range(.95, 1.06), wall: r.pick(s.walls), roof: r.pick(s.roofs) }
 }
 
 // which mix a building draws from: what it is, its floors, its area (m²) and whether there is a town round it

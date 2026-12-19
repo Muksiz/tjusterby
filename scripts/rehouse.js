@@ -20,22 +20,51 @@ import { levelPads, padsOf } from '../src/world/level.js'
 import { siteGround, SITES, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIPS, HAULS } from '../src/world/land.js'
 import { RAIL } from '../src/data.js'
 import { pointGrid } from '../src/world/rail.js'
-import { KINDS } from '../src/world/lanes.js'
+import { KINDS, laneList } from '../src/world/lanes.js'
 import { KIND_ALPHA } from '../src/world/paint.js'
 import { ALPHA } from '../src/map/style.js'
 import { decodePNG } from './worldmap/png.js'
-import { designFor } from './worldmap/houses.js'
+import { dressAll } from './worldmap/districts.js'
 import { houseList } from '../src/world/board.js'
 import { settle } from './worldmap/settle.js'
+import { resample } from './worldmap/geom.js'
 
 const ROOT = join(import.meta.dir, '..')
 const MAIN = join(ROOT, 'public', 'map', 'main')
 
-function writeHomes(dir, plots) {
-  const houses = plots.map(designFor)
-  writeFileSync(join(dir, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, h.x, h.z, +h.w.toFixed(2), +h.d.toFixed(2), +h.h.toFixed(2), h.a, h.wall, h.roof ?? -1, h.rh ?? -1, ...(h.style ? [h.style] : [])])))
+const r2 = v => Math.round(v * 100) / 100
+
+// the ground picture's kind's name at (x, z)
+export function groundOf(dir) {
+  const G = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')).ground, pic = decodePNG(readFileSync(join(dir, G.file)))
+  return (x, z) => {
+    const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0)
+    return i >= 0 && j >= 0 && i < pic.w && j < pic.h ? G.kinds[pic.px[(j * pic.w + i) * 4]] : 'sea'
+  }
+}
+
+// Dress the plots by district and street (districts.js) and write them. lanes: as in lanes.json
+function writeHomes(dir, plots, lanes, ground = groundOf(dir)) {
+  const net = JSON.parse(readFileSync(join(dir, 'roads.json'), 'utf8'))
+  const roads = Object.values(net.segs).map(s => ({ pts: s.pts.map(p => [p[0], p[1]]), half: TYPES[s.type].w / 2 }))
+  // (the sizes as the file has them, so that dressing the written board again gives the same)
+  const houses = dressAll(plots.map(h => ({ ...h, w: r2(h.w), d: r2(h.d) })), { lanes: laneList(lanes), roads, ground })
+  writeFileSync(join(dir, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, h.x, h.z, h.w, h.d, r2(h.h), h.a, h.wall, h.roof ?? -1, h.rh ?? -1, ...(h.style ? [h.style] : [])])))
   return houses
 }
+
+// Where the game ends up laying its dirt on this map (fleet.js placeDirt, which looks for ground the houses leave open):
+// [the street's end, the site's end, the room round it]. Kept open, so laying out the houses again doesn't move the
+// sites and with them the trucks' ways (tests/districts.test.js checks that they are still there)
+export const DIRT_SITES = [
+  // tips
+  [[1386.4, 711.6], [1400.7, 716], 18], [[955, 607], [971.9, 605.7], 18], [[698.8, 1386.1], [697.2, 1404], 18], [[260.9, 314.8], [259.7, 298.9], 18],
+  // haul tracks
+  [[534.4, 147.4], [539.8, 34.1], 12], [[417.4, 64.5], [539.8, -23.9], 12], [[534.4, 147.4], [597.8, -29.9], 12], [[1044.2, 394.5], [1054.1, 283.6], 12],
+  [[664.9, 750.2], [633.2, 732.2], 16], [[864.3, 603.8], [801.1, 698.9], 16],
+  // the snow tip, the snow pile and the gravel pits
+  [[1852.7, 620.1], [1838.4, 610.8], 18], [[1282.5, 377.5], [1284.4, 393.4], 18], [[1317.4, 681], [1328.4, 697.7], 22], [[1755.3, 158.3], [1759.6, 142.9], 18],
+]
 
 export function rehouse(dir = MAIN) {
   const S = MAPS.main
@@ -49,11 +78,7 @@ export function rehouse(dir = MAIN) {
   const ground0 = makeGrid(H, smoothShoreHeights(heights, H, { data: wlev, ...W }), .01).at
   // (as the game grades it before the roads: the airport's plot and the refinery's ground level, index.js)
   const ref = planRefinery(), natural = levelRefinery(levelPlot(ground0).height, ref).height
-  const G = meta.ground, pic = decodePNG(readFileSync(join(dir, G.file)))
-  const ground = (x, z) => {
-    const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0)
-    return i >= 0 && j >= 0 && i < pic.w && j < pic.h ? G.kinds[pic.px[(j * pic.w + i) * 4]] : 'sea'
-  }
+  const G = meta.ground, ground = groundOf(dir)
   const water = (x, z) => KIND_ALPHA[G.kinds.indexOf(ground(x, z))] === ALPHA.water
 
   // the places as the game has them (index.js): the cathedral up on its hill, the car parks' roads laid
@@ -91,6 +116,7 @@ export function rehouse(dir = MAIN) {
     // (the dirt the game lays out of town: tips, haul tracks, snow piles and gravel pits)
     ...[...Object.values(TIPS), ...Object.values(HAULS)].flat().map(p => ({ x: p[0], z: p[1], r: 9 })),
     ...[...Object.values(SNOW_TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].flat().map(p => ({ x: p[0], z: p[1], r: 22 })),
+    ...DIRT_SITES.flatMap(([a, b, r]) => resample([a, b], 4).map(p => ({ x: p[0], z: p[1], r: Math.hypot(p[0] - b[0], p[1] - b[1]) < r ? r : 6, houses: true }))),
   ]
   const lots = lotPoints().map(p => ({ x: p.x, z: p.z, r: Math.hypot(p.w, p.d) / 2 }))
   const rail = clipToBoard(sampleCurve(RAIL.map(([x, z]) => fromOld(S, x, z)), 1.5), 0), nearRail = pointGrid(rail, 20)
@@ -102,18 +128,19 @@ export function rehouse(dir = MAIN) {
   const onRail = (x, z, d) => { let on = false; nearRail(x, z, d, k => { if (Math.hypot(rail[k][0] - x, rail[k][1] - z) < d) on = true }); return on }
   const blocked = (x, z, r) => {
     for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++)
-      for (const c of cells.get(key(i, j)) ?? []) if (Math.hypot(c.x - x, c.z - z) < c.r + r) return true
+      // (the dirt only keeps the houses off, not the small roads, which are asked about by their narrow width)
+      for (const c of cells.get(key(i, j)) ?? []) if (!(c.houses && r < 2.6) && Math.hypot(c.x - x, c.z - z) < c.r + r) return true
     return onPlot(x, z, 6 + r) || nearLots(laid, x, z, 4 + r) || onLots(x, z, 2 + r) || ref.onRefinery(x, z, 4 + r) || onMarket(x, z, r * .85) || onRail(x, z, r > 1.5 ? 9 + r : r)
   }
 
   const tiles = join(ROOT, 'scripts', 'osm-tiles', 'main')
-  const T = readdirSync(tiles).filter(f => /^t_.*\.json$/.test(f)).map(f => decodeTile(JSON.parse(readFileSync(join(tiles, f), 'utf8'))))
+  const T = readdirSync(tiles).filter(f => /^t_.*\.json$/.test(f)).sort().map(f => decodeTile(JSON.parse(readFileSync(join(tiles, f), 'utf8'))))
   const inBoard = (x, z) => x > S.x0 + 4 && z > S.z0 + 4 && x < S.x1 - 4 && z < S.z1 - 4
   const { houses: plots, lanes } = settle({ buildings: T.flatMap(t => t.buildings), ways: T.flatMap(t => t.roads), roads, rings, water, ground, blocked, inBoard, old: OLD_PORVOO_ZONE })
 
-  const houses = writeHomes(dir, plots)
-  const r2 = v => Math.round(v * 100) / 100
-  writeFileSync(join(dir, 'lanes.json'), JSON.stringify(lanes.map(l => [l.kind, l.pts.flatMap(p => [r2(p[0]), r2(p[1])])])))
+  const file = lanes.map(l => [l.kind, l.pts.flatMap(p => [r2(p[0]), r2(p[1])])])
+  const houses = writeHomes(dir, plots, file, ground)
+  writeFileSync(join(dir, 'lanes.json'), JSON.stringify(file))
   writeFileSync(join(dir, 'meta.json'), JSON.stringify({ ...meta, houses: 'houses.json', lanes: 'lanes.json' }))
   const town = houses.filter(h => h.town).length, len = {}
   for (const l of lanes) { const n = KINDS[l.kind].name; for (let i = 1; i < l.pts.length; i++) len[n] = (len[n] ?? 0) + Math.hypot(l.pts[i][0] - l.pts[i - 1][0], l.pts[i][1] - l.pts[i - 1][1]) }
@@ -123,7 +150,10 @@ export function rehouse(dir = MAIN) {
 
 if (import.meta.main) {
   const t0 = performance.now()
-  if (process.argv.includes('--styles')) writeHomes(MAIN, houseList(JSON.parse(readFileSync(join(MAIN, 'houses.json'), 'utf8'))))
+  if (process.argv.includes('--styles')) {
+    const read = f => JSON.parse(readFileSync(join(MAIN, f), 'utf8'))
+    writeHomes(MAIN, houseList(read('houses.json')), read('lanes.json'))
+  }
   else rehouse()
   console.log(`${((performance.now() - t0) / 1000).toFixed(1)} s`)
 }

@@ -8,12 +8,17 @@
 //
 // In the country under half the homes, further apart, each near where the real one stands, with a small road to it:
 // along the real small roads and tracks (shared, so neighbours are joined as they really are) to the nearest road of
-// the game's, and a driveway from there to the door.
+// the game's, and a driveway from there to the door. By the fields some are farmsteads: a farmhouse, a barn and a
+// cottage round a yard.
+//
+// The plots' sizes come from the designs of the district or landscape (districts.js), one or two a street; which
+// design stands on each is settled afterwards (districts.js dressAll).
 import { rng } from '../../src/world/geo.js'
 import { K } from '../../src/world/scale.js'
 import { KIND, KINDS } from '../../src/world/lanes.js'
-import { footprint, draw, styled, plainHouse, MIX, BIG, FARM, SKIP, MIN_AREA } from './houses.js'
-import { dist, lenOf, pointAt, dirAt, resample, simplify, chaikin, unit } from './geom.js'
+import { footprint, draw, styled, plainHouse, BIG, FARM, SKIP, MIN_AREA } from './houses.js'
+import { dist, lenOf, pointAt, dirAt, resample, simplify, chaikin, unit, lineGrid } from './geom.js'
+import { districtAt, landscapeAt, leadsOf, draws, STREET } from './districts.js'
 
 // in the country: the share of the real homes left out at once, and the room between two houses
 export const COUNTRY_LEFT_OUT = .68, COUNTRY_GAP = 24
@@ -29,7 +34,7 @@ const HOMES = new Set(['house', 'detached', 'residential', 'apartments', 'terrac
 
 // Town mixes (homeStyles.js, and the plain 'house', 'red' and 'block')
 export const TOWN_MIX = {
-  centre: { lamell: 4, walkup: 3, block: 3, terrass: 1.2, punkt: .8, jugend: .5, empire: .5 },
+  centre: { lamell: 4, walkup: 3, block: 3, terrass: 1.2, punkt: .8, jugend: .3, empire: .3 },
   flats: { lamell: 3, walkup: 2.5, block: 1.5, terrass: 1, punkt: 1 },
   rows: { radhus: 3, parhus: 2, house: .7 },
   single: { frontman: 3, house: 2, red: 1.5, funkis: 1.5, nordic: 1, bungalow: 1.2, lhouse: 1, gambrel: 1.5, mansard: .8, jugend: .8, pulpet: 1, parhus: 1.2, radhus: .5 },
@@ -41,36 +46,6 @@ export const TOWN_MIX = {
 const WORKS = new Set(['ind', 'parking']), SHOPS = new Set(['ind', 'com', 'parking'])
 const NOT_HOMES = { centre: WORKS, old: WORKS, flats: SHOPS, rows: SHOPS, single: SHOPS }
 const LOT = { centre: [1, 1.2], old: [.8, .9], flats: [1.8, 2.4], rows: [1.6, 1.8], single: [1.8, 2.2] }
-
-// ---------- lines on a grid ----------
-// add(pts, half, tag); near(x, z, r): the nearest line within r of (x, z) by its edge: { e (from the edge), d, q (the
-// point on its middle), dir, half, tag }, or null
-export function lineGrid(C = 12) {
-  const cells = new Map(), key = (i, j) => i * 100003 + j
-  return {
-    add(pts, half, tag) {
-      for (let k = 1; k < pts.length; k++) {
-        const a = pts[k - 1], b = pts[k], seg = { a, b, half, tag }
-        for (let i = Math.floor(Math.min(a[0], b[0]) / C); i <= Math.floor(Math.max(a[0], b[0]) / C); i++) for (let j = Math.floor(Math.min(a[1], b[1]) / C); j <= Math.floor(Math.max(a[1], b[1]) / C); j++) {
-          if (!cells.has(key(i, j))) cells.set(key(i, j), [])
-          cells.get(key(i, j)).push(seg)
-        }
-      }
-    },
-    near(x, z, r, want = null) {
-      let best = null
-      const m = r + 8
-      for (let i = Math.floor((x - m) / C); i <= Math.floor((x + m) / C); i++) for (let j = Math.floor((z - m) / C); j <= Math.floor((z + m) / C); j++) for (const s of cells.get(key(i, j)) ?? []) {
-        const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], l2 = dx * dx + dz * dz
-        const t = l2 ? Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (z - s.a[1]) * dz) / l2)) : 0
-        const qx = s.a[0] + dx * t, qz = s.a[1] + dz * t, d = Math.hypot(x - qx, z - qz), e = d - s.half
-        if (e > r || (best && e >= best.e) || (want && !want(s, dx, dz))) continue
-        best = { e, d, q: [qx, qz], dir: unit(dx, dz), half: s.half, tag: s.tag }
-      }
-      return best
-    },
-  }
-}
 
 // ---------- footprints ----------
 // local x is (cos a, -sin a), local z (the front) is (sin a, cos a): as the game draws a house
@@ -229,6 +204,27 @@ export function zoneAt(x, z, mix, old) {
   return mix.flats > .55 ? 'flats' : mix.rows > .3 ? 'rows' : 'single'
 }
 
+// how far back from the street the houses of an era stand: [least, most], one distance a street
+export const SETBACK = { centre: [.9, 1.2], wood: [.8, 1.5], postwar: [1.8, 2.8], brick: [2.4, 3.4], modern: [1.4, 2.6], coast: [1.8, 3.2], shore: [1.8, 3.2], fields: [1.8, 3], woods: [1.8, 3], country: [1.8, 3] }
+// the share of an era's streets whose houses stand with a gable to the street
+export const GABLE_ON = { wood: .25, postwar: .5, modern: .35 }
+// the share of the homes' floor in flats, or in rows, where a group of them is built
+const GROUPED = { flats: .35, rows: .15 }
+// in the country: how far apart farmsteads are, and the share of the homes by the fields that become one
+export const FARM_GAP = 90, FARM_SHARE = .4
+
+// One street's plan (a stretch of a road or street and one side of it): { era, setback, gable (0, or the way its
+// houses are turned), small, wide (its plots' designs, main and second) }
+export function streetPlan(x, z, side, district = districtAt) {
+  const r = draws(x, z), { era } = district(x, z)
+  const [a, b] = SETBACK[era]
+  const setback = r.range(a, b), gable = r() < (GABLE_ON[era] ?? 0) ? (r() < .5 ? -1 : 1) * side : 0
+  return { era, setback, gable, leads: leadsOf(era, r, 'single') }
+}
+
+// a plot for a design of districts.js leadsOf ('red' is the plain cottage, house.js)
+const sized = (name, r, vary) => name === 'red' ? { ...plainHouse('red', {}, r), w: 7.2 * r.range(1 - vary, 1 + vary), d: 4.9 } : styled(name, r, vary)
+
 // A house of one of a mix's styles
 function homeOf(mix, levels, r) {
   const style = draw(mix, r)
@@ -298,29 +294,78 @@ export function settle({ buildings, ways, roads, rings = [], water = () => false
     ...roads.filter(q => q.type !== 'motorvag' && q.type !== 'ramp').map(q => ({ pts: q.pts, half: q.half })),
     ...lanes.map(l => ({ pts: l.pts, half: KINDS[l.kind].w / 2 })),
   ]
-  for (const { pts, half } of front) {
-    const L = lenOf(pts)
-    for (const side of [1, -1]) {
-      let s = 1, next = null
-      while (s < L - 1) {
-        const p = pointAt(pts, s), d0 = dirAt(pts, s)
-        const bx = p[0] - d0[1] * side * (half + 5), bz = p[1] + d0[0] * side * (half + 5)
-        const mix = inTown(p[0], p[1]) && around(homes, bx, bz)
-        // (homes really stand here: else a park, a works or woods)
-        if (!mix || mix.n < 2) { s += 3; continue }
-        const zone = zoneAt(bx, bz, mix, old), [setback, gap] = LOT[zone]
-        // (the house stays drawn until it fits, so a tight spot doesn't pick the smallest of many)
-        next ??= { zone, house: homeOf(TOWN_MIX[zone], zone === 'centre' || zone === 'flats' ? 3 + Math.floor(r() * 3) : 0, r), miss: 0 }
-        const h = { ...next.house }
-        const at = s + h.w / 2
-        if (at + h.w / 2 > L + 1) { s += 1; if (++next.miss > 6) next = null; continue }
-        const q = pointAt(pts, at), t = dirAt(pts, at, h.w / 2), nx = -t[1] * side, nz = t[0] * side
-        const off = half + setback + h.d / 2
-        h.x = q[0] + nx * off; h.z = q[1] + nz * off
-        h.a = Math.atan2(-nx, -nz)
-        if (inTown(h.x, h.z) && room(h, { gap: Math.min(gap, 1.2), road: .7, lane: .45, not: NOT_HOMES[zone] })) { keep(h, true); s += h.w + gap; next = null }
-        else { s += 1.2; if (++next.miss > 5) next = null }
+  // a house drawn for a zone on a street: the one-family homes the size of the street's own designs
+  const drawn = (zone, plan) => {
+    if (zone !== 'single') return homeOf(TOWN_MIX[zone], zone === 'centre' || zone === 'flats' ? 3 + Math.floor(r() * 3) : 0, r)
+    const u = r(), { main, second, several } = plan.leads
+    return sized(u < .8 ? main : u < .92 ? second : several, r, .04)
+  }
+  // Rows and flats away from the centre: three to five of the same, their gables to the street, with a yard and a
+  // paved way in between each two, or in a line along it where the block is too shallow. Returns where along the street they end, or 0 where they don't fit
+  const cluster = (pts, half, side, s, zone, plan) => {
+    const one = styled(zone === 'rows' ? 'radhus' : r.pick(['lamell', 'lamell', 'walkup', 'terrass']), r, .06)
+    return group(pts, half, side, s, zone, plan, one, plan.gable || side) || group(pts, half, side, s, zone, plan, one, 0)
+  }
+  const group = (pts, half, side, s, zone, plan, one, turn) => {
+    const L = lenOf(pts), along = turn ? one.d : one.w, deep = turn ? one.w : one.d
+    const yard = turn ? zone === 'rows' ? 4.6 : 6 : 3, step = along + yard
+    for (let n = Math.min(5, Math.floor((L - s + yard) / step)); n >= 3; n--) {
+      const set = []
+      for (let i = 0; i < n; i++) {
+        const at = s + along / 2 + i * step, q = pointAt(pts, at), t = dirAt(pts, at, along / 2), nx = -t[1] * side, nz = t[0] * side
+        const off = half + plan.setback + deep / 2
+        const h = { ...one, x: q[0] + nx * off, z: q[1] + nz * off, a: Math.atan2(-nx, -nz) + turn * Math.PI / 2 }
+        if (!inTown(h.x, h.z) || !room(h, { gap: 1.2, road: .7, lane: .45, not: NOT_HOMES[zone] }) || set.some(o => overlaps(o.h, h, 2))) break
+        set.push({ h, at, t })
       }
+      if (set.length < 3) return 0
+      if (set.length < n) { n = set.length + 1; continue }
+      const ways = !turn ? [] : set.slice(1).map(({ at }) => {
+        const mid = at - step / 2, q = pointAt(pts, mid), t = dirAt(pts, mid), nx = -t[1] * side, nz = t[0] * side
+        return [half - .4, half + plan.setback + one.w * .8].map(v => [q[0] + nx * v, q[1] + nz * v])
+      })
+      for (const { h } of set) keep(h, true)
+      for (const w of ways) if (resample(w, 1).slice(1).every(([x, z]) => !water(x, z) && !blocked(x, z, .8) && !taken.covers(x, z, .9))) lay(KIND.uppfart, w)
+      return set.at(-1).at + along / 2
+    }
+    return 0
+  }
+  const sides = front.flatMap(({ pts, half }) => {
+    const L = lenOf(pts), parts = Math.max(1, Math.round(L / STREET))
+    return [1, -1].map(side => {
+      const plans = Array.from({ length: parts }, (_, i) => { const [x, z] = pointAt(pts, L * (i + .5) / parts); return streetPlan(x, z, side) })
+      // what is to stand at arc length s: { mix, zone, plan }, or null where no homes really stand (a park, a works, woods)
+      const here = s => {
+        const p = pointAt(pts, s), d0 = dirAt(pts, s), bx = p[0] - d0[1] * side * (half + 5), bz = p[1] + d0[0] * side * (half + 5)
+        const mix = inTown(p[0], p[1]) && around(homes, bx, bz)
+        return mix && mix.n >= 2 ? { mix, zone: zoneAt(bx, bz, mix, old), plan: plans[Math.min(parts - 1, Math.floor(s / L * parts))] } : null
+      }
+      return { pts, half, side, L, here }
+    })
+  })
+  // (the groups first, while there is room for them)
+  for (const { pts, half, side, L, here } of sides) for (let s = 1; s < L - 12;) {
+    const at = here(s), zone = !at || at.zone === 'centre' || at.zone === 'old' ? null : at.mix.flats > GROUPED.flats ? 'flats' : at.mix.rows > GROUPED.rows ? 'rows' : null
+    const end = zone && cluster(pts, half, side, s, zone, at.plan)
+    s = end ? end + 12 : s + 4
+  }
+  for (const { pts, half, side, L, here } of sides) {
+    let s = 1, next = null
+    while (s < L - 1) {
+      const place = here(s)
+      if (!place) { s += 3; continue }
+      const { zone, plan } = place, gap = LOT[zone][1], own = zone !== 'centre' && zone !== 'old'
+      // (the house stays drawn until it fits, so a tight spot doesn't pick the smallest of many)
+      next ??= { zone, house: drawn(zone, plan), miss: 0 }
+      const h = { ...next.house }, gable = own && h.w < 9 ? plan.gable : 0, along = gable ? h.d : h.w, deep = gable ? h.w : h.d
+      const at = s + along / 2
+      if (at + along / 2 > L + 1) { s += 1; if (++next.miss > 6) next = null; continue }
+      const q = pointAt(pts, at), t = dirAt(pts, at, along / 2), nx = -t[1] * side, nz = t[0] * side
+      const off = half + (own ? plan.setback : LOT[zone][0]) + deep / 2
+      h.x = q[0] + nx * off; h.z = q[1] + nz * off
+      h.a = Math.atan2(-nx, -nz) + gable * Math.PI / 2
+      if (inTown(h.x, h.z) && room(h, { gap: Math.min(gap, 1.2), road: .7, lane: .45, not: NOT_HOMES[zone] })) { keep(h, true); s += along + gap; next = null }
+      else { s += 1.2; if (++next.miss > 5) next = null }
     }
   }
 
@@ -331,27 +376,33 @@ export function settle({ buildings, ways, roads, rings = [], water = () => false
     country.push({ b, key: Math.log(b.area) + r() * 2.2 })
   }
   country.sort((p, q) => q.key - p.key)
-  const chosen = [], near = houseCells()
+  const chosen = [], near = houseCells(), farms = []
+  const byField = (x, z) => [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]].some(([u, v]) => ground(x + u, z + v).startsWith('farm'))
   for (const { b } of country) {
     // (every other home is left out, so the country is as open as it looks in real life)
     const home = !BIG.has(b.kind) && !FARM.has(b.kind)
     const village = around(homes, b.x, b.z, VILLAGE_R).n >= VILLAGE
     if (home && b.kind !== 'apartments' && r() < (village ? VILLAGE_LEFT_OUT : COUNTRY_LEFT_OUT)) continue
     const A = b.area, levels = b.levels
-    let h
+    let h, farm = false
     if (BIG.has(b.kind) || (A > 1400 && b.kind !== 'apartments')) {
       const w = Math.min(28, Math.max(12, Math.sqrt(A) / K * 2.6))
       h = { kind: 'block', w, d: w * r.range(.55, .75), h: r.range(4.5, 6.5), wall: r.pick([0xd9d2c4, 0xcfd6da, 0xbfc7c9, 0xe0d8c8, 0xa9b4bb]) }
     } else if (FARM.has(b.kind)) h = A > 120 ? { kind: 'barn', w: r.range(9.5, 11.5), d: r.range(5.8, 6.6), h: r.range(3.8, 4.6), wall: 0xffffff, roof: r.pick([0x3f4446, 0x5d6468, 0x7c7f80]), rh: 3.8 } : styled('stuga', r)
     else {
-      const mix = b.kind === 'apartments' || levels >= 3 ? MIX.lowFlats : b.kind === 'terrace' ? MIX.row : A > 210 ? MIX.largeRural : A < 95 ? MIX.tinyRural : MIX.homeRural
-      h = homeOf(mix, levels, r)
+      // (the designs of the place, the same ones round about: districts.js)
+      const place = districtAt(b.x, b.z), { era } = place.era === 'country' ? landscapeAt(b.x, b.z, ground) : place
+      const size = b.kind === 'apartments' || levels >= 3 ? 'flats' : b.kind === 'terrace' ? 'rows' : A > 210 ? 'wide' : A < 95 ? 'small' : 'country'
+      const { main, second } = leadsOf(era, draws(Math.floor(b.x / 90), Math.floor(b.z / 90), size.length), size)
+      farm = home && size !== 'flats' && size !== 'rows' && byField(b.x, b.z) && r() < FARM_SHARE && farms.every(f => Math.hypot(f.x - b.x, f.z - b.z) > FARM_GAP)
+      h = farm ? styled('allmoge', r, .06) : sized(r() < .8 ? main : second, r, .05)
     }
     // (spread out: a clear gap between the footprints' circles)
     const rad = Math.hypot(h.w, h.d) / 2
     const c = { ...h, x: b.x, z: b.z, a: b.a }
     if (near.hits({ x: b.x, z: b.z, a: 0, w: rad * 2, d: rad * 2 }, village ? VILLAGE_GAP : COUNTRY_GAP) || blocked(b.x, b.z, rad) || water(b.x, b.z)) continue
     near.add({ x: b.x, z: b.z, a: 0, w: rad * 2, d: rad * 2 })
+    if (farm) farms.push(c)
     chosen.push(c)
   }
 
@@ -403,7 +454,9 @@ export function settle({ buildings, ways, roads, rings = [], water = () => false
     if (Math.hypot(ux, uz) < .5) { ux = -q.dir[1]; uz = q.dir[0] }
     ;[ux, uz] = unit(ux, uz)
     const want = q.half + 2.6 + h.d / 2
-    for (const [sign, off] of [[1, Math.max(want, Math.min(q.d, q.half + 14))], [1, want], [1, want + 4], [-1, want], [-1, want + 4]]) {
+    // (a farmhouse back from the road, for the yard)
+    const back = farms.includes(h) ? [[1, q.half + 17 + h.d / 2], [-1, q.half + 17 + h.d / 2]] : []
+    for (const [sign, off] of [...back, [1, Math.max(want, Math.min(q.d, q.half + 14))], [1, want], [1, want + 4], [-1, want], [-1, want + 4]]) {
       const x = q.q[0] + ux * off * sign, z = q.q[1] + uz * off * sign
       const c = { ...h, x, z, a: facing(x, z, q.q) }
       if (inTown(x, z) || !room(c, { gap: 2.5, road: 1.6, lane: .5 }) || samples(c).some(([u, v]) => trunkGrid.near(u, v, .6))) continue
@@ -416,9 +469,38 @@ export function settle({ buildings, ways, roads, rings = [], water = () => false
       const drive = resample([door, end], 1.5)
       if (drive.some(([u, v]) => water(u, v) || blocked(u, v, .8) || taken.covers(u, v, .7) || overlaps(c, { x: u, z: v, a: 0, w: .1, d: .1 }))) continue
       keep(c, false)
-      placed.push({ ...w, door, end, to })
+      placed.push({ ...w, door, end, to, at: c })
       break
     }
+  }
+
+  // the farmsteads: a barn along one side of the yard and a cottage on the other, else beside the farmhouse, each with
+  // its own way to the farm's
+  const driveGrid = lineGrid(), yards = []
+  for (const w of placed) driveGrid.add([w.door, w.end], .75)
+  for (const w of placed) {
+    if (!farms.includes(w.h)) continue
+    const { at } = w, side = r() < .5 ? 1 : -1, drive = [w.door, w.end], len = dist(w.door, w.end)
+    const barn = { kind: 'barn', w: r.range(8.5, 10), d: r.range(5.6, 6.2), h: r.range(3.6, 4.2), wall: 0xffffff, roof: r.pick([0x3f4446, 0x5d6468, 0x7c7f80]), rh: 3.6 }
+    const cottage = styled('stuga', r, .06)
+    const put = (o, sd) => {
+      for (const [u, v, turn] of [[4.2 + o.d / 2, at.d / 2 + 1.6 + o.w / 2, 1], [6 + o.d / 2, at.d / 2 + 3 + o.w / 2, 1], [at.w / 2 + 2.2 + o.w / 2, .5, 0], [at.w / 2 + 2.2 + o.w / 2, -2.5, 0]]) {
+        const [x, z] = toWorld(at, u * sd, v), c = { ...o, x, z, a: at.a - turn * sd * Math.PI / 2 }
+        if (inTown(x, z) || !room(c, { gap: 1.4, road: 1.2, lane: .5 }) || samples(c).some(([p, q]) => trunkGrid.near(p, q, .6) || driveGrid.near(p, q, .5))) continue
+        // (its way: across the yard to the drive, or to the road)
+        const door = toWorld(c, 0, c.d / 2 + .3)
+        let end = null, bd = Infinity
+        for (let k = 1; k <= 12; k++) { const p = pointAt(drive, len * k / 12), d = dist(p, door); if (d < bd) { bd = d; end = p } }
+        const way = resample([door, end], 1)
+        if (bd > 22 || way.some(([p, q]) => water(p, q) || blocked(p, q, .8) || taken.covers(p, q, .6) || overlaps(c, { x: p, z: q, a: 0, w: .1, d: .1 }))) continue
+        keep(c, false)
+        yards.push([door, end])
+        driveGrid.add([door, end], .75)
+        return true
+      }
+      return false
+    }
+    if (len >= 3 && put(barn, side)) put(cottage, -side)
   }
 
   // only the small roads still used, and the driveways
@@ -428,6 +510,7 @@ export function settle({ buildings, ways, roads, rings = [], water = () => false
     const dirt = w.to.tag === KIND.grus || (w.to.tag?.type === 'grus') || r() < .55
     lay(dirt ? KIND.infart : KIND.uppfart, [w.door, w.end])
   }
+  for (const y of yards) if (dist(...y) >= .6) lay(KIND.infart, y)
   return { houses: taken.all, lanes, inTown }
 }
 
