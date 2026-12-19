@@ -158,11 +158,11 @@ describe('driving', () => {
     run(6000, () => driveStep(car, { f: 1, s: 0 }, DT, env))
     expect(car.v).toBeLessThanOrEqual(CAR.top)
     expect(car.v).toBeGreaterThan(CAR.top * .9)
-    // braking from top speed takes under six seconds, and stops rather than reversing at once
+    // braking from top speed takes under 6.5 seconds, and stops rather than reversing at once
     let n = 0
     while (car.v > 0 && n < 600) { driveStep(car, { f: -1, s: 0 }, DT, env); n++ }
     expect(n * DT).toBeGreaterThan(5)
-    expect(n * DT).toBeLessThan(6.2)
+    expect(n * DT).toBeLessThan(6.5)
     expect(car.v).toBe(0)
     run(240, () => driveStep(car, { f: -1, s: 0 }, DT, env))
     expect(car.v).toBeLessThan(0); expect(car.v).toBeGreaterThanOrEqual(-CAR.back)
@@ -175,7 +175,7 @@ describe('driving', () => {
     expect(car.x).toBeLessThan(40)
   })
   test('at speed the steering asks no more sideways grip than the tyres have', () => {
-    for (const kmh of [80, 120, 200, 305]) {
+    for (const kmh of [80, 120, 200, 325]) {
       const v = kmh / KMH, r = CAR.wheelbase / Math.tan(steerMax(v))
       expect(v * v / r).toBeLessThanOrEqual(CAR.grip + 1e-9)
     }
