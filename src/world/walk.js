@@ -12,6 +12,7 @@
 // - chaseStep(cam, car, dt, env): the follow camera close behind the car, pulled in front of a wall or a hill between.
 // - zoomWheel(gate, ...): when zooming in on the map has gone far enough to step down into first person; leaveGate
 //   keeps it from happening again at once after Esc.
+import { finish } from './slices.js'
 import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruiseStep, cruisePedal } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
@@ -217,12 +218,15 @@ export function solidGrid(list, C = 16) {
 // ground(x, z): the ground as drawn; roads: the streets (roadgraph.js: each { line: [[x, z] with .y and maybe .w], w }).
 // at(x, z, top): the highest of the ground and the road surfaces there that is no higher than top (the ground counts
 // whatever its height: a hill is climbed or not by the grade); deck(y, x, z): whether y is a road's deck over the ground
-export function createSurface({ ground, roads = [], segments, C = 8 }) {
+export function createSurface(opts) { return finish(surfaceSteps(opts)) }
+// (the same a part at a time: slices.js)
+export function* surfaceSteps({ ground, roads = [], segments, C = 8 }) {
   const cells = new Map(), key = (i, j) => i * 131071 + j
   let stamp = 0
   for (const r of roads) {
     const l = r.line, road = { stamp: 0, beside: 0, ends: 0 }
     for (let i = 0; i < l.length - 1; i++) {
+      if (i % 200 === 199) yield
       const a = l[i], b = l[i + 1]
       if (a.y == null || b.y == null) continue
       const hw = Math.max(a.w ?? r.w, b.w ?? r.w) / 2

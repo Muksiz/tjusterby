@@ -3,9 +3,11 @@
 import './canvas-stub.js'
 import { test, expect, beforeAll, afterAll } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { createTrip } from '../src/world/trip.js'
-import { LEN, PICTURE, PICTURES, PAST, OFFSET, along, roadY, landPiece, rockFace, sections } from '../src/world/e18trip.js'
+import { createTrip, createTripSteps } from '../src/world/trip.js'
+import { buildTrip, tripSteps, LEN, PICTURE, PICTURES, PAST, OFFSET, along, roadY, landPiece, rockFace, sections } from '../src/world/e18trip.js'
 import { BOARD, setBoard, rng } from '../src/world/geo.js'
+import { roadBedSteps } from '../src/world/ground.js'
+import { surfaceSteps } from '../src/world/walk.js'
 import { MAPS } from '../src/world/scale.js'
 
 let T, was
@@ -27,6 +29,27 @@ test('every piece is built, a little at a time, and the board is left as it was'
     for (let i = 0; i < p.array.length; i += 7) if (!Number.isFinite(p.array[i])) throw new Error('not finite: ' + o.name)
   })
   expect(meshes).toBeGreaterThan(100)
+})
+// runs the steps through, counting them
+const count = steps => { let n = 1, r = steps.next(); while (!r.done) { n++; r = steps.next() } return { n, value: r.value } }
+test('the plan and the scene are set up in many small steps, with the same result as in one go', () => {
+  const opts = { mainEdge: () => 7.5 }, { n, value: plan } = count(tripSteps(opts)), whole = buildTrip(opts)
+  expect(n).toBeGreaterThan(120)
+  expect(plan.N).toEqual(whole.N); expect(plan.houses).toEqual(whole.houses); expect(plan.signs).toEqual(whole.signs)
+  for (let s = 100; s < LEN; s += 700) for (const u of [-60, -9, 0, 14, 60]) {
+    const p = along(s), x = p.x - p.dz * u, z = p.z + p.dx * u
+    expect(plan.ground(x, z)).toBe(whole.ground(x, z)); expect(plan.land.roadD(x, z)).toBe(whole.land.roadD(x, z))
+  }
+  // (and the scene's own on top of the plan's: the pictures, the forest, the cars, the surface driven on)
+  const scene = count(createTripSteps({ ...opts, rnd: rng(4) }))
+  expect(scene.n).toBeGreaterThan(n + 20)
+  const p = along(6000)
+  expect(scene.value.surface.at(p.x, p.z)).toBeCloseTo(T.surface.at(p.x, p.z), 6)
+})
+test('one long street is laid in steps too, not only one street at a time', () => {
+  const line = Array.from({ length: 5001 }, (_, i) => Object.assign([i * 4, 0], { y: 5, w: 10 })), street = { line, w: 10 }
+  expect(count(roadBedSteps([street])).n).toBeGreaterThan(40)
+  expect(count(surfaceSteps({ ground: () => 0, roads: [street] })).n).toBeGreaterThan(20)
 })
 test('the ground has a picture for every stretch, each painted, and the next takes over where one ends', () => {
   const mats = new Set()

@@ -1477,9 +1477,9 @@ export async function createWorld(container, hooks, opts = {}) {
     rect: S, where: () => where, body: () => fp.body,
     scene: w => w === 'lovisa' ? lv.scene : scene,
     async load() {
-      const [{ createTrip }, rules] = await Promise.all([import('./trip.js'), import('./e18trip.js')])
+      const [{ createTripSteps }, rules] = await Promise.all([import('./trip.js'), import('./e18trip.js')])
       roadSnowShare = rules.roadSnowShare
-      const trip = createTrip({ mainEdge: drawnY, low: curQuality === 'low', worker: chunkPool })
+      const trip = await spread(createTripSteps({ mainEdge: drawnY, low: curQuality === 'low', worker: chunkPool }), createBreather(3))
       // (the stretch nearest the player built first, so that its ground and its roads are made ready with the rest)
       const s = where === 'lovisa' ? rules.LEN : 0
       while (!trip.ready(s, 0)) { trip.work(s, 3); await new Promise(r => requestAnimationFrame(r)) }

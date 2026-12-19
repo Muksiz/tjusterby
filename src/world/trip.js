@@ -3,9 +3,9 @@
 // little of each frame; everything in the corridor's own coordinates, in one group that moves between the boards' scenes.
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, positionLocal } from 'three/tsl'
-import { buildTrip, landPiece, rockFace, project, roadY, LEN, PAST, HALF, PIECE, OFFSET, BRIDGES, KM, EXIT, PICTURE, PICTURES, pictureOf } from './e18trip.js'
+import { tripSteps, landPiece, rockFace, project, roadY, LEN, PAST, HALF, PIECE, OFFSET, BRIDGES, KM, EXIT, PICTURE, PICTURES, pictureOf } from './e18trip.js'
 import { createTripTraffic } from './triptraffic.js'
-import { createForest, buildHouses } from './scenery.js'
+import { forestSteps, buildHouses } from './scenery.js'
 import { plantChunk } from './forest.js'
 import { CHUNK } from './lod.js'
 import { paintColours } from './paint.js'
@@ -16,7 +16,7 @@ import { buildSigns } from './places.js'
 import { MAT } from './kit.js'
 import { standardMat } from './material.js'
 import { snowifyScene } from './winter.js'
-import { createSurface, solidGrid } from './walk.js'
+import { surfaceSteps, solidGrid } from './walk.js'
 import { BOARD, setBoard } from './geo.js'
 import { freeSteps } from './unload.js'
 import { finish } from './slices.js'
@@ -35,8 +35,10 @@ const ANYWHERE = { x0: -1e6, z0: -1e6, x1: 1e6, z1: 1e6 }
 const PALETTE = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
 
 // mainEdge(x, z): the main map's ground; low: quality; worker: the pool the forests share; rnd: for the traffic
-export function createTrip({ mainEdge, low = false, worker = null, rnd = Math.random }) {
-  const plan = buildTrip({ mainEdge }), { land, ground } = plan
+export function createTrip(opts) { return finish(createTripSteps(opts)) }
+// (the same a part at a time, for while the player drives: slices.js)
+export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = Math.random }) {
+  const plan = yield* tripSteps({ mainEdge }), { land, ground } = plan
   const group = new THREE.Group()
   group.name = 'e18 to Lovisa'
   // (its own coordinates are the main map's; hung on Lovisa's scene it stands OFFSET back)
@@ -46,7 +48,9 @@ export function createTrip({ mainEdge, low = false, worker = null, rnd = Math.ra
   // a picture for each PICTURE of the road, TW by TH pixels, with a material of its own
   const TW = 4096, TH = HALF, WIDE = PICTURE + 2 * PAST, PX = WIDE / TW, PZ = 2 * HALF / TH
   const uDetail = uniform(low ? 0 : 1).setGroup(renderGroup), uCam = uniform(new THREE.Vector3()).setGroup(renderGroup)
-  const lands = Array.from({ length: PICTURES }, () => {
+  const lands = []
+  for (let n = 0; n < PICTURES; n++) {
+    yield
     const tex = new THREE.DataTexture(new Uint8Array(TW * TH * 4).fill(120), TW, TH)
     tex.colorSpace = THREE.SRGBColorSpace
     tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter
@@ -59,8 +63,9 @@ export function createTrip({ mainEdge, low = false, worker = null, rnd = Math.ra
     const m = new THREE.Mesh(geo, mat)
     m.receiveShadow = true
     group.add(m)
-    return { tex, mat, painted: false }
-  })
+    lands.push({ tex, mat, painted: false })
+  }
+  yield
   function* paint(n) {
     const { tex } = lands[n], texels = tex.image.data, from = n * PICTURE - PAST, W = 64, M = 3
     for (let i0 = 0; i0 < TW; i0 += W) {
@@ -122,7 +127,7 @@ export function createTrip({ mainEdge, low = false, worker = null, rnd = Math.ra
   const NONE = [], mid = {}
   const trees = new THREE.Group()
   group.add(trees)
-  const forest = createForest(trees, {
+  const forest = yield* forestSteps(trees, {
     yAt: ground, low, worker, reach: SEE,
     plant: (ci, cj) => {
       project((ci + .5) * CHUNK, (cj + .5) * CHUNK, mid)
@@ -131,6 +136,7 @@ export function createTrip({ mainEdge, low = false, worker = null, rnd = Math.ra
     },
   })
 
+  yield
   // ---------- the traffic ----------
   const traffic = createTripTraffic({ rnd }), cars = traffic.cars, n = cars.length, ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
   for (const c of cars) c.mi = roadModel(c.old, c.tint * 7 % 1)
@@ -143,10 +149,15 @@ export function createTrip({ mainEdge, low = false, worker = null, rnd = Math.ra
     for (const [geo, mat] of more) moving(new THREE.InstancedMesh(geo, mat, n)).instanceMatrix = paint.instanceMatrix
     return { paint, front: M.head.x, lamp: [M.head.x, M.head.y], z: M.head.z }
   })
-  const bm = beamMat(), beam = moving(new THREE.InstancedMesh(beamInstanced(beamPair(MODS[1].front, MODS[1].z), bm, n), bm, n))
+  yield
+  const bm = beamMat()
+  yield
+  const beam = moving(new THREE.InstancedMesh(beamInstanced(beamPair(MODS[1].front, MODS[1].z), bm, n), bm, n))
   for (let i = 0; i < n; i++) { beam.setMatrixAt(i, ZERO); beam.setColorAt(i, colour.set(cars[i].old ? TONE.old.beam : TONE.modern.beam)) }
+  yield
   const streaks = moving(new THREE.InstancedMesh(carStreaks(), carStreakMat(), n))
   streaks.instanceMatrix = beam.instanceMatrix; streaks.visible = beam.visible = false
+  yield
   snowifyScene(fleet)
   group.add(fleet)
   const pose = new THREE.Object3D()
@@ -199,8 +210,9 @@ export function createTrip({ mainEdge, low = false, worker = null, rnd = Math.ra
     try { while (performance.now() - t0 < ms) { job ??= next(s); if (!job) break; if (job.next().done) job = null } } finally { setBoard(was) }
     return !job
   }
+  yield
   const eyeHere = new THREE.Vector3(), lookHere = new THREE.Vector3(), at = {}, here = {}
-  const surface = createSurface({ ground, roads: land.roads, segments: plan.N.segs })
+  const surface = yield* surfaceSteps({ ground, roads: land.roads, segments: plan.N.segs })
   const solids = solidGrid(plan.houses.map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, a: h.a })))
 
   return {

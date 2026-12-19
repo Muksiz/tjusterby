@@ -4,7 +4,8 @@
 // s runs along it from the main map's edge (0) to Lovisa's (LEN), u across it, to the right of the way to Lovisa.
 // No DOM, no three.js (trip.js draws it).
 import { clamp, lerp, rng, smooth } from './geo.js'
-import { roadLand } from './roadland.js'
+import { roadLandSteps } from './roadland.js'
+import { finish } from './slices.js'
 import { streets } from './roadgraph.js'
 import { ALPHA } from '../map/style.js'
 import { KIND, KIND_ALPHA, kindOfArea } from './paint.js'
@@ -235,7 +236,9 @@ export function rockFace(s0, s1, side) {
 // The corridor: mainEdge(x, z): the main map's ground as drawn, on its edge. Returns { N (its road network), land
 // (roadland.js, of that network), ground(x, z): as drawn, kindAt(x, z): the ground picture's alpha, for the trees,
 // picture(s, u): the kind it is painted as, houses, free(x, z, r), signs }
-export function buildTrip({ mainEdge }) {
+export function buildTrip(opts) { return finish(tripSteps(opts)) }
+// (the same a part at a time: slices.js)
+export function* tripSteps({ mainEdge }) {
   const _p = {}
   // the land before its roads, in the world, eased to each board's own at its edge
   const raw = (x, z) => {
@@ -251,10 +254,15 @@ export function buildTrip({ mainEdge }) {
     // (never over the road, whatever the board's edge is like beside it)
     return Math.min(h, roadY(_p.s) - .12 + Math.max(0, Math.abs(_p.u) - 8.5) / 2)
   }
-  const net = network()
+  const net = yield* network()
+  const list = streets(net)
+  yield
   // (the land is shaped to the roads already, rock walls and all: drawn as it is, with no banks laid over it)
-  const land = Object.assign(roadLand(net, streets(net), { natural: raw, water: () => false }), { height: raw, groundY: raw })
-  const houses = farms(raw), grid = houseGrid(houses.map(h => ({ ...h, w: h.w + 6, d: h.d + 6 })))
+  const land = Object.assign(yield* roadLandSteps(net, list, { natural: raw, water: () => false }), { height: raw, groundY: raw })
+  yield
+  const houses = yield* farms(raw), grid = houseGrid(houses.map(h => ({ ...h, w: h.w + 6, d: h.d + 6 })))
+  yield
+  const signs = roadSigns()
   // what is painted at (s, u)
   const picture = (s, u) => {
     const side = u < 0 ? -1 : 1, d = Math.abs(u), c = sectionAt(s, side)
@@ -274,14 +282,14 @@ export function buildTrip({ mainEdge }) {
       return KIND_ALPHA[picture(_k.s, _k.u)]
     },
     free: grid.free,
-    signs: roadSigns(),
+    signs,
   }
 }
 
 // ---------- the roads ----------
 export const PIECE = 500
 const r3 = v => Math.round(v * 1000) / 1000
-function network() {
+function* network() {
   const nodes = {}, segs = {}, p = {}
   const node = (id, [x, z, y]) => { nodes[id] = { id, x, z, y, kind: 'plain' } }
   const at = s => { along(s, p); return [r3(p.x), r3(p.z), r3(roadY(s))] }
@@ -297,6 +305,7 @@ function network() {
     if (!k) node(a, pts[0])
     node(b, pts.at(-1))
     segs[id] = { id, type: 'motorvag', a, b, pts, street: 'E18 Lovisa', base: true }
+    yield
   }
   BRIDGES.forEach((b, i) => {
     const pts = []
@@ -309,7 +318,7 @@ function network() {
 }
 
 // a farm on most of the longer fields: the house, its red barn and a shed round a yard, well back from the road
-function farms(ground) {
+function* farms(ground) {
   const out = [], r = rng(1807), p = {}
   for (const [i, list] of sections.entries()) for (const c of list) {
     if (c.kind !== 'field' || c.to - c.from < 330 || r() > .8) continue
@@ -321,6 +330,7 @@ function farms(ground) {
       across(s + ds, u + side * du, p)
       out.push({ kind, x: r3(p.x), z: r3(p.z), w, d, h, a: -Math.atan2(p.dz, p.dx) + r.range(-.06, .06), wall, roof, rh: -1, y: ground(p.x, p.z) })
     }
+    yield
   }
   return out
 }

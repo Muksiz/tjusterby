@@ -419,6 +419,8 @@ export function* roadBedSteps(streets, reach = 12, natural = null) {
     if (++n % 20 === 0) yield
     const l = r.line
     for (let i = 0; i < l.length - 1; i++) {
+      // (a street can be as long as the E18 to Lovisa)
+      if (i % 100 === 99) yield
       const a = l[i], b = l[i + 1]
       // (a bridge's deck, higher over the natural ground than the ground is ever raised, leaves the ground under it be)
       if (natural && !r.disc && a.y - natural(a[0], a[1]) > FILL && b.y - natural(b[0], b[1]) > FILL) continue
