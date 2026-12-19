@@ -12,9 +12,7 @@ import { part, merge, box, cyl, cone, ball, MAT, mesh, signMesh } from '../../wo
 import { FLARE_BASE, RACK_W, LOOP_W, LOOP_D, TIER, DROP_OUT, BUND_PAD, BUND_H, SPHERE_LEG, MAST_H, STACK_DECK, FLOAT_ROOF, CONTROL_PORCH, rackRuns, rackPipes } from '../../world/refineryplan.js'
 
 // a tank (unit cylinder) and its lid, each with its material; the tanks' whites
-export const tankGeo = () => cyl(1, 1, 1, 20)
 export const tankMat = () => standardMat({ roughness: .3, metalness: .3 })
-export const lidGeo = () => new THREE.CylinderGeometry(.85, 1, 1, 20).translate(0, .5, 0)
 export const lidMat = () => standardMat({ roughness: .5 })
 export const TANK_WHITES = [0xf2f3f1, 0xe9ecec, 0xdfe4e6]
 

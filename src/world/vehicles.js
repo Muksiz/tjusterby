@@ -1,4 +1,5 @@
 // The systems that drive the vehicles: tractors, trucks, buses, trains, cars, the plane. The models are in src/assets/vehicles/.
+import { finish } from './slices.js'
 import * as THREE from 'three/webgpu'
 import { instancedBufferAttribute } from 'three/tsl'
 import { standardMat } from './material.js'
@@ -280,7 +281,9 @@ export function legTo(A, B, back = false) {
 }
 
 const GOLD = .6180339887
-export function buildVehicles(L, scene, infra, rail, emit, hooks) {
+export function buildVehicles(...of) { return finish(vehicleSteps(...of)) }
+// (the same a part at a time: slices.js)
+export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // the gravel road out to Hax (its potholes; paved with p_haxvag): the board's r12, or the map's own (L.map.haxRoad)
   const HAX_ROAD = L.map.haxRoad ?? 'r12'
   // winter's cap on everyone's speed, km/h and units a second (weather)
@@ -1943,7 +1946,9 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // take it)
   const CAR_SMALL = 1.5, CAR_TRIPS = false
   const TRIPS = { ...(CAR_TRIPS && L.roadWeight ? { weight: id => L.roadWeight(id) > 1 ? CAR_SMALL : 1, trips: true } : {}), limit: L.speedLimit }
+  yield
   let TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [], TRIPS)
+  yield
   {
     // (a map may ask for fewer: carEvery, a car each so many units of street, none on a street shorter; the simplified
     // map has nine times the streets)
@@ -2003,6 +2008,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     blink.frustumCulled = false; blink.userData.dynamic = true; blink.raycast = noPick
     return { M, paint, rest, rear, blink, front: M.head.x, lamp: [M.head.x, M.head.y] }
   })
+  yield
   const modOf = c => MODS[c.mi]
   // the front lamps: each model's, the old one's warm and the modern ones' white, each car in one and hidden in the
   // others, and each dimmed to parking lights (a car standing in its bay, c.pk past half: see beam.js PARK)
@@ -2021,6 +2027,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   const carBeamMat = beamMat(), carBeam = new THREE.InstancedMesh(beamInstanced(beamPair(HEAD.x, HEAD.z), carBeamMat, cars.length), carBeamMat, cars.length); carBeam.raycast = noPick; carBeam.visible = false; carBeam.frustumCulled = false
   // a car's beam: its tone, put out as it parks (additive: darker is dimmer)
   const _tone = new THREE.Color(), beamTone = c => _tone.set(c.old ? TONE.old.beam : TONE.modern.beam).multiplyScalar(1 - (c.pk || 0))
+  yield
   const palette = [0xc8312a, 0xf4f4f2, 0x2f6fb3, 0x1d1f21, 0x9aa3a8, 0xe4b45c, 0x3d7a4d, 0x7a2f5a, 0xdfe4e6]
   cars.forEach((c, i) => { const col = new THREE.Color((c.spare || c.job ? rc : r).pick(palette)); for (const m of MODS) m.paint.setColorAt(i, col); carBeam.setColorAt(i, beamTone(c)) })
   carBeam.userData.dynamic = true
@@ -2032,6 +2039,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // a car where it stands, in its model's meshes and the beams' buffer
   const carAt = (c, i, m) => { modOf(c).paint.setMatrixAt(i, m); carBeam.setMatrixAt(i, m) }
   for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
+  yield
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   const CAR_L = 4.6 * CAR_SIZE, CAR_HW = .95 * CAR_SIZE, CAR_ACC = 6, DEC = 14, FOLLOW_B = 4
   // a car on show, or coming: one that is going (at night) counts until it is half gone
@@ -2051,6 +2059,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
   // the board starts with the cars spread along the roads, none on top of another
   for (const c of cars) {
     if (c.ragg || c.job || c.spare) continue
+    yield
     for (let k = 0; k < 12; k++) {
       c.P = TR.anywhere(c.kind, r) ?? TR.fromEdge(c.kind, r)
       if (!c.P) break
@@ -2610,6 +2619,7 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
     carWet.visible = carWet.material.opacity > .02
   }
 
+  yield
   // ----- trains on Östbanan -----
   const trains = []
   // (CAR: the cars' middles apart, coupled: train.js PITCH)

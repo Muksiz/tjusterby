@@ -1,8 +1,7 @@
 // Headless tests for the issue #173 performance optimizations:
 // waterSheet greedy 2D quad merging, road baking & InstancedMesh merging + quality toggle,
 // gravel road mesh & shadow reduction, winter shader summer guard & live snow drawRange,
-// particle idle upload skipping & quality rate scaling, tanker shadow proxies & AABB raycasting,
-// and vehicle close-up detail LOD live toggling.
+// particle idle upload skipping & quality rate scaling, tanker shadow proxies & AABB raycasting.
 import './canvas-stub.js'
 import { describe, test, expect, afterAll } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
@@ -19,13 +18,11 @@ import { snowify, buildWinter, snowUniforms } from '../src/world/winter.js'
 import { standardMat } from '../src/world/material.js'
 import { buildParticles } from '../src/world/particles.js'
 import { lastbil } from '../src/assets/vehicles/tanker.js'
-import { addDetail, setDetailLow, detailGeo } from '../src/assets/vehicles/detail.js'
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 const KEEP_BOARD = { ...BOARD }
 afterAll(() => {
   setBoard(KEEP_BOARD)
-  setDetailLow(false)
 })
 
 // total 2D xz area covered by triangles in a waterSheet result
@@ -326,7 +323,7 @@ describe('particles idle upload skip and quality rate scaling', () => {
   })
 })
 
-describe('tanker shadow proxies, fast AABB raycasting, and vehicle detail LOD toggle', () => {
+describe('tanker shadow proxies and fast AABB raycasting', () => {
   test('tanker uses lightweight shadow proxies and fast AABB raycast still hits cab and trailer', () => {
     const g = lastbil(0)
     g.position.set(100, 5, -40)
@@ -378,25 +375,6 @@ describe('tanker shadow proxies, fast AABB raycasting, and vehicle detail LOD to
     // raycast missing the tanker returns no hits
     rc.set(new THREE.Vector3(0, 30, 0), new THREE.Vector3(0, -1, 0))
     expect(rc.intersectObject(g, true).length).toBe(0)
-  })
-
-  test('setDetailLow toggles existing and newly created detail LODs live', () => {
-    setDetailLow(false)
-    const p1 = new THREE.Group(), p2 = new THREE.Group()
-    const geo = detailGeo([box(1, 1, 1)])
-    const lod1 = addDetail(p1, geo)
-    expect(lod1.visible).toBe(true)
-
-    setDetailLow(true)
-    expect(lod1.visible).toBe(false)
-
-    // LOD created while low quality is active starts hidden
-    const lod2 = addDetail(p2, geo)
-    expect(lod2.visible).toBe(false)
-
-    setDetailLow(false)
-    expect(lod1.visible).toBe(true)
-    expect(lod2.visible).toBe(true)
   })
 })
 

@@ -2,7 +2,7 @@
 // placing every place, and laying the placed points over the old board's tables.
 import { test, expect, describe } from 'bun:test'
 import { readFileSync, existsSync } from 'node:fs'
-import { OLD, oldToLatLon, latLonToOld, fromOld, MAPS, project } from '../src/world/scale.js'
+import { OLD, oldToLatLon, fromOld, MAPS, project } from '../src/world/scale.js'
 import { roadIndex } from '../scripts/worldmap/houses.js'
 import { fitSite, placeGame, gamePlaces, REACH } from '../scripts/worldmap/gamesites.js'
 import { useGamePlaces, fieldsOf, fieldRows, gameFootprints, PART_R } from '../src/world/game.js'
@@ -10,12 +10,7 @@ import { SITES, DC_SPOTS, TJ, oldAt, OLD_AT } from '../src/world/land.js'
 import { AIR, KREPPELBY } from '../src/data.js'
 
 describe('the old board on the new map', () => {
-  test('old points turn into latitude and longitude and back exactly', () => {
-    for (const [x, z] of [[0, 0], [270, 319], [-20, -70], [960, 700], [491, -10]]) {
-      const [lat, lon] = oldToLatLon(x, z)
-      const [x2, z2] = latLonToOld(lat, lon)
-      expect(x2).toBeCloseTo(x, 8); expect(z2).toBeCloseTo(z, 8)
-    }
+  test('the old board\'s origin is where its projection has it', () => {
     // (the old board's origin, shifted by OX, OZ, is at LAT0, LON0)
     const [lat, lon] = oldToLatLon(-OLD.OX, -OLD.OZ)
     expect(lat).toBeCloseTo(OLD.LAT0, 10); expect(lon).toBeCloseTo(OLD.LON0, 10)
@@ -51,7 +46,7 @@ describe('fitting a place', () => {
 
 describe('placing the game', () => {
   // a synthetic map: the old board doubled in size, land everywhere, a road every 60 units, water south of z = -60
-  const toNew = (lat, lon) => latLonToOld(lat, lon).map(v => v * 2)
+  const toNew = (lat, lon) => [(lon - OLD.LON0) * OLD.KLON * OLD.K - OLD.OX, (OLD.LAT0 - lat) * OLD.KLAT * OLD.K - OLD.OZ].map(v => v * 2)
   const road = x => Math.min(((x % 60) + 60) % 60, 60 - ((x % 60) + 60) % 60)
   const placed = placeGame({ toNew, land: (x, z) => z > -60, onWater: (x, z) => z < -60, shoreAt: () => true, road, named: () => null, fixed: {} })
   test('every place is placed, none lost', () => {

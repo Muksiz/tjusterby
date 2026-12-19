@@ -12,6 +12,7 @@
 // - chaseStep(cam, car, dt, env): the follow camera close behind the car, pulled in front of a wall or a hill between.
 // - zoomWheel(gate, ...): when zooming in on the map has gone far enough to step down into first person; leaveGate
 //   keeps it from happening again at once after Esc.
+import { finish } from './slices.js'
 import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruiseStep, cruisePedal } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
@@ -20,7 +21,7 @@ export const WALKER = { eye: 1.35, r: .35, speed: 3.2, run: 8, grade: 1.3, step:
 // km/h for a speed in units a second (a unit is about 1.35 m)
 export const KMH = 1.35 * 3.6
 // The car (an M5: m5drive.js has its gearbox and its pull): two circles of radius r, axle in front of and behind its
-// middle; wheelbase; top speed forward and back (325 and about 35 km/h); reversing, braking,
+// middle; wheelbase; top speed forward and back (345 and about 35 km/h); reversing, braking,
 // coasting (rolling and drag); the steering's lock at a standstill and the speed (steerV) at which it is halved, grip:
 // the most sideways acceleration steering asks for at speed, and how fast the wheel follows the keys; grades, steps and
 // drops as the walker's; bounce: how much of its speed a car keeps backwards off a wall it hits head on
@@ -217,12 +218,15 @@ export function solidGrid(list, C = 16) {
 // ground(x, z): the ground as drawn; roads: the streets (roadgraph.js: each { line: [[x, z] with .y and maybe .w], w }).
 // at(x, z, top): the highest of the ground and the road surfaces there that is no higher than top (the ground counts
 // whatever its height: a hill is climbed or not by the grade); deck(y, x, z): whether y is a road's deck over the ground
-export function createSurface({ ground, roads = [], segments, C = 8 }) {
+export function createSurface(opts) { return finish(surfaceSteps(opts)) }
+// (the same a part at a time: slices.js)
+export function* surfaceSteps({ ground, roads = [], segments, C = 8 }) {
   const cells = new Map(), key = (i, j) => i * 131071 + j
   let stamp = 0
   for (const r of roads) {
     const l = r.line, road = { stamp: 0, beside: 0, ends: 0 }
     for (let i = 0; i < l.length - 1; i++) {
+      if (i % 200 === 199) yield
       const a = l[i], b = l[i + 1]
       if (a.y == null || b.y == null) continue
       const hw = Math.max(a.w ?? r.w, b.w ?? r.w) / 2
@@ -282,7 +286,8 @@ export function createSurface({ ground, roads = [], segments, C = 8 }) {
 }
 
 // env: { surface (createSurface's), solids (solidGrid's), water(x, z) (deep water there), bounds: { x0, z0, x1, z1 } }
-const inBounds = (b, x, z) => !b || (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1)
+// (bounds.has(x, z): any shape of ground, the main map with the E18's corridor: tripdrive.js)
+const inBounds = (b, x, z) => !b || (b.has ? b.has(x, z) : x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1)
 // whether a body may stand at (x, z) at height y (deep water only under a deck)
 const dry = (env, x, z, y) => !env.water?.(x, z) || env.surface.deck(y, x, z)
 

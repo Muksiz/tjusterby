@@ -38,6 +38,9 @@ const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 let S = restore(newGame(), load())
+// which board is on show, and the train home from Lovisa's map, once Östbanan goes there (by car one drives back)
+let onMain = true
+function travelButton() { $('#travel').hidden = onMain || !lovisaOpen(S) }
 // A restart replaces S. Ignore callbacks scheduled by a previous game.
 function inGame(fn) {
   const game = S
@@ -267,6 +270,7 @@ function structure() {
   // Lovisa: its own anger, crayfish parties, and complaints about the rubbish
   const K = S.klag
   $('#lovsec').hidden = !lovisaOpen(S)
+  travelButton()
   // rubbish contracts from the towns of Nyland (once there are a few rubbish trucks)
   const J = S.sop
   $('#sop').innerHTML = !S.done.p_sophamn ? ''
@@ -476,7 +480,7 @@ function update() {
 // ---------- the 3D world ----------
 let world = null, booted = false, airState = S.won ? 'done' : null
 // has the player been to Lovisa this session (the first visit makes the news)
-let lovisaSeen = false, onMain = true
+let lovisaSeen = false
 // were the Lovisaborna rioting at the last tick
 let riotWas = false
 const worldState = () => withDebug({
@@ -745,15 +749,17 @@ async function boot() {
       },
       onRailDone: () => news('Östbanan är klar! 23 minuter till Helsingfors.'),
       // the train to Lovisa and back (click Borgå station, or Lovisa station to come home)
-      onTravelError: failed => { $('#travelError').hidden = !failed },
+      // (byCar: the panel with the train may not be there yet, so it is told as news)
+      onTravelError: (failed, byCar) => { if (byCar) news('Lovisa kunde inte laddas, så du står vid E18 i Borgå igen. Kör dit en gång till för att försöka på nytt.'); else $('#travelError').hidden = !failed },
       onTravel: () => sfx('train'),
-      onMap: m => {
+      // (byCar: along the E18, tripdrive.js)
+      onMap: (m, byCar) => {
         if (roadEd) closeRoads() // (the editor works on the board it was opened on)
-        $('#travel').hidden = m !== 'lovisa'
         onMain = m !== 'lovisa'
+        travelButton()
         $('#golovisab').textContent = onMain ? 'Åk till Lovisa' : 'Tillbaka till Borgå'
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
-        if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news('Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
+        if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
     }, { reduceMotion: reduce, autoFollow: prefs.autoFollow, quality, forceWebGL: bootRenderer === 'webgl', time: prefs.time, season: prefs.season, weather: prefs.weather, carKind: prefs.car, cover: mapCover(), roads: plans, onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
@@ -969,6 +975,7 @@ $('#restart').addEventListener('click', () => {
 function restart() {
   // a new game has the map's own roads: a board built from the player's roads is built again
   if (Object.keys(S.roads || {}).length) { S = newGame(); save(); location.reload(); return }
+  world?.travel('main', true)
   S = newGame(); armed = false; armedFork = null; airState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
   goldenIn = 75; riotWas = false; gupiWaiting = false; lovisaSeen = false
   $('#travelError').hidden = true

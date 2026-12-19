@@ -64,7 +64,8 @@ Several people and their agents work here at once.
   the in-car instrument displays (M5 and Supra), which use English.
 - **Lovisa stays unloaded.** Lovisa (`src/world/lovisa.js`, `public/map/lovisa/`) is an afterthought separate from the
   main game: never preload, eagerly import, or allocate workers/data for it on startup — keep it completely unloaded
-  until the player explicitly travels there.
+  until the player explicitly travels there: by train, or by driving out on the E18 past the main map's edge. The road
+  between them (`src/world/trip.js`, `e18trip.js`) is loaded only when the player, in first person, comes near that edge.
 
 ## Tests
 
@@ -124,6 +125,7 @@ bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar col
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)
 bun scripts/rehouse.js --styles            # dress the existing plots by district and street again (scripts/worldmap/districts.js)
 bun scripts/reramp.js [main]               # rebuild only the motorway's ramps in public/map/<board>/roads.json
+bun scripts/tripedge.js                    # bake Lovisa's edge heights for the E18 from the main map (after worldmap.js lovisa)
 bun scripts/model-import.js <obj> <mtl> --name <n> --length <units>   # Tinkercad model into src/assets/vehicles (its README)
 # Shared film commands accept --film <folder> (default intro). See cinematics/README.md for new films.
 bun run storyboard --film example  # sheets and report in cinematics/example/out/storyboard/

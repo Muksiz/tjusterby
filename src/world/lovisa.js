@@ -9,15 +9,19 @@
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { rng, clamp, smooth, sampleCurve, clipToBoard } from './geo.js'
-import { loadBoard, paintBoard, houseList, roadSurface, railOn } from './board.js'
-import { buildRoads } from './roads.js'
+import { loadBoard, paintLoaded, houseList, roadSurface, railOn } from './board.js'
+import { DEEP } from './walk.js'
+import { meshFootprints } from './firstperson.js'
+import { createRest } from './rest.js'
+import { spread, createBreather } from './slices.js'
+import { buildRoadsSteps } from './roads.js'
 import { groundOf, ringsOf } from './roadland.js'
 import { railProfile } from './rail.js'
-import { createTerrain } from './terrain.js'
-import { buildWater, dressWater } from './water.js'
-import { createForest, buildHouses } from './scenery.js'
+import { terrainSteps } from './terrain.js'
+import { waterSteps, dressWaterSteps } from './water.js'
+import { forestSteps, buildHouses } from './scenery.js'
 import { plantChunk, houseGrid } from './forest.js'
-import { fieldsOf } from './game.js'
+import { fieldSteps } from './game.js'
 import { seaSdf } from './sea.js'
 import { pickLights } from './junctions.js'
 import { planner } from './ways.js'
@@ -25,8 +29,8 @@ import { lovisaSites, railOf, freightOf, westEdge, valkomLoop, sopRoutes, LOVISA
 import { fromOld } from './scale.js'
 import { ALPHA } from '../map/style.js'
 import { actionsOf, replay, keepWhole, streetNet } from './roadgraph.js'
-import { routeKit, buildRail, buildTrack } from './infra.js'
-import { buildVehicles, MODELS, poseOnPath, bogiesOn, addModel } from './vehicles.js'
+import { routeKit, railSteps, buildTrack } from './infra.js'
+import { vehicleSteps, MODELS, poseOnPath, bogiesOn, addModel } from './vehicles.js'
 import { carOffsets } from '../assets/vehicles/train.js'
 import { sopbil } from '../assets/vehicles/rubbishTruck.js'
 import { headlights } from '../assets/vehicles/lights.js'
@@ -57,33 +61,39 @@ function seaward(L, [x, z], [dx, dz], deep = -5) {
   return [x, z]
 }
 
-export async function buildLovisa(container, { quality, reduce, winter, progress, hooks, worker = null }) {
+// sliceMs: how much of each frame building it may take: a little while the player drives there (trip.js), most of it behind
+// the train's fade
+export async function buildLovisa(container, { quality, reduce, winter, progress, hooks, worker = null, sliceMs = 40 }) {
+  const breathe = createBreather(sliceMs), later = steps => spread(steps, breathe)
   const scene = new THREE.Scene()
   const low = quality === 'low'
   progress('Mäter upp Lovisa…')
-  const B = await loadBoard('lovisa'), { S, meta, N, hlist, places, ground0: natural, G, cv } = B
+  const B = await loadBoard('lovisa', null, { breathe }), { S, meta, N, hlist, places, ground0: natural, G, cv } = B
   const SITES = lovisaSites(S, places.game)
-  const { kindAt, water, wet, farm, waterY } = paintBoard(B, (x, z) => Math.max(0, -natural(x, z)))
+  const { kindAt, water, wet, farm, waterY } = await paintLoaded(B, breathe)
   // the player's roads here (main.js S.roads, under LOVISA_ROADS), replayed on the network as the map has it
   keepWhole(N)
   const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(LOVISA_ROADS)
   const wholeNet = roadActs.length ? streetNet(N) : null
   replay(N, roadActs, roadEnv)
   progress('Lägger Lovisas vägar…')
-  const roads = buildRoads(scene, N, { natural, water, wet })
+  const roads = await later(buildRoadsSteps(scene, N, { natural, water, wet }))
   roads.setQuality(low)
   const L = roads.L
   L.net.env = { ...roadEnv, rail: (x, z) => L.railD?.(x, z) ?? 99 }
+  await breathe()
   L.sdf = seaSdf(water, S)
   L.isWater = water
   progress('Målar Lovisa…')
-  const terrain = createTerrain(scene, { rect: S, tex: { image: cv, ...G }, yAt: (x, z) => L.height(x, z), low, worker })
-  buildWater(scene, B.wlev, meta.water, terrain.water.material, S)
+  const terrain = await later(terrainSteps(scene, { rect: S, tex: { image: cv, ...G }, yAt: (x, z) => L.height(x, z), low, worker }))
+  await later(waterSteps(scene, B.wlev, meta.water, terrain.water.material, S))
   // the old board's water here too (water.js dressWater), and its ice in winter
-  const waterLook = dressWater(terrain.water.material, S, (x, z) => { const lev = waterY(x, z); return natural(x, z) - lev > 2 ? 0 : lev - L.height(x, z) })
+  const waterLook = await later(dressWaterSteps(terrain.water.material, S, (x, z) => { const lev = waterY(x, z); return natural(x, z) - lev > 2 ? 0 : lev - L.height(x, z) }))
   const groundAt = (x, z) => Math.max(0, L.height(x, z))
   // the board on its table, with Lovisa's plaque (table.js)
+  await breathe()
   const board = buildTable(scene, (x, z) => L.height(x, z), 'lovisa')
+  await breathe()
   // Östbanan, on its embankment and viaducts as on the main map (board.js railOn), and the old line to the harbour
   L.map.RAIL = railOf(S)
   const railLine = clipToBoard(sampleCurve(L.map.RAIL, 1.5), 0)
@@ -99,6 +109,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     const r = Math.max(o.w, o.d) / 2
     return railD(o.x, o.z) > 8 + r && Object.entries(ROOM).every(([k, rr]) => Math.hypot(o.x - SITES[k][0], o.z - SITES[k][1]) > rr + r)
   })
+  await breathe()
   // the rubbish trucks' turning loop at Valkom, beside the heaps, off their way in from Borgå, and the houses off it
   const fleetNet = L.net.cut.size && wholeNet ? wholeNet : L.net
   const P = planner(fleetNet.graph, { motorway: motorwayOf(fleetNet.roads) }), from = westEdge(P)
@@ -106,7 +117,9 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   L.loops = loop ? { valkom: loop } : {}
   const offLoop = o => !loop || Math.hypot(o.x - loop.C[0], o.z - loop.C[1]) > 16 + Math.max(o.w, o.d) / 2
   houses.splice(0, houses.length, ...houses.filter(offLoop))
+  await breathe()
   const houseMesh = buildHouses(scene, houses, L.height)
+  await breathe()
   // (no tree on a house, a landmark, the loop or a railway; no road through a landmark either, roadtool.js)
   const siteList = Object.entries(ROOM).map(([k, r]) => ({ x: SITES[k][0], z: SITES[k][1], w: r * 1.42, d: r * 1.42 }))
   const hg = houseGrid([...houses, ...siteList, ...(loop ? [{ x: loop.C[0], z: loop.C[1], w: 30, d: 30 }] : []),
@@ -117,16 +130,18 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     L.nearSite = (x, z, pad = 0) => !sg.free(x, z, pad)
     L.keepOut = () => false
   }
+  await breathe()
   const overlay = buildOverlay(container, { map: { LABELS: places.labels }, height: groundAt })
   overlay.show(false)
 
   // the land as the vehicles ask for it (as index.js does for the main map)
-  L.fields = fieldsOf(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && hg.free(x, z, 2) })
+  L.fields = await later(fieldSteps(S, { farm, ok: (x, z) => !water(x, z) && L.roadD(x, z) > 2 && hg.free(x, z, 2) }))
   roadSurface(L)
   {
     const e18Id = fleetNet.roads.filter(s => s.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.id, streetOf = L.net.street
     L.net.street = id => streetOf(id === 'e18' ? e18Id : id)
   }
+  await breathe()
   L.speedLimit = mapLimits(L.roads, L.net.N, wholeNet?.roads, townAt(houses))
   L.map.home = SITES.square
   L.map.parks = []; L.map.meets = []; L.map.works = []
@@ -135,6 +150,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   L.stops = {}
 
   // ---------- the landmarks ----------
+  await breathe()
   const place = (obj, [x, z], a = 0, kind = null) => {
     obj.position.set(x, L.height(x, z), z)
     obj.rotation.y = a
@@ -172,7 +188,9 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     for (let k = 0; k < cr.int(1, 3); k++) boxes.push({ x, y: Math.max(L.height(x, z), .6) + k * 2.6, z, sx: 2.6, sy: 2.6, sz: 6.2, color: cr.pick([0xc8312a, 0x2f6fb3, 0xe4b45c, 0x3d7a4d, 0x9aa3a8, 0xd9573f]) })
   }
   harbour.add(instanced(box(1, 1, 1), standardMat({ roughness: .7, metalness: .2 }), boxes))
+  await breathe()
   const boat = ship()
+  await breathe()
   boat.position.set(berth[0] + 4, .9, berth[1])
   boat.rotation.y = Math.PI / 2 + .1
   harbour.add(boat)
@@ -229,7 +247,9 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   }
 
   // ---------- the railways ----------
-  const rail = buildRail(Object.assign(Object.create(L), { height: (x, z) => { const b = railBank(x, z); return b == null ? L.height(x, z) : Math.max(L.height(x, z), b) } }), scene)
+  await breathe()
+  const rail = await later(railSteps(Object.assign(Object.create(L), { height: (x, z) => { const b = railBank(x, z); return b == null ? L.height(x, z) : Math.max(L.height(x, z), b) } }), scene))
+  await breathe()
   const old = buildTrack(Object.assign(Object.create(L), { railY: FR.railY }), scene, freightLine)
   // Lovisa station: shown once Östbanan runs (it is always built by the time anyone can come here)
   const st = station(L, rail, SITES.station, 'LOVISA', 0xe0c87a)
@@ -238,6 +258,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   scene.add(st.group)
 
   // ---------- the vehicles ----------
+  await breathe()
   const out = Object.fromEntries(fleetNet.roads.map(r => [r.id, clipToBoard(r.line, .2)]))
   const kit = routeKit(L, out)
   const infra = {
@@ -250,9 +271,10 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     },
   }
   addModel('sopbil', sopbil)
-  const vehicles = buildVehicles(L, scene, infra, rail, emit, {
+  await breathe()
+  const vehicles = await later(vehicleSteps(L, scene, infra, rail, emit, {
     onTrip: (kind, pos) => { const t = hooks.tripText?.(kind); if (t) overlay.pop(pos, t) },
-  })
+  }))
   vehicles.trains.setStops([st.s])
   // Lovisa's own farmers on their fields
   vehicles.tractors.set(5)
@@ -285,23 +307,39 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   }
 
   // ---------- the sea, the forest, the winter, what is heard ----------
+  await breathe()
   const boats = buildBoats(L, scene, { z0: fromOld(S, 0, 420)[1], n: 14 })
   const gulls = buildGulls(scene, (x, z) => fromOld(S, x, z), (x, z) => L.height(x, z))
-  const forest = createForest(scene, { yAt: (x, z) => L.height(x, z), rect: S, low, worker, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }) })
+  await breathe()
+  const forest = await later(forestSteps(scene, { yAt: (x, z) => L.height(x, z), rect: S, low, worker, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: (x, z) => L.roadD(x, z), water, houses: hg, rect: S }) }))
   const wint = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality, reduce })
   wint.set(winter, true)
   snowifyScene(scene)
-  const listen = (() => {
+  await breathe()
+  const listen = await (async () => {
     const trees = []
-    for (let z = S.z0; z < S.z1; z += 6) for (let x = S.x0; x < S.x1; x += 6) if (kindAt(x, z) === ALPHA.forest) trees.push({ x, z })
+    for (let z = S.z0; z < S.z1; z += 6) {
+      for (let x = S.x0; x < S.x1; x += 6) if (kindAt(x, z) === ALPHA.forest) trees.push({ x, z })
+      await breathe()
+    }
     return buildListener({ sdf: (x, z) => natural(x, z) < 0 ? -1 : 1, farm, e18Line: L.e18Line }, trees, [])
   })()
 
   const pickables = () => [...vehicles.all, ...goods, st.group, harbour, dump, dcObj, dcBurnt, fortObj, plantObj, ...marks].filter(o => o.visible !== false)
   let shownRail = null
+  // (its matrices are walked by the world, as the main map's are: scenewalk.js)
+  scene.matrixWorldAutoUpdate = false; scene.matrixAutoUpdate = false
+  const rest = createRest(scene)
   return {
+    // all of it hidden while the player is far out on the E18
+    rest,
+    // gone for good: what is not under its scene (the scene itself: unload.js)
+    dispose() { overlay.dispose(); forest.clear() },
     board,
     scene, L, S, SITES, terrain, forest, roads, emit, vehicles, infra, overlay, winter: wint, listen, station: st, loop,
+    // what first person walks and drives on here (index.js): what stands in the way, and where the water is deep
+    water: (x, z) => water(x, z) && waterY(x, z) - L.height(x, z) > DEEP,
+    solids: () => [...houses, ...meshFootprints([...marks, fortObj, plantObj, ...cranes, boat, dump, dcObj, dcBurnt, st.group], (x, z) => L.height(x, z))],
     groundAt, surface: (x, z) => Math.max(waterY(x, z), L.height(x, z)), pickables,
     setQuality(q) {
       const isLow = q === 'low'
@@ -316,11 +354,12 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     // what the camera starts on: the town from the station's side
     home: [SITES.square[0], SITES.square[1] - 40],
     // the player's trains, as many as on the main map, once Östbanan is built; what the player owns here
+    // (railDone: Östbanan reaches Lovisa. One may have come by road long before it does)
     sync(G, railDone) {
       const had = vehicles.all.length
       if (railDone !== shownRail) { rail.show(railDone ? 1 : 0); st.group.visible = railDone; shownRail = railDone }
       vehicles.trains.set(railDone ? G.tag : 0, 3)
-      vehicles.trains.setFreight(G.freight || 0)
+      vehicles.trains.setFreight(railDone ? G.freight || 0 : 0)
       // what the player owns here, Lovisa's anger, and Albert
       const lv = G.lovisa || {}
       dump.visible = deck.visible = !!lv.sophamn
@@ -335,6 +374,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     // t: the clock (s), dt; night 0..1; still: reduced motion; eye: the camera's position, at: the point it looks at,
     // dist: how far apart. Returns how many terrain chunks are still to come (terrain.update)
     update(t, dt, night, still, { eye, at, dist, camera }) {
+      if (rest.on) { emit.update(dt, still); return 0 }
       if (!still) waterLook.update(t)
       vehicles.update(t, dt, still, night)
       updateGoods(still ? 200 : t, night)

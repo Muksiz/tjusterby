@@ -32,9 +32,6 @@ export function bbox(B, pad = 0, r = B) {
 // tiles: tile (ix, iz) covers x in [ix, ix + 1) * TILE and z in [iz, iz + 1) * TILE
 export const tileOf = (x, z) => [Math.floor(x / TILE), Math.floor(z / TILE)]
 export const tileKey = (ix, iz) => ix + '_' + iz
-export function tileRange(r) {
-  return { ix0: Math.floor(r.x0 / TILE), iz0: Math.floor(r.z0 / TILE), ix1: Math.ceil(r.x1 / TILE) - 1, iz1: Math.ceil(r.z1 / TILE) - 1 }
-}
 // a tile's own rectangle, cut to the board
 export function tileRect(B, ix, iz) {
   return { x0: Math.max(B.x0, ix * TILE), z0: Math.max(B.z0, iz * TILE), x1: Math.min(B.x1, (ix + 1) * TILE), z1: Math.min(B.z1, (iz + 1) * TILE) }

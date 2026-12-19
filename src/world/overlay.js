@@ -46,6 +46,7 @@ export function buildOverlay(root, L) {
 
   return {
     // only the map on show has its labels and tip on screen
+    dispose() { layer.remove(); tip.remove() },
     show(on) { layer.hidden = !on; if (!on) { tip.hidden = true; tipText = null } },
     label(id, text, x, z, cls = 'v') {
       if (extra[id]) return

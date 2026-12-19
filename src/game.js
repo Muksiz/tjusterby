@@ -81,7 +81,7 @@ export const PROJECTS = [
   // Lovisa (lovisaOpen): Östbanan goes on to Lovisa once the freight trains run, then the nuclear power station on
   // Hästholmen with a data centre beside it that runs on its power, then the rubbish harbour at Valkom. The last two
   // make Lovisa angrier every second (LOVISA_RISE; see the Lovisa section below)
-  { id: 'p_lovisa', n: 'Östbanan förlängs till Lovisa', d: 'Tågen går vidare österut och stannar i Lovisa. Tåg ger 20 % mer. Lovisa öppnar: klicka på Borgå station för att åka dit', m: 1.2e6, i: 10, when: S => O(S) && !!S.done.p_godstag, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_lovisa', n: 'Östbanan förlängs till Lovisa', d: 'Tågen går vidare österut och stannar i Lovisa. Tåg ger 20 % mer. Du slipper köra E18: klicka på Borgå station för att åka dit', m: 1.2e6, i: 10, when: S => O(S) && !!S.done.p_godstag, fx: { mul: ['tag', 1.2] } },
   { id: 'p_karn', lovisa: true, n: 'Lovisa kärnkraftverk', d: 'Du köper kraftverket på Hästholmen och bygger ett datacenter bredvid som går på dess ström. All inkomst +20 %. Lovisaborna blir argare för varje sekund', m: 2.5e6, i: 12, when: S => lovisaOpen(S), fx: { all: 1.2 } },
   { id: 'p_sophamn', lovisa: true, n: 'Sophamnen i Valkom', d: 'Hela Nylands sopor går ut på fartyg från Valkom. All inkomst +10 %. Låser upp sopbilar. Lukten når ända till torget', m: 1.8e6, when: S => lovisaOpen(S) && !!S.done.p_karn, fx: { all: 1.1 } },
   { id: 'p_sopsort', lovisa: true, n: 'Sopsortering i Valkom', d: 'Plast, papper och metall på var sitt fartyg. Sopbilar ger dubbelt, och Lovisaborna blir lite långsammare arga', m: 2.2e6, when: S => lovisaOpen(S) && S.own.sopbil >= 5, fx: { mul: ['sopbil', 2] } },
@@ -174,7 +174,8 @@ export function laxfest(S) {
 export const CRUISE_EVERY = 240, CRUISE_ANG = 35, CRUISE_MOOD = 8
 export const cruiseCost = S => Math.ceil(1500 * 1.6 ** S.cruises)
 // ---------- Lovisa ----------
-// Lovisa opens with p_lovisa (Östbanan): the trains stop there, and Borgå station takes the player over. Lovisa has had no election and has its own anger (S.lang), which nothing raises until the player owns
+// The train goes to Lovisa, and its power station and harbour come up for sale, with p_lovisa (Östbanan): Borgå station
+// takes the player over. The E18 is open all along, in first person (src/world/tripdrive.js). Lovisa has had no election and has its own anger (S.lang), which nothing raises until the player owns
 // something there: then it climbs LOVISA_RISE a second for each of p_karn and p_sophamn (less with p_sopsort), and SOP_RISE
 // for each rubbish truck (sopbil). A crayfish party on the
 // square (lfest, lfestCost growing with S.lfests) lowers it by LFEST_ANG. From RIOT the town riots; S.riotT counts

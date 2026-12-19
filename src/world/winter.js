@@ -136,10 +136,11 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
   const flakes = reduce ? null : snowfall(5000)
   if (flakes) {
     flakes.count = quality === 'high' ? 5000 : 1000
+    flakes.userData.roams = true // (rest.js)
     scene.add(flakes)
   }
   const centre = new THREE.Vector3(), lastCentre = new THREE.Vector3(), fwd = new THREE.Vector3()
-  let on = false, k = 0, t = 0, first = true, fall = 0
+  let on = false, k = 0, t = 0, first = true, fall = 0, roadShare = 1
   // the snow on the roads (roads: this board's; roadsnow.js), and how long since its texture was last sent
   // (all: since every row was last taken, at the level now; ALL: how often that is, to take in the rise)
   let field = null, sent = 0, all = 0
@@ -166,6 +167,8 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
     // the snow on the roads (roadsnow.js; null on a board without): the ploughs clear it
     get roadSnow() { if (roads) fieldFor(); return field },
     get on() { return on },
+    // how much of it shows (0..1): it thins out on the way to Lovisa, whose roads show none (e18trip.js roadSnowShare)
+    set roadShare(v) { roadShare = v },
     // how hard it snows now, 0..1 (speeds.js snowFall: showers that come and go; the cars slow down in them)
     get fall() { return k * fall },
     setQuality(q) { if (flakes) flakes.count = q === 'high' ? 5000 : 1000 },
@@ -176,7 +179,7 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
       fall = override ?? snowFall(t)
       k = reduce ? +on : Math.max(0, Math.min(1, k + (on ? dt : -dt) / 2.5))
       uSnow.value = k
-      uRoadOn.value = roads ? 1 : 0
+      uRoadOn.value = roads ? roadShare : 0
       if (roads && k > 0) {
         fieldFor()
         field.grow(dt, this.fall)

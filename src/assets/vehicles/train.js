@@ -7,8 +7,8 @@
 // (godsvagn), on the same bogies, coupled at their own blocks. Lovisa's goods train (world/lovisa.js): a DV12 diesel
 // (dv12, after VR's Dv12) pulling the same freight wagons, coupled at the small blue cylinder at its back; its bogies the
 // same, closer together (each car's own half: userData.half).
-// tagCar(kind, lead): kind 'lok', 'vagnp', 'vagn', 'bak', 'godsp', 'godsvagn' or 'dv12' (or as the old: front, lead: the Lok leading, the Bak at the
-// back, a car with a pantograph between). Its origin is between its bogies, on the track's base: its wheels on the
+// tagCar(kind, lead): kind 'lok', 'vagnp', 'vagn', 'bak', 'godsp', 'godsvagn' or 'dv12'; lead: it leads its train.
+// Its origin is between its bogies, on the track's base: its wheels on the
 // rails' tops (RAIL_TOP over it), their flanges (drawn down to z = 0) FLANGE below them; +x towards the Lok's end.
 // userData: bogies (two groups, at ±half), half, body, lamps, carKind, look (the kind it looks like now), setLook(kind): drawn
 // as another kind (its lamps only as its own)
@@ -74,7 +74,6 @@ const NOSE = Object.fromEntries(['lok', 'dv12'].map(k => {
 export const noseOf = k => NOSE[k]
 
 export const tagCar = (kind, lead = false) => {
-  if (typeof kind !== 'string') kind = kind ? (lead ? 'lok' : 'bak') : 'vagnp'
   const G = GEO[kind], g = new THREE.Group(), body = mesh(G.body, MAT.vcShiny)
   g.add(body)
   const lit = []

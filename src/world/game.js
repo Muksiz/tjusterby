@@ -2,6 +2,7 @@
 // three.js. The import fits every place to the new map (scripts/worldmap/gamesites.js, places.json `game`);
 // useGamePlaces lays them over the old board's own tables (land.js SITES, DC_SPOTS, TJ; data.js AIR, KREPPELBY), which
 // sites.js and the rest read, and points OLD_AT at this map, for the spots those modules give as numbers.
+import { finish } from './slices.js'
 import { SITES, DC_SPOTS, TJ, OLD_AT } from './land.js'
 import { AIR, KREPPELBY } from '../data.js'
 import { rng } from './geo.js'
@@ -24,10 +25,13 @@ export function useGamePlaces(S, game) {
 // The farm fields (as land.js gives them on the old board: { x, z, w, d, a, crop, rows }): rectangles on the farmland,
 // where the tractors work and a golden bale may lie. rect: the board; farm(x, z): farmland there; ok(x, z): free for a
 // field (no water, road, house or place on it).
-export function fieldsOf(rect, { farm, ok, max = 600, seed = 11 }) {
+export function fieldsOf(rect, opts) { return finish(fieldSteps(rect, opts)) }
+// (the same some tries at a time: slices.js)
+export function* fieldSteps(rect, { farm, ok, max = 600, seed = 11 }) {
   const r = rng(seed), fields = []
   const overlaps = (x, z, rad) => fields.some(f => Math.hypot(f.x - x, f.z - z) < (rad + Math.hypot(f.w, f.d) / 2) * .62)
   for (let i = 0; i < max * 150 && fields.length < max; i++) {
+    if (i % 250 === 249) yield
     const x = r.range(rect.x0, rect.x1), z = r.range(rect.z0, rect.z1), w = r.range(20, 50), d = r.range(15, 32), a = r.range(-.5, .5)
     if (!farm(x, z) || overlaps(x, z, Math.hypot(w, d) / 2)) continue
     const c = Math.cos(a), s = Math.sin(a)

@@ -1,21 +1,10 @@
 // The OpenStreetMap import's ground (src/map/ground.js) and reading a map's grid files (src/map/store.js).
 import { test, expect, describe } from 'bun:test'
-import { makeHeights, shoreOf, groundY, REACH } from '../src/map/ground.js'
+import { shoreOf, groundY, REACH } from '../src/map/ground.js'
 import { heightBytes } from '../src/map/store.js'
 
 const empty = (ix, iz) => ({ ix, iz, roads: [], buildings: [], areas: {}, lines: {} })
 const sq = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
-
-describe('heights', () => {
-  const H = makeHeights({ x0: -100, z0: -100, step: 30, w: 3, d: 2, unit: .1 }, Int16Array.from([0, 100, 200, 300, 400, 500]))
-  test('read in metres, straight between the samples, and held past the edge', () => {
-    expect(H.at(-100, -100)).toBeCloseTo(0, 6)
-    expect(H.at(-70, -100)).toBeCloseTo(10, 6)
-    expect(H.at(-85, -85)).toBeCloseTo((0 + 10 + 30 + 40) / 4, 6)
-    expect(H.at(-9999, -9999)).toBeCloseTo(0, 6)
-    expect(H.at(9999, 9999)).toBeCloseTo(50, 2)
-  })
-})
 
 describe('the shore', () => {
   // tile (0, 0): the sea west of x = 400, with an island; its neighbours bare land, the one to the west open sea

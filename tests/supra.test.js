@@ -90,22 +90,22 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
       driveStep(car, { f: 1, s: 0 }, DT, env)
       const kmh = car.v * KMH
       most = Math.max(most, kmh)
-      for (const k of [100, 200, 304.9]) if (at[k] === undefined && kmh >= k) at[k] = t
+      for (const k of [100, 200, 324.9]) if (at[k] === undefined && kmh >= k) at[k] = t
       if (car.box.gear !== gears.at(-1)) gears.push(car.box.gear)
     }
     return { car, at, gears, most }
   }
 
-  test('matches GR Supra 3.0 acceleration (0–100 ~3.98 s launch, 0–200 ~14 s, 305 km/h top speed)', () => {
-    const { at, gears, most, car } = flatOut(60, true)
+  test('matches GR Supra 3.0 acceleration (0–100 ~4.0 s launch, 0–200 ~14 s, 325 km/h top speed)', () => {
+    const { at, gears, most, car } = flatOut(75, true)
     expect(at[100]).toBeGreaterThan(3.85)
     expect(at[100]).toBeLessThan(4.1)
     expect(at[200]).toBeGreaterThan(13.6)
     expect(at[200]).toBeLessThan(14.6)
-    expect(at[304.9]).toBeLessThan(56)
-    expect(most).toBeLessThanOrEqual(305 + 1e-9)
-    expect(SUPRA_CAR.top * KMH).toBeCloseTo(305, 9)
-    expect(gears).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(at[324.9]).toBeLessThan(65)
+    expect(most).toBeLessThanOrEqual(325 + 1e-9)
+    expect(SUPRA_CAR.top * KMH).toBeCloseTo(325, 9)
+    expect(gears).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(car.box.rpm).toBeLessThan(SUPRA.redline)
     expect(flatOut(6, false).at[100]).toBeGreaterThan(at[100])
   })

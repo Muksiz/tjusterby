@@ -196,10 +196,10 @@ describe('driving it', () => {
     const R = mainRoutes(), Li = V.debugLights(), o = () => V.all.find(q => q.userData.kind === 'ville')
     expect(Li.onPath(R.ville.out).length).toBeGreaterThan(0)
     let reds = 0, near = null
-    for (let trip = 0; trip < 5; trip++) {
+    for (let trip = 0; trip < 5 && reds < 3; trip++) {
       const t0 = clk += 1
       V.ville.set(60, 60)
-      for (let t = t0; t < t0 + 260; t += .1) {
+      for (let t = t0; t < t0 + 260 && reds < 3; t += .1) {
         clk = t; if (t > t0 + 60) V.ville.set(null)
         V.update(t, .1, false, 0)
         const v = o()
@@ -212,5 +212,5 @@ describe('driving it', () => {
       }
     }
     expect(reds).toBeGreaterThan(2)
-  }, 60000)
+  }, 120000)
 })

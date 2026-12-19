@@ -110,7 +110,11 @@ const lotU = uniformArray(lotArr, 'vec4').setGroup(renderGroup)
 const ringArr = Array.from({ length: MAX_RINGS }, () => new THREE.Vector4(0, 0, 0, -1e9))
 const ringU = uniformArray(ringArr, 'vec4').setGroup(renderGroup)
 let rings = 0
-export function clipRing(x, z, r, y) { if (rings < MAX_RINGS) ringArr[rings++].set(x, z, r, y) }
+export function clipRing(x, z, r, y) {
+  // (a board built again has the same ones)
+  for (let i = 0; i < rings; i++) if (ringArr[i].x === x && ringArr[i].y === z) { ringArr[i].set(x, z, r, y); return }
+  if (rings < MAX_RINGS) ringArr[rings++].set(x, z, r, y)
+}
 // how many lots and rings are registered, and how many the shader has room for (debug mode, the tests)
 export const clipCounts = () => ({ lots: LOTS.length, rings, maxLots: MAX_LOTS, maxRings: MAX_RINGS })
 const SIDES = new WeakMap()

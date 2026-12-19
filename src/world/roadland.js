@@ -3,15 +3,21 @@
 // network read into streets. No DOM, no three.js.
 import { streetNet, TYPES } from './roadgraph.js'
 import { shapesOf } from './roadgeom.js'
-import { roadBeds } from './ground.js'
+import { roadBedSteps } from './ground.js'
 import { FLARE_REACH } from './ringflare.js'
+import { finish } from './slices.js'
 
 // N: the network; list: its streets (roadgraph.js streets); natural(x, z): the ground's height before any road; water(x, z);
 // wet(x, z): how wet the ground is there, 0 on land to 1 in water, smooth across the shore (ground.js wetness)
-export function roadLand(N, list, { natural, water, wet = () => 0 }) {
+export function roadLand(N, list, opts) { return finish(roadLandSteps(N, list, opts)) }
+// (the same a part at a time: slices.js)
+export function* roadLandSteps(N, list, { natural, water, wet = () => 0 }) {
   // (the roundabouts' rings too: the ground graded to each ring's height, so it lies flush with it, not on a slope)
-  const { beds, height, roadD } = groundOf(list, { natural, wet, rings: ringsOf(N), pads: N.pads ?? [] })
-  const net = Object.assign(streetNet(N, list), { N, shapes: shapesOf(N) })
+  const { beds, height, roadD } = yield* groundSteps(list, { natural, wet, rings: ringsOf(N), pads: N.pads ?? [] })
+  yield
+  const net = streetNet(N, list)
+  yield
+  Object.assign(net, { N, shapes: shapesOf(N) })
   // the motorway's line (the bridges' code asks how far a ramp is from it)
   const e18 = list.filter(s => TYPES[N.segs[s.segs[0]]?.type]?.kind === 'e18').sort((a, b) => b.line.length - a.line.length)[0]?.line ?? [[1e9, 1e9], [1e9 + 1, 1e9]]
   return {
@@ -31,7 +37,8 @@ export const ringsOf = N => Object.values(N?.nodes ?? {}).filter(nd => nd?.kind 
 
 // The ground by the roads (list: streets, as above): height(x, z) as drawn, roadD(x, z) how far off a road's edge (12 or
 // more: 99), beds (ground.js roadBeds, decks left out).
-export function groundOf(list, { natural, wet = () => 0, rings = [], pads = [] }) {
+export function groundOf(list, opts) { return finish(groundSteps(list, opts)) }
+function* groundSteps(list, { natural, wet = () => 0, rings = [], pads = [] }) {
   // (the ground is shaped to the roads on it, not to bridges' decks; how far a road is counts every road, decks too.
   // A roundabout (rings: network nodes with ring.ro and y) is a disc: a street a point long, as wide as the ring. pads:
   // more such level beds, a site's flat lot (land.js sitePads))
@@ -44,7 +51,9 @@ export function groundOf(list, { natural, wet = () => 0, rings = [], pads = [] }
     const w = nd.ring.ro * 2, a = Object.assign([nd.x, nd.z], { y: nd.y, w }), b = Object.assign([nd.x + .01, nd.z], { y: nd.y, w })
     return { line: [a, b], w, disc: true }
   })
-  const beds = roadBeds([...list, ...discs, ...pads], 12, natural), all = roadBeds([...list, ...ringRoad], 12)
+  const beds = yield* roadBedSteps([...list, ...discs, ...pads], 12, natural)
+  yield
+  const all = yield* roadBedSteps([...list, ...ringRoad], 12)
   // (in a lake or river the ground is not raised: under a bridge the water runs on, beside a road its bank stays; eased
   // over the shore)
   const height = (x, z) => { const nat = natural(x, z), h = beds.heightAt(nat, x, z); return h > nat ? h - (h - nat) * Math.min(1, wet(x, z) * 2.5) : h }
