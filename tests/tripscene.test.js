@@ -65,7 +65,11 @@ test('hung on Lovisa, the same place is OFFSET away', () => {
 test('a frame of it moves the cars and grows the forest', () => {
   const p = along(3000), eye = new THREE.Vector3(p.x, roadY(3000) + 2, p.z), target = eye.clone().add(new THREE.Vector3(8, 0, 0))
   for (let i = 0; i < 40; i++) T.update(1 / 30, { eye, target, dist: 8, night: 1, player: { s: 3000, u: 5.3, v: 20 } })
-  expect(T.traffic.cars.filter(c => c.on).length).toBeGreaterThan(15)
+  // (almost nobody at night, and more by day)
+  const about = () => T.traffic.cars.filter(c => c.on).length, dark = about()
+  expect(dark).toBeGreaterThan(0); expect(dark).toBeLessThanOrEqual(2)
+  for (let i = 0; i < 40; i++) T.update(1 / 30, { eye, target, dist: 8, night: 0, player: { s: 3000, u: 5.3, v: 20 } })
+  expect(about()).toBeGreaterThan(dark)
   expect(T.forest.count).toBeGreaterThan(100)
   expect(T.surface.at(p.x, p.z)).toBeCloseTo(roadY(3000), 1)
 })

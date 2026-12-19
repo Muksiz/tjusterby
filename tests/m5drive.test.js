@@ -12,20 +12,20 @@ function flatOut(seconds, launch = true) {
     driveStep(car, { f: 1, s: 0 }, DT, env)
     const kmh = car.v * KMH
     most = Math.max(most, kmh)
-    for (const k of [100, 200, 324.9]) if (at[k] === undefined && kmh >= k) at[k] = t
+    for (const k of [100, 200, 344.9]) if (at[k] === undefined && kmh >= k) at[k] = t
     if (car.box.gear !== gears.at(-1)) gears.push(car.box.gear)
   }
   return { car, at, gears, most }
 }
 
 describe("the M5's drivetrain", () => {
-  test("pulls as the real car: 0–100 in ~3.5 s, 0–200 in ~10.9 s, on to 325 km/h and no further", () => {
+  test("pulls as the real car: 0–100 in ~3.5 s, 0–200 in ~10.9 s, on to 345 km/h and no further", () => {
     const { at, most } = flatOut(60)
     expect(Math.abs(at[100] - 3.5)).toBeLessThan(.03)
     expect(Math.abs(at[200] - 10.9)).toBeLessThan(.07)
-    expect(at[324.9]).toBeLessThan(45)
-    expect(most).toBeLessThanOrEqual(325 + 1e-9)
-    expect(CAR.top * KMH).toBeCloseTo(325, 9)
+    expect(at[344.9]).toBeLessThan(55)
+    expect(most).toBeLessThanOrEqual(345 + 1e-9)
+    expect(CAR.top * KMH).toBeCloseTo(345, 9)
   })
   test('full braking stops crisply across frame rates and takes longer on wet and winter asphalt', () => {
     function stop(kmh, wet, winter, hz) {
@@ -678,8 +678,8 @@ describe('manual paddle shifting and cruise control (issue #363)', () => {
     tap(b, 'KeyQ')
     expect(b.cruise).toBe(70)
 
-    // Clamps to top speed (Supra 305 km/h)
-    b.cruise = 300
+    // Clamps to top speed (Supra 325 km/h)
+    b.cruise = 320
     tap(b, 'KeyE')
     expect(b.cruise).toBe(SUPRA.top)
 

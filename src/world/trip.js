@@ -225,6 +225,7 @@ export function createTrip({ mainEdge, low = false, worker = null, rnd = Math.ra
       // (no camera: the forest would sort its work by a view in the other board's coordinates)
       forest.update(lookHere, dist, null)
       for (const h of details) h.updateDetails(eyeHere)
+      traffic.night(night)
       traffic.update(dt, player ? player.s : s, player)
       drawCars(night)
     },

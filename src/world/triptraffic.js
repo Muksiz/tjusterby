@@ -1,12 +1,12 @@
-// The traffic on the corridor of E18 to Lovisa (issue #378): COUNT cars, both ways, always within REACH of the player,
+// The traffic on the corridor of E18 to Lovisa (issue #378): up to COUNT cars, both ways, within REACH of the player,
 // so ten thousand units of road cost no more than two. Each keeps its distance, overtakes a slower one in the left lane
 // and goes back to the right one, and brakes for the player as for anyone. A car that falls out of reach comes in again
-// at the end it would drive in from. s, u: e18trip.js. No DOM, no three.js.
+// at the end it would drive in from. At night only NIGHT of them drive, with long waits between. s, u: e18trip.js. No DOM, no three.js.
 import { clamp, smooth } from './geo.js'
 import { LEN, along, roadY } from './e18trip.js'
 import { KMH } from './walk.js'
 
-export const COUNT = 26, REACH = 1100
+export const COUNT = 8, NIGHT = 2, REACH = 1100
 export const SLOW = 5.3, FAST = 2.15 // the lanes' middles from the road's (roadgraph.js TYPES.motorvag)
 const LIMIT = 120 / KMH, ACC = 3.2, BRAKE = 11, HALF_L = 2.1, HALF_W = .86, SIDE = 1.6, ROOM = 9, HEADWAY = 1.1
 const ROAD_HALF = 7.4
@@ -16,10 +16,12 @@ export function createTripTraffic({ rnd = Math.random, looks = 1, count = COUNT 
   const cars = [], ways = [[], []]
   for (let i = 0; i < count; i++) {
     const dir = i % 2 ? -1 : 1
-    const c = { i, dir, s: 0, v: 0, vf: .78 + rnd() * .34, side: SLOW, want: SLOW, on: false, look: Math.floor(rnd() * looks), tint: rnd(), old: rnd() < .3, size: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, yaw: 0, off: 0, offV: 0, spin: 0, spinV: 0, hitT: 0, brake: false, patience: 0 }
+    const c = { i, dir, s: 0, v: 0, vf: .78 + rnd() * .34, side: SLOW, want: SLOW, on: false, look: Math.floor(rnd() * looks), tint: rnd(), old: rnd() < .3, size: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, yaw: 0, off: 0, offV: 0, spin: 0, spinV: 0, hitT: 0, brake: false, patience: 0, wait: 0 }
     cars.push(c); ways[dir > 0 ? 0 : 1].push(c)
   }
-  let placed = false, cap = Infinity
+  let placed = false, cap = Infinity, dark = 0
+  // does c drive at this hour?
+  const out = c => c.i < Math.max(NIGHT, Math.round(count + (NIGHT - count) * dark))
   const pool = [], _p = {}
   // is there room for a car going dir at s, in the right lane?
   const free = (way, s, self) => { for (const o of way) if (o !== self && o.on && Math.abs(o.s - s) < 26) return false; return true }
@@ -64,12 +66,12 @@ export function createTripTraffic({ rnd = Math.random, looks = 1, count = COUNT 
     const pv = player?.v ?? 0
     if (!placed) {
       placed = true
-      for (const way of ways) way.forEach((c, i) => { const s = ps + ((i + .5) / way.length * 2 - 1) * REACH * .95; if (s > 0 && s < LEN && Math.abs(s - ps) > 60) enter(c, s) })
+      for (const all of ways) all.filter(out).forEach((c, i, way) => { const s = ps + ((i + .5) / way.length * 2 - 1) * REACH * .95; if (s > 0 && s < LEN && Math.abs(s - ps) > 60) enter(c, s) })
     }
     for (const way of ways) {
       for (const c of way) {
-        if (c.on && (Math.abs(c.s - ps) > REACH || c.s < 0 || c.s > LEN)) c.on = false
-        if (!c.on) again(c, way, ps, pv)
+        if (c.on && (Math.abs(c.s - ps) > REACH || c.s < 0 || c.s > LEN)) { c.on = false; c.wait = dark > .5 ? 20 + rnd() * 60 : 0 }
+        if (!c.on && (c.wait = Math.max(0, c.wait - dt)) === 0 && out(c)) again(c, way, ps, pv)
       }
       sort(way)
       for (const c of way) {
@@ -120,6 +122,8 @@ export function createTripTraffic({ rnd = Math.random, looks = 1, count = COUNT 
     cars, update,
     // the winter's cap on everyone, units a second (speeds.js)
     limit(u) { cap = u },
+    // how dark it is, 0..1: those on the road drive on, fewer come in
+    night(k) { dark = clamp(k, 0, 1) },
     // the cars within r of (x, z), as vehicles.js nearVehicles gives them (walk.js vehicles), into out; ox, oz: where the
     // corridor's coordinates have their origin in the board's
     near(x, z, y, r, out, ox = 0, oz = 0) {
