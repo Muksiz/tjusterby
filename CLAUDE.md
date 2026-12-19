@@ -122,6 +122,7 @@ python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with
 python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a  # rebuild GR Supra audio with NumPy and FFmpeg
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture.md)
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)
+bun scripts/rehouse.js --styles            # dress the existing plots by district and street again (scripts/worldmap/districts.js)
 bun scripts/reramp.js [main]               # rebuild only the motorway's ramps in public/map/<board>/roads.json
 bun scripts/model-import.js <obj> <mtl> --name <n> --length <units>   # Tinkercad model into src/assets/vehicles (its README)
 # Shared film commands accept --film <folder> (default intro). See cinematics/README.md for new films.

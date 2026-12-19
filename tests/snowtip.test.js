@@ -92,11 +92,12 @@ describe('the winter round', () => {
     expect(until(() => v.P.leg && v.P.from.startsWith('pit:') && v.fillKind == null && !v.turn && v.wait <= 0)).toBe(true)
     expect(kind()).toBe('sand')
     expect(v.P.to).toBe(`tip:${tip}`)
-    // summer: from its tip home along its own path
+    // summer: from its tip home along its own path, or the way home that path has (hem: the E18's other carriageway)
     B.vehicles.weather(0, 0)
     v.s = v.P.len - 25
     expect(until(() => !v.P.leg && v.dir < 0)).toBe(true)
-    expect(v.P.tipKey).toBe(tip)
+    const own = B.infra.routes.dumpers[tip]
+    expect(v.P === own || v.P === own.hem).toBe(true)
   }, 30000)
 })
 

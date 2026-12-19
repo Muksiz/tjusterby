@@ -415,6 +415,11 @@ function emitBlock(out, b, seed, world) {
     pushBox(solid, canW * .9, .45, canD * .85, plinthCol, stairX, -.32, d / 2 + canD * .42, world)
     const sideH = Math.min(1.2, canY - .55)
     pushQuad(glassWarm, .30, sideH, 0xffffff, stairX + .54, .22 + sideH / 2, d / 2 + .155, 0, world)
+    // Glazed lobby door, brass push plate and the call buttons by the sidelight.
+    pushQuad(glassWarm, .69, sideH * .8, 0xffffff, stairX - .22, .39 + sideH / 2, d / 2 + .18, 0, world)
+    pushQuad(solid, .09, .44, 0xd7b16d, stairX + .246, .91, d / 2 + .18, 0, world)
+    pushQuad(solid, .21, .42, railCol, stairX + .54, 1, d / 2 + .176, 0, world)
+    for (let i = 0; i < 4; i++) pushQuad(solid, .115, .04, trimCol, stairX + .54, .88 + i * .08, d / 2 + .19, 0, world)
     // upper stairwell landing windows (tall narrow vertical panes shifted to half-landings, flush on stairwell surround)
     for (let f = 1; f < floors; f++) {
       const sy = plinthH + f * floorH + .12

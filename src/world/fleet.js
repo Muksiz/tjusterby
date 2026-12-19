@@ -128,9 +128,11 @@ function spurAround(P, [x, z], ...sizes) {
 // the tracks by the platforms' end, its haul track along the line); here each is a dig of its own beside the line
 // (RAIL_DIGS), its track in from a street that doesn't cross it. Every haul track starts at the nearest street point
 // with open ground all the way to its site (haulTrack): not over a house, the water, the railway or another street.
+// (TIP_AT: where a tip is looked for on this map instead, so that it stays there whatever ground the houses leave open)
+const TIP_AT = { hindhar: [260.9, 314.8] }
 export function placeDirt(P, clear, rail = null, wet = null) {
   for (const [k, [, at, to, len]] of Object.entries(TIP_SPEC)) {
-    const sp = spurAround(P, oldAt(...at), { to: oldAt(...to), len, clear })
+    const sp = spurAround(P, TIP_AT[k] ?? oldAt(...at), { to: oldAt(...to), len, clear })
     if (sp) TIPS[k] = sp
   }
   // the snow tip down to the river (wet(x, z): water; none without it)

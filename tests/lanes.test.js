@@ -57,14 +57,16 @@ describe('a made-up place', () => {
     expect(centre.filter(h => h.kind === 'block').length / centre.length).toBeGreaterThan(.7)
     expect(suburb.length).toBeGreaterThan(20)
     expect(suburb.filter(h => h.kind === 'block').length).toBe(0)
-    const several = suburb.filter(h => h.style === 'parhus' || h.style === 'radhus').length
+    const several = suburb.filter(h => ['parhus', 'tradgard', 'radhus', 'kedja'].includes(h.style)).length
     expect(several).toBeGreaterThan(0)
     expect(several / suburb.length).toBeLessThan(.4)
   })
-  test('town houses stand in rows, square to the road or street and facing it', () => {
-    for (const h of S.houses.filter(h => h.town)) {
-      // (the two run east: a house's front looks due north or south)
-      expect(Math.abs(Math.sin(h.a))).toBeLessThan(.05)
+  test('town houses stand in rows, square to the road or street and facing it, or with a gable to it', () => {
+    const town = S.houses.filter(h => h.town), facing = town.filter(h => Math.abs(Math.sin(h.a)) < .05)
+    expect(facing.length).toBeGreaterThan(town.length / 2)
+    // (the two run east: a house's front looks due north or south, or along them)
+    for (const h of town) expect(Math.min(Math.abs(Math.sin(h.a)), Math.abs(Math.cos(h.a)))).toBeLessThan(.05)
+    for (const h of facing) {
       const front = toWorld(h, 0, 4), line = Math.abs(h.z - cz) < Math.abs(h.z - (cz + 24)) ? cz : cz + 24
       expect(Math.abs(front[1] - line)).toBeLessThan(Math.abs(h.z - line))
     }
@@ -131,7 +133,7 @@ describe('the built map', () => {
     const centre = houses.filter(h => Math.hypot(h.x - CENTRE[0], h.z - CENTRE[1]) < 110)
     expect(centre.filter(h => h.kind === 'block').length / centre.length).toBeGreaterThan(.6)
     const outer = houses.filter(h => inTown(h.x, h.z) && Math.hypot(h.x - CENTRE[0], h.z - CENTRE[1]) > 200)
-    expect(outer.filter(h => h.kind !== 'block' && h.style !== 'parhus' && h.style !== 'radhus').length / outer.length).toBeGreaterThan(.6)
+    expect(outer.filter(h => h.kind !== 'block' && !['parhus', 'tradgard', 'radhus', 'kedja'].includes(h.style)).length / outer.length).toBeGreaterThan(.6)
   })
 })
 

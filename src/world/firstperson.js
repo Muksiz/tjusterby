@@ -12,6 +12,8 @@ import { playerCar, poseM5, damageM5, resetM5Damage } from '../assets/vehicles/m
 import { supraCar } from '../assets/vehicles/supra.js'
 import { createDebris } from './debris.js'
 import { createSkidMarks } from './skidmarks.js'
+import { createSnowTracks } from './snowtracks.js'
+import { createWindscreen } from '../assets/vehicles/windscreen.js'
 import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE } from './vehicles.js'
 import {
@@ -58,7 +60,7 @@ export function meshFootprints(roots, ground) {
   return out
 }
 
-// o: { scene, camera, controls, el, keys, reduce, hooks (onWalk(state), onFollow), ground(x, z) (as drawn), water(x, z)
+// o: { scene, camera, controls, el, keys, reduce, hooks (onWalk(state), onFollow), ground(x, z) (as drawn), winter() and snowFall() (0..1), roadSnow() (roadsnow.js, or null), water(x, z)
 // (deep), roads() (the streets now), bounds, solids() (boxes and circles: walk.js solidGrid's), night(), letGo() (stop
 // following and flights), rect() (the canvas's rect), fov(deg) (sets the camera's lens and frames the view again) }
 export function createFirstPerson(o) {
@@ -71,7 +73,7 @@ export function createFirstPerson(o) {
   }
   let carKind = o.carKind === 'supra' ? 'supra' : 'm5'
   const models = { m5: null, supra: null }, interiors = { m5: null, supra: null }
-  let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, skids = null, lookAt = new THREE.Vector3()
+  let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, skids = null, tracks = null, lookAt = new THREE.Vector3()
   let reflection = null, interior = null, inside = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, wetAcc = 0, lastHitSfx = -1e9
   const parkedBox = { x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null }
   const crashInput = { f: 0, s: 0, handbrake: false }
@@ -145,6 +147,7 @@ export function createFirstPerson(o) {
     const yaw = Math.atan2(-_v.x, -_v.z)
     me = createWalker(at.x, at.z, E.surface.at(at.x, at.z), yaw, -.08)
     on = true; mode = 'walk'
+    tracks?.show(true)
     controls.enabled = false
     gate.armed = false
     startBlend(DIVE)
@@ -188,6 +191,8 @@ export function createFirstPerson(o) {
     }
     debris?.clear()
     skids?.clear()
+    tracks?.lift()
+    tracks?.show(false)
     controls.target.copy(toMap.target)
     camera.position.copy(toMap.pos)
     camera.up.set(0, 1, 0)
@@ -232,6 +237,7 @@ export function createFirstPerson(o) {
     car.abs = car.launched = false
     car.chirp = car.split = 0
     skids?.breakTrails()
+    tracks?.lift()
   }
   // in (the car near the walker, or one brought beside them) or out (by the driver's door)
   function toggleCar() {
@@ -467,6 +473,8 @@ export function createFirstPerson(o) {
   const eyes = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() }
   function frame(dt) {
     frames++
+    // (the snow fills the tracks while the map is looked at from above too)
+    tracks?.update(dt, o.winter(), o.snowFall?.() ?? 0)
     if (!on) return false
     if (mode === 'leave') {
       blend.t = blend.dur > 0 ? Math.min(1, blend.t + dt / blend.dur) : 1
@@ -563,10 +571,14 @@ export function createFirstPerson(o) {
         if (!skids && ((car.spin || 0) > .12 || Math.abs(car.slip || 0) > .12 || (braking && car.abs))) skids = createSkidMarks(o.scene)
         skids?.record(car, env.surface, braking)
       }
+      if (mode === 'drive' && o.winter() > .25) (tracks ??= createSnowTracks(o.scene)).record(car, env.surface, o.winter(), o.roadSnow?.() ?? null)
       emitSmoke(simDt)
       emitWheelSpray(simDt)
       if (inside && mode === 'drive') {
         interior.update(car, dt, o.night())
+        const rain = o.reduce ? 0 : o.weather.rain ?? 0
+        if (rain > .01 && !interior.windscreen) interior.group.add((interior.windscreen = createWindscreen(car.kind)).group)
+        interior.windscreen?.update(dt, rain, Math.abs(car.v) * KMH, o.night())
         const gHead = o.reduce ? 0 : Math.max(0, Math.min(1, (car.gSmooth || 0) / 10)) * .025
         const vib = o.reduce || !(car.spin > .15) ? 0 : Math.sin(frames * 2.7) * car.spin * .006
         const [ex, ey, ez] = interior.eye

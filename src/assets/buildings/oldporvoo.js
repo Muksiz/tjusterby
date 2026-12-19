@@ -237,13 +237,26 @@ function addBrickChimney(solid, world, x, yBase, yTop, z) {
 }
 
 // Wooden entrance porch / stoop (farstukvist) on +z street facade
-function addEntrancePorch(solid, world, { x, y, zFace, w, h, d, doorCol, trimCol, roofCol, plinthCol }) {
-  const zm = zFace + d / 2
-  // Stone steps descending into slope
-  pushBox(solid, w + .3, y + SKIRT + .1, d + .25, plinthCol, x, -SKIRT, zm, world)
-  // Panelled timber door + white frame
+function addEntrancePorch({ solid, glassWarm }, world, { x, y, zFace, w, h, d, doorCol, trimCol, roofCol, plinthCol }) {
+  const zm = zFace + d / 2, tread = .18, landing = d + .125 - 3 * tread
+  // Stone cheeks support the posts on either side of the stairs, even on the hill.
+  pushBox(solid, w + .3, y + SKIRT + .1, landing, plinthCol, x, -SKIRT, zFace + landing / 2, world)
+  for (const sx of [-1, 1]) {
+    pushBox(solid, .39, y + SKIRT + .1, 3 * tread, plinthCol, x + sx * (w / 2 - .045), -SKIRT, zFace + landing + 1.5 * tread, world)
+  }
+  for (let i = 1; i <= 3; i++) {
+    pushBox(solid, w - .48, SKIRT + (y + .1) * (1 - i / 4), tread, plinthCol, x, -SKIRT, zFace + landing + (i - .5) * tread, world)
+  }
+  // Paired glazed panels, a brass latch and a painted surround.
   pushBox(solid, w * .68, h * .86, .12, trimCol, x, y + .05, zFace + .05, world)
   pushBox(solid, w * .52, h * .78, .15, doorCol, x, y + .06, zFace + .07, world)
+  for (const sx of [-1, 1]) {
+    const u = x + sx * w * .118
+    pushQuad(glassWarm, w * .19, h * .22, 0xffffff, u, y + h * .635, zFace + .16, 0, world)
+    pushQuad(solid, w * .195, h * .34, 0x282728, u, y + h * .295, zFace + .155, 0, world)
+    pushQuad(solid, w * .153, h * .30, doorCol, u, y + h * .295, zFace + .17, 0, world)
+  }
+  pushQuad(solid, .14, .045, 0xe7b259, x + w * .15, y + h * .49, zFace + .18, 0, world)
   // Two white wooden porch posts + small hipped/gabled canopy hood
   for (const sx of [-1, 1]) {
     pushBox(solid, .12, h, .12, trimCol, x + sx * (w / 2 - .12), y, zFace + d - .12, world)
@@ -387,7 +400,7 @@ function emitOldHouse(out, b, seed, world) {
     const winW = Math.min(1.08, baySpan * .48), winH = Math.min(1.42, floorH * .56)
 
     // Grand entrance portico at center of +z facade
-    addEntrancePorch(solid, world, {
+    addEntrancePorch(out, world, {
       x: 0, y: plinthH, zFace: d / 2,
       w: Math.min(2.6, baySpan * 1.05), h: Math.min(2.15, floorH * .86), d: 1.05,
       doorCol, trimCol, roofCol, plinthCol,
@@ -466,14 +479,14 @@ function emitOldHouse(out, b, seed, world) {
   const wy = plinthH + bodyH * .54
 
   if (nBays === 3) {
-    addEntrancePorch(solid, world, {
+    addEntrancePorch(out, world, {
       x: 0, y: plinthH, zFace: d / 2,
       w: 1.7, h: Math.min(1.9, bodyH * .78), d: .85,
       doorCol, trimCol, roofCol, plinthCol,
     })
   } else {
     // Side entry stoop on compact cottages
-    addEntrancePorch(solid, world, {
+    addEntrancePorch(out, world, {
       x: -w * .24, y: plinthH, zFace: d / 2,
       w: 1.5, h: Math.min(1.85, bodyH * .76), d: .78,
       doorCol, trimCol, roofCol, plinthCol,

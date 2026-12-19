@@ -1,14 +1,15 @@
 // The road cars: the background traffic's, and the cars parked along the streets, at Kungsporten and at the work places.
-// Two models, drawn in Tinkercad (scripts/model-import.js): a late-nineties family liftback with old halogen lamps
-// (oktania.js: the traffic's old cars, with warm lamps, beam.js TONE.old) and a newer estate with LED lamps (bassat.js:
-// the modern ones, cool white). Each is drawn instanced in meshes that stand together: its paint (white,
+// Three models, drawn in Tinkercad (scripts/model-import.js): a late-nineties family liftback with old halogen lamps
+// (oktania.js: the traffic's old cars, with warm lamps, beam.js TONE.old), and a newer estate and a tall estate with LED
+// lamps (bassat.js, busaru.js: the modern ones, cool white, half each). Each is drawn instanced in meshes that stand together: its paint (white,
 // each car tinted its own colour by its instance colour) and the rest in its own colours (glass, wheels, trim, the
 // indicators' and reverse lights' glass), so the tint never reaches the wheels and the trim. CARS[name] holds a model's
-// parts (carModel(old) the traffic's); carParts(items) draws parked cars, each one of the two.
+// parts (ROAD_MODELS the traffic's, roadModel picking each car's); carParts(items) draws parked cars, each one of them.
 import * as THREE from 'three/webgpu'
 import { MAT, instanced, merge } from '../../world/kit.js'
 import * as oktania from './oktania.js'
 import * as bassat from './bassat.js'
+import * as busaru from './busaru.js'
 
 // a geometry's triangles whose middles pass keep(x, y, z), as one of their own
 function trisWhere(geo, keep) {
@@ -38,28 +39,36 @@ function model(M) {
     head: { x: b.max.x, y: (b.min.y + b.max.y) / 2, z: (r.min.z + r.max.z) / 2 }, axles: M.AXLES,
   }
 }
-export const CARS = { oktania: model(oktania), bassat: model(bassat) }
-// the traffic's: an old car (halogen lamps) the Oktania, a modern one (LED) the Bassat
+export const CARS = { oktania: model(oktania), bassat: model(bassat), busaru: model(busaru) }
+// the traffic's, each with its lamps (old: halogen, else LED), in the order the traffic indexes them (c.mi)
+export const ROAD_MODELS = [{ name: 'oktania', M: CARS.oktania, old: true }, { name: 'bassat', M: CARS.bassat, old: false }, { name: 'busaru', M: CARS.busaru, old: false }]
+// a car's model (its index in ROAD_MODELS): an old car the Oktania, a modern one the Bassat or the Busaru, by u (0..1)
+export const roadModel = (old, u) => old ? 0 : u < .5 ? 1 : 2
+// (a modern car's model; an old one's, the Oktania)
 export const carModel = old => old ? CARS.oktania : CARS.bassat
 
 // (the Oktania's, by their old names: the editor, the tests)
 export const carGeo = CARS.oktania.paint, carRestGeo = CARS.oktania.rest, carParkedGeo = CARS.oktania.parked
 export const carLamps = CARS.oktania.lamps, carBlinkGeo = CARS.oktania.blink, CAR_HEAD = CARS.oktania.head, CAR_AXLES = CARS.oktania.axles
 
-// the share of the parked cars that are the old model (as in the traffic: beam.js OLD_SHARE), each picked by where it
+// the share of the parked cars that are the old model (as in the traffic: beam.js OLD_SHARE); each picked by where it
 // stands, so the same car is always the same
 export const PARKED_OLD = .3
-export const parkedOld = it => {
-  let h = Math.imul(Math.round(it.x * 7.3) | 0, 73856093) ^ Math.imul(Math.round(it.z * 5.1) | 0, 19349663)
+const spotHash = (it, k) => {
+  let h = Math.imul(Math.round(it.x * 7.3) | 0, 73856093) ^ Math.imul(Math.round(it.z * 5.1) | 0, 19349663) ^ Math.imul(k, 83492791)
   h = Math.imul(h ^ (h >>> 13), 1274126177)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296 < PARKED_OLD
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
+export const parkedOld = it => spotHash(it, 0) < PARKED_OLD
+// a parked car's model (its index in ROAD_MODELS)
+export const parkedModel = it => roadModel(parkedOld(it), spotHash(it, 1))
 
-// parked cars (items as kit.js instanced takes them: x, y, z, ry, s, color), each the Oktania or the Bassat, its paint
+// parked cars (items as kit.js instanced takes them: x, y, z, ry, s, color), each one of the road models, its paint
 // and the rest together
 export function carParts(items, opts) {
   const g = new THREE.Group()
-  for (const [M, list] of [[CARS.oktania, items.filter(parkedOld)], [CARS.bassat, items.filter(it => !parkedOld(it))]]) {
+  for (const [k, { M }] of ROAD_MODELS.entries()) {
+    const list = items.filter(it => parkedModel(it) === k)
     g.add(instanced(M.paint, MAT.vcShiny, list, opts), instanced(M.parked, MAT.vcShiny, list.map(({ color, ...it }) => it), opts))
   }
   return g

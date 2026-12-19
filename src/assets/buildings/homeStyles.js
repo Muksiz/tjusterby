@@ -34,4 +34,23 @@ export const HOME_STYLES = {
   lamell: style('block', 14, 7, 7.6, [BRICK, TAN_BRICK, DARK_BRICK, CREAM, BUTTER], [TIN_BLACK, TIN_GREY, TILE_BROWN]),
   punkt: style('block', 7.8, 7.8, 12.6, [WHITE, TAN_BRICK, BLUE, TERRA, GREY, BRICK], [CHARCOAL, TIN_GREY]),
   terrass: style('block', 12.8, 7.6, 8.2, [WHITE, GREY, CHARCOAL, CREAM, TAN_BRICK], [CHARCOAL, TIN_GREY]),
+  // Timber homes, from a croft to a summer villa
+  torp: style('house', 4.2, 3.4, 2.25, [TIMBER, FALU, 0x805340, GREEN], [TIN_BLACK, TILE_BROWN, TIN_GREEN]),
+  veranda: style('house', 6.2, 5.2, 3.05, [BLUE, SAGE, BUTTER, ROSE, FALU], [TIN_GREEN, TIN_BLACK, TILE_RED]),
+  parstuga: style('house', 10, 4.6, 5.1, [FALU, FALU, OCHRE, 0xb3422d], [TIN_BLACK, TILE_DARK, TIN_GREY]),
+  herrgard: style('house', 10, 4.6, 3.78, [BUTTER, CREAM, OCHRE, SAGE], [TIN_GREY, TIN_BLACK, TIN_GREEN]),
+  spetsvilla: style('house', 7.2, 5.8, 4.95, [BUTTER, ROSE, CREAM, SAGE, BLUE], [TIN_GREEN, TILE_RED, TIN_BLACK]),
+  tradgard: style('house', 10, 5, 3.74, [0x894435, FALU, OCHRE, 0x747e5f], [TIN_GREY, TIN_BLACK, TILE_BROWN]),
+  rundhus: style('house', 6.2, 5.2, 5.18, [WHITE, CREAM, 0xefe6c0], [TIN_GREY, CHARCOAL]),
+  // Post-war and late 20th century
+  egnahem: style('house', 5.4, 5, 3.1, [BUTTER, CREAM, SAGE, BLUE, TERRA, WHITE], [TILE_RED, TIN_BLACK, TILE_BROWN]),
+  atrium: style('house', 8.4, 6.8, 2.55, [DARK_BRICK, BRICK, TAN_BRICK, CREAM], [TIN_BLACK, CHARCOAL]),
+  sax: style('house', 9.6, 5.4, 2.8, [TAN_BRICK, BRICK, CREAM, WHITE], [TILE_BROWN, TIN_BLACK, TILE_RED]),
+  kedja: style('house', 15, 5, 2.65, [WHITE, CREAM, GREY], [CHARCOAL, TIN_GREY]),
+  arava: style('block', 9.8, 6, 7.25, [0xe8cda4, 0xc68169, 0xbac2af, BUTTER, CREAM], [TILE_RED, TIN_GREY, TILE_BROWN]),
+  // Contemporary coastal houses and wooden town blocks
+  skargard: style('house', 6.8, 4.6, 2.65, [BLACK, CHARCOAL, STONE, TIMBER], [TIN_BLACK, TIN_GREY]),
+  strandhus: style('house', 5.4, 5, 4.85, [0xb64932, OCHRE, FALU, TERRA], [TIN_BLACK, TILE_DARK]),
+  solhus: style('house', 6.2, 5.2, 5.05, [WHITE, CHARCOAL, GREY, STONE], [TIN_BLACK, TIN_GREY]),
+  trahus: style('block', 14, 7, 9.7, [OCHRE, TERRA, FALU, 0xca7653], [TIN_BLACK, TILE_BROWN]),
 }

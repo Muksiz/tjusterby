@@ -127,3 +127,33 @@ export function pieceDist(p, a, b) {
   const u = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0
   return { d: Math.hypot(p[0] - a[0] - dx * u, p[1] - a[1] - dz * u), u }
 }
+
+// ---------- lines on a grid ----------
+// add(pts, half, tag); near(x, z, r): the nearest line within r of (x, z) by its edge: { e (from the edge), d, q (the
+// point on its middle), dir, half, tag }, or null
+export function lineGrid(C = 12) {
+  const cells = new Map(), key = (i, j) => i * 100003 + j
+  return {
+    add(pts, half, tag) {
+      for (let k = 1; k < pts.length; k++) {
+        const a = pts[k - 1], b = pts[k], seg = { a, b, half, tag }
+        for (let i = Math.floor(Math.min(a[0], b[0]) / C); i <= Math.floor(Math.max(a[0], b[0]) / C); i++) for (let j = Math.floor(Math.min(a[1], b[1]) / C); j <= Math.floor(Math.max(a[1], b[1]) / C); j++) {
+          if (!cells.has(key(i, j))) cells.set(key(i, j), [])
+          cells.get(key(i, j)).push(seg)
+        }
+      }
+    },
+    near(x, z, r, want = null) {
+      let best = null
+      const m = r + 8
+      for (let i = Math.floor((x - m) / C); i <= Math.floor((x + m) / C); i++) for (let j = Math.floor((z - m) / C); j <= Math.floor((z + m) / C); j++) for (const s of cells.get(key(i, j)) ?? []) {
+        const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], l2 = dx * dx + dz * dz
+        const t = l2 ? Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (z - s.a[1]) * dz) / l2)) : 0
+        const qx = s.a[0] + dx * t, qz = s.a[1] + dz * t, d = Math.hypot(x - qx, z - qz), e = d - s.half
+        if (e > r || (best && e >= best.e) || (want && !want(s, dx, dz))) continue
+        best = { e, d, q: [qx, qz], dir: unit(dx, dz), half: s.half, tag: s.tag }
+      }
+      return best
+    },
+  }
+}

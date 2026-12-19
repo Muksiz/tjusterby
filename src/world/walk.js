@@ -20,7 +20,7 @@ export const WALKER = { eye: 1.35, r: .35, speed: 3.2, run: 8, grade: 1.3, step:
 // km/h for a speed in units a second (a unit is about 1.35 m)
 export const KMH = 1.35 * 3.6
 // The car (an M5: m5drive.js has its gearbox and its pull): two circles of radius r, axle in front of and behind its
-// middle; wheelbase; top speed forward and back (305 and about 35 km/h); reversing, braking,
+// middle; wheelbase; top speed forward and back (325 and about 35 km/h); reversing, braking,
 // coasting (rolling and drag); the steering's lock at a standstill and the speed (steerV) at which it is halved, grip:
 // the most sideways acceleration steering asks for at speed, and how fast the wheel follows the keys; grades, steps and
 // drops as the walker's; bounce: how much of its speed a car keeps backwards off a wall it hits head on

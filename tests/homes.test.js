@@ -73,12 +73,27 @@ describe('drawing', () => {
     expect(used.size).toBe(Object.keys(HOME_STYLES).length)
     for (const h of list) if (h.style) expect(HOME_STYLES[h.style].kind).toBe(h.kind)
   })
-  test('a style shares one instanced mesh a part, walls in each house\'s paint, without the plain models', () => {
-    const g = buildHouses(new THREE.Scene(), [house('jugend', 0, 0xff0000), house('jugend', 20, 0x0000ff)], () => 5)
+  test('one opaque batch per style keeps wall and roof colours independent of the fixed details', () => {
+    const g = buildHouses(new THREE.Scene(), [house('jugend', 0, 0xff0000), { ...house('jugend', 20, 0x0000ff), roof: 0x22bb33 }], () => 5)
     const wall = g.getObjectByName('homes-jugend-wall'), c = new THREE.Color()
     expect(wall.count).toBe(2)
-    wall.getColorAt(1, c)
-    expect(c.getHex()).toBe(0x0000ff)
+    const { homePaint, wallPaint, roofPaint } = wall.geometry.attributes
+    expect(c.fromBufferAttribute(wallPaint, 0).getHex()).toBe(0xff0000)
+    expect(c.fromBufferAttribute(wallPaint, 1).getHex()).toBe(0x0000ff)
+    expect(c.fromBufferAttribute(roofPaint, 1).getHex()).toBe(0x22bb33)
+    const parts = homeGeos('jugend')
+    let start = 0
+    for (const p of ['wall', 'roof', 'fixed']) {
+      const end = start + parts[p].attributes.position.count
+      for (let i = start; i < end; i++) {
+        expect(homePaint.getX(i)).toBe(+(p === 'wall'))
+        expect(homePaint.getY(i)).toBe(+(p === 'roof'))
+      }
+      start = end
+    }
+    expect(start).toBe(homePaint.count)
+    expect(g.children.filter(m => m.name.startsWith('homes-') && m.visible)).toHaveLength(2)
+    expect(g.getObjectByName('homes-jugend-lit').castShadow).toBe(false)
     expect(g.getObjectByName('houses')?.children.some(m => m.name === 'blocks')).toBeFalsy()
   })
   test('the trim is only on the houses near the camera, and follows their walls down', () => {
@@ -96,6 +111,13 @@ describe('drawing', () => {
     g.updateDetails(eye)
     trim.getMatrixAt(0, m)
     expect(m.elements[13]).toBeCloseTo(2)
+    m.scale(new THREE.Vector3(0, 0, 0))
+    wall.setMatrixAt(0, m)
+    wall.instanceMatrix.needsUpdate = true
+    g.updateDetails(eye)
+    expect(trim.count).toBe(0)
+    g.updateDetails(eye.set(900, 20, 0))
+    expect(trim.count).toBe(1)
     g.updateDetails(eye.set(2000, 20, 0))
     expect(trim.visible).toBe(false)
   })
