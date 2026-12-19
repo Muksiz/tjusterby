@@ -1,13 +1,14 @@
 // Which houses have a garage beside them, and where. No DOM or three.js.
 // In Borgå only some of the bigger detached homes; out of town, where a car is needed, most one-family houses, the
 // small ones and the red cottages too. The L-shaped house already has a garage, the A-frame's roof comes down where one
-// would stand, and parhus and radhus share the 'house' kind with single-family homes.
-const BIG = new Set(['frontman', 'allmoge', 'mansard', 'gambrel', 'empire'])
-const RURAL = new Set([...BIG, 'stuga', 'jugend', 'bungalow', 'nordic', 'funkis', 'pulpet', undefined])
+// would stand, and the semi-detached and row houses share the 'house' kind with single-family homes.
+const BIG = new Set(['frontman', 'allmoge', 'mansard', 'gambrel', 'empire', 'egnahem', 'veranda', 'parstuga'])
+const RURAL = new Set([...BIG, 'stuga', 'jugend', 'bungalow', 'nordic', 'funkis', 'pulpet', 'sax', undefined])
 // Borgå: this far round its cathedral
 export const TOWN_R = 450
-// (the jugend's tower and the decks of the bungalow-like styles are on the +x side)
-const LEFT_ONLY = new Set(['jugend', 'nordic'])
+// Keep clear of the tower, the deck and the two houses with ladders on a gable.
+const LEFT_ONLY = new Set(['jugend', 'nordic', 'allmoge'])
+const RIGHT_ONLY = new Set(['egnahem'])
 const RED = 0x9e2b22, PALE = 0xf4f2ec
 export const GARAGE = { w: 3.6, d: 5.4, h: 2.45 }
 // (one in four stands open, with a car of one of these paints inside)
@@ -29,7 +30,7 @@ export function planGarages(houses, { height, roadD, railD, water, free, town = 
     const draw = Math.abs(Math.round(h.x * 100) + Math.round(h.z * 100)) % 3
     if (out ? draw === 2 : draw !== 0) continue
     const c = Math.cos(h.a), s = Math.sin(h.a), y = height(h.x, h.z)
-    for (const side of LEFT_ONLY.has(h.style) ? [-1] : [1, -1]) {
+    for (const side of LEFT_ONLY.has(h.style) ? [-1] : RIGHT_ONLY.has(h.style) ? [1] : [1, -1]) {
       const offset = side * ((h.w + w) / 2 - .12)
       const x = h.x + offset * c, z = h.z - offset * s
       if (!free(x, z, radius) || railD(x, z) < radius + 8 || roadD(x, z) < radius + .5) continue

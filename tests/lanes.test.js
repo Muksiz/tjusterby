@@ -57,7 +57,7 @@ describe('a made-up place', () => {
     expect(centre.filter(h => h.kind === 'block').length / centre.length).toBeGreaterThan(.7)
     expect(suburb.length).toBeGreaterThan(20)
     expect(suburb.filter(h => h.kind === 'block').length).toBe(0)
-    const several = suburb.filter(h => h.style === 'parhus' || h.style === 'radhus').length
+    const several = suburb.filter(h => ['parhus', 'tradgard', 'radhus', 'kedja'].includes(h.style)).length
     expect(several).toBeGreaterThan(0)
     expect(several / suburb.length).toBeLessThan(.4)
   })
@@ -131,7 +131,7 @@ describe('the built map', () => {
     const centre = houses.filter(h => Math.hypot(h.x - CENTRE[0], h.z - CENTRE[1]) < 110)
     expect(centre.filter(h => h.kind === 'block').length / centre.length).toBeGreaterThan(.6)
     const outer = houses.filter(h => inTown(h.x, h.z) && Math.hypot(h.x - CENTRE[0], h.z - CENTRE[1]) > 200)
-    expect(outer.filter(h => h.kind !== 'block' && h.style !== 'parhus' && h.style !== 'radhus').length / outer.length).toBeGreaterThan(.6)
+    expect(outer.filter(h => h.kind !== 'block' && !['parhus', 'tradgard', 'radhus', 'kedja'].includes(h.style)).length / outer.length).toBeGreaterThan(.6)
   })
 })
 

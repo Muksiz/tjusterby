@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Place the main map's houses and their small roads again (scripts/worldmap/settle.js): public/map/main/houses.json and
 // lanes.json, from the built board's own files and the committed map tiles, so it needs neither the elevation model nor
-// the OpenStreetMap cache. The map build (scripts/worldmap.js) ends with it. Usage: bun scripts/rehouse.js
+// the OpenStreetMap cache. The map build (scripts/worldmap.js) ends with it. Pass --styles to keep the plots and lanes.
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { join } from 'node:path'
@@ -24,11 +24,20 @@ import { KINDS } from '../src/world/lanes.js'
 import { KIND_ALPHA } from '../src/world/paint.js'
 import { ALPHA } from '../src/map/style.js'
 import { decodePNG } from './worldmap/png.js'
+import { designFor } from './worldmap/houses.js'
+import { houseList } from '../src/world/board.js'
 import { settle } from './worldmap/settle.js'
 
 const ROOT = join(import.meta.dir, '..')
+const MAIN = join(ROOT, 'public', 'map', 'main')
 
-export function rehouse(dir = join(ROOT, 'public', 'map', 'main')) {
+function writeHomes(dir, plots) {
+  const houses = plots.map(designFor)
+  writeFileSync(join(dir, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, h.x, h.z, +h.w.toFixed(2), +h.d.toFixed(2), +h.h.toFixed(2), h.a, h.wall, h.roof ?? -1, h.rh ?? -1, ...(h.style ? [h.style] : [])])))
+  return houses
+}
+
+export function rehouse(dir = MAIN) {
   const S = MAPS.main
   setBoard(S)
   const json = f => JSON.parse(readFileSync(join(dir, f), 'utf8'))
@@ -100,9 +109,9 @@ export function rehouse(dir = join(ROOT, 'public', 'map', 'main')) {
   const tiles = join(ROOT, 'scripts', 'osm-tiles', 'main')
   const T = readdirSync(tiles).filter(f => /^t_.*\.json$/.test(f)).map(f => decodeTile(JSON.parse(readFileSync(join(tiles, f), 'utf8'))))
   const inBoard = (x, z) => x > S.x0 + 4 && z > S.z0 + 4 && x < S.x1 - 4 && z < S.z1 - 4
-  const { houses, lanes } = settle({ buildings: T.flatMap(t => t.buildings), ways: T.flatMap(t => t.roads), roads, rings, water, ground, blocked, inBoard, old: OLD_PORVOO_ZONE })
+  const { houses: plots, lanes } = settle({ buildings: T.flatMap(t => t.buildings), ways: T.flatMap(t => t.roads), roads, rings, water, ground, blocked, inBoard, old: OLD_PORVOO_ZONE })
 
-  writeFileSync(join(dir, 'houses.json'), JSON.stringify(houses.map(h => [h.kind, h.x, h.z, +h.w.toFixed(2), +h.d.toFixed(2), +h.h.toFixed(2), h.a, h.wall, h.roof ?? -1, h.rh ?? -1, ...(h.style ? [h.style] : [])])))
+  const houses = writeHomes(dir, plots)
   const r2 = v => Math.round(v * 100) / 100
   writeFileSync(join(dir, 'lanes.json'), JSON.stringify(lanes.map(l => [l.kind, l.pts.flatMap(p => [r2(p[0]), r2(p[1])])])))
   writeFileSync(join(dir, 'meta.json'), JSON.stringify({ ...meta, houses: 'houses.json', lanes: 'lanes.json' }))
@@ -114,6 +123,7 @@ export function rehouse(dir = join(ROOT, 'public', 'map', 'main')) {
 
 if (import.meta.main) {
   const t0 = performance.now()
-  rehouse()
+  if (process.argv.includes('--styles')) writeHomes(MAIN, houseList(JSON.parse(readFileSync(join(MAIN, 'houses.json'), 'utf8'))))
+  else rehouse()
   console.log(`${((performance.now() - t0) / 1000).toFixed(1)} s`)
 }

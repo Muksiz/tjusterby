@@ -37,10 +37,17 @@ function wallTextures(kind) {
       g.fillStyle = trim; g.fillRect(x, 0, 3, H); g.fillRect(x + 125, 0, 3, H)
     }
     g.fillStyle = trim; g.fillRect(53, 12, 22, 38)
-    g.fillStyle = red ? '#374648' : '#5e3926'; g.fillRect(56, 14, 16, 36)
-    g.fillStyle = '#354552'; g.fillRect(59, 17, 10, 8)
+    const door = red ? '#374648' : '#5e3926'
+    g.fillStyle = door; g.fillRect(56, 14, 16, 36)
+    g.fillStyle = '#92adba'; g.fillRect(59, 17, 10, 8)
     ge.fillStyle = '#ffc875'; ge.fillRect(59, 17, 10, 8)
-    g.fillStyle = '#d7aa56'; g.fillRect(69, 29, 2, 2)
+    g.fillStyle = door; g.fillRect(63, 17, 2, 8)
+    ge.fillStyle = '#000'; ge.fillRect(63, 17, 2, 8)
+    for (const x of [58, 65]) {
+      g.fillStyle = '#292626'; g.fillRect(x, 30, 5, 10)
+      g.fillStyle = door; g.fillRect(x + 1, 31, 3, 8)
+    }
+    g.fillStyle = '#d7aa56'; g.fillRect(68, 27, 3, 1)
     g.fillStyle = '#76716b'; g.fillRect(0, 45, W, H - 45)
   } else if (kind === 'block') {
     g.fillStyle = '#efece6'; g.fillRect(0, 0, W, H)
@@ -127,6 +134,18 @@ export function porchGeo() {
   for (const x of [-.142, .142]) {
     parts.push(part(box(.027, .49, .037), trim, { x, y: -.65, z: .714 }))
     parts.push(part(box(.125, .016, .026), trim, { x: x * .76, y: -.226, z: .714, rz: Math.sign(x) * -.84 }))
+    parts.push(part(box(.022, .021, .21), 0x684937, { x, y: -.504, z: .608 }))
+    for (const z of [.548, .602, .656]) parts.push(part(box(.011, .146, .014), trim, { x, y: -.65, z }))
+  }
+  // Shallow flower boxes below the front sills. The two plain cottages share this close-up batch.
+  for (const x of [-37 / 128, 37 / 128]) {
+    parts.push(part(box(.186, .038, .054), 0x9a533a, { x, y: -.571, z: .525 }))
+    parts.push(part(box(.19, .013, .058), 0xd69565, { x, y: -.535, z: .525 }))
+    for (const t of [-1, 0, 1]) {
+      parts.push(part(new THREE.OctahedronGeometry(.034), t ? 0x446834 : 0x658237,
+        { x: x + t * .056, y: -.518, z: .533, sx: 1.28, sy: .85 }))
+      parts.push(part(new THREE.OctahedronGeometry(.017), 0xcd4054, { x: x + t * .056, y: -.495, z: .544 }))
+    }
   }
   return merge(parts)
 }
@@ -134,9 +153,13 @@ export function porchGeo() {
 // The roof has its own vertical scale. Follow both slopes with bargeboards and put a circular
 // cross-paned attic light in each end, just proud of the gable face.
 export function gableTrimGeo() {
-  const parts = []
+  const parts = [part(box(1.17, .036, .029), 0x423e39, { y: .985 })]
   for (const sign of [-1, 1]) {
     parts.push(part(box(1.15, .06, .032), trim, { y: -.055, z: sign * .56 }))
+    for (let i = -4; i <= 4; i++) {
+      const seam = new THREE.PlaneGeometry(.005, Math.hypot(1, .57)).rotateX(-Math.atan(.57))
+      parts.push(part(seam, 0x292a2b, { x: i * .12, y: .506, z: sign * .285, ry: sign < 0 ? Math.PI : 0 }))
+    }
     const x = sign * .575
     for (const slope of [-1, 1]) {
       parts.push(part(new THREE.BoxGeometry(.028, Math.hypot(1, .57), .052), trim,

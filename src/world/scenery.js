@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { chunkTreeMat } from '../assets/nature/tree.js'
 import { houseMats, bodyGeo, bodyMats, roofGeo, roofMat, chimneyGeo, chimneyMat, porchGeo, gableTrimGeo } from '../assets/buildings/house.js'
-import { garageGeos, homeGeos, homeMats, homeFlues, homeBalconies } from '../assets/buildings/homes.js'
+import { garageGeos, homeModel, homeMats } from '../assets/buildings/homes.js'
 import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
 import { buildBlockGroup } from '../assets/buildings/block.js'
 import { instanced } from './kit.js'
@@ -614,8 +614,8 @@ export function buildHouses(scene, houses, yAt, garages = []) {
   return g
 }
 
-// The styled houses (assets/buildings/homes.js): per style, an instanced mesh per part, the walls and roofs in each
-// house's paint. The close-up trim is a batch of the houses near the camera only, copying their walls' matrices (so it
+// The styled houses (assets/buildings/homes.js): per style, one batch of painted buildings and one of night windows.
+// The close-up trim is a batch of the houses near the camera only, copying their walls' matrices (so it
 // sinks with them in the flood). Also draws the garages beside some of them (world/garages.js). Fills `smokers` with
 // the chimneys that smoke in winter, and `balconies` with where someone smokes at night. Returns the trim's refresh, updateDetails(eye).
 function buildHomes(group, houses, garages, smokers, balconies) {
@@ -631,24 +631,17 @@ function buildHomes(group, houses, garages, smokers, balconies) {
       group.add(mesh)
     }
   }
-  for (const [name, spec] of Object.entries(HOME_STYLES)) {
-    const items = houses.filter(h => h.style === name)
-    if (!items.length) continue
-    const geos = homeGeos(name)
+  for (const [name, items] of Map.groupBy(houses, h => h.style)) {
+    const spec = HOME_STYLES[name]
+    const geos = homeModel(name, items)
     const places = items.map(h => ({ x: h.x, y: h.y, z: h.z, ry: h.a, sx: h.w / spec.w, sy: h.h / spec.h, sz: h.d / spec.d }))
-    let body
-    for (const [p, geo] of Object.entries(geos)) {
-      if (p === 'trim') continue
-      const paint = p === 'wall' ? 'wall' : p === 'roof' ? 'roof' : null
-      const mesh = instanced(geo, mats[p], paint ? places.map((at, i) => ({ ...at, color: items[i][paint] })) : places)
-      mesh.name = `homes-${name}-${p}`
-      if (p === 'lit') mesh.castShadow = false
-      if (p === 'wall') body = mesh
-      group.add(mesh)
-    }
-    const spots = homeBalconies(name)
+    const body = instanced(geos.body, mats.body, places)
+    const windows = instanced(geos.lit, mats.lit, places, { shadow: false })
+    body.name = `homes-${name}-wall`
+    windows.name = `homes-${name}-lit`
+    group.add(body, windows)
+    const { balconies: spots, flues } = geos
     if (spots.length) items.forEach((h, i) => { if (hasSmoker(h)) balconies.push(balcony(body, i, spots[balconyOf(h, spots.length)])) })
-    const flues = homeFlues(name)
     if (flues.length) items.forEach((h, i) => { if (hasFire(h)) smokers.push(smoker(body, i, flues[0])) })
     const trim = new THREE.InstancedMesh(geos.trim, mats.trim, items.length)
     trim.name = `homes-${name}-trim`
@@ -669,11 +662,13 @@ function buildHomes(group, houses, garages, smokers, balconies) {
       if (!moved && s.body.instanceMatrix.version === s.version) continue
       s.version = s.body.instanceMatrix.version
       let n = 0
-      s.items.forEach((h, i) => {
-        if (last.distanceToSquared(p.set(h.x, h.y, h.z)) > 240 ** 2) return
+      for (let i = 0; i < s.items.length; i++) {
+        const h = s.items[i]
+        if (last.distanceToSquared(p.set(h.x, h.y, h.z)) > 240 ** 2) continue
         s.body.getMatrixAt(i, m)
+        if (m.elements[0] === 0 && m.elements[1] === 0 && m.elements[2] === 0) continue
         s.trim.setMatrixAt(n++, m)
-      })
+      }
       s.trim.count = n
       s.trim.visible = n > 0
       if (n) {
