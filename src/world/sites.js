@@ -8,7 +8,7 @@ import { rng, clamp, smooth, lerp, dLine, BOARD } from './geo.js'
 import { TYPES } from './roadgraph.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
-import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh } from './kit.js'
+import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh, asphaltLot } from './kit.js'
 import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
@@ -486,7 +486,7 @@ export function biltema() {
   // the car park, under the winter's snow like Snigel's and Kungsporten's (towns.js: the same asphalt and paint)
   // (drawn over the end of its road, which runs on into it just under its top: kit.js MAT.lot; a slab deep enough
   // that where the ground falls away from it its edge still reaches down into it)
-  const lot = standardMat({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  const lot = asphaltLot(standardMat({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
   g.add(lotMesh(merge([
     // reaching east past the shed for the last bays
     part(box(33.2, 1.6, 32), 0x55595c, { x: 1.6, y: ROAD_UP - 1.6, z: 4 }),

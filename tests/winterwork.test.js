@@ -72,6 +72,11 @@ describe('ploughing', () => {
     B.vehicles.weather(1, 0)
     const F = roadSnowField(C); F.reset()
     B.vehicles.setRoadSnow(F)
+    // (seeded: where the plough sets out and which way it goes are drawn at random, so an unseeded run drove a different
+    // round each time; this one leaves a long stretch of the other lane it never came back along)
+    const rnd = Math.random
+    let seed = 3; Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    try {
     D.set(1)
     const v = D.list[0], ud = v.obj.userData, h = ud.hazard
     // (the beacon alone, not the hazards: counted as it is asked for)
@@ -89,18 +94,24 @@ describe('ploughing', () => {
     expect(beacon).toBeGreaterThan(100)
     expect(own.length).toBeGreaterThan(500)
     // every bit of its lane it drove clear (on a road: C.at finds it), the other lane mostly still under snow
-    let onRoad = 0, snowy = 0, otherSnowy = 0
+    // (the other lane judged only where the plough never came back along it in its own lane: turned back on the same road,
+    // it ploughs that side too, rightly)
+    const passed = ([x, z]) => own.some(([a, b]) => Math.hypot(a - x, b - z) < 1.6)
+    let onRoad = 0, snowy = 0, otherSnowy = 0, otherClear = 0
     // (but where it stood when it set out: its blade ahead of it, never over that)
     // (at its own height: where it went under a bridge, the deck over it is another road, left as it was)
     own.forEach(([x, z, y], k) => {
       if (k < 5 || !C.at(x, z)) return
       onRoad++
       if (F.depthAt(x, z, y) > LEFT + .01) snowy++
-      if (C.at(other[k][0], other[k][1]) && !C.at(other[k][0], other[k][1]).node && F.depthAt(...other[k]) > .5) otherSnowy++
+      if (!C.at(other[k][0], other[k][1]) || C.at(other[k][0], other[k][1]).node || passed(other[k])) return
+      if (F.depthAt(...other[k]) > .5) otherSnowy++; else otherClear++
     })
     expect(onRoad).toBeGreaterThan(own.length * .8)
     expect(snowy).toBe(0)
     expect(otherSnowy).toBeGreaterThan(onRoad * .2)
+    expect(otherClear).toBeLessThan(otherSnowy * .05)
+    } finally { Math.random = rnd }
   }, 60000)
 })
 

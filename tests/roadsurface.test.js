@@ -48,17 +48,39 @@ describe('the carriageway', () => {
 
   test('the vertex colours tint it: darker on the motorway, and patches of repair now and then', () => {
     const lum = (g, i) => g.attributes.color.getX(i)
-    const a = roadSurface(road(), 'vag', { ground: () => 10, thinned: false }).road, b = roadSurface(road(), 'motorvag', { ground: () => 10, thinned: false }).road
+    // (with no junction at either end: there the tones even out to the junction's, below)
+    const a = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], thinned: false }).road, b = roadSurface(road(), 'motorvag', { ground: () => 10, taper: [false, false], thinned: false }).road
     expect(lum(b, 20)).toBeLessThan(lum(a, 20))
     // (the first samples are in a patch, a column is 7 vertices)
     expect(lum(a, 3)).toBeLessThan(lum(a, 7 * 5 + 3))
   })
 
-  test('the texture runs along the road at one density', () => {
+  test('the texture is laid by the world\'s x and z at one density, as a junction\'s asphalt is, so it runs on across the seam', () => {
     const { road: g } = roadSurface(road(), 'vag', { ground: () => 10, thinned: false })
-    const uv = g.attributes.uv, n = uv.count / 7
-    expect(uv.getY(7 * (n - 1))).toBeCloseTo(60 * .42, 5)
-    expect(uv.getX(6) - uv.getX(0)).toBeCloseTo(5 * .42, 5)
+    const uv = g.attributes.uv, P = g.attributes.position
+    for (let i = 0; i < uv.count; i++) { expect(uv.getX(i)).toBeCloseTo(P.getX(i) * UV, 5); expect(uv.getY(i)).toBeCloseTo(P.getZ(i) * UV, 5) }
+    expect(UV).toBeCloseTo(.42, 5)
+  })
+
+  test('its tones (lighter edges, darker wheel tracks, patches) even out to a junction\'s own towards an end that meets one', () => {
+    const tone = Array.from({ length: 3 }, (_, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1], 3)); asphaltLook(g); return g.attributes.color.array[c] })
+    const met = roadSurface(road(), 'vag', { ground: () => 10, taper: [true, false], thinned: false }).road.attributes.color.array
+    const free = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], thinned: false }).road.attributes.color.array
+    const col = (a, i, k) => [0, 1, 2].map(c => a[(i * 7 + k) * 3 + c])
+    // (at the end: every column the junction's tone, the patch of repair there too)
+    for (let k = 0; k < 7; k++) col(met, 0, k).forEach((v, c) => expect(v).toBeCloseTo(tone[c], 5))
+    expect(col(free, 0, 0)[0]).not.toBeCloseTo(tone[0], 3)
+    // (and past BLEND, 6, as it was)
+    for (let k = 0; k < 7; k++) expect(col(met, 5, k)).toEqual(col(free, 5, k))
+  })
+
+  test('beside an opening onto a junction\'s asphalt, its edge columns even out to the junction\'s tone', () => {
+    const tone = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1], 3)); asphaltLook(g); return g.attributes.color.array[0] })()
+    const a = roadSurface(road(), 'vag', { ground: () => 10, taper: [false, false], open: { [-1]: [], 1: [[24, 36]] }, thinned: false }).road.attributes.color.array
+    const at = (i, k) => a[(i * 7 + k) * 3]
+    // (sample 20, s 30, in the opening: the right edge evened out, the left as it was)
+    expect(at(20, 6)).toBeCloseTo(tone, 5)
+    expect(at(20, 0)).not.toBeCloseTo(tone, 3)
   })
 })
 

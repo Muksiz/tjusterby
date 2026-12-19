@@ -91,6 +91,14 @@ export const MAT = {
   fog: standardMat({ color: 0xe8c840, emissive: 0xffd040, emissiveIntensity: 0, roughness: .4 }),
   red: standardMat({ color: 0x661111, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: .4 }),
 }
+// the materials of car parks laid in the roads' asphalt: roadmesh.js gives them its picture (asphaltLot) once it has
+// made it, so nothing is drawn for them before the roads are. Only the parts of a lot coloured asphalt-grey take it, not
+// its white lines, its kerbs or its grass
+const ASPHALT_LOTS = new Set()
+let lotLook = null
+export function asphaltLot(m) { ASPHALT_LOTS.add(m); lotLook?.(m); return m }
+export function setLotAsphalt(look) { lotLook = look; for (const m of ASPHALT_LOTS) look(m) }
+asphaltLot(MAT.lot)
 // emissive materials that follow the night: [material, day intensity, night intensity]
 export const NIGHT_MATS = [[MAT.glass, 0, .55], [MAT.lamp, .05, 2.2], [MAT.ledLamp, .05, 2.2], [MAT.lampPark, .05, 2.2 * PARK.glass], [MAT.ledLampPark, .05, 2.2 * PARK.glass], [MAT.red, .4, 2.4], [MAT.drl, .6, .8], [MAT.fog, 0, .7]]
 

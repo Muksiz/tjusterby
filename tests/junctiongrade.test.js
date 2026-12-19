@@ -142,6 +142,25 @@ describe('the main map\'s junctions', () => {
     expect(cut.length).toBeLessThan(10)
   })
 
+  test('their kerb corners bend smoothly, with no kink where they leave a road (a short through segment runs on past a joint)', () => {
+    // (the most a corner turns from one of its steps to the next: a corner whose start was cut short by a through segment
+    // ending at a mere joint in the road, 9 long at K248 (n415), turned 33° in one step where it left the road)
+    const kinkOf = p => {
+      let most = 0
+      for (let i = 2; i < p.length; i++) {
+        const u = [p[i - 1][0] - p[i - 2][0], p[i - 1][1] - p[i - 2][1]], v = [p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]]
+        if (Math.hypot(...u) < .05 || Math.hypot(...v) < .05) continue
+        most = Math.max(most, Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])))
+      }
+      return most * 180 / Math.PI
+    }
+    const k248 = nodeShape(N, 'n415').corners.find(c => c.from === 's468' && c.to === 's516')
+    expect(kinkOf(k248.pts)).toBeLessThan(20)
+    // (before: 12 corners over 25°; what is left are acute forks and a four-way crossing at a slant)
+    const kinked = junctions.flatMap(nd => (nodeShape(N, nd.id).corners ?? []).filter(c => kinkOf(c.pts) > 25).map(c => `${nd.id} ${c.from}->${c.to}`))
+    expect(kinked.length).toBeLessThan(11)
+  })
+
   test('their kerb corners are rounded wide enough for a truck', () => {
     const radii = []
     for (const nd of junctions) {

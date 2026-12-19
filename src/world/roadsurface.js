@@ -20,6 +20,7 @@ const SHOULDER_W = .5, VERGE_NEAR = .5, VERGE_FAR = 1.6    // widths: the gravel
 const BRIDGE_UP = .6              // a verge lies down when the deck is this much over the ground (gone by + .8)
 const TOLERANCE = .05            // how far (units) the thinned surface may stray from what every sample would draw
 const TAPER = 3                   // the shoulder and verge draw in over this much at an end that meets a junction
+const BLEND = 6                   // the carriageway's tones (edges, wheel tracks, patches) even out over this much into a junction's
 
 const _c = new THREE.Color()
 const rgb = (hex, k = 1) => { _c.set(hex); return [_c.r * k, _c.g * k, _c.b * k] }
@@ -59,10 +60,12 @@ function thin(S, { n, m, P, C }, tolerance) {
 }
 // the strips between a set's neighbouring columns, over the samples kept, facing up; appended to out
 function grid(S, set, keep, out) {
-  const { m, P, C, u } = set, base = out.pos.length / 3
+  const { m, P, C } = set, base = out.pos.length / 3
   for (const i of keep) for (let k = 0; k < m; k++) {
     const j = (i * m + k) * 3
-    out.pos.push(P[j], P[j + 1], P[j + 2]); out.col.push(C[j], C[j + 1], C[j + 2]); out.uv.push(u[k] * UV, S[i].s * UV)
+    // (the picture laid by the world's x and z, as a junction's and a ring's asphalt is (asphaltLook): it runs on across
+    // where the road meets them, with no seam in its flecks and cracks)
+    out.pos.push(P[j], P[j + 1], P[j + 2]); out.col.push(C[j], C[j + 1], C[j + 2]); out.uv.push(P[j] * UV, P[j + 2] * UV)
   }
   for (let r = 0; r < keep.length - 1; r++) for (let k = 0; k < m - 1; k++) {
     const a = base + r * m + k, b = a + 1, c = a + m, d = c + 1
@@ -99,7 +102,20 @@ export function roadSurface(S, type, { ground, taper = [true, true], open = null
     return [lerp(l[0], r[0], f), lerp(l[1], r[1], f), lerp(l[2], r[2], f)]
   }
   const w0 = width(S.length >> 1)    // (the texture's across runs by the width in the middle, so it does not shift along the road)
-  const middle = ACROSS.map((f, k) => ({ at: across(k), col: i => rgb(TONE[k], dark * worn(i)), u: (f - .5) * w0 }))
+  // (towards an end that meets a junction, and beside an opening onto a junction's asphalt, the tones even out to the
+  // junction's own, asphaltTone, over BLEND: no lighter or darker block where the road's surface meets its asphalt)
+  const flat = rgb(TONE[3], dark)
+  const evened = (k, i) => {
+    const t = Math.min(taper[0] ? S[i].s : Infinity, taper[1] ? len - S[i].s : Infinity)
+    let w = 1 - clamp01(t / BLEND)
+    if (k < 2) w = Math.max(w, 1 - opening(-1, i)); else if (k > ACROSS.length - 3) w = Math.max(w, 1 - opening(1, i))
+    return w
+  }
+  const middle = ACROSS.map((f, k) => ({
+    at: across(k),
+    col: i => { const c = rgb(TONE[k], dark * worn(i)), w = evened(k, i); return w ? c.map((v, d) => lerp(v, flat[d], w)) : c },
+    u: (f - .5) * w0,
+  }))
 
   // beside it: from each edge row outwards, the unit vector away from the middle and how far the ground is under it
   const side = (sg, i) => {

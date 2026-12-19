@@ -5,7 +5,7 @@
 // The layer can rebuild what an edit touched (update), show and hide a street's meshes, and light up segments (the
 // road tool's highlight). Also the drawing helpers the railway shares (samplesOf, extrude, bridges, trimToBoard).
 import * as THREE from 'three/webgpu'
-import { attribute, materialColor, mix, positionWorld, smoothstep, texture, vec3 } from 'three/tsl'
+import { attribute, dot, materialColor, max, min, mix, positionWorld, smoothstep, texture, vec3, vertexColor } from 'three/tsl'
 import { gravelTile } from './gravel.js'
 import { asphalt as drawAsphalt, normalOf } from './asphalt.js'
 import { roadSurface, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurface.js'
@@ -13,7 +13,7 @@ import { standardMat } from './material.js'
 import { roadSnowify } from './winter.js'
 import { CELLS, CL } from './roadsnow.js'
 import { BOARD, rng, lerp, clamp, dLine, smooth } from './geo.js'
-import { merge, box, cyl, MAT, instanced, clipRing } from './kit.js'
+import { merge, box, cyl, MAT, instanced, clipRing, setLotAsphalt } from './kit.js'
 import { TYPES, segsAt, lenOf, nearestOn, parkingBays, openEdge } from './roadgraph.js'
 import { carParts } from '../assets/vehicles/car.js'
 import { CAR_SIZE } from './vehicles.js'
@@ -262,6 +262,17 @@ function mats() {
   const share = smoothstep(.08, .92, t.add(materialColor.r.sub(.35).mul(.22)))
   approach.colorNode = mix(texture(MATS.junction.map, positionWorld.xz.mul(UV)).mul(vec3(...asphaltTone())), materialColor, share)
   MATS.approach = approach
+  // (the car parks: their asphalt-grey parts in the carriageway's own picture and tone, laid by the world's x and z as a
+  // junction's is, so a road runs into one with no change of surface; their lines, kerbs and grass as they were. A lot
+  // tinted by its vertex colours has them divided out again where the picture goes, the material multiplying them in)
+  setLotAsphalt(m => {
+    const tex = texture(MATS.junction.map, positionWorld.xz.mul(UV)).rgb.mul(vec3(...asphaltTone()))
+    const base = m.vertexColors ? vertexColor().rgb : materialColor.rgb
+    const lum = dot(base, vec3(.2126, .7152, .0722)), sat = max(max(base.r, base.g), base.b).sub(min(min(base.r, base.g), base.b))
+    const grey = smoothstep(.05, .07, lum).mul(smoothstep(.3, .22, lum)).mul(smoothstep(.04, .02, sat))
+    m.colorNode = m.vertexColors ? mix(vec3(1), tex.div(max(base, vec3(.01))), grey) : mix(base, tex, grey)
+    m.needsUpdate = true
+  })
   // (the surfaces a road lays, the ground as drawn kept under them: roadfloor.js)
   for (const m of [MATS.carriage, MATS.verge, MATS.cobble, MATS.cobbleNode, MATS.gravel, MATS.approach, MATS.ringTop, MATS.junction, ...Object.values(MATS.surface), ...Object.values(MATS.node)]) m.userData.surface = true
   return MATS
@@ -536,7 +547,15 @@ export function createRoadLayer(L, parent, cells = CELLS) {
     }
     // and open where another road joins this one at a junction it runs through (roadgeom.js: the node's gaps)
     const open = { [-1]: [], 1: [] }, mouth = { [-1]: [], 1: [] }
-    for (const nid of [seg.a, seg.b]) for (const gp of L.net.shapes[nid]?.gaps ?? []) {
+    // (and the junctions past a joint at either end, a plain node with no other road: a corner there can run on into
+    // this segment, roadgeom.js throughShape lineOf)
+    const beyond = [seg.a, seg.b].flatMap(nid => {
+      const at = segsAt(N(), nid)
+      if (N().nodes[nid]?.kind !== 'plain' || at.length !== 2) return []
+      const on = at.find(sg => sg.id !== sid)
+      return on ? [on.a === nid ? on.b : on.a] : []
+    })
+    for (const nid of [seg.a, seg.b, ...beyond]) for (const gp of L.net.shapes[nid]?.gaps ?? []) {
       if (gp.seg !== sid) continue
       const A = sOf(gp.a), B = sOf(gp.b)
       if (A.d > h + 2 && B.d > h + 2) continue

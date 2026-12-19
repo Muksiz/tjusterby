@@ -86,7 +86,7 @@ export function nodeShape(N, nid) {
     }
     list.sort((a, b) => a.a - b.a)
   }
-  if (thru) return throughShape(out, nd, list, thru)
+  if (thru) return throughShape(out, nd, list, thru, N)
   // each pair of neighbours round the node (i, then j anticlockwise): where i's edge on j's side meets j's edge on i's
   // side; each segment is trimmed back to beyond the farther of its two corners, and a little more for the curve
   const C = [nd.x, nd.z]
@@ -152,7 +152,7 @@ export function nodeShape(N, nid) {
 // A node with a road through it (thru: { p, q, ang }): p and q meet in one row at the middle, mitred where they bend,
 // and every other segment is an arm, trimmed to where its edges meet the through road's edge, with a rounded corner each
 // side and its mouth the node's asphalt
-function throughShape(out, nd, list, { p, q, ang }) {
+function throughShape(out, nd, list, { p, q, ang }, N) {
   const C = [nd.x, nd.z], t = unit(q.d[0] - p.d[0], q.d[1] - p.d[1]), h = p.h, m = h / Math.cos(ang / 2)
   for (const o of [p, q]) {
     const n = right(o === q ? t : [-t[0], -t[1]])
@@ -193,15 +193,26 @@ function throughShape(out, nd, list, { p, q, ang }) {
     // (on the segment's own line, so a road that bends at the node is followed), round to the arm's edge at its trim;
     // its control point where the two edges meet
     // (a point on segment X's edge on the arm's side, s along it from the node, and the way the edge runs there)
+    // (the segment's line from the node, run on into the next where it ends at a mere joint in the road, a plain node
+    // with no other road: a short segment there would else stop the corner short, and squash it into a sharp turn)
+    const lineOf = X => X.line ??= (() => {
+      const P = fromNode(X.seg, nd.id), far = X.seg.a === nd.id ? X.seg.b : X.seg.a, fn = N.nodes[far], next = segsAt(N, far)
+      if (fn?.kind !== 'plain' || next.length !== 2 || lenOf(P) > MAX_TRIM + 12) return P
+      const on = next.find(sg => sg !== X.seg)
+      if (!on || on.type !== X.seg.type) return P
+      X.next = on
+      return [...P, ...fromNode(on, far).slice(1)]
+    })()
+    const dirOn = (XP, at) => { const L = lenOf(XP), a = pointAt(XP, Math.min(at, L)), b = pointAt(XP, Math.min(at + 3, L)); return unit(b[0] - a[0], b[1] - a[1]) }
     const edgeAt = (X, n, sP) => {
-      const XP = fromNode(X.seg, nd.id), c0 = pointAt(XP, sP), dP = outDir(X.seg, nd.id, Math.max(0, sP - 1.5))
+      const XP = lineOf(X), c0 = pointAt(XP, sP), dP = dirOn(XP, Math.max(0, sP - 1.5))
       const nP = right(dP), kP = Math.sign(nP[0] * n[0] + nP[1] * n[1]) || 1
       return { P: [c0[0] + nP[0] * kP * h, c0[1] + nP[1] * kP * h, c0[2]], dP }
     }
     const corner = x => {
       const { X, n } = x.e, v = Math.max(0, x.v), E = [C[0] + n[0] * h, C[1] + n[1] * h]
       const K = [E[0] + X.d[0] * v, E[1] + X.d[1] * v]
-      const Q = row[x.sg < 0 ? 0 : 1], qd = outDir(o.seg, nd.id, Math.max(0, trim - 1.5)), end = lenOf(X.seg.pts) - .5
+      const Q = row[x.sg < 0 ? 0 : 1], qd = outDir(o.seg, nd.id, Math.max(0, trim - 1.5)), end = lenOf(lineOf(X)) - .5, own = lenOf(X.seg.pts) - .5
       let sP = Math.min(v + fi, end), { P, dP } = edgeAt(X, n, sP)
       // (the control point where the through road's edge, as it runs at P, meets the arm's edge: on a road that curves
       // away from the node a straight line from the node would put it off the asphalt, and the corner would spike out.
@@ -211,8 +222,9 @@ function throughShape(out, nd, list, { p, q, ang }) {
       let mk = null
       for (let k = 0; k < 3; k++) {
         mk = meet(P, [-dP[0], -dP[1]], Q, [-qd[0], -qd[1]])
-        if (!mk || mk[1] <= 0 || mk[0] >= fi - .1 || sP >= end) break
-        sP = Math.min(sP + fi - mk[0], end)
+        // (pushed out no further than the segment's own end: the joint's run-on is only so the first place is not cut short)
+        if (!mk || mk[1] <= 0 || mk[0] >= fi - .1 || sP >= Math.max(own, Math.min(v + fi, end))) break
+        sP = Math.min(sP + fi - mk[0], Math.max(own, Math.min(v + fi, end)))
         ;({ P, dP } = edgeAt(X, n, sP))
       }
       x.sP = sP
@@ -250,7 +262,8 @@ function throughShape(out, nd, list, { p, q, ang }) {
     ring.push(...pts)
     // the through road's edge line is open across the mouth (on both its segments: each keeps its own part)
     const a = cl[0], b = cr[0]
-    for (const e of edges) out.gaps.push({ seg: e.X.seg.id, a: [a[0], a[1]], b: [b[0], b[1]], ref: [C[0] + e.n[0] * (h + 3) + e.X.d[0] * 3, C[1] + e.n[1] * (h + 3) + e.X.d[1] * 3], arm: o.seg.id })
+    // (and on the segment a corner runs on into past a joint: lineOf)
+    for (const e of edges) for (const sg of [e.X.seg, e.X.next].filter(Boolean)) out.gaps.push({ seg: sg.id, a: [a[0], a[1]], b: [b[0], b[1]], ref: [C[0] + e.n[0] * (h + 3) + e.X.d[0] * 3, C[1] + e.n[1] * (h + 3) + e.X.d[1] * 3], arm: o.seg.id })
   }
   out.outline = ring
   return out
