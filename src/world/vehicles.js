@@ -1480,8 +1480,8 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       for (const [g, u] of rigs) if (!list.includes(u)) { if (g.userData.trailer) hitch(g, null, root); root.remove(g); rigs.delete(g) }
       if (!kit || kit.phase === 'wait') return
       const K = kit, v = K.v
-      // (its truck gone, or sent elsewhere while towing: the kit is back at the yard)
-      if (v && (!list.includes(v) || v.stuck || ((K.phase === 'out' || K.phase === 'home') && v.P !== K.P && !v.turn))) { if (v.rig) useRig(v, false); endKit(); return }
+      // (its truck gone, or sent elsewhere while towing: the kit is back at the yard. Its way home may be another, P.hem)
+      if (v && (!list.includes(v) || v.stuck || ((K.phase === 'out' || K.phase === 'home') && v.P !== K.P && !(K.phase === 'home' && v.P === K.P.hem) && !v.turn))) { if (v.rig) useRig(v, false); endKit(); return }
       K.t += dt
       trailer.visible = dig.visible = true
       dig.scale.setScalar(baseOf(dig))
@@ -1531,8 +1531,10 @@ export function buildVehicles(L, scene, infra, rail, emit, hooks) {
       }
       // the tractor come to fetch it: it stops in front of the trailer on its way home (until the excavator is on), then
       // the trailer is hitched behind it
-      if ((K.phase === 'load' || K.phase === 'loaded') && v && v.dir < 0 && !v.turn && v.s <= K.sHitch + .3) {
-        v.s = K.sHitch; v.wait = Math.max(v.wait, .2)
+      // (both ways end at the site: the place is as far from the end of the one it takes home)
+      const sHitch = v ? K.sHitch + v.P.len - K.P.len : 0
+      if ((K.phase === 'load' || K.phase === 'loaded') && v && v.dir < 0 && !v.turn && v.s <= sHitch + .3) {
+        v.s = sHitch; v.wait = Math.max(v.wait, .2)
         if (K.phase === 'loaded') { K.phase = 'hitch'; K.t = 0; K.from = kitPose(trailer); v.wait = HITCH_T + .2 }
       }
       if (K.phase === 'hitch') {
