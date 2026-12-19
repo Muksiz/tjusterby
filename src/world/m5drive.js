@@ -2,8 +2,8 @@
 // 3.0L turbo inline-6 (fixed Sport), in real units. 8-speed automatic/manual (R toggles, starts automatic),
 // with Q/E cruise control (−/+) in automatic, Q/E paddle shift down/up in manual, and DSC/VSC on V.
 // No DOM, no three.js.
-// M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.5 s, 0–200 in ~10.9 s, top speed 305 km/h (M Driver's Package).
-// GR Supra 3.0 figures: 0–100 km/h in ~3.9 s (launch), 0–200 in ~14.2 s, top speed 285 km/h.
+// M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.5 s, 0–200 in ~10.9 s, top speed 325 km/h.
+// GR Supra 3.0 figures: 0–100 km/h in ~3.98 s (launch), 0–200 in ~13.8 s, top speed 305 km/h.
 export const RATIOS = [5.0, 3.2, 2.143, 1.72, 1.313, 1.0, .823, .64]
 export const SUPRA_RATIOS = [4.714, 3.143, 2.106, 1.667, 1.285, 1.0, .839, .667]
 export const DSC = ['DSC ON', 'DSC OFF']
@@ -15,7 +15,7 @@ const SUPRA_SHIFT = [.142, .128, .118, .11, .104, .098, .094]
 export const M5 = {
   id: 'm5', hybrid: true, ratios: RATIOS, shiftTimes: SHIFT, dscModes: DSC,
   shiftScale: .99, rise: 3.2, shiftBase: 3050, kickWait: .14, exhaustGain: 1,
-  top: 305, final: 3.15, wheel: 2.32, idle: 750, redline: 7200, shiftUp: 7000, kickdown: 6300, downIdle: 1600,
+  top: 325, final: 3.15, wheel: 2.32, idle: 750, redline: 7200, shiftUp: 7000, kickdown: 6300, downIdle: 1600,
   downBrake: 2800, launch: 3200, settle: .3, overrun: 2.1,
   // Torque/power curve anchors (RPM): off-boost ramp -> flat torque plateau -> peak power -> slight top-end taper
   spoolEnd: 2400, minTorque: .40, plateauEnd: 4750, powerPeak: 5450, taperStart: 6650, rpmBase: 4950, motorBase: 4900,
@@ -27,10 +27,10 @@ export const M5 = {
 export const SUPRA = {
   id: 'supra', hybrid: false, ratios: SUPRA_RATIOS, shiftTimes: SUPRA_SHIFT, dscModes: SUPRA_DSC,
   shiftScale: 1, rise: 2.55, shiftBase: 2550, kickWait: .17, exhaustGain: 1.15,
-  top: 285, final: 3.15, wheel: 2.12, idle: 750, redline: 7000, shiftUp: 6750, kickdown: 6000, downIdle: 1550,
+  top: 305, final: 3.15, wheel: 2.12, idle: 750, redline: 7000, shiftUp: 6750, kickdown: 6000, downIdle: 1550,
   downBrake: 2800, launch: 3200, settle: .24, overrun: 2.3,
   spoolEnd: 2300, minTorque: .35, plateauEnd: 4650, powerPeak: 5350, taperStart: 6450, rpmBase: 4900, motorBase: 0,
-  mass: 1570, power: 222e3, grip: 8.02, roll: 175, drag: .35,
+  mass: 1570, power: 222e3, grip: 8.02, roll: 175, drag: .29,
 }
 
 export const DRIVETRAINS = { m5: M5, supra: SUPRA }
