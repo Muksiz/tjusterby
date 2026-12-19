@@ -93,6 +93,7 @@ import { createWeather } from './weather.js'
 import { precipitation } from './precipitation.js'
 import { autumn, spring, wet as wetGround } from './seasons.js'
 import { buildSky } from './sky.js'
+import { createCloudShade } from './cloudshade.js'
 import { createNightEvents } from './nightevents.js'
 import { homeView, followNext, boughtToFollow, nearestIndex, followDirIndex, followStep, dragLetsGo, CLICK_SLIP, ARROW_DIRS, groundCamera, steadyZoom, CAM_CLEARANCE, snapShadow } from './camera.js'
 import { buildTable } from './table.js'
@@ -187,6 +188,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // scene is walked by three, its casters unmarked, so there it sees everything, as three's own shadow camera does)
   const shadowLayers = () => { if (where === 'lovisa') sun.shadow.camera.layers.enableAll(); else sun.shadow.camera.layers.set(CASTER_LAYER) }
   scene.add(sun, sun.target)
+  const cloudShade = createCloudShade(sun)
   const sunDir = new THREE.Vector3(.45, .78, .44).normalize()
 
   const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))
@@ -939,7 +941,7 @@ export async function createWorld(container, hooks, opts = {}) {
     water: (x, z) => (water(x, z) && waterY(x, z) - drawnY(x, z) > DEEP) || !!(flood?.on && flood.wet(x, z)),
     roads: () => L.roads,
     segments: () => L.net.N.segs,
-    weather, winter: () => winterK,
+    weather, winter: () => winterK, snowFall: () => winter.fall, roadSnow: () => winter.on ? winter.roadSnow : null,
     bounds: { x0: S.x0 + 4, z0: S.z0 + 4, x1: S.x1 - 4, z1: S.z1 - 4 },
     solids: () => [
       ...allHouses,
@@ -1182,6 +1184,7 @@ export async function createWorld(container, hooks, opts = {}) {
     drawWeather(weather, dt, reduce ? 0 : clock, camera.position, controls.target, dist,
       here()?.S ?? S, here()?.surface ?? surface, night, curQuality === 'low', reduce)
     sunDir.set(...lights.dir)
+    cloudShade.update(reduce ? 0 : clock, weather, sunDir.y)
     if (sun.castShadow) {
       const s = clamp(dist * .75, 60, 650), sc = sun.shadow.camera
       if (Math.abs(sc.right - s) > s * .15 || sun.target.position.distanceTo(controls.target) > s * .25) {

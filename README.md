@@ -104,10 +104,13 @@ tjusterby/
 │       ├── sighting.js             # Slump- och platslogik för nattobservationen
 │       ├── daytime.js / sky.js     # Dygn, årstider och stjärnhimmel
 │       ├── atmosphere.js           # Moln, sol och blixtar
+│       ├── cloudshade.js           # Molnskuggor som driver över landskapet
 │       ├── weather.js              # Sommarens skurar, åska och morgondimma
 │       ├── precipitation.js        # Regndroppar och dimbankar
 │       ├── seasons.js              # Vårgrönska, höstfärger och våta ytor
 │       ├── winter.js               # Snöshader och havsis
+│       ├── snowtracks.js           # Spelarbilens hjulspår i snön
+│       ├── wipers.js               # Vindrutetorkarnas takt och vattnet på rutan
 │       ├── flood.js                # Översvämningen i Hammars
 │       ├── listen.js / view.js     # Kamerastyrd ljudmix och vyinramning vid panelen
 │       ├── particles.js            # Rök, damm och partikeleffekter
