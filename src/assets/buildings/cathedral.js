@@ -3,11 +3,11 @@
 // - Grey granite plinth, whitewashed stone nave walls, stepped exterior buttresses, tall Gothic pointed-arch stained-glass windows
 // - Iconic medieval red-brick west and east gables with whitewashed recessed cross, lancet blind-arch and rose niches, plus stepped brick verges
 // - Grand west portal with stone steps & rose wheel window, projecting south weapon-house porch (asehuone), and north sacristy (sakristia)
-// - Steep dark-shingle medieval roof with dormers, ridge beam and wrought-iron gable crosses
-// - Detached bell tower with whitewashed stone base, flared shingle skirt, octagonal timber belfry with arched louvers & bronze bells,
-//   round tower clock faces, tiered cupola, gilded orb and cross spire.
+// - Steep dark-shingle medieval roof with ridge beam and wrought-iron gable crosses
+// - Detached bell tower with whitewashed stone base, copper dome, clock lantern and gilded weathercock.
 import * as THREE from 'three/webgpu'
-import { part, merge, box, cyl, cone, ball, gable, mesh, MAT, NIGHT_MATS } from '../../world/kit.js'
+import { part, merge, box, cyl, ball, mesh, MAT, NIGHT_MATS } from '../../world/kit.js'
+import { CHURCH_WALLS } from '../../world/oldstreets.js'
 import { standardMat } from '../../world/material.js'
 
 export const BELL_TOWER_POS = [-31, 0, 19]
@@ -20,15 +20,13 @@ const PLINTH_DARK = 0x64615a
 const BRICK = 0x994231
 const BRICK_DARK = 0x7a3224
 const NICHE_WHITE = 0xf6f2e8
-const ROOF_DARK = 0x2f3338
+const ROOF_DARK = 0x342f2b
 const ROOF_TRIM = 0x3d4248
 const ROOF_COPPER = 0x3b4d47
 const WOOD_DOOR = 0x4c3323
 const WOOD_DARK = 0x2a231e
 const IRON = 0x26292c
-const BRONZE = 0xb58d47
 const GOLD = 0xdba942
-const CLOCK_FACE = 0xf9f6ee
 
 let _glassMat = null
 export function cathedralGlassMat() {
@@ -215,18 +213,6 @@ function sideButtress(solid, x, zWall, side) {
   )
 }
 
-// Small pitched dormer / roof lucarne on the steep main roof slope
-function roofDormer(solid, x, side, naveW, eavesY, roofH) {
-  const zMid = side * (naveW * .26)
-  const roofAtZ = eavesY + roofH * (1 - Math.abs(zMid) / (naveW / 2))
-  const w = 2.0, h = 2.2, d = 2.6
-  solid.push(
-    part(box(w, h, d), ROOF_TRIM, { x, y: roofAtZ - 1.1, z: zMid }),
-    part(box(w - .5, h * .55, .18), WOOD_DARK, { x, y: roofAtZ - .6, z: zMid + side * (d / 2 + .04) }),
-    part(gable(d + .4, w + .5, 1.35, .15), ROOF_DARK, { x, y: roofAtZ + h - 1.12, z: zMid, ry: Math.PI / 2 }),
-  )
-}
-
 function buildMainCathedral() {
   const solid = []
   const glass = []
@@ -276,12 +262,8 @@ function buildMainCathedral() {
     }
   }
 
-  // 4. Steep medieval dark-shingle roof + eaves overhang + dormers + gable crosses
+  // 4. Steep medieval dark-shingle roof + eaves overhang + gable crosses
   solid.push(...pitchedRoof(L, W, RH, .9, 1.15, .58, ROOF_DARK, { y: H }))
-  for (const dx of [-10, 8]) {
-    roofDormer(solid, dx, 1, W, H, RH)
-    roofDormer(solid, dx, -1, W, H, RH)
-  }
   solid.push(
     ...gableCross(-halfL - .1, H + RH + .25, 0, 1.05, 'x'),
     ...gableCross(halfL + .1, H + RH + .25, 0, .95, 'x'),
@@ -300,21 +282,25 @@ function buildMainCathedral() {
     part(cbox(.95, .65, vergeL), BRICK_DARK, { x: -halfL - .35, y: H + RH / 2 + .18, z: halfW / 2 + .1, rx: slopeAng }),
     part(cbox(.95, .65, vergeL), BRICK_DARK, { x: -halfL - .35, y: H + RH / 2 + .18, z: -halfW / 2 - .1, rx: -slopeAng }),
   )
-  // Master of Pernå whitewashed recessed brick ornamentation on West Gable:
-  // - Central Latin cross niche high in the peak
-  crossNiche(solid, { x: -halfL - .4, y: H + 8.9, z: 0, h: 4.9, armW: 3.1, stemW: .86, dir: -1, axis: 'x' })
-  // - Flanking circular medallions
-  roseMedallion(solid, null, { x: -halfL - .4, y: H + 9.4, z: 2.9, r: .82, dir: -1, axis: 'x' })
-  roseMedallion(solid, null, { x: -halfL - .4, y: H + 9.4, z: -2.9, r: .82, dir: -1, axis: 'x' })
-  // - Middle tier of 5 stepped Gothic blind lancet arches following the gable pitch
-  blindLancet(solid, { x: -halfL - .4, y: H + 3.0, z: 0, w: 1.65, h: 5.1, dir: -1, axis: 'x' })
-  for (const sz of [-1, 1]) {
-    blindLancet(solid, { x: -halfL - .4, y: H + 3.0, z: sz * 2.65, w: 1.45, h: 4.5, dir: -1, axis: 'x' })
-    blindLancet(solid, { x: -halfL - .4, y: H + 2.8, z: sz * 5.2, w: 1.3, h: 3.5, dir: -1, axis: 'x' })
+  // Long white cross through the arcade, paired quatrefoils and the
+  // continuous white band of brick rings seen from the river.
+  const faceX = -halfL - .55
+  const white = (z, y, w, h, out = .04) => solid.push(part(box(.09, h, w), NICHE_WHITE, { x: faceX - out, y: H + y, z }))
+  white(0, .35, .48, 13.2)
+  white(0, 7.8, 9.2, .34, .06)
+  white(0, .3, 17.4, 1.32, .02)
+  for (let i = -5; i <= 5; i++) {
+    const z = i * 1.51
+    solid.push(part(new THREE.TorusGeometry(.56, .122, 4, 12), BRICK_DARK, { x: faceX - .085, y: H + .96, z, ry: Math.PI / 2 }))
   }
-  // - Lower blind-arcade frieze across the base of the brick gable (7 twin-rhythm niches)
-  for (const nz of [-7.5, -5.0, -2.5, 0, 2.5, 5.0, 7.5]) {
-    blindLancet(solid, { x: -halfL - .4, y: H + .65, z: nz, w: 1.1, h: 1.7, dir: -1, axis: 'x' })
+  for (const sign of [-1, 1]) {
+    white(sign * 4.36, 7.58, .24, .8)
+    for (const [offset, y] of [[0, 10.1], [0, 9.1], [-.55, 9.6], [.55, 9.6]]) {
+      solid.push(part(disc(.59, .1, 12), NICHE_WHITE, { x: faceX - .06, y: H + y, z: sign * (2.18 + offset), rz: Math.PI / 2 }))
+    }
+    for (const [z, w, h] of [[1.52, .94, 5.24], [3.18, .94, 5.24], [4.78, .8, 5.04], [5.56, .8, 3.73], [6.34, .8, 2.46]]) {
+      solid.push(part(lancetShape(w, h, .12, 'x'), NICHE_WHITE, { x: faceX - .05, y: H + 2.05, z: sign * z }))
+    }
   }
   // - Grand West Portal & Rose Wheel Window on the lower whitewashed west facade
   roseMedallion(solid, glass, { x: -halfL - .1, y: 10.6, z: 0, r: 1.65, dir: -1, axis: 'x' })
@@ -398,6 +384,23 @@ function buildMainCathedral() {
     gothicWindow(solid, glass, { x: sx, y: 3.6, z: szBack, w: 1.6, h: 3.6, side: -1, axis: 'z' })
   }
 
+  // Granite courses with dark coping and taller white gateposts.
+  for (const { x, z, w, d } of CHURCH_WALLS) {
+    solid.push(part(box(w, 4.14, d), PLINTH, { x, y: -3, z }),
+      part(box(w + .13, .18, d + .13), PLINTH_DARK, { x, y: 1.14, z }))
+    const along = w > d, n = Math.round(Math.max(w, d) / 1.65)
+    for (let i = 0; i < n; i++) {
+      const t = (i + .5) / n - .5
+      solid.push(part(box(along ? w / n - .06 : .84, .45, along ? .84 : d / n - .06),
+        i % 2 ? 0x908a80 : 0x85817c, { x: x + (along ? w * t : 0), y: .62, z: z + (along ? 0 : d * t) }))
+    }
+  }
+  for (const [x, z] of [[-27, -3.5], [-27, 3.5], [-15.5, 19], [-9.5, 15], [-13, -12.5], [-9, -15]]) {
+    solid.push(part(box(1.3, 4.35, 1.3), STONE_WHITE, { x, y: -2, z }),
+      part(box(1.56, .24, 1.56), ROOF_TRIM, { x, y: 2.35, z }),
+      part(cyl(.14, 1.13, .64, 4), ROOF_DARK, { x, y: 2.59, z, ry: Math.PI / 4 }))
+  }
+
   const g = new THREE.Group()
   g.name = 'cathedralBody'
   g.add(mesh(merge(solid), MAT.vc))
@@ -441,77 +444,61 @@ function buildBellTower() {
     const bw = rot === 'z' ? 1.05 : .24, bd = rot === 'z' ? .24 : 1.05
     solid.push(
       part(box(bw + .45, 2.5, bd + .45), STONE_TRIM, { x: wx, y: 4.1, z: wz }),
-      part(box(bw, 2.0, bd), WOOD_DARK, { x: wx + nx * .14, y: 4.35, z: wz + nz * .14 }),
+      part(box(bw, 2.0, bd), WOOD_DARK, { x: wx + nx * .28, y: 4.35, z: wz + nz * .28 }),
     )
   }
-  // Four prominent round white-and-gold tower clock faces (kellotaulut) on the upper whitewashed stone walls
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 2
-    const cx = Math.sin(a), cz = Math.cos(a)
-    const clX = cx * (hz + .14), clZ = cz * (hz + .14), clY = 9.45
-    const rot = i % 2 === 0 ? { rx: Math.PI / 2 } : { rz: Math.PI / 2 }
-    solid.push(
-      part(disc(1.52, .22, 16), GOLD, { x: clX, y: clY, z: clZ, ...rot }),
-      part(disc(1.36, .26, 16), IRON, { x: clX + cx * .02, y: clY, z: clZ + cz * .02, ...rot }),
-      part(disc(1.22, .30, 16), CLOCK_FACE, { x: clX + cx * .04, y: clY, z: clZ + cz * .04, ...rot }),
-      // Clock hands (10:10) + center boss
-      part(cbox(i % 2 === 0 ? .13 : .10, .92, i % 2 === 0 ? .10 : .13), IRON, { x: clX + cx * .20, y: clY + .28, z: clZ + cz * .20 }),
-      part(cbox(i % 2 === 0 ? .72 : .10, .12, i % 2 === 0 ? .10 : .72), IRON, { x: clX + cx * .20 + (i % 2 === 0 ? .24 : 0), y: clY + .08, z: clZ + cz * .20 + (i % 2 === 0 ? 0 : .24) }),
-      part(disc(.14, .34, 8), GOLD, { x: clX + cx * .06, y: clY, z: clZ + cz * .06, ...rot }),
-    )
-  }
-
-  // 3. Flared 18th-century dark-shingle roof skirt transitioning square stone base to octagonal belfry
-  solid.push(
-    part(cyl(5.1, 8.2, 2.4, 4), ROOF_DARK, { y: 12.6, ry: Math.PI / 4 }),
-    part(cyl(4.2, 5.3, 2.4, 4), ROOF_TRIM, { y: 14.9, ry: Math.PI / 4 }),
-    // White moulded transition collar
-    part(cyl(4.35, 4.5, .42, 8), STONE_WHITE, { y: 17.1, ry: Math.PI / 8 }),
-  )
-
-  // 4. Octagonal whitewashed 18th-century timber belfry stage (y = 17.4..23.2)
-  const bR = 3.95, bH = 5.6
-  solid.push(
-    part(cyl(bR, bR, bH, 8), STONE_WHITE, { y: 17.4, ry: Math.PI / 8 }),
-    // Classical overhanging cornice ring above belfry
-    part(cyl(bR + .65, bR + .35, .55, 8), STONE_TRIM, { y: 22.8, ry: Math.PI / 8 }),
-  )
-  // 8 corner pilasters on the octagonal belfry
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8
-    solid.push(part(box(.42, bH + .1, .42), STONE_TRIM, { x: Math.cos(a) * (bR + .05), y: 17.4, z: Math.sin(a) * (bR + .05), ry: -a }))
-  }
-  // 4 tall arched louvered sound openings (ljudgluggar) with bronze church bells visible inside + 4 round clock faces
-  const faceR = bR * Math.cos(Math.PI / 8)
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 2
-    const cx = Math.sin(a), cz = Math.cos(a)
-    const ox = cx * (faceR + .06), oz = cz * (faceR + .06)
-    const lx = cx * (faceR + .18), lz = cz * (faceR + .18)
-    // Dark recessed arched sound opening + white surround
-    solid.push(
-      part(box(2.2, 3.6, .24), STONE_TRIM, { x: ox, y: 18.0, z: oz, ry: a }),
-      part(box(1.65, 3.1, .28), WOOD_DARK, { x: lx, y: 18.2, z: lz, ry: a }),
-    )
-    // Horizontal timber louver slats
-    for (let s = 0; s < 4; s++) {
-      solid.push(part(box(1.55, .14, .22), ROOF_TRIM, { x: cx * (faceR + .26), y: 18.5 + s * .55, z: cz * (faceR + .26), ry: a }))
+  // Copper roof of the bell chamber. Its four gabled sound openings project
+  // through the dome, below the much narrower clock lantern.
+  const copper = 0x417064, seam = 0x31534e
+  const tiers = (profile, sides) => {
+    for (let i = 1; i < profile.length; i++) {
+      const [y, r] = profile[i - 1], [top, rt] = profile[i]
+      solid.push(part(cyl(rt, r, top - y, sides), copper, { y, ry: Math.PI / sides }))
     }
-    // Glinting bronze bell suspended inside upper arch
-    solid.push(part(cone(.45, .75, 8), BRONZE, { x: cx * (faceR - .1), y: 20.3, z: cz * (faceR - .1) }))
+  }
+  solid.push(part(cyl(7.9, 8.45, .8, 4), seam, { y: 12.6, ry: Math.PI / 4 }))
+  tiers([[13.2, 6.15], [14, 5.75], [16.4, 5.38], [18, 4.7], [19, 3.75], [19.6, 2.45]], 12)
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2, dx = Math.sin(a), dz = Math.cos(a)
+    const at = (depth, y) => ({ x: dx * depth, y, z: dz * depth, ry: a })
+    solid.push(
+      part(box(3, 3.45, 2.1), STONE_WHITE, at(4.65, 13.35)),
+      part(box(2.54, 3.24, .12), WOOD_DARK, at(5.71, 13.37)),
+      part(gableTri(3.2, 1.65, 2.4, 'z'), copper, at(4.62, 16.8)),
+      part(gableTri(2.94, 1.5, .12, 'z'), STONE_WHITE, at(5.84, 16.8)),
+      part(gableTri(2.24, 1.12, .12, 'z'), WOOD_DOOR, at(5.92, 16.8)),
+    )
+    for (let j = 0; j < 5; j++) solid.push(part(box(2.48, .1, .14), ROOF_TRIM, at(5.8, 13.7 + j * .55)))
   }
 
-  // 5. Tiered Baroque dark octagonal cupola, lantern collar, slender spire, gilded orb & tall wrought-iron cross
+  // Dark dials with a gilt rim on the white, chamfered clock stage.
+  solid.push(part(cyl(2.53, 2.53, 3.45, 8), STONE_WHITE, { y: 19.55, ry: Math.PI / 8 }))
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2, dx = Math.sin(a), dz = Math.cos(a)
+    const face = (r, depth, color) => part(disc(r, .1, 24), color, { x: dx * depth, y: 21.3, z: dz * depth, ...(
+      i % 2 ? { rz: Math.PI / 2 } : { rx: Math.PI / 2 }) })
+    solid.push(face(1.43, 2.42, GOLD), face(1.28, 2.5, IRON))
+    const mark = (angle, distance, length, width) => {
+      const u = Math.sin(angle) * distance
+      const bar = cbox(width, length, .08).rotateZ(-angle)
+      solid.push(part(bar, GOLD, { x: dx * 2.58 + dz * u, z: dz * 2.58 - dx * u, y: 21.3 + Math.cos(angle) * distance, ry: a }))
+    }
+    for (let j = 0; j < 12; j++) mark(j * Math.PI / 6, 1.1, .23, .09)
+    mark(-1, .32, .78, .12)
+    mark(1, .46, 1.04, .09)
+  }
+
+  // Swept copper crown, gilded ball and weathercock.
+  tiers([[22.95, 3.45], [24.3, 2.54], [25.65, 2.06], [27.4, 2.22],
+    [28.65, 2.05], [29.65, 1.54], [30.8, .54], [32, .14]], 12)
   solid.push(
-    part(cyl(3.2, 4.85, 2.3, 8), ROOF_DARK, { y: 23.3, ry: Math.PI / 8 }),
-    part(cyl(1.65, 3.35, 2.4, 8), ROOF_TRIM, { y: 25.5, ry: Math.PI / 8 }),
-    part(cyl(1.75, 1.75, .45, 8), ROOF_COPPER, { y: 27.8, ry: Math.PI / 8 }),
-    part(cone(1.55, 3.8, 8), ROOF_DARK, { y: 28.2, ry: Math.PI / 8 }),
-    // Gilded copper finial orb + tall cross spire
-    part(ball(.55, 1), GOLD, { y: 32.1 }),
-    part(cyl(.13, .16, 4.2, 6), IRON, { y: 32.3 }),
-    part(box(2.5, .24, .24), IRON, { y: 35.1 }),
-    part(box(.24, .24, 2.5), IRON, { y: 35.1 }),
+    part(ball(.45, 1), GOLD, { y: 32.2 }),
+    part(cyl(.06, .09, 3.4, 6), IRON, { y: 32 }),
+    part(ball(.48, 1), GOLD, { x: -.3, y: 33.4, sz: .28 }),
+    part(ball(.27, 1), GOLD, { x: -.76, y: 33.97, sz: .5 }),
+    part(cbox(.22, .7, .12), GOLD, { x: -.63, y: 33.76, rz: .36 }),
+    part(cbox(.82, .42, .16), GOLD, { x: .27, y: 33.65, rz: .58 }),
+    part(ball(.17, 1), GOLD, { y: 35.4 }),
   )
 
   const g = new THREE.Group()

@@ -44,6 +44,7 @@ import { CATHEDRAL_HILL } from '../src/world/props.js'
 import { GLOBE_AT } from '../src/world/globeplan.js'
 import { HAMMARS } from '../src/world/flood.js'
 import { cutOut, sinks } from '../src/world/cuts.js'
+import { oldTownLanes } from '../src/world/oldstreets.js'
 import { laneList, laneIndex } from '../src/world/lanes.js'
 import { motorwayOf } from '../src/world/motorway.js'
 import { mapLimits, townAt, HEAVY } from '../src/world/speeds.js'
@@ -64,6 +65,11 @@ export function buildMain({ actions = [] } = {}) {
   const places = file(meta.places, f => {
     const p = JSON.parse(readFileSync(f, 'utf8'))
     placeHamari(p.game)
+    if (p.game.cathedral) {
+      p.sites.cathedral = [...CATHEDRAL_HILL]
+      p.game.cathedral = CATHEDRAL_HILL.slice(0, 2)
+      p.rooms.cathedral = 25
+    }
     return p
   })
   useGamePlaces(S, structuredClone(places.game ?? {}))
@@ -112,7 +118,8 @@ export function buildMain({ actions = [] } = {}) {
   roadSurface(L)
   const cutNames = new Set(cuts.flatMap(c => c.names))
   const cutIds = new Set(L.roads.filter(r => cutNames.has(r.name)).map(r => r.id))
-  L.laneD = laneIndex(clipLanes(laneList(file(meta.lanes, f => JSON.parse(readFileSync(f, 'utf8')))))).dist
+  const lanes = laneList(file(meta.lanes, f => JSON.parse(readFileSync(f, 'utf8'))))
+  L.laneD = laneIndex(clipLanes(oldTownLanes(lanes, CATHEDRAL_HILL))).dist
   // (what world/vehicles.js reads besides: the runway's height, and the fields: none here)
   Object.assign(L, { airH: levelPlot(natural).airH, fields: [] })
   return { S, meta, places, base, N, L, natural, water, laid, wholeNet, wholeWeight, cutIds }
@@ -151,10 +158,9 @@ function pictureWater(meta) {
 
 // the houses and places as index.js lays them out (townplan.js), Borgå's cathedral moved to its hill
 export function mainTown(M) {
-  const p = M.places, cat = p.sites?.cathedral
-  const places = cat ? { ...p, game: { ...p.game, cathedral: CATHEDRAL_HILL.slice(0, 2) }, sites: { ...p.sites, cathedral: [...CATHEDRAL_HILL] }, rooms: { ...p.rooms, cathedral: 25 } } : p
+  const places = M.places
   const hlist = file(M.meta.houses, f => JSON.parse(readFileSync(f, 'utf8')))
-  return planTown({ places, origCathedral: cat, hlist, water: pictureWater(M.meta), L: M.L, laidLots: M.laid, refPlan: planRefinery(), globeAt: oldAt(...GLOBE_AT) })
+  return planTown({ places, hlist, water: pictureWater(M.meta), L: M.L, laidLots: M.laid, refPlan: planRefinery(), globeAt: oldAt(...GLOBE_AT) })
 }
 
 // (each routes' kit and street planner, for the summoned vehicles' ways: mainBoard's infra.junctionRoutes)

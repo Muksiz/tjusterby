@@ -1,6 +1,9 @@
 // The old board's smaller props on the map (issue #183): where the boulders lie, the red storehouses
 // (strandbodar) on Borgå å's bank below the cathedral, Old Porvoo's historic quarter and hilltop cathedral
 // placement, and the road signs. No DOM, no three.js: places.js and scenery.js draw them.
+import { overlaps, toWorld } from './footprint.js'
+import { OLD_STREETS } from './oldstreets.js'
+import { laneIndex } from './lanes.js'
 import { rng } from './geo.js'
 
 // Enlarged Borgå Cathedral placement up on the open Kirkkokallio hilltop in Old Porvoo, overlooking the river,
@@ -30,159 +33,88 @@ export function cathedralClearances(site) {
 const OLD_WALLS = [0xdca644, 0x9a2e23, 0xe7cc74, 0xc45c3c, 0xede3cb, 0x8c9e82, 0xd49284, 0xd8c39b]
 const OLD_ROOFS = [0x303439, 0x6b352a, 0x3f454b, 0x2c2a29, 0x485e55]
 
-// Plan the historic Old Porvoo (Gamla Borgå) buildings around Cathedral Hill:
-// - Removes any map houses colliding with the moved, enlarged cathedral or its bell tower
-// - Converts map houses (including modern flat-roofed concrete blocks) inside OLD_PORVOO_ZONE into authentic
-//   18th/19th-century Old Porvoo wooden townhouses and burgher mansions (leaving riverfront strandbodar alone)
-// - Places Lilla kyrkan (Pikkukirkko, the 1740 red wooden chapel) beside the cathedral and fills cozy wooden
-//   Old Porvoo houses along the slopes around Cathedral Hill where roads, water and footprints allow.
+// The baked zone still governs the district styles in rehouse.js. On the main
+// board extend the wooden quarter uphill around Rådhustorget and east to the
+// next through street. Näse, across the river, keeps its own houses.
 export function planOldPorvoo({
-  site,
-  houses = [],
-  stores = [],
-  water = () => false,
-  roadD = () => 99,
-  railD = () => 99,
-  ok = () => true,
-  zone = OLD_PORVOO_ZONE,
-  seed = 17,
+  site, houses = [], stores = [], townhall,
+  water = () => false, roadD = () => 99, railD = () => 99,
+  laneD = laneIndex(OLD_STREETS).dist, ok = () => true,
+  zone = OLD_PORVOO_ZONE, seed = 17,
 }) {
-  const r = rng(seed)
-  const clears = cathedralClearances(site)
-  const gone = new Set()
-  const oldHouses = []
-  const storeSet = new Set(stores)
+  const r = rng(seed), clears = cathedralClearances(site), gone = new Set()
+  const oldHouses = [], placed = [...stores], plots = []
+  const hitsChurch = (x, z, rad) => clears.some(c => Math.hypot(c.x - x, c.z - z) < c.r + rad)
+  const inTown = (x, z) => (x >= 1696 || z < 272) && (Math.hypot(x - zone.x, z - zone.z) <= zone.r ||
+    (x >= 1675 && x <= 1831 && z >= 163 && z <= 282) || (x >= 1730 && x < 1760 && z > 330 && z < 372))
 
-  const hitsCathedral = (x, z, rad) => clears.some(c => Math.hypot(c.x - x, c.z - z) < c.r + rad)
-  const inZone = (x, z) => Math.hypot(x - zone.x, z - zone.z) <= zone.r
-
-  // 1. Remove houses colliding with the cathedral/bell tower, and convert houses inside Old Porvoo
   houses.forEach((h, i) => {
-    const rad = Math.hypot(h.w, h.d) / 2
-    if (hitsCathedral(h.x, h.z, rad + 1.5)) {
+    if (hitsChurch(h.x, h.z, Math.hypot(h.w, h.d) / 2 + 1.5) || inTown(h.x, h.z)) {
       gone.add(i)
-      return
-    }
-    if (storeSet.has(h) || !inZone(h.x, h.z)) return
-    // Keep houses on the west side of the river untouched (Old Porvoo is on the east bank)
-    if (h.x < 1696 && h.z > 272) return
-    gone.add(i)
-    if (h.kind === 'block') {
-      oldHouses.push({
-        style: 'mansion',
-        x: h.x, z: h.z,
-        w: Math.min(15.5, Math.max(10.5, h.w)),
-        d: Math.min(10.0, Math.max(6.8, h.d)),
-        h: Math.min(6.2, Math.max(4.9, h.h * .82)),
-        a: h.a,
-        wall: r.pick(OLD_WALLS),
-        roof: r.pick(OLD_ROOFS),
-      })
-    } else {
-      oldHouses.push({
-        style: 'townhouse',
-        x: h.x, z: h.z,
-        w: Math.max(6.2, h.w * 1.05),
-        d: Math.max(4.6, h.d * 1.04),
-        h: Math.max(3.3, Math.min(4.1, h.h * 1.08)),
-        a: h.a,
-        wall: h.kind === 'red' ? 0x9a2e23 : r.pick(OLD_WALLS),
-        roof: r.pick(OLD_ROOFS),
-        rh: h.d * r.range(.56, .66),
-      })
-    }
+      plots.push(h)
+    } else if (Math.abs(h.x - zone.x) < 140 && Math.abs(h.z - zone.z) < 140) placed.push(h)
   })
 
-  // If wider streets reduced the number of apartment blocks inside Old Porvoo, promote the largest converted
-  // townhouses (with room to spare from roads) into burgher mansions so the historic quarter keeps at least 4.
-  const mansions = oldHouses.filter(h => h.style === 'mansion').length
-  if (mansions < 4) {
-    const cands = oldHouses.filter(h => h.style === 'townhouse' && roadD(h.x, h.z) > 6.5)
-      .sort((a, b) => b.w * b.d - a.w * a.d)
-    for (const m of cands.slice(0, 4 - mansions)) {
-      m.style = 'mansion'
-      m.w = Math.min(13.5, Math.max(9.5, m.w))
-      m.d = Math.min(8.5, Math.max(6.2, m.d))
-      m.h = Math.min(5.8, Math.max(4.9, m.h * 1.25))
-      delete m.rh
+  function fit(b) {
+    const { x, z, w, d } = b, rad = Math.hypot(w, d) / 2
+    if (hitsChurch(x, z, rad) || roadD(x, z) < 2.5 || railD(x, z) < 8 + rad || water(x, z)) return false
+    if (b.style !== 'hall' && !ok(x, z, rad)) return false
+    for (const p of placed) {
+      if (Math.abs(p.x - x) < 24 && Math.abs(p.z - z) < 24 && overlaps(p, b, 1)) return false
     }
-  }
-
-  // Track occupied footprints (remaining map houses + converted Old Porvoo houses + riverfront stores)
-  const placed = []
-  houses.forEach((h, i) => {
-    if (!gone.has(i)) placed.push({ x: h.x, z: h.z, r: Math.hypot(h.w, h.d) / 2 })
-  })
-  for (const h of oldHouses) placed.push({ x: h.x, z: h.z, r: Math.hypot(h.w, h.d) / 2 })
-  for (const s of stores) placed.push({ x: s.x, z: s.z, r: Math.hypot(s.w, s.d) / 2 })
-
-  const canPlace = (x, z, w, d, a, gap = 2.6) => {
-    const rad = Math.hypot(w, d) / 2
-    if (hitsCathedral(x, z, rad + 1.5)) return false
-    if (!ok(x, z, rad)) return false
-    if (railD(x, z) < 10 + rad) return false
-    if (roadD(x, z) < 3.6 + rad * .75) return false
-    const c = Math.cos(a), s = Math.sin(a)
-    for (const [u, v] of [[0, 0], [-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]]) {
-      const px = x + u * w * c + v * d * s, pz = z - u * w * s + v * d * c
-      if (water(px, pz) || roadD(px, pz) < 2.8) return false
+    // Sample both eaves and the middle. A street can bend under a corner
+    // even when the centre is well clear.
+    for (const u of [-.5, -.25, 0, .25, .5]) for (const v of [-.5, 0, .5]) {
+      const [px, pz] = toWorld(b, u * w, v * d)
+      if (water(px, pz) || roadD(px, pz) < .7 || laneD(px, pz) < .45) return false
     }
-    for (const p of placed) if (Math.hypot(p.x - x, p.z - z) < p.r + rad + gap) return false
+    oldHouses.push(b)
+    if (b.style === 'chapel') {
+      const [cx, cz] = toWorld(b, -1.3, 0)
+      placed.push({ ...b, x: cx, z: cz, w: w + 2.6 })
+    } else placed.push(b)
     return true
   }
 
-  // 2. Place Lilla kyrkan (Pikkukirkko, 1740 red wooden chapel) beside the cathedral courtyard
+  if (townhall) fit({ style: 'hall', x: townhall[0], z: townhall[1], w: 14.8, d: 7.6, h: 6.6, a: 0, wall: 0xd9896c, roof: 0x39393b })
   if (site) {
-    const chapelCandidates = [
-      [-18, -32], [-28, -26], [-34, -14], [12, 34], [28, 24],
-    ]
-    for (const [lx, lz] of chapelCandidates) {
-      const [cx, cz] = localToWorld(site, lx, lz)
-      const cw = 11.5, cd = 6.8, ca = site[2]
-      if (canPlace(cx, cz, cw, cd, ca, 2.2)) {
-        oldHouses.push({ style: 'chapel', x: +cx.toFixed(2), z: +cz.toFixed(2), w: cw, d: cd, h: 4.8, a: ca, wall: 0x9b2c22, roof: 0x2d3035 })
-        placed.push({ x: cx, z: cz, r: Math.hypot(cw, cd) / 2 })
-        break
+    const [x, z] = localToWorld(site, -18, -32)
+    fit({ style: 'chapel', x, z, w: 11.5, d: 6.8, h: 4.8, a: site[2], wall: 0x9b2c22, roof: 0x2d3035 })
+  }
+  // Keep the larger merchant plots where the new streets leave room.
+  for (const b of plots) if (b.kind === 'block') {
+    fit({ style: 'mansion', x: b.x, z: b.z, a: b.a, w: Math.min(Math.max(9, b.w), 14), d: Math.min(Math.max(6, b.d), 8),
+      h: 5.8, wall: r.pick(OLD_WALLS), roof: r.pick(OLD_ROOFS) })
+  }
+
+  // Pack each side from the same corner. The +z facade and its steps face
+  // the lane, with the smaller single-storey houses up the side alleys.
+  for (const { pts, w: width } of OLD_STREETS) {
+    for (let i = 1; i < pts.length; i++) {
+      const [x, z] = pts[i - 1], dx = pts[i][0] - x, dz = pts[i][1] - z
+      const len = Math.hypot(dx, dz)
+      for (const side of [-1, 1]) {
+        const a = Math.atan2(-dz, dx) + (side < 0 ? Math.PI : 0)
+        for (let t = 0; t + 6 < len;) {
+          const large = width >= 3 && len - t > 11 && r() < .32
+          const w = Math.min(len - t, large ? r.range(10.4, 12.6) : r.range(6.4, 9.2))
+          const d = large ? 6.5 : r.range(4.4, 5.2)
+          const setback = side * ((width + d) / 2 + r.range(.86, 1.16))
+          const along = t + w / 2
+          const b = { style: large ? 'mansion' : 'townhouse', w, d, a,
+            x: x + (dx * along + dz * setback) / len, z: z + (dz * along - dx * setback) / len,
+            h: large ? r.range(5.5, 6.2) : r.range(3.35, 4.1),
+            wall: r.pick(OLD_WALLS), roof: r.pick(OLD_ROOFS), street: true }
+          t += fit(b) ? w + r.range(1.05, 1.6) : 1.5
+        }
       }
     }
   }
-
-  // 3. Fill cozy Old Porvoo wooden townhouses along the slopes around Cathedral Hill & lower Old Porvoo lanes
-  const baseA = site ? site[2] : .35
-  const rings = [
-    // Hillside ring framing Cathedral Hill, Lilla kyrkan & the bell tower
-    { r0: 34, r1: 52, n: 26, cx: site?.[0] ?? zone.x, cz: site?.[1] ?? zone.z },
-    // Outer historic Old Porvoo slopes toward the riverfront & surrounding streets
-    { r0: 48, r1: 72, n: 32, cx: site?.[0] ?? zone.x, cz: site?.[1] ?? zone.z },
-    // Lower Old Porvoo bank below the bell tower (where the old small church model stood)
-    { r0: 8, r1: 30, n: 16, cx: 1732, cz: 292 },
-  ]
-  for (const ring of rings) {
-    for (let i = 0; i < ring.n; i++) {
-      const ang = (i / ring.n) * Math.PI * 2 + r.range(-.18, .18)
-      const dist = r.range(ring.r0, ring.r1)
-      const x = ring.cx + Math.cos(ang) * dist
-      const z = ring.cz + Math.sin(ang) * dist
-      if (!inZone(x, z) || x < 1702) continue
-      const isLarger = r() < .24
-      const w = isLarger ? r.range(8.2, 10.0) : r.range(6.2, 7.8)
-      const d = isLarger ? r.range(5.4, 6.2) : r.range(4.5, 5.4)
-      const h = isLarger ? r.range(3.8, 4.5) : r.range(3.2, 3.8)
-      const a = baseA + (r() < .5 ? 0 : Math.PI / 2) + r.range(-.14, .14)
-      if (!canPlace(x, z, w, d, a, 2.5)) continue
-      oldHouses.push({
-        style: 'townhouse',
-        x: +x.toFixed(2), z: +z.toFixed(2),
-        w: +w.toFixed(2), d: +d.toFixed(2), h: +h.toFixed(2),
-        a: +a.toFixed(3),
-        wall: r.pick(OLD_WALLS),
-        roof: r.pick(OLD_ROOFS),
-        rh: +(d * r.range(.56, .66)).toFixed(2),
-      })
-      placed.push({ x, z, r: Math.hypot(w, d) / 2 })
-    }
+  // The perimeter also fronts the existing roads beyond the cobbles.
+  for (const b of plots) if (b.kind !== 'block') {
+    fit({ style: 'townhouse', x: b.x, z: b.z, a: b.a, w: Math.min(b.w, 10), d: Math.min(b.d, 6),
+      h: r.range(3.35, 4.1), wall: r.pick(OLD_WALLS), roof: r.pick(OLD_ROOFS) })
   }
-
   return { oldHouses, gone, clears }
 }
 
@@ -202,36 +134,54 @@ export function planRocks(rect, { sdf, roadD, railD, free, field }, { n = 1500, 
 }
 
 // A storehouse's footprint and look (the board's, world/towns.js: kind 'red', its long side along the river)
-export const STORE = { w: 6.4, d: 8.6, h: 5.4, rh: 4.2 }
+export const STORE = { w: 6.4, d: 8.6 }
 const ROOFS = [0x4a4645, 0x5a3a32, 0x3f4446]
 
-// The red storehouses on the river's east bank, in a row from z0 to z1 (every STORE.d, a little gap between): at each,
-// the river looked for within `reach` of where the last was found (x0 to start), and the storehouse set on the first
-// dry ground east of it. water(x, z); ok(x, z, r): room for a building of radius r there (no road, rail, place).
-// houses: the map's ([{ kind, x, z, w, d }]): a small house on the bank where a storehouse goes gives way to it (they
-// are the storehouses there, as the map has them, but drawn as any house); a block of flats keeps its place.
-// Returns { stores: [{ kind: 'red', style: 'storehouse', x, z, w, d, h, a, wall, roof, rh }],
-// gone: the indices of the houses they replace }.
-export function shoreStores({ water, ok, x0, z0, z1, houses = [], reach = 24, step = STORE.d + .4, seed = 5 }) {
-  const r = rng(seed), stores = [], gone = new Set(), R = Math.hypot(STORE.w, STORE.d) / 2
-  const dry = (x, z) => [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].every(([u, v]) => !water(x + u * STORE.w / 2, z + v * STORE.d / 2))
-  const under = (x, z) => houses.map((o, i) => [o, i]).filter(([o]) => Math.hypot(o.x - x, o.z - z) < R + Math.max(o.w, o.d) / 2 + 1)
-  let xc = x0
-  for (let z = z0; z <= z1; z += step) {
-    // the river's east bank: the east-most water near the last one found, on a run of water from there
-    let east = null
-    for (let x = xc - reach; x <= xc + reach; x += .5) if (water(x, z)) east = x
-    if (east == null) continue
-    xc = east
-    // the first spot clear of the water east of it, right on the bank
-    let x = east + STORE.w / 2 + .5
-    while (x < east + 14 && !dry(x, z)) x += .5
-    if (!dry(x, z) || !ok(x, z, R)) continue
-    const hit = under(x, z)
-    if (hit.some(([o]) => o.kind === 'block')) continue
-    for (const [, i] of hit) gone.add(i)
-    // Keep the projecting eaves within each store's half of the .4-unit gap.
-    stores.push({ kind: 'red', style: 'storehouse', x, z, w: STORE.w, d: STORE.d, h: STORE.h, a: r.range(-.008, .008), wall: 0xa33326, roof: r.pick(ROOFS), rh: STORE.rh })
+// The loading ends follow the bank. The quay can cantilever over the last
+// pixel of water, keeping the buildings in line even at the sharp bend.
+// [x, z, turn, depth into bank, width along bank] at game scale.
+export const STRANDBODAR = [
+  [1680, 266, 1.36, 6, 7.5], [1688, 269.1, 1.56, 6.4, 6.4],
+  [1696.5, 270.6, 1.06, 6, 6.8], [1703.8, 277, .61, 5.4, 7.5],
+  [1708.8, 284, .61, 5.4, 8.5], [1714, 291.4, .61, 5.2, 8],
+  [1720.5, 298, .49, 5.2, 7.1], [1722, 307.6, .05, 6.4, 7.3],
+  [1719, 318, .48, 6.4, 8.4],
+  // Downstream of Mannerheimgatan
+  [1735, 343.2, .53, 6.4, 7.3], [1739.4, 350.6, .53, 7, 8.8],
+  [1745, 358.3, .53, 6.4, 7.6], [1748.5, 366, .53, 6, 8.2],
+]
+
+// Give the wooden warehouses priority over ordinary houses on the bank.
+// On an unsurveyed bank follow the eastern edge of the water from x0.
+export function shoreStores({ water, ok, x0, z0, z1, houses = [], reach = 24, step = STORE.d + .4, seed = 5, quay }) {
+  const r = rng(seed), stores = [], gone = new Set()
+  const plots = quay ?? []
+  if (!quay) {
+    let xc = x0
+    for (let z = z0; z <= z1; z += step) {
+      let east = null
+      for (let x = xc - reach; x <= xc + reach; x += .5) if (water(x, z)) east = x
+      if (east == null) continue
+      xc = east
+      let x = east + STORE.w / 2 + .5
+      const dry = () => [-1, 0, 1].every(v => !water(x - STORE.w / 2, z + v * STORE.d / 2))
+      while (x < east + 14 && !dry()) x += .5
+      if (dry()) plots.push([x, z, 0, STORE.w, STORE.d])
+    }
+  }
+  for (const [x, z, a, w, d] of plots) {
+    const b = { x, z, a, w, d }
+    if (!ok(x, z, Math.hypot(w, d) / 2) || water(x, z)) continue
+    if (quay && !water(...toWorld(b, -w / 2 - 2, 0))) continue
+    const hit = []
+    for (let i = 0; i < houses.length; i++) {
+      const o = houses[i]
+      if (Math.abs(o.x - x) < 24 && Math.abs(o.z - z) < 24 && overlaps(b, o, .65)) hit.push(i)
+    }
+    if (!quay && hit.some(i => houses[i].kind === 'block')) continue
+    for (const i of hit) gone.add(i)
+    stores.push({ ...b, kind: 'red', style: 'storehouse', h: r.range(4.5, 5.6),
+      wall: r.pick([0xa33326, 0xb93e2e, 0x912d21]), roof: r.pick(ROOFS), rh: d * r.range(.30, .41) })
   }
   return { stores, gone }
 }

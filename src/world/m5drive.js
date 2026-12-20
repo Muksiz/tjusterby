@@ -2,8 +2,8 @@
 // 3.0L turbo inline-6 (fixed Sport), in real units. 8-speed automatic/manual (R toggles, starts automatic),
 // with Q/E cruise control (−/+) in automatic, Q/E paddle shift down/up in manual, and DSC/VSC on V.
 // No DOM, no three.js.
-// M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.5 s, 0–200 in ~10.75 s, top speed 376 km/h (just into 8th).
-// GR Supra 3.0 figures: 0–100 km/h in ~4.0 s (launch), 0–200 in ~13.7 s, top speed 325 km/h.
+// M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.5 s, 0–200 in ~10.75 s, top speed 380 km/h (just into 8th).
+// GR Supra 3.0 figures: 0–100 km/h in ~4.0 s (launch), 0–200 in ~13.7 s, top speed 340 km/h.
 export const RATIOS = [5.0, 3.2, 2.143, 1.72, 1.313, 1.0, .823, .64]
 export const SUPRA_RATIOS = [4.714, 3.143, 2.106, 1.667, 1.285, 1.0, .839, .667]
 export const DSC = ['DSC ON', 'DSC OFF']
@@ -15,7 +15,7 @@ const SUPRA_SHIFT = [.142, .128, .118, .11, .104, .098, .094]
 export const M5 = {
   id: 'm5', hybrid: true, ratios: RATIOS, shiftTimes: SHIFT, dscModes: DSC,
   shiftScale: .99, rise: 3.2, shiftBase: 3050, kickWait: .14, exhaustGain: 1,
-  top: 376, final: 3.15, wheel: 2.32, idle: 750, redline: 7200, shiftUp: 7000, kickdown: 6300, downIdle: 1600,
+  top: 380, final: 3.15, wheel: 2.32, idle: 750, redline: 7200, shiftUp: 7000, kickdown: 6300, downIdle: 1600,
   downBrake: 2800, launch: 3200, settle: .3, overrun: 2.1,
   // Torque/power curve anchors (RPM): off-boost ramp -> flat torque plateau -> peak power -> slight top-end taper
   spoolEnd: 2400, minTorque: .40, plateauEnd: 4750, powerPeak: 5450, taperStart: 6650, rpmBase: 4950, motorBase: 4900,
@@ -27,7 +27,7 @@ export const M5 = {
 export const SUPRA = {
   id: 'supra', hybrid: false, ratios: SUPRA_RATIOS, shiftTimes: SUPRA_SHIFT, dscModes: SUPRA_DSC,
   shiftScale: 1, rise: 2.55, shiftBase: 2550, kickWait: .17, exhaustGain: 1.15,
-  top: 325, final: 3.15, wheel: 2.12, idle: 750, redline: 7000, shiftUp: 6750, kickdown: 6000, downIdle: 1550,
+  top: 340, final: 3.15, wheel: 2.12, idle: 750, redline: 7000, shiftUp: 6750, kickdown: 6000, downIdle: 1550,
   downBrake: 2800, launch: 3200, settle: .24, overrun: 2.3,
   spoolEnd: 2300, minTorque: .35, plateauEnd: 4650, powerPeak: 5350, taperStart: 6450, rpmBase: 4900, motorBase: 0,
   mass: 1570, power: 218e3, grip: 8.02, roll: 175, drag: .23,
@@ -93,25 +93,13 @@ export function pull(kmh, pedal = 1, spec = M5, gear = 0) {
 
 export const CRUISE_MIN = 10
 export const CRUISE_STEP = 10
-const CRUISE_HOLD_DELAY = .22
-
-function clearCruiseHold(b) {
-  b.cruiseHold = 0
-  b.cruiseHoldT = 0
-  b.cruiseHeld = false
-  b.cruiseAcc = 0
-}
 
 export function cancelCruise(b) {
   b.cruise = 0
   b.cruiseI = 0
-  clearCruiseHold(b)
 }
 
-export function driveKeyClear(b) {
-  clearCruiseHold(b)
-}
-
+// One press of Q/E: a step down or up to the next 10 km/h (holding the key does nothing more)
 function cruiseTap(b, dir) {
   const S = drivetrain(b.spec)
   if (b.manual || b.kmh < -.5) return
@@ -145,70 +133,17 @@ export function driveKey(b, code, repeat = false) {
       b.manual = !b.manual
       b.shiftReq = 0
       if (b.manual) cancelCruise(b)
-      else clearCruiseHold(b)
     }
     return true
   }
   if (code === 'KeyQ' || code === 'KeyE') {
     if (repeat) return true
     const dir = code === 'KeyE' ? 1 : -1
-    if (b.manual) {
-      b.shiftReq = dir
-    } else {
-      b.cruiseHold = dir
-      b.cruiseHoldT = 0
-      b.cruiseHeld = false
-      b.cruiseAcc = 0
-    }
+    if (b.manual) b.shiftReq = dir
+    else cruiseTap(b, dir)
     return true
   }
   return false
-}
-
-export function driveKeyUp(b, code) {
-  if (code !== 'KeyQ' && code !== 'KeyE') return false
-  const dir = code === 'KeyE' ? 1 : -1
-  if (!b.manual && b.cruiseHold === dir) {
-    const wasHeld = b.cruiseHeld
-    clearCruiseHold(b)
-    if (!wasHeld) cruiseTap(b, dir)
-  }
-  return true
-}
-
-export function cruiseStep(b, dt) {
-  if (b.manual || !b.cruiseHold) {
-    if (b.cruiseHold) clearCruiseHold(b)
-    return
-  }
-  const S = drivetrain(b.spec)
-  if (b.kmh < -.5) { clearCruiseHold(b); return }
-  b.cruiseHoldT += dt
-  if (!b.cruiseHeld) {
-    if (b.cruiseHoldT < CRUISE_HOLD_DELAY) return
-    b.cruiseHeld = true
-    b.cruiseAcc = 0
-    if (b.cruise <= 0) {
-      const base = Math.round(Math.max(0, b.kmh))
-      if (b.cruiseHold > 0) b.cruise = Math.min(S.top, Math.max(CRUISE_MIN, base + 1))
-      else if (base >= CRUISE_MIN) b.cruise = Math.min(S.top, Math.max(CRUISE_MIN, base - 1))
-      else { clearCruiseHold(b); return }
-      b.cruiseI = 0
-    } else {
-      b.cruise = Math.max(CRUISE_MIN, Math.min(S.top, b.cruise + b.cruiseHold))
-    }
-    dt = b.cruiseHoldT - CRUISE_HOLD_DELAY
-    if (!(dt > 0)) return
-  }
-  // Smooth continuous ramp: starts at 12 km/h/s for 1 km/h accuracy, then accelerates to 120 km/h/s
-  const held = b.cruiseHoldT - CRUISE_HOLD_DELAY
-  const rate = 12 + Math.min(108, Math.max(0, held - .5) * 65)
-  b.cruiseAcc += rate * dt
-  const steps = Math.floor(b.cruiseAcc)
-  if (steps > 0 && b.cruise > 0) {
-    b.cruiseAcc -= steps
-    b.cruise = Math.max(CRUISE_MIN, Math.min(S.top, b.cruise + b.cruiseHold * steps))
-  }
 }
 
 export function cruisePedal(b, kmh, dt) {
@@ -235,7 +170,7 @@ export const createBox = (rnd = Math.random, spec = 'm5') => {
   const S = drivetrain(spec)
   return {
     spec: S.id, dsc: 0, manual: false, shiftReq: 0, kmh: 0,
-    cruise: 0, cruiseHold: 0, cruiseHoldT: 0, cruiseHeld: false, cruiseAcc: 0, cruiseI: 0,
+    cruise: 0, cruiseI: 0,
     kick: 0, corner: 0,
     charge: S.hybrid ? .8 : 0, boost: 0, motor: 0, regen: 0, cut: 0, shiftKick: 0,
     gear: 1, age: 1, rpm: S.idle, pedal: 0, load: 0, drive: 0, steadyDrive: 0, launch: false,

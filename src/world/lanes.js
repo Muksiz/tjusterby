@@ -12,6 +12,7 @@ export const KINDS = [
   { name: 'grus', w: 2.2, tex: 1 }, // a dirt road
   { name: 'infart', w: 1.5, tex: 1 }, // a dirt driveway
   { name: 'uppfart', w: 1.5, tex: 0 }, // a paved driveway
+  { name: 'grand', w: 2.15, tex: 2 }, // narrow cobbled alley
 ]
 export const KIND = Object.fromEntries(KINDS.map((k, i) => [k.name, i]))
 export const STRIPS = 3

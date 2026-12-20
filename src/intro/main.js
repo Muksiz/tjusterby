@@ -13,7 +13,7 @@ import { MAT } from '../world/kit.js'
 import { playerCar, poseM5 } from '../assets/vehicles/m5.js'
 import { createCockpit } from '../assets/vehicles/cockpit.js'
 import { headlights } from '../assets/vehicles/lights.js'
-import { driveKey, driveKeyUp, driveKeyClear } from '../world/m5drive.js'
+import { driveKey } from '../world/m5drive.js'
 import { createWalker, walkStep, createCar, driveStep, createChase, chaseStep } from '../world/walk.js'
 import { createIntroLayout, MILESTONES } from './layout.js'
 import { createIntroState, stepIntroState, interactIntro, titleFrame, wakePose, aimTarget, alarmPulse, WAKEUP_DUR } from './state.js'
@@ -321,11 +321,8 @@ async function start() {
       driveKey(car.box, e.code, e.repeat)
     }
   })
-  addEventListener('keyup', e => {
-    held.delete(e.code)
-    if (state.inCar && state.engineRunning) driveKeyUp(car.box, e.code)
-  })
-  addEventListener('blur', () => { held.clear(); driveKeyClear(car.box); drag = null })
+  addEventListener('keyup', e => { held.delete(e.code) })
+  addEventListener('blur', () => { held.clear(); drag = null })
 
   addEventListener('resize', () => {
     const w = window.innerWidth, h = window.innerHeight

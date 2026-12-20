@@ -9,7 +9,7 @@ import { inPoly } from '../src/world/geo.js'
 import { NESTE_LOT } from '../src/world/sites.js'
 import {
   FENCE, GATE, GUARD, BAR_NEAR, ARM, TERMINAL, BAYS, BAY_X, CANOPY, PARKING, BUNDS, CRUDE, PRODUCT, TANKS, SPHERES, BULLETS, UNITS, STACKS, RACKS, RACK_W, ROADS,
-  BUILDINGS, CONTROL, CONTROL_FLOORS, FLOOR_H, rackRuns, loopOf, rackPipes, footprints, workerSpots, tankFloor, workersOut, flareLook, FLARE_BASE,
+  BUILDINGS, CONTROL, CONTROL_FLOORS, FLOOR_H, rackRuns, loopOf, rackPipes, footprints, workerSpots, tankFloor, workersOut, flareLook, flareTurn, FLARES, FLARE_BURN, FLARE_DARK, FLARE_FADE, FLARE_BASE,
   fenceRuns, inFence, unitHut, barStep, bundFloor, STAFF, MAST_H,
 } from '../src/world/refineryplan.js'
 import { workers, worker, WORKER_H, WORKER_SCALE, POSES } from '../src/assets/people/worker.js'
@@ -386,6 +386,26 @@ describe('the flare', () => {
     expect(F.smoke).toBeLessThan(day.smoke); expect(F.smoke).toBeGreaterThan(0)
     let last = -1
     for (let n = 0; n <= 1.0001; n += .05) { const f = flareLook(n, 5, W).flame; expect(f).toBeGreaterThanOrEqual(last); last = f }
+  })
+  test('the flares burn in turn, a darkness between them, and nothing burns when the turn passes on', () => {
+    const turn = FLARE_BURN + FLARE_DARK, seen = new Set()
+    expect(FLARES).toHaveLength(2)
+    let last = flareTurn(0), dark = 0
+    for (let t = 0; t < turn * 4; t += .1) {
+      const q = flareTurn(t)
+      expect(q.lit).toBeGreaterThanOrEqual(0); expect(q.lit).toBeLessThanOrEqual(1)
+      if (q.i !== last.i) { expect(last.lit).toBe(0); expect(q.lit).toBeLessThan(.01) }
+      expect(Math.abs(q.lit - last.lit)).toBeLessThan(.05)
+      if (q.lit === 1) seen.add(q.i)
+      if (q.lit === 0) dark += .1
+      last = q
+    }
+    expect(seen.size).toBe(FLARES.length)
+    expect(Math.abs(dark / 4 - FLARE_DARK)).toBeLessThan(.5)
+    for (const k of [0, 1, 2, 3]) expect(flareTurn(k * turn + FLARE_FADE + 1)).toEqual({ i: k % 2, lit: 1 })
+    // (out of its turn it only smokes, as by day)
+    const F = flareLook(1, 5, W, 0)
+    expect(F.flame).toBe(0); expect(F.glow).toBe(0); expect(F.sparks).toBe(0); expect(F.smoke).toBeGreaterThan(1)
   })
   test('it flickers within bounds, never the same twice in a row, and leans downwind', () => {
     const fl = []

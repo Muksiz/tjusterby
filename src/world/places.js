@@ -18,7 +18,7 @@ import {
   nameSign, lightPools, mazeMeshes, rusted, rustPipe, bushMesh,
 } from '../assets/buildings/refinerysite.js'
 import { oldBushes } from './refinerygreen.js'
-import { rackRuns, bundFloor, workersOut, flareLook, barStep, ROADS, fenceRuns, unitHut, MAST_H, CDU_K, BAR_NEAR, BAY_X, BAYS, TIER, stackR } from './refineryplan.js'
+import { rackRuns, bundFloor, workersOut, flareLook, flareTurn, barStep, ROADS, fenceRuns, unitHut, MAST_H, CDU_K, BAR_NEAR, BAY_X, BAYS, TIER, stackR } from './refineryplan.js'
 
 // the stacks banded red and white (by their place in STACKS), and how far apart the lamps under the racks are
 const BANDED = [0, 3], RACK_LAMP = 14
@@ -82,7 +82,7 @@ export function buildSigns(scene, signs, yAt) {
 // the process units in their lines with their small control houses, the buildings (the main control house among
 // them), the cooling tower, the pipe racks, the stacks, the light masts, the workers, the flare and the entrance sign.
 // The static parts merge into a few meshes by material.
-export function buildRefinery(scene, plan, heightAt, emit, { sign = null, low = false } = {}) {
+export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {}) {
   const g = new THREE.Group()
   g.name = 'refinery'
   // (the site is levelled but for its green hills: one height under all that stands there, refinery.js levelRefinery)
@@ -182,23 +182,20 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null, low = 
   g.add(pools)
   const crew = workerMesh(plan.workers(heightAt))
   g.add(crew)
-  // The flares: each its stack, a 3-layer teardrop flame (burns after dark only), a PointLight's glow, smoke and sparks
-  // (every light costs each lit pixel of the map: on low quality only the first flare has one)
+  // The flares: each its stack, a 3-layer teardrop flame (burns after dark only), smoke and sparks. They burn in turn
+  // (flareTurn) and share one PointLight, which stands at the one whose turn it is: every light in the scene costs each
+  // lit pixel of the map, by day too, and a change in their number builds every lit shader again
+  const glow = new THREE.PointLight(0xff8a2b, 0, 150, 1.5)
+  g.add(glow)
   const flares = plan.flares.map(([fx, fz], i) => {
     const fy = heightAt(fx, fz), stackM = flareStack(), fire = flareFlame()
     stackM.position.set(fx, fy, fz)
     fire.group.position.set(fx, fy + FLARE_H - .4, fz)
     g.add(stackM, fire.group)
-    let glow = null
-    if (!i || !low) {
-      glow = new THREE.PointLight(0xff8a2b, 0, 150, 1.5)
-      glow.position.set(fx, fy + FLARE_H + 4, fz)
-      g.add(glow)
-    }
     const smoke = emit?.add({ x: fx, y: fy + FLARE_H + .3, z: fz, rate: 1.6, size: 3, grow: 16, life: 6, color: 0x8a8c8d, rise: 4.5, drift: 1.5, alpha: .7 })
     const sparks = emit?.add({ x: fx, y: fy + FLARE_H + 2, z: fz, rate: 0, size: .5, grow: .1, life: 1.3, color: 0xffb24a, rise: 8, drift: 3, alpha: 1, bright: true })
     // (each flickers in its own time)
-    return { fire, glow, smoke, sparks, y: fy, phase: i * 7.3 }
+    return { fire, smoke, sparks, x: fx, y: fy, z: fz, phase: i * 7.3 }
   })
   // Entrance sign ("SKÖLDVIK OLJERAFFINADERI") beside the road to the gate, posts behind its face and anchored
   if (sign?.at) {
@@ -220,20 +217,27 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null, low = 
   // truck standing at its bay
   const lift = gate.arms.map(() => 0)
   let last = 0
+  // (whose turn it is, and how brightly it burns: 0 by day; for its streak on the water, index.js)
+  const burning = { i: 0, flame: 0 }
   const update = (t, night, still = false, trucks = null) => {
     const dt = Math.min(.1, Math.max(0, t - last)); last = t
     crew.visible = workersOut(night)
     pools.userData.setNight(night)
-    for (const f of flares) {
-      const ft = still ? 0 : t + f.phase, F = flareLook(night, ft, WIND)
+    // (under reduced motion the first one burns all night)
+    const turn = still ? { i: 0, lit: 1 } : flareTurn(t)
+    flares.forEach((f, i) => {
+      const on = i === turn.i, ft = still ? 0 : t + f.phase, F = flareLook(night, ft, WIND, on ? turn.lit : 0)
       f.fire.update({ ...F, t: ft })
-      if (f.glow) f.glow.intensity = 3200 * F.glow
+      if (on) {
+        glow.position.set(f.x, f.y + FLARE_H + 4, f.z); glow.intensity = 3200 * F.glow
+        burning.i = i; burning.flame = F.flame
+      }
       if (f.smoke) {
         f.smoke.on = F.smoke > 0; f.smoke.rate = F.smoke
         f.smoke.y = f.y + FLARE_H + .3 + F.flame * 8
       }
       if (f.sparks) { f.sparks.on = F.sparks > 0; f.sparks.rate = F.sparks }
-    }
+    })
     gate.arms.forEach((arm, i) => {
       lift[i] = barStep(lift[i], trucks ? barrierUp(arm, trucks) : false, still ? 1 : dt)
       arm.pivot.rotation.set(0, arm.pivot.userData.turn, lift[i] * Math.PI / 2 * .95)
@@ -244,7 +248,7 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null, low = 
     }
   }
   update(0, 0, true)
-  return { group: g, crew, flares, smokes, gate, terminal, pools, update }
+  return { group: g, crew, flares, glow, burning, smokes, gate, terminal, pools, update }
 }
 // is a truck (an object, or a fleet's item with its obj) within BAR_NEAR of a barrier, in its lane? Is one standing at
 // a bay?
