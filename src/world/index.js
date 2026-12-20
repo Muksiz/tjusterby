@@ -39,7 +39,8 @@ import { buildPlaces, buildRefinery, buildSigns, buildCones } from './places.js'
 import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
 import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
-import { planRefinery, levelRefinery } from './refinery.js'
+import { greenSite, growFree } from './refinerygreen.js'
+import { planRefinery, levelRefinery, closeRefineryRoad, clipLanes } from './refinery.js'
 import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
 import { KIND } from './paint.js'
@@ -77,7 +78,7 @@ import { HULL } from './voyage.js'
 import { ROUTE } from './voyage.js'
 import { buildFishing } from './fishing.js'
 import { FISH_SPOT } from './fishspot.js'
-import { pier as pierModel } from '../assets/buildings/refinery.js'
+import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
@@ -221,6 +222,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // the airport's plot (airport.js): level, open and clear of streets, houses and water from the start, as on the board;
   // Sköldvik oil refinery (refinery.js): its footprints levelled to a graded industrial pad
   const refPlan = planRefinery()
+  // (no lane or dirt track runs on across the refinery's paving)
+  lanes.splice(0, lanes.length, ...clipLanes(lanes, refPlan))
   const plot = levelPlot(ground0), refLevel = levelRefinery(plot.height, refPlan)
   let natural = refLevel.height
   // (the streets across it stay until its earthworks start, then are cut off, cuts.js: each piece on the plot a street
@@ -231,9 +234,13 @@ export async function createWorld(container, hooks, opts = {}) {
     flood: cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet'),
   }
   for (const c of Object.values(cuts)) c.ends = cutEnds(N, c.ids)
+  // (Hamnvägen ends at the refinery's gate: no car drives in, refinery.js)
+  closeRefineryRoad(N)
   // Replace the brook with meadow on the airport plot.
   visitPlot(meta.water, .5, k => { B.wlev[k] = -32768 })
   visitPlot(G, 0, k => { idx[k] = KIND.meadow })
+  // (the refinery's green ground, and the old industrial ground round it, meadow and forest)
+  greenSite(idx, G, (x, z) => refPlan.onRefinery(x, z, 3))
   const { kindAt, water, wet, farm, waterY } = paintBoard(B, (x, z) => Math.max(0, -ground0(x, z)))
 
   // the board's car parks (lots.js): Snigel's and Hax's places fitted to the streets here (each lot clear of them, on
@@ -333,7 +340,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // the road signs: the E18's shields and the places' (props.js placeSigns, beside the roads where the board has them)
   const signs = placeSigns(SIGNS, L.roads, { at: oldAt, roadD: L.roadD, railD: L.railD, houses: [...houses, ...garages] })
   buildSigns(scene, signs, L.height)
-  let hg = freeOf([]), notHouses = null
+  let hg = freeOf([]), notHouses = null, green = null
   {
     const sg = houseGrid(siteList)
     L.houses = allHouses.map(o => [o.x, o.z, Math.hypot(o.w, o.d) / 2])
@@ -366,6 +373,9 @@ export async function createWorld(container, hooks, opts = {}) {
       ...signs.map(s => ({ x: s.x, z: s.z, w: 12, d: 12 })),
       ...(L.stops.busA ? Array.from({ length: 13 }, (_, k) => { const st = L.stops.busA, p = st.at((k - 6) * (BAY.L + BAY.T) / 6); return { x: p[0], z: p[1], w: (st.hw + BAY.W + 5) * 2, d: (st.hw + BAY.W + 5) * 2 } }) : [])]
     hg = freeOf(extra)
+    // (for what grows: on the refinery's site and by its fence wherever it isn't paved)
+    const open = freeOf(extra, true)
+    green = { free: (x, z, r) => refPlan.distToPlant(x, z) > 24 ? hg.free(x, z, r) : open.free(x, z, r) && growFree(x, z, r) }
     // (the same without the houses, for what stands close up to them: the yards)
     notHouses = houseGrid(extra)
   }
@@ -391,7 +401,7 @@ export async function createWorld(container, hooks, opts = {}) {
     return figure
   })
   // Sköldvik oil refinery (refinery.js + places.js): full reworked plant, animated flare, stacks, workers and entrance sign
-  const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA } })
+  const refinery = buildRefinery(scene, refPlan, L.height, emit, { sign: { at: SITES.refSign, a: refSignA }, low: curQuality === 'low' })
   // (built on its embankment: under the track the ground is the bank's top, so buildRail lays a deck only on the viaducts,
   // and the shoulder slopes from it down to the real ground, railBankW out)
   L.map.railBankW = 13
@@ -482,14 +492,14 @@ export async function createWorld(container, hooks, opts = {}) {
   const airForest = buildAirForest(Object.assign(Object.create(L), offPlot), scene, airPlot, [plotPoly(airPlot)])
   let felling = null
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
-  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
+  const forest = createForest(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S }).filter(t => !(flood?.done && flood.wet(t.x, t.z))) })
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)
   const canPlant = plantable({ G, idx, wet, sites: SITES, flooded: (x, z) => flood?.on && flood.wet(x, z) })
   const plants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants') ? null : createPlants(scene, {
     yAt: drawnY, low: curQuality === 'low', stream,
     grows: (x, z) => { const i = Math.floor(x - G.x0), j = Math.floor(z - G.z0); return i >= 0 && j >= 0 && i < G.w && j < G.h ? growsAt(idx[j * G.w + i]) : -1 },
-    free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && hg.free(x, z, .5) && !L.keepOut(x, z, .5) && canPlant(x, z),
+    free: (x, z) => L.roadD(x, z) > .8 && L.laneD(x, z) > .2 && L.railD(x, z) > 2.5 && green.free(x, z, .5) && (refPlan.inFence(x, z) || !L.keepOut(x, z, .5)) && canPlant(x, z),
   })
   // the hedges, fences, apple trees and sheds round the houses near the camera (world/yardmesh.js). ?noyards: none
   const yards = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noyards') ? null : createYards(scene, {
@@ -546,7 +556,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // trees there (watch.js), facing the nearest road, out of the fields and villages
   const hindhar = hindharForest(S)
   const watchLand = Object.assign(Object.create(L), { height: drawnY, inField: (x, z) => farm(x, z), builtUp: (x, z) => !hg.free(x, z, 12) })
-  const plantHere = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: hg, rect: S })
+  const plantHere = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S })
   const hindharMan = buildWatcher(watchLand, scene, treesIn(hindhar, plantHere), hindhar)
   if (sites.gupiObj) flood.island(sites.gupiObj, 0)
   // ---------- the sea (sea.js): the tanker at Sköldvik, the boats, the gulls and the fishing spot ----------
@@ -555,11 +565,12 @@ export async function createWorld(container, hooks, opts = {}) {
   // the harbour on this coast: the pier out from the shore where the board has it, the tanker alongside, and its way
   // out down the fjord as the board has it, on to beyond the south edge
   const port = harbour(L.sdf, oldAt(368, 548), ROUTE.slice(2).map(p => oldAt(...p)))
-  let tanker = null
+  let tanker = null, jetty = null
   if (port) {
-    const pier = pierModel()
-    pier.position.set(port.pier.x, 1, port.pier.z); pier.rotation.y = port.pier.a
-    scene.add(pier)
+    // (the jetty: its trestle, platform and marine loading arms, reaching to the ship while it lies at the berth)
+    jetty = jettyModel()
+    jetty.group.position.set(port.pier.x, 1, port.pier.z); jetty.group.rotation.y = port.pier.a
+    scene.add(jetty.group)
     tanker = buildTanker(scene, emit, { berth: port.berth, route: port.route, turn: port.turn, k: oldK })
   }
   // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
@@ -587,23 +598,21 @@ export async function createWorld(container, hooks, opts = {}) {
     const [wx, wz] = hamariAt(x, z), [sx, sz] = hamariAt(x, z + 1)
     return { x: wx, y: 0, z: wz, dx: sx - wx, dz: sz - wz, color, w, len }
   }
-  // (the flare's, from the shore between it and the harbour)
-  const [flareX, flareZ] = refPlan.flare
-  let flareLight = null
-  if (port) {
-    const l = Math.hypot(port.pier.x - flareX, port.pier.z - flareZ) || 1, dx = (port.pier.x - flareX) / l, dz = (port.pier.z - flareZ) / l
-    const e = waterEdge(water, flareX, flareZ, dx, dz, l + 60)
-    if (e) flareLight = { x: e.x, y: 0, z: e.z, dx, dz, color: 0xff8a2a, w: 4, len: 40 }
-  }
+  // (the flares', each from the shore between it and the harbour)
+  const flareLights = !port ? [] : refPlan.flares.flatMap(([fx, fz]) => {
+    const l = Math.hypot(port.pier.x - fx, port.pier.z - fz) || 1, dx = (port.pier.x - fx) / l, dz = (port.pier.z - fz) / l
+    const e = waterEdge(water, fx, fz, dx, dz, l + 60)
+    return e ? [{ x: e.x, y: 0, z: e.z, dx, dz, color: 0xff8a2a, w: 4, len: 40 }] : []
+  })
   const SHIP_LIGHTS = shipLights(HULL)
   const waterLights = [
     ...shoreLights([...houses, ...oldPorvooHouses], { water, waterY }),
     // (a bridge lamp's runs out from the deck on its own side)
     ...bridgeLamps.filter(([x, , z]) => water(x, z)).map(([x, , z, dx, dz]) => ({ x, y: waterY(x, z), z, dx, dz, color: 0xffcc76, w: 1, len: 10 })),
     hamLight(SCREEN_X, 11, 0xbfd4ff, 4, 18), hamLight(2, 7, 0xffb45a, 3, 15), hamLight(PIER_X, 24, 0xffd9a0, 1, 9),
-    ...(flareLight ? [flareLight] : []),
+    ...flareLights,
   ]
-  const shipAt = waterLights.length, flareAt = flareLight ? shipAt - 1 : shipAt
+  const shipAt = waterLights.length, flareAt = shipAt - flareLights.length
   if (tanker) waterLights.push(...SHIP_LIGHTS.map(({ color }) => ({ x: 0, y: 0, z: 0, dx: 0, dz: 1, color, w: 1.4, len: 15 })))
   const streaks = buildWaterLights(waterLights, { depth: waterLook.depth, ripples: waterLook.ripples })
   scene.add(streaks.mesh)
@@ -946,7 +955,7 @@ export async function createWorld(container, hooks, opts = {}) {
     roadSnow: () => winter.on ? winter.roadSnow : null,
     solids: () => [
       ...allHouses,
-      ...refPlan.footprints().filter(f => f.kind !== 'staff' && f.kind !== 'rack').map(f => f.rect ? { x: (f.rect[0] + f.rect[2]) / 2, z: (f.rect[1] + f.rect[3]) / 2, w: f.rect[2] - f.rect[0], d: f.rect[3] - f.rect[1], a: 0 } : { x: f.x, z: f.z, r: f.r }),
+      ...refPlan.solids(),
       ...landmarkSolids(),
       ...meshFootprints([landmarks.manorObj, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), globe.group], drawnY),
     ],
@@ -1134,8 +1143,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // what moves on the main map, and what is built round the camera there: the refinery (animated flare, day/night workers
   // and stacks), the sea (tanker, boats, gulls, anglers), the fleets, the terrain and the forest
   function animateMain(dt, dist, elapsed) {
-    refinery.update(clock, night, reduce)
+    refinery.update(clock, night, reduce, vehicles.naste?.list)
     tanker?.update(clock, reduce, winterK)
+    if (jetty && tanker) { const on = !!tanker.docked; jetty.arms.on.visible = on; jetty.arms.off.visible = !on }
     tendStreaks()
     if (!reduce) boats(clock)
     gulls(clock, night, reduce)

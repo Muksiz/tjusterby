@@ -39,7 +39,7 @@ import { planner, smallStreets, byLimit } from '../src/world/ways.js'
 import { levelPlot, onPlot } from '../src/world/airport.js'
 import { buildVehicles } from '../src/world/vehicles.js'
 import { planTown, dirtClear } from '../src/world/townplan.js'
-import { planRefinery } from '../src/world/refinery.js'
+import { planRefinery, closeRefineryRoad, clipLanes } from '../src/world/refinery.js'
 import { CATHEDRAL_HILL } from '../src/world/props.js'
 import { GLOBE_AT } from '../src/world/globeplan.js'
 import { HAMMARS } from '../src/world/flood.js'
@@ -82,6 +82,8 @@ export function buildMain({ actions = [] } = {}) {
   // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
   const hamC = oldAt(...HAMMARS), oldK = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
   const cuts = [cutOut(N, s => s.pts.some(p => onPlot(p[0], p[1], 6)), 'flygplatsen'), cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet')]
+  // (as index.js: Hamnvägen ends at the refinery's gate)
+  closeRefineryRoad(N)
   tuckRingArms(N)
   // (as index.js: fitted on a copy first, the ground levelled under the places where they stand, then laid for real)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
@@ -110,7 +112,7 @@ export function buildMain({ actions = [] } = {}) {
   roadSurface(L)
   const cutNames = new Set(cuts.flatMap(c => c.names))
   const cutIds = new Set(L.roads.filter(r => cutNames.has(r.name)).map(r => r.id))
-  L.laneD = laneIndex(laneList(file(meta.lanes, f => JSON.parse(readFileSync(f, 'utf8'))))).dist
+  L.laneD = laneIndex(clipLanes(laneList(file(meta.lanes, f => JSON.parse(readFileSync(f, 'utf8')))))).dist
   // (what world/vehicles.js reads besides: the runway's height, and the fields: none here)
   Object.assign(L, { airH: levelPlot(natural).airH, fields: [] })
   return { S, meta, places, base, N, L, natural, water, laid, wholeNet, wholeWeight, cutIds }

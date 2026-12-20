@@ -77,6 +77,8 @@ export const MAT = {
   // so it needs only a road's offset (infra.js: -2). A bigger one would draw it over the wheels on it, far off
   lot: standardMat({ vertexColors: true, roughness: .72, metalness: .05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   vcFlat: standardMat({ vertexColors: true, roughness: .85, flatShading: true }),
+  // (rust and weathered steel)
+  vcDull: standardMat({ vertexColors: true, roughness: .95, side: THREE.DoubleSide }),
   vcShiny: standardMat({ vertexColors: true, roughness: .32, metalness: .25 }),
   glass: standardMat({ color: 0x9fd3ea, roughness: .08, metalness: .6, emissive: 0xffd99a, emissiveIntensity: 0 }),
   lamp: standardMat({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),

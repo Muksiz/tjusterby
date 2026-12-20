@@ -94,7 +94,8 @@ tjusterby/
 │       ├── keys.js                 # Kameran från tangentbordet (WASD, pilar, Q/E, R/F, Shift)
 │       ├── walk.js / firstperson.js  # Förstapersonsläget: gå och köra bil, kollisioner och kameran bakom bilen
 │       ├── trip.js / e18trip.js    # E18 mellan Borgå och Lovisa: vägen, landskapet och trafiken (tripdrive.js byter karta)
-│       ├── refineryplan.js         # Sköldviks raffinaderi: cisterner, kulor, processenhet, rörbryggor, kontrollrum och arbetare
+│       ├── refineryplan.js         # Sköldviks raffinaderi: staket, grind, cisterner, processenheter, byggnader, lastterminal och arbetare
+│       ├── pipemaze.js             # raffinaderiets rörtrassel: rör i räta vinklar mellan kärlen, som gamla 3D Pipes-skärmsläckaren
 │       ├── tanker.js / voyage.js   # Tankfartyget vid Sköldvik och dess tidtabell
 │       ├── fishing.js              # Sommar- och vinterfiske öster om Sköldvik
 │       ├── fishspot.js             # Placering av båtar, fiskare och pimpelhål

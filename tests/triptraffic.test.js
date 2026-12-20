@@ -33,9 +33,9 @@ describe('the traffic on the way to Lovisa', () => {
     expect(seen.size).toBeGreaterThan(5)
     expect(over).toBeGreaterThan(100)
   })
-  test('meets the player at 345 km/h with cars still ahead', () => {
+  test('meets the player at 376 km/h with cars still ahead', () => {
     const T = createTripTraffic({ rnd: rng(6), count: BUSY }), passed = new Set()
-    drive(T, { s: 1500, v: 71, u: FAST, secs: 90, each: s => { for (const c of T.cars) if (c.on && c.dir > 0 && Math.abs(c.s - s) < 4) passed.add(c.i) } })
+    drive(T, { s: 1500, v: 77, u: FAST, secs: 90, each: s => { for (const c of T.cars) if (c.on && c.dir > 0 && Math.abs(c.s - s) < 4) passed.add(c.i) } })
     expect(passed.size).toBeGreaterThan(3)
   })
   test('brakes behind a player standing in its lane, or goes round, and never through', () => {
