@@ -87,6 +87,7 @@ import { FISH_SPOT } from './fishspot.js'
 import { jettyModel } from '../assets/buildings/refinerysite.js'
 import { seaSdf, harbour, fishSpot } from './sea.js'
 import { levelPads, padsOf } from './level.js'
+import { homesteadPads, paintHomestead } from './homestead.js'
 import { layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
 import { buildFlood, HAMMARS } from './flood.js'
@@ -250,6 +251,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // Replace the brook with meadow on the airport plot.
   visitPlot(meta.water, .5, k => { B.wlev[k] = -32768 })
   visitPlot(G, 0, k => { idx[k] = KIND.meadow })
+  // (the Tjusterby farmhouse's gravel lot, homestead.js)
+  paintHomestead(idx, G, KIND.quarry)
   // (the refinery's green ground, and the old industrial ground round it, meadow and forest)
   greenSite(idx, G, (x, z) => refPlan.onRefinery(x, z, 3))
   const { kindAt, water, wet, farm, waterY } = paintBoard(B, (x, z) => Math.max(0, -ground0(x, z)))
@@ -262,7 +265,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (fitted first on a copy of the network: then the ground levelled under every place where it now stands, level.js,
   // and the lots' roads laid for real on that ground, the places left where they were fitted)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
-  natural = levelPads(natural, padsOf(places.game, places.rooms), { water }).height
+  // (and the Tjusterby farmhouse's plot, homestead.js, its drive laid on it below)
+  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP)], { water }).height
   // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround; at its
   // roundabout's height, so the infart runs level from the ring to the lot)
   const snigelY = snigelLevel(fitted, N)

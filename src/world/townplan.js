@@ -12,6 +12,7 @@ import { signAngle } from './refinery.js'
 import { globeKeepOut } from './globeplan.js'
 import { SITES, fromRunway } from './land.js'
 import { AIR } from '../data.js'
+import { homesteadHouse, homesteadHall, homesteadClear } from './homestead.js'
 
 // places: the board's, with the game's places used and the cathedral moved to its hill;
 // hlist: the map's houses; L: the land (roadD, laneD, railD, height, roads); laidLots: lots.js layAll's;
@@ -26,8 +27,10 @@ export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, 
   const foot = gameFootprints(places.game, places.rooms)
   // (nor on the airport's plot, a car park or the market, nor within the refinery's house-free margin round its fence)
   const taken = (x, z, r, plot, lot) => onPlot(x, z, plot + r) || nearLots(laidLots, x, z, lot + r) || onLots(x, z, 2 + r) || refPlan.onRefinery(x, z, (refPlan.houseClear ?? 4) + r) || onMarket(x, z, r)
-  const houses = offMovedRoads(houseList(hlist), L.roadD, moved).filter(o => {
+  // (the farmhouse in Tjusterby moved over Storkärrsvägen first, homestead.js: kept wherever it goes)
+  const houses = offMovedRoads(houseList(hlist).map(homesteadHouse), L.roadD, moved).filter(o => {
     const r = Math.max(o.w, o.d) / 2
+    if (o.homestead) return true
     if (strandedHouse(o, stranded)) return false
     return !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + r) && L.railD(o.x, o.z) > 8 + r && !taken(o.x, o.z, r, 6, 4)
   })
@@ -56,9 +59,13 @@ export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, 
     ...cathedralClearances(places.sites?.cathedral).map(c => ({ x: c.x, z: c.z, w: c.r * 1.42, d: c.r * 1.42 })),
     ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
     ...gameFootprints(places.game, places.rooms, []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 })),
-    ...globeKeepOut(...globeAt).map(([x, z, r]) => ({ x, z, w: r * 1.42, d: r * 1.42 }))]
+    ...globeKeepOut(...globeAt).map(([x, z, r]) => ({ x, z, w: r * 1.42, d: r * 1.42 })),
+    ...homesteadClear()]
   const reserved = houseGrid([...oldPorvooHouses, ...plotPts, ...lotPoints(), ...siteList])
-  const garages = planGarages(houses, { height: L.height, roadD: (x, z) => Math.min(L.roadD(x, z), L.laneD(x, z)), railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
+  const home = houses.find(h => h.homestead)
+  const garages = planGarages(houses.filter(h => !h.homestead), { height: L.height, roadD: (x, z) => Math.min(L.roadD(x, z), L.laneD(x, z)), railD: L.railD, water, free: reserved.free, town: places.sites?.cathedral })
+  // (the farmhouse's hall in place of a garage, homestead.js)
+  if (home) garages.push(homesteadHall(home, L.height))
   const allHouses = [...houses, ...oldPorvooHouses, ...garages]
   // (the houses and places as a lookup, with whatever else is to be kept off)
   // (green: for what grows, without the refinery's squares, whose own ground says where: refinerygreen.js growFree)

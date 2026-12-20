@@ -27,6 +27,8 @@ import { levelJunctions } from '../src/world/junctiongrade.js'
 import { tuneNet, movedPlaces } from '../src/world/junctiontune.js'
 import { clearOfMotorway, reroute, strandedLanes } from '../src/world/roadclear.js'
 import { levelPads, padsOf } from '../src/world/level.js'
+import { homesteadPads } from '../src/world/homestead.js'
+import { ROAD_UP } from '../src/world/ground.js'
 import { streets, cloneNet, setRoadActions, replay, keepWhole, streetNet } from '../src/world/roadgraph.js'
 import { pickLights } from '../src/world/junctions.js'
 import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS, sitePads, siteGround, snigelLevel } from '../src/world/land.js'
@@ -100,7 +102,7 @@ export function buildMain({ actions = [] } = {}) {
   tuckRingArms(N)
   // (as index.js: fitted on a copy first, the ground levelled under the places where they stand, then laid for real)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
-  natural = levelPads(natural, padsOf(places.game, places.rooms), { water }).height
+  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP)], { water }).height
   // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround, at its
   // roundabout's height)
   const snigelY = snigelLevel(fitted, N)
