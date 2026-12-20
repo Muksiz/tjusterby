@@ -441,7 +441,7 @@ function styrelse(env) {
     // One slow step to a beat.
     const k = mix(u, E(u), 0.25)
     const eye = eyes.getPoint(k), step = 1 - E(u, 0.8, 1)
-    eye.y -= 0.028 * step * Math.abs(cos(PI * beat))
+    eye.y -= 0.018 * step * cos(PI * beat) ** 2
     eye.x += 0.024 * step * sin(PI * beat)
     shot(cam, eye.toArray(), looks.getPoint(k).toArray(), mix(50, 58, E(u, 0.2, 0.9)), 0.005 * step * sin(PI * beat))
   }

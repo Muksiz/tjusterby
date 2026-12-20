@@ -220,18 +220,18 @@ function chamber(env) {
     seats.forEach((c, i) => {
       c.rotation.y = 0.5 * E(u, 0.04 + 0.04 * i, 0.3 + 0.04 * i) * Math.sign(3.2 - i)
     })
-    const k = E(s, -0.9, 3.5)
+    const k = E(s, -0.95, 4.35)
     const eye = eyes.getPoint(k)
     const look = looks.getPoint(k)
     // Once inside, a slow drift over the table towards the banknote.
-    const drift = E(s, 2.2, 7.8)
+    const drift = E(s, 2.95, 7.8)
     eye.x += 0.27 * drift
     eye.z -= 0.5 * drift
     eye.y -= 0.05 * drift
     look.x += 0.24 * drift
     look.y -= 0.06 * drift
     shot(cam, eye.toArray(), look.toArray(), mix(43, 40, k), 0.04 * (1 - k))
-    art.show(cam, t, E(s, 0.9, 2.9))
+    art.show(cam, t, E(s, 1.1, 3.6))
 
     cam.userData.focus = cam.position.distanceTo(look)
   }
@@ -317,8 +317,11 @@ function clip(env) {
   light(p, 0xa8dcff, 0.18, -0.18, 0.18, -0.1)
   light(p, 0xffc082, 0.14, 0.2, 0.1, 0.11)
   env.aperture = 0.0013
-  return (cam, u) =>
-    shot(cam, [0.22 - 0.33 * u, 0.69 - 0.48 * u, 0.36 - 0.08 * u], [0, 0.013, 0.11 * E(u)], 32, 0.42 * u)
+  // A one-beat push along the lens axis keeps the wire at the same angle.
+  return (cam, u) => {
+    const d = 0.76 ** u
+    shot(cam, [0.22 * d, 0.013 + 0.68 * d, 0.36 * d], [0, 0.013, 0], 32)
+  }
 }
 
 function kettle(env) {
@@ -557,7 +560,7 @@ function spiral(env) {
     const y = 2.6 - 9 * E(u, -0.3, 1.2)
     // A dolly zoom along the well: the camera falls while the lens opens.
     cam.up.set(0, 0, -1)
-    shot(cam, [0.1 * sin(t), y, 0.1 * cos(t)], [0, y - 20, 0], mix(38, 74, E(u, 0.1, 1)), t * 0.36)
+    shot(cam, [0.1 * sin(t), y, 0.1 * cos(t)], [0, y - 20, 0], mix(47, 70, E(u, 0, 1)), t * 0.36)
     cam.up.set(0, 1, 0)
   }
 }

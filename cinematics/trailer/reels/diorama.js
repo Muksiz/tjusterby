@@ -592,7 +592,7 @@ function model(env) {
     [294, 24, 44, 318, 7, -28],
     [392, 46, 78, 442, 27, -42],
     [516, 26, 72, 560, 12, 0],
-    [628, 19, 82, 676, 7, 8],
+    [628, 23, 86, 655, 7, 4],
     [688, 44, 124, 692, 5, 0],
   ]
   const eyes = new T.CatmullRomCurve3(stops.map(([x, y, z]) => new T.Vector3(x, y, z).multiplyScalar(K))),

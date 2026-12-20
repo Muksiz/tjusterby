@@ -428,8 +428,9 @@ function drift(env) {
     // Linger by the window, then crane out to the whole bay.
     if (u < 0.5) shot(cam, [x + 3.1 - 4 * u, 9.12, 4.35 + u], [x, 8.74, 2.1], 34)
     else {
-      const k = E(u, 0.5, 1.08)
-      shot(cam, [x + 2 - 19 * k, 9.5 + 13 * k, 11 + 25 * k], [x - 3, 10 + 4 * k, -8 - 24 * k], 42)
+      // Give the car room above the lower matte while the refinery comes into view.
+      const k = E(u, 0.43, 1.08)
+      shot(cam, [x + 2 - 16 * k, 10 + 10 * k, 15 + 23 * k], [x - 3, 9.25 + 1.25 * k, -8 - 20 * k], 42)
     }
   }
 }

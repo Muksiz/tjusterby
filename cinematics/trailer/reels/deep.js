@@ -175,14 +175,14 @@ function sunken(env) {
       j.pulse(t + i * 0.7)
       j.root.position.set(11 * sin(i * 2.4 + 0.8), 6.5 + 2.4 * sin(i * 1.7) + 0.5 * sin(t * 0.6 + i), -8 + 5 * cos(i * 1.9))
     })
-    const rise = E(u, 0.72, 1)
+    // Swim past the sign at a steady pitch. Let the roofs frame the surface until the cut.
     glide(
       cam,
-      [[-7, 1.1, 8.4], [-2, 2.6, -3], 50, 0.05],
-      [[2.4, 3.4 + 3 * rise, 7.4], [1.6, 3.6 + 6.4 * rise, -4], 52, -0.04],
-      E(u, -0.05, 0.95),
+      [[-7, 1.1, 8.4], [-2, 2.6, -3], 50, 0.018],
+      [[-1.6, 1.85, 7.1], [0.6, 3.35, -4.3], 50, -0.012],
+      E(u, -0.24, 1.24),
     )
-    breathe(cam, t, 1.8)
+    breathe(cam, t, 0.55)
   }
 }
 
