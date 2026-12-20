@@ -5,7 +5,10 @@
 // road down to the bar, which goes under with it.
 import * as THREE from 'three/webgpu'
 import { smooth, clamp, lerp } from './geo.js'
-import { part, merge, box, MAT, mesh } from './kit.js'
+import { part, merge, box, cyl, MAT, mesh } from './kit.js'
+import { rowboat, oar, ROWLOCK } from '../assets/nature/rowboat.js'
+import { features, hand } from '../assets/people/features.js'
+import { FISH_PERSON_SCALE } from './fishing.js'
 
 export const HAMMARS = [556, 243]
 // how deep the water must be under the rowboat's loop
@@ -125,13 +128,8 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
     for (const o of touched) { o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere?.() }
   }
 
-  // ---------- a rowboat with someone in it, for the Hammars boat hire ----------
-  const boat = new THREE.Group()
-  boat.add(mesh(merge([
-    part(box(5, .8, 2), 0xb5452e), part(box(5.2, .25, 2.2), 0xf4f1ea, { y: .8 }), part(box(.4, .3, 2), 0x6b4a2a, { y: .7 }),
-    part(box(.25, .25, 4.2), 0x8a6a4a, { x: .2, y: 1.1 }),
-    part(box(.9, 1.4, .9), 0xe9c35a, { x: -.4, y: 1 }), part(new THREE.SphereGeometry(.45, 8, 6), 0xf0c8a0, { x: -.4, y: 2.1 }),
-  ]), MAT.vc))
+  // ---------- a rowboat from the Hammars boat hire, with its rower (hireBoat) ----------
+  const boat = hireBoat()
   boat.visible = false
   scene.add(boat)
 
@@ -204,9 +202,66 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
       if (boat.visible) {
         // (round its loop, bow first: rotation.y turns +x, the bow, to the way it goes)
         const a = t * .06, bx = loop.x + Math.sin(a) * loop.rx, bz = loop.z + Math.cos(a) * loop.rz
-        boat.position.set(bx, -.35 + Math.sin(t * 1.7) * .12, bz)
+        boat.position.set(bx, -.05 + Math.sin(t * 1.7) * .06, bz)
+        boat.userData.row(t, reduce)
         boat.rotation.set(Math.sin(t * 1.3) * .05, Math.atan2(Math.sin(a) * loop.rz, Math.cos(a) * loop.rx), Math.sin(t * 1.1) * .06)
       }
     },
   }
+}
+
+// the rower: on the boat's forward thwart (rowboat.js, its top at y = .55, x = .6), facing aft as rowers do, in a red
+// IFK jersey (white collar, a blue band at the waist), brown hair in a mullet and no glasses; userData.torso leans about the seat
+const JERSEY = 0xc8102e, SKIN = 0xf0c6a4, HAIR = 0x5a3a22
+function rower() {
+  const g = new THREE.Group(), s = FISH_PERSON_SCALE
+  g.position.set(.6, .55, 0); g.rotation.y = Math.PI
+  const legs = mesh(merge([
+    part(box(.9, .45, .8), 0x2b3a55, { x: .35 }),
+    part(box(.35, .9, .7), 0x2b3a55, { x: .75, y: -.9 }),
+    part(box(.5, .2, .72), 0xf2f0e8, { x: .85, y: -1.42 }),
+  ]).scale(s, s, s), MAT.vc)
+  const torso = new THREE.Group()
+  torso.add(mesh(merge([
+    part(cyl(.5, .55, 1.3, 8), JERSEY, { y: .2 }),
+    part(cyl(.52, .56, .14, 8), 0x1d3f8f, { y: .24 }),
+    part(cyl(.3, .36, .1, 8), 0xf2f0e8, { y: 1.47 }),
+    part(new THREE.SphereGeometry(.42, 10, 8), SKIN, { y: 1.85 }),
+    ...features(SKIN, 1.85, .42, Math.PI / 2, false, false),
+    // the hair, a mullet: short over the crown and the sides, long down the back of the neck to the shoulders
+    part(new THREE.SphereGeometry(.45, 10, 6, 0, Math.PI * 2, 0, 1.2), HAIR, { y: 1.88 }),
+    part(new THREE.SphereGeometry(.44, 10, 8), HAIR, { x: -.1, y: 1.8, sx: .85 }),
+    part(new THREE.SphereGeometry(.3, 8, 8), HAIR, { x: -.3, y: 1.42, sx: .55, sy: 1.25, sz: 1.05 }),
+    ...[-1, 1].flatMap(side => [
+      part(cyl(.115, .14, .72, 6), JERSEY, { y: 1.21, z: side * .4, rz: -1.88, ry: side * .45 }),
+      ...hand(SKIN, .62, .99, side * .088, .129, side),
+    ]),
+  ]).scale(s, s, s), MAT.vc))
+  g.add(legs, torso)
+  g.userData.torso = torso
+  return g
+}
+
+// the Hammars boat hire's rowboat: the anglers' boat (rowboat.js) rowing, its rower on the forward thwart and the oars in
+// the rowlocks. userData.row(t, still) pulls a stroke every STROKE seconds: the drive (the first 40 %) sweeps the blades
+// aft through the water, the recovery lifts them and brings them forward again, and the rower leans with it
+const STROKE = 2.6
+export function hireBoat() {
+  const boat = new THREE.Group()
+  boat.add(rowboat(0, true))
+  const rw = rower(), oars = [-1, 1].map(s => { const o = oar(0, s); o.position.set(ROWLOCK.x, ROWLOCK.y, s * ROWLOCK.z); return o })
+  boat.add(rw, ...oars)
+  boat.userData.rower = rw
+  boat.userData.row = (t, still) => {
+    const p = still ? .4 : (t / STROKE) % 1, drive = p < .4
+    const u = drive ? p / .4 : (p - .4) / .6, e = .5 - .5 * Math.cos(Math.PI * u)
+    const sweep = drive ? lerp(.5, -.4, e) : lerp(-.4, .5, e)
+    // (how far the blades are tipped down from the rowlocks: into the water on the drive, just clear of it on the recovery)
+    const lift = drive ? .33 : .14 - .08 * Math.sin(Math.PI * u)
+    oars.forEach((o, k) => { const s = k ? 1 : -1; o.rotation.set(s * lift, s * sweep, 0) })
+    // (leaning towards the stern at the catch, back at the finish: the rower faces aft)
+    rw.userData.torso.rotation.z = -lerp(-.28, .18, (.5 - sweep) / .9)
+  }
+  boat.userData.row(0, true)
+  return boat
 }

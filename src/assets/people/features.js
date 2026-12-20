@@ -5,7 +5,7 @@ import { part } from '../../world/kit.js'
 
 const ink = 0x231e1d
 const ball = () => new THREE.SphereGeometry(1, 6, 4)
-export function features(skin, y, radius, yaw = 0, surprised = false) {
+export function features(skin, y, radius, yaw = 0, surprised = false, glasses = true) {
   const parts = [
     part(ball(), skin, { y: -.12, z: .97, sx: .15, sy: .13, sz: .19 }),
     part(new THREE.BoxGeometry(.24, .047, .05), ink, { y: .12, z: 1.08 }),
@@ -17,6 +17,8 @@ export function features(skin, y, radius, yaw = 0, surprised = false) {
       part(ball(), skin, { x: s * .95, sx: .13, sy: .24, sz: .16 }),
       part(ball(), 0xf6f3eb, { x, y: .1, z: .93, sx: .15, sy: .15, sz: .09 }),
       part(ball(), 0x243546, { x, y: .1, z: 1, sx: .078, sy: .078, sz: .05 }),
+    )
+    if (glasses) parts.push(
       part(new THREE.TorusGeometry(.24, .032, 3, 10), ink, { x, y: .1, z: 1.08 }),
       part(new THREE.BoxGeometry(.044, .044, 1.12), ink, { x: s * .79, y: .1, z: .55, ry: -s * .32 }),
     )
